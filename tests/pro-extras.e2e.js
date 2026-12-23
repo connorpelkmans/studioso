@@ -37,7 +37,8 @@ function SEED(){
     done("8", "Reading 1", "c2", day(-9), -9), done("9", "Reading 2", "c1", day(-10), -11), done("10", "Reading 3", "c1", day(-12), -14)
   ];
   const focusLog = [];
-  [[-1, 15, 50, "c1"], [-2, 14, 60, "c1"], [-3, 16, 45, "c1"], [-4, 9, 15, "c2"], [-5, 10, 20, "c2"], [-2, 20, 30, "c1"], [-6, 13, 55, "c1"]].forEach(([o, h, m, c]) => focusLog.push({d: day(o), h, m, c, t: ""}));
+  // one session today, so the week (Monday to Sunday) has focus time even when the test runs on a Monday
+  [[-1, 15, 50, "c1"], [-2, 14, 60, "c1"], [-3, 16, 45, "c1"], [-4, 9, 15, "c2"], [-5, 10, 20, "c2"], [-2, 20, 30, "c1"], [-6, 13, 55, "c1"], [0, 8, 20, "c1"]].forEach(([o, h, m, c]) => focusLog.push({d: day(o), h, m, c, t: ""}));
   const card = (id, f, bk, box, due) => ({id, front: f, back: bk, box, due, seen: box ? 3 : 0, right: box ? 2 : 0, wrong: box ? 1 : 0, last: box ? day(-2) : ""});
   const decks = [{id: "d1", name: "Cell Biology", courseId: "c1", created: 1, cards: [card("k1", "ATP", "Energy currency", 2, day(0)), card("k2", "Osmosis", "Water moves", 3, day(2)), card("k3", "Lipid", "Fat", 0, "")], quizzes: []}];
   return {v: 2, updated: 1, decks, settings: {focusLog, fcDays: {[day(-2)]: 30, [day(-30)]: 40}}, courses: [
@@ -66,7 +67,7 @@ function SEED(){
     // Coach (was Insights) lives in the Weekly Review: moves from the student's own week, each with one Apply
     ok(await page.locator(".wkr-sheet #wkrCoach").count() === 1, "Weekly Review has Coach");
     const line = (await page.locator("#wkrCoach").textContent()).replace(/\s+/g, " ");
-    ok(/PSYC110 got .*study time this week.*its grade has gone from/.test(line) && await page.locator('#wkrCoach [data-act="coach-apply"]').count() >= 1, "Coach's first move says something real, with Apply: " + line);
+    ok(/PSYC110 got .*study time (this|last) week.*its grade has gone from/.test(line) && await page.locator('#wkrCoach [data-act="coach-apply"]').count() >= 1, "Coach's first move says something real, with Apply: " + line);
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
     await act(page, "pro-ins-open"); await page.waitForTimeout(400);
     ok(await page.locator(".pro-ins-body").count() === 0 && await page.locator("#dlg #wkrCoach").count() === 1, "the old Insights button opens Coach in the Weekly Review");
@@ -185,7 +186,8 @@ function SEED(){
     ok(nSlides >= 2 && await p3.locator(".pro-recap .prc-slide").count() === 1 && await p3.locator(".pro-recap .pro-peek").count() === 0 && await p3.locator('.pro-recap .sheet-foot [data-act="pro-recap-share"]').count() === 1, "free: every recap card is clear, to the last, and can be shared");
     ok(await p3.locator('.pro-recap .prc-ins[data-act="pro-ins-open"] .pro-badge').count() === 1 && /See your moves for next week in Coach/.test(await p3.textContent(".pro-recap .prc-ins")), "free: the recap links to Coach, tagged PRO");
     // no picture sharing in this browser: Share opens the menu (save, copy a caption, send or post it)
-    await p3.click('.pro-recap [data-act="pro-recap-share"]'); await p3.waitForTimeout(500);
+    // (Share draws the card as a picture first, which takes a moment longer on a slow runner: wait for the menu, not a fixed time)
+    await p3.click('.pro-recap [data-act="pro-recap-share"]'); await p3.waitForSelector(".pro-recap .prc-share", {timeout: 10000}).catch(() => {}); await p3.waitForTimeout(200);
     const sh = await p3.evaluate(() => { const m = document.querySelector(".pro-recap .prc-share"); return m ? {t: m.innerText, hrefs: [...m.querySelectorAll("a")].map(a => a.href), img: !!m.querySelector("img.prc-sh-prev")} : null; });
     ok(sh && /Save Image/.test(sh.t) && /Copy Caption/.test(sh.t) && /Messages/.test(sh.t) && /WhatsApp/.test(sh.t) && sh.img && sh.hrefs.some(h => /wa\.me/.test(h) && /studyboardapp\.com/.test(decodeURIComponent(h))), "free: Share offers save, copy, messages and social links, with a preview of the card: " + (sh ? sh.t.replace(/\s+/g, " ").slice(0, 160) : "no menu"));
     const drawn = await p3.evaluate(() => new Promise(res => { const P = CanvasRenderingContext2D.prototype, of = P.fillText, od = P.drawImage, seen = {t: [], img: []};

@@ -383,7 +383,9 @@ function SEED(){
     await pl.evaluate(() => { const s = window.__sbProStudy.state(); s.settings.style = Object.assign({}, s.settings.style, {skin: "classic"}); });
     await pl.click(".cm-x"); await pl.waitForTimeout(250); await act(pl, "cm-open", "c2", {kind: "course", map: "m1"}); await pl.waitForSelector(".cm-node");
     await pl.click('.cm-tools [data-cm="looks"]'); await pl.waitForSelector(".cm-looks");
-    ok(await pl.locator(".cm-look").count() >= 104 && await pl.locator('.cm-look[data-v^="t-"]').count() === 0 && await pl.locator('.cm-look.on[data-v="theme"]').count() === 1, "Map Style: Plain, Match My Theme, 20 subjects and every app theme, each with its own style; a new map matches the theme");
+    // (a theme without a style of its own would show as "t-<id>": named, so a new theme that needs one says which)
+    const lkN = await pl.locator(".cm-look").count(), lkT = await pl.evaluate(() => [...document.querySelectorAll('.cm-look[data-v^="t-"]')].map(b => b.dataset.v.slice(2)).join(", "));
+    ok(lkN >= 105 && !lkT && await pl.locator('.cm-look.on[data-v="theme"]').count() === 1, "Map Style: Plain, Match My Theme, 20 subjects and every app theme, each with its own style; a new map matches the theme" + (lkT ? " (no style of its own: " + lkT + ")" : ""));
     // a trackpad or mouse wheel over the list scrolls the list (not the map's zoom)
     const k0 = await pl.evaluate(() => SBCMAP.state().view.k), lb = await pl.locator(".cm-panel").boundingBox();
     await pl.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await pl.mouse.wheel(0, 400); await pl.waitForTimeout(250);
@@ -405,6 +407,12 @@ function SEED(){
     const nb = await pl.locator('.cm-node[data-n="idea:b"]').boundingBox();
     await pl.mouse.move(nb.x + nb.width / 2, nb.y + nb.height / 2); await pl.mouse.down(); for (let i = 1; i <= 5; i++) await pl.mouse.move(nb.x + nb.width / 2 + i * 12, nb.y + nb.height / 2 + i * 6); await pl.mouse.up(); await pl.waitForTimeout(300);
     ok(await pl.locator(".cm-edge.pk-e").count() >= 3 && await pl.locator(".cm-edge:not(.pk-e)").count() === 0, "dragging a box keeps its lines in the style");
+    // Nutrition's plates stay round when one is resized by its side
+    { const reopen = async v => { if (!(await pl.locator(".cm-looks").count())) { await pl.click('.cm-tools [data-cm="looks"]'); await pl.waitForSelector(".cm-looks"); } await pl.click(`.cm-look[data-v="${v}"]`); await pl.waitForTimeout(300); };
+      await reopen("nut"); await pl.click('.cm-looks [data-cm="looks-x"]'); await pl.waitForTimeout(200); await pl.locator('.cm-node[data-n="idea:a"]').click(); await pl.waitForSelector(".cm-hdl.h-w"); const size = () => pl.evaluate(() => SBCMAP.state().size["idea:a"].slice()), s0 = await size(), hd = await pl.locator(".cm-hdl.h-w").boundingBox();
+      await pl.mouse.move(hd.x + hd.width / 2, hd.y + hd.height / 2); await pl.mouse.down(); for (let i = 1; i <= 5; i++) await pl.mouse.move(hd.x + hd.width / 2 - i * 8, hd.y + hd.height / 2); await pl.mouse.up(); await pl.waitForTimeout(300);
+      const s1 = await size(), kz = await pl.evaluate(() => SBCMAP.state().view.k); ok(s0[0] === s0[1] && s1[0] === s1[1] && Math.abs(s1[0] - (s0[0] + 80 / kz)) < 6, `a plate resized by its side stays round and follows the pointer (${s0} to ${s1})`);
+      await reopen("med"); }
     await pl.click('.cm-tools [data-cm="looks"]'); await pl.waitForTimeout(150); if (!(await pl.locator(".cm-looks").count())) { await pl.click('.cm-tools [data-cm="looks"]'); await pl.waitForSelector(".cm-looks"); }
     await pl.click('.cm-look[data-v="theme"]'); await pl.waitForTimeout(300);
     ok((await mp()).pack === "theme" && await pl.getAttribute(".cm-canvas", "data-pk") === "t_classic", "Match My Theme on Classic: Classic's own style (index cards and paper clips)");

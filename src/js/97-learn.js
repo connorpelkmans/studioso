@@ -28,7 +28,8 @@
     /* Comparing answers */
     // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
     const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
-      .replace(/[^\p{L}\p{N}%.\- ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+      .replace(/[^\p{L}\p{N}%.\-+*\/^=<>×÷ ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, m => /^\s-$/.test(m) ? m : " ")
+      .replace(/\s*([+*\/^=<>×÷])\s*/g, "$1").replace(/(?<=\S)\s+-\s+(?=\S)/g, "-").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
     function lev(a, b){
       if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
@@ -46,15 +47,19 @@
     const digits = s => (s.match(/\d+/g) || []).join(" ");
     const TYPO = 0.2;
     // {ok, close}: close = right, with a small typo (or the key words of a long answer)
+    // the operators in an answer: "x+2" and "x-2" are a different answer, never a typo of each other
+    const ops = s => (String(s).match(/[+*\/^=<>×÷]|(?<=\p{N}\s*)-|-(?=\s*\p{N})|\s-\s|^-/gu) || []).join("");
     function check(given, expected){
-      const g = plain(given); if (!g) return {ok: false, close: false};
+      const g = plain(given);
+      // only symbols or emoji (nothing left once compared as words): the very same symbols count
+      if (!g) { const r = norm(given); return {ok: !!r && !plain(expected) && r === norm(expected), close: false}; }
       const list = alts(expected);
       if (list.includes(g)) return {ok: true, close: false};
       // a typo is measured with the little words left in too ("holds th dna" is close to "holds the dna")
       const pairs = list.map(a => [g, a]).concat(alts(expected, marks).map(a => [marks(given), a]));
       for (const [x, a] of pairs) {
         // short answers and numbers must be exact: "42" isn't "43", and "1945" isn't "1946"
-        if (a.length < 4 || digits(a) !== digits(x)) continue;
+        if (a.length < 4 || digits(a) !== digits(x) || ops(a) !== ops(x)) continue;
         if (lev(x, a) / Math.max(a.length, x.length) <= TYPO) return {ok: true, close: true};
       }
       // a long definition: nearly all of its key words, in any order

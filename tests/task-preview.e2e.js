@@ -18,6 +18,9 @@ const seed = ([tasks, course]) => {
   if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [course], tasks, files: [], notes: [], decks: [], events: [], settings: {capacity: 15, dailyHours: 4}, updated: 1}));
 };
 // Paint the layers under the coloured header two different colours: if the corner pixels change, a pale sliver can show
+// A sliver you can see is the page's test colour coming through: 100+ of 255 on some channel. A one-pixel anti-aliased edge at 3x
+// can differ by a few percent (12-15 on one CI runner), which no one can see, so anything under an eighth counts as no sliver
+const LEAK_MAX = 32;
 async function cornerLeak(p){
   await p.waitForTimeout(700); await p.evaluate(() => Promise.all(document.getAnimations().filter(a => { const t = a.effect && a.effect.getComputedTiming(); return t && isFinite(t.endTime); }).map(a => a.finished.catch(() => {}))));
   const grab = async col => {
@@ -55,7 +58,7 @@ const task = (p, id) => p.evaluate(id => JSON.parse(localStorage.getItem("course
     // Clicking a task shows a preview, not the form
     await p.click('.card[data-id="t1"]'); await p.waitForSelector("#dlg[open] .tv");
     ok(!(await p.locator("#dlg form").count()), tag + ": a click opens the preview, not the edit form");
-    { const leak = await cornerLeak(p); ok(leak === 0, tag + ": no pale sliver at the header's top corners (preview): " + leak); }
+    { const leak = await cornerLeak(p); ok(leak < LEAK_MAX, tag + ": no pale sliver at the header's top corners (preview): " + leak); }
     ok(/Sim \(CH1\) Reflection/.test(await p.textContent("#dlg .occv-title")) && /Reflect on the simulation/.test(await p.textContent("#dlg")), tag + ": the preview shows the title and notes");
     // Drag the bar to about 60%
     const box = await p.locator("#tvBar").boundingBox();
@@ -76,7 +79,7 @@ const task = (p, id) => p.evaluate(id => JSON.parse(localStorage.getItem("course
     t1 = await task(p, "t1"); ok(t1.pct === 100 && t1.status === "done", tag + ": 100% marks it done: " + t1.status);
     // Edit opens the full form
     await p.click("#dlg #tvEdit"); await p.waitForSelector('#dlg form.sheet input[name="title"]');
-    { const leak = await cornerLeak(p); ok(leak === 0, tag + ": no pale sliver at the header's top corners (edit form): " + leak); }
+    { const leak = await cornerLeak(p); ok(leak < LEAK_MAX, tag + ": no pale sliver at the header's top corners (edit form): " + leak); }
     ok(await p.inputValue('#dlg input[name="pct"]') === "100", tag + ": Edit opens the form with the new progress");
     await p.keyboard.press("Escape"); await p.waitForTimeout(250);
     // Checklist-driven progress: the bar is read-only and the steps can be ticked

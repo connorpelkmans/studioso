@@ -11,6 +11,9 @@
 @media (max-width:420px){.rm-row input.rm-time{min-width:108px}}
 .rm-list .rm-chev{flex:none;margin-left:auto;color:var(--muted)}
 .rm-sub{display:grid;gap:2px;padding-left:26px}
+/* on a phone "Keep reminding me until it's done:" fills its line, and its two choices wrap under it: they start under the words, as
+   options of that checkbox, not further left than the box itself */
+@media (max-width:520px){.rm-row:has([data-rm="nag"]) > select[data-rm="nagEvery"]{margin-inline-start:33px}}
 .rm-sub[hidden]{display:none}
 .rm-ok{margin:0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);font-size:.9rem}
 .rm-btns .rm-ok,span.rm-ok{display:inline-block;padding:6px 10px}

@@ -315,7 +315,7 @@ const CI_CRAFT = `How to make it look good:
 // Icons from Lucide (ISC licence, lucide.dev): ~1,800 professionally drawn 24x24 icons in the same rounded-stroke style as these.
 // The library loads from the jsDelivr CDN only when you make an icon
 const LU_BASE = "https://cdn.jsdelivr.net/npm/lucide-static@1.49.0/";
-// Lucide's licence (and Feather's, for the icons Lucide took from it), shown in full under Settings, About, Credits and licenses
+// Lucide's licence (and Feather's, for the icons Lucide took from it), shown in full under Settings, About, Credits and Licenses
 const LU_LICENSE = "ISC License\n\nCopyright (c) 2026 Lucide Icons and Contributors\n\nPermission to use, copy, modify, and/or distribute this software for any\npurpose with or without fee is hereby granted, provided that the above\ncopyright notice and this permission notice appear in all copies.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\" AND THE AUTHOR DISCLAIMS ALL WARRANTIES\nWITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF\nMERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR\nANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES\nWHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN\nACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF\nOR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.\n\nSome Lucide icons are derived from the Feather project:\nairplay, alert-circle, alert-octagon, alert-triangle, aperture, arrow-down-circle, arrow-down-left, arrow-down-right, arrow-down, arrow-left-circle, arrow-left, arrow-right-circle, arrow-right, arrow-up-circle, arrow-up-left, arrow-up-right, arrow-up, at-sign, calendar, cast, check, chevron-down, chevron-left, chevron-right, chevron-up, chevrons-down, chevrons-left, chevrons-right, chevrons-up, circle, clipboard, clock, code, columns, command, compass, corner-down-left, corner-down-right, corner-left-down, corner-left-up, corner-right-down, corner-right-up, corner-up-left, corner-up-right, crosshair, database, divide-circle, divide-square, dollar-sign, download, external-link, feather, frown, hash, headphones, help-circle, info, italic, key, layout, life-buoy, link-2, link, loader, lock, log-in, log-out, maximize, meh, minimize, minimize-2, minus-circle, minus-square, minus, monitor, moon, more-horizontal, more-vertical, move, music, navigation-2, navigation, octagon, pause-circle, percent, plus-circle, plus-square, plus, power, radio, rss, search, server, share, shopping-bag, sidebar, smartphone, smile, square, table-2, tablet, target, terminal, trash-2, trash, triangle, tv, type, upload, x-circle, x-octagon, x-square, x, zoom-in, zoom-out\n\nThe MIT License (MIT) (for the Lucide icons derived from Feather)\n\nCopyright (c) 2013-present Cole Bemis\n\nPermission is hereby granted, free of charge, to any person obtaining a copy of this software and associated documentation files (the \"Software\"), to deal in the Software without restriction, including without limitation the rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is furnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all copies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.";
 // Tabler Icons (MIT licence, tabler.io): ~5,500 more icons drawn the same way (24x24, 2-unit round strokes), searched together with
 // Lucide. An icon both have under the same name comes from Lucide. Also loaded from jsDelivr only when you make an icon
@@ -725,9 +725,10 @@ function courseDecksHtml(c){
 }
 function courseNotesHtml(c){
   const ns = notesArr().filter(n => !n.archived && n.courseId === c.id).sort((a, b) => (b.updated || b.created || 0) - (a.updated || a.created || 0));
-  const title = n => (String(n.text || "").split("\n").map(x => x.trim()).find(Boolean) || "Empty note").slice(0, 80);
+  // a long first line is cut with "…" in the narrow side column; its tooltip has the whole line
+  const title = n => (String(n.text || "").split("\n").map(x => x.trim()).find(Boolean) || "Empty note").slice(0, 160);
   const shown = ns.slice(0, 5);
-  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span><span class="c2-nt">${esc(title(n))}</span></b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
+  return c2Box("pen", "Notes", ns.length || "", ns.length ? `<ul class="c2-list">${shown.map(n => `<li><button class="c2-li-main" data-act="course-note" data-id="${esc(n.id)}" style="--nc:${noteColor(n.color)}"><b><span class="c2-nc" aria-hidden="true"></span><span class="c2-nt" title="${esc(title(n))}">${esc(title(n))}</span></b></button></li>`).join("")}</ul>${ns.length > shown.length ? `<button class="link-btn c2-more" data-act="course-notes" data-id="${esc(c.id)}">See All ${ns.length} Notes</button>` : ""}`
       : `<div class="facts c2-none"><span class="mini">No notes for this course yet.</span><button class="btn small" data-act="course-notes" data-id="${esc(c.id)}" data-new="1">Add a Note</button></div>`);
 }
 function courseFilesHtml(c){
@@ -743,7 +744,8 @@ function courseFilesHtml(c){
 const ARCHIVE_SM = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9M10 13h4"/></svg>';
 function archRow(t){
   const c = courseOf(t.courseId), lab = statusLabels(t.type)[t.status] || STATUS_LABEL[t.status];
-  const meta = [c ? courseLabel(c) : "", t.type, t.due ? "Due " + fmtShort(t.due) : "", t.status === "done" ? "Finished " + new Date(doneTime(t)).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""].filter(Boolean);
+  // the two dates keep their words together (non-breaking spaces) so a phone row never splits "Finished Nov / 24, 2026"
+  const meta = [c ? courseLabel(c) : "", t.type, t.due ? "Due " + fmtShort(t.due) : "", t.status === "done" ? "Finished " + new Date(doneTime(t)).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}) : ""].filter(Boolean).map(m => /^(Due|Finished) /.test(m) ? m.replace(/ /g, "\u00a0") : m);
   return `<li class="arch-row" style="--c:${esc(colorOf(t.courseId))}">
     <span class="arch-st st-${esc(t.status)}">${esc(lab)}</span>
     <button class="arch-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="arch-t">${esc(t.title)}</span><span class="mini">${esc(meta.join(" · "))}</span></button>
@@ -800,12 +802,12 @@ function newTermSheet(){
       <label class="f"><span class="lh">Name of the Term That's Ending ${REQ}</span><input type="text" name="term" required maxlength="40" value="${esc(seasonGuess())}"></label>
       <fieldset><legend>Courses to Archive</legend><div class="nt-list">
         ${cs.map(c => `<label class="mi-check nt-row" style="--c:${esc(c.color)}"><input type="checkbox" name="c" value="${esc(c.id)}" checked><span class="sd"></span><span><b>${esc(c.name)}</b> <span class="mini">${esc(c.code || "")} · ${cnt(c)} task${cnt(c) === 1 ? "" : "s"}${c.dropped ? " · dropped (W)" : ""}</span></span></label>`).join("")}
-        ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks with no course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
+        ${loose ? `<label class="mi-check nt-row"><input type="checkbox" name="loose" checked><span class="sd" style="--c:#8A94A6"></span><span><b>Tasks With No Course</b> <span class="mini">${loose} task${loose === 1 ? "" : "s"}</span></span></label>` : ""}
       </div></fieldset>
       <fieldset><legend>Also Archive</legend>
-        <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard decks for these courses</label>
-        <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky notes for these courses</label>
-        ${(n => n ? `<label class="mi-check"><input type="checkbox" name="looseNotes"> Sticky notes with no course <span class="mini">${n} note${n === 1 ? "" : "s"}</span></label>` : "")(notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).length)}
+        <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard Decks for These Courses</label>
+        <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky Notes for These Courses</label>
+        ${(n => n ? `<label class="mi-check"><input type="checkbox" name="looseNotes"> Sticky Notes With No Course <span class="mini">${n} note${n === 1 ? "" : "s"}</span></label>` : "")(notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).length)}
       </fieldset>
       ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check nt-hist"><input type="checkbox" name="hist" checked><span>Save Final Grades to Past Terms<span class="mini">Keeps them for your cumulative GPA on the Grades page</span></span></label>` : ""}
       <label class="mi-check"><input type="checkbox" name="keep" checked> Keep Unfinished Work Due After Today${nAhead ? ` <span class="mini">${nAhead} task${nAhead === 1 ? "" : "s"}</span>` : ""}</label>
@@ -1023,7 +1025,8 @@ const AVAIL = (() => {
     (ext || []).forEach(x => {
       if (x.allDay || !x.start) { if (CLINICAL.test((x.label || "") + " " + (x.title || ""))) add(480, 960, "class", x.title || x.label || "Placement"); return; }
       if (!isT(x.start)) return;
-      const s = toMin(x.start), e = isT(x.end) ? toMin(x.end) : s;
+      // (the first night of an overnight event ends at "24:00": busy until midnight, its tail is the next day's piece)
+      const s = toMin(x.start), e = x.end === "24:00" ? 1440 : isT(x.end) ? toMin(x.end) : s;
       if (e > s) add(s, e, "class", x.title || x.label || "Class");
       // A calendar event (synced or your own) has no travel time of its own, so it gets your usual travel time, unless it's online
       if (e > s && x.travel && cfg.defBuf) { add(s - cfg.defBuf, s, "travel", "Travel to " + (x.title || "event")); add(e, e + cfg.defBuf, "travel", "Travel from " + (x.title || "event")); }
@@ -1524,17 +1527,17 @@ function availManager(){
   const a = availState(), c = a.cfg;
   const rows = a.blocks.length ? a.blocks.map(b => `<li class="av-row" style="--c:${esc(b.color)}"><span class="av-dot" aria-hidden="true"></span><span class="av-rt"><b>${esc(b.title)}</b> <span class="mini">${esc(AVAIL.TYPES[b.type].label)}</span><br><span class="mini">${esc(availSummary(b))}</span></span>
       <span class="av-ra"><button type="button" class="btn small" data-act="avail-edit" data-id="${esc(b.id)}" aria-label="Edit ${esc(b.title)}">Edit</button><button type="button" class="btn small" data-act="avail-dup" data-id="${esc(b.id)}" aria-label="Duplicate ${esc(b.title)}">Duplicate</button><button type="button" class="btn small danger" data-act="avail-del" data-id="${esc(b.id)}" aria-label="Delete ${esc(b.title)}">Delete</button></span></li>`).join("")
-    : `<li class="mini av-none">Nothing added yet. Your course classes and calendar events already count as busy time.</li>`;
+    : `<li class="mini av-none">Nothing added yet.</li>`;
   openSheet(`<form class="sheet av-form sst-sheet">${head("Schedule Settings")}${schSetTabs("avail")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">Add work, shifts, placements, travel and time the planner must never use. Today's Plan only schedules into the free time left. Your classes and calendar events already count.</p>
       <ul class="av-list">${rows}</ul>
       <button type="button" class="btn small" data-act="avail-add">+ Add Shift or Work</button>
       <fieldset class="av-set"><legend>Study Time</legend>
-        <div class="two av-pair"><label class="f">Day starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
+        <div class="two av-pair"><label class="f">Day Starts<input type="time" name="dayStart" value="${esc(AVAIL.toT(c.dayStart))}" required></label><label class="f">Day Ends<input type="time" name="dayEnd" value="${esc(AVAIL.toT(c.dayEnd % 1440))}" required></label></div>
         <p class="mini" style="margin:-2px 0 6px">Working late? An end after midnight (like 1:00 AM) is fine, as long as it's before your day starts again.</p>
-        <div class="two av-pair"><label class="f">Shortest useful gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
-        <div class="two av-pair"><label class="f">Break between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual travel time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Shortest Useful Gap<span class="av-num"><input type="number" name="minChunk" min="5" max="180" step="5" value="${c.minChunk}"><i aria-hidden="true">min</i></span></label><label class="f">Longest Session<span class="av-num"><input type="number" name="maxSession" min="15" max="240" step="5" value="${c.maxSession}"><i aria-hidden="true">min</i></span></label></div>
+        <div class="two av-pair"><label class="f">Break Between<span class="av-num"><input type="number" name="breakMin" min="0" max="60" step="5" value="${c.breakMin}"><i aria-hidden="true">min</i></span></label><label class="f">Usual Travel Time<span class="av-num"><input type="number" name="defBuf" min="0" max="120" step="5" value="${c.defBuf}"><i aria-hidden="true">min</i></span></label></div>
         <p class="mini" style="margin:-2px 0 6px">Travel time is added around shifts and calendar events that don't set their own.</p>
         <label class="mi-check"><input type="checkbox" name="recover" ${c.recover ? "checked" : ""}> Recover the morning after a night shift (no study before noon)</label>
         <p class="mini" style="margin:6px 0 0">Gaps shorter than the shortest useful gap are ignored. Your Study Hours per Day in Settings still sets how much you want to do; free time only caps it.</p>
@@ -1573,7 +1576,7 @@ function availForm(block, preset){
         <div class="av-pane" data-pane="weekly">
           <div class="meet-days" role="group" aria-label="Days of the week" id="avDays">${WEEK_ORDER.map(d => `<button type="button" data-day="${d}" aria-pressed="${days.includes(d)}">${DAY_SHORT[d]}</button>`).join("")}</div>
           <div class="two">
-            <label class="f"><span class="lh">Repeats</span><select name="every">${[1, 2, 3, 4].map(n => `<option value="${n}" ${b.every === n ? "selected" : ""}>${n === 1 ? "Every week" : "Every " + n + " weeks"}</option>`).join("")}</select></label>
+            <label class="f"><span class="lh">Repeat</span><select name="every">${[1, 2, 3, 4].map(n => `<option value="${n}" ${b.every === n ? "selected" : ""}>${n === 1 ? "Every week" : "Every " + n + " weeks"}</option>`).join("")}</select></label>
             <label class="f av-pat"><span class="lh">Which Weeks</span><select name="pat"></select></label>
           </div>
           <div class="two">

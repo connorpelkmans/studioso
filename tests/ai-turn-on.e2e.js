@@ -24,8 +24,8 @@ const sheet = page => page.evaluate(() => { const d = document.querySelector("di
       await F.act(page, "ai-setup"); await page.waitForSelector("dialog[open] .ai-on-sheet");
       const s = await sheet(page);
       ok(s.h === "Turn On AI", "with no AI on, the AI button opens Turn On AI");
-      ok(s.rec === "Studyboard AI Pro, any device" && s.recBtn === "Get Studyboard AI Pro" && s.primaries === 1, "one recommended way, Studyboard AI Pro, with the sheet's one primary button: " + JSON.stringify(s));
-      ok(s.others.includes("Sign in for a free key"), "signing in for a free key is the other way: " + JSON.stringify(s.others));
+      ok(s.rec === "Studyboard AI Pro, Any Device" && s.recBtn === "Get Studyboard AI Pro" && s.primaries === 1, "one recommended way, Studyboard AI Pro, with the sheet's one primary button: " + JSON.stringify(s));
+      ok(s.others.includes("Sign In for a Free Key"), "signing in for a free key is the other way: " + JSON.stringify(s.others));
       ok(!/\d+\s*%/.test(s.text) && !/\b\d+\s?GB\b/.test(s.text) && !/graphics|RAM|memory/i.test(s.text), "no percentages, memory sizes or hardware specs: " + s.text);
       ok(s.foot.join("|") === "Advanced|Not Now", "Advanced and Not Now in the footer");
       await page.click('dialog[open] .sheet-foot [data-ai-adv]'); await page.waitForSelector("dialog[open] .ai-set-sheet");

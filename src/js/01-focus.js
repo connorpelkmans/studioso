@@ -218,7 +218,7 @@ function pomoFinish(missed, quiet){
   if (auto) { pomo.len = modeMs(next); pomo.endAt = Date.now() + pomo.len; pomo.running = true; pomoSave(); pomoSchedule(); }
   if (!quiet) pomoAlarm(done, next, auto, missed);
   pomoUI(true);
-  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, taskId: done === "focus" ? pomo.taskId : "", courseId: done === "focus" ? pomoCourse() : ""});
+  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, endAt: endAt || Date.now(), taskId: done === "focus" ? pomo.taskId : "", courseId: done === "focus" ? pomoCourse() : ""});
 }
 function pomoAlarm(done, next, auto, missed){
   const cfg = pomoCfg();
@@ -484,13 +484,16 @@ function renderPomo(){
   $("#pomoTask").addEventListener("change", e => { pomoRetask(e.target.value); pomoUI(true); });
   $("#pomoCourse").addEventListener("change", e => { pomoRecourse(e.target.value); pomoUI(true); });
   $("#pomoSetD").addEventListener("toggle", e => { ui.pomoSet = e.target.open; });
-  const num = (id, lo, hi, def) => { const v = Math.round(Number($(id).value)); return isFinite(v) && v >= lo && v <= hi ? v : def; };
+  // a number past the range is taken as the nearest it allows (500 minutes is 120), not the default; an empty box is the default
+  const num = (id, lo, hi, def) => { const raw = String($(id).value).trim(), v = Math.round(Number(raw)); return raw && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
   const saveCfg = () => {
     const c = {focus: num("#psFocus", 1, 120, 25), short: num("#psShort", 1, 60, 5), long: num("#psLong", 1, 90, 15), every: num("#psEvery", 2, 8, 4),
       autoBreak: $("#psAutoBreak").checked, autoFocus: $("#psAutoFocus").checked, sound: $("#psSound").value, volume: Number($("#psVol").value), notify: $("#psNotify").checked};
     state.settings = Object.assign({}, state.settings, {pomo: c}); saveSettings();
     if (c.notify && notifySupported() && Notification.permission === "default") { try { Notification.requestPermission().then(() => renderPomo()); } catch(e) {} }
-    if (!pomo.running && !pomo.left) pomoUI(true);
+    // after the browser has moved focus on (change fires as a field loses focus): drawn now, the field Tab or a click was
+    // going to would be gone, and focus would drop to the page
+    if (!pomo.running && !pomo.left) setTimeout(() => pomoUI(true), 0);
   };
   $$("#pomoSetD input, #pomoSetD select", d).forEach(el => el.addEventListener("change", saveCfg));
   if (keep) { const k = d.querySelector(keep); if (k) k.focus(); }

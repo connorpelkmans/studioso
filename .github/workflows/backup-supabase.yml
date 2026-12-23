@@ -19,24 +19,76 @@ jobs:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
           BACKUP_PASSPHRASE: ${{ secrets.BACKUP_PASSPHRASE }}
         run: |
-          if [ -z "$SUPABASE_DB_URL" ] || [ -z "$BACKUP_PASSPHRASE" ]; then
-            echo "Add the SUPABASE_DB_URL and BACKUP_PASSPHRASE secrets in Settings > Secrets and variables > Actions."
+          missing=""
+          [ -z "$SUPABASE_DB_URL" ] && missing="$missing SUPABASE_DB_URL"
+          [ -z "$BACKUP_PASSPHRASE" ] && missing="$missing BACKUP_PASSPHRASE"
+          if [ -n "$missing" ]; then
+            echo "::error::Missing secret(s):$missing. Add them in Settings > Secrets and variables > Actions (RESTORE-DRILL.md, step 1)."
             exit 1
           fi
+          # this repository is public, so anyone signed in to GitHub can download the backup file: the passphrase is all
+          # that protects it
+          if [ "${#BACKUP_PASSPHRASE}" -lt 24 ]; then
+            echo "::error::BACKUP_PASSPHRASE is shorter than 24 characters. Use a long random one (RESTORE-DRILL.md, step 1)."
+            exit 1
+          fi
+
+      - name: Connect to the database
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          SUPABASE_REGION: ${{ vars.SUPABASE_REGION || 'us-east-1' }}
+        run: |
+          set -euo pipefail
+          sudo apt-get install -y -qq postgresql-client >/dev/null
+          # GitHub's runners have no IPv6, and Supabase's direct host (db.<ref>.supabase.co) is IPv6 only,
+          # so a direct connection string fails with "Network is unreachable". The session pooler
+          # (aws-N-<region>.pooler.supabase.com:5432, user postgres.<ref>, same password) works over IPv4
+          # and supports everything these files do. Use the secret as is if it connects, else the pooler.
+          CANDIDATES="$(python3 - <<'PY'
+          import os, re, urllib.parse as u
+          url = os.environ["SUPABASE_DB_URL"].strip()
+          print(url)
+          p = u.urlsplit(url)
+          m = re.fullmatch(r"db\.([a-z0-9]+)\.supabase\.co", p.hostname or "")
+          if m:
+              ref, region = m.group(1), os.environ["SUPABASE_REGION"]
+              user = p.username or "postgres"
+              if "." not in user: user = f"{user}.{ref}"
+              cred = u.quote(user, safe="") + (":" + p.password if p.password is not None else "")
+              for n in range(3):
+                  print(u.urlunsplit((p.scheme, f"{cred}@aws-{n}-{region}.pooler.supabase.com:5432", p.path or "/postgres", p.query, "")))
+          PY
+          )"
+          DB_URL=""
+          while IFS= read -r c; do
+            [ -z "$c" ] && continue
+            echo "::add-mask::$c"
+            if PGCONNECT_TIMEOUT=10 psql "$c" -X -q -t -c 'select 1' >/dev/null 2>err.txt; then DB_URL="$c"; break; fi
+            echo "Could not connect: $(sed 's/:\/\/[^@]*@/:\/\/***@/' err.txt | head -1)"
+          done <<< "$CANDIDATES"
+          rm -f err.txt
+          if [ -z "$DB_URL" ]; then
+            echo "::error::Could not connect with SUPABASE_DB_URL, directly or through the session pooler. Use the Session pooler connection string (Supabase > Connect)."
+            exit 1
+          fi
+          echo "Connected."
+          echo "DB_URL=$DB_URL" >> "$GITHUB_ENV"
 
       - uses: supabase/setup-cli@v1
         with:
           version: latest
 
       - name: Dump the database
-        env:
-          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
         run: |
+          set -euo pipefail
           mkdir backup
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/roles.sql --role-only
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
-          supabase db dump --db-url "$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only
+          supabase db dump --db-url "$DB_URL" -f backup/roles.sql --role-only
+          supabase db dump --db-url "$DB_URL" -f backup/schema.sql
+          supabase db dump --db-url "$DB_URL" -f backup/data.sql --use-copy --data-only
           test -s backup/schema.sql && test -s backup/data.sql
+          # a dump that "worked" but holds no planner data is not a backup
+          grep -Eq '^COPY "?public"?\."?items"? ' backup/data.sql || { echo "::error::data.sql has no rows section for public.items"; exit 1; }
+          grep -Eq '^COPY "?auth"?\."?users"? ' backup/data.sql || echo "::warning::data.sql has no rows section for auth.users: accounts would have to sign up again after a restore"
           ls -l backup
 
       - name: Compress and encrypt
@@ -48,7 +100,7 @@ jobs:
           rm -rf backup backup.tar.gz
           ls -l supabase-backup-*.gpg
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: supabase-backup-${{ github.run_id }}
           path: supabase-backup-*.tar.gz.gpg

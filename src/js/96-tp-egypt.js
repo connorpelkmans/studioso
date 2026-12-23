@@ -69,8 +69,8 @@
       egypt_badge: `${lg("egypt-tp-bd", "#2F5E96", "#1D3D6A")}
         <rect x="3" y="14" width="58" height="36" rx="10" fill="url(#egypt-tp-bd)" ${SO}/>
         <path d="M6 18H58M6 46H58" stroke="#F2C24A" stroke-width="1.6" stroke-dasharray="3 2"/>
-        ${T("PYRA-", 30, 30, 10, "#FFE08A", 30)}${T("MAZING!", 32, 42.5, 10.5, "#FFFFFF", 44)}
-        <path d="M50 30L56 40H44Z" fill="#F2C24A" ${SOw(1.4)}/>
+        ${T("PYRA-", 27, 30, 10, "#FFE08A", 27)}${T("MAZING!", 32, 42.5, 10.5, "#FFFFFF", 44)}
+        <path d="M49 21.5L55 31H43Z" fill="#F2C24A" ${SOw(1.4)}/><path d="M49 21.5L51.5 31" stroke="#C8962A" stroke-width="1.1"/>
         ${spark(9, 10, 3.4, "#FFE27A")}${spark(56, 56, 3, "#F6B42A")}`
     }},
     pins: [

@@ -189,13 +189,15 @@ async function check(){
   // going back to change answers before marking them doesn't take the free check twice
   const paid = selfMode() && me.paid;
   if (spent(me.exId) && !paid) { DRAFT.set(key(), me.text); upsell(me.exId); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (locked(me.exId) && !paid) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); }
+  // the free plan's free check: on this device's AI (the student marks their own answers) it's taken before they start marking;
+  // with any other AI it's taken once the AI has checked it (below), so a failed or cancelled check costs nothing
+  const takeFree = async () => { if (!locked(me.exId) || paid) return true; me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) return false; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); return true; };
+  if (me.busy) return; DRAFT.set(key(), me.text);
   micStop();
   // the AI on this device: the student checks themselves against their material (selfMode)
   if (selfMode()) {
     if (!me.qs) { me.msg = `Add cards or notes to ${t.name} to check yourself against them.`; draw(); return; }
+    if (!(await takeFree())) { draw(); return; }
     me.self = {marks: me.qs.map((q, i) => (me.self && me.self.marks[i]) || "")}; me.msg = ""; draw();
     const f = me.el && me.el.querySelector(".tb-self .tb-mk"); if (f && f.focus) f.focus(); return;
   }
@@ -220,14 +222,18 @@ async function check(){
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n${items.length ? `<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?(sources|explanation)>/gi, " ")}\n</sources>\n\n` : ""}<explanation>\n${me.text.trim().slice(0, long).replace(/<\/?(sources|explanation)>/gi, " ")}\n</explanation>`}]});
     if (me.dropped) return;
     const got = parse(r && r.data, items, M);
-    // material about another topic: no score, nothing recorded, and the sheet says how to fix it
-    if (!me.general && got.fit === "no") { me.mis = {about: got.about}; done(); return; }
+    // material about another topic: no score, nothing recorded, and the sheet says how to fix it (and no free check is used)
+    // (not over and over, though: PLAN.freeFail counts the third in a row as the free check)
+    if (!me.general && got.fit === "no") { if (locked(me.exId) && !me.paid && PLAN.freeFail) { await PLAN.freeFail("teach", me.exId, {tool: "teach"}); if (me.dropped) return; } me.mis = {about: String(got.about || "").slice(0, 200)}; done(); return; }
+    // the check worked: the free plan's free check is taken now (if it can't be, takeRun says why and the result isn't shown)
+    if (!(await takeFree())) { done(); return; }
+    if (me.dropped) return;
     me.res = Object.assign(got, {general: me.general, at: Date.now(), text: me.text, ans: me.ans.slice(), unread, pro: aiCfg("teach").provider === "studyboard"});
     LAST.set(kk, me.res); DRAFT.set(kk, me.text);
     try { record(me); } catch (e) {}
     try { finishSession(me); } catch (e) {}
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked it)
     if (me.dropped) return;
     me.msg = e && e.code === "cancelled" ? "" : (e && e.message) || "The AI couldn't check that right now. Try again.";
   }

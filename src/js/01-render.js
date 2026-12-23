@@ -57,6 +57,8 @@ let renderGo = false;
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
+  // Grades needs a course: with none (all removed, or opened from elsewhere) the Courses page shows, so its tab is the one marked
+  if (ui.tab === "courses" && !ui.courseId && ui.courseTab === "grades" && typeof coursesArr === "function" && !coursesArr().length) ui.courseTab = "";
   if (!tourDemo || demoDrawing) return renderNow();
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
@@ -695,12 +697,12 @@ function taskForm(t, preset = {}){
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
         ${canRepeat ? `<label class="f" id="repeatWrap">Repeat<select name="repeat"><option value="">Doesn't repeat</option><option value="1">Every day</option><option value="7">Every week</option><option value="14">Every 2 weeks</option><option value="m">Every month</option></select></label>` : ""}
       </div>
+      ${canRepeat ? `<label class="f" id="untilWrap" hidden><span class="lh">Repeat Until <span class="hint" id="untilHint"></span></span><input type="date" name="until"></label>` : ""}
       <div class="two"><label class="f"><span class="lh"><span id="wLab">${t.xc ? "Extra Credit Weight" : "Grade Weight"}</span> ${weightGuessed(t) ? `<span class="w-est-pill" id="wEstPill">Estimated</span>` : `<span class="hint" id="wHint">${t.xc ? "% it can add on top" : "% of course grade"}</span>`}</span><input type="number" name="weight" min="0" max="100" step="0.5" inputmode="decimal" value="${hasWeight(t) ? esc(t.weight) : ""}"${weightGuessed(t) ? ` class="w-est-in" aria-describedby="wEstTip"` : ""}></label></div>
       <div class="w-est-note xc-ask" id="xcAsk"${t.xc ? "" : " hidden"} role="status" aria-live="polite"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><span id="xcAskT"></span><label class="mi-check xc-chk"><input type="checkbox" name="xc" ${t.xc ? "checked" : ""}> It's Extra Credit</label></span></div>
       ${weightGuessed(t) ? `<p class="w-est-tip" id="wEstTip"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16.5v.5"/></svg><span>${esc(WEIGHT_GUESS_TIP)}</span></p>` : ""}
-      ${canRepeat ? `<label class="f" id="untilWrap" hidden><span class="lh">Repeat Until <span class="hint" id="untilHint"></span></span><input type="date" name="until"></label>` : ""}
       <fieldset id="statusFs" ${isNew ? "hidden" : ""}><legend>Status</legend><div id="statusSeg">${seg("status", STATUSES.map(x => [x[0], statusLabels(t.type)[x[0]]]), t.status)}</div></fieldset>
-      <fieldset data-fld="remote" id="rxFs" ${MILESTONE(t.type) ? "" : "hidden"}><legend>Where is this taken?</legend>${seg("remote", [["yes", "From Home"], ["no", "In Person"], ["", "Not Sure"]], rxInit)}<p class="mini rx-note" id="rxNote" aria-live="polite"></p></fieldset>
+      <fieldset data-fld="remote" id="rxFs" ${MILESTONE(t.type) ? "" : "hidden"}><legend>Where Is This Taken?</legend>${seg("remote", [["yes", "From Home"], ["no", "In Person"], ["", "Not Sure"]], rxInit)}<p class="mini rx-note" id="rxNote" aria-live="polite"></p></fieldset>
       <fieldset><legend id="prioLbl">Priority</legend>${seg("priority", [["low","Low"],["med","Medium"],["high","High"],["urgent","Urgent"]], t.priority)}</fieldset>
       <label class="f" id="pctWrap" ${isNew ? "hidden" : ""}><span><span class="lbl" id="pctLbl">Progress</span> <span class="hint" id="pctOut">${t.pct}%</span></span><input type="range" name="pct" min="0" max="100" step="10" value="${t.pct}"><span class="mini" id="pctHint"></span></label>
       <p class="mini" id="pctFromCl" hidden style="margin:0"></p>
@@ -933,7 +935,9 @@ function taskForm(t, preset = {}){
   const planHint = () => {
     const f = new FormData(dlg.querySelector("form"));
     const probe = normTask(Object.assign(clone(t), {type: f.get("type"), hours: f.get("hours") === "" ? null : Number(f.get("hours")), pct: Number(f.get("pct") || 0),
-      status: f.get("status") || "todo", weight: f.get("weight") === "" ? null : Number(f.get("weight")), difficulty: f.get("difficulty") || "med", checklist: items}));
+      status: f.get("status") || "todo", weight: f.get("weight") === "" ? null : Number(f.get("weight")), difficulty: f.get("difficulty") || "med", checklist: items,
+      // the pages and course typed so far, so this estimate and the Pages line above agree
+      pages: Number(f.get("pages")) >= 1 ? Number(f.get("pages")) : undefined, courseId: f.get("courseId") || t.courseId || ""}));
     const w = dlg.querySelector("input[name=weight]"); w.placeholder = `typical ${typeDef(probe).w}`;
     const R = remainingOf(probe);
     const ms = MILESTONE(probe.type);
@@ -969,8 +973,9 @@ function taskForm(t, preset = {}){
     depList.innerHTML = deps.map(id => { const x = state.tasks[id]; return x ? `<span class="dep-chip" style="--c:${esc(colorOf(x.courseId))}">${x.status === "done" ? CHECK.replace('<svg', '<svg width="12" height="12"') : ""}${esc(x.title)}${x.due ? ` <span class="mini">${esc(fmtShort(x.due))}</span>` : ""}<button type="button" class="x-btn" data-dep-rm="${esc(id)}" aria-label="Remove dependency on ${esc(x.title)}">${CLOSE}</button></span>` : ""; }).join("") || `<span class="mini">None. Add tasks that must be finished before this one can start.</span>`;
     const cid = dlg.querySelector("select[name=courseId]").value;
     const cands = tasksArr().filter(x => x.id !== t.id && !deps.includes(x.id) && !dependsOnSelf(x.id)).sort(sortTasks);
-    const grp = (label, arr) => arr.length ? `<optgroup label="${esc(label)}">${arr.map(x => `<option value="${esc(x.id)}">${esc(x.title)}${x.due ? " (" + esc(fmtShort(x.due)) + ")" : ""}</option>`).join("")}</optgroup>` : "";
-    depAdd.innerHTML = `<option value="">Add a task this depends on…</option>` + grp("This course", cands.filter(x => (x.courseId || "") === cid)) + grp("Other courses", cands.filter(x => (x.courseId || "") !== cid));
+    // under Other courses each task names its course, so three "Final Exam (Dec 14)" lines can be told apart
+    const grp = (label, arr, named) => arr.length ? `<optgroup label="${esc(label)}">${arr.map(x => { const c = named && courseOf(x.courseId); return `<option value="${esc(x.id)}">${esc(x.title)}${c ? " · " + esc(courseLabel(c)) : ""}${x.due ? " (" + esc(fmtShort(x.due)) + ")" : ""}</option>`; }).join("")}</optgroup>` : "";
+    depAdd.innerHTML = `<option value="">Add a task this depends on…</option>` + grp("This course", cands.filter(x => (x.courseId || "") === cid)) + grp("Other courses", cands.filter(x => (x.courseId || "") !== cid), true);
   };
   depAdd.addEventListener("change", () => { if (depAdd.value) { deps.push(depAdd.value); drawDeps(); } });
   depList.addEventListener("click", e => { const b = e.target.closest("[data-dep-rm]"); if (b) { deps = deps.filter(x => x !== b.dataset.depRm); drawDeps(); } });
@@ -1311,7 +1316,14 @@ async function restoreSheet(){
   try { list = await listBackups(); } catch(e) {}
   if (!dlg.open) return;
   const body = dlg.querySelector(".sheet-body");
-  if (!list.length) { body.innerHTML = `<p class="status-msg">No backups yet. One is saved on this device each day you use Studyboard, or choose Save a Copy on This Device in Settings.</p>`; return; }
+  // (with nothing to restore yet, the sheet offers to save a copy right here instead of sending you back to Settings for it)
+  if (!list.length) {
+    body.innerHTML = `<p class="status-msg">No backups yet. One is saved on this device each day you use Studyboard, or you can save one now.</p>`;
+    body.insertAdjacentHTML("afterend", `<div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-rs-save>Save a Copy Now</button></div>`);
+    const b = dlg.querySelector("[data-rs-save]");
+    b.addEventListener("click", () => { b.disabled = true; makeBackup().then(() => { toast("Copy saved on this device"); if (dlg.open && dlg.contains(b)) restoreSheet(); }).catch(() => { toast("Couldn't make a backup right now"); b.disabled = false; }); });
+    return;
+  }
   body.innerHTML = `<p class="status-msg" style="margin:0">Restoring replaces everything with the backup. You can undo right after.</p><div class="backup-list">${list.map((b, i) => `<button data-i="${i}"><span>${esc(new Date(b.at).toLocaleString(undefined, {weekday:"short", month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</span><small>${b.where === "cloud" ? "Online · " : b.where === "device" ? "This device · " : b.where === "drive" ? esc(b.label || "Cloud") + " · " : ""}${(b.courses || []).length} course${(b.courses || []).length === 1 ? "" : "s"}, ${(b.tasks || []).length} task${(b.tasks || []).length === 1 ? "" : "s"}</small></button>`).join("")}</div>`;
   body.querySelectorAll("[data-i]").forEach(btn => btn.addEventListener("click", () => {
     const b = list[Number(btn.dataset.i)];

@@ -294,7 +294,7 @@ function devNoneText(){
   const gpu = !!(navigator.gpu || (window.__SB_TEST && window.__SB_GPU_STUB));
   if (devPhone()) return "Free AI that runs on your own device isn't available in this phone's browser. On a computer, Chrome, Edge and Safari run it for free; on iPhone, the Studyboard app uses Apple Intelligence. A free key below works everywhere.";
   if (!gpu) return "This browser can't run AI on your computer (it doesn't support WebGPU). An up-to-date Chrome, Edge or Safari can, for free and without a key. Or add a free key below.";
-  return "This computer's graphics chip doesn't have enough memory to run free AI here. A free key below works instead.";
+  return "This computer can't run the free AI itself. A free key below works instead.";
 }
 function devUnreadable(r, what){
   const L = devLabel(), hand = r.engine === "tesseract" && r.text.length >= 15;
@@ -670,7 +670,7 @@ function e4bDownload(){
       }
       if (!e4bNetOk()) { DEVAI.e4b = "waiting"; return; }
       try { if (navigator.storage && navigator.storage.persist) await navigator.storage.persist(); } catch (e) {}
-      try { const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (est && est.quota && est.quota - est.usage < E4B.size * (1 - await e4bHave()) + 1073741824) { DEVAI.e4b = "full"; try { scheduleRender(); } catch (e) {} return; } } catch (e) {}
+      try { const est = navigator.storage && navigator.storage.estimate ? await navigator.storage.estimate() : null; if (est && est.quota && est.quota - est.usage < E4B.size * (1 - await e4bHave()) + 1073741824) { DEVAI.e4b = "full"; try { e4bPaint(); scheduleRender(); } catch (e) {} return; } } catch (e) {}
       // (parts from before they were checked on arrival: checked now, and any that don't match are downloaded again below)
       if (!e4bChecked()) await e4bCheckParts();
       const cache = await caches.open(E4B.cache), have = new Set((await cache.keys()).map(r => r.url)), missing = [];

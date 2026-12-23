@@ -521,10 +521,11 @@ const IA = (() => {
   }
   const HEAD = s => String(s || "").trim().toLowerCase().replace(/^﻿/, "");
   const PAIRS = [["term", "definition"], ["front", "back"], ["question", "answer"], ["word", "meaning"], ["word", "definition"], ["term", "meaning"], ["concept", "definition"], ["prompt", "answer"], ["q", "a"], ["english", "translation"], ["vocab", "definition"], ["vocabulary", "definition"], ["card front", "card back"]];
+  const HEADS = new Set(PAIRS.flat());
   const DONE = /^(yes|done|complete|completed|finished|true|✅|☑|x)$/i;
   // A Notion database
   function notionTable(text, fileName, today){
-    const rows = parseCSV(text).filter(r => r.some(x => String(x).trim())); if (rows.length < 2) return null;
+    const rows = parseCSV(text).filter(r => r.some(x => String(x).trim())); if (!rows.length || (rows.length < 2 && rows[0].length !== 2)) return null;
     const H = rows[0].map(HEAD), name = notionTitle(fileName), body = rows.slice(1);
     for (const [a, b] of PAIRS) {
       const i = H.indexOf(a), j = H.indexOf(b);
@@ -551,7 +552,10 @@ const IA = (() => {
       });
       return tasks.length ? {kind: "tasks", name, tasks, done} : null;
     }
-    if (H.length === 2) { const cards = body.map(r => ({front: clip(String(r[0] || "").trim(), TEXT_CAP), back: clip(String(r[1] || "").trim(), TEXT_CAP)})).filter(c => c.front && c.back); return cards.length ? {kind: "deck", name, cards} : null; }
+    // two columns with no header row (a plain "term,definition" list): its first row is a card too. A header names its columns,
+    // as a Notion export's always does: a word from the pairs above, or a column name like "Name" or "Tags"
+    if (H.length === 2) { const named = H.some(h => HEADS.has(h) || /^(name|title|tags?|notes?|side [12]|column ?[12]|col ?[12]|a|b|[12])$/.test(h)) || ID32.test(String(fileName || "").split("/").pop().replace(/\.csv$/i, "").replace(/_all$/, ""));
+      const cards = (named ? body : rows).map(r => ({front: clip(String(r[0] || "").trim(), TEXT_CAP), back: clip(String(r[1] || "").trim(), TEXT_CAP)})).filter(c => c.front && c.back); return cards.length ? {kind: "deck", name, cards} : null; }
     return null;
   }
 
@@ -756,6 +760,8 @@ const IA = (() => {
     ["notion", "Notion", tr("ia.how.notion", "In Notion, open the page, choose the three dots, then Export. Pick Markdown & CSV, include subpages, then choose the ZIP file here.")],
   ];
   // A file being read, or read and waiting in the preview, is set aside when you tap away and comes back here; Cancel or Import clears it
+  // (OneNote is the only app with its icon, so it sits in the title's line like the emoji in Settings rows: as a column of
+  // its own it pushed OneNote's name and steps further right than every other app's)
   const IKEY = "import-apps";
   let IJ = null;
   function open(){
@@ -764,7 +770,7 @@ const IA = (() => {
     openSheet(`<div class="sheet ia-sheet">${head(tr("ia.title", "Import from Another App"))}
       <div class="sheet-body">
         <p class="mini" style="margin:0 0 6px">${esc(tr("ia.intro", "Bring in your flashcards, tasks and notes. Files are read on this device and nothing is uploaded."))}</p>
-        <div class="menu-list ia-apps">${APPS().map(([id, name, how]) => `<button type="button" data-act="${PASTE[id] ? "ia-paste" : id === "onenote" ? "on-open" : "ia-pick"}" data-id="${id}">${id === "onenote" && window.SBONENOTE ? SBONENOTE.icon(24, "ia-ms") : ""}<span>${esc(name)}<span class="sub">${esc(how)}</span></span></button>`).join("")}</div>
+        <div class="menu-list ia-apps">${APPS().map(([id, name, how]) => `<button type="button" data-act="${PASTE[id] ? "ia-paste" : id === "onenote" ? "on-open" : "ia-pick"}" data-id="${id}"><span>${id === "onenote" && window.SBONENOTE ? SBONENOTE.icon(18, "ia-ms") : ""}${esc(name)}<span class="sub">${esc(how)}</span></span></button>`).join("")}</div>
         <div class="ia-drop" id="iaDrop"><span>${esc(tr("ia.drop", "Drop an .apkg, .colpkg, .csv or .zip file here, or"))}</span> <button type="button" class="btn small" data-act="ia-pick">${esc(tr("ia.choose", "Choose a File"))}</button></div>
         <input type="file" id="iaFile" hidden>
         <p class="status-msg" id="iaMsg" aria-live="polite" style="margin:8px 0 0"></p>

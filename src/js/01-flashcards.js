@@ -7,12 +7,17 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
-  d.cards = d.cards.filter(c => c && c.id).map(c => Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c));
+  // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
+  // hold text there): a real number stays exactly as it is
+  const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
+  const scored = r => { if (r && typeof r === "object") { if ("score" in r) r.score = num0(r.score); if ("total" in r) r.total = num0(r.total); } return r; };
+  d.cards = d.cards.filter(c => c && c.id).map(c => { c = Object.assign({front: "", back: "", box: 0, due: "", seen: 0, right: 0, wrong: 0}, c); c.box = num0(c.box); c.seen = num0(c.seen); c.right = num0(c.right); c.wrong = num0(c.wrong); return c; });
   // copied: the card's text came straight from a course file (a PDF highlight); AI writing from the deck won't repeat it (kept when the card is edited)
   d.cards.forEach(c => { if ("copied" in c) { if (c.copied) c.copied = true; else delete c.copied; } });
   if (!Array.isArray(d.quizzes)) d.quizzes = [];
+  d.quizzes = d.quizzes.filter(q => q && typeof q === "object").map(scored);
   if (!Array.isArray(d.aiQuizzes)) d.aiQuizzes = [];
-  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
+  d.aiQuizzes = d.aiQuizzes.filter(q => q && q.id && Array.isArray(q.questions)).map(q => Object.assign({title: "Practice Quiz", style: "", results: [], sources: []}, q, {results: (Array.isArray(q.results) ? q.results : []).filter(r => r && typeof r === "object").map(scored), questions: q.questions.filter(x => x && x.id).map(x => Object.assign({type: "single", stem: "", options: [], correct: [], answer: "", rationale: "", notes: [], topic: "", source: ""}, x))}));
   return d;
 }
 // Your own order (set by dragging) comes first; decks never moved follow, oldest first
@@ -183,14 +188,15 @@ const deckStats = d => {
   const last = d.quizzes[d.quizzes.length - 1], known = DR.deck(live, todayISO());
   return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known, susp};
 };
-const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(cardDue).length, 0);
-// What a review session of these decks holds: every due card (up to 60) and up to 20 new ones
+const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c.draft && cardDue(c)).length, 0);
+// What a review session of these decks holds: every due card (up to 60) and up to 20 new ones.
+// due is every card due (as the Review tab's badge counts them); now is how many of them one session takes
 const STUDY_MAX = 60, STUDY_NEW = 20;
 function studyCounts(deckIds){
   const due = [], fresh = [];
   deckIds.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.draft || c.suspended) return; if (cardDue(c)) due.push({deckId: id, cardId: c.id, c}); else if (cardNew(c)) fresh.push({deckId: id, cardId: c.id, c}); }); });
   const p = sessionPlan(due, fresh);
-  return {due: p.owed.length + p.early.length, fresh: p.fresh.length};
+  return {due: due.length, now: p.owed.length + p.early.length, fresh: p.fresh.length};
 }
 // The Review tab shows how many cards are due
 // A deck's face is cut to its rounded shape in one piece (100-phone.css): its own corner radius, which differs by card style,
@@ -263,7 +269,7 @@ function qzDelete(ref){
 function archivedQuizzesSheet(){
   const list = quizzesAll(true);
   openSheet(`<div class="sheet fc-arch-sheet">${head("Archived Quizzes")}<div class="sheet-body">
-    <p class="mini" style="margin:0 0 10px">${list.length ? "Quizzes you archived stay here, out of your quiz list, until you restore them." : "No archived quizzes. Use a quiz's Archive button to put it away here without deleting it."}</p>
+    ${/* empty: the same empty-state box as Archived Decks, not a lone small sentence */ list.length ? `<p class="mini" style="margin:0 0 10px">Quizzes you archived stay here, out of your quiz list, until you restore them.</p>` : `<div class="empty fc-arch-empty"><span class="fc-arch-ic" aria-hidden="true">${ARCHIVE}</span><strong>No Archived Quizzes</strong>Use a quiz's Archive button to put it away here without deleting it.</div>`}
     ${list.length ? `<div class="deck-archived"><ul>${list.map(({d, qz}) => { const c = courseOf(d.courseId);
       return `<li><span class="da-name"><b>${esc(qz.title || "Practice Quiz")}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${qz.questions.length} question${qz.questions.length === 1 ? "" : "s"}</span></span><span class="da-btns"><button class="btn small" data-act="qz-unarchive" data-id="${esc(d.id + ":" + qz.id)}">Restore</button><button class="btn small danger" data-act="qz-arch-del" data-id="${esc(d.id + ":" + qz.id)}" aria-label="Delete ${esc(qz.title || "Practice Quiz")}">Delete</button></span></li>`; }).join("")}</ul></div>` : ""}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
@@ -273,11 +279,12 @@ function viewQuizDetail(d, qz){
   const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], best = res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0);
   const TL = {single: "One answer", multiple: "Select all that apply", order: "Put in order", truefalse: "True or false", short: "Short answer"};
   const CHK = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>`;
+  // True and False are lettered T and F, as on the question while it's taken (they were A and B here)
   const hide = !!ui.qzHide, L = k => String.fromCharCode(65 + k);
   const ans = (q, i) => {
     if (q.type === "short") return `<div class="qzd-ans qzd-hide" data-act="qz-reveal" data-i="${i}"><span class="qzd-ck">${CHK}</span><span>${esc(q.answer)}</span></div>`;
     if (q.type === "order") return `<ol class="qzd-opts qzd-hide" data-act="qz-reveal" data-i="${i}">${q.correct.map((ix, k) => `<li><span class="qzd-l">${k + 1}</span><span>${esc(q.options[ix])}</span></li>`).join("")}</ol>`;
-    return `<ul class="qzd-opts qzd-mc" data-act="qz-reveal" data-i="${i}">${q.options.map((o, k) => { const ok = q.correct.includes(k); return `<li class="${ok ? "ok" : ""}"><span class="qzd-l"><i class="lt">${L(k)}</i>${ok ? `<i class="ck">${CHK}</i>` : ""}</span><span>${esc(o)}</span></li>`; }).join("")}</ul>`;
+    return `<ul class="qzd-opts qzd-mc" data-act="qz-reveal" data-i="${i}">${q.options.map((o, k) => { const ok = q.correct.includes(k); return `<li class="${ok ? "ok" : ""}"><span class="qzd-l"><i class="lt">${q.type === "truefalse" && /^(true|false)$/i.test(String(o).trim()) ? String(o).trim()[0].toUpperCase() : L(k)}</i>${ok ? `<i class="ck">${CHK}</i>` : ""}</span><span>${esc(o)}</span></li>`; }).join("")}</ul>`;
   };
   const qs = qz.questions.map((q, i) => `<li class="qzd-q${typeof aiFresh === "function" && aiFresh(q.id) ? " ai-new" : ""}"><span class="qzd-n">${i + 1}</span><div class="qzd-body">
       <span class="qzd-type">${esc(TL[q.type] || "Question")}</span>
@@ -288,15 +295,15 @@ function viewQuizDetail(d, qz){
   return `<button class="back" data-act="qz-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Quizzes</button>
     <div class="deck-head g2-head dk2" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">${qz.kind === "case" ? "Case Study" : "Quiz"}</span></span>
-        <div class="row-actions"><button class="btn primary" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-description="${RV_HOW}">Start</button><button class="btn" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Share</button><button class="btn" data-act="qz-edit" data-id="${esc(ref)}">Edit</button><button class="btn" data-act="qz-archive" data-id="${esc(ref)}">Archive</button><button class="btn" data-act="ai-quiz-del" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Delete</button></div></div>
+        <div class="row-actions"><button class="btn primary" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-description="${RV_HOW}">${/* the same word as its card's button */ res.length ? "Retake" : "Start"}</button><button class="btn" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Share</button><button class="btn" data-act="qz-edit" data-id="${esc(ref)}">Edit</button><button class="btn" data-act="qz-archive" data-id="${esc(ref)}">Archive</button><button class="btn" data-act="ai-quiz-del" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">Delete</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(qz.title || "Practice Quiz")}</h2>
           <p class="deck-src">From <b>${esc(quizFrom(d, qz))}</b></p>
-          <div class="deck-stats ds-strip">${dStat(qz.questions.length, qz.questions.length === 1 ? "question" : "questions")}${last ? dStat(`${last.score}/${last.total}`, "last score") + dStat(`${Math.round(best * 100)}%`, "best", best >= 0.7 ? "ok" : "") : ""}</div></div></div>
+          <div class="deck-stats ds-strip">${dStat(qz.questions.length, qz.questions.length === 1 ? "question" : "questions")}${last ? dStat(/* a percent like best beside it and the quiz's card ("3/10" next to "30%" read as two scales) */ `${last.total ? Math.round(last.score / last.total * 100) : 0}%`, "last score") + dStat(`${Math.round(best * 100)}%`, "best", best >= 0.7 ? "ok" : "") : ""}</div></div></div>
     </div>
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${qz.kind === "case" && qz.scenario ? `<p class="qzd-scen">${esc(qz.scenario)}</p>` : ""}
     <section class="c2-card2 c2-box qzd-card${hide ? " qzd-hidden" : ""}" style="--c:${esc(colorOf(d.courseId))}"><div class="qzd-head">${c2Head("goals", "Questions", qz.questions.length)}<button type="button" class="btn small" data-act="qz-hide" aria-pressed="${hide}">${hide ? "Show Answers" : "Hide Answers"}</button></div>
-      ${hide ? `<p class="mini qzd-hint">Answers are hidden. Tap one to check it.</p>` : ""}<ol class="qzd-list">${qs}</ol></section>`;
+      ${hide ? `<p class="mini qzd-hint">Answers are hidden. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} one to check it.</p>` : ""}<ol class="qzd-list">${qs}</ol></section>`;
 }
 // A quiz's cover: its first question on the sheet, with empty answer bubbles. The right answer is never marked, and never listed first
 function qzSheet(qz){
@@ -314,7 +321,8 @@ function viewQuizzes(){
   const cards = list.map(({d, qz}) => { const c = courseOf(d.courseId), res = qz.results || [], last = res[res.length - 1], n = qz.questions.length, nm = esc(qz.title || "Practice Quiz"), key = esc(d.id + ":" + qz.id);
     const best = res.length ? Math.round(res.reduce((m, r) => Math.max(m, r.total ? r.score / r.total : 0), 0) * 100) : null, lastPct = last && last.total ? Math.round(last.score / last.total * 100) : null;
     // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
-    const meta = best != null ? `Best ${best}% · last ${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
+    // each score keeps its word: a narrow card wrapped "Best 0% · last" above a lone "0%"
+    const meta = best != null ? `Best\u00a0${best}% · Last\u00a0${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
@@ -364,16 +372,18 @@ function reviewHeroHtml(){
   const course = ui.filter || "all", inC = decksArr().filter(d => course === "all" || d.courseId === course), cards = inC.reduce((s, d) => s + d.cards.filter(c => !c.draft && !c.suspended).length, 0);
   if (!cards) return "";
   const ids = readyDecks(course), n = studyCounts(ids), ready = n.due + n.fresh, w = weakSpots(inC.map(d => d.id));
-  const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+  const names = ids.map(id => state.decks[id].name), deckWords = names.length <= 2 ? names.join(" and ") : `${names.slice(0, 2).join(", ")} and ${names.length - 2}\u00a0more`; // "4 more" stays on one line
   const cids = new Set(inC.map(d => d.courseId).filter(Boolean)), isEx = t => window.SBEXAM ? SBEXAM.EXAMMODE.isExam(t) : /^(Exam|Quiz)$/.test(t.type);
   const ex = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= todayISO() && cids.has(t.courseId) && isEx(t) && dayDiff(todayISO(), t.due) <= 21).sort((a, b) => a.due.localeCompare(b.due))[0];
   const exD = ex ? dayDiff(todayISO(), ex.due) : 0, exWords = ex ? `${ex.title} is ${exD === 0 ? "today" : exD === 1 ? "tomorrow" : `in ${exD} days`}` : "";
   let title, sub, mins = 0;
   if (ready) {
-    mins = Math.max(1, Math.round((n.due * 10 + n.fresh * 20) / 60));
+    mins = Math.max(1, Math.round((n.now * 10 + n.fresh * 20) / 60));
     // due and new cards are counted apart, so the number due matches the Review tab's badge (which counts due cards only)
     title = n.due && n.fresh ? `${n.due} card${n.due === 1 ? "" : "s"} due + ${n.fresh} new` : n.fresh ? `${n.fresh} new card${n.fresh === 1 ? "" : "s"} to learn` : `${ready} card${ready === 1 ? "" : "s"} ready to review`;
     sub = [`About ${mins} minute${mins === 1 ? "" : "s"}`, deckWords, exWords];
+    // more due than one session takes: the time is for this session, and the rest wait for the next
+    if (n.due > n.now) sub.splice(1, 0, `${n.now} this session, the rest next time`);
     // exam-aware: how many of today's cards count toward the nearest exam whose Prep Plan links their deck
     const forEx = {}; inC.forEach(d => { const e = fcTopicExam(d.id); if (e) { const k = d.cards.filter(c => !c.draft && !c.suspended && cardDue(c)).length; if (k) forEx[e.id] = {e, n: ((forEx[e.id] || {}).n || 0) + k}; } });
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
@@ -390,7 +400,9 @@ function reviewHeroHtml(){
   const listen = ready && window.SBLISTEN && SBLISTEN.can() ? `<button class="btn rv-listen" data-act="ls-review" data-course="${esc(course)}" aria-label="Listen to these cards">${SBLISTEN.icon}<span>Listen</span>${window.SBPRO && SBPRO.locked && SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>` : "";
   // the time reads "About 7 minutes", or "~7 min" where a phone keeps it to one line
   // the exam opens itself (its date, a jump to the Calendar), so the countdown connects to the planner
-  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x)).join(" · ");
+  const subHtml = sub.filter(Boolean).map((x, i) => i === 0 && mins ? `<span class="rv-min-l">${esc(x)}</span><span class="rv-min-s">~${mins} min</span>` : ex && x === exWords ? `<button type="button" class="link-btn rv-exam" data-act="edit-task" data-id="${esc(ex.id)}" title="Open ${esc(ex.title)}">${esc(x)}</button>` : esc(x))
+    // the "·" before the exam link is its own span: rvExamDot hides it when the line wraps there, so no line ends on a lone dot
+    .map((h, i) => i === 0 ? h : / rv-exam"/.test(h) ? ` <span class="rv-dot" aria-hidden="true">·</span> ${h}` : ` · ${h}`).join("");
   return `<section class="rv-hero${ready ? "" : " done"}" aria-label="Review">
     <span class="rv-stack" aria-hidden="true"><i></i><i></i><i></i></span>
     <div class="rv-t"><h3>${esc(title)}</h3><p>${subHtml}</p></div>
@@ -723,15 +735,24 @@ const ROWS = {line: "\n", semicolon: ";", hashes: "####"};
 function parseCards(text, sep, rows){
   const out = [], bad = [];
   text = String(text || "").replace(/\r/g, "");
-  const by = rows && ROWS[rows] ? ROWS[rows] : text.includes("####") ? "####" : "\n";
+  const auto = !sep || sep === "auto";
+  // one line of "term,definition; term,definition" pairs: each pair is a card
+  const semiRows = auto && !(rows && ROWS[rows]) && !text.trim().includes("\n") && (() => { const p = text.split(";").filter(x => x.trim()); return p.length >= 2 && p.every(x => /\t| [-–—=] |:|,/.test(x)); })();
+  const by = rows && ROWS[rows] ? ROWS[rows] : text.includes("####") ? "####" : semiRows ? ";" : "\n";
   text.split(by).forEach(line => {
     line = by === "\n" ? line : line.replace(/^\n+|\n+$/g, "");
+    // a list's bullet or number ("- ", "• ", "1. ") isn't part of the term
+    if (auto) line = line.replace(/^\s*(?:[-*•–]\s+|\d{1,3}[.)]\s+)/, "");
     if (!line.trim()) return;
     let i = -1, s = "";
     // a separator inside math ($...$, \(...\), \[...\]) is part of the formula: look for it with the math blanked out
     const flat = line.replace(/\$\$[\s\S]*?\$\$|\$[^$\n]+?\$|\\\([\s\S]*?\\\)|\\\[[\s\S]*?\\\]/g, m => "\u0001".repeat(m.length));
-    if (sep && sep !== "auto") { s = SEPS[sep]; i = flat.indexOf(s); }
-    else for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = flat.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+    if (!auto) { s = SEPS[sep]; i = flat.indexOf(s); }
+    else {
+      for (const cand of ["\t", " - ", " – ", " — ", " : ", ": ", " = ", " ; ", ";", ","]) { const k = flat.indexOf(cand); if (k > 0) { i = k; s = cand; break; } }
+      // "H2O:water" (a colon with no space, not a time like 10:30)
+      if (i <= 0) { const m = /(?<!\d):|:(?!\d)/.exec(flat); if (m && m.index > 0) { i = m.index; s = ":"; } }
+    }
     if (i <= 0) { bad.push(line); return; }
     const front = line.slice(0, i).trim(), back = line.slice(i + s.length).trim();
     if (front && back) out.push({front, back}); else bad.push(line);
@@ -756,7 +777,7 @@ function addCardSheet(d){
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
       <span class="mini kbd-only">Ctrl + Enter adds the card and keeps this open for the next one</span>
-      ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button></p>` : ""}
+      ${window.SBPRO && SBPRO.openImageCards ? `<p class="fc-pic-add mini">Or cover the labels on a diagram: <button type="button" class="btn small" data-act="pro-cf-open" data-id="${esc(d.id)}">From Slides or a Photo${SBPRO.locked() && typeof PRO_BADGE === "string" ? " " + PRO_BADGE : ""}</button>${SBPRO.locked() && SBPRO.imageSets && SBPRO.imageSets(d).length ? ` <button type="button" class="btn small" data-act="pro-cf-sets" data-id="${esc(d.id)}">Your Picture Cards</button>` : ""}</p>` : ""}
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="submit" class="btn primary">Add Card</button></div>
   </form>`);
@@ -961,7 +982,7 @@ function viewStudy(){
     ${fcChipsHtml(c, f)}
     ${c.img && window.SBPRO && SBPRO.studyCard ? SBPRO.studyCard(d, c, f) : `<button class="flip flip-cs cs-${cardStyleOf(d)} ${f.flipped ? "is-flipped" : ""}${c.img ? " has-img" : ""}" data-act="fc-flip" style="--c:${esc(colorOf(d.courseId))}" aria-label="${f.flipped ? "Flip card back to the front" : "Flip card"}" aria-describedby="fcFaceNow">
       <span class="flip-inner">
-        <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">Tap<span class="kbd-only"> or press Space</span> to flip</span></span>
+        <span class="face front"${f.flipped ? ` aria-hidden="true"` : ` id="fcFaceNow"`}><span class="face-label">Front${(f.deckIds || []).length > 1 && d ? `<span class="face-deck"> · ${esc(d.name)}${(ex => ex && ex.days <= EXAM_SOON ? ` (${esc(ex.title)})` : "")(fcExams()[d.courseId])}</span>` : ""}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, false) : `<span class="face-text">${esc(c.front)}</span>`}<span class="face-hint" aria-hidden="true">${/* a mouse clicks the card; "Tap" read wrong on a laptop */ matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"}<span class="kbd-only"> or press Space</span> to flip</span></span>
         <span class="face back"${f.flipped ? ` id="fcFaceNow"` : ` aria-hidden="true"`}><span class="face-label">${esc(tr("fc.side.back", "Back"))}</span>${c.img && window.SBPRO && SBPRO.cardFace ? SBPRO.cardFace(c, true) : `<span class="face-text">${esc(c.back)}</span><span class="face-hint" aria-hidden="true">${esc(c.front)}</span>`}</span>
       </span>
     </button>`}
@@ -974,7 +995,7 @@ function viewStudy(){
 }
 
 /* Quizzes made automatically from your cards */
-const normAns = s => String(s || "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉]/g, c => String("⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) >= 0 ? "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) : "₀₁₂₃₄₅₆₇₈₉".indexOf(c))).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\([^)]*\)/g, " ").replace(/[^a-z0-9%.\- ]+/g, " ").replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
+const normAns = s => String(s || "").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉]/g, c => String("⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) >= 0 ? "⁰¹²³⁴⁵⁶⁷⁸⁹".indexOf(c) : "₀₁₂₃₄₅₆₇₈₉".indexOf(c))).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/\([^)]*\)/g, " ").replace(/[^\p{L}\p{M}\p{N}%.\- ]+/gu, " ").replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
 function lev(a, b){
   if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
   let prev = Array.from({length: b.length + 1}, (_, i) => i);
@@ -1116,11 +1137,19 @@ function gradeNumeric(given, expected){
   const tol = k.whole && f === 1 ? 1e-9 * Math.max(1, Math.abs(kv)) : Math.max(0.006 * Math.abs(kv), k.step != null ? k.step / 2 : 0, 1e-12);
   return cands.some(v => isFinite(v) && Math.abs(v - kv) <= tol + 1e-12 * Math.abs(kv));
 }
+// The answers a key allows: "big / large", "big; large" and "big/large" are each word on its own. A slash with no spaces in
+// anything that reads as math ("1/x", "a/b", "sin/cos", "x/2") is a fraction, never two answers (typing "x" isn't "1/x")
+function gwAlts(expected){
+  const e = String(expected || ""), bare = e.split(/\s*;\s*/).every(p => p.split("/").length < 2 || (!/[\d^()+=*<>]|\b(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|lim)\b/i.test(p) && p.split(/\s*\/\s*/).every(w => /^[\p{L}][\p{L}\p{M}' \-]*[\p{L}]$/u.test(w))));
+  return [e].concat(e.split(bare ? /\s*[\/;]\s*/ : /\s+\/\s+|\s*;\s*/));
+}
 function gradeWritten(given, expected){
-  const g = normAns(given); if (!g) return {correct: false};
+  const g = normAns(given);
+  // only symbols or emoji (nothing left once normalized): the same symbols count
+  if (!g) { const raw = String(given || "").trim(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim()}; }
   // a number marked as a number (and a key like "2/3" isn't split into "2" or "3" below)
   const nv = gradeNumeric(given, expected); if (nv != null) return {correct: nv};
-  const alts = [expected].concat(String(expected).split(/\s*[\/;]\s*/)).map(normAns).filter(Boolean);
+  const alts = gwAlts(expected).map(normAns).filter(Boolean);
   if (alts.includes(g)) return {correct: true};
   const gw = gwWords(g);
   for (const a of alts) {
@@ -1186,7 +1215,7 @@ function quizSheet(deckIds){
   const have = [...sel].reduce((t, id) => t + (state.decks[id] ? state.decks[id].cards.length : 0), 0), qn = last.qn !== "all" && have < Number(last.qn) ? "all" : last.qn;
   openSheet(`<form class="sheet">${head(ai ? `Practice Quiz with ${aiWho("AI")}` : "Practice Quiz")}
     <div class="sheet-body">
-      <fieldset><legend>Decks</legend><div class="check-list">${ds.map(d => `<label class="mi-check"><input type="checkbox" name="deck" value="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""}> ${esc(d.name)} <span class="mini">${d.cards.length} cards</span></label>`).join("")}</div></fieldset>
+      <fieldset><legend>Decks</legend><div class="check-list">${ds.map(d => `<label class="mi-check qz-dk"><input type="checkbox" name="deck" value="${esc(d.id)}" ${sel.has(d.id) ? "checked" : ""}><span>${/* one text block, so a long name wraps with its count after it */ esc(d.name)} <span class="mini">${d.cards.length}\u00a0cards</span></span></label>`).join("")}</div></fieldset>
       <label class="f"><span class="lh">Quiz Name</span><input type="text" name="qname" maxlength="120" value="${esc(uniqueQuizTitle((state.decks[[...sel][0]] || ds[0]).name + " Quiz"))}"></label>
       <fieldset><legend>Questions</legend>${seg("qn", [["5", "5"], ["10", "10"], ["20", "20"], ["all", "All"]], qn)}</fieldset>
       <fieldset><legend>Question Types</legend><div class="check-list row">
@@ -1244,7 +1273,7 @@ function quizFromCardsLocal(decks, n, types, dir, title){
   const qid = uid(), name = uniqueQuizTitle(title);
   d.aiQuizzes = (d.aiQuizzes || []).concat({id: qid, title: name, style: "", created: Date.now(), sources: decks.map(id => (state.decks[id] || {}).name || ""), fromCards: true, questions: qs, results: []}); d.updated = Date.now();
   ui.deckId = null;
-  saveDeck(d, `Saved ${name} to Quizzes`);
+  saveDeck(d, "Saved your quiz to Quizzes"); // its name is the page title just behind; a long one made this toast three lines over the answers
   startAiQuiz(d.id, qid);
 }
 function startQuiz(questions, deckIds, opts){
@@ -1630,6 +1659,15 @@ function rvTitlesFit(scope){
     let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
   }
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => rvTitlesFit()); });
-try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") rvTitlesFit(); }); } catch (e) {}
+// The review hero's exam link: when the line wraps at the "·" before it, the dot would hang at a line's end (or start one), so it hides
+function rvExamDot(){
+  document.querySelectorAll("#view .rv-t .rv-dot").forEach(dot => {
+    dot.style.visibility = ""; const ex = dot.parentElement.querySelector(".rv-exam"), a = dot.getBoundingClientRect(), b = ex && ex.getClientRects()[0];
+    if (!b || !a.width) return;
+    const left = dot.parentElement.getBoundingClientRect().left + parseFloat(getComputedStyle(dot.parentElement).paddingLeft || 0);
+    if (b.top > a.bottom - 4 || a.left - left < 3) dot.style.visibility = "hidden";
+  });
+}
+hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") { rvTitlesFit(); rvExamDot(); } }); } catch (e) {}

@@ -259,7 +259,8 @@ const EXAMPREP = (() => {
     if (inp.rest && days.length >= 4 && days[days.length - 1].date === last) { days.pop(); restDay = true; }
     if (inp.light !== false && days.length >= 3) lightDay = days[days.length - 1];
     const reg = days.filter(d => d !== lightDay);
-    const maxT = intensity <= 60 ? 2 : MAX_TOPICS;
+    // (with one study day left, every topic has to fit on it: as many as hold a 20-minute session each)
+    const maxT = reg.length === 1 ? Math.max(MAX_TOPICS, Math.floor(reg[0].cap / (MIN_SESSION * 2))) : intensity <= 60 ? 2 : MAX_TOPICS;
     /* inp.need: the minutes of study this exam still needs (the planner's own estimate, less sessions already done). When the
        chosen intensity can't hold it, the days take more of their free time, up to what each has, so a 22% final needing
        10 hours doesn't get a 5-hour plan; and each topic's share grows to match (below). */
@@ -399,6 +400,19 @@ const EXAMPREP = (() => {
       const late = recapPool.filter(after).slice().reverse(), any = reg.filter(after).slice().reverse();
       const hit = firstFit([late.filter(d => !d.heavy), late, any], t, t.touches.recap, MIN_SESSION);
       if (hit) { putIn(hit.d, t, "recap", hit.m); lastTouch[t.id] = hit.d.date; }
+    });
+    /* What a topic's sessions couldn't place (its reviews need a later day, and an exam a day or two away has none) goes into
+       that topic's own sessions where their day still has room, latest first. Without it a close exam got a fraction of the
+       free time it has ("1h of study, needs 9h 45m" with hours free today). Card sessions keep their size (it's the cards due). */
+    order.filter(t => active.includes(t)).forEach(t => {
+      const mine = []; let placed = 0;
+      reg.forEach(d => d.items.forEach(it => { if ((it.topics || [])[0] === t.id) { placed += it.min; if (it.kind !== "cards") mine.push({d, it}); } }));
+      let miss = r5(t.min - placed);
+      for (const {d, it} of mine.reverse()) {
+        if (miss < 5) break;
+        const add = Math.min(miss, Math.floor((d.cap - d.used) / 5) * 5); if (add <= 0) continue;
+        it.min += add; d.used += add; miss -= add;
+      }
     });
     if (lightDay && lightMin) {
       const top = active.slice().sort((a, b) => b.score - a.score).slice(0, 3).map(t => t.name);
@@ -1244,14 +1258,16 @@ function mapSvgHtml(ex, M){
     const satH = shown.map((s, k) => { const sp = 0.62, a = p.a + (k - (shown.length - 1) / 2) * sp, d = r + 13, x = p.x + d * Math.cos(a), y = p.y + d * Math.sin(a) * 0.9;
       return `<g class="tm-sat k-${s.k}"><title>${esc(SAT_N[s.k] + ": " + s.title)}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="7.5"/><text x="${x.toFixed(1)}" y="${(y + 3.2).toFixed(1)}">${SAT_L[s.k]}</text></g>`; }).join("")
       + (more > 0 ? `<text class="tm-more" x="${(p.x + (r + 26) * out.x).toFixed(1)}" y="${(p.y + (r + 26) * out.y * 0.9 + 3).toFixed(1)}">+${more}</text>` : "");
-    // the label sits under the node, or above it for the topics in the top half
-    const lab = wrap2(v.t.name, n > 8 ? 12 : 15), below = p.y >= cy - 4 || n === 1, ly = below ? p.y + r + 13 + (sats.length && out.y > 0.5 ? 12 : 0) : p.y - r - 8 - (lab.length - 1) * 12 - (sats.length && out.y < -0.5 ? 12 : 0);
+    // the label sits under the node, or above it for the topics in the top half; it moves past the satellites when they fan out on its
+    // side (a topic at 4 or 8 o'clock had its "N" badge drawn over its name), with a little more room above where the badge sat on the name
+    const lab = wrap2(v.t.name, n > 8 ? 12 : 15), below = p.y >= cy - 4 || n === 1, ly = below ? p.y + r + 13 + (sats.length && out.y > 0.25 ? 12 : 0) : p.y - r - 8 - (lab.length - 1) * 12 - (sats.length && out.y < -0.25 ? 16 : 0);
     const label = `<text class="tm-lab" x="${p.x.toFixed(1)}" y="${ly.toFixed(1)}">${lab.map((t, k) => `<tspan x="${p.x.toFixed(1)}" dy="${k ? 12 : 0}">${esc(t)}</tspan>`).join("")}</text>`;
     return `<g class="tm-node l-${v.lvl}${on ? " is-on" : ""}${M.next && v === M.next ? " is-next" : ""}" role="button" tabindex="0" data-pp="tm-pick" data-topic="${esc(v.t.id)}" aria-pressed="${on}" aria-label="${esc(`${v.t.name}: ${LV[v.lvl]}${M.next && v === M.next ? ", do next" : ""}. ${sats.length} linked`)}">
       ${satH}<circle class="tm-dot" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r}"/>${M.next && v === M.next ? `<circle class="tm-ring" cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${r + 4}"/>` : ""}<text class="tm-in" x="${p.x.toFixed(1)}" y="${(p.y + 4).toFixed(1)}">${v.lvl === "none" ? "?" : ""}</text>${label}</g>`;
   }).join("");
-  // fit the height to what is drawn (three topics leave the bottom of the ellipse empty)
-  const ys = pos.map(p => p.y).concat([cy]), y0 = Math.max(0, Math.floor(Math.min(...ys) - r - 46)), y1 = Math.min(H, Math.ceil(Math.max(...ys) + r + 46));
+  // fit the height to what is drawn (three topics leave the bottom of the ellipse empty); the top topic's name gets room above it,
+  // so it doesn't press against the line of text over the map (it was clipped to the top of the drawing, y 0)
+  const ys = pos.map(p => p.y).concat([cy]), y0 = Math.floor(Math.min(...ys) - r - 50), y1 = Math.min(H, Math.ceil(Math.max(...ys) + r + 46));
   const svg = `<svg class="tm-svg" viewBox="0 ${y0} ${W} ${y1 - y0}" role="group" aria-label="${esc(`Map of the ${n} topics on ${ex.title}. ${mapLine(M)}`)}">${lines}
     <g class="tm-exam"><circle cx="${cx}" cy="${cy}" r="34"/><text x="${cx}" y="${cy - 2}">${esc(name)}</text><text class="tm-exam-d" x="${cx}" y="${cy + 12}">${esc(fmtShort(ex.due))}</text></g>${nodes}</svg>`;
   const key = `<p class="tm-key mini" aria-hidden="true">${["weak", "ok", "strong", "none"].map(k => `<span><i class="l-${k}"></i>${LV[k]}</span>`).join("")}<span class="tm-key-s">D Deck · N Note · C Class · F File</span></p>`;
@@ -1844,7 +1860,8 @@ function open(id, o){
 
   if (ex.due <= todayISO() && !have) { toast("That exam is today or has passed, so there's nothing left to plan before it."); S = null; return; }
   sheet();
-  if (have && !o.edit) { S.step = "view"; drawView(); }
+  // through draw(), so the footer gets its plan-view layout (buttons at the right, filling the width on a phone) from the first look
+  if (have && !o.edit) { S.step = "view"; draw(); }
   else if (!have && !o.edit) { S.step = "choose"; drawChoose(); }
   else { if (have) S.replan = true; autoSeed(ex); drawPlan(); }
 }
@@ -1877,7 +1894,7 @@ function formHtml(t){
   if (!t || !MILESTONE(t.type)) return t && window.SBTEACH ? SBTEACH.taskHtml(t) : "";
   const sm = summaryOf(t), today = todayISO(), over = t.due && t.due < today;
   if (!sm) return t.status === "done" || over ? "" : `<div class="pp-form"><div><b>Exam Prep</b><span class="mini"> Spread review sessions across the days before, with your decks and notes.</span></div><button type="button" class="btn small primary" data-act="exam-plan" data-id="${esc(t.id)}">Plan My Prep</button></div>`;
-  return `<div class="pp-form"><div><b>Prep plan</b><span class="mini"> ${esc(sm.line)}${sm.missed ? ` · ${sm.missed} slipped` : ""}${sm.moved ? " · date changed" : ""}</span><div class="pp-bar" role="img" aria-label="${sm.pct == null ? sm.done + " of " + sm.total + " sessions done" : "Readiness " + sm.pct + " percent"}"><i style="width:${sm.pct == null ? Math.round(sm.done / sm.total * 100) : sm.pct}%"></i></div></div><button type="button" class="btn small primary" data-act="exam-plan" data-id="${esc(t.id)}">Open Prep Plan</button></div>`;
+  return `<div class="pp-form"><div><b>Prep Plan</b><span class="mini"> ${esc(sm.line)}${sm.missed ? ` · ${sm.missed} slipped` : ""}${sm.moved ? " · date changed" : ""}</span><div class="pp-bar" role="img" aria-label="${sm.pct == null ? sm.done + " of " + sm.total + " sessions done" : "Readiness " + sm.pct + " percent"}"><i style="width:${sm.pct == null ? Math.round(sm.done / sm.total * 100) : sm.pct}%"></i></div></div><button type="button" class="btn small primary" data-act="exam-plan" data-id="${esc(t.id)}">Open Prep Plan</button></div>`;
 }
 function rowBtn(t){
   if (!t || !MILESTONE(t.type) || t.status === "done" || !t.due || t.due < todayISO()) return "";
@@ -1888,7 +1905,7 @@ const rowLine = t => { if (!t || !MILESTONE(t.type) || t.status === "done") retu
 const courseExams = c => upcoming().filter(t => t.courseId === c.id).slice(0, 3);
 function courseHtml(c){
   const list = courseExams(c); if (!list.length) return "";
-  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map((t, i) => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""} · ${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm || i ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
+  return c2Box("exams", "Upcoming Exams", list.length, `<ul class="pp-exams">${list.map((t, i) => { const sm = summaryOf(t), d = dayDiff(todayISO(), t.due); const ch = chipHtml(t), ln = sm ? (ch ? sm.line.replace(/ · readiness \d+%/, "") : sm.line) : ""; return `<li><button type="button" class="pp-ex-main" data-act="edit-task" data-id="${esc(t.id)}"><b>${esc(t.title)}</b><span class="mini"><span class="pp-nw">${esc(fmtDate(t.due))}${t.time ? " at " + esc(fmtTime(t.time)) : ""}</span> <span class="pp-nw pp-rel"><span class="pp-sep">· </span>${d === 0 ? "today" : d === 1 ? "tomorrow" : d + " days"}</span>${ln ? " · " + esc(ln) : ""}</span>${ch}</button><button type="button" class="btn small ${sm || i ? "" : "primary"}" data-act="exam-plan" data-id="${esc(t.id)}">${sm ? "Prep Plan" : "Plan My Prep"}</button></li>`; }).join("")}</ul>`);
 }
 /* the companion */
 function offer(){

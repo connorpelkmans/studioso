@@ -35,6 +35,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   const mkCtx = async (now, w = 1280, h = 900, ai = false) => {
     const ctx = await browser.newContext({viewport: {width: w, height: h}, timezoneId: TZ, locale: "en-US"});
     await ctx.addInitScript(([seed, withAi]) => {
+      // an own Gemini key is only used for an allowed adult account (aiGemAllowed in 01-ai.js); a signed-out test page stands for one with these
+      if (withAi) { window.__SB_TEST = true; window.__SB_ADULT = true; window.__SB_OWN_KEYS = true; }
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
         if (withAi) { localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}})); } } } catch (e) {}
     }, [SEED(), ai]);
@@ -85,7 +87,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.reload(); await page.waitForSelector("#view .qa-wrap"); await page.waitForTimeout(300);
       ok(await card(page).count() === 0, "still hidden after a reload the same day");
       await at(ctx, page, "2026-10-05T09:00:00-04:00");
-      ok(await card(page).count() === 1 && /Last week in review/.test(await card(page).innerText()), "Monday: the card is back, about last week");
+      ok(await card(page).count() === 1 && /Last week in review/i.test(await card(page).innerText()), "Monday: the card is back, about last week");
       await page.click('.wkr-card [data-act="wkr-skip"]'); await page.waitForTimeout(200);
       ok(await card(page).count() === 0, "Skip This Week hides it");
       ok((await store(page)).settings.review.skip === "2026-09-28", "the skip is kept in synced settings");
@@ -102,7 +104,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ctx = await mkCtx("2026-10-04T16:30:00-04:00", W, W === 390 ? 780 : 900); page = await open(ctx);
       await page.click('.wkr-card [data-act="wkr-open"]'); await page.waitForSelector("#dlg .wkr-body .wkr-sec");
       const sheet = await page.locator("#dlg .wkr-body").innerText();
-      ok(/What got done/.test(sheet) && /4\s*task/.test(sheet) && /Quiz 1|Lab 2 write-up|Stats HW 3|Read chapter 4/.test(sheet), "done section with wins");
+      ok(/What got done/i.test(sheet) && /4\s*task/.test(sheet) && /Quiz 1|Lab 2 write-up|Stats HW 3|Read chapter 4/.test(sheet), "done section with wins");
       ok(await page.locator("#dlg .wkr-bars li").count() === 2, "two courses in the bar list");
       ok(/2h 20m/.test(sheet) && /Time is approximate/.test(sheet), "total time, marked approximate");
       const bars = await page.$$eval("#dlg .wkr-bars li", els => els.map(e => e.innerText.replace(/\s+/g, " ")));
@@ -111,10 +113,10 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(await page.locator('#dlg [data-act="wkr-move"]').count() === 2, "a one tap new day for each slipped task");
       ok(/Lab 3 report/.test(sheet) && /Discussion post/.test(sheet) && /still open and their dates have passed/.test(sheet), "slipped list in neutral words");
       ok(!/fail|behind|late|miss|guilt|lazy|overdue/i.test(await page.locator("#dlg .wkr-body").innerText()), "no guilt words in the sheet");
-      ok(/Next week/.test(sheet) && /Midterm/.test(sheet), "next week plan from the forecast");
+      ok(/Next week/i.test(sheet) && /Midterm/.test(sheet), "next week plan from the forecast");
       ok(await page.locator('#dlg [data-act="wkr-prep"][data-id="s3"]').count() === 1, "the exam with no study plan offers Plan My Prep");
       // Coach (99-coach.js) has a move here (the Midterm has no Prep Plan), so it takes the gentle idea's place
-      ok(!/One gentle idea/.test(sheet) && /Midterm is in 5 days/.test(await page.locator("#dlg #wkrCoach").innerText()) && await page.locator('#dlg #wkrCoach [data-act="coach-apply"][data-id="prep:s3"]').count() === 1, "Coach's move, tied to a real exam, replaces the gentle idea");
+      ok(!/One gentle idea/i.test(sheet) && /Midterm is in 5 days/.test(await page.locator("#dlg #wkrCoach").innerText()) && await page.locator('#dlg #wkrCoach [data-act="coach-apply"][data-id="prep:s3"]').count() === 1, "Coach's move, tied to a real exam, replaces the gentle idea");
       ok(await page.locator('#dlg [data-act="wkr-ai"]').count() === 0, "no AI recap button when AI is not set up");
       await noOverflow(page, "in the review sheet @" + W); await bigEnough(page, "#dlg .wkr-body button, #dlg .wkr-sheet .sheet-foot button", "in the review sheet @" + W);
       const before = (await store(page)).tasks.find(t => t.id === "s1").due;
@@ -135,7 +137,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.keyboard.press("Escape"); await page.waitForTimeout(200);
       await page.reload(); await page.waitForTimeout(300); ok(await card(page).count() === 0, "after reading the review the card is gone for the week");
       await page.click('[data-act="menu"]:visible'); await page.waitForSelector("#dlg .us");
-      const row = page.locator('#dlg [data-act="wkr-open"]'); await row.first().scrollIntoViewIfNeeded().catch(() => {});
+      const row = page.locator('#dlg [data-act="wkr-open"]'); await row.first().scrollIntoViewIfNeeded({timeout: 3000}).catch(() => {});   // (it can be in a closed Settings pane: don't wait the page's 60s for it)
       ok(await page.locator('#dlg [data-act="wkr-open"]').count() === 1 && await page.locator('#dlg [data-act="fgs-open"]').count() === 1, "Settings has Weekly Review and Gentle Study Streak rows");
       ok(await page.evaluate(() => !!document.querySelector('#dlg .us-pane[data-us="study"] [data-act="wkr-open"]')), "both are in Study and AI");
       await page.evaluate(() => document.querySelector('#dlg [data-act="wkr-open"]').click()); await page.waitForSelector("#dlg .wkr-body .wkr-sec");
@@ -159,8 +161,11 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(/A streak that forgives/.test(await page.textContent("#view .fgs-intro")) && /Optional/.test(await page.textContent("#view .fgs-intro")), "says what it is and that it is optional");
       await noOverflow(page, "with the intro @" + W); await bigEnough(page, ".fgs-intro .btn", "on the intro @" + W);
       await page.click('[data-act="menu"]:visible'); await page.waitForSelector("#dlg .us");
-      const oldSub = await page.evaluate(() => { const b = document.querySelector('#dlg [data-act="daily-quote"]'); return b ? b.textContent : ""; });
-      ok(/make progress/i.test(oldSub) || /streak/i.test(oldSub), "Settings still has the original streak line while off: " + oldSub.replace(/\s+/g, " "));
+      // the Today's Quote and Streak row went with the daily quote (DAILY_QUOTE_ON = false in 01-calendar.js): Settings' streak line is
+      // the Gentle Study Streak row's, and the original line stays on the fire chip
+      const oldSub = await page.evaluate(() => { const b = document.querySelector('#dlg [data-act="fgs-open"] .sub'); return b ? b.textContent : ""; });
+      const fireLine = await page.evaluate(() => { const c = document.querySelector("#todayLabel .streak-chip"); return c ? c.getAttribute("data-tipfull") || c.getAttribute("title") || "" : ""; });
+      ok(/^Off\b/.test(oldSub.trim()) && !/study days in a row/.test(oldSub) && /🔥 6-day streak/.test(fireLine), "Settings says the gentle streak is off, and the fire chip keeps the original streak line: " + oldSub.replace(/\s+/g, " ") + " | " + fireLine);
       await page.keyboard.press("Escape");
       await page.click('#view .fgs-intro [data-act="fgs-on"]'); await page.waitForTimeout(300);
       ok(await page.locator("#view .fgs-chip").count() === 1 && await page.locator("#view .fgs-intro").count() === 0, "turning it on shows the chip and retires the intro");
@@ -169,8 +174,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(await page.locator("#todayLabel .streak-chip").count() === 0, "the fire chip is replaced");
       ok((await store(page)).settings.gentle.on === true && (await store(page)).settings.streak.cur === 6, "choice is saved in synced settings; the original counter is untouched");
       await page.click('[data-act="menu"]:visible'); await page.waitForSelector("#dlg .us");
-      const newSub = await page.evaluate(() => document.querySelector('#dlg [data-act="daily-quote"]').textContent);
-      ok(!/🔥|make progress/i.test(newSub) && /study days/.test(newSub), "Today's Quote and Streak now shows the gentle line: " + newSub.replace(/\s+/g, " "));
+      const newSub = await page.evaluate(() => document.querySelector('#dlg [data-act="fgs-open"] .sub').textContent);
+      ok(!/🔥|make progress/i.test(newSub) && /study days/.test(newSub), "Settings' Gentle Study Streak row now shows the gentle line: " + newSub.replace(/\s+/g, " "));
       await page.keyboard.press("Escape");
       await bigEnough(page, ".fgs-chip", "on the chip @" + W); await noOverflow(page, "with the chip @" + W);
       const said = await page.waitForFunction(() => { const b = window.SBCOMP && SBCOMP.bubble && SBCOMP.bubble(); return b && /week|Seven/i.test(b) ? b : false; }, null, {timeout: 45000}).then(h => h.jsonValue()).catch(() => "");

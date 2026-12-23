@@ -392,7 +392,7 @@ async function review(qs, o){
   const found = chk.flags.map(f => `- Question ${f.n}: ${WHY_SAY[f.why] || f.why}${f.with ? ` (question ${f.with})` : ""}.`).concat(chk.missing.length ? [`- No question on: ${chk.missing.join("; ")}.`] : []);
   const parts = [{text: `COURSE MATERIAL\n\n${o.mat.text}`},
     {text: `Exam: ${o.ex.title}. Topics: ${(o.topics.length ? o.topics.map(t => t.name) : [o.ex.title]).join("; ")}.\n\nTHE PAPER'S PLAN\n${String(o.blueprint || "").slice(0, 12000) || "(none)"}\n\nTHE PAPER (${qs.length} questions; * marks a correct option)\n\n${paperText(qs)}\n\nTHE APP'S CHECKS FOUND\n${found.length ? found.join("\n") : "Nothing."}`}];
-  const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
+  const r = await aiCall({task: "quiz", tool: "exam", item: o.ex.id, itemDue: o.ex.due, check: true, maxTokens: 24000, temperature: 0.2, schema: FIX_SCHEMA(), system: REVIEW, signal: o.signal, parts});
   const out = qs.slice(), done = new Set(), cap = Math.ceil(qs.length / 2);
   ((r.data && r.data.fixes) || []).forEach(f => {
     const i = Number(f && f.n) - 1; if (!(i >= 0 && i < qs.length) || done.has(i) || done.size >= cap) return;
@@ -435,7 +435,7 @@ function open(exId){
       ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(iso(new Date(last.m.at))))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
       <fieldset><legend>Questions</legend>
         <div class="segb mock-n" role="group" aria-label="Number of questions">${MOCK.COUNTS.map(k => `<button type="button" data-mk-n="${k}" aria-pressed="${S.n === k}" aria-label="${k} questions">${k}</button>`).join("")}</div>
-        <label class="f" style="margin-top:8px"><span class="lh">Time allowed <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
+        <label class="f" style="margin-top:8px"><span class="lh">${/* Title Case like the Questions and A Past Exam to Follow headings beside it */ "Time Allowed"} <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
         ${fmtLine ? `<p class="mini" style="margin:6px 0 0">From your Prep Plan's exam format: ${esc(fmtLine)}.${fmt.asked && fmt.asked > 40 ? ` The real exam has ${fmt.asked} questions; a mock is at most 40, with its share of the time.` : ""}</p>` : ""}
       </fieldset>
       <fieldset><legend>A Past Exam to Follow <span class="hint">optional</span></legend>
@@ -481,9 +481,10 @@ function open(exId){
     if (lockedHere(exId) && left() <= 0) { sheetDrop("mock"); lockedSheet(ex); return; }
     const go = $("#mkGo"), minutes = Math.round(Number($("#mkMin").value));
     if (!(minutes >= 5 && minutes <= 300)) { fail("Set the time allowed, from 5 to 300 minutes."); return; }
-    // the free plan's free mock is taken on the server before the AI starts; a failed one is given back only by the AI Worker
+    // the free plan's free mock is taken once the paper is written (below): too little material, an AI error or a cancel costs
+    // nothing. The check above already stops a term whose free one is spent before the AI starts
+    if (S.busy) return;
     let took = false;
-    if (lockedHere(exId)) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false; if (!ok) return; took = true; }
     go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your material…`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -510,6 +511,8 @@ function open(exId){
       const reuse = pastText ? MOCK.reuseIndex(pastText, mat.text) : null;
       const gapOk = !!(S.past || S.style);
       let qs = paperOf(r.data || {}, {reuse, copy, max: S.n, gapOk, plan: P});
+      // a paper that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (qs.length < Math.min(5, S.n) && lockedHere(exId) && PLAN.freeFail) { S.busy = true; await PLAN.freeFail("mock", exId, {tool: "exam", why: WHY}); S.busy = false; if (S.dropped) return; }
       if (qs.length < Math.min(5, S.n)) throw aiErr("empty", "Couldn't write a full paper from that material. Try again, or link more notes to the exam's topics.");
       // checked before the student sees it: the app's own checks, then the AI as the examiner, who rewrites what's wrong
       let fixed = 0;
@@ -519,6 +522,14 @@ function open(exId){
       S.busy = false; if (S.dropped) return;
       const fmtNotes = ((P && P.format) || String((r.data || {}).format || "")).trim().slice(0, 1500);
       if (S.past && fmtNotes) saveStyle(ex.courseId, Object.assign({name: S.past.name, notes: fmtNotes, at: Date.now()}, S.shape && S.shape.asked ? {asked: S.shape.asked} : {}, S.shape && S.shape.minutes ? {minutes: S.shape.minutes} : {}));
+      // the term's free mock is taken now, on the server under its lock; if it can't be (spent on another device meanwhile, signed
+      // out, offline) takeRun says why and the paper isn't kept
+      if (lockedHere(exId)) {
+        S.busy = true; const ok = await PLAN.takeRun("mock", exId, {quiet: true, why: WHY}); S.busy = false;
+        if (S.dropped) return;
+        if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+        took = true;
+      }
       // saved as a quiz in the course's deck (a quiz-only deck is made when the course has none)
       const cur = decksArr().find(d => d.courseId === (ex.courseId || "") && !isQuizHolder(d)) || decksArr().find(d => d.courseId === (ex.courseId || ""));
       const d = cur ? clone(cur) : normDeck({id: uid(), created: Date.now(), quizOnly: true, name: `${c ? courseLabel(c) + " " : ""}Mock Exams`.slice(0, 120), courseId: ex.courseId || ""});
@@ -530,7 +541,7 @@ function open(exId){
       sheetDrop("mock");
       ready({exId, deckId: d.id, quizId: qz.id, qs, minutes, short: qs.length < S.n ? S.n : 0, unread: mat.unread, whole: mat.whole, fixed, gaps: qs.filter(q => q.source === GAP).length});
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free mock is taken only once the paper is written)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept("mock")) toast("Couldn't write your mock exam. Open it again to see why.", null, {label: "Open", fn: () => sheetResume("mock")}, {error: true});
@@ -669,7 +680,7 @@ function results(){
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
         ${move ? `<p class="mock-move">${move}</p>` : ""}
-        <p class="mini" style="margin:0">${timeUp ? "The time ran out" : `Handed in after ${esc(MOCK.spent(secs))}`} of ${R.minutes} minutes${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
+        <p class="mini" style="margin:0">${/* "The time ran out of 10 minutes" misread; both lines now say what happened, then the time */ timeUp ? `Handed in when the ${R.minutes} minutes ran out` : `Handed in after ${esc(MOCK.spent(secs))} of ${R.minutes} minutes`}${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
       ${nextH}
       ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b>${lvMove(b.id)}<span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
       <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.${missed.length && ex ? ` The ${missed.length === 1 ? "question you missed is" : missed.length + " questions you missed are"} saved for Quick Check and Last Look.` : ""}</p>
@@ -776,7 +787,9 @@ hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el 
 const css = document.createElement("style");
 css.textContent = `
 .pp-mock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
-.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini{display:block}
+.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini:not(.free-tag){display:block}
+/* the "1 free this term" tag is a .mini too, but it stays a small tag beside the title instead of a full-width green band */
+.pp-mock-t .free-tag{margin-left:4px;vertical-align:2px}
 .mock-setup fieldset{min-width:0}
 .mock-n{display:flex}.mock-n button{flex:1;min-width:0}
 .mock-last,.mock-past{margin:0;line-height:1.45}
@@ -808,11 +821,13 @@ details.mock-scen > div{margin-top:6px}
 .mock-opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .mock-opt:has(input:checked) .key{background:var(--accent);border-color:var(--accent);color:#fff}
 .mock-opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-.mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
+/* #dlg: the dialog's own full-width input rule won, so the indented answer box ran 1.6em past the paper's right edge */
+.mock-in,#dlg .mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
 .mock-score{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
 .mock-topics{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #dlg .mock-topics li{border:0;padding:0}
-.mock-tp{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}
+/* the topic's score shares its name's baseline (stretched, the smaller "1 of 3" sat a few pixels above the name) */
+.mock-tp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
 .mock-next{margin:0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .mock-next p{margin:0;line-height:1.45}
 .mock-next .btn{max-width:100%;white-space:normal;text-align:center}
@@ -829,6 +844,11 @@ details.mock-scen > div{margin-top:6px}
 .mock-rv{padding-left:10px;border-left:4px solid var(--line)!important}
 .mock-rv.ok{border-left-color:var(--leaf)!important}.mock-rv.no{border-left-color:#D9534F!important}
 .mock-rv-a{margin:6px 0 0 1.6em;line-height:1.45}.mock-rv-n{margin:4px 0 0 1.6em}
+/* the review list is also .mock-qs, whose #dlg rule zeroed the padding: the number touched the red or green bar. And the answer,
+   the reason (smaller text, so its 1.6em was less) and Explain each started at a different place; all start under the question's
+   words now, past its number */
+#dlg .mock-qs > li.mock-rv{padding-left:12px}
+.mock-rv > .mock-rv-a,.mock-rv > .mock-rv-n,.mock-rv > .mock-exp{margin-left:calc(1.6rem + 8px)}
 .mock-done .sheet-body{display:flex;flex-direction:column;gap:12px}
 `;
 document.head.appendChild(css);

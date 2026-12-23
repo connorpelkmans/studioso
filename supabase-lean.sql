@@ -43,6 +43,8 @@ end $$;
 drop trigger if exists lean_items_deleted on public.items;
 create trigger lean_items_deleted after delete on public.items
   for each row execute function public.studyboard_log_delete();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.studyboard_log_delete() from public, anon, authenticated;
 
 -- When something with the same id is added again
 create or replace function public.studyboard_undelete() returns trigger
@@ -56,6 +58,8 @@ end $$;
 drop trigger if exists lean_items_undelete on public.items;
 create trigger lean_items_undelete after insert on public.items
   for each row execute function public.studyboard_undelete();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.studyboard_undelete() from public, anon, authenticated;
 
 -- Deletion records older than 45 days are removed
 create or replace function public.studyboard_purge_deletions() returns void
@@ -231,6 +235,8 @@ declare
     ['studyboard_pmf_responses','user_id'],
     -- Starter AI (supabase-starter.sql): the account's link to its email hash goes; the AI server keeps the hash's allowance used
     ['studyboard_starter_firsts','user_id'], ['studyboard_starter_uses','user_id'],
+    -- the free weeks' stretch through an exam (supabase-plans.sql): once per account, and the free weeks are once per email anyway
+    ['studyboard_exam_stretch','user_id'],
     -- free uses' owner key (supabase-free-runs-hardening.sql): the account's link to its email hashes goes; its other emails are
     -- first kept as hashes only (studyboard_keep_email_aliases, below), so a deleted account's later email gets no fresh set
     ['studyboard_email_links','user_id']];

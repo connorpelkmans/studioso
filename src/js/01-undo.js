@@ -19,14 +19,18 @@ function undoLast(){
 // What undoing one item puts back. before: the item before the step, applied: right after it, cur: now.
 // Only what the step changed goes back, and only where it hasn't been changed again since. skip leaves the item as it is;
 // kept says a later change was left in place
+// Fields the app keeps up to date by itself (its history, and whether an exam is taken from home, set a moment after any change)
+// aren't the student's edits: they never stop an Undo (an imported exam came back out only in the first 700ms)
+const UNDO_AUTO = new Set(["history", "remote", "remoteSrc", "remoteWhy", "remoteAt", "remoteSig"]);
+const undoOwn = o => { if (!o || typeof o !== "object") return o; const r = {}; Object.keys(o).forEach(k => { if (!UNDO_AUTO.has(k)) r[k] = o[k]; }); return r; };
 function undoMerge(before, applied, cur, eq){
-  if (eq(cur, applied)) return {val: before, kept: false};
+  if (eq(cur, applied) || (applied && cur && eq(undoOwn(cur), undoOwn(applied)))) return {val: before, kept: false};
   // made or deleted by the step, then changed, deleted or brought back again: left as it is
   if (!before || !applied || !cur) return {skip: true, kept: true};
   const val = Object.assign({}, cur);
   let kept = false, changed = false;
   new Set(Object.keys(before).concat(Object.keys(applied))).forEach(k => {
-    if (k === "history" || eq(before[k], applied[k])) return;
+    if (UNDO_AUTO.has(k) || eq(before[k], applied[k])) return;
     if (!eq(cur[k], applied[k])) { kept = true; return; }
     if (before[k] === undefined) delete val[k]; else val[k] = before[k];
     changed = true;

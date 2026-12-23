@@ -1,0 +1,20 @@
+// Pasting a list of cards (01-flashcards.js parseCards): the separator is found on its own.  Run: node tests/paste-cards.test.js
+const assert = require("assert");
+const s = require("../scripts/app-files").source();
+const a = s.indexOf("const SEPS"), b = s.indexOf("function reviewSheet");
+assert(a > 0 && b > a, "parseCards not found");
+const parse = new Function(s.slice(a, b) + ";return parseCards")();
+let n = 0;
+const same = (text, want, msg, sep, rows) => { n++; assert.deepStrictEqual(parse(text, sep, rows).cards.map(c => [c.front, c.back]), want, msg); };
+same("Osmosis\tWater moving\nATP\tEnergy", [["Osmosis", "Water moving"], ["ATP", "Energy"]], "tabs");
+same("Osmosis - Water moving", [["Osmosis", "Water moving"]], "a spaced dash");
+same("Cell: unit of life", [["Cell", "unit of life"]], "a colon and a space");
+same("H2O:water\nNaCl:salt", [["H2O", "water"], ["NaCl", "salt"]], "a colon with no space");
+same("Meeting: 10:30", [["Meeting", "10:30"]], "a time in the answer stays whole");
+same("- Osmosis - water moving\n* ATP - energy\n• DNA - genes", [["Osmosis", "water moving"], ["ATP", "energy"], ["DNA", "genes"]], "bullets are left off");
+same("1. Cell: unit of life\n2) DNA: genes", [["Cell", "unit of life"], ["DNA", "genes"]], "list numbers are left off");
+same("osmosis,water; atp,energy; dna,genes", [["osmosis", "water"], ["atp", "energy"], ["dna", "genes"]], "one line of pairs split by semicolons");
+same("Battle of Hastings, 1066", [["Battle of Hastings", "1066"]], "a comma");
+same("a - b\nc - d", [["a", "b"], ["c", "d"]], "a chosen separator", "dash");
+n++; assert.deepStrictEqual(parse("10:30").bad, ["10:30"], "a time alone isn't a card");
+console.log(`paste-cards: ${n} checks passed`);

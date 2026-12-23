@@ -291,7 +291,12 @@
     want(el, 500);
   }, true);
   document.addEventListener("pointerout", e => { if (tipFor && !(e.relatedTarget && tipFor.contains(e.relatedTarget))) hideTip(); }, true);
-  document.addEventListener("focusin", e => { const el = e.target; let fv = false; try { fv = el.matches(":focus-visible"); } catch (x) {} if (fv) want(el, 300); else hideTip(); });
+  // a focus tip only follows the keyboard: focus an app moves itself (the Calculator putting it on = as it opens) can count as
+  // focus-visible, and its tip ("Equals") then sat over the key above it after a click
+  let keyed = false;
+  document.addEventListener("keydown", () => { keyed = true; }, true);
+  document.addEventListener("pointerdown", () => { keyed = false; }, true);
+  document.addEventListener("focusin", e => { const el = e.target; let fv = false; try { fv = el.matches(":focus-visible"); } catch (x) {} if (fv && keyed) want(el, 300); else hideTip(); });
   document.addEventListener("focusout", hideTip);
   ["pointerdown", "keydown", "wheel"].forEach(ev => document.addEventListener(ev, hideTip, true));
   addEventListener("scroll", hideTip, {capture: true, passive: true});

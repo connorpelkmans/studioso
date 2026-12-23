@@ -472,7 +472,9 @@ hook("act", (act, el, id) => {
 });
 if (window.SBPRO) SBPRO.addFeature({id: "lastlook", name: "Last Look", free: "On your free forecast exam", pro: "Every exam", where: "In an exam's Prep Plan from 2 days before, on its final recap sessions, and in Today's Plan on exam day: the things most likely to cost you marks", icon: '<path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/>'});
 window.SBLOOK = {open, planHtml, btn, todayHtml, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, LASTLOOK};
-window.SBEXAMSHEET = {html, printControls, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
+// a page worth printing: an exam picked, open on this plan, with something on it (else the page only says why it's empty)
+const printable = exId => { const ex = state.tasks[exId]; if (!ex || !openFor(exId)) return false; try { return !!modelOf(ex).n; } catch (e) { return false; } };
+window.SBEXAMSHEET = {html, printControls, printable, open, btn, exams, model: id => state.tasks[id] ? modelOf(state.tasks[id]) : null, EXAMSHEET};
 
 const css = document.createElement("style");
 css.textContent = `
@@ -484,8 +486,10 @@ css.textContent = `
 .lk-groups{display:flex;flex-direction:column;gap:14px}
 .lk-gh{display:flex;align-items:center;gap:8px;margin:0 0 6px;font:700 .98rem/1.3 var(--display)}
 .lk-gh .mini{margin-left:auto}
-.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
-#dlg .lk-list > li{display:block;border:1px solid var(--line);border-left:4px solid var(--line);padding:10px 12px}
+/* ol: Last Look's list is an <ol>; the task sheet's Linked row (99-linked.js) is a <ul> with the same class, which these rules
+   used to stack into a column and box in */
+ol.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
+#dlg ol.lk-list > li{display:block;border:1px solid var(--line);border-left:4px solid var(--line);padding:10px 12px}
 .lk-it{border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
 .lk-grp.l-weak .lk-it{border-left-color:var(--warn)!important}
 .lk-grp.l-ok .lk-it{border-left-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important}

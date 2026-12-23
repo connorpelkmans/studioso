@@ -233,6 +233,8 @@ const CAP = (() => {
       }
       // a level said right after the word picks between levels: "calc 2" or "calc ii" is Calculus II, not Calculus I
       if (s >= 2 && s < 4.5) { const i = at(used), nx = i >= 0 ? words[i + used.length] : "", lv = levelOf(nm.split(/[^a-z0-9]+/).filter(Boolean).pop()); if (lv && levelOf(nx) === lv) { s += 0.3; used = used.concat(nx); } }
+      // its number typed after a nickname ("psych 1010 quiz") is part of the course, not the title
+      if (s >= 2 && num) { const i = at(used), nx = i >= 0 ? words[i + used.length] : ""; if (nx === num && !used.includes(num)) { s = Math.max(s, 4); used = used.concat(nx); } }
       if (s >= 2) scored.push({course: c, score: s, used});
     });
     if (!scored.length) return null;
@@ -343,7 +345,7 @@ const CAP = (() => {
       else {
         const r = readWhen(w, today);
         // a day already gone is a slip, not next year: it's left for the check
-        if (r.due && r.due >= today) rule.until = r.due; else rule.flags.push("date");
+        if (r.due && r.due >= today) rule.until = r.due; else rule.flags.push("date", "until");
       }
       s = s.replace(um[0], " ");
     } else {
@@ -380,7 +382,9 @@ const CAP = (() => {
   /* one sentence -> one draft */
   // "email prof ...", "call the registrar": a quick message, not an assignment
   const MSG_RE = /^\s*(?:e-?mail|text|call|message)\b/i;
-  const TYPE_WORDS = [[MSG_RE, "Other"], [/\b(study|studying|revise|revising|cram|cramming|prep(?:are|aring)?\s+for)\b|\breview(?:ing)?\s+(?:for\s+)?(?:the\s+|my\s+)?(?:midterm|final|exam|test|quiz)/i, "Study"], [/\b(midterm|final exam|finals?|exam|test)\b/i, "Exam"], [/\bquiz(?:zes)?\b/i, "Quiz"], [/\blab\b/i, "Lab"], [/\b(project|presentation)\b/i, "Project"],
+  const TYPE_WORDS = [[MSG_RE, "Other"], [/\b(study|studying|revise|revising|cram|cramming|prep(?:are|aring)?\s+for)\b|\breview(?:ing)?\s+(?:for\s+)?(?:the\s+|my\s+)?(?:midterm|final|exam|test|quiz)/i, "Study"], [/\b(?:midterm|final|exam|test|quiz)\s+(?:prep|review|practice)\b|\bpractice\s+(?:tests?|exams?|midterms?|finals?)\b/i, "Study"],
+    // a "final paper" or "midterm project" is work to do, not a sitting, and "test corrections" is homework
+    [/\b(?:final exam|(?:midterm|finals?)(?!\s+(?:paper|essay|project|report|presentation|draft|portfolio|assignment|lab)\b)|exam|test(?!\s+corrections?\b))\b/i, "Exam"], [/\b(?:test|exam|quiz)\s+corrections?\b/i, "Assignment"], [/\bquiz(?:zes)?\b/i, "Quiz"], [/\blab\b/i, "Lab"], [/\b(project|presentation)\b/i, "Project"],
     [/\b(read|reading|chapters?|ch\.?\s*\d)/i, "Reading"], [/\b(hw|homework|assignment|essay|paper|report|problem set|pset|worksheet|discussion post)\b/i, "Assignment"], [/\b(study|review)\b/i, "Study"]];
   const guessType = s => { const h = TYPE_WORDS.find(([re]) => re.test(s)); return h ? h[1] : ""; };
   // Words left in the title that still look like a date or a second task
@@ -400,14 +404,18 @@ const CAP = (() => {
     const um = s.match(/\bhttps?:\/\/[^\s<>"']+/i);
     if (um) { const l = safeLink(um[0]); if (l) { d.link = l; const li = lmsInfo(l); if (li) d.platform = li.platform; } s = s.replace(um[0], " "); }
     // a repeat and a page count come out first, so their words and numbers are never read as a date ("every monday", "pp. 45-80").
-    // An exam never repeats (as in the New Task form), and pages only count for a reading (an essay's "5 pages" is how much to write)
+    // A one-off exam never repeats (as in the New Task form), and pages only count for a reading (an essay's "5 pages" is how much to write)
     const ty0 = guessType(s);
-    if (ty0 !== "Exam") { const rp = readRepeat(s.trim(), today); if (rp) { d.repeat = rp.rule; s = " " + rp.rest + " "; } }
+    // A test that comes back every week ("vocab test every friday") is a quiz and repeats like one. A midterm or final still doesn't
+    // repeat, but its repeat words don't stay in the title ("Midterm Every")
+    let weeklyTest = false;
+    { const rp = readRepeat(s.trim(), today);
+      if (rp) { const sitting = ty0 === "Exam"; weeklyTest = sitting && /\btests?\b/i.test(s) && !/\b(?:midterm|finals?|exam)\b/i.test(s); if (!sitting || weeklyTest) d.repeat = rp.rule; s = " " + rp.rest + " "; } }
     if (!ty0 || ty0 === "Reading") { const pg = readPages(s.trim()); if (pg) { d.pages = pg.pages; if (pg.reading) d.reading = pg.reading; s = " " + pg.rest + " "; } }
     const w = readWhen(s.trim(), today, {termStart: ctx.termStart});
     d.due = w.due; d.time = w.time; d.hours = w.hours; d.weight = w.weight; d.priority = w.priority; w.flags.forEach(f => d.flags.push(f));
     s = " " + w.rest + " ";
-    const ty = guessType(s); if (ty) { d.type = ty; d.typeGuess = true; }
+    const ty = weeklyTest ? "Quiz" : guessType(s); if (ty) { d.type = ty; d.typeGuess = true; }
     else if (d.pages) { d.type = "Reading"; d.typeGuess = true; }
     if (MSG_RE.test(s) && d.hours == null) d.hours = 0.25;
     // the first one is the first day the rule falls on, from the date given or today (today included)
@@ -831,7 +839,7 @@ const rowHtml = (d, i) => `<li class="qc-row ${d.checked === false ? "is-off" : 
     <input type="date" data-f="due" value="${esc(d.due)}" aria-label="Due date" class="${d.due ? "" : "cap-miss"}" ${d.due ? "" : 'aria-invalid="true" title="No due date yet"'}>
     <input type="time" data-f="time" value="${esc(d.time)}" aria-label="Due time">
     <button type="button" class="x-btn" data-cap="rm" data-i="${i}" aria-label="Remove ${esc(d.title || "this task")}">${CLOSE}</button>
-    ${d.flags && d.flags.includes("invented") ? `<p class="mini cap-warn">The photo shows no matching date, so none was filled in.</p>` : d.flags && d.flags.includes("past") ? `<p class="mini cap-warn">This date has already passed. Check it.</p>` : d.flags && d.flags.includes("ampm") ? `<p class="mini cap-warn">No AM or PM was given. Check the time.</p>` : d.flags && d.flags.includes("week") && d.due ? `<p class="mini cap-warn">No day was given, so it's set to the Monday. Check the date.</p>` : ""}
+    ${d.flags && d.flags.includes("invented") ? `<p class="mini cap-warn">The photo shows no matching date, so none was filled in.</p>` : d.flags && d.flags.includes("past") ? `<p class="mini cap-warn">This date has already passed. Check it.</p>` : d.flags && d.flags.includes("until") ? `<p class="mini cap-warn">The repeat's end date has already passed, so it wasn't used. Check when it should stop.</p>` : d.flags && d.flags.includes("ampm") ? `<p class="mini cap-warn">No AM or PM was given. Check the time.</p>` : d.flags && d.flags.includes("week") && d.due ? `<p class="mini cap-warn">No day was given, so it's set to the Monday. Check the date.</p>` : ""}
   </li>`;
 const thumbsHtml = () => CS.photos.length ? `<div class="cap-thumbs">${CS.photos.map(p => `<img src="${esc(p.url)}" alt="Your photo, to check the tasks against" class="cap-thumb">`).join("")}</div>` : "";
 const confirmCount = () => CS.drafts.filter(d => d.checked !== false && String(d.title || "").trim()).length;
