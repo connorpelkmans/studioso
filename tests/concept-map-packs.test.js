@@ -42,15 +42,17 @@ ids.forEach(id => { const pk = C.P[id], all = (pk.defs || "") + pk.box({w: 120, 
 const rgb = c => { c = c.slice(1); if (c.length < 6) c = [...c].map(x => x + x).join(""); return [0, 2, 4, 6].map(i => parseInt(c.slice(i, i + 2) || "ff", 16)); };
 const lum = c => { const f = v => { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }; return 0.2126 * f(c[0]) + 0.7152 * f(c[1]) + 0.0722 * f(c[2]); };
 const over = (a, b) => [0, 1, 2].map(i => a[i] * a[3] / 255 + b[i] * (1 - a[3] / 255)), ratio = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05); };
-// words that sit on a panel of the style's own (a label on a popcorn tub, a clipboard's paper), and the arcade title, which has a dark edge round it
-const PANEL = {t_film: "#fff", t_nursing: "#fff"}, EDGED = {t_arcade: 1};
+// words that sit on a panel of the style's own (a label on a popcorn tub, a clipboard's paper); words with a dark edge round them (the arcade and Arctic titles, every sweet in Candy Land);
+// and Galaxy's title, white on its original light purple, which the owner chose to keep (about 3.9 to 1 where the words sit)
+const PANEL = {t_film: "#fff", t_nursing: "#fff"}, EDGED = {t_arcade: "main", arctic: "main", candy: "all"}, KEPT = {galaxy: "main"};
 const P0 = [[0, 0], [60, 0], [120, 0], [180, 0]];
 ids.filter(id => !C.P[id].native).forEach(id => {
   const pk = C.P[id], base = rgb(pk.base);
   [[true, 0], [false, 0], [false, 1], [false, 2]].forEach(([root, i]) => {
     const b = pk.box({w: 120, h: 40, root, i}), fill = /fill:([^;"]+)/.exec(b.o)[1], g = /url\(#([\w-]+)\)/.exec(fill), grad = g && pk.defs.slice(pk.defs.indexOf(`id="${g[1]}"`)).split("Gradient>")[0];
     const fills = PANEL[id] ? [PANEL[id]] : g ? [...grad.matchAll(/stop-color="(#\w+)"/g)].map(m => m[1]) : [fill];
-    if (EDGED[id] && root) return ok(ratio(rgb(b.t.ink), rgb(b.t.halo)) >= 4.5, `${id}: the title stands out from the edge round it`);
+    if (EDGED[id] === "all" || EDGED[id] && root) return ok(ratio(rgb(b.t.ink), rgb(b.t.halo)) >= 4.5, `${id}: the words stand out from the edge round them (${root ? "main" : "idea " + i})`);
+    if (KEPT[id] && root) return;
     fills.filter(f => f[0] === "#").forEach(f => { const r = ratio(rgb(b.t.ink), over(rgb(f), base)); ok(r >= 4.5, `${id}: the words stand out from their box (${root ? "main" : "idea " + i}: ${b.t.ink} on ${f} is ${r.toFixed(2)})`); });
   });
   [0, 1, 2].forEach(i => { const L = C.drawLine(pk, P0, i, {end: true}), a = L.arrow || pk.arrow || (/stroke:\s*(#[0-9a-f]{6})/i.exec(L.st) || [])[1]; if (!a) return ok(id === "arch", `${id}: its arrowheads have a colour`);
