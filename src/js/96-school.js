@@ -55,6 +55,7 @@
           <p class="mini sd-why">Classes show on your Schedule between these days only, so finals week and the break stay clear.</p>
           <div class="two"><label class="f"><span class="lh">First Class</span><input type="date" name="sdTermFrom" value="${esc(t0.from)}"></label><label class="f"><span class="lh">Last Class</span><input type="date" name="sdTermUntil" value="${esc(t0.until)}"></label></div>
         </section>` : "";
+    // This is the School Schedule tab of Schedule Settings: its footer reads Close / Save Settings, like the Availability tab's
     openSheet(`<form class="sheet sd-sheet sst-sheet">${head("Schedule Settings")}${typeof schSetTabs === "function" ? schSetTabs("school") : ""}
       <div class="sheet-body">
         ${termHtml}
@@ -79,12 +80,12 @@
               <label class="f"><span class="lh">Called</span><select id="sdNames"><option value="num"${draft.names === "num" ? " selected" : ""}>Day 1, Day 2…</option><option value="abc"${draft.names === "abc" ? " selected" : ""}>A Day, B Day…</option></select></label>
             </div>
             <label class="f"><span class="lh" id="sdRefL">${esc(refText())}</span><select id="sdK"></select></label>
-            <div class="f"><span class="lh">School days</span><div class="meet-days" role="group" aria-label="School days" id="sdDays">${WD.map(d => `<button type="button" data-day="${d}" aria-pressed="${draft.days.includes(d)}">${DAY_SHORT[d]}</button>`).join("")}</div></div>
+            <div class="f"><span class="lh">School Days</span><div class="meet-days" role="group" aria-label="School days" id="sdDays">${WD.map(d => `<button type="button" data-day="${d}" aria-pressed="${draft.days.includes(d)}">${DAY_SHORT[d]}</button>`).join("")}</div></div>
             <p class="mini" style="margin:0">Then in each course, pick which cycle days a class meets under Class Times.</p>
           </div>
         </section>
       </div>
-      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" data-submit>Save Settings</button></div>
     </form>`, fd => {
       const on = fd.get("sdMode") === "cycle";
       if (on && !draft.days.length) { toast("Pick at least one school day"); return false; }
@@ -94,8 +95,11 @@
       // new term dates go on every course (Undo in the notice takes them back); empty ones clear them
       const tch = !termHtml ? [] : coursesArr().filter(c => { const d = c.classDates || {}; return tf ? d.from !== tf || d.until !== tu : !!(d.from || d.until); })
         .map(c => { const n = clone(c); if (tf) n.classDates = {from: tf, until: tu}; else delete n.classDates; return {kind: "course", id: c.id, after: n}; });
+      // Undo in the notice takes back the whole save: days off and the cycle as well as the term dates
+      const before = state.settings.school ? clone(state.settings.school) : null;
+      const putBack = () => { const n = Object.assign({}, state.settings); if (before) n.school = before; else delete n.school; state.settings = n; saveSettings(); scheduleRender(); };
       save({off, cycle, pub, ans}, tch.length ? "" : "School days saved");
-      if (tch.length) applyChanges(tch, tf ? `School days saved. Classes run ${fmtShort(tf)} to ${fmtShort(tu)}.` : "School days saved. Term dates cleared.");
+      if (tch.length) applyChanges(tch, tf ? `School days saved. Classes run ${fmtShort(tf)} to ${fmtShort(tu)}.` : "School days saved. Term dates cleared.", null, {onUndo: putBack});
     });
     if (typeof schSetWire === "function") schSetWire();
     const f = dlg.querySelector(".sd-sheet"), $f = q => f.querySelector(q);

@@ -73,12 +73,12 @@ const CITE = (() => {
     "speech": ["Lecture or Presentation", ["event-title", "event-place", "genre", "URL"]],
     "document": ["Other", ["container-title", "publisher", "publisher-place", "URL", "accessed"]]
   };
-  const LABEL = {"container-title": "Published in", "collection-title": "Series", "publisher-place": "Place", "number-of-pages": "# of pages", "page": "Pages", "event-title": "Conference or event", "event-place": "Event place", "genre": "Type", "number": "Report number", "section": "Section", "dimensions": "Running time", "medium": "Format", "edition": "Edition", "volume": "Volume", "issue": "Issue", "publisher": "Publisher", "version": "Version", "DOI": "DOI", "ISBN": "ISBN", "ISSN": "ISSN", "URL": "Link", "accessed": "Accessed", "editor": "Editors", "translator": "Translators"};
-  const CONT = {"article-journal": "Journal", "chapter": "Book title", "webpage": "Website", "article-newspaper": "Newspaper", "article-magazine": "Magazine", "paper-conference": "Proceedings", "entry-encyclopedia": "Encyclopedia", "entry-dictionary": "Dictionary", "post-weblog": "Blog", "post": "Site", "motion_picture": "Channel or series"};
+  const LABEL = {"container-title": "Published In", "collection-title": "Series", "publisher-place": "Place", "number-of-pages": "# of Pages", "page": "Pages", "event-title": "Conference or Event", "event-place": "Event Place", "genre": "Type", "number": "Report Number", "section": "Section", "dimensions": "Running Time", "medium": "Format", "edition": "Edition", "volume": "Volume", "issue": "Issue", "publisher": "Publisher", "version": "Version", "DOI": "DOI", "ISBN": "ISBN", "ISSN": "ISSN", "URL": "Link", "accessed": "Accessed", "editor": "Editors", "translator": "Translators"};
+  const CONT = {"article-journal": "Journal", "chapter": "Book Title", "webpage": "Website", "article-newspaper": "Newspaper", "article-magazine": "Magazine", "paper-conference": "Proceedings", "entry-encyclopedia": "Encyclopedia", "entry-dictionary": "Dictionary", "post-weblog": "Blog", "post": "Site", "motion_picture": "Channel or Series"};
   const NAMES = ["author", "editor", "translator", "container-author", "director", "interviewer", "recipient"];
   const STR = ["title", "title-short", "container-title", "container-title-short", "collection-title", "collection-number", "publisher", "publisher-place", "event-title", "event-place", "genre", "medium", "dimensions", "number", "number-of-pages", "number-of-volumes", "volume", "issue", "page", "section", "edition", "version", "DOI", "ISBN", "ISSN", "PMID", "URL", "language", "note", "archive", "archive_location", "references", "authority", "chapter-number", "status", "source"];
   // an organisation, not a person: no comma, and a word like University or Association (or wrapped in {braces}, as BibTeX does)
-  const ORG = /\b(organi[sz]ation|association|institute|institution|department|university|college|society|council|agency|cent(er|re)|ministry|office|bureau|foundation|committee|commission|board|inc|ltd|llc|corp(oration)?|company|group|news|press|times|post|journal|government|nations|bank|fund|network|project|team|staff|editors|service|services|museum|library|school|hospital|clinic|authority|trust|union|federation|alliance|coalition|party|court|congress|parliament|senate|state|city|county|bbc|cnn|npr|nasa|who|unesco|unicef)\b/i;
+  const ORG = /\b(organi[sz]ation|association|institute|institution|department|university|college|society|council|agency|cent(er|re)s?|ministry|office|bureau|foundation|committee|commission|board|inc|ltd|llc|corp(oration)?|company|group|news|press|times|post|journal|government|nations|bank|fund|network|project|team|staff|editors|service|services|museum|library|school|hospital|clinic|authority|trust|union|federation|alliance|coalition|party|court|congress|parliament|senate|state|city|county|bbc|cnn|npr|nasa|who|unesco|unicef)\b/i;
   function person(p){
     p = sq(p).replace(/^(and|&)\s+/i, ""); if (!p) return null;
     const lit = /^\{(.+)\}$/.exec(p); if (lit) return {literal: sq(lit[1])};
@@ -88,10 +88,36 @@ const CITE = (() => {
     let i = w.length - 1; while (i > 1 && /^(van|von|de|del|della|da|di|la|le|du|der|den|ter|bin|al|dos|das)$/i.test(w[i - 1])) i--;
     return {family: w.slice(i).join(" "), given: w.slice(0, i).join(" ")};
   }
+  // RIS names are "Family, Given"; with no comma it's an organisation, or "Smith JA" from some exporters
+  function risPerson(p){
+    p = sq(p); if (!p || p.includes(",")) return person(p);
+    const m = /^(\S+)\s+([A-Z]{1,3})$/.exec(p); if (m) return {family: m[1], given: m[2].split("").join(". ") + "."};
+    return /\s/.test(p) ? {literal: p} : person(p);
+  }
+  // PY is often just the year; Y1/DA may carry the month and day too ("2020/05/14/")
+  function risDate(...ds){
+    const ps = ds.map(d => parseDate(sq(d).replace(/\/+$/, "").replace(/\//g, "-"))).filter(Boolean);
+    const n = d => (d["date-parts"] || [[]])[0].length;
+    return ps.reduce((a, b) => !a ? b : (n(b) > n(a) && (b["date-parts"] || [[]])[0][0] === (a["date-parts"] || [[]])[0][0]) ? b : a, null);
+  }
+  // " and " between names, outside {braces} ("{Centers for Disease Control and Prevention}" is one name)
+  function splitAnd(s){
+    const out = []; let depth = 0, cur = "";
+    for (let i = 0; i < s.length; i++) {
+      const ch = s[i];
+      if (ch === "{") depth++; else if (ch === "}") depth = Math.max(0, depth - 1);
+      if (!depth) { const m = /^\s+and\s+/i.exec(s.slice(i)); if (m) { out.push(cur); cur = ""; i += m[0].length - 1; continue; } }
+      cur += ch;
+    }
+    out.push(cur); return out;
+  }
+  // one line naming an organisation, whatever words are in it: no comma, and a word like University, or a small joining word a
+  // person's name doesn't have ("Centers for Disease Control and Prevention", "Bill and Melinda Gates Foundation")
+  const orgLine = l => !l.includes(",") && (ORG.test(l) || /\s(of|for|the|on|in|at)\s/i.test(l));
   // Names typed one per line (or split by ;), "Family, Given" or "Given Family"; BibTeX's "and" lists too
   function names(text){
     const s = String(text || "").replace(/\r/g, "");
-    const parts = /[\n;]/.test(s) ? s.split(/[\n;]+/) : s.split(/\s+and\s+/i);
+    const parts = /[\n;]/.test(s) ? s.split(/[\n;]+/) : orgLine(s.trim()) ? [s] : splitAnd(s);
     return parts.map(person).filter(Boolean).slice(0, 60);
   }
   const nameText = a => a.literal ? (/,|\s/.test(a.literal) && !ORG.test(a.literal) ? `{${a.literal}}` : a.literal) : a.given ? `${a.family}, ${a.given}` : a.family ? a.family + "," : "";
@@ -214,7 +240,8 @@ const CITE = (() => {
   const BIB_TYPE = {article: "article-journal", book: "book", mvbook: "book", inbook: "chapter", incollection: "chapter", bookinbook: "chapter", inproceedings: "paper-conference", conference: "paper-conference", proceedings: "book",
     phdthesis: "thesis", mastersthesis: "thesis", thesis: "thesis", techreport: "report", report: "report", online: "webpage", electronic: "webpage", www: "webpage", unpublished: "document", manual: "report", booklet: "book", inreference: "entry-encyclopedia", dataset: "dataset", software: "software", video: "motion_picture", movie: "motion_picture"};
   const BIB_MON = {jan: 1, feb: 2, mar: 3, apr: 4, may: 5, jun: 6, jul: 7, aug: 8, sep: 9, oct: 10, nov: 11, dec: 12};
-  function bibNames(v){ return String(v || "").split(/\s+and\s+/i).map(x => { x = x.trim(); if (/^\{[^{}]*\}$/.test(x)) return {literal: detex(x)}; return person(detex(x)); }).filter(Boolean); }
+  // ("and others" is BibTeX's "et al.": not a person called others)
+  function bibNames(v){ return splitAnd(String(v || "")).map(x => x.trim()).filter(x => x && !/^others$/i.test(x)).map(x => { if (/^\{[\s\S]*\}$/.test(x) && !/\}\s*\S[\s\S]*\{/.test(x)) return {literal: detex(x)}; return person(detex(x)); }).filter(Boolean); }
   function parseBibTeX(text){
     const s = String(text || ""), out = [], macros = {};
     let i = 0;
@@ -244,11 +271,11 @@ const CITE = (() => {
         fields[name] = val;
       }
       if (kind === "string") { Object.assign(macros, Object.fromEntries(Object.entries(fields).map(([a, b]) => [a, b]))); continue; }
-      const f = n => detex(fields[n] || ""), type = BIB_TYPE[kind] || (fields.url ? "webpage" : "document");
+      const f = n => detex(fields[n] || ""), raw = n => sq(String(fields[n] || "").replace(/\\url\s*\{([^}]*)\}/g, "$1").replace(/[{}]/g, "").replace(/\\([_%&#$~])/g, "$1")), type = BIB_TYPE[kind] || (fields.url ? "webpage" : "document");
       const it = {type, title: f("title"), author: bibNames(fields.author), editor: bibNames(fields.editor), translator: bibNames(fields.translator),
         "container-title": f("journaltitle") || f("journal") || f("booktitle") || (type === "webpage" ? f("organization") || f("howpublished") : ""),
         volume: f("volume"), page: f("pages").replace(/\s*-+\s*/g, "–"), publisher: f("publisher") || f("school") || f("institution") || (type !== "webpage" ? f("organization") : ""),
-        "publisher-place": f("address") || f("location"), DOI: f("doi"), ISBN: f("isbn"), ISSN: f("issn"), URL: f("url") || (/^https?:/.test(f("howpublished")) ? f("howpublished") : ""), edition: f("edition"), "collection-title": f("series"),
+        "publisher-place": f("address") || f("location"), DOI: raw("doi"), ISBN: f("isbn"), ISSN: f("issn"), URL: raw("url") || (/^https?:/.test(raw("howpublished")) ? raw("howpublished") : ""), edition: f("edition"), "collection-title": f("series"),
         note: f("note"), ann: f("annote") || f("annotation"), genre: kind === "phdthesis" ? "PhD thesis" : kind === "mastersthesis" ? "Master's thesis" : f("type"), "event-title": f("eventtitle"), src: key};
       if (type === "article-journal") it.issue = f("number") || f("issue"); else if (f("number")) it.number = f("number");
       const mon = f("month").toLowerCase(), mo = BIB_MON[mon.slice(0, 3)] || Number(mon) || 0;
@@ -276,10 +303,10 @@ const CITE = (() => {
     return out.map(({ty, f}) => {
       const g = (...ks) => { for (const k of ks) if (f[k] && f[k][0]) return f[k][0]; return ""; }, all = (...ks) => ks.flatMap(k => f[k] || []);
       const type = RIS_TYPE[ty] || "document", sn = g("SN"), isbn = sn && /^[\dX-]{10,17}$/i.test(sn.replace(/\s/g, "")) && sn.replace(/[^\dX]/gi, "").length >= 10;
-      const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(person).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
+      const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(risPerson).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
         "container-title": type === "chapter" ? g("BT", "T2") : g("T2", "JO", "JF", "JA", "BT"), volume: g("VL"), issue: g("IS"), page: [g("SP"), g("EP")].filter(Boolean).join("–"),
         publisher: g("PB"), "publisher-place": g("CY", "PP"), DOI: g("DO"), URL: g("UR", "L2"), edition: g("ET"), "collection-title": type === "chapter" ? "" : g("T3"), ann: all("N1", "RN").join("\n"), genre: g("M3"),
-        issued: parseDate(g("PY", "Y1", "DA").replace(/\/+$/, "").replace(/\//g, "-")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
+        issued: risDate(g("PY"), g("Y1"), g("DA")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
       if (isbn) it.ISBN = sn; else if (sn) it.ISSN = sn;
       return clean(it);
     }).filter(x => x.title || x.author);
@@ -308,7 +335,7 @@ const CITE = (() => {
       const f = [], add = (k, v) => { if (v) f.push(`  ${k} = {${bibEsc(v)}}`); }, dp = dateParts(it.issued);
       if (it.author) f.push(`  author = {${it.author.map(bibName).join(" and ")}}`); if (it.editor) f.push(`  editor = {${it.editor.map(bibName).join(" and ")}}`);
       add("title", it.title); add(it.type === "article-journal" ? "journal" : it.type === "webpage" ? "organization" : "booktitle", it["container-title"]);
-      add("year", dp[0]); if (dp[1]) add("month", ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][dp[1] - 1]);
+      add("year", dp[0]); if (dp[1]) add("month", ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"][dp[1] - 1]); if (dp[2]) add("day", dp[2]);
       add("volume", it.volume); add("number", it.issue || it.number); add("pages", it.page && it.page.replace(/–/g, "--")); add("publisher", it.publisher); add("address", it["publisher-place"]); add("edition", it.edition); add("series", it["collection-title"]);
       add("doi", it.DOI); add("isbn", it.ISBN); add("issn", it.ISSN); add("url", it.URL); add("urldate", isoOf(it.accessed)); add("annote", it.ann && sq(it.ann));
       return `@${BIB_OUT[it.type] || "misc"}{${key},\n${f.join(",\n")}\n}`;
@@ -399,7 +426,11 @@ const CITE = (() => {
   /* The draft check (no AI). kind: author-date | author (MLA) | numeric | note; style: the CSL id */
   const YEAR = /\b(1[5-9]\d\d|20\d\d)[a-z]?\b|\bn\.\s?d\./;
   const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const famRe = f => new RegExp("(^|[^\\p{L}])" + reEsc(f) + "($|[^\\p{L}])", "iu");
+  // a name as the draft may type it: ’ or ', and with or without its accents (Müller, Muller; García, Garcia), so the match keeps
+  // the draft's own offsets (nothing is folded in the draft itself)
+  const ACC = (() => { const m = {}; for (let c = 0xC0; c <= 0x24F; c++) { const ch = String.fromCodePoint(c), b = ch.normalize("NFD")[0]; if (/[a-z]/.test(b) && ch !== b && ch.toLowerCase() === ch) m[b] = (m[b] || "") + ch; } return m; })();
+  const famPat = f => [...String(f).normalize("NFD").replace(/\p{M}/gu, "")].map(ch => /['’‘ʼ`]/.test(ch) ? "['’‘ʼ`]" : ACC[ch.toLowerCase()] ? `[${ch.toLowerCase()}${ACC[ch.toLowerCase()]}]\\p{M}*` : reEsc(ch)).join("");
+  const famRe = f => new RegExp("(^|[^\\p{L}])" + famPat(f) + "($|[^\\p{L}])", "iu");
   const keyName = s => familyOf((s.author || s.editor || [])[0]) || sq(s.title).split(" ").slice(0, 2).join(" ");
   const HEADS = {"apa": "References", "modern-language-association": "Works Cited", "chicago-author-date": "References", "chicago-notes-bibliography": "Bibliography", "ieee": "References", "harvard-cite-them-right": "Reference list", "american-medical-association": "References", "american-sociological-association": "References"};
   const headingOf = (style, kind) => HEADS[style] || (kind === "note" ? "Bibliography" : "References");
@@ -498,7 +529,8 @@ const CITE = (() => {
     const out = [], n = src ? (src.author || []).length : 0, famOk = !!(n && c.auth[0] && famRe(familyOf(src.author[0])).test(c.auth[0]));
     if (P.yr) {
       if (!c.yrs.length) { if (!narr) out.push("year"); }
-      else if (!narr && P.ay === ", " && !/,/.test(c.ay)) out.push("ay-comma");
+      // ("How Much Sleep Do Teens Need," 2022): APA puts the comma inside the quotation marks
+      else if (!narr && P.ay === ", " && !/,/.test(c.ay) && !(c.title && /,["']$/.test(c.names))) out.push("ay-comma");
       else if (!narr && P.ay === " " && /,/.test(c.ay)) out.push("ay-nocomma");
     } else if (P.yr === 0 && c.yrs.length) out.push("noyear");
     if (c.page) {
@@ -698,7 +730,18 @@ const CITE = (() => {
     const cite = (id, at, len) => { cited.add(id); if (!(id in firstAt)) firstAt[id] = [at, len]; };
     const slip = (t, at, len) => { if (!slips.has(t)) slips.set(t, [at, len]); };
     // a source with no author or title has no name to look for: famRe("") would match every citation, so leave it out
-    const named = sources.filter(s => keyName(s)), match = seg => named.filter(s => famRe(keyName(s)).test(seg));
+    const named = sources.filter(s => keyName(s));
+    // a group's abbreviation, given once in the draft: "(World Health Organization [WHO], 2021)", then "(WHO, 2021)"
+    const abbr = new Map(); { const AB = /\[(\p{Lu}[\p{Lu}&]{1,9})\]/gu; let a; while ((a = AB.exec(body))) { const pre = body.slice(Math.max(0, a.index - 160), a.index), s = named.find(x => new RegExp("(^|[^\\p{L}])" + famPat(keyName(x)) + "\\s*$", "iu").test(pre)); if (s && !abbr.has(a[1])) abbr.set(a[1], s); } }
+    const match = seg => { const h = named.filter(s => famRe(keyName(s)).test(seg)); if (!h.length) abbr.forEach((s, k) => { if (new RegExp(`(^|[^\\p{L}])${reEsc(k)}($|[^\\p{L}])`, "u").test(seg) && !h.includes(s)) h.push(s); }); return h; };
+    // two sources by people with the same family name: "(Smith, 2018)" is the one from 2018, and the one Smith wrote alone, not Smith & Jones
+    const narrow = (list, seg, names) => {
+      if (list.length < 2) return list;
+      const ys = (seg.match(/(?:1[5-9]\d\d|20\d\d)/g) || []), nm = names || seg;
+      let l = ys.length ? list.filter(s => ys.includes(String(yearOf(s)))) : list; if (!l.length) l = list;
+      if (l.length > 1) { const co = l.filter(s => (s.author || []).slice(1).some(a => familyOf(a) && famRe(familyOf(a)).test(nm))), solo = l.filter(s => (s.author || []).length <= 1); l = co.length ? co : /\s(&|and)\s|\bet\.?\s*al\b/i.test(nm) ? l : solo.length ? solo : l; }
+      return l;
+    };
     const inRef = nm => !!(ref && nm && nm.length > 1 && famRe(nm).test(ref.body));
     // another work by the same author: the draft's own list has an entry for that name and the year cited, and no source by that name is from
     // that year (so "Flegr et al. (2019)" isn't Flegr's 2013 source with a wrong year: it's a different paper)
@@ -709,23 +752,27 @@ const CITE = (() => {
       const nm = foldL(((String(name || "").match(/[\p{Lu}][\p{L}'’-]+/u) || [])[0]) || keyName(list[0])); return !!nm && refEnts.some(e => e.startsWith(nm) && ys.some(y => e.slice(0, 400).includes(y)));
     };
     const fmts = [], mism = [], parsed = [];
-    let m; const PAR = /\(([^()\n]{2,200})\)/g;
+    let m; const PAR = /\(([^()\n]{1,200})\)/g;
     while ((m = PAR.exec(body))) {
       const at = m.index, len = m[0].length, segsP = m[1].split(/;\s*/).map(sq).filter(Boolean), multi = segsP.length > 1, inOne = [];
       segsP.forEach(seg => {
-        const hasYear = YEAR.test(seg), hits0 = match(seg), other = hasYear && otherWork(hits0, seg, (/^[“"]?([\p{Lu}][\p{L}'’-]+)/u.exec(seg) || [])[1]), hits = other ? [] : hits0, mlaLike = /^[“"]?[\p{Lu}][\p{L}'’-]+.*?\s\d{1,4}(?:[–-]\d+)?$/u.test(seg) && !hasYear;
+        const hasYear = YEAR.test(seg), hits0 = narrow(match(seg), seg), other = hasYear && otherWork(hits0, seg, (/^[“"]?([\p{Lu}][\p{L}'’-]+)/u.exec(seg) || [])[1]), hits = other ? [] : hits0, mlaLike = /^[“"]?[\p{Lu}][\p{L}'’-]+.*?\s\d{1,4}(?:[–-]\d+)?$/u.test(seg) && !hasYear;
         let nb = [], nbOther = other;
         if (hits.length) hits.forEach(s => cite(s.id, at, len));
         else if (hasYear) {
           // "Walker (2017)": the brackets hold only the year, so the name is just before them, in the same sentence.
           // A citation that starts with a name, "(Carskadon 2011)", is matched by that name alone (never by a name further back)
           const lead = /^[“"]?[\p{Lu}]/u.test(seg), before = lead ? "" : body.slice(Math.max(0, at - 60), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!;)]\s/).pop().split(/\s+/).slice(-6).join(" ");
-          nb = before ? named.filter(s => famRe(keyName(s)).test(before)) : [];
           const nn0 = lead ? null : narrName(body, at);
+          nb = before ? narrow(named.filter(s => famRe(keyName(s)).test(before)), seg, nn0 ? nn0.names : before) : [];
           if (nb.length && otherWork(nb, seg, nn0 && nn0.names)) { nb = []; nbOther = true; }
           if (nb.length) nb.forEach(s => cite(s.id, at, len));
           // "Flegr (2013)": the name goes with it, so it can be found in the draft's list
           else if (/^[“"]?[\p{Lu}]/u.test(seg) || /(\p{Lu}[\p{L}'’-]+)\s*$/u.test(before) || nn0) unknown.push([nn0 ? `${nn0.names} (${seg})` : seg, at, len]);
+        } else if (kind === "author" && /^(?:(?:pp?|paras?)\.\s*)?\d{1,4}(?:\s*[–-]\s*\d{1,4})?$/.test(seg)) {
+          // MLA: the author named in the sentence, the page alone in brackets
+          const sent = body.slice(Math.max(0, at - 240), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!]\s/).pop();
+          narrow(named.filter(s => famRe(keyName(s)).test(sent)), seg, sent).forEach(s => cite(s.id, at, len));
         } else if (mlaLike && kind === "author" && !/^(p|pp|para|ch|fig|figure|table|see|chapter|section)\b/i.test(seg)) unknown.push([seg, at, len]);
         // the citation's format in this style
         if (P.num || P.note) {
@@ -1350,8 +1397,13 @@ const freeLeft = () => { const L = wsPlan(); try { return L && L.runsLeft ? L.ru
 // (the free paper is the free plan's paper slot, "one of each": PLAN.unlocked opens every Pro tool on it until the day after it's due)
 const lockedFor = id => !!(window.SBPRO && SBPRO.locked()) && !(id && wsPlan() && wsPlan().unlocked && wsPlan().unlocked(id));
 // this term's free paper, its window over: it opens to read and export only
-const readOnly = id => { const L = wsPlan(); try { return !!(id && lockedFor(id) && L && L.freeEnded && L.freeEnded(id)); } catch (e) { return false; } };
-const RO_WHY = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
+const freeOver = id => { const L = wsPlan(); try { return !!(id && L && L.freeEnded && L.freeEnded(id)); } catch (e) { return false; } };
+// read and export only: the free paper after its window, or a paper worked on with Pro (or the free weeks) that's locked now. Pro
+// locks making new things, never opening what was made: its sources, quotes, outline and draft stay readable and exportable
+const readOnly = id => !!(id && lockedFor(id) && (freeOver(id) || hasData(state.tasks[id])));
+const RO_WHY_ENDED = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
+const RO_WHY_MADE = "This paper's Writing Studio work was made with Studyboard Pro. You can still read it and export it; more work on it comes with Pro.";
+const roWhy = id => freeOver(id) ? RO_WHY_ENDED : RO_WHY_MADE;
 // what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
 const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
 // A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
@@ -1359,25 +1411,33 @@ const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="min
 function biggerPaper(t){
   try {
     const w0 = weightOf(t), today = todayISO();
-    // the free paper comes back each term the server counts (January to April, May to August, September to December)
-    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 4 ? `${y}-04-30` : m <= 8 ? `${y}-08-31` : `${y}-12-31`;
+    // the free paper comes back each term the server counts (January to May, June to July, August to December)
+    const y = Number(today.slice(0, 4)), m = Number(today.slice(5, 7)), end = m <= 5 ? `${y}-05-31` : m <= 7 ? `${y}-07-31` : `${y}-12-31`;
     const c = allTasks().filter(x => x !== t && x.id !== t.id && eligible(x) && x.status !== "done" && x.due && x.due >= today && x.due <= end && shownWeight(x))
       .map(x => ({x, w: weightOf(x)})).filter(o => o.w >= w0 + 5 && o.w >= w0 * 1.5).sort((a, b) => b.w - a.w || a.x.due.localeCompare(b.x.due));
     return c.length ? c[0].x : null;
   } catch (e) { return null; }
 }
 // offer this term's free paper (asked first: it's one a term); resolves true once it's this paper's
+// true: the free paper is on it now; null: the Pro sheet was opened instead; false: not now
 async function useFree(id){
   const t = state.tasks[id], L = wsPlan(); if (!t || !L) return false;
-  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return false; }
+  if (!(freeLeft() > 0)) { if (L.runsGone) L.runsGone("writing", PRO_WHY); else L.openSheet(PRO_WHY); return null; }
+  // a paper already past its due date (or one whose free window has been and gone) can't take the free paper: the server keeps
+  // the claim to yesterday at the earliest, so it would be spent on a day or less
+  if (freeOver(id)) { toast("The free plan's Pro tools on this paper ended the day after it was due. It's still here to read and export."); return false; }
+  if (t.due && t.due < todayISO()) { toast("This paper's due date has passed. Keep the free paper for one still to come, or change the due date if it's moved.", null, {label: "See Pro", fn: () => L.openSheet(PRO_WHY)}); return false; }
   // the free paper lasts until the day after it's due, so it needs a due date first
   if (L.askDue && !(await L.askDue(id))) return false;
   // one a term: when a paper still to come this term is worth clearly more, say so, so the free paper isn't spent on a 6% reflection
   // with the 20% project still ahead
   const big = biggerPaper(t), bw = big ? shownWeight(big) : null;
   const ahead = big ? ` ${big.title}${bw ? ` (${Math.round(bw.w * 10) / 10}% of your grade${big.due ? ", due " + fmtShort(big.due) : ""})` : big.due ? ` (due ${fmtShort(big.due)})` : ""} is worth more. You could save it for that.` : "";
-  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, until the day after it's due.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
-  if (a === "alt") { L.openSheet(PRO_WHY); return false; }
+  // the server keeps the claim to this term's last day at the latest: say so when the paper is due after it
+  const due = (state.tasks[id] || t).due, end = due && L.clampDue ? L.clampDue(due) : due;
+  const until = end && due && end < due ? `until ${fmtShort(end)}, the end of this term` : "until the day after it's due";
+  const a = await askBox({title: "Use Your Free Paper?", text: `You get one free paper a term. Use it on ${t.title}? Sources, quotes, an outline and a citation check, ${until}.${ahead}`, yes: "Use It Here", alt: "See Pro", no: big ? "Save It" : "Not Now"});
+  if (a === "alt") { L.openSheet(PRO_WHY); return null; }
   if (a !== true) return false;
   return !!(await L.takeRun("writing", id, {quiet: true, why: PRO_WHY}));
 }
@@ -1665,7 +1725,7 @@ function readerBar(fid){
 // What the reader shows by a highlight just made, when it can go straight to a paper
 function hlPop(fid, h){
   if (!h || h.m || !window.SBPRO || quotedIn(fid, h.id)) return "";
-  const x = readerTarget(fid); if (!x || lockedFor(x.t.id)) return "";
+  const x = readerTarget(fid); if (!x || lockedFor(x.t.id) || readOnly(x.t.id)) return "";
   return `<span class="mini pdr-pop-lbl">Highlighted.</span><button type="button" class="btn small primary" data-act="pdr-paper-to" data-id="${esc(h.id)}" data-t="${esc(x.t.id)}" title="Add it to ${esc(x.t.title)}">Add as Quote</button>`;
 }
 function openReader(tid, fid, page){
@@ -1684,14 +1744,22 @@ dlg.addEventListener("close", () => {
   fromReader(RD.tid);
 });
 
+const roAsked = new Set();
 function open(id, tab){
   const t = state.tasks[id]; if (!t) return;
   const ro = readOnly(id);
+  // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
+  if (lockedFor(id) && tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
   if (lockedFor(id) && !ro) {
-    // a paper's free Rubric Check (the free plan's allowance) opens in its own sheet
-    if (tab === "rubric" && window.SBRUBRIC && SBRUBRIC.canFree && SBRUBRIC.canFree(id)) { SBRUBRIC.open(id); return; }
     // this term's free paper, offered for this one; else the Pro sheet
     useFree(id).then(ok => { if (ok) open(id, tab); });
+    return;
+  }
+  // a paper with work on it from Pro (or the free weeks): this term's free paper is offered first, as on any other paper, once a
+  // visit; Not Now opens the work to read and export
+  if (ro && !freeOver(id) && freeLeft() > 0 && !(t.due && t.due < todayISO()) && !roAsked.has(id)) {
+    roAsked.add(id);
+    useFree(id).then(ok => { if (ok !== null) open(id, tab); });
     return;
   }
   // the free paper after its window: open to read and export only
@@ -1740,9 +1808,10 @@ function addItems(t, items, label){
   return {added: ids.length, dup, ids};
 }
 // Other open papers in the same course, for "Also Add to Another Paper?"
-const otherPapers = t => !t || !t.courseId ? [] : allTasks().filter(x => x.id !== t.id && x.courseId === t.courseId && x.status !== "done" && eligible(x) && (!x.due || x.due >= todayISO())).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 3);
+const otherPapers = t => !t || !t.courseId ? [] : allTasks().filter(x => x.id !== t.id && x.courseId === t.courseId && x.status !== "done" && eligible(x) && !lockedFor(x.id) && (!x.due || x.due >= todayISO())).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 3);
 function alsoAdd(from, to, ids){
   const a = state.tasks[from], b = state.tasks[to]; if (!a || !b) return;
+  if (lockedFor(to)) { try { PLAN.openSheet(PRO_WHY); } catch (e) {} return; }
   const items = wsOf(a).src.filter(s => ids.includes(s.id)).map(s => { const c = Object.assign({}, s); delete c.id; return c; });
   const r = addItems(b, items, `Added ${items.length === 1 ? "it" : items.length + " sources"} to ${b.title}`);
   if (!r.added) toast(`Already in ${b.title}`);
@@ -1855,7 +1924,7 @@ function sourcesHtml(t, w){
   // which sources the draft's list already has (so each other one can be added to it on its own)
   const inList = w.draft && B.ready ? (() => { try { return new Set(CITE.refAdd(w.draft.t, w.src, refsMap(t, w), {num: styleFmt(st) === "numeric"}).already); } catch (e) { return null; } })() : null;
   const useTxt = s => { const n = w.q.filter(q => q.sid === s.id).length; return [n ? `Quoted ${n === 1 ? "once" : n + " times"}` : "No quotes yet", w.draft ? (U.cited.has(s.id) ? '<span class="ws-yes">Cited in draft ✓</span>' : '<span class="ws-no">Not cited yet</span>') : "", inList ? (inList.has(s.id) ? '<span class="ws-yes">In your list ✓</span>' : '<span class="ws-no">Not in your list</span>') : ""].filter(Boolean).join(" · "); };
-  return `${wantHtml(w)}${goalHtml(t, w)}${refsRowHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
+  return `${wantHtml(w)}${goalHtml(t, w)}${refsRowHtml(t, w)}<div class="ws-add"><label class="f ws-grow"><span class="lh">Add a Source</span><input type="text" data-ws-in placeholder="Paste a DOI, arXiv ID, ISBN or link" value="${esc(W.inp || "")}" autocomplete="off" spellcheck="false" data-noenter></label>
       <button type="button" class="btn primary" data-ws-add ${W.busy ? "disabled" : ""}>${W.busy === "add" ? "Looking Up…" : "Add"}</button></div>
     <div class="ws-row ws-src-row"><button type="button" class="btn small ws-zbtn" data-ws-zot aria-label="${z ? "From Zotero" : "Connect Zotero"}">${ZICON} <span class="ws-l">${z ? "From Zotero" : "Connect Zotero"}</span><span class="ws-s">Zotero</span></button><button type="button" class="btn small" data-ws-imp aria-label="Import File"><span class="ws-l">Import File</span><span class="ws-s">Import</span></button><button type="button" class="btn small" data-ws-manual>Add by Hand</button>${lib ? `<button type="button" class="btn small" data-ws-lib>My Library <span class="ws-n">${lib}</span></button>` : ""}${files.length ? `<select data-ws-file aria-label="Add a PDF in Studyboard as a source"><option value="">Add a PDF from Studyboard…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}${draftOfferHtml(w, inList)}${alsoHtml(t)}
@@ -1868,7 +1937,7 @@ function sourcesHtml(t, w){
         ${s.rv ? `<p class="mini ws-rv">Read from your draft's list, so check its details. <button type="button" class="link-btn" data-ws-edit="${esc(s.id)}">Check Details</button></p>` : ""}
         <div class="ws-acts">${inList && !inList.has(s.id) ? `<button type="button" class="ws-act ws-act-add" data-ws-refadd1="${esc(s.id)}" ${W.busy ? "disabled" : ""}>Add to My Draft</button>` : ""}<button type="button" class="ws-act" data-ws-copy="${esc(s.id)}">Copy</button><button type="button" class="ws-act" data-ws-ccopy="${esc(s.id)}">Copy In-Text</button><button type="button" class="ws-act" data-ws-edit="${esc(s.id)}">Edit</button>${pdf ? `<button type="button" class="ws-act" data-ws-openf="${esc(s.fid)}">Highlight PDF</button>` : `<button type="button" class="ws-act" data-ws-attach="${esc(s.id)}">Attach PDF</button>`}${s.DOI || safeUrl(s.URL) ? `<a class="ws-act" href="${esc(s.DOI ? "https://doi.org/" + s.DOI : safeUrl(s.URL))}" target="_blank" rel="noopener noreferrer">Open Link</a>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-rm="${esc(s.id)}" aria-label="Remove ${esc(String(s.title || "this source").slice(0, 60))}" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ol>
         ${w.src.some(s => s.zkey) && z ? `<p class="mini" style="margin:0"><button type="button" class="link-btn" data-ws-zsync>Update From Zotero</button> refreshes the ${w.src.filter(s => s.zkey).length} source${w.src.filter(s => s.zkey).length === 1 ? "" : "s"} that came from Zotero.</p>` : ""}`
-      : `<div class="ws-empty"><b>No sources yet.</b><p class="mini">Paste a DOI (10.1037/…), an ISBN or a link above, pull them from Zotero, or import a BibTeX or RIS file. ${w.draft ? "Or check your draft: the sources in its list can be added in one go." : `Your citations and ${esc(heading)} list build themselves.`}</p>${w.draft ? `<button type="button" class="btn small" data-ws-go="check">Check My Draft</button>` : ""}</div>`}
+      : `<div class="ws-empty"><b>No Sources Yet</b><p class="mini">Paste a DOI (10.1037/…), an ISBN or a link above, pull them from Zotero, or import a BibTeX or RIS file. ${w.draft ? "Or check your draft: the sources in its list can be added in one go." : `Your citations and ${esc(heading)} list build themselves.`}</p>${w.draft ? `<button type="button" class="btn small" data-ws-go="check">Check My Draft</button>` : ""}</div>`}
     <p class="mini ws-priv">DOIs are looked up at doi.org and ISBNs with Open Library; only the number is sent. Citations are made on this device with citeproc-js and CSL, the engine and styles Zotero uses.</p>`;
 }
 const TRASH = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
@@ -1882,14 +1951,14 @@ function editHtml(t, w){
   const wide = new Set(["container-title", "event-title", "URL", "collection-title", "publisher"]);
   return `${W.note ? `<p class="mini ws-note">${esc(W.note)}</p>` : ""}
     <div class="ws-form">
-      <label class="f ws-wide"><span class="lh">Item type</span><select data-wf="type">${Object.keys(CITE.TYPES).map(k => `<option value="${k}" ${k === s.type ? "selected" : ""}>${esc(CITE.TYPES[k][0])}</option>`).join("")}</select></label>
-      ${area("author", s.type === "motion_picture" ? "Directors or creators" : "Authors")}
+      <label class="f ws-wide"><span class="lh">Item Type</span><select data-wf="type">${Object.keys(CITE.TYPES).map(k => `<option value="${k}" ${k === s.type ? "selected" : ""}>${esc(CITE.TYPES[k][0])}</option>`).join("")}</select></label>
+      ${area("author", s.type === "motion_picture" ? "Directors or Creators" : "Authors")}
       ${fld("title", "Title", s.title, "", "ws-wide")}
       <label class="mi-check ws-wide ws-case"><input type="checkbox" data-wcase ${s.caseAsIs ? "checked" : ""}> Keep the title's capitals as typed <span class="hint">APA and similar styles put titles in sentence case; tick this when the title has names in it</span></label>
       <div class="ws-date ws-wide">${fld("y", "Year", dp[0] || (s.issued && s.issued.literal) || "", "2024")}${fld("m", "Month", dp[1] || "", "1–12")}${fld("d", "Day", dp[2] || "", "")}</div>
       ${fields.map(k => k === "editor" || k === "translator" ? area(k, CITE.LABEL[k]) : k === "accessed" ? `<label class="f"><span class="lh">Accessed</span><input type="date" data-wf="accessed" value="${esc(CITE.isoOf(s.accessed))}"></label>`
-        : fld(k, k === "container-title" ? (CITE.CONT[s.type] || "Published in") : CITE.LABEL[k] || k, s[k], k === "page" ? "112–130" : k === "DOI" ? "10.…" : k === "URL" ? "https://" : "", wide.has(k) ? "ws-wide" : "")).join("")}
-      <label class="f ws-wide"><span class="lh">Your notes on this source <span class="hint">optional: what it argues and how you'll use it. Exports under its entry, as an annotated bibliography</span></span><textarea data-wf-ann rows="3" maxlength="2000" data-noenter placeholder="In your own words">${esc(s.ann || "")}</textarea></label>
+        : fld(k, k === "container-title" ? (CITE.CONT[s.type] || "Published In") : CITE.LABEL[k] || k, s[k], k === "page" ? "112–130" : k === "DOI" ? "10.…" : k === "URL" ? "https://" : "", wide.has(k) ? "ws-wide" : "")).join("")}
+      <label class="f ws-wide"><span class="lh">Your Notes on This Source <span class="hint">optional: what it argues and how you'll use it. Exports under its entry, as an annotated bibliography</span></span><textarea data-wf-ann rows="3" maxlength="2000" data-noenter placeholder="In your own words">${esc(s.ann || "")}</textarea></label>
     </div>
     <p class="mini" style="margin:0">Preview (${esc(styleName(st))}):</p><p class="ws-cite ws-prev" data-ws-prev>${citeHtml(CITE.plain(s))}</p>`;
 }
@@ -1910,7 +1979,7 @@ function zotHtml(t, w){
   const z = zcred(), Z = W.z || {};
   if (!z) return `<p style="margin:0"><b>Connect your Zotero library</b> and pull in the sources you want, with Zotero's own details.</p>
     <ol class="ws-steps"><li>Open <a href="https://www.zotero.org/settings/keys/new" target="_blank" rel="noopener noreferrer">zotero.org/settings/keys/new</a> (sign in if asked).</li><li>Tick <b>Allow library access</b> (and read access to your groups if you use them), then Save Key.</li><li>Paste the key here.</li></ol>
-    <label class="f"><span class="lh">Zotero API key</span><input type="password" data-wz-key autocomplete="off" spellcheck="false" placeholder="24 letters and numbers" data-noenter></label>
+    <label class="f"><span class="lh">Zotero API Key</span><input type="password" data-wz-key autocomplete="off" spellcheck="false" placeholder="24 letters and numbers" data-noenter></label>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}
     <p class="mini" style="margin:0">The key stays on this device; Studyboard reads your library straight from api.zotero.org and never changes it. Disconnect any time.</p>`;
   const libs = [["user", "My Library"]].concat((z.groups || []).map(g => [g.id, g.name]));
@@ -1927,19 +1996,19 @@ function impHtml(){
   const I = W.imp || {};
   return `<p style="margin:0">Bring in sources from Zotero, Mendeley, EndNote, Google Scholar or another reference manager: export them as <b>BibTeX</b> (.bib), <b>RIS</b> (.ris) or <b>CSL-JSON</b> (.json), then choose the file or paste its text.</p>
     <div class="ws-row"><label class="btn small ws-pick">Choose a File<input type="file" accept=".bib,.ris,.json,.txt,application/json,text/plain" data-wi-file class="sr" tabindex="-1" aria-label="Choose a BibTeX, RIS or CSL-JSON file"></label><span class="mini ws-grow">${esc(I.src || "")}</span></div>
-    <label class="f"><span class="lh">Or paste</span><textarea data-wi-text rows="6" data-noenter placeholder="@article{smith2021,&#10;  author = {Smith, Jordan},&#10;  title = {…},">${esc(I.text || "")}</textarea></label>
+    <label class="f"><span class="lh">Or Paste</span><textarea data-wi-text rows="6" data-noenter placeholder="@article{smith2021,&#10;  author = {Smith, Jordan},&#10;  title = {…},">${esc(I.text || "")}</textarea></label>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}
     ${I.items ? `<p class="mini" style="margin:0">${I.fmt ? `Read as ${I.fmt}: ` : ""}${I.items.length} source${I.items.length === 1 ? "" : "s"} found.</p><ul class="ws-picks">${I.items.slice(0, 200).map((c, i) => `<li><label class="ws-hl"><input type="checkbox" data-wi-pick="${i}" ${I.dup[i] ? "disabled" : "checked"}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), typeName(c.type)].filter(Boolean).join(" · "))}${I.dup[i] ? " · already added" : ""}</span></span></label></li>`).join("")}</ul>` : ""}`;
 }
 function libHtml(t, w){
   const L = library(t.id);
   return `<p style="margin:0">Sources from your other papers. Tick the ones this paper uses.</p>
-    ${L.length ? `<ul class="ws-picks">${L.map((c, i) => { const dup = CITE.dupOf(c, w.src); return `<li><label class="ws-hl"><input type="checkbox" data-wl-pick="${i}" ${dup ? "disabled" : ""}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), "in " + c.from].filter(Boolean).join(" · "))}${dup ? " · already added" : ""}</span></span></label></li>`; }).join("")}</ul>` : `<div class="ws-empty"><b>Your library is empty.</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
+    ${L.length ? `<ul class="ws-picks">${L.map((c, i) => { const dup = CITE.dupOf(c, w.src); return `<li><label class="ws-hl"><input type="checkbox" data-wl-pick="${i}" ${dup ? "disabled" : ""}><span><b>${esc(c.title || "Untitled")}</b> <span class="mini">${esc([CITE.familyOf((c.author || c.editor || [])[0]), CITE.yearOf(c), "in " + c.from].filter(Boolean).join(" · "))}${dup ? " · already added" : ""}</span></span></label></li>`; }).join("")}</ul>` : `<div class="ws-empty"><b>Your Library Is Empty</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
 }
 function findHtml(){
   const F = W.find || {};
   return `<p style="margin:0">Search the more than 10,000 styles in the Zotero Style Repository: journals, universities, publishers and style guides. A style you add is kept on this device.</p>
-    <div class="ws-add"><label class="f ws-grow"><span class="lh">Style name</span><input type="search" data-wy-q value="${esc(F.q || "")}" placeholder="Nature, Vancouver, Turabian, OSCOLA…" data-noenter></label></div>
+    <div class="ws-add"><label class="f ws-grow"><span class="lh">Style Name</span><input type="search" data-wy-q value="${esc(F.q || "")}" placeholder="Nature, Vancouver, Turabian, OSCOLA…" data-noenter></label></div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}
     ${F.busy ? `<p class="mini" role="status">${esc(F.busy)}</p>` : ""}
     ${F.hits ? (F.hits.length ? `<ul class="ws-picks">${F.hits.map(h => `<li class="ws-find"><span><b>${esc(h.title)}</b> <span class="mini">${esc([h.format, (h.fields || []).slice(0, 2).join(", ")].filter(Boolean).join(" · "))}</span></span><button type="button" class="btn small" data-wy-use="${esc(h.name)}">Use</button></li>`).join("")}</ul>` : `<div class="ws-empty"><b>No styles match.</b></div>`) : ""}`;
@@ -1954,13 +2023,13 @@ async function styleList(){
 function quotesHtml(t, w){
   // the form for a new quote, and for one being edited (its words, source, page and your note on it)
   const qform = x => `<div class="ws-qform"><label class="f"><span class="lh">Quote</span><textarea data-wq-t rows="3" data-noenter>${esc(x ? x.t : "")}</textarea></label>
-      <label class="f"><span class="lh">Your note <span class="hint">optional: what it shows, or where you'll use it. In your own words, for you</span></span><input type="text" data-wq-n maxlength="400" value="${esc(x ? x.n || "" : "")}" data-noenter></label>
+      <label class="f"><span class="lh">Your Note <span class="hint">optional: what it shows, or where you'll use it. In your own words, for you</span></span><input type="text" data-wq-n maxlength="400" value="${esc(x ? x.n || "" : "")}" data-noenter></label>
       <div class="ws-row"><select data-wq-s aria-label="Source">${w.src.length ? (x && !w.src.some(s => s.id === x.sid) ? `<option value="">Which source?</option>` : "") + w.src.map(s => `<option value="${esc(s.id)}" ${x && x.sid === s.id ? "selected" : ""}>${esc(srcLabel(s))}</option>`).join("") : `<option value="">Add a source first</option>`}</select><label class="ws-pg"><span class="mini">Page</span><input type="text" data-wq-p inputmode="numeric" size="5" value="${esc(x ? x.p || "" : "")}"></label>${x ? `<button type="button" class="btn small" data-wq-cancel>Cancel</button>` : ""}<button type="button" class="btn small primary" data-wq-save ${w.src.length || x ? "" : "disabled"}>${x ? "Save" : "Save Quote"}</button></div></div>`;
   const secName = id => (w.out.find(s => s.id === id) || {}).t || "", pick = W.hlPick, note = styleFmt(styleOf(t, w)) === "note", U = usage(t, w);
   if (pick) {
     return `<p style="margin:0">Pick the highlights to add as quotes. Each keeps its page, and its PDF becomes a source if it isn't one yet.</p>
       ${pick.length ? `<div class="ws-hls">${pick.map(g => `<fieldset class="ws-hlf"><legend><b>${esc(g.name)}</b></legend>${g.hl.map(h => `<label class="ws-hl"><input type="checkbox" data-ws-hl="${esc(g.fid)}:${esc(h.id)}" checked><span>“${esc(h.t.slice(0, 300))}${h.t.length > 300 ? "…" : ""}” <span class="mini">p. ${esc(String(h.p))}</span></span></label>`).join("")}</fieldset>`).join("")}</div>`
-        : `<div class="ws-empty"><b>No new highlights.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go straight in as a quote.</p><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button></div>`}`;
+        : `<div class="ws-empty"><b>No New Highlights</b><p class="mini">Open a PDF to highlight: each passage you highlight can go straight in as a quote.</p><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button></div>`}`;
   }
   return `<div class="ws-row ws-qrow"><button type="button" class="btn small primary" data-ws-hlpdf>Open a PDF to Highlight</button><button type="button" class="btn small" data-ws-hlpick>Add From Highlights</button><button type="button" class="btn small" data-ws-qnew>Add a Quote</button></div>
     ${W.qform && !W.qedit ? qform(null) : ""}
@@ -1969,14 +2038,14 @@ function quotesHtml(t, w){
         <blockquote>“${esc(q.t)}”</blockquote>${q.n ? `<p class="ws-qn"><b>Your note:</b> ${esc(q.n)}</p>` : ""}
         <p class="mini ws-info">${s ? (note ? "Footnote: " : "") + citeHtml(citeOf(t, w, s.id, q.p)) : "No source"}${q.sec && secName(q.sec) ? ` · in ${esc(secName(q.sec))}` : ""}${U.used(q) ? ' · <span class="ws-yes">Used in draft ✓</span>' : ""}</p>
         <div class="ws-acts"><button type="button" class="ws-act" data-ws-qcopy="${esc(q.id)}">Copy With Citation</button><button type="button" class="ws-act" data-ws-qedit="${esc(q.id)}">Edit</button>${q.fid && state.files[q.fid] ? `<button type="button" class="ws-act" data-ws-qopen="${esc(q.id)}">Open Page ${esc(String(q.p || ""))}</button>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-qrm="${esc(q.id)}" aria-label="Remove this quote" title="Remove">${TRASH}</button></div></li>`; }).join("")}</ul>`
-      : `<div class="ws-empty"><b>No quotes yet.</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
+      : `<div class="ws-empty"><b>No Quotes Yet</b><p class="mini">Open a PDF to highlight: each passage you highlight can go in as a quote, with its source and page. Quotes already in your draft show up on Citations.</p></div>`}`;
 }
 function outlineHtml(t, w){
   const steps = allTasks().filter(x => x.breakdownOf === t.id).sort((a, b) => String(a.due).localeCompare(String(b.due)));
   const qHtml = q => `<li class="ws-oq" draggable="true" data-ws-dq="${esc(q.id)}"><span class="ws-grip" aria-hidden="true">⋮⋮</span><span class="ws-oqt">“${esc(q.t.length > 220 ? q.t.slice(0, 220) + "…" : q.t)}” <span class="mini">${q.sid ? citeHtml(citeOf(t, w, q.sid, q.p)) : ""}</span>${q.n ? `<span class="ws-qn">${esc(q.n)}</span>` : ""}</span>
     <select data-ws-mv="${esc(q.id)}" aria-label="Move this quote to a section"><option value="">Not placed</option>${w.out.map(s2 => `<option value="${esc(s2.id)}" ${q.sec === s2.id ? "selected" : ""}>${esc(s2.t)}</option>`).join("")}</select></li>`;
   const loose = w.q.filter(q => !q.sec || !w.out.some(s => s.id === q.sec)), empty = w.out.filter(s => !w.q.some(q => q.sec === s.id));
-  if (!w.out.length) return `<div class="ws-empty"><b>Start an outline.</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
+  if (!w.out.length) return `<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
       <div class="ws-row" style="justify-content:center"><button type="button" class="btn small primary" data-ws-seed="basic">Introduction, Body, Conclusion</button>${steps.length ? `<button type="button" class="btn small" data-ws-seed="steps">Use the ${steps.length} Milestones</button>` : ""}<button type="button" class="btn small" data-ws-secadd>Add a Section</button></div></div>`;
   const gaps = [loose.length ? `${plural(loose.length, "quote")} never placed` : "", w.q.length && empty.length ? `${plural(empty.length, "section")} with no quotes` : ""].filter(Boolean);
   return `<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
@@ -2018,11 +2087,11 @@ function foundHtml(t, w){
   return `<section class="ws-found" aria-label="Found in your draft"><h3 class="fsec">Found in Your Draft</h3>
     ${refs.length ? `<p class="mini" style="margin:0">${plural(refs.length, "entry").replace("entrys", "entries")} in your ${esc(listOf(head))} ${refs.length === 1 ? "isn't a source" : "aren't sources"} here yet${dupN ? ` (${dupN} already ${dupN === 1 ? "is" : "are"})` : ""}. Ones with a DOI or ISBN are looked up for their full details; the rest are read from your list, so check them after.</p>
       <ul class="ws-picks ws-fl">${refs.map(r => `<li><label class="ws-hl"><input type="checkbox" data-wf-ref="${esc(r.k)}" ${F.sel.has(r.k) ? "checked" : ""}><span><b>${esc(r.it.title || "Untitled")}</b> <span class="mini">${esc(meta(r.it))} · ${r.st === "look" ? "Looking up…" : r.st === "ok" ? `Found by ${r.it.ISBN && !r.it.DOI ? "ISBN" : "DOI"} ✓` : "Read from your list: check it"}</span></span></label></li>`).join("")}</ul>
-      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addrefs ${nR ? "" : "disabled"}>Add ${nR} Source${nR === 1 ? "" : "s"}</button></div>` : ""}
+      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addrefs ${nR ? "" : "disabled"}>${nR ? `Add ${nR} Source${nR === 1 ? "" : "s"}` : "Add Sources"}</button></div>` : ""}
     ${qs.length ? `<p class="mini" style="margin:0">${plural(qs.length, "quoted passage")} with a citation after ${qs.length === 1 ? "it" : "them"}. Add them as quotes, each with its source and page.</p>
       <ul class="ws-picks ws-fq">${qs.map(q => `<li><label class="ws-hl"><input type="checkbox" data-wf-q="${esc(q.k)}" ${F.sel.has(q.k) ? "checked" : ""}><span>“${esc(cut(q.t, 220))}” <span class="mini">${esc(q.cite)}${q.p ? ` · p. ${esc(q.p)}` : ""}</span></span></label>
         <select data-wf-qs="${esc(q.k)}" aria-label="Source for this quote"><option value="">Which source?</option>${w.src.map(s => `<option value="${esc(s.id)}" ${q.sid === s.id ? "selected" : ""}>${esc(srcLabel(s))}</option>`).join("")}</select></li>`).join("")}</ul>
-      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addq ${nQ ? "" : "disabled"}>Add ${nQ} Quote${nQ === 1 ? "" : "s"}</button></div>` : ""}
+      <div class="ws-row"><button type="button" class="btn small primary" data-wf-addq ${nQ ? "" : "disabled"}>${nQ ? `Add ${nQ} Quote${nQ === 1 ? "" : "s"}` : "Add Quotes"}</button></div>` : ""}
   </section>`;
 }
 // My Doc: the paper itself. Added here (pasted, uploaded, chosen from Studyboard, or a linked Google Doc or Word file), then shown as a page:
@@ -2337,11 +2406,15 @@ function draw(fresh){
    to read still work, and every other control says why it doesn't (save() keeps nothing new either) */
 const RO_OK = "[data-ws-tab], [data-ws-go], [data-ws-export], [data-ws-x], [data-ws-xsrc], [data-ws-bibcopy], [data-ws-copy], [data-ws-ccopy], [data-ws-openf], [data-ws-vback], [data-act=\"close\"], [data-act=\"ws-pro\"], .ws-ro-note *";
 let roAt = 0;
-function roSay(){ if (Date.now() - roAt < 1500) return; roAt = Date.now(); toast(RO_WHY, null, {label: "See Pro", fn: () => { try { PLAN.openSheet(PRO_WHY); } catch (e) {} }}); }
+function roSay(){ if (Date.now() - roAt < 1500) return; roAt = Date.now(); toast(roWhy(W.ro), null, {label: "See Pro", fn: () => { try { PLAN.openSheet(PRO_WHY); } catch (e) {} }}); }
 function roGuard(){
   const el = W.el; if (!el) return;
   const body = el.querySelector(".ws-body");
-  if (body && !body.querySelector(".ws-ro-note")) body.insertAdjacentHTML("afterbegin", `<p class="mini ws-ro-note free-unlocked" role="note">Read and export only: this paper's free Writing Studio ended the day after it was due. <button type="button" class="btn small" data-act="ws-pro">See Pro</button></p>`);
+  // a paper worked on with Pro: this term's free paper can go on it (when there's one), and everything works on it again
+  const ended = freeOver(W.ro), canUse = !ended && freeLeft() > 0;
+  if (body && !body.querySelector(".ws-ro-note")) body.insertAdjacentHTML("afterbegin", `<p class="mini ws-ro-note free-unlocked" role="note">${ended ? "Read and export only: this paper's free Writing Studio ended the day after it was due." : "Read and export only: this paper's Writing Studio work was made with Studyboard Pro."} ${canUse ? `<button type="button" class="btn small" data-ws-usefree>Use This Term's Free Paper Here</button> ` : ""}<button type="button" class="btn small" data-act="ws-pro">See Pro</button></p>`);
+  const uf = body && body.querySelector("[data-ws-usefree]");
+  if (uf && !uf.__sb) { uf.__sb = true; uf.addEventListener("click", () => { const id = W.ro, tab = W.tab; useFree(id).then(ok => { if (ok) { W.ro = ""; open(id, tab); } }); }); }
   el.querySelectorAll("textarea, input:not([type=checkbox]):not([type=radio])").forEach(i => { i.readOnly = true; });
   if (el.__sbRo) return; el.__sbRo = true;
   const stop = e => {
@@ -2902,7 +2975,7 @@ function hubHtml(){
     ${W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
     ${L.length ? `<ol class="ws-refs hang">${L.map((s, i) => `<li class="ws-ref"><p class="ws-cite">${citeHtml(runsFor(i))}</p><p class="mini ws-info">In ${esc(where(s).join(", "))}</p>
       <div class="ws-acts"><button type="button" class="ws-act" data-wh-copy="${i}">Copy</button><button type="button" class="ws-act" data-wh-add="${i}" ${to ? "" : "disabled"}>Add to Paper</button></div></li>`).join("")}</ol>`
-      : `<div class="ws-empty"><b>Your library is empty.</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
+      : `<div class="ws-empty"><b>Your Library Is Empty</b><p class="mini">Sources you add to any paper show up here.</p></div>`}`;
 }
 function drawHub(fresh){
   const z = W.hub === "zotero", title = z ? "Zotero" : "My Library", n = W.z && W.z.sel ? W.z.sel.size : 0;
@@ -3305,7 +3378,7 @@ function wire(t){
   // where the draft is marked, scroll it into view inside its box
   const mk = q(".ws-dv .ws-mark"); if (mk) { const dv = mk.closest(".ws-dv"); dv.scrollTop = Math.max(0, mk.getBoundingClientRect().top - dv.getBoundingClientRect().top + dv.scrollTop - 40); }
   // Found in Your Draft
-  const F = W.found, fBtn = (sel, attr, word) => { const b = q(sel); if (!b || !F) return; const n = qa(`[${attr}]`).filter(c => c.checked).length; b.disabled = !n; b.textContent = `Add ${n} ${word}${n === 1 ? "" : "s"}`; };
+  const F = W.found, fBtn = (sel, attr, word) => { const b = q(sel); if (!b || !F) return; const n = qa(`[${attr}]`).filter(c => c.checked).length; b.disabled = !n; b.textContent = n ? `Add ${n} ${word}${n === 1 ? "" : "s"}` : `Add ${word}s`; };
   qa("[data-wf-ref]").forEach(c => c.addEventListener("change", () => { if (c.checked) F.sel.add(c.dataset.wfRef); else F.sel.delete(c.dataset.wfRef); fBtn("[data-wf-addrefs]", "data-wf-ref", "Source"); }));
   qa("[data-wf-q]").forEach(c => c.addEventListener("change", () => { F.touched.add(c.dataset.wfQ); if (c.checked) F.sel.add(c.dataset.wfQ); else F.sel.delete(c.dataset.wfQ); fBtn("[data-wf-addq]", "data-wf-q", "Quote"); }));
   qa("[data-wf-qs]").forEach(sl => sl.addEventListener("change", () => { const x = F && F.quotes.find(y => y.k === sl.dataset.wfQs); if (x) x.sid = sl.value; }));
@@ -3519,6 +3592,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-note{margin:0;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--accent,#2F6FE4) 9%,var(--surface))}
 .ws-empty{text-align:center;padding:22px 12px;border:1px dashed var(--line);border-radius:12px;display:grid;gap:6px}
 .ws-empty p{margin:0}
+/* a button under the empty message is its own size, in the middle (not stretched across the box) */
+.ws-empty > .btn{justify-self:center}
 .ws-bibh .mini{font-weight:400}
 .ws-refs,.ws-qs,.ws-secs,.ws-oqs,.ws-issues,.ws-picks{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .ws-picks{gap:4px;max-height:46vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
@@ -3609,6 +3684,8 @@ svg.ws-zic{display:block;flex:none}
 .ws-wt{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 8px;min-width:0}
 .ws-wt label{display:inline-flex;align-items:center;gap:6px;min-width:0}
 .ws-wt input{width:6.5em;padding:3px 6px}
+/* on a phone the box is a little narrower (still room for 30,000), so Not Sure stays on the row with Set instead of taking a line of its own */
+@media (max-width:560px){.ws-wt input{width:4.75em}}
 /* Ready to Submit */
 .ws-rdy-h{margin:0}
 .ws-ready{list-style:none;margin:0;padding:0;display:grid;gap:8px}
@@ -3724,5 +3801,5 @@ svg.ws-zic{display:block;flex:none}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, paperOpen: id => !!(id && state.tasks[id] && !lockedFor(id) && !readOnly(id)), milestoneOf, reviewHtml, planNote};
 })();

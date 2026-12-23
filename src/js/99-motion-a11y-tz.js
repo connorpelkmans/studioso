@@ -422,8 +422,8 @@
   });
 
   /* Export My Data */
-  const PARTS = [["tasks", "Tasks", "tasks.csv"], ["notes", "Notes", "notes.csv"], ["grades", "Grades and marks", "grades.csv, grades-summary.csv"], ["decks", "Flashcard decks", "flashcards.csv, flashcards-anki.txt"],
-    ["courses", "Courses", "courses.csv"], ["events", "Schedule and events", "events.csv"], ["sessions", "Study sessions (focus time)", "study-sessions.csv"], ["files", "File list (names and links, not the files)", "JSON only"], ["trash", "Recently Deleted items", "JSON only"]];
+  const PARTS = [["tasks", "Tasks", "tasks.csv"], ["notes", "Notes", "notes.csv"], ["grades", "Grades and Marks", "grades.csv, grades-summary.csv"], ["decks", "Flashcard Decks", "flashcards.csv, flashcards-anki.txt"],
+    ["courses", "Courses", "courses.csv"], ["events", "Schedule and Events", "events.csv"], ["sessions", "Study Sessions (focus time)", "study-sessions.csv"], ["files", "File List (names and links, not the files)", "JSON only"], ["trash", "Recently Deleted Items", "JSON only"]];
   const countOf = k => k === "tasks" ? Object.keys(state.tasks).length : k === "notes" ? Object.keys(state.notes).length : k === "decks" ? Object.keys(state.decks || {}).length : k === "courses" ? Object.keys(state.courses).length
     : k === "events" ? Object.keys(state.events || {}).length : k === "files" ? Object.keys(state.files).length : k === "trash" ? trashVisible().length : k === "grades" ? Object.values(state.tasks).filter(t => t.mark).length : Object.values(state.tasks).filter(t => Number(t.focusMin) > 0).length;
   const scrub = (o, depth) => {
@@ -462,15 +462,16 @@
     if (!inPreview()) { saveBlob(name, blob, type === "json" ? "application/json" : "application/zip"); return true; }
     toast("Downloads aren't available here"); return false;
   }
+  // each part's name and its "(34) · grades.csv" note share one span: as two flex items they split into two ragged columns on a phone
   function exportSheet(){
     openSheet(`<div class="sheet">${head("Export My Data")}<div class="sheet-body">
       <p style="margin:0">Take a copy of your term with you: open it in a spreadsheet, keep it as a safety copy, or move it somewhere else. It is made on this device and works offline. AI keys, sign-in details and other devices' ids are never included.</p>
-      <fieldset class="xp-set"><legend class="lh">What to include</legend>${PARTS.map(([k, l, f]) => `<label class="mi-check"><input type="checkbox" name="xp" value="${k}" ${k === "trash" ? "" : "checked"}> ${esc(l)} <span class="mini">(${countOf(k)})${f ? " · " + esc(f) : ""}</span></label>`).join("")}</fieldset>
+      <fieldset class="xp-set"><legend class="lh">What to Include</legend>${PARTS.map(([k, l, f]) => `<label class="mi-check"><input type="checkbox" name="xp" value="${k}" ${k === "trash" ? "" : "checked"}> <span>${esc(l)} <span class="mini">(${countOf(k)})${f ? " · " + esc(f) : ""}</span></span></label>`).join("")}</fieldset>
       <fieldset class="xp-set"><legend class="lh">Format</legend>
         <label class="mi-check"><input type="radio" name="xpf" value="zip" checked> ZIP: one JSON file with everything plus a spreadsheet file for each part</label>
         <label class="mi-check"><input type="radio" name="xpf" value="json"> JSON only (can be imported back into Studyboard)</label>
         <label class="mi-check"><input type="radio" name="xpf" value="csv"> Spreadsheet files only (in a ZIP)</label></fieldset>
-      <p class="mini" style="margin:0">Uploaded files aren't inside this export. Use Export Backup with Files in Settings for those. The JSON file can be restored with Settings, Import from a Backup File.</p>
+      <p class="mini" style="margin:0">Uploaded files aren't inside this export. Use Export a Backup File in Settings for those. The JSON file can be restored with Settings, Import from a Backup File.</p>
       <progress id="xpBar" max="1" value="0" hidden style="width:100%"></progress><p class="status-msg" id="xpMsg" role="status" style="margin:0"></p>
     </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="xpGo">Export</button></div></div>`);
     $("#xpGo").addEventListener("click", async ev => {

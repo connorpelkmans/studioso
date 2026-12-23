@@ -37,4 +37,14 @@ r = undoMerge(before, null, moved, eq);
 ok(r.skip, "an item the step deleted that's already back isn't overwritten");
 r = undoMerge(before, done, null, eq);
 ok(r.skip, "an item deleted after the step stays deleted");
+
+// the app sets an exam's "taken from home?" fields a moment after any change: that isn't an edit, so Undo still takes the item back
+const exam = {id: "x1", title: "Final Exam", type: "Exam", due: "2026-12-14"};
+const tagged = Object.assign({}, exam, {remote: "no", remoteSrc: "rule", remoteWhy: "in person", remoteAt: 9, remoteSig: ""});
+r = undoMerge(null, exam, tagged, eq);
+ok(!r.skip && r.val === null, "an imported exam that only got its location fields since comes back out");
+r = undoMerge(Object.assign({}, exam, {due: "2026-12-10"}), exam, tagged, eq);
+ok(!r.skip && r.val.due === "2026-12-10" && !r.kept, "a change undone after the location fields were set goes back, with nothing reported kept");
+r = undoMerge(null, exam, Object.assign({}, tagged, {title: "Final Exam (Room 4)"}), eq);
+ok(r.skip && r.kept, "a real edit since still keeps the item");
 console.log(`undo-merge: ${n} checks passed`);

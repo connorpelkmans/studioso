@@ -45,8 +45,10 @@ var SBPRO = null;
   const focusLog = () => Array.isArray(S().focusLog) ? S().focusLog.filter(x => x && isDate(x.d) && Number(x.m) > 0) : [];
   hook("focus", e => {
     if (!e || (e.type !== "end" && e.type !== "early") || e.mode !== "focus" || !(Number(e.minutes) > 0)) return;
-    const t = e.taskId ? state.tasks[e.taskId] : null, start = new Date(Date.now() - Number(e.minutes) * 60000);
-    const row = {d: iso(start), h: start.getHours(), m: Math.round(Number(e.minutes)), c: t ? t.courseId || "" : String(e.courseId || ""), t: t ? t.id : "", r: String(e.routine || "").slice(0, 24)};
+    // the day the session ended (as the task's time and the day counts have it): one that ended overnight while Studyboard was
+    // closed, or ran past midnight, is one day, not the day it started and another
+    const t = e.taskId ? state.tasks[e.taskId] : null, end = Number(e.endAt) || Date.now(), start = new Date(end - Number(e.minutes) * 60000);
+    const row = {d: isDate(e.day) ? e.day : iso(new Date(end)), h: start.getHours(), m: Math.round(Number(e.minutes)), c: t ? t.courseId || "" : String(e.courseId || ""), t: t ? t.id : "", r: String(e.routine || "").slice(0, 24)};
     setS({focusLog: focusLog().concat([row]).slice(-600)});
   });
   hook("fc-rated", () => {
@@ -158,7 +160,7 @@ var SBPRO = null;
     if (dl.length >= 5) {
       const onDay = dl.filter(x => x === 0).length, early = dl.filter(x => x >= 1), avg = dl.filter(x => x >= 0).reduce((s, x) => s + x, 0) / Math.max(1, dl.filter(x => x >= 0).length);
       if (onDay / dl.length >= 0.4) { trait.dl = "clutch"; out.push({id: "deadline", emoji: "⏰", k: "Deadline Style", big: "Clutch", line: `${plural(onDay, "thing")} finished on the day ${onDay === 1 ? "it was" : "they were"} due. You like a little pressure, and it worked.`}); }
-      else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} days early. Future you says thanks.`}); }
+      else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} ${Math.round(avg * 10) / 10 === 1 ? "day" : "days"} early. Future you says thanks.`}); }
       else { trait.dl = "steady"; out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
     }
     // the latest you finished something (after 9 PM, counting past midnight as later still)
@@ -168,7 +170,7 @@ var SBPRO = null;
     // the card on repeat, and the one that kept getting you
     const cards = Object.values(state.decks || {}).flatMap(d => (d.cards || []).filter(c => inR(c.last, R) && c.front).map(c => ({c, d})));
     const rep = cards.slice().sort((a, b) => (b.c.seen || 0) - (a.c.seen || 0))[0];
-    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", count: `\u00D7${rep.c.seen}`, k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right}` : ""}. From ${rep.d.name}.`});
+    if (rep && (rep.c.seen || 0) >= 8) out.push({id: "repeat", count: `\u00D7${rep.c.seen}`, k: "On Repeat", big: clip(rep.c.front, 60), line: `You played this card ${rep.c.seen} times${rep.c.right ? ` and got it right ${rep.c.right === 1 ? "once" : `${rep.c.right} times`}` : ""}. From ${rep.d.name}.`});
     const foe = cards.filter(x => x !== rep).sort((a, b) => (b.c.wrong || 0) - (a.c.wrong || 0))[0];
     if (foe && (foe.c.wrong || 0) >= 3) out.push({id: "nemesis", count: `${foe.c.wrong} misses`, k: "Your Nemesis", big: clip(foe.c.front, 60), line: `This one got you ${foe.c.wrong} times.${(foe.c.box || 0) >= 4 ? " But you beat it in the end." : " Rematch next term?"}`});
     // long sessions or short bursts
@@ -1147,7 +1149,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const interval = (s, r) => Math.min(MAX, Math.max(1, Math.round(s / FACTOR * (Math.pow(r, 1 / DECAY) - 1))));
     const BOXS = [0.6, 1.2, 3, 7, 14, 30];
     function seed(c){
-      if (c.fs && c.fs.s > 0 && c.fs.d >= 1) return {s: Number(c.fs.s), d: Number(c.fs.d)};
+      // c.fs is the card's memory as of the day it was set (l); a review on Classic timing since then (Review Timing switched, or Pro
+      // ended and came back) moved the card on without it, so it's stale and the card's box and record say more
+      if (c.fs && c.fs.s > 0 && c.fs.d >= 1 && !(c.fs.l && c.last && c.fs.l !== c.last)) return {s: Number(c.fs.s), d: Number(c.fs.d)};
       if (!(c.seen > 0)) return null;
       const acc = ((c.right || 0) + 1) / ((c.seen || 0) + 2);
       return {s: BOXS[Math.max(0, Math.min(5, c.box | 0))], d: clampD(9 - acc * 6)};
@@ -1266,7 +1270,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const schedCard = `<p class="mini dk-timing">${sm ? "Smart Review spaces each card's reviews to how quickly you forget it." : "Reviews come back after 1, 3, 7, 14 and 30 days as you get them right."} <button type="button" class="link-btn" data-act="pro-dk-timing">Review Timing</button></p>`;
     const statsCard = `<section class="pro-card"><div class="fh-tot"><span><b>${seen.length ? known + "%" : "—"}</b><span class="mini">known</span></span><span><b>${due}</b><span class="mini">due today</span></span><span><b>${fresh}</b><span class="mini">still new</span></span></div>
         <h3>Reviews Coming Up</h3>
-        <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack"><i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 2) : "Today")}</span></span>`).join("")}</div>
+        <div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map(x => `${fmtShort(x.day)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}).slice(0, 3) : "Today")}</span></span>`).join("")}</div>
         <h3>Last 12 Weeks</h3>
         <div class="dk-heat" role="img" aria-label="${esc(`${Object.values(rv).reduce((s, v) => s + Number(v), 0)} reviews in the last 12 weeks`)}">${cells.map(x => `<span title="${esc(fmtShort(x.day))}: ${x.v}" style="--a:${x.v ? Math.round(25 + x.v / cm * 75) : 0}%"></span>`).join("")}</div>
         ${drafts ? `<button type="button" class="pro-linkrow" data-act="pro-ic-drafts" data-id="${esc(d.id)}"><span>${drafts} draft card${drafts === 1 ? "" : "s"} to check</span><span class="spacer"></span></button>` : ""}</section>`;
@@ -1295,7 +1299,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     if (!seen.length || !day || day <= today) return null;
     let sum = 0;
     seen.forEach(c => {
-      const fs = c.fs && Number(c.fs.s) > 0 ? c.fs : FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
+      const fs = FSRS.seed(c), last = c.last && isDate(c.last) ? c.last : today;
       sum += keepUp(fs, last < today ? last : today, day, target(d), 0);
     });
     return {pct: Math.round(sum / seen.length * 100), n: seen.length, all: d.cards.filter(c => !c.draft).length};
@@ -1342,9 +1346,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       <div class="dk-pm">${line}
         <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
         ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
-        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em>${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+        <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
       </div>
-      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">Study These ${wk.length}</button>`
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
         <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
     </section>`;
@@ -1477,7 +1481,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 
   /* Studying an image card */
   const typeOn = () => !P.locked() && !!(state.settings && state.settings.icType);
-  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === c.id ? f.icPeek.on : [];
+  // a card's typed answer, peeks and focus belong to this showing of it: a missed card that comes back later starts fresh
+  const icAt = (f, c) => c.id + "@" + (f && f.i);
+  const peekOf = (f, c) => f && f.icPeek && f.icPeek.id === icAt(f, c) ? f.icPeek.on : [];
   const zoomOf = (f, c) => { if (!f.icZoom || f.icZoom.id !== c.id) f.icZoom = {id: c.id, s: 1, x: 0, y: 0}; return f.icZoom; };
   function studyCard(d, c, f){
     const im = c.img || {}, m = masksOf(im), idx = maskIdx(c), mine = new Set(idx), mode = modeOf(im), back = !!f.flipped, pk = peekOf(f, c), L = labelsOf(d, c), z = zoomOf(f, c);
@@ -1494,7 +1500,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       const seen = pk.includes(j), open = back || seen, t = L.lab[j] || "", first = !L.grp[j] || L.grp[j][0] === j;
       return `<button type="button" class="ci-box other${open ? " peek" : ""}" style="${st}" data-act="pro-ic-peek" data-id="${j}" aria-pressed="${open}" aria-label="${open ? `${t ? esc(t) : "Label shown"}. Cover it again` : "Another label, covered. Peek at it"}">${sh}${seen && first ? tag(b, t) : ""}</button>`;
     }).join("");
-    const typed = f.icTyped && f.icTyped.id === c.id ? f.icTyped : null;
+    const typed = f.icTyped && f.icTyped.id === icAt(f, c) ? f.icTyped : null;
     const verdict = back && typed ? `<p class="ic-verdict ${typed.res}" role="status">${typed.res === "right" ? "Right!" : typed.res === "close" ? `Close enough. You typed “${esc(typed.given)}”.` : typed.given ? `Not quite. You typed “${esc(typed.given)}”.` : "You didn't type an answer."}</p>` : "";
     return `<div class="ic-study${back ? " is-back" : ""}" style="--c:${esc(colorOf(d.courseId))}" data-ic-card="${esc(c.id)}">
       <div class="ic-top"><span class="ic-side">${back ? "Back" : "Front"}</span><span class="mini">${esc(modeName(mode))}</span><span class="spacer"></span>${P.locked() || noLab(c) ? "" : `<button type="button" class="btn small" data-act="pro-ic-type" aria-pressed="${typeOn()}">Type Answers</button>`}</div>
@@ -1515,11 +1521,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         e.preventDefault();
         const s = curStudy(); if (!s || s.f.flipped) return;
         const given = String((fm.querySelector("input") || {}).value || "").trim(), g = given ? gradeWritten(given, s.c.back) : {correct: false};
-        s.f.icTyped = {id: s.c.id, given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
+        s.f.icTyped = {id: icAt(s.f, s.c), given, res: g.correct ? (g.close ? "close" : "right") : "wrong"};
         s.f.flipped = true; render();
         const r = $(`.rate-btn.${g.correct ? "good" : "again"}`); if (r) r.focus();
       });
-      if (cur.f.icFocus !== cur.c.id) { cur.f.icFocus = cur.c.id; const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
+      if (cur.f.icFocus !== icAt(cur.f, cur.c)) { cur.f.icFocus = icAt(cur.f, cur.c); const inp = fm.querySelector("input"); if (inp) inp.focus({preventScroll: true}); }
     }
   });
   window.addEventListener("keydown", e => { if ((e.key === " " || e.key === "Enter") && e.target && e.target.closest && e.target.closest('.ic-study [data-act="pro-ic-peek"], .ic-study .ic-zbar button, .ic-study [data-act="pro-ic-type"]')) e.stopImmediatePropagation(); }, true);
@@ -1527,7 +1533,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const s = curStudy(); if (!s) return;
     if (act === "pro-ic-peek") {
       const j = Number(id), L = labelsOf(s.d, s.c), grp = L.grp[j] || [j], on = peekOf(s.f, s.c).slice(), open = on.includes(j);
-      s.f.icPeek = {id: s.c.id, on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
+      s.f.icPeek = {id: icAt(s.f, s.c), on: open ? on.filter(k => !grp.includes(k)) : on.concat(grp)};
       render(); const b = $(`.ic-study [data-act="pro-ic-peek"][data-id="${j}"]`); if (b) b.focus();
     } else if (act === "pro-ic-type") {
       if (P.locked()) { proWhy("Typing your answers is part of Studyboard Pro."); return; }
@@ -1765,7 +1771,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   const TOOLS = [["rect", "Box"], ["oval", "Oval"], ["free", "Freehand"], ["pan", "Pan"]];
   function openEditor(deckId, queue){
     // free plan: picture cards someone already made can still be edited; making cards from new pictures is Pro
-    if (P.locked() && !(queue.length && queue.every(it => it.edit))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
+    if (P.locked() && !(queue.length && queue.every(it => it.edit || (it.draft && it.cardIds && it.cardIds.length)))) { proWhy("Picture cards are part of Studyboard Pro."); return; }
     if (!queue.length) { toast("No pictures to make cards from."); return; }
     OC = {deckId, queue, i: 0, sel: [], mode: queue[0].mode || "one", tool: "rect", multi: false, zoom: {s: 1, x: 0, y: 0}, made: 0, saved: 0};
     openSheet(`<div class="sheet pro-sheet oc-sheet">${head(queue[0].edit ? "Edit Picture Cards" : "Picture Cards")}<div class="sheet-body oc-body"></div><div class="sheet-foot"><button type="button" class="btn" data-act="pro-oc-skip" id="ocSkip">Skip Picture</button><span class="spacer"></span><button type="button" class="btn primary" data-act="pro-oc-keep" id="ocKeep">Keep Cards</button></div></div>`);
@@ -1929,10 +1935,16 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     }
   });
   async function keepCurrent(){
-    const it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
+    // one save at a time: a second tap while the picture is being stored would save it twice and skip the next picture
+    if (!OC || OC.busy) return;
+    const oc = OC, step = OC.i, it = OC.queue[OC.i], boxes = it.boxes.filter(x => String(x.t || "").trim()), deckId = OC.deckId;
     if (!state.decks[deckId]) return;
-    const key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : "";
-    if (!OC || !state.decks[deckId]) return;
+    const btns = () => ["#ocKeep", "#ocSkip"].map(s => dlg.querySelector(s)).filter(Boolean);
+    oc.busy = true; btns().forEach(b => { b.disabled = true; });
+    let key;
+    try { key = boxes.length ? it.key || await storeImage(it.blob, (it.src || "image") + ".jpg") : ""; }
+    finally { oc.busy = false; btns().forEach(b => { b.disabled = false; }); }
+    if (OC !== oc || OC.i !== step || !state.decks[deckId]) return;
     const d = clone(state.decks[deckId]), ids = it.cardIds || [], prev = d.cards.filter(c => ids.includes(c.id)), at = d.cards.findIndex(c => ids.includes(c.id));
     d.cards = d.cards.filter(c => !ids.includes(c.id));
     const made = boxes.length ? cardsFor(key, it, boxes, OC.mode, false, prev) : [];
@@ -1942,6 +1954,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     stepEditor();
   }
   function skipCurrent(){
+    if (OC.busy) return;
     const it = OC.queue[OC.i];
     if (it.draftIds || (it.draft && it.cardIds)) { const ids = it.draftIds || it.cardIds, d = clone(state.decks[OC.deckId]); if (d) { d.cards = d.cards.filter(c => !ids.includes(c.id)); d.updated = Date.now(); saveDeck(d, null); } }
     stepEditor();
@@ -1956,8 +1969,10 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Reviews outside a study session (Diagram Practice with Count as a Review on) */
   function reviewCard(d, c, rating){
     const sm = cardRated(d, c, rating);
+    // as in a study session (boxAfter): a card looked at again before it's due keeps its level, so Try Again doesn't push it out
+    c.box = typeof boxAfter === "function" ? boxAfter(Object.assign({}, c, {seen: c.seen || 0, box: c.box || 0}), rating) : rating === "again" ? 0 : Math.min(5, (c.box || 0) + 1);
     c.seen = (c.seen || 0) + 1; c.last = todayISO(); c.rate = rating;
-    if (rating === "again") { c.box = 0; c.wrong = (c.wrong || 0) + 1; } else { c.box = Math.min(5, (c.box || 0) + 1); c.right = (c.right || 0) + 1; }
+    if (rating === "again") c.wrong = (c.wrong || 0) + 1; else c.right = (c.right || 0) + 1;
     c.due = nextDue(c.box, rating);
     if (sm) { c.box = sm.box; c.due = sm.due; }
   }
@@ -2136,7 +2151,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Deck page */
   function deckBtns(d){
     const drafts = d.cards.filter(c => c.draft && c.img).length;
-    if (P.locked()) return "";
+    // free plan: picture-card drafts made on Pro can still be checked (kept or thrown away); Diagram Practice is Pro
+    if (P.locked()) return drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : "";
     return `${practiceSets(d).length ? `<button class="btn" data-act="pro-dp-open" data-id="${esc(d.id)}">Practice Diagram</button>` : ""}${drafts ? `<button class="btn" data-act="pro-ic-drafts" data-id="${esc(d.id)}">${drafts} Draft${drafts === 1 ? "" : "s"} to Check</button>` : ""}`;
   }
   hook("act", (act, el, id) => {
@@ -2146,6 +2162,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       case "pro-dk-timing": { if (dlg.open) dlg.close(); try { localStorage.setItem("studyboard:setCat", "study"); } catch (e) {} if (typeof menuSheet === "function") menuSheet(); try { if (window.SBUI && SBUI.reveal) SBUI.reveal('[data-us-key="fc-timing"]'); } catch (e) {} return true; }
       case "pro-dk-weak": { const w = typeof weakSpots === "function" ? weakSpots([id]).cards.slice(0, 5) : []; if (w.length) startStudy([id], w.map(x => x.c.id)); return true; }
       // From Slides or a Photo (beside Add Card): picture cards, Pro; the free plan sees what it does
+      // Your Picture Cards (free plan, a deck with picture cards made on Pro): the list, to fix their covers (filesSheet's free branch)
+      case "pro-cf-sets": if (dlg.open) dlg.close(); filesSheet(id); return true;
       case "pro-cf-open": if (dlg.open) dlg.close(); if (P.locked()) { proWhy("Picture cards are part of Studyboard Pro: cards made from your slides, diagrams and photos, with the labels covered."); return true; } filesSheet(id); return true;
       case "pro-cf-scan": scanPicked(); return true;
       case "pro-ic-drafts": { const d = state.decks[id]; if (!d) return true; const q = draftQueue(d); if (dlg.open) dlg.close(); openEditor(id, q); return true; }
@@ -2192,12 +2210,18 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-go .btn{display:inline-flex;align-items:center;gap:6px}
 .dk-wk{display:grid;gap:6px}
 .dk-prog .dk-ahead{height:84px;margin-top:14px}
-.dk-prog .fh-stack{position:relative}
-.dk-prog .fh-stack em{position:absolute;left:0;right:0;top:-1.2em;font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
+/* More Stats' chart reads as the deck page's Next 7 Days: the same day names (it had "We", "Th") and each day's count just over
+   its own bar (a short bar's count floated at the top of the chart) */
+.pro-card .dk-ahead{margin-top:18px}
+.dk-ahead .fh-stack{position:relative}
+.dk-ahead .fh-stack em{position:absolute;left:0;right:0;bottom:calc(var(--h) + 2px);font:600 .7rem var(--display);font-style:normal;text-align:center;color:var(--muted)}
 .dk-wl{list-style:none;margin:0;padding:0;display:grid;gap:4px}
 .dk-wc{display:flex;justify-content:space-between;align-items:baseline;gap:10px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:6px 0;color:inherit;font:inherit;cursor:pointer}
 .dk-wc span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
 .dk-wc .mini{flex:none;color:var(--muted)}
+/* a weak card's row had no hover and its focus ring sat right on the text: it gets 8px of room on each side (text stays in line) */
+.dk-wc{box-sizing:border-box;width:calc(100% + 16px);margin-inline:-8px;padding-inline:8px;border-radius:8px}
+.dk-wc:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .dk-ws>.btn{justify-self:start}
 .dk-ws>p{margin:0}
 .dk-more{justify-self:start}
@@ -2370,7 +2394,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and quizzes this week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and Quizzes This Week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
@@ -2381,7 +2405,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const first = iso(m0), start = monday(first), y = m0.getFullYear(), mo = m0.getMonth();
       const cells = []; for (let d = start; cells.length < 42; d = addDays(d, 1)) cells.push(d);
       const weeks = Math.ceil((dayDiff(start, iso(new Date(y, mo + 1, 0))) + 1) / 7);
-      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term calendar</p></div></div>
+      return `<div class="pp-page"><div class="pp-head"><div><h1>${esc(m0.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</h1><p>${esc(P.termName(r.from))} · Term Calendar</p></div></div>
         <div class="pp-cal"><div class="pp-ch">${["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map(x => `<span>${x}</span>`).join("")}</div>
         <div class="pp-cg" style="grid-template-rows:repeat(${weeks},minmax(0,1fr))">${cells.slice(0, weeks * 7).map(d => { const dd = parse(d), out = dd.getMonth() !== mo, its = items.filter(t => t.due === d).sort((a, b) => MILESTONE(b.type) - MILESTONE(a.type));
           return `<div class="pp-cc${out ? " out" : ""}"><span class="pp-cn">${dd.getDate()}</span>${out ? "" : its.slice(0, 4).map(t => `<span class="pp-ci${MILESTONE(t.type) ? " ex" : ""}">${dot(t.courseId, o.color)}${esc(t.title.slice(0, 40))}</span>`).join("") + (its.length > 4 ? `<span class="pp-ci">+${its.length - 4} more</span>` : "")}</div>`; }).join("")}</div></div>${foot()}</div>`;
@@ -2413,7 +2437,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
   function prepHtml(o){
-    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a prep plan.</p></div>`;
+    const ex = state.tasks[PR.exam]; if (!ex) return `<div class="pp-page"><p>Choose an exam with a Prep Plan.</p></div>`;
     const ss = allTasks().filter(t => t.prepFor === ex.id && !t.archivedTerm).sort((a, b) => String(a.due || "").localeCompare(String(b.due || "")));
     const days = [...new Set(ss.map(t => t.due).filter(Boolean))];
     const topics = ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
@@ -2462,8 +2486,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       ${PR.kind === "prep" ? (ex.length ? `<label class="f">Exam<select data-pr-exam>${ex.map(t => `<option value="${esc(t.id)}"${PR.exam === t.id ? " selected" : ""}>${esc([t.title, cname(t), fmtShort(t.due)].filter(Boolean).join(" · "))}</option>`).join("")}</select></label>` : `<p class="mini" style="margin:0">No upcoming exam has a prep plan yet. Open an exam and choose Plan My Prep to make one.</p>`) : ""}
       ${PR.kind === "sheet" && window.SBEXAMSHEET ? SBEXAMSHEET.printControls(PR) : ""}
       <div class="pr-row"><span class="pr-lbl">Paper</span><div class="segb" role="group" aria-label="Paper size"><button type="button" data-act="pro-pr-paper" data-id="letter" aria-pressed="${PR.paper === "letter"}">Letter</button><button type="button" data-act="pro-pr-paper" data-id="a4" aria-pressed="${PR.paper === "a4"}">A4</button></div></div>
-      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and events") + chk("tasks", "Tasks with checkboxes") + chk("lines", "Lines for notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course colors (uses more ink)")}</div></div>
+      <div class="pr-opts">${PR.kind === "week" ? chk("classes", "Classes and Events") + chk("tasks", "Tasks With Checkboxes") + chk("lines", "Lines for Notes") : ""}${PR.kind === "sheet" ? "" : chk("color", "Course Colors (Uses More Ink)")}</div></div>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale ${PR.paper}">${build()}</div></div>`;
+    // Exam Prep Plan with no plan to show, or a Last Look with nothing on it (locked, or nothing linked yet): the page only says why,
+    // so Print and Save as PDF wait (they'd spend a free print on it)
+    const blank = (PR.kind === "prep" && !state.tasks[PR.exam]) || (PR.kind === "sheet" && window.SBEXAMSHEET && SBEXAMSHEET.printable && !SBEXAMSHEET.printable(PR.exam));
+    dlg.querySelectorAll('[data-act="pro-pr-save"],[data-act="pro-pr-go"]').forEach(x => { x.disabled = blank; });
     fitPrev();
     b.querySelectorAll("[data-pr-opt]").forEach(x => x.addEventListener("change", () => { PR.opts[x.dataset.prOpt] = x.checked; state.settings = Object.assign({}, state.settings, {printOpts: PR.opts}); saveSettings(); drawPrint(); }));
     const w = b.querySelector("[data-pr-week]"); if (w) w.addEventListener("change", () => { PR.week = w.value; drawPrint(); });
@@ -2496,9 +2524,16 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     setTimeout(() => { try { window.print(); } catch (err) { toast("Printing isn't available here."); } setTimeout(done, 1500); }, 60);
   }
   const fileName = () => { const k = (KINDS.find(x => x[0] === PR.kind) || [])[1] || "Studyboard", ex = state.tasks[PR.exam]; return (PR.kind === "prep" || PR.kind === "sheet") && ex ? `${ex.title} ${k}` : PR.kind === "week" ? `${k} ${PR.week}` : k; };
+  let printing = false;
   async function doPrint(mode){
-    if (!PR) return;
-    if (P.locked()) { if (!(printLeft() > 0)) { printGone(); return; } if (!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")) || !PR) return; }
+    // one at a time: a double click would take the term's free print twice (the second opening the Pro sheet over the print)
+    if (!PR || printing) return;
+    if (P.locked()) {
+      if (!(printLeft() > 0)) { printGone(); return; }
+      printing = true; let ok = false;
+      try { ok = !!(typeof PLAN !== "undefined" && PLAN && PLAN.takeRun && await PLAN.takeRun("print")); } finally { setTimeout(() => { printing = false; }, 600); }
+      if (!ok || !PR) return;
+    }
     const keep = Object.assign({}, PR, {keep: true});
     printRaw(build(), PR.paper, PR.opts.color, {mode: mode === "save" ? "save" : "print", name: fileName()});
     PR = keep;
@@ -2547,7 +2582,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 @media (min-width:821px){
   dialog:has(.sheet.pr-sheet){width:min(900px,calc(100% - 32px))}
   .sheet.pr-sheet{width:100%}
-  .pr-sheet .pr-body{display:grid;grid-template-columns:250px minmax(0,1fr);gap:16px;align-items:start}
+  /* 280px: room for a whole exam choice ("Final Exam · BIOL 1200 · Dec 16") in the Exam box, which cut off its date at 250 */
+  .pr-sheet .pr-body{display:grid;grid-template-columns:280px minmax(0,1fr);gap:16px;align-items:start}
   .pr-sheet .pr-kinds{grid-template-columns:1fr}
   .pr-sheet .pr-kind{min-height:0}
   .pr-sheet .pr-prev{min-height:0;max-height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px)}
@@ -2588,8 +2624,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-ln{height:17px;border-bottom:1px dotted #9AA6BA}
 .pp-dot{display:none;width:8px;height:8px;border-radius:50%;flex:none;margin-top:4px}
 .pp-color .pp-dot,.pr-scale .pp-dot{display:inline-block}
-.pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
-.pp-cal{display:grid;gap:4px;flex:1}
+/* scoped to the printed page: the Prep Plan sheet's footer is also .pp-foot, and once this sheet was loaded (the Map view) its
+   Edit Plan and Re-Plan buttons shrank to 11px text and spread apart */
+.pp-page .pp-foot{display:flex;justify-content:space-between;font-size:11px;color:#4A576E;margin-top:auto}
+/* The weekday names keep their own height; only the month grid takes the page's spare height (both rows used to share it, leaving a gap under the names) */
+.pp-cal{display:grid;gap:4px;flex:1;grid-template-rows:auto 1fr}
 .pp-ch{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));font:600 12px Lexend,system-ui,sans-serif;text-align:center}
 .pp-cg{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));border-top:1.5px solid #0F1F3D;border-left:1.5px solid #0F1F3D;min-height:760px}
 .pp-cc{border-right:1.5px solid #0F1F3D;border-bottom:1.5px solid #0F1F3D;padding:4px 5px;display:flex;flex-direction:column;gap:2px;overflow:hidden;font-size:10.5px;min-height:90px}
@@ -2601,7 +2640,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
 .pp-gh{display:flex;align-items:center;gap:8px}
 .pp-gh h2{flex:1}
 .pp-gc p{margin:0;color:#4A576E}
-.pp-gc table{width:100%;border-collapse:collapse;font-size:12px}
+.pp-gc table{width:100%;border-collapse:collapse;font-size:12px;table-layout:fixed}
+/* Fixed widths for Due, Weight and Mark so the columns line up from one course to the next on the page */
+.pp-gc th:nth-child(n+2){width:13%}
 .pp-gc th{text-align:left;font-weight:600;border-bottom:1.5px solid #0F1F3D;padding:3px 4px}
 .pp-gc td{border-bottom:1px solid #C6CEDB;padding:3px 4px}
 .pp-plan{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -2623,7 +2664,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const P = SBPRO;
   /*NOTELINK-START*/
   const LINK_RE = /\[\[([^[\]\n]{1,200})\]\]/g;
-  const keyOf = s => String(s || "").toLowerCase().replace(/[[\]]/g, "").replace(/\s+/g, " ").trim();
+  // (a leading Markdown heading mark is not part of a name, so "[[# Lecture 22]]" made before still finds "Lecture 22")
+  const keyOf = s => String(s || "").toLowerCase().replace(/[[\]]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").replace(/\s+/g, " ").trim();
   const linkName = s => String(s || "").replace(/[[\]\n]/g, "").replace(/\s+/g, " ").trim().slice(0, 190);
   function splitTarget(raw){
     const m = /^(.*?)#p(?:age)?\s*(\d{1,4})\s*$/i.exec(String(raw || ""));
@@ -2635,7 +2677,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     while ((m = LINK_RE.exec(s))) { const t = splitTarget(m[1]); if (t.name) out.push({raw: m[0], name: t.name, page: t.page, at: m.index, len: m[0].length}); }
     return out;
   }
-  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
+  // a first line written as a heading ("# Lecture 22") is named without its #, as in Search and Recently Deleted
+  const noteTitle = text => (String(text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) || "").slice(0, 120);
   const KINDS = ["note", "task", "deck", "file", "board"];
   function buildIndex(items){
     const idx = new Map();
@@ -2751,7 +2794,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!POP || POP.ta !== ta) { closePop(); const el = document.createElement("div"); el.className = "nl-pop"; el.setAttribute("role", "listbox"); el.setAttribute("aria-label", "Link to"); wrap.appendChild(el); POP = {el, ta, i: 0}; }
     POP.list = list; POP.from = t.from; POP.i = Math.min(POP.i, list.length - 1);
     POP.el.style.top = (ta.offsetTop + ta.offsetHeight + 2) + "px";
-    POP.el.innerHTML = list.map((x, i) => `<button type="button" role="option" class="nl-opt${i === POP.i ? " on" : ""}" aria-selected="${i === POP.i}" data-nl-i="${i}"><span class="nl-k">${x.kind === "new" ? "New note" : x.kind === "board" ? "Whiteboard" : x.kind[0].toUpperCase() + x.kind.slice(1)}</span><span class="nl-n">${esc(x.name)}</span></button>`).join("");
+    POP.el.innerHTML = list.map((x, i) => `<button type="button" role="option" class="nl-opt${i === POP.i ? " on" : ""}" aria-selected="${i === POP.i}" data-nl-i="${i}"><span class="nl-k">${x.kind === "new" ? "New note" : x.kind === "board" ? "Whiteboard" : x.kind[0].toUpperCase() + x.kind.slice(1)}</span><span class="nl-n" title="${esc(x.name)}">${esc(x.name)}</span></button>`).join("");
   }
   function pick(i){
     if (!POP) return;
@@ -5035,7 +5078,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (act === "pdr-task") { const t = state.tasks[id], f = readingOf(t); if (!f) return true; if (dlg.open) dlg.close(); setTimeout(() => open(f.id, 0, {task: t.id}), 0); return true; }
     if (!R) return true;
     // free plan: reading and highlighting are free; comments, cards, Add to Paper and the other tools are Pro (PDR_PRO)
-    if (R.free && PDR_PRO.has(act)) { hidePop(); proWhy(READ_WHY); return true; }
+    // (the term's free Writing Studio paper is open on the free plan: Add as Quote to it works, as in the Studio)
+    const paperOk = act === "pdr-paper-to" && window.SBWRITE && SBWRITE.paperOpen && SBWRITE.paperOpen(el.dataset.t);
+    if (R.free && PDR_PRO.has(act) && !paperOk) { hidePop(); proWhy(READ_WHY); return true; }
     const byId = x => mine().find(h => h.id === x);
     switch (act) {
       case "pdr-go": goTo(stepPage(R.cur, Number(id) || 1)); break;
@@ -5406,6 +5451,10 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
 .pdr-lc{font-size:.85rem;color:var(--ink);background:color-mix(in srgb,#FFD84D 22%,var(--surface));border-radius:6px;padding:3px 6px;white-space:pre-wrap}
 .pdr-lt.struck{text-decoration:line-through}
 .pdr-page .textLayer{position:absolute;text-align:initial;inset:0;overflow:clip;opacity:1;line-height:1;-webkit-text-size-adjust:none;text-size-adjust:none;forced-color-adjust:none;transform-origin:0 0;caret-color:CanvasText;z-index:2;--min-font-size:1;--text-scale-factor:calc(var(--total-scale-factor) * var(--min-font-size));--min-font-size-inv:calc(1 / var(--min-font-size))}
+.pdr-page .textLayer:is([data-main-rotation="90"],[data-main-rotation="180"],[data-main-rotation="270"]){inset:0 auto auto 0}
+.pdr-page .textLayer[data-main-rotation="90"]{transform:rotate(90deg) translateY(-100%)}
+.pdr-page .textLayer[data-main-rotation="180"]{transform:rotate(180deg) translate(-100%,-100%)}
+.pdr-page .textLayer[data-main-rotation="270"]{transform:rotate(270deg) translateX(-100%)}
 .pdr-page .textLayer :is(span,br){color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0% 0%}
 .pdr-page .textLayer > :not(.markedContent),.pdr-page .textLayer .markedContent span:not(.markedContent){z-index:1;--font-height:0;font-size:calc(var(--text-scale-factor) * var(--font-height));--scale-x:1;--rotate:0deg;transform:rotate(var(--rotate)) scaleX(var(--scale-x)) scale(var(--min-font-size-inv))}
 .pdr-page .textLayer .markedContent{display:contents}
@@ -5768,7 +5817,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     one: (id, blob) => dTx(["parts"], "readwrite", t => { const os = t.objectStore("parts"); os.delete(range(id)); os.put(blob, id + ":c" + pad(0)); }).catch(() => {}),
     del: id => dTx(["meta", "parts"], "readwrite", t => { t.objectStore("meta").delete(id); t.objectStore("parts").delete(range(id)); }).catch(() => {})
   };
-  const draftMeta = R => ({id: R.draftId, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
+  // (free/counted: a free class keeps being the free class it was taken for, so a draft saved after a reload keeps its tools)
+  const draftMeta = R => ({id: R.draftId, free: !!R.free, counted: !!R.counted, cid: R.cid || "", title: R.title || "", at: R.t0 || Date.now(), dur: R.dur || elapsed(), mime: R.mime || "", text: R.text != null ? R.text : joinTranscript(R.pieces, R.marks), by: R.by || "", marks: R.marks || [], mkind: R.mkind || {}, typed: R.typed || [], segAt: R.segAt || [], cutEnd: R.cutEnd != null ? R.cutEnd : null, turns: turnsKept(R), follow: followKept(R), ln: R.ln ? {doc: String(R.ln.doc || "").slice(0, 300000), title: String(R.ln.title || "").slice(0, 120)} : null, sn: R.sn || {}, tp: (R.tp || R.pieces || []).map(p => ({t: p.t, s: String(p.s || "").slice(0, 120)})), tpLive: R.tp ? !!R.tpLive : !R.aiCaps, state: R.view === "rec" ? "recording" : "review", updated: Date.now()});
   let draftT = 0;
   const draftSoon = () => { clearTimeout(draftT); draftT = setTimeout(() => { if (REC && REC.draftId) D.meta(draftMeta(REC)).then(loadDrafts); }, 600); };
   const loadDrafts = () => D.list().then(l => { DRAFTS = l.filter(d => !(REC && REC.draftId === d.id)).sort((a, b) => b.at - a.at); if (ui.tab === "courses" && ui.courseId) render(); });
@@ -5784,7 +5834,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     let cut = null;
     if (!segs.length || m.cutEnd != null) { cut = cutter(blob.type); try { for (const ch of chunks) { cut.feed(new Uint8Array(await ch.arrayBuffer())); if (cut.state === "bad") break; } } catch (e) {} }
     if (REC && REC.view !== "setup" && REC.view !== "done") { sheet(); return; }
-    REC = {view: "review", draftId: id, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
+    REC = {view: "review", draftId: id, free: !!m.free, counted: !!m.counted, cid: m.cid, fixed: !!courseOf(m.cid), title: m.title || titleFor(m.cid), blob, url: URL.createObjectURL(blob), dur: m.dur || 0, mime: m.mime, t0: m.at,
       segs, cut, cutEnd: m.cutEnd != null ? m.cutEnd : null, text: m.text || "", by: m.by || "", marks: m.marks || [], mkind: m.mkind && typeof m.mkind === "object" ? m.mkind : {}, typed: Array.isArray(m.typed) ? m.typed : [], segAt: Array.isArray(m.segAt) ? m.segAt : [], turns: m.turns && typeof m.turns === "object" ? m.turns : {}, follow: m.follow && typeof m.follow === "object" ? m.follow : {}, ln: m.ln && typeof m.ln === "object" && m.ln.doc ? m.ln : null, sn: m.sn && typeof m.sn === "object" ? m.sn : {}, tp: Array.isArray(m.tp) ? m.tp : [], tpLive: !!m.tpLive, pieces: [], chunks: [], keep: !!caps.assets || sbActive() || !!DESK};
     lecParts(REC);
     DRAFTS = DRAFTS.filter(d => d.id !== id);
@@ -5914,7 +5964,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     draw();
   }
 
+  // one start at a time: a second tap while the first is still opening the microphone (or asking the server) would take a second
+  // free class and open a second microphone that's never closed
   async function start(){
+    const R0 = REC; if (!R0 || R0.starting) return;
+    R0.starting = true;
+    try { await startNow(); } finally { R0.starting = false; }
+  }
+  async function startNow(){
     // felt as it starts: iOS turns haptics off while the microphone is recording, so this comes before it opens
     sbHaptic("lift");
     const c = $("#lecCourse"), cap = $("#lecCap");
@@ -5924,8 +5981,6 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     if (REC.captions && !aiCapsHere()) capLocal(true);
     try { if (window.SBGS) SBGS.mark("p_lec"); } catch (e) {}
     try { if (window.SBMOMENT) SBMOMENT.used("lecture"); } catch (e) {}
-    // the free plan's free lecture is taken on the server before recording starts
-    if (REC.free && !REC.counted) { const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY}); if (!ok || REC !== R0) return; REC.counted = true; }
     let stream;
     REC.err = ""; REC.errBtn = "";
     REC.aiCaps = REC.captions && capsKind() === "ai";
@@ -5942,6 +5997,14 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       } else REC.err = e && e.name === "NotFoundError" ? "No microphone was found. Plug one in or turn it on, then try again." : e && e.name === "NotReadableError" ? "Another app is using the microphone. Close it, then try again." : "Couldn't start the microphone.";
       draw(); return;
     }
+    // the free plan's free class is taken on the server as recording starts, once the microphone is open (a microphone that's
+    // blocked or missing costs nothing); if it can't be taken the microphone is closed again
+    if (REC.free && !REC.counted) {
+      const R0 = REC, ok = typeof PLAN !== "undefined" && PLAN && await PLAN.takeRun("lecture", null, {quiet: true, why: LEC_WHY});
+      if (!ok || REC !== R0) { try { stream.getTracks().forEach(t => t.stop()); } catch (e) {} if (REC === R0) draw(); return; }
+      REC.counted = true;
+    }
+    if (REC.stream && REC.stream !== stream) { try { REC.stream.getTracks().forEach(t => t.stop()); } catch (e) {} }
     try { if (window.SBMIC) SBMIC.hold(stream); } catch (e) {}
     // the microphone taken away mid-class (another app, a call, the system): what was recorded is saved, and it says so,
     // instead of the clock running on over nothing (stopping it ourselves, in release(), doesn't fire "ended")
@@ -6086,7 +6149,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   }
   // under the slides while they're open to write on: the time, a note on this slide, Mark, and back to the recorder
   const slidesBar = fid => `<div class="pdr-recbar" role="group" aria-label="Recording"><span class="pdr-rec-st"><i class="lec-dot" aria-hidden="true"></i><b class="pdr-rec-t">${clock(elapsed())}</b></span>
-    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
+    <label class="pdr-sn"><span class="pdr-sn-l mini">Slide <b id="pdrSnN">1</b> Note</span><textarea id="pdrSn" rows="1" maxlength="2000" placeholder="Type a note on this slide" spellcheck="true"></textarea></label>
     <button type="button" class="btn small" data-act="lec-mark" aria-label="Mark this moment" title="Mark this moment of the lecture">★<span class="pdr-rec-x"> Mark</span></button><button type="button" class="btn small primary" data-act="lec-tn-back"><span class="pdr-rec-x">Back to </span>Recorder</button></div>`;
   function snShow(fid, page){
     const ta = document.getElementById("pdrSn"), n = document.getElementById("pdrSnN"), rr = P.reader && P.reader(); if (!ta || !rr || rr.fid !== fid || !rr.slides) return;
@@ -6820,7 +6883,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const how = (v, t, d) => `<label class="lec-how-o"><input type="radio" name="lecHow" value="${v}"${REC.both === v ? " checked" : ""}><span><b>${t}</b><span class="mini">${d}</span></span></label>`;
       b.innerHTML = `${err}${fc ? `<p class="lec-for">For <b>${esc(courseLabel(fc))}</b>. You'll name the class when you stop.</p>` : courseSel()}
         ${REC.both ? `<fieldset class="lec-how"><legend>How will you take notes?</legend>${how("page", "Write New Notes", "A blank page opens as recording starts.")}${how("slides", "Write on Slides", "The slides open as recording starts, ready to write on.")}${REC.both === "slides" ? setupSlides() : ""}</fieldset>` : ""}
-        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
+        ${capsKind() ? `<label class="lec-tg"><input type="checkbox" id="lecCap"${REC.captions ? " checked" : ""}><span><b>Live Captions</b><span class="mini">${capsKind() === "ai" ? `Written by ${esc(hearWho())} every 30 seconds while you record, so the transcript is ready when you stop.${audioProv() === "studyboard" ? "" : ` The audio goes to ${esc(hearWho())} with your own key.`}` : "Written as people speak, by your browser's speech service."}${capsKind() === "browser" && clashed() ? `<span class="mini lec-capwarn">Off on this device: last time, live captions took the microphone from the recording. The recording is what counts; transcribe it after class.</span>` : capsKind() === "browser" && isAndroid() ? `<span class="mini lec-capwarn">Some Android phones can't caption and record at once. If yours can't, captions switch off and the recording goes on.</span>` : ""}</span></span></label>` : aiCapsHere() ? `<p class="mini lec-capnote">For live captions here, add a Gemini or OpenAI key in Settings, AI Features (Claude can't listen to audio).</p>` : ""}
         ${REC.free ? `<p class="lec-free mini" role="note">${REC.counted ? `<b>This is your free class.</b> The next one comes ${esc(PLAN.runsBack("lecture"))}.` : `<b>Recording uses your free class.</b> ${esc(PLAN.freeLabel("lecture", {as: "line"}))}`} Pro captures every class. A recording thrown away in its first two minutes doesn't count.</p>` : ""}
         ${REC.mics && REC.mics.length > 1 ? `<label class="f">Microphone<select id="lecMic"><option value="">Automatic${REC.mics.some(m => m.bt) ? " (not a Bluetooth headset)" : ""}</option>${REC.mics.map(m => `<option value="${esc(m.id)}"${m.id === micPicked() ? " selected" : ""}>${esc(m.label)}${m.bt ? " (Bluetooth: made for calls)" : ""}</option>`).join("")}</select></label>` : ""}
         <div class="lec-tips"><p class="mini lec-tip">${phone() ? "For the clearest lecturer: sit near the front and lay your phone face up on the desk, its bottom edge (the microphone) toward them, not in a bag or pocket." : "For the clearest lecturer: sit near the front, and keep typing light near the microphone (usually at the top of the screen). A USB or clip-on microphone helps most in a big room."}</p>
@@ -6857,15 +6920,15 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       const full = REC.full ? `<div class="lec-full" role="alert"><b>${REC.full === "too_large" ? "This recording is too big for your Studyboard storage" : "Your Studyboard storage is full"}</b>
           <span class="mini">Keep the recording somewhere else. The transcript and summary still save to the course's Classes.</span>
           <div class="row-actions"><button type="button" class="btn small primary" data-act="lec-full-dl">Save to This Device</button>${clouds.map(p => `<button type="button" class="btn small" data-act="lec-full-cloud" data-where="${p}">Save to ${esc(CLOUD_NAMES[p])}</button>`).join("")}${!clouds.length && window.SBCLOUD && !P.locked() ? `<button type="button" class="btn small" data-act="lec-full-connect">Connect Google Drive or OneDrive</button>` : ""}${typeof PLAN !== "undefined" && PLAN && P.locked() ? `<button type="button" class="btn small" data-act="lec-full-more">Get More Storage</button>` : ""}<button type="button" class="btn small" data-act="lec-full-skip">Save Without It</button></div></div>` : "";
-      b.innerHTML = `${err}${full}<label class="f">Class name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
+      b.innerHTML = `${err}${full}<label class="f">Class Name<input type="text" id="lecName" maxlength="120" value="${esc(REC.title)}"></label>
         ${REC.fixed && courseOf(REC.cid) ? "" : courseSel()}
         <div class="lec-sum"><span class="mini">${clock(REC.dur)} · ${mb.toFixed(1)} MB${REC.marks.length ? ` · ${REC.marks.length} mark${REC.marks.length === 1 ? "" : "s"}` : ""}</span></div>
         <audio controls preload="metadata" src="${esc(REC.url)}" class="lec-audio"></audio>
-        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (by AI)" : REC.by === "live" ? " (live captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
+        ${String(REC.text || "").trim() || REC.typing ? `<label class="f"><span class="lh">Transcript${REC.by === "ai" ? " (By AI)" : REC.by === "live" ? " (Live Captions)" : ""}</span><textarea id="lecText" rows="8" maxlength="200000" placeholder="Type what was covered.">${esc(REC.text || "")}</textarea></label>`
           : `<p class="lec-notr mini" id="lecNoTr">No transcript yet.${REC.segs.length && canHear() ? "" : ` <button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</p>`}
         ${tnCards(REC)}${REC.ln || !window.SBREPLAY ? "" : SBREPLAY.recNotesHtml(REC, true)}
         ${REC.segs.length ? (canHear() ? `<div class="row-actions"><button type="button" class="btn small ai-btn" data-act="lec-ai">${AI_ICON} ${REC.by === "ai" ? "Transcribe Again" : "Transcribe with AI"}</button><span class="mini">The audio goes to ${esc(hearWho())}${REC.segs.length > 1 ? ` in ${REC.segs.length} parts` : ""}.</span>${String(REC.text || "").trim() || REC.typing ? "" : `<button type="button" class="link-btn" data-act="lec-type">Type Notes Instead</button>`}</div>` : `<p class="mini">With a Gemini or OpenAI key (Settings, AI Features), the recording can be transcribed by AI.</p>`) : ""}
-        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
+        <label class="lec-tg"><input type="checkbox" id="lecKeep"${REC.keep && store ? " checked" : ""}${store ? "" : " disabled"}><span><b>Keep the Recording</b><span class="mini">${!store ? "Sign in to keep recordings in your file storage." : where !== "studyboard" ? `With the lecture, to listen back. ${mb.toFixed(1)} MB in your ${esc(CLOUD_NAMES[where])}, not your Studyboard storage.` : `With the lecture, to listen back. Uses ${mb.toFixed(1)} MB of your file storage.`}</span></span></label>
         ${clouds.length ? `<label class="f lec-where"><span class="lh">Keep It In</span><select id="lecWhere">${[["studyboard", "Studyboard"]].concat(clouds.map(p => [p, CLOUD_NAMES[p]])).map(([v, n]) => `<option value="${v}"${v === where ? " selected" : ""}>${esc(n)}</option>`).join("")}</select></label>` : ""}
         <p class="mini">${aiReady() ? "Save puts it in the course's Classes with a tidy transcript, a summary, study notes and draft cards." : "Save puts it in the course's Classes. Set up AI (Settings, AI Features) for a summary, study notes and cards too."}</p>`;
       f.innerHTML = `<button type="button" class="btn danger" data-act="lec-discard">Discard</button><span class="spacer"></span>${contOk(REC) ? `<button type="button" class="btn" data-act="lec-cont">Continue Recording</button>` : ""}<button type="button" class="btn primary" data-act="lec-save">Save Class</button>`;
@@ -7152,7 +7215,8 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     const f = normFile(Object.assign({id: fid, name: String(o.title || titleFor(cid)).trim().slice(0, 120), courseId: cid, folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), revs: [],
       desc: `Captured ${fmtShort(todayISO())} from ${how}.`, tr: text ? {text, by: o.src === "paste" ? "typed" : "ai", at: Date.now()} : null,
       lec: Object.assign({org: "", sum: "", at: Date.now(), src: o.src || "paste"}, o.att && o.att.length ? {att: o.att.slice(0, 20)} : {}, o.taste ? {taste: true} : {})}, o.cls ? {cls: o.cls} : {}));
-    const ai = text.length > 80 && aiReady();
+    // free pasted notes (no free class taken) are kept as notes: the summary and its chain are what a free class (or Pro) adds
+    const ai = text.length > 80 && aiReady() && !(P.locked() && !o.taste);
     if (ai) CAPBUSY.add(fid);
     ui.courseTab = "lectures"; ui.courseTabFor = cid;
     applyChanges([{kind: "file", id: fid, after: f}], `Saved “${f.name}” to Classes`, {label: "Open", fn: () => lectureSheet(fid)});
@@ -7189,7 +7253,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   function addSlides(cid, key, title){
     const c = courseOf(cid); if (!c) return;
     openSheet(`<form class="sheet lec-sheet lec-add">${head("Add Slides or Notes")}<div class="sheet-body">
-      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.</p>
+      <p class="mini" style="margin:0">For ${esc(title || titleFor(cid))}, ${esc(courseLabel(c))}. A file (PDF, PowerPoint, Word or text) or pasted notes become this class's summary, study notes and cards.${P.locked() ? ` On the free plan, pasted notes are saved free, as many as you like. A slides file is read into the summary and uses one of this month's free classes, as a recording does.` : ""}</p>
       <div class="row-actions"><button type="button" class="btn" id="lecAddFile">${PAPER_SVG}Choose a File</button><span class="mini" id="lecAddName" aria-live="polite"></span></div>
       <label class="f"><span class="lh">Or paste your notes</span><textarea id="lecAddText" rows="8" maxlength="200000" placeholder="Paste the slides' text or your notes from class"></textarea></label>
       <p class="status-msg" id="lecAddMsg" style="margin:0" aria-live="polite"></p>
@@ -7202,8 +7266,11 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
     $("#lecAddGo").addEventListener("click", async () => {
       const go = $("#lecAddGo"), msg = $("#lecAddMsg"), typed = $("#lecAddText").value.trim();
       if (!file && typed.length < 20) { msg.textContent = "Choose a file or paste your notes first."; return; }
-      const g = await captureGate(); if (!g.ok) return;
-      go.disabled = true; msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
+      // one save at a time: a second tap while the free class is being taken would take another and save the class twice
+      if (go.disabled) return; go.disabled = true;
+      // pasted notes alone are free and unlimited (they're saved as notes); a slides file, like a recording, uses a free class
+      const g = file ? await captureGate() : {ok: true, taste: false}; if (!g.ok) { go.disabled = false; return; }
+      msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${file ? "Reading the file…" : "Saving…"}`;
       let text = typed, att = [];
       if (file) {
         try {
@@ -7477,7 +7544,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       case "lec-retr": retranscribe(id); return true;
       case "lec-bk": if (dlg.open) dlg.close(); setTimeout(() => bkSheet(id), 0); return true;
       case "lec-bk-go": bkGo(id, el.dataset.where || ""); return true;
-      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
+      case "lec-ren": { const f = state.files[id]; if (!f) return true; askBox({title: "Rename Class", input: {label: "Class Name", value: f.name, max: 120}, yes: "Rename"}).then(n => { if (n && n.trim() && n.trim() !== f.name) { applyChanges([{kind: "file", id, after: Object.assign(clone(f), {name: n.trim().slice(0, 120), updated: Date.now()})}], "Class renamed"); const h = dlg.querySelector(".sheet-head h2"); if (h) h.textContent = n.trim().slice(0, 120); drawLecture(id, ""); } }); return true; }
       case "lec-del": { const f = state.files[id]; if (!f) return true; askBox({title: "Delete This Class?", text: `“${f.name}” is deleted, with its recording and notes. You can bring it back from Recently Deleted for 30 days.`, yes: "Delete", danger: true}).then(yes => { if (!yes || !state.files[id]) return; if (dlg.open) dlg.close(); applyChanges([{kind: "file", id, after: null}], "Class deleted"); }); return true; }
       case "lec-start": start(); return true;
       case "lec-att-up": attUpload(id); return true;

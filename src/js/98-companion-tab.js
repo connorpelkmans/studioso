@@ -3184,6 +3184,17 @@ You can also DO things in Studyboard, but only when the student asks or what the
       log.addEventListener("scroll", keep, {passive: true});
     }
     const cin = $("#cptIn"); if (cin && cin.value) cptGrow(cin);
+    // The long hint ("Ask Mochi anything, or attach slides or photos…") was cut off mid-sentence where the Ask box is narrow
+    // (a 1024-wide laptop, with the chats list beside the chat), so the box shows the short hint whenever the long one doesn't fit
+    if (cin && cin.dataset.phL && window.ResizeObserver) {
+      const pen = document.createElement("canvas").getContext("2d");
+      new ResizeObserver(() => {
+        if (!cin.isConnected || !pen) return;
+        const cs = getComputedStyle(cin), room = cin.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+        pen.font = cs.font;
+        cin.placeholder = matchMedia("(max-width:639px)").matches || pen.measureText(cin.dataset.phL).width > room ? cin.dataset.phS : cin.dataset.phL;
+      }).observe(cin);
+    }
     // the chat history beside the chat: its search, and Escape closes it where it slides in (phones and tablets)
     const fd = $("#cptFind"); if (fd) fd.addEventListener("input", findChats);
     // on a computer the chats beside the chat end level with the bottom of the Ask box, not the line under it

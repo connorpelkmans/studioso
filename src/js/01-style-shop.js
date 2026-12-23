@@ -1539,10 +1539,21 @@ const PINS = [
 ];
 // How each pin attaches, so it can sit right on round, heart and cloud notes
 const PIN_KIND = {tape: "tape", washi: "tape", washi2: "tape", corners: "corners", clip: "clip", binder: "top", staple: "flat", none: "none"};
-const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${PIN_SVG[k] || ""}</span>`;
+// Each copy of a sticker or pin gets its own ids for its gradients, clips and filters. With shared ids every copy used the first one on
+// the page, and when that one was in a hidden tab the rest lost their colours (a sticker's outline then swallowed its words)
+let artN = 0;
+function ownIds(svg){
+  svg = String(svg || ""); const ids = new Set(); svg.replace(/\sid="([^"]+)"/g, (m, id) => { ids.add(id); return m; });
+  if (!ids.size) return svg;
+  const suf = "-k" + (++artN).toString(36);
+  return svg.replace(/(\sid=")([^"]+)"/g, (m, a, id) => `${a}${id}${suf}"`)
+    .replace(/url\(\s*['"]?#([^)'"\s]+)['"]?\s*\)/g, (m, id) => ids.has(id) ? `url(#${id}${suf})` : m)
+    .replace(/((?:xlink:)?href=")#([^"]+)"/g, (m, a, id) => ids.has(id) ? `${a}#${id}${suf}"` : m);
+}
+const pinHtml = k => `<span class="pin pk-${k} pkk-${PIN_KIND[k] || "badge"}" aria-hidden="true">${ownIds(PIN_SVG[k])}</span>`;
 
 const STICKERS = {}; STICKER_PACKS.forEach(p => Object.entries(p.items).forEach(([k, svg]) => { STICKERS[k] = {svg, pack: p.id}; }));
-const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${STICKERS[k].svg}</svg>` : "";
+const stickerSvg = k => STICKERS[k] ? `<svg viewBox="0 0 64 64" aria-hidden="true">${ownIds(STICKERS[k].svg)}</svg>` : "";
 
 /* Ownership: free items always; PRO items once Pro enforcement is on need Pro */
 const STYLE_LISTS = {skin: SKINS, card: CARD_STYLES, note: NOTE_SHAPES, pin: PINS, sticker: STICKER_PACKS, comp: [], prop: []};
@@ -2210,7 +2221,7 @@ const AI_ACTS = {
   "tf-est": el => tfEstimate(el),
   "nu-skip": el => { nuSkips().ids.push(el.dataset.id); nuSkipSave(); if (!/^study:/.test(el.dataset.id)) nufbAdd("skip", state.tasks[el.dataset.id]); render(); },
   "nu-more": el => { ui.nuMore = !ui.nuMore; const c = el.closest(".next-up"); if (c) c.classList.toggle("nu-open", ui.nuMore); el.setAttribute("aria-expanded", String(!!ui.nuMore)); },
-  "nu-enough": el => { const t = state.tasks[el.dataset.id]; if (!t) return; const n = clone(t); n.history = (n.history || []).concat({at: Date.now(), text: "Enough for today"}).slice(-30); const inv = applyChanges([{kind: "task", id: t.id, after: n}], ""); toast(t.due === todayISO() && t.status !== "done" ? `Okay, moving on from “${t.title}” for today. It's still due today${t.time ? " at " + fmtTime(t.time) : ""}.` : `Okay, moving on from “${t.title}” for today. It stays on your list.`, inv ? () => { applyChanges(inv, null); toast("Undone"); } : undefined); render(); },
+  "nu-enough": el => { const t = state.tasks[el.dataset.id]; if (!t) return; const n = clone(t); n.history = (n.history || []).concat({at: Date.now(), text: "Enough for today"}).slice(-30); applyChanges([{kind: "task", id: t.id, after: n}], t.due === todayISO() && t.status !== "done" ? `Okay, moving on from “${t.title}” for today. It's still due today${t.time ? " at " + fmtTime(t.time) : ""}` : `Okay, moving on from “${t.title}” for today. It stays on your list`); render(); },
   "nu-ai": () => { nuAskAi(); },
   "nu-back": () => { const id = nuSkips().ids.pop(); nuSkipSave(); ui.nuLast = null; if (id && !/^study:/.test(id)) nufbDrop("skip", id); render(); },
   "heads-hide": el => { let h = {}; try { h = JSON.parse(localStorage.getItem(HEADS_HIDE) || "{}") || {}; } catch(e) {} Object.keys(h).forEach(k => { if (Date.now() - h[k] > 8 * 864e5 || h[k] === 1) delete h[k]; }); h[el.dataset.id] = Date.now(); try { localStorage.setItem(HEADS_HIDE, JSON.stringify(h)); } catch(e) {} render(); },

@@ -26,12 +26,10 @@
         ${tower(32, 50, 44, "url(#fr-tw)", "#F2DCC2")}
         ${spark(14, 18, 4, "#FFE27A")}${spark(52, 14, 3, "#FFFFFF")}${spark(48, 30, 2.4, "#FFE27A")}${spark(16, 34, 2.2, "#FFFFFF")}`,
       france_croissant: `${lg("fr-cr", "#F8D088", "#C07A30")}
-        <path d="M6 44Q2 34 10 30Q16 28 20 32L22 42Q16 48 6 44Z" fill="url(#fr-cr)" ${S2}/><path d="M58 44Q62 34 54 30Q48 28 44 32L42 42Q48 48 58 44Z" fill="url(#fr-cr)" ${S2}/>
-        <path d="M14 36Q14 24 24 22Q30 22 32 28L30 48Q20 50 16 44Z" fill="url(#fr-cr)" ${S2}/><path d="M50 36Q50 24 40 22Q34 22 32 28L34 48Q44 50 48 44Z" fill="url(#fr-cr)" ${S2}/>
-        <path d="M32 14C44 14 48 24 48 34C48 46 42 52 32 52C22 52 16 46 16 34C16 24 20 14 32 14Z" fill="url(#fr-cr)" ${SO}/>
-        <path d="M19 26Q32 20 45 26M18 44Q32 50 46 44" fill="none" stroke="#A8641E" stroke-width="1.4" stroke-linecap="round" opacity=".7"/>
-        ${EYES(26.5, 37.5, 34, 2.3)}${blush(22.5, 41.5, 38.6, 2.2, 1.4)}${smile(32, 38.2, 2.2)}
-        <path d="M22 19Q26 16 30 16" fill="none" stroke="#FFF0C8" stroke-width="2.2" stroke-linecap="round"/>${spark(56, 12, 3.4, "#FFE27A")}`,
+        <path d="M4 48C2 33 13 14 32 14S62 33 60 48C58 54 51 53 49 47C46 41 40 38 32 38S18 41 15 47C13 53 6 54 4 48Z" fill="url(#fr-cr)" ${SO}/>
+        <path d="M13 26Q19 33 20.5 40M23 18.5Q27 27 27 37.5M41 18.5Q37 27 37 37.5M51 26Q45 33 43.5 40" fill="none" stroke="#A8641E" stroke-width="1.8" stroke-linecap="round"/>
+        ${EYES(28, 36, 26.5, 2.2)}${blush(24.5, 39.5, 30.8, 2, 1.3)}${smile(32, 30, 2)}
+        <path d="M17 24Q23 18.5 30 17.5" fill="none" stroke="#FFF0C8" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>${spark(57, 11, 3.4, "#FFE27A")}`,
       france_macarons: `${lg("fr-m1", "#FFD8E4", "#E88AA6")}${lg("fr-m2", "#D8F2E2", "#7AC8A0")}${lg("fr-m3", "#E8DEFA", "#A890E0")}
         ${[["fr-m3", 32, 50, "#FFF6E8"], ["fr-m2", 32, 34, "#FFF6E8"], ["fr-m1", 32, 18, "#FFF6E8"]].map(([g, x, y, fl]) => `<path d="M${x - 17} ${y + 5}Q${x - 17} ${y + 11} ${x} ${y + 11}Q${x + 17} ${y + 11} ${x + 17} ${y + 5}Z" fill="url(#${g})" ${S2}/><rect x="${x - 17}" y="${y + 1}" width="34" height="4.6" rx="2" fill="${fl}" ${SOw(1.6)}/><path d="M${x - 17} ${y + 1}Q${x - 17} ${y - 9} ${x} ${y - 9}Q${x + 17} ${y - 9} ${x + 17} ${y + 1}Z" fill="url(#${g})" ${S2}/>`).join("")}
         ${EYES(27, 37, 15, 2)}${blush(23.4, 40.6, 18.6, 2, 1.3)}${smile(32, 18, 1.8, 1.6)}

@@ -46,6 +46,9 @@
 .rv-quiz .rv-stamp{width:36px;height:36px;right:6px;bottom:7px;border-width:2px;font-size:.66rem}
 .rv-quiz .rv-stamp.new{font-size:.5rem}
 .rv-sheet .rv-qt>span{font:800 .98rem/1.18 var(--display);color:#1E1824;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+/* on a desktop-width card the board is narrow: at full size a three-word name took three lines and its last line ran under the card's
+   footer ("Nervous / System Terms / Qui"); a little smaller it fits in two, with the first question showing below */
+@media (min-width:640px){.rv-quiz .rv-sheet .rv-qt>span{font-size:.86rem}}
 .rv-qn{font-size:.56rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#9A8090}
 .rv-q{font:700 .74rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rv-opt{display:flex;align-items:center;gap:6px;min-width:0;font-size:.66rem;color:#5A4A55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

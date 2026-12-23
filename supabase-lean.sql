@@ -235,6 +235,8 @@ declare
     ['studyboard_pmf_responses','user_id'],
     -- Starter AI (supabase-starter.sql): the account's link to its email hash goes; the AI server keeps the hash's allowance used
     ['studyboard_starter_firsts','user_id'], ['studyboard_starter_uses','user_id'],
+    -- the free weeks' stretch through an exam (supabase-plans.sql): once per account, and the free weeks are once per email anyway
+    ['studyboard_exam_stretch','user_id'],
     -- free uses' owner key (supabase-free-runs-hardening.sql): the account's link to its email hashes goes; its other emails are
     -- first kept as hashes only (studyboard_keep_email_aliases, below), so a deleted account's later email gets no fresh set
     ['studyboard_email_links','user_id']];

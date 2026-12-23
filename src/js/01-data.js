@@ -54,6 +54,9 @@ const TB = (() => {
     const nm = {course: "course", task: "task", note: "note", deck: "deck", file: "file", event: "event", card: "card", quiz: "quiz", cmap: "concept map"};
     return KINDS.filter(k => c[k] && nm[k]).map(k => plural(c[k], nm[k])).join(", ");
   };
+  // a task's due date tells apart the copies of a repeating task ("Vocab Quiz", due Dec 4, Dec 11…)
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dueText = t => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((t && t.due) || "")); return m ? `Due ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : ""; };
   function makeEntries(deleted, now, newId, opts){
     opts = opts || {};
     const out = [], used = new Set(), mk = (kind, label, items, detail) => {
@@ -72,7 +75,7 @@ const TB = (() => {
     if (rest.length > BULK_AFTER) mk("bulk", opts.bulkLabel || `${plural(rest.length, "item")} deleted together`, rest, countsText(rest));
     else rest.forEach(d => {
       if (isSub(d.kind)) return;
-      mk(d.kind, labelFor(d.kind, d.data), [d], d.kind === "deck" ? plural((d.data.cards || []).length, "card") : d.kind === "file" ? plural((d.data.revs || []).length, "version") : "");
+      mk(d.kind, labelFor(d.kind, d.data), [d], d.kind === "deck" ? plural((d.data.cards || []).length, "card") : d.kind === "file" ? plural((d.data.revs || []).length, "version") : d.kind === "task" ? dueText(d.data) : "");
     });
     const subs = rest.length > BULK_AFTER ? [] : rest.filter(d => isSub(d.kind));
     const byDeck = new Map(); subs.forEach(s => { const k = s.kind + ":" + (s.parent && s.parent.id); (byDeck.get(k) || byDeck.set(k, []).get(k)).push(s); });

@@ -510,7 +510,7 @@ function reviewMemoryStore(){
           for (let n = 1; n <= pd.numPages; n++) { const tc = await (await pd.getPage(n)).getTextContent(); if (tc.items.filter(i => String(i.str || "").trim()).length < 3) need.push(n); }
           if (!need.length) { set("Already has text"); try { pd.destroy(); } catch (e) {} continue; }
           const read = await lib().ocrRead(pd, need, (d, t) => set(`Reading pages (${d} of ${t} done)…`)); try { pd.destroy(); } catch (e) {}
-          const base = pending.length ? (await pdeBake(L, bytes, pending.map(e => Object.assign({}, e)), {})).bytes : bytes;
+          const base = pending.length ? (await bakeAll(bytes, pending.map(e => Object.assign({}, e)), {})).bytes : bytes;
           out = (await lib().ocrApply(base, read)).bytes; label = `text recognized on ${need.length} page${need.length === 1 ? "" : "s"}`;
         } else {
           const edits = pending.map(e => Object.assign({}, e)).filter(e => !(act === "header" && e.k === "h") && !(act === "wm" && e.k === "m")), opts = {};
@@ -518,7 +518,7 @@ function reviewMemoryStore(){
           if (act === "wm") edits.push({id: uid(), a: rev.assetId, p: 1, k: "m", text: val("wm") || "DRAFT", fs: 60, c: "#c0262d", op: 0.18});
           if (act === "lock") opts.flatten = true;
           if (act === "small") { opts.compress = Number(val("dpi")) || 150; opts.recode = lib().recode; }
-          const r = await pdeBake(L, bytes, edits, opts); out = r.bytes;
+          const r = await bakeAll(bytes, edits, opts); out = r.bytes;
           label = {small: "made smaller", header: "header and page numbers added", wm: "watermark added", lock: "locked", pw: ""}[act];
           if (act === "small" && out.length >= bytes.length * 0.97) { set("Already small"); continue; }
         }
@@ -528,6 +528,17 @@ function reviewMemoryStore(){
     }
     if (zip.length) await deliverAny(zipMany(zip), "Protected PDFs.zip", "application/zip");
     msg.textContent = `${ok} changed${fail ? `, ${fail} couldn't be` : ""}.`; run.disabled = false; delete d.dataset.busy;
+  }
+  // the editor's waiting edits baked in with what they need (their pictures and signatures, and fonts added on this device), the
+  // same as the editor's own Save. If any of it isn't on this device the file is left as it is: the new version would lose them,
+  // and the waiting edits are taken off the file with it
+  async function bakeAll(bytes, edits, opts){
+    const need = edits.some(e => e && (e.ff || ((e.k === "i" || e.k === "x") && e.img)));
+    const extra = need && lib().bakeOpts ? await lib().bakeOpts(edits) : {};
+    const r = await pdeBake(await lib().loadLib(), bytes, edits, Object.assign({}, extra, opts));
+    const rp = r && r.report || {};
+    if (rp.missingImages || rp.missingFonts) throw new Error("This PDF has edits waiting whose pictures or fonts aren't on this device. Open it in Edit and save it first.");
+    return r;
   }
   // a new version of a file, made outside the reader (highlights and handwriting come along; its edits are now in the file)
   async function newVersion(fid, bytes, label){
@@ -605,7 +616,9 @@ function reviewMemoryStore(){
   }
   function toolGo(id){
     const d = document.getElementById("pdtTools"), fid = d && d.querySelector("#pdtToolFile") ? d.querySelector("#pdtToolFile").value : "";
-    if (P.locked()) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
+    // free plan: the term's free PDF keeps its own PDF Tools (as in its reader); every other PDF, Convert and Batch are Pro
+    const ownFree = id !== "convert" && id !== "batch" && fid && window.SBPDE && SBPDE.freeEdit && SBPDE.freeEdit(fid) === "open";
+    if (P.locked() && !ownFree) { if (d && d.open) d.close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(TOOLS_WHY); return; }
     if (id === "convert" || id === "batch") { if (d && d.open) d.close(); if (!lib()) return; if (id === "convert") convertOpen(); else batchOpen(); return; }
     if (!fid || !state.files[fid] || !(window.SBPDE && SBPDE.openTool)) return;
     if (d && d.open) d.close();
@@ -634,6 +647,8 @@ function reviewMemoryStore(){
 .pdt-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .pdt-files li{display:flex;align-items:center;justify-content:space-between;gap:10px}
 .pdt-h{margin:4px 0 0;font:600 .95rem var(--display)}
+/* with no PDF yet the note sits under its heading like the tools do, not a paragraph margin further down */
+.pdt-h + p.mini{margin:0}
 .pdt-tools{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px}
 .pdt-tool{display:flex;align-items:flex-start;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;cursor:pointer;min-height:56px}
 .pdt-tool:hover,.pdt-tool:focus-visible{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 6%,var(--surface))}

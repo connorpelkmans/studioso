@@ -51,6 +51,8 @@ const SOLVE = (() => {
 
 const locked = () => { try { return !!(window.SBPRO && SBPRO.locked()); } catch (e) { return false; } };
 const left = () => { try { return PLAN.runsLeft("solve"); } catch (e) { return 0; } };
+// why the AI couldn't solve it, in a sentence or two at most (the full note shows only with a worked solution)
+const shortNote = t => { t = String(t || "").replace(/\s+/g, " ").trim(); if (t.length <= 160) return t; const cut = t.slice(0, 160), at = cut.lastIndexOf(" "); return (at > 80 ? cut.slice(0, at) : cut) + "…"; };
 const WHY = "Stuck? Photograph or type any homework question and get it worked step by step, with the reason for each step and a similar one to try.";
 const SCHEMA = {type: "OBJECT", properties: {
   readable: {type: "BOOLEAN", description: "false when the question can't be read or isn't a question"},
@@ -165,9 +167,11 @@ function open(o){
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
     if (!S.srcs.length && typed.length < 8) { fail("Add a photo of the question, or type it."); return; }
     if (S.srcs.reduce((s, x) => s + aiSourceBytes(x), 0) > AI_LIMIT_BYTES) { fail("That photo is too big to send. Try a smaller one."); return; }
-    // the free plan's free problem is taken on the server before the AI starts (a failed job's is given back by the AI Worker only)
+    // the free plan's free problems: none left stops it before the AI starts; one is taken once the solution is worked out, so a
+    // photo it can't read, an AI error or a cancel costs nothing
+    if (S.busy) return;
+    if (locked() && !(PLAN.runsLeft("solve") > 0)) { PLAN.runsGone("solve"); return; }
     let took = false;
-    if (locked()) { if (S.busy) return; S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false; if (!ok) return; took = true; }
     phoneStop(); go.disabled = true; go.classList.add("busy"); plain(); status.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> ${S.srcs.length ? "Reading the question…" : "Working it through…"}`;
     S.busy = true; const ac = S.ac = typeof AbortController === "function" ? new AbortController() : null;
     try {
@@ -175,7 +179,16 @@ function open(o){
       const r = await aiCall({task: "tutor", tool: "solve", maxTokens: 12000, temperature: 0.2, schema: SCHEMA, system: SYSTEM, signal: ac ? ac.signal : undefined, onStatus: m => { status.textContent = m; }, parts: S.srcs.map(s => s.part).concat({text: ask})});
       const R = SOLVE.clean(r.data, fill);
       S.busy = false; if (S.dropped) return;
-      if (!SOLVE.ok(R)) throw aiErr("empty", R.note || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
+      // an answer that can't be used costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free
+      // problem); the AI's own note is cut short, so the reason can't carry the answer
+      if (!SOLVE.ok(R) && locked()) { S.busy = true; await PLAN.freeFail("solve", null, {tool: "solve"}); S.busy = false; if (S.dropped) return; }
+      if (!SOLVE.ok(R)) throw aiErr("empty", shortNote(R.note) || (S.srcs.length ? "Couldn't read a question in that photo. Try a closer, sharper photo of just the one question, or type it." : "Couldn't work that one out. Try wording the question in full."));
+      if (locked()) {
+        S.busy = true; const ok = await PLAN.takeRun("solve", null, {quiet: true}); S.busy = false;
+        if (S.dropped) return;
+        if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
+        took = true;
+      }
       S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length; S.simGot = "";
       S.pool = toPool(S.course, R.question, R.answer, false);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
@@ -183,7 +196,7 @@ function open(o){
       if (took) PLAN.freeUsed("solve");
       draw(); sheetReady(KK, null, "Your worked solution is ready");
     } catch (e) {
-      // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+      // (nothing to give back: the free problem is taken only once it's worked out)
       S.busy = false; if (S.dropped || (e && e.code === "cancelled")) return;
       fail(e.message || "Something went wrong. Try again."); go.disabled = false; go.classList.remove("busy");
       if (sheetKept(KK)) toast("Couldn't solve that one. Open Stuck? again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});

@@ -273,12 +273,15 @@ function viewFiles(){
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : ui.fCourse === "all" ? FOLDER : GENERAL_ICON}</span>
         <div class="g2-txt"><h2 class="fcrumb">${crumbs}</h2><div class="g2-meta"><span>${nHere} ${nHere === 1 ? "item" : "items"}${ui.q.trim() ? " matching your search" : ""}</span></div></div>${bandActs ? `<div class="row-actions fh-acts">${bandActs}</div>` : ""}</div>
     </div>`;
-  const actions = `${window.SBPDE && SBPDE.scanBtn ? SBPDE.scanBtn() : ""}${window.SBPDFT ? SBPDFT.filesBtns() : ""}${window.SBPEER ? SBPEER.filesBtn() : ""}${window.SBCLOUD ? SBCLOUD.filesBtn() : ""}${trashBtn("file")}<div class="segb" role="group" aria-label="Sort"><button data-act="f-sort" data-id="date" aria-pressed="${ui.fSort !== "name"}">Newest</button><button data-act="f-sort" data-id="name" aria-pressed="${ui.fSort === "name"}">Name</button></div>`;
+  // nothing here yet: the empty card already says which files and where big ones go, so the hint under it doesn't say it again
+  const told = !lec && !fs.length && !ui.q.trim() && !sbActive() && !DESK;
+  // (no Newest / Name until there's a file to sort)
+  const actions = `${window.SBPDE && SBPDE.scanBtn ? SBPDE.scanBtn() : ""}${window.SBPDFT ? SBPDFT.filesBtns() : ""}${window.SBPEER ? SBPEER.filesBtn() : ""}${window.SBCLOUD ? SBCLOUD.filesBtn() : ""}${trashBtn("file")}${Object.keys(state.files).length ? `<div class="segb" role="group" aria-label="Sort"><button data-act="f-sort" data-id="date" aria-pressed="${ui.fSort !== "name"}">Newest</button><button data-act="f-sort" data-id="name" aria-pressed="${ui.fSort === "name"}">Name</button></div>` : ""}`;
   return `<div class="tl-controls f-title"><h2>Files</h2>${actions}</div>${searchNote()}
     <div class="fwrap">${tree}
       <section class="fpane" id="fpane" aria-label="Files in ${esc(ui.fCourse === "all" ? "all folders" : (c ? c.name : "General"))}">
         ${fhead}${list}
-        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.${!canUpload && !inPreview() && (sbConfig() || SBGUEST.is()) ? ` <button type="button" class="link-btn fm-signin" data-act="sb-signin">Sign In to Upload</button>` : ""}</p>
+        <p class="hint-line" id="fmeter">${canUpload ? `<span class="tip-everyday">Drop files here to upload. On a computer, drag a file onto a folder to move it, or open it and pick a new folder.</span>` : (!inPreview() && (sbConfig() || SBGUEST.is()) ? "Sign in or create a free account to upload files. You can still add links." : "File uploads aren't available in this view. You can still add links.")} ${told ? "Each file can be up to 20 MB." : `${sbActive() || DESK ? "Any file type can be uploaded, up to 50 MB each." : "PDFs, Word, PowerPoint and Excel files, images, videos and text files can be uploaded, up to 20 MB each."} Bigger files can go to your Google Drive or OneDrive.`}${!canUpload && !inPreview() && (sbConfig() || SBGUEST.is()) ? ` <button type="button" class="link-btn fm-signin" data-act="sb-signin">Sign In to Upload</button>` : ""}</p>
       </section></div>
     <input type="file" id="fUploadIn" multiple class="sr" tabindex="-1" aria-label="Choose files to upload">`;
 }
@@ -678,7 +681,7 @@ function notePlain(text, max){
   return max && t.length > max ? t.slice(0, max - 1).trimEnd() + "…" : t;
 }
 // A note's name for screen readers: its words as read, not its formatting or math code
-const noteLabelText = n => { const t = String(n.text || "").trim(); if (!t) return "Empty note"; const s = typeof mathSpeech === "function" ? mathSpeech(t) : t; return s.replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\s+/g, " ").slice(0, 80); };
+const noteLabelText = n => { const t = String(n.text || "").trim().replace(/(^|\n)\s*#{1,6}[ \t]+/g, "$1"); if (!t) return "Empty note"; const s = typeof mathSpeech === "function" ? mathSpeech(t) : t; return s.replace(/\[\[([^\]]*)\]\]/g, "$1").replace(/\s+/g, " ").slice(0, 80); };
 // "# Title" and "## Heading" lines (typed, or from lecture study notes and imports) show as headings, without the #s.
 // The text keeps them, so it exports and syncs as typed. html: the note's text, already escaped
 const noteHeads = html => html.indexOf("#") < 0 ? html : html.replace(/(^|\n)(#{1,6})[ \t]+(?=\S)([^\n]*)/g, (m, a, h, t) => `${a}<span class="nh nh${Math.min(h.length, 3)}">${t}</span>`);
@@ -1315,6 +1318,9 @@ function noteExportSheet(preId){
   const board = noteBoardId();
   const sel = new Set(preId && state.notes[preId] ? [preId] : live.filter(n => noteBoardOf(n) === board).map(n => n.id));
   const first = n => (String(n.text || "").split("\n").find(l => l.trim()) || "Empty note").trim().slice(0, 70);
+  // a first line longer than 70 characters is cut at the last whole word and ends in "…", so it doesn't read as finished mid-word
+  // ("A Diplomatic Re"); the hover tip below still has the whole note
+  const firstShow = n => { const f = first(n), all = (String(n.text || "").split("\n").find(l => l.trim()) || "").trim(); return all.length > f.length ? f.replace(/\s+\S*$/, "").replace(/[\s,;:.-]+$/, "") + "…" : f; };
   // a row shows only the note's first line, cut at 70 characters in code (not by the box), so the tooltip that waits for a visibly
   // cut-off box (102-qol.js) would never show: rows that hide some of their note get the whole note as a hover tip instead
   const nxTip = n => { const full = String(n.text || "").trim().replace(/\s+/g, " "); return full && full !== first(n).replace(/\s+/g, " ") ? ` data-tip="${esc(full.slice(0, 300))}"` : ""; };
@@ -1324,7 +1330,7 @@ function noteExportSheet(preId){
   const cName = k => k ? courseLabel(courseOf(k)) : "No course";
   openSheet(`<div class="sheet">${head("Notes to Word or Google Docs")}<div class="sheet-body">
     ${live.length ? `<div class="nx-step"><h3 class="nx-sec">Choose Notes</h3><span class="nx-quick" role="group" aria-label="Select"><button type="button" class="btn small" data-nx="all">All (${live.length})</button>${board || noteBoards().length ? `<button type="button" class="btn small" data-nx="board">This Board</button>` : ""}<button type="button" class="btn small" data-nx="none">None</button></span></div>
-    <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label${nxTip(n)}><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(first(n))}</span></span></label>`).join("")}`).join("")}</div>
+    <div class="nx-list" id="nxList">${keys.map(k => `<label class="nx-h"><input type="checkbox" data-nxg="${esc(k)}" aria-label="All notes in ${esc(cName(k))}"><span>${esc(cName(k))}</span><span class="mini">${byCourse.get(k).length}</span></label>${byCourse.get(k).map(n => `<label${nxTip(n)}><input type="checkbox" data-nxc="${esc(n.id)}" ${sel.has(n.id) ? "checked" : ""}><span><span>${esc(firstShow(n))}</span></span></label>`).join("")}`).join("")}</div>
     <p class="mini" id="nxCount" style="margin:0"></p>
     <h3 class="nx-sec">Export As</h3>
     <div class="nx-out"><button type="button" class="nx-opt" data-nx="word"><span class="nx-ic" aria-hidden="true">${APP_LOGO.word(24)}</span><b>Word</b><span>Downloads a .docx file</span></button><button type="button" class="nx-opt" data-nx="gdoc"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdocs(24)}</span><b>Google Docs</b><span>Copies the notes and opens a new doc: paste with Ctrl+V (⌘V on a Mac)</span></button><button type="button" class="nx-opt" data-nx="gdrive"><span class="nx-ic" aria-hidden="true">${APP_LOGO.gdrive(24)}</span><b>Google Drive</b><span>Downloads a Word file to upload, then Open with Google Docs</span></button></div>` : `<p class="status-msg">You have no notes to export yet.</p>`}
@@ -1378,10 +1384,10 @@ function archiveSheet(){
     $("#arList").innerHTML = list.map(n => { const c = courseOf(n.courseId); return `<div class="ar-note" style="--nc:${noteColor(n.color)}">
       <div class="ar-text">${esc(n.text) || `<span class="note-empty">Empty note</span>`}</div>
       <div class="ar-meta">${c ? `<span class="note-tag" style="--c:${esc(c.color)}">${esc(courseLabel(c))}</span>` : ""}<span class="mini">Archived ${esc(new Date(n.archivedAt || n.updated || n.created || Date.now()).toLocaleDateString(undefined, {month:"short", day:"numeric", year:"numeric"}))}</span><span class="spacer"></span>
-        <button type="button" class="link-btn" data-ar="restore" data-id="${esc(n.id)}">Put Back</button>
+        <span class="ar-acts"><button type="button" class="link-btn" data-ar="restore" data-id="${esc(n.id)}">Put Back</button>
         ${caps.assets ? `<button type="button" class="link-btn" data-ar="file" data-id="${esc(n.id)}">Save to Files</button>` : ""}
-        <button type="button" class="link-btn danger-link" data-ar="delete" data-id="${esc(n.id)}">Delete</button></div></div>`; }).join("")
-      || `<p class="status-msg">${q ? "No archived notes match." : (phoneLike() ? "Nothing archived yet. Open a note and tap its Archive button (the folder)." : "Nothing archived yet. Drag a note onto the folder, or open it and choose Archive.")}</p>`;
+        <button type="button" class="link-btn danger-link" data-ar="delete" data-id="${esc(n.id)}">Delete</button></span></div></div>`; }).join("")
+      || `<p class="status-msg">${q ? "No archived notes match." : (phoneLike() ? "Nothing archived yet. Open a note and tap its Archive button (the box)." : "Nothing archived yet. Drag a note to the archive box, or open it and click Archive.")}</p>`;
   };
   draw();
   $("#arQ").addEventListener("input", e => { q = e.target.value.trim().toLowerCase(); draw(); });

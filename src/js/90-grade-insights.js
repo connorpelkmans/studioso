@@ -283,9 +283,12 @@
     if (gr.current == null || gr.g.pf || gr.unw || gr.final) return null;
     return GINS.edge(gr.current, gr.g.scale, 1);
   }
-  const edgeText = e => e.dir === "up" ? tr("gi.edge.up", "{n} from {letter}", {n: pts(e.gap), letter: e.letter}) : tr("gi.edge.down", "{n} above the {letter} line", {n: pts(e.gap), letter: e.letter});
+  // (exactly on a cutoff, "0 pts above" reads oddly: it's right on the line)
+  const onLine = e => e.dir !== "up" && Math.round(e.gap * 10) === 0;
+  const edgeText = e => onLine(e) ? tr("gi.edge.on", "right on the {letter} line", {letter: e.letter}) : e.dir === "up" ? tr("gi.edge.up", "{n} from {letter}", {n: pts(e.gap), letter: e.letter}) : tr("gi.edge.down", "{n} above the {letter} line", {n: pts(e.gap), letter: e.letter});
   const edgeLong = (gr, e) => e.dir === "up"
     ? tr("gi.edge.upL", "You're {n} from {letter}. A strong mark on your next graded item could tip it over.", {n: pts(e.gap), letter: e.letter})
+    : onLine(e) ? tr("gi.edge.onL", "You're right on the {letter} line, so a weak mark could drop you to {below}.", {letter: e.letter, below: e.below})
     : tr("gi.edge.downL", "You're {n} above the {letter} line, so a weak mark could drop you to {below}.", {n: pts(e.gap), letter: e.letter, below: e.below});
 
   /* 8. How you compare with the class (opt-in, Grade Options) */

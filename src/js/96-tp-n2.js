@@ -172,7 +172,7 @@
       nighttrain_case: `${lg("n2-nt-s", "#C8905A", "#8A5A34")}
         <path d="M24 16V10Q24 7 27 7H37Q40 7 40 10V16" fill="none" stroke="${O}" stroke-width="5.4"/><path d="M24 16V10Q24 7 27 7H37Q40 7 40 10V16" fill="none" stroke="#5A3A22" stroke-width="2.6"/>
         <rect x="6" y="16" width="52" height="40" rx="7" fill="url(#n2-nt-s)" ${SO}/><path d="M18 16V56M46 16V56" stroke="#5A3A22" stroke-width="3"/>
-        <circle cx="30" cy="28" r="6" fill="#8FD8FF" ${SOw(1.4)}/><path d="M27 28h6M30 25v6" stroke="#fff" stroke-width="1.4"/><rect x="34" y="38" width="12" height="9" rx="2" fill="#FFD86B" ${SOw(1.4)} transform="rotate(10 40 42)"/>
+        <circle cx="30" cy="28" r="6" fill="#8FD8FF" ${SOw(1.4)}/><path d="M24.6 28h10.8M30 22.4q-3.4 5.6 0 11.2q3.4-5.6 0-11.2" fill="none" stroke="#fff" stroke-width="1.4"/><rect x="34" y="38" width="12" height="9" rx="2" fill="#FFD86B" ${SOw(1.4)} transform="rotate(10 40 42)"/>
         <path d="M10 44l6-4l2 6z" fill="#FF8FA8" ${SOw(1.3)}/>${spark(25, 46, 3.4, "#fff")}${spark(56, 8, 3.6, "#FFC27A")}`,
       nighttrain_lamp: `${lg("n2-nt-l", "#F07A6A", "#B8484C")}${rg("n2-nt-gl", "#FFF6C8", "#FFD27A", .5, .4)}
         <path d="M32 58V30" stroke="${O}" stroke-width="5.4" stroke-linecap="round"/><path d="M32 58V30" stroke="#D9A848" stroke-width="2.6" stroke-linecap="round"/>

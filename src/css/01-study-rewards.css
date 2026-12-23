@@ -60,7 +60,9 @@
 .sd-ring-t span{color:var(--muted);font-size:.92rem}
 .sd-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:460px}
 .sd-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
-.sd-tile b{font-family:var(--display);font-size:1.45rem;font-variant-numeric:tabular-nums}
+.sd-tile b{font-family:var(--display);font-size:1.45rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* the goal reads "12 / 20" on one line; a phone's third-width tile broke it into "12 /" over "20" */
+.sd-tile span{text-align:center}
 .sd-tile span{font-size:.8rem;color:var(--muted)}
 .sd-tile.gold{border-color:#E9C46A;background:color-mix(in srgb,#F8E7B8 45%,var(--surface))}
 .sd-tile.gold b{color:#8A5A00}

@@ -798,7 +798,8 @@
     return true;
   }
   function snippet(text, hs, len = 160){
-    text = scrubText(String(text || ""), true).replace(/\s+/g, " ").trim(); if (!text) return "";
+    // (Markdown heading marks from a Word file or a note's "# Title" aren't words to show)
+    text = scrubText(String(text || ""), true).replace(/(^|\s)#{1,6}[ \t]+(?=[\p{L}\p{N}])/gu, "$1").replace(/\s+/g, " ").trim(); if (!text) return "";
     const ms = [];
     if (hs && hs.size) {
       const re = /[\p{L}\p{N}]+/gu, s = text.length > 30000 ? text.slice(0, 30000) : text; let m;
@@ -1337,7 +1338,7 @@ Return JSON only.`;
     if (d.type === "chunk") { const f = state.files[d.fid]; if (!f) return citeOf(x); return `[[${ln(f.name)}${d.label === "Page" && d.page ? "#p" + d.page : ""}]]${d.label && d.label !== "Page" && d.page ? `, ${d.label.toLowerCase()} ${d.page}` : ""}`; }
     if (d.type === "file" || d.type === "lecture") { const f = state.files[d.type === "file" ? d.id : d.fid]; return f ? `[[${ln(f.name)}]]` : citeOf(x); }
     if (["card", "question", "quiz", "deck"].includes(d.type)) { const dk = state.decks[d.type === "deck" ? d.id : d.pid]; return dk ? `[[${ln(dk.name)}]]${d.type === "deck" ? "" : ": " + String(d.title).replace(/\s+/g, " ").slice(0, 80)}` : citeOf(x); }
-    if (d.type === "note") { const nt = state.notes[d.id], t = nt ? String(nt.text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) : ""; return t ? `[[${ln(t.slice(0, 120))}]]` : citeOf(x); }
+    if (d.type === "note") { const nt = state.notes[d.id], t = nt ? String(nt.text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) : ""; return t ? `[[${ln(t.slice(0, 120))}]]` : citeOf(x); }
     if (d.type === "task") { const t = state.tasks[d.id]; return t && t.title ? `[[${ln(t.title)}]]` : citeOf(x); }
     if (d.type === "board") { const b = state.notes[d.id], t = b ? String(b.text || "").split("\n")[0].trim() : ""; return t ? `[[${ln(t)}]]` : citeOf(x); }
     return citeOf(x);
@@ -1358,16 +1359,20 @@ Return JSON only.`;
     if (window.SBQUICK && T.answer && T.answer.state === "done") { const cid = studyCid(T), text = studyText(T); close(); SBQUICK.open("", "", {text, title: T.q, courseId: cid}); return; }
     if (proLocked() && quizLeft() <= 0) { close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("quiz", "Quick Check asks one question at a time from your material, checked and explained."); return; }
     if (!aiReady()) { close(); aiSetupSheet(true); return; }
-    // the free plan's free session is taken on the server before the AI starts (said once the questions are ready, and on the Finished screen); a failed one is given back only by the AI Worker
+    // the free plan's free session is taken once the questions are written (said then, and on the Finished screen): an AI error
+    // or no questions costs nothing
+    const WHYQ = "Quick Check asks one question at a time from your material, checked and explained.";
     let took = false;
-    if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: "Quick Check asks one question at a time from your material, checked and explained."}))) { close(); return; } took = true; }
     const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: [], free: took}; draw();
     const c = courseOf(studyCid(T)), text = studyText(T);
     try {
       const r = await aiMakeStudySet({sources: [textSource(T, text)], style: TUTOR_STYLE, difficulty: "mixed", cards: false, quiz: true, quizCount: "5", courseName: c ? c.name : ""});
       if (S.tutor !== tu) return;
       const qs = r.questions.filter(q => ["single", "truefalse", "short"].includes(q.type)).slice(0, 5);
+      // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (!qs.length && proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) { await PLAN.freeFail("quiz", null, {why: WHYQ}); if (S.tutor !== tu) return; }
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
+      if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: WHYQ}))) { if (S.tutor === tu) close(); return; } if (S.tutor !== tu) return; took = tu.free = true; }
       Object.assign(tu, {state: "ready", qs});
       if (took) PLAN.freeUsed("quiz");
       try { if (window.SBGS) SBGS.mark("p_quiz"); } catch(e) {}
@@ -1486,6 +1491,8 @@ Return JSON only.`;
   function openNote(id){
     const n = state.notes[id]; if (!n) return;
     if (n.archived) { archiveSheet(); return; }
+    // a note on another note board opens on its own board
+    try { const b = noteBoardOf(n); ui.noteBoard = b; localStorage.setItem(NB_KEY, b); } catch (e) {}
     go("notes"); render(); window.scrollTo(0, 0);
     const el = $(`.note[data-note="${CSS.escape(id)}"]`), sc = $("#nbScroll");
     if (el && sc) {

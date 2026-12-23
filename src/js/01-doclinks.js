@@ -53,7 +53,9 @@ const DOCLINK = (() => {
       if (letter) return MS_LETTER[letter[1].toLowerCase()];
       const app = (u.searchParams.get("app") || "").toLowerCase();
       if (/^word$/.test(app)) return "word"; if (/^excel$/.test(app)) return "excel"; if (/^powerpoint$/.test(app)) return "ppt"; if (/^onenote$/.test(app)) return "onenote";
-      const e = extOf(nameIn(u)) || extOf(dec(p));
+      // a OneDrive personal link names its kind in ithint ("file,docx")
+      const ih = /(?:^|,)\s*(docx?|xlsx?|pptx?|one)\b/i.exec(u.searchParams.get("ithint") || "");
+      const e = [extOf(nameIn(u)), extOf(dec(p)), ih ? ih[1].toLowerCase() : ""].find(x => EXT[x]) || "";
       if (EXT[e]) return EXT[e];
       if (/^\/(word|excel|powerpoint)\b/i.test(p)) return {word: "word", excel: "excel", powerpoint: "ppt"}[p.split("/")[1].toLowerCase()];
       return "m365";

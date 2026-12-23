@@ -199,7 +199,7 @@
   try { if (typeof aiCall === "function") { const orig = aiCall; aiCall = async function(o){ const r = await orig.apply(this, arguments); try { if (!(o && o.auto)) mark("ai"); } catch (e) {} return r; }; } } catch (e) {}
   hook("menu", () => {
     const on = useOn();
-    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "On. Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content. Tap to turn off." : "Off. Nothing about how you use Studyboard is sent. Tap to turn on and help us see what to improve."}</span></span></button>`;
+    return `<button data-act="usage-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Share Anonymous Usage Totals<span class="sub">${on ? "Once a day, adds one to the totals for the parts of Studyboard you used (like Flashcards or Focus), with no account, device or content." : "Nothing about how you use Studyboard is sent. Turning it on helps us see what to improve."}</span></span></button>`;
   });
 
   /* ---------- invite rewards ---------- */
@@ -234,9 +234,11 @@
     setTimeout(() => { toast(`You joined from a friend's invite, so you both get ${span(days)} of Pro free. Enjoy!`, null, {label: "Invite a Friend", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
   }
   function gotRewards(n, days){
-    const had = Number(ls.get(REW_KEY));
+    // only a reward that came since this device last checked: the first check on a device (or after its storage was cleared) just
+    // learns the count, so rewards from long ago aren't announced again
+    const prev = ls.get(REW_KEY), had = Number(prev);
     ls.set(REW_KEY, String(n));
-    if (ls.get(REW_KEY) !== null && Number.isFinite(had) && n > had) {
+    if (prev !== null && Number.isFinite(had) && n > had) {
       try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
       setTimeout(() => { toast(`A friend joined Studyboard from your invite, so you've earned ${span(days)} of Pro free. Thanks for sharing!`, null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
     }
