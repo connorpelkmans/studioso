@@ -508,10 +508,11 @@ const IA = (() => {
   }
   const HEAD = s => String(s || "").trim().toLowerCase().replace(/^﻿/, "");
   const PAIRS = [["term", "definition"], ["front", "back"], ["question", "answer"], ["word", "meaning"], ["word", "definition"], ["term", "meaning"], ["concept", "definition"], ["prompt", "answer"], ["q", "a"], ["english", "translation"], ["vocab", "definition"], ["vocabulary", "definition"], ["card front", "card back"]];
+  const HEADS = new Set(PAIRS.flat());
   const DONE = /^(yes|done|complete|completed|finished|true|✅|☑|x)$/i;
   // A Notion database
   function notionTable(text, fileName, today){
-    const rows = parseCSV(text).filter(r => r.some(x => String(x).trim())); if (rows.length < 2) return null;
+    const rows = parseCSV(text).filter(r => r.some(x => String(x).trim())); if (!rows.length || (rows.length < 2 && rows[0].length !== 2)) return null;
     const H = rows[0].map(HEAD), name = notionTitle(fileName), body = rows.slice(1);
     for (const [a, b] of PAIRS) {
       const i = H.indexOf(a), j = H.indexOf(b);
@@ -533,7 +534,10 @@ const IA = (() => {
       });
       return tasks.length ? {kind: "tasks", name, tasks, done} : null;
     }
-    if (H.length === 2) { const cards = body.map(r => ({front: clip(String(r[0] || "").trim(), TEXT_CAP), back: clip(String(r[1] || "").trim(), TEXT_CAP)})).filter(c => c.front && c.back); return cards.length ? {kind: "deck", name, cards} : null; }
+    // two columns with no header row (a plain "term,definition" list): its first row is a card too. A header names its columns,
+    // as a Notion export's always does: a word from the pairs above, or a column name like "Name" or "Tags"
+    if (H.length === 2) { const named = H.some(h => HEADS.has(h) || /^(name|title|tags?|notes?|side [12]|column ?[12]|col ?[12]|a|b|[12])$/.test(h)) || ID32.test(String(fileName || "").split("/").pop().replace(/\.csv$/i, "").replace(/_all$/, ""));
+      const cards = (named ? body : rows).map(r => ({front: clip(String(r[0] || "").trim(), TEXT_CAP), back: clip(String(r[1] || "").trim(), TEXT_CAP)})).filter(c => c.front && c.back); return cards.length ? {kind: "deck", name, cards} : null; }
     return null;
   }
 

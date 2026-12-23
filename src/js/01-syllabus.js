@@ -517,7 +517,8 @@ const SY = (() => {
       const w = weights[key];
       if (!w) return;
       const v = w.each != null ? w.each : w.pct / Math.max(1, w.count || (key === "Final" ? 1 : countOf(x.type)));
-      if (v > 0 && v <= 100) x.weight = Math.round(v * 10) / 10;
+      // (to the hundredth: 25% over 4 labs is 6.25% each, so the weights still add up to 100)
+      if (v > 0 && v <= 100) x.weight = Math.round(v * 100) / 100;
       if (w.each == null && !w.count && key !== "Final" && x.weight != null) splits[key] = {label: w.label || x.type, pct: w.pct, n: countOf(x.type), each: x.weight};
     });
     // A breakdown line for one item with nothing dated to carry it ("Midterm Exam 20%"): an undated item, so its weight isn't lost
@@ -565,14 +566,12 @@ const PDFW_URL = "vendor/pdfjs/pdf.worker.min.mjs";
 function loadScript(src, integrity){
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = "anonymous"; } s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); });
 }
-// Same-origin vendored copy first, then the CDN; both must match the pinned hash
+// The same-origin vendored copy, checked against the pinned hash. There's no CDN fallback: the page's policy blocks scripts from
+// any CDN, so trying one only raised a policy violation
 async function loadSupabaseLib(){
-  const tried = [];
-  for (const src of [SBJS_LOCAL, SBJS]) {
-    try { await loadScript(src, SBJS_SRI); if (window.supabase) return; tried.push(src + " (loaded but no client)"); }
-    catch(e) { tried.push(src); }
-  }
-  throw new Error("Couldn't load the sign-in library from any source (" + tried.join(", ") + "). Offline, blocked by a network filter, or the file failed its integrity check.");
+  const src = SBJS_LOCAL;
+  try { await loadScript(src, SBJS_SRI); } catch(e) { throw new Error("Couldn't load the sign-in library (" + src + "). Offline, blocked by a network filter, or the file failed its integrity check."); }
+  if (!window.supabase) throw new Error("Couldn't load the sign-in library (" + src + " loaded but no client).");
 }
 // One set of options for every PDF opened
 const PDF_OPTS = {isEvalSupported: false, disableFontFace: true, enableXfa: false, useWasm: false, useSystemFonts: false, stopAtErrors: false, maxImageSize: 16777216, verbosity: 0};

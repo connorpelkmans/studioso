@@ -8563,6 +8563,8 @@ nav.tabs:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .nav-sy
   #view > .pg-head > .top-add{margin-left:auto}
   #view > .top-add{display:flex;width:max-content;margin:12px 0 0 auto}
   .top-add.is-off{opacity:.45;filter:saturate(.3)}
+  /* a narrow phone: just the round "+", so the Studyboard name beside it stays readable (the label is still read aloud) */
+  @media (max-width:399px){ .top-add > span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 }
 .head-actions > .top-add{order:-1}
 @media not all and (max-height:600px){ .top-add{display:none!important} }
@@ -11304,6 +11306,8 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   /* phones: the task choices are a tidy list, one full-width row each */
   .acc-chip[data-kind="which"]{padding:12px 6px 12px 16px}
   .acc-chip[data-kind="which"] .acc-q{white-space:normal}
+  /* "How long do problem sets usually take you?" is a whole question: it wraps rather than running under the X */
+  .acc-chip[data-kind="usual"] .acc-q{white-space:normal}
   .acc-chip[data-kind="which"] .acc-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:4px 10px 0 0;min-width:0;width:100%;box-sizing:border-box}
   .acc-chip[data-kind="which"] .acc-opt{width:100%;min-width:0;box-sizing:border-box;overflow:hidden;min-height:46px;padding:8px 14px;border-radius:14px;justify-content:flex-start;text-align:start;font-weight:600}
   .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){min-height:44px;justify-content:center}
@@ -11502,7 +11506,8 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 /* Phones: the header reaches up behind the clock and battery, so that strip is always the header's colour and the logo sits just below the clock */
 @media (max-width:639px){
   :root{padding-top:0}
-  html{scroll-padding-top:0}
+  /* a field or button the page scrolls to (focus, Tab) stops above the bottom tab bar, not under it */
+  html{scroll-padding-top:0;scroll-padding-bottom:calc(var(--sb-snack-b) + 12px)}
   header.top{top:0!important}
   header.top,body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 4px)!important}
   body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 6px)!important}
@@ -12978,8 +12983,6 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
    sized for a full study card (up to 56px a side); on this small cover that squeezed the name into a column a few letters wide.
    Here the name uses the card's width like the plain styles do; each style's top and bottom offsets, and its art, stay */
 .rv-fan.rv-fan .rv-f .face-text{padding-left:0;padding-right:0}
-/* Italia's tiled lemon frame is 19px thick on a study card: thinner here, as in the Style Shop's preview */
-.rv-fan.cs-tp-italy .face{--itt:8px;--itc:30px}
 .rv-foot.rv-foot-bar{justify-content:flex-end;padding:10px 10px 10px 14px}
 .rv-foot.rv-foot-bar::before{content:none}
 /* on the index-card style the red header line is faint in the preview, so it doesn't strike through the deck's name */
@@ -14478,11 +14481,14 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 .sg-sum{font-size:.85rem;color:var(--muted)}
 .sg-shelf{--plank:color-mix(in srgb,#A87B50 72%,var(--surface));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative;padding-top:2px}
 .sg-shelf::before{content:"";position:absolute;left:0;right:0;top:46px;height:6px;border-radius:3px;background:var(--plank);box-shadow:0 3px 0 -1px color-mix(in srgb,var(--plank) 60%,#000 25%)}
-.sg-day{display:grid;justify-items:center;gap:12px;min-width:0;position:relative}
-.sg-pots{display:flex;align-items:flex-end;justify-content:center;height:44px;position:relative;z-index:1}
+.sg-day{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:12px;min-width:0;position:relative}
+.sg-pots{display:flex;align-items:flex-end;justify-content:center;height:44px;max-width:100%;position:relative;z-index:1}
 .sg-p{width:30px;height:36px;flex:none;margin-bottom:-1px}
-.sg-day.sg-two .sg-p{margin:0 -3px -1px}
-.sg-day.sg-many .sg-p{width:24px;height:29px;margin:0 -4px -1px}
+/* two or more pots overlap each other but stay inside their day's column; in a narrow column (a phone) they shrink a little rather than poke out past the shelf */
+.sg-day.sg-two .sg-p,.sg-day.sg-many .sg-p{flex:0 1 auto;min-width:0}
+.sg-day.sg-two .sg-p + .sg-p{margin-left:-6px}
+.sg-day.sg-many .sg-p{width:24px;height:29px}
+.sg-day.sg-many .sg-p + .sg-p{margin-left:-8px}
 .sg-day.sg-many .sg-p:nth-child(2){position:relative;z-index:1;width:27px;height:32px}
 .sg-more{position:absolute;top:-4px;right:0;font:700 .7rem/1 var(--display);color:var(--muted);background:var(--soft);border-radius:999px;padding:2px 5px}
 .sg-lbl{font-size:.75rem;font-weight:600;color:var(--muted);line-height:1}

@@ -53,8 +53,8 @@ const UID = "00000000-0000-4000-8000-000000000001";
       // one tap opens the real thing
       await page.click('.gs-pro [data-id="p_theme"]'); await page.waitForSelector("dialog[open] .shop", {timeout: 8000});
       ok(true, "tapping it opens the Style Shop");
-      await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); }); await page.click('.gs-pro [data-id="p_lec"]'); await page.waitForSelector("dialog[open] .lec-body", {timeout: 8000});
-      ok(!(await page.evaluate(() => SBGS.proItems().find(i => i.id === "p_lec").done)), "Capture a class opens the recorder; opening it isn't trying it");
+      await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); }); await page.click('.gs-pro [data-id="p_lec"]'); await page.waitForSelector("dialog[open] .lcap-body", {timeout: 8000});
+      ok(!(await page.evaluate(() => SBGS.proItems().find(i => i.id === "p_lec").done)), "Capture a class opens Lecture Capture (record, or take notes); opening it isn't trying it");
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); SBGS.mark("p_lec"); window.__sbProStudy.render(); }); await page.waitForTimeout(200);
       c = await card(page); ok(c.pro[0].ok && !c.pro[1].ok && c.pro[1].next, "a recording started ticks Capture a class; opening the shop isn't trying a theme: it stays unticked");
       // wearing a Pro theme ticks it, and it stays ticked on a plain one

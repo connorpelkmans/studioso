@@ -95,8 +95,11 @@
       // new term dates go on every course (Undo in the notice takes them back); empty ones clear them
       const tch = !termHtml ? [] : coursesArr().filter(c => { const d = c.classDates || {}; return tf ? d.from !== tf || d.until !== tu : !!(d.from || d.until); })
         .map(c => { const n = clone(c); if (tf) n.classDates = {from: tf, until: tu}; else delete n.classDates; return {kind: "course", id: c.id, after: n}; });
+      // Undo in the notice takes back the whole save: days off and the cycle as well as the term dates
+      const before = state.settings.school ? clone(state.settings.school) : null;
+      const putBack = () => { const n = Object.assign({}, state.settings); if (before) n.school = before; else delete n.school; state.settings = n; saveSettings(); scheduleRender(); };
       save({off, cycle, pub, ans}, tch.length ? "" : "School days saved");
-      if (tch.length) applyChanges(tch, tf ? `School days saved. Classes run ${fmtShort(tf)} to ${fmtShort(tu)}.` : "School days saved. Term dates cleared.");
+      if (tch.length) applyChanges(tch, tf ? `School days saved. Classes run ${fmtShort(tf)} to ${fmtShort(tu)}.` : "School days saved. Term dates cleared.", null, {onUndo: putBack});
     });
     if (typeof schSetWire === "function") schSetWire();
     const f = dlg.querySelector(".sd-sheet"), $f = q => f.querySelector(q);

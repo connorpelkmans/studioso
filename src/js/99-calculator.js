@@ -158,6 +158,8 @@
     s = s.replace(/(\d*\.?\d+)ᴇ(-?\d+)/g, "($1e$2)").replace(/ᴇ/g, "*10^");
     // π next to a number or bracket multiplies (π2, π(2), 2π3), as math.js would otherwise read pi(2) as a call
     s = s.replace(/pi(?=[\d.(A-Za-z_])/g, "pi*");
+    // % before a number is percent of it ("50%200" is 100), not math.js's remainder (which would give 50)
+    s = s.replace(/%(?=[\d.(A-Za-z_])/g, "%*");
     for (let n = 0, k; n < 40 && (k = s.search(/[⒞⒫⒭]/)) >= 0; n++) {
       let a = -1; for (let p = 0; p < k && a < 0; p++) if ((p === 0 || !/[\w.]/.test(s[p - 1])) && opndEnd(s, p) === k) a = p;
       const b = opndEnd(s, k + 1); if (a < 0 || b < 0) throw new Error("Syntax");
@@ -524,7 +526,7 @@
     if (keep) { try { if (K === 1) localStorage.removeItem(SIZE_LS); else localStorage.setItem(SIZE_LS, String(K)); } catch (e) {} }
   }
   function skin(){ try { if (window.SBCALCSKIN) SBCALCSKIN.apply(W); } catch (e) { console.warn("calculator theme", e); } }
-  function close(){ if (!W) return; menu(false); W.hidden = true; const b = document.querySelector('[data-act="calc-open"]'); if (b && b.offsetParent) b.focus({preventScroll: true}); }
+  function close(){ if (!W) return; menu(false); W.hidden = true; const b = [...document.querySelectorAll('[data-act="calc-open"]')].find(x => x.offsetParent && !x.closest("[hidden], dialog:not([open])")); if (b) b.focus({preventScroll: true}); }
   const KEYMAP = {"+": "add", "-": "sub", "*": "mul", "x": "mul", "/": "div", "^": "pow", "(": "lp", ")": "rp", ".": "dot", ",": "dot", "%": "pct", "!": "fact", "Enter": "eq", "=": "eq", "Backspace": "del", "Delete": "ac",
     "ArrowLeft": "left", "ArrowRight": "right", "ArrowUp": "up", "ArrowDown": "down", "p": "pi", "s": "sin", "c": "cos", "t": "tan", "l": "ln", "g": "log", "r": "sqrt", "e": "e", "a": "ans", "E": "exp"};
   // Typing a whole name (sqrt, sin, log, pi, ans...) puts in that function once, instead of one function per letter.
@@ -592,7 +594,8 @@
     }
   }, true);
 
-  hook("act", act0 => { if (act0 !== "calc-open") return false; if (W && !W.hidden) close(); else open(); return true; });
+  // from a sheet (More, Settings): the sheet closes so the calculator isn't opened, or hidden, behind it
+  hook("act", act0 => { if (act0 !== "calc-open") return false; const fromSheet = typeof dlg !== "undefined" && dlg.open; if (fromSheet) dlg.close(); if (W && !W.hidden && !fromSheet) close(); else open(); return true; });
   hook("menu", () => `<button data-act="calc-open"><span>Calculator<span class="sub">A scientific calculator in its own window</span></span></button>`);
   window.SBCALC = {open, close, press: async a => { await press(a); paint(); }, state: () => ({tokens: S.tokens.map(t => t.d).join(""), result: S.result, txt: S.txt, err: S.err, mem: S.mem, angle: C.angle, frac: S.frac}), toMath, show,
     // "select an equation on screen" (99-calc-snip.js)

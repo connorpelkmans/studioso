@@ -200,7 +200,10 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
       ok(/Update Rev B/.test(await page.textContent("#askDlg #askAlt")), "the second time, Update names the version that's open (Rev B)");
       await page.click("#askDlg #askAlt");
       await page.waitForFunction(id => state.files.f1.revs[1].assetId !== id, savedId, {timeout: 30000}); await page.waitForTimeout(400);
-      ok(await page.evaluate(() => state.files.f1.revs.length) === 2, "Update keeps the number of versions the same, and Rev B now has the edits"); }
+      ok(await page.evaluate(() => state.files.f1.revs.length) === 2, "Update keeps the number of versions the same, and Rev B now has the edits");
+      // the updated version reopens still in Edit, a moment later (openEdit waits for its first page): wait for that before going on,
+      // or the Password step below can find Edit off for that moment and switch it on and off again itself
+      ok(await page.waitForFunction(() => { const E = window.__sbProStudy.pde(); return !!(E && E.on && document.querySelector('[data-act="pde-more"]')); }, null, {timeout: 20000}).then(() => true, () => false), "the updated version reopens still in Edit"); }
 
     /* Password */
     if (!await page.evaluate(() => !!(window.__sbProStudy.pde() && window.__sbProStudy.pde().on))) { await page.click("#pdeBtn"); await page.waitForTimeout(400); }

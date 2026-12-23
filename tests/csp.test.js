@@ -18,7 +18,7 @@ ok(packs.length > 50 && packs.every(h => /^'sha256-[A-Za-z0-9+/]{43}='$/.test(h)
 ok(/script-src 'self' blob: "\+\(lax\?"'unsafe-inline'":H\)\+"; style-src/.test(first), "script-src uses the hashes (and blob: for the checked Pro packs); 'unsafe-inline' only in the preview host");
 ok(!/script-src[^;]*jsdelivr/.test(first), "no CDN in script-src: anyone can publish a script there, so injected markup could have loaded one (supabase-js comes from vendor/)");
 ok(/lax=!H\|\|\/\(\^\|\\\.\)claudeusercontent\\\.com\$\/\.test\(location\.hostname\)/.test(first), "the lax case is limited to *.claudeusercontent.com (or no hashes at all)");
-ok(/SBJS_SRI/.test(app) && /loadScript\(src, SBJS_SRI\)/.test(app), "the only CDN script (the supabase-js fallback) is loaded with its pinned SRI hash");
+ok(/SBJS_SRI/.test(app) && /loadScript\(src, SBJS_SRI\)/.test(app) && !/cdn\.jsdelivr\.net\/npm\/@supabase/.test(app), "supabase-js is loaded only from vendor/, with its pinned SRI hash (no CDN fallback the policy would block)");
 for (const d of ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "default-src 'self'"]) ok(first.includes(d), "policy keeps " + d);
 const fr = (first.match(/frame-src ([^;"]+)/) || [])[1] || "";
 ok(fr && fr.split(/\s+/).every(x => /^https:\/\/[a-z0-9.-]+$/.test(x)), "frames: only exact https hosts, no wildcards or 'self' (" + fr.split(/\s+/).length + " embed sites)");

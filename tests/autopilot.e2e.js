@@ -269,7 +269,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     await act(f, "cr-day", "2026-11-07"); await f.waitForSelector("dialog[open] .cr-sheet .ap-dayrow"); await settle(f, 100); // on a phone the sheet's slide-up waits for its first drawn frames (99-smooth.js hold), which run on the page's clock
     await f.click(".cr-sheet .ap-dayrow button"); await settle(f, 400);
     ok(same(fb, await tasks(f), Object.keys(fb)), "free: Saturday's sessions stay where they are");
-    ok(/^Sat, Nov 7 is a day off\. \d+ things? (is|are) still planned that day\.$/.test(await f.locator("#toastMsg").textContent()) && await f.locator("#toastExtra").textContent() === "Move Them", "free: the toast offers Move Them: " + await f.locator("#toastMsg").textContent());
+    ok(/^Sat, Nov 7 is a day off\. \d+ things? (is|are) still planned that day\.$/.test(await f.locator("#toastMsg").textContent()) && /^Move (It|Them)$/.test(await f.locator("#toastExtra").textContent()), "free: the toast offers Move Them: " + await f.locator("#toastMsg").textContent());
     await f.click("#toastExtra"); await settle(f, 400);
     ok(await f.locator("dialog[open] .plan-sheet").count() === 1, "free: Move Them opens the Pro sheet");
     ok(!f.errs.length, "no console errors (locked): " + f.errs.join(" | "));

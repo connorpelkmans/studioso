@@ -156,7 +156,7 @@ const locked = () => !!(window.SBPRO && SBPRO.locked());
 // locked for this task: the free plan, unless it's the term's free paper or presentation ("one of each", PLAN.unlocked), where
 // Rubric Check is open with no count until it's due
 const lockedFor = id => locked() && !(typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(id));
-const left = id => { try { return PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
+const left = id => { try { return PLAN.shownLeft ? PLAN.shownLeft("rubric", id) : PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
 // a free account can open it for this paper: a free check left for it, or the check it already got (to read again)
 const canFree = id => !lockedFor(id) || left(id) > 0 || (R.tid === id && !!(R.res || R.busy)) || RBC.runsOf(state.tasks[id]).length > 0;
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];

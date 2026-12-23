@@ -37,11 +37,14 @@
 .sg-sum{font-size:.85rem;color:var(--muted)}
 .sg-shelf{--plank:color-mix(in srgb,#A87B50 72%,var(--surface));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative;padding-top:2px}
 .sg-shelf::before{content:"";position:absolute;left:0;right:0;top:46px;height:6px;border-radius:3px;background:var(--plank);box-shadow:0 3px 0 -1px color-mix(in srgb,var(--plank) 60%,#000 25%)}
-.sg-day{display:grid;justify-items:center;gap:12px;min-width:0;position:relative}
-.sg-pots{display:flex;align-items:flex-end;justify-content:center;height:44px;position:relative;z-index:1}
+.sg-day{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:12px;min-width:0;position:relative}
+.sg-pots{display:flex;align-items:flex-end;justify-content:center;height:44px;max-width:100%;position:relative;z-index:1}
 .sg-p{width:30px;height:36px;flex:none;margin-bottom:-1px}
-.sg-day.sg-two .sg-p{margin:0 -3px -1px}
-.sg-day.sg-many .sg-p{width:24px;height:29px;margin:0 -4px -1px}
+/* two or more pots overlap each other but stay inside their day's column; in a narrow column (a phone) they shrink a little rather than poke out past the shelf */
+.sg-day.sg-two .sg-p,.sg-day.sg-many .sg-p{flex:0 1 auto;min-width:0}
+.sg-day.sg-two .sg-p + .sg-p{margin-left:-6px}
+.sg-day.sg-many .sg-p{width:24px;height:29px}
+.sg-day.sg-many .sg-p + .sg-p{margin-left:-8px}
 .sg-day.sg-many .sg-p:nth-child(2){position:relative;z-index:1;width:27px;height:32px}
 .sg-more{position:absolute;top:-4px;right:0;font:700 .7rem/1 var(--display);color:var(--muted);background:var(--soft);border-radius:999px;padding:2px 5px}
 .sg-lbl{font-size:.75rem;font-weight:600;color:var(--muted);line-height:1}

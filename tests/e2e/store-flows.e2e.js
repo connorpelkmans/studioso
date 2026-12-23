@@ -2,12 +2,17 @@
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const root = path.join(__dirname, "..", "..");
 const {chromium, executablePath} = require("../pw");
+// the plan comes from a signed entitlement token: the app is served with a test key in place of the real one, and the stub's
+// entitlement-token function answers with a token for the stub's entitlement row, signed with that key
+const ENT = require("../ent-token-fixture");
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".webmanifest": "application/json", ".png": "image/png", ".svg": "image/svg+xml", ".woff2": "font/woff2"};
 const server = http.createServer((q, r) => {
   let p = decodeURIComponent(q.url.split("?")[0]); if (p === "/") p = "/index.html";
   const f = path.join(root, p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); }
-  r.writeHead(200, {"Content-Type": TYPES[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(r);
+  r.writeHead(200, {"Content-Type": TYPES[path.extname(f)] || "application/octet-stream"});
+  if (p === "/bundle/app.js") return r.end(ENT.patchApp(fs.readFileSync(f, "utf8")));
+  fs.createReadStream(f).pipe(r);
 });
 
 /* The stub client */
@@ -42,7 +47,8 @@ const STUB = `(() => {
   };
   const respond = (name, body) => {
     const h = sbx.cfg.fn && sbx.cfg.fn[name];
-    if (!h) return name === "entitlement-token" ? {data: null, error: {message: "not found", context: {status: 404}}} : {data: {}, error: null};
+    if (!h && name === "entitlement-token") return window.__entToken ? window.__entToken(USER.id, sbx.ent).then(t => ({data: t, error: null})) : {data: null, error: {message: "not found", context: {status: 404}}};
+    if (!h) return {data: {}, error: null};
     if (h.status && h.status >= 400) return {data: null, error: {message: "Edge Function returned a non-2xx status code", context: {status: h.status, json: async () => h.body || {}}}};
     return {data: h.body || {}, error: null};
   };
@@ -69,6 +75,7 @@ const SB_CFG = JSON.stringify({url: "https://stub.supabase.co", key: "sb_publish
 let passed = 0;
 async function newPage(browser, {signedIn = false, bridge = false, hash = "", cfg = {}, ent = null} = {}) {
   const ctx = await browser.newContext({viewport: {width: 1100, height: 900}});
+  await ctx.exposeFunction("__entToken", (uid, row) => ENT.token(uid, ENT.tierOf(row)));
   const page = await ctx.newPage();
   const errs = []; page.on("pageerror", e => errs.push(e.message));
   await page.addInitScript(STUB);
@@ -253,7 +260,7 @@ const fillSubmit = async (page, fields) => { for (const [k, v] of Object.entries
     const {ctx, page, errs} = await newPage(browser, {signedIn: true, bridge: true});
     await proSheet(page);
     const t = await dlgText(page);
-    assert.match(t, /auto-renewing subscription: \$4\.99 per month or \$39\.99 per year, after a 14-day free trial/);
+    assert.match(t, /auto-renewing subscription: \$6\.99 per month or \$44\.99 per year, after a 14-day free trial/);
     assert.match(t, /renews automatically unless it is cancelled at least 24 hours before/); assert.match(t, /Terms of Use/); assert.match(t, /Privacy Policy/);
     assert.ok(!(await page.evaluate(() => /stripe|checkout|studyboard\.example/i.test(document.querySelector("dialog[open]").innerHTML))), "no Stripe or website link in the store Pro sheet");
     assert.ok(await page.isVisible('dialog[open] [data-act="plan-restore"]'));
@@ -333,7 +340,8 @@ const fillSubmit = async (page, fields) => { for (const [k, v] of Object.entries
     const {ctx, page} = await newPage(browser, {signedIn: true, bridge: true, ent: {plan: "pro", source: "stripe", will_renew: true, pro_until: new Date(Date.now() + 864e5).toISOString()}});
     await page.evaluate(() => { window.__opened = []; window.open = u => { window.__opened.push(u); return null; }; });
     await page.evaluate(() => StudyboardPlan.refresh()); await page.waitForTimeout(600);
-    await proSheet(page); await page.click('dialog[open] [data-act="plan-manage"]'); await page.waitForTimeout(300);
+    // (Change Plan or Billing is inside Manage Plan, which opens first)
+    await proSheet(page); await page.click('dialog[open] [data-act="plan-manage-open"]'); await page.click('dialog[open] [data-act="plan-manage"]'); await page.waitForTimeout(300);
     assert.equal(await page.evaluate(() => window.__bridge.log.filter(l => l[0] === "manage").length), 1);
     assert.deepEqual(await page.evaluate(() => window.__opened), []);
     await ctx.close();

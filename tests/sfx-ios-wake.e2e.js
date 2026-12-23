@@ -7,11 +7,18 @@ const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http"), assert = require("assert");
 const ROOT = path.join(__dirname, "..");
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".mp3": "audio/mpeg"};
+// the confetti recording is held back until the test lets it through, so it's still on its way when it's played asleep
+let held = [], holding = true;
+const release = () => { holding = false; held.forEach(f => f()); held = []; };
 const server = http.createServer((req, res) => {
+  if (holding && req.url.split("?")[0] === "/sounds/confetti.mp3") { held.push(() => serve(req, res)); return; }
+  serve(req, res);
+});
+function serve(req, res){
   let f; try { f = path.join(ROOT, decodeURIComponent(new URL(req.url, "http://x").pathname)); } catch (e) { res.writeHead(400); res.end(); return; }
   if (!f.startsWith(ROOT + path.sep) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end(); return; }
   res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
-});
+}
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 (async () => {
   await new Promise(r => server.listen(0, "127.0.0.1", r));
@@ -56,8 +63,12 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await p.evaluate(() => window.__live.suspend());
     ok(await p.evaluate(() => window.__live.state) === "suspended", "the sound system is asleep");
     t = await now();
-    ok(await p.evaluate(() => SBSFX.buffer("theme/ocean") === null), "the Ocean theme's recording isn't loaded yet");
-    await p.evaluate(() => SBSFX.play("theme", {id: "ocean"}));
+    // (the confetti of a task done on a plain theme: a recording from sounds/ with no Web Audio version, so only the recording can
+    // play. The first sound started loading every recording; this one is still on its way. The themes' own sounds, which this
+    // used to play, come in their server packs now: tests/theme-sounds.e2e.js)
+    ok(await p.evaluate(() => SBSFX.buffer("confetti") === null), "the confetti recording isn't loaded yet");
+    await p.evaluate(() => SBSFX.play("confetti"));
+    release();
     await p.waitForTimeout(1300);
     s = await startsSince(t);
     ok(s.length > 0, "waking it, a sound whose recording wasn't loaded still plays (loaded meanwhile)");
