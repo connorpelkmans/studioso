@@ -30,7 +30,8 @@ async function run(browser, label, ctxOpts, kind){
     window.__rm = []; const out = [], t0 = performance.now(); let f = 0;
     const tick = () => {
       const p = document.getElementById("grpPane-" + t), r = p.getBoundingClientRect(), cs = getComputedStyle(p), row = document.querySelector("#grpDetail .grp-tabs");
-      out.push({top: Math.round(r.top), op: +cs.opacity, tf: cs.transform, hidden: p.hidden, sx: row.scrollLeft, head: Math.round(document.getElementById("grpHead").getBoundingClientRect().height)});
+      const rr = row.getBoundingClientRect(), tr = row.querySelector(`[data-t="${t}"]`).getBoundingClientRect(), vis = tr.left >= rr.left - 1 && tr.right <= rr.right + 1;
+      out.push({top: Math.round(r.top), op: +cs.opacity, tf: cs.transform, hidden: p.hidden, sx: row.scrollLeft, vis, head: Math.round(document.getElementById("grpHead").getBoundingClientRect().height)});
       if (++f === 2) { document.querySelector(`#grpDetail .grp-tabs [data-t="${t}"]`).click(); if (live) setTimeout(() => window.__fire(live), 40); }
       if (performance.now() - t0 < 900) requestAnimationFrame(tick); else res({frames: out.filter(x => !x.hidden), rm: window.__rm});
     };
@@ -47,7 +48,14 @@ async function run(browser, label, ctxOpts, kind){
     ok(rm.filter(id => id.startsWith("grpPane-")).length === 0, `${name}: the section itself is never replaced`);
     const ids = rm.filter((id, i) => rm.indexOf(id) !== i);
     ok(ids.length === 0, `${name}: each part is redrawn at most once (${ids})`);
-    if (sx != null) ok(frames.every(x => Math.abs(x.sx - sx) <= 1), `${name}: tab row keeps its sideways scroll (${[...new Set(frames.map(x => x.sx))]} vs ${sx})`);
+    // the row's sideways scroll is never reset by a redraw or live update: it only moves to bring a tapped tab that was cut off
+    // at the edge into view (one smooth glide in one direction), and stays put when the tapped tab was already in view
+    if (sx != null) {
+      const s = frames.map(x => x.sx), up = s.every((v, i) => !i || v >= s[i - 1] - 1), down = s.every((v, i) => !i || v <= s[i - 1] + 1);
+      ok(up || down, `${name}: tab row keeps its sideways scroll, moving only to show the tapped tab (${[...new Set(s)]})`);
+      if (frames[0].vis) ok(s.every(v => Math.abs(v - s[0]) <= 1), `${name}: a tab already in view leaves the row where it was (${[...new Set(s)]})`);
+      ok(frames[frames.length - 1].vis, `${name}: the tapped tab ends in view`);
+    }
   };
   for (const t of tabs.slice(1).concat(tabs[0])) check(`${label} ${t}`, await watch(t), sx0);
   for (const [t, live] of [[tabs[1], "group_items"], [tabs[2], "group_messages"], [tabs[3], "group_members"], [tabs[1], "group_tasks"]]) {

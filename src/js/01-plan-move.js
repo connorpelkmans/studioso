@@ -191,7 +191,9 @@ function planMoveFocus(id, menu){
     if (!M) return;
     const {el, btn} = M, r = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, vw = innerWidth, vh = innerHeight;
     if (!btn.isConnected || r.bottom < 0 || r.top > vh) { close(false); return; }
-    el.style.left = Math.max(8, Math.min(vw - w - 8, r.right - w)) + "px";
+    // (and kept off the side nav: right-aligned to the first block's ⋯ it used to open over the nav, so it starts at the page's edge)
+    const minL = Math.max(8, ((document.getElementById("view") || document.body).getBoundingClientRect().left || 0) + 8);
+    el.style.left = Math.max(minL, Math.min(vw - w - 8, r.right - w)) + "px";
     el.style.top = (r.bottom + 6 + h > vh - 8 ? Math.max(8, r.top - 6 - h) : r.bottom + 6) + "px";
   }
   const outside = e => { if (M && !M.el.contains(e.target) && e.target !== M.btn && !M.btn.contains(e.target)) close(false); };

@@ -82,7 +82,7 @@ const jwt = () => b64({alg: "HS256", typ: "JWT"}) + "." + b64({sub: USER.id, aud
     seen = [];
     ({ctx, page} = await open(() => {
       window.__opened = [];
-      window.StudyboardNative = {signIn: {redirect: "studyboard://auth-callback", apple: null, open: url => { window.__opened.push(url); return fetch(url, {redirect: "manual"}).then(() => null).catch(() => null).then(() => "studyboard://auth-callback#access_token=" + window.__jwt + "&refresh_token=rt3&expires_in=3600&token_type=bearer"); }}};
+      window.StudyboardNative = {signIn: {redirect: "studyboard://auth-callback", apple: null, open: url => { window.__opened.push(url); return fetch(url, {redirect: "manual"}).then(() => null).catch(() => null).then(() => "studyboard://auth-callback?code=one-time-code-rt3"); }}};
     }, seen));
     await page.evaluate(t => { window.__jwt = t; }, jwt());
     await page.click("dialog[open] [data-oauth=google]");
@@ -151,7 +151,7 @@ const jwt = () => b64({alg: "HS256", typ: "JWT"}) + "." + b64({sub: USER.id, aud
     seen = [];
     ({ctx, page} = await open(() => {
       window.__opened = [];
-      window.StudyboardNative = {signIn: {redirect: "studyboard://auth-callback", apple: null, open: url => { window.__opened.push(url); return Promise.resolve("studyboard://auth-callback#access_token=" + window.__jwt + "&refresh_token=rt3&expires_in=3600&token_type=bearer"); }}};
+      window.StudyboardNative = {signIn: {redirect: "studyboard://auth-callback", apple: null, open: url => { window.__opened.push(url); return Promise.resolve("studyboard://auth-callback?code=one-time-code-rt3"); }}};
     }, seen));
     await page.evaluate(t => { window.__jwt = t; }, jwt());
     await page.click("dialog[open] [data-oauth=azure]");
@@ -166,7 +166,7 @@ const jwt = () => b64({alg: "HS256", typ: "JWT"}) + "." + b64({sub: USER.id, aud
       window.__desk = [];
       // the desktop bridge: the two sign-in calls (and where its data folder is)
       const real = {platform: "win32", oauthPort: () => Promise.resolve(43821),
-        oauthOpen: url => { window.__desk.push(url); return Promise.resolve("http://127.0.0.1:43821/auth#access_token=" + window.__jwt + "&refresh_token=rt4&expires_in=3600&token_type=bearer"); }};
+        oauthOpen: url => { window.__desk.push(url); return Promise.resolve("http://127.0.0.1:43821/auth?code=one-time-code-rt4"); }};
       real.dataDir = () => Promise.resolve("");
       window.studiosoDesktop = real;
     }, seen, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"));
@@ -176,6 +176,23 @@ const jwt = () => b64({alg: "HS256", typ: "JWT"}) + "." + b64({sub: USER.id, aud
     ok(await signedIn(page), "desktop: Sign in with Microsoft signs in through the computer's browser");
     { const o = await page.evaluate(() => window.__desk); const q = o[0] ? new URL(o[0]).searchParams : new URLSearchParams();
       ok(o.length === 1 && q.get("provider") === "azure" && q.get("redirect_to") === "http://127.0.0.1:43821/auth", "returning to the one-time page on this computer: " + (o[0] || "none")); }
+    await ctx.close();
+
+    // a return address carrying a ready-made session (someone else's account, put there by another app or a web page) is refused
+    seen = [];
+    ({ctx, page} = await open(() => { window.StudyboardNative = {signIn: {redirect: "studyboard://auth-callback", apple: null, open: () => Promise.resolve("studyboard://auth-callback#access_token=" + window.__jwt + "&refresh_token=rt-forged&expires_in=3600&token_type=bearer")}}; }, seen));
+    await page.evaluate(t => { window.__jwt = t; }, jwt());
+    await page.click("dialog[open] [data-oauth=google]"); await page.waitForTimeout(1200);
+    ok(await page.evaluate(() => !Object.keys(localStorage).some(k => /studioso-auth/.test(k) && /access_token/.test(localStorage.getItem(k)))), "app: a session placed in the return address (not the one-time code this device asked for) doesn't sign anyone in");
+    await ctx.close();
+    seen = [];
+    ({ctx, page} = await open(() => {
+      const real = {platform: "win32", dataDir: () => Promise.resolve(""), oauthPort: () => Promise.resolve(43821), oauthOpen: () => Promise.resolve("http://127.0.0.1:43821/auth#access_token=" + window.__jwt + "&refresh_token=rt-forged&expires_in=3600&token_type=bearer")};
+      window.studiosoDesktop = real;
+    }, seen, "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Safari/537.36"));
+    await page.evaluate(t => { window.__jwt = t; }, jwt());
+    await page.click("dialog[open] [data-oauth=google]"); await page.waitForTimeout(1200);
+    ok(await page.evaluate(() => !Object.keys(localStorage).some(k => /studioso-auth/.test(k) && /access_token/.test(localStorage.getItem(k)))), "desktop: the same for the one-time page on this computer");
     await ctx.close();
 
     // the app, cancelled: nothing happens, no message

@@ -67,3 +67,7 @@ entrypoint = "../supabase-functions/lms-find/index.ts"
 [functions.apple-external]       # EU reporting to Apple: checks the sign-in itself; the report job uses its own secret
 verify_jwt = false
 entrypoint = "../supabase-functions/apple-external/index.ts"
+
+[functions.ms-signin]            # Sign in with Microsoft: the browser comes here before anyone is signed in; state is sealed and checked
+verify_jwt = false
+entrypoint = "../supabase-functions/ms-signin/index.ts"

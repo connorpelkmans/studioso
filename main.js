@@ -1333,7 +1333,7 @@ function appCsp() {
 const WIDGET_CSP = "default-src 'none'; script-src 'self'; style-src 'self' app://studioso; font-src app://studioso; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'; frame-ancestors 'none'";
 function lockSession(ses) {
   ses.setPermissionRequestHandler((wc, permission, cb, details) => cb(ALLOWED_PERMISSIONS.has(permission) && audioOnly(permission, details) && isAppUrl((details && details.requestingUrl) || (wc && wc.getURL()))));
-  ses.setPermissionCheckHandler((wc, permission, origin, details) => ALLOWED_PERMISSIONS.has(permission) && audioOnly(permission, details) && isAppUrl((details && (details.requestingUrl || details.embeddingOrigin)) || origin));
+  ses.setPermissionCheckHandler((wc, permission, origin, details) => ALLOWED_PERMISSIONS.has(permission) && audioOnly(permission, details) && isAppUrl((details && details.requestingUrl) || origin));
   ses.setDevicePermissionHandler(() => false);
   try { ses.setDisplayMediaRequestHandler((req, cb) => cb({})); } catch (e) {}
   ses.webRequest.onBeforeRequest({ urls: ["http://*/*", "ws://*/*", "ftp://*/*"] }, (d, cb) => cb({ cancel: true }));

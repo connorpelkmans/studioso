@@ -65,7 +65,7 @@ const CMAP = (() => {
     if (auto) (src.files || []).forEach(f => (f.att || []).forEach(([k, id]) => { if (k === "note") { link("file:" + f.id, "note:" + id, "att"); link("file:" + f.id, "board:" + id, "att"); } else if (k === "file" || k === "lecture") link("file:" + f.id, "file:" + id, "att"); }));
     if (auto && src.mode !== "exam") Object.keys(src.classes || {}).forEach(k => link("root", "class:" + k, "class"));
     // the student's own ideas and connections
-    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: String(i.emb.u || "").slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
+    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: (/^https:\/\//i.test(String(i.emb.u || "")) ? String(i.emb.u) : String(i.emb.e)).slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
     // (an idea linked to a PDF page or lecture moment plays or opens it from its own box: no line to the file, so the file isn't pulled onto the map)
     cut.forEach(k => E.delete(k));
     (user.links || []).forEach(l => { if (N.has(l.a) && N.has(l.b)) { const k = ek(l.a, l.b), old = E.get(k); E.set(k, {a: l.a, b: l.b, why: old ? old.why : "user", label: String(l.label || "").slice(0, 60), key: k, user: true, cv: Array.isArray(l.cv) && l.cv.length === 2 && l.cv.every(v => Number.isFinite(Number(v))) ? [Math.max(-1, Math.min(1, Number(l.cv[0]))), Math.max(-3, Math.min(3, Number(l.cv[1])))] : null, w: [1, 2, 3, 4].includes(Number(l.w)) ? Number(l.w) : l.line === "thick" ? 3 : 0, col: /^#[0-9a-f]{6}$/i.test(String(l.col || "")) ? String(l.col) : "", line: LINES.includes(l.line) && l.line !== "thick" ? l.line : "solid", arrow: ARROWS.includes(l.arrow) ? l.arrow : "none"}); } });
@@ -2156,12 +2156,13 @@ function listHtml(){
   const cards = list.map(x => {
     const c = courseOf(x.cid), pk = mapPeek(x), n = pk, head = sort === "course" && cl(x) !== lastCourse ? (lastCourse = cl(x), `<h3 class="fsec cm-grp">${esc(cl(x))}</h3>`) : "";
     const open = `data-act="cm-open" data-kind="${x.exam ? "exam" : "course"}" data-id="${esc(x.exam ? x.id : x.cid)}" data-map="${esc(x.exam ? "" : x.id)}"`;
-    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"} · ${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).join(" · ");
+    // each part keeps its words together, so a narrow card breaks between parts, not "from the Prep" over a lone "Plan"
+    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"}` : "", n ? `${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).map(t => `<span class="cm-mpart">${esc(t)}</span>`).join(" · ");
     const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 17}" height="${w || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     return `${head}<article class="cm-mapcard" data-rv="${esc(rvKey(x))}" style="--c:${esc(colorOf(x.cid))}">
       <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
       <div class="cm-cfoot cm-cfoot-bar">
-      <div class="cm-crow"><span class="mini cm-csub">${esc(meta)}</span>
+      <div class="cm-crow"><span class="mini cm-csub">${meta}</span>
       <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
     </article>`;
   }).join("");
@@ -2758,6 +2759,8 @@ path.cm-line,path.cm-hit{fill:none}
 .rv-tabs .rv-short{display:none}
 @media (max-width:480px){.rv-tabs .rv-long{display:none}.rv-tabs .rv-short{display:inline}}
 @media (max-width:860px){.cm-chiptog .cm-ml{display:none}.cm-chiptog .cm-ms{display:inline}}
+/* tablet width: the tools squeezed the map's name to "Final Ex…" and broke Map Style over two lines; they get their own row under the name */
+@media (min-width:641px) and (max-width:860px){.cm-top{flex-wrap:wrap;row-gap:8px}.cm-tt{flex:1 1 0;max-width:none}.cm-tools{order:3;flex:1 1 100%;padding:0}.cm-tools .cm-mb{white-space:nowrap}}
 @media (max-width:640px){dialog:has(.cm-sheet){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
   .cm-top{flex-wrap:wrap;padding:6px 8px 6px 10px;gap:6px 8px;padding-top:max(6px,env(safe-area-inset-top))}
   .cm-hic{width:30px;height:30px;border-radius:10px}

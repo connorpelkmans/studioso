@@ -425,7 +425,8 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .gk-kind-feats{margin:0;padding-left:18px;display:grid;gap:3px;font-size:.88rem;color:var(--muted)}
 /* Task board */
 .pt-view{display:inline-flex;gap:4px}
-.kb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+/* Columns share one height (the tallest), so their edges line up and a short column is still a full-height place to drop a card */
+.kb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
 /* Phones: the columns sit side by side and scroll sideways with snapping, like the main Task Board */
 @media (max-width:760px){
   .kb{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:0 0 8px;scrollbar-width:none}
@@ -578,3 +579,8 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 /* beside Friends, the row's own gap spaces it, like every other row of header buttons */
 .grp-prof-btn{display:inline-flex;align-items:center;gap:6px}
 .view-head > h2 + .grp-prof-btn,.pg-right > .grp-prof-btn:first-child{margin-inline-start:auto}
+/* A section title and its count wrap as one line of text beside the header's button (a narrow card used to push the button onto a line of its own) */
+.grp-sec .fsec:has(> .fsec-t){flex-wrap:nowrap}
+.grp-sec .fsec-t{flex:0 1 auto;min-width:0;line-height:1.3}
+.grp-sec .fsec-t .n{white-space:nowrap}
+.grp-sec .fsec:has(> .fsec-t) > :is(.btn,.link-btn,label){flex:none;white-space:nowrap}

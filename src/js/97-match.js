@@ -74,7 +74,7 @@
   function draw(){
     openSheet(`<div class="sheet mt-sheet${still() ? " mt-still" : ""}" data-mt-play>${head("Match")}<div class="sheet-body">
       <div class="mt-bar"><span class="mt-name">${esc(R.src.name || "Deck")}</span><span class="mt-clock"><span id="mtTime" role="timer" aria-label="Time in seconds">0.0</span><span class="mt-pen" id="mtPen" aria-hidden="true">+1s</span></span></div>
-      <p class="mini mt-help">Tap a term, then its definition. The clock starts on your first tap, and a wrong pair adds 1 second.</p>
+      <p class="mini mt-help">${(t => `${t} a term, then its definition. The clock starts on your first ${t.toLowerCase()}, and a wrong pair adds 1 second.`)(matchMedia("(pointer:coarse)").matches ? "Tap" : "Click")}</p>
       <div class="mt-grid" role="group" aria-label="Terms and definitions to match">${R.tiles.map(tileHtml).join("")}</div>
       <p class="sr" id="mtSay" aria-live="polite"></p></div>
       <div class="sheet-foot"><span class="mini" id="mtLeft">${pl(R.left, "pair")} to go</span><span class="spacer"></span><button type="button" class="btn" data-act="close">Quit</button><button type="button" class="btn" data-act="mt-again" title="Shuffle the cards and start the clock again">Restart</button></div></div>`);

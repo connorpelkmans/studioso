@@ -135,7 +135,7 @@ export default {
         // Cloudflare Turnstile: is this token from a real person on Studyboard's page (human.html on studyboardapp.com)?
         human: env.TURNSTILE_SECRET ? async (token, ip) => {
           const f = new FormData(); f.append("secret", env.TURNSTILE_SECRET); f.append("response", String(token).slice(0, 2048)); if (ip) f.append("remoteip", ip);
-          try { const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f }); const j = await r.json(); return !!j.success && (!j.hostname || /(^|\.)studyboardapp\.com$/.test(j.hostname) || j.hostname === "localhost"); } catch (e) { return false; }
+          try { const r = await fetch("https://challenges.cloudflare.com/turnstile/v0/siteverify", { method: "POST", body: f }); const j = await r.json(); return !!j.success && (!j.action || j.action === "free-ai") && (!j.hostname || /(^|\.)studyboardapp\.com$/.test(j.hostname) || j.hostname === "localhost"); } catch (e) { return false; }
         } : null,
         defer: p => ctx.waitUntil(p.catch(() => {}))
       }));
