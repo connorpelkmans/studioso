@@ -267,10 +267,10 @@ function body(D){
     ? `Your goal of ${lt(w.goal, w.goalLetter)} is out of reach now: the most you can still finish with is ${lt(w.maxFinal, w.maxLetter)}. Every mark from here still counts, so aim high on what's left.`
     : T.lift > 0.5 ? `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come: about <b>${Math.round(T.lift)} points</b> above your usual marks on each.`
     : `To finish with ${lt(w.goal, w.goalLetter)}, you need <b>${m.fmtN(w.need)}</b> on the <b>${m.fmtW(w.rem)}</b> of ${nm} still to come. Your usual marks get you there: keep them up.`;
-  parts.push(`<div class="fx-deal"><div class="fx-chips"><span><small>Now</small>${lt(w.cur, w.letter)}</span><span class="fx-arrow" aria-hidden="true">→</span><span><small>Goal</small>${lt(w.goal, w.goalLetter)}</span><span><small>Still to come</small><b>${m.fmtW(w.rem)}</b></span></div><p>${deal}</p></div>`);
+  parts.push(`<div class="fx-deal"><div class="fx-chips"><span><small>Now</small>${lt(w.cur, w.letter)}</span><span class="fx-arrow" aria-hidden="true">→</span><span><small>Goal</small>${lt(w.goal, w.goalLetter)}</span><span><small>Still to Come</small><b>${m.fmtW(w.rem)}</b></span></div><p>${deal}</p></div>`);
   // 2. targets, each with its plan
   if (T.items.length) {
-    const kindPl = t => m.typePl(t || "Other").toLowerCase();
+    const kindPl = t => m.typePl(t || "Other").toLowerCase() + (/^(Other|Study)$/.test(t || "Other") ? " work" : "");   // "on other work", as on the Grades page (not "on other")
     const rows = T.items.map(x => {
       const mine = ss.filter(s => s.id === x.id), sh = D.short.find(s => s.id === x.id), pk = D.items.find(i => i.id === x.id), up = x.target - x.expect;
       const hab = !isTest(x.type) && D.hab ? `<p class="fx-tg-why">Start early: your work started 3 or more days before it was due averaged ${P(D.hab.early)}, against ${P(D.hab.late)} for work started the day before.</p>` : "";
@@ -378,7 +378,9 @@ css.textContent = `
 .fx-deal{display:grid;gap:8px;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
 .fx-deal p{margin:0}
 .fx-chips{display:flex;flex-wrap:wrap;align-items:flex-end;gap:6px 14px}
-.fx-chips>span{display:grid}
+/* each figure's letter, "(B-)", sits beside it rather than on a line of its own, so the three figures and their labels line up */
+.fx-chips>span{display:grid;grid-template-columns:auto auto;justify-content:start;align-items:baseline;column-gap:4px}
+.fx-chips>span>small{grid-column:1/-1}
 .fx-chips small{font-size:.72rem;color:var(--muted);font-weight:600}
 .fx-chips b{font-size:1.15rem}
 .fx-arrow{align-self:center;color:var(--muted)}

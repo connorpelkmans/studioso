@@ -143,7 +143,7 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       await page.click("#mkStart"); await page.waitForSelector("form.mock-paper");
       await page.locator("#mkQ0 .mock-opt").filter({hasText: "Right idea"}).click();
       await page.clock.runFor(10 * 60000 + 2000); await page.waitForSelector(".mock-done");
-      ok(/10%/.test(await txt(page, ".mock-score")) && /The time ran out of 10 minutes/.test(await txt(page, ".mock-score")), "when the time is up it hands itself in and is marked");
+      ok(/10%/.test(await txt(page, ".mock-score")) && /Handed in when the 10 minutes ran out/.test(await txt(page, ".mock-score")), "when the time is up it hands itself in and is marked");
       ok(/Retry the 9 Missed/.test(await txt(page, "#mkRetry")), "Retry the Missed is offered");
       ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
       await ctx.close();

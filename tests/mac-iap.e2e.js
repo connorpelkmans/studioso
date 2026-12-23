@@ -27,6 +27,7 @@ const jwt = () => b64({alg: "HS256", typ: "JWT"}) + "." + b64({sub: USER.id, aud
     await ctx.route(/supabase\.co/, async r => {
       const u = new URL(r.request().url());
       if (u.pathname === "/auth/v1/user") return r.fulfill({status: 200, contentType: "application/json", body: JSON.stringify(USER)});
+      if (u.pathname === "/auth/v1/token") return r.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({access_token: jwt(), refresh_token: "rt", expires_in: 3600, token_type: "bearer", user: USER})});   // the one-time code swapped for a session
       if (u.pathname.startsWith("/rest/") || u.pathname.startsWith("/functions/")) return r.fulfill({status: 200, contentType: "application/json", body: "[]"});
       return r.abort();
     });
@@ -41,7 +42,7 @@ const jwt = () => b64({alg: "HS256", typ: "JWT"}) + "." + b64({sub: USER.id, aud
       try { localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); } catch (e) {}
       window.__iap = [];
       const real = {version: "1.0", store: "mas", mas: true, platform: "darwin",
-        oauthPort: () => Promise.resolve(43821), oauthOpen: () => Promise.resolve("http://127.0.0.1:43821/auth#access_token=" + token + "&refresh_token=rt&expires_in=3600&token_type=bearer"),
+        oauthPort: () => Promise.resolve(43821), oauthOpen: () => Promise.resolve("http://127.0.0.1:43821/auth?code=one-time-code-mac"),
         iap: {products: ids => { window.__iap.push(["products", ids]); return Promise.resolve(sold ? ids.map(id => ({id, title: "Pro", price: "$3.99"})) : []); },
           buy: (id, user) => { window.__iap.push(["buy", id, user]); return Promise.resolve({status: "success"}); },
           restore: () => { window.__iap.push(["restore"]); return Promise.resolve(true); },

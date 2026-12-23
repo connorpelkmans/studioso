@@ -1,0 +1,47 @@
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* The exam link was a 17px-tall tap target on phones: an invisible pad makes it 44px tall without moving the text (the line's clip box gets room below for it) */
+@media (pointer:coarse){#view .rv-hero .rv-t p:has(.rv-exam){padding-bottom:14px;margin-bottom:-14px}.rv-t .rv-exam{position:relative}.rv-t .rv-exam::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:44px;translate:0 -50%}}
+
+
+/* Deck, quiz and map card covers: the keyboard focus ring was a square box whose top corners were cut off by the card's rounded corners.
+   The cover takes the card's inner radius while focused, so the ring follows the corners */
+.rv-card > .rv-peek:focus-visible{border-radius:17px 17px 0 0}
+
+/* Prep Plan footer on a computer: buttons keep their own width (00-base.css), but the primary's phone rule (flex-grow 1.4) is more
+   specific, so in the Map view Re-Plan stretched across the whole footer. It now matches the List view */
+@media (min-width:601px){.sheet-foot.pp-foot .btn.primary{flex-grow:0}}
+
+/* Rehearse stage on a phone: with the Use Your Phone as the Remote button in the bar too, the End button still ran 10px past
+   the screen's right edge. Narrow phones get tighter gaps, a recording dot without its pill padding and a slimmer End */
+@media (max-width:440px){
+  .pr-top{gap:6px}
+  .pr-top .pr-rec{padding:4px}
+  .pr-top .pr-pace{padding-inline:8px}
+  .pr-top .pr-end{padding:0 10px}
+}
+
+/* Rating buttons: in light mode the Hard (amber, 3.9:1) and Easy (green, 3.2:1) words were below text contrast. Their own
+   colours, mixed a little toward the ink, now read at 5.2:1 and 4.7:1; in dark mode the same mix makes them a touch lighter */
+.rate-btn.hard b{color:color-mix(in srgb,var(--warn) 80%,var(--ink))}
+.rate-btn.easy b{color:color-mix(in srgb,var(--leaf) 75%,var(--ink))}
+
+/* Review page header buttons: on Flashcards they were 37px tall (matched to the round archive and trash buttons), on Quizzes,
+   Concept Maps and Presentations 35px, so the row changed height between tabs and Concept Maps' Share With a Group sat 2px
+   shorter than the trash button beside it. Every Review tab now uses the Flashcards size */
+body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-height:0;display:inline-flex;align-items:center;align-self:center}
+
+/* Practice Quiz, Decks: a long deck name wrapped beside a checkbox centred on all its lines, with "14 cards" pushed into its own
+   column; the box now sits on the first line and the count follows the name */
+.qz-dk{align-items:flex-start}
+.qz-dk > input{flex:none;margin-top:1px}
+
+/* Study and quiz sessions on a phone: a long deck or quiz name filled four or five lines at heading size and pushed the card and
+   its answers down past the fold; it stops at three lines (the whole name is still read out) */
+@media (max-width:600px){
+  #view .sess-head .sess-t > h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+}
+
+/* Learn's first screen: the deck name was cut to one line ("French Vocab (just for f…") beside "4 cards · about 1 min" on a phone;
+   there it wraps so the student sees which deck they're starting (the rounds keep the one-line bar) */
+.lr-sheet[data-lrn="intro"] .lr-name>span:first-child{white-space:normal;overflow-wrap:anywhere}

@@ -588,7 +588,7 @@ html.env-morph .nb-scroll{overflow-x:hidden}
 @keyframes nbFoundBox{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:none}}
 @keyframes nbFoundIn{from{box-shadow:0 8px 16px rgba(40,25,5,.28),0 1px 2px rgba(0,0,0,.2)}to{box-shadow:0 14px 30px rgba(40,25,5,.36),0 1px 2px rgba(0,0,0,.2)}}
 @media (prefers-reduced-motion:reduce){.note.nb-found,.note.nb-found::after{animation:none}}
-.note.dragging{cursor:grabbing;box-shadow:0 18px 32px rgba(40,25,5,.38);transform:rotate(calc(var(--rot) + 3deg)) scale(1.04);pointer-events:none;transition:none;opacity:.95}
+.note.dragging{cursor:grabbing;box-shadow:0 18px 32px rgba(40,25,5,.38);transform:rotate(calc(var(--rot) + 3deg)) scale(1.04);pointer-events:none;transition:none}
 .note.dragging.over-target{opacity:.55;transform:scale(.8)}
 .note.dim{opacity:.35}
 .note.editing{cursor:default;touch-action:auto;user-select:text;-webkit-user-select:text;box-shadow:0 18px 40px rgba(40,25,5,.4)}
@@ -876,7 +876,7 @@ nav.tabs .in{grid-template-columns:none!important;grid-auto-flow:column;grid-aut
 nav.tabs .in button{color:var(--spine-ink);font:500 .66rem/1.1 var(--display)!important;padding:7px 1px 6px;border-radius:14px;gap:3px;width:100%}
 nav.tabs .in button svg{width:22px;height:22px;flex:none}
 nav.tabs .in button[aria-current="page"]{color:#fff;background:var(--spine-hi);font-weight:700}
-nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
+nav.tabs .in button[aria-current="page"] svg{color:var(--nav-hi,var(--accent-2))}
 .nav-brand,.nav-pomo{display:none}
 /* a light sidebar (City of Gold) shows the navy wordmark instead of the white one */
 .nav-brand img.nb-dk{display:none!important}
@@ -912,7 +912,7 @@ nav.tabs .in button[aria-current="page"] svg{color:var(--accent-2)}
   nav.tabs .in{display:flex!important;flex-direction:column;gap:3px;max-width:none}
   nav.tabs .in button{flex-direction:row;justify-content:flex-start;gap:12px;padding:11px 12px;font:500 .98rem var(--display)!important;border-radius:12px;text-align:start}
   nav.tabs .in button:hover{background:rgba(255,255,255,.05);color:#fff}
-  nav.tabs .in button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--accent-2)}
+  nav.tabs .in button[aria-current="page"]{box-shadow:inset 3px 0 0 var(--nav-hi,var(--accent-2))}
   .nav-pomo{display:flex;align-items:center;gap:8px;margin-top:auto;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:10px 10px 10px 12px}
   nav.tabs .nav-pomo button{font:inherit;border-radius:0;gap:0}
   nav.tabs .nav-pomo .np-open{flex:1;min-width:0;border:0;background:none;color:#fff;text-align:start;display:grid;gap:1px;padding:0}
@@ -1276,7 +1276,7 @@ dialog.alarm{width:min(420px,calc(100% - 32px));margin:auto;border-radius:22px}
   nav.tabs .in button{flex-direction:column;justify-content:center;align-items:center;gap:5px;padding:10px 4px 9px;font:500 .74rem/1.1 var(--display)!important;text-align:center;border-radius:12px}
   nav.tabs .in button svg{width:23px;height:23px}
   nav.tabs .in button[aria-current="page"]{box-shadow:none}
-  nav.tabs .in button[aria-current="page"]::before{content:"";position:absolute;inset-inline-start:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--accent-2)}
+  nav.tabs .in button[aria-current="page"]::before{content:"";position:absolute;inset-inline-start:-10px;top:12px;bottom:12px;width:3px;border-radius:0 3px 3px 0;background:var(--nav-hi,var(--accent-2))}
   nav.tabs .in button{position:relative}
   nav.tabs .in .nav-focus{display:flex;margin-top:6px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12);color:#fff}
   nav.tabs .in .nav-focus svg{color:var(--tomato)}
@@ -3460,6 +3460,19 @@ html.tips-off .tip-everyday{display:none!important}
 /* ===== module: 20-scenes.css ===== */
 /* Full-scene themes */
 #sceneArt{position:fixed;z-index:-1;pointer-events:none;overflow:hidden;contain:strict}
+/* Scene themes where the system's scroll bar takes room (Windows, Linux: html.sb-classic, 20-scenes.js): the native bar is hidden, so
+   no gutter is kept for it (it showed as a flat strip down the scene's side) and the page is the same width on every tab, scrolling
+   or not, so nothing moves when you switch. A thin bar drawn over the scene (#scBar) shows where you are and can be dragged. */
+html.sc-on.sb-classic{scrollbar-width:none}
+html.sc-on.sb-classic::-webkit-scrollbar{display:none}
+#scBar{position:fixed;top:calc(var(--tb,0px) + 3px);bottom:3px;right:1px;width:14px;z-index:390;display:none;touch-action:none}
+html.sc-on.sb-classic #scBar.can{display:block}
+#scBar::before{content:"";position:absolute;inset:0 2px;border-radius:7px;background:color-mix(in srgb,var(--paper) 55%,transparent);opacity:0;transition:opacity .2s}
+#scBar i{position:absolute;right:3px;width:6px;border-radius:6px;background:color-mix(in srgb,var(--ink) 46%,transparent);box-shadow:0 0 0 1px color-mix(in srgb,var(--paper) 55%,transparent);opacity:0;transition:opacity .35s,width .15s,right .15s}
+#scBar.show i,#scBar:hover i,#scBar.drag i{opacity:1}
+#scBar:hover::before,#scBar.drag::before{opacity:1}
+#scBar:hover i,#scBar.drag i{width:9px;right:2.5px;background:color-mix(in srgb,var(--ink) 62%,transparent)}
+@media (prefers-reduced-motion:reduce){#scBar::before,#scBar i{transition:none}}
 #sceneArt .sc-l,#sceneArt .sc-cv,#sceneArt .sc-band{position:absolute;overflow:visible}
 #sceneArt .sc-band{left:0;width:100%}
 #sceneArt .sc-cv{left:0;top:0}
@@ -3756,6 +3769,8 @@ dialog:has(.sheet.ob){width:min(640px,calc(100% - 24px))}
 .ob-week li{display:flex;gap:8px;align-items:baseline;border-left:3px solid var(--c);padding-left:9px;font-size:.92rem}
 .ob-week li span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ob-week li em{font-style:normal;color:var(--muted);font-size:.84rem;flex:none}
+/* each title's course code, so three rows of "Final Exam" can be told apart (as in the Calendar's list) */
+.ob-week .ob-code{font:700 .72rem var(--display);color:var(--muted);letter-spacing:.02em;margin-inline-start:4px}
 .ob-tourlink{font-weight:700;min-height:44px;padding:0 10px}
 .ob-crow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .ob-crow .btn{margin-left:auto;min-height:44px}
@@ -3819,6 +3834,8 @@ a.ob-big{text-decoration:none!important;display:inline-flex;align-items:center;j
 .ob-gift-ic{font-size:2rem;line-height:1}
 .ob-hero.pro .ob-gift-ic{font-size:2.2rem}
 .ob-pro li > span:last-child .mini{color:var(--muted)}
+/* a two-line item keeps its check beside its first line, not halfway between the lines */
+.ob-sum.ob-pro li{align-items:flex-start}.ob-sum.ob-pro li .ob-ck{margin-top:-1px}
 .ob-h .ob-pro-tag{display:inline-block;vertical-align:middle;position:relative;top:0;margin-left:.3em;font-size:.45em;padding:.27em .7em}
 .ob-next{display:grid;gap:6px;padding:14px 16px;border-radius:16px;border:1px solid color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .ob-next b{font-family:var(--display)}
@@ -3861,6 +3878,9 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
   .ob[data-step="done"] .ob-foot .spacer{display:none}
   dialog#dlg .sheet.ob[data-step="done"] .ob-foot > .btn{flex:0 0 auto}
   .ob-foot .btn{white-space:nowrap}
+  /* Step 1 keeps an invisible Back button as a placeholder, so on a phone (where the buttons share the row) Get Started sat off
+     to the right beside an empty gap; there it's taken out, and Get Started takes the full width */
+  .ob-foot > .ob-back[hidden]{display:none!important}
 }
 
 
@@ -3943,6 +3963,9 @@ canvas.ob-fx{position:fixed;inset:0;z-index:5}
 @media (max-width:420px){.rm-row input.rm-time{min-width:108px}}
 .rm-list .rm-chev{flex:none;margin-left:auto;color:var(--muted)}
 .rm-sub{display:grid;gap:2px;padding-left:26px}
+/* on a phone "Keep reminding me until it's done:" fills its line, and its two choices wrap under it: they start under the words, as
+   options of that checkbox, not further left than the box itself */
+@media (max-width:520px){.rm-row:has([data-rm="nag"]) > select[data-rm="nagEvery"]{margin-inline-start:33px}}
 .rm-sub[hidden]{display:none}
 .rm-ok{margin:0;padding:10px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,transparent);font-size:.9rem}
 .rm-btns .rm-ok,span.rm-ok{display:inline-block;padding:6px 10px}
@@ -4453,7 +4476,8 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .gk-kind-feats{margin:0;padding-left:18px;display:grid;gap:3px;font-size:.88rem;color:var(--muted)}
 /* Task board */
 .pt-view{display:inline-flex;gap:4px}
-.kb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:start}
+/* Columns share one height (the tallest), so their edges line up and a short column is still a full-height place to drop a card */
+.kb{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
 /* Phones: the columns sit side by side and scroll sideways with snapping, like the main Task Board */
 @media (max-width:760px){
   .kb{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;gap:12px;padding:0 0 8px;scrollbar-width:none}
@@ -4606,6 +4630,11 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 /* beside Friends, the row's own gap spaces it, like every other row of header buttons */
 .grp-prof-btn{display:inline-flex;align-items:center;gap:6px}
 .view-head > h2 + .grp-prof-btn,.pg-right > .grp-prof-btn:first-child{margin-inline-start:auto}
+/* A section title and its count wrap as one line of text beside the header's button (a narrow card used to push the button onto a line of its own) */
+.grp-sec .fsec:has(> .fsec-t){flex-wrap:nowrap}
+.grp-sec .fsec-t{flex:0 1 auto;min-width:0;line-height:1.3}
+.grp-sec .fsec-t .n{white-space:nowrap}
+.grp-sec .fsec:has(> .fsec-t) > :is(.btn,.link-btn,label){flex:none;white-space:nowrap}
 /* ===== module: 81-friends.css ===== */
 /* Friends (81-friends.js) */
 .frd-head-btn{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;position:relative}
@@ -5007,7 +5036,8 @@ h2.sec .pill{align-self:center}
 .gr-drop-row label{min-width:0}
 .gr-drop-row input,.gr-drop-row select{width:100%;min-width:0}
 @media (max-width:420px){.gr-drop-row{grid-template-columns:auto 4rem auto}.gr-drop-row label:has(select){grid-column:1 / 3;grid-row:2}}
-.gr-bonus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+/* the two boxes share a bottom edge and keep their own height, even when one label's hint takes two lines */
+.gr-bonus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:end}
 .gr-dropped{margin-left:6px;background:var(--soft);color:var(--muted);text-decoration:none}
 @media (max-width:600px){.gr-bonus{grid-template-columns:1fr}.gp-tc-head{display:none}.gp-tc-row{grid-template-columns:minmax(0,1fr) 4rem 4.5rem;row-gap:4px}.gp-tc-row .mi-check{grid-column:1 / -1}}
 /* Where Your Grade Comes From, class comparison, graded work coming up */
@@ -5143,8 +5173,9 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .est-pick{min-width:42px;padding:5px 8px;border-radius:999px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:600 .82rem var(--display,inherit);cursor:pointer}
 .est-pick:hover{border-color:var(--accent)}
 .est-pick[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:#fff}
+/* the own-time box: its placeholder used to be "h" beside the "h" after it, so it read "h h"; it says "Other" now, with room for it */
 .est-own{display:inline-flex;align-items:center;gap:3px;font-size:.82rem;color:var(--muted)}
-.est-own input{width:58px;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit}
+.est-own input{width:68px;padding:5px 6px;border-radius:8px;border:1px solid var(--line);background:var(--paper);color:var(--ink);font:inherit}
 .est-sug{border:1px dashed color-mix(in srgb,var(--accent) 55%,var(--line));background:transparent;color:var(--accent);border-radius:999px;padding:5px 10px;font:600 .8rem var(--display,inherit);cursor:pointer;white-space:nowrap;display:inline-flex;align-items:center;gap:4px}
 .est-sug.used{background:color-mix(in srgb,var(--accent) 12%,transparent);border-style:solid}
 .est-sug .ai-ic{width:13px;height:13px}
@@ -5305,6 +5336,8 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .bs-hs{border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--surface)}
 .bs-hs>summary{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap;padding:12px 2px;cursor:pointer;list-style:none;min-height:44px;box-sizing:border-box}
 .bs-hs>summary::-webkit-details-marker{display:none}
+/* its name and line are set like the Canvas, Brightspace... cards above it (the line was bold and the name heavier and smaller) */
+.bs-hs>summary>b{font-size:16px;font-weight:700}.bs-hs>summary>.mini{font-weight:400}
 .bs-hs>summary::after{content:"";margin-left:auto;align-self:center;width:8px;height:8px;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);transition:transform var(--mo-2) var(--mo-ease);opacity:.6}
 .bs-hs[open]>summary::after{transform:rotate(225deg)}
 .bs-hs>.bs-plist{padding:0 0 12px}
@@ -5956,10 +5989,13 @@ html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-i
 .cp-front.cp-still .cp-breathe>.cp-svg>.cp-rig,.cp-front.cp-still .cp-shadow{animation:none!important}
 .cp-front.cp-paused *{animation-play-state:paused!important}
 html.cp-hover{cursor:pointer}
-/* Drag and drop: lifted while carried (swaying with the way it's carried), then it plops down where it's let go */
-.cp-front .cp.cp-drag{translate:0 -14px;scale:1.06;rotate:var(--cp-tilt,0deg);transition:translate var(--mo-2) ease-out,scale var(--mo-2) ease-out,rotate var(--mo-1) linear;z-index:2}
-.cp-front .cp.cp-drag .cp-shadow{translate:0 10px;scale:.7;opacity:.55;transition:translate var(--mo-2) var(--mo-ease),scale var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
-.cp-front .cp.cp-drag .cp-breathe>.cp-svg>.cp-rig{animation-play-state:paused}
+/* Drag and drop: lifted while carried (swaying with the way it's carried), then it plops down where it's let go.
+   The box only slides (translate, set each frame in dragTo: no new layout), and the lean and the slightly bigger size are drawn inside
+   the SVG, like the breathing below: on the box they turned and enlarged a picture of it already taken, so it went blurry and jagged */
+.cp-front .cp.cp-drag{transition:opacity var(--mo-3) ease;will-change:transform;z-index:2}
+.cp-front .cp.cp-drag .cp-move{translate:0 -14px;transition:translate var(--mo-2) ease-out}
+.cp-front .cp.cp-drag .cp-shadow{translate:0 -2px;scale:.74;opacity:.55;transition:translate var(--mo-2) var(--mo-ease),scale var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
+.cp-front .cp.cp-drag .cp-breathe>.cp-svg>.cp-rig{animation-play-state:paused;transform-origin:50% 50%;scale:1.06;transition:scale var(--mo-2) ease-out}
 .cp-front .cp.cp-plop{transition:opacity var(--mo-3) ease}
 html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .cp-move,.cp-breathe{position:absolute;inset:0;display:block;transform-origin:50% 93%}
@@ -7286,6 +7322,8 @@ body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
   /* the call controls in an even grid (Leave sits in the last cell instead of alone on its own row) */
   .vcall-ctrls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
   .vcall-ctrls .vcall-btn{min-width:0;padding:6px 4px;text-align:center}
+  /* a two-word-plus label (Notes So Far) breaks evenly, "Notes / So Far", not "Notes So / Far" with one word left on the second line */
+  .vcall-ctrls .vcall-btn > span{text-wrap:balance;line-height:1.2}
   .vcall-ctrls .vcall-btn.vcall-leave{margin-left:0}
   .vcall-bar{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)))}
   body:has(#callBar) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
@@ -7570,6 +7608,8 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .sem-st.skip .sem-n{border-style:dashed}
 .sem-l{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media (max-width:520px){.sem-st:not(.cur) .sem-l{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}}
+/* (on a phone only the current step's name shows, and its narrow column cut it to "Your wo…"; it may spill past the column) */
+@media (max-width:520px){.sem-st.cur .sem-l{max-width:none;overflow:visible}}
 .sem-body{align-content:start}
 .sem-h{margin:0;font:700 1.15rem var(--display)}
 .sem-h:focus{outline:none}
@@ -7607,7 +7647,8 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .sem-flag{font-size:.82rem;color:var(--late);font-weight:600}
 .sem-r1{display:flex;gap:10px;align-items:center;padding:8px 12px;border:1px solid var(--line);border-left:4px solid var(--c,var(--accent));border-radius:12px;background:var(--surface)}
 .sem-r1t{flex:1;min-width:0;display:grid}
-.sem-r1t b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a title takes up to two lines before it's cut: beside a due-date pill on a phone, one line cut "Portfolio Reflection" to "Portfolio Reflec…" */
+.sem-r1t b{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
 .sem-r1 .btn{min-height:44px;flex:none}
 .sem-est{flex:none;padding:3px 10px;border-radius:999px;background:var(--soft);font:700 .82rem var(--display);white-space:nowrap}
 .sem-weeks{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
@@ -7732,7 +7773,9 @@ body:has(.acc-chip:not([hidden])){padding-bottom:calc(150px + env(safe-area-inse
 /* a passed block on the day strip, where it was planned, with what happened to it */
 .dtl-c.pb{cursor:pointer;background:color-mix(in srgb,var(--c) 8%,var(--surface));border-color:color-mix(in srgb,var(--c) 30%,var(--line))}
 .dtl-c.pb .dtl-t{color:color-mix(in srgb,var(--c) 50%,var(--ink))}
-.dtl-c.pb .pb-st{overflow:hidden;text-overflow:ellipsis}
+/* what happened wraps onto a second line: kept to one, a narrow block cut the question to "Did you get t…" */
+.dtl-c.pb .dtl-m{white-space:normal;overflow:visible}
+.dtl-c.pb .pb-st{overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2}
 .dtl-c.pb.pb-yes .pb-st::before{content:"\2713\00a0"}
 /* one still waiting for an answer is a little clearer than the rest of the past, and dashed like an open question */
 .dtl-c.past.pb.pb-ask{opacity:.8;border-style:dashed}
@@ -8124,6 +8167,8 @@ dialog:has(.sheet.mt-sheet){width:min(780px,calc(100% - 24px))}
 .mt-pen.show{animation:mtPen .9s ease-out}
 @keyframes mtPen{0%{opacity:0;transform:translateY(6px)}20%{opacity:1;transform:none}100%{opacity:0;transform:translateY(-8px)}}
 .mt-help{margin:0}
+/* "6 pairs to go" sat at the top of the footer, above the middle of Quit and Restart; it lines up with them, as in Learn */
+.mt-sheet .sheet-foot{align-items:center}
 .mt-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(104px,1fr);gap:10px;position:relative}
 .mt-tile{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--field,var(--surface));color:var(--ink);font:600 1rem/1.25 var(--body);text-align:center;cursor:pointer;overflow:hidden;touch-action:manipulation;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;transition:transform var(--mo-2) ease,border-color var(--mo-2) ease,background-color var(--mo-2) ease,box-shadow var(--mo-2) ease}
 .mt-tile.is-def{font-weight:500}
@@ -8539,7 +8584,8 @@ html.kb-open .top-add{display:none!important}
 .sfx-vol input[type=range]{width:150px;accent-color:var(--accent,#F5B700);margin:0}
 .sfx-vol input[type=range]:disabled{opacity:.45}
 .sfx-vol output{min-width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
-@media (max-width:520px){.sfx-vol-row{flex-wrap:wrap}.sfx-vol{width:100%}.sfx-vol input[type=range]{flex:1;width:auto}}
+/* (also on tablets, where Settings' side list leaves the row too narrow: the title broke into "Sound Effects / Volume" beside the slider) */
+@media (max-width:900px){.sfx-vol-row{flex-wrap:wrap}.sfx-vol{width:100%}.sfx-vol input[type=range]{flex:1;width:auto}}
 /* ===== module: 99-smooth.css ===== */
 /* Smooth reveals: only opacity and transform, 160 to 260 ms, so they feel instant and still ease */
 :root{--sm-ease:cubic-bezier(.2,.8,.2,1)}
@@ -8819,6 +8865,9 @@ body.wide .course-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 #grpDetail .grp-pane > :empty{display:none}
 #grpDetail .grp-sec{margin:0;padding:14px 16px 16px;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.06)}
 #grpDetail .grp-sec > h3.fsec{margin-top:0}
+/* The call card and its notes sit in the Chat tab: same gap, corners and shadow as the other modules */
+#grpDetail .grp-pane > .vcall-sec{margin:0;gap:16px}
+#grpDetail .grp-pane > .vcall-sec > .vcall-card{border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.06)}
 #grpDetail .grp-sec > h3.fsec > svg:first-child{box-sizing:border-box;width:30px;height:30px;padding:6px;border-radius:50%;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--c);flex:none}
 #grpDetail .grp-none{border:0;background:color-mix(in srgb,var(--c) 6%,var(--surface));border-radius:12px}
 #grpDetail .score-bar i,#grpDetail .grp-lb .bar i{background:var(--c)}
@@ -9847,6 +9896,19 @@ html #view :is(.g2-head,.c2-head) .g2-band .btn.primary::before,html dialog :is(
 .dk2 > .g2-band:has(> .row-actions){padding-bottom:36px}
 /* On a wide screen the deck's buttons sit to the right of the ring */
 @media (min-width:720px){.dk2 > .g2-band:has(> .row-actions){padding-bottom:10px}}
+/* Flashcard and quiz pages on a computer: the counts stand at the right of the header, under the buttons and level with the name, like the
+   facts card on a course's page, instead of under the name. Where the header is narrow (a small window) they stay under it */
+@media (min-width:720px){
+  .dk2 .g2-low{container:dklow / inline-size}
+  .dk2 .g2-low > .g2-txt{flex:1 1 0}
+  .dk2 .g2-low .deck-stats.ds-strip{margin-bottom:12px}
+  @container dklow (min-width:760px){
+    .dk2 .g2-low > .g2-txt{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:1fr auto auto 1fr;gap:0 28px;padding-bottom:12px}
+    .dk2 .g2-low > .g2-txt > h2{grid-area:2 / 1}
+    .dk2 .g2-low > .g2-txt > .deck-src{grid-area:3 / 1;margin-top:6px}
+    .dk2 .g2-low > .g2-txt > .deck-stats.ds-strip{grid-area:1 / 2 / -1 / 3;align-self:center;margin:0 -2px 0 0}
+  }
+}
 /* Course, Files and deck headers */
 .g2-head .g2-band,.c2-head .g2-band{min-height:58px;padding:10px 18px}
 .g2-head .g2-low,.c2-head .g2-low{margin-top:-32px}
@@ -9936,8 +9998,10 @@ body.sorting,body.sorting *{cursor:grabbing!important;user-select:none!important
 .shop-band .shop-sub{margin:3px 0 0;font-size:.84rem;opacity:.92;display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .shop-band > .icon-btn{position:absolute;right:14px;top:0;bottom:0;margin:auto 0;transform:none;background:rgba(255,255,255,.18)!important;border-color:rgba(255,255,255,.5)!important;color:var(--band-ink,#fff)!important}
 /* centred with margins, not a half-pixel transform: Safari on iPhone drew the X twice, a stale copy beside the real one */
-/* opened from Settings, the shop's way out is Back to Settings (97-ui.js adds it): it takes the X's place, and the X goes, so the two never sit on top of each other */
-.shop-band:has(> .us-ret) > .icon-btn[data-act="close"]{display:none}
+/* opened from Settings, Back to Settings (97-ui.js adds it) sits at the band's left before the title, and the X stays at the right,
+   as in every other sheet opened from Settings (it used to take the X's place on the right, with no X) */
+.sheet.shop .sheet-head.shop-band:has(> .us-ret){padding-inline-start:66px!important}
+.shop-band > .icon-btn.us-ret{right:auto;left:14px;margin-inline-start:0}
 .shop-wrap{display:grid;grid-template-columns:220px minmax(0,1fr);min-height:0;flex:1}
 .shop-wrap > .sheet-body{min-height:0;overflow:auto}
 .shop-rail{display:grid;gap:4px;align-content:start;padding:14px 12px;border-right:1px solid var(--line);background:color-mix(in srgb,var(--soft) 40%,var(--surface));overflow:auto}
@@ -12937,6 +13001,9 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .rv-quiz .rv-stamp{width:36px;height:36px;right:6px;bottom:7px;border-width:2px;font-size:.66rem}
 .rv-quiz .rv-stamp.new{font-size:.5rem}
 .rv-sheet .rv-qt>span{font:800 .98rem/1.18 var(--display);color:#1E1824;text-align:center;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+/* on a desktop-width card the board is narrow: at full size a three-word name took three lines and its last line ran under the card's
+   footer ("Nervous / System Terms / Qui"); a little smaller it fits in two, with the first question showing below */
+@media (min-width:640px){.rv-quiz .rv-sheet .rv-qt>span{font-size:.86rem}}
 .rv-qn{font-size:.56rem;font-weight:800;letter-spacing:.09em;text-transform:uppercase;color:#9A8090}
 .rv-q{font:700 .74rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .rv-opt{display:flex;align-items:center;gap:6px;min-width:0;font-size:.66rem;color:#5A4A55;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -13716,8 +13783,10 @@ body:has(#prStage) #toast.toast{z-index:1001}
 @media (hover:hover){.sbh-tile:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)}}
 .sbh-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sbh-tile.on{border:2px solid var(--accent);padding:7px}
-.sbh-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
-.sbh-meta b{max-width:100%;font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* A long name takes two lines before it's cut ("Golden Age Avia…" read as a typo); the tags under the names in a row stay level */
+.sbh-meta{display:flex;flex-direction:column;align-items:flex-start;gap:5px;min-width:0;flex:1}
+.sbh-meta b{max-width:100%;font-size:.9rem;line-height:1.25;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow-wrap:anywhere}
+.sbh-meta > :last-child:not(b){margin-top:auto}
 .sbh-tag{flex:none;display:inline-flex;align-items:center;gap:4px;padding:4px 7px;border-radius:999px;font:800 .66rem/1 var(--display);font-style:normal;letter-spacing:.02em;white-space:nowrap}
 .sbh-tag.free{color:#17734C;background:#DDF5EA}.sbh-tag.own,.sbh-tag.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 14%,var(--surface))}.sbh-tag.cost{color:#14602A;background:#DDF3E1}
 /* a price in Studyboard Bucks: a tiny green bill */
@@ -14295,7 +14364,9 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 .sd-ring-t span{color:var(--muted);font-size:.92rem}
 .sd-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;width:100%;max-width:460px}
 .sd-tile{display:flex;flex-direction:column;align-items:center;gap:3px;padding:12px 8px;border-radius:16px;border:1px solid var(--line);background:var(--surface)}
-.sd-tile b{font-family:var(--display);font-size:1.45rem;font-variant-numeric:tabular-nums}
+.sd-tile b{font-family:var(--display);font-size:1.45rem;font-variant-numeric:tabular-nums;white-space:nowrap}
+/* the goal reads "12 / 20" on one line; a phone's third-width tile broke it into "12 /" over "20" */
+.sd-tile span{text-align:center}
 .sd-tile span{font-size:.8rem;color:var(--muted)}
 .sd-tile.gold{border-color:#E9C46A;background:color-mix(in srgb,#F8E7B8 45%,var(--surface))}
 .sd-tile.gold b{color:#8A5A00}
@@ -15302,3 +15373,465 @@ html[dir="rtl"] .sbh-slot .sbh-slot-h > .pro-badge{right:auto!important;left:9px
 
 /* On a phone the check-in card's shortened title ran into its hint ("take?Planned 45m"), so add a small gap. */
 @media (max-width:719px){.acc-chip .acc-q > .mini{margin-inline-start:6px}}
+/* Second UI polish pass, planning (Board, Today's Plan, Calendar, Schedule, Exam Mode, Crunch): fixes found in the December 2026 review */
+
+/* Today's Plan day strip: in a narrow block a long length ("1h 45m") pushed the Now / Next pill past the block's edge, where it
+   was cut to "NEX". The pill now drops under the length when the two don't fit side by side */
+.dtl-c.tk .dtl-m{flex-wrap:wrap;row-gap:4px;overflow:visible}
+
+/* Day strip: the "Day ends 11:00 PM" link on the last free block was kept on one line, so in a narrow free block it was cut to
+   "Day ends 1". It wraps under the times now, as "Day ends" and then the time (01-board.js keeps "Day ends" together) */
+.dtl-c.fr .dtl-eod{white-space:normal}
+
+/* Today's Plan footer on computers: Free Time, Calendar and the other tabs show the open one in the accent colour with a line under
+   it (104-polish-board.css), but Full Ranking and How This Is Ranked, in the same row, only turned a shade darker. They open the
+   same way, so they show it the same way */
+@media (min-width:601px){
+  .plan-foot .pf-toggles .pf-link{position:relative}
+  .plan-foot .pf-toggles .pf-link[aria-expanded="true"]{color:var(--accent)}
+  .plan-foot .pf-toggles .pf-link[aria-expanded="true"]::after{content:"";position:absolute;left:0;right:0;bottom:0;height:2px;border-radius:2px;background:currentColor}
+}
+
+/* Today's Plan > Calendar: three rows all read "Final Exam", told apart only by a coloured edge. Each now names its course after
+   the title (01-board.js), as the plan rows above do */
+.plan-fixed .plan-main .pf-course{margin-left:8px;font:700 .72rem/1 var(--display);letter-spacing:.04em;color:color-mix(in srgb,var(--c,var(--muted)) 55%,var(--muted))}
+
+/* Schedule (Month) and Due Dates: the day's list under the month. Each row sized its own time column, so "All day", "9:00 AM" and
+   "11:30 AM–12:50 PM" pushed the event names to three different starting points. The rows now share one time column (a subgrid
+   of the list), which wraps a long time range rather than growing past about 9em */
+.cal-evlist{display:grid;grid-template-columns:fit-content(9em) minmax(0,1fr);gap:8px 0}
+.cal-evlist:has(> .smc-row){grid-template-columns:auto fit-content(9em) minmax(0,1fr)}
+.cal-evlist > .cal-evrow{grid-column:1 / -1;grid-template-columns:subgrid}
+/* on a phone a narrower shared time column (a long range takes two lines) leaves the event names room, so they don't wrap more than before */
+@media (max-width:600px){.cal-evlist{grid-template-columns:fit-content(5.6em) minmax(0,1fr)}.cal-evlist:has(> .smc-row){grid-template-columns:auto fit-content(5.6em) minmax(0,1fr)}}
+
+/* Crunch > a week's sheet, the day columns: a button centres what's in it, so Mon, Sat and Sun (no "due" line) sat lower than the
+   other days and the bars and day names didn't line up. On a phone "3h 30m" and "4h 15m" also broke over two lines. Columns now
+   start at the top, and a day's hours stay on one line (a little smaller on a narrow phone) */
+.cr3-day{align-content:start}
+.cr3-day > span:not(.cr3-due){white-space:nowrap}
+@media (max-width:420px){.cr3-days{gap:4px}.cr3-day{padding-inline:0}.cr3-day > span:not(.cr3-due){font-size:.68rem;letter-spacing:-.01em}}
+
+/* Do This Next on phones: "Planned 2 times and not started yet" and its buttons are meant to run the card's full width
+   (93-ledger.css), but the later phone-design rule that indents everything under the title won, so the box sat 38px in from the
+   Writing Studio line and the Focus button above and below it. It lines up with them now */
+@media (max-width:639px){#view .next-up .nu-body > .nu-stuck.nu-stuck{grid-column:1 / -1}}
+
+
+/* Task sheet: Chrome pads the inside of date and time boxes by 1px top and bottom, so Due Date, Time and Start Date stood 2px taller than the menus beside them */
+.sheet input:is([type=date],[type=time],[type=datetime-local])::-webkit-datetime-edit-fields-wrapper{padding-block:0}
+
+/* "About how long did … take?": with left:50% the box could only use the right half of the screen, so on a phone it squeezed into a
+   tall narrow column; max-content lets it take its real width (still capped by its max-width) */
+#timeAsk{width:max-content}
+
+/* Board cards: a narrow column left one word alone on a title's last line ("Discussion Post / 4"); balanced wrapping evens the lines out, as headings already do */
+.card .card-title > span:not([class]){text-wrap:balance}
+
+/* "How Did It Go?" check-in: the course code had no style here, so "Chapter 6 Quiz PSYC 1010" read as one title; it now matches the
+   small muted course code beside the Do This Next title */
+.ewr .sheet-body > p:first-child > .tag{margin-left:8px;font:700 .72rem var(--body);letter-spacing:.04em;color:var(--muted);vertical-align:1px}
+/* Second polish pass: Courses, Grades, Writing Studio, Files, classes. Loaded last so these win cascade ties. */
+
+/* ---- Archive ---- */
+/* Every status pill is one width ("Complete" was wider than "Taken"), so the task names start in one column */
+.arch-st{min-width:78px;box-sizing:border-box}
+
+/* ---- A course's Grades tab, phone ---- */
+/* Current Grade and Pass Mark alone: Current Grade gets the full width (its long sentence wrapped to eight lines in half a
+   phone), and Pass Mark is the one-line row under it, as when Projected Final shows too */
+@media (max-width:600px){
+  .gr-top:not(:has(> :nth-child(3))){grid-template-columns:1fr}
+  .gr-top:not(:has(> :nth-child(3))) .gr-pass{flex-direction:row;flex-wrap:wrap;align-items:baseline;gap:4px 10px}
+}
+
+/* ---- Upcoming Exams ---- */
+/* the date and "tomorrow" each stay whole; on a phone, where they don't fit beside Plan My Prep, they're two clean lines
+   ("Tomorrow" under the date) instead of a line that ended in "·" */
+.pp-nw{white-space:nowrap}
+@media (max-width:639px){
+  .pp-ex-main .pp-rel{display:block}
+  .pp-ex-main .pp-rel::first-letter{text-transform:uppercase}
+  .pp-ex-main .pp-sep{display:none}
+}
+
+/* ---- Files ---- */
+/* Newest / Name is the height of the PDF Tools and Cloud buttons beside it (it stood 5px taller, its top out of line) */
+@media (min-width:640px){
+  .pg-right > .segb{height:35px;box-sizing:border-box;padding:2px}
+  .pg-right > .segb button{padding:0 12px}
+}
+
+/* ---- Classes tab ---- */
+/* All / Lectures / Labs: filter chips the size of the small buttons above them (they were 46px tall, in a bigger font than
+   Lecture Capture and Add Photos). Phones keep their bigger tap size. */
+@media (min-width:640px){
+  .cls-kinds.ep-days button{min-height:32px;padding:4px 14px;font-size:.88rem;line-height:1.3}
+}
+
+/* ---- Writing Studio ---- */
+/* Upload Draft (and Import File) are labels around a file input, laid out as blocks: their words sat 3px higher than the real
+   buttons beside them (Choose From Studyboard). Centred like a button. */
+label.btn.ws-pick{display:inline-flex;align-items:center;justify-content:center}
+
+/* ---- A class's sheet ---- */
+/* Capture This Class with no main action (a past class): three plain buttons. Phones put Add Photos alone on the first row (the
+   spot kept for a main action) and computers left Upload a Recording alone in half a row; now both show Add Photos and Add
+   Slides or Notes side by side, with Upload a Recording across the row under them */
+@media (max-width:480px){
+  #dlg .cls-acts > .btn:first-child:not(.primary):nth-last-child(odd){grid-column:auto}
+}
+#dlg .cls-acts:not(:has(> .btn.primary:first-child)) > .btn:last-child:nth-child(odd):not(:first-child){grid-column:1/-1}
+/* the "Start Research →" link in the line under the tabs: its padding made the line 8px taller on every tab but Sources and
+   Quotes, so the page under it jumped when switching tabs. Same tap area, no extra height. */
+.ws-stages .ws-stg-next{margin-block:-4px}
+
+/* Edit Course on a phone: the class-time day buttons were 30x32px and huddled at the
+   left, smaller than every other control in the sheet and than the same day buttons in
+   the Add Shift or Work sheet. Spread them across the row at the 40px tap height. Cycle-day rows
+   (which can have more than 7 days) keep their wrapping layout. */
+@media (max-width:640px){
+  .meet-row .meet-days:not(.meet-cyc){display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px}
+  .meet-row .meet-days:not(.meet-cyc) button{width:auto;height:40px;font-size:.8rem}
+}
+
+/* Course page on a phone: with the band's buttons folded into one row, the band was cut to
+   12px under them and the course badge rose 4px into the Lecture Capture button. 22px keeps
+   the badge 6px clear of the buttons while it still straddles the band edge. */
+@media (max-width:719px){
+  .c2-head .g2-band:has(> .row-actions[data-ra]){padding-bottom:22px}
+}
+
+/* Print or Save as PDF on a wide screen: the preview box took the height of whatever page it
+   showed, so switching between Week Agenda, Exam Prep Plan and Last Look made the whole sheet
+   shrink and jump 4px. The preview now always fills the room it's allowed (the same cap the
+   longer printouts already reached), so the sheet holds still. */
+@media (min-width:821px){
+  .pr-sheet .pr-prev{height:calc(min(92vh,100vh - var(--tb,0px) - 24px) - 150px);box-sizing:border-box}
+}
+
+/* Course Grades tabs on a phone: four equal 79px tabs left "Breakdown" with no room inside its
+   pill (the white pill touched the B and the n) while "What If" had space to spare. Each tab now
+   starts from its own width and shares out the rest, so every pill has room around its word. */
+@media (max-width:520px){
+  .gi-tab{flex:1 1 auto}
+}
+
+/* Grades › Target GPA: the sentence, the course list and "Use These as My Course Goals" were
+   stacked with no space at all, so the button sat against the last course's box. Same 10px
+   between the parts as between the card's other blocks. */
+.gi-plan-body > * + *{margin-top:10px}
+
+/* Writing Studio on a computer: Rubric and Submit have no Style picker, so their tab row was 8px
+   shorter and the tabs hopped 4px up (and the page under them 8px) when you reached them. The row
+   keeps the Style picker's height on every tab. */
+@media (min-width:561px){
+  .ws-bar.no-style{min-height:59px;box-sizing:border-box}
+}
+/* UI polish pass 2, review: layout, spacing and contrast fixes found in the second December 2026 review */
+
+/* Prep Plan, What's on Your exam: the check rule kept a paragraph's default margins, so it sat a blank line below the
+   "From your Prep Plan" note; and on a phone the inline Add Study Guide link's 8px tap padding pushed that note's two
+   lines apart. The note and rule now sit together like the rows below them; the link keeps its tap area, drawn round it. */
+.tm .tm-rule{margin:0}
+.tm-from .link-btn{padding-block:0;position:relative}
+.tm-from .link-btn::after{content:"";position:absolute;inset:-8px -4px}
+
+/* Concept Maps card: each part of the "5 ideas · 5 links · from the Prep Plan" line keeps its words together, so a
+   narrow card breaks between parts rather than leaving "Plan" alone on the second line (99-concept-map.js) */
+.cm-csub .cm-mpart{white-space:nowrap}
+
+/* Rehearse stage on a phone: the clock, pace, "+3 credits" chip and buttons came to more than the screen's width, so
+   the End button sat past the right edge and the pause button was squeezed to 20px. The chip keeps its coin and
+   number (its title still says what they are), and the round buttons keep their size. (99-present.css) */
+@media (max-width:700px){
+  .pr-top .pr-cr .scr-live-t{display:none}
+  .pr-top .pr-pp,.pr-top .pr-end,.pr-top .pr-ib{flex:none}
+  /* the clock sits right beside the red recording dot: the spare room goes before the dot, not between the dot and the time */
+  .pr-top .pr-rec:not([hidden]){margin-inline-start:auto}
+  .pr-top .pr-rec:not([hidden]) + .pr-clock{margin-inline-start:0}
+}
+
+/* Rehearse result chip ("On target", "Too short"...): the course pill's colour dot came with the .pr-chip class but has no
+   course colour here, so it drew nothing and still pushed the word 11px right of the pill's middle (99-present.css) */
+.pr-chip:is(.c-ok,.c-warn,.c-over,.c-early)::before{display:none}
+/* Second polish pass: Groups, Calls, Notes, Companion, Focus, Calculator, Whiteboard, Search. Loaded last. */
+
+/* Group cards: each part of the line under the name ("Group Project · 3 Members · You Own It") keeps its words together, so a
+   wrapped line no longer leaves "It" alone on the last line */
+.g2-card .g2-meta{text-wrap:balance}
+.g2-mseg{white-space:nowrap}
+/* ...and the line has the card's width less 8px a side (was 14px), so "Group Project · 3 Members · You Own It" fits on one line, as a study group's does */
+.g2-card .g2-meta{margin:0 8px}
+
+/* Archived Notes: Put Back and Delete were run together with no space between them, and on a phone Delete wrapped onto a line of
+   its own. They stay together at the right of the row now */
+.ar-acts{display:inline-flex;align-items:center;gap:18px;margin-left:auto;white-space:nowrap}
+
+/* Project Overview, What's Behind: the two links in "No tasks yet. Start From a Plan or add your own in Tasks." made each line twice
+   as tall as the text */
+#grpDetail .grp-none .link-btn{padding:0;min-height:0;line-height:inherit;vertical-align:baseline}
+
+/* Team Deadline on a phone: the hint was squeezed into a narrow column (four lines) beside its button. The button goes under it */
+@media (max-width:639px){
+  #gxTeam.gx-card{flex-wrap:wrap}
+  #gxTeam .gx-ct{flex:1 1 100%}
+}
+
+/* Wardrobe colours in dark mode: the Charcoal swatch's border matched the dark card, so it was nearly invisible */
+:root[data-theme="dark"] .cp-sw{border-color:rgba(255,255,255,.4)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .cp-sw{border-color:rgba(255,255,255,.4)}}
+
+/* Notes From Calls: the Ask box drew a second bordered box (the app's input style) inside its own border */
+.vcall-ask input.vcall-ask-in{border:0;background:none;box-shadow:none;border-radius:0;padding:0;min-height:36px}
+
+/* Notes From the Call: who and when for each task stopped short of the task's name box above them. They fill the row now */
+.vcall-tmeta select,.vcall-tmeta input{max-width:none}
+
+/* Show a Board and Quiz Together pickers: the chosen card's outline was cut off at the list's edge */
+.vcall-bpick,.vcall-qpick{padding:2px}
+
+/* Live captions in dark mode: the box is mixed from the text colour, which is near-white in dark mode, so it turned light grey
+   under white words and mint names, and could hardly be read. It stays a dark panel in both themes */
+:root[data-theme="dark"] .vcall-caps{background:#0A1020;border:1px solid var(--line)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .vcall-caps{background:#0A1020;border:1px solid var(--line)}}
+/* ...and the green "Notes On" badge kept its light-mode dark green text on the dark card */
+:root[data-theme="dark"] .vcall-badge.on{color:#5FD3A8}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .vcall-badge.on{color:#5FD3A8}}
+/* Group > Shared: an empty Whiteboards / Concept Maps box kept its 12px bottom margin on top of the card's own 16px, so the card had
+   twice the room under the box as above its heading */
+.grp-wbs-body > .empty:last-child,.grp-cms-body > .empty:last-child{margin-bottom:0}
+/* Phones, Shared Decks: a deck's Study Now, Add Copy and Match plus its More and Remove don't fit on one line, so More and Remove
+   dropped to a line of their own under them. They sit at the top right, level with the deck's name, instead (a quiz's two buttons
+   still fit on one line with them, so quizzes are left as they are) */
+@media (max-width:639px){
+  #grpDecks .grp-item{position:relative}
+  #grpDecks .grp-item:has(.grp-item-btns > :is(.grp-more,.x-btn)) > .grp-item-main{padding-inline-end:72px}
+  #grpDecks .grp-item-btns > .x-btn{position:absolute;top:8px;inset-inline-end:8px}
+  #grpDecks .grp-item-btns > .grp-more{position:absolute;top:9px;inset-inline-end:46px}
+  #grpDecks .grp-item-btns > .grp-more:last-child{inset-inline-end:8px}
+  #grpDecks .grp-item-btns{justify-content:flex-start}
+}
+/* Search Everywhere: the Search / Ask switch and the course picker beside it are one row of controls but were different heights
+   (44 and 40 on a computer, 40 and 44 on a phone), so their tops and bottoms didn't line up. Both are 44 now */
+#sxDlg .sx-bar select{min-height:44px}
+@media (max-width:600px){#sxDlg .sx-mode > button{min-height:44px}}
+/* Focus Timer > Timer Settings on a phone: "Short Break min" and "Long Break min" wrap to two lines and "Focus min" doesn't, and
+   the row's equal-height labels stretched the Focus box to fill the gap, so it stood taller than the other two. The label text
+   takes the spare room now and the three boxes are the same height, side by side */
+#pomoSetD .three > label.f{grid-template-rows:1fr auto}
+/* Second UI polish pass, settings: Settings, Style Shop, Pro, first run, the app shell and the standalone pages (December 2026) */
+
+/* Settings on a phone: a category's one-line summary was cut off ("Moves missed sessions, warns when time i…"); it may take a
+   second line */
+@media (max-width:719px){
+  .us-sheet .us-cat .us-cs{white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+}
+
+/* App Tour: the first card (no spotlight, centred) showed for a moment in the window's top-left corner, over the logo, before
+   it was placed. It stays see-through until it has a place (opacity, not visibility, so its Start button can still take focus). */
+.tour:not(.center) .tour-card:not([style*="left"]){opacity:0}
+
+/* Style Shop theme pictures: the Light / Dark tag sat straight on the scene, so on busy or pale artwork (Spring, Summer,
+   Ocean Waves) it couldn't be read. It gets a small backing in the theme's own card colour. */
+.skin-prev .sp-mode{right:4px;bottom:3px;padding:1px 5px;border-radius:5px;background:color-mix(in srgb,var(--surface) 86%,transparent);color:var(--ink)}
+
+/* Style Shop, Your Look Now and Build Your Look: the theme's picture shrank to a dot-sized sliver of a preview (two rules
+   fought: one fills the box, one scales a full-size preview down). The preview is drawn full size and scaled to fill the box. */
+.sheet.shop .sbh-now-i .sbh-pic > .skin-prev{margin:0;width:128px!important;height:100px!important;--ms:.44}
+.sheet.shop .sbh-slot-h .sbh-pic > .skin-prev{margin:0;width:124px!important;height:100px!important;--ms:.42}
+
+/* Sheets opened from Settings have a Back to Settings arrow in their title band. About, Privacy, Terms and Recently Deleted
+   also had their own older Back / "‹ Settings" button in the footer, doing the same thing; with the arrow there, it's hidden.
+   (A Back that goes somewhere else, like Privacy opened from Sign In, stays.) */
+.sheet:has(> .sheet-head .us-ret) :is(.sheet-foot > .lg-to-set,#trBack){display:none}
+
+/* Toasts with two actions ("Completed Final Exam · Add Mark · Undo"): Undo had a button's edge, but the second action was bare
+   text, so it read as a caption rather than something to tap. It gets the same faint edge, without Undo's fill. */
+#toast.toast #toastExtra:not([hidden]){box-shadow:inset 0 0 0 1px color-mix(in srgb,#fff 22%,transparent)}
+
+/* Invite Friends (signed out): the sheet body is a grid with its own gap, so the paragraphs' default margins doubled the space
+   and left a big empty band between the offer and the note under it */
+.inv-sheet .sheet-body > p{margin:0}
+
+/* Reminders: "5 times" only needs a narrow box; the shared 118px minimum pushed it alone onto its own line under
+   "Keep reminding me until it's done" on a laptop, so the sentence no longer read as one row */
+.rm-row select.rm-sel[data-rm="nagTimes"]{min-width:0}
+
+/* Search Settings (and any sheet list that mixes the two): the rows with a switch sat bare on the sheet with a bottom rule while
+   the tappable rows around them were boxed cards, so one list looked like two styles. Give switch rows the same card */
+dialog .sheet-body > .menu-list:not(.fm-list) > .cap-row{min-height:44px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
+
+/* Yours, Your Look Now on a phone: the fifth piece (Concept Map Style) sat alone in half the row and its name broke over four
+   lines ("Concept / Map Style / Match My / Theme") next to an empty half. An odd last tile takes the whole row */
+@media (max-width:600px){
+  .sbh-now-l > .sbh-now-i:last-child:nth-child(odd){grid-column:1 / -1}
+}
+
+/* Widgets and Desktop: the line "Here's what works on this device." kept its own bottom margin on top of the sheet's grid gap,
+   so a 30px hole cut it off from the list it introduces */
+.sheet-body > p.status-msg:has(+ .sbw-set){margin-bottom:0}
+
+/* Start a New Term: the two "Also Archive" boxes sat 6px apart, but Save Final Grades and Keep Unfinished Work below them took
+   the sheet's 14px gap, so the four checkboxes were unevenly spaced. Every checkbox row after the group now sits 6px under the one before */
+.sheet-body:has(> fieldset .mi-check > input[name=decks]) > :is(fieldset,.mi-check) + .mi-check{margin-top:-8px}
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* Weekly Review lists (Dates That Passed, Exams and Quizzes Coming Up): the course dot was centred on the title and course line
+   together, so it sat beside the gap between them, or beside the second line of a wrapped title on a phone. It now sits beside the
+   title's first line. The title keeps its 44px tap height but starts 10px down instead of being centred, so its first line
+   is 22px down whether it wraps or not */
+.wkr-sheet .wkr-list li > .wkr-dot{align-self:flex-start;margin-top:17px}
+.wkr-sheet .wkr-li > .link-btn{padding:10px 0 0;align-items:flex-start}
+
+/* New Event: the weekday buttons sat flush against the Repeat Until label below them; give the repeat block the
+   same spacing as the other fields in the sheet */
+#dlg .ev-rep:not([hidden]){display:grid;gap:12px}
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* 1. Course cards on a laptop or tablet: the trend line made "4 late" drop onto a line of its own (and stretched the card beside it).
+   In a card too narrow for both, the trend line gives way, as it already does on a phone. */
+#view .c2-card{container-type:inline-size}
+@container (max-width:430px){#view .c2-card .c2-foot:has(> .g2-pill) .gt-spark{display:none}}
+
+/* 2. A course's header on a laptop window (under about 1250px): its four buttons wrapped onto a second line that ran into the course
+   badge. As on an iPad, Edit Course and Import Syllabus go in a More menu there, so the row fits beside the course code. */
+@media (min-width:701px) and (max-width:1249px) and (pointer:fine){
+  .c2-head .g2-band > .row-actions{flex-wrap:nowrap}
+  .c2-head .row-actions > .c2-xtra{display:none}
+  .c2-head .c2-more{display:block;position:relative;flex:none;margin:0;align-self:center}
+  .c2-head .c2-more[open]{z-index:30}
+  .c2-more > summary{list-style:none;display:inline-flex;align-items:center;gap:6px;cursor:pointer;box-sizing:border-box}
+  .c2-more > summary::-webkit-details-marker{display:none}
+  .c2-more > summary svg{width:14px;height:14px;transition:transform var(--mo-2) var(--mo-ease)}
+  .c2-more[open] > summary svg{transform:rotate(180deg)}
+  .c2-more .ph-menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:8;display:grid;gap:4px;min-width:200px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+  .c2-head .g2-band .c2-more .ph-menu .btn{justify-content:flex-start;width:100%;min-height:40px;border:0;box-shadow:none;background:transparent;border-radius:10px;text-align:start;color:var(--ink)}
+  .c2-head .g2-band .c2-more .ph-menu .btn:hover{background:color-mix(in srgb,var(--ink) 6%,transparent)}
+}
+
+/* 3. Card headings in a narrow column ("Grade So Far 44% marked" at 1024px) broke inside the title. The title and its count each stay
+   whole, and the count moves under the title when they don't fit side by side. */
+h2.sec.c2-bh{flex-wrap:wrap;row-gap:2px}
+h2.sec.c2-bh > .t,h2.sec.c2-bh > .n{white-space:nowrap}
+
+/* 4. Start a New Term on a phone: a course's "PSYC 1010 · 6 tasks" broke between the number and "tasks". The line stays whole and
+   goes under the course name when it doesn't fit beside it. */
+.nt-row .mini{white-space:nowrap}
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* The exam link was a 17px-tall tap target on phones: an invisible pad makes it 44px tall without moving the text (the line's clip box gets room below for it) */
+@media (pointer:coarse){#view .rv-hero .rv-t p:has(.rv-exam){padding-bottom:14px;margin-bottom:-14px}.rv-t .rv-exam{position:relative}.rv-t .rv-exam::after{content:"";position:absolute;left:-4px;right:-4px;top:50%;height:44px;translate:0 -50%}}
+
+
+/* Deck, quiz and map card covers: the keyboard focus ring was a square box whose top corners were cut off by the card's rounded corners.
+   The cover takes the card's inner radius while focused, so the ring follows the corners */
+.rv-card > .rv-peek:focus-visible{border-radius:17px 17px 0 0}
+
+/* Prep Plan footer on a computer: buttons keep their own width (00-base.css), but the primary's phone rule (flex-grow 1.4) is more
+   specific, so in the Map view Re-Plan stretched across the whole footer. It now matches the List view */
+@media (min-width:601px){.sheet-foot.pp-foot .btn.primary{flex-grow:0}}
+
+/* Rehearse stage on a phone: with the Use Your Phone as the Remote button in the bar too, the End button still ran 10px past
+   the screen's right edge. Narrow phones get tighter gaps, a recording dot without its pill padding and a slimmer End */
+@media (max-width:440px){
+  .pr-top{gap:6px}
+  .pr-top .pr-rec{padding:4px}
+  .pr-top .pr-pace{padding-inline:8px}
+  .pr-top .pr-end{padding:0 10px}
+}
+
+/* Rating buttons: in light mode the Hard (amber, 3.9:1) and Easy (green, 3.2:1) words were below text contrast. Their own
+   colours, mixed a little toward the ink, now read at 5.2:1 and 4.7:1; in dark mode the same mix makes them a touch lighter */
+.rate-btn.hard b{color:color-mix(in srgb,var(--warn) 80%,var(--ink))}
+.rate-btn.easy b{color:color-mix(in srgb,var(--leaf) 75%,var(--ink))}
+
+/* Review page header buttons: on Flashcards they were 37px tall (matched to the round archive and trash buttons), on Quizzes,
+   Concept Maps and Presentations 35px, so the row changed height between tabs and Concept Maps' Share With a Group sat 2px
+   shorter than the trash button beside it. Every Review tab now uses the Flashcards size */
+body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-height:0;display:inline-flex;align-items:center;align-self:center}
+
+/* Practice Quiz, Decks: a long deck name wrapped beside a checkbox centred on all its lines, with "14 cards" pushed into its own
+   column; the box now sits on the first line and the count follows the name */
+.qz-dk{align-items:flex-start}
+.qz-dk > input{flex:none;margin-top:1px}
+
+/* Study and quiz sessions on a phone: a long deck or quiz name filled four or five lines at heading size and pushed the card and
+   its answers down past the fold; it stops at three lines (the whole name is still read out) */
+@media (max-width:600px){
+  #view .sess-head .sess-t > h2{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+}
+
+/* Learn's first screen: the deck name was cut to one line ("French Vocab (just for f…") beside "4 cards · about 1 min" on a phone;
+   there it wraps so the student sees which deck they're starting (the rounds keep the one-line bar) */
+.lr-sheet[data-lrn="intro"] .lr-name>span:first-child{white-space:normal;overflow-wrap:anywhere}
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* Group file buttons are <label>s around a hidden file input: centre their text like a real button's (it sat 3px high, and in a header row it lined up by baseline) */
+#grpDetail label.btn{display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;box-sizing:border-box}
+
+/* Find a Time on a phone: "Share your free times" gets the sheet's full width with its button under it (it was squeezed into a narrow column beside the button, its heading broken over two lines) */
+@media (max-width:560px){
+  .gx-box:has(> [data-act=gx-ft-mine]){flex-direction:column;align-items:flex-start;gap:10px}
+}
+
+/* New/Edit Group: Group Color, Icon and template labels sit in a <div class="f">, which missed label.f's style, so they were larger and not bold beside Project Name, Course and Due Date */
+:is(.grp-color-pick,.grp-icon-pick,.grp-tpls) > .lh{display:flex;flex-wrap:wrap;align-items:baseline;gap:0 6px;font-size:.88rem;font-weight:600}
+:is(.grp-color-pick,.grp-icon-pick,.grp-tpls) > .lh .hint{font-weight:400;color:var(--muted)}
+/* The note under the group colors was an inline line inside 24px-high text lines, so its two lines read double-spaced */
+.grp-color-pick > span.mini{display:block;line-height:1.45;margin-top:6px}
+
+/* Focus Timer settings: the Volume slider is as tall as the Alarm Sound box beside it, so the two line up through their middles (the slider sat 7px low, along the box's bottom) */
+#pomoSetD #psVol{height:46px;margin-block:0;box-sizing:border-box}
+
+/* Shared tab: Whiteboards and Concept Maps get a round icon in the group's color, like every other section heading in a group */
+#grpDetail .grp-wbs-head > h3.fsec > svg:first-child{box-sizing:border-box;width:30px;height:30px;padding:6px;border-radius:50%;background:color-mix(in srgb,var(--c) 15%,var(--surface));color:var(--c);flex:none}
+
+/* [[ link suggestions in a note: a long name ends in "…" inside the list (it ran past the edge, cut mid-letter; hover shows it whole) */
+.nl-pop .nl-opt{min-width:0}
+.nl-pop .nl-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.nl-pop .nl-k{min-width:5.2em}   /* wide enough for "New note" and "Whiteboard", so every name starts at the same place */
+
+/* Phones, Daily Check-In: the row under the text box has room for two buttons (Update and Mark Done once you've checked in).
+   Before you check in there's only Check In, which filled the left half and left an empty half beside it. A lone button
+   takes the whole row, like the text box above it */
+@media (max-width:560px){
+  .grp-check > .btn:only-of-type{grid-column:1/-1}
+}
+/* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
+
+/* Import from Another App: the OneNote icon sits in its title's line, so every app's name and steps start at the same edge */
+.ia-apps .ia-ms{display:inline-block;vertical-align:-3px;margin-inline-end:7px}
+
+/* A section with no group headings (Autopilot) had its card 8px under the section's description, much tighter than the
+   heading-to-card gap every other section has: it gets the same room a group heading would leave */
+@media (min-width:720px){.us-pane > .us-title + .menu-list.us-group{margin-top:20px}}
+
+/* Side menu, roomy sizes: the sync status ("On this device") sat 4px under Search's label and read as part of Search. It now
+   leads the tools under the divider, dot and words on one line, as it already does in the tighter sizes (97-ui-nav.css) */
+@media (min-width:980px){
+  nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"]) .nav-sync{order:-1;display:flex;align-items:center;justify-content:center;gap:5px;height:auto;padding:0 2px 6px!important;font-size:.64rem;line-height:1.2!important}
+  nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"]) .nav-sync::before{margin:0;flex:none;width:7px;height:7px}
+}
+
+/* Set Up Your Semester on a computer: each step sized the sheet to itself, so between steps the sheet grew and shrank by up to
+   300px and, centred on the screen, its title, step bar and Next button jumped up and down. It keeps one height now (the
+   longest steps still scroll inside it) */
+@media (min-width:720px){dialog .sheet.sem-sheet{height:min(760px,calc(100vh - 64px));height:min(760px,calc(100dvh - 64px))}
+  dialog .sheet.sem-sheet .sem-body{flex:1 1 auto;align-content:start}}
+
+/* Welcome Setup on a computer, the same: the sheet was 611px on most steps but 828, 660, 765 or 734px on others, so every few
+   steps the centred sheet jumped and Back and Next moved under the pointer. One height for every step; a long step scrolls */
+@media (min-width:601px){dialog .sheet.ob{height:min(700px,calc(100vh - 64px));height:min(700px,calc(100dvh - 64px))}
+  dialog .sheet.ob .ob-body{flex:1 1 auto}}
+
+/* Settings rows with a switch, on a phone (Autopilot and the like): the title shared its line with the switch, so a long title
+   such as "Move Missed Sessions" filled its narrow column and pushed the PRO tag onto a line by itself. The title now runs the
+   full width of the row with the tag right after it, and the description and switch sit side by side below it */
+@media (max-width:600px){
+  .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog){display:grid;grid-template-columns:minmax(0,1fr) auto;column-gap:12px;row-gap:2px;align-items:center}
+  .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > span:first-child{display:contents}
+  .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > span:first-child > .us-ttl{grid-column:1 / -1}
+  .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > span:first-child > .sub{grid-column:1}
+  .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > label.anim-tog{grid-column:2;grid-row:2}
+}

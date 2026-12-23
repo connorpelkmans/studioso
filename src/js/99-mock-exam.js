@@ -435,7 +435,7 @@ function open(exId){
       ${last ? `<p class="mock-last">Last mock: <b>${last.m.pct}%</b> (${last.m.right} of ${last.m.total}) on ${esc(fmtDate(iso(new Date(last.m.at))))}. <button type="button" class="link-btn" id="mkAgain">Sit That Paper Again</button></p>` : ""}
       <fieldset><legend>Questions</legend>
         <div class="segb mock-n" role="group" aria-label="Number of questions">${MOCK.COUNTS.map(k => `<button type="button" data-mk-n="${k}" aria-pressed="${S.n === k}" aria-label="${k} questions">${k}</button>`).join("")}</div>
-        <label class="f" style="margin-top:8px"><span class="lh">Time allowed <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
+        <label class="f" style="margin-top:8px"><span class="lh">${/* Title Case like the Questions and A Past Exam to Follow headings beside it */ "Time Allowed"} <span class="hint">minutes</span></span><input type="number" id="mkMin" min="5" max="300" step="5" inputmode="numeric" value="${S.minutes}"></label>
         ${fmtLine ? `<p class="mini" style="margin:6px 0 0">From your Prep Plan's exam format: ${esc(fmtLine)}.${fmt.asked && fmt.asked > 40 ? ` The real exam has ${fmt.asked} questions; a mock is at most 40, with its share of the time.` : ""}</p>` : ""}
       </fieldset>
       <fieldset><legend>A Past Exam to Follow <span class="hint">optional</span></legend>
@@ -680,7 +680,7 @@ function results(){
     <div class="sheet-body">
       <section class="mock-score"><p class="big-num">${sc.pct}%<span> ${sc.right} of ${sc.total} correct</span></p><div class="score-bar"><i style="width:${sc.pct}%"></i></div>
         ${move ? `<p class="mock-move">${move}</p>` : ""}
-        <p class="mini" style="margin:0">${timeUp ? "The time ran out" : `Handed in after ${esc(MOCK.spent(secs))}`} of ${R.minutes} minutes${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
+        <p class="mini" style="margin:0">${/* "The time ran out of 10 minutes" misread; both lines now say what happened, then the time */ timeUp ? `Handed in when the ${R.minutes} minutes ran out` : `Handed in after ${esc(MOCK.spent(secs))} of ${R.minutes} minutes`}${ex ? ` · ${esc(ex.title)}` : ""}</p><p style="margin:6px 0 0">${msg}</p></section>
       ${nextH}
       ${sc.byTopic.length > 1 || (sc.byTopic[0] && sc.byTopic[0].id !== "other") ? `<h3 class="fsec">By Topic <span class="mini">weakest first</span></h3><ul class="mock-topics">${sc.byTopic.map(b => `<li><div class="mock-tp"><b>${esc(b.name)}</b>${lvMove(b.id)}<span class="mini">${b.right} of ${b.total}</span></div><div class="pp-bar" role="img" aria-label="${esc(b.name)}: ${b.pct} percent"><i style="width:${b.pct}%"></i></div></li>`).join("")}</ul>` : ""}
       <p class="mini" style="margin:0">This result now counts in ${ex ? esc(ex.title) + "'s" : "the exam's"} readiness and Exam Day Forecast.${missed.length && ex ? ` The ${missed.length === 1 ? "question you missed is" : missed.length + " questions you missed are"} saved for Quick Check and Last Look.` : ""}</p>
@@ -787,7 +787,9 @@ hook("act", (act, el) => { if (act !== "mock-open") return false; const id = el 
 const css = document.createElement("style");
 css.textContent = `
 .pp-mock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
-.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini{display:block}
+.pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini:not(.free-tag){display:block}
+/* the "1 free this term" tag is a .mini too, but it stays a small tag beside the title instead of a full-width green band */
+.pp-mock-t .free-tag{margin-left:4px;vertical-align:2px}
 .mock-setup fieldset{min-width:0}
 .mock-n{display:flex}.mock-n button{flex:1;min-width:0}
 .mock-last,.mock-past{margin:0;line-height:1.45}
@@ -819,11 +821,13 @@ details.mock-scen > div{margin-top:6px}
 .mock-opt:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .mock-opt:has(input:checked) .key{background:var(--accent);border-color:var(--accent);color:#fff}
 .mock-opt:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
-.mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
+/* #dlg: the dialog's own full-width input rule won, so the indented answer box ran 1.6em past the paper's right edge */
+.mock-in,#dlg .mock-in{width:calc(100% - 1.6em);margin:8px 0 0 1.6em}
 .mock-score{padding:14px;border:1px solid var(--line);border-radius:14px;background:var(--field)}
 .mock-topics{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}
 #dlg .mock-topics li{border:0;padding:0}
-.mock-tp{display:flex;justify-content:space-between;gap:8px;margin-bottom:3px}
+/* the topic's score shares its name's baseline (stretched, the smaller "1 of 3" sat a few pixels above the name) */
+.mock-tp{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:3px}
 .mock-next{margin:0;padding:12px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));display:flex;flex-direction:column;align-items:flex-start;gap:8px}
 .mock-next p{margin:0;line-height:1.45}
 .mock-next .btn{max-width:100%;white-space:normal;text-align:center}
@@ -840,6 +844,11 @@ details.mock-scen > div{margin-top:6px}
 .mock-rv{padding-left:10px;border-left:4px solid var(--line)!important}
 .mock-rv.ok{border-left-color:var(--leaf)!important}.mock-rv.no{border-left-color:#D9534F!important}
 .mock-rv-a{margin:6px 0 0 1.6em;line-height:1.45}.mock-rv-n{margin:4px 0 0 1.6em}
+/* the review list is also .mock-qs, whose #dlg rule zeroed the padding: the number touched the red or green bar. And the answer,
+   the reason (smaller text, so its 1.6em was less) and Explain each started at a different place; all start under the question's
+   words now, past its number */
+#dlg .mock-qs > li.mock-rv{padding-left:12px}
+.mock-rv > .mock-rv-a,.mock-rv > .mock-rv-n,.mock-rv > .mock-exp{margin-left:calc(1.6rem + 8px)}
 .mock-done .sheet-body{display:flex;flex-direction:column;gap:12px}
 `;
 document.head.appendChild(css);

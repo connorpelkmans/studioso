@@ -132,7 +132,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (rl !== true) return json({ error: "rate_limited", message: "Too many tries. Please wait a little and try again." }, 429, cors, { "Retry-After": "900" });
 
     // Only a plan name ("monthly", "quarterly", "yearly" or "plus") or a credit pack id is taken from the browser; prices come from the server
-    const text = await req.text();
+    const text = Number(req.headers.get("content-length") || 0) > 4096 ? "x".repeat(4097) : await req.text();
     if (text.length > 4096) return json({ error: "bad request" }, 400, cors);
     const body = (() => { try { return JSON.parse(text || "{}"); } catch (_e) { return null; } })();
     const packId: string | null = body && typeof body.pack === "string" && PACK_ID.test(body.pack) ? body.pack : null;

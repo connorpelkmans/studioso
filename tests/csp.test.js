@@ -15,7 +15,8 @@ const want = scripts.slice(1).map(s => "'sha256-" + crypto.createHash("sha256").
 const packs = csp.packHashes(html);
 ok(H === want.concat(packs).join(" "), `every inline script after the injector is hashed (${want.length}), followed by the Pro pack hashes (${packs.length})`);
 ok(packs.length > 50 && packs.every(h => /^'sha256-[A-Za-z0-9+/]{43}='$/.test(h)), "the Pro pack hashes come from the manifest stamped into index.html");
-ok(/script-src 'self' blob: "\+\(lax\?"'unsafe-inline'":H\)\+" https:\/\/cdn\.jsdelivr\.net;/.test(first), "script-src uses the hashes (and blob: for the checked Pro packs); 'unsafe-inline' only in the preview host");
+ok(/script-src 'self' blob: "\+\(lax\?"'unsafe-inline'":H\)\+"; style-src/.test(first), "script-src uses the hashes (and blob: for the checked Pro packs); 'unsafe-inline' only in the preview host");
+ok(!/script-src[^;]*jsdelivr/.test(first), "no CDN in script-src: anyone can publish a script there, so injected markup could have loaded one (supabase-js comes from vendor/)");
 ok(/lax=!H\|\|\/\(\^\|\\\.\)claudeusercontent\\\.com\$\/\.test\(location\.hostname\)/.test(first), "the lax case is limited to *.claudeusercontent.com (or no hashes at all)");
 ok(/SBJS_SRI/.test(app) && /loadScript\(src, SBJS_SRI\)/.test(app), "the only CDN script (the supabase-js fallback) is loaded with its pinned SRI hash");
 for (const d of ["object-src 'none'", "base-uri 'self'", "form-action 'self'", "default-src 'self'"]) ok(first.includes(d), "policy keeps " + d);

@@ -40,7 +40,8 @@ function remoteOf(t){
 const canDoNow = t => REMOTEX.canDoNow(t, remoteOf(t));
 // The day a take-home exam or quiz opens on the school site
 function remoteOpens(t){ const L = lmsOf(t), ul = L && L.rx && L.rx.ul; if (!ul) return ""; const d = new Date(ul); return isNaN(d) ? "" : iso(d); }
-const remoteChip = e => !e || e.na ? "" : e.v === "yes" ? "Take-home" : e.v === "no" ? "In person" : "Not sure";
+// Title Case like the From Home / In Person / Not Sure buttons the chip sits under in the task sheet
+const remoteChip = e => !e || e.na ? "" : e.v === "yes" ? "Take-Home" : e.v === "no" ? "In Person" : "Not Sure";
 const REMOTE_BY = {user: "You", lms: "School site", ai: "Automatic AI", rule: "Auto"};
 function remoteNoteHtml(e){
   if (!e || !e.v) return `<span class="rx-chip unk">Not sure</span> It isn't suggested as Do This Next until it's known to be taken from home.${e && e.why ? " " + esc(e.why) + "." : ""}`;

@@ -94,7 +94,7 @@ const showToday = p => p.evaluate(() => window.__sbAvail.view({tab: "board", bvi
       const rowsFocus = await p.evaluate(() => Array.from(document.querySelectorAll(".plan-row")).filter(r => /Midterm 2|Final Exam/.test(r.textContent) && !/^\s*Study for /.test((r.querySelector(".task-title") || {}).textContent || "") && r.querySelector(".focus-go")).length);
       ok(rowsFocus === 0, tag + " no focus button on exam rows");
       const fixed = await txt(p, ".plan-fixed li");
-      ok(fixed.length === 2 && /Midterm 2/.test(fixed[0]) && /In person/.test(fixed[0]) && /Final Exam/.test(fixed[1]) && /Not sure/.test(fixed[1]), tag + " On the Calendar lists both exams: " + fixed.join(" | "));
+      ok(fixed.length === 2 && /Midterm 2/.test(fixed[0]) && /In person/i.test(fixed[0]) && /Final Exam/.test(fixed[1]) && /Not sure/i.test(fixed[1]), tag + " On the Calendar lists both exams: " + fixed.join(" | "));
       await p.evaluate(() => { const t = document.querySelector('.pt-tab[data-k="sugg"]'); if (t) t.click(); });
       const q = await txt(p, '.auto-ins li[data-kind="remote"]');
       ok(q.length === 1 && /Can you take “Final Exam” from home\?/.test(q[0]), tag + " one question for the final: " + q.join("|"));
@@ -107,9 +107,9 @@ const showToday = p => p.evaluate(() => window.__sbAvail.view({tab: "board", bvi
       ok(qm === 1, tag + " one '?' hint on the unsure exam, none on the others (" + qm + ")");
       await p.evaluate(() => window.__sbAvail.view({tab: "board", bview: "plan"})); await p.waitForTimeout(200);
       await p.evaluate(() => { const t = document.querySelector('.pt-tab[data-k="cal"]'); if (t) t.click(); }); await p.click('.plan-fixed [data-id="m1"]'); await p.click("dialog[open] #tvEdit"); await p.waitForSelector("dialog[open] #rxFs");
-      ok(await p.locator("dialog[open] #rxFs legend").textContent() === "Where is this taken?", tag + " edit sheet asks where it is taken");
+      ok(await p.locator("dialog[open] #rxFs legend").textContent() === "Where Is This Taken?", tag + " edit sheet asks where it is taken");
       const note = await p.locator("dialog[open] #rxNote").textContent();
-      ok(/In person/.test(note) && /Detected by:\s*Auto/.test(note) && /in class/i.test(note), tag + " evidence line: " + note);
+      ok(/In person/i.test(note) && /Detected by:\s*Auto/.test(note) && /in class/i.test(note), tag + " evidence line: " + note);
       ok(await p.locator('dialog[open] input[name=remote][value="no"]').isChecked(), tag + " In person is selected");
       ok(await p.locator("dialog[open] .focus-btn").count() === 0, tag + " no Focus button in the sheet for an in-person exam");
       await p.screenshot({path: path.join(OUT, `02-sheet-${tag}.png`)});
@@ -136,7 +136,7 @@ const showToday = p => p.evaluate(() => window.__sbAvail.view({tab: "board", bvi
       let pl = await plan(p);
       ok(pl.next && pl.next.id === "q1", tag + " the take-home quiz due tomorrow is Do This Next (" + (pl.next && pl.next.id) + ")");
       const nu = (await txt(p, ".next-up"))[0] || "";
-      ok(/Quiz 3/.test(nu) && /Take-home/.test(nu), tag + " card names it and says Take-home: " + nu.slice(0, 80));
+      ok(/Quiz 3/.test(nu) && /Take-home/i.test(nu), tag + " card names it and says Take-home: " + nu.slice(0, 80));
       await p.screenshot({path: path.join(OUT, `03-quiz-next-${tag}.png`)});
       for (let i = 0; i < 4; i++) { if (await p.locator(".next-up .nu-title").count()) { await p.evaluate(() => { const b = document.createElement("button"), pb = document.querySelector(".next-up [data-act=pomo-task]"), id = document.querySelector(".next-up .nu-title").dataset.id; b.dataset.act = "nu-skip"; b.dataset.id = pb && pb.dataset.study ? "study:" + id : id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }); await p.waitForTimeout(150); } }
       const n2 = (await txt(p, ".next-up .nu-title"))[0] || "";
