@@ -68,7 +68,7 @@ function seed(ess){
       // 2. The last hour of the study day (7 AM to 11 PM): one quiet row at the bottom of Today's Plan
       await load(at(DAY, 22, 15));
       const row = page.locator("section.plan button.wu-row");
-      ok(await row.count() === 1 && /Wrap up today/.test(await row.innerText()), `${tag}: at 10:15 PM the row "Wrap up today" shows`);
+      ok(await row.count() === 1 && /Wrap up today/i.test(await row.innerText()), `${tag}: at 10:15 PM the row "Wrap up today" shows`);
       ok(await page.evaluate(() => { const r = document.querySelector("button.wu-row"), f = document.querySelector("section.plan .plan-foot"); return !!f && !!(r.compareDocumentPosition(f) & Node.DOCUMENT_POSITION_FOLLOWING) && !r.classList.contains("primary"); }), `${tag}: it sits just above the plan's footer and isn't a primary button`);
       ok(await page.evaluate(() => !document.querySelector("#dlg[open]")), `${tag}: no popup opened by itself`);
       await shot("row", "section.plan button.wu-row");

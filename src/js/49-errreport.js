@@ -287,7 +287,7 @@ const ERRCORE = (() => {
     scrub: m => { try { return ERRCORE.scrubText(m, 240, ERRCORE.redactor(secrets()), own()); } catch (e) { return "[hidden]"; } }};
   hook("menu", () => {
     const on = enabled();
-    return `<button data-act="errrep-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Send Anonymous Crash Reports<span class="sub">${on ? "On. When Studyboard hits an error it can send a short, anonymous report (no tasks, notes, courses or account details). Tap to turn off." : "Off. Nothing is sent when something breaks. Tap to turn on and help us fix bugs."}</span></span></button>`;
+    return `<button data-act="errrep-toggle" data-group="app" role="switch" aria-checked="${on}"><span>Send Anonymous Crash Reports<span class="sub">${on ? "When Studyboard hits an error it can send a short, anonymous report (no tasks, notes, courses or account details)." : "Nothing is sent when something breaks. Turning it on helps us fix bugs."}</span></span></button>`;
   });
   hook("act", act => {
     if (act !== "errrep-toggle") return false;

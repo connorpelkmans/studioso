@@ -34,7 +34,8 @@ function world(opts = {}) {
         if (users.has(b.email)) return json({ msg: "A user with this email address has already been registered" }, 422);
         users.set(b.email, { email: b.email, confirmed: b.email_confirm, meta: b.user_metadata }); return json({ id: "new" });
       }
-      if (u.pathname === "/auth/v1/admin/generate_link") { assert.equal(b.type, "magiclink"); links.push(b.email); return json({ id: "u", email: b.email, hashed_token: "hash-" + b.email, verification_type: "magiclink" }); }
+      if (u.pathname === "/auth/v1/admin/generate_link") { assert.equal(b.type, "magiclink"); links.push(b.email); const x = users.get(b.email) || {}; return json({ id: x.id || "11111111-2222-3333-4444-555555555555", email: b.email, email_confirmed_at: x.unconfirmed ? null : "2026-01-01T00:00:00Z", hashed_token: "hash-" + b.email + (x.pwReset ? "-2" : ""), verification_type: "magiclink" }); }
+      if (init.method === "PUT" && u.pathname.startsWith("/auth/v1/admin/users/")) { const x = [...users.values()].find(v => (v.id || "11111111-2222-3333-4444-555555555555") === u.pathname.split("/").pop()); assert.ok(x && b.password && b.password.length >= 40, "a long random password"); x.pwReset = b.password; return json({ id: x.id }); }
     }
     throw new Error("unexpected fetch " + url);
   };
@@ -155,6 +156,16 @@ await test("an existing Studyboard account with that address is signed in, not d
   const W = world({ users: [["sam@school.edu", { email: "sam@school.edu", meta: { full_name: "Samantha" } }]] });
   const r = await W.signIn(undefined, { tid: SCHOOL, iss: `https://login.microsoftonline.com/${SCHOOL}/v2.0`, preferred_username: "sam@school.edu", name: "Sam Lee" });
   assert.equal(hashOf(r.to).get("sb_ms"), "hash-sam@school.edu"); assert.deepEqual(W.users.get("sam@school.edu").meta, { full_name: "Samantha" }, "their name isn't changed");
+});
+
+await test("an account someone else made with that address and never confirmed loses its password before the sign-in", async () => {
+  const W = world({ users: [["sam@school.edu", { email: "sam@school.edu", unconfirmed: true }]] });
+  const r = await W.signIn(undefined, { tid: SCHOOL, iss: `https://login.microsoftonline.com/${SCHOOL}/v2.0`, preferred_username: "sam@school.edu" });
+  assert.ok(W.users.get("sam@school.edu").pwReset, "the password typed by whoever made it is replaced");
+  assert.equal(hashOf(r.to).get("sb_ms"), "hash-sam@school.edu-2", "and the token is one made after that");
+  const C = world({ users: [["kim@school.edu", { email: "kim@school.edu" }]] });
+  await C.signIn(undefined, { tid: SCHOOL, iss: `https://login.microsoftonline.com/${SCHOOL}/v2.0`, preferred_username: "kim@school.edu" });
+  assert.ok(!C.users.get("kim@school.edu").pwReset, "a confirmed account keeps its password");
 });
 
 await test("every platform's return address gets the result", async () => {

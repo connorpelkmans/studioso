@@ -65,7 +65,7 @@ const CMAP = (() => {
     if (auto) (src.files || []).forEach(f => (f.att || []).forEach(([k, id]) => { if (k === "note") { link("file:" + f.id, "note:" + id, "att"); link("file:" + f.id, "board:" + id, "att"); } else if (k === "file" || k === "lecture") link("file:" + f.id, "file:" + id, "att"); }));
     if (auto && src.mode !== "exam") Object.keys(src.classes || {}).forEach(k => link("root", "class:" + k, "class"));
     // the student's own ideas and connections
-    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: String(i.emb.u || "").slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
+    (user.add || []).forEach(i => add("idea:" + i.id, "idea", i.label, Object.assign({ref: i.id}, i.img && i.img.k ? {img: {k: String(i.img.k), w: Number(i.img.w) || 4, h: Number(i.img.h) || 3}} : {}, atOf(i.at) ? {at: atOf(i.at)} : {}, Array.isArray(i.ev) && i.ev.length ? {ev: i.ev.filter(r => typeof r === "string" && /^[cq]:[^:]+:[^:]+(:[^:]+)?$/.test(r) && r.length < 200).slice(0, 80)} : {}, i.emb && i.emb.e && embedOk(i.emb.e) ? {emb: {p: String(i.emb.p || ""), u: (/^https:\/\//i.test(String(i.emb.u || "")) ? String(i.emb.u) : String(i.emb.e)).slice(0, 600), e: String(i.emb.e).slice(0, 600), th: thumbOk(i.emb.th) ? String(i.emb.th) : "", tt: String(i.emb.tt || "").replace(/\s+/g, " ").trim().slice(0, 120)}} : {})));
     // (an idea linked to a PDF page or lecture moment plays or opens it from its own box: no line to the file, so the file isn't pulled onto the map)
     cut.forEach(k => E.delete(k));
     (user.links || []).forEach(l => { if (N.has(l.a) && N.has(l.b)) { const k = ek(l.a, l.b), old = E.get(k); E.set(k, {a: l.a, b: l.b, why: old ? old.why : "user", label: String(l.label || "").slice(0, 60), key: k, user: true, cv: Array.isArray(l.cv) && l.cv.length === 2 && l.cv.every(v => Number.isFinite(Number(v))) ? [Math.max(-1, Math.min(1, Number(l.cv[0]))), Math.max(-3, Math.min(3, Number(l.cv[1])))] : null, w: [1, 2, 3, 4].includes(Number(l.w)) ? Number(l.w) : l.line === "thick" ? 3 : 0, col: /^#[0-9a-f]{6}$/i.test(String(l.col || "")) ? String(l.col) : "", line: LINES.includes(l.line) && l.line !== "thick" ? l.line : "solid", arrow: ARROWS.includes(l.arrow) ? l.arrow : "none"}); } });
@@ -1009,13 +1009,14 @@ function pickPicture(ontoId){
   inp.addEventListener("change", () => { const f = inp.files && inp.files[0]; inp.remove(); if (f) addPicture(f, ontoId); });
   document.body.appendChild(inp); inp.click();
 }
-// words on a filled box with no text colour of their own: dark on a light fill, white on a dark one (the theme's own colour could vanish)
-function autoInk(fill){
-  const m = /^#([0-9a-f]{6})$/i.exec(String(fill || "")); if (!m) return "";
+// how light a colour is, 0 to 1 (WCAG's relative luminance); -1 when it isn't a #rrggbb colour
+function lumOf(col){
+  const m = /^#([0-9a-f]{6})/i.exec(String(col || "")); if (!m) return -1;
   const v = parseInt(m[1], 16), lin = c => { c /= 255; return c <= 0.03928 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); };
-  const L = 0.2126 * lin(v >> 16 & 255) + 0.7152 * lin(v >> 8 & 255) + 0.0722 * lin(v & 255);
-  return L > 0.36 ? "#1E293B" : "#FFFFFF";
+  return 0.2126 * lin(v >> 16 & 255) + 0.7152 * lin(v >> 8 & 255) + 0.0722 * lin(v & 255);
 }
+// words on a filled box with no text colour of their own: dark or white, whichever stands out more on that fill (the theme's own colour could vanish)
+function autoInk(fill){ const L = lumOf(fill); return L < 0 ? "" : L > 0.225 ? "#1E293B" : "#FFFFFF"; }
 /* Map styles (Pro): a whole look for the map (background, boxes, lines) from CMPACK (99-concept-map-packs.js), kept on the map as meta.pack:
    "theme" (Match My Theme: the theme's own style, or its colours and motif), or a style's id. Colour by Knowledge and Fill In the Map keep plain boxes. */
 const pkVar = id => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) | 0; return Math.abs(h) % 3; };
@@ -1071,6 +1072,9 @@ function packOf(){
 }
 // the outline a style drew becomes the box's shape (lines meet it, and it shows selection); the box's own colours still win
 const pkOutline = (o, col, n) => o.replace(/^<(\w+)/, '<$1 class="cm-shape pk-o"').replace(/style="([^"]*)"/, (m, st) => `style="--c:${col};${st}${n.fill ? `;fill:${n.fill}` : ""}${n.stroke ? `;stroke:${n.stroke}` : ""}"`);
+// the soft edge round a style's words: it's the box's own colour, so a box you coloured gets it in your colour; one too close to the words' colour is left off
+const pkHalo = (halo, ink, n) => { if (!halo) return ""; const h = n.fill || halo, a = lumOf(h), b = lumOf(ink); return a >= 0 && b >= 0 && (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05) < 2.5 ? "" : h; };
+const pkRound = (pk, n) => !!pk && (pk.round === true || (pk.round === "ideas" && !n.root));   // boxes that are always circles (plates, gears)
 const pkText = (pk, n) => { try { return pk.box({w: 120, h: 40, root: !!n.root, i: pkVar(n.id)}).t || {}; } catch (e) { return {}; } };
 function pkCanvas(pk){
   const cv = M.el && M.el.querySelector(".cm-canvas"); if (!cv) return;
@@ -1078,10 +1082,10 @@ function pkCanvas(pk){
   cv.dataset.pk = pk ? pk.id : ""; if (nat) pk = null; // a plain-colour style keeps the map's own background and lines
   cv.classList.toggle("cm-pk", !!pk);
   const set = (k, v) => v ? cv.style.setProperty(k, v) : cv.style.removeProperty(k);
-  let arrow = ""; if (pk) { try { arrow = pk.arrow || (/stroke:(#[0-9a-f]{3,8})/i.exec(pk.line([[0, 0], [20, 0], [40, 0], [60, 0]], 0).st || "") || [])[1]; } catch (e) {} }
+  let arrow = ""; if (pk) { try { arrow = pk.arrow || (/stroke:(#[0-9a-f]{3,8})/i.exec(CMPACK.drawLine(pk, [[0, 0], [20, 0], [40, 0], [60, 0]], 0).st || "") || [])[1]; } catch (e) {} }
   const ch = pk ? pk.chip || [pk.base, pk.dark ? "#ffffff55" : "#00000026", pk.dark ? "#FFFFFF" : "#2B2B2B", ""] : [];
   set("--pk-base", pk && pk.base); set("--pk-img", pk && CMPACK.tileUrl(pk)); set("--pk-frame", pk && pk.frame); set("--pk-arrow", pk && (arrow || (pk.dark ? "#fff" : "#555")));
-  set("--pk-cbg", ch[0]); set("--pk-cbd", ch[1]); set("--pk-cink", ch[2]); set("--pk-cf", ch[3] ? FONT_STACK[ch[3]] : "");
+  set("--pk-cs", ch[3] === "hand" ? "16px" : ""); set("--pk-cbg", ch[0]); set("--pk-cbd", ch[1]); set("--pk-cink", ch[2]); set("--pk-cf", ch[3] ? FONT_STACK[ch[3]] : "");
 }
 function shapeSvg(shape, w, h, col, root, n){
   const st = `style="--c:${col}${n && n.fill ? `;fill:${n.fill}` : ""}${n && n.stroke ? `;stroke:${n.stroke}` : ""}"`, a = w / 2, b = h / 2;
@@ -1146,7 +1150,8 @@ function arrowFor(e){
 }
 /* A connection's own thickness and Solid / Dashed / Dotted, on a map style's line (each style draws its line its own way).
    Thickness scales the line's strokes and its decorations (beads, flowers, coins, notes); Dashed and Dotted break up the line itself and
-   its other line strokes (a staff's five lines, a film strip's edges); a wide band with strokes of its own keeps the band whole. A style made only of decorations gets a line under them to dash. */
+   its other line strokes (a staff's five lines, a film strip's edges); a wide band with strokes of its own keeps the band whole. A string of
+   beads has some left out instead (CMPACK.drawLine), on a whole thread. Other styles made only of decorations get a line under them to dash. */
 const PK_K = {1: 0.6, 2: 1, 3: 1.45, 4: 1.9};
 function lineTune(L, e, pk){
   const k = PK_K[e.w] || 1, dash = e.line === "dashed" || e.line === "dotted" ? e.line : "";
@@ -1169,27 +1174,43 @@ function lineTune(L, e, pk){
   let st = String(L.st || ""); const wm = /stroke-width:\s*([\d.]+)/.exec(st), w0 = wm ? +wm[1] : 2;
   st = st.replace(/stroke-width:\s*([\d.]+)/, (q, v) => `stroke-width:${fx(+v * k)}`);
   const hidden = /stroke:\s*transparent/.test(st) || /opacity:\s*\.0\d/.test(st), lines = /<path [^>]*fill="none"/.test((L.pre || "") + (L.post || ""));
-  if (dash) {
+  // (";stroke-dasharray:none": whole, whatever the map's own rule for a dashed or dotted line says)
+  const whole = q => q + (/stroke-dasharray/.test(q) ? "" : ";stroke-dasharray:none") + (/stroke-linecap/.test(q) ? "" : ";stroke-linecap:butt");
+  if (dash && L.strung) st = whole(st);
+  else if (dash) {
     // a style drawn only with decorations: a line in its colour, under them, to show Dashed or Dotted
     if (hidden && !lines) st = st.replace(/stroke:\s*transparent/, `stroke:${pk.arrow || pk.col || "#888"}`).replace(/opacity:\s*\.0\d/, "opacity:.8") + (wm ? "" : `;stroke-width:${fx(2 * k)}`);
     // a wide band with line strokes of its own (a film strip's edges, a road's lane marks) stays whole: broken into pieces, a gap would
     // look like the line stopping short of its words; those strokes show Dashed or Dotted instead
     const band = !hidden && lines && w0 * k >= 6;
-    if (!band && (!hidden || !lines)) st = st.replace(/;?stroke-dasharray:[^;]*/g, "").replace(/;?stroke-linecap:[^;]*/g, "") + `;stroke-dasharray:${dashOf(wm ? w0 * k : 2 * k)}${dash === "dotted" ? ";stroke-linecap:round" : ""}`;
+    if (band) st = whole(st);
+    else if (!hidden || !lines) st = st.replace(/;?stroke-dasharray:[^;]*/g, "").replace(/;?stroke-linecap:[^;]*/g, "") + `;stroke-dasharray:${dashOf(wm ? w0 * k : 2 * k)}${dash === "dotted" ? ";stroke-linecap:round" : ""}`;
   }
   return Object.assign({}, L, {st, pre: tune(L.pre), post: tune(L.post)});
+}
+/* A connection's own colour on a map style's line: the line takes it, and so does every part of the drawing in the line's own colour (a staff's
+   other lines, a cord's knots). A style whose line is only its drawing (ski tracks, rails, a spring) has that coloured, not a bar under it. */
+function linePaint(L, col){
+  if (!col) return L;
+  const st = String(L.st || ""), own = (/stroke:\s*(#[0-9a-f]{6})/i.exec(st) || [])[1], bare = /stroke:\s*transparent/.test(st), strokes = /fill="none" stroke="#[0-9a-f]{6}"/i;
+  const re = own ? new RegExp(`(stroke|fill)="${own}"`, "gi") : null, dye = q => !q ? q : re ? q.replace(re, `$1="${col}"`) : bare ? q.replace(/fill="none" stroke="#[0-9a-f]{6}"/gi, `fill="none" stroke="${col}"`) : q;
+  return Object.assign({}, L, {pre: dye(L.pre), post: dye(L.post), st: bare && strokes.test((L.pre || "") + (L.post || "")) ? st : `${st};stroke:${col}`});
 }
 function edgeSvg(e){
   const G = edgeGeo(e), lab = e.label ? trunc(e.label, 30) : "";
   // a coloured or thicker line gets arrowheads of its own colour and size (made once per kind, in the map's defs)
-  const mid = e.col || e.w > 2 ? arrowFor(e) : "", mk = e.arrow === "end" || e.arrow === "both" ? ` marker-end="url(#${mid ? mid : "cmArr"})"` : "", ms = e.arrow === "both" ? ` marker-start="url(#${mid ? mid + "S" : "cmArrS"})"` : "";
+  const pkL = M.pk && !M.pk.native, ends = {start: e.arrow === "both", end: e.arrow === "end" || e.arrow === "both"};
+  // (a style with lines in several colours gives each its own arrowheads too)
+  let L = {}, p = null; if (pkL) {
+    const t = (a, b, f) => a + (b - a) * f; p = G.curved ? [[G.sx, G.sy], [t(G.sx, G.cx, 2 / 3), t(G.sy, G.cy, 2 / 3)], [t(G.ex, G.cx, 2 / 3), t(G.ey, G.cy, 2 / 3)], [G.ex, G.ey]] : [[G.sx, G.sy], [t(G.sx, G.ex, 1 / 3), t(G.sy, G.ey, 1 / 3)], [t(G.sx, G.ex, 2 / 3), t(G.sy, G.ey, 2 / 3)], [G.ex, G.ey]];
+    try { L = linePaint(lineTune(CMPACK.drawLine(M.pk, p, pkVar(e.key), Object.assign({k: PK_K[e.w] || 1, dash: e.line === "dashed" || e.line === "dotted" ? e.line : "", lab: lab ? lab.length * 3.3 + 10 : 0}, ends)) || {}, e, M.pk), e.col); } catch (er) {}
+  }
+  const acol = e.col || L.arrow || "", mid = acol || e.w > 2 ? arrowFor({col: acol, w: e.w}) : "", mk = e.arrow === "end" || e.arrow === "both" ? ` marker-end="url(#${mid ? mid : "cmArr"})"` : "", ms = e.arrow === "both" ? ` marker-start="url(#${mid ? mid + "S" : "cmArrS"})"` : "";
   const st = `${e.w ? `--lw:${LINE_W[e.w]}px;` : ""}${e.col ? `--lc:${e.col};` : ""}`;
-  if (M.pk && !M.pk.native) {
+  if (pkL) {
     // a map style's line: the line itself (its arrows, its colour if one was picked) with the style's drawing under and over it
-    const t = (a, b, f) => a + (b - a) * f, p = G.curved ? [[G.sx, G.sy], [t(G.sx, G.cx, 2 / 3), t(G.sy, G.cy, 2 / 3)], [t(G.ex, G.cx, 2 / 3), t(G.ey, G.cy, 2 / 3)], [G.ex, G.ey]] : [[G.sx, G.sy], [t(G.sx, G.ex, 1 / 3), t(G.sy, G.ey, 1 / 3)], [t(G.sx, G.ex, 2 / 3), t(G.sy, G.ey, 2 / 3)], [G.ex, G.ey]];
-    let L = {}; try { L = lineTune(M.pk.line(p, pkVar(e.key)) || {}, e, M.pk); } catch (er) {}
     const d = CMPACK.D(p);
-    return `<g class="cm-edge pk-e ln-${e.line || "solid"}${e.user ? " is-user" : ""}${e.col ? " has-lc" : ""}${M.selE === e.key ? " is-sel" : ""}" data-e="${esc(e.key)}"><path d="${d}" class="cm-hit"/>${L.pre || ""}<path d="${L.d || d}" class="cm-line" style="${L.st || ""}${e.col ? `;stroke:${e.col}` : ""}"${mk}${ms}/>${L.post || ""}${lab ? `<g class="cm-elg" transform="translate(${G.mx},${G.my})"><rect class="cm-elbg" x="0" y="-10" width="0" height="20" rx="10"/><text x="0" y="4" class="cm-elab">${esc(lab)}</text></g>` : ""}</g>`;
+    return `<g class="cm-edge pk-e ln-${e.line || "solid"}${e.user ? " is-user" : ""}${e.col ? " has-lc" : ""}${M.selE === e.key ? " is-sel" : ""}" data-e="${esc(e.key)}"><path d="${d}" class="cm-hit"/>${L.pre || ""}<path d="${L.d || d}" class="cm-line" style="${L.st || ""}"${mk}${ms}/>${L.post || ""}${lab ? `<g class="cm-elg" transform="translate(${G.mx},${G.my})"><rect class="cm-elbg" x="0" y="-10" width="0" height="20" rx="10"/><text x="0" y="4" class="cm-elab">${esc(lab)}</text></g>` : ""}</g>`;
   }
   return `<g class="cm-edge ln-${e.line || "solid"}${e.user ? " is-user" : ""}${e.w ? " has-w" : ""}${e.col ? " has-lc" : ""}${M.selE === e.key ? " is-sel" : ""}" data-e="${esc(e.key)}"${st ? ` style="${st}"` : ""}>${G.curved ? `<path d="M${G.sx} ${G.sy}Q${G.cx} ${G.cy} ${G.ex} ${G.ey}" class="cm-hit"/><path d="M${G.sx} ${G.sy}Q${G.cx} ${G.cy} ${G.ex} ${G.ey}" class="cm-line"${mk}${ms}/>` : `<line x1="${G.sx}" y1="${G.sy}" x2="${G.ex}" y2="${G.ey}" class="cm-hit"/><line x1="${G.sx}" y1="${G.sy}" x2="${G.ex}" y2="${G.ey}" class="cm-line"${mk}${ms}/>`}${lab ? `<g class="cm-elg" transform="translate(${G.mx},${G.my})"><rect class="cm-elbg" x="0" y="-10" width="0" height="20" rx="10"/><text x="0" y="4" class="cm-elab">${esc(lab)}</text></g>` : ""}</g>`;
 }
@@ -1210,7 +1231,7 @@ function paint(){
     const fs = n.size || Math.round((n.root ? 15 : 13) * (pt && pt.sz ? pt.sz : 1)), fam = n.font ? FONT_STACK[n.font] : pt && pt.font ? FONT_STACK[pt.font] : "", ink = n.text || autoInk(n.fill) || (pt ? pt.ink : "");
     const kind = (KIND[n.kind] || KIND.file)[0], conf = know && know[n.id] ? `, ${CONF[know[n.id]][0]}` : "";
     return `<g class="cm-node k-${n.kind} sh-${shape}${n.root ? " is-root" : ""}${n.color ? " has-col" : ""}${M.sel === n.id ? " is-sel" : ""}${M.connect === n.id ? " is-con" : ""}${hidden ? " is-blank" : ""}${qi >= 0 && Q.done.has(n.id) ? " is-got" : ""}${Q && Q.pick === n.id ? " is-pick" : ""}" data-n="${esc(n.id)}" data-col="${col}" data-dot="${dot ? 1 : ""}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(hidden ? `Blank ${qi + 1}` : `${n.label}, ${kind}${conf}`)}">
-      ${dot ? `<circle class="cm-kdot" r="4.5" style="fill:${col}"/>` : ""}<text class="cm-lab${n.font ? " f-" + n.font : ""}" y="${Math.round(fs * 0.36) + (pt && pt.dy || 0)}"${dot ? "" : ` text-anchor="middle" x="${pt && pt.dx || 0}"`} style="${n.size || (pt && pt.sz) ? `font-size:${fs}px;` : ""}${n.b === 1 ? "font-weight:800;" : n.b === -1 ? "font-weight:500;" : pt && pt.fw ? `font-weight:${pt.fw};` : ""}${n.i || (pt && pt.it) ? "font-style:italic;" : ""}${fam ? `font-family:${esc(fam)};` : ""}${ink ? `fill:${ink};` : ""}${pt && pt.ls ? `letter-spacing:${pt.ls}px;` : ""}${pt && pt.sc ? "font-variant:small-caps;" : ""}${pt && pt.halo ? `stroke:${pt.halo};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round;` : ""}${pt && pt.fx ? `filter:${pt.fx};` : ""}">${esc(label)}</text></g>`;
+      ${dot ? `<circle class="cm-kdot" r="4.5" style="fill:${col}"/>` : ""}<text class="cm-lab${n.font ? " f-" + n.font : ""}" y="${Math.round(fs * 0.36) + (pt && pt.dy || 0)}"${dot ? "" : ` text-anchor="middle" x="${pt && pt.dx || 0}"`} style="${n.size || (pt && pt.sz) ? `font-size:${fs}px;` : ""}${n.b === 1 ? "font-weight:800;" : n.b === -1 ? "font-weight:500;" : pt && pt.fw ? `font-weight:${pt.fw};` : ""}${n.i || (pt && pt.it) ? "font-style:italic;" : ""}${fam ? `font-family:${esc(fam)};` : ""}${ink ? `fill:${ink};` : ""}${pt && pt.ls ? `letter-spacing:${pt.ls}px;` : ""}${pt && pt.sc ? "font-variant:small-caps;" : ""}${pt && pkHalo(pt.halo, ink, n) ? `stroke:${pkHalo(pt.halo, ink, n)};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round;` : ""}${pt && pt.fx ? `filter:${pt.fx};` : ""}">${esc(label)}</text></g>`;
   }).join("");
   world.innerHTML = `<defs>${pk && pk.defs ? pk.defs : ""}<marker id="cmArr" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M0 0L10 5L0 10Z"/></marker><marker id="cmArrS" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M10 0L0 5L10 10Z"/></marker></defs><g class="cm-edges"></g><g class="cm-nodes">${nodes}</g>`;
   world.setAttribute("transform", viewT());
@@ -1253,10 +1274,17 @@ function paint(){
     if (pkb) {
       // a map style: its box for this idea, sized to the words (with room for its own decoration)
       const pt = pkText(pkb, n), pad = pt.pad || 0; let [w, h] = CMAP.boxSize("rounded", tw + pad, n.root, n.size, n.scale); h += pt.padH || 0;
-      const round = pkb.round === true || (pkb.round === "ideas" && !n.root); if (round) w = h = Math.round(Math.max(tw + 26, n.root ? 88 : 72) * (n.scale || 1));
-      if (n.bw) w = Math.max(tw + 26 + pad, n.bw); if (n.bh) h = Math.max((n.size || 13) * 1.9 + (pt.padH || 0), n.bh); if (round && (n.bw || n.bh)) w = h = Math.max(w, h);
+      const h0 = h, round = pkRound(pkb, n), fs = parseFloat(t.style.fontSize) || n.size || (n.root ? 15 : 13);
+      // a round box: its words in two lines when that's much narrower, so a long name doesn't make a plate bigger than the main idea's
+      const two = round && tw > fs * 7 ? wrapTwo(t, fs) : 0; if (two) tw = two;
+      if (round) w = h = Math.round(Math.max(Math.hypot(tw, fs * (two ? 2.1 : 0.9)) + 20 + pad, n.root ? 88 : 72) * (n.scale || 1));
+      const d0 = w; if (n.bw) w = Math.max(tw + 26 + pad, n.bw); if (n.bh) h = Math.max((n.size || 13) * 1.9 + (pt.padH || 0), n.bh);
+      // resized as a circle, both sizes are the same; one resized in another style (wide and short) becomes a circle about as big, not one as tall as it was wide
+      if (round && (n.bw || n.bh)) w = h = Math.max(d0, Math.round(Math.sqrt((n.bw || d0) * (n.bh || (n.bw ? h0 : d0)))));
       M.size[n.id] = [w, h];
-      let b = null; try { b = pkb.box({w, h, root: !!n.root, i: pkVar(n.id)}); } catch (e) {}
+      let b = null; try { b = pkb.box({w, h, root: !!n.root, i: pkVar(n.id), fs, fill: n.fill}); } catch (e) {}
+      // where the words sit can depend on the box's real size (under a photo, below an envelope's flap)
+      if (b && b.t && !two) { t.setAttribute("x", b.t.dx || 0); t.setAttribute("y", Math.round(fs * 0.36) + (b.t.dy || 0)); }
       if (b && b.o) { el.insertAdjacentHTML("afterbegin", (b.pre || "") + pkOutline(b.o, el.dataset.col, n) + (b.post || "")); el.classList.add("is-pk"); return; }
     }
     let [w, h] = CMAP.boxSize(shape, tw + (dot ? 20 : 0), n.root, n.size, n.scale);
@@ -1274,6 +1302,13 @@ function paint(){
   if (need.length && document.fonts && document.fonts.load) Promise.all(need.map(f => document.fonts.load(`16px "${f}"`).catch(() => null))).then(() => { need.forEach(f => { M.fontsOk[f] = true; }); if (shown()) paint(); });
   tools(); panel(); legend(know); embPreviews(world, embLater);
   fire("cm-painted", M.own, world);
+}
+// a label's words in two lines (split at the space nearest the middle, the text itself unchanged): its new width, or 0 when it has no space to split at
+function wrapTwo(t, fs){
+  const s = t.textContent, half = s.length / 2; let at = -1; for (let i = s.indexOf(" "); i > 0; i = s.indexOf(" ", i + 1)) if (at < 0 || Math.abs(i - half) < Math.abs(at - half)) at = i;
+  if (at < 0) return 0;
+  const x = t.getAttribute("x") || 0; t.innerHTML = `<tspan x="${x}" dy="${(-0.58 * fs).toFixed(1)}">${esc(s.slice(0, at + 1))}</tspan><tspan x="${x}" dy="${(1.16 * fs).toFixed(1)}">${esc(s.slice(at + 1))}</tspan>`;
+  try { return t.getBBox().width; } catch (e) { return 0; }
 }
 function legend(know){
   const L = M.el.querySelector(".cm-legend"); if (!L) return;
@@ -1553,6 +1588,7 @@ function resizeTo(id, nw, nh, d){
   const n = M.byId[id]; if (!n) return;
   const x = userOf(M.own), cur = CMAP.styleOf(x.styles[id]), next = Object.assign({}, cur);
   if (n.img || n.emb) next.scale = Math.max(0.6, Math.min(3, Math.round((n.scale || 1) * nw / d.w0 * 100) / 100));
+  else if (pkRound(M.pk, n)) next.bw = next.bh = d.rsz === "se" ? Math.max(nw, nh) : d.rsz === "s" || d.rsz === "n" ? nh : nw;
   else { if (d.rsz !== "s" && d.rsz !== "n") next.bw = nw; if (d.rsz !== "e" && d.rsz !== "w") next.bh = nh; }
   x.styles = Object.assign({}, x.styles, {[id]: CMAP.styleOf(next)});
   saveUser(x, `Resized ${n.label || "a box"}`); rebuild(true); paint();
@@ -2120,12 +2156,13 @@ function listHtml(){
   const cards = list.map(x => {
     const c = courseOf(x.cid), pk = mapPeek(x), n = pk, head = sort === "course" && cl(x) !== lastCourse ? (lastCourse = cl(x), `<h3 class="fsec cm-grp">${esc(cl(x))}</h3>`) : "";
     const open = `data-act="cm-open" data-kind="${x.exam ? "exam" : "course"}" data-id="${esc(x.exam ? x.id : x.cid)}" data-map="${esc(x.exam ? "" : x.id)}"`;
-    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"} · ${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).join(" · ");
+    // each part keeps its words together, so a narrow card breaks between parts, not "from the Prep" over a lone "Plan"
+    const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"}` : "", n ? `${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).map(t => `<span class="cm-mpart">${esc(t)}</span>`).join(" · ");
     const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 17}" height="${w || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     return `${head}<article class="cm-mapcard" data-rv="${esc(rvKey(x))}" style="--c:${esc(colorOf(x.cid))}">
       <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
       <div class="cm-cfoot cm-cfoot-bar">
-      <div class="cm-crow"><span class="mini cm-csub">${esc(meta)}</span>
+      <div class="cm-crow"><span class="mini cm-csub">${meta}</span>
       <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
     </article>`;
   }).join("");
@@ -2437,7 +2474,7 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-canvas.cm-pkn .cm-edge:not(.has-lc) .cm-line{stroke:color-mix(in srgb,var(--pk-line) 62%,transparent)}
 .cm-canvas.cm-pkn .cm-arrow{fill:color-mix(in srgb,var(--pk-line) 80%,var(--ink))}
 .cm-canvas.cm-pk .cm-elbg{fill:var(--pk-cbg);stroke:var(--pk-cbd)}
-.cm-canvas.cm-pk .cm-elab{fill:var(--pk-cink);font-family:var(--pk-cf,inherit)}
+.cm-canvas.cm-pk .cm-elab{fill:var(--pk-cink);font-family:var(--pk-cf,inherit);font-size:var(--pk-cs,11.5px)}
 .cm-canvas.cm-pk .cm-node.is-sel .pk-o{filter:drop-shadow(0 0 2px var(--accent,#2F6FE4)) drop-shadow(0 0 5px var(--accent,#2F6FE4))!important}
 .cm-canvas.cm-pk .cm-node.is-con .pk-o{stroke-dasharray:5 3}
 .cm-canvas.cm-pk .cm-edge.is-sel .cm-line{filter:drop-shadow(0 0 3px var(--accent,#2F6FE4)) drop-shadow(0 0 1px var(--accent,#2F6FE4))!important}
@@ -2722,6 +2759,8 @@ path.cm-line,path.cm-hit{fill:none}
 .rv-tabs .rv-short{display:none}
 @media (max-width:480px){.rv-tabs .rv-long{display:none}.rv-tabs .rv-short{display:inline}}
 @media (max-width:860px){.cm-chiptog .cm-ml{display:none}.cm-chiptog .cm-ms{display:inline}}
+/* tablet width: the tools squeezed the map's name to "Final Ex…" and broke Map Style over two lines; they get their own row under the name */
+@media (min-width:641px) and (max-width:860px){.cm-top{flex-wrap:wrap;row-gap:8px}.cm-tt{flex:1 1 0;max-width:none}.cm-tools{order:3;flex:1 1 100%;padding:0}.cm-tools .cm-mb{white-space:nowrap}}
 @media (max-width:640px){dialog:has(.cm-sheet){width:100%;max-width:100%;height:100%;max-height:100%;margin:0;border-radius:0}
   .cm-top{flex-wrap:wrap;padding:6px 8px 6px 10px;gap:6px 8px;padding-top:max(6px,env(safe-area-inset-top))}
   .cm-hic{width:30px;height:30px;border-radius:10px}

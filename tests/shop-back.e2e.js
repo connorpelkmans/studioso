@@ -1,5 +1,6 @@
 // node tests/shop-back.e2e.js
-// The Style Shop opened from Settings shows Back to Settings where its X goes (the two used to sit on top of each other);
+// The Style Shop opened from Settings shows Back to Settings at the left and keeps its X at the right, like other sheets opened
+// from Settings (the two used to sit on top of each other);
 // opened any other way, it keeps the X
 const http = require("http"), fs = require("fs"), path = require("path");
 const assert = require("assert");
@@ -27,7 +28,8 @@ const server = http.createServer((req, res) => {
   await page.waitForTimeout(1800);
   const r = await page.evaluate(() => [...document.querySelectorAll("#dlg .sheet-head > .icon-btn")].map(b => ({cls: b.className, act: b.dataset.act || "", shown: !!b.offsetParent, x: Math.round(b.getBoundingClientRect().x), y: Math.round(b.getBoundingClientRect().y)})));
   const shown = r.filter(b => b.shown);
-  ok(shown.length === 1 && /us-ret/.test(shown[0].cls), "opened from Settings, the shop's header shows only Back to Settings, no X under it: " + JSON.stringify(r));
+  const ret = shown.find(b => /us-ret/.test(b.cls)), x = shown.find(b => b.act === "close");
+  ok(shown.length === 2 && ret && x && ret.x < 100 && x.x > ret.x + 100, "opened from Settings, the shop's header has Back to Settings at the left and its X at the right, never on top of each other: " + JSON.stringify(r));
   await page.click("#dlg .us-ret"); await page.waitForTimeout(1000);
   ok(await page.evaluate(() => !!document.querySelector("#dlg .us")), "Back goes to Settings");
   await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "sbh-go"; b.dataset.id = "home"; document.body.appendChild(b); b.click(); b.remove(); });

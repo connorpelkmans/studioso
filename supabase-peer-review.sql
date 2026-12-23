@@ -94,7 +94,11 @@ language sql stable security definer set search_path = public as $$
     or exists (select 1 from public.peer_reviews r where r.id = p_review and (r.open_marks or r.owner_id = p_author)))
 $$;
 
-grant select on public.peer_reviews, public.peer_review_files, public.peer_review_people to authenticated;
+grant select on public.peer_reviews, public.peer_review_files to authenticated;
+-- who is in a review and how far along they are; what each reviewer wrote (ratings, works, improve) comes only through
+-- my_peer_reviews, which shows it to the people meant to see it
+revoke select on public.peer_review_people from authenticated;
+grant select (review_id, user_id, status, invited_at, sent_at) on public.peer_review_people to authenticated;
 grant select, insert, update on public.peer_review_marks to authenticated;
 drop policy if exists "peer review read" on public.peer_reviews;
 create policy "peer review read" on public.peer_reviews for select to authenticated using (public.sbpr_can_read(id));
@@ -282,6 +286,7 @@ begin
   delete from public.peer_reviews r where (r.status = 'closed' and r.closed_at < now() - interval '60 days') or (r.status = 'open' and r.created_at < now() - interval '180 days');
 end $$;
 
+revoke all on function public.peer_reviews_purge() from public, anon, authenticated;   -- the cleanup job's, not a member's
 revoke all on function public.sbpr_can_read(uuid), public.sbpr_is_owner(uuid), public.sbpr_can_mark(uuid), public.sbpr_mark_visible(uuid, uuid), public.sbpr_file_ok(text), public.sbpr_mark_guard(), public.peer_reviews_purge() from public, anon;
 grant execute on function public.sbpr_can_read(uuid), public.sbpr_is_owner(uuid), public.sbpr_can_mark(uuid), public.sbpr_mark_visible(uuid, uuid), public.sbpr_file_ok(text) to authenticated;
 revoke all on function public.create_peer_review(text, text, text, jsonb, date, boolean, jsonb, uuid[], uuid), public.invite_peer_review(uuid, uuid[]), public.my_peer_reviews(),
