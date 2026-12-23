@@ -26,24 +26,38 @@
   <div class="wrap">
     <div class="st-head">
       <div><h1>Launch Stats</h1><p class="st-sub" id="st-sub">Totals only. No one is tracked.</p></div>
-      <label class="st-range">Show <select id="st-days"><option value="14">2 weeks</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option></select></label>
+      <label class="st-range">Show <select id="st-days"><option value="14">2 weeks</option><option value="30" selected>30 days</option><option value="60">60 days</option><option value="90">90 days</option><option value="182">6 months</option><option value="364">1 year</option></select></label>
     </div>
     <div id="st-msg" class="panel" role="status">Loading…</div>
     <div id="st-body" hidden>
+      <div class="st-tabs" role="tablist" aria-label="Stats">
+        <button type="button" role="tab" id="st-t-overview" data-tab="overview" aria-controls="st-p-overview" aria-selected="true">Overview</button>
+        <button type="button" role="tab" id="st-t-new" data-tab="new" aria-controls="st-p-new" aria-selected="false" tabindex="-1">New Accounts</button>
+        <button type="button" role="tab" id="st-t-back" data-tab="back" aria-controls="st-p-back" aria-selected="false" tabindex="-1">Coming Back</button>
+        <button type="button" role="tab" id="st-t-use" data-tab="use" aria-controls="st-p-use" aria-selected="false" tabindex="-1">Usage</button>
+        <button type="button" role="tab" id="st-t-plans" data-tab="plans" aria-controls="st-p-plans" aria-selected="false" tabindex="-1">Plans</button>
+        <button type="button" role="tab" id="st-t-feedback" data-tab="feedback" aria-controls="st-p-feedback" aria-selected="false" tabindex="-1">Feedback</button>
+        <button type="button" role="tab" id="st-t-health" data-tab="health" aria-controls="st-p-health" aria-selected="false" tabindex="-1">Health</button>
+        <button type="button" role="tab" id="st-t-numbers" data-tab="numbers" aria-controls="st-p-numbers" aria-selected="false" tabindex="-1">All Numbers</button>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-overview" aria-labelledby="st-t-overview" tabindex="0">
       <h2 class="st-h">Today So Far</h2>
       <div class="st-tiles" id="st-today"></div>
-      <h2 class="st-h">Coming Back</h2>
-      <p class="st-note">Of the accounts made in this period, how many opened Studyboard again 1, 7 and 30 days later. Only days that have fully passed count.</p>
-      <div class="st-tiles st-tiles-3" id="st-ret"></div>
-      <h2 class="st-h">Getting Set Up</h2>
-      <p class="st-note">Set up = within 24 hours of making the account, at least one course and three real deadlines (not Study sessions). The goal is more new accounts set up, and set-up accounts coming back more often than the others.</p>
-      <div class="st-tiles st-tiles-3" id="st-setup"></div>
-      <h2 class="st-h">Would They Miss It?</h2>
-      <p class="st-note">"How would you feel if you could no longer use Studyboard?", asked once in the app of accounts at least 14 days old and active on 3 or more days. The usual bar is 40% "Very disappointed", from at least 40 answers.</p>
-      <div class="st-tiles st-tiles-3" id="st-pmf"></div>
-      <div id="st-pmf-more"></div>
-      <p class="st-note st-gap">Accounts that saved something in the 7 and 30 days up to the latest counted day. Daily ÷ monthly is how many of the month's people come on a typical day.</p>
-      <div class="st-tiles st-tiles-3" id="st-active"></div>
+      <h2 class="st-h">This Period</h2>
+      <p class="st-note">Against the same number of days just before it.</p>
+      <div class="st-tiles" id="st-glance"></div>
+      <h2 class="st-h">Trends</h2>
+      <div class="st-charts st-gap" id="st-charts-overview"></div>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-new" aria-labelledby="st-t-new" tabindex="0" hidden>
+      <h2 class="st-h">From Sign-Up to Regular</h2>
+      <p class="st-note">The accounts made in this period, and how far each has come. The biggest drop is the step to work on next.</p>
+      <div class="st-split">
+        <section class="st-card"><h3>How Far They Get</h3><p>Share of the new accounts</p><div id="st-journey"></div></section>
+        <section class="st-card"><h3>Where New Devices Came From</h3><p>From usage totals, counted once a new device comes back another day. Put ?src=name on a link you post (studyboardapp.com/?src=reel_exam) to see it here by name.</p><div id="st-sources"></div></section>
+        <section class="st-card"><h3>How They Sign In</h3><p>All accounts (new this period in brackets). One account can have more than one.</p><div id="st-signin"></div></section>
+        <section class="st-card"><h3>Invites This Period</h3><p>Friends who joined from someone's link, and how it went</p><div id="st-inv"></div></section>
+      </div>
       <h2 class="st-h">First Day Setup</h2>
       <p class="st-note">Of the accounts made in this period, how many had added a course, a task or a deck by the night they joined.</p>
       <div class="st-tiles st-tiles-3" id="st-firstday"></div>
@@ -51,50 +65,95 @@
         <section class="st-card"><h3>First Setup</h3><p>Devices that started the welcome setup, and how it ended</p><div id="st-ob"></div></section>
         <section class="st-card"><h3>Where Setup Was Skipped</h3><p>Share of skips at each step</p><div id="st-ob-skip"></div></section>
       </div>
-      <h2 class="st-h">Plans</h2>
-      <div class="st-tiles" id="st-plans"></div>
+      <h2 class="st-h">Trends</h2>
+      <div class="st-charts st-gap" id="st-charts-new"></div>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-back" aria-labelledby="st-t-back" tabindex="0" hidden>
+      <h2 class="st-h">After Signing Up</h2>
+      <p class="st-note">Of the accounts made in this period, how many opened Studyboard again 1, 7 and 30 days later. Only days that have fully passed count.</p>
+      <div class="st-tiles st-tiles-3" id="st-ret"></div>
+      <h2 class="st-h">Getting Set Up</h2>
+      <p class="st-note">Set up = within 24 hours of making the account, at least one course and three real deadlines (not Study sessions). The goal is more new accounts set up, and set-up accounts coming back more often than the others.</p>
+      <div class="st-tiles st-tiles-3" id="st-setup"></div>
+      <h2 class="st-h">How Regular</h2>
+      <p class="st-note">Accounts that saved something in the 7 and 30 days up to the latest counted day. Daily ÷ monthly is how many of the month's people come on a typical day.</p>
+      <div class="st-tiles st-tiles-3" id="st-active"></div>
+      <div class="st-split">
+        <section class="st-card"><h3>When Accounts Were Last Active</h3><p>All accounts, by the last time they saved something</p><div id="st-recent"></div></section>
+        <section class="st-card"><h3>Days of the Week</h3><p>Accounts active on an average day (UTC), for when to post, release or do maintenance</p><div id="st-weekday"></div></section>
+      </div>
+      <h2 class="st-h">Trends</h2>
+      <div class="st-charts st-gap" id="st-charts-back"></div>
+      <h2 class="st-h" id="st-coh-h">Each Day's New Accounts</h2>
+      <div class="st-table-wrap"><table class="st-table" id="st-cohorts"></table></div>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-use" aria-labelledby="st-t-use" tabindex="0" hidden>
       <h2 class="st-h">What Students Use</h2>
       <p class="st-note" id="st-use-note"></p>
       <div class="st-tiles" id="st-use-tiles"></div>
       <div class="st-split">
         <section class="st-card"><h3>Parts of Studyboard</h3><p>Share of reporting devices that used each part on an average day</p><div id="st-features"></div></section>
-        <section class="st-card"><h3>Kinds of Device</h3><p>Devices that checked in, this period</p><div id="st-platforms"></div></section>
-        <section class="st-card"><h3>App Versions</h3><p id="st-ver-note">Devices that checked in on the latest day</p><div id="st-versions"></div></section>
+        <section class="st-card"><h3>Accounts With at Least One</h3><p>Share of all accounts</p><div id="st-lib"></div></section>
+        <section class="st-card"><h3>Connected Features</h3><p>Share of all accounts that use each, counted each night</p><div id="st-connect"></div></section>
+        <section class="st-card"><h3>School Systems</h3><p>Accounts syncing each kind, counted each night. Which to fix or polish first.</p><div id="st-lms"></div></section>
         <section class="st-card"><h3>Browser Languages</h3><p>Reporting devices, this period</p><div id="st-langs"></div></section>
       </div>
       <h2 class="st-h">What Accounts Have</h2>
       <p class="st-note">Right now, across all accounts.</p>
       <div class="st-tiles" id="st-lib-tiles"></div>
-      <div class="st-split"><section class="st-card"><h3>Accounts With at Least One</h3><p>Share of all accounts</p><div id="st-lib"></div></section>
-        <section class="st-card"><h3>Invites This Period</h3><p>Friends who joined from someone's link, and how it went</p><div id="st-inv"></div></section></div>
-      <h2 class="st-h">Credits</h2>
-      <p class="st-note">The companion credits economy in this period: earned by studying, bought, and spent in the shop.</p>
-      <div class="st-tiles st-tiles-3" id="st-credits"></div>
-      <h2 class="st-h">Health</h2>
-      <div class="st-tiles" id="st-health-tiles"></div>
-      <div class="st-split">
-        <section class="st-card"><h3>Opening Speed</h3><p>Reporting devices, by how long the day's first opening took</p><div id="st-load"></div></section>
-        <section class="st-card"><h3>Accounts Deleted</h3><p>This period, by how old the account was</p><div id="st-deleted"></div></section>
-        <section class="st-card"><h3>Feedback and Bug Reports</h3><p>This period, by kind (still new in brackets)</p><div id="st-feedback"></div></section>
+      <h2 class="st-h">Trends</h2>
+      <div class="st-charts st-gap" id="st-charts-use"></div>
       </div>
-      <h2 class="st-h">Every Day</h2>
-      <div class="st-charts" id="st-charts"></div>
+      <div class="st-panel" role="tabpanel" id="st-p-plans" aria-labelledby="st-t-plans" tabindex="0" hidden>
+      <h2 class="st-h">Plans</h2>
+      <div class="st-tiles" id="st-plans"></div>
+      <div class="st-split">
+        <section class="st-card"><h3>Paying Accounts, by Plan</h3><p>Right now</p><div id="st-plan-mix"></div></section>
+        <section class="st-card"><h3>After the Free Weeks</h3><p>Accounts whose free weeks ended in this period, and where they are now</p><div id="st-after"></div></section>
+      </div>
       <h2 class="st-h">Upgrade Offers</h2>
       <p class="st-note">How often each Pro offer was shown on the free plan, a price was tapped, and Pro was bought after it.</p>
       <div class="st-table-wrap"><table class="st-table" id="st-upgrades"></table></div>
-      <h2 class="st-h">Crash Reports by Version</h2>
-      <p class="st-note">Anonymous error reports in this period. Per 100 devices uses the devices that checked in with that version.</p>
-      <div class="st-table-wrap"><table class="st-table" id="st-errors"></table></div>
-      <h2 class="st-h">Each Day's New Accounts</h2>
-      <div class="st-table-wrap"><table class="st-table" id="st-cohorts"></table></div>
-      <h2 class="st-h">All Numbers</h2>
-      <div class="st-table-wrap"><table class="st-table" id="st-days-table"></table></div>
-      <p class="st-note" id="st-foot"></p>
+      <h2 class="st-h">Credits</h2>
+      <p class="st-note">The companion credits economy in this period: earned by studying, bought, and spent in the shop.</p>
+      <div class="st-tiles st-tiles-3" id="st-credits"></div>
+      <h2 class="st-h">Trends</h2>
+      <div class="st-charts st-gap" id="st-charts-plans"></div>
       <section id="st-starter" class="st-starter" aria-labelledby="st-starter-h">
         <h2 class="st-h" id="st-starter-h">Starter AI</h2>
         <p class="st-note">A new account's first 2 months of AI for the Pro tools. Totals only. No prompts, no course names, no individual students. Groups under 5 are hidden.</p>
         <div id="st-starter-body"><p class="st-dim">Loading…</p></div>
       </section>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-feedback" aria-labelledby="st-t-feedback" tabindex="0" hidden>
+      <h2 class="st-h">Would They Miss It?</h2>
+      <p class="st-note">"How would you feel if you could no longer use Studyboard?", asked once in the app of accounts at least 14 days old and active on 3 or more days. The usual bar is 40% "Very disappointed", from at least 40 answers.</p>
+      <div class="st-tiles st-tiles-3" id="st-pmf"></div>
+      <div id="st-pmf-more"></div>
+      <h2 class="st-h">Messages</h2>
+      <div class="st-tiles st-tiles-3" id="st-fb-tiles"></div>
+      <div class="st-split">
+        <section class="st-card"><h3>Feedback and Bug Reports</h3><p>This period, by kind (still new in brackets)</p><div id="st-feedback"></div></section>
+      </div>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-health" aria-labelledby="st-t-health" tabindex="0" hidden>
+      <h2 class="st-h">Health</h2>
+      <div class="st-tiles st-tiles-3" id="st-health-tiles"></div>
+      <div class="st-split">
+        <section class="st-card"><h3>Opening Speed</h3><p>Reporting devices, by how long the day's first opening took</p><div id="st-load"></div></section>
+        <section class="st-card"><h3>Accounts Deleted</h3><p>This period, by how old the account was</p><div id="st-deleted"></div></section>
+        <section class="st-card"><h3>App Versions</h3><p id="st-ver-note">Devices that checked in on the latest day</p><div id="st-versions"></div></section>
+        <section class="st-card"><h3>Kinds of Device</h3><p>Devices that checked in, this period</p><div id="st-platforms"></div></section>
+      </div>
+      <h2 class="st-h">Crash Reports by Version</h2>
+      <p class="st-note">Anonymous error reports in this period. Per 100 devices uses the devices that checked in with that version.</p>
+      <div class="st-table-wrap"><table class="st-table" id="st-errors"></table></div>
+      </div>
+      <div class="st-panel" role="tabpanel" id="st-p-numbers" aria-labelledby="st-t-numbers" tabindex="0" hidden>
+      <h2 class="st-h">Every Day</h2>
+      <div class="st-table-wrap"><table class="st-table" id="st-days-table"></table></div>
+      <p class="st-note" id="st-foot"></p>
+      </div>
     </div>
   </div>
 </main>
