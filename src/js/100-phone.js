@@ -275,7 +275,7 @@
     const body = st === "off"
       ? `<p style="margin:0">Keep your AI keys on every device you sign in on. They are locked with a passphrase you choose, before they leave this device, so Studyboard's servers only ever hold scrambled text they can't read.</p>
          <label class="f"><span class="lh">Passphrase ${REQ}</span><input type="password" name="pass" required minlength="8" autocomplete="new-password" autofocus></label>
-         <label class="f"><span class="lh">Type it again ${REQ}</span><input type="password" name="pass2" required minlength="8" autocomplete="new-password"></label>
+         <label class="f"><span class="lh">Type It Again ${REQ}</span><input type="password" name="pass2" required minlength="8" autocomplete="new-password"></label>
          <p class="mini" style="margin:0">Write it down somewhere safe. If you forget it, turn this off and set it up again from a device that still has your keys.</p>`
       : c
       ? `<p style="margin:0">Your AI keys are waiting from another device. Enter the passphrase you chose there.</p>

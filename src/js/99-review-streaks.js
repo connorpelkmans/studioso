@@ -292,7 +292,7 @@ function reviewCardHtml(){
   if (!RS.cardShown({period, review: reviewCfg(), snoozeDay: lsr(SNOOZE), today, worth: RS.worth(st)})) return "";
   const when = whenWord(period);
   return `<section class="wkr-card" role="region" aria-label="${esc(tr("review.card.aria", "Weekly review"))}">
-    <div class="wkr-t"><b>${esc(period.kind === "mon" ? tr("review.card.titleLast", "Last week in review") : tr("review.card.title", "Your week in review"))}</b><span class="wkr-s">${esc(cardSummary(st, period))}</span></div>
+    <div class="wkr-t"><b>${esc(period.kind === "mon" ? tr("review.card.titleLast", "Last Week in Review") : tr("review.card.title", "Your Week in Review"))}</b><span class="wkr-s">${esc(cardSummary(st, period))}</span></div>
     <div class="wkr-acts"><button type="button" class="btn small primary" data-act="wkr-open">${esc(tr("review.card.open", "See My Week"))}</button><button type="button" class="btn small" data-act="wkr-later" aria-label="${esc(tr("review.card.laterAria", "Not now, hide the review for today"))}">${esc(tr("review.card.later", "Not Now"))}</button><button type="button" class="btn small" data-act="wkr-skip" aria-label="${esc(tr("review.card.skipAria", "Skip the review for {when}", {when}))}">${esc(tr("review.card.skip", "Skip This Week"))}</button></div>
   </section>`;
 }
@@ -316,7 +316,7 @@ function suggestTo(list){
 }
 function sectionDone(st){
   const n = st.doneN, when = whenWord(RV.period);
-  let h = `<section class="wkr-sec"><h3>${esc(tr("review.done.h", "What got done"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3>${esc(tr("review.done.h", "What Got Done"))}</h3>`;
   if (n) {
     h += `<p class="wkr-big"><b>${esc(SBI18N.fmtN(n))}</b> ${esc(trn("review.done.n", n, "task finished {when}|tasks finished {when}", {when}))}</p>`;
     const extra = [];
@@ -331,7 +331,7 @@ function sectionDone(st){
 }
 function sectionTime(st){
   const t = st.minutes;
-  let h = `<section class="wkr-sec"><h3>${esc(tr("review.time.h", "Time studied"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3>${esc(tr("review.time.h", "Time Studied"))}</h3>`;
   if (t.tracked) {
     const rows = t.courses.map(x => ({id: x.id, label: x.id ? courseName(x.id) : tr("review.time.other", "Not tied to a course"), min: x.min, color: x.id ? colorOf(x.id) : "var(--muted)"}));
     if (t.other) rows.push({id: "", label: tr("review.time.other", "Not tied to a course"), min: t.other, color: "var(--muted)"});
@@ -347,7 +347,7 @@ function sectionTime(st){
 }
 function sectionSlipped(st){
   const L = st.slipped, to = suggestTo(L.slice(0, slipLimit()));
-  let h = `<section class="wkr-sec"><h3 id="wkrSlipH" tabindex="-1">${esc(tr("review.slip.h", "Dates that passed"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3 id="wkrSlipH" tabindex="-1">${esc(tr("review.slip.h", "Dates That Passed"))}</h3>`;
   if (!L.length) return h + `<p>${esc(tr("review.slip.none", "Nothing is waiting on a new date. That is a tidy list."))}</p>${st.moved ? `<p class="mini">${esc(trn("review.slip.moved", st.moved, "{n} due date was moved this week.|{n} due dates were moved this week."))}</p>` : ""}</section>`;
   h += `<p class="mini" style="margin:0 0 6px">${esc(tr("review.slip.intro", "These are still open and their dates have passed. Give each a new day, or leave them be."))}</p><ul class="wkr-list">`;
   L.slice(0, RV && RV.moreSlip ? slipLimit() : 6).forEach(x => {
@@ -364,7 +364,7 @@ function sectionSlipped(st){
   return h + `</section>`;
 }
 function sectionPlan(period, plan){
-  const when = period.nextStart <= todayISO() ? tr("review.plan.hthis", "This week") : tr("review.plan.h", "Next week");
+  const when = period.nextStart <= todayISO() ? tr("review.plan.hthis", "This Week") : tr("review.plan.h", "Next Week");
   let h = `<section class="wkr-sec"><h3>${esc(when)}</h3>`;
   if (!plan || !plan.days.length) return h + `<p>${esc(tr("review.plan.none", "Nothing is scheduled yet. A quiet week is a fine week."))}</p></section>`;
   h += `<p style="margin:0">${esc(tr("review.plan.lv", "It looks like {level}.", {level: levelWord(plan.level)}))}${plan.headline ? " " + esc(tr("review.plan.head", "The main things: {what}.", {what: plan.headline})) : ""}</p>`;
@@ -373,7 +373,7 @@ function sectionPlan(period, plan){
   return h + `</section>`;
 }
 function sectionExams(rows){
-  let h = `<section class="wkr-sec"><h3>${esc(tr("review.exam.h", "Exams and quizzes coming up"))}</h3>`;
+  let h = `<section class="wkr-sec"><h3>${esc(tr("review.exam.h", "Exams and Quizzes Coming Up"))}</h3>`;
   if (!rows.length) return h + `<p>${esc(tr("review.exam.none", "No exams or quizzes in the next three weeks."))}</p><p class="mini">${esc(tr("review.exam.tip", "When one is added, Exam Prep can build a study plan for it."))}</p></section>`;
   h += `<ul class="wkr-list">${rows.map(x => `<li>${dot(x.courseId)}<span class="wkr-li"><button type="button" class="link-btn" data-act="edit-task" data-id="${esc(x.id)}">${esc(x.title)}</button><span class="mini">${esc(courseName(x.courseId))} · ${esc(dayShort(x.due))}${x.plan ? " · " + esc(tr("review.exam.plan", "study plan in place")) : ""}</span></span>${x.noPrep ? `<button type="button" class="btn small" data-act="wkr-prep" data-id="${esc(x.id)}" aria-label="${esc(tr("review.exam.prepAria", "Plan my prep for {title}", {title: x.title}))}">${esc(tr("review.exam.prep", "Plan My Prep"))}</button>` : ""}</li>`).join("")}</ul>`;
   return h + `</section>`;
@@ -428,7 +428,7 @@ function reviewBody(){
       <button type="button" class="btn small ai-btn" data-act="wkr-ai" ${RV.ai.busy ? "disabled" : ""}>${RV.ai.busy ? `<span class="ai-spin" aria-hidden="true"></span> ${esc(tr("review.ai.busy", "Writing…"))}` : AI_ICON + " " + esc(RV.ai.text ? tr("review.ai.again", "Write It Again") : tr("review.ai.btn", "Write a Recap"))}</button></section>` : "";
   return `<p class="wkr-range">${esc(range)}${period.kind === "sofar" ? ` <span class="mini">${esc(tr("review.sofar", "(so far this week)"))}</span>` : ""}</p>
     ${sectionDone(st)}${streakLine}${sectionTime(st)}${coachPro}${sectionSlipped(st)}${sectionPlan(period, plan)}${sectionExams(rows)}${coach}
-    ${coach ? "" : `<section class="wkr-sec wkr-idea"><h3>${esc(tr("review.idea.h", "One gentle idea"))}</h3><p style="margin:0">${esc(ideaText(idea, plan))}</p></section>`}${ai}
+    ${coach ? "" : `<section class="wkr-sec wkr-idea"><h3>${esc(tr("review.idea.h", "One Gentle Idea"))}</h3><p style="margin:0">${esc(ideaText(idea, plan))}</p></section>`}${ai}
     <p class="status-msg" id="wkrMsg" aria-live="polite">${esc(RV.ai.msg || "")}</p>`;
 }
 // A move can be taken back right in the sheet

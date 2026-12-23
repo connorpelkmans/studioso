@@ -208,7 +208,7 @@
       <button type="button" data-act="legal-terms"><span>Terms of Service</span></button>
       <button type="button" data-act="bug-open"><span>Report a Bug or Send Feedback</span></button>
     </div>
-    <h3>Credits and licenses</h3>
+    <h3>Credits and Licenses</h3>
     <ul class="about-credits">
       <li><b>Atkinson Hyperlegible</b> and <b>Atkinson Hyperlegible Next</b> typefaces, by the Braille Institute. SIL Open Font License 1.1.</li>
       <li><b>Lexend</b> typeface, by the Lexend Project Authors. SIL Open Font License 1.1.</li>
@@ -232,7 +232,7 @@
   function legalSheet(title, html, back){
     backFn = back || null;
     openSheet(`<div class="sheet legal-sheet">${head(title)}<div class="sheet-body legal" tabindex="0">${html}</div>
-      <div class="sheet-foot">${back ? `<button type="button" class="btn" data-act="legal-back">Back</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Close</button></div></div>`);
+      <div class="sheet-foot">${back ? `<button type="button" class="btn${back.settings ? " lg-to-set" : ""}" data-act="legal-back">Back</button>` : ""}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Close</button></div></div>`);
     const b = dlg.querySelector(".legal"); if (b) b.scrollTop = 0;
   }
   const showPrivacy = back => legalSheet("Privacy Policy", PRIVACY(), back);
@@ -247,7 +247,8 @@
     }
     if (el && el.closest(".plan-sheet") && window.PLAN && PLAN.openSheet) return () => PLAN.openSheet();
     if (el && el.closest(".about-links")) { const keep = backFn; return () => showAbout(keep); }
-    return () => menuSheet();
+    const toSettings = () => menuSheet(); toSettings.settings = true;
+    return toSettings;
   }
   // One line for the sign-in screen
   function line(){
