@@ -1388,13 +1388,53 @@ const LS2_IDB = "coursework:v2:idb", SPILL_KEY = "device:v2", SPILL_AT = 3e6;
 const spillMarked = () => { try { return !!localStorage.getItem(LS2_IDB); } catch(e) { return false; } };
 const spillOk = () => typeof indexedDB !== "undefined" && !inPreview();
 let spilled = spillMarked(), spillRaw = null, spillMoving = false, spillNext = null, spillT = 0, spillQ = null, spillChain = Promise.resolve();
+/* IndexedDB can't finish a write while the page is closing, so what changed since its last finished one is also kept in
+   localStorage, which can (one small record per tab). The next launch adds it back (lateApply) */
+const SPILL_LATE = "coursework:v2:late:", lateKey = SPILL_LATE + Math.random().toString(36).slice(2, 10);
+const late = new Map(); let lateN = 0, lateOld = [];
+const lateMark = (kind, id) => { if (!demoDrawing) late.set(kind + ":" + id, ++lateN); };
+function lateWrite(){
+  if (deviceWiping || demoDrawing || !late.size) return;
+  const put = big => {
+    const items = {};
+    late.forEach((n, key) => { const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]], v = m && m[key.slice(i + 1)] || null; if (key !== "settings:" && !(big && v && JSON.stringify(v).length > big)) items[key] = v; });
+    localStorage.setItem(lateKey, JSON.stringify(Object.assign({at: Date.now(), items}, late.has("settings:") ? {settings: state.settings} : {})));
+  };
+  // (an item too big for it is left out, so the rest still fits)
+  try { put(0); } catch(e) { try { put(1e5); } catch(e2) {} }
+}
+function lateDone(upTo){
+  late.forEach((n, key) => { if (n <= upTo) late.delete(key); });
+  try { lateOld.splice(0).forEach(k => localStorage.removeItem(k)); if (!late.size) localStorage.removeItem(lateKey); } catch(e) {}
+}
+function lateApply(){
+  if (spillBlocked) return;
+  let keys = []; try { keys = Object.keys(localStorage).filter(k => k.startsWith(SPILL_LATE) && k !== lateKey); } catch(e) {}
+  const recs = keys.map(k => { try { return [k, JSON.parse(localStorage.getItem(k))]; } catch(e) { return [k, null]; } }).sort((a, b) => ((a[1] || {}).at || 0) - ((b[1] || {}).at || 0));
+  recs.forEach(([, r]) => {
+    if (!r || typeof r !== "object") return;
+    Object.entries(r.items || {}).forEach(([key, v]) => {
+      const i = key.indexOf(":"), kind = key.slice(0, i), id = key.slice(i + 1), m = state[KIND_MAP[kind]], cur = m && m[id];
+      if (!m || kind === "trash") return;
+      // another tab saved a newer version of it since
+      if (cur && Number(cur.updated) > (v ? Number(v.updated) || 0 : r.at)) return;
+      if (v) m[id] = norm(kind, v); else delete m[id];
+      lateMark(kind, id);
+    });
+    if (r.settings && typeof r.settings === "object" && r.at > (Number(state.updated) || 0)) { state.settings = r.settings; lateMark("settings", ""); }
+  });
+  if (!keys.length) return;
+  lateOld = keys; saveLocal();
+}
 function spillWrite(json){
-  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} });
+  const upTo = lateN;
+  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} lateDone(upTo); });
   spillChain = p.catch(() => {});
   return p;
 }
 function spillMove(json){
   spillNext = json;
+  lateMark("settings", ""); lateWrite();
   if (spillMoving) return;
   spillMoving = true;
   spillWrite(json).then(() => {
@@ -1407,6 +1447,7 @@ function spillMove(json){
 function spillQueue(json){
   if (spillBlocked) return;
   spillQ = json; clearTimeout(spillT);
+  lateMark("settings", ""); lateWrite();
   spillT = setTimeout(spillFlush, 300);
 }
 // Writes what's waiting now (also when the page is hidden or closed)
@@ -1448,7 +1489,7 @@ async function spillRetry(asked){
   if (!raw) { spillBlocked = false; return; }
   // Nothing was made meanwhile: the saved copy just appears. Otherwise a reload loads it cleanly
   const made = ["tasks", "courses", "notes", "decks", "files", "events"].some(k => Object.keys(state[k] || {}).length);
-  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); scheduleRender(); toast("Your saved data is open again."); }
+  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); lateApply(); scheduleRender(); toast("Your saved data is open again."); }
   else toast("Your saved data can be opened now. Reload to see it. Changes made since Studyboard started weren't saved on this device.", null, {label: "Reload", fn: () => location.reload()}, {error: true});
 }
 window.addEventListener("pagehide", () => { try { spillFlush(); } catch(e) {} });
@@ -1476,7 +1517,7 @@ function saveLocalNow(){
   if (!spilled && spillMarked()) spilled = true;
   if (spilled) { spillQueue(json); return; }
   if (spillMoving || json.length > SPILL_AT && spillOk()) { spillMove(json); return; }
-  try { localStorage.setItem(LS2, json); }
+  try { localStorage.setItem(LS2, json); lateDone(lateN); }
   catch(e){
     if (spillOk()) { spillMove(json); return; }
     saveWarn(e);
@@ -1491,7 +1532,7 @@ function adoptOtherTab(raw){
   try {
     const keepTrash = state.trash, editing = typeof noteEditing !== "undefined" && noteEditing, mine = editing && state.notes[editing];
     state = fromArrays(JSON.parse(raw)); state.trash = keepTrash || state.trash || {};
-    if (editing) { if (mine) state.notes[editing] = mine; return; }
+    if (editing) { if (mine && !state.notes[editing]) state.notes[editing] = mine; noteBoxSync(); }
     scheduleRender();
   } catch(x) {}
 }
@@ -2088,6 +2129,7 @@ function applySnap(kind, snap){
   const same = Object.keys(prev).length === Object.keys(m).length && Object.keys(m).every(id => prev[id] && JSON.stringify(prev[id]) === JSON.stringify(m[id]));
   if (same) return;
   state[KIND_MAP[kind]] = m;
+  if (kind === "note" && noteEditing) { noteBoxSync(); if (prev[noteEditing] && !m[noteEditing]) noteBoxKeep(prev[noteEditing]); }
   saveLocal();
   if (kind === "trash") { trashEnforce(); trashSaveLocal(); }
   fxDefer(scheduleRender);
@@ -2368,6 +2410,7 @@ function syncAdopt(key, sent, res){
       if (next === null) delete m[id]; else m[id] = norm(kind, clone(next));
       if (next !== null && !SyncMerge.eq(next, merged)) queueWrite(kind, id, m[id]);
     }
+    if (kind === "note" && id === noteEditing) noteBoxSync();
     state.updated = Date.now(); saveLocal(); scheduleRender();
     syncNotify(info);
   } catch(e) { console.warn("sync merge", e); }
@@ -3748,7 +3791,7 @@ async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
   try { WIPE_KEYS().forEach(k => localStorage.removeItem(k)); } catch(e) {}
-  try { Object.keys(localStorage).filter(k => k.startsWith("studyboard:ext:")).forEach(k => localStorage.removeItem(k)); } catch(e) {}
+  try { Object.keys(localStorage).filter(k => k.startsWith("studyboard:ext:") || k.startsWith(SPILL_LATE)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
   try { if (SBC.db) { const d = await SBC.db; d.close(); SBC.db = null; } } catch(e) {}
   try { if (window.caches) for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (/\/widgets\/today-data\.json/.test(r.url)) await c.delete(r); } } catch(e) {}
   try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
@@ -3982,6 +4025,14 @@ function historyDiff(a, b){
   if (da !== db) out.push("Dependencies changed");
   return out;
 }
+// What a form saves. The item can change while its form is open (another device, a school sync): then only what was changed in
+// the form goes onto it. opened: the item when the form opened (null for a new one); live: the item now
+function formOnto(kind, opened, data, live){
+  const plain = () => Object.assign(clone(live), data);
+  if (!opened || SyncMerge.eq(norm(kind, clone(opened)), norm(kind, clone(live)))) return plain();
+  try { return SyncMerge.mergeItem(kind, norm(kind, clone(opened)), norm(kind, Object.assign(clone(opened), data)), norm(kind, clone(live)), {mineAt: Date.now()}).merged || plain(); }
+  catch(e) { console.warn("form", e); return plain(); }
+}
 function setItem(kind, id, obj, record){
   const m = mapOf(kind);
   if (obj === null) delete m[id];
@@ -3994,7 +4045,9 @@ function setItem(kind, id, obj, record){
     }
     m[id] = n;
   }
+  lateMark(kind, id);
   queueWrite(kind, id, obj === null ? null : m[id]);
+  if (kind === "note" && id === noteEditing) noteBoxSync();
 }
 // Work done here after an account signed out and erased its copy (claimDevice asks whether to add it to the next account that signs in)
 const OUT_WORK = "studyboard:signedOutWork";
@@ -19982,8 +20035,8 @@ function eventForm(ev, preset){
     if (!allDay && (!start || !end || end === start)) { toast("The event needs to end after it starts"); return false; }
     if (rep && !pickDays.length) { toast("Pick the days it repeats on"); return false; }
     if (rep && fd.get("until") && String(fd.get("until")) < String(fd.get("date"))) { toast("The repeat needs to end on or after the date"); return false; }
-    const n = normEvent(Object.assign(clone(ev), {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
-      repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}));
+    const n = normEvent(formOnto("event", isNew ? null : ev, {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
+      repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}, isNew ? ev : state.events[ev.id] || ev));
     if (isNew) n.id = uid();
     applyChanges([{kind: "event", id: n.id, after: n}], (isNew ? `Added ${title}` : "Event saved") + (!allDay && end < start ? " (ends the next day)" : ""));
     ui.schWeek = mondayOf(n.date);
@@ -21306,7 +21359,7 @@ function renderNow(){
   document.body.classList.add("wide");
   const v = $("#view");
   const y = window.scrollY;
-  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null;
+  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null, ntId = noteBoxFor(nt), ntBase = nt ? noteBoxBase(nt) : null;
   const nbs = $("#nbScroll"), nbPos = nbs ? [nbs.scrollLeft, nbs.scrollTop] : null;
   const bds = $$(".board").map(b => b.scrollLeft);
   const fk = focusKeep(v);
@@ -21318,7 +21371,7 @@ function renderNow(){
   document.body.dataset.view = ui.tab;
   const nbs2 = $("#nbScroll"); if (nbs2) fitNoteBoard(); if (nbs2 && nbPos) { nbs2.scrollLeft = nbPos[0]; nbs2.scrollTop = nbPos[1]; }
   const nt2 = $("#noteText");
-  if (nt2 && ntVal !== null) { nt2.value = ntVal; if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
+  if (nt2 && ntVal !== null && noteBoxFor(nt2) === ntId) { nt2.value = ntVal; nt2.__base = ntBase; noteBoxSync(); if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
   const sc = $(".tl-scroll");
   if (sc) {
     if (ui.tlJump || ui.tlScroll == null) {
@@ -21887,6 +21940,7 @@ function taskForm(t, preset = {}){
   const isNew = !t;
   t = t ? clone(t) : normTask({id: uid(), title:"", courseId: preset.courseId || (ui.filter !== "all" ? ui.filter : ""), type:"Assignment",
     start: (preset.due && preset.due < todayISO()) ? preset.due : todayISO(), due: preset.due || "", status: preset.status || "todo"});
+  const opened = isNew ? null : clone(t);
   let items = clone(t.checklist || []);
   const rxEff = isNew ? {v: "", src: ""} : remoteOf(t), rxInit = rxEff.v || "";
   let deps = (t.dependsOn || []).filter(id => state.tasks[id]);
@@ -22025,11 +22079,12 @@ function taskForm(t, preset = {}){
       if (planAfter && MILESTONE(base.type) && base.due) setTimeout(() => { if (window.SBPREP) SBPREP.open(base.id); }, 80);
       else if (MILESTONE(base.type) && base.due && base.due >= todayISO() && base.status !== "done") setTimeout(() => { if (!dlg.open) remoteAsk(base.id); }, 80);
     } else {
-      const x = state.tasks[t.id]; if (!x) return;
-      const next = Object.assign(clone(x), data);
-      if (data.status === "done" && x.status !== "done") next.doneAt = Date.now();
-      if (data.status !== "done") next.doneAt = null;
-      if (data.status !== x.status) next.order = nextOrder(data.status);
+      // (deleted on another device meanwhile: saving it here brings it back)
+      const x = state.tasks[t.id] || opened;
+      const next = formOnto("task", opened, data, x);
+      if (next.status === "done" && x.status !== "done") next.doneAt = Date.now();
+      if (next.status !== "done") next.doneAt = null;
+      if (next.status !== x.status) next.order = nextOrder(next.status);
       if (every) next.seriesId = uid();
       const copies = every ? repeatCopies(next, every, until) : [];
       const moved = next.due !== x.due || startOf(next) !== startOf(x);
@@ -22383,7 +22438,7 @@ function courseForm(c){
       schedule: meetings.length ? meetingsSummary(meetings) : (c.meetings && c.meetings.length ? "" : c.schedule || ""), room: String(fd.get("room") || "").trim(), office: String(fd.get("office") || "").trim(),
       color: fd.get("color") || COLORS[0], icon: (COURSE_ICONS[fd.get("icon")] || customIcon(String(fd.get("icon") || ""))) && ($("#ciGrid") || {dataset: {}}).dataset.picked ? String(fd.get("icon")) : "", notes: String(fd.get("notes") || ""), links};
     if (isNew) { const nc = Object.assign({id: uid(), created: Date.now()}, data); applyChanges([{kind:"course", id: nc.id, after: nc}], `Added ${name}`); }
-    else { applyChanges([{kind:"course", id: c.id, after: Object.assign(clone(state.courses[c.id] || c), data)}], "Course saved"); }
+    else { applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, data, state.courses[c.id] || c)}], "Course saved"); }
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");
@@ -24733,7 +24788,7 @@ function noteHtml(n){
   const editing = noteEditing === n.id;
   const dim = !noteMatches(n);
   const body = editing
-    ? `<textarea class="note-text" id="noteText" maxlength="8000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
+    ? `<textarea class="note-text" id="noteText" maxlength="50000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
        <div class="note-tools">
          <div class="note-colors" role="group" aria-label="Note color">${NOTE_COLORS_SHOWN.map(([k, hex]) => `<button type="button" class="nc ${k === n.color ? "on" : ""}" style="background:${noteColor(k)}" data-act="note-color" data-id="${esc(n.id)}" data-color="${k}" aria-label="${esc(k[0].toUpperCase() + k.slice(1))}" title="${esc(k[0].toUpperCase() + k.slice(1))}" aria-pressed="${k === n.color}"></button>`).join("")}${(() => {
            const own = /^#[0-9a-f]{6}$/i.test(n.color || ""), cv = own ? n.color : "#FFD6A5";
@@ -24989,8 +25044,54 @@ function noteBoardSheet(id){
 // Text still being typed in an open note goes into the note first
 function takeTypedNoteText(id){
   const n = state.notes[id]; if (!n || noteEditing !== id) return;
-  const t = $("#noteText"); noteEditing = null; noteDraftClear();
-  if (t && t.value !== n.text) { try { nhRecord(id, n.text, "Before this edit"); } catch(e) {} n.text = t.value; n.updated = Date.now(); }
+  const typed = noteTyped(n); noteEditing = null; noteDraftClear();
+  if (typed.text !== n.text) { try { nhRecord(id, n.text, "Before this edit"); } catch(e) {} n.text = typed.text; if (typed.conflict) n.conflict = typed.conflict; n.updated = Date.now(); }
+}
+/* An open note's box and the note itself can move apart: the note changes on another device (or tab) while it's open here.
+   The box remembers the text it was filled from (its base), so what was typed here is merged with what came in, never saved over it */
+const noteNl = s => String(s == null ? "" : s).replace(/\r\n?/g, "\n");
+const noteBoxFor = t => { const el = t && t.closest("[data-note]"); return el ? el.dataset.note : ""; };
+const noteBoxOf = () => { const t = $("#noteText"); return t && noteEditing && noteBoxFor(t) === noteEditing ? t : null; };
+const noteBoxBase = t => t.__base == null ? noteNl(t.defaultValue) : t.__base;
+function noteBoxSet(t, text){
+  const was = t.value, at = [t.selectionStart, t.selectionEnd];
+  t.__base = text;
+  if (was === text) return;
+  let i = 0, j = 0; const m = Math.min(was.length, text.length);
+  while (i < m && was[i] === text[i]) i++;
+  while (j < m - i && was[was.length - 1 - j] === text[text.length - 1 - j]) j++;
+  const move = p => p <= i ? p : p >= was.length - j ? p + text.length - was.length : Math.min(p, text.length - j);
+  t.value = text;
+  try { t.setSelectionRange(move(at[0]), move(at[1])); } catch(e) {}
+  if (nhS.ta === t) nhS.last = text;
+}
+// Brings the box up to date after the note changed underneath it. Where both changed the same line, the box is left as it is
+// and saving keeps both (noteTyped)
+function noteBoxSync(){
+  const t = noteBoxOf(), n = t && state.notes[noteEditing]; if (!n) return;
+  const base = noteBoxBase(t), text = noteNl(n.text);
+  if (text === base) return;
+  if (text === t.value) { t.__base = text; return; }
+  const r = SyncMerge.mergeText(base, t.value, text);
+  if (r.conflicts) return;
+  noteBoxSet(t, r.text); t.__base = text;
+}
+// The note with what's typed in its open box, ready to save (the note as it is when it isn't open)
+function noteTyped(n){
+  const out = clone(n), t = n.id === noteEditing ? noteBoxOf() : null; if (!t) return out;
+  noteBoxSync();
+  const text = noteNl(n.text), base = noteBoxBase(t);
+  if (base === text) { if (t.value !== text) out.text = t.value; return out; }
+  const m = SyncMerge.mergeItem("note", Object.assign(clone(n), {text: base}), Object.assign(clone(n), {text: t.value}), n, {mineAt: Date.now()}).merged;
+  noteBoxSet(t, noteNl(m.text));
+  return normNote(Object.assign(m, {id: n.id}));
+}
+// The note was deleted on another device while it's being typed in here: the typing is an edit, so the note stays
+function noteBoxKeep(was){
+  const t = noteBoxOf(); if (!t || !was || state.notes[was.id] || t.value === noteBoxBase(t)) return;
+  t.__base = t.value;
+  applyChanges([{kind: "note", id: was.id, after: Object.assign(clone(was), {text: t.value, updated: Date.now()})}], null);
+  toast("This note was deleted on your other device, but you're editing it here, so it was kept.");
 }
 function noteToBoard(id, board){
   const n = state.notes[id]; if (!n || noteBoardOf(n) === board) { render(); return; }
@@ -25089,8 +25190,7 @@ if (window.__SB_TEST) window.__sbAnyColor = {course: c => courseForm(c), note: i
 document.addEventListener("change", e => {
   const pk = e.target; if (!pk || !pk.classList || !pk.classList.contains("nc-pick")) return;
   const n = state.notes[pk.dataset.id]; if (!n || !/^#[0-9a-f]{6}$/i.test(pk.value)) return;
-  const t = $("#noteText");
-  applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {color: pk.value.toLowerCase(), text: t ? t.value : n.text})}], "");
+  applyChanges([{kind: "note", id: n.id, after: Object.assign(noteTyped(n), {color: pk.value.toLowerCase()})}], "");
 });
 const noteLastColor = () => { let c = ""; try { c = localStorage.getItem(NOTE_COLOR_KEY) || ""; } catch (e) {} return NOTE_COLORS_SHOWN.some(([k]) => k === c) ? c : "yellow"; };
 function newNoteAt(x, y, cid){
@@ -25115,11 +25215,10 @@ function noteHold(){ const el = $(".note.editing"); if (el && !el.contains(docum
 // The second step: the cursor goes to the end of the text (inside the tap, so a phone raises its keyboard)
 function noteType(){ const t = $("#noteText"); if (!t) return; try { t.focus({preventScroll: true}); t.setSelectionRange(t.value.length, t.value.length); } catch (e) {} }
 function saveNoteText(){
-  const t = $("#noteText"); const id = noteEditing;
+  const id = noteEditing, n = id && state.notes[id], typed = n && noteBoxOf() ? noteTyped(n) : null;
   noteEditing = null; noteDraftClear();
-  if (!t || !id || !state.notes[id]) { render(); return; }
-  const n = state.notes[id];
-  if (t.value !== n.text) { nhRecord(id, n.text, "Before this edit"); applyChanges([{kind:"note", id, after: Object.assign(clone(n), {text: t.value, updated: Date.now()})}], ""); }
+  if (!typed) { render(); return; }
+  if (typed.text !== n.text) { nhRecord(id, n.text, "Before this edit"); applyChanges([{kind:"note", id, after: Object.assign(typed, {updated: Date.now()})}], ""); }
   else render();
 }
 // Keyboard focus goes back to the note that was open, and stays on a note when the board redraws
@@ -25135,7 +25234,7 @@ function noteRefocus(id){
 }
 /* Note versions */
 /*NOTEHIST-START*/
-const NH_CAP = {per: 20, perChars: 60000, total: 300000, big: 40, text: 8000};
+const NH_CAP = {per: 20, perChars: 60000, total: 300000, big: 40, text: 50000};
 // How many characters were replaced or removed going from a to b
 function nhRemoved(a, b){
   const m = Math.min(a.length, b.length); let i = 0;
@@ -25147,7 +25246,7 @@ function nhRemoved(a, b){
 // Adds a snapshot to one note's list (oldest first)
 function nhAdd(list, text, at, label, cap){
   cap = cap || NH_CAP; list = Array.isArray(list) ? list : [];
-  text = String(text == null ? "" : text).slice(0, cap.text || 8000);
+  text = String(text == null ? "" : text).slice(0, cap.text || 50000);
   if (!text.trim()) return list;
   const last = list[list.length - 1];
   if (last && last.text === text) return list;
@@ -25212,15 +25311,15 @@ const NOTE_DRAFT = "studyboard:noteDraft";
 let noteDraftT = 0;
 function noteDraftSoon(id, text){
   clearTimeout(noteDraftT);
-  noteDraftT = setTimeout(() => { try { const n = state.notes[id]; if (n && noteEditing === id) localStorage.setItem(NOTE_DRAFT, JSON.stringify({id, text, base: n.text, at: Date.now()})); } catch(e) {} }, 1000);
+  noteDraftT = setTimeout(() => { try { const n = state.notes[id], t = noteBoxOf(); if (n && t && noteEditing === id) localStorage.setItem(NOTE_DRAFT, JSON.stringify({id, text: t.value, base: noteBoxBase(t), at: Date.now()})); } catch(e) {} }, 1000);
 }
 function noteDraftClear(){ clearTimeout(noteDraftT); try { localStorage.removeItem(NOTE_DRAFT); } catch(e) {} }
 // The page is going away (or to the background, where a phone may end it)
 function noteDraftCommit(){
-  const id = noteEditing, t = $("#noteText"), n = id && state.notes[id];
-  if (!t || !n || t.value === n.text) return;
+  const id = noteEditing, n = id && state.notes[id], typed = n && noteBoxOf() ? noteTyped(n) : null;
+  if (!typed || typed.text === n.text) return;
   try { nhRecord(id, n.text, "Before this edit"); } catch(e) {}
-  applyChanges([{kind: "note", id, after: Object.assign(clone(n), {text: t.value, updated: Date.now()})}], "");
+  applyChanges([{kind: "note", id, after: Object.assign(typed, {updated: Date.now()})}], "");
   noteDraftClear();
 }
 window.addEventListener("pagehide", () => { try { noteDraftCommit(); } catch(e) {} });
@@ -25230,9 +25329,11 @@ function noteDraftRecover(){
   noteDraftClear();
   const n = d && typeof d.text === "string" && state.notes[d.id];
   if (!n || n.text === d.text) return;
-  if (n.text === d.base) {
+  const m = noteNl(n.text) === noteNl(d.base) ? {text: d.text} : typeof d.base === "string" ? SyncMerge.mergeText(noteNl(d.base), d.text, noteNl(n.text)) : {conflicts: 1};
+  if (!m.conflicts) {
+    if (m.text === n.text) return;
     try { nhRecord(d.id, n.text, "Before a recovered draft"); } catch(e) {}
-    applyChanges([{kind: "note", id: d.id, after: Object.assign(clone(n), {text: d.text, updated: Date.now()})}], "Recovered text you were typing in a note");
+    applyChanges([{kind: "note", id: d.id, after: Object.assign(clone(n), {text: m.text, updated: Date.now()})}], "Recovered text you were typing in a note");
   } else { try { nhRecord(d.id, d.text, "Unsaved draft (recovered)"); } catch(e) {} }
 }
 // Puts text into the note box the way typing would, so the browser's own undo
@@ -31775,7 +31876,7 @@ document.addEventListener("click", e => {
     case "note-redo": noteUndoRedo(1); break;
     case "note-versions": noteVersionsSheet(id); break;
     case "note-export": if (noteEditing && !id) saveNoteText(); noteExportSheet(id || ""); break;
-    case "note-color": { const n = state.notes[id]; if (!n) break; const t = $("#noteText"); try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(clone(n), {color: el.dataset.color, text: t ? t.value : n.text})}], ""); break; }
+    case "note-color": { const n = state.notes[id]; if (!n) break; try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(noteTyped(n), {color: el.dataset.color})}], ""); break; }
     case "note-archive": noteToArchive(id); break;
     case "note-trash": noteToTrash(id); break;
     case "note-archive-open": if (noteEditing) saveNoteText(); archiveSheet(); break;
@@ -31872,14 +31973,14 @@ document.addEventListener("dblclick", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.classList && e.target.classList.contains("note-task")) {
-    const n = state.notes[e.target.dataset.id]; const t = $("#noteText");
+    const n = state.notes[e.target.dataset.id];
     const tk = state.tasks[e.target.value];
-    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId, text: t ? t.value : n.text})}], tk ? `Note attached to ${tk.title}` : "Note detached");
+    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId})}], tk ? `Note attached to ${tk.title}` : "Note detached");
     return;
   }
   if (e.target.classList && e.target.classList.contains("note-course")) {
-    const n = state.notes[e.target.dataset.id]; const t = $("#noteText");
-    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {courseId: e.target.value, text: t ? t.value : n.text})}], "");
+    const n = state.notes[e.target.dataset.id];
+    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {courseId: e.target.value})}], "");
     return;
   }
   if (e.target.id === "fUploadIn") { const list = [...(e.target.files || [])]; e.target.value = ""; if (list.length) { if (ui.fFolder === "notes" && ui.fCls && ui.fCourse !== "all" && window.SBCLS && SBCLS.uploadTo) SBCLS.uploadTo(ui.fCourse, ui.fCls, list); else uploadFiles(list, Object.assign(uploadTarget(), {cloud: true})); } }
@@ -107786,7 +107887,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id)};
   const isImg = f => f && f.kind === "file" && f.revs.length && /^image\//.test(curRev(f).type || "") ;
   const photoFiles = n => (Array.isArray(n.photos) ? n.photos : []).map(id => state.files[id]).filter(isImg);
-  const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
 
   function thumbs(n, editing){
     const fs = photoFiles(n); if (!fs.length) return "";
@@ -107826,8 +107926,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (list.length > room) toast(`Only ${room} more photo${room === 1 ? "" : "s"} fit on this note.`);
     const made = await IO.upload(list.slice(0, room), {courseId: n.courseId || "", folderId: "notes"});
     const cur = state.notes[id]; if (!made.length || !cur) return;
-    const after = Object.assign(clone(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
-    const t = liveText(id); if (t != null) after.text = t;
+    const after = Object.assign(noteTyped(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
   }
   function choosePhotos(id){
@@ -107837,9 +107936,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function removePhoto(id, fid){
     const n = state.notes[id]; if (!n) return;
-    const after = Object.assign(clone(n), {photos: (n.photos || []).filter(x => x !== fid)});
+    const after = Object.assign(noteTyped(n), {photos: (n.photos || []).filter(x => x !== fid)});
     if (!after.photos.length) delete after.photos;
-    const t = liveText(id); if (t != null) after.text = t;
     if (dlg.open && dlg.querySelector(".np-sheet")) dlg.close();
     applyChanges([{kind: "note", id, after}], "Removed from the note. The photo is still in Files.");
   }
@@ -116741,7 +116839,6 @@ var SBINK = null;
       remove(ids){ ids.forEach(id => { added.delete(id); removed.add(id); }); later(); }
     };
   }
-  const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
 
   /* A session: the reader's pages, or a note's drawing page */
   let CUR = null;
@@ -116766,8 +116863,7 @@ var SBINK = null;
     endSession();
     const store = makeStore(() => inkOf(state.notes[id]), list => {
       const cur = state.notes[id]; if (!cur) return;
-      const after = clone(cur); if (list.length) after.ink = list; else delete after.ink;
-      const t = liveText(id); if (t != null) after.text = t;
+      const after = noteTyped(cur); if (list.length) after.ink = list; else delete after.ink;
       applyChanges([{kind: "note", id, after}], null);
     });
     CUR = {kind: "note", nid: id, store, undo: [], redo: [], active: true, surfaces: new Map(), lim: LIM.note, on: () => store.list(), meta: () => ({}), mine: () => store.list()};
@@ -152383,6 +152479,7 @@ try { applyTheme(); } catch(e) {}
 try { applySkin(); } catch(e) {}
 try { await spillLoad(); } catch(e) { console.warn("device copy", e); }
 loadLocal();
+try { lateApply(); } catch(e) { console.warn("late changes", e); }
 try { noteDraftRecover(); } catch(e) { console.warn("note draft", e); }
 setTimeout(async () => {
   try {

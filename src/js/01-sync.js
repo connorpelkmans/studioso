@@ -166,6 +166,7 @@ function applySnap(kind, snap){
   const same = Object.keys(prev).length === Object.keys(m).length && Object.keys(m).every(id => prev[id] && JSON.stringify(prev[id]) === JSON.stringify(m[id]));
   if (same) return;
   state[KIND_MAP[kind]] = m;
+  if (kind === "note" && noteEditing) { noteBoxSync(); if (prev[noteEditing] && !m[noteEditing]) noteBoxKeep(prev[noteEditing]); }
   saveLocal();
   if (kind === "trash") { trashEnforce(); trashSaveLocal(); }
   fxDefer(scheduleRender);
@@ -446,6 +447,7 @@ function syncAdopt(key, sent, res){
       if (next === null) delete m[id]; else m[id] = norm(kind, clone(next));
       if (next !== null && !SyncMerge.eq(next, merged)) queueWrite(kind, id, m[id]);
     }
+    if (kind === "note" && id === noteEditing) noteBoxSync();
     state.updated = Date.now(); saveLocal(); scheduleRender();
     syncNotify(info);
   } catch(e) { console.warn("sync merge", e); }

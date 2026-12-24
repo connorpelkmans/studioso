@@ -569,13 +569,53 @@ const LS2_IDB = "coursework:v2:idb", SPILL_KEY = "device:v2", SPILL_AT = 3e6;
 const spillMarked = () => { try { return !!localStorage.getItem(LS2_IDB); } catch(e) { return false; } };
 const spillOk = () => typeof indexedDB !== "undefined" && !inPreview();
 let spilled = spillMarked(), spillRaw = null, spillMoving = false, spillNext = null, spillT = 0, spillQ = null, spillChain = Promise.resolve();
+/* IndexedDB can't finish a write while the page is closing, so what changed since its last finished one is also kept in
+   localStorage, which can (one small record per tab). The next launch adds it back (lateApply) */
+const SPILL_LATE = "coursework:v2:late:", lateKey = SPILL_LATE + Math.random().toString(36).slice(2, 10);
+const late = new Map(); let lateN = 0, lateOld = [];
+const lateMark = (kind, id) => { if (!demoDrawing) late.set(kind + ":" + id, ++lateN); };
+function lateWrite(){
+  if (deviceWiping || demoDrawing || !late.size) return;
+  const put = big => {
+    const items = {};
+    late.forEach((n, key) => { const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]], v = m && m[key.slice(i + 1)] || null; if (key !== "settings:" && !(big && v && JSON.stringify(v).length > big)) items[key] = v; });
+    localStorage.setItem(lateKey, JSON.stringify(Object.assign({at: Date.now(), items}, late.has("settings:") ? {settings: state.settings} : {})));
+  };
+  // (an item too big for it is left out, so the rest still fits)
+  try { put(0); } catch(e) { try { put(1e5); } catch(e2) {} }
+}
+function lateDone(upTo){
+  late.forEach((n, key) => { if (n <= upTo) late.delete(key); });
+  try { lateOld.splice(0).forEach(k => localStorage.removeItem(k)); if (!late.size) localStorage.removeItem(lateKey); } catch(e) {}
+}
+function lateApply(){
+  if (spillBlocked) return;
+  let keys = []; try { keys = Object.keys(localStorage).filter(k => k.startsWith(SPILL_LATE) && k !== lateKey); } catch(e) {}
+  const recs = keys.map(k => { try { return [k, JSON.parse(localStorage.getItem(k))]; } catch(e) { return [k, null]; } }).sort((a, b) => ((a[1] || {}).at || 0) - ((b[1] || {}).at || 0));
+  recs.forEach(([, r]) => {
+    if (!r || typeof r !== "object") return;
+    Object.entries(r.items || {}).forEach(([key, v]) => {
+      const i = key.indexOf(":"), kind = key.slice(0, i), id = key.slice(i + 1), m = state[KIND_MAP[kind]], cur = m && m[id];
+      if (!m || kind === "trash") return;
+      // another tab saved a newer version of it since
+      if (cur && Number(cur.updated) > (v ? Number(v.updated) || 0 : r.at)) return;
+      if (v) m[id] = norm(kind, v); else delete m[id];
+      lateMark(kind, id);
+    });
+    if (r.settings && typeof r.settings === "object" && r.at > (Number(state.updated) || 0)) { state.settings = r.settings; lateMark("settings", ""); }
+  });
+  if (!keys.length) return;
+  lateOld = keys; saveLocal();
+}
 function spillWrite(json){
-  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} });
+  const upTo = lateN;
+  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} lateDone(upTo); });
   spillChain = p.catch(() => {});
   return p;
 }
 function spillMove(json){
   spillNext = json;
+  lateMark("settings", ""); lateWrite();
   if (spillMoving) return;
   spillMoving = true;
   spillWrite(json).then(() => {
@@ -588,6 +628,7 @@ function spillMove(json){
 function spillQueue(json){
   if (spillBlocked) return;
   spillQ = json; clearTimeout(spillT);
+  lateMark("settings", ""); lateWrite();
   spillT = setTimeout(spillFlush, 300);
 }
 // Writes what's waiting now (also when the page is hidden or closed)
@@ -629,7 +670,7 @@ async function spillRetry(asked){
   if (!raw) { spillBlocked = false; return; }
   // Nothing was made meanwhile: the saved copy just appears. Otherwise a reload loads it cleanly
   const made = ["tasks", "courses", "notes", "decks", "files", "events"].some(k => Object.keys(state[k] || {}).length);
-  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); scheduleRender(); toast("Your saved data is open again."); }
+  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); lateApply(); scheduleRender(); toast("Your saved data is open again."); }
   else toast("Your saved data can be opened now. Reload to see it. Changes made since Studyboard started weren't saved on this device.", null, {label: "Reload", fn: () => location.reload()}, {error: true});
 }
 window.addEventListener("pagehide", () => { try { spillFlush(); } catch(e) {} });
@@ -657,7 +698,7 @@ function saveLocalNow(){
   if (!spilled && spillMarked()) spilled = true;
   if (spilled) { spillQueue(json); return; }
   if (spillMoving || json.length > SPILL_AT && spillOk()) { spillMove(json); return; }
-  try { localStorage.setItem(LS2, json); }
+  try { localStorage.setItem(LS2, json); lateDone(lateN); }
   catch(e){
     if (spillOk()) { spillMove(json); return; }
     saveWarn(e);
@@ -672,7 +713,7 @@ function adoptOtherTab(raw){
   try {
     const keepTrash = state.trash, editing = typeof noteEditing !== "undefined" && noteEditing, mine = editing && state.notes[editing];
     state = fromArrays(JSON.parse(raw)); state.trash = keepTrash || state.trash || {};
-    if (editing) { if (mine) state.notes[editing] = mine; return; }
+    if (editing) { if (mine && !state.notes[editing]) state.notes[editing] = mine; noteBoxSync(); }
     scheduleRender();
   } catch(x) {}
 }

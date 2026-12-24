@@ -726,6 +726,7 @@ try { applyTheme(); } catch(e) {}
 try { applySkin(); } catch(e) {}
 try { await spillLoad(); } catch(e) { console.warn("device copy", e); }
 loadLocal();
+try { lateApply(); } catch(e) { console.warn("late changes", e); }
 try { noteDraftRecover(); } catch(e) { console.warn("note draft", e); }
 setTimeout(async () => {
   try {

@@ -2886,7 +2886,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id)};
   const isImg = f => f && f.kind === "file" && f.revs.length && /^image\//.test(curRev(f).type || "") ;
   const photoFiles = n => (Array.isArray(n.photos) ? n.photos : []).map(id => state.files[id]).filter(isImg);
-  const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
 
   function thumbs(n, editing){
     const fs = photoFiles(n); if (!fs.length) return "";
@@ -2926,8 +2925,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (list.length > room) toast(`Only ${room} more photo${room === 1 ? "" : "s"} fit on this note.`);
     const made = await IO.upload(list.slice(0, room), {courseId: n.courseId || "", folderId: "notes"});
     const cur = state.notes[id]; if (!made.length || !cur) return;
-    const after = Object.assign(clone(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
-    const t = liveText(id); if (t != null) after.text = t;
+    const after = Object.assign(noteTyped(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
   }
   function choosePhotos(id){
@@ -2937,9 +2935,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function removePhoto(id, fid){
     const n = state.notes[id]; if (!n) return;
-    const after = Object.assign(clone(n), {photos: (n.photos || []).filter(x => x !== fid)});
+    const after = Object.assign(noteTyped(n), {photos: (n.photos || []).filter(x => x !== fid)});
     if (!after.photos.length) delete after.photos;
-    const t = liveText(id); if (t != null) after.text = t;
     if (dlg.open && dlg.querySelector(".np-sheet")) dlg.close();
     applyChanges([{kind: "note", id, after}], "Removed from the note. The photo is still in Files.");
   }
