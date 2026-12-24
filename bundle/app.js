@@ -1137,6 +1137,8 @@ function normTask(t){
   if (!STATUS_LABEL[t.status]) t.status = "todo";
   if (!PRIO[t.priority]) t.priority = "med";
   if (!Array.isArray(t.checklist)) t.checklist = [];
+  else if (t.checklist.some(x => x == null)) t.checklist = t.checklist.filter(x => x != null);
+  if (typeof t.time !== "string") t.time = "";
   // a due date that isn't a real day is kept aside (dueBad) and the task shows "No due date — check the date" until it gets a new one
   if (isDate(t.due) && !realDate(t.due)) { t.dueBad = t.due; t.due = ""; }
   if (!isDate(t.due)) t.due = "";
@@ -1364,7 +1366,7 @@ function normEvent(e){
 const norm = (kind, o) => kind === "task" ? normTask(o) : kind === "file" ? normFile(o) : kind === "note" ? normNote(o) : kind === "deck" ? normDeck(o) : kind === "event" ? normEvent(o) : kind === "trash" ? TB.normEntry(o) : o;
 function fromArrays(o){
   const s = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:Object.assign({capacity:15}, (o && o.settings) || {}), updated:(o && o.updated) || 0};
-  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; s.courses[c.id] = k; } });
+  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; if (k.meetings != null) k.meetings = (Array.isArray(k.meetings) ? k.meetings : []).filter(m => m && typeof m === "object" && typeof m.start === "string").map(m => Object.assign(m, typeof m.end === "string" ? {} : {end: m.start}, typeof m.kind === "string" ? {} : {kind: "Lecture"})); s.courses[c.id] = k; } });
   ((o && Array.isArray(o.tasks)) ? o.tasks : []).forEach(t => { if (t && t.id) s.tasks[t.id] = normTask(clone(t)); });
   ((o && Array.isArray(o.files)) ? o.files : []).forEach(f => { if (f && f.id) s.files[f.id] = normFile(clone(f)); });
   ((o && Array.isArray(o.notes)) ? o.notes : []).forEach(n => { if (n && n.id) s.notes[n.id] = normNote(clone(n)); });
@@ -1560,10 +1562,35 @@ function keepUnreadable(key, raw){
 }
 // Desktop app: the copy in the Studyboard folder (read by deskBoot)
 let deskFolderCopy = null;
+/* Two computers can share that folder (it's in OneDrive), so a newer copy there can be the other computer's, without what was
+   last done on this one. Nothing here is dropped for it: what only this computer has is added, an item both have is merged, and
+   what the other computer deleted (it's in its Recently Deleted) stays deleted */
+function deskMerge(own, f){
+  try {
+    const gone = new Set(); (Array.isArray(f.trash) ? f.trash : []).forEach(e => ((e && e.items) || []).forEach(i => { if (i && i.id) gone.add(i.kind + ":" + i.id); }));
+    const strip = o => { const r = Object.assign({}, o); delete r.updated; return r; };
+    let kept = 0;
+    [["course", "courses"], ["task", "tasks"], ["file", "files"], ["note", "notes"], ["deck", "decks"], ["event", "events"]].forEach(([kind, k]) => {
+      const list = Array.isArray(f[k]) ? f[k] : (f[k] = []), at = new Map(list.map((x, i) => [x && x.id, i]));
+      (Array.isArray(own[k]) ? own[k] : []).forEach(x => {
+        if (!x || !x.id) return;
+        const i = at.get(x.id);
+        if (i === undefined) { if (!gone.has(kind + ":" + x.id)) { list.push(x); kept++; } return; }
+        if (SyncMerge.eq(strip(x), strip(list[i]))) return;
+        kept++;
+        try { const m = SyncMerge.mergeItem(kind, null, norm(kind, clone(x)), norm(kind, clone(list[i])), {mineAt: Number(x.updated) || Number(own.updated) || 0, theirsAt: Number(list[i].updated) || Number(f.updated) || 0, skew: 0, now: Date.now()}).merged; if (m) list[i] = m; }
+        catch(e) { if (Number(x.updated) > Number(list[i].updated)) list[i] = x; }
+      });
+    });
+    // this computer's copy as it was, in Backups, in case the merge isn't what you want
+    if (kept) { f.updated = Date.now(); const st = Object.assign({}, own.settings || {}, {all: true}); delete st.ai; saveDeviceBackup({at: Date.now(), courses: own.courses || [], tasks: own.tasks || [], files: own.files || [], notes: own.notes || [], decks: own.decks || [], events: own.events || [], keep: st, note: "Before adding changes from your Studyboard folder"}, true).catch(e => console.warn("backup", e)); }
+  } catch(e) { console.warn("folder copy", e); }
+  return f;
+}
 function deskNewer(own){
   const f = deskFolderCopy;
   if (!f || (own && !(Number(f.updated) > Number(own.updated || 0)))) return null;
-  const out = clone(f); delete out.app; delete out.savedAt; delete out.trash;
+  const out = own ? deskMerge(own, clone(f)) : clone(f); delete out.app; delete out.savedAt; delete out.trash; delete out.owner;
   const ms = (own && own.settings) || {}; out.settings = Object.assign({}, out.settings || {});
   if (ms.ai) out.settings.ai = ms.ai;
   try { LMS_FEED_IDS.forEach(id => { if (ms[id] && typeof ms[id] === "object" && "feed" in ms[id]) out.settings[id] = Object.assign({}, out.settings[id], {feed: ms[id].feed}); }); } catch(e) {}
@@ -17734,6 +17761,7 @@ function owlNote(now){
   if (!sd || sd.end > 1440) return null;
   const m = now.getHours() * 60 + now.getMinutes(), late = m >= sd.end - 60 || m < 300, day = m < 300 ? addDays(todayISO(), -1) : todayISO(), rel = m < 300 ? m + 1440 : m;
   let list = []; try { list = JSON.parse(localStorage.getItem(OWL_LS) || "[]") || []; } catch (e) { list = []; }
+  list = Array.isArray(list) ? list.filter(x => x && typeof x === "object") : [];
   if (late) { const e = list.find(x => x.d === day); if (e) e.m = Math.max(e.m, rel); else list.push({d: day, m: rel}); }
   const from = addDays(todayISO(), -14); list = list.filter(x => x && x.d >= from);
   try { localStorage.setItem(OWL_LS, JSON.stringify(list)); } catch (e) {}
@@ -18720,6 +18748,8 @@ function restoreCourse(id){
   const ch = [{kind: "course", id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}];
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
   Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
+  // the notes archived with it (at the same moment); one you archived yourself before that stays archived
+  Object.values(state.notes || {}).filter(n => n.courseId === id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})}));
   applyChanges(ch, `Restored ${c.name}`);
 }
 /* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
@@ -19157,7 +19187,13 @@ function availCommit(next, label){
 // Older device backups only carried a few keys, so only those are taken from them.
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i;
+// (day -> a number)
+const DAY_NUMS = (v, hi) => isObj(v) && Object.fromEntries(Object.entries(v).filter(([d, n]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(n) > 0).slice(-1500).map(([d, n]) => [d, Math.min(hi, Number(n))]));
 const FILE_SETTINGS = {
+  // Your study history and days off
+  focusDays: v => DAY_NUMS(v, 1440), daysOff: v => isObj(v) && Object.fromEntries(Object.keys(v).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && v[d]).slice(-1500).map(d => [d, true])),
+  fcDays: v => Array.isArray(v) ? v.filter(isDate).slice(-1500) : DAY_NUMS(v, 1e5),
+  focusLog: v => Array.isArray(v) && v.filter(x => isObj(x) && isDate(x.d)).slice(-4000).map(x => { const o = {}; Object.keys(x).slice(0, 12).forEach(k => { const y = x[k]; if (/^\w{1,12}$/.test(k) && (typeof y === "boolean" || (typeof y === "number" && isFinite(y)) || (typeof y === "string" && /^[\w:.+ -]{0,80}$/.test(y)))) o[k] = y; }); return o; }),
   // Checked where they are used (see the settings review), so taken as they are when the type is right
   style: isObj, comp: isObj, gtWork: isObj, pomo: isObj, grades: isObj, reminders: isObj, gentle: isObj, review: isObj, tips: isObj, examMode: isObj, autoFeat: isObj, bd: isObj, accuracy: isObj, school: isObj,
   boardManual: v => typeof v === "boolean" || isObj(v),
@@ -21363,6 +21399,17 @@ function refreshFab(){
 let tourDemo = null, demoDrawing = false;
 // set while the queued redraw runs (it was asked for, and counted, by scheduleRender); any other call to render() is a new ask
 let renderGo = false;
+let viewErr = "";
+function viewFailed(e){
+  const k = ui.tab + "|" + ((e && e.message) || e);
+  if (k !== viewErr) { viewErr = k; console.error("view", e); setTimeout(() => { throw e; }, 0); }   // (reported like any other error, once)
+  return `<div class="empty view-failed" role="alert"><strong>This Page Couldn't Be Shown</strong><p>Your data is safe, and the other tabs still work. If it keeps happening, write to support@studyboardapp.com.</p>
+    <p class="row-actions" style="justify-content:center"><button type="button" class="btn primary" data-act="view-again">Try Again</button><button type="button" class="btn" data-act="view-data">Download My Data</button></p></div>`;
+}
+hook("act", act => {
+  if (act === "view-again") { viewErr = ""; render(); return true; }
+  if (act === "view-data") { try { saveBlob(`studyboard-backup-${todayISO()}.json`, JSON.stringify(Object.assign({app: "studyboard"}, exportArrays()), null, 1), "application/json"); } catch (e) { toast("Couldn't make the file."); } return true; }
+});
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
@@ -21404,7 +21451,10 @@ function renderNow(){
   const fk = focusKeep(v);
   // where the rows are now, so they can slide to where they land (99-feel.js)
   const feel = window.SBFEEL ? SBFEEL.before(v) : null;
-  v.innerHTML = (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  const page = () => (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  // A page that can't be drawn (one odd value in one task) says so on its own: the other tabs, saving and syncing go on working
+  let html; try { html = page(); viewErr = ""; } catch (e) { html = viewFailed(e); }
+  v.innerHTML = html;
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;
@@ -26028,6 +26078,7 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
+  d.cards.forEach(c => { if (!c || typeof c !== "object") return; if (c.due != null && typeof c.due !== "string") c.due = ""; if (c.last != null && typeof c.last !== "string") c.last = ""; });
   // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
   // hold text there): a real number stays exactly as it is
   const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
@@ -26806,7 +26857,7 @@ function addCardSheet(d){
   const f = $("#fcFront"); if (f && window.matchMedia("(min-width:601px)").matches) f.focus();
 }
 function bulkSheet(d){
-  openSheet(`<form class="sheet">${head("Paste Cards")}
+  openSheet(`<form class="sheet" data-ask>${head("Paste Cards")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">One card per line, with the front and back separated by a tab, a dash, a colon or an equals sign. A list exported from Quizlet or Knowt pastes in as is.</p>
       <label class="f">Cards<textarea id="bkText" rows="9" data-noenter placeholder="Carrying capacity - the largest population an environment can support&#10;r-selected species - many offspring, little parental care"></textarea></label>
@@ -29432,7 +29483,15 @@ async function runFolderBackup(quiet){
           const cd = clsDirOf(f.courseId, f.folderId, f.cls); if (cd) d2 = await d2.getDirectoryHandle(cd, {create: true});
           const base = safeName(r.name || f.name), fname = f.revs.length > 1 ? base.replace(/(\.[^.]+)?$/, ` (Rev ${revLetter(i)})$1`) : base;
           const bytes = await assetBytes(r.assetId);
-          const fh = await d2.getFileHandle(fname, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
+          // another file with this name is already there: this one gets a number, and neither replaces the other
+          let to = fname;
+          for (let k = 2; k < 50; k++) {
+            let had = null; try { had = await (await d2.getFileHandle(to)).getFile(); } catch(e) { break; }
+            if (!had.size) break;
+            if (had.size === bytes.byteLength) { const a = new Uint8Array(await had.arrayBuffer()), b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); if (a.every((x, i) => x === b[i])) break; }
+            to = fname.replace(/(\.[^.]+)?$/, ` (${k})$1`);
+          }
+          const fh = await d2.getFileHandle(to, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
           done[r.assetId] = 1; copied++;
         } catch(e) { }
       }
@@ -31677,7 +31736,9 @@ $("#importFile").addEventListener("change", async e => {
     let fs = has("files") ? Object.values(d.files) : Object.values(state.files);
     if (!cs.length && !ts.length && !ns.length && !fs.length && !ds.length && !es.length) throw new Error("empty");
     const nFiles = entries ? entries.filter(x => x.name.startsWith("files/")).length : 0;
-    confirmSheet("Replace Your Data?", `This backup has ${plural0(cs.length, "course")}, ${plural0(ts.length, "task")}, ${plural0(ns.length, "note")}, ${plural0(ds.length, "flashcard deck")} and ${plural0(es.length, "event")}${nFiles ? `, plus ${nFiles} stored file${nFiles === 1 ? "" : "s"}` : ""}. It will replace everything currently here. You can undo right after.`, "Replace", async () => {
+    const sIn = isObj(raw.settings) ? raw.settings : {}, sHere = state.settings || {}, some = v => !!v && typeof v === "object" && Object.keys(v).length > 0;
+    const left = [["chats", "Assistant chats"], ["scrap", "scrapbook pages"], ["garden", "the focus garden"], ["sc", "Studyboard Credits"]].filter(([k]) => some(sIn[k]) && !some(sHere[k])).map(x => x[1]);
+    confirmSheet("Replace Your Data?", `This backup has ${plural0(cs.length, "course")}, ${plural0(ts.length, "task")}, ${plural0(ns.length, "note")}, ${plural0(ds.length, "flashcard deck")} and ${plural0(es.length, "event")}${nFiles ? `, plus ${nFiles} stored file${nFiles === 1 ? "" : "s"}` : ""}. It will replace everything currently here. You can undo right after.${left.length ? ` Not brought back from a file: ${left.join(", ")}.` : ""}`, "Replace", async () => {
       ui.courseId = null; ui.filter = "all";
       backupBefore("Before importing a backup");
       let msg = "Backup imported";
@@ -31686,7 +31747,9 @@ $("#importFile").addEventListener("change", async e => {
         fs = r.files;
         msg = `Backup imported with ${r.moved} file${r.moved === 1 ? "" : "s"}${r.skipped ? `, ${r.skipped} couldn't be restored${sbActive() || inPreview() ? "" : " (sign in first)"}` : ""}`;
       }
-      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg);
+      // Undo puts the settings back too (folders, days off, grade settings), not only the items
+      const was = clone(state.settings || {});
+      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg, null, {onUndo: () => { state.settings = was; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender(); }});
       if (d.settings && d.settings.avail !== undefined) { try { availRestore(d.settings.avail); } catch(e) {} }
       if (raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)) restoreSettingsFrom(d.settings, "file");
       if (has("trash")) trashMerge(Object.values(d.trash));
@@ -45659,10 +45722,11 @@ const qDel = ids => qRun("readwrite", st => { ids.forEach(id => st.delete(id)); 
 async function queueNudge(){
   if (navigator.onLine === false || !aiReady() || !prefs().ai) return;
   let l = []; try { l = await qList(); } catch (e) { return; }
-  if (!l.length || anyDialogOpen()) return;
+  if (CAPTURE_OFF || !l.length || anyDialogOpen()) return;
   toast(`${l.length} saved photo${l.length === 1 ? " is" : "s are"} ready to read`, null, {label: "Read now", fn: () => readQueued()});
 }
 async function readQueued(){
+  if (CAPTURE_OFF) return;   // (its sheet can't open, and the photos would be let go unread: they wait until it's back)
   let l = []; try { l = (await qList()).sort((a, b) => a.at - b.at).slice(0, 4); } catch (e) {} if (!l.length) return;
   openCapture({keepText: true}); cleanupThumbs(); CS.view = "busy"; CS.busy = "Reading your saved photos…"; CS.hint = l[0].hint || ""; CS.keep = prefs().keep; CS.classify = l.some(x => x.source === "screenshot"); draw();
   l.forEach(x => CS.photos.push({blob: x.blob, url: URL.createObjectURL(x.blob), source: x.source}));
@@ -45681,7 +45745,8 @@ function present(drafts, o){
   if (!dd.drafts.length) { if (dd.dups) toast("That's already on your board"); return {added: 0, confirm: false, dups: dd.dups, ids: []}; }
   // a task spoken to Siri was already confirmed out loud, so it goes straight on the board, date or not
   const spoken = o.direct && dd.drafts.every(d => d.title && !d.flags.includes("needsTitle"));
-  const auto = prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
+  // with Quick Capture switched off its sheet can't open to ask, so the task is added straight away (with Undo): it never just goes missing
+  const auto = CAPTURE_OFF || prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
   if (auto) { const made = commit(dd.drafts); return {added: made.length, confirm: false, dups: dd.dups, ids: made.map(t => t.id)}; }
   dd.drafts.forEach(d => { d.checked = true; });
   ensureDom();
@@ -45689,17 +45754,41 @@ function present(drafts, o){
   else { openCapture({keepText: true}); cleanupThumbs(); CS.drafts = dd.drafts; CS.view = "confirm"; CS.external = !!o.external; CS.msg = o.note || ""; draw(); }
   return {added: 0, confirm: true, dups: dd.dups, ids: []};
 }
-/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept */
+// One captured text (with its date and course, when the voice assistant sent them) read into drafts. Whatever was said becomes a
+// task, even when nothing in it could be read as a title
+function textDrafts(x, src){
+  const text = CAP.clean(x.text, 2000, true); if (!text) return [];
+  const r = CAP.fromText(text, ctx(), {source: src}), said = CAP.clean(text, 200);
+  if (!r.drafts.length) { const d = CAP.sanitizeDraft({title: "Captured task", source: src}, ctx()); if (d) { d.title = said; r.drafts.push(d); } }
+  r.drafts.forEach(d => { if (!String(d.title || "").trim()) { d.title = said; d.flags = (d.flags || []).filter(f => f !== "needsTitle"); } });
+  if (r.drafts.length === 1) {
+    const d = r.drafts[0], dueRaw = String(x.due || "").trim();
+    // Siri sends "2026-11-07" or "2026-11-07T17:00"
+    const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
+    if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
+    else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
+    if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
+    d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
+  }
+  return r.drafts;
+}
+/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept. A list answers {stored: [the ids kept], tasks: [the ids of the tasks made]}:
+   only what's in stored may be marked as received */
 async function ingest(x, o){
   o = o || {};
   try {
     if (Array.isArray(x)) {
-      const c = ctx(), out = [];
-      x.slice(0, 20).forEach(it => { const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) return; const d = CAP.sanitizeDraft(it, c); if (d) { d.source = o.source || "inbox"; out.push(d); } });
-      if (!out.length) return true;
+      const c = ctx(), out = [], stored = [];
+      x.forEach(it => {
+        const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) { stored.push(it.id); return; }
+        const src = o.source || "inbox", one = it && String(it.title || "").trim() ? CAP.sanitizeDraft(it, c) : null, ds = one ? [one] : it ? textDrafts(it, src) : [];
+        if (!ds.length) return;
+        ds.forEach(d => { d.source = src; out.push(d); }); if (id) stored.push(it.id);
+      });
+      if (!out.length) return {stored, tasks: []};
       const r = present(out, {trusted: o.trusted !== false, direct: o.source === "siri", note: o.note || "From your capture inbox."});
-      out.forEach(d => { if (d.extId) markSeen(d.extId); });
-      return true;
+      stored.forEach(id => markSeen(String(id)));
+      return {stored, tasks: r.ids || []};
     }
     if (!x || typeof x !== "object") return false;
     const id = x.id != null ? String(x.id) : "";
@@ -45710,22 +45799,12 @@ async function ingest(x, o){
       const blob = await (await fetch(x.image)).blob();
       const n = await qAdd({blob, hint: CAP.clean(x.text, 300), source: src});
       if (id) markSeen(id);
-      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
+      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else if (CAPTURE_OFF) toast("Photo kept on this device. Reading tasks from photos is switched off right now."); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
       return true;
     }
     if (videoShare({title: x.title, text: x.text, url: x.url})) { if (id) markSeen(id); return true; }
-    const text = CAP.clean(x.text, 2000, true); if (!text) return false;
-    const r = CAP.fromText(text, ctx(), {source: src});
-    if (r.drafts.length === 1) {
-      const d = r.drafts[0], dueRaw = String(x.due || "").trim();
-      // Siri sends "2026-11-07" or "2026-11-07T17:00"
-      const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
-      if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
-      else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
-      if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
-      d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
-    }
-    present(r.drafts, {trusted, direct: src === "siri"});
+    const drafts = textDrafts(x, src); if (!drafts.length) return false;
+    present(drafts, {trusted, direct: src === "siri"});
     if (id) markSeen(id);
     return true;
   } catch (e) { console.warn("capture ingest failed"); return false; }
@@ -45741,7 +45820,7 @@ async function pullInbox(){
     const list = Array.isArray(r) ? r : r && Array.isArray(r.drafts) ? r.drafts : [];
     if (!list.length) return 0;
     const ok = await ingest(list, {source: "inbox", trusted: true});
-    if (ok && r && typeof r.ack === "function") { try { await r.ack(list.map(d => d && d.id).filter(v => v != null)); } catch (e) {} }
+    if (ok && r && typeof r.ack === "function") { try { const got = ok.stored || []; if (got.length) await r.ack(got); } catch (e) {} }
     lsWrite("studyboard:cap:inboxAt", Date.now());
     return list.length;
   } catch (e) { return 0; }
@@ -48058,9 +48137,10 @@ hook("boot", boot);
   function calEvent(g, it, prev){
     const d = it.data || {}, s0 = new Date(d.start); if (isNaN(s0)) return null;
     const e0 = new Date(s0.getTime() + sessMins(it) * 60000), hm = x => `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`;
+    const line = `${isProj(g) ? "Meeting" : "Study session"} with ${g.name}.${d.notes ? " " + str(d.notes, 300) : ""}`;
     return normEvent(Object.assign({id: uid()}, prev, {title: str(it.title, 120), courseId: (prev && prev.courseId) || matchCourse(g.course) || "", date: iso(s0), start: hm(s0), end: iso(e0) === iso(s0) ? hm(e0) : "23:59", allDay: false,
-      where: str(d.where, 120), notes: `${isProj(g) ? "Meeting" : "Study session"} with ${g.name}.${d.notes ? " " + str(d.notes, 300) : ""}`,
-      repeat: d.repeat && d.repeat.weekly ? {days: [s0.getDay()], every: 1, until: isDate(d.repeat.until) ? d.repeat.until : ""} : null, groupRef: {g: g.id, i: it.id, v: it.updated_at || "", n: g.name}}));
+      where: str(d.where, 120), notes: line,
+      repeat: d.repeat && d.repeat.weekly ? {days: [s0.getDay()], every: 1, until: isDate(d.repeat.until) ? d.repeat.until : ""} : null, groupRef: {g: g.id, i: it.id, v: it.updated_at || "", n: g.name, s: line}}));
   }
   function calAdd(g, it, label){
     if (calCopy(it.id)) return false;
@@ -48080,9 +48160,13 @@ hook("boot", boot);
       const it = its.find(x => x.id === e.groupRef.i && x.kind === "event");
       if (!it) { ch.push({kind: "event", id: e.id, after: null}); return; }
       if (String(it.updated_at || "") === String(e.groupRef.v || "")) return;
-      const n = calEvent(g, it, e); if (n) ch.push({kind: "event", id: e.id, after: n});
+      // (what you typed in the notes of your copy stays: only the group's own line changes)
+      const n = calEvent(g, it, e); if (n) { const had = String(e.notes || ""), s0 = String((e.groupRef || {}).s || ""); if (s0 ? had !== s0 : had.includes("\n")) { const own = (s0 && had.includes(s0) ? had.replace(s0, "") : s0 ? had : had.split("\n").slice(1).join("\n")).trim(); if (own && !n.notes.includes(own)) n.notes += "\n" + own; } ch.push({kind: "event", id: e.id, after: n}); }
     });
-    if (ch.length) applyChanges(ch, null);
+    // (one the group removed can be found in Recently Deleted)
+    const gone = ch.filter(c => !c.after), rest = ch.filter(c => c.after);
+    if (rest.length) applyChanges(rest, null);
+    if (gone.length) applyChanges(gone, "");
   }
   // The start times of a session between two moments
   function sessTimes(it, from, to){
@@ -57502,6 +57586,29 @@ function cleanFile(r) {
     try { if (navigator.onLine !== false) { const b = document.createElement("button"); b.dataset.act = "lms-sync-all"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } } catch (e) {}
     return true;
   });
+  /* What you did on the task that goes, carried onto the one that stays: its steps, hours, mark, time spent, linked docs and
+     anything else the one that stays has nothing for */
+  const NOT_CARRIED = new Set(["id", "created", "updated", "order", "status", "doneAt", "pct", "history", "title", "due", "time", "dueBad", "start", "type", "courseId", "notes", "priority", "dependsOn", "checklist", "docs", "focusMin", "series", "seriesId", "repeat", "icsUid", "synced", "src", "late", "latePen", "archivedTerm", "archivedAt", "breakdownParent"]);
+  window.SBLMS_CARRY = (keep, other) => {
+    const none = v => v == null || v === "" || v === 0 || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+    Object.keys(other).forEach(k => { if (NOT_CARRIED.has(k) || FIELDS.includes(k) || /^remote/.test(k)) return; if (none(keep[k]) && !none(other[k])) keep[k] = clone(other[k]); });
+    if (keep.difficulty === "med" && other.difficulty && other.difficulty !== "med") keep.difficulty = other.difficulty;
+    const words = x => String((x && (x.text || x.title)) || x || "").trim().toLowerCase(), have = new Map((keep.checklist || []).map(x => [words(x), x]));
+    (other.checklist || []).forEach(x => { const h = have.get(words(x)); if (h) { if (x && x.done && typeof h === "object") h.done = true; } else keep.checklist = (keep.checklist || []).concat(clone(x)); });
+    const urls = new Set((keep.docs || []).map(d => d && d.url)); const docs = (other.docs || []).filter(d => d && !urls.has(d.url)); if (docs.length) keep.docs = (keep.docs || []).concat(clone(docs));
+    if (Number(other.focusMin) > 0) keep.focusMin = (Number(keep.focusMin) || 0) + Number(other.focusMin);
+    keep.dependsOn = [...new Set((keep.dependsOn || []).concat(other.dependsOn || []))].filter(x => x !== keep.id && x !== other.id);
+    return keep;
+  };
+  // ...and what points at it points at the one that stays: its notes, files, steps and prep. now(kind, id): the item as it is now
+  window.SBLMS_REPOINT = (from, to, now) => {
+    const out = [], each = (kind, m, fn) => Object.keys(state[m] || {}).forEach(id => { const x = now ? now(kind, id) : state[m][id]; if (!x || id === from || id === to) return; if (!JSON.stringify(x).includes(from)) return; const n = clone(x); if (fn(n)) out.push({kind, id, after: n}); });
+    const list = a => [...new Set(a.map(x => x === from ? to : x))];
+    each("note", "notes", n => { if (n.taskId !== from) return false; n.taskId = to; return true; });
+    each("file", "files", f => { if (!(f.taskIds || []).includes(from)) return false; f.taskIds = list(f.taskIds); return true; });
+    each("task", "tasks", t => { let c = false; ["breakdownOf", "prepFor"].forEach(k => { if (t[k] === from) { t[k] = to; c = true; } }); if ((t.dependsOn || []).includes(from)) { t.dependsOn = list(t.dependsOn); c = true; } return c; });
+    return out;
+  };
   function mergeTasks(keep0, other, useDate){
     const keep = clone(keep0);
     if (useDate && other.due) { keep.due = other.due; keep.time = other.time || keep.time || ""; }
@@ -57512,10 +57619,11 @@ function cleanFile(r) {
     if (other.remoteSrc === "user" && keep.remoteSrc !== "user") { keep.remote = other.remote; keep.remoteSrc = "user"; keep.remoteWhy = "You set this"; keep.remoteAt = Date.now(); keep.remoteSig = ""; }
     if (keep.weight == null && other.weight != null) keep.weight = other.weight;
     if (!keep.prep && other.prep) keep.prep = other.prep;
+    window.SBLMS_CARRY(keep, other);
     FIELDS.forEach(f => { if (other[f] && other[f].key && LMS[{bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f]]) LMS[{bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f]].drop(other[f].key, "merge"); });
     const kf = lmsKeyOf(keep);
     if (kf) { const took = FIELDS.filter(f => other[f] && other[f].key && f === kf).map(f => other[f].key); if (took.length) keep[kf] = Object.assign({}, keep[kf], {merged: [...new Set((keep[kf].merged || []).concat(took))].slice(-8)}); }
-    applyChanges([{kind: "task", id: keep.id, after: normTask(keep)}, {kind: "task", id: other.id, after: null}], `Merged ${other.title} into ${keep.title}`);
+    applyChanges([{kind: "task", id: keep.id, after: normTask(keep)}, {kind: "task", id: other.id, after: null}].concat(window.SBLMS_REPOINT(other.id, keep.id)), `Merged ${other.title} into ${keep.title}`);
   }
   let dupeAsking = false;
   window.SBLMS_DUPES = quiet => {
@@ -58166,7 +58274,10 @@ function cleanFile(r) {
   function autoMatch(bc, not){
     const code = bc.code || codeOf(bc.name);
     // your active courses first; an archived or dropped one before ever making a second copy of a course you already have
-    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived || c.dropped)]) {
+    // (but not one that belongs to another of the school's courses: that's a class you took before, and this is taking it again.
+    // Matched to it, everything due in the new one would be out of sight)
+    const m0 = cfg().map || {}, other = c => (c[F] && c[F].ou && String(c[F].ou) !== String(bc.ou)) || Object.keys(m0).some(ou => m0[ou] === c.id && String(ou) !== String(bc.ou));
+    for (const cs0 of [coursesArr(), allCourses().filter(c => (c.archived || c.dropped) && !other(c))]) {
       const cs = not ? cs0.filter(c => c.id !== not) : cs0;
       if (code) { const k = codeKey(code); const c = cs.find(c => c.code && codeKey(c.code) === k) || cs.find(c => codeKey(c.name).includes(k) || (c.code && codeKey(c.code).includes(k))); if (c) return c.id; }
       const nm = courseName(bc.name, code).toLowerCase();
@@ -58377,6 +58488,8 @@ function cleanFile(r) {
         if ((f === "notes" || f === "link" || f === "location" || f === "start") && !nv) return;
         const mine = last ? have !== (last[f] == null ? "" : last[f]) && have !== "" : have !== "" && f !== "due" && f !== "time";
         if (mine || have === nv) return;
+        // a due date you cleared stays cleared, until the school changes its own
+        if ((f === "due" || f === "time") && last && have === "" && last[f] && nv === last[f] && !(f === "time" && t.due)) return;
         if (f === "due" && t.due && t.due !== nv) rep.moved.push({t, from: t.due, to: nv});
         t[f] = nv;
       });
@@ -58408,6 +58521,9 @@ function cleanFile(r) {
         const extra = String(t.notes || "").trim();
         if (extra && !String(keep.notes || "").includes(extra) && (!t[F].last || extra !== String(t[F].last.notes || "").trim())) { keep.notes = (keep.notes ? keep.notes + "\n\n" : "") + extra; put("task", normTask(keep)); }
         if (t.status === "done" && keep.status !== "done" && !statusMine(keep)) { const k2 = clone(cur("task", realT.id) || keep); k2.status = "done"; k2.doneAt = t.doneAt || Date.now(); k2.pct = 100; put("task", normTask(k2)); }
+        // your own work on the copy comes along, with the notes and files that belong to it
+        put("task", normTask(window.SBLMS_CARRY(clone(cur("task", realT.id) || keep), t)));
+        window.SBLMS_REPOINT(t.id, realT.id, (k, id) => k === "task" ? cur("task", id) : byId[k + ":" + id] != null ? ch[byId[k + ":" + id]].after : state[k + "s"][id]).forEach(c => put(c.kind, c.after));
         ch.push({kind: "task", id: t.id, after: null}); byIdDel(t.id);
         rep.merged = (rep.merged || 0) + 1;
       });
@@ -58697,8 +58813,16 @@ function cleanFile(r) {
   /* Sync */
   let running = null, reading = false;
   const statusMine = t => !!(t && t[F]) && (t[F].ss != null ? t.status !== t[F].ss : !!t[F].sm || (t.status !== "todo" && !(t.status === "done" && t[F].doneSeen)));
+  // New work that went to a course you archived or dropped is out of sight, so that's said, with a way to bring the course back
+  function hiddenWork(added){
+    const n = {}; (added || []).forEach(t => { const c = t && t.status !== "done" && state.courses[t.courseId]; if (c && (c.archived || c.dropped)) n[c.id] = (n[c.id] || 0) + 1; });
+    const id = Object.keys(n).sort((a, b) => n[b] - n[a])[0], c = id && state.courses[id]; if (!c) return;
+    setTimeout(() => { const now = state.courses[id]; if (!now || !(now.archived || now.dropped)) return;
+      toast(`${plural(n[id], "new item")} from ${P.name} went to ${courseLabel(now)}, which ${now.dropped ? "you dropped" : "is archived"} here.`, null, {label: "Restore Course", fn: () => (now.dropped ? undropCourse : restoreCourse)(id)}); }, 2600);
+  }
   function applyPlan(data, p, how, quiet, opt){
     const c = cfg();
+    setTimeout(() => { try { hiddenWork(p.rep && p.rep.added); } catch (e) {} }, 0);
     const newMap = Object.assign({}, c.map); Object.entries(p.map).forEach(([ou, v]) => { newMap[ou] = v === "new" ? F + "c_" + hid(ou) : v; });
     const courses = Object.assign({}, c.courses); data.courses.forEach(bc => { courses[bc.ou] = {code: bc.code || "", name: String(bc.name || "").slice(0, 120)}; });
     const had = new Set(c.newsItems.map(n => n.ou + "|" + n.id));
@@ -59943,16 +60067,19 @@ function cleanFile(r) {
   const synced = c => FIELDS.some(f => c && c[f] && typeof c[f] === "object" && String(c.id || "").startsWith(f + "c_"));
   const dupKey = c => { const code = cleanCourseCode(c.code, c.name); return code ? "c:" + codeKey(code) : synced(c) ? "n:" + String(c.name || "").toLowerCase().replace(/[^a-z0-9]/g, "") : ""; };
   const blank = v => v == null || v === "" || (Array.isArray(v) && !v.length);
+  // (an archived or dropped course is never folded in: it's a class you finished or left, and its marks aren't this one's.
+  // Nor two you took apart again with Undo: settings.dupeApart)
+  const pairKey = (a, b) => [a.id, b.id].sort().join("|");
   function dupePlan(){
-    const groups = {};
-    allCourses().forEach(c => { const k = dupKey(c); if (k.length > 3) (groups[k] = groups[k] || []).push(c); });
+    const groups = {}, apart = new Set(Array.isArray((state.settings || {}).dupeApart) ? state.settings.dupeApart : []);
+    allCourses().filter(c => !c.archived && !c.dropped).forEach(c => { const k = dupKey(c); if (k.length > 3) (groups[k] = groups[k] || []).push(c); });
     const out = [];
     Object.values(groups).forEach(g => {
       if (g.length < 2 || !g.some(synced)) return;
       // the one that stays: one you made yourself, else an active one, else the oldest
       const rank = c => (synced(c) ? 2 : 0) + (c.archived ? 1 : 0);
       const keep = g.slice().sort((a, b) => rank(a) - rank(b) || (Number(a.created) || 0) - (Number(b.created) || 0) || String(a.id).localeCompare(String(b.id)))[0];
-      g.filter(c => c !== keep && synced(c)).forEach(c => out.push({keep, dup: c}));
+      g.filter(c => c !== keep && synced(c) && !apart.has(pairKey(c, keep))).forEach(c => out.push({keep, dup: c}));
     });
     return out;
   }
@@ -59964,6 +60091,8 @@ function cleanFile(r) {
       const k = kept[keep.id] || (kept[keep.id] = clone(keep));
       Object.keys(dup).forEach(f => { if (["id", "created", "name", "color", "order", "archived", "updated"].includes(f)) return; if (blank(k[f]) && !blank(dup[f])) k[f] = clone(dup[f]); });
       const urls = new Set((k.links || []).map(l => l && l.url)); k.links = (k.links || []).concat((dup.links || []).filter(l => l && l.url && !urls.has(l.url))).slice(0, 12);
+      // both courses' folders and concept maps
+      ["folders", "maps"].forEach(f => { const ids = new Set((k[f] || []).map(x => x && x.id)), more = (Array.isArray(dup[f]) ? dup[f] : []).filter(x => x && x.id && !ids.has(x.id)); if (more.length) k[f] = (Array.isArray(k[f]) ? k[f] : []).concat(clone(more)); });
       ch.push({kind: "course", id: dup.id, after: null});
     });
     Object.values(kept).forEach(k => { k.updated = Date.now(); ch.push({kind: "course", id: k.id, after: k}); });
@@ -59973,7 +60102,11 @@ function cleanFile(r) {
     if (ui.filter && to[ui.filter]) ui.filter = to[ui.filter];
     if (ui.courseId && to[ui.courseId]) ui.courseId = to[ui.courseId];
     const names = [...new Set(pairs.map(x => courseLabel(x.keep)))];
-    applyChanges(ch, quiet ? "" : `Merged a duplicate of ${names.join(", ")}`);
+    const maps = ALL().map(L => { try { return [L, clone(L.cfg().map || {})]; } catch (e) { return null; } }).filter(Boolean);
+    applyChanges(ch, quiet ? "" : `Merged a duplicate of ${names.join(", ")}`, null, {onUndo: () => {
+      state.settings = Object.assign({}, state.settings, {dupeApart: [...new Set((state.settings.dupeApart || []).concat(pairs.map(x => pairKey(x.keep, x.dup))))].slice(-100)}); saveSettings();
+      maps.forEach(([L, map]) => { if (JSON.stringify(L.cfg().map || {}) !== JSON.stringify(map)) L.save({map}); });
+    }});
     // each school site's course list points at the course that stays
     ALL().forEach(L => { try { L.repoint(to); } catch (e) {} });
     return pairs.length;
@@ -68486,6 +68619,7 @@ var TP_DATA = [];
   const KEY = "studyboard:shop";
   let S = {};
   try { S = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { S = {}; }
+  if (typeof S !== "object" || Array.isArray(S)) S = {};
   S.f = S.f && typeof S.f === "object" ? S.f : {};
   S.c = S.c && typeof S.c === "object" ? S.c : {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -75592,7 +75726,7 @@ var COMP_NECK_OVER = {
     const choose = (list, cat, rnd) => { const c = (list || []).filter(t => ok(t, cat)); return c.length ? c[Math.floor((rnd || Math.random)() * c.length)] : ""; };
     return {norm, ok, note, choose, last: () => st.all, reset: () => { st = {all: "", cats: {}}; save(); }};
   }
-  const SPEECH = speechGuard(localStorage);
+  const SPEECH = speechGuard((() => { try { return localStorage; } catch (e) { return {getItem: () => null, setItem: () => {}}; } })());
   const pickedCat = {};
   // Walks the pool in a shuffled order (every line once before any repeats)
   function pickFrom(key, list){
@@ -94694,7 +94828,9 @@ async function capProcess(rows, d){
     ack: async ids => { const {error} = await sb.rpc("capture_ack", {p_ids: ids}); if (error) throw error; },
     ingest: window.SBCAPTURE && typeof window.SBCAPTURE.ingest === "function" ? drafts => {
       const sources = drafts.map(x => x.source);
-      return Promise.resolve(window.SBCAPTURE.ingest(drafts, {source: sources.length && sources.every(s => s === sources[0]) ? sources[0] : "voice", who: capWho(sources), onStored: refs => { seenAdd(refs); sb.rpc("capture_ack", {p_ids: refs}).then(() => {}, () => {}); }}));
+      return Promise.resolve(window.SBCAPTURE.ingest(drafts, {source: sources.length && sources.every(s => s === sources[0]) ? sources[0] : "voice", who: capWho(sources), onStored: refs => { seenAdd(refs); sb.rpc("capture_ack", {p_ids: refs}).then(() => {}, () => {}); }}))
+        // marked as received only once the tasks are really in this device's saved copy
+        .then(async r => { if (r && r.tasks && r.tasks.length) { await sleep(50); if (!(await verifySaved(r.tasks))) { await sleep(1500); if (!(await verifySaved(r.tasks))) return {stored: []}; } } return r; });
     } : null,
     onTest: rows => { if (onTestRows) onTestRows(rows); else toast("Your test capture arrived"); },
     email: window.SBPRO && typeof window.SBPRO.emailIngest === "function" ? rows => window.SBPRO.emailIngest(rows) : null
@@ -104144,7 +104280,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
    days. The stats page shows the totals. See LAUNCH-STATS.md. */
 (() => {
   const KEY = "studyboard:pmf", MIN_AGE = 14 * 864e5, MIN_DAYS = 3, SNOOZE = 7 * 864e5;
-  const ls = {json: () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch (e) { return {}; } },
+  const ls = {json: () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } },
     set: v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }};
   const today = () => { try { return todayISO(); } catch (e) { return new Date().toISOString().slice(0, 10); } };
   const user = () => { try { return typeof sb !== "undefined" && sb && typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous ? sbUser : null; } catch (e) { return null; } };
@@ -113147,7 +113283,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
         const drafts = await draftsFor(row);
         if (!drafts.length || !window.SBCAPTURE) continue;
         const ok = await SBCAPTURE.ingest(drafts, {source: "email", trusted: false, note: `From an email: “${String(row.text || "").slice(0, 80)}”. Check before adding.`});
-        if (ok) { done.push(row.id); keep(row); }
+        if (ok && (!ok.stored || ok.stored.length)) { done.push(row.id); keep(row); }
       } catch (e) { }
     }
     return done;
@@ -114609,13 +114745,21 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       if (!cur) ch.push({kind: "file", id: rid, after: n});
       else if (JSON.stringify(Object.assign({}, cur, {updated: 0})) !== JSON.stringify(Object.assign({}, n, {updated: 0}))) ch.push({kind: "file", id: rid, after: Object.assign(n, {updated: Date.now()})});
     });
-    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push({kind: "file", id: f.id, after: null}); });
+    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push(goneFile(f)); });
     return {ch, added: ch.filter(c => c.after && !state.files[c.id]).length};
   }
   async function scan(o){
     o = o || {};
     if (U.scanning) return U.scanRun ? U.scanRun.then(() => scan(o)) : null;
     U.scanRun = scanNow(o); try { return await U.scanRun; } finally { U.scanRun = null; }
+  }
+  // A file that left the watched folder: its entry goes, unless you worked on it here (highlights, writing, a description, a task
+  // or note linked to it). Then it stays, no longer tied to the folder
+  function goneFile(f){
+    const mine = (f.hl || []).length || (f.ink || []).length || (f.pe || []).length || String(f.desc || "").trim() || (f.taskIds || []).length || f.pin || (f.cloud && f.cloud.pin) ||
+      Object.values(state.notes || {}).some(n => n && (n.fileId === f.id || (Array.isArray(n.fileIds) && n.fileIds.includes(f.id))));
+    if (!mine) return {kind: "file", id: f.id, after: null};
+    const n = clone(f); delete n.cloud.w; delete n.cloud.path; n.updated = Date.now(); return {kind: "file", id: f.id, after: n};
   }
   async function scanNow(o){
     const W = prefs().watch;
@@ -114628,7 +114772,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       const all = [];
       for (const w of W) { const r = await scanOne(w, byCloudId, hide); if (r.gone) gone.push(w); else { all.push(...r.ch); added += r.added; } }
       const ids = new Set(W.map(w => w.id));
-      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push({kind: "file", id: f.id, after: null}); });
+      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push(goneFile(f)); });
       const hideNow = new Set(prefs().hide), fresh = all.filter(c => !(c.after && c.after.cloud && hideNow.has(String(c.after.cloud.id)) && !state.files[c.id]));
       if (fresh.length) applyChanges(fresh, null);
       U.scanErr = gone.length ? `${gone.map(w => "“" + w.name + "”").join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in your OneDrive any more.` : "";
@@ -152590,19 +152734,15 @@ hook("render", () => { const sc = document.querySelector(".tl-scroll"); if (sc) 
 
 /* Start */
 let bootDone = false, bootErr = "";
+try { window.__sbBoot.loaded = true; } catch (e) {}
 const bootNote = e => { if (!bootDone && !bootErr) { try { bootErr = String((e && (e.stack || e.message)) || e).slice(0, 1500); } catch (x) { bootErr = "unknown error"; } } };
 window.addEventListener("error", ev => bootNote(ev.error || ev.message));
 window.addEventListener("unhandledrejection", ev => bootNote(ev.reason));
 function bootStuck(){
   if (bootDone || document.getElementById("bootFail")) return;
   const info = `Studyboard ${(window.studiosoDesktop && window.studiosoDesktop.version) || ""} ${navigator.userAgent}\n${bootErr || "Starting up didn't finish."}`;
-  const box = document.createElement("div"); box.id = "bootFail"; box.setAttribute("role", "alert");
-  box.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,20,40,.55);font:15px/1.45 system-ui,sans-serif";
-  box.innerHTML = `<div style="max-width:520px;width:100%;background:#fff;color:#1d2433;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><h2 style="margin:0 0 8px;font-size:20px">Studyboard Didn't Finish Starting</h2><p style="margin:0 0 12px">Your data is safe. Try again, and if this keeps happening, copy the details and send them to support@studyboardapp.com.</p><pre style="max-height:160px;overflow:auto;background:#f2f4f8;border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;margin:0 0 14px"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-b="copy" style="padding:9px 16px;border-radius:999px;border:1px solid #c9d1e0;background:#fff;font:inherit;cursor:pointer">Copy Details</button><button type="button" data-b="again" style="padding:9px 16px;border-radius:999px;border:0;background:#1d5fd1;color:#fff;font:inherit;font-weight:600;cursor:pointer">Try Again</button></div></div>`;
-  box.querySelector("pre").textContent = info;
-  box.querySelector('[data-b="copy"]').onclick = ev => { try { navigator.clipboard.writeText(info); ev.target.textContent = "Copied"; } catch (e) {} };
-  box.querySelector('[data-b="again"]').onclick = () => location.reload();
-  document.body.appendChild(box);
+  // (the box itself is in index.html, so it's there even when this file isn't)
+  try { window.__sbBoot.stuck(info); } catch (e) { console.error("start", info); }
 }
 setTimeout(bootStuck, 15000);
 (async () => {
@@ -152676,6 +152816,7 @@ initCloud();
 setTimeout(() => dailyQuote(false), 1600);
 fire("boot");
 bootDone = true;
+try { window.__sbBoot.ready(); } catch (e) {}
 // the launch screen finishes once the first page has painted and the app's fonts are in (never more than a moment)
 try { if (window.SBLaunch) { SBLaunch.to(94); let fin = false; const go = () => { if (!fin) { fin = true; SBLaunch.done(); } }; requestAnimationFrame(() => requestAnimationFrame(() => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); setTimeout(go, 700); })); } } catch (e) {}
 } catch (e) { bootNote(e); console.error("start", e); try { if (window.SBLaunch) SBLaunch.hide(); } catch (e2) {} bootStuck(); }

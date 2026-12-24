@@ -7,6 +7,7 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
+  d.cards.forEach(c => { if (!c || typeof c !== "object") return; if (c.due != null && typeof c.due !== "string") c.due = ""; if (c.last != null && typeof c.last !== "string") c.last = ""; });
   // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
   // hold text there): a real number stays exactly as it is
   const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
@@ -785,7 +786,7 @@ function addCardSheet(d){
   const f = $("#fcFront"); if (f && window.matchMedia("(min-width:601px)").matches) f.focus();
 }
 function bulkSheet(d){
-  openSheet(`<form class="sheet">${head("Paste Cards")}
+  openSheet(`<form class="sheet" data-ask>${head("Paste Cards")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">One card per line, with the front and back separated by a tab, a dash, a colon or an equals sign. A list exported from Quizlet or Knowt pastes in as is.</p>
       <label class="f">Cards<textarea id="bkText" rows="9" data-noenter placeholder="Carrying capacity - the largest population an environment can support&#10;r-selected species - many offspring, little parental care"></textarea></label>

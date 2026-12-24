@@ -8093,7 +8093,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
         const drafts = await draftsFor(row);
         if (!drafts.length || !window.SBCAPTURE) continue;
         const ok = await SBCAPTURE.ingest(drafts, {source: "email", trusted: false, note: `From an email: “${String(row.text || "").slice(0, 80)}”. Check before adding.`});
-        if (ok) { done.push(row.id); keep(row); }
+        if (ok && (!ok.stored || ok.stored.length)) { done.push(row.id); keep(row); }
       } catch (e) { }
     }
     return done;
@@ -9555,13 +9555,21 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       if (!cur) ch.push({kind: "file", id: rid, after: n});
       else if (JSON.stringify(Object.assign({}, cur, {updated: 0})) !== JSON.stringify(Object.assign({}, n, {updated: 0}))) ch.push({kind: "file", id: rid, after: Object.assign(n, {updated: Date.now()})});
     });
-    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push({kind: "file", id: f.id, after: null}); });
+    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push(goneFile(f)); });
     return {ch, added: ch.filter(c => c.after && !state.files[c.id]).length};
   }
   async function scan(o){
     o = o || {};
     if (U.scanning) return U.scanRun ? U.scanRun.then(() => scan(o)) : null;
     U.scanRun = scanNow(o); try { return await U.scanRun; } finally { U.scanRun = null; }
+  }
+  // A file that left the watched folder: its entry goes, unless you worked on it here (highlights, writing, a description, a task
+  // or note linked to it). Then it stays, no longer tied to the folder
+  function goneFile(f){
+    const mine = (f.hl || []).length || (f.ink || []).length || (f.pe || []).length || String(f.desc || "").trim() || (f.taskIds || []).length || f.pin || (f.cloud && f.cloud.pin) ||
+      Object.values(state.notes || {}).some(n => n && (n.fileId === f.id || (Array.isArray(n.fileIds) && n.fileIds.includes(f.id))));
+    if (!mine) return {kind: "file", id: f.id, after: null};
+    const n = clone(f); delete n.cloud.w; delete n.cloud.path; n.updated = Date.now(); return {kind: "file", id: f.id, after: n};
   }
   async function scanNow(o){
     const W = prefs().watch;
@@ -9574,7 +9582,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       const all = [];
       for (const w of W) { const r = await scanOne(w, byCloudId, hide); if (r.gone) gone.push(w); else { all.push(...r.ch); added += r.added; } }
       const ids = new Set(W.map(w => w.id));
-      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push({kind: "file", id: f.id, after: null}); });
+      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push(goneFile(f)); });
       const hideNow = new Set(prefs().hide), fresh = all.filter(c => !(c.after && c.after.cloud && hideNow.has(String(c.after.cloud.id)) && !state.files[c.id]));
       if (fresh.length) applyChanges(fresh, null);
       U.scanErr = gone.length ? `${gone.map(w => "“" + w.name + "”").join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in your OneDrive any more.` : "";

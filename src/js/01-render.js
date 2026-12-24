@@ -54,6 +54,17 @@ function refreshFab(){
 let tourDemo = null, demoDrawing = false;
 // set while the queued redraw runs (it was asked for, and counted, by scheduleRender); any other call to render() is a new ask
 let renderGo = false;
+let viewErr = "";
+function viewFailed(e){
+  const k = ui.tab + "|" + ((e && e.message) || e);
+  if (k !== viewErr) { viewErr = k; console.error("view", e); setTimeout(() => { throw e; }, 0); }   // (reported like any other error, once)
+  return `<div class="empty view-failed" role="alert"><strong>This Page Couldn't Be Shown</strong><p>Your data is safe, and the other tabs still work. If it keeps happening, write to support@studyboardapp.com.</p>
+    <p class="row-actions" style="justify-content:center"><button type="button" class="btn primary" data-act="view-again">Try Again</button><button type="button" class="btn" data-act="view-data">Download My Data</button></p></div>`;
+}
+hook("act", act => {
+  if (act === "view-again") { viewErr = ""; render(); return true; }
+  if (act === "view-data") { try { saveBlob(`studyboard-backup-${todayISO()}.json`, JSON.stringify(Object.assign({app: "studyboard"}, exportArrays()), null, 1), "application/json"); } catch (e) { toast("Couldn't make the file."); } return true; }
+});
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
@@ -95,7 +106,10 @@ function renderNow(){
   const fk = focusKeep(v);
   // where the rows are now, so they can slide to where they land (99-feel.js)
   const feel = window.SBFEEL ? SBFEEL.before(v) : null;
-  v.innerHTML = (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  const page = () => (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  // A page that can't be drawn (one odd value in one task) says so on its own: the other tabs, saving and syncing go on working
+  let html; try { html = page(); viewErr = ""; } catch (e) { html = viewFailed(e); }
+  v.innerHTML = html;
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;

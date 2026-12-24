@@ -431,6 +431,28 @@ const SC = [
     const t = srv.get("note", "n1").text, t2 = srv.get("note", "n2").text, a = (await A.state("note", "n1")).text;
     return {out: `waiting ${waits}; after restart ${kept} characters; server ${t.length}, this device ${a.length}; small note "${t2}"; still waiting ${await A.outbox()}`, ok: t.length > 6e6 && a.length === t.length && t2 === "Small, edited offline" && !(await A.outbox()).length, noLoss: t.length > 6e6 && t2 === "Small, edited offline"};
   }],
+  ["2i a note left open here while it's added to on the phone: closing it keeps both", async (b, srv) => {
+    const {A, B} = await fresh(b, srv, s => s.seed("note", "n1", noteRow("n1", "line one"), HOUR));
+    await A.eval(() => document.querySelector('[data-tab="notes"]').click()); await A.page.waitForTimeout(500);
+    await A.page.click('.note[data-note="n1"] .note-body'); await A.page.waitForTimeout(400);
+    await B.set("note", "n1", {text: "line one\nbig paragraph typed on the phone"}); await B.settle(); await A.page.waitForTimeout(900);
+    await A.eval(() => { const t = document.querySelector("#noteText"); t.focus(); t.setSelectionRange(0, 0); }); await A.page.keyboard.type("Title\n"); await A.page.waitForTimeout(300);
+    await A.eval(() => document.querySelector('[data-act="note-done"]').click()); await A.settle(); await converge(A, B);
+    const t = srv.get("note", "n1").text, good = /big paragraph typed on the phone/.test(t) && /Title/.test(t) && /line one/.test(t);
+    return {out: JSON.stringify(t), ok: good, noLoss: good};
+  }],
+  ["2j a task's form left open here while its notes are written on the phone: saving a new title keeps the notes", async (b, srv) => {
+    const {A, B} = await fresh(b, srv, s => s.seed("task", "t1", Object.assign(taskRow("t1", "Essay"), {notes: "old"}), HOUR));
+    await A.eval(() => { const b = document.createElement("button"); b.dataset.act = "edit-task"; b.dataset.id = "t1"; b.dataset.edit = "1"; document.body.appendChild(b); b.click(); b.remove(); });
+    await A.page.waitForSelector('#dlg[open] input[name="title"]');
+    await B.set("task", "t1", {notes: "old + long notes typed on the phone"}); await B.settle(); await A.page.waitForTimeout(900);
+    await A.page.fill('#dlg[open] input[name="title"]', "Essay 1");
+    await A.eval(() => document.querySelector("#dlg[open] form").requestSubmit()); await A.page.waitForTimeout(500);
+    if (await A.eval(() => document.querySelector("#dlg").open)) await A.eval(() => (document.querySelector("#dlg[open] [data-submit]") || {click(){}}).click());
+    await A.settle(); await converge(A, B);
+    const t = srv.get("task", "t1"), good = t.title === "Essay 1" && /long notes typed on the phone/.test(t.notes);
+    return {out: `${t.title} | ${t.notes}`, ok: good, noLoss: /long notes/.test(t.notes)};
+  }],
   ["1b same note: A appends a line, B edits the first line", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => s.seed("note", "n1", noteRow("n1", "Bio notes\nline two"), HOUR));
     A.goOffline(); B.goOffline();

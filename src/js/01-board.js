@@ -1262,6 +1262,7 @@ function owlNote(now){
   if (!sd || sd.end > 1440) return null;
   const m = now.getHours() * 60 + now.getMinutes(), late = m >= sd.end - 60 || m < 300, day = m < 300 ? addDays(todayISO(), -1) : todayISO(), rel = m < 300 ? m + 1440 : m;
   let list = []; try { list = JSON.parse(localStorage.getItem(OWL_LS) || "[]") || []; } catch (e) { list = []; }
+  list = Array.isArray(list) ? list.filter(x => x && typeof x === "object") : [];
   if (late) { const e = list.find(x => x.d === day); if (e) e.m = Math.max(e.m, rel); else list.push({d: day, m: rel}); }
   const from = addDays(todayISO(), -14); list = list.filter(x => x && x.d >= from);
   try { localStorage.setItem(OWL_LS, JSON.stringify(list)); } catch (e) {}
