@@ -1331,7 +1331,7 @@ const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "st
   // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
   // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
   "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe",
-  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:cmQueue"];
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:cmQueue"];
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -1349,12 +1349,29 @@ async function wipeDeviceData(){
   } catch(e) {}
   try { WIPE_KEYS().forEach(k => localStorage.removeItem(k)); localStorage.setItem(OWNER, NO_OWNER); } catch(e) {}
 }
+// Work that lives only on this device (it never syncs), so signing out would erase it for good: named before that
+async function deviceOnlyWork(){
+  const count = (name, store, key) => new Promise(ok => {
+    try {
+      const r = indexedDB.open(name); let made = false;
+      r.onupgradeneeded = () => { made = true; r.transaction.abort(); };   // there was none: don't make one
+      r.onerror = () => ok(0);
+      r.onsuccess = () => { const d = r.result; if (made || !d.objectStoreNames.contains(store)) { d.close(); ok(0); return; }
+        const st = d.transaction(store).objectStore(store), q = key ? st.get(key) : st.count();
+        q.onsuccess = () => { d.close(); ok(key ? (Array.isArray(q.result) ? q.result.length : 0) : q.result || 0); }; q.onerror = () => { d.close(); ok(0); }; };
+    } catch(e) { ok(0); }
+  });
+  const [rec, talks, shots] = await Promise.race([Promise.all([count("studyboard-lecture-drafts", "meta"), count("studyboard-present", "k", "list"), count("studyboard-capture", "q")]), new Promise(r => setTimeout(() => r([0, 0, 0]), 2500))]);
+  const pics = new Set((JSON.stringify([state.decks, state.courses, state.tasks]).match(/"k":"i:[^"]+"/g) || [])).size;
+  return [rec && plural0(rec, "unsaved lecture recording"), talks && plural0(talks, "presentation") + " in Rehearse", shots && plural0(shots, "captured photo") + " still to be read", pics && plural0(pics, "picture") + " not uploaded yet"].filter(Boolean);
+}
 async function sbSignOut(){
   const waiting = () => { let n = Object.keys(outboxGet()).length; try { (state.settings.photoThemes || []).forEach(r => { if (r && !r.asset) n++; }); } catch(e) {} return n; };
   try { await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch(e) {}
-  const n = waiting();
+  const n = waiting(), only = await deviceOnlyWork().catch(() => []);
+  const onlyNote = only.length ? ` These are only on this device and will be erased: ${only.join(", ")}. Save or finish them first if you need them.` : "";
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
-  confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again."), n ? "Sign Out Anyway" : "Sign Out", async () => {
+  confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
     sbLeave(); try { window.dispatchEvent(new Event("sb:signing-out")); } catch(e) {}
     try { await sb.auth.signOut(); } catch(e) {}
     aiWipeLocal(true);

@@ -3786,7 +3786,7 @@ const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "st
   // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
   // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
   "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe",
-  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:cmQueue"];
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:cmQueue"];
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -3804,12 +3804,29 @@ async function wipeDeviceData(){
   } catch(e) {}
   try { WIPE_KEYS().forEach(k => localStorage.removeItem(k)); localStorage.setItem(OWNER, NO_OWNER); } catch(e) {}
 }
+// Work that lives only on this device (it never syncs), so signing out would erase it for good: named before that
+async function deviceOnlyWork(){
+  const count = (name, store, key) => new Promise(ok => {
+    try {
+      const r = indexedDB.open(name); let made = false;
+      r.onupgradeneeded = () => { made = true; r.transaction.abort(); };   // there was none: don't make one
+      r.onerror = () => ok(0);
+      r.onsuccess = () => { const d = r.result; if (made || !d.objectStoreNames.contains(store)) { d.close(); ok(0); return; }
+        const st = d.transaction(store).objectStore(store), q = key ? st.get(key) : st.count();
+        q.onsuccess = () => { d.close(); ok(key ? (Array.isArray(q.result) ? q.result.length : 0) : q.result || 0); }; q.onerror = () => { d.close(); ok(0); }; };
+    } catch(e) { ok(0); }
+  });
+  const [rec, talks, shots] = await Promise.race([Promise.all([count("studyboard-lecture-drafts", "meta"), count("studyboard-present", "k", "list"), count("studyboard-capture", "q")]), new Promise(r => setTimeout(() => r([0, 0, 0]), 2500))]);
+  const pics = new Set((JSON.stringify([state.decks, state.courses, state.tasks]).match(/"k":"i:[^"]+"/g) || [])).size;
+  return [rec && plural0(rec, "unsaved lecture recording"), talks && plural0(talks, "presentation") + " in Rehearse", shots && plural0(shots, "captured photo") + " still to be read", pics && plural0(pics, "picture") + " not uploaded yet"].filter(Boolean);
+}
 async function sbSignOut(){
   const waiting = () => { let n = Object.keys(outboxGet()).length; try { (state.settings.photoThemes || []).forEach(r => { if (r && !r.asset) n++; }); } catch(e) {} return n; };
   try { await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch(e) {}
-  const n = waiting();
+  const n = waiting(), only = await deviceOnlyWork().catch(() => []);
+  const onlyNote = only.length ? ` These are only on this device and will be erased: ${only.join(", ")}. Save or finish them first if you need them.` : "";
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
-  confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again."), n ? "Sign Out Anyway" : "Sign Out", async () => {
+  confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
     sbLeave(); try { window.dispatchEvent(new Event("sb:signing-out")); } catch(e) {}
     try { await sb.auth.signOut(); } catch(e) {}
     aiWipeLocal(true);
@@ -7154,14 +7171,36 @@ function aiReviewSheet(r, ctx){
   });
 }
 
+// An answer being typed stays in its box when the page is drawn again (a change synced from another device)
+const typedAnswer = f => f && f.typed && f.typed.i === f.i ? f.typed.v : "";
+document.addEventListener("input", e => { const t = e.target; if (t && (t.id === "aiWritten" || t.id === "qWritten") && ui.fc) ui.fc.typed = {i: ui.fc.i, v: t.value}; });
+/* A quiz under way is kept on this device after each answer, so a reload (or a phone closing the app) at question 25 of 30
+   doesn't mean starting over: opening the same quiz again goes on from there */
+const QUIZ_RUN = "studyboard:quiz:run";
+function quizRunSave(){
+  const f = ui.fc; if (!f || f.mode !== "aiquiz" || f.part || f.done) return;
+  try { localStorage.setItem(QUIZ_RUN, JSON.stringify({d: f.deckId, q: f.quizId, ids: f.qs.map(x => x.id), ans: f.ans, aiFb: f.aiFb || null, at: Date.now()})); } catch (e) {}
+}
+const quizRunDrop = () => { try { localStorage.removeItem(QUIZ_RUN); } catch (e) {} };
+function quizRunOf(deckId, qz){
+  try {
+    const r = JSON.parse(localStorage.getItem(QUIZ_RUN) || "null");
+    if (!r || r.d !== deckId || r.q !== qz.id || !Array.isArray(r.ids) || !Array.isArray(r.ans) || Date.now() - r.at > 7 * 864e5) return null;
+    const by = new Map(qz.questions.map(x => [x.id, x])), done = r.ans.findIndex(x => !x), i = done < 0 ? r.ans.length : done;
+    // (a quiz edited since starts over)
+    return i > 0 && r.ids.length === by.size && r.ids.every(x => by.has(x)) ? {qs: r.ids.map(x => Object.assign({}, by.get(x))), ans: r.ans.slice(0, i), i: Math.min(i, r.ids.length - 1), aiFb: r.aiFb} : null;
+  } catch (e) { return null; }
+}
 /* Taking an AI quiz */
-function startAiQuiz(deckId, quizId, onlyIds){
+function startAiQuiz(deckId, quizId, onlyIds, over){
   const d = state.decks[deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === quizId); if (!qz) return;
   let qs = qz.questions.filter(q => !onlyIds || onlyIds.includes(q.id)).map(q => Object.assign({}, q));
   if (qz.kind !== "case") qs = shuffle(qs);
   ui.explain = null;
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
-  ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null};
+  ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null, part: !!onlyIds};
+  const run = !onlyIds && !over ? quizRunOf(deckId, qz) : null;
+  if (run) { Object.assign(ui.fc, run); setTimeout(() => toast(`Picked up at question ${run.i + 1} of ${run.qs.length}`, null, {label: "Start Over", fn: () => startAiQuiz(deckId, quizId, null, true)}), 300); }
   render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
 }
@@ -7172,7 +7211,7 @@ function aiAnswer(given, pre){
   else if (q.type === "multiple") { const g = new Set(given); correct = g.size === q.correct.length && q.correct.every(i => g.has(i)); partial = {hit: q.correct.filter(i => g.has(i)).length, of: q.correct.length, extra: given.filter(i => !q.correct.includes(i)).length}; }
   else if (q.type === "order") correct = given.length === q.correct.length && given.every((v, k) => v === q.correct[k]);
   else { const r = pre || gradeWritten(given, q.answer); correct = r.correct; partial = r.close ? {close: true} : r.partly ? {partly: true} : null; if (r.ai) f.aiFb = Object.assign(f.aiFb || {}, {[f.i]: r.ai}); }
-  f.ans[f.i] = {given, correct, partial}; goalBump(1);
+  f.ans[f.i] = {given, correct, partial}; f.typed = null; quizRunSave(); goalBump(1);
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
@@ -7185,7 +7224,7 @@ function aiAnswer(given, pre){
   setTimeout(() => { const n = $("#aiNext"); if (n) n.focus(); }, 30);
 }
 function aiFinish(){
-  const f = ui.fc; f.done = true;
+  const f = ui.fc; f.done = true; if (!f.part) quizRunDrop();
   const d = clone(state.decks[f.deckId]); if (!d) return;
   const right = f.ans.filter(a => a && a.correct).length, total = f.qs.length;
   const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId);
@@ -7247,7 +7286,7 @@ function viewAiQuiz(){
       return `<li class="${cls}"><span class="num">${k + 1}</span><span class="txt">${esc(q.options[ix])}</span>${a ? "" : `<span class="mv"><button type="button" class="icon-btn sm" data-act="ai-up" data-i="${k}" aria-label="Move up" ${k === 0 ? "disabled" : ""}>↑</button><button type="button" class="icon-btn sm" data-act="ai-down" data-i="${k}" aria-label="Move down" ${k === seq.length - 1 ? "disabled" : ""}>↓</button></span>`}</li>`; }).join("")}</ol>
       ${a ? `<p class="mini">Correct order: ${q.correct.map((ix, k) => `${k + 1}. ${esc(q.options[ix])}`).join("  ")}</p>` : `<div class="row-actions"><button class="btn primary" data-act="ai-submit">Submit Order</button></div>`}`;
   } else {
-    body = `<form class="written" id="aiForm"><label class="f">Your answer<input type="text" id="aiWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : ""} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
+    body = `<form class="written" id="aiForm"><label class="f">Your answer<input type="text" id="aiWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : `value="${esc(typedAnswer(f))}"`} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
   }
   const verdict = a ? (a.correct ? (a.partial && a.partial.close ? "Close enough, counted as correct." : "Correct.") : q.type === "multiple" && a.partial ? `Not quite. You found ${a.partial.hit} of ${a.partial.of} correct answers${a.partial.extra ? ` and picked ${a.partial.extra} wrong one${a.partial.extra === 1 ? "" : "s"}` : ""}.` : "Not quite.") : "";
   const aiFb = f.aiFb && f.aiFb[f.i];
@@ -21632,7 +21671,7 @@ const dlg = $("#dlg");
 let dlgGuard = null;
 function dlgClose(){
   if (!(dlgGuard && dlgGuard())) { dlg.close(); return; }
-  askBox({title: "Discard Changes?", text: "Your changes to this task aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
+  askBox({title: "Discard Changes?", text: "Your changes here aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
 }
 /* Sheets that keep their place. A sheet with work in it (typed input, or an AI job still running) is set aside, not thrown
    away, when you tap outside it, press Escape or tap ✕, or when another sheet opens over it. Opening it again from the same
@@ -21719,6 +21758,18 @@ function fitSheetTitle(){
   };
   fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
+/* Typed work in any form (a pasted card list, an event, a course) asks before Escape, ✕ or a tap beside the sheet throws it
+   away. A word or two in one box doesn't: that's as quick to type again as to answer the question */
+function formTyped(form){
+  let n = 0, big = false;
+  form.querySelectorAll("textarea,input").forEach(el => {
+    if (!el.__typed || el.disabled || /^(hidden|checkbox|radio|file|search|password|range|color|button|submit)$/.test(el.type)) return;
+    const v = el.value.trim(); if (!v || el.value === el.defaultValue) return;
+    n++; if (Math.abs(v.length - el.defaultValue.length) >= 20) big = true;
+  });
+  return big || n >= 2;
+}
+dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();
@@ -21730,6 +21781,8 @@ function openSheet(html, onSubmit){
   fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
+  // (a sheet that's set aside instead of closed keeps its work: sheetKeep)
+  if (form && (onSubmit || form.matches("[data-ask]"))) dlgGuard = () => form.isConnected && !keepShown() && formTyped(form);
   if (form && onSubmit) {
     const run = () => {
       const bad = [...form.querySelectorAll("input[required]")].find(i => !String(i.value).trim());
@@ -26740,7 +26793,7 @@ function reviewSheet(){
     </div>`);
 }
 function addCardSheet(d){
-  openSheet(`<form class="sheet fc-add" id="fcAdd" data-id="${esc(d.id)}">${bandHead("Add Card", SH_IC.card, "var(--accent-band,var(--accent))", esc(d.name))}
+  openSheet(`<form class="sheet fc-add" id="fcAdd" data-ask data-id="${esc(d.id)}">${bandHead("Add Card", SH_IC.card, "var(--accent-band,var(--accent))", esc(d.name))}
     <div class="sheet-body">
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
@@ -27307,7 +27360,7 @@ function viewQuiz(){
       return `<button class="opt ${cls}" data-act="fc-answer" data-val="${esc(o)}" ${a ? "disabled" : ""}><span class="key">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`; }).join("")}</div>`;
   else if (q.type === "tf") body = `<div class="tf-pair"><span class="mini">Matching ${kind[1]}</span><p>${esc(q.shown)}</p></div>
       <div class="mc two-col">${[["true", "True"], ["false", "False"]].map(([v, l]) => { const isRight = (v === "true") === q.truth; const cls = a ? (isRight ? "right" : a.given === v ? "wrong" : "") : ""; return `<button class="opt ${cls}" data-act="fc-answer" data-val="${v}" ${a ? "disabled" : ""}><span class="key">${l[0]}</span><span>${l}</span></button>`; }).join("")}</div>`;
-  else body = `<form class="written" id="qForm"><label class="f">Your answer<input type="text" id="qWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : ""} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
+  else body = `<form class="written" id="qForm"><label class="f">Your answer<input type="text" id="qWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : `value="${esc(typedAnswer(f))}"`} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
   const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.correct ? (a.close ? "Close enough, counted as correct." : "Correct.") : "Not quite."}</b>${a.correct && !a.close ? "" : ` The answer is <span class="ans">${esc(String(q.answer).replace(/[.\s]+$/, ""))}</span>.`}${!a.correct && q.type === "written" ? ` <button class="link-btn" data-act="fc-override">I Was Right</button>` : ""}${a.ai ? `<p class="ai-fb">${AI_ICON}${esc(a.ai)}</p>` : ""}</div>
       ${explainHtml(`c|${q.deckId}|${q.cardId}`, q.type === "written" ? a.given : "")}
       <div class="row-actions"><button class="btn primary" data-act="fc-next" id="qNext">${f.i + 1 < f.qs.length ? "Next Question" : "See Results"}</button></div>` : "";
@@ -106390,10 +106443,35 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       if (assets && (sbActive() || DESK || inPreview())) { const up = await assets.upload(new File([blob], name || "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (up && up.id) key = "a:" + up.id; }
     } catch (e) { key = ""; }
     if (!key) key = "i:" + uid();
-    try { await idbSet("cimg:" + key, blob); } catch (e) {}
+    let kept = false; try { kept = await idbSet("cimg:" + key, blob); } catch (e) {}
+    if (key[0] === "i" && !kept) toast("This picture couldn't be saved on this device or online. Free some space, then add it again.", null, null, {error: true});
+    else if (key[0] === "i" && sbActive()) toast("This picture is only on this device for now. It uploads by itself once it can.");
     URLS.set(key, URL.createObjectURL(blob));
     return key;
   }
+  /* A picture whose upload didn't work (offline, storage full) is uploaded later, and its cards and maps then point at the
+     uploaded one, so it shows on every device */
+  const LATER_AT = new Map(); let laterBusy = false;
+  async function imagesLater(){
+    if (laterBusy || !cloud.on || !sbActive() || inPreview() || navigator.onLine === false) return;
+    const KINDS = [["deck", "decks"], ["course", "courses"], ["task", "tasks"]], keys = new Set();
+    KINDS.forEach(([, m]) => { for (const x of Object.values(state[m] || {})) { const s = JSON.stringify(m === "decks" ? x.cards : m === "courses" ? x.maps : x.cmap) || ""; if (s.includes('"i:')) (s.match(/"i:[^"\\]{1,60}"/g) || []).forEach(k => keys.add(k.slice(1, -1))); } });
+    const todo = [...keys].filter(k => Date.now() - (LATER_AT.get(k) || 0) > 10 * 60000).slice(0, 5); if (!todo.length) return;
+    laterBusy = true;
+    try {
+      const assets = await getAssets(); if (!assets) return;
+      for (const key of todo) {
+        LATER_AT.set(key, Date.now());
+        const blob = await idbGet("cimg:" + key).catch(() => null); if (!blob) continue;   // added on another device, which uploads it
+        const up = await assets.upload(new File([blob], "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (!up || !up.id) continue;
+        const next = "a:" + up.id; await idbSet("cimg:" + next, blob); URLS.set(next, URL.createObjectURL(blob));
+        const ch = [];
+        KINDS.forEach(([kind, m]) => Object.values(state[m] || {}).forEach(x => { const s = JSON.stringify(x); if (s.includes(`"${key}"`)) ch.push({kind, id: x.id, after: JSON.parse(s.split(`"${key}"`).join(`"${next}"`))}); }));
+        if (ch.length) applyChanges(ch, null); else cleanupAssets([up.id], 1000);
+      }
+    } catch (e) { console.warn("picture upload", e); } finally { laterBusy = false; }
+  }
+  setInterval(imagesLater, 60000); setTimeout(imagesLater, 20000); addEventListener("online", () => setTimeout(imagesLater, 5000));
   /* Masks: shapes, groups, and the cards of one picture */
   const MODES = [["one", "Hide One, Guess One", "Only this card's label is covered. The others stay as clues."],
     ["all", "Hide All, Guess One", "Every label is covered, so nothing gives the answer away."],
@@ -118462,7 +118540,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 /*PDFEDIT-ENGINE-END*/
 (() => {
   const P = typeof SBPRO !== "undefined" ? SBPRO : null; if (!P) return;
-  const MAX_EDITS = 200, MAX_TEXT = 2000;
+  const MAX_EDITS = 200, maxText = e => e.k === "p" ? 8000 : 2000;   // (as normPdfEdits keeps them)
   const PDFLIB_URL = "vendor/pdflib/pdf-lib.min.js", FONTKIT_URL = "vendor/pdflib/fontkit.umd.min.js";
   const ico = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = {
@@ -118989,8 +119067,25 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     // saved once Tab has moved on: saving straight away redraws the fields under the cursor and the next box loses it
     // saved now, but the boxes aren't redrawn until Tab has moved on: mid-Tab nothing has the focus yet, and a redraw would take away the box it's moving to
     E.formHold = true; setTimeout(() => { if (!E) return; E.formHold = false; paintForm(p); }, 0);
+    clearTimeout(fieldT); fieldEl = null;
     setField(name, v, p, Number(t.dataset.s) || 0);
   });
+  // An answer is saved while it's typed too, not only when the box is left: a reload, or a phone closing the app, would lose it
+  let fieldT = 0, fieldEl = null;
+  document.addEventListener("input", ev => {
+    const t = ev.target; if (!E || !t.classList || !t.classList.contains("pde-field") || t.dataset.q || /^(checkbox|radio)$/.test(t.type)) return;
+    clearTimeout(fieldT); fieldEl = t;
+    fieldT = setTimeout(() => { fieldEl = null; if (E && t.isConnected) setField(t.dataset.f, t.value, Number(t.dataset.p), Number(t.dataset.s) || 0); }, 700);
+  });
+  // The page is going away, or to the background: what's being typed is saved now
+  function typedNow(){
+    if (!E) return;
+    const t = fieldEl; clearTimeout(fieldT); fieldEl = null;
+    if (t && t.isConnected) save(mine().filter(e => !(e.k === "f" && e.name === t.dataset.f)).concat([{id: uid(), a: E.rev, p: Number(t.dataset.p), k: "f", name: t.dataset.f, v: t.value, fsz: Number(t.dataset.s) || 0, at: Date.now()}]), null);
+    if (E && E.ed) commit(true);
+  }
+  addEventListener("pagehide", () => { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } } });
 
   /* Editing text in place */
   function startEdit(e, at){
@@ -119048,7 +119143,13 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (!E || !E.ed) return;
     const ed = E.ed, e = ed.e, raw = ed.el && ed.el.isConnected ? textOf(ed.el) : e.t;
     // (a paragraph or text box doesn't keep empty lines at its end)
-    let t = pdeTidy(raw).slice(0, MAX_TEXT); t = e.k === "t" ? t.replace(/\n+/g, " ") : t.replace(/\s+$/, "");
+    const cap = maxText(e); let t = pdeTidy(raw);
+    if (t.length > cap) {
+      toast(`This ${e.k === "p" ? "paragraph" : "text"} can hold ${cap.toLocaleString()} characters. ${force ? "The rest wasn't kept." : "Shorten it by " + (t.length - cap).toLocaleString() + " to save it."}`, null, null, {error: true});
+      if (!force) { if (ed.el && ed.el.isConnected) ed.el.focus(); return; }
+      t = t.slice(0, cap);
+    }
+    t = e.k === "t" ? t.replace(/\n+/g, " ") : t.replace(/\s+$/, "");
     // (its italics and bold stay with their words; what's typed takes the face of what it replaced)
     if (e.runs) { const runs = pdeRunsMap(e.runs, e.t, t); if (runs) e.runs = runs; else { delete e.runs; delete e.sty; } }
     const bad = badFor(Object.assign({}, e, {t}), t);
@@ -120396,6 +120497,12 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const S = E, fallbackName = editedName(curRev(f0).name || f0.name);
     busy = true;
     try {
+      // a picture or signature added on another device isn't on this one: saving would leave it out of the PDF for good
+      const pics = [...new Set(mine().filter(e => (e.k === "i" || e.k === "x") && e.img).map(e => e.img))];
+      for (const id of pics) if (!(await imgData(id))) {
+        await askBox({title: "A Picture Isn't on This Device", text: "A picture or signature in this PDF was added on another device. Save the PDF there, so it isn't left out. Your edits are kept.", yes: "OK", no: "Cancel"});
+        return;
+      }
       toast("Saving the edited PDF…");
       const r = await bake(false); if (!r) return;
       await storeVersion(r.bytes, {S, label: how === "alt" ? `updated with your edits` : "saved with your edits", replace: how === "alt", fallbackName, report: r.report});
@@ -124252,6 +124359,8 @@ var SBWB = null;
   const opBegin = () => { OP = OP || new Map(); };
   function set(t, id, v){
     const k = t + id;
+    // (a full board keeps what it has: another item would be the one not saved)
+    if (t === "i" && v && !getI(id) && items().length >= LIM.items) { if (Date.now() - fullShown > 4000) { fullShown = Date.now(); toast(`This board is full (${LIM.items} texts and pictures). Delete some, or start a new board.`, null, null, {error: true}); } return; }
     if (OP && !OP.has(k)) OP.set(k, {t, id, before: (t === "s" ? getS(id) : getI(id)) || null});
     (t === "s" ? B.pS : B.pI).set(id, v);
     if (OP) OP.get(k).after = v;
@@ -124577,6 +124686,7 @@ var SBWB = null;
     ta.value = it.s || ""; Object.assign(ta.style, {left: it.x + "px", top: it.y + "px", fontSize: it.f + "px", color: penHex(it.c), fontFamily: famOf(it.ff)});
     front.appendChild(ta); ED = {it, ta, isNew, sy: scrollY}; itemsDraw(); fitTa(); trayDraw();
     keepTaVisible(true);   // rise now, together with the keyboard, so iOS has nothing to scroll into view
+    ta.maxLength = 2000;
     ta.addEventListener("input", () => { fitTa(); keepTaVisible(); });
     [120, 450, 800].forEach(ms => setTimeout(() => { if (ED && ED.ta === ta) keepTaVisible(); }, ms));
     ta.addEventListener("pointerdown", e => e.stopPropagation());
@@ -138338,7 +138448,7 @@ function outlineHtml(t, w){
     <ol class="ws-secs">${w.out.map((s, i) => { const qs = w.q.filter(q => q.sec === s.id); return `<li class="ws-drop ws-sec${qs.length ? "" : " is-empty"}" data-ws-drop="${esc(s.id)}">
       <div class="ws-sech"><input type="text" class="ws-sect" data-ws-sect="${esc(s.id)}" value="${esc(s.t)}" aria-label="Section name" maxlength="120"><span class="mini">${qs.length}</span>
         <button type="button" class="icon-btn" data-ws-up="${esc(s.id)}" aria-label="Move ${esc(s.t)} up" ${i ? "" : "disabled"}>↑</button><button type="button" class="icon-btn" data-ws-dn="${esc(s.id)}" aria-label="Move ${esc(s.t)} down" ${i < w.out.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="icon-btn" data-ws-secrm="${esc(s.id)}" aria-label="Remove section ${esc(s.t)}">✕</button></div>
-      <textarea class="ws-secn" data-ws-secn="${esc(s.id)}" rows="1" placeholder="Your notes for this section" data-noenter>${esc(s.n || "")}</textarea>
+      <textarea class="ws-secn" data-ws-secn="${esc(s.id)}" rows="1" maxlength="${SECN_MAX}" placeholder="Your notes for this section" data-noenter>${esc(s.n || "")}</textarea>
       ${qs.length ? `<ul class="ws-oqs">${qs.map(qHtml).join("")}</ul>` : `<p class="mini ws-hint">${w.q.length ? "No quotes here yet: drop one in" : "Drop quotes here"}</p>`}</li>`; }).join("")}</ol>
     <div class="ws-row"><button type="button" class="btn small" data-ws-secadd>Add a Section</button></div>`;
 }
@@ -138651,7 +138761,24 @@ function footHtml(t, w){
   if (W.tab === "check" || W.tab === "doc") return back + (w.draft && W.redo ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && !W.redo ? "Check Again" : "Check My Citations"}</button>`;
   return back + `<button type="button" class="btn primary" data-act="close">Done</button>`;
 }
+// A section's notes are saved while they're typed, and at once when the page goes away or this sheet is drawn again
+const SECN_MAX = 20000;
+function secnSave(el){
+  clearTimeout(el.__late); if (!el.__typed) return; el.__typed = false;
+  const tk = state.tasks[el.__tid]; if (!tk) return;
+  const w = wsOf(tk); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, SECN_MAX)}) : s); save(tk, w, null);
+}
+const secnFlush = () => { if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
+addEventListener("pagehide", secnFlush);
+document.addEventListener("visibilitychange", () => { if (document.hidden) secnFlush(); });
 function draw(fresh){
+  secnFlush();
+  const a = document.activeElement, id = a && a.dataset && a.dataset.wsSecn && W.el && W.el.contains(a) ? a.dataset.wsSecn : "", at = id ? [a.selectionStart, a.selectionEnd] : null;
+  draw0(fresh);
+  const b = id && W.el && W.el.querySelector(`[data-ws-secn="${CSS.escape(id)}"]`);
+  if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); } catch (e) {}
+}
+function draw0(fresh){
   if (W.hub) { drawHub(fresh); return; }
   const t = state.tasks[W.tid]; if (!t) { if (shown()) dlg.close(); return; }
   const w = wsOf(t), st = styleOf(t, w);
@@ -139539,8 +139666,8 @@ function wire(t){
   qa("[data-ws-secadd]").forEach(b => b.addEventListener("click", () => { const w = ws(); if (w.out.length >= MAX_SEC) return; w.out.push({id: uid(), t: "New Section", n: ""}); save(cur(), w, "Added a section"); draw(); const last = W.el.querySelectorAll("[data-ws-sect]"); if (last.length) { last[last.length - 1].focus(); last[last.length - 1].select(); } }));
   qa("[data-ws-sect]").forEach(el => el.addEventListener("change", () => { const w = ws(); w.out = w.out.map(s => s.id === el.dataset.wsSect ? Object.assign({}, s, {t: el.value.trim().slice(0, 120) || "Untitled Section"}) : s); save(cur(), w, null); }));
   const grow = el => { el.style.height = "auto"; el.style.height = Math.min(220, el.scrollHeight + 2) + "px"; };
-  qa("[data-ws-secn]").forEach(el => { grow(el); el.addEventListener("input", () => grow(el)); });
-  qa("[data-ws-secn]").forEach(el => el.addEventListener("change", () => { const w = ws(); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, 4000)}) : s); save(cur(), w, null); }));
+  qa("[data-ws-secn]").forEach(el => { grow(el); el.__tid = t.id; el.addEventListener("input", () => { grow(el); el.__typed = true; clearTimeout(el.__late); el.__late = setTimeout(() => secnSave(el), 700); }); });
+  qa("[data-ws-secn]").forEach(el => el.addEventListener("change", () => { el.__typed = true; secnSave(el); }));
   const mvSec = (id, d) => { const w = ws(), i = w.out.findIndex(s => s.id === id), j = i + d; if (i < 0 || j < 0 || j >= w.out.length) return; const [x] = w.out.splice(i, 1); w.out.splice(j, 0, x); save(cur(), w, null); draw(); };
   qa("[data-ws-up]").forEach(b => b.addEventListener("click", () => mvSec(b.dataset.wsUp, -1)));
   qa("[data-ws-dn]").forEach(b => b.addEventListener("click", () => mvSec(b.dataset.wsDn, 1)));
@@ -141546,14 +141673,20 @@ function quietly(changes, label){
   M.undoS = (M.undoS || []).concat([{label: label || "Moved a box", before, after, gops: gb ? GM.steps(gb, GM.snap(M.own)) : null}]).slice(-60); M.redoS = [];
 }
 const stepOf = (e, which) => { const GM = window.SBCMAPG, ch = e.gops && GM ? GM.change(M.own, e.gops[which]) : null; return (which === "before" ? e.before : e.after).map(x => ch && x.kind === ch.kind && x.id === ch.id ? ch : x); };
-function replay(list, label){
+function replay(list, label, other){
   M.replaying = true; M.ownSave = true;
-  try { applyChanges(list.map(x => ({kind: x.kind, id: x.id, after: clone(x.after)})), label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
+  // only what the step changed goes back: what came in for the course meanwhile (another device, a school sync) stays
+  const back = list.map((x, i) => { const r = other && other[i] ? undoMerge(x.after, other[i].after, getItem(x.kind, x.id), SyncMerge.eq) : {val: x.after}; return r.skip ? null : {kind: x.kind, id: x.id, after: clone(r.val)}; }).filter(Boolean);
+  try { applyChanges(back, label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
   M.kc = null; M.sel = M.sel && M.g && M.g.nodes.some(n => n.id === M.sel) ? M.sel : ""; rebuild(true); if (M.sel && !M.g.nodes.some(n => n.id === M.sel)) M.sel = ""; if (M.selE && !M.g.edges.some(e => e.key === M.selE)) M.selE = ""; paint();
 }
-function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label); }
-function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label); }
+function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label, e.gops ? null : e.after); }
+function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label, e.gops ? null : e.before); }
+const MAX_IDEAS = 400, MAX_LINKS = 1200;
 function saveUser(u, label, meta){
+  // a full map says so; it never drops its oldest ideas to make room
+  const was = userOf(M.own);
+  if ((u.add.length > MAX_IDEAS && u.add.length > was.add.length) || (u.links.length > MAX_LINKS && u.links.length > was.links.length)) { toast(`This map is full (${MAX_IDEAS} ideas). Start another map for the rest.`, null, null, {error: true}); return; }
   const ch = mapChange(u, meta); if (ch) quietly([ch], label === undefined ? null : label);
 }
 // the change that saves the open map (u: its overlay, meta: the map's own fields, like its deck)
@@ -141563,7 +141696,7 @@ function mapChange(u, meta){
   // (an idea being added isn't drawn yet, but keeps its place)
   const live = new Set((M.g ? M.g.nodes : []).map(n => n.id).concat(u.add.map(i => "idea:" + i.id))), pos = {}; Object.keys(u.pos).forEach(k => { if (live.has(k)) pos[k] = u.pos[k]; });
   const styles = {}; Object.keys(u.styles || {}).forEach(k => { const st = CMAP.styleOf(u.styles[k]); if (CMAP.styled(st) && (live.has(k) || k === "root")) styles[k] = st; });
-  const ov = {pos, hide: u.hide.slice(-200), add: u.add.slice(-80), links: u.links.slice(-240), cut: u.cut.slice(-200), names: u.names, styles, at: Date.now()};
+  const ov = {pos, hide: u.hide.slice(-1000), add: u.add, links: u.links, cut: u.cut.slice(-1000), names: u.names, styles, at: Date.now()};
   if (M.own.kind === "course") {
     const cur = mapOf(M.own) || {id: M.own.map || uid(), name: `${courseName(x)} Map`, auto: true}, ms = mapsOf(x), rec = Object.assign({}, cur, ov, meta || {}, {created: cur.created || Date.now()});
     const i = ms.findIndex(m => m.id === rec.id), next = i >= 0 ? ms.map((m, k) => k === i ? rec : m) : ms.concat([rec]);
@@ -143751,10 +143884,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   const put = (k, v) => tx("readwrite", st => { st.put(v, k); });
   const del = k => tx("readwrite", st => { st.delete(k); }).catch(() => {});
 
-  let LIST = [], LOADED = false;
-  const save = () => put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
+  let LIST = [], LOADED = false, UNREAD = false;
+  // (after a failed read the list here is empty while the saved one isn't: nothing is saved over it)
+  const save = () => UNREAD ? Promise.resolve(toast("Your presentations couldn't be opened, so nothing is saved for now. Reload Studyboard to try again.", null, null, {error: true})) : put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
   const byId = id => LIST.find(p => p.id === id);
-  get("list").then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
+  tx("readonly", st => st.get("list")).catch(() => { UNREAD = true; return null; }).then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
 
   /* ---------- small helpers ---------- */
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };

@@ -362,7 +362,7 @@ const dlg = $("#dlg");
 let dlgGuard = null;
 function dlgClose(){
   if (!(dlgGuard && dlgGuard())) { dlg.close(); return; }
-  askBox({title: "Discard Changes?", text: "Your changes to this task aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
+  askBox({title: "Discard Changes?", text: "Your changes here aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
 }
 /* Sheets that keep their place. A sheet with work in it (typed input, or an AI job still running) is set aside, not thrown
    away, when you tap outside it, press Escape or tap ✕, or when another sheet opens over it. Opening it again from the same
@@ -449,6 +449,18 @@ function fitSheetTitle(){
   };
   fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
+/* Typed work in any form (a pasted card list, an event, a course) asks before Escape, ✕ or a tap beside the sheet throws it
+   away. A word or two in one box doesn't: that's as quick to type again as to answer the question */
+function formTyped(form){
+  let n = 0, big = false;
+  form.querySelectorAll("textarea,input").forEach(el => {
+    if (!el.__typed || el.disabled || /^(hidden|checkbox|radio|file|search|password|range|color|button|submit)$/.test(el.type)) return;
+    const v = el.value.trim(); if (!v || el.value === el.defaultValue) return;
+    n++; if (Math.abs(v.length - el.defaultValue.length) >= 20) big = true;
+  });
+  return big || n >= 2;
+}
+dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();
@@ -460,6 +472,8 @@ function openSheet(html, onSubmit){
   fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
+  // (a sheet that's set aside instead of closed keeps its work: sheetKeep)
+  if (form && (onSubmit || form.matches("[data-ask]"))) dlgGuard = () => form.isConnected && !keepShown() && formTyped(form);
   if (form && onSubmit) {
     const run = () => {
       const bad = [...form.querySelectorAll("input[required]")].find(i => !String(i.value).trim());

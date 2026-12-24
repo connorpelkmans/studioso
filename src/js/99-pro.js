@@ -1389,10 +1389,35 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       if (assets && (sbActive() || DESK || inPreview())) { const up = await assets.upload(new File([blob], name || "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (up && up.id) key = "a:" + up.id; }
     } catch (e) { key = ""; }
     if (!key) key = "i:" + uid();
-    try { await idbSet("cimg:" + key, blob); } catch (e) {}
+    let kept = false; try { kept = await idbSet("cimg:" + key, blob); } catch (e) {}
+    if (key[0] === "i" && !kept) toast("This picture couldn't be saved on this device or online. Free some space, then add it again.", null, null, {error: true});
+    else if (key[0] === "i" && sbActive()) toast("This picture is only on this device for now. It uploads by itself once it can.");
     URLS.set(key, URL.createObjectURL(blob));
     return key;
   }
+  /* A picture whose upload didn't work (offline, storage full) is uploaded later, and its cards and maps then point at the
+     uploaded one, so it shows on every device */
+  const LATER_AT = new Map(); let laterBusy = false;
+  async function imagesLater(){
+    if (laterBusy || !cloud.on || !sbActive() || inPreview() || navigator.onLine === false) return;
+    const KINDS = [["deck", "decks"], ["course", "courses"], ["task", "tasks"]], keys = new Set();
+    KINDS.forEach(([, m]) => { for (const x of Object.values(state[m] || {})) { const s = JSON.stringify(m === "decks" ? x.cards : m === "courses" ? x.maps : x.cmap) || ""; if (s.includes('"i:')) (s.match(/"i:[^"\\]{1,60}"/g) || []).forEach(k => keys.add(k.slice(1, -1))); } });
+    const todo = [...keys].filter(k => Date.now() - (LATER_AT.get(k) || 0) > 10 * 60000).slice(0, 5); if (!todo.length) return;
+    laterBusy = true;
+    try {
+      const assets = await getAssets(); if (!assets) return;
+      for (const key of todo) {
+        LATER_AT.set(key, Date.now());
+        const blob = await idbGet("cimg:" + key).catch(() => null); if (!blob) continue;   // added on another device, which uploads it
+        const up = await assets.upload(new File([blob], "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (!up || !up.id) continue;
+        const next = "a:" + up.id; await idbSet("cimg:" + next, blob); URLS.set(next, URL.createObjectURL(blob));
+        const ch = [];
+        KINDS.forEach(([kind, m]) => Object.values(state[m] || {}).forEach(x => { const s = JSON.stringify(x); if (s.includes(`"${key}"`)) ch.push({kind, id: x.id, after: JSON.parse(s.split(`"${key}"`).join(`"${next}"`))}); }));
+        if (ch.length) applyChanges(ch, null); else cleanupAssets([up.id], 1000);
+      }
+    } catch (e) { console.warn("picture upload", e); } finally { laterBusy = false; }
+  }
+  setInterval(imagesLater, 60000); setTimeout(imagesLater, 20000); addEventListener("online", () => setTimeout(imagesLater, 5000));
   /* Masks: shapes, groups, and the cards of one picture */
   const MODES = [["one", "Hide One, Guess One", "Only this card's label is covered. The others stay as clues."],
     ["all", "Hide All, Guess One", "Every label is covered, so nothing gives the answer away."],
