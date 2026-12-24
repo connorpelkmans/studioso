@@ -82,6 +82,7 @@ class Server {
     const args = a.args || {};
     if (!this.cas) return {data: null, error: {message: "Could not find the function public." + a.name, code: "PGRST202"}};
     if (a.name === "studyboard_clock") return {data: this.stamp(), error: null};
+    if (a.name === "studyboard_restore_archive") return {data: 0, error: null};   // nothing put away
     if (a.name === "studyboard_item_put") {
       const key = this.k(args.p_kind, args.p_id), r = this.rows.get(key), base = Math.max(args.p_base_rev || 0, 0), now = this.stamp();
       const ed = args.p_edited_at ? new Date(Math.min(Date.parse(args.p_edited_at), Date.now())).toISOString() : now;
@@ -186,6 +187,8 @@ function kit(dev) {
   dev.relaunch = async () => { await dev.page.waitForTimeout(300); await dev.page.reload(); await dev.page.waitForFunction(() => window.__sbSync && document.querySelector("#sync"), null, {timeout: 20000}); await dev.page.waitForTimeout(300); };
   dev.connected = () => dev.page.waitForFunction(() => window.__sbSync.cloud.on === true, null, {timeout: 40000});
   // changes the copy of the account kept in IndexedDB (patch is merged into the record, null deletes it)
+  // the device's synced copy is saved a moment after things settle, however slow the machine is
+  dev.copySaved = async () => { for (let i = 0; i < 60; i++) { if (await dev.rows({})) break; await dev.page.waitForTimeout(250); } await dev.page.waitForTimeout(300); };
   dev.rows = patch => dev.page.evaluate(async f => { const d = await new Promise((ok, no) => { const r = indexedDB.open("studyboard-sync", 1); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }); const st = d.transaction("rows", "readwrite").objectStore("rows"), v = await new Promise(ok => { const r = st.get("u1"); r.onsuccess = () => ok(r.result); }); const had = !!v; if (f === null) st.delete("u1"); else if (v) st.put({...v, ...f}, "u1"); await new Promise(ok => { st.transaction.oncomplete = ok; }); d.close(); return had; }, patch);
   dev.outbox = () => dev.page.evaluate(() => Object.keys(window.__sbSync.outboxGet()));
   dev.toasts = () => dev.page.evaluate(() => window.__sbSync.toastText());
@@ -332,7 +335,7 @@ const SC = [
   }],
   ["2a edited on a phone opened offline a week after its last full sync, and on a laptop meanwhile: both edits kept", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => s.seed("note", "n1", noteRow("n1", "Bio\nline two\nline three"), HOUR));
-    await A.settle(); await A.page.waitForTimeout(2200);
+    await A.settle(); await A.copySaved();
     const had = await A.rows({fullAt: Date.now() - 8 * 864e5});
     A.goOffline();
     await B.set("note", "n1", {text: "Bio (laptop)\nline two\nline three"}); await B.settle();
@@ -344,7 +347,7 @@ const SC = [
   }],
   ["2b edited while the app is still connecting, when the laptop changed the same note: both edits kept", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => s.seed("note", "n1", noteRow("n1", "Bio\nline two\nline three"), HOUR));
-    await A.settle(); await A.page.waitForTimeout(2200);
+    await A.settle(); await A.copySaved();
     A.goOffline();
     await B.set("note", "n1", {text: "Bio (laptop)\nline two\nline three"}); await B.settle();
     A.online = true;
@@ -359,7 +362,7 @@ const SC = [
   }],
   ["2c edited just after connecting, before the fetched changes are on screen: both edits kept", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => { s.seed("note", "n1", noteRow("n1", "Bio\nline two\nline three"), HOUR); s.seed("task", "t1", taskRow("t1"), HOUR); });
-    await A.settle(); await A.page.waitForTimeout(2200);
+    await A.settle(); await A.copySaved();
     A.goOffline();
     await B.set("note", "n1", {text: "Bio (laptop)\nline two\nline three"}); await B.settle();
     await A.relaunch(); await A.set("task", "t1", {notes: "offline"});
@@ -373,7 +376,7 @@ const SC = [
   }],
   ["2d sign-in expired (or the browser cleared the synced copy), then edited on both: both versions kept", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => s.seed("note", "n1", noteRow("n1", "Bio\nline two\nline three"), HOUR));
-    await A.settle(); await A.page.waitForTimeout(2200);
+    await A.settle(); await A.copySaved();
     A.goOffline(); await A.rows(null);
     await B.set("note", "n1", {text: "Bio (laptop)\nline two\nline three"}); await B.settle();
     await A.relaunch();
@@ -384,7 +387,7 @@ const SC = [
   }],
   ["2e one failed request while connecting doesn't turn the overwrite protection off", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => s.seed("note", "n1", noteRow("n1", "Bio\nline two\nline three"), HOUR));
-    await A.settle(); await A.page.waitForTimeout(2200);
+    await A.settle(); await A.copySaved();
     // the request that asks whether the server keeps revisions fails once
     let failed = 0; const call = srv.call.bind(srv);
     srv.call = (dev, op, a) => dev === "A" && op === "q" && a.table === "items" && !failed && a.chain.some(c => c.m === "select" && c.a[0] === "rev") ? (failed++, {error: {message: "TypeError: Failed to fetch"}}) : call(dev, op, a);
@@ -408,7 +411,7 @@ const SC = [
   }],
   ["2g deleted on a phone opened offline after its synced copy was cleared: gone if nobody changed it, kept if the laptop did", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => { s.seed("note", "n1", noteRow("n1", "Edited on the laptop"), HOUR); s.seed("note", "n2", noteRow("n2", "Not edited"), HOUR); });
-    await A.settle(); await A.page.waitForTimeout(2200);
+    await A.settle(); await A.copySaved();
     A.goOffline(); await A.rows(null);
     await B.set("note", "n1", {text: "Edited on the laptop (laptop)"}); await B.settle();
     await A.relaunch();
@@ -419,7 +422,7 @@ const SC = [
   }],
   ["2h an offline edit too big for the browser's small storage survives a restart and syncs", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => { s.seed("note", "n1", noteRow("n1", "Lab"), HOUR); s.seed("note", "n2", noteRow("n2", "Small"), HOUR); });
-    await A.settle(); await A.page.waitForTimeout(2200);
+    await A.settle(); await A.copySaved();
     A.goOffline();
     await A.eval(() => { const S = window.__sbSync, n = S.clone(S.getItem("note", "n1")); n.text = "Lab, edited offline\n" + "picture ".repeat(800000); S.applyChanges([{kind: "note", id: "n1", after: n}], null); });
     await A.set("note", "n2", {text: "Small, edited offline"});
@@ -452,6 +455,19 @@ const SC = [
     await A.settle(); await converge(A, B);
     const t = srv.get("task", "t1"), good = t.title === "Essay 1" && /long notes typed on the phone/.test(t.notes);
     return {out: `${t.title} | ${t.notes}`, ok: good, noLoss: /long notes/.test(t.notes)};
+  }],
+  ["2k a planner put away after a long break, when the server can't find the restore step for a moment: it's back at the next opening", async (b, srv) => {
+    const rpc = srv.rpc.bind(srv); let gone = true, away = true;
+    srv.rpc = (dev, a, d) => { if (a.name !== "studyboard_restore_archive") return rpc(dev, a, d);
+      if (gone) return {data: null, error: {message: "x", code: "PGRST202"}};
+      if (!away) return {data: 0, error: null}; away = false; srv.seed("note", "n1", noteRow("n1", "Put away"), HOUR); return {data: 1, error: null}; };
+    try {
+      const {A} = await fresh(b, srv, () => {}); await A.settle(); await A.copySaved();
+      const first = !!(await A.state("note", "n1")); gone = false;
+      await A.relaunch(); await A.connected(); await A.settle(); await A.page.waitForTimeout(500);
+      const back = (await A.state("note", "n1")) || {};
+      return {out: `there at first ${first}; after opening again ${JSON.stringify(back.text || "")}`, ok: !first && back.text === "Put away", noLoss: back.text === "Put away"};
+    } finally { srv.rpc = rpc; }
   }],
   ["1b same note: A appends a line, B edits the first line", async (b, srv) => {
     const {A, B} = await fresh(b, srv, s => s.seed("note", "n1", noteRow("n1", "Bio notes\nline two"), HOUR));

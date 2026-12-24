@@ -162,15 +162,6 @@ process.on("uncaughtException", err => {
 });
 process.on("unhandledRejection", reason => { mainReport("main-promise", reason, { type: "UnhandledRejection" }); console.error("Unhandled rejection in the main process:", reason); });
 app.on("render-process-gone", (e, wc, d) => { if (d && d.reason !== "clean-exit") mainReport("renderer-gone", new Error("render-process-gone: " + d.reason), { type: "RenderProcessGone", tags: { process: "renderer", reason: d.reason, exit: d.exitCode } }); });
-// The planner's page crashed (out of memory, say): it's loaded again, so the window isn't left blank. Saved work is untouched. At
-// most 3 times in 5 minutes; after that the window is closed, and opening Studyboard makes a new one
-let goneAt = [];
-app.on("render-process-gone", (e, wc, d) => {
-  if (!win || win.isDestroyed() || wc !== win.webContents || quitting || !d || d.reason === "clean-exit") return;
-  goneAt = goneAt.filter(t => Date.now() - t < 5 * 60000).concat(Date.now());
-  const w = win;
-  setTimeout(() => { if (w.isDestroyed()) return; try { if (goneAt.length <= 3) w.webContents.reload(); else { goneAt = []; w.destroy(); } } catch (x) {} }, 500);
-});
 app.on("child-process-gone", (e, d) => { if (d && d.reason !== "clean-exit") mainReport("child-gone", new Error("child-process-gone: " + d.type + " " + d.reason), { type: "ChildProcessGone", tags: { process: d.type, reason: d.reason, exit: d.exitCode } }); });
 app.on("gpu-process-crashed", (e, killed) => { mainReport("gpu-crashed", new Error("gpu-process-crashed" + (killed ? " (killed)" : "")), { type: "GpuProcessCrashed", tags: { process: "gpu" } }); });
 // Native minidumps are off unless a minidump address is configured
@@ -248,6 +239,15 @@ async function ensureRoot() {
 
 // Window
 let win = null, flushed = false, quitting = false, tray = null, widget = null, pendingMax = false;
+// The planner's page crashed (out of memory, say): it's loaded again, so the window isn't left blank. Saved work is untouched. At
+// most 3 times in 5 minutes; after that the window is closed, and opening Studyboard makes a new one
+let goneAt = [];
+app.on("render-process-gone", (e, wc, d) => {
+  if (!win || win.isDestroyed() || wc !== win.webContents || quitting || !d || d.reason === "clean-exit") return;
+  goneAt = goneAt.filter(t => Date.now() - t < 5 * 60000).concat(Date.now());
+  const w = win;
+  setTimeout(() => { if (w.isDestroyed()) return; try { if (goneAt.length <= 3) w.webContents.reload(); else { goneAt = []; w.destroy(); } } catch (x) {} }, 500);
+});
 // The saved place is used only while it's still on a screen (a monitor may have been unplugged since)
 function windowState() {
   const s = cfg.window || {}, width = s.width || 1320, height = s.height || 860;

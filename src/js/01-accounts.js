@@ -543,12 +543,12 @@ async function sbBackend(client, userId){
     });
   };
   const show = kind => { if (shown.has(kind)) return; noteWaiting(kind); shown.add(kind); pbSave(); persist(); };
-  let persistT = 0;
+  let persistT = 0, persistBy = 0, archAsked = true;
   // (not before the screen has all of it: the next launch takes this copy for what the screen showed)
-  const persist = () => { if (KINDS.some(k => !shown.has(k))) return; clearTimeout(persistT); persistT = setTimeout(() => {
-    const rows = {}; KINDS.forEach(k => { rows[k] = [...cache[k].entries()]; });
-    SBC.put("rows", userId, {v: 1, cursor: saved.cursor, fullAt: saved.fullAt, at: saved.at, rows, revs: [...revs.entries()]});
-  }, 1500); };
+  const persist = () => { if (KINDS.some(k => !shown.has(k))) return; const now = Date.now(); if (!persistBy) persistBy = now + 4000; clearTimeout(persistT); persistT = setTimeout(() => {   // (a steady run of changes can't put it off for good)
+    persistBy = 0; const rows = {}; KINDS.forEach(k => { rows[k] = [...cache[k].entries()]; });
+    SBC.put("rows", userId, {v: 1, cursor: saved.cursor, fullAt: archAsked ? saved.fullAt : 0, at: saved.at, rows, revs: [...revs.entries()]});
+  }, Math.max(0, Math.min(1500, persistBy - now))); };
   const later = (a, b) => !a ? b || "" : !b ? a : (Date.parse(b) > Date.parse(a) ? b : a);
   // Pages overlap, so a row deleted or saved elsewhere meanwhile (which moves the later ones up) can't make one be skipped
   const nextPage = (from, got) => from + got - 50;
@@ -632,7 +632,8 @@ async function sbBackend(client, userId){
     if (lean) {
       let packErr = null;
       try { const {data, error} = await client.rpc("studyboard_restore_archive"); if (error) throw error; if (Number(data) > 0) { toast("Welcome back! Your planner has been restored."); await loadAll(); } }
-      catch(e) { if (!/does not exist|could not find|schema cache/i.test(String(e && e.message))) packErr = e; }
+      // (a server without it goes on, but the next launch loads everything and asks again: a planner put away is never taken for an empty one)
+      catch(e) { if (/^(PGRST202|42883)$/.test((e && e.code) || "") || /does not exist|could not find|schema cache/i.test(String(e && e.message))) archAsked = false; else packErr = e; }
       if (packErr) throw packErr;
     }
   }
