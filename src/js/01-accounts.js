@@ -203,7 +203,7 @@ async function initSupabase(ask){
       if (u && sbLocalOnly()) { try { localStorage.removeItem(SB_CFG); } catch(e) {} }
       // a new user redraws at once, so what depends on who's signed in (the plan and Pro, the sync status) sees them
       if (u && (!sbUser || sbUser.id !== u.id)) { sbUser = u; setTimeout(startSupabaseSync, 0); setTimeout(() => { try { scheduleRender(); } catch(e) {} }, 0); setTimeout(() => { if (typeof aiProRefresh === "function") aiProRefresh().then(j => { if (j) try { scheduleRender(); } catch(e) {} }); }, 1200); }
-      else if (!u && sbUser && event === "SIGNED_OUT") { SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
+      else if (!u && sbUser && event === "SIGNED_OUT") { if (sbLeaving) SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
     });
   }
   // the web, back from Studyboard's Microsoft sign-in with its one-time token
@@ -309,6 +309,8 @@ async function claimDevice0(uid){
     localStorage.setItem(AI_KEYS_OWNER, uid);
   } catch(e) {}
   if (owner === uid) return;
+  // another account's synced copy (an expired sign-in keeps it: see the merge bases in sbBackend) doesn't stay once someone else signs in
+  if (owner && owner !== NO_OWNER) { SBC.del("rows", owner); SBC.del("rows", "pb:" + owner); }
   const kinds = ["courses", "tasks", "files", "notes", "decks", "events"], has = () => kinds.some(k => Object.keys(state[k] || {}).length);
   const KIND_OF = {courses: "course", tasks: "task", files: "file", notes: "note", decks: "deck", events: "event"};
   // "none": signing out erased the last account's copy. Work made here since (marked by applyChanges) was made while nobody
@@ -480,15 +482,25 @@ async function sbBackend(client, userId){
   let cache = blank();
   const listeners = {task: [], course: [], file: [], note: [], deck: [], event: [], trash: []};
   const snapOf = kind => ({docs: [...cache[kind].entries()].map(([id, d]) => ({id, data: () => d}))});
-  const emit = kind => (listeners[kind] || []).forEach(f => { try { f(snapOf(kind)); } catch(e) { console.warn(e); } });
+  const emit = kind => { if (!(listeners[kind] || []).length) return; show(kind); listeners[kind].forEach(f => { try { f(snapOf(kind)); } catch(e) { console.warn(e); } }); };
   const saved = {cursor: "", fullAt: 0, at: 0};
-  let lean = false;
-  try { const {error} = await client.from("studyboard_deletions").select("id").limit(1); lean = !error; } catch(e) {}
-  let revCol = false;
-  try { const {error} = await client.from(T).select("rev").limit(1); revCol = !error; } catch(e) {}
+  // What this server can do. Only "there's no such table or column" means no: a request that failed (a weak connection) stops
+  // connecting instead, and it's tried again. Taking it for a no would turn off the check that stops one device overwriting another
+  const has = async (table, col) => {
+    const {error} = await client.from(table).select(col).limit(1);
+    if (!error) return true;
+    if (/^(42P01|42703|PGRST20[0-5])$/.test(error.code || "") || /does not exist|could not find the/i.test(error.message || "")) return false;
+    throw sbErr(error);
+  };
+  const lean = await has("studyboard_deletions", "id"), revCol = await has(T, "rev");
   const COLS = "kind,id,data,updated_at" + (revCol ? ",rev" : "");
   const revs = new Map();
+  // pbase: the version each unsent edit started from. It has to be what was on screen when the edit was made: a newer version
+  // that was only fetched would make another device's changes look like ones this edit took out
   let pbase = new Map();
+  // prior: this device's copy of the account from before connecting (what the screen shows until a kind is in "shown")
+  let prior = null;
+  const shown = new Set(), touched = new Set();
   const foreign = new Set();
   // Bumped each time this device edits an item, so a save that lands after a newer edit leaves that edit's base in place
   const edits = new Map();
@@ -500,25 +512,63 @@ async function sbBackend(client, userId){
   }
   const noteForeign = (kind, id, data) => { const k = bkey(kind, id), b = pbase.get(k); if (b && !SyncMerge.eq(b.data, data)) foreign.add(k); };
   let pbT = 0;
-  const pbSave = () => { clearTimeout(pbT); pbT = setTimeout(() => SBC.put("rows", "pb:" + userId, {v: 1, items: [...pbase.entries()]}), 150); };
-  try {
-    const s = await SBC.get("rows", "pb:" + userId), ob = outboxGet();
-    if (s && s.v === 1) (s.items || []).forEach(([k, v]) => { if (k in ob || (k === "meta:planner" && "meta:meta" in ob)) pbase.set(k, v); });
-  } catch(e) {}
+  const waiting = (k, ob) => k in ob || (k === "meta:planner" && "meta:meta" in ob);
+  // The record is shared by every open tab: another tab's bases stay in it while its edits wait
+  const pbWrite = () => SBC.run("rows", "readwrite", st => { const key = "pb:" + userId, g = st.get(key); g.onsuccess = () => {
+    const ob = outboxGet(), s = g.result, others = s && s.v === 1 ? (s.items || []).filter(([k]) => !touched.has(k) && !pbase.has(k) && waiting(k, ob)) : [];
+    const done = [...touched].filter(k => !pbase.has(k));
+    st.put({v: 1, items: [...others, ...pbase.entries()]}, key).onsuccess = () => done.forEach(k => { if (!pbase.has(k)) touched.delete(k); });
+  }; }).catch(e => console.warn("device copy", e));
+  const pbSave = wait => { clearTimeout(pbT); pbT = setTimeout(pbWrite, wait == null ? 150 : wait); };
+  const pbLoad = async () => {
+    try {
+      const s = await SBC.get("rows", "pb:" + userId), ob = outboxGet();
+      if (s && s.v === 1) (s.items || []).forEach(([k, v]) => { if (!pbase.has(k) && !touched.has(k) && waiting(k, ob)) pbase.set(k, v); });
+    } catch(e) {}
+  };
+  await pbLoad();
+  // The version the screen had for an item nothing is noted for. "unknown": there's no telling, so the server's version and this
+  // device's are merged keeping both
+  const priorBase = (kind, id) => {
+    const k = bkey(kind, id), m = prior && prior.rows[kind];
+    if (m) return {rev: m.has(id) ? prior.revs.get(k) || 0 : 0, data: m.has(id) ? m.get(id) : null, at: null};
+    return {rev: 0, data: null, at: null, unknown: true};
+  };
+  // Every waiting change gets its base before the screen moves on to newer versions
+  const noteWaiting = kind => {
+    Object.keys(outboxGet()).forEach(key => {
+      const k = key === "meta:meta" ? "meta:planner" : key, i = k.indexOf(":"), kd = k.slice(0, i);
+      if ((kind && kd !== kind) || kd === "trash" || kd === "backup" || pbase.has(k) || !cache[kd]) return;
+      pbase.set(k, shown.has(kd) ? {rev: 0, data: null, at: null, unknown: true} : priorBase(kd, k.slice(i + 1)));
+    });
+  };
+  const show = kind => { if (shown.has(kind)) return; noteWaiting(kind); shown.add(kind); pbSave(); persist(); };
   let persistT = 0;
-  const persist = () => { if (!lean) return; clearTimeout(persistT); persistT = setTimeout(() => {
+  // (not before the screen has all of it: the next launch takes this copy for what the screen showed)
+  const persist = () => { if (KINDS.some(k => !shown.has(k))) return; clearTimeout(persistT); persistT = setTimeout(() => {
     const rows = {}; KINDS.forEach(k => { rows[k] = [...cache[k].entries()]; });
     SBC.put("rows", userId, {v: 1, cursor: saved.cursor, fullAt: saved.fullAt, at: saved.at, rows, revs: [...revs.entries()]});
   }, 1500); };
   const later = (a, b) => !a ? b || "" : !b ? a : (Date.parse(b) > Date.parse(a) ? b : a);
+  // Pages overlap, so a row deleted or saved elsewhere meanwhile (which moves the later ones up) can't make one be skipped
+  const nextPage = (from, got) => from + got - 50;
+  // Rows are fetched in full first, then shown in one step ("land"), so the screen and the cache never differ
   const loadAll = async () => {
-    const fresh = blank(); let cursor = "", n = 0;
-    for (let from = 0; ; from += 1000) {
+    const fresh = blank(), got = new Map(), had = new Map(revs); let cursor = "", n = 0;
+    for (let from = 0; ;) {
       const {data, error} = await client.from(T).select(COLS).neq("kind", "backup").order("kind").order("id").range(from, from + 999);
       if (error) throw sbErr(error);
-      (data || []).forEach(r => { if (fresh[r.kind]) { fresh[r.kind].set(r.id, r.data); if (r.rev != null) revs.set(bkey(r.kind, r.id), r.rev); } cursor = later(cursor, r.updated_at); n++; });
+      (data || []).forEach(r => { if (fresh[r.kind]) { if (!fresh[r.kind].has(r.id)) n++; fresh[r.kind].set(r.id, r.data); if (r.rev != null) got.set(bkey(r.kind, r.id), r.rev); } cursor = later(cursor, r.updated_at); });
       if (!data || data.length < 1000) break;
+      from = nextPage(from, data.length);
     }
+    // what this device saved or was told of while the pages came in is newer than the pages
+    revs.forEach((v, k) => {
+      if (had.get(k) === v || (got.get(k) || 0) >= v) return;
+      const i = k.indexOf(":"), kd = k.slice(0, i), id = k.slice(i + 1);
+      if (cache[kd] && cache[kd].has(id)) { fresh[kd].set(id, cache[kd].get(id)); got.set(k, v); }
+    });
+    revs.clear(); got.forEach((v, k) => revs.set(k, v));
     cache = fresh;
     saved.cursor = cursor || "1970-01-01T00:00:00Z"; saved.fullAt = saved.at = Date.now();
     Object.assign(SB_STATS, {mode: lean ? "lean" : "full", full: SB_STATS.full + 1, rows: n, at: Date.now()});
@@ -527,40 +577,50 @@ async function sbBackend(client, userId){
   };
   const pullDelta = async () => {
     const since = new Date(Date.parse(saved.cursor) - SB_OVERLAP).toISOString();
-    const got = new Map(), changed = new Set(); let cursor = saved.cursor, n = 0;
-    for (let from = 0; ; from += 1000) {
+    const got = new Map(), rows = [], dels = [], changed = new Set(); let cursor = saved.cursor, n = 0;
+    for (let from = 0; ;) {
       const {data, error} = await client.from(T).select(COLS).neq("kind", "backup").gt("updated_at", since).order("updated_at").range(from, from + 999);
       if (error) throw sbErr(error);
-      (data || []).forEach(r => {
-        cursor = later(cursor, r.updated_at); n++;
-        if (!cache[r.kind]) return;
-        got.set(r.kind + "|" + r.id, r.updated_at);
-        if (r.rev != null) revs.set(bkey(r.kind, r.id), r.rev);
-        if (JSON.stringify(cache[r.kind].get(r.id)) !== JSON.stringify(r.data)) { cache[r.kind].set(r.id, r.data); changed.add(r.kind); noteForeign(r.kind, r.id, r.data); }
-      });
+      (data || []).forEach(r => rows.push(r));
       if (!data || data.length < 1000) break;
+      from = nextPage(from, data.length);
     }
-    const {data: dels, error: de} = await client.from("studyboard_deletions").select("kind,id,deleted_at").gt("deleted_at", since).order("deleted_at").limit(5000);
-    if (de) throw sbErr(de);
-    (dels || []).forEach(d => {
+    for (let from = 0; ;) {
+      const {data, error} = await client.from("studyboard_deletions").select("kind,id,deleted_at").gt("deleted_at", since).order("deleted_at").range(from, from + 999);
+      if (error) throw sbErr(error);
+      (data || []).forEach(d => dels.push(d));
+      if (!data || data.length < 1000) break;
+      from = nextPage(from, data.length);
+    }
+    rows.forEach(r => {
+      cursor = later(cursor, r.updated_at); n++;
+      if (!cache[r.kind]) return;
+      const k = bkey(r.kind, r.id);
+      got.set(r.kind + "|" + r.id, r.updated_at);
+      if (r.rev != null && r.rev < (revs.get(k) || 0)) return;   // saved again since this page was fetched
+      if (r.rev != null) revs.set(k, r.rev);
+      if (JSON.stringify(cache[r.kind].get(r.id)) !== JSON.stringify(r.data)) { cache[r.kind].set(r.id, r.data); changed.add(r.kind); noteForeign(r.kind, r.id, r.data); }
+    });
+    dels.forEach(d => {
       cursor = later(cursor, d.deleted_at);
       const back = got.get(d.kind + "|" + d.id);
       if (back && Date.parse(back) >= Date.parse(d.deleted_at)) return;
       if (cache[d.kind] && cache[d.kind].delete(d.id)) changed.add(d.kind);
     });
     saved.cursor = cursor; saved.at = Date.now();
-    Object.assign(SB_STATS, {mode: "lean", delta: SB_STATS.delta + 1, rows: n + (dels || []).length, at: Date.now()});
+    Object.assign(SB_STATS, {mode: "lean", delta: SB_STATS.delta + 1, rows: n + dels.length, at: Date.now()});
     persist();
     return changed;
   };
   let started = false;
-  if (lean) {
+  {
     sbStep("Reading the copy on this device");
     const s = await SBC.get("rows", userId);
-    if (s && s.v === 1 && s.cursor && Date.now() - (s.fullAt || 0) < SB_FULL_EVERY && Date.now() - (s.at || 0) < SB_DELTA_MAX_AGE) {
+    // whatever its age, it's what the screen shows until the account's own rows are in
+    if (s && s.v === 1 && s.rows) { prior = {rows: {}, revs: new Map(s.revs || [])}; KINDS.forEach(k => { prior.rows[k] = new Map(s.rows[k] || []); }); }
+    if (lean && s && s.v === 1 && s.cursor && Date.now() - (s.fullAt || 0) < SB_FULL_EVERY && Date.now() - (s.at || 0) < SB_DELTA_MAX_AGE) {
       cache = blank(); KINDS.forEach(k => { (s.rows[k] || []).forEach(([id, d]) => cache[k].set(id, d)); });
       (s.revs || []).forEach(([k, v]) => revs.set(k, v));
-      try { Object.keys(outboxGet()).forEach(k => { const pk = k === "meta:meta" ? "meta:planner" : k, i = pk.indexOf(":"), kd = pk.slice(0, i); if (!pbase.has(pk) && cache[kd]) pbase.set(pk, {rev: revs.get(pk) || 0, data: cache[kd].get(pk.slice(i + 1)) ?? null, at: null}); }); } catch(e) {}
       saved.cursor = s.cursor; saved.fullAt = s.fullAt; saved.at = s.at || 0;
       sbStep("Fetching recent changes");
       try { await pullDelta(); started = true; } catch(e) { console.warn("Delta sync failed, loading everything", e); }
@@ -576,7 +636,7 @@ async function sbBackend(client, userId){
       if (packErr) throw packErr;
     }
   }
-  const baseOf = (kind, id) => pbase.get(bkey(kind, id)) || {rev: revs.get(bkey(kind, id)) || 0, data: cache[kind] && cache[kind].has(id) ? cache[kind].get(id) : null, at: null};
+  const baseOf = (kind, id) => pbase.get(bkey(kind, id)) || (kind !== "backup" && kind !== "trash" && !shown.has(kind) ? priorBase(kind, id) : null) || {rev: revs.get(bkey(kind, id)) || 0, data: cache[kind] && cache[kind].has(id) ? cache[kind].get(id) : null, at: null};
   const mopts = (b, theirsAt) => ({mineAt: b.at, theirsAt, skew, now: Date.now()});
   const learnSkew = (serverNow, t0) => {
     const k = SyncMerge.skewFrom(serverNow, t0, Date.now());
@@ -609,6 +669,15 @@ async function sbBackend(client, userId){
       keepKeys.forEach(k => { if (cur.settings[k] === undefined && b.data.settings[k] !== undefined) fix[k] = b.data.settings[k]; });
       if (Object.keys(fix).length) cur = Object.assign({}, cur, {settings: Object.assign({}, cur.settings, fix)});
     }
+    if (b.unknown) {
+      const has = cache[kind] && cache[kind].has(id), row = has ? cache[kind].get(id) : null;
+      if (has) {
+        const r = info = SyncMerge.mergeItem(kind, null, cur, row, mopts(b, null));
+        if (r.state === "theirs" || r.state === "same") { settle(kind, id, row, null, e0); return {merged: row, merge: r}; }
+        cur = floor(r.merged);
+      }
+      b = {rev: has ? revs.get(k) || 0 : 0, data: row, at: b.at};
+    }
     if (revCol && !upsert.noRpc) {
       for (let tries = 0; tries < 5; tries++) {
         const t0 = Date.now();
@@ -630,7 +699,7 @@ async function sbBackend(client, userId){
       }
       if (!upsert.noRpc) throw sbErr({message: "Couldn't settle a sync conflict, will retry", status: 503});
     }
-    if (o.outbox || foreign.has(k) || kind === "meta") {
+    if (o.outbox || foreign.has(k) || kind === "meta" || revCol) {
       const {data: row, error} = await client.from(T).select("data,updated_at").eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
       if (error) throw sbErr(error);
       if (row && !SyncMerge.eq(row.data, b.data)) {
@@ -649,6 +718,12 @@ async function sbBackend(client, userId){
     o = o || {};
     const k = bkey(kind, id);
     let b = baseOf(kind, id), keep = null;
+    // no telling which version was deleted: the copy in Recently Deleted says. Another one is left alone, not deleted
+    if (b.unknown) {
+      const row = cache[kind] && cache[kind].get(id), same = row && Object.values(state.trash || {}).some(e => (e.items || []).some(x => x && x.kind === kind && x.id === id && SyncMerge.eq(norm(kind, clone(x.data)), norm(kind, Object.assign(clone(row), {id})))));
+      if (row && !same) { pbase.delete(k); foreign.delete(k); pbSave(); return {merged: row, merge: {state: "restored", title: SyncMerge.titleOf(kind, row), kept: true}}; }
+      b = {rev: row ? revs.get(k) || 0 : 0, data: row || null, at: b.at};
+    }
     if (kind === "backup" || kind === "trash") {
       const {error} = await client.from(T).delete().eq("user_id", userId).eq("kind", kind).eq("id", id);
       if (error) throw sbErr(error);
@@ -666,7 +741,7 @@ async function sbBackend(client, userId){
       if (keep) { cache[kind] && cache[kind].set(id, keep.data); revs.set(k, keep.rev); pbase.delete(k); foreign.delete(k); pbSave(); persist(); return {merged: keep.data, merge: {state: "restored", title: SyncMerge.titleOf(kind, keep.data), kept: true}}; }
       if (!upsert.noRpc) throw sbErr({message: "Couldn't settle a sync conflict, will retry", status: 503});
     }
-    if (o.outbox || foreign.has(k)) {
+    if (o.outbox || foreign.has(k) || revCol) {
       const {data: row, error} = await client.from(T).select("data,updated_at").eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
       if (error) throw sbErr(error);
       if (row && !SyncMerge.eq(row.data, b.data)) { cache[kind] && cache[kind].set(id, row.data); pbase.delete(k); foreign.delete(k); pbSave(); return {merged: row.data, merge: {state: "restored", title: SyncMerge.titleOf(kind, row.data), kept: true}}; }
@@ -714,13 +789,15 @@ async function sbBackend(client, userId){
   });
   const doc = (kind, id) => ({id,
     get: async () => {
-      const {data, error} = await client.from(T).select("data").eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
+      const {data, error} = await client.from(T).select("data" + (revCol ? ",rev" : "")).eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
       if (error) throw sbErr(error);
+      // connecting puts these settings on screen (connectBackend)
+      if (kind === "meta") { show("meta"); if (data) { cache.meta.set(id, data.data); if (data.rev != null) revs.set(bkey("meta", id), data.rev); } }
       return {exists: !!data, data: () => data ? data.data : undefined};
     },
     set: (d, o) => upsert(kind, id, d, o),
     delete: o => remove(kind, id, o)});
-  const col = kind => ({doc: id => doc(kind, id), onSnapshot: cb => { listeners[kind].push(cb); setTimeout(() => cb(snapOf(kind)), 0); return () => {}; }});
+  const col = kind => ({doc: id => doc(kind, id), onSnapshot: cb => { listeners[kind].push(cb); setTimeout(() => { show(kind); cb(snapOf(kind)); }, 0); return () => {}; }});
   const backups = {doc: id => doc("backup", id),
     orderBy: () => ({limit: n => ({get: async () => {
       const {data, error} = await client.from(T).select("id,data").eq("user_id", userId).eq("kind", "backup").order("updated_at", {ascending: false}).limit(n);
@@ -730,12 +807,16 @@ async function sbBackend(client, userId){
   const noteBase = (kind, id) => {
     if (kind === "backup" || kind === "trash") return;
     const k = bkey(kind, id), b = pbase.get(k);
-    edits.set(k, (edits.get(k) || 0) + 1);
-    if (b) b.at = Date.now(); else pbase.set(k, {rev: revs.get(k) || 0, data: cache[kind] && cache[kind].has(id) ? JSON.parse(JSON.stringify(cache[kind].get(id))) : null, at: Date.now()});
-    pbSave();
+    edits.set(k, (edits.get(k) || 0) + 1); touched.add(k);
+    if (b) { b.at = Date.now(); pbSave(); return; }
+    const x = baseOf(kind, id);
+    pbase.set(k, Object.assign({}, x, {data: x.data == null ? null : JSON.parse(JSON.stringify(x.data)), at: Date.now()}));
+    pbSave(0);
   };
+  // Before waiting changes are sent: those of a tab that closed have their bases in the shared record
+  const loadBases = async () => { await pbLoad(); noteWaiting(); };
   const alive = () => !me.dead && !!sbUser && sbUser.id === userId;
-  return {noteBase, hooks, alive, revCol: () => revCol, metaBase: () => { const x = pbase.get(bkey("meta", "planner")); return x && x.data ? x.data : null; }, base: doc("meta", "planner"), tasks: col("task"), courses: col("course"), files: col("file"), notes: col("note"), decks: col("deck"), events: col("event"), trash: col("trash"), backups, refresh, lean: () => lean, stop: unsubscribe};
+  return {noteBase, loadBases, hooks, alive, revCol: () => revCol, metaBase: () => { const x = pbase.get(bkey("meta", "planner")); return x && x.data ? x.data : null; }, base: doc("meta", "planner"), tasks: col("task"), courses: col("course"), files: col("file"), notes: col("note"), decks: col("deck"), events: col("event"), trash: col("trash"), backups, refresh, lean: () => lean, stop: unsubscribe};
 }
 const sbAssets = {
   upload: async (file, opts) => {
