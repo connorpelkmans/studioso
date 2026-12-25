@@ -1,8 +1,10 @@
 # Themes in this folder that aren't in the app yet: tools/insert-theme-batches.py leaves these out unless they're named.
 # How to add them when their update comes: theme-batches/LATER.md
-marigold olive onyx             # Free
 dinovalley beehive blanketfort  # Scenes
 aviation theatre vetmed         # Fields
 peru australia uk               # World
 railway skatepark soccer        # Hobbies
+
+# Archived: kept here, not planned for any update
+marigold olive onyx             # free colours
 snowriver pointgrey             # taken out of the app earlier

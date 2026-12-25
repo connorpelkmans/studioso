@@ -5,13 +5,13 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
 
 | Style Shop category | Theme | id |
 |---|---|---|
-| Free | Marigold, Olive, Onyx | `marigold`, `olive`, `onyx` |
 | Scenes | Dino Valley, Honey Hive, Blanket Fort | `dinovalley`, `beehive`, `blanketfort` |
 | Fields | Flight Deck (aviation), Backstage (theatre), Vet Clinic | `aviation`, `theatre`, `vetmed` |
 | World | Peru, Australia, United Kingdom | `peru`, `australia`, `uk` |
 | Hobbies | Model Railway, Skate Park, Match Day (soccer) | `railway`, `skatepark`, `soccer` |
 
-(`snowriver` and `pointgrey` are older themes that were taken out of the app.)
+**Archived**, kept here but not planned for any update: the free colours Marigold, Olive and Onyx (`marigold`, `olive`, `onyx`, all finished), and
+`snowriver` and `pointgrey`, older themes that were taken out of the app.
 
 ## What's in a theme's folder
 
@@ -37,7 +37,7 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
 3. `node scripts/csp.js`, then `ONLY=<id>,<id> node scripts/theme-stills.js` for the still pictures, then `node scripts/csp.js` again.
 4. Look at it: `node tools/theme-sheet.js <id> --out <folder>` draws everything the theme comes with; `node tools/theme-shots.js <id>` shows it in the app.
 5. Update the counts that tests keep on purpose: `tests/concept-map-packs.test.js` and `tests/concept-maps.e2e.js` (number of styles),
-   `tests/theme-visibility.e2e.js` (which themes show in each category, and 14 free colours), `tests/theme-packs-bundle.test.js`. Then run the whole test suite.
+   `tests/theme-visibility.e2e.js` (which themes show in each category), `tests/theme-packs-bundle.test.js`. Then run the whole test suite.
 6. Add any new recordings to `sounds/CREDITS.md` (all are CC0; each `sound.py` names the ones it uses).
 7. Pro themes are served from the private `theme-packs` storage, so the packs have to be uploaded with the release (see `THEME-PACKS.md`).
 8. New Pro themes show in the Style Shop as soon as they're inserted. To hold one back, add its id to `HIDDEN_THEMES` in `src/js/20-scenes-visible.js`.
