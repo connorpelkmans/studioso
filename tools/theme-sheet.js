@@ -91,7 +91,7 @@ const errs = [];
         }
         d.innerHTML = `<div class="ts-calc" style="width:340px"></div><div>${map}</div>`; document.body.appendChild(d);
         document.documentElement.dataset.skin = id;   // (a Pro theme isn't worn without Pro)
-        try { SBCALC.open(); await new Promise(r => setTimeout(r, 200)); for (const k of ["7", "8", "mul", "4", "5"]) await SBCALC.press(k); await new Promise(r => setTimeout(r, 200)); const w = document.querySelector(".cx-win,.cx,#cxWin,[data-cxskin]"); if (w) { const c = w.cloneNode(true); c.removeAttribute("hidden"); c.style.position = "static"; c.style.left = c.style.top = c.style.right = c.style.bottom = "auto"; c.style.transform = "none"; d.querySelector(".ts-calc").appendChild(c); w.style.visibility = "hidden"; } } catch (e) { miss.push("calculator: " + e.message); }
+        try { SBCALC.open(); await new Promise(r => setTimeout(r, 200)); for (const k of ["7", "8", "mul", "4", "5"]) await SBCALC.press(k); await new Promise(r => setTimeout(r, 200)); const w = document.querySelector(".cx-win,.cx,#cxWin,[data-cxskin]"); if (w) { SBCALCSKIN.apply(w); const c = w.cloneNode(true); c.removeAttribute("hidden"); c.style.position = "static"; c.style.left = c.style.top = c.style.right = c.style.bottom = "auto"; c.style.transform = "none"; d.querySelector(".ts-calc").appendChild(c); w.style.visibility = "hidden"; } } catch (e) { miss.push("calculator: " + e.message); }
         return miss.length ? miss.join("; ") : "";
       }, [id, BOX]);
       await ctx.close();

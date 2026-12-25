@@ -1,6 +1,7 @@
 // node tools/theme-shots.js <theme id> [more ids] [--out dir] [--quick | --gallery]
 const http = require("http"), fs = require("fs"), path = require("path"), os = require("os");
 const {chromium, executablePath} = require("../tests/pw");
+const ENT = require("../tests/ent-token-fixture"), PS = require("../tests/pack-server");
 const root = path.join(__dirname, "..");
 const args = process.argv.slice(2), oi = args.indexOf("--out");
 const OUT = oi >= 0 ? args[oi + 1] : fs.mkdtempSync(path.join(os.tmpdir(), "themeshots-"));
@@ -9,7 +10,7 @@ const IDS = args.filter((a, i) => !a.startsWith("--") && i !== oi + 1);
 fs.mkdirSync(OUT, {recursive: true});
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".webmanifest": "application/manifest+json"};
 const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, "http://x").pathname); if (p === "/") p = "/index.html"; const f = path.join(root, p);
-  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(r); });
+  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); if (p === "/bundle/app.js") { r.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; } fs.createReadStream(f).pipe(r); });
 const NOW = new Date(2026, 9, 8, 10, 0, 0);
 const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const plus = k => { const d = new Date(NOW); d.setDate(d.getDate() + k); return iso(d); };
@@ -28,10 +29,17 @@ async function open(browser, id, scheme, pick, viewport) {
   const ctx = await browser.newContext({viewport, colorScheme: scheme, deviceScaleFactor: 1, serviceWorkers: "block"});
   await ctx.clock.setFixedTime(NOW);
   await ctx.addInitScript(([seed, scheme]) => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studioso:theme", scheme); localStorage.setItem("studyboard:tips", "off"); } } catch (e) {} }, [seed, scheme]);
+  await ctx.addInitScript(() => { window.__SB_TEST = true; });
+  await ctx.route(/supabase\.co\/(?!functions\/v1\/theme-pack|storage)/, r => r.abort()); await PS.route(ctx, () => ({kind: "session", ttl: 3600}));   // the theme's own pack, from this checkout
   const page = await ctx.newPage();
   page.on("console", m => { if (m.type() === "error" || (m.type() === "warning" && /theme|scene|engine|comp/i.test(m.text()))) errors.push(`${id} ${scheme}: ${m.text()}`); });
   page.on("pageerror", e => errors.push(`${id} ${scheme}: ${e.message}`));
-  await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(2500);
+  await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForSelector("#view", {state: "attached"});
+  // a Pro theme is only worn with Pro
+  await page.waitForFunction(() => window.SBPACKS && window.__sbSync && window.__sbPlanObj, null, {timeout: 30000});
+  await page.evaluate(id => { window.__sbPlanObj().isPro = () => true; const st = window.__sbSync.state; st.settings.style = Object.assign({}, st.settings.style || {}, {skin: id}); window.__sbSync.render(); }, id);
+  await page.waitForFunction(() => document.querySelector("#sceneArt svg"), null, {timeout: 20000}).catch(() => {});
+  await page.waitForTimeout(2500);
   await page.addStyleTag({content: ".toast,#toast{display:none!important}"});
   for (let i = 0; i < 3; i++) { await page.evaluate(() => { document.querySelectorAll("dialog[open] [data-act=close], dialog[open] .x").forEach(b => b.click()); [...document.querySelectorAll("button")].filter(b => /^(Not now|No Thanks|Dismiss|Later|Not This Week)$/i.test(b.textContent.trim())).forEach(b => b.click()); }); await page.keyboard.press("Escape").catch(() => {}); await page.waitForTimeout(200); }
   await page.evaluate(() => { const b = [...document.querySelectorAll("button, [role=tab]")].find(e => /^Task Board$/i.test(e.textContent.trim())); b && b.click(); });

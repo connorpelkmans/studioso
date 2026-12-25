@@ -1,5 +1,6 @@
 const http = require("http"), fs = require("fs"), path = require("path");
 const {chromium, executablePath} = require("../tests/pw");
+const ENT = require("../tests/ent-token-fixture"), PS = require("../tests/pack-server");
 const root = path.join(__dirname, "..");
 const args = process.argv.slice(2), oi = args.indexOf("--out"), ni = args.indexOf("--only");
 if (oi < 0) { console.log("usage: node tools/theme-review.js <theme id> [...] --out <dir> [--only scene,moment,still,phone,comp]"); process.exit(2); }
@@ -8,17 +9,24 @@ const IDS = args.filter((a, i) => !a.startsWith("--") && i !== oi + 1 && !(ni >=
 fs.mkdirSync(OUT, {recursive: true});
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".webmanifest": "application/manifest+json"};
 const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, "http://x").pathname); if (p === "/") p = "/index.html"; const f = path.join(root, p);
-  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(r); });
+  if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; } r.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); if (p === "/bundle/app.js") { r.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; } fs.createReadStream(f).pipe(r); });
 const errors = [];
 const HIDE_UI = "#view,.sheet,.toast,#toast,[role=dialog],.cp,.cp-layer,.cp-front,.cp-bubble{visibility:hidden!important}";
 async function open(browser, id, scheme, viewport, style) {
   const seed = {v: 2, courses: [], tasks: [], decks: [], notes: [], files: [], events: [], settings: {style: Object.assign({skin: id}, style || {}), owned: ["skin:" + id]}, updated: 1};
   const ctx = await browser.newContext({viewport, colorScheme: scheme, deviceScaleFactor: viewport.width < 500 ? 2 : 2, serviceWorkers: "block"});
   await ctx.addInitScript(([seed, scheme]) => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studioso:theme", scheme); localStorage.setItem("studyboard:tips", "off"); } } catch (e) {} }, [seed, scheme]);
+  await ctx.addInitScript(() => { window.__SB_TEST = true; });
+  await ctx.route(/supabase\.co\/(?!functions\/v1\/theme-pack|storage)/, r => r.abort()); await PS.route(ctx, () => ({kind: "session", ttl: 3600}));   // the theme's own pack, from this checkout
   const page = await ctx.newPage();
   page.on("console", m => { if (m.type() === "error") errors.push(`${id} ${scheme}: ${m.text()}`); });
   page.on("pageerror", e => errors.push(`${id} ${scheme}: ${e.message}`));
-  await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(1500);
+  await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForSelector("#view", {state: "attached"});
+  // a Pro theme is only worn with Pro
+  await page.waitForFunction(() => window.SBPACKS && window.__sbSync && window.__sbPlanObj, null, {timeout: 30000});
+  await page.evaluate(id => { window.__sbPlanObj().isPro = () => true; const st = window.__sbSync.state; st.settings.style = Object.assign({}, st.settings.style || {}, {skin: id}); window.__sbSync.render(); }, id);
+  await page.waitForFunction(() => document.querySelector("#sceneArt svg"), null, {timeout: 20000}).catch(() => {});
+  await page.waitForTimeout(1500);
   for (let i = 0; i < 3; i++) { await page.evaluate(() => { document.querySelectorAll("dialog[open] [data-act=close], dialog[open] .x").forEach(b => b.click()); }); await page.keyboard.press("Escape").catch(() => {}); await page.waitForTimeout(150); }
   const skin = await page.evaluate(() => document.documentElement.getAttribute("data-skin"));
   if (skin !== id) errors.push(`${id}: the app is showing "${skin}" instead`);
