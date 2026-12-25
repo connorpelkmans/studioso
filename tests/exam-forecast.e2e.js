@@ -8,9 +8,11 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const fc = page => page.evaluate(() => window.SBPREP.forecast(window.__sbProStudy.state().tasks.ex1));
 const dlgText = page => page.evaluate(() => (document.querySelector("dialog[open]") || {}).innerText || "");
 
-// s1 came due yesterday; done or not
+// s1 came due yesterday; done or not. The sessions are long enough for the plan to hold the study this exam needs (a shorter plan
+// counts for its share of it: tests/exam-coach.e2e.js)
 const seedWith = done => {
   const s = F.SEED(), s1 = s.tasks.find(t => t.id === "s1");
+  s.tasks.forEach(t => { if (t.prepFor === "ex1") t.hours = 4; });
   Object.assign(s1, {start: F.plus(-1), due: F.plus(-1)}, done ? {status: "done", doneAt: Date.parse(F.plus(-1) + "T18:00:00")} : {});
   return s;
 };

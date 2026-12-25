@@ -182,7 +182,7 @@
         const ch = [], extra = {};
         mv.ids.map(id => state.tasks[id]).filter(Boolean).sort((x, y) => untilOf(x).localeCompare(untilOf(y))).forEach(t => {
           const d = roomDays(1, today, {until: untilOf(t), min: Math.round((Number(t.hours) || 0.75) * 60), extra})[0]; if (!d) return;
-          const n = clone(t); n.due = d; n.start = d; if (n.slot) n.slot = ""; n.pins = (n.pins || []).filter(p => p && p.date >= today); ch.push({kind: "task", id: t.id, after: n});
+          const n = clone(t); n.due = d; n.start = d; if (n.slot) n.slot = ""; if (t.prepFor && t.due && t.due < today && !n.planDue) n.planDue = t.due; n.pins = (n.pins || []).filter(p => p && p.date >= today); ch.push({kind: "task", id: t.id, after: n});
         });
         return ch.length ? {changes: ch, ids: ch.map(c => c.id), label: `Moved ${plural(ch.length, `${cname(mv.cid)} session`)} into this week`} : null;
       }

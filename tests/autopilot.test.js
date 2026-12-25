@@ -59,6 +59,13 @@ ok(["lab", "lms", "lms2", "ics", "done", "paper", "m1"].every(id => !ids.has(id)
 ok(byId(after, "ex").due === "2026-11-10" && byId(after, "lab").due === "2026-11-03" && byId(after, "lms2").due === "2026-11-03", "real due dates stay");
 eq(r.exams.map(e => [e.id, e.why, e.missed]), [["ex", "missed", 2]], "the midterm's prep is re-spread because two sessions slipped");
 const prep = after.filter(x => x.prepFor === "ex" && x.status !== "done");
+// a missed prep session keeps the day it was first planned for (planDue), so moving it isn't counted as doing it
+ok(byId(after, "s1").planDue === "2026-11-02" && byId(after, "s2").planDue === "2026-11-03", "the two missed sessions keep their first day: " + [byId(after, "s1").planDue, byId(after, "s2").planDue].join(", "));
+ok(!after.some(x => x.planDue && x.id !== "s1" && x.id !== "s2"), "and nothing else gets one: sessions still to come, milestones and study tasks");
+{
+  const later = after.map(x => x.id === "s1" ? Object.assign({}, x, {due: "2026-11-05", start: "2026-11-05"}) : x), r2 = applied(later, run(later, {today: "2026-11-06"}));
+  ok(!byId(r2, "s1") || byId(r2, "s1").planDue === "2026-11-02", "missed and moved again: still the first day");
+}
 ok(prep.length >= 3 && prep.every(x => x.due >= TODAY && x.due < "2026-11-10"), "every open prep session is between today and the day before the exam: " + prep.map(x => x.due).join(","));
 ok(prep.every(x => x.due !== "2026-11-08" && x.due !== "2026-11-06"), "no session on the day off or the full placement day");
 ok(r.moves.some(m => m.id === "s1" && m.from === "2026-11-02" && m.to >= TODAY && /Missed/.test(m.why)), "the missed session is listed with from, to and why: " + JSON.stringify(r.moves.find(m => m.id === "s1")));
