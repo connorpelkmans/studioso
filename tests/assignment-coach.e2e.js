@@ -57,6 +57,7 @@ const undo = async page => { await page.locator("#toast button", {hasText: "Undo
       /* a typed draft is kept */
       await act(page, "ws-open", "pap", {wsTo: "doc"}); await page.waitForSelector("[data-ws-draft]");
       await page.fill("[data-ws-draft]", DRAFT); await kept(page, "pap", "ws.draft.t", "the brain replays"); await page.waitForTimeout(100);
+      ok(/^Check/.test(await txt(page, ".ws-stg-line")) && !/Research/.test(await txt(page, ".ws-stg-line")) && await page.evaluate(() => document.activeElement.matches("[data-ws-draft]")), at + "the line above says so at once, without leaving the box: " + await txt(page, ".ws-stg-line"));
       let t = await task(page, "pap");
       ok(t.ws.draft.t.includes("the brain replays") && !t.ws.chk && !(await page.locator("#toast button:visible", {hasText: "Undo"}).count()), at + "a pasted draft is saved after a moment, with no toast and no check");
       ok(/not counting References · saved/.test(await txt(page, "[data-ws-wc]")), at + "and says so, without counting the reference list: " + await txt(page, "[data-ws-wc]"));

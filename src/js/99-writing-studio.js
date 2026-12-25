@@ -2130,7 +2130,7 @@ function outlineHtml(t, w){
   const cr = window.SBRUBRIC && SBRUBRIC.critsOf ? SBRUBRIC.critsOf(t) : [];
   const graded = cr.length >= 2 ? `<details class="ws-graded"><summary><span>Graded on: ${esc(SBRUBRIC.RBC.gradedOn(cr))}</span></summary><ul>${cr.map(c => `<li>${esc(SBRUBRIC.RBC.nameOf(c))}${Number(c.pts) > 0 ? ` <span class="mini">${esc(String(c.pts))} points</span>` : ""}</li>`).join("")}</ul></details>` : "";
   if (!w.out.length) return `${graded}<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
-      <div class="ws-row" style="justify-content:center"><button type="button" class="btn small primary" data-ws-seed="basic">Introduction, Body, Conclusion</button>${steps.length ? `<button type="button" class="btn small" data-ws-seed="steps">Use the ${steps.length} Milestones</button>` : ""}<button type="button" class="btn small" data-ws-secadd>Add a Section</button></div></div>`;
+      <div class="ws-row" style="justify-content:center"><button type="button" class="btn small primary" data-ws-seed="basic">Introduction, Body, Conclusion</button>${steps.length ? `<button type="button" class="btn small" data-ws-seed="steps">Use ${steps.length === 1 ? "the Milestone" : `the ${steps.length} Milestones`}</button>` : ""}<button type="button" class="btn small" data-ws-secadd>Add a Section</button></div></div>`;
   const gaps = [loose.length ? `${plural(loose.length, "quote")} never placed` : "", w.q.length && empty.length ? `${plural(empty.length, "section")} with no quotes` : ""].filter(Boolean);
   return `${graded}<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
     ${gaps.length ? `<p class="mini ws-gaps" role="status">${esc(gaps.join(" · "))}</p>` : w.q.length ? `<p class="mini ws-ok" role="status">Every quote is placed, and every section has one ✓</p>` : ""}
@@ -2477,7 +2477,16 @@ function boxSave(){
   if (!B.dirty || B.clash || B.tid !== W.tid || boxShort(B)) return;
   const k = keepDraft(B.tid, W.paste, B.base);
   if (k == null) { if (state.tasks[B.tid] && draftKey(wsOf(state.tasks[B.tid]).draft) !== B.base) { B.clash = true; if (shown()) draw(); } return; }
-  B.base = k; B.dirty = false; W.redo = false; boxNote();
+  B.base = k; B.dirty = false; W.redo = false; boxNote(); stageNote();
+}
+// the line above says where the paper is with the words just kept (the page isn't drawn again under the cursor, and a screen reader isn't told at every pause)
+function stageNote(){
+  const el = W.el && W.el.querySelector(".ws-stg-line"), t = state.tasks[W.tid]; if (!el || !t || !shown()) return;
+  const x = document.createElement("div"); x.innerHTML = stagesHtml(t, wsOf(t), true);
+  el.setAttribute("aria-live", "off");
+  ["b", "b + span"].forEach(q => { const a = el.querySelector(q), b = x.querySelector(".ws-stg-line > " + q); if (a && b) a.textContent = b.textContent; });
+  const nx = el.querySelector(".ws-stg-next"), nw = x.querySelector(".ws-stg-next");
+  if (nx && nw) { nx.dataset.wsGo = nw.dataset.wsGo; nx.innerHTML = nw.innerHTML; } else if (nx) nx.remove();
 }
 // "about 412 words · saved", by the box
 const boxNoteTxt = () => { const n = wordsIn(W.paste), B = boxOn() ? W.box : null, t = state.tasks[W.tid]; return !n || !t ? "" : `about ${lenTxt({t: W.paste, h: CITE.hash(W.paste)}, styleOf(t, wsOf(t)))}${!B || B.clash ? "" : !B.dirty ? " · saved" : boxShort(B) ? ` · your last version stays until this one has ${MIN_DRAFT} words` : ""}`; };
