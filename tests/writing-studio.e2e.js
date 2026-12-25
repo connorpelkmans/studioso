@@ -261,7 +261,7 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   // Fill In the Map
   await cmClick(page, '[data-cm="quiz"]'); await page.waitForSelector(".cm-chip");
   const blanks = await page.locator(".cm-node.is-blank").count();
-  ok(blanks >= 5, "Fill In the Map hides labels: " + blanks);
+  ok(blanks >= 3 && await page.evaluate(() => SBCMAP.state().quiz.ids.every(id => /^(topic|idea):/.test(id))), "Fill In the Map hides the topics' and ideas' labels: " + blanks);
   const pick = await page.evaluate(() => SBCMAP.state().quiz.pick), want = await page.evaluate(id => SBCMAP.state().g.nodes.find(x => x.id === id).label, pick);
   const wrong = await page.$$eval(".cm-chip", (x, w) => x.map(e => e.textContent).find(t => t !== w), want);
   await page.click(`.cm-chip >> text="${wrong}"`); await page.waitForTimeout(100);

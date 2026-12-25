@@ -1070,6 +1070,16 @@ const CITE = (() => {
     return out.filter(e => e.t.length >= 15 && (YEAR.test(e.t) || /\b10\.\d{4,9}\/|https?:\/\/|\bISBN/i.test(e.t))).slice(0, 80);
   }
   const refEntries = d => refEntriesAt(d).map(e => e.t);
+  // The draft without its reference list, for a length asked for in words (a required length never counts the list). The last such heading that
+  // has entries under it: an essay's own section called "Sources" stays in, and so does an appendix after the list
+  function bodyOf(draftIn){
+    const draft = String(draftIn || "").replace(/\r\n?/g, "\n"); let ref = refSection(draft); if (!ref) return draft;
+    let at = ref.at;
+    for (let r = ref; !r.bare && (r = refSection(r.body)) && !r.bare;) { at = draft.length - ref.body.length + r.at; ref = r; }
+    if (!ref.bare && !refEntriesAt(draft.slice(at)).length) return draft;
+    const stop = /\n[ \t]*(appendix|appendices)\b[^\n]{0,60}(\n|$)/i.exec(ref.body);
+    return draft.slice(0, at) + (stop ? ref.body.slice(stop.index) : "");
+  }
   const ABBR = /(?:^|[\s(.])(?:\p{Lu}|vol|nos?|pp?|eds?|al|inc|jr|sr|st|dr|mr|mrs|ms|co|ltd|corp|rev|trans|n\.d|u\.s|u\.k|e\.g|i\.e|ch|para|fig|dept|univ|ser)$/iu;
   // splits at full stops that end a part (not after an initial or an abbreviation); "Smith, Jordan A." at the start still ends the first part
   function segs(s){
@@ -1177,7 +1187,7 @@ const CITE = (() => {
   }
   return {TYPES, LABEL, CONT, NAMES, names, namesText, person, familyOf, date, parseDate, dateParts, yearOf, isoOf, clean, mapType, parseId, isbnOk, fromOpenLibrary, fromHtml, hostOf, keyName,
     parseBibTeX, parseRIS, parseCslJson, parseAny, toBibTeX, toRIS, toCslJson, dupOf, runs, runsHtml, runsText, engine, styleInfo, plain, check, rules, headingOf, detex, sentenceCase, looksTitleCase,
-    diffIssues, issueKeys, hash, capDraft, applyEdits, refAdd, sentenceAt, refEntries, refEntriesAt, parseRef, authorsOf, segs, quotesIn, refSection, parseCite, profileOf, refDiff,
+    diffIssues, issueKeys, hash, capDraft, applyEdits, refAdd, sentenceAt, refEntries, refEntriesAt, bodyOf, parseRef, authorsOf, segs, quotesIn, refSection, parseCite, profileOf, refDiff,
     narrOf, citePlace};
   /* Cite Here: a citation where the student clicked. The style's own citation is the one in brackets, "(Lingam et al., 2024)"; in the middle
      of a sentence the authors are part of it, "Lingam et al. (2024)" (APA, Harvard, Chicago), or just named, "Lingam et al." (MLA, which
@@ -1252,7 +1262,19 @@ const STAGE = (() => {
   const inRange = (w, g) => !!g && w > 0 && (!g.lo || w >= g.lo) && (!g.hi || w <= g.hi);
   // progress from the draft's words: never 100 (only handing it in finishes it)
   const pct = (w, g) => g && g.aim > 0 && w > 0 ? Math.max(1, Math.min(95, Math.round(w / g.aim * 100))) : null;
-  /* s: {done, src, min, q, secs, filled, placed, words, goal, chk: null | {err} (the citation check of the draft as it is now),
+  /* Does a task read as writing, and as writing from sources? {writing, sources}, from its title and its instructions (min: how many sources they
+     ask for). A Python project, a lab safety sheet or a chapter review isn't a paper, so it gets no stage; a reflection is one, but it starts
+     with the draft, as nothing asks for research. */
+  const TITLED = /\b(essays?|papers?|reports?|thesis|dissertation|drafts?|write[- ]?ups?|writing|reflections?|proposals?|reviews?|portfolios?|speech|articles?|memos?|briefs?|research|annotated|bibliograph(?:y|ies)|literature|presentation|summary|summaries|responses?|critiques?|commentary|journals?|narratives?|abstract|letters?|stor(?:y|ies)|case stud(?:y|ies)|discussion posts?|(?:literary|rhetorical|critical|film|poetry) analysis)\b/i;
+  const NOT_TITLED = /\b(?:past|practice|exam|sample|specimen)\s+papers?\b|\b(?:chapter|ch\.?|unit|exam|test|midterm|final|quiz|module|lecture|week)\s*\d*\s+reviews?\b|\breviews?\s+(?:sheets?|guide|questions|packet|problems|session|exercises?)\b|\bpaper\s+(?:airplanes?|towns?|chromatography|mach[eé]|plates?)\b|\b(?:free|short|multiple)[- ]responses?\b/gi;
+  const TOLD = /\b(essay|(?:research|term|reflection) paper|write[- ]?up|written report|lab report|thesis statement|annotated bibliography|cover letter|APA|MLA)\b/i;
+  const SOURCED = /\b(sources|cit(?:e|es|ed|ing|ations?)|references|bibliograph\w*|works cited|scholarly|peer[- ]reviewed|research|(?:primary|secondary) source|APA|MLA|Turabian|IEEE)\b/i;
+  function reads(title, req, min){
+    const t = String(title || "").replace(NOT_TITLED, " "), r = String(req || ""), asked = r.replace(/\b(?:no|without|don't (?:use|cite|need)(?: any)?)\s+(?:outside |external |other )?(?:sources|research|citations|references)\b/gi, " ");
+    const writing = TITLED.test(t) || !!goal(r) || min > 0 || TOLD.test(r);
+    return {writing, sources: writing && (min > 0 || SOURCED.test(t) || /\b(thesis|dissertation|literature)\b/i.test(t) || SOURCED.test(asked))};
+  }
+  /* s: {done, src, min, noSrc (nothing asks for sources), q, secs, filled, placed, words, goal, chk: null | {err} (the citation check of the draft as it is now),
      rub (a rubric is found), rubRun (a Rubric Check of the draft as it is now)}.
      Returns {key, met: {research, ...}, line, sub, steps: [{k, name, state: done|now|todo}]} */
   function of(s){
@@ -1270,7 +1292,7 @@ const STAGE = (() => {
     else if (w > 0) key = !met.draft ? "draft" : met.check ? "submit" : "check";
     else if ((s.secs || 0) >= 1) key = met.outline ? "draft" : "outline";
     else if ((s.src || 0) || (s.q || 0)) key = met.research ? "outline" : "research";
-    else key = "research";
+    else key = s.noSrc ? "draft" : "research";
     const at = key === "done" ? KEYS.length : KEYS.indexOf(key);
     const steps = KEYS.map((k, i) => ({k, name: NAME[k], state: key === "done" || (i < at && met[k]) ? "done" : i === at ? "now" : "todo"}));
     const pl = (n, x) => `${fmt(n)} ${x}${n === 1 ? "" : "s"}`;
@@ -1284,7 +1306,7 @@ const STAGE = (() => {
     const line = key === "done" ? "Submitted" : `${NAME[key]}: ${sub[key]}`;
     return {key, met, steps, sub, line};
   }
-  return {KEYS, NAME, goal, given, goalTxt, inRange, pct, of, fmt};
+  return {KEYS, NAME, goal, given, goalTxt, inRange, pct, reads, of, fmt};
 })();
 /*STAGE-END*/
 
@@ -1451,7 +1473,7 @@ const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (!(w
 // The draft kept on the paper (t.ws.draft): its text (capped), where it came from and when; and the last check (t.ws.chk): when, on which version of
 // the draft, and what it found (the issues' titles, so the next check can say what changed)
 const MAX_SRC = 150, MAX_Q = 300, MAX_SEC = 30, MAX_DRAFT = 60000;
-const W = {tid: "", tab: "", view: "", edit: null, paste: "", res: null, busy: "", err: "", el: null, hlPick: null, inp: "", note: "", z: null, imp: null, find: null, found: null, show: null, diff: null, also: null, hub: "", pick: null};
+const W = {tid: "", tab: "", view: "", edit: null, paste: "", res: null, busy: "", err: "", el: null, hlPick: null, inp: "", note: "", z: null, imp: null, find: null, found: null, show: null, diff: null, also: null, hub: "", pick: null, box: null};
 // the linked document (a Google Doc or a Word file in OneDrive): which one, and its name and address to open it
 const ldNorm = l => l && typeof l === "object" && (l.p === "google" || l.p === "microsoft" || l.p === "file") && typeof l.id === "string" && /^[\w!.-]{1,200}$/.test(l.id)
   ? {p: l.p, id: l.id, drive: typeof l.drive === "string" && /^[\w!.-]{1,200}$/.test(l.drive) ? l.drive : "", name: String(l.name || "").slice(0, 200), url: /^https:\/\//.test(String(l.url || "")) ? String(l.url).slice(0, 600) : "", big: !!l.big} : null;
@@ -1465,6 +1487,20 @@ function wsOf(t){
     tk: Array.isArray(w.tk) ? w.tk.slice(0, 20) : [], wt: Number(w.wt) > 0 || Number(w.wt) === -1 ? Number(w.wt) : 0};
 }
 const makeDraft = (text, o) => { const t = CITE.capDraft(text, MAX_DRAFT); return Object.assign({t, at: Date.now(), h: CITE.hash(t)}, o || {}); };
+// which version of the draft this is (when it was kept, and its text)
+const draftKey = d => d ? d.at + ":" + d.h : "";
+/* Keeps a typed or pasted draft on the paper, quietly: no notice and no check. base: the version it was written over ("" when there was
+   none). A draft that came in since (from a linked document or another device) is never written over. Returns the new version's key, or null. */
+const canKeep = (tid, base) => { const t = state.tasks[tid]; return !!t && !lockedFor(tid) && eligible(t) && draftKey(wsOf(t).draft) === (base || ""); };
+function keepDraft(tid, text, base){
+  if (!canKeep(tid, base)) return null;
+  const t = state.tasks[tid], w = wsOf(t);
+  const d = String(text || "").trim() ? makeDraft(text, {from: "Pasted"}) : null;
+  if (d ? w.draft && w.draft.h === d.h : !w.draft) return draftKey(w.draft);
+  w.draft = d; if (!d) w.chk = null; w.style = w.style || styleOf(t, w);
+  save(t, w, null);
+  return draftKey(wsOf(state.tasks[tid]).draft);
+}
 function reqText(t){
   const parts = [t.notes || ""];
   ["cv", "bs", "bb", "md", "sg", "gc"].forEach(k => { const r = t[k] && t[k].rub; if (r && Array.isArray(r.cr)) parts.push(r.cr.map(c => `${c.t} ${c.d || ""}`).join("\n")); if (t[k] && t[k].desc) parts.push(String(t[k].desc)); });
@@ -1483,7 +1519,7 @@ function save(t, w, label, extra, more){
   const after = Object.assign(clone(cur), {ws});
   // Progress counts: the draft's words against the length asked for set the task's progress (at most 95%: handing it in finishes
   // it), unless the student set the progress by hand after the draft last changed
-  { const g = goalOf(cur, w), words = w.draft ? wordsIn(w.draft.t) : 0, p = STAGE.pct(words, g), byHand = Number(cur.pctAt) || 0;
+  { const g = goalOf(cur, w), words = bodyWords(w.draft), p = STAGE.pct(words, g), byHand = Number(cur.pctAt) || 0;
     if (p != null && cur.status !== "done" && !MILESTONE(cur.type) && !(byHand > (Number(w.draft.at) || 0)) && p !== Math.round(Number(cur.pct) || 0)) {
       after.pct = p;
       if (cur.status === "todo") { after.status = "doing"; if (typeof nextOrder === "function") after.order = nextOrder("doing"); }
@@ -1493,11 +1529,12 @@ function save(t, w, label, extra, more){
   const ticks = stepTicks(cur, w);
   if (ticks.length) {
     ws.tk = w.tk.concat(ticks.map(x => x.id)).slice(-20);
-    ticks.forEach(x => { const n = clone(x); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; if (typeof nextOrder === "function") n.order = nextOrder("done"); changes.push({kind: "task", id: x.id, after: n}); });
+    ticks.forEach(x => changes.push(stepDone(x)));
     label = `${label ? label + ". " : ""}Step done: ${ticks.map(x => x.title).join(", ")}`;
   } else if (w.tk.length) ws.tk = w.tk;
   applyChanges(changes, label === undefined ? null : label, extra);
 }
+function stepDone(x){ const n = clone(x); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; if (typeof nextOrder === "function") n.order = nextOrder("done"); return {kind: "task", id: x.id, after: n}; }
 // Which of a paper's steps are met: only the clearly measurable ones. A "find N sources" step once the paper has N sources, and a step that's only
 // about the citations ("Check the citations", "Format the bibliography") once the saved draft's latest check found nothing to fix.
 // Quotes, the outline, drafting, proofreading and handing in are never ticked here: only the student knows when those are done.
@@ -1508,7 +1545,7 @@ function stepTicks(parent, w){
 function stepMet(x, parent, w){
   const m = stepOf(x, parent, w); if (!m) return false;
   if (m.tab === "sources") return m.want > 0 && w.src.length >= m.want;
-  if (m.tab === "check") return !/\b(submit|hand in|turn in|upload|proofread|final|write|draft|revise|edit|polish)\b/i.test(String(x.title || "")) && /\b(citations?|bibliograph\w*|references?|works cited)\b/i.test(String(x.title || "")) && !!(w.draft && w.chk && w.chk.h === w.draft.h && !w.chk.err);
+  if (m.tab === "check") return CITE_STEP(x) && !!(w.draft && w.chk && w.chk.h === w.draft.h && !w.chk.err);
   return false;
 }
 const shown = () => !!W.el && dlg.open && dlg.contains(W.el);
@@ -1540,7 +1577,10 @@ function citeOf(t, w, sid, page){
 
 /* A milestone of a broken-down paper opens its paper's Studio on the tab for that step, with how far along it is */
 const STEP_TABS = [[/\b(find|collect|gather|search|choose)\b.*\bsources?\b|\bsources?\b.*\b(find|collect)|\bresearch and (gather|plan)/i, "sources"], [/\b(take notes|annotate|read and)\b/i, "quotes"],
-  [/\boutline\b|\bdraft\b|\bwrite the\b|\brevise\b/i, "outline"], [/\bproofread|\bcitations?\b|\bbibliograph|\bformat\b/i, "check"]];
+  [/\boutline\b/i, "outline"], [/\b(first|rough) draft\b|\bwrite (?:the|your|a|an)\b(?!\s+(?:bibliograph|references|citations|works cited))/i, "doc"],
+  [/\b(?:proofread|revis|edit\b|polish)|\bcitations?\b|\bbibliograph|\bformat\b/i, "check"], [/\bdraft\b/i, "doc"]];
+// a step that is only about the citations (a clean check meets it); revising and proofreading are the student's to call done
+const CITE_STEP = t => !/\b(submit|hand in|turn in|upload|proofread|final|write|draft|revise|edit|polish)\b/i.test(String(t.title || "")) && /\b(citations?|bibliograph\w*|references?|works cited)\b/i.test(String(t.title || ""));
 function stepOf(t, parent, w){
   const hit = STEP_TABS.find(([re]) => re.test(String(t.title || ""))); if (!hit) return null;
   const want = Number((/\b(\d{1,2})\s+(?:\w+\s+)?sources\b/i.exec(t.title) || [])[1]) || CITE.rules(reqText(parent)).min || 0;
@@ -1550,10 +1590,30 @@ function milestoneOf(t){
   if (!t || !t.breakdownOf) return null;
   const parent = state.tasks[t.breakdownOf]; if (!parent || parent.status === "done" || !eligible(parent)) return null;
   const w = wsOf(parent), s = stepOf(t, parent, w); if (!s) return null;
-  const {tab, want} = s, c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null;
+  // (as for the paper itself: no way into Writing Studio from a step of a project that isn't writing)
+  if (!hasData(parent) && !w.out.length && !readsOf(parent).writing) return null;
+  const {want} = s, c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null, st = stageOf(parent), n = w.out.length;
+  // revising goes to the check still to do: the rubric, once the citations are right
+  const tab = s.tab === "check" && c && !c.err && st.rub && !st.rubRun && !CITE_STEP(t) ? "rubric" : s.tab;
+  const words = st.g ? st.sub.draft : `${STAGE.fmt(st.words)} words`;
   const label = tab === "sources" ? (want ? `${Math.min(w.src.length, 99)} of ${want} sources` : `${w.src.length} source${w.src.length === 1 ? "" : "s"}`)
-    : tab === "quotes" ? `${w.q.length} quote${w.q.length === 1 ? "" : "s"}` : tab === "outline" ? (w.out.length ? "Outline" : "Start the outline") : c ? (c.err ? `${c.err} to fix` : "Citations checked") : "Check citations";
-  return {parent, tab, label, done: tab === "sources" ? want > 0 && w.src.length >= want : tab === "check" ? !!c && !c.err : false};
+    : tab === "quotes" ? `${w.q.length} quote${w.q.length === 1 ? "" : "s"}` : tab === "outline" ? (n ? "Outline" : "Start the outline") : tab === "doc" ? (st.words ? words : "Start the draft") : tab === "rubric" ? "Rubric Check next" : c ? (c.err ? `${c.err} to fix` : "Citations checked") : "Check citations";
+  // for its row in Do This Next: the paper's stage this step is about, where that stands, and the way in
+  const go = tab === "sources" || tab === "quotes" ? ["Research", label, w.src.length ? "Continue Research" : "Start Research"] : tab === "outline" ? ["Outline", n ? plural(n, "section") : "not started", n ? "Open Outline" : "Start the Outline"]
+    : tab === "doc" ? ["Draft", st.words ? words : "not started", st.words ? "Open Draft" : "Start the Draft"] : ["Check", tab === "check" && !w.draft ? "no draft yet" : label, tab === "rubric" ? "Check Against Rubric" : "Check Citations"];
+  return {parent, tab, label, go, done: tab === "sources" ? want > 0 && w.src.length >= want : tab === "check" ? !!c && !c.err && CITE_STEP(t) : false};
+}
+/* The draft step of a broken-down paper, once the draft is as long as the paper should be (or was checked, when nothing says how long):
+   Writing Studio asks whether it's done. Never ticked by itself, as only the student knows; Not Yet stops the question for that step. */
+const STEP_NO = "studyboard:wsStepNo";
+function draftStep(t){
+  if (t.status === "done") return null;
+  const no = ls.get(STEP_NO, {}) || {}, x = allTasks().filter(k => k.breakdownOf === t.id && k.status !== "done" && !no[k.id]).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).find(k => (stepOf(k, t, wsOf(t)) || {}).tab === "doc");
+  return x && stageOf(t).met.draft ? x : null;
+}
+function draftStepHtml(t){
+  const x = draftStep(t); if (!x) return ""; const s = stageOf(t);
+  return `<div class="ws-offer ws-stepdone" role="note"><span>${s.g ? `Your draft is ${esc(STAGE.fmt(s.words))} words. ` : ""}Is <b>${esc(cut(x.title, 60))}</b> done?</span><span class="ws-row"><button type="button" class="btn small primary" data-ws-stepdone="${esc(x.id)}">Mark Step Done</button><button type="button" class="link-btn" data-ws-stepno="${esc(x.id)}">Not Yet</button></span></div>`;
 }
 /* Stages: where the paper is (STAGE.of), from the paper itself and its checks. The length to reach comes from the assignment's
    instructions, or from the student, asked once (w.wt; -1 when they said they don't know). */
@@ -1562,11 +1622,12 @@ function rubricOf(t, d){
   const R = window.SBRUBRIC; if (!R || !R.found) return {rub: false, run: null};
   try { const run = R.lastRun(t); return {rub: !!(R.found(t) || run), run: run && d && run.h === R.RBC.hash(String(d.t).trim()) ? run : null, last: run}; } catch (e) { return {rub: false, run: null}; }
 }
+const readsOf = t => { const r = reqText(t); return STAGE.reads(t.title, r, CITE.rules(r).min || 0); };
 function stageOf(t){
-  const w = wsOf(t), d = w.draft, words = d ? wordsIn(d.t) : 0, g = goalOf(t, w), rb = rubricOf(t, d);
+  const w = wsOf(t), d = w.draft, words = bodyWords(d), g = goalOf(t, w), rb = rubricOf(t, d);
   const placed = w.q.filter(q => q.sec && w.out.some(s => s.id === q.sec)).length, filled = w.out.filter(s => String(s.n || "").trim() || w.q.some(q => q.sec === s.id)).length;
   const chk = d && w.chk && w.chk.h === d.h ? {err: w.chk.err, warn: w.chk.warn} : null;
-  const s = STAGE.of({done: t.status === "done", src: w.src.length, min: CITE.rules(reqText(t)).min || 0, q: w.q.length, secs: w.out.length, filled, placed, words, goal: g, chk, rub: rb.rub, rubRun: !!rb.run});
+  const s = STAGE.of({done: t.status === "done", src: w.src.length, min: CITE.rules(reqText(t)).min || 0, noSrc: !readsOf(t).sources, q: w.q.length, secs: w.out.length, filled, placed, words, goal: g, chk, rub: rb.rub, rubRun: !!rb.run});
   return Object.assign(s, {w, g, words, chk, rub: rb.rub, rubRun: rb.run, rubLast: rb.last || null});
 }
 // the tab each stage opens on
@@ -1610,12 +1671,14 @@ function readyHtml(t, w){
       : a.added.length ? row(false, `${a.added.length === 1 ? "1 source isn't" : a.added.length + " sources aren't"} in your ${esc(head)}`, "", `<button type="button" class="btn small" data-ws-refadd ${W.busy ? "disabled" : ""}>Add ${a.added.length} Missing</button>`) : row(true, `Your ${esc(head)} has every source`, ""));
   } else if (d) rows.push(row(null, `Your ${esc(head)}`, "No sources on this paper in Writing Studio.", go("sources", "Add Sources")));
   // word count in range
-  if (d) rows.push(!s.g ? row(null, `${STAGE.fmt(s.words)} words`, "The instructions don't say how long it should be.") : STAGE.inRange(s.words, s.g) ? row(true, `${STAGE.fmt(s.words)} words`, `In range: ${esc(STAGE.goalTxt(s.g))} words.`)
-    : row(false, `${STAGE.fmt(s.words)} words`, (n => s.g.lo && s.words < s.g.lo ? `${STAGE.fmt(n(s.g.lo) - s.words)} short of ${STAGE.fmt(n(s.g.lo))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.` : `${STAGE.fmt(s.words - n(s.g.hi))} over ${STAGE.fmt(n(s.g.hi))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.`)(x => s.g.how === "about" ? s.g.aim : x), go("doc", "Open Draft")));
+  const noRef = d && s.words < wordsIn(d.t) ? ` Your ${esc(head)} ${/s$/.test(head) ? "aren't" : "isn't"} counted.` : "";
+  if (d) rows.push(!s.g ? row(null, `${STAGE.fmt(s.words)} words`, `The instructions don't say how long it should be.${noRef}`) : STAGE.inRange(s.words, s.g) ? row(true, `${STAGE.fmt(s.words)} words`, `In range: ${esc(STAGE.goalTxt(s.g))} words.${noRef}`)
+    : row(false, `${STAGE.fmt(s.words)} words`, (n => s.g.lo && s.words < s.g.lo ? `${STAGE.fmt(n(s.g.lo) - s.words)} short of ${STAGE.fmt(n(s.g.lo))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.` : `${STAGE.fmt(s.words - n(s.g.hi))} over ${STAGE.fmt(n(s.g.hi))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.`)(x => s.g.how === "about" ? s.g.aim : x) + noRef, go("doc", "Open Draft")));
   // the rubric's likely score
   const R = window.SBRUBRIC;
+  const weak = s.rubRun ? s.rubRun.rows.filter(r => r.s === "Weak" || r.s === "Missing").length : 0;
   const need = R && R.needOf ? R.needOf(t.id) : null, sc = s.rubRun && s.rubRun.sc, short = !!(need && sc && need.need > (sc.exact ? sc.pct.mid : sc.pct.hi));
-  if (R && s.rub) rows.push(sc ? row(!short, `Likely ${esc(R.likelyTxt(sc))}`, `${need ? `You need ${esc(String(need.need))}${need.goalLabel ? ` for your ${esc(need.goalLabel)}` : ""}. ` : ""}From Rubric Check of this draft. An estimate, not a grade.`, short ? go("rubric", "See What to Fix") : "") : s.rubLast ? row(false, "Your draft changed since Rubric Check", s.rubLast.sc ? `It was likely ${esc(R.likelyTxt(s.rubLast.sc))}.` : "", go("rubric", "Check Again")) : row(false, "Not checked against the rubric yet", "", go("rubric", "Check Against Rubric")));
+  if (R && s.rub) rows.push(sc ? row(!short && !weak, `Likely ${esc(R.likelyTxt(sc))}`, `${weak ? `${weak === 1 ? "1 criterion" : weak + " criteria"} still weak or missing. ` : ""}${need ? `You need ${esc(String(need.need))}${need.goalLabel ? ` for your ${esc(need.goalLabel)}` : ""}. ` : ""}From Rubric Check of this draft. An estimate, not a grade.`, short || weak ? go("rubric", "See What to Fix") : "") : s.rubLast ? row(false, "Your draft changed since Rubric Check", s.rubLast.sc ? `It was likely ${esc(R.likelyTxt(s.rubLast.sc))}.` : "", `<button type="button" class="btn small" data-ws-rbagain>Check Again</button>`) : row(false, "Not checked against the rubric yet", "", go("rubric", "Check Against Rubric")));
   else if (R && d) rows.push(row(null, "No rubric found for this task", "", go("rubric", "Add a Rubric")));
   const todo = rows.filter(x => /ws-rdy todo/.test(x)).length;
   return `<h3 class="fsec ws-rdy-h">Ready to Submit</h3><p class="mini" style="margin:0">${t.status === "done" ? "This paper is marked done." : todo ? `${plural(todo, "thing")} to look at before you hand it in.` : "Everything here looks ready. Hand it in, then mark it done."}</p><ul class="ws-ready">${rows.join("")}</ul>`;
@@ -1623,6 +1686,8 @@ function readyHtml(t, w){
 /* The stage as one line, for a task's sheet and its row in Today's Plan: [line, its tab, the button's label] */
 function stageLine(t){
   if (!t || inPreview() || !window.SBPRO || !eligible(t) || (t.status === "done" && !hasData(t))) return null;
+  // work that isn't writing (a Python project, a safety sheet) has no stage, unless the student has used Writing Studio on it
+  if (!hasData(t) && !wsOf(t).out.length && !readsOf(t).writing) return null;
   const s = stageOf(t);
   return {line: s.line, key: s.key, tab: stageTab(s), go: stepGo(s), n: s.key === "done" ? 5 : STAGE.KEYS.indexOf(s.key) + 1};
 }
@@ -1649,9 +1714,12 @@ function taskBtn(t){
   return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>`;
 }
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
+const stageChip = (id, to, k, v, go) => `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(id)}" data-ws-to="${to}" aria-label="${esc(`${k ? k + ": " : ""}${v}. ${go}`)} in Writing Studio">${ICON}<span>${k ? `<span class="ws-chip-k">${esc(k)}: </span><span class="ws-chip-v">${esc(v)}</span>` : esc(v)}</span><b class="ws-chip-go">${esc(go)}</b></button>`;
 function chip(t, o){
+  // a step of a broken-down paper: where the paper stands on that step
+  if (o && o.stage && t && t.breakdownOf && t.status !== "done" && !inPreview() && window.SBPRO) { const m = milestoneOf(t); return m ? stageChip(m.parent.id, m.tab, m.go[0], m.go[1], m.go[2]) : ""; }
   // in Do This Next (the time Today's Plan gives a paper): the paper's stage, and a way into Writing Studio on it
-  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); if (L && L.go) return `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}" aria-label="${esc(L.line)}. ${esc(L.go)} in Writing Studio">${ICON}<span>${(m => m ? `<span class="ws-chip-k">${esc(m[1])}: </span><span class="ws-chip-v">${esc(m[2])}</span>` : esc(L.line))(/^([^:]{1,24}): (.+)$/.exec(L.line))}</span><b class="ws-chip-go">${esc(L.go)}</b></button>`; }
+  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); const m = L && /^([^:]{1,24}): (.+)$/.exec(L.line); if (L && L.go) return stageChip(t.id, L.tab, m ? m[1] : "", m ? m[2] : L.line, L.go); }
   if (!t || inPreview() || !window.SBPRO || t.status === "done" || !hasData(t) || !eligible(t)) return "";
   const w = wsOf(t), c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null;
   const tip = [`${w.src.length} source${w.src.length === 1 ? "" : "s"}`, `${w.q.length} quote${w.q.length === 1 ? "" : "s"}`, c ? (c.err ? `${c.err} to fix` : "citations checked") : ""].filter(Boolean).join(" · ");
@@ -1740,6 +1808,7 @@ function fromReader(tid){
   setTimeout(() => { if (dlg.open && !dlg.querySelector(".pdr-sheet")) return; open(id, "quotes"); if (was && was.n) W.okMsg = `${was.n} quote${was.n === 1 ? "" : "s"} added from ${state.files[was.fid] ? state.files[was.fid].name : "the PDF"}.`; if (shown()) draw(); }, 0);
 }
 dlg.addEventListener("close", () => {
+  boxSave();
   if (!RD || !RD.shown || dlg.open || !dlg.querySelector(".pdr-sheet")) return;
   fromReader(RD.tid);
 });
@@ -1766,7 +1835,8 @@ function open(id, tab){
   W.ro = ro ? id : "";
   if (ro && (tab === "rubric" || tab === "check")) tab = "";
   RD = null;
-  if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: "", want: null, qedit: ""});
+  if (W.tid !== id) boxSave();
+  if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", box: null, res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: "", want: null, qedit: ""});
   Object.assign(W, {view: "", edit: null, err: "", busy: "", hlPick: null, imp: null, find: null, pick: null});
   // it opens on the tab for the stage the paper is at (Research on Sources, Outline, Draft on My Doc, Check, Submit)
   W.tab = tab && (TABS.includes(tab) || tab === "submit") ? tab : stageTab(stageOf(t));
@@ -1854,6 +1924,14 @@ function library(exceptTid){
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const cut = (s, n) => (s = String(s || "")).length > n ? s.slice(0, n - 1) + "…" : s;
 const wordsIn = s => (String(s || "").match(/\S+/g) || []).length;
+// A draft's length as a required length counts it: without its reference list (kept by the draft's hash, as every paper's line asks for it)
+const BODYN = new Map();
+function bodyWords(d){
+  if (!d || !d.t) return 0; let n = BODYN.get(d.h); if (n != null) return n;
+  n = wordsIn(CITE.bodyOf(d.t)); if (BODYN.size > 80) BODYN.clear(); BODYN.set(d.h, n); return n;
+}
+// "1,180 words, not counting References"
+const lenTxt = (d, st) => { const n = bodyWords(d); return `${n.toLocaleString()} word${n === 1 ? "" : "s"}${n < wordsIn(d.t) ? `, not counting ${CITE.headingOf(st, styleFmt(st))}` : ""}`; };
 const ago = ms => { const d = Math.floor((Date.now() - ms) / 864e5); return !ms ? "" : d <= 0 ? "today" : d === 1 ? "yesterday" : d < 14 ? `${d} days ago` : "on " + new Date(ms).toLocaleDateString(undefined, {month: "short", day: "numeric"}); };
 const normText = s => String(s || "").toLowerCase().replace(/[‘’“”"']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // in the order a paper is written (the same order as the stages above them): Research (Sources, Quotes), Outline, Draft (My Doc), Check (Citations, Rubric)
@@ -1864,6 +1942,9 @@ function tabsHtml(w, t){
   const tb = (k, l, n) => { const z = st[STAGE_OF_TAB[k]] || ""; return `<button type="button" role="tab" class="ws-tab${z ? " is-" + z : ""}" data-ws-tab="${k}" aria-selected="${W.tab === k}" ${W.tab === k ? "" : 'tabindex="-1"'}>${z === "done" ? `<span class="ws-tk">${DONE_IC}</span>` : ""}${l}${z === "done" ? '<span class="sr">, done</span>' : ""}${n != null ? ` <span class="ws-n">${n}</span>` : ""}</button>`; };
   return `<div class="ws-tabs" role="tablist" aria-label="Writing Studio">${tb("sources", "Sources", w.src.length)}${tb("quotes", "Quotes", w.q.length)}${tb("outline", "Outline")}${tb("doc", "My Doc")}${tb("check", "Citations")}${window.SBRUBRIC ? tb("rubric", "Rubric") : ""}${tb("submit", "Submit")}</div>`;
 }
+// on a phone the tabs need the whole row: the style sits on the two tabs it's about, Sources and Citations
+const NARROW = matchMedia("(max-width:560px)");
+NARROW.addEventListener("change", () => { if (shown() && !W.hub) draw(); });
 function styleSel(st){
   const ext = extStyles(), ids = BUILT.map(b => b[0]).concat(Object.keys(ext).filter(k => !BUILT_FMT[k]));
   if (!ids.includes(st)) ids.push(st);
@@ -2045,10 +2126,13 @@ function outlineHtml(t, w){
   const qHtml = q => `<li class="ws-oq" draggable="true" data-ws-dq="${esc(q.id)}"><span class="ws-grip" aria-hidden="true">⋮⋮</span><span class="ws-oqt">“${esc(q.t.length > 220 ? q.t.slice(0, 220) + "…" : q.t)}” <span class="mini">${q.sid ? citeHtml(citeOf(t, w, q.sid, q.p)) : ""}</span>${q.n ? `<span class="ws-qn">${esc(q.n)}</span>` : ""}</span>
     <select data-ws-mv="${esc(q.id)}" aria-label="Move this quote to a section"><option value="">Not placed</option>${w.out.map(s2 => `<option value="${esc(s2.id)}" ${q.sec === s2.id ? "selected" : ""}>${esc(s2.t)}</option>`).join("")}</select></li>`;
   const loose = w.q.filter(q => !q.sec || !w.out.some(s => s.id === q.sec)), empty = w.out.filter(s => !w.q.some(q => q.sec === s.id));
-  if (!w.out.length) return `<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
+  // what it's graded on, to plan the sections by: one line, the most points first; a tap opens every criterion
+  const cr = window.SBRUBRIC && SBRUBRIC.critsOf ? SBRUBRIC.critsOf(t) : [];
+  const graded = cr.length >= 2 ? `<details class="ws-graded"><summary><span>Graded on: ${esc(SBRUBRIC.RBC.gradedOn(cr))}</span></summary><ul>${cr.map(c => `<li>${esc(SBRUBRIC.RBC.nameOf(c))}${Number(c.pts) > 0 ? ` <span class="mini">${esc(String(c.pts))} points</span>` : ""}</li>`).join("")}</ul></details>` : "";
+  if (!w.out.length) return `${graded}<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
       <div class="ws-row" style="justify-content:center"><button type="button" class="btn small primary" data-ws-seed="basic">Introduction, Body, Conclusion</button>${steps.length ? `<button type="button" class="btn small" data-ws-seed="steps">Use the ${steps.length} Milestones</button>` : ""}<button type="button" class="btn small" data-ws-secadd>Add a Section</button></div></div>`;
   const gaps = [loose.length ? `${plural(loose.length, "quote")} never placed` : "", w.q.length && empty.length ? `${plural(empty.length, "section")} with no quotes` : ""].filter(Boolean);
-  return `<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
+  return `${graded}<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
     ${gaps.length ? `<p class="mini ws-gaps" role="status">${esc(gaps.join(" · "))}</p>` : w.q.length ? `<p class="mini ws-ok" role="status">Every quote is placed, and every section has one ✓</p>` : ""}
     <div class="ws-drop ws-loose" data-ws-drop=""><div class="ws-sech"><b>Not placed yet</b><span class="mini">${loose.length}</span></div>${loose.length ? `<ul class="ws-oqs">${loose.map(qHtml).join("")}</ul>` : `<p class="mini" style="margin:0">Every quote has a place.</p>`}</div>
     <ol class="ws-secs">${w.out.map((s, i) => { const qs = w.q.filter(q => q.sec === s.id); return `<li class="ws-drop ws-sec${qs.length ? "" : " is-empty"}" data-ws-drop="${esc(s.id)}">
@@ -2098,8 +2182,10 @@ function foundHtml(t, w){
 // a click puts a citation there, a selection keeps a quote
 function docTabHtml(t, w){
   const d = w.draft;
-  if (!d || W.redo) return pickHtml(t, w, `<p style="margin:0">Your paper. Paste it, upload it, choose it from Studyboard, or link the Google Doc or Word file you're writing. Then click where a citation goes, or select a passage to keep it as a quote.</p>`);
+  if (boxOn() && W.box.edit) return pickHtml(t, w, "");
+  if (!d || W.redo || boxOn()) return pickHtml(t, w, `<p style="margin:0">Your paper. Paste it, upload it, choose it from Studyboard, or link the Google Doc or Word file you're writing. Then click where a citation goes, or select a passage to keep it as a quote.</p>`);
   return `${ldLinkedHtml(t, w)}
+    ${draftStepHtml(t)}
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "fix" ? `<p class="mini" role="status">Adding it to your paper…</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
     ${readerHtml(t, w)}`;
 }
@@ -2130,6 +2216,8 @@ function layHtml(text, L){
     return `<p data-o="${at}"${P.kind ? ` data-k="${esc(P.kind)}"` : ""} style="${esc(ps)}">${html}</p>`;
   }).join("");
 }
+// a draft typed or pasted here lives only here, so it can be edited here (one from a note, a file or a linked document is edited there)
+const boxable = w => !!w.draft && !w.draft.nid && !w.draft.fid && !w.draft.ld && !w.ld && (!w.draft.from || w.draft.from === "Pasted");
 function readerHtml(t, w){
   const d = w.draft;
   // what the linked doc looks like, from when it was last read (on this device)
@@ -2139,7 +2227,7 @@ function readerHtml(t, w){
   const paras = laid || d.t.split("\n").map(line => { const at = o; o += line.length + 1; return `<p data-o="${at}"${line ? "" : ' class="ws-rd-gap"'}>${esc(line)}</p>`; }).join("");
   const note = styleFmt(styleOf(t, w)) === "note";
   return `<div class="ws-rdbar"><span class="mini ws-rdhint">${note ? "Select a passage to keep it as a quote. (This style cites in footnotes: add those in your document.)" : "Click where a citation goes, or select a passage to keep it as a quote."}</span>
-      <span class="ws-rdmeta"><span class="mini ws-rdname">${esc(d.from && d.from !== "Pasted" ? d.from : "Pasted")} · about ${wordsIn(d.t).toLocaleString()} words</span><button type="button" class="ws-act" data-ws-redo>Replace</button><button type="button" class="ws-act ws-rm" data-ws-drm aria-label="Remove your paper from Writing Studio" title="Remove">${TRASH}</button></span></div>
+      <span class="ws-rdmeta"><span class="mini ws-rdname">${esc(d.from && d.from !== "Pasted" ? d.from : "Pasted")} · about ${esc(lenTxt(d, styleOf(t, w)))}</span>${boxable(w) ? '<button type="button" class="ws-act" data-ws-dedit>Edit</button>' : ""}<button type="button" class="ws-act" data-ws-redo>Replace</button><button type="button" class="ws-act ws-rm" data-ws-drm aria-label="Remove your paper from Writing Studio" title="Remove">${TRASH}</button></span></div>
     <div class="ws-rdwrap"><div class="ws-rd${laid ? " is-doc" : ""}" data-ws-rd aria-label="Your paper: click to cite, select to quote"${laid ? ` style="${esc(`font-family:${fontCss(L.lay.base.font)};font-size:${Math.round(L.lay.base.size * 4 / 3 * 10) / 10}px`)}"` : ""}>${paras}</div></div>`;
 }
 // The citations a click can put in: each source's own (in brackets) and the form for the middle of a sentence
@@ -2215,28 +2303,30 @@ function checkHtml(t, w){
   const req = CITE.rules(reqText(t)), st = styleOf(t, w), d = w.draft;
   let h = `<p style="margin:0">Checks your citations against your sources before you hand it in. Fix corrects anything with one right answer.</p>
     ${req.style || req.min ? `<p class="mini ws-note">From the assignment: ${esc([req.style ? styleName(req.style) : "", req.min ? `at least ${req.min}${req.scholarly ? " scholarly" : ""} sources` : ""].filter(Boolean).join(", "))}.</p>` : ""}`;
-  if (!d || W.redo) return pickHtml(t, w, h);
+  if (!d || W.redo || (boxOn() && !W.box.edit)) return pickHtml(t, w, h);
   return checkResHtml(t, w, h);
 }
 function pickHtml(t, w, h){
   const st = styleOf(t, w), d = w.draft;
   {
-    const off = !d && !W.offerOff ? draftOffer(t, w) : null, words = wordsIn(W.paste);
+    const off = !d && !W.offerOff && !boxOn() ? draftOffer(t, w) : null, clash = boxOn() && W.box.clash, edit = boxOn() && W.box.edit;
     h += `${off ? `<div class="ws-offer" role="note"><span>Use <b>${esc(off.name)}</b>? It's attached to this assignment.</span><span class="ws-row"><button type="button" class="btn small primary" data-ws-dsel="f:${esc(off.id)}">Use It</button><button type="button" class="link-btn" data-ws-offno>Not Now</button></span></div>` : ""}
-      <label class="f"><span class="lh">Your Draft <span class="hint" data-ws-wc>${words ? `about ${words} words` : ""}</span></span><textarea data-ws-draft rows="7" data-noenter placeholder="Paste your draft, with its ${esc(CITE.headingOf(st, styleFmt(st)))} list">${esc(W.paste)}</textarea></label>
-      <div class="ws-row"><span class="mini ws-grow">It's kept with this paper. A Word file is fixed in place.</span><label class="btn small ws-pick" title="A PDF or text file is read; a Word file (.docx) is fixed in place, and you can download it again">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-ws-dfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label><button type="button" class="btn small" data-ws-dpick>Choose From Studyboard</button></div>
+      <label class="f"><span class="lh">Your Draft <span class="hint" data-ws-wc>${esc(boxNoteTxt())}</span></span><textarea data-ws-draft rows="${edit ? 18 : 7}" data-noenter placeholder="Paste your draft, with its ${esc(CITE.headingOf(st, styleFmt(st)))} list">${esc(W.paste)}</textarea></label>
+      ${clash ? `<div class="ws-offer" role="alert"><span>This paper has a newer draft, from your linked document or another device. What's in the box isn't saved.</span><span class="ws-row"><button type="button" class="btn small" data-ws-boxmine>Keep This One</button><button type="button" class="btn small" data-ws-boxnew>Open the Newer One</button></span></div>` : ""}
+      ${edit ? `<p class="mini" style="margin:0">Saved as you write. Tap Done to add citations by clicking in it.</p>${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}` : `<div class="ws-row"><span class="mini ws-grow">It's kept with this paper. A Word file is fixed in place.</span><label class="btn small ws-pick" title="A PDF or text file is read; a Word file (.docx) is fixed in place, and you can download it again">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-ws-dfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label><button type="button" class="btn small" data-ws-dpick>Choose From Studyboard</button></div>
       ${ldPickRow(w)}
-      ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "read" ? `<p class="mini" role="status">Reading your draft…</p>` : ""}`;
+      ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "read" ? `<p class="mini" role="status">Reading your draft…</p>` : ""}${d && boxOn() && !clash && !W.box.dirty ? draftStepHtml(t) : ""}`}`;
     return h;
   }
 }
 function checkResHtml(t, w, h){
   const d = w.draft, c = w.chk, stale = !c || c.h !== d.h, r = usage(t, w).res;
-  h += `<div class="ws-draft"><div class="ws-draft-t"><b>Your Draft</b><span class="mini">${esc(d.from && d.from !== "Pasted" ? "From " + d.from : "Pasted")} · about ${wordsIn(d.t).toLocaleString()} words · saved ${esc(ago(d.at))}</span>
+  h += `<div class="ws-draft"><div class="ws-draft-t"><b>Your Draft</b><span class="mini">${esc(d.from && d.from !== "Pasted" ? "From " + d.from : "Pasted")} · about ${esc(lenTxt(d, styleOf(t, w)))} · saved ${esc(ago(d.at))}</span>
       <span class="mini${stale ? " ws-no" : ""}">${!c ? "Not checked yet" : stale ? `Changed since the last check (${esc(ago(c.at))})` : `Checked ${esc(ago(c.at))}: ${c.err} to fix · ${c.warn} to look at`}</span></div>
     <div class="ws-acts"><button type="button" class="ws-act" data-ws-dview aria-expanded="${W.show === "all"}">${W.show === "all" ? "Hide Draft" : "View Draft"}</button><button type="button" class="ws-act" data-ws-redo>Replace</button>${d.fx && !d.nid && !d.ld ? `<button type="button" class="ws-act" data-ws-dcopy>Copy Fixed Draft</button>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-drm aria-label="Remove your draft from Writing Studio" title="Remove">${TRASH}</button></div>
     ${W.show === "all" ? draftView(d.t, null) : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
+    ${draftStepHtml(t)}
     ${W.diff ? `<p class="ws-diff" role="status">${W.diff.fixed || W.diff.fresh ? `Since your last check: <b>${W.diff.fixed} fixed</b>, ${W.diff.fresh} new.` : "Nothing changed since your last check."}</p>` : ""}
     ${refsRowHtml(t, w)}
     ${foundHtml(t, w)}
@@ -2364,7 +2454,7 @@ function footHtml(t, w){
   if (W.tab === "outline") return back + (w.out.length || w.q.length ? `<button type="button" class="btn primary" data-ws-export>Export…</button>` : "");
   if (W.tab === "rubric") return W.rbFoot || back;
   if (W.tab === "submit") return back + (t.status === "done" ? `<button type="button" class="btn primary" data-act="close">Done</button>` : `<button type="button" class="btn primary" data-ws-markdone>Mark Done</button>`);
-  if (W.tab === "check" || W.tab === "doc") return back + (w.draft && W.redo ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && !W.redo ? "Check Again" : "Check My Citations"}</button>`;
+  if (W.tab === "check" || W.tab === "doc") return back + (w.draft && (W.redo || (boxOn() && W.box.was)) ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + (W.tab === "doc" && boxOn() && W.box.edit ? `<button type="button" class="btn primary" data-ws-boxdone>Done</button>` : "") + (W.tab === "doc" && boxOn() && W.box.edit ? "" : `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && w.chk && !W.redo && !boxOn() ? "Check Again" : "Check My Citations"}</button>`);
   return back + `<button type="button" class="btn primary" data-act="close">Done</button>`;
 }
 // A section's notes are saved while they're typed, and at once when the page goes away or this sheet is drawn again
@@ -2374,20 +2464,49 @@ function secnSave(el){
   const tk = state.tasks[el.__tid]; if (!tk) return;
   const w = wsOf(tk); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, SECN_MAX)}) : s); save(tk, w, null);
 }
-const secnFlush = () => { if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
+/* The draft box (My Doc, before there's a draft, or after Replace or Edit) is kept as it's written: a moment after the last key, and at once when
+   the student moves on. W.box: {tid, base (the version it was written over), was (what Replace and Edit started from, for Cancel), edit, dirty,
+   clash (a newer draft came in, so this one waits for the student to choose)}. The words stay in the box until they're checked (after Edit,
+   until Done or another tab). */
+const MIN_DRAFT = 30;
+const boxOn = () => !!(W.box && W.box.tid === W.tid && !W.hub);
+// a new version shorter than a paragraph doesn't take the place of the draft it started from
+const boxShort = B => !!B.was && wordsIn(W.paste) < MIN_DRAFT && wordsIn(B.was.draft.t) >= MIN_DRAFT;
+function boxSave(){
+  const B = W.box; if (!B) return; clearTimeout(B.late);
+  if (!B.dirty || B.clash || B.tid !== W.tid || boxShort(B)) return;
+  const k = keepDraft(B.tid, W.paste, B.base);
+  if (k == null) { if (state.tasks[B.tid] && draftKey(wsOf(state.tasks[B.tid]).draft) !== B.base) { B.clash = true; if (shown()) draw(); } return; }
+  B.base = k; B.dirty = false; W.redo = false; boxNote();
+}
+// "about 412 words · saved", by the box
+const boxNoteTxt = () => { const n = wordsIn(W.paste), B = boxOn() ? W.box : null, t = state.tasks[W.tid]; return !n || !t ? "" : `about ${lenTxt({t: W.paste, h: CITE.hash(W.paste)}, styleOf(t, wsOf(t)))}${!B || B.clash ? "" : !B.dirty ? " · saved" : boxShort(B) ? ` · your last version stays until this one has ${MIN_DRAFT} words` : ""}`; };
+// closes the box (Cancel, or a newer draft opened instead); its words come back with Undo
+function boxDrop(msg){
+  const tid = W.tid, B = boxOn() ? W.box : null, text = W.paste, had = B && (B.edit ? B.was && text !== B.was.draft.t : text.trim());
+  if (B) clearTimeout(B.late);
+  Object.assign(W, {redo: false, box: null, paste: "", err: ""});
+  if (had) toast(msg, null, {label: "Undo", fn: () => { if (W.tid !== tid || !state.tasks[tid]) return; W.paste = text; W.box = B.clash ? B : Object.assign({}, B, {base: draftKey(wsOf(state.tasks[tid]).draft), dirty: true}); W.tab = "doc"; W.view = ""; if (shown()) draw(true); else boxSave(); }});
+}
+// Edit is over once its words are kept
+const boxEnd = () => { boxSave(); if (boxOn() && W.box.edit && !W.box.dirty) { W.box = null; W.paste = ""; } return !boxOn(); };
+function boxNote(){ const h = W.el && W.el.querySelector("[data-ws-wc]"); if (h) h.textContent = boxNoteTxt(); }
+const secnFlush = () => { boxSave(); if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
 addEventListener("pagehide", secnFlush);
 document.addEventListener("visibilitychange", () => { if (document.hidden) secnFlush(); });
 function draw(fresh){
   secnFlush();
-  const a = document.activeElement, id = a && a.dataset && a.dataset.wsSecn && W.el && W.el.contains(a) ? a.dataset.wsSecn : "", at = id ? [a.selectionStart, a.selectionEnd] : null;
+  const a = document.activeElement, id = a && a.dataset && W.el && W.el.contains(a) ? (a.dataset.wsSecn ? `[data-ws-secn="${CSS.escape(a.dataset.wsSecn)}"]` : a.dataset.wsDraft != null ? "[data-ws-draft]" : "") : "", at = id ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
   draw0(fresh);
-  const b = id && W.el && W.el.querySelector(`[data-ws-secn="${CSS.escape(id)}"]`);
-  if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); } catch (e) {}
+  const b = id && W.el && W.el.querySelector(id);
+  if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); b.scrollTop = at[2]; } catch (e) {}
 }
 function draw0(fresh){
   if (W.hub) { drawHub(fresh); return; }
   const t = state.tasks[W.tid]; if (!t) { if (shown()) dlg.close(); return; }
   const w = wsOf(t), st = styleOf(t, w);
+  // the draft changed since the box was kept (a fix, a newer one from another device): the box makes way for it
+  if (boxOn() && !W.box.dirty && draftKey(w.draft) !== W.box.base) { W.box = null; W.paste = ""; }
   const VIEW = {zotero: ["Zotero", () => zotHtml(t, w)], import: ["Import Sources", impHtml], library: ["My Library", () => libHtml(t, w)], styles: ["More Styles", findHtml],
     drafts: ["Choose Your Draft", () => draftsHtml(t)], attach: ["Attach a PDF", () => pdfPickHtml(t, w, "attach")], hlpdf: ["Open a PDF to Highlight", () => pdfPickHtml(t, w, "hlpdf")], ldword: ["Choose a Word File", ldWordHtml]}[W.view];
   if (!(TABS.includes(W.tab) || W.tab === "submit") || (W.tab === "rubric" && !window.SBRUBRIC)) W.tab = "doc";
@@ -2396,7 +2515,7 @@ function draw0(fresh){
   W.rbFoot = RB ? RB.foot : "";
   const body = VIEW ? VIEW[1]() : W.tab === "quotes" ? quotesHtml(t, w) : W.tab === "outline" ? outlineHtml(t, w) : W.tab === "check" ? checkHtml(t, w) : W.tab === "doc" ? docTabHtml(t, w) : W.tab === "rubric" ? (RB ? RB.body : "") : W.tab === "submit" ? readyHtml(t, w) : W.edit ? editHtml(t, w) : sourcesHtml(t, w);
   const inner = `${(VIEW ? x => x : betaHead)(bandHead(VIEW ? VIEW[0] : "Writing Studio", ICON.replace('width="16" height="16"', ""), t.courseId ? colorOf(t.courseId) : "#2F6FE4", "", esc(t.title)))}
-    ${VIEW ? "" : `<div class="ws-bar${W.tab === "rubric" || W.tab === "submit" ? " no-style" : ""}">${tabsHtml(w, t)}${W.tab === "rubric" || W.tab === "submit" ? "" : styleSel(st)}</div>${stagesHtml(t, w, W.tab !== "rubric")}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
+    ${VIEW ? "" : `<div class="ws-bar${W.tab === "rubric" || W.tab === "submit" ? " no-style" : ""}">${tabsHtml(w, t)}${W.tab === "rubric" || W.tab === "submit" || NARROW.matches ? "" : styleSel(st)}</div>${stagesHtml(t, w, W.tab !== "rubric")}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${NARROW.matches && !VIEW && !W.edit && (W.tab === "sources" || W.tab === "check") ? styleSel(st) : ""}${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
   const y = !fresh && shown() ? (W.el.querySelector(".ws-body") || {}).scrollTop || 0 : 0;
   // the tab strip scrolls sideways on phones: it keeps its place when drawn again, and the chosen tab is kept in view
   const tx = shown() ? (W.el.querySelector(".ws-tabs") || {}).scrollLeft || 0 : 0;
@@ -2414,6 +2533,8 @@ function draw0(fresh){
   else { openSheet(`<div class="sheet ws-sheet">${inner}</div>`); W.el = dlg.querySelector(".ws-sheet"); }
   const b = W.el.querySelector(".ws-body"); if (b && y) b.scrollTop = y;
   { const tabs = W.el.querySelector(".ws-tabs"), on = tabs && tabs.querySelector('[aria-selected="true"]');
+    // (every tab in view: no fade at the edge)
+    if (tabs) tabs.classList.toggle("is-all", tabs.scrollWidth <= tabs.clientWidth + 1);
     if (tabs) { tabs.scrollLeft = tx; if (on) { const r = on.getBoundingClientRect(), R0 = tabs.getBoundingClientRect(); if (r.right > R0.right - 4) tabs.scrollLeft += r.right - R0.right + 12; else if (r.left < R0.left + 4) tabs.scrollLeft -= R0.left - r.left + 12; } } }
   wire(t);
   if (RB) SBRUBRIC.tabWire(W.el, t); else if (window.SBRUBRIC && SBRUBRIC.tabOff) SBRUBRIC.tabOff();
@@ -2588,7 +2709,7 @@ function useDraft(tid, text, o){
   const t = state.tasks[tid]; if (!t) return;
   const w = wsOf(t); w.draft = makeDraft(text, o); w.style = w.style || styleOf(t, w);
   save(t, w, null);
-  Object.assign(W, {paste: "", redo: false, busy: "", err: "", show: null, view: "", tab: "check"});
+  Object.assign(W, {paste: "", box: null, redo: false, busy: "", err: "", show: null, view: "", tab: "check"});
   doCheck(state.tasks[tid], {first: true});
 }
 // a draft picked in Studyboard: "f:<file id>" or "n:<note id>"
@@ -2828,7 +2949,7 @@ async function ldLink(t, l){
     const w = wsOf(state.tasks[t.id]); w.ld = link;
     const w2 = ldSetDraft(t, R.raw, link, 0, w); w2.style = w2.style || styleOf(state.tasks[t.id], w2);
     save(state.tasks[t.id], w2, `Linked ${link.name}`);
-    Object.assign(W, {busy: "", view: "", tab: "doc", redo: false, pick: null, ldList: null, ldShow: false, okMsg: w2.draft ? "" : `${link.name} is empty: write in it, then tap Check My Citations.`});
+    Object.assign(W, {busy: "", view: "", tab: "doc", redo: false, paste: "", box: null, pick: null, ldList: null, ldShow: false, okMsg: w2.draft ? "" : `${link.name} is empty: write in it, then tap Check My Citations.`});
     if (w2.draft) await doCheck(state.tasks[t.id], {first: true, w: w2, label: null}); else draw(true);
   } catch (e) { W.busy = ""; W.err = ldErrText(e); draw(); }
 }
@@ -2886,9 +3007,13 @@ async function doCheck(t, o){
   // the style's own references come from citeproc: load it first, so the saved counts match what's shown
   { const st0 = styleOf(state.tasks[t.id] || t, w); if (!engNow(st0, w.src, w.lang)) { try { await engineFor(st0, w.src, w.lang); } catch (e) {} } }
   const cur = state.tasks[t.id]; if (!cur) return;
-  const res = runCheck(cur, w, w.draft.t), prev = w.chk;
+  // (o.round: checked again only because Studyboard added the draft's own sources to the paper, so it's still the same check to the student,
+  // compared with the one before it. On a first check there's none: what the added sources fixed is said, but not that nothing changed)
+  if (!o.round || !W.since || W.since.tid !== t.id) W.since = {tid: t.id, chk: w.chk};
+  const res = runCheck(cur, w, w.draft.t), prev = W.since.chk || (o.round ? w.chk : null);
   // a replaced draft is compared with the last check too: what the new version fixed, and what it brought
   W.diff = prev ? CITE.diffIssues(prev.keys, res) : null;
+  if (W.diff && !W.since.chk && !W.diff.fixed && !W.diff.fresh) W.diff = null;
   w.chk = {at: Date.now(), h: w.draft.h, keys: CITE.issueKeys(res).slice(0, 60), err: res.issues.filter(x => x.k === "err").length, warn: res.issues.filter(x => x.k === "warn").length, cited: res.cited, total: res.total};
   // a fix is saved with its check, as one change (so one Undo takes the fix back, check and all)
   save(cur, w, o.w ? o.label : null, null, o.w ? o.more : undefined);
@@ -2934,7 +3059,7 @@ function autoAdd(tid, F){
   if (!n && !qs.length) return;
   const rv = picks.some(r => r.st !== "ok"), parts = [n ? plural(n, "source") + " from your draft's list to Sources" : "", qs.length ? plural(qs.length, "quote") + " from your paper to Quotes" : ""].filter(Boolean);
   if (W.tid === tid) W.okMsg = `Added ${parts.join(", and ")}${rv && n ? ". The sources read from your list (no DOI or ISBN) are marked there: check their details" : ""}.`;
-  doCheck(t, {quiet: true, w, label: `Added ${parts.map(x => x.replace(/ from your .*/, "")).join(" and ")} from your paper`});
+  doCheck(t, {quiet: true, round: true, w, label: `Added ${parts.map(x => x.replace(/ from your .*/, "")).join(" and ")} from your paper`});
 }
 async function lookups(tid, F){
   const todo = F.refs.filter(r => r.st === "look" && !r.dup); let i = 0;
@@ -3139,10 +3264,11 @@ function wire(t){
   const on = (sel, ev, fn) => { const el = q(sel); if (el) el.addEventListener(ev, fn); return el; };
   const vback = q("[data-ws-vback]"); if (vback) vback.addEventListener("click", () => { W.view = ""; W.err = ""; draw(true); });
   // a toast about the last tab (e.g. "Started an outline · Undo") goes with it
-  const goTab = (k, focus) => { if (k !== W.tab) { try { toastHide(); } catch (e) {} } W.tab = k; if (k !== "sources") W.want = null; W.edit = null; W.err = ""; W.okMsg = ""; W.hlPick = null; W.qform = false; W.qedit = ""; W.also = null; W.dOffer = null; W.pop = null; W.show = null; draw(true); if (focus) { const b = R.querySelector(`[data-ws-tab="${W.tab}"]`); if (b) b.focus(focus === "mouse" ? {preventScroll: true, focusVisible: false} : undefined); } };
+  const goTab = (k, focus) => { boxEnd(); if (k !== W.tab) { try { toastHide(); } catch (e) {} } W.tab = k; if (k !== "sources") W.want = null; W.edit = null; W.err = ""; W.okMsg = ""; W.hlPick = null; W.qform = false; W.qedit = ""; W.also = null; W.dOffer = null; W.pop = null; W.show = null; draw(true); if (focus) { const b = R.querySelector(`[data-ws-tab="${W.tab}"]`); if (b) b.focus(focus === "mouse" ? {preventScroll: true, focusVisible: false} : undefined); } };
   // a click keeps focus on the tab (for the arrow keys) without the keyboard focus ring; arrow keys still show it
   qa("[data-ws-tab]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.wsTab, "mouse")));
   qa("[data-ws-go]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.wsGo, false)));
+  on("[data-ws-rbagain]", "click", () => { goTab("rubric", false); SBRUBRIC.again(t.id); });
   // the length the paper should be, asked once (only when the instructions don't say)
   const wtIn = q("[data-ws-wt]"), setWt = v => { const w = ws(); w.wt = v; save(cur(), w, v > 0 ? `Length set: about ${STAGE.fmt(v)} words` : null); draw(); };
   on("[data-ws-wtset]", "click", () => { const v = Math.round(Number(wtIn && wtIn.value) || 0); if (v < 100 || v > 30000) { toast("Enter a length between 100 and 30,000 words"); if (wtIn) wtIn.focus(); return; } setWt(v); });
@@ -3296,7 +3422,15 @@ function wire(t){
     d.addEventListener("drop", e => { if (!DRAG) return; e.preventDefault(); const over = e.target.closest && e.target.closest("[data-ws-dq]"); const id = DRAG; DRAG = ""; place(id, d.dataset.wsDrop, over && over.dataset.wsDq !== id ? over.dataset.wsDq : ""); });
   });
   // Check: the draft (pasted, uploaded, or picked from anywhere in Studyboard) is kept on the paper, then checked
-  const dr = q("[data-ws-draft]"); if (dr) dr.addEventListener("input", () => { W.paste = dr.value; const n = wordsIn(W.paste), h = q("[data-ws-wc]"); if (h) h.textContent = n ? `about ${n} words` : ""; });
+  const dr = q("[data-ws-draft]"), dr0 = dr ? ws() : null; if (dr) dr.addEventListener("input", () => {
+    W.paste = dr.value;
+    if (!boxOn()) W.box = {tid: t.id, base: draftKey(dr0.draft), was: dr0.draft ? {draft: dr0.draft, chk: dr0.chk} : null};
+    W.box.dirty = true; clearTimeout(W.box.late); W.box.late = setTimeout(boxSave, 1500); boxNote();
+  });
+  on("[data-ws-boxmine]", "click", () => { const w = ws(); w.draft = makeDraft(W.paste, {from: "Pasted"}); save(cur(), w, "Kept the draft in the box"); W.box = Object.assign({}, W.box, {base: draftKey(ws().draft), dirty: false, clash: false}); draw(); });
+  on("[data-ws-boxnew]", "click", () => { boxDrop("Opened the newer draft"); draw(true); });
+  on("[data-ws-boxdone]", "click", () => { if (!boxEnd() && !W.box.clash) W.err = `Your last version stays until this one has ${MIN_DRAFT} words. Write a little more, or Cancel.`; draw(true); });
+  on("[data-ws-dedit]", "click", () => { const w = ws(); W.paste = w.draft.t; W.box = {tid: t.id, base: draftKey(w.draft), was: {draft: w.draft, chk: w.chk}, edit: true, dirty: false}; W.err = ""; W.okMsg = ""; W.pop = null; W.show = null; draw(true); const b = W.el.querySelector("[data-ws-draft]"); if (b) b.focus({preventScroll: true}); });
   const df = on("[data-ws-dfile]", "change", async () => {
     const f = df.files && df.files[0]; if (!f) return;
     W.busy = "read"; W.err = ""; draw();
@@ -3312,7 +3446,7 @@ function wire(t){
   on("[data-ws-dpick]", "click", () => { W.view = "drafts"; W.pick = {q: ""}; W.err = ""; draw(true); const i = q("[data-wp-q]") || W.el.querySelector("[data-wp-q]"); if (i && !matchMedia("(max-width:560px)").matches) i.focus(); });
   qa("[data-ws-dsel]").forEach(b => b.addEventListener("click", () => pickDraft(t.id, b.dataset.wsDsel)));
   on("[data-ws-offno]", "click", () => { W.offerOff = true; draw(); });
-  on("[data-ws-redo]", "click", () => { W.redo = true; W.paste = ""; W.show = null; W.err = ""; W.pop = null; W.tab = "doc"; draw(true); });
+  on("[data-ws-redo]", "click", () => { W.redo = true; W.paste = ""; W.box = null; W.show = null; W.err = ""; W.pop = null; W.tab = "doc"; draw(true); });
   // My Doc: a click or a selection in the paper opens its menu there
   const rd = q("[data-ws-rd]");
   if (rd) {
@@ -3347,7 +3481,10 @@ function wire(t){
     wrap.addEventListener("keydown", e => { if (e.key === "Escape" && W.pop) { e.stopPropagation(); W.pop = null; paint(); } });
     if (W.pop) paint();
   }
-  on("[data-ws-redono]", "click", () => { W.redo = false; W.err = ""; draw(); });
+  // Cancel: the draft (and its check) that Replace or Edit started from, back as it was
+  on("[data-ws-redono]", "click", () => { const B = boxOn() ? W.box : null; if (B && B.was && !B.clash && draftKey(ws().draft) !== draftKey(B.was.draft)) { const w = ws(); w.draft = B.was.draft; w.chk = B.was.chk; save(cur(), w, null); } boxDrop("Back to your last version"); draw(); });
+  qa("[data-ws-stepdone]").forEach(b => b.addEventListener("click", () => { const x = state.tasks[b.dataset.wsStepdone]; if (!x || x.status === "done") return; applyChanges([stepDone(x)], `Step done: ${x.title}`); draw(); }));
+  qa("[data-ws-stepno]").forEach(b => b.addEventListener("click", () => { ls.set(STEP_NO, Object.assign({}, ls.get(STEP_NO, {}), {[b.dataset.wsStepno]: 1})); draw(); }));
   on("[data-ws-drm]", "click", () => { const w = ws(); w.draft = null; w.chk = null; save(cur(), w, "Draft removed from Writing Studio"); Object.assign(W, {found: null, show: null, diff: null, redo: false}); draw(); });
   on("[data-ws-dview]", "click", () => { W.show = W.show === "all" ? null : "all"; draw(); });
   qa("[data-ws-show]").forEach(b => b.addEventListener("click", () => { const i = b.dataset.wsShow; W.show = String(W.show) === i ? null : i; draw(); }));
@@ -3385,8 +3522,8 @@ function wire(t){
   on("[data-ws-dcopy]", "click", async () => { const d = ws().draft; if (!d) return; try { await navigator.clipboard.writeText(d.t); toast("Copied your fixed draft. Paste it into your document."); } catch (e) { toast("Couldn't copy: select the draft under View Draft and copy it."); } });
   on("[data-ws-check]", "click", () => {
     const w = ws();
-    if (!w.draft || W.redo) {
-      if (wordsIn(W.paste) < 30) { W.err = W.paste.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or choose it from Studyboard." : "Add your draft first: paste it, upload it or choose it from Studyboard."; draw(); return; }
+    if (!w.draft || W.redo || (boxOn() && !W.box.edit)) {
+      if (wordsIn(W.paste) < MIN_DRAFT) { W.err = W.paste.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or choose it from Studyboard." : "Add your draft first: paste it, upload it or choose it from Studyboard."; draw(); return; }
       useDraft(t.id, W.paste, {from: "Pasted"}); return;
     }
     if (W.tab === "doc") W.tab = "check";
@@ -3405,7 +3542,7 @@ function wire(t){
     const res = addItems(cur(), items, `Added ${plural(items.length, "source")} from your draft`);
     picks.forEach(r => { r.dup = true; F.sel.delete(r.k); });
     W.okMsg = `Added ${plural(res.added, "source")} from your draft${picks.some(r => r.st !== "ok") ? ". The ones read from your list are marked on Sources: check their details" : ""}.`;
-    doCheck(cur(), {quiet: true});
+    doCheck(cur(), {quiet: true, round: true});
   });
   qa("[data-ws-addnew]").forEach(b => b.addEventListener("click", () => {
     const x = (usage(cur(), ws()).res || {issues: []}).issues[Number(b.dataset.wsAddnew)]; if (!x || !x.addNew) return;
@@ -3423,7 +3560,7 @@ function wire(t){
     addItems(cur(), [Object.assign({}, r.it, r.st === "ok" ? {} : {rv: "1"})], `Added ${cut(r.it.title || "a source", 60)} from your draft`);
     r.dup = true; if (W.found) W.found.sel.delete(r.k);
     W.okMsg = `Added ${r.it.title ? "“" + cut(r.it.title, 80) + "”" : "it"} to your sources, from your list.${r.st === "ok" ? "" : " Check its details on Sources."}`;
-    doCheck(cur(), {quiet: true});
+    doCheck(cur(), {quiet: true, round: true});
   }));
   on("[data-wf-addq]", "click", () => {
     const w = ws(), now = Date.now(), picks = F.quotes.filter(x => F.sel.has(x.k));
@@ -3742,6 +3879,10 @@ svg.ws-zic{display:block;flex:none}
 .ws-draft{border:1px solid var(--line);border-radius:12px;padding:10px 12px 6px;display:grid;gap:6px;min-width:0}
 .ws-draft-t{display:grid;gap:2px;min-width:0}
 .ws-draft-t .mini{word-break:break-word}
+.ws-graded{font-size:.86rem;color:var(--muted);min-width:0}
+.ws-graded summary{display:flex;align-items:center;min-width:0}.ws-graded summary::after{flex:none}
+.ws-graded summary > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-graded ul{margin:6px 0 0;padding-left:1.6em;display:grid;gap:3px;color:var(--ink)}
 .ws-dv{max-height:min(46vh,340px);overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:Georgia,"Times New Roman",serif;font-size:.92rem;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--soft,#F4F6FA);border:1px solid var(--line);margin-top:6px;color:var(--ink)}
 .ws-mark{background:color-mix(in srgb,#F5C518 42%,var(--surface));color:inherit;border-radius:3px;padding:1px 0;box-shadow:0 0 0 2px color-mix(in srgb,#F5C518 42%,var(--surface))}
 .ws-mark b{text-decoration:underline;text-decoration-color:#B42318;text-decoration-thickness:2px;text-underline-offset:2px}
@@ -3805,18 +3946,17 @@ svg.ws-zic{display:block;flex:none}
 .wsr-l.bad{color:#B42318}
 @media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg-line{font-size:.8rem}}
 @media (max-width:560px){.ws-bar{padding:4px 12px 0}.ws-tab{padding:9px 6px}.ws-tabs{flex:1 1 100%}.ws-style select{max-width:160px}.ws-add{flex-wrap:wrap}.ws-oq{flex-wrap:wrap}.ws-oq select{max-width:100%;flex:1 1 100%}}
-/* phone: the paper's title sits in the band on one line and the style picker beside the tabs, so the page starts about 130px sooner */
+/* phone: the paper's title sits in the band on one line and the tabs have their row to themselves (Style is on Sources and Citations), so the page starts about 130px sooner */
 @media (max-width:560px){.ws-sheet .sheet-head.sh-big{min-height:64px;height:64px;padding:0!important;background-size:100% 100%}
 .ws-sheet .sheet-head.sh-big .sh-ring{width:44px!important;height:44px!important;left:12px!important;top:10px!important}
 .ws-sheet .sheet-head.sh-big .sh-kick{left:68px!important;top:9px!important;font-size:.8rem}
 .ws-sheet .sheet-head.sh-big .sh-t{position:absolute;left:68px;right:62px;top:29px;display:block}
 .ws-sheet .sheet-head.sh-big h2.sh-name{display:block;font-size:1.1rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--hd-ink,#fff);text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .ws-bar{flex-wrap:nowrap;gap:6px}.ws-bar .ws-tabs{flex:1 1 0;min-width:0}
-.ws-bar .ws-style{flex:none;padding-bottom:0}.ws-bar .ws-style .mini{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.ws-bar .ws-style select{height:34px;min-height:0;width:118px;padding:0 24px 0 8px;text-overflow:ellipsis}
+.ws-body > .ws-style{padding-bottom:0}.ws-body > .ws-style select{max-width:none;flex:1 1 0;min-width:0}
 .ws-stg-next{min-height:0;padding:2px 0}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, paperOpen: id => !!(id && state.tasks[id] && !lockedFor(id) && !readOnly(id)), milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, draftView, keepDraft, canKeep, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, paperOpen: id => !!(id && state.tasks[id] && !lockedFor(id) && !readOnly(id)), milestoneOf, reviewHtml, planNote};
 })();
