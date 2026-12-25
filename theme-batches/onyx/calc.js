@@ -1,0 +1,1 @@
+  DESIGN.onyx = {body: "#1b1b1f", fn: "#2a2a30", md: "#232328", nm: "#f7f7f9", op: "#d4d4da", dl: "#8a8a94", eq: "#ffffff", sh: "#d4d4da", lcd: "#f2f2f4", frame: "#050506", alt: "#e2e2e8", brand: "#ffffff", brand2: "#a6a6b0"};

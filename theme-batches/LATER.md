@@ -5,11 +5,11 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
 
 | Style Shop category | Theme | id |
 |---|---|---|
-| Free | Marigold, Olive | `marigold`, `olive` |
-| Scenes | Dino Valley, Honey Hive | `dinovalley`, `beehive` |
-| Fields | Flight Deck (aviation), Backstage (theatre) | `aviation`, `theatre` |
-| World | Peru, Australia | `peru`, `australia` |
-| Hobbies | Model Railway, Skate Park | `railway`, `skatepark` |
+| Free | Marigold, Olive, Onyx | `marigold`, `olive`, `onyx` |
+| Scenes | Dino Valley, Honey Hive, Blanket Fort | `dinovalley`, `beehive`, `blanketfort` |
+| Fields | Flight Deck (aviation), Backstage (theatre), Vet Clinic | `aviation`, `theatre`, `vetmed` |
+| World | Peru, Australia, India | `peru`, `australia`, `india` |
+| Hobbies | Model Railway, Skate Park, Match Day (soccer) | `railway`, `skatepark`, `soccer` |
 
 (`snowriver` and `pointgrey` are older themes that were taken out of the app.)
 
@@ -27,7 +27,7 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
 | `sounds.json` | its two Focus sound mixes (light, dark) |
 | `sound.py`, `sound.mp3` | its completion sound, and how it's made (`python3 tools/make-theme-sounds.py <id>`) |
 | `stills/` | pictures of the scene and companions |
-| `free.js`, `free.css` | a free colour's theme entry (Marigold, Olive), instead of all the scene files |
+| `free.js`, `free.css` | a free colour's theme entry (Marigold, Olive, Onyx), instead of all the scene files |
 
 ## Releasing one
 
