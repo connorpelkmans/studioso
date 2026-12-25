@@ -32,7 +32,8 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
 ## Releasing one
 
 1. Take its id out of `LATER.txt`, then `python3 tools/insert-theme-batches.py <id>`. This puts every file above where it belongs. It can be run again safely.
-2. `node tools/companion-neck-fit.js --write` (about a minute): how scarves and bow ties sit on the new companions.
+2. `node tools/companion-neck-fit.js --write` (about a minute): how scarves and bow ties sit on the new companions. After building,
+   `node tools/companion-fit.js <id> --out <folder>` tries every accessory in the shop on them.
 3. `node scripts/csp.js`, then `ONLY=<id>,<id> node scripts/theme-stills.js` for the still pictures, then `node scripts/csp.js` again.
 4. Look at it: `node tools/theme-sheet.js <id> --out <folder>` draws everything the theme comes with; `node tools/theme-shots.js <id>` shows it in the app.
 5. Update the counts that tests keep on purpose: `tests/concept-map-packs.test.js` and `tests/concept-maps.e2e.js` (number of styles),
