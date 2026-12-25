@@ -1,0 +1,7 @@
+# Honey Hive (beehive)
+- Category: Scenes, group `newscenes`.
+- Idea: you are standing inside the hive. The walls are honeycomb, every cell a perfect six-sided room, and they rush away from you in rings towards one round, bright doorway with a flower meadow and the sky in it. Look into the cells and somebody lives there: a bee asleep under a patchwork quilt, a library, a nursery, a study nook. On the left hangs the pantry with its honey pots, on the right the queen stands on her wax balcony, and the floor is a pool of honey that shines with the light from the door.
+- Palette: honey #F2A91E, wax #FFE9A8, comb brown #6B3F12, meadow green and poppy red through the door. At night the comb turns plum and violet, moonlight comes in blue, and the honey and the little rooms glow amber.
+- Loop: bees fly in through the doorway with pollen on their legs and out again without it; cells fill up with honey and get their wax cap; one bee does the waggle dance on a wax raft while two others watch; honey hangs from the comb above, stretches, falls and lands in slow rings; the queen looks round and waves her dipper; pollen dust drifts in the light, flowers sway outside; at night fireflies fill the meadow and moths come to the door.
+- Finish moment (6 seconds): the queen lifts her dipper, light runs outwards from the door ring by ring, every cell it reaches fills with glowing honey, and the whole hive does the waggle dance. One huge drop swells above the pool, falls, and the honey leaps up round it in a golden crown.
+- Companions and outfit: see the end of this file.

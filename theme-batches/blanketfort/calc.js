@@ -1,0 +1,6 @@
+  DESIGN.blanketfort = {body: "#b4544a", fn: "#2f4a64", md: "#3f607d", nm: "#fdf6e6", op: "#f3d48c", dl: "#4d7348", eq: "#e6ae45", sh: "#a9c5d1", lcd: "#f7edd6", frame: "#5e2d28", alt: "#ffe9c2", brand: "#fdf6e6", brand2: "#ffdf9a", tone: "#7e322b",
+    keys: {mul: "#a9c5d1", div: "#f3d48c", add: "#e9c3b2", sub: "#c4d6b4"}};
+  M.fortbutton = r => (t, a) => `<g fill='none' ${ST(t, a)} stroke-width='1.6'><circle r='${r}'/><circle r='${(r * .72).toFixed(1)}' stroke-width='1'/></g><g ${F(t, a)}>${[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([x, y]) => `<circle cx='${(x * r * .26).toFixed(1)}' cy='${(y * r * .26).toFixed(1)}' r='${(r * .14).toFixed(1)}'/>`).join("")}</g>`;
+  M.fortpeg = () => (t, a) => `<path d='M-3.4-10.6C-1.2-10.4-.4-9-.5-7L-.7-2-.5 10.2-3 10.8-3.8-1.8C-5-5-5-9-3.4-10.6ZM3.4-10.6C1.2-10.4.4-9 .5-7L.7-2 .5 10.2 3 10.8 3.8-1.8C5-5 5-9 3.4-10.6Z' ${F(t, a)}/>`;
+  M.fortpatch = r => (t, a) => `<path d='M${-r}-${r * .9}L${r * .9}-${r}L${r} ${r * .9}L${-r * .9} ${r}Z' ${F(t, (a * .45).toFixed(3))}/><path d='M${-r + 2}-${r * .9 - 2}L${r * .9 - 2}-${r - 2}L${r - 2} ${r * .9 - 2}L${-r * .9 + 2} ${r - 2}Z' fill='none' ${ST(t, a)} stroke-width='1.2' stroke-dasharray='3 2.6'/>`;
+  MOTIFS.blanketfort = [36, [[M.fortpatch(9), 3], [M.fortbutton(7), 3], [M.fortpeg(), 2]]];

@@ -1,0 +1,10 @@
+### Dino Valley (id: dinovalley) - Scenes
+- Idea: a mid-century natural-history picture book, open on one page. A lake valley in the Late Cretaceous. One huge long-neck (a titanosaur) fills the right side, cropped by the frame, and bends her neck down to a golden ginkgo to pull off a leaf. Her nest is at her feet, one egg already cracked with an eye looking out, and last year's calf stands beside it. Behind: a triceratops family on the shore, a herd wading in the lake, pterosaurs, a table rock with a waterfall, monkey-puzzles, a cycad, horsetails, a magnolia.
+- True, particular things: footprints full of last night's rain, one brow horn broken on the big triceratops, a shrew on its way past the nest. Everything here lived at about the same time, so there is no stegosaurus (it was gone some 80 million years earlier), no grass, and no nails on the long-neck's front feet.
+- Hand: few inks (jade, petrol, buff, coral, mustard, plum), cut shadow shapes, dry-brush strokes on the flank, neck and shore. One plain disc for the sun.
+- Night: bottle green and petrol, a plain moon, the calf asleep, fireflies the only thing that glows.
+- Loop: she chews, blinks, sways and every quarter of a minute reaches for the next leaf (the branch shakes); the calf watches the eggs and swings its tail; the triceratops graze; the herd wades through; pterosaurs glide and flap now and then; an egg wobbles and its eye looks about; a dragonfly darts; ginkgo leaves drop.
+- Finish moment: she lifts her front foot and stamps twice, dust flies and everything on the ground hops; the eggs crack one after another and four hatchlings stand up with the tops of their shells on their heads; she raises her head and calls, the herd answers with necks up, a flock of pterosaurs crosses, ginkgo leaves and magnolia petals fly up. Then the eggs close and she goes back to her leaf.
+- Companions: Trundle, Baby Triceratops; Willow, Baby Long-Neck; Shelby, Egg, Nearly Hatched.
+- Outfit: Hand-Knit Herd: Long-Neck Beanie (the long-neck looks round), Amber Specs, Trackway Scarf, Ammonite Pin.
+- Collection: Field Notebook. Eight stickers, the last one a shrew drinking from a footprint.
