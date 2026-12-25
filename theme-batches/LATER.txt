@@ -6,6 +6,4 @@ aviation theatre          # Fields
 showers firstfrost        # Seasons
 peru australia            # World
 railway skatepark         # Hobbies
-submarine nightmarket     # New Ideas
-camelot cloudkingdom      # Founders
 snowriver pointgrey       # taken out of the app earlier

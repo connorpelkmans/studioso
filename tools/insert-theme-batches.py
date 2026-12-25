@@ -14,17 +14,12 @@ A batch folder can hold any of these files (all optional):
   comp.js     -> src/js/98-comp-<batch>.js (COMP_DATA.push calls), before 98-comp-founders.js
   sounds.json -> {"<theme id>": "<mix>"} entries added to the ambient sound mixes in src/js/98-sounds.js
   sets.js     -> src/js/98-comp-sets-<batch>.js (COMP_SETS.push and COMP_SET_PARTS.push: the theme's Signature Set), before 98-companion-neckfit.js
-  acc.js      -> src/js/98-acc-<batch>.js (companion wardrobe pieces of a Founder theme), before 98-acc-vip.js
   calc.js     -> src/js/99-calculator-skins.js (DESIGN.<id>, M.<motif> and MOTIFS.<id> lines), before the pattern drawing
   cmap.js     -> src/js/99-concept-map-packs.js (T2.<id>, and PLAIN.<id> for a plain colour theme), after the PLAIN list
   sound.mp3   -> pack-src/sounds/theme/<batch>.mp3, and the id in the THEMES list of src/js/01-sfx.js (sound.py is its recipe, for
                  tools/make-theme-sounds.py)
   free.js     -> a free plain-colour theme's one SKINS entry in src/js/01-style-shop.js, before winter (and its id in FREE_SKINS)
-  founder-scene.js + founder.json -> a Founder or Early Supporter theme: its drawing in pack-src/founder-scenes/<batch>.js, its line and
-                 its UIC colours in scripts/founder-scenes.js, and who it's for in FOUNDER_EXCLUSIVE (the server's own list, in
-                 supabase-functions/theme-pack and supabase-founder-themes.sql, is changed by hand when it's released)
-  free.css    -> src/css/103-phone-design.css, colours a free theme sets for itself (a light sidebar's dark message text)
-  founder.css -> src/css/20-scenes.css, any motion classes of its own (.fz-*)"""
+  free.css    -> src/css/103-phone-design.css, colours a free theme sets for itself (a light sidebar's dark message text)"""
 import json, os, re, shutil, sys
 
 ROOT = "theme-batches"
@@ -98,19 +93,6 @@ def put_word(path, pattern, word):
         return t[:m.end(1)] + word + t[m.start(2):]
     patch(path, fn)
 
-def put_founder(b, d, f):
-    shutil.copyfile(os.path.join(d, "founder-scene.js"), "pack-src/founder-scenes/%s.js" % b)
-    line = '  {id: %s, file: %s, kinds: %s, sky: %s}' % (json.dumps(b), json.dumps(b + ".js"), json.dumps(f["kinds"]), json.dumps(f["sky"]))
-    def fn(t):
-        t = re.sub(r',\n  \{id: "%s", file:[^\n]*?\}(?=,?\n)' % b, "", t)
-        a = t.index("const THEMES = ["); e = t.index("\n];", a)
-        t = t[:e] + ",\n" + line + t[e:]
-        t = re.sub(r'    "UIC\.%s = [^\n]*\n' % b, "", t)
-        k = t.index("\n    B);\n  return out.join") + 1
-        return t[:k] + "    %s,\n" % json.dumps("UIC.%s = %s;" % (b, json.dumps(f["uic"]).replace('"', "'"))) + t[k:]
-    patch("scripts/founder-scenes.js", fn)
-    put_word("src/js/20-scenes-maj-founders.js", r'(const FOUNDER_EXCLUSIVE = \{[^}]*)(\})', ', %s: "%s"' % (b, f["exclusive"]))
-
 LATER = os.path.join(ROOT, "LATER.txt")
 later = [w for w in re.sub(r"#.*", "", open(LATER, encoding="utf-8").read()).split()] if os.path.exists(LATER) else []
 batches = sys.argv[1:] or sorted(d for d in os.listdir(ROOT) if os.path.isdir(os.path.join(ROOT, d)) and d not in later)
@@ -135,8 +117,6 @@ for b in batches:
     if t: put_sounds(b, json.loads(t))
     t = rd("sets.js")
     if t: put_module("98-comp-sets-%s.js" % b, t, "98-companion-neckfit.js")
-    t = rd("acc.js")
-    if t: put_module("98-acc-%s.js" % b, t, "98-acc-vip.js")
     t = rd("calc.js")
     if t: put_block("src/js/99-calculator-skins.js", "calc_%s" % b, t, "  /* The pattern: a seeded random scatter", "  // ")
     t = rd("cmap.js")
@@ -149,12 +129,8 @@ for b in batches:
         os.makedirs("pack-src/sounds/theme", exist_ok=True)
         shutil.copyfile(os.path.join(d, "sound.mp3"), "pack-src/sounds/theme/%s.mp3" % b)
         put_word("src/js/01-sfx.js", r'(const THEMES = \([^)]*)("\)\.split)', " " + b)
-    t = rd("founder.json")
-    if t: put_founder(b, d, json.loads(t))
     t = rd("free.css")
     if t: put_block("src/css/103-phone-design.css", "free_%s" % b, t, "#toast.toast{", "/* ", " */")
-    t = rd("founder.css")
-    if t: put_block("src/css/20-scenes.css", "fz_%s" % b, t, ".fz-still .fza", "/* ", " */")
     print("inserted", b)
 
 open(LIB, "w", encoding="utf-8").write("\n".join(lib))
