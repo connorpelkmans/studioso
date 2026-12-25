@@ -15588,7 +15588,10 @@ function progress(t){
     const frac = t.status === "done" ? 1 : xr && xr.measured != null ? xr.pct / 100 : Math.max((Number(t.pct) || 0) / 100, sess);
     return {total, done, frac, prep: true, plan: ps.length, ai, xr};
   }
-  return {total, done, frac: total ? done / total : (t.status === "done" ? 1 : (Number(t.pct) || 0) / 100)};
+  // a paper with a draft in Writing Studio: its words set pct (99-writing-studio.js), and steps added later (a Rubric Check's, say) never
+  // take that back, so the larger of the two counts. Without a draft the checklist alone says how far along it is
+  const own = (Number(t.pct) || 0) / 100, draft = total > 0 && t.status !== "done" && !!(t.ws && t.ws.draft && t.ws.draft.t) && own > done / total;
+  return {total, done, frac: draft ? own : total ? done / total : (t.status === "done" ? 1 : own), draft};
 }
 function hoursLeft(t){
   if (!isNum(t.hours) || t.status === "done" || MILESTONE(t.type)) return 0;
@@ -21971,7 +21974,7 @@ function taskView(t0){
     const tags = [`<span class="occv-tag">${esc(t.type || "Task")}</span>`, `<span class="occv-tag${done ? " ok" : ""}">${esc(statusLabels(t.type)[t.status] || t.status)}</span>`,
       t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc(PRIO[t.priority] + (ms ? " Importance" : " Priority"))}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
     const band = c ? `<span class="occv-ic" aria-hidden="true">${courseRingHtml(c)}</span><b>${esc(courseLabel(c))}</b>` : `<span class="occv-ic" aria-hidden="true">${typeIcon(t.type)}</span><b>${esc(t.type || "Task")}</b>`;
-    const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
+    const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : p.draft ? `Progress comes from your draft in Writing Studio. Checklist: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
       : "";
     // Exams: readiness measured from your results comes first; the slider is how ready you feel, and a big gap between them is pointed out
     const xr = ms && !done ? examReadiness(t) : null, feelLbl = ms ? "How Ready You Feel" : cfg.prog || "Progress";
@@ -22146,7 +22149,8 @@ function taskForm(t, preset = {}){
       status: fd.get("status") || "todo", priority: fd.get("priority") || "med",
       notes: String(fd.get("notes") || ""), hours: !cfg.hours || hours === "" || hours === null ? null : Number(hours),
       checklist: items.filter(i => i.text.trim()).map(i => ({id: i.id, text: i.text.trim(), done: !!i.done})),
-      pct: Number(fd.get("pct") || 0), dependsOn: deps.slice(),
+      // (the slider goes in tens: left alone, it keeps the exact progress, e.g. the 71% a paper's draft set)
+      pct: !isNew && fd.get("pct") === pct0 ? Math.round(Number(t.pct) || 0) : Number(fd.get("pct") || 0), dependsOn: deps.slice(),
       weight: isNum(fd.get("weight")) && Number(fd.get("weight")) > 0 ? Math.min(100, Number(fd.get("weight"))) : null,
       // extra credit: the weight is what it can add on top of 100% (normTask keeps it only with a weight)
       xc: !!fd.get("xc"),
@@ -22220,7 +22224,7 @@ function taskForm(t, preset = {}){
   };
   const drawCl = () => {
     const pw = $("#pctWrap"); if (pw) pw.hidden = isNew || (items.length > 0 && !MILESTONE(curType()));
-    const pc = $("#pctFromCl"); if (pc) { pc.hidden = isNew || !(items.length > 0 && !MILESTONE(curType())); pc.textContent = `Progress comes from the checklist in Advanced Settings: ${items.filter(i => i.done).length} of ${items.length} done.`; }
+    const pc = $("#pctFromCl"); if (pc) { pc.hidden = isNew || !(items.length > 0 && !MILESTONE(curType())); const p = progress(Object.assign({}, t, {checklist: items})); pc.textContent = p.draft ? `Progress (${Math.round(p.frac * 100)}%) comes from your draft in Writing Studio. Checklist: ${p.done} of ${p.total} done.` : `Progress comes from the checklist in Advanced Settings: ${p.done} of ${p.total} done.`; }
     if (typeof advSummary === "function" && $("#advSum")) advSummary();
     list.innerHTML = items.map((i, n) => `<li class="${i.done ? "done" : ""}"><input type="checkbox" data-i="${n}" ${i.done ? "checked" : ""} aria-label="Done"><input type="text" data-i="${n}" value="${esc(i.text)}" data-noenter aria-label="Step ${n + 1}"><button type="button" class="x-btn" data-rm="${n}" aria-label="Remove step">${CLOSE}</button></li>`).join("");
   };
@@ -22229,7 +22233,7 @@ function taskForm(t, preset = {}){
   list.addEventListener("input", e => { const n = e.target.dataset.i; if (e.target.type === "text" && n != null) items[n].text = e.target.value; });
   list.addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { items.splice(Number(b.dataset.rm), 1); drawCl(); } });
   const add = () => { const inp = $("#clNew"), v = inp.value.trim(); if (!v) return; items.push({id: uid(), text: v, done: false}); inp.value = ""; drawCl(); inp.focus(); };
-  const pctIn = dlg.querySelector("input[name=pct]");
+  const pctIn = dlg.querySelector("input[name=pct]"), pct0 = pctIn.value;
   const pctHint = () => {
     const v = Number(pctIn.value);
     const xr = MILESTONE(curType()) && state.tasks[t.id] ? examReadiness(state.tasks[t.id]) : null;
@@ -132699,6 +132703,12 @@ const RBC = (() => {
     for (let k = Math.min(20, w.length); k >= Math.min(4, w.length); k--) { const q2 = w.slice(0, k).join(" "), f = flat(q2).replace(/[.…,;:]+$/, ""); if (f.length >= 3 && d.includes(f)) return q2; }
     return "";
   }
+  // where a quote is in the draft as it's written there: {at, len}, or null (the draft changed, or it isn't word for word)
+  function place(q, draft){
+    const w = words(q); if (!w.length) return null;
+    const rx = w.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/['‘’]/g, "['‘’]").replace(/["“”]/g, '["“”]').replace(/[-–—]/g, "[-–—]")).join("\\s+");
+    try { const m = new RegExp(rx, "i").exec(String(draft || "")); return m ? {at: m.index, len: m[0].length} : null; } catch (e) { return null; }
+  }
   const statusOf = s => { const k = String(s || "").trim().toLowerCase(); return STATUSES.find(x => x.toLowerCase() === k) || (k === "okay" || k === "adequate" ? "OK" : k === "missing or not addressed" ? "Missing" : ""); };
   // The AI's reply, checked: {summary, rows: [{t, pts, status, quote, tip}], skipped}; null when it makes no sense
   function parse(data, crits, draft){
@@ -132716,11 +132726,16 @@ const RBC = (() => {
     rows.sort((a, b) => a.n - b.n);
     return {summary: String(data.summary || "").replace(/\s+/g, " ").trim().slice(0, 700), rows: rows.slice(0, 20), skipped: crits.length ? crits.length - rows.length : 0};
   }
+  const critKey = t => flat(t).replace(/[^a-z0-9]+/g, " ").trim();
+  // Steps still open for a criterion this check found OK or Strong (rb says which criterion a step came from; older ones start with its name)
+  const stepsMet = (rows, checklist) => (checklist || []).filter(x => x && !x.done).map(x => {
+    const r = (rows || []).find(y => x.rb ? x.rb === critKey(y.t) : flat(x.text).startsWith(flat(y.t) + ":")); return r && (r.status === "Strong" || r.status === "OK") ? {id: x.id, t: nameOf(r)} : null;
+  }).filter(Boolean);
   // Checklist steps for the weak and missing criteria not already on the task
   function steps(rows, checklist, mkId){
     const have = (checklist || []).map(x => flat(x.text));
     return rows.filter(r => r.status === "Weak" || r.status === "Missing").filter(r => { const k = flat(r.t); if (have.some(h => h.startsWith(k))) return false; have.push(k); return true; })
-      .map(r => ({id: mkId(), text: (r.t + (r.tip ? ": " + r.tip : "")).slice(0, 200), done: false}));
+      .map(r => ({id: mkId(), text: (r.t + (r.tip ? ": " + r.tip : "")).slice(0, 200), done: false, rb: critKey(r.t)}));
   }
   const SYSTEM = "You review a student's draft against their assignment's rubric and give feedback before they hand it in. Write the summary and every suggestion in the language the draft is written in (a Spanish draft gets feedback in Spanish); keep each criterion's name as the rubric words it. " +
     "For each rubric criterion, judge how well the draft meets it right now. status: Strong (clearly meets it at the top level), OK (meets it but could be stronger), Weak (tries but falls short) or Missing (not addressed at all). " +
@@ -132735,7 +132750,7 @@ const RBC = (() => {
     const cr = o.crits.length ? `RUBRIC CRITERIA (judge every one, in this order; n is its number):\n${o.crits.map((c, i) => `${i + 1}. ${c.t}${c.pts != null ? ` (${c.pts} points)` : ""}`).join("\n")}\n\nTHE FULL RUBRIC:\n` : "RUBRIC (find its criteria, at most 15, and judge each one):\n";
     // (the task's own instructions, without the rubric: a required length or number of sources the rubric itself may not state)
     const brief = String(o.brief || "").trim().slice(0, 2000);
-    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n${brief ? `ASSIGNMENT INSTRUCTIONS (from the student's task; if the draft is far from a required length or count given here, say so first in the summary):\n${brief}\n` : ""}\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.total} words${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
+    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n${brief ? `ASSIGNMENT INSTRUCTIONS (from the student's task; if the draft is far from a required length or count given here, say so first in the summary):\n${brief}\n` : ""}\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.body && o.draft.body < o.draft.total ? `${o.draft.body} words, not counting its reference list` : `${o.draft.total} words`}${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
   }
   /* The likely score. Each level is a band of its criterion's points (Strong 90 to 100%, OK 75 to 90%, Weak 50 to 70%, Missing 0 to 30%);
      the likely score is the bands added up. With points on every criterion and every criterion checked it is a number out of the
@@ -132770,7 +132785,7 @@ const RBC = (() => {
   // What changed since the run before: the likely score (in points when both runs have the same total, else percent), and each criterion that moved a level
   function delta(prev, cur){
     if (!prev || !cur || !prev.sc || !cur.sc) return null;
-    const same = prev.sc.exact && cur.sc.exact && prev.sc.max === cur.sc.max, key = r => flat(r.t).replace(/[^a-z0-9]+/g, " ").trim();
+    const same = prev.sc.exact && cur.sc.exact && prev.sc.max === cur.sc.max, key = r => critKey(r.t);
     const was = {}; (prev.rows || []).forEach(r => { was[key(r)] = r.s; });
     const moved = (cur.rows || []).map(r => ({t: nameOf({t: r.t, pts: r.pts}), from: was[key(r)], to: r.s})).filter(x => x.from && x.from !== x.to);
     const rank = st => STATUSES.length - STATUSES.indexOf(st);
@@ -132779,7 +132794,9 @@ const RBC = (() => {
   }
   // Does this text read like a rubric: two or more criteria, and either points on two of them or the word for it
   const looks = (text, lines) => { const c = criteria(text, lines); return c.length >= 2 && (c.filter(x => x.pts != null).length >= 2 || /\b(rubric|criteria|marking scheme|marking guide|grading scheme|graded on|marked on)\b/i.test(String(text || ""))); };
-  return {STATUSES, eligible, criteria, lmsText, clip, quote, parse, steps, prompt, SYSTEM, SCHEMA, ptsOf, BAND, score, atRisk, fixes, nameOf, hash, pack, unpack, runsOf, keep, delta, looks};
+  // The criteria as one short line, the most points first: "Use of evidence 30 · Thesis and argument 25"
+  const gradedOn = crits => (crits || []).slice().sort((a, b) => (Number(b.pts) || 0) - (Number(a.pts) || 0)).map(c => { const n = nameOf(c), s = n.split(/[:;,(]| - /)[0].trim() || n; return (s.length > 34 ? s.slice(0, 33).trim() + "…" : s) + (Number(c.pts) > 0 ? " " + c.pts : ""); }).join(" · ");
+  return {STATUSES, eligible, criteria, lmsText, clip, quote, place, parse, steps, stepsMet, gradedOn, prompt, SYSTEM, SCHEMA, ptsOf, BAND, score, atRisk, fixes, nameOf, hash, pack, unpack, runsOf, keep, delta, looks};
 })();
 /*RUBRIC-END*/
 
@@ -132794,7 +132811,7 @@ const left = id => { try { return PLAN.shownLeft ? PLAN.shownLeft("rubric", id) 
 // a free account can open it for this paper: a free check left for it, or the check it already got (to read again)
 const canFree = id => !lockedFor(id) || left(id) > 0 || (R.tid === id && !!(R.res || R.busy)) || RBC.runsOf(state.tasks[id]).length > 0;
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];
-const R = {tid: "", view: "form", rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, err: "", busy: false, cut: null, saved: 0, ac: null, el: null};
+const R = {tid: "", view: "form", rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, err: "", busy: false, cut: null, saved: 0, ac: null, el: null, rubNew: false, draftNew: false, wsKey: "", late: 0, show: -1};
 const WS_SRC = "Your paper, from Writing Studio.";
 // A check that's still running is set aside (not stopped) when you tap away, and comes back when you open Rubric Check again
 const KEY = id => "rubric:" + id;
@@ -132857,8 +132874,27 @@ function load(t){
   const run = lastRun(t); if (!run || R.busy) return;
   R.res = RBC.unpack(run); R.run = run; R.cut = run.cut ? {cut: true, total: run.w, kept: Number(run.cut) > 1 ? Number(run.cut) : 0} : null;
 }
+const bodyLen = s => { try { return window.SBWRITE ? SBWRITE.CITE.bodyOf(s).trim().split(/\s+/).filter(Boolean).length : 0; } catch (e) { return 0; } };
 // The paper in Writing Studio's My Doc, when this task has one: the draft to check, so it isn't pasted twice
 const wsDraft = id => { try { return window.SBWRITE && SBWRITE.draftOf ? String(SBWRITE.draftOf(id) || "") : ""; } catch (e) { return ""; } };
+/* What the student adds here is kept as it goes, quietly (a moment after the last key, and at once when they move on): the rubric on the
+   task, and the draft on the paper's My Doc in Writing Studio, only when My Doc is empty (R.wsKey: the version put there from here, so
+   it can go on being kept; anything else on My Doc is never written over). */
+function keepTyped(){
+  clearTimeout(R.late); const t = state.tasks[R.tid]; if (!t) return;
+  const say = (k, x) => { const e = R.el && R.el.querySelector(`[data-rb-${k}src]`); if (e && !e.textContent) e.textContent = x; };
+  if (R.rubNew) {
+    R.rubNew = false; const x = R.rubric.trim().slice(0, 12000);
+    if (x && x !== String(t.rubricText || "").trim()) { applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), {rubricText: x})}], null); say("rub", "Saved with this task."); }
+  }
+  if (R.draftNew && !R.embed) { R.draftNew = false; const k = window.SBWRITE && SBWRITE.keepDraft ? SBWRITE.keepDraft(t.id, R.draft, R.wsKey) : null; if (k != null) { R.wsKey = k; if (k) say("draft", "Saved on this paper's My Doc."); } }
+}
+const keepSoon = () => { clearTimeout(R.late); R.late = setTimeout(keepTyped, 1500); };
+dlg.addEventListener("close", keepTyped);
+addEventListener("pagehide", keepTyped);
+document.addEventListener("visibilitychange", () => { if (document.hidden) keepTyped(); });
+// is the draft in the form on My Doc (or about to be)
+const onMyDoc = t => !/^Your recorded talk/.test(R.draftSrc) && (!!R.embed || R.draftSrc === WS_SRC || !!(window.SBWRITE && SBWRITE.canKeep && SBWRITE.canKeep(t.id, R.wsKey)));
 /* The one way in, for the free plan and Pro alike. o (optional): a draft to check that isn't a paper, e.g. the words of a recorded
    talk: {draft: "its text", src: "Your recorded talk."} (or just the text). */
 function open(id, o){
@@ -132867,11 +132903,14 @@ function open(id, o){
   // a check already done for this task can always be opened again; starting a new one needs a free run (or Pro)
   // (with none left it still opens where it lives, on the shared locked look over this rubric's criteria)
   const lk = !canFree(id);
+  if (R.tid !== id || R.embed) keepTyped();
   if (!given && !lk && sheetResume(KEY(id))) return;
-  if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null}); R.embed = null; R.fromWS = false; }
+  if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, wsKey: ""}); R.embed = null; R.fromWS = false; }
   if (!R.res) load(t);
   if (given && given.draft.trim()) { R.draft = given.draft; R.draftSrc = String(given.src || "") || "The text you sent here."; }
-  else if (!R.draft.trim() || R.draftSrc === WS_SRC) { const d = wsDraft(id); if (d.trim()) { R.draft = d; R.draftSrc = WS_SRC; } }
+  else if (!R.draft.trim() || R.draftSrc === WS_SRC || /^Your recorded talk/.test(R.draftSrc)) { const d = wsDraft(id); if (d.trim()) { R.draft = d; R.draftSrc = WS_SRC; } else {
+    // a talk that was recorded: what was said in it (the newest recording)
+    const s = window.SBPRESENT && SBPRESENT.saidFor ? SBPRESENT.saidFor(t) : null; if (s && s.text) { R.draft = s.text; R.draftSrc = `Your recorded talk, ${new Date(s.at).toLocaleDateString(undefined, {month: "short", day: "numeric"})}.`; } } }
   Object.assign(R, {view: lk ? "locked" : own() ? (R.res && !(given && given.draft.trim()) ? "result" : "form") : R.res ? "result" : "nokey", err: "", busy: false, saved: 0});
   draw();
   fillRubric(t);
@@ -132884,15 +132923,15 @@ function fillRubric(t){
 const pill = s => `<span class="rbx-st st-${s.toLowerCase()}">${esc(s)}</span>`;
 function formHtml(t){
   const cr = crits(), files = Object.values(state.files).filter(f => isDoc(f) && f.id !== R.rubFid && (f.taskIds.includes(t.id) || (t.courseId && f.courseId === t.courseId))).sort((a, b) => (b.taskIds.includes(t.id) - a.taskIds.includes(t.id)) || String(a.name).localeCompare(String(b.name))).slice(0, 40);
-  const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0;
+  const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0, nb = R.fromWS && bodyLen(R.draft) || n;
   // in Writing Studio the draft is the paper on My Doc (the rubric is all there is to add)
-  const draftPart = R.embed ? (R.fromWS ? `<p class="mini rbx-from" style="margin:0">Checking your paper from My Doc (about ${n.toLocaleString()} words).</p>` : `<div class="rbx-row"><span class="mini">Add your paper on My Doc first: Rubric Check reads it from there.</span><button type="button" class="btn small" data-ws-go="doc">Go to My Doc</button></div>`) : null;
+  const draftPart = R.embed ? (R.fromWS ? `<p class="mini rbx-from" style="margin:0">Checking your paper from My Doc (about ${nb.toLocaleString()} words${nb < n ? ", not counting its reference list" : ""}).</p>` : `<div class="rbx-row"><span class="mini">Add your paper on My Doc first: Rubric Check reads it from there.</span><button type="button" class="btn small" data-ws-go="doc">Go to My Doc</button></div>`) : null;
   return `<p style="margin:0">Add the rubric, and see which criteria your ${R.embed ? "paper" : "draft"} looks weak on before you submit. It gives feedback only: it never writes or rewrites your work.</p>${lastTimeHtml(t)}
     <label class="f"><span class="lh">Rubric <span class="hint" data-rb-cr>${cr.length ? `${cr.length} criteri${cr.length === 1 ? "on" : "a"} found` : ""}</span></span><textarea data-rb-rub rows="6" data-noenter placeholder="- Clear thesis that takes a position (20 points)&#10;- Uses at least 4 scholarly sources (15 points)&#10;- Addresses a counterargument (15 points)">${esc(R.rubric)}</textarea></label>
     <div class="rbx-row"><span class="mini" data-rb-rubsrc>${esc(R.rubSrc)}</span><label class="btn small rbx-pick">Choose a File<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-rubfile class="sr" tabindex="-1" aria-label="Choose the rubric file"></label></div>
     ${draftPart != null ? draftPart : `<label class="f"><span class="lh">Your Draft <span class="hint" data-rb-n>${n ? `about ${n} words` : ""}</span></span><textarea data-rb-draft rows="8" data-noenter placeholder="Paste your draft here">${esc(R.draft)}</textarea></label>
     <div class="rbx-row"><span class="mini" data-rb-draftsrc>${esc(R.draftSrc)}</span><label class="btn small rbx-pick">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-draftfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label>${files.length ? `<select data-rb-draftpick aria-label="Use a file in Studyboard"><option value="">Or use a file in Studyboard</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>`}
-    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}${ownKey() ? ", with your own AI key," : ""} to check it. Studyboard doesn't keep a copy.</p>
+    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}${ownKey() ? ", with your own AI key," : ""} to check it. ${onMyDoc(t) ? "It's kept only with this paper, on My Doc in Writing Studio." : "Studyboard doesn't keep a copy."}</p>
     ${R.err ? `<p class="mini rbx-err" role="alert" style="margin:0">${esc(R.err)}</p>` : ""}`;
 }
 const num = n => (Math.round(Number(n) * 10) / 10).toLocaleString();
@@ -132945,14 +132984,17 @@ function scoreHtml(t){
 function resultHtml(t){
   const r = R.res, fx = RBC.fixes(r.rows), strong = r.rows.filter(x => x.status === "Strong"), hasPts = r.rows.every(x => Number(x.pts) > 0);
   const weak = r.rows.filter(x => x.status === "Weak" || x.status === "Missing").length;
+  const at = x => window.SBWRITE && SBWRITE.draftView ? RBC.place(x.quote, R.draft) : null;
+  const met = RBC.stepsMet(r.rows, t.checklist);
   const item = x => { const risk = Math.round(RBC.atRisk(x) * 2) / 2; return `<li class="rbx-item st-${x.status.toLowerCase()}"><div class="rbx-top">${pill(x.status)}<b>${esc(RBC.nameOf(x))}</b>${x.pts != null ? `<span class="mini rbx-pts">${x.status !== "Strong" && hasPts && risk >= 1 ? `about ${num(risk)} of ${esc(num(x.pts))} points at risk` : `${esc(num(x.pts))} points`}</span>` : ""}</div>
-      ${x.quote ? `<p class="rbx-q mini">From your draft: “${esc(x.quote)}”</p>` : x.status === "Missing" ? `<p class="rbx-q mini">Not found in your draft.</p>` : ""}
+      ${x.quote ? `<p class="rbx-q mini">From your draft: “${esc(x.quote)}”${at(x) ? ` <button type="button" class="link-btn rbx-show" data-rb-show="${x.n}" aria-expanded="${R.show === x.n}">${R.show === x.n ? "Hide" : "Show in Draft"}</button>` : ""}</p>${R.show === x.n && at(x) ? SBWRITE.draftView(R.draft, at(x)) : ""}` : x.status === "Missing" ? `<p class="rbx-q mini">Not found in your draft.</p>` : ""}
       ${x.tip ? `<p class="rbx-tip">${esc(x.tip)}</p>` : ""}</li>`; };
-  return `${scoreHtml(t)}${lastTimeHtml(t)}
+  return `${R.err ? `<p class="mini rbx-err" role="alert" style="margin:0">${esc(R.err)}</p>` : R.busy ? `<p class="mini" role="status" style="margin:0">Checking your draft again…</p>` : ""}${scoreHtml(t)}${lastTimeHtml(t)}
+    ${met.length && !R.busy ? `<div class="rbx-met" role="status"><span>${met.length === 1 ? "1 step looks" : met.length + " steps look"} done now: ${esc(met.map(m => m.t.split(/[:,(]/)[0].trim()).join(", "))}.</span><button type="button" class="btn small" data-rb-tick>${met.length === 1 ? "Tick It" : "Tick Them"}</button></div>` : ""}
     ${r.summary ? `<p class="rbx-sum" style="margin:0">${esc(r.summary)}</p>` : ""}
     ${fx.length ? `<h3 class="fsec rbx-h">${fx.length === 1 ? "Fix This First" : `Fix These ${fx.length}`}<span class="mini">${hasPts ? "Most points at risk first" : "Biggest gap first"}</span></h3><ol class="rbx-list rbx-fixes">${fx.map(item).join("")}</ol>` : `<p class="rbx-ok" style="margin:0">Every criterion looks strong.</p>`}
     ${strong.length ? `<h3 class="fsec rbx-h">Already Strong<span class="mini">${strong.length}</span></h3><ul class="rbx-list rbx-strong">${strong.map(item).join("")}</ul>` : ""}
-    ${R.run && R.run.h && R.draft.trim() && RBC.hash(R.draft.trim()) !== R.run.h ? `<p class="mini rbx-stale" role="status" style="margin:0">Your draft changed since this check (${esc(agoTxt(R.run.at))}). Check again to see where it stands now.</p>` : ""}
+    ${R.run && R.run.h && R.draft.trim() && RBC.hash(R.draft.trim()) !== R.run.h ? `<p class="mini rbx-stale" role="status" style="margin:0">Your draft changed since this check (${esc(agoTxt(R.run.at))}). Check again to see where it stands now. <button type="button" class="link-btn" data-rb-form>Change the Rubric</button></p>` : ""}
     ${r.skipped > 0 ? `<p class="mini" style="margin:0">${r.skipped} criteri${r.skipped === 1 ? "on wasn't" : "a weren't"} checked. Check again to include ${r.skipped === 1 ? "it" : "them"}.</p>` : ""}
     ${R.cut && R.cut.cut ? `<p class="mini" style="margin:0">Your draft is long (about ${R.cut.total} words), so the check read its first and last parts${R.cut.kept ? `, about ${R.cut.kept} words` : ""}.</p>` : ""}
     <p class="mini" style="margin:0">This is feedback to help you revise. Your writing stays your own: Rubric Check never writes or rewrites your work.${weak && !R.saved ? " Add the weak spots as steps on this task to work through them." : ""}</p>`;
@@ -132990,7 +133032,7 @@ function parts(t){
   } else if (R.view === "result" && R.res) {
     const weak = R.res.rows.filter(x => x.status === "Weak" || x.status === "Missing").length, add = RBC.steps(R.res.rows, t.checklist, () => "x").length;
     body = resultHtml(t);
-    foot = `<button type="button" class="btn" data-rb-back>Check Again</button><button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span>${weak ? `<button type="button" class="btn primary" data-rb-save ${add && !R.saved ? "" : "disabled"}>${R.saved ? `Added ${R.saved} Step${R.saved === 1 ? "" : "s"}` : add ? `Add ${add} Step${add === 1 ? "" : "s"} to This Task` : "Already on This Task"}</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}`;
+    foot = `<button type="button" class="btn" data-rb-back="again" ${R.busy ? "disabled" : ""}>${R.busy ? "Checking…" : "Check Again"}</button><button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span>${weak ? `<button type="button" class="btn primary" data-rb-save ${add && !R.saved ? "" : "disabled"}>${R.saved ? `Added ${R.saved} Step${R.saved === 1 ? "" : "s"}` : add ? `Add ${add} Step${add === 1 ? "" : "s"} to This Task` : "Already on This Task"}</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}`;
   } else {
     body = formHtml(t);
     foot = `<button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span><button type="button" class="btn primary ai-btn" data-rb-go ${R.busy ? "disabled" : ""}>${AI_ICON} ${R.busy ? "Checking…" : "Check My Draft"}</button>`;
@@ -133001,7 +133043,8 @@ function parts(t){
 hook("unlocked", id => { if (R.tid === id && R.view === "locked") { R.view = "form"; if (R.embed) R.embed.redraw(); else if (shown()) draw(); } });
 /* Writing Studio's Rubric tab: the same check, drawn in Writing Studio (its draft is the paper on My Doc); redraw draws Writing Studio */
 function tab(t, draftText, redraw){
-  if (R.tid !== t.id) { if (R.tid && !R.embed) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: t.id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, auto: false, view: "form", err: "", saved: 0}); }
+  if (R.tid !== t.id || !R.embed) keepTyped();
+  if (R.tid !== t.id) { if (R.tid && !R.embed) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: t.id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, auto: false, view: "form", err: "", saved: 0, wsKey: ""}); }
   // a check saved on the paper is there again after the app was closed
   if (!R.res && !R.busy && lastRun(t)) { load(t); if (R.view === "form" && !R.err) R.view = "result"; }
   if (!R.embed) { R.auto = false; if (sheetKept(KEY(t.id))) sheetDrop(KEY(t.id)); }
@@ -133013,16 +133056,23 @@ function tab(t, draftText, redraw){
   return {body: `<div class="rbx-in">${p.body}</div>`, foot: p.foot};
 }
 function tabWire(el, t){ R.el = el; wire(t); if (R.err && R.view === "form") { const e = el.querySelector(".rbx-err"); if (e && typeof aiShowStatus === "function") aiShowStatus(e); } }
-const tabOff = () => { R.embed = null; };
+const tabOff = () => { if (R.embed) keepTyped(); R.embed = null; };
 function wire(t){
   const q = s => R.el.querySelector(s);
   const su = q("[data-rb-setup]"); if (su) su.addEventListener("click", () => { const id = R.tid, emb = !!R.embed; aiSetupSheet(true, {back: () => emb && window.SBWRITE ? SBWRITE.open(id, "rubric") : open(id)}); });
-  const bk = q("[data-rb-back]"); if (bk) bk.addEventListener("click", () => { R.view = "form"; R.err = ""; draw(); if (!R.embed) fillRubric(t); });
+  const toForm = () => { R.view = "form"; R.err = ""; draw(); fillRubric(t); };
+  [q("[data-rb-back]"), q("[data-rb-form]")].forEach(b => { if (b) b.addEventListener("click", b.dataset.rbBack === "again" ? () => again(t.id) : toForm); });
+  R.el.querySelectorAll("[data-rb-show]").forEach(b => b.addEventListener("click", () => { const n = Number(b.dataset.rbShow); R.show = R.show === n ? -1 : n; draw(); const e = R.el.querySelector(`[data-rb-show="${n}"]`); if (e) e.focus({preventScroll: true}); }));
+  { const mk = q(".ws-dv .ws-mark"); if (mk && !R.embed) { const dv = mk.closest(".ws-dv"); dv.scrollTop = Math.max(0, mk.getBoundingClientRect().top - dv.getBoundingClientRect().top + dv.scrollTop - 40); } }
+  const tk = q("[data-rb-tick]"); if (tk) tk.addEventListener("click", () => {
+    const x = state.tasks[t.id]; if (!x || !R.res) return; const ids = RBC.stepsMet(R.res.rows, x.checklist).map(m => m.id); if (!ids.length) return;
+    applyChanges([{kind: "task", id: x.id, after: Object.assign(clone(x), {checklist: x.checklist.map(c => ids.includes(c.id) ? Object.assign({}, c, {done: true}) : c)})}], `Ticked ${ids.length} step${ids.length === 1 ? "" : "s"} on ${x.title}`); draw();
+  });
   const sv = q("[data-rb-save]"); if (sv) sv.addEventListener("click", () => save(t.id));
   const rub = q("[data-rb-rub]"), dr = q("[data-rb-draft]");
-  if (rub) rub.addEventListener("input", () => { R.rubric = rub.value; R.rubSrc = ""; const c = crits().length, h = q("[data-rb-cr]"), s = q("[data-rb-rubsrc]"); if (h) h.textContent = c ? `${c} criteri${c === 1 ? "on" : "a"} found` : ""; if (s) s.textContent = ""; });
-  if (dr) dr.addEventListener("input", () => { R.draft = dr.value; R.draftSrc = ""; const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0, h = q("[data-rb-n]"), s = q("[data-rb-draftsrc]"); if (h) h.textContent = n ? `about ${n} words` : ""; if (s) s.textContent = ""; });
-  const take = (which, text, src) => { if (which === "rub") { R.rubric = text; R.rubSrc = src; } else { R.draft = text; R.draftSrc = src; } R.err = ""; draw(); };
+  if (rub) rub.addEventListener("input", () => { R.rubric = rub.value; R.rubSrc = ""; R.rubNew = true; keepSoon(); const c = crits().length, h = q("[data-rb-cr]"), s = q("[data-rb-rubsrc]"); if (h) h.textContent = c ? `${c} criteri${c === 1 ? "on" : "a"} found` : ""; if (s) s.textContent = ""; });
+  if (dr) dr.addEventListener("input", () => { R.draft = dr.value; R.draftSrc = ""; R.draftNew = true; keepSoon(); const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0, h = q("[data-rb-n]"), s = q("[data-rb-draftsrc]"); if (h) h.textContent = n ? `about ${n} words` : ""; if (s) s.textContent = ""; });
+  const take = (which, text, src) => { if (which === "rub") { R.rubric = text; R.rubSrc = src; R.rubNew = true; } else { R.draft = text; R.draftSrc = src; R.draftNew = true; } R.err = ""; keepTyped(); draw(); };
   const fail = msg => { R.err = msg; draw(); };
   [["rub", "[data-rb-rubfile]"], ["draft", "[data-rb-draftfile]"]].forEach(([which, sel]) => { const inp = q(sel); if (inp) inp.addEventListener("change", async () => {
     const f = inp.files && inp.files[0]; if (!f) return;
@@ -133038,6 +133088,16 @@ function wire(t){
   });
   const go = q("[data-rb-go]"); if (go) go.addEventListener("click", () => run(t.id));
 }
+/* Check Again: a draft that changed since the last check is checked straight away. The same draft, or a rubric that can't be found,
+   opens the form instead; so does the free plan's own check, so the month's one is never spent by a tap on a result. */
+async function again(id){
+  const t = state.tasks[id]; if (!t || R.busy) return;
+  if (R.tid !== id) return;
+  if (!R.rubric.trim()) { const a = await autoRubric(t); if (a && R.tid === id && !R.rubric.trim()) { R.rubric = a.text; R.rubSrc = a.src; R.rubFid = a.fid || ""; } }
+  const d = R.draft.trim(), changed = !!d && !!R.run && RBC.hash(d) !== R.run.h;
+  if (changed && R.rubric.trim() && own() && !lockedFor(id) && d.split(/\s+/).length >= 30) { R.view = "result"; await run(id); return; }
+  R.view = own() ? "form" : "nokey"; R.err = ""; draw(); fillRubric(t);
+}
 async function run(id){
   const t = state.tasks[id]; if (!t || R.busy) return;
   if (!own()) { R.view = "nokey"; draw(); return; }
@@ -133045,9 +133105,14 @@ async function run(id){
   if (lockedFor(id) && left(id) <= 0) { R.view = "locked"; draw(); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
+  // the draft just kept on My Doc is checked as it's kept there, so Submit knows this check is of that draft
+  keepTyped();
+  if (!R.embed && R.wsKey) { const d = wsDraft(id); if (d && SBWRITE.CITE.capDraft(R.draft, 60000) === d) R.draft = d; }
   // the free plan's free check is taken once the AI has checked the draft (below): an AI error, an answer that makes no sense or a
   // cancel costs nothing. The check above already stops a month whose free one is spent before the AI starts
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
+  // a length the assignment asks for doesn't count the reference list (as in Writing Studio)
+  draft.body = bodyLen(R.draft);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
   try {
@@ -133070,7 +133135,7 @@ async function run(id){
       if (!/^(From (the rubric your school site|this task's notes|the rubric in this task's notes|the attached file)|The rubric you added)/.test(R.rubSrc) && R.rubric.trim() !== String(now.rubricText || "").trim()) after.rubricText = R.rubric.trim().slice(0, 12000);
       applyChanges([{kind: "task", id, after}], null);
     }
-    Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0});
+    Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0, show: -1});
   } catch (e) {
     // (nothing to give back: the free check is taken only once the AI has checked the draft)
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
@@ -133140,6 +133205,9 @@ css.textContent = `
 .rbx-delta{color:var(--ink)}
 .rbx-delta.up b{color:color-mix(in srgb,#1D6B3D 85%,var(--ink))}
 .rbx-delta.down b{color:color-mix(in srgb,#B42318 80%,var(--ink))}
+.rbx-met{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,#2E9E5B 12%,var(--surface));min-width:0}
+.rbx-met > span{flex:1 1 200px;min-width:0}
+.rbx-show{font-style:normal;white-space:nowrap}
 .rbx-h{margin:4px 0 0;display:flex;align-items:baseline;gap:8px}
 .rbx-h .mini{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
 .rbx-pts{white-space:nowrap}
@@ -133149,7 +133217,9 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBRUBRIC = {taskBtn, canFree, open, RBC, state: () => R, tab, tabWire, tabOff, found, lastRun, proof, likelyTxt, likelyPct, needOf};
+// the criteria of a rubric already here as text (not one still in a file), for the line above a paper's outline
+const critsOf = t => { const n = String((t && t.notes) || ""), x = !t ? "" : R.tid === t.id && R.rubric.trim() ? R.rubric : String(t.rubricText || "").trim() || (LMS_F.map(f => t[f] && t[f].rub && RBC.lmsText(t[f].rub)).find(Boolean) || "") || (RBC.looks(n, lines) ? n : inlineRubric(n)); return x ? RBC.criteria(x, lines) : []; };
+window.SBRUBRIC = {taskBtn, canFree, open, again, critsOf, RBC, state: () => R, tab, tabWire, tabOff, found, lastRun, proof, likelyTxt, likelyPct, needOf};
 })();
 /* ===== module: 99-fix-grade.js ===== */
 /* Fix This Grade (Pro; after the free weeks, one free use a month for each course: PLAN.runsLeft("fix", course id)).
@@ -135030,7 +135100,24 @@ const SOLVE = (() => {
     if (r.similar) L.push("", `Try a similar one: ${r.similar.question}`, `Answer: ${r.similar.answer}`);
     return L.join("\n").slice(0, 7900);
   }
-  return {clean, ok, noteText, KINDS};
+  /* A worked question kept on its task (t.solved, the last 5), to read again: short, as the task is synced. Text is cut at a word (never inside
+     a formula), and one still long after that loses its extras first: the similar question, the mistake, the check, then each step's why. */
+  const KEEP = 5, MAX = 3200;
+  const cut = (s, n) => { s = str(s); if (s.length <= n) return s; let c = s.slice(0, n - 1); const sp = c.lastIndexOf(" "); if (sp > n * 0.6) c = c.slice(0, sp); if ((c.match(/(^|[^\\])\$/g) || []).length % 2) c = c.slice(0, c.lastIndexOf("$")); return c.trim() + "…"; };
+  function pack(r, at){
+    const x = {at, s: r.subject || undefined, q: cut(r.question, 500), i: cut(r.idea, 260) || undefined, st: r.steps.map(s => ({t: cut(s.title, 90), w: cut(s.work, 420), y: cut(s.why, 160) || undefined})), a: cut(r.answer, 500), c: cut(r.check, 200) || undefined, m: cut(r.mistake, 200) || undefined,
+      sim: r.similar ? {q: cut(r.similar.question, 300), h: cut(r.similar.hint, 160) || undefined, a: cut(r.similar.answer, 300)} : undefined};
+    const big = () => JSON.stringify(x).length > MAX;
+    ["sim", "m", "c"].forEach(k => { if (big()) delete x[k]; });
+    if (big()) x.st.forEach(s => { delete s.y; });
+    if (big()) x.st.forEach(s => { s.w = cut(s.w, 240); });
+    return x;
+  }
+  const unpack = x => clean({readable: true, subject: x.s, question: x.q, idea: x.i, steps: (Array.isArray(x.st) ? x.st : []).map(s => ({title: s && s.t, work: s && s.w, why: s && s.y})), answer: x.a, check: x.c, mistake: x.m, similar: x.sim ? {question: x.sim.q, hint: x.sim.h, answer: x.sim.a} : null});
+  const kept = list => (Array.isArray(list) ? list : []).filter(x => x && x.q && x.a && Array.isArray(x.st) && x.st.length && Number(x.at) > 0);
+  // the same question worked again takes the place of the one before
+  const keep = (list, x) => kept(list).filter(y => y.q !== x.q).concat([x]).slice(-KEEP);
+  return {clean, ok, noteText, cut, pack, unpack, kept, keep, KINDS};
 })();
 /*SOLVE-END*/
 
@@ -135076,8 +135163,11 @@ const IMG_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
 // text with formulas: $...$ drawn as maths (01-math.js), the rest as text with its line breaks
 const rich = s => { try { return mathSplit(String(s || "")).map(p => p.m ? mathHtml(p.s, p.d) : esc(p.s).replace(/\n/g, "<br>")).join(""); } catch (e) { return esc(String(s || "")).replace(/\n/g, "<br>"); } };
 const fill = s => { try { return window.SBMATHAI && /\[\[/.test(s) ? SBMATHAI.fill(s).text : s; } catch (e) { return s; } };
-const ONE_KEY = "studyboard:solve:one";   // "0" when the student chose to see every step at once
-const oneAtATime = () => { try { return localStorage.getItem(ONE_KEY) !== "0"; } catch (e) { return true; } };
+// Worked before on this task: each opens again as it was, with no AI (and with none of the free problems left)
+const solvedOf = id => SOLVE.kept(id && state.tasks[id] && state.tasks[id].solved);
+const whenAt = ms => { const n = Math.floor((new Date(todayISO() + "T23:59:59") - ms) / 864e5); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : new Date(ms).toLocaleDateString(undefined, {month: "short", day: "numeric"}); };
+const pastHtml = id => { const l = solvedOf(id); return l.length ? `<div class="slv-past"><b class="lh">Worked Before</b><ul>${l.slice().reverse().map(x => `<li><button type="button" class="link-btn" data-slv-past="${Number(x.at)}">${rich(SOLVE.cut(x.q, 110))}</button><span class="mini">${esc(whenAt(x.at))}</span></li>`).join("")}</ul></div>` : ""; };
+const pastWire = (el, o) => el.querySelectorAll("[data-slv-past]").forEach(b => b.addEventListener("click", () => { sheetDrop("solve"); if (dlg.open) dlg.close(); setTimeout(() => open({taskId: o.taskId, courseId: o.courseId, past: Number(b.dataset.slvPast)}), 0); }));
 
 /* The free problems spent: Stuck? still opens where it lives (tagged PRO), with the shared locked look (SBPRO.lockedLook) over how
    the worked answer to this task's question would be laid out, and Unlock with Pro (the same as Mock Exam) */
@@ -135087,16 +135177,19 @@ function lockedSheet(o){
     <section><b>Step 1</b><p>······ ········ ····· ·········</p></section><section><b>Step 2</b><p>········ ····· ·······</p></section><section><b>The Answer</b><p>·········</p></section></div>`;
   const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(inner, {feature: "solve", primary: true, why: WHY,
     say: `You've used your free problems${left() <= 0 && PLAN.runsBack && PLAN.runsBack("solve") ? `. More come ${PLAN.runsBack("solve")}` : ""}. With Pro, get every question on ${name} worked step by step.`}) : "";
-  openSheet(`<div class="sheet slv-sheet slv-locked">${head("Stuck?")}<div class="sheet-body">${look}</div>
+  openSheet(`<div class="sheet slv-sheet slv-locked">${head("Stuck?")}<div class="sheet-body">${look}${pastHtml(o.taskId)}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
+  pastWire(dlg.querySelector(".slv-locked"), o);
 }
 function open(o){
   o = o || {};
   if (typeof inPreview === "function" && inPreview()) { toast("Stuck? works in the Studyboard app, not in this preview."); return; }
-  if (locked() && left() <= 0) { lockedSheet(o); return; }
-  if (!aiReady("solve")) { aiSetupSheet(true, {feature: "Stuck?"}); return; }
+  // one worked before opens again as it was; its steps can be explained again while a new question could be asked
+  const past = o.past ? solvedOf(o.taskId).find(x => Number(x.at) === o.past) : null, asks = !(locked() && left() <= 0) && aiReady("solve");
+  if (!past && locked() && left() <= 0) { lockedSheet(o); return; }
+  if (!past && !aiReady("solve")) { aiSetupSheet(true, {feature: "Stuck?"}); return; }
   const KK = "solve";
-  if (!o.file && !o.text && sheetResume(KK)) return;
+  if (!past && !o.file && !o.text && sheetResume(KK)) return;
   sheetDrop(KK);
   const tk = o.taskId && state.tasks[o.taskId], cid0 = o.courseId || (tk && tk.courseId) || "";
   const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, pool: null, simGot: "", course: cid0 && courseOf(cid0) ? cid0 : ui.filter !== "all" && ui.filter ? ui.filter : ""};
@@ -135112,6 +135205,7 @@ function open(o){
       <label class="f"><span class="lh">Or type the question</span><textarea id="slvText" rows="3" maxlength="2000" placeholder="Type it here, or say which one in the photo (like &quot;question 3&quot; or &quot;I'm stuck on part b&quot;)">${esc(o.text || "")}</textarea></label>
       <label class="f">Course <span class="hint">Optional</span><select id="slvCourse">${courseSelectHtml(S.course)}</select></label>
       ${badge}
+      ${pastHtml(o.taskId)}
       <p class="status-msg" id="slvStatus" style="margin:0" aria-live="polite"></p>
     </div>
     <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="slvGo">${AI_ICON} Solve It</button></div></form>`);
@@ -135147,6 +135241,9 @@ function open(o){
   dropEl.addEventListener("drop", e => { if (!S.result) add([...((e.dataTransfer && e.dataTransfer.files) || [])]); });
   $("#slvSrcs").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { const i = Number(b.dataset.rm), u = S.urls[i]; if (u) try { URL.revokeObjectURL(u); } catch (er) {} S.srcs.splice(i, 1); S.urls.splice(i, 1); drawSrcs(); } });
   $("#slvCourse").addEventListener("change", e => { S.course = e.target.value; });
+  pastWire(form, {taskId: o.taskId, courseId: S.course});
+  // the worked question on its task, quietly (seen: every step has been opened, so it opens whole next time)
+  const keepOn = (R, at, seen) => { const x = o.taskId && state.tasks[o.taskId]; if (!x) return; const p = Object.assign(SOLVE.pack(R, at), seen ? {all: 1} : {}); applyChanges([{kind: "task", id: x.id, after: Object.assign(clone(x), {solved: SOLVE.keep(x.solved, p)})}], null); };
 
   $("#slvGo").addEventListener("click", async () => {
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
@@ -135174,7 +135271,8 @@ function open(o){
         if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
         took = true;
       }
-      S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length; S.simGot = "";
+      S.result = R; S.typed = typed; S.shown = 1; S.simGot = ""; S.at = Date.now();
+      keepOn(R, S.at, R.steps.length < 2);
       S.pool = toPool(S.course, R.question, R.answer, false);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
       try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
@@ -135194,7 +135292,7 @@ function open(o){
       ${s.work ? `<div class="slv-work">${rich(s.work)}</div>` : ""}
       ${s.why ? `<p class="slv-why"><b>Why:</b> ${rich(s.why)}</p>` : ""}
       ${S.more[i] && S.more[i].text ? `<div class="slv-more" role="note">${rich(S.more[i].text)}</div>` : ""}
-      ${S.more[i] && S.more[i].text ? "" : `<button type="button" class="link-btn slv-more-b" data-more="${i}"${S.more[i] && S.more[i].busy ? " disabled" : ""}>${S.more[i] && S.more[i].busy ? "Explaining…" : S.more[i] && S.more[i].err ? "Couldn't explain that. Try again" : "Explain this step more simply"}</button>`}
+      ${(S.more[i] && S.more[i].text) || !asks ? "" : `<button type="button" class="link-btn slv-more-b" data-more="${i}"${S.more[i] && S.more[i].busy ? " disabled" : ""}>${S.more[i] && S.more[i].busy ? "Explaining…" : S.more[i] && S.more[i].err ? "Couldn't explain that. Try again" : "Explain this step more simply"}</button>`}
     </div></li>`;
   function draw(){
     const R = S.result, n = R.steps.length, shown = Math.min(S.shown, n), all = shown >= n;
@@ -135211,18 +135309,18 @@ function open(o){
           ${S.simHint ? `<p class="slv-check"><b>Hint:</b> ${rich(R.similar.hint)}</p>` : ""}
           ${S.simAns ? `<p class="slv-check"><b>Answer:</b> ${rich(R.similar.answer)}</p>` : ""}
           <div class="row-actions">${!S.simHint && !S.simAns && R.similar.hint ? `<button type="button" class="btn small" id="slvHint">Show a Hint</button>` : ""}${S.simAns ? "" : `<button type="button" class="btn small" id="slvSimAns">Show the Answer</button>`}</div>
-          ${S.simAns && S.pool && !S.simGot ? `<div class="slv-got" role="group" aria-label="Could you do it?"><span>Could you do it on your own?</span><button type="button" class="btn small" data-slv-got="yes">I Got It</button><button type="button" class="btn small" data-slv-got="no">I Couldn't</button></div>` : ""}
+          ${S.simAns && (S.pool || past) && !S.simGot ? `<div class="slv-got" role="group" aria-label="Could you do it?"><span>Could you do it on your own?</span><button type="button" class="btn small" data-slv-got="yes">I Got It</button><button type="button" class="btn small" data-slv-got="no">I Couldn't</button></div>` : ""}
           ${S.simGot ? `<p class="mini slv-pool" role="status">${esc(S.simGot)}</p>` : ""}</section>` : ""}` : ""}
       ${S.pool ? `<p class="mini slv-pool" role="status">${esc(poolLine(S.pool))}</p>` : ""}`;
     $(".sheet-foot").innerHTML = `<button type="button" class="btn" id="slvNew">Solve Another</button><span class="spacer"></span>${S.saved ? `<span class="mini" role="status">Saved to Notes</span>` : `<button type="button" class="btn${all ? " primary" : ""}" id="slvSave">Save as a Note</button>`}`;
     try { mathPending(form); } catch (e) {}
     const on = (q, fn) => { const el = $(q); if (el) el.addEventListener("click", fn); };
-    const reveal = k => { S.shown = k; draw(); const li = form.querySelector(`.slv-step[data-step="${Math.min(k, n) - 1}"]`), tgt = k >= n ? $(".slv-ans") || li : li; if (tgt) try { tgt.scrollIntoView({block: "nearest", behavior: "smooth"}); } catch (e) {} };
+    const reveal = k => { S.shown = k; if (k >= n && S.at) { keepOn(R, S.at, true); S.at = 0; } draw(); const li = form.querySelector(`.slv-step[data-step="${Math.min(k, n) - 1}"]`), tgt = k >= n ? $(".slv-ans") || li : li; if (tgt) try { tgt.scrollIntoView({block: "nearest", behavior: "smooth"}); } catch (e) {} };
     on("#slvNext", () => reveal(shown + 1));
-    on("#slvAll", () => { try { localStorage.setItem(ONE_KEY, "0"); } catch (e) {} reveal(n); });
+    on("#slvAll", () => reveal(n));
     on("#slvHint", () => { S.simHint = true; draw(); });
     on("#slvSimAns", () => { S.simAns = true; draw(); });
-    on("#slvNew", () => { sheetDrop(KK); if (dlg.open) dlg.close(); setTimeout(() => open({}), 0); });
+    on("#slvNew", () => { sheetDrop(KK); if (dlg.open) dlg.close(); setTimeout(() => open({taskId: o.taskId, courseId: S.course}), 0); });
     on("#slvSave", () => { addNoteText(SOLVE.noteText(R), S.course, "yellow"); S.saved = true; draw(); toast("Saved to your notes", null, {label: "Open Notes", fn: () => { if (dlg.open) dlg.close(); ui.tab = "notes"; render(); }}); });
     form.querySelectorAll("[data-more]").forEach(b => b.addEventListener("click", () => explain(Number(b.dataset.more))));
     // the similar one, done or not: saved to the exam's practice too (missed when they couldn't), so it comes back before the exam
@@ -135246,7 +135344,8 @@ function open(o){
     if (!S.dropped && form.isConnected) draw();
   }
   if (o.file) add([o.file]);
-  if (window.__SB_TEST) window.__sbSolve = {S, draw, show: R => { S.result = SOLVE.clean(R, fill); S.shown = oneAtATime() ? 1 : S.result.steps.length; draw(); }};
+  if (past) { S.result = SOLVE.unpack(past); S.shown = past.all ? S.result.steps.length : 1; S.at = past.all ? 0 : Number(past.at); draw(); }
+  if (window.__SB_TEST) window.__sbSolve = {S, draw, show: R => { S.result = SOLVE.clean(R, fill); S.shown = 1; draw(); }};
 }
 
 /* A worked question to the practice pool of the course's next exam (SBPREP.poolAdd, guarded: the exam spine may not be there).
@@ -135301,6 +135400,9 @@ css.textContent = `
 .slv-open{display:inline-flex;align-items:center;gap:6px}
 .slv-got{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .slv-got > span{font-weight:600;margin-right:auto}
+.slv-past{display:grid;gap:4px}.slv-past ul{list-style:none;margin:0;padding:0;display:grid}
+.slv-past li{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)}
+.slv-past .link-btn{text-align:left;min-width:0;overflow-wrap:anywhere;font-weight:600}.slv-past .mini{flex:none}
 .slv-pool{margin:0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
 .slv-task{display:inline-flex;align-items:center;gap:6px}
 `;
@@ -137866,6 +137968,16 @@ const CITE = (() => {
     return out.filter(e => e.t.length >= 15 && (YEAR.test(e.t) || /\b10\.\d{4,9}\/|https?:\/\/|\bISBN/i.test(e.t))).slice(0, 80);
   }
   const refEntries = d => refEntriesAt(d).map(e => e.t);
+  // The draft without its reference list, for a length asked for in words (a required length never counts the list). The last such heading that
+  // has entries under it: an essay's own section called "Sources" stays in, and so does an appendix after the list
+  function bodyOf(draftIn){
+    const draft = String(draftIn || "").replace(/\r\n?/g, "\n"); let ref = refSection(draft); if (!ref) return draft;
+    let at = ref.at;
+    for (let r = ref; !r.bare && (r = refSection(r.body)) && !r.bare;) { at = draft.length - ref.body.length + r.at; ref = r; }
+    if (!ref.bare && !refEntriesAt(draft.slice(at)).length) return draft;
+    const stop = /\n[ \t]*(appendix|appendices)\b[^\n]{0,60}(\n|$)/i.exec(ref.body);
+    return draft.slice(0, at) + (stop ? ref.body.slice(stop.index) : "");
+  }
   const ABBR = /(?:^|[\s(.])(?:\p{Lu}|vol|nos?|pp?|eds?|al|inc|jr|sr|st|dr|mr|mrs|ms|co|ltd|corp|rev|trans|n\.d|u\.s|u\.k|e\.g|i\.e|ch|para|fig|dept|univ|ser)$/iu;
   // splits at full stops that end a part (not after an initial or an abbreviation); "Smith, Jordan A." at the start still ends the first part
   function segs(s){
@@ -137973,7 +138085,7 @@ const CITE = (() => {
   }
   return {TYPES, LABEL, CONT, NAMES, names, namesText, person, familyOf, date, parseDate, dateParts, yearOf, isoOf, clean, mapType, parseId, isbnOk, fromOpenLibrary, fromHtml, hostOf, keyName,
     parseBibTeX, parseRIS, parseCslJson, parseAny, toBibTeX, toRIS, toCslJson, dupOf, runs, runsHtml, runsText, engine, styleInfo, plain, check, rules, headingOf, detex, sentenceCase, looksTitleCase,
-    diffIssues, issueKeys, hash, capDraft, applyEdits, refAdd, sentenceAt, refEntries, refEntriesAt, parseRef, authorsOf, segs, quotesIn, refSection, parseCite, profileOf, refDiff,
+    diffIssues, issueKeys, hash, capDraft, applyEdits, refAdd, sentenceAt, refEntries, refEntriesAt, bodyOf, parseRef, authorsOf, segs, quotesIn, refSection, parseCite, profileOf, refDiff,
     narrOf, citePlace};
   /* Cite Here: a citation where the student clicked. The style's own citation is the one in brackets, "(Lingam et al., 2024)"; in the middle
      of a sentence the authors are part of it, "Lingam et al. (2024)" (APA, Harvard, Chicago), or just named, "Lingam et al." (MLA, which
@@ -138048,7 +138160,19 @@ const STAGE = (() => {
   const inRange = (w, g) => !!g && w > 0 && (!g.lo || w >= g.lo) && (!g.hi || w <= g.hi);
   // progress from the draft's words: never 100 (only handing it in finishes it)
   const pct = (w, g) => g && g.aim > 0 && w > 0 ? Math.max(1, Math.min(95, Math.round(w / g.aim * 100))) : null;
-  /* s: {done, src, min, q, secs, filled, placed, words, goal, chk: null | {err} (the citation check of the draft as it is now),
+  /* Does a task read as writing, and as writing from sources? {writing, sources}, from its title and its instructions (min: how many sources they
+     ask for). A Python project, a lab safety sheet or a chapter review isn't a paper, so it gets no stage; a reflection is one, but it starts
+     with the draft, as nothing asks for research. */
+  const TITLED = /\b(essays?|papers?|reports?|thesis|dissertation|drafts?|write[- ]?ups?|writing|reflections?|proposals?|reviews?|portfolios?|speech|articles?|memos?|briefs?|research|annotated|bibliograph(?:y|ies)|literature|presentation|summary|summaries|responses?|critiques?|commentary|journals?|narratives?|abstract|letters?|stor(?:y|ies)|case stud(?:y|ies)|discussion posts?|(?:literary|rhetorical|critical|film|poetry) analysis)\b/i;
+  const NOT_TITLED = /\b(?:past|practice|exam|sample|specimen)\s+papers?\b|\b(?:chapter|ch\.?|unit|exam|test|midterm|final|quiz|module|lecture|week)\s*\d*\s+reviews?\b|\breviews?\s+(?:sheets?|guide|questions|packet|problems|session|exercises?)\b|\bpaper\s+(?:airplanes?|towns?|chromatography|mach[eé]|plates?)\b|\b(?:free|short|multiple)[- ]responses?\b/gi;
+  const TOLD = /\b(essay|(?:research|term|reflection) paper|write[- ]?up|written report|lab report|thesis statement|annotated bibliography|cover letter|APA|MLA)\b/i;
+  const SOURCED = /\b(sources|cit(?:e|es|ed|ing|ations?)|references|bibliograph\w*|works cited|scholarly|peer[- ]reviewed|research|(?:primary|secondary) source|APA|MLA|Turabian|IEEE)\b/i;
+  function reads(title, req, min){
+    const t = String(title || "").replace(NOT_TITLED, " "), r = String(req || ""), asked = r.replace(/\b(?:no|without|don't (?:use|cite|need)(?: any)?)\s+(?:outside |external |other )?(?:sources|research|citations|references)\b/gi, " ");
+    const writing = TITLED.test(t) || !!goal(r) || min > 0 || TOLD.test(r);
+    return {writing, sources: writing && (min > 0 || SOURCED.test(t) || /\b(thesis|dissertation|literature)\b/i.test(t) || SOURCED.test(asked))};
+  }
+  /* s: {done, src, min, noSrc (nothing asks for sources), q, secs, filled, placed, words, goal, chk: null | {err} (the citation check of the draft as it is now),
      rub (a rubric is found), rubRun (a Rubric Check of the draft as it is now)}.
      Returns {key, met: {research, ...}, line, sub, steps: [{k, name, state: done|now|todo}]} */
   function of(s){
@@ -138066,7 +138190,7 @@ const STAGE = (() => {
     else if (w > 0) key = !met.draft ? "draft" : met.check ? "submit" : "check";
     else if ((s.secs || 0) >= 1) key = met.outline ? "draft" : "outline";
     else if ((s.src || 0) || (s.q || 0)) key = met.research ? "outline" : "research";
-    else key = "research";
+    else key = s.noSrc ? "draft" : "research";
     const at = key === "done" ? KEYS.length : KEYS.indexOf(key);
     const steps = KEYS.map((k, i) => ({k, name: NAME[k], state: key === "done" || (i < at && met[k]) ? "done" : i === at ? "now" : "todo"}));
     const pl = (n, x) => `${fmt(n)} ${x}${n === 1 ? "" : "s"}`;
@@ -138080,7 +138204,7 @@ const STAGE = (() => {
     const line = key === "done" ? "Submitted" : `${NAME[key]}: ${sub[key]}`;
     return {key, met, steps, sub, line};
   }
-  return {KEYS, NAME, goal, given, goalTxt, inRange, pct, of, fmt};
+  return {KEYS, NAME, goal, given, goalTxt, inRange, pct, reads, of, fmt};
 })();
 /*STAGE-END*/
 
@@ -138247,7 +138371,7 @@ const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (!(w
 // The draft kept on the paper (t.ws.draft): its text (capped), where it came from and when; and the last check (t.ws.chk): when, on which version of
 // the draft, and what it found (the issues' titles, so the next check can say what changed)
 const MAX_SRC = 150, MAX_Q = 300, MAX_SEC = 30, MAX_DRAFT = 60000;
-const W = {tid: "", tab: "", view: "", edit: null, paste: "", res: null, busy: "", err: "", el: null, hlPick: null, inp: "", note: "", z: null, imp: null, find: null, found: null, show: null, diff: null, also: null, hub: "", pick: null};
+const W = {tid: "", tab: "", view: "", edit: null, paste: "", res: null, busy: "", err: "", el: null, hlPick: null, inp: "", note: "", z: null, imp: null, find: null, found: null, show: null, diff: null, also: null, hub: "", pick: null, box: null};
 // the linked document (a Google Doc or a Word file in OneDrive): which one, and its name and address to open it
 const ldNorm = l => l && typeof l === "object" && (l.p === "google" || l.p === "microsoft" || l.p === "file") && typeof l.id === "string" && /^[\w!.-]{1,200}$/.test(l.id)
   ? {p: l.p, id: l.id, drive: typeof l.drive === "string" && /^[\w!.-]{1,200}$/.test(l.drive) ? l.drive : "", name: String(l.name || "").slice(0, 200), url: /^https:\/\//.test(String(l.url || "")) ? String(l.url).slice(0, 600) : "", big: !!l.big} : null;
@@ -138261,6 +138385,20 @@ function wsOf(t){
     tk: Array.isArray(w.tk) ? w.tk.slice(0, 20) : [], wt: Number(w.wt) > 0 || Number(w.wt) === -1 ? Number(w.wt) : 0};
 }
 const makeDraft = (text, o) => { const t = CITE.capDraft(text, MAX_DRAFT); return Object.assign({t, at: Date.now(), h: CITE.hash(t)}, o || {}); };
+// which version of the draft this is (when it was kept, and its text)
+const draftKey = d => d ? d.at + ":" + d.h : "";
+/* Keeps a typed or pasted draft on the paper, quietly: no notice and no check. base: the version it was written over ("" when there was
+   none). A draft that came in since (from a linked document or another device) is never written over. Returns the new version's key, or null. */
+const canKeep = (tid, base) => { const t = state.tasks[tid]; return !!t && !lockedFor(tid) && eligible(t) && draftKey(wsOf(t).draft) === (base || ""); };
+function keepDraft(tid, text, base){
+  if (!canKeep(tid, base)) return null;
+  const t = state.tasks[tid], w = wsOf(t);
+  const d = String(text || "").trim() ? makeDraft(text, {from: "Pasted"}) : null;
+  if (d ? w.draft && w.draft.h === d.h : !w.draft) return draftKey(w.draft);
+  w.draft = d; if (!d) w.chk = null; w.style = w.style || styleOf(t, w);
+  save(t, w, null);
+  return draftKey(wsOf(state.tasks[tid]).draft);
+}
 function reqText(t){
   const parts = [t.notes || ""];
   ["cv", "bs", "bb", "md", "sg", "gc"].forEach(k => { const r = t[k] && t[k].rub; if (r && Array.isArray(r.cr)) parts.push(r.cr.map(c => `${c.t} ${c.d || ""}`).join("\n")); if (t[k] && t[k].desc) parts.push(String(t[k].desc)); });
@@ -138279,7 +138417,7 @@ function save(t, w, label, extra, more){
   const after = Object.assign(clone(cur), {ws});
   // Progress counts: the draft's words against the length asked for set the task's progress (at most 95%: handing it in finishes
   // it), unless the student set the progress by hand after the draft last changed
-  { const g = goalOf(cur, w), words = w.draft ? wordsIn(w.draft.t) : 0, p = STAGE.pct(words, g), byHand = Number(cur.pctAt) || 0;
+  { const g = goalOf(cur, w), words = bodyWords(w.draft), p = STAGE.pct(words, g), byHand = Number(cur.pctAt) || 0;
     if (p != null && cur.status !== "done" && !MILESTONE(cur.type) && !(byHand > (Number(w.draft.at) || 0)) && p !== Math.round(Number(cur.pct) || 0)) {
       after.pct = p;
       if (cur.status === "todo") { after.status = "doing"; if (typeof nextOrder === "function") after.order = nextOrder("doing"); }
@@ -138289,11 +138427,12 @@ function save(t, w, label, extra, more){
   const ticks = stepTicks(cur, w);
   if (ticks.length) {
     ws.tk = w.tk.concat(ticks.map(x => x.id)).slice(-20);
-    ticks.forEach(x => { const n = clone(x); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; if (typeof nextOrder === "function") n.order = nextOrder("done"); changes.push({kind: "task", id: x.id, after: n}); });
+    ticks.forEach(x => changes.push(stepDone(x)));
     label = `${label ? label + ". " : ""}Step done: ${ticks.map(x => x.title).join(", ")}`;
   } else if (w.tk.length) ws.tk = w.tk;
   applyChanges(changes, label === undefined ? null : label, extra);
 }
+function stepDone(x){ const n = clone(x); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; if (typeof nextOrder === "function") n.order = nextOrder("done"); return {kind: "task", id: x.id, after: n}; }
 // Which of a paper's steps are met: only the clearly measurable ones. A "find N sources" step once the paper has N sources, and a step that's only
 // about the citations ("Check the citations", "Format the bibliography") once the saved draft's latest check found nothing to fix.
 // Quotes, the outline, drafting, proofreading and handing in are never ticked here: only the student knows when those are done.
@@ -138304,7 +138443,7 @@ function stepTicks(parent, w){
 function stepMet(x, parent, w){
   const m = stepOf(x, parent, w); if (!m) return false;
   if (m.tab === "sources") return m.want > 0 && w.src.length >= m.want;
-  if (m.tab === "check") return !/\b(submit|hand in|turn in|upload|proofread|final|write|draft|revise|edit|polish)\b/i.test(String(x.title || "")) && /\b(citations?|bibliograph\w*|references?|works cited)\b/i.test(String(x.title || "")) && !!(w.draft && w.chk && w.chk.h === w.draft.h && !w.chk.err);
+  if (m.tab === "check") return CITE_STEP(x) && !!(w.draft && w.chk && w.chk.h === w.draft.h && !w.chk.err);
   return false;
 }
 const shown = () => !!W.el && dlg.open && dlg.contains(W.el);
@@ -138336,7 +138475,10 @@ function citeOf(t, w, sid, page){
 
 /* A milestone of a broken-down paper opens its paper's Studio on the tab for that step, with how far along it is */
 const STEP_TABS = [[/\b(find|collect|gather|search|choose)\b.*\bsources?\b|\bsources?\b.*\b(find|collect)|\bresearch and (gather|plan)/i, "sources"], [/\b(take notes|annotate|read and)\b/i, "quotes"],
-  [/\boutline\b|\bdraft\b|\bwrite the\b|\brevise\b/i, "outline"], [/\bproofread|\bcitations?\b|\bbibliograph|\bformat\b/i, "check"]];
+  [/\boutline\b/i, "outline"], [/\b(first|rough) draft\b|\bwrite (?:the|your|a|an)\b(?!\s+(?:bibliograph|references|citations|works cited))/i, "doc"],
+  [/\b(?:proofread|revis|edit\b|polish)|\bcitations?\b|\bbibliograph|\bformat\b/i, "check"], [/\bdraft\b/i, "doc"]];
+// a step that is only about the citations (a clean check meets it); revising and proofreading are the student's to call done
+const CITE_STEP = t => !/\b(submit|hand in|turn in|upload|proofread|final|write|draft|revise|edit|polish)\b/i.test(String(t.title || "")) && /\b(citations?|bibliograph\w*|references?|works cited)\b/i.test(String(t.title || ""));
 function stepOf(t, parent, w){
   const hit = STEP_TABS.find(([re]) => re.test(String(t.title || ""))); if (!hit) return null;
   const want = Number((/\b(\d{1,2})\s+(?:\w+\s+)?sources\b/i.exec(t.title) || [])[1]) || CITE.rules(reqText(parent)).min || 0;
@@ -138346,10 +138488,30 @@ function milestoneOf(t){
   if (!t || !t.breakdownOf) return null;
   const parent = state.tasks[t.breakdownOf]; if (!parent || parent.status === "done" || !eligible(parent)) return null;
   const w = wsOf(parent), s = stepOf(t, parent, w); if (!s) return null;
-  const {tab, want} = s, c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null;
+  // (as for the paper itself: no way into Writing Studio from a step of a project that isn't writing)
+  if (!hasData(parent) && !w.out.length && !readsOf(parent).writing) return null;
+  const {want} = s, c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null, st = stageOf(parent), n = w.out.length;
+  // revising goes to the check still to do: the rubric, once the citations are right
+  const tab = s.tab === "check" && c && !c.err && st.rub && !st.rubRun && !CITE_STEP(t) ? "rubric" : s.tab;
+  const words = st.g ? st.sub.draft : `${STAGE.fmt(st.words)} words`;
   const label = tab === "sources" ? (want ? `${Math.min(w.src.length, 99)} of ${want} sources` : `${w.src.length} source${w.src.length === 1 ? "" : "s"}`)
-    : tab === "quotes" ? `${w.q.length} quote${w.q.length === 1 ? "" : "s"}` : tab === "outline" ? (w.out.length ? "Outline" : "Start the outline") : c ? (c.err ? `${c.err} to fix` : "Citations checked") : "Check citations";
-  return {parent, tab, label, done: tab === "sources" ? want > 0 && w.src.length >= want : tab === "check" ? !!c && !c.err : false};
+    : tab === "quotes" ? `${w.q.length} quote${w.q.length === 1 ? "" : "s"}` : tab === "outline" ? (n ? "Outline" : "Start the outline") : tab === "doc" ? (st.words ? words : "Start the draft") : tab === "rubric" ? "Rubric Check next" : c ? (c.err ? `${c.err} to fix` : "Citations checked") : "Check citations";
+  // for its row in Do This Next: the paper's stage this step is about, where that stands, and the way in
+  const go = tab === "sources" || tab === "quotes" ? ["Research", label, w.src.length ? "Continue Research" : "Start Research"] : tab === "outline" ? ["Outline", n ? plural(n, "section") : "not started", n ? "Open Outline" : "Start the Outline"]
+    : tab === "doc" ? ["Draft", st.words ? words : "not started", st.words ? "Open Draft" : "Start the Draft"] : ["Check", tab === "check" && !w.draft ? "no draft yet" : label, tab === "rubric" ? "Check Against Rubric" : "Check Citations"];
+  return {parent, tab, label, go, done: tab === "sources" ? want > 0 && w.src.length >= want : tab === "check" ? !!c && !c.err && CITE_STEP(t) : false};
+}
+/* The draft step of a broken-down paper, once the draft is as long as the paper should be (or was checked, when nothing says how long):
+   Writing Studio asks whether it's done. Never ticked by itself, as only the student knows; Not Yet stops the question for that step. */
+const STEP_NO = "studyboard:wsStepNo";
+function draftStep(t){
+  if (t.status === "done") return null;
+  const no = ls.get(STEP_NO, {}) || {}, x = allTasks().filter(k => k.breakdownOf === t.id && k.status !== "done" && !no[k.id]).sort((a, b) => String(a.due || "9").localeCompare(String(b.due || "9"))).find(k => (stepOf(k, t, wsOf(t)) || {}).tab === "doc");
+  return x && stageOf(t).met.draft ? x : null;
+}
+function draftStepHtml(t){
+  const x = draftStep(t); if (!x) return ""; const s = stageOf(t);
+  return `<div class="ws-offer ws-stepdone" role="note"><span>${s.g ? `Your draft is ${esc(STAGE.fmt(s.words))} words. ` : ""}Is <b>${esc(cut(x.title, 60))}</b> done?</span><span class="ws-row"><button type="button" class="btn small primary" data-ws-stepdone="${esc(x.id)}">Mark Step Done</button><button type="button" class="link-btn" data-ws-stepno="${esc(x.id)}">Not Yet</button></span></div>`;
 }
 /* Stages: where the paper is (STAGE.of), from the paper itself and its checks. The length to reach comes from the assignment's
    instructions, or from the student, asked once (w.wt; -1 when they said they don't know). */
@@ -138358,11 +138520,12 @@ function rubricOf(t, d){
   const R = window.SBRUBRIC; if (!R || !R.found) return {rub: false, run: null};
   try { const run = R.lastRun(t); return {rub: !!(R.found(t) || run), run: run && d && run.h === R.RBC.hash(String(d.t).trim()) ? run : null, last: run}; } catch (e) { return {rub: false, run: null}; }
 }
+const readsOf = t => { const r = reqText(t); return STAGE.reads(t.title, r, CITE.rules(r).min || 0); };
 function stageOf(t){
-  const w = wsOf(t), d = w.draft, words = d ? wordsIn(d.t) : 0, g = goalOf(t, w), rb = rubricOf(t, d);
+  const w = wsOf(t), d = w.draft, words = bodyWords(d), g = goalOf(t, w), rb = rubricOf(t, d);
   const placed = w.q.filter(q => q.sec && w.out.some(s => s.id === q.sec)).length, filled = w.out.filter(s => String(s.n || "").trim() || w.q.some(q => q.sec === s.id)).length;
   const chk = d && w.chk && w.chk.h === d.h ? {err: w.chk.err, warn: w.chk.warn} : null;
-  const s = STAGE.of({done: t.status === "done", src: w.src.length, min: CITE.rules(reqText(t)).min || 0, q: w.q.length, secs: w.out.length, filled, placed, words, goal: g, chk, rub: rb.rub, rubRun: !!rb.run});
+  const s = STAGE.of({done: t.status === "done", src: w.src.length, min: CITE.rules(reqText(t)).min || 0, noSrc: !readsOf(t).sources, q: w.q.length, secs: w.out.length, filled, placed, words, goal: g, chk, rub: rb.rub, rubRun: !!rb.run});
   return Object.assign(s, {w, g, words, chk, rub: rb.rub, rubRun: rb.run, rubLast: rb.last || null});
 }
 // the tab each stage opens on
@@ -138406,12 +138569,14 @@ function readyHtml(t, w){
       : a.added.length ? row(false, `${a.added.length === 1 ? "1 source isn't" : a.added.length + " sources aren't"} in your ${esc(head)}`, "", `<button type="button" class="btn small" data-ws-refadd ${W.busy ? "disabled" : ""}>Add ${a.added.length} Missing</button>`) : row(true, `Your ${esc(head)} has every source`, ""));
   } else if (d) rows.push(row(null, `Your ${esc(head)}`, "No sources on this paper in Writing Studio.", go("sources", "Add Sources")));
   // word count in range
-  if (d) rows.push(!s.g ? row(null, `${STAGE.fmt(s.words)} words`, "The instructions don't say how long it should be.") : STAGE.inRange(s.words, s.g) ? row(true, `${STAGE.fmt(s.words)} words`, `In range: ${esc(STAGE.goalTxt(s.g))} words.`)
-    : row(false, `${STAGE.fmt(s.words)} words`, (n => s.g.lo && s.words < s.g.lo ? `${STAGE.fmt(n(s.g.lo) - s.words)} short of ${STAGE.fmt(n(s.g.lo))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.` : `${STAGE.fmt(s.words - n(s.g.hi))} over ${STAGE.fmt(n(s.g.hi))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.`)(x => s.g.how === "about" ? s.g.aim : x), go("doc", "Open Draft")));
+  const noRef = d && s.words < wordsIn(d.t) ? ` Your ${esc(head)} ${/s$/.test(head) ? "aren't" : "isn't"} counted.` : "";
+  if (d) rows.push(!s.g ? row(null, `${STAGE.fmt(s.words)} words`, `The instructions don't say how long it should be.${noRef}`) : STAGE.inRange(s.words, s.g) ? row(true, `${STAGE.fmt(s.words)} words`, `In range: ${esc(STAGE.goalTxt(s.g))} words.${noRef}`)
+    : row(false, `${STAGE.fmt(s.words)} words`, (n => s.g.lo && s.words < s.g.lo ? `${STAGE.fmt(n(s.g.lo) - s.words)} short of ${STAGE.fmt(n(s.g.lo))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.` : `${STAGE.fmt(s.words - n(s.g.hi))} over ${STAGE.fmt(n(s.g.hi))}${s.g.how === "about" ? " (within 10% is fine)" : ""}.`)(x => s.g.how === "about" ? s.g.aim : x) + noRef, go("doc", "Open Draft")));
   // the rubric's likely score
   const R = window.SBRUBRIC;
+  const weak = s.rubRun ? s.rubRun.rows.filter(r => r.s === "Weak" || r.s === "Missing").length : 0;
   const need = R && R.needOf ? R.needOf(t.id) : null, sc = s.rubRun && s.rubRun.sc, short = !!(need && sc && need.need > (sc.exact ? sc.pct.mid : sc.pct.hi));
-  if (R && s.rub) rows.push(sc ? row(!short, `Likely ${esc(R.likelyTxt(sc))}`, `${need ? `You need ${esc(String(need.need))}${need.goalLabel ? ` for your ${esc(need.goalLabel)}` : ""}. ` : ""}From Rubric Check of this draft. An estimate, not a grade.`, short ? go("rubric", "See What to Fix") : "") : s.rubLast ? row(false, "Your draft changed since Rubric Check", s.rubLast.sc ? `It was likely ${esc(R.likelyTxt(s.rubLast.sc))}.` : "", go("rubric", "Check Again")) : row(false, "Not checked against the rubric yet", "", go("rubric", "Check Against Rubric")));
+  if (R && s.rub) rows.push(sc ? row(!short && !weak, `Likely ${esc(R.likelyTxt(sc))}`, `${weak ? `${weak === 1 ? "1 criterion" : weak + " criteria"} still weak or missing. ` : ""}${need ? `You need ${esc(String(need.need))}${need.goalLabel ? ` for your ${esc(need.goalLabel)}` : ""}. ` : ""}From Rubric Check of this draft. An estimate, not a grade.`, short || weak ? go("rubric", "See What to Fix") : "") : s.rubLast ? row(false, "Your draft changed since Rubric Check", s.rubLast.sc ? `It was likely ${esc(R.likelyTxt(s.rubLast.sc))}.` : "", `<button type="button" class="btn small" data-ws-rbagain>Check Again</button>`) : row(false, "Not checked against the rubric yet", "", go("rubric", "Check Against Rubric")));
   else if (R && d) rows.push(row(null, "No rubric found for this task", "", go("rubric", "Add a Rubric")));
   const todo = rows.filter(x => /ws-rdy todo/.test(x)).length;
   return `<h3 class="fsec ws-rdy-h">Ready to Submit</h3><p class="mini" style="margin:0">${t.status === "done" ? "This paper is marked done." : todo ? `${plural(todo, "thing")} to look at before you hand it in.` : "Everything here looks ready. Hand it in, then mark it done."}</p><ul class="ws-ready">${rows.join("")}</ul>`;
@@ -138419,6 +138584,8 @@ function readyHtml(t, w){
 /* The stage as one line, for a task's sheet and its row in Today's Plan: [line, its tab, the button's label] */
 function stageLine(t){
   if (!t || inPreview() || !window.SBPRO || !eligible(t) || (t.status === "done" && !hasData(t))) return null;
+  // work that isn't writing (a Python project, a safety sheet) has no stage, unless the student has used Writing Studio on it
+  if (!hasData(t) && !wsOf(t).out.length && !readsOf(t).writing) return null;
   const s = stageOf(t);
   return {line: s.line, key: s.key, tab: stageTab(s), go: stepGo(s), n: s.key === "done" ? 5 : STAGE.KEYS.indexOf(s.key) + 1};
 }
@@ -138445,9 +138612,12 @@ function taskBtn(t){
   return `<button type="button" class="btn ws-btn" data-act="ws-open" data-id="${esc(t.id)}" title="Writing Studio" aria-label="Writing Studio">${ICON}<span class="ws-long">Writing Studio</span><span class="ws-short">Writing</span>${pro}</button>`;
 }
 // A small chip on Board cards and Do This Next, only for a paper that already has something in Writing Studio (cards stay uncluttered)
+const stageChip = (id, to, k, v, go) => `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(id)}" data-ws-to="${to}" aria-label="${esc(`${k ? k + ": " : ""}${v}. ${go}`)} in Writing Studio">${ICON}<span>${k ? `<span class="ws-chip-k">${esc(k)}: </span><span class="ws-chip-v">${esc(v)}</span>` : esc(v)}</span><b class="ws-chip-go">${esc(go)}</b></button>`;
 function chip(t, o){
+  // a step of a broken-down paper: where the paper stands on that step
+  if (o && o.stage && t && t.breakdownOf && t.status !== "done" && !inPreview() && window.SBPRO) { const m = milestoneOf(t); return m ? stageChip(m.parent.id, m.tab, m.go[0], m.go[1], m.go[2]) : ""; }
   // in Do This Next (the time Today's Plan gives a paper): the paper's stage, and a way into Writing Studio on it
-  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); if (L && L.go) return `<button type="button" class="ws-chip ws-chip-stage" data-act="ws-open" data-id="${esc(t.id)}" data-ws-to="${L.tab}" aria-label="${esc(L.line)}. ${esc(L.go)} in Writing Studio">${ICON}<span>${(m => m ? `<span class="ws-chip-k">${esc(m[1])}: </span><span class="ws-chip-v">${esc(m[2])}</span>` : esc(L.line))(/^([^:]{1,24}): (.+)$/.exec(L.line))}</span><b class="ws-chip-go">${esc(L.go)}</b></button>`; }
+  if (o && o.stage && t && t.status !== "done") { const L = stageLine(t); const m = L && /^([^:]{1,24}): (.+)$/.exec(L.line); if (L && L.go) return stageChip(t.id, L.tab, m ? m[1] : "", m ? m[2] : L.line, L.go); }
   if (!t || inPreview() || !window.SBPRO || t.status === "done" || !hasData(t) || !eligible(t)) return "";
   const w = wsOf(t), c = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null;
   const tip = [`${w.src.length} source${w.src.length === 1 ? "" : "s"}`, `${w.q.length} quote${w.q.length === 1 ? "" : "s"}`, c ? (c.err ? `${c.err} to fix` : "citations checked") : ""].filter(Boolean).join(" · ");
@@ -138536,6 +138706,7 @@ function fromReader(tid){
   setTimeout(() => { if (dlg.open && !dlg.querySelector(".pdr-sheet")) return; open(id, "quotes"); if (was && was.n) W.okMsg = `${was.n} quote${was.n === 1 ? "" : "s"} added from ${state.files[was.fid] ? state.files[was.fid].name : "the PDF"}.`; if (shown()) draw(); }, 0);
 }
 dlg.addEventListener("close", () => {
+  boxSave();
   if (!RD || !RD.shown || dlg.open || !dlg.querySelector(".pdr-sheet")) return;
   fromReader(RD.tid);
 });
@@ -138562,7 +138733,8 @@ function open(id, tab){
   W.ro = ro ? id : "";
   if (ro && (tab === "rubric" || tab === "check")) tab = "";
   RD = null;
-  if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: "", want: null, qedit: ""});
+  if (W.tid !== id) boxSave();
+  if (W.tid !== id || W.hub) Object.assign(W, {tid: id, hub: "", paste: "", box: null, res: null, tab: "", found: null, show: null, diff: null, also: null, offerOff: false, okMsg: "", redo: false, attachFor: "", want: null, qedit: ""});
   Object.assign(W, {view: "", edit: null, err: "", busy: "", hlPick: null, imp: null, find: null, pick: null});
   // it opens on the tab for the stage the paper is at (Research on Sources, Outline, Draft on My Doc, Check, Submit)
   W.tab = tab && (TABS.includes(tab) || tab === "submit") ? tab : stageTab(stageOf(t));
@@ -138650,6 +138822,14 @@ function library(exceptTid){
 const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
 const cut = (s, n) => (s = String(s || "")).length > n ? s.slice(0, n - 1) + "…" : s;
 const wordsIn = s => (String(s || "").match(/\S+/g) || []).length;
+// A draft's length as a required length counts it: without its reference list (kept by the draft's hash, as every paper's line asks for it)
+const BODYN = new Map();
+function bodyWords(d){
+  if (!d || !d.t) return 0; let n = BODYN.get(d.h); if (n != null) return n;
+  n = wordsIn(CITE.bodyOf(d.t)); if (BODYN.size > 80) BODYN.clear(); BODYN.set(d.h, n); return n;
+}
+// "1,180 words, not counting References"
+const lenTxt = (d, st) => { const n = bodyWords(d); return `${n.toLocaleString()} word${n === 1 ? "" : "s"}${n < wordsIn(d.t) ? `, not counting ${CITE.headingOf(st, styleFmt(st))}` : ""}`; };
 const ago = ms => { const d = Math.floor((Date.now() - ms) / 864e5); return !ms ? "" : d <= 0 ? "today" : d === 1 ? "yesterday" : d < 14 ? `${d} days ago` : "on " + new Date(ms).toLocaleDateString(undefined, {month: "short", day: "numeric"}); };
 const normText = s => String(s || "").toLowerCase().replace(/[‘’“”"']/g, "").replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 // in the order a paper is written (the same order as the stages above them): Research (Sources, Quotes), Outline, Draft (My Doc), Check (Citations, Rubric)
@@ -138660,6 +138840,9 @@ function tabsHtml(w, t){
   const tb = (k, l, n) => { const z = st[STAGE_OF_TAB[k]] || ""; return `<button type="button" role="tab" class="ws-tab${z ? " is-" + z : ""}" data-ws-tab="${k}" aria-selected="${W.tab === k}" ${W.tab === k ? "" : 'tabindex="-1"'}>${z === "done" ? `<span class="ws-tk">${DONE_IC}</span>` : ""}${l}${z === "done" ? '<span class="sr">, done</span>' : ""}${n != null ? ` <span class="ws-n">${n}</span>` : ""}</button>`; };
   return `<div class="ws-tabs" role="tablist" aria-label="Writing Studio">${tb("sources", "Sources", w.src.length)}${tb("quotes", "Quotes", w.q.length)}${tb("outline", "Outline")}${tb("doc", "My Doc")}${tb("check", "Citations")}${window.SBRUBRIC ? tb("rubric", "Rubric") : ""}${tb("submit", "Submit")}</div>`;
 }
+// on a phone the tabs need the whole row: the style sits on the two tabs it's about, Sources and Citations
+const NARROW = matchMedia("(max-width:560px)");
+NARROW.addEventListener("change", () => { if (shown() && !W.hub) draw(); });
 function styleSel(st){
   const ext = extStyles(), ids = BUILT.map(b => b[0]).concat(Object.keys(ext).filter(k => !BUILT_FMT[k]));
   if (!ids.includes(st)) ids.push(st);
@@ -138841,10 +139024,13 @@ function outlineHtml(t, w){
   const qHtml = q => `<li class="ws-oq" draggable="true" data-ws-dq="${esc(q.id)}"><span class="ws-grip" aria-hidden="true">⋮⋮</span><span class="ws-oqt">“${esc(q.t.length > 220 ? q.t.slice(0, 220) + "…" : q.t)}” <span class="mini">${q.sid ? citeHtml(citeOf(t, w, q.sid, q.p)) : ""}</span>${q.n ? `<span class="ws-qn">${esc(q.n)}</span>` : ""}</span>
     <select data-ws-mv="${esc(q.id)}" aria-label="Move this quote to a section"><option value="">Not placed</option>${w.out.map(s2 => `<option value="${esc(s2.id)}" ${q.sec === s2.id ? "selected" : ""}>${esc(s2.t)}</option>`).join("")}</select></li>`;
   const loose = w.q.filter(q => !q.sec || !w.out.some(s => s.id === q.sec)), empty = w.out.filter(s => !w.q.some(q => q.sec === s.id));
-  if (!w.out.length) return `<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
+  // what it's graded on, to plan the sections by: one line, the most points first; a tap opens every criterion
+  const cr = window.SBRUBRIC && SBRUBRIC.critsOf ? SBRUBRIC.critsOf(t) : [];
+  const graded = cr.length >= 2 ? `<details class="ws-graded"><summary><span>Graded on: ${esc(SBRUBRIC.RBC.gradedOn(cr))}</span></summary><ul>${cr.map(c => `<li>${esc(SBRUBRIC.RBC.nameOf(c))}${Number(c.pts) > 0 ? ` <span class="mini">${esc(String(c.pts))} points</span>` : ""}</li>`).join("")}</ul></details>` : "";
+  if (!w.out.length) return `${graded}<div class="ws-empty"><b>Start an Outline</b><p class="mini">Make sections, then drag your quotes into them. Export it to Word or Google Docs with the citations in place.</p>
       <div class="ws-row" style="justify-content:center"><button type="button" class="btn small primary" data-ws-seed="basic">Introduction, Body, Conclusion</button>${steps.length ? `<button type="button" class="btn small" data-ws-seed="steps">Use the ${steps.length} Milestones</button>` : ""}<button type="button" class="btn small" data-ws-secadd>Add a Section</button></div></div>`;
   const gaps = [loose.length ? `${plural(loose.length, "quote")} never placed` : "", w.q.length && empty.length ? `${plural(empty.length, "section")} with no quotes` : ""].filter(Boolean);
-  return `<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
+  return `${graded}<p class="mini" style="margin:0">Drag quotes into a section (or use each quote's menu). Notes are your own words, for you.</p>
     ${gaps.length ? `<p class="mini ws-gaps" role="status">${esc(gaps.join(" · "))}</p>` : w.q.length ? `<p class="mini ws-ok" role="status">Every quote is placed, and every section has one ✓</p>` : ""}
     <div class="ws-drop ws-loose" data-ws-drop=""><div class="ws-sech"><b>Not placed yet</b><span class="mini">${loose.length}</span></div>${loose.length ? `<ul class="ws-oqs">${loose.map(qHtml).join("")}</ul>` : `<p class="mini" style="margin:0">Every quote has a place.</p>`}</div>
     <ol class="ws-secs">${w.out.map((s, i) => { const qs = w.q.filter(q => q.sec === s.id); return `<li class="ws-drop ws-sec${qs.length ? "" : " is-empty"}" data-ws-drop="${esc(s.id)}">
@@ -138894,8 +139080,10 @@ function foundHtml(t, w){
 // a click puts a citation there, a selection keeps a quote
 function docTabHtml(t, w){
   const d = w.draft;
-  if (!d || W.redo) return pickHtml(t, w, `<p style="margin:0">Your paper. Paste it, upload it, choose it from Studyboard, or link the Google Doc or Word file you're writing. Then click where a citation goes, or select a passage to keep it as a quote.</p>`);
+  if (boxOn() && W.box.edit) return pickHtml(t, w, "");
+  if (!d || W.redo || boxOn()) return pickHtml(t, w, `<p style="margin:0">Your paper. Paste it, upload it, choose it from Studyboard, or link the Google Doc or Word file you're writing. Then click where a citation goes, or select a passage to keep it as a quote.</p>`);
   return `${ldLinkedHtml(t, w)}
+    ${draftStepHtml(t)}
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "fix" ? `<p class="mini" role="status">Adding it to your paper…</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
     ${readerHtml(t, w)}`;
 }
@@ -138926,6 +139114,8 @@ function layHtml(text, L){
     return `<p data-o="${at}"${P.kind ? ` data-k="${esc(P.kind)}"` : ""} style="${esc(ps)}">${html}</p>`;
   }).join("");
 }
+// a draft typed or pasted here lives only here, so it can be edited here (one from a note, a file or a linked document is edited there)
+const boxable = w => !!w.draft && !w.draft.nid && !w.draft.fid && !w.draft.ld && !w.ld && (!w.draft.from || w.draft.from === "Pasted");
 function readerHtml(t, w){
   const d = w.draft;
   // what the linked doc looks like, from when it was last read (on this device)
@@ -138935,7 +139125,7 @@ function readerHtml(t, w){
   const paras = laid || d.t.split("\n").map(line => { const at = o; o += line.length + 1; return `<p data-o="${at}"${line ? "" : ' class="ws-rd-gap"'}>${esc(line)}</p>`; }).join("");
   const note = styleFmt(styleOf(t, w)) === "note";
   return `<div class="ws-rdbar"><span class="mini ws-rdhint">${note ? "Select a passage to keep it as a quote. (This style cites in footnotes: add those in your document.)" : "Click where a citation goes, or select a passage to keep it as a quote."}</span>
-      <span class="ws-rdmeta"><span class="mini ws-rdname">${esc(d.from && d.from !== "Pasted" ? d.from : "Pasted")} · about ${wordsIn(d.t).toLocaleString()} words</span><button type="button" class="ws-act" data-ws-redo>Replace</button><button type="button" class="ws-act ws-rm" data-ws-drm aria-label="Remove your paper from Writing Studio" title="Remove">${TRASH}</button></span></div>
+      <span class="ws-rdmeta"><span class="mini ws-rdname">${esc(d.from && d.from !== "Pasted" ? d.from : "Pasted")} · about ${esc(lenTxt(d, styleOf(t, w)))}</span>${boxable(w) ? '<button type="button" class="ws-act" data-ws-dedit>Edit</button>' : ""}<button type="button" class="ws-act" data-ws-redo>Replace</button><button type="button" class="ws-act ws-rm" data-ws-drm aria-label="Remove your paper from Writing Studio" title="Remove">${TRASH}</button></span></div>
     <div class="ws-rdwrap"><div class="ws-rd${laid ? " is-doc" : ""}" data-ws-rd aria-label="Your paper: click to cite, select to quote"${laid ? ` style="${esc(`font-family:${fontCss(L.lay.base.font)};font-size:${Math.round(L.lay.base.size * 4 / 3 * 10) / 10}px`)}"` : ""}>${paras}</div></div>`;
 }
 // The citations a click can put in: each source's own (in brackets) and the form for the middle of a sentence
@@ -139011,28 +139201,30 @@ function checkHtml(t, w){
   const req = CITE.rules(reqText(t)), st = styleOf(t, w), d = w.draft;
   let h = `<p style="margin:0">Checks your citations against your sources before you hand it in. Fix corrects anything with one right answer.</p>
     ${req.style || req.min ? `<p class="mini ws-note">From the assignment: ${esc([req.style ? styleName(req.style) : "", req.min ? `at least ${req.min}${req.scholarly ? " scholarly" : ""} sources` : ""].filter(Boolean).join(", "))}.</p>` : ""}`;
-  if (!d || W.redo) return pickHtml(t, w, h);
+  if (!d || W.redo || (boxOn() && !W.box.edit)) return pickHtml(t, w, h);
   return checkResHtml(t, w, h);
 }
 function pickHtml(t, w, h){
   const st = styleOf(t, w), d = w.draft;
   {
-    const off = !d && !W.offerOff ? draftOffer(t, w) : null, words = wordsIn(W.paste);
+    const off = !d && !W.offerOff && !boxOn() ? draftOffer(t, w) : null, clash = boxOn() && W.box.clash, edit = boxOn() && W.box.edit;
     h += `${off ? `<div class="ws-offer" role="note"><span>Use <b>${esc(off.name)}</b>? It's attached to this assignment.</span><span class="ws-row"><button type="button" class="btn small primary" data-ws-dsel="f:${esc(off.id)}">Use It</button><button type="button" class="link-btn" data-ws-offno>Not Now</button></span></div>` : ""}
-      <label class="f"><span class="lh">Your Draft <span class="hint" data-ws-wc>${words ? `about ${words} words` : ""}</span></span><textarea data-ws-draft rows="7" data-noenter placeholder="Paste your draft, with its ${esc(CITE.headingOf(st, styleFmt(st)))} list">${esc(W.paste)}</textarea></label>
-      <div class="ws-row"><span class="mini ws-grow">It's kept with this paper. A Word file is fixed in place.</span><label class="btn small ws-pick" title="A PDF or text file is read; a Word file (.docx) is fixed in place, and you can download it again">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-ws-dfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label><button type="button" class="btn small" data-ws-dpick>Choose From Studyboard</button></div>
+      <label class="f"><span class="lh">Your Draft <span class="hint" data-ws-wc>${esc(boxNoteTxt())}</span></span><textarea data-ws-draft rows="${edit ? 18 : 7}" data-noenter placeholder="Paste your draft, with its ${esc(CITE.headingOf(st, styleFmt(st)))} list">${esc(W.paste)}</textarea></label>
+      ${clash ? `<div class="ws-offer" role="alert"><span>This paper has a newer draft, from your linked document or another device. What's in the box isn't saved.</span><span class="ws-row"><button type="button" class="btn small" data-ws-boxmine>Keep This One</button><button type="button" class="btn small" data-ws-boxnew>Open the Newer One</button></span></div>` : ""}
+      ${edit ? `<p class="mini" style="margin:0">Saved as you write. Tap Done to add citations by clicking in it.</p>${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : ""}` : `<div class="ws-row"><span class="mini ws-grow">It's kept with this paper. A Word file is fixed in place.</span><label class="btn small ws-pick" title="A PDF or text file is read; a Word file (.docx) is fixed in place, and you can download it again">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-ws-dfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label><button type="button" class="btn small" data-ws-dpick>Choose From Studyboard</button></div>
       ${ldPickRow(w)}
-      ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "read" ? `<p class="mini" role="status">Reading your draft…</p>` : ""}`;
+      ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.busy === "read" ? `<p class="mini" role="status">Reading your draft…</p>` : ""}${d && boxOn() && !clash && !W.box.dirty ? draftStepHtml(t) : ""}`}`;
     return h;
   }
 }
 function checkResHtml(t, w, h){
   const d = w.draft, c = w.chk, stale = !c || c.h !== d.h, r = usage(t, w).res;
-  h += `<div class="ws-draft"><div class="ws-draft-t"><b>Your Draft</b><span class="mini">${esc(d.from && d.from !== "Pasted" ? "From " + d.from : "Pasted")} · about ${wordsIn(d.t).toLocaleString()} words · saved ${esc(ago(d.at))}</span>
+  h += `<div class="ws-draft"><div class="ws-draft-t"><b>Your Draft</b><span class="mini">${esc(d.from && d.from !== "Pasted" ? "From " + d.from : "Pasted")} · about ${esc(lenTxt(d, styleOf(t, w)))} · saved ${esc(ago(d.at))}</span>
       <span class="mini${stale ? " ws-no" : ""}">${!c ? "Not checked yet" : stale ? `Changed since the last check (${esc(ago(c.at))})` : `Checked ${esc(ago(c.at))}: ${c.err} to fix · ${c.warn} to look at`}</span></div>
     <div class="ws-acts"><button type="button" class="ws-act" data-ws-dview aria-expanded="${W.show === "all"}">${W.show === "all" ? "Hide Draft" : "View Draft"}</button><button type="button" class="ws-act" data-ws-redo>Replace</button>${d.fx && !d.nid && !d.ld ? `<button type="button" class="ws-act" data-ws-dcopy>Copy Fixed Draft</button>` : ""}<span class="spacer"></span><button type="button" class="ws-act ws-rm" data-ws-drm aria-label="Remove your draft from Writing Studio" title="Remove">${TRASH}</button></div>
     ${W.show === "all" ? draftView(d.t, null) : ""}</div>
     ${W.err ? `<p class="mini ws-err" role="alert">${esc(W.err)}</p>` : W.okMsg ? `<p class="mini ws-ok" role="status">${esc(W.okMsg)}</p>` : ""}
+    ${draftStepHtml(t)}
     ${W.diff ? `<p class="ws-diff" role="status">${W.diff.fixed || W.diff.fresh ? `Since your last check: <b>${W.diff.fixed} fixed</b>, ${W.diff.fresh} new.` : "Nothing changed since your last check."}</p>` : ""}
     ${refsRowHtml(t, w)}
     ${foundHtml(t, w)}
@@ -139160,7 +139352,7 @@ function footHtml(t, w){
   if (W.tab === "outline") return back + (w.out.length || w.q.length ? `<button type="button" class="btn primary" data-ws-export>Export…</button>` : "");
   if (W.tab === "rubric") return W.rbFoot || back;
   if (W.tab === "submit") return back + (t.status === "done" ? `<button type="button" class="btn primary" data-act="close">Done</button>` : `<button type="button" class="btn primary" data-ws-markdone>Mark Done</button>`);
-  if (W.tab === "check" || W.tab === "doc") return back + (w.draft && W.redo ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && !W.redo ? "Check Again" : "Check My Citations"}</button>`;
+  if (W.tab === "check" || W.tab === "doc") return back + (w.draft && (W.redo || (boxOn() && W.box.was)) ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + (W.tab === "doc" && boxOn() && W.box.edit ? `<button type="button" class="btn primary" data-ws-boxdone>Done</button>` : "") + (W.tab === "doc" && boxOn() && W.box.edit ? "" : `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && w.chk && !W.redo && !boxOn() ? "Check Again" : "Check My Citations"}</button>`);
   return back + `<button type="button" class="btn primary" data-act="close">Done</button>`;
 }
 // A section's notes are saved while they're typed, and at once when the page goes away or this sheet is drawn again
@@ -139170,20 +139362,49 @@ function secnSave(el){
   const tk = state.tasks[el.__tid]; if (!tk) return;
   const w = wsOf(tk); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, SECN_MAX)}) : s); save(tk, w, null);
 }
-const secnFlush = () => { if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
+/* The draft box (My Doc, before there's a draft, or after Replace or Edit) is kept as it's written: a moment after the last key, and at once when
+   the student moves on. W.box: {tid, base (the version it was written over), was (what Replace and Edit started from, for Cancel), edit, dirty,
+   clash (a newer draft came in, so this one waits for the student to choose)}. The words stay in the box until they're checked (after Edit,
+   until Done or another tab). */
+const MIN_DRAFT = 30;
+const boxOn = () => !!(W.box && W.box.tid === W.tid && !W.hub);
+// a new version shorter than a paragraph doesn't take the place of the draft it started from
+const boxShort = B => !!B.was && wordsIn(W.paste) < MIN_DRAFT && wordsIn(B.was.draft.t) >= MIN_DRAFT;
+function boxSave(){
+  const B = W.box; if (!B) return; clearTimeout(B.late);
+  if (!B.dirty || B.clash || B.tid !== W.tid || boxShort(B)) return;
+  const k = keepDraft(B.tid, W.paste, B.base);
+  if (k == null) { if (state.tasks[B.tid] && draftKey(wsOf(state.tasks[B.tid]).draft) !== B.base) { B.clash = true; if (shown()) draw(); } return; }
+  B.base = k; B.dirty = false; W.redo = false; boxNote();
+}
+// "about 412 words · saved", by the box
+const boxNoteTxt = () => { const n = wordsIn(W.paste), B = boxOn() ? W.box : null, t = state.tasks[W.tid]; return !n || !t ? "" : `about ${lenTxt({t: W.paste, h: CITE.hash(W.paste)}, styleOf(t, wsOf(t)))}${!B || B.clash ? "" : !B.dirty ? " · saved" : boxShort(B) ? ` · your last version stays until this one has ${MIN_DRAFT} words` : ""}`; };
+// closes the box (Cancel, or a newer draft opened instead); its words come back with Undo
+function boxDrop(msg){
+  const tid = W.tid, B = boxOn() ? W.box : null, text = W.paste, had = B && (B.edit ? B.was && text !== B.was.draft.t : text.trim());
+  if (B) clearTimeout(B.late);
+  Object.assign(W, {redo: false, box: null, paste: "", err: ""});
+  if (had) toast(msg, null, {label: "Undo", fn: () => { if (W.tid !== tid || !state.tasks[tid]) return; W.paste = text; W.box = B.clash ? B : Object.assign({}, B, {base: draftKey(wsOf(state.tasks[tid]).draft), dirty: true}); W.tab = "doc"; W.view = ""; if (shown()) draw(true); else boxSave(); }});
+}
+// Edit is over once its words are kept
+const boxEnd = () => { boxSave(); if (boxOn() && W.box.edit && !W.box.dirty) { W.box = null; W.paste = ""; } return !boxOn(); };
+function boxNote(){ const h = W.el && W.el.querySelector("[data-ws-wc]"); if (h) h.textContent = boxNoteTxt(); }
+const secnFlush = () => { boxSave(); if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
 addEventListener("pagehide", secnFlush);
 document.addEventListener("visibilitychange", () => { if (document.hidden) secnFlush(); });
 function draw(fresh){
   secnFlush();
-  const a = document.activeElement, id = a && a.dataset && a.dataset.wsSecn && W.el && W.el.contains(a) ? a.dataset.wsSecn : "", at = id ? [a.selectionStart, a.selectionEnd] : null;
+  const a = document.activeElement, id = a && a.dataset && W.el && W.el.contains(a) ? (a.dataset.wsSecn ? `[data-ws-secn="${CSS.escape(a.dataset.wsSecn)}"]` : a.dataset.wsDraft != null ? "[data-ws-draft]" : "") : "", at = id ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
   draw0(fresh);
-  const b = id && W.el && W.el.querySelector(`[data-ws-secn="${CSS.escape(id)}"]`);
-  if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); } catch (e) {}
+  const b = id && W.el && W.el.querySelector(id);
+  if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); b.scrollTop = at[2]; } catch (e) {}
 }
 function draw0(fresh){
   if (W.hub) { drawHub(fresh); return; }
   const t = state.tasks[W.tid]; if (!t) { if (shown()) dlg.close(); return; }
   const w = wsOf(t), st = styleOf(t, w);
+  // the draft changed since the box was kept (a fix, a newer one from another device): the box makes way for it
+  if (boxOn() && !W.box.dirty && draftKey(w.draft) !== W.box.base) { W.box = null; W.paste = ""; }
   const VIEW = {zotero: ["Zotero", () => zotHtml(t, w)], import: ["Import Sources", impHtml], library: ["My Library", () => libHtml(t, w)], styles: ["More Styles", findHtml],
     drafts: ["Choose Your Draft", () => draftsHtml(t)], attach: ["Attach a PDF", () => pdfPickHtml(t, w, "attach")], hlpdf: ["Open a PDF to Highlight", () => pdfPickHtml(t, w, "hlpdf")], ldword: ["Choose a Word File", ldWordHtml]}[W.view];
   if (!(TABS.includes(W.tab) || W.tab === "submit") || (W.tab === "rubric" && !window.SBRUBRIC)) W.tab = "doc";
@@ -139192,7 +139413,7 @@ function draw0(fresh){
   W.rbFoot = RB ? RB.foot : "";
   const body = VIEW ? VIEW[1]() : W.tab === "quotes" ? quotesHtml(t, w) : W.tab === "outline" ? outlineHtml(t, w) : W.tab === "check" ? checkHtml(t, w) : W.tab === "doc" ? docTabHtml(t, w) : W.tab === "rubric" ? (RB ? RB.body : "") : W.tab === "submit" ? readyHtml(t, w) : W.edit ? editHtml(t, w) : sourcesHtml(t, w);
   const inner = `${(VIEW ? x => x : betaHead)(bandHead(VIEW ? VIEW[0] : "Writing Studio", ICON.replace('width="16" height="16"', ""), t.courseId ? colorOf(t.courseId) : "#2F6FE4", "", esc(t.title)))}
-    ${VIEW ? "" : `<div class="ws-bar${W.tab === "rubric" || W.tab === "submit" ? " no-style" : ""}">${tabsHtml(w, t)}${W.tab === "rubric" || W.tab === "submit" ? "" : styleSel(st)}</div>${stagesHtml(t, w, W.tab !== "rubric")}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
+    ${VIEW ? "" : `<div class="ws-bar${W.tab === "rubric" || W.tab === "submit" ? " no-style" : ""}">${tabsHtml(w, t)}${W.tab === "rubric" || W.tab === "submit" || NARROW.matches ? "" : styleSel(st)}</div>${stagesHtml(t, w, W.tab !== "rubric")}`}<div class="sheet-body ws-body" role="${VIEW ? "region" : "tabpanel"}">${NARROW.matches && !VIEW && !W.edit && (W.tab === "sources" || W.tab === "check") ? styleSel(st) : ""}${body}</div><div class="sheet-foot">${footHtml(t, w)}</div>`;
   const y = !fresh && shown() ? (W.el.querySelector(".ws-body") || {}).scrollTop || 0 : 0;
   // the tab strip scrolls sideways on phones: it keeps its place when drawn again, and the chosen tab is kept in view
   const tx = shown() ? (W.el.querySelector(".ws-tabs") || {}).scrollLeft || 0 : 0;
@@ -139210,6 +139431,8 @@ function draw0(fresh){
   else { openSheet(`<div class="sheet ws-sheet">${inner}</div>`); W.el = dlg.querySelector(".ws-sheet"); }
   const b = W.el.querySelector(".ws-body"); if (b && y) b.scrollTop = y;
   { const tabs = W.el.querySelector(".ws-tabs"), on = tabs && tabs.querySelector('[aria-selected="true"]');
+    // (every tab in view: no fade at the edge)
+    if (tabs) tabs.classList.toggle("is-all", tabs.scrollWidth <= tabs.clientWidth + 1);
     if (tabs) { tabs.scrollLeft = tx; if (on) { const r = on.getBoundingClientRect(), R0 = tabs.getBoundingClientRect(); if (r.right > R0.right - 4) tabs.scrollLeft += r.right - R0.right + 12; else if (r.left < R0.left + 4) tabs.scrollLeft -= R0.left - r.left + 12; } } }
   wire(t);
   if (RB) SBRUBRIC.tabWire(W.el, t); else if (window.SBRUBRIC && SBRUBRIC.tabOff) SBRUBRIC.tabOff();
@@ -139384,7 +139607,7 @@ function useDraft(tid, text, o){
   const t = state.tasks[tid]; if (!t) return;
   const w = wsOf(t); w.draft = makeDraft(text, o); w.style = w.style || styleOf(t, w);
   save(t, w, null);
-  Object.assign(W, {paste: "", redo: false, busy: "", err: "", show: null, view: "", tab: "check"});
+  Object.assign(W, {paste: "", box: null, redo: false, busy: "", err: "", show: null, view: "", tab: "check"});
   doCheck(state.tasks[tid], {first: true});
 }
 // a draft picked in Studyboard: "f:<file id>" or "n:<note id>"
@@ -139624,7 +139847,7 @@ async function ldLink(t, l){
     const w = wsOf(state.tasks[t.id]); w.ld = link;
     const w2 = ldSetDraft(t, R.raw, link, 0, w); w2.style = w2.style || styleOf(state.tasks[t.id], w2);
     save(state.tasks[t.id], w2, `Linked ${link.name}`);
-    Object.assign(W, {busy: "", view: "", tab: "doc", redo: false, pick: null, ldList: null, ldShow: false, okMsg: w2.draft ? "" : `${link.name} is empty: write in it, then tap Check My Citations.`});
+    Object.assign(W, {busy: "", view: "", tab: "doc", redo: false, paste: "", box: null, pick: null, ldList: null, ldShow: false, okMsg: w2.draft ? "" : `${link.name} is empty: write in it, then tap Check My Citations.`});
     if (w2.draft) await doCheck(state.tasks[t.id], {first: true, w: w2, label: null}); else draw(true);
   } catch (e) { W.busy = ""; W.err = ldErrText(e); draw(); }
 }
@@ -139682,9 +139905,13 @@ async function doCheck(t, o){
   // the style's own references come from citeproc: load it first, so the saved counts match what's shown
   { const st0 = styleOf(state.tasks[t.id] || t, w); if (!engNow(st0, w.src, w.lang)) { try { await engineFor(st0, w.src, w.lang); } catch (e) {} } }
   const cur = state.tasks[t.id]; if (!cur) return;
-  const res = runCheck(cur, w, w.draft.t), prev = w.chk;
+  // (o.round: checked again only because Studyboard added the draft's own sources to the paper, so it's still the same check to the student,
+  // compared with the one before it. On a first check there's none: what the added sources fixed is said, but not that nothing changed)
+  if (!o.round || !W.since || W.since.tid !== t.id) W.since = {tid: t.id, chk: w.chk};
+  const res = runCheck(cur, w, w.draft.t), prev = W.since.chk || (o.round ? w.chk : null);
   // a replaced draft is compared with the last check too: what the new version fixed, and what it brought
   W.diff = prev ? CITE.diffIssues(prev.keys, res) : null;
+  if (W.diff && !W.since.chk && !W.diff.fixed && !W.diff.fresh) W.diff = null;
   w.chk = {at: Date.now(), h: w.draft.h, keys: CITE.issueKeys(res).slice(0, 60), err: res.issues.filter(x => x.k === "err").length, warn: res.issues.filter(x => x.k === "warn").length, cited: res.cited, total: res.total};
   // a fix is saved with its check, as one change (so one Undo takes the fix back, check and all)
   save(cur, w, o.w ? o.label : null, null, o.w ? o.more : undefined);
@@ -139730,7 +139957,7 @@ function autoAdd(tid, F){
   if (!n && !qs.length) return;
   const rv = picks.some(r => r.st !== "ok"), parts = [n ? plural(n, "source") + " from your draft's list to Sources" : "", qs.length ? plural(qs.length, "quote") + " from your paper to Quotes" : ""].filter(Boolean);
   if (W.tid === tid) W.okMsg = `Added ${parts.join(", and ")}${rv && n ? ". The sources read from your list (no DOI or ISBN) are marked there: check their details" : ""}.`;
-  doCheck(t, {quiet: true, w, label: `Added ${parts.map(x => x.replace(/ from your .*/, "")).join(" and ")} from your paper`});
+  doCheck(t, {quiet: true, round: true, w, label: `Added ${parts.map(x => x.replace(/ from your .*/, "")).join(" and ")} from your paper`});
 }
 async function lookups(tid, F){
   const todo = F.refs.filter(r => r.st === "look" && !r.dup); let i = 0;
@@ -139935,10 +140162,11 @@ function wire(t){
   const on = (sel, ev, fn) => { const el = q(sel); if (el) el.addEventListener(ev, fn); return el; };
   const vback = q("[data-ws-vback]"); if (vback) vback.addEventListener("click", () => { W.view = ""; W.err = ""; draw(true); });
   // a toast about the last tab (e.g. "Started an outline · Undo") goes with it
-  const goTab = (k, focus) => { if (k !== W.tab) { try { toastHide(); } catch (e) {} } W.tab = k; if (k !== "sources") W.want = null; W.edit = null; W.err = ""; W.okMsg = ""; W.hlPick = null; W.qform = false; W.qedit = ""; W.also = null; W.dOffer = null; W.pop = null; W.show = null; draw(true); if (focus) { const b = R.querySelector(`[data-ws-tab="${W.tab}"]`); if (b) b.focus(focus === "mouse" ? {preventScroll: true, focusVisible: false} : undefined); } };
+  const goTab = (k, focus) => { boxEnd(); if (k !== W.tab) { try { toastHide(); } catch (e) {} } W.tab = k; if (k !== "sources") W.want = null; W.edit = null; W.err = ""; W.okMsg = ""; W.hlPick = null; W.qform = false; W.qedit = ""; W.also = null; W.dOffer = null; W.pop = null; W.show = null; draw(true); if (focus) { const b = R.querySelector(`[data-ws-tab="${W.tab}"]`); if (b) b.focus(focus === "mouse" ? {preventScroll: true, focusVisible: false} : undefined); } };
   // a click keeps focus on the tab (for the arrow keys) without the keyboard focus ring; arrow keys still show it
   qa("[data-ws-tab]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.wsTab, "mouse")));
   qa("[data-ws-go]").forEach(b => b.addEventListener("click", () => goTab(b.dataset.wsGo, false)));
+  on("[data-ws-rbagain]", "click", () => { goTab("rubric", false); SBRUBRIC.again(t.id); });
   // the length the paper should be, asked once (only when the instructions don't say)
   const wtIn = q("[data-ws-wt]"), setWt = v => { const w = ws(); w.wt = v; save(cur(), w, v > 0 ? `Length set: about ${STAGE.fmt(v)} words` : null); draw(); };
   on("[data-ws-wtset]", "click", () => { const v = Math.round(Number(wtIn && wtIn.value) || 0); if (v < 100 || v > 30000) { toast("Enter a length between 100 and 30,000 words"); if (wtIn) wtIn.focus(); return; } setWt(v); });
@@ -140092,7 +140320,15 @@ function wire(t){
     d.addEventListener("drop", e => { if (!DRAG) return; e.preventDefault(); const over = e.target.closest && e.target.closest("[data-ws-dq]"); const id = DRAG; DRAG = ""; place(id, d.dataset.wsDrop, over && over.dataset.wsDq !== id ? over.dataset.wsDq : ""); });
   });
   // Check: the draft (pasted, uploaded, or picked from anywhere in Studyboard) is kept on the paper, then checked
-  const dr = q("[data-ws-draft]"); if (dr) dr.addEventListener("input", () => { W.paste = dr.value; const n = wordsIn(W.paste), h = q("[data-ws-wc]"); if (h) h.textContent = n ? `about ${n} words` : ""; });
+  const dr = q("[data-ws-draft]"), dr0 = dr ? ws() : null; if (dr) dr.addEventListener("input", () => {
+    W.paste = dr.value;
+    if (!boxOn()) W.box = {tid: t.id, base: draftKey(dr0.draft), was: dr0.draft ? {draft: dr0.draft, chk: dr0.chk} : null};
+    W.box.dirty = true; clearTimeout(W.box.late); W.box.late = setTimeout(boxSave, 1500); boxNote();
+  });
+  on("[data-ws-boxmine]", "click", () => { const w = ws(); w.draft = makeDraft(W.paste, {from: "Pasted"}); save(cur(), w, "Kept the draft in the box"); W.box = Object.assign({}, W.box, {base: draftKey(ws().draft), dirty: false, clash: false}); draw(); });
+  on("[data-ws-boxnew]", "click", () => { boxDrop("Opened the newer draft"); draw(true); });
+  on("[data-ws-boxdone]", "click", () => { if (!boxEnd() && !W.box.clash) W.err = `Your last version stays until this one has ${MIN_DRAFT} words. Write a little more, or Cancel.`; draw(true); });
+  on("[data-ws-dedit]", "click", () => { const w = ws(); W.paste = w.draft.t; W.box = {tid: t.id, base: draftKey(w.draft), was: {draft: w.draft, chk: w.chk}, edit: true, dirty: false}; W.err = ""; W.okMsg = ""; W.pop = null; W.show = null; draw(true); const b = W.el.querySelector("[data-ws-draft]"); if (b) b.focus({preventScroll: true}); });
   const df = on("[data-ws-dfile]", "change", async () => {
     const f = df.files && df.files[0]; if (!f) return;
     W.busy = "read"; W.err = ""; draw();
@@ -140108,7 +140344,7 @@ function wire(t){
   on("[data-ws-dpick]", "click", () => { W.view = "drafts"; W.pick = {q: ""}; W.err = ""; draw(true); const i = q("[data-wp-q]") || W.el.querySelector("[data-wp-q]"); if (i && !matchMedia("(max-width:560px)").matches) i.focus(); });
   qa("[data-ws-dsel]").forEach(b => b.addEventListener("click", () => pickDraft(t.id, b.dataset.wsDsel)));
   on("[data-ws-offno]", "click", () => { W.offerOff = true; draw(); });
-  on("[data-ws-redo]", "click", () => { W.redo = true; W.paste = ""; W.show = null; W.err = ""; W.pop = null; W.tab = "doc"; draw(true); });
+  on("[data-ws-redo]", "click", () => { W.redo = true; W.paste = ""; W.box = null; W.show = null; W.err = ""; W.pop = null; W.tab = "doc"; draw(true); });
   // My Doc: a click or a selection in the paper opens its menu there
   const rd = q("[data-ws-rd]");
   if (rd) {
@@ -140143,7 +140379,10 @@ function wire(t){
     wrap.addEventListener("keydown", e => { if (e.key === "Escape" && W.pop) { e.stopPropagation(); W.pop = null; paint(); } });
     if (W.pop) paint();
   }
-  on("[data-ws-redono]", "click", () => { W.redo = false; W.err = ""; draw(); });
+  // Cancel: the draft (and its check) that Replace or Edit started from, back as it was
+  on("[data-ws-redono]", "click", () => { const B = boxOn() ? W.box : null; if (B && B.was && !B.clash && draftKey(ws().draft) !== draftKey(B.was.draft)) { const w = ws(); w.draft = B.was.draft; w.chk = B.was.chk; save(cur(), w, null); } boxDrop("Back to your last version"); draw(); });
+  qa("[data-ws-stepdone]").forEach(b => b.addEventListener("click", () => { const x = state.tasks[b.dataset.wsStepdone]; if (!x || x.status === "done") return; applyChanges([stepDone(x)], `Step done: ${x.title}`); draw(); }));
+  qa("[data-ws-stepno]").forEach(b => b.addEventListener("click", () => { ls.set(STEP_NO, Object.assign({}, ls.get(STEP_NO, {}), {[b.dataset.wsStepno]: 1})); draw(); }));
   on("[data-ws-drm]", "click", () => { const w = ws(); w.draft = null; w.chk = null; save(cur(), w, "Draft removed from Writing Studio"); Object.assign(W, {found: null, show: null, diff: null, redo: false}); draw(); });
   on("[data-ws-dview]", "click", () => { W.show = W.show === "all" ? null : "all"; draw(); });
   qa("[data-ws-show]").forEach(b => b.addEventListener("click", () => { const i = b.dataset.wsShow; W.show = String(W.show) === i ? null : i; draw(); }));
@@ -140181,8 +140420,8 @@ function wire(t){
   on("[data-ws-dcopy]", "click", async () => { const d = ws().draft; if (!d) return; try { await navigator.clipboard.writeText(d.t); toast("Copied your fixed draft. Paste it into your document."); } catch (e) { toast("Couldn't copy: select the draft under View Draft and copy it."); } });
   on("[data-ws-check]", "click", () => {
     const w = ws();
-    if (!w.draft || W.redo) {
-      if (wordsIn(W.paste) < 30) { W.err = W.paste.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or choose it from Studyboard." : "Add your draft first: paste it, upload it or choose it from Studyboard."; draw(); return; }
+    if (!w.draft || W.redo || (boxOn() && !W.box.edit)) {
+      if (wordsIn(W.paste) < MIN_DRAFT) { W.err = W.paste.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or choose it from Studyboard." : "Add your draft first: paste it, upload it or choose it from Studyboard."; draw(); return; }
       useDraft(t.id, W.paste, {from: "Pasted"}); return;
     }
     if (W.tab === "doc") W.tab = "check";
@@ -140201,7 +140440,7 @@ function wire(t){
     const res = addItems(cur(), items, `Added ${plural(items.length, "source")} from your draft`);
     picks.forEach(r => { r.dup = true; F.sel.delete(r.k); });
     W.okMsg = `Added ${plural(res.added, "source")} from your draft${picks.some(r => r.st !== "ok") ? ". The ones read from your list are marked on Sources: check their details" : ""}.`;
-    doCheck(cur(), {quiet: true});
+    doCheck(cur(), {quiet: true, round: true});
   });
   qa("[data-ws-addnew]").forEach(b => b.addEventListener("click", () => {
     const x = (usage(cur(), ws()).res || {issues: []}).issues[Number(b.dataset.wsAddnew)]; if (!x || !x.addNew) return;
@@ -140219,7 +140458,7 @@ function wire(t){
     addItems(cur(), [Object.assign({}, r.it, r.st === "ok" ? {} : {rv: "1"})], `Added ${cut(r.it.title || "a source", 60)} from your draft`);
     r.dup = true; if (W.found) W.found.sel.delete(r.k);
     W.okMsg = `Added ${r.it.title ? "“" + cut(r.it.title, 80) + "”" : "it"} to your sources, from your list.${r.st === "ok" ? "" : " Check its details on Sources."}`;
-    doCheck(cur(), {quiet: true});
+    doCheck(cur(), {quiet: true, round: true});
   }));
   on("[data-wf-addq]", "click", () => {
     const w = ws(), now = Date.now(), picks = F.quotes.filter(x => F.sel.has(x.k));
@@ -140538,6 +140777,10 @@ svg.ws-zic{display:block;flex:none}
 .ws-draft{border:1px solid var(--line);border-radius:12px;padding:10px 12px 6px;display:grid;gap:6px;min-width:0}
 .ws-draft-t{display:grid;gap:2px;min-width:0}
 .ws-draft-t .mini{word-break:break-word}
+.ws-graded{font-size:.86rem;color:var(--muted);min-width:0}
+.ws-graded summary{display:flex;align-items:center;min-width:0}.ws-graded summary::after{flex:none}
+.ws-graded summary > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ws-graded ul{margin:6px 0 0;padding-left:1.6em;display:grid;gap:3px;color:var(--ink)}
 .ws-dv{max-height:min(46vh,340px);overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:Georgia,"Times New Roman",serif;font-size:.92rem;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--soft,#F4F6FA);border:1px solid var(--line);margin-top:6px;color:var(--ink)}
 .ws-mark{background:color-mix(in srgb,#F5C518 42%,var(--surface));color:inherit;border-radius:3px;padding:1px 0;box-shadow:0 0 0 2px color-mix(in srgb,#F5C518 42%,var(--surface))}
 .ws-mark b{text-decoration:underline;text-decoration-color:#B42318;text-decoration-thickness:2px;text-underline-offset:2px}
@@ -140601,20 +140844,19 @@ svg.ws-zic{display:block;flex:none}
 .wsr-l.bad{color:#B42318}
 @media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg-line{font-size:.8rem}}
 @media (max-width:560px){.ws-bar{padding:4px 12px 0}.ws-tab{padding:9px 6px}.ws-tabs{flex:1 1 100%}.ws-style select{max-width:160px}.ws-add{flex-wrap:wrap}.ws-oq{flex-wrap:wrap}.ws-oq select{max-width:100%;flex:1 1 100%}}
-/* phone: the paper's title sits in the band on one line and the style picker beside the tabs, so the page starts about 130px sooner */
+/* phone: the paper's title sits in the band on one line and the tabs have their row to themselves (Style is on Sources and Citations), so the page starts about 130px sooner */
 @media (max-width:560px){.ws-sheet .sheet-head.sh-big{min-height:64px;height:64px;padding:0!important;background-size:100% 100%}
 .ws-sheet .sheet-head.sh-big .sh-ring{width:44px!important;height:44px!important;left:12px!important;top:10px!important}
 .ws-sheet .sheet-head.sh-big .sh-kick{left:68px!important;top:9px!important;font-size:.8rem}
 .ws-sheet .sheet-head.sh-big .sh-t{position:absolute;left:68px;right:62px;top:29px;display:block}
 .ws-sheet .sheet-head.sh-big h2.sh-name{display:block;font-size:1.1rem;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--hd-ink,#fff);text-shadow:0 1px 2px rgba(0,0,0,.25)}
 .ws-bar{flex-wrap:nowrap;gap:6px}.ws-bar .ws-tabs{flex:1 1 0;min-width:0}
-.ws-bar .ws-style{flex:none;padding-bottom:0}.ws-bar .ws-style .mini{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.ws-bar .ws-style select{height:34px;min-height:0;width:118px;padding:0 24px 0 8px;text-overflow:ellipsis}
+.ws-body > .ws-style{padding-bottom:0}.ws-body > .ws-style select{max-width:none;flex:1 1 0;min-width:0}
 .ws-stg-next{min-height:0;padding:2px 0}
 `;
 document.head.appendChild(css);
 
-window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, paperOpen: id => !!(id && state.tasks[id] && !lockedFor(id) && !readOnly(id)), milestoneOf, reviewHtml, planNote};
+window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, planLine, draftOf, draftView, keepDraft, canKeep, isEssay, freeNote, openHub, CITE, eligible, hasData, state: () => W, styleName, loadCiteproc, papersFor, quotedIn, addQuote, readerBtn, readerBar, readerTarget, hlPop, fromReader, paperOpen: id => !!(id && state.tasks[id] && !lockedFor(id) && !readOnly(id)), milestoneOf, reviewHtml, planNote};
 })();
 /* ===== module: 99-rail-toggle.js ===== */
 /* In a flashcard or quiz session on a wide screen, a small round handle on the side menu's edge (the app's own back chevron,
@@ -141604,14 +141846,17 @@ const CMAP = (() => {
     const out = {}; ns.forEach((x, i) => { out[x.id] = [Math.round(P[i].x), Math.round(P[i].y)]; });
     return out;
   }
-  // Fill In the Map: up to 12 labelled nodes (topics and ideas first), each with its number
+  // Fill In the Map: up to 12 topics and ideas, each with its number (what there is to know: recalling a file's name teaches nothing).
+  // same: the other items with a blank's name ("Photosynthesis" the note beside the topic), which would give it away
   function quizPick(g, seed){
     let s = seed || 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const score = n => (n.kind === "topic" ? 3 : n.kind === "idea" ? 2.5 : n.kind === "note" || n.kind === "deck" ? 2 : 1) + rnd();
-    const ok = g.nodes.filter(n => !n.root && n.deg > 0 && String(n.label).trim() && String(n.label).length <= 60);
+    const score = n => (n.kind === "topic" ? 3 : 2.5) + rnd();
+    const ok = g.nodes.filter(n => !n.root && (n.kind === "topic" || n.kind === "idea") && n.deg > 0 && String(n.label).trim() && String(n.label).length <= 60);
     const seen = new Set(), pick = ok.sort((a, b) => score(b) - score(a)).filter(n => { const k = keyOf(n.label); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 12);
     const bank = pick.map(n => ({id: n.id, label: n.label})).sort(() => rnd() - 0.5);
-    return {ids: pick.map(n => n.id), bank};
+    const by = {}, same = {}; pick.forEach(n => { by[keyOf(n.label)] = n.id; });
+    g.nodes.forEach(n => { const id = by[keyOf(n.label)]; if (id && id !== n.id && !n.root) same[n.id] = id; });
+    return {ids: pick.map(n => n.id), bank, same};
   }
   // Suggestions from AI, checked: links between real nodes, and new ideas tied to real nodes
   function parseSuggest(data, ids){
@@ -142627,12 +142872,12 @@ function paint(){
   M.byId = {}; g.nodes.forEach(n => { M.byId[n.id] = n; }); M.size = {}; const embLater = [];
   // nodes first (their sizes come from their labels), then the lines between their edges
   const nodes = g.nodes.map(n => {
-    const [x, y] = P(n.id), col = n.color && !know ? n.color : pkCol || nodeColor(n, know), qi = Q ? Q.ids.indexOf(n.id) : -1, hidden = qi >= 0 && !Q.done.has(n.id), shape = CMAP.shapeOf(n);
+    const [x, y] = P(n.id), col = n.color && !know ? n.color : pkCol || nodeColor(n, know), qi = Q ? Q.ids.indexOf(n.id) : -1, hidden = qi >= 0 && !Q.done.has(n.id), twin = !!Q && !!Q.same[n.id] && !Q.done.has(Q.same[n.id]), shape = CMAP.shapeOf(n);
     const pt = pkb && !n.img && !n.emb ? pkText(pkb, n) : null; if (pt && pt.font && !n.font) pkFonts.add(pt.font);
-    const lab0 = hidden ? `${qi + 1}` : trunc(n.label, n.root ? 32 : 28), label = pt && pt.up ? lab0.toUpperCase() : lab0, dot = false;
+    const lab0 = hidden ? `${qi + 1}` : twin ? "…" : trunc(n.label, n.root ? 32 : 28), label = pt && pt.up ? lab0.toUpperCase() : lab0, dot = false;
     const fs = n.size || Math.round((n.root ? 15 : 13) * (pt && pt.sz ? pt.sz : 1)), fam = n.font ? FONT_STACK[n.font] : pt && pt.font ? FONT_STACK[pt.font] : "", ink = n.text || autoInk(n.fill) || (pt ? pt.ink : "");
     const kind = (KIND[n.kind] || KIND.file)[0], conf = know && know[n.id] ? `, ${CONF[know[n.id]][0]}` : "";
-    return `<g class="cm-node k-${n.kind} sh-${shape}${n.root ? " is-root" : ""}${n.color ? " has-col" : ""}${M.sel === n.id ? " is-sel" : ""}${M.connect === n.id ? " is-con" : ""}${hidden ? " is-blank" : ""}${qi >= 0 && Q.done.has(n.id) ? " is-got" : ""}${Q && Q.pick === n.id ? " is-pick" : ""}" data-n="${esc(n.id)}" data-col="${col}" data-dot="${dot ? 1 : ""}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(hidden ? `Blank ${qi + 1}` : `${n.label}, ${kind}${conf}`)}">
+    return `<g class="cm-node k-${n.kind} sh-${shape}${n.root ? " is-root" : ""}${n.color ? " has-col" : ""}${M.sel === n.id ? " is-sel" : ""}${M.connect === n.id ? " is-con" : ""}${hidden ? " is-blank" : ""}${qi >= 0 && Q.done.has(n.id) ? " is-got" : ""}${Q && Q.pick === n.id ? " is-pick" : ""}" data-n="${esc(n.id)}" data-col="${col}" data-dot="${dot ? 1 : ""}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(hidden ? `Blank ${qi + 1}` : twin ? `${kind}, named like a blank` : `${n.label}, ${kind}${conf}`)}">
       ${dot ? `<circle class="cm-kdot" r="4.5" style="fill:${col}"/>` : ""}<text class="cm-lab${n.font ? " f-" + n.font : ""}" y="${Math.round(fs * 0.36) + (pt && pt.dy || 0)}"${dot ? "" : ` text-anchor="middle" x="${pt && pt.dx || 0}"`} style="${n.size || (pt && pt.sz) ? `font-size:${fs}px;` : ""}${n.b === 1 ? "font-weight:800;" : n.b === -1 ? "font-weight:500;" : pt && pt.fw ? `font-weight:${pt.fw};` : ""}${n.i || (pt && pt.it) ? "font-style:italic;" : ""}${fam ? `font-family:${esc(fam)};` : ""}${ink ? `fill:${ink};` : ""}${pt && pt.ls ? `letter-spacing:${pt.ls}px;` : ""}${pt && pt.sc ? "font-variant:small-caps;" : ""}${pt && pkHalo(pt.halo, ink, n) ? `stroke:${pkHalo(pt.halo, ink, n)};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round;` : ""}${pt && pt.fx ? `filter:${pt.fx};` : ""}">${esc(label)}</text></g>`;
   }).join("");
   world.innerHTML = `<defs>${pk && pk.defs ? pk.defs : ""}<marker id="cmArr" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M0 0L10 5L0 10Z"/></marker><marker id="cmArrS" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M10 0L0 5L10 10Z"/></marker></defs><g class="cm-edges"></g><g class="cm-nodes">${nodes}</g>`;
@@ -142729,7 +142974,7 @@ function tools(){
       item("idea", `${mi('<rect x="3" y="7" width="18" height="10" rx="5"/>')} Idea`, 'title="Or double-click anywhere on the map to add one there"') + item("mat", `${mi('<path d="M4 5h6l2 2h8v12H4z"/>')} Course Material`) + item("pic", `${mi('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>')} Picture${pro}`) + item("emb", `${mi('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>')} Video or Embed${pro}`)
       + `<span class="cm-msep">Studyboard AI Pro</span>` + item("desc", `${AI_ICON} Describe Ideas`) + item("suggest", `${AI_ICON} ${M.busy ? "Thinking…" : "Suggest Connections"}`, M.busy ? "disabled" : ""))
     + menu("study", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')}<span class="cm-ml">Study</span>`, "Study from the map",
-      item("quiz", `${mi('<path d="M4 6h16M4 12h10M4 18h7"/>')} Fill In the Map`, M.g.nodes.filter(n => !n.root && n.deg).length >= 3 ? "" : "disabled") + item("cards", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} ${mapDeck(M.own) ? "Update Flashcards" : "Make Flashcards"}`)
+      item("quiz", `${mi('<path d="M4 6h16M4 12h10M4 18h7"/>')} Fill In the Map`) + item("cards", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} ${mapDeck(M.own) ? "Update Flashcards" : "Make Flashcards"}`)
       + item("matchall", `${AI_ICON} Match Cards to Ideas${pro}`)
       + (weak ? item("shaky", `${mi('<circle cx="12" cy="12" r="8"/><path d="M12 8v4M12 16h.01"/>')} Review ${weak} Shaky Idea${weak === 1 ? "" : "s"}`) : ""))
     + `<label class="cm-chiptog${M.know ? " on" : ""}" title="Colour each idea by your flashcard and quiz results"><input type="checkbox" data-cm="know" aria-label="Colour by Knowledge" ${M.know ? "checked" : ""}><span class="cm-kdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="cm-ml">Colour by Knowledge</span><span class="cm-ms">Knowledge</span></label>`
@@ -143169,7 +143414,7 @@ async function onClick(e){
     case "shape": case "color": { if (!n) return; const x = u(), cur = CMAP.styleOf(x.styles[n.id]), next = Object.assign({}, cur, a === "shape" ? {shape: b.dataset.v === (n.kind === "topic" || n.kind === "idea" ? "pill" : "rounded") && !cur.shape ? "" : b.dataset.v} : {color: b.dataset.v});
       x.styles = Object.assign({}, x.styles, {[n.id]: CMAP.styleOf(next)}); if (!CMAP.styled(CMAP.styleOf(next))) delete x.styles[n.id]; saveUser(x, a === "shape" ? `Made ${trunc(n.label, 30)} a ${SHAPE_NAMES[b.dataset.v].toLowerCase()}` : "Changed a colour on the map"); rebuild(true); paint(); break; }
     case "ecut": { const e2 = M.g.edges.find(x => x.key === M.selE); if (!e2) return; const x = u(); x.links = x.links.filter(l => CMAP.ek(l.a, l.b) !== e2.key); if (!e2.user) x.cut = x.cut.concat([e2.key]); saveUser(x, "Removed a connection from the map"); M.selE = ""; rebuild(true); paint(); break; }
-    case "quiz": case "quiz-again": { const q = CMAP.quizPick(M.g, (Date.now() % 100000) + 7); M.quiz = Object.assign(q, {done: new Set(), pick: q.ids[0] || "", miss: 0, wrong: "", firstMiss: new Set()}); M.sel = ""; M.selE = ""; paint(); panTo(M.quiz.pick); break; }
+    case "quiz": case "quiz-again": { const q = CMAP.quizPick(M.g, (Date.now() % 100000) + 7); if (q.ids.length < 3) { M.quiz = null; M.sel = ""; M.selE = ""; M.err = "Add a few topics or ideas first."; paint(); break; } M.quiz = Object.assign(q, {done: new Set(), pick: q.ids[0] || "", miss: 0, wrong: "", firstMiss: new Set()}); M.sel = ""; M.selE = ""; paint(); panTo(M.quiz.pick); break; }
     case "quiz-end": M.quiz = null; paint(); break;
     case "suggest": suggest(); break;
     case "sug-x": M.sug = null; paint(); break;
@@ -144632,6 +144877,23 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (first >= last) first = today < last ? today : "";
     return first ? [first, last] : [last];
   }
+  // A talk with no slides is rehearsed on plain pages made here: one for each part, named on it ("Opening", "Point 1", … "Closing"),
+  // as an ordinary PDF, so the timing, the recording, the coach and the rubric check work as they do for slides.
+  const plainParts = n => { n = Math.max(1, Math.min(10, Math.round(Number(n)) || 3)); return ["Opening"].concat(Array.from({length: n}, (_, i) => n === 1 ? "Main Point" : `Point ${i + 1}`), ["Closing"]); };
+  function plainPdf(names){
+    const ascii = s => String(s).replace(/[^\x20-\x7e]/g, "").replace(/[\\()]/g, "\\$&"), objs = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"];
+    const kids = names.map(nm => {
+      const c = `0.12 0.16 0.24 rg BT /F1 64 Tf 80 250 Td (${ascii(nm)}) Tj ET`;
+      objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objs.length + 2} 0 R >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+      return `${objs.length - 1} 0 R`;
+    });
+    objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+    let out = "%PDF-1.4\n"; const at = objs.map((o, i) => { const p = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return p; }), x = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+    return Uint8Array.from(out, c => c.charCodeAt(0));
+  }
+  // a slide got through in well under its time (skipped ones, and ones planned for only a few seconds, aren't called rushed)
+  const rushed = (ms, b) => ms > 0 && b >= 20000 && ms < b * 0.6;
   /*REHEARSE-END*/
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
@@ -144929,6 +145191,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   const secsToBudgets = s => s.map(x => x * 1000);
   const tone = (ms, b) => ms <= b * 1.17 || ms - b <= 3000 ? "ok" : ms <= b * 1.5 ? "warn" : "over";
+  // a finished run's slide: amber too when it was rushed
+  const runTone = (ms, b) => rushed(ms, b) ? "warn" : tone(ms, b);
   // while a slide is being presented: yellow in the last fifth of its target time, red the moment it goes over
   const liveTone = (ms, b) => !(b > 0) ? "ok" : ms > b ? "over" : ms >= b * 0.8 ? "warn" : "ok";
   const roundTo = (x, step) => Math.max(step, Math.round(x / step) * step);
@@ -144978,7 +145242,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const n = Math.max(1, Number(p.slides) || 1); let secs; try { secs = baseSecs(p, null); } catch (e) { secs = []; }
     if (secs.length !== n) secs = Array(n).fill(1);
     const run = (p.runs || []).find(r => !r.sec && Array.isArray(r.times) && r.times.length === n);
-    let segs = secs.map((x, i) => ({w: Math.max(0.2, Number(x) || 1), t: run ? tone(run.times[i], run.budgets[i]) : ""}));
+    let segs = secs.map((x, i) => ({w: Math.max(0.2, Number(x) || 1), t: run ? runTone(run.times[i], run.budgets[i]) : ""}));
     if (segs.length > 40) { const k = Math.ceil(segs.length / 40), out = []; for (let i = 0; i < segs.length; i += k) { const g = segs.slice(i, i + k), rank = {over: 3, warn: 2, ok: 1, "": 0}; out.push({w: g.reduce((a, x) => a + x.w, 0), t: g.reduce((a, x) => rank[x.t] > rank[a] ? x.t : a, "")}); } segs = out; }
     return `<span class="pr-tl" aria-hidden="true">${segs.map(x => `<i class="${x.t ? "t-" + x.t : ""}" style="flex-grow:${Math.round(x.w * 10) / 10}"></i>`).join("")}</span>`;
   }
@@ -145016,7 +145280,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const canG = driveOn() && !!(window.SBCLOUD && SBCLOUD.pickGoogleSlides);
     const files = Object.values(state.files || {}).filter(f => f && f.kind === "file" && f.revs && f.revs.length && kindOfName(fileNameOf(f)) && (!A.courseId || f.courseId === A.courseId)).slice(0, 60);
     const conv = A.deck && A.kind === "pptx" && driveOn() ? `<button type="button" class="link-btn pr-conv" data-act="pr-convert">Make it look exactly like PowerPoint: convert to PDF with Google Drive</button>` : "";
-    const picked = A.deck ? `<div class="pr-picked"><span class="pr-ftype">${A.kind === "pdf" ? "PDF" : "PPTX"}</span><b>${esc(A.name)}</b><span class="mini">${A.deck.n} slide${A.deck.n === 1 ? "" : "s"}${A.pages ? ` (from ${A.deck.np} pages)` : ""}${A.deck.notes.some(Boolean) ? " · speaker notes found" : ""}${A.converted ? " · converted by Google" : ""}</span>${extrasLine(A)}${conv}</div>` : "";
+    const picked = A.deck && A.plain ? `<div class="pr-picked"><span class="pr-ftype is-plain">No Slides</span><b>A plain page for each part</b><label class="pr-parts">Main points <select id="prParts">${Array.from({length: 10}, (_, i) => `<option value="${i + 1}" ${A.plain === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label><span class="mini">Opening, ${A.plain === 1 ? "your main point" : `${A.plain} points`}, closing. Go to the next page as you start each part, and Studyboard times them.</span></div>` : A.deck ? `<div class="pr-picked"><span class="pr-ftype">${A.kind === "pdf" ? "PDF" : "PPTX"}</span><b>${esc(A.name)}</b><span class="mini">${A.deck.n} slide${A.deck.n === 1 ? "" : "s"}${A.pages ? ` (from ${A.deck.np} pages)` : ""}${A.deck.notes.some(Boolean) ? " · speaker notes found" : ""}${A.converted ? " · converted by Google" : ""}</span>${extrasLine(A)}${conv}</div>` : "";
     const busy = A.busy ? `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>${esc(A.busy)}</p>` : "";
     const err = A.err ? `<p class="pr-err" role="alert">${esc(A.err)}</p>` : "";
     const tgt = A.target || (A.deck ? A.deck.n * 60 : 300);
@@ -145029,18 +145293,20 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
           <label class="pr-srcb">${IC.folder}<b>From a Course</b><span>${files.length ? `${files.length} slide file${files.length === 1 ? "" : "s"}` : "No slide files yet"}</span><select id="prCF" ${files.length ? "" : "disabled"} aria-label="A slides file from your courses"><option value="">Choose…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(fileNameOf(f))}</option>`).join("")}</select></label>
         </div>
         ${A.canva ? canvaHtml(A) : ""}
+        ${A.plain || A.link || A.busy ? "" : `<p class="pr-plainl"><button type="button" class="link-btn" data-act="pr-plain">${A.deck ? "Rehearse Without Slides Instead" : "No Slides? Rehearse Without Them"}</button></p>`}
         ${busy}${err}${picked}
         <label class="f">Name<input type="text" name="name" id="prName" value="${esc(A.title || "")}" placeholder="e.g. Essay 2 presentation" maxlength="120"></label>
         <label class="f">Course<select name="courseId" id="prCourse">${courseSelectHtml(A.courseId)}</select></label>
         ${taskOpts(A.taskId) ? `<label class="f">For a Task <span class="hint">reminds you to practice before it's due</span><select id="prTask"><option value="">None</option>${taskOpts(A.taskId)}</select></label>` : ""}
         ${gated() ? `<p class="mini pr-freenote" role="note">${IC.check} ${esc(freeSlot() ? "Your free presentation this term: the first talk you rehearse all the way through gets every Rehearse tool and unlimited runs, until the day after it's due." : "Timing, the slide plan and booking rehearsals are free. Recording, pace, filler words, coaching and Since Your Last Run are in Pro.")}</p>` : ""}
         ${A.link ? `<p class="mini pr-linknote">${IC.users} This is your copy of <b>${esc(A.link.title)}</b> from ${esc(A.link.gname || "your group")}. Its plan and speakers come from the group.</p>` : ""}
-        <div class="f${A.fromTask && !A.limit && !A.tgtSet ? " pr-tgt-ask" : ""}"><span class="lh">${A.fromTask && !A.limit ? "How Long Is Your Talk?" : "Time Goal"}</span>${A.limit ? `<span class="mini pr-limit">Your task says ${esc(A.limit.txt)}${A.limit.lo ? `, so you're aiming for ${fmt(A.limit.target * 1000)}` : ""}.</span>` : A.fromTask && !A.tgtSet ? `<span class="mini pr-limit">Your task doesn't say. Set the time you have.</span>` : ""}${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each slide starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any slide more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
-        <p class="mini">Your slides open here in Studyboard, so it knows the moment you move to the next one: use the arrow keys, Space, a presentation clicker, your phone (Pro), or tap the slide. They stay on this device.</p>
+        <div class="f${A.fromTask && !A.limit && !A.tgtSet ? " pr-tgt-ask" : ""}"><span class="lh">${A.fromTask && !A.limit ? "How Long Is Your Talk?" : "Time Goal"}</span>${A.limit ? `<span class="mini pr-limit">Your task says ${esc(A.limit.txt)}${A.limit.lo ? `, so you're aiming for ${fmt(A.limit.target * 1000)}` : ""}.</span>` : A.fromTask && !A.tgtSet ? `<span class="mini pr-limit">Your task doesn't say. Set the time you have.</span>` : ""}${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each ${A.plain ? "part" : "slide"} starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any ${A.plain ? "part" : "slide"} more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
+        <p class="mini">${A.plain ? "The pages" : "Your slides"} open here in Studyboard, so it knows the moment you move to the next one: use the arrow keys, Space, a presentation clicker, your phone (Pro), or tap the slide. They stay on this device.</p>
       </div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="pr-create" ${A.deck && !A.busy ? "" : "disabled"}>Continue</button></div></form>`);
     const fi = dlg.querySelector("#prFile"); if (fi) fi.addEventListener("change", () => { const f = fi.files && fi.files[0]; if (f) fromBlob(f, f.name); });
     canvaBind(A);
+    const pn = dlg.querySelector("#prParts"); if (pn) pn.addEventListener("change", () => usePlain(Number(pn.value)));
     const cf = dlg.querySelector("#prCF"); if (cf) cf.addEventListener("change", () => { const f = state.files[cf.value]; if (f) fromCourseFile(f); });
     const nm = dlg.querySelector("#prName"); if (nm) nm.addEventListener("input", () => { A.title = nm.value; });
     const co = dlg.querySelector("#prCourse"); if (co) co.addEventListener("change", () => { A.courseId = co.value; });
@@ -145103,13 +145369,15 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       if (extra && extra.vids && Object.keys(extra.vids).length && !Object.keys(vids).length) vids = extra.vids;
       if (ADD !== A) { releaseDeck(deck); return; }
       const texts = await textsOf(deck);
-      Object.assign(A, {bytes, kind, name, deck, busy: "", target: A.target || deck.n * 60, title: A.title || String(name).replace(/\.[a-z0-9]+$/i, ""), first: titleOf(texts[0]), converted: false, notesArr: null}, extra || {}, {steps, pages, vids});
+      Object.assign(A, {bytes, kind, name, deck, busy: "", target: A.target || deck.n * 60, title: A.title || String(name).replace(/\.[a-z0-9]+$/i, ""), first: titleOf(texts[0]), converted: false, notesArr: null, plain: 0}, extra || {}, {steps, pages, vids});
     } catch (e) {
       if (ADD !== A) return;
       A.busy = ""; A.err = (e && e.office) || /no slides/.test(String(e && e.message)) ? String(e.message) : "Studyboard couldn't open that file. Use a PowerPoint (.pptx) or PDF.";
     }
     drawNew();
   }
+  // no slides: the pages are made here, on this device
+  const usePlain = n => { const A = ADD; if (!A || A.busy) return; const names = plainParts(n); return useBytes(plainPdf(names), "Without slides.pdf", {source: "plain", plain: names.length - 2, title: A.title || "", first: "", target: A.target || 300}); };
   async function fromBlob(b, name){
     if (b.size > 150 * 1024 * 1024) { ADD.err = "That file is over 150 MB. Save a smaller copy or a PDF and try again."; drawNew(); return; }
     if (!kindOfName(name)) { ADD.err = /\.(ppt|key|odp)$/i.test(name) ? "Save it as a PowerPoint (.pptx) or PDF first, then add it here." : "Use a PowerPoint (.pptx) or PDF."; drawNew(); return; }
@@ -145189,7 +145457,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (fp) {
       ADD = null; if (dlg.open) dlg.close(); releaseDeck(A.deck);
       const r = await replaceSlides(fp, A.bytes, A.name);
-      if (r === "same" || r === "asked-same") stageOpen(fp.id);
+      if (r === "same" || r === "asked-same") { if (A.plain) { fp.source = "plain"; save(); } stageOpen(fp.id); }
       return;
     }
     const p = {id: pid, name: String(nm || A.title || "Presentation").trim().slice(0, 120) || "Presentation", title: A.first || "", courseId: co || "", kind: A.kind, source: A.source || "upload",
@@ -145374,6 +145642,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   async function putDeck(p, u8, kind, d){
     try { await put("deck:" + p.id, u8); } catch (e) { toast("There isn't room on this device for these slides.", null, null, {error: true}); releaseDeck(d); return; }
     if (d.n !== p.slides) { p.custom = null; if (p.group) splitEvenlyN(p, d.n); else { p.slides = d.n; p.split = "even"; } }
+    if (p.source === "plain") p.source = "upload";
     Object.assign(p, {kind, notesArr: null, slides: d.n, steps: null, pages: null, pagesAuto: null, vids: {}, updated: Date.now(), versions: (Array.isArray(p.versions) ? p.versions : []).concat([{at: Date.now()}]).slice(-20)});
     save();
     const S = STG;
@@ -145484,6 +145753,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     paintReady(); drawCur(); drawThumbs(); paint();
   }
 
+  // what the coach said to work on, from the newest run it read
+  function tipHtml(p){
+    const r = (p.runs || []).find(x => x.coach && x.coach.tip && runOpen(x)); if (!r) return "";
+    return `<p class="pr-lasttip"><b>${r === p.runs[0] ? "Last time:" : "From your coach:"}</b> ${esc(r.coach.tip)}</p>`;
+  }
   /* before the clock starts: the settings, and the plan (per-slide times, speakers, a section) */
   function paintReady(){
     const S = STG; if (!S) return; const box = S.el.querySelector("#prReady"); if (!box) return;
@@ -145509,7 +145783,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         <b class="pr-card-h">Ready When You Are</b>
         ${S.sec ? `<div class="pr-card-row"><span>Section: slides ${S.sec[0] + 1} to ${S.sec[1] + 1}</span>${stepper(S.secTgt, "pr-sectgt", "prSecT", "this section")}</div><button type="button" class="link-btn pr-card-link" data-act="pr-sec-off">Practice the Whole Talk Instead</button>`
           : `<div class="pr-card-row"><span>Time Goal</span>${stepper(p.target, "pr-tgt", "prTgtS")}</div>`}
-        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides${p.limit && !S.sec ? ` · limit ${esc(p.limit.txt)}` : ""}</span>
+        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each ${p.source === "plain" ? "part" : "slide"}: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} ${p.source === "plain" ? "parts" : "slides"}${p.limit && !S.sec ? ` · limit ${esc(p.limit.txt)}` : ""}</span>
+        ${tipHtml(p)}
         <button type="button" class="btn small pr-plan-btn pr-hero" data-act="pr-plan" aria-expanded="${S.planOpen}">${S.planOpen ? "Hide the Plan" : "Plan: Slide Times, Speakers, Sections"}</button>
         <div class="pr-card-pair${onPhone() ? " one" : ""}">${onPhone() ? "" : `<button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote</button>`}<button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
         ${S.sec ? "" : bookHtml(p, "ready")}
@@ -145520,7 +145795,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
         ${fire("pr-ready-extra", p, S).filter(Boolean).join("")}
         ${readyFree(p)}
-        <label class="btn small pr-replace">${IC.upload} Replace Slides<input type="file" id="prReplace" class="sr" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"></label>
+        <label class="btn small pr-replace">${IC.upload} ${p.source === "plain" ? "Add Slides" : "Replace Slides"}<input type="file" id="prReplace" class="sr" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"></label>
         ${p.source === "gslides" && p.gid ? `<button type="button" class="btn small" data-act="pr-gfresh">Get Latest From Google Slides</button>` : ""}
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
         ${S.note ? `<p class="mini pr-card-note">${esc(S.note)}</p>` : ""}
@@ -146421,7 +146696,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   // the change since the last counted run of the same talk: time, slides on time, and (with both recorded and open) pace and
   // filler words a minute. "Fillers 4 a minute → 1 a minute"
-  const onTime = r => r.times.filter((t, k) => t > 0 && r.budgets[k] > 0 && tone(t, r.budgets[k]) === "ok").length;
+  const onTime = r => r.times.filter((t, k) => t > 0 && r.budgets[k] > 0 && runTone(t, r.budgets[k]) === "ok").length;
   const fillRate = r => { const s = stats(r); return r.total > 20000 && (r.tr || []).length ? Math.round(fillN(s.fill) / (r.total / 60000) * 10) / 10 : null; };
   // "New version: Oct 6": the slides were replaced between two runs (Replace Slides)
   const verBetween = (p, a, b) => (Array.isArray(p.versions) ? p.versions : []).filter(v => v && v.at > a && v.at <= b);
@@ -146450,6 +146725,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   // the words of a recorded run (before Q&A), for Rubric Check
   const saidOf = run => (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
+  // the newest recorded run of a task's talk, as text, for a rubric check started from the task itself (same rule as the button on the run)
+  const talkSaid = t => { const p = presOf(t), r = p && pOpen(p) ? (p.runs || []).find(x => !x.short && !x.sec && (x.tr || []).length) : null; return r ? {text: saidOf(r), at: r.at} : null; };
   // a talk unlocked elsewhere (PLAN.unlock, Pro bought): what's open shows at once
   hook("unlocked", id => { try { if (RV && RV.p && RV.p.taskId === id) reviewDraw(); else if (STG && STG.p && STG.p.taskId === id && !STG.started) paintReady(); } catch (e) {} });
 
@@ -146508,15 +146785,15 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         ${rub ? `<button type="button" class="pr-stat pr-rub-btn" data-act="pr-rubric" data-id="${esc(run.id)}">${IC.check}<b>Check Against Rubric</b><span>What you said, against the rubric for ${esc(task.title)}</span></button>` : ""}</div>`
         : ""}
       ${run.early ? "" : bookHtml(p, "review")}
-      <div class="pr-coach" id="prCoach" ${run.coach ? "" : "hidden"}></div>
+      <div class="pr-coach" id="prCoach" role="region" aria-label="Coach Feedback" aria-live="polite" ${run.coach ? "" : "hidden"}></div>
       ${fire("pr-review-extra", p, run).filter(Boolean).join("")}
       <div class="pr-rbody">
         <section class="pr-rbars" aria-label="Time on each slide">
           ${spRows.length ? `<div class="pr-rh"><b>Each Speaker</b></div><div class="pr-spbars">${spRows.map(x => `<div class="pr-spbar" style="--sp:${esc(x.s.c)}"><span class="pr-spbar-n"><i></i>${esc(x.s.name)}</span><span class="pr-rbar"><i class="t-${tone(x.t, x.b)}" style="width:${(x.t / spMax * 100).toFixed(1)}%"></i><em style="left:${(x.b / spMax * 100).toFixed(1)}%"></em></span><span class="pr-rt">${fmt(x.t)} <small>of ${fmt(x.b)}</small></span></div>`).join("")}</div>` : ""}
           <div class="pr-rh"><b>Time on Each Slide</b><span class="mini"><i class="pr-aim-key"></i>target</span></div>
-          <div class="pr-rlist">${idx.map(k => { const t = run.times[k], s = sp ? sp.sp.find(x => x.id === (sp.by[k] || sp.sp[0].id)) : null; return `<button type="button" class="pr-rrow${k === R.i ? " on" : ""}" data-act="pr-rsel" data-i="${k}" aria-pressed="${k === R.i}"${s ? ` style="--sp:${esc(s.c)}"` : ""}><span class="pr-rn">${k + 1}</span><span class="pr-rbar"><i class="t-${tone(t, run.budgets[k])}" style="width:${(t / max * 100).toFixed(1)}%"></i><em style="left:${(run.budgets[k] / max * 100).toFixed(1)}%"></em></span><span class="pr-rt">${fmt(t)}</span></button>`; }).join("")}
+          <div class="pr-rlist">${idx.map(k => { const t = run.times[k], s = sp ? sp.sp.find(x => x.id === (sp.by[k] || sp.sp[0].id)) : null; return `<button type="button" class="pr-rrow${k === R.i ? " on" : ""}" data-act="pr-rsel" data-i="${k}" aria-pressed="${k === R.i}"${s ? ` style="--sp:${esc(s.c)}"` : ""}><span class="pr-rn">${k + 1}</span><span class="pr-rbar"><i class="t-${runTone(t, run.budgets[k])}" style="width:${(t / max * 100).toFixed(1)}%"></i><em style="left:${(run.budgets[k] / max * 100).toFixed(1)}%"></em>${rushed(t, run.budgets[k]) ? `<small style="left:${((run.budgets[k] / max < 0.72 ? run.budgets[k] : t) / max * 100 + 2).toFixed(1)}%">Rushed</small>` : ""}</span><span class="pr-rt">${fmt(t)}</span></button>`; }).join("")}
             ${run.qa ? `<button type="button" class="pr-rrow pr-rqa${R.qi >= 0 ? " on" : ""}" data-act="pr-rqa" data-i="0"><span class="pr-rn">Q</span><span class="pr-rqa-t">Q&amp;A practice · ${run.qa.qs.length} questions</span><span class="pr-rt">${fmt(run.qa.seg.reduce((a, g) => a + (g[2] - g[1]), 0))}</span></button>` : ""}</div>
-          <p class="mini">Green is within a little of the target, amber up to half again, red more.</p>
+          <p class="mini">Green is close to the target, amber is rushed or up to half again, red is more.</p>
         </section>
         <section class="pr-rdetail" id="prDetail" aria-live="polite"></section>
       </div>`;
@@ -146774,7 +147051,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const chk = notesFor(R, i), chkAI = chk.some(c => c.ai);
     const sp = run.sp && run.sp.sp.length ? run.sp.sp.find(x => x.id === (run.sp.by[i] || run.sp.sp[0].id)) : null;
     box.innerHTML = `<div class="pr-dtop"><div class="pr-dpic" id="prDPic"></div>
-        <div class="pr-dinfo"><span class="pr-eyebrow">Slide ${i + 1} of ${run.times.length}${sp ? ` · ${esc(sp.name)}` : ""}</span><b class="pr-dt t-${tone(t, b)}">${fmt(t)}${t ? `, ${Math.abs(diff) < 3000 ? "right on target" : diff > 0 ? `${fmt(diff)} over the target` : `${fmt(-diff)} under the target`}` : ", skipped"}</b><span class="mini">Target ${fmt(b)}${wc && !lk ? ` · ${wc} words${wpm ? ` · ${wpm} a minute` : ""}${fillN(fm) ? ` · ${fillTxt(fm)}` : ""}` : ""}</span></div></div>
+        <div class="pr-dinfo"><span class="pr-eyebrow">Slide ${i + 1} of ${run.times.length}${sp ? ` · ${esc(sp.name)}` : ""}</span><b class="pr-dt t-${runTone(t, b)}">${fmt(t)}${t ? `, ${Math.abs(diff) < 3000 ? "right on target" : diff > 0 ? `${fmt(diff)} over the target` : `${fmt(-diff)} under the target${rushed(t, b) ? ": rushed" : ""}`}` : ", skipped"}</b><span class="mini">Target ${fmt(b)}${wc && !lk ? ` · ${wc} words${wpm ? ` · ${wpm} a minute` : ""}${fillN(fm) ? ` · ${fillTxt(fm)}` : ""}` : ""}</span></div></div>
       ${R.audio ? `<div class="pr-player"><button type="button" class="pr-pbtn" data-act="pr-aplay" aria-label="Play slide ${i + 1}">${IC.play}</button><div class="pr-pbar"><i id="prPBar"></i></div><span class="pr-ptime" id="prPTime">0:00 / ${fmt(t)}</span></div>${R.clip && R.clip !== R.own ? `<p class="mini pr-from">From ${esc(clipWho(R, R.clip.id))}'s recording</p>` : ""}` : run.live && run.sp && clipWanted(R) && sp && sp.id !== meId() ? `<p class="mini pr-from">${esc(sp.name.split(" ")[0])}'s recording of this slide isn't here yet. It shows once their device has shared it.</p>` : run.audio ? `<p class="mini">The recording isn't on this device.</p>` : ""}
       ${chk.length ? `<div class="pr-check"><div class="pr-check-h"><b>Your Notes</b><span class="mini">${chkAI ? `${IC.spark} Checked by AI` : R.notesBusy ? `<span class="ai-spin" aria-hidden="true"></span> AI is checking…` : "Matched to what you said"}</span></div><ul>${chk.map(c => `<li class="${c.st === "ok" ? "ok" : c.st === "moved" ? "moved" : c.st === "part" ? "part" : "miss"}">${c.st === "ok" || c.st === "moved" ? IC.check : IC.miss}<span>${esc(c.pt)}${c.why ? `<small>${esc(c.why)}</small>` : c.st === "part" && c.miss.length ? `<small>Didn't hear: ${esc(c.miss.join(", "))}</small>` : c.st === "flip" ? `<small>It sounded like you said the opposite.</small>` : ""}</span>${c.st === "ok" ? "" : c.st === "moved" ? `<button type="button" class="pr-chk-tag" data-act="pr-rsel" data-i="${c.on}">On slide ${c.on + 1}</button>` : `<em>${c.st === "part" ? "Partly" : c.st === "flip" ? "Check" : "Missed"}</em>`}</li>`).join("")}</ul></div>` : ""}
       <div class="pr-trans"><b>${R.clip && R.clip !== R.own ? `What ${esc(clipWho(R, R.clip.id))} Said` : sp && run.live && sp.id !== meId() && meId() ? `What ${esc(sp.name.split(" ")[0])} Said` : "What You Said"}</b>${said ? `<p>${esc(said)}</p>` : `<p class="mini">${run.audio ? "No words were picked up on this slide." : "Turn on Record Me before your next run to see what you said on each slide."}</p>`}</div>`;
@@ -146832,20 +147109,22 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   async function coach(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prCoach"); if (!box) return;
     if (!runOpen(R.run)) { extrasLocked("Coach feedback: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
-    if (R.run.coach) { box.hidden = !box.hidden; if (!box.hidden) coachDraw(); return; }
+    if (R.run.coach) { box.hidden = !box.hidden; if (!box.hidden) { coachDraw(); coachShow(box); } return; }
     // new coaching: only while the talk is open (Pro, or the free talk inside its window); an older free run keeps what it has
     if (locked() && !R.run.trial) { extrasLocked("Coach feedback: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
     if (typeof aiReady !== "function" || !aiReady("present")) { toast("Set up AI first, then try again.", null, {label: "Set Up AI", fn: () => { stageClose(); clickAct("ai-setup"); }}); return; }
-    box.hidden = false; box.innerHTML = `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Your coach is listening back…</p>`;
+    box.hidden = false; box.innerHTML = `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Your coach is listening back…</p>`; coachShow(box);
     const run = R.run, texts = R.d ? await textsOf(R.d) : [];
     const body = R.idx.map(i => { const said = wordsIn(run, segsOf(run, i)).map(x => x.s).join(" "); return `Slide ${i + 1}: planned ${fmt(run.budgets[i])}, took ${fmt(run.times[i])}\nSlide text: ${(texts[i] || "").slice(0, 600)}\nSpeaker notes: ${(R.d ? R.d.notes[i] : "").slice(0, 600) || "(none)"}\nSaid: ${said.slice(0, 1500) || "(nothing picked up)"}`; }).join("\n\n").replace(/<\/?run>/gi, " ");
     try {
-      const r = await aiCall({task: "present-coach", tool: "present", maxTokens: 2500, temperature: 0.3, timeout: 90000, schema: COACH_SCHEMA, system: COACH_SYS, parts: [{text: `Presentation: ${R.p.name}. Total ${fmt(run.total)} against a target of ${fmt(run.target * 1000)}.\n<run>\n${body}\n</run>`}]});
+      const r = await aiCall({task: "present-coach", tool: "present", maxTokens: 2500, temperature: 0.3, timeout: 90000, schema: COACH_SCHEMA, system: COACH_SYS, parts: [{text: `Presentation: ${R.p.name}.${R.p.source === "plain" ? " It has no slides: each numbered slide below is a part of the talk (its opening, its points, its closing)." : ""} Total ${fmt(run.total)} against a target of ${fmt(run.target * 1000)}.\n<run>\n${body}\n</run>`}]});
       const x = (r && r.data) || {}, s = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 600);
       run.coach = {summary: s(x.summary), clarity: s(x.clarity), rushed: (x.rushed || []).slice(0, 3).map(y => ({slide: Number(y.slide) || 0, why: s(y.why)})), cuts: (x.cuts || []).slice(0, 3).map(y => ({slide: Number(y.slide) || 0, cut: s(y.cut)})), tip: s(x.tip), at: Date.now()};
-      save(); if (RV === R) { coachDraw(); const b = R.el.querySelector(".pr-coach-btn b"); if (b) b.textContent = "Coach Feedback"; }
+      save(); if (RV === R) { coachDraw(); coachShow(R.el.querySelector("#prCoach")); const b = R.el.querySelector(".pr-coach-btn b"); if (b) b.textContent = "Coach Feedback"; }
     } catch (e) { if (RV === R) box.innerHTML = `<p class="pr-err">${esc(String((e && e.message) || "The coach couldn't read this run. Try again."))}</p>`; }
   }
+  // it shows under the run's figures, often below the screen: brought into view when it's asked for and when it arrives
+  const coachShow = box => { if (box && box.scrollIntoView) box.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"}); };
   function coachDraw(){
     const R = RV; if (!R || !R.run.coach) return; const box = R.el.querySelector("#prCoach"); if (!box) return; const c = R.run.coach;
     const sl = n => `<button type="button" class="pr-slref" data-act="pr-rsel" data-i="${Math.max(0, n - 1)}">Slide ${n}</button>`;
@@ -146996,6 +147275,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       case "pr-book-no": { const p = byId(id); if (p) { p.bookNo = true; save(); if (STG && !STG.started) paintReady(); else if (RV) reviewDraw(); } return true; }
       case "pr-rubric": { const R = RV; if (!R || !R.p.taskId || !window.SBRUBRIC) return true; const tid = R.p.taskId, text = saidOf(R.run); stageClose(); SBRUBRIC.open(tid, {draft: text, src: "Your recorded talk."}); return true; }
       case "pr-gslides": fromGoogle(); return true;
+      case "pr-plain": usePlain(3); return true;
       case "pr-convert": convertViaGoogle(); return true;
       case "pr-create": create(); return true;
       case "pr-open": { const p = byId(id); if (!p) return true; if ((p.runs || []).length) reviewOpen(p.id); else stageOpen(p.id); return true; }
@@ -147088,12 +147368,12 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   if (window.SBPRO && SBPRO.addFeature) {
     SBPRO.addFeature({id: "present", name: "Rehearse", free: `${K().n === 1 ? "1 free presentation" : K().n + " free presentations"} a term`, pro: "Every Presentation", where: "On a presentation task: Rehearse (and Review, Presentations)", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
   }
-  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""), isTalk, rowBtn, sheetBtn, sheetRow, rehearse, presOf, talkLimit, freeTask, relink, replaceSlides,
+  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""), isTalk, rowBtn, sheetBtn, sheetRow, rehearse, presOf, saidFor: talkSaid, talkLimit, freeTask, relink, replaceSlides,
     // the free plan's free talk (tests and PLAN): this term's claims, whether a talk is it, its window, the same-talk score
     free: {claims, isFree: id => isFree(byId(id)), canClaim: id => canClaim(byId(id)), open: id => pOpen(byId(id)), windowEnd, windowEndOf, sameTalkScore},
     // for 99-present-groups.js
     px: {byId, all: () => LIST, save, refreshPlan: quiet => { if (STG) refreshPlan(quiet); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
-    _: {notesCheck, NOTES, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
+    _: {notesCheck, NOTES, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo, plainParts, plainPdf, rushed}};
 })();
 /* ===== module: 99-present-groups.js ===== */
 /* Presentation practice with a study group or a group project (99-present.js does the practicing).
