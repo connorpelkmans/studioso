@@ -32,7 +32,7 @@ COMP_SET_PARTS.push((K, T) => {
       const y = +ny(hw, 0, 4.4, 0), L = arcP(hw, -3.4, 4.6, .985);
       return `${line2(L, 2.6, CREAM)}<path d="${L}" fill="none" stroke="#2F8C90" stroke-width="1" stroke-dasharray="1.6 2.6"/>
         <path d="M-1 ${f(y + 13)}Q-6.4 ${f(y + 16)} -8 ${f(y + 21)}" fill="none" stroke="${INK}" stroke-width="3.4" stroke-linecap="round"/><path d="M-1 ${f(y + 13)}Q-6.4 ${f(y + 16)} -8 ${f(y + 21)}" fill="none" stroke="${CREAM}" stroke-width="1.6" stroke-linecap="round"/>
-        <g transform="translate(0 ${f(y + 7.6)})">${A("spin", `<g style="fill:var(--cp-wear,${CORAL})">${wheel(7.4, "inherit").replace('fill="inherit"', 'style="fill:var(--cp-wear,#DB6749)"')}</g>`, "animation-duration:3.6s;animation-timing-function:linear")}</g>
+        <g transform="translate(0 ${f(y + 7.6)})">${A("spin", `<g style="fill:var(--cp-wear,${CORAL})">${wheel(6.5, "inherit").replace('fill="inherit"', 'style="fill:var(--cp-wear,#DB6749)"')}</g>`, "animation-duration:3.6s;animation-timing-function:linear")}</g>
         <path d="M-1.8 ${f(y - 2.2)}Q0 ${f(y - 3.4)} 1.8 ${f(y - 2.2)}L1.4 ${f(y + 3)}H-1.4Z" fill="${CREAM}" ${OUT(1.2)}/>`; }}
   ];
 

@@ -70,6 +70,6 @@
           ${Array.from({length: 15}, (_, i) => `<rect x="${i * 6 + .6}" y="7.4" width="3" height="12.8" rx=".6" fill="#8A5A38"/>`).join("")}<path d="M0 10.6H86M0 17H86" stroke="#5B6480" stroke-width="2"/><path d="M0 10.1H86M0 16.5H86" stroke="#F1F5FB" stroke-width=".9"/>
           ${[[10, "#FFFFFF"], [31, "#FFD84A"], [55, "#FF8FB0"], [76, "#FFFFFF"]].map(([x, c]) => `<circle cx="${x}" cy="23" r="1.3" fill="${c}"/><circle cx="${x + 5}" cy="3" r="1.1" fill="${c}"/>`).join("")}</g></svg>`}
     ],
-    card: {id: "tp-railway", name: "Branch Line", desc: "A cream station card with a little green engine puffing along the bottom, past fir trees and a signal. In dark mode the headlamp and the carriage windows glow."}
+    card: {id: "tp-railway", name: "Branch Line", desc: "A cream station card with a little green engine puffing along the bottom, past fir trees and a signal. In dark mode the headlamp and the coach windows glow."}
   });
 })();

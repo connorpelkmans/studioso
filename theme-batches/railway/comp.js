@@ -14,7 +14,7 @@
     companions: [
       {
         id: "railway-chuffy", name: "Chuffy", kind: "Toy Steam Engine", pose: "stand", wearColor: "#D8463A", hatTop: true,
-        bio: "The green engine off the shelf in the attic. One buffer has been glued back on, and he never misses a stop.",
+        bio: "The green engine that runs the attic railway. Both lamps are polished every morning, and he likes the tunnel best.",
         idle: ["topBob", "bounce", "sway"], cheer: "bounce",
         parts: {
           feet: `<ellipse cx="60" cy="112.6" rx="45" ry="2.8" fill="#2B2233" opacity=".14"/><path d="M14 108.6H106V113H14Z" fill="#A06A40" ${OW(2.2)}/><path d="M52 110.8H67M88 110.4H98" stroke="#D0986A" stroke-width="1.3" stroke-linecap="round"/><path d="M25 106H39V110H25ZM81 106H95V110H81Z" fill="#AEB8CC" ${OW(2)}/>${wheel(37, 1)}${wheel(83, -1)}`,
@@ -23,25 +23,25 @@
             <path d="M16.6 40.4Q15 35.6 19.6 33.6Q60 15.4 100.4 33.6Q105 35.6 103.4 40.4Q60 24.6 16.6 40.4Z" fill="#D8463A" ${O}/><path d="M22.4 35.6Q30 32 37 30" fill="none" stroke="#FFB3A4" stroke-width="2" stroke-linecap="round"/>
             <circle cx="60" cy="56" r="32" fill="#1B7352" ${O}/>${each(16, i => { const a = i / 16 * Math.PI * 2 + .2; return `<circle cx="${f1(60 + Math.cos(a) * 28.9)}" cy="${f1(56 + Math.sin(a) * 28.9)}" r="1" fill="#8FD9B8"/>`; })}
             <circle cx="60" cy="56" r="26.4" fill="url(#railway-chuffy-d)" stroke="#2B2233" stroke-width="4.6"/><circle cx="60" cy="56" r="26.4" fill="none" stroke="#F0B73C" stroke-width="2.2"/><path d="M36.4 45.6Q39.8 37 48 32.8" fill="none" stroke="#fff" stroke-width="2.8" stroke-linecap="round" opacity=".75"/>
-            ${[-40, 40].map(a => `<g transform="rotate(${a} 60 56)"><path d="M81 54H88.4V58H81Q79 56 81 54Z" fill="#F0B73C" ${OW(1.6)}/></g>`).join("")}
-            <path d="M24.4 71.6Q27 66 29.6 71.6" fill="none" stroke="#2B2233" stroke-width="2"/><path d="M21.6 86V75.4Q21.6 71.4 27 71.4T32.4 75.4V86Z" fill="#F0B73C" ${OW(2.4)}/><circle cx="27" cy="79" r="3.4" fill="#FFF6D0" ${OW(1.6)}/>
-            <path d="M13 84.6H107Q109 84.6 109 86.6V96.4Q109 98.4 107 98.4H13Q11 98.4 11 96.4V86.6Q11 84.6 13 84.6Z" fill="url(#railway-chuffy-r)" ${O}/><path d="M36 87.8H86" stroke="#FFB3A4" stroke-width="1.7" stroke-linecap="round" opacity=".85"/>
-            <circle cx="23" cy="91.6" r="8" fill="#AEB8CC" ${OW(2.6)}/><circle cx="23" cy="91.6" r="4.6" fill="#E8EDF6"/><path d="M20.4 90.2Q21.4 88.4 23.4 88.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/><path d="M89.4 95Q88 102 91.6 102.4Q94 102 94 99.6Q97 103.4 100 100.4Q103.4 104.6 105 97Z" fill="#FFF1CC" ${OW(1.8)}/><circle cx="97.4" cy="92.6" r="8" fill="#AEB8CC" ${OW(2.6)}/><circle cx="97.4" cy="92.6" r="4.6" fill="#E8EDF6"/>
-            <path d="M60 98V101.4Q60 105.6 56.6 105.4Q54.2 105 54.6 102.6" fill="none" stroke="#2B2233" stroke-width="5.4" stroke-linecap="round"/><path d="M60 98V101.4Q60 105.6 56.6 105.4Q54.2 105 54.6 102.6" fill="none" stroke="#C9D2E2" stroke-width="2" stroke-linecap="round"/>`,
-          top: {svg: `<path d="M51.6 26.6L53.4 13H66.6L68.4 26.6Q60 23.6 51.6 26.6Z" fill="#3F4A68" ${O}/><path d="M56.6 22.4L57.4 15.6" stroke="#8A97BC" stroke-width="2" stroke-linecap="round"/><rect x="50" y="8.4" width="20" height="6.2" rx="2.6" fill="#D98A4E" ${OW(2.6)}/><path d="M53.6 10.8H61" stroke="#FFD0A4" stroke-width="1.5" stroke-linecap="round"/>
-            <path d="M70 5.4Q67.4 1.6 71.4 -.4Q73.4 -4.4 77.6 -2.4Q81.6 -5.6 84.6 -1.4Q90.4 -1.4 88.4 3Q86.6 6.4 82 5Q76.4 9 70 5.4Z" fill="#FFFFFF" ${OW(2.4)}/><path d="M74 3.2Q77.4 5 80.4 2.6" fill="none" stroke="#CFDAE6" stroke-width="1.6" stroke-linecap="round"/>`, pivot: [60, 26]},
+            ${[-38, 38, 142, 218].map(a => `<g transform="rotate(${a} 60 56)"><path d="M82 54H89V58H82Q80 56 82 54Z" fill="#F0B73C" ${OW(1.6)}/></g>`).join("")}
+            ${[0, 1].map(k => `<g${k ? ' transform="translate(120 0) scale(-1 1)"' : ""}><path d="M23.4 71.6Q26 66 28.6 71.6" fill="none" stroke="#2B2233" stroke-width="2"/><path d="M20.6 86V75.4Q20.6 71.4 26 71.4T31.4 75.4V86Z" fill="#F0B73C" ${OW(2.4)}/><circle cx="26" cy="79" r="3.4" fill="#FFF6D0" ${OW(1.6)}/></g>`).join("")}
+            <path d="M13 84.6H107Q109 84.6 109 86.6V96.4Q109 98.4 107 98.4H13Q11 98.4 11 96.4V86.6Q11 84.6 13 84.6Z" fill="url(#railway-chuffy-r)" ${O}/><path d="M36 87.8H84" stroke="#FFB3A4" stroke-width="1.7" stroke-linecap="round" opacity=".85"/>
+            ${[22.6, 97.4].map(x => `<circle cx="${x}" cy="91.6" r="8" fill="#AEB8CC" ${OW(2.6)}/><circle cx="${x}" cy="91.6" r="4.6" fill="#E8EDF6"/><path d="M${f1(x - 2.6)} 90.2Q${f1(x - 1.6)} 88.4 ${f1(x + .4)} 88.4" fill="none" stroke="#fff" stroke-width="1.6" stroke-linecap="round"/>`).join("")}
+            <ellipse cx="60" cy="102.2" rx="3.6" ry="4.6" fill="none" stroke="#2B2233" stroke-width="5.4"/><ellipse cx="60" cy="102.2" rx="3.6" ry="4.6" fill="none" stroke="#C9D2E2" stroke-width="2"/><path d="M55.4 95.6H64.6V99.4H55.4Z" fill="#AEB8CC" ${OW(1.8)}/>`,
+          top: {svg: `<path d="M51 27L52.8 18H67.2L69 27Q60 24 51 27Z" fill="#3F4A68" ${O}/><path d="M56.4 23.6L57 20" stroke="#8A97BC" stroke-width="2" stroke-linecap="round"/><rect x="49" y="12.6" width="22" height="6.4" rx="2.8" fill="#D98A4E" ${OW(2.6)}/><path d="M53 15H61.4" stroke="#FFD0A4" stroke-width="1.5" stroke-linecap="round"/>
+            <g transform="translate(60 6.2) scale(.84) translate(-60 -4)"><path d="M52.6 8.8Q47.6 8.6 48.2 4.4Q49.4 .6 53.4 1.6Q55.4 -2.6 60 -2.4Q64.6 -2.6 66.6 1.6Q70.6 .6 71.8 4.4Q72.4 8.6 67.4 8.8Q63.6 10.6 60 9.2Q56.4 10.6 52.6 8.8Z" fill="#FFFFFF" ${OW(2.4)}/><path d="M54.4 5.4Q57 7 59.6 5.2" fill="none" stroke="#CFDAE6" stroke-width="1.6" stroke-linecap="round"/></g>`, pivot: [60, 26]},
           face: `<circle cx="60" cy="59.6" r="2.7" fill="#F0B73C" ${OW(1.7)}/><circle cx="59.2" cy="58.8" r=".8" fill="#FFF3C0"/>`
         },
         eyes: {lx: 47.6, rx: 72.4, y: 53, r: 5.8, style: "sparkle", color: "#2B2233"},
         mouth: {x: 60, y: 67, w: 3.8, color: "#2B2233"},
         cheeks: {lx: 41.6, rx: 78.4, y: 63, w: 4.4, h: 2.8, color: "#FF9C8C"},
-        anchors: {top: [60, 27, 1, 0], neck: [60, 80, 0.9, 0, 44, 44], cape: [60, 63, 1.3, 68, 116], chest: [60, 90, 0.46], back: [98, 58, 0.85], hands: [60, 90, 0.9]},
+        anchors: {top: [60, 27, 1, 0], neck: [60, 80, 0.9, 0, 44, 44], cape: [60, 63, 1.3, 68, 116], chest: [74, 91.4, 0.44], back: [98, 58, 0.85], hands: [60, 90, 0.9]},
         lines: {
           tap: ["Choo choo! Hop on!", "Full steam ahead, whenever you're ready!", "Next stop: one finished page!", "Uphill is slow. That's how hills work!", "I'm up to pressure. Are you?", "One turn of the wheels at a time!", "Got your ticket? Climb in!", "I run on water, coal and your homework!"],
-          pet: ["Hehe! You made my whistle go toot!", "Ooh, a polish! Do the brass bit too!"],
+          pet: ["Hehe! You made my whistle go toot!", "Ooh, a polish! Do the brass too!"],
           hello: ["Choo choo! You're right on time!", "All aboard! I saved you the window seat!"],
           morning: ["Good morning! The kettle's on. Let's roll!", "First train of the day, and it's ours!"],
-          night: ["Back to the shed soon. You did plenty.", "Lamp out, wheels still. Sleep well."],
+          night: ["Back to the roundhouse soon. You did plenty.", "Lamp out, wheels still. Sleep well."],
           focus: ["The line's clear. Let's go!", "Signal's green. I'll keep it steady."],
           done: ["We've arrived! What a ride!", "End of the line! Everybody off!"],
           task: ["Toot toot! Another station done!", "Chugged right through that one!", "Ticket punched! Well done!", "Straight over the viaduct!"],
@@ -74,7 +74,7 @@
         cheeks: {lx: 38.6, rx: 81.4, y: 59, w: 4.6, h: 2.8, color: "#FF9AA6"},
         anchors: {top: [60, 28.5, 1, 0], neck: [60, 81, 0.95, 0, 50, 74], chest: [73, 92.5, 0.52], back: [86, 84, 0.8], hands: [60, 98, 0.86]},
         lines: {
-          tap: ["Mind the gap!", "Your train of thought is right on time!", "I've checked the timetable. We have a while!", "Bags? Books? Sandwich? Good.", "I rang the little bell just for you!", "Platform two is only for cheese.", "The 4:15 is late. You aren't!", "I'm keeping your seat warm!"],
+          tap: ["Watch your step!", "Your train of thought is right on time!", "I've checked the schedule. We have a while!", "Bags? Books? Sandwich? Good.", "I rang the little bell just for you!", "Platform two is only for cheese.", "The 4:15 is late. You aren't!", "I'm keeping your seat warm!"],
           pet: ["Squeak! Behind the ears, please!", "Hehe! That was a whisker!"],
           hello: ["There you are! Platform one's ready!", "Squeak! You made the connection!"],
           morning: ["Good morning! I've swept the platform!", "First bell's gone. Shall we begin?"],
@@ -82,7 +82,7 @@
           focus: ["Quiet on the platform, please.", "Lantern up! I'll light the way."],
           done: ["Right on schedule! Bravo!", "Ding ding! Journey complete!"],
           task: ["Ticket stamped! Next, please!", "Squeak! That's another one!", "Signed for and delivered!", "Oh, well done!"],
-          break: ["Tea trolley! Crumbs for me, please!", "Ten minutes on the bench? Lovely."]
+          break: ["Snack cart! Crumbs for me, please!", "Ten minutes on the bench? Perfect."]
         }
       },
       {
@@ -98,10 +98,10 @@
             ${tier(47, 26, 33, 6, "railway-bristle-c")}<path d="M46 40.4L43.4 45M72.6 38L76 43.4M60.6 40V46" stroke="#2A8A58" stroke-width="2" stroke-linecap="round" opacity=".6"/>
             <path d="M60 14C67 15 72.6 20.6 76 27.6Q74.4 32.6 70.6 29.4Q67.4 35 63.6 30.4Q59.6 36.6 55.6 31Q51.4 34.4 49.4 29.8Q45.6 32.4 44.2 27.4C47.6 20.4 53 15 60 14Z" fill="#FFFFFF" ${OW(2.6)}/><path d="M51.6 23.6Q53.4 20.4 56.6 18.8" stroke="#CFE4F2" stroke-width="1.8" stroke-linecap="round" fill="none"/>`
         },
-        eyes: {lx: 48.6, rx: 71.4, y: 66.6, r: 5.2, style: "sparkle", color: "#2B2233"},
-        mouth: {x: 60, y: 76, w: 3.4, color: "#2B2233"},
-        cheeks: {lx: 40, rx: 80, y: 75, w: 4.4, h: 2.8, color: "#FF9A9A"},
-        anchors: {top: [60, 24, 0.85, 0], neck: [60, 86, 0.95, 0, 71, 82], chest: [75, 83, 0.46], back: [90, 62, 0.8], hands: [60, 92, 0.86]},
+        eyes: {lx: 48.6, rx: 71.4, y: 64.8, r: 5.2, style: "sparkle", color: "#2B2233"},
+        mouth: {x: 60, y: 76.4, w: 3.4, color: "#2B2233"},
+        cheeks: {lx: 40, rx: 80, y: 73.8, w: 4.4, h: 2.8, color: "#FF9A9A"},
+        anchors: {top: [60, 24, 0.85, 0], neck: [60, 86, 0.95, 0, 71, 82], chest: [77, 84, 0.46], back: [90, 62, 0.8], hands: [60, 92, 0.86]},
         lines: {
           tap: ["Swish swish! Hello down there!", "I'm a little prickly. Hug from the side!", "Three trains so far today. I count them!", "Growing takes a while. No rush!", "The robin says hi. He's shy!", "I'm mostly wire, honestly!", "From up here your notes look great!", "Watch the glue, it's still wet!"],
           pet: ["Hehe! You fluffed my bristles!", "Careful, I shed!"],

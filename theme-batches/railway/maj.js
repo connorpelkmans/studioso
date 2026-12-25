@@ -10,7 +10,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "railway", name: "Model Railway", group: "hobby", desc: "A tiny railway fills a cozy attic: a tunnel, a viaduct, a village with lit windows and a shiny green engine.",
+    skin: {id: "railway", name: "Model Railway", group: "hobby", desc: "A model railway fills a cozy attic: a snowy mountain with a tunnel, a viaduct, a small village and a shiny green steam engine.",
       light: ["#FBF5E8", "rgba(26,122,84,.10)", "#FFFFFF", "#24302E", "#5C655F", "#E8DCC2", "#F3EBD8", "#FDFAF2", "#18794F", "#E9AE3A", "#FFFFFF", "#A6322A", "#1C6B49", "#DDF2E2", "#FFE09A"],
       dark: ["#171432", "rgba(255,206,110,.08)", "#211C44", "#F6F0FA", "#B9B0D4", "#352E60", "#2A2452", "#1C183C", "#FFC861", "#FFDB95", "#241A3C", "#7A4A2C", "#120F2A", "#E4DAF4", "#6A4A24"],
       glow: ["linear-gradient(180deg,#FBEBCB,#F1D6A6 48%,#A8DC7E)", "linear-gradient(180deg,#231C49,#38306E 50%,#1F5A5C)"],
@@ -20,6 +20,6 @@
       .concat(fxRise(W, H, n(26), "rwpuff", d ? ["#CFC8EE", "#FFFFFF", "#A9A0DA"] : ["#FFFFFF", "#E7EDF3", "#D3DEE8"], {smin: 12, smax: 24, vmin: 1.4, vmax: 2.8, sway: 0.8, life: 240}),
         fxBurst(W, H, n(10), "rwsignal", d ? ["#FF7A66", "#FFD36A"] : ["#E2483A", "#F0A92E"], [[0.3, 1.02], [0.7, 1.02]], {smin: 12, smax: 16}),
         fxTw(W, H, n(22), "sparkle", d ? ["#FFE3A8", "#FFFFFF", "#8FF0C0"] : ["#F2B53A", "#1F8F62", "#FFFFFF"], {smin: 3, smax: 7, glow: d ? 10 : 4}))},
-    tag: "A model railway in a cozy attic: a snow-capped mountain with a tunnel, a stone viaduct over a lake, a tiny lit village and a big green steam engine pulling cream-and-red coaches"
+    tag: "A model railway in a pale blue attic: a snow-capped mountain with a tunnel, a red train on a white viaduct, a small village, a station with a clock tower, a gray cat asleep on a round window's sill and a big green steam engine pulling a red and white coach"
   });
 })();

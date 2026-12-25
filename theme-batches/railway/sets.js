@@ -1,6 +1,6 @@
 /* Signature Set made to match Model Railway: the Little Engineer. Drawn with the shared kit (COMP_SET_KIT), on the same anchors as every other set piece. */
 COMP_SETS.push(
-  {id: "littleengineer", name: "Little Engineer", theme: "Hobbies", skins: ["railway"], blurb: "A striped driver's cap with a brass engine badge, round brass goggles, a red spotted neckerchief and a pocket watch that really ticks.", pieces: ["set-drivercap", "set-footplategoggles", "set-spottedkerchief", "set-railwaywatch"]}
+  {id: "littleengineer", name: "Little Engineer", theme: "Hobbies", skins: ["railway"], blurb: "A striped engineer's cap with a brass badge, round brass goggles, a red polka dot neckerchief and a brass pocket watch.", pieces: ["set-drivercap", "set-footplategoggles", "set-spottedkerchief", "set-railwaywatch"]}
 );
 COMP_SET_PARTS.push((K, T) => {
   const {OUT, INK} = K, {f, WF, WS, GOLD, GOLD_D, GOLD_L, SILVER, BRASS, BRASS_D, A, line2, ny, bandD, arcP, spark, pair, temples, shine} = T;
@@ -8,7 +8,7 @@ COMP_SET_PARTS.push((K, T) => {
   /* ================= Head ================= */
   const head = [
     // a soft striped cap, a brass badge with a tiny engine and a stitched peak
-    {id: "set-drivercap", name: "Driver's Striped Cap", def: "#3F78C8", icon: [10, .85], art: () => {
+    {id: "set-drivercap", name: "Striped Engineer's Cap", def: "#3F78C8", icon: [10, .85], art: () => {
       const crown = "M-15.4 -1.6C-19.4 -7 -17.6 -15.4 -8 -16.8Q0 -18.6 8 -16.8C17.6 -15.4 19.4 -7 15.4 -1.6Q0 -4.4 -15.4 -1.6Z", B = "M-15.6 -5.2Q0 -8.2 15.6 -5.2L15 1.4Q0 -1.4 -15 1.4Z";
       return `<clipPath id="rwySetCap"><path d="${crown}"/></clipPath><path d="${crown}" fill="#FFFDF6"/><g clip-path="url(#rwySetCap)">${[-17, -12.6, -8.2, -4, 0, 4, 8.2, 12.6, 17].map(x => `<path d="M${f(x * .5)} -19Q${f(x * 1.06)} -12 ${x} -1" fill="none" ${WS("#3F78C8")} stroke-width="2.1"/>`).join("")}<path d="M-19 -5.6Q0 -8.6 19 -5.6" fill="none" stroke="${INK}" stroke-opacity=".2" stroke-width="2.2"/></g><path d="${crown}" fill="none" ${OUT(2.4)}/>
         <circle cx="0" cy="-17.6" r="1.7" ${WF} ${OUT(1.2)}/><path d="M-12.4 -12.6Q-10.6 -15 -7.4 -15.4" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
@@ -20,7 +20,7 @@ COMP_SET_PARTS.push((K, T) => {
   /* ================= Eyewear ================= */
   const face = [
     // round brass goggles with side vents, a glint sliding over the glass
-    {id: "set-footplategoggles", name: "Footplate Goggles", def: "#D4A04A", anim: true, art: g => {
+    {id: "set-footplategoggles", name: "Brass Cab Goggles", def: "#D4A04A", anim: true, art: g => {
       const R = g.R, e = Math.min(3, g.ext);
       return `<clipPath id="rwySetGog"><circle cx="${g.lx}" cy="${g.y}" r="${f(R * .84)}"/><circle cx="${g.rx}" cy="${g.y}" r="${f(R * .84)}"/></clipPath>
         ${line2(`M${f(g.lx - R)} ${f(g.y - R * .1)}l-${f(e + .6)} -1M${f(g.rx + R)} ${f(g.y - R * .1)}l${f(e + .6)} -1`, 2.6, "#6B4326")}${line2(`M${f(g.lx + R * .9)} ${f(g.y - R * .2)}Q${g.mx} ${f(g.y - R * .55)} ${f(g.rx - R * .9)} ${f(g.y - R * .2)}`, 2, WS("#D4A04A"))}
@@ -31,7 +31,7 @@ COMP_SET_PARTS.push((K, T) => {
   /* ================= Neckwear ================= */
   const neck = [
     // a red spotted neckerchief knotted at the front, two short tails
-    {id: "set-spottedkerchief", name: "Spotted Neckerchief", def: "#D8352E", icon: [-8, .85], art: hw => {
+    {id: "set-spottedkerchief", name: "Polka Dot Neckerchief", def: "#D8352E", icon: [-8, .85], art: hw => {
       const B = bandD(hw, -4.4, 3, 2.2, 3.2), k = ny(hw, 2.4, 3, 0), TL = `M-.6 ${k}Q-6.4 ${f(+k + 4)} -8.6 ${f(+k + 11)}Q-5 ${f(+k + 9.6)} -2.8 ${f(+k + 12)}Q-1 ${f(+k + 6)} 1 ${f(+k + 1)}Z`, TR = `M.6 ${k}Q6.6 ${f(+k + 3)} 10 ${f(+k + 8.6)}Q6.6 ${f(+k + 8.4)} 5.4 ${f(+k + 11.4)}Q2 ${f(+k + 6)} -1 ${f(+k + 1)}Z`;
       let dots = ""; for (let y = -6, r = 0; y < 24; y += 3.6, r++) for (let x = -hw - 4 + (r % 2) * 2.4; x < hw + 5; x += 4.8) dots += `<circle cx="${f(x)}" cy="${f(y)}" r=".95" fill="#FFF8EC"/>`;
       return `<clipPath id="rwySetKer"><path d="${B}${TL}${TR}"/></clipPath><path d="${TL}${TR}" ${WF} ${OUT(2)}/><path d="${B}" ${WF} ${OUT(2.2)}/><g clip-path="url(#rwySetKer)">${dots}</g><path d="${arcP(hw, -2.4, 3.1, .9)}" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.1" stroke-linecap="round"/><path d="${arcP(hw, 1, 3.1, .94)}" fill="none" stroke="${INK}" stroke-opacity=".22" stroke-width="1.2" stroke-linecap="round"/>

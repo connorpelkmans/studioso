@@ -28,14 +28,14 @@
         eyes: {lx: 43.8, rx: 76.2, y: 50, r: 6.3, style: "sparkle", color: "#2B2233"},
         mouth: {x: 60, y: 62.6, w: 5, color: "#2B2233"},
         cheeks: {lx: 33.4, rx: 86.6, y: 59.4, w: 4.4, h: 2.8, color: "#F58A6A"},
-        anchors: {top: [60, 26.4, 1.05, 0], neck: [60, 79.4, 0.9, 0, 47, 92], chest: [71, 87.6, 0.46], back: [84, 70, 0.8], hands: [60, 88, 0.86]},
+        anchors: {top: [60, 26.4, 1.05, 0], neck: [60, 79.4, 0.9, 0, 47, 92], chest: [73.4, 87.6, 0.46], back: [84, 70, 0.8], hands: [60, 88, 0.86]},
         lines: {
           tap: ["Hey! Watch this. Okay, now watch this one.", "I fell off eleven times. Twelve's the one!", "Sticky feet. It's basically cheating.", "Bend your knees. Works for exams too!", "I waxed the ledge this morning!", "Drop in! It's only scary at the top.", "Do you know how to stop? Asking for me.", "Best line in the park: straight through that worksheet!"],
           pet: ["Heh! Mind the tail, it comes off!", "Ooh, right between the spots!"],
           hello: ["You made it! Park's all ours!", "Hey you! Grab a board!"],
           morning: ["Morning! The concrete's still cool!", "Nobody's here yet. First run's yours!"],
-          night: ["They're switching the floodlights off. Time to roll home.", "One more run? No. Bed."],
-          focus: ["Eyes where you want to go.", "Quiet now. This is the tricky bit."],
+          night: ["They're switching the lights off. Time to roll home.", "One more run? No. Bed."],
+          focus: ["Eyes where you want to go.", "Quiet now. This is the tricky part."],
           done: ["You landed it! You actually landed it!", "Clean! Roll away like it was nothing!"],
           task: ["Stomped it!", "Clack clack! That's boards on the coping, for you!", "And that's another trick down!", "Smooth! Do the next one!"],
           break: ["Lemonade? The kiosk owes me one!", "Sit on your board a minute. That's allowed."]
@@ -43,7 +43,7 @@
       },
       {
         id: "skatepark-boomer", name: "Boomer", kind: "Boombox", pose: "stand", wearColor: "#E6AE45", hatTop: true,
-        bio: "Found by the bins with a tape stuck inside. He knows those nine songs very well by now.",
+        bio: "Found beside the trash cans with a tape stuck inside. He knows those nine songs very well by now.",
         idle: ["bounce", "tailSwish", "headTilt"], cheer: "bounce",
         parts: {
           tail: {svg: `<path d="M94 92Q106 98 108 88Q109.6 78 101 74Q96 70.6 101 65" fill="none" stroke="#2B2233" stroke-width="5.4" stroke-linecap="round"/><path d="M94 92Q106 98 108 88Q109.6 78 101 74Q96 70.6 101 65" fill="none" stroke="#57A7A3" stroke-width="1.6" stroke-linecap="round"/><g transform="rotate(22 102 60)"><path d="M99.6 52V46M104.4 52V46" stroke="#2B2233" stroke-width="3.6" stroke-linecap="round"/><path d="M99.6 51V46.6M104.4 51V46.6" stroke="#D5DDEA" stroke-width="1.4" stroke-linecap="round"/><path d="M95.6 52H108.4V59Q108.4 64 102 64T95.6 59Z" fill="#F4E8CF" ${OW(2.4)}/></g>`, pivot: [95, 92]},
@@ -67,7 +67,7 @@
           morning: ["Good morning! Rewinding, one second!", "Warming up the speakers. Hello, hello!"],
           night: ["I'll play the quiet one now.", "Batteries low. Yours too, I think."],
           focus: ["Volume down. Off you go.", "Track two, no words. Good for thinking."],
-          done: ["That deserves the big drum bit!", "End of the tape! What a side!"],
+          done: ["That deserves the big drum part!", "End of the tape! What a side!"],
           task: ["Boom! Done!", "Click! On to the next track!", "Turn it up! You finished one!", "That's a hit!"],
           break: ["Pause button. Go on, press it.", "Two songs, then back. Deal?"]
         }
@@ -89,17 +89,17 @@
         eyes: {lx: 48.6, rx: 71.4, y: 61, r: 5.4, style: "sparkle", color: "#2B2233"},
         mouth: {x: 60, y: 72, w: 3.8, color: "#2B2233"},
         cheeks: {lx: 42, rx: 78, y: 70, w: 4.2, h: 2.7, color: "#FFC09A"},
-        anchors: {top: [60, 24, 0.82, 0], neck: [60, 82, 0.95, 0, 66, 98], chest: [73, 89, 0.46], back: [88, 62, 0.8], hands: [60, 94, 0.86]},
+        anchors: {top: [60, 24, 0.82, 0], neck: [60, 82, 0.95, 0, 66, 98], chest: [75.4, 89, 0.46], back: [88, 62, 0.8], hands: [60, 94, 0.86]},
         lines: {
-          tap: ["Caution: person working hard!", "I've been jumped over sixty times today!", "Go round me. Or over. Over's better.", "That mark there? That was a great trick.", "I don't move much. I'm good at staying put!", "Slow down for the tricky part!", "Somebody wore me as a hat once.", "No parking here. Studying is fine!"],
+          tap: ["Caution: person working hard!", "I've been jumped over sixty times today!", "Go around me. Or over. Over's better.", "That mark there? That was a great trick.", "I don't move much. I'm good at staying put!", "Slow down for the tricky part!", "Somebody wore me as a hat once.", "No parking here. Studying is fine!"],
           pet: ["Oof, I'm warm from the sun, right?", "Hehe! That's my good side. They all are!"],
-          hello: ["You're back! I haven't moved!", "Hello! I saved you the smooth bit!"],
-          morning: ["Morning! Dew on the base, bit chilly!", "Up and orange! Let's get going!"],
+          hello: ["You're back! I haven't moved!", "Hello! I saved you the smooth part!"],
+          morning: ["Morning! Dew on the base, a bit chilly!", "Up and orange! Let's get going!"],
           night: ["I'll keep an eye on the park. Goodnight.", "Lights out soon. I glow a little, don't worry."],
           focus: ["Road closed. No one gets past me.", "I'll block the distractions. It's my job."],
           done: ["You cleared it! With room to spare!", "The road's open! You did the whole thing!"],
           task: ["Over the cone! Next!", "Another one behind you!", "Cleared it!", "Not even a wobble!"],
-          break: ["Detour! This way to a snack!", "Diversion ahead: five minutes, legs up."]
+          break: ["Detour! This way to a snack!", "Road work ahead: five minutes, legs up."]
         }
       }
     ]
