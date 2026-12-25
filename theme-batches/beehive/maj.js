@@ -41,7 +41,7 @@
   };
 
   MAJ_THEMES.push({
-    skin: {id: "beehive", name: "Honey Hive", group: "newscenes", desc: "Inside a hive in a hollow tree: comb in every direction, honey on the floor, and a round door onto the meadow.",
+    skin: {id: "beehive", name: "Honey Hive", group: "newscenes", desc: "Inside a wild hive: honeycomb all round, honey on the floor, and a knot hole that looks out on a poppy meadow.",
       light: ["#FBF1DA", "rgba(185,106,23,.11)", "#FFFAEC", "#3B2010", "#775230", "#EAD3A2", "#F6E5BE", "#FFFCF3", "#A4530F", "#CB4B32", "#FFFFFF", "#46643A", "#5B3419", "#FBEBC4", "#FFD36B"],
       dark: ["#1C1209", "rgba(232,161,44,.07)", "#2A1A0F", "#F8E9CB", "#CBAA7C", "#4B321F", "#382314", "#22150B", "#E8A12C", "#E07A58", "#241305", "#2F5F66", "#130B05", "#F5D894", "#7A4F13"],
       glow: [lg("#B8D4D6", "#F4DFA8 48%,#E8A12C"), lg("#0F2A33", "#4A2D18 52%,#9C5F1C")],
@@ -50,6 +50,6 @@
     fx: {draw: pour, spawn: (W, H, d, n) => fxFall(W, H, n(26), "bhdrop", d ? ["#D18A20", "#E09A2C"] : ["#EFA62C", "#F4B740"], {smin: 7, smax: 15, vmin: 2.6, vmax: 5, sway: .1, rock: 0, spread: 110}).map(p => Object.assign(p, {rot: 0, vr: 0, rock: 0}))
       .concat(fxBurst(W, H, n(13), "bhcell", d ? ["#D18A20", "#B4701C", "#CBAF6E"] : ["#EFA62C", "#D9861F", "#F3CE6A"], [[.16, 1.03], [.62, 1.03], [.9, 1.03]], {smin: 13, smax: 23, bounce: true}).map(p => Object.assign(p, {term: 7, vr: fxR(-.07, .07)})),
         Array.from({length: n(8)}, (_, i) => { const l = i % 3 !== 1; return {shape: "bhworker", c: d ? "#D9952F" : "#EFA62C", x: l ? -30 : W + 30, y: H * fxR(.2, .84), vx: (l ? 1 : -1) * (W * fxR(.0032, .005) + 1), vy: fxR(-.6, .3), g: 0, size: fxR(17, 28), rot: 0, vr: 0, face: true, sway: 1.1, swf: fxR(.07, .12), rock: 0, life: 300, delay: 6 + Math.floor(fxR(0, 90))}; }))},
-    tag: "The inside of a wild hive in a hollow tree: honeycomb in rings round a knot-hole door with a poppy meadow outside, cells that fill and get their wax lids, a pantry, a library and a bed in the cells, foragers coming in with pollen, a waggle dance, the queen on a wax balcony, and by night a warm brown hive with one lamp on"
+    tag: "The inside of a wild hive: honeycomb in rings round a knot hole that looks out on a meadow with poppies, daisies, a stream and a white farmhouse, cells of honey, pollen and wax lids, two curled-up grubs, one cell fitted out as a tiny library, worker bees with three of them dancing, and honey pooled along the bottom; by night the hive is navy blue and the library lamp is on"
   });
 })();

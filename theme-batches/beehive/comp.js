@@ -8,7 +8,7 @@
 
   // Tansy: her abdomen is a part of its own, so she can waggle it
   const abdD = "M58 84C68 71 90 68 103 77C113 84 116 95 111 101C104 109 80 111 66 104C57 99 54 91 58 84Z";
-  const thoD = "M38 72Q42 64 57 64Q73 64 77 73Q82 77 79 82Q83 87 79 91Q80 97 74 99Q70 104 62 102Q56 106 50 102Q42 104 39 98Q33 96 35 90Q31 86 35 81Q33 75 38 72Z";
+  const thoD = "M34.6 76Q33 64 57 64Q81 64 79.6 76Q82 79 80 83Q83 87 79.4 91Q80 97 74 99Q70 104 62 102Q56 106 50 102Q42 104 39 98Q33 96 34.6 90Q31 86 34.4 82Q32 79 34.6 76Z";
 
   // Thatch: seven turns of straw rope, each [middle, half as wide, half as high], a little uneven
   const COIL = [[25, 17, 6.6], [35.6, 27.4, 6.9], [47, 35, 7], [58.6, 40.2, 7.1], [70.2, 43.4, 7], [81.6, 44.6, 7.1], [93, 44, 7]];
@@ -56,7 +56,7 @@
         cheeks: {lx: 36.4, rx: 77.6, y: 55, w: 4.6, h: 3, color: "#F08A62"},
         anchors: {top: [57, 18, 0.95, 0], neck: [57, 74, 0.95, 0, 42, 96], chest: [64, 90, 0.55], back: [82, 78, 0.8], hands: [57, 95, 0.86]},
         lines: {
-          tap: ["Whole bank of clover behind the bus stop. Come see!", "One second of waggle is about a kilometer.", "I've been to forty flowers since breakfast.", "Smell my knees. That's poppy.", "You look like you know where the good stuff is.", "Two legs full, then I go back for more.", "It clouded over, so I'm staying in with you.", "What are you working on? I like directions."],
+          tap: ["Whole bank of clover behind the bus stop. Come see!", "One second of waggle is about a kilometer.", "I've been to four hundred flowers since breakfast.", "Smell my knees. That's dandelion.", "You look like you know where the good stuff is.", "Two legs full, then I go back for more.", "It clouded over, so I'm staying in with you.", "What are you working on? I like directions."],
           pet: ["Oh! Mind the pollen, it gets everywhere.", "Right there, between the wings."],
           hello: ["You're home! I was just telling them about you.", "There you are. Come in, come in."],
           morning: ["Sun's up. The dandelions are already open.", "Morning! It's warm enough to fly."],
@@ -80,7 +80,7 @@
             <g clip-path="url(#beehive-thatch-c)">${COIL.slice(1).map(([y, w, h], i) => `<path d="M${f1(60 - w - 3)} ${f1(y - h + .2)}Q60 ${f1(y - h + 1.6)} ${f1(60 + w + 3)} ${f1(y - h + .2)}" stroke="#B07A34" stroke-width="2.2" fill="none"/><path d="M${f1(60 - w + 3)} ${f1(y - h + 3)}Q${f1(60 - w * .3)} ${f1(y - h + 4.2)} ${f1(60 + w * .2)} ${f1(y - h + 3.8)}" stroke="#FFF0C2" stroke-width="1.7" fill="none" stroke-linecap="round" opacity=".75"/>`).join("")}
             <path d="${stitch}" stroke="#A56F2C" stroke-width="2" stroke-linecap="round" fill="none"/><path d="M89 14Q112 50 98 104H116V14Z" fill="#8A5A22" opacity=".26"/></g>
             <path d="M25.6 100V94Q26 87.2 33 87Q40 87.2 40.4 94V100Z" fill="#33200F" ${OW(2.4)}/><path d="M28.4 100Q27.6 92.2 33 92Q38.4 92.2 37.6 100Z" fill="#F9D27C" ${OW(1.6)}/><circle cx="31.2" cy="96" r="1.1" fill="${INK}"/><circle cx="34.8" cy="96" r="1.1" fill="${INK}"/>${line("M31.4 92.4Q30.4 90.2 29.4 90.2M34.6 92.4Q35.6 90.2 36.6 90.2", INK, 1.3)}
-            <path d="M21.6 99.6Q33 96.4 44.4 99.6L43.4 103H22.6Z" fill="#C98F50" ${OW(2.2)}/>${line("M100 36.6L106 33M97.6 40L104.6 39.4M22 48L15.4 45.4", INK, 4)}${line("M99.4 37L105.4 33.4M97.6 40L104 39.4M22 48L16 45.6", "#E9BE67", 1.8)}`,
+            <path d="M21.6 99.6Q33 96.4 44.4 99.6L43.4 103H22.6Z" fill="#C98F50" ${OW(2.2)}/>${line("M91.4 38L103.4 31.8M93.6 41L105.4 39.2M25 48.6L15.4 45.4", INK, 4.4)}${line("M90 38.7L102.8 32.1M92 41.2L104.8 39.3M27 49.2L16 45.6", "#E9BE67", 1.8)}`,
           top: {svg: `<path d="M50.6 19Q49 5.4 60 5.2Q71 5.4 69.4 19" fill="none" stroke="${INK}" stroke-width="9" stroke-linecap="round"/><path d="M50.6 19Q49 5.4 60 5.2Q71 5.4 69.4 19" fill="none" stroke="#EBC06A" stroke-width="4" stroke-linecap="round"/>${line("M49 12.6l3.8 -1M53.4 6.4l2.6 3M61.4 3.8l-1 3.4M68 7.6l-3 2M71 14l-3.8 -.6", "#A56F2C", 1.6)}`, pivot: [60, 19]}
         },
         eyes: {lx: 47, rx: 73, y: 54.4, r: 5.8, style: "sparkle", color: "#33200F"},
@@ -109,7 +109,7 @@
           body: `${LG("beehive-smidge-c", [[0, "#FBEBC4"], [1, "#DDB267"]])}${LG("beehive-smidge-h1", [[0, "#F9CB5C"], [1, "#D98A1E"]])}${LG("beehive-smidge-b", [[0, "#FFFDF4"], [1, "#EAD3A2"]])}
             <path d="M34 94Q29 79 37 68Q46 61 59 61Q73 61 82 68Q89 79 84.6 94Z" fill="url(#beehive-smidge-b)" ${O}/>${line("M35 79Q59 86 84.6 78.8", "#CFAE72", 2.2)}
             <path d="${slab}" transform="translate(0 2.4)" fill="${INK}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="${slab}" fill="${INK}" stroke="${INK}" stroke-width="6" stroke-linejoin="round"/><path d="${slab}" transform="translate(0 2.6)" fill="#B9853A"/><path d="${slab}" fill="url(#beehive-smidge-c)"/>
-            ${CELLS.map(cellArt).join("")}<path d="M46.8 108Q47 110 46.8 112Q47 116 49.9 116Q52.8 116 52.8 112Q52.6 110 52.8 108Z" fill="${INK}" stroke="${INK}" stroke-width="3.4"/><path d="M46 103.6Q49.9 102 53.8 103.6Q52.6 108 52.8 112Q52.8 116 49.9 116Q47 116 47 112Q47.2 108 46 103.6Z" fill="#EFA62C"/>${line("M49.2 107V111.4", "#FFF1C4", 1.6)}`,
+            ${CELLS.map(cellArt).join("")}<path d="M45.4 106.6Q46.6 109.6 46.6 112.4Q46.8 116.4 49.9 116.4Q53 116.4 53.2 112.4Q53.2 109.6 54.4 106.6Q49.9 104.6 45.4 106.6Z" fill="#EFA62C"/>${line("M45.9 110Q46.6 111.4 46.6 112.6Q46.8 116.4 49.9 116.4Q53 116.4 53.2 112.6Q53.2 111.4 53.9 110", "#8A4F14", 1.5)}${line("M49 108.6V112.4", "#FFF1C4", 1.6)}`,
           head: `${RG("beehive-smidge-h", [[0, "#FFFFFF"], [0.6, "#FFF9E8"], [1, "#EBD6A8"]], .42, .3, .75)}
             <path d="M59 16C78 16 89 27.5 89 43C89 60 77 69 59 69C41 69 29 60 29 43C29 27.5 40 16 59 16Z" fill="url(#beehive-smidge-h)" ${O}/>${line("M36 37Q38 29 45 25", "#fff", 3.4)}${line("M80.6 58Q84.4 53 84.8 47M51 22.4Q59 25 67 22.4", "#DFC48C", 2.2)}`,
           face: `<path d="M65.6 57Q69 54.8 71 57.4Q73.4 60 70.6 61.8Q68.4 62.4 67.4 60.8Q64.4 60 65.6 57Z" fill="#F2B23E" ${OW(1)}/>`

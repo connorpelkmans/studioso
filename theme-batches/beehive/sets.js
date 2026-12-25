@@ -1,6 +1,6 @@
 /* Signature Set, New Theme Ideas batch beehive (Scenes) */
 COMP_SETS.push(
-  {id: "hivevisitor", name: "Hive Visitor", theme: "Nature", skins: ["beehive"], blurb: "A straw hat with the bee net thrown back and one bee still on it, specs made from two cells of comb, a string of bees holding on to each other's feet, and a pot from the pantry.", pieces: ["set-netstrawhat", "set-cellspecs", "set-festoon", "set-pantrypot"]}
+  {id: "hivevisitor", name: "Hive Visitor", theme: "Nature", skins: ["beehive"], blurb: "A straw hat with the bee net thrown back and one bee still on it, specs made from two cells of comb, a red ribbon with a row of bees holding on by the feet, and a pot of honey filled a bit too full.", pieces: ["set-netstrawhat", "set-cellspecs", "set-festoon", "set-pantrypot"]}
 );
 COMP_SET_PARTS.push((K, T) => {
   const {OUT, INK} = K, {f, WF, WS, A, line2, ny, arcP, pair, bridge, temples} = T;
@@ -27,7 +27,7 @@ COMP_SET_PARTS.push((K, T) => {
       const R = g.R * 1.06, lip = R * .5, w = R * .87, up = -R * .07;
       return `${temples(g, 1.6, WS("#F0D08A"))}${bridge(g, 1.2, 2, WS("#F0D08A"))}
         ${pair(g, () => `<g transform="translate(0 ${f(up)})"><path d="M${f(-w)} ${f(lip)}Q${f(-w * .3)} ${f(lip - 1)} 0 ${f(lip * .98)}T${f(w)} ${f(lip * .92)}L0 ${f(R)}Z" fill="#EFA62C" fill-opacity=".85"/><path d="M${f(-w)} ${f(lip)}Q${f(-w * .3)} ${f(lip - 1)} 0 ${f(lip * .98)}T${f(w)} ${f(lip * .92)}" fill="none" stroke="#FFF1C4" stroke-width=".9"/><path d="${hex(R)}" fill="none" stroke="${INK}" stroke-width="4.6" stroke-linejoin="round"/><path d="${hex(R)}" fill="none" ${WS("#F0D08A")} stroke-width="2.5" stroke-linejoin="round"/><path d="M${f(-w * .92)} ${f(-R * .1)}V${f(-R * .46)}L${f(-w * .3)} ${f(-R * .8)}" fill="none" stroke="#fff" stroke-opacity=".8" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"/></g>`)}
-        <g transform="translate(${f(g.rx + w * .5)} ${f(g.y + up + R * .84)})">${A("lavadrip", `<path d="M-.9 0Q-.5 1.6 -1.7 3.5Q-1.9 5.6 0 5.7Q1.9 5.6 1.7 3.5Q.5 1.6 .9 0Z" fill="#EFA62C" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`)}</g>`; }}
+        <g transform="translate(${f(g.rx + w * .5)} ${f(g.y + up + R * .8)})">${A("lavadrip", `<path d="M-1 1Q-.6 2.6 -1.8 4.5Q-2 6.7 0 6.8Q2 6.7 1.8 4.5Q.6 2.6 1 1Z" fill="#EFA62C" stroke="${INK}" stroke-width=".9" stroke-linejoin="round"/>`)}<path d="M-3.4 1.2Q-1.9 .7 -1.7 2.2Q-1.5 4.2 .1 4.2Q1.7 4.1 1.8 1.9Q1.9 -.4 3.2 -1.6Z" fill="#EFA62C" stroke="${INK}" stroke-width="1" stroke-linejoin="round"/></g>`; }}
   ];
 
   const neck = [
@@ -42,11 +42,11 @@ COMP_SET_PARTS.push((K, T) => {
   ];
 
   const chest = [
-    // the red pot from the pantry, cloth lid tied down with string, and it has been overfilled
-    {id: "set-pantrypot", name: "Pantry Pot", at: "pin", def: "#CB4B32", anim: true, art: () =>
+    // a red honey pot, cloth lid tied down with string, and it has been overfilled
+    {id: "set-pantrypot", name: "Brimful Honey Pot", at: "pin", def: "#CB4B32", anim: true, art: () =>
       `<g transform="translate(0 .6) scale(1.06)"><path d="M-6.6 -3.4Q-9.4 -1.6 -9 3Q-8.4 8 -4.8 9.6H5Q8.6 7.8 9 3Q9.2 -1.6 6.4 -3.4Z" ${WF} ${OUT(1.6)}/><path d="M6.2 -2.6Q8 -.6 7.6 3.2Q7 7.2 4.2 8.8Q6.6 3 6.2 -2.6Z" fill="${INK}" opacity=".2"/><path d="M-7 -.4Q-7.4 3 -6 6" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width="1.3" stroke-linecap="round"/>
       <path d="M-3.8 .2L4 -.2L4.2 6.4L-3.6 6.6Z" fill="#FFF6DC" ${OUT(1)}/><path d="${hex(2.3, .2, 3.2)}" fill="#EFA62C" stroke="#8A4F14" stroke-width=".8" stroke-linejoin="round"/>
-      <g transform="translate(5.4 -3)">${A("lavadrip", `<path d="M-1.4 0Q-1 2.4 -1.6 4.4Q-1.6 6.4 .1 6.4Q1.8 6.4 1.7 4.4Q1.1 2.4 1.5 0Z" fill="#EFA62C" ${OUT(1)}/>`)}</g>
+      <path d="M3 -3.4Q3.6 -.4 3.4 1.4Q3.6 3.2 5 3.2Q6.5 3.1 6.4 1.2Q6.2 -.8 7 -3.4Z" fill="#EFA62C" ${OUT(1)}/><g transform="translate(5 -1.4)">${A("lavadrip", `<path d="M-1.4 0Q-1 2.4 -1.6 4.4Q-1.6 6.4 .1 6.4Q1.8 6.4 1.7 4.4Q1.1 2.4 1.5 0Z" fill="#EFA62C" ${OUT(1)}/>`)}</g>
       <path d="M-7.8 -5.4Q-9.2 -2.6 -7.6 -1.6Q-6 -3 -4.4 -1.2Q-2.8 -2.8 -1 -1Q.8 -2.8 2.6 -1.2Q4.4 -3 6.2 -1.4Q8.8 -2.4 7.8 -5.4Z" fill="#FFFAEC" ${OUT(1.1)}/><path d="M-7 -5.6Q-6.8 -9.8 0 -10Q6.8 -9.8 7 -5.6Q0 -3.6 -7 -5.6Z" fill="#FFFAEC" ${OUT(1.6)}/><path d="M-3.8 -8.8L-4.4 -5.4M0 -9.4V-4.8M3.8 -8.8L4.4 -5.4M-5.6 -7.2Q0 -8.8 5.6 -7.2" stroke="#7F9FA8" stroke-width=".8" fill="none"/>${line2("M-7.2 -5.2Q0 -3 7.2 -5.2", 1.1, "#B07A34")}<path d="M6.6 -5Q9.6 -5 10.2 -2.6M6.8 -4.8Q8.6 -3.2 8 -.8" fill="none" stroke="#8A5A2A" stroke-width="1.1" stroke-linecap="round"/></g>`}
   ];
   return {head, face, neck, chest};
