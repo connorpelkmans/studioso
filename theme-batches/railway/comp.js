@@ -49,40 +49,40 @@
         }
       },
       {
-        id: "railway-porter", name: "Porter", kind: "Station Mouse", pose: "sit", wearColor: "#2F6FB8", hatTop: true,
-        bio: "Lives behind the station clock and walks the platform every night with a lantern, checking for crumbs.",
+        id: "railway-porter", name: "Porter", kind: "Station Badger", pose: "sit", wearColor: "#2F6FB8", hatTop: true,
+        bio: "Keeps a tidy den under platform one, and comes out after dark to walk the platform with a lantern.",
         idle: ["earTwitch", "tailSwish", "wave"], cheer: "hop",
         parts: {
-          tail: {svg: `${LINE("M84 104C100 108 108 98 102 88C98 81 106 74 112 78", "#F2A9B4", 3.4)}`, pivot: [84, 104]},
-          feet: `<ellipse cx="45" cy="108" rx="11" ry="5.4" fill="#F7B9C0" ${O}/><ellipse cx="75" cy="108" rx="11" ry="5.4" fill="#F7B9C0" ${O}/>`,
-          armL: {svg: `<path d="M36 91Q28 91 24.4 95.4Q24 101 30 100.6Q37 100 41 96Z" fill="#CDB6A2" ${O}/>
+          tail: {svg: `<path d="M80 97Q87 88 95 89.6Q99 87.4 101 90.6Q105.4 91.4 104.6 95.4Q107.6 98.4 104.4 101.4Q104.4 105.6 99.6 105.6Q93 109.4 80 105Z" fill="#B9BDCA" ${O}/><path d="M97 91.6Q101.4 97 97.6 103.4Q103.4 103.6 102.2 100Q105 98 102 95.4Q102.6 92.6 97 91.6Z" fill="#F6F4F1"/><path d="M87.4 95.4Q90.4 94 92.6 94.6M88 101Q90.6 102.6 93.4 102" fill="none" stroke="#8B8FA2" stroke-width="1.8" stroke-linecap="round"/>`, pivot: [82, 101]},
+          feet: `${[0, 1].map(k => `<g${k ? ' transform="translate(120 0) scale(-1 1)"' : ""}><path d="M36.4 109.4L34.6 112.4M42 111.4L41 114M48 111.8L47.8 114.4" stroke="#2B2233" stroke-width="4.4" stroke-linecap="round"/><path d="M36.4 109.4L34.6 112.4M42 111.4L41 114M48 111.8L47.8 114.4" stroke="#F1EBDF" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="45" cy="107.4" rx="11.4" ry="5.4" fill="#4C5065" ${O}/><path d="M37.6 105.6Q40.6 103.8 44 103.8" fill="none" stroke="#878CA3" stroke-width="1.7" stroke-linecap="round"/></g>`).join("")}`,
+          armL: {svg: `<path d="M36 90.6Q28 90.6 24.4 95.4Q24 101.4 30 101Q37 100.4 41.4 96Z" fill="#4C5065" ${O}/><path d="M29.4 94Q32 92.8 35 92.8" fill="none" stroke="#878CA3" stroke-width="1.6" stroke-linecap="round"/>
             <path d="M18.4 99.4Q18.4 95 23.4 95T28.4 99.4" fill="none" stroke="#2B2233" stroke-width="2.2"/><path d="M16.4 101H30.4L29 98H17.8Z" fill="#D8463A" ${OW(1.8)}/><rect x="17.8" y="101" width="11.2" height="8.4" rx="1.4" fill="#FFE48A" ${OW(1.8)}/><path d="M23.4 102.6Q26 105.4 24.8 107.4Q23.4 108.6 22 107.4Q20.8 105.4 23.4 102.6Z" fill="#FF9A3C"/><path d="M16.2 109.4H30.6V112H16.2Z" fill="#D8463A" ${OW(1.8)}/>`, pivot: [39, 93]},
-          armR: {svg: `<path d="M84 91Q93 92 95 99.4Q94.4 104.6 88.6 103.6Q82 101.6 79 96Z" fill="#CDB6A2" ${O}/>`, pivot: [81, 93]},
-          body: `${LG("railway-porter-b", [[0, "#D9C6B4"], [1, "#B79C88"]])}
-            <path d="M60 66C80 66 88.6 82 88.6 96C88.6 107 79 110.5 60 110.5C41 110.5 31.4 107 31.4 96C31.4 82 40 66 60 66Z" fill="url(#railway-porter-b)" ${O}/><path d="M60 78C71 78 77.6 88 77.6 97C77.6 105 71 108.6 60 108.6S42.4 105 42.4 97C42.4 88 49 78 60 78Z" fill="#FFF3E4"/><path d="M52 104.6Q53.6 101.6 56 104M64.6 100.4Q66.4 97.8 68.4 100.2" fill="none" stroke="#DCC6B0" stroke-width="1.7" stroke-linecap="round"/>`,
-          earL: {svg: `<circle cx="33" cy="28" r="14.6" fill="#CDB6A2" ${O}/><circle cx="34" cy="29" r="9" fill="#F9BFC6"/><path d="M27 26Q29 21.6 33.6 21" fill="none" stroke="#FFE3E6" stroke-width="2" stroke-linecap="round"/>`, pivot: [40, 37]},
-          earR: {svg: `<path d="M87 13.4A14.6 14.6 0 1 0 100.8 32.8L96.4 29.6L100.8 24A14.6 14.6 0 0 0 87 13.4Z" fill="#CDB6A2" ${O}/><circle cx="85.4" cy="29" r="8.6" fill="#F9BFC6"/><path d="M80 26Q82 21.6 86 21" fill="none" stroke="#FFE3E6" stroke-width="2" stroke-linecap="round"/>`, pivot: [80, 37]},
-          head: `${RG("railway-porter-h", [[0, "#EFE0D0"], [0.65, "#D9C4B0"], [1, "#BDA28C"]], 0.42, 0.34, 0.8)}
-            <path d="M60 27C80 27 91 38.6 91 51C91 65 78 73.6 60 73.6C42 73.6 29 65 29 51C29 38.6 40 27 60 27Z" fill="url(#railway-porter-h)" ${O}/>
-            <path d="M60 52C70 52 76 58 75 63.6C73 70 67 72.2 60 72.2C53 72.2 47 70 45 63.6C44 58 50 52 60 52Z" fill="#FFF7EC"/>
-            <path d="M31 60L22 58M31.6 64L23 65.6M89 60L98 58M88.4 64L97 65.6" stroke="#2B2233" stroke-width="1.7" stroke-linecap="round" opacity=".75"/>`,
+          armR: {svg: `<path d="M95 101.4L97.4 103.2M92.6 104L94 106.4M88.6 104.6L88.8 107" stroke="#2B2233" stroke-width="4.2" stroke-linecap="round"/><path d="M95 101.4L97.4 103.2M92.6 104L94 106.4M88.6 104.6L88.8 107" stroke="#F1EBDF" stroke-width="1.7" stroke-linecap="round"/><path d="M84 90.6Q93.4 91.6 95.4 99.4Q94.8 105 88.6 104Q82 102 78.6 96Z" fill="#4C5065" ${O}/><path d="M86 93.4Q89.6 94 91.4 96.6" fill="none" stroke="#878CA3" stroke-width="1.6" stroke-linecap="round"/>`, pivot: [81, 93]},
+          body: `${LG("railway-porter-b", [[0, "#C3C7D2"], [1, "#8A8EA1"]])}
+            <path d="M60 66C80 66 88.6 82 88.6 96C88.6 107 79 110.5 60 110.5C41 110.5 31.4 107 31.4 96C31.4 82 40 66 60 66Z" fill="url(#railway-porter-b)" ${O}/><path d="M60 80C70 80 76 89 76 97.4C76 105 70 108.4 60 108.4S44 105 44 97.4C44 89 50 80 60 80Z" fill="#6D7187"/><path d="M52.6 103.6L54.4 100.8L56.2 103.6M63.8 99.6L65.6 96.8L67.4 99.6" fill="none" stroke="#9CA0B4" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>`,
+          earL: {svg: `<circle cx="35" cy="31.6" r="9.6" fill="#4C5065" ${O}/><path d="M26.6 31.4A8.4 8.4 0 0 1 38.4 24Q35.4 28.4 26.6 31.4Z" fill="#FFFFFF"/><path d="M33.4 34Q34.4 31 37.6 30.4" fill="none" stroke="#8C8FA6" stroke-width="2" stroke-linecap="round"/>`, pivot: [41, 37]},
+          earR: {svg: `<circle cx="85" cy="31.6" r="9.6" fill="#4C5065" ${O}/><path d="M93.4 31.4A8.4 8.4 0 0 0 81.6 24Q84.6 28.4 93.4 31.4Z" fill="#FFFFFF"/><path d="M86.6 34Q85.6 31 82.4 30.4" fill="none" stroke="#8C8FA6" stroke-width="2" stroke-linecap="round"/>`, pivot: [79, 37]},
+          head: `${RG("railway-porter-h", [[0, "#FFFFFF"], [0.68, "#F7F5F3"], [1, "#D5D3DC"]], 0.46, 0.4, 0.74)}<clipPath id="railway-porter-k"><path d="M60 27C80 27 91 38.6 91 51C91 65 78 73.6 60 73.6C42 73.6 29 65 29 51C29 38.6 40 27 60 27Z"/></clipPath>
+            <path d="M60 27C80 27 91 38.6 91 51C91 65 78 73.6 60 73.6C42 73.6 29 65 29 51C29 38.6 40 27 60 27Z" fill="url(#railway-porter-h)"/>
+            <g clip-path="url(#railway-porter-k)">${[0, 1].map(k => `<g${k ? ' transform="translate(120 0) scale(-1 1)"' : ""}><path d="M35 24H53.4Q55 36 56 46Q57 56 55 63.6Q54.4 65.6 52.2 64.8Q41.6 61.6 37.2 53Q33.4 44 35 24Z" fill="#4C5065"/><path d="M37.4 42Q37.4 48 39.6 52.4" fill="none" stroke="#7C8198" stroke-width="1.8" stroke-linecap="round"/></g>`).join("")}</g>
+            <path d="M60 27C80 27 91 38.6 91 51C91 65 78 73.6 60 73.6C42 73.6 29 65 29 51C29 38.6 40 27 60 27Z" fill="none" ${O}/>`,
           top: {svg: `<g transform="translate(0 -5)"><path d="M41 37Q38 23 60 21.6Q82 23 79 37Q60 31 41 37Z" fill="#2F5FA8" ${O}/><path d="M45 28.6Q50 25 57 24.6" fill="none" stroke="#9CC0F0" stroke-width="2.4" stroke-linecap="round"/><path d="M40.6 36.4Q60 29.4 79.4 36.4L79 41.4Q60 34.6 41 41.4Z" fill="#D8463A" ${OW(2.4)}/><path d="M44 41.4Q60 35.4 76 41.4Q74 46 60 45Q46 46 44 41.4Z" fill="#2B2F45" ${OW(2.4)}/><path d="M50 42Q60 39.6 68 41.4" fill="none" stroke="#8A97BC" stroke-width="1.6" stroke-linecap="round"/><circle cx="60" cy="32.4" r="3.6" fill="#F0B73C" ${OW(1.6)}/></g>`, pivot: [60, 33]},
-          face: `<path d="M56.6 57.6Q60 55.8 63.4 57.6Q63 61.2 60 61.6Q57 61.2 56.6 57.6Z" fill="#EE7F92" ${OW(1.4)}/>`
+          face: `<circle cx="46.4" cy="50" r="7.5" fill="#FFFFFF"/><circle cx="73.6" cy="50" r="7.5" fill="#FFFFFF"/><path d="M55.6 58.4Q60 55.6 64.4 58.4Q64.4 62.4 60 63.4Q55.6 62.4 55.6 58.4Z" fill="#2B2233" stroke="#2B2233" stroke-width="1.4" stroke-linejoin="round"/><path d="M57.4 58.8Q58.8 57.8 60.4 57.9" fill="none" stroke="#9BA0B8" stroke-width="1.5" stroke-linecap="round"/>`
         },
-        eyes: {lx: 47, rx: 73, y: 50, r: 5, style: "sparkle", color: "#2B2233"},
-        mouth: {x: 60, y: 64.2, w: 3, color: "#2B2233", style: "cat"},
-        cheeks: {lx: 38.6, rx: 81.4, y: 59, w: 4.6, h: 2.8, color: "#FF9AA6"},
-        anchors: {top: [60, 28.5, 1, 0], neck: [60, 81, 0.95, 0, 50, 74], chest: [73, 92.5, 0.52], back: [86, 84, 0.8], hands: [60, 98, 0.86]},
+        eyes: {lx: 46.4, rx: 73.6, y: 50, r: 5, style: "sparkle", color: "#2B2233"},
+        mouth: {x: 60, y: 66.2, w: 3, color: "#2B2233", style: "cat"},
+        cheeks: {lx: 36.4, rx: 83.6, y: 60.4, w: 4.4, h: 2.8, color: "#FF9AA6"},
+        anchors: {top: [60, 28.5, 1, 0], neck: [60, 81, 0.95, 0, 50, 74], chest: [73, 92.5, 0.52], back: [86, 84, 0.8], hands: [60, 98, 0.86], cape: [60, 71, 1.2, 46, 104]},
         lines: {
-          tap: ["Watch your step!", "Your train of thought is right on time!", "I've checked the schedule. We have a while!", "Bags? Books? Sandwich? Good.", "I rang the little bell just for you!", "Platform two is only for cheese.", "The 4:15 is late. You aren't!", "I'm keeping your seat warm!"],
-          pet: ["Squeak! Behind the ears, please!", "Hehe! That was a whisker!"],
-          hello: ["There you are! Platform one's ready!", "Squeak! You made the connection!"],
-          morning: ["Good morning! I've swept the platform!", "First bell's gone. Shall we begin?"],
-          night: ["I'll see to the lamps. You get some rest.", "Last train's home. Sleep tight!"],
+          tap: ["Watch your step!", "Your train of thought is right on time!", "I've checked the schedule. We have a while!", "Bags? Books? Sandwich? Good.", "I rang the little bell just for you!", "That extra tunnel? I dug that one!", "The 4:15 is late. You aren't!", "I'm keeping your seat warm!"],
+          pet: ["Ooh! Right between the stripes, please!", "Hehe! Mind the claws!"],
+          hello: ["There you are! Platform one's ready!", "Oh, good! You made the connection!"],
+          morning: ["Morning already? I've just swept the platform!", "First bell's gone. Shall we begin?"],
+          night: ["My shift's just starting. You get some rest.", "Last train's home. Sleep tight!"],
           focus: ["Quiet on the platform, please.", "Lantern up! I'll light the way."],
           done: ["Right on schedule! Bravo!", "Ding ding! Journey complete!"],
-          task: ["Ticket stamped! Next, please!", "Squeak! That's another one!", "Signed for and delivered!", "Oh, well done!"],
-          break: ["Snack cart! Crumbs for me, please!", "Ten minutes on the bench? Perfect."]
+          task: ["Ticket stamped! Next, please!", "Dug right through that one!", "Signed for and delivered!", "Oh, well done!"],
+          break: ["Snack cart! An apple for me, please!", "Ten minutes on the bench? Perfect."]
         }
       },
       {

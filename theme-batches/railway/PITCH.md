@@ -15,6 +15,6 @@
   puffs keep time with them. Signals change, the level crossing's gates drop and lift, a little bus crosses, the wheel turns, the cat's tail swings.
 - Finish moment (6 s): a long whistle, the green engine storms off to the right; every signal flips to green, the two engines race side by side over the
   viaduct, the village and the fairground wheel light up and spin, and tiny fireworks open over the station; then it rolls home to its place.
-- Companions: Chuffy (a round little steam engine), Porter (a station mouse with a lantern) and Bristle (a bottle brush tree with a robin on top).
+- Companions: Chuffy (a round little steam engine), Porter (a station badger with a lantern) and Bristle (a bottle brush tree with a robin on top).
 - Signature Set "Little Engineer": a driver's striped cap with a brass badge, round brass goggles, a red spotted neckerchief, a pocket watch whose hands go round.
 - Ambience: fire .5, birds .35 | fire .6, crickets .35, wind .2
