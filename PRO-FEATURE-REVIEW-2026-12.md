@@ -44,8 +44,42 @@ Four rules, in this order. Nothing here adds a tab or a setting.
 
 - The week agenda prints the time a study session is booked for, and no longer repeats the course on titles that already say it.
 
-<!-- EXAM -->
+### Exam Coach
 
-<!-- ASSIGN -->
+| Before | Now |
+|---|---|
+| A missed multiple-choice question came back with no choices and an empty box, and kept coming back once you got it right | It comes back as it was asked, and stops once you answer it right |
+| A topic whose material was a lecture recording: "Nothing is linked" | Quick Check, Teach It Back and Mock Exam read the lecture's transcript |
+| A mock exam you closed was hard to find again, and the next day your answers were gone | The Prep Plan shows it: Sit It Now, Go Back to It, See How You Did, or See That Paper |
+| Moving missed sessions raised "at your pace" from about 34% to about 70% | A missed session counts as missed until it's done, even after Autopilot, Catch Up or Coach moves it |
+| A 1h 45m plan got the same forecast as an 8h 45m one | A plan that's too short counts for its share, and one line says why |
+| On exam day it asked you to finish 14 sessions | It shows today's readiness and points to Last Look |
+| Sitting the same mock twice raised readiness from 28% to 62% | The second score is shown as practice; readiness stays put |
+| Playing a deck you'd never studied rated the topic Strong | Listening alone stops at OK, and only cards you've studied count |
+| Points missed in Teach It Back went nowhere | They go to the next Quick Check and to Last Look |
+| Teach It Back answers were lost on a reload | They're kept until they're checked, and cleared when you sign out |
+| Quick Check stopped at 5 questions, and ending early saved nothing | 5 More Questions, and End Check scores what you answered |
+| Four missed labels were four identical "Heart diagram" lines | "Heart diagram: Left atrium", grouped in Last Look with Practice Diagram |
+
+
+### Assignment Coach
+
+| Before | Now |
+|---|---|
+| Adding Rubric Check's steps could drop a paper's progress (71% to 0%) | Progress is the larger of the draft and the checklist |
+| A draft pasted into Writing Studio or Rubric Check was lost if you closed it before checking | It's saved as you type, and a newer draft from elsewhere is never overwritten |
+| A coding project or problem set was told to start its research | Only writing gets a writing stage, and it starts at the draft when no sources are asked for |
+| In Stuck?, tapping Show All Steps once turned step-by-step off for good, and a closed answer was gone | Each question starts at step 1, and the last 5 stay on the task to reopen for free |
+| Rehearse needed a slide deck | Pick how many points your talk has and rehearse on plain pages |
+| A paper's "Draft" step opened the Outline | It opens the draft, says where it stands, and offers Mark Step Done when it's long enough |
+| Word counts included the reference list | They leave it out and say so |
+| Rubric Check's result was a dead end | Show in Draft, Check Again in one tap, and Tick Them for steps now done |
+| Submit was all green with weak criteria left | That row is amber and says how many are weak |
+| A rehearsal rushed in half its time looked fine | Parts say Rushed, and the coach's tip shows before your next run |
+| Writing Studio's last tabs were cut off on a phone | All seven fit |
+| Fill In the Map asked you to recall file names, and showed some answers elsewhere on the map | It asks for topics and ideas only, and hides the giveaways |
+
+The Outline also shows what the paper is graded on, in one line.
+
 
 <!-- CLASS -->
