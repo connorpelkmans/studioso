@@ -1,25 +1,22 @@
 # Blanket Fort (`blanketfort`), New Scenes
 
-You are sitting inside a fort a kid built in the living room. Two quilts hang over a kitchen chair, a small chair on a
-stack of books and a broom standing in a rubber boot; the whole roof leans. One quilt is inside out with its label
-showing, the patches do not line up, the pegs do not match and one corner is held with a safety pin. The doorway opens
-like stage curtains onto the real room: a sunny window and a garden by day, a dark blue room with the moon by night.
-Round you: the sofa arm (scratched, with a sticking plaster), a cat, a teddy with a torch, popcorn, cocoa, a sketchbook
-open at the plan of the fort, a cardboard rocket, paper stars and an odd green sock.
+A living room with a blanket fort built in the middle of it. A patchwork quilt and a blue striped sheet hang over two
+ladder-back chairs, and a broom, bristles up, holds the top. String lights are held along it with clothespins.
+Inside, a paper lantern hangs in front of a yellow dotted sheet, and a teddy bear sits against the couch cushions. On the
+rug in front are a bowl of popcorn, a mug of cocoa and an open book. A calico cat sleeps on the arm of the couch, on a coral
+throw, and a cardboard rocket stands beside the fort. Behind it all are a tall window with a street of houses in it, a
+floor lamp and a tall bookcase.
 
-**Palette.** Brick red in charge, cream, mustard and denim blue, with a small green. Night is warm charcoal and deep navy,
-lit by the torch and the fairy lights. Pencil hatching in the folds.
+**Palette.** Powder blue in charge, with white, warm yellow and some coral; honey-colored wood. At night the same room in deep navy,
+lit by the fort, the lamp, the string lights and the windows across the street.
 
-**What loops.** The fairy lights pass a slow glow along the string (one bulb never works), paper stars turn on their
-threads, a peg slips and is clipped back, the cat breathes and flicks an ear and its tail, the cocoa steams. By day a
-sparrow hops on the window sill; by night a plane blinks past, the torch light sways and a rabbit shadow peeks in.
+**Day and night.** By day the window throws its light across the floorboards. By night the fort is the brightest thing in the
+room and its light spills onto the rug.
 
-**The finish moment.** The lights go down and the torch throws a big oval on the quilt. A rabbit shadow hops in, a bird
-lands on its ears, a dragon rises beside them, breathes in and sneezes. The bird flies off the wall as light and wipes
-the dark away behind it, the fairy lights flare as it passes and the popcorn jumps out of the bowl. The card puppets
-that make the shadows can be seen on their skewers behind the teddy.
+**What loops, and the finish moment.** To be redone for the new picture in stage 2, once the look is approved. `engines.js`
+still belongs to the old picture and must not run with this one.
 
-**Companions.** Biscuit, a mended teddy. Tuft, a corduroy sofa cushion. Argyle, a sock puppet dragon.
+**Companions.** Biscuit, a mended teddy. Tuft, a corduroy couch pillow. Argyle, a sock puppet dragon.
 
-**The outfit: Fort Builder.** A colander helmet with fairy lights, cardboard-tube goggles, a quilt cape held by a
+**The outfit: Fort Builder.** A colander helmet with string lights, cardboard-tube goggles, a quilt cape held by a
 clothespin and a tin-can phone that swings on its string.

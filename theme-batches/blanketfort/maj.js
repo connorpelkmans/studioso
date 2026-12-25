@@ -9,7 +9,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "blanketfort", name: "Blanket Fort", group: "newscenes", desc: "Inside a fort made of quilts, two kitchen chairs and a broom. Dragon shadows after dark.",
+    skin: {id: "blanketfort", name: "Blanket Fort", group: "newscenes", desc: "A living room fort: a patchwork quilt and a striped sheet over two chairs and a broom, lit up from inside.",
       light: ["#FAF4E9", "rgba(162,68,58,.09)", "#FFFDF8", "#3B2C2A", "#6E5A50", "#E7DAC4", "#F3E8D5", "#FDF9F1", "#A2443A", "#C75B4B", "#FFFFFF", "#7E322B", "#3F607D", "#E3EDF2", "#F3D48C"],
       dark: ["#1D1B1C", "rgba(237,182,90,.07)", "#282526", "#F4E8D2", "#C2B49C", "#3D3837", "#322E2E", "#231F20", "#EDB65A", "#D9824E", "#211A14", "#7A5630", "#16202F", "#E3D3B4", "#6B4A26"],
       glow: ["linear-gradient(180deg,#DD8872,#F5EAD3 55%,#E0AB45)", "linear-gradient(180deg,#22344D,#262220 55%,#735024)"],
@@ -18,6 +18,6 @@
     fx: {spawn: (W, H, d, n) => fxBurst(W, H, n(26), "bfpop", d ? ["#F2E2BE", "#E8CF9A", "#F7EBD2"] : ["#F3DFB0", "#EBCD8C", "#F7E9C8"], [[0.2, 1.03], [0.52, 1.05], [0.84, 1.02]], {smin: 10, smax: 17})
       .concat(fxBurst(W, H, n(9), "bfpeg", d ? ["#B07A48", "#C98F56"] : ["#CE8F52", "#B87A42"], [[0.34, 1.03], [0.68, 1.03]], {smin: 12, smax: 17}),
         fxFall(W, H, n(16), "bfbtn", d ? ["#C96A56", "#5F87A8", "#EDB65A", "#7F9E72"] : ["#C75B4B", "#3F607D", "#E0AB45", "#64895A"], {sway: 1.2, flip: true, smin: 7, smax: 11, vmin: 1.3, vmax: 2.5}))},
-    tag: "Inside a blanket fort in a living room: patched quilts pegged over chair backs and a broom, a string of fairy lights with one bulb out, paper stars, a cat on the sofa arm, popcorn, and a cardboard rocket"
+    tag: "A blanket fort in a living room: a patchwork quilt and a striped sheet over two chairs and a broom, string lights held with clothespins, a teddy bear on the cushions inside, popcorn on the rug, a calico cat asleep on the arm of the couch and a cardboard rocket"
   });
 })();

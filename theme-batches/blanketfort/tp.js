@@ -21,7 +21,7 @@
         ${line("M33 18.4C27.6 24 19.6 29.4 11 33.6M39.6 19.6C44 26.4 50.4 32 57.4 36.4", "#FFF6E2", 1.2, "2.2 2.2")}
         <path d="M8.4 27.6L11 26.6L12.4 34.4L10 35.2Z" fill="${WOOD}" ${SOw(1.4)}/><path d="M53.8 30.4L56.4 31.4L54.8 39L52.4 38Z" fill="${MUST}" ${SOw(1.4)}/>`,
       // the torch, switched on
-      blanketfort_torch: `<path d="M34 25L45 3L62 14L41.6 32Z" fill="#FFE9A8" ${SOw(1.6)}/><path d="M38.6 24.6L45.6 9.6M42 28L55 17" stroke="#FFF8DE" stroke-width="2.4" stroke-linecap="round"/>
+      blanketfort_flashlight: `<path d="M34 25L45 3L62 14L41.6 32Z" fill="#FFE9A8" ${SOw(1.6)}/><path d="M38.6 24.6L45.6 9.6M42 28L55 17" stroke="#FFF8DE" stroke-width="2.4" stroke-linecap="round"/>
         ${lg("blanketfort-tp-tr", "#DE7A66", "#B24A3C", 1, 0)}<g transform="rotate(38 30 38)"><path d="M23.4 33.4L36.8 33.4L35.4 63L24.8 63Z" fill="url(#blanketfort-tp-tr)" ${SO}/><path d="M18.6 19.6H41.4L36.8 33.4H23.4Z" fill="url(#blanketfort-tp-tr)" ${SO}/><rect x="16.6" y="13.4" width="26.8" height="7.2" rx="2.2" fill="${CREAM}" ${SO}/><path d="M19.4 16H28" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/>
         <rect x="27.2" y="37.6" width="5.6" height="9.4" rx="2.4" fill="${CREAM}" ${SOw(1.6)}/><rect x="28.7" y="38.8" width="2.6" height="3.4" rx="1.2" fill="${BLD}"/><path d="M25 57.6H35.2M25 54.4H35.4" stroke="${REDD}" stroke-width="1.6"/><path d="M26 25L27.4 31" stroke="#F6B5A2" stroke-width="2.2" stroke-linecap="round"/></g>`,
       // popcorn in the enamel mixing bowl
@@ -30,7 +30,7 @@
         <path d="M46.6 34.2L51.4 33.2L50.6 36.8L48.4 37.8Z" fill="${O}"/>${line("M11.4 42Q13.6 49 18.6 53.6", "#fff", 2.6)}
         ${line("M24 48.4Q28 45 32 48.4Q36 51.8 40 48.4", RED, 1.8)}`,
       // a clothespin holding up the corner of a quilt
-      blanketfort_peg: `<path d="M1.6 17Q32 24 62.4 14" fill="none" stroke="${O}" stroke-width="4.8" stroke-linecap="round"/><path d="M1.6 17Q32 24 62.4 14" fill="none" stroke="${CRD}" stroke-width="2.2" stroke-linecap="round"/>
+      blanketfort_clothespin: `<path d="M1.6 17Q32 24 62.4 14" fill="none" stroke="${O}" stroke-width="4.8" stroke-linecap="round"/><path d="M1.6 17Q32 24 62.4 14" fill="none" stroke="${CRD}" stroke-width="2.2" stroke-linecap="round"/>
         <path d="M13 21Q32 23.6 52 19.4L56.6 57Q48 61.4 38.6 58Q28 61.8 19 58.4Q13.4 60 9 57.6Z" fill="${CREAM}" ${SO}/><path d="M15 23Q23 24.2 31.6 24L31 41L12 40.4Z" fill="${RED}"/><path d="M32 41.4L55 40L56.2 56.4Q48 59.6 38.6 56.6Q34 58 32 58.2Z" fill="${BLUE}"/>${[[37, 46], [45, 44.8], [41, 51.6], [50, 50.6]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.3" fill="${CREAM}"/>`).join("")}${line("M36.4 27.4L36 37M41.6 27L41.8 37M47 26.2L47.8 36.4", MUST, 1.8)}
         ${line("M13.6 41.6L54 40.6M31.8 25L31.6 57.6", O, 1.1, "2.4 2.4")}<path d="M13 21Q32 23.6 52 19.4L56.6 57Q48 61.4 38.6 58Q28 61.8 19 58.4Q13.4 60 9 57.6Z" fill="none" ${SO}/>
         <g transform="translate(33 20) rotate(-7)"><path d="M-6 -17.4C-2 -17.6 -.8 -14.6 -.9 -11L-1.2 -3L-.8 15.4L-5 16.6L-6.8 -3C-9.2 -8 -9.2 -16.8 -6 -17.4Z" fill="#E6B77E" ${SOw(2)}/><path d="M6 -17.4C2 -17.6 .8 -14.6 .9 -11L1.2 -3L.8 15.4L5 16.6L6.8 -3C9.2 -8 9.2 -16.8 6 -17.4Z" fill="${WOOD}" ${SOw(2)}/><path d="M-8 -4.4H8M-7.6 -1.6H7.6" stroke="${O}" stroke-width="3.2" stroke-linecap="round"/><path d="M-8 -4.4H8M-7.6 -1.6H7.6" stroke="#C5CED4" stroke-width="1.3" stroke-linecap="round"/>${line("M-5.6 -13.6L-5 -8.4", "#FBE3BF", 1.6)}</g>`,
@@ -56,7 +56,7 @@
         <path d="M22 4.6Q32.6 2 43 5L42.4 32C46.8 36 53.4 40 57 45.4C61 52 56 60 47.6 59.6C38 59.2 30 52.4 25 46C20.4 40 22.6 32 22 4.6Z" fill="none" ${SO}/>${line("M22.2 13.6Q32.6 10.8 42.8 13.6", O, 1.8)}`
     }},
     pins: [
-      {id: "tp-blanketfort-pin", name: "Big Safety Pin", kind: "badge", desc: "The giant safety pin from the corner where the pegs ran out, with a scrap of quilt still on it.",
+      {id: "tp-blanketfort-pin", name: "Big Safety Pin", kind: "badge", desc: "A giant safety pin with a scrap of quilt still on it, for when the clothespins run out.",
         svg: `<svg viewBox="0 0 30 30"><path d="M7.4 11.4L22.6 9.8L24.6 24.6L19.6 23.8L15.6 26.2L11.6 24.6L8.8 25.6Z" fill="${RED}" stroke="#6E2A22" stroke-width="1" stroke-linejoin="round"/><path d="M15.4 10.8L22.6 9.8L23.6 17.4L16 18.4Z" fill="${BLUE}"/><path d="M8 18.8L23.6 17.6M15.4 11L16.4 25.4" fill="none" stroke="#FFF3D8" stroke-width=".9" stroke-dasharray="1.6 1.4"/>
           <path d="M5.2 7.6L24 5.4M6 13.4L24.6 10.8" fill="none" stroke="#5B3A12" stroke-width="2.6" stroke-linecap="round"/><path d="M5.2 7.6L24 5.4M6 13.4L24.6 10.8" fill="none" stroke="#E9B84E" stroke-width="1.5" stroke-linecap="round"/>
           <circle cx="4.4" cy="10.6" r="3" fill="none" stroke="#5B3A12" stroke-width="2.4"/><circle cx="4.4" cy="10.6" r="3" fill="none" stroke="#E9B84E" stroke-width="1.3"/><path d="M22.6 3.2Q28.4 3.6 28.4 8.2Q28.4 12.6 23.6 13Q21.8 8.2 22.6 3.2Z" fill="#EFC566" stroke="#5B3A12" stroke-width="1.1" stroke-linejoin="round"/><path d="M24.4 5Q26.6 5.6 26.8 7.8" fill="none" stroke="#FFF3CC" stroke-width="1" stroke-linecap="round"/></svg>`},
@@ -68,6 +68,6 @@
           <path d="M23 8q1.4 -3.4 -.2 -6.4M23.5 5.6l-2.5 -1.7M23.7 5l2.3 -1.9M29.4 14.6q1.4 -3.4 -.2 -6.4M29.9 12.2l-2.5 -1.7M30.09 11.6l2.3 -1.9M24.4 23q1.4 -3.4 -.2 -6.4M24.9 20.6l-2.5 -1.7M25.09 20l2.3 -1.9" fill="none" stroke="${REDD}" stroke-width="1" stroke-linecap="round"/>
           <path d="M17.6 0L18.6 26M34.6 0L35.4 26M52.4 0L51 26M70 0L70.8 26" stroke="#5B4038" stroke-width=".7" opacity=".5"/><path d="M0 3.4Q20 2.2 40 3.6T86 3M0 23Q24 24 46 22.6T86 23.2" fill="none" stroke="#FFF9EC" stroke-width="1" stroke-dasharray="2.6 2.2"/></g></svg>`}
     ],
-    card: {id: "tp-blanketfort", name: "Living Room Fort", desc: "Cream paper with a corner of the quilt pegged up at the top and the popcorn within reach. Navy with the fairy lights on in dark mode."}
+    card: {id: "tp-blanketfort", name: "Living Room Fort", desc: "Cream paper with a corner of the quilt clipped up at the top and the popcorn within reach. Navy with the string lights on in dark mode."}
   });
 })();

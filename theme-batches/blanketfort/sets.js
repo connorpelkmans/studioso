@@ -1,6 +1,6 @@
 /* Signature Set, Blanket Fort. Drawn with the shared kit (COMP_SET_KIT in 98-comp-sets.js), on the same anchors as every other set piece. */
 COMP_SETS.push(
-  {id: "fortbuilder", name: "Fort Builder", theme: "Cozy & Sweet", skins: ["blanketfort"], blurb: "A kitchen colander for a helmet with fairy lights round it, cardboard-tube goggles, a quilt held on by a clothespin and a tin-can phone.", pieces: ["set-colander", "set-tubegoggles", "set-quiltcape", "set-tincanphone"]}
+  {id: "fortbuilder", name: "Fort Builder", theme: "Cozy & Sweet", skins: ["blanketfort"], blurb: "A kitchen colander for a helmet with string lights around it, cardboard-tube goggles, a quilt held on by a clothespin and a tin-can phone.", pieces: ["set-colander", "set-tubegoggles", "set-quiltcape", "set-tincanphone"]}
 );
 COMP_SET_PARTS.push((K, T) => {
   const {OUT, INK} = K, {f, WF, WS, SILVER, SILVER_D, A, line2, ny, along, bandD, arcP, pair, shine} = T;
@@ -40,7 +40,7 @@ COMP_SET_PARTS.push((K, T) => {
   const neck = [
     // a patchwork quilt worn as a cape, its corners held together with a wooden clothespin
     {id: "set-quiltcape", name: "Pinned Quilt Cape", def: "#F6E7C4", icon: [-3, .78],
-      back: hw => { const w = f(hw + Math.max(9, 24 - hw * .4)), d = `M${f(-hw)} -4.6Q${f(-hw - 6)} 4 ${f(-w)} 18.6Q${f(-w * .72)} 21.6 ${f(-w * .5)} 20.4Q0 23.4 ${f(w * .46)} 20.8Q${f(w * .74)} 22 ${w} 17.4Q${f(hw + 6)} 4 ${f(hw)} -4.6Z`;
+      back: hw => { const w = f(hw + Math.max(8, 22 - hw * .4)), d = `M${f(-hw)} -4.6Q${f(-hw - 6)} 4 ${f(-w)} 18.6Q${f(-w * .72)} 21.6 ${f(-w * .5)} 20.4Q0 23.4 ${f(w * .46)} 20.8Q${f(w * .74)} 22 ${w} 17.4Q${f(hw + 6)} 4 ${f(hw)} -4.6Z`;
         return `<path d="${d}" fill="#4F7690" ${OUT(2.2)}/><path d="M${f(-w + 2.4)} 15.6Q${f(-hw - 4)} 5 ${f(-hw - .6)} -1M${f(w - 2.4)} 14.6Q${f(hw + 4)} 5 ${f(hw + .6)} -1" fill="none" stroke="${CREAM}" stroke-width=".9" stroke-linecap="round" stroke-dasharray="1.8 1.8"/>`; },
       art: hw => {
         const n = Math.max(6, Math.round(hw / 3.6)), d = bandD(hw, -4.8, 2.6, 3.4, 3.4), cols = [RED, "", MUST, BLUE, "", GREEN];
@@ -59,7 +59,7 @@ COMP_SET_PARTS.push((K, T) => {
       const can = `<path d="M-5.8 -5.2L-5 6.4Q0 8.4 5 6.4L5.8 -5.2Z" fill="#D6DCE0" ${OUT(1.5)}/><path d="M-5.6 -2.2Q0 -.2 5.6 -2.2L5.1 4.6Q0 6.6 -5.1 4.6Z" ${WF} ${OUT(.9)}/><path d="M-4 -1.2L-3.6 5M4.4 -1.3L4 4.7" stroke="#fff" stroke-opacity=".45" stroke-width=".9" stroke-linecap="round"/>
         <path d="M-1.6 1.3C-2.4 -.3 .4 -.8 .9 .5C1.4 1.8 -.2 2 -.3 3.1M-.35 4.3V4.4" fill="none" stroke="${CREAM}" stroke-width="1.1" stroke-linecap="round" stroke-linejoin="round"/>
         <ellipse cx="0" cy="-5.2" rx="5.8" ry="2" fill="#EEF1F2" ${OUT(1.3)}/><ellipse cx="0" cy="-5" rx="4.3" ry="1.25" fill="#8E9AA3"/><path d="M0 -5L0 -4.6" stroke="${INK}" stroke-width="1.6" stroke-linecap="round"/>`;
-      return `<g transform="translate(0 -9.4)">${A("swing", `<g transform="translate(0 9.4)">${line2("M0 -5C-.8 -7.4 .8 -9 0 -11.6", .8, CREAM)}${can}</g>`, "animation-duration:2s")}</g><g transform="translate(0 -10.6)"><path d="M-4.4 -1.6L4 -2.2L4.6 1.4L-3.8 2Z" fill="${RED}" ${OUT(1)}/><path d="M-4.4 -1.6l1 1.2l-.6 1l1.2 1.4M4 -2.2l-.8 1.2l.8 1l-.6 1.4" fill="none" stroke="${INK}" stroke-width=".5" opacity=".5"/></g>`; }}
+      return `<g transform="translate(0 2.8)"><g transform="translate(0 -9.4)">${A("swing", `<g transform="translate(0 9.4)">${line2("M0 -5C-.8 -7.4 .8 -9 0 -11.6", .8, CREAM)}${can}</g>`, "animation-duration:2s")}</g><g transform="translate(0 -10.6)"><path d="M-4.4 -1.6L4 -2.2L4.6 1.4L-3.8 2Z" fill="${RED}" ${OUT(1)}/><path d="M-4.4 -1.6l1 1.2l-.6 1l1.2 1.4M4 -2.2l-.8 1.2l.8 1l-.6 1.4" fill="none" stroke="${INK}" stroke-width=".5" opacity=".5"/></g></g>`; }}
   ];
   return {head, face, neck, chest};
 });

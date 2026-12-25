@@ -9,7 +9,7 @@
     companions: [
       {
         id: "blanketfort-biscuit", name: "Biscuit", kind: "Mended Teddy", pose: "sit", wearColor: "#C75B4B", scarfOverArms: true,
-        bio: "An old teddy who has been sewn up four times and still gets the best cushion.",
+        bio: "An old teddy who has been sewn up four times and still gets the best seat in the fort.",
         idle: ["earTwitch", "headTilt", "wave"], cheer: "hop",
         neck: [60, 75],
         parts: {
@@ -35,13 +35,13 @@
         eyes: {lx: 47.6, rx: 72.4, y: 52.4, r: 4.8, style: "sparkle", color: "#33201C"},
         mouth: {x: 60, y: 68.8, w: 3, style: "cat", color: "#4A2A22"},
         cheeks: {lx: 38.6, rx: 81.4, y: 62, w: 4.6, h: 2.8, color: "#F2857A"},
-        anchors: {top: [60, 30, 0.98, 0], neck: [60, 81.6, 1.05, 0, 47, 66], chest: [60, 87, 0.55], back: [86, 86, 0.85], hands: [60, 97, 0.88]},
+        anchors: {top: [60, 30, 0.98, 0], neck: [60, 83.2, 0.98, 0, 48, 66], chest: [60, 87, 0.55], back: [86, 86, 0.85], hands: [60, 97, 0.88]},
         lines: {
-          tap: ["I saved you the good cushion.", "One of my feet is an old curtain. I like it.", "Start with the page on top. I'll hold the torch.", "My red ear hears you turning pages.", "You read, I'll guard the popcorn.", "Four sets of stitches and I still sit up straight.", "That last bit was hard and you did it anyway.", "Lean on me if the cushions slide."],
-          pet: ["Oh, that's the spot. Mind the stitches.", "Mmm. Careful, I leak a little stuffing."],
-          hello: ["There you are! Come in, mind the broom.", "Hi! I kept your place warm."],
-          morning: ["Good morning! The quilts are glowing already.", "Morning. Shall we eat toast in here?"],
-          night: ["It's late. The torch can go off now.", "Goodnight. I'll sleep right by the books."],
+          tap: ["I saved you the good pillow.", "One of my feet is an old curtain. I like it.", "Start with the page on top. I'll hold the flashlight.", "My red ear hears you turning pages.", "You read, I'll guard the popcorn.", "Four sets of stitches and I still sit up straight.", "That last bit was hard and you did it anyway.", "Lean on me if the pillows slide."],
+          pet: ["Oh, that's the spot. Watch the stitches.", "Mmm. Careful, I leak a little stuffing."],
+          hello: ["There you are! Come in, watch out for the broom.", "Hi! I kept your place warm."],
+          morning: ["Good morning! The quilt is glowing already.", "Morning. Want to eat toast in here?"],
+          night: ["It's late. The flashlight can go off now.", "Goodnight. I'll sleep right by the books."],
           focus: ["I'll sit here with you till you're done.", "Quiet in the fort. Here we go."],
           done: ["All finished! That's worth popcorn.", "You did it. Big soft hug."],
           task: ["Done! Hooray!", "Good, that one's off the list.", "Another one! Paws up!", "Checked it off. Nice work."],
@@ -49,8 +49,8 @@
         }
       },
       {
-        id: "blanketfort-tuft", name: "Tuft", kind: "Sofa Cushion", pose: "stand", wearColor: "#3F607D", scarfOverArms: true,
-        bio: "The corduroy cushion that holds up the back wall. Has never once stayed on the sofa.",
+        id: "blanketfort-tuft", name: "Tuft", kind: "Couch Pillow", pose: "stand", wearColor: "#3F607D", scarfOverArms: true,
+        bio: "The corduroy pillow that holds up the back wall. Has never once stayed on the couch.",
         idle: ["bounce", "sway", "wave"], cheer: "bounce",
         parts: {
           back: `${[[21.4, 42.4, -45], [98.6, 42.4, 45], [21.4, 101, -128], [98.6, 101, 128]].map(([x, y, a]) => `<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-2.8 0C-4 -3 -4.8 -6.4 -4.4 -10Q0 -11.6 4.4 -10C4.8 -6.4 4 -3 2.8 0Z" fill="#C75B4B" ${OW(2.4)}/><path d="M-1.4 -5L-1.8 -9M1.2 -5L1.6 -9" stroke="#8F352C" stroke-width="1.1" stroke-linecap="round"/></g>`).join("")}`,
@@ -69,22 +69,22 @@
         eyes: {lx: 47.6, rx: 72.4, y: 62.4, r: 5.6, style: "sparkle", color: "#33201C"},
         mouth: {x: 60, y: 72.4, w: 3.8, color: "#33201C"},
         cheeks: {lx: 37.6, rx: 82.4, y: 71.6, w: 5, h: 3, color: "#F0776A"},
-        anchors: {top: [60, 38, 1, 0], neck: [60, 85, 0.96, 0, 80, 84], chest: [60, 90, 0.6], back: [97, 76, 0.8], hands: [60, 98, 0.88]},
+        anchors: {top: [60, 38, 1, 0], neck: [60, 84.4, 0.9, 0, 80, 84], chest: [60, 90, 0.6], back: [97, 76, 0.8], hands: [60, 98, 0.88]},
         lines: {
           tap: ["Sit down, there's room. There's always room.", "I'm holding up the back wall right now. No big deal.", "Fluff me up and we'll do one more page.", "Corduroy makes a nice noise when you think hard.", "You can put the heavy book on me.", "My blue corner used to be somebody's pajamas.", "Comfy? Good. Let's read the next bit.", "I found a crayon behind me. It's yours if you need it."],
           pet: ["Hey, that fluffed me right up!", "Again, but on the left corner."],
           hello: ["You're back! I kept your dent.", "Hello! Pick a spot and get cozy."],
           morning: ["Good morning! Give me a shake and let's start.", "Up already? I'm still a bit flat."],
-          night: ["Late, isn't it? I make a good pillow too.", "Goodnight. Mind your neck, use both of us."],
+          night: ["It's late. I'm good for naps too, you know.", "Goodnight. Fluff me up and close your eyes."],
           focus: ["Settled in. I won't move an inch.", "I've got your back. Go ahead."],
           done: ["That was a long sit! Well done.", "Finished! Throw me in the air!"],
-          task: ["Done! Boing!", "Off the list! Lovely.", "One more down. Comfy work.", "Yes! That's sorted."],
-          break: ["Up you get! Shake out your legs.", "Take five. I'll keep your spot warm."]
+          task: ["Done! Boing!", "Off the list! Nice.", "One more down. Comfy work.", "Yes! All set."],
+          break: ["Up you go! Shake out your legs.", "Take five. I'll keep your spot warm."]
         }
       },
       {
         id: "blanketfort-argyle", name: "Argyle", kind: "Sock Puppet Dragon", pose: "stand", wearColor: "#D8705C", hatTop: true, scarfOverArms: true,
-        bio: "Made from the green sock that lost its pair. The one on the fort floor is the pair.",
+        bio: "Made from a green sock after the other one went missing. Takes guarding the fort very seriously.",
         idle: ["tailSwish", "wingFlutter", "headTilt"], cheer: "wingFlutter",
         neck: [60, 76],
         parts: {
@@ -113,15 +113,15 @@
         eyes: {lx: 48.4, rx: 71.6, y: 48.4, r: 5, style: "sparkle", color: "#2E2A24"},
         mouth: {x: 60, y: 71, w: 4, color: "#5A2E1C"},
         cheeks: {lx: 37.4, rx: 82.6, y: 58.6, w: 4.4, h: 2.7, color: "#F08A78"},
-        anchors: {top: [60, 27, 0.98, 0], neck: [60, 84, 1.05, 0, 49, 76], chest: [60, 89, 0.55], back: [84, 84, 0.8], hands: [60, 96, 0.86]},
+        anchors: {top: [60, 27, 0.98, 0], neck: [60, 85.6, 0.98, 0, 49, 76], chest: [60, 89, 0.55], back: [84, 84, 0.8], hands: [60, 96, 0.86]},
         lines: {
-          tap: ["Rawr! Sorry, that was mostly lint.", "I guard this fort. And the snacks. Mostly the snacks.", "Your flashcards don't scare me one bit.", "My wings are felt. They still count.", "Want me to breathe fire on that hard question?", "I used to be a left sock. Look at me now.", "Hold the torch up and my shadow is huge!", "Two more pages, then we storm the kitchen."],
+          tap: ["Rawr! Sorry, that was mostly lint.", "I guard this fort. And the snacks. Mostly the snacks.", "Your flashcards don't scare me one bit.", "My wings are felt. They still count.", "Want me to breathe fire on that hard question?", "I used to be a left sock. Look at me now.", "Hold the flashlight up and my shadow is huge!", "Two more pages, then we storm the kitchen."],
           pet: ["Hehe! That tickles right through the wool!", "Careful, my horns are only stitched on!"],
           hello: ["Halt! Oh, it's you! Come in, come in!", "You're back! What's the password? Never mind!"],
-          morning: ["Good morning! I found a sunny patch on the quilt.", "Morning! Dragons study best before cereal."],
+          morning: ["Good morning! I found a sunny patch on the floor.", "Morning! Dragons study best before cereal."],
           night: ["Yawn. My fire's gone out for tonight.", "Goodnight! I'll curl up in a slipper."],
           focus: ["Shh. Dragon on duty at the door.", "I'll keep the noise out. You read."],
-          done: ["You did it! Victory lap of the sofa!", "Finished! That deserves a proper ROAR!"],
+          done: ["You did it! Victory lap around the couch!", "Finished! That deserves a real ROAR!"],
           task: ["Rawr! Done!", "Got that one! Chomp!", "Checked off! Wing flap!", "Another one beaten!"],
           break: ["Break! Flap your arms like wings.", "Snack time! I like the salty popcorn."]
         }
