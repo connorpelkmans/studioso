@@ -3880,7 +3880,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-draft-t{display:grid;gap:2px;min-width:0}
 .ws-draft-t .mini{word-break:break-word}
 .ws-graded{font-size:.86rem;color:var(--muted);min-width:0}
-.ws-graded summary{min-width:0}
+.ws-graded summary{display:flex;align-items:center;min-width:0}.ws-graded summary::after{flex:none}
 .ws-graded summary > span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ws-graded ul{margin:6px 0 0;padding-left:1.6em;display:grid;gap:3px;color:var(--ink)}
 .ws-dv{max-height:min(46vh,340px);overflow:auto;white-space:pre-wrap;word-break:break-word;font-family:Georgia,"Times New Roman",serif;font-size:.92rem;line-height:1.55;padding:10px 12px;border-radius:10px;background:var(--soft,#F4F6FA);border:1px solid var(--line);margin-top:6px;color:var(--ink)}

@@ -85,6 +85,7 @@ const undo = async page => { await page.locator("#toast button", {hasText: "Undo
       await page.click("[data-rb-save]"); await page.waitForTimeout(200); t = await task(page, "pap");
       const p0 = Number(t.pct); ok(t.checklist.length === 2 && t.checklist.every(c => c.rb) && p0 > 60, at + "the weak criteria become steps");
       await tab(page, "outline"); ok(/^Graded on: Use of evidence 30 · Thesis and argument 25 · Organization and flow 20/.test(await txt(page, ".ws-graded summary")), at + "the outline says what it's graded on: " + await txt(page, ".ws-graded summary"));
+      ok(await page.evaluate(() => { const r = document.querySelector(".ws-graded summary").getBoundingClientRect(), b = document.querySelector("#dlg[open] .ws-body").getBoundingClientRect(); return r.height < 32 && r.right <= b.right + 1; }), at + "on one line");
       await tab(page, "submit"); ok(/2 criteria still weak or missing/.test(await txt(page, ".ws-ready")) && /See What to Fix/.test(await txt(page, ".ws-ready")), at + "Submit says what's still weak");
       await close(page); await act(page, "edit-task", "pap"); await page.waitForSelector("#dlg[open] .tv-prog");
       ok(new RegExp(p0 + "%").test(await txt(page, "#dlg[open] .tv-prog")) && /Progress comes from your draft/.test(await txt(page, "#dlg[open] .tv-prog")), at + "steps still to do don't take the draft's progress back: " + await txt(page, "#dlg[open] .tv-prog")); await close(page);
