@@ -847,6 +847,8 @@ function restoreCourse(id){
   const ch = [{kind: "course", id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}];
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
   Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
+  // the notes archived with it (at the same moment); one you archived yourself before that stays archived
+  Object.values(state.notes || {}).filter(n => n.courseId === id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})}));
   applyChanges(ch, `Restored ${c.name}`);
 }
 /* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
@@ -1284,7 +1286,13 @@ function availCommit(next, label){
 // Older device backups only carried a few keys, so only those are taken from them.
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i;
+// (day -> a number)
+const DAY_NUMS = (v, hi) => isObj(v) && Object.fromEntries(Object.entries(v).filter(([d, n]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(n) > 0).slice(-1500).map(([d, n]) => [d, Math.min(hi, Number(n))]));
 const FILE_SETTINGS = {
+  // Your study history and days off
+  focusDays: v => DAY_NUMS(v, 1440), daysOff: v => isObj(v) && Object.fromEntries(Object.keys(v).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && v[d]).slice(-1500).map(d => [d, true])),
+  fcDays: v => Array.isArray(v) ? v.filter(isDate).slice(-1500) : DAY_NUMS(v, 1e5),
+  focusLog: v => Array.isArray(v) && v.filter(x => isObj(x) && isDate(x.d)).slice(-4000).map(x => { const o = {}; Object.keys(x).slice(0, 12).forEach(k => { const y = x[k]; if (/^\w{1,12}$/.test(k) && (typeof y === "boolean" || (typeof y === "number" && isFinite(y)) || (typeof y === "string" && /^[\w:.+ -]{0,80}$/.test(y)))) o[k] = y; }); return o; }),
   // Checked where they are used (see the settings review), so taken as they are when the type is right
   style: isObj, comp: isObj, gtWork: isObj, pomo: isObj, grades: isObj, reminders: isObj, gentle: isObj, review: isObj, tips: isObj, examMode: isObj, autoFeat: isObj, bd: isObj, accuracy: isObj, school: isObj,
   boardManual: v => typeof v === "boolean" || isObj(v),

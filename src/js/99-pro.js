@@ -1389,10 +1389,35 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       if (assets && (sbActive() || DESK || inPreview())) { const up = await assets.upload(new File([blob], name || "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (up && up.id) key = "a:" + up.id; }
     } catch (e) { key = ""; }
     if (!key) key = "i:" + uid();
-    try { await idbSet("cimg:" + key, blob); } catch (e) {}
+    let kept = false; try { kept = await idbSet("cimg:" + key, blob); } catch (e) {}
+    if (key[0] === "i" && !kept) toast("This picture couldn't be saved on this device or online. Free some space, then add it again.", null, null, {error: true});
+    else if (key[0] === "i" && sbActive()) toast("This picture is only on this device for now. It uploads by itself once it can.");
     URLS.set(key, URL.createObjectURL(blob));
     return key;
   }
+  /* A picture whose upload didn't work (offline, storage full) is uploaded later, and its cards and maps then point at the
+     uploaded one, so it shows on every device */
+  const LATER_AT = new Map(); let laterBusy = false;
+  async function imagesLater(){
+    if (laterBusy || !cloud.on || !sbActive() || inPreview() || navigator.onLine === false) return;
+    const KINDS = [["deck", "decks"], ["course", "courses"], ["task", "tasks"]], keys = new Set();
+    KINDS.forEach(([, m]) => { for (const x of Object.values(state[m] || {})) { const s = JSON.stringify(m === "decks" ? x.cards : m === "courses" ? x.maps : x.cmap) || ""; if (s.includes('"i:')) (s.match(/"i:[^"\\]{1,60}"/g) || []).forEach(k => keys.add(k.slice(1, -1))); } });
+    const todo = [...keys].filter(k => Date.now() - (LATER_AT.get(k) || 0) > 10 * 60000).slice(0, 5); if (!todo.length) return;
+    laterBusy = true;
+    try {
+      const assets = await getAssets(); if (!assets) return;
+      for (const key of todo) {
+        LATER_AT.set(key, Date.now());
+        const blob = await idbGet("cimg:" + key).catch(() => null); if (!blob) continue;   // added on another device, which uploads it
+        const up = await assets.upload(new File([blob], "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (!up || !up.id) continue;
+        const next = "a:" + up.id; await idbSet("cimg:" + next, blob); URLS.set(next, URL.createObjectURL(blob));
+        const ch = [];
+        KINDS.forEach(([kind, m]) => Object.values(state[m] || {}).forEach(x => { const s = JSON.stringify(x); if (s.includes(`"${key}"`)) ch.push({kind, id: x.id, after: JSON.parse(s.split(`"${key}"`).join(`"${next}"`))}); }));
+        if (ch.length) applyChanges(ch, null); else cleanupAssets([up.id], 1000);
+      }
+    } catch (e) { console.warn("picture upload", e); } finally { laterBusy = false; }
+  }
+  setInterval(imagesLater, 60000); setTimeout(imagesLater, 20000); addEventListener("online", () => setTimeout(imagesLater, 5000));
   /* Masks: shapes, groups, and the cards of one picture */
   const MODES = [["one", "Hide One, Guess One", "Only this card's label is covered. The others stay as clues."],
     ["all", "Hide All, Guess One", "Every label is covered, so nothing gives the answer away."],
@@ -2886,7 +2911,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id)};
   const isImg = f => f && f.kind === "file" && f.revs.length && /^image\//.test(curRev(f).type || "") ;
   const photoFiles = n => (Array.isArray(n.photos) ? n.photos : []).map(id => state.files[id]).filter(isImg);
-  const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
 
   function thumbs(n, editing){
     const fs = photoFiles(n); if (!fs.length) return "";
@@ -2926,8 +2950,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (list.length > room) toast(`Only ${room} more photo${room === 1 ? "" : "s"} fit on this note.`);
     const made = await IO.upload(list.slice(0, room), {courseId: n.courseId || "", folderId: "notes"});
     const cur = state.notes[id]; if (!made.length || !cur) return;
-    const after = Object.assign(clone(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
-    const t = liveText(id); if (t != null) after.text = t;
+    const after = Object.assign(noteTyped(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
   }
   function choosePhotos(id){
@@ -2937,9 +2960,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function removePhoto(id, fid){
     const n = state.notes[id]; if (!n) return;
-    const after = Object.assign(clone(n), {photos: (n.photos || []).filter(x => x !== fid)});
+    const after = Object.assign(noteTyped(n), {photos: (n.photos || []).filter(x => x !== fid)});
     if (!after.photos.length) delete after.photos;
-    const t = liveText(id); if (t != null) after.text = t;
     if (dlg.open && dlg.querySelector(".np-sheet")) dlg.close();
     applyChanges([{kind: "note", id, after}], "Removed from the note. The photo is still in Files.");
   }
@@ -8071,7 +8093,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
         const drafts = await draftsFor(row);
         if (!drafts.length || !window.SBCAPTURE) continue;
         const ok = await SBCAPTURE.ingest(drafts, {source: "email", trusted: false, note: `From an email: “${String(row.text || "").slice(0, 80)}”. Check before adding.`});
-        if (ok) { done.push(row.id); keep(row); }
+        if (ok && (!ok.stored || ok.stored.length)) { done.push(row.id); keep(row); }
       } catch (e) { }
     }
     return done;
@@ -9533,13 +9555,21 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       if (!cur) ch.push({kind: "file", id: rid, after: n});
       else if (JSON.stringify(Object.assign({}, cur, {updated: 0})) !== JSON.stringify(Object.assign({}, n, {updated: 0}))) ch.push({kind: "file", id: rid, after: Object.assign(n, {updated: Date.now()})});
     });
-    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push({kind: "file", id: f.id, after: null}); });
+    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push(goneFile(f)); });
     return {ch, added: ch.filter(c => c.after && !state.files[c.id]).length};
   }
   async function scan(o){
     o = o || {};
     if (U.scanning) return U.scanRun ? U.scanRun.then(() => scan(o)) : null;
     U.scanRun = scanNow(o); try { return await U.scanRun; } finally { U.scanRun = null; }
+  }
+  // A file that left the watched folder: its entry goes, unless you worked on it here (highlights, writing, a description, a task
+  // or note linked to it). Then it stays, no longer tied to the folder
+  function goneFile(f){
+    const mine = (f.hl || []).length || (f.ink || []).length || (f.pe || []).length || String(f.desc || "").trim() || (f.taskIds || []).length || f.pin || (f.cloud && f.cloud.pin) ||
+      Object.values(state.notes || {}).some(n => n && (n.fileId === f.id || (Array.isArray(n.fileIds) && n.fileIds.includes(f.id))));
+    if (!mine) return {kind: "file", id: f.id, after: null};
+    const n = clone(f); delete n.cloud.w; delete n.cloud.path; n.updated = Date.now(); return {kind: "file", id: f.id, after: n};
   }
   async function scanNow(o){
     const W = prefs().watch;
@@ -9552,7 +9582,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       const all = [];
       for (const w of W) { const r = await scanOne(w, byCloudId, hide); if (r.gone) gone.push(w); else { all.push(...r.ch); added += r.added; } }
       const ids = new Set(W.map(w => w.id));
-      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push({kind: "file", id: f.id, after: null}); });
+      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push(goneFile(f)); });
       const hideNow = new Set(prefs().hide), fresh = all.filter(c => !(c.after && c.after.cloud && hideNow.has(String(c.after.cloud.id)) && !state.files[c.id]));
       if (fresh.length) applyChanges(fresh, null);
       U.scanErr = gone.length ? `${gone.map(w => "“" + w.name + "”").join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in your OneDrive any more.` : "";

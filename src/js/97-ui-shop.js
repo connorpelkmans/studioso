@@ -4,6 +4,7 @@
   const KEY = "studyboard:shop";
   let S = {};
   try { S = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { S = {}; }
+  if (typeof S !== "object" || Array.isArray(S)) S = {};
   S.f = S.f && typeof S.f === "object" ? S.f : {};
   S.c = S.c && typeof S.c === "object" ? S.c : {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };

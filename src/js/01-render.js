@@ -54,6 +54,17 @@ function refreshFab(){
 let tourDemo = null, demoDrawing = false;
 // set while the queued redraw runs (it was asked for, and counted, by scheduleRender); any other call to render() is a new ask
 let renderGo = false;
+let viewErr = "";
+function viewFailed(e){
+  const k = ui.tab + "|" + ((e && e.message) || e);
+  if (k !== viewErr) { viewErr = k; console.error("view", e); setTimeout(() => { throw e; }, 0); }   // (reported like any other error, once)
+  return `<div class="empty view-failed" role="alert"><strong>This Page Couldn't Be Shown</strong><p>Your data is safe, and the other tabs still work. If it keeps happening, write to support@studyboardapp.com.</p>
+    <p class="row-actions" style="justify-content:center"><button type="button" class="btn primary" data-act="view-again">Try Again</button><button type="button" class="btn" data-act="view-data">Download My Data</button></p></div>`;
+}
+hook("act", act => {
+  if (act === "view-again") { viewErr = ""; render(); return true; }
+  if (act === "view-data") { try { saveBlob(`studyboard-backup-${todayISO()}.json`, JSON.stringify(Object.assign({app: "studyboard"}, exportArrays()), null, 1), "application/json"); } catch (e) { toast("Couldn't make the file."); } return true; }
+});
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
@@ -89,19 +100,22 @@ function renderNow(){
   document.body.classList.add("wide");
   const v = $("#view");
   const y = window.scrollY;
-  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null;
+  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null, ntId = noteBoxFor(nt), ntBase = nt ? noteBoxBase(nt) : null;
   const nbs = $("#nbScroll"), nbPos = nbs ? [nbs.scrollLeft, nbs.scrollTop] : null;
   const bds = $$(".board").map(b => b.scrollLeft);
   const fk = focusKeep(v);
   // where the rows are now, so they can slide to where they land (99-feel.js)
   const feel = window.SBFEEL ? SBFEEL.before(v) : null;
-  v.innerHTML = (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  const page = () => (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  // A page that can't be drawn (one odd value in one task) says so on its own: the other tabs, saving and syncing go on working
+  let html; try { html = page(); viewErr = ""; } catch (e) { html = viewFailed(e); }
+  v.innerHTML = html;
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;
   const nbs2 = $("#nbScroll"); if (nbs2) fitNoteBoard(); if (nbs2 && nbPos) { nbs2.scrollLeft = nbPos[0]; nbs2.scrollTop = nbPos[1]; }
   const nt2 = $("#noteText");
-  if (nt2 && ntVal !== null) { nt2.value = ntVal; if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
+  if (nt2 && ntVal !== null && noteBoxFor(nt2) === ntId) { nt2.value = ntVal; nt2.__base = ntBase; noteBoxSync(); if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
   const sc = $(".tl-scroll");
   if (sc) {
     if (ui.tlJump || ui.tlScroll == null) {
@@ -362,7 +376,7 @@ const dlg = $("#dlg");
 let dlgGuard = null;
 function dlgClose(){
   if (!(dlgGuard && dlgGuard())) { dlg.close(); return; }
-  askBox({title: "Discard Changes?", text: "Your changes to this task aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
+  askBox({title: "Discard Changes?", text: "Your changes here aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
 }
 /* Sheets that keep their place. A sheet with work in it (typed input, or an AI job still running) is set aside, not thrown
    away, when you tap outside it, press Escape or tap ✕, or when another sheet opens over it. Opening it again from the same
@@ -449,6 +463,18 @@ function fitSheetTitle(){
   };
   fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
+/* Typed work in any form (a pasted card list, an event, a course) asks before Escape, ✕ or a tap beside the sheet throws it
+   away. A word or two in one box doesn't: that's as quick to type again as to answer the question */
+function formTyped(form){
+  let n = 0, big = false;
+  form.querySelectorAll("textarea,input").forEach(el => {
+    if (!el.__typed || el.disabled || /^(hidden|checkbox|radio|file|search|password|range|color|button|submit)$/.test(el.type)) return;
+    const v = el.value.trim(); if (!v || el.value === el.defaultValue) return;
+    n++; if (Math.abs(v.length - el.defaultValue.length) >= 20) big = true;
+  });
+  return big || n >= 2;
+}
+dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();
@@ -460,6 +486,8 @@ function openSheet(html, onSubmit){
   fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
+  // (a sheet that's set aside instead of closed keeps its work: sheetKeep)
+  if (form && (onSubmit || form.matches("[data-ask]"))) dlgGuard = () => form.isConnected && !keepShown() && formTyped(form);
   if (form && onSubmit) {
     const run = () => {
       const bad = [...form.querySelectorAll("input[required]")].find(i => !String(i.value).trim());
@@ -670,6 +698,7 @@ function taskForm(t, preset = {}){
   const isNew = !t;
   t = t ? clone(t) : normTask({id: uid(), title:"", courseId: preset.courseId || (ui.filter !== "all" ? ui.filter : ""), type:"Assignment",
     start: (preset.due && preset.due < todayISO()) ? preset.due : todayISO(), due: preset.due || "", status: preset.status || "todo"});
+  const opened = isNew ? null : clone(t);
   let items = clone(t.checklist || []);
   const rxEff = isNew ? {v: "", src: ""} : remoteOf(t), rxInit = rxEff.v || "";
   let deps = (t.dependsOn || []).filter(id => state.tasks[id]);
@@ -808,11 +837,12 @@ function taskForm(t, preset = {}){
       if (planAfter && MILESTONE(base.type) && base.due) setTimeout(() => { if (window.SBPREP) SBPREP.open(base.id); }, 80);
       else if (MILESTONE(base.type) && base.due && base.due >= todayISO() && base.status !== "done") setTimeout(() => { if (!dlg.open) remoteAsk(base.id); }, 80);
     } else {
-      const x = state.tasks[t.id]; if (!x) return;
-      const next = Object.assign(clone(x), data);
-      if (data.status === "done" && x.status !== "done") next.doneAt = Date.now();
-      if (data.status !== "done") next.doneAt = null;
-      if (data.status !== x.status) next.order = nextOrder(data.status);
+      // (deleted on another device meanwhile: saving it here brings it back)
+      const x = state.tasks[t.id] || opened;
+      const next = formOnto("task", opened, data, x);
+      if (next.status === "done" && x.status !== "done") next.doneAt = Date.now();
+      if (next.status !== "done") next.doneAt = null;
+      if (next.status !== x.status) next.order = nextOrder(next.status);
       if (every) next.seriesId = uid();
       const copies = every ? repeatCopies(next, every, until) : [];
       const moved = next.due !== x.due || startOf(next) !== startOf(x);
@@ -1166,7 +1196,7 @@ function courseForm(c){
       schedule: meetings.length ? meetingsSummary(meetings) : (c.meetings && c.meetings.length ? "" : c.schedule || ""), room: String(fd.get("room") || "").trim(), office: String(fd.get("office") || "").trim(),
       color: fd.get("color") || COLORS[0], icon: (COURSE_ICONS[fd.get("icon")] || customIcon(String(fd.get("icon") || ""))) && ($("#ciGrid") || {dataset: {}}).dataset.picked ? String(fd.get("icon")) : "", notes: String(fd.get("notes") || ""), links};
     if (isNew) { const nc = Object.assign({id: uid(), created: Date.now()}, data); applyChanges([{kind:"course", id: nc.id, after: nc}], `Added ${name}`); }
-    else { applyChanges([{kind:"course", id: c.id, after: Object.assign(clone(state.courses[c.id] || c), data)}], "Course saved"); }
+    else { applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, data, state.courses[c.id] || c)}], "Course saved"); }
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");

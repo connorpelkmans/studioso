@@ -1137,6 +1137,8 @@ function normTask(t){
   if (!STATUS_LABEL[t.status]) t.status = "todo";
   if (!PRIO[t.priority]) t.priority = "med";
   if (!Array.isArray(t.checklist)) t.checklist = [];
+  else if (t.checklist.some(x => x == null)) t.checklist = t.checklist.filter(x => x != null);
+  if (typeof t.time !== "string") t.time = "";
   // a due date that isn't a real day is kept aside (dueBad) and the task shows "No due date — check the date" until it gets a new one
   if (isDate(t.due) && !realDate(t.due)) { t.dueBad = t.due; t.due = ""; }
   if (!isDate(t.due)) t.due = "";
@@ -1364,7 +1366,7 @@ function normEvent(e){
 const norm = (kind, o) => kind === "task" ? normTask(o) : kind === "file" ? normFile(o) : kind === "note" ? normNote(o) : kind === "deck" ? normDeck(o) : kind === "event" ? normEvent(o) : kind === "trash" ? TB.normEntry(o) : o;
 function fromArrays(o){
   const s = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:Object.assign({capacity:15}, (o && o.settings) || {}), updated:(o && o.updated) || 0};
-  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; s.courses[c.id] = k; } });
+  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; if (k.meetings != null) k.meetings = (Array.isArray(k.meetings) ? k.meetings : []).filter(m => m && typeof m === "object" && typeof m.start === "string").map(m => Object.assign(m, typeof m.end === "string" ? {} : {end: m.start}, typeof m.kind === "string" ? {} : {kind: "Lecture"})); s.courses[c.id] = k; } });
   ((o && Array.isArray(o.tasks)) ? o.tasks : []).forEach(t => { if (t && t.id) s.tasks[t.id] = normTask(clone(t)); });
   ((o && Array.isArray(o.files)) ? o.files : []).forEach(f => { if (f && f.id) s.files[f.id] = normFile(clone(f)); });
   ((o && Array.isArray(o.notes)) ? o.notes : []).forEach(n => { if (n && n.id) s.notes[n.id] = normNote(clone(n)); });
@@ -1388,13 +1390,53 @@ const LS2_IDB = "coursework:v2:idb", SPILL_KEY = "device:v2", SPILL_AT = 3e6;
 const spillMarked = () => { try { return !!localStorage.getItem(LS2_IDB); } catch(e) { return false; } };
 const spillOk = () => typeof indexedDB !== "undefined" && !inPreview();
 let spilled = spillMarked(), spillRaw = null, spillMoving = false, spillNext = null, spillT = 0, spillQ = null, spillChain = Promise.resolve();
+/* IndexedDB can't finish a write while the page is closing, so what changed since its last finished one is also kept in
+   localStorage, which can (one small record per tab). The next launch adds it back (lateApply) */
+const SPILL_LATE = "coursework:v2:late:", lateKey = SPILL_LATE + Math.random().toString(36).slice(2, 10);
+const late = new Map(); let lateN = 0, lateOld = [];
+const lateMark = (kind, id) => { if (!demoDrawing) late.set(kind + ":" + id, ++lateN); };
+function lateWrite(){
+  if (deviceWiping || demoDrawing || !late.size) return;
+  const put = big => {
+    const items = {};
+    late.forEach((n, key) => { const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]], v = m && m[key.slice(i + 1)] || null; if (key !== "settings:" && !(big && v && JSON.stringify(v).length > big)) items[key] = v; });
+    localStorage.setItem(lateKey, JSON.stringify(Object.assign({at: Date.now(), items}, late.has("settings:") ? {settings: state.settings} : {})));
+  };
+  // (an item too big for it is left out, so the rest still fits)
+  try { put(0); } catch(e) { try { put(1e5); } catch(e2) {} }
+}
+function lateDone(upTo){
+  late.forEach((n, key) => { if (n <= upTo) late.delete(key); });
+  try { lateOld.splice(0).forEach(k => localStorage.removeItem(k)); if (!late.size) localStorage.removeItem(lateKey); } catch(e) {}
+}
+function lateApply(){
+  if (spillBlocked) return;
+  let keys = []; try { keys = Object.keys(localStorage).filter(k => k.startsWith(SPILL_LATE) && k !== lateKey); } catch(e) {}
+  const recs = keys.map(k => { try { return [k, JSON.parse(localStorage.getItem(k))]; } catch(e) { return [k, null]; } }).sort((a, b) => ((a[1] || {}).at || 0) - ((b[1] || {}).at || 0));
+  recs.forEach(([, r]) => {
+    if (!r || typeof r !== "object") return;
+    Object.entries(r.items || {}).forEach(([key, v]) => {
+      const i = key.indexOf(":"), kind = key.slice(0, i), id = key.slice(i + 1), m = state[KIND_MAP[kind]], cur = m && m[id];
+      if (!m || kind === "trash") return;
+      // another tab saved a newer version of it since
+      if (cur && Number(cur.updated) > (v ? Number(v.updated) || 0 : r.at)) return;
+      if (v) m[id] = norm(kind, v); else delete m[id];
+      lateMark(kind, id);
+    });
+    if (r.settings && typeof r.settings === "object" && r.at > (Number(state.updated) || 0)) { state.settings = r.settings; lateMark("settings", ""); }
+  });
+  if (!keys.length) return;
+  lateOld = keys; saveLocal();
+}
 function spillWrite(json){
-  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} });
+  const upTo = lateN;
+  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} lateDone(upTo); });
   spillChain = p.catch(() => {});
   return p;
 }
 function spillMove(json){
   spillNext = json;
+  lateMark("settings", ""); lateWrite();
   if (spillMoving) return;
   spillMoving = true;
   spillWrite(json).then(() => {
@@ -1407,6 +1449,7 @@ function spillMove(json){
 function spillQueue(json){
   if (spillBlocked) return;
   spillQ = json; clearTimeout(spillT);
+  lateMark("settings", ""); lateWrite();
   spillT = setTimeout(spillFlush, 300);
 }
 // Writes what's waiting now (also when the page is hidden or closed)
@@ -1448,7 +1491,7 @@ async function spillRetry(asked){
   if (!raw) { spillBlocked = false; return; }
   // Nothing was made meanwhile: the saved copy just appears. Otherwise a reload loads it cleanly
   const made = ["tasks", "courses", "notes", "decks", "files", "events"].some(k => Object.keys(state[k] || {}).length);
-  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); scheduleRender(); toast("Your saved data is open again."); }
+  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); lateApply(); scheduleRender(); toast("Your saved data is open again."); }
   else toast("Your saved data can be opened now. Reload to see it. Changes made since Studyboard started weren't saved on this device.", null, {label: "Reload", fn: () => location.reload()}, {error: true});
 }
 window.addEventListener("pagehide", () => { try { spillFlush(); } catch(e) {} });
@@ -1476,7 +1519,7 @@ function saveLocalNow(){
   if (!spilled && spillMarked()) spilled = true;
   if (spilled) { spillQueue(json); return; }
   if (spillMoving || json.length > SPILL_AT && spillOk()) { spillMove(json); return; }
-  try { localStorage.setItem(LS2, json); }
+  try { localStorage.setItem(LS2, json); lateDone(lateN); }
   catch(e){
     if (spillOk()) { spillMove(json); return; }
     saveWarn(e);
@@ -1491,7 +1534,7 @@ function adoptOtherTab(raw){
   try {
     const keepTrash = state.trash, editing = typeof noteEditing !== "undefined" && noteEditing, mine = editing && state.notes[editing];
     state = fromArrays(JSON.parse(raw)); state.trash = keepTrash || state.trash || {};
-    if (editing) { if (mine) state.notes[editing] = mine; return; }
+    if (editing) { if (mine && !state.notes[editing]) state.notes[editing] = mine; noteBoxSync(); }
     scheduleRender();
   } catch(x) {}
 }
@@ -1519,10 +1562,35 @@ function keepUnreadable(key, raw){
 }
 // Desktop app: the copy in the Studyboard folder (read by deskBoot)
 let deskFolderCopy = null;
+/* Two computers can share that folder (it's in OneDrive), so a newer copy there can be the other computer's, without what was
+   last done on this one. Nothing here is dropped for it: what only this computer has is added, an item both have is merged, and
+   what the other computer deleted (it's in its Recently Deleted) stays deleted */
+function deskMerge(own, f){
+  try {
+    const gone = new Set(); (Array.isArray(f.trash) ? f.trash : []).forEach(e => ((e && e.items) || []).forEach(i => { if (i && i.id) gone.add(i.kind + ":" + i.id); }));
+    const strip = o => { const r = Object.assign({}, o); delete r.updated; return r; };
+    let kept = 0;
+    [["course", "courses"], ["task", "tasks"], ["file", "files"], ["note", "notes"], ["deck", "decks"], ["event", "events"]].forEach(([kind, k]) => {
+      const list = Array.isArray(f[k]) ? f[k] : (f[k] = []), at = new Map(list.map((x, i) => [x && x.id, i]));
+      (Array.isArray(own[k]) ? own[k] : []).forEach(x => {
+        if (!x || !x.id) return;
+        const i = at.get(x.id);
+        if (i === undefined) { if (!gone.has(kind + ":" + x.id)) { list.push(x); kept++; } return; }
+        if (SyncMerge.eq(strip(x), strip(list[i]))) return;
+        kept++;
+        try { const m = SyncMerge.mergeItem(kind, null, norm(kind, clone(x)), norm(kind, clone(list[i])), {mineAt: Number(x.updated) || Number(own.updated) || 0, theirsAt: Number(list[i].updated) || Number(f.updated) || 0, skew: 0, now: Date.now()}).merged; if (m) list[i] = m; }
+        catch(e) { if (Number(x.updated) > Number(list[i].updated)) list[i] = x; }
+      });
+    });
+    // this computer's copy as it was, in Backups, in case the merge isn't what you want
+    if (kept) { f.updated = Date.now(); const st = Object.assign({}, own.settings || {}, {all: true}); delete st.ai; saveDeviceBackup({at: Date.now(), courses: own.courses || [], tasks: own.tasks || [], files: own.files || [], notes: own.notes || [], decks: own.decks || [], events: own.events || [], keep: st, note: "Before adding changes from your Studyboard folder"}, true).catch(e => console.warn("backup", e)); }
+  } catch(e) { console.warn("folder copy", e); }
+  return f;
+}
 function deskNewer(own){
   const f = deskFolderCopy;
   if (!f || (own && !(Number(f.updated) > Number(own.updated || 0)))) return null;
-  const out = clone(f); delete out.app; delete out.savedAt; delete out.trash;
+  const out = own ? deskMerge(own, clone(f)) : clone(f); delete out.app; delete out.savedAt; delete out.trash; delete out.owner;
   const ms = (own && own.settings) || {}; out.settings = Object.assign({}, out.settings || {});
   if (ms.ai) out.settings.ai = ms.ai;
   try { LMS_FEED_IDS.forEach(id => { if (ms[id] && typeof ms[id] === "object" && "feed" in ms[id]) out.settings[id] = Object.assign({}, out.settings[id], {feed: ms[id].feed}); }); } catch(e) {}
@@ -1977,7 +2045,7 @@ function syncLabel(){
 const syncPaused = () => !!window.__sbSyncPaused;
 function queueWrite(kind, id, data){
   if (demoDrawing) return;
-  if (cloud.on && cloud.noteBase && !inPreview() && !syncPaused()) { try { cloud.noteBase(kind, kind === "meta" ? "planner" : id); } catch(e) {} }
+  if (cloud.on && cloud.noteBase && !inPreview()) { try { cloud.noteBase(kind, kind === "meta" ? "planner" : id); } catch(e) {} }
   outboxAdd(kind, id, data);
   if (!cloud.on) return;
   if (syncPaused()) { syncLabel(); return; }
@@ -2088,6 +2156,7 @@ function applySnap(kind, snap){
   const same = Object.keys(prev).length === Object.keys(m).length && Object.keys(m).every(id => prev[id] && JSON.stringify(prev[id]) === JSON.stringify(m[id]));
   if (same) return;
   state[KIND_MAP[kind]] = m;
+  if (kind === "note" && noteEditing) { noteBoxSync(); if (prev[noteEditing] && !m[noteEditing]) noteBoxKeep(prev[noteEditing]); }
   saveLocal();
   if (kind === "trash") { trashEnforce(); trashSaveLocal(); }
   fxDefer(scheduleRender);
@@ -2116,7 +2185,7 @@ async function connectBackend(b){
   if (b.alive && !b.alive()) return;
   const md = snap.exists ? clone(snap.data()) : null;
   if (b.hooks) b.hooks.onMeta = applyRemoteSettings;
-  Object.assign(cloud, {noteBase: b.noteBase || null, base: b.base, tasks: b.tasks, courses: b.courses, files: b.files, notes: b.notes, decks: b.decks, events: b.events || null, trash: b.trash || null, backups: b.backups, refresh: b.refresh || null});
+  Object.assign(cloud, {noteBase: b.noteBase || null, loadBases: b.loadBases || null, base: b.base, tasks: b.tasks, courses: b.courses, files: b.files, notes: b.notes, decks: b.decks, events: b.events || null, trash: b.trash || null, backups: b.backups, refresh: b.refresh || null});
   cloud.schema = md && Number(md.schema) > 2 ? Number(md.schema) : 2;
   if (md && md.schema >= 2) {
     if (md.settings) {
@@ -2165,9 +2234,33 @@ async function connectBackend(b){
 
 /* Offline outbox */
 const OUTBOX = "studioso:outbox";
-const outboxGet = () => { try { return JSON.parse(localStorage.getItem(OUTBOX) || "{}") || {}; } catch(e) { return {}; } };
+const outboxRaw = () => { try { return JSON.parse(localStorage.getItem(OUTBOX) || "{}") || {}; } catch(e) { return {}; } };
+// A change too big for localStorage (a note with pictures in it) is listed without its content: that's on this device already, in
+// the planner's own saved copy, which moves to IndexedDB when it's big
+const OUT_HERE = "__onDevice";
+const outboxGet = () => {
+  const o = outboxRaw();
+  Object.keys(o).forEach(key => {
+    if (!o[key] || !o[key][OUT_HERE]) return;
+    const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]], v = m && m[key.slice(i + 1)];
+    if (v) o[key] = clone(v); else delete o[key];
+  });
+  return o;
+};
+// Saves the list. Where it doesn't fit, its big items are listed without their content
+function outboxPut(o){
+  try { localStorage.setItem(OUTBOX, JSON.stringify(o)); return; } catch(e) {
+    let cut = 0;
+    Object.keys(o).forEach(key => {
+      const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]];
+      if (o[key] && !o[key][OUT_HERE] && m && m[key.slice(i + 1)] && JSON.stringify(o[key]).length > 2000) { o[key] = {[OUT_HERE]: 1}; cut++; }
+    });
+    if (!cut) throw e;
+    localStorage.setItem(OUTBOX, JSON.stringify(o));
+  }
+}
 // The outbox lives in localStorage, which every open tab and window of Studyboard shares
-const outboxOwn = new Set(Object.keys(outboxGet()));
+const outboxOwn = new Set(Object.keys(outboxRaw()));
 const outboxMine = k => outboxOwn.has(k) && k in outboxGet();
 let outboxWarnAt = 0;
 // Nobody has signed in on this device (or the last account signed out and erased its copy): there's no account to send changes to,
@@ -2179,7 +2272,7 @@ function outboxNoAccount(){
 // A tab that closes hands its unsent changes to the tabs still open, which send them (instead of waiting for the next launch).
 // Settings aren't handed over: a tab sends its own settings
 const OUTBOX_LEFT = "studioso:outboxLeft";
-addEventListener("pagehide", () => { try { const o = outboxGet(), mine = [...outboxOwn].filter(k => k in o && k !== "meta:meta"); if (mine.length && !deviceWiping) localStorage.setItem(OUTBOX_LEFT, JSON.stringify({keys: mine, at: Date.now()})); } catch(e) {} });
+addEventListener("pagehide", () => { try { const o = outboxRaw(), mine = [...outboxOwn].filter(k => k in o && k !== "meta:meta" && !(o[k] && o[k][OUT_HERE])); if (mine.length && !deviceWiping) localStorage.setItem(OUTBOX_LEFT, JSON.stringify({keys: mine, at: Date.now()})); } catch(e) {} });
 addEventListener("storage", e => {
   if (e.key !== OUTBOX_LEFT || !e.newValue || deviceWiping) return;
   try { const o = outboxGet(); (JSON.parse(e.newValue).keys || []).forEach(k => { if (typeof k === "string" && k in o && k !== "meta:meta") outboxOwn.add(k); }); if (cloud.on) flushOutbox(); else syncLabel(); } catch(x) {}
@@ -2187,22 +2280,23 @@ addEventListener("storage", e => {
 function outboxAdd(kind, id, data){
   if (demoDrawing) return;
   if (inPreview() || !sbConfig() || deviceWiping || outboxNoAccount()) return;
-  const o = outboxGet(); o[kind + ":" + id] = data === null ? null : clone(data);
-  try { localStorage.setItem(OUTBOX, JSON.stringify(o)); outboxOwn.add(kind + ":" + id); }
+  const o = outboxRaw(); o[kind + ":" + id] = data === null ? null : clone(data);
+  try { outboxPut(o); outboxOwn.add(kind + ":" + id); }
   catch(e) { if (Date.now() - outboxWarnAt > 6e4) { outboxWarnAt = Date.now(); try { toast("This device's storage is full, so offline changes may not be kept. Export a backup, then free some space.", null, null, {error: true}); } catch(e2) {} } }
 }
 function outboxDone(key, data){
   if (inPreview()) return;
   const o = outboxGet();
   if (!(key in o)) return;
-  if (JSON.stringify(o[key]) === JSON.stringify(data === null ? null : data)) { delete o[key]; try { localStorage.setItem(OUTBOX, JSON.stringify(o)); } catch(e) {} }
+  if (JSON.stringify(o[key]) === JSON.stringify(data === null ? null : data)) { const raw = outboxRaw(); delete raw[key]; try { outboxPut(raw); } catch(e) {} }
 }
 let flushing = false;
 async function flushOutbox(){
   if (flushing || !cloud.on || syncPaused()) return;
-  const o = outboxGet(), keys = Object.keys(o);
-  if (!keys.length) { if (syncError && !queue.size && !syncLater.size) { syncError = false; syncRetryN = 0; syncLabel(); } return; }
+  if (!Object.keys(outboxGet()).length) { if (syncError && !queue.size && !syncLater.size) { syncError = false; syncRetryN = 0; syncLabel(); } return; }
   flushing = true;
+  if (cloud.loadBases) { try { await cloud.loadBases(); } catch(e) {} }
+  const o = outboxGet(), keys = Object.keys(o);
   let sent = 0, failed = false; const merged = [], sentBy = {}, readAs = {};
   keys.forEach(k => { readAs[k] = JSON.stringify(o[k]); });
   for (const k of keys) {
@@ -2222,9 +2316,9 @@ async function flushOutbox(){
     }
   }
   try {
-    const cur = outboxGet();
-    Object.keys(sentBy).forEach(k => { if (k in cur && JSON.stringify(cur[k]) === readAs[k]) delete cur[k]; });
-    localStorage.setItem(OUTBOX, JSON.stringify(cur));
+    const cur = outboxGet(), raw = outboxRaw();
+    Object.keys(sentBy).forEach(k => { if (k in cur && JSON.stringify(cur[k]) === readAs[k]) delete raw[k]; });
+    outboxPut(raw);
   } catch(e) {}
   flushing = false;
   merged.forEach(([k, sentData, res]) => syncAdopt(k, sentData, res));
@@ -2343,6 +2437,7 @@ function syncAdopt(key, sent, res){
       if (next === null) delete m[id]; else m[id] = norm(kind, clone(next));
       if (next !== null && !SyncMerge.eq(next, merged)) queueWrite(kind, id, m[id]);
     }
+    if (kind === "note" && id === noteEditing) noteBoxSync();
     state.updated = Date.now(); saveLocal(); scheduleRender();
     syncNotify(info);
   } catch(e) { console.warn("sync merge", e); }
@@ -2590,7 +2685,7 @@ async function initSupabase(ask){
       if (u && sbLocalOnly()) { try { localStorage.removeItem(SB_CFG); } catch(e) {} }
       // a new user redraws at once, so what depends on who's signed in (the plan and Pro, the sync status) sees them
       if (u && (!sbUser || sbUser.id !== u.id)) { sbUser = u; setTimeout(startSupabaseSync, 0); setTimeout(() => { try { scheduleRender(); } catch(e) {} }, 0); setTimeout(() => { if (typeof aiProRefresh === "function") aiProRefresh().then(j => { if (j) try { scheduleRender(); } catch(e) {} }); }, 1200); }
-      else if (!u && sbUser && event === "SIGNED_OUT") { SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
+      else if (!u && sbUser && event === "SIGNED_OUT") { if (sbLeaving) SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
     });
   }
   // the web, back from Studyboard's Microsoft sign-in with its one-time token
@@ -2696,6 +2791,8 @@ async function claimDevice0(uid){
     localStorage.setItem(AI_KEYS_OWNER, uid);
   } catch(e) {}
   if (owner === uid) return;
+  // another account's synced copy (an expired sign-in keeps it: see the merge bases in sbBackend) doesn't stay once someone else signs in
+  if (owner && owner !== NO_OWNER) { SBC.del("rows", owner); SBC.del("rows", "pb:" + owner); }
   const kinds = ["courses", "tasks", "files", "notes", "decks", "events"], has = () => kinds.some(k => Object.keys(state[k] || {}).length);
   const KIND_OF = {courses: "course", tasks: "task", files: "file", notes: "note", decks: "deck", events: "event"};
   // "none": signing out erased the last account's copy. Work made here since (marked by applyChanges) was made while nobody
@@ -2867,15 +2964,25 @@ async function sbBackend(client, userId){
   let cache = blank();
   const listeners = {task: [], course: [], file: [], note: [], deck: [], event: [], trash: []};
   const snapOf = kind => ({docs: [...cache[kind].entries()].map(([id, d]) => ({id, data: () => d}))});
-  const emit = kind => (listeners[kind] || []).forEach(f => { try { f(snapOf(kind)); } catch(e) { console.warn(e); } });
+  const emit = kind => { if (!(listeners[kind] || []).length) return; show(kind); listeners[kind].forEach(f => { try { f(snapOf(kind)); } catch(e) { console.warn(e); } }); };
   const saved = {cursor: "", fullAt: 0, at: 0};
-  let lean = false;
-  try { const {error} = await client.from("studyboard_deletions").select("id").limit(1); lean = !error; } catch(e) {}
-  let revCol = false;
-  try { const {error} = await client.from(T).select("rev").limit(1); revCol = !error; } catch(e) {}
+  // What this server can do. Only "there's no such table or column" means no: a request that failed (a weak connection) stops
+  // connecting instead, and it's tried again. Taking it for a no would turn off the check that stops one device overwriting another
+  const has = async (table, col) => {
+    const {error} = await client.from(table).select(col).limit(1);
+    if (!error) return true;
+    if (/^(42P01|42703|PGRST20[0-5])$/.test(error.code || "") || /does not exist|could not find the/i.test(error.message || "")) return false;
+    throw sbErr(error);
+  };
+  const lean = await has("studyboard_deletions", "id"), revCol = await has(T, "rev");
   const COLS = "kind,id,data,updated_at" + (revCol ? ",rev" : "");
   const revs = new Map();
+  // pbase: the version each unsent edit started from. It has to be what was on screen when the edit was made: a newer version
+  // that was only fetched would make another device's changes look like ones this edit took out
   let pbase = new Map();
+  // prior: this device's copy of the account from before connecting (what the screen shows until a kind is in "shown")
+  let prior = null;
+  const shown = new Set(), touched = new Set();
   const foreign = new Set();
   // Bumped each time this device edits an item, so a save that lands after a newer edit leaves that edit's base in place
   const edits = new Map();
@@ -2887,25 +2994,63 @@ async function sbBackend(client, userId){
   }
   const noteForeign = (kind, id, data) => { const k = bkey(kind, id), b = pbase.get(k); if (b && !SyncMerge.eq(b.data, data)) foreign.add(k); };
   let pbT = 0;
-  const pbSave = () => { clearTimeout(pbT); pbT = setTimeout(() => SBC.put("rows", "pb:" + userId, {v: 1, items: [...pbase.entries()]}), 150); };
-  try {
-    const s = await SBC.get("rows", "pb:" + userId), ob = outboxGet();
-    if (s && s.v === 1) (s.items || []).forEach(([k, v]) => { if (k in ob || (k === "meta:planner" && "meta:meta" in ob)) pbase.set(k, v); });
-  } catch(e) {}
-  let persistT = 0;
-  const persist = () => { if (!lean) return; clearTimeout(persistT); persistT = setTimeout(() => {
-    const rows = {}; KINDS.forEach(k => { rows[k] = [...cache[k].entries()]; });
-    SBC.put("rows", userId, {v: 1, cursor: saved.cursor, fullAt: saved.fullAt, at: saved.at, rows, revs: [...revs.entries()]});
-  }, 1500); };
+  const waiting = (k, ob) => k in ob || (k === "meta:planner" && "meta:meta" in ob);
+  // The record is shared by every open tab: another tab's bases stay in it while its edits wait
+  const pbWrite = () => SBC.run("rows", "readwrite", st => { const key = "pb:" + userId, g = st.get(key); g.onsuccess = () => {
+    const ob = outboxGet(), s = g.result, others = s && s.v === 1 ? (s.items || []).filter(([k]) => !touched.has(k) && !pbase.has(k) && waiting(k, ob)) : [];
+    const done = [...touched].filter(k => !pbase.has(k));
+    st.put({v: 1, items: [...others, ...pbase.entries()]}, key).onsuccess = () => done.forEach(k => { if (!pbase.has(k)) touched.delete(k); });
+  }; }).catch(e => console.warn("device copy", e));
+  const pbSave = wait => { clearTimeout(pbT); pbT = setTimeout(pbWrite, wait == null ? 150 : wait); };
+  const pbLoad = async () => {
+    try {
+      const s = await SBC.get("rows", "pb:" + userId), ob = outboxGet();
+      if (s && s.v === 1) (s.items || []).forEach(([k, v]) => { if (!pbase.has(k) && !touched.has(k) && waiting(k, ob)) pbase.set(k, v); });
+    } catch(e) {}
+  };
+  await pbLoad();
+  // The version the screen had for an item nothing is noted for. "unknown": there's no telling, so the server's version and this
+  // device's are merged keeping both
+  const priorBase = (kind, id) => {
+    const k = bkey(kind, id), m = prior && prior.rows[kind];
+    if (m) return {rev: m.has(id) ? prior.revs.get(k) || 0 : 0, data: m.has(id) ? m.get(id) : null, at: null};
+    return {rev: 0, data: null, at: null, unknown: true};
+  };
+  // Every waiting change gets its base before the screen moves on to newer versions
+  const noteWaiting = kind => {
+    Object.keys(outboxGet()).forEach(key => {
+      const k = key === "meta:meta" ? "meta:planner" : key, i = k.indexOf(":"), kd = k.slice(0, i);
+      if ((kind && kd !== kind) || kd === "trash" || kd === "backup" || pbase.has(k) || !cache[kd]) return;
+      pbase.set(k, shown.has(kd) ? {rev: 0, data: null, at: null, unknown: true} : priorBase(kd, k.slice(i + 1)));
+    });
+  };
+  const show = kind => { if (shown.has(kind)) return; noteWaiting(kind); shown.add(kind); pbSave(); persist(); };
+  let persistT = 0, persistBy = 0, archAsked = true;
+  // (not before the screen has all of it: the next launch takes this copy for what the screen showed)
+  const persist = () => { if (KINDS.some(k => !shown.has(k))) return; const now = Date.now(); if (!persistBy) persistBy = now + 4000; clearTimeout(persistT); persistT = setTimeout(() => {   // (a steady run of changes can't put it off for good)
+    persistBy = 0; const rows = {}; KINDS.forEach(k => { rows[k] = [...cache[k].entries()]; });
+    SBC.put("rows", userId, {v: 1, cursor: saved.cursor, fullAt: archAsked ? saved.fullAt : 0, at: saved.at, rows, revs: [...revs.entries()]});
+  }, Math.max(0, Math.min(1500, persistBy - now))); };
   const later = (a, b) => !a ? b || "" : !b ? a : (Date.parse(b) > Date.parse(a) ? b : a);
+  // Pages overlap, so a row deleted or saved elsewhere meanwhile (which moves the later ones up) can't make one be skipped
+  const nextPage = (from, got) => from + got - 50;
+  // Rows are fetched in full first, then shown in one step ("land"), so the screen and the cache never differ
   const loadAll = async () => {
-    const fresh = blank(); let cursor = "", n = 0;
-    for (let from = 0; ; from += 1000) {
+    const fresh = blank(), got = new Map(), had = new Map(revs); let cursor = "", n = 0;
+    for (let from = 0; ;) {
       const {data, error} = await client.from(T).select(COLS).neq("kind", "backup").order("kind").order("id").range(from, from + 999);
       if (error) throw sbErr(error);
-      (data || []).forEach(r => { if (fresh[r.kind]) { fresh[r.kind].set(r.id, r.data); if (r.rev != null) revs.set(bkey(r.kind, r.id), r.rev); } cursor = later(cursor, r.updated_at); n++; });
+      (data || []).forEach(r => { if (fresh[r.kind]) { if (!fresh[r.kind].has(r.id)) n++; fresh[r.kind].set(r.id, r.data); if (r.rev != null) got.set(bkey(r.kind, r.id), r.rev); } cursor = later(cursor, r.updated_at); });
       if (!data || data.length < 1000) break;
+      from = nextPage(from, data.length);
     }
+    // what this device saved or was told of while the pages came in is newer than the pages
+    revs.forEach((v, k) => {
+      if (had.get(k) === v || (got.get(k) || 0) >= v) return;
+      const i = k.indexOf(":"), kd = k.slice(0, i), id = k.slice(i + 1);
+      if (cache[kd] && cache[kd].has(id)) { fresh[kd].set(id, cache[kd].get(id)); got.set(k, v); }
+    });
+    revs.clear(); got.forEach((v, k) => revs.set(k, v));
     cache = fresh;
     saved.cursor = cursor || "1970-01-01T00:00:00Z"; saved.fullAt = saved.at = Date.now();
     Object.assign(SB_STATS, {mode: lean ? "lean" : "full", full: SB_STATS.full + 1, rows: n, at: Date.now()});
@@ -2914,40 +3059,50 @@ async function sbBackend(client, userId){
   };
   const pullDelta = async () => {
     const since = new Date(Date.parse(saved.cursor) - SB_OVERLAP).toISOString();
-    const got = new Map(), changed = new Set(); let cursor = saved.cursor, n = 0;
-    for (let from = 0; ; from += 1000) {
+    const got = new Map(), rows = [], dels = [], changed = new Set(); let cursor = saved.cursor, n = 0;
+    for (let from = 0; ;) {
       const {data, error} = await client.from(T).select(COLS).neq("kind", "backup").gt("updated_at", since).order("updated_at").range(from, from + 999);
       if (error) throw sbErr(error);
-      (data || []).forEach(r => {
-        cursor = later(cursor, r.updated_at); n++;
-        if (!cache[r.kind]) return;
-        got.set(r.kind + "|" + r.id, r.updated_at);
-        if (r.rev != null) revs.set(bkey(r.kind, r.id), r.rev);
-        if (JSON.stringify(cache[r.kind].get(r.id)) !== JSON.stringify(r.data)) { cache[r.kind].set(r.id, r.data); changed.add(r.kind); noteForeign(r.kind, r.id, r.data); }
-      });
+      (data || []).forEach(r => rows.push(r));
       if (!data || data.length < 1000) break;
+      from = nextPage(from, data.length);
     }
-    const {data: dels, error: de} = await client.from("studyboard_deletions").select("kind,id,deleted_at").gt("deleted_at", since).order("deleted_at").limit(5000);
-    if (de) throw sbErr(de);
-    (dels || []).forEach(d => {
+    for (let from = 0; ;) {
+      const {data, error} = await client.from("studyboard_deletions").select("kind,id,deleted_at").gt("deleted_at", since).order("deleted_at").range(from, from + 999);
+      if (error) throw sbErr(error);
+      (data || []).forEach(d => dels.push(d));
+      if (!data || data.length < 1000) break;
+      from = nextPage(from, data.length);
+    }
+    rows.forEach(r => {
+      cursor = later(cursor, r.updated_at); n++;
+      if (!cache[r.kind]) return;
+      const k = bkey(r.kind, r.id);
+      got.set(r.kind + "|" + r.id, r.updated_at);
+      if (r.rev != null && r.rev < (revs.get(k) || 0)) return;   // saved again since this page was fetched
+      if (r.rev != null) revs.set(k, r.rev);
+      if (JSON.stringify(cache[r.kind].get(r.id)) !== JSON.stringify(r.data)) { cache[r.kind].set(r.id, r.data); changed.add(r.kind); noteForeign(r.kind, r.id, r.data); }
+    });
+    dels.forEach(d => {
       cursor = later(cursor, d.deleted_at);
       const back = got.get(d.kind + "|" + d.id);
       if (back && Date.parse(back) >= Date.parse(d.deleted_at)) return;
       if (cache[d.kind] && cache[d.kind].delete(d.id)) changed.add(d.kind);
     });
     saved.cursor = cursor; saved.at = Date.now();
-    Object.assign(SB_STATS, {mode: "lean", delta: SB_STATS.delta + 1, rows: n + (dels || []).length, at: Date.now()});
+    Object.assign(SB_STATS, {mode: "lean", delta: SB_STATS.delta + 1, rows: n + dels.length, at: Date.now()});
     persist();
     return changed;
   };
   let started = false;
-  if (lean) {
+  {
     sbStep("Reading the copy on this device");
     const s = await SBC.get("rows", userId);
-    if (s && s.v === 1 && s.cursor && Date.now() - (s.fullAt || 0) < SB_FULL_EVERY && Date.now() - (s.at || 0) < SB_DELTA_MAX_AGE) {
+    // whatever its age, it's what the screen shows until the account's own rows are in
+    if (s && s.v === 1 && s.rows) { prior = {rows: {}, revs: new Map(s.revs || [])}; KINDS.forEach(k => { prior.rows[k] = new Map(s.rows[k] || []); }); }
+    if (lean && s && s.v === 1 && s.cursor && Date.now() - (s.fullAt || 0) < SB_FULL_EVERY && Date.now() - (s.at || 0) < SB_DELTA_MAX_AGE) {
       cache = blank(); KINDS.forEach(k => { (s.rows[k] || []).forEach(([id, d]) => cache[k].set(id, d)); });
       (s.revs || []).forEach(([k, v]) => revs.set(k, v));
-      try { Object.keys(outboxGet()).forEach(k => { const pk = k === "meta:meta" ? "meta:planner" : k, i = pk.indexOf(":"), kd = pk.slice(0, i); if (!pbase.has(pk) && cache[kd]) pbase.set(pk, {rev: revs.get(pk) || 0, data: cache[kd].get(pk.slice(i + 1)) ?? null, at: null}); }); } catch(e) {}
       saved.cursor = s.cursor; saved.fullAt = s.fullAt; saved.at = s.at || 0;
       sbStep("Fetching recent changes");
       try { await pullDelta(); started = true; } catch(e) { console.warn("Delta sync failed, loading everything", e); }
@@ -2959,11 +3114,12 @@ async function sbBackend(client, userId){
     if (lean) {
       let packErr = null;
       try { const {data, error} = await client.rpc("studyboard_restore_archive"); if (error) throw error; if (Number(data) > 0) { toast("Welcome back! Your planner has been restored."); await loadAll(); } }
-      catch(e) { if (!/does not exist|could not find|schema cache/i.test(String(e && e.message))) packErr = e; }
+      // (a server without it goes on, but the next launch loads everything and asks again: a planner put away is never taken for an empty one)
+      catch(e) { if (/^(PGRST202|42883)$/.test((e && e.code) || "") || /does not exist|could not find|schema cache/i.test(String(e && e.message))) archAsked = false; else packErr = e; }
       if (packErr) throw packErr;
     }
   }
-  const baseOf = (kind, id) => pbase.get(bkey(kind, id)) || {rev: revs.get(bkey(kind, id)) || 0, data: cache[kind] && cache[kind].has(id) ? cache[kind].get(id) : null, at: null};
+  const baseOf = (kind, id) => pbase.get(bkey(kind, id)) || (kind !== "backup" && kind !== "trash" && !shown.has(kind) ? priorBase(kind, id) : null) || {rev: revs.get(bkey(kind, id)) || 0, data: cache[kind] && cache[kind].has(id) ? cache[kind].get(id) : null, at: null};
   const mopts = (b, theirsAt) => ({mineAt: b.at, theirsAt, skew, now: Date.now()});
   const learnSkew = (serverNow, t0) => {
     const k = SyncMerge.skewFrom(serverNow, t0, Date.now());
@@ -2996,6 +3152,15 @@ async function sbBackend(client, userId){
       keepKeys.forEach(k => { if (cur.settings[k] === undefined && b.data.settings[k] !== undefined) fix[k] = b.data.settings[k]; });
       if (Object.keys(fix).length) cur = Object.assign({}, cur, {settings: Object.assign({}, cur.settings, fix)});
     }
+    if (b.unknown) {
+      const has = cache[kind] && cache[kind].has(id), row = has ? cache[kind].get(id) : null;
+      if (has) {
+        const r = info = SyncMerge.mergeItem(kind, null, cur, row, mopts(b, null));
+        if (r.state === "theirs" || r.state === "same") { settle(kind, id, row, null, e0); return {merged: row, merge: r}; }
+        cur = floor(r.merged);
+      }
+      b = {rev: has ? revs.get(k) || 0 : 0, data: row, at: b.at};
+    }
     if (revCol && !upsert.noRpc) {
       for (let tries = 0; tries < 5; tries++) {
         const t0 = Date.now();
@@ -3017,7 +3182,7 @@ async function sbBackend(client, userId){
       }
       if (!upsert.noRpc) throw sbErr({message: "Couldn't settle a sync conflict, will retry", status: 503});
     }
-    if (o.outbox || foreign.has(k) || kind === "meta") {
+    if (o.outbox || foreign.has(k) || kind === "meta" || revCol) {
       const {data: row, error} = await client.from(T).select("data,updated_at").eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
       if (error) throw sbErr(error);
       if (row && !SyncMerge.eq(row.data, b.data)) {
@@ -3036,6 +3201,12 @@ async function sbBackend(client, userId){
     o = o || {};
     const k = bkey(kind, id);
     let b = baseOf(kind, id), keep = null;
+    // no telling which version was deleted: the copy in Recently Deleted says. Another one is left alone, not deleted
+    if (b.unknown) {
+      const row = cache[kind] && cache[kind].get(id), same = row && Object.values(state.trash || {}).some(e => (e.items || []).some(x => x && x.kind === kind && x.id === id && SyncMerge.eq(norm(kind, clone(x.data)), norm(kind, Object.assign(clone(row), {id})))));
+      if (row && !same) { pbase.delete(k); foreign.delete(k); pbSave(); return {merged: row, merge: {state: "restored", title: SyncMerge.titleOf(kind, row), kept: true}}; }
+      b = {rev: row ? revs.get(k) || 0 : 0, data: row || null, at: b.at};
+    }
     if (kind === "backup" || kind === "trash") {
       const {error} = await client.from(T).delete().eq("user_id", userId).eq("kind", kind).eq("id", id);
       if (error) throw sbErr(error);
@@ -3053,7 +3224,7 @@ async function sbBackend(client, userId){
       if (keep) { cache[kind] && cache[kind].set(id, keep.data); revs.set(k, keep.rev); pbase.delete(k); foreign.delete(k); pbSave(); persist(); return {merged: keep.data, merge: {state: "restored", title: SyncMerge.titleOf(kind, keep.data), kept: true}}; }
       if (!upsert.noRpc) throw sbErr({message: "Couldn't settle a sync conflict, will retry", status: 503});
     }
-    if (o.outbox || foreign.has(k)) {
+    if (o.outbox || foreign.has(k) || revCol) {
       const {data: row, error} = await client.from(T).select("data,updated_at").eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
       if (error) throw sbErr(error);
       if (row && !SyncMerge.eq(row.data, b.data)) { cache[kind] && cache[kind].set(id, row.data); pbase.delete(k); foreign.delete(k); pbSave(); return {merged: row.data, merge: {state: "restored", title: SyncMerge.titleOf(kind, row.data), kept: true}}; }
@@ -3101,13 +3272,15 @@ async function sbBackend(client, userId){
   });
   const doc = (kind, id) => ({id,
     get: async () => {
-      const {data, error} = await client.from(T).select("data").eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
+      const {data, error} = await client.from(T).select("data" + (revCol ? ",rev" : "")).eq("user_id", userId).eq("kind", kind).eq("id", id).maybeSingle();
       if (error) throw sbErr(error);
+      // connecting puts these settings on screen (connectBackend)
+      if (kind === "meta") { show("meta"); if (data) { cache.meta.set(id, data.data); if (data.rev != null) revs.set(bkey("meta", id), data.rev); } }
       return {exists: !!data, data: () => data ? data.data : undefined};
     },
     set: (d, o) => upsert(kind, id, d, o),
     delete: o => remove(kind, id, o)});
-  const col = kind => ({doc: id => doc(kind, id), onSnapshot: cb => { listeners[kind].push(cb); setTimeout(() => cb(snapOf(kind)), 0); return () => {}; }});
+  const col = kind => ({doc: id => doc(kind, id), onSnapshot: cb => { listeners[kind].push(cb); setTimeout(() => { show(kind); cb(snapOf(kind)); }, 0); return () => {}; }});
   const backups = {doc: id => doc("backup", id),
     orderBy: () => ({limit: n => ({get: async () => {
       const {data, error} = await client.from(T).select("id,data").eq("user_id", userId).eq("kind", "backup").order("updated_at", {ascending: false}).limit(n);
@@ -3117,12 +3290,16 @@ async function sbBackend(client, userId){
   const noteBase = (kind, id) => {
     if (kind === "backup" || kind === "trash") return;
     const k = bkey(kind, id), b = pbase.get(k);
-    edits.set(k, (edits.get(k) || 0) + 1);
-    if (b) b.at = Date.now(); else pbase.set(k, {rev: revs.get(k) || 0, data: cache[kind] && cache[kind].has(id) ? JSON.parse(JSON.stringify(cache[kind].get(id))) : null, at: Date.now()});
-    pbSave();
+    edits.set(k, (edits.get(k) || 0) + 1); touched.add(k);
+    if (b) { b.at = Date.now(); pbSave(); return; }
+    const x = baseOf(kind, id);
+    pbase.set(k, Object.assign({}, x, {data: x.data == null ? null : JSON.parse(JSON.stringify(x.data)), at: Date.now()}));
+    pbSave(0);
   };
+  // Before waiting changes are sent: those of a tab that closed have their bases in the shared record
+  const loadBases = async () => { await pbLoad(); noteWaiting(); };
   const alive = () => !me.dead && !!sbUser && sbUser.id === userId;
-  return {noteBase, hooks, alive, revCol: () => revCol, metaBase: () => { const x = pbase.get(bkey("meta", "planner")); return x && x.data ? x.data : null; }, base: doc("meta", "planner"), tasks: col("task"), courses: col("course"), files: col("file"), notes: col("note"), decks: col("deck"), events: col("event"), trash: col("trash"), backups, refresh, lean: () => lean, stop: unsubscribe};
+  return {noteBase, loadBases, hooks, alive, revCol: () => revCol, metaBase: () => { const x = pbase.get(bkey("meta", "planner")); return x && x.data ? x.data : null; }, base: doc("meta", "planner"), tasks: col("task"), courses: col("course"), files: col("file"), notes: col("note"), decks: col("deck"), events: col("event"), trash: col("trash"), backups, refresh, lean: () => lean, stop: unsubscribe};
 }
 const sbAssets = {
   upload: async (file, opts) => {
@@ -3637,12 +3814,12 @@ const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "st
   // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
   // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
   "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe",
-  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:cmQueue"];
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:cmQueue"];
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
   try { WIPE_KEYS().forEach(k => localStorage.removeItem(k)); } catch(e) {}
-  try { Object.keys(localStorage).filter(k => k.startsWith("studyboard:ext:")).forEach(k => localStorage.removeItem(k)); } catch(e) {}
+  try { Object.keys(localStorage).filter(k => k.startsWith("studyboard:ext:") || k.startsWith(SPILL_LATE)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
   try { if (SBC.db) { const d = await SBC.db; d.close(); SBC.db = null; } } catch(e) {}
   try { if (window.caches) for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (/\/widgets\/today-data\.json/.test(r.url)) await c.delete(r); } } catch(e) {}
   try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
@@ -3655,12 +3832,29 @@ async function wipeDeviceData(){
   } catch(e) {}
   try { WIPE_KEYS().forEach(k => localStorage.removeItem(k)); localStorage.setItem(OWNER, NO_OWNER); } catch(e) {}
 }
+// Work that lives only on this device (it never syncs), so signing out would erase it for good: named before that
+async function deviceOnlyWork(){
+  const count = (name, store, key) => new Promise(ok => {
+    try {
+      const r = indexedDB.open(name); let made = false;
+      r.onupgradeneeded = () => { made = true; r.transaction.abort(); };   // there was none: don't make one
+      r.onerror = () => ok(0);
+      r.onsuccess = () => { const d = r.result; if (made || !d.objectStoreNames.contains(store)) { d.close(); ok(0); return; }
+        const st = d.transaction(store).objectStore(store), q = key ? st.get(key) : st.count();
+        q.onsuccess = () => { d.close(); ok(key ? (Array.isArray(q.result) ? q.result.length : 0) : q.result || 0); }; q.onerror = () => { d.close(); ok(0); }; };
+    } catch(e) { ok(0); }
+  });
+  const [rec, talks, shots] = await Promise.race([Promise.all([count("studyboard-lecture-drafts", "meta"), count("studyboard-present", "k", "list"), count("studyboard-capture", "q")]), new Promise(r => setTimeout(() => r([0, 0, 0]), 2500))]);
+  const pics = new Set((JSON.stringify([state.decks, state.courses, state.tasks]).match(/"k":"i:[^"]+"/g) || [])).size;
+  return [rec && plural0(rec, "unsaved lecture recording"), talks && plural0(talks, "presentation") + " in Rehearse", shots && plural0(shots, "captured photo") + " still to be read", pics && plural0(pics, "picture") + " not uploaded yet"].filter(Boolean);
+}
 async function sbSignOut(){
   const waiting = () => { let n = Object.keys(outboxGet()).length; try { (state.settings.photoThemes || []).forEach(r => { if (r && !r.asset) n++; }); } catch(e) {} return n; };
   try { await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch(e) {}
-  const n = waiting();
+  const n = waiting(), only = await deviceOnlyWork().catch(() => []);
+  const onlyNote = only.length ? ` These are only on this device and will be erased: ${only.join(", ")}. Save or finish them first if you need them.` : "";
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
-  confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again."), n ? "Sign Out Anyway" : "Sign Out", async () => {
+  confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
     sbLeave(); try { window.dispatchEvent(new Event("sb:signing-out")); } catch(e) {}
     try { await sb.auth.signOut(); } catch(e) {}
     aiWipeLocal(true);
@@ -3876,6 +4070,14 @@ function historyDiff(a, b){
   if (da !== db) out.push("Dependencies changed");
   return out;
 }
+// What a form saves. The item can change while its form is open (another device, a school sync): then only what was changed in
+// the form goes onto it. opened: the item when the form opened (null for a new one); live: the item now
+function formOnto(kind, opened, data, live){
+  const plain = () => Object.assign(clone(live), data);
+  if (!opened || SyncMerge.eq(norm(kind, clone(opened)), norm(kind, clone(live)))) return plain();
+  try { return SyncMerge.mergeItem(kind, norm(kind, clone(opened)), norm(kind, Object.assign(clone(opened), data)), norm(kind, clone(live)), {mineAt: Date.now()}).merged || plain(); }
+  catch(e) { console.warn("form", e); return plain(); }
+}
 function setItem(kind, id, obj, record){
   const m = mapOf(kind);
   if (obj === null) delete m[id];
@@ -3888,7 +4090,9 @@ function setItem(kind, id, obj, record){
     }
     m[id] = n;
   }
+  lateMark(kind, id);
   queueWrite(kind, id, obj === null ? null : m[id]);
+  if (kind === "note" && id === noteEditing) noteBoxSync();
 }
 // Work done here after an account signed out and erased its copy (claimDevice asks whether to add it to the next account that signs in)
 const OUT_WORK = "studyboard:signedOutWork";
@@ -6995,14 +7199,36 @@ function aiReviewSheet(r, ctx){
   });
 }
 
+// An answer being typed stays in its box when the page is drawn again (a change synced from another device)
+const typedAnswer = f => f && f.typed && f.typed.i === f.i ? f.typed.v : "";
+document.addEventListener("input", e => { const t = e.target; if (t && (t.id === "aiWritten" || t.id === "qWritten") && ui.fc) ui.fc.typed = {i: ui.fc.i, v: t.value}; });
+/* A quiz under way is kept on this device after each answer, so a reload (or a phone closing the app) at question 25 of 30
+   doesn't mean starting over: opening the same quiz again goes on from there */
+const QUIZ_RUN = "studyboard:quiz:run";
+function quizRunSave(){
+  const f = ui.fc; if (!f || f.mode !== "aiquiz" || f.part || f.done) return;
+  try { localStorage.setItem(QUIZ_RUN, JSON.stringify({d: f.deckId, q: f.quizId, ids: f.qs.map(x => x.id), ans: f.ans, aiFb: f.aiFb || null, at: Date.now()})); } catch (e) {}
+}
+const quizRunDrop = () => { try { localStorage.removeItem(QUIZ_RUN); } catch (e) {} };
+function quizRunOf(deckId, qz){
+  try {
+    const r = JSON.parse(localStorage.getItem(QUIZ_RUN) || "null");
+    if (!r || r.d !== deckId || r.q !== qz.id || !Array.isArray(r.ids) || !Array.isArray(r.ans) || Date.now() - r.at > 7 * 864e5) return null;
+    const by = new Map(qz.questions.map(x => [x.id, x])), done = r.ans.findIndex(x => !x), i = done < 0 ? r.ans.length : done;
+    // (a quiz edited since starts over)
+    return i > 0 && r.ids.length === by.size && r.ids.every(x => by.has(x)) ? {qs: r.ids.map(x => Object.assign({}, by.get(x))), ans: r.ans.slice(0, i), i: Math.min(i, r.ids.length - 1), aiFb: r.aiFb} : null;
+  } catch (e) { return null; }
+}
 /* Taking an AI quiz */
-function startAiQuiz(deckId, quizId, onlyIds){
+function startAiQuiz(deckId, quizId, onlyIds, over){
   const d = state.decks[deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === quizId); if (!qz) return;
   let qs = qz.questions.filter(q => !onlyIds || onlyIds.includes(q.id)).map(q => Object.assign({}, q));
   if (qz.kind !== "case") qs = shuffle(qs);
   ui.explain = null;
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
-  ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null};
+  ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null, part: !!onlyIds};
+  const run = !onlyIds && !over ? quizRunOf(deckId, qz) : null;
+  if (run) { Object.assign(ui.fc, run); setTimeout(() => toast(`Picked up at question ${run.i + 1} of ${run.qs.length}`, null, {label: "Start Over", fn: () => startAiQuiz(deckId, quizId, null, true)}), 300); }
   render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
 }
@@ -7013,7 +7239,7 @@ function aiAnswer(given, pre){
   else if (q.type === "multiple") { const g = new Set(given); correct = g.size === q.correct.length && q.correct.every(i => g.has(i)); partial = {hit: q.correct.filter(i => g.has(i)).length, of: q.correct.length, extra: given.filter(i => !q.correct.includes(i)).length}; }
   else if (q.type === "order") correct = given.length === q.correct.length && given.every((v, k) => v === q.correct[k]);
   else { const r = pre || gradeWritten(given, q.answer); correct = r.correct; partial = r.close ? {close: true} : r.partly ? {partly: true} : null; if (r.ai) f.aiFb = Object.assign(f.aiFb || {}, {[f.i]: r.ai}); }
-  f.ans[f.i] = {given, correct, partial}; goalBump(1);
+  f.ans[f.i] = {given, correct, partial}; f.typed = null; quizRunSave(); goalBump(1);
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
@@ -7026,7 +7252,7 @@ function aiAnswer(given, pre){
   setTimeout(() => { const n = $("#aiNext"); if (n) n.focus(); }, 30);
 }
 function aiFinish(){
-  const f = ui.fc; f.done = true;
+  const f = ui.fc; f.done = true; if (!f.part) quizRunDrop();
   const d = clone(state.decks[f.deckId]); if (!d) return;
   const right = f.ans.filter(a => a && a.correct).length, total = f.qs.length;
   const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId);
@@ -7088,7 +7314,7 @@ function viewAiQuiz(){
       return `<li class="${cls}"><span class="num">${k + 1}</span><span class="txt">${esc(q.options[ix])}</span>${a ? "" : `<span class="mv"><button type="button" class="icon-btn sm" data-act="ai-up" data-i="${k}" aria-label="Move up" ${k === 0 ? "disabled" : ""}>↑</button><button type="button" class="icon-btn sm" data-act="ai-down" data-i="${k}" aria-label="Move down" ${k === seq.length - 1 ? "disabled" : ""}>↓</button></span>`}</li>`; }).join("")}</ol>
       ${a ? `<p class="mini">Correct order: ${q.correct.map((ix, k) => `${k + 1}. ${esc(q.options[ix])}`).join("  ")}</p>` : `<div class="row-actions"><button class="btn primary" data-act="ai-submit">Submit Order</button></div>`}`;
   } else {
-    body = `<form class="written" id="aiForm"><label class="f">Your answer<input type="text" id="aiWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : ""} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
+    body = `<form class="written" id="aiForm"><label class="f">Your answer<input type="text" id="aiWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : `value="${esc(typedAnswer(f))}"`} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
   }
   const verdict = a ? (a.correct ? (a.partial && a.partial.close ? "Close enough, counted as correct." : "Correct.") : q.type === "multiple" && a.partial ? `Not quite. You found ${a.partial.hit} of ${a.partial.of} correct answers${a.partial.extra ? ` and picked ${a.partial.extra} wrong one${a.partial.extra === 1 ? "" : "s"}` : ""}.` : "Not quite.") : "";
   const aiFb = f.aiFb && f.aiFb[f.i];
@@ -17536,6 +17762,7 @@ function owlNote(now){
   if (!sd || sd.end > 1440) return null;
   const m = now.getHours() * 60 + now.getMinutes(), late = m >= sd.end - 60 || m < 300, day = m < 300 ? addDays(todayISO(), -1) : todayISO(), rel = m < 300 ? m + 1440 : m;
   let list = []; try { list = JSON.parse(localStorage.getItem(OWL_LS) || "[]") || []; } catch (e) { list = []; }
+  list = Array.isArray(list) ? list.filter(x => x && typeof x === "object") : [];
   if (late) { const e = list.find(x => x.d === day); if (e) e.m = Math.max(e.m, rel); else list.push({d: day, m: rel}); }
   const from = addDays(todayISO(), -14); list = list.filter(x => x && x.d >= from);
   try { localStorage.setItem(OWL_LS, JSON.stringify(list)); } catch (e) {}
@@ -18522,6 +18749,8 @@ function restoreCourse(id){
   const ch = [{kind: "course", id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}];
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
   Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
+  // the notes archived with it (at the same moment); one you archived yourself before that stays archived
+  Object.values(state.notes || {}).filter(n => n.courseId === id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})}));
   applyChanges(ch, `Restored ${c.name}`);
 }
 /* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
@@ -18959,7 +19188,13 @@ function availCommit(next, label){
 // Older device backups only carried a few keys, so only those are taken from them.
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i;
+// (day -> a number)
+const DAY_NUMS = (v, hi) => isObj(v) && Object.fromEntries(Object.entries(v).filter(([d, n]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(n) > 0).slice(-1500).map(([d, n]) => [d, Math.min(hi, Number(n))]));
 const FILE_SETTINGS = {
+  // Your study history and days off
+  focusDays: v => DAY_NUMS(v, 1440), daysOff: v => isObj(v) && Object.fromEntries(Object.keys(v).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && v[d]).slice(-1500).map(d => [d, true])),
+  fcDays: v => Array.isArray(v) ? v.filter(isDate).slice(-1500) : DAY_NUMS(v, 1e5),
+  focusLog: v => Array.isArray(v) && v.filter(x => isObj(x) && isDate(x.d)).slice(-4000).map(x => { const o = {}; Object.keys(x).slice(0, 12).forEach(k => { const y = x[k]; if (/^\w{1,12}$/.test(k) && (typeof y === "boolean" || (typeof y === "number" && isFinite(y)) || (typeof y === "string" && /^[\w:.+ -]{0,80}$/.test(y)))) o[k] = y; }); return o; }),
   // Checked where they are used (see the settings review), so taken as they are when the type is right
   style: isObj, comp: isObj, gtWork: isObj, pomo: isObj, grades: isObj, reminders: isObj, gentle: isObj, review: isObj, tips: isObj, examMode: isObj, autoFeat: isObj, bd: isObj, accuracy: isObj, school: isObj,
   boardManual: v => typeof v === "boolean" || isObj(v),
@@ -19876,8 +20111,8 @@ function eventForm(ev, preset){
     if (!allDay && (!start || !end || end === start)) { toast("The event needs to end after it starts"); return false; }
     if (rep && !pickDays.length) { toast("Pick the days it repeats on"); return false; }
     if (rep && fd.get("until") && String(fd.get("until")) < String(fd.get("date"))) { toast("The repeat needs to end on or after the date"); return false; }
-    const n = normEvent(Object.assign(clone(ev), {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
-      repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}));
+    const n = normEvent(formOnto("event", isNew ? null : ev, {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
+      repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}, isNew ? ev : state.events[ev.id] || ev));
     if (isNew) n.id = uid();
     applyChanges([{kind: "event", id: n.id, after: n}], (isNew ? `Added ${title}` : "Event saved") + (!allDay && end < start ? " (ends the next day)" : ""));
     ui.schWeek = mondayOf(n.date);
@@ -21165,6 +21400,17 @@ function refreshFab(){
 let tourDemo = null, demoDrawing = false;
 // set while the queued redraw runs (it was asked for, and counted, by scheduleRender); any other call to render() is a new ask
 let renderGo = false;
+let viewErr = "";
+function viewFailed(e){
+  const k = ui.tab + "|" + ((e && e.message) || e);
+  if (k !== viewErr) { viewErr = k; console.error("view", e); setTimeout(() => { throw e; }, 0); }   // (reported like any other error, once)
+  return `<div class="empty view-failed" role="alert"><strong>This Page Couldn't Be Shown</strong><p>Your data is safe, and the other tabs still work. If it keeps happening, write to support@studyboardapp.com.</p>
+    <p class="row-actions" style="justify-content:center"><button type="button" class="btn primary" data-act="view-again">Try Again</button><button type="button" class="btn" data-act="view-data">Download My Data</button></p></div>`;
+}
+hook("act", act => {
+  if (act === "view-again") { viewErr = ""; render(); return true; }
+  if (act === "view-data") { try { saveBlob(`studyboard-backup-${todayISO()}.json`, JSON.stringify(Object.assign({app: "studyboard"}, exportArrays()), null, 1), "application/json"); } catch (e) { toast("Couldn't make the file."); } return true; }
+});
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
@@ -21200,19 +21446,22 @@ function renderNow(){
   document.body.classList.add("wide");
   const v = $("#view");
   const y = window.scrollY;
-  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null;
+  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null, ntId = noteBoxFor(nt), ntBase = nt ? noteBoxBase(nt) : null;
   const nbs = $("#nbScroll"), nbPos = nbs ? [nbs.scrollLeft, nbs.scrollTop] : null;
   const bds = $$(".board").map(b => b.scrollLeft);
   const fk = focusKeep(v);
   // where the rows are now, so they can slide to where they land (99-feel.js)
   const feel = window.SBFEEL ? SBFEEL.before(v) : null;
-  v.innerHTML = (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  const page = () => (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  // A page that can't be drawn (one odd value in one task) says so on its own: the other tabs, saving and syncing go on working
+  let html; try { html = page(); viewErr = ""; } catch (e) { html = viewFailed(e); }
+  v.innerHTML = html;
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;
   const nbs2 = $("#nbScroll"); if (nbs2) fitNoteBoard(); if (nbs2 && nbPos) { nbs2.scrollLeft = nbPos[0]; nbs2.scrollTop = nbPos[1]; }
   const nt2 = $("#noteText");
-  if (nt2 && ntVal !== null) { nt2.value = ntVal; if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
+  if (nt2 && ntVal !== null && noteBoxFor(nt2) === ntId) { nt2.value = ntVal; nt2.__base = ntBase; noteBoxSync(); if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
   const sc = $(".tl-scroll");
   if (sc) {
     if (ui.tlJump || ui.tlScroll == null) {
@@ -21473,7 +21722,7 @@ const dlg = $("#dlg");
 let dlgGuard = null;
 function dlgClose(){
   if (!(dlgGuard && dlgGuard())) { dlg.close(); return; }
-  askBox({title: "Discard Changes?", text: "Your changes to this task aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
+  askBox({title: "Discard Changes?", text: "Your changes here aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
 }
 /* Sheets that keep their place. A sheet with work in it (typed input, or an AI job still running) is set aside, not thrown
    away, when you tap outside it, press Escape or tap ✕, or when another sheet opens over it. Opening it again from the same
@@ -21560,6 +21809,18 @@ function fitSheetTitle(){
   };
   fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
+/* Typed work in any form (a pasted card list, an event, a course) asks before Escape, ✕ or a tap beside the sheet throws it
+   away. A word or two in one box doesn't: that's as quick to type again as to answer the question */
+function formTyped(form){
+  let n = 0, big = false;
+  form.querySelectorAll("textarea,input").forEach(el => {
+    if (!el.__typed || el.disabled || /^(hidden|checkbox|radio|file|search|password|range|color|button|submit)$/.test(el.type)) return;
+    const v = el.value.trim(); if (!v || el.value === el.defaultValue) return;
+    n++; if (Math.abs(v.length - el.defaultValue.length) >= 20) big = true;
+  });
+  return big || n >= 2;
+}
+dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();
@@ -21571,6 +21832,8 @@ function openSheet(html, onSubmit){
   fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
+  // (a sheet that's set aside instead of closed keeps its work: sheetKeep)
+  if (form && (onSubmit || form.matches("[data-ask]"))) dlgGuard = () => form.isConnected && !keepShown() && formTyped(form);
   if (form && onSubmit) {
     const run = () => {
       const bad = [...form.querySelectorAll("input[required]")].find(i => !String(i.value).trim());
@@ -21781,6 +22044,7 @@ function taskForm(t, preset = {}){
   const isNew = !t;
   t = t ? clone(t) : normTask({id: uid(), title:"", courseId: preset.courseId || (ui.filter !== "all" ? ui.filter : ""), type:"Assignment",
     start: (preset.due && preset.due < todayISO()) ? preset.due : todayISO(), due: preset.due || "", status: preset.status || "todo"});
+  const opened = isNew ? null : clone(t);
   let items = clone(t.checklist || []);
   const rxEff = isNew ? {v: "", src: ""} : remoteOf(t), rxInit = rxEff.v || "";
   let deps = (t.dependsOn || []).filter(id => state.tasks[id]);
@@ -21919,11 +22183,12 @@ function taskForm(t, preset = {}){
       if (planAfter && MILESTONE(base.type) && base.due) setTimeout(() => { if (window.SBPREP) SBPREP.open(base.id); }, 80);
       else if (MILESTONE(base.type) && base.due && base.due >= todayISO() && base.status !== "done") setTimeout(() => { if (!dlg.open) remoteAsk(base.id); }, 80);
     } else {
-      const x = state.tasks[t.id]; if (!x) return;
-      const next = Object.assign(clone(x), data);
-      if (data.status === "done" && x.status !== "done") next.doneAt = Date.now();
-      if (data.status !== "done") next.doneAt = null;
-      if (data.status !== x.status) next.order = nextOrder(data.status);
+      // (deleted on another device meanwhile: saving it here brings it back)
+      const x = state.tasks[t.id] || opened;
+      const next = formOnto("task", opened, data, x);
+      if (next.status === "done" && x.status !== "done") next.doneAt = Date.now();
+      if (next.status !== "done") next.doneAt = null;
+      if (next.status !== x.status) next.order = nextOrder(next.status);
       if (every) next.seriesId = uid();
       const copies = every ? repeatCopies(next, every, until) : [];
       const moved = next.due !== x.due || startOf(next) !== startOf(x);
@@ -22277,7 +22542,7 @@ function courseForm(c){
       schedule: meetings.length ? meetingsSummary(meetings) : (c.meetings && c.meetings.length ? "" : c.schedule || ""), room: String(fd.get("room") || "").trim(), office: String(fd.get("office") || "").trim(),
       color: fd.get("color") || COLORS[0], icon: (COURSE_ICONS[fd.get("icon")] || customIcon(String(fd.get("icon") || ""))) && ($("#ciGrid") || {dataset: {}}).dataset.picked ? String(fd.get("icon")) : "", notes: String(fd.get("notes") || ""), links};
     if (isNew) { const nc = Object.assign({id: uid(), created: Date.now()}, data); applyChanges([{kind:"course", id: nc.id, after: nc}], `Added ${name}`); }
-    else { applyChanges([{kind:"course", id: c.id, after: Object.assign(clone(state.courses[c.id] || c), data)}], "Course saved"); }
+    else { applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, data, state.courses[c.id] || c)}], "Course saved"); }
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");
@@ -24627,7 +24892,7 @@ function noteHtml(n){
   const editing = noteEditing === n.id;
   const dim = !noteMatches(n);
   const body = editing
-    ? `<textarea class="note-text" id="noteText" maxlength="8000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
+    ? `<textarea class="note-text" id="noteText" maxlength="50000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
        <div class="note-tools">
          <div class="note-colors" role="group" aria-label="Note color">${NOTE_COLORS_SHOWN.map(([k, hex]) => `<button type="button" class="nc ${k === n.color ? "on" : ""}" style="background:${noteColor(k)}" data-act="note-color" data-id="${esc(n.id)}" data-color="${k}" aria-label="${esc(k[0].toUpperCase() + k.slice(1))}" title="${esc(k[0].toUpperCase() + k.slice(1))}" aria-pressed="${k === n.color}"></button>`).join("")}${(() => {
            const own = /^#[0-9a-f]{6}$/i.test(n.color || ""), cv = own ? n.color : "#FFD6A5";
@@ -24883,8 +25148,54 @@ function noteBoardSheet(id){
 // Text still being typed in an open note goes into the note first
 function takeTypedNoteText(id){
   const n = state.notes[id]; if (!n || noteEditing !== id) return;
-  const t = $("#noteText"); noteEditing = null; noteDraftClear();
-  if (t && t.value !== n.text) { try { nhRecord(id, n.text, "Before this edit"); } catch(e) {} n.text = t.value; n.updated = Date.now(); }
+  const typed = noteTyped(n); noteEditing = null; noteDraftClear();
+  if (typed.text !== n.text) { try { nhRecord(id, n.text, "Before this edit"); } catch(e) {} n.text = typed.text; if (typed.conflict) n.conflict = typed.conflict; n.updated = Date.now(); }
+}
+/* An open note's box and the note itself can move apart: the note changes on another device (or tab) while it's open here.
+   The box remembers the text it was filled from (its base), so what was typed here is merged with what came in, never saved over it */
+const noteNl = s => String(s == null ? "" : s).replace(/\r\n?/g, "\n");
+const noteBoxFor = t => { const el = t && t.closest("[data-note]"); return el ? el.dataset.note : ""; };
+const noteBoxOf = () => { const t = $("#noteText"); return t && noteEditing && noteBoxFor(t) === noteEditing ? t : null; };
+const noteBoxBase = t => t.__base == null ? noteNl(t.defaultValue) : t.__base;
+function noteBoxSet(t, text){
+  const was = t.value, at = [t.selectionStart, t.selectionEnd];
+  t.__base = text;
+  if (was === text) return;
+  let i = 0, j = 0; const m = Math.min(was.length, text.length);
+  while (i < m && was[i] === text[i]) i++;
+  while (j < m - i && was[was.length - 1 - j] === text[text.length - 1 - j]) j++;
+  const move = p => p <= i ? p : p >= was.length - j ? p + text.length - was.length : Math.min(p, text.length - j);
+  t.value = text;
+  try { t.setSelectionRange(move(at[0]), move(at[1])); } catch(e) {}
+  if (nhS.ta === t) nhS.last = text;
+}
+// Brings the box up to date after the note changed underneath it. Where both changed the same line, the box is left as it is
+// and saving keeps both (noteTyped)
+function noteBoxSync(){
+  const t = noteBoxOf(), n = t && state.notes[noteEditing]; if (!n) return;
+  const base = noteBoxBase(t), text = noteNl(n.text);
+  if (text === base) return;
+  if (text === t.value) { t.__base = text; return; }
+  const r = SyncMerge.mergeText(base, t.value, text);
+  if (r.conflicts) return;
+  noteBoxSet(t, r.text); t.__base = text;
+}
+// The note with what's typed in its open box, ready to save (the note as it is when it isn't open)
+function noteTyped(n){
+  const out = clone(n), t = n.id === noteEditing ? noteBoxOf() : null; if (!t) return out;
+  noteBoxSync();
+  const text = noteNl(n.text), base = noteBoxBase(t);
+  if (base === text) { if (t.value !== text) out.text = t.value; return out; }
+  const m = SyncMerge.mergeItem("note", Object.assign(clone(n), {text: base}), Object.assign(clone(n), {text: t.value}), n, {mineAt: Date.now()}).merged;
+  noteBoxSet(t, noteNl(m.text));
+  return normNote(Object.assign(m, {id: n.id}));
+}
+// The note was deleted on another device while it's being typed in here: the typing is an edit, so the note stays
+function noteBoxKeep(was){
+  const t = noteBoxOf(); if (!t || !was || state.notes[was.id] || t.value === noteBoxBase(t)) return;
+  t.__base = t.value;
+  applyChanges([{kind: "note", id: was.id, after: Object.assign(clone(was), {text: t.value, updated: Date.now()})}], null);
+  toast("This note was deleted on your other device, but you're editing it here, so it was kept.");
 }
 function noteToBoard(id, board){
   const n = state.notes[id]; if (!n || noteBoardOf(n) === board) { render(); return; }
@@ -24983,8 +25294,7 @@ if (window.__SB_TEST) window.__sbAnyColor = {course: c => courseForm(c), note: i
 document.addEventListener("change", e => {
   const pk = e.target; if (!pk || !pk.classList || !pk.classList.contains("nc-pick")) return;
   const n = state.notes[pk.dataset.id]; if (!n || !/^#[0-9a-f]{6}$/i.test(pk.value)) return;
-  const t = $("#noteText");
-  applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {color: pk.value.toLowerCase(), text: t ? t.value : n.text})}], "");
+  applyChanges([{kind: "note", id: n.id, after: Object.assign(noteTyped(n), {color: pk.value.toLowerCase()})}], "");
 });
 const noteLastColor = () => { let c = ""; try { c = localStorage.getItem(NOTE_COLOR_KEY) || ""; } catch (e) {} return NOTE_COLORS_SHOWN.some(([k]) => k === c) ? c : "yellow"; };
 function newNoteAt(x, y, cid){
@@ -25009,11 +25319,10 @@ function noteHold(){ const el = $(".note.editing"); if (el && !el.contains(docum
 // The second step: the cursor goes to the end of the text (inside the tap, so a phone raises its keyboard)
 function noteType(){ const t = $("#noteText"); if (!t) return; try { t.focus({preventScroll: true}); t.setSelectionRange(t.value.length, t.value.length); } catch (e) {} }
 function saveNoteText(){
-  const t = $("#noteText"); const id = noteEditing;
+  const id = noteEditing, n = id && state.notes[id], typed = n && noteBoxOf() ? noteTyped(n) : null;
   noteEditing = null; noteDraftClear();
-  if (!t || !id || !state.notes[id]) { render(); return; }
-  const n = state.notes[id];
-  if (t.value !== n.text) { nhRecord(id, n.text, "Before this edit"); applyChanges([{kind:"note", id, after: Object.assign(clone(n), {text: t.value, updated: Date.now()})}], ""); }
+  if (!typed) { render(); return; }
+  if (typed.text !== n.text) { nhRecord(id, n.text, "Before this edit"); applyChanges([{kind:"note", id, after: Object.assign(typed, {updated: Date.now()})}], ""); }
   else render();
 }
 // Keyboard focus goes back to the note that was open, and stays on a note when the board redraws
@@ -25029,7 +25338,7 @@ function noteRefocus(id){
 }
 /* Note versions */
 /*NOTEHIST-START*/
-const NH_CAP = {per: 20, perChars: 60000, total: 300000, big: 40, text: 8000};
+const NH_CAP = {per: 20, perChars: 60000, total: 300000, big: 40, text: 50000};
 // How many characters were replaced or removed going from a to b
 function nhRemoved(a, b){
   const m = Math.min(a.length, b.length); let i = 0;
@@ -25041,7 +25350,7 @@ function nhRemoved(a, b){
 // Adds a snapshot to one note's list (oldest first)
 function nhAdd(list, text, at, label, cap){
   cap = cap || NH_CAP; list = Array.isArray(list) ? list : [];
-  text = String(text == null ? "" : text).slice(0, cap.text || 8000);
+  text = String(text == null ? "" : text).slice(0, cap.text || 50000);
   if (!text.trim()) return list;
   const last = list[list.length - 1];
   if (last && last.text === text) return list;
@@ -25106,15 +25415,15 @@ const NOTE_DRAFT = "studyboard:noteDraft";
 let noteDraftT = 0;
 function noteDraftSoon(id, text){
   clearTimeout(noteDraftT);
-  noteDraftT = setTimeout(() => { try { const n = state.notes[id]; if (n && noteEditing === id) localStorage.setItem(NOTE_DRAFT, JSON.stringify({id, text, base: n.text, at: Date.now()})); } catch(e) {} }, 1000);
+  noteDraftT = setTimeout(() => { try { const n = state.notes[id], t = noteBoxOf(); if (n && t && noteEditing === id) localStorage.setItem(NOTE_DRAFT, JSON.stringify({id, text: t.value, base: noteBoxBase(t), at: Date.now()})); } catch(e) {} }, 1000);
 }
 function noteDraftClear(){ clearTimeout(noteDraftT); try { localStorage.removeItem(NOTE_DRAFT); } catch(e) {} }
 // The page is going away (or to the background, where a phone may end it)
 function noteDraftCommit(){
-  const id = noteEditing, t = $("#noteText"), n = id && state.notes[id];
-  if (!t || !n || t.value === n.text) return;
+  const id = noteEditing, n = id && state.notes[id], typed = n && noteBoxOf() ? noteTyped(n) : null;
+  if (!typed || typed.text === n.text) return;
   try { nhRecord(id, n.text, "Before this edit"); } catch(e) {}
-  applyChanges([{kind: "note", id, after: Object.assign(clone(n), {text: t.value, updated: Date.now()})}], "");
+  applyChanges([{kind: "note", id, after: Object.assign(typed, {updated: Date.now()})}], "");
   noteDraftClear();
 }
 window.addEventListener("pagehide", () => { try { noteDraftCommit(); } catch(e) {} });
@@ -25124,9 +25433,11 @@ function noteDraftRecover(){
   noteDraftClear();
   const n = d && typeof d.text === "string" && state.notes[d.id];
   if (!n || n.text === d.text) return;
-  if (n.text === d.base) {
+  const m = noteNl(n.text) === noteNl(d.base) ? {text: d.text} : typeof d.base === "string" ? SyncMerge.mergeText(noteNl(d.base), d.text, noteNl(n.text)) : {conflicts: 1};
+  if (!m.conflicts) {
+    if (m.text === n.text) return;
     try { nhRecord(d.id, n.text, "Before a recovered draft"); } catch(e) {}
-    applyChanges([{kind: "note", id: d.id, after: Object.assign(clone(n), {text: d.text, updated: Date.now()})}], "Recovered text you were typing in a note");
+    applyChanges([{kind: "note", id: d.id, after: Object.assign(clone(n), {text: m.text, updated: Date.now()})}], "Recovered text you were typing in a note");
   } else { try { nhRecord(d.id, d.text, "Unsaved draft (recovered)"); } catch(e) {} }
 }
 // Puts text into the note box the way typing would, so the browser's own undo
@@ -25768,6 +26079,7 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
+  d.cards.forEach(c => { if (!c || typeof c !== "object") return; if (c.due != null && typeof c.due !== "string") c.due = ""; if (c.last != null && typeof c.last !== "string") c.last = ""; });
   // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
   // hold text there): a real number stays exactly as it is
   const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
@@ -26533,7 +26845,7 @@ function reviewSheet(){
     </div>`);
 }
 function addCardSheet(d){
-  openSheet(`<form class="sheet fc-add" id="fcAdd" data-id="${esc(d.id)}">${bandHead("Add Card", SH_IC.card, "var(--accent-band,var(--accent))", esc(d.name))}
+  openSheet(`<form class="sheet fc-add" id="fcAdd" data-ask data-id="${esc(d.id)}">${bandHead("Add Card", SH_IC.card, "var(--accent-band,var(--accent))", esc(d.name))}
     <div class="sheet-body">
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
@@ -26546,7 +26858,7 @@ function addCardSheet(d){
   const f = $("#fcFront"); if (f && window.matchMedia("(min-width:601px)").matches) f.focus();
 }
 function bulkSheet(d){
-  openSheet(`<form class="sheet">${head("Paste Cards")}
+  openSheet(`<form class="sheet" data-ask>${head("Paste Cards")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">One card per line, with the front and back separated by a tab, a dash, a colon or an equals sign. A list exported from Quizlet or Knowt pastes in as is.</p>
       <label class="f">Cards<textarea id="bkText" rows="9" data-noenter placeholder="Carrying capacity - the largest population an environment can support&#10;r-selected species - many offspring, little parental care"></textarea></label>
@@ -27100,7 +27412,7 @@ function viewQuiz(){
       return `<button class="opt ${cls}" data-act="fc-answer" data-val="${esc(o)}" ${a ? "disabled" : ""}><span class="key">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`; }).join("")}</div>`;
   else if (q.type === "tf") body = `<div class="tf-pair"><span class="mini">Matching ${kind[1]}</span><p>${esc(q.shown)}</p></div>
       <div class="mc two-col">${[["true", "True"], ["false", "False"]].map(([v, l]) => { const isRight = (v === "true") === q.truth; const cls = a ? (isRight ? "right" : a.given === v ? "wrong" : "") : ""; return `<button class="opt ${cls}" data-act="fc-answer" data-val="${v}" ${a ? "disabled" : ""}><span class="key">${l[0]}</span><span>${l}</span></button>`; }).join("")}</div>`;
-  else body = `<form class="written" id="qForm"><label class="f">Your answer<input type="text" id="qWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : ""} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
+  else body = `<form class="written" id="qForm"><label class="f">Your answer<input type="text" id="qWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : `value="${esc(typedAnswer(f))}"`} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
   const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.correct ? (a.close ? "Close enough, counted as correct." : "Correct.") : "Not quite."}</b>${a.correct && !a.close ? "" : ` The answer is <span class="ans">${esc(String(q.answer).replace(/[.\s]+$/, ""))}</span>.`}${!a.correct && q.type === "written" ? ` <button class="link-btn" data-act="fc-override">I Was Right</button>` : ""}${a.ai ? `<p class="ai-fb">${AI_ICON}${esc(a.ai)}</p>` : ""}</div>
       ${explainHtml(`c|${q.deckId}|${q.cardId}`, q.type === "written" ? a.given : "")}
       <div class="row-actions"><button class="btn primary" data-act="fc-next" id="qNext">${f.i + 1 < f.qs.length ? "Next Question" : "See Results"}</button></div>` : "";
@@ -29172,7 +29484,15 @@ async function runFolderBackup(quiet){
           const cd = clsDirOf(f.courseId, f.folderId, f.cls); if (cd) d2 = await d2.getDirectoryHandle(cd, {create: true});
           const base = safeName(r.name || f.name), fname = f.revs.length > 1 ? base.replace(/(\.[^.]+)?$/, ` (Rev ${revLetter(i)})$1`) : base;
           const bytes = await assetBytes(r.assetId);
-          const fh = await d2.getFileHandle(fname, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
+          // another file with this name is already there: this one gets a number, and neither replaces the other
+          let to = fname;
+          for (let k = 2; k < 50; k++) {
+            let had = null; try { had = await (await d2.getFileHandle(to)).getFile(); } catch(e) { break; }
+            if (!had.size) break;
+            if (had.size === bytes.byteLength) { const a = new Uint8Array(await had.arrayBuffer()), b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); if (a.every((x, i) => x === b[i])) break; }
+            to = fname.replace(/(\.[^.]+)?$/, ` (${k})$1`);
+          }
+          const fh = await d2.getFileHandle(to, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
           done[r.assetId] = 1; copied++;
         } catch(e) { }
       }
@@ -31417,7 +31737,9 @@ $("#importFile").addEventListener("change", async e => {
     let fs = has("files") ? Object.values(d.files) : Object.values(state.files);
     if (!cs.length && !ts.length && !ns.length && !fs.length && !ds.length && !es.length) throw new Error("empty");
     const nFiles = entries ? entries.filter(x => x.name.startsWith("files/")).length : 0;
-    confirmSheet("Replace Your Data?", `This backup has ${plural0(cs.length, "course")}, ${plural0(ts.length, "task")}, ${plural0(ns.length, "note")}, ${plural0(ds.length, "flashcard deck")} and ${plural0(es.length, "event")}${nFiles ? `, plus ${nFiles} stored file${nFiles === 1 ? "" : "s"}` : ""}. It will replace everything currently here. You can undo right after.`, "Replace", async () => {
+    const sIn = isObj(raw.settings) ? raw.settings : {}, sHere = state.settings || {}, some = v => !!v && typeof v === "object" && Object.keys(v).length > 0;
+    const left = [["chats", "Assistant chats"], ["scrap", "scrapbook pages"], ["garden", "the focus garden"], ["sc", "Studyboard Credits"]].filter(([k]) => some(sIn[k]) && !some(sHere[k])).map(x => x[1]);
+    confirmSheet("Replace Your Data?", `This backup has ${plural0(cs.length, "course")}, ${plural0(ts.length, "task")}, ${plural0(ns.length, "note")}, ${plural0(ds.length, "flashcard deck")} and ${plural0(es.length, "event")}${nFiles ? `, plus ${nFiles} stored file${nFiles === 1 ? "" : "s"}` : ""}. It will replace everything currently here. You can undo right after.${left.length ? ` Not brought back from a file: ${left.join(", ")}.` : ""}`, "Replace", async () => {
       ui.courseId = null; ui.filter = "all";
       backupBefore("Before importing a backup");
       let msg = "Backup imported";
@@ -31426,7 +31748,9 @@ $("#importFile").addEventListener("change", async e => {
         fs = r.files;
         msg = `Backup imported with ${r.moved} file${r.moved === 1 ? "" : "s"}${r.skipped ? `, ${r.skipped} couldn't be restored${sbActive() || inPreview() ? "" : " (sign in first)"}` : ""}`;
       }
-      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg);
+      // Undo puts the settings back too (folders, days off, grade settings), not only the items
+      const was = clone(state.settings || {});
+      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg, null, {onUndo: () => { state.settings = was; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender(); }});
       if (d.settings && d.settings.avail !== undefined) { try { availRestore(d.settings.avail); } catch(e) {} }
       if (raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)) restoreSettingsFrom(d.settings, "file");
       if (has("trash")) trashMerge(Object.values(d.trash));
@@ -31669,7 +31993,7 @@ document.addEventListener("click", e => {
     case "note-redo": noteUndoRedo(1); break;
     case "note-versions": noteVersionsSheet(id); break;
     case "note-export": if (noteEditing && !id) saveNoteText(); noteExportSheet(id || ""); break;
-    case "note-color": { const n = state.notes[id]; if (!n) break; const t = $("#noteText"); try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(clone(n), {color: el.dataset.color, text: t ? t.value : n.text})}], ""); break; }
+    case "note-color": { const n = state.notes[id]; if (!n) break; try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(noteTyped(n), {color: el.dataset.color})}], ""); break; }
     case "note-archive": noteToArchive(id); break;
     case "note-trash": noteToTrash(id); break;
     case "note-archive-open": if (noteEditing) saveNoteText(); archiveSheet(); break;
@@ -31766,14 +32090,14 @@ document.addEventListener("dblclick", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.classList && e.target.classList.contains("note-task")) {
-    const n = state.notes[e.target.dataset.id]; const t = $("#noteText");
+    const n = state.notes[e.target.dataset.id];
     const tk = state.tasks[e.target.value];
-    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId, text: t ? t.value : n.text})}], tk ? `Note attached to ${tk.title}` : "Note detached");
+    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId})}], tk ? `Note attached to ${tk.title}` : "Note detached");
     return;
   }
   if (e.target.classList && e.target.classList.contains("note-course")) {
-    const n = state.notes[e.target.dataset.id]; const t = $("#noteText");
-    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {courseId: e.target.value, text: t ? t.value : n.text})}], "");
+    const n = state.notes[e.target.dataset.id];
+    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {courseId: e.target.value})}], "");
     return;
   }
   if (e.target.id === "fUploadIn") { const list = [...(e.target.files || [])]; e.target.value = ""; if (list.length) { if (ui.fFolder === "notes" && ui.fCls && ui.fCourse !== "all" && window.SBCLS && SBCLS.uploadTo) SBCLS.uploadTo(ui.fCourse, ui.fCls, list); else uploadFiles(list, Object.assign(uploadTarget(), {cloud: true})); } }
@@ -45399,10 +45723,11 @@ const qDel = ids => qRun("readwrite", st => { ids.forEach(id => st.delete(id)); 
 async function queueNudge(){
   if (navigator.onLine === false || !aiReady() || !prefs().ai) return;
   let l = []; try { l = await qList(); } catch (e) { return; }
-  if (!l.length || anyDialogOpen()) return;
+  if (CAPTURE_OFF || !l.length || anyDialogOpen()) return;
   toast(`${l.length} saved photo${l.length === 1 ? " is" : "s are"} ready to read`, null, {label: "Read now", fn: () => readQueued()});
 }
 async function readQueued(){
+  if (CAPTURE_OFF) return;   // (its sheet can't open, and the photos would be let go unread: they wait until it's back)
   let l = []; try { l = (await qList()).sort((a, b) => a.at - b.at).slice(0, 4); } catch (e) {} if (!l.length) return;
   openCapture({keepText: true}); cleanupThumbs(); CS.view = "busy"; CS.busy = "Reading your saved photos…"; CS.hint = l[0].hint || ""; CS.keep = prefs().keep; CS.classify = l.some(x => x.source === "screenshot"); draw();
   l.forEach(x => CS.photos.push({blob: x.blob, url: URL.createObjectURL(x.blob), source: x.source}));
@@ -45421,7 +45746,8 @@ function present(drafts, o){
   if (!dd.drafts.length) { if (dd.dups) toast("That's already on your board"); return {added: 0, confirm: false, dups: dd.dups, ids: []}; }
   // a task spoken to Siri was already confirmed out loud, so it goes straight on the board, date or not
   const spoken = o.direct && dd.drafts.every(d => d.title && !d.flags.includes("needsTitle"));
-  const auto = prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
+  // with Quick Capture switched off its sheet can't open to ask, so the task is added straight away (with Undo): it never just goes missing
+  const auto = CAPTURE_OFF || prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
   if (auto) { const made = commit(dd.drafts); return {added: made.length, confirm: false, dups: dd.dups, ids: made.map(t => t.id)}; }
   dd.drafts.forEach(d => { d.checked = true; });
   ensureDom();
@@ -45429,17 +45755,41 @@ function present(drafts, o){
   else { openCapture({keepText: true}); cleanupThumbs(); CS.drafts = dd.drafts; CS.view = "confirm"; CS.external = !!o.external; CS.msg = o.note || ""; draw(); }
   return {added: 0, confirm: true, dups: dd.dups, ids: []};
 }
-/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept */
+// One captured text (with its date and course, when the voice assistant sent them) read into drafts. Whatever was said becomes a
+// task, even when nothing in it could be read as a title
+function textDrafts(x, src){
+  const text = CAP.clean(x.text, 2000, true); if (!text) return [];
+  const r = CAP.fromText(text, ctx(), {source: src}), said = CAP.clean(text, 200);
+  if (!r.drafts.length) { const d = CAP.sanitizeDraft({title: "Captured task", source: src}, ctx()); if (d) { d.title = said; r.drafts.push(d); } }
+  r.drafts.forEach(d => { if (!String(d.title || "").trim()) { d.title = said; d.flags = (d.flags || []).filter(f => f !== "needsTitle"); } });
+  if (r.drafts.length === 1) {
+    const d = r.drafts[0], dueRaw = String(x.due || "").trim();
+    // Siri sends "2026-11-07" or "2026-11-07T17:00"
+    const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
+    if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
+    else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
+    if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
+    d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
+  }
+  return r.drafts;
+}
+/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept. A list answers {stored: [the ids kept], tasks: [the ids of the tasks made]}:
+   only what's in stored may be marked as received */
 async function ingest(x, o){
   o = o || {};
   try {
     if (Array.isArray(x)) {
-      const c = ctx(), out = [];
-      x.slice(0, 20).forEach(it => { const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) return; const d = CAP.sanitizeDraft(it, c); if (d) { d.source = o.source || "inbox"; out.push(d); } });
-      if (!out.length) return true;
+      const c = ctx(), out = [], stored = [];
+      x.forEach(it => {
+        const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) { stored.push(it.id); return; }
+        const src = o.source || "inbox", one = it && String(it.title || "").trim() ? CAP.sanitizeDraft(it, c) : null, ds = one ? [one] : it ? textDrafts(it, src) : [];
+        if (!ds.length) return;
+        ds.forEach(d => { d.source = src; out.push(d); }); if (id) stored.push(it.id);
+      });
+      if (!out.length) return {stored, tasks: []};
       const r = present(out, {trusted: o.trusted !== false, direct: o.source === "siri", note: o.note || "From your capture inbox."});
-      out.forEach(d => { if (d.extId) markSeen(d.extId); });
-      return true;
+      stored.forEach(id => markSeen(String(id)));
+      return {stored, tasks: r.ids || []};
     }
     if (!x || typeof x !== "object") return false;
     const id = x.id != null ? String(x.id) : "";
@@ -45450,22 +45800,12 @@ async function ingest(x, o){
       const blob = await (await fetch(x.image)).blob();
       const n = await qAdd({blob, hint: CAP.clean(x.text, 300), source: src});
       if (id) markSeen(id);
-      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
+      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else if (CAPTURE_OFF) toast("Photo kept on this device. Reading tasks from photos is switched off right now."); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
       return true;
     }
     if (videoShare({title: x.title, text: x.text, url: x.url})) { if (id) markSeen(id); return true; }
-    const text = CAP.clean(x.text, 2000, true); if (!text) return false;
-    const r = CAP.fromText(text, ctx(), {source: src});
-    if (r.drafts.length === 1) {
-      const d = r.drafts[0], dueRaw = String(x.due || "").trim();
-      // Siri sends "2026-11-07" or "2026-11-07T17:00"
-      const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
-      if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
-      else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
-      if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
-      d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
-    }
-    present(r.drafts, {trusted, direct: src === "siri"});
+    const drafts = textDrafts(x, src); if (!drafts.length) return false;
+    present(drafts, {trusted, direct: src === "siri"});
     if (id) markSeen(id);
     return true;
   } catch (e) { console.warn("capture ingest failed"); return false; }
@@ -45481,7 +45821,7 @@ async function pullInbox(){
     const list = Array.isArray(r) ? r : r && Array.isArray(r.drafts) ? r.drafts : [];
     if (!list.length) return 0;
     const ok = await ingest(list, {source: "inbox", trusted: true});
-    if (ok && r && typeof r.ack === "function") { try { await r.ack(list.map(d => d && d.id).filter(v => v != null)); } catch (e) {} }
+    if (ok && r && typeof r.ack === "function") { try { const got = ok.stored || []; if (got.length) await r.ack(got); } catch (e) {} }
     lsWrite("studyboard:cap:inboxAt", Date.now());
     return list.length;
   } catch (e) { return 0; }
@@ -47798,9 +48138,10 @@ hook("boot", boot);
   function calEvent(g, it, prev){
     const d = it.data || {}, s0 = new Date(d.start); if (isNaN(s0)) return null;
     const e0 = new Date(s0.getTime() + sessMins(it) * 60000), hm = x => `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`;
+    const line = `${isProj(g) ? "Meeting" : "Study session"} with ${g.name}.${d.notes ? " " + str(d.notes, 300) : ""}`;
     return normEvent(Object.assign({id: uid()}, prev, {title: str(it.title, 120), courseId: (prev && prev.courseId) || matchCourse(g.course) || "", date: iso(s0), start: hm(s0), end: iso(e0) === iso(s0) ? hm(e0) : "23:59", allDay: false,
-      where: str(d.where, 120), notes: `${isProj(g) ? "Meeting" : "Study session"} with ${g.name}.${d.notes ? " " + str(d.notes, 300) : ""}`,
-      repeat: d.repeat && d.repeat.weekly ? {days: [s0.getDay()], every: 1, until: isDate(d.repeat.until) ? d.repeat.until : ""} : null, groupRef: {g: g.id, i: it.id, v: it.updated_at || "", n: g.name}}));
+      where: str(d.where, 120), notes: line,
+      repeat: d.repeat && d.repeat.weekly ? {days: [s0.getDay()], every: 1, until: isDate(d.repeat.until) ? d.repeat.until : ""} : null, groupRef: {g: g.id, i: it.id, v: it.updated_at || "", n: g.name, s: line}}));
   }
   function calAdd(g, it, label){
     if (calCopy(it.id)) return false;
@@ -47820,9 +48161,13 @@ hook("boot", boot);
       const it = its.find(x => x.id === e.groupRef.i && x.kind === "event");
       if (!it) { ch.push({kind: "event", id: e.id, after: null}); return; }
       if (String(it.updated_at || "") === String(e.groupRef.v || "")) return;
-      const n = calEvent(g, it, e); if (n) ch.push({kind: "event", id: e.id, after: n});
+      // (what you typed in the notes of your copy stays: only the group's own line changes)
+      const n = calEvent(g, it, e); if (n) { const had = String(e.notes || ""), s0 = String((e.groupRef || {}).s || ""); if (s0 ? had !== s0 : had.includes("\n")) { const own = (s0 && had.includes(s0) ? had.replace(s0, "") : s0 ? had : had.split("\n").slice(1).join("\n")).trim(); if (own && !n.notes.includes(own)) n.notes += "\n" + own; } ch.push({kind: "event", id: e.id, after: n}); }
     });
-    if (ch.length) applyChanges(ch, null);
+    // (one the group removed can be found in Recently Deleted)
+    const gone = ch.filter(c => !c.after), rest = ch.filter(c => c.after);
+    if (rest.length) applyChanges(rest, null);
+    if (gone.length) applyChanges(gone, "");
   }
   // The start times of a session between two moments
   function sessTimes(it, from, to){
@@ -57242,6 +57587,29 @@ function cleanFile(r) {
     try { if (navigator.onLine !== false) { const b = document.createElement("button"); b.dataset.act = "lms-sync-all"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } } catch (e) {}
     return true;
   });
+  /* What you did on the task that goes, carried onto the one that stays: its steps, hours, mark, time spent, linked docs and
+     anything else the one that stays has nothing for */
+  const NOT_CARRIED = new Set(["id", "created", "updated", "order", "status", "doneAt", "pct", "history", "title", "due", "time", "dueBad", "start", "type", "courseId", "notes", "priority", "dependsOn", "checklist", "docs", "focusMin", "series", "seriesId", "repeat", "icsUid", "synced", "src", "late", "latePen", "archivedTerm", "archivedAt", "breakdownParent"]);
+  window.SBLMS_CARRY = (keep, other) => {
+    const none = v => v == null || v === "" || v === 0 || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+    Object.keys(other).forEach(k => { if (NOT_CARRIED.has(k) || FIELDS.includes(k) || /^remote/.test(k)) return; if (none(keep[k]) && !none(other[k])) keep[k] = clone(other[k]); });
+    if (keep.difficulty === "med" && other.difficulty && other.difficulty !== "med") keep.difficulty = other.difficulty;
+    const words = x => String((x && (x.text || x.title)) || x || "").trim().toLowerCase(), have = new Map((keep.checklist || []).map(x => [words(x), x]));
+    (other.checklist || []).forEach(x => { const h = have.get(words(x)); if (h) { if (x && x.done && typeof h === "object") h.done = true; } else keep.checklist = (keep.checklist || []).concat(clone(x)); });
+    const urls = new Set((keep.docs || []).map(d => d && d.url)); const docs = (other.docs || []).filter(d => d && !urls.has(d.url)); if (docs.length) keep.docs = (keep.docs || []).concat(clone(docs));
+    if (Number(other.focusMin) > 0) keep.focusMin = (Number(keep.focusMin) || 0) + Number(other.focusMin);
+    keep.dependsOn = [...new Set((keep.dependsOn || []).concat(other.dependsOn || []))].filter(x => x !== keep.id && x !== other.id);
+    return keep;
+  };
+  // ...and what points at it points at the one that stays: its notes, files, steps and prep. now(kind, id): the item as it is now
+  window.SBLMS_REPOINT = (from, to, now) => {
+    const out = [], each = (kind, m, fn) => Object.keys(state[m] || {}).forEach(id => { const x = now ? now(kind, id) : state[m][id]; if (!x || id === from || id === to) return; if (!JSON.stringify(x).includes(from)) return; const n = clone(x); if (fn(n)) out.push({kind, id, after: n}); });
+    const list = a => [...new Set(a.map(x => x === from ? to : x))];
+    each("note", "notes", n => { if (n.taskId !== from) return false; n.taskId = to; return true; });
+    each("file", "files", f => { if (!(f.taskIds || []).includes(from)) return false; f.taskIds = list(f.taskIds); return true; });
+    each("task", "tasks", t => { let c = false; ["breakdownOf", "prepFor"].forEach(k => { if (t[k] === from) { t[k] = to; c = true; } }); if ((t.dependsOn || []).includes(from)) { t.dependsOn = list(t.dependsOn); c = true; } return c; });
+    return out;
+  };
   function mergeTasks(keep0, other, useDate){
     const keep = clone(keep0);
     if (useDate && other.due) { keep.due = other.due; keep.time = other.time || keep.time || ""; }
@@ -57252,10 +57620,11 @@ function cleanFile(r) {
     if (other.remoteSrc === "user" && keep.remoteSrc !== "user") { keep.remote = other.remote; keep.remoteSrc = "user"; keep.remoteWhy = "You set this"; keep.remoteAt = Date.now(); keep.remoteSig = ""; }
     if (keep.weight == null && other.weight != null) keep.weight = other.weight;
     if (!keep.prep && other.prep) keep.prep = other.prep;
+    window.SBLMS_CARRY(keep, other);
     FIELDS.forEach(f => { if (other[f] && other[f].key && LMS[{bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f]]) LMS[{bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f]].drop(other[f].key, "merge"); });
     const kf = lmsKeyOf(keep);
     if (kf) { const took = FIELDS.filter(f => other[f] && other[f].key && f === kf).map(f => other[f].key); if (took.length) keep[kf] = Object.assign({}, keep[kf], {merged: [...new Set((keep[kf].merged || []).concat(took))].slice(-8)}); }
-    applyChanges([{kind: "task", id: keep.id, after: normTask(keep)}, {kind: "task", id: other.id, after: null}], `Merged ${other.title} into ${keep.title}`);
+    applyChanges([{kind: "task", id: keep.id, after: normTask(keep)}, {kind: "task", id: other.id, after: null}].concat(window.SBLMS_REPOINT(other.id, keep.id)), `Merged ${other.title} into ${keep.title}`);
   }
   let dupeAsking = false;
   window.SBLMS_DUPES = quiet => {
@@ -57906,7 +58275,10 @@ function cleanFile(r) {
   function autoMatch(bc, not){
     const code = bc.code || codeOf(bc.name);
     // your active courses first; an archived or dropped one before ever making a second copy of a course you already have
-    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived || c.dropped)]) {
+    // (but not one that belongs to another of the school's courses: that's a class you took before, and this is taking it again.
+    // Matched to it, everything due in the new one would be out of sight)
+    const m0 = cfg().map || {}, other = c => (c[F] && c[F].ou && String(c[F].ou) !== String(bc.ou)) || Object.keys(m0).some(ou => m0[ou] === c.id && String(ou) !== String(bc.ou));
+    for (const cs0 of [coursesArr(), allCourses().filter(c => (c.archived || c.dropped) && !other(c))]) {
       const cs = not ? cs0.filter(c => c.id !== not) : cs0;
       if (code) { const k = codeKey(code); const c = cs.find(c => c.code && codeKey(c.code) === k) || cs.find(c => codeKey(c.name).includes(k) || (c.code && codeKey(c.code).includes(k))); if (c) return c.id; }
       const nm = courseName(bc.name, code).toLowerCase();
@@ -58117,6 +58489,8 @@ function cleanFile(r) {
         if ((f === "notes" || f === "link" || f === "location" || f === "start") && !nv) return;
         const mine = last ? have !== (last[f] == null ? "" : last[f]) && have !== "" : have !== "" && f !== "due" && f !== "time";
         if (mine || have === nv) return;
+        // a due date you cleared stays cleared, until the school changes its own
+        if ((f === "due" || f === "time") && last && have === "" && last[f] && nv === last[f] && !(f === "time" && t.due)) return;
         if (f === "due" && t.due && t.due !== nv) rep.moved.push({t, from: t.due, to: nv});
         t[f] = nv;
       });
@@ -58148,6 +58522,9 @@ function cleanFile(r) {
         const extra = String(t.notes || "").trim();
         if (extra && !String(keep.notes || "").includes(extra) && (!t[F].last || extra !== String(t[F].last.notes || "").trim())) { keep.notes = (keep.notes ? keep.notes + "\n\n" : "") + extra; put("task", normTask(keep)); }
         if (t.status === "done" && keep.status !== "done" && !statusMine(keep)) { const k2 = clone(cur("task", realT.id) || keep); k2.status = "done"; k2.doneAt = t.doneAt || Date.now(); k2.pct = 100; put("task", normTask(k2)); }
+        // your own work on the copy comes along, with the notes and files that belong to it
+        put("task", normTask(window.SBLMS_CARRY(clone(cur("task", realT.id) || keep), t)));
+        window.SBLMS_REPOINT(t.id, realT.id, (k, id) => k === "task" ? cur("task", id) : byId[k + ":" + id] != null ? ch[byId[k + ":" + id]].after : state[k + "s"][id]).forEach(c => put(c.kind, c.after));
         ch.push({kind: "task", id: t.id, after: null}); byIdDel(t.id);
         rep.merged = (rep.merged || 0) + 1;
       });
@@ -58437,8 +58814,16 @@ function cleanFile(r) {
   /* Sync */
   let running = null, reading = false;
   const statusMine = t => !!(t && t[F]) && (t[F].ss != null ? t.status !== t[F].ss : !!t[F].sm || (t.status !== "todo" && !(t.status === "done" && t[F].doneSeen)));
+  // New work that went to a course you archived or dropped is out of sight, so that's said, with a way to bring the course back
+  function hiddenWork(added){
+    const n = {}; (added || []).forEach(t => { const c = t && t.status !== "done" && state.courses[t.courseId]; if (c && (c.archived || c.dropped)) n[c.id] = (n[c.id] || 0) + 1; });
+    const id = Object.keys(n).sort((a, b) => n[b] - n[a])[0], c = id && state.courses[id]; if (!c) return;
+    setTimeout(() => { const now = state.courses[id]; if (!now || !(now.archived || now.dropped)) return;
+      toast(`${plural(n[id], "new item")} from ${P.name} went to ${courseLabel(now)}, which ${now.dropped ? "you dropped" : "is archived"} here.`, null, {label: "Restore Course", fn: () => (now.dropped ? undropCourse : restoreCourse)(id)}); }, 2600);
+  }
   function applyPlan(data, p, how, quiet, opt){
     const c = cfg();
+    setTimeout(() => { try { hiddenWork(p.rep && p.rep.added); } catch (e) {} }, 0);
     const newMap = Object.assign({}, c.map); Object.entries(p.map).forEach(([ou, v]) => { newMap[ou] = v === "new" ? F + "c_" + hid(ou) : v; });
     const courses = Object.assign({}, c.courses); data.courses.forEach(bc => { courses[bc.ou] = {code: bc.code || "", name: String(bc.name || "").slice(0, 120)}; });
     const had = new Set(c.newsItems.map(n => n.ou + "|" + n.id));
@@ -59683,16 +60068,19 @@ function cleanFile(r) {
   const synced = c => FIELDS.some(f => c && c[f] && typeof c[f] === "object" && String(c.id || "").startsWith(f + "c_"));
   const dupKey = c => { const code = cleanCourseCode(c.code, c.name); return code ? "c:" + codeKey(code) : synced(c) ? "n:" + String(c.name || "").toLowerCase().replace(/[^a-z0-9]/g, "") : ""; };
   const blank = v => v == null || v === "" || (Array.isArray(v) && !v.length);
+  // (an archived or dropped course is never folded in: it's a class you finished or left, and its marks aren't this one's.
+  // Nor two you took apart again with Undo: settings.dupeApart)
+  const pairKey = (a, b) => [a.id, b.id].sort().join("|");
   function dupePlan(){
-    const groups = {};
-    allCourses().forEach(c => { const k = dupKey(c); if (k.length > 3) (groups[k] = groups[k] || []).push(c); });
+    const groups = {}, apart = new Set(Array.isArray((state.settings || {}).dupeApart) ? state.settings.dupeApart : []);
+    allCourses().filter(c => !c.archived && !c.dropped).forEach(c => { const k = dupKey(c); if (k.length > 3) (groups[k] = groups[k] || []).push(c); });
     const out = [];
     Object.values(groups).forEach(g => {
       if (g.length < 2 || !g.some(synced)) return;
       // the one that stays: one you made yourself, else an active one, else the oldest
       const rank = c => (synced(c) ? 2 : 0) + (c.archived ? 1 : 0);
       const keep = g.slice().sort((a, b) => rank(a) - rank(b) || (Number(a.created) || 0) - (Number(b.created) || 0) || String(a.id).localeCompare(String(b.id)))[0];
-      g.filter(c => c !== keep && synced(c)).forEach(c => out.push({keep, dup: c}));
+      g.filter(c => c !== keep && synced(c) && !apart.has(pairKey(c, keep))).forEach(c => out.push({keep, dup: c}));
     });
     return out;
   }
@@ -59704,6 +60092,8 @@ function cleanFile(r) {
       const k = kept[keep.id] || (kept[keep.id] = clone(keep));
       Object.keys(dup).forEach(f => { if (["id", "created", "name", "color", "order", "archived", "updated"].includes(f)) return; if (blank(k[f]) && !blank(dup[f])) k[f] = clone(dup[f]); });
       const urls = new Set((k.links || []).map(l => l && l.url)); k.links = (k.links || []).concat((dup.links || []).filter(l => l && l.url && !urls.has(l.url))).slice(0, 12);
+      // both courses' folders and concept maps
+      ["folders", "maps"].forEach(f => { const ids = new Set((k[f] || []).map(x => x && x.id)), more = (Array.isArray(dup[f]) ? dup[f] : []).filter(x => x && x.id && !ids.has(x.id)); if (more.length) k[f] = (Array.isArray(k[f]) ? k[f] : []).concat(clone(more)); });
       ch.push({kind: "course", id: dup.id, after: null});
     });
     Object.values(kept).forEach(k => { k.updated = Date.now(); ch.push({kind: "course", id: k.id, after: k}); });
@@ -59713,7 +60103,11 @@ function cleanFile(r) {
     if (ui.filter && to[ui.filter]) ui.filter = to[ui.filter];
     if (ui.courseId && to[ui.courseId]) ui.courseId = to[ui.courseId];
     const names = [...new Set(pairs.map(x => courseLabel(x.keep)))];
-    applyChanges(ch, quiet ? "" : `Merged a duplicate of ${names.join(", ")}`);
+    const maps = ALL().map(L => { try { return [L, clone(L.cfg().map || {})]; } catch (e) { return null; } }).filter(Boolean);
+    applyChanges(ch, quiet ? "" : `Merged a duplicate of ${names.join(", ")}`, null, {onUndo: () => {
+      state.settings = Object.assign({}, state.settings, {dupeApart: [...new Set((state.settings.dupeApart || []).concat(pairs.map(x => pairKey(x.keep, x.dup))))].slice(-100)}); saveSettings();
+      maps.forEach(([L, map]) => { if (JSON.stringify(L.cfg().map || {}) !== JSON.stringify(map)) L.save({map}); });
+    }});
     // each school site's course list points at the course that stays
     ALL().forEach(L => { try { L.repoint(to); } catch (e) {} });
     return pairs.length;
@@ -68226,6 +68620,7 @@ var TP_DATA = [];
   const KEY = "studyboard:shop";
   let S = {};
   try { S = JSON.parse(localStorage.getItem(KEY) || "{}") || {}; } catch (e) { S = {}; }
+  if (typeof S !== "object" || Array.isArray(S)) S = {};
   S.f = S.f && typeof S.f === "object" ? S.f : {};
   S.c = S.c && typeof S.c === "object" ? S.c : {};
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} };
@@ -75332,7 +75727,7 @@ var COMP_NECK_OVER = {
     const choose = (list, cat, rnd) => { const c = (list || []).filter(t => ok(t, cat)); return c.length ? c[Math.floor((rnd || Math.random)() * c.length)] : ""; };
     return {norm, ok, note, choose, last: () => st.all, reset: () => { st = {all: "", cats: {}}; save(); }};
   }
-  const SPEECH = speechGuard(localStorage);
+  const SPEECH = speechGuard((() => { try { return localStorage; } catch (e) { return {getItem: () => null, setItem: () => {}}; } })());
   const pickedCat = {};
   // Walks the pool in a shuffled order (every line once before any repeats)
   function pickFrom(key, list){
@@ -94434,7 +94829,9 @@ async function capProcess(rows, d){
     ack: async ids => { const {error} = await sb.rpc("capture_ack", {p_ids: ids}); if (error) throw error; },
     ingest: window.SBCAPTURE && typeof window.SBCAPTURE.ingest === "function" ? drafts => {
       const sources = drafts.map(x => x.source);
-      return Promise.resolve(window.SBCAPTURE.ingest(drafts, {source: sources.length && sources.every(s => s === sources[0]) ? sources[0] : "voice", who: capWho(sources), onStored: refs => { seenAdd(refs); sb.rpc("capture_ack", {p_ids: refs}).then(() => {}, () => {}); }}));
+      return Promise.resolve(window.SBCAPTURE.ingest(drafts, {source: sources.length && sources.every(s => s === sources[0]) ? sources[0] : "voice", who: capWho(sources), onStored: refs => { seenAdd(refs); sb.rpc("capture_ack", {p_ids: refs}).then(() => {}, () => {}); }}))
+        // marked as received only once the tasks are really in this device's saved copy
+        .then(async r => { if (r && r.tasks && r.tasks.length) { await sleep(50); if (!(await verifySaved(r.tasks))) { await sleep(1500); if (!(await verifySaved(r.tasks))) return {stored: []}; } } return r; });
     } : null,
     onTest: rows => { if (onTestRows) onTestRows(rows); else toast("Your test capture arrived"); },
     email: window.SBPRO && typeof window.SBPRO.emailIngest === "function" ? rows => window.SBPRO.emailIngest(rows) : null
@@ -97003,11 +97400,12 @@ function readyFor(ex, doneOf, opts){
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
   const topics = readyTopics(ex, P).map(t => {
-    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two)
+    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two).
+    // A Mock Exam saved on the deck covers every topic: it counts by topic below, not with its overall score
     const links = t.links || [];
     if (links.some(l => l.k === "quiz")) return t;
     const add = [];
-    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
+    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && q.kind !== "mock" && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
     return add.length ? Object.assign({}, t, {links: links.concat(add.slice(-2))}) : t;
   }).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
   topics.forEach(t => (t.links || []).forEach(l => {
@@ -103884,7 +104282,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
    days. The stats page shows the totals. See LAUNCH-STATS.md. */
 (() => {
   const KEY = "studyboard:pmf", MIN_AGE = 14 * 864e5, MIN_DAYS = 3, SNOOZE = 7 * 864e5;
-  const ls = {json: () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch (e) { return {}; } },
+  const ls = {json: () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } },
     set: v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }};
   const today = () => { try { return todayISO(); } catch (e) { return new Date().toISOString().slice(0, 10); } };
   const user = () => { try { return typeof sb !== "undefined" && sb && typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous ? sbUser : null; } catch (e) { return null; } };
@@ -106183,10 +106581,35 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
       if (assets && (sbActive() || DESK || inPreview())) { const up = await assets.upload(new File([blob], name || "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (up && up.id) key = "a:" + up.id; }
     } catch (e) { key = ""; }
     if (!key) key = "i:" + uid();
-    try { await idbSet("cimg:" + key, blob); } catch (e) {}
+    let kept = false; try { kept = await idbSet("cimg:" + key, blob); } catch (e) {}
+    if (key[0] === "i" && !kept) toast("This picture couldn't be saved on this device or online. Free some space, then add it again.", null, null, {error: true});
+    else if (key[0] === "i" && sbActive()) toast("This picture is only on this device for now. It uploads by itself once it can.");
     URLS.set(key, URL.createObjectURL(blob));
     return key;
   }
+  /* A picture whose upload didn't work (offline, storage full) is uploaded later, and its cards and maps then point at the
+     uploaded one, so it shows on every device */
+  const LATER_AT = new Map(); let laterBusy = false;
+  async function imagesLater(){
+    if (laterBusy || !cloud.on || !sbActive() || inPreview() || navigator.onLine === false) return;
+    const KINDS = [["deck", "decks"], ["course", "courses"], ["task", "tasks"]], keys = new Set();
+    KINDS.forEach(([, m]) => { for (const x of Object.values(state[m] || {})) { const s = JSON.stringify(m === "decks" ? x.cards : m === "courses" ? x.maps : x.cmap) || ""; if (s.includes('"i:')) (s.match(/"i:[^"\\]{1,60}"/g) || []).forEach(k => keys.add(k.slice(1, -1))); } });
+    const todo = [...keys].filter(k => Date.now() - (LATER_AT.get(k) || 0) > 10 * 60000).slice(0, 5); if (!todo.length) return;
+    laterBusy = true;
+    try {
+      const assets = await getAssets(); if (!assets) return;
+      for (const key of todo) {
+        LATER_AT.set(key, Date.now());
+        const blob = await idbGet("cimg:" + key).catch(() => null); if (!blob) continue;   // added on another device, which uploads it
+        const up = await assets.upload(new File([blob], "image-card.jpg", {type: "image/jpeg"}), {type: "image/jpeg"}); if (!up || !up.id) continue;
+        const next = "a:" + up.id; await idbSet("cimg:" + next, blob); URLS.set(next, URL.createObjectURL(blob));
+        const ch = [];
+        KINDS.forEach(([kind, m]) => Object.values(state[m] || {}).forEach(x => { const s = JSON.stringify(x); if (s.includes(`"${key}"`)) ch.push({kind, id: x.id, after: JSON.parse(s.split(`"${key}"`).join(`"${next}"`))}); }));
+        if (ch.length) applyChanges(ch, null); else cleanupAssets([up.id], 1000);
+      }
+    } catch (e) { console.warn("picture upload", e); } finally { laterBusy = false; }
+  }
+  setInterval(imagesLater, 60000); setTimeout(imagesLater, 20000); addEventListener("online", () => setTimeout(imagesLater, 5000));
   /* Masks: shapes, groups, and the cards of one picture */
   const MODES = [["one", "Hide One, Guess One", "Only this card's label is covered. The others stay as clues."],
     ["all", "Hide All, Guess One", "Every label is covered, so nothing gives the answer away."],
@@ -107680,7 +108103,6 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const IO = {upload: (l, o) => uploadFiles(l, o), bytes: id => assetBytes(id)};
   const isImg = f => f && f.kind === "file" && f.revs.length && /^image\//.test(curRev(f).type || "") ;
   const photoFiles = n => (Array.isArray(n.photos) ? n.photos : []).map(id => state.files[id]).filter(isImg);
-  const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
 
   function thumbs(n, editing){
     const fs = photoFiles(n); if (!fs.length) return "";
@@ -107720,8 +108142,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (list.length > room) toast(`Only ${room} more photo${room === 1 ? "" : "s"} fit on this note.`);
     const made = await IO.upload(list.slice(0, room), {courseId: n.courseId || "", folderId: "notes"});
     const cur = state.notes[id]; if (!made.length || !cur) return;
-    const after = Object.assign(clone(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
-    const t = liveText(id); if (t != null) after.text = t;
+    const after = Object.assign(noteTyped(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
   }
   function choosePhotos(id){
@@ -107731,9 +108152,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   }
   function removePhoto(id, fid){
     const n = state.notes[id]; if (!n) return;
-    const after = Object.assign(clone(n), {photos: (n.photos || []).filter(x => x !== fid)});
+    const after = Object.assign(noteTyped(n), {photos: (n.photos || []).filter(x => x !== fid)});
     if (!after.photos.length) delete after.photos;
-    const t = liveText(id); if (t != null) after.text = t;
     if (dlg.open && dlg.querySelector(".np-sheet")) dlg.close();
     applyChanges([{kind: "note", id, after}], "Removed from the note. The photo is still in Files.");
   }
@@ -112865,7 +113285,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
         const drafts = await draftsFor(row);
         if (!drafts.length || !window.SBCAPTURE) continue;
         const ok = await SBCAPTURE.ingest(drafts, {source: "email", trusted: false, note: `From an email: “${String(row.text || "").slice(0, 80)}”. Check before adding.`});
-        if (ok) { done.push(row.id); keep(row); }
+        if (ok && (!ok.stored || ok.stored.length)) { done.push(row.id); keep(row); }
       } catch (e) { }
     }
     return done;
@@ -114327,13 +114747,21 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       if (!cur) ch.push({kind: "file", id: rid, after: n});
       else if (JSON.stringify(Object.assign({}, cur, {updated: 0})) !== JSON.stringify(Object.assign({}, n, {updated: 0}))) ch.push({kind: "file", id: rid, after: Object.assign(n, {updated: Date.now()})});
     });
-    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push({kind: "file", id: f.id, after: null}); });
+    if (!truncated) Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w === w.id && !seen.has(f.cloud.id)) ch.push(goneFile(f)); });
     return {ch, added: ch.filter(c => c.after && !state.files[c.id]).length};
   }
   async function scan(o){
     o = o || {};
     if (U.scanning) return U.scanRun ? U.scanRun.then(() => scan(o)) : null;
     U.scanRun = scanNow(o); try { return await U.scanRun; } finally { U.scanRun = null; }
+  }
+  // A file that left the watched folder: its entry goes, unless you worked on it here (highlights, writing, a description, a task
+  // or note linked to it). Then it stays, no longer tied to the folder
+  function goneFile(f){
+    const mine = (f.hl || []).length || (f.ink || []).length || (f.pe || []).length || String(f.desc || "").trim() || (f.taskIds || []).length || f.pin || (f.cloud && f.cloud.pin) ||
+      Object.values(state.notes || {}).some(n => n && (n.fileId === f.id || (Array.isArray(n.fileIds) && n.fileIds.includes(f.id))));
+    if (!mine) return {kind: "file", id: f.id, after: null};
+    const n = clone(f); delete n.cloud.w; delete n.cloud.path; n.updated = Date.now(); return {kind: "file", id: f.id, after: n};
   }
   async function scanNow(o){
     const W = prefs().watch;
@@ -114346,7 +114774,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
       const all = [];
       for (const w of W) { const r = await scanOne(w, byCloudId, hide); if (r.gone) gone.push(w); else { all.push(...r.ch); added += r.added; } }
       const ids = new Set(W.map(w => w.id));
-      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push({kind: "file", id: f.id, after: null}); });
+      Object.values(state.files).forEach(f => { if (f.kind === "cloud" && f.cloud.w && !ids.has(f.cloud.w)) all.push(goneFile(f)); });
       const hideNow = new Set(prefs().hide), fresh = all.filter(c => !(c.after && c.after.cloud && hideNow.has(String(c.after.cloud.id)) && !state.files[c.id]));
       if (fresh.length) applyChanges(fresh, null);
       U.scanErr = gone.length ? `${gone.map(w => "“" + w.name + "”").join(", ")} ${gone.length === 1 ? "isn't" : "aren't"} in your OneDrive any more.` : "";
@@ -116635,7 +117063,6 @@ var SBINK = null;
       remove(ids){ ids.forEach(id => { added.delete(id); removed.add(id); }); later(); }
     };
   }
-  const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
 
   /* A session: the reader's pages, or a note's drawing page */
   let CUR = null;
@@ -116660,8 +117087,7 @@ var SBINK = null;
     endSession();
     const store = makeStore(() => inkOf(state.notes[id]), list => {
       const cur = state.notes[id]; if (!cur) return;
-      const after = clone(cur); if (list.length) after.ink = list; else delete after.ink;
-      const t = liveText(id); if (t != null) after.text = t;
+      const after = noteTyped(cur); if (list.length) after.ink = list; else delete after.ink;
       applyChanges([{kind: "note", id, after}], null);
     });
     CUR = {kind: "note", nid: id, store, undo: [], redo: [], active: true, surfaces: new Map(), lim: LIM.note, on: () => store.list(), meta: () => ({}), mine: () => store.list()};
@@ -118260,7 +118686,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 /*PDFEDIT-ENGINE-END*/
 (() => {
   const P = typeof SBPRO !== "undefined" ? SBPRO : null; if (!P) return;
-  const MAX_EDITS = 200, MAX_TEXT = 2000;
+  const MAX_EDITS = 200, maxText = e => e.k === "p" ? 8000 : 2000;   // (as normPdfEdits keeps them)
   const PDFLIB_URL = "vendor/pdflib/pdf-lib.min.js", FONTKIT_URL = "vendor/pdflib/fontkit.umd.min.js";
   const ico = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = {
@@ -118787,8 +119213,25 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     // saved once Tab has moved on: saving straight away redraws the fields under the cursor and the next box loses it
     // saved now, but the boxes aren't redrawn until Tab has moved on: mid-Tab nothing has the focus yet, and a redraw would take away the box it's moving to
     E.formHold = true; setTimeout(() => { if (!E) return; E.formHold = false; paintForm(p); }, 0);
+    clearTimeout(fieldT); fieldEl = null;
     setField(name, v, p, Number(t.dataset.s) || 0);
   });
+  // An answer is saved while it's typed too, not only when the box is left: a reload, or a phone closing the app, would lose it
+  let fieldT = 0, fieldEl = null;
+  document.addEventListener("input", ev => {
+    const t = ev.target; if (!E || !t.classList || !t.classList.contains("pde-field") || t.dataset.q || /^(checkbox|radio)$/.test(t.type)) return;
+    clearTimeout(fieldT); fieldEl = t;
+    fieldT = setTimeout(() => { fieldEl = null; if (E && t.isConnected) setField(t.dataset.f, t.value, Number(t.dataset.p), Number(t.dataset.s) || 0); }, 700);
+  });
+  // The page is going away, or to the background: what's being typed is saved now
+  function typedNow(){
+    if (!E) return;
+    const t = fieldEl; clearTimeout(fieldT); fieldEl = null;
+    if (t && t.isConnected) save(mine().filter(e => !(e.k === "f" && e.name === t.dataset.f)).concat([{id: uid(), a: E.rev, p: Number(t.dataset.p), k: "f", name: t.dataset.f, v: t.value, fsz: Number(t.dataset.s) || 0, at: Date.now()}]), null);
+    if (E && E.ed) commit(true);
+  }
+  addEventListener("pagehide", () => { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } } });
 
   /* Editing text in place */
   function startEdit(e, at){
@@ -118846,7 +119289,13 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (!E || !E.ed) return;
     const ed = E.ed, e = ed.e, raw = ed.el && ed.el.isConnected ? textOf(ed.el) : e.t;
     // (a paragraph or text box doesn't keep empty lines at its end)
-    let t = pdeTidy(raw).slice(0, MAX_TEXT); t = e.k === "t" ? t.replace(/\n+/g, " ") : t.replace(/\s+$/, "");
+    const cap = maxText(e); let t = pdeTidy(raw);
+    if (t.length > cap) {
+      toast(`This ${e.k === "p" ? "paragraph" : "text"} can hold ${cap.toLocaleString()} characters. ${force ? "The rest wasn't kept." : "Shorten it by " + (t.length - cap).toLocaleString() + " to save it."}`, null, null, {error: true});
+      if (!force) { if (ed.el && ed.el.isConnected) ed.el.focus(); return; }
+      t = t.slice(0, cap);
+    }
+    t = e.k === "t" ? t.replace(/\n+/g, " ") : t.replace(/\s+$/, "");
     // (its italics and bold stay with their words; what's typed takes the face of what it replaced)
     if (e.runs) { const runs = pdeRunsMap(e.runs, e.t, t); if (runs) e.runs = runs; else { delete e.runs; delete e.sty; } }
     const bad = badFor(Object.assign({}, e, {t}), t);
@@ -120194,6 +120643,12 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const S = E, fallbackName = editedName(curRev(f0).name || f0.name);
     busy = true;
     try {
+      // a picture or signature added on another device isn't on this one: saving would leave it out of the PDF for good
+      const pics = [...new Set(mine().filter(e => (e.k === "i" || e.k === "x") && e.img).map(e => e.img))];
+      for (const id of pics) if (!(await imgData(id))) {
+        await askBox({title: "A Picture Isn't on This Device", text: "A picture or signature in this PDF was added on another device. Save the PDF there, so it isn't left out. Your edits are kept.", yes: "OK", no: "Cancel"});
+        return;
+      }
       toast("Saving the edited PDF…");
       const r = await bake(false); if (!r) return;
       await storeVersion(r.bytes, {S, label: how === "alt" ? `updated with your edits` : "saved with your edits", replace: how === "alt", fallbackName, report: r.report});
@@ -124050,6 +124505,8 @@ var SBWB = null;
   const opBegin = () => { OP = OP || new Map(); };
   function set(t, id, v){
     const k = t + id;
+    // (a full board keeps what it has: another item would be the one not saved)
+    if (t === "i" && v && !getI(id) && items().length >= LIM.items) { if (Date.now() - fullShown > 4000) { fullShown = Date.now(); toast(`This board is full (${LIM.items} texts and pictures). Delete some, or start a new board.`, null, null, {error: true}); } return; }
     if (OP && !OP.has(k)) OP.set(k, {t, id, before: (t === "s" ? getS(id) : getI(id)) || null});
     (t === "s" ? B.pS : B.pI).set(id, v);
     if (OP) OP.get(k).after = v;
@@ -124375,6 +124832,7 @@ var SBWB = null;
     ta.value = it.s || ""; Object.assign(ta.style, {left: it.x + "px", top: it.y + "px", fontSize: it.f + "px", color: penHex(it.c), fontFamily: famOf(it.ff)});
     front.appendChild(ta); ED = {it, ta, isNew, sy: scrollY}; itemsDraw(); fitTa(); trayDraw();
     keepTaVisible(true);   // rise now, together with the keyboard, so iOS has nothing to scroll into view
+    ta.maxLength = 2000;
     ta.addEventListener("input", () => { fitTa(); keepTaVisible(); });
     [120, 450, 800].forEach(ms => setTimeout(() => { if (ED && ED.ta === ta) keepTaVisible(); }, ms));
     ta.addEventListener("pointerdown", e => e.stopPropagation());
@@ -138136,7 +138594,7 @@ function outlineHtml(t, w){
     <ol class="ws-secs">${w.out.map((s, i) => { const qs = w.q.filter(q => q.sec === s.id); return `<li class="ws-drop ws-sec${qs.length ? "" : " is-empty"}" data-ws-drop="${esc(s.id)}">
       <div class="ws-sech"><input type="text" class="ws-sect" data-ws-sect="${esc(s.id)}" value="${esc(s.t)}" aria-label="Section name" maxlength="120"><span class="mini">${qs.length}</span>
         <button type="button" class="icon-btn" data-ws-up="${esc(s.id)}" aria-label="Move ${esc(s.t)} up" ${i ? "" : "disabled"}>↑</button><button type="button" class="icon-btn" data-ws-dn="${esc(s.id)}" aria-label="Move ${esc(s.t)} down" ${i < w.out.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="icon-btn" data-ws-secrm="${esc(s.id)}" aria-label="Remove section ${esc(s.t)}">✕</button></div>
-      <textarea class="ws-secn" data-ws-secn="${esc(s.id)}" rows="1" placeholder="Your notes for this section" data-noenter>${esc(s.n || "")}</textarea>
+      <textarea class="ws-secn" data-ws-secn="${esc(s.id)}" rows="1" maxlength="${SECN_MAX}" placeholder="Your notes for this section" data-noenter>${esc(s.n || "")}</textarea>
       ${qs.length ? `<ul class="ws-oqs">${qs.map(qHtml).join("")}</ul>` : `<p class="mini ws-hint">${w.q.length ? "No quotes here yet: drop one in" : "Drop quotes here"}</p>`}</li>`; }).join("")}</ol>
     <div class="ws-row"><button type="button" class="btn small" data-ws-secadd>Add a Section</button></div>`;
 }
@@ -138449,7 +138907,24 @@ function footHtml(t, w){
   if (W.tab === "check" || W.tab === "doc") return back + (w.draft && W.redo ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && !W.redo ? "Check Again" : "Check My Citations"}</button>`;
   return back + `<button type="button" class="btn primary" data-act="close">Done</button>`;
 }
+// A section's notes are saved while they're typed, and at once when the page goes away or this sheet is drawn again
+const SECN_MAX = 20000;
+function secnSave(el){
+  clearTimeout(el.__late); if (!el.__typed) return; el.__typed = false;
+  const tk = state.tasks[el.__tid]; if (!tk) return;
+  const w = wsOf(tk); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, SECN_MAX)}) : s); save(tk, w, null);
+}
+const secnFlush = () => { if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
+addEventListener("pagehide", secnFlush);
+document.addEventListener("visibilitychange", () => { if (document.hidden) secnFlush(); });
 function draw(fresh){
+  secnFlush();
+  const a = document.activeElement, id = a && a.dataset && a.dataset.wsSecn && W.el && W.el.contains(a) ? a.dataset.wsSecn : "", at = id ? [a.selectionStart, a.selectionEnd] : null;
+  draw0(fresh);
+  const b = id && W.el && W.el.querySelector(`[data-ws-secn="${CSS.escape(id)}"]`);
+  if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); } catch (e) {}
+}
+function draw0(fresh){
   if (W.hub) { drawHub(fresh); return; }
   const t = state.tasks[W.tid]; if (!t) { if (shown()) dlg.close(); return; }
   const w = wsOf(t), st = styleOf(t, w);
@@ -139337,8 +139812,8 @@ function wire(t){
   qa("[data-ws-secadd]").forEach(b => b.addEventListener("click", () => { const w = ws(); if (w.out.length >= MAX_SEC) return; w.out.push({id: uid(), t: "New Section", n: ""}); save(cur(), w, "Added a section"); draw(); const last = W.el.querySelectorAll("[data-ws-sect]"); if (last.length) { last[last.length - 1].focus(); last[last.length - 1].select(); } }));
   qa("[data-ws-sect]").forEach(el => el.addEventListener("change", () => { const w = ws(); w.out = w.out.map(s => s.id === el.dataset.wsSect ? Object.assign({}, s, {t: el.value.trim().slice(0, 120) || "Untitled Section"}) : s); save(cur(), w, null); }));
   const grow = el => { el.style.height = "auto"; el.style.height = Math.min(220, el.scrollHeight + 2) + "px"; };
-  qa("[data-ws-secn]").forEach(el => { grow(el); el.addEventListener("input", () => grow(el)); });
-  qa("[data-ws-secn]").forEach(el => el.addEventListener("change", () => { const w = ws(); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, 4000)}) : s); save(cur(), w, null); }));
+  qa("[data-ws-secn]").forEach(el => { grow(el); el.__tid = t.id; el.addEventListener("input", () => { grow(el); el.__typed = true; clearTimeout(el.__late); el.__late = setTimeout(() => secnSave(el), 700); }); });
+  qa("[data-ws-secn]").forEach(el => el.addEventListener("change", () => { el.__typed = true; secnSave(el); }));
   const mvSec = (id, d) => { const w = ws(), i = w.out.findIndex(s => s.id === id), j = i + d; if (i < 0 || j < 0 || j >= w.out.length) return; const [x] = w.out.splice(i, 1); w.out.splice(j, 0, x); save(cur(), w, null); draw(); };
   qa("[data-ws-up]").forEach(b => b.addEventListener("click", () => mvSec(b.dataset.wsUp, -1)));
   qa("[data-ws-dn]").forEach(b => b.addEventListener("click", () => mvSec(b.dataset.wsDn, 1)));
@@ -141344,14 +141819,20 @@ function quietly(changes, label){
   M.undoS = (M.undoS || []).concat([{label: label || "Moved a box", before, after, gops: gb ? GM.steps(gb, GM.snap(M.own)) : null}]).slice(-60); M.redoS = [];
 }
 const stepOf = (e, which) => { const GM = window.SBCMAPG, ch = e.gops && GM ? GM.change(M.own, e.gops[which]) : null; return (which === "before" ? e.before : e.after).map(x => ch && x.kind === ch.kind && x.id === ch.id ? ch : x); };
-function replay(list, label){
+function replay(list, label, other){
   M.replaying = true; M.ownSave = true;
-  try { applyChanges(list.map(x => ({kind: x.kind, id: x.id, after: clone(x.after)})), label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
+  // only what the step changed goes back: what came in for the course meanwhile (another device, a school sync) stays
+  const back = list.map((x, i) => { const r = other && other[i] ? undoMerge(x.after, other[i].after, getItem(x.kind, x.id), SyncMerge.eq) : {val: x.after}; return r.skip ? null : {kind: x.kind, id: x.id, after: clone(r.val)}; }).filter(Boolean);
+  try { applyChanges(back, label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
   M.kc = null; M.sel = M.sel && M.g && M.g.nodes.some(n => n.id === M.sel) ? M.sel : ""; rebuild(true); if (M.sel && !M.g.nodes.some(n => n.id === M.sel)) M.sel = ""; if (M.selE && !M.g.edges.some(e => e.key === M.selE)) M.selE = ""; paint();
 }
-function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label); }
-function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label); }
+function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label, e.gops ? null : e.after); }
+function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label, e.gops ? null : e.before); }
+const MAX_IDEAS = 400, MAX_LINKS = 1200;
 function saveUser(u, label, meta){
+  // a full map says so; it never drops its oldest ideas to make room
+  const was = userOf(M.own);
+  if ((u.add.length > MAX_IDEAS && u.add.length > was.add.length) || (u.links.length > MAX_LINKS && u.links.length > was.links.length)) { toast(`This map is full (${MAX_IDEAS} ideas). Start another map for the rest.`, null, null, {error: true}); return; }
   const ch = mapChange(u, meta); if (ch) quietly([ch], label === undefined ? null : label);
 }
 // the change that saves the open map (u: its overlay, meta: the map's own fields, like its deck)
@@ -141361,7 +141842,7 @@ function mapChange(u, meta){
   // (an idea being added isn't drawn yet, but keeps its place)
   const live = new Set((M.g ? M.g.nodes : []).map(n => n.id).concat(u.add.map(i => "idea:" + i.id))), pos = {}; Object.keys(u.pos).forEach(k => { if (live.has(k)) pos[k] = u.pos[k]; });
   const styles = {}; Object.keys(u.styles || {}).forEach(k => { const st = CMAP.styleOf(u.styles[k]); if (CMAP.styled(st) && (live.has(k) || k === "root")) styles[k] = st; });
-  const ov = {pos, hide: u.hide.slice(-200), add: u.add.slice(-80), links: u.links.slice(-240), cut: u.cut.slice(-200), names: u.names, styles, at: Date.now()};
+  const ov = {pos, hide: u.hide.slice(-1000), add: u.add, links: u.links, cut: u.cut.slice(-1000), names: u.names, styles, at: Date.now()};
   if (M.own.kind === "course") {
     const cur = mapOf(M.own) || {id: M.own.map || uid(), name: `${courseName(x)} Map`, auto: true}, ms = mapsOf(x), rec = Object.assign({}, cur, ov, meta || {}, {created: cur.created || Date.now()});
     const i = ms.findIndex(m => m.id === rec.id), next = i >= 0 ? ms.map((m, k) => k === i ? rec : m) : ms.concat([rec]);
@@ -143549,10 +144030,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   const put = (k, v) => tx("readwrite", st => { st.put(v, k); });
   const del = k => tx("readwrite", st => { st.delete(k); }).catch(() => {});
 
-  let LIST = [], LOADED = false;
-  const save = () => put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
+  let LIST = [], LOADED = false, UNREAD = false;
+  // (after a failed read the list here is empty while the saved one isn't: nothing is saved over it)
+  const save = () => UNREAD ? Promise.resolve(toast("Your presentations couldn't be opened, so nothing is saved for now. Reload Studyboard to try again.", null, null, {error: true})) : put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
   const byId = id => LIST.find(p => p.id === id);
-  get("list").then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
+  tx("readonly", st => st.get("list")).catch(() => { UNREAD = true; return null; }).then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
 
   /* ---------- small helpers ---------- */
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
@@ -152254,19 +152736,15 @@ hook("render", () => { const sc = document.querySelector(".tl-scroll"); if (sc) 
 
 /* Start */
 let bootDone = false, bootErr = "";
+try { window.__sbBoot.loaded = true; } catch (e) {}
 const bootNote = e => { if (!bootDone && !bootErr) { try { bootErr = String((e && (e.stack || e.message)) || e).slice(0, 1500); } catch (x) { bootErr = "unknown error"; } } };
 window.addEventListener("error", ev => bootNote(ev.error || ev.message));
 window.addEventListener("unhandledrejection", ev => bootNote(ev.reason));
 function bootStuck(){
   if (bootDone || document.getElementById("bootFail")) return;
   const info = `Studyboard ${(window.studiosoDesktop && window.studiosoDesktop.version) || ""} ${navigator.userAgent}\n${bootErr || "Starting up didn't finish."}`;
-  const box = document.createElement("div"); box.id = "bootFail"; box.setAttribute("role", "alert");
-  box.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,20,40,.55);font:15px/1.45 system-ui,sans-serif";
-  box.innerHTML = `<div style="max-width:520px;width:100%;background:#fff;color:#1d2433;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><h2 style="margin:0 0 8px;font-size:20px">Studyboard Didn't Finish Starting</h2><p style="margin:0 0 12px">Your data is safe. Try again, and if this keeps happening, copy the details and send them to support@studyboardapp.com.</p><pre style="max-height:160px;overflow:auto;background:#f2f4f8;border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;margin:0 0 14px"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-b="copy" style="padding:9px 16px;border-radius:999px;border:1px solid #c9d1e0;background:#fff;font:inherit;cursor:pointer">Copy Details</button><button type="button" data-b="again" style="padding:9px 16px;border-radius:999px;border:0;background:#1d5fd1;color:#fff;font:inherit;font-weight:600;cursor:pointer">Try Again</button></div></div>`;
-  box.querySelector("pre").textContent = info;
-  box.querySelector('[data-b="copy"]').onclick = ev => { try { navigator.clipboard.writeText(info); ev.target.textContent = "Copied"; } catch (e) {} };
-  box.querySelector('[data-b="again"]').onclick = () => location.reload();
-  document.body.appendChild(box);
+  // (the box itself is in index.html, so it's there even when this file isn't)
+  try { window.__sbBoot.stuck(info); } catch (e) { console.error("start", info); }
 }
 setTimeout(bootStuck, 15000);
 (async () => {
@@ -152277,6 +152755,7 @@ try { applyTheme(); } catch(e) {}
 try { applySkin(); } catch(e) {}
 try { await spillLoad(); } catch(e) { console.warn("device copy", e); }
 loadLocal();
+try { lateApply(); } catch(e) { console.warn("late changes", e); }
 try { noteDraftRecover(); } catch(e) { console.warn("note draft", e); }
 setTimeout(async () => {
   try {
@@ -152339,6 +152818,7 @@ initCloud();
 setTimeout(() => dailyQuote(false), 1600);
 fire("boot");
 bootDone = true;
+try { window.__sbBoot.ready(); } catch (e) {}
 // the launch screen finishes once the first page has painted and the app's fonts are in (never more than a moment)
 try { if (window.SBLaunch) { SBLaunch.to(94); let fin = false; const go = () => { if (!fin) { fin = true; SBLaunch.done(); } }; requestAnimationFrame(() => requestAnimationFrame(() => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); setTimeout(go, 700); })); } } catch (e) {}
 } catch (e) { bootNote(e); console.error("start", e); try { if (window.SBLaunch) SBLaunch.hide(); } catch (e2) {} bootStuck(); }

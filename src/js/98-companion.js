@@ -1510,7 +1510,7 @@
     const choose = (list, cat, rnd) => { const c = (list || []).filter(t => ok(t, cat)); return c.length ? c[Math.floor((rnd || Math.random)() * c.length)] : ""; };
     return {norm, ok, note, choose, last: () => st.all, reset: () => { st = {all: "", cats: {}}; save(); }};
   }
-  const SPEECH = speechGuard(localStorage);
+  const SPEECH = speechGuard((() => { try { return localStorage; } catch (e) { return {getItem: () => null, setItem: () => {}}; } })());
   const pickedCat = {};
   // Walks the pool in a shuffled order (every line once before any repeats)
   function pickFrom(key, list){

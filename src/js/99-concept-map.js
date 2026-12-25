@@ -679,14 +679,20 @@ function quietly(changes, label){
   M.undoS = (M.undoS || []).concat([{label: label || "Moved a box", before, after, gops: gb ? GM.steps(gb, GM.snap(M.own)) : null}]).slice(-60); M.redoS = [];
 }
 const stepOf = (e, which) => { const GM = window.SBCMAPG, ch = e.gops && GM ? GM.change(M.own, e.gops[which]) : null; return (which === "before" ? e.before : e.after).map(x => ch && x.kind === ch.kind && x.id === ch.id ? ch : x); };
-function replay(list, label){
+function replay(list, label, other){
   M.replaying = true; M.ownSave = true;
-  try { applyChanges(list.map(x => ({kind: x.kind, id: x.id, after: clone(x.after)})), label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
+  // only what the step changed goes back: what came in for the course meanwhile (another device, a school sync) stays
+  const back = list.map((x, i) => { const r = other && other[i] ? undoMerge(x.after, other[i].after, getItem(x.kind, x.id), SyncMerge.eq) : {val: x.after}; return r.skip ? null : {kind: x.kind, id: x.id, after: clone(r.val)}; }).filter(Boolean);
+  try { applyChanges(back, label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
   M.kc = null; M.sel = M.sel && M.g && M.g.nodes.some(n => n.id === M.sel) ? M.sel : ""; rebuild(true); if (M.sel && !M.g.nodes.some(n => n.id === M.sel)) M.sel = ""; if (M.selE && !M.g.edges.some(e => e.key === M.selE)) M.selE = ""; paint();
 }
-function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label); }
-function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label); }
+function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label, e.gops ? null : e.after); }
+function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label, e.gops ? null : e.before); }
+const MAX_IDEAS = 400, MAX_LINKS = 1200;
 function saveUser(u, label, meta){
+  // a full map says so; it never drops its oldest ideas to make room
+  const was = userOf(M.own);
+  if ((u.add.length > MAX_IDEAS && u.add.length > was.add.length) || (u.links.length > MAX_LINKS && u.links.length > was.links.length)) { toast(`This map is full (${MAX_IDEAS} ideas). Start another map for the rest.`, null, null, {error: true}); return; }
   const ch = mapChange(u, meta); if (ch) quietly([ch], label === undefined ? null : label);
 }
 // the change that saves the open map (u: its overlay, meta: the map's own fields, like its deck)
@@ -696,7 +702,7 @@ function mapChange(u, meta){
   // (an idea being added isn't drawn yet, but keeps its place)
   const live = new Set((M.g ? M.g.nodes : []).map(n => n.id).concat(u.add.map(i => "idea:" + i.id))), pos = {}; Object.keys(u.pos).forEach(k => { if (live.has(k)) pos[k] = u.pos[k]; });
   const styles = {}; Object.keys(u.styles || {}).forEach(k => { const st = CMAP.styleOf(u.styles[k]); if (CMAP.styled(st) && (live.has(k) || k === "root")) styles[k] = st; });
-  const ov = {pos, hide: u.hide.slice(-200), add: u.add.slice(-80), links: u.links.slice(-240), cut: u.cut.slice(-200), names: u.names, styles, at: Date.now()};
+  const ov = {pos, hide: u.hide.slice(-1000), add: u.add, links: u.links, cut: u.cut.slice(-1000), names: u.names, styles, at: Date.now()};
   if (M.own.kind === "course") {
     const cur = mapOf(M.own) || {id: M.own.map || uid(), name: `${courseName(x)} Map`, auto: true}, ms = mapsOf(x), rec = Object.assign({}, cur, ov, meta || {}, {created: cur.created || Date.now()});
     const i = ms.findIndex(m => m.id === rec.id), next = i >= 0 ? ms.map((m, k) => k === i ? rec : m) : ms.concat([rec]);

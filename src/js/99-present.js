@@ -31,10 +31,11 @@
   const put = (k, v) => tx("readwrite", st => { st.put(v, k); });
   const del = k => tx("readwrite", st => { st.delete(k); }).catch(() => {});
 
-  let LIST = [], LOADED = false;
-  const save = () => put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
+  let LIST = [], LOADED = false, UNREAD = false;
+  // (after a failed read the list here is empty while the saved one isn't: nothing is saved over it)
+  const save = () => UNREAD ? Promise.resolve(toast("Your presentations couldn't be opened, so nothing is saved for now. Reload Studyboard to try again.", null, null, {error: true})) : put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
   const byId = id => LIST.find(p => p.id === id);
-  get("list").then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
+  tx("readonly", st => st.get("list")).catch(() => { UNREAD = true; return null; }).then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
 
   /* ---------- small helpers ---------- */
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };

@@ -2054,7 +2054,7 @@ function outlineHtml(t, w){
     <ol class="ws-secs">${w.out.map((s, i) => { const qs = w.q.filter(q => q.sec === s.id); return `<li class="ws-drop ws-sec${qs.length ? "" : " is-empty"}" data-ws-drop="${esc(s.id)}">
       <div class="ws-sech"><input type="text" class="ws-sect" data-ws-sect="${esc(s.id)}" value="${esc(s.t)}" aria-label="Section name" maxlength="120"><span class="mini">${qs.length}</span>
         <button type="button" class="icon-btn" data-ws-up="${esc(s.id)}" aria-label="Move ${esc(s.t)} up" ${i ? "" : "disabled"}>↑</button><button type="button" class="icon-btn" data-ws-dn="${esc(s.id)}" aria-label="Move ${esc(s.t)} down" ${i < w.out.length - 1 ? "" : "disabled"}>↓</button><button type="button" class="icon-btn" data-ws-secrm="${esc(s.id)}" aria-label="Remove section ${esc(s.t)}">✕</button></div>
-      <textarea class="ws-secn" data-ws-secn="${esc(s.id)}" rows="1" placeholder="Your notes for this section" data-noenter>${esc(s.n || "")}</textarea>
+      <textarea class="ws-secn" data-ws-secn="${esc(s.id)}" rows="1" maxlength="${SECN_MAX}" placeholder="Your notes for this section" data-noenter>${esc(s.n || "")}</textarea>
       ${qs.length ? `<ul class="ws-oqs">${qs.map(qHtml).join("")}</ul>` : `<p class="mini ws-hint">${w.q.length ? "No quotes here yet: drop one in" : "Drop quotes here"}</p>`}</li>`; }).join("")}</ol>
     <div class="ws-row"><button type="button" class="btn small" data-ws-secadd>Add a Section</button></div>`;
 }
@@ -2367,7 +2367,24 @@ function footHtml(t, w){
   if (W.tab === "check" || W.tab === "doc") return back + (w.draft && W.redo ? `<button type="button" class="btn" data-ws-redono>Cancel</button>` : "") + `<button type="button" class="btn primary" data-ws-check ${W.busy ? "disabled" : ""}>${w.draft && !W.redo ? "Check Again" : "Check My Citations"}</button>`;
   return back + `<button type="button" class="btn primary" data-act="close">Done</button>`;
 }
+// A section's notes are saved while they're typed, and at once when the page goes away or this sheet is drawn again
+const SECN_MAX = 20000;
+function secnSave(el){
+  clearTimeout(el.__late); if (!el.__typed) return; el.__typed = false;
+  const tk = state.tasks[el.__tid]; if (!tk) return;
+  const w = wsOf(tk); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, SECN_MAX)}) : s); save(tk, w, null);
+}
+const secnFlush = () => { if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
+addEventListener("pagehide", secnFlush);
+document.addEventListener("visibilitychange", () => { if (document.hidden) secnFlush(); });
 function draw(fresh){
+  secnFlush();
+  const a = document.activeElement, id = a && a.dataset && a.dataset.wsSecn && W.el && W.el.contains(a) ? a.dataset.wsSecn : "", at = id ? [a.selectionStart, a.selectionEnd] : null;
+  draw0(fresh);
+  const b = id && W.el && W.el.querySelector(`[data-ws-secn="${CSS.escape(id)}"]`);
+  if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); } catch (e) {}
+}
+function draw0(fresh){
   if (W.hub) { drawHub(fresh); return; }
   const t = state.tasks[W.tid]; if (!t) { if (shown()) dlg.close(); return; }
   const w = wsOf(t), st = styleOf(t, w);
@@ -3255,8 +3272,8 @@ function wire(t){
   qa("[data-ws-secadd]").forEach(b => b.addEventListener("click", () => { const w = ws(); if (w.out.length >= MAX_SEC) return; w.out.push({id: uid(), t: "New Section", n: ""}); save(cur(), w, "Added a section"); draw(); const last = W.el.querySelectorAll("[data-ws-sect]"); if (last.length) { last[last.length - 1].focus(); last[last.length - 1].select(); } }));
   qa("[data-ws-sect]").forEach(el => el.addEventListener("change", () => { const w = ws(); w.out = w.out.map(s => s.id === el.dataset.wsSect ? Object.assign({}, s, {t: el.value.trim().slice(0, 120) || "Untitled Section"}) : s); save(cur(), w, null); }));
   const grow = el => { el.style.height = "auto"; el.style.height = Math.min(220, el.scrollHeight + 2) + "px"; };
-  qa("[data-ws-secn]").forEach(el => { grow(el); el.addEventListener("input", () => grow(el)); });
-  qa("[data-ws-secn]").forEach(el => el.addEventListener("change", () => { const w = ws(); w.out = w.out.map(s => s.id === el.dataset.wsSecn ? Object.assign({}, s, {n: el.value.slice(0, 4000)}) : s); save(cur(), w, null); }));
+  qa("[data-ws-secn]").forEach(el => { grow(el); el.__tid = t.id; el.addEventListener("input", () => { grow(el); el.__typed = true; clearTimeout(el.__late); el.__late = setTimeout(() => secnSave(el), 700); }); });
+  qa("[data-ws-secn]").forEach(el => el.addEventListener("change", () => { el.__typed = true; secnSave(el); }));
   const mvSec = (id, d) => { const w = ws(), i = w.out.findIndex(s => s.id === id), j = i + d; if (i < 0 || j < 0 || j >= w.out.length) return; const [x] = w.out.splice(i, 1); w.out.splice(j, 0, x); save(cur(), w, null); draw(); };
   qa("[data-ws-up]").forEach(b => b.addEventListener("click", () => mvSec(b.dataset.wsUp, -1)));
   qa("[data-ws-dn]").forEach(b => b.addEventListener("click", () => mvSec(b.dataset.wsDn, 1)));

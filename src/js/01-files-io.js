@@ -300,7 +300,15 @@ async function runFolderBackup(quiet){
           const cd = clsDirOf(f.courseId, f.folderId, f.cls); if (cd) d2 = await d2.getDirectoryHandle(cd, {create: true});
           const base = safeName(r.name || f.name), fname = f.revs.length > 1 ? base.replace(/(\.[^.]+)?$/, ` (Rev ${revLetter(i)})$1`) : base;
           const bytes = await assetBytes(r.assetId);
-          const fh = await d2.getFileHandle(fname, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
+          // another file with this name is already there: this one gets a number, and neither replaces the other
+          let to = fname;
+          for (let k = 2; k < 50; k++) {
+            let had = null; try { had = await (await d2.getFileHandle(to)).getFile(); } catch(e) { break; }
+            if (!had.size) break;
+            if (had.size === bytes.byteLength) { const a = new Uint8Array(await had.arrayBuffer()), b = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes); if (a.every((x, i) => x === b[i])) break; }
+            to = fname.replace(/(\.[^.]+)?$/, ` (${k})$1`);
+          }
+          const fh = await d2.getFileHandle(to, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
           done[r.assetId] = 1; copied++;
         } catch(e) { }
       }
