@@ -23,6 +23,7 @@ A batch folder can hold any of these files (all optional):
   founder-scene.js + founder.json -> a Founder or Early Supporter theme: its drawing in pack-src/founder-scenes/<batch>.js, its line and
                  its UIC colours in scripts/founder-scenes.js, and who it's for in FOUNDER_EXCLUSIVE (the server's own list, in
                  supabase-functions/theme-pack and supabase-founder-themes.sql, is changed by hand when it's released)
+  free.css    -> src/css/103-phone-design.css, colours a free theme sets for itself (a light sidebar's dark message text)
   founder.css -> src/css/20-scenes.css, any motion classes of its own (.fz-*)"""
 import json, os, re, shutil, sys
 
@@ -150,6 +151,8 @@ for b in batches:
         put_word("src/js/01-sfx.js", r'(const THEMES = \([^)]*)("\)\.split)', " " + b)
     t = rd("founder.json")
     if t: put_founder(b, d, json.loads(t))
+    t = rd("free.css")
+    if t: put_block("src/css/103-phone-design.css", "free_%s" % b, t, "#toast.toast{", "/* ", " */")
     t = rd("founder.css")
     if t: put_block("src/css/20-scenes.css", "fz_%s" % b, t, ".fz-still .fza", "/* ", " */")
     print("inserted", b)
