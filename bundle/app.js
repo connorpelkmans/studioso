@@ -21846,6 +21846,13 @@ function formTyped(form){
   return big || n >= 2;
 }
 dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
+/* Runs fn once this sheet (node, its element) has really gone. A dialog's close event comes a moment after it closes, so when one sheet closes
+   and the next opens at once, the first one's event arrives with the second already showing: that one isn't this sheet's, and letting go
+   then would leave a sheet on screen whose buttons do nothing */
+function sheetGone(node, fn){
+  const f = () => { if (dlg.open && node && node.isConnected) return; dlg.removeEventListener("close", f); fn(); };
+  dlg.addEventListener("close", f);
+}
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();
@@ -26064,7 +26071,7 @@ const SBDAYWRAP = (() => {
     scheduleRender();
     toast(label, undo);
   }
-  dlg.addEventListener("close", () => { W = null; });
+  dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".wu-sheet")) return; W = null; });   // (another sheet's close: sheetGone, 01-render)
   // Pick a Day's date box
   dlg.addEventListener("change", e => {
     const inp = e.target && e.target.closest && e.target.closest("[data-wu-day]"); if (!inp || !W) return;
@@ -94555,7 +94562,7 @@ function openWeek(ws, o){
   showSheet(); return true;
 }
 function openDay(d){ SH = {kind: "day", key: d, pv: null, focus: false}; showSheet(); }
-dlg.addEventListener("close", () => { SH = null; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".cr-sheet")) return; SH = null; });   // (another sheet's close: sheetGone, 01-render)
 
 /* Moving work */
 function changeFor(mv){
@@ -97792,7 +97799,7 @@ async function aiWords(ex, out, P, status){
 }
 
 /* the planner sheet */
-let S = null, SEQ = 0;
+let S = null, SEQ = 0, FORM = null;
 const topicOpt = (id, k) => (S.topics.find(t => t.id === id) || {})[k];
 function stateFor(ex, P){
   const today = todayISO(), act = availActive();
@@ -98496,7 +98503,8 @@ function sheet(){
   // a plan you've started editing (or AI still finding topics or wording it) is set aside when you tap away; Cancel or Create clears it
   form.addEventListener("input", () => { if (S && S.step === "plan") S.touched = true; });
   form.addEventListener("click", e => { if (S && S.step === "plan" && e.target.closest && e.target.closest("[data-pp]:not([data-pp=view]):not([data-pp=create])")) S.touched = true; }, true);
-  const arm = () => dlg.addEventListener("close", () => { S = null; }, {once: true});
+  // (only the sheet that's in use lets go of the plan: one another sheet took the place of is still waiting for its close event)
+  const arm = () => { FORM = form; sheetGone(form, () => { if (FORM === form) { FORM = null; S = null; } }); };
   arm();
   let held = null;
   sheetKeep("prep:" + S.exId, {name: "Exam Prep", dirty: () => { held = S; return !!S && ((S.step === "plan" && !!S.touched) || (S.step === "manual" && !!S.m && S.m.rows.length > 0)); }, busy: () => { held = held || S; return !!(S && S.busy); },
@@ -99686,7 +99694,7 @@ function openFor(id){
   openSheet(sheetHtml());
   const mine = S, tok = S.tok;
   mine.el = dlg.querySelector(".nc-sheet");
-  const arm = () => dlg.addEventListener("close", () => { if (S && S.tok === tok) { const r = S.range; S = null; setTimeout(() => refocusNote(r), 0); } }, {once: true});
+  const arm = () => sheetGone(mine.el, () => { if (S && S.tok === tok) { const r = S.range; S = null; setTimeout(() => refocusNote(r), 0); } });
   arm();
   sheetKeep(key, {name: "Make Flashcards", dirty: () => mine.aiCards || mine.cards.some(c => c.touched || c.tog), busy: () => mine.busy,
     drop: () => { mine.dropped = true; try { if (mine.ac) mine.ac.abort(); } catch (e) { } }, resume: () => { S = mine; arm(); paint(); }});
@@ -100970,7 +100978,7 @@ function show(S){
   if (!S.kind) S.kind = BD.detectKind(S.title, S.text);
   openSheet(sheetHtml(S));
   S.root = dlg.querySelector(".bd-sheet");
-  const arm = () => dlg.addEventListener("close", () => { if (CUR === S) CUR = null; }, {once: true});
+  const arm = () => sheetGone(S.root, () => { if (CUR === S) CUR = null; });
   arm();
   // tapping away keeps a plan you've worked on (or one AI is still writing); Cancel or Create clears it
   S.root.addEventListener("input", () => { S.touched = true; }); S.root.addEventListener("change", () => { S.touched = true; });
@@ -102960,7 +102968,7 @@ function openReview(manual){
   drawReview(false);
   try { scheduleRender(); } catch (e) {}
 }
-dlg.addEventListener("close", () => { RV = null; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".wkr-sheet")) return; RV = null; });   // (another sheet's close: sheetGone, 01-render)
 
 /* ================= Gentle study streak ================= */
 /* The answer to "Try It" / "No Thanks" is also kept on this device */
@@ -103136,7 +103144,7 @@ function openStreak(){
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
   drawStreak();
 }
-dlg.addEventListener("close", () => { SG = false; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".fgs-sheet")) return; SG = false; });
 function turnOn(){
   lsw(FGS_CHOICE, "on");
   setStg("gentle", {on: true, intro: true, since: todayISO()});
@@ -134815,9 +134823,7 @@ function open(exId, topicId, name, sess){
   form.addEventListener("input", e => { if (e.target.classList && e.target.classList.contains("tb-a") && TB) { TB.ans[Number(e.target.dataset.i)] = e.target.value; compose(TB); }
     if ((e.target.id === "tbText" || (e.target.classList && e.target.classList.contains("tb-a"))) && TB) { if (e.target.id === "tbText") TB.text = e.target.value; if (TB.msg && !TB.busy) { TB.msg = ""; const s = form.querySelector("#tbStatus"); if (s) s.textContent = ""; } clearTimeout(TB.dt); TB.dt = setTimeout(() => { if (TB === mine) keepDraft(); }, 600); } });
   const mine = TB; mine.el = form;
-  // (the close event of the sheet before this one can come after this one opened: that one isn't ours)
-  const gone = () => { if (dlg.open && form.isConnected) return; dlg.removeEventListener("close", gone); if (TB === mine) { micStop(); keepDraft(); TB = null; } };
-  const arm = () => dlg.addEventListener("close", gone);
+  const arm = () => sheetGone(form, () => { if (TB === mine) { micStop(); keepDraft(); TB = null; } });
   arm();
   // typed text is kept as a draft anyway; a check still running is set aside with the sheet
   sheetKeep(kk, {name: "Teach It Back", dirty: () => false, busy: () => mine.busy, drop: () => { mine.dropped = true; if (mine.ac) { try { mine.ac.abort(); } catch (e) {} } },
@@ -135324,9 +135330,7 @@ function open(examId, topicId, opts){
   const form = dlg.querySelector(".qc-sheet"); me.el = form;
   form.addEventListener("click", onClick);
   form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "qcIn") { e.preventDefault(); onClick({target: {closest: () => ({dataset: {qc: "check"}})}}); } });
-  // (the close event of the sheet before this one can come after this one opened: that one isn't ours)
-  const gone = () => { if (dlg.open && form.isConnected) return; dlg.removeEventListener("close", gone); if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } };
-  dlg.addEventListener("close", gone);
+  sheetGone(form, () => { if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } });
   begin(me);
 }
 const badge = exId => locked(exId || "") && left() > 0 && typeof PLAN !== "undefined" && PLAN.freeLabel ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: left()}))}</span>` : locked(exId || "") || (typeof tagPro === "function" && tagPro()) ? " " + PRO_BADGE : "";

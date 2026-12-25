@@ -14,7 +14,7 @@ const pool = page => page.evaluate(() => SBPREP.pool("ex1"));
 const fc = page => page.evaluate(() => SBPREP.forecast(window.__sbProStudy.state().tasks.ex1));
 const undo = async page => { await page.click("#toastUndo"); await page.waitForTimeout(250); };
 const reload = async page => { await page.reload(); await page.waitForSelector("#view", {state: "attached"}); await page.waitForFunction(() => window.__sbProStudy && window.SBPREP && window.SBMOCK && window.SBPRO && document.readyState === "complete"); await page.waitForTimeout(1500); };
-const edit = async (page, fn, arg) => { await page.evaluate(([f, a]) => { const s = JSON.parse(localStorage.getItem("coursework:v2")); (0, eval)("(" + f + ")")(s, a); localStorage.setItem("coursework:v2", JSON.stringify(s)); }, [fn.toString(), arg]); await reload(page); };
+const edit = async (page, fn, arg) => { await page.evaluate(([f, a]) => { const s = JSON.parse(localStorage.getItem("coursework:v2")); (0, eval)("(" + f + ")")(s, a); localStorage.setItem("coursework:v2", JSON.stringify(s)); Storage.prototype.setItem = () => {}; }, [fn.toString(), arg]); await reload(page); };   // (and the page being left can't save its own copy over it)
 
 const single = (stem, i) => ({type: "single", stem, options: [`Right ${i}`, `Slip ${i}`, `Sign error ${i}`, `Unit error ${i}`], correct: [0], answer: "", rationale: "Because. [1]", optionNotes: ["", "", "", ""], topic: "", source: "[1]", hint: ""});
 const WAVES = ["What sets the pitch of a sound?", "What does a wave carry from place to place?", "Which wave needs a material to travel in?", "How are period and frequency linked?", "What happens to wavelength when frequency doubles?", "Which wave travels fastest in air?", "What is amplitude a measure of?"];

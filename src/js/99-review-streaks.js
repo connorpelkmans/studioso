@@ -456,7 +456,7 @@ function openReview(manual){
   drawReview(false);
   try { scheduleRender(); } catch (e) {}
 }
-dlg.addEventListener("close", () => { RV = null; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".wkr-sheet")) return; RV = null; });   // (another sheet's close: sheetGone, 01-render)
 
 /* ================= Gentle study streak ================= */
 /* The answer to "Try It" / "No Thanks" is also kept on this device */
@@ -632,7 +632,7 @@ function openStreak(){
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
   drawStreak();
 }
-dlg.addEventListener("close", () => { SG = false; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".fgs-sheet")) return; SG = false; });
 function turnOn(){
   lsw(FGS_CHOICE, "on");
   setStg("gentle", {on: true, intro: true, since: todayISO()});

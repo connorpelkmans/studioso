@@ -100,13 +100,17 @@ The Outline also shows what the paper is graded on, in one line.
 
 An audio file in Files now has Make Class Notes, Lecture Capture has Upload a Recording, and past classes with nothing captured say No notes.
 
+### Sheets that stopped working
+
+If one sheet closed and another opened in the same moment, the new one could be on screen with buttons that did nothing. A free student could unlock their one free exam and still see the lock. This is fixed in Prep Plan, Break It Down, Make Cards, Teach It Back, Quick Check, Weekly Review, Study Streak, Crunch and Wrap Up Today.
+
 ### Holiday presents
 
 A present now waits while you're in the middle of cards, a quiz, a focus session or a class recording, so it no longer opens over your work.
 
 ## How it was checked
 
-- Each change was tried in the running app at computer and phone size, and has a browser test: `coach`, `autopilot`, `pro-tools`, `print`, `companion-present`, `exam-coach`, `assignment-coach` and `class-capture` (all `tests/*.e2e.js`).
+- Each change was tried in the running app at computer and phone size, and has a browser test: `coach`, `autopilot`, `pro-tools`, `print`, `companion-present`, `exam-coach`, `assignment-coach`, `class-capture` and `sheet-close-order` (all `tests/*.e2e.js`).
 - Some older tests were updated because the behaviour changed on purpose, such as the word count that no longer includes the reference list, and the forecast that no longer rises when sessions are moved.
 
 ## Not checked
@@ -121,3 +125,4 @@ A present now waits while you're in the middle of cards, a quiz, a focus session
 
 - Moving a missed study session by hand doesn't mark it as missed in the exam forecast. Autopilot, Catch Up, Re-Plan and Coach do.
 - On a phone, a reminder message can cover the top of an open sheet for a few seconds.
+- On a tablet-sized screen, the Companion can rest on top of a class or task in today's timeline at some times of day. It did before this work too.

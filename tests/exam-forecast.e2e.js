@@ -17,6 +17,8 @@ const seedWith = done => {
   return s;
 };
 
+const planAsItCloses = page => page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.createElement("button"); b.dataset.act = "exam-plan"; b.dataset.id = "ex1"; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); });
+
 (async () => {
   const browser = await chromium.launch({executablePath});
   try {
@@ -112,14 +114,14 @@ const seedWith = done => {
       await page.click('#ppBody .sb-locked [data-act="sb-unlock"]'); await page.waitForSelector("#askDlg[open]");
       await page.click("#askAlt"); await page.waitForTimeout(400);
       ok(await page.locator("dialog[open] .plan-sheet").count() === 1 && /Exam Day Forecast is part of Studyboard Pro/.test(await dlgText(page)), "free: See Pro opens the Pro sheet with the reason");
-      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-      await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
+      // opened in the same moment the Pro sheet closes: that sheet's close event comes after, and the plan must keep working
+      await planAsItCloses(page); await page.waitForSelector("#ppBody .pp-fc"); await page.waitForTimeout(200);
       await page.click('#ppBody .sb-locked [data-act="sb-unlock"]'); await page.waitForSelector("#askDlg[open]"); await page.click("#askYes"); await page.waitForTimeout(600);
       ok(/This exam is unlocked: Pro tools free until /.test(await page.evaluate(() => (document.querySelector("#toast.show") || {}).textContent || "")), "free: a toast says the exam is unlocked");
       ok(await page.locator("#ppBody .pp-fc-lock").count() === 0 && await page.locator("#ppBody .sb-locked").count() === 0 && new RegExp("~" + day + "%").test(await dlgText(page)) && /Free on This Exam/.test(await dlgText(page)), "free: unlocking shows this exam's whole forecast, marked as the free one");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 0), "free: none left this term");
-      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
-      await F.act(page, "exam-plan", "ex1"); await page.waitForSelector("#ppBody .pp-fc");
+      // opened in the same moment the Pro sheet closes: that sheet's close event comes after, and the plan must keep working
+      await planAsItCloses(page); await page.waitForSelector("#ppBody .pp-fc"); await page.waitForTimeout(200);
       ok(await page.locator("#ppBody .pp-fc-lock").count() === 0, "free: it stays open for this exam");
       ok(page.errs.length === 0, "no page errors (free): " + page.errs.join(" | "));
       await ctx.close();

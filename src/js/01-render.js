@@ -475,6 +475,13 @@ function formTyped(form){
   return big || n >= 2;
 }
 dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
+/* Runs fn once this sheet (node, its element) has really gone. A dialog's close event comes a moment after it closes, so when one sheet closes
+   and the next opens at once, the first one's event arrives with the second already showing: that one isn't this sheet's, and letting go
+   then would leave a sheet on screen whose buttons do nothing */
+function sheetGone(node, fn){
+  const f = () => { if (dlg.open && node && node.isConnected) return; dlg.removeEventListener("close", f); fn(); };
+  dlg.addEventListener("close", f);
+}
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();

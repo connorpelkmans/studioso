@@ -336,7 +336,7 @@ const SBDAYWRAP = (() => {
     scheduleRender();
     toast(label, undo);
   }
-  dlg.addEventListener("close", () => { W = null; });
+  dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".wu-sheet")) return; W = null; });   // (another sheet's close: sheetGone, 01-render)
   // Pick a Day's date box
   dlg.addEventListener("change", e => {
     const inp = e.target && e.target.closest && e.target.closest("[data-wu-day]"); if (!inp || !W) return;

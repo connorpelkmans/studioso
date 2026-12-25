@@ -998,7 +998,7 @@ async function aiWords(ex, out, P, status){
 }
 
 /* the planner sheet */
-let S = null, SEQ = 0;
+let S = null, SEQ = 0, FORM = null;
 const topicOpt = (id, k) => (S.topics.find(t => t.id === id) || {})[k];
 function stateFor(ex, P){
   const today = todayISO(), act = availActive();
@@ -1702,7 +1702,8 @@ function sheet(){
   // a plan you've started editing (or AI still finding topics or wording it) is set aside when you tap away; Cancel or Create clears it
   form.addEventListener("input", () => { if (S && S.step === "plan") S.touched = true; });
   form.addEventListener("click", e => { if (S && S.step === "plan" && e.target.closest && e.target.closest("[data-pp]:not([data-pp=view]):not([data-pp=create])")) S.touched = true; }, true);
-  const arm = () => dlg.addEventListener("close", () => { S = null; }, {once: true});
+  // (only the sheet that's in use lets go of the plan: one another sheet took the place of is still waiting for its close event)
+  const arm = () => { FORM = form; sheetGone(form, () => { if (FORM === form) { FORM = null; S = null; } }); };
   arm();
   let held = null;
   sheetKeep("prep:" + S.exId, {name: "Exam Prep", dirty: () => { held = S; return !!S && ((S.step === "plan" && !!S.touched) || (S.step === "manual" && !!S.m && S.m.rows.length > 0)); }, busy: () => { held = held || S; return !!(S && S.busy); },
