@@ -6,9 +6,8 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
 | Style Shop category | Theme | id |
 |---|---|---|
 | Free | Marigold, Olive | `marigold`, `olive` |
-| Scenes | Lighthouse Watch, Honey Hive | `lighthouse`, `beehive` |
+| Scenes | Dino Valley, Honey Hive | `dinovalley`, `beehive` |
 | Fields | Flight Deck (aviation), Backstage (theatre) | `aviation`, `theatre` |
-| Seasons | April Showers, First Frost | `showers`, `firstfrost` |
 | World | Peru, Australia | `peru`, `australia` |
 | Hobbies | Model Railway, Skate Park | `railway`, `skatepark` |
 

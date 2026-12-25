@@ -1,9 +1,8 @@
 # Themes in this folder that aren't in the app yet: tools/insert-theme-batches.py leaves these out unless they're named.
 # How to add them when their update comes: theme-batches/LATER.md
 marigold olive            # Free
-lighthouse beehive        # Scenes
+dinovalley beehive        # Scenes
 aviation theatre          # Fields
-showers firstfrost        # Seasons
 peru australia            # World
 railway skatepark         # Hobbies
 snowriver pointgrey       # taken out of the app earlier
