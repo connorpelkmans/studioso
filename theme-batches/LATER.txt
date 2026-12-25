@@ -3,6 +3,6 @@
 marigold olive onyx             # Free
 dinovalley beehive blanketfort  # Scenes
 aviation theatre vetmed         # Fields
-peru australia india            # World
+peru australia uk               # World
 railway skatepark soccer        # Hobbies
 snowriver pointgrey             # taken out of the app earlier

@@ -8,7 +8,7 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
 | Free | Marigold, Olive, Onyx | `marigold`, `olive`, `onyx` |
 | Scenes | Dino Valley, Honey Hive, Blanket Fort | `dinovalley`, `beehive`, `blanketfort` |
 | Fields | Flight Deck (aviation), Backstage (theatre), Vet Clinic | `aviation`, `theatre`, `vetmed` |
-| World | Peru, Australia, India | `peru`, `australia`, `india` |
+| World | Peru, Australia, United Kingdom | `peru`, `australia`, `uk` |
 | Hobbies | Model Railway, Skate Park, Match Day (soccer) | `railway`, `skatepark`, `soccer` |
 
 (`snowriver` and `pointgrey` are older themes that were taken out of the app.)
