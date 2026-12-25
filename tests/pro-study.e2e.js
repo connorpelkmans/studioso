@@ -495,7 +495,7 @@ function SEED(){
     ok(d1 && d1.state === "review", "and the recording is kept as a draft");
     const p2 = await open(page.context());
     await p2.evaluate(() => { window.confirm = () => true; ui.tab = "courses"; ui.courseId = "c1"; ui.courseTab = "lectures"; ui.courseTabFor = "c1"; render(); }); await p2.waitForSelector(".lec-draft", {timeout: 5000}).catch(() => {});
-    ok(await p2.locator(".lec-draft").count() === 1 && /Draft, not saved yet/.test(await p2.textContent(".lec-draft")), "the draft shows in the course's Classes");
+    ok(await p2.locator(".lec-draft").count() === 1 && /Unsaved recording/.test(await p2.textContent(".lec-draft")), "the draft shows in the course's Classes");
     await p2.click('.lec-draft [data-act="lec-draft-open"]'); await p2.waitForSelector("#lecText", {timeout: 8000});
     ok(await p2.evaluate(() => !!document.querySelector(".lec-audio") && window.__sbProStudy.rec().view === "review"), "Finish opens it in the recorder, ready to listen, transcribe and save");
     await p2.evaluate(() => dlg.close()); await p2.waitForTimeout(200);
@@ -506,7 +506,7 @@ function SEED(){
     await page.evaluate(() => { ui.tab = "courses"; ui.courseId = "c1"; ui.courseTab = "lectures"; ui.courseTabFor = "c1"; render(); }); await page.waitForTimeout(300);
     ok(/Add a Class/.test(await page.textContent(".fab")), "the Classes tab's add button is Add a Class");
     await page.click(".fab"); await page.waitForTimeout(200);
-    ok(await page.locator('#dlg [data-act="lec-add-rec"]').count() === 1 && await page.locator('#dlg [data-act="lec-add-up"]').count() === 1, "it offers Record This Class and Upload a Recording");
+    ok(await page.locator('#dlg [data-act="lec-add-rec"]').count() === 1 && await page.locator('#dlg [data-act="lec-add-up"]').count() === 1, "it offers Lecture Capture and Upload a Recording");
     const wav = (secs, rate) => { const n = secs * rate, b = Buffer.alloc(44 + n * 2); b.write("RIFF", 0); b.writeUInt32LE(36 + n * 2, 4); b.write("WAVE", 8); b.write("fmt ", 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(rate, 24); b.writeUInt32LE(rate * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(n * 2, 40); for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(i / 8) * 8000), 44 + i * 2); return b; };
     const [chooser] = await Promise.all([page.waitForEvent("filechooser"), page.click('#dlg [data-act="lec-add-up"]')]);
     await chooser.setFiles({name: "Week 3 Membranes.wav", mimeType: "audio/wav", buffer: wav(3, 8000)});
