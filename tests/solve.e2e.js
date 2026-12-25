@@ -90,14 +90,14 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before - 1 && /counted as your free solved problem/.test(await txt(page, "#toast")), "the third in a row counts as the free problem, and says so");
       ok((await txt(page, "#slvStatus")).length < 200, "and the AI's own reason is cut short, so it can't carry an answer");
       await page.evaluate(() => { const fr = window.__sbProStudy.state().settings.freeRuns; fr.solve.n = 0; fr.solve.ids = []; });
-      // after Show All Steps was chosen once, the next solution opens whole
-      ctx.aiReply = BIO; await page.fill("#slvText", "Explain why enzymes stop working at high temperatures."); await page.click("#slvGo"); await page.waitForSelector(".slv-ans");
-      ok(await page.locator(".slv-step").count() === 3, "having chosen Show All Steps once, the next one opens with every step");
+      // Show All Steps is for the question on the screen: the next one starts at its first step again
+      ctx.aiReply = BIO; await page.fill("#slvText", "Explain why enzymes stop working at high temperatures."); await page.click("#slvGo"); await page.waitForSelector(".slv-out .slv-steps");
+      ok(await page.locator(".slv-step").count() === 1 && await page.locator(".slv-ans").count() === 0, "having chosen Show All Steps once, the next one still opens at its first step");
       // the free ones run out: the shared locked look, saying when the next comes (E1: in place of the Pro sheet)
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === before - 1, "a worked answer uses one");
       await F.act(page, "solve-open"); await page.waitForSelector("#slvText");
-      await page.fill("#slvText", "Explain why enzymes stop working when it gets cold."); await page.click("#slvGo"); await page.waitForSelector(".slv-ans");
+      await page.fill("#slvText", "Explain why enzymes stop working when it gets cold."); await page.click("#slvGo"); await page.waitForSelector(".slv-out .slv-steps");
       await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); });
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("solve")) === 0, "both used");
       await F.act(page, "solve-open"); await page.waitForSelector('dialog[open] .sb-locked[data-locked="solve"]');
