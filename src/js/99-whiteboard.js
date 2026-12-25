@@ -368,6 +368,8 @@ var SBWB = null;
   const opBegin = () => { OP = OP || new Map(); };
   function set(t, id, v){
     const k = t + id;
+    // (a full board keeps what it has: another item would be the one not saved)
+    if (t === "i" && v && !getI(id) && items().length >= LIM.items) { if (Date.now() - fullShown > 4000) { fullShown = Date.now(); toast(`This board is full (${LIM.items} texts and pictures). Delete some, or start a new board.`, null, null, {error: true}); } return; }
     if (OP && !OP.has(k)) OP.set(k, {t, id, before: (t === "s" ? getS(id) : getI(id)) || null});
     (t === "s" ? B.pS : B.pI).set(id, v);
     if (OP) OP.get(k).after = v;
@@ -693,6 +695,7 @@ var SBWB = null;
     ta.value = it.s || ""; Object.assign(ta.style, {left: it.x + "px", top: it.y + "px", fontSize: it.f + "px", color: penHex(it.c), fontFamily: famOf(it.ff)});
     front.appendChild(ta); ED = {it, ta, isNew, sy: scrollY}; itemsDraw(); fitTa(); trayDraw();
     keepTaVisible(true);   // rise now, together with the keyboard, so iOS has nothing to scroll into view
+    ta.maxLength = 2000;
     ta.addEventListener("input", () => { fitTa(); keepTaVisible(); });
     [120, 450, 800].forEach(ms => setTimeout(() => { if (ED && ED.ta === ta) keepTaVisible(); }, ms));
     ta.addEventListener("pointerdown", e => e.stopPropagation());

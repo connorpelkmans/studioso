@@ -692,7 +692,7 @@ function noteHtml(n){
   const editing = noteEditing === n.id;
   const dim = !noteMatches(n);
   const body = editing
-    ? `<textarea class="note-text" id="noteText" maxlength="8000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
+    ? `<textarea class="note-text" id="noteText" maxlength="50000" aria-label="Note text" placeholder="Write a note…">${esc(n.text)}</textarea>${window.SBPRO && SBPRO.noteExtra ? SBPRO.noteExtra(n) : ""}
        <div class="note-tools">
          <div class="note-colors" role="group" aria-label="Note color">${NOTE_COLORS_SHOWN.map(([k, hex]) => `<button type="button" class="nc ${k === n.color ? "on" : ""}" style="background:${noteColor(k)}" data-act="note-color" data-id="${esc(n.id)}" data-color="${k}" aria-label="${esc(k[0].toUpperCase() + k.slice(1))}" title="${esc(k[0].toUpperCase() + k.slice(1))}" aria-pressed="${k === n.color}"></button>`).join("")}${(() => {
            const own = /^#[0-9a-f]{6}$/i.test(n.color || ""), cv = own ? n.color : "#FFD6A5";
@@ -948,8 +948,54 @@ function noteBoardSheet(id){
 // Text still being typed in an open note goes into the note first
 function takeTypedNoteText(id){
   const n = state.notes[id]; if (!n || noteEditing !== id) return;
-  const t = $("#noteText"); noteEditing = null; noteDraftClear();
-  if (t && t.value !== n.text) { try { nhRecord(id, n.text, "Before this edit"); } catch(e) {} n.text = t.value; n.updated = Date.now(); }
+  const typed = noteTyped(n); noteEditing = null; noteDraftClear();
+  if (typed.text !== n.text) { try { nhRecord(id, n.text, "Before this edit"); } catch(e) {} n.text = typed.text; if (typed.conflict) n.conflict = typed.conflict; n.updated = Date.now(); }
+}
+/* An open note's box and the note itself can move apart: the note changes on another device (or tab) while it's open here.
+   The box remembers the text it was filled from (its base), so what was typed here is merged with what came in, never saved over it */
+const noteNl = s => String(s == null ? "" : s).replace(/\r\n?/g, "\n");
+const noteBoxFor = t => { const el = t && t.closest("[data-note]"); return el ? el.dataset.note : ""; };
+const noteBoxOf = () => { const t = $("#noteText"); return t && noteEditing && noteBoxFor(t) === noteEditing ? t : null; };
+const noteBoxBase = t => t.__base == null ? noteNl(t.defaultValue) : t.__base;
+function noteBoxSet(t, text){
+  const was = t.value, at = [t.selectionStart, t.selectionEnd];
+  t.__base = text;
+  if (was === text) return;
+  let i = 0, j = 0; const m = Math.min(was.length, text.length);
+  while (i < m && was[i] === text[i]) i++;
+  while (j < m - i && was[was.length - 1 - j] === text[text.length - 1 - j]) j++;
+  const move = p => p <= i ? p : p >= was.length - j ? p + text.length - was.length : Math.min(p, text.length - j);
+  t.value = text;
+  try { t.setSelectionRange(move(at[0]), move(at[1])); } catch(e) {}
+  if (nhS.ta === t) nhS.last = text;
+}
+// Brings the box up to date after the note changed underneath it. Where both changed the same line, the box is left as it is
+// and saving keeps both (noteTyped)
+function noteBoxSync(){
+  const t = noteBoxOf(), n = t && state.notes[noteEditing]; if (!n) return;
+  const base = noteBoxBase(t), text = noteNl(n.text);
+  if (text === base) return;
+  if (text === t.value) { t.__base = text; return; }
+  const r = SyncMerge.mergeText(base, t.value, text);
+  if (r.conflicts) return;
+  noteBoxSet(t, r.text); t.__base = text;
+}
+// The note with what's typed in its open box, ready to save (the note as it is when it isn't open)
+function noteTyped(n){
+  const out = clone(n), t = n.id === noteEditing ? noteBoxOf() : null; if (!t) return out;
+  noteBoxSync();
+  const text = noteNl(n.text), base = noteBoxBase(t);
+  if (base === text) { if (t.value !== text) out.text = t.value; return out; }
+  const m = SyncMerge.mergeItem("note", Object.assign(clone(n), {text: base}), Object.assign(clone(n), {text: t.value}), n, {mineAt: Date.now()}).merged;
+  noteBoxSet(t, noteNl(m.text));
+  return normNote(Object.assign(m, {id: n.id}));
+}
+// The note was deleted on another device while it's being typed in here: the typing is an edit, so the note stays
+function noteBoxKeep(was){
+  const t = noteBoxOf(); if (!t || !was || state.notes[was.id] || t.value === noteBoxBase(t)) return;
+  t.__base = t.value;
+  applyChanges([{kind: "note", id: was.id, after: Object.assign(clone(was), {text: t.value, updated: Date.now()})}], null);
+  toast("This note was deleted on your other device, but you're editing it here, so it was kept.");
 }
 function noteToBoard(id, board){
   const n = state.notes[id]; if (!n || noteBoardOf(n) === board) { render(); return; }
@@ -1048,8 +1094,7 @@ if (window.__SB_TEST) window.__sbAnyColor = {course: c => courseForm(c), note: i
 document.addEventListener("change", e => {
   const pk = e.target; if (!pk || !pk.classList || !pk.classList.contains("nc-pick")) return;
   const n = state.notes[pk.dataset.id]; if (!n || !/^#[0-9a-f]{6}$/i.test(pk.value)) return;
-  const t = $("#noteText");
-  applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {color: pk.value.toLowerCase(), text: t ? t.value : n.text})}], "");
+  applyChanges([{kind: "note", id: n.id, after: Object.assign(noteTyped(n), {color: pk.value.toLowerCase()})}], "");
 });
 const noteLastColor = () => { let c = ""; try { c = localStorage.getItem(NOTE_COLOR_KEY) || ""; } catch (e) {} return NOTE_COLORS_SHOWN.some(([k]) => k === c) ? c : "yellow"; };
 function newNoteAt(x, y, cid){
@@ -1074,11 +1119,10 @@ function noteHold(){ const el = $(".note.editing"); if (el && !el.contains(docum
 // The second step: the cursor goes to the end of the text (inside the tap, so a phone raises its keyboard)
 function noteType(){ const t = $("#noteText"); if (!t) return; try { t.focus({preventScroll: true}); t.setSelectionRange(t.value.length, t.value.length); } catch (e) {} }
 function saveNoteText(){
-  const t = $("#noteText"); const id = noteEditing;
+  const id = noteEditing, n = id && state.notes[id], typed = n && noteBoxOf() ? noteTyped(n) : null;
   noteEditing = null; noteDraftClear();
-  if (!t || !id || !state.notes[id]) { render(); return; }
-  const n = state.notes[id];
-  if (t.value !== n.text) { nhRecord(id, n.text, "Before this edit"); applyChanges([{kind:"note", id, after: Object.assign(clone(n), {text: t.value, updated: Date.now()})}], ""); }
+  if (!typed) { render(); return; }
+  if (typed.text !== n.text) { nhRecord(id, n.text, "Before this edit"); applyChanges([{kind:"note", id, after: Object.assign(typed, {updated: Date.now()})}], ""); }
   else render();
 }
 // Keyboard focus goes back to the note that was open, and stays on a note when the board redraws
@@ -1094,7 +1138,7 @@ function noteRefocus(id){
 }
 /* Note versions */
 /*NOTEHIST-START*/
-const NH_CAP = {per: 20, perChars: 60000, total: 300000, big: 40, text: 8000};
+const NH_CAP = {per: 20, perChars: 60000, total: 300000, big: 40, text: 50000};
 // How many characters were replaced or removed going from a to b
 function nhRemoved(a, b){
   const m = Math.min(a.length, b.length); let i = 0;
@@ -1106,7 +1150,7 @@ function nhRemoved(a, b){
 // Adds a snapshot to one note's list (oldest first)
 function nhAdd(list, text, at, label, cap){
   cap = cap || NH_CAP; list = Array.isArray(list) ? list : [];
-  text = String(text == null ? "" : text).slice(0, cap.text || 8000);
+  text = String(text == null ? "" : text).slice(0, cap.text || 50000);
   if (!text.trim()) return list;
   const last = list[list.length - 1];
   if (last && last.text === text) return list;
@@ -1171,15 +1215,15 @@ const NOTE_DRAFT = "studyboard:noteDraft";
 let noteDraftT = 0;
 function noteDraftSoon(id, text){
   clearTimeout(noteDraftT);
-  noteDraftT = setTimeout(() => { try { const n = state.notes[id]; if (n && noteEditing === id) localStorage.setItem(NOTE_DRAFT, JSON.stringify({id, text, base: n.text, at: Date.now()})); } catch(e) {} }, 1000);
+  noteDraftT = setTimeout(() => { try { const n = state.notes[id], t = noteBoxOf(); if (n && t && noteEditing === id) localStorage.setItem(NOTE_DRAFT, JSON.stringify({id, text: t.value, base: noteBoxBase(t), at: Date.now()})); } catch(e) {} }, 1000);
 }
 function noteDraftClear(){ clearTimeout(noteDraftT); try { localStorage.removeItem(NOTE_DRAFT); } catch(e) {} }
 // The page is going away (or to the background, where a phone may end it)
 function noteDraftCommit(){
-  const id = noteEditing, t = $("#noteText"), n = id && state.notes[id];
-  if (!t || !n || t.value === n.text) return;
+  const id = noteEditing, n = id && state.notes[id], typed = n && noteBoxOf() ? noteTyped(n) : null;
+  if (!typed || typed.text === n.text) return;
   try { nhRecord(id, n.text, "Before this edit"); } catch(e) {}
-  applyChanges([{kind: "note", id, after: Object.assign(clone(n), {text: t.value, updated: Date.now()})}], "");
+  applyChanges([{kind: "note", id, after: Object.assign(typed, {updated: Date.now()})}], "");
   noteDraftClear();
 }
 window.addEventListener("pagehide", () => { try { noteDraftCommit(); } catch(e) {} });
@@ -1189,9 +1233,11 @@ function noteDraftRecover(){
   noteDraftClear();
   const n = d && typeof d.text === "string" && state.notes[d.id];
   if (!n || n.text === d.text) return;
-  if (n.text === d.base) {
+  const m = noteNl(n.text) === noteNl(d.base) ? {text: d.text} : typeof d.base === "string" ? SyncMerge.mergeText(noteNl(d.base), d.text, noteNl(n.text)) : {conflicts: 1};
+  if (!m.conflicts) {
+    if (m.text === n.text) return;
     try { nhRecord(d.id, n.text, "Before a recovered draft"); } catch(e) {}
-    applyChanges([{kind: "note", id: d.id, after: Object.assign(clone(n), {text: d.text, updated: Date.now()})}], "Recovered text you were typing in a note");
+    applyChanges([{kind: "note", id: d.id, after: Object.assign(clone(n), {text: m.text, updated: Date.now()})}], "Recovered text you were typing in a note");
   } else { try { nhRecord(d.id, d.text, "Unsaved draft (recovered)"); } catch(e) {} }
 }
 // Puts text into the note box the way typing would, so the browser's own undo

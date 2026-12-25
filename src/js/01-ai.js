@@ -2576,14 +2576,36 @@ function aiReviewSheet(r, ctx){
   });
 }
 
+// An answer being typed stays in its box when the page is drawn again (a change synced from another device)
+const typedAnswer = f => f && f.typed && f.typed.i === f.i ? f.typed.v : "";
+document.addEventListener("input", e => { const t = e.target; if (t && (t.id === "aiWritten" || t.id === "qWritten") && ui.fc) ui.fc.typed = {i: ui.fc.i, v: t.value}; });
+/* A quiz under way is kept on this device after each answer, so a reload (or a phone closing the app) at question 25 of 30
+   doesn't mean starting over: opening the same quiz again goes on from there */
+const QUIZ_RUN = "studyboard:quiz:run";
+function quizRunSave(){
+  const f = ui.fc; if (!f || f.mode !== "aiquiz" || f.part || f.done) return;
+  try { localStorage.setItem(QUIZ_RUN, JSON.stringify({d: f.deckId, q: f.quizId, ids: f.qs.map(x => x.id), ans: f.ans, aiFb: f.aiFb || null, at: Date.now()})); } catch (e) {}
+}
+const quizRunDrop = () => { try { localStorage.removeItem(QUIZ_RUN); } catch (e) {} };
+function quizRunOf(deckId, qz){
+  try {
+    const r = JSON.parse(localStorage.getItem(QUIZ_RUN) || "null");
+    if (!r || r.d !== deckId || r.q !== qz.id || !Array.isArray(r.ids) || !Array.isArray(r.ans) || Date.now() - r.at > 7 * 864e5) return null;
+    const by = new Map(qz.questions.map(x => [x.id, x])), done = r.ans.findIndex(x => !x), i = done < 0 ? r.ans.length : done;
+    // (a quiz edited since starts over)
+    return i > 0 && r.ids.length === by.size && r.ids.every(x => by.has(x)) ? {qs: r.ids.map(x => Object.assign({}, by.get(x))), ans: r.ans.slice(0, i), i: Math.min(i, r.ids.length - 1), aiFb: r.aiFb} : null;
+  } catch (e) { return null; }
+}
 /* Taking an AI quiz */
-function startAiQuiz(deckId, quizId, onlyIds){
+function startAiQuiz(deckId, quizId, onlyIds, over){
   const d = state.decks[deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === quizId); if (!qz) return;
   let qs = qz.questions.filter(q => !onlyIds || onlyIds.includes(q.id)).map(q => Object.assign({}, q));
   if (qz.kind !== "case") qs = shuffle(qs);
   ui.explain = null;
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
-  ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null};
+  ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null, part: !!onlyIds};
+  const run = !onlyIds && !over ? quizRunOf(deckId, qz) : null;
+  if (run) { Object.assign(ui.fc, run); setTimeout(() => toast(`Picked up at question ${run.i + 1} of ${run.qs.length}`, null, {label: "Start Over", fn: () => startAiQuiz(deckId, quizId, null, true)}), 300); }
   render(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
 }
@@ -2594,7 +2616,7 @@ function aiAnswer(given, pre){
   else if (q.type === "multiple") { const g = new Set(given); correct = g.size === q.correct.length && q.correct.every(i => g.has(i)); partial = {hit: q.correct.filter(i => g.has(i)).length, of: q.correct.length, extra: given.filter(i => !q.correct.includes(i)).length}; }
   else if (q.type === "order") correct = given.length === q.correct.length && given.every((v, k) => v === q.correct[k]);
   else { const r = pre || gradeWritten(given, q.answer); correct = r.correct; partial = r.close ? {close: true} : r.partly ? {partly: true} : null; if (r.ai) f.aiFb = Object.assign(f.aiFb || {}, {[f.i]: r.ai}); }
-  f.ans[f.i] = {given, correct, partial}; goalBump(1);
+  f.ans[f.i] = {given, correct, partial}; f.typed = null; quizRunSave(); goalBump(1);
   // a right answer can turn up a chest, opened at the quiz's end (98-0study-credits.js)
   if (correct) { try { if (typeof SBSC !== "undefined" && SBSC) SBSC.rollChest("quiz"); } catch (e) {} }
   // a right answer is heard too: two soft kalimba notes (01-sfx.js, when Sound Effects are on)
@@ -2607,7 +2629,7 @@ function aiAnswer(given, pre){
   setTimeout(() => { const n = $("#aiNext"); if (n) n.focus(); }, 30);
 }
 function aiFinish(){
-  const f = ui.fc; f.done = true;
+  const f = ui.fc; f.done = true; if (!f.part) quizRunDrop();
   const d = clone(state.decks[f.deckId]); if (!d) return;
   const right = f.ans.filter(a => a && a.correct).length, total = f.qs.length;
   const qz = (d.aiQuizzes || []).find(x => x.id === f.quizId);
@@ -2669,7 +2691,7 @@ function viewAiQuiz(){
       return `<li class="${cls}"><span class="num">${k + 1}</span><span class="txt">${esc(q.options[ix])}</span>${a ? "" : `<span class="mv"><button type="button" class="icon-btn sm" data-act="ai-up" data-i="${k}" aria-label="Move up" ${k === 0 ? "disabled" : ""}>↑</button><button type="button" class="icon-btn sm" data-act="ai-down" data-i="${k}" aria-label="Move down" ${k === seq.length - 1 ? "disabled" : ""}>↓</button></span>`}</li>`; }).join("")}</ol>
       ${a ? `<p class="mini">Correct order: ${q.correct.map((ix, k) => `${k + 1}. ${esc(q.options[ix])}`).join("  ")}</p>` : `<div class="row-actions"><button class="btn primary" data-act="ai-submit">Submit Order</button></div>`}`;
   } else {
-    body = `<form class="written" id="aiForm"><label class="f">Your answer<input type="text" id="aiWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : ""} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
+    body = `<form class="written" id="aiForm"><label class="f">Your answer<input type="text" id="aiWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : `value="${esc(typedAnswer(f))}"`} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
   }
   const verdict = a ? (a.correct ? (a.partial && a.partial.close ? "Close enough, counted as correct." : "Correct.") : q.type === "multiple" && a.partial ? `Not quite. You found ${a.partial.hit} of ${a.partial.of} correct answers${a.partial.extra ? ` and picked ${a.partial.extra} wrong one${a.partial.extra === 1 ? "" : "s"}` : ""}.` : "Not quite.") : "";
   const aiFb = f.aiFb && f.aiFb[f.i];

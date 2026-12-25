@@ -22,7 +22,7 @@ const SHARD = (() => { const s = opt("--shard"); if (!s) return null; const m = 
 // Per-file settings for browser tests
 const SPECIAL = {
   "tests/mascot-bounds.pw.js": {slow: true, timeout: 25 * MIN},
-  "tests/sync-two-device.e2e.js": {timeout: 8 * MIN},
+  "tests/sync-two-device.e2e.js": {timeout: 14 * MIN},
   "tests/examprep.e2e.js": {timeout: 8 * MIN},
   "tests/calls-quiet.e2e.js": {timeout: 10 * MIN},
   "tests/calls-howl.e2e.js": {timeout: 5 * MIN},

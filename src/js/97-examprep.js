@@ -646,11 +646,12 @@ function readyFor(ex, doneOf, opts){
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
   const topics = readyTopics(ex, P).map(t => {
-    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two)
+    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two).
+    // A Mock Exam saved on the deck covers every topic: it counts by topic below, not with its overall score
     const links = t.links || [];
     if (links.some(l => l.k === "quiz")) return t;
     const add = [];
-    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
+    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && q.kind !== "mock" && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
     return add.length ? Object.assign({}, t, {links: links.concat(add.slice(-2))}) : t;
   }).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
   topics.forEach(t => (t.links || []).forEach(l => {

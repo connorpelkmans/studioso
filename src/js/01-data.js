@@ -318,6 +318,8 @@ function normTask(t){
   if (!STATUS_LABEL[t.status]) t.status = "todo";
   if (!PRIO[t.priority]) t.priority = "med";
   if (!Array.isArray(t.checklist)) t.checklist = [];
+  else if (t.checklist.some(x => x == null)) t.checklist = t.checklist.filter(x => x != null);
+  if (typeof t.time !== "string") t.time = "";
   // a due date that isn't a real day is kept aside (dueBad) and the task shows "No due date — check the date" until it gets a new one
   if (isDate(t.due) && !realDate(t.due)) { t.dueBad = t.due; t.due = ""; }
   if (!isDate(t.due)) t.due = "";
@@ -545,7 +547,7 @@ function normEvent(e){
 const norm = (kind, o) => kind === "task" ? normTask(o) : kind === "file" ? normFile(o) : kind === "note" ? normNote(o) : kind === "deck" ? normDeck(o) : kind === "event" ? normEvent(o) : kind === "trash" ? TB.normEntry(o) : o;
 function fromArrays(o){
   const s = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:Object.assign({capacity:15}, (o && o.settings) || {}), updated:(o && o.updated) || 0};
-  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; s.courses[c.id] = k; } });
+  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; if (k.meetings != null) k.meetings = (Array.isArray(k.meetings) ? k.meetings : []).filter(m => m && typeof m === "object" && typeof m.start === "string").map(m => Object.assign(m, typeof m.end === "string" ? {} : {end: m.start}, typeof m.kind === "string" ? {} : {kind: "Lecture"})); s.courses[c.id] = k; } });
   ((o && Array.isArray(o.tasks)) ? o.tasks : []).forEach(t => { if (t && t.id) s.tasks[t.id] = normTask(clone(t)); });
   ((o && Array.isArray(o.files)) ? o.files : []).forEach(f => { if (f && f.id) s.files[f.id] = normFile(clone(f)); });
   ((o && Array.isArray(o.notes)) ? o.notes : []).forEach(n => { if (n && n.id) s.notes[n.id] = normNote(clone(n)); });
@@ -569,13 +571,53 @@ const LS2_IDB = "coursework:v2:idb", SPILL_KEY = "device:v2", SPILL_AT = 3e6;
 const spillMarked = () => { try { return !!localStorage.getItem(LS2_IDB); } catch(e) { return false; } };
 const spillOk = () => typeof indexedDB !== "undefined" && !inPreview();
 let spilled = spillMarked(), spillRaw = null, spillMoving = false, spillNext = null, spillT = 0, spillQ = null, spillChain = Promise.resolve();
+/* IndexedDB can't finish a write while the page is closing, so what changed since its last finished one is also kept in
+   localStorage, which can (one small record per tab). The next launch adds it back (lateApply) */
+const SPILL_LATE = "coursework:v2:late:", lateKey = SPILL_LATE + Math.random().toString(36).slice(2, 10);
+const late = new Map(); let lateN = 0, lateOld = [];
+const lateMark = (kind, id) => { if (!demoDrawing) late.set(kind + ":" + id, ++lateN); };
+function lateWrite(){
+  if (deviceWiping || demoDrawing || !late.size) return;
+  const put = big => {
+    const items = {};
+    late.forEach((n, key) => { const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]], v = m && m[key.slice(i + 1)] || null; if (key !== "settings:" && !(big && v && JSON.stringify(v).length > big)) items[key] = v; });
+    localStorage.setItem(lateKey, JSON.stringify(Object.assign({at: Date.now(), items}, late.has("settings:") ? {settings: state.settings} : {})));
+  };
+  // (an item too big for it is left out, so the rest still fits)
+  try { put(0); } catch(e) { try { put(1e5); } catch(e2) {} }
+}
+function lateDone(upTo){
+  late.forEach((n, key) => { if (n <= upTo) late.delete(key); });
+  try { lateOld.splice(0).forEach(k => localStorage.removeItem(k)); if (!late.size) localStorage.removeItem(lateKey); } catch(e) {}
+}
+function lateApply(){
+  if (spillBlocked) return;
+  let keys = []; try { keys = Object.keys(localStorage).filter(k => k.startsWith(SPILL_LATE) && k !== lateKey); } catch(e) {}
+  const recs = keys.map(k => { try { return [k, JSON.parse(localStorage.getItem(k))]; } catch(e) { return [k, null]; } }).sort((a, b) => ((a[1] || {}).at || 0) - ((b[1] || {}).at || 0));
+  recs.forEach(([, r]) => {
+    if (!r || typeof r !== "object") return;
+    Object.entries(r.items || {}).forEach(([key, v]) => {
+      const i = key.indexOf(":"), kind = key.slice(0, i), id = key.slice(i + 1), m = state[KIND_MAP[kind]], cur = m && m[id];
+      if (!m || kind === "trash") return;
+      // another tab saved a newer version of it since
+      if (cur && Number(cur.updated) > (v ? Number(v.updated) || 0 : r.at)) return;
+      if (v) m[id] = norm(kind, v); else delete m[id];
+      lateMark(kind, id);
+    });
+    if (r.settings && typeof r.settings === "object" && r.at > (Number(state.updated) || 0)) { state.settings = r.settings; lateMark("settings", ""); }
+  });
+  if (!keys.length) return;
+  lateOld = keys; saveLocal();
+}
 function spillWrite(json){
-  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} });
+  const upTo = lateN;
+  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} lateDone(upTo); });
   spillChain = p.catch(() => {});
   return p;
 }
 function spillMove(json){
   spillNext = json;
+  lateMark("settings", ""); lateWrite();
   if (spillMoving) return;
   spillMoving = true;
   spillWrite(json).then(() => {
@@ -588,6 +630,7 @@ function spillMove(json){
 function spillQueue(json){
   if (spillBlocked) return;
   spillQ = json; clearTimeout(spillT);
+  lateMark("settings", ""); lateWrite();
   spillT = setTimeout(spillFlush, 300);
 }
 // Writes what's waiting now (also when the page is hidden or closed)
@@ -629,7 +672,7 @@ async function spillRetry(asked){
   if (!raw) { spillBlocked = false; return; }
   // Nothing was made meanwhile: the saved copy just appears. Otherwise a reload loads it cleanly
   const made = ["tasks", "courses", "notes", "decks", "files", "events"].some(k => Object.keys(state[k] || {}).length);
-  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); scheduleRender(); toast("Your saved data is open again."); }
+  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); lateApply(); scheduleRender(); toast("Your saved data is open again."); }
   else toast("Your saved data can be opened now. Reload to see it. Changes made since Studyboard started weren't saved on this device.", null, {label: "Reload", fn: () => location.reload()}, {error: true});
 }
 window.addEventListener("pagehide", () => { try { spillFlush(); } catch(e) {} });
@@ -657,7 +700,7 @@ function saveLocalNow(){
   if (!spilled && spillMarked()) spilled = true;
   if (spilled) { spillQueue(json); return; }
   if (spillMoving || json.length > SPILL_AT && spillOk()) { spillMove(json); return; }
-  try { localStorage.setItem(LS2, json); }
+  try { localStorage.setItem(LS2, json); lateDone(lateN); }
   catch(e){
     if (spillOk()) { spillMove(json); return; }
     saveWarn(e);
@@ -672,7 +715,7 @@ function adoptOtherTab(raw){
   try {
     const keepTrash = state.trash, editing = typeof noteEditing !== "undefined" && noteEditing, mine = editing && state.notes[editing];
     state = fromArrays(JSON.parse(raw)); state.trash = keepTrash || state.trash || {};
-    if (editing) { if (mine) state.notes[editing] = mine; return; }
+    if (editing) { if (mine && !state.notes[editing]) state.notes[editing] = mine; noteBoxSync(); }
     scheduleRender();
   } catch(x) {}
 }
@@ -700,10 +743,35 @@ function keepUnreadable(key, raw){
 }
 // Desktop app: the copy in the Studyboard folder (read by deskBoot)
 let deskFolderCopy = null;
+/* Two computers can share that folder (it's in OneDrive), so a newer copy there can be the other computer's, without what was
+   last done on this one. Nothing here is dropped for it: what only this computer has is added, an item both have is merged, and
+   what the other computer deleted (it's in its Recently Deleted) stays deleted */
+function deskMerge(own, f){
+  try {
+    const gone = new Set(); (Array.isArray(f.trash) ? f.trash : []).forEach(e => ((e && e.items) || []).forEach(i => { if (i && i.id) gone.add(i.kind + ":" + i.id); }));
+    const strip = o => { const r = Object.assign({}, o); delete r.updated; return r; };
+    let kept = 0;
+    [["course", "courses"], ["task", "tasks"], ["file", "files"], ["note", "notes"], ["deck", "decks"], ["event", "events"]].forEach(([kind, k]) => {
+      const list = Array.isArray(f[k]) ? f[k] : (f[k] = []), at = new Map(list.map((x, i) => [x && x.id, i]));
+      (Array.isArray(own[k]) ? own[k] : []).forEach(x => {
+        if (!x || !x.id) return;
+        const i = at.get(x.id);
+        if (i === undefined) { if (!gone.has(kind + ":" + x.id)) { list.push(x); kept++; } return; }
+        if (SyncMerge.eq(strip(x), strip(list[i]))) return;
+        kept++;
+        try { const m = SyncMerge.mergeItem(kind, null, norm(kind, clone(x)), norm(kind, clone(list[i])), {mineAt: Number(x.updated) || Number(own.updated) || 0, theirsAt: Number(list[i].updated) || Number(f.updated) || 0, skew: 0, now: Date.now()}).merged; if (m) list[i] = m; }
+        catch(e) { if (Number(x.updated) > Number(list[i].updated)) list[i] = x; }
+      });
+    });
+    // this computer's copy as it was, in Backups, in case the merge isn't what you want
+    if (kept) { f.updated = Date.now(); const st = Object.assign({}, own.settings || {}, {all: true}); delete st.ai; saveDeviceBackup({at: Date.now(), courses: own.courses || [], tasks: own.tasks || [], files: own.files || [], notes: own.notes || [], decks: own.decks || [], events: own.events || [], keep: st, note: "Before adding changes from your Studyboard folder"}, true).catch(e => console.warn("backup", e)); }
+  } catch(e) { console.warn("folder copy", e); }
+  return f;
+}
 function deskNewer(own){
   const f = deskFolderCopy;
   if (!f || (own && !(Number(f.updated) > Number(own.updated || 0)))) return null;
-  const out = clone(f); delete out.app; delete out.savedAt; delete out.trash;
+  const out = own ? deskMerge(own, clone(f)) : clone(f); delete out.app; delete out.savedAt; delete out.trash; delete out.owner;
   const ms = (own && own.settings) || {}; out.settings = Object.assign({}, out.settings || {});
   if (ms.ai) out.settings.ai = ms.ai;
   try { LMS_FEED_IDS.forEach(id => { if (ms[id] && typeof ms[id] === "object" && "feed" in ms[id]) out.settings[id] = Object.assign({}, out.settings[id], {feed: ms[id].feed}); }); } catch(e) {}

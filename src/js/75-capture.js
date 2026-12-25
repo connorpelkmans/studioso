@@ -1095,10 +1095,11 @@ const qDel = ids => qRun("readwrite", st => { ids.forEach(id => st.delete(id)); 
 async function queueNudge(){
   if (navigator.onLine === false || !aiReady() || !prefs().ai) return;
   let l = []; try { l = await qList(); } catch (e) { return; }
-  if (!l.length || anyDialogOpen()) return;
+  if (CAPTURE_OFF || !l.length || anyDialogOpen()) return;
   toast(`${l.length} saved photo${l.length === 1 ? " is" : "s are"} ready to read`, null, {label: "Read now", fn: () => readQueued()});
 }
 async function readQueued(){
+  if (CAPTURE_OFF) return;   // (its sheet can't open, and the photos would be let go unread: they wait until it's back)
   let l = []; try { l = (await qList()).sort((a, b) => a.at - b.at).slice(0, 4); } catch (e) {} if (!l.length) return;
   openCapture({keepText: true}); cleanupThumbs(); CS.view = "busy"; CS.busy = "Reading your saved photos…"; CS.hint = l[0].hint || ""; CS.keep = prefs().keep; CS.classify = l.some(x => x.source === "screenshot"); draw();
   l.forEach(x => CS.photos.push({blob: x.blob, url: URL.createObjectURL(x.blob), source: x.source}));
@@ -1117,7 +1118,8 @@ function present(drafts, o){
   if (!dd.drafts.length) { if (dd.dups) toast("That's already on your board"); return {added: 0, confirm: false, dups: dd.dups, ids: []}; }
   // a task spoken to Siri was already confirmed out loud, so it goes straight on the board, date or not
   const spoken = o.direct && dd.drafts.every(d => d.title && !d.flags.includes("needsTitle"));
-  const auto = prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
+  // with Quick Capture switched off its sheet can't open to ask, so the task is added straight away (with Undo): it never just goes missing
+  const auto = CAPTURE_OFF || prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
   if (auto) { const made = commit(dd.drafts); return {added: made.length, confirm: false, dups: dd.dups, ids: made.map(t => t.id)}; }
   dd.drafts.forEach(d => { d.checked = true; });
   ensureDom();
@@ -1125,17 +1127,41 @@ function present(drafts, o){
   else { openCapture({keepText: true}); cleanupThumbs(); CS.drafts = dd.drafts; CS.view = "confirm"; CS.external = !!o.external; CS.msg = o.note || ""; draw(); }
   return {added: 0, confirm: true, dups: dd.dups, ids: []};
 }
-/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept */
+// One captured text (with its date and course, when the voice assistant sent them) read into drafts. Whatever was said becomes a
+// task, even when nothing in it could be read as a title
+function textDrafts(x, src){
+  const text = CAP.clean(x.text, 2000, true); if (!text) return [];
+  const r = CAP.fromText(text, ctx(), {source: src}), said = CAP.clean(text, 200);
+  if (!r.drafts.length) { const d = CAP.sanitizeDraft({title: "Captured task", source: src}, ctx()); if (d) { d.title = said; r.drafts.push(d); } }
+  r.drafts.forEach(d => { if (!String(d.title || "").trim()) { d.title = said; d.flags = (d.flags || []).filter(f => f !== "needsTitle"); } });
+  if (r.drafts.length === 1) {
+    const d = r.drafts[0], dueRaw = String(x.due || "").trim();
+    // Siri sends "2026-11-07" or "2026-11-07T17:00"
+    const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
+    if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
+    else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
+    if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
+    d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
+  }
+  return r.drafts;
+}
+/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept. A list answers {stored: [the ids kept], tasks: [the ids of the tasks made]}:
+   only what's in stored may be marked as received */
 async function ingest(x, o){
   o = o || {};
   try {
     if (Array.isArray(x)) {
-      const c = ctx(), out = [];
-      x.slice(0, 20).forEach(it => { const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) return; const d = CAP.sanitizeDraft(it, c); if (d) { d.source = o.source || "inbox"; out.push(d); } });
-      if (!out.length) return true;
+      const c = ctx(), out = [], stored = [];
+      x.forEach(it => {
+        const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) { stored.push(it.id); return; }
+        const src = o.source || "inbox", one = it && String(it.title || "").trim() ? CAP.sanitizeDraft(it, c) : null, ds = one ? [one] : it ? textDrafts(it, src) : [];
+        if (!ds.length) return;
+        ds.forEach(d => { d.source = src; out.push(d); }); if (id) stored.push(it.id);
+      });
+      if (!out.length) return {stored, tasks: []};
       const r = present(out, {trusted: o.trusted !== false, direct: o.source === "siri", note: o.note || "From your capture inbox."});
-      out.forEach(d => { if (d.extId) markSeen(d.extId); });
-      return true;
+      stored.forEach(id => markSeen(String(id)));
+      return {stored, tasks: r.ids || []};
     }
     if (!x || typeof x !== "object") return false;
     const id = x.id != null ? String(x.id) : "";
@@ -1146,22 +1172,12 @@ async function ingest(x, o){
       const blob = await (await fetch(x.image)).blob();
       const n = await qAdd({blob, hint: CAP.clean(x.text, 300), source: src});
       if (id) markSeen(id);
-      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
+      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else if (CAPTURE_OFF) toast("Photo kept on this device. Reading tasks from photos is switched off right now."); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
       return true;
     }
     if (videoShare({title: x.title, text: x.text, url: x.url})) { if (id) markSeen(id); return true; }
-    const text = CAP.clean(x.text, 2000, true); if (!text) return false;
-    const r = CAP.fromText(text, ctx(), {source: src});
-    if (r.drafts.length === 1) {
-      const d = r.drafts[0], dueRaw = String(x.due || "").trim();
-      // Siri sends "2026-11-07" or "2026-11-07T17:00"
-      const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
-      if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
-      else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
-      if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
-      d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
-    }
-    present(r.drafts, {trusted, direct: src === "siri"});
+    const drafts = textDrafts(x, src); if (!drafts.length) return false;
+    present(drafts, {trusted, direct: src === "siri"});
     if (id) markSeen(id);
     return true;
   } catch (e) { console.warn("capture ingest failed"); return false; }
@@ -1177,7 +1193,7 @@ async function pullInbox(){
     const list = Array.isArray(r) ? r : r && Array.isArray(r.drafts) ? r.drafts : [];
     if (!list.length) return 0;
     const ok = await ingest(list, {source: "inbox", trusted: true});
-    if (ok && r && typeof r.ack === "function") { try { await r.ack(list.map(d => d && d.id).filter(v => v != null)); } catch (e) {} }
+    if (ok && r && typeof r.ack === "function") { try { const got = ok.stored || []; if (got.length) await r.ack(got); } catch (e) {} }
     lsWrite("studyboard:cap:inboxAt", Date.now());
     return list.length;
   } catch (e) { return 0; }

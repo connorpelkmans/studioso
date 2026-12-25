@@ -1218,7 +1218,7 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
 /*PDFEDIT-ENGINE-END*/
 (() => {
   const P = typeof SBPRO !== "undefined" ? SBPRO : null; if (!P) return;
-  const MAX_EDITS = 200, MAX_TEXT = 2000;
+  const MAX_EDITS = 200, maxText = e => e.k === "p" ? 8000 : 2000;   // (as normPdfEdits keeps them)
   const PDFLIB_URL = "vendor/pdflib/pdf-lib.min.js", FONTKIT_URL = "vendor/pdflib/fontkit.umd.min.js";
   const ico = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
   const IC = {
@@ -1745,8 +1745,25 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     // saved once Tab has moved on: saving straight away redraws the fields under the cursor and the next box loses it
     // saved now, but the boxes aren't redrawn until Tab has moved on: mid-Tab nothing has the focus yet, and a redraw would take away the box it's moving to
     E.formHold = true; setTimeout(() => { if (!E) return; E.formHold = false; paintForm(p); }, 0);
+    clearTimeout(fieldT); fieldEl = null;
     setField(name, v, p, Number(t.dataset.s) || 0);
   });
+  // An answer is saved while it's typed too, not only when the box is left: a reload, or a phone closing the app, would lose it
+  let fieldT = 0, fieldEl = null;
+  document.addEventListener("input", ev => {
+    const t = ev.target; if (!E || !t.classList || !t.classList.contains("pde-field") || t.dataset.q || /^(checkbox|radio)$/.test(t.type)) return;
+    clearTimeout(fieldT); fieldEl = t;
+    fieldT = setTimeout(() => { fieldEl = null; if (E && t.isConnected) setField(t.dataset.f, t.value, Number(t.dataset.p), Number(t.dataset.s) || 0); }, 700);
+  });
+  // The page is going away, or to the background: what's being typed is saved now
+  function typedNow(){
+    if (!E) return;
+    const t = fieldEl; clearTimeout(fieldT); fieldEl = null;
+    if (t && t.isConnected) save(mine().filter(e => !(e.k === "f" && e.name === t.dataset.f)).concat([{id: uid(), a: E.rev, p: Number(t.dataset.p), k: "f", name: t.dataset.f, v: t.value, fsz: Number(t.dataset.s) || 0, at: Date.now()}]), null);
+    if (E && E.ed) commit(true);
+  }
+  addEventListener("pagehide", () => { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } } });
 
   /* Editing text in place */
   function startEdit(e, at){
@@ -1804,7 +1821,13 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     if (!E || !E.ed) return;
     const ed = E.ed, e = ed.e, raw = ed.el && ed.el.isConnected ? textOf(ed.el) : e.t;
     // (a paragraph or text box doesn't keep empty lines at its end)
-    let t = pdeTidy(raw).slice(0, MAX_TEXT); t = e.k === "t" ? t.replace(/\n+/g, " ") : t.replace(/\s+$/, "");
+    const cap = maxText(e); let t = pdeTidy(raw);
+    if (t.length > cap) {
+      toast(`This ${e.k === "p" ? "paragraph" : "text"} can hold ${cap.toLocaleString()} characters. ${force ? "The rest wasn't kept." : "Shorten it by " + (t.length - cap).toLocaleString() + " to save it."}`, null, null, {error: true});
+      if (!force) { if (ed.el && ed.el.isConnected) ed.el.focus(); return; }
+      t = t.slice(0, cap);
+    }
+    t = e.k === "t" ? t.replace(/\n+/g, " ") : t.replace(/\s+$/, "");
     // (its italics and bold stay with their words; what's typed takes the face of what it replaced)
     if (e.runs) { const runs = pdeRunsMap(e.runs, e.t, t); if (runs) e.runs = runs; else { delete e.runs; delete e.sty; } }
     const bad = badFor(Object.assign({}, e, {t}), t);
@@ -3152,6 +3175,12 @@ function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.
     const S = E, fallbackName = editedName(curRev(f0).name || f0.name);
     busy = true;
     try {
+      // a picture or signature added on another device isn't on this one: saving would leave it out of the PDF for good
+      const pics = [...new Set(mine().filter(e => (e.k === "i" || e.k === "x") && e.img).map(e => e.img))];
+      for (const id of pics) if (!(await imgData(id))) {
+        await askBox({title: "A Picture Isn't on This Device", text: "A picture or signature in this PDF was added on another device. Save the PDF there, so it isn't left out. Your edits are kept.", yes: "OK", no: "Cancel"});
+        return;
+      }
       toast("Saving the edited PDF…");
       const r = await bake(false); if (!r) return;
       await storeVersion(r.bytes, {S, label: how === "alt" ? `updated with your edits` : "saved with your edits", replace: how === "alt", fallbackName, report: r.report});
