@@ -224,7 +224,7 @@
     if (!inPreview()) {
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
       add("Photo to Note", "Turn a photo of the board or a slide into a note", tabAct("notes", "note-photo"), "camera picture");
-      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
+      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework help photo snap camera math answer steps stuck question explain solve solver problem");
       add("Mock Exam", "Sit a timed, exam-length paper from your own notes, marked by topic", act("mock-open"), "mock exam practice paper past midterm final timed test simulate");
       add("Set Up AI", typeof aiGemAllowed === "function" && aiGemAllowed() ? "Add your free Google Gemini key, or another AI" : "Turn on the free AI on your computer, or Studyboard AI Pro", act("ai-setup"), "gemini key api settings ai");
     }
@@ -251,6 +251,8 @@
     [["board", "Board"], ["timeline", "Due Dates"], ["schedule", "Schedule"], ["crunch", "Crunch Forecast"], ["flashcards", "Review"], ["notes", "Notes"], ["files", "Files"], ["courses", "Courses"]]
       .forEach(([t, n]) => add(`Go to ${n}`, "Open the " + n + " page", () => { go(t); if (t === "flashcards") { ui.fc = null; ui.deckId = null; } render(); window.scrollTo(0, 0); }, "page open" + (t === "crunch" ? " workload heatmap heavy busy week exams crunch forecast" : "")));
     const seen = new Set(A.map(a => a.title));
+    // Every Pro tool by name, with what a student would call it (SBPRO.tools, 99-pro.js); ones already listed above keep their row
+    if (!inPreview() && window.SBPRO && SBPRO.tools) SBPRO.tools().forEach(t => { if (seen.has(t.name) || t.known) return; seen.add(t.name); add(t.name, t.line, t.go, t.kw); });
     $$("nav.tabs [data-tab]").forEach(b => { const t = b.dataset.tab, n = (b.textContent || "").trim(); if (n && !seen.has(`Go to ${n}`) && VIEWS[t]) { seen.add(`Go to ${n}`); add(`Go to ${n}`, "Open the " + n + " page", () => { go(t); render(); window.scrollTo(0, 0); }, "page"); } });
     try {
       const box = document.createElement("div"); box.innerHTML = fire("menu").filter(x => typeof x === "string").join("");

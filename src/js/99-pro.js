@@ -512,9 +512,67 @@ var SBPRO = null;
     {id: "auto", name: "Autopilot", line: "Your plan keeps itself on track: missed sessions move, and tight weeks are flagged early.", act: "ap-settings", open: "Autopilot Settings",
       pieces: ["Autopilot", "Tight on Time", "Calendar Sync", "Coach"], note: () => "Calendar Sync: one calendar comes in free. Pro brings in every calendar, kept current, and syncs Google Calendar, Outlook and Apple Calendar both ways.", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}
   ];
+  /* Every Pro tool by the name the app uses for it: what it does and where it lives, in a line, and a way straight into it. One list
+     for the Pro sheet (What's in It, under each product) and Search Everywhere (30-search.js), so a tool can always be found by its
+     name or by what a student would call it (kw). go opens the tool, or the place it lives when it needs an exam, a class or a file
+     picked first; it says what to add when there is nothing for it to work on yet. on: whether this device has it. */
+  const shut = f => () => { if (dlg.open) dlg.close(); setTimeout(f, 60); };
+  const viaAct = (a, data) => shut(() => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = a; Object.assign(b.dataset, data || {}); document.body.appendChild(b); b.click(); b.remove(); });
+  const onTab = (t, f) => shut(() => { ui.tab = t; if (t !== "courses") ui.courseId = null; if (window.SBESS && SBESS.opened) SBESS.opened(t, "search"); render(); window.scrollTo(0, 0); if (f) f(); });
+  const nextTests = () => { const d = todayISO(); return tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && t.status !== "done" && t.due && t.due >= d).sort((a, b) => a.due.localeCompare(b.due)); };
+  // the soonest exam's Prep Plan (one that has a plan first), or the planner when none has one
+  const prepGo = shut(() => { const l = nextTests(), ex = l.find(t => SBPREP.sessions(t.id).length) || l[0]; if (!ex) { toast("Add an exam or quiz with a date first. This works on its Prep Plan.", null, {label: "Add One", fn: () => viaAct("new-task")()}); return; } SBPREP.open(ex.id); });
+  const lookGo = shut(() => { const ex = nextTests().find(t => SBPREP.sessions(t.id).length); if (ex && window.SBLOOK) SBLOOK.open(ex.id); else toast("Last Look is made from an exam's Prep Plan. Plan your next exam first.", null, {label: "Exam Prep", fn: prepGo}); });
+  // the soonest assignment that comes with a rubric
+  const rubricGo = shut(() => {
+    const d = todayISO(), t = window.SBRUBRIC ? tasksArr().filter(x => !MILESTONE(x.type) && !x.prepFor && !x.breakdownOf && x.type !== "Study" && x.status !== "done" && x.due && x.due >= d && SBRUBRIC.found(x)).sort((a, b) => a.due.localeCompare(b.due))[0] : null;
+    if (t) SBRUBRIC.open(t.id); else toast("Open an assignment, add its rubric, and Check Against Rubric is on it.", null, {label: "Task Board", fn: onTab("board")});
+  });
+  const gradeGo = shut(() => {
+    const m = window.SBGRADES && SBGRADES.math, c = m && window.SBFIX ? coursesArr().filter(x => !x.archived && !x.archivedTerm).find(x => { try { return SBFIX.fixable(m.courseGrade(x)); } catch (e) { return false; } }) : null;
+    if (c) viaAct("fix-grade", {id: c.id})(); else { viaAct("cf-view", {id: "grades"})(); setTimeout(() => toast("Fix This Grade shows on a course's Grades when it's under the goal you set."), 300); }
+  });
+  const TOOLS = [
+    {prod: "exam", name: "Exam Day Forecast", line: "In an exam's Prep Plan: how ready you'll be on the day, and the topic to work on next.", go: prepGo, kw: "predict prediction readiness ready score exam forecast"},
+    {prod: "exam", name: "Quick Check", line: "On each topic in a Prep Plan: a few questions that show how well you know it.", go: prepGo, kw: "quiz test me topic questions check knowledge"},
+    {prod: "exam", name: "Teach It Back", line: "On each topic in a Prep Plan: explain it in your own words and see what you missed.", go: prepGo, kw: "feynman explain teach back active recall blurting"},
+    {prod: "exam", name: "Mock Exam", line: "In a Prep Plan, under the forecast: a timed paper from your own material, marked by topic.", go: viaAct("mock-open"), kw: "practice exam past paper", known: 1},
+    {prod: "exam", name: "Smart Review", line: "In every deck: each card comes back just before you'd forget it, timed for your exam.", go: onTab("flashcards"), kw: "spaced repetition fsrs anki review schedule remember retention"},
+    {prod: "exam", name: "Listen", line: "On Start Review and in each deck: your due cards read aloud, for a walk or a commute.", go: viaAct("ls-review"), kw: "audio podcast read aloud text to speech tts hear commute walk", on: () => !!(window.SBLISTEN && SBLISTEN.can())},
+    {prod: "exam", name: "Last Look", line: "For the days before an exam: the things most likely to cost you marks, to go through or print.", go: lookGo, kw: "cheat sheet summary sheet night before cram final review exam day"},
+    {prod: "exam", name: "Weak Spots", line: "In Review and in each deck: practice on the cards and questions you keep missing.", go: viaAct("fc-weak"), kw: "weak missed wrong mistakes hardest cards practice"},
+    {prod: "class", name: "Capture This Class", line: "On a class in Today's Plan: record it or add slides, and get a summary, notes and cards.", go: viaAct("lec-open"), kw: "record recording lecture audio transcript transcribe microphone slides photos"},
+    {prod: "class", name: "Classes", line: "On a course's page: every class you captured, with its notes, recording and cards.", go: onTab("courses"), kw: "lectures recordings past classes catch up missed class"},
+    {prod: "class", name: "Reader", line: "Open any PDF, Word or PowerPoint file in Files: highlight it, ask about it, make cards.", go: onTab("files"), kw: "read pdf highlight annotate textbook chapter reading"},
+    {prod: "class", name: "PDF Tools", line: "In Files: merge, split, convert, sign, stamp, number and password-protect PDFs.", go: viaAct("pdt-tools"), kw: "pdf edit merge combine split convert compress sign watermark password word docx rotate pages"},
+    {prod: "class", name: "Make Cards", line: "In Review: flashcards and questions from your notes, slides, files or a link.", go: viaAct("fc-ai"), kw: "flashcards generate create ai quizlet"},
+    {prod: "class", name: "Cards From a Link", line: "In Make Cards, on the Link tab: a YouTube video or web page becomes cards and a note.", go: () => { viaAct("fc-ai")(); setTimeout(() => { const b = dlg.querySelector("#mkTab-link"); if (b) b.click(); }, 200); }, kw: "youtube video url website web page link flashcards"},
+    {prod: "assign", name: "Writing Studio", line: "On a paper or essay: sources, quotes, an outline and a citation check, beside your doc.", go: viaAct("cf-view", {id: "writing"}), kw: "essay paper", known: 1},
+    {prod: "assign", name: "Citations", line: "In Writing Studio: cite in 10,000+ styles from a link, a DOI or a PDF, and keep a library.", go: () => { if (window.SBWRITE && SBWRITE.openHub) shut(() => SBWRITE.openHub("library"))(); }, kw: "cite citation reference apa mla chicago harvard bibliography works cited doi"},
+    {prod: "assign", name: "Rubric Check", line: "On an assignment with a rubric: your likely score and what to fix first, before you hand it in.", go: rubricGo, kw: "rubric grade my essay mark feedback criteria score draft"},
+    {prod: "assign", name: "Rehearse", line: "On a presentation: time each slide, record a run, and hear your pace and filler words.", go: viaAct("pr-new"), kw: "present presentation speech practice slides", known: 1},
+    {prod: "assign", name: "Stuck?", line: "On a problem set: photograph or type a question and get it worked step by step.", go: viaAct("solve-open"), kw: "solve problem solver homework help math photo steps", known: 1},
+    {prod: "auto", name: "Autopilot", line: "Moves missed study sessions into your free time each day. See what changed and Undo it.", go: viaAct("ap-open"), kw: "automatic reschedule catch up missed sessions move plan"},
+    {prod: "auto", name: "Tight on Time", line: "In Today's Plan: says when a task needs more time than you have, and books it.", go: viaAct("ap-settings"), kw: "reminder smart remind not enough time deadline nudge"},
+    {prod: "auto", name: "Calendar Sync", line: "Google, Outlook and Apple calendars come in, so study is never planned over them.", go: viaAct("cal-sync"), kw: "google outlook apple calendar", known: 1},
+    {prod: "auto", name: "Coach", line: "In the Weekly Review: up to 3 moves for next week from your own grades and study time.", go: viaAct("pro-ins-open"), kw: "insights advice weekly review patterns tips improve"},
+    {prod: "also", name: "Fix This Grade", line: "On a course's Grades, when it's under your goal: where the points went, and a plan to close the gap.", go: gradeGo, kw: "raise improve grade goal gpa points lost target"},
+    {prod: "also", name: "Focus History", line: "In the Focus timer: study time you planned against what you did, for each course.", go: viaAct("pro-fh-open"), kw: "study time stats hours studied tracker history log"},
+    {prod: "also", name: "Focus Routines and Site Blocking", line: "In the Focus timer: save your own timers. The desktop app also blocks distracting sites.", go: viaAct("pomo-open"), kw: "block sites websites distraction blocker routine custom timer pomodoro"},
+    {prod: "also", name: "Print or Save as PDF", line: "A week agenda, term calendar, progress report or exam prep plan, on paper.", go: viaAct("pro-pr-open"), kw: "print pdf agenda paper", known: 1},
+    {prod: "also", name: "Earlier Versions", line: "Under More on a note or a deck: bring back how it was in the last 30 days.", go: onTab("notes"), kw: "version history restore undo old earlier previous recover note deck"},
+    {prod: "also", name: "Concept Maps", line: "In Review: the ideas in a course and how they connect. Free, with more styles and media in Pro.", go: onTab("flashcards", () => { ui.fc = null; ui.deckId = null; ui.rvView = "maps"; render(); }), kw: "mind map mindmap diagram brainstorm ideas connect"},
+    {prod: "also", name: "Style Shop", line: "Every theme, card style, note shape and sticker pack.", go: viaAct("shop"), kw: "theme", known: 1}
+  ];
+  const toolOn = t => { try { return !t.on || t.on(); } catch (e) { return false; } };
+  const tools = () => TOOLS.filter(toolOn);
+  // What's in It: a product's tools, a line each on what it does and where it lives. Pro gets Open on each one.
+  const toolRows = (prod, open) => tools().filter(t => t.prod === prod).map(t => `<li><span class="pt-t"><b>${esc(t.name)}</b><span class="mini">${esc(t.line)}</span></span>${open ? `<button type="button" class="btn small" data-act="pro-tool" data-id="${esc(t.name)}" aria-label="Open ${esc(t.name)}">Open</button>` : ""}</li>`).join("");
+  const toolFold = (prod, open) => { const n = tools().filter(t => t.prod === prod).length; return n ? `<details class="pt-fold"><summary>${open ? `${n} Tools` : `What Each One Does`}</summary><ul class="pt-list">${toolRows(prod, open)}</ul></details>` : ""; };
+
   // the free plan's presentations a term (PLAN.FREE_PRESENTATIONS)
   const presN = () => { try { return (typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1; } catch (e) { return 1; } };
-  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span>${p.note ? `<span class="mini pp-note">${esc(p.note())}</span>` : ""}</span></li>`).join("")}
+  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span>${p.note ? `<span class="mini pp-note">${esc(p.note())}</span>` : ""}${toolFold(p.id, false)}</span></li>`).join("")}
     <li class="pp-prod pp-also"><span class="pr-ic">${ico(REASONS[0].i)}</span><span class="pr-t"><b>Also in Pro</b><span class="mini">Studyboard AI Pro runs all of it with nothing to set up. Plus every theme and style in the shop, Earlier Versions, Print, more devices and more storage.</span></span></li></ul>`;
 
   /* The line the Pro sheet opens with, from what's next on the student's own calendar: the next exam, paper, presentation or class.
@@ -563,7 +621,8 @@ var SBPRO = null;
       auto: u.wk && (u.wk.moved || u.wk.kept) ? `${n(u.wk.moved, "session", "sessions")} moved in the last 7 days${u.wk.kept ? `, ${n(u.wk.kept, "deadline", "deadlines")} kept` : ""}.` : "Nothing needed moving in the last 7 days."
     };
     return `<section class="pro-term" aria-labelledby="proTermH"><h3 class="fsec" id="proTermH">Your Pro This Term</h3><p class="mini pro-term-sub">${esc(u.term)}, from your own work.</p>
-      <ul class="pro-products pro-term-list">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(said[p.id].replace(/\.?$/, "."))}</span></span><button type="button" class="btn small" data-act="${p.act}">${esc(p.open)}</button></li>`).join("")}</ul>
+      <ul class="pro-products pro-term-list">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(said[p.id].replace(/\.?$/, "."))}</span></span><button type="button" class="btn small" data-act="${p.act}">${esc(p.open)}</button>${toolFold(p.id, true)}</li>`).join("")}
+        <li class="pp-prod" data-prod="also"><span class="pr-ic">${ico(REASONS[0].i)}</span><span class="pr-t"><b>Also in Your Pro</b><span class="mini">Grades, focus time, printing and earlier versions. Search finds any of these by name.</span></span>${toolFold("also", true)}</li></ul>
       ${u.proofs.length ? `<ul class="pro-proof" aria-label="How the estimates did">${u.proofs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</section>`;
   }
   // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
@@ -611,6 +670,7 @@ var SBPRO = null;
       case "pro-ins-open": openInsights(); return true;
       case "pro-coach-grades": openCoachGrades(); return true;
       case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
+      case "pro-tool": { const t = tools().find(x => x.name === id); if (t) t.go(); return true; }
       // Your Pro This Term's shortcuts into Class Capture and Assignment Coach
       case "pro-go-capture": { if (dlg.open) dlg.close(); const b = document.createElement("button"); setTimeout(() => fire("act", "lec-open", b, ""), 60); return true; }
       case "pro-go-writing": { if (dlg.open) dlg.close(); setTimeout(() => { if (window.SBWRITE && SBWRITE.openHub) SBWRITE.openHub(); }, 60); return true; }
@@ -657,7 +717,16 @@ var SBPRO = null;
 .pro-products .pr-t .mini{line-height:1.4}
 .pp-pieces{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .pp-pieces span{font-size:.76rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink);white-space:nowrap}
-.pro-term-list .pp-prod{align-items:center}
+.pro-term-list .pp-prod{align-items:center;flex-wrap:wrap}
+.pt-fold{min-width:0}
+.pro-term-list .pt-fold{flex:1 0 100%;border-top:1px solid var(--line);padding-top:4px}
+.pt-fold summary{cursor:pointer;font-size:.85rem;font-weight:600;color:var(--accent);padding:6px 0;min-height:32px;box-sizing:border-box}
+.pt-list{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:8px}
+.pt-list li{display:flex;align-items:center;gap:10px;min-width:0}
+.pt-t{flex:1;min-width:0;display:grid;gap:1px}
+.pt-t b{font-size:.92rem}
+.pt-t .mini{line-height:1.4}
+.pt-list .btn{flex:none}
 .pro-term-list .btn{flex:none}
 .pro-term-sub{margin:-4px 0 8px}
 .pro-proof{margin:10px 0 0;padding-left:18px;display:grid;gap:4px;font-size:.88rem}
@@ -870,7 +939,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, peek, lockedLook, lockBadge, reasonsHtml, PRODUCTS, productsHtml, leadLine, termHtml, termUse, extrasHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, lockedLook, lockBadge, reasonsHtml, PRODUCTS, productsHtml, tools, leadLine, termHtml, termUse, extrasHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 

@@ -39211,7 +39211,7 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     if (!inPreview()) {
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
       add("Photo to Note", "Turn a photo of the board or a slide into a note", tabAct("notes", "note-photo"), "camera picture");
-      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
+      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework help photo snap camera math answer steps stuck question explain solve solver problem");
       add("Mock Exam", "Sit a timed, exam-length paper from your own notes, marked by topic", act("mock-open"), "mock exam practice paper past midterm final timed test simulate");
       add("Set Up AI", typeof aiGemAllowed === "function" && aiGemAllowed() ? "Add your free Google Gemini key, or another AI" : "Turn on the free AI on your computer, or Studyboard AI Pro", act("ai-setup"), "gemini key api settings ai");
     }
@@ -39238,6 +39238,8 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     [["board", "Board"], ["timeline", "Due Dates"], ["schedule", "Schedule"], ["crunch", "Crunch Forecast"], ["flashcards", "Review"], ["notes", "Notes"], ["files", "Files"], ["courses", "Courses"]]
       .forEach(([t, n]) => add(`Go to ${n}`, "Open the " + n + " page", () => { go(t); if (t === "flashcards") { ui.fc = null; ui.deckId = null; } render(); window.scrollTo(0, 0); }, "page open" + (t === "crunch" ? " workload heatmap heavy busy week exams crunch forecast" : "")));
     const seen = new Set(A.map(a => a.title));
+    // Every Pro tool by name, with what a student would call it (SBPRO.tools, 99-pro.js); ones already listed above keep their row
+    if (!inPreview() && window.SBPRO && SBPRO.tools) SBPRO.tools().forEach(t => { if (seen.has(t.name) || t.known) return; seen.add(t.name); add(t.name, t.line, t.go, t.kw); });
     $$("nav.tabs [data-tab]").forEach(b => { const t = b.dataset.tab, n = (b.textContent || "").trim(); if (n && !seen.has(`Go to ${n}`) && VIEWS[t]) { seen.add(`Go to ${n}`); add(`Go to ${n}`, "Open the " + n + " page", () => { go(t); render(); window.scrollTo(0, 0); }, "page"); } });
     try {
       const box = document.createElement("div"); box.innerHTML = fire("menu").filter(x => typeof x === "string").join("");
@@ -102508,7 +102510,8 @@ const RS = (() => {
     const slipped = live.filter(t => open(t) && isDay(t.due) && t.due < today && !t.prepFor && !t.breakdownOf && !isMil(t))
       .map(t => ({id: t.id, title: t.title, courseId: t.courseId || "", due: t.due, older: t.due < a}))
       .sort((x, y) => (x.older - y.older) || (x.due < y.due ? -1 : x.due > y.due ? 1 : 0) || String(x.title).localeCompare(String(y.title)));
-    const moved = live.filter(t => open(t) && (Array.isArray(t.history) ? t.history : []).some(h => DUE_RX.test(String((h && h.text) || "")) && inR(Number(h.at) > 0 ? dayOf(h.at) : ""))).length;
+    // real due dates only: a study session or a step moved by Autopilot (or by hand) has no due date of its own to move
+    const moved = live.filter(t => open(t) && !t.prepFor && !t.breakdownOf && t.type !== "Study" && (Array.isArray(t.history) ? t.history : []).some(h => DUE_RX.test(String((h && h.text) || "")) && inR(Number(h.at) > 0 ? dayOf(h.at) : ""))).length;
     const hz = o.horizon || 21, until = add(today, hz);
     const exams = live.filter(t => open(t) && isMil(t) && isDay(t.due) && t.due >= today && t.due <= until).sort((x, y) => (x.due < y.due ? -1 : x.due > y.due ? 1 : 0) || String(x.title).localeCompare(String(y.title)))
       .map(t => ({id: t.id, title: t.title, type: t.type, courseId: t.courseId || "", due: t.due}));
@@ -105704,9 +105707,67 @@ var SBPRO = null;
     {id: "auto", name: "Autopilot", line: "Your plan keeps itself on track: missed sessions move, and tight weeks are flagged early.", act: "ap-settings", open: "Autopilot Settings",
       pieces: ["Autopilot", "Tight on Time", "Calendar Sync", "Coach"], note: () => "Calendar Sync: one calendar comes in free. Pro brings in every calendar, kept current, and syncs Google Calendar, Outlook and Apple Calendar both ways.", i: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'}
   ];
+  /* Every Pro tool by the name the app uses for it: what it does and where it lives, in a line, and a way straight into it. One list
+     for the Pro sheet (What's in It, under each product) and Search Everywhere (30-search.js), so a tool can always be found by its
+     name or by what a student would call it (kw). go opens the tool, or the place it lives when it needs an exam, a class or a file
+     picked first; it says what to add when there is nothing for it to work on yet. on: whether this device has it. */
+  const shut = f => () => { if (dlg.open) dlg.close(); setTimeout(f, 60); };
+  const viaAct = (a, data) => shut(() => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = a; Object.assign(b.dataset, data || {}); document.body.appendChild(b); b.click(); b.remove(); });
+  const onTab = (t, f) => shut(() => { ui.tab = t; if (t !== "courses") ui.courseId = null; if (window.SBESS && SBESS.opened) SBESS.opened(t, "search"); render(); window.scrollTo(0, 0); if (f) f(); });
+  const nextTests = () => { const d = todayISO(); return tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && t.status !== "done" && t.due && t.due >= d).sort((a, b) => a.due.localeCompare(b.due)); };
+  // the soonest exam's Prep Plan (one that has a plan first), or the planner when none has one
+  const prepGo = shut(() => { const l = nextTests(), ex = l.find(t => SBPREP.sessions(t.id).length) || l[0]; if (!ex) { toast("Add an exam or quiz with a date first. This works on its Prep Plan.", null, {label: "Add One", fn: () => viaAct("new-task")()}); return; } SBPREP.open(ex.id); });
+  const lookGo = shut(() => { const ex = nextTests().find(t => SBPREP.sessions(t.id).length); if (ex && window.SBLOOK) SBLOOK.open(ex.id); else toast("Last Look is made from an exam's Prep Plan. Plan your next exam first.", null, {label: "Exam Prep", fn: prepGo}); });
+  // the soonest assignment that comes with a rubric
+  const rubricGo = shut(() => {
+    const d = todayISO(), t = window.SBRUBRIC ? tasksArr().filter(x => !MILESTONE(x.type) && !x.prepFor && !x.breakdownOf && x.type !== "Study" && x.status !== "done" && x.due && x.due >= d && SBRUBRIC.found(x)).sort((a, b) => a.due.localeCompare(b.due))[0] : null;
+    if (t) SBRUBRIC.open(t.id); else toast("Open an assignment, add its rubric, and Check Against Rubric is on it.", null, {label: "Task Board", fn: onTab("board")});
+  });
+  const gradeGo = shut(() => {
+    const m = window.SBGRADES && SBGRADES.math, c = m && window.SBFIX ? coursesArr().filter(x => !x.archived && !x.archivedTerm).find(x => { try { return SBFIX.fixable(m.courseGrade(x)); } catch (e) { return false; } }) : null;
+    if (c) viaAct("fix-grade", {id: c.id})(); else { viaAct("cf-view", {id: "grades"})(); setTimeout(() => toast("Fix This Grade shows on a course's Grades when it's under the goal you set."), 300); }
+  });
+  const TOOLS = [
+    {prod: "exam", name: "Exam Day Forecast", line: "In an exam's Prep Plan: how ready you'll be on the day, and the topic to work on next.", go: prepGo, kw: "predict prediction readiness ready score exam forecast"},
+    {prod: "exam", name: "Quick Check", line: "On each topic in a Prep Plan: a few questions that show how well you know it.", go: prepGo, kw: "quiz test me topic questions check knowledge"},
+    {prod: "exam", name: "Teach It Back", line: "On each topic in a Prep Plan: explain it in your own words and see what you missed.", go: prepGo, kw: "feynman explain teach back active recall blurting"},
+    {prod: "exam", name: "Mock Exam", line: "In a Prep Plan, under the forecast: a timed paper from your own material, marked by topic.", go: viaAct("mock-open"), kw: "practice exam past paper", known: 1},
+    {prod: "exam", name: "Smart Review", line: "In every deck: each card comes back just before you'd forget it, timed for your exam.", go: onTab("flashcards"), kw: "spaced repetition fsrs anki review schedule remember retention"},
+    {prod: "exam", name: "Listen", line: "On Start Review and in each deck: your due cards read aloud, for a walk or a commute.", go: viaAct("ls-review"), kw: "audio podcast read aloud text to speech tts hear commute walk", on: () => !!(window.SBLISTEN && SBLISTEN.can())},
+    {prod: "exam", name: "Last Look", line: "For the days before an exam: the things most likely to cost you marks, to go through or print.", go: lookGo, kw: "cheat sheet summary sheet night before cram final review exam day"},
+    {prod: "exam", name: "Weak Spots", line: "In Review and in each deck: practice on the cards and questions you keep missing.", go: viaAct("fc-weak"), kw: "weak missed wrong mistakes hardest cards practice"},
+    {prod: "class", name: "Capture This Class", line: "On a class in Today's Plan: record it or add slides, and get a summary, notes and cards.", go: viaAct("lec-open"), kw: "record recording lecture audio transcript transcribe microphone slides photos"},
+    {prod: "class", name: "Classes", line: "On a course's page: every class you captured, with its notes, recording and cards.", go: onTab("courses"), kw: "lectures recordings past classes catch up missed class"},
+    {prod: "class", name: "Reader", line: "Open any PDF, Word or PowerPoint file in Files: highlight it, ask about it, make cards.", go: onTab("files"), kw: "read pdf highlight annotate textbook chapter reading"},
+    {prod: "class", name: "PDF Tools", line: "In Files: merge, split, convert, sign, stamp, number and password-protect PDFs.", go: viaAct("pdt-tools"), kw: "pdf edit merge combine split convert compress sign watermark password word docx rotate pages"},
+    {prod: "class", name: "Make Cards", line: "In Review: flashcards and questions from your notes, slides, files or a link.", go: viaAct("fc-ai"), kw: "flashcards generate create ai quizlet"},
+    {prod: "class", name: "Cards From a Link", line: "In Make Cards, on the Link tab: a YouTube video or web page becomes cards and a note.", go: () => { viaAct("fc-ai")(); setTimeout(() => { const b = dlg.querySelector("#mkTab-link"); if (b) b.click(); }, 200); }, kw: "youtube video url website web page link flashcards"},
+    {prod: "assign", name: "Writing Studio", line: "On a paper or essay: sources, quotes, an outline and a citation check, beside your doc.", go: viaAct("cf-view", {id: "writing"}), kw: "essay paper", known: 1},
+    {prod: "assign", name: "Citations", line: "In Writing Studio: cite in 10,000+ styles from a link, a DOI or a PDF, and keep a library.", go: () => { if (window.SBWRITE && SBWRITE.openHub) shut(() => SBWRITE.openHub("library"))(); }, kw: "cite citation reference apa mla chicago harvard bibliography works cited doi"},
+    {prod: "assign", name: "Rubric Check", line: "On an assignment with a rubric: your likely score and what to fix first, before you hand it in.", go: rubricGo, kw: "rubric grade my essay mark feedback criteria score draft"},
+    {prod: "assign", name: "Rehearse", line: "On a presentation: time each slide, record a run, and hear your pace and filler words.", go: viaAct("pr-new"), kw: "present presentation speech practice slides", known: 1},
+    {prod: "assign", name: "Stuck?", line: "On a problem set: photograph or type a question and get it worked step by step.", go: viaAct("solve-open"), kw: "solve problem solver homework help math photo steps", known: 1},
+    {prod: "auto", name: "Autopilot", line: "Moves missed study sessions into your free time each day. See what changed and Undo it.", go: viaAct("ap-open"), kw: "automatic reschedule catch up missed sessions move plan"},
+    {prod: "auto", name: "Tight on Time", line: "In Today's Plan: says when a task needs more time than you have, and books it.", go: viaAct("ap-settings"), kw: "reminder smart remind not enough time deadline nudge"},
+    {prod: "auto", name: "Calendar Sync", line: "Google, Outlook and Apple calendars come in, so study is never planned over them.", go: viaAct("cal-sync"), kw: "google outlook apple calendar", known: 1},
+    {prod: "auto", name: "Coach", line: "In the Weekly Review: up to 3 moves for next week from your own grades and study time.", go: viaAct("pro-ins-open"), kw: "insights advice weekly review patterns tips improve"},
+    {prod: "also", name: "Fix This Grade", line: "On a course's Grades, when it's under your goal: where the points went, and a plan to close the gap.", go: gradeGo, kw: "raise improve grade goal gpa points lost target"},
+    {prod: "also", name: "Focus History", line: "In the Focus timer: study time you planned against what you did, for each course.", go: viaAct("pro-fh-open"), kw: "study time stats hours studied tracker history log"},
+    {prod: "also", name: "Focus Routines and Site Blocking", line: "In the Focus timer: save your own timers. The desktop app also blocks distracting sites.", go: viaAct("pomo-open"), kw: "block sites websites distraction blocker routine custom timer pomodoro"},
+    {prod: "also", name: "Print or Save as PDF", line: "A week agenda, term calendar, progress report or exam prep plan, on paper.", go: viaAct("pro-pr-open"), kw: "print pdf agenda paper", known: 1},
+    {prod: "also", name: "Earlier Versions", line: "Under More on a note or a deck: bring back how it was in the last 30 days.", go: onTab("notes"), kw: "version history restore undo old earlier previous recover note deck"},
+    {prod: "also", name: "Concept Maps", line: "In Review: the ideas in a course and how they connect. Free, with more styles and media in Pro.", go: onTab("flashcards", () => { ui.fc = null; ui.deckId = null; ui.rvView = "maps"; render(); }), kw: "mind map mindmap diagram brainstorm ideas connect"},
+    {prod: "also", name: "Style Shop", line: "Every theme, card style, note shape and sticker pack.", go: viaAct("shop"), kw: "theme", known: 1}
+  ];
+  const toolOn = t => { try { return !t.on || t.on(); } catch (e) { return false; } };
+  const tools = () => TOOLS.filter(toolOn);
+  // What's in It: a product's tools, a line each on what it does and where it lives. Pro gets Open on each one.
+  const toolRows = (prod, open) => tools().filter(t => t.prod === prod).map(t => `<li><span class="pt-t"><b>${esc(t.name)}</b><span class="mini">${esc(t.line)}</span></span>${open ? `<button type="button" class="btn small" data-act="pro-tool" data-id="${esc(t.name)}" aria-label="Open ${esc(t.name)}">Open</button>` : ""}</li>`).join("");
+  const toolFold = (prod, open) => { const n = tools().filter(t => t.prod === prod).length; return n ? `<details class="pt-fold"><summary>${open ? `${n} Tools` : `What Each One Does`}</summary><ul class="pt-list">${toolRows(prod, open)}</ul></details>` : ""; };
+
   // the free plan's presentations a term (PLAN.FREE_PRESENTATIONS)
   const presN = () => { try { return (typeof PLAN !== "undefined" && PLAN && PLAN.FREE_PRESENTATIONS) || 1; } catch (e) { return 1; } };
-  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span>${p.note ? `<span class="mini pp-note">${esc(p.note())}</span>` : ""}</span></li>`).join("")}
+  const productsHtml = () => `<ul class="pro-products" aria-label="What Pro adds">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(p.line)}</span><span class="pp-pieces">${p.pieces.map(x => `<span>${esc(x)}</span>`).join("")}</span>${p.note ? `<span class="mini pp-note">${esc(p.note())}</span>` : ""}${toolFold(p.id, false)}</span></li>`).join("")}
     <li class="pp-prod pp-also"><span class="pr-ic">${ico(REASONS[0].i)}</span><span class="pr-t"><b>Also in Pro</b><span class="mini">Studyboard AI Pro runs all of it with nothing to set up. Plus every theme and style in the shop, Earlier Versions, Print, more devices and more storage.</span></span></li></ul>`;
 
   /* The line the Pro sheet opens with, from what's next on the student's own calendar: the next exam, paper, presentation or class.
@@ -105755,7 +105816,8 @@ var SBPRO = null;
       auto: u.wk && (u.wk.moved || u.wk.kept) ? `${n(u.wk.moved, "session", "sessions")} moved in the last 7 days${u.wk.kept ? `, ${n(u.wk.kept, "deadline", "deadlines")} kept` : ""}.` : "Nothing needed moving in the last 7 days."
     };
     return `<section class="pro-term" aria-labelledby="proTermH"><h3 class="fsec" id="proTermH">Your Pro This Term</h3><p class="mini pro-term-sub">${esc(u.term)}, from your own work.</p>
-      <ul class="pro-products pro-term-list">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(said[p.id].replace(/\.?$/, "."))}</span></span><button type="button" class="btn small" data-act="${p.act}">${esc(p.open)}</button></li>`).join("")}</ul>
+      <ul class="pro-products pro-term-list">${PRODUCTS.map(p => `<li class="pp-prod" data-prod="${p.id}"><span class="pr-ic">${ico(p.i)}</span><span class="pr-t"><b>${esc(p.name)}</b><span class="mini">${esc(said[p.id].replace(/\.?$/, "."))}</span></span><button type="button" class="btn small" data-act="${p.act}">${esc(p.open)}</button>${toolFold(p.id, true)}</li>`).join("")}
+        <li class="pp-prod" data-prod="also"><span class="pr-ic">${ico(REASONS[0].i)}</span><span class="pr-t"><b>Also in Your Pro</b><span class="mini">Grades, focus time, printing and earlier versions. Search finds any of these by name.</span></span>${toolFold("also", true)}</li></ul>
       ${u.proofs.length ? `<ul class="pro-proof" aria-label="How the estimates did">${u.proofs.map(x => `<li>${esc(x)}</li>`).join("")}</ul>` : ""}</section>`;
   }
   // The Free and Pro table. A feature the free plan has a few free uses of shows them, worked out from the same rule that counts
@@ -105803,6 +105865,7 @@ var SBPRO = null;
       case "pro-ins-open": openInsights(); return true;
       case "pro-coach-grades": openCoachGrades(); return true;
       case "pro-peek": proSheet((el && el.dataset.reason) || ""); return true;
+      case "pro-tool": { const t = tools().find(x => x.name === id); if (t) t.go(); return true; }
       // Your Pro This Term's shortcuts into Class Capture and Assignment Coach
       case "pro-go-capture": { if (dlg.open) dlg.close(); const b = document.createElement("button"); setTimeout(() => fire("act", "lec-open", b, ""), 60); return true; }
       case "pro-go-writing": { if (dlg.open) dlg.close(); setTimeout(() => { if (window.SBWRITE && SBWRITE.openHub) SBWRITE.openHub(); }, 60); return true; }
@@ -105849,7 +105912,16 @@ var SBPRO = null;
 .pro-products .pr-t .mini{line-height:1.4}
 .pp-pieces{display:flex;flex-wrap:wrap;gap:4px;margin-top:3px}
 .pp-pieces span{font-size:.76rem;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--soft);color:var(--ink);white-space:nowrap}
-.pro-term-list .pp-prod{align-items:center}
+.pro-term-list .pp-prod{align-items:center;flex-wrap:wrap}
+.pt-fold{min-width:0}
+.pro-term-list .pt-fold{flex:1 0 100%;border-top:1px solid var(--line);padding-top:4px}
+.pt-fold summary{cursor:pointer;font-size:.85rem;font-weight:600;color:var(--accent);padding:6px 0;min-height:32px;box-sizing:border-box}
+.pt-list{list-style:none;margin:2px 0 0;padding:0;display:grid;gap:8px}
+.pt-list li{display:flex;align-items:center;gap:10px;min-width:0}
+.pt-t{flex:1;min-width:0;display:grid;gap:1px}
+.pt-t b{font-size:.92rem}
+.pt-t .mini{line-height:1.4}
+.pt-list .btn{flex:none}
 .pro-term-list .btn{flex:none}
 .pro-term-sub{margin:-4px 0 8px}
 .pro-proof{margin:10px 0 0;padding-left:18px;display:grid;gap:4px;font-size:.88rem}
@@ -106062,7 +106134,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 `;
   document.head.appendChild(css);
 
-  SBPRO = {isPro, locked, peek, lockedLook, lockBadge, reasonsHtml, PRODUCTS, productsHtml, leadLine, termHtml, termUse, extrasHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
+  SBPRO = {isPro, locked, peek, lockedLook, lockBadge, reasonsHtml, PRODUCTS, productsHtml, tools, leadLine, termHtml, termUse, extrasHtml, early, addFeature, focusLog, tabBtns, termRange, termName, mins, todayHtml, recapHtml, sheetHtml, compareRows, openInsights, openCoach: openInsights, trend: trendOf, openRecap, slidesFor, recapTerm};
   window.SBPRO = SBPRO;
 })();
 
@@ -133431,7 +133503,7 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, trackHtml};
+window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, trackHtml, dayInfo};
 /* Today's Plan (Heads Up): a course well below its goal (5 points or more under, with at least 15% of the course marked and 20% still
    to come, so there's something to fix it with) is pointed at Fix This Grade once, the course furthest under first. Only while it can be
    used: Pro, or this month's free use for that course not spent (never an ad). Not Now hides that course for 21 days
@@ -148925,7 +148997,7 @@ const SMR_CORE = (() => {
     if (!tasks.length) return null;
     const active = availActive(), inp = {now, cfg: c, tasks, sent: lsGet(), fmtTime, fmtDay: s => fmtDate(s), fmtWeekday: weekday, mode: active ? "avail" : "daily"};
     if (active) inp.free = freeMap(today);
-    else { const sd = studyDay(new Date(now)), th = todayHours(); inp.daily = {h: dailyHours(), today: sd.date === today ? Math.min(th, sd.left / 60) : th, start: sd.start, end: sd.end}; inp.busy = busyMap(today, last); }
+    else { const sd = studyDay(new Date(now)), th = todayHours(); inp.daily = {h: dailyHours(), today: sd.date === today ? Math.min(th, (sd.night ? sd.end - sd.start : sd.left) / 60) : th, start: sd.start, end: sd.end}; inp.busy = busyMap(today, last); }
     return inp;
   }
   function list(c, now){
@@ -149740,11 +149812,13 @@ const AUTOPILOT = (() => {
   const q = s => "“" + String(s || "Untitled").slice(0, 60) + "”";
   const byDue = (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || (parseInt(a.step, 10) || 0) - (parseInt(b.step, 10) || 0) || String(a.id).localeCompare(String(b.id));
   const forward = (lo, hi) => { const r = []; for (let d = lo, i = 0; d <= hi && i < 120; d = add(d, 1), i++) r.push(d); return r; };
-  // inp: {today, tasks, off: {date: 1}, cap: {date: free study hours}, dh (hours on a day missing from cap), horizon,
+  // inp: {today, tasks, off: {date: 1}, cap: {date: free study hours; today's is what is left of today}, dh (hours on a day
+  //   missing from cap), horizon, left(task) -> hours of work left on a real task (else its hours less its progress),
   //   only (a date: just what is planned that day, for Take a Day Off),
   //   replanExam(exam, why) -> {ok, changes: [{kind:"task", id, after}]} | {ok:false}: the app's own Catch Up plan. Autopilot never
   //   applies it: it only counts the sessions that plan would hold, and when that is more than the plan has now, asks (asked)}
-  // out: {changes (one batch), moves: [{id, title, from, to, kind, why, g, gt, gk, h, sk, topic}], short: [{id, title, kind, text, g}],
+  // out: {changes (one batch), moves: [{id, title, from, to, kind, why, g, gt, gk, h, sk, topic, tight (1: no day had room once
+  //   real work is counted, so it went to the least full one)}], short: [{id, title, kind, text, g}],
   //   exams: [{id, why, missed}], asked: [{id, title, add, have, why}],
   //   groups: [{id, title, kind, n, missed, fits, until, perDay (minutes), days: [{d, b, a}] (soft minutes planned that day before → after this plan's moves)}]}
   // Autopilot only moves: a session that needs it (missed, on a day off, on or after a moved exam date) goes to the nearest day
@@ -149766,24 +149840,36 @@ const AUTOPILOT = (() => {
     const use = (t, sign) => { if (kindOf(t) && t.due >= today) used[t.due] = (used[t.due] || 0) + sign * hrs(t); };
     Object.values(T).forEach(t => use(t, 1));
     const used0 = Object.assign({}, used);
-    // Real work due sooner (overdue, today or tomorrow) takes its time first, so a moved step or study task doesn't push
-    // it out of the day (Today's Plan ranks a moved item as due that day, ahead of what is really due). Only when no day
-    // before its deadline has room after that work does it go where it would otherwise.
-    const tmr = add(today, 1), firm = {};
-    orig.filter(t => open(t) && isDate(t.due) && t.due <= tmr && !kindOf(t) && !isMs(t) && !t.breakdownParent && !orig.some(x => x.breakdownOf === t.id))
-      .forEach(t => { const d = t.due < today ? today : t.due; firm[d] = (firm[d] || 0) + hrs(t) * (1 - Math.min(100, Math.max(0, Number(t.pct) || 0)) / 100); });
     const capOf = d => isOff(d) ? 0 : cap[d] != null ? Math.max(0, Number(cap[d]) || 0) : dh;
+    // Real work (assignments and the like) takes its time first, so a moved step or study task doesn't push it out of a day.
+    // It is counted as late as it can be left: on the day it's due, and what doesn't fit there on the days just before, back to
+    // today (so 5 hours due tomorrow take today's time too). Overdue work counts today.
+    const last0 = add(today, horizon), parents = new Set(orig.map(t => t.breakdownOf).filter(Boolean)), dueH = {}, firm = {};
+    const left = t => { if (inp.left) { let v = NaN; try { v = Number(inp.left(t)); } catch (e) {} if (v >= 0) return v; } return hrs(t) * (1 - Math.min(100, Math.max(0, Number(t.pct) || 0)) / 100); };
+    orig.filter(t => open(t) && isDate(t.due) && t.due <= last0 && !kindOf(t) && !isMs(t) && !t.breakdownParent && !parents.has(t.id))
+      .forEach(t => { const d = t.due < today ? today : t.due; dueH[d] = (dueH[d] || 0) + left(t); });
+    for (let d = last0, carry = 0; d >= today; d = add(d, -1)) { const need = (dueH[d] || 0) + carry; firm[d] = d === today ? need : Math.min(need, Math.max(0, capOf(d) - (used0[d] || 0))); carry = need - firm[d]; }
+    // What doesn't fit in today either runs over into the next days, so they aren't as free as they look
+    let over = Math.max(0, (firm[today] || 0) - Math.max(0, capOf(today) - (used0[today] || 0)));
+    for (let d = add(today, 1); d <= last0 && over > 1e-9; d = add(d, 1)) { const k = Math.min(over, Math.max(0, capOf(d) - (used0[d] || 0) - (firm[d] || 0))); firm[d] = (firm[d] || 0) + k; over -= k; }
     const roomOf = f => d => capOf(d) - (used[d] || 0) - (f ? firm[d] || 0 : 0);
-    // The first day it fits, or else the lightest day with at least half an hour free
-    const pickBy = (room, cands, h) => cands.find(d => d >= today && !isOff(d) && room(d) >= Math.max(0.25, Math.min(h, NEED)) - 1e-9) || cands.filter(d => d >= today && !isOff(d) && room(d) >= 0.5 - 1e-9).sort((a, b) => room(b) - room(a) || (a < b ? -1 : 1))[0];
-    const pick = (cands, h) => pickBy(roomOf(true), cands, h) || pickBy(roomOf(false), cands, h);
+    const fitsIn = (room, h) => d => d >= today && !isOff(d) && room(d) >= Math.max(0.25, Math.min(h, NEED)) - 1e-9;
+    const lightest = (list, room) => list.slice().sort((a, b) => room(b) - room(a) || (a < b ? -1 : 1))[0];
+    // The first day it fits, or else the lightest day with at least half an hour free. When real work leaves no such day before
+    // its deadline, the least full day of those it would otherwise fit on (TIGHT: said, rather than called a fit).
+    let TIGHT = 0;
+    const pick = (cands, h) => {
+      const a = roomOf(true), b = roomOf(false); TIGHT = 0;
+      const d = cands.find(fitsIn(a, h)) || lightest(cands.filter(fitsIn(a, 0.5)), a); if (d) return d;
+      TIGHT = 1; return lightest(cands.filter(fitsIn(b, h)), a) || lightest(cands.filter(fitsIn(b, 0.5)), a);
+    };
     const place = (t, d, kind, why, grp) => {
       const a = Object.assign({}, t, {due: d});
       if (kind === "step" || kind === "prep" || (a.start && a.start > d)) a.start = d;
       if (a.slot) a.slot = "";
       use(t, -1); use(a, 1); T[t.id] = a;
       out.changes.push({kind: "task", id: t.id, after: a});
-      out.moves.push(Object.assign({id: t.id, title: t.title, from: t.due, to: d, kind, why, h: hrs(t)}, grp, kind === "prep" ? {sk: t.kind || "", topic: t.topic || ""} : {}));
+      out.moves.push(Object.assign({id: t.id, title: t.title, from: t.due, to: d, kind, why, h: hrs(t)}, grp, kind === "prep" ? {sk: t.kind || "", topic: t.topic || ""} : {}, TIGHT ? {tight: 1} : {}));
     };
     // Later days first (to `hi`), then earlier ones back to today: a session only goes earlier when nothing later has room
     const laterFirst = (c, hi, lo) => { lo = lo && lo > today ? lo : today; const r = forward(c < lo ? lo : add(c, 1), hi); for (let d = add(c > hi ? add(hi, 1) : c, -1), i = 0; d >= lo && i < 120; d = add(d, -1), i++) r.push(d); return r; };
@@ -149854,7 +149940,7 @@ const AUTOPILOT = (() => {
     // One summary per exam or assignment: what moved, the minutes planned on the days it touched (before → after), and
     // for an exam, about how much a day its plan holds until the day before it
     const G = {};
-    out.moves.forEach(m => { const g = G[m.g] || (G[m.g] = {id: m.g, title: m.gt, kind: m.gk, n: 0, missed: 0, fits: true, until: "", perDay: 0, dd: new Set(), dh: {}}); g.n++; if (m.from && m.from < today) g.missed++; [m.from, m.to].forEach((d, i) => { if (isDate(d) && d >= today) { g.dd.add(d); g.dh[d] = (g.dh[d] || 0) + (i ? 1 : -1) * (Number(m.h) || 0); } }); });
+    out.moves.forEach(m => { const g = G[m.g] || (G[m.g] = {id: m.g, title: m.gt, kind: m.gk, n: 0, missed: 0, fits: true, until: "", perDay: 0, dd: new Set(), dh: {}}); g.n++; if (m.tight) g.tight = 1; if (m.from && m.from < today) g.missed++; [m.from, m.to].forEach((d, i) => { if (isDate(d) && d >= today) { g.dd.add(d); g.dh[d] = (g.dh[d] || 0) + (i ? 1 : -1) * (Number(m.h) || 0); } }); });
     out.short.forEach(s => { if (G[s.g]) G[s.g].fits = false; });
     Object.values(G).forEach(g => {
       // this plan's own change on each day, on top of what that day held before Autopilot ran
@@ -149892,18 +149978,29 @@ const AUTOPILOT = (() => {
   // Autopilot is doing the Catch Up work itself, so the Today cards for it stay out of the way
   const handles = () => !locked() && mode() === "on";
 
+  // What's left of today: Time Today, and no more than the free time from now to the end of the study day (at 10:30 pm that is half
+  // an hour, not a full day)
+  function todayLeft(){
+    try {
+      const av = availToday(), sd = av.sd; if (sd.date !== todayISO()) return Infinity;
+      return Math.max(0, Math.min(todayHours(), (sd.night ? sd.end - sd.start : sd.left) / 60, av.res && isNum(av.res.total) ? av.res.total / 60 : Infinity));
+    } catch (e) { return Infinity; }
+  }
   // Free study hours per day, as Today's Plan counts them (availability, or daily hours less long class days); none on a day off
   function capMap(from, to){
     const out = {}, dh = dailyHours(); let AD = null, B = {m: {}};
     try { if (availActive()) AD = availDays(from, to); } catch (e) {}
     const keep = BUSY_CACHE; try { B = busyDays(from, to); } catch (e) {} finally { BUSY_CACHE = keep; }
     for (let d = from, i = 0; d <= to && i < 60; d = addDays(d, 1), i++) out[d] = dayIsOff(d) ? 0 : Math.min(dh * busyFactor(B.m[d] || 0), AD && AD[d] != null ? AD[d] : Infinity);
+    const today = todayISO(); if (out[today]) out[today] = Math.min(out[today], todayLeft());
     return out;
   }
+  // Past due with no late work taken (or the late window over): it gets no time in Today's Plan, so none is kept for it here
+  const closed = t => { try { if (dueDate(t).getTime() > Date.now()) return false; const lu = lateUntilOf(t); return lateOf(t) === "none" || !!(lu && lu < nowStamp()); } catch (e) { return false; } };
   function compute(only){
     const today = todayISO(), off = {};
     Object.keys(offMap()).forEach(d => { if (d >= today && offMap()[d]) off[d] = 1; });
-    return AP.plan({today, tasks: tasksArr(), off, cap: capMap(today, addDays(today, AP.HORIZON + 21)), dh: dailyHours(), only,
+    return AP.plan({today, tasks: tasksArr(), off, cap: capMap(today, addDays(today, AP.HORIZON + 21)), dh: dailyHours(), only, left: t => closed(t) ? 0 : remainingOf(t),
       replanExam: ex => {
         const r = window.SBPREP && SBPREP.replanChanges ? SBPREP.replanChanges(ex.id) : null;
         if (!r) return {ok: false};
@@ -149922,9 +150019,9 @@ const AUTOPILOT = (() => {
     const post = {}; before.forEach(b => { post[b.id] = sig(state.tasks[b.id]); });
     return {before, post};
   }
-  const slim = m => ({id: m.id, k: m.kind || "", title: String(m.title || "Untitled").slice(0, 90), from: m.from || "", to: m.to || "", why: String(m.why || "").slice(0, 120), g: m.g || "", sk: m.sk || "", tp: String(m.topic || "").slice(0, 80), h: Number(m.h) || 0});
+  const slim = m => ({id: m.id, k: m.kind || "", title: String(m.title || "Untitled").slice(0, 90), from: m.from || "", to: m.to || "", why: String(m.why || "").slice(0, 120), g: m.g || "", sk: m.sk || "", tp: String(m.topic || "").slice(0, 80), h: Number(m.h) || 0, tight: m.tight ? 1 : 0});
   const slimS = s => ({title: String(s.title || "Untitled").slice(0, 90), text: String(s.text || "").slice(0, 200), g: s.g || ""});
-  const slimG = g => ({id: g.id, title: String(g.title || "").slice(0, 90), kind: g.kind, n: g.n, missed: g.missed, fits: !!g.fits, until: g.until || "", perDay: g.perDay || 0, days: (g.days || []).slice(0, 7)});
+  const slimG = g => ({id: g.id, title: String(g.title || "").slice(0, 90), kind: g.kind, n: g.n, missed: g.missed, fits: !!g.fits, tight: g.tight ? 1 : 0, until: g.until || "", perDay: g.perDay || 0, days: (g.days || []).slice(0, 7)});
   // A bigger plan the student said Not Now to stays quiet for a week, unless it grows
   const declined = () => { const v = cfg().declined; return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   const askable = a => { const d = declined()[a.id]; return !(d && AP.isDate(d.day) && d.day > addDays(todayISO(), -7) && a.add <= (Number(d.add) || 0)); };
@@ -149980,7 +150077,7 @@ const AUTOPILOT = (() => {
     if (!res.changes.length) { record("done", res, {seen: true}); lsSet(null); scheduleRender(); toast(res.short.length ? "Nothing can move right now without missing a deadline." : "Nothing needs moving now."); return; }
     const r = moveNow(res);
     if (dlg.open && dlg.querySelector(".ap-sheet")) dlg.close();
-    toast(`Autopilot moved ${sessions(r.n, r.moves)}.`, undo);
+    toast(`Autopilot moved ${sessions(r.n, r.moves)}${toDays(r.moves)}.`, undo);
   }
   // Puts back what the run moved (all of it, or one exam's or assignment's part), except what the student changed since
   function putBack(ids){
@@ -150060,6 +150157,12 @@ const AUTOPILOT = (() => {
   const dayWord = d => { const n = dayDiff(todayISO(), d); return n === 0 ? "today" : n === 1 ? "tomorrow" : n > 1 && n < 7 ? parse(d).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(d); };
   const andList = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   const mins = m => { m = Math.max(0, Math.round(m / 5) * 5); const h = Math.floor(m / 60), r = m % 60; return h && r ? `${h}h ${r}m` : h ? `${h}h` : `${r}m`; };
+  // " to today and Fri": where the moved sessions went, so the line answers it without opening anything (" to the next 5 days"
+  // past three days)
+  const toDays = moves => { const ds = [...new Set((moves || []).map(m => m.to).filter(AP.isDate))].sort(); return !ds.length ? "" : ds.length <= 3 ? " to " + andList(ds.map(dayWord)) : ` to ${ds.length} days by ${dayWord(ds[ds.length - 1])}`; };
+  // Whether the next 7 days have time for the work due in them (the Time Cushion's own figures), so the line never says it all
+  // fits beside a pill that says you're hours short
+  const weekFits = () => { try { const c = window.SBCUSH && SBCUSH.now(); return !(c && (c.groups || []).some(g => g.dl <= 7 && g.mins < 0)); } catch (e) { return true; } };
   function lineHtml(){
     try {
       const today = todayISO(), parts = [], sep = ` <span aria-hidden="true">·</span> `;
@@ -150069,8 +150172,8 @@ const AUTOPILOT = (() => {
       if (!locked() && r && r.day === today && !r.seen && !r.undone && (r.n || (r.short || []).length) && (r.kind === "ask" ? mode() === "ask" : true)) {
         const k = (r.short || []).length;
         let t, a;
-        if (r.kind === "ask" && r.n) { t = `Autopilot can move ${sessions(r.n, r.moves)} to fit your plan.`; a = `<button type="button" class="link-btn" data-act="ap-open">See What Changes</button>${sep}<button type="button" class="link-btn" data-act="ap-apply">Apply</button>${sep}<button type="button" class="link-btn" data-act="ap-dismiss">Not Now</button>`; }
-        else if (r.n) { t = `Autopilot moved ${sessions(r.n, r.moves)}. ${k ? `${k === 1 ? "One thing" : k + " things"} couldn't fit before ${k === 1 ? "its deadline" : "their deadlines"}.` : "Your week still fits."}`; a = `<button type="button" class="link-btn" data-act="ap-open">See What Changed</button>${canUndo(r) ? `${sep}<button type="button" class="link-btn" data-act="ap-undo">Undo</button>` : ""}`; }
+        if (r.kind === "ask" && r.n) { t = `Autopilot can move ${sessions(r.n, r.moves)}${toDays(r.moves)}.`; a = `<button type="button" class="link-btn" data-act="ap-open">See What Changes</button>${sep}<button type="button" class="link-btn" data-act="ap-apply">Apply</button>${sep}<button type="button" class="link-btn" data-act="ap-dismiss">Not Now</button>`; }
+        else if (r.n) { t = `Autopilot moved ${sessions(r.n, r.moves)}${toDays(r.moves)}. ${k ? `${k === 1 ? "One thing" : k + " things"} couldn't fit before ${k === 1 ? "its deadline" : "their deadlines"}.` : (r.moves || []).some(m => m.tight) ? "It's a tight fit." : weekFits() ? "Your week still fits." : ""}`.trim(); a = `<button type="button" class="link-btn" data-act="ap-open">See What Changed</button>${canUndo(r) ? `${sep}<button type="button" class="link-btn" data-act="ap-undo">Undo</button>` : ""}`; }
         else { t = `Autopilot couldn't find time for ${things(k)} before ${k === 1 ? "its deadline" : "their deadlines"}.`; a = `<button type="button" class="link-btn" data-act="ap-open">See Why</button>`; }
         parts.push(`<div class="ap-line" role="status" data-kind="${esc(r.kind)}"><span class="ap-t">${esc(t)}</span> <span class="ap-a">${a}${r.kind === "ask" && r.n ? "" : `<button type="button" class="icon-btn sm" data-act="ap-dismiss" aria-label="Dismiss">${CLOSE}</button>`}</span></div>`);
       }
@@ -150111,7 +150214,7 @@ const AUTOPILOT = (() => {
       try { localStorage.setItem(LS_PAIN, todayISO()); } catch (e) {}
       const r = moveNow(res);
       const left = weekLeft();
-      toast(`Autopilot moved ${sessions(r.n, r.moves)}. ${left > 0 ? PLAN.freeLabel("week", {as: "line", n: left}) : "That was this month's free Fix My Week."}`, undo);
+      toast(`Autopilot moved ${sessions(r.n, r.moves)}${toDays(r.moves)}. ${left > 0 ? PLAN.freeLabel("week", {as: "line", n: left}) : "That was this month's free Fix My Week."}`, undo);
     } catch (e) { console.warn("fix my week", e); } finally { fixing = false; }
   }
   function painSheet(){
@@ -150132,8 +150235,8 @@ const AUTOPILOT = (() => {
   function groupSummary(g, moves){
     const u = UNIT[g.kind] || "session", n = moves.length, to = [...new Set(moves.map(m => m.to).filter(Boolean))].sort().map(dayWord);
     const did = n ? `${n} ${g.missed === n ? "missed " : ""}${u}${n === 1 ? "" : "s"} moved to ${andList(to)}.` : "";
-    const fit = g.kind === "exam" ? (g.fits ? `Your plan still fits${g.perDay ? `: about ${mins(g.perDay)} a day until ${fmtShort(g.until)}` : ""}.` : "Not everything fits before the exam.")
-      : g.kind === "step" ? (g.fits ? `Its steps still fit before it's due${g.until ? " " + fmtShort(addDays(g.until, 1)) : ""}.` : "A step couldn't fit before it's due.") : "";
+    const fit = g.kind === "exam" ? (g.fits ? `${g.tight ? "It's a tight fit" : "Your plan still fits"}${g.perDay ? `: about ${mins(g.perDay)} a day until ${fmtShort(g.until)}` : ""}.` : "Not everything fits before the exam.")
+      : g.kind === "step" ? (g.fits && g.tight ? `It's a tight fit before it's due${g.until ? " " + fmtShort(addDays(g.until, 1)) : ""}.` : g.fits ? `Its steps still fit before it's due${g.until ? " " + fmtShort(addDays(g.until, 1)) : ""}.` : "A step couldn't fit before it's due.") : "";
     return [did, fit].filter(Boolean).join(" ");
   }
   // The minutes of study planned on each day it touched, before and after, as two small bars
@@ -150346,18 +150449,36 @@ const AUTOPILOT = (() => {
   const liveCourses = () => coursesArr().filter(c => !c.archived && !c.archivedTerm);
   const hhmm = min => { try { return typeof availMin === "function" ? availMin(min) : `${Math.floor(min / 60)}:00`; } catch (e) { return `${Math.floor(min / 60)}:00`; } };
 
-  /* When the coming days have room: tomorrow onwards, lightest first (the Crunch Forecast's load), earliest on a tie */
-  function roomDays(n, from){
+  /* When the coming days have room: from tomorrow (or `from`), lightest first (the Crunch Forecast's load), earliest on a tie. Never a
+     day off or a day past `until`; days with less than `min` minutes of free study time come last, not first. */
+  function roomDays(n, from, o){
+    o = o || {};
     const start = from || addDays(todayISO(), 1), m = (() => { try { return window.SBCRUNCH ? SBCRUNCH.model() : null; } catch (e) { return null; } })(), days = [];
-    for (let i = 0; i < 7; i++) { const d = addDays(start, i), D = m && (m.days || []).find(x => x.date === d); days.push({date: d, ratio: D ? D.ratio : 0}); }
-    const R = RS(), extra = {}, out = [];
-    for (let k = 0; k < n; k++) {
-      const d = R ? R.pickDay(days.filter(x => !out.includes(x.date)), extra) : days.filter(x => !out.includes(x.date))[0].date;
+    const info = (() => { try { return SBFIX.dayInfo(start, addDays(start, 6)); } catch (e) { return null; } })();
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(start, i); if ((o.until && d > o.until) || dayIsOff(d)) continue;
+      const D = m && (m.days || []).find(x => x.date === d); let full = 0;
+      try { if (info && info(d).room < (o.min || 45)) full = 10; } catch (e) {}
+      days.push({date: d, ratio: (D ? D.ratio : 0) + full});
+    }
+    const R = RS(), extra = o.extra || {}, out = [];
+    for (let k = 0; k < n && days.length; k++) {
+      const left = days.filter(x => !out.includes(x.date)), c = left.length ? left : days, d = R ? R.pickDay(c, extra) : c[0].date;
       if (!d) break; out.push(d); extra[d] = (extra[d] || 0) + 0.5;
     }
     return out.sort();
   }
-  const sessionTask = (cid, day, min, k) => normTask({id: uid(), title: `Study ${cname(cid) || "for your course"}`.slice(0, 190), type: "Study", courseId: cid, start: day, due: day, hours: Math.round(min / 60 * 100) / 100, priority: "med", status: "todo", created: Date.now(), coach: k});
+  // What an added session is for: the course's deck with the least of it known, so the session says what to study and opens it
+  function weakDeck(cid){
+    try {
+      return decksArr().filter(d => d.courseId === cid && !d.archived && !isQuizHolder(d)).map(d => ({d, s: deckStats(d)})).filter(x => x.s.total >= 3 && x.s.known < 90)
+        .sort((x, y) => x.s.known - y.s.known || y.s.total - x.s.total)[0] || null;
+    } catch (e) { return null; }
+  }
+  const sessionTask = (cid, day, min, k) => {
+    const w = weakDeck(cid), n = cname(cid) || "for your course";
+    return normTask(Object.assign({id: uid(), title: `Study ${n}${w ? ": " + w.d.name : ""}`.slice(0, 190), type: "Study", courseId: cid, start: day, due: day, hours: Math.round(min / 60 * 100) / 100, priority: "med", status: "todo", created: Date.now(), coach: k}, w ? {studyDecks: [w.d.id]} : {}));
+  };
 
   /* The focus log by part of the day, last 30 days */
   const PARTS = [["morning", "morning", 9 * 60, h => h >= 5 && h < 12], ["afternoon", "afternoon", 14 * 60, h => h >= 12 && h < 17], ["evening", "evening", 18 * 60, h => h >= 17 && h < 21], ["late", "late evening", 21 * 60, h => h >= 21 || h < 5]];
@@ -150375,7 +150496,22 @@ const AUTOPILOT = (() => {
   }
   const pinStart = (t, day) => { const p = (Array.isArray(t.pins) ? t.pins : []).filter(x => x && x.date === day && x.e > x.s).sort((a, b) => a.s - b.s)[0]; if (p) return p.s; const m = /^(\d{1,2}):(\d{2})$/.exec(t.slot || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
+  // The last day a session can go to: the day before the exam or assignment it's for ("" when that has passed or is done)
+  const untilOf = t => { const id = t.prepFor || t.breakdownOf; if (!id) return "9999-12-31"; const p = state.tasks[id]; return !p || p.status === "done" ? "" : p.due ? addDays(p.due, -1) : "9999-12-31"; };
+
   /* ===== The moves ===== */
+  // Free time for `min` minutes on a day inside a part of the day (PARTS), nearest its usual start: clear of classes, events, busy
+  // times and other pinned study. null when there is none, and then the move isn't offered.
+  const SPAN = {morning: [300, 720], afternoon: [720, 1020], evening: [1020, 1260], late: [1260, 1740]};
+  function freeStart(day, part, min){
+    let W = null; try { W = SBFIX.dayInfo(day, day)(day).windows; } catch (e) { return null; }
+    const [lo, hi] = SPAN[part[0]], best = [];
+    (W || []).forEach(w => {
+      const a = Math.ceil(Math.max(w.s, lo) / 15) * 15, b = Math.min(w.e - min, hi - 15); if (a > b) return;
+      const at = Math.max(a, Math.min(part[2], Math.floor(b / 15) * 15)); best.push(at);
+    });
+    return best.length ? best.sort((x, y) => Math.abs(x - part[2]) - Math.abs(y - part[2]))[0] : null;
+  }
   // period: the Weekly Review's {weekStart, weekEnd}. -> [{key, k, say, btn, ...}] at most 3, strongest evidence first
   function movesFor(period){
     const out = [], used = new Set(), today = todayISO();
@@ -150385,13 +150521,16 @@ const AUTOPILOT = (() => {
     done.forEach(r => used.add(r.key));
     const push = m => { if (out.length < max && !used.has(m.key)) { used.add(m.key); out.push(m); } };
     const courses = liveCourses();
-    // 1. The least-studied course whose grade is falling: add 2 sessions
+    // 1. The course whose grade needs it most (the biggest drop, and under its goal counts for more), least study time on a tie:
+    //    add 2 sessions. A drop under 2 points on a course that is meeting its goal is ordinary marking, not a trend.
     try {
+      const m = M(), under = c => { try { const g = m && m.courseGrade(c); return g && window.SBFIX && SBFIX.fixable(g) ? g : null; } catch (e) { return null; } };
       const rows = courses.map(c => ({c, min: Math.round(st.byCourse[c.id] || 0), tr: window.SBPRO && SBPRO.trend ? SBPRO.trend(c) : null}));
-      const down = rows.filter(r => r.tr && r.tr.dir === "down" && r.tr.n >= 2).sort((x, y) => x.min - y.min);
+      const down = rows.filter(r => r.tr && r.tr.dir === "down" && r.tr.n >= 2).map(r => Object.assign(r, {drop: r.tr.from - r.tr.cur, u: under(r.c)})).filter(r => r.drop >= 2 || r.u)
+        .sort((x, y) => (y.drop + (y.u ? 5 : 0)) - (x.drop + (x.u ? 5 : 0)) || x.min - y.min);
       if (rows.length >= 2 && down.length) {
-        const r = down[0], least = rows.every(o => o.c.id === r.c.id || o.min >= r.min), name = courseLabel(r.c);
-        const say = `${name} got ${r.min ? dur(r.min) + " of" : "no"} study time ${when}${least ? ", the least of your courses" : ""}, and its grade has gone from ${pctTxt(r.tr.from)} to ${pctTxt(r.tr.cur)}.`;
+        const r = down[0], least = rows.every(o => o.c.id === r.c.id || o.min >= r.min), name = courseLabel(r.c), goal = r.u && Number(r.u.g && r.u.g.goal) > 0 ? Number(r.u.g.goal) : 0;
+        const say = `${name} got ${r.min ? dur(r.min) + " of" : "no"} study time ${when}${least ? ", the least of your courses" : ""}, and its grade has gone from ${pctTxt(r.tr.from)} to ${pctTxt(r.tr.cur)}${goal ? `, under your goal of ${pctTxt(goal)}` : ""}.`;
         push({key: "course:" + r.c.id, k: "course", cid: r.c.id, min: r.min, say, btn: `Add 2 ${name} Sessions`, tr: r.tr});
       }
     } catch (e) { console.warn("coach: course", e); }
@@ -150403,29 +150542,30 @@ const AUTOPILOT = (() => {
         if (nx) push({key: "early:" + nx.id, k: "early", id: nx.id, say: `Work you started 3 or more days before it was due averaged ${pctTxt(h.a)} (${plural(h.na, "mark")}). Work started the day before averaged ${pctTxt(h.b)} (${plural(h.nb, "mark")}). ${nx.title} is due ${fmtShort(nx.due)}.`, btn: `Start ${cut(nx.title, 32)} Today`});
       }
     } catch (e) { console.warn("coach: early", e); }
-    // 3. Best focus hours: move tomorrow's session into them
-    try {
-      const bh = bestHours(), tmr = addDays(today, 1);
-      if (bh) {
-        const s = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && t.due === tmr).sort((x, y) => (Number(y.hours) || 0) - (Number(x.hours) || 0))[0];
-        const at = s ? pinStart(s, tmr) : null, inBest = at != null && bh.part[3](Math.floor(at / 60));
-        if (s && !inBest) push({key: "hours:" + s.id, k: "hours", id: s.id, at: bh.part[2], part: bh.part[1], say: `Your focus sessions in the ${bh.part[1]} last about ${dur(bh.a)}, against ${dur(bh.lowA)} in the ${bh.low[1]} (${plural(bh.total, "session")} in the last 30 days). Tomorrow you have ${s.title}.`, btn: `Move It to ${hhmm(bh.part[2])} Tomorrow`});
-      }
-    } catch (e) { console.warn("coach: hours", e); }
-    // 4. An exam within 3 weeks with no Prep Plan
+    // 3. An exam within 3 weeks with no Prep Plan
     try {
       if (window.SBPREP) {
         const ex = tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && t.status !== "done" && t.due && t.due >= today && t.due <= addDays(today, 21) && !SBPREP.sessions(t.id).length).sort((x, y) => x.due.localeCompare(y.due))[0];
         if (ex) { const n = dayDiff(today, ex.due); push({key: "prep:" + ex.id, k: "prep", id: ex.id, say: `${ex.title} is ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days, on ${fmtShort(ex.due)}`}, and it has no Prep Plan yet.`, btn: "Plan My Prep"}); }
       }
     } catch (e) { console.warn("coach: prep", e); }
+    // 4. Best focus hours: move tomorrow's session into them
+    try {
+      const bh = bestHours(), tmr = addDays(today, 1);
+      if (bh) {
+        const s = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && t.due === tmr).sort((x, y) => (Number(y.hours) || 0) - (Number(x.hours) || 0))[0];
+        const at = s ? pinStart(s, tmr) : null, inBest = at != null && bh.part[3](Math.floor(at / 60));
+        const free = s && !inBest ? freeStart(tmr, bh.part, Math.max(15, Math.round((Number(s.hours) || 0.75) * 60))) : null;
+        if (s && !inBest && free != null) push({key: "hours:" + s.id, k: "hours", id: s.id, at: free, part: bh.part[1], say: `Your focus sessions in the ${bh.part[1]} last about ${dur(bh.a)}, against ${dur(bh.lowA)} in the ${bh.low[1]} (${plural(bh.total, "session")} in the last 30 days). Tomorrow you have ${s.title}.`, btn: `Move It to ${hhmm(free)} Tomorrow`});
+      }
+    } catch (e) { console.warn("coach: hours", e); }
     // 5. Planned against actual study time, per course
     try {
       const pl = plannedOf(a, b), rows = Object.keys(pl).filter(c => c && courseOf(c) && !used.has("course:" + c)).map(c => ({c, plan: pl[c], did: Math.round(st.byCourse[c] || 0)}))
         .filter(r => r.plan >= 60 && r.did < r.plan * 0.6).sort((x, y) => (y.plan - y.did) - (x.plan - x.did));
       const r = rows[0];
       if (r) {
-        const missed = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && (t.courseId || "") === r.c && t.due && t.due >= a && t.due < today);
+        const missed = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && (t.courseId || "") === r.c && t.due && t.due >= a && t.due < today && untilOf(t) >= today);
         const short = Math.min(90, Math.max(30, Math.round((r.plan - r.did) / 15) * 15)), name = cname(r.c);
         push({key: "planned:" + r.c, k: "planned", cid: r.c, ids: missed.map(t => t.id), add: missed.length ? 0 : short,
           say: `You planned ${dur(r.plan)} of ${name} study ${when} and did ${r.did ? dur(r.did) : "none"}.${missed.length ? ` ${plural(missed.length, "session")} ${missed.length === 1 ? "is" : "are"} still open from earlier days.` : ""}`,
@@ -150437,7 +150577,9 @@ const AUTOPILOT = (() => {
 
   /* ===== Apply: one undoable batch ===== */
   const applied = () => (Array.isArray(cfg().applied) ? cfg().applied : []).filter(r => r && r.key && r.wk);
-  const appliedFor = wk => applied().filter(r => r.wk === wk);
+  // Plan My Prep opens the planner, and the student may close it again: it counts as applied only once the exam has a Prep Plan
+  const made = r => r.k !== "prep" || !!(window.SBPREP && state.tasks[r.id] && SBPREP.sessions(r.id).length);
+  const appliedFor = wk => applied().filter(r => r.wk === wk && made(r));
   let UNDO = null;   // {key, wk, changes}
   function lastMark(cid){
     const ts = allTasks().filter(t => (t.courseId || "") === cid && !t.prepFor && markOf(t) != null).sort((x, y) => markAtOf(y) - markAtOf(x));
@@ -150445,7 +150587,7 @@ const AUTOPILOT = (() => {
   }
   function changesFor(mv){
     const today = todayISO();
-    if (mv.k === "course") { const ds = roomDays(2), ts = ds.map(d => sessionTask(mv.cid, d, 45, "course")); return {changes: ts.map(t => ({kind: "task", id: t.id, after: t})), ids: ts.map(t => t.id), days: ds, label: `Added 2 ${cname(mv.cid)} sessions, on ${ds.map(dayName).join(" and ")}`}; }
+    if (mv.k === "course") { const ds = roomDays(2); if (!ds.length) return null; const ts = ds.map(d => sessionTask(mv.cid, d, 45, "course")); return {changes: ts.map(t => ({kind: "task", id: t.id, after: t})), ids: ts.map(t => t.id), days: ds, label: `Added ${plural(ts.length, `${cname(mv.cid)} session`)}, on ${ds.map(dayName).join(" and ")}`}; }
     if (mv.k === "early") { const t = state.tasks[mv.id]; if (!t) return null; const n = clone(t); n.start = today; return {changes: [{kind: "task", id: t.id, after: n}], ids: [t.id], label: `${cut(t.title, 36)} now starts today`}; }
     if (mv.k === "hours") {
       const t = state.tasks[mv.id]; if (!t) return null; const n = clone(t), day = n.due, min = Math.max(15, Math.round((Number(t.hours) || 0.75) * 60));
@@ -150454,8 +150596,16 @@ const AUTOPILOT = (() => {
       return {changes: [{kind: "task", id: t.id, after: n}], ids: [t.id], label: `${cut(t.title, 36)} moved to ${hhmm(mv.at)} tomorrow`};
     }
     if (mv.k === "planned") {
-      if (mv.ids && mv.ids.length) { const ds = roomDays(mv.ids.length, today), ch = []; mv.ids.forEach((id, i) => { const t = state.tasks[id]; if (!t) return; const n = clone(t); n.due = ds[i] || ds[ds.length - 1]; n.start = n.due; n.pins = (n.pins || []).filter(p => p && p.date >= today); ch.push({kind: "task", id, after: n}); }); return ch.length ? {changes: ch, ids: ch.map(c => c.id), label: `Moved ${plural(ch.length, `${cname(mv.cid)} session`)} into this week`} : null; }
-      const d = roomDays(1)[0], t = sessionTask(mv.cid, d, mv.add, "planned"); return {changes: [{kind: "task", id: t.id, after: t}], ids: [t.id], label: `Added a ${fmtMins(mv.add)} ${cname(mv.cid)} session on ${dayName(d)}`};
+      if (mv.ids && mv.ids.length) {
+        // soonest deadline first, each to a day with room before the exam or assignment it's for
+        const ch = [], extra = {};
+        mv.ids.map(id => state.tasks[id]).filter(Boolean).sort((x, y) => untilOf(x).localeCompare(untilOf(y))).forEach(t => {
+          const d = roomDays(1, today, {until: untilOf(t), min: Math.round((Number(t.hours) || 0.75) * 60), extra})[0]; if (!d) return;
+          const n = clone(t); n.due = d; n.start = d; if (n.slot) n.slot = ""; n.pins = (n.pins || []).filter(p => p && p.date >= today); ch.push({kind: "task", id: t.id, after: n});
+        });
+        return ch.length ? {changes: ch, ids: ch.map(c => c.id), label: `Moved ${plural(ch.length, `${cname(mv.cid)} session`)} into this week`} : null;
+      }
+      const d = roomDays(1, "", {min: mv.add})[0]; if (!d) return null; const t = sessionTask(mv.cid, d, mv.add, "planned"); return {changes: [{kind: "task", id: t.id, after: t}], ids: [t.id], label: `Added a ${fmtMins(mv.add)} ${cname(mv.cid)} session on ${dayName(d)}`};
     }
     return null;
   }
@@ -150468,7 +150618,7 @@ const AUTOPILOT = (() => {
     const period = {weekStart: wk, weekEnd: R.add(wk, 6)}, mv = movesFor(period).find(m => m.key === key);
     if (!mv) { toast("That move no longer fits your plan."); return false; }
     if (mv.k === "prep") {
-      record(mv, wk, [mv.id], {label: `Opened Plan My Prep for ${cut(mv.btn && state.tasks[mv.id] ? state.tasks[mv.id].title : "", 40)}`});
+      record(mv, wk, [mv.id], {label: `Made a Prep Plan for ${cut(state.tasks[mv.id] ? state.tasks[mv.id].title : "your exam", 40)}`});
       if (dlg.open) dlg.close();
       setTimeout(() => { try { SBPREP.open(mv.id); } catch (e) {} }, 30);
       return true;
@@ -150520,7 +150670,8 @@ const AUTOPILOT = (() => {
     if (r.k === "prep") {
       const ex = state.tasks[r.id]; if (!ex) return "";
       const ss = window.SBPREP ? SBPREP.sessions(ex.id) : [], dn = ss.filter(t => t.status === "done").length;
-      if (!ss.length) return `${ex.title} still has no Prep Plan.`;
+      // opened and closed again: with the exam still ahead the move is offered again, so there is nothing to report
+      if (!ss.length) return ex.due && ex.due >= today ? "" : `${ex.title} had no Prep Plan.`;
       let s = `You made a Prep Plan for ${ex.title}: ${dn} of ${ss.length} sessions done so far.`;
       const p = markOf(ex); if (p != null) s += ` It got ${pctTxt(p)}.`;
       return s;
@@ -150582,7 +150733,7 @@ const AUTOPILOT = (() => {
 
   /* ===== In the Weekly Review ===== */
   const moveLi = (mv, wk) => `<li class="cch-mv"><p>${esc(mv.say)}</p><button type="button" class="btn small cch-apply" data-act="coach-apply" data-id="${esc(mv.key)}" data-wk="${esc(wk)}">${esc(mv.btn)}</button></li>`;
-  const doneLi = (r, wk) => `<li class="cch-mv is-done"><p>${esc(r.label || "Applied.")}.</p><p class="cch-done mini">Applied ${esc(fmtShort(r.day))}.${UNDO && UNDO.key === r.key && UNDO.wk === wk ? ` <button type="button" class="link-btn" data-act="coach-undo">Undo</button>` : ""}</p></li>`;
+  const doneLi = (r, wk) => `<li class="cch-mv is-done"><p>${esc(String(r.label || "Applied").replace(/^Opened Plan My Prep for/, "Made a Prep Plan for").replace(/\.$/, ""))}.</p><p class="cch-done mini">Applied ${esc(fmtShort(r.day))}.${UNDO && UNDO.key === r.key && UNDO.wk === wk ? ` <button type="button" class="link-btn" data-act="coach-undo">Undo</button>` : ""}</p></li>`;
   function reviewHtml(period){
     const wk = period.weekStart, did = appliedFor(wk), mv = movesFor(period), back = reportHtml(period), n = did.length + mv.length;
     if (!n && !back) return "";
