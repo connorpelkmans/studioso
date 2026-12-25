@@ -16,7 +16,7 @@
         <path d="M-15.6 16.8L-12 12.4L-7.6 14.6L-4 11.8L1.4 15.2L6 13.4L9.4 17L14 17.8A23 23 0 0 1 -15.6 16.8Z" fill="#8A6545"/><path d="M-17.4 7.4L-14.6 5.6L-13.4 8.6L-16 10.4ZM12 10.6L14.8 9.4L15 12Z" fill="#8A6545"/>
         <path d="M7 -18Q14 -15 17.4 -8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" opacity=".9"/><circle r="23" fill="none" ${SO}/></g>
         <path d="M17 58L15.6 50.4L21 56.4L24 49.6L26 57ZM40 57.6L43 51L44.6 57Z" fill="#2F6146" ${S1}/>`,
-      // a leather boot nobody has cleaned since last week
+      // a leather soccer shoe nobody has cleaned since last week
       soccer_boot: `${lg("soccer-tp-bt", "#7E4A33", "#55301F")}
         <path d="M10 53H17V59H11ZM22 53H28V59H22.6ZM44 53H50V59H44.6ZM54 52H59V57.6H54.6Z" fill="#D3C3A0" ${S1}/>
         <path d="M8 12Q17 8 28 10L31 24Q36 32 47 35Q60 38 61 47Q61 53 55 53.6H11Q6.6 53.6 7 48Q9 38 7.6 28Q6.6 19 8 12Z" fill="url(#soccer-tp-bt)" ${SO}/>
@@ -26,7 +26,7 @@
         ${ln("M10.6 14.4Q15 12.6 19 12.8", "#C08A68", 2, .8)}
         <path d="M7 45.4L11 42.4L15 46.4L20 43.4L24.6 47.8L31 45L37 48.4L43 46.4L49 49.4L56 47.8L61 49.4Q60.6 53.6 55 53.6H11Q6.6 53.6 7 48Z" fill="#9A7550"/><path d="M49.6 41.8L52.6 41L52 43.6ZM15 36.6L18 35.6L17.6 38.6Z" fill="#9A7550"/>
         <path d="M7 48Q9 38 7.6 28Q6.6 19 8 12Q17 8 28 10L31 24Q36 32 47 35Q60 38 61 47Q61 53 55 53.6H11Q6.6 53.6 7 48Z" fill="none" ${SO}/>`,
-      // from the tea hut, on its paper tray, first bite gone
+      // from the snack stand, on its paper tray, first bite gone
       soccer_pie: `${lg("soccer-tp-pi", "#E9B266", "#C07E36")}
         ${L("M22 14Q18 10.6 21.6 7.4T21 2.4M35.6 12Q31.6 8.8 35.2 5.6T35 1.8", "#F3E7CB", 2)}
         <path d="M4 43L60 41.6L54.4 58Q32 61.4 9.4 58.4Z" fill="#F3E7CB" ${SO}/><path d="M9.6 44.4L13.4 57.6M50.6 43.4L47.6 57.4" fill="none" stroke="#C9472F" stroke-width="3"/><path d="M20.4 45L22.4 58.6M40.6 44.6L39 58.4M30.6 45L30.6 59" fill="none" stroke="#C9472F" stroke-width="3"/>
@@ -56,7 +56,7 @@
         <path d="M14 41.4Q31 38.4 49 42L49.6 52Q32 48.6 14 52Z" fill="#20303C" ${SO}/><path d="M40 41L58.6 44.4Q61.4 46.6 59.8 50.2L57 53.4L40.4 50.2Z" fill="#C9472F" ${S2}/>${ln("M44.4 44.6L55.4 46.6", "#EFA58E", 1.6, .9)}
         <path d="M15.4 52Q31 49 47.6 51.6L47 58.6Q31 56.4 16.4 59Z" fill="#F3E7CB" ${S2}/>${ln("M20.4 52.4V57.4M26 51.8V56.8M31.8 51.6V56.6M37.6 51.8V56.8M43 52.2V57.2", "#BFB08C", 1.5)}${ln("M10.6 27.4L15 31", "#fff", 2, .7)}
         <path d="M18.6 38.4L22.4 36.8L24 39.4ZM36.4 27.4L39.6 26.6L40.2 29.4Z" fill="#8A6545"/>`,
-      // half time
+      // halftime
       soccer_oranges: `${lg("soccer-tp-or", "#F0A24A", "#E2832E")}
         <path d="M3 47Q32 40 61 47Q58 58.4 32 58.8Q6 58.4 3 47Z" fill="#D3E0DC" ${SO}/><path d="M9 48.4Q32 43 55 48.4Q50 54.4 32 54.4Q14 54.4 9 48.4Z" fill="#F7F4E8"/><path d="M6.4 50Q12 56 25 57" fill="none" stroke="#40708A" stroke-width="2" stroke-linecap="round"/>
         <g transform="rotate(9 44 38)"><path d="M26.6 32.6Q28 48 43 48.4Q58 47.6 59.4 32Q43 28.4 26.6 32.6Z" fill="#D9772E" ${SO}/><path d="M29.4 33.6Q31 45.4 43 45.8Q55 45 56.6 33Q43 30.2 29.4 33.6Z" fill="#FBE9C4"/><path d="M31.4 34.4L41 32.8L36.4 42.8Q32.4 39.6 31.4 34.4ZM42.4 32.8L43.8 32.8L48.6 42.6Q43.6 45.2 38 43.6ZM45.4 32.8L54.6 34Q53.4 39.4 50 41.8Z" fill="url(#soccer-tp-or)"/></g>

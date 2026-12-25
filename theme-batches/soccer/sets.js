@@ -1,13 +1,13 @@
-/* Signature Set of the Match Day theme (soccer): what a regular on the terrace turns up in. Drawn with the shared kit (COMP_SET_KIT in 98-comp-sets.js),
+/* Signature Set of the Match Day theme (soccer): what a regular in the grandstand turns up in. Drawn with the shared kit (COMP_SET_KIT in 98-comp-sets.js),
    on the same anchors as every other set piece. */
 COMP_SETS.push(
-  {id: "terrace", name: "Terrace Regular", theme: "Hobbies", skins: ["soccer"], blurb: "A half-time pie worn as a hat, still steaming, shades cut from the goal net with a ball stuck in one side, a bar scarf and the number nine off the scoreboard.", pieces: ["set-piehat", "set-netshades", "set-barscarf", "set-ninetile"]}
+  {id: "terrace", name: "Grandstand Regular", theme: "Hobbies", skins: ["soccer"], blurb: "A halftime pie worn as a hat, still steaming, shades cut from the goal net with a ball stuck in one side, a striped fan scarf and the number nine off the scoreboard.", pieces: ["set-piehat", "set-netshades", "set-barscarf", "set-ninetile"]}
 );
 COMP_SET_PARTS.push((K, T) => {
   const {OUT, INK} = K, {f, WF, WS, A, line2, bandD, temples} = T;
   const head = [
-    // a meat pie from the tea hut, in its striped paper case, with a crimped lid and two vents
-    {id: "set-piehat", name: "Half-Time Pie Hat", def: "#DDA254", anim: true, icon: [11, .8], art: () =>
+    // a hot pie from the snack stand, in its striped paper case, with a crimped lid and two vents
+    {id: "set-piehat", name: "Halftime Pie Hat", def: "#DDA254", anim: true, icon: [11, .8], art: () =>
       `${A("rise", line2("M-4.6 -16.6q-2.4 -2 0 -4t0 -4.2", 1.5, "#FFF9EA"), "transform-origin:-4.6px -16px")}${A("rise", line2("M4.4 -17q-2.2 -1.8 0 -3.6t0 -3.8", 1.5, "#FFF9EA"), "transform-origin:4.4px -16px;animation-delay:-.8s")}
       <path d="M-14.6 -7.4L-12.2 2.6Q0 5.4 12.2 2.6L14.6 -7.4Z" fill="#FFF6E0" ${OUT(2.2)}/><path d="M-12.6 -6.4L-10.8 3.1L-7.6 3.6L-8.6 -6ZM-5 -5.8L-4.4 4.1L-1 4.3L-1.1 -5.6ZM2.6 -5.6L2.4 4.3L5.8 3.9L6.6 -5.8ZM10 -6L9 3.4L11.6 2.8L13.6 -6.6Z" fill="#C9472F"/><path d="M-14.6 -7.4L-12.2 2.6Q0 5.4 12.2 2.6L14.6 -7.4Z" fill="none" ${OUT(2.2)}/>
       <path d="M-17.2 -6.8Q-18.4 -9.4 -15.8 -10.6Q-13 -15.6 -5.4 -16.8Q0 -17.6 5.6 -16.8Q13 -15.6 15.8 -10.6Q18.4 -9.4 17.2 -6.8Q16.4 -4.6 13.6 -5.2Q12 -3 9 -4.2Q7 -2.2 4.2 -3.6Q2 -1.8 -.4 -3.4Q-3 -1.8 -5 -3.6Q-7.6 -2.2 -9.4 -4.2Q-12.2 -3 -13.8 -5.2Q-16.6 -4.6 -17.2 -6.8Z" ${WF} ${OUT(2.4)}/>
@@ -27,7 +27,7 @@ COMP_SET_PARTS.push((K, T) => {
   ];
   const neck = [
     // a bar scarf, knitted at home, with one end left to swing
-    {id: "set-barscarf", name: "Terrace Bar Scarf", def: "#C9472F", anim: true, icon: [-7, .85], art: hw => {
+    {id: "set-barscarf", name: "Striped Fan Scarf", def: "#C9472F", anim: true, icon: [-7, .85], art: hw => {
       const B = bandD(hw, -5, 3.2, 4.4, 3.6), k = f(-Math.min(hw * .46, 11)), w = 5.6, x0 = -hw - 5, TL = `M${f(+k - 4.6)} 5.4L${f(+k - 5.4)} 21L${f(+k + 4.4)} 21.6L${f(+k + 4.8)} 5.8Z`;
       let bars = "", rib = ""; for (let x = x0 + w * .6, i = 0; x < hw + 6; x += w, i++) { if (i % 2) bars += `<rect x="${f(x)}" y="-8" width="${w}" height="22" fill="#FFF6E0"/>`; rib += `<path d="M${f(x)} -8V14M${f(x + w / 2)} -8V14" stroke="${INK}" stroke-opacity=".13" stroke-width=".8"/>`; }
       const fr = [0, 1, 2, 3, 4].map(i => { const x = +k - 4.4 + i * 2.1; return `<path d="M${f(x)} ${f(21.2 + i * .1)}v2.8" stroke="${INK}" stroke-width="2.5" stroke-linecap="round"/><path d="M${f(x)} ${f(21.2 + i * .1)}v2.8" ${i % 2 ? `stroke="#FFF6E0"` : WS("#C9472F")} stroke-width="1.1" stroke-linecap="round"/>`; }).join("");
