@@ -2092,7 +2092,9 @@ Return JSON only.`;
     return rec.status === "ok" ? rec : null;
   }
   window.SBFILETEXT = async (fid, max) => {
-    const f = state.files[fid], r = f && srcRev(f); if (!r) return "";
+    // a recorded lecture's words are its transcript, already here: its audio has no text to read
+    const f = state.files[fid], lt = lecText(f); if (lt) return lt.slice(0, max || 6000);
+    const r = f && srcRev(f); if (!r) return "";
     const key = r.assetId;
     if (!fileReads.has(key)) { const p = fileTextRec(fid).catch(() => null); fileReads.set(key, p); p.then(rec => { if (!rec) fileReads.delete(key); }); }
     const rec = await fileReads.get(key);
