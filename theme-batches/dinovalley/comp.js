@@ -42,7 +42,7 @@
         cheeks: {lx: 40.4, rx: 79.6, y: 63, w: 4.2, h: 2.6, color: "#FF7F6E"},
         anchors: {top: [60, 32.6, 0.92], neck: [60, 82, 0.92, 0, 50, 86], chest: [60, 92, 0.54], back: [88, 86, 0.8], hands: [60, 99, 0.84]},
         lines: {
-          tap: ["I found a rock. You can have it.", "Which one first? I like the short one.", "My horns are coming in. Can you tell?", "I sat on your notes to keep them warm.", "Read me that bit again, please.", "I bumped the table. Sorry about the pencils.", "You're doing that thing where you frown. It's working.", "I counted to ten today. Almost."],
+          tap: ["I found a rock. You can have it.", "Which one first? I like the short one.", "My horns are coming in. Can you tell?", "I sat on your notes to keep them warm.", "Read me that part again, please.", "I bumped the table. Sorry about the pencils.", "You're doing that thing where you frown. It's working.", "I counted to ten today. Almost."],
           pet: ["Behind the frill, please. I can't reach.", "Mmf. Don't stop."],
           hello: ["You came back! I saved your spot.", "Hi! I heard you from across the lake."],
           morning: ["Morning! The ferns still have water on them.", "I've had two breakfasts. Have you had one?"],
@@ -114,13 +114,13 @@
         cheeks: {lx: 45.8, rx: 74.2, y: 63.4, w: 3.2, h: 2.1, color: "#F58A78"},
         anchors: {top: [60, 21, 0.86], neck: [60, 81.6, 0.9, 0, 69, 74], chest: [60, 91.4, 0.54], back: [94, 72, 0.8], hands: [60, 94, 0.84]},
         lines: {
-          tap: ["I'll come out when I'm ready. Same as you.", "It's warm in here. What's it like out there?", "I made the window bigger today.", "Can you hear me? There's a bit of an echo.", "Knock twice if you need company.", "I heard you explain that. I got it the second time.", "Someone sat on me once. I didn't mind.", "Tell me when the hard page is over."],
-          pet: ["That's my good side.", "Careful, that bit's cracked."],
+          tap: ["I'll come out when I'm ready. Same as you.", "It's warm in here. What's it like out there?", "I made the window bigger today.", "Can you hear me? There's a bit of an echo.", "Knock twice if you need company.", "I heard you explain that. I got it the second time.", "Someone tripped on me once. I didn't mind.", "Tell me when the hard page is over."],
+          pet: ["That's my good side.", "Careful, that part's cracked."],
           hello: ["Oh! It's you. I know your footsteps.", "You're back. I haven't moved."],
           morning: ["Is it morning? It got brighter in here.", "Good morning. I'm still an egg."],
-          night: ["I'm closing the window now. Goodnight.", "It's gone dark in here. Is it bedtime?"],
+          night: ["I'm closing the window now. Goodnight.", "It got dark in here. Is it bedtime?"],
           focus: ["I'll be quiet. I'm good at that.", "We'll stay put until it's done."],
-          done: ["You finished! I nearly came out for that.", "All of it? I felt the ground shake."],
+          done: ["You finished! I almost came out for that.", "All of it? I felt the ground shake."],
           task: ["Crack! Done.", "I heard that one go.", "That's another. Keep going.", "One less. Nice."],
           break: ["Roll your shoulders. I'll roll too.", "Drink something. I'll wait here."]
         }

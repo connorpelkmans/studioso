@@ -8,15 +8,15 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "vetmed", name: "Vet Clinic", group: "majors", desc: "A country vet's surgery with a big dog on the table and a pony at the half door.",
-      light: ["#F6F0DC", "rgba(79,123,59,.1)", "#FFFCF2", "#33291F", "#6B5A46", "#E2D6B6", "#EFE7CD", "#FFFDF6", "#4F7B3B", "#8BB067", "#FFFFFF", "#8E3F24", "#3F2E20", "#F4E8C8", "#FFDF8C"],
+    skin: {id: "vetmed", name: "Vet Clinic", group: "majors", desc: "A country vet clinic with a big dog on the table and a pony at the stable door.",
+      light: ["#F6F0DC", "rgba(79,123,59,.1)", "#FFFCF2", "#33291F", "#6B5A46", "#E2D6B6", "#EFE7CD", "#FFFDF6", "#4F7B3B", "#6F9550", "#FFFFFF", "#8E3F24", "#3F2E20", "#F4E8C8", "#FFDF8C"],
       dark: ["#191B13", "rgba(232,179,71,.07)", "#23261A", "#F4EBD2", "#BDB393", "#3A3E2B", "#2C3022", "#1D2016", "#E8B347", "#F2CC7C", "#231A08", "#7A4A24", "#10150D", "#E6DDBE", "#5F4A1C"],
       glow: ["linear-gradient(180deg,#C5D8D2,#F0E2C0 45%,#C8704A)", "linear-gradient(180deg,#16302C,#38392A 50%,#4B2C1E)"],
-      spine: [lg("#5C3E28", "#3F2E20"), lg("#1F2A1B", "#10150D")], btn: [lg2("#4F7B3B", "#5F8F47"), lg2("#E8B347", "#D79A2C")]},
+      spine: [lg("#3F2C1D", "#2C1E13"), lg("#1F2A1B", "#10150D")], btn: [lg2("#4F7B3B", "#5F8F47"), lg2("#E8B347", "#D79A2C")]},
     kit: {motif: "vtpaw", card: ["#FFFCF2", "#F3EBD2"], ink: "#33291F", bd: "#D9CBA6", mc: "#B4552F", r: 9, notes: ["#FBE3A2", "#D5E3BE", "#F2CDB4", "#CFE0E2", "#F6EEDA", "#E3D3B4"], shape: "torn", pin: "tape", fab: "16px", btn: "10px"},
     fx: {spawn: (W, H, d, n) => fxBurst(W, H, n(26), "vtbone", d ? ["#C99550", "#B07A38", "#DDB06C"] : ["#CE9650", "#B27C36", "#DDAE6A"], [[0.12, 1.02], [0.46, 1.04], [0.9, 1.02]], {smin: 12, smax: 19})
       .concat(fxFall(W, H, n(20), "vtfeather", d ? ["#D9CDAA", "#A99C7C", "#6C6350"] : ["#FFF7E0", "#D3BF95", "#6A5A4A"], {sway: 2.4, flip: true, smin: 10, smax: 17, vmin: 0.8, vmax: 1.7}),
         fxTw(W, H, n(18), "vtpaw", d ? ["#8A6238", "#6F4E2C"] : ["#8A5C3A", "#A9744C"], {smin: 9, smax: 14, glow: 0, glint: false}))},
-    tag: "A country vet's surgery just after nine: a big dog in a scuffed cone eyes the biscuit jar, a pony looks in over the half door, and the lost tortoise walks out under its own poster"
+    tag: "A country vet clinic just after nine: a big dog in a scuffed cone eyes the treat jar, a pony looks in over the stable door, and the lost tortoise walks out under its own poster"
   });
 })();

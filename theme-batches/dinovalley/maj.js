@@ -8,7 +8,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "dinovalley", name: "Dino Valley", group: "newscenes", desc: "A long-neck eating from a ginkgo tree, her nest at her feet and the herd wading in the lake behind.",
+    skin: {id: "dinovalley", name: "Dino Valley", group: "newscenes", desc: "A long-neck eating from a ginkgo tree, her calf beside the nest and the herd wading in the lake behind.",
       light: ["#F8F1DE", "rgba(39,104,106,.09)", "#FFFDF6", "#1F3336", "#566460", "#E3D8BD", "#F0E7CF", "#FCF8EC", "#B04A30", "#DB6A48", "#FFFFFF", "#7E3222", "#1F5558", "#E6F0DC", "#F6DD94"],
       dark: ["#0E2023", "rgba(240,154,114,.07)", "#142B2D", "#F0EBD2", "#B0BFA9", "#24423F", "#1B3636", "#112629", "#F09A72", "#E0B252", "#23100A", "#8E4630", "#0A1A1D", "#D5E2C6", "#5E4A1C"],
       glow: ["linear-gradient(180deg,#9CC7BC,#DAD8B4 55%,#F1BE88)", "linear-gradient(180deg,#0B272D,#133B3E 55%,#2C5F56)"],
@@ -17,6 +17,6 @@
     fx: {spawn: (W, H, d, n) => fxBurst(W, H, n(26), "dvginkgo", d ? ["#D9B565", "#B98E40", "#EBC574"] : ["#DDA63C", "#C08A2A", "#EBC574"], [[0.12, 1.03], [0.52, 1.05], [0.88, 1.03]], {smin: 12, smax: 19})
       .concat(fxBurst(W, H, n(16), "dvshell", d ? ["#DAD6AE", "#BFC29C"] : ["#F2E3BD", "#E0C894"], [[0.32, 1.03], [0.68, 1.03]], {smin: 8, smax: 13}),
         fxFall(W, H, n(18), "dvpetal", d ? ["#D08F80", "#A9766B"] : ["#E79A8C", "#D2694B"], {sway: 1.5, flip: true, smin: 8, smax: 12, vmin: 1.1, vmax: 2.1}))},
-    tag: "A lake valley in the Late Cretaceous: a huge striped long-neck bends down to a golden ginkgo, her nest of speckled eggs at her feet, a triceratops family on the shore and a herd wading past table rocks and a waterfall"
+    tag: "A lake valley in the Late Cretaceous: a huge striped long-neck reaches over to a ginkgo tree, her calf stands beside a nest of speckled eggs, two triceratops walk on the shore and a herd wades past a waterfall, with a quiet volcano behind"
   });
 })();

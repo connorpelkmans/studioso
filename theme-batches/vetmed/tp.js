@@ -10,16 +10,19 @@
     theme: "vetmed",
     pack: {name: "Waiting Room", items: {
       // the big dog, cone and all
-      vetmed_dog: `<ellipse cx="32" cy="32" rx="29" ry="28" fill="#DCE8E0" ${SO}/><path d="M9 25C12 13 22 6.5 34 7C24 9.5 18 14 14 22Z" fill="#FFFFFF" opacity=".9"/><path d="M6 40C12 52 22 58 33 58C44 58 53 51 57 42C50 49 42 52 32 52C22 52 13 48 6 40Z" fill="#B9CDC3"/>
-        <path d="M16 23C9 20 6 26 9 33C11 36 14 35 16 32Z" fill="#4A4247" ${S2}/><path d="M14.5 25C11 24 9.5 27.5 11 31.5C12.5 32 14 31 14.8 29Z" fill="#C9685A"/>
-        <path d="M32 11C43 10 50 18 50 29C52 40 45 50 32 51C20 51 13 42 14 30C14 19 21 12 32 11Z" fill="#37303A" ${SO}/>
+      vetmed_dog: `<path d="M13 63C13 54 18 50 25 46C27 44 27.5 41 27.5 36H44C44 41 45 44 47 46C54 49 58 54 58.5 63Z" fill="#37303A" ${SO}/><path d="M30.5 36H42L43.5 46C46 51 45 54 42.5 55.5L41.5 58.5L38.5 58L36 61.5L33.5 58L30.5 58.5L29.5 55C27 53 26.5 50 28.5 46Z" fill="#FBF4E2"/>
+        <ellipse cx="30.5" cy="22.5" rx="28.3" ry="15.6" transform="rotate(-12 30.5 22.5)" fill="#DCE8E0"/><path d="M3.6 24.6A27.9 15.3 -12 0 1 9.4 16.4L21.4 34.9A16.5 9.1 -12 0 0 17.9 39.8Z" fill="#fff" opacity=".85"/><path d="M50.1 9.3A27.9 15.3 -12 0 1 57.9 20.6L50.7 36.3A17.3 9.5 -12 0 0 45.9 29.4Z" fill="#B9CDC3"/><ellipse cx="30.5" cy="22.5" rx="28.3" ry="15.6" transform="rotate(-12 30.5 22.5)" fill="none" ${SO}/>
+        <g transform="translate(9.6 4) scale(.68)"><path d="M16 23C9 20 6 26 9 33C11 36 14 35 16 32Z" fill="#4A4247" ${SOw(3)}/><path d="M14.5 25C11 24 9.5 27.5 11 31.5C12.5 32 14 31 14.8 29Z" fill="#C9685A"/>
+        <path d="M32 11C43 10 50 18 50 29C52 40 45 50 32 51C20 51 13 42 14 30C14 19 21 12 32 11Z" fill="#37303A" ${SOw(3.6)}/>
         <path d="M29 11.6C33 10.8 35.5 12 35 17C34.6 24 37 27 41 31C46 37 43 48 32 49.6C21 49.6 15.6 42 17.6 35C19 30.5 25 29 27.4 23C28.6 19 27.5 14 29 11.6Z" fill="#FBF4E2"/>
         <path d="M40 33C44 30.5 48.6 33 49.5 36C48.4 43 44 47 38.6 48.6C42.5 44 43 38 40 33Z" fill="#B9622F"/><path d="M19 20C20.5 17.5 23.5 18 24 20.5C22.5 22 20 22 19 20ZM38 19.5C40 17 43.5 18 44 21C42 22.5 39 22 38 19.5Z" fill="#B9622F"/>
-        <path d="M45 15C54 16 58.5 27 55.5 38C54 42 50.5 41 49.5 37C48.5 30 47 22 45 15Z" fill="#4A4247" ${S2}/>
-        <ellipse cx="22.5" cy="27" rx="3.3" ry="3.9" fill="#fff" ${SOw(1.4)}/><ellipse cx="40.5" cy="27" rx="3.7" ry="4.1" fill="#fff" ${SOw(1.4)}/><circle cx="21.8" cy="27.6" r="2.3" fill="${O}"/><circle cx="39.6" cy="27.6" r="2.5" fill="${O}"/><circle cx="22.6" cy="26.5" r=".8" fill="#fff"/><circle cx="40.5" cy="26.4" r=".9" fill="#fff"/>
+        <path d="M45 15C54 16 58.5 27 55.5 38C54 42 50.5 41 49.5 37C48.5 30 47 22 45 15Z" fill="#4A4247" ${SOw(3)}/>
+        <ellipse cx="22.5" cy="27" rx="3.3" ry="3.9" fill="#fff" ${SOw(1.9)}/><ellipse cx="40.5" cy="27" rx="3.7" ry="4.1" fill="#fff" ${SOw(1.9)}/><circle cx="21.8" cy="27.6" r="2.3" fill="${O}"/><circle cx="39.6" cy="27.6" r="2.5" fill="${O}"/><circle cx="22.6" cy="26.5" r=".8" fill="#fff"/><circle cx="40.5" cy="26.4" r=".9" fill="#fff"/>
         <path d="M23 34.5C25 32.5 31.5 32.5 33 34.5C33.5 37 30 39 28 39C26 39 22.5 37 23 34.5Z" fill="${O}"/><path d="M25.5 34.6Q28 33.6 30 34.6" stroke="#9A919E" stroke-width="1.3" fill="none" stroke-linecap="round"/>
-        <path d="M25.6 43.4H30.8V46.4A2.6 2.6 0 0 1 25.6 46.4Z" fill="#E98A80" ${SOw(1.4)}/><path d="M21 42Q25 45 28 41.5Q32 45 37 41" fill="none" stroke="${O}" stroke-width="1.9" stroke-linecap="round"/>
-        <path d="M2.6 33L8 32.4L9 41L4.6 42.6Z" fill="#D9A24A" ${SOw(1.4)}/>`,
+        <path d="M25.6 43.4H30.8V46.4A2.6 2.6 0 0 1 25.6 46.4Z" fill="#E98A80" ${SOw(1.9)}/><path d="M21 42Q25 45 28 41.5Q32 45 37 41" fill="none" stroke="${O}" stroke-width="2.5" stroke-linecap="round"/></g>
+        <path d="M57.3 22.9A28.3 15.6 -12 0 1 6.2 33.8L23.2 48.5A13.6 7.5 -12 0 0 47.7 43.2Z" fill="#DCE8E0" fill-opacity=".62"/><path d="M57.3 22.9A28.3 15.6 -12 0 1 48.7 31.8L43.6 47.5A13.6 7.5 -12 0 0 47.7 43.2Z" fill="#B9CDC3" fill-opacity=".7"/><path d="M29.1 39.1A27.6 15.2 -12 0 1 23.5 39.4L30.9 50.3A14.3 7.9 -12 0 0 33.8 50.1Z" fill="#fff" opacity=".8"/>
+        <path d="M19.5 38.6L29.6 50.8" stroke="${O}" stroke-width="1.2" stroke-linecap="round"/><ellipse cx="17.5" cy="40.6" rx="1.3" ry="1.1" fill="#7E9486"/><ellipse cx="21.3" cy="44.4" rx="1.3" ry="1.1" fill="#7E9486"/><ellipse cx="24.8" cy="47.9" rx="1.3" ry="1.1" fill="#7E9486"/>
+        <path d="M47.9 41.9A16.1 8.9 -12 0 1 22.5 47.3" fill="none" stroke="#4F7B8A" stroke-width="3"/><path d="M57.3 22.9A28.3 15.6 -12 0 1 6.2 33.8L23.2 48.5A13.6 7.5 -12 0 0 47.7 43.2Z" fill="none" ${S2}/><path d="M7.2 34.4A29.2 16.1 -12 0 1 2.7 30L7.4 34.2A25.4 13.9 -12 0 0 11.3 38Z" fill="#D9A24A" ${SOw(1.2)}/>`,
       // the speckled hen, asleep
       vetmed_hen: `${lg("vetmed-tp-hen", "#FFF7E3", "#E2D0A8")}<path d="M46 32L52 15L57 13L56 20L62 20L58 27L63 30L52 41Z" fill="#6A5A4A" ${SO}/>
         <path d="M20 11L22 5L26 9L30 4L33 9L37 8L35 15H21Z" fill="#C24A34" ${S2}/>
@@ -29,7 +32,7 @@
         <path d="M14 21L5 25.5L14 28.5Z" fill="#E39A34" ${S2}/><path d="M14.5 28.5C18 28 19 32 18 36C16.5 38.5 13 37 13 33Z" fill="#C24A34" ${S1}/>
         <path d="M20 21.5Q23.5 25 27 21" fill="none" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/>
         <path d="M22 33l2 3M29 30l1 3.4M17 42l2.4 2.4M24 43l1 3.4M14 48l2.6 1.6M31 31.5l2 2M21 50l2.8 1.2" stroke="#6A5A4A" stroke-width="2.4" stroke-linecap="round"/>`,
-      // the lost tortoise with its plaster
+      // the lost tortoise with its bandage
       vetmed_tortoise: `${lg("vetmed-tp-sh", "#C79A55", "#8A6233")}<path d="M55 47L62 53L53 53Z" fill="#66704A" ${S2}/><path d="M23 48H34V57H22ZM43 47H53V57H43Z" fill="#66704A" ${S2}/>
         <path d="M22 50C14 52 11 45 10 41C5 41 2.5 36.5 3 32C4 26.5 9.5 24.5 14 26C19 28 19.5 34 21 38Z" fill="#94A267" ${SO}/><path d="M22 48C16 48 14 42 13.5 38.5L20 36L23 42Z" fill="#7A8753"/>
         <path d="M17 47C18 28 27 17 40 18C52 19 59 32 60 47C46 52 30 52 17 47Z" fill="url(#vetmed-tp-sh)" ${SO}/>
@@ -38,7 +41,7 @@
         <path d="M38 17.5L43 14.5L55.5 29.5L51 33.5Z" fill="#EBC09C" ${S2}/><path d="M43 21.5L46.6 18.6L50.6 23.6L47 26.6Z" fill="#D09A74"/>
         <path d="M17 47L27 46L29 58H15Z" fill="#94A267" ${S2}/><path d="M46 47H56L58 58H45Z" fill="#94A267" ${S2}/><path d="M17 57v-2.3M19.5 57v-2.7M22 57v-2.8M24.5 57v-2.7M27 57v-2.3M47.6 57v-2.4M50.2 57v-2.8M52.8 57v-2.8M55.4 57v-2.4" stroke="#F4ECD2" stroke-width="1.35" stroke-linecap="round"/>
         <circle cx="9.8" cy="32" r="2.7" fill="${O}"/><circle cx="9" cy="31" r=".95" fill="#fff"/><path d="M4 36.5Q7 38.5 10 36.8" fill="none" stroke="${O}" stroke-width="1.6" stroke-linecap="round"/>`,
-      // the biscuit jar that never closes
+      // the treat jar that never closes
       vetmed_jar: `<path d="M15 19H49C49 23 54 25 54 31V55Q54 61 48 61H16Q10 61 10 55V31C10 25 15 23 15 19Z" fill="#D9E8DF" ${SO}/>
         ${bone(22, 53, 1.05, 12, "#CE9650")} ${S1}/>${bone(42, 54, 1.05, -16, "#B27C36")} ${S1}/>${bone(20, 41, 1.05, 78, "#CE9650")} ${S1}/>${bone(45, 42, 1.05, -64, "#DDAE6A")} ${S1}/>${bone(33, 32, 1.05, 18, "#CE9650")} ${S1}/>
         <path d="M19 37L46 35L47 51L20 52.5Z" fill="#FBF4E2" ${S2}/>${bone(33, 44, 1.02, -6, "#B9482F")}/>
@@ -57,14 +60,14 @@
         <path d="M32 2L37 5.6L43 4.3L45.6 9.7L51.5 11L51.5 17.2L56 21L53.5 26.5L55 32.5L49.8 35.6L48 41.5L42 41.6L37.8 46L32 43.6L26.2 46L22 41.6L16 41.5L14.2 35.6L9 32.5L10.5 26.5L8 21L12.5 17.2L12.5 11L18.4 9.7L21 4.3L27 5.6Z" fill="#C24A34" ${SO}/>
         <path d="M32 6V12M40 8L37.5 13M46.5 14L42 17M50 22H44.5M48 31L43 28.5M42 38L39 33.5M32 41V35M22 38L25 33.5M16 31L21 28.5M14 22H19.5M17.5 14L22 17M24 8L26.5 13" stroke="#8E2F1E" stroke-width="1.8" stroke-linecap="round"/>
         <circle cx="32" cy="23.5" r="12" fill="#FBF4E2" ${S2}/><path d="M32 23.4C35 23.4 38 26.4 37 29C36 31 34 30 32 30.2C30 30.4 28 31 27 29C26 26.4 29 23.4 32 23.4Z" fill="#8E2F1E"/><ellipse cx="25.6" cy="22.6" rx="1.9" ry="2.5" transform="rotate(-24 25.6 22.6)" fill="#8E2F1E"/><ellipse cx="29.8" cy="18.6" rx="1.9" ry="2.6" transform="rotate(-6 29.8 18.6)" fill="#8E2F1E"/><ellipse cx="34.6" cy="18.7" rx="1.9" ry="2.6" transform="rotate(8 34.6 18.7)" fill="#8E2F1E"/><ellipse cx="38.6" cy="22.8" rx="1.9" ry="2.5" transform="rotate(26 38.6 22.8)" fill="#8E2F1E"/>`,
-      // one muddy wellington
+      // one muddy rubber boot
       vetmed_boot: `${lg("vetmed-tp-bt", "#7DA65F", "#3F6233", 1, 0)}<path d="M14 5L36 3L37 27C38 36 43 39 51 41C59 43 61 49 60 55H12C11 38 14 22 14 5Z" fill="url(#vetmed-tp-bt)" ${SO}/>
         <path d="M12.5 45C17 42 20 49 25 46C31 42 34 49 40 46C46 43.5 53 49 59.5 48V55H12.5Z" fill="#7A5233"/><path d="M29 38l2 3M45 42.5l2.4 1.6M20 37l.6 3" stroke="#7A5233" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M10 54H61L60 61H11Z" fill="#2F3A26" ${SO}/><path d="M18 58h3M26 58h3M34 58h3M42 58h3M50 58h3" stroke="#66704A" stroke-width="1.8" stroke-linecap="round"/>
         <path d="M12.5 4.5L37.5 2.2L38 9L13 11.5Z" fill="#2F4A2B" ${S2}/><path d="M19 16C18 24 17.6 30 17.5 38" stroke="#C4DBA6" stroke-width="3" stroke-linecap="round" opacity=".8" fill="none"/>
         `,
-      // the lead that got chewed through
-      vetmed_lead: `<path d="M20 12C6 16 3 33 13 41C22 48 36 43 37 33C38 24 27 21 22 28C17 36 26 48 41 47" fill="none" stroke="${O}" stroke-width="9.6" stroke-linecap="round"/><path d="M20 12C6 16 3 33 13 41C22 48 36 43 37 33C38 24 27 21 22 28C17 36 26 48 41 47" fill="none" stroke="#E3A62F" stroke-width="5.2" stroke-linecap="round"/>
+      // the leash that got chewed through
+      vetmed_leash: `<path d="M20 12C6 16 3 33 13 41C22 48 36 43 37 33C38 24 27 21 22 28C17 36 26 48 41 47" fill="none" stroke="${O}" stroke-width="9.6" stroke-linecap="round"/><path d="M20 12C6 16 3 33 13 41C22 48 36 43 37 33C38 24 27 21 22 28C17 36 26 48 41 47" fill="none" stroke="#E3A62F" stroke-width="5.2" stroke-linecap="round"/>
         <path d="M18 14C8 18 6 31 14 38M24 27C21 34 28 45 40 46" fill="none" stroke="#FFE3A0" stroke-width="1.5" stroke-linecap="round" stroke-dasharray="4 3"/>
         <path d="M39 42L46 41L51 37L50 42L57 41L52 45.5L58 49L50.5 49.5L52 55L45.5 51.5L39 52Z" fill="#E3A62F" ${S2}/><path d="M47 44l5-1.5M47.5 47.5l4.6.8M46 50l2.6 1.6" stroke="#B9801F" stroke-width="1.5" stroke-linecap="round"/>
         <path d="M18 7L27 5L30 13L21 17Z" fill="#8E3F24" ${S2}/><path d="M29 7L36 5.5Q39 5 40 8L41 11.5" fill="none" stroke="${O}" stroke-width="5.6" stroke-linecap="round"/><path d="M29 7L36 5.5Q39 5 40 8L41 11.5" fill="none" stroke="#C9D2CE" stroke-width="2.6" stroke-linecap="round"/>
@@ -76,7 +79,7 @@
           <path d="M9 18C5 19 3.6 23 4.4 26.4C5 28.6 8 28.8 15 28.8C22 28.8 24.8 28.6 25.4 26.4C26.2 23 25 19 21 18Z" fill="#FFF8E8" stroke="#2B2233" stroke-width="1.2" stroke-linejoin="round"/><path d="M10 24.5V28.2M15 24V28.4M20 24.5V28.2" stroke="#B9AB8C" stroke-width="1.3" stroke-linecap="round"/>
           <path d="M7.6 6.4L22 5.2L22.8 20L7.4 21Z" fill="#E9AE38" stroke="#2B2233" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 10L22 8.4M8 18L22.3 16.6M20 5.6L20.7 19.8" stroke="#B9801F" stroke-width="1.2"/><path d="M22.4 8L27 5.4L25.8 8.4L28.4 9.6L24.5 11.6Z" fill="#E9AE38" stroke="#2B2233" stroke-width="1" stroke-linejoin="round"/>
           <path d="M14.6 16.6C10.6 14.2 10.8 11 13 10.8C14 10.7 14.5 11.4 14.8 12.2C15.2 11.2 16 10.5 17 10.7C19.2 11.2 18.6 14.4 14.6 16.6Z" fill="#B9482F"/></svg>`},
-      {id: "tp-vetmed-wrap", name: "Vet Wrap Tape", kind: "tape", desc: "Crinkly yellow vet wrap torn off by hand, with biscuits drawn on in red marker.",
+      {id: "tp-vetmed-wrap", name: "Vet Wrap Tape", kind: "tape", desc: "Crinkly yellow vet wrap torn off by hand, with dog treats drawn on in red marker.",
         svg: `<svg viewBox="0 0 86 26"><defs><clipPath id="vetmed-pin-tc"><path d="${wrapEdge}"/></clipPath></defs>
           <g clip-path="url(#vetmed-pin-tc)"><rect width="86" height="26" fill="#E9AE38"/>
           ${[7, 12.5, 20, 24, 31, 37.5, 41, 49, 55, 59.5, 67, 73, 77.5].map((x, i) => `<path d="M${x} 0Q${x + (i % 3 - 1) * 2.4} 13 ${x + (i % 2 ? 1.4 : -.8)} 26" fill="none" stroke="${i % 3 ? "#C98E25" : "#F7CF7A"}" stroke-width="${i % 3 ? 1 : 1.6}"/>`).join("")}

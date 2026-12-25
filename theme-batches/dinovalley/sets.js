@@ -1,6 +1,6 @@
 /* Signature Set made to match Dino Valley: an outfit from somebody who knits and digs. Drawn with the shared kit (COMP_SET_KIT in 98-comp-sets.js), on the same anchors as every other set piece. */
 COMP_SETS.push(
-  {id: "knitherd", name: "Hand-Knit Herd", theme: "Nature", skins: ["dinovalley"], blurb: "A beanie with a long-neck knitted on top, amber glasses with a gnat stuck in one lens, a scarf with footprints all the way round, and an ammonite.", pieces: ["set-longneckbeanie", "set-amberspecs", "set-trackscarf", "set-ammonitepin"]}
+  {id: "knitherd", name: "Hand-Knit Herd", theme: "Nature", skins: ["dinovalley"], blurb: "A beanie with a long-neck knitted on top, amber glasses with a gnat stuck in one lens, a scarf with footprints all the way around, and an ammonite pin.", pieces: ["set-longneckbeanie", "set-amberspecs", "set-trackscarf", "set-ammonitepin"]}
 );
 COMP_SET_PARTS.push((K, T) => {
   const {OUT, INK} = K, {f, WF, A, line2, ny, bridge, temples, pair} = T;

@@ -7,7 +7,7 @@
     companions: [
       {
         id: "vetmed-barley", name: "Barley", kind: "Bernese Pup", pose: "sit", wearColor: "#4F8A4A",
-        bio: "A Bernese pup with one paw in yellow wrap and a very good nose for biscuits.",
+        bio: "A Bernese pup with one paw in yellow wrap and a very good nose for treats.",
         idle: ["tailSwish", "earTwitch", "headTilt"], cheer: "hop",
         neck: [60, 75],
         parts: {
@@ -39,20 +39,20 @@
         cheeks: {lx: 40.5, rx: 79.5, y: 62.5, w: 4.2, h: 2.5, color: "#FF9A8C"},
         anchors: {top: [60, 26, 0.98, 0], neck: [60, 80, 1, 0, 51, 76], chest: [69, 88, 0.56], back: [84, 86, 0.8], hands: [60, 100, 0.84]},
         lines: {
-          tap: ["I can smell a biscuit. Is it in your pocket?", "The paw's fine. I just like the wrap.", "I sat still for the whole exam. Almost.", "Turn the page. I'll hold the corner down.", "You smell like you've been studying.", "I dropped my ball under the desk again.", "Good human. Stay. Good.", "I'll lie on your feet so you can't wander off."],
+          tap: ["I can smell a treat. Is it in your pocket?", "The paw's fine. I just like the wrap.", "I sat still for the whole exam. Almost.", "Turn the page. I'll hold the corner down.", "You smell like you've been studying.", "I dropped my ball under the desk again.", "Good human. Stay. Good.", "I'll lie on your feet so you can't wander off."],
           pet: ["Oh. Right there. Behind the ear.", "Now I have to roll over. Sorry about the hair."],
           hello: ["You're back! I counted to four, twice.", "Hello! I kept your chair warm."],
           morning: ["Morning. Walk first, then we'll look at your list.", "I've been up since six. The hen started it."],
-          night: ["I'm going round in circles, then I'm lying down.", "Lights out soon? I've saved you some blanket."],
+          night: ["I'll turn in circles three times, then lie down.", "Lights out soon? I've saved you some blanket."],
           focus: ["Sit. Stay. That goes for both of us.", "I'll guard the door. You do the reading."],
-          done: ["All done! I didn't bark once.", "That's it finished. Shall we run about?"],
-          task: ["Done! Biscuit?", "That's one off the list.", "Good. Next one's smaller.", "Tail's going. Can't stop it."],
+          done: ["All done! I didn't bark once.", "That's all of it. Want to run around?"],
+          task: ["Done! Treat?", "That's one off the list.", "Good. Next one's smaller.", "Tail's going. Can't stop it."],
           break: ["Stretch like me: front end down, back end up.", "Drink some water. Mine's in the big bowl."]
         }
       },
       {
         id: "vetmed-gerald", name: "Gerald", kind: "Escaped Tortoise", pose: "sit", wearColor: "#C2553A",
-        bio: "Gone from the garden since Tuesday. He was never lost, he was walking.",
+        bio: "Gone from the yard since Tuesday. He was never lost, he was walking.",
         idle: ["headTilt", "wave", "sway"], cheer: "bounce",
         neck: [60, 72],
         parts: {
@@ -82,15 +82,15 @@
         cheeks: {lx: 41.5, rx: 78.5, y: 51.5, w: 4, h: 2.4, color: "#F2A08A"},
         anchors: {top: [60, 21.5, 0.92, 0], neck: [60, 71, 0.86, 0, 30, 88], cape: [60, 65, 1.3, 50, 114], chest: [68, 88, 0.56], back: [92, 88, 0.8], hands: [60, 98, 0.86]},
         lines: {
-          tap: ["I wasn't lost. I was on my way.", "There's a poster of me. It isn't my best side.", "Page one, page two. That's how it's done.", "I passed the gate on Wednesday. Good gate.", "Is that lettuce? No? Carry on, then.", "The plaster is for a scratch. I met a wall.", "I'm eighty-one. There's time to check it twice.", "You're further along than you were this morning."],
-          pet: ["I can feel that, you know. Shells aren't hats.", "Mm. A bit to the left. Take your time."],
+          tap: ["I wasn't lost. I was on my way.", "There's a poster of me. It isn't my best side.", "Page one, page two. That's how it's done.", "I passed the gate on Wednesday. Good gate.", "Is that lettuce? No? Never mind, then.", "The bandage is for a scratch. I met a wall.", "I'm eighty-one. There's time to check it twice.", "You're further along than you were this morning."],
+          pet: ["I can feel that, you know. Shells have nerves.", "Mm. A bit to the left. Take your time."],
           hello: ["There you are. I only just got here myself.", "Hello again. I've walked nearly to the lamp."],
           morning: ["Good morning. I'll need some sun before I'm any use.", "Up already? I've had one eye open since five."],
           night: ["I'm pulling my head in now. Good night.", "Leave it there. It'll still be there tomorrow."],
           focus: ["One line, then the next line.", "I'll walk to the end of the desk while you work."],
-          done: ["That was a proper stretch of work.", "Finished. I got as far as the pencil pot."],
-          task: ["That's done, then.", "Good. One fewer.", "I saw that. Well done.", "Tick it properly. There."],
-          break: ["Go and stand in the sun for five minutes.", "Have something green. I always do."]
+          done: ["That was a good long stretch of work.", "Finished. I got as far as the pencil cup."],
+          task: ["That's done, then.", "Good. One fewer.", "I saw that. Well done.", "Check it off properly. There."],
+          break: ["Go stand in the sun for five minutes.", "Have something green. I always do."]
         }
       },
       {
@@ -124,14 +124,14 @@
         anchors: {top: [58, 22, 0.98, 0], neck: [58, 76.5, 1, 0, 44, 64], chest: [66, 88.5, 0.56], back: [84, 84, 0.8], hands: [58, 92, 0.84]},
         lines: {
           tap: ["Wheek! Oh, it's you. Wheek!", "It's roomy down here. There's a sock.", "I heard the fridge. Did you hear the fridge?", "Read me the next bit. I like the long words.", "The other boot is a spare.", "I've put your eraser somewhere safe.", "Hay for you, hay for me. Mostly me.", "Popcorn jump! That's what it's called. Really."],
-          pet: ["Purr. Yes, we do that too.", "Mind the swirl. It took all morning."],
+          pet: ["Purr. Yes, we do that too.", "Careful with the swirl. It took all morning."],
           hello: ["Wheek wheek! I knew those footsteps!", "You're back! Did you bring parsley?"],
           morning: ["Morning! I've eaten breakfast and part of a list.", "It's light out. I've been shouting about it."],
           night: ["I'm burrowing down to the toe. Night.", "Shh. I sleep with my eyes open, it's normal."],
           focus: ["I'll chew quietly. This is me chewing quietly.", "Heads down. Mine's in the boot."],
           done: ["You finished! I'm doing the jump!", "All of it? Even the hard page? Wheek!"],
           task: ["Wheek! Done!", "Cross it out! Cross it out!", "One less. More room for hay.", "Did it! Did you see? You did it!"],
-          break: ["Snack time. I vote cucumber.", "Run about for a minute. I do laps."]
+          break: ["Snack time. I vote cucumber.", "Run around for a minute. I do laps."]
         }
       }
     ]

@@ -1,6 +1,6 @@
 /* The Signature Set for Vet Clinic (vetmed). Drawn with the shared kit (COMP_SET_KIT in 98-comp-sets.js), on the same anchors as every other set piece. */
 COMP_SETS.push(
-  {id: "farmvisit", name: "Farm Visit", theme: "Studies", skins: ["vetmed"], blurb: "A tweed cap a hen has settled on, specs mended with yellow vet wrap, a lead that got chewed through and a rosette for the bravest patient.", pieces: ["set-broodycap", "set-mendedspecs", "set-chewedlead", "set-bravestpatient"]}
+  {id: "farmvisit", name: "Farm Visit", theme: "Studies", skins: ["vetmed"], blurb: "A tweed cap a hen has settled on, glasses mended with yellow vet wrap, a leash that got chewed through and a prize ribbon for the bravest patient.", pieces: ["set-broodycap", "set-mendedspecs", "set-chewedlead", "set-bravestpatient"]}
 );
 COMP_SET_PARTS.push((K, T) => {
   const {OUT, INK} = K, {f, WF, WS, SILVER, SILVER_D, A, line2, ny, arcP, temples, shine} = T;
@@ -24,7 +24,7 @@ COMP_SET_PARTS.push((K, T) => {
     ],
     face: [
       // round horn-rims, the bridge bound up in yellow vet wrap with the end left loose
-      {id: "set-mendedspecs", name: "Mended Specs", def: "#8E3F24", art: g => {
+      {id: "set-mendedspecs", name: "Mended Glasses", def: "#8E3F24", art: g => {
         const r = f(Math.min(g.R * 1.1, g.gap / 2 - 1.4)), w = f(Math.max(5, g.gap - 2 * r + 2.6)), h = f(Math.max(3.6, r * .62)), y = f(g.y - r * .22), x0 = f(g.mx - w / 2);
         const lens = x => `<circle cx="${x}" cy="${g.y}" r="${r}" fill="#FFFDF0" fill-opacity=".3"/><circle cx="${x}" cy="${g.y}" r="${r}" fill="none" stroke="${INK}" stroke-width="3.6"/><circle cx="${x}" cy="${g.y}" r="${r}" fill="none" ${WS("#8E3F24")} stroke-width="1.7"/><g transform="translate(${x} ${g.y})">${shine(r)}</g>`;
         return `${temples(g, 1.7, WS("#8E3F24"))}${lens(g.lx)}${lens(g.rx)}
@@ -32,8 +32,8 @@ COMP_SET_PARTS.push((K, T) => {
           <path d="M${x0} ${f(y - h * .5)}Q${g.mx} ${f(y - h * .72)} ${f(x0 + w)} ${f(y - h * .5)}L${f(x0 + w)} ${f(y + h * .5)}Q${g.mx} ${f(y + h * .72)} ${x0} ${f(y + h * .5)}Z" fill="${WRAP}" ${OUT(1.5)}/><path d="M${f(x0 + w * .3)} ${f(y - h * .5)}l${f(w * .1)} ${f(h)}M${f(x0 + w * .64)} ${f(y - h * .52)}l${f(-w * .06)} ${f(h * 1.04)}" stroke="${WRAP_D}" stroke-width="1" stroke-linecap="round"/></g>`; }}
     ],
     neck: [
-      // a webbing lead slung round the neck: the clip on one end, tooth marks on the other
-      {id: "set-chewedlead", name: "Chewed Lead", def: "#F0B63C", icon: [-10, .85], art: hw => {
+      // a webbing leash slung round the neck: the clip on one end, tooth marks on the other
+      {id: "set-chewedlead", name: "Chewed Leash", def: "#F0B63C", icon: [-10, .85], art: hw => {
         const d = arcP(hw, -1.4, 4.6, .97), kx = f(-hw * .3), ky = +ny(hw, -1.4, 4.6, -hw * .3);
         return `<path d="${d}" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="${d}" fill="none" ${WS("#F0B63C")} stroke-width="4.2" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9" stroke-dasharray="1.8 1.5" stroke-linecap="round"/>
           <g transform="translate(${kx} ${f(ky + 1)})"><path d="M.4 0Q-5 3.6 -5.6 8" fill="none" stroke="${INK}" stroke-width="5.8" stroke-linecap="round"/><path d="M.4 0Q-5 3.6 -5.6 8" fill="none" ${WS("#F0B63C")} stroke-width="3.2" stroke-linecap="round"/>
