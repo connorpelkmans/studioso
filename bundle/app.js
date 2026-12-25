@@ -76359,8 +76359,8 @@ var COMP_NECK_OVER = {
     const live = t => !!t && Date.parse(t) > Date.now();
     const trial = e.plan !== "lifetime" && !(e.plan === "pro" && (!e.pro_until || live(e.pro_until))) && live(e.trial_until);
     return !trial; } catch (e) { return false; } };
-  // (browser tests see them only when they ask; giftPro is the tests' stand-in for a paid plan)
-  const giftOff = () => { try { return !!window.__SB_TEST && localStorage.getItem("studyboard:gift-test") !== "1"; } catch (e) { return false; } };
+  // (browser tests see them only when they ask, whatever the date; giftPro is the tests' stand-in for a paid plan)
+  const giftOff = () => { try { return !!(window.__SB_TEST || navigator.webdriver) && localStorage.getItem("studyboard:gift-test") !== "1"; } catch (e) { return false; } };
   const giftProNow = () => { try { if (window.__SB_TEST && localStorage.getItem("studyboard:gift-pro")) return localStorage.getItem("studyboard:gift-pro") === "1"; } catch (e) {} return paidPro(); };
   // when this student joined: the account's creation, or (with no account) when their first welcome setup was finished
   const joinedISO = () => { try { const t = Date.parse((typeof sbUser !== "undefined" && sbUser && sbUser.created_at) || "") || Number(localStorage.getItem("sb:onboarded:first")) || Number(localStorage.getItem("sb:onboarded:at")) || 0;
