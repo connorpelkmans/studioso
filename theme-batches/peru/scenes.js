@@ -128,11 +128,10 @@ function peru_winWall(o, x, y, w, h, C, sm) {
 // the round of a terrace, th from pi (its left end) through the front to 0; m.lv: how far down each one lies; peru_hw: how high its wall is
 function peru_ring(m, l, th, drop) { var n = 1 + 0.045 * Math.sin(3 * th + 0.7) + 0.03 * Math.sin(5 * th + 2.1) + (m.lv ? 0.012 * Math.sin(4 * th + l * 1.9) : 0); return [m.x + (m.a + m.da * l) * Math.cos(th) * n, m.y + m.dy * (m.lv ? m.lv[l] : l) + (m.b + m.db * l) * Math.sin(th) * (2 - n) + (drop || 0)]; }
 function peru_hw(m, l) { return m.lv ? m.dy * (m.lv[l + 1] - m.lv[l]) * m.fr[l] : m.hw + m.dhw * l; }
-// one terrace: its wall, lit towards the sun, then the grass on top of it with a lit edge; a few of its stones; m.gap: where the wall has slipped and lies under a bank of grass
+// one terrace: its wall, lit towards the sun, then the grass on top of it with a lit edge; a few of its stones
 function peru_terrace(o, m, l, C, id) { var hw = peru_hw(m, l), p = [], i, g = C.grass[[0, 1, 2, 0, 1, 0, 2, 1, 0, 2, 0][l] || 0]; for (i = 0; i < 14; i++) p.push(peru_ring(m, l, i / 14 * Math.PI * 2, 0));
   o.push({u: peru_sm(p, true), w: ['fill="url(#' + id + 'w)" y="' + peru_f(hw) + '"', 'fill="' + g + '" stroke="' + C.lip + '" stroke-width="' + peru_f(m.hw * 0.15) + '"']});
-  if (!m.lv) return; var a = '', b = '', at = function (th, v) { return peru_ring(m, l, th, hw * v); }; if (l > 1) for (i = 0; i < 8; i++) { var t = 0.42 + ((i * 0.37 + l * 0.61) % 1) * 2.3, w = 0.014 + (i * 5 + l * 3) % 4 * 0.004, v = i % 2 ? 0.2 : 0.56, q = peru_pg([at(t + w, v), at(t - w, v), at(t - w, v + 0.3), at(t + w, v + 0.3)]); if (i % 3) a += q; else b += q; } o.push([a, C.joint, 0, 0, 'opacity=".5"'], [b, C.wallLt, 0, 0, 'opacity=".5"']);
-  (m.gap || []).forEach(function (z) { if (z[0] !== l) return; var t = z[1], w = z[2]; o.push([peru_pg(peru_cut([[-6, 1.05, 1], [-3.2, 0.8], [-1.6, 0.16], [-0.6, -0.1, 1], [1.2, -0.1, 1], [2.2, 0.36], [3.8, 0.82], [6.4, 1.05, 1]].map(function (q) { return at(t - q[0] * w, q[1]).concat(q[2]); }), 4)), C.grass[[0, 1, 2, 0, 1, 0, 2, 1, 0, 2, 0][l + 1] || 0]]); }); }
+  if (!m.lv) return; var a = '', b = '', at = function (th, v) { return peru_ring(m, l, th, hw * v); }; if (l > 1) for (i = 0; i < 8; i++) { var t = 0.42 + ((i * 0.37 + l * 0.61) % 1) * 2.3, w = 0.014 + (i * 5 + l * 3) % 4 * 0.004, v = i % 2 ? 0.2 : 0.56, q = peru_pg([at(t + w, v), at(t - w, v), at(t - w, v + 0.3), at(t + w, v + 0.3)]); if (i % 3) a += q; else b += q; } o.push([a, C.joint, 0, 0, 'opacity=".5"'], [b, C.wallLt, 0, 0, 'opacity=".5"']); }
 // a llama far off, from the side, looking left, her feet on y = 0 and 100 high; down: her head in the grass
 function peru_graze(C, down) {
   var leg = function (x, y) { return 'M' + (x - 3.4) + ' ' + y + 'h6.800L' + (x + 2.8) + ' 0h-5.600Z'; };
@@ -228,11 +227,11 @@ function peru_sprays(o, L, C) { var a = [], b = [], c = [], st = '', at = functi
   peru_leaf(f, 0, 0, 100, 0, C, 1); peru_flower(g, 0, 0, 100, 0, C); peru_leaf(h, 0, 0, 100, 0, C); o.push({U: f, w: a}, [st, 0, C.leaf, 1.6], {U: g, w: b}, {U: h, w: c}); }
 function peru_geo(W, H) {
   var ph = H > W, U = ph ? W * 1.9 : Math.min(W, H * 1.72), S = ph ? W / 390 * 0.62 : Math.min(H / 800, W / 1100);
-  // the terraces lie at uneven steps, some walls high and some low; GP: [terrace, place, width] of the slipped parts
-  var LV = [0, 0.8, 2.3, 2.95, 4.7, 5.4, 6.95, 7.6, 9.2, 9.9, 11.3, 12], FR = [0.5, 0.7, 0.55, 0.72, 0.55, 0.7, 0.55, 0.7, 0.55, 0.7, 0.5], GP = [[1, 1.58, 0.024], [3, 2.12, 0.022], [5, 1.4, 0.026], [7, 2.32, 0.02]];
-  if (ph) return {ph: ph, S: S, U: U, pk: [W * 0.36, H * 0.14, H * 0.5, W * 0.5], md: {x: W * 0.53, y: H * 0.462, a: W * 0.45, b: H * 0.044, da: W * 0.026, dy: H * 0.0265, db: H * 0.0044, n: 10, hw: H * 0.01, lv: LV, fr: FR, gap: GP},
+  // the terraces lie at uneven steps, some walls high and some low
+  var LV = [0, 0.8, 2.3, 2.95, 4.7, 5.4, 6.95, 7.6, 9.2, 9.9, 11.3, 12], FR = [0.5, 0.7, 0.55, 0.72, 0.55, 0.7, 0.55, 0.7, 0.55, 0.7, 0.5];
+  if (ph) return {ph: ph, S: S, U: U, pk: [W * 0.36, H * 0.14, H * 0.5, W * 0.5], md: {x: W * 0.53, y: H * 0.462, a: W * 0.45, b: H * 0.044, da: W * 0.026, dy: H * 0.0265, db: H * 0.0044, n: 10, hw: H * 0.01, lv: LV, fr: FR},
     tp: {x: W * 0.76, y: H * 0.428, a: W * 0.22, w: W * 0.3, h: H * 0.056}, gap: W * 0.84, hz: H * 0.44, fg: H * 0.845, wl: H * 0.915, ll: [W * 0.75, H * 0.9, H * 0.00258], bk: [W * 0.06, W * 0.4, H * 0.062]};
-  return {ph: ph, S: S, U: U, pk: [W * 0.5 - U * 0.085, H * 0.07, H * 0.52, U * 0.195], md: {x: W * 0.5 + U * 0.028, y: H * 0.475, a: U * 0.25, b: H * 0.066, da: U * 0.0145, dy: H * 0.0272, db: H * 0.006, n: 9, hw: H * 0.0118, lv: LV, fr: FR, gap: GP},
+  return {ph: ph, S: S, U: U, pk: [W * 0.5 - U * 0.085, H * 0.07, H * 0.52, U * 0.195], md: {x: W * 0.5 + U * 0.028, y: H * 0.475, a: U * 0.25, b: H * 0.066, da: U * 0.0145, dy: H * 0.0272, db: H * 0.006, n: 9, hw: H * 0.0118, lv: LV, fr: FR},
     tp: {x: W * 0.5 + U * 0.165, y: H * 0.415, a: U * 0.112, w: U * 0.122, h: H * 0.085}, gap: W * 0.5 + U * 0.3, hz: H * 0.44, fg: H * 0.835, wl: H * 0.9, ll: [W - U * 0.125, H * 0.893, H * 0.0034], bk: [W * 0.5 - U * 0.4, W * 0.5 - U * 0.205, H * 0.088]};
 }
 

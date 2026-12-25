@@ -55,7 +55,7 @@ var railway_C = {
     hw: ['#FFFFFF', '#FFE59A', '#F8BFB0', '#BDE4D2', '#EAF2FB', '#BCD6F4'], hr: ['#DB5A4A', '#3E78BC', '#C24A40', '#2F8C92', '#5C93CE', '#7467B4'], tim: '#8A6A62', win: '#6FA3CF', winHi: '#C3E3F4', door: '#B5483C', chim: '#C8604C',
     brick: '#E27460', brickHi: '#F08E78', brickDk: '#C2543F', quoin: '#FFFFFF', slate: '#3F78B4', slateHi: '#5F9AD2', slateDk: '#2C5A92', brass: '#FFC93F', brassDk: '#D9962A', face: '#FFFDF2', plat: '#EDF1F6', platDk: '#B3C1D3', edge: '#FFFFFF',
     bal: '#C3CDDA', balDk: '#A9B6C6', slp: '#8F7F84', slpHi: '#B3A5A6', rail: '#8090A8', railHi: '#F1F6FB', wd: ['#EBC68F', '#E3B97F', '#D8AA6E', '#B08048'], shadow: 'rgba(28,52,92,0.24)', cast: '#1C345C',
-    ctl: '#3B4F78', ctlHi: '#5E76A6', ctlDk: '#26365A', red: '#E5473D', redDk: '#B02F30', grn: '#38C878', lamp: ['#8DBBE8', '#3F7FC4', '#2B5C9C', '#1F4578'], lampIn: '#EAF2FA', cat: '#7C8398', catDk: '#596079', catHi: '#A7AEC2', fl: ['#FFFFFF', '#FFD34E', '#F58BA0'],
+    ctl: '#3B4F78', ctlHi: '#5E76A6', ctlDk: '#26365A', red: '#E5473D', redDk: '#B02F30', grn: '#38C878', lamp: ['#8DBBE8', '#3F7FC4', '#2B5C9C', '#1F4578'], lampIn: '#EAF2FA', cat: '#6A7188', catDk: '#464C63', catHi: '#A3ABC2', fl: ['#FFFFFF', '#FFD34E', '#F58BA0'],
     lco: {g: ['#9DEBC5', '#2FA977', '#16825C', '#0D6147', '#084636'], k: ['#8C9BB8', '#52617D', '#334059', '#263147'], b: ['#FFF3B8', '#FFCB45', '#CF9229', '#94621A'], cu: ['#FFDCC0', '#E58E5C', '#A9532F'], r: ['#FA7B68', '#E0443A', '#A52A2E'], st: ['#FFFFFF', '#CFDAE6', '#8697AF'], ln: '#FFE07E', in: '#4B3A3E', glass: '#BFE6F6', coal: '#2C374B', coalHi: '#5A6880'},
     coach: {top: ['#FFFFFF', '#F1F5FA', '#CBD7E5'], bot: ['#F56E5E', '#DB4238', '#A52C30'], roof: ['#B4BED2', '#74819E', '#4C5873'], ln: '#FFD65A', win: '#78B4DC', winHi: '#D8F0FB', fr: '#8E2E34', k: '#29344A'},
     lco2: {g: ['#FFB3A0', '#F0604E', '#DB4A42', '#B23A40', '#8A3440'], k: ['#A3B0CA', '#6F7E9C', '#526180', '#465472'], coal: '#465472', coalHi: '#7C8AA8'}, coach2: {k: '#5A6988', top: ['#FFFFFF', '#F1F5FA', '#CBD7E5'], bot: ['#7FB6EA', '#3676C4', '#24569A'], roof: ['#9DBCE2', '#5480BC', '#3A619A']}},
@@ -67,7 +67,7 @@ var railway_C = {
     hw: ['#9AA9D2', '#A89F9C', '#A0809A', '#6F93A8', '#8E9FCC', '#6F86BE'], hr: ['#8C3A4C', '#2C4C8A', '#7A3246', '#1F5A6E', '#3D5C9C', '#483F80'], tim: '#2A2A48', win: '#FFD67C', winHi: '#FFF1BF', door: '#6A2C40', chim: '#6E3A4C',
     brick: '#9A4A54', brickHi: '#B65E60', brickDk: '#70344A', quoin: '#C3CCE8', slate: '#26477E', slateHi: '#385F9E', slateDk: '#1A3462', brass: '#FFC548', brassDk: '#B07A24', face: '#FFF3C4', plat: '#7F8FBC', platDk: '#4C5C8C', edge: '#B9C7EA',
     bal: '#4C5A80', balDk: '#38456A', slp: '#2A2A44', slpHi: '#45425E', rail: '#6E7FA6', railHi: '#D3DEF6', wd: ['#7A5F68', '#584858', '#42384F', '#2C2840'], shadow: 'rgba(4,8,28,0.42)', cast: '#050A20',
-    ctl: '#26365E', ctlHi: '#40548A', ctlDk: '#152040', red: '#E24B44', redDk: '#8E2A38', grn: '#45E08A', lamp: ['#7FA6E0', '#3B6CB4', '#264C8A', '#1A3566'], lampIn: '#FFF6D8', cat: '#4B5880', catDk: '#343F64', catHi: '#7A89B4', fl: ['#A9B8E0', '#C9A448', '#B0607C'],
+    ctl: '#26365E', ctlHi: '#40548A', ctlDk: '#152040', red: '#E24B44', redDk: '#8E2A38', grn: '#45E08A', lamp: ['#7FA6E0', '#3B6CB4', '#264C8A', '#1A3566'], lampIn: '#FFF6D8', cat: '#4D5A8E', catDk: '#28325C', catHi: '#9FB0DE', fl: ['#A9B8E0', '#C9A448', '#B0607C'],
     lco: {g: ['#7FDCB6', '#1F8264', '#13634B', '#0D493C', '#08302D'], k: ['#7486B4', '#36446A', '#1E2947', '#121A33'], b: ['#FFF0B0', '#F2B840', '#AE7822', '#6E4A1C'], cu: ['#FFCFA0', '#C87448', '#7A3A2C'], r: ['#EC6C60', '#BE363A', '#7E2236'], st: ['#E8F0FF', '#9CABCE', '#5C6C94'], ln: '#FFD76E', in: '#FF9F40', glass: '#FFDC90', coal: '#0F1730', coalHi: '#3E4C76'},
     coach: {top: ['#D3DCF2', '#A9B6DA', '#7C8BB8'], bot: ['#C44A4C', '#962E3E', '#661F34'], roof: ['#6A7EB0', '#3C4C7C', '#26345C'], ln: '#F0BE5A', win: '#FFD67C', winHi: '#FFF3C6', fr: '#4A2034', k: '#1E2947'},
     lco2: {g: ['#FFAE96', '#CE4C48', '#9C333C', '#6E2236', '#48182C']}, coach2: {top: ['#D3DCF2', '#A9B6DA', '#7C8BB8'], bot: ['#4C80C4', '#2C5698', '#1D3E74'], roof: ['#5B7DB8', '#345488', '#223C68']}}
@@ -115,7 +115,7 @@ function railway_loco(P, dk, lite) {
   F('M6 -190H86V-84H6Z', {v: [-190, -84, [[0, dk ? '#5A2E2C' : P.in], [1, dk ? P.in : '#6E4A38']]]});
   F('M44 -140V-147Q45 -153 54 -153Q63 -153 64 -147V-140Z', dk ? '#2A3E74' : '#3E6CB0'); F(railway_c(54.6, -160, 7), dk ? '#B4805F' : '#D9A07A'); F('M47 -161Q47 -169 54.6 -169Q62 -169 62.4 -162.6L68 -161H47Z', dk ? '#1C2B54' : '#27406F');
   F('M4 -87V-128Q4 -136 12 -136Q22 -137 22 -148V-190H90V-87ZM36 -176Q33 -176 33 -173V-143Q33 -140 36 -140H72Q75 -140 75 -143V-173Q75 -176 72 -176Z', {v: [-190, -84, [[0, g[1]], [0.5, g[2]], [1, g[3]]]]});
-  S('M36 -176Q33 -176 33 -173V-143Q33 -140 36 -140H72Q75 -140 75 -143V-173Q75 -176 72 -176Z', b[1], 2.4); S(railway_rr(14, -127, 68, 34, 5), P.ln, 1.8); S(railway_num('24', 34, -121, 21), b[0], 4.2); if (!lite) { S('M10 -90V-126', st[1], 2.6); } S('M88 -90V-186', g[4], 1.6);
+  S('M36 -176Q33 -176 33 -173V-143Q33 -140 36 -140H72Q75 -140 75 -143V-173Q75 -176 72 -176Z', b[1], 2.4); S(railway_rr(14, -127, 68, 34, 5), P.ln, 1.8); S(railway_num(lite ? '7' : '24', lite ? 41 : 34, -121, 21), b[0], 4.2); if (!lite) { S('M10 -90V-126', st[1], 2.6); } S('M88 -90V-186', g[4], 1.6);
   F('M-14 -188Q42 -214 104 -188V-182H-14Z', {v: [-206, -182, [[0, k[0]], [0.3, k[1]], [1, k[3]]]]}); S('M-6 -190Q42 -209 92 -191', k[0], 2, 0.8);
   // cab steps, the cylinder and its slide bars
   S('M10 -80V-26M34 -80V-26M8 -50H36M6 -27H38', k[1], 3.4);
@@ -272,11 +272,8 @@ SCENES.railway = function (W, H, dk, rnd) {
       p.f(railway_sm([[-110, 40], [-70, 26], [-30, 38], [20, 22], [64, 36], [110, 26]]) + 'V110H-110Z', C.far[0]).f(railway_sm([[-110, 56], [-60, 62], [-10, 48], [50, 62], [110, 50]]) + 'V110H-110Z', C.far[1]);
     });
     p.f(railway_r(-4.5, -96, 9, 192) + railway_r(-96, -4.5, 192, 9), C.frame).f(railway_r(3, -96, 1.8, 192) + railway_r(-96, 3, 192, 1.8), C.frameSh);
-    // the sill, and the cat asleep on it
+    // the sill (the cat asleep on it is drawn after the light)
     p.f(railway_rr(-92, 92, 184, 13, 4), C.frameSh).f(railway_rr(-92, 90, 184, 9, 4), C.frame);
-    if (still) p.g('translate(-52 88)', function () { p.s(railway_tail(0), C.catDk, 9).s(railway_tail(0), C.cat, 6.4); });
-    p.f('M-62 91Q-66 62 -38 56Q-14 50 8 58Q22 63 24 76L26 91Z', C.cat).f('M-62 91Q-66 62 -38 56Q-24 53 -12 54Q-44 62 -46 91Z', C.catDk).f('M-34 57Q-28 66 -32 74M-20 54Q-14 64 -18 74', C.catDk);
-    p.s('M-30 57Q-25 65 -29 73M-16 55Q-11 63 -15 72M-2 56Q3 64 0 72', C.catDk, 3.4).f('M12 74L13 55L23 64Q28 63 33 64L43 55L44 74Q46 90 28 91Q10 90 12 74Z', C.cat).f('M15 66L16 59L21 65ZM41 66L40 59L35 65Z', C.catDk).s('M16.6 75.6Q19.6 78.6 23.4 77.4M39.4 75.6Q36.4 78.6 32.6 77.4', dk ? '#18203C' : '#2F364C', 1.8).f('M26 81H30L28 83.6Z', dk ? '#18203C' : '#2F364C').s('M26 63V68M30 63V68', C.catDk, 2.2).f(railway_e(16, 90, 9, 4), C.catHi);
   });
   // the roof slopes left and right: boards, rafters along them, the collar beam across
   [1, -1].forEach(function (d) { var X = function (v) { return d > 0 ? v : W - v; }, ax = G.slope[0], ay = G.slope[1], L = Math.sqrt(ax * ax + ay * ay), nx = ay / L, ny = ax / L, edge = function (o) { return [[X(ax + 60 * ax / L * 1.4 - nx * o), -60 * ay / L * 1.4 - ny * o], [X(-60 * ax / L * 1.4 - nx * o), ay + 60 * ay / L * 1.4 - ny * o]]; };
@@ -379,6 +376,12 @@ SCENES.railway = function (W, H, dk, rnd) {
   // ---- the light through the round window: sunbeams by day, moonlight by night
   a = Math.min(W * 0.62, 900 * S); [[-0.92, -0.2, 0.86, 1.3], [0.05, 0.86, 0.24, 0.66]].forEach(function (q) { var c = dk ? '#A9C0FF' : '#FFFFFF', o = dk ? 0.1 : 0.3;
     p.f(railway_pg([[wx + q[0] * wr, wy - Math.sqrt(1 - q[0] * q[0]) * wr * 0.2], [wx + q[1] * wr, wy + wr * 0.5], [wx - a * q[2] + 60 * S, G.rail - 40 * S], [wx - a * q[3], G.rail - 40 * S]]), {v: [wy, G.rail - 40 * S, [[0, c, o], [1, c, 0]]]}); });
+  // the cat asleep on the sill, its tail hanging over the edge
+  p.g('translate(' + PT(wx, wy) + ') scale(' + Math.round(u * 1000) / 1000 + ')', function () {
+    if (still) p.g('translate(-52 88)', function () { p.s(railway_tail(0), C.catDk, 9).s(railway_tail(0), C.cat, 6.4); });
+    p.f(railway_rr(-60, 88.6, 104, 3.4, 1.7), C.frameSh, 0.8).f('M-62 91Q-66 62 -38 56Q-14 50 8 58Q22 63 24 76L26 91Z', C.cat).f('M-62 91Q-66 62 -38 56Q-24 53 -12 54Q-44 62 -46 91Z', C.catDk).f('M-34 57Q-28 66 -32 74M-20 54Q-14 64 -18 74', C.catDk);
+    p.s('M-30 57Q-25 65 -29 73M-16 55Q-11 63 -15 72M-2 56Q3 64 0 72', C.catDk, 3.4).f('M12 74L13 55L23 64Q28 63 33 64L43 55L44 74Q46 90 28 91Q10 90 12 74Z', C.cat).f('M15 66L16 59L21 65ZM41 66L40 59L35 65Z', C.catDk).s('M16.6 75.6Q19.6 78.6 23.4 77.4M39.4 75.6Q36.4 78.6 32.6 77.4', dk ? '#18203C' : '#2F364C', 1.8).f('M26 81H30L28 83.6Z', dk ? '#18203C' : '#2F364C').s('M26 63V68M30 63V68', C.catDk, 2.2).f(railway_e(16, 90, 9, 4), C.catHi).s('M-46 60Q-38 56 -26 54.6Q-8 53 8 59', C.catHi, 2.2);
+  });
   // the green train, waiting on the near line
   if (still && dk) beam(G.nose - 20 * G.fs, railway_ty(G, W, G.nose) - 91 * G.fs, G.fs * (ph ? 0.5 : 0.9));
   a = G.nose - 16 * S; p.f('M-40 ' + n1(ty(-40) - 12 * S) + 'L' + PT(a * 0.5, ty(a * 0.5) - 12 * S) + 'L' + PT(a - 20 * S, ty(a) - 12 * S) + 'Q' + PT(a + 22 * S, ty(a)) + ' ' + PT(a - 34 * S, ty(a) + 9 * S) + 'L' + PT(a * 0.5, ty(a * 0.5) + 9 * S) + 'L-40 ' + n1(ty(-40) + 9 * S) + 'Z', C.cast, dk ? 0.5 : 0.3);

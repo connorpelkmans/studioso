@@ -112,9 +112,8 @@ function aviation_yoke(C, s) { var P = function (a) { return a.map(function (q) 
   L.push([aviation_pg(P([[-15, 8], [15, 8], [19, 150], [-19, 150]])), C.yoke], [aviation_pg(P([[5, 8], [15, 8], [19, 150], [7, 150]])), C.yokeDk]);
   L.push([horn(-1, 2.6) + horn(1, 2.6), C.yokeDk], [horn(-1, 0) + horn(1, 0), C.yoke]);
   L.push([aviation_ln(P([[-10, -11], [-46, -13], [-60, -20]])) + aviation_ln(P([[10, -11], [46, -13], [60, -20]])), C.yokeHi, 2.4 * s]);
-  // the grips, three ribs on each; the push-to-talk switch and the trim button
-  [-1, 1].forEach(function (d) { L.push([aviation_rp(P([[d * 67, -20], [d * 68, -56], [d * 96, -54], [d * 92, -12]]), 5 * s), C.grip], [aviation_rp(P([[d * 82, -16], [d * 86, -55], [d * 96, -54], [d * 92, -12]]), 4 * s), C.gripDk]);
-    L.push([aviation_ln(P([[d * 80, -52], [d * 77.6, -44]])) + aviation_ln(P([[d * 79.6, -42], [d * 77, -34]])) + aviation_ln(P([[d * 79, -32], [d * 76.4, -24]])), C.gripHi, 1.3 * s]); });
+  // the leather grips; the push-to-talk switch and the trim button
+  [-1, 1].forEach(function (d) { L.push([aviation_rp(P([[d * 67, -20], [d * 68, -56], [d * 96, -54], [d * 92, -12]]), 5 * s), C.grip], [aviation_rp(P([[d * 82, -16], [d * 86, -55], [d * 96, -54], [d * 92, -12]]), 4 * s), C.gripDk]); });
   L.push([aviation_rr(-88 * s, -70 * s, 10 * s, 7 * s, 3 * s), C.cap], [aviation_c(84 * s, -65 * s, 4 * s), C.levR]);
   L.push([aviation_rr(-31 * s, -19 * s, 62 * s, 40 * s, 11 * s), C.yokeDk], [aviation_rr(-28.5 * s, -17 * s, 57 * s, 34 * s, 9 * s), C.yoke]);
   L.push([aviation_c(0, 2 * s, 6 * s) + aviation_pg(P([[-6, -2], [-23, -4], [-19, 0], [-20, 1.4], [-15, 4], [-6, 5.4]])) + aviation_pg(P([[6, -2], [23, -4], [19, 0], [20, 1.4], [15, 4], [6, 5.4]])), C.gold], [aviation_c(0, 2 * s, 3.4 * s), C.yokeDk]);
@@ -302,7 +301,9 @@ SCENES.aviation = function (W, H, dk, rnd) {
   tx4.forEach(function (s, n) { var bx = mx - mw + mw * 2 * (n + 0.36) / nc, w = mw * 2 / nc * 0.52, hh = mh * 0.5; o += aviation_rr(bx - w / 2, my + mh * 0.2, w, hh, 2.4 * u); o2 += aviation_tx(s, bx, my + mh * 0.2 + hh / 2, hh * (s.length > 4 ? 0.52 : 0.58)); var kx = bx + w / 2 + mw * 2 / nc * 0.24; o3 += aviation_c(kx, my + mh * 0.46, mh * 0.23); o4 += 'M' + P(kx, my + mh * 0.46) + 'l' + P(Math.cos(n * 2 + 4) * mh * 0.18, Math.sin(n * 2 + 4) * mh * 0.18); var lt = aviation_rr(bx - w * 0.3, my + mh * 0.77, w * 0.6, mh * 0.1, 1 * u); if (n === nc - 3 || n === nc - 2) oG += lt; else oN += lt; });
   N.push([o, C.lcd], [o2, C.lcdTx, 1.5 * u], [o3, C.knob], [o4, C.sw, 1.6 * u], [oG, C.ledG], [oN, C.mcpDk]);
 
-  G.dials.forEach(function (d) { aviation_dial(N, d[1], d[2], d[3], d[0], C); });
+  // two dials of a kind are drawn once and shown twice
+  G.dials.forEach(function (d, n) { var p = G.dials[n - 1], q = G.dials[n + 1], id = X + d[0]; if (p && p[0] === d[0]) { N.push('<use href="#' + id + '" x="' + n1(d[1] - p[1]) + '"/>'); return; }
+    var tw = q && q[0] === d[0]; if (tw) N.push('<g id="' + id + '">'); aviation_dial(N, d[1], d[2], d[3], d[0], C); if (tw) N.push('</g>'); });
   // the two screens: engines on the left, the map on the right; still figures here, live ones in the engine
   G.scr.forEach(function (q, n) { N.push([aviation_rr(q[0] - 6 * u, q[1] - 6 * u, q[2] + 12 * u, q[3] + 14 * u, 6 * u), C.panelDk], [aviation_rr(q[0] - 6 * u, q[1] - 7 * u, q[2] + 12 * u, q[3] + 13 * u, 6 * u), C.scrFr], [aviation_rr(q[0], q[1], q[2], q[3], 3 * u), C.scr]); o = ''; for (k = 0; k < (n ? 8 : 5); k++) o += aviation_rr(q[0] + q[2] * (0.06 + k * (n ? 0.118 : 0.18)), q[1] + q[3] + 1.6 * u, q[2] * 0.06, 2.6 * u, 1 * u); N.push([o, C.scrLn]); });
   if (!ph) { // a row of warning lights under the screens, all out but one
@@ -339,8 +340,8 @@ SCENES.aviation = function (W, H, dk, rnd) {
       o = ''; for (k = 0; k < 6; k++) o += aviation_r(x0 + w * (0.1 + k * 0.145), y0 + h * 0.68, w * 0.055, h * 0.22); N.push([o, C.scrLn]);
       if (!ANIM) [0.7, 0.72, 0.5, 0.52, 0.84, 0.82].forEach(function (b, k) { N.push([aviation_r(x0 + w * (0.1 + k * 0.145), y0 + h * (0.68 + 0.22 * (1 - b)), w * 0.055, h * 0.22 * b), k > 3 ? C.amber : C.green]); }); } });
   G.dials.forEach(function (d) { N.push.apply(N, aviation_dialTop(C, d)); });
-  if (!ANIM) G.yokes.forEach(function (q) { N.push(aviation_group(aviation_yokeShade(C, q[2]), q[0] - 9 * u, q[1] + 9 * u, 1, 0)); });
-  if (!ANIM) G.yokes.forEach(function (q) { N.push(aviation_group(aviation_yoke(C, q[2]), q[0], q[1], 1, 0)); });
+  if (!ANIM) G.yokes.forEach(function (q, n) { if (n) { N.push('<use href="#' + X + 'yk" x="' + n1(q[0] - G.yokes[0][0]) + '"/>'); return; }
+    N.push('<g id="' + X + 'yk">', aviation_group(aviation_yokeShade(C, q[2]), q[0] - 9 * u, q[1] + 9 * u, 1, 0), aviation_group(aviation_yoke(C, q[2]), q[0], q[1], 1, 0), '</g>'); });
   aviation_paint(near, N);
   if (ANIM) { ANIM.ph = ph; ANIM.S = S; ANIM.u = u; ANIM.cx = cx; ANIM.hz = hz; ANIM.sun = G.sun; ANIM.bp = bp; ANIM.dials = G.dials; ANIM.scr = G.scr; ANIM.levs = levs; ANIM.yokes = G.yokes; ANIM.card = [qx, ccy, cw, chh]; ANIM.gs = G.gs; ANIM.gsE = G.gsE; ANIM.warn = ph ? [] : [cx - 182 + 5 * 46.4, H * 0.82, 38, 8]; }
   return {sky: C.sky, far: far, mid: mid, near: near};
