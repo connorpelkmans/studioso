@@ -140,6 +140,12 @@ const marks = s => [...s.matchAll(/\[Page (\d+)\]/g)].map(m => Number(m[1]));
       await put(page, [["LG", await pdf(80, 38), "application/pdf"], ["SC", await pdf(2, 0), "application/pdf"]]);
       const open = async id => { await shut(page); await F.act(page, "pdr-open", id); await page.waitForSelector('#dlg [data-act="pde-ask"]', {state: "attached", timeout: 15000}); await page.waitForTimeout(1200); };
       const tap = a => page.evaluate(a => { const L = [...document.querySelectorAll(`#dlg [data-act="${a}"]`)]; (L.find(x => x.offsetParent) || L[0]).click(); }, a);
+      // asked while the PDF is still opening: it waits, and doesn't call it a scan
+      let late = 0; await ctx.route(/pdf[^/]*\.m?js/, async r => { late++; await new Promise(z => setTimeout(z, 2500)); await r.continue(); });
+      await F.act(page, "pdr-open", "LG"); await page.waitForSelector('#dlg [data-act="pde-ask"]', {state: "attached", timeout: 15000}); await tap("pde-ask");
+      await page.fill("#pdeAskQ", "What is this about?"); const early = await page.locator("#pdrPages .pdr-wait .ai-spin").count(); await page.keyboard.press("Enter"); await page.waitForTimeout(300);
+      ok(late > 0 && early === 1 && /Reading/.test(await txt(page, "#pdeAskLog")) && !/scan/.test(await txt(page, "#pdeAskLog")), "a question asked while the PDF is still opening waits for it: " + await txt(page, "#pdeAskLog"));
+      await page.waitForFunction(() => /It covers waves/.test(document.querySelector("#pdeAskLog").innerText), null, {timeout: 30000}); ok(true, "and is answered from its pages once it's open"); await ctx.unroute(/pdf[^/]*\.m?js/);
       await open("LG"); await tap("pde-ask"); await page.fill("#pdeAskQ", "Summarize this chapter for me"); await page.keyboard.press("Enter"); await page.waitForFunction(() => /It covers waves/.test(document.querySelector("#dlg").innerText), null, {timeout: 15000});
       let M = marks(sent(ctx, /answer a student's question about their PDF/).pop());
       ok(M[0] === 1 && M[M.length - 1] > 70 && M.length > 20 && /comes from the start of \d+ pages/.test(await txt(page, "#dlg")), `Ask on a long PDF reads across it (${M.length} pages, up to ${M[M.length - 1]}) and says so`);

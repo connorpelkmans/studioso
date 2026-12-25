@@ -94,6 +94,7 @@ The Outline also shows what the paper is graded on, in one line.
 | Ask This PDF on a long PDF could say it found nothing for "What's the main point?" | It reads across the whole PDF and says how many pages it used |
 | Study on "the whole PDF" quietly stopped partway | It says which pages it used and offers the ones still to go |
 | A scan was a dead end in both | A Recognize Text button |
+| A question asked before a big PDF finished opening was told the PDF is a scan | It waits for the PDF, then answers. Teacher Feedback does too |
 | Cards made from a PDF were lost if you closed before adding them | They wait on that PDF until you add them or throw them away |
 | "How much is left?" could cover the Lecture Capture button as class began | It waits until class is over |
 

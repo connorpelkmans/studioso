@@ -122255,8 +122255,11 @@ function pdrAsk(pages, q, prev, max){
   }
 
   /* Ask this PDF: answers from the reading only, each with the pages it came from */
+  // Asked before the PDF has finished opening (a big file, a slow phone), it waits for it: no pages yet isn't a scan
   async function pageTexts(max){
-    const r = R(), out = []; if (!r || !r.doc) return out;
+    const r = R(), out = [];
+    while (r && !r.doc && R() === r && document.querySelector("#pdrPages .pdr-wait .ai-spin")) await new Promise(z => setTimeout(z, 120));
+    if (!r || !r.doc) throw new Error("This PDF isn't open yet. Try again once you can see its pages.");
     for (let n = 1; n <= Math.min(r.doc.numPages, max || 400); n++) out.push({n, t: (await pageInfo(n)).map(it => it.str).join(" ").replace(/\s+/g, " ").trim()});
     return out;
   }
@@ -122279,6 +122282,7 @@ function pdrAsk(pages, q, prev, max){
     try {
       // read again after the pages change (text recognized in a scan)
       if (!E.texts || !E.texts.some(p => p.t)) E.texts = await pageTexts(400);
+      if (item.ctl.signal.aborted) throw new Error("Stopped.");
       const {passages, spread} = pdrAsk(E.texts, q, E.ask.slice(-3, -1).map(x => x.q).join(" "), 30000);
       // no text on any page: a scan. Nothing is sent
       if (!passages.length) { Object.assign(item, {busy: false, a: "", scan: true, cites: []}); }
@@ -122358,7 +122362,7 @@ function pdrAsk(pages, q, prev, max){
     const tone = ($("#pdePfTone") || {}).value || "normal", brief = String(($("#pdePfBrief") || {}).value || "").trim().slice(0, 3000);
     if (go) go.disabled = true; if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading your paper…`;
     try {
-      S.texts = S.texts || await pageTexts(400);
+      if (!S.texts || !S.texts.some(p => p.t)) S.texts = await pageTexts(400);
       const pages = []; let n = 0; for (const p of S.texts) { if (!p.t.trim()) continue; if (n + p.t.length > 60000) break; pages.push(p); n += p.t.length; }
       if (!pages.length) throw new Error("This PDF has no text to read. If it's a scan, Recognize Text (in Edit PDF) makes its words real text first.");
       const want = {mechanics: "spelling, grammar and punctuation mistakes", clarity: "unclear, wordy or awkward sentences, word choice and tone", argument: "the thesis, the argument, evidence and analysis, organization and transitions, and citations"};
