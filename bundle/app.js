@@ -134811,7 +134811,9 @@ function open(exId, topicId, name, sess){
   form.addEventListener("input", e => { if (e.target.classList && e.target.classList.contains("tb-a") && TB) { TB.ans[Number(e.target.dataset.i)] = e.target.value; compose(TB); }
     if ((e.target.id === "tbText" || (e.target.classList && e.target.classList.contains("tb-a"))) && TB) { if (e.target.id === "tbText") TB.text = e.target.value; if (TB.msg && !TB.busy) { TB.msg = ""; const s = form.querySelector("#tbStatus"); if (s) s.textContent = ""; } clearTimeout(TB.dt); TB.dt = setTimeout(() => { if (TB === mine) keepDraft(); }, 600); } });
   const mine = TB; mine.el = form;
-  const arm = () => dlg.addEventListener("close", () => { if (TB === mine) { micStop(); keepDraft(); TB = null; } }, {once: true});
+  // (the close event of the sheet before this one can come after this one opened: that one isn't ours)
+  const gone = () => { if (dlg.open && form.isConnected) return; dlg.removeEventListener("close", gone); if (TB === mine) { micStop(); keepDraft(); TB = null; } };
+  const arm = () => dlg.addEventListener("close", gone);
   arm();
   // typed text is kept as a draft anyway; a check still running is set aside with the sheet
   sheetKeep(kk, {name: "Teach It Back", dirty: () => false, busy: () => mine.busy, drop: () => { mine.dropped = true; if (mine.ac) { try { mine.ac.abort(); } catch (e) {} } },
@@ -135318,7 +135320,9 @@ function open(examId, topicId, opts){
   const form = dlg.querySelector(".qc-sheet"); me.el = form;
   form.addEventListener("click", onClick);
   form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "qcIn") { e.preventDefault(); onClick({target: {closest: () => ({dataset: {qc: "check"}})}}); } });
-  dlg.addEventListener("close", () => { if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } }, {once: true});
+  // (the close event of the sheet before this one can come after this one opened: that one isn't ours)
+  const gone = () => { if (dlg.open && form.isConnected) return; dlg.removeEventListener("close", gone); if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } };
+  dlg.addEventListener("close", gone);
   begin(me);
 }
 const badge = exId => locked(exId || "") && left() > 0 && typeof PLAN !== "undefined" && PLAN.freeLabel ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: left()}))}</span>` : locked(exId || "") || (typeof tagPro === "function" && tagPro()) ? " " + PRO_BADGE : "";
@@ -136335,9 +136339,10 @@ function sit(run){
   const form = dlg.querySelector("form.mock-paper"); if (!form) return;
   form.addEventListener("submit", e => e.preventDefault());
   try { mathPending(form); } catch (e) {}
-  sheetKeep("mock", {name: "Mock Exam", dirty: () => !R.done, busy: () => false});
-  // closed before it's handed in: the clock carries on, so it says so, with the way back
-  const away = () => { if (RUN !== R || R.done) { dlg.removeEventListener("close", away); return; } if (!R.marking) toast("Your mock exam's clock is still running.", null, {label: "Go Back", fn: () => open(R.exId)}); };
+  sheetKeep("mock", {name: "Mock Exam", dirty: () => !R.done, busy: () => false, resume: () => { front = true; }});
+  // closed before it's handed in: the clock carries on, so it says so, with the way back (once, not after each other sheet closed since)
+  let front = true;
+  const away = () => { if (RUN !== R || R.done) { dlg.removeEventListener("close", away); return; } if ((dlg.open && form.isConnected) || !front) return; front = false; if (!R.marking) toast("Your mock exam's clock is still running.", null, {label: "Go Back", fn: () => open(R.exId)}); };
   dlg.addEventListener("close", away);
   const count = () => { const el = form.querySelector("#mkCount"); if (el) el.textContent = `${answered()} of ${total} answered`; };
   form.addEventListener("input", e => { const el = e.target, id = el && el.dataset ? el.dataset.q : ""; if (!id) return; const q = R.qs.find(x => x.id === id); if (!q) return;

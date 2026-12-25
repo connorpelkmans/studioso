@@ -610,9 +610,10 @@ function sit(run){
   const form = dlg.querySelector("form.mock-paper"); if (!form) return;
   form.addEventListener("submit", e => e.preventDefault());
   try { mathPending(form); } catch (e) {}
-  sheetKeep("mock", {name: "Mock Exam", dirty: () => !R.done, busy: () => false});
-  // closed before it's handed in: the clock carries on, so it says so, with the way back
-  const away = () => { if (RUN !== R || R.done) { dlg.removeEventListener("close", away); return; } if (!R.marking) toast("Your mock exam's clock is still running.", null, {label: "Go Back", fn: () => open(R.exId)}); };
+  sheetKeep("mock", {name: "Mock Exam", dirty: () => !R.done, busy: () => false, resume: () => { front = true; }});
+  // closed before it's handed in: the clock carries on, so it says so, with the way back (once, not after each other sheet closed since)
+  let front = true;
+  const away = () => { if (RUN !== R || R.done) { dlg.removeEventListener("close", away); return; } if ((dlg.open && form.isConnected) || !front) return; front = false; if (!R.marking) toast("Your mock exam's clock is still running.", null, {label: "Go Back", fn: () => open(R.exId)}); };
   dlg.addEventListener("close", away);
   const count = () => { const el = form.querySelector("#mkCount"); if (el) el.textContent = `${answered()} of ${total} answered`; };
   form.addEventListener("input", e => { const el = e.target, id = el && el.dataset ? el.dataset.q : ""; if (!id) return; const q = R.qs.find(x => x.id === id); if (!q) return;

@@ -275,7 +275,9 @@ function open(examId, topicId, opts){
   const form = dlg.querySelector(".qc-sheet"); me.el = form;
   form.addEventListener("click", onClick);
   form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "qcIn") { e.preventDefault(); onClick({target: {closest: () => ({dataset: {qc: "check"}})}}); } });
-  dlg.addEventListener("close", () => { if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } }, {once: true});
+  // (the close event of the sheet before this one can come after this one opened: that one isn't ours)
+  const gone = () => { if (dlg.open && form.isConnected) return; dlg.removeEventListener("close", gone); if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } };
+  dlg.addEventListener("close", gone);
   begin(me);
 }
 const badge = exId => locked(exId || "") && left() > 0 && typeof PLAN !== "undefined" && PLAN.freeLabel ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: left()}))}</span>` : locked(exId || "") || (typeof tagPro === "function" && tagPro()) ? " " + PRO_BADGE : "";

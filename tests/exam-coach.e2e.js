@@ -147,6 +147,8 @@ const next = async page => { await page.click('[data-qc="next"]'); await page.wa
       await page.fill("#mkQ9 .mock-in", "Hz");
       await shut(page); await page.waitForTimeout(200);
       ok(/clock is still running/.test(await txt(page, "#toast")) && /Go Back/.test(await txt(page, "#toast")), "closing it says the clock is still running");
+      await page.evaluate(() => { const t = document.querySelector("#toastMsg"); if (t) t.textContent = ""; }); await F.act(page, "exam-plan", "ex1"); await page.waitForSelector(".pp-mock"); await shut(page); await page.waitForTimeout(200);
+      ok(!/clock is still running/.test(await txt(page, "#toast")), "said once, not after every other sheet closed");
       c = await card(); ok(/clock is running: about 1[45] min left/.test(c) && /Go Back to It/.test(c), "running: " + c);
       // the time runs out with the app closed
       await page.evaluate(() => { const k = "studyboard:mock:run", r = JSON.parse(localStorage.getItem(k)); r.start -= 26 * 3600e3; localStorage.setItem(k, JSON.stringify(r)); });
@@ -216,6 +218,10 @@ const next = async page => { await page.click('[data-qc="next"]'); await page.wa
       await shut(page); await F.act(page, "tb-open", "ex1", {topic: "t2"}); await page.waitForSelector('[data-tb="again"]'); await page.click('[data-tb="again"]'); await page.waitForTimeout(200); await page.click('[data-tb="check"]'); await page.waitForSelector(".tb-map");
       ok((await pool(page)).filter(x => x.src === "teach").length === 2, "a second check replaces the first one's points");
       await undo(page); ok((await pool(page)).filter(x => x.src === "teach").length === 2 && (await F.exam(page)).tbChecks.t2, "and Undo goes back to the first check");
+      // opened in the same moment another sheet closes: that sheet's close event comes after, and must not let go of this one
+      await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "tb-open"; b.dataset.id = "ex1"; b.dataset.topic = "t2"; document.body.appendChild(b); const d = document.querySelector("#dlg"); if (!d.open) d.showModal(); d.close(); b.click(); b.remove(); });
+      await page.waitForSelector('[data-tb="again"]'); await page.waitForTimeout(200); await page.click('[data-tb="again"]');
+      ok(await page.waitForSelector('[data-tb="check"]', {timeout: 5000}).then(() => true, () => false), "opened as another sheet closes, its buttons work"); await shut(page);
       ok(!page.errs.length, "no errors: " + page.errs.join(" | "));
       await ctx.close();
     }

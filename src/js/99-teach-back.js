@@ -775,7 +775,9 @@ function open(exId, topicId, name, sess){
   form.addEventListener("input", e => { if (e.target.classList && e.target.classList.contains("tb-a") && TB) { TB.ans[Number(e.target.dataset.i)] = e.target.value; compose(TB); }
     if ((e.target.id === "tbText" || (e.target.classList && e.target.classList.contains("tb-a"))) && TB) { if (e.target.id === "tbText") TB.text = e.target.value; if (TB.msg && !TB.busy) { TB.msg = ""; const s = form.querySelector("#tbStatus"); if (s) s.textContent = ""; } clearTimeout(TB.dt); TB.dt = setTimeout(() => { if (TB === mine) keepDraft(); }, 600); } });
   const mine = TB; mine.el = form;
-  const arm = () => dlg.addEventListener("close", () => { if (TB === mine) { micStop(); keepDraft(); TB = null; } }, {once: true});
+  // (the close event of the sheet before this one can come after this one opened: that one isn't ours)
+  const gone = () => { if (dlg.open && form.isConnected) return; dlg.removeEventListener("close", gone); if (TB === mine) { micStop(); keepDraft(); TB = null; } };
+  const arm = () => dlg.addEventListener("close", gone);
   arm();
   // typed text is kept as a draft anyway; a check still running is set aside with the sheet
   sheetKeep(kk, {name: "Teach It Back", dirty: () => false, busy: () => mine.busy, drop: () => { mine.dropped = true; if (mine.ac) { try { mine.ac.abort(); } catch (e) {} } },
