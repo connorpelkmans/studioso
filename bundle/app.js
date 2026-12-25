@@ -76410,12 +76410,19 @@ var COMP_NECK_OVER = {
   const GIFT_AFTER_SETUP = 5 * 60000;
   // how long until the first welcome setup (sb:onboarded:first: a replay from Settings doesn't count) is 5 minutes old (0 once it is, or with no setup on record)
   const setupJustDone = () => { try { const at = Number(localStorage.getItem("sb:onboarded:first")) || 0, left = at ? at + GIFT_AFTER_SETUP - Date.now() : 0; return left > 0 && left <= GIFT_AFTER_SETUP ? left + 500 : 0; } catch (e) { return 0; } };
+  // in the middle of something a present shouldn't cover: cards or a quiz with some still to go, a running focus session, or a class
+  // being recorded. It opens once that's over (the results screen and a break are fine)
+  const midWork = () => {
+    const f = ui.fc, l = f && (f.q || f.qs); if (l && f.i < l.length) return true;
+    if (typeof pomo !== "undefined" && pomo.running && pomo.mode === "focus") return true;
+    try { return !!(window.SBLEC && SBLEC.live()); } catch (e) { return false; }
+  };
   function giftSoon(){
     clearTimeout(giftT);
     if (giftOn || giftLater || !giftNow()) return;
     // a new student: presents wait until 5 minutes after the welcome setup is finished, so they don't arrive with the welcome spin
     const fresh = setupJustDone(); if (fresh) { giftT = setTimeout(giftSoon, fresh); return; }
-    if (revealOn || revealBusy() || document.querySelector(".scr-rw, .cpu") || (window.SBTOUR && SBTOUR.active())) { giftT = setTimeout(giftSoon, 2500); return; }
+    if (revealOn || revealBusy() || midWork() || document.querySelector(".scr-rw, .cpu") || (window.SBTOUR && SBTOUR.active())) { giftT = setTimeout(giftSoon, 2500); return; }
     showGift(giftNow());
   }
   function showGift(gf){
