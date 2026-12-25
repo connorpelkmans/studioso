@@ -79,7 +79,7 @@ function weakSheet(deckIds){
   openSheet(`<form class="sheet ai-sheet">${head("Practice Your Weak Spots")}
     <div class="sheet-body">
       <p style="margin:0">You keep missing <b>${w.cards.length}</b> card${w.cards.length === 1 ? "" : "s"}${w.qs.length ? ` and <b>${w.qs.length}</b> practice question${w.qs.length === 1 ? "" : "s"}` : ""}${topics.length ? `, mostly on ${esc(topics.slice(0, 4).join(", "))}` : ""}.</p>
-      <ul class="weak-list">${w.cards.slice(0, 6).map(x => `<li><b>${esc(x.c.front)}</b><span class="mini">Missed ${x.c.wrong} time${x.c.wrong === 1 ? "" : "s"}</span></li>`).join("")}${w.qs.slice(0, 4).map(x => `<li><b>${esc(x.q.stem.slice(0, 120))}</b><span class="mini">Missed ${x.q.miss} of ${x.q.tries || x.q.miss}</span></li>`).join("")}</ul>
+      <ul class="weak-list">${w.cards.slice(0, 6).map(x => `<li><b>${esc(window.SBPRO && SBPRO.cardName ? SBPRO.cardName(x.c) : x.c.front)}</b><span class="mini">Missed ${x.c.wrong} time${x.c.wrong === 1 ? "" : "s"}</span></li>`).join("")}${w.qs.slice(0, 4).map(x => `<li><b>${esc(x.q.stem.slice(0, 120))}</b><span class="mini">Missed ${x.q.miss} of ${x.q.tries || x.q.miss}</span></li>`).join("")}</ul>
       ${aiReady() ? `<fieldset><legend>New Questions on These Concepts</legend><p class="mini" style="margin:0 0 8px">AI writes fresh questions on the same ideas from new angles, so you learn the concept, not one question.</p>${seg("wkN", [["8", "8"], ["12", "12"], ["20", "20"]], "12")}</fieldset>${aiModelBar()}` : `<p class="mini" style="margin:0">Turn on AI Features in Settings to get new questions written on these concepts.</p>`}
       <p class="status-msg" id="wkStatus" style="margin:0" aria-live="polite"></p>
     </div>
