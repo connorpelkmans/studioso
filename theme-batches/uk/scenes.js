@@ -1,382 +1,272 @@
 // -- batch uk
-// ---------- drawing helpers: a pen collects finished SVG for a layer's raw part ----------
-function uk_pen(uid) {
-  var o = '', defs = '', n = 0, memo = {}, sq = function (d) { return d.replace(/\s*([A-Za-z,])\s*/g, '$1').replace(/ -/g, '-').replace(/(^|[^0-9.])0\./g, '$1.').replace(/-0\./g, '-.'); };
-  var P = {
-    c: function (f) { if (typeof f === 'string') return f; var k = JSON.stringify(f); if (memo[k]) return memo[k]; var id = uid + (++n), a = f.v || f.h;
-      defs += '<linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" ' + (f.v ? 'x1="0" x2="0" y1="' + n1(a[0]) + '" y2="' + n1(a[1]) : 'y1="0" y2="0" x1="' + n1(a[0]) + '" x2="' + n1(a[1])) + '">' + a[2].map(function (q) { return '<stop offset="' + q[0] + '" stop-color="' + q[1] + '"' + (q[2] == null ? '' : ' stop-opacity="' + q[2] + '"') + '/>'; }).join('') + '</linearGradient>'; return (memo[k] = 'url(#' + id + ')'); },
-    f: function (d, c, op) { if (d) o += '<path d="' + sq(d) + '" fill="' + P.c(c) + '"' + (op == null ? '' : ' opacity="' + op + '"') + '/>'; return P; },
-    s: function (d, c, w, op) { if (d) o += '<path d="' + sq(d) + '" stroke="' + P.c(c) + '" stroke-width="' + Math.round(w * 100) / 100 + '"' + (op == null ? '' : ' opacity="' + op + '"') + '/>'; return P; },
-    parts: function (L) { L.forEach(function (p) { if (p.s) P.s(p.d, p.s, p.w, p.o); else P.f(p.d, p.f, p.o); }); return P; },
-    g: function (tf, fn, ex) { o += '<g transform="' + tf + '"' + (ex || '') + '>'; fn(); o += '</g>'; return P; },
-    def: function (k, fn) { var was = o; o = ''; fn(); defs += '<g id="' + uid + k + '">' + o + '</g>'; o = was; return P; },
-    clip: function (d, fn) { var id = uid + 'c' + (++n); defs += '<clipPath id="' + id + '"><path d="' + sq(d) + '"/></clipPath>'; o += '<g clip-path="url(#' + id + ')">'; fn(); o += '</g>'; return P; },
-    at: function (k, tf, ex) { o += '<use href="#' + uid + k + '" transform="' + tf + '"' + (ex || '') + '/>'; return P; },
-    out: function () { return '<defs>' + defs + '</defs><g fill="none" stroke-linecap="round" stroke-linejoin="round">' + o + '</g>'; }
-  };
-  return P;
-}
-function uk_r(x, y, w, h) { return rect(x, y, w, h); }
-function uk_e(x, y, a, b) { return 'M' + PT(x - a, y) + 'a' + n1(a) + ' ' + n1(b) + ' 0 1 1 ' + n1(2 * a) + ' 0a' + n1(a) + ' ' + n1(b) + ' 0 1 1 ' + n1(-2 * a) + ' 0Z'; }
-function uk_c(x, y, r) { return uk_e(x, y, r, r); }
-function uk_pg(p) { return 'M' + p.map(function (q) { return PT(q[0], q[1]); }).join('L') + 'Z'; }
-function uk_ln(p) { return 'M' + p.map(function (q) { return PT(q[0], q[1]); }).join('L'); }
-// a smooth curve through points (z: closed)
-function uk_sm(p, z) { var n = p.length, g = function (i) { return z ? p[(i + n) % n] : p[Math.max(0, Math.min(n - 1, i))]; }, d = 'M' + PT(p[0][0], p[0][1]);
-  for (var i = 0; i < (z ? n : n - 1); i++) { var a = g(i - 1), b = g(i), c = g(i + 1), e = g(i + 2); d += 'C' + PT(b[0] + (c[0] - a[0]) / 6, b[1] + (c[1] - a[1]) / 6) + ' ' + PT(c[0] - (e[0] - b[0]) / 6, c[1] - (e[1] - b[1]) / 6) + ' ' + PT(c[0], c[1]); } return d + (z ? 'Z' : ''); }
-// a hand that is a little unsure: a box with its corners off true
-function uk_hand(seed) { var r = SR(seed), j = function (a) { return (r() - 0.5) * 2 * a; }; return {r: r, j: j,
-  q: function (x, y, w, h, a) { a = a == null ? 0.7 : a; return uk_pg([[x + j(a), y + j(a)], [x + w + j(a), y + j(a)], [x + w + j(a), y + h + j(a)], [x + j(a), y + h + j(a)]]); }}; }
-// lettering, drawn with a pen on a 4 x 6 grid
-function uk_word(s, x, y, h, gap) { var G = {A: 'M0 6L2 0L4 6M.8 4H3.2', E: 'M3.4 0H0V6H3.4M0 2.9H2.8', H: 'M0 0V6M4 0V6M0 2.9H4', L: 'M0 0V6H3.2', M: 'M0 6V0L2 3.6L4 0V6', N: 'M0 6V0L4 6V0', O: 'M2 0C.6 0 0 1.4 0 3C0 4.6 .6 6 2 6C3.4 6 4 4.6 4 3C4 1.4 3.4 0 2 0Z', P: 'M0 6V0H2C4.4 0 4.4 3.3 2 3.3H0', R: 'M0 6V0H2C4.4 0 4.4 3.2 2 3.2H0M2 3.2L4 6', S: 'M3.7 1C3.2 -.3 .3 -.4 .3 1.5C.3 3.3 3.8 2.7 3.8 4.5C3.8 6.4 .6 6.4 .1 4.9', T: 'M0 0H4M2 0V6', 1: 'M1 1.2L2.4 0V6', 2: 'M.2 1.4C.6 -.5 3.8 -.5 3.8 1.6C3.8 3 1.6 4.2 0 6H4'}, u = h / 6;
-  return s.split('').map(function (k, i) { if (!G[k]) return ''; var ox = x + i * (4 + gap) * u; return G[k].replace(/([MLCHVZ])([^A-Z]*)/g, function (m, c, a) { var v = a.trim() ? a.trim().split(/\s+/).map(Number) : []; return c + v.map(function (n, q) { return n1(c === 'H' ? ox + n * u : c === 'V' ? y + n * u : q % 2 ? y + n * u : ox + n * u); }).join(' '); }); }).join(''); }
-
-// ---------- six inks (and mustard once) ----------
+// A street by a river: a terrace with a pub, tea rooms and a bookshop, a red bus, a telephone box, the embankment and a two-towered
+// bridge behind. Every colour is in uk_C; sizes are in units of an 800-high picture (844 on a phone). Light comes from the left.
 var uk_C = {
-  L: {sky: ['#A9C3C6', '#D6DDCF', '#F1E5CA'], cl: ['#F5ECD8', '#C9D2C8', '#87A1A8', '#6B8890'], hill: ['#A3B6AE', '#93A588', '#7E9264', '#657C52'], hs: ['#8FA59F', '#7C9174', '#667B50', '#4F6644'], wall: '#D9D0B2', sheep: '#F5ECD8',
-    riv: '#B4C8C2', rivHi: '#E6E7D3', rivDk: '#86A3A4', st: ['#EADBB6', '#C3B591', '#8E927F'], slate: ['#7F9699', '#56707A', '#3B5661'], key: '#1E3B47', cream: ['#F4EAD2', '#E0D0AB', '#BCA981'],
-    brick: ['#C27557', '#A95B42', '#82443A', '#D79A7A'], red: ['#C8352B', '#96252A', '#651A20', '#E05B45'], sage: ['#94A470', '#6E8257', '#4C6548'], must: ['#E3A73E', '#B77D28', '#F4C869'], blue: ['#4E7685', '#335968', '#1E3B47'],
-    gl: '#4C6E79', glHi: '#86A5A8', litw: '#F6DFA0', cur: '#E9DFC4', road: '#6C878C', roadDk: '#52707A', roadHi: '#A6BBB6', kerb: '#D7D2B8', pave: '#C2C3AC', paveLn: '#9DA491', paveHi: '#DEDDC6', sh: '#1E3B47', shO: 0.26, tar: '#7C8E8C', pud: '#D9DFCF', fox: '#C9793F', ink2: '#2E4C57', wood: '#8A5A3C', box: ['#CFC6A6', '#B3AB8C'], pan: '#FBF3DD'},
-  D: {sky: ['#0A222B', '#14404B', '#3A6C70'], cl: ['#4B7D80', '#2B5B63', '#173F49', '#12343E'], hill: ['#2F626A', '#215058', '#194249', '#12343B'], hs: ['#28575F', '#1B454D', '#13363D', '#0D2930'], wall: '#4C7A7B', sheep: '#8FB0A8',
-    riv: '#255863', rivHi: '#5E9391', rivDk: '#163F4A', st: ['#6F918B', '#436A6D', '#234B54'], slate: ['#26505B', '#173B46', '#0E2A33'], key: '#06171E', cream: ['#8FA596', '#5F7F7C', '#38585C'],
-    brick: ['#6B4A42', '#4E3B3B', '#2F2E33', '#8A604E'], red: ['#A62D28', '#6A2025', '#3A181F', '#D25A3E'], sage: ['#46685A', '#2C4F4A', '#1A3A3A'], must: ['#EFAA45', '#A86A2A', '#FFD684'], blue: ['#26525F', '#173C48', '#0B2630'],
-    gl: '#0E2E39', glHi: '#2C5A64', litw: '#F2B352', cur: '#C98236', road: '#163943', roadDk: '#0E2B34', roadHi: '#2F5F68', kerb: '#456B6E', pave: '#22484F', paveLn: '#15363E', paveHi: '#3A666B', sh: '#04141A', shO: 0.4, tar: '#17363E', pud: '#2F6069', fox: '#A8693A', ink2: '#0E2831', wood: '#4F3A33', box: ['#F4BC5C', '#D08F3C'], pan: '#FFE9B4'}
+  L: {sky: ['#74B5E3', '#AFD6EF', '#E9F3F8'], sun: '#FFE48F', cl: ['#FFFFFF', '#CBDDEE', '#E6F0F8'], wet: ['#8FA6C0', '#71899F', '#B9C9D9', '#5D748D'], rain: '#7E95AE', hill: ['#A5CBC8', '#85BF7F', '#64AB62'], tree: ['#55A457', '#397F45', '#7DC46F'], tr2: ['#2F8A5B', '#1F6A46', '#4FAA78'], trunk: '#5E5A66',
+    far: ['#B7CBDE', '#9FB7CE', '#86A0BC', '#CBDAE8'], riv: ['#A3D0E9', '#5B9DC8'], rivHi: '#EAF6FC', stone: ['#DDE5EC', '#B5C3D1', '#8FA2B5', '#CDD7E1'], cap: '#56738F', steel: '#4A8AC2',
+    wh: ['#F8FAFC', '#D9E3EC', '#A6B8CA'], br: ['#C65A43', '#A84535', '#87362C', '#DC7B60'], bl: ['#A3C6E0', '#7FA8C9', '#5D87AB'], pk: ['#F2BBA9', '#D99C8A', '#B57A6B'], mn: ['#A8D4BE', '#82B59B', '#5C9077'], sl: ['#637D9B', '#4E6785', '#839CB7'], pot: ['#DB8262', '#B26047'],
+    gl: ['#6189AE', '#90B7D4'], cur: '#DCE8F2', lit: null, lit2: '#BFD0E0', key: '#24354C', key2: '#405874', gr: ['#1F6E4E', '#155039', '#3E9069'], nv: ['#2D4C80', '#1F3760', '#5274AA'], pan: '#FFFDF7', gold: '#F3BB3E',
+    red: ['#D72B31', '#AC1F29', '#7B1722', '#F2635A'], busGl: ['#83B5D8', '#B9DCF0'], tyre: '#222D41', hub: '#C7D2DD', lamp: ['#FFF3C6', '#F6DB8B'], flw: ['#D72B31', '#FFFFFF', '#F08BA4'], bk: ['#D72B31', '#3D7FBE', '#F3BB3E', '#3E9069', '#FFFFFF', '#F08BA4'],
+    road: ['#8194AA', '#92A5B9'], kerb: '#E9EFF4', pave: ['#C6D2DD', '#B7C5D2'], slab: '#A0B2C3', dash: '#DBE3EA', pud: ['#A9D2EC', '#D8EBF6'], sh: '#1B2C47', shO: 0.2, fox: ['#D98240', '#B8642C', '#EFA05C'], fur: '#FFF6E8', pig: ['#8FA2B8', '#6B7F98', '#4F6280', '#3E8A6A'], cat: '#2A3142', refl: 0.22},
+  D: {sky: ['#0A1430', '#14264E', '#27477A'], sun: '#FFF3CF', cl: ['#2A4473', '#1E335B', '#233A66'], wet: ['#1C2F55', '#16264A', '#2A4270', '#111F3D'], rain: '#6C8DC0', hill: ['#213E69', '#1A3F55', '#153548'], tree: ['#1D4E54', '#153A47', '#286163'], tr2: ['#194754', '#133644', '#235A60'], trunk: '#121E38',
+    far: ['#233C68', '#1A2F56', '#152648', '#2D487C'], riv: ['#234678', '#152C54'], rivHi: '#86ABDC', stone: ['#4C659B', '#364D7E', '#283C68', '#435B8F'], cap: '#182A4F', steel: '#4A77B6',
+    wh: ['#51699F', '#3E5486', '#293C67'], br: ['#5A3F6E', '#46325C', '#33254A', '#71517F'], bl: ['#38548A', '#2C4473', '#223659'], pk: ['#5C4C80', '#483C6B', '#382F58'], mn: ['#2F5A78', '#264963', '#1D3A52'], sl: ['#223560', '#182849', '#31477A'], pot: ['#6A4A72', '#4C365A'],
+    gl: ['#142347', '#1D3159'], cur: '#2E4371', lit: '#FFD582', lit2: '#EFB155', key: '#0D1730', key2: '#22355C', gr: ['#1D5B52', '#154640', '#2C7566'], nv: ['#264375', '#1B3260', '#3B5C98'], pan: '#FFF0C8', gold: '#F6C452',
+    red: ['#D0343A', '#98222E', '#661A28', '#EA625C'], busGl: ['#FFD680', '#FFE8B0'], tyre: '#0B142A', hub: '#6E84AB', lamp: ['#FFF1C6', '#FFD98A'], flw: ['#C8384A', '#93A8D2', '#AA5E84'], bk: ['#BF313D', '#3B66A0', '#CC9A3E', '#2C7566', '#C9D3E8', '#AA5E84'],
+    road: ['#16264A', '#121F3E'], kerb: '#4A6396', pave: ['#263C68', '#1D3057'], slab: '#16274A', dash: '#4C5F85', pud: ['#3A5E97', '#27477A'], sh: '#060D20', shO: 0.3, fox: ['#A9683F', '#7E4A34', '#C68250'], fur: '#C6CDE2', pig: ['#5E75A2', '#46597F', '#33456A', '#2F6F68'], cat: '#0D1730', refl: 0.32}
 };
+// a pen: collects finished SVG for a layer
+function uk_pen() { var o = '', seen = {}, n = 0, P = {
+  f: function (d, c, op) { if (d) o += '<path d="' + d + '" fill="' + c + '"' + (op == null ? '' : ' opacity="' + op + '"') + '/>'; return P; },
+  s: function (d, c, w, op) { if (d) o += '<path d="' + d + '" stroke="' + c + '" stroke-width="' + w + '"' + (op == null ? '' : ' opacity="' + op + '"') + '/>'; return P; },
+  // a row of upright bars: one line h thick from x to x1, middle at y, cut into dashes b wide with g between
+  bars: function (x, x1, y, h, b, g, c) { o += '<path d="M' + PT(x, y) + 'H' + n1(x1) + '" stroke="' + c + '" stroke-width="' + h + '" stroke-linecap="butt" stroke-dasharray="' + b + ' ' + g.toFixed(2) + '"/>'; return P; },
+  lg: function (id, a, b, bo) { o += '<defs><linearGradient id="' + id + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + a + '"/><stop offset="1" stop-color="' + b + '"' + (bo == null ? '' : ' stop-opacity="' + bo + '"') + '/></linearGradient></defs>'; return 'url(#' + id + ')'; },
+  g: function (tf, fn, id) { o += '<g transform="' + tf + '"' + (id ? ' data-uk="' + id + '"' : '') + '>'; fn(); o += '</g>'; return P; },
+  clip: function (id, d, fn, op) { o += '<clipPath id="' + id + '"><path d="' + d + '"/></clipPath><g clip-path="url(#' + id + ')"' + (op == null ? '' : ' opacity="' + op + '"') + '>'; fn(); o += '</g>'; return P; },
+  def: function (id, fn) { o += '<g id="' + id + '">'; fn(); o += '</g>'; return P; }, use: function (id, tf) { o += '<use href="#' + id + '" transform="' + tf + '"/>'; return P; },
+  // something drawn more than once (a window, a flower box): the first is drawn, the rest point to it
+  once: function (key, x, y, fn) { if (!P.id) { fn(); return P; } var w = seen[key]; if (w) { o += '<use href="#' + w[0] + '" transform="translate(' + PT(x - w[1], y - w[2]) + ')"/>'; return P; } w = seen[key] = [P.id + n++, x, y]; o += '<g id="' + w[0] + '">'; fn(); o += '</g>'; return P; },
+  // the finished drawing, with the spaces a path can do without left out and neighbours of one colour joined
+  out: function () { return o.replace(/ d="[^"]*"/g, function (m) { return ' d="' + m.slice(4).replace(/ -/g, '-').replace(/ ?([A-Za-z]) ?/g, '$1').replace(/([^\d.])0\./g, '$1.'); }).replace(/" fill="(#\w+)"\/>(?=<path d="[^"]*" fill="\1"\/>)<path d="/g, ''); } }; return P; }
+function uk_r(x, y, w, h, r) { return r ? 'M' + PT(x + r, y) + 'h' + n1(w - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + r + 'v' + n1(h - 2 * r) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + r + 'h' + n1(2 * r - w) + 'a' + r + ' ' + r + ' 0 0 1 ' + -r + ' ' + -r + 'v' + n1(2 * r - h) + 'a' + r + ' ' + r + ' 0 0 1 ' + r + ' ' + -r + 'Z' : 'M' + PT(x, y) + 'h' + n1(w) + 'v' + n1(h) + 'h' + n1(-w) + 'Z'; }
+function uk_dot(x, y) { return 'M' + PT(x, y) + 'h0'; } // a round spot, for p.s: as wide as the line
+function uk_c(x, y, r) { return 'M' + PT(x - r, y) + 'a' + n1(r) + ' ' + n1(r) + ' 0 1 1 ' + n1(2 * r) + ' 0a' + n1(r) + ' ' + n1(r) + ' 0 1 1 ' + n1(-2 * r) + ' 0Z'; }
+function uk_pg(p) { return 'M' + p.map(function (q) { return PT(q[0], q[1]); }).join('L') + 'Z'; }
+// a few courses of brick showing in a wall: [x, y, rows, bricks] in a list, each row half a brick along from the last
+function uk_bricks(p, C, L) { var d = '', e = ''; L.forEach(function (q, k) { for (var j = 0; j < q[2]; j++) for (var i = 0; i < q[3] - (j * 2 + k) % 3; i++) { var a = uk_r(q[0] + i * 11 + (j % 2 ? 5.5 : 0), q[1] + j * 5.4, 9.4, 3.8); if ((i + j * 2 + k) % 3) d += a; else e += a; } }); p.f(d, C.br[1]).f(e, C.br[3]); }
+function uk_many(n, fn) { for (var d = '', i = 0; i < n; i++) d += fn(i); return d; }
+// lettering, drawn with a pen on a 4 x 6 grid, centred on x
+function uk_word(s, x, y, h, gap) { var G = {A: 'M0 6L2 0L4 6M.8 4H3.2', B: 'M0 0V6H2.2C4.4 6 4.4 2.9 2.2 2.9H0H1.9C3.9 2.9 3.9 0 1.9 0H0', E: 'M3.4 0H0V6H3.4M0 2.9H2.8', H: 'M0 0V6M4 0V6M0 2.9H4', K: 'M0 0V6M3.8 0L0 3.4L4 6', M: 'M0 6V0L2 3.6L4 0V6', L: 'M0 0V6H3.2', N: 'M0 6V0L4 6V0', O: 'M2 0C.6 0 0 1.4 0 3C0 4.6 .6 6 2 6C3.4 6 4 4.6 4 3C4 1.4 3.4 0 2 0Z', P: 'M0 6V0H2C4.4 0 4.4 3.3 2 3.3H0', R: 'M0 6V0H2C4.4 0 4.4 3.2 2 3.2H0M2 3.2L4 6', S: 'M3.7 1C3.2 -.3 .3 -.4 .3 1.5C.3 3.3 3.8 2.7 3.8 4.5C3.8 6.4 .6 6.4 .1 4.9', T: 'M0 0H4M2 0V6', W: 'M0 0L1 6L2 2L3 6L4 0'}, u = h / 6, x0 = x - (s.length * (4 + gap) - gap) * u / 2;
+  return s.split('').map(function (k, i) { if (!G[k]) return ''; var ox = x0 + i * (4 + gap) * u; return G[k].replace(/([MLCHVZ])([^A-Z]*)/g, function (m, c, a) { var v = a.trim() ? a.trim().split(/\s+/).map(Number) : []; return c + v.map(function (n, q) { return n1(c === 'H' ? ox + n * u : c === 'V' ? y + n * u : q % 2 ? y + n * u : ox + n * u); }).join(' '); }); }).join(''); }
 
-// ---------- things that also move: lists of parts, the engine paints the very same lists. The bus faces left, wheels at y 0; we see its left side ----------
-var uk_BUS = {len: 330, h: 206, w: [78, 254], r: 24}, uk_BUSm = [[0, 0], [0, -190], [30, -206], [310, -206], [330, -190], [330, 0]];
-function uk_wheel(C, r) { var o = '', i, a; for (i = 0; i < 8; i++) { a = i / 8 * Math.PI * 2; o += uk_c(Math.cos(a) * r * 0.36, Math.sin(a) * r * 0.36, r * 0.06); }
-  return [{d: uk_c(0, 0, r), f: C.key}, {d: uk_c(0, 0, r * 0.66), f: C.slate[1]}, {d: uk_c(0, 0, r * 0.58), f: C.cream[1]}, {d: 'M' + PT(0, -r * 0.58) + 'A' + n1(r * 0.58) + ' ' + n1(r * 0.58) + ' 0 0 1 ' + PT(0, r * 0.58) + 'Z', f: C.cream[2]}, {d: uk_c(0, 0, r * 0.24), f: C.red[0]}, {d: o, f: C.key}, {d: uk_c(0, 0, r * 0.09), f: C.key}]; }
-function uk_bus(C, dk) {
-  var L = [], F = function (d, f, o) { L.push({d: d, f: f, o: o}); }, T = function (d, s, w, o) { L.push({d: d, s: s, w: w, o: o}); }, H = uk_hand(41), r = C.red, k = C.key, g = dk ? C.litw : C.glHi;
-  // underneath, the open platform at the back, its stairs winding up inside
-  F('M20 -34H322V-14H20Z', k); F('M276 -112H324V-20H276Z', dk ? C.box[1] : C.cream[2]); F('M276 -112H296Q292 -80 276 -56Z', r[2]); T('M280 -58L288 -58L288 -70L296 -70L296 -84L304 -84L304 -98L312 -98L312 -110', C.cream[0], 3);
-  // the conductor, a badger with a ticket machine
-  F('M291 -22V-58Q292 -70 301 -70Q312 -70 312 -58V-22Z', C.blue[1]); F('M301 -70Q312 -69 312 -58V-22H304Z', C.blue[2]); F('M292 -76Q290 -92 302 -93Q315 -93 314 -78Q312 -68 302 -67Q293 -67 292 -76Z', C.cream[0]); F('M294 -90L299 -92L298 -72L294 -74ZM306 -92L311 -89L311 -74L307 -72Z', k); F('M291 -90Q301 -100 313 -90L314 -87H290Z', C.blue[1]); F('M296 -46H307V-37H296Z', C.cream[2]); T('M294 -66L300 -46', C.cream[1], 1.6);
-  // the half cab on the far (right hand) side with its driver, a hare in a cap, behind the bonnet
-  F('M6 -122H62V-60H6Z', r[1]); F('M11 -116H36V-84H11Z', g); F('M40 -116H58V-84H40Z', k);
-  F('M19 -84Q18 -97 26 -99Q35 -99 35 -86V-84Z', C.fox); F('M27 -98L30 -113L33 -112L32 -97Z', C.fox); F('M19 -96Q24 -104 33 -97L34 -94L17 -93Z', C.blue[2]); F(uk_e(22.6, -90.6, 1.2, 1.6), k);
-  // the bonnet, the radiator's edge, mudguard and lamp
-  F('M2 -86Q3 -90 10 -91L62 -94V-28H4Q1 -30 1 -40Z', r[0]); F('M4 -54L62 -58V-28H4Z', r[1]); F('M0 -88H8V-32H0Z', C.cream[2]); F('M0 -88H4V-32H0Z', C.cream[0]); F('M1 -92H7V-87H1Z', C.cream[1]); T('M18 -80L52 -82M18 -74L52 -76M18 -68L52 -70', r[2], 2.2);
-  F('M-5 -56H5V-44H-5Z', C.cream[1]); F(uk_e(-5, -50, 3, 6.6), dk ? C.pan : C.cream[0]); F('M-4 -30H8V-20H-4Z', k);
-  // the body: lower deck, the band between, the upper deck and its rounded dome
-  F('M58 -120H278V-24H58Z', r[0]); F('M58 -46H278V-24H58Z', r[1]); F('M58 -48H278V-45H58Z', C.cream[0]); F('M318 -120H328V-22H318Z', r[0]); F('M270 -26H328V-18H270Z', k);
-  F('M2 -118Q-1 -150 6 -182Q10 -202 34 -205Q160 -209 300 -205Q324 -203 328 -182Q332 -150 329 -118Z', r[0]); F('M10 -190Q16 -202 38 -204Q160 -208 298 -204Q318 -202 324 -190Q160 -196 10 -190Z', r[3]); F('M1 -132Q0 -124 2 -116H329L329.6 -132Z', r[1]);
-  F('M0.4 -143H330V-125H0.4Z', C.cream[0]); F('M296 -143H330V-125H296Z', C.cream[1]);
-  // an advertisement: a cup of tea
-  F(H.q(96, -145, 122, 22), C.pan); F(H.q(99, -142.4, 116, 17), C.blue[1]); F('M146 -140H166Q166 -128 156 -128Q146 -128 146 -140Z', C.pan); T('M166 -138Q172 -138 170 -134Q168 -131 163 -131', C.pan, 2); F('M142 -127.6H170L167 -126H145Z', C.pan); F(H.q(106, -137, 28, 3) + H.q(110, -131, 20, 3) + H.q(180, -137, 28, 3) + H.q(180, -131, 21, 3), C.cream[2]);
-  // windows: five below, six above, each with somebody else in it (or nobody)
-  var lw = [[66, 38], [109, 38], [152, 38], [195, 38], [238, 34]], uw = [[8, 44], [60, 46], [112, 46], [164, 46], [216, 46], [268, 52]];
-  lw.forEach(function (w) { F(H.q(w[0] - 2, -109, w[1] + 4, 45, 0.5), r[2]); F(H.q(w[0], -107, w[1], 41, 0.5), g); F('M' + PT(w[0], -107) + 'h' + w[1] + 'v5h' + -w[1] + 'Z', dk ? C.cur : C.gl, 0.8); });
-  uw.forEach(function (w, j) { F(j ? H.q(w[0] - 2, -188, w[1] + 4, 40, 0.5) : 'M4 -148L7 -184Q8 -188 12 -188H54V-148Z', r[2]); F(j < 5 ? (j ? H.q(w[0], -186, w[1], 36, 0.5) : 'M7 -150L10 -182Q11 -186 14 -186H52V-150Z') : 'M268 -186H306Q317 -185 319 -174L321 -150H268Z', g); });
-  // the steamed-up window with a round hole wiped in it, a cat looking out
-  F('M164.6 -185.6H209.6V-150.4H164.6Z', dk ? '#F9D48C' : '#DDE3D6'); F('M176 -164Q174 -176 187 -177Q200 -176 199 -165Q198 -155 187 -155Q177 -155 176 -164Z', dk ? C.box[1] : C.gl); F('M179 -157Q178 -170 188 -171Q198 -170 197 -157Q188 -153 179 -157Z', C.cream[1]); F(uk_e(185, -164, 1.7, 2.2) + uk_e(192, -164, 1.7, 2.2), k); F('M181 -168L181 -176L187 -170ZM190 -171L195 -175L196 -167Z', C.cream[1]);
-  // the others: a sheep, a fox with a paper, a mole, a heron, a cat
-  F('M122 -150Q120 -170 134 -171Q149 -170 149 -150Z', C.sheep); F('M126 -160Q126 -167 133 -167Q140 -167 139 -159Q138 -152 132 -152Q126 -152 126 -160Z', k); F('M125 -163L119 -161L125 -158Z', k);
-  F('M28 -150Q26 -168 36 -170Q48 -170 48 -150Z', C.fox); F('M29 -164L28 -176L36 -169ZM40 -169L47 -175L46 -163Z', C.fox); F('M28 -160L18 -156L30 -153Z', C.cream[0]); F(H.q(10, -163, 13, 13), C.cream[0]); T('M12 -160H20M12 -157H20M12 -154H18', C.slate[0], 1);
-  F('M278 -150Q277 -176 285 -178Q292 -177 292 -150Z', C.slate[1]); F('M284 -178L268 -171L283 -172Z', C.must[1]);
-  F('M116 -66Q114 -86 127 -87Q140 -86 140 -66Z', k); F('M119 -76L110 -73L119 -71Z', C.brick[3]); F('M204 -66Q203 -84 213 -85Q224 -84 224 -66Z', C.cream[2]); F('M205 -80L204 -91L212 -85ZM216 -85L223 -91L222 -79Z', C.cream[2]); F('M204 -74H223V-66H204Z', C.red[1]);
-  // bars, the pole, filler cap, the number
-  T('M66 -97H104M109 -97H147M152 -97H190M195 -97H233M238 -97H272M60 -176H106M112 -176H158M164 -176H210M216 -176H262', r[1], 1.8); T('M320 -112V-20', C.must[2], 3.2); F(H.q(222, -42, 14, 10), r[2]);
-  F(H.q(300, -141, 18, 14, 0.4), k); T(uk_word('12', 304, -137.6, 7, 1.6), C.pan, 1.5);
-  [78, 254].forEach(function (c) { F('M' + (c - 31) + ' -18Q' + (c - 30) + ' -52 ' + c + ' -52Q' + (c + 30) + ' -52 ' + (c + 31) + ' -18Z', k); });
-  T('M47 -20Q48 -53 78 -53Q108 -53 109 -20', r[3], 3); T('M223 -20Q224 -53 254 -53Q284 -53 285 -20', r[2], 2.4);
-  return L;
-}
-// a river launch, facing right, water at y 0
-function uk_boat(C, dk) { var L = [], F = function (d, f) { L.push({d: d, f: f}); }, g = dk ? C.litw : C.glHi;
-  F('M-56 -12L62 -15L50 3H-46Z', C.blue[2]); F('M-56 -12L62 -15L60.6 -11.6L-54.6 -8.6Z', C.red[0]); F('M-40 -13V-31H30L36 -14Z', C.cream[0]); F('M-40 -13V-19L34 -20L36 -14Z', C.cream[1]); F('M-36 -28H-24V-20H-36ZM-20 -28H-8V-20.4H-20ZM-4 -28H8V-20.6H-4ZM12 -28H26L29 -21H12Z', g); F('M-45 -34L34 -35L37 -31L-45 -30Z', C.blue[1]); F('M-28 -34H-17V-48H-28Z', C.red[0]); F('M-28 -44H-17V-48H-28Z', C.key); L.push({d: 'M56 -14V-30M-54 -12V-26', s: C.key, w: 1.6}); F('M-54 -26L-68 -23.4L-54 -20Z', C.red[0]);
-  F('M42 -15Q41 -24 46 -24Q51 -24 51 -15.6Z', C.fox); F('M43 -23L42 -28L46 -24.6ZM47 -24.6L50 -28L50 -23Z', C.fox); return L; }
-// one leaf of the bridge: hinge at 0,0, reaching right
-function uk_leaf(C) { return [{d: 'M-4 -5L78 -3V2L60 4L0 13Z', f: C.st[2]}, {d: 'M-4 -6L78 -4V-1L-4 -2Z', f: C.red[0]}, {d: 'M2 10L14 0L26 8L38 0L50 5L60 0', s: C.key, w: 1.4}, {d: 'M2 -6V-13M20 -6V-12.6M38 -5.4V-12M56 -5V-11.6M74 -4.4V-11M2 -12.6L76 -10.6', s: C.key, w: 1.1}]; }
-// an umbrella from behind, rib tips at y 0, 100 to each side; three tones
-function uk_umb(c, k) { return [{d: 'M-100 6C-98 -40 -56 -70 2 -71C56 -70 97 -38 100 8Q82 -7 62 9Q42 -4 20 13Q-4 -2 -24 12Q-44 -5 -64 9Q-84 -6 -100 6Z', f: c[0]},
-  {d: 'M2 -71C56 -70 97 -38 100 8Q82 -7 62 9Q56 -44 2 -71Z', f: c[1]}, {d: 'M2 -71C-20 -48 -28 -18 -24 12Q-44 -5 -64 9Q-54 -46 2 -71Z', f: c[1], o: 0.55}, {d: 'M2 -71C-54 -46 -64 -20 -64 9M2 -71C-22 -46 -26 -18 -24 12M2 -71C16 -46 22 -14 20 13M2 -71C54 -44 60 -16 62 9', s: c[2], w: 1.6}, {d: 'M0.6 -84H3.8L4.6 -69H-0.4Z', f: k}]; }
-function uk_umbC(C) { return [[C.red[0], C.red[1], C.red[2]], [C.cream[0], C.cream[1], C.cream[2]], [C.blue[1], C.blue[2], C.key], [C.sage[1], C.sage[2], C.key], [C.must[0], C.must[1], C.wood]]; }
-
-// ---------- the terrace: each house drawn from its own bottom left corner, y up. K collects what the engine needs (windows, chimneys) ----------
-function uk_win(q, x, y, w, h, o) { // a sash window: o.b panes across, o.l lit, o.c curtains (1 drawn back, 2 a blind half down), o.t trim
-  var p = q.p, C = q.C, H = q.H, i, d = '', gx = x + 3, gy = y + 3, gw = w - 6, gh = h - 6, lit = q.dk && o.l;
-  p.f(H.q(x, y, w, h, 0.6), o.t || C.cream[0]).f(H.q(gx + 0.8, gy + 0.6, gw, gh, 0.4), lit ? C.litw : C.gl); if (!lit) p.f('M' + PT(gx + 0.8, gy + 0.6) + 'h' + n1(gw) + 'v' + n1(gh * 0.34) + 'L' + PT(gx + 4, gy + gh * 0.2) + 'V' + n1(gy + gh * 0.8) + 'L' + PT(gx + 0.8, gy + gh) + 'Z', C.ink2);
-  if (o.c === 1) p.f('M' + PT(gx, gy) + 'h' + n1(gw * 0.42) + 'Q' + PT(gx + gw * 0.36, gy + gh * 0.6) + ' ' + PT(gx + 2, gy + gh * 0.86) + 'L' + PT(gx, gy + gh) + 'ZM' + PT(gx + gw, gy) + 'h' + n1(-gw * 0.4) + 'Q' + PT(gx + gw * 0.7, gy + gh * 0.55) + ' ' + PT(gx + gw - 1.4, gy + gh * 0.84) + 'L' + PT(gx + gw, gy + gh) + 'Z', C.cur);
-  if (o.c === 2) p.f(H.q(gx, gy, gw, gh * (o.d || 0.45), 0.8), C.cur);
-  if (o.in) o.in(gx, gy, gw, gh);
-  for (i = 1; i < (o.b || 2); i++) d += seg(gx + gw * i / (o.b || 2), gy, gx + gw * i / (o.b || 2), gy + gh); if (o.b > 2) d += seg(gx, gy + gh * 0.25, gx + gw, gy + gh * 0.25) + seg(gx, gy + gh * 0.76, gx + gw, gy + gh * 0.76);
-  p.s(d, o.t || C.cream[0], 1.3).s(seg(gx, gy + gh * 0.5, gx + gw, gy + gh * 0.5), o.t || C.cream[0], 2.4).f(H.q(x - 3, y + h, w + 6, 4, 0.5), C.cream[1]).f(uk_pg([[x - 1, y + h + 4], [x + w + 5, y + h + 4], [x + w + 3, y + h + 7], [x + 2, y + h + 7]]), C.sh, C.shO);
-  q.K.wn.push([q.x + gx, q.y + gy, gw, gh, o.b || 2, lit ? 1 : 0]); }
-function uk_stack(q, x, y, w, h, pots) { // a chimney stack: brick, a cap, clay pots (pots: [offset, height, lean]); light from the left
-  var p = q.p, C = q.C, H = q.H; p.f(uk_pg([[x, y + 14], [x, y - h], [x + w, y - h], [x + w, y + 14]]), C.brick[1]).f(uk_pg([[x + w * 0.62, y + 14], [x + w * 0.62, y - h], [x + w, y - h], [x + w, y + 14]]), C.brick[2]).f(H.q(x - 3, y - h - 5, w + 6, 6, 0.6), C.brick[3]).f(H.q(x + w * 0.62, y - h - 5, w * 0.38 + 3, 6, 0.3), C.brick[1]).f(H.q(x - 1, y - h + 6, w + 2, 3, 0.4), C.brick[2]);
-  pots.forEach(function (t) { var a = x + t[0], b = y - h - 4, e = t[2] || 0; p.f(uk_pg([[a - 4, b], [a - 3 + e, b - t[1]], [a + 3.4 + e, b - t[1]], [a + 4.4, b]]), C.brick[0]).f(uk_pg([[a + 1, b], [a + 1 + e, b - t[1]], [a + 3.4 + e, b - t[1]], [a + 4.4, b]]), C.brick[2]).f(uk_pg([[a - 4.6 + e, b - t[1]], [a - 4.4 + e, b - t[1] - 3.4], [a + 4.8 + e, b - t[1] - 3], [a + 4.6 + e, b - t[1] + 0.6]]), C.brick[3]); q.K.ch.push([q.x + a + e, q.y + b - t[1] - 4]); }); }
-function uk_roof(q, w, y, h, l, r, seed) { // slates: one flat tone, a lit edge, some courses and a few odd slates
-  var p = q.p, C = q.C, H = uk_hand(seed), i, d = '', k, x; p.f(uk_pg([[-5, y + 3], [l, y - h], [w - r, y - h + H.j(2)], [w + 5, y + 3]]), C.slate[1]); for (i = 1; i < 5; i++) { var t = i / 5, yy = y - h * t; x = lerp(0, l, t) + 4 + H.r() * 20; while (x < w - r * t - 14) { k = 8 + H.r() * 34; d += seg(x, yy, Math.min(w - r * t - 4, x + k), yy + H.j(0.5)); x += k + 8 + H.r() * 40; } }
-  p.s(d, C.slate[2], 1.4).f(H.q(l + (w - l - r) * 0.56, y - h * 0.56, 9, h * 0.17) + H.q(l + (w - l - r) * 0.56 + 11, y - h * 0.56, 7, h * 0.17) + H.q(l + (w - l - r) * 0.3, y - h * 0.8, 8, h * 0.18), C.slate[0]).f(H.q(l - 2, y - h - 3, w - r - l + 4, 4.4, 0.8), C.brick[1]); }
-function uk_courses(q, x0, y0, x1, y1, n, seed, no) { var H = uk_hand(seed), a = '', b = '', i, x, y; for (i = 0; i < n; i++) { x = x0 + H.r() * (x1 - x0 - 12); y = y0 + Math.round(H.r() * (y1 - y0) / 5) * 5; if (no.some(function (r) { return x + 14 > r[0] && x < r[1] && y + 4 > r[2] && y - 2 < r[3]; })) continue; if (i % 3) a += H.q(x, y, 7 + H.r() * 5, 3, 0.4); else b += H.q(x, y, 8, 3, 0.4); } q.p.f(a, q.C.brick[1]).f(b, q.C.brick[3]); }
-
-// the tea room: red brick over a sage shopfront, a striped awning, a brown teapot and a cake stand in the window
-function uk_tea(q) { var p = q.p, C = q.C, H = q.H, dk = q.dk, i, d, e, w = 190;
-  uk_stack(q, 10, -272, 40, 44, [[7, 13], [17, 17, 0], [27, 12], [36, 15, 3]]);
-  p.f(uk_pg([[0, 6], [0, -232], [w, -232], [w, 6]]), C.brick[0]); uk_courses(q, 2, -226, w - 2, -134, 34, 5, [[18, 56, -208, -140], [80, 116, -208, -140], [138, 176, -208, -140]]);
-  uk_roof(q, w, -230, 44, 8, 5, 12); p.f(H.q(-3, -233, w + 6, 6, 0.6), C.cream[1]).f(uk_pg([[0, -227], [w, -227], [w, -221], [0, -217]]), C.sh, C.shO);
-  // the dormer
-  p.f(uk_pg([[106, -230], [106, -262], [122, -276], [140, -262], [140, -230]]), C.cream[1]).f(uk_pg([[101, -258], [122, -280], [146, -258], [143, -255], [122, -273], [104, -255]]), C.slate[2]); uk_win(q, 111, -258, 23, 26, {b: 2, l: 0, c: 1}); p.f(uk_pg([[140, -230], [140, -258], [152, -234], [152, -230]]), C.sh, C.shO);
-  uk_win(q, 20, -206, 33, 60, {b: 3, l: 1, c: 1}); uk_win(q, 82, -206, 32, 60, {b: 3, l: 0, c: 2, d: 0.62}); uk_win(q, 141, -206, 33, 60, {b: 3, l: 1, c: 1});
-  // geraniums in the box under the right hand window
-  p.f(H.q(139, -146, 38, 9), C.sage[2]).f('M138 -146C139 -153 145 -155 149 -151C152 -158 159 -156 161 -151C165 -156 172 -154 173 -150L179 -146Z', C.sage[0]).f('M142 -152l5 -4l3 4l-4 3ZM155 -156l5 -2l2 5l-6 1ZM166 -154l5 -1l1 4l-5 2Z', C.red[0]);
-  // the shopfront
-  p.f(H.q(0, -134, w, 140, 0.4), C.sage[1]).f(H.q(-2, -136, w + 4, 6, 0.6), C.sage[0]).f(H.q(6, -127, w - 12, 20, 0.6), C.sage[2]).s(uk_word('TEA ROOMS', 49, -122.6, 11, 1.9), C.pan, 2.1).f(H.q(0, -106, 7, 112, 0.4) + H.q(w - 7, -106, 7, 112, 0.4), C.sage[0]);
-  d = H.q(12, -84, 114, 66, 0.4); p.f(H.q(9, -87, 120, 72, 0.6), C.cream[0]).f(d, dk ? C.litw : C.ink2); q.K.wn.push([q.x + 12, q.y - 58, 114, 40, 0, dk ? 1 : 0]);
-  p.f('M12 -46H126V-18H12Z', dk ? C.box[1] : C.blue[1]);
-  // what's in it: net curtain, the cake stand, the brown teapot, cups, a pile of scones
-  p.f('M12 -26H126V-18H12Z', C.cream[1]); var tk = dk ? C.wood : C.cream[0], t2 = dk ? C.brick[2] : C.cream[2];
-  p.s('M38 -27V-62', t2, 1.8).f('M20 -29H56L52 -26H24ZM25 -42H51L48 -39.4H28ZM30 -54H46L44 -51.6H32Z', tk).f('M22 -29Q22 -35 27 -35Q31 -35 31 -29ZM33 -29V-34H41V-29ZM43 -29Q44 -36 48.6 -35Q53 -34 53 -29ZM27 -42Q28 -47 32 -47Q36 -46 36 -42ZM40 -42V-47H48V-42ZM34 -54Q35 -60 38 -60Q42 -59 42 -54Z', C.brick[3]).f('M33 -34H41V-32H33ZM40 -47H48V-45H40ZM36.6 -61.6L39.6 -62L39 -59.4Z', C.red[0]);
-  p.f('M72 -27Q64 -30 65 -40Q67 -50 80 -50Q93 -50 95 -40Q96 -30 88 -27Z', dk ? '#3E2A26' : C.wood).f('M94 -38Q99 -40 100 -47L104 -48Q104 -36 94 -31ZM66 -44Q57 -46 57 -39Q57 -32 67 -31V-34Q61 -34 61 -39Q61 -42 66 -41Z', dk ? '#3E2A26' : C.wood).f('M72 -49.6Q80 -55 88 -49.6ZM77.6 -54.6H82.4V-52H77.6Z', dk ? '#3E2A26' : C.brick[2]).f('M70 -42Q71 -46 76 -47L75 -43Q72 -41 72 -37Z', C.brick[3]);
-  p.f('M106 -26V-31H118V-26ZM108 -31.6V-36H120V-31.6ZM107 -37V-41H117V-37Z', C.pan).f('M104 -20H122L120 -26H106Z', t2);
-  q.K.steam = [q.x + 104, q.y - 48];
-  p.s('M69 -84V-18', C.cream[0], 2);
-  // stallriser, door with a shade, step, milk
-  p.f(H.q(8, -15, 122, 17), C.sage[2]).f(H.q(14, -12, 50, 11) + H.q(72, -12, 50, 11), C.sage[1]);
-  p.f(H.q(138, -96, 42, 100, 0.5), C.cream[1]).f(H.q(142, -92, 34, 94, 0.4), C.red[0]).f(H.q(147, -84, 24, 48, 0.4), dk ? C.litw : C.gl).f(H.q(147, -84, 24, 17, 0.6), C.cur).f(H.q(147, -30, 24, 24, 0.5), C.red[1]).f(uk_c(172, -40, 1.8), C.must[2]).f(H.q(153, -60, 13, 8, 0.6), C.pan).s('M159 -68L154 -60M159 -68L165 -60', C.key, 0.9); q.K.wn.push([q.x + 147, q.y - 67, 24, 31, 0, dk ? 1 : 0]);
-  p.f(H.q(134, 1, 48, 7, 0.4), C.st[0]);
-  // the awning, its shadow on the glass
-  p.f('M10 -84H182L184 -62L128 -66L10 -60Z', C.sh, dk ? 0.3 : 0.42);
-  d = ''; e = ''; for (i = 0; i < 12; i++) { var a = 4 + i * 15.2, b = -3 + i * 16.4 + H.j(0.8), n = b + 16.4; if (i % 2) d += uk_pg([[a, -106], [a + 15.2, -106], [n, -74], [b, -74]]); (i % 2 ? function (s) { d += s; } : function (s) { e += s; })('M' + PT(b, -74.4) + 'H' + n1(n) + 'V' + n1(-66 + H.j(0.8)) + 'Q' + PT((b + n) / 2, -58 + H.j(1.6)) + ' ' + PT(b, -66 + H.j(0.8)) + 'Z'); }
-  p.f('M3 -106H187L194.6 -74H-3.6Z', C.cream[0]).f(d, C.red[0]).f(e, C.cream[1]).f('M140 -106H187L194.6 -74H150Z', C.sh, 0.12).s('M-3 -74H194', C.sh, 1.4, 0.35); }
-
-// the stucco house: a canted bay, a petrol door, the cat upstairs
-function uk_stucco(q, o) { var p = q.p, C = q.C, H = q.H, w = 118, W = o.wall || C.cream, D = o.door || C.blue, bw = function (y, h, l) { // a canted bay's three lights
-    p.f(uk_pg([[12, y], [24, y], [24, y + h], [12, y + h]]), W[1]).f(H.q(24, y, 34, h, 0.3), W[0]).f(uk_pg([[58, y], [70, y], [70, y + h], [58, y + h]]), W[2]); uk_win(q, 25.5, y + 5, 31, h - 12, {b: 2, l: l, c: 1}); [[14, 9], [60, 8]].forEach(function (s, j) { p.f(uk_pg([[s[0], y + 7], [s[0] + s[1], y + 5.4], [s[0] + s[1], y + h - 7], [s[0], y + h - 6]]), q.dk && l ? C.litw : j ? C.ink2 : C.gl).s('M' + PT(s[0], y + h / 2) + 'H' + (s[0] + s[1]), W[0], 2); q.K.wn.push([q.x + s[0], q.y + y + 6.4, s[1], h - 13, 1, q.dk && l ? 1 : 0]); }); };
-  p.f(uk_pg([[0, 8], [0, -186], [w, -186], [w, 8]]), W[0]); uk_roof(q, w, -186, 46, 4, 4, o.seed || 31);
-  // a wide dormer with its cheeks hung in slate
-  p.f(uk_pg([[30, -192], [30, -222], [72, -224], [72, -192]]), W[1]).f(uk_pg([[26, -221], [76, -224], [77, -229], [25, -226]]), C.slate[2]); uk_win(q, 35, -219, 31, 27, {b: 3, l: 0, c: 2, d: 0.3}); p.f(uk_pg([[72, -192], [72, -221], [84, -192]]), C.sh, C.shO);
-  p.f(H.q(-2, -191, w + 4, 8, 0.6), W[1]).f(uk_pg([[0, -183], [w, -183], [w, -177], [0, -174]]), C.sh, C.shO).f(H.q(0, -104, w, 4, 0.6), W[1]);
-  bw(-168, 66, 1); bw(-88, 78, o.lo || 0); p.f(uk_pg([[8, -168], [22, -176], [60, -176], [74, -168]]), C.slate[2]).f(H.q(10, -103, 62, 15, 0.4), W[1]).f(uk_pg([[58, -103], [72, -103], [72, -88], [58, -88]]), W[2]).f(uk_pg([[12, -10], [70, -10], [70, 8], [12, 8]]), W[1]).f(uk_pg([[58, -10], [70, -10], [70, 8], [58, 8]]), W[2]).f(uk_pg([[70, -168], [82, -150], [82, 8], [70, 8]]), C.sh, C.shO);
-  // the small window over the door, and the cat in it with the net pushed aside
-  uk_win(q, 86, -160, 24, 40, {b: 1, l: 1, c: 0, in: function (x, y, a, b) { p.f('M' + PT(x, y) + 'h' + n1(a) + 'v' + n1(b * 0.3) + 'Q' + PT(x + a * 0.5, y + b * 0.42) + ' ' + PT(x, y + b * 0.9) + 'Z', C.cur); if (o.cat) { q.K.cat = [q.x + x + 11, q.y + y + b]; p.f('M' + PT(x + 5, y + b) + 'q-1 -13 5 -15l-1 -7l4 3l4 -3l0 7q6 4 4 15Z', C.key).f(uk_e(x + 10.6, y + b - 16, 1, 1.3) + uk_e(x + 14.6, y + b - 16, 1, 1.3), C.must[2]); } }});
-  // door, fanlight, hood on brackets, steps, a letterbox
-  p.f(H.q(82, -86, 33, 94, 0.5), W[1]).f(H.q(86, -68, 25, 70, 0.4), D[0]).f(H.q(86, -84, 25, 13, 0.3), q.dk ? C.litw : C.gl).s('M98.5 -71V-84M98.5 -71L89 -83M98.5 -71L108 -83', W[0], 1.3).f(H.q(89, -64, 8, 27, 0.4) + H.q(100, -64, 8, 27, 0.4) + H.q(89, -24, 8, 21, 0.4) + H.q(100, -24, 8, 21, 0.4), D[1]).f(uk_c(98.5, -47, 2.6) + H.q(94.5, -33, 8, 3, 0.2), C.must[2]).f(uk_pg([[79, -90], [118, -91], [115, -85], [82, -84]]), C.slate[2]).f(H.q(80, 1, 38, 7, 0.4), C.st[0]);
-  p.s('M' + (w - 2) + ' -184V6', C.slate[1], 2.6).f(H.q(w - 6, -188, 8, 7, 0.4), C.slate[1]); }
-
-// the tall brick house: one window bricked up long ago, a door that needs paint, milk on the step, an aerial
-function uk_tall(q, o) { var p = q.p, C = q.C, H = q.H, w = 106, B = o.b || C.brick;
-  uk_stack(q, 60, -300, 38, 40, [[8, 14], [19, 11], [30, 16, 5]]);
-  p.f(uk_pg([[0, 10], [0, -266], [w, -266], [w, 10]]), B[1]); uk_courses({p: p, C: {brick: [0, B[0], 0, B[2]]}}, 2, -258, w - 2, -4, 44, o.seed || 77, [[10, 42, -250, -8], [56, 100, -250, -20]]);
-  uk_roof(q, w, -265, 40, 6, 6, o.seed || 8);
-  p.f(H.q(-2, -271, w + 4, 8, 0.5), C.cream[1]).f(uk_pg([[0, -263], [w, -263], [w, -256], [0, -253]]), C.sh, C.shO);
-  uk_win(q, 58, -246, 34, 46, {b: 3, l: 1, c: 1}); uk_win(q, 12, -180, 32, 58, {b: 3, l: 1, c: 2, d: 0.2}); uk_win(q, 58, -180, 34, 58, {b: 3, l: 0, c: 1});
-  // the blind window
-  p.f(H.q(11, -247, 33, 48, 0.5), B[2]).f(H.q(13.6, -244, 29, 43, 0.4), B[0]).s('M14 -236H42M14 -228H42M14 -220H42M14 -212H42M14 -205H42M24 -244V-236M33 -236V-228M22 -228V-220M34 -220V-212M25 -212V-205', B[1], 1.2).f(H.q(8, -199, 39, 4, 0.5), C.cream[1]);
-  [[58, 34, -246], [12, 32, -180], [58, 34, -180], [12, 32, -247]].forEach(function (l) { p.f(uk_pg([[l[0] - 4, l[2] - 1], [l[0] - 6, l[2] - 9], [l[0] + l[1] + 6, l[2] - 9.6], [l[0] + l[1] + 4, l[2] - 1]]), C.cream[1]); });
-  p.f(H.q(0, -112, w, 5, 0.6), C.cream[1]);
-  uk_win(q, 56, -92, 40, 58, {b: 3, l: 0, c: 2, d: 0.5}); p.f(H.q(52, -30, 48, 40, 0.3), B[2], 0.5);
-  // the door: green paint gone in flakes
-  p.f(H.q(8, -100, 38, 110, 0.5), C.cream[1]).f(H.q(13, -78, 28, 82, 0.4), C.sage[1]).f(H.q(13, -96, 28, 15, 0.3), q.dk ? C.litw : C.gl).f(H.q(16.6, -73, 9, 28, 0.4) + H.q(29, -73, 9, 28, 0.4) + H.q(16.6, -30, 21, 26, 0.4), C.sage[2]).f('M14 -20l5 -4l3 5l-2 7l3 6l-5 8l-4 -3ZM30 -10l5 -3l5 4v10l-8 1ZM34 -60l4 2l-1 7l-4 -3ZM18 -38l5 1l-2 4l-4 -1ZM36 -34l4 -2v8l-3 -1Z', C.cream[2]).f('M15 -12l4 -2l-1 9l-3 1ZM33 -5l4 -1l0 6l-4 0Z', C.wood).f(uk_c(36, -39, 1.8) + H.q(22, -37, 9, 3, 0.2), C.must[1]).s('M27 -81V-96', C.cream[1], 1.4).f(H.q(6, 3, 42, 8, 0.4), C.st[0]);
-  // two bottles of milk; the tit has been at one of them
-  p.f('M44 3V-7L46 -10V-13H49V-10L51 -7V3ZM52 5V-5L54 -8V-11H57V-8L59 -5V5Z', C.pan).f('M46 -13H49V-11.4H46Z', C.red[0]).f('M54 -11L57 -12.6L58 -11Z', C.slate[0]);
-  p.s('M4 -262V8', C.slate[2], 2.8).f(H.q(0, -266, 9, 8, 0.4), C.slate[2]).s('M4 -140L10 -132', C.slate[2], 2.4);
-  // the aerial, not quite straight
-  p.s('M92 -300L89 -350M70 -346L106 -352M74 -339V-354M88 -342V-358M101 -345V-360', C.key, 1.6); }
-
-// the pub on the corner: gable end to the street, petrol and cream, its clock, its sign with a hare on it over the river side
-function uk_pub(q, o) { var p = q.p, C = q.C, H = q.H, dk = q.dk, w = 150, i;
-  uk_stack(q, 100, -214, 26, 52, [[7, 13], [19, 15, -2]]);
-  p.f(uk_pg([[0, 6], [0, -160], [75, -246], [w, -160], [w, 6]]), C.cream[0]);
-  // timbers under the gable: a tie beam, king post, two braces
-  p.s('M4 -157H146M75 -157V-232M38 -157L62 -196M112 -157L88 -196', C.blue[2], 6);
-  p.f(uk_c(75, -188, 21), C.blue[2]).f(uk_c(75, -188, 17.4), dk ? C.pan : C.cream[0]); for (i = 0; i < 12; i++) { var a = i * Math.PI / 6; p.s(seg(75 + Math.sin(a) * (i % 3 ? 14 : 12), -188 - Math.cos(a) * (i % 3 ? 14 : 12), 75 + Math.sin(a) * 15.6, -188 - Math.cos(a) * 15.6), C.key, i % 3 ? 1.3 : 2.2); }
-  q.K.clock = [q.x + 75, q.y - 188, 17.4];
-  // barge boards: they sag a little
-  p.f('M-9 -152Q36 -200 74 -256L82 -250Q44 -198 -3 -146Z', C.blue[1]).f('M159 -152Q116 -198 76 -256L69 -249Q106 -196 153 -146Z', C.blue[2]).f('M-3 -146Q40 -194 75 -243Q40 -186 2 -140Z', C.sh, C.shO);
-  uk_win(q, 16, -138, 36, 50, {b: 3, l: 1, c: 1}); uk_win(q, 60, -138, 32, 50, {b: 3, l: 0, c: 2, d: 0.35}); uk_win(q, 100, -138, 36, 50, {b: 3, l: 1, c: 1});
-  // the pub front
-  p.f(H.q(0, -80, w, 86, 0.4), C.blue[1]).f(H.q(-3, -84, w + 6, 8, 0.6), C.blue[0]).f(H.q(6, -72, w - 12, 13, 0.5), C.blue[2]).s('M10 -65.6H140', C.must[1], 1.6);
-  [[8, 44], [98, 44]].forEach(function (s, j) { p.f(H.q(s[0] - 2, -56, s[1] + 4, 40, 0.4), C.blue[2]).f(H.q(s[0], -54, s[1], 36, 0.4), dk ? C.litw : C.gl).f(H.q(s[0], -36, s[1], 18, 0.4), dk ? C.cur : C.glHi).s(seg(s[0] + s[1] / 2, -54, s[0] + s[1] / 2, -18), C.blue[0], 2).f('M' + PT(s[0] + s[1] * 0.25 - 5, -27) + 'l5 -6l5 6l-5 6ZM' + PT(s[0] + s[1] * 0.75 - 5, -27) + 'l5 -6l5 6l-5 6Z', dk ? C.litw : C.cream[1]); q.K.wn.push([q.x + s[0], q.y - 54, s[1], 36, 2, dk ? 1 : 0]); });
-  p.f(H.q(60, -56, 30, 62, 0.4), C.blue[2]).f(H.q(62, -53, 12.6, 56, 0.3) + H.q(75.6, -53, 12.6, 56, 0.3), C.red[1]).f(H.q(64, -50, 8.4, 22, 0.3) + H.q(78, -50, 8.4, 22, 0.3), dk ? C.litw : C.glHi).f(uk_r(72, -24, 1.6, 8) + uk_r(76.6, -24, 1.6, 8), C.must[2]).f(H.q(56, 2, 38, 6, 0.4), C.st[0]).f(H.q(2, -14, 54, 20, 0.3) + H.q(94, -14, 54, 20, 0.3), C.blue[2]);
-  p.f(uk_pg([[0, -160], [10, -152], [6, -84], [0, -84]]), C.sh, C.shO); }
-// the pub sign's post, standing at 0,0; the sign itself hangs from 0,0
-function uk_post(C) { return [{d: 'M-3.4 5L-2.6 -246H2.4L3.4 5Z', f: C.blue[2]}, {d: 'M-3.4 5L-2.6 -246H-0.6V5Z', f: C.blue[0]}, {d: 'M0 -238H43M2 -214Q13 -218 15 -237', s: C.blue[2], w: 3}, {d: uk_c(0, -249, 4), f: C.must[1]}]; }
-function uk_sign(C, dk) { return [{d: 'M-13 -6V2M13 -6V2', s: C.key, w: 1.8}, {d: 'M-20 1L19 0L20 46Q0 53 -20 47Z', f: C.blue[2]}, {d: 'M-17 4L16 3L17 43.6Q0 49 -17 44Z', f: C.blue[0]}, {d: uk_c(5, 16, 9), f: C.cream[0]}, {d: 'M-17 38Q-4 32 17 37V43.6Q0 49 -17 44Z', f: C.sage[2]}, {d: 'M-11 39Q-13 30 -5 27Q0 25 3 28Q3 22 8 21Q7 12 10 8Q12 14 10.6 20Q12 13 15.6 11Q15 18 12.4 22Q15 25 13 28L9 30Q10 35 9 40L6 40L5 34L-1 35L2 40H-5L-7 36L-8 40Z', f: C.key}]; }
-
-// ---------- the telephone box: front face 0..176, its left side going back to the horizon hz (in its own units), 8 rows of 3 panes a side ----------
-var uk_ROW = 38.2;
-function uk_box(p, C, dk, hz) {
-  var H = uk_hand(6), r = C.red, i, k, d = '', e = '', sx = function (u) { return -44 * u; }, sy = function (u, y) { return hz + (y - hz) * (1 - 0.075 * u); }, S = function (u0, u1, y0, y1) { return uk_pg([[sx(u0), sy(u0, y0)], [sx(u1), sy(u1, y0)], [sx(u1), sy(u1, y1)], [sx(u0), sy(u0, y1)]]); };
-  var top = -384, bot = top + 8 * uk_ROW, cols = [[26, 19], [49, 78], [131, 19]], sc = [[0.17, 0.3], [0.335, 0.7], [0.735, 0.87]];
-  // the wedge it stands on, since the hill isn't level
-  p.f(uk_pg([[sx(1) - 6, sy(1, -6)], [-6, -7], [182, -7], [184, 3], [-8, 12], [sx(1) - 8, sy(1, 6)]]), C.st[1]).f(uk_pg([[sx(1) - 6, sy(1, -6)], [-6, -7], [-8, 12], [sx(1) - 8, sy(1, 6)]]), C.st[0]);
-  // the side that has the light
-  p.f(S(0, 1, -6, -438), r[3]).f(S(0.12, 0.92, -72, -390), r[0]);
-  sc.forEach(function (c) { for (i = 0; i < 8; i++) d += S(c[0], c[1], top + i * uk_ROW + 3.6, top + (i + 1) * uk_ROW - 1.4); }); uk_box.side = d; p.f(d, dk ? C.box[1] : C.glHi); if (!dk) { d = ''; sc.forEach(function (c, j) { for (i = 0; i < 8; i++) if ((i * 3 + j) % 4 < 2) d += S(c[0], c[1], top + i * uk_ROW + 3.6, top + (i + 1) * uk_ROW - 14); }); p.f(d, C.rivHi); }
-  p.f(S(0.1, 0.94, -404, -424), dk ? C.litw : C.pan).f(S(0.1, 0.94, -12, -34), r[0]);
-  // the front: posts, then the inside seen through the door: back wall, telephone, and the far side's panes
-  p.f(uk_pg([[0, -6], [0, -438], [176, -438], [176, -6]]), r[0]).f(uk_r(161, -438, 15, 432), r[1]).s('M4.6 -14V-394M171 -14V-394', r[1], 1.6).f(H.q(20, -391, 136, 386, 0.2), r[1]);
-  p.clip(uk_r(26, top, 124, bot - top), function () {
-    p.f(uk_r(20, top - 4, 140, bot - top + 8), C.box[0]).f(uk_pg([[122, top - 4], [170, top - 4], [170, bot + 4], [122, bot + 4]]), dk ? C.gl : C.rivHi);
-    if (dk) p.f(uk_pg([[20, top], [122, top], [122, top + 60], [20, top + 110]]), C.pan); else p.f(uk_pg([[20, top], [122, top], [122, top + 38], [20, top + 70]]), C.box[1]);
-    // the backboard, the coin box, the dial, a notice; the receiver hangs by its cord
-    p.f(H.q(36, -318, 70, 176, 0.5), dk ? C.wood : C.key).f(H.q(50, -302, 42, 78, 0.6), dk ? C.key : C.blue[1]).f(H.q(56, -296, 30, 8, 0.4), C.st[1]).f(uk_c(71, -262, 14), dk ? C.box[0] : C.st[0]).f(uk_c(71, -262, 6), C.key); for (d = '', i = 0; i < 10; i++) { k = 0.6 + i * 0.52; d += uk_c(71 + Math.cos(k) * 10, -262 + Math.sin(k) * 10, 1.9); } p.f(d, C.key);
-    p.f(H.q(54, -218, 36, 22, 0.6), dk ? C.key : C.blue[1]).f(H.q(66, -212, 12, 7, 0.3), C.st[2]).f(H.q(64, -190, 32, 40, 0.8) , C.pan).s('M69 -181H90M69 -174H91M69 -167H83M69 -160H88', C.st[2], 1.6).s('M46 -290h-6v9h6', C.st[1], 2.4);
-    p.s('M43 -286C36 -250 52 -240 44 -214C38 -196 46 -184 44 -168', C.st[2], 1.7).f('M38 -170Q34 -172 34 -166L36 -138Q37 -131 44 -132L50 -133L49 -140L44 -141L41 -163L46 -164L45 -171Z', dk ? C.key : C.ink2);
-    p.f(H.q(20, -122, 104, 7, 0.4), dk ? C.wood : C.blue[1]).f(H.q(34, -134, 40, 12, 0.7), C.red[1]).f(H.q(38, -139, 34, 5, 0.5), C.sage[1]);
-    d = ''; for (i = 0; i <= 8; i++) { k = top + i * uk_ROW; d += seg(122, hz + (k - hz) * 0.925, 176, k); } p.s(d + 'M122 -400V-60M129 -400V-60M150 -400V-60', dk ? C.must[1] : r[2], 3);
+// ---------- parts of houses: 0,0 is the bottom left corner of the front, y goes up ----------
+// a sash window, x y its top left. b panes across, s six over six, l lit at night, c 1 curtains 2 a blind, e an edge for pale walls, k a lintel, fl a flower box
+function uk_win(p, C, x, y, w, h, o) { p.once(['w', w, h, o.b, o.s, C.lit && o.l, o.c, o.t, o.e, o.k].join(), x, y, function () { var i, b = o.b || 2, lit = C.lit && o.l, d = '', t = o.t || C.wh[0], cu = lit ? C.lit2 : C.cur;
+  if (o.k) p.f(uk_pg([[x - 2, y - 3], [x - 5, y - 10], [x + w + 5, y - 10], [x + w + 2, y - 3]]), o.k); if (o.e) p.f(uk_r(x - 4, y - 4, w + 8, h + 6), o.e);
+  p.f(uk_r(x - 2.6, y - 2.6, w + 5.2, h + 4), t).f(uk_r(x, y, w, h), lit ? C.lit : C.gl[0]); if (!lit) p.f(uk_r(x, y, w, h * 0.5), C.gl[1]);
+  if (o.c === 1) p.f('M' + PT(x, y) + 'h' + n1(w * 0.4) + 'Q' + PT(x + w * 0.32, y + h * 0.6) + ' ' + PT(x, y + h * 0.84) + 'ZM' + PT(x + w, y) + 'h' + n1(-w * 0.4) + 'Q' + PT(x + w * 0.68, y + h * 0.6) + ' ' + PT(x + w, y + h * 0.84) + 'Z', cu); if (o.c === 2) p.f(uk_r(x, y, w, h * 0.36), cu);
+  p.f(uk_r(x, y, w, 3) + uk_r(x, y + 3, 2.6, h - 3), C.sh, lit ? 0.12 : 0.28);
+  for (i = 1; i < b; i++) d += uk_r(x + w * i / b - 0.6, y, 1.2, h); if (o.s) d += uk_r(x, y + h * 0.25 - 0.5, w, 1) + uk_r(x, y + h * 0.75 - 0.5, w, 1); p.f(d + uk_r(x, y + h * 0.5 - 1.2, w, 2.4), t).f(uk_r(x - 5, y + h + 1, w + 10, 3.4), C.wh[0]).f(uk_r(x - 5, y + h + 3.4, w + 10, 1.4), C.wh[2]).f(uk_r(x - 3, y + h + 4.8, w + 11, 2.6), C.sh, 0.16);
   });
-  // the glazing bars, a lit edge on the left of each upright, the shade under each bar
-  d = ''; for (i = 0; i <= 8; i++) d += uk_r(24, top - 2.4 + i * uk_ROW, 128, 4.8); [24, 45, 127, 150].forEach(function (x, j) { d += uk_r(x - (j === 3 ? 0 : 0), top - 2, j === 3 ? 4 : 4, bot - top + 4); }); p.f(d, r[0]);
-  e = ''; for (i = 0; i < 8; i++) cols.forEach(function (c) { e += uk_r(c[0] + 2, top + 2.4 + i * uk_ROW, c[1] - 2, 3.4); }); p.f(e, C.sh, dk ? 0.3 : 0.32);
-  d = ''; for (i = 0; i < 8; i++) cols.forEach(function (c) { d += uk_r(c[0] + 2, top + 2.4 + i * uk_ROW, c[1] - 2, uk_ROW - 4.8); }); uk_box.front = d;
-  // kick panel, handle, hinges, chipped paint
-  p.f(H.q(26, -70, 124, 54, 0.3), r[0]).f(H.q(32, -64, 112, 42, 0.3), r[1]).f(H.q(34, -61, 109, 38, 0.3), r[0]).f(H.q(20, -12, 136, 6, 0.3), r[2]).f(uk_r(24.6, -232, 4.4, 30), C.st[0]).f(uk_r(24, -236, 6, 5) + uk_r(24, -203, 6, 5), C.st[2]).f(uk_r(153, -340, 4.4, 14) + uk_r(153, -120, 4.4, 14), r[2]);
-  p.f('M2 -19l3 -7l4 1l1 5l7 3l-6 3l-4 8l-4 -5ZM138 -18l8 -5l3 -6l3 7l-1 9l-7 1ZM57 -10l12 -2l8 2l-9 2ZM166 -52l4 5l-1 13l-3 -6ZM20 -300l3 3l-1 11l-3 -4Z', r[2]).f('M4 -18l2 -4l3 5l4 1l-5 3ZM144 -17l4 -4l1 7l-4 2Z', C.st[1]);
-  // the lit panel over the door
-  p.f(uk_r(0, -438, 176, 46), r[0]).f(uk_r(161, -438, 15, 46), r[1]).f(H.q(20, -428, 136, 28, 0.3), r[1]).f(H.q(23, -425.4, 130, 23, 0.3), dk ? '#FFF1C8' : C.pan).s(uk_word('TELEPHONE', 33, -419.6, 11.4, 2.44), C.key, 2.3).f(uk_r(0, -394, 176, 3), r[2]);
-  // cornice, the curved pediments, the dome
-  p.f('M' + PT(sx(1) + 6, sy(1, -442)) + 'C' + PT(-24, -474) + ' ' + PT(26, -483) + ' 84 -484C138 -483 158 -466 166 -446Z', r[1]).f('M' + PT(sx(1) + 6, sy(1, -442)) + 'C' + PT(-24, -474) + ' ' + PT(26, -483) + ' 84 -484C40 -478 16 -464 10 -446Z', r[3]);
-  p.f('M' + PT(sx(1) - 4, sy(1, -430)) + 'L' + PT(sx(1) - 4, sy(1, -440)) + 'Q' + PT(-26, -459) + ' -4 -442V-430Z', r[3]).f('M-4 -430V-441Q88 -470 180 -441V-430Z', r[0]).f('M118 -458Q152 -451 180 -441V-430H130Z', r[1]).s('M10 -436Q88 -461 166 -436', r[2], 2.2).s('M-3 -441Q88 -470 179 -441', r[3], 2.2); }
+  if (o.fl) uk_flowers(p, C, x - 3, y + h + 1, w + 6, o.fl); }
+// a window box of flowers w wide, its top edge at y
+function uk_flowers(p, C, x, y, w, k) { p.once(['f', w, k].join(), x, y, function () { var n = Math.round(w / 6), c = k === 2 ? 1 : 0; p.f(uk_r(x, y, w, 6), C.key2).s(uk_many(n, function (i) { return uk_dot(x + (i + 0.5) * w / n, y - 1.2 - i % 2); }), C.tree[1], 7.6).s(uk_many(n, function (i) { return i % 2 ? '' : uk_dot(x + (i + 0.6) * w / n, y - 3 - i % 3); }), C.flw[c], 3.4).s(uk_many(n, function (i) { return i % 2 ? uk_dot(x + (i + 0.4) * w / n, y - 2.4) : ''; }), C.flw[2], 3); }); }
+// a chimney stack with its pots (their heights), standing on y
+function uk_stack(p, C, x, y, w, h, pots) { var g = w / pots.length; p.f(uk_r(x, y - h, w, h), C.br[0]).f(uk_r(x + w * 0.62, y - h, w * 0.38, h), C.br[1]).f(uk_r(x, y - h, 2, h), C.br[3]).f(uk_many(3, function (i) { return uk_r(x + 3 + i * 5 % 7, y - h + 12 + i * 6, 7, 3) + uk_r(x + 13 + i * 4 % 6, y - h + 15 + i * 6, 6, 3); }), C.br[1]).f(uk_r(x - 2.4, y - h - 4, w + 4.8, 4.6), C.br[2]).f(uk_r(x - 1, y - h + 5, w + 2, 2.4), C.br[2]);
+  p.f(pots.map(function (t, i) { var a = x + (i + 0.5) * g; return uk_pg([[a - 3.4, y - h - 4], [a - 2.6, y - h - 4 - t], [a + 2.6, y - h - 4 - t], [a + 3.4, y - h - 4]]) + uk_r(a - 3.6, y - h - 6 - t, 7.2, 2.6); }).join(''), C.pot[0]).f(pots.map(function (t, i) { return uk_r(x + (i + 0.5) * g + 0.8, y - h - 4 - t, 2, t); }).join(''), C.pot[1]); }
+// a slate roof from eaves y up h, drawn in by l and r at the top
+function uk_roof(p, C, w, y, h, l, r) { var L = function (t) { return -4 + (l + 4) * t; }, R = function (t) { return w + 4 - (r + 4) * t; }; p.f(uk_pg([[-4, y], [l, y - h], [w - r, y - h], [w + 4, y]]), C.sl[0]).f([0.25, 0.5, 0.75].map(function (t) { return uk_pg([[L(t), y - h * t], [R(t), y - h * t], [R(t), y - h * t + 1.4], [L(t), y - h * t + 1.4]]); }).join(''), C.sl[1]).f(uk_many(16, function (i) { var t = 0.02 + (i * 7 % 4) * 0.25, a = L(t) + 8 + (i * 37 % 97) / 97 * (R(t) - L(t) - 24); return uk_r(a, y - h * t - h * 0.2, 1.2, h * 0.2 - 1); }), C.sl[1]).f(uk_many(5, function (i) { var t = 0.02 + (i * 3 % 4) * 0.25, a = L(t) + 10 + (i * 53 % 89) / 89 * (R(t) - L(t) - 30); return uk_r(a, y - h * t - h * 0.21, 10, h * 0.18); }), C.sl[2]).f(uk_pg([[-4, y], [l, y - h], [l + 3, y - h], [0, y]]), C.sl[2]).f(uk_r(l - 2, y - h - 2.4, w - l - r + 4, 4), C.sl[1]).f(uk_r(l - 2, y - h - 2.4, w - l - r + 4, 1.4), C.sl[2]); }
+// a dormer, x its middle, standing at y
+function uk_dormer(p, C, x, y, w, h, o) { p.f(uk_pg([[x + w / 2 + 3, y - h], [x + w / 2 + 18, y], [x + w / 2 + 3, y]]), C.sh, 0.24).f(uk_r(x - w / 2 - 4, y - h - 2, w + 8, h + 2), C.wh[0]).f(uk_r(x + w / 2 + 1, y - h - 2, 3, h + 2), C.wh[1]); if (o.a) p.f('M' + PT(x - w / 2 - 6, y - h - 1) + 'Q' + PT(x, y - h - 15) + ' ' + PT(x + w / 2 + 6, y - h - 1) + 'Z', C.sl[1]); else p.f(uk_pg([[x - w / 2 - 7, y - h - 1], [x, y - h - 13], [x + w / 2 + 7, y - h - 1]]), C.sl[1]); uk_win(p, C, x - w / 2 + 1, y - h + 2, w - 2, h - 5, o); }
+// a front door with its fanlight, steps and surround; x its left, w 24, standing on n steps
+function uk_door(p, C, x, c, o) { var s = 5 * (o.n || 2), b = -s; p.f(uk_r(x - 6, b - 78, 36, 78), o.t || C.wh[0]).f(uk_r(x - 6, b - 78, 2, 78) + uk_r(x + 28, b - 78, 2, 78), o.e || C.wh[2]).f(uk_r(x, b - 54, 24, 54), c[0]).f('M' + PT(x, b - 58) + 'a12 12 0 0 1 24 0Z', C.lit && o.l ? C.lit : C.gl[0]).s('M' + PT(x + 12, b - 58) + 'v-12M' + PT(x + 12, b - 58) + 'l-8 -8M' + PT(x + 12, b - 58) + 'l8 -8', C.wh[0], 1.1);
+  p.f(uk_r(x, b - 54, 24, 3) + uk_r(x, b - 51, 2.4, 51), C.sh, 0.26).f(uk_r(x + 3, b - 50, 7.6, 19) + uk_r(x + 13.4, b - 50, 7.6, 19) + uk_r(x + 3, b - 23, 7.6, 18) + uk_r(x + 13.4, b - 23, 7.6, 18), c[1]).f(uk_c(x + 12, b - 34, 1.7) + uk_r(x + 9, b - 28, 6, 1.6), C.gold);
+  if (o.p) p.f(uk_r(x - 10, b - 84, 44, 6), C.wh[0]).f(uk_r(x - 10, b - 79, 44, 1.6), C.wh[2]).f(o.p === 2 ? uk_pg([[x - 10, b - 84], [x + 12, b - 97], [x + 34, b - 84]]) : '', C.wh[1]);
+  for (var i = 0; i < (o.n || 2); i++) p.f(uk_r(x - 7 - i * 3, b + i * 5, 38 + i * 6, 5), C.wh[i % 2]).f(uk_r(x - 7 - i * 3, b + i * 5 + 4, 38 + i * 6, 1), C.wh[2]); }
+// iron railings from x to x1
+function uk_rails(p, C, x, x1) { var n = Math.max(2, Math.round((x1 - x) / 5)), g = (x1 - x) / n; p.bars(x - 0.7, x1 + 0.7, -14, 28, 1.4, g - 1.4, C.key).bars(x - 1.5, x1 + 1.5, -28.4, 2.6, 3, g - 3, C.key).bars(x - 0.7, x1 + 0.7, -30.4, 2, 1.4, g - 1.4, C.key).f(uk_r(x - 1, -25, x1 - x + 2, 1.6) + uk_r(x - 1, -5, x1 - x + 2, 1.6), C.key); }
 
-// ---------- the lamp: cast iron, 0,0 at its foot ----------
-function uk_lamp(p, C, dk) { var k = C.blue; p.f('M-13 0L-11 -12H-8L-7 -60L-4.4 -70V-404H4.4V-70L7 -60L8 -12H11L13 0Z', k[2]).f('M-13 0L-11 -12H-8L-7 -60L-4.4 -70V-404H-1.6V-68L-3 -58L-2 0Z', k[0]).f('M-9 -78H9V-70H-9ZM-7 -258H7V-251H-7ZM-9 -408H9V-400H-9Z', k[1]);
-  p.s('M-34 -388H34M0 -388', k[2], 3.4).f(uk_c(-36, -388, 3.4) + uk_c(36, -388, 3.4), k[2]).s('M-46 -300C-40 -312 -20 -306 -5 -318M-5 -286C-18 -296 -34 -290 -46 -300', k[2], 3);
-  p.f('M-12 -408L-23 -452H23L12 -408Z', dk ? C.pan : C.glHi).f('M2 -408L4 -452H23L12 -408Z', dk ? C.litw : C.gl).f('M-4 -412Q-7 -424 0 -432Q7 -424 4 -412Z', dk ? '#FFFFFF' : C.pan).s('M-12 -408L-23 -452M12 -408L23 -452M2 -408L4 -452', k[2], 2.4).f('M-28 -451H28L15 -470Q8 -473 6 -480H-6Q-8 -473 -15 -470Z', k[2]).f('M-28 -451H-6L-5 -480H-6Q-8 -473 -15 -470Z', k[0]).f(uk_c(0, -485, 4.6), k[1]); }
-// the hanging basket (hook at 0,0): one ragged mass of leaves, geraniums and lobelia dabbed on
-function uk_basket(C) { return [{d: 'M0 0L-22 30M0 0L24 30M0 0L2 28', s: C.key, w: 1.4}, {d: 'M-25 34Q-20 58 1 60Q23 58 27 33Z', f: C.wood}, {d: 'M-32 38C-40 30 -30 20 -23 24C-22 13 -9 12 -5 18C0 8 16 11 16 19C24 14 34 22 30 30C38 34 35 45 27 45C29 58 24 70 21 78C18 66 18 56 12 50C8 60 7 66 2 72C0 62 -2 54 -8 50C-13 62 -18 68 -25 86C-28 68 -24 56 -26 48C-34 50 -37 44 -32 38Z', f: C.sage[1]},
-  {d: 'M12 50C22 50 28 40 24 28L30 30C38 34 35 45 27 45C29 58 24 70 21 78C18 66 18 56 12 50ZM-8 50C-13 62 -18 68 -25 86C-28 68 -24 56 -26 48C-20 52 -14 52 -8 50Z', f: C.sage[2]}, {d: 'M-24 30l7 -6l6 4l-1 7l-8 2ZM-4 20l7 -3l5 5l-4 6l-7 -1ZM16 28l6 -5l6 3l-1 7l-8 2ZM-32 42l5 -3l4 4l-4 5ZM-22 58l4 -3l4 4l-3 4ZM14 60l5 -2l2 5l-4 3Z', f: C.red[0]}, {d: 'M-14 38l6 -4l5 5l-5 4ZM6 38l5 -3l5 4l-4 5ZM-6 30l4 -2l3 3l-3 3ZM-28 68l4 0l1 4l-4 1Z', f: C.cream[0]}]; }
+// ---------- the houses ----------
+// the pub on the corner: white, with a timbered gable, a green front and a hanging sign on its river side
+function uk_pub(p, C, o) { var w = 150; uk_stack(p, C, 104, -238, 26, 62, [12, 16]);
+  p.f(uk_pg([[0, 0], [0, -226], [75, -304], [w, -226], [w, 0]]), C.wh[0]).f(uk_pg([[128, -248], [150, -226], [150, 0], [134, 0], [134, -226]]), C.wh[1]).s('M4 -224H146M75 -224V-290M40 -224L62 -258M110 -224L88 -258M4 -154H146', C.lit ? C.key2 : C.sl[0], 4.6).f(uk_r(0, -226, 5, 142) + uk_r(w - 5, -226, 5, 142), C.lit ? C.key2 : C.sl[0]);
+  p.f(uk_pg([[-9, -219], [75, -307], [75, -296], [-3, -214]]), C.sl[1]).f(uk_pg([[159, -219], [75, -307], [75, -296], [153, -214]]), C.sl[1]);
+  uk_win(p, C, 64, -262, 22, 30, {l: 1, c: 1, e: C.wh[2]}); [[16, 1, 1], [60, 0, 2], [104, 1, 1]].forEach(function (a, i) { uk_win(p, C, a[0], -212, 30, 48, {b: 3, l: a[1], c: a[2], e: C.wh[2]}); uk_win(p, C, a[0], -142, 30, 44, {b: 3, l: i < 2, c: i === 1 ? 1 : 0, e: C.wh[2], fl: i === 1 ? 0 : 1}); });
+  // the front: a fascia with the name, two windows with frosted lower halves, double doors
+  p.f(uk_r(0, -84, w, 84), C.gr[0]).f(uk_r(-3, -88, w + 6, 6), C.gr[2]).f(uk_r(8, -78, w - 16, 16), C.gr[1]).s(uk_word('THE SWAN', 75 + o.x, -74, 8, 2), C.gold, 1.6).f(uk_r(2, -60, 5, 60) + uk_r(53, -60, 4, 60) + uk_r(93, -60, 4, 60) + uk_r(143, -60, 5, 60), C.gr[2]);
+  [10, 100].forEach(function (x) { p.f(uk_r(x, -56, 40, 38), C.lit || C.gl[1]).f(uk_r(x, -38, 40, 20), C.lit ? C.lit2 : C.cur).f(uk_r(x + 12.6, -56, 1.4, 38) + uk_r(x + 26, -56, 1.4, 38) + uk_r(x, -39, 40, 2), C.gr[2]).f(uk_r(x, -14, 40, 11), C.gr[1]); });
+  p.f(uk_r(60, -56, 30, 56), C.red[1]).f(uk_r(62, -53, 12, 24) + uk_r(76, -53, 12, 24), C.lit || C.gl[1]).f(uk_r(62, -24, 12, 18) + uk_r(76, -24, 12, 18), C.red[2]).f(uk_r(74.4, -56, 1.2, 56), C.red[2]).f(uk_r(72, -32, 1.6, 8) + uk_r(76.6, -32, 1.6, 8), C.gold).f(uk_r(56, -3, 38, 3), C.wh[1]);  p.f(uk_pg([[3, -214], [-3, -214], [75, -296], [153, -214], [146, -214], [75, -288]]), C.sh, 0.2).f(uk_r(0, -81, w, 3) + uk_r(8, -62, w - 16, 2.4), C.sh, 0.3).s('M12 -168V-176M138 -150V-160M8 -100L8 -92', C.wh[2], 1); }
+function uk_sign(p, C) { p.s('M0 -214H40M2 -198Q14 -200 20 -213', C.key, 2.6).s('M12 -213V-206M34 -213V-206', C.key, 1.6).f(uk_r(4, -207, 38, 44, 3), C.key).f(uk_r(7, -204, 32, 38, 2), C.nv[2]).f('M7 -178H39V-168A2 2 0 0 1 37 -166H9A2 2 0 0 1 7 -168Z', C.gl[0]);
+  p.f('M12 -178C12 -188 22 -189 27 -184C31 -187 25 -190 26 -195C27 -200 34 -200 34 -194L36.4 -192.6L33 -192C32 -192 31 -194.6 29.4 -194C28 -192 34 -188 33 -181C32 -175 14 -174 12 -178Z', C.pan).f('M33 -192L37 -192.4L34 -195Z', C.gold); }
+// the tea rooms: red brick, a blue shopfront under a striped awning
+function uk_tea(p, C) { var w = 162, i, d = '', e = ''; uk_stack(p, C, 10, -240, 42, 52, [13, 16, 12, 15]);
+  p.f(uk_r(0, -224, w, 224), C.br[0]).f(uk_r(w - 10, -224, 10, 118), C.br[1]).f(uk_r(0, -224, 2.4, 104), C.br[3]); uk_bricks(p, C, [[3, -190, 4, 1], [51, -178, 3, 1], [98, -206, 2, 1], [52, -140, 3, 1], [99, -152, 4, 1], [4, -132, 2, 2], [120, -128, 2, 2], [58, -216, 2, 3]]); uk_roof(p, C, w, -222, 48, 10, 6); p.f(uk_pg([[-4, -222], [10, -270], [40, -270], [22, -222]]), C.sh, 0.26); p.f(uk_r(-3, -226, w + 6, 6), C.wh[0]).f(uk_r(-3, -221, w + 6, 2), C.wh[2]).f(uk_r(0, -219, w, 5), C.sh, 0.24);
+  uk_dormer(p, C, 72, -226, 24, 28, {l: 1, c: 1}); uk_dormer(p, C, 124, -226, 24, 28, {l: 0, c: 2});
+  [[18, 1, 1], [65, 1, 2], [112, 0, 1]].forEach(function (a, i) { uk_win(p, C, a[0], -198, 32, 62, {b: 3, s: 1, l: a[1], c: a[2], k: C.wh[1], fl: i === 1 ? 0 : 1 + i / 2}); });
+  // a cat on the sill of the middle one
+  p.f('M75 -136C73 -146 75 -152 79 -154L78 -161L82 -158H86L90 -161L89 -154C94 -151 95 -143 93 -136ZM93 -139C98 -139 99 -134 95 -132.4L94 -134C96 -135 95 -137 92 -136.6Z', C.cat).f(uk_c(81.6, -154.6, 0.9) + uk_c(86.4, -154.6, 0.9), C.gold);
+  p.f(uk_r(0, -120, w, 120), C.nv[2]).f(uk_r(-2, -124, w + 4, 6), C.wh[0]).f(uk_r(-2, -119, w + 4, 1.6), C.wh[2]).f(uk_r(8, -114, w - 16, 18), C.pan).s(uk_word('TEA ROOMS', w / 2, -109.6, 9, 2.2), C.nv[1], 1.9);
+  // the window: a cake stand, a teapot, cups, a stack of plates
+  p.f(uk_r(8, -76, 98, 62), C.wh[0]).f(uk_r(11, -73, 92, 56), C.lit || C.gl[1]).f(uk_r(11, -34, 92, 17), C.lit ? C.lit2 : C.gl[0]).f(uk_r(11, -21, 92, 4), C.wh[0]);
+  p.s('M32 -22V-54', C.wh[2], 1.6).f(uk_r(17, -25, 30, 2.4) + uk_r(21, -38, 22, 2.4) + uk_r(25, -50, 14, 2.4), C.wh[0]).f(uk_c(22, -28.4, 3.6) + uk_c(31, -28.4, 3.6) + uk_c(40, -28.4, 3.6) + uk_r(26, -44, 12, 6, 2) + uk_c(32, -53.4, 3.4), C.flw[2]).f(uk_c(26, -45, 1.4) + uk_c(32, -57, 1.6), C.red[0]);
+  p.f('M58 -21C52 -26 54 -38 64 -38C74 -38 76 -26 70 -21ZM59 -39.4H69A5 3.4 0 0 0 59 -39.4ZM73 -31L80 -36L78 -30L72 -25Z', C.red[0]).s('M56 -34C49 -36 49 -25 56 -26', C.red[0], 2.2).f(uk_r(84, -24, 16, 2.4) + uk_r(85, -27, 14, 2) + 'M86 -28H98L96 -35H88Z', C.wh[0]).f(uk_r(56, -73, 2, 56), C.wh[0]).f(uk_r(8, -11, 98, 11), C.nv[1]);
+  // the door
+  p.f(uk_r(112, -80, 40, 80), C.wh[0]).f(uk_r(116, -76, 32, 74), C.red[0]).f(uk_r(121, -70, 22, 40), C.lit || C.gl[1]).f(uk_r(121, -24, 22, 17), C.red[1]).f(uk_c(145, -36, 1.6), C.gold).f(uk_r(110, -3, 44, 3), C.wh[1]).f(uk_r(127, -56, 11, 7), C.wh[0]);
+  // the awning
+  p.f(uk_pg([[4, -78], [w - 4, -78], [w, -52], [30, -52], [4, -62]]), C.sh, 0.26); for (i = 0; i < 11; i++) { var a = 5 + i * 13.82, b = -3 + i * 15.27, q = uk_pg([[a, -96], [a + 13.82, -96], [b + 15.27, -74], [b, -74]]) + 'M' + PT(b, -74.2) + 'h15.27v4a7.63 5 0 0 1 -15.27 0Z'; if (i % 2) d += q; else e += q; } p.f(e, C.red[0]).f(d, C.wh[0]).f(uk_pg([[5, -96], [157, -96], [157.6, -92], [4.4, -92]]), C.sh, 0.2).f(uk_r(-3, -74.6, 168, 5.4), C.sh, 0.12).f(uk_pg([[126, -96], [157, -96], [165, -70], [138, -70]]), C.sh, 0.12); }
+// a tall stucco house: three windows wide, four floors, an iron balcony, a parapet and a mansard roof
+function uk_tall(p, C, o) { var w = 114, W = o.w, E = o.e || W[2], X = [13, 47, 81], i; uk_stack(p, C, 82, -328, 26, 48, [14, 11, 15]); p.f(uk_pg([[3, -326], [12, -362], [w - 12, -362], [w - 3, -326]]), C.sl[0]).f(uk_r(12, -364, w - 24, 4), C.sl[1]).f(uk_r(6, -340, w - 12, 1.4) + uk_r(9, -351, w - 18, 1.4), C.sl[1]); uk_dormer(p, C, 34, -328, 18, 25, {a: 1, l: 1}); uk_dormer(p, C, 72, -328, 18, 25, {a: 1, l: 0});
+  p.f(uk_r(0, -326, w, 326), W[0]).f(uk_r(w - 12, -326, 12, 326), W[1]).f(uk_r(-3, -332, w + 6, 6), W[0]).f(uk_r(-3, -327, w + 6, 2), E).f(uk_r(0, -316, w, 3), W[1]).f(uk_r(0, -96, w, 96), W[1]).f(uk_many(6, function (i) { return uk_r(0, -16 - i * 14, w, 1.2); }), E).f(uk_r(-2, -99, w + 4, 5), W[0]).f(uk_r(-2, -95, w + 4, 1.4), E);
+  p.f(uk_r(0, -325, w, 6), C.sh, 0.16).f(uk_r(0, -101, w, 8), C.sh, 0.2);
+  for (i = 0; i < 3; i++) { uk_win(p, C, X[i], -304, 20, 32, {l: i === 1, c: 1, e: E}); uk_win(p, C, X[i], -250, 20, 46, {s: 1, l: i !== 1, c: i === 2 ? 2 : 0, e: E}); uk_win(p, C, X[i], -184, 20, 72, {s: 1, l: i < 2, c: 1, e: E}); p.f(uk_r(X[i] - 6, -192, 32, 4), W[0]).f(uk_r(X[i] - 6, -188.6, 32, 1.2), E); }
+  p.f(uk_r(2, -105, w - 4, 4), W[2]).bars(4, w - 3, -114, 20, 1.1, 3.7, C.key).f( uk_r(3, -125, w - 6, 1.8) + uk_r(3, -108, w - 6, 1.2), C.key);
+  uk_win(p, C, 52, -72, 18, 46, {s: 1, l: 1, c: 0, e: E}); uk_win(p, C, 84, -72, 18, 46, {s: 1, l: 1, c: 2, e: E}); uk_door(p, C, 13, o.d, {n: 3, l: 1, p: 1, e: E}); uk_rails(p, C, 50, w - 2);
+  if (o.m) ['M35.6 -11V-20Q35.8 -23 37.4 -24V-27H40.2V-24Q41.8 -23 42 -20V-11Z', 'M43.6 -11V-20Q43.8 -23 45.4 -24V-27H48.2V-24Q49.8 -23 50 -20V-11Z'].forEach(function (d) { p.f(d, C.pan).s(d, C.sl[0], 1.1); }); p.f(uk_r(37, -28.4, 3.6, 2.2), C.red[0]).f(uk_r(45, -28.4, 3.6, 2.2), C.nv[2]); }
+// the bookshop: pale blue, a stepped-in gable with a round window, a bay over the shop
+function uk_book(p, C) { var w = 120, i, x, y, d, n = 0; uk_stack(p, C, 4, -210, 24, 70, [15, 12]);
+  p.f(uk_pg([[0, 0], [0, -214], [14, -222], [14, -238], [60, -296], [106, -238], [106, -222], [w, -214], [w, 0]]), C.bl[0]).f(uk_r(w - 9, -212, 9, 212), C.bl[1]).f(uk_pg([[-3, -211], [-3, -217], [11, -224], [11, -240], [60, -302], [109, -240], [109, -224], [123, -217], [123, -211], [104, -219], [104, -236], [60, -291], [16, -236], [16, -219]]), C.wh[0]).f(uk_r(57, -311, 6, 12) + uk_c(60, -312, 3.6), C.wh[0]);
+  p.f(uk_c(60, -250, 14), C.wh[0]).f(uk_c(60, -250, 11), C.lit || C.gl[0]).f(uk_r(59.2, -261, 1.6, 22) + uk_r(49, -250.8, 22, 1.6), C.wh[0]); uk_win(p, C, 22, -208, 24, 42, {s: 1, l: 0, c: 2}); uk_win(p, C, 74, -208, 24, 42, {s: 1, l: 1, c: 1});
+  p.f(uk_pg([[96, -148], [110, -138], [110, -88], [96, -88]]), C.sh, 0.2).f(uk_pg([[14, -222], [14, -236], [60, -291], [106, -236], [106, -222], [101, -222], [101, -233], [60, -282], [20, -233], [20, -219], [0, -209], [0, -214]]), C.sh, 0.16);
+  // the bay: three lights under a little lead roof
+  p.f(uk_pg([[24, -148], [32, -157], [88, -157], [96, -148]]), C.sl[1]).f(uk_pg([[24, -148], [96, -148], [96, -98], [90, -92], [30, -92], [24, -98]]), C.wh[0]).f(uk_r(24, -104, 72, 3), C.wh[2]); uk_win(p, C, 47, -144, 26, 36, {b: 2, l: 1, c: 1, e: C.wh[2]}); uk_win(p, C, 28.5, -144, 11, 36, {b: 1, l: 1}); uk_win(p, C, 80.5, -144, 11, 36, {b: 1, l: 1});
+  p.f(uk_r(0, -88, w, 88), C.nv[0]).f(uk_r(-2, -92, w + 4, 5), C.nv[2]).f(uk_r(6, -84, w - 12, 15), C.nv[1]).s(uk_word('BOOKS', 60, -80, 7.4, 2.6), C.pan, 1.7).f(uk_r(1, -68, 4, 68) + uk_r(w - 5, -68, 4, 68), C.nv[2]);
+  // two shelves of books in the window
+  p.f(uk_r(8, -64, 68, 50), C.lit || C.gl[1]).f(uk_r(8, -14, 68, 3), C.nv[2]); [-42, -18].forEach(function (yy, r) { for (x = 11; x < 70; x += 4 + n % 3) { n++; if (n % 7 === 0) { x += 5; continue; } i = 11 + n * 5 % 8; p.f(uk_r(x, yy - i, 2.8 + n % 3, i), C.bk[(n * 5 + r) % 6]); } p.f(uk_r(8, yy, 68, 1.8), C.nv[2]); }); p.f(uk_r(41, -64, 1.8, 50), C.nv[2]).f(uk_r(8, -64, 68, 5) + uk_r(8, -59, 3, 45) + uk_r(6, -69, w - 12, 2.4), C.sh, 0.26);
+  p.f(uk_r(82, -64, 28, 62), C.nv[2]).f(uk_r(86, -59, 20, 36), C.lit || C.gl[1]).f(uk_r(86, -18, 20, 12), C.nv[1]).f(uk_c(107.6, -30, 1.5), C.gold).f(uk_r(80, -3, 32, 3), C.wh[1]); }
+// a brick town house: white bands, lintels with keystones, a door with a pediment, a hipped roof
+function uk_town(p, C, o) { var w = 126, B = o.w, X = [14, 53, 92], i; uk_stack(p, C, 10, -270, 26, 62, [12, 15, 12]); uk_stack(p, C, 92, -270, 24, 62, [15, 12]);
+  p.f(uk_r(0, -268, w, 268), B[0]).f(uk_r(w - 10, -268, 10, 268), B[1]).f(uk_r(0, -268, 2.4, 268), B[3]); uk_bricks(p, C, [[2, -230, 3, 1], [37, -222, 4, 1], [76, -236, 3, 1], [38, -196, 3, 1], [77, -190, 2, 1], [2, -152, 3, 1], [37, -136, 4, 1], [76, -158, 3, 1], [38, -60, 3, 1], [40, -186, 2, 3], [2, -108, 2, 1]]); uk_roof(p, C, w, -268, 40, 24, 24); uk_dormer(p, C, 63, -270, 22, 24, {l: 1, c: 1}); p.f(uk_r(-4, -274, w + 8, 7), C.wh[0]).f(uk_r(-4, -268, w + 8, 2), C.wh[2]).f(uk_r(0, -266, w, 6) + uk_r(0, -170, w, 3.4) + uk_r(0, -90, w, 3.4), C.sh, 0.24).f(uk_r(0, -176, w, 5), C.wh[0]).f(uk_r(0, -96, w, 5), C.wh[0]).f(uk_r(0, -171, w, 1.6) + uk_r(0, -91, w, 1.6), B[2]);
+  for (i = 0; i < 3; i++) { uk_win(p, C, X[i], -240, 21, 46, {s: 1, l: i === 0, c: i === 1 ? 2 : 1, k: C.wh[1]}); uk_win(p, C, X[i], -160, 21, 54, {s: 1, l: i !== 0, c: i === 2 ? 1 : 0, k: C.wh[1], fl: i === 1 ? 0 : 2}); }
+  uk_win(p, C, 14, -74, 21, 48, {s: 1, l: 1, c: 1, k: C.wh[1]}); uk_win(p, C, 92, -74, 21, 48, {s: 1, l: 0, c: 2, k: C.wh[1]}); uk_door(p, C, 51, o.d, {n: 3, l: 1, p: 2}); uk_rails(p, C, 3, 38); uk_rails(p, C, 88, w - 3); }
+// a smaller house with a bay window two floors high
+function uk_bay(p, C, o) { var w = 116, W = o.w, i; uk_stack(p, C, 78, -215, 28, 75, [12, 16, 13]); p.f(uk_r(0, -206, w, 206), W[0]).f(uk_r(w - 8, -206, 8, 206), W[1]); uk_roof(p, C, w, -206, 50, 6, 6); uk_dormer(p, C, 40, -210, 34, 26, {b: 3, l: 0, c: 1}); p.f(uk_r(-3, -210, w + 6, 6), C.wh[0]).f(uk_r(-3, -205, w + 6, 2), W[2]);
+  p.f(uk_r(0, -204, w, 6) + uk_pg([[70, -186], [82, -176], [82, 0], [70, 0]]), C.sh, 0.18).f(uk_r(8, -186, 62, 186), C.wh[0]).f(uk_r(8, -186, 13, 186), W[1]).f(uk_r(57, -186, 13, 186), C.wh[1]).f(uk_pg([[5, -186], [16, -196], [62, -196], [73, -186]]), C.sl[1]); [[-178, 62, 1], [-88, 62, 1]].forEach(function (a, i) { uk_win(p, C, 25, a[0], 28, a[1], {b: 2, l: i, c: 1, e: C.wh[2]}); uk_win(p, C, 11, a[0] + 2, 7, a[1] - 3, {b: 1, l: i}); uk_win(p, C, 60, a[0] + 2, 7, a[1] - 3, {b: 1, l: i}); }); p.f(uk_r(6, -106, 66, 5), C.wh[0]).f(uk_r(6, -101.6, 66, 1.4), C.wh[2]);
+  uk_win(p, C, 82, -172, 20, 48, {l: 1, c: 2}); uk_door(p, C, 80, o.d, {n: 2, l: 1, p: 1}); uk_flowers(p, C, 22, -18, 34, 1); }
 
-// ---------- the corgi, trotting right, ground at y 0: body, head, an ear, a leg ----------
-var uk_CG = {ear: [44, -92], far: [57, -93], neck: [30, -60], legs: [[24, -27, 0], [-40, -27, 1], [33, -28, 0], [-31, -28, 1]]};
-function uk_corgi(C) { var f = C.fox, fd = C.brick[1], y = C.must, c = C.cream; return {
-  body: [{d: 'M-52 -50C-60 -58 -70 -56 -67 -48C-65 -42 -58 -42 -53 -43Z', f: fd}, {d: 'M-59 -40Q-61 -57 -44 -60L-22 -58V-20H-44Q-58 -23 -59 -40Z', f: f}, {d: 'M-59 -40Q-59 -22 -44 -19L-33 -21Q-45 -26 -48 -44Q-52 -38 -59 -40Z', f: c[0]},
-    {d: 'M30 -58Q49 -50 47 -34Q43 -22 28 -20L18 -24Z', f: c[0]}, {d: 'M-46 -61Q-10 -69 22 -67Q37 -62 38 -46Q38 -31 26 -23Q-8 -15 -41 -21Q-50 -40 -46 -61Z', f: y[0]}, {d: 'M-45 -36Q-6 -27 37 -42Q36 -29 26 -23Q-8 -15 -41 -21Q-45 -29 -45 -36Z', f: y[1]}, {d: 'M-43 -59Q-10 -66 18 -64L17 -60Q-10 -62 -44 -54Z', f: y[2]}, {d: 'M-14 -65Q-19 -40 -12 -17.6M4 -30L14 -33L15 -26L6 -24Z', s: C.wood, w: 1.4, o: 0.7}],
-  hood: [{d: 'M14 -66Q18 -80 34 -78Q50 -70 49 -55Q43 -44 33 -46Q18 -51 14 -66Z', f: y[0]}, {d: 'M49 -55Q43 -44 33 -46Q22 -49 16 -61Q30 -52 49 -62Z', f: y[1]}, {d: uk_c(39, -46.4, 2.2), f: C.key}],
-  head: [{d: 'M30 -78Q30 -96 48 -98Q62 -98 67 -86L82 -79Q88 -75 84 -69Q74 -62 60 -62Q48 -58 38 -63Q30 -69 30 -78Z', f: f}, {d: 'M85 -73Q83 -65 73 -63.6Q66 -62 60 -62Q50 -58 41 -61.6Q47 -64 54 -69Q58 -78 68 -81L80 -80Q86 -77 85 -73Z', f: c[0]}, {d: 'M53 -97.6Q62 -96 66 -87L71 -83.6L66 -80Q58 -86 53 -97.6Z', f: c[0]}, {d: 'M60 -62Q48 -58 38 -63Q31 -68 30 -76Q38 -66 54 -66Z', f: fd}, {d: 'M78 -81Q86 -82 86.4 -77Q85 -73 80 -75Z' + uk_e(60.6, -82, 2.7, 3.1), f: C.key}, {d: uk_c(61.4, -83.2, 0.9), f: '#FFFFFF'}, {d: 'M80 -75Q78 -69 69 -69.4', s: C.key, w: 1.6}, {d: 'M70 -69Q76 -69 77 -71Q79 -60 73 -60Q69 -61 70 -69Z', f: C.red[3]}],
-  ear: [{d: 'M-13.6 9Q-18 -14 -8.4 -24.6Q-6 -26 -3.6 -23.6Q7 -14 9.4 1Z', f: f}, {d: 'M-9.4 4Q-12.4 -10 -6.8 -18Q2 -11 4.4 0Z', f: C.brick[3]}],
-  far: [{d: 'M-7 4Q-6 -14 3 -22.6Q5 -24 7 -21.6Q12 -12 8 7Z', f: fd}],
-  leg: [{d: 'M-7 -4Q-8 8 -6 16L-7 25Q-7 27 -4 27H7Q9 24 6 22L4 20Q7 8 7 -4Z', f: f}, {d: 'M-6 13L-7 25Q-7 27 -4 27H7Q9 24 6 22L4 20L5.6 13Q0 10 -6 13Z', f: c[0]}]}; }
-// a pigeon facing right, feet at y 0: body, then head (pivot 7,-15)
-function uk_pigeon(C) { var s = C.slate; return {body: [{d: 'M1 -6V0H4M5 -6V0H8', s: C.red[3], w: 1.5}, {d: 'M-20 -4L-12 -12Q-4 -20 6 -18Q14 -15 11 -8Q6 -3 -4 -5L-14 -3Z', f: s[0]}, {d: 'M-14 -7Q-6 -14 4 -11Q0 -6 -8 -6Z', f: s[1]}, {d: 'M-11 -8L-4 -11L-3 -9L-9 -6.4ZM-6 -7L1 -10L2 -8.4L-3 -6Z', f: C.key}], head: [{d: 'M4 -13Q4 -24 11 -25Q17 -24 16 -19Q14 -12 12 -8Q5 -8 4 -13Z', f: s[2]}, {d: 'M5 -15Q9 -12 14 -14L12.6 -9.6Q7 -8 4.6 -12Z', f: C.sage[1]}, {d: 'M16 -21L21 -19L16 -18Z', f: C.cream[2]}, {d: uk_c(12.6, -20.6, 1.1), f: C.red[3]}]}; }
+// ---------- the bus: it faces left and we see its left side, so the open platform is at the back. 330 long, 206 high, wheels on 0 ----------
+function uk_bus(p, C) { var r = C.red, k = C.tyre, g = C.busGl, w0 = C.wh[0], w1 = C.lit ? '#C9D3E8' : C.wh[1], wt = C.lit ? '#E6ECF8' : w0, i, lw = [[66, 38], [109, 38], [152, 38], [195, 38], [238, 34]], uw = [[60, 46], [112, 46], [164, 46], [216, 46]], d = '', e = '', st = '', sd = '', tl = '';
+  p.f(uk_r(20, -34, 302, 20), k).f(uk_r(276, -122, 48, 102), g[0]).f('M276 -122H298Q292 -80 276 -56Z', r[1]).s('M280 -58H288V-70H296V-84H304V-98H312V-110', wt, 3);
+  // the half cab on the far side, the bonnet, the radiator and a lamp
+  p.f(uk_r(6, -122, 56, 62), r[1]).f(uk_r(11, -116, 25, 32), g[1]).f(uk_r(40, -116, 18, 32), k).f('M2 -86Q3 -90 10 -91L62 -94V-28H4Q1 -30 1 -40Z', r[0]).f('M4 -54L62 -58V-28H4Z', r[1]).f(uk_r(0, -88, 8, 56), w1).f(uk_r(0, -88, 4, 56), wt).s('M18 -80L52 -82M18 -74L52 -76M18 -68L52 -70', r[1], 2.2).f(uk_r(-5, -56, 9, 12), w1).f(uk_c(-4, -50, 4.6), C.lamp[0]).f(uk_r(-4, -30, 12, 9), k);
+  // the lower deck, the band between, the upper deck with its round dome
+  p.f(uk_r(58, -120, 220, 96), r[0]).f(uk_r(58, -46, 220, 22), r[1]).f(uk_r(58, -48, 220, 3), wt).f(uk_r(318, -120, 10, 98), r[0]).f(uk_r(270, -26, 58, 8), k).f('M2 -118Q-1 -150 6 -182Q10 -202 34 -205Q160 -209 300 -205Q324 -203 328 -182Q332 -150 329 -118Z', r[0]).f('M10 -190Q16 -202 38 -204Q160 -208 298 -204Q318 -202 324 -190Q160 -196 10 -190Z', r[3]).f(uk_r(1, -128, 328, 12), r[1]).f(uk_r(0.6, -143, 329, 17), wt).f(uk_r(296, -143, 33.4, 17), w1).f(uk_r(0.6, -128.4, 329, 2.4), C.sh, 0.2).f('M10 -184Q15 -203 38 -204.6Q160 -208.6 298 -204.6L300 -202.6Q160 -206 40 -202Q18 -200 14 -184Z', C.lit ? r[3] : '#FFFFFF', C.lit ? 0.5 : 0.55).f('M300 -205Q324 -203 328 -182Q332 -150 329 -118L328 -22H318V-118H312Q318 -160 300 -205Z', r[1], 0.75).s('M62 -118V-26M236 -118V-48M278 -118V-26', r[1], 1.2);
+  // a poster for tea, and the route number at the back
+  p.f(uk_r(96, -145.4, 122, 22, 2), C.nv[0]).f('M146 -141H166Q166 -128 156 -128Q146 -128 146 -141ZM141 -127.8H171L168 -126H144Z', wt).s('M166 -138.6Q172 -138.6 170 -134.6Q168 -131.6 163 -131.6', wt, 2).f(uk_r(106, -138, 28, 3) + uk_r(110, -132, 20, 3) + uk_r(180, -138, 28, 3) + uk_r(180, -132, 20, 3), C.nv[2]).f(uk_r(300, -141, 18, 13), k).s('M305 -136L307 -138V-131M311 -136.4Q312 -138.4 314 -137.6Q315.6 -136 311 -131H315.6', C.lamp[0], 1.4);
+  // windows with a lighter top light, seat backs showing in them
+  lw.forEach(function (a) { sd += uk_r(a[0], -107, a[1], 3.4) + uk_r(a[0], -104, 2.6, 38); tl += uk_r(a[0], -97, a[1], 1.6); d += uk_r(a[0], -107, a[1], 41, 2.4); e += uk_r(a[0], -107, a[1], 10, 2.4); st += uk_r(a[0] + 5, -78, 12, 12, 2.4) + uk_r(a[0] + 21, -78, 12, 12, 2.4); }); uw.forEach(function (a) { sd += uk_r(a[0], -186, a[1], 3.4) + uk_r(a[0], -183, 2.6, 33); tl += uk_r(a[0], -176, a[1], 1.6); d += uk_r(a[0], -186, a[1], 36, 2.4); e += uk_r(a[0], -186, a[1], 10, 2.4); st += uk_r(a[0] + 5, -163, 14, 13, 2.4) + uk_r(a[0] + 26, -163, 14, 13, 2.4); });
+  p.f(d + 'M7 -150L10 -182Q11 -186 14 -186H54V-150ZM268 -186H306Q317 -185 319 -174L321 -150H268Z', g[0]).f(e + 'M8.8 -176L10 -182Q11 -186 14 -186H54V-176ZM268 -186H306Q315 -185 318 -176H268Z', g[1]).f(st + uk_r(24, -163, 14, 13, 2.4) + uk_r(276, -163, 14, 13, 2.4) + uk_r(298, -163, 14, 13, 2.4), C.lit ? C.lit2 : C.nv[2]).f(sd, C.sh, C.lit ? 0.12 : 0.26).f(tl + uk_r(9, -176, 45, 1.6) + uk_r(268, -176, 50, 1.6), r[1]);
+  // panes catching the sky, the platform's pole and step, a filler cap, the bonnet's badge, side lamps, the fleet's gold line
+  if (!C.lit) p.f([70, 156, 242].map(function (x) { return uk_pg([[x + 14, -97], [x + 22, -97], [x + 10, -68], [x + 2, -68]]); }).join('') + [66, 170, 276].map(function (x) { return uk_pg([[x + 24, -176], [x + 34, -176], [x + 24, -152], [x + 14, -152]]); }).join(''), '#FFFFFF', 0.4);
+  p.s('M320 -112V-22', C.gold, 2.8).f(uk_r(276, -24, 50, 3), w1).f(uk_r(222, -42, 13, 9, 1.4), r[2]).f(uk_c(66, -92, 2.6) + uk_c(8, -132, 2.4), C.lamp[1]).f(uk_r(64, -53, 208, 1.4), C.gold).f(uk_r(118, -42, 60, 8, 1.4), r[2]).f(uk_r(120, -40, 56, 4, 1), r[1]);
+  [78, 254].forEach(function (c) { p.f('M' + (c - 31) + ' -18Q' + (c - 30) + ' -52 ' + c + ' -52Q' + (c + 30) + ' -52 ' + (c + 31) + ' -18Z', r[2]).f(uk_c(c, -22, 22), k).f(uk_c(c, -22, 13.6), C.hub).f('M' + PT(c, -35.6) + 'a13.6 13.6 0 0 1 0 27.2Z', C.sh, 0.18).f(uk_c(c, -22, 5.8), r[0]).s(uk_many(8, function (i) { var a = i * Math.PI / 4 + 0.2; return uk_dot(c + Math.cos(a) * 9.6, -22 + Math.sin(a) * 9.6); }), k, 2.6); }); p.s('M47 -20Q48 -53 78 -53Q108 -53 109 -20', r[3], 2.6).s('M223 -20Q224 -53 254 -53Q284 -53 285 -20', r[3], 2.2, 0.7); }
+// the telephone box: its front 0..176 and, going back on the left, one side; eight rows of three panes on each
+function uk_box(p, C) { var r = C.red, i, d = '', e = '', hz = -330, top = -384, ro = 38.2, sx = function (u) { return -44 * u; }, sy = function (u, y) { return hz + (y - hz) * (1 - 0.075 * u); }, S = function (a, b, y0, y1) { return uk_pg([[sx(a), sy(a, y0)], [sx(b), sy(b, y0)], [sx(b), sy(b, y1)], [sx(a), sy(a, y1)]]); };
+  p.f(uk_pg([[sx(1) - 5, sy(1, -8)], [-4, -8], [181, -8], [181, 3], [-5, 3], [sx(1) - 5, sy(1, 0)]]), C.stone[1]).f(S(0, 1, -6, -438), r[3]).f(S(0.12, 0.9, -76, -386), r[0]).f(uk_r(0, -438, 176, 432), r[0]).f(uk_r(161, -438, 15, 432), r[1]);
+  for (i = 0; i < 8; i++) { [[0.18, 0.3], [0.35, 0.7], [0.75, 0.86]].forEach(function (c) { e += S(c[0], c[1], top + i * ro + 3, top + (i + 1) * ro - 3); }); [[27, 18], [50, 76], [131, 18]].forEach(function (c) { d += uk_r(c[0], top + i * ro + 2.6, c[1], ro - 5.2); }); }
+  p.f(uk_r(21, -390, 134, 384), r[1]).f(uk_r(24, -387, 128, 380), r[0]).f(e, C.lit ? C.lit2 : C.gl[1]).f(d, C.lit ? C.lamp[0] : '#E6F3FB').f(uk_r(58, -286, 60, 128, 4), C.lit ? C.lit2 : C.gl[1]).f(uk_r(72, -272, 38, 66, 4), C.nv[0]).f(uk_c(91, -238, 11), C.wh[1]).f(uk_c(91, -238, 4.6), C.nv[0]).f(uk_r(62, -274, 7, 54, 3.4) + uk_r(60, -276, 12, 13, 3) + uk_r(60, -231, 12, 13, 3), C.key).f(uk_r(52, -150, 72, 6), C.nv[0]).f(uk_r(58, -158, 34, 8) + uk_r(60, -163, 30, 5), C.red[1]).f(uk_r(86, -200, 22, 26, 1.4), C.pan).f(uk_r(89, -196, 16, 1.6) + uk_r(89, -191, 13, 1.6) + uk_r(89, -186, 15, 1.6), C.steel);
+  if (!C.lit) p.f(uk_pg([[60, -384], [96, -384], [50, -262], [50, -356]]) + uk_pg([[126, -200], [126, -150], [104, -80], [84, -80]]), '#FFFFFF', 0.5);
+  p.f(uk_many(8, function (i) { return uk_r(24, top + i * ro + 2.6, 125, 4.4); }), C.sh, C.lit ? 0.14 : 0.24);
+  d = ''; for (i = 0; i <= 8; i++) d += uk_r(24, top - 2.6 + i * ro, 128, 5.2); p.f(d + uk_r(45, top, 5, 8 * ro) + uk_r(126, top, 5, 8 * ro), r[0]).f(uk_r(34, -62, 108, 40), r[1]).f(uk_r(37, -58, 102, 34), r[0]).f(uk_r(150, -236, 3.6, 34), C.gold).f(uk_r(20.6, -344, 3.4, 15) + uk_r(20.6, -220, 3.4, 15) + uk_r(20.6, -110, 3.4, 15), r[2]).f(uk_r(0, -438, 2.6, 432), r[3]).f(uk_r(34, -26, 108, 4), r[2]).f(uk_r(0, -391, 176, 7), C.sh, 0.2);
+  p.f(S(0.1, 0.92, -402, -426), C.pan).f(uk_r(0, -396, 176, 4), r[2]).f(uk_r(20, -429, 136, 28), r[1]).f(uk_r(23, -426, 130, 22), C.pan).s(uk_word('TELEPHONE', 88, -420.6, 11.4, 2.3), C.lit ? C.key : C.key, 2.4);
+  p.f('M' + PT(sx(1) + 6, sy(1, -442)) + 'C-24 -474 26 -483 84 -484C138 -483 158 -466 166 -446Z', r[1]).f('M' + PT(sx(1) + 6, sy(1, -442)) + 'C-24 -474 26 -483 84 -484C40 -478 16 -464 10 -446Z', r[3]).f('M' + PT(sx(1) - 4, sy(1, -430)) + 'L' + PT(sx(1) - 4, sy(1, -440)) + 'Q-26 -459 -4 -442V-430Z', r[3]).f('M-4 -430V-441Q88 -470 180 -441V-430Z', r[0]).f('M134 -455Q160 -449 180 -441V-430H134Z', r[1]).s('M10 -436Q88 -459 166 -436', r[2], 2.2); }
+// a cast iron lamp with a lantern on top; b: flower baskets on its cross-bar
+function uk_lamp(p, C, b) { var k = [C.key2, C.key]; p.f('M-14 0L-12 -12H-8L-7 -60L-4.4 -70V-404H4.4V-70L7 -60L8 -12H12L14 0Z', k[1]).f('M-14 0L-12 -12H-8L-7 -60L-4.4 -70V-404H-1.4V-68L-3 -58L-2 0Z', k[0]).f(uk_r(-9, -78, 18, 8) + uk_r(-7, -258, 14, 7) + uk_r(-9, -409, 18, 9), k[1]).f(uk_r(-36, -390, 72, 3.6) + uk_c(-37, -388, 4) + uk_c(37, -388, 4), k[1]);
+  p.f('M-12 -408L-23 -452H23L12 -408Z', C.lamp[0]).f('M2 -408L4 -452H23L12 -408Z', C.lamp[1]).s('M-12 -408L-23 -452M12 -408L23 -452M0 -408V-452', k[1], 2.6).f('M-28 -451H28L15 -470Q8 -473 6 -480H-6Q-8 -473 -15 -470Z', k[1]).f('M-28 -451H-6L-5 -480H-6Q-8 -473 -15 -470Z', k[0]).f(uk_c(0, -485, 4.6), k[1]);
+  if (b) [-33, 33].forEach(function (x) { p.g('translate(' + x + ' -386)', function () { p.s('M0 0L-19 36M0 0L19 36M0 0V34', k[1], 1.4).f('M-22 38H22C21 56 10 63 0 63C-10 63 -21 56 -22 38Z', k[0]).f(uk_c(-19, 36, 9) + uk_c(-7, 32, 10) + uk_c(6, 31, 10) + uk_c(18, 36, 9) + uk_c(-22, 47, 7) + uk_c(-23, 57, 5) + uk_c(22, 46, 7) + uk_c(20, 55, 5) + uk_c(-6, 45, 8) + uk_c(8, 44, 7), C.tree[1]).f(uk_c(-20, 33, 6) + uk_c(-8, 28, 6) + uk_c(-23, 46, 4), C.tree[0]).f(uk_c(-16, 30, 3.6) + uk_c(-2, 26, 3.8) + uk_c(12, 28, 3.6) + uk_c(21, 38, 3.2) + uk_c(-22, 42, 3) + uk_c(3, 38, 3.4), C.flw[0]).f(uk_c(-9, 37, 3) + uk_c(6, 25, 2.6) + uk_c(15, 40, 3) + uk_c(-24, 34, 2.6), C.flw[2]); }); }); }
+// a broad tree, 190 high
+function uk_tree(p, C) { p.f('M-7 0L-5 -80L-22 -108L-18 -111L-2 -92L0 -120H5L4 -88L20 -106L23 -103L6 -74L8 0Z', C.trunk);
+  p.f(uk_c(-46, -112, 30) + uk_c(-34, -144, 32) + uk_c(-2, -166, 34) + uk_c(34, -148, 33) + uk_c(50, -116, 30) + uk_c(16, -106, 26) + uk_c(-16, -108, 26) + uk_r(-34, -150, 70, 44), C.tree[0]).f(uk_c(-24, -92, 14) + uk_c(-52, -96, 15) + uk_c(12, -90, 17) + uk_c(40, -96, 18) + uk_c(62, -106, 17) + uk_c(58, -128, 15), C.tree[1]).f(uk_c(-40, -154, 14) + uk_c(-12, -178, 15), C.tree[2]).f([[-70, -118], [-58, -150], [-30, -128], [-6, -146], [22, -132], [40, -160], [-22, -108], [54, -114]].map(function (a) { return 'M' + PT(a[0], a[1]) + 'q2 -6 7 -4q3 -6 8 -2q6 -2 6 4q-10 5 -21 2Z'; }).join(''), C.tree[1]).f([[-54, -132], [-26, -160], [2, -186], [30, -172], [-6, -124], [12, -158]].map(function (a) { return 'M' + PT(a[0], a[1]) + 'q2 -6 7 -4q3 -6 8 -2q6 -2 6 4q-10 5 -21 2Z'; }).join(''), C.tree[2]); }
+// a bench seen from behind, 84 wide
+function uk_bench(p, C) { p.f(uk_r(5, -22, 4, 22) + uk_r(75, -22, 4, 22) + uk_r(40, -22, 4, 22) + uk_r(0, -30, 4, 14) + uk_r(80, -30, 4, 14), C.key).f(uk_r(2, -46, 80, 6, 2) + uk_r(2, -37, 80, 6, 2) + uk_r(2, -28, 80, 6, 2), C.gr[0]).f(uk_r(2, -20, 80, 4), C.gr[1]).f(uk_r(5, -46, 4, 26) + uk_r(75, -46, 4, 26), C.key); }
+// a narrowboat, 170 long, afloat at 0, its bow to the left; c its cabin colours
+function uk_boat(p, C, c) { p.f('M-86 -13C-84 -4 -78 4 -70 5H80C84 0 85 -6 85 -13Z', C.key2).f('M-90 -16H86V-11H-85C-88 -12 -90 -14 -90 -16Z', c[1]).f('M-54 -15L-50 -35H60V-15Z', c[0]).f(uk_r(-53, -39, 116, 4.6), C.wh[0]).f(uk_r(-46, -21, 104, 1.6), C.gold).f(uk_many(5, function (i) { return uk_c(-34 + i * 20, -28, 4.4); }), C.lit || C.gl[1]).f(uk_r(20 + 33, -33, 6, 18), c[1]).f(uk_r(-20, -51, 6, 12) + uk_r(-21, -53, 8, 3), C.key).s('M74 -15V-27H84', C.key, 2).f(uk_r(2, -43.4, 16, 4), C.trunk).f(uk_c(5, -45, 3.4) + uk_c(10, -46, 3.4) + uk_c(15, -45, 3.4), C.tree[1]).f(uk_c(6, -47, 1.5) + uk_c(14, -47.4, 1.5), C.flw[0]); }
+// the bridge: two towers 170 apart, the road between them, a footbridge high up and a chain down to each bank; 0,0 is the water in the middle
+function uk_bridge(p, C) { var s = C.stone, t = function (x) { p.f(uk_r(x - 23, -24, 46, 28), s[1]).f(uk_r(x + 8, -24, 15, 28), s[2]).f(uk_r(x - 15, -126, 30, 102), s[0]).f(uk_r(x + 5, -126, 10, 102), s[1]).f(uk_r(x - 17, -130, 5, 106) + uk_r(x + 12, -130, 5, 106), s[1]).f(uk_r(x - 17, -128, 34, 4) + uk_r(x - 16, -92, 32, 3) + uk_r(x - 16, -60, 32, 3), s[2])
+      .f(uk_pg([[x - 12, -128], [x, -166], [x + 12, -128]]) + uk_r(x - 0.8, -174, 1.6, 10) + uk_pg([[x - 18, -130], [x - 14.5, -148], [x - 11, -130]]) + uk_pg([[x + 11, -130], [x + 14.5, -148], [x + 18, -130]]), C.cap).f([-104, -72].map(function (y) { return uk_r(x - 7, y - 12, 5, 13) + uk_r(x + 1, y - 12, 5, 13); }).join('') + 'M' + PT(x - 7, -38) + 'v-10a7 7 0 0 1 14 0v10Z', C.lit || C.cap); };
+  p.s('M-99 -116Q-138 -52 -214 -42M99 -116Q138 -52 214 -42', C.steel, 3.2).s('M-114 -94V-36M-129 -76V-36M-144 -62V-36M-160 -53V-36M-178 -47V-36M114 -94V-36M129 -76V-36M144 -62V-36M160 -53V-36M178 -47V-36', C.steel, 1.3).f(uk_r(-240, -38, 480, 7) + uk_r(-85, -112, 170, 3.4) + uk_r(-85, -100, 170, 3.4), C.steel).s('M-68 -110L-58 -98L-48 -110L-38 -98L-28 -110L-18 -98L-8 -110L2 -98L12 -110L22 -98L32 -110L42 -98L52 -110L62 -98', C.steel, 1.2).f(uk_r(-240, -31, 480, 3), s[2]);
+  [-214, 214].forEach(function (x) { p.f(uk_r(x - 11, -60, 22, 64), s[0]).f(uk_r(x + 3, -60, 8, 64), s[1]).f(uk_pg([[x - 13, -60], [x, -76], [x + 13, -60]]), C.cap); }); t(-85); t(85);
+  [-85, 85].forEach(function (x) { p.f(uk_many(9, function (i) { return uk_r(x - 9 + i * 5 % 11, -118 + i * 10, 5, 2); }) + uk_many(4, function (i) { return uk_r(x - 20 + i * 11, -18 + i % 2 * 8, 8, 1.4); }), s[2], 0.7).f(uk_r(x - 15, -126, 2, 102), C.wh[0], C.lit ? 0.3 : 0.9); }); }
+// the church: a square tower with a tall spire, standing at 0, 270 high to the top of the tower
+function uk_church(p, C) { var f = C.far; if (C.lit) f = [f[0], f[1], f[3], f[3]]; p.f(uk_r(-24, -330, 48, 330), f[3]).f(uk_r(8, -330, 16, 330), f[0]).f(uk_r(-27, -334, 54, 6) + uk_r(-26, -274, 52, 4), f[1]).f(uk_pg([[-22, -334], [0, -452], [22, -334]]), f[2]).f(uk_pg([[4, -334], [0, -452], [22, -334]]), C.lit ? f[0] : f[1]).f(uk_pg([[-27, -334], [-24, -352], [-20, -334]]) + uk_pg([[20, -334], [24, -352], [27, -334]]), f[2]).f('M-13 -284V-306a5 6 0 0 1 10 0V-284ZM3 -284V-306a5 6 0 0 1 10 0V-284Z', C.lit ? C.gl[0] : f[2]).s('M0 -452V-466M-4 -461H4', f[2], 2); }
+// the pale row behind: [x, width, height, roof 0 flat 1 gable 2 hipped] in a list
+function uk_row(p, C, L, x0) { var f = C.far; L.forEach(function (b, i) { var x = b[0], w = b[1], h = b[2], a = i % 2; if (x + w < x0) return; p.f(uk_r(x, -h, w, h + 4), f[a ? 0 : 3]).f(b[3] === 1 ? uk_pg([[x - 2, -h], [x + w / 2, -h - w * 0.36], [x + w + 2, -h]]) : b[3] === 2 ? uk_pg([[x - 2, -h], [x + 8, -h - 20], [x + w - 8, -h - 20], [x + w + 2, -h]]) : uk_r(x - 2, -h - 5, w + 4, 5), f[a ? 2 : 1]).f(uk_r(x + w * 0.7, -h - (b[3] ? 30 : 20), 9, 26), f[1]); [15.5, 37.5].forEach(function (y) { p.bars(x + 7, x + 7 + Math.floor(w / 18) * 18, y - h, 11, 7, 11, f[a ? 1 : 0]); }); }); }
+// clouds, no two the same; flat bottoms on y 0
+var uk_CL = [
+  ['M-10 0C4 -6 14 -6 22 -8C24 -20 42 -26 52 -17C62 -24 80 -20 82 -10C96 -12 108 -6 122 -1C106 3 96 1 82 3C62 6 48 2 32 3C16 4 2 2 -10 0Z', 'M-10 0C10 -2 24 -2 34 -6C46 -1 60 -4 70 -8C84 -3 104 -5 122 -1C106 3 96 1 82 3C62 6 48 2 32 3C16 4 2 2 -10 0Z', 'M52 -17C62 -24 80 -20 82 -10C74 -15 64 -14 58 -8C58 -12 56 -15 52 -17Z'],
+  ['M-16 0C-4 -7 10 -5 18 -9C22 -18 40 -20 48 -12C60 -26 88 -26 96 -11C110 -14 126 -7 140 -2C122 2 108 0 92 3C74 6 58 1 40 3C20 5 0 3 -16 0Z', 'M-16 0C6 -2 22 -1 36 -6C50 0 70 -3 84 -8C100 -3 122 -5 140 -2C122 2 108 0 92 3C74 6 58 1 40 3C20 5 0 3 -16 0Z', 'M18 -9C22 -18 40 -20 48 -12C40 -14 32 -12 28 -6C26 -8 22 -9 18 -9Z'],
+  ['M-8 0C0 -6 6 -7 10 -8C12 -20 30 -24 40 -14C54 -20 66 -12 66 -6C74 -6 82 -3 88 0C76 3 66 2 54 4C38 6 14 4 -8 0Z', 'M-8 0C8 -2 18 -2 26 -6C38 -1 54 -3 66 -6C74 -6 82 -3 88 0C76 3 66 2 54 4C38 6 14 4 -8 0Z', 'M40 -14C54 -20 66 -12 66 -6C58 -11 50 -11 45 -6C45 -9 43 -12 40 -14Z'],
+  ['M-14 0C-8 -8 4 -9 12 -12C10 -26 26 -34 40 -29C46 -50 78 -58 94 -42C108 -52 130 -42 130 -26C146 -27 156 -18 156 -11C166 -10 174 -5 180 0C164 3 152 1 140 4C122 8 110 3 94 5C74 9 58 4 42 5C22 7 4 4 -14 0Z', 'M-14 0C6 -3 22 -4 34 -10C46 -3 58 -8 68 -14C80 -4 100 -8 112 -16C122 -6 144 -8 156 -11C166 -10 174 -5 180 0C164 3 152 1 140 4C122 8 110 3 94 5C74 9 58 4 42 5C22 7 4 4 -14 0Z', 'M94 -42C108 -52 130 -42 130 -26C122 -34 108 -36 100 -24C101 -32 98 -38 94 -42ZM40 -29C48 -26 53 -20 54 -12C46 -20 36 -22 26 -19C28 -26 33 -29 40 -29Z']];
+// the rain cloud, 300 wide, its base at about 80, with the rain hanging under it as far as y h
+function uk_storm(p, C, h, id) { var w = C.wet, g = p.lg(id, C.rain, C.rain, 0.12);
+  p.f('M44 70H262L' + PT(236, h * 0.8) + 'L' + PT(214, h * 0.72) + 'L' + PT(196, h) + 'L' + PT(150, h * 0.9) + 'L' + PT(126, h * 1.04) + 'L' + PT(84, h * 0.82) + 'L' + PT(56, h * 0.96) + 'L' + PT(10, h * 0.86) + 'Z', g, C.lit ? 0.26 : 0.5).f('M110 74H214L' + PT(178, h * 0.86) + 'L' + PT(150, h * 0.8) + 'L' + PT(128, h * 0.98) + 'L' + PT(74, h * 0.84) + 'Z', g, C.lit ? 0.2 : 0.45);
+  p.s(uk_many(17, function (i) { var x = 52 + i * 12.4, y = 92 + (i * 41 % 7) * (h - 150) / 9, l = 16 + (i * 29 % 5) * 7; return seg(x - (y - 80) * 0.27, y, x - (y - 80 + l) * 0.27, y + l); }), C.rain, 1.5, C.lit ? 0.45 : 0.6);
+  p.f('M-22 70C-10 62 2 60 10 56C8 40 26 30 44 34C50 10 84 -2 108 12C122 -16 172 -20 192 6C210 -6 240 4 244 26C264 22 284 32 286 48C300 50 312 58 316 66C296 70 280 74 264 72L240 80L214 74L184 84L152 76L118 85L88 76L60 82L34 74Z', w[0]);
+  p.f('M-22 70C0 66 18 66 32 58C44 64 60 60 70 52C84 64 108 62 118 50C134 64 166 62 178 48C194 60 220 58 232 46C246 58 268 58 286 48C300 50 312 58 316 66C296 70 280 74 264 72L240 80L214 74L184 84L152 76L118 85L88 76L60 82L34 74Z', w[1]).f('M34 74L60 82L88 76L118 85L152 76L184 84L214 74L240 80L264 72C230 66 196 72 160 68C120 72 80 66 34 74Z', w[3]);
+  p.f('M10 56C8 40 26 30 44 34C50 10 84 -2 108 12C92 8 66 16 60 40C44 36 26 42 22 53ZM108 12C122 -16 172 -20 192 6C172 -8 140 -4 126 18C120 13 114 11 108 12ZM192 6C210 -6 240 4 244 26C234 12 216 6 200 16Z', w[2]); }
+function uk_cloud(p, C, k) { var a = uk_CL[k]; p.f(a[0], C.cl[0]).f(a[1], C.cl[1]).f(a[2], C.cl[2]); }
+// a round table with two chairs, for the tea rooms
+function uk_table(p, C) { p.f(uk_r(-1, -20, 2, 20) + uk_r(-7, -1.6, 14, 1.6) + uk_r(-25, -30, 1.8, 30) + uk_r(-14, -15, 1.6, 15) + uk_r(23.2, -30, 1.8, 30) + uk_r(12.4, -15, 1.6, 15), C.key).f(uk_r(-26, -17, 14, 2.4) + uk_r(12, -17, 14, 2.4) + uk_r(-26, -30, 3, 9) + uk_r(23, -30, 3, 9), C.nv[2]).f(uk_r(-13, -22, 26, 2.6), C.wh[0]).f(uk_r(-7, -26, 6, 4) + uk_r(2, -26, 6, 4), C.wh[1]); }
+// a clipped bay tree in a pot
+function uk_bayTree(p, C) { p.f(uk_r(-1.4, -30, 2.8, 20), C.trunk).f(uk_c(0, -36, 11), C.tr2[0]).f('M8 -44A11 11 0 0 1 -6 -27.6A13 13 0 0 0 8 -44Z', C.tr2[1]).f(uk_pg([[-9, -13], [9, -13], [7, 0], [-7, 0]]), C.nv[0]).f(uk_r(-10, -15, 20, 3.6), C.nv[2]); }
 
-// ---------- one tower of the bridge, standing at 0,0 in the water ----------
-function uk_tower(p, C, dk, flip) { var a = C.st, k = C.slate, i; p.g('scale(' + flip + ' 1)', function () { if (flip < 0) a = a.slice(); 
-    p.f('M-28 6L-25 -30H25L28 6Z', a[1]).f(flip > 0 ? 'M8 6V-30H25L28 6Z' : 'M-8 6V-30H-25L-28 6Z', a[2]).f('M-28 -34H28V-28H-28Z', a[0]);
-    p.f('M-18 -34V-140H18V-34Z', a[1]).f(flip > 0 ? 'M8 -34V-140H18V-34Z' : 'M-8 -34V-140H-18V-34Z', a[2]).f(flip > 0 ? 'M-18 -34V-140H-10V-34Z' : 'M18 -34V-140H10V-34Z', a[0]).f('M-20 -72H20V-68.6H-20ZM-20 -106H20V-103H-20Z', a[0]);
-    p.f('M-5 -38V-58Q-5 -65 0 -67Q5 -65 5 -58V-38ZM-7.6 -78V-92Q-7 -97 -4.4 -99Q-1.6 -97 -1.2 -92V-78ZM1.2 -78V-92Q1.6 -97 4.4 -99Q7 -97 7.6 -92V-78ZM-6 -112V-124Q-5 -130 0 -132Q5 -130 6 -124V-112Z', dk ? C.litw : C.ink2);
-    p.f('M-23 -146H23L20 -138H-20Z', a[0]).f('M-15 -146L-5 -190H5L15 -146Z', k[1]).f(flip > 0 ? 'M1 -146L1.6 -190H5L15 -146Z' : 'M-1 -146L-1.6 -190H-5L-15 -146Z', k[2]).f('M-6 -146V-158L0 -168L6 -158V-146Z', a[1]).f('M-2.4 -148V-156H2.4V-148Z', dk ? C.litw : C.ink2);
-    p.f('M-23 -146V-164L-19.4 -180L-15.8 -164V-146ZM15.8 -146V-162L19.4 -178L23 -162V-146Z', a[1]).f('M-24 -163L-19.4 -183L-14.8 -163ZM14.8 -161L19.4 -181L24 -161Z', k[1]).s('M0 -190V-202M-5 -190H5', C.key, 1.8); }); }
-
-// ---------- where everything sits, in the picture's own units: 800 high on a computer, 844 on a phone; D is how wide that makes it ----------
-function uk_geo(W, H) { var ph = H > W, G;
-  if (ph) { var S = H / 844, D = W / S, T = Math.min(D * 0.385, 330); G = {ph: ph, S: S, oy: 0, D: D, T: T, hz: 372, base: 514, kt: 0.86, busY: 634, nk: 654, by: 746, br: [Math.max(T + (D - T) * 0.5, T + 104), 0.94], box: [D - 118, 0.76], lamp: null, bus: [D * 0.02 + Math.max(0, T - 160), 0.74], dog: [D * 0.27, 796, 0.92], pig: [[D * 0.56, 812, 0.9, 1], [D * 0.66, 822, 0.9, -1]], bot: 844, sl: 0.07, list: ['tea', 'tall', 'stucco', 'pub', 'tall2', 'stucco2']}; }
-  else { S = Math.min(H / 800, W / 1100); D = W / S; T = Math.min(D * 0.42, 780); G = {ph: ph, S: S, oy: H - 800 * S, D: D, T: T, hz: 398, base: 572, kt: 1, busY: 636, nk: 660, by: 714, br: [T + (D - 195 - T) * 0.55, 1.06], box: [D - 150, 1], lamp: [D - 268, 684], bus: [T - 64, 1], dog: [T + (D - T) * 0.3, 768, 1.12], pig: [[T * 0.42, 742, 1.15, 1], [T * 0.52, 756, 1.15, -1], [T * 0.36, 764, 1.15, 1]], bot: 800, sl: 0.085, list: ['pub', 'tea', 'tall', 'stucco', 'tall2', 'stucco2', 'tea', 'tall']}; }
-  G.boat = ph ? [T + 60, G.hz + 58, 0.8] : [T + (D - T) * 0.45, G.hz + 86, 1.05]; G.top = -G.oy / G.S; return G; }
-// how far the street has dropped at x (0 at the pub's corner, less up the hill)
-function uk_sl(G, x) { return x < G.T ? (x - G.T) * G.sl : Math.min(7, (x - G.T) * 0.014); }
-function uk_busAt(G, x) { var s = G.bus[1], a = uk_BUS.w[0], b = uk_BUS.w[1], y0 = uk_sl(G, x + a * s) * 0.72, y1 = uk_sl(G, x + b * s) * 0.72, k = (y1 - y0) / ((b - a) * s); return {y: G.busY + y0 - k * a * s, a: Math.atan(k)}; }
-// strips across the picture between y0 and y1, for a reflection to be cut into: every other one goes to the second list, some are missing
-function uk_bands(x0, x1, y0, y1, seed, h0, gap) { var H = uk_hand(seed), y = y0, o = ['', ''], i = 0; while (y < y1) { var h = (h0 || 5) * (0.7 + (y - y0) * 0.012 + H.r() * 0.6); if (H.r() > (gap || 0.12)) o[i % 2] += uk_pg([[x0, y + H.j(1.4)], [x1, y + H.j(1.4)], [x1, y + h - 0.8 + H.j(1)], [x0, y + h - 0.8 + H.j(1)]]); y += h; i++; } return o; }
+// a corgi out for a walk, facing right, feet on 0, about 100 high at the ears; s: how its legs are set (0 to 1 through a step)
+function uk_corgi(p, C) { var f = C.fox, w = C.fur, k = C.cat, leg = function (x, a, c, sh) { p.g('translate(' + x + ' -25) rotate(' + a + ')', function () { p.f('M-7 -6H7L6 14L5 21Q9 21 10 25H-5Q-7 25 -6 20Z', c).f('M-6 11H6.2L5 21Q9 21 10 25H-5Q-7 25 -6 20Z', sh); }); };
+  leg(-30, 20, f[1], C.wh[1]); leg(26, -20, f[1], C.wh[1]);
+  p.f('M-50 -50C-60 -60 -72 -56 -70 -47C-67 -41 -58 -41 -52 -42Z', f[1]).f('M-54 -40C-56 -58 -44 -64 -26 -62C-4 -65 16 -66 34 -62C46 -56 48 -40 42 -28C34 -20 12 -19 -8 -20C-26 -18 -46 -18 -50 -26C-54 -30 -54 -34 -54 -40Z', f[0]).f('M-50 -26C-34 -30 -10 -24 14 -26C30 -28 42 -36 46 -48C48 -38 44 -28 38 -23C28 -18 -28 -17 -44 -20C-48 -21 -50 -23 -50 -26Z', w).f('M-48 -52C-42 -62 -30 -63 -14 -62.6C6 -64.6 22 -65 32 -62.4C10 -60 -30 -61 -48 -52Z', f[2]).f('M24 -63C38 -62 50 -52 48 -38C46 -28 36 -22 30 -24C34 -38 32 -52 24 -63Z', w);
+  leg(-40, -16, f[0], w); leg(34, 14, f[0], w);
+  p.g('translate(0 1)', function () { p.f('M53 -88C52 -104 58 -113 62 -114C68 -108 70 -98 68 -86Z', f[1]).f('M30 -78C29 -94 42 -100 54 -98C64 -96 68 -90 70 -84L84 -79C89 -76 87 -69 82 -67C74 -63 64 -61 56 -61C44 -58 32 -64 30 -78Z', f[0]).f('M58 -97C66 -95 68 -90 70 -84L84 -79C89 -76 87 -69 82 -67C74 -63 64 -61 56 -61C48 -60 42 -61 38 -64C48 -66 56 -70 60 -77C62 -82 60 -90 58 -97Z', w).f('M82 -80C88 -81 90 -78 88 -74C84 -72 81 -75 82 -80Z', k).f(uk_c(66, -84, 2.5), k).f(uk_c(66.8, -85, 0.8), '#FFFFFF').s('M84 -73.4C82 -71 78 -70.6 73 -70.6', f[1], 1.5)
+    .f('M33 -86C27 -104 33 -118 40 -122C50 -114 56 -102 55 -90C48 -84 38 -82 33 -86Z', f[0]).f('M37 -89C33 -102 36 -110 40 -115C47 -108 51 -100 50 -92C46 -88 40 -87 37 -89Z', C.flw[2], 0.7); });
+  p.s('M31 -64C36 -57 46 -55 54 -60', C.red[0], 4).f(uk_c(45, -54, 2.8), C.gold); }
+// a pigeon facing right, feet on 0; peck: head down
+function uk_pigeon(p, C, peck) { var g = C.pig; p.s('M-1 -6L-2 0H2M5 -6V0H9', C.red[0], 1.4).f('M-24 -5L-13 -12Q-5 -20 6 -18Q14 -15 11 -8Q6 -3 -4 -5L-16 -3.4Z', g[0]).f('M-24 -5L-13 -12Q-4 -17 5 -12Q0 -5 -9 -5.4L-16 -3.4Z', g[1]).f('M-12 -9.4L-4 -12.4L-2.6 -10.4L-10 -7.6ZM-7 -7.8L1 -11L2 -9.2L-4 -6.4Z', g[2]);
+  p.g(peck ? 'translate(9 -13) rotate(78) translate(-7 15)' : 'translate(0 0)', function () { p.f('M4 -13Q4 -24 11 -25Q17 -24 16 -19Q14 -12 12 -8Q5 -8 4 -13Z', g[2]).f('M5 -15.4Q9 -12.6 14 -14.4L12.6 -9.6Q7 -8 4.6 -12Z', g[3]).f('M16 -21.4L20.6 -19L16 -18Z', C.hub).f(uk_c(12.6, -20.6, 1.1), C.gold); }); }
 
 SCENES.uk = function (W, H, dk, rnd) {
-  var C = uk_C[dk ? 'D' : 'L'], G = uk_geo(W, H), S = G.S, D = G.D, T = G.T, ph = G.ph, hz = G.hz, far = Lay(0), mid = Lay(0), near = Lay(0), still = !ANIM, uid = 'uk' + (dk ? 'd' : 'l') + Math.round(W) + 'x' + Math.round(H), i, k, x, y, d, e;
-  var R = function (a, b) { return a + (b - a) * rnd(); }, K = {wn: [], ch: [], clock: null, steam: null, cat: null}, X = function (t) { return T + (D - T) * t; }, all = 'translate(0 ' + n1(G.oy) + ') scale(' + S.toFixed(4) + ')', bk = Math.max(1, Math.min(1.5, D / 1280));
-  var sl = function (x) { return uk_sl(G, x); };
+  var C = uk_C[dk ? 'D' : 'L'], ph = H > W, S = ph ? H / 844 : Math.min(H / 800, W / 1040), D = W / S, V = H / S, oy = V - (ph ? 844 : 800), far = Lay(0), mid = Lay(0), near = Lay(0), id = 'uk' + (dk ? 'd' : 'l') + Math.round(W) + 'x' + Math.round(H), i, x, y, d, e, p;
+  var q = Math.max(0, Math.min(1, (D - 1040) / 240)), hz = ph ? 404 : 426, base = ph ? 548 : 642, k = ph ? 0.7 : 1, T = ph ? D * 0.61 : Math.min(D * (0.56 - 0.015 * q), 830), all = 'translate(0 ' + n1(oy * S) + ') scale(' + S.toFixed(4) + ')" fill="none" stroke-linecap="round" stroke-linejoin="round', at = function (x, y, s) { return 'translate(' + PT(x, y) + ')' + (s && s !== 1 ? ' scale(' + s + ')' : ''); };
+  var road = base + (ph ? 16 : 20), kerb = road + (ph ? 150 : 72), bot = ph ? 844 : 800, R = function (t) { return T + (D - T) * t; };
+  // the things in the street: the lamp, the box, the bus (its left end, its size, where its wheels stand)
+  var lx = ph ? D - 112 : D - 150 - 46 * q, ly = ph ? 772 : 774, bs = ph ? 0.82 : 1.06 + 0.15 * q, bx = ph ? 3 : Math.min(T - 62, lx - 32 - 330 * bs), by = kerb - (ph ? 11 : 9), xs = ph ? 0.45 : 0.57 + 0.06 * q, xx = ph ? D - 82 : lx + 40, xy = ph ? 783 : 790;
+  var HS = [[150, uk_pub, {x: ph ? 0 : -31}, [[0, -226], [75, -306], [150, -226]]], [162, uk_tea, 0, [[0, -224], [10, -272], [156, -272], [162, -224]]], [114, uk_tall, {w: C.lit ? C.wh : ['#E9F0F6', '#D2DDE8', '#B0C0D0'], d: C.red, m: 1}, [[0, -330], [12, -364], [102, -364], [114, -330]]], [120, uk_book, 0, [[0, -214], [14, -238], [60, -302], [106, -238], [120, -214]]], [126, uk_town, {w: C.br, d: C.nv}, [[0, -270], [10, -308], [116, -308], [126, -270]]], [116, uk_bay, {w: C.pk, d: C.gr}, [[0, -206], [6, -256], [110, -256], [116, -206]]], [114, uk_tall, {w: C.mn, d: C.nv, e: C.mn[2]}, [[0, -330], [12, -364], [102, -364], [114, -330]]]];
 
-  // ---- the sky: a big wet cloud going away to the right with its shower under it, a dry one coming
-  var p = uk_pen(uid + 'a'); p.g(all, function () {
-    var c1 = function () { p.f('M-26 86L30 71C52 67 56 51 82 50L97 54C103 30 141 21 169 31L175 20C197 -8 254 -24 301 -7C331 3 343 15 346 30L363 24C393 21 419 37 431 57L486 67C446 73 426 85 398 86L371 81C349 99 301 97 268 91L235 105C199 101 177 91 150 99L117 93C83 101 34 97 -26 86Z', C.cl[2])
-      .f('M36 93C68 74 108 82 137 71L153 77C175 56 229 63 251 66L262 57C301 46 349 54 377 47C401 44 422 48 431 57L486 67C446 73 426 85 398 86L371 81C349 99 301 97 268 91L235 105C199 101 177 91 150 99L117 93C92 99 62 98 36 93Z', C.cl[3]).f('M97 54C103 30 141 21 169 31L175 20C197 -8 254 -24 301 -7C267 -10 223 -2 203 27L186 38C161 29 133 33 114 57Z', C.cl[1]); };
-    var c2 = function () { p.f('M-18 60L27 50C41 47 43 37 58 33L71 37C75 17 105 3 133 12C151 17 158 26 159 35L175 29C197 28 206 38 211 46L274 53C238 59 223 63 204 62L181 57C160 71 127 67 108 63L83 71C59 66 24 67 -18 60Z', C.cl[0]).f('M38 65C64 52 97 59 116 49L131 55C156 41 189 46 211 46L274 53C238 59 223 63 204 62L181 57C160 71 127 67 108 63L83 71C66 67 52 67 38 65Z', C.cl[1]); };
-    var c3 = function () { p.f('M0 10L43 3C61 -7 93 -9 109 1L129 -1C151 1 161 8 205 12C163 18 131 13 104 20L79 15C51 21 25 16 0 10Z', C.cl[0]).f('M52 17C70 8 92 13 112 7L132 9C152 6 170 9 205 12C163 18 131 13 104 20L79 15Z', C.cl[1]); };
-    var cx = ph ? D * 0.36 : X(0.42), cy = ph ? 74 : 62, cs = (ph ? 0.7 : 1.16) * (ph ? 1 : bk);
-    // the shower: long slanting strokes from the cloud to the hills
-    d = ''; e = ''; for (i = 0; i < (ph ? 34 : 62); i++) { x = cx + (40 + R(0, 350)) * cs; y = cy + 96 * cs + R(0, 0.5) * (hz - cy - 96 * cs - 40); k = R(30, 100) * (ph ? 0.8 : 1); k = Math.min(k, hz - 50 - y); (i % 3 ? function (s) { d += s; } : function (s) { e += s; })(seg(x, y, x - k * 0.24, y + k)); }
-    p.s(d, C.cl[2], 1.8, 0.62).s(e, C.cl[1], 2.6, 0.7);
-    p.g('translate(' + PT(cx, cy) + ') scale(' + cs.toFixed(2) + ')', c1);
-    p.g('translate(' + PT(ph ? -58 : T * 0.05, ph ? 34 : 34) + ') scale(' + (ph ? 0.86 : 1.18) + ')', c2); if (!ph) p.g('translate(' + PT(X(0.08), 150) + ') scale(0.8)', c3);
-    // ---- the hills across the water: three tones each, drystone walls, a barn, sheep
-    var h1 = uk_sm([[-60, hz - 70], [X(-0.3), hz - 82], [X(0.06), hz - 88], [X(0.26), hz - 124], [X(0.44), hz - 92], [X(0.62), hz - 104], [X(0.84), hz - 146], [X(1.1), hz - 116]]);
-    p.f(h1 + 'V' + (hz + 4) + 'H-60Z', C.hill[0]).clip(h1 + 'V' + (hz + 4) + 'H-60Z', function () { p.f(uk_pg([[X(0.262), hz - 132], [X(0.285), hz - 106], [X(0.3), hz - 100], [X(0.33), hz - 74], [X(0.37), hz - 66], [X(0.4), hz - 40], [X(0.66), hz - 40], [X(0.5), hz - 132]]) + uk_pg([[X(0.845), hz - 152], [X(0.86), hz - 122], [X(0.885), hz - 112], [X(0.9), hz - 88], [X(0.95), hz - 66], [X(1.2), hz - 60], [X(1.2), hz - 152]]), C.hs[0]); });
-    p.f(uk_sm([[-60, hz - 40], [X(-0.1), hz - 50], [X(0.14), hz - 64], [X(0.36), hz - 50], [X(0.6), hz - 68], [X(0.8), hz - 84], [X(1.1), hz - 96]]) + 'V' + (hz + 4) + 'H-60Z', C.hill[1]);
-    p.f(uk_pg([[X(0.62), hz - 68], [X(0.79), hz - 82], [X(0.83), hz - 56], [X(0.68), hz - 44]]) + uk_pg([[X(0.04), hz - 58], [X(0.16), hz - 63], [X(0.2), hz - 42], [X(0.08), hz - 38]]), C.hill[2]).f(uk_pg([[X(0.83), hz - 56], [X(0.8), hz - 82], [X(1.02), hz - 92], [X(1.02), hz - 62]]), C.hs[1]).f(uk_pg([[X(0.28), hz - 54], [X(0.42), hz - 53], [X(0.45), hz - 34], [X(0.3), hz - 34]]), C.hs[1]);
-    p.f(uk_sm([[-60, hz - 22], [X(0), hz - 30], [X(0.2), hz - 24], [X(0.42), hz - 32], [X(0.66), hz - 24], [X(0.86), hz - 40], [X(1.1), hz - 50]]) + 'V' + (hz + 4) + 'H-60Z', C.hill[3]);
-    p.s(uk_ln([[X(0.62), hz - 69], [X(0.66), hz - 53], [X(0.69), hz - 43], [X(0.735), hz - 32]]) + uk_ln([[X(0.69), hz - 43], [X(0.76), hz - 50], [X(0.835), hz - 56], [X(0.92), hz - 60], [X(1.04), hz - 62]]) + uk_ln([[X(0.797), hz - 83], [X(0.81), hz - 70], [X(0.835), hz - 56], [X(0.85), hz - 40]]) + uk_ln([[X(0.03), hz - 58], [X(0.08), hz - 38], [X(0.2), hz - 42], [X(0.3), hz - 34]]) + uk_ln([[X(0.165), hz - 63], [X(0.2), hz - 42], [X(0.21), hz - 26]]) + uk_ln([[X(0.42), hz - 53], [X(0.45), hz - 34]]), C.wall, 1.7);
-    [[0.725, -60], [0.745, -66], [0.76, -58], [0.875, -70], [0.895, -76], [0.115, -50], [0.135, -54]].forEach(function (q, j) { x = X(q[0]); y = hz + q[1]; p.f('M' + PT(x - 4, y) + 'q-1 -5 3 -5q5 -1 5 3l-.6 2l-1 2h-1v-2h-3v2h-1Z', C.sheep).f(j % 2 ? 'M' + PT(x + 3, y - 4.6) + 'l3 1l-2 2Z' : 'M' + PT(x - 4, y - 4.4) + 'l-3 1l2 2Z', C.key); });
-    x = X(0.935); y = hz - 64; p.f(uk_pg([[x, y], [x, y - 9], [x + 22, y - 9], [x + 22, y]]), C.st[1]).f(uk_pg([[x - 2, y - 8], [x + 3, y - 16], [x + 20, y - 16], [x + 24, y - 8]]), C.slate[2]).f(uk_r(x + 9, y - 6, 4, 6), dk ? C.litw : C.key);
-    // hedges and planes along the far bank, one ragged line
-    d = 'M' + PT(-60, hz + 4) + 'V' + n1(hz - 10); x = -60; while (x < D + 60) { k = R(16, 54); y = R(8, 26); d += 'Q' + PT(x + k * R(0, 0.3), hz - y - R(4, 12)) + ' ' + PT(x + k * 0.55, hz - y) + 'L' + PT(x + k * R(0.7, 0.9), hz - y + R(2, 6)) + 'Q' + PT(x + k, hz - y - 2) + ' ' + PT(x + k, hz - R(5, 12)); x += k; } p.f(d + 'V' + n1(hz + 4) + 'Z', C.hs[3]);
+  // ---- sky, a shower a long way off, the hills, the far bank, the river and its bridge
+  p = uk_pen(); p.g(all, function () {
+    if (dk) { d = e = ''; for (i = 0; i < (ph ? 34 : 70); i++) { x = uk_dot(rnd() * D, -oy + rnd() * (hz - 90 + oy)); if (i % 3) d += x; else e += x; } p.s(d, '#FFFFFF', 1.7, 0.75).s(e, '#FFFFFF', 2.8, 0.75); }
+    p.f(uk_c(ph ? D * 0.17 : D * 0.115, ph ? 168 : 172, ph ? 26 : 38), C.sun);
+    p.g(at(ph ? D * 0.47 : Math.min(R(0.435), D - 332), ph ? 214 : 140, ph ? 0.62 : 0.96), function () { uk_storm(p, C, ph ? 230 : 236, id + 'w'); }, 'raincloud');
+    (ph ? [[D * 0.19, 196, 0.62, 1], [D * 0.52, 92, 0.76, 3], [D * 0.03, 82, 0.6, 0]] : [[D * 0.122, 206, 0.86, 1], [D * 0.3, 104, 1.1, 3], [D * 0.045, 78, 0.8, 0], [D * 0.565, 66, 0.78, 2], [D * 0.86, 62, 0.94, 1]]).forEach(function (q) { p.g(at(q[0], q[1], q[2]), function () { uk_cloud(p, C, q[3]); }, 'cloud'); });
+    var a = T - 80, hh = ph ? 0.6 : 0.94, HL = function (q, c) { p.f('M' + PT(a, hz + 2) + 'V' + n1(hz - q[0] * hh) + 'C' + PT(R(0.16), hz - q[1] * hh) + ' ' + PT(R(0.34), hz - q[2] * hh) + ' ' + PT(R(0.52), hz - q[3] * hh) + 'S' + PT(R(0.8), hz - q[4] * hh) + ' ' + PT(D + 10, hz - q[5] * hh) + 'V' + n1(hz + 2) + 'Z', c); };
+    HL([88, 134, 128, 102, 160, 150], C.hill[0]); HL([40, 78, 74, 54, 104, 100], C.hill[1]);
+    // hedges between the fields, then trees and small houses along the far bank
+    p.s('M' + PT(R(0.62), hz - 64 * hh) + 'Q' + PT(R(0.66), hz - 46 * hh) + ' ' + PT(R(0.72), hz - 26 * hh) + 'M' + PT(R(0.665), hz - 46 * hh) + 'Q' + PT(R(0.8), hz - 62 * hh) + ' ' + PT(D + 10, hz - 62 * hh) + 'M' + PT(R(0.84), hz - 92 * hh) + 'L' + PT(R(0.87), hz - 62 * hh) + 'M' + PT(R(0.12), hz - 62 * hh) + 'Q' + PT(R(0.2), hz - 44 * hh) + ' ' + PT(R(0.36), hz - 44 * hh), C.hill[2], ph ? 1.6 : 2.6);
+    HL([14, 26, 22, 14, 30, 34], C.hill[2]); d = ''; e = ''; var B = ph ? [[0.02, 9], [0.12, 7], [0.2, 10], [0.4, 8], [0.62, 10], [0.86, 9], [0.96, 7]] : [[0.02, 14], [0.05, 10], [0.075, 15], [0.2, 11], [0.225, 15], [0.36, 13], [0.385, 9], [0.52, 14], [0.545, 11], [0.68, 16], [0.71, 11], [0.86, 12], [0.885, 17], [0.915, 11], [0.985, 15]];
+    (ph ? [[0.28, 0], [0.5, 1], [0.76, 2]] : [[0.12, 0], [0.155, 1], [0.27, 2], [0.31, 0], [0.445, 1], [0.6, 2], [0.63, 0], [0.76, 1], [0.8, 2], [0.94, 0]]).forEach(function (h) { var w = [22, 28, 18][h[1]] * (ph ? 0.7 : 1), hg = [15, 12, 20][h[1]] * (ph ? 0.7 : 1), xx = R(h[0]); p.f(uk_r(xx, hz - hg, w, hg), h[1] === 1 ? C.br[3] : C.wh[0]).f(uk_r(xx + w * 0.72, hz - hg, w * 0.28, hg), C.sh, 0.2).f(uk_pg([[xx - 2, hz - hg], [xx + 4, hz - hg - 8], [xx + w - 4, hz - hg - 8], [xx + w + 2, hz - hg]]), h[1] === 2 ? C.pot[1] : C.sl[0]).f(uk_r(xx + 4, hz - hg + 4, 3, 4) + uk_r(xx + w - 7, hz - hg + 4, 3, 4), C.lit || C.gl[0]); });
+    B.forEach(function (q, i) { var c = uk_c(R(q[0]), hz - q[1] * 0.8, q[1]); if (i % 3 === 1) e += c; else d += c; }); p.f(d, C.tree[0]).f(e, C.tree[1]);
+    p.f(uk_r(T - 90, hz, D - T + 100, base - hz), p.lg(id + 'r', C.riv[0], C.riv[1])).f(uk_r(T - 90, hz - 1, D - T + 100, 3), C.stone[1]).f(uk_r(T - 90, hz + 2, D - T + 100, ph ? 5 : 9), C.hill[2], 0.35);
+    // the bridge, and its towers on the water
+    x = ph ? R(0.54) : R(0.42); i = ph ? 0.4 : 0.98; p.f([-85, 85].map(function (t) { return uk_many(7, function (j) { var w = 40 - j * 3 + j * 17 % 9; return uk_r(x + (t - w / 2 + (j % 2 ? 3 : -2)) * i, hz + (12 + j * 9) * i, w * i, 5 * i, 1); }); }).join(''), C.stone[2], 0.45);
+    d = ''; [[0.02, 22, 40], [0.26, 34, 30], [0.62, 26, 46], [0.86, 40, 30], [0.76, 78, 60], [0.93, 60, 40], [0.7, 112, 44], [0.88, 126, 60], [0.96, 98, 30], [0.42, 46, 30], [0.55, 40, 24]].forEach(function (q) { d += seg(R(q[0]), hz + q[1], R(q[0]) + q[2] * k, hz + q[1]); }); p.s(d, C.rivHi, 1.8, 0.65);
+    p.g(at(x, hz + 5, i), function () { uk_bridge(p, C); }, 'bridge');
+    p.g(at(ph ? R(0.3) : R(0.235), hz + (ph ? 26 : 31), ph ? 0.36 : 0.54), function () { uk_boat(p, C, C.gr); }, 'boat'); x = (bx + 330 * bs + lx) / 2; if (ph || lx - x > 130) p.g(at(ph ? R(0.78) : x, hz + (ph ? 62 : 112), ph ? 0.72 : 1.05), function () { p.f(uk_many(3, function (j) { return uk_r(-70 + j * 9, 7 + j * 6, 140 - j * 22, 3, 1.4); }), C.nv[1], 0.35); uk_boat(p, C, [C.nv[0], C.red[0]]); }, 'boat');
   }); far.raw = p.out();
 
-  // ---- the river, the bridge, the terrace, the street
-  p = uk_pen(uid + 'm'); p.g(all, function () {
-    var emb = G.base + 6, B = G.br, bx = B[0], bs = B[1], by = hz + 10;
-    p.f(uk_r(-60, hz + 1, D + 120, emb - hz + 40), C.riv).f(uk_r(-60, hz + 1, D + 120, 4), C.rivDk);
-    // the bridge upside down in the water, cut into strips
-    p.def('br', function () { uk_bridge(p, C, dk, still); });
-    uk_bands(T - 40, D + 60, by + 6, emb, 21, 5).forEach(function (b, j) { p.clip(b, function () { p.at('br', 'translate(' + PT(bx + (j ? 3.4 : -2.4), by + 8) + ') scale(' + n1(bs * 100) / 100 + ' ' + n1(-bs * 82) / 100 + ')', ' opacity="' + (dk ? 0.55 : 0.5) + '"'); }); });
-    d = ''; for (i = 0; i < (ph ? 14 : 34); i++) { x = R(T, D + 20); y = hz + 10 + R(0, 1) * (emb - hz - 40); k = R(12, 60) * (0.5 + (y - hz) / 160); d += uk_pg([[x, y], [x + k * 0.3, y - 1], [x + k, y + 0.4], [x + k * 0.6, y + 1.6]]); } p.f(d, C.rivHi);
-    p.at('br', 'translate(' + PT(bx, by) + ') scale(' + n1(bs * 100) / 100 + ')');
-    if (still) p.g('translate(' + PT(G.boat[0], G.boat[1]) + ') scale(' + G.boat[2] + ')', function () { p.parts(uk_boat(C, dk)); });
-    // the near bank's wall: coping, stones, a lit top
-    var wt = emb - 32; p.f(uk_pg([[T - 30, wt + 5], [D + 50, wt + 5 + sl(D)], [D + 50, emb + 20], [T - 30, emb + 20]]), C.st[1]); d = ''; e = ''; for (i = 0; i < (ph ? 9 : 26); i++) { x = R(T + 10, D + 10); y = wt + 8 + Math.floor(R(0, 3)) * 8 + sl(x); (i % 3 ? function (s) { d += s; } : function (s) { e += s; })(uk_pg([[x, y + R(-1, 1)], [x + R(14, 26), y + R(-1, 1)], [x + R(14, 26), y + 6], [x + 1, y + 6]])); } p.f(d, C.st[2], 0.55).f(e, C.st[0], 0.7).f(uk_pg([[T - 30, wt], [D + 50, wt + sl(D)], [D + 50, wt + 7 + sl(D)], [T - 30, wt + 7]]), C.st[0]).f(uk_pg([[T - 30, wt + 7], [D + 50, wt + 7 + sl(D)], [D + 50, wt + 10 + sl(D)], [T - 30, wt + 10]]), C.st[2]);
-    // the pub's side wall, going away round the corner
-    // ---- the terrace, down the hill
-    p.def('ter', function () { x = T; G.list.forEach(function (n, j) { var kt = G.kt, w = {pub: 150, tea: 190, tall: 106, stucco: 118, tall2: 106, stucco2: 118}[n], first = !j; if (x < -10) return; x -= w * kt; y = G.base + sl(x + w * kt * 0.6) ; if (first) y = G.base;
-      var q = {p: p, C: C, H: uk_hand(100 + j * 7), dk: dk, K: {wn: [], ch: [], clock: null, steam: null, cat: null}, x: 0, y: 0}, mk = function () {
-        if (first) { var hh = n === 'pub' ? 160 : 232; p.f(uk_pg([[w - 1, 8], [w - 1, -hh], [w + 21, -hh + (n === 'pub' ? 2 : 10)], [w + 21, -5]]), n === 'pub' ? C.cream[2] : C.brick[2]).f(uk_pg([[w - 1, 8], [w - 1, n === 'pub' ? -80 : -20], [w + 21, n === 'pub' ? -77 : -26], [w + 21, -5]]), n === 'pub' ? C.blue[2] : C.key, n === 'pub' ? 1 : 0.35); }
-        if (n === 'pub') uk_pub(q, {}); else if (n === 'tea') uk_tea(q); else if (n === 'tall') uk_tall(q, {}); else if (n === 'stucco') uk_stucco(q, {cat: 1}); else if (n === 'tall2') uk_tall(q, {seed: 19, b: [C.sage[0], C.slate[0], C.slate[1], C.cream[1]]}); else uk_stucco(q, {seed: 44, wall: [C.cream[1], C.cream[2], C.st[2]], door: [C.red[0], C.red[1]], lo: 1}); };
-      p.g('translate(' + PT(x, y) + ') scale(' + kt + ')', mk); var ox = x, oy = y;
-      q.K.wn.forEach(function (o) { K.wn.push([ox + o[0] * kt, oy + o[1] * kt, o[2] * kt, o[3] * kt, o[4], o[5]]); }); q.K.ch.forEach(function (o) { K.ch.push([ox + o[0] * kt, oy + o[1] * kt]); }); ['clock', 'steam', 'cat'].forEach(function (s) { var o = q.K[s]; if (o && !K[s]) K[s] = [ox + o[0] * kt, oy + o[1] * kt, (o[2] || 0) * kt]; }); }); });
-    p.at('ter', '');
-    if (K.clock && still) uk_hands(p, K.clock, C, dk ? [9, 20] : [4, 5]);
-    if (!ph) { x = T + 46; y = G.base; G.sign = [x, y]; p.f(uk_pg([[x + 2, y + 5], [x + 5, y + 2], [x + 70, y + 7], [x + 66, y + 10]]), C.sh, C.shO); if (still) p.g('translate(' + PT(x, y) + ')', function () { p.parts(uk_post(C)).g('translate(24 -230)', function () { p.parts(uk_sign(C, dk)); }); }); }
-
-    // ---- pavement, kerb, road, near pavement
-    var line = function (f, o) { var q = [], x; for (x = -60; x <= D + 90; x += 60) q.push([x, f(x) + o]); return q; }, bandOf = function (f, a, g, b) { return uk_pg(line(f, a).concat(line(g, b).reverse())); }, fk = function (x) { return G.base + 13 + sl(x); }, nk = function (x) { return G.nk + sl(x) * 0.55; }, bt = function () { return G.bot + 60; };
-    p.f(bandOf(fk, -9, fk, 0), C.pave).f(bandOf(fk, -1, fk, 4), C.kerb).f(bandOf(fk, 3, fk, 7), C.roadDk);
-    var road = bandOf(fk, 6, nk, 2), pave = bandOf(nk, 0, bt, 0); G.road = road; G.pave = pave; G.kerb = [bandOf(nk, -1, nk, 6), bandOf(nk, 6, nk, 9)]; p.f(road, C.road);
-    d = ''; for (i = 0; i < (ph ? 16 : 46); i++) { x = R(-20, D); y = lerp(fk(x) + 10, nk(x) - 3, R(0, 1)); k = R(20, 120); d += uk_pg([[x, y], [x + k * 0.4, y - R(0.8, 1.8)], [x + k, y + R(-0.6, 0.6)], [x + k * 0.5, y + R(1, 2)]]); } p.f(d, C.roadHi, dk ? 0.6 : 0.8);
-    p.f(pave, C.pave);
-    // the terrace in the wet road and on across the pavement, in strips that don't quite meet
-    p.clip(road, function () { var m = G.sl, c = G.base + 14 - m * T; uk_bands(-60, T + 60, fk(0) - 6, nk(T) + 4, 5, 4).forEach(function (b, j) { p.clip(b, function () { p.at('ter', 'matrix(1 ' + n1(200 * m) / 100 + ' 0 -1 ' + (j ? 2.6 : -2) + ' ' + n1(2 * c) + ')', ' opacity="' + (dk ? 0.6 : 0.46) + '"'); }); }); });
-    p.clip(pave, function () { var m = G.sl, c = G.base + 14 - m * T; uk_bands(-60, T + 60, nk(0), G.bot + 6, 15, 7, 0.3).forEach(function (b, j) { p.clip(b, function () { p.at('ter', 'matrix(1 ' + n1(200 * m) / 100 + ' 0 -1 ' + (j ? 4 : -3) + ' ' + n1(2 * c) + ')', ' opacity="' + (dk ? 0.34 : 0.2) + '"'); }); }); });
-    // flagstones: a few joints only, one row patched with tarmac where the gas board dug
-    var vx = D * 0.5, fl = [0.17, 0.42, 0.76].map(function (t) { return lerp(G.nk + 6, G.bot, t); }), Y = function (j) { return j < 0 ? G.nk + 6 : j > 2 ? G.bot + 20 : fl[j]; }; d = '';
-    fl.forEach(function (y, j) { x = -40; while (x < D + 40) { k = R(80, 260); d += seg(x, y + sl(x) * 0.5 + R(-0.6, 0.6), x + k, y + sl(x + k) * 0.5 + R(-0.6, 0.6)); x += k + R(8, 40); } });
-    for (i = 0; i < 4; i++) { k = (84 + i * 26) * (ph ? 0.75 : 1); for (x = vx - Math.ceil(vx / k + 1) * k - R(0, 40); x < D + 60; x += k * R(0.86, 1.16)) if (R(0, 1) < 0.78) { y = Y(i - 1); var y2 = Y(i), g = (x - vx) / (y - hz); d += seg(x, y + sl(x) * 0.5 + 1, vx + g * (y2 - hz), y2 + sl(x) * 0.5 - 1); } }
-    p.s(d, C.paveLn, 1.5, 0.85); var tx = ph ? D * 0.06 : T * 0.62; k = ph ? 0.6 : 1; y = Y(0); y2 = Y(1); p.f(uk_pg([[tx, y - 4], [tx + 104 * k, y + 3], [tx + 98 * k, y2 + 4], [tx - 14 * k, y2 - 2]]), C.tar).s('M' + PT(tx + 2, y - 2) + 'L' + PT(tx + 102 * k, y + 4), C.paveHi, 1.4).f(uk_pg([[tx + 14 * k, y + 8], [tx + 30 * k, y + 7], [tx + 28 * k, y + 13], [tx + 11 * k, y + 13]]), C.roadDk);
-    d = ''; e = ''; for (i = 0; i < (ph ? 40 : 110); i++) { x = R(-10, D); y = lerp(nk(x) + 12, G.bot, Math.pow(R(0, 1), 0.8)); k = R(1, 4.6); (i % 2 ? function (s) { d += s; } : function (s) { e += s; })(uk_pg([[x, y], [x + k, y - R(0.2, 1)], [x + k * 1.3, y + 0.8], [x + k * 0.3, y + 1.5]])); } p.f(d, C.paveHi).f(e, C.paveLn);
-    // the dustbin left out, its lid on crooked
-    var bnx = ph ? T * 0.02 : T - 356, bny = fk(bnx) - 2; p.g('translate(' + PT(bnx, bny) + ') scale(' + (ph ? 0.8 : 0.95) + ')', function () { p.f('M16 0L34 -4V-1L16 1Z', C.sh, 0.4).f('M-15 -30L-13 0H13L15 -30Z', C.slate[0]).f('M4 -30L4 0H13L15 -30Z', C.slate[1]).s('M-9 -27L-8 -2M-2 -27V-2', C.slate[1], 1.4).f('M-19 -29L16 -38L18 -34L-18 -25Z', C.slate[0]).f('M-6 -35Q0 -42 6 -38Z', C.slate[1]).f('M16 -38L18 -34L2 -30L1 -34Z', C.slate[2]); });
-    if (still) { var bs2 = G.bus[1], ux = G.bus[0], ub = uk_busAt(G, ux), uy = ub.y, rot = 'rotate(' + (ub.a * 180 / Math.PI).toFixed(2) + ')', W2 = function () { uk_BUS.w.forEach(function (w) { p.g('translate(' + w + ' ' + -uk_BUS.r + ')', function () { p.parts(uk_wheel(C, uk_BUS.r)); }); }); };
-      p.def('bus', function () { p.parts(uk_bus(C, dk)); W2(); });
-      d = uk_pg(uk_BUSm.map(function (m) { return [ux + m[0] * bs2, uy + 3 - m[1] * bs2]; })); p.clip(road, function () { p.f(d, C.road, 0.75); }).clip(pave, function () { p.f(d, C.pave, 0.8); });
-      uk_bands(-60, D + 60, uy - 4, G.bot + 6, 9, 5).forEach(function (b, j) { p.clip(b, function () { p.at('bus', 'translate(' + PT(ux + (j ? 3 : -3), uy + 3) + ') scale(' + bs2 + ' ' + -bs2 + ')', ' opacity="' + (dk ? 0.5 : 0.4) + '"'); }); });
-      p.f(uk_pg([[ux + 20 * bs2, uy - 2], [ux + 336 * bs2, uy - 1], [ux + 350 * bs2, uy + 6], [ux + 30 * bs2, uy + 5]]), C.sh, dk ? 0.6 : 0.45); p.f(G.kerb[0], C.kerb).f(G.kerb[1], C.paveLn).at('bus', 'translate(' + PT(ux, uy) + ') ' + rot + ' scale(' + bs2 + ')'); }
-    else p.f(G.kerb[0], C.kerb).f(G.kerb[1], C.paveLn);
-  }); mid.raw = p.out();
-
-  // ---- in front: the lamp, the telephone box and what the pavement makes of them, the corgi, the pigeons
-  p = uk_pen(uid + 'n'); p.g(all, function () {
-    var L = G.lamp, Q = G.box, bx = Q[0], bs = Q[1], by = G.by, hb = (hz - by) / bs, pd = ph ? [D * 0.36, 1.06] : [D - 452, 1.5];
-    p.def('box', function () { uk_box(p, C, dk, hb); }); if (L) p.def('lamp', function () { uk_lamp(p, C, dk); if (still) p.g('translate(-46 -300)', function () { p.parts(uk_basket(C)); }); });
-    var up = function (dx) { if (L) p.at('lamp', 'translate(' + PT(L[0] + dx, L[1] + 2) + ') scale(1 -1)'); p.at('box', 'translate(' + PT(bx + dx, by + 6) + ') scale(' + bs + ' ' + -bs + ')'); };
-    if (dk && L) p.f(uk_e(L[0] + 6, L[1] + 14, 178, 25), C.litw, 0.13).f(uk_e(L[0], L[1] + 10, 118, 15), C.litw, 0.2);
-    // wet paving: broken strips; the puddle: nearly a mirror
-    uk_bands(-60, D + 60, by - 30, G.bot + 6, 33, 6).forEach(function (b, j) { p.clip(b, function () { p.g('translate(0 0)', function () { up(j ? 4 : -3); }, ' opacity="' + (dk ? 0.42 : 0.36) + '"'); }); });
-    p.g('translate(' + PT(pd[0], by + (ph ? 26 : 20)) + ') scale(' + pd[1] + ')', function () { d = 'M4 26C-8 12 26 4 58 8C84 -2 120 6 150 1C190 -6 236 2 268 6L262 10C284 12 300 22 280 32C262 46 214 38 190 46C150 56 116 42 88 46C58 52 20 44 4 26Z'; p.f(d, C.paveLn).f(d, C.pud); });
-    d = d.replace(/([MCL])([^A-Z]*)/g, function (m, c, a) { return c + a.trim().split(/[\s]+/).map(function (v, q) { return n1(q % 2 ? by + (ph ? 26 : 20) + (+v + 1) * pd[1] : pd[0] + (+v + 1) * pd[1]); }).join(' '); }); p.clip(d, function () { up(1.5); }); G.pud = [pd[0], by + (ph ? 26 : 20), pd[1], d];
-    p.g('translate(' + PT(pd[0], by + (ph ? 26 : 20)) + ') scale(' + pd[1] + ')', function () { p.s('M4 26C-8 12 26 4 58 8C84 -2 120 6 150 1', C.paveHi, 1.4).s('M70 30h26M120 20h44M96 38h20M206 30h30', C.rivHi, 1.2, 0.8); });
-    if (L) p.f(uk_pg([[L[0] - 8, L[1] - 4], [L[0] + 10, L[1] - 3], [L[0] + 96, L[1] - 22], [L[0] + 88, L[1] - 25]]), C.sh, dk ? 0.2 : 0.3).f(uk_e(L[0], L[1] + 1, 19, 4.4), C.st[1]).at('lamp', 'translate(' + PT(L[0], L[1]) + ')');
-    if (dk) p.f(uk_pg([[bx - 44 * bs, by - 12], [bx + 200, by - 8], [bx + 210, by + 60], [bx - 120 * bs, by + 52]]), C.litw, 0.16);
-    p.at('box', 'translate(' + PT(bx, by) + ') scale(' + bs + ')');
-    if (still) { G.pig.forEach(function (q, j) { var P = uk_pigeon(C); p.g('translate(' + PT(q[0], q[1]) + ') scale(' + q[2] * q[3] + ' ' + q[2] + ')', function () { p.f('M-14 1h26l-3 2h-18Z', C.sh, 0.3).parts(P.body); p.g(j === 1 ? 'rotate(62 5 -11)' : '', function () { p.parts(P.head); }); }); });
-      var g = G.dog, dg = function () { uk_dogStill(p, C); }; p.def('dog', dg); uk_bands(-60, D + 60, g[1] - 2, G.bot + 10, 13, 5).forEach(function (b, j) { p.clip(b, function () { p.at('dog', 'translate(' + PT(g[0] + (j ? 2 : -2), g[1] + 3) + ') scale(' + g[2] + ' ' + -g[2] + ')', ' opacity="' + (dk ? 0.5 : 0.45) + '"'); }); }); p.f(uk_pg([[g[0] - 50 * g[2], g[1]], [g[0] + 44 * g[2], g[1] - 2], [g[0] + 66 * g[2], g[1] + 4], [g[0] - 34 * g[2], g[1] + 5]]), C.sh, 0.34).at('dog', 'translate(' + PT(g[0], g[1]) + ') scale(' + g[2] + ')'); }
+  // ---- the pale row and the church behind, the embankment, the terrace
+  p = uk_pen(); p.id = id + 'o'; p.g(all, function () {
+    p.g(at(T, base, k), function () { uk_row(p, C, [[-880, 90, 330, 2], [-792, 70, 372, 0], [-724, 84, 344, 1], [-600, 78, 392, 0], [-524, 74, 340, 2], [-300, 60, 330, 0], [-190, 74, 316, 1], [-120, 70, 340, 2], [-52, 62, 268, 0], [8, 46, 232, 1]], -T / k); }); p.g(at(T - 200 * k, base, k), function () { uk_church(p, C); }, 'church');
+    p.f(uk_r(T - 4, base - 24, D - T + 14, 24), C.stone[1]).bars(T, D + 10, base - 16.5, 11, 1.4, 28.6, C.stone[2]).bars(T + 15, D + 10, base - 5, 10, 1.4, 28.6, C.stone[2]).f(uk_r(T - 4, base - 11, D - T + 14, 1.4), C.stone[2]).bars(T + 31.4, D + 10, base - 16.8, 10.4, 28.6, 61.4, C.stone[3]).bars(T + 76.4, D + 10, base - 4.8, 9.6, 28.6, 61.4, C.stone[3]).f(uk_r(T - 4, base - 30, D - T + 14, 7), C.stone[0]).f(uk_r(T - 4, base - 23, D - T + 14, 3), C.sh, 0.24);
+    var g = ph ? 7 : 10, n = Math.ceil((D - T) / g) + 1; p.bars(T + 4, D + 10, base - (ph ? 38 : 42), ph ? 18 : 26, 1.4, g - 1.4, C.key2).f(uk_r(T, base - (ph ? 48 : 56), D - T + 10, 2.4) + uk_r(T, base - 35, D - T + 10, 1.6) + uk_many(Math.ceil(n / 9), function (i) { return uk_r(T + 2.6 + i * 9 * g, base - (ph ? 51 : 61), 4, ph ? 24 : 34) + uk_c(T + 4.6 + i * 9 * g, base - (ph ? 52 : 63), 3); }), C.key2);
+    // the wet ground: far pavement, road, near pavement
+    p.f(uk_r(-10, base, D + 20, 24), C.pave[1]).f(uk_r(-10, road, D + 20, kerb - road), p.lg(id + 'q', C.road[0], C.road[1])).f(uk_r(-10, kerb + 6, D + 20, 900 - kerb), p.lg(id + 'v', C.pave[0], C.pave[1]));
+    p.def(id + 'T', function () { x = T; HS.forEach(function (h) { if (x < -4) return; x -= h[0] * k; p.g(at(x, base, k), function () { h[1](p, C, h[2]); }, 'house'); }); p.g(at(T, base, k), function () { uk_sign(p, C); }, 'sign'); });
+    // what the wet road and pavement make of the terrace and the river wall, upside down and faint
+    p.clip(id + 'c', uk_r(-10, base + 2, D + 20, kerb - base - 2), function () { p.use(id + 'T', 'translate(0 ' + n1(base * 2 + 3) + ') scale(1 -1)').f(uk_r(T, base, D - T + 10, 26), C.stone[0]); }, dk ? 0.32 : 0.17);
+    p.f(uk_many(9, function (i) { var yy = base + 8 + i * (kerb - base) / 9.5; return uk_r(i * 137 % 300 - 40, yy, D * 0.34, 1.4) + uk_r(D * 0.42 + i * 83 % 260, yy + 3, D * 0.4, 1.2); }), C.road[1], 0.8);
+    p.f(uk_r(-10, road - 4, D + 20, 5), C.kerb).f(uk_r(-10, road + 1, D + 20, 2.4), C.sh, 0.2);
+    p.bars(-30, D + 10, road + (ph ? 54.5 : 26), ph ? 5 : 4, 44, ph ? 30 : 48, C.dash);
+    // the low sun behind the houses: their shadow lies across the road, chimneys and all
+    if (!dk) { d = ''; x = T; HS.forEach(function (h) { if (x < -120) return; x -= h[0] * k; var X = x, Q = [[0, 0]].concat(h[3], [[h[0], 0]]).map(function (v) { return [X + (v[0] - v[1] * 0.4) * k, base - v[1] * 0.2 * k]; }); d += uk_pg(Q); }); p.clip(id + 's', uk_r(-10, base, D + 20, bot - base), function () { p.f(d, C.sh); }, 0.2); }
+    // light from the shop windows and lamps on the ground at night
+    else p.f(uk_pg([[T - 304 * k, base], [T - 206 * k, base], [T - 190 * k, base + 46 * k], [T - 326 * k, base + 46 * k]]) + uk_pg([[T - 538 * k, base], [T - 470 * k, base], [T - 456 * k, base + 40 * k], [T - 556 * k, base + 40 * k]]) + uk_pg([[T - 140 * k, base], [T - 12 * k, base], [T + 4 * k, base + 40 * k], [T - 158 * k, base + 40 * k]]), C.lit, 0.16);
+    if (!ph) { p.f(uk_pg([[T - 332, base + 6], [T - 328, base + 6], [T - 270, base + 38], [T - 276, base + 38]]), C.sh, dk ? 0 : 0.18); if (dk) p.f(ell(T - 336, base + 9, 70, 10), C.lit, 0.16); p.g(at(T - 336, base + 7, 0.44), function () { uk_lamp(p, C); }, 'lamp'); p.g(at(T - 254, base + 14, 1.1), function () { uk_table(p, C); }); [T - 429, T - 542].forEach(function (x) { p.f(uk_pg([[x - 6, base + 6], [x + 7, base + 6], [x + 30, base + 17], [x + 16, base + 17]]), C.sh, 0.2); p.g(at(x, base + 6, 0.95), function () { uk_bayTree(p, C); }); });
+      x = lx - 160; if (x > bx + 330 * bs + 30) { p.f(uk_pg([[x + 4, base + 11], [x + 78, base + 11], [x + 106, base + 24], [x + 32, base + 24]]), C.sh, 0.2); p.g(at(x, base + 11, 1), function () { uk_bench(p, C); }, 'bench'); } p.g(at(D - 26, base + 11, 1.14), function () { uk_tree(p, C); }, 'tree'); }
+    // the near pavement: slabs, a puddle, and the bus and the box shining in it
+    p.f(uk_r(-10, kerb, D + 20, 6), C.kerb).f(uk_r(-10, kerb + 6, D + 20, 2.6), C.sh, 0.18); d = ''; y = kerb + (ph ? 40 : 30); d += seg(-10, y, D + 10, y); for (x = 20; x < D; x += 74) d += seg(x, kerb + 9, x - 6, y) + seg(x + 32, y, x + 24, y + (ph ? 44 : 34)); if (ph) d += seg(-10, y + 44, D + 10, y + 44); p.s(d, C.slab, 1.5);
+    p.def(id + 'B', function () { p.g(at(bx, by, bs), function () { uk_bus(p, C); }, 'bus'); });
+    p.f(uk_pg([[bx + 10 * bs, by - 3], [bx + 328 * bs, by - 3], [bx + 328 * bs + 118 * bs, by + 62 * bs], [bx + 30 * bs + 118 * bs, by + 62 * bs], [bx + 118 * bs, by + 56 * bs]]), C.sh, dk ? 0.3 : 0.22);
+    var pud = 'M' + PT(0, 0) + 'C-26 -1 -34 -9 -6 -13C18 -20 62 -15 96 -18C142 -22 200 -18 214 -11C232 -6 214 1 180 2C150 8 104 3 74 5C46 7 22 5 0 0Z', px = ph ? 60 : T - 330, py = ph ? 806 : 788, ps = ph ? 0.8 : 1.15;
+    p.clip(id + 'd', uk_r(-10, by + 2, D + 20, bot - by), function () { p.use(id + 'B', 'translate(0 ' + n1(by * 2 + 1) + ') scale(1 -1)'); }, C.refl);
+    p.f(uk_many(ph ? 8 : 6, function (i) { return uk_r(bx - 10 + i * 61 % 90, by + 10 + i * 11, 300 * bs, 1.5); }), C.pave[0], 0.7);
+    p.g(at(px, py, ps), function () { p.f(pud, p.lg(id + 'p', C.pud[1], C.pud[0])).s('M14 -11C60 -16 96 -12 140 -15M150 -3C172 -3 188 -5 198 -7', '#FFFFFF', 1.4, dk ? 0.35 : 0.8); });
+    if (dk) p.f(ell(lx, ly + 4, ph ? 70 : 104, ph ? 13 : 17) + ell(xx + 88 * xs, xy + 4, 80 * xs * 1.3, 11), C.lit, 0.15);
+    p.use(id + 'B', '');
+  }); mid.raw = p.out(); p = uk_pen(); p.g(all, function () {
+    var g = function (x, y, s, w) { p.f(ell(x + w * 0.5 * s, y + 3 * s, w * 1.3 * s, 6.5 * s), C.sh, dk ? 0.28 : 0.22); };
+    p.f(uk_pg([[lx - 4, ly - 2], [lx + 4, ly - 2], [lx + 62, bot + 4], [lx + 48, bot + 4]]) + uk_pg([[xx + 6, xy - 2], [xx + 178 * xs, xy - 4], [xx + 178 * xs + 50, bot + 6], [xx + 30, bot + 6]]), C.sh, dk ? 0.3 : 0.22);
+    p.g(at(lx, ly, ph ? 0.69 : 0.87), function () { uk_lamp(p, C, 1); }, 'lamp'); p.g(at(xx, xy, xs), function () { uk_box(p, C); }, 'box');
+    // out for a walk, and three pigeons keeping out of the way
+    var gx = ph ? 66 : T * 0.27, gy = ph ? 778 : 776, gs = ph ? 0.6 : 0.68; g(gx, gy, gs, 44); p.g(at(gx, gy, gs), function () { uk_corgi(p, C); }, 'corgi');
+    (ph ? [[164, 770, 0.8, 1, 0], [192, 778, 0.8, -1, 1]] : [[T * 0.56, 772, 0.95, 1, 0], [T * 0.615, 783, 1, -1, 1], [T * 0.665, 768, 0.95, 1, 1]]).forEach(function (v) { g(v[0], v[1], v[2] * 0.6, 12); p.g('translate(' + PT(v[0], v[1]) + ') scale(' + n1(v[2] * v[3] * 100) / 100 + ' ' + v[2] + ')', function () { uk_pigeon(p, C, v[4]); }, 'pigeon'); });
   }); near.raw = p.out();
-  if (ANIM) { ANIM.G = G; ANIM.K = K; ANIM.pud = G.pud; ANIM.pane = [uk_box.side, uk_box.front]; }
-  return {sky: 'linear-gradient(180deg,' + C.sky[0] + ' 0%,' + C.sky[1] + ' ' + Math.round((G.oy + hz * 0.62 * S) / H * 100) + '%,' + C.sky[2] + ' ' + Math.round((G.oy + hz * S) / H * 100) + '%)', far: far, mid: mid, near: near};
+  return {sky: 'linear-gradient(180deg,' + C.sky[0] + ' 0%,' + C.sky[1] + ' ' + Math.round((oy + hz * 0.6) * S / H * 100) + '%,' + C.sky[2] + ' ' + Math.round((oy + hz) * S / H * 100) + '%)', far: far, mid: mid, near: near};
 };
-// the corgi in mid trot, one leg set forward
-function uk_dogStill(p, C) { var P = uk_corgi(C), J = uk_CG; J.legs.slice().reverse().forEach(function (l, j) { p.g('translate(' + l[0] + ' ' + l[1] + ') rotate(' + [-20, 16, 18, -14][j] + ')', function () { p.parts(P.leg); if (j < 2) p.f(P.leg[0].d, C.sh, 0.3); }); if (j === 1) p.parts(P.body); }); p.parts(P.hood).g('translate(' + J.far + ') rotate(4)', function () { p.parts(P.far); }).parts(P.head).g('translate(' + J.ear + ') rotate(-3)', function () { p.parts(P.ear); }); }
-function uk_hands(p, k, C, t) { var h = (t[0] % 12 + t[1] / 60) / 6 * Math.PI, m = t[1] / 30 * Math.PI, s = k[2] / 17.4; p.s(seg(k[0], k[1], k[0] + Math.sin(h) * 8 * s, k[1] - Math.cos(h) * 8 * s), C.key, 2.8 * s).s(seg(k[0], k[1], k[0] + Math.sin(m) * 12.4 * s, k[1] - Math.cos(m) * 12.4 * s), C.key, 1.8 * s).f(uk_c(k[0], k[1], 1.7 * s), C.key); }
-// the whole bridge about 0,0 at the water: chains, side spans, two towers, the high footbridge; the leaves too when nothing moves
-function uk_bridge(p, C, dk, leaves) { var a = C.st, f;
-  [1, -1].forEach(function (f) { p.g('scale(' + f + ' 1)', function () { p.f('M92 -46H420V-36H92Z', f > 0 ? a[1] : a[0]).f('M92 -49H420V-45H92Z', C.red[0]).s('M108 -118Q150 -62 214 -56Q258 -60 298 -86', C.key, 3).f('M294 -46V-94H304V-46Z', a[1]).f('M292 -97H306V-92H292Z', a[0]).s('M124 -99V-48M142 -80V-48M160 -69V-48M178 -62V-48M196 -58V-48M232 -58V-48M250 -62V-48M268 -69V-48M284 -78V-48', C.key, 1.2).f('M200 6L203 -50H222L225 6Z', a[1]).f(f > 0 ? 'M214 -50H222L225 6H214Z' : 'M203 -50H210L208 6H200Z', f > 0 ? a[2] : a[2]).f('M198 -54H227V-49H198Z', a[0]); }); });
-  p.f('M-76 -122H76V-109H-76Z', C.blue[0]).f('M-76 -124H76V-121H-76ZM-76 -111H76V-108H-76Z', C.cream[0]).s('M-74 -111L-60 -121L-46 -111L-32 -121L-18 -111L-4 -121L10 -111L24 -121L38 -111L52 -121L66 -111L74 -117', C.cream[1], 1.2);
-  if (leaves) { p.g('translate(-76 -42)', function () { p.parts(uk_leaf(C)); }).g('translate(76 -42) scale(-1 1)', function () { p.parts(uk_leaf(C)); }); }
-  p.g('translate(-94 0)', function () { uk_tower(p, C, dk, 1); }).g('translate(94 0)', function () { uk_tower(p, C, dk, 1); }); }
