@@ -1417,7 +1417,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
         ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
         <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
       </div>
-      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(x.c.front)}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button>`
+      <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(cardName(x.c))}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button><button type="button" class="link-btn dk-more" data-act="fc-weak" data-id="${esc(d.id)}">Make a Quiz on ${wk.length === 1 ? "It" : "These"}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
         <button type="button" class="link-btn dk-more" data-act="pro-dk-stats" data-id="${esc(d.id)}">More Stats</button></div>
     </section>`;
@@ -1511,6 +1511,9 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   const noLab = c => !!(c && c.img && c.img.nl);
   const DEF_Q = "Name the hidden label";
   const promptOf = c => { const t = String((c && c.front) || "").trim(); return t && t !== DEF_Q ? t : ""; };
+  // a card in a list of words: "Heart diagram: Left atrium" for a picture card with no question of its own ("Name the hidden label" says nothing there)
+  const picName = im => String((im && im.src) || "").replace(/\.(png|jpe?g|webp|gif|heic|pdf|pptx?)\b/i, "").trim() || "Picture";
+  const cardName = c => !(c && c.img) ? String((c && c.front) || "") : promptOf(c) || `${picName(c.img)}: ${noLab(c) ? "a hidden label" : String(c.back || "")}`;
   const extraOf = c => String((c && c.img && c.img.x) || "").trim();
   const ansText = c => noLab(c) ? "Check what's under the box on the picture." : String(c.back || "");
   function labelsOf(d, c){
@@ -2074,6 +2077,8 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   /* Diagram Practice (Pro) */
   let DP = null;
   const fmtT = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
+  // each picture card's picture: {card id: {key, name, can}} (can: Practice Diagram works on it)
+  const picturesOf = d => { const can = new Set(practiceSets(d).map(s => s.key)), out = {}; setsOf(d).forEach(s => s.cards.forEach(c => { out[c.id] = {key: s.key, name: picName(c.img), can: can.has(s.key)}; })); return out; };
   const practiceSets = d => setsOf(d).filter(s => s.cards.length >= 2 && !s.cards.some(noLab));
   function setRows(d, sets, edit){
     return `<ul class="pro-feats ic-sets">${sets.map((s, k) => { const im = s.cards[0].img, url = urlOf(im.k || ""); return `<li><span class="ic-thumb" style="--ar:${arOf(im)}">${url && url !== "x" ? `<img src="${esc(url)}" alt="">` : ""}</span><span class="pf-t"><b>${esc(im.src || `Picture ${k + 1}`)}</b><span class="mini">${s.cards.length} card${s.cards.length === 1 ? "" : "s"} · ${esc(modeName(modeOf(im)))}</span></span><span class="ic-set-btns"><button type="button" class="btn small" data-act="pro-dp-open" data-id="${esc(d.id)}|${esc(s.key)}"${s.cards.length >= 2 ? "" : " disabled"}>Practice</button>${edit ? `<button type="button" class="btn small" data-act="pro-ic-edit" data-id="${esc(d.id)}|${esc(s.key)}">Edit</button>` : ""}</span></li>`; }).join("")}</ul>`;
@@ -2290,7 +2295,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   });
   dlg.addEventListener("close", () => { if (dlg.open) return; OC = null; CF = null; DK = null; DP = null; });
   P.addFeature({id: "cards", name: "Smart Review", where: "On every deck: reviews spaced to how quickly you forget each card and timed for your exam, how much you're on track to remember, and picture cards from your slides", icon: '<rect x="3" y="6" width="14" height="14" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v12"/>'});
-  Object.assign(P, {FSRS, cardRated, cardPreview, examSafe, fsK, cardFace: face, cardThumb, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
+  Object.assign(P, {FSRS, cardRated, cardPreview, examSafe, fsK, cardFace: face, cardThumb, cardName, picturesOf, deckBtns, deckPanel, rememberOn, openStats, openImageCards: filesSheet, openImageEditor: openEditor, scanImage, scanPdf, cardsFor, studyCard, openDiagramPractice: practiceOpen, imageSets: setsOf, storeImage, imageBlob: blobOf});
 
   const css = document.createElement("style");
   css.textContent = `
@@ -3293,7 +3298,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     } catch (e) {}
   }
   function release(){
-    try { if (L && L.mode === "cards" && !L.preview) recordListen(); } catch (e) {}
+    // closed with cards marked: they come due today, with Undo, so a mark is never lost by tapping Done
+    try { if (L && L.mode === "cards" && !L.preview) { recordListen(L.unsure.size > 0); dueMarked(); } } catch (e) {}
     stopSpeech(); L = null;
     try { if ("mediaSession" in navigator) { navigator.mediaSession.metadata = null; ["play", "pause", "nexttrack", "previoustrack"].forEach(a => navigator.mediaSession.setActionHandler(a, null)); } } catch (e) {}
   }
@@ -3392,12 +3398,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     draw();
     const t = TTS(); if (t && !voices().length && "onvoiceschanged" in t) t.onvoiceschanged = () => { if (L) draw(); };
   }
-  // The cards marked I Wasn't Sure, read to the exam's readiness: right = heard and not marked, per exam topic. Once a session
-  // (again only if the marks changed since). quiet: no toast (the summary says it).
+  // The cards marked I Wasn't Sure, read to the exam's readiness: right = heard and not marked, per exam topic. Only cards studied
+  // before count: not marking a brand new card says nothing about knowing it. Once a session (again only if the marks changed since). quiet: no toast (the summary says it).
   function recordListen(quiet){
     if (!L || L.mode !== "cards" || L.preview || !window.SBPREP || !SBPREP.record) return [];
     const by = {};
-    L.heard.forEach(id => { const tp = L.topics[id]; if (!tp) return; const k = tp.examId + "|" + tp.topicId, g = by[k] || (by[k] = {examId: tp.examId, topicId: tp.topicId, right: 0, total: 0}); g.total++; if (!L.unsure.has(id)) g.right++; });
+    L.heard.forEach(id => { const tp = L.topics[id], it = L.items[id]; if (!tp || !(it && it.c.seen > 0)) return; const k = tp.examId + "|" + tp.topicId, g = by[k] || (by[k] = {examId: tp.examId, topicId: tp.topicId, right: 0, total: 0}); g.total++; if (!L.unsure.has(id)) g.right++; });
     const gs = Object.values(by).filter(g => g.total >= LISTEN_MIN), key = JSON.stringify(gs);
     if (!gs.length || key === L.recKey) return L.saved;
     L.recKey = key;
@@ -3405,23 +3411,26 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     L.saved = gs;
     return gs;
   }
-  // Study the N You Marked: they come due today (one undoable step), then Study opens on just those
-  function studyMarked(){
-    if (!L || !L.unsure.size) return;
-    recordListen(true);
-    const ids = [...L.unsure], today = todayISO(), byDeck = {};
-    ids.forEach(id => { const it = L.items[id]; if (it && it.deckId && state.decks[it.deckId]) (byDeck[it.deckId] = byDeck[it.deckId] || []).push(id); });
-    // (a card not studied yet is new, so it's in today's review already)
-    let n = 0;
-    const ch = Object.keys(byDeck).map(did => {
+  // The marked cards not due yet come due today (one undoable step). A card not studied yet is new, so it's in today's review already
+  function dueMarked(){
+    const today = todayISO(), by = {}; let n = 0;
+    L.unsure.forEach(id => { const it = L.items[id]; if (it && it.deckId && state.decks[it.deckId]) (by[it.deckId] = by[it.deckId] || []).push(id); });
+    const ch = Object.keys(by).map(did => {
       const d = clone(state.decks[did]); let k = 0;
-      d.cards.forEach(c => { if (byDeck[did].includes(c.id) && c.seen > 0 && c.due !== today) { c.due = today; k++; } });
+      d.cards.forEach(c => { if (by[did].includes(c.id) && c.seen > 0 && c.due > today) { c.due = today; k++; } });
       if (!k) return null; n += k; d.updated = Date.now();
       return {kind: "deck", id: did, after: d};
     }).filter(Boolean);
     if (ch.length) applyChanges(ch, `${n} card${n === 1 ? "" : "s"} you weren't sure of ${n === 1 ? "is" : "are"} due today`);
+    return Object.keys(by);
+  }
+  // Study the N You Marked: due today, then Study opens on just those
+  function studyMarked(){
+    if (!L || !L.unsure.size) return;
+    recordListen(true);
+    const ids = [...L.unsure], decks = dueMarked();
     if (dlg.open) dlg.close();
-    if (typeof startStudy === "function" && Object.keys(byDeck).length) startStudy(Object.keys(byDeck), ids);
+    if (typeof startStudy === "function" && decks.length) startStudy(decks, ids);
   }
 
   /* The sheet: the player first (the card, big, and its controls), then what to listen to, then Voice and Pace folded away */
@@ -3441,9 +3450,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const heard = L.heard.size, m = L.unsure.size;
     const saved = (L.saved || []).map(g => `${esc(tpName(g.examId, g.topicId))} (${g.right} of ${g.total} known)`).filter(Boolean);
     const ex = (L.saved || [])[0] ? exName(L.saved[0].examId) : "";
-    return `<div class="ls-end" role="status"><p><b>You heard ${heard} card${heard === 1 ? "" : "s"}.</b> ${m ? `You weren't sure of ${m}.` : heard ? "You were sure of every one." : ""}</p>
+    return `<div class="ls-end" role="status"><p><b>You heard ${heard} card${heard === 1 ? "" : "s"}.</b> ${m ? `You weren't sure of ${m}.` : ""}</p>
       ${saved.length && ex ? `<p class="mini">Counted toward your ${esc(ex)}: ${saved.join(", ")}.</p>` : ""}
-      ${m ? `<p class="mini">Study them now and they come back sooner.</p>` : ""}</div>`;
+      ${m ? `<p class="mini">Study them now, or tap Done and they're in today's review.</p>` : ""}</div>`;
   }
   function footHtml(){
     const m = L && L.mode === "cards" ? L.unsure.size : 0;

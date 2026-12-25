@@ -86,6 +86,8 @@ const AUTOPILOT = (() => {
       const a = Object.assign({}, t, {due: d});
       if (kind === "step" || kind === "prep" || (a.start && a.start > d)) a.start = d;
       if (a.slot) a.slot = "";
+      // a missed session keeps the day it was first planned for: the exam forecast's pace still counts the miss
+      if (kind === "prep" && t.due < today && !a.planDue) a.planDue = t.due;
       use(t, -1); use(a, 1); T[t.id] = a;
       out.changes.push({kind: "task", id: t.id, after: a});
       out.moves.push(Object.assign({id: t.id, title: t.title, from: t.due, to: d, kind, why, h: hrs(t)}, grp, kind === "prep" ? {sk: t.kind || "", topic: t.topic || ""} : {}, TIGHT ? {tight: 1} : {}));

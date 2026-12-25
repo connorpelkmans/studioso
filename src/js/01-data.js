@@ -329,6 +329,8 @@ function normTask(t){
   // extra credit (its weight is what it can add on top of 100%): only with a weight
   if (t.xc === true && Number(t.weight) > 0) t.xc = true; else delete t.xc;
   if (t.prep != null) t.prep = normPrep(t.prep);
+  // the day a prep session was first planned for, kept when it's missed and moved, so the forecast's pace still counts the miss
+  if (t.planDue !== undefined && !(t.prepFor && realDate(t.planDue))) delete t.planDue;
   if (t.docs != null) { t.docs = DOCLINK.norm(t.docs); if (!t.docs.length) delete t.docs; }
   ["breakdownOf", "step", "bdKind"].forEach(k => { if (typeof t[k] !== "string" || !t[k]) delete t[k]; });
   if (!isDate(t.bdDue)) delete t.bdDue;
