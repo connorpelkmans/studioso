@@ -2471,6 +2471,11 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   const cname = t => { const c = courseOf(t.courseId); return c ? courseLabel(c) : ""; };
   const foot = () => `<div class="pp-foot"><span>Printed from Studyboard, ${esc(new Date().toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"}))}</span><span>studyboardapp.com</span></div>`;
 
+  // the course after a title, unless the title already says it ("BIO 210 Midterm Exam: Heart anatomy")
+  const cAfter = t => { const l = cname(t); return l && !String(t.title || "").toLowerCase().includes(l.toLowerCase()) ? l : ""; };
+  // the time on the day: when it's due, or when a study session is booked for
+  const atOn = (t, d) => { if (t.time) return fmtTime(t.time); const p = t.type === "Study" && Array.isArray(t.pins) ? t.pins.find(x => x && x.date === d) : null; return p ? fmtTime(`${String(Math.floor(p.s / 60)).padStart(2, "0")}:${String(p.s % 60).padStart(2, "0")}`) : t.type === "Study" && t.slot ? fmtTime(t.slot) : ""; };
+
   /* The four pages */
   function weekHtml(o){
     const from = PR.week, to = addDays(from, 6), occ = o.classes ? schOccurrences(from, to).filter(x => !x.skipped && x.type !== "avail") : [];
@@ -2483,12 +2488,12 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       const lines = Math.max(1, 5 - cls.length - ts.length);
       return `<div class="pp-day"><div class="pp-dh"><b>${esc(parse(d).toLocaleDateString(undefined, {weekday: "long"}))}</b><span>${esc(fmtShort(d))}</span></div>
         ${cls.map(x => `<div class="pp-cl">${dot(x.c ? x.c.id : x.course ? x.course.id : "", o.color)}<b>${x.start ? esc(fmtTime(x.start)) : "All day"}</b><span>${esc(x.title)}${x.label && x.type === "meet" ? " · " + esc(x.label) : ""}${x.where ? " · " + esc(x.where) : ""}</span></div>`).join("")}
-        ${ts.map(t => { const c = courseOf(t.courseId); return `<div class="pp-tk${t.status === "done" ? " is-done" : ""}">${box(t.status === "done")}${dot(t.courseId, o.color)}<span>${MILESTONE(t.type) ? "<b>" : ""}${esc(t.title)}${MILESTONE(t.type) ? "</b>" : ""}${c ? ` <em>${esc(courseLabel(c))}</em>` : ""}${t.time ? ` <em>${esc(fmtTime(t.time))}</em>` : ""}</span></div>`; }).join("")}
+        ${ts.map(t => { const c = cAfter(t), at = atOn(t, d); return `<div class="pp-tk${t.status === "done" ? " is-done" : ""}">${box(t.status === "done")}${dot(t.courseId, o.color)}<span>${MILESTONE(t.type) ? "<b>" : ""}${esc(t.title)}${MILESTONE(t.type) ? "</b>" : ""}${c ? ` <em>${esc(c)}</em>` : ""}${at ? ` <em>${esc(at)}</em>` : ""}</span></div>`; }).join("")}
         ${o.lines ? Array.from({length: lines}, () => `<div class="pp-ln"></div>`).join("") : ""}</div>`;
     };
     const days = Array.from({length: 7}, (_, i) => day(addDays(from, i))).join("");
     return `<div class="pp-page"><div class="pp-head"><div><h1>Week of ${esc(fmtShort(from))} to ${esc(fmtShort(to))}</h1><p>${esc([P.termName(P.termRange().from), who()].filter(Boolean).join(" · "))}</p></div>
-      ${exams.length ? `<div class="pp-box"><b>Exams and Quizzes This Week</b>${exams.map(t => `<div>${esc(t.title)}${cname(t) ? " (" + esc(cname(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
+      ${exams.length ? `<div class="pp-box"><b>Exams and Quizzes This Week</b>${exams.map(t => `<div>${esc(t.title)}${cAfter(t) ? " (" + esc(cAfter(t)) + ")" : ""} · ${esc(parse(t.due).toLocaleDateString(undefined, {weekday: "short"}))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</div>`).join("")}</div>` : ""}</div>
       <div class="pp-week">${days}<div class="pp-day pp-notes"><div class="pp-dh"><b>Notes</b></div>${Array.from({length: 7}, () => `<div class="pp-ln"></div>`).join("")}</div></div>${foot()}</div>`;
   }
   function termHtml(o){
