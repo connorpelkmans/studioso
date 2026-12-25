@@ -61,7 +61,6 @@ Four rules, in this order. Nothing here adds a tab or a setting.
 | Quick Check stopped at 5 questions, and ending early saved nothing | 5 More Questions, and End Check scores what you answered |
 | Four missed labels were four identical "Heart diagram" lines | "Heart diagram: Left atrium", grouped in Last Look with Practice Diagram |
 
-
 ### Assignment Coach
 
 | Before | Now |
@@ -81,5 +80,43 @@ Four rules, in this order. Nothing here adds a tab or a setting.
 
 The Outline also shows what the paper is graded on, in one line.
 
+### Class Capture and PDFs
 
-<!-- CLASS -->
+| Before | Now |
+|---|---|
+| A class said "All in your plan" when the moved midterm in it wasn't | Every date heard is checked against the plan by name, number and date. It says so only when it's true |
+| "The midterm moved to Friday" added a second midterm | It offers to move the one you have, and says what you already have when it isn't sure |
+| Photo to Note added a task you already had | Dates already in the plan are unticked, and the note and its dates undo together |
+| A recording the app closed on was hidden at the bottom of a course page | Today's Plan and the course page show it as an unsaved recording, with Finish |
+| Transcribing a saved class later gave you the transcript and nothing else | It goes on to the summary, study notes and draft cards, as it does after Save |
+| A recording with only a ★ mark counted as having a transcript; silence and empty files failed oddly | Only words count, and silence or an empty file is named |
+| An uploaded recording was filed under today | It goes to the class held when the file was made, and you can change it |
+| Ask This PDF on a long PDF could say it found nothing for "What's the main point?" | It reads across the whole PDF and says how many pages it used |
+| Study on "the whole PDF" quietly stopped partway | It says which pages it used and offers the ones still to go |
+| A scan was a dead end in both | A Recognize Text button |
+| Cards made from a PDF were lost if you closed before adding them | They wait on that PDF until you add them or throw them away |
+| "How much is left?" could cover the Lecture Capture button as class began | It waits until class is over |
+
+An audio file in Files now has Make Class Notes, Lecture Capture has Upload a Recording, and past classes with nothing captured say No notes.
+
+### Holiday presents
+
+A present now waits while you're in the middle of cards, a quiz, a focus session or a class recording, so it no longer opens over your work.
+
+## How it was checked
+
+- Each change was tried in the running app at computer and phone size, and has a browser test: `coach`, `autopilot`, `pro-tools`, `print`, `companion-present`, `exam-coach`, `assignment-coach` and `class-capture` (all `tests/*.e2e.js`).
+- Some older tests were updated because the behaviour changed on purpose, such as the word count that no longer includes the reference list, and the forecast that no longer rises when sessions are moved.
+
+## Not checked
+
+- The writing in real AI answers. Every AI reply here was a stand-in.
+- A real microphone in a real classroom, recordings of an hour or more, and real files in online storage.
+- Real Apple or Google purchases, live calendar accounts and Google Docs or Word links.
+- PDF signing, form filling, comparing, conversions and passwords were not reviewed this time.
+- Screen readers and real phones. Phone checks used a phone-sized window.
+
+## Left for later
+
+- Moving a missed study session by hand doesn't mark it as missed in the exam forecast. Autopilot, Catch Up, Re-Plan and Coach do.
+- On a phone, a reminder message can cover the top of an open sheet for a few seconds.
