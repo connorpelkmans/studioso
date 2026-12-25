@@ -30,16 +30,16 @@
         eyes: {lx: 44.6, rx: 75.4, y: 50, r: 4.2, style: "round", color: "#2A1C16"},
         mouth: {x: 60, y: 66.2, w: 3, color: "#3A2620"},
         cheeks: {lx: 40.6, rx: 79.4, y: 59.6, w: 4.2, h: 2.5, color: "#F2A08E"},
-        anchors: {top: [60, 28, 1, 0], neck: [60, 76, 1, 0, 50, 56], chest: [60, 89, 0.62], back: [86, 82, 0.85], hands: [60, 98, 0.9]},
+        anchors: {top: [60, 29.4, 1, 0], neck: [60, 76, 1, 0, 50, 56], chest: [60, 89, 0.62], back: [86, 82, 0.85], hands: [60, 98, 0.9]},
         lines: {
-          tap: ["Mm? I'm up. I was up the whole time.", "I had gum leaves for breakfast. And lunch.", "You do the next one, I'll hold the branch.", "This is my third nap spot today.", "I don't rush. I've never fallen off yet.", "Is it question four already? You're quick.", "It's cooler in the shade. Budge up."],
+          tap: ["Mm? I'm up. I was up the whole time.", "I had gum leaves for breakfast. And lunch.", "You do the next one, I'll hold the branch.", "This is my third nap spot today.", "I don't rush. I haven't fallen off yet.", "Is it question four already? You're quick.", "It's cooler in the shade. Scoot over."],
           pet: ["Ears are good. Ears are very good.", "Keep that up and I'll nod off."],
           hello: ["Oh, you're here. I kept some shade for you.", "Hello. I only just woke up."],
           morning: ["Morning. The magpies started without us.", "Morning. I'll be awake in a minute."],
           night: ["This is when I'm meant to be awake. Your turn to sleep.", "Off to bed. I'll mind the tree."],
           focus: ["I'll sit here and not say anything.", "Quiet as a tree up here."],
-          done: ["That's the lot? I'd clap, but I'm holding on.", "All done. Now we both get a nap."],
-          task: ["One less thing.", "Ticked. Good on you.", "That one's done. Next branch.", "I saw that. Well done."],
+          done: ["That's all of it? I'd clap, but I'm holding on.", "All done. Now we both get a nap."],
+          task: ["One less thing.", "Checked off. Good on you.", "That one's done. Next branch.", "I saw that. Well done."],
           break: ["Have a drink. It's hot out there.", "Ten minutes. I'll use all of them."]
         }
       },
@@ -66,7 +66,7 @@
         eyes: {lx: 48.4, rx: 71.6, y: 43.6, r: 4.2, style: "round", color: "#22140F"},
         mouth: {x: 60, y: 63.4, w: 3.2, color: "#1C2830"},
         cheeks: {lx: 41, rx: 79, y: 49, w: 3.6, h: 2.1, color: "#E58A74"},
-        anchors: {top: [60, 24.6, 0.88, 0], neck: [60, 77, 1, 0, 48, 52], chest: [60, 91, 0.6], back: [84, 84, 0.85], hands: [60, 98, 0.9]},
+        anchors: {top: [60, 25.2, 0.88, 0], neck: [60, 77, 1, 0, 48, 52], chest: [60, 91, 0.6], back: [84, 84, 0.85], hands: [60, 98, 0.9]},
         lines: {
           tap: ["I found eleven yabbies this morning. Eleven!", "I'm not a duck. People keep asking.", "Do you want to see my tail? It's flat.", "I shut my eyes to dive. I still find things.", "My burrow goes four meters into the bank.", "Read that one again, I had water in my ears.", "I left bubbles so you'd know where I was."],
           pet: ["Careful, I'm still a bit wet.", "That's my bill. It tickles."],
@@ -81,7 +81,7 @@
       },
       {
         id: "australia-lammie", name: "Lammie", kind: "Lamington", pose: "stand", wearColor: "#C24A5A",
-        bio: "Baked on a Saturday for the school fete and never got sold. Fine with that.",
+        bio: "Baked on a Saturday for the school fair and never got sold. Fine with that.",
         idle: ["bounce", "headTilt"], cheer: "bounce",
         parts: {
           armL: {svg: `<path d="M33.600 77Q23.600 79 21.600 87Q21.400 92.600 26.800 92.400Q31.600 91.600 36 85.600Z" fill="#6B4030" ${O}/>`, pivot: [34, 81]},
@@ -100,11 +100,11 @@
         cheeks: {lx: 39.6, rx: 73.6, y: 59.4, w: 4, h: 2.4, color: "#E58A74"},
         anchors: {top: [62, 30, 1, 0], neck: [57, 74, 1, 0, 54, 54], chest: [57, 87, 0.6], back: [90, 70, 0.8], hands: [57, 90, 0.85]},
         lines: {
-          tap: ["Mind the coconut. It gets everywhere.", "I'm sponge all the way through, except the jam.", "Someone cut me square. Nearly.", "The tin I came in had a picture of a horse on it.", "I was two dollars. Three for five.", "Don't lean on me, I'm soft in the middle.", "I've been on this plate since Saturday."],
+          tap: ["Mind the coconut. It gets everywhere.", "I'm sponge all the way through, except the jam and cream.", "Someone cut me square. Nearly.", "The tin I came in had a picture of a horse on it.", "I was two dollars. Three for five.", "Don't lean on me, I'm soft in the middle.", "I've been on this plate since Saturday."],
           pet: ["That's chocolate on your hand now.", "Oh. I lost a bit of coconut there."],
           hello: ["There you are. I saved you a plate.", "Hello! Come in, the kettle's on."],
           morning: ["Morning. Cake for breakfast is allowed today.", "Good morning. I sat out overnight. I'm fine."],
-          night: ["Put a tea towel over me, will you?", "Goodnight. Mind the ants."],
+          night: ["Put a dish towel over me, will you?", "Goodnight. Mind the ants."],
           focus: ["I'll stay on the plate. You get on with it.", "No crumbs from me."],
           done: ["That's a full tray. Good work.", "Done! Now you can have morning tea."],
           task: ["One more off the tray.", "Neat edges on that one.", "That'll do nicely.", "Done. Next slice."],

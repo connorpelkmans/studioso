@@ -5,7 +5,7 @@ var aviation_gc = null;
 function aviation_ctx() { return aviation_gc || (aviation_gc = document.createElement('canvas').getContext('2d')); }
 // a lamp: a flat dot
 function aviation_dot(c, col, x, y, r, a) { if (a <= 0.01 || r <= 0) return; c.globalAlpha = Math.min(1, a); c.fillStyle = col; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); c.globalAlpha = 1; }
-// a list of [path, colour, stroke] made ready for canvas, and drawn
+// a list of [path, color, stroke] made ready for canvas, and drawn
 function aviation_comp(list) { return list.filter(function (q) { return q[0]; }).map(function (q) { var o = q[2] && typeof q[2] === 'object' ? q[2] : {w: q[2] || 0}; return {p: new Path2D(q[0]), c: q[1], w: o.w || 0, eo: o.eo, butt: o.butt, da: o.da ? o.da.split(' ').map(Number) : null, off: o.off || 0}; }); }
 function aviation_put(c, L) { for (var i = 0; i < L.length; i++) { var q = L[i]; if (q.w) { c.strokeStyle = q.c; c.lineWidth = q.w; c.lineCap = q.butt ? 'butt' : 'round'; c.lineJoin = 'round'; if (q.da) { c.setLineDash(q.da); c.lineDashOffset = q.off; } c.stroke(q.p); if (q.da) c.setLineDash([]); } else { c.fillStyle = q.c; c.fill(q.p, q.eo ? 'evenodd' : 'nonzero'); } } }
 function aviation_vg(y0, y1, st) { var g = aviation_ctx().createLinearGradient(0, y0, 0, y1); st.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }
@@ -16,8 +16,8 @@ ENGINES.aviation = function (A, v, dk) {
   // ---- things made once
   var PLANE = aviation_comp(aviation_plane(C)), DINO = aviation_comp(aviation_dino(C, A.dino[2])), YOKE = A.yokes.map(function (y) { return aviation_comp(aviation_yoke(C, y[2], y[3])); }), LEV = A.levs.map(function (l) { return aviation_comp(aviation_lever(C, l.k, l.bx - l.x, l.by - l.y, u * (ph ? 1.12 : 1.02))); });
   // the scene's own clouds, each drawn once and thrown about after that
-  function puff(k, s, f, c) { var cv = document.createElement('canvas'); cv.width = 650; cv.height = 550; var o = cv.getContext('2d'), m = {A: [54, 53], B: [146, 29], C: [130, 36], D: [43, 11]}[k], q = aviation_cloud(k, 325 - f * m[0] * s, 275 + m[1] * s, s, f); [[q[0], c[0]], [q[1], c[1]], [q[2], c[2]], [q[3], c[1]]].forEach(function (z) { if (z[0]) { o.fillStyle = z[1]; o.fill(new Path2D(z[0])); } }); return cv; }
-  var PUFF = [puff('A', 3.7, 1, C.clN), puff('C', 2.1, -1, C.clN), puff('B', 1.85, 1, C.clN)], WISP = [puff('D', 5.4, 1, C.clM), puff('D', 5.4, -1, C.clM)];
+  function puff(k, s, f, c) { var cv = document.createElement('canvas'); cv.width = 650; cv.height = 550; var o = cv.getContext('2d'), m = {A: [131, 26], B: [159, 12], C: [173, 20], D: [63, 6]}[k], q = aviation_cloud(k, 325 - f * m[0] * s, 275 + m[1] * s, s, f); [[q[0], c[0]], [q[1], c[1]]].forEach(function (z) { if (z[0]) { o.fillStyle = z[1]; o.fill(new Path2D(z[0])); } }); return cv; }
+  var PUFF = [puff('A', 2.4, 1, C.clN), puff('C', 1.8, -1, C.clN), puff('B', 1.95, 1, C.clN)], WISP = [puff('D', 4.6, 1, C.clM), puff('D', 4.6, -1, C.clM)];
   // numbers for the screens, each made the first time it's wanted
   var NUM = {}; function num(s, h) { var key = s + '|' + h; return NUM[key] || (NUM[key] = new Path2D(aviation_tx(s, 0, 0, h))); }
   function text(c, s, x, y, h, col, w) { c.save(); c.translate(x, y); c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(num(String(s), h)); c.restore(); }
@@ -58,7 +58,7 @@ ENGINES.aviation = function (A, v, dk) {
     c.save(); c.translate(-RX, 0); c.fillStyle = dk ? '#2B3A3D' : '#C9BE94'; c.fill(HILL[0]); c.fillStyle = dk ? '#17211F' : '#93A06A'; c.fill(HILL[1]); c.restore();
     c.fillStyle = gGrass; c.fillRect(-W, 0, W * 2, H);
     var lift = 1 + rise * 2.4, RHl = RH * lift, y = function (z) { return RHl / z; }, x = function (q, z) { return q * RW / z; }, band = function (q0, q1, z0, z1) { c.moveTo(x(q0, z0), y(z0)); c.lineTo(x(q1, z0), y(z0)); c.lineTo(x(q1, z1), y(z1)); c.lineTo(x(q0, z1), y(z1)); c.closePath(); };
-    // mown stripes, the tarmac, its white edges, the centre line running at us
+    // mown stripes, the tarmac, its white edges, the center line running at us
     var per = 1.6, off = s % per, z, n, zn = 0.36;
     c.fillStyle = dk ? 'rgba(170,190,170,0.05)' : 'rgba(120,132,66,0.22)'; c.beginPath(); for (n = 0; n < 9; n++) { z = n * per - off; if (z + per * 0.5 < zn) continue; band(-9, 9, Math.max(zn, z), z + per * 0.5); } c.fill();
     c.fillStyle = gTar; c.beginPath(); band(-1, 1, zn, 40); c.fill();
@@ -138,7 +138,7 @@ ENGINES.aviation = function (A, v, dk) {
         formation(ca, T); }
 
       // ================ inside ================
-      var now = new Date(), clock = [now.getHours() % 12, now.getMinutes(), now.getSeconds()];
+      var sec = (dk ? 564 : 412) * 60 + 8 + Math.floor(t), clock = [Math.floor(sec / 3600) % 12, Math.floor(sec / 60) % 60, sec % 60];   // 6:52 in the morning, 9:24 at night, and on from there
       DIAL.forEach(function (d) { var c = cb, r = d.r; c.save(); c.translate(d.x, d.y);
         if (d.k === 'adi') { c.save(); c.clip(d.clip); c.rotate(roll); var py = pitch * r * 1.7 + r * 0.1; c.fillStyle = C.adSky; c.fillRect(-r * 1.5, -r * 2, r * 3, r * 2 + py + 1); c.fillStyle = C.adGnd; c.fillRect(-r * 1.5, py, r * 3, r * 2.5); c.translate(0, py); c.strokeStyle = C.adLn; c.lineWidth = Math.max(1, r * 0.03); c.lineCap = 'round'; c.stroke(d.lad); c.restore(); }
         else if (d.k === 'dg') { c.rotate(-head * Math.PI / 180); aviation_put(c, d.card); }

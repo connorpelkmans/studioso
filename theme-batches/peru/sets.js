@@ -24,7 +24,7 @@ COMP_SET_PARTS.push((K, T) => {
   ];
 
   const face = [
-    // Peru: round specs whose rims are wound with wool in three colours
+    // Peru: round specs whose rims are wound with wool in three colors
     {id: "set-wovenspecs", name: "Woven-Rim Specs", def: MAG, art: g => {
       const q = R => f(2 * Math.PI * R * .94 / 12);
       return `${bridge(g, 2.4, 1.8, WS(MAG))}${temples(g, 1.6, WS(MAG))}${pair(g, R => `<circle r="${f(R * .94)}" fill="#BFF2EE" fill-opacity=".22" stroke="${INK}" stroke-width="4.6"/><circle r="${f(R * .94)}" fill="none" ${WS(MAG)} stroke-width="2.7"/><circle r="${f(R * .94)}" fill="none" stroke="${YEL}" stroke-width="2.7" stroke-dasharray="${f(q(R) * .5)} ${f(q(R) * 1.5)}"/><circle r="${f(R * .94)}" fill="none" stroke="${TUR}" stroke-width="2.7" stroke-dasharray="${f(q(R) * .5)} ${f(q(R) * 1.5)}" stroke-dashoffset="${f(-q(R))}"/>${shine(R * .84)}<g transform="translate(${f(R * .8)} ${f(-R * .78)})">${yarn(0, 0, 1.5, `fill="${ORG}"`, .8)}</g>`)}`; }}

@@ -4,7 +4,7 @@
   Object.assign(FX_SHAPES, {
     avplane: {d: "M0 -11Q1.7 -9.6 1.7 -6V-2.6L11 2.6V5L1.7 2.4V6.6L4.6 9V10.8L0 9.6L-4.6 10.8V9L-1.7 6.6V2.4L-11 5V2.6L-1.7 -2.6V-6Q-1.7 -9.6 0 -11Z"},
     avwings: {d: "M0 -4.4A4.4 4.4 0 1 1 0 4.4A4.4 4.4 0 1 1 0 -4.4ZM4.8 -2.6Q9 -5 13 -4Q12 -2.6 12.6 -1.8Q10 -1.6 10.4 -0.4Q8 -0.2 8.4 1Q6.4 1.4 4.8 1.4ZM-4.8 -2.6Q-9 -5 -13 -4Q-12 -2.6 -12.6 -1.8Q-10 -1.6 -10.4 -0.4Q-8 -0.2 -8.4 1Q-6.4 1.4 -4.8 1.4Z"},
-    avcloud: {d: "M-10 5C-13 3 -11 -1 -8 -0.6C-9 -5 -3 -7.6 -0.4 -5C2 -7 5.6 -5.4 5.4 -2.4C7 -3.4 9 -2 8.6 -0.4C12 -0.6 13 3.6 10 4.6Q0 6 -10 5Z"}
+    avcloud: {d: "M-14 3L-8 1Q-6 -5 0 -4.4Q4 -4 5 -1L8 0.4L14 2.6L8 4L3 3.4L-2 5L-8 3.8Z"}
   });
 
   MAJ_THEMES.push({
@@ -18,6 +18,6 @@
       .concat(fxBurst(W, H, n(10), "avwings", ["#D9A441", "#C68E2C"], [[0.3, 1.02], [0.7, 1.02]], {smin: 13, smax: 18}).map(p => Object.assign(p, {vr: fxR(-0.03, 0.03)})),
         fxFall(W, H, n(26), "confetti", d ? ["#EE7329", "#EDE3CA", "#4C7084", "#D9A441"] : ["#EE7329", "#FBF1D9", "#2F5A73", "#D9A441"], {sway: 1.6, flip: true, smin: 6, smax: 10, vmin: 1.2, vmax: 2.4}),
         fxTw(W, H, n(16), "avcloud", d ? ["#53656D", "#6C7E87"] : ["#FFF9EA", "#C3CDCB"], {smin: 9, smax: 17, glow: 0}))},
-    tag: "A small aeroplane's cockpit seen from the left seat: round dials in a sage green panel, six levers, a checklist clipped to the second yoke, a toy dinosaur on the glareshield, and outside the glass a runway, fields, morning clouds and an orange biplane"
+    tag: "A small airplane's cockpit seen from the left seat: round dials in a sage green panel, six levers, a checklist clipped to the second yoke, a toy dinosaur on the glareshield, and outside the glass a runway, fields, morning clouds and an orange biplane"
   });
 })();

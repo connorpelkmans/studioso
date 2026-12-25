@@ -19,7 +19,7 @@
     companions: [
       {
         id: "theatre-encore", name: "Encore", kind: "Velvet Curtain", pose: "stand", wearColor: "#1C6068", scarfOverArms: true,
-        bio: "The house curtain from a very small theatre. He opens early because he likes to see who's come in.",
+        bio: "The house curtain from a very small theater. He opens early because he likes to see who comes in.",
         idle: ["sway", "wave", "topBob"], cheer: "bounce",
         parts: {
           feet: `<path d="M41 103Q41 98 48 98H55Q57 104 56 110H40Q36.6 110 37 107Q38 103.6 41 103Z" fill="#5A3823" ${O}/><path d="M79 103Q79 98 72 98H65Q63 104 64 110H80Q83.4 110 83 107Q82 103.6 79 103Z" fill="#5A3823" ${O}/><path d="M41 105.4Q44 103.4 47 104.2M79 105.4Q76 103.4 73 104.2" fill="none" stroke="#A9764A" stroke-width="1.8" stroke-linecap="round"/>`,
@@ -37,17 +37,17 @@
         eyes: {lx: 51, rx: 69, y: 63.4, r: 4.4, style: "sparkle", color: "#33130F"},
         mouth: {x: 60, y: 72.4, w: 3.2, color: "#33130F"},
         cheeks: {lx: 47.4, rx: 72.6, y: 70.4, w: 3.2, h: 2.1, color: "#FF9A86"},
-        anchors: {top: [60, 27, 0.96], neck: [60, 81, 1], chest: [60, 92, 0.52], back: [86, 84, 0.85], hands: [60, 96, 0.85]},
+        anchors: {top: [60, 27, 0.96], neck: [60, 81, 1, 0, 62, 84], chest: [60, 92, 0.52], back: [86, 84, 0.85], hands: [60, 96, 0.85]},
         lines: {
-          tap: ["I can see row F from here. Someone's left an umbrella.", "Want me to close for a bit? I can close for a bit.", "I've been rehearsing standing still.", "Velvet's heavier than it looks, you know.", "You could read it out loud. I won't tell the balcony.", "I had a moth once. We don't discuss it.", "Whenever you're ready. I open slowly on purpose.", "That line you just wrote sounded good from up here."],
+          tap: ["I can see row F from here. Someone left an umbrella.", "Want me to close for a bit? I can close for a bit.", "I've been rehearsing standing still.", "Velvet's heavier than it looks, you know.", "You could read it out loud. I won't tell the balcony.", "I had a moth once. We don't discuss it.", "Whenever you're ready. I open slowly on purpose.", "That line you just wrote sounded good from up here."],
           pet: ["Oh! Smooth it the other way, that's nicer.", "Careful, the fringe tickles."],
           hello: ["There you are. I held the curtain for you.", "Come in, come in! Your seat's still warm."],
-          morning: ["Morning! The house lights are up and it smells like floor polish.", "Good morning. Nobody's in yet, so sit anywhere you like."],
-          night: ["That's the last show for today. Lights off soon.", "I'm coming down now. Good night, you were lovely."],
+          morning: ["Morning! The house lights are up and it smells like floor polish.", "Good morning. Nobody's here yet, so sit anywhere you like."],
+          night: ["That's the last show for today. Lights off soon.", "I'm coming down now. Good night, you were great."],
           focus: ["Hush, everyone. They're working.", "I'll keep the noise on the other side."],
           done: ["Bravo! Take a bow, I mean it!", "They're standing up! Even the man in row C!"],
           task: ["Applause! Actual applause!", "And that's the end of that scene.", "Off it goes, stage left.", "Did you see that? I had the best view."],
-          break: ["Fifteen minutes. There's ice cream in the lobby.", "Go and stretch your legs, I'll ring the bell."]
+          break: ["Fifteen minutes. The line in the lobby is short right now.", "Go stretch your legs. I'll flick the lights when it's time."]
         }
       },
       {
@@ -60,7 +60,7 @@
           earL: {svg: ear, pivot: [40, 47]},
           earR: {svg: `${flip(ear)}<path d="M91.6 25.4L96.4 30.4L93 34.4" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M86.4 28L98.4 36.6L95.4 40.4L83.6 31.8Z" fill="#E9F07A" ${OW(2)}/>`, pivot: [80, 47]},
           body: `${LG("theatre-cue-b", [[0, "#B49A86"], [1, "#8D7360"]])}
-            <path d="M60 68C76 68 85 82 86 94C87 106 78 111 60 111C42 111 33 106 34 94C35 82 44 68 60 68Z" fill="url(#theatre-cue-b)" ${O}/><path d="M60 78C69 78 73.6 88 73 98C72.4 106.4 47.6 106.4 47 98C46.4 88 51 78 60 78Z" fill="#F7E6D0"/>
+            <path d="M60 68C80.4 68 86 82 86.6 94C87 106 78 111 60 111C42 111 33 106 33.4 94C34 82 39.6 68 60 68Z" fill="url(#theatre-cue-b)" ${O}/><path d="M60 78C69 78 73.6 88 73 98C72.4 106.4 47.6 106.4 47 98C46.4 88 51 78 60 78Z" fill="#F7E6D0"/>
             <ellipse cx="46" cy="109" rx="7.6" ry="4" fill="#F2A99A" ${O}/><ellipse cx="74" cy="109" rx="7.6" ry="4" fill="#F2A99A" ${O}/><path d="M37.4 92Q39 85.4 43 81.4" fill="none" stroke="#E0CBB6" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>`,
           armL: {svg: `<ellipse cx="38" cy="93" rx="5" ry="7.4" transform="rotate(24 38 93)" fill="#A98E79" ${O}/><path d="M33.4 97.4Q35 100 38 99" fill="none" stroke="#F2A99A" stroke-width="2.6" stroke-linecap="round"/>`, pivot: [42, 87]},
           armR: {svg: `<ellipse cx="82" cy="93" rx="5" ry="7.4" transform="rotate(-24 82 93)" fill="#A98E79" ${O}/><path d="M86.6 97.4Q85 100 82 99" fill="none" stroke="#F2A99A" stroke-width="2.6" stroke-linecap="round"/>`, pivot: [78, 87]},
@@ -72,15 +72,15 @@
         eyes: {lx: 48.2, rx: 71.8, y: 53.6, r: 4.8, style: "sparkle", color: "#2A1A14"},
         mouth: {x: 60, y: 69.4, w: 3, color: "#2A1A14", style: "cat"},
         cheeks: {lx: 40.4, rx: 79.6, y: 61.4, w: 3.8, h: 2.4, color: "#F2958A"},
-        anchors: {top: [60, 30.4, 0.88], neck: [60, 81, 0.95], chest: [60, 94, 0.56], back: [84, 88, 0.8], hands: [60, 100, 0.85]},
+        anchors: {top: [60, 30.4, 0.88], neck: [60, 82, 0.94, 0, 45, 66], chest: [60, 94, 0.56], back: [84, 88, 0.8], hands: [60, 100, 0.85]},
         lines: {
-          tap: ["Stand by. And... go!", "Watch the third board. It squeaks.", "I put tape on the floor where you're meant to sit.", "I've moved the castle twice today. By myself.", "Psst. You're doing fine, nobody's looking.", "If you hear scratching, that's me and the crackers.", "Everything's ready on my side. How's yours?", "Need more light? I've got a flashlight."],
+          tap: ["Stand by. And... go!", "Watch the third board. It squeaks.", "I put tape on the floor where you're supposed to sit.", "I've moved the castle twice today. By myself.", "Psst. You're doing fine, nobody's looking.", "If you hear scratching, that's me and the crackers.", "Everything's ready on my side. How's yours?", "Need more light? I've got a flashlight."],
           pet: ["Eep! Not while I'm holding the flashlight.", "Mmm. Behind the taped ear, please."],
           hello: ["You're on in five. No rush.", "Oh good, you're here. I kept your chair."],
           morning: ["Morning! I swept. There was so much confetti.", "First one in gets the good chair. It's you."],
           night: ["Show's over. I'll check the doors, you go to bed.", "Follow my flashlight, the stairs are this way."],
           focus: ["Quiet backstage, please.", "I'm sitting on my tail so it won't knock anything over."],
-          done: ["Every cue on time! I checked them all off.", "That's the whole show done. I'll get the broom."],
+          done: ["Every cue on time! I checked them all off.", "That's the whole show. I'll get the broom."],
           task: ["Go! Yes! Done!", "Check. Next page.", "Clean exit.", "I wrote that one down in the book."],
           break: ["There's tea by the sink. Watch the wet paint.", "Put your feet up, I'll watch the ropes."]
         }
@@ -108,16 +108,16 @@
         eyes: {lx: 50.4, rx: 69.6, y: 54, r: 4.6, style: "sparkle", color: "#2A140A"},
         mouth: {x: 60, y: 63, w: 3.4, color: "#2A140A"},
         cheeks: {lx: 46.4, rx: 73.6, y: 61.4, w: 3.4, h: 2.2, color: "#FF8E6E"},
-        anchors: {top: [60, 30.4, 0.98], neck: [60, 80, 0.95], chest: [60, 92.4, 0.56], back: [86, 88, 0.8], hands: [60, 92, 0.85]},
+        anchors: {top: [60, 30.4, 0.98], neck: [60, 82, 0.95, 0, 62, 74], chest: [60, 92.4, 0.56], back: [86, 88, 0.8], hands: [60, 92, 0.85]},
         lines: {
           tap: ["I've got a crown in here somewhere. Hang on.", "I had two gloves once. Now I've got one glove.", "Put your worries in, I'll sit on the lid.", "My left wheel sticks. Push gently.", "Somebody once packed me with a sandwich still inside. Once.", "You need a hat for this. I always say that.", "I've been to forty towns and seen the back door of each one.", "Don't mind the sword. It's rubber."],
-          pet: ["Mind your fingers, that latch snaps!", "Ooh, a polish. It's been years."],
+          pet: ["Watch your fingers, that latch snaps!", "Ooh, a polish. It's been years."],
           hello: ["Unpack your things, there's room next to me.", "Hello again! I found a glove. Not the one we need."],
-          morning: ["Good morning! My hinges are a bit stiff. Yours?", "Up we get. Lots to unpack today."],
-          night: ["Lid down, latch shut. Sleep well.", "Pop your books in here till tomorrow."],
-          focus: ["Not a rattle out of me.", "Lid closed. Carry on."],
-          done: ["Well, that's properly packed away!", "I'd throw my hat up, but I'd have to find it."],
-          task: ["In it goes. Clunk!", "One less thing to carry.", "Latched!", "Stamped and labelled."],
+          morning: ["Good morning! My hinges are a little stiff. Yours?", "Up we go. Lots to unpack today."],
+          night: ["Lid down, latch shut. Sleep well.", "Put your books in here till tomorrow."],
+          focus: ["Not a rattle out of me.", "Lid closed. Keep going."],
+          done: ["Well, that's all packed away!", "I'd throw my hat up, but I'd have to find it."],
+          task: ["In it goes. Clunk!", "One less thing to carry.", "Latched!", "Stamped and labeled."],
           break: ["Sit on me for a minute. I'm built for it.", "Have a drink of water. Crowns off."]
         }
       }

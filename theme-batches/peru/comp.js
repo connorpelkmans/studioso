@@ -41,7 +41,7 @@
         eyes: {lx: 46.8, rx: 73.2, y: 42.6, r: 5, style: "sparkle", color: "#2E1A1A"},
         mouth: {x: 60, y: 60.8, w: 2.6, style: "cat", color: "#3A2020"},
         cheeks: {lx: 43, rx: 77, y: 51.6, w: 4, h: 2.5, color: "#FF9AA8"},
-        anchors: {top: [60, 21.5, 0.95, 0], neck: [60, 74, 1, 0, 42, 56], chest: [60, 86.5, 0.56], back: [88, 84, 0.85], hands: [60, 101, 0.9]},
+        anchors: {top: [60, 22, 0.95, 0], neck: [60, 74, 1, 0, 42, 56], chest: [60, 86.5, 0.56], back: [88, 84, 0.85], hands: [60, 101, 0.9]},
         lines: {
           tap: ["I walked down from the top terrace to see you.", "Four hundred steps this morning. I counted.", "That's my ear tassel. The pink one's new.", "Hm. Hmmm. That's how llamas talk.", "I only spit at my cousin. You're safe.", "You carry the book, I'll carry the potatoes.", "Stop at the wall there and look back. See?"],
           pet: ["Under the chin. There.", "My wool's still damp from the mist."],
@@ -49,7 +49,7 @@
           morning: ["Morning. The sun gets to our side first.", "Morning! The grass is still frosty."],
           night: ["It gets cold up here at night. Go in.", "Goodnight. I sleep with my legs tucked under."],
           focus: ["I'll chew quietly.", "Go on, I'm only looking at the view."],
-          done: ["That's the top step. Turn round and look!", "Done! I'd carry that down for you."],
+          done: ["That's the top step. Turn around and look!", "Done! I'd carry that down for you."],
           task: ["Up one terrace.", "That one's done. Same pace, next one.", "Good. Watch the loose stone.", "Another step."],
           break: ["Sit on the wall a minute.", "Have some water. You're high up here."]
         }
@@ -86,7 +86,7 @@
       },
       {
         id: "peru-viska", name: "Viska", kind: "Mountain Viscacha", pose: "sit", wearColor: "#D9783A",
-        bio: "Not a rabbit, a sort of chinchilla. Sits on the same warm stone every day.",
+        bio: "Not a rabbit, a cousin of the chinchilla. Sits on the same warm stone every day.",
         idle: ["earTwitch", "tailSwish", "headTilt"], cheer: "hop",
         neck: [60, 75],
         parts: {
@@ -110,7 +110,7 @@
         eyes: {lx: 47.6, rx: 72.4, y: 50.4, r: 5, style: "sparkle", color: "#2A1C16"},
         mouth: {x: 60, y: 64.8, w: 2.4, style: "cat", color: "#3A2620"},
         cheeks: {lx: 38, rx: 82, y: 60, w: 4.4, h: 2.7, color: "#FF9A8E"},
-        anchors: {top: [60, 29.5, 0.95, 0], neck: [60, 77, 1, 0, 50, 58], chest: [60, 90, 0.6], back: [86, 82, 0.85], hands: [60, 97, 0.9]},
+        anchors: {top: [60, 29.8, 0.95, 0], neck: [60, 79.6, 1, 0, 50, 58], chest: [60, 90, 0.6], back: [86, 82, 0.85], hands: [60, 97, 0.9]},
         lines: {
           tap: ["I wasn't asleep. I was facing the sun.", "This stone's warm until about four.", "I'm not a rabbit, by the way.", "I can jump that gap. I just don't feel like it.", "There were tourists on my rock this morning.", "My tail curls up when I sit. I don't do it on purpose.", "You're still on that page? No rush."],
           pet: ["Behind the ears, please.", "You got the whiskers."],

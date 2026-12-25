@@ -37,7 +37,7 @@
         <path d="M42.6 27.6L50.6 29.6" stroke="#C8412E" stroke-width="2.4" stroke-linecap="round"/><path d="M49 30L58 33.6L55.4 44L46.8 40.6Z" fill="#FBF4DF" ${S1}/><path d="M50.8 35L55 36.6M50 38L53 39.2" stroke="#2F5A73" stroke-width="1.3" stroke-linecap="round"/>`
     }},
     pins: [
-      {id: "tp-aviation-wings", name: "Pilot Wings Pin", kind: "badge", desc: "Brass wings round a petrol enamel disc. The left tip is bent a little, as they always are.",
+      {id: "tp-aviation-wings", name: "Pilot Wings Pin", kind: "badge", desc: "Brass wings around a teal enamel disc. The left tip is bent a little, as they always are.",
         svg: `<svg viewBox="0 0 30 30"><path d="M10 13Q5 7.8 .8 10.4Q2.4 11.8 1.6 13.2Q3.8 13 3.6 15Q5.8 15 6 17.2Q8 17 10 18.6Z" fill="#D9A441" stroke="#6B4712" stroke-width=".8"/><path d="M20 13Q25 7.4 29.4 9.4Q28 11.4 28.6 12.6Q26.4 12.8 26.6 14.8Q24.2 15 24 17.2Q22 17 20 18.6Z" fill="#D9A441" stroke="#6B4712" stroke-width=".8"/><path d="M8.6 14.4L4.4 11.8M8.6 16L5.4 14.4M21.4 14.4L26 11M21.4 16L25.4 13.6" stroke="#8F6420" stroke-width=".7"/>
           <circle cx="15" cy="15" r="8.4" fill="#D9A441" stroke="#6B4712" stroke-width=".8"/><circle cx="15" cy="15" r="6.7" fill="#2F5A64"/><path d="M15 9.6Q16 10.4 16 12.4V13.8L20 16.2V17.6L16 16.4V18.6L17.4 19.8V20.8L15 20.1L12.6 20.8V19.8L14 18.6V16.4L10 17.6V16.2L14 13.8V12.4Q14 10.4 15 9.6Z" fill="#FBF1D9"/></svg>`},
       {id: "tp-aviation-runway", name: "Runway Tape", kind: "tape", desc: "A strip of runway 09, with the threshold bars at one end and tire marks where everybody lands.",

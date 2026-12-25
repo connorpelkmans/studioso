@@ -11,7 +11,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "peru", name: "Peru", group: "world", desc: "The view from the top terrace just after the mist lifts, with the llama who lives there.",
+    skin: {id: "peru", name: "Peru", group: "world", desc: "An Inca town on a ridge as the mist lifts, with the llama who lives there.",
       light: ["#F7F6EA", "rgba(168,36,83,.07)", "#FFFFFF", "#26281C", "#5C5F4C", "#DBDDC2", "#ECEDD8", "#FCFBF3", "#A82453", "#C98334", "#FFFFFF", "#6E1638", "#2B4430", "#EEF0DC", "#EBCB82"],
       dark: ["#081A21", "rgba(240,137,158,.07)", "#0F2830", "#EFF1E5", "#A8BBB3", "#24444A", "#1A363D", "#0B2129", "#F0899E", "#8FC2B2", "#2A0A14", "#7E3348", "#061419", "#DDE6DA", "#54492A"],
       glow: ["linear-gradient(180deg,#A9CBCD,#E4EBDD 50%,#F1E8CF)", "linear-gradient(180deg,#051620,#0E333C 55%,#2A5A5B)"],
@@ -20,6 +20,6 @@
     fx: {spawn: (W, H, d, n) => fxFall(W, H, n(34), "perubell", d ? ["#D9546E", "#B83A58", "#D99A4C"] : ["#BF2A4E", "#A82453", "#CE6D36"], {sway: 1.5, smin: 8, smax: 12, vmin: 1.1, vmax: 2.1})
       .concat(fxBurst(W, H, n(20), "peruweave", d ? ["#E0708C", "#6FB5A8", "#D9A84C", "#C9D0BE"] : ["#B5285C", "#2B8781", "#CE6D36", "#54305F", "#DDAC40"], [[0.15, 1.02], [0.5, 1.04], [0.85, 1.02]], {smin: 9, smax: 14}),
         fxBurst(W, H, n(9), "perullama", d ? ["#CFD9CE", "#CDB284"] : ["#D9B884", "#A9794A", "#EAD5AE"], [[0.25, 1.02], [0.75, 1.02]], {smin: 14, smax: 19}).map(p => Object.assign(p, {vr: fxR(-0.03, 0.03)})))},
-    tag: "A mountaintop Inca citadel in the morning mist: stone terraces, roofless houses, a steep green peak, a llama in woven tassels, a viscacha on the wall and a condor"
+    tag: "A mountaintop Inca citadel in the morning mist: stone terraces, roofless houses, a steep green peak, a llama in woven tassels, cantuta flowers and a condor"
   });
 })();

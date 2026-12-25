@@ -18,6 +18,6 @@
       .concat(fxBurst(W, H, n(9), "thticket", d ? ["#EDC468", "#DB9C36"] : ["#D9992E", "#EBC062"], [[0.3, 1.02], [0.7, 1.02]], {smin: 12, smax: 17}).map(p => Object.assign(p, {vr: fxR(-0.06, 0.06)})),
         fxFall(W, H, n(28), "confetti", d ? ["#E0AC58", "#C2403A", "#4B9C98", "#F6E6C0"] : ["#B8282F", "#D9992E", "#2B7A7E", "#F4E9CC"], {sway: 1.6, flip: true, smin: 6, smax: 10, vmin: 1.2, vmax: 2.4}),
         fxTw(W, H, n(14), "thship", d ? ["#E0AC58", "#F6E6C0"] : ["#A8252D", "#1C6068"], {smin: 9, smax: 15, glow: 0}))},
-    tag: "The stage of an old theatre seen from behind the curtain: a painted ship on plywood waves, one of them still half bare, a taped paper moon, a costume rail, a mirror with a dead bulb, and the balconies beyond"
+    tag: "The stage of an old theater seen from behind the curtain: a painted ship on plywood waves, one of them still half bare, a taped paper moon, a costume rail, a mirror with a dead bulb, and the balconies beyond"
   });
 })();

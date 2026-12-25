@@ -5,7 +5,7 @@ function theatre_ctx() { return theatre_gc || (theatre_gc = document.createEleme
 // a radial glow round 0,0 with radius 1, fading out
 function theatre_rg(rgb, a) { var g = theatre_ctx().createRadialGradient(0, 0, 0, 0, 0, 1); [[0, 1], [0.25, 0.62], [0.55, 0.22], [1, 0]].forEach(function (s) { g.addColorStop(s[0], 'rgba(' + rgb + ',' + (a * s[1]) + ')'); }); return g; }
 function theatre_glow(c, g, x, y, r, a) { if (a <= 0.004 || r <= 0) return; c.save(); c.globalAlpha *= Math.min(1, a); c.translate(x, y); c.scale(r, r); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); }
-// a list of [path, colour, stroke] made ready for canvas, and drawn
+// a list of [path, color, stroke] made ready for canvas, and drawn
 function theatre_comp(list) { return list.filter(function (q) { return q[0]; }).map(function (q) { var o = q[2] && typeof q[2] === 'object' ? q[2] : {w: q[2] || 0}; return {p: new Path2D(q[0]), c: q[1], w: o.w || 0, eo: o.eo, butt: o.butt, da: o.da ? o.da.split(' ').map(Number) : null, off: o.off || 0}; }); }
 function theatre_put(c, L) { for (var i = 0; i < L.length; i++) { var q = L[i]; if (q.w) { c.strokeStyle = q.c; c.lineWidth = q.w; c.lineCap = q.butt ? 'butt' : 'round'; c.lineJoin = 'round'; if (q.da) { c.setLineDash(q.da); c.lineDashOffset = q.off; } c.stroke(q.p); if (q.da) c.setLineDash([]); } else { c.fillStyle = q.c; c.fill(q.p, q.eo ? 'evenodd' : 'nonzero'); } } }
 function theatre_vg(y0, y1, st) { var g = theatre_ctx().createLinearGradient(0, y0, 0, y1); st.forEach(function (s) { g.addColorStop(s[0], s[1]); }); return g; }
@@ -39,7 +39,7 @@ ENGINES.theatre = function (A, v, dk) {
   var HOLE = new Path2D(theatre_e(0, 0, 1, 1.04));
   var bulbs = theatre_BULBS.map(function (b) { return [A.T[0][0] + b[0] * A.T[0][2], A.T[0][1] + b[1] * A.T[0][2]]; });
   var dust = []; for (i = 0; i < (ph ? 14 : 30); i++) dust.push([hash(i * 3 + 1), hash(i * 5 + 2), 0.6 + hash(i * 7 + 3), Math.floor(hash(i * 11) * A.lm.length)]);
-  // the audience on its feet: where each one stands, how big, which colour
+  // the audience on its feet: where each one stands, how big, which color
   var CROWD = [], cc = dk ? ['#C27A3C', '#A33A34', '#3E7F7E', '#D0A050', '#7A5638'] : ['#C8503E', '#2B7A7E', '#8C5D35', '#D99A32', '#7F3631'], sk = ['#E2B48C', '#B47C55', '#7A4F37', '#EBCBA8'];
   G.tiers.forEach(function (q, j) { for (k = 0; k < (ph ? 13 : 23); k++) { var s = (ph ? 0.6 : 0.92) * (2 * (k + 0.5) / (ph ? 13 : 23) - 1), z = theatre_hs(s, 1.03), p = theatre_pr(G, z[0], z[1], q[1] + 0.055); if (Math.abs(p[0] - cx) < hw) CROWD.push([p[0], p[1], G.f / z[1] * 0.024, (k * 7 + j * 3) % 5, (k * 5 + j) % 4, hash(k * 3 + j * 31) * 6]); } });
   [2, 1.62, 1.34].forEach(function (Z, j) { var n = ph ? 7 : 12, xm = Math.min(0.88 * Math.sqrt(1 - Math.pow((Z - 1.05) / 1.44, 2)), hw * 0.94 * Z / G.f); for (k = 0; k < n; k++) { var x = xm * (2 * (k + 0.5) / n - 1), p = theatre_pr(G, x, Math.sqrt(Z * Z - x * x * 0.3), -0.27 - j * 0.025); CROWD.push([p[0], p[1], G.f / Z * 0.03, (k * 3 + j) % 5, (k * 7 + j * 2) % 4, hash(k * 5 + j * 17) * 6]); } });

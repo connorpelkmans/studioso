@@ -20,6 +20,6 @@
     fx: {spawn: (W, H, d, n) => fxFall(W, H, n(30), "australialeaf", d ? ["#64735F", "#3F564A", "#C08A34"] : ["#55684E", "#848F68", "#B4502C"], {sway: 1.7, smin: 8, smax: 13, vmin: 1, vmax: 2})
       .concat(fxBurst(W, H, n(24), "australiagalah", d ? ["#C46878", "#7D888B", "#E0A6A4"] : ["#DE7488", "#AE4E68", "#969FA4"], [[0.12, 1.02], [0.45, 1.04], [0.82, 1.02]], {smin: 10, smax: 17}).map(p => Object.assign(p, {vr: fxR(-0.02, 0.02)})),
         fxBurst(W, H, n(8), "australiaroo", d ? ["#9A6340", "#EBA25C"] : ["#B86A3D", "#8A4628"], [[0.25, 1.02], [0.7, 1.02]], {smin: 14, smax: 19}).map(p => Object.assign(p, {vr: fxR(-0.02, 0.02)})))},
-    tag: "Red earth and an outback homestead late in the day: a white ghost gum, a wind pump, a billabong, a red kangaroo with her joey, a kookaburra and galahs going over"
+    tag: "Red earth and an outback homestead in the afternoon sun: a white ghost gum, a wind pump, a billabong, a red kangaroo with her joey, a kookaburra and galahs going over"
   });
 })();

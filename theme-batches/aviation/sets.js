@@ -14,7 +14,7 @@ COMP_SET_PARTS.push((K, T) => {
         <g transform="translate(0 -9.4)">${wing}<g transform="scale(-1 1)">${wing}</g><circle r="2.5" fill="${GOLD}" ${OUT(1)}/>${star(0, .1, 1.6, "#22386B")}</g>
         <path d="M-17.4 2C-21 -15 -9 -21 0 -21S21 -15 17.4 2" fill="none" stroke="${INK}" stroke-width="4.8" stroke-linecap="round"/><path d="M-17.4 2C-21 -15 -9 -21 0 -21S21 -15 17.4 2" fill="none" stroke="#3FA36C" stroke-width="2.4" stroke-linecap="round"/><path d="M-13.4 -15.4Q-8 -20.4 0 -20.8" fill="none" stroke="#fff" stroke-opacity=".6" stroke-width=".9" stroke-linecap="round"/>
         ${[-1, 1].map(s => `<g transform="scale(${s} 1)"><path d="${rr(14.8, -.4, 6, 10, 2.8)}" fill="#3FA36C" ${OUT(1.8)}/><path d="${rr(13.2, .8, 2.8, 7.6, 1.3)}" fill="#22252F" ${OUT(1)}/><path d="M18.6 2V6.6" stroke="#fff" stroke-opacity=".6" stroke-width="1.1" stroke-linecap="round"/></g>`).join("")}
-        ${line2("M-17.8 9Q-17.4 14.4 -11.4 15", 1, "#3A4152")}<ellipse cx="-10" cy="15" rx="2.6" ry="1.8" fill="#22252F" ${OUT(1)}/>${A("glow", `<circle cx="-18" cy="4.4" r="1.1" fill="#FF6A4A"/>`, "animation-duration:1.6s")}`; }}
+        ${line2("M-19.4 8.6Q-20.4 12 -17.8 12.6", 1, "#3A4152")}<ellipse cx="-16.2" cy="12.4" rx="2.2" ry="1.6" fill="#22252F" ${OUT(1)}/>${A("glow", `<circle cx="-18" cy="4.4" r="1.1" fill="#FF6A4A"/>`, "animation-duration:1.6s")}`; }}
   ];
   const face = [
     // clear green glass in a slim frame, the horizon line and its ladder rocking gently across both lenses
