@@ -253,6 +253,10 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-buy-go{display:inline-flex;align-items:center;gap:6px}
 .cp-acc-ic{width:44px;height:44px;display:block;--cp-wear:var(--accent)}
 .cp-acc-ic svg{width:100%;height:100%;overflow:visible}
+.cp-acc-ic img.cp-ic{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.cp-set-ics .cp-acc-ic img.cp-ic{width:88%;height:88%}
+/* (gray is in the picture itself there: a filter on every tile is what made them slow to draw) */
+.cp-acc-tile .cp-acc-ic:has(> img.cp-ic){filter:none!important}
 .cp-tints{display:grid;gap:8px}
 .cp-tint{display:grid;gap:4px}
 .cp-tint-n{font:600 .8rem/1.2 var(--display)}

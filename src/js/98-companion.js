@@ -686,7 +686,8 @@
     }
     // the Add button stands inside the home bar's space on an iPad: the companion may stand as low as it, so the two line up
     let insB = ins.b;
-    if (insB && !phone()) { const fb = document.getElementById("fab"), fr = fb && fb.getClientRects().length ? fb.getBoundingClientRect() : null; if (fr && fr.height) insB = Math.min(insB, Math.max(0, lh - fr.bottom - 20)); }
+    // (on a page without the button too, by where it last was: it went up and down between a course's Overview and Grades)
+    if (insB && !phone()) insB = Math.min(insB, Math.max(0, lh - fabRect().bottom - 20));
     l = Math.max(l, ins.l); t = Math.max(t, ins.t); r = Math.min(r, lw - ins.r); b = Math.min(b, lh - insB);
     // the iOS app's keyboard slides over the page without shrinking it: what it covers comes from the app (sbVisibleH)
     if (!phone() && de.classList.contains("kb-native") && typeof window.sbVisibleH === "function") { const vh = window.sbVisibleH(); if (vh > 100 && vh < b) b = vh; }
@@ -1062,6 +1063,25 @@
     }
     return Math.round(u / VB * px);
   }
+  // In the Companion tab's circle it sits a little low, which leaves room for a hat: always by a touch, and by more when something on
+  // its head reaches up, as far as centres the two together (never past what still looks right without one)
+  const SEAT_DROP = {};
+  function seatDrop(c, px, worn){
+    if (!c) return 0;
+    const on = (worn || wearOf(c)).filter(id => slotOf(id) === "head"), key = c.id + "|" + on.join();
+    let u = SEAT_DROP[key];
+    if (u === undefined) {
+      u = 3;
+      try {
+        const box = w => { const host = document.createElement("div"); host.style.cssText = "position:fixed;left:-999px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none";
+          host.innerHTML = rigSvg(c, w ? {wear: w} : {}).replace(/<g class="cp-zs">[\s\S]*?<\/g>/, ""); document.body.appendChild(host);
+          const g = host.querySelector(".cp-rig") || host.firstElementChild, b = g.getBoundingClientRect(), h = host.getBoundingClientRect(); host.remove(); return {t: (b.top - h.top) / h.height * VB, b: (b.bottom - h.top) / h.height * VB}; };
+        if (on.length) { const bare = box([]), hat = box(on); u = Math.max(3, Math.min(9, (bare.t - hat.t) / 2)); }
+      } catch (e) {}
+      if (!c.stub) SEAT_DROP[key] = u;
+    }
+    return Math.round(u / VB * px);
+  }
   let spotKind = "", spotSig = "", atGap = false, reGap = false;
   // where it may be carried and dropped: on screen, with clear room beside the side menu (lifted and swaying, it reaches a
   // little wider than when it stands)
@@ -1087,7 +1107,7 @@
     const r = el.getBoundingClientRect();
     if (r.width < 20) return null;
     px = Math.max(px, Math.round(Math.min(r.width, r.height) * 1.02));
-    return {left: Math.round(r.left + (r.width - px) / 2), top: Math.round(r.top + (r.height - px) / 2 - seatLift(cur, px)), kind: "slot", px};
+    return {left: Math.round(r.left + (r.width - px) / 2), top: Math.round(r.top + (r.height - px) / 2 - seatLift(cur, px) + seatDrop(cur, px)), kind: "slot", px};
   }
   // Phones (and short windows): its seat in the bottom tab bar
   function dockSpot(px){
@@ -3295,6 +3315,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const box = t.closest(".cp-acc-tabs").parentElement;
     box.querySelectorAll("[data-acc-tab]").forEach(b => b.setAttribute("aria-selected", String(b === t)));
     box.querySelectorAll(".cp-acc-panel").forEach(p => { p.hidden = p.id !== "cpap-" + ACC_TAB; });
+    icPump();
   });
   document.addEventListener("keydown", e => {
     // Left and Right move between the tabs, as tabs do
@@ -3302,8 +3323,50 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const all = [...t.parentElement.querySelectorAll("[data-acc-tab]")], n = all[(all.indexOf(t) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
     e.preventDefault(); n.focus(); n.click();
   });
+  /* The wardrobe's pictures on phones and tablets. As drawings (some 800, 150 of them moving), an iPad never stopped repainting the page:
+     changing tabs lagged, and scrolling back up showed bare board where tiles had already been. There each one is a small still picture,
+     made once and kept: the tab on screen first, the others in quiet moments. */
+  const IC = new Map(), IC_KEYS = [], IC_PX = 60; let icBusy = false;
+  // svg: the drawing; col: the colour it takes from the tile; gray: one that can't be bought yet
+  function icPic(svg, col, gray){
+    if (!lightDev() || !window.Blob || !URL.createObjectURL) return svg;
+    const k = svg.replace(/-u[0-9a-z]+(?=["')])/g, "") + "|" + col + (gray ? "|g" : "");
+    let r = IC.get(k); if (!r) { r = {n: IC_KEYS.length, svg, col, gray, url: ""}; IC.set(k, r); IC_KEYS.push(r); }
+    return r.fail ? svg : `<img class="cp-ic" alt="" draggable="false" data-ic="${r.n}"${r.url ? ` src="${r.url}"` : ""}>`;
+  }
+  async function icMake(r){
+    const css = v => String(v).replace(/[<>"&]/g, ""), px = Math.round(IC_PX * Math.min(3, Math.max(1, devicePixelRatio || 1)));
+    const root = getComputedStyle(document.documentElement);
+    const text = r.svg.replace(/var\(--cp-wear(?:,[^()]*)?\)/g, css(r.col)).replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (m, n, d) => css(root.getPropertyValue(n).trim() || d || "currentColor"))
+      .replace(/^<svg /, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${px}" height="${px}" `);
+    const src = URL.createObjectURL(new Blob([text], {type: "image/svg+xml"}));
+    try {
+      const im = new Image(); im.src = src; await im.decode();
+      const c = document.createElement("canvas"); c.width = c.height = px; const x = c.getContext("2d", r.gray ? {willReadFrequently: true} : undefined); x.drawImage(im, 0, 0, px, px);
+      if (r.gray) { const d = x.getImageData(0, 0, px, px), a = d.data; for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = a[i] * .2126 + a[i + 1] * .7152 + a[i + 2] * .0722; x.putImageData(d, 0, 0); }
+      const b = await new Promise(ok => c.toBlob(ok, "image/png")); if (!b) throw 0;
+      r.url = URL.createObjectURL(b);
+    } catch (e) { r.fail = true; } finally { URL.revokeObjectURL(src); }
+  }
+  async function icPump(){
+    if (icBusy) return; icBusy = true;
+    try {
+      for (;;) {
+        const wait = [...document.querySelectorAll("img.cp-ic:not([src])")]; if (!wait.length) break;
+        const H = innerHeight, near = wait.filter(i => { const p = i.closest(".cp-acc-panel"); return !p || !p.hidden; });
+        // what's on screen, then the rest of its tab, a few a frame; the other tabs only when nothing else is going on
+        const seen = near.filter(i => { const b = i.getBoundingClientRect(); return b.bottom > -200 && b.top < H + 400; });
+        const go = (seen.length ? seen : near.length ? near : wait).slice(0, near.length ? 8 : 4);
+        if (!near.length) await new Promise(ok => (window.requestIdleCallback || (f => setTimeout(f, 80)))(ok, {timeout: 3000}));
+        const ns = [...new Set(go.map(i => +i.dataset.ic))];
+        for (const n of ns) { const r = IC_KEYS[n]; if (r && !r.url && !r.fail) await icMake(r); }
+        document.querySelectorAll("img.cp-ic:not([src])").forEach(i => { const r = IC_KEYS[+i.dataset.ic]; if (!r) i.remove(); else if (r.url) i.src = r.url; else if (r.fail) i.outerHTML = r.svg; });
+        await new Promise(ok => { let done = 0; const f = () => { if (!done) { done = 1; ok(); } }; requestAnimationFrame(f); setTimeout(f, 100); });
+      }
+    } finally { icBusy = false; }
+  }
   function pickerBody(){
-    requestAnimationFrame(accSeen);
+    requestAnimationFrame(accSeen); requestAnimationFrame(icPump);
     const list = setOf(skinId()), c = current(), key = themeKey(skinId());
     const lockedMsg = paywall() && !pro();
     const ord = id => { const k = SET_ORDER.indexOf(id); return k < 0 ? 99 : k; };
@@ -3323,18 +3386,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // Signature Set pieces are gifts but their set tiles show them whether earned or not: measure them in this one batch too,
     // or each is measured on its own (350 layouts, a 15 s wait for the tab)
     iconFitMany(ACC.filter(a => !a.gift || a.set || isEarned(a)), tints);
-    const accTile = a => {
+    const accTile = (a, gi) => {
       const got = isEarned(a), on = wear.includes(a.id), sale = forSale(a), afford = sale && bal >= a.price;
       const icon = propIcon(a, tints);
       const sub = got ? (on ? "Wearing" : "Wear") : !sale ? "Back Dec 1" : `${coinHtml(14)}<b>${a.price.toLocaleString()}</b>`;
       return `<button type="button" class="cp-acc-tile cp-r-${rarityOf(a)}${on ? " on" : ""}${got ? "" : " off"}${!got && afford ? " can-buy" : ""}" data-act="comp-wear" data-acc="${a.id}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(a.name)}: ${sale ? `buy for ${creditsTxt(a.price)}` : "on sale again Dec 1"}"`}>
-        ${rarityTag(a)}<span class="cp-acc-ic"${hexOk(tints[a.id]) || ACC_DEF[a.id] ? ` style="--cp-wear:${colOf(a.id)}"` : ""}>${icon}</span><span class="cp-acc-n">${esc(a.name)}</span><span class="mini cp-acc-p">${sub}</span></button>`;
+        ${rarityTag(a)}<span class="cp-acc-ic"${hexOk(tints[a.id]) || ACC_DEF[a.id] ? ` style="--cp-wear:${colOf(a.id)}"` : ""}>${icPic(icon, colOf(a.id), !got && !afford)}</span><span class="cp-acc-n">${esc(a.name)}</span><span class="mini cp-acc-p">${sub}</span></button>`;
     };
     const setTile = (st, wear, tints) => {
       const got = setOwned(st), on = got && st.pieces.every(id => wear.includes(id));
       const sub = got ? `<span class="cp-set-own">${on ? "✓ Wearing" : "Wear Set"}</span>` : `<span class="cp-set-bucks">${bucksBill()}<b>${setPrice()}</b></span><span class="cp-set-pro">Free with ${PRO_BADGE}</span>`;
       return `<button type="button" class="cp-set-tile${on ? " on" : ""}${got ? " got" : ""}" data-act="comp-set" data-set="${esc(st.id)}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(st.name)} set: ${setPrice()} Studyboard Bucks, or free with Studyboard Pro"`}>
-        <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${propIcon(a, tints)}</span>`; }).join("")}</span>
+        <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${icPic(propIcon(a, tints), hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {}))}</span>`; }).join("")}</span>
         <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${st.skins.includes(skinId()) ? "Matches your theme" : esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
     };
     const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
@@ -3359,7 +3422,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
             const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";
-            return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(accTile).join("")}</div></div>`;
+            return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(a => accTile(a)).join("")}</div></div>`;
           }).join("")}`;
       })()}
       ${!accIntroOn() ? "" : `<p class="mini cp-acc-intro" style="margin:0">Wear one prop each on the head, face, neck and chest. A new one in the same spot swaps it. Buy them with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>`}
@@ -4043,6 +4106,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const ey = num(c.eyes && c.eyes.y) ? c.eyes.y : 60, size = 90, y = Math.max(0, Math.min(VB - size, ey - 50));
       return svg.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${(VB - size) / 2} ${f1(y)} ${size} ${size}"`);
     },
+    // Where it sits in the Companion tab's circle: px up to centre it, px down to leave room for a hat (for tests and review sheets)
+    seat: (id, px, worn) => { const c = BYID[id]; return c ? {lift: seatLift(c, px), drop: seatDrop(c, px, worn)} : null; },
     // For tools/companion-wear-review.js
     fit: id => { const c = BYID[id]; return c ? JSON.parse(JSON.stringify({anchors: c.anchors, eyes: c.eyes, mouth: c.mouth, neck: c.neck, head: !!partSvg(c.parts.head), hatTop: !!c.hatTop})) : null; },
     // The next accessory to save up for (the cheapest one not yet owned that's on sale), for the end of a study session:

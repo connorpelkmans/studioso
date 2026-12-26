@@ -38,6 +38,10 @@
 .sd-sub{display:block;font-size:.84rem;color:var(--muted);margin-top:2px}
 /* the day's name (a holiday) shrinks with its column instead of running under the next day */
 .sch-dn .sch-sd{flex:1 1 auto;min-width:0}
+/* A holiday's name in the week view: on its own line under the date (two at most). Beside it, it was cut to "Christm…" */
+.sch-dn:has(> .sch-sd){flex-wrap:wrap;row-gap:2px}
+.sch-dn > .sch-sd{flex:0 1 auto;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;overflow-wrap:break-word}
+@media (min-width:701px){.sch-dn > .sch-sd{flex-basis:100%}}
 /* Day pills (phone week) and the month: days off are marked */
 .sch-pills button.is-off{border-style:dashed}
 .sch-pills button.is-off:not([aria-pressed="true"]) b{color:var(--accent)}

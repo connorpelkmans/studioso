@@ -38,6 +38,8 @@
 .qa-meta .qa-rep{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
 .qa-meta .qa-rep svg{flex:none}
 .pages-hint{margin:-4px 0 4px}
-.c2-pace-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-weight:600}
-.c2-pace-row input{width:5.5em;flex:none;text-align:center;font-weight:700}
+.c2-pace-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600;font-size:.94rem}
+.c2-pace-row + .c2-pace-row{margin-top:10px}
+.c2-pace-v{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.c2-pace-row input{width:3.4em;min-height:0;height:38px;padding:0 4px;flex:none;text-align:center;font-weight:700}
 .c2-pace .mini{margin:8px 0 0}
