@@ -11,3 +11,12 @@
 #view .c2-card2 .c2-gtick{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
 .c2-gtick span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;white-space:nowrap;font:700 .72rem/1.2 var(--body);color:var(--muted)}
 .c2-gtick span.end{left:auto;right:0;transform:none}
+
+/* 27. Grades: a small key over the course list for the two marks on each bar. It starts where the bars start. */
+.gp-hero .gp-key{display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 16px 0 338px;font-size:.78rem;color:var(--muted)}
+.gp-key span{display:inline-flex;align-items:center;gap:7px}
+.gp-key i{flex:none;height:14px}
+.gp-key .gp-pass{width:2px;border-radius:2px;background:var(--ink);opacity:.75}
+.gp-key .gp-goal{box-sizing:border-box;width:8px;border:2px solid var(--ink);border-radius:4px;background:var(--surface)}
+@media (max-width:799px){.gp-hero .gp-key{padding-inline:78px 16px}}
+@media (max-width:600px){.gp-hero .gp-key{padding-inline:74px 16px}}
