@@ -96,7 +96,7 @@
       },
       {
         id: "uk-betty", name: "Betty", kind: "Brown Teapot", pose: "stand", wearColor: C.wearPot, hatTop: true,
-        bio: "A brown teapot who lives on the kitchen windowsill. There's a chip in her spout and she's proud of it.",
+        bio: "The brown teapot from the tea room window. There's a chip in her spout and she's proud of it.",
         idle: ["topBob", "sway", "waddle"], cheer: "bounce",
         parts: {
           feet: `<ellipse cx="46" cy="108" rx="8" ry="4.2" fill="${C.btFoot}" ${O}/><ellipse cx="74" cy="108" rx="8" ry="4.2" fill="${C.btFoot}" ${O}/>`,
@@ -116,7 +116,7 @@
         cheeks: {lx: 40.6, rx: 79.4, y: 77.2, w: 4.2, h: 2.5, color: C.btBlush},
         anchors: {top: [60, 38.6, 0.92, 0], neck: [60, 89.6, 0.95, 0, 61, 66], chest: [72, 93.4, 0.52], back: [30, 80, 0.75], hands: [60, 100, 0.84]},
         lines: {
-          tap: ["I hold six cups. Ask anyone.", "Give it four minutes. Tea, that is. Homework takes longer.", "The chip in my spout is from 1974. Long story.", "Milk first or last? I've heard every argument.", "You read, I'll keep warm.", "There's one scone left and it has your name on it.", "I've sat on this windowsill through a lot of rain.", "You've gone cold on that page. Start it again from the top."],
+          tap: ["I hold six cups. Ask anyone.", "Give it four minutes. Tea, that is. Homework takes longer.", "The chip in my spout is from 1974. Long story.", "Milk first or last? I've heard every argument.", "You read, I'll keep warm.", "There's one scone left and it has your name on it.", "I've sat in that window through a lot of rain.", "You've gone cold on that page. Start it again from the top."],
           pet: ["Careful, I'm hot on that side.", "That's nice. Nobody pats a teapot."],
           hello: ["Sit down, love. Kettle's just boiled.", "Hello! I've put the good cups out."],
           morning: ["Good morning. First pot of the day is always the best.", "Morning. Toast is on its way."],

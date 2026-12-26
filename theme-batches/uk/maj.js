@@ -9,7 +9,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "uk", name: "United Kingdom", group: "world", desc: "A high street by the river just after the rain, with a red bus, a telephone box and a pub on the corner.",
+    skin: {id: "uk", name: "United Kingdom", group: "world", desc: "A high street by the river just after the rain, with a red bus, a tea room and a telephone left off the hook.",
       light: ["#F4EDDC", "rgba(30,59,71,.08)", "#FFFDF6", "#1B2E37", "#51636A", "#DCD1B6", "#ECE3CC", "#FBF7EB", "#B8291F", "#335968", "#FFFFFF", "#8E1F24", "#1E3B47", "#EFE6CF", "#F6D791"],
       dark: ["#0B1E26", "rgba(242,179,82,.07)", "#122E38", "#F3EBD8", "#A8BDBA", "#274852", "#1A3B46", "#0F2730", "#F2B352", "#E2654A", "#2A1606", "#7E3524", "#071820", "#E8DEC6", "#6B4B1D"],
       glow: ["linear-gradient(180deg,#A9C3C6,#D6DDCF 48%,#F1E5CA)", "linear-gradient(180deg,#0A222B,#14404B 52%,#3A6C70)"],
@@ -18,6 +18,6 @@
     fx: {spawn: (W, H, d, n) => fxFall(W, H, n(46), "ukdrop", d ? ["#7FB0B0", "#4B8088", "#C9D8CC"] : ["#7F9BA0", "#4E7685", "#A9C3C6"], {sway: 0.15, smin: 4, smax: 8, vmin: 4.2, vmax: 7})
       .concat(fxBurst(W, H, n(16), "ukbrolly", d ? ["#D25A3E", "#F2B352", "#8FA596", "#4E8290"] : ["#C8352B", "#1E3B47", "#E3A73E", "#8B9C68"], [[0.14, 1.03], [0.5, 1.05], [0.86, 1.03]], {smin: 15, smax: 23}).map(p => Object.assign(p, {vr: fxR(-0.03, 0.03)})),
         fxBurst(W, H, n(9), "ukcup", d ? ["#E8DEC6", "#D25A3E"] : ["#B96A4E", "#4E7685"], [[0.3, 1.02], [0.7, 1.02]], {smin: 12, smax: 16}).map(p => Object.assign(p, {vr: fxR(-0.04, 0.04)})))},
-    tag: "A British high street by a river just after rain, with a red double-decker bus and a red telephone box, a pub, tea rooms and a bookshop, a corgi on the wet pavement and an old stone bridge below green hills"
+    tag: "A British high street by the river just after rain, drawn like an old railway poster: a red telephone box, a red double-decker bus, tea rooms with a Union Jack flying above the roof, a corner pub, an old stone bridge with an opening span and green hills behind"
   });
 })();
