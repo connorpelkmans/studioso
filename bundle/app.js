@@ -27910,7 +27910,7 @@ try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "und
 /* What the Gizmo study (reports/, LAUNCH-STATS.md's neighbour) found worth copying, done Studyboard's way:
    1. Mochi's Hint: a nudge about the idea before you answer or rate, never the answer itself, in two steps (Hint, Another Hint).
       Using it costs nothing and changes nothing. How hints are made: see "Hints are about the idea" below.
-   2. Why a card is back ("You missed this yesterday") and an "in a row" chip from 3 known cards on.
+   2. Why a card is back ("You missed this yesterday").
    3. A daily goal you choose (Tiny 5, Steady 20, Strong 50, Exam Week 100): card ratings and quiz answers count, any rating,
       so honest ratings never cost anything. Reaching it is a quiet celebration.
    4. A rewarding end to a study session: a ring of what you knew, cards newly mastered, your best run, today's goal, the
@@ -28105,7 +28105,6 @@ function fcChipsHtml(c, f){
   if (!c.seen) out.push(`<span class="fc-chip">New card</span>`);
   else if (c.rate === "again" && c.last) out.push(`<span class="fc-chip">You missed this ${esc(missWhen(c.last))}</span>`);
   else if (c.rate === "hard" && c.last) out.push(`<span class="fc-chip">You found this hard ${esc(missWhen(c.last))}</span>`);
-  if ((f.run || 0) >= 3) out.push(`<span class="fc-chip run"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${f.run} in a row</span>`);
   return out.length ? `<div class="fc-chips">${out.join("")}</div>` : "";
 }
 
@@ -42340,6 +42339,7 @@ document.head.appendChild(AREA_CSS);
 
   function diagnostics(){
     const d = {version: APP_VERSION, build: BUILD_ID, tab: ui.tab, at: new Date().toISOString()};
+    if (window.SB_IOS_VERSION) d.iosVersion = String(window.SB_IOS_VERSION);
     try { d.ua = String(navigator.userAgent || "").slice(0, 220); } catch (e) {}
     try { d.platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ""; } catch (e) {}
     try { d.screen = `${innerWidth}x${innerHeight} @${devicePixelRatio || 1}x`; d.lang = navigator.language; } catch (e) {}
@@ -103479,6 +103479,8 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 /* Studyboard 1.13.0 release polish */
 (() => {
   const VERSION = "1.15.10";
+  // what people see as the version: the iPhone app has its own (scripts/ios-stage.js)
+  const SHOWN = () => typeof window.SB_IOS_VERSION === "string" && window.SB_IOS_VERSION ? window.SB_IOS_VERSION : VERSION;
   // The support address shown in the policies and About
   const SUPPORT = "support@studyboardapp.com";
   const UPDATED = "December 23, 2026", TERMS_UPDATED = "December 16, 2026";
@@ -103675,7 +103677,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     <p>We may update these terms. If a change matters, we will update the date above and tell you in the app. Using Studyboard after that means you accept the new terms. These terms are governed by the laws of the State of Washington, United States. Questions: ${contact()}.</p>`;
 
   const ABOUT = () => `
-    <div class="about-top"><div class="about-name">Studyboard</div><div class="about-ver">Version ${VERSION}${DESK && DESK.version ? ` (desktop ${esc(String(DESK.version))})` : ""}</div></div>
+    <div class="about-top"><div class="about-name">Studyboard</div><div class="about-ver">Version ${esc(SHOWN())}${DESK && DESK.version ? ` (desktop ${esc(String(DESK.version))})` : ""}</div></div>
     <p>A student planner that turns your courses, deadlines and grades into a plan for tonight, then helps you study. It works without an account and without internet.</p>
     <p class="mini">© ${year()} Connor Pelkmans (Studyboard). All rights reserved.</p>
     <p class="mini">Build ${esc(typeof BUILD_ID === "string" ? BUILD_ID : "")}. Anonymous crash reports are ${window.SBERR && SBERR.enabled() ? "on" : "off"}; change this in Settings, Send Anonymous Crash Reports.</p>
@@ -103995,7 +103997,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   /* Hooks */
   hook("menu", () => {
     const rows = [
-      `<button data-act="legal-about" data-group="app"><span>About Studyboard<span class="sub">Version ${VERSION}, credits and licenses</span></span></button>`,
+      `<button data-act="legal-about" data-group="app"><span>About Studyboard<span class="sub">Version ${esc(SHOWN())}, credits and licenses</span></span></button>`,
       `<button data-act="legal-privacy" data-group="app"><span>Privacy Policy<span class="sub">What Studyboard does with your information</span></span></button>`,
       `<button data-act="legal-terms" data-group="app"><span>Terms of Service<span class="sub">The rules for using Studyboard</span></span></button>`
     ];
@@ -104247,6 +104249,8 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   const plural = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const ls = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     del: k => { try { localStorage.removeItem(k); } catch (e) {} }, json: k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }};
+  // the iPhone and iPad app's own version (set by scripts/ios-stage.js from "iosVersion"); "" anywhere else
+  const iosVer = () => native() === "ios" && typeof window.SB_IOS_VERSION === "string" ? window.SB_IOS_VERSION : "";
   const ver = () => { try { return typeof APP_VERSION === "string" ? APP_VERSION : ""; } catch (e) { return ""; } };
   // "1.15.8" < "1.16.0"; anything that isn't a version compares as equal (never pauses by mistake)
   const cmp = (a, b) => {
@@ -104569,19 +104573,29 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       ["Your Own Order", "Drag Concept Maps, Presentations and Writing cards into the order you like."]
     ]
   };
+  // The iPhone and iPad app has its own version number and its own notes: under "iosVersion" in package.json. A version with no
+  // notes here shows nothing, rather than the website's notes from an earlier release.
+  const NOTES_IOS = {
+    "1.4": [
+      ["Faster on iPhone and iPad", "The Style Shop, the wardrobe and every tab open in about half the time."],
+      ["Focus Timer Dial", "See your session count down on the Lock Screen and in the Dynamic Island."],
+      ["Set Cards Aside", "Suspend a flashcard to keep it out of reviews, and bring it back whenever you like."]
+    ]
+  };
+  const newVer = () => iosVer() || ver();
   // (a brand-new install counts for its first two days, even once the welcome setup has added courses and tasks)
   const freshInstall = () => { try { const e = window.SBESS && SBESS.state(); return !!e && e.why === "new" && Date.now() - (e.at || 0) < 2 * 864e5; } catch (e) { return false; } };
   const isNewcomer = () => { try { return freshInstall() || (!tasksArr().length && !decksArr().length); } catch (e) { return true; } };
   function whatsNewDue(){
-    const v = ver(), seen = ls.json(NEW_KEY) || {}, notes = NOTES[v];
+    const v = newVer(), seen = ls.json(NEW_KEY) || {}, notes = native() === "ios" ? NOTES_IOS[iosVer()] : NOTES[v];
     if (!notes || seen.v === v) return null;
     if (!seen.v && isNewcomer()) { ls.set(NEW_KEY, JSON.stringify({v})); return null; }   // a brand-new student has nothing to compare with
     return notes;
   }
   function whatsNew(notes){
-    ls.set(NEW_KEY, JSON.stringify({v: ver()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
+    ls.set(NEW_KEY, JSON.stringify({v: newVer()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
     openSheet(`<form class="sheet wn-sheet">${head("What's New in Studyboard")}<div class="sheet-body"><ul class="wn-list">${notes.map(n => `<li><b>${esc(n[0])}</b><span>${esc(n[1])}</span>${n[2] ? `<button type="button" class="link-btn" data-act="${esc(n[2].act)}">${esc(n[2].label)}</button>` : ""}</li>`).join("")}</ul>
-      <p class="mini">Version ${esc(ver())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
+      <p class="mini">Version ${esc(newVer())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
     const done = () => { dlg.removeEventListener("close", done); setTimeout(() => fire("good-moment", "whats-new"), 600); };
     dlg.addEventListener("close", done);
   }
@@ -104596,7 +104610,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
     whatsNew(notes);
   }
   setTimeout(maybeWhatsNew, 4000);
-  if (window.__SB_TEST) window.__sbLaunch = {whatsNewDue, maybeWhatsNew, applyPolicy, NOTES};
+  if (window.__SB_TEST) window.__sbLaunch = {whatsNewDue, maybeWhatsNew, applyPolicy, NOTES, NOTES_IOS};
 
   hook("act", act => {
     if (act === "sb-update") { doUpdate(); return true; }
@@ -107829,7 +107843,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   const css = document.createElement("style");
   css.textContent = `
 .dk-ahead{height:96px}
-.dk-prog{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:12px 0}
+.dk-prog{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:14px 0}
 .dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
 .dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .dk-fc{margin:0;font-size:1rem;line-height:1.4}
@@ -116907,7 +116921,9 @@ var SBWELCOME = null;
   const css = document.createElement("style");
   css.textContent = `
 .lk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;max-width:100%}
-.lk-row.lk-deck{margin:10px 0 2px}
+.lk-row.lk-deck{margin:14px 0}
+/* (the label above its chips: beside them, it floated halfway down when they took two lines) */
+.lk-row.lk-deck > .lk-h{flex:1 1 100%}
 .lk-row.lk-task{margin:0 0 2px}
 .lk-h{font-size:.76rem;font-weight:700;letter-spacing:.02em;color:var(--muted)}
 .lk-list{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;min-width:0;max-width:100%}
@@ -126091,7 +126107,7 @@ var SBWB = null;
     openSheet(`<form class="sheet wb-sheet">${bandHead("New Whiteboard", SH_IC.board, "var(--accent-band,var(--accent))")}<div class="sheet-body">
       <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="60" value="${esc(nextName())}"></label>
       <fieldset class="wb-tplset"><legend>Start With</legend>
-        <div class="segb wb-start" role="radiogroup" aria-label="Start with"><label><input type="radio" name="start" value="blank"${!tpl || tpl === "blank" ? " checked" : ""}> Blank Whiteboard</label><label><input type="radio" name="start" value="tpl"${tpl && tpl !== "blank" ? " checked" : ""}> A Template</label></div>
+        <div class="seg wb-start" role="radiogroup" aria-label="Start with"><label><input type="radio" name="start" value="blank"${!tpl || tpl === "blank" ? " checked" : ""}><span>Blank Whiteboard</span></label><label><input type="radio" name="start" value="tpl"${tpl && tpl !== "blank" ? " checked" : ""}><span>A Template</span></label></div>
         <div class="wb-tiles wb-tpl-pick"${!tpl || tpl === "blank" ? " hidden" : ""}>${tiles("tpl", tpl && tpl !== "blank" ? tpl : "grid", false, true)}</div></fieldset>
       <label class="f">Course<select name="courseId">${courseOpts("")}</select></label></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Create Whiteboard</button></div></form>`, fd => {
@@ -126472,11 +126488,7 @@ html:is(.f-wb,#_) body :is(input,textarea,[contenteditable="true"]){-webkit-user
 .wb-tpv{display:block;position:relative;aspect-ratio:3/2;border-radius:8px;background:#FDFEFE;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);overflow:hidden}
 .wb-tplset{border:0;padding:0;margin:0}
 .wb-tplset legend{font-weight:600;margin-bottom:8px;padding:0}
-.wb-start{display:flex;margin-bottom:10px}
-.wb-start label{flex:1;padding:8px 10px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-weight:600}
-.wb-start label:has(input:checked){background:var(--sel,var(--surface));color:var(--sel-ink,var(--accent));box-shadow:none}
-.wb-start input{position:absolute;opacity:0;pointer-events:none}
-.wb-start label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.wb-start{margin-bottom:10px}
 .wb-tpl-pick[hidden]{display:none}
 .wb-blank-go{display:flex;align-items:center;gap:14px;width:100%;max-width:420px;border:2px solid #1D5BD6;background:#fff;color:#22262D;border-radius:14px;padding:10px;cursor:pointer;text-align:left;font:inherit}
 .wb-blank-go .wb-tpv{width:96px;flex:none}
@@ -126546,6 +126558,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   .wb-stage .wb-max svg{width:14px;height:14px}
   /* phones: the board picker with its options (⋯) on one row, then All Boards, Export and Notes and Cards evenly on the next */
   .tl-controls.wb-head{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.45fr) 42px;gap:6px!important;align-items:center;overflow:visible!important}
+  #view > .tl-controls.wb-head{padding-top:0}
   .tl-controls.wb-head>*{margin:0!important;min-width:0;max-width:none!important;width:auto!important;flex:none!important}
   .tl-controls.wb-head>h2{grid-column:1/-1;order:0}
   .tl-controls.wb-head>.wb-pick{grid-column:1/4;order:1}
@@ -154302,38 +154315,18 @@ if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDu
     } catch (e) {}
   }
 
-  /* ---------- Pages: a tab or a page's own tab switched by hand fades its content in ----------
-     The new page is drawn at once (nothing waits on the fade); only what's under the tab strip fades, so the strip a tap
-     landed on never blinks. */
+  /* ---------- Pages: a tab switched by hand fades its content in ----------
+     The new page is drawn at once (nothing waits on the fade). Only the app's own tabs: a page's tabs (the Companion's Chat and
+     Wardrobe, Review's Flashcards and Quizzes, a course's Overview and Grades) switch at once. Fading those in from nothing took
+     the cards' own backgrounds away too, so on a tap the panel blinked out to the scene behind it and came back. */
   let fadeAsk = null;
   const fadeDue = () => { const f = fadeAsk; fadeAsk = null; return f && performance.now() - f.at < 400 && !still() ? f : null; };
-  const STRIPS = ".pg-tabs, [role=tablist]";
-  // Which tab strip a tap landed on, found again in the new page by its place among the page's strips (and its label)
-  const stripKey = el => { const v = document.getElementById("view"), all = v ? [...v.querySelectorAll(STRIPS)] : []; return {i: all.indexOf(el), label: el.getAttribute("aria-label") || ""}; };
-  function pageFade(v, f){
+  function pageFade(v){
     if (!v || !v.animate) return;
-    const kind = f.kind;
-    let kids;
-    if (kind === "sub") {
-      // only what comes after the tapped strip fades: the page's header, the Quick Add bar or a course's top bar above it (or
-      // around it) stays still
-      const all = [...v.querySelectorAll(STRIPS)], k = f.key || {};
-      let strip = all[k.i] && (all[k.i].getAttribute("aria-label") || "") === k.label ? all[k.i] : all.find(x => k.label && x.getAttribute("aria-label") === k.label);
-      if (strip) {
-        kids = [];
-        for (let el = strip; el && el !== v; el = el.parentElement) { let n = el.nextElementSibling; while (n) { kids.push(n); n = n.nextElementSibling; } }
-      }
-    }
-    if (!kids) kids = [...v.children].filter(c => kind === "tab" || !(c.matches(".pg-tabs, .pview-tabs, [role=tablist]") || c.querySelector(":scope > .pg-tabs, :scope > [role=tablist]")));
-    for (const c of kids.slice(0, 24)) c.animate([{opacity: 0}, {opacity: 1}], {duration: MO.quick, easing: "ease-out"}).id = "feel-fade";
+    for (const c of [...v.children].slice(0, 24)) c.animate([{opacity: 0}, {opacity: 1}], {duration: MO.quick, easing: "ease-out"}).id = "feel-fade";
   }
-  // asked for by the tab bar (01-events.js tabSwap) and by a tap on a page's own tabs
-  const askFade = (kind, key) => { fadeAsk = {kind, key, at: performance.now()}; };
-  document.addEventListener("click", e => {
-    if (!e.isTrusted || !e.target.closest) return;
-    const b = e.target.closest("#view .pg-tabs > button, #view [role=tablist] > [role=tab]");
-    if (b && b.getAttribute("aria-selected") !== "true" && !b.closest("dialog")) askFade("sub", stripKey(b.closest(STRIPS)));
-  }, true);
+  // asked for by the tab bar (01-events.js tabSwap)
+  const askFade = kind => { fadeAsk = {kind, at: performance.now()}; };
 
   /* ---------- Ticks: a light tap under the finger when a choice changes ---------- */
   document.addEventListener("click", e => {

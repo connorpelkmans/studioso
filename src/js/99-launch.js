@@ -23,6 +23,8 @@
   const plural = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const ls = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     del: k => { try { localStorage.removeItem(k); } catch (e) {} }, json: k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }};
+  // the iPhone and iPad app's own version (set by scripts/ios-stage.js from "iosVersion"); "" anywhere else
+  const iosVer = () => native() === "ios" && typeof window.SB_IOS_VERSION === "string" ? window.SB_IOS_VERSION : "";
   const ver = () => { try { return typeof APP_VERSION === "string" ? APP_VERSION : ""; } catch (e) { return ""; } };
   // "1.15.8" < "1.16.0"; anything that isn't a version compares as equal (never pauses by mistake)
   const cmp = (a, b) => {
@@ -345,19 +347,29 @@
       ["Your Own Order", "Drag Concept Maps, Presentations and Writing cards into the order you like."]
     ]
   };
+  // The iPhone and iPad app has its own version number and its own notes: under "iosVersion" in package.json. A version with no
+  // notes here shows nothing, rather than the website's notes from an earlier release.
+  const NOTES_IOS = {
+    "1.4": [
+      ["Faster on iPhone and iPad", "The Style Shop, the wardrobe and every tab open in about half the time."],
+      ["Focus Timer Dial", "See your session count down on the Lock Screen and in the Dynamic Island."],
+      ["Set Cards Aside", "Suspend a flashcard to keep it out of reviews, and bring it back whenever you like."]
+    ]
+  };
+  const newVer = () => iosVer() || ver();
   // (a brand-new install counts for its first two days, even once the welcome setup has added courses and tasks)
   const freshInstall = () => { try { const e = window.SBESS && SBESS.state(); return !!e && e.why === "new" && Date.now() - (e.at || 0) < 2 * 864e5; } catch (e) { return false; } };
   const isNewcomer = () => { try { return freshInstall() || (!tasksArr().length && !decksArr().length); } catch (e) { return true; } };
   function whatsNewDue(){
-    const v = ver(), seen = ls.json(NEW_KEY) || {}, notes = NOTES[v];
+    const v = newVer(), seen = ls.json(NEW_KEY) || {}, notes = native() === "ios" ? NOTES_IOS[iosVer()] : NOTES[v];
     if (!notes || seen.v === v) return null;
     if (!seen.v && isNewcomer()) { ls.set(NEW_KEY, JSON.stringify({v})); return null; }   // a brand-new student has nothing to compare with
     return notes;
   }
   function whatsNew(notes){
-    ls.set(NEW_KEY, JSON.stringify({v: ver()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
+    ls.set(NEW_KEY, JSON.stringify({v: newVer()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
     openSheet(`<form class="sheet wn-sheet">${head("What's New in Studyboard")}<div class="sheet-body"><ul class="wn-list">${notes.map(n => `<li><b>${esc(n[0])}</b><span>${esc(n[1])}</span>${n[2] ? `<button type="button" class="link-btn" data-act="${esc(n[2].act)}">${esc(n[2].label)}</button>` : ""}</li>`).join("")}</ul>
-      <p class="mini">Version ${esc(ver())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
+      <p class="mini">Version ${esc(newVer())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
     const done = () => { dlg.removeEventListener("close", done); setTimeout(() => fire("good-moment", "whats-new"), 600); };
     dlg.addEventListener("close", done);
   }
@@ -372,7 +384,7 @@
     whatsNew(notes);
   }
   setTimeout(maybeWhatsNew, 4000);
-  if (window.__SB_TEST) window.__sbLaunch = {whatsNewDue, maybeWhatsNew, applyPolicy, NOTES};
+  if (window.__SB_TEST) window.__sbLaunch = {whatsNewDue, maybeWhatsNew, applyPolicy, NOTES, NOTES_IOS};
 
   hook("act", act => {
     if (act === "sb-update") { doUpdate(); return true; }

@@ -7,6 +7,11 @@ const root = path.join(__dirname, ".."), www = path.join(root, "ios-www"), wrap 
 execFileSync(process.execPath, [path.join(root, "prepare.js")], {cwd: root, stdio: "inherit", env: Object.assign({}, process.env, {STUDYBOARD_OUT: "ios-www", STUDYBOARD_BASE: "capacitor://localhost/"})});
 
 fs.copyFileSync(path.join(wrap, "native-bridge.js"), path.join(www, "native-bridge.js"));
+// the iPhone app's own version ("iosVersion"), for What's New, About and bug reports: the web files' version is the website's and desktop's
+{
+  const v = String(require(path.join(root, "package.json")).iosVersion || "");
+  fs.appendFileSync(path.join(www, "native-bridge.js"), `\nwindow.SB_IOS_VERSION = ${JSON.stringify(v)};\n`);
+}
 const page = path.join(www, "index.html");
 let html = fs.readFileSync(page, "utf8");
 if (!html.includes('<script src="native-bridge.js"></script>')) {

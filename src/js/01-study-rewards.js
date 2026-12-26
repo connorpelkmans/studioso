@@ -2,7 +2,7 @@
 /* What the Gizmo study (reports/, LAUNCH-STATS.md's neighbour) found worth copying, done Studyboard's way:
    1. Mochi's Hint: a nudge about the idea before you answer or rate, never the answer itself, in two steps (Hint, Another Hint).
       Using it costs nothing and changes nothing. How hints are made: see "Hints are about the idea" below.
-   2. Why a card is back ("You missed this yesterday") and an "in a row" chip from 3 known cards on.
+   2. Why a card is back ("You missed this yesterday").
    3. A daily goal you choose (Tiny 5, Steady 20, Strong 50, Exam Week 100): card ratings and quiz answers count, any rating,
       so honest ratings never cost anything. Reaching it is a quiet celebration.
    4. A rewarding end to a study session: a ring of what you knew, cards newly mastered, your best run, today's goal, the
@@ -197,7 +197,6 @@ function fcChipsHtml(c, f){
   if (!c.seen) out.push(`<span class="fc-chip">New card</span>`);
   else if (c.rate === "again" && c.last) out.push(`<span class="fc-chip">You missed this ${esc(missWhen(c.last))}</span>`);
   else if (c.rate === "hard" && c.last) out.push(`<span class="fc-chip">You found this hard ${esc(missWhen(c.last))}</span>`);
-  if ((f.run || 0) >= 3) out.push(`<span class="fc-chip run"><svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${f.run} in a row</span>`);
   return out.length ? `<div class="fc-chips">${out.join("")}</div>` : "";
 }
 

@@ -160,6 +160,12 @@ const STUB = () => {
     ok(await page.evaluate(() => JSON.parse(localStorage.getItem("studyboard:whatsNew")).v === "1.15.10" && window.__sbLaunch.whatsNewDue() === null), "and only once");
     await ctx.close();
   }
+  // the iPhone app: its own version and its own notes, never the website's; nothing for a version without notes
+  for (const v of [require("../package.json").iosVersion, "0.9"]) {
+    const {ctx, page} = await device({w: 390, extra: `window.SB_IOS_VERSION = ${JSON.stringify(v)}; localStorage.setItem("studyboard:whatsNew", JSON.stringify({v: "1.15.10"}));`});
+    const r = await page.evaluate(() => { window.Capacitor = {isNativePlatform: () => true, getPlatform: () => "ios", Plugins: {}}; const n = window.__sbLaunch.whatsNewDue(); return {n: n && n.map(x => x[0]), same: n === window.__sbLaunch.NOTES_IOS[window.SB_IOS_VERSION]}; });
+    ok(v === "0.9" ? r.n === null : r.n && r.n.length === 3 && r.same, "iPhone app " + v + ": " + JSON.stringify(r));
+    await ctx.close(); }
   { const {ctx, page} = await device({seed: null, extra: `window.__SB_WHATSNEW_TEST = true;`});
     await page.waitForTimeout(5000);
     ok(!(await page.$("dialog[open] .wn-sheet")), "a brand-new student doesn't get What's New");

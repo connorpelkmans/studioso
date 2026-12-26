@@ -2,6 +2,8 @@
 /* Studyboard 1.13.0 release polish */
 (() => {
   const VERSION = "1.15.10";
+  // what people see as the version: the iPhone app has its own (scripts/ios-stage.js)
+  const SHOWN = () => typeof window.SB_IOS_VERSION === "string" && window.SB_IOS_VERSION ? window.SB_IOS_VERSION : VERSION;
   // The support address shown in the policies and About
   const SUPPORT = "support@studyboardapp.com";
   const UPDATED = "December 23, 2026", TERMS_UPDATED = "December 16, 2026";
@@ -198,7 +200,7 @@
     <p>We may update these terms. If a change matters, we will update the date above and tell you in the app. Using Studyboard after that means you accept the new terms. These terms are governed by the laws of the State of Washington, United States. Questions: ${contact()}.</p>`;
 
   const ABOUT = () => `
-    <div class="about-top"><div class="about-name">Studyboard</div><div class="about-ver">Version ${VERSION}${DESK && DESK.version ? ` (desktop ${esc(String(DESK.version))})` : ""}</div></div>
+    <div class="about-top"><div class="about-name">Studyboard</div><div class="about-ver">Version ${esc(SHOWN())}${DESK && DESK.version ? ` (desktop ${esc(String(DESK.version))})` : ""}</div></div>
     <p>A student planner that turns your courses, deadlines and grades into a plan for tonight, then helps you study. It works without an account and without internet.</p>
     <p class="mini">© ${year()} Connor Pelkmans (Studyboard). All rights reserved.</p>
     <p class="mini">Build ${esc(typeof BUILD_ID === "string" ? BUILD_ID : "")}. Anonymous crash reports are ${window.SBERR && SBERR.enabled() ? "on" : "off"}; change this in Settings, Send Anonymous Crash Reports.</p>
@@ -518,7 +520,7 @@
   /* Hooks */
   hook("menu", () => {
     const rows = [
-      `<button data-act="legal-about" data-group="app"><span>About Studyboard<span class="sub">Version ${VERSION}, credits and licenses</span></span></button>`,
+      `<button data-act="legal-about" data-group="app"><span>About Studyboard<span class="sub">Version ${esc(SHOWN())}, credits and licenses</span></span></button>`,
       `<button data-act="legal-privacy" data-group="app"><span>Privacy Policy<span class="sub">What Studyboard does with your information</span></span></button>`,
       `<button data-act="legal-terms" data-group="app"><span>Terms of Service<span class="sub">The rules for using Studyboard</span></span></button>`
     ];
