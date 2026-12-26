@@ -40,8 +40,8 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       const sv = b.filter(x => x.k === "solve");
       ok(sv.length >= 1 && sv.every(x => /Problem Set 4|Worksheet 5/.test(x.row) && x.t === "Stuck?") && !b.some(x => x.k === "solve" && /essay/i.test(x.row)), "Stuck? on the homework rows, and not on the essay: " + JSON.stringify(sv));
       const tile = await page.evaluate(() => { const b = document.querySelector(".dtl-c.ev .dtl-act"); return b ? {t: b.textContent, card: b.closest(".dtl-c").innerText.replace(/\s+/g, " "), now: b.closest(".dtl-c").classList.contains("now")} : null; });
-      const pc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? {t: c.innerText.replace(/\s+/g, " "), prim: [...c.querySelectorAll(".btn.primary")].map(b => b.textContent.trim())} : null; });
-      ok(pc && /PHYS 101 Lecture \d+ is on now/.test(pc.t) && /Add Photos/.test(pc.t) && /Add Slides or Notes/.test(pc.t) && /Midterm/.test(pc.t) && pc.prim.length === 1 && /Lecture Capture/.test(pc.prim[0]), "on a phone, the class on now gets a card in Today's Plan: one primary Record This Class, Add Photos, Add Slides or Notes, and the exam it counts toward: " + JSON.stringify(pc));
+      const pc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? {t: c.innerText.replace(/\s+/g, " "), prim: [...c.querySelectorAll(".pmo-rec")].map(b => b.textContent.trim()), solid: c.querySelectorAll(".btn.primary").length} : null; });
+      ok(pc && !pc.solid && /PHYS 101 Lecture \d+ is on now/.test(pc.t) && /Add Photos/.test(pc.t) && /Add Slides or Notes/.test(pc.t) && /Midterm/.test(pc.t) && pc.prim.length === 1 && /Lecture Capture/.test(pc.prim[0]), "on a phone, the class on now gets a card in Today's Plan: one Record This Class (outlined: the solid button is Do This Next's), Add Photos, Add Slides or Notes, and the exam it counts toward: " + JSON.stringify(pc));
       ok(!tile && await F.noHScroll(page), "while the card shows, the class's tile has no second Record, and it fits a phone");
       await page.click('.pmo-card [data-act="pm-no"]'); await page.waitForTimeout(300);
       const tile2 = await page.evaluate(() => { const b = document.querySelector(".dtl-c.ev .dtl-act"); return b ? {t: b.textContent, card: b.closest(".dtl-c").innerText.replace(/\s+/g, " "), now: b.closest(".dtl-c").classList.contains("now")} : null; });
@@ -80,7 +80,7 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       // desktop: the card in Today's Plan too, and only there: not on the Task Board view (49622c9). Not Now hides it for this class only
       const {ctx, page} = await F.mk(browser, 1280, 860, {ai: true, seed: seed()});
       await page.waitForSelector(".pmo-card");
-      ok(await page.locator(".pmo-card .btn.primary").count() === 1 && await page.locator(".dtl-act.rec").count() === 0, "a wide screen gets the card in Today's Plan, with one Record This Class (none on the tile as well)");
+      ok(await page.locator(".pmo-card .pmo-rec").count() === 1 && await page.locator(".dtl-act.rec").count() === 0, "a wide screen gets the card in Today's Plan, with one Record This Class (none on the tile as well)");
       await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector('.bview[data-bview="board"]'); await page.waitForTimeout(300);
       ok(await page.evaluate(() => ![...document.querySelectorAll(".pmo-card")].some(e => e.getClientRects().length)), "the Task Board view doesn't have the card: it's in Today's Plan only");
       await page.click('[data-act="bview"][data-id="plan"]'); await page.waitForSelector(".pmo-card");
@@ -96,7 +96,7 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       ok(await page.locator(".pmo-card").count() === 1, "saying Not Now again doesn't end it: every class gets its card");
       // once the class is captured, the card makes way: a class captured today with its summary gets the ready card
       await page.evaluate(() => { const H = window.__sbProStudy; H.applyChanges([{kind: "file", id: "lfr", after: {id: "lfr", name: "PHYS 101 Lecture 18, Oct 4", courseId: "c1", folderId: "lectures", kind: "file", revs: [], taskIds: [], created: Date.now(), updated: Date.now(), tr: {text: "Waves carry energy."}, lec: {sum: "## Waves\n- Waves carry energy\n- Speed is frequency times wavelength"}}}], ""); }); await page.waitForTimeout(400);
-      const rc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? {ready: c.classList.contains("pmo-ready"), t: c.innerText.replace(/\s+/g, " "), prim: [...c.querySelectorAll(".btn.primary")].map(b => b.textContent.trim())} : null; });
+      const rc = await page.evaluate(() => { const c = document.querySelector(".pmo-card"); return c ? {ready: c.classList.contains("pmo-ready"), t: c.innerText.replace(/\s+/g, " "), prim: [...c.querySelectorAll(".pmo-main")].map(b => b.textContent.trim())} : null; });
       ok(rc && rc.ready && /PHYS 101 Lecture 18, Oct 4 is (almost )?ready/.test(rc.t) && rc.prim.join() === "Review Notes", "once the class is captured, the ready card takes its place, with Review Notes: " + JSON.stringify(rc));
       await page.click('.pmo-ready [data-act="pm-ready"]'); await page.waitForSelector("#dlg .lec-sumv");
       ok(/Waves carry energy/.test(await page.textContent("#dlg .lec-sumv")), "Review Notes opens the class with its summary inline");

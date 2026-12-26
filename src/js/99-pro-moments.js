@@ -194,8 +194,8 @@ function cardHtml(){
     <div class="sem-cb-b pmo-acts"><button type="button" class="btn" data-act="pm-class-pro" data-id="${esc(x.c.id)}">Record With Pro</button><button type="button" class="link-btn" data-act="pm-no" data-kind="lecture">Not Now</button></div></section>`;
   }
   const rec = live && live.cid === x.c.id
-    ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}"><i class="pmo-dot" aria-hidden="true"></i>Recording · Open</button>`
-    : navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn primary pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}" aria-label="Lecture Capture${locked() ? ", " + esc(freeWords("lecture")) : ""}"><i class="pmo-dot" aria-hidden="true"></i>Lecture Capture</button>` : "";
+    ? `<button type="button" class="btn pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}"><i class="pmo-dot" aria-hidden="true"></i>Recording · Open</button>`
+    : navigator.mediaDevices && navigator.mediaDevices.getUserMedia ? `<button type="button" class="btn pmo-rec" data-act="pm-go" data-kind="lecture" data-id="${esc(x.c.id)}" aria-label="Lecture Capture${locked() ? ", " + esc(freeWords("lecture")) : ""}"><i class="pmo-dot" aria-hidden="true"></i>Lecture Capture</button>` : "";
   const at = `data-course="${esc(x.c.id)}" data-key="${esc(x.cls)}" data-title="${esc(`${x.c.code || x.c.name} ${x.title || "Class"}, ${fmtShort(todayISO())}`)}"`;
   const why = ex ? `Get a summary, study notes and cards for your ${ex.title}, ${fmtShort(ex.due)}.` : "Get a summary, study notes and cards from it.";
   return `<section class="sem-card-b pmo-card" aria-labelledby="pmT" style="--c:${esc(colorOf(x.c.id))}"><div class="sem-cb-t"><b id="pmT">${esc(name)} ${x.on ? "is on now" : `starts at ${esc(fmtTime(x.start))}`}</b><span>${esc(why)}${free ? ` <span class="free-tag">${esc(free)}</span>` : ""}</span></div>
@@ -217,7 +217,7 @@ function readyHtml(){
   if (st.exam && !st.topic && st.idea) lines.push(`Suggested topic to add: ${st.idea}.`);
   const pull = st.exam && !st.linked && st.cards && !busy ? `<button type="button" class="btn" data-act="lc-pull" data-id="${esc(st.exam.id)}" data-f="${esc(f.id)}">Add to ${esc(st.exam.title)} Prep</button>` : "";
   return `<section class="sem-card-b pmo-card pmo-ready" aria-labelledby="pmR" style="--c:${esc(colorOf(f.courseId))}"><div class="sem-cb-t"><b id="pmR">${esc(f.name)} ${busy ? "is almost ready" : `is ready${st.line ? ": " + esc(st.line) : ""}`}</b><span>${busy ? `<span class="ai-spin" aria-hidden="true"></span> ${esc(busy)} ` : ""}${esc(lines.join(" "))}</span></div>
-    <div class="sem-cb-b pmo-acts"><button type="button" class="btn primary" data-act="pm-ready" data-id="${esc(f.id)}">Review Notes</button>${pull}<button type="button" class="link-btn" data-act="pm-ready-no" data-id="${esc(f.id)}">Not Now</button></div></section>`;
+    <div class="sem-cb-b pmo-acts"><button type="button" class="btn pmo-main" data-act="pm-ready" data-id="${esc(f.id)}">Review Notes</button>${pull}<button type="button" class="link-btn" data-act="pm-ready-no" data-id="${esc(f.id)}">Not Now</button></div></section>`;
 }
 // A recording that was never saved (the app closed during it, or before Save): one line until it's finished, above any class card
 function unsavedHtml(){
@@ -269,7 +269,7 @@ css.textContent = `.pmo-card{border-left:4px solid var(--c,var(--accent))}
 .pmo-acts .link-btn{margin-left:auto}
 .pmo-dot{width:9px;height:9px;border-radius:50%;background:#E5484D;flex:none;box-shadow:0 0 0 2px color-mix(in srgb,#fff 70%,transparent)}
 .pmo-ready .ai-spin{vertical-align:-2px}
-@media (max-width:600px){.pmo-acts .btn{flex:1 1 auto;justify-content:center}.pmo-acts .btn.primary{flex-basis:100%}.pmo-acts .link-btn{margin:0 auto}}
+@media (max-width:600px){.pmo-acts .btn{flex:1 1 auto;justify-content:center}.pmo-acts :is(.pmo-rec,.pmo-main){flex-basis:100%}.pmo-acts .link-btn{margin:0 auto}}
 .dtl-act{grid-column:1/-1;justify-self:start;max-width:100%;display:inline-flex;align-items:center;gap:5px;margin-top:4px;min-height:24px;padding:3px 10px;position:relative;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font:700 .78rem/1 var(--display);cursor:pointer;white-space:nowrap}
 /* a thin pill, with a taller invisible tap area so it's still easy to hit */
 .dtl-act::after{content:"";position:absolute;inset:-4px 0 -8px}
