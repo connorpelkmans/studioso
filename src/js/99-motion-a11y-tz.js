@@ -528,6 +528,8 @@
       b.textContent = b.textContent.replace(/:.*$/, `: ${fmtShort(today)} to ${fmtShort(addDays(today, 6))}`);
       const away = b.nextSibling; if (away && away.nodeType === 3) away.textContent = " (the next 7 days)";
     }
+    // (the banner's sentence in its own element: a phone's one-line notice leaves it to screen readers)
+    const say = document.createElement("span"); say.className = "rw-say"; say.append(...txt.childNodes); txt.append(say);
     txt.prepend(t);
     acts.insertBefore(go, hide);
     hide.dataset.crWeek = ws;

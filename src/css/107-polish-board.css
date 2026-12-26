@@ -1,1 +1,17 @@
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 3. Do This Next on the first phone screen: the rough-week notice is one line there. Its button says what it's for, so the sentence
+   beside it is for screen readers only (a crunch joined into the notice keeps its name and dates) */
+@media (max-width:639px){
+  #view > .rw-banner{position:relative;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 8px 5px 10px}
+  #view > .rw-banner > .rw-ic{width:28px;height:28px;margin:0}
+  #view > .rw-banner > .rw-ic svg{width:18px;height:18px}
+  #view > .rw-banner:not(.rw-crunch) > .rw-txt,#view > .rw-crunch .rw-say,#view > .rw-crunch .cc-t > .mini{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  #view > .rw-banner.rw-crunch > .rw-txt{flex:1 1 0;min-width:0}
+  #view > .rw-crunch .cc-t{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem}
+  #view > .rw-banner.rw-crunch > .rw-acts{flex:1 1 100%;justify-content:flex-start}
+  #view > .rw-banner > .rw-acts{flex:1 1 0;justify-content:space-between;align-self:center;padding-left:0;gap:0 4px}
+  #view > .rw-banner > .rw-acts > .btn{min-height:40px;padding-inline:12px;font-size:.84rem}
+  #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:6px}
+  .plan.next-first > .next-up{margin-top:8px}
+}
