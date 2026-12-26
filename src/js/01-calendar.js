@@ -1152,13 +1152,14 @@ function evKind(o){
   return "event";
 }
 const evIcon = k => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${(EV_KINDS[k] || EV_KINDS.event)[1]}</svg>`;
+// The weekday names over a month (this one and Due Dates'), Monday first (Jan 2 2023 was a Monday)
+const calDows = () => [0, 1, 2, 3, 4, 5, 6].map(i => { const d = new Date(2023, 0, 2 + i), n = w => d.toLocaleDateString(undefined, {weekday: w}); return `<div class="dow${i > 4 ? " wkend" : ""}" aria-hidden="true"><span class="dw-n">${n("narrow")}</span><span class="dw-s">${n("short")}</span><span class="dw-l">${n("long")}</span></div>`; });
 // The month: each day's classes and events, each with an icon for its kind (as tasks have on Due Dates), plus holidays and days
 // off, so a month reads at a glance. A day picked lists everything on it underneath.
 function viewScheduleMonth(){
   const today = todayISO();
   if (!ui.schMonth) ui.schMonth = today.slice(0, 7) + "-01";
-  const m = parse(ui.schMonth), first = new Date(m.getFullYear(), m.getMonth(), 1), start = new Date(first); start.setDate(1 - first.getDay());
-  const weeks = Math.ceil((first.getDay() + new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate()) / 7);
+  const m = parse(ui.schMonth), {start, weeks} = monthGrid(m);
   const endD = new Date(start); endD.setDate(start.getDate() + weeks * 7 - 1);
   const lo = iso(start), hi = iso(endD), monthKey = ui.schMonth.slice(0, 7);
   const pick = ui.schPick && ui.schPick.slice(0, 7) === monthKey ? ui.schPick : today.slice(0, 7) === monthKey ? today : ui.schMonth;
@@ -1181,7 +1182,7 @@ function viewScheduleMonth(){
   } catch (e) {}
   const evTime = o => o.allDay ? "" : fmtTime(o.ds || o.start).replace(/:00(?= ?[AP]M)/, "").replace(/ ?([AP])M/, (x, a) => a.toLowerCase() + "m");
   const phone = schPhone(), per = phone ? 2 : 3;
-  const dows = []; for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + i); dows.push(`<div class="dow${i === 0 || i === 6 ? " wkend" : ""}" aria-hidden="true"><span class="dw-n">${d.toLocaleDateString(undefined, {weekday: "narrow"})}</span><span class="dw-s">${d.toLocaleDateString(undefined, {weekday: "short"})}</span><span class="dw-l">${d.toLocaleDateString(undefined, {weekday: "long"})}</span></div>`); }
+  const dows = calDows();
   let cells = "", nMonth = 0; const kinds = new Set();
   const evName = o => o.type === "meet" ? `${o.title} ${o.label}` : o.title;
   for (let i = 0; i < weeks * 7; i++) {

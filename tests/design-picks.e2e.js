@@ -136,7 +136,7 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
         ok(await page.locator(`.cal .day[data-id="${plus(-1)}"] .ci-row.late`).count() === 1 && /overdue/.test(await page.getAttribute(`.cal .day[data-id="${plus(-1)}"]`, "aria-label")), tag + ": overdue work is still marked");
         ok(await page.evaluate(() => { const d = [...document.querySelectorAll(".cal .day")].find(x => x.classList.contains("wkend") && !x.classList.contains("out")), w = [...document.querySelectorAll(".cal .day")].find(x => !x.classList.contains("wkend") && !x.classList.contains("out") && !x.classList.contains("is-today")); return getComputedStyle(d).backgroundColor !== getComputedStyle(w).backgroundColor; }), tag + ": weekends are tinted");
         ok(await page.evaluate(() => { const c = document.querySelector(".cal").getBoundingClientRect(); return c.height < innerHeight; }), tag + ": the whole month fits on screen");
-        ok(/^(Sun|Sunday)$/i.test(await txt(page, ".cal .dow")), tag + ": weekday names are written out: " + await txt(page, ".cal .dow"));
+        ok(/^(Mon|Monday)$/i.test(await txt(page, ".cal .dow")), tag + ": weekday names are written out, Monday first: " + await txt(page, ".cal .dow"));
       } else {
         ok(!(await vis(page, ".pg-title")) && await page.locator(".pg-sub").count() === 0, tag + ": on a phone the title stays in the top bar, with no context line");
         ok(await vis(page, ".cal .dots i.ci") && !(await vis(page, ".cal .ci-t")), tag + ": the phone keeps the compact dot view");

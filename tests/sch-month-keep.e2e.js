@@ -31,6 +31,13 @@ const SEED = {v: 2, updated: 1, tasks: [], notes: [], files: [], decks: [], even
       ok(!(await month()), `${W}: the Schedule starts on the week`);
       await pick("month");
       ok(await month(), `${W}: Month view is chosen`);
+      // every calendar's weeks start on Monday, like the Schedule's week view: the columns, and where Home and End go
+      const monFirst = () => page.evaluate(() => { const D = [...document.querySelectorAll(".cal .day")], wd = d => new Date(d.dataset.id + "T12:00").getDay(); return D.length % 7 === 0 && D.every((d, i) => wd(d) === (i + 1) % 7) && /^Mon/.test(document.querySelector(".cal .dow .dw-l").textContent) && D.some(d => d.dataset.id.endsWith("-01")); });
+      ok(await monFirst(), `${W}: the Schedule's month starts its weeks on Monday`);
+      const keyed = async k => { await page.locator('.cal .day[tabindex="0"]').press(k); return page.evaluate(() => new Date(document.querySelector('.cal .day[tabindex="0"]').dataset.id + "T12:00").getDay()); };
+      ok(await keyed("End") === 0 && await keyed("Home") === 1, `${W}: End goes to that week's Sunday and Home to its Monday`);
+      await go("timeline"); if (!phone) { await page.click('[data-act="tl-mode"][data-id="calendar"]'); await page.waitForTimeout(250); }
+      ok(await monFirst(), `${W}: and so does the Due Dates month`);
       await go("board"); await go("schedule");
       ok(await month(), `${W}: still Month after visiting another page`);
       await page.reload(); await ready(); await go("schedule");

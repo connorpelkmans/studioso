@@ -102,17 +102,13 @@ function viewCalendar(){
   const today = todayISO();
   if (!ui.calMonth) ui.calMonth = today.slice(0, 7) + "-01";
   if (!ui.calDay) ui.calDay = today;
-  const m = parse(ui.calMonth);
-  const first = new Date(m.getFullYear(), m.getMonth(), 1);
-  const start = new Date(first); start.setDate(1 - first.getDay());
+  const m = parse(ui.calMonth), {start, weeks} = monthGrid(m);
   const byDay = {};
   visibleTasks().forEach(t => { if (t.due) (byDay[t.due] = byDay[t.due] || []).push(t); });
-  const dows = [];
-  for (let i = 0; i < 7; i++) { const d = new Date(2023, 0, 1 + i); dows.push(`<div class="dow${i === 0 || i === 6 ? " wkend" : ""}" aria-hidden="true"><span class="dw-n">${d.toLocaleDateString(undefined, {weekday:"narrow"})}</span><span class="dw-s">${d.toLocaleDateString(undefined, {weekday:"short"})}</span><span class="dw-l">${d.toLocaleDateString(undefined, {weekday:"long"})}</span></div>`); }
+  const dows = calDows();
   let cells = "";
   // The month is one Tab stop: the chosen day (or the 1st) takes Tab, the arrow keys move between days (see calKey)
   const tabDay = ui.calDay.slice(0, 7) === ui.calMonth.slice(0, 7) ? ui.calDay : ui.calMonth;
-  const weeks = Math.ceil((first.getDay() + new Date(m.getFullYear(), m.getMonth() + 1, 0).getDate()) / 7);
   // Holidays and School Days off, named beside the day's number
   const hol = {};
   try {
