@@ -55,3 +55,17 @@
 .g2-head .grp-tabs{margin:14px 16px 12px;max-width:calc(100% - 32px)}
 .g2-head .grp-tabs > button{min-height:38px}
 @media (max-width:639px){.g2-head .grp-tabs{margin-inline:12px;max-width:calc(100% - 24px);padding:3px}}
+
+/* 45. Lead with Mark Done on the task sheet: the time left, with what it comes from behind Details */
+.occv-rows .tv-tm > summary{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:5px 0;margin:-4px 0;list-style:none;cursor:pointer;border-radius:6px;font-weight:400;color:var(--muted)}
+.tv-tm > summary::after{margin-left:-2px;color:var(--accent)}
+.tv-tm > summary::-webkit-details-marker{display:none}
+.tv-tm-m{font-weight:600;color:var(--accent)}
+.occv-rows li:has(.tv-tm[open]){align-items:flex-start}
+.tv-tm > summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tv-tm dl{display:grid;gap:4px;margin:8px 0 2px;max-width:340px}
+.tv-tm dl > div{display:flex;justify-content:space-between;gap:12px}
+.tv-tm dt{color:var(--muted)}
+.tv-tm dd::first-letter{text-transform:uppercase}
+.tv-tm dd{margin:0;font-weight:600;color:var(--ink);text-align:end}
+@media (pointer:coarse){.occv-rows .tv-tm > summary{padding:11px 0;margin:-10px 0}}

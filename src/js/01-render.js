@@ -598,7 +598,7 @@ function taskView(t0){
     const c = courseOf(t.courseId), cfg = cfgOf(t.type), ms = MILESTONE(t.type), done = t.status === "done", today = todayISO();
     const items = t.checklist || [], p = progress(t), fromCl = !ms && items.length > 0, drag = !fromCl && !p.ms;
     const val = drag ? Math.max(0, Math.min(100, Math.round(Number(t.pct) || 0))) : Math.round(p.frac * 100);
-    const rows = [];
+    const rows = [], tmOpen = !!dlg.querySelector(".tv .tv-tm[open]");
     if (t.due) {
       const n = dayDiff(today, t.due);
       rows.push([I.cal, esc(parse(t.due).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"})) + (t.time && cfg.time ? ", " + esc(fmtTime(t.time)) : ""),
@@ -607,17 +607,17 @@ function taskView(t0){
     // Start Date is the day of the first focus session on this task; before any, there's no start date to show
     const st = !cfg.single && workEntries(t).filter(e => e.kind === "focus").map(e => e.d).sort()[0];
     if (st) rows.push([I.start, esc(fmtDate(st)), esc(cfg.start || "Start Date")]);
-    // once work has started, what's left (a range, from your pace, check-ins and how tasks like this usually go)
-    const leftTxt = !done && !ms && (Number(t.focusMin) > 0 || progress(t).frac > 0) && remainingOf(t) > 0 ? ` · ${esc(leftRange(t))} left` : "";
     // a reading with pages: "30 pages · about 1h 30m", at the course's reading pace
     if (Number(t.pages) >= 1 && !ms) rows.push([I.book, esc(pagesText(t)), isNum(t.hours) && Number(t.hours) > 0 ? "Pages · the time you set" : `Pages · at ${esc(fmtPace(readPace(t.courseId)))} min a page`]);
-    // Hours Needed: the whole task as a range that adds up with what's left (time focused + the range left), with the hours you typed
-    // beside it when your pace has moved the estimate off them
-    if (cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1)) {
-      const T = !done && Number(t.hours) > 0 ? totalRange(t) : null, typed = fmtHM(Number(t.hours)), head = T ? T.text : typed;
-      rows.push([I.clock, esc(head), esc(cfg.hours) + (T && head !== `about ${typed}` ? ` · you set ${esc(typed)}` : "") + (t.focusMin ? ` · ${esc(fmtMins(t.focusMin))} focused so far` : "") + leftTxt]);
+    // The time left leads, as one figure. What it comes from is behind Details: the time focused, the range left (from your pace,
+    // check-ins and how tasks like this usually go), the whole task (which adds up with those two) and the hours you typed
+    const typed = cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1) ? fmtHM(Number(t.hours)) : "", foc = t.focusMin ? fmtMins(t.focusMin) : "";
+    if (!done && !ms && (typed && Number(t.hours) > 0 || Number(t.focusMin) > 0 || Number(t.pages) >= 1 && p.frac > 0) && remainingOf(t) > 0) {
+      const more = [foc && ["Focused So Far", foc + (t.pomos ? ` in ${t.pomos} session${t.pomos === 1 ? "" : "s"}` : "")], ["Likely Left", leftRange(t)], ["Whole Task", totalRange(t).text], typed && ["You Set", typed]].filter(Boolean);
+      rows.push([I.clock, `About ${esc(fmtHM(q15(leftInfo(t).h)))} left`, `<details class="tv-tm"${tmOpen ? " open" : ""}><summary><span>${foc ? `${esc(foc)} focused so far` : typed ? `You set ${esc(typed)}` : "Hours Needed"}</span><span class="tv-tm-m">Details</span></summary><dl>${more.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></details>`]);
     }
-    else if (t.focusMin) rows.push([I.clock, esc(fmtMins(t.focusMin)) + " focused", `${t.pomos || 0} focus session${t.pomos === 1 ? "" : "s"}` + leftTxt]);
+    else if (typed) rows.push([I.clock, esc(typed), esc(cfg.hours) + (foc ? ` · ${esc(foc)} focused` : "")]);
+    else if (foc) rows.push([I.clock, esc(foc) + " focused", `${t.pomos || 0} focus session${t.pomos === 1 ? "" : "s"}`]);
     if (cfg.reading && t.reading) rows.push([I.book, esc(t.reading), esc(cfg.reading)]);
     if (cfg.location && t.location) rows.push([I.pin, esc(t.location), esc(cfg.location)]);
     if (cfg.team && t.team) rows.push([I.person, esc(t.team), esc(cfg.team)]);
@@ -648,8 +648,9 @@ function taskView(t0){
       <div class="tv-bar" id="tvBar" ${drag ? `title="${ms ? "Drag to say how ready you feel" : "Drag to update your progress"}" role="slider" tabindex="0" aria-label="${esc(cfg.prog || "Progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${val}" aria-valuetext="${val}%"` : `role="progressbar" aria-label="${esc(cfg.prog || "Progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${val}"`} style="--v:${val}%"><i class="tv-fill"></i>${drag ? `<span class="tv-knob" aria-hidden="true"></span>` : ""}</div>
       ${hint ? `<p class="mini tv-hint">${esc(hint)}</p>` : ""}</div>`;
     const cl = items.length ? `<div class="tv-cl"><h3>${esc(cfg.checklist || "Checklist")} <span class="mini">${items.filter(i => i.done).length}/${items.length}</span></h3><ul>${items.map((i, k) => `<li class="${i.done ? "done" : ""}"><label><input type="checkbox" data-tv-cl="${k}" ${i.done ? "checked" : ""}><span>${esc(i.text)}</span></label></li>`).join("")}</ul></div>` : "";
-    const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
-    // a task with its reading attached opens it from here: the sheet's one primary button (Edit steps back)
+    // (an exam still ahead leads with its prep, not Mark Done)
+    const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn primary" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
+    // a task with its reading attached opens it from here: the sheet's one primary button (Mark Done, which leads otherwise, steps back)
     const readGo = (window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "") || (window.SBPRESENT && SBPRESENT.sheetBtn ? SBPRESENT.sheetBtn(t) : "");
     const keep = document.activeElement && document.activeElement.id === "tvBar" && dlg.contains(document.activeElement), sc = dlg.querySelector(".occv-body"), top = sc ? sc.scrollTop : 0;
     openSheet(`<div class="sheet occv tv" style="--c:${esc(colorOf(t.courseId))}">
@@ -664,7 +665,7 @@ function taskView(t0){
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(tvShortTags(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`))}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvEdit">Edit</button><button type="button" class="btn${readGo || prepBtn || done ? "" : " primary"}" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button></div></div>`)(tvShortTags(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`))}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });
