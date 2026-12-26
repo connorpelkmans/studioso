@@ -35,3 +35,9 @@
 #view > :not([hidden]) + .bn-more{margin-top:12px}
 #view > :is(.wkr-card,.rw-banner,.crunch-card,.nudge,.gi-dg,.fgs-intro):not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
 @media (max-width:639px){#view > .rw-crunch .cc-away{display:none}}
+
+/* 7. Heads Up on phones: each row's buttons start where its text starts, so they form one column down the box (they were centred, at a
+   different place in every row) */
+@media (max-width:639px){
+  #view .plan-notes .pn > .pn-acts{grid-column:2;justify-content:flex-start;margin-left:0}
+}
