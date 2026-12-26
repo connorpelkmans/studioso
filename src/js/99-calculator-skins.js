@@ -334,10 +334,29 @@ var SBCALCSKIN = null;
   };
 
   // calc_cityofgold
+  // polished gold with pale stone number keys, jade and coral; the pattern: stepped pyramids, sun discs and stretches of stepped fret
+  DESIGN.cityofgold = {body: "#dba63a", fn: "#7d5013", md: "#91601a", nm: "#fff8e8", op: "#14716a", dl: "#c4432f", eq: "#0b5546", sh: "#ffe48c", lcd: "#fff2cc", lcdink: "#3a2206", frame: "#4a2c08", alt: "#3a2206", brand: "#3a2206", brand2: "#0a4a3c"};
+  M.cgpyramid = () => (t, a) => `<path d='M-13 9V5H-10V1H-7V-3H-4V-7H4V-3H7V1H10V5H13V9H2.6V-3.4H-2.6V9ZM-1.4 9V6.6H1.4V9ZM-1.4 5V2.6H1.4V5ZM-1.4 1V-1.4H1.4V1Z' ${F(t, a)}/>`;
+  M.cgsun = () => (t, a) => `<path d='${Array.from({length: 12}, (_, i) => { const q = (u, r) => `${(Math.cos(u) * r).toFixed(1)} ${(Math.sin(u) * r).toFixed(1)}`, k = i * Math.PI / 6; return `M${q(k - 0.17, 7.4)}L${q(k, i % 2 ? 10 : 12.4)}L${q(k + 0.17, 7.4)}Z`; }).join("")}' ${F(t, a)}/><circle r='5.2' fill='none' ${ST(t, a)} stroke-width='2'/><circle r='1.9' ${F(t, a)}/>`;
+  M.cgfret = () => (t, a) => `<path d='M-14 5H-10V1H-6V-5H1V0H-2.4M0 5H4V1H8V-5H15V0H11.6' fill='none' ${ST(t, a)} stroke-width='1.9' stroke-linecap='square'/>`;
+  MOTIFS.cityofgold = [38, [[M.cgpyramid(), 3, true], [M.cgsun(), 2], [M.cgfret(), 2]]];
   // end of calc_cityofgold
   // calc_dragonpeak
+  // jade scales, an ivory belly, fins of red lacquer, and the pearl's gold; drifting clouds, scales and the pearl over the body
+  DESIGN.dragonpeak = {body: "#1f7560", fn: "#155646", md: "#1a6452", nm: "#fff8e8", op: "#a9e6c8", dl: "#cf3b30", eq: "#f3bd45", sh: "#ffd977", lcd: "#fff1cf", lcdink: "#5a141a", frame: "#7a1c20", alt: "#ffe08e", brand: "#fff8e8", brand2: "#ffd25e"};
+  M.dpcloud = () => (t, a) => `<path d='M-13 5.4Q-15.4 1.2 -11.6 -.8Q-11.8 -5.4 -7.2 -5.8Q-4.6 -10.2 .4 -8.4Q4.6 -9.8 6.8 -5.6Q11.4 -5.8 11.6 -1.2Q15.2 1 13 5.4ZM-5.6 1.8Q-2 3.4 .2 .4Q1.200 -3 -2 -4Q-5 -4.2 -5.400 -1.6Q-4.4 .2 -2.6 -.8Q-2.4 -2.2 -3.4 -2Q-3.2 -3 -1.900 -2.4Q-.4 -1 -1.8 .4Q-4 1.800 -5.600 1.800ZM4 2.6Q8.4 3 8.8 -.4Q8.4 -3.4 5.4 -2.6Q3.800 -1.4 5.400 -.2Q6.200 -.4 6 -1.2Q7.200 -.8 6.400 .8Q5.4 1.800 4 2.600Z' fill-rule='evenodd' ${F(t, a)}/>`.replace(/(\.\d)00/g, "$1");
+  M.dpscales = () => (t, a) => `<path d='M-12 -7Q-12 1 -6 1Q0 1 0 -7M0 -7Q0 1 6 1Q12 1 12 -7M-6 1Q-6 9 0 9Q6 9 6 1M-8.500 -5.500Q-8 -2.500 -6 -2.300M3.500 -5.500Q4 -2.500 6 -2.300M-2.500 2.600Q-2 5.500 0 5.700' fill='none' stroke-width='1.7' stroke-linecap='round' ${ST(t, a)}/>`.replace(/(\.\d)00/g, "$1");
+  M.dppearl = () => (t, a) => `<g ${F(t, a)}><circle cx='0' cy='3' r='5'/><path d='M-8.4 5C-10.6 -1 -5.4 -3 -5.8 -8.6C-2.400 -7 -1.400 -5 -1.400 -3.4C.4 -5.6 .6 -8.2 -.4 -11.4C4.400 -8.6 5.200 -5.4 4.600 -3C5.8 -3.6 6.600 -4.8 6.800 -6C9.400 -2.4 9.800 1.6 8.400 5C8.400 -.6 4 -3.800 0 -3.800C-4 -3.800 -8.400 -.6 -8.400 5Z'/></g>`.replace(/(\.\d)00/g, "$1");
+  MOTIFS.dragonpeak = [38, [[M.dpcloud(), 3, true], [M.dpscales(), 2], [M.dppearl(), 1]]];
   // end of calc_dragonpeak
   // calc_atlantis
+  // the sunken palace: deep water, marble keys, sea-glass, coral and gold
+  DESIGN.atlantis = {body: "#136577", fn: "#0e4c5c", md: "#115766", nm: "#f6f7ef", op: "#a8ece0", dl: "#e4604f", eq: "#f2c04e", sh: "#ffd98f", lcd: "#e2f6f1", lcdink: "#0b3247", frame: "#08303c", alt: "#ffe6a0", brand: "#f6f7ef", brand2: "#f8cf68"};
+  M.atscroll = () => (t, a) => `<path d='M-20 4C-14 4-16-6-10-6C-5.6-6-5.8 1-9 .8C-11.2.6-10.8-2.2-9-2M-6 4C0 4-2-6 4-6C8.4-6 8.2 1 5 .8C2.8.6 3.2-2.2 5-2M8 4C14 4 12-6 18-6C22.4-6 22.2 1 19 .8C16.8.6 17.2-2.2 19-2' fill='none' ${ST(t, a)} stroke-width='1.9' stroke-linecap='round'/>`;
+  M.attrident = () => (t, a) => `<g ${F(t, a)}><path d='M-1 13V1.6C-5.6 1.6-7.4-1-7.4-5H-9.4L-6.4-10.4-3.4-5H-5.4C-5.4-2-4-.6-1-.5V-6H-3.2L0-13 3.2-6H1V-.5C4-.6 5.4-2 5.4-5H3.4L6.4-10.4 9.4-5H7.4C7.4-1 5.6 1.6 1 1.6V13Z'/></g>`;
+  M.atshell = () => (t, a) => `<path fill-rule='evenodd' d='M0 8.6 -3 7.4C-8 3.6-10.4-.6-9.4-4.4-7.4-4.6-6.8-6-6-7.4-4-7-3-7.8-2.2-9-1.2-8.2 1.2-8.2 2.2-9 3-7.8 4-7 6-7.4 6.8-6 7.4-4.6 9.4-4.4 10.4-.6 8 3.6 3 7.4ZM-6.2-3.6-1.6 5.6-5-4.4ZM-.6-6V5.4H.6V-6ZM6.2-3.6 1.6 5.6 5-4.4Z' ${F(t, a)}/>`;
+  M.atcolumn = () => (t, a) => `<path fill-rule='evenodd' d='M-7-12H7V-9.6H5.4V9H7V12H-7V9H-5.4V-9.6H-7ZM-3.4-8.4V8H-2V-8.4ZM-.7-8.4V8H.7V-8.4ZM2-8.4V8H3.4V-8.4Z' ${F(t, a)}/>`;
+  MOTIFS.atlantis = [38, [[M.atscroll(), 2, true], [M.attrident(), 1, true], [M.atshell(), 2], [M.atcolumn(), 1, true], [M.fish(), 1, true], [M.ringO(3.4), 1]]];
   // end of calc_atlantis
   /* The pattern: a seeded random scatter over one tile the size of the calculator */
   const W = 360, H = 680;

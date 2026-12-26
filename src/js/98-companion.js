@@ -247,6 +247,7 @@
       return `<g class="cp-p cp-${name}"${st ? ` style="${st}"` : ""}${extra || ""}>${inner}</g>`;
     };
     const worn = wornList(o.wear), tints = o.tint || tintsNow();
+    const swap = (c.hatEars || []).some(id => worn.includes(id));   // a head piece with horns or ears of its own takes the place of the companion's
     const na = pt(A.neck) ? A.neck : [60, c.neck[1], 1], ns = num(na[2]) ? na[2] : 1, capeA = [na[0], na[1], f1(ns * 0.95)];
     // the body's width at the neck (anchors.neck's 5th number): the bow tie stays well inside it
     const wrapW = num(na[4]) ? na[4] : 0;
@@ -337,7 +338,7 @@
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;
@@ -1331,7 +1332,8 @@
     followBubble();
     me.onfinish = me.oncancel = () => {
       if (travelAnim !== me) return;
-      travelAnim = null; delete box.dataset.travel; clamp("anim-end");
+      travelAnim = null; if (!box) return;   // put away while it was still on its way
+      delete box.dataset.travel; clamp("anim-end");
       if (front) front.classList.toggle("cp-under", spotKind === "slot");
       const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b);
       if (act && mood === "idle" && !still()) { act.mouth("smile"); later(() => act && mood === "idle" && act.mouth("neutral"), 900); const r = box.getBoundingClientRect(); glanceAt(r.left + (dir > 0 ? -220 : r.width + 220), r.top + r.height * 0.4, 900); }

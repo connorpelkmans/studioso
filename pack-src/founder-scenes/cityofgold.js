@@ -1,458 +1,654 @@
-/* City of Gold: a lost golden city in a jungle gorge. A seven-tier gold pyramid under a turning sun, a giant golden mask in the
-   cliff pouring a waterfall into a gold basin, a city of domes and towers, a river of liquid light that mirrors the pyramid,
-   treasure on the bank. By night it glows from inside. */
+/* City of Gold: a lost golden city in a jungle gorge, for the first ten Founders.
+   A great stepped pyramid stands on its plaza; raised white limestone roads (the Maya built exactly these, the sacbeob) run from its
+   stair through the terraced city, over the river and out to the falls, where a gold sun mask is set in the cliff. The Founder's
+   number is carved on a gold stela beside the road.
+
+   Everything on the ground is placed in one simple perspective: X across, Y up and D away from us, all in the same units, and
+   V.p(X, Y, D) says where that is in the picture. The wide picture and the tall one (phones) are the same parts with another camera. */
 const K = require("./kit.js");
-const {W, H, poly, rect, circ, ell, seg, seed, R, ridge, below, yAt, smooth, canopy, P, Sk, lin, rad, AN, sparkle, svg, n1, PT} = K;
+const {W, H, poly, rect, circ, ell, seg, smooth, P, Sk, lin, rad, AN, n1, PT} = K;
+
+// ---------- colour ----------
+const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+const mix = (a, b, t) => { const B = hex(b); return "#" + hex(a).map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("").toUpperCase(); };
+// each material has a top (t), a lit side (l), a front (f), a shaded side (s) and a deep tone (d)
 const C = {
-  L: {sky: [["0", "#FFF3CF"], [".45", "#FFDF94"], ["1", "#FFC266"]], sun: "#FFF4C2", sunGlow: "#FFE08A", far: "#C6D6A6", far2: "#A2C190", farGold: "#F2D488", hazeA: "#FFE7A6", jungle: "#5E9E6E", jungleHi: "#7DBA7E", jungleD: "#3F7A52",
-    gold: "#F2C14E", goldHi: "#FFE58A", goldSh: "#D39A2C", goldDk: "#A8701A", stair: "#FFE07A", door: "#6A4416", wall: "#FFF0C8", wallSh: "#F0D48E", wallFar: "#F8E4B4", win: "#8A5A1C", winLit: "#8A5A1C",
-    water: [["0", "#F5C04E"], ["1", "#DE9428"]], rockTop: "#C9BE96", rock: "#9C9470", rockSh: "#7A7456", rockDk: "#57533C", bankFace: "#C7A05A", bankFaceSh: "#9C7638", bankHi: "#74B46C", bankDk: "#3C7446", reed: "#4A8A4E", stone: "#B8AE94", cliff: "#6E8C62", cliffSh: "#53704C", cliffDk: "#46603F", grass: "#7DBA6A", plaza: "#F6E3AE", plazaLn: "#E2C47A", bank: "#4E8F58", leaf: "#2F7A4A", leaf2: "#3E9A58", leafHi: "#5DB874",
-    cloud: "#FFF6DC", cloudSh: "#FFE6A8", star: "rgba(0,0,0,0)", dust: "#FFF2B0", bird1: "#E4513B", bird2: "#3A78C8", emerald: "#2FBF8A", ruby: "#E4513B", sapph: "#3A78C8", flower: "#FF7A9A", flower2: "#FFB03A",
-    fallBack: "#E8A630", fallMid: "#FFD45E", fallFront: "#FFF3C4", foam: "#FFF6D8", mist: "#FFF6DC", banner1: "#E4513B", banner2: "#2FA67A", wood: "#8A5A2C"},
-  D: {sky: [["0", "#0B1630"], [".55", "#1C2A4E"], ["1", "#5A4A4A"]], sun: "#FFF1C8", sunGlow: "#FFCF6A", far: "#213A44", far2: "#1A3038", farGold: "#5A4A2A", hazeA: "#7A6A40", jungle: "#17352E", jungleHi: "#22483A", jungleD: "#0F2622",
-    gold: "#D9A53A", goldHi: "#FFD86A", goldSh: "#9E6E1E", goldDk: "#6E4A12", stair: "#F2C85A", door: "#2A1A08", wall: "#B89A5E", wallSh: "#8E7444", wallFar: "#6A5A3E", win: "#3A2A14", winLit: "#FFD86A",
-    water: [["0", "#FFE48A"], ["1", "#C98A24"]], rockTop: "#4A5442", rock: "#343E32", rockSh: "#262E25", rockDk: "#181E18", bankFace: "#5E4A26", bankFaceSh: "#3E3018", bankHi: "#24462F", bankDk: "#0C1C14", reed: "#1A3A26", stone: "#4A4E44", cliff: "#24382E", cliffSh: "#182A22", cliffDk: "#12201A", grass: "#21402E", plaza: "#8A7448", plazaLn: "#6E5A34", bank: "#162E22", leaf: "#0E2A1C", leaf2: "#143A26", leafHi: "#1E4A30",
-    cloud: "#2A3A60", cloudSh: "#33466E", star: "#FFF6DE", dust: "#FFE27A", bird1: "#C8443A", bird2: "#3A6AB0", emerald: "#3AE0A0", ruby: "#FF6A5A", sapph: "#5A9AF0", flower: "#C85A78", flower2: "#C8862E",
-    fallBack: "#C8861E", fallMid: "#FFCB4A", fallFront: "#FFF0B0", foam: "#FFE9A8", mist: "#FFE9A8", banner1: "#A8382E", banner2: "#1E7A58", wood: "#4A3018"}};
+  L: {sky: [[0, "#FAD78E"], [.3, "#FDE7B0"], [.55, "#FFF3D2"], [1, "#FFF9E8"]], sun: "#FFFBE4", sunG: "#FFE48C", star: "#FFFFFF", cloud: "#FFF9EA", cloudS: "#F9DDA6",
+    m1: "#C3D6BE", m2: "#A4C6A6", m3: "#83B48C", haze: "#EFE6BC", mist: "#FFF6DA",
+    stone: {t: "#FFF9E8", l: "#FFF2D6", f: "#F3DEB4", s: "#D0AC78", d: "#8E683C"}, gold: {t: "#FFF2AE", l: "#FFE07A", f: "#F0B63C", s: "#C58420", d: "#7E4A12"},
+    pyr: {t: "#FFEFA6", l: "#FFDD7C", f: "#EFB645", s: "#B97B22", d: "#7E4A12"}, path: {t: "#FFF6E0", a: "#FBEACB", b: "#EBD2A4", j: "#D3B27C", k: "#FFFDF4", s: "#B8935C"},
+    leaf: {h: "#A9D573", l: "#74B95C", f: "#46985A", s: "#2C764E", d: "#1B5742"}, lawn: "#9FCB72", lawnS: "#7DB463", earth: "#D9BE84",
+    water: [[0, "#4FB8AC"], [.5, "#3AA6A2"], [1, "#24868E"]], wHi: "#C4F0E2", wSh: "#1B6F7A", cliff: {l: "#B9BE97", f: "#8FA07E", s: "#667F68", d: "#456252"},
+    fall: {b: "#D68E22", m: "#F5BE40", f: "#FFE28A", w: "#FFFAE6"}, door: "#5C3818", win: "#7C4F22", coral: "#E4573F", teal: "#1F9E93", jade: "#25B07C", cream: "#FFF3D6", thatch: {l: "#EBC274", f: "#CF9C4C", s: "#A4712F"},
+    wood: {l: "#C58E52", f: "#9A6533", s: "#6C421E"}, ink: "#4A2A08", shade: "#6B3E10", sh: .2},
+  D: {sky: [[0, "#070C24"], [.4, "#101A42"], [.72, "#243063"], [1, "#4A4678"]], sun: "#FFF3D2", sunG: "#FFD88A", star: "#FFF6DE", cloud: "#2C3869", cloudS: "#3B4679",
+    m1: "#2C3967", m2: "#232F5A", m3: "#1B2A4E", haze: "#2B3767", mist: "#5A639C",
+    stone: {t: "#8E92C0", l: "#8387B6", f: "#5D6294", s: "#3C416F", d: "#1F2348"}, gold: {t: "#FFE9A4", l: "#FFD873", f: "#CF9636", s: "#7F5426", d: "#3E2720"},
+    pyr: {t: "#FFE08A", l: "#F2BE58", f: "#A87432", s: "#5C4032", d: "#2F2230"}, path: {t: "#C9B7C4", a: "#AF9FB6", b: "#94859F", j: "#665B80", k: "#E2CDC6", s: "#40406A"},
+    leaf: {h: "#3F7A6A", l: "#2B5E58", f: "#1D474A", s: "#12323C", d: "#0A2030"}, lawn: "#28514F", lawnS: "#1F4346", earth: "#4C4A6E",
+    water: [[0, "#1D4C6C"], [.5, "#153C5C"], [1, "#0C2644"]], wHi: "#8FC4D8", wSh: "#081C36", cliff: {l: "#4C5B78", f: "#35445F", s: "#223049", d: "#141F36"},
+    fall: {b: "#9E6A24", m: "#E8AC3E", f: "#FFDF8E", w: "#FFF6DA"}, door: "#FFC65A", win: "#FFC65A", coral: "#B8433F", teal: "#1C7C80", jade: "#35D79A", cream: "#C9BFC0", thatch: {l: "#8C7A78", f: "#665A6C", s: "#443E58"},
+    wood: {l: "#7C5F5C", f: "#553F4C", s: "#352A40"}, ink: "#2C1806", shade: "#04081C", sh: .42}};
 
-module.exports = (dk, o = {}) => { const NO = o.no || "03", OF = o.of || 10, KIND = o.kind || "FOUNDER"; const c = C[dk ? "D" : "L"], id = "cg" + (dk ? "d" : "l"); seed(41);
-  let defs = lin(id + "sky", c.sky) + rad(id + "sun", [[0, c.sunGlow, .95], [.4, c.sunGlow, .4], [1, c.sunGlow, 0]]) + lin(id + "wat", c.water)
-    + lin(id + "haze", [[0, c.hazeA, 0], [.6, c.hazeA, dk ? .25 : .55], [1, c.hazeA, 0]]) + rad(id + "lamp", [[0, "#FFE27A", .9], [1, "#FFE27A", 0]])
-    + lin(id + "shine", [[0, "#FFFFFF", 0], [.5, "#FFFFFF", dk ? .35 : .6], [1, "#FFFFFF", 0]], 1, 0) + lin(id + "gold", [[0, c.goldHi], [.5, c.gold], [1, c.goldSh]], 1, 1);
-  let b = `<rect width="${W}" height="${H}" fill="url(#${id}sky)"/>`;
-  // ---------- sky ----------
-  if (dk) { let st = ""; for (let i = 0; i < 120; i++) st += circ(R(0, W), R(0, 380), R(.5, 1.5)); b += P(st, c.star, `opacity=".8"`); b += [[180, 50], [760, 90], [1120, 50], [560, 36], [980, 170], [880, 30]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 7), c.star), `animation-delay:${-i * .7}s`)).join(""); }
-  const sx = 330, sy = 190;
-  b += `<circle cx="${sx}" cy="${sy}" r="330" fill="url(#${id}sun)"/>`;
-  let rays = "", rays2 = ""; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2, a2 = a + .07; rays += poly([[sx + Math.cos(a) * 100, sy + Math.sin(a) * 100], [sx + Math.cos(a) * 360, sy + Math.sin(a) * 360], [sx + Math.cos(a2) * 360, sy + Math.sin(a2) * 360]]);
-    const b1 = a + .13, b2 = b1 + .02; rays2 += poly([[sx + Math.cos(b1) * 110, sy + Math.sin(b1) * 110], [sx + Math.cos(b1) * 300, sy + Math.sin(b1) * 300], [sx + Math.cos(b2) * 300, sy + Math.sin(b2) * 300]]); }
-  b += AN("s-spin", P(rays, c.sunGlow, `opacity="${dk ? .06 : .3}"`), "animation-duration:140s") + `<g class="sa" style="transform-origin:50% 50%;animation:s-spin 200s linear infinite reverse">${P(rays2, "#FFFFFF", `opacity="${dk ? .04 : .35}"`)}</g>`;
-  b += Sk(circ(sx, sy, 112) + circ(sx, sy, 128), c.sunGlow, 2, `opacity="${dk ? .3 : .55}"`);
-  if (dk) { defs += `<mask id="${id}mo"><rect width="${W}" height="${H}" fill="#fff"/><circle cx="${sx + 42}" cy="${sy - 14}" r="86" fill="#000"/></mask>`; b += `<g mask="url(#${id}mo)">${P(circ(sx, sy, 90), c.sun)}</g>`; }
-  else b += P(circ(sx, sy, 90), c.sun) + P(circ(sx, sy, 76), "#FFFBE6", `opacity=".6"`);
-  const cl = (x, y, s) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M-80 0C-82 -18 -60 -28 -44 -20C-38 -40 -8 -46 8 -30C20 -44 50 -40 54 -20C72 -24 88 -10 80 0Z", c.cloud, `opacity="${dk ? .8 : .95}"`)}${P("M-80 0C-68 -7 -46 -7 -34 -2C-18 -9 22 -9 38 -2C54 -9 74 -7 80 0Z", c.cloudSh)}${dk ? "" : Sk("M-44 -20C-38 -40 -8 -46 8 -30C20 -44 50 -40 54 -20", "#FFFFFF", 3, `opacity=".9"`)}</g>`;
-  b += AN("s-drift", cl(0, 96, 1.2), "animation-duration:150s;animation-delay:-30s") + AN("s-drift", cl(0, 170, .8), "animation-duration:120s;animation-delay:-80s") + AN("s-drift", cl(0, 60, .9), "animation-duration:170s;animation-delay:-125s");
-  // ---------- far range (only the great pyramid stands in this city) ----------
-  const r1 = ridge(392, [[26, 120, .4], [14, 46, 1.3]], 8), r2 = ridge(446, [[30, 160, 2.1], [12, 38, .2]], 8);
-  b += P(below(r1), c.far);
-  b += P(below(r2), c.far2);
-  let bumps = ""; r2.forEach((p, i) => { if (i % 2 === 0) bumps += circ(p[0], p[1] + 6, R(10, 18)); }); b += P(bumps, c.far2);
-  b += `<rect x="0" y="320" width="${W}" height="220" fill="url(#${id}haze)"/>`;
-  // ---------- the cliff with the golden mask and the falls ----------
-  const cliffTop = [[900, 640], [918, 420], [950, 340], [1010, 300], [1080, 282], [1160, 290], [1230, 272], [1300, 282], [1300, 660]];
-  b += P(poly(cliffTop), c.cliff) + P(poly([[1170, 300], [1230, 272], [1300, 282], [1300, 660], [1180, 660], [1200, 480]]), c.cliffSh) + P(poly([[918, 420], [950, 340], [1010, 300], [984, 380], [944, 470], [924, 560]]), c.jungleHi, `opacity=".25"`);
-  // (the ledges are kept clear of the hanging vines below, so no ledge crosses a vine)
-  let ledges = ""; [[926, 476, 36], [946, 520, 44], [1206, 390, 70], [1214, 470, 60], [1230, 560, 60], [936, 600, 40]].forEach(([x, y, w]) => { ledges += seg(x, y, x + w, y + R(-5, 5)); }); b += Sk(ledges, c.cliffDk, 4, `opacity=".7"`);
-  let ctop = "", chi = ""; for (let x = 930; x < 1300; x += 26) { const y = yAt(cliffTop.slice(1, 8), x) + 2, t = canopy(x, y - 8, R(20, 30), 6); ctop += t.d; chi += t.hi; } b += P(ctop, c.jungle) + P(chi, c.jungleHi);
-  // vines with flowers hanging down the cliff
-  let cv = "", cf = ""; [[960, 330, 120], [1000, 300, 90], [1210, 290, 150], [1250, 280, 110]].forEach(([x, y, L]) => { cv += `M${x} ${y}q${n1(R(-8, 8))} ${L / 2} ${n1(R(-4, 4))} ${L}`; for (let k = 20; k < L; k += 26) cf += circ(x + R(-3, 3), y + k, 3.2); });
-  b += Sk(cv, c.jungleD, 2.4) + P(cf, c.flower);
-  // the giant golden mask set into the cliff
-  const mx = 1090, my = 372;
-  let mrays = "", mrays2 = ""; for (let i = 0; i < 16; i++) { const a = Math.PI + i / 15 * Math.PI, a1 = a - .08, a2 = a + .08, L = i % 2 ? 92 : 104, d = poly([[mx + Math.cos(a1) * 64, my + Math.sin(a1) * 64], [mx + Math.cos(a) * L, my + Math.sin(a) * L], [mx + Math.cos(a2) * 64, my + Math.sin(a2) * 64]]); if (i % 2) mrays2 += d; else mrays += d; }
-  b += P(ell(mx, my + 4, 108, 96), c.cliffDk, `opacity=".55"`);
-  b += P(mrays, c.gold) + P(mrays2, c.goldSh);
-  b += P(circ(mx, my, 70), c.goldDk) + P(circ(mx, my, 64), `url(#${id}gold)`);
-  b += Sk(circ(mx, my, 56), c.goldSh, 2.4) + P("M" + PT(mx - 46, my - 22) + "Q" + PT(mx - 26, my - 36) + " " + PT(mx - 8, my - 22) + "Q" + PT(mx - 26, my - 14) + " " + PT(mx - 46, my - 22) + "Z" + "M" + PT(mx + 46, my - 22) + "Q" + PT(mx + 26, my - 36) + " " + PT(mx + 8, my - 22) + "Q" + PT(mx + 26, my - 14) + " " + PT(mx + 46, my - 22) + "Z", c.goldDk);
-  b += AN("s-glow", P(circ(mx - 27, my - 23, 5) + circ(mx + 27, my - 23, 5), c.emerald), "--lo:.6;animation-duration:3s");
-  b += P(`M${mx - 7} ${my - 18}L${mx - 10} ${my + 4}Q${mx} ${my + 10} ${mx + 10} ${my + 4}L${mx + 7} ${my - 18}Z`, c.goldSh) + Sk(`M${mx - 40} ${my - 40}Q${mx - 26} ${my - 50} ${mx - 10} ${my - 40}M${mx + 40} ${my - 40}Q${mx + 26} ${my - 50} ${mx + 10} ${my - 40}`, c.goldDk, 3);
-  b += P(`M${mx - 26} ${my + 18}Q${mx} ${my + 12} ${mx + 26} ${my + 18}Q${mx + 20} ${my + 40} ${mx} ${my + 42}Q${mx - 20} ${my + 40} ${mx - 26} ${my + 18}Z`, c.goldDk) + P(`M${mx - 20} ${my + 22}Q${mx} ${my + 17} ${mx + 20} ${my + 22}Q${mx + 15} ${my + 36} ${mx} ${my + 37}Q${mx - 15} ${my + 36} ${mx - 20} ${my + 22}Z`, "#3A2208");
-  b += P(rect(mx - 46, my - 62, 92, 6), c.goldHi) + P([-36, -18, 0, 18, 36].map(x => circ(mx + x, my - 59, 3)).join(""), c.ruby);
-  // glints that hop round the mask one at a time, only on its face: the rim, the crown band, the cheeks and brow
-  { const ms = [[44, -46, 10], [-58, 22, 8], [10, -59, 7], [62, 14, 8], [-36, -46, 8], [-30, 4, 7], [48, -16, 7], [-24, 48, 8], [34, 6, 7], [-50, -8, 7], [40, 44, 8], [-6, -30, 6]];
-    const MT = n1(ms.length * .9);
-    b += ms.map(([dx, dy, r], i) => AN("s-glint", P(sparkle(mx + dx, my + dy, r), "#FFFFFF"), `animation-delay:${n1(i * .9 - ms.length * .9)}s;animation-duration:${MT}s`)).join(""); }
-  // upper fall from the mouth into the basin, then the wide cascade to the river
-  const F1 = K.waterfall({id: id + "f1", x: mx, top: my + 30, bot: 486, w0: 30, w1: 40, n: 8, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, speed: 1.1});
-  const F2 = K.waterfall({id: id + "f2", x: mx, top: 534, bot: 628, w0: 170, w1: 190, n: 22, back: c.fallBack, mid: c.fallMid, front: c.fallFront, foam: c.foam, mist: c.mist, strands: [[-.72, .26], [-.2, .3], [.3, .26], [.76, .22]]});
-  defs += F1.defs + F2.defs;
-  // the rock shelf the basin stands on: a slab of pale stone that juts out of the cliff. Its top catches the light, its ragged front
-  // face is in shade with cracks, moss and ferns grow where it meets the cliff, and the lower falls pour over its front lip,
-  // so the basin rests on the mountain instead of hanging in the air
-  { const X = d => n1(mx + d), lipD = `M${X(-196)} 504Q${X(-120)} 538 ${X(0)} 540Q${X(120)} 538 ${X(196)} 502`;
-    const bot = [[200, 512], [190, 534], [172, 548], [158, 566], [134, 576], [108, 592], [80, 600], [40, 608], [0, 610], [-40, 608], [-80, 600], [-108, 590], [-132, 578], [-156, 562], [-176, 550], [-192, 532], [-204, 514]];
-    const path = pts => pts.map(([d, y]) => `L${X(d)} ${y}`).join("");
-    const face = lipD + `L${X(200)} 512` + path(bot) + "Z";
-    const top = `M${X(-196)} 504Q${X(-150)} 482 ${X(-60)} 478Q${X(0)} 476 ${X(60)} 478Q${X(150)} 482 ${X(196)} 502Q${X(120)} 538 ${X(0)} 540Q${X(-120)} 538 ${X(-196)} 504Z`;
-    b += P(`M${X(-206)} 520` + path(bot.slice().reverse().map(([d, y]) => [d * 1.05, y + 16])) + `L${X(204)} 516Z`, c.cliffDk, `opacity=".6"`); // its shadow on the cliff below
-    b += P(face, c.rock) + P(`M${X(30)} 540Q${X(120)} 538 ${X(196)} 502L${X(200)} 512` + path(bot.slice(0, 8)) + "Z", c.rockSh);
-    b += P(`M${X(-204)} 514L${X(-196)} 504Q${X(-120)} 538 ${X(0)} 540L${X(0)} 548Q${X(-120)} 546 ${X(-204)} 514Z`, c.rockTop, `opacity=".35"`); // light on the lip's edge
-    b += Sk(`M${X(-172)} 522L${X(-160)} 538L${X(-164)} 556M${X(-120)} 538L${X(-128)} 560L${X(-118)} 578M${X(-60)} 546L${X(-66)} 572M${X(118)} 536L${X(110)} 558L${X(120)} 578M${X(168)} 516L${X(176)} 534M${X(-186)} 530H${X(-168)}M${X(140)} 550L${X(158)} 546`, c.rockDk, 2, `opacity=".75"`);
-    b += P(top, c.rockTop) + Sk(lipD, "#FFFFFF", 1.6, `opacity="${dk ? .12 : .35}"`);
-    b += P(`M${X(-60)} 478Q${X(0)} 476 ${X(60)} 478Q${X(150)} 482 ${X(196)} 502Q${X(150)} 492 ${X(60)} 488Q${X(0)} 486 ${X(-60)} 488Q${X(-150)} 492 ${X(-196)} 504Q${X(-150)} 482 ${X(-60)} 478Z`, c.rockSh, `opacity=".75"`); // where the slab goes into the cliff
-    // moss and ferns at both ends, and trailing over the lip
-    b += P(ell(X(-178), 500, 22, 9) + ell(X(-150), 494, 14, 7) + ell(X(176), 496, 20, 9) + ell(X(150), 490, 13, 6) + ell(X(-198), 520, 8, 12) + ell(X(200), 516, 7, 11) + ell(X(-150), 532, 10, 5) + ell(X(158), 528, 9, 5), c.jungle)
-       + P(ell(X(-180), 496, 12, 4) + ell(X(174), 492, 11, 4) + ell(X(-150), 491, 7, 3), c.jungleHi, `opacity=".85"`);
-    b += Sk(`M${X(-152)} 534q-2 10 2 18M${X(-144)} 534q2 8 -1 14M${X(156)} 530q2 10 -2 18M${X(164)} 530q-2 8 1 13`, c.jungle, 2.2);
-    // stone joints and pebbles on the top, a few leaves fallen on it
-    b += Sk(`M${X(-176)} 500Q${X(-158)} 506 ${X(-140)} 504M${X(-124)} 494L${X(-112)} 508M${X(124)} 492L${X(114)} 506M${X(140)} 502Q${X(160)} 506 ${X(178)} 498`, c.rockSh, 1.6, `opacity=".8"`)
-       + P(ell(X(-132), 518, 4, 2) + ell(X(-108), 526, 3, 1.6) + ell(X(132), 516, 4, 2) + ell(X(184), 506, 3, 1.5), c.rockSh); }
+// ---------- small drawing helpers ----------
+// a random number maker of its own for each part, so changing one part never moves another
+const rng = s => { let q = s * 7919 % 2147483647 || 7; const f = () => (q = q * 16807 % 2147483647) / 2147483647; f(); f(); return (a, b) => a + (b - a) * f(); };
+const G = (inner, tf = "", ex = "") => inner ? `<g${tf ? ` transform="${tf}"` : ""}${ex ? " " + ex : ""}>${inner}</g>` : "";
+const use = (id, x, y, s = 1, sy = s, ex = "") => `<use href="#${id}" transform="translate(${n1(x)} ${n1(y)}) scale(${+s.toFixed(3)}${sy !== s ? " " + (+sy.toFixed(3)) : ""})"${ex ? " " + ex : ""}/>`;
+const op = v => `opacity="${+v.toFixed(2)}"`;
+const lerp = (a, b, t) => a + (b - a) * t;
+const pl = (pts, close) => "M" + pts.map(p => PT(p[0], p[1])).join("L") + (close ? "Z" : "");
+// a leafy outline: small round lobes all the way round an oval
+const leafy = (x, y, rx, ry, n, r, flat = 0) => { let d = "", p0; for (let i = 0; i <= n; i++) { const a = -Math.PI + i / n * 2 * Math.PI + (i && i < n ? r(-.12, .12) : 0), q = i && i < n ? r(.9, 1.08) : 1, px = x + Math.cos(a) * rx * q, py = y + Math.sin(a) * ry * q * (Math.sin(a) > 0 ? 1 - flat : 1);
+  if (!i) d = "M" + PT(px, py); else { const c = Math.hypot(px - p0[0], py - p0[1]) * .56; d += `A${n1(c)} ${n1(c)} 0 0 1 ${PT(px, py)}`; } p0 = [px, py]; } return d + "Z"; };
 
-  // the grass runs on under the foot of the falls to the river's edge (laid before the falls, so their foam stays on top)
-  b += P(poly([[940, 556], [1000, 612], [1014, 646], [840, 660], [840, 652]]), c.grass);
-  b += F2.body;
-  // the basin: a round gold bowl on a short stem and foot, standing in a shallow pool on the rock shelf. The upper fall lands in
-  // the bowl (its water seen from above, inside the rim, ringed with ripples); three thin streams spill over the front of the
-  // rim and splash into the pool, which runs across the shelf and over its front lip into the lower falls
-  { const rx = 78, ry = 10, cy = 484, d3 = [-44, 0, 44];
-    // the pool on the shelf: wet stone round it, ripples across it, and foam where it tips over the lip
-    b += P(`M${mx - 70} 519Q${mx} 512 ${mx + 70} 519L${mx + 88} 532Q${mx} 546 ${mx - 88} 532Z`, c.rockDk, `opacity="${dk ? .5 : .3}"`)
-      + P(`M${mx - 64} 520Q${mx} 514 ${mx + 64} 520L${mx + 84} 533Q${mx} 544 ${mx - 84} 533Z`, c.fallMid)
-      + P(`M${mx - 54} 523Q${mx} 518 ${mx + 54} 523L${mx + 66} 530Q${mx} 538 ${mx - 66} 530Z`, c.fallFront, `opacity=".35"`)
-      + Sk(`M${mx - 76} 531Q${mx - 40} 537 ${mx - 12} 537M${mx + 20} 537Q${mx + 46} 536 ${mx + 72} 531`, "#FFFFFF", 1.1, `opacity="${dk ? .25 : .45}"`)
-      + Sk(`M${mx - 84} 533Q${mx} 544 ${mx + 84} 533`, c.foam, 3, `opacity=".9"`);
-    // its shadow in the pool, then the foot, the stem and the bowl
-    b += P(ell(mx + 8, 527, 50, 5), "#000000", `opacity="${dk ? .3 : .16}"`)
-      + P(ell(mx, 525, 34, 5), c.goldSh) + P(`M${mx - 34} 525A34 5 0 0 1 ${mx + 34} 525V521A34 5 0 0 0 ${mx - 34} 521Z`, c.gold) + P(ell(mx, 521, 34, 5), c.goldHi)
-      + P(`M${mx - 13} 521L${mx - 10} 510H${mx + 10}L${mx + 13} 521Z`, c.gold) + P(`M${mx + 3} 521L${mx + 3} 510H${mx + 10}L${mx + 13} 521Z`, c.goldSh)
-      + Sk(`M${mx - 16} 516H${mx + 16}`, c.goldDk, 2.4, `opacity=".7"`);
-    const bowl = `M${mx - rx} ${cy}C${mx - rx + 2} ${cy + 16} ${mx - 52} ${cy + 27} ${mx - 22} ${cy + 28}H${mx + 22}C${mx + 52} ${cy + 27} ${mx + rx - 2} ${cy + 16} ${mx + rx} ${cy}Z`;
-    b += P(bowl, c.gold)
-      + P(`M${mx + 18} ${cy}H${mx + rx}C${mx + rx - 2} ${cy + 16} ${mx + 52} ${cy + 27} ${mx + 22} ${cy + 28}H${mx + 10}C${mx + 34} ${cy + 22} ${mx + 40} ${cy + 10} ${mx + 18} ${cy}Z`, c.goldSh)
-      + P(`M${mx - rx + 8} ${cy + 4}C${mx - rx + 10} ${cy + 14} ${mx - 56} ${cy + 22} ${mx - 40} ${cy + 25}C${mx - 58} ${cy + 18} ${mx - 64} ${cy + 10} ${mx - 62} ${cy + 4}Z`, c.goldHi, `opacity=".7"`)
-      // a band round the bowl, set with emeralds and rubies
-      + Sk(`M${mx - rx + 3} ${cy + 9}Q${mx} ${cy + 22} ${mx + rx - 3} ${cy + 9}`, c.goldDk, 1.6, `opacity=".7"`)
-      + P([-52, -18, 18, 52].map((d, i) => i % 2 ? "" : circ(mx + d, n1(cy + 9 + 13 * (1 - (d / rx) ** 2) * .95), 2.6)).join(""), c.emerald)
-      + P([-52, -18, 18, 52].map((d, i) => i % 2 ? circ(mx + d, n1(cy + 9 + 13 * (1 - (d / rx) ** 2) * .95), 2.4) : "").join(""), c.ruby);
-    // the rim, and the water inside it seen from above
-    b += P(ell(mx, cy, rx, ry), c.goldHi) + P(ell(mx, cy + .8, rx - 5, ry - 3), c.goldSh)
-      + P(ell(mx, cy + 1.6, rx - 7, ry - 4), c.fallMid) + P(ell(mx - 10, cy + 2.6, rx - 30, ry - 6.6), c.fallFront, `opacity=".45"`)
-      + Sk(`M${mx - 30} ${cy + 1}A30 3.6 0 0 0 ${mx + 30} ${cy + 1}M${mx - 52} ${cy + 1}A52 5 0 0 0 ${mx + 52} ${cy + 1}`, "#FFFFFF", 1, `opacity="${dk ? .3 : .55}"`)
-      + Sk(`M${mx - rx} ${cy}A${rx} ${ry} 0 0 0 ${mx + rx} ${cy}`, c.goldDk, 1.2, `opacity=".45"`);
-    // three streams over the front of the rim, splashing into the pool
-    const yE = d => cy + (d ? 41 : 50);   // the middle one falls past the front of the foot, so it lands in the pool too
-    const st = d3.map(d => `M${mx + d - 3} ${cy + 8}Q${mx + d * 1.12 - 3} ${cy + 18} ${n1(mx + d * 1.22 - 2)} ${yE(d)}H${n1(mx + d * 1.22 + 3)}Q${mx + d * 1.12 + 3} ${cy + 18} ${mx + d + 3} ${cy + 8}Z`).join("");
-    b += P(d3.map(d => ell(mx + d, cy + 8.4, 6, 2.2)).join(""), c.fallMid) + P(st, c.fallMid) + Sk(d3.map(d => `M${mx + d} ${cy + 9}Q${mx + d * 1.12} ${cy + 18} ${n1(mx + d * 1.22)} ${yE(d) - 2}`).join(""), c.fallFront, 1.4, `opacity=".85"`)
-      + P(d3.map(d => circ(n1(mx + d * 1.22 - 4), yE(d), 3) + circ(n1(mx + d * 1.22 + 3), yE(d) - .6, 3.6) + circ(n1(mx + d * 1.22), yE(d) + 1.6, 2.6)).join(""), c.foam)
-      + P(d3.map(d => circ(n1(mx + d * 1.22 - 7), yE(d) - 5, 1.2) + circ(n1(mx + d * 1.22 + 7), yE(d) - 6, 1)).join(""), c.foam, `opacity=".8"`); }
-  b += F1.body;
-  // a rainbow in the mist (by day)
-  if (!dk) b += AN("s-glow", ["#FF8A8A", "#FFC46A", "#FFF07A", "#8AE0A0", "#8AB8FF", "#B88AFF"].map((col, i) => Sk(`M${mx - 150 + i * 5} 640A${150 - i * 5} ${120 - i * 4} 0 0 1 ${mx + 150 - i * 5} 640`, col, 5, `opacity=".38"`)).join(""), "--lo:.4;animation-duration:6s");
-  // ---------- the far city on the hillside ----------
-  let fw2 = "", fd2 = ""; for (let i = 0; i < 16; i++) { const x = 560 + i * 26 + R(-6, 6), yb = 530 + R(-8, 8), w = R(16, 24), h = R(18, 46); fw2 += rect(x - w / 2, yb - h, w, h); if (i % 3 === 0) fd2 += `M${n1(x - w * .4)} ${n1(yb - h)}A${n1(w * .4)} ${n1(w * .4)} 0 0 1 ${n1(x + w * .4)} ${n1(yb - h)}Z`; else if (i % 3 === 1) fd2 += poly([[x - w * .5, yb - h], [x, yb - h - w * .8], [x + w * .5, yb - h]]); }
-  b += P(fw2, c.wallFar, `opacity=".95"`) + P(fd2, c.goldSh, `opacity=".8"`);
-  if (dk) { let fl = ""; for (let i = 0; i < 30; i++) fl += rect(R(560, 960), R(490, 528), 2.4, 3.4); b += P(fl, c.winLit, `opacity=".8"`); }
-  // jungle behind the city
-  let jb = "", jbh = ""; for (let x = 520; x < 940; x += 34) { const t = canopy(x, 548 + R(-6, 6), R(18, 26), 6); jb += t.d; jbh += t.hi; } b += P(jb, c.jungleD) + P(jbh, c.jungle);
-  // ---------- ground: grass bank and the gold plaza ----------
-  const top = [[1300, 618], [1150, 624], [1000, 632], [840, 650], [640, 662], [420, 668], [200, 670], [-20, 664]], bot = [[-20, 744], [220, 748], [460, 742], [700, 726], [900, 704], [1060, 680], [1200, 664], [1300, 662]];
-  const river = smooth(top, false) + "L" + smooth(bot, false).slice(1) + "Z";
-  b += P(poly([[500, 556], [940, 556], [1000, 616], [840, 652], [640, 666], [420, 672], [200, 676], [-20, 670], [-20, 600], [120, 590]]), c.grass);
-  // the temple's paved plaza: stone slabs laid in staggered courses, deeper toward the front, each with a lit top edge and a
-  // few lighter or darker; all of it clipped to the plaza, so no joint runs out onto the grass, and a stone kerb along its edge
-  const PZ = [[60, 612], [610, 612], [640, 664], [420, 670], [200, 672], [40, 668]];
-  { const ys = [612, 620, 629, 639, 650, 662, 676]; let grout = "", slab = "", lite = "", dark = "", lip = "";
-    for (let r = 0; r < ys.length - 1; r++) { const y0 = ys[r], y1 = ys[r + 1], tw = 30 + r * 5, off = r % 2 ? tw / 2 : 0;
-      for (let x = 30 - off, k = 0; x < 660; x += tw, k++) { const d = rect(x + .9, y0 + .9, tw - 1.8, y1 - y0 - 1.8), h = (k * 7 + r * 13) % 11;
-        slab += d; if (h === 2 || h === 7) lite += d; else if (h === 5) dark += d; lip += seg(x + 2, y0 + 1.6, x + tw - 2, y0 + 1.6); } }
-    grout = poly(PZ);
-    b += `<clipPath id="${id}plz"><path d="${poly(PZ)}"/></clipPath><g clip-path="url(#${id}plz)">${P(grout, c.plazaLn)}${P(slab, c.plaza)}${P(lite, "#FFFFFF", `opacity="${dk ? .06 : .22}"`)}${P(dark, c.plazaLn, `opacity=".35"`)}${Sk(lip, "#FFFFFF", 1, `opacity="${dk ? .1 : .4}"`)}</g>`;
-    // an edging course of dressed stones frames the paving on both sides and along the front, so every row of slabs ends
-    // cleanly under it (no slab is left cut off at a slant), with a squared corner stone at each front corner
-    const IN = [[71, 612], [599, 612], [626, 658], [420, 663], [200, 665], [50, 661]];
-    const kerb = `M${PZ.map(p => p.join(" ")).join("L")}Z M${IN.slice().reverse().map(p => p.join(" ")).join("L")}Z`;
-    const lerp = (a, b2, t) => [a[0] + (b2[0] - a[0]) * t, a[1] + (b2[1] - a[1]) * t];
-    let kj = "";
-    const sides = [[PZ[5], PZ[0], IN[5], IN[0], 5], [PZ[1], PZ[2], IN[1], IN[2], 5], [PZ[2], PZ[3], IN[2], IN[3], 7], [PZ[3], PZ[4], IN[3], IN[4], 7], [PZ[4], PZ[5], IN[4], IN[5], 6]];
-    sides.forEach(([a, b2, ia, ib, n]) => { for (let k = 1; k < n; k++) { const t = k / n, o = lerp(a, b2, t), q = lerp(ia, ib, t); kj += `M${n1(o[0])} ${n1(o[1])}L${n1(q[0])} ${n1(q[1])}`; } });
-    b += P(kerb, c.plazaLn) + P(kerb, "#000000", `fill-opacity="${dk ? .12 : .06}" fill-rule="evenodd"`)
-      + Sk(kj, c.goldSh, 1.2, `opacity=".55"`)
-      + Sk(`M${IN.map(p => p.join(" ")).join("L")}Z`, "#000000", 1.4, `opacity="${dk ? .3 : .16}"`)
-      + Sk(`M${PZ[5].join(" ")}L${PZ[0].join(" ")}M${PZ[1].join(" ")}L${PZ[2].join(" ")}`, "#FFFFFF", 1.2, `opacity="${dk ? .12 : .5}"`)
-      + P(rect(34, 659, 22, 13) + rect(624, 655, 22, 13), c.plazaLn) + P(rect(34, 659, 22, 3) + rect(624, 655, 22, 3), "#FFFFFF", `opacity="${dk ? .1 : .45}"`)
-      + Sk(rect(34, 659, 22, 13) + rect(624, 655, 22, 13), c.goldSh, 1.2, `opacity=".7"`);
-    b += Sk("M610 612L640 664L420 670L200 672L40 668", c.goldSh, 2.6, `opacity="${dk ? .7 : .8}"`); }
-  // ---------- the city of domes and towers ----------
-  const cityAt = b.length;   // (the city, its palms and all, is mirrored in the river below)
-  const bl = [[588, 560, 46, 64, 1], [640, 548, 40, 84, 3], [694, 562, 56, 56, 1], [752, 536, 36, 104, 2], [800, 560, 58, 54, 1], [858, 552, 44, 76, 3], [910, 566, 40, 48, 1],
-    [570, 604, 52, 46, 0], [628, 608, 60, 42, 1], [690, 600, 50, 52, 0], [748, 612, 58, 40, 0], [812, 606, 54, 52, 1], [872, 612, 50, 40, 0], [930, 614, 40, 36, 1]];
-  // each row is drawn whole, its bushes with it, back row first: a front building then covers what's behind it
-  // each building stands on the ground: a stone footing a little wider than its walls, a soft shadow cast to the right on the
-  // grass, and a door at street level; the walls have a lit left edge, the windows sills, the roofline a moulding, the domes
-  // light on their left and gold finials
-  const row = list => { let walls = "", wsh = "", wins = "", domes = "", dsh = "", spires = "", trims = "", gardens = "", gflow = "";
-    let shad = "", foot = "", footHi = "", doors = "", doorF = "", sills = "", wlit = "", mould = "", dhi = "", fin = "";
-  list.forEach(([x, yb, w, h, kind, j]) => { walls += rect(x - w / 2, yb - h, w, h); wsh += rect(x + w * .22, yb - h, w * .28, h); trims += rect(x - w / 2 - 2, yb - h, w + 4, 4);
-    shad += `M${n1(x - w / 2 - 2)} ${yb}L${n1(x + w / 2 + 3)} ${yb}L${n1(x + w / 2 + 16)} ${yb + 5}L${n1(x - w / 2 + 8)} ${yb + 5}Z`;
-    foot += rect(x - w / 2 - 2.5, yb - 6, w + 5, 6.5); footHi += rect(x - w / 2 - 2.5, yb - 6, w + 5, 1.4);
-    wlit += rect(x - w / 2, yb - h + 4, 2.2, h - 10); mould += rect(x - w / 2 - 1, yb - h + 4, w + 2, 1.6);
-    const rows = Math.floor((h - 14) / 18), door = h >= 36;
-    for (let r = 0; r < rows; r++) for (let k = -1; k <= 1; k += 2) { const wx = x + k * w * .2 - 4, wy = yb - h + 10 + r * 18; if (door && wy + 10 > yb - 18 && Math.abs(wx + 4 - x) < 10) continue;
-      wins += `M${n1(wx)} ${n1(wy + 10)}V${n1(wy + 4)}Q${n1(wx)} ${n1(wy)} ${n1(wx + 4)} ${n1(wy)}Q${n1(wx + 8)} ${n1(wy)} ${n1(wx + 8)} ${n1(wy + 4)}V${n1(wy + 10)}Z`; sills += rect(wx - 1, wy + 10, 10, 1.6); }
-    if (door) { const dw = Math.min(10, w * .22), dh = Math.min(16, h * .3); doors += `M${n1(x - dw / 2)} ${yb - 6}V${n1(yb - dh + dw / 2)}A${n1(dw / 2)} ${n1(dw / 2)} 0 0 1 ${n1(x + dw / 2)} ${n1(yb - dh + dw / 2)}V${yb - 6}Z`;
-      doorF += `M${n1(x - dw / 2 - 1.6)} ${yb - 6}V${n1(yb - dh + dw / 2)}A${n1(dw / 2 + 1.6)} ${n1(dw / 2 + 1.6)} 0 0 1 ${n1(x + dw / 2 + 1.6)} ${n1(yb - dh + dw / 2)}V${yb - 6}Z`; }
-    if (kind === 1) { dhi += `M${n1(x - w * .36)} ${yb - h}A${n1(w * .36)} ${n1(w * .36)} 0 0 1 ${n1(x - w * .1)} ${n1(yb - h - w * .35)}Q${n1(x - w * .3)} ${n1(yb - h - w * .2)} ${n1(x - w * .26)} ${yb - h}Z`; fin += circ(x, yb - h - w * .44 - 13, 2.4); }
-    else if (kind === 2) { dhi += poly([[x - w * .5, yb - h], [x - w * .34, yb - h], [x - w * .04, yb - h - w * 1.02], [x, yb - h - w * 1.1]]); fin += circ(x, yb - h - w * 1.1 - 11, 2.2); }
-    else if (kind === 3) { dhi += `M${n1(x - w * .42)} ${yb - h}C${n1(x - w * .42)} ${n1(yb - h - w * .4)} ${n1(x - w * .14)} ${n1(yb - h - w * .55)} ${n1(x - w * .04)} ${n1(yb - h - w * .85)}C${n1(x - w * .2)} ${n1(yb - h - w * .5)} ${n1(x - w * .3)} ${n1(yb - h - w * .35)} ${n1(x - w * .28)} ${yb - h}Z`; fin += circ(x, yb - h - w * 1.0 - 2, 2.4); }
-    if (kind === 1) { domes += `M${x - w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 1 ${x + w * .44} ${yb - h}Z`; dsh += `M${x + w * .1} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .44} ${yb - h}A${w * .44} ${w * .44} 0 0 0 ${x + w * .1} ${yb - h - w * .42}Z`; spires += seg(x, yb - h - w * .44, x, yb - h - w * .44 - 12); }
-    else if (kind === 2) { domes += poly([[x - w * .5, yb - h], [x + w * .5, yb - h], [x, yb - h - w * 1.1]]); dsh += poly([[x, yb - h - w * 1.1], [x + w * .5, yb - h], [x + w * .1, yb - h]]); spires += seg(x, yb - h - w * 1.1, x, yb - h - w * 1.1 - 10); }
-    else if (kind === 3) { domes += `M${x - w * .5} ${yb - h}C${x - w * .5} ${yb - h - w * .5} ${x - w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; dsh += `M${x + w * .12} ${yb - h}C${x + w * .3} ${yb - h - w * .4} ${x + w * .1} ${yb - h - w * .6} ${x} ${yb - h - w * 1.0}C${x + w * .1} ${yb - h - w * .6} ${x + w * .5} ${yb - h - w * .5} ${x + w * .5} ${yb - h}Z`; }
-    else { domes += rect(x - w / 2 - 3, yb - h - 8, w + 6, 8) + rect(x - w / 2 + 2, yb - h - 15, 8, 7) + rect(x - 4, yb - h - 15, 8, 7) + rect(x + w / 2 - 10, yb - h - 15, 8, 7); gardens += ell(x - w * .3, yb - h - 8, 9, 6) + ell(x + w * .25, yb - h - 9, 10, 6); gflow += circ(x - w * .32, yb - h - 12, 2.2) + circ(x + w * .3, yb - h - 13, 2.2); }
-    // flowering bushes on the ground at the foot of the walls (they used to sit halfway up them, in the air)
-    if (j % 4 === 1) { gardens += ell(x - w / 2 - 3, yb - 3, 9, 5.5) + ell(x + w / 2 + 3, yb - 3, 8, 5); gflow += circ(x - w / 2 - 4, yb - 6, 2) + circ(x + w / 2 + 3, yb - 6, 2); } });
-  return P(shad, "#000000", `opacity="${dk ? .3 : .14}"`) + P(walls, c.wall) + P(wsh, c.wallSh) + P(wlit, "#FFFFFF", `opacity="${dk ? .08 : .4}"`) + P(mould, c.wallSh)
-      + P(trims, c.goldSh) + P(sills, c.wallSh) + P(wins, dk ? c.winLit : c.win, dk ? "" : `opacity=".8"`)
-      + P(doorF, c.goldSh) + P(doors, dk ? c.winLit : c.door, dk ? `opacity=".85"` : "")
-      + P(foot, c.plazaLn) + P(footHi, "#FFFFFF", `opacity="${dk ? .1 : .45}"`)
-      + P(gardens, c.jungle) + P(gflow, c.flower)
-      + P(domes, c.gold) + P(dsh, c.goldSh) + P(dhi, c.goldHi, `opacity=".75"`) + Sk(spires, c.goldDk, 2.4) + P(fin, c.goldHi); };
-  const blj = bl.map((r, j) => r.concat(j));
-  b += row(blj.slice(0, 7)) + row(blj.slice(7));
-  // more of the city to the left of the pyramid: towers climbing the hill behind it, and houses at the plaza's back edge
-  const blL = [[14, 590, 40, 74, 2, 2], [62, 586, 44, 98, 3, 2], [112, 584, 38, 66, 1, 5], [-8, 610, 44, 42, 1, 9], [38, 610, 48, 54, 0, 3], [90, 608, 40, 38, 1, 1]];
-  b += row(blL.slice(0, 3)) + row(blL.slice(3));
-  // a gold sky-bridge between two towers, and banners on the towers
-  b += P(`M660 468Q697 452 734 468V474Q697 460 660 474Z`, c.gold) + Sk(`M660 462Q697 446 734 462`, c.goldDk, 1.6);   // (high enough to pass over the dome between them)
-  const flag = (x, y, col, d) => Sk(seg(x, y, x, y - 30), c.goldDk, 2) + AN("s-sway", P(`M${x} ${y - 30}h20l-5 6l5 6h-20Z`, col), `--a:6deg;animation-duration:1.8s;animation-delay:${d}s;transform-origin:0% 50%`);
-  b += flag(752, n1(536 - 104 - 36 * 1.1 - 8), c.banner1, 0) + flag(640, 548 - 84 - 40, c.banner2, -.6) + flag(858, 552 - 76 - 44, c.banner1, -1.1);
-  if (dk) b += AN("s-glow", P(bl.concat(blL).map(([x, yb, w, h]) => circ(x, yb - h * .5, w * .7)).join(""), `url(#${id}lamp)`, `opacity=".35"`), "--lo:.25;animation-duration:4s");
-  // glints on the gold roofs: one spot on each roof (a dome's shoulder, a spire's slope, an onion's belly, a parapet), never the tip,
-  // and only one lit at a time, hopping round the city (s-glint is dark for all but a short flash of its cycle)
-  const gsp = bl.map(([x, yb, w, h, kind], j) => { const s = j % 2 ? 1 : -1, top = yb - h;
-    if (kind === 1) { const r = w * .44 * .72, a = (j % 3 === 0 ? 40 : 58) * Math.PI / 180; return [x + s * r * Math.cos(a), top - r * Math.sin(a)]; }
-    if (kind === 2) return [x + s * w * .5 * .45 * .55, top - w * 1.1 * .45];
-    if (kind === 3) return [x + s * w * .24, top - w * .32];
-    return [x + s * w * .22, top - 4]; });
-  gsp.push([697, 462]); // the sky-bridge
-  const GT = n1(gsp.length * .85);
-  b += gsp.map((_, k) => gsp[(k * 7) % gsp.length]).map(([x, y], i) => AN("s-glint", P(sparkle(n1(x), n1(y), 7), "#FFFFFF"), `animation-delay:${n1(i * .85 - gsp.length * .85)}s;animation-duration:${GT}s`)).join("");
-  // palms
-  // a palm: a tapering trunk that curves up to the crown, ringed where old fronds fell, lit on its left; a crown of feathery
-  // fronds (a midrib with leaflets down both sides, drooping toward the tips), the ones behind darker, and coconuts under it
-  const palm = (x, y, h, lean) => { const tx = x + lean, ty = y - h, cx = x + lean * .2, cyy = y - h * .6;
-    const at = t => { const u = 1 - t; return [u * u * x + 2 * u * t * cx + t * t * tx, u * u * y + 2 * u * t * cyy + t * t * ty]; };
-    const nT = t => { const u = 1 - t, dx = 2 * u * (cx - x) + 2 * t * (tx - cx), dy = 2 * u * (cyy - y) + 2 * t * (ty - cyy), l = Math.hypot(dx, dy); return [-dy / l, dx / l]; };
-    const tw = t => 3.6 - 1.6 * t, Lp = [], Rp = []; for (let i = 0; i <= 10; i++) { const t = i / 10, [px2, py2] = at(t), [nx, ny] = nT(t); Lp.push([px2 - nx * tw(t), py2 - ny * tw(t)]); Rp.push([px2 + nx * tw(t), py2 + ny * tw(t)]); }
-    let rings = ""; for (let t = .1; t < .95; t += .085) { const [px2, py2] = at(t), [nx, ny] = nT(t), w2 = tw(t); rings += `M${n1(px2 - nx * w2)} ${n1(py2 - ny * w2)}Q${n1(px2 + 1.4)} ${n1(py2 + 1.6)} ${n1(px2 + nx * w2)} ${n1(py2 + ny * w2)}`; }
-    const trunk = poly(Lp.concat(Rp.slice().reverse())), lit = poly(Lp.concat(Lp.map(([px2, py2], i) => { const [mx2, my2] = at(i / 10); return [(px2 + mx2) / 2, (py2 + my2) / 2]; }).reverse()));
-    const frond = (a, L) => { const ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * .5 + L * .42, qx = (tx + ex) / 2, qy = (ty + ey) / 2 - L * .34;
-      const pt = t => { const u = 1 - t; return [u * u * tx + 2 * u * t * qx + t * t * ex, u * u * ty + 2 * u * t * qy + t * t * ey]; };
-      // a broad leaf along the midrib, its upper edge smooth, its lower edge cut into pointed fingers (as palm fronds split)
-      const A = [], B = [], N = 14, side = ex < tx ? -1 : 1; for (let i = 1; i < N; i++) { const t = i / N, [px2, py2] = pt(t), [px1, py1] = pt(t - .02), dx = px2 - px1, dy = py2 - py1, l = Math.hypot(dx, dy) || 1;
-        let nx = -dy / l, ny = dx / l; if (ny > 0) { nx = -nx; ny = -ny; }   // n points up, off the midrib
-        const W = L * .2 * Math.pow(Math.sin(Math.PI * t), .8), up = L * .05 * Math.sin(Math.PI * t), f = i % 2 ? 1 : .35;
-        A.push([px2 + nx * up, py2 + ny * up]); B.push([px2 - nx * W * f + dx / l * W * .5 * f * side * 0, py2 - ny * W * f + W * .25 * f]); }
-      return {d: poly([[tx, ty]].concat(A, [[ex, ey]], B.reverse())), hi: poly([[tx, ty]].concat(A, [[ex, ey]], A.slice().reverse().map(([u, v], i2) => [u, v + 1.4]))), rib: `M${tx} ${ty}Q${n1(qx)} ${n1(qy)} ${n1(ex)} ${n1(ey)}`}; };
-    const back = [-2.85, -2.32, -1.82, -1.32, -.82, -.28].map(a => frond(a, h * .5)), front = [-2.6, -2.05, -1.57, -1.05, -.5].map(a => frond(a, h * .58));
-    const crown = P(back.map(f => f.d).join(""), c.jungleD) + Sk(back.map(f => f.rib).join(""), c.jungleD, 1.4)
-      + P(front.map(f => f.d).join(""), c.jungle) + P(front.map(f => f.hi).join(""), c.jungleHi, `opacity=".8"`) + Sk(front.map(f => f.rib).join(""), c.jungleD, 1, `opacity=".6"`)
-      + P(circ(tx - 3, ty + 4, 3.6) + circ(tx + 3, ty + 5, 3.4) + circ(tx, ty + 8, 3.2), c.goldDk) + P(circ(tx - 4, ty + 3, 1.2) + circ(tx + 2, ty + 4, 1.1), c.goldHi, `opacity=".8"`);
-    return P(ell(x + 5, y + .5, 11, 2.4), "#000000", `opacity="${dk ? .3 : .14}"`) + P(trunk, c.goldDk) + P(lit, c.goldSh, `opacity=".8"`) + Sk(rings, "#000000", 1, `opacity="${dk ? .35 : .22}"`)
-      + AN("s-swayb", crown, `--a:3deg;animation-duration:${n1(4 + h / 40)}s;transform-origin:50% 40%`); };
-  b += [[548, 616, 84, 10], [664, 620, 70, -8], [784, 624, 76, 12], [968, 622, 84, -12]].map(q => palm(...q)).join("");
-  const cityRefl = b.slice(cityAt);
-  // ---------- the great pyramid ----------
-  const px = 320, pyB = 612, tiers = 7, th = 44; let pyr = "", pyrStatic = "", pclip = "";
-  { let riser = "", ledge = "", shade = "", under = "", frieze = "", fret = "", gemE = "", gemR = "";
-    for (let i = 0; i < tiers; i++) { const w = 470 - i * 56, yb = pyB - i * th, x0 = px - w / 2;
-      riser += rect(x0, yb - th, w, th); pclip += rect(x0, yb - th, w, th); ledge += rect(x0 - 5, yb - th, w + 10, 7); under += rect(x0, yb - 4, w, 4);
-      shade += poly([[px + w * .24, yb - th + 7], [x0 + w, yb - th + 7], [x0 + w, yb], [px + w * .3, yb]]);
-      frieze += rect(x0 + 6, yb - th + 13, w - 12, 20);
-      for (let x = x0 + 12; x < x0 + w - 22; x += 22) { if (Math.abs(x + 9 - px) < 58) continue; const yy = yb - th + 15;
-        if (i % 2 === 0) fret += `M${x} ${yy + 16}V${yy + 2}H${x + 16}V${yy + 12}H${x + 6}V${yy + 7}H${x + 11}`; else fret += circ(x + 9, yy + 8, 6) + `M${x + 9} ${yy + 2}V${yy + 14}M${x + 3} ${yy + 8}H${x + 15}`; }
-      gemE += circ(x0 + 3, yb - th + 22, 4); gemR += circ(x0 + w - 3, yb - th + 22, 4); }
-    pyrStatic += P(riser, c.gold) + P(frieze, c.goldHi, `opacity=".45"`) + P(shade, c.goldSh) + P(ledge, c.goldHi) + P(under, c.goldDk, `opacity=".5"`) + Sk(fret, c.goldDk, 2, `opacity=".6"`) + P(gemE, c.emerald) + P(gemR, c.ruby);
-    const sTop = pyB - tiers * th; pyrStatic += P(poly([[px - 44, pyB], [px + 44, pyB], [px + 30, sTop], [px - 30, sTop]]), c.stair);
-    let steps = ""; for (let y = sTop + 8; y < pyB; y += 8) { const t = (y - sTop) / (pyB - sTop), hw = 30 + 14 * t; steps += seg(px - hw, y, px + hw, y); } pyrStatic += Sk(steps, c.goldSh, 1.5, `opacity=".7"`);
-    pyrStatic += P(poly([[px - 54, pyB], [px - 44, pyB], [px - 30, sTop], [px - 38, sTop]]) + poly([[px + 44, pyB], [px + 54, pyB], [px + 38, sTop], [px + 30, sTop]]), c.goldDk);
-    const ty = sTop; pclip += rect(px - 72, ty - 84, 144, 84);
-    pyrStatic += P(rect(px - 66, ty - 74, 132, 74), c.gold) + P(rect(px + 22, ty - 74, 44, 74), c.goldSh) + P(rect(px - 72, ty - 84, 144, 12), c.goldHi) + P(rect(px - 72, ty - 74, 144, 3), c.goldDk, `opacity=".5"`);
-    pyrStatic += P([-56, -40, 32, 48].map(x => rect(px + x, ty - 70, 8, 70)).join(""), c.goldHi) + P([-56, -40, 32, 48].map(x => rect(px + x + 5, ty - 70, 3, 70)).join(""), c.goldSh);
-    pyrStatic += P(`M${px - 20} ${ty}V${ty - 42}Q${px - 20} ${ty - 60} ${px} ${ty - 60}Q${px + 20} ${ty - 60} ${px + 20} ${ty - 42}V${ty}Z`, c.goldDk) + P(`M${px - 15} ${ty}V${ty - 40}Q${px - 15} ${ty - 54} ${px} ${ty - 54}Q${px + 15} ${ty - 54} ${px + 15} ${ty - 40}V${ty}Z`, dk ? "#FFCF5A" : c.door);
-    pyrStatic += P(poly([[px - 56, ty - 84], [px + 56, ty - 84], [px + 34, ty - 126], [px - 34, ty - 126]]), c.gold) + P(poly([[px + 10, ty - 84], [px + 56, ty - 84], [px + 34, ty - 126], [px + 8, ty - 126]]), c.goldSh);
-    let lat = ""; for (let k = 0; k < 4; k++) lat += rect(px - 36 + k * 20, ty - 116, 10, 22); pyrStatic += P(lat, dk ? "#FFD86A" : c.goldDk, `opacity=".75"`);
-    pyrStatic += P(circ(px, ty - 148, 26), c.goldHi) + P(circ(px, ty - 148, 17), c.gold) + P(circ(px - 6, ty - 151, 2.8) + circ(px + 6, ty - 151, 2.8) + `M${px - 7} ${ty - 142}Q${px} ${ty - 136} ${px + 7} ${ty - 142}Z`, c.goldDk) + P(circ(px, ty - 165, 4), c.ruby);
-    let sunr = ""; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; sunr += poly([[px + Math.cos(a - .13) * 28, ty - 148 + Math.sin(a - .13) * 28], [px + Math.cos(a) * 40, ty - 148 + Math.sin(a) * 40], [px + Math.cos(a + .13) * 28, ty - 148 + Math.sin(a + .13) * 28]]); }
-    pyr = AN("s-spin", P(sunr, c.goldHi), "animation-duration:30s") + pyrStatic;
-    defs += `<clipPath id="${id}pc"><path d="${pclip}"/></clipPath>`;
-    pyr += `<g clip-path="url(#${id}pc)">${AN("s-shine", P(`M${px - 40} ${pyB + 20}L${px + 20} ${pyB + 20}L${px + 120} ${ty - 200}L${px + 60} ${ty - 200}Z`, `url(#${id}shine)`))}</g>`;
-    pyr += [[px - 233, pyB - 22], [px + 233, pyB - 22], [px - 177, pyB - 110], [px + 177, pyB - 154], [px - 121, pyB - 198], [px + 93, pyB - 242]].map(([x, y], i) => AN("s-tw", P(sparkle(x, y, 8), "#FFFFFF"), `animation-delay:${-i * .7}s;animation-duration:3.4s`)).join("");
-    [[-70, c.banner1], [60, c.banner2]].forEach(([dx, col], i) => { pyr += AN("s-sway", P(`M${px + dx} ${ty - 72}h10v40l-5 -6l-5 6Z`, col) + P(rect(px + dx, ty - 72, 10, 4), c.goldHi), `--a:4deg;animation-duration:3s;animation-delay:${-i}s`); });
-    if (dk) pyr += AN("s-glow", P(circ(px, ty - 30, 50), `url(#${id}lamp)`), "--lo:.5");
-  }
-  b += pyr;
-  // feathered-serpent heads at the foot of the stair
-  const serp = (x, flip) => `<g transform="translate(${x} ${pyB}) scale(${flip ? -1 : 1} 1)">${P("M0 0V-26H14C26 -26 34 -20 36 -10H40V0Z", c.gold)}${P("M14 -26C26 -26 34 -20 36 -10H40V0H24Z", c.goldSh)}${P(circ(16, -16, 3.4), c.goldDk)}${P(circ(16, -16, 1.6), c.emerald)}${P("M30 0L32 -6L34 0Z M36 0L37.5 -5L39 0Z", "#FFFFFF")}${P("M2 -26C-2 -40 6 -48 14 -44C10 -40 10 -34 12 -26Z", c.banner1)}${P("M8 -26C8 -38 16 -44 22 -40C18 -36 18 -30 18 -26Z", c.banner2)}</g>`;
-  b += serp(px + 54, false) + serp(px - 54, true);
-  // braziers with flames on the plaza
-  [[px - 100, pyB + 10], [px + 100, pyB + 10], [px - 210, pyB + 10], [px + 210, pyB + 10]].forEach(([x, y], i) => { b += P(poly([[x - 12, y - 18], [x + 12, y - 18], [x + 6, y], [x - 6, y]]), c.goldDk) + P(rect(x - 14, y - 22, 28, 5), c.gold);
-    b += AN("s-flick", P(`M${x} ${y - 50}C${x + 10} ${y - 38} ${x + 12} ${y - 28} ${x + 6} ${y - 22}H${x - 6}C${x - 12} ${y - 28} ${x - 10} ${y - 38} ${x} ${y - 50}Z`, "#FF9A3D") + P(`M${x} ${y - 40}C${x + 6} ${y - 32} ${x + 6} ${y - 26} ${x + 3} ${y - 22}H${x - 3}C${x - 6} ${y - 26} ${x - 6} ${y - 32} ${x} ${y - 40}Z`, "#FFE27A"), `animation-delay:${n1(-i * .7)}s`);
-    if (dk) b += AN("s-glow", P(circ(x, y - 34, 36), `url(#${id}lamp)`), "--lo:.5;animation-duration:2.4s"); });
-  // ---------- the river ----------
-  defs += `<clipPath id="${id}rc"><path d="${river}"/></clipPath>`;
-  b += P(river, `url(#${id}wat)`);
-  // reflections: what stands on the far bank is mirrored about the water's level beneath it (the plaza and the city stand about
-  // 13 above the water, so their mirror line is just below their feet, at 626), faint and fading with depth; the bank's own
-  // face is mirrored under the waterline further down, and covers the foot of these
-  defs += lin(id + "rfade", [[0, "#FFFFFF", 1], [1, "#FFFFFF", .35]]);   // (the mask itself is made with the bank below: it starts under the bank's mirrored face)
-  b += `<g clip-path="url(#${id}rc)"><g mask="url(#${id}rfm)"><g opacity="${dk ? .3 : .3}" transform="translate(0 ${2 * 626}) scale(1 -1)">${cityRefl}${pyrStatic}</g></g>${P(rect(mx - 90, 640, 180, 60), c.fallFront, `opacity=".3"`)}</g>`;
-  // depth in the water: darker toward both banks, clearest in the middle
-  defs += lin(id + "deep", [[0, dk ? "#000000" : "#7A4A08", dk ? .35 : .15], [.3, "#000000", 0], [.78, "#000000", 0], [1, dk ? "#000000" : "#7A4A08", dk ? .28 : .16]]);
-  b += P(river, `url(#${id}deep)`);
-  // the far bank has a face: an earth bank (a cut stone quay below the plaza) dropping into the water, the water dark in its
-  // shadow; it thins out by the falls, which pour straight into the river
-  { const ex = x => { const q = top.slice().sort((a, b2) => a[0] - b2[0]); for (let k = 1; k < q.length; k++) if (x <= q[k][0]) { const [x0, y0] = q[k - 1], [x1, y1] = q[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return q[q.length - 1][1]; };
-    const fall = x => Math.min(1, Math.max(0, (Math.abs(x - mx) - 96) / 30)), hh = x => (x < 650 ? 13 : 10) * fall(x);
-    const xs = []; for (let x = -20; x <= 1300; x += 10) xs.push(x);
-    const band = (f, add) => `M-20 ${n1(ex(-20) - 30)}` + xs.map(x => `L${x} ${n1(ex(x) + f(x) + add)}`).join("") + `L1300 ${n1(ex(1300) - 30)}Z`;
-    let quay = "", qj = ""; for (let x = 40; x < 640; x += 22) { const y = ex(x); quay += `M${x} ${n1(y - 4)}V${n1(y + 13)}`; } for (let x = 51; x < 640; x += 44) qj += `M${x} ${n1(ex(x) + 6)}h22`;
-    // the bank's face upside down in the water, just under the waterline
-    // the reflections show only in the open water below that mirrored face, never on the bank or its mirror
-    defs += `<mask id="${id}rfm"><path d="M-20 ${n1(ex(-20) + 2 * hh(-20) + 2)}${xs.map(x => `L${x} ${n1(ex(x) + 2 * hh(x) + 2)}`).join("")}L1300 780L-20 780Z" fill="url(#${id}rfade)"/></mask>`;
-    const mirror = `M-20 ${n1(ex(-20) + hh(-20))}` + xs.map(x => `L${x} ${n1(ex(x) + hh(x))}`).join("") + xs.slice().reverse().map(x => `L${x} ${n1(ex(x) + 2 * hh(x) + 1)}`).join("") + "Z";
-    b += `<g clip-path="url(#${id}rc)">${P(mirror, c.bankFace, `opacity=".55"`)}<g clip-path="url(#${id}rcq)">${P(mirror, c.plazaLn, `opacity=".6"`)}</g>${P(band(x => hh(x) + 14 * fall(x), 0), "#000000", `opacity="${dk ? .22 : .1}"`)}${P(band(hh, 0), c.bankFace)}`
-      + `<g clip-path="url(#${id}rcq)">${P(band(hh, 0), c.plazaLn)}${Sk(quay + qj, c.bankFaceSh, 1.4, `opacity=".7"`)}</g>`
-      + P(band(x => hh(x) * .45, 0), "#FFFFFF", `opacity="${dk ? .05 : .16}"`) + Sk(xs.map((x, i) => (i && fall(xs[i - 1]) > 0 ? "L" : "M") + x + " " + n1(ex(x) + hh(x))).filter((d, i) => fall(xs[i]) > 0 || (i && fall(xs[i - 1]) > 0)).join(""), c.bankFaceSh, 1.6, `opacity=".8"`) + `</g>`;
-    // the falls pour on into the river (no bank under them): they churn it white where they land, and rings of ripples spread
-    // out from there across the river
-    { const y0 = n1(ex(mx)), xsF = []; for (let x = mx - 92; x <= mx + 92; x += 12) xsF.push(x);
-      b += Sk([[9, 104, 4, 0], [16, 122, 4, 18], [24, 140, 3, 36]].map(([dy, w, h, g]) => `M${mx - w} ${y0 + dy}Q${mx - w / 2} ${y0 + dy + h * 1.6} ${mx - g} ${y0 + dy + h * 1.9}M${mx + g} ${y0 + dy + h * 1.9}Q${mx + w / 2} ${y0 + dy + h * 1.6} ${mx + w} ${y0 + dy}`).join(""), "#FFFFFF", 1.4, `opacity="${dk ? .3 : .55}"`)
-        + P(xsF.map((x, i) => circ(x, n1(ex(x) + 3 - (i % 2) * 2), 7 + (i * 7 % 5))).join(""), c.foam)
-        + P(xsF.filter((x, i) => i % 2).map(x => circ(x - 3, n1(ex(x) - 1), 3)).join(""), "#FFFFFF", `opacity="${dk ? .4 : .8}"`); }
-    defs += `<clipPath id="${id}rcq"><rect x="40" y="560" width="600" height="160"/></clipPath>`; }
-  // wakes round the boats
-  b += Sk(ell(712, 712, 74, 6) + ell(712, 716, 92, 8) + ell(540, 736, 44, 4) + ell(540, 739, 56, 5), "#FFFFFF", 1.6, `opacity="${dk ? .25 : .55}"`);
-  let sh = ""; for (let i = 0; i < 40; i++) { const x = R(20, 1200), yt = yAt(top.slice().reverse(), x) + 6, yb2 = yAt(bot, x) - 6; if (yb2 > yt) { const y = R(yt, yb2), l = R(18, 52); sh += AN("s-shim", Sk(seg(x, y, x + l, y), "#FFFFFF", 2.4, `opacity=".9"`), `animation-delay:${n1(-R(0, 4))}s;--sx:${n1(R(6, 16))}px`); } }
-  b += sh;
-  // stone steps from the plaza down into the water: they stand out in front of the quay, each a lit tread and a shaded riser,
-  // between two stone side walls, the lowest step going under the water (which laps at it) and mirrored below
-  { const L = px - 62, Wd = 124, top0 = 671, st = 6, n = 5, wl = top0 + 4 * st;   // the water meets the stair's front at wl
-    const wat = dk ? "#E2B254" : "#EAA83A";
-    let tr = "", ri = "", rr = "";
-    for (let k = 0; k < n; k++) { const y = top0 + k * st; tr += rect(L, y, Wd, 2.6); ri += rect(L, y + 2.6, Wd, st - 2.6); }
-    for (let k = 0; k < 3; k++) rr += rect(L, wl + 2 + k * st, Wd, st - 2.6);   // the risers' reflections, upside down under the water
-    const cheek = x0 => P(rect(x0, top0 - 4, 12, wl - top0 + 6), c.plaza) + P(rect(x0, wl - 4, 12, 6), c.plazaLn) + P(rect(x0 + 8, top0 - 4, 4, wl - top0 + 6), c.plazaLn, `opacity=".7"`) + P(rect(x0, top0 - 4, 12, 2), "#FFFFFF", `opacity="${dk ? .1 : .5}"`);
-    b += `<g clip-path="url(#${id}rc)">${P(rr, c.plazaLn, `opacity=".3"`)}</g>`;
-    b += P(ri, c.plazaLn) + P(tr, c.plaza) + P(tr, "#FFFFFF", `opacity="${dk ? .06 : .3}"`) + Sk(seg(L, top0 - .5, L + Wd, top0 - .5), c.goldSh, 1.2, `opacity=".6"`);
-    b += P(rect(L, wl + 1.5, Wd, 4), wat, `opacity=".85"`) + Sk(seg(L - 12, wl + 1.5, L + Wd + 12, wl + 1.5), "#FFFFFF", 1.4, `opacity="${dk ? .35 : .7}"`);
-    b += cheek(L - 12) + cheek(L + Wd); }
-  // floating lanterns on the river, drawn before the boats (they go behind them) and kept clear of both boats and the lotuses
-  // in open water between the lotuses, clear of both boats (the big one at 712, the small one at 540) and the steps; the same random draws as before, so nothing else moves
-  const LANT = [190, 470, 872, 1052, 1250, 40, 1128];
-  // a height on the river at x: t of the way from its far edge (top) to its near edge (bot)
-  const edge = (pts, x) => { const q = pts.slice().sort((a, b) => a[0] - b[0]); for (let k = 1; k < q.length; k++) if (x <= q[k][0]) { const [x0, y0] = q[k - 1], [x1, y1] = q[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return q[q.length - 1][1]; };
-  const riverY = (x, t) => edge(top, x) + (edge(bot, x) - edge(top, x)) * t;
-  if (dk) { let fl = ""; for (let i = 0; i < 7; i++) { R(80, 1180); const x = LANT[i], y = riverY(x, .45 + (R(690, 736) - 690) / 46 * .3); fl += AN("s-bob", P(circ(x, y - 6, 22), `url(#${id}lamp)`) + P(`M${n1(x - 7)} ${n1(y)}h14l-2 -12h-10Z`, "#FFD86A") + P(rect(x - 8, y, 16, 3), c.goldDk), `--b:-4px;animation-duration:${n1(R(4, 6))}s;animation-delay:${n1(-R(0, 4))}s`); } b += fl; }
-  // boats
-  const boat = (x, y, s, sail) => `<g transform="translate(${x} ${y}) scale(${s})">${P("M-62 -6H62C52 12 30 18 0 18C-30 18 -52 12 -62 -6Z", c.goldDk)}${P("M-62 -6H62C58 0 54 4 48 6H-48C-54 4 -58 0 -62 -6Z", c.goldHi)}${P("M58 -6C66 -16 72 -26 70 -34C64 -26 58 -18 50 -6Z", c.gold)}${P("M-58 -6C-66 -16 -72 -26 -70 -34C-64 -26 -58 -18 -50 -6Z", c.gold)}${sail ? `${Sk("M0 -6V-92", c.goldDk, 3.4)}${P("M4 -88C34 -70 44 -40 40 -14H4Z", dk ? "#E8C46A" : "#FFF3CF")}${P("M-4 -80C-26 -62 -34 -38 -30 -14H-4Z", dk ? "#D9B05A" : "#FFE6A8")}${P(circ(22, -46, 9), c.gold)}${P("M3 -92L22 -86L3 -80Z", c.banner1)}` : `${P(rect(-24, -24, 48, 18), c.banner1)}${P(poly([[-30, -24], [0, -40], [30, -24]]), c.gold)}`}${P(circ(-30, -1, 3) + circ(-10, -1, 3) + circ(10, -1, 3) + circ(30, -1, 3), c.goldSh)}</g>`;
-  // each boat upside down under it in the water, bobbing the other way
-  b += `<g clip-path="url(#${id}rc)" opacity="${dk ? .22 : .25}">` + AN("s-bob", `<g transform="translate(0 ${2 * 710}) scale(1 -1)">${boat(712, 692, 1, true)}</g>`, "--b:5px;animation-duration:4.5s") + AN("s-bob", `<g transform="translate(0 ${2 * 734.8}) scale(1 -1)">${boat(540, 724, .6, false)}</g>`, "--b:4px;animation-duration:5.2s;animation-delay:-2s") + `</g>`;
-  b += AN("s-bob", boat(712, 692, 1, true), "--b:-5px;animation-duration:4.5s") + AN("s-bob", boat(540, 724, .6, false), "--b:-4px;animation-duration:5.2s;animation-delay:-2s");
-  b += AN("s-tw", P(sparkle(758, 640, 9), "#FFFFFF"), "animation-duration:3s;animation-delay:-1s");
-  // a water lily: a round pad with its notch, veins and a lighter middle, and a gold flower opening on it in three rings of
-  // petals (deep behind, bright in front) round a glowing heart
-  const lotus = (x, y, s) => { const pad = [[0, 4]]; for (let i = 0; i <= 24; i++) { const t = .32 + i / 24 * (Math.PI * 2 - .5); pad.push([n1(26 * Math.cos(t)), n1(4 + 7 * Math.sin(t))]); }
-    let vein = ""; for (let i = 0; i < 9; i++) { const t = .7 + i * .62; vein += `M0 4L${n1(22 * Math.cos(t))} ${n1(4 + 5.8 * Math.sin(t))}`; }
-    const pet = (a, L, w, dy) => { const ca = Math.cos(a), sa = Math.sin(a), tip = [L * sa, dy - L * ca], l1 = [w * ca - L * .5 * -sa * 0 + L * .45 * sa, dy - L * .45 * ca + w * sa], r1 = [-w * ca + L * .45 * sa, dy - L * .45 * ca - w * sa];
-      return `M0 ${dy}Q${n1(l1[0])} ${n1(l1[1])} ${n1(tip[0])} ${n1(tip[1])}Q${n1(r1[0])} ${n1(r1[1])} 0 ${dy}Z`; };
-    const ring = (as, L, w, dy) => as.map(a => pet(a, L, w, dy)).join("");
-    return `<g transform="translate(${x} ${y}) scale(${s})">${P(poly(pad), dk ? "#1E4A30" : "#4E9A5E")}${P(ell(-3, 3.4, 15, 3.6), dk ? "#2A5A3A" : "#6CB878", `opacity=".8"`)}${Sk(vein, dk ? "#2E6440" : "#8ACB90", .8, `opacity=".8"`)}`
-      + P(ring([-1.35, -.7, 0, .7, 1.35], 20, 7, 0), c.goldSh) + P(ring([-1, -.34, .34, 1], 22, 7, 1), c.gold) + P(ring([-.5, 0, .5], 18, 6, 3), c.goldHi)
-      + Sk(ring([-.5, 0, .5], 12, 2, 3), "#FFFFFF", .8, `opacity="${dk ? .25 : .5}"`) + P(ell(0, -.6, 4.4, 2.4), "#FFD24A") + P([-3.4, -2, -.7, .7, 2, 3.4].map((d, i) => circ(d, n1(-1.4 - (i % 2) * 1.2 - (1 - Math.abs(d) / 4) * .8), .7)).join(""), c.goldDk) + `</g>`; };
-  b += [[120, 712, .9], [250, 730, .7], [430, 734, .8], [630, 716, .6], [930, 694, .7], [1190, 676, .6]].map(([x, y, s2], i) => AN("s-bob", lotus(x, y, s2), `--b:-3px;animation-duration:${n1(5 + i * .7)}s;animation-delay:${-i}s`)).join("");
-  // ---------- the near bank ----------
-  // the near bank: lit grass along its rim, a dark wet line where it meets the water, stones at the waterline, grass blades
-  // and reeds leaning out over the river, and the ground darkening toward the front
-  { const bank = smooth(bot, false) + `L1300 820L-20 820Z`;
-    defs += `<clipPath id="${id}bk"><path d="${bank}"/></clipPath>` + lin(id + "bankg", [[0, c.bankHi], [.18, c.bank], [1, c.bankDk]]);
-    let q = 11; const rr = (a, z) => a + (z - a) * ((q = q * 16807 % 2147483647) / 2147483647);
-    const ey = x => { for (let k = 1; k < bot.length; k++) if (x <= bot[k][0]) { const [x0, y0] = bot[k - 1], [x1, y1] = bot[k]; return y0 + (y1 - y0) * (x - x0) / (x1 - x0); } return bot[bot.length - 1][1]; };
-    b += P(bank, `url(#${id}bankg)`) + `<g clip-path="url(#${id}bk)">${Sk(smooth(bot, false), c.bankHi, 9)}${Sk(smooth(bot.map(([x, y]) => [x, y + 6]), false), c.bank, 3, `opacity=".6"`)}</g>`;
-    let st = "", stH = "", bl = "", rd = "";
-    for (let x = 0; x < 1290; x += rr(26, 48)) { const y = ey(x); if (x > 900 && x < 1020) continue;
-      let sw = 0; if (rr(0, 1) < .45) { const w = rr(5, 10); sw = w; st += ell(x, y + 1, w, w * .5); stH += ell(x - w * .25, y - w * .1, w * .5, w * .2); }
-      // grass grows beside a stone, never on it: a blade that would land on one is moved out to its edge
-      for (let k = 0; k < 3; k++) { let bx = x + rr(-8, 8); if (sw && Math.abs(bx - x) < sw + 2) bx = x + (bx < x ? -1 : 1) * (sw + 2 + k); const h = rr(7, 14), lean = rr(-5, 5); bl += `M${n1(bx - 1.6)} ${n1(y + 3)}Q${n1(bx + lean * .3)} ${n1(y - h * .6)} ${n1(bx + lean)} ${n1(y - h)}Q${n1(bx + lean * .2 + .8)} ${n1(y - h * .5)} ${n1(bx + 1.6)} ${n1(y + 3)}Z`; } }
-    [[70, 1], [380, -1], [600, 1], [836, -1]].forEach(([x, s2]) => { const y = ey(x); for (let k = 0; k < 6; k++) { const bx = x + k * 4 - 10, h = 26 + (k % 3) * 9; rd += `M${bx - 1.6} ${n1(y + 4)}Q${n1(bx + s2 * 3 - 1)} ${n1(y - h * .6)} ${n1(bx + s2 * (6 + k))} ${n1(y - h)}Q${n1(bx + s2 * 3 + 1)} ${n1(y - h * .55)} ${bx + 1.6} ${n1(y + 4)}Z`; } });
-    b += Sk(smooth(bot, false), c.bankDk, 2.4, `opacity=".7"`) + P(st, c.stone) + P(stH, "#FFFFFF", `opacity="${dk ? .12 : .4}"`)
-      + AN("s-swayb", P(rd, c.reed) + Sk(rd, c.jungleD, .6, `opacity=".5"`)
-        // cattails: a stalk standing out of each clump, a brown head with a lit edge and a thin spike on top
-        + Sk([[70, 1], [380, -1], [600, 1], [836, -1]].map(([x, s2]) => `M${x + s2 * 4} ${n1(ey(x) + 2)}Q${x + s2 * 8} ${n1(ey(x) - 22)} ${x + s2 * 13} ${n1(ey(x) - 46)}`).join(""), c.reed, 1.6)
-        + [[70, 1], [380, -1], [600, 1], [836, -1]].map(([x, s2]) => `<g transform="rotate(${s2 * 12} ${x + s2 * 12} ${n1(ey(x) - 36)})">${P(ell(x + s2 * 12, n1(ey(x) - 36), 2.9, 8), c.wood)}${P(ell(x + s2 * 12 - 1, n1(ey(x) - 37), 1, 5.6), "#FFFFFF", `opacity="${dk ? .12 : .3}"`)}${Sk(seg(x + s2 * 12, n1(ey(x) - 44), x + s2 * 12, n1(ey(x) - 51)), c.wood, 1.2)}</g>`).join(""), "--a:3deg;animation-duration:4.6s")
-      + P(bl, c.bankHi);
-    // texture on the ground itself: soft light and shade patches, and tufts thinning out toward the front
-    let pl = "", pd = "", tf = ""; for (let i = 0; i < 46; i++) { const x = rr(10, 1270), y = rr(ey(x) + 16, 800); if (x > 890 && x < 1030 && y > 650) continue;
-      if (i % 3 === 0) pl += ell(x, y, rr(30, 70), rr(5, 9)); else if (i % 3 === 1) pd += ell(x, y, rr(26, 60), rr(4, 8));
-      for (let k = 0; k < 3; k++) { const bx = x + k * 4 - 4, h = rr(5, 10) * (1 - (y - 680) / 260); tf += `M${n1(bx - 1.2)} ${n1(y)}Q${n1(bx)} ${n1(y - h * .6)} ${n1(bx + (k - 1) * 2)} ${n1(y - h)}Q${n1(bx + .4)} ${n1(y - h * .4)} ${n1(bx + 1.2)} ${n1(y)}Z`; } }
-    b += `<g clip-path="url(#${id}bk)">${P(pl, c.bankHi, `opacity=".35"`)}${P(pd, c.bankDk, `opacity=".3"`)}${P(tf, c.bankHi, `opacity=".7"`)}</g>`; }
-  // the founder stela: a bevelled gold tablet on a two-step stone plinth. The tablet's face is lit from the upper left, with a
-  // recessed panel whose lettering is cut into it (a dark letter over a lit lower lip), an emerald set in a little gold sun at
-  // the top, studs at the panel's corners, and grass and stones round its foot
-  { const arch = (w, yb, yt, k) => `M${-w} ${yb}V${yt + k}Q${-w} ${yt - 4} 0 ${yt - 8}Q${w} ${yt - 4} ${w} ${yt + k}V${yb}Z`;
-    defs += lin(id + "stf", [[0, c.goldHi], [.45, c.gold], [1, c.goldSh]], 1, 1) + lin(id + "stp", [[0, c.goldSh], [1, c.goldDk]]);
-    const T = (x, y, size, wt, ls, txt) => [[.9, c.goldHi, dk ? .35 : .75], [0, c.goldDk, 1]].map(([dy, col, op]) => `<text x="${x}" y="${n1(y + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="${wt}" font-size="${size}" letter-spacing="${ls}" fill="${col}" fill-opacity="${op}">${txt}</text>`).join("");
-    let rays = ""; for (let i = 0; i < 12; i++) { const a2 = i / 12 * Math.PI * 2; rays += seg(n1(Math.cos(a2) * 11), n1(-101 + Math.sin(a2) * 11), n1(Math.cos(a2) * 14.5), n1(-101 + Math.sin(a2) * 14.5)); }
-    // a cut emerald held in four gold claws: an octagonal stone, its flat table in the middle and a ring of facets round it, each catching
-    // the light differently (bright up and to the left, deep down and to the right), with a sparkle on the table
-    const oct = (r, cy) => [...Array(8)].map((_, k) => { const a = (k * 45 + 22.5) * Math.PI / 180; return [n1(Math.cos(a) * r), n1(cy + Math.sin(a) * r)]; });
-    const G = oct(7, -101), T8 = oct(3.6, -101), shade = [.32, .42, .3, .12, -.18, -.3, -.12, .14];   // per facet, from the lower right round to the right
-    const gem = P(poly(oct(7.8, -101)), c.goldDk)
-      + P(poly(G), "#13865E")
-      + G.map((g, k) => { const g2 = G[(k + 1) % 8], t = T8[k], t2 = T8[(k + 1) % 8], v = shade[k]; return P(poly([g, g2, t2, t]), v > 0 ? "#000000" : "#FFFFFF", `opacity="${Math.abs(v)}"`); }).join("")
-      + P(poly(T8), c.emerald) + P(poly([T8[4], T8[5], T8[6], [0, -101]]), "#FFFFFF", `opacity=".35"`)
-      + Sk(G.map((g, k) => `M${g[0]} ${g[1]}L${T8[k][0]} ${T8[k][1]}`).join("") + "M" + T8.map(t => t.join(" ")).join("L") + "Z", "#0B5A3E", .5, `opacity=".55"`)
-      + P(poly([[-5.4, -104.2], [-3.2, -106.4], [-1.6, -104], [-3.6, -102.4]]), "#FFFFFF", `opacity=".8"`)
-      + P(sparkle(-1.6, -103, 2), "#FFFFFF", `opacity=".95"`)
-      + P([45, 135, 225, 315].map(d => { const a = d * Math.PI / 180, x = Math.cos(a) * 6.9, y = -101 + Math.sin(a) * 6.9; return circ(n1(x), n1(y), 1.5); }).join(""), c.goldHi) + Sk([45, 135, 225, 315].map(d => { const a = d * Math.PI / 180; return `M${n1(Math.cos(a) * 5.9)} ${n1(-101 + Math.sin(a) * 5.9)}L${n1(Math.cos(a) * 7.9)} ${n1(-101 + Math.sin(a) * 7.9)}`; }).join(""), c.goldDk, .8);
-    b += `<g transform="translate(960 756)">`
-      + P(ell(4, 9, 70, 7), "#000000", `opacity="${dk ? .4 : .22}"`)
-      // the plinth: two steps, each a lit top and a shaded front, darker on the right
-      + P(rect(-62, -6, 124, 14), `url(#${id}stp)`) + P(rect(-62, -9, 124, 4), c.gold) + P(rect(20, -6, 42, 14), "#000000", `opacity=".12"`)
-      + P(rect(-52, -17, 104, 11), c.goldSh) + P(rect(-52, -20, 104, 4), c.goldHi) + P(rect(14, -17, 38, 11), "#000000", `opacity=".12"`)
-      + Sk(seg(-62, -5, 62, -5) + seg(-52, -16, 52, -16), c.goldDk, 1, `opacity=".5"`)
-      // the tablet: a dark rim, the bevel (lit left and top, shaded right) and the face
-      + P(arch(47, -18, -110, 0), c.goldDk) + P(arch(43, -18, -108, 0), c.goldSh) + P(`M-43 -18V-108Q-43 -112 0 -116Q22 -114 34 -110L-36 -18Z`, c.goldHi, `opacity=".55"`)
-      + P(arch(38, -18, -104, 0), `url(#${id}stf)`) + P(`M14 -18V-107Q34 -103 38 -98V-18Z`, "#000000", `opacity=".08"`)
-      // the recessed panel: shadow along its top and left edges, light along its bottom and right
-      + P(arch(30, -24, -86, 0), c.goldSh, `opacity=".28"`) + Sk(`M-30 -24V-86Q-30 -90 0 -94Q30 -90 30 -86`, c.goldDk, 1.6, `opacity=".6"`) + Sk(`M30 -86V-24H-30`, c.goldHi, 1.2, `opacity="${dk ? .4 : .8}"`)
-      + P(circ(-26, -28, 1.6) + circ(26, -28, 1.6) + circ(-26, -82, 1.6) + circ(26, -82, 1.6), c.goldDk, `opacity=".7"`)
-      // the emerald in a little gold sun
-      + Sk(rays, c.goldDk, 1.8, `opacity=".75"`) + P(circ(0, -101, 10), c.goldDk) + P(circ(0, -101, 8.6), c.goldHi) + gem
-      // the lettering, cut into the gold
-      + T(0, -66, 9.5, 700, 2, KIND) + T(0, -40, 24, 800, 0, `Nº ${NO}`) + T(0, -30, 8, 700, 1.5, `OF ${OF}`)
-      + P(rect(-20, -27, 40, 2.4), c.goldDk) + P(poly([[-24, -25.8], [-21, -28], [-18, -25.8], [-21, -23.6]]) + poly([[24, -25.8], [21, -28], [18, -25.8], [21, -23.6]]), c.goldDk)
-      // grass and stones round its foot
-      + P(ell(-60, 6, 9, 4.6) + ell(66, 7, 8, 4), c.stone) + P(ell(-62, 4.4, 4.6, 1.6) + ell(64, 5.6, 4, 1.4), "#FFFFFF", `opacity="${dk ? .12 : .4}"`)
-      + P([[-70, 1], [-50, -1], [54, 1], [74, -1], [-40, 1], [44, -1]].map(([x, d]) => `M${x - 2} 8Q${x + d * 2} -2 ${x + d * 6} -10Q${x + d * 1.2} 0 ${x + 2} 8ZM${x + 2} 8Q${x + d * 4} 0 ${x + d * 9} -4Q${x + d * 3} 2 ${x + 5} 8Z`).join(""), c.bankHi)
-      + `</g>`; }
-  b += AN("s-tw", P(sparkle(990, 646, 9), "#FFFFFF"), "animation-duration:2.6s");
-  // ---------- jungle framing ----------
-  const leaf = (x, y, L, w, a, col, hi) => { const pts = []; for (let i = 0; i <= 12; i++) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, -ww]); } for (let i = 11; i > 0; i--) { const t = i / 12, ww = w * Math.sin(Math.PI * Math.pow(t, .75)); pts.push([t * L, ww]); }
-    const ca = Math.cos(a), sa = Math.sin(a), tr = pts.map(([u, v]) => [x + u * ca - v * sa, y + u * sa + v * ca]); let vein = ""; for (let i = 1; i < 6; i++) { const t = i / 6, u = t * L, ww = w * Math.sin(Math.PI * Math.pow(t, .75)) * .8; vein += seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca - ww * sa, y + (u + ww * .5) * sa + ww * ca) + seg(x + u * ca, y + u * sa, x + (u + ww * .5) * ca + ww * sa, y + (u + ww * .5) * sa - ww * ca); }
-    // one half of the leaf catches the light (it folds along the midrib), and a darker edge rims it
-    const half = poly(tr.slice(0, 13).concat([[x + L * ca, y + L * sa], [x, y]]));
-    return P(poly(tr), col) + P(half, hi, `opacity="${dk ? .1 : .22}"`) + Sk(poly(tr), "#000000", 1.2, `opacity="${dk ? .25 : .12}"`) + Sk(seg(x, y, x + L * ca, y + L * sa), hi, 2.6, `opacity=".7"`) + Sk(vein, hi, 1.6, `opacity=".5"`); };
-  b += AN("s-swayb", leaf(-20, 820, 230, 50, -1.1, c.leaf, c.leafHi) + leaf(-10, 830, 260, 56, -.62, c.leaf2, c.leafHi) + leaf(30, 830, 190, 42, -.22, c.leaf, c.leafHi), "--a:2deg;animation-duration:5s");
-  b += AN("s-swayb", leaf(1300, 830, 240, 52, -2.1, c.leaf2, c.leafHi) + leaf(1290, 830, 260, 54, -2.55, c.leaf, c.leafHi) + leaf(1270, 840, 180, 38, -2.95, c.leaf2, c.leafHi), "--a:2deg;animation-duration:6s;animation-delay:-2s");
-  // leaves and flowers sit on the stem where it actually is: it bows out (up to 6) toward its middle, so each one follows that curve,
-  // a leaf touching the stem on one side and a little cluster of flowers on the other, overlapping it so none floats free
-  const vine = (x, len, d) => { let lv = "", fl = ""; const sx = y => { const t = (y + 10) / (len + 10); return x + 24 * t * (1 - t); };
-    for (let y = 20, i = 0; y < len; y += 26, i++) { const side = i % 2 ? -1 : 1; lv += ell(sx(y) + side * 7.5, y, 8, 4.4); if (i % 3 === 1) { const fy = y + 5; fl += circ(sx(fy) - side * 4, fy, 4) + circ(sx(fy - 3) - side * 7.5, fy - 3, 3); } }
-    return AN("s-sway", Sk(`M${x} -10Q${x + 12} ${len / 2} ${x} ${len}`, c.jungleD, 3) + P(lv, c.jungle) + P(fl, c.flower) + P(circ(x, len + 4, 5), c.flower2), `--a:2deg;animation-delay:${d}s;animation-duration:4.4s`); };
-  b += vine(40, 210, 0) + vine(84, 150, -1.4) + vine(1196, 180, -2) + vine(1240, 250, -.6);
-  const bfly = (x, y, d) => AN("s-bob", `<g transform="translate(${x} ${y})">${AN("s-flap", P("M0 0C-6 -12 -16 -14 -18 -6C-18 0 -8 2 0 0Z M0 0C6 -12 16 -14 18 -6C18 0 8 2 0 0Z", c.goldHi) + P("M0 0C-4 6 -12 10 -14 6C-14 2 -6 0 0 0Z M0 0C4 6 12 10 14 6C14 2 6 0 0 0Z", c.gold), "animation-duration:.35s")}${Sk(seg(0, -4, 0, 4), c.goldDk, 1.6)}</g>`, `--b:-18px;animation-duration:${n1(3 + d)}s;animation-delay:${-d}s`);
-  b += bfly(180, 560, 0) + bfly(1010, 560, 1.2) + bfly(470, 470, 2.1);
-  // a macaw in flight, facing right: long two-tone tail, a body that tapers to it, a round head with the white face patch and a
-  // hooked beak, and two wings hinged at the shoulder (the flap turns each about its root, so a wing never leaves the body);
-  // the far wing is darker and a beat behind the near one
-  const macaw = (col, wing, tip) => {
-    const W = "M3 -2C3.5 -9 8 -15.5 15 -19.5C14.6 -13 12.6 -6.5 9.4 -2Z", Wtip = "M11 -12.6C12.4 -15.6 13.6 -17.6 15 -19.5C14.8 -16.4 14.2 -13.4 13.2 -10.8Z";
-    const flap = (d, fill, tp, st) => AN("s-flap", P(d, fill) + P(Wtip, tp), "transform-origin:22% 100%;" + st);
-    return flap(W, col, tip, "opacity:.55;animation-delay:-.22s")
-      + P("M-1 -1C-9 0 -19 2.4 -31 7.6C-21 1.2 -11 -2 -1 -2.4Z", col) + P("M-1 .6C-9 2.6 -17 5.8 -26 11C-18 4.2 -10 1.2 -1 -.6Z", wing)
-      + P("M-3 -.6C1 -5 10 -6 15 -3.4C18 -1.6 18 1.8 15 3C10 5 1 4 -3 .8Z", col) + P("M1 1.6C5 3.4 11 3.6 15 2.4C11 4.6 4 4.2 1 1.6Z", "#000", `opacity=".14"`)
-      + P(circ(15, -1.2, 3.6), col)
-      // the beak, under the face patch and eye: the lower jaw rooted in the face and tucked under the hooked upper beak, which overlaps it
-      + P("M17 -.4C18.4 -.6 19.8 0 20.7 1.2C20.2 2.2 19.2 2.8 18 2.7C17.2 2.6 16.8 1.6 17 -.4Z", "#4A3C48")
-      + P("M17.2 -3.2C21.4 -3.6 23 -.4 21.2 2.4C20.8 .8 20 -.2 17.4 .2Z", "#2B2233") + P("M17.8 -2.6C19.4 -2.9 20.6 -2.5 21.4 -1.6", "none", `stroke="#FFFFFF" stroke-opacity=".25" stroke-width=".5" stroke-linecap="round"`)
-      + P(ell(16.6, -1.3, 2, 1.7), "#FFF4EC") + P(circ(17, -1.4, .75), "#2B2233")
-      + flap(W, wing, tip, ""); };
-  b += [[150, 0, 1.8, c.bird1, "#FFC83D", "#3A78C8"], [110, -12, 1.4, c.bird2, "#FFE27A", "#2FA67A"], [200, -24, 1.6, c.bird1, "#3A78C8", "#FFC83D"]].map(([y, d, s, col, wg, tp], i) => AN("s-fly", `<g transform="translate(0 ${y}) scale(${s})">${macaw(col, wg, tp)}</g>`, `animation-delay:${d}s;animation-duration:${30 + i * 6}s`)).join("");
-  let dust = ""; for (let i = 0; i < 48; i++) { const x = R(120, 1200), y = R(420, 660); dust += AN("s-rise", P(circ(x, y, R(1.2, 3)), c.dust), `animation-delay:${n1(-R(0, 9))}s;animation-duration:${n1(R(7, 11))}s;--h:${n1(-R(140, 300))}px`); }
-  b += dust;
-  if (dk) { let ff = ""; for (let i = 0; i < 22; i++) ff += AN("s-glow", P(circ(R(40, 1240), R(560, 790), 2.6), "#FFE27A"), `animation-delay:${n1(-R(0, 3))}s`); b += ff; }
-  // a soft vignette that settles the eye on the middle
-  defs += rad(id + "vig", [[.55, "#000000", 0], [1, dk ? "#000000" : "#6A3A06", dk ? .38 : .16]], ` cx=".5" cy=".46" r=".75"`);
-  b += `<rect width="${W}" height="${H}" fill="url(#${id}vig)" pointer-events="none"/>`;
-  return svg(b, defs, "City of Gold: a golden pyramid, a waterfall from a golden mask, and a city of gold in the jungle");
+// carved patterns, as strokes in a strip from x0 to x1, y down, h high: each returns path data
+const MOTIF = {
+  // the stepped fret of Mitla and the Puuc cities: a stair, then a square hook turning in on itself
+  fret: (x0, x1, y, h) => { const u = h * 1.35, n = Math.max(1, Math.floor((x1 - x0) / u)), g = (x1 - x0 - n * u) / 2, k = h / 16; let d = ""; for (let i = 0; i < n; i++) { const x = x0 + g + i * u + k; d += `M${PT(x, y + h)}v${n1(-5 * k)}h${n1(3 * k)}v${n1(-5 * k)}h${n1(3 * k)}V${n1(y + k)}h${n1(12 * k)}v${n1(10 * k)}h${n1(-8 * k)}v${n1(-5 * k)}h${n1(4 * k)}`; } return d; },
+  // the same, turned the other way up
+  fret2: (x0, x1, y, h) => { const u = h * 1.2, n = Math.max(1, Math.floor((x1 - x0) / u)), g = (x1 - x0 - n * u) / 2, k = h / 14; let d = ""; for (let i = 0; i < n; i++) { const x = x0 + g + i * u + k; d += `M${PT(x, y)}V${n1(y + h - k)}h${n1(13 * k)}V${n1(y + 2 * k)}h${n1(-8 * k)}v${n1(6 * k)}h${n1(4 * k)}`; } return d; },
+  disc: (x0, x1, y, h) => { const u = h * 1.5, n = Math.max(1, Math.floor((x1 - x0) / u)), g = (x1 - x0 - n * u) / 2; let d = ""; for (let i = 0; i < n; i++) { const x = x0 + g + (i + .5) * u; d += circ(x, y + h / 2, h * .42) + circ(x, y + h / 2, h * .13); } return d; },
+  lattice: (x0, x1, y, h) => { const u = h * .9, n = Math.max(1, Math.round((x1 - x0) / u)), w = (x1 - x0) / n; let a = `M${PT(x0, y)}`, b = `M${PT(x0, y + h)}`; for (let i = 1; i <= n; i++) { a += "L" + PT(x0 + i * w, i % 2 ? y + h : y); b += "L" + PT(x0 + i * w, i % 2 ? y : y + h); } return a + b; },
+  serpent: (x0, x1, y, h) => { const u = h * 1.9, n = Math.max(1, Math.round((x1 - x0) / u)), w = (x1 - x0) / n; let d = `M${PT(x0, y + h * .5)}`, e = ""; for (let i = 0; i < n; i++) { const x = x0 + i * w; d += `Q${PT(x + w * .25, y - h * .32)} ${PT(x + w * .5, y + h * .5)}T${PT(x + w, y + h * .5)}`; e += circ(x + w * .25, y + h * .72, h * .1) + circ(x + w * .75, y + h * .26, h * .1); } return d + e; },
+  step: (x0, x1, y, h) => { const u = h * 1.7, n = Math.max(1, Math.floor((x1 - x0) / u)), g = (x1 - x0 - n * u) / 2, k = h / 3, w = u / 7; let d = ""; for (let i = 0; i < n; i++) { const x = x0 + g + i * u + w; d += `M${PT(x, y + h)}v${n1(-k)}h${n1(w)}v${n1(-k)}h${n1(w)}v${n1(-k)}h${n1(w)}v${n1(k)}h${n1(w)}v${n1(k)}h${n1(w)}v${n1(k)}`; } return d; }
 };
+
+module.exports = (dk, o = {}) => {
+  const NO = o.no || "03", OF = o.of || 10, KIND = o.kind || "FOUNDER", tall = !!o.tall, c = C[dk ? "D" : "L"], id = "cg" + (dk ? "d" : "l") + (tall ? "t" : ""), U = x => `url(#${id}${x})`;
+  let defs = "";
+  const def = s => { defs += s; };
+  const sym = (name, inner) => { def(`<g id="${id}${name}">${inner}</g>`); return id + name; };
+  // carving: the same lines twice, first as their own shadow (a little down and right), then in the light
+  let relN = 0; const relief = (d, w, dark, a, light, dx = .6, dy = .8) => { if (!d) return ""; const n = id + "r" + relN++; return `<g fill="none" stroke-width="${w}"><g stroke="${dark}" ${op(a)} transform="translate(${dx} ${dy})"><path id="${n}" d="${d}"/></g><use href="#${n}" stroke="${light}"/></g>`; };
+  // the camera: the ground under D = 0 is at V.hz + V.k * V.E; things shrink with distance (V.F)
+  const V = tall ? {vx: 195, hz: 366, E: 158, F: 850, k: .8} : {vx: 800, hz: 355, E: 247, F: 850, k: 1};
+  V.z = D => 1 + D / (D < 0 ? V.F : V.F * (tall ? 1 : 1.24)); V.s = D => V.k / V.z(D); let cam = V; V.p = (x, y, D) => { const s = V.s(D); return [V.vx + x * s, V.hz + (V.E - y) * s]; };
+  const p = (x, y, D) => cam.p(x, y, D), Tf = (x, y, D) => { const q = p(x, y, D); return `translate(${n1(q[0])} ${n1(q[1])}) scale(${+cam.s(D).toFixed(3)})`; };
+  // distance pales a colour toward the haze
+  const hz = (col, D) => mix(col, c.haze, Math.max(0, Math.min(.62, (D - 120) / (dk ? 2300 : 2000)))), far = (m, D) => { const q = {}; Object.keys(m).forEach(k => { q[k] = hz(m[k], D); }); return q; };
+  const quad = (a, b, d, e) => poly([a, b, d, e]);
+  // the things that light up: by night, and one after another in the finish moment
+  const LT = {lamps: [], doors: [], roads: [], fires: []};
+  // the finish moment's clock, and a stretch of paving that turns to gold light at time t and stays lit to the end
+  const when = t => 1.5 + (t - 1.6) * .8, on = (t, inner) => `<g class="s-f-on s-cg-lit" opacity="0" style="--t:${n1(t * 10) / 10}s">${inner}</g>`, glowUp = (t, d, w) => on(t, `<path d="${d}" fill="${dk ? "#FFDC8A" : "#FFC62E"}" stroke="#FFB52E" stroke-width="${n1(w)}" stroke-opacity=".3" fill-opacity="${dk ? .8 : .72}"/>`);
+
+  def(lin(id + "sky", c.sky) + rad(id + "sung", dk ? [[.2, "#FFE3A8", .6], [.36, "#A593B8", .42], [.62, "#5A62A2", .2], [.82, "#44508E", .07], [1, "#3A4580", 0]] : [[0, c.sunG, 1], [.35, c.sunG, .55], [1, c.sunG, 0]])
+    + rad(id + "lamp", [[0, "#FFE7A0", .95], [.3, "#FFC458", .5], [1, "#FF9E30", 0]]) + rad(id + "pool", [[0, "#FFE2A0", .85], [.5, "#FFC060", .4], [1, "#FFA840", 0]])
+    + lin(id + "warm", [[0, "#FFB04A", 0], [.4, "#FFB04A", .1], [1, "#FFB850", .62]]) + rad(id + "vig", [[.6, "#000000", 0], [1, dk ? "#02040F" : "#7A4408", dk ? .42 : .14]], ` cx=".5" cy=".45" r=".78"`)
+    + lin(id + "goldg", [[0, c.gold.t], [.35, c.gold.l], [.7, c.gold.f], [1, c.gold.s]], 1, 1));
+
+  // ---------- solids ----------
+  // a block with straight or leaning walls (b: how far they lean in): the faces we can see, each in its own tone
+  const blk = (x0, x1, y0, y1, d0, d1, m, b = 0) => { const fb = [p(x0, y0, d0), p(x1, y0, d0)], ft = [p(x0 + b, y1, d0 + b), p(x1 - b, y1, d0 + b)], bt = [p(x0 + b, y1, d1 - b), p(x1 - b, y1, d1 - b)], bb = [p(x0, y0, d1), p(x1, y0, d1)]; let s = "";
+    if (bt[1][0] > ft[1][0] + .15) s += P(quad(fb[1], ft[1], bt[1], bb[1]), m.s); if (bt[0][0] < ft[0][0] - .15) s += P(quad(fb[0], ft[0], bt[0], bb[0]), m.l);
+    if (y1 < V.E) s += P(quad(ft[0], ft[1], bt[1], bt[0]), m.t); return s + P(quad(fb[0], fb[1], ft[1], ft[0]), m.f); };
+  // its shadow on the ground, thrown to the right and a little back
+  const cast = (x0, x1, y, d0, d1, h, a = 1) => { const u = h * .62, v = h * .3; return P(poly([p(x0, y, d0), p(x1, y, d0), p(x1 + u, y, d0 + v), p(x1 + u, y, d1 + v), p(x1, y, d1)]), c.shade, op(c.sh * a)); };
+  // a flight of steps facing us, from y0 up to y1, its foot at depth D (each step runs back); cheeks: low walls at both sides
+  const flight = (x, y0, y1, D, w, n, m, run = 3, cheek = 5) => { let tr = "", ri = ""; const h = (y1 - y0) / n; for (let i = 0; i < n; i++) { const a = p(x - w / 2, y0 + i * h, D + i * run), b = p(x + w / 2, y0 + (i + 1) * h, D + i * run), e = p(x + w / 2, y0 + (i + 1) * h, D + (i + 1) * run), f = p(x - w / 2, y0 + (i + 1) * h, D + (i + 1) * run);
+      ri += poly([a, [b[0], a[1]], b, [a[0], b[1]]]); tr += poly([[a[0], b[1]], b, e, f]); }
+    let s = P(ri, m.s) + P(tr, m.t); if (cheek) s += blk(x - w / 2 - cheek, x - w / 2, y0, y1 + 3, D - 2, D + n * run, m) + blk(x + w / 2, x + w / 2 + cheek, y0, y1 + 3, D - 2, D + n * run, m); return s; };
+
+  // ---------- roads ----------
+  // a raised road along points [X, D] at height y: a kerb face, the paving with its joints and a few paler and darker slabs, and
+  // dressed kerb stones down both sides. order: when it lights in the finish moment
+  const road = (pts, y, w, q = {}) => { const g = i => pts[Math.max(0, Math.min(pts.length - 1, i))], mid = [], r = rng(q.seed || 5), st = q.st || 9;
+    for (let i = 0; i < pts.length - 1; i++) { const a = g(i - 1), b = g(i), d = g(i + 1), e = g(i + 2), n = Math.max(2, Math.round(Math.hypot(d[0] - b[0], d[1] - b[1]) / st)); for (let k = i ? 1 : 0; k <= n; k++) { const t = k / n, cr = j => .5 * (2 * b[j] + (d[j] - a[j]) * t + (2 * a[j] - 5 * b[j] + 4 * d[j] - e[j]) * t * t + (3 * b[j] - a[j] - 3 * d[j] + e[j]) * t * t * t); mid.push([cr(0), cr(1)]); } }
+    const nor = mid.map((m, i) => { const a = mid[Math.max(0, i - 1)], b = mid[Math.min(mid.length - 1, i + 1)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
+    const at = (i, t) => p(mid[i][0] + nor[i][0] * w * t, y, mid[i][1] + nor[i][1] * w * t), side = t => mid.map((_, i) => at(i, t)), L = side(-.5), Rr = side(.5), Li = side(-.42), Ri = side(.42), D0 = mid.reduce((s, m) => s + m[1], 0) / mid.length, m = far(c.path, D0), sc = V.s(D0), up = q.up == null ? 3 : q.up;
+    const low = a => a.map(([x, v]) => [x, v + up * sc]);
+    let s = up ? P(pl(low(L).concat(low(Rr).reverse()), 1), m.s) : ""; s += P(pl(L.concat(Rr.slice().reverse()), 1), m.a);
+    // slabs: rows across the road, each split at its own places
+    let jo = "", hi = "", lo = ""; const nn = Math.max(2, Math.round(w / 15)); if (sc > .5) for (let i = 0; i < mid.length - 1; i++) { if (i && (sc > .72 || i % 2)) jo += seg(...at(i, -.42), ...at(i, .42)); if (sc < .72) continue; const off = (i % 2) * .5; for (let k = 0; k < nn; k++) { const t = -.42 + .84 * (k + off) / nn, t2 = -.42 + .84 * Math.min(nn, k + off + 1) / nn; if (k + off > 0) jo += seg(...at(i, t), ...at(i + 1, t)); const v = r(0, 1); if (v < .13) hi += quad(at(i, t), at(i, t2), at(i + 1, t2), at(i + 1, t)); else if (v > .87) lo += quad(at(i, t), at(i, t2), at(i + 1, t2), at(i + 1, t)); } }
+    s += P(hi, m.t) + P(lo, m.b) + Sk(jo, m.j, n1(Math.max(.5, .9 * sc)), op(dk ? .75 : .8));
+    // kerbs
+    const kb = P(pl(L.concat(Li.slice().reverse()), 1) + pl(Rr.concat(Ri.slice().reverse()), 1), m.k); let kj = ""; if (sc > .72) for (let i = 0; i < mid.length; i += 2) kj += seg(...at(i, -.5), ...at(i, -.42)) + seg(...at(i, .5), ...at(i, .42)); s += kb + Sk(kj, m.j, n1(Math.max(.5, .8 * sc)));
+    // its light in the finish moment: stretch by stretch from where the light comes in (q.o = that X, or the road's start)
+    if (q.t0 != null) { const SL = sc > .6 ? .26 : .36, N = mid.length - 1, i0 = q.o == null ? 0 : mid.reduce((b, m, i) => Math.abs(m[0] - q.o) < Math.abs(mid[b][0] - q.o) ? i : b, 0), far2 = Math.max(i0, N - i0), tm = i => when(q.t0 + (q.t1 - q.t0) * Math.abs(i - i0) / far2), run = [];
+      for (let i = 0; i < N; i++) { const u = Math.floor(tm(i + .5) / SL), l = run[run.length - 1]; if (l && l.u === u) l.b = i + 1; else run.push({u, a: i, b: i + 1}); }
+      s += run.map(({u, a, b}) => glowUp(u * SL, pl(L.slice(a, b + 1).concat(Rr.slice(a, b + 1).reverse()), 1), 9 * sc)).join(""); mid.forEach((_, i) => LT.roads.push([...at(i, 0), tm(i)])); }
+    return s; };
+  // paved ground: a polygon in the ground plane with rows of slabs
+  const pave = (x0, x1, y, d0, d1, q = {}) => { const m = c.path, r = rng(q.seed || 3), rows = q.rows || 6, sw = q.sw || 26; let jo = "", hi = "", lo = ""; const cor = [p(x0, y, d0), p(x1, y, d0), p(x1, y, d1), p(x0, y, d1)];
+    for (let i = 0; i < rows; i++) { const a = lerp(d0, d1, i / rows), b = lerp(d0, d1, (i + 1) / rows); if (i) jo += seg(...p(x0, y, a), ...p(x1, y, a)); for (let x = x0 + (i % 2 ? sw / 2 : sw); x < x1 - 4; x += sw) { jo += seg(...p(x, y, a), ...p(x, y, b)); const v = r(0, 1), e = Math.min(x1, x + sw), f = quad(p(x, y, a), p(e, y, a), p(e, y, b), p(x, y, b)); if (v < .12) hi += f; else if (v > .88) lo += f; } }
+    return P(poly(cor), m.a) + P(hi, m.t) + P(lo, m.b) + Sk(jo, m.j, .8, op(.7)) + (q.lit || []).map(([t, a, b]) => glowUp(t, poly([p(a, y, d0), p(b, y, d0), p(b, y, d1), p(a, y, d1)]), 3)).join(""); };
+  // ---------- fire and lamps ----------
+  const FL = [["M-6 0C-10 -6 -6 -11 -4.4 -15C-3 -11 -1.4 -12 0 -22C4 -17 3 -12 5 -11C6 -13 6 -14 6.4 -16C9.4 -10 10 -5 6 0Z", "M-3.6 0C-6 -4 -3 -8 -1.2 -13C.8 -9 2 -8 3.4 -7C5.4 -3 4.6 -1 3.4 0Z", "M-1.8 0C-3.2 -2.4 -1 -4.6 .2 -7.4C1.8 -4.4 2.8 -2 1.6 0Z"],
+    ["M-6 0C-9.4 -5 -8.4 -9 -5.6 -12.4C-5.4 -9.4 -4 -8.4 -3 -9.4C-3.4 -15 1 -18 1.8 -25C5.4 -19 4 -14 5.4 -11C8.4 -8 9.4 -3 6 0Z", "M-3.8 0C-5.6 -4 -3.6 -6 -2 -8C-1.6 -11 1 -12 1.4 -15.6C3.8 -11 3 -8 4 -6C5.4 -3 4.4 -1 3.4 0Z", "M-1.6 0C-2.8 -3 -.4 -5 .8 -8C2 -5 2.8 -2 1.8 0Z"],
+    ["M-6 0C-10.4 -5 -9 -11 -6.8 -17.6C-5 -13 -4.4 -11 -2.8 -11C-1.6 -13 -1 -15 -1.2 -19C3 -15 4 -11 4.4 -8.6C5.6 -9.4 6 -10.4 6.2 -12C9 -8 9.2 -3 6 0Z", "M-3.8 0C-6.4 -4 -5 -7.4 -4 -10.4C-2.4 -7 -.8 -7.4 .2 -10.4C2.6 -7 3 -5 3.6 -3.6C4.6 -2 4 -.8 3.2 0Z", "M-2.2 0C-3.2 -2.6 -2 -4 -1.2 -6C.6 -4 2.4 -2 1.4 0Z"]];
+  const flame = (x, y, s, v = 0) => G(`<g class="sa s-cg-lick" style="animation-duration:${[1.7, 2.3, 1.3][v % 3]}s;animation-delay:-${[.4, 1.1, .8][v % 3]}s">${P(FL[v % 3][0], "#F26A2C")}${P(FL[v % 3][1], "#FFAE3C")}${P(FL[v % 3][2], "#FFF0AE")}</g>`, `translate(${n1(x)} ${n1(y)}) scale(${n1(s)} ${n1(s)})`);
+  const mg = c.gold, ms = c.stone;
+  // a roadside lamp: a squared stone post with a gold fire bowl. Unlit by day; by night a small flame, and its light on the road
+  const lampArt = v => P("M-4.4 0V-3H4.4V0Z", ms.s) + P("M-3 -3L-2.4 -17H2.4L3 -3Z", ms.f) + P("M-3 -3L-2.4 -17H-.8L-1 -3Z", ms.l) + P("M1.2 -17H2.4L3 -3H1.4Z", ms.s) + P("M-3.6 -17H3.6V-19H-3.6Z", ms.t) + Sk("M-2.6 -10H2.6", ms.d, .7, op(.5))
+    + (dk ? flame(0, -23.4, .5, v) : P("M-3.6 -24.6Q0 -26.6 3.6 -24.6Z", "#5A3A1E")) + P("M-5.4 -24.6H5.4C5 -21 2.8 -19 0 -19C-2.8 -19 -5 -21 -5.4 -24.6Z", mg.f) + P("M-5.4 -24.6H-1.4C-2 -21.6 -1.6 -20 -.8 -19C-3.2 -19.2 -5 -21.4 -5.4 -24.6Z", mg.l) + P("M-5.9 -25.4H5.9V-24H-5.9Z", mg.t);
+  sym("lm0", lampArt(0)); sym("lm1", lampArt(1)); sym("lm2", lampArt(2));
+  // lamps stand at X, D on ground y; their glows go on later, over the buildings beside them
+  let lampN = 0; const lamp = (X, y, D, s = 1) => { const q = p(X, y, D), k = V.s(D) * s; LT.lamps.push([q[0], q[1], k]); return use(id + "lm" + (lampN++ % 3), q[0], q[1], k); };
+  // a big fire bowl on a stepped stone foot: burning by day and by night
+  const brazier = (x, y, s, v) => (LT.fires.push([x, y, s]), "") + P(`M${n1(x + 10 * s)} ${n1(y)}l${n1(26 * s)} ${n1(-4 * s)}l${n1(-4 * s)} ${n1(-3 * s)}h${n1(-20 * s)}Z`, c.shade, op(c.sh)) + G(P("M-12 0V-4H12V0Z", ms.s) + P("M-12 -4H12V-5H-12Z", ms.t) + P("M-8.6 -5V-10H8.6V-5Z", ms.f) + P("M-8.6 -5V-10H-3V-5Z", ms.l) + P("M4 -5V-10H8.6V-5Z", ms.s) + flame(0, -21, 1, v) + P("M-13 -22H13C12.4 -14 7 -10 0 -10C-7 -10 -12.4 -14 -13 -22Z", mg.f) + P("M-13 -22H-5C-6 -15 -5 -12 -2.4 -10C-8 -10.6 -12.6 -14.6 -13 -22Z", mg.l) + P("M7 -22H13C12.4 -14.6 8 -10.8 3 -10.2C6 -13 7 -17 7 -22Z", mg.s)
+    + P("M-14 -23.6H14V-21.4H-14Z", mg.t) + Sk("M-10.6 -17.6Q0 -13 10.6 -17.6", mg.d, .9, op(.6)) + P(circ(0, -15.6, 1.7), c.jade), `translate(${n1(x)} ${n1(y)}) scale(${+s.toFixed(2)})`);
+  // the light a fire throws: a halo in the air and a pool on the ground
+  const halo = (x, y, r, a = 1) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${U("lamp")}" ${op(a)}/>`, pool = (x, y, rx, ry, a = 1) => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${U("pool")}" ${op(a)}/>`;
+
+  // ---------- plants ----------
+  const treeArt = (sd, m) => { const r = rng(sd); return P(leafy(0, 0, 22, 17, 13, r, .25), m.s) + P(leafy(-3, -3, 17, 12, 11, r, .1), m.f) + P(leafy(-7, -7, 10, 6.6, 8, r) + leafy(7, -5, 7, 4.4, 7, r), m.l) + P(leafy(-9, -9.4, 5, 2.8, 6, r), m.h); };
+  [21, 34, 55].forEach((sd, i) => { sym("tr" + i, treeArt(sd, c.leaf)); sym("tf" + i, treeArt(sd + 3, far(c.leaf, 900))); });
+  const tree = (x, y, s, i = 0, fr = false) => use(id + (fr ? "tf" : "tr") + i % 3, x, y, s);
+  // a low bush, with or without flowers
+  sym("bu", P(leafy(0, -4, 11, 6.4, 9, rng(8), .4), c.leaf.s) + P(leafy(-2, -5.4, 8, 4.2, 8, rng(9), .2), c.leaf.f) + P(leafy(-4, -7, 4.4, 2.2, 6, rng(10)), c.leaf.l));
+  sym("bf", P(leafy(0, -4, 11, 6.4, 9, rng(18), .4), c.leaf.s) + P(leafy(-2, -5.4, 8, 4.2, 8, rng(19), .2), c.leaf.f) + P([[-7, -6], [-3, -9], [2, -7], [6, -4.6], [-1, -4], [-5, -2.6], [4, -9]].map(([x, y], i) => circ(x, y, i % 2 ? 1.5 : 1.9)).join(""), dk ? "#C0527A" : "#F0638A") + P(circ(-3.4, -9.4, .7) + circ(1.6, -7.4, .7), "#FFD0DC", op(dk ? .4 : .9)));
+  // a tuft: long blades from one root
+  const blades = (x, y, n, h, w, r, lean = 0) => { let d = ""; for (let i = 0; i < n; i++) { const a = (i - (n - 1) / 2) / n * 2.2 + r(-.15, .15) + lean, L = h * r(.75, 1.05), tx = x + Math.sin(a) * L, ty = y - Math.cos(a) * L * .92, qx = x + Math.sin(a * .4) * L * .6, qy = y - L * .72; d += `M${PT(x - w, y)}Q${PT(qx - w * .7, qy)} ${PT(tx, ty)}Q${PT(qx + w * .9, qy + w)} ${PT(x + w, y)}Z`; } return d; };
+  // a trailing vine: four thin stems with small paired leaves
+  { let v = "", l = "", d = ""; [[-5.4, 15], [-1.8, 24], [2, 12], [5.6, 19]].forEach(([x, L], u) => { v += `M${x} -1q${u % 2 ? 1.4 : -1.4} ${n1(L / 2)} 0 ${L}`; for (let w = 1, z = u; w < L + 1; w += 3, z++) { const g = z % 2 ? 1 : -1, y = n1(w), t = `M${n1(x)} ${y}q${n1(g * 1.2)} -2 ${n1(g * 4)} -.6q${n1(g * -1)} 3 ${n1(g * -4)} .6Z`; if (z % 3) l += t; else d += t; } }); sym("vn", Sk(v, c.leaf.s, 1) + P(d, c.leaf.f) + P(l, c.leaf.l)); }
+  sym("tu", P(blades(0, 0, 7, 13, .9, rng(4)), c.leaf.s) + P(blades(-1, 0, 5, 11, .8, rng(6)), c.leaf.l));
+  // a palm: a ringed trunk that curves up to its crown, and feathery fronds, the back ones darker
+  const palmArt = (h, lean, sd) => { const r = rng(sd), tx = lean, ty = -h, cx = lean * .2, cy = -h * .6, at = t => { const u = 1 - t; return [2 * u * t * cx + t * t * tx, 2 * u * t * cy + t * t * ty]; }, tw = t => 3.4 - 1.5 * t, Lp = [], Rp = [], Mp = []; let rings = "";
+    for (let i = 0; i <= 8; i++) { const t = i / 8, [x, y] = at(t); Lp.push([x - tw(t), y]); Rp.push([x + tw(t), y]); Mp.push([x - tw(t) * .2, y]); } for (let t = .08; t < .95; t += .1) { const [x, y] = at(t); rings += `M${PT(x - tw(t), y)}q${n1(tw(t))} 1.6 ${n1(tw(t) * 2)} 0`; }
+    const frond = (a, L) => { const ex = tx + Math.cos(a) * L, ey = ty + Math.sin(a) * L * .5 + L * .42, qx = (tx + ex) / 2, qy = (ty + ey) / 2 - L * .34, pt = t => { const u = 1 - t; return [u * u * tx + 2 * u * t * qx + t * t * ex, u * u * ty + 2 * u * t * qy + t * t * ey]; }, A = [], B = [], N = 11;
+      for (let i = 1; i < N; i++) { const t = i / N, [x, y] = pt(t), [x1, y1] = pt(t - .02), dx = x - x1, dy = y - y1, l = Math.hypot(dx, dy) || 1; let nx = -dy / l, ny = dx / l; if (ny > 0) { nx = -nx; ny = -ny; } const w = L * .21 * Math.pow(Math.sin(Math.PI * t), .8), up = L * .05 * Math.sin(Math.PI * t), f = i % 2 ? 1 : .3; A.push([x + nx * up, y + ny * up]); B.push([x - nx * w * f, y - ny * w * f + w * .3 * f]); }
+      return {d: poly([[tx, ty], ...A, [ex, ey], ...B.reverse()]), hi: pl([[tx, ty], ...A, [ex, ey]])}; };
+    const back = [-2.85, -2.3, -1.8, -1.3, -.8, -.25].map(a => frond(a + r(-.08, .08), h * r(.46, .54))), front = [-2.65, -2.02, -1.5, -.98, -.45].map(a => frond(a + r(-.08, .08), h * r(.54, .62)));
+    return P(poly(Lp.concat(Rp.slice().reverse())), dk ? "#3A2E44" : "#A2713C") + P(poly(Lp.concat(Mp.slice().reverse())), dk ? "#5E4C5C" : "#CB9A5A") + Sk(rings, dk ? "#241C30" : "#7E5226", .8, op(.6))
+      + AN("s-swayb", P(back.map(f => f.d).join(""), c.leaf.s) + P(circ(tx - 3, ty + 4, 3.2) + circ(tx + 3, ty + 5, 3) + circ(tx, ty + 7.4, 2.8), dk ? "#3E2C2C" : "#8C5A26") + P(front.map(f => f.d).join(""), c.leaf.f) + Sk(front.map(f => f.hi).join(""), c.leaf.h, 1.3, op(.85)), `--a:2.4deg;animation-duration:${n1(r(4.6, 6.4))}s;transform-origin:50% 40%`); };
+  sym("pa0", palmArt(80, 9, 12)); sym("pa1", palmArt(72, -11, 47)); sym("pa2", palmArt(92, 4, 83));
+  const palm = (X, y, D, i = 0, s = 1) => { const q = p(X, y, D), k = V.s(D) * s; return P(ell(q[0] + 6 * k, q[1], 12 * k, 2.6 * k), c.shade, op(c.sh)) + use(id + "pa" + i, q[0], q[1], k); };
+  const plant = (nm, X, y, D, s = 1) => { const q = p(X, y, D); return use(id + nm, q[0], q[1], V.s(D) * s); };
+  // a ceiba, the sacred tree: a tall pale trunk with buttress roots and a wide flat crown in tiers
+  sym("ce", P("M-15 0C-8 -4 -5.4 -12 -4.6 -26L-3.6 -78H3.4L4.6 -26C5.4 -12 8 -4 16 0L8 1L3 -5L-1 1.4L-5 -5Z", dk ? "#6A6A8E" : "#D8C49C") + P("M1 -78H3.4L4.6 -26C5.4 -12 8 -4 16 0L8 1C3 -8 1.4 -20 1 -78Z", dk ? "#42436A" : "#A98F64") + Sk("M0 -66L-22 -84M0 -72L20 -90M-2 -76L-8 -96", dk ? "#54557C" : "#C2AB80", 3)
+    + P(leafy(2, -92, 46, 15, 19, rng(71), .3), c.leaf.s) + P(leafy(-24, -86, 24, 9, 12, rng(72), .3) + leafy(27, -94, 22, 9, 12, rng(73), .3), c.leaf.f) + P(leafy(-4, -102, 28, 10, 13, rng(74), .2), c.leaf.f) + P(leafy(-29, -90, 14, 4.4, 9, rng(75)) + leafy(-12, -106, 15, 5, 9, rng(76)) + leafy(23, -98, 11, 4, 8, rng(77)), c.leaf.l) + P(leafy(-16, -108.6, 8, 2.4, 7, rng(78)), c.leaf.h));
+
+  // ---------- the city's buildings ----------
+  // drawn on the building's front, in its own units: x from its middle, y up from its foot (negative)
+  const onF = (X, y, D, inner) => G(inner, Tf(X, y, D));
+  // a doorway: leaning jambs (or the T shape of Palenque), a gold lintel, the far jamb in the light; dark by day, lamplit by night
+  const door = (x, w, h, g, T = 0) => { const a = w / 2, b = a * .8, f = T ? `M${PT(x - a * .62, 0)}V${n1(-h * .55)}H${n1(x - a)}V${n1(-h)}H${n1(x + a)}V${n1(-h * .55)}H${n1(x + a * .62)}V0Z` : `M${PT(x - a, 0)}L${PT(x - b, -h)}H${n1(x + b)}L${PT(x + a, 0)}Z`, e = Math.max(1, w * .1);
+    const fr = T ? "" : P(`M${PT(x - a - e * 1.5, 0)}L${PT(x - b - e * 1.5, -h - e * 1.6)}H${n1(x + b + e * 1.5)}L${PT(x + a + e * 1.5, 0)}Z`, g.f) + P(`M${PT(x - b - e * 2.4, -h)}h${n1(2 * b + e * 4.8)}v${n1(-e * 1.8)}h${n1(-2 * b - e * 4.8)}Z`, g.l);
+    return fr + P(f, dk ? c.door : c.door) + (dk ? P(`M${PT(x - a * .5, 0)}L${PT(x - b * .5, -h * .7)}Q${PT(x, -h * .95)} ${PT(x + b * .5, -h * .7)}L${PT(x + a * .5, 0)}Z`, "#FFE9A6", op(.8)) : T ? "" : P(`M${PT(x + a, 0)}L${PT(x + b, -h)}h${n1(-e)}L${PT(x + a - e * 1.2, 0)}Z`, g.l, op(.55))); };
+  const lit = (X, y, D, w, h) => { const q = p(X, y, D), k = V.s(D); LT.doors.push([q[0], q[1], w * k, h * k]); };
+  // a carved band: a strip of darker ground with its pattern standing out of it, lit above and shaded below
+  const band = (x0, x1, y, h, kind, m, g = c.gold, bg = null) => P(rect(x0, y, x1 - x0, h), bg || m.s, op(bg ? 1 : .75)) + relief(MOTIF[kind](x0 + 1.4, x1 - 1.4, y + h * .16, h * .68), n1(h * .15), g.d, .55, g.l, .5, .7);
+  // a roof comb: a tall pierced crest along the roof, stepped at both ends, gold along its edges
+  const comb = (w, h, g, m, n = 5) => { const a = w / 2, st = 3, k = h / st, dx = w * .07; let L = `M${-a} 0`, R2 = ""; for (let i = 0; i < st; i++) { L += `V${n1(-k * (i + 1))}h${n1(dx)}`; } L += `H${n1(a - dx * st)}`; for (let i = st - 1; i >= 0; i--) { R2 += `h${n1(dx)}V${n1(-k * i)}`; } let ho = ""; const iw = (w - dx * st * 2) / n; for (let r = 0; r < 2; r++) for (let i = 0; i < n; i++) ho += rect(-a + dx * st + i * iw + iw * .24, -h * .84 + r * h * .4, iw * .52, h * .26);
+    return P(L + R2 + "Z", g.f) + P(`M${-a} 0V${n1(-k)}h${n1(dx)}V${n1(-2 * k)}h${n1(dx)}V${n1(-h)}h${n1(dx)}V0Z`, g.l, op(.7)) + P(ho, dk ? mix(c.gold.d, "#FFB84A", .25) : g.d, op(.8)) + P(`M${n1(-a + dx * 2)} ${n1(-h)}H${n1(a - dx * 2)}V${n1(-h + 2)}H${n1(-a + dx * 2)}Z`, g.t) + P(ho.replace(/v[\d.]+h/g, "v1h"), g.d, op(.5)); };
+  const wash = (x0, x1, h) => dk ? `<rect x="${n1(x0)}" y="${n1(-h)}" width="${n1(x1 - x0)}" height="${n1(h)}" fill="${U("warm")}"/>` : "";
+  const courses = (x0, x1, h, st, m, r) => { let d = ""; for (let y = st, i = 0; y < h - 1; y += st, i++) for (let x = x0 + (i % 2 ? 6 : 12); x < x1 - 3; x += r(12, 26)) if (r(0, 1) < .5) d += `M${PT(x, -y)}h${n1(r(3, 8))}`; return Sk(d, m.s, .8, op(.8)); };
+
+  // a palace: long, flat-roofed, on its own platform with a short stair; doorways, a carved band all along the top, a roof comb
+  const palace = (X, y, D, w, h, q = {}) => { const m = far(c.stone, D), g = far(c.gold, D), a = w / 2, ph = q.ph || 9, dp = q.dp || 60, r = rng(X + D + 900), nd = q.doors || 3, fh = h * .34, out = [];
+    out.push(cast(X - a - 8, X + a + 8, y, D - 8, D + dp, h + ph), blk(X - a - 8, X + a + 8, y, y + ph, D - 9, D + dp + 5, m, 1.5), onF(X, y, D - 9, Sk(`M${-a - 6} -3.4H${a + 6}`, m.s, .9)));
+    out.push(flight(X + (q.sx || 0), y, y + ph, D - 22, w * .24, 4, m, 3.2, 3));
+    out.push(blk(X - a, X + a, y + ph, y + ph + h, D, D + dp, m, 1));
+    let f = courses(-a + 2, a - 2, h - fh - 3, 6, m, r) + P(rect(-a, -3, w, 3), m.t, op(.7)); const gap = w / nd; for (let i = 0; i < nd; i++) { const dx = -a + gap * (i + .5), dw = q.dw || 11; f += door(dx, dw, h - fh - 6, g, q.T && i % 2); if (i === (nd >> 1)) lit(X + dx, y + ph, D, dw, h * .6); }
+    f += P(rect(-a - 1.5, -h + fh, w + 3, 2.4), m.t) + P(rect(-a, -h + fh + 2.4, w, 1.8), m.s, op(.7)) + band(-a + .6, a - .6, -h + 2.4, fh - 4, q.band || "fret", m, g, q.bg ? hz(q.bg, D) : null) + wash(-a, a, h * .8);
+    out.push(onF(X, y + ph, D, f), blk(X - a - 3, X + a + 3, y + ph + h, y + ph + h + 4, D - 3, D + dp + 3, g));
+    if (q.comb) { const cw = w * q.comb; out.push(blk(X - cw / 2, X - cw / 2 + 1, y + ph + h + 4, y + ph + h + 6, D + dp * .5, D + dp * .6, g), onF(X, y + ph + h + 4, D + dp * .45, comb(cw, q.ch || h * .62, g, m, q.cn || 6))); }
+    if (q.garden) for (let i = 0; i < 4; i++) out.push(plant(i % 2 ? "bf" : "bu", X - a * .75 + i * a * .5, y + ph + h + 4, D + 14, .8));
+    return out.join(""); };
+  // a small stepped temple: tiers with leaning walls, a stair up the front, a shrine and its gold comb
+  const temple = (X, y, D, w, tiers, th, q = {}) => { const m = far(c.stone, D), g = far(c.gold, D), out = [cast(X - w / 2, X + w / 2, y, D, D + w * .8, tiers * th * 1.2)], sb = q.sb || w * .1, dd = q.dp || w * .75; let y1 = y;
+    for (let i = 0; i < tiers; i++) { const a = w / 2 - i * sb, d0 = D + i * sb, d1 = D + dd - i * sb * .6; out.push(blk(X - a, X + a, y1, y1 + th, d0, d1, m, 2), onF(X, y1, d0, P(rect(-a + 2, -th * .62, 2 * a - 4, th * .3), m.s, op(.5)) + (i % 2 === 0 ? Sk(MOTIF.fret2(-a + 6, a - 6, -th * .6, th * .26), g.l, 1.1) : P([...Array(9)].map((_, k) => circ(-a + 8 + k * (2 * a - 16) / 8, -th * .47, 1.3)).join(""), g.l)) + wash(-a, a, th * .8)), blk(X - a - .6, X + a + .6, y1 + th, y1 + th + 2.4, d0 + 1, d1, i === tiers - 1 ? g : {...m, f: m.l})); y1 += th + 2.4; }
+    const sw = w * .2, ns = tiers * 4; out.push(flight(X, y, y1, D - 10, sw, ns, m, (tiers * sb + 8) / ns, 3.4));
+    const s = w * .5 - tiers * sb * .8, sh = q.sh || th * 1.7, ds = D + tiers * sb + 4; out.push(blk(X - s, X + s, y1, y1 + sh, ds, ds + s * 1.2, m, 1.5)); lit(X, y1, ds, 10, sh);
+    out.push(onF(X, y1, ds, door(0, sw * .72, sh * .62, g, q.T) + band(-s + 1.4, s - 1.4, -sh + 1.4, sh * .22, "step", m, g) + wash(-s, s, sh)), blk(X - s - 3, X + s + 3, y1 + sh, y1 + sh + 3.4, ds - 3, ds + s * 1.2 + 2, g), onF(X, y1 + sh + 3.4, ds + s * .5, comb(s * 1.7, q.ch || sh * 1.05, g, m, 4)));
+    return out.join(""); };
+  // a square tower of stacked storeys, each a little smaller, with openings on every side (as at Palenque)
+  const tower = (X, y, D, w, fl, h) => { const m = far(c.stone, D), g = far(c.gold, D), out = [cast(X - w / 2 - 6, X + w / 2 + 6, y, D - 6, D + w, fl * h * .8), blk(X - w / 2 - 7, X + w / 2 + 7, y, y + 8, D - 7, D + w + 6, m, 1)]; let y1 = y + 8; for (let i = 0; i < fl; i++) { const a = w / 2 - i * 2.2, dd = D + i * 2.2, ow = a * .46; out.push(blk(X - a, X + a, y1, y1 + h, dd, dd + 2 * a, m, .8), onF(X, y1, dd, (i ? P(rect(-a * .62 - ow / 2, -h * .72, ow, h * .5) + rect(a * .62 - ow / 2, -h * .72, ow, h * .5) + rect(-ow / 2, -h * .72, ow, h * .5), dk ? c.win : m.d, op(dk ? .9 : .85)) + P(rect(-a * .62 - ow / 2, -h * .22, ow, 1) + rect(a * .62 - ow / 2, -h * .22, ow, 1) + rect(-ow / 2, -h * .22, ow, 1), m.t) : door(0, a * .62, h * .7, g)) + P(rect(-a, -h * .92, 2 * a, h * .1), m.s, op(.5)) + wash(-a, a, i ? h * .4 : h)), blk(X - a - 2.4, X + a + 2.4, y1 + h, y1 + h + 2.6, dd - 2.4, dd + 2 * a + 2, i === fl - 1 ? g : {...m, f: m.l})); y1 += h + 2.6; }
+    lit(X, y + 8, D, 8, h); const a = w / 2 - fl * 2.2, dd = D + fl * 2.2; out.push(blk(X - a, X + a, y1, y1 + 9, dd, dd + 2 * a, g, a * .42), blk(X - a * .5, X + a * .5, y1 + 9, y1 + 13, dd + a * .5, dd + a * 1.5, g, 1.4)); return out.join(""); };
+  // the observatory: a round tower with a stepped dome on two square terraces (the Caracol at Chichen Itza)
+  const observatory = (X, y, D, R2) => { const m = far(c.stone, D), g = far(c.gold, D), out = [cast(X - R2 * 1.7, X + R2 * 1.7, y, D, D + R2 * 2.6, 60)]; out.push(blk(X - R2 * 1.75, X + R2 * 1.75, y, y + 11, D, D + R2 * 3.2, m, 1.5), onF(X, y, D, P(rect(-R2 * 1.75, -8, R2 * 3.5, 2.4), m.s, op(.6)) + wash(-R2 * 1.75, R2 * 1.75, 10)), flight(X, y, y + 11, D - 12, R2 * .7, 5, m, 3, 3), blk(X - R2 * 1.3, X + R2 * 1.3, y + 11, y + 20, D + 9, D + R2 * 2.8, m, 1.2));
+    const d0 = D + R2 * 1.5, tb = y + 20, e = q => { const v = p(X, q, d0); return [v[0], v[1], (V.E - q) / V.E * .3 * (V.k / V.z(d0))]; }, ks = V.s(d0);
+    def(lin(id + "cyl" + Math.round(D), [[0, m.l], [.35, m.f], [.72, m.s], [1, mix(m.s, m.d, .35)]], 1, 0) + lin(id + "cyg" + Math.round(D), [[0, g.t], [.3, g.l], [.62, g.f], [1, g.s]], 1, 0));
+    const cy = U("cyl" + Math.round(D)), gy = U("cyg" + Math.round(D)), drum = (y0, y1, r0, r1, fill) => { const a = e(y0), b = e(y1), ra = r0 * ks, rb = r1 * ks, va = Math.max(0, a[2] * r0 * .9), vb = Math.max(0, b[2] * r1 * .9); return (y1 < V.E ? P(ell(b[0], b[1], rb, vb), fill === gy ? g.t : m.t) : "") + P(`M${PT(a[0] - ra, a[1])}L${PT(b[0] - rb, b[1])}A${n1(rb)} ${n1(vb)} 0 0 0 ${PT(b[0] + rb, b[1])}L${PT(a[0] + ra, a[1])}A${n1(ra)} ${n1(va)} 0 0 1 ${PT(a[0] - ra, a[1])}Z`, fill); };
+    const T2 = [[0, 24, R2, R2 * .97, cy], [24, 28, R2 * 1.08, R2 * 1.08, gy], [28, 44, R2 * .88, R2 * .85, cy], [44, 47, R2 * .95, R2 * .95, gy], [47, 53, R2 * .8, R2 * .66, cy], [53, 58, R2 * .6, R2 * .44, cy], [58, 63, R2 * .42, R2 * .16, gy]];
+    T2.forEach(([a, b, r0, r1, f], i) => { out.push(drum(tb + a, tb + b, r0, r1, f)); if (i === 0) { const q = onF(X, tb, d0 - R2 * .9, door(-R2 * .1, 9, 17, g)); out.push(q); lit(X, tb, d0 - R2, 9, 17); } if (i === 2) out.push(onF(X, tb + 30, d0 - R2 * .8, P(rect(-R2 * .62, -11, 4, 8) + rect(-R2 * .16, -11, 5, 8) + rect(R2 * .36, -11, 4, 8), dk ? c.win : m.d))); });
+    return out.join(""); };
+  // a colonnade: a flat roof on a row of round columns, deep shade behind them, stepped battlements of cut stone along the roof
+  const colonnade = (X, y, D, w, h, n) => { const m = far(c.stone, D), g = far(c.gold, D), a = w / 2, out = [cast(X - a - 6, X + a + 6, y, D - 6, D + 50, h), blk(X - a - 6, X + a + 6, y, y + 6, D - 7, D + 56, m, 1), blk(X - a, X + a, y + 6, y + 6 + h, D, D + 50, m)]; const step = w / n, hh = h * .74; let cs = "", cl = "", cd = "";
+    out.push(onF(X, y + 6, D, P(rect(-a, -hh, w, hh), dk ? "#3B2430" : m.d) + (dk ? `<rect x="${-a}" y="${n1(-hh)}" width="${w}" height="${n1(hh)}" fill="#FFB64C" opacity=".62"/>` : P(rect(-a, -hh * .34, w, hh * .34), m.s, op(.5)))));
+    for (let i = 0; i <= n; i++) { const x = -a + i * step, r = 3.2; const cx = Math.max(-a + r, Math.min(a - r, x)); cs += rect(cx - r, -hh, 2 * r, hh); cl += rect(cx - r, -hh, 2.2, hh); cd += rect(cx + 1.2, -hh, 2, hh) + rect(cx - r - .8, -hh, 2 * r + 1.6, 2) + rect(cx - r - .8, -2.4, 2 * r + 1.6, 2.4); }
+    lit(X, y + 6, D, w * .7, hh); out.push(onF(X, y + 6, D, P(cs, m.f) + P(cl, m.l) + P(cd, m.s) + P(rect(-a, -h, w, h - hh), m.f) + band(-a + 1, a - 1, -h + 1, h - hh - 2.4, "disc", m, g) + P(rect(-a, -hh - 1.2, w, 1.2), m.d, op(.4))), blk(X - a - 2.4, X + a + 2.4, y + 6 + h, y + 6 + h + 3.4, D - 2.4, D + 52, g));
+    let mer = ""; for (let i = 0; i < n + 1; i++) { const x = -a + 4 + i * (w - 8) / n; mer += `M${n1(x - 4)} 0V-3.4H${n1(x - 2.4)}V-6.4H${n1(x + 2.4)}V-3.4H${n1(x + 4)}V0Z`; } out.push(onF(X, y + h + 9.4, D, P(mer, m.f) + P(mer.replace(/M([-\d.]+) 0V-3\.4H([-\d.]+)V-6\.4H[-\d.]+V-3\.4H[-\d.]+V0Z/g, (_, u, v) => `M${u} 0V-3.4H${v}V-6.4h1.5V0Z`), m.t))); return out.join(""); };
+  // the people's houses: white plaster walls on a stone footing under a steep palm thatch with a gold ridge
+  const house = (X, y, D, w, h, q = {}) => { const m = far(c.stone, D), g = far(c.gold, D), t = far(c.thatch, D), a = w / 2, dp = q.dp || w * .7, rh = q.rh || h * 1.15, ov = w * .09, r = rng(X * 3 + D + 500), out = [cast(X - a, X + a, y, D, D + dp, h + rh * .6), blk(X - a - 3, X + a + 3, y, y + 4, D - 4, D + dp + 2, m), blk(X - a, X + a, y + 4, y + 4 + h, D, D + dp, {...m, f: mix(m.f, m.t, .5)})];
+    out.push(onF(X, y + 4, D, P(rect(-a, -4, w, 4), m.s, op(.5)) + door(q.dx || 0, w * .2, h * .74, g) + (q.win === 0 ? "" : P(rect(a * .52, -h * .66, w * .1, h * .28) + rect(-a * .52 - w * .1, -h * .66, w * .1, h * .28), dk ? c.win : m.d, op(.85))) + P(rect(-a, -h, w, 2.4), m.s, op(.8)) + wash(-a, a, h))); lit(X + (q.dx || 0), y + 4, D, w * .2, h);
+    // the thatch: front slope and the end slope we can see, combed straw lines, a fringe along the eave
+    const e = y + 3 + h, x0 = X - a - ov, x1 = X + a + ov, d0 = D - ov * 1.4, d1 = D + dp + ov, dm = (d0 + d1) / 2, ri = a * .52, A = p(x0, e, d0), B = p(x1, e, d0), Cc = p(X + ri, e + rh, dm), Dd = p(X - ri, e + rh, dm), Bb = p(x1, e, d1), Ab = p(x0, e, d1);
+    if (Bb[0] > Cc[0] && X < 0) out.push(P(poly([B, Cc, Bb]), t.s)); if (Ab[0] < Dd[0] && X > 0) out.push(P(poly([A, Dd, Ab]), t.l));
+    let st = "", fr = "", fl = pl([A, Dd, Cc, B]); const n = Math.max(5, Math.round(w / 5)); for (let i = 1; i < n; i++) { const u = i / n; st += seg(lerp(Dd[0], Cc[0], u), lerp(Dd[1], Cc[1], u) + 1, lerp(A[0], B[0], u + r(-.02, .02)), lerp(A[1], B[1], u) - r(1, 4) * V.s(D)); } for (let i = 0; i < n; i++) { const u = (i + .5) / n, u1 = (i + 1) / n; fr += `L${PT(lerp(A[0], B[0], 1 - u), A[1] + 2.4 * V.s(D))}L${PT(lerp(A[0], B[0], 1 - u1), A[1])}`; }
+    out.push(P(fl + fr + "Z", t.f), P(poly([A, Dd, [lerp(Dd[0], Cc[0], .22), Dd[1]], [lerp(A[0], B[0], .2), A[1]]]), t.l, op(.8)), Sk(st, t.s, n1(Math.max(.5, .9 * V.s(D))), op(.7)));
+    const k = V.s(dm); out.push(P(`M${PT(Dd[0] - 3 * k, Dd[1] + 1)}L${PT(Dd[0] - 2 * k, Dd[1] - 3.4 * k)}L${PT(Cc[0] + 2 * k, Cc[1] - 3.4 * k)}L${PT(Cc[0] + 3 * k, Cc[1] + 1)}Z`, g.f), P(rect(Dd[0] - 2 * k, Dd[1] - 3.6 * k, Cc[0] - Dd[0] + 4 * k, 1.4 * k), g.t)); return out.join(""); };
+  // market shades: woven cloth stretched on poles, over baskets and jars
+  const market = (X, y, D, list) => { const k = far(c.wood, D); return list.map(([dx, w, h, col, st, v]) => { const x = X + dx, a = w / 2, dp = 34, A = p(x - a, y + h, D), B = p(x + a, y + h, D), E = p(x + a - 2, y + h + 9, D + dp), F = p(x - a + 2, y + h + 9, D + dp), q = hz(col, D); let s = cast(x - a, x + a, y, D, D + dp, 10, .8); s += [[x - a + 2, D + dp - 3], [x + a - 2, D + dp - 3]].map(([u, d]) => Sk(seg(...p(u, y, d), ...p(u, y + h + 7, d)), k.s, n1(2 * V.s(d)))).join("");
+      // what's for sale
+      s += onF(x, y, D + 14, (v === 0 ? P(ell(-a * .5, -4, 6, 4.6) + ell(0, -4, 5, 5) + ell(a * .5, -3.6, 5.6, 4), "#B97F42") + P(ell(-a * .5, -7, 5, 1.8), c.coral) + P(ell(0, -8, 4.2, 1.6), "#F0C04A") + P(ell(a * .5, -6.8, 4.6, 1.6), c.leaf.l) : v === 1 ? P(`M${-a * .5 - 4} 0C${-a * .5 - 8} -5 ${-a * .5 - 5} -9 ${-a * .5 - 2} -11H${-a * .5 + 2}C${-a * .5 + 5} -9 ${-a * .5 + 8} -5 ${-a * .5 + 4} 0Z`, "#C4683C") + P("M-3 0C-7 -4 -5 -8 -2 -9.4H3C6 -8 8 -4 4 0Z", c.teal) + P(`M${a * .5 - 5} 0V-6H${a * .5 + 6}V0Z`, "#A8743C") + P(ell(a * .5, -6.4, 5.4, 2), "#7A4A22") : P(rect(-a * .6, -5, a * 1.2, 5), "#9A6838") + P(rect(-a * .6, -7, a * .4, 2.4), c.coral) + P(rect(-a * .14, -7.6, a * .34, 3), c.cream) + P(rect(a * .24, -7, a * .36, 2.4), c.teal)));
+      s += [[x - a + 1, D + 1], [x + a - 1, D + 1]].map(([u, d]) => Sk(seg(...p(u, y, d), ...p(u, y + h, d)), k.f, n1(2.2 * V.s(d)))).join("");
+      const mid = [(A[0] + B[0]) / 2, A[1] + 3 * V.s(D)]; s += P(`M${PT(...A)}Q${PT(...mid)} ${PT(...B)}L${PT(...E)}L${PT(...F)}Z`, q); let bs = ""; for (let i = 1; i < 6; i += 2) { const u = i / 6, u2 = (i + 1) / 6, dy = u => 3 * V.s(D) * 2 * u * (1 - u); bs += poly([[lerp(A[0], B[0], u), A[1] + dy(u)], [lerp(A[0], B[0], u2), A[1] + dy(u2)], [lerp(F[0], E[0], u2), E[1]], [lerp(F[0], E[0], u), E[1]]]); } s += P(bs, st, op(dk ? .55 : .9));
+      let fr = `M${PT(...A)}Q${PT(...mid)} ${PT(...B)}`; const n = 7, hh = 4.6 * V.s(D); fr += `v${n1(hh * .7)}`; for (let i = 0; i < n; i++) { const u = 1 - (i + 1) / n, dy = 3 * V.s(D) * 2 * u * (1 - u); fr += `Q${PT(lerp(A[0], B[0], u + .5 / n), A[1] + dy + hh * 1.7)} ${PT(lerp(A[0], B[0], u), A[1] + dy + hh * .7)}`; } return s + P(fr + "Z", mix(q, "#000000", .16)); }).join(""); };
+  // ---------- the great pyramid ----------
+  // Seven leaning tiers of gold-faced stone, each with a cornice that throws a shadow, a sunk band of carving of its own, worn corners
+  // and plants in its joints; a broad stair down the front between gold balustrades, jaguar heads at its foot, and the temple of the
+  // sun on top. cx: the middle of its base; ox: how much of its right side we see
+  const pyramid = (cx, q = {}) => { const vs = q.vs || 1, ox = q.ox || 0, k = V.k * (q.k || 1), Fp = 5200, old = cam, r = rng(61), mp = c.pyr, H0 = [47, 45, 43, 41, 39, 37, 35].map(h => h * vs), A0 = 235, SB = 27;
+    cam = {s: D => k / (1 + D / Fp), p: (x, y, D) => { const s = k / (1 + D / Fp); return [cx + x * s + D * ox * k, V.hz + (V.E - y * (q.k || 1)) * V.k / (1 + D / Fp)]; }};
+    let s = "", glow = []; const Hs = H0.reduce((a, b) => a + b, 0), Dt = SB * 7, sw = 43, bw = 12, Db = -64;
+    def(lin(id + "pf", dk ? [[0, mix(mp.f, mp.l, .3)], [.5, mp.f], [1, mix(mp.f, mp.s, .55)]] : [[0, mix(mp.f, mp.l, .45)], [.55, mp.f], [1, mix(mp.f, mp.s, .34)]]) + lin(id + "ps", [[0, mix(mp.s, mp.f, .22)], [1, mix(mp.s, mp.d, .28)]]));
+    // its shadow on the plaza and the ground beside it
+    if (ox) s += P(poly([cam.p(A0, 0, 0), cam.p(A0 + 150, 0, 60), cam.p(A0 + 170, 0, 420), cam.p(A0, 0, 470)]), c.shade, op(c.sh));
+    let y = 0; const lv = []; const kinds = ["fret", "disc", "serpent", "lattice", "fret2", "disc", "step"];
+    H0.forEach((h, i) => { const a = A0 - i * SB, D = i * SB, bk = 470 - i * SB, b = 4; lv.push([y, D, a, h]);
+      // the shaded right side, with the same bands running on round the corner
+      if (ox) { const e = (yy, D1) => cam.p(a - b * yy / h, y + yy, D1); s += P(poly([e(0, D), e(h, D + b), e(h, bk - b), e(0, bk)]), U("ps")) + P(poly([e(h * .3, D + 8), e(h * .72, D + 8), e(h * .72, bk - 14), e(h * .3, bk - 10)]), mp.d, op(.4)); let v = ""; for (let j = 1; j < 9; j++) { const d = lerp(D + 8, bk - 12, j / 9); v += seg(...e(h * .3, d), ...e(h * .72, d)); } s += Sk(v, mp.s, 1.6 * k) + P(poly([e(0, D), e(4, D), e(4, bk), e(0, bk)]), mp.d, op(.35)); }
+      const g0 = -h * .76, gh = h * .44, L0 = -a + 9, L1 = -sw - bw - (i ? 7 : 22), R0 = sw + bw + (i ? 7 : 22) + (ox ? 6 : 0), R1 = a - 9, MO = MOTIF[kinds[i]], md = [[L0, L1], [R0, R1]].filter(z => z[1] - z[0] > 12).map(([x0, x1]) => { // long bands are broken by a plain pier
+          const w = x1 - x0; if (w < 70) return MO(x0 + 3, x1 - 3, g0 + gh * .17, gh * .66); const m2 = (x0 + x1) / 2; return MO(x0 + 3, m2 - 6, g0 + gh * .17, gh * .66) + MO(m2 + 6, x1 - 3, g0 + gh * .17, gh * .66); }).join("");
+      let f = P(`M${-a} 0L${-a + b} ${n1(-h)}H${a - b}L${a} 0Z`, U("pf")), sunk = rect(L0, g0, L1 - L0, gh) + rect(R0, g0, R1 - R0, gh), pier = "", ch = "";
+      [[L0, L1], [R0, R1]].forEach(([x0, x1]) => { if (x1 - x0 >= 70) pier += rect((x0 + x1) / 2 - 4, g0, 8, gh); });
+      f += P(sunk, mp.s, op(dk ? .7 : .62)) + P(rect(L0, g0, L1 - L0, 1.8) + rect(L0, g0, 1.6, gh) + rect(R0, g0, R1 - R0, 1.8) + rect(R0, g0, 1.6, gh), mp.d, op(.55)) + P(rect(L0, g0 + gh - 1.2, L1 - L0, 1.4) + rect(R0, g0 + gh - 1.2, R1 - R0, 1.4), mp.t, op(.8));
+      f += relief(md, 2, mp.d, .6, kinds[i] === "disc" && i === 5 ? (dk ? "#5FC4B0" : "#BFEFD8") : mp.t, .8, 1) + P(pier, U("pf"));
+      // the courses of the plain stone, the foot, the lit left corner
+      for (let x = -a + r(8, 26); x < a - 8; x += r(20, 46)) { if (Math.abs(x) < sw + bw + 10) continue; ch += `M${PT(x, -h * .08 - 1)}V${n1(-h * .26)}`; if (r(0, 1) < .5) ch += `M${PT(x + 9, -h * .76)}V${n1(-h * .85)}`; }
+      f += Sk(ch, mp.s, 1, op(.75)) + P(`M${-a} 0L${n1(-a + b * .1)} -4.4H${n1(a - b * .1)}L${a} 0Z`, mp.s, op(.8)) + P(`M${-a} 0L${-a + b} ${n1(-h)}h3L${-a + 3.4} 0Z`, mp.t, op(dk ? .5 : .7)) + P(`M${a} 0L${a - b} ${n1(-h)}h-7L${a - 9} 0Z`, mp.s, op(.45));
+      // the cornice's shadow
+      f += P(rect(-a + b - .5, -h + 5, 2 * (a - b) + 1, 5.4), mp.d, op(dk ? .5 : .36));
+      if (dk) f += `<rect x="${-a}" y="${n1(-h * .9)}" width="${2 * a}" height="${n1(h * .9)}" fill="${U("warm")}" ${op(i < 2 ? .9 : .5)}/>`;
+      s += onF(0, y, D, f);
+      // the cornice: a gold slab that stands out a little, chipped here and there
+      s += blk(-a - 1, a + 1, y + h - 5.4, y + h, D - 1, bk, {t: mp.t, f: mix(c.gold.l, c.gold.t, .25), s: c.gold.s, l: c.gold.t});
+      let cp = ""; for (let j = 0; j < 3; j++) { const x = (j % 2 ? 1 : -1) * r(sw + 26, a - 6), w = r(4, 11); if (a < 90 && j) continue; cp += `M${PT(x - w / 2, -h - .4)}l${n1(w * .2)} 2.6l${n1(w * .3)} .8l${n1(w * .3)} -1.4l${n1(w * .2)} -2Z`; } s += onF(0, y, D, P(cp, mp.s, op(.9)));
+      y += h; });
+    // its worn corners: a stone or two gone from the left-hand edges
+    [[1, -1], [3, 1], [4, -1]].forEach(([i, sd]) => { const [yy, D, a, h] = lv[i]; s += onF(0, yy, D, P(sd < 0 ? `M${-a - 1} ${n1(-h - .3)}h9l-2 2.6l-3.4 .6l-1 2.4h-2.6Z` : `M${a + 1} ${n1(-h - .3)}h-10l2 2.8l4 .4l1.4 2.4h2.6Z`, mp.s)); });
+    // plants that have taken hold in the joints
+    [[0, -196, 1], [0, 150, 0], [1, -150, 1], [1, 190, 1], [2, 118, 1], [2, -172, 0], [3, -120, 1], [4, 84, 1], [5, -90, 1], [5, 74, 0]].forEach(([i, x, t], j) => { const [yy, D, , h] = lv[i], qv = cam.p(x, yy + h, D), z = cam.s(D) * (.55 + (j % 3) * .14); s += use(id + (t ? "tu" : "bu"), qv[0], qv[1] + .6, z); if (j % 3 === 0) s += use(id + "vn", qv[0], qv[1], cam.s(D)); });
+    // the stair's own flank, and the shadow it throws on each tier
+    const xr = sw + bw, dS = yy => Db + (Dt + 6 - Db) * yy / Hs; { let shd = ""; lv.forEach(([yy, D, a, h]) => { const gap = Math.max(5, (D - dS(yy)) * .5), g2 = Math.max(3, (D - dS(yy + h)) * .5); shd += poly([cam.p(xr, yy, D - 1), cam.p(Math.min(a, xr + gap), yy, D - 1), cam.p(Math.min(a, xr + g2), yy + h, D - 1), cam.p(xr, yy + h, D - 1)]); }); s += P(shd, dk ? "#120A1C" : mp.d, op(dk ? .45 : .42)); }
+    if (ox) { const pr = []; for (let i = 6; i >= 0; i--) pr.push(cam.p(xr, lv[i][0] + lv[i][3], lv[i][1]), cam.p(xr, lv[i][0], lv[i][1])); s += P(poly([cam.p(xr, 0, Db), cam.p(xr, Hs, Dt + 6), ...pr]), mp.d); }
+    // the steps: a lit tread and a shaded riser each, hollowed a little and paler down the middle where they were climbed
+    { const n = 44, a = cam.p(-sw, 0, Db), b = cam.p(sw, 0, Db), e = cam.p(sw, Hs, Dt + 6), f = cam.p(-sw, Hs, Dt + 6); def(lin(id + "st", dk ? [[0, "#8C6034"], [.6, "#94652F"], [1, "#B9803A"]] : [[0, "#E2A63E"], [1, "#D2922F"]])); s += P(poly([a, b, e, f]), U("st")); let tr = "", mid = ""; for (let i = 1; i <= n; i++) { const yy = Hs * i / n, D = dS(yy), u = cam.p(-sw, yy, D), v = cam.p(sw, yy, D), w = Hs / n * k * .5; tr += `M${PT(u[0], u[1])}H${n1(v[0])}v${n1(w)}H${n1(u[0])}Z`; const x0 = lerp(u[0], v[0], .3), x1 = lerp(u[0], v[0], .7); mid += `M${PT(x0, u[1])}H${n1(x1)}l${n1(-3 * k)} ${n1(w)}H${n1(x0 + 3 * k)}Z`; }
+      s += P(tr, dk ? "#D9A455" : "#FFE389") + P(mid, dk ? "#F0C274" : "#FFF3BE", op(.42)) + P(poly([a, [a[0] + 8 * k, a[1]], [f[0] + 6 * k, f[1]], f]), mp.d, op(.32)); }
+    // the balustrades, plated in gold, with a jade stud at each landing
+    [-1, 1].forEach(z => { const x0 = z < 0 ? -sw - bw : sw, x1 = x0 + bw, u = 7, A = cam.p(x0, u, Db - 3), B = cam.p(x1, u, Db - 3), Cc = cam.p(x1, Hs + u, Dt + 2), Dd = cam.p(x0, Hs + u, Dt + 2), a = cam.p(x0, 0, Db - 3), b = cam.p(x1, 0, Db - 3), rs = ox > 0 || z < 0; s += rs ? P(poly([B, Cc, cam.p(x1, Hs, Dt + 8), cam.p(x1, 0, Db + 5), b]), mp.d, op(.85)) : P(poly([A, Dd, cam.p(x0, Hs, Dt + 8), cam.p(x0, 0, Db + 5), a]), mp.d, op(.6));
+      s += P(poly([A, B, Cc, Dd]), z < 0 ? c.gold.l : mix(c.gold.f, c.gold.l, .35)) + P(poly([a, b, B, A]), c.gold.s) + P(poly([A, [A[0] + 2.4 * k, A[1]], [Dd[0] + 2 * k, Dd[1]], Dd]), c.gold.t); let l = "", je = ""; for (let i = 1; i < 14; i++) { const t = i / 14; l += seg(lerp(A[0], Dd[0], t), lerp(A[1], Dd[1], t), lerp(B[0], Cc[0], t), lerp(B[1], Cc[1], t)); } lv.forEach(([yy, , , h]) => { const t = (yy + h) / Hs; if (t < .99) je += circ(lerp((A[0] + B[0]) / 2, (Cc[0] + Dd[0]) / 2, t), lerp(A[1], Dd[1], t), 2.4 * k); }); s += Sk(l, c.gold.s, 1 * k, op(.75)) + P(je.replace(/a[\d.]+ [\d.]+/g, m => m), c.jade); });
+    // the temple of the sun
+    const tH = 60 * vs, tw = 62, td = Dt + 14; { const y0 = Hs; s += blk(-tw - 7, tw + 7, y0, y0 + 4, td - 7, td + 100, {t: mp.t, f: c.gold.l, s: c.gold.s, l: c.gold.t}); const mt = c.stone, y1 = y0 + 4; s += blk(-tw, tw, y1, y1 + tH, td, td + 92, dk ? {...mt, f: "#8C6A56", s: "#4A3A4E"} : mt, 2);
+      let f = courses(-tw + 3, tw - 3, tH * .6, 7, mt, r) + P(rect(-tw, -4, 2 * tw, 4), c.gold.f) + P(rect(-tw, -4, 2 * tw, 1.3), c.gold.t); const dh = tH * .56;
+      f += door(-39, 15, dh * .84, c.gold) + door(39, 15, dh * .84, c.gold) + door(0, 28, dh, c.gold); [-22, 22].forEach(x => { f += P(rect(x - 3.4, -dh - 1, 6.8, dh + 1), c.gold.f) + P(rect(x - 3.4, -dh - 1, 2.2, dh + 1), c.gold.t) + P(rect(x + 1.6, -dh - 1, 1.8, dh + 1), c.gold.s) + P(rect(x - 5, -dh - 3.4, 10, 3), c.gold.l) + P(rect(x - 5, -4, 10, 3), c.gold.l); });
+      f += P(rect(-tw - 1.4, -tH * .66, 2 * tw + 2.8, 3), c.gold.l) + P(rect(-tw, -tH * .66 + 3, 2 * tw, 2), mt.d, op(.4)) + band(-tw + 1.4, tw - 1.4, -tH * .955, tH * .27, "fret", mt, c.gold, c.teal) + wash(-tw, tw, tH); s += onF(0, y1, td, f);
+      const y2 = y1 + tH; s += blk(-tw - 5, tw + 5, y2, y2 + 6, td - 5, td + 96, {t: c.gold.t, f: c.gold.l, s: c.gold.s, l: c.gold.t}); s += onF(0, y2, td - 5, P(rect(-tw - 5, 0, 2 * tw + 10, 2.4), c.gold.d, op(.4)) + P([-50, -30, -10, 10, 30, 50].map(x => circ(x, -3, 1.5)).join(""), c.gold.d, op(.6)));
+      // the roof comb, pierced so the sky shows, and the sun disc before it
+      const ch = 46 * vs, y3 = y2 + 6, cd = td + 30; s += onF(0, y3, cd, G(comb(104, ch, dk ? {...c.gold, f: "#B07C34"} : c.gold, mt, 7)));
+      const dc = cam.p(0, y3 + ch * .86, cd - 6), ds = cam.s(cd) * (q.disc || 1); s += G(sunDisc(27), `translate(${n1(dc[0])} ${n1(dc[1])}) scale(${n1(ds * 100) / 100})`); lv.disc = dc; lv.dr = 27 * ds;
+      // woven banners either side of the doors
+      [[-52, c.coral, 0], [52, c.teal, 1]].forEach(([x, col, j]) => { const v = cam.p(x, y1 + tH * .64, td - 3), z = cam.s(td); s += AN("s-sway", P("M-5.4 0H5.4V34L0 39L-5.4 34Z", col) + P("M-5.4 0H-2.4V36.4L-5.4 34Z", "#FFFFFF", op(dk ? .08 : .2)) + P("M-5.4 5H5.4V7H-5.4ZM-5.4 26H5.4V28H-5.4Z", c.gold.l) + Sk("M-3 21L0 12L3 21", c.gold.l, 1.4) + P("M-6.6 -1.6H6.6V.8H-6.6Z", c.gold.f), `--a:2deg;animation-duration:${3.4 + j * .8}s;animation-delay:-${j}s`, `translate(${n1(v[0])} ${n1(v[1])}) scale(${n1(z * 100) / 100})`); });
+      if (dk) glow.push([...cam.p(0, y1 + dh * .5, td), 46 * k, .8]); LT.temple = cam.p(0, y1, td - 6); LT.tdoor = [cam.p(0, y1, td), 28 * k, dh * k]; }
+    // small fire bowls at the landings either side of the stair
+    const bowls = []; lv.forEach(([yy, D, , h], i) => { if (i === 6 || i % 2 === 1 && !dk && false) return; [-1, 1].forEach(z => { const v = cam.p(z * (xr + 13 + (z > 0 && ox ? 4 : 0)), yy + h, D + 4), z2 = cam.s(D) * .62; bowls.push([v[0], v[1], z2]); s += use(id + "lm" + ((i + (z > 0 ? 1 : 0)) % 3), v[0], v[1], z2); }); });
+    LT.bowls = bowls; { const cp = cam; LT.stair = {at: (t, x) => cp.p(x * sw, Hs * t, dS(Hs * t)), lip: lv.map(([yy, D, a, h]) => [cp.p(-a - 1, yy + h, D - 1), cp.p(-xr, yy + h, D - 1), cp.p(xr, yy + h, D - 1), cp.p(a + 1, yy + h, D - 1), 5.4 * k])}; }
+    // the jaguars at its foot
+    [-1, 1].forEach(z => { const v = cam.p(z * (sw + bw / 2), 0, Db - 8), zz = k * 1.08; s += G(jaguar(z), `translate(${n1(v[0])} ${n1(v[1] + 1)}) scale(${n1(zz * 100) / 100})`); });
+    const at = cam.p, foot = {l: cam.p(-A0, 0, 0), r: cam.p(A0, 0, 0), st: cam.p(0, 0, Db)}; cam = old; return {svg: s, glow, disc: lv.disc, dr: lv.dr, at, foot, lv, Hs}; };
+
+  // the gold sun disc on the temple: beaten rings, a star cut into it, a jade boss; long and short rays
+  function sunDisc(R0) { let a1 = "", a2 = "", b1 = ""; const g = c.gold; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 - Math.PI / 2, L = i % 2 ? R0 * 1.3 : R0 * 1.62, w = i % 2 ? .1 : .13, c0 = Math.cos(a), s0 = Math.sin(a), B1 = [Math.cos(a - w) * R0, Math.sin(a - w) * R0], B2 = [Math.cos(a + w) * R0, Math.sin(a + w) * R0], T = [c0 * L, s0 * L], m = [c0 * R0, s0 * R0]; // the half of the ray turned to the light is paler
+      const li = (B1[0] - B2[0]) + (B1[1] - B2[1]) < 0; a1 += poly(li ? [B1, T, m] : [B2, T, m]); a2 += poly(li ? [B2, T, m] : [B1, T, m]); b1 += circ(Math.cos(a) * R0 * .82, Math.sin(a) * R0 * .82, R0 * .045); }
+    let star = ""; for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2 - Math.PI / 2, r = i % 2 ? R0 * .3 : R0 * .56; star += (i ? "L" : "M") + PT(Math.cos(a) * r, Math.sin(a) * r); }
+    return P(a1, g.t) + P(a2, g.s) + P(circ(0, 0, R0), g.d) + P(circ(0, 0, R0 * .95), U("goldg")) + P(b1, g.d, op(.55)) + P(circ(0, 0, R0 * .7), g.s) + P(circ(R0 * .03, R0 * .03, R0 * .66), g.f) + P(star + "Z", g.d, op(.6)) + G(P(star + "Z", g.l), "translate(-.7 -.7)") + P(circ(0, 0, R0 * .26), g.d) + P(circ(0, 0, R0 * .2), c.jade) + P(ell(-R0 * .06, -R0 * .07, R0 * .08, R0 * .05), "#FFFFFF", op(.7)) + Sk(`M${PT(-R0 * .86, -R0 * .2)}A${n1(R0 * .88)} ${n1(R0 * .88)} 0 0 1 ${PT(R0 * .1, -R0 * .87)}`, "#FFFFFF", R0 * .05, op(dk ? .35 : .75)); }
+
+  // a carved jaguar head, facing us: round ears, heavy brow, jade eyes, broad nose, bared teeth, rosettes cut in the gold
+  function jaguar(z) { const g = c.gold; return P("M-17 0V-7H17V0Z", g.s) + P("M-17 -7H17V-9H-17Z", g.t) + P("M10 0V-7H17V0Z", g.d, op(.45)) + P(circ(-11.4, -34, 5.4) + circ(11.4, -34, 5.4), g.f) + P(circ(-11.4, -33.6, 3) + circ(11.4, -33.6, 3), g.d) + P("M-16 -9C-18 -20 -15 -33 -8 -36Q0 -39 8 -36C15 -33 18 -20 16 -9Z", g.f) + P("M-16 -9C-18 -20 -15 -33 -8 -36Q-5 -37.4 -2 -37.8C-9 -32 -11 -20 -10 -9Z", g.l) + P("M8 -36C15 -33 18 -20 16 -9H9C12 -18 12 -30 5 -37Z", g.s)
+      + P("M-13 -27Q-8 -31 -2.4 -26L-2.6 -22.4Q-8 -26 -13.6 -23.4ZM13 -27Q8 -31 2.4 -26L2.6 -22.4Q8 -26 13.6 -23.4Z", g.t) + P("M-12.4 -22.4Q-8 -25 -3.6 -21.4Q-8 -18.8 -12.4 -22.4ZM12.4 -22.4Q8 -25 3.6 -21.4Q8 -18.8 12.4 -22.4Z", g.d) + P(circ(-7.6, -21.9, 1.7) + circ(7.6, -21.9, 1.7), c.jade)
+      + P("M-3 -27L-4.4 -18.4H4.4L3 -27Z", g.l) + P("M-5 -18.6Q0 -20.4 5 -18.6L2.4 -15H-2.4Z", g.d) + P("M0 -15.4C-3 -17 -10 -16.4 -11 -12.6C-11 -10.4 -6 -9.6 0 -11C6 -9.6 11 -10.4 11 -12.6C10 -16.4 3 -17 0 -15.4Z", g.t) + P("M0 -15.4C3 -17 10 -16.4 11 -12.6C11 -10.4 6 -9.6 0 -11Z", g.f) + P("M-10 -11Q0 -8.6 10 -11L9 -5.4Q0 -3.4 -9 -5.4Z", "#4A2210") + P("M-8.6 -10.8L-6.4 -10.4L-7.6 -6.2ZM8.6 -10.8L6.4 -10.4L7.6 -6.2ZM-4.6 -10.1H-2L-3.3 -8.2ZM4.6 -10.1H2L3.3 -8.2ZM-1.2 -10H1.2L0 -8.4Z", "#FFF9E4")
+      + P(circ(-6.6, -13.2, .6) + circ(-8.6, -12.4, .6) + circ(6.6, -13.2, .6) + circ(8.6, -12.4, .6), g.d) + Sk("M-1.6 -34.6A2.2 2.2 0 1 1 1.4 -34M-13.6 -17.8A1.8 1.8 0 1 1 -12 -15.6M13.6 -17.8A1.8 1.8 0 1 0 12 -15.6M-7.4 -33.4A1.6 1.6 0 1 1 -5.6 -31.8M7.4 -33.4A1.6 1.6 0 1 0 5.6 -31.8", g.d, 1, op(.75)) + (z ? "" : ""); }
+
+  // ---------- the sun mask in the cliff, and the golden falls ----------
+  // beaten goldwork: a ring of straight and serpent rays, a beaded rim, and a stern face in relief with jade eyes, ear spools, a
+  // crescent nose ornament and a crown (R = 100 to the rim)
+  function sunMask() { const g = c.gold; let A = "", B = "", Wv = "", Ws = "", bd = ""; for (let i = 0; i < 32; i++) { const a = i / 32 * Math.PI * 2 - Math.PI / 2, ca = Math.cos(a), sa = Math.sin(a), rot = (u, v) => [ca * u - sa * v, sa * u + ca * v]; if (i % 2) { // a serpent ray, waving out from the rim
+          const q = (u, v) => PT(...rot(u, v)); Wv += `M${q(90, -4)}Q${q(100, -7)} ${q(110, -2)}T${q(136, -.4)}L${q(136, 1)}Q${q(124, 10)} ${q(111, 4)}T${q(90, 4)}Z`; Ws += circ(...rot(139, .4), 3.6); }
+        else { const T = rot(i % 4 ? 142 : 154, 0), b1 = rot(90, -8.4), b2 = rot(90, 8.4), m = rot(90, 0), li = (b1[0] - b2[0]) + (b1[1] - b2[1]) < 0; A += poly(li ? [b1, T, m] : [b2, T, m]); B += poly(li ? [b2, T, m] : [b1, T, m]); } bd += circ(ca * 87, sa * 87, 3); }
+    const face = "M-60 -34C-63 6 -52 44 -26 63Q0 78 26 63C52 44 63 6 60 -34Q58 -48 50 -52Q0 -64 -50 -52Q-58 -48 -60 -34Z";
+    def(lin(id + "mf", [[0, g.t], [.3, g.l], [.62, g.f], [1, g.s]], 1, .7) + rad(id + "mr", [[0, g.s], [.8, mix(g.s, g.d, .4)], [1, g.d]]));
+    return P(A, g.t) + P(B, g.s) + P(Wv, g.f) + P(Ws, g.l) + P(circ(0, 0, 97), g.d) + P(circ(-1, -1, 94), U("goldg")) + P(bd, g.t) + Sk(bd, g.d, .9, op(.5)) + P(circ(0, 0, 79), g.d) + P(circ(1.4, 1.4, 77), U("mr")) + Sk("M30 71A77 77 0 0 0 72 27", g.l, 2.4, op(.7))
+      + G(P(face, g.d, op(.55)), "translate(6 7)")
+      // the ear spools
+      + [-1, 1].map(z => P(circ(z * 63, 8, 15), g.d) + P(circ(z * 63 - .8, 7, 13.6), z < 0 ? g.l : g.f) + P(circ(z * 63, 8, 9), g.d) + P(circ(z * 63, 8, 7.4), c.jade) + P(ell(z * 63 - 2.4, 5, 2.6, 1.7), "#FFFFFF", op(.6)) + P(`M${z * 63 - 5} 24h10l-2.4 15h-5.2Z`, z < 0 ? g.l : g.s)).join("")
+      + P(face, U("mf")) + P("M38 -53Q58 -48 60 -34C63 6 52 44 26 63Q14 69 4 70C30 58 46 34 47 0Q48 -30 38 -53Z", g.s, op(.62)) + P("M-52 -50Q-58 -46 -58.6 -34C-61 4 -51 41 -28 59C-46 36 -54 6 -50 -30Z", g.t, op(.8))
+      // cheeks and brow, lifted out of the plate
+      + P("M-46 8C-44 26 -36 38 -26 42C-30 32 -30 20 -24 12Q-34 14 -46 8Z", g.t, op(.55)) + P("M46 8C44 26 36 38 26 42C30 32 30 20 24 12Q34 14 46 8Z", g.t, op(.22))
+      // the sockets, the inlaid eyes under heavy lids
+      + P("M-49 -11Q-31 -25 -11 -9Q-29 8 -49 -11ZM49 -11Q31 -25 11 -9Q29 8 49 -11Z", g.d) + P("M-44 -10.6Q-30 -18 -15 -8.6Q-29 3 -44 -10.6ZM44 -10.6Q30 -18 15 -8.6Q29 3 44 -10.6Z", dk ? "#E9DFC4" : "#FFF7E2") + AN("s-glow", P(circ(-28.6, -8.6, 6) + circ(28.6, -8.6, 6), c.jade), "--lo:.72;animation-duration:4.4s") + P(circ(-28.6, -8.6, 2.5) + circ(28.6, -8.6, 2.5), "#123A2C") + P("M-50 -13Q-31 -29 -10 -11Q-29 -19 -50 -13ZM50 -13Q31 -29 10 -11Q29 -19 50 -13Z", g.f) + Sk("M-49 -11.6Q-30 -20 -11 -9.6M49 -11.6Q30 -20 11 -9.6", g.d, 1.8)
+      // brows that run down into the nose, broad at the nostrils
+      + P("M10 -16L18 27Q14 34 2 34V-20Z", g.d, op(.45)) + P("M-54 -25Q-34 -41 -11 -28L-7 -24L-13 22Q-19 30 -10 33Q0 37 10 33Q19 30 13 22L7 -24L11 -28Q34 -41 54 -25Q34 -30 12 -18L9 -16H-9L-12 -18Q-34 -30 -54 -25Z", g.l) + P("M0 -26H7L13 22Q19 30 10 33Q5 35 0 35.4Z", g.f) + P("M7 -24L11 -28Q34 -41 54 -25Q34 -30 12 -18L9 -16Z", g.f) + Sk("M-54 -25Q-34 -30 -12 -18L-9 -16M54 -25Q34 -30 12 -18L9 -16", g.d, 1.6, op(.7)) + P("M-9.6 30Q-5.6 27 -2.4 30.6Q-6 32.6 -9.6 30ZM9.6 30Q5.6 27 2.4 30.6Q6 32.6 9.6 30Z", g.d) + Sk("M-4.4 -18L-8 16", "#FFFFFF", 1.6, op(dk ? .3 : .7))
+      // the crescent hung from the nose, and the mouth, shut and stern
+      + P("M-20 36Q0 30 20 36Q19 48 0 49Q-19 48 -20 36Z", g.d, op(.6)) + P("M-21 34.4Q0 28.4 21 34.4Q19 46 0 47Q-19 46 -21 34.4Z", g.t) + P("M4 31.6Q14 32 21 34.4Q19 44 6 46.6Q14 40 4 31.6Z", g.f) + P(circ(0, 39.4, 2.6), c.coral) + P("M-19 55Q0 49.6 19 55Q0 62 -19 55Z", g.f) + Sk("M-20 56.6Q-9 54.4 0 55.2Q9 54.4 20 56.6", g.d, 2.2) + Sk("M-9 61.6Q0 63.6 9 61.6", g.s, 1.8)
+      // the tear lines under the eyes that Andean and Colombian sun faces have
+      + Sk("M-37 4V18M-31 5.4V20M37 4V18M31 5.4V20", g.d, 1.5, op(.5))
+      // the crown: a banded plate with jade, three stepped crests over it
+      + P("M-54 -45Q0 -58 54 -45L58 -61Q0 -76 -58 -61Z", g.d) + P("M-54 -47Q0 -60 54 -47L57 -61.6Q0 -76.6 -57 -61.6Z", g.f) + P("M-57 -61.6Q0 -76.6 57 -61.6L56.6 -59Q0 -73.6 -56.6 -59Z", g.t) + P([-42, -21, 0, 21, 42].map((x, i) => { const y = -56.4 - 6.6 * (1 - (x / 54) ** 2); return i % 2 ? `M${x - 4.6} ${n1(y)}L${x} ${n1(y - 4.6)}L${x + 4.6} ${n1(y)}L${x} ${n1(y + 4.6)}Z` : rect(x - 4.4, y - 3.6, 8.8, 7.2); }).join(""), c.jade) + P([[-30, 1], [0, 1.4], [30, 1]].map(([x, u]) => { const y = -67 - 3 * (1 - (x / 54) ** 2); return `M${n1(x - 13 * u)} ${n1(y + 2)}v${-6 * u}h${n1(4.4 * u)}v${-6 * u}h${n1(4.4 * u)}v${-6 * u}h${n1(8.4 * u)}v${6 * u}h${n1(4.4 * u)}v${6 * u}h${n1(4.4 * u)}v${6 * u}Z`; }).join(""), g.l) + P([[-30, 1], [0, 1.4], [30, 1]].map(([x, u]) => { const y = -67 - 3 * (1 - (x / 54) ** 2); return rect(x + 1, y - 16 * u + 2, 3.2 * u, 16 * u); }).join(""), g.s, op(.7)) + P(circ(0, -80, 3.6), c.coral); }
+
+  // one falling strand: wavy sides, brighter toward the bottom where it breaks up, darker threads in it, streaks that run
+  let fallN = 0; const strand = (x, w0, w1, top, bot, sd) => { const r = rng(sd), L = [], Rr = [], n = 7; for (let i = 0; i <= n; i++) { const t = i / n, w = lerp(w0, w1, Math.pow(t, 1.4)) / 2, y = lerp(top, bot, t); L.push([x - w + (i ? r(-1.4, 1.4) : 0), y]); Rr.push([x + w + (i ? r(-1.4, 1.4) : 0), y]); } const d = smooth(L, false) + "L" + smooth(Rr.slice().reverse(), false).slice(1) + "Z"; let th = "", hi = "", da = "";
+    const k = Math.max(2, Math.round(w0 / 9)); for (let i = 0; i < k; i++) { const u = (i + .5) / k * 2 - 1 + r(-.12, .12), xa = x + u * w0 * .42, xb = x + u * w1 * .42, ww = r(1.4, 3.4), y0 = lerp(top, bot, r(0, .3)), y1 = lerp(top, bot, r(.72, 1)); (i % 2 ? (th += `M${PT(xa - ww * .4, y0)}Q${PT(lerp(xa, xb, .5) - ww, (y0 + y1) / 2)} ${PT(xb, y1)}Q${PT(lerp(xa, xb, .5) + ww, (y0 + y1) / 2)} ${PT(xa + ww * .4, y0)}Z`) : (hi += `M${PT(xa - ww * .5, y0)}Q${PT(lerp(xa, xb, .5) - ww * 1.2, (y0 + y1) / 2)} ${PT(xb, y1)}Q${PT(lerp(xa, xb, .5) + ww * 1.2, (y0 + y1) / 2)} ${PT(xa + ww * .5, y0)}Z`)); }
+    for (let i = 0; i < Math.max(2, k * .7); i++) { const u = r(-.8, .8), a = r(10, 26), b = r(26, 60); da += `<path d="M${PT(x + u * w0 * .45, top + 2)}Q${PT(x + u * lerp(w0, w1, .3) * .5, (top + bot) / 2)} ${PT(x + u * w1 * .45, bot)}" fill="none" stroke="${i % 2 ? c.fall.w : c.fall.f}" stroke-width="${n1(r(1.2, 2.4))}" stroke-linecap="round" stroke-dasharray="${n1(a)} ${n1(b)}" class="s-dash" style="--d:${n1(-(a + b) * 2)}px;animation-duration:${n1(r(1.1, 1.7))}s"/>`; }
+    fallN++; return P(d, U("fl")) + P(th, c.fall.b, op(.5)) + P(hi, c.fall.f, op(.9)) + da + P(`M${PT(x - w0 / 2 - 1, top)}Q${PT(x, top - 3)} ${PT(x + w0 / 2 + 1, top)}Q${PT(x, top + 5)} ${PT(x - w0 / 2 - 1, top)}Z`, c.fall.w); };
+  const foam = (x, y, w, sd) => { const r = rng(sd); let a = "", b = ""; const n = Math.max(3, Math.round(w / 11)); for (let i = 0; i <= n; i++) { const u = i / n * 2 - 1, q = r(5, 8.6) * (1 - Math.abs(u) * .4); a += ell(x + u * w / 2, y - q * .2 + r(-1, 1), q * 1.35, q * .8); if (i % 2) b += ell(x + u * w / 2 - 2, y - q * .5, q * .8, q * .42); } return P(ell(x, y + 3, w / 2 + 12, 5), c.fall.f, op(.7)) + AN("s-pulse", P(a, dk ? "#F4DDA4" : "#FFF3CC") + P(b, "#FFFFFF", op(dk ? .5 : .9)), `animation-duration:${n1(r(2.6, 3.6))}s`); };
+
+  // the cliff itself, drawn about the mask's middle; its foot is at y 270
+  const cliff = () => { const m = c.cliff, r = rng(17); let s = ""; def(lin(id + "fl", [[0, c.fall.m], [.55, c.fall.m], [1, c.fall.f]]) + lin(id + "cl", [[0, m.f], [1, mix(m.f, m.s, .7)]]));
+    const jag = pts => pl(pts, 1);
+    s += P(jag([[-176, 300], [-160, 236], [-170, 170], [-150, 110], [-158, 60], [-136, 8], [-142, -40], [-112, -92], [-70, -112], [-10, -128], [60, -124], [120, -140], [190, -128], [260, -140], [260, 300]]), U("cl"));
+    // faces turned to the light and faces turned from it
+    s += P(jag([[-176, 300], [-160, 236], [-170, 170], [-150, 110], [-158, 60], [-136, 8], [-142, -40], [-112, -92], [-104, -52], [-118, 14], [-112, 74], [-128, 120], [-124, 190], [-138, 240], [-132, 300]]) + jag([[96, 60], [122, 30], [128, 96], [112, 150], [100, 118]]) + jag([[-98, 96], [-84, 116], [-86, 160], [-104, 176], [-110, 130]]), m.l, op(.85));
+    s += P(jag([[118, -138], [190, -128], [260, -140], [260, 300], [128, 300], [150, 220], [138, 160], [160, 96], [142, 24], [150, -44]]) + jag([[-86, 160], [-60, 176], [-66, 300], [-104, 300], [-104, 176]]) + jag([[70, 176], [96, 168], [112, 150], [120, 210], [104, 300], [62, 300]]), m.s, op(.9)) + P(jag([[176, -20], [206, 30], [198, 110], [226, 190], [214, 300], [180, 300], [188, 180], [168, 100], [182, 40]]), m.d, op(.6));
+    s += Sk("M-150 110L-128 120M-158 60L-114 70M-160 236L-136 244M-136 8L-118 16M142 24L176 -18M138 160L186 178M-66 206L-98 214M108 204L84 214M206 30L240 20M226 190L258 184", m.d, 2, op(.55)) + Sk("M-168 172L-128 184M-140 -36L-110 -46M150 222L184 236", m.l, 2, op(.7));
+    // the round niche the mask is set in, cut back into the rock with a rim of dressed stones
+    s += P(circ(0, 4, 116), m.d) + P(`M-116 4A116 116 0 0 1 116 4A124 124 0 0 0 -116 4Z`, "#000000", op(.25)) + Sk(`M-82 86A116 116 0 0 0 82 86`, m.l, 4, op(.7)) + Sk([...Array(26)].map((_, i) => { const a = i / 26 * Math.PI * 2; return seg(Math.cos(a) * 116, 4 + Math.sin(a) * 116, Math.cos(a) * 126, 4 + Math.sin(a) * 126); }).join(""), m.d, 1.6, op(.7)) + Sk(circ(0, 4, 121), m.l, 9, op(.35));
+    s += G(sunMask(), "scale(.7)");
+    // the carved stone channel under it: a beam with a fret on it, a squared mouth, a lip the water leaves by
+    const st = c.stone, g = c.gold; s += P(poly([[-74, 82], [74, 82], [80, 116], [-80, 116]]), st.f) + P(poly([[-74, 82], [-60, 82], [-65, 116], [-80, 116]]), st.l) + P(poly([[60, 82], [74, 82], [80, 116], [65, 116]]), st.s) + P(rect(-78, 77, 156, 6), st.t) + P(rect(-78, 83, 156, 2.4), st.d, op(.35)) + P(rect(-82, 114, 164, 5), st.s);
+    s += band(-58, -22, 90, 17, "fret", st, g, c.teal) + band(22, 58, 90, 17, "fret", st, g, c.teal) + P("M-17 116L-13 88H13L17 116Z", st.d) + P("M-17 116L-13 88H-9L-12 116Z", "#000000", op(.2)) + P(poly([[-19, 119], [-19, 86], [-14, 86], [-14.6, 119]]) + poly([[19, 119], [19, 86], [14, 86], [14.6, 119]]) + rect(-20, 83.6, 40, 4), g.f) + P(rect(-20, 83.6, 40, 1.4), g.t) + P("M-14 118L-11 103H11L14 118Z", c.fall.m) + P("M-10 118L-8 104H-2L-3 118Z", c.fall.f) + P(poly([[-21, 117], [21, 117], [24, 123], [-24, 123]]), st.l) + P(rect(-24, 123, 48, 2.4), st.d, op(.6));
+    s += strand(0, 27, 34, 117, 172, 5);
+    // the shelf below, a gold basin on it, and the water running over its rim, over the shelf and down
+    s += P("M-128 200Q-60 184 0 184Q70 184 132 198L138 214Q70 226 0 226Q-70 226 -134 214Z", m.f) + P("M-128 200Q-60 184 0 184Q70 184 132 198Q70 210 0 210Q-70 210 -128 200Z", mix(m.l, st.l, .4)) + P("M-134 214Q-70 226 0 226Q70 226 138 214L118 250L96 244L74 280H-84L-98 246L-118 252Z", m.s) + P("M-134 214L-118 252L-98 246L-84 280H-60L-76 222Q-108 220 -134 214Z", m.f) + Sk("M-112 222L-106 240M-88 224L-92 246M100 222L108 240M84 225L80 250", m.d, 2, op(.7));
+    s += P(ell(3, 202, 74, 6.4), c.fall.m) + P(ell(-6, 200.6, 54, 3.6), c.fall.f, op(.7)) + P(ell(6, 201, 40, 4), "#000000", op(.18));
+    s += P("M-26 201L-19 190H19L26 201Q0 206 -26 201Z", g.f) + P("M8 190H19L26 201Q18 203.6 10 204Z", g.s) + P("M-26 201L-19 190H-12L-17 203Q-22 202.4 -26 201Z", g.t) + P("M-66 168C-64 184 -40 192 0 192C40 192 64 184 66 168Z", g.f) + P("M20 192C48 190 64 182 66 168H44C44 180 36 188 20 192Z", g.s) + P("M-66 168C-64 180 -50 187 -32 190C-46 184 -52 177 -52 168Z", g.t) + Sk("M-62 176Q0 193 62 176", g.d, 1.4, op(.6)) + P([-46, -24, 0, 24, 46].map((x, i) => i % 2 ? circ(x, 183.4 - Math.abs(x) * .08, 2.4) : poly([[x - 3, 183], [x, 179.6], [x + 3, 183], [x, 186.4]])).join(""), c.jade);
+    s += P(ell(0, 168, 68, 9), g.t) + P(ell(0, 168.8, 63, 7), g.d) + P(ell(0, 169.4, 61, 6), c.fall.m) + P(ell(-8, 170, 36, 3), c.fall.f, op(.8)) + foam(0, 170, 30, 4);
+    [[-48, 7], [-18, 9], [16, 8], [47, 7]].forEach(([x, w], i) => { const y0 = 168 + 9 * Math.sqrt(1 - (x / 68) ** 2) - 1; s += P(`M${x - w / 2} ${n1(y0)}Q${n1(x * 1.06 - w * .7)} 190 ${n1(x * 1.1 - w / 2)} ${201 + (i % 3)}H${n1(x * 1.1 + w / 2)}Q${n1(x * 1.06 + w * .4)} 190 ${x + w / 2} ${n1(y0)}Z`, c.fall.m) + Sk(`M${x - 1} ${n1(y0 + 1)}Q${n1(x * 1.06 - 1)} 190 ${n1(x * 1.1 - .6)} 200`, c.fall.w, 1.5, op(.85)) + P(ell(x * 1.1, 202.4, w * .9, 2.2), c.fall.w); });
+    const F = [[-60, 44, 50], [-17, 37, 40], [22, 36, 38], [61, 38, 46]]; F.forEach(([x, w, w1], i) => { s += strand(x, w, w1, 210 + (Math.abs(x) > 40 ? -1.6 : 1), 268 + (i % 2) * 3, 31 + i * 7); });
+    return s; };
+  // ---------- on the water ----------
+  const wd = c.wood;
+  // the golden raft of the El Dorado story: balsa logs lashed together, reed prows, a woven canopy, jars and baskets of gold
+  const raft = () => { const g = c.gold, th = c.thatch; let lg = ""; for (let i = 3; i >= 0; i--) { const x = i * 5, y = -i * 4.4; lg += P(`M${-66 + x} ${n1(y - 5)}H${60 + x}A3 5 0 0 1 ${60 + x} ${n1(y + 4)}H${-66 + x}A3 5 0 0 1 ${-66 + x} ${n1(y - 5)}Z`, i % 2 ? wd.f : mix(wd.f, wd.l, .5)) + P(`M${-66 + x} ${n1(y - 5)}H${60 + x}v2.6H${-67 + x}Z`, wd.l) + P(ell(60 + x, y - .5, 2.6, 4.4), mix(wd.l, th.l, .5)) + Sk(ell(60 + x, y - .5, 1.2, 2.2), wd.s, .7); }
+    const prow = z => G(P("M52 2C68 1 80 -7 84 -22C86 -31 84 -38 89 -41C94 -38 95 -28 92 -17C88 -1 74 9 52 9Z", th.f) + P("M52 2C68 1 80 -7 84 -22C86 -31 84 -38 89 -41C89 -32 90 -22 86 -12C80 1 68 5 52 5Z", th.l) + Sk("M62 1.4L64 8.6M71 -2.6L76 4.6M79 -9.6L86 -4.6M84 -20L92.4 -17M85.6 -29L94 -28", g.f, 2.4) + Sk("M62 1.4L64 8.6M71 -2.6L76 4.6M79 -9.6L86 -4.6M84 -20L92.4 -17M85.6 -29L94 -28", g.t, .9), z < 0 ? "scale(-1 1)" : "");
+    const tie = [-44, -8, 30].map(x => `M${x} 4.4L${x - .5} -4.6L${x + 15} -18.4`).join(""), disc = (x, y) => G(sunDisc(6.4), `translate(${x} ${y})`);
+    let s = prow(-1) + lg + Sk(tie, th.s, 2.2) + Sk(tie, th.l, .8);
+    // the canopy: posts, a mat roof with a woven border and tassels, gold finials
+    s += Sk("M-24 -16V-54M42 -16V-54", wd.s, 2.4);
+    s += P("M22 -14C16 -18 15 -23 19 -27H31C35 -23 34 -18 28 -14Z", g.f) + P("M22 -14C16 -18 15 -23 19 -27H23C20 -22 21 -18 25 -14Z", g.t) + P("M17.4 -29.4H32.6V-26.6H17.4Z", g.l) + P("M-16 -13C-20 -17 -20 -20 -17 -22H-3C0 -20 0 -17 -4 -13Z", "#A8713A") + Sk("M-17.6 -18.6H-2.6M-14 -21L-12.6 -13.4M-9 -21.6V-13.4M-4.4 -21L-6 -13.4", dk ? "#4E3850" : "#7A4A20", 1) + P(ell(-10, -22, 7, 2.6), g.s) + P(circ(-13, -23, 2.6) + circ(-8.4, -24, 2.8) + circ(-5, -22.6, 2.2), g.l) + P(circ(-13.8, -23.8, .9) + circ(-9.2, -24.9, 1), "#FFFFFF", op(.7)) + P("M2 -13V-21Q8 -24 13 -21V-13Z", c.teal) + P("M2 -17.6H13V-15.4H2Z", g.l);
+    s += Sk("M-34 -5V-50M32 -5V-50", wd.f, 3) + Sk("M-34.8 -5V-50M31.2 -5V-50", wd.l, 1);
+    s += P("M-34 -48C-36 -36 -34 -22 -29 -10C-27 -8 -30 -7 -34 -7Z", c.coral) + P("M-34 -48C-35 -36 -33.4 -22 -31 -9H-34Z", "#000000", op(.18)) + P("M-35.4 -26.6L-28 -25.6L-28.6 -22.8L-35.4 -23.6Z", g.l);
+    s += P("M-41 -48L-25 -62H50L39 -48Z", th.f) + P("M-41 -48L-25 -62H-9L-22 -48Z", th.l) + Sk("M-30 -52H42M-25.6 -56H45M-21 -59.6H47.6M-26 -48L-12 -62M-12 -48L0 -62M2 -48L12 -62M16 -48L25 -62M29 -48L38 -62", th.s, .8, op(.75)) + P("M-41 -48H39V-41.6H-41Z", c.coral) + P([...Array(10)].map((_, i) => `M${-41 + i * 8} -42.4L${-37 + i * 8} -47L${-33 + i * 8} -42.4Z`).join(""), g.l) + P("M-41 -48H39V-46.8H-41ZM-41 -42.4H39V-41H-41Z", g.f) + Sk([...Array(20)].map((_, i) => `M${-39 + i * 4} -41v${i % 2 ? 4 : 3}`).join(""), g.l, 1.2) + P("M39 -48L50 -62V-56L39 -41.6Z", mix(c.coral, "#000000", .28));
+    s += [[-41, -48], [39, -48], [50, -62], [-25, -62]].map(([x, y]) => P(circ(x, y - 1.6, 2.2), g.l) + P(circ(x - .6, y - 2.2, .8), g.t)).join("");
+    s += prow(1) + disc(90, -44) + disc(-90, -44) + Sk("M-58 -8L-84 12", wd.s, 3) + P("M-80 7L-90 15L-86 18L-77 11Z", wd.f);
+    if (dk) s += halo(0, -30, 44, .75) + P(circ(6, -36, 3), "#FFEFB4");
+    return s; };
+  // a dugout canoe with its paddle and a load of baskets
+  const canoe = v => { const g = c.gold; return P("M-34 -13C-20 -9 20 -9 36 -14C34 -7 28 -3 20 -2H-20C-28 -3 -33 -7 -34 -13Z", wd.s) + (v ? P("M-16 -9C-18 -13 -17 -16 -15 -17H-5C-3 -16 -2 -13 -4 -9Z", "#B98546") + Sk("M-16.6 -13H-3.4M-13 -16.6L-12 -9.6M-8 -16.6L-8.6 -9.6", dk ? "#4E3850" : "#7E5226", .9) + P(ell(-10, -17, 5, 2), c.coral) + P("M6 -9C4 -12 4.6 -15 7 -16.6H12C14.4 -15 15 -12 13 -9Z", dk ? "#8A5560" : "#C8693F") + P(ell(9.5, -16.6, 3.4, 1.1), dk ? "#4C2F44" : "#7E3E22") : P("M-12 -9V-13H4V-9Z", c.teal) + P("M-9 -13V-15.6H2V-13Z", c.cream)) + P("M-34 -13C-20 -6.4 20 -6.4 36 -14C35 -4 28 3 18 3.4H-18C-28 3 -34 -4 -34 -13Z", wd.f) + P("M-34 -13C-20 -6.4 20 -6.4 36 -14L35.6 -11.4C20 -4 -20 -4 -33.6 -10.6Z", wd.l) + Sk("M-26 -3C-12 0 12 0 27 -3.6", wd.s, 1, op(.7)) + P("M29 -9.4L36 -14L35.6 -11.4C34.6 -7 32 -4 30 -2Z", g.f) + P("M-28 -8.8L-34 -13L-33.6 -10.6C-33 -7 -31 -4 -29 -2.4Z", g.f) + Sk("M14 -11L34 -26", wd.l, 1.8) + P("M10 -9L16 -14L18 -11.6L12 -6Z", wd.l); };
+
+  // ---------- the Founder's stela ----------
+  // a tall carved slab of gold on a stepped base: glyph blocks down both sides, a stepped crown with a jade sun, and in the sunk
+  // middle the member's number, cut into the metal. Its foot is at 0,0; about 110 wide and 176 high
+  const stela = () => { const g = c.gold, st = c.stone, r = rng(88), Tt = 7; let s = ""; const T = (x, y, size, wt, ls, txt) => [[1.1, g.t, dk ? .5 : .95], [0, c.ink, 1]].map(([dy, col, a]) => `<text x="${x}" y="${n1(y + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="${wt}" font-size="${size}" letter-spacing="${ls}" fill="${col}"${a < 1 ? ` fill-opacity="${a}"` : ""}>${txt}</text>`).join("");
+    def(lin(id + "sf", dk ? [[0, "#FFE7A0"], [.5, "#F0BC55"], [1, "#C98B34"]] : [[0, "#FFEFA8"], [.45, "#FBCF62"], [1, "#E5A634"]], .7, 1) + lin(id + "sp", dk ? [[0, "#FFE9AE"], [1, "#F3C465"]] : [[0, "#FFF3C0"], [1, "#FBD678"]]));
+    s += P("M56 2L122 -8L130 2L62 12Z", c.shade, op(c.sh));
+    // the base: three steps of stone, the top one edged in gold
+    [[64, 0, 11, st], [55, -11, 10, st], [46.5, -21, 8, {...g}]].forEach(([a, y, h, m], i) => { s += P(rect(-a, y - h, 2 * a, h), m.f) + P(poly([[a, y], [a + Tt, y - 4], [a + Tt, y - h - 3], [a, y - h]]), m.s) + P(poly([[-a, y - h], [a, y - h], [a + Tt, y - h - 3.4], [-a + 6, y - h - 3.4]]), m.t) + P(rect(-a, y - h, 2 * a, 1.4), m.t); if (i < 2) { let j = ""; for (let x = -a + (i ? 12 : 20); x < a - 4; x += r(17, 25)) j += `M${n1(x)} ${n1(y - h + 2)}V${y}`; s += Sk(j, m.s, 1.1) + P(rect(-a, y - 2.4, 2 * a, 2.4), m.s, op(.55)); } });
+    s += P([-39, -26, -13, 0, 13, 26, 39].map(x => `M${x - 3.4} -25L${x} -28L${x + 3.4} -25L${x} -22Z`).join(""), c.jade) + P("M-46.5 -29H-30L-34 -21H-46.5Z", "#FFFFFF", op(dk ? .1 : .25));
+    // the slab: its thickness, the front with its stepped top, the lit edge
+    const F = "M-42 -29L-39.6 -146H-31V-156H-22V-166H22V-156H31V-146H39.6L42 -29Z"; s += P(`M42 -29L39.6 -146L${39.6 + Tt} -149.6L${42 + Tt} -33Z`, g.s) + P(`M31 -146V-156L${31 + Tt} -159.6V-149.4ZM22 -156V-166L${22 + Tt} -169.6V-159.4Z`, g.s) + P(`M-22 -166H22L${22 + Tt} -169.6H${-22 + Tt}ZM22 -156H31L${31 + Tt} -159.6H${22 + Tt}ZM31 -146H39.6L${39.6 + Tt} -149.6H${31 + Tt}Z`, g.t);
+    s += P(F, U("sf")) + P("M-42 -29L-39.6 -146H-31V-156H-22V-166H22V-163.6H-19.6V-153.6H-28.6V-143.6H-37.2L-39.4 -29Z", g.t, op(.95)) + P("M42 -29L39.6 -146H37L39 -29Z", g.s, op(.6)) + P("M31 -146V-156H28.6V-146ZM22 -156V-166H19.6V-156Z", g.s, op(.5));
+    // glyph blocks down each side: rounded squares, each carved with its own sign
+    const sign = (x, y, k) => { const u = [`M${x - 2.4} ${y + 1.8}V${y - 1.6}H${x + 2.4}V${y + 1}H${x}V${y - .2}`, circ(x, y, 2) + `M${x - .1} ${y}h.2`, `M${x - 2.6} ${y - 1.4}H${x + 2.6}M${x - 2.6} ${y + 1.2}H${x + 2.6}`, `M${x - 2.4} ${y + 2}L${x} ${y - 2}L${x + 2.4} ${y + 2}`, `M${x - 2.4} ${y - 1.6}Q${x} ${y + 2.6} ${x + 2.4} ${y - 1.6}M${x - .1} ${y - 1.4}h.2`, `M${x - 1.6} ${y - 2}V${y + 2}M${x + 1.6} ${y - 2}V${y + 2}M${x} ${y - .1}v.2`]; return u[k % 6]; };
+    let gb = "", gs = "", gl = ""; [-1, 1].forEach((z, zi) => { for (let i = 0; i < 9; i++) { const y = -39 - i * 11.4, x = n1(z * (36.2 - (i * 11.4 + 10) * .0205)), a = 4.6, b = 4.7; gb += `M${n1(x - a + 1.4)} ${n1(y - b)}h${2 * a - 2.8}q1.4 0 1.4 1.4v${n1(2 * b - 2.8)}q0 1.4 -1.4 1.4h${-2 * a + 2.8}q-1.4 0 -1.4 -1.4v${n1(-2 * b + 2.8)}q0 -1.4 1.4 -1.4Z`; gl += `M${n1(x - a + .6)} ${n1(y + b - 1)}V${n1(y - b + .8)}H${n1(x + a - 1)}`; gs += sign(x, n1(y), i * 5 + zi * 3 + (i > 4 ? 1 : 0)); } });
+    s += P(gb, g.s, op(.5)) + Sk(gl, g.t, 1) + Sk(gs, c.ink, 1.1, op(.72));
+    // the sunk panel
+    const pn = "M-29.6 -33L-28.4 -134H28.4L29.6 -33Z"; s += P(pn, U("sp")) + Sk("M-29.6 -33L-28.4 -134H28.4", g.d, 1.8, op(.75)) + Sk("M28.6 -133L29.8 -33H-29.6", "#FFFFFF", 1.4, op(dk ? .45 : .85));
+    s += T(.4, -108.4, 8.7, 700, .9, KIND) + Sk("M-21 -102.4H21", c.ink, 1.3, op(.65)) + P("M-3 -102.4L0 -105L3 -102.4L0 -99.8Z", c.jade);
+    s += [[1.2, g.t, dk ? .5 : .95], [0, c.ink, 1]].map(([dy, col, a]) => `<text x="0" y="${n1(-63 + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" fill="${col}"${a < 1 ? ` fill-opacity="${a}"` : ""}><tspan font-size="${NO.length > 2 && NO[0] !== "%" ? 27 : 37}" letter-spacing="-.6">${NO}</tspan></text><text x="0" y="${n1(-92.2 + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="8.8" fill="${col}"${a < 1 ? ` fill-opacity="${a}"` : ""}>Nº</text>`).join("");
+    s += Sk("M-21 -55.6H21", c.ink, 1.3, op(.65)) + T(.6, -44.4, 9, 700, 1.4, "OF " + OF);
+    // the crown: a jade sun
+    let ra = ""; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; ra += poly([[Math.cos(a - .16) * 7.6, -149 + Math.sin(a - .16) * 7.6], [Math.cos(a) * 12, -149 + Math.sin(a) * 12], [Math.cos(a + .16) * 7.6, -149 + Math.sin(a + .16) * 7.6]]); }
+    s += P(ra, g.d, op(.7)) + G(P(ra, g.t), "translate(-.5 -.6)") + P(circ(0, -149, 7.8), g.d) + P(circ(-.3, -149.4, 6.6), g.l) + P(circ(0, -149, 5), g.d) + P(circ(0, -149, 4.3), c.jade) + P("M-3 -151.4A4.3 4.3 0 0 1 1.6 -153L.8 -150.6A2.6 2.6 0 0 0 -1.6 -149.8Z", "#FFFFFF", op(.6)) + Sk("M-34 -139.6H-24V-149.6H-15M34 -139.6H24V-149.6H15", g.d, 1.3, op(.6)) + P(circ(-33, -34, 1.2) + circ(33, -34, 1.2), g.d);
+    return s; };
+
+  // ---------- leaves close to us ----------
+  // a leaf along a bending midrib: outline points at t (0 root, 1 tip) and v (-1 left edge, 1 right edge)
+  const leafMap = (x, y, a, L, wd2, bend, prof) => { const N = 40, c0 = [[x, y]], an = []; let A = a; for (let i = 0; i < N; i++) { A = a + bend * i / N; an.push(A); const q = c0[i]; c0.push([q[0] + Math.cos(A) * L / N, q[1] + Math.sin(A) * L / N]); } an.push(A); return (t, v) => { const f = Math.max(0, Math.min(1, t)) * N, i = Math.min(N - 1, Math.floor(f)), u = f - i, aa = an[i], w = wd2 * prof(t) * v; return [lerp(c0[i][0], c0[i + 1][0], u) - Math.sin(aa) * w, lerp(c0[i][1], c0[i + 1][1], u) + Math.cos(aa) * w]; }; };
+  // a banana leaf: long and broad, torn along its veins; light falls on one half, the other turns away
+  const bananaLeaf = (x, y, a, L, w, bend, m, sd) => { const r = rng(sd), pr = t => Math.pow(Math.sin(Math.PI * Math.min(1, .06 + t * .94)), .62) * (1 - .1 * t), M2 = leafMap(x, y, a, L, w, bend, pr), half = v => { const o2 = [M2(0, 0)]; let t = .02; const tears = [r(.2, .3), r(.42, .55), r(.66, .78)]; while (t < 1) { const k = tears.findIndex(q => q > t && q <= t + .05); o2.push(M2(t, v)); if (k >= 0) { const q = tears[k], dp = r(.25, .55); o2.push(M2(q, v), M2(q - .035, v * dp), M2(q + .028, v * .98)); t = q + .03; } t += .05; } o2.push(M2(1, 0)); return o2; }, mid = []; for (let t = 1; t >= 0; t -= .08) mid.push(M2(t, 0)); mid.push(M2(0, 0));
+    let ve = ""; for (let t = .06; t < .96; t += .045) for (const v of [-1, 1]) { const A = M2(t, v * .06), B = M2(t + .035, v * .9); ve += seg(...A, ...B); }
+    return P(pl(half(1).concat(mid), 1), m[1]) + P(pl(half(-1).concat(mid), 1), m[0]) + Sk(ve, m[2], 1.1, op(.5)) + Sk(pl(mid.slice().reverse()), m[3], 3.2) + Sk(pl(mid.slice().reverse()), m[2], 1, op(.6)); };
+  // a monstera leaf: a heart cut deep between its ribs
+  const monstera = (x, y, a, L, w, m, bend = .3) => { const pr = t => t < .5 ? Math.pow(Math.sin(Math.PI * Math.min(.5, t * .86 + .12)), .7) : Math.sin(Math.PI * (.5 + (t - .5) * .98)), M2 = leafMap(x, y, a, L, w, bend, pr), ribs = [.1, .26, .42, .58, .74, .88], side = v => { let d = ""; const q = (t, u) => PT(...M2(t, v * u)); d += `Q${q(-.02, .9)} ${q(.06, 1)}`; for (let i = 0; i < ribs.length - 1; i++) { const b = ribs[i + 1], n = b - .035; d += `L${q(n - .035, 1.02)}Q${q(n - .005, 1)} ${q(n - .02, .8)}L${q(n - .06, .36)}Q${q(n - .045, .3)} ${q(n - .03, .36)}L${q(n + .02, .8)}Q${q(n + .03, 1)} ${q(n + .06, 1.02)}`; } return d + `Q${q(.96, 1)} ${q(1.02, 0)}`; }, mid = []; for (let t = 0; t <= 1.001; t += .1) mid.push(M2(t, 0)); const back = pl(mid.slice().reverse()).slice(1); let rb = ""; ribs.forEach(t => { for (const v of [-1, 1]) rb += `M${PT(...M2(t * .92, 0))}Q${PT(...M2(t * .96, v * .5))} ${PT(...M2(t + .015, v * .86))}`; });
+    const h = v => `M${PT(...M2(0, 0))}${side(v)}L${back}Z`; return P(h(1), m[1]) + P(h(-1), m[0]) + Sk(rb, m[2], 1.5, op(.6)) + Sk(pl(mid), m[3], 2.6); };
+  // heliconia: a hanging row of red and gold bracts, one each side in turn
+  const heliconia = (x, y, s, flip) => { let d = "", e = "", st = "M0 0C2 -30 6 -60 0 -96"; [[0, -92, 1], [1.4, -80, -1], [3, -68, 1], [3.6, -56, -1], [3.6, -44, 1]].forEach(([u, v, z], i) => { const L = 17 + i * 2.4; d += `M${u} ${v + 6}C${n1(u + z * L * .3)} ${v + 7} ${n1(u + z * L * .8)} ${n1(v - 2)} ${n1(u + z * L)} ${n1(v - 11)}C${n1(u + z * L * .6)} ${n1(v - 7)} ${n1(u + z * L * .2)} ${v - 6} ${u} ${v - 5}Z`; e += `M${n1(u + z * L)} ${n1(v - 11)}C${n1(u + z * L * .6)} ${n1(v - 7)} ${n1(u + z * L * .2)} ${v - 6} ${u} ${v - 5}L${u} ${v - 2.4}C${n1(u + z * L * .3)} ${v - 3} ${n1(u + z * L * .7)} ${n1(v - 5)} ${n1(u + z * L)} ${n1(v - 11)}Z`; }); return G(Sk(st, c.leaf.l, 3.4) + P(d, c.coral) + P(e, dk ? "#C08A3A" : "#FFC64A"), `translate(${x} ${y}) scale(${flip ? -s : s} ${s})`); };
+  // a liana hanging into the picture: a rope of stem, heart-shaped leaves on short stalks, an orchid or two
+  const liana = (x, len, d, sd) => { const r = rng(sd), sx = y => x + Math.sin(y / 38 + sd) * 4; let st = `M${PT(sx(-10), -10)}`, l1 = "", l2 = "", ri = "", fl = "", fc = ""; for (let y = 14; y <= len; y += 24) st += `Q${PT(sx(y - 12) + r(-2, 2), y - 12)} ${PT(sx(y), y)}`; for (let y = 12, i = 0; y < len; y += r(13, 19), i++) { const z = i % 2 ? 1 : -1, w = r(6, 8.6) * (1 - y / len * .35), a = r(.1, .5), X = sx(y) + z * 3, dx = z * Math.cos(a), q = (u, v) => PT(X + dx * u - v * .3 * z, y + u * Math.sin(a) + v); const lf = `M${q(0, 0)}C${q(w * .1, -w * .9)} ${q(w * 1.2, -w * .7)} ${q(w * 2, w * .5)}C${q(w, w * .9)} ${q(w * .1, w * .9)} ${q(0, 0)}Z`; if (i % 3) l1 += lf; else l2 += lf; ri += `M${q(0, 0)}Q${q(w, w * .02)} ${q(w * 1.8, w * .42)}`; if (i % 5 === 3) { const u = X - z * 7, v = y + 4; for (let k = 0; k < 5; k++) { const b = k / 5 * 6.283 - 1.57; fl += ell(u + Math.cos(b) * 3.4, v + Math.sin(b) * 3.4, 2.5, 2.5); } fc += circ(u, v, 1.6); } }
+    return AN("s-sway", Sk(st, c.leaf.d, 2.4) + P(l1, c.leaf.f) + P(l2, c.leaf.l) + Sk(ri, c.leaf.s, .8, op(.7)) + P(fl, dk ? "#B45C96" : "#F07FB4") + P(fc, "#FFD25A"), `--a:1.6deg;animation-delay:${d}s;animation-duration:${n1(r(5, 7))}s`); };
+
+  // ---------- creatures ----------
+  // a macaw in flight, facing right: long streaming tail, layered wings (coverts, a bright band, flight feathers), white face, hooked bill
+  const macaw = v => { const q = [["#E23B32", "#B52A2A", "#FFC93C", "#2F6FC4", "#234F96"], ["#2E86D0", "#1F62A8", "#2FA9A0", "#1F62A8", "#17467E"]][v].map(z => dk ? mix(z, "#141A3C", .28) : z), bel = v ? (dk ? "#C8973A" : "#FFC83A") : q[0];
+    const wing = "M2 -2C-2 -12 -9 -22 -21 -31C-10 -31 1 -27 8 -19C12 -14 13 -7 11 -2Z", band2 = "M-4.6 -10.6C-8.8 -18 -14 -25 -21 -31C-10 -31 1 -27 8 -19C9 -17.6 9.8 -16.2 10.4 -14.8C5 -19 -1 -18 -4.6 -10.6Z", fl2 = "M-9.4 -17.6C-12.6 -22 -16.4 -27 -21 -31C-13 -31 -5 -29 1 -25C-3 -25.6 -7 -23 -9.4 -17.6Z", ln = "M-19 -29.6C-14 -26 -9 -22 -5.6 -17M-14 -30C-8 -26.6 -3 -22 .4 -17.4M-8 -29.8C-2.4 -27 2.4 -22.6 5.4 -18";
+    const w = (f, a) => AN("s-cg-wing", P(wing, f[0]) + P(band2, f[1]) + P(fl2, f[2]) + Sk(ln, f[3], .7, op(.6)), a);
+    return G(w([q[1], mix(q[2], q[1], .35), q[4], q[4]], "animation-delay:-.12s"), "translate(5 1) rotate(31)") + P("M-6 1C-18 2 -32 6 -50 14C-36 5 -22 -2 -6 -3Z", q[0]) + P("M-6 1.6C-16 3.6 -28 8 -42 16C-30 6 -18 .6 -6 -.6Z", v ? q[1] : q[3]) + P("M-9 -1.6C-2 -6.4 9 -7.4 16 -4.6C21 -2.4 21 2 16.4 3.6C8 6.4 -3 5 -9 .6Z", q[0]) + P("M-5 2.4C1 5 10 5.6 16.4 3.6C19 2.8 20 1 19.8 -.6C14 3 3 3.4 -5 2.4Z", v ? bel : q[1])
+      + P("M14.6 -5.2C18 -6.6 22 -5 22.8 -1.8C22 1 18.4 2.4 15.4 1.4C13.6 -.6 13.4 -3.4 14.6 -5.2Z", "#FFF6EC") + (v ? P("M13 -5.4C16 -7.4 20.4 -6.6 22 -4C19 -5 16 -5 14 -3Z", dk ? "#3C7A66" : "#4FAF72") : Sk("M16.6 .2H20.4M16.4 -1H19", "#E8857A", .5)) + P("M21.6 -4.6C26 -4.6 28.4 -1 26.6 3.4C25.6 1.4 24.2 .6 21.8 1Z", v ? "#2A2632" : "#F3E6CE") + P("M21.8 1C23.4 .8 24.8 1.4 25.4 2.6C24 3.6 22.4 3.2 21.4 2Z", "#2A2632") + (v ? "" : P("M26.8 -1.4C27.6 .2 27.5 1.8 26.6 3.4C26 2 25.6 1.4 25 1Z", "#2A2632")) + P(circ(18.6, -2.8, 1.1), "#1E1A26") + P(circ(18.9, -3.1, .4), "#FFFFFF")
+      + w([q[0], q[2], q[3], q[4]], ""); };
+  // the same birds at rest, on a branch or a ledge (they take off in the finish moment)
+  sym("mc0", macaw(0)); sym("mc1", macaw(1));
+  const perched = v => { const q = [["#E23B32", "#B52A2A", "#FFC93C", "#2F6FC4"], ["#2E86D0", "#1F62A8", "#2E86D0", "#1F62A8"]][v].map(z => dk ? mix(z, "#141A3C", .28) : z); return P("M-3.4 -2C-6 8 -7 18 -6 27C-3 20 0 10 1.6 0Z", v ? q[1] : q[3]) + P("M-1 -2C-3 8 -3 16 -2.4 22C0 15 2 7 3 0Z", q[0]) + P("M-5 -1C-7.4 -8 -5 -17 0 -21C5 -22 8 -18 7 -11C6.6 -5 4 0 0 1Z", v ? (dk ? "#C8973A" : "#FFC83A") : q[0]) + P("M-5 -1C-7.4 -8 -5 -16 -.6 -17.6C2 -13 1 -5 -3.4 3Z", q[1]) + P("M-6 -6C-5 -10 -3 -12 .4 -12.6C.6 -9 -.6 -6 -2.6 -2.6L-5.4 -2Z", q[2]) + P("M-6 -3.6C-3.6 -5 -1.8 -6 -.4 -8C-.6 -3 -2 1 -4.6 6Z", q[3]) + P(circ(3, -20, 5.2), q[0]) + P("M4 -23C7.4 -23.4 9 -20.4 8 -17.4C5.6 -16.4 3.6 -18 3.4 -20Z", "#FFF6EC") + P("M7.6 -22.4C11 -22 12.2 -18.6 10.4 -15.4C9.6 -17.4 8.6 -18 7.2 -18Z", v ? "#2A2632" : "#F3E6CE") + P("M7.2 -18C8.6 -18 9.4 -17 9.6 -16C8.4 -15.6 7.4 -16.4 7 -17.4Z", "#2A2632") + P(circ(5.6, -20.6, .9), "#1E1A26"); };
+  // a blue morpho
+  const morpho = (x, y, s, rot, d) => G(AN("s-bob", G(AN("s-cg-flit", P("M0 0C-3 -9 -12 -14 -19 -11C-19 -4 -11 1 0 1ZM0 0C3 -9 12 -14 19 -11C19 -4 11 1 0 1Z", dk ? "#2C5C9E" : "#3A8FE0") + P("M-19 -11C-19 -4 -11 1 0 1L-1 -1.4C-9 -1.6 -14 -5 -15.4 -11.6ZM19 -11C19 -4 11 1 0 1L1 -1.4C9 -1.6 14 -5 15.4 -11.6Z", "#1D2A50") + P("M0 1C-8 2 -13 6 -12 11C-7 13 -1 8 0 1ZM0 1C8 2 13 6 12 11C7 13 1 8 0 1Z", dk ? "#24508C" : "#2C7CCB") + P(circ(-9, 9, 1) + circ(9, 9, 1) + circ(-16.6, -8.4, .7) + circ(16.6, -8.4, .7), "#F4F6FF"), "") + Sk("M0 -4V6", "#1D2A50", 1.5), `rotate(${rot})`), `--b:-9px;animation-duration:${4 + d}s;animation-delay:-${d}s`), `translate(${x} ${y}) scale(${s})`);
+  // a great egret, standing in the shallows
+  const egret = (x, y, s, f = 1) => G(Sk("M-2 0L-1 -17M4 0L3 -17", dk ? "#23263C" : "#3E3A3C", 1.4) + P("M-15 -13C-12 -23 -2 -29 8 -27C12 -24 10 -18 3 -15.6C-4 -13.6 -10 -13 -15 -13Z", dk ? "#B7BFDC" : "#FFFFFF") + P("M-15 -13C-10 -19 -2 -20 6 -17C2 -15 -8 -13 -15 -13Z", dk ? "#8790B8" : "#E3E6EE") + P("M5 -27C9 -29 11 -33 8 -38C5 -43 6 -49 11 -51C14 -52 17 -50 17 -48C14 -48.6 11.4 -47 11.6 -43.6C12 -40 15 -37 14 -31C13 -27 10 -22 6 -20Z", dk ? "#B7BFDC" : "#FFFFFF") + P("M16.4 -50.4L28 -47.6L16.4 -47.4Z", "#F2B233") + P(circ(14.6, -49.6, .7), "#1E1A26"), `translate(${x} ${y}) scale(${s * f} ${s})`);
+  // an iguana, warming itself on the stone
+  const iguana = (x, y, s, f = 1) => { const a = dk ? "#4B7A68" : "#7FB84E", b = dk ? "#335A54" : "#558C3C"; return G(P("M-46 -1C-34 -6 -24 -8 -12 -9C-4 -13 8 -13 16 -10C20 -14 26 -14 30 -10.6C31 -8 29 -6 25 -5.6C20 -5 17 -4 12 -3C4 -1 -6 -1 -12 -3C-24 -4 -34 -2 -46 -1Z", a) + P("M-12 -9C-4 -13 8 -13 16 -10C20 -14 26 -14 30 -10.6C24 -11.6 20 -10 16 -8C8 -10 -2 -10 -12 -7.6C-22 -7 -34 -4 -46 -1C-34 -6 -24 -8 -12 -9Z", mix(a, "#FFFFFF", dk ? .12 : .3)) + P("M-24 -7.6l1.4 -2.6l1.8 1.8l1.8 -3l2 2.4l2 -3.4l2 2.6l2.2 -3.6l2 2.4l2.4 -3.4l2 2.6l2.4 -3l2 2.8l2.2 -2.4l1.6 2.6l2 -1.8l1.4 2.6Z", b) + P("M10 -5L16 0H20V-1.4L15 -6ZM-10 -4.6L-15 0H-10L-5 -3ZM22 -6C22.6 -3 25 -2 26 -4L26.6 -6Z", b) + P(circ(24.6, -10, 1.1), "#1E1A26") + Sk("M-34 -4L-33 -1.8M-29 -5.2L-28 -2.4M-40 -2.6L-39.4 -1.4", b, 1.2), `translate(${x} ${y}) scale(${s * f} ${s})`); };
+  const cloud = (x, y, s, v = 0) => G(P(["M-84 0C-88 -14 -70 -24 -56 -18C-52 -36 -26 -44 -10 -32C2 -50 38 -48 44 -26C58 -34 84 -22 80 0Z", "M-70 0C-74 -10 -58 -20 -44 -14C-36 -30 -10 -32 0 -20C12 -32 36 -26 38 -12C50 -18 70 -10 66 0Z"][v], c.cloud, op(dk ? .8 : .96)) + P(["M-84 0C-72 -8 -46 -9 -30 -4C-14 -12 20 -12 34 -4C50 -10 72 -8 80 0Z", "M-70 0C-58 -7 -40 -7 -26 -3C-12 -9 14 -9 26 -3C40 -8 58 -7 66 0Z"][v], c.cloudS, op(.9)), `translate(${x} ${y}) scale(${s})`);
+  // ripples: thin lens shapes on the water
+  const ripple = (x, y, w, h) => `M${PT(x - w, y)}Q${PT(x, y - h)} ${PT(x + w, y)}Q${PT(x, y + h)} ${PT(x - w, y)}Z`;
+  // a bridge at an angle to us: a humped deck of paving on corbelled arches, low walls with stepped ends. A: its far end, B: its near end
+  const bridge = (A, B, w, y0, y1, wy, n, q = {}) => { const L = Math.hypot(B[0] - A[0], B[1] - A[1]), nx = -(B[1] - A[1]) / L, ny = (B[0] - A[0]) / L, cam2 = t => lerp(y0, y1, t) + (q.hump || 12) * Math.sin(Math.PI * t), at = (t, u, y) => p(A[0] + (B[0] - A[0]) * t + nx * u, y, A[1] + (B[1] - A[1]) * t + ny * u), m = c.path, st = c.stone, T = [...Array(13)].map((_, i) => i / 12); // u: -w/2 is the side we see
+    const sL = at(.5, 1, 0)[0] < at(.5, -1, 0)[0] ? 1 : -1, near = q.side || sL, u0 = near * w / 2, u1 = -near * w / 2; let s = "";
+    // the shade it throws on the water, broken up by ripples
+    s += P([.12, .34, .55, .76, .95].map((t, i) => { const [x, y] = at(t, u0, wy); return ripple(x - 10 - i * 3, y + 4 + i * 2, 26 + i * 6, 2.2 + i * .5); }).join(""), c.wSh, op(.5));
+    s += P(pl(T.map(t => at(t, u1, cam2(t) + 7)).concat(T.slice().reverse().map(t => at(t, u1, cam2(t)))), 1), near > 0 ? st.l : st.s) + P(pl(T.map(t => at(t, u0, cam2(t))).concat(T.slice().reverse().map(t => at(t, u1, cam2(t)))), 1), m.a);
+    let jo = "", hi = ""; const nn = 18, r = rng(9); for (let i = 1; i < nn; i++) { const t = i / nn, t2 = (i + 1) / nn; jo += seg(...at(t, u0, cam2(t)), ...at(t, u1, cam2(t))); for (let k = 1; k < 4; k++) { const u = lerp(u0, u1, (k + (i % 2) * .5 - .25) / 3.6); jo += seg(...at(t, u, cam2(t)), ...at(Math.min(1, t2), u, cam2(Math.min(1, t2)))); if (r(0, 1) < .16) { const v = lerp(u0, u1, (k + 1 + (i % 2) * .5 - .25) / 3.6); hi += poly([at(t, u, cam2(t)), at(t, v, cam2(t)), at(t2, v, cam2(t2)), at(t2, u, cam2(t2))]); } } } s += P(hi, m.t) + Sk(jo, m.j, .9, op(.8));
+    // the side we see, with its arches open to the water
+    const F = T.map(t => at(t, u0, cam2(t) + 7)).concat(T.slice().reverse().map(t => at(t, u0, wy))); let ar = "", inn = ""; for (let i = 0; i < n; i++) { const a = (i + .16) / n, b = (i + .84) / n, mm = (a + b) / 2, yy = cam2(mm); const q2 = [at(a, u0, wy), at(a, u0, wy + (yy - wy) * .4), at(mm - .03, u0, yy - 3), at(mm + .03, u0, yy - 3), at(b, u0, wy + (yy - wy) * .4), at(b, u0, wy)]; ar += pl(q2.slice().reverse(), 1); inn += pl(q2, 1); }
+    s += P(inn, st.d) + P(pl(F, 1) + ar, near > 0 ? mix(st.f, st.s, .25) : st.s, `fill-rule="evenodd"`) + P(pl(T.map(t => at(t, u0, cam2(t) + 1.6)).concat(T.slice().reverse().map(t => at(t, u0, cam2(t) - 1))), 1), c.gold.f) + P(pl(T.map(t => at(t, u0, cam2(t) + 7)).concat(T.slice().reverse().map(t => at(t, u0 - near * 4, cam2(t) + 7))), 1), st.t) + P(pl(T.map(t => at(t, u1, cam2(t) + 7)).concat(T.slice().reverse().map(t => at(t, u1 + near * 3, cam2(t) + 7))), 1), st.t);
+    let vj = ""; for (let i = 0; i < n; i++) { const a = i / n; if (i) vj += seg(...at(a, u0, wy), ...at(a, u0, cam2(a))); [.3, .7].forEach(k => { const t = (i + k) / n; vj += seg(...at(t, u0, cam2(t) + 2), ...at(t, u0, cam2(t) + 6.6)); }); } s += Sk(vj, st.s, 1, op(.8));
+    if (q.t0) for (let i = 0; i < 3; i++) { const e = [0, 1, 2, 3, 4].map(j => (i * 4 + j) / 12); s += glowUp(when(lerp(q.t0, q.t1, i / 3)), pl(e.map(t => at(t, u0 * .92, cam2(t))).concat(e.slice().reverse().map(t => at(t, u1 * .92, cam2(t)))), 1), 7); LT.roads.push([...at(e[2], 0, cam2(e[2])), when(lerp(q.t0, q.t1, i / 3))]); }
+    LT.bridge = {at, cam: cam2, w}; return s; };
+
+  // ================================ the pictures ================================
+  let b = "";
+  const add = (...a) => { a.forEach(x => { b += x; }); }; let FIN = null;
+  const Wp = tall ? 650 : W, Hp = tall ? 844 : H, X0 = tall ? -130 : 0;
+  // ---------- sky ----------
+  const sky = (sx, sy, sr, rays) => { add(`<rect x="${X0}" width="${Wp}" height="${Hp}" fill="${U("sky")}"/>`); if (dk) { const r = rng(77); let a = "", e = ""; for (let i = 0; i < (tall ? 90 : 130); i++) { const x = X0 + r(0, Wp), y = r(0, V.hz + 20) * r(.3, 1), z = r(.5, 1.4); if (Math.hypot(x - sx, y - sy) < sr * 1.5) continue; if (i % 4) a += circ(x, y, z); else e += circ(x, y, z + .3); } add(P(a, c.star, op(.7)), AN("s-glow", P(e, c.star), "--lo:.35;animation-duration:5s")); }
+    add(`<circle cx="${sx}" cy="${sy}" r="${n1(sr * (dk ? 3.4 : 4.2))}" fill="${U("sung")}"/>`);
+    let A = "", B = ""; for (let i = 0; i < 20; i++) { const a = i / 20 * Math.PI * 2 + (i % 3) * .05, w = [.05, .028, .038][i % 3], L = sr * [3.7, 2.9, 3.3][i % 3], q = (u, l) => [sx + Math.cos(u) * l, sy + Math.sin(u) * l]; (i % 2 ? (A += poly([q(a - w * .6, sr * 1.24), q(a - w, L), q(a + w, L), q(a + w * .6, sr * 1.24)])) : (B += poly([q(a - w * .6, sr * 1.24), q(a - w, L), q(a + w, L), q(a + w * .6, sr * 1.24)]))); }
+    def(rad(id + "ray", [[0, dk ? "#FFE2A0" : "#FFFFFF", dk ? .2 : .75], [1, dk ? "#FFE2A0" : "#FFF6D0", 0]], ` gradientUnits="userSpaceOnUse" cx="${sx}" cy="${sy}" r="${n1(sr * 3.6)}"`));
+    if (!dk) add(AN("s-glow", P(A, U("ray")), "--lo:.35;animation-duration:9s"), AN("s-glow", P(B, U("ray")), "--lo:.45;animation-duration:9s;animation-delay:-4.5s"));
+    if (dk) { def(rad(id + "mn", [[0, "#FFF8E2"], [.7, "#FFEFC8"], [1, "#F5D79A"]], ` cx=".4" cy=".38" r=".66"`)); add(P(circ(sx, sy, sr * 1.13), "#FFE6B0", op(.14)), P(circ(sx, sy, sr), U("mn")), P(ell(sx - sr * .3, sy - sr * .3, sr * .24, sr * .17) + ell(sx + sr * .2, sy - sr * .52, sr * .13, sr * .09) + ell(sx - sr * .52, sy + sr * .16, sr * .14, sr * .2) + ell(sx + sr * .46, sy + sr * .04, sr * .2, sr * .26) + ell(sx - sr * .1, sy + sr * .5, sr * .26, sr * .13), "#E2BE84", op(.32)), P(circ(sx + sr * .3, sy - sr * .16, sr * .06) + circ(sx - sr * .18, sy + sr * .1, sr * .07) + circ(sx + sr * .16, sy + sr * .66, sr * .05), "#E2BE84", op(.45))); }
+    else add(P(circ(sx, sy, sr * 1.2), "#FFFFFF", op(.35)), P(circ(sx, sy, sr), c.sun), P(circ(sx, sy, sr * .84), "#FFFFFF", op(.55))); };
+  // ranges of hills, the nearer ones thick with trees
+  const range = (y, amp, sd, col, tr, x0 = X0 - 10, x1 = X0 + Wp + 10) => { const r = rng(sd), pts = [], a = r(0, 6), bb = r(0, 6); for (let x = x0; x <= x1; x += tr ? 16 : 26) pts.push([x, y - Math.sin(x / 150 + a) * amp - Math.sin(x / 61 + bb) * amp * .4 - (tr ? r(0, 5) : 0)]); let d = `M${PT(x0, Hp)}L${PT(pts[0][0], pts[0][1])}`; for (let i = 1; i < pts.length; i++) { const q = pts[i], o2 = pts[i - 1]; d += tr ? `A${n1(r(8.4, 11.4))} ${n1(r(8, 10))} 0 0 1 ${PT(q[0], q[1])}` : `Q${PT(o2[0] + 13, o2[1] + (i % 2 ? -4 : 3))} ${PT(q[0], q[1])}`; } add(P(d + `V${Hp}Z`, col)); return x => { const i = Math.max(0, Math.min(pts.length - 2, Math.floor((x - x0) / (tr ? 16 : 26)))); return pts[i][1]; }; };
+  const mist = (y, h, a) => { const n = "mi" + Math.round(y); def(lin(id + n, [[0, c.mist, 0], [.5, c.mist, a], [1, c.mist, 0]])); add(`<rect x="${X0}" y="${n1(y - h / 2)}" width="${Wp}" height="${h}" fill="${U(n)}"/>`); };
+  // the roof comb of some other temple, far off above the trees
+  const farTemple = (x, y, s) => add(G(P("M-17 0L-9 -26H-7V-32H7V-26H9L17 0Z", mix(c.m2, c.gold.l, dk ? .14 : .42)) + P("M2 0L1 -26H7V-32H7V-26H9L17 0Z", mix(c.m2, c.gold.s, dk ? .1 : .3)) + P("M-6 -32V-42H-4V-46H4V-42H6V-32Z", mix(c.m2, c.gold.l, dk ? .2 : .5)), `translate(${x} ${n1(y)}) scale(${s})`));
+  // big leaves close to us in the lower corners, whole, growing up out of the frame's foot
+  const corner = f => { const A = [c.leaf.l, c.leaf.f, c.leaf.s, c.leaf.h], B = [c.leaf.f, c.leaf.s, c.leaf.d, c.leaf.l]; if (f === 0) { add(AN("s-swayb", bananaLeaf(66, 830, -1.42, 178, 27, .62, B, 6), "--a:1.2deg;animation-duration:7s"), AN("s-swayb", monstera(232, 838, -1.5, 100, 44, B, .5), "--a:1.4deg;animation-duration:6.4s;animation-delay:-2s"), "", AN("s-swayb", monstera(150, 846, -1.75, 128, 60, A, .35), "--a:1.4deg;animation-duration:5.6s"), bananaLeaf(30, 836, -.95, 140, 26, .9, A, 4), heliconia(208, 838, 1.06));
+      add(AN("s-swayb", bananaLeaf(1268, 836, -1.75, 170, 28, -.6, B, 9), "--a:1.2deg;animation-duration:7.4s"), monstera(1236, 842, -1.75, 96, 42, A, -.4)); }
+    else { add(liana(14, 168, 0, 3), liana(-40, 210, -1, 6), liana(374, 142, -2, 5), liana(440, 190, -1.4, 8)); add(AN("s-swayb", bananaLeaf(396, 852, -2.0, 150, 24, -.5, B, 9), "--a:1.2deg;animation-duration:7.4s"), heliconia(352, 850, .95, 1), monstera(388, 862, -2.1, 104, 46, A, -.3), AN("s-swayb", bananaLeaf(-14, 858, -1.2, 110, 24, .8, B, 6), "--a:1.2deg;animation-duration:7s"), monstera(40, 868, -1.3, 92, 42, A, .4), monstera(118, 884, -1.5, 84, 40, B, .3)); } };
+  // by night: the light of every lamp, fire and doorway, in the air and on the ground
+  const night = () => { if (!dk) return; def(`<g id="${id}gl">${halo(0, -27, 26, .62)}${pool(0, 1, 46, 11, .85)}</g><g id="${id}gh">${halo(0, -27, 32, .7)}</g>`); let a = "", bb = "", d = ""; LT.lamps.forEach(([x, y, k, w], i) => { const u = use(id + (w ? "gh" : "gl"), x, y, k); if (i % 2) a += u; else bb += u; }); LT.doors.forEach(([x, y, w, h]) => { d += pool(x, y + 1.5, w * 1.7, Math.max(2.2, w * .42), .9) + halo(x, y - h * .4, Math.max(w, h) * 1.1, .42); }); LT.bowls.forEach(([x, y, k]) => { d += halo(x, y - 27 * k, 26 * k, .8); });
+    add(d, AN("s-glow", a, "--lo:.78;animation-duration:3.4s"), AN("s-glow", bb, "--lo:.8;animation-duration:4.3s;animation-delay:-1.7s")); LT.fires.forEach(([x, y, s], i) => add(AN("s-glow", halo(x, y - 32 * s, 52 * s, .8) + pool(x, y + 1, 84 * s, 17 * s, .95), `--lo:.76;animation-duration:${2.6 + i * .5}s`))); };
+  // a terrace of the hill the city climbs: its retaining wall with a pale coping, and the ground on top of it
+  const terrace = (x0, x1, y0, y1, D, D1, sd, green = 1) => { const m = far(c.stone, D), r = rng(sd), k = V.s(D); let s = P(poly([p(x0, y1, D), p(x1, y1, D), p(x1, y1, D1), p(x0, y1, D1)]), hz(green ? c.lawn : c.earth, D)); const A = p(x0, y0, D), B = p(x1, y1, D), h = A[1] - B[1]; s += P(rect(A[0], B[1], B[0] - A[0], h), m.f) + P(rect(A[0], B[1] + 2.4 * k, B[0] - A[0], 2.6 * k), m.s, op(.55)); let j = ""; for (let y = B[1] + 8 * k; y < A[1] - 2; y += 8 * k) for (let x = A[0] + r(4, 24); x < B[0]; x += r(24, 60)) j += `M${PT(x, y)}h${n1(r(5, 14))}`; s += Sk(j, m.s, .9, op(.8)) + P(rect(A[0], B[1] - .8 * k, B[0] - A[0], 3.2 * k), m.t) + P(rect(A[0], A[1] - 2, B[0] - A[0], 2), m.s, op(.5)); return s; };
+  // plants along the foot or the top of a wall
+  const hedge = (x0, x1, y, D, n, sd, s0 = .8) => { const r = rng(sd); let s = ""; for (let i = 0; i < n; i++) s += plant(["bu", "bf", "tu", "bu"][Math.floor(r(0, 3.99))], lerp(x0, x1, (i + r(.2, .8)) / n), y, D + r(-4, 4), s0 * r(.75, 1.2)); return s; };
+  // the paved lane along a terrace, with its lamps
+  const lane = (x0, x1, y, D, w, sd, t0, t1, lamps = [], o) => { const s = road([[x0, D], [(x0 + x1) / 2, D + 2], [x1, D]], y, w, {seed: sd, t0, t1, st: 16, up: 1.5, o}); return s + lamps.map(x => lamp(x, y, D + w * .5 + 3)).join(""); };
+
+  // the cliff with everything that grows on it: forest along the top, lianas down its face, ferns on the ledges
+  const cliffAt = (x, y, q) => { ["lamps", "doors"].forEach(k => { LT[k] = LT[k].filter(l => l[0] < x - (k === "doors" ? 186 : 160) * q); }); const at = (u, v) => [x + u * q, y + v * q]; const back = [[-120, -96, 1.2, 1], [-88, -122, 1.5, 0], [-44, -140, 1.7, 2], [8, -150, 1.9, 1], [60, -146, 1.6, 0], [104, -158, 1.9, 2], [152, -156, 1.7, 1], [200, -152, 1.9, 0], [244, -158, 1.7, 2]];
+    let pa = use(id + "pa2", ...at(-66, -84), .95 * q) + use(id + "pa0", ...at(128, -112), 1.1 * q); const bt = back.map(([u, v, z, i]) => tree(...at(u, v), z * q, i)).join("");
+    add(pa, bt, G(cliff(), `translate(${x} ${y}) scale(${q})`));
+    [[-134, -78, 1.05, 2], [-104, -104, .95, 1], [-76, -112, .7, 0], [-34, -128, .85, 1], [2, -126, .62, 2], [38, -130, .9, 0], [82, -132, 1.1, 1], [118, -138, .8, 2], [150, -132, 1.15, 0], [196, -132, .95, 1], [236, -136, 1.2, 2]].forEach(([u, v, z, i]) => add(tree(...at(u, v), z * q, i)));
+    [[-126, -64, 118, 2], [-98, -88, 60, 6], [104, -116, 74, 4], [132, -118, 170, 9], [166, -112, 96, 5]].forEach(([u, v, L, sd]) => add(G(liana(0, L, -sd * .7, sd), `translate(${at(u, v).map(n1).join(" ")}) scale(${q})`)));
+    [["tu", -150, 112, 1], ["bu", -140, 118, .8], ["bf", 142, 162, 1], ["tu", 160, 160, 1.2], ["bu", -116, 200, 1], ["tu", -124, 203, 1.1], ["bf", 118, 199, .9], ["tu", 128, 202, 1], ["bu", -160, 238, 1.2], ["tu", 208, 30, 1], ["bu", 226, 192, 1.1], ["tu", -82, 118, .8], ["bu", -76, 286, 1.2], ["tu", 116, 272, 1.3], ["bu", 128, 278, 1.1], ["bf", -130, 288, 1.2]].forEach(([n, u, v, z]) => add(use(id + n, ...at(u, v), z * q))); };
+  // where the falls meet the pool: rocks, foam in two rows and a drift of mist
+  const fallsFoot = (x, y, q) => { [[-112, 5, 20, 11], [-84, 10, 13, 7], [118, 7, 27, 12], [92, 15, 13, 6], [6, 6, 9, 6]].forEach(([u, v, w, h]) => { const X = x + u * q, Y = y + v * q; w *= q; h *= q; add(P(`M${PT(X - w, Y + 3)}L${PT(X - w * .8, Y - h * .5)}L${PT(X - w * .2, Y - h)}L${PT(X + w * .5, Y - h * .8)}L${PT(X + w, Y + 3)}Z`, c.cliff.s), P(`M${PT(X - w, Y + 3)}L${PT(X - w * .8, Y - h * .5)}L${PT(X - w * .2, Y - h)}L${PT(X + w * .1, Y - h * .5)}L${PT(X - w * .3, Y + 3)}Z`, c.cliff.l)); });
+    add(G(foam(-60, 0, 54, 7) + foam(-14, 3, 44, 8) + foam(26, 1, 40, 9) + foam(64, 3, 52, 10), `translate(${x} ${y}) scale(${q})`)); def(rad(id + "ms", [[0, dk ? "#FFE9B8" : "#FFFDF0", dk ? .5 : .8], [1, dk ? "#FFE0A0" : "#FFF6D8", 0]])); add(AN("s-glow", `<ellipse cx="${x}" cy="${n1(y - 14 * q)}" rx="${n1(128 * q)}" ry="${n1(34 * q)}" fill="${U("ms")}"/>`, "--lo:.6;animation-duration:7s")); };
+  // the near bank: grass along its lip, tufts and small flowers thinning out toward us, stones at the water's edge
+  const nearBank = near => { const r = rng(33), ey = x => { for (let k = 1; k < near.length; k++) if (x <= near[k][0]) { const [a, u] = near[k - 1], [e, v] = near[k]; return u + (v - u) * (x - a) / (e - a); } return near[near.length - 1][1]; }; let bl = "", st = "", sh = "", pt = "", fl = ""; const x1 = near[near.length - 1][0], onRoad = (x, y) => tall ? x > 148 + Math.max(0, y - 690) * .1 && x < 252 + Math.max(0, y - 630) * .42 : x > 744 + (y - 740) * .9 && x < 850 + (y - 740) * 1.9;
+    for (let x = near[0][0]; x < x1; x += r(17, 34)) { if (onRoad(x, ey(x) + 6)) continue; bl += blades(x, ey(x) + 3, 3, r(6, 13), 1, r); if (r(0, 1) < .2) { const w = r(5, 10), y = ey(x) + 2; st += `M${PT(x - w, y + 2)}Q${PT(x - w * .9, y - w * .6)} ${PT(x - w * .1, y - w * .62)}Q${PT(x + w * .9, y - w * .5)} ${PT(x + w, y + 2)}Z`; sh += ell(x - w * .3, y - w * .34, w * .4, w * .13); } }
+    for (let i = 0; i < 20; i++) { const x = r(near[0][0], x1), y = lerp(ey(x) + 12, tall ? 840 : 796, Math.pow(r(0, 1), .8)); if (onRoad(x, y)) continue; pt += blades(x, y, 3, r(5, 9), .8, r); if (i % 4 === 0) fl += [0, 1, 2].map(k => circ(x + 6 + k * 5, y - 3 - (k % 2) * 3, 1.3)).join(""); }
+    add(P(st, dk ? "#4A5478" : "#C9BE9C"), P(sh, "#FFFFFF", op(dk ? .15 : .5)), P(bl, c.leaf.l), P(pt, c.leaf.l, op(.75)), P(fl, dk ? "#C9A24C" : "#FFD95E")); };
+  const wide = () => { const PX = 322;
+    sky(330, 178, 92);
+    add(AN("s-cloudx", cloud(1010, 128, 1.05, 0), "animation-duration:38s"), AN("s-cloudx", cloud(690, 214, .62, 1), "animation-duration:52s;animation-delay:-20s"), AN("s-cloudx", cloud(128, 84, .8, 1), "animation-duration:46s;animation-delay:-9s"));
+    // ---------- the hills, and mist in the valleys ----------
+    range(334, 22, 5, c.m1, 0); mist(352, 70, .5); const fy = range(368, 13, 12, c.m2, 1, 400); farTemple(604, fy(604) + 10, .62); farTemple(884, fy(884) + 8, .5); mist(392, 60, dk ? .32 : .55); range(396, 9, 23, c.m3, 1);
+    // the hill the city stands on
+    add(P("M430 660C486 610 500 560 520 510C534 470 570 436 640 416C740 398 880 396 1000 404V660Z", hz(c.lawn, 1100)));
+    for (let i = 0; i < 17; i++) add(tree(545 + i * 25 + (i % 3) * 5, 424 - (i % 4) * 3, .68 + (i % 3) * .1, i, 1));
+    // ---------- the city, from the top terrace down to the river ----------
+    // terraces: [ground height, front depth]; the great street climbs them by a stair at each
+    const Y = [0, 17, 41, 70, 104], D = [-120, 62, 262, 520, 840, 1240], SX = d => { const q = [[-60, -52], [62, -40], [160, -26], [262, 0], [400, 30], [520, 30], [680, 6], [840, -14], [1000, -14]]; for (let i = 1; i < q.length; i++) if (d <= q[i][0]) { const [a, u] = q[i - 1], [e, v] = q[i], t = (d - a) / (e - a); return u + (v - u) * t; } return -14; };
+    const run = (d0, d1, y, w, sd, t0, t1) => { const pt = []; for (let i = 0; i <= 4; i++) { const d = lerp(d0, d1, i / 4); pt.push([SX(d), d]); } return road(pt, y, w, {seed: sd, t0, t1, st: 13}); };
+    const stairAt = (j, w, n) => flight(SX(D[j]), Y[j - 1], Y[j], D[j] - n * 2.6, w, n, far(c.stone, D[j]), 2.6, 5);
+    // the top: a temple at the end of the street, with a house and trees either side
+    add(terrace(-330, 260, Y[3], Y[4], D[4], D[5], 3), tree(...p(-300, Y[4], 1000), .62, 1, 1), tree(...p(-250, Y[4], 1060), .7, 0, 1), lane(-320, 250, Y[4], 885, 44, 31, 4.4, 5, [-240, -80, 60, 200], 0), run(850, 1000, Y[4], 46, 21, 4, 4.4), temple(SX(1000), Y[4], 1010, 176, 3, 22, {T: 1}), house(-196, Y[4], 960, 74, 28), tree(...p(-128, Y[4], 1010), .5, 2, 1), palace(156, Y[4], 960, 124, 40, {doors: 3, band: "disc", comb: .56, cn: 4}), tree(...p(250, Y[4], 950), .7, 2, 1), hedge(-300, -40, Y[4], 845, 9, 5), hedge(30, 240, Y[4], 845, 7, 6), stairAt(4, 46, 8), lamp(SX(840) - 34, Y[4], 842), lamp(SX(840) + 34, Y[4], 842));
+    // the third: the round observatory, a palace, houses
+    add(terrace(-320, 235, Y[2], Y[3], D[3], D[4], 8), tree(...p(-300, Y[3], 740), .8, 1, 1), lane(-320, 230, Y[3], 575, 48, 33, 3.6, 4.3, [-230, -110, 100, 200], 0), run(530, 800, Y[3], 48, 22, 3.4, 4), palace(-214, Y[3], 660, 150, 44, {doors: 5, band: "lattice", comb: .5, cn: 5, bg: c.coral}), house(-84, Y[3], 670, 66, 27), palm(-130, Y[3], 730, 0, 1.1), observatory(134, Y[3], 636, 36), palm(56, Y[3], 720, 2, .95), palm(222, Y[3], 640, 0, 1), hedge(-300, -10, Y[3], 526, 11, 15), hedge(70, 230, Y[3], 526, 6, 16), stairAt(3, 48, 8), lamp(SX(520) - 35, Y[3], 523), lamp(SX(520) + 35, Y[3], 523));
+    // the second: the tall tower, the colonnade
+    add(terrace(-300, 210, Y[1], Y[2], D[2], D[3], 13), tree(...p(-90, Y[2], 470), .7, 0), lane(-290, 200, Y[2], 316, 50, 35, 2.9, 3.7, [-76, 78], 0), run(272, 500, Y[2], 50, 23, 2.7, 3.4), tower(-212, Y[2], 392, 46, 4, 21), house(-128, Y[2], 400, 70, 27, {dx: 6}), palm(-168, Y[2], 420, 2, .9), palm(-64, Y[2], 430, 0, .95), colonnade(128, Y[2], 398, 128, 40, 6), palm(206, Y[2], 420, 1, 1), hedge(-280, -34, Y[2], 268, 9, 25), hedge(36, 200, Y[2], 268, 6, 26), stairAt(2, 50, 7), lamp(SX(262) - 36, Y[2], 265), lamp(SX(262) + 36, Y[2], 265));
+    // the first: a palace with a garden roof, a small temple
+    add(terrace(-260, 175, Y[0], Y[1], D[1], D[2], 18), lane(-250, 170, Y[1], 112, 50, 37, 2.2, 3, [-196, 64], 0), run(70, 250, Y[1], 52, 24, 2, 2.7), palace(-170, Y[1], 176, 132, 44, {doors: 3, T: 1, band: "fret", garden: 1, dp: 50}), palm(-250, Y[1], 200, 0, 1), temple(96, Y[1], 176, 104, 2, 17, {sb: 11, dp: 60}), palm(168, Y[1], 200, 0, 1.05), hedge(-240, -80, Y[1], 68, 7, 35), hedge(4, 170, Y[1], 68, 7, 36), stairAt(1, 52, 6), lamp(SX(62) - 37, Y[1], 65), lamp(SX(62) + 37, Y[1], 65));
+    // ---------- the cliff, the sun mask and the golden falls ----------
+    const M = [1088, 344]; cliffAt(M[0], M[1], 1);
+    // ---------- the ground by the river: the plaza, the causeway, the landing ----------
+    add(P(poly([p(-1000, 0, 420), [560, 520], p(-210, 0, 60), p(190, 0, 60), p(196, 0, 0), p(196, 0, -120), p(-1000, 0, -120)]), c.lawn));
+    add(P(ell(130, 566, 120, 12) + ell(96, 588, 90, 8), c.lawnS, op(.5)));
+    [[92, 548, .9, 0], [70, 566, 1.1, 1], [112, 562, .8, 2], [60, 590, 1, 0]].forEach(([x, y, s, i]) => add(tree(x, y, s * 1.3, i)));
+    add(use(id + "ce", 104, 606, 1.25));
+    // ---------- the pyramid on its plaza ----------
+    const ped = pyramid(PX, {ox: .085}), qx = x => (x - V.vx) / V.s(-120);
+    add(pave(-790, -232, 0, -112, 46, {rows: 8, sw: 36, seed: 6, lit: [[1.35, -560, -400], [1.55, -400, -232], [1.6, -790, -560]]}));
+    add(road([[-236, -62], [-160, -62], [-60, -62], [60, -64], [130, -66], [196, -70]], 0, 66, {seed: 41, t0: 1.6, t1: 2.9, st: 13}), road([[-52, -96], [-52, -40], [-48, 20], [-44, 48]], 0, 60, {seed: 42, t0: 1.9, t1: 2.2, st: 12, up: 1}));
+    add(`<g id="${id}py">`, ped.svg, "</g>"); add(palm(-218, 0, 40, 0, 1.1), house(-152, 0, 16, 82, 31, {dx: -6}), palm(-98, 0, 34, 2, .8));
+    add(brazier(PX - 118, 622, 1.05, 2), brazier(PX + 104, 622, 1.05, 0));
+    add(market(0, 0, -8, [[52, 56, 24, c.coral, c.cream, 0], [116, 50, 22, c.teal, "#FFD66A", 1], [170, 40, 21, "#F0B63C", c.coral, 2]]), hedge(-236, -96, 0, -22, 5, 45, .9), hedge(20, 180, 0, -26, 4, 46, .9));
+    [-180, -104, 2, 74, 146].forEach(x => add(lamp(x, 0, -26, 1.1)));
+    // ---------- the river: a stone quay on the far side, the pool under the falls ----------
+    const wy = -14, far0 = p(0, wy, -120)[1], topY = p(0, 0, -120)[1], qR = p(196, 0, -120)[0];
+    const near = [[-20, 762], [120, 760], [300, 757], [480, 752], [640, 746], [760, 741], [880, 731], [1000, 716], [1100, 700], [1200, 690], [1300, 686]], bankD = smooth(near, false);
+    const riv = `M-20 ${n1(far0)}H${n1(qR)}L${n1(qR + 4)} 622L1010 612H1300V690L` + smooth(near.slice().reverse(), false).slice(1) + "Z";
+    def(lin(id + "wat", c.water) + `<clipPath id="${id}rc"><path d="${riv}"/></clipPath>` + rad(id + "gp", [[0, dk ? "#FFD372" : "#FFDF7E", dk ? .9 : 1], [.45, dk ? "#E0A040" : "#F7C654", dk ? .5 : .75], [1, dk ? "#C98A34" : "#F2B840", 0]]));
+    add(P(riv, U("wat")), `<g clip-path="url(#${id}rc)">`);
+    // the gold of the falls spreads out over the pool; the pyramid and the quay stand on their heads in the water
+    add(`<g ${op(dk ? .34 : .42)} transform="translate(0 ${n1(2 * p(0, wy, 0)[1])}) scale(1 -1)"><use href="#${id}py"/></g>`, `<ellipse cx="1100" cy="634" rx="250" ry="62" fill="${U("gp")}"/>`);
+    const rip = rng(64); let rh = "", rs = "", rg = ""; for (let i = 0; i < 54; i++) { const x = rip(20, 1260), t = Math.pow(rip(0, 1), .8), y = lerp(far0 + 6, 744, t), w = rip(12, 34) * (.6 + t * .7), h = rip(1.1, 2) * (.7 + t * .8); if (x > 1000 && y < 670) rg += ripple(x, y, w, h); else if (x > 800 && y < 700 && i % 2) rg += ripple(x, y, w, h); else if (i % 3) rh += ripple(x, y, w, h); else rs += ripple(x, y, w * 1.3, h * 1.4); }
+    add(P(rs, c.wSh, op(.35)), AN("s-shim", P(rh, c.wHi, op(dk ? .45 : .7)), "--sx:9px;animation-duration:6s;animation-delay:-3s"), P(rg, c.fall.w, op(.75)), `<rect x="-20" y="${n1(far0)}" width="${n1(qR + 20)}" height="12" fill="${dk ? "#04101F" : "#0F5560"}" ${op(.28)}/>`, "</g>");
+    // the quay's face
+    add(P(rect(-20, topY, qR + 20, far0 - topY), c.stone.f), P(rect(-20, topY + 5, qR + 20, 4), c.stone.s, op(.6)), P(rect(-20, far0 - 3, qR + 20, 3), c.stone.d, op(.45))); { const r = rng(19); let j = ""; for (let x = 0; x < qR; x += r(20, 38)) j += `M${n1(x)} ${n1(topY + 5)}v${n1(far0 - topY - 5)}`; add(Sk(j, c.stone.s, 1.1, op(.9)), P(rect(-20, topY - 1.5, qR + 22, 5.5), c.path.k), P(rect(-20, topY + 3.4, qR + 22, 1.2), c.path.j));
+      // it ends in a pier of its own, with a step down to the pool
+      const st = c.stone, h = far0 - topY; add(P(rect(qR + 1, topY + h * .55, 26, h * .45 + 3), st.f) + P(rect(qR + 1, topY + h * .55, 26, 3.4), st.t) + P(rect(qR + 20, topY + h * .55 + 3.4, 7, h * .45 - .4), st.s) + P(rect(qR - 13, topY - 5, 17, h + 8), st.f) + P(rect(qR - 1, topY - 5, 5, h + 8), st.s) + P(rect(qR - 15, topY - 8.5, 21, 4.6), st.t) + P(rect(qR - 15, topY - 4, 21, 1.2), st.s), P(ripple(qR + 6, far0 + 6, 34, 1.8), c.wHi, op(.8))); }
+    // the pyramid's own water stair
+    { const st = c.stone, x = PX - 6, w = 128, n = 5, h = (far0 - topY + 10) / n; let s = P(rect(x - w / 2 - 14, topY - 4, 14, far0 - topY + 14), st.f) + P(rect(x + w / 2, topY - 4, 14, far0 - topY + 14), st.f) + P(rect(x + w / 2 + 9, topY - 4, 5, far0 - topY + 14) + rect(x - w / 2 - 5, topY - 4, 5, far0 - topY + 14), st.s) + P(rect(x - w / 2 - 15, topY - 7, 16, 4) + rect(x + w / 2 - 1, topY - 7, 16, 4), st.t); for (let i = 0; i < n; i++) s += P(rect(x - w / 2 - i * 1.6, topY + i * h, w + i * 3.2, h * .5), st.t) + P(rect(x - w / 2 - i * 1.6, topY + i * h + h * .5, w + i * 3.2, h * .5), st.s); add(s, P(ripple(x, far0 + 11, w * .66, 2.4), c.wHi, op(.8))); }
+    fallsFoot(1088, 616, 1);
+    // ---------- boats ----------
+    add(P(ripple(520, 714, 104, 6), c.wSh, op(.4)), AN("s-bob", G(raft(), "translate(520 708) scale(1.06)"), "--b:-3px;animation-duration:6s"), P(ripple(516, 717, 88, 1.6), c.wHi, op(.8)));
+    add(P(ripple(196, 736, 46, 4), c.wSh, op(.4)), AN("s-bob", G(canoe(1), "translate(196 734)"), "--b:-2.4px;animation-duration:5s;animation-delay:-2s"), P(ripple(194, 738, 40, 1.4), c.wHi, op(.8)));
+    add(P(ripple(968, 668, 36, 3), c.wSh, op(.4)), AN("s-bob", G(canoe(0), "translate(968 667) scale(.78)"), "--b:-2px;animation-duration:5.4s;animation-delay:-1s"));
+    // ---------- the bridge, the near bank and its path ----------
+    add(bridge([-92, -118], [2, -296], 48, 0, 0, wy, 3, {hump: 11, t0: 2, t1: 2.5}));
+    def(lin(id + "bk", [[0, c.leaf.l], [.16, c.leaf.f], [1, mix(c.leaf.s, c.leaf.d, .4)]])); add(P(bankD + "V820H-20Z", U("bk")), Sk(bankD, c.leaf.h, 3, op(.8)));
+    add(road([[-2, -286], [8, -316], [34, -356], [74, -396], [110, -440]], 0, 50, {seed: 43, t0: 2.5, t1: 3.2, st: 9, up: 4}));
+    nearBank(near);
+    // lamps on the bridge, a fire each side of the road's end
+    { const B = LT.bridge; [[.03, .5], [.03, -.5], [.95, .5], [.84, -.47], [.5, .5], [.45, -.5]].forEach(([t, u]) => { const q = B.at(t, u * B.w, B.cam(t) + 7), k = V.k / V.z(lerp(-118, -296, t)); LT.lamps.push([q[0], q[1], k * .8, 1]); add(use(id + "lm" + (lampN++ % 3), q[0], q[1], k * .8)); }); }
+    add(use(id + "bu", 868, 776, 1.5), use(id + "bf", 1034, 778, 1.6), G(stela(), "translate(962 774)"), use(id + "tu", 892, 780, 1.7), use(id + "bf", 1060, 784, 1.3), use(id + "tu", 1024, 782, 1.5), brazier(1070, 776, 1.12, 1), brazier(724, 778, 1.2, 0));
+    add(P(ripple(604, 744, 16, 1.6), c.wHi, op(.8)), egret(604, 744, .86));
+    corner(0);
+    add(AN("s-cg-fly", G(use(id + "mc0", 0, 0), "translate(640 122) scale(1.2)"), "--w:760px;--e:-760px;animation-duration:38s"), AN("s-cg-fly", G(use(id + "mc1", 0, 0), "translate(752 176) scale(.92)"), "--w:640px;--e:-880px;animation-duration:44s"));
+    add(`<g class="s-f-hide" style="--t:2.9s;--l:4s">${G(perched(0), "translate(1022 420) scale(.82)") + G(perched(1), "translate(1155 420) scale(-.78 .78)")}</g>`, morpho(236, 684, .62, 14, 1), morpho(1000, 566, .6, -18, 1.6), iguana(628, 641, .46, -1));
+    FIN = {disc: ped.disc, dr: ped.dr, pool: [1156, 640, 146], mask: [M[0], M[1], 190], birds: [[1022, 408, .8, 0, 2.9, -560, -330], [1155, 408, .8, 1, 3.1, 170, -430], [600, 470, .7, 0, 3.3, 420, -420], [700, 420, .62, 1, 3.5, 330, -470], [650, 440, .8, 1, 3.1, 560, -330], [566, 500, .74, 0, 3.6, 640, -520], [836, 412, .6, 0, 3.8, 260, -420]]}; };
+  const tallPic = () => { const g0 = D => p(0, 0, D)[1];
+    sky(195, 152, 80);
+    add(AN("s-cloudx", cloud(46, 236, .62, 1), "animation-duration:44s"), AN("s-cloudx", cloud(352, 128, .6, 0), "animation-duration:52s;animation-delay:-20s"), AN("s-cloudx", cloud(-70, 130, .8, 0), "animation-duration:58s;animation-delay:-9s"));
+    range(352, 20, 5, c.m1, 0); mist(366, 60, .5); const fy = range(382, 11, 12, c.m2, 1); farTemple(-62, fy(-62) + 8, .6); mist(402, 50, dk ? .3 : .5); range(414, 8, 23, c.m3, 1);
+    // ---------- what an upright tablet also sees: the terraced city on the left, the cliff and the falls on the right ----------
+    add(P(poly([p(-900, 0, 420), p(900, 0, 420), p(900, 0, -300), p(-900, 0, -300)]), c.lawn));
+    add(terrace(-620, -150, 0, 24, 330, 700, 8), house(-420, 24, 420, 84, 30), palm(-350, 24, 440, 1, 1), palace(-300, 24, 400, 110, 42, {doors: 3, band: "disc", comb: .5, cn: 4}), palm(-470, 24, 380, 0, 1.1), lane(-610, -240, 24, 352, 40, 31, 3, 3.6, [-400, -330], -240));
+    add(terrace(-560, -230, 0, 12, 90, 300, 9), tower(-372, 12, 160, 48, 4, 22), house(-300, 12, 150, 78, 30), palm(-332, 12, 190, 2, 1), palm(-250, 12, 130, 0, .95), hedge(-420, -240, 12, 96, 6, 25));
+    add(tree(6, 470, 1.5, 0), tree(-14, 482, 1.3, 1), tree(376, 470, 1.4, 2));
+    cliffAt(456, 356, .6);
+    // ---------- the pyramid and its plaza ----------
+    const ped = pyramid(195, {vs: 1.2, disc: 1.06});
+    add(pave(-262, 262, 0, -74, 24, {rows: 6, sw: 32, seed: 6, lit: [[1.35, -80, 80], [1.6, -262, -80], [1.6, 80, 262]]}), `<g id="${id}py">`, ped.svg, "</g>");
+    add(brazier(195 - 78, g0(-60), .8, 2), brazier(195 + 78, g0(-60), .8, 0));
+    // ---------- the streets below it ----------
+    add(road([[-520, -98], [-200, -98], [0, -98], [200, -98], [330, -98]], 0, 40, {o: 0, seed: 41, t0: 1.9, t1: 2.9, st: 13, up: 1}));
+    // left: a palace with a garden on its roof, a house by the quay; right: the round observatory, the market
+    add(palm(-222, 0, -128, 0, .95), palace(-158, 0, -150, 112, 34, {doors: 3, T: 1, band: "fret", garden: 1, dp: 44, dw: 11}), observatory(158, 0, -156, 26), palm(204, 0, -140, 1, 1), hedge(-215, -95, 0, -172, 5, 35, .9), hedge(66, 116, 0, -170, 2, 36, .9));
+    add(road([[-420, -204], [-200, -204], [0, -204], [180, -204], [250, -206]], 0, 40, {o: 0, seed: 47, t0: 2.2, t1: 3, st: 12, up: 1}), road([[0, -70], [0, -130], [0, -200], [0, -300]], 0, 64, {seed: 42, t0: 1.6, t1: 2.3, st: 12, up: 1}));
+    [[-44, -142], [44, -142], [-46, -230], [46, -230], [-112, -230], [112, -230]].forEach(([x, D]) => add(lamp(x, 0, D, 1.05)));
+    add(house(-168, 0, -262, 80, 29, {dx: 8}), palm(-112, 0, -250, 1, .82), hedge(-112, -48, 0, -262, 3, 45, .85), market(0, 0, -262, [[82, 46, 23, c.coral, c.cream, 0], [136, 48, 22, c.teal, "#FFD66A", 1]]), palm(178, 0, -258, 0, .95), hedge(56, 160, 0, -284, 4, 46, .8));
+    // ---------- the channel from the falls ----------
+    const wy = -14, dq = -306, dn = -432, topY = g0(dq), far0 = p(0, wy, dq)[1], ny = g0(dn), near = [[-140, ny + 4], [-60, ny + 1], [40, ny - 1], [130, ny + 1], [200, ny + 2], [280, ny], [350, ny + 3], [430, ny + 8], [530, ny + 12]], riv = `M-140 ${n1(far0)}H398L404 530L420 521H530V${n1(ny + 20)}L` + smooth(near.slice().reverse(), false).slice(1) + "Z";
+    def(lin(id + "wat", c.water) + `<clipPath id="${id}rc"><path d="${riv}"/></clipPath>` + rad(id + "gp", [[0, dk ? "#FFD372" : "#FFDF7E", .95], [.45, dk ? "#E0A040" : "#F7C654", .7], [1, dk ? "#C98A34" : "#F2B840", 0]]));
+    const rip = rng(64); let rh = "", rs = "", rg = ""; for (let i = 0; i < 26; i++) { const x = rip(-120, 520), y = lerp(far0 + 6, ny - 1, rip(0, 1)), w = rip(12, 30), h = rip(1, 1.8); if (x > 400) rg += ripple(x, y - 16, w, h); else if (i % 3) rh += ripple(x, y, w, h); else rs += ripple(x, y, w * 1.3, h * 1.4); }
+    add(P(riv, U("wat")), `<g clip-path="url(#${id}rc)">`, P(poly([[60, far0], [330, far0], [300, ny + 10], [90, ny + 10]]), dk ? "#C08A3C" : "#F2C860", op(.24)), `<ellipse cx="458" cy="546" rx="150" ry="58" fill="${U("gp")}"/>`, P(rs, c.wSh, op(.35)), AN("s-shim", P(rh, c.wHi, op(dk ? .45 : .7)), "--sx:7px;animation-duration:6s;animation-delay:-3s"), P(rg, c.fall.w, op(.75)), `<rect x="-140" y="${n1(far0)}" width="538" height="9" fill="${dk ? "#04101F" : "#0F5560"}" ${op(.28)}/>`, "</g>");
+    { const r = rng(19); let j = ""; for (let x = -136; x < 398; x += r(22, 40)) j += `M${n1(x)} ${n1(topY + 5)}v${n1(far0 - topY - 5)}`; add(P(rect(-140, topY, 538, far0 - topY), c.stone.f), P(rect(-140, topY + 5, 538, 4), c.stone.s, op(.6)), P(rect(-140, far0 - 3, 538, 3), c.stone.d, op(.45)), Sk(j, c.stone.s, 1.1, op(.9)), P(rect(-140, topY - 2, 540, 5.5), c.path.k), P(rect(-140, topY + 3.2, 540, 1.2), c.path.j)); }
+    fallsFoot(456, 520, .6);
+    add(P(ripple(326, 610, 58, 4), c.wSh, op(.4)), AN("s-bob", G(raft(), "translate(326 607) scale(.62)"), "--b:-2px;animation-duration:6s"), P(ripple(324, 611, 50, 1.4), c.wHi, op(.8)));
+    add(P(ripple(16, 602, 32, 3), c.wSh, op(.4)), AN("s-bob", G(canoe(0), "translate(16 601) scale(.74)"), "--b:-1.6px;animation-duration:5s;animation-delay:-2s"));
+    // ---------- the bridge, the near bank, the road past the stela ----------
+    add(bridge([0, dq + 6], [3, dn - 6], 60, 0, 0, wy, 2, {hump: 5, t0: 2.4, t1: 2.8}));
+    def(lin(id + "bk", [[0, c.leaf.l], [.2, c.leaf.f], [1, mix(c.leaf.s, c.leaf.d, .4)]])); add(P(smooth(near, false) + "V850H-140Z", U("bk")), Sk(smooth(near, false), c.leaf.h, 2.4, op(.8)));
+    add(road([[3, dn + 2], [4, -470], [10, -520], [19, -580], [30, -640]], 0, 56, {seed: 43, t0: 2.8, t1: 3.7, st: 7, up: 4}));
+    nearBank(near);
+    { const B = LT.bridge; [[.06, .5], [.06, -.5], [.95, .5], [.95, -.5]].forEach(([t, u]) => { const q = B.at(t, u * B.w, B.cam(t) + 7), k = V.k / V.z(lerp(dq, dn, t)); LT.lamps.push([q[0], q[1], k * .85, 1]); add(use(id + "lm" + (lampN++ % 3), q[0], q[1], k * .85)); }); }
+    add(use(id + "bf", 24, 690, 1.9), use(id + "bu", 6, 706, 2.2), use(id + "bf", 330, 668, 1.7), use(id + "bu", 362, 676, 2), use(id + "tu", 306, 664, 1.9), brazier(300, 706, 1.05, 1));
+    add(P(ripple(-66, 626, 12, 1.4), c.wHi, op(.8)), egret(-67, 627, .78));
+    add(G(stela(), "translate(94 757) scale(1.12)"), use(id + "tu", 24, 764, 2), use(id + "bu", 160, 768, 1.5), use(id + "tu", 178, 768, 1.4));
+    corner(1);
+    add(AN("s-cg-fly", G(use(id + "mc0", 0, 0), "translate(74 168) scale(.86)"), "--w:480px;--e:-260px;animation-duration:24s"), AN("s-cg-fly", G(use(id + "mc1", 0, 0), "translate(326 226) scale(.66)"), "--w:240px;--e:-520px;animation-duration:29s"));
+    add(morpho(292, 640, .56, 14, 1), `<g class="s-f-hide" style="--t:2.9s;--l:4s">${G(perched(0), "translate(417 402) scale(.53)")}</g>`);
+    FIN = {disc: ped.disc, dr: ped.dr, pool: [458, 546, 120], mask: [456, 356, 112], birds: [[417, 396, .53, 0, 2.9, -420, -500], [40, 470, .6, 0, 3, 330, -520], [6, 440, .5, 1, 3.3, 250, -560], [340, 470, .6, 1, 3.1, 60, -560], [368, 480, .5, 0, 3.5, -250, -600], [-20, 440, .5, 0, 3.7, 120, -480]]}; };
+  // ================================ the finish moment ================================
+  // the disc on top catches the sun (or the moon); its light runs down the great stair, over every tier's lip, and out along the roads
+  // (they carry their own stretches of light, see road()); lamps, doors and fires wake as it passes, the pool flares, the macaws go up
+  const finish = o => { const [dx, dy] = o.disc, R = o.dr, near = (x, y) => { let b = 1e9, t = 2; LT.roads.forEach(([u, v, z]) => { const e = Math.hypot(u - x, (v - y) * 1.6); if (e < b) { b = e; t = z; } }); return t; };
+    // the disc: a burst of rays that stays, and one ring of light going out
+    let ra = "", rb = ""; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + .06, w = i % 2 ? .02 : .034, L = R * [6.4, 3.9, 5.2, 3.6][i % 4], q = (u, l) => [dx + Math.cos(u) * l, dy + Math.sin(u) * l], t = poly([q(a - w * 2.2, R * 1.3), q(a, L), q(a + w * 2.2, R * 1.3)]); if (i % 2) ra += t; else rb += t; }
+    def(rad(id + "fr", [[0, "#FFF6D0", 1], [.4, dk ? "#FFE08A" : "#FFD23E", .8], [1, "#FFC02E", 0]], ` gradientUnits="userSpaceOnUse" cx="${n1(dx)}" cy="${n1(dy)}" r="${n1(R * 6.4)}"`));
+    add(`<g class="sa s-f-on s-f-pop" opacity="0" style="--l:6.7s">${halo(dx, dy, R * 4.6, dk ? .8 : .5)}${P(rb, U("fr"))}</g>`, `<g class="sa s-f-on s-f-pop" opacity="0" style="--t:.25s;--l:6.4s">${P(ra, U("fr"))}</g>`, `<g class="sa s-f-on s-f-ring" opacity="0" style="--t:.1s;--l:2.2s">${Sk(circ(dx, dy, R * 7), "#FFE9A6", 5, op(.7))}</g>`);
+    // down the stair, a flight at a time, and along the lip of each tier
+    const S = LT.stair, n = 7; for (let i = 0; i < n; i++) { const t1 = 1 - i / n, t0 = 1 - (i + 1) / n, [a, b, e, f, h] = S.lip[n - 1 - i]; add(on(.35 + i * .17, P(poly([S.at(t0, -1), S.at(t0, 1), S.at(t1, 1), S.at(t1, -1)]), "#FFE27A", op(dk ? .62 : .7)) + P(rect(a[0], a[1], b[0] - a[0], h) + rect(e[0], e[1], f[0] - e[0], h), "#FFF6C8", op(.9)))); }
+    add(on(.3, halo(...LT.tdoor[0].map((v, i) => i ? v - LT.tdoor[2] * .5 : v), LT.tdoor[2] * 2, 1)));
+    // lamps and doors, a few at a time as the light goes by
+    const fl0 = dk ? "" : flame(0, -23.4, .6, 0).replace(/ class="[^"]*"| style="[^"]*"/g, "");
+    def(`<g id="${id}lh">${halo(0, -27, dk ? 40 : 30, dk ? .9 : .55)}${fl0}</g><g id="${id}ll">${halo(0, -27, dk ? 40 : 30, dk ? .9 : .55)}${pool(0, 1, 52, 13, dk ? .9 : .7)}${fl0}</g>`);
+    const B = {}, put = (t, s) => { const k = Math.round(t / .2); (B[k] = B[k] || []).push(s); }; LT.lamps.forEach(([x, y, k, w]) => put(near(x, y) + .1, use(id + (w ? "lh" : "ll"), x, y, k))); LT.doors.forEach(([x, y, w, h]) => put(near(x, y) + .3, `<rect x="${n1(x - w * .42)}" y="${n1(y - h)}" width="${n1(w * .84)}" height="${n1(h)}" fill="#FFD66E" ${op(dk ? .5 : .85)}/>` + halo(x, y - h * .5, Math.max(w, h) * 1.4, dk ? .8 : .5))); LT.bowls.forEach(([x, y, k], i) => put(.6 + (6 - (i >> 1)) * .17, use(id + "ll", x, y, k))); LT.fires.forEach(([x, y, s]) => put(near(x, y) + .1, halo(x, y - 32 * s, 74 * s, dk ? .8 : .4) + pool(x, y + 1, 96 * s, 20 * s, 1)));
+    Object.keys(B).map(Number).sort((a, b) => a - b).forEach(k => add(on(k * .2, B[k].join(""))));
+    // the pool under the falls flares gold
+    const [px, py, pr] = o.pool; add(on(2.6, `<ellipse cx="${px}" cy="${py}" rx="${n1(pr * 1.15)}" ry="${n1(pr * .27)}" fill="${U("gp")}"/>` + P(ripple(px - pr * .3, py + pr * .05, pr * .5, 3) + ripple(px + pr * .2, py + pr * .12, pr * .44, 3) + ripple(px - pr * .1, py - pr * .05, pr * .34, 2.4), "#FFF6D0", op(.9))), [2.7, 3.3].map(t => `<g class="sa s-f-on s-f-ring" opacity="0" style="--t:${t}s;--l:2.6s">${Sk(ell(px, py, pr * .95, pr * .2), "#FFF0B4", 3, op(.9))}</g>`).join(""), on(2.8, halo(o.mask[0], o.mask[1], o.mask[2], dk ? .45 : .28)));
+    // the macaws: off their perches, out of the trees and away
+    o.birds.forEach(([x, y, s, v, t, ex, ey]) => add(G(`<g class="s-f-on s-cg-off" opacity="0" style="--t:${t}s;--x:${ex}px;--y:${ey}px">${use(id + "mc" + v, 0, 0)}</g>`, `translate(${x} ${y}) scale(${s})`))); };
+  if (tall) tallPic(); else wide();
+  night();
+  finish(FIN);
+  add(`<rect x="${X0}" width="${Wp}" height="${Hp}" fill="${U("vig")}"/>`);
+  return tight(K.svg(b, defs, "City of Gold: a stepped gold pyramid, white stone roads through a jungle city, and golden falls under a sun mask")).replace("<svg ", '<svg data-fin="7" ').replace(/viewBox="[^"]*"/, m => tall ? 'viewBox="0 0 390 844"' : m);
+};
+
+// the same picture in fewer letters: path data as steps from point to point, no spare zeros or spaces
+const num = v => { const s = String(Math.round(v * 10) / 10); return s.replace(/^(-?)0\./, "$1."); };
+const join = a => { let s = ""; a.forEach((v, i) => { const t = num(v); s += i && t[0] !== "-" && !(t[0] === "." && s.includes(".", Math.max(0, s.search(/[^\d.]?[\d.]*$/)))) ? " " + t : t; }); return s; };
+function tightPath(d) { const T = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g); if (!T) return d; let i = 0, x = 0, y = 0, sx = 0, sy = 0, c = "", out = "", last = "", hv = null, ho = 0; const r1 = v => Math.round(v * 10) / 10, N = {M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0};
+  while (i < T.length) { if (/[a-zA-Z]/.test(T[i])) c = T[i++]; const C2 = c.toUpperCase(), rel = c !== C2, n = N[C2]; if (n == null) return d; if (!n) { out += "z"; last = "z"; x = sx; y = sy; continue; } const a = T.slice(i, i + n).map(Number); i += n; if (a.length < n) return d; let q, k = C2.toLowerCase(), nx = x, ny = y;
+    if (C2 === "H") { nx = r1(rel ? x + a[0] : a[0]); q = [nx - x]; } else if (C2 === "V") { ny = r1(rel ? y + a[0] : a[0]); q = [ny - y]; }
+    else if (C2 === "A") { nx = r1(rel ? x + a[5] : a[5]); ny = r1(rel ? y + a[6] : a[6]); q = [a[0], a[1], a[2], a[3], a[4], nx - x, ny - y]; }
+    else { q = []; for (let j = 0; j < n; j += 2) { const px = r1(rel ? x + a[j] : a[j]), py = r1(rel ? y + a[j + 1] : a[j + 1]); q.push(px - x, py - y); nx = px; ny = py; } if (k === "l" && Math.abs(q[0]) < .05) { k = "v"; q = [q[1]]; } else if (k === "l" && Math.abs(q[1]) < .05) { k = "h"; q = [q[0]]; } }
+    if (k === "h" && last === "h" && hv != null && C2 !== "M") { const w = r1(hv + q[0]); out = out.slice(0, ho) + "h" + num(w); hv = w; x = nx; y = ny; continue; } if (k === "h") { hv = q[0]; ho = out.length; } else hv = null;
+    if (C2 === "M") { sx = nx; sy = ny; if (!out) k = "M"; if (c === "M") c = "L"; else if (c === "m") c = "l"; }
+    const s = join(q); out += k === last && k !== "M" && k !== "m" && k !== "h" && k !== "v" ? (s[0] === "-" ? s : " " + s) : k + s; last = k; x = nx; y = ny; }
+  return out; }
+const tight = s => s.replace(/ d="([^"]*)"/g, (_, d) => ` d="${tightPath(d)}"`).replace(/="0\.(\d)/g, '=".$1').replace(/ stroke-linecap="round"( stroke-linejoin="round")?/g, "").replace("</defs>", '</defs><g stroke-linecap="round" stroke-linejoin="round">').replace(/<\/svg>$/, "</g></svg>").replace(/<\/g><g>/g, "</g><g>");

@@ -3540,10 +3540,48 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 .fz-fin .fz-f-rise{animation:fz-f-rise var(--l,4s) ease-out var(--t,0s) both}@keyframes fz-f-rise{0%{opacity:0;transform:translate(0,0)}12%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(var(--dx,0px),var(--h,-260px))}}
 .fz-fin .fz-f-ring{transform-origin:50% 50%;animation:fz-f-ring var(--l,2.4s) ease-out var(--t,0s) both}@keyframes fz-f-ring{0%{opacity:0;transform:scale(.1)}12%{opacity:1}100%{opacity:0;transform:scale(1)}}
 /* finish: cityofgold */
+/* its own loops: flames lick, macaws beat their wings and cross the sky (away to the right, back in from the left to where they were), a morpho flits */
+.fz-cg-lick{transform-origin:50% 100%;animation:fz-cg-lick 1.7s ease-in-out infinite}@keyframes fz-cg-lick{0%,100%{transform:scale(1,1) skewX(0)}20%{transform:scale(.95,1.1) skewX(4deg)}45%{transform:scale(1.05,.92) skewX(-3deg)}70%{transform:scale(.97,1.06) skewX(-5deg)}}
+.fz-cg-wing{transform-origin:62% 100%;animation:fz-cg-wing .9s ease-in-out infinite}@keyframes fz-cg-wing{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-.42) skewX(-8deg)}}
+.fz-cg-flit{transform-origin:50% 50%;animation:fz-cg-flit .7s ease-in-out infinite alternate}@keyframes fz-cg-flit{from{transform:scaleX(1)}to{transform:scaleX(.42)}}
+.fz-cg-fly{animation:fz-cg-fly 40s linear infinite}@keyframes fz-cg-fly{0%{transform:translate(0,0)}25%{transform:translate(calc(var(--w) * .5),-22px)}49.99%{transform:translate(var(--w),-6px)}50%{transform:translate(var(--e),14px)}75%{transform:translate(calc(var(--e) * .5),-12px)}100%{transform:translate(0,0)}}
+/* the light that runs out along the roads: each stretch comes on at --t and all of it goes out together */
+.fz-fin .fz-cg-lit{animation:fz-cg-lit calc(6.9s - var(--t)) ease-in-out var(--t) both}@keyframes fz-cg-lit{0%{opacity:0}9%{opacity:1}72%{opacity:.92}100%{opacity:0}}
+.fz-fin .fz-cg-off{animation:fz-cg-off calc(6.9s - var(--t)) ease-in var(--t) both}@keyframes fz-cg-off{0%{opacity:0;transform:translate(0,0) scale(.7)}7%{opacity:1}86%{opacity:1}100%{opacity:0;transform:translate(var(--x),var(--y)) scale(1.25)}}
 /* end of finish: cityofgold */
 /* finish: dragonpeak */
+/* its own slow movement: every one of these passes through the resting picture, so nothing gathers at an edge when it's still */
+.fz-dp-fly{animation:fz-dp-fly 48s linear infinite}@keyframes fz-dp-fly{0%{transform:translate(0,0)}34%{transform:translate(calc(var(--fx) * .5),-16px)}68.5%{transform:translate(var(--fx),4px)}68.51%{transform:translate(var(--bx),10px)}100%{transform:translate(0,0)}}
+.fz-dp-lan{animation:fz-dp-lan 28s linear infinite}@keyframes fz-dp-lan{0%{transform:translate(0,0);opacity:1}25%{transform:translate(9px,-94px)}48%{opacity:1}60%{transform:translate(-4px,-225px);opacity:0}60.01%{transform:translate(8px,150px);opacity:0}74%{opacity:1}100%{transform:translate(0,0);opacity:1}}
+.fz-dp-pet{transform-origin:50% 50%;animation:fz-dp-pet 17s linear infinite}@keyframes fz-dp-pet{0%{transform:translate(0,0) rotate(0);opacity:1}20%{transform:translate(-16px,60px) rotate(70deg)}40%{transform:translate(14px,120px) rotate(150deg);opacity:1}55%{transform:translate(2px,165px) rotate(200deg);opacity:0}55.01%{transform:translate(6px,-135px) rotate(-170deg);opacity:0}68%{opacity:1}80%{transform:translate(-12px,-60px) rotate(-70deg)}100%{transform:translate(0,0) rotate(0);opacity:1}}
+.fz-dp-sea{animation:fz-dp-sea 28s ease-in-out infinite}@keyframes fz-dp-sea{0%,100%{transform:translateX(calc(var(--x,14px) * -1))}50%{transform:translateX(var(--x,14px))}}
+.fz-dp-tail{transform-origin:8% 53%;animation:fz-dp-tail 6s ease-in-out infinite}@keyframes fz-dp-tail{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(6deg)}}
+.fz-dp-bre{transform-origin:0 100%;animation:fz-dp-bre 7s ease-out infinite}@keyframes fz-dp-bre{0%{transform:translate(0,0) scale(.3);opacity:0}30%{opacity:.85}100%{transform:translate(26px,-12px) scale(1.25);opacity:0}}
+/* it wakes: the eye opens, the head lifts, it breathes out a curl of cloud, and it settles again */
+.fz-fin .fz-dp-head{animation:fz-dp-head 7s ease-in-out both}@keyframes fz-dp-head{0%,8%{transform:rotate(0) translate(0,0)}27%{transform:rotate(-7deg) translate(2px,-3px)}44%{transform:rotate(-5.5deg) translate(5px,-3px)}68%{transform:rotate(-6deg) translate(2px,-3px)}92%,100%{transform:rotate(0) translate(0,0)}}
+.fz-fin .fz-dp-mane{transform-origin:24px -8px;animation:fz-dp-mane 7s ease-in-out both}@keyframes fz-dp-mane{0%,8%{transform:rotate(0) scale(1)}24%{transform:rotate(4deg) scale(1.05,1.03)}38%{transform:rotate(-1deg) scale(1.02,.98)}52%{transform:rotate(3.5deg) scale(1.05,1.03)}70%{transform:rotate(-1deg) scale(1.01,.99)}92%,100%{transform:rotate(0) scale(1)}}
+.fz-fin .fz-dp-wh{transform-origin:125px -6px;animation:fz-dp-wh 7s ease-in-out both}@keyframes fz-dp-wh{0%,6%{transform:rotate(0)}22%{transform:rotate(-9deg)}38%{transform:rotate(4deg)}54%{transform:rotate(-7deg)}72%{transform:rotate(3deg)}94%,100%{transform:rotate(0)}}
+.fz-fin .fz-dp-lid{transform-origin:65px -36px;animation:fz-dp-lid 7s ease-in-out both}@keyframes fz-dp-lid{0%,5%{transform:scaleY(1)}16%,80%{transform:scaleY(.22)}94%,100%{transform:scaleY(1)}}
+.fz-fin .fz-dp-eye{animation:fz-dp-eye 7s linear both}@keyframes fz-dp-eye{0%,4%{opacity:0}5%,95%{opacity:1}96%,100%{opacity:0}}
+.fz-fin .fz-dp-blow{transform-origin:0 0;animation:fz-dp-blow 4.8s cubic-bezier(.2,.7,.3,1) 1.7s both}@keyframes fz-dp-blow{0%{opacity:0;transform:scale(.04)}12%{opacity:1}42%{transform:scale(1)}68%{opacity:1}100%{opacity:0;transform:scale(1.12) translate(6px,-14px)}}
+.fz-fin .fz-dp-puff{animation:fz-dp-puff 1.5s ease-out var(--t,2s) both}@keyframes fz-dp-puff{0%{transform:scale(0) rotate(-90deg)}100%{transform:scale(1) rotate(0)}}
 /* end of finish: dragonpeak */
 /* finish: atlantis */
+/* its finish: motes drawn into the crystal, the crystal flaring, the reef's tips lighting in a wave, the whale going by */
+.fz-fin .fz-atl-in{animation:fz-atl-in 1.5s cubic-bezier(.5,0,.8,.5) var(--t,0s) both}@keyframes fz-atl-in{0%{opacity:0;transform:translate(var(--x),var(--y))}35%{opacity:1}92%{opacity:1}100%{opacity:0;transform:translate(0,0)}}
+.fz-fin .fz-atl-gather{transform-origin:50% 50%;animation:fz-atl-gather 7.6s ease-in-out both}@keyframes fz-atl-gather{0%{opacity:0;transform:scale(1.1)}15%{opacity:.75;transform:scale(.55)}21%{opacity:1;transform:scale(1.35)}34%{opacity:.7;transform:scale(1)}80%{opacity:.55;transform:scale(1.05)}100%{opacity:0;transform:scale(1)}}
+.fz-fin .fz-atl-tips{animation:fz-atl-tips var(--l,3s) ease-in-out var(--t,0s) both}@keyframes fz-atl-tips{0%,100%{opacity:0}22%{opacity:1}45%{opacity:.65}66%{opacity:.95}}
+.fz-fin .fz-atl-whale{animation:fz-atl-whale var(--l,6s) linear var(--t,0s) both}@keyframes fz-atl-whale{0%{opacity:0;transform:translate(var(--a),14px)}16%{opacity:.95}50%{transform:translate(calc((var(--a) + var(--z)) / 2),-6px)}82%{opacity:.95}100%{opacity:0;transform:translate(var(--z),10px)}}
+/* what this scene alone does in its loop: parts that turn about a point of their own, things that cross it, fish tails, the
+   manta's wings, bubbles, the light from above and the skin of the water */
+.fz-pv{transform-box:view-box;transform-origin:0 0}
+.fz-atl-go{animation:fz-atl-go 60s linear infinite}@keyframes fz-atl-go{from{transform:translateX(var(--a))}to{transform:translateX(var(--z))}}
+.fz-atl-tail{animation:fz-atl-tail .45s ease-in-out infinite alternate}@keyframes fz-atl-tail{from{transform:scaleX(1) skewY(-5deg)}to{transform:scaleX(.62) skewY(5deg)}}
+.fz-atl-wing{animation:fz-atl-wing 5s ease-in-out infinite alternate}@keyframes fz-atl-wing{from{transform:scaleY(1)}to{transform:scaleY(.76)}}
+.fz-atl-up{animation:fz-atl-up 12s linear infinite}@keyframes fz-atl-up{0%{transform:translateY(var(--a));opacity:0}8%{opacity:1}90%{opacity:1}100%{transform:translateY(var(--z));opacity:0}}
+.fz-atl-ray{animation:fz-atl-ray 11s ease-in-out infinite alternate}@keyframes fz-atl-ray{from{transform:rotate(0deg);opacity:1}to{transform:rotate(2.4deg);opacity:.6}}
+.fz-atl-shim{animation:fz-atl-shim 6s ease-in-out infinite alternate}@keyframes fz-atl-shim{from{transform:translateX(0);opacity:1}to{transform:translateX(var(--sx,12px));opacity:.6}}
+.fza.fz-atl-q{animation-duration:var(--q);animation-delay:var(--w,0s)}
 /* end of finish: atlantis */
 .fz-still .fza,.fz-still .fz-dash,html[data-motion="static"] .fza,html[data-motion="static"] .fz-dash{animation-play-state:paused!important}
 /* ===== module: 30-search.css ===== */

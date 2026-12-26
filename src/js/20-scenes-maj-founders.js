@@ -22,9 +22,9 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
     fdpearl: {d: disc(8), paint: (g, c, dk) => { const gr = g.createRadialGradient(-2.6, -2.8, 0.6, 0, 0, 8.4); gr.addColorStop(0, "#FFFFFF"); gr.addColorStop(0.55, c); gr.addColorStop(1, dk ? "#8FB8D0" : "#B9C9DA"); g.fillStyle = gr; g.beginPath(); g.arc(0, 0, 8, 0, 6.3); g.fill(); g.fillStyle = "rgba(255,255,255,.85)"; g.beginPath(); g.ellipse(-2.8, -3, 2, 1.2, -0.6, 0, 6.3); g.fill(); }}
   });
   const FX = {
-    // a fountain of gold coins from the bottom corners, with sparkles
+    // a fountain of gold coins from the bottom corners, with a glint or two
     cityofgold: {spawn: (W, H, d, n) => fxBurst(W, H, n(46), "fdcoin", ["#F2C14E"], [[0.12, 1], [0.88, 1], [0.5, 1]], {g: 0.28, smin: 10, smax: 14, flip: true, bounce: true})
-      .concat(fxTw(W, H, n(26), "sparkle", d ? ["#FFE58A", "#FFF6D0"] : ["#F2C14E", "#FFFFFF"], {smin: 5, smax: 10, spread: 140}))},
+      .concat(fxTw(W, H, n(6), "sparkle", d ? ["#FFE58A", "#FFF6D0"] : ["#F2C14E", "#FFFFFF"], {smin: 5, smax: 9, spread: 140}))},
     // paper lanterns drift up while blossom falls
     dragonpeak: {spawn: (W, H, d, n) => fxRise(W, H, n(16), "fdlantern", ["#E2453A", "#F0703C", "#E8A33A"], {smin: 14, smax: 22, vmin: 1, vmax: 1.9, sway: 1.2, life: 260, spread: 90})
       .concat(fxFall(W, H, n(40), "petal", d ? ["#F6B8CC", "#FFD6E2"] : ["#F4A6BE", "#FFC4D6", "#FFFFFF"], {smin: 7, smax: 11, rock: 0.6, spread: 70}))},
@@ -35,14 +35,14 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
 
   MAJ_THEMES.push({
     exclusive: "founder",
-    skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle, with a stepped pyramid and your Founder number carved on a stela.",
+    skin: {id: "cityofgold", name: "City of Gold", group: "founders", exclusive: "founder", desc: "A lost golden city in the jungle: a great stepped pyramid, white stone roads through the streets, and your Founder number carved on a stela.",
       light: ["#FBF4E2", "rgba(201,142,34,.12)", "#FFFFFF", "#2A1D06", "#6E5A32", "#EADBB4", "#F6EBCF", "#FFFBF0", "#8F5C00", "#B07A0C", "#2A1D06", "#D6A234", "#D6A234", "#140C00", "#FFE58A"],
       dark: ["#16110A", "rgba(242,193,78,.08)", "#211A10", "#FFF6DE", "#D8C49A", "#3A2E1A", "#2A2214", "#1A140C", "#F2C14E", "#FFE58A", "#2A1D06", "#CA9732", "#C8962F", "#0B0700", "#6A4A16"],
       glow: ["linear-gradient(180deg,#F6E2B4,#FBF0D2 45%,#E8C77A)", "linear-gradient(180deg,#1A1430,#2A2010 55%,#4A3410)"],
       spine: [GOLD_SPINE("#E2AE40", "#D6A234", "#CC972C", .45, .2), GOLD_SPINE("#D1A23E", "#C8962F", "#C4912E", .36, .24)], selInk: ["#140C00", "#0B0700"], band: ["#D6A234", "#140C00", "#CA9832"], spineLight: true, btn: ["linear-gradient(180deg,#F0C95E,#D8A43A 52%,#C9922A)", "linear-gradient(180deg,#F2CB60,#DBA83C 52%,#CC962C)"]},
     kit: {motif: "fdcoin", card: ["#FFFBF0", "#F6EBCF"], ink: "#2A1D06", bd: "#E2CC92", mc: "#C98E22", r: 14, notes: ["#FFF0C2", "#FCE3B0", "#E6F0D2", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "12px"},
     fx: FX.cityofgold,
-    tag: "A lost golden city in the jungle: a stepped pyramid, a waterfall, gold glinting everywhere and your Founder number carved on a stela"
+    tag: "A lost golden city in the jungle: a stepped pyramid, golden falls, white stone roads that light up lamp by lamp, and your Founder number carved on a stela"
   });
   MAJ_THEMES.push({
     exclusive: "early",
@@ -57,14 +57,14 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
   });
   MAJ_THEMES.push({
     exclusive: "early",
-    skin: {id: "atlantis", name: "Atlantis", group: "founders", exclusive: "early", desc: "A sunken palace on the sea floor, with sunbeams, fish and your number on an old stone tablet.",
+    skin: {id: "atlantis", name: "Atlantis", group: "founders", exclusive: "early", desc: "A sunken marble palace under a gold-ribbed dome, with coral reefs, a sea turtle and your number on a fallen piece of its frieze.",
       light: ["#EEF9FB", "rgba(31,143,166,.10)", "#FFFFFF", "#0E2A34", "#4A6A74", "#CFE8EE", "#DFF2F6", "#F6FCFD", "#1F8FA6", "#2BB6C8", "#FFFFFF", "#136A80", "#C98E22", "#D8F0F4", "#FFE7A0"],
       dark: ["#081826", "rgba(111,224,238,.07)", "#0E2638", "#E6F8FB", "#9CC4CE", "#1C3E52", "#143246", "#0A1E2E", "#6FE0EE", "#A6F0F6", "#06202A", "#2BB6C8", "#06121C", "#CFEAF0", "#5A4A1A"],
       glow: ["linear-gradient(180deg,#9FDDEA,#C8EEF4 45%,#7CC8D8)", "linear-gradient(180deg,#0B2A44,#0E3450 45%,#08182A)"],
       spine: [lg("#1F9AAE", "#136A80"), lg("#123A54", "#08182A")], navHi: ["#A8F2F4", "#6FE0EE"], btn: [lg2("#1F8FA6", "#2BB6C8"), lg2("#6FE0EE", "#A6F0F6")]},
     kit: {motif: "shell", card: ["#F6FCFD", "#DFF2F6"], ink: "#0E2A34", bd: "#A8D8E2", mc: "#1F8FA6", r: 18, notes: ["#D6F0F4", "#FFF3B8", "#FFE0CC", "#D6E6FF", "#E8DCFF", "#D9F2E4"], shape: "scallop", pin: "magnet", fab: "999px", btn: "999px"},
     fx: FX.atlantis,
-    tag: "A sunken palace on the sea floor: domes and columns, sunbeams through the water, coral, fish and an old stone tablet with your number"
+    tag: "A sunken palace on the sea floor: a gold-ribbed dome with a glowing crystal, columns, coral reefs, a sea turtle, and your number on a fallen piece of its frieze"
   });
 })();
 /* end of module 20-scenes-maj-founders.js */
