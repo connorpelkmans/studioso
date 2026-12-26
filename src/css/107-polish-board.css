@@ -19,3 +19,11 @@
 /* 4. Day strip: the last free card keeps room for "Day ends" and its time (a short last stretch cut them off) */
 .dtl-c.fr:has(> .dtl-eod){min-width:126px}
 .dtl-c.fr > .dtl-eod{overflow:visible}
+
+/* 5. Do This Next on tablets and computers: the reasons and the next step start at the title's edge (they lined up with the words
+   inside the pills above them, 11px further in), and so does a course tag that wraps under the title */
+@media (min-width:640px){
+  .next-up .nu-why > .nu-note,.next-up .nu-step{padding-left:0}
+  .next-up .nu-title .nu-tt{margin-right:8px}
+  .next-up .nu-title .tag.tag{margin-left:0;margin-right:6px}
+}
