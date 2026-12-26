@@ -208,7 +208,9 @@ function courseNextHtml(open, today){
   // late work is counted once, by the pill in the card's footer (courseStatusPill), so the line says nothing is coming up
   // today and tomorrow say so: "Final Exam · Dec 15" on Dec 15 read like a date to work out
   const when = next && (next.due === today ? "Today" : next.due === addDays(today, 1) ? "Tomorrow" : fmtShort(next.due));
-  return next ? `<div class="next">Next: <b>${esc(next.title)}</b> · ${esc(when)}</div>` : `<div class="next">Nothing coming up</div>`;
+  // the footer's pill already says "Due Fri" (nothing late, due within a week), so the date isn't written here as well
+  const said = !late && dayDiff(today, next.due) <= 6;
+  return next ? `<div class="next">Next: <b>${esc(next.title)}</b>${said ? "" : ` · ${esc(when)}`}</div>` : `<div class="next">Nothing coming up</div>`;
 }
 // 30 study-topic icons a course can wear in its ring (Edit Course > Icon)
 const COURSE_ICONS = {

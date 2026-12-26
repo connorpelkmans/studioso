@@ -1,1 +1,5 @@
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 25. A course card's "Due Fri" took the course's own colour, so on a red course it looked like "1 late". It's a neutral pill now;
+   today and tomorrow stay amber, late work stays red. */
+#view .c2-card .g2-pill:not(.late,.due){background:color-mix(in srgb,var(--ink) 8%,var(--surface));color:color-mix(in srgb,var(--ink) 78%,var(--surface))}
