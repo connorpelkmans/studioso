@@ -1699,6 +1699,23 @@
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("gp-past")) ui.gpPastOpen = d.open; }, true);
   // Every course side by side, then the marks still to enter, then options Grades B
   const GP_CAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>';
+  /* The Grades page under the course list and Waiting for a Mark: Now (what to do), Forecast (where the term is heading) and History (how
+     it got here, and past terms). It was one long page. Grade Insights (90-grade-insights.js) puts its sections in the same three; a tab
+     with nothing in it is left out. The tab is remembered while the app is open. */
+  const GP_TABS = [["now", "Now"], ["forecast", "Forecast"], ["history", "History"]];
+  const pageTabs = parts => `<div class="gi-tabs gp-tabs" role="tablist" aria-label="More About Your Grades">${GP_TABS.map(([k, l]) => `<button type="button" role="tab" id="gptab-${k}" class="gi-tab" data-act="gp-tab" data-id="${k}" aria-controls="gppan-${k}">${l}</button>`).join("")}</div>${GP_TABS.map(([k]) => `<div class="gi-pan gp-pan" id="gppan-${k}" role="tabpanel" aria-labelledby="gptab-${k}">${parts[k]}</div>`).join("")}`;
+  function pageTab(k, focus){
+    if (k) ui.gpTab = k;
+    const bar = document.querySelector(".gp-tabs"); if (!bar) return;
+    const have = GP_TABS.map(t => t[0]).filter(id => { const p = document.getElementById("gppan-" + id); return p && p.children.length; });
+    const on = have.includes(ui.gpTab) ? ui.gpTab : have[0];
+    bar.hidden = have.length < 2;
+    bar.querySelectorAll(".gi-tab").forEach(b => { const me = b.dataset.id === on; b.hidden = !have.includes(b.dataset.id); b.setAttribute("aria-selected", String(me)); b.tabIndex = me ? 0 : -1; if (me && focus) b.focus(); });
+    GP_TABS.forEach(([id]) => { const p = document.getElementById("gppan-" + id); if (p) p.hidden = id !== on; });
+  }
+  hook("render", () => pageTab());
+  hook("act", (act, el, id) => { if (act !== "gp-tab") return false; pageTab(id); return true; });
+  window.SBGRADES.pageTab = pageTab;
   function gradesPage(){
     const all = grades(), s = gset();
     const waiting = waitingOf(all);
@@ -1760,7 +1777,7 @@
     const key = all.length ? `<div class="gp-key" aria-hidden="true"><span><i class="gp-pass"></i>Pass Mark</span>${all.some(gr => gr.g.goal != null) ? `<span><i class="gp-goal"></i>Your Goal</span>` : ""}</div>` : "";
     const wait = waiting.length ? `<h3 class="fsec">Waiting for a Mark</h3><ul class="gs-wait">${waiting.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="gs-name">${esc(t.title)}<span class="mini">${c ? esc(courseLabel(c)) + ", " : ""}worth ${esc(fmtW(wOf(t)))}, ${waitAgo(t)}</span></span><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></li>`; }).join("")}</ul>` : "";
     return `<section class="gp" aria-label="Grades"><div class="view-head"><h2>Grades</h2>${proBtns("grades")}<button type="button" class="btn small pro-tab-btn" data-act="gp-opts" title="Default pass mark, GPA scale and other grade settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></button></div>
-      <div class="gp-hero">${hero}${gpaStrip(S)}${key}<ul class="gp-list">${rows}</ul></div>${low}${wait}${comingUpHtml(all)}${aiHtml(all)}${droppedHtml()}${pastHtml()}${histHtml(S)}
+      <div class="gp-hero">${hero}${gpaStrip(S)}${key}<ul class="gp-list">${rows}</ul></div>${wait}${pageTabs({now: low + comingUpHtml(all) + aiHtml(all), forecast: "", history: droppedHtml() + pastHtml() + histHtml(S)})}
       </section>`;
   }
   document.addEventListener("change", e => { const t = e.target; if (t && t.classList && t.classList.contains("gp-calc-c")) { ui.gpCalc = {cid: t.value}; render(); } });

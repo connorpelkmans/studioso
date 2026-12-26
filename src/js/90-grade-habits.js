@@ -237,13 +237,13 @@
   };
   hook("act", act => {
     if (act === "dg-hide") { try { localStorage.setItem(DG_KEY, mondayOf(todayISO())); } catch (e) {} render(); return true; }
-    if (act === "dg-open") { ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true; }
+    if (act === "dg-open") { ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; ui.gpTab = "now"; render(); window.scrollTo(0, 0); return true; }
     return false;
   });
 
-  X().addSection("page", all => ({order: 5, html: digestHtml(all, false)}));
-  X().addSection("page", all => ({order: 40, html: timelineHtml(all)}));
-  X().addSection("page", all => ({order: 50, html: habitsHtml(all)}));
+  X().addSection("page", all => ({order: 5, tab: "now", html: digestHtml(all, false)}));
+  X().addSection("page", all => ({order: 40, tab: "history", html: timelineHtml(all)}));
+  X().addSection("page", all => ({order: 50, tab: "history", html: habitsHtml(all)}));
 
   /* 11. What to Shore Up (topics and mastery, from what's already there): where a course has lost the most points, the topics
      of its next exam's prep plan you rated weakest, and its flashcard decks by how ready you are. No new tagging needed. */
@@ -324,16 +324,16 @@
   });
   function gtabGo(k, focus){
     ui.grTab = k;
-    document.querySelectorAll(".gi-tabs .gi-tab").forEach(b => { const on = b.dataset.id === k; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-    document.querySelectorAll(".gi-pan").forEach(p => { p.hidden = p.id !== "gpan-" + k; });
+    document.querySelectorAll(".gr-card .gi-tab").forEach(b => { const on = b.dataset.id === k; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    document.querySelectorAll(".gr-card .gi-pan").forEach(p => { p.hidden = p.id !== "gpan-" + k; });
   }
   hook("act", (act, el, id) => { if (act !== "gi-gtab") return false; gtabGo(id); return true; });
   // arrow keys move between tabs, as tabs do
   document.addEventListener("keydown", e => {
     const t = e.target; if (!t || !t.classList || !t.classList.contains("gi-tab") || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    const all = [...t.parentNode.querySelectorAll(".gi-tab")], i = all.indexOf(t);
+    const all = [...t.parentNode.querySelectorAll(".gi-tab:not([hidden])")], i = all.indexOf(t);
     const j = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length;
-    e.preventDefault(); gtabGo(all[j].dataset.id, true);
+    e.preventDefault(); (t.dataset.act === "gp-tab" ? SBGRADES.pageTab : gtabGo)(all[j].dataset.id, true); // the Grades page's own three tabs use the same keys
   });
   // something that points at a mark (search, the companion) opens the Marks tab
   window.SBGTAB = gtabGo;

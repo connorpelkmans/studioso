@@ -115,7 +115,8 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     ok((await stored()).courses.find(c => c.id === "c1").credits === 4 && (await stored()).courses.find(c => c.id === "c2").credits === 0.5, "Save keeps the credits from the screenshot");
 
     // Past Terms: save this term, add an earlier record, see the cumulative GPA
-    ok(/cumulative GPA/.test(await text(".gp-hist")), "Past Terms starts empty with a short how-to");
+    await page.click('.gp-tabs [data-id="history"]'); await page.waitForTimeout(150);
+    ok(/cumulative GPA/.test(await text(".gp-hist")) && await page.locator(".gp-hist").isVisible(), "Past Terms starts empty with a short how-to, in the History tab");
     await page.click('[data-act="gp-term-save"]'); await page.waitForTimeout(200);
     await page.fill('dialog input[name="term"]', "Fall 2026");
     await page.click("dialog [data-submit]"); await page.waitForTimeout(300);
@@ -146,6 +147,8 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     ok(st.settings.grades.terms.length === 1 && !st.settings.grades.terms.some(t => t.name === "Fall 2026"), "a term can be deleted");
 
     // Ask AI
+    ok(await page.locator("#gppan-history").isVisible(), "the History tab stays open through the saves");
+    await page.click('.gp-tabs [data-id="now"]'); await page.waitForTimeout(150);
     await page.click('[data-act="gp-ai"][data-id="sum"]');
     await page.waitForSelector(".gp-ai-list li", {timeout: 8000});
     const ai = await text(".gp-ai-out");

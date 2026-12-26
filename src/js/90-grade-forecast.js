@@ -215,9 +215,9 @@
     }).join("");
     return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "Each course's forecast, from your marks so far. Open a course for its letter chances and what would change them."))}</p></section>`;
   }
-  X().addSection("page", all => ({order: 10, html: termFcHtml(all)}));
-  X().addSection("page", all => ({order: 20, html: roiHtml(all)}));
-  X().addSection("page", all => ({order: 30, html: planHtml(all)}));
+  X().addSection("page", all => ({order: 10, tab: "forecast", html: termFcHtml(all)}));
+  X().addSection("page", all => ({order: 20, tab: "now", html: roiHtml(all)}));
+  X().addSection("page", all => ({order: 30, tab: "forecast", html: planHtml(all)}));
 
   X().judge((all) => {
     const m = M(), out = [];

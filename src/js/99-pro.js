@@ -102,6 +102,7 @@ var SBPRO = null;
   // From the Grades tab: Your Patterns, on the Grades page, when it's there; otherwise Coach in the Weekly Review
   function openCoachGrades(){
     const el = document.querySelector("section.gp .gi-hab");
+    if (el && window.SBGRADES && SBGRADES.pageTab) SBGRADES.pageTab("history"); // the tab Your Patterns is in
     if (el) { try { el.scrollIntoView({block: "start", behavior: "smooth"}); } catch (e) { el.scrollIntoView(); } el.setAttribute("tabindex", "-1"); el.focus({preventScroll: true}); return; }
     openInsights();
   }

@@ -34,6 +34,7 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
     await page.goto(base); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(900);
     await page.click('nav.tabs [data-tab="courses"]'); await page.waitForTimeout(150);
     await page.evaluate(() => document.querySelector('[data-act="cf-view"][data-id="grades"]').click()); await page.waitForTimeout(500);
+    await page.click('.gp-tabs [data-id="forecast"]'); // Target GPA is in the Forecast tab
     await page.waitForSelector(".gi-plan");
     const proj = Number((await txt(page.locator(".gi-plan h3"))).match(/projected now (\d\.\d\d)/)[1]);
     await page.fill("#giPlanT", "4"); await page.dispatchEvent("#giPlanT", "change"); await page.waitForTimeout(300);
