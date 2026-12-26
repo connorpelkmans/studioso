@@ -9,3 +9,9 @@
 .kb-card .pt-who .grp-av.is-comp{box-shadow:0 0 0 1px var(--line)}
 .kb-card.is-late{border-color:color-mix(in srgb,var(--late) 62%,var(--line))}
 .kb-col.k-done .kb-card .pt-who{opacity:.7}
+
+/* 41. An empty group section can carry its own Add button, so the hint no longer points at an unlabelled + across the screen */
+.grp-start{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.grp-start p{margin:0}
+.grp-start .btn{color:var(--ink)}
+#grpPT .grp-start{margin-bottom:12px}
