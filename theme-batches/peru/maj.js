@@ -5,13 +5,13 @@
     // a stepped diamond, as it is woven
     peruweave: {d: "M-1.2 -11H1.2V-8.6H3.6V-6.2H6V-3.8H8.4V-1.4H11V1.4H8.4V3.8H6V6.2H3.6V8.6H1.2V11H-1.2V8.6H-3.6V6.2H-6V3.8H-8.4V1.4H-11V-1.4H-8.4V-3.8H-6V-6.2H-3.6V-8.6H-1.2Z", detail: "M-1.2 -5H1.2V-2.6H3.4V2.6H1.2V5H-1.2V2.6H-3.4V-2.6H-1.2Z", dfill: true},
     // a little llama with a cloth on its back
-    perullama: {d: "M-8.6 -11.4L-7.4 -9.4L-6 -11.4L-5.2 -8.6Q-4 -7.6 -4.2 -5.4L-3.6 -1.8Q0 -3.4 5 -2.4Q8.4 -2.2 9.4 0Q10 2.4 8.4 3.6V10H6V5H-0.8V10H-3.2V4.8Q-7.2 3.8 -7.6 0L-7.8 -4.6L-11 -5.2Q-11.8 -7.2 -9.2 -8.2Z", detail: "M-0.6 -3H4.4V2.4H-0.6Z", dfill: true},
+    perullama: {d: "M.15 4.65c0 0-.13 1.98-.18 2.92c-.05 .95 .02 2.12-.11 2.75c-.13 .63-.69 1.03-.69 1.03l1.42 0c0 0 .12-.69 .18-1.38c.07-.69 .11-1.86 .22-2.75c.11-.89 .44-2.58 .44-2.58l-1.27 0ZM2.52 4.65c0 0 1.06 1.35 1.27 2.24c.22 .89 .14 2.35 .04 3.1c-.1 .75-.66 1.38-.66 1.38l1.46 0c0 0 .03-1.03 .07-1.72c.04-.69 .21-1.58 .18-2.41c-.03-.83-.36-2.58-.36-2.58l-2 0ZM-9.13-5.5c.11-.2 .33-.5 .73-.77c.39-.27 1.24-.55 1.64-.86c.39-.31 .42-.74 .73-1.01c.31-.27 1.13-.62 1.13-.62c0 0-.11-.61-.11-.93c0-.32 .11-.96 .11-.96c0 0 .59 .49 .76 .79c.17 .3 .25 1 .25 1c0 0 .05-.51 .07-.83c.02-.32 .04-1.07 .04-1.07c0 0 .87 .49 1.09 .96c.22 .48 .1 1.23 .22 1.89c.12 .66 .3 1.26 .51 2.06c.21 .8 .44 2.09 .73 2.75c.29 .66 .52 .99 1.02 1.2c.5 .22 1 .07 2 .1c1 .03 3.02-.06 4 .07c.99 .13 1.38 .4 1.93 .69c.55 .29 1.04 .54 1.35 1.03c.3 .49 .46 1.31 .47 1.89c.02 .58-.36 1.62-.36 1.62c0 0-.56-1.09-.73-.93c-.17 .16-.13 1.29-.29 1.89c-.16 .6-.6 1.22-.69 1.72c-.09 .5 .27 .73 .15 1.27c-.13 .54-.65 1.43-.91 2c-.26 .56-.55 1-.66 1.38c-.11 .37 0 .86 0 .86l-1.6 0c0 0 .29-.66 .55-1.2c.25-.54 .79-1.49 .98-2.06c.19-.57 .3-.85 .18-1.38c-.12-.53-.91-1.79-.91-1.79c0 0-1.3-.21-2.18-.21c-.88 0-3.09 .21-3.09 .21c0 0-.47 1.06-.62 1.79c-.15 .73-.24 1.81-.25 2.58c-.02 .77 .15 2.06 .15 2.06l-1.71 0c0 0 .43-.46 .51-1.03c.08-.57-.01-1.66-.04-2.41c-.03-.75 .01-1.43-.15-2.06c-.16-.63-.5-1.15-.8-1.72c-.3-.57-.71-1-.98-1.72c-.27-.72-.47-1.61-.66-2.58c-.18-.97-.38-2.42-.44-3.27c-.06-.85 .07-1.82 .07-1.82c0 0-1.06 .06-1.64 .1c-.58 .05-1.41 .21-1.82 .17c-.41-.04-.53-.27-.66-.41c-.12-.14-.18-.24-.07-.45Z", detail: "M-.03-1.99c0 0 1.85 .1 2.73 .1c.88 0 2.55-.1 2.55-.1c0 0 .29 1.58 .36 2.34c.08 .76 .11 2.24 .11 2.24c0 0-2 .36-3.02 .34c-1.02-.01-3.09-.41-3.09-.41c0 0 .05-1.42 .11-2.17c.06-.75 .25-2.34 .25-2.34Z", dfill: true},
     // a cantuta flower, hanging
     perubell: {d: "M-1.8 -11H1.8L2.8 -7.6L3.4 3Q8.4 3.4 8 8Q4.6 7.4 3.4 10.6Q0 8 -3.4 10.6Q-4.6 7.4 -8 8Q-8.4 3.4 -3.4 3L-2.8 -7.6Z", detail: "M-1 -4.6L-1.4 3M1.2 -4.6L1.4 3", dstroke: true}
   });
 
   MAJ_THEMES.push({
-    skin: {id: "peru", name: "Peru", group: "world", desc: "An Inca town on a ridge as the mist lifts, with the llama who lives there.",
+    skin: {id: "peru", name: "Peru", group: "world", desc: "The view from the top terrace just after the mist lifts, with the llama who lives there.",
       light: ["#F7F6EA", "rgba(168,36,83,.07)", "#FFFFFF", "#26281C", "#5C5F4C", "#DBDDC2", "#ECEDD8", "#FCFBF3", "#A82453", "#C98334", "#FFFFFF", "#6E1638", "#2B4430", "#EEF0DC", "#EBCB82"],
       dark: ["#081A21", "rgba(240,137,158,.07)", "#0F2830", "#EFF1E5", "#A8BBB3", "#24444A", "#1A363D", "#0B2129", "#F0899E", "#8FC2B2", "#2A0A14", "#7E3348", "#061419", "#DDE6DA", "#54492A"],
       glow: ["linear-gradient(180deg,#A9CBCD,#E4EBDD 50%,#F1E8CF)", "linear-gradient(180deg,#051620,#0E333C 55%,#2A5A5B)"],
@@ -20,6 +20,6 @@
     fx: {spawn: (W, H, d, n) => fxFall(W, H, n(34), "perubell", d ? ["#D9546E", "#B83A58", "#D99A4C"] : ["#BF2A4E", "#A82453", "#CE6D36"], {sway: 1.5, smin: 8, smax: 12, vmin: 1.1, vmax: 2.1})
       .concat(fxBurst(W, H, n(20), "peruweave", d ? ["#E0708C", "#6FB5A8", "#D9A84C", "#C9D0BE"] : ["#B5285C", "#2B8781", "#CE6D36", "#54305F", "#DDAC40"], [[0.15, 1.02], [0.5, 1.04], [0.85, 1.02]], {smin: 9, smax: 14}),
         fxBurst(W, H, n(9), "perullama", d ? ["#CFD9CE", "#CDB284"] : ["#D9B884", "#A9794A", "#EAD5AE"], [[0.25, 1.02], [0.75, 1.02]], {smin: 14, smax: 19}).map(p => Object.assign(p, {vr: fxR(-0.03, 0.03)})))},
-    tag: "A mountaintop Inca citadel in the morning mist: stone terraces, roofless houses, a steep green peak, a llama in woven tassels, cantuta flowers and a condor"
+    tag: "A mountaintop Inca citadel in the morning mist: stone terraces, roofless houses, a steep green peak, the flag of Peru, a llama in woven tassels, a viscacha on the wall and a condor"
   });
 })();
