@@ -12,12 +12,12 @@ function aviation_vg(y0, y1, st) { var g = aviation_ctx().createLinearGradient(0
 
 ENGINES.aviation = function (A, v, dk) {
   var W = v.bw, H = v.bh, ph = A.ph, S = A.S, u = A.u, C = aviation_C[dk ? 'D' : 'L'], cx = A.cx, RX = ph ? A.cx : W * 0.47, hz = A.hz, T0 = -99, i, k, TAU = Math.PI * 2, OFF = -99;
-  var sx = A.sun[0], sy = A.sun[1], sr = A.sun[2], END = 6.3;
+  var sx = A.sun[0], sy = A.sun[1], sr = A.sun[2], END = 6.8;
   // ---- things made once
-  var PLANE = aviation_comp(aviation_plane(C)), DINO = aviation_comp(aviation_dino(C, A.dino[2])), YOKE = A.yokes.map(function (y) { return aviation_comp(aviation_yoke(C, y[2], y[3])); }), LEV = A.levs.map(function (l) { return aviation_comp(aviation_lever(C, l.k, l.bx - l.x, l.by - l.y, u * (ph ? 1.12 : 1.02))); });
-  // the scene's own clouds, each drawn once and thrown about after that
-  function puff(k, s, f, c) { var cv = document.createElement('canvas'); cv.width = 650; cv.height = 550; var o = cv.getContext('2d'), m = {A: [131, 26], B: [159, 12], C: [173, 20], D: [63, 6]}[k], q = aviation_cloud(k, 325 - f * m[0] * s, 275 + m[1] * s, s, f); [[q[0], c[0]], [q[1], c[1]]].forEach(function (z) { if (z[0]) { o.fillStyle = z[1]; o.fill(new Path2D(z[0])); } }); return cv; }
-  var PUFF = [puff('A', 2.4, 1, C.clN), puff('C', 1.8, -1, C.clN), puff('B', 1.95, 1, C.clN)], WISP = [puff('D', 4.6, 1, C.clM), puff('D', 4.6, -1, C.clM)];
+  var YOKE = A.yokes.map(function (y) { return aviation_comp(aviation_yoke(C, y[2], y[3])); }), LEV = A.levs.map(function (l) { return aviation_comp(aviation_lever(C, l.k, l.bx - l.x, l.by - l.y, u * (ph ? 1.12 : 1.02))); });
+  // the scene's own thin clouds, each drawn once and moved about after that
+  function puff(k, s, f, c) { var cv = document.createElement('canvas'); cv.width = 650; cv.height = 550; var o = cv.getContext('2d'), q = aviation_cloud(k, 325 - f * 43 * s, 275 + 11 * s, s, f); [[q[0], c[0]], [q[1], c[1]], [q[3], c[1]]].forEach(function (z) { if (z[0]) { o.fillStyle = z[1]; o.fill(new Path2D(z[0])); } }); return cv; }
+  var WISP = [puff('D', 5.4, 1, C.clM), puff('D', 5.4, -1, C.clM)];
   // numbers for the screens, each made the first time it's wanted
   var NUM = {}; function num(s, h) { var key = s + '|' + h; return NUM[key] || (NUM[key] = new Path2D(aviation_tx(s, 0, 0, h))); }
   function text(c, s, x, y, h, col, w) { c.save(); c.translate(x, y); c.strokeStyle = col; c.lineWidth = w; c.lineCap = c.lineJoin = 'round'; c.stroke(num(String(s), h)); c.restore(); }
@@ -38,81 +38,77 @@ ENGINES.aviation = function (A, v, dk) {
   var wisps = []; for (k = 0; k < 3; k++) wisps.push({x: hash(k * 7.7) * (W + 300) - 150, y: hz - (22 + 60 * hash(k * 1.3)) * u, s: (0.12 + 0.13 * hash(k * 3)) * u, v: (6 + 7 * hash(k * 5)), p: k % 2});
   var birds = [], nextB = dk ? 1e9 : 5, liner = null, nextL = 3;
   // needles: where each one is, chasing where it should be
-  var ND = DIAL.map(function (d) { return d.D.v == null ? 0 : d.D.v; }), roll = 0, pitch = 0, head = 92, alt = 3500, eng = 0.68, dist = 0, prop = 0;
-  // ---- the take-off run: the ground coming at us; h is the horizon, sc how far we've rolled
-  var gSkyR = aviation_vg(-H * 0.5, 0, dk ? [[0, '#070C14'], [0.45, '#101C26'], [0.8, '#22333A'], [1, '#39443F']] : [[0, '#5E9BC2'], [0.45, '#98C0CE'], [0.8, '#E2DDBE'], [1, '#F2C68C']]);
-  var gGrass = aviation_vg(0, H * 0.4, dk ? [[0, '#1C2A2A'], [0.2, '#152120'], [1, '#0D1615']] : [[0, '#C9C088'], [0.18, '#A5AE66'], [1, '#869450']]), gTar = aviation_vg(0, H * 0.4, dk ? [[0, '#171F22'], [1, '#090D0F']] : [[0, '#878A80'], [1, '#525652']]);
-  var HILL = (function () { var a = [], b = []; for (var x = -400; x <= W + 400; x += 26) { a.push([x, -(16 + 10 * Math.sin(x * 0.011) + 7 * Math.sin(x * 0.027 + 2)) * (ph ? 0.8 : 1)]); b.push([x, -(7 + 4 * Math.sin(x * 0.019 + 1) + 3 * Math.sin(x * 0.05)) * (ph ? 0.8 : 1)]); } var f = function (p) { return new Path2D(aviation_pg(p.concat([[W + 400, 2], [-400, 2]]))); }; return [f(a), f(b)]; })();
-  var RW = W * (ph ? 0.36 : 0.3), RH = H * 0.24, SPAN = 9;   // half the runway's width and the eye's height where z = 1, and how far it goes on
-  function pz(z) { return RH / z; }
-  // a clump of trees along the boundary, cut out in two pieces
-  function tree(c, x, y, s, id) { c.save(); c.translate(x, y); c.scale(s * (id % 2 ? -1 : 1), s); c.fillStyle = C.wood; c.fill(TREE[id % 3]); c.fillStyle = C.hedge; c.fill(TREE[3 + id % 3]); c.restore(); }
-  var TREE = ['M-0.9 0C-1.1 -0.5 -0.8 -0.7 -0.6 -0.7C-0.7 -1.3 -0.3 -1.7 0 -1.6C0.2 -1.3 0.2 -1 0.5 -1C0.9 -0.9 0.9 -0.4 0.8 0Z', 'M-0.4 0L-0.1 0V-0.4C-0.5 -0.6 -0.5 -1.4 0 -2.1C0.4 -1.5 0.5 -0.6 0.1 -0.4V0H1.2C1.3 -0.4 0.9 -0.6 0.8 -0.5C0.6 -0.8 0.3 -0.6 0.3 0Z', 'M-1.2 0C-1.2 -0.5 -0.9 -0.8 -0.5 -0.7C-0.3 -1.1 0.2 -1.2 0.5 -0.8C1 -0.9 1.3 -0.4 1.2 0Z', 'M0 -1.6C0.2 -1.3 0.2 -1 0.5 -1C0.9 -0.9 0.9 -0.4 0.8 0H0.3C0.4 -0.5 0 -0.6 0.1 -0.9C0.1 -1.2 -0.1 -1.3 0 -1.6Z', 'M0 -2.1C0.4 -1.5 0.5 -0.6 0.1 -0.4C0.2 -0.9 0.1 -1.5 0 -2.1Z', 'M0.5 -0.8C1 -0.9 1.3 -0.4 1.2 0H0.4C0.6 -0.3 0.3 -0.5 0.5 -0.8Z'].map(function (d) { return new Path2D(d); });
-  function towerAt(c, x, y, s) { c.fillStyle = C.twr; c.fillRect(x - 0.16 * s, y - 2.2 * s, 0.32 * s, 2.2 * s); c.fillStyle = C.bldgSh; c.fillRect(x + 0.03 * s, y - 2.2 * s, 0.13 * s, 2.2 * s); c.fillStyle = C.glass; c.beginPath(); c.moveTo(x - 0.42 * s, y - 2.78 * s); c.lineTo(x + 0.42 * s, y - 2.78 * s); c.lineTo(x + 0.3 * s, y - 2.2 * s); c.lineTo(x - 0.3 * s, y - 2.2 * s); c.fill(); c.fillStyle = C.bldg; c.fillRect(x - 0.5 * s, y - 2.92 * s, s, 0.16 * s); c.fillRect(x - 0.34 * s, y - 2.26 * s, 0.68 * s, 0.1 * s); c.fillRect(x - 1.7 * s, y - 0.66 * s, 1.5 * s, 0.66 * s); c.fillStyle = C.glass; c.fillRect(x - 1.56 * s, y - 0.48 * s, 1.2 * s, 0.2 * s); }
-  function hangar(c, x, y, s) { c.fillStyle = C.bldg; c.fillRect(x - s, y - 0.62 * s, 2 * s, 0.62 * s); c.fillStyle = C.roof; c.beginPath(); c.ellipse(x, y - 0.58 * s, 1.06 * s, 0.5 * s, 0, Math.PI, 0); c.fill(); c.fillStyle = dk ? C.glass : C.bldgSh; c.fillRect(x - 0.64 * s, y - 0.56 * s, 1.28 * s, 0.56 * s); c.fillStyle = dk ? '#A8702A' : '#A19C88'; for (var q = -1; q < 2; q++) c.fillRect(x + q * 0.32 * s - 0.02 * s, y - 0.56 * s, 0.04 * s, 0.56 * s); }
-  function runway(c, T) {
-    var go = Math.max(0, T - 0.45), s = 1.1 * go + 2.6 * go * go, rise = aviation_ease((T - 2.0) / 1.25), hY = hz + (ph ? 8 : 14) + rise * H * 0.3, rl = -rise * 0.17, sh = Math.min(1, go) * (1 - rise) * 1.4;
-    c.save(); c.translate(RX + Math.sin(T * 61) * sh * 0.6, hY + Math.sin(T * 47) * sh); c.rotate(rl);
-    c.fillStyle = gSkyR; c.fillRect(-W, -H * 1.1, W * 2, H * 1.1 + 2);
-    aviation_dot(c, C.sunC, sx - RX, sy - hz - 6, sr, 1);
-    c.save(); c.translate(-RX, 0); c.fillStyle = dk ? '#2B3A3D' : '#C9BE94'; c.fill(HILL[0]); c.fillStyle = dk ? '#17211F' : '#93A06A'; c.fill(HILL[1]); c.restore();
-    c.fillStyle = gGrass; c.fillRect(-W, 0, W * 2, H);
-    var lift = 1 + rise * 2.4, RHl = RH * lift, y = function (z) { return RHl / z; }, x = function (q, z) { return q * RW / z; }, band = function (q0, q1, z0, z1) { c.moveTo(x(q0, z0), y(z0)); c.lineTo(x(q1, z0), y(z0)); c.lineTo(x(q1, z1), y(z1)); c.lineTo(x(q0, z1), y(z1)); c.closePath(); };
-    // mown stripes, the tarmac, its white edges, the center line running at us
-    var per = 1.6, off = s % per, z, n, zn = 0.36;
-    c.fillStyle = dk ? 'rgba(170,190,170,0.05)' : 'rgba(120,132,66,0.22)'; c.beginPath(); for (n = 0; n < 9; n++) { z = n * per - off; if (z + per * 0.5 < zn) continue; band(-9, 9, Math.max(zn, z), z + per * 0.5); } c.fill();
-    c.fillStyle = gTar; c.beginPath(); band(-1, 1, zn, 40); c.fill();
-    c.fillStyle = C.mark; c.beginPath(); band(-0.96, -0.9, zn, 40); band(0.9, 0.96, zn, 40); for (n = 0; n < 16; n++) { z = n * 0.8 - s % 0.8; if (z + 0.42 < zn) continue; band(-0.035, 0.035, Math.max(zn, z), z + 0.42); }
-    // the threshold's bars and the touchdown marks go by first
-    [[1.1, 1.7]].forEach(function (q) { var a = q[0] - s, b = q[1] - s; if (b > zn) for (n = 0; n < 8; n++) { var q0 = -0.8 + n * 0.205 + (n > 3 ? 0.05 : 0); band(q0, q0 + 0.11, Math.max(zn, a), b); } }); [3.4, 5.4, 7.4].forEach(function (q) { if (q + 0.7 - s > zn) [-0.6, -0.4, 0.3, 0.5].forEach(function (q0) { band(q0, q0 + 0.1, Math.max(zn, q - s), q + 0.7 - s); }); }); c.fill();
-    // what stands along the field: trees, hangars, the tower, far ones first
-    var items = []; for (n = 0; n < 20; n++) { z = n * 1.05 + 0.5 - (s * 1) % 1.05; var id = n + Math.floor(s / 1.05); if (z < 0.42 || z > 14) continue; if (hash(id * 1.7) > 0.34) items.push([z, -1, id]); if (hash(id * 2.9) > 0.5) items.push([z + 0.2, 1, id]); }
-    [[4.6, 'h'], [6.4, 'h'], [9.4, 't'], [13.5, 'h']].forEach(function (q) { z = q[0] - s; if (z > 0.42) items.push([z, q[1], 0]); }); items.sort(function (a, b) { return b[0] - a[0]; });
-    items.forEach(function (q) { var zz = q[0], sc = RW * 0.34 / zz; if (q[1] === 'h') hangar(c, x(2.6, zz), y(zz), sc * 1.5); else if (q[1] === 't') towerAt(c, x(2.5, zz), y(zz), sc * 1.5); else tree(c, x(q[1] * (2.1 + 1.5 * hash(q[2] * 3.3)), zz), y(zz), sc * (0.8 + 0.5 * hash(q[2])), q[2]); });
-    // the lamps: posts by day, streaks of light by night, all of them hurtling past
-    c.save(); var spd = (1.1 + 5.2 * go) * 0.034; c.lineCap = 'round';
-    for (n = 16; n >= 0; n--) { z = n * 0.55 + 0.2 - s % 0.55; if (z < zn) continue; [-1.12, 1.12].forEach(function (q) { var px = x(q, z), py = y(z), r = (ph ? 5 : 8) / z, z2 = z + spd * Math.min(1.6, z), qx = x(q, z2), qy = y(z2); c.fillStyle = C.body; c.fillRect(px - r * 0.26, py - r * 1.2, r * 0.52, r * 1.2); c.strokeStyle = dk ? 'rgba(242,168,70,0.6)' : 'rgba(255,253,242,0.6)'; c.lineWidth = r * 0.8; c.beginPath(); c.moveTo(px, py - r * 1.5); c.lineTo(qx, qy - r * 1.5 * z / z2); c.stroke(); aviation_dot(c, C.lampW, px, py - r * 1.5, r * 0.72, 1); }); }
-    c.restore(); c.restore(); }
-  // puffs streaming: out from ahead of us (into the cloud), or down past the glass (climbing out of it)
-  var RUSH = []; for (k = 0; k < 22; k++) RUSH.push([hash(k * 2.3) * TAU, 0.15 + 0.85 * hash(k * 4.9), hash(k * 7.1), k % 3]);
-  function rush(c, p, a) { if (p <= 0 || p >= 1) return; c.save(); c.globalAlpha = a; RUSH.forEach(function (q) { var w = p * 1.5 - q[2] * 0.5; if (w <= 0) return; var z = w * w * 1.9, x = RX + Math.cos(q[0]) * (z + 0.34) * W * 0.62 * q[1], y = hz + Math.sin(q[0]) * (z + 0.34) * H * 0.42 * q[1], s = (0.12 + z * 2.6) * u; c.globalAlpha = a * Math.min(1, w * 3); c.drawImage(PUFF[q[3]], x - 130 * s, y - 110 * s, 260 * s, 220 * s); }); c.restore(); }
-  function fall(c, p) { if (p <= 0 || p >= 1) return; c.save(); RUSH.forEach(function (q, n) { if (n > 15) return; var y = H * (-0.35 + p * p * 1.5 + p * 0.3 * q[1]) + q[2] * H * 0.5 - H * 0.1, x = (n + 0.5) / 16 * W, s = (1.3 + q[1] * 1.5) * u; c.globalAlpha = 1 - aviation_ease((p - 0.6) / 0.4); c.drawImage(PUFF[q[3]], x - 130 * s, y - 110 * s, 260 * s, 220 * s); }); c.restore(); }
-  // ---- the formation: in from the left, once round the sun, away to the right, three trails of smoke behind it
-  var LR = (ph ? 74 : 112), LY = sy + (ph ? 4 : 2), L1 = sx + (ph ? 120 : 260), L2 = W - sx + 220, LC = TAU * LR, LEN = L1 + LC + L2, SM = [C.body, C.wing, C.stripe];
-  function path(s, r) { var R = LR + r; if (s < L1) return [sx - L1 + s, LY + R, 0]; s -= L1; if (s < LC) { var a = s / LR; return [sx + Math.sin(a) * R, LY + Math.cos(a) * R, -a]; } s -= LC; var e = s / L2; return [sx + s, LY + R - e * e * H * 0.1, -e * 0.16]; }
-  function flight(T) { return LEN * (0.98 * Math.max(0, Math.min(1, (T - 3.25) / 2.35))); }
-  var ENDS = [-25, 0, 25].map(function (r) { return r * (ph ? 0.72 : 1); });
-  function formation(c, T) { var s = flight(T), a = 1 - aviation_ease((T - 5.0) / 0.9); if (T < 3.25 || T > 6) return;
-    ENDS.forEach(function (r, n) { var end = s - (n === 1 ? 0 : 74 * u), st = Math.max(0, end - 60 * u); if (end <= 0) return; if (a > 0) { c.save(); c.lineCap = 'round'; c.lineJoin = 'round'; var p = new Path2D(), q; for (var z = 0; z <= end - 40 * u; z += 9) { q = path(z, r); if (z) p.lineTo(q[0], q[1]); else p.moveTo(q[0], q[1]); }
-        c.globalAlpha = a; c.strokeStyle = SM[n]; c.lineWidth = (8.4 + (1 - a) * 7) * u; c.stroke(p); c.restore(); }
-      q = path(end, r); flyer(c, q[0], q[1], (ph ? 0.4 : 0.52), q[2], T * 9 + n); }); }
-  // one biplane, with its scarf streaming and its propeller turning
-  function flyer(c, x, y, s, rot, sc) { c.save(); c.translate(x, y); c.rotate(rot); c.scale(s, s); var f = aviation_scarf(sc); c.fillStyle = C.scarf; c.beginPath(); f.forEach(function (q, n) { if (n) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); c.closePath(); c.fill(); aviation_put(c, PLANE);
-    var pa = Math.abs(Math.cos(prop)); c.fillStyle = dk ? 'rgba(220,214,190,0.22)' : 'rgba(255,250,232,0.5)'; c.beginPath(); c.ellipse(53.4, 0.5, 2.6, 21, 0, 0, 7); c.fill(); c.fillStyle = C.strut; c.beginPath(); c.ellipse(53.4, 0.5, 1.5, 3 + 18 * pa, 0, 0, 7); c.fill(); c.fillStyle = C.bodyHi; c.beginPath(); c.arc(53, 0.5, 3.2, 0, 7); c.fill();
-    // by night: green on the wing we can see (its right one), white on the tail
-    if (dk) { aviation_dot(c, C.lampG, -15, 21, 2.6, 1); aviation_dot(c, C.lampW, -59, -14, 2.8, Math.sin(sc * 0.42) > 0.9 ? 1 : 0.25); } c.restore(); }
+  var ND = DIAL.map(function (d) { return d.D.v == null ? 0 : d.D.v; }), roll = 0, pitch = 0, head = 92, alt = 3500, eng = 0.68, dist = 0;
+  // ---- the landing. First the cloud: eight big ones that slide in from both sides until the glass is full, and out again
+  var BIG = ['A', 'C', 'B'].map(function (k) { return aviation_cloud(k, 0, 0, 1, 1).map(function (d) { return new Path2D(d); }); }), BW = ph ? 560 : Math.max(1100, W * 0.92);
+  var BANKS = [[-1, 1, 0.2, 1, 0, 0.12], [1, 0, 0.27, 0.9, 1, 0.02], [-1, 0, 0.36, 0.95, 1, 0], [1, 2, 0.4, 1.1, 0, 0.14], [-1, 2, 0.47, 1.1, 0, 0.1], [1, 1, 0.55, 1.05, 1, 0.04], [-1, 1, 0.62, 1.05, 1, 0.02], [1, 0, 0.72, 0.95, 0, 0.1]];   // side, shape, height, size, shade, how late
+  function shut(T, a, b, c, d) { return T < a || T > d ? 0 : T < b ? (T - a) / (b - a) : T <= c ? 1 : 1 - (T - c) / (d - c); }
+  function bank(c, p) { if (p <= 0) return; c.save(); var fill = aviation_ease((p - 0.62) / 0.36); if (fill > 0) { c.globalAlpha = fill; c.fillStyle = C.clM[1]; c.fillRect(-60, -60, W + 120, H * 0.76 + 60); c.globalAlpha = 1; }
+    BANKS.forEach(function (b) { var q = aviation_ease((p * 1.16 - b[5]) / 1.02), s = BW / 290 * b[3], x = (b[0] < 0 ? -0.16 : 1.16) * W + b[0] * (1 - q) * (BW * b[3] + W * 0.1) + b[0] * -0.02 * W * p; c.save(); c.translate(x, H * b[2] + (1 - q) * 26 * u); c.scale(b[0] < 0 ? s : -s, s); var col = b[4] ? C.clN : C.clM; c.fillStyle = col[0]; c.fill(BIG[b[1]][0]); c.fillStyle = col[1]; c.fill(BIG[b[1]][1]); c.restore(); }); c.restore(); }
+  // then the ground, seen down the glide path: z is how far ahead, q how far aside in half runways, w a place along the field
+  var RW = W * (ph ? 0.36 : 0.27), THR = 7.3, LONG = 24, AIM = 2.3, YA = (A.gs - hz) * 0.345, HOR = hz + (ph ? 8 : 12);
+  var gHaze = aviation_vg(0, 46 * u, [[0, C.haze], [0.25, dk ? 'rgba(56,66,62,0.7)' : 'rgba(243,211,162,0.75)'], [1, dk ? 'rgba(56,66,62,0)' : 'rgba(243,211,162,0)']]);
+  var HILL = (function () { var a = []; for (var x = -500; x <= W + 500; x += 34) a.push([x, -(5 + 9 * Math.pow(Math.sin(x * 0.0042 + 0.4), 2) + 5 * hash(x * 0.7)) * u]); return new Path2D(aviation_pg(a.concat([[W + 500, 3], [-500, 3]]))); })();
+  // a clump of trees, in two pieces
+  var TREE = ['M-0.9 0C-1.1 -0.5 -0.8 -0.7 -0.6 -0.7C-0.7 -1.3 -0.3 -1.7 0 -1.6C0.2 -1.3 0.2 -1 0.5 -1C0.9 -0.9 0.9 -0.4 0.8 0Z', 'M-1.2 0C-1.2 -0.5 -0.9 -0.8 -0.5 -0.7C-0.3 -1.1 0.2 -1.2 0.5 -0.8C1 -0.9 1.3 -0.4 1.2 0Z', 'M0 -1.6C0.2 -1.3 0.2 -1 0.5 -1C0.9 -0.9 0.9 -0.4 0.8 0H0.3C0.4 -0.5 0 -0.6 0.1 -0.9C0.1 -1.2 -0.1 -1.3 0 -1.6Z', 'M0.5 -0.8C1 -0.9 1.3 -0.4 1.2 0H0.4C0.6 -0.3 0.3 -0.5 0.5 -0.8Z'].map(function (d) { return new Path2D(d); });
+  function tree(c, x, y, s, id) { c.save(); c.translate(x, y); c.scale(s * (id % 3 ? -1 : 1), s); c.fillStyle = C.hedge; c.fill(TREE[id % 2]); c.fillStyle = C.wood; c.fill(TREE[2 + id % 2]); c.restore(); }
+  function towerAt(c, x, y, s) { var R = function (col, a, b, w, h) { c.fillStyle = col; c.fillRect(x + a * s, y - b * s, w * s, h * s); }; R(C.bldg, -1.7, 0.66, 1.56, 0.66); R(C.bldgSh, -1.7, 0.66, 1.56, 0.1); R(C.glass, -1.52, 0.44, 1.14, 0.17); R(C.twr, -0.16, 2.2, 0.32, 2.2); R(C.bldgSh, -0.16, 2.2, 0.12, 2.2); c.fillStyle = C.glass; c.beginPath(); c.moveTo(x - 0.42 * s, y - 2.78 * s); c.lineTo(x + 0.42 * s, y - 2.78 * s); c.lineTo(x + 0.3 * s, y - 2.2 * s); c.lineTo(x - 0.3 * s, y - 2.2 * s); c.fill(); R(C.bldg, -0.5, 2.92, 1, 0.16); R(C.bldg, -0.34, 2.26, 0.68, 0.1); }
+  function hangar(c, x, y, s) { c.fillStyle = C.bldg; c.fillRect(x - s, y - 0.62 * s, 2 * s, 0.62 * s); c.fillStyle = C.roof; c.beginPath(); c.ellipse(x, y - 0.58 * s, 1.06 * s, 0.5 * s, 0, Math.PI, 0); c.fill(); c.fillStyle = dk ? C.glass : C.bldgSh; c.fillRect(x - 0.64 * s, y - 0.46 * s, 1.28 * s, 0.46 * s); }
+  var DIG = [[0, 0, 0.26, 1], [0.74, 0, 0.26, 1], [0.26, 0, 0.48, 0.16], [0.26, 0.84, 0.48, 0.16]], NINE = [[0, 0.84, 1, 0.16], [0, 0.42, 1, 0.16], [0, 0.58, 0.26, 0.26], [0.74, 0.16, 0.26, 0.68], [0.06, 0, 0.94, 0.16]];
+  function land(c, T) {
+    var s = 1.27 * (T - 0.92), za = THR + AIM - s, off = 0.42 * (1 - aviation_ease((T - 1.2) / 2.7)), hY = HOR + aviation_ease((T - 4.5) / 0.9) * H * 0.022, k, n, w, z;
+    var y = function (z) { return YA * za / z; }, x = function (q, z) { return (q - off) * RW / z; }, zn = y(1) / (H * 0.32);
+    var band = function (q0, q1, w0, w1) { var a = Math.max(zn, w0 - s), b = w1 - s; if (b <= a) return; c.moveTo(x(q0, a), y(a)); c.lineTo(x(q1, a), y(a)); c.lineTo(x(q1, b), y(b)); c.lineTo(x(q0, b), y(b)); c.closePath(); }, fill = function (col, list) { c.fillStyle = col; c.beginPath(); list.forEach(function (q) { band(q[0], q[1], q[2], q[3]); }); c.fill(); };
+    // a soft ring of light round the sun or moon once the cloud opens
+    var ring = aviation_env(T, 1.5, 2.6, 4.8, 5.6); aviation_dot(c, C.sunC, sx, sy, sr * (1.2 + 0.5 * ring), ring * (dk ? 0.12 : 0.3)); aviation_dot(c, C.sunC, sx, sy, sr * (1.3 + 1.2 * ring), ring * (dk ? 0.07 : 0.2));
+    c.save(); c.translate(RX, hY); c.rotate(roll * 0.6);
+    c.save(); c.translate(-RX, 0); c.fillStyle = C.haze; c.fill(HILL); c.restore();
+    c.fillStyle = C.land; c.fillRect(-W, 0, W * 2, H);
+    // fields either side of the airfield
+    for (n = 12; n >= 0; n--) for (k = -8; k < 8; k++) { w = 1.5 + n * 2.6 + n * n * 0.25; var w2 = 1.5 + (n + 1) * 2.6 + (n + 1) * (n + 1) * 0.25, q0 = k * 4.4 + 2.2 * hash(n * 5.1); if (w2 - s < zn || Math.abs(x(q0 + 2, w2 - s)) > W + 200) continue; fill(C.fields[Math.floor(hash(k * 7.3 + n * 3.1 + 11) * 7)], [[q0, q0 + 4.4, w, w2]]); }
+    fill(C.grass, [[-3, 7.6, THR - 5.6, THR + LONG + 3]]);
+    fill(C.taxi, [[2.3, 2.9, THR + 0.4, THR + LONG - 4], [0.9, 2.4, THR + 0.4, THR + 1.1], [0.9, 2.4, THR + 9, THR + 10], [2.8, 6.4, THR + 4.4, THR + 8.6]]);
+    fill(C.rwyEdge, [[-1.08, 1.08, THR, THR + LONG]]); fill(C.rwy, [[-1, 1, THR + 0.05, THR + LONG]]);
+    // the paint: eight bars, 09, the aiming marks and the center line
+    var P = []; for (n = 0; n < 8; n++) { var b0 = -0.86 + n * 0.215 + (n > 3 ? 0.105 : 0); P.push([b0, b0 + 0.11, THR + 0.2, THR + 0.95]); }
+    [[DIG, -0.46], [NINE, 0.08]].forEach(function (g) { g[0].forEach(function (r) { P.push([g[1] + r[0] * 0.38, g[1] + (r[0] + r[2]) * 0.38, THR + 1.2 + r[1] * 0.8, THR + 1.2 + (r[1] + r[3]) * 0.8]); }); });
+    for (n = 0; n < 17; n++) P.push([-0.04, 0.04, THR + 2.4 + n * 1.25, THR + 3 + n * 1.25]); [3.4, 5.6].forEach(function (a, m) { P.push([-0.68, m ? -0.54 : -0.4, THR + a, THR + a + 0.8], [m ? 0.54 : 0.4, 0.68, THR + a, THR + a + 0.8]); }); fill(C.mark, P);
+    c.save(); c.translate(-RX, 0); c.fillStyle = gHaze; c.fillRect(-W, 0, W * 3, 46 * u); c.restore();
+    // what stands along the field, far ones first
+    var it = []; for (n = 0; n < 24; n++) { w = 2.4 + n * 1.3; if (hash(n * 1.7) > 0.3) it.push([w - s, -3.2 - 2.2 * hash(n * 3.3), n]); if (hash(n * 2.9) > 0.45) it.push([w + 0.4 - s, 8 + 3 * hash(n * 4.1), n]); } it.push([THR + 8.4 - s, 4, 'h'], [THR + 8.4 - s, 5.4, 'h'], [THR + 5.2 - s, 5.6, 't']);
+    it.sort(function (a, b) { return b[0] - a[0]; }).forEach(function (q) { z = q[0]; if (z < zn * 0.9) return; var m = RW / z; if (q[2] === 'h') hangar(c, x(q[1], z), y(z), m * 0.6); else if (q[2] === 't') { towerAt(c, x(q[1], z), y(z), m * 0.72); aviation_dot(c, C.lampR, x(q[1], z), y(z) - m * 0.72 * 3.06, (1.4 + 1.8 * Math.pow(Math.max(0, Math.sin(T * 3)), 8)) * u * Math.min(1.6, 6 / z), 1); } else tree(c, x(q[1], z), y(z), m * (0.34 + 0.24 * hash(q[2])), q[2]); });
+    // the lights, one after another: the approach bars running away from us to the threshold, the green line, then both edges to the far end
+    var lit = function (col, q, w, on, r) { var z = w - s; if (z < zn) return; var a = aviation_ease((T - on) / 0.2), pop = T > on ? Math.max(0, 1 - (T - on) / 0.4) : 0, X = x(q, z), Y = y(z), R = Math.max((dk ? 1.2 : 1) * u, Math.min(7 * u, (ph ? 7 : 10) * (r || 1) / z)); if (a < 1) aviation_dot(c, C.hub, X, Y, R * 0.6, 1 - a); if (a > 0) { aviation_dot(c, col, X, Y, R * (2.3 + 1.6 * pop), a * (dk ? 0.24 : 0.34)); aviation_dot(c, col, X, Y, R * (1 + 0.5 * pop), a); } };
+    for (n = 40; n >= 0; n--) { w = THR + 0.12 + n * 0.6; if (w > THR + LONG) continue; [-1.18, 1.18].forEach(function (q) { lit(C.lampW, q, w, 2.9 + n * 0.042); }); }
+    for (n = 0; n < 8; n++) lit(C.lampG, -1.05 + n * 0.3, THR - 0.06, 2.66 + Math.abs(n - 3.5) * 0.03);
+    [0, 1, 2, 3].forEach(function (m) { lit(m < 2 ? C.lampW : C.lampR, -2.15 + m * 0.2, THR + 3.4, 2.95 + m * 0.07, 1.2); });   // two white, two red: on the glide path
+    for (n = 10; n >= 0; n--) { w = THR - 0.45 - n * 0.45; for (k = -2; k < 3; k++) lit(C.lampW, k * (0.13), w, 1.6 + (10 - n) * 0.095); if (n === 4) for (k = 3; k < 8; k++) [-1, 1].forEach(function (d) { lit(C.lampW, d * k * 0.13, w, 1.6 + 6 * 0.095 + k * 0.02); }); }
+    c.restore(); }
 
   return {
     step: function (dt, t, f) {
       var T = t - T0, q, fin = T < END, g = Math.min(1, dt * 3.2);
-      prop += dt * 26; dist += dt * (0.055 + (fin ? aviation_env(T, 0, 0.6, 4.6, 6) * 0.3 : 0));
+      dist += dt * 0.055;
       // the air: a slow turn one way and the other, banking into it, and what the finish does
       var wr = -0.055 * Math.cos(t * 0.19 * f.s) + 0.014 * Math.sin(t * 0.91 + 1), wp = 0.03 * Math.sin(t * 0.29 + 2) + 0.01 * Math.sin(t * 1.3);
-      if (fin) { var up = aviation_env(T, 2.0, 2.9, 3.4, 4.8); wr = wr * (1 - aviation_env(T, 0, 0.3, 4.6, 6)) - up * 0.42; wp += up * 0.42; }
-      roll += (wr - roll) * g; pitch += (wp - pitch) * g; head += (92 + 5 * Math.sin(t * 0.19 * f.s) + (fin ? 26 * aviation_env(T, 2.1, 3.4, 3.6, 5.8) : 0) - head) * g;
-      // down to the runway in the cloud, then all the way back up
-      alt += ((fin ? 3500 * (T < 0.45 ? 1 - aviation_ease(T / 0.45) : aviation_ease((T - 2.1) / 2.7)) : 3500 + 14 * Math.sin(t * 0.23)) - alt) * Math.min(1, dt * 14);
-      eng += ((fin && T < 5 ? 0.9 : 0.68 + 0.012 * Math.sin(t * 1.1)) - eng) * Math.min(1, dt * 2.6);
+      // on the way in we're a little to the right, so: a gentle bank left, one back, then level, and the nose comes up at the end
+      if (fin) { var hold = aviation_env(T, 0.1, 0.9, 5.5, 6.7); wr = wr * (1 - hold) + 0.075 * aviation_env(T, 1.2, 1.9, 2.1, 2.8) - 0.055 * aviation_env(T, 2.5, 3.1, 3.3, 4); wp = wp * (1 - hold) - 0.05 * aviation_env(T, 0.2, 1, 4.2, 4.8) + 0.13 * aviation_env(T, 4.4, 5, 5.3, 6.4); }
+      roll += (wr - roll) * g; pitch += (wp - pitch) * g; head += ((fin ? lerp(92 + 5 * Math.sin(t * 0.19 * f.s), 90, aviation_env(T, 0.1, 0.9, 5.5, 6.7)) : 92 + 5 * Math.sin(t * 0.19 * f.s)) - head) * g;
+      // down through the cloud, down the glide path, and back up behind the next one
+      alt += ((fin ? T < 1.9 ? lerp(3500, 430, aviation_ease(T / 1.9)) : T < 5.2 ? lerp(430, 40, (T - 1.9) / 3.3) : lerp(40, 3500, aviation_ease((T - 5.2) / 1.4)) : 3500 + 14 * Math.sin(t * 0.23)) - alt) * Math.min(1, dt * 14);
+      eng += ((fin && T < 5.3 ? T < 4.5 ? 0.44 : 0.3 : 0.68 + 0.012 * Math.sin(t * 1.1)) - eng) * Math.min(1, dt * 2.6);
       DIAL.forEach(function (d, n) { if (d.D.v == null) return; var w = d.D.v, z = Math.sin(t * (1.7 + n * 0.23) + n * 2) * 0.008 + Math.sin(t * 5.3 + n) * 0.003;
-        if (fin) { if (d.k === 'asi') w = T < 0.5 ? 0.03 : T < 4.6 ? 0.03 + 0.57 * aviation_ease((T - 0.5) / 2.3) : w; else if (d.k === 'vsi') w += 0.3 * aviation_env(T, 2.1, 2.8, 3.8, 5); else if (d.k === 'rpm') w += 0.105 * aviation_env(T, 0.1, 0.6, 4.6, 5.8) + (n % 2) * 0.006; else if (d.k === 'oil') w += 0.12 * aviation_env(T, 0.2, 0.9, 4.6, 5.8); }
+        if (fin) { if (d.k === 'asi') w -= 0.17 * aviation_env(T, 0.2, 1.6, 5.2, 6.7); else if (d.k === 'vsi') w -= 0.16 * aviation_env(T, 0.1, 0.8, 4.4, 5.2); else if (d.k === 'rpm') w -= (0.16 + (n % 2) * 0.006) * aviation_env(T, 0.1, 0.9, 5.2, 6.6); }
         ND[n] += (w + z - ND[n]) * Math.min(1, dt * 4); });
       wisps.forEach(function (w) { w.x -= w.v * dt * f.s; if (w.x < -190 * w.s) { w.x = W + 190 * w.s; w.y = hz - (22 + 60 * Math.random()) * u; } });
+      // the sky's traffic goes while the cloud is shut
+      if (fin && T > 0.95 && T < 5.8) { birds = []; liner = null; nextB = Math.max(nextB, t + 9); nextL = Math.max(nextL, t + 7); }
       if (t > nextB) { nextB = t + 16 + Math.random() * 10; var y0 = H * (0.27 + Math.random() * 0.05), n = ph ? 5 : 7; birds = []; for (q = 0; q < n; q++) { var e = Math.ceil(q / 2); birds.push({x: -20 - e * 15 * u, y: y0 + (q % 2 ? -1 : 1) * e * 6 * u, p: q * 0.7}); } }
       birds.forEach(function (b) { b.x += dt * 34 * u; b.y -= dt * 1.6; }); if (birds.length && birds[birds.length - 1].x > W + 40) birds = [];
       if (t > nextL) { nextL = t + 17 + Math.random() * 8; liner = {t: 0}; } if (liner) { liner.t += dt; if (liner.t > 11) liner = null; }
     },
     draw: function (ca, cb, t, f) {
-      var tt = t * f.s, T = t - T0, fin = T < END, k2, q, busy = fin ? aviation_env(T, 0, 0.4, 5, 6.1) : 0;
+      var tt = t * f.s, T = t - T0, fin = T < END, k2;
       // ================ outside the glass ================
       // geese going home
       if (birds.length) { ca.strokeStyle = '#46524C'; ca.lineWidth = 1.7 * u; ca.lineCap = ca.lineJoin = 'round'; ca.beginPath(); birds.forEach(function (b) { var w = Math.sin(tt * 7 + b.p) * 3.4 * u; ca.moveTo(b.x - 6 * u, b.y - w); ca.quadraticCurveTo(b.x - 2.6 * u, b.y - w * 0.7 - 1.4 * u, b.x, b.y); ca.quadraticCurveTo(b.x + 2.6 * u, b.y - w * 0.7 - 1.4 * u, b.x + 6 * u, b.y - w); }); ca.stroke(); }
@@ -123,19 +119,8 @@ ENGINES.aviation = function (A, v, dk) {
       aviation_dot(ca, C.lampR, A.beacon[0], A.beacon[1], (1.6 + 2.6 * Math.pow(Math.max(0, Math.sin(tt * 2.2)), 8)) * u, 1);
       if (liner) { var lt = liner.t, zl = 1.32 + 0.34 * lt * lt * 0.32, rise = Math.max(0, lt - 3.6), pl = pj(0, Math.min(zl, 3.9 + lt * 0.2)), sl = gd.K / Math.min(zl, 3.9 + lt * 0.2) * 0.62, yl = pl[1] - rise * rise * 4.6 * u, al = Math.min(1, lt * 2) * (1 - aviation_ease((lt - 8.6) / 2.2)); if (lt > 3.6) sl *= 1 - (lt - 3.6) * 0.05;
         ca.save(); ca.globalAlpha = al; if (rise < 1.6) { ca.fillStyle = 'rgba(20,34,66,' + (0.3 * (1 - rise / 1.6)) + ')'; ca.beginPath(); ca.ellipse(pl[0], pl[1] + 1, sl * 0.9, sl * 0.12, 0, 0, 7); ca.fill(); } ca.translate(pl[0] + rise * rise * 0.8 * u, yl); ca.rotate(rise * 0.02); ca.fillStyle = C.wing; ca.beginPath(); ca.moveTo(-sl, -sl * 0.3); ca.lineTo(sl, -sl * 0.3); ca.lineTo(sl * 0.2, -sl * 0.12); ca.lineTo(-sl * 0.2, -sl * 0.12); ca.fill(); ca.beginPath(); ca.arc(0, -sl * 0.26, sl * 0.19, 0, 7); ca.fill(); ca.fillRect(-sl * 0.42, -sl * 0.5, sl * 0.84, sl * 0.07); ca.fillStyle = C.body; ca.fillRect(-sl * 0.045, -sl * 0.82, sl * 0.09, sl * 0.5); if (dk) { aviation_dot(ca, C.lampR, -sl, -sl * 0.24, sl * 0.09, 1); aviation_dot(ca, C.lampG, sl, -sl * 0.24, sl * 0.09, 1); aviation_dot(ca, C.lampW, 0, -sl * 0.82, sl * 0.1, Math.sin(tt * 9) > 0.6 ? 1 : 0.2); } ca.restore(); }
-      // our friend in the biplane: off for the finish (one of the three that loop is this one), back at the end of it
-      var B = A.bp, bx = B[0] + Math.sin(tt * 0.23) * (ph ? 16 : 40), by = B[1] + Math.sin(tt * 0.51) * 7 * u + Math.sin(tt * 0.17 + 1) * 9 * u, br = -0.05 + 0.05 * Math.cos(tt * 0.51) + 0.035 * Math.sin(tt * 1.7) * Math.max(0, Math.sin(tt * 0.2)), away = 0;
-      if (fin) away = T < 3 ? aviation_ease((T - 0.1) / 0.9) : 1 - aviation_ease((T - 4.95) / 1.3);
-      if (away < 0.999) flyer(ca, bx + (T < 3 && fin ? 1 : -1) * away * W * 0.62, by - away * H * 0.06, B[2], br - away * 0.12, tt * 9);
-      // ---------------- the finish: cloud, runway, cloud, light
-      if (fin) {
-        if (T > 0.42 && T < 3.42) runway(ca, T);
-        rush(ca, T / 0.95, 1); rush(ca, (T - 2.35) / 1.15, 1);
-        var wh = Math.max(aviation_env(T, 0.12, 0.42, 0.55, 1.0), aviation_env(T, 2.55, 3.2, 3.42, 3.95)); if (wh > 0) { ca.globalAlpha = wh; ca.fillStyle = C.clN[0]; ca.fillRect(-40, -40, W + 80, H * 0.75); ca.globalAlpha = 1; }
-        fall(ca, (T - 3.35) / 1.0);
-        // out on top: the whole sky warms and the sun swells a little
-        var ry = aviation_env(T, 3.35, 3.9, 5, 6.1); if (ry > 0) { ca.globalAlpha = ry * (dk ? 0.16 : 0.34); ca.fillStyle = dk ? '#A9BBC0' : '#FFE9B4'; ca.fillRect(-40, -40, W + 80, H * 0.75); ca.globalAlpha = 1; aviation_dot(ca, '#FFFAE6', sx, sy, sr * (1 + 0.2 * ry), dk ? 0 : ry); }
-        formation(ca, T); }
+      // ---------------- the finish: cloud, the landing, cloud
+      if (fin) { if (T > 0.92 && T < 5.84) land(ca, T); bank(ca, T < 3 ? shut(T, 0, 0.88, 1.04, 2.3) : shut(T, 4.95, 5.74, 5.88, END)); }
 
       // ================ inside ================
       var sec = (dk ? 564 : 412) * 60 + 8 + Math.floor(t), clock = [Math.floor(sec / 3600) % 12, Math.floor(sec / 60) % 60, sec % 60];   // 6:52 in the morning, 9:24 at night, and on from there
@@ -156,23 +141,21 @@ ENGINES.aviation = function (A, v, dk) {
           cb.strokeStyle = C.scrLn; cb.lineWidth = 1.2 * u; [0.62, 0.36].forEach(function (g2) { cb.beginPath(); cb.arc(ax, ay, h * g2, -Math.PI * 0.86, -Math.PI * 0.14); cb.stroke(); });
           text(cb, ('0' + Math.round(head)).slice(-3), x0 + 15 * u, y0 + h * 0.12, 7 * u, C.green, 1.1 * u); cb.fillStyle = C.white; cb.beginPath(); cb.moveTo(ax, ay - 8 * u); cb.lineTo(ax + 5.6 * u, ay + 6 * u); cb.lineTo(ax, ay + 3 * u); cb.lineTo(ax - 5.6 * u, ay + 6 * u); cb.closePath(); cb.fill(); }
         else { [0.27, 0.73].forEach(function (g3, j) { var gx = x0 + w * g3, gy = y0 + h * 0.34, r = h * 0.22, e = eng + 0.006 * Math.sin(tt * 2.3 + j * 2), ag = -Math.PI * 1.15 + Math.PI * 1.3 * e, col = e > 0.86 ? C.amber : C.green; cb.strokeStyle = col; cb.lineWidth = 4.4; cb.beginPath(); cb.arc(gx, gy, r, -Math.PI * 1.15, ag); cb.stroke(); cb.strokeStyle = C.white; cb.lineWidth = 2; cb.beginPath(); cb.moveTo(gx, gy); cb.lineTo(gx + Math.cos(ag) * r * 0.86, gy + Math.sin(ag) * r * 0.86); cb.stroke(); text(cb, Math.round(e * 110), gx, gy + r * 0.76, 9, col, 1.4); });
-          [0.7, 0.72, 0.5, 0.56, 0.84, 0.4].forEach(function (b, j) { var hh = Math.min(1, b + 0.04 * Math.sin(tt * 1.3 + j * 1.7) + busy * 0.22 * (j < 4 ? 1 : 0)); cb.fillStyle = j === 4 ? C.amber : C.green; cb.fillRect(x0 + w * (0.1 + j * 0.145), y0 + h * (0.68 + 0.22 * (1 - hh)), w * 0.055, h * 0.22 * hh); }); }
+          [0.7, 0.72, 0.5, 0.56, 0.84, 0.4].forEach(function (b, j) { var hh = Math.min(1, b + 0.04 * Math.sin(tt * 1.3 + j * 1.7)); cb.fillStyle = j === 4 ? C.amber : C.green; cb.fillRect(x0 + w * (0.1 + j * 0.145), y0 + h * (0.68 + 0.22 * (1 - hh)), w * 0.055, h * 0.22 * hh); }); }
         cb.restore(); });
       // the compass swings in its oil
       cb.save(); cb.beginPath(); cb.rect(K0[0] - K0[2] / 2 + 3 * u, K0[1] - K0[3] / 2, K0[2] - 6 * u, K0[3]); cb.clip(); cb.translate(K0[0] + (head + 1.6 * Math.sin(tt * 0.9)) * 1.05 * u, K0[1]); cb.strokeStyle = C.tick; cb.lineWidth = 1.1 * u; cb.lineCap = cb.lineJoin = 'round'; cb.stroke(CARD[0]); cb.strokeStyle = C.num; cb.lineWidth = 1.4 * u; cb.stroke(CARD[1]); cb.restore();
       cb.strokeStyle = C.needle; cb.lineWidth = 1.4 * u; cb.beginPath(); cb.moveTo(K0[0], K0[1] - K0[3] / 2); cb.lineTo(K0[0], K0[1] + K0[3] / 2); cb.stroke();
-      // the gear light is red while the wheels are on their way up
-      if (fin && T > 2.35 && T < 3.5 && A.warn.length) { cb.fillStyle = C.ledR; cb.beginPath(); cb.roundRect(A.warn[0], A.warn[1], A.warn[2], A.warn[3], 2); cb.fill(); }
-      // the levers: pushed all the way forward for the finish
-      var pu = fin ? aviation_env(T, 0.02, 0.5, 4.9, 6.1) : 0; A.levs.forEach(function (l, n) { var a = pu, jit = Math.sin(tt * 1.3 + n) * 0.5 * u; cb.save(); cb.translate(lerp(l.x, l.tx, a), lerp(l.y, l.ty, a) + (l.k === 'thr' ? jit : 0)); var s = 1 - a * 0.1; cb.scale(s, s); aviation_put(cb, LEV[n]); cb.restore(); });
+      // the gear light: red while the wheels are on their way down, then green
+      if (fin && T > 0.35 && T < 5.5 && A.warn.length) { cb.fillStyle = T < 1.5 ? C.ledR : C.ledG; cb.beginPath(); cb.roundRect(A.warn[0], A.warn[1], A.warn[2], A.warn[3], 2); cb.fill(); }
+      // the levers: to land, the throttles come back and the propellers and mixtures go all the way forward
+      var pu = fin ? aviation_env(T, 0.05, 0.9, 5.2, 6.5) : 0; A.levs.forEach(function (l, n) { var a = pu * (l.k === 'thr' ? -0.42 : 0.9), jit = Math.sin(tt * 1.3 + n) * 0.5 * u; cb.save(); cb.translate(lerp(l.x, l.tx, a), lerp(l.y, l.ty, a) + (l.k === 'thr' ? jit : 0)); var s = 1 - Math.max(0, a) * 0.1; cb.scale(s, s); aviation_put(cb, LEV[n]); cb.restore(); });
       // the yokes turn with the roll and come back when the nose lifts
-      A.yokes.forEach(function (y, n) { cb.save(); var pull = fin ? aviation_env(T, 1.95, 2.6, 3.3, 4.6) : 0; cb.translate(y[0], y[1] + (pitch * 26 + pull * 7) * y[2]); cb.scale(1 + pull * 0.05, 1 + pull * 0.05); cb.rotate(-roll * 0.9); aviation_put(cb, YOKE[n]); cb.restore(); });
-      // the dinosaur rocks on its putty, a lot when things get exciting
-      cb.save(); cb.translate(A.dino[0], A.dino[1]); cb.rotate(0.028 * Math.sin(tt * 2.1) + busy * 0.1 * Math.sin(tt * 15) * (1 - aviation_ease((T - 3) / 2))); aviation_put(cb, DINO); cb.restore();
-      // light on the flight deck: lamps flicking by, then the sun flooding in
-      if (fin) { var lum = Math.max(aviation_env(T, 3.3, 3.8, 5, 6.1), (dk ? 0.5 : 0.24) * aviation_env(T, 0.6, 0.9, 2.1, 2.6) * Math.pow(0.5 + 0.5 * Math.sin((T - 0.45) * (T - 0.45) * 28), 3)); if (lum > 0) { cb.save(); cb.globalCompositeOperation = 'lighter'; cb.globalAlpha = lum * (dk ? 0.42 : 0.12); cb.fillStyle = gFlood; cb.fillRect(-40, A.gs, W + 80, H * 0.34); cb.restore(); } }
+      A.yokes.forEach(function (y, n) { cb.save(); var pull = fin ? aviation_env(T, 4.4, 5, 5.3, 6.4) : 0; cb.translate(y[0], y[1] + (pitch * 26 + pull * 7) * y[2]); cb.scale(1 + pull * 0.05, 1 + pull * 0.05); cb.rotate(-roll * 0.9); aviation_put(cb, YOKE[n]); cb.restore(); });
+      // the light coming in when the cloud opens
+      if (fin) { var lum = aviation_env(T, 1.3, 2.3, 4.9, 5.6); if (lum > 0) { cb.save(); cb.globalCompositeOperation = 'lighter'; cb.globalAlpha = lum * (dk ? 0.3 : 0.12); cb.fillStyle = gFlood; cb.fillRect(-40, A.gs, W + 80, H * 0.34); cb.restore(); } }
     },
-    finish: function (t) { T0 = t; birds = []; }
+    finish: function (t) { T0 = t; }
   };
 };
 UIC.aviation = {L: ['#2F5A64', '#1C3A42', 'rgba(255,253,244,0.88)', '#1C2A2C', '#51615F', '#2F5A64', '#2F5A64', '#7C958D', '#FFFFFF'], D: ['#1B2429', '#0B1013', 'rgba(14,19,22,0.84)', '#F4EEDD', '#B3AE9C', '#FFB650', '#FFB650', '#F0742A', '#1A1206']};

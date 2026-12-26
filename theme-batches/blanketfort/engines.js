@@ -31,7 +31,7 @@ ENGINES.blanketfort = function (A, v, dk) {
   var bulbs = [blanketfort_bulb(C, {}, false), blanketfort_bulb(C, {}, true), blanketfort_bulb(C, {red: true}, true)], cordPeg = [0, 1, 2].map(function (k) { return blanketfort_peg(C, k); }), slip = blanketfort_peg(C, pegs[2].k), rope = blanketfort_rope(g);
   var POP = [0, 1, 2, 3].map(function (k) { return blanketfort_pop({cream: dk ? '#F3DDB2' : '#FFF6E2', creamD: dk ? '#C79A62' : '#E3CDA4', must: dk ? '#D6963C' : '#DDA23A'}, k, 0, 0, 1, 0).k; });
   var ink = dk ? '#4A3325' : '#5F4034', card = dk ? '#A9804F' : '#8F6A48', pool = dk ? C.pool : '#FFF1C4', dark = dk ? '10,11,18' : '26,32,50', lens = [g.bear[0] + blanketfort_LENS[0] * f0, g.bear[1] + blanketfort_LENS[1] * f0], LZ = {t: [g.bear[0] + 74 * f0, g.bear[1] - 46 * f0, f0, f0, 16], k: [blanketfort_F('M-22 -102C-12 -107 12 -107 22 -102Z', '#FFF7DC')]};
-  var shadowOn = null, night = null, pop = [], twitch = {a: 0, next: 3}, bird = {next: dk ? 5 : 4, t0: -99}, peek = {next: 9, t0: -99}, peg = {next: 7, t0: -99};
+  var shadowOn = null, night = null, pop = [], twitch = {a: 0, next: 3}, bird = {next: dk ? 5 : 4, t0: -99}, peek = {next: 9, t0: -99, left: 0}, peg = {next: 7, t0: -99};
   // the sparrow that comes to the window sill: 54 tall, standing on 0,0
   var sF = blanketfort_F, spLegs = [blanketfort_K('M-2 -6L-2.6 .4L1.600 .6M6 -6L6.400 .4L10.600 .6', C.ink, 2.2)], sparrow = [sF('M-14 -17L-39 -7L-36 -1.500L-11 -8Z', C.catK), sF('M-20 -14C-22 -28 -8 -38 2 -42C4 -52 18 -54 23 -46C26 -40 24 -34 21 -30C24 -16 14 -5 0 -4C-10 -3 -18 -7 -20 -14Z', C.cream),
     sF('M-20 -14C-22 -28 -8 -38 2 -42C6 -45 10 -45 13 -43C8 -34 2 -24 -6 -15C-12 -8 -18 -8 -20 -14Z', C.kraftD), sF('M2 -42C4 -52 18 -54 23 -46C16 -47 8 -45 2 -42Z', C.redD), sF('M18 -38C22 -38 24 -34 21 -29C17 -29 15 -34 18 -38Z', C.ink), sF('M22.500 -45L31 -41.500L23.500 -39Z', C.ink), sF('M14.600 -43a1.900 1.900 0 1 0 3.800 0a1.900 1.900 0 1 0 -3.800 0Z', C.ink)],
@@ -54,8 +54,8 @@ ENGINES.blanketfort = function (A, v, dk) {
     if (hill > 0) o.push([PU.hill, 0, 70 * (1 - hill), 1, 0]);
     o.eyes = eyes; return o; }
   // the puppets in one flat colour, with their eyes cut out (`hole`); the hill goes in front of them all
-  function puppets(c, list, x, y, s, col, hole) { c.save(); c.translate(x, y); c.scale(s, s); list.forEach(function (p) { if (p[0] === PU.hill) return; blanketfort_run(c, [{t: [p[1], p[2], p[3], p[5] == null ? p[3] : p[5], p[4]], k: [{d: p[0], f: col, v: p[6]}]}]); });
-    c.fillStyle = hole; list.eyes.forEach(function (e) { c.save(); c.translate(e[0], e[1]); c.scale(1, 1 - 0.75 * e[3]); c.beginPath(); c.arc(0, 0, e[2], 0, 7); c.fill(); c.restore(); });
+  function puppets(c, list, x, y, s, col, hole, al) { if (al == null) al = 1; if (al <= 0) return; c.save(); c.translate(x, y); c.scale(s, s); list.forEach(function (p) { if (p[0] === PU.hill) return; blanketfort_run(c, [{t: [p[1], p[2], p[3], p[5] == null ? p[3] : p[5], p[4]], k: [{d: p[0], f: col, v: p[6]}]}], al); });
+    c.globalAlpha = al; c.fillStyle = hole; list.eyes.forEach(function (e) { c.save(); c.translate(e[0], e[1]); c.scale(1, 1 - 0.75 * e[3]); c.beginPath(); c.arc(0, 0, e[2], 0, 7); c.fill(); c.restore(); });
     list.forEach(function (p) { if (p[0] === PU.hill && c === shadowOn) blanketfort_run(c, [{t: [p[1], p[2], 1, 1, 0], k: [{d: PU.hill, f: col}]}]); }); c.restore(); }
   function peeking(t) { var u = (t - peek.t0) / 5; return u > 0 && u < 1 ? blanketfort_env(u, 0, 0.16, 0.8, 1) : 0; }
 
@@ -77,26 +77,28 @@ ENGINES.blanketfort = function (A, v, dk) {
           blanketfort_run(ca, [{t: [bx, by, -s, s, fly ? 6 : 3 * Math.sin(t * 2.1)], k: (fly ? [] : spLegs).concat(sparrow, [{t: [-2, -32, 1, fly ? Math.sin(t * 26) * 1.1 : 1, fly ? -12 : 0], k: spWing}])}]); }
         ca.restore(); }
       // ---- the light on the quilt, with the quilt's own stitching in it
-      var lamp = on ? blanketfort_env(T, 0, 0.6, 5.4, 6.5) : 0, pl = dk ? 1 : on ? blanketfort_env(T, 0.25, 0.7, 5.5, 6.4) : 0, sway = 1 - lamp, X = g.pool[0] + Math.sin(tt * 0.42) * 7 * S * sway * f.a, Y = g.pool[1] + Math.sin(tt * 0.31 + 1) * 5 * S * sway * f.a, big = dk ? 0.8 + 0.2 * lamp : 0.3 + 0.7 * pl, R = g.pool[2], list = null, pk = dk && !on ? peeking(t) : 0, oval = pl > 0 ? blanketfort_spot(g, X, Y, big) : null;
+      var lamp = on ? blanketfort_env(T, 0, 0.6, 5.4, 6.5) : 0, pl = dk ? 1 : on ? blanketfort_env(T, 0.25, 0.7, 5.5, 6.4) : 0, sway = 1 - lamp, X = g.pool[0] + Math.sin(tt * 0.42) * 7 * S * sway * f.a, Y = g.pool[1] + Math.sin(tt * 0.31 + 1) * 5 * S * sway * f.a, big = dk ? 0.8 + 0.2 * lamp : 0.3 + 0.7 * pl, R = g.pool[2], list = null, pk = !dk ? 0 : on ? peek.left * (1 - blanketfort_ease(T / 0.4)) : peeking(t), oval = pl > 0 ? blanketfort_spot(g, X, Y, big) : null;
       function round(c, o) { o.forEach(function (p, n) { if (n) c.lineTo(p[0], p[1]); else c.moveTo(p[0], p[1]); }); c.closePath(); }
       if (pl > 0) { ca.save(); ca.beginPath(); round(ca, oval); ca.clip(); ca.globalAlpha = dk ? 0.6 + 0.36 * lamp : 0.95 * pl; ca.fillStyle = pool; ca.fillRect(X - R * 1.6, Y - R * 1.6, R * 3.2, R * 3.2); ca.globalAlpha = 1; blanketfort_run(ca, quilt, 1 - 0.3 * lamp);
-        if (on) list = show(T, t); else if (pk > 0) { var wg2 = Math.sin(t * 7) * 9 * pk, y0 = 172 - 62 * pk; list = [[PU.rab, 6, y0, 1.25, -4], [PU.ear, 27, y0 - 78, 1.25, -14 + wg2], [PU.ear, 39, y0 - 81, 1.2, 8 - wg2]]; list.eyes = [[43, y0 - 71, 2.6, 0]]; }
+        if (on) list = show(T, t); if (pk > 0 && (!on || T < 0.4)) { var wg2 = Math.sin(t * 7) * 9 * pk, y0 = 250 - 140 * pk; list = [[PU.rab, 6, y0, 1.25, -4], [PU.ear, 27, y0 - 78, 1.25, -14 + wg2], [PU.ear, 39, y0 - 81, 1.2, 8 - wg2]]; list.eyes = [[43, y0 - 71, 2.6, 0]]; }
         if (list) { shadowOn = ca; ca.globalAlpha = dk ? 0.94 : 1; puppets(ca, list, X, Y, R * big / 100, ink, pool); shadowOn = null; }
         ca.restore();
         // the cut-outs themselves, small, in front of the torch: a fifth of the way along its beam, on skewers behind the bear
-        if (list && list.length) { var q = 0.2, cx = lens[0] + (X - lens[0]) * q, cy = lens[1] + (Y - lens[1]) * q, cs = R * big / 100 * q; ca.strokeStyle = card; ca.lineWidth = 1.7 * S; ca.lineCap = 'round'; ca.beginPath();
-          (on ? [[-66, 30, 0.8, 5.9], [80, 60, 2.3, 5.9]] : [[6, 110, -99, 99]]).forEach(function (z) { if (on && (T < z[2] || T > z[3])) return; ca.moveTo(cx + z[0] * cs, cy + z[1] * cs); ca.lineTo(g.bear[0] + 34 * f0, g.bear[1] - 74 * f0); }); ca.stroke(); puppets(ca, list, cx, cy, cs, card, dk ? '#2B2A30' : '#E8D9BC'); } }
+        if (list && list.length) { var q = 0.2, cx = lens[0] + (X - lens[0]) * q, cy = lens[1] + (Y - lens[1]) * q, cs = R * big / 100 * q; ca.strokeStyle = card; ca.lineWidth = 1.7 * S; ca.lineCap = 'round'; var soft = on ? 1 : blanketfort_ease(pk * 3);
+          (on ? [[-66, 30, 0.8, 5.9], [80, 60, 2.3, 5.9]] : [[6, 250 - 140 * pk, -99, 99]]).forEach(function (z) { var za = on ? blanketfort_env(T, z[2], z[2] + 0.25, z[3] - 0.25, z[3]) : soft; if (za <= 0) return; ca.globalAlpha = za; ca.beginPath(); ca.moveTo(cx + z[0] * cs, cy + z[1] * cs); ca.lineTo(g.bear[0] + 34 * f0, g.bear[1] - 74 * f0); ca.stroke(); }); ca.globalAlpha = 1; puppets(ca, list, cx, cy, cs, card, dk ? '#2B2A30' : '#E8D9BC', soft); ca.globalAlpha = 1; } }
       // ---- the fairy lights: a slow chase; out for the show, and lit again one by one as the bird of light goes by
       var fly = on ? blanketfort_ease((T - 4.0) / 1.5) : 0, L = blanketfort_lights(g, br * f.a), B = L.bulbs;
       ca.strokeStyle = C.wire; ca.lineWidth = 2.2 * S; ca.lineCap = 'round'; ca.beginPath(); g.cords.forEach(function (c) { var sg = (c[2] + br * f.a * 3) * S; ca.moveTo(c[0][0], c[0][1]); ca.quadraticCurveTo((c[0][0] + c[1][0]) / 2, (c[0][1] + c[1][1]) / 2 + sg * 2, c[1][0], c[1][1]); }); ca.stroke();
       g.cords.forEach(function (c, n) { blanketfort_run(ca, [{t: [c[1][0], c[1][1], ph ? 0.5 * S : 0.8 * S, ph ? 0.5 * S : 0.8 * S, n % 2 ? 18 : -12], k: cordPeg[n % 3]}]); });
-      B.forEach(function (b, n) { var ch = 0.5 + 0.5 * Math.sin(tt * 1.5 - n * 0.55), lit = b.off ? 0 : (dk ? 0.62 : 0.86) + (dk ? 0.38 : 0.14) * ch, fr = 0; if (on) { var out = blanketfort_env(T, 0.02 + n * 0.012, 0.2 + n * 0.012, 7, 8); fr = T > 4 ? Math.min(1, Math.max(0, (fly - when[n] + 0.05) * 14)) : 0; lit = b.off ? 0 : lit * (1 - out) + out * (fr > 0 ? fr : 0); }
+      B.forEach(function (b, n) { var ch = 0.5 + 0.5 * Math.sin(tt * 1.5 - n * 0.55), lit = b.off ? 0 : (dk ? 0.62 : 0.86) + (dk ? 0.38 : 0.14) * ch, fr = 0; if (on) { var out = blanketfort_env(T, 0.02 + n * 0.012, 0.2 + n * 0.012, 5.7, 6.8); fr = T > 4 ? Math.min(1, Math.max(0, (fly - when[n] + 0.05) * 14)) : 0; lit = b.off ? 0 : lit * (1 - out) + out * (fr > 0 ? fr : 0); }
         var pop2 = fr > 0 && fly < 1 ? Math.max(0, 1 - (fly - when[n]) * 4) * 0.7 : 0, tr = [b.x, b.y, BS * (1 + pop2), BS * (1 + pop2), b.a + Math.sin(tt * 1.1 + n) * 4 * f.a]; blanketfort_run(ca, [{t: tr, k: bulbs[0]}]); if (lit > 0) blanketfort_run(ca, [{t: tr, k: bulbs[b.red ? 2 : 1]}], lit); b.lit = lit; b.fr = fr; b.tr = tr; });
       // ---- paper stars turning on their threads
       stars.forEach(function (o, n) { var s = o.s, a = Math.sin(tt * 0.6 + n * 2) * 0.022 * f.a, len = s.l + 40, x = s.x + Math.sin(a) * len, y = -40 + Math.cos(a) * len; ca.strokeStyle = C.creamD; ca.lineWidth = 1.4 * S; ca.beginPath(); ca.moveTo(s.x, -40); ca.lineTo(x, y - s.r * 0.8); ca.stroke(); blanketfort_run(ca, [{t: [x, y, 0.3 + 0.7 * Math.abs(Math.cos(tt * 0.35 + n * 1.7)), 1, 6 - n * 9], k: o.k}]); });
       // ---- the peg that slips, and goes back on
       u = t - peg.t0; var sl = u < 0 ? 0 : u < 3.4 ? blanketfort_ease(u / 3.4) : u < 4.4 ? 1 : u < 4.75 ? 1 - blanketfort_ease((u - 4.4) / 0.35) : 0, jig = u > 4.4 && u < 4.75 ? -Math.sin((u - 4.4) / 0.35 * Math.PI) * 9 * S : 0, Pq = pegs[2];
-      if (sl > 0) { var h0 = ph ? 7 : 5, h1 = ph ? 10 : 8; ca.fillStyle = C.mustL; ca.beginPath(); for (k = h0; k <= h1; k++) ca.lineTo(rope[k][0], rope[k][1] + 9 * S); for (k = h1; k >= h0; k--) { var hy = rope[k][1] + (18 + 9 * Math.sin(k * 1.3 + 1)) * S * (ph ? 0.75 : 1), z = Math.sin((k - h0) / (h1 - h0) * Math.PI); ca.lineTo(rope[k][0], hy + z * sl * 11 * S); } ca.closePath(); ca.fill(); }
+      if (sl > 0) { var h0 = ph ? 7 : 5, h1 = ph ? 10 : 8, hem = rope.map(function (p, n) { return [p[0], p[1] + (18 + 9 * Math.sin(n * 1.3 + 1) + (n > 11 ? 9 : 0)) * S * (ph ? 0.75 : 1) + (n > h0 && n < h1 ? Math.sin((n - h0) / (h1 - h0) * Math.PI) * sl * 11 * S : 0)]; });
+        ca.save(); ca.fillStyle = C.mustL; ca.beginPath(); for (k = h0; k <= h1; k++) { ca.lineTo(rope[k][0], rope[k][1] + 0.42 * (18 + 9 * Math.sin(k * 1.3 + 1)) * S * (ph ? 0.75 : 1)); } for (k = h1; k >= h0; k--) ca.lineTo(hem[k][0], hem[k][1]); ca.closePath(); ca.fill(); ca.clip();
+        blanketfort_run(ca, [{d: blanketfort_o(rope.map(function (p, n) { return blanketfort_mid(p, hem[n], 0.55); })), s: C.mustD, w: 1.4 * S, da: n1(6 * S) + ' ' + n1(5 * S), v: 1}]); ca.restore(); }
       blanketfort_run(ca, [{t: [Pq.x, Pq.y + sl * 11 * S + jig, ph ? 0.66 * S : 1.06 * S, ph ? 0.66 * S : 1.06 * S, Pq.a + sl * 34], k: slip}]);
 
       // ---- in front: the cat on the sofa's arm, and the cocoa
@@ -115,7 +117,7 @@ ENGINES.blanketfort = function (A, v, dk) {
       if (on && T > 4.0 && T < 5.6) { var w = (T - 4.0) / 1.5, p = along(blanketfort_ease(w) * 0.98 + 0.02), p2 = along(blanketfort_ease(w) * 0.98 + 0.05), an = Math.atan2(p2[1] - p[1], p2[0] - p[0]), bs = g.pool[2] / 100 * lerp(0.62, ph ? 1.05 : 1.25, blanketfort_ease(w * 3)), fw = Math.sin(t * 19);
         cb.save(); cb.translate(p[0], p[1]); cb.rotate(an - Math.PI); cb.scale(-bs, bs); blanketfort_run(cb, [{t: [6, -2, 1, 0.9 * fw, 14], k: [{d: PU.wing, f: dk ? '#E9B95E' : '#F6CE74'}]}, {d: PU.bird, f: '#FFF3CB'}, {t: [0, 0, 1, fw, 0], k: [{d: PU.wing, f: '#FFFAE6'}]}, {d: 'M24.500 -10.5a2 2 0 1 0 4 0a2 2 0 1 0 -4 0Z', f: ink}]); cb.restore(); }
     },
-    finish: function (t) { T0 = t; pop = []; peek.next = Math.max(peek.next, t + 14); peek.t0 = -99; peg.next = Math.max(peg.next, t + 9);
+    finish: function (t) { T0 = t; pop = []; peek.left = dk ? peeking(t) : 0; peek.next = Math.max(peek.next, t + 14); peek.t0 = -99; peg.next = Math.max(peg.next, t + 9);
       for (i = 0; i < (ph ? 34 : 54); i++) { var a = -Math.PI / 2 + (Math.random() - 0.5) * 1.05, sp = (ph ? 640 : 700) * S * (0.55 + Math.random() * 0.62); pop.push({x: g.bowl[0] + (Math.random() - 0.5) * 90 * f0, y: g.bowl[1] - 92 * f0, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, r: Math.random() * 6, vr: (Math.random() - 0.5) * 9, s: (ph ? 0.85 : 1.15) * S * (0.8 + Math.random() * 0.5), k: i % 4, age: -4.02 - Math.random() * 0.42}); } }
   };
 };

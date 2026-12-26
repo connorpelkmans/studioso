@@ -40,7 +40,7 @@
           tap: ["I saved you the good pillow.", "One of my feet is an old curtain. I like it.", "Start with the page on top. I'll hold the flashlight.", "My red ear hears you turning pages.", "You read, I'll guard the popcorn.", "Four sets of stitches and I still sit up straight.", "That last bit was hard and you did it anyway.", "Lean on me if the pillows slide."],
           pet: ["Oh, that's the spot. Watch the stitches.", "Mmm. Careful, I leak a little stuffing."],
           hello: ["There you are! Come in, watch out for the broom.", "Hi! I kept your place warm."],
-          morning: ["Good morning! The quilt is glowing already.", "Morning. Want to eat toast in here?"],
+          morning: ["Good morning! The quilts are glowing already.", "Morning. Want to eat toast in here?"],
           night: ["It's late. The flashlight can go off now.", "Goodnight. I'll sleep right by the books."],
           focus: ["I'll sit here with you till you're done.", "Quiet in the fort. Here we go."],
           done: ["All finished! That's worth popcorn.", "You did it. Big soft hug."],
@@ -84,7 +84,7 @@
       },
       {
         id: "blanketfort-argyle", name: "Argyle", kind: "Sock Puppet Dragon", pose: "stand", wearColor: "#D8705C", hatTop: true, scarfOverArms: true,
-        bio: "Made from a green sock after the other one went missing. Takes guarding the fort very seriously.",
+        bio: "Made from an odd green sock. The other odd one is still on the fort floor.",
         idle: ["tailSwish", "wingFlutter", "headTilt"], cheer: "wingFlutter",
         neck: [60, 76],
         parts: {
@@ -118,7 +118,7 @@
           tap: ["Rawr! Sorry, that was mostly lint.", "I guard this fort. And the snacks. Mostly the snacks.", "Your flashcards don't scare me one bit.", "My wings are felt. They still count.", "Want me to breathe fire on that hard question?", "I used to be a left sock. Look at me now.", "Hold the flashlight up and my shadow is huge!", "Two more pages, then we storm the kitchen."],
           pet: ["Hehe! That tickles right through the wool!", "Careful, my horns are only stitched on!"],
           hello: ["Halt! Oh, it's you! Come in, come in!", "You're back! What's the password? Never mind!"],
-          morning: ["Good morning! I found a sunny patch on the floor.", "Morning! Dragons study best before cereal."],
+          morning: ["Good morning! I found a sunny patch on the quilt.", "Morning! Dragons study best before cereal."],
           night: ["Yawn. My fire's gone out for tonight.", "Goodnight! I'll curl up in a slipper."],
           focus: ["Shh. Dragon on duty at the door.", "I'll keep the noise out. You read."],
           done: ["You did it! Victory lap around the couch!", "Finished! That deserves a real ROAR!"],
