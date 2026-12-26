@@ -17738,15 +17738,15 @@ function viewBars(){
   });
 
   const zoom = [["week","Days"],["month","Weeks"],["term","Term"]].map(([k, l]) => `<button data-act="tl-zoom" data-id="${k}" aria-pressed="${ui.tlZoom === k}">${l}</button>`).join("");
-  const head = `<div class="tl-controls tl-tools">${coursePickHtml()}<div class="segb" role="group" aria-label="Zoom">${zoom}</div>${tlModeSeg()}<button class="btn small" data-act="tl-today">Today</button>${proBtns("timeline")}</div>`;
-  if (!ts.length) return head + searchNote() + `<div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
-  return head + searchNote() + `<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
+  const head = dueTopHtml(), bar = `<div class="sch-bar"><button class="btn small" data-act="tl-today">Today</button>${tlModeSeg()}<div class="segb tl-zoom" role="group" aria-label="Zoom">${zoom}</div></div>`;
+  if (!ts.length) return head + searchNote() + `<div class="tl-box">${bar}</div><div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
+  return head + searchNote() + `<div class="tl-box">${bar}<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
       <div class="tl" style="width:${LW + W}px" data-lw="${LW}">
         <div class="tl-bg" style="left:${LW}px;width:${W}px">${bg}</div><div class="tl-bg tl-bg-top" style="left:${LW}px;width:${W}px"><i class="today-line" style="left:${x(today) + dw/2 - 1}px"></i></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${months}</div></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${dayh}</div></div>
         ${rows}
-      </div></div>
+      </div></div></div>
     <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${ts.some(t => (t.dependsOn || []).some(id => ts.some(o => o.id === id))) ? `<span><i class="dep-key"></i>Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
     <p class="hint-line tip-everyday">Drag to change a due date${noDue ? ` · <button type="button" class="link-btn" data-act="undated-open">${noDue} with no date</button>` : ""}</p>`;
 }
@@ -17818,14 +17818,17 @@ function viewCalendar(){
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
   const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
-  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
+  // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
+  const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
+  const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}${bar ? "" : `
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}</h2>
-      <button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>
+      <h2>${monthTxt}</h2>
+      ${todayBtn}
       <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>
-    <div class="cal" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}. Arrow keys move between days, Page Up and Page Down between months.">${dows.join("")}${cells}</div>
+    </div>`}
+    <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
       // No due dates anywhere yet: the welcome, minus its picture (the empty month above already shows what fills in) and minus a day heading, so its buttons stay in view
@@ -20760,10 +20763,11 @@ const schPhone = () => !!(window.matchMedia && matchMedia("(max-width:700px)").m
 const schModeCtl = month => schPhone()
   ? `<button class="btn small" data-act="sch-mode" data-id="${month ? "week" : "month"}">${month ? "Week View" : "Month View"}</button>`
   : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="sch-mode" data-id="week" aria-pressed="${!month}">Week</button><button data-act="sch-mode" data-id="month" aria-pressed="${month}">Month</button></div>`;
-// Computers (980px and wider): the Schedule's buttons sit level with its Schedule / Due Dates / Crunch tabs, at the right (schPillsFit), and the
-// week's (or month's) arrows are built into the top of the schedule itself
-const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:980px)").matches);
-{ let was = null; try { const q = matchMedia("(min-width:980px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
+// Computers and iPads (wider than a phone): Print, Notices and Calendar Sync sit level with the Schedule / Due Dates / Crunch tabs, at the
+// right (schPillsFit), and the week's (or month's) arrows, the Week / Month switch and the settings gear are in the top of the schedule itself
+const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:701px)").matches);
+{ let was = null; try { const q = matchMedia("(min-width:701px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
+const schGear = () => `<button type="button" class="icon-btn sch-gear" data-act="sch-settings" aria-label="Schedule Settings" title="Schedule Settings: availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>`;
 const SCH_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 // (each icon's drawing is centred in its 24 x 24 box, so it sits in the middle of its colour dot: tests/sch-month-keep.e2e.js)
 // What kind of thing an event or class is, for its icon in the Schedule's month (drawn like a task's icon on Due Dates):
@@ -20841,8 +20845,8 @@ function viewScheduleMonth(){
   }
   const dayEvs = evBy[pick] || [], dayHol = hol[pick] || [], dayLabel = parse(pick).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
   const isNow = monthKey === today.slice(0, 7), desk = schDesk();
-  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button></div>`;
-  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(true)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button>${schModeCtl(true)}${schGear()}</div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${proBtns("schedule")}
 </div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button>
     <span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span>
@@ -20866,8 +20870,8 @@ function viewSchedule(){
   if (ui.schMode === "month") return viewScheduleMonth();
   const today = todayISO(), mon = ui.schWeek || mondayOf(today);
   const cs = coursesArr(), desk = schDesk();
-  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button></div>`;
-  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(false)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button>${schModeCtl(false)}${schGear()}</div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${proBtns("schedule")}
 </div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span>
@@ -21024,7 +21028,7 @@ function pageHeadUp(v){
   // The page's buttons sit level with the tabs, at the right: they come after the tabs for the keyboard too (Tab reaches the
   // page's own Notes / Whiteboard or Flashcards / Quizzes switch first, as it's read left to right)
   const r = !phone && !tabs.matches(".bview-row") && pg.querySelector(":scope > .pg-right");
-  if (r) { const w = document.createElement("div"); w.className = "pg-rwrap"; w.appendChild(r); tabs.after(w); requestAnimationFrame(pgFit); }
+  if (r) { const w = document.createElement("div"); w.className = "pg-rwrap"; w.appendChild(r); tabs.after(w); }
 }
 // The page's buttons sit level with the tabs at the right; where the window is too narrow for both, they'd cover the tabs, so
 // they move to their own line under the tabs instead
@@ -21056,7 +21060,14 @@ function pgLead(on){
   pick.classList.add("pg-lead"); r.prepend(pick); row.classList.add("pg-lead-home");
 }
 addEventListener("resize", () => requestAnimationFrame(pgFit));
-// Schedule on a computer: its buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
+// Everything on a page that's placed by measuring it, done in the redraw itself, before it's drawn on screen. (A queued redraw already
+// runs in an animation frame, so work it left to requestAnimationFrame came one frame late: the buttons flashed over the tabs, then
+// jumped to their own line, on every redraw behind an open sheet.) Checked once more a frame later, for anything filled in since.
+function pageFit(){
+  const fit = () => { try { pgFit(); schPillsFit(); } catch (e) { console.warn("page fit", e); } };
+  fit(); requestAnimationFrame(fit);
+}
+// Schedule and Due Dates on a computer or iPad: their buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
 // with the tabs' bottom (as the Flashcards page's buttons are); where they don't fit beside the tabs, they're on their own line under
 // them, still at the right
 function schPillsFit(){
@@ -21072,8 +21083,7 @@ function schPillsFit(){
   // (the holder's top is under the tabs: the buttons' bottom goes up by that gap, to the tabs' bottom)
   top.style.setProperty("--sch-up", Math.max(0, top.getBoundingClientRect().top - tr.bottom) + "px");
 }
-hook("render", tab => { if (tab === "schedule") requestAnimationFrame(schPillsFit); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "schedule") requestAnimationFrame(schPillsFit); });
+addEventListener("resize", () => requestAnimationFrame(schPillsFit));
 // Pages without tabs: the same big title, then the content
 function soloHeadUp(v, phone){
   const head = v.firstElementChild;
@@ -21090,8 +21100,10 @@ function soloHeadUp(v, phone){
   v.insertBefore(pg, v.firstChild);
 }
 { let was = null; addEventListener("resize", () => { const p = innerWidth < 640; if (was !== null && p !== was && typeof ui !== "undefined" && document.querySelector("#view > .pg-head")) scheduleRender(); was = p; }); }
-// Timeline / Month, at the start of the Due Dates toolbar (wide screens)
-const tlModeSeg = () => tlPhone() ? "" : `<div class="segb" role="group" aria-label="View"><button data-act="tl-mode" data-id="bars" aria-pressed="${ui.tlMode === "bars"}">Timeline</button><button data-act="tl-mode" data-id="calendar" aria-pressed="${ui.tlMode === "calendar"}">Month</button></div>`;
+// Due Dates, wider than a phone: the course filter and Print sit level with the tabs (schPillsFit), like the Schedule's buttons
+const dueTopHtml = () => `<div class="view-head sch-top sch-desk"><div class="sch-nav">${coursePickHtml()}${proBtns("timeline")}</div></div>`;
+// Timeline / Month, in the bar along the top of the calendar (wide screens)
+const tlModeSeg = () => tlPhone() ? "" : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="tl-mode" data-id="bars" aria-pressed="${ui.tlMode === "bars"}">Timeline</button><button data-act="tl-mode" data-id="calendar" aria-pressed="${ui.tlMode === "calendar"}">Month</button></div>`;
 function planHeadHtml(){
   const t = ui.tab;
   const title = t === "schedule" ? "Schedule" : t === "crunch" ? "Crunch Forecast" : "Due Dates";
@@ -21231,7 +21243,9 @@ function renderNow(){
   restoreBoards(bds);
   if (AUTO_ON) autoKick();
   if (ui.tab === "notes") fitNoteBoard();
+  pgFit();   // (first: what the pages size to the room left, the notes board say, is measured with the page's buttons in place)
   fire("render", ui.tab);
+  pageFit();
   focusBack(v, fk);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   if (window.SBFEEL) SBFEEL.after(v, feel);
@@ -21501,6 +21515,7 @@ function sheetResume(key){
   if (inSheet) dlg.appendChild(tt);
   KEEP = k;
   if (!dlg.open) dlg.showModal();
+  fitSheetTitle();
   if (k.resume) { try { k.resume(); } catch (e) { console.warn(e); } }
   return true;
 }
@@ -21552,7 +21567,7 @@ function fitSheetTitle(){
     const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
     const key = h.clientWidth + "|" + h.textContent; if (h.dataset.fit === key) return; h.dataset.fit = key;
     h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
-    const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
+    const lines = () => Math.round(h.offsetHeight / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
     if (lines() < 2) return;
     // (marked important: the phone title size in 100-phone.css is, and a plain inline size lost to it, so nothing shrank)
     let f = base; while (lines() > 1 && f > base * 0.75) { f -= 1; h.style.setProperty("font-size", f + "px", "important"); }
@@ -21568,7 +21583,6 @@ function openSheet(html, onSubmit){
   if (inSheet) document.body.appendChild(tt);
   dlg.innerHTML = html;
   if (inSheet) dlg.appendChild(tt);
-  fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
   if (form && onSubmit) {
@@ -21590,6 +21604,8 @@ function openSheet(html, onSubmit){
   const narrow = !window.matchMedia("(min-width:601px)").matches;
   if (narrow) dlg.querySelectorAll("[autofocus]").forEach(x => x.removeAttribute("autofocus"));
   if (!dlg.open) dlg.showModal();
+  // once it's open (a closed sheet has no size to fit to) and before it's drawn: the title showed on two lines, then snapped to one
+  fitSheetTitle();
   const first = dlg.querySelector("[autofocus]");
   if (first && window.matchMedia("(min-width:601px)").matches) first.focus();
 }
@@ -27429,7 +27445,8 @@ function rvExamDot(){
     if (b.top > a.bottom - 4 || a.left - left < 3) dot.style.visibility = "hidden";
   });
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+// fitted in the redraw itself, before it's drawn on screen (a frame later, the names showed at full size for a moment), and checked once more after
+hook("render", tab => { if (tab !== "flashcards") return; const fit = () => { rvTitlesFit(); rvExamDot(); }; fit(); requestAnimationFrame(fit); });
 addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
 try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") { rvTitlesFit(); rvExamDot(); } }); } catch (e) {}
 /* ===== module: 01-study-rewards.js: studying that feels rewarding, without the annoying parts ===== */
@@ -76025,14 +76042,13 @@ var COMP_NECK_OVER = {
     try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["present", "unwrap"]); } catch (e) {}
     giftOn = true;
     const o = document.createElement("div");
-    o.className = "cpu cpu-legendary cpu-gift" + (still() ? " cpu-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "cpgT"); o.setAttribute("aria-describedby", "cpgD");
+    o.className = "cpu cpu-legendary cpu-gift" + (still() ? " cpu-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "cpgT");
     if (o.showPopover) o.setAttribute("popover", "manual");
     const sp = (x, y, d, z) => `<span class="cpu-spark" style="left:${x}%;top:${y}%;animation-delay:${d}s;width:${z}px;height:${z}px" aria-hidden="true">${SPARK}</span>`;
     o.innerHTML = `<div class="cpu-dim"></div><div class="cpu-box">
       <button type="button" class="cpu-stage cpg-stage" data-cpg="open" aria-label="Open the present"><span class="cpu-rays"></span><span class="cpu-rays b"></span><span class="cpu-glow"></span>
         ${sp(8, 18, 0, 20)}${sp(84, 12, .5, 16)}${sp(90, 70, 1.1, 22)}${sp(4, 74, .8, 14)}${sp(48, -4, 1.4, 12)}${giftBox(gf.wrap)}</button>
-      <span class="cpu-kick">${esc(gf.hi)}</span><h2 class="cpu-name" id="cpgT">A Gift for You</h2>
-      <p class="cpu-how" id="cpgD">Something to wear is wrapped up inside. Open it to see.</p>${gf.all ? "" : `<span class="cpg-pro">${PRO_BADGE}<span>A thank-you for being Pro</span></span>`}
+      <span class="cpu-kick">${esc(gf.hi)}</span><h2 class="cpu-name" id="cpgT">A Gift for You</h2>${gf.all ? "" : `<span class="cpg-pro">${PRO_BADGE}<span>A thank-you for being Pro</span></span>`}
       <div class="cpu-acts"><button type="button" class="btn cpu-later" data-cpg="later">Later</button><button type="button" class="btn cpu-wear" data-cpg="open">Open It</button></div></div>`;
     document.body.appendChild(o);
     try { if (o.showPopover) o.showPopover(); } catch (e) {}
@@ -150133,7 +150149,9 @@ const AUTOPILOT = (() => {
     if (!window.SBREVIEW) return;
     if (dlg.open) dlg.close();
     SBREVIEW.open(true);
-    setTimeout(() => { const el = dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } }, 60);
+    // (at once, before the sheet is first drawn, so it doesn't open at its top and then jump; and again once it has settled)
+    const toCoach = () => { const el = dlg.open && dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } };
+    toCoach(); setTimeout(toCoach, 60);
   }
 
   hook("act", (a, el) => {

@@ -120,7 +120,9 @@ function renderNow(){
   restoreBoards(bds);
   if (AUTO_ON) autoKick();
   if (ui.tab === "notes") fitNoteBoard();
+  pgFit();   // (first: what the pages size to the room left, the notes board say, is measured with the page's buttons in place)
   fire("render", ui.tab);
+  pageFit();
   focusBack(v, fk);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   if (window.SBFEEL) SBFEEL.after(v, feel);
@@ -390,6 +392,7 @@ function sheetResume(key){
   if (inSheet) dlg.appendChild(tt);
   KEEP = k;
   if (!dlg.open) dlg.showModal();
+  fitSheetTitle();
   if (k.resume) { try { k.resume(); } catch (e) { console.warn(e); } }
   return true;
 }
@@ -441,7 +444,7 @@ function fitSheetTitle(){
     const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
     const key = h.clientWidth + "|" + h.textContent; if (h.dataset.fit === key) return; h.dataset.fit = key;
     h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
-    const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
+    const lines = () => Math.round(h.offsetHeight / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
     if (lines() < 2) return;
     // (marked important: the phone title size in 100-phone.css is, and a plain inline size lost to it, so nothing shrank)
     let f = base; while (lines() > 1 && f > base * 0.75) { f -= 1; h.style.setProperty("font-size", f + "px", "important"); }
@@ -457,7 +460,6 @@ function openSheet(html, onSubmit){
   if (inSheet) document.body.appendChild(tt);
   dlg.innerHTML = html;
   if (inSheet) dlg.appendChild(tt);
-  fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
   if (form && onSubmit) {
@@ -479,6 +481,8 @@ function openSheet(html, onSubmit){
   const narrow = !window.matchMedia("(min-width:601px)").matches;
   if (narrow) dlg.querySelectorAll("[autofocus]").forEach(x => x.removeAttribute("autofocus"));
   if (!dlg.open) dlg.showModal();
+  // once it's open (a closed sheet has no size to fit to) and before it's drawn: the title showed on two lines, then snapped to one
+  fitSheetTitle();
   const first = dlg.querySelector("[autofocus]");
   if (first && window.matchMedia("(min-width:601px)").matches) first.focus();
 }

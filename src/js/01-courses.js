@@ -63,15 +63,15 @@ function viewBars(){
   });
 
   const zoom = [["week","Days"],["month","Weeks"],["term","Term"]].map(([k, l]) => `<button data-act="tl-zoom" data-id="${k}" aria-pressed="${ui.tlZoom === k}">${l}</button>`).join("");
-  const head = `<div class="tl-controls tl-tools">${coursePickHtml()}<div class="segb" role="group" aria-label="Zoom">${zoom}</div>${tlModeSeg()}<button class="btn small" data-act="tl-today">Today</button>${proBtns("timeline")}</div>`;
-  if (!ts.length) return head + searchNote() + `<div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
-  return head + searchNote() + `<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
+  const head = dueTopHtml(), bar = `<div class="sch-bar"><button class="btn small" data-act="tl-today">Today</button>${tlModeSeg()}<div class="segb tl-zoom" role="group" aria-label="Zoom">${zoom}</div></div>`;
+  if (!ts.length) return head + searchNote() + `<div class="tl-box">${bar}</div><div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
+  return head + searchNote() + `<div class="tl-box">${bar}<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
       <div class="tl" style="width:${LW + W}px" data-lw="${LW}">
         <div class="tl-bg" style="left:${LW}px;width:${W}px">${bg}</div><div class="tl-bg tl-bg-top" style="left:${LW}px;width:${W}px"><i class="today-line" style="left:${x(today) + dw/2 - 1}px"></i></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${months}</div></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${dayh}</div></div>
         ${rows}
-      </div></div>
+      </div></div></div>
     <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${ts.some(t => (t.dependsOn || []).some(id => ts.some(o => o.id === id))) ? `<span><i class="dep-key"></i>Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
     <p class="hint-line tip-everyday">Drag to change a due date${noDue ? ` · <button type="button" class="link-btn" data-act="undated-open">${noDue} with no date</button>` : ""}</p>`;
 }
@@ -143,14 +143,17 @@ function viewCalendar(){
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
   const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
-  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
+  // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
+  const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
+  const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}${bar ? "" : `
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}</h2>
-      <button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>
+      <h2>${monthTxt}</h2>
+      ${todayBtn}
       <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>
-    <div class="cal" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}. Arrow keys move between days, Page Up and Page Down between months.">${dows.join("")}${cells}</div>
+    </div>`}
+    <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
       // No due dates anywhere yet: the welcome, minus its picture (the empty month above already shows what fills in) and minus a day heading, so its buttons stay in view

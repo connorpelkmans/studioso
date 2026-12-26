@@ -299,7 +299,9 @@
     if (!window.SBREVIEW) return;
     if (dlg.open) dlg.close();
     SBREVIEW.open(true);
-    setTimeout(() => { const el = dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } }, 60);
+    // (at once, before the sheet is first drawn, so it doesn't open at its top and then jump; and again once it has settled)
+    const toCoach = () => { const el = dlg.open && dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } };
+    toCoach(); setTimeout(toCoach, 60);
   }
 
   hook("act", (a, el) => {

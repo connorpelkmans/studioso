@@ -1111,10 +1111,11 @@ const schPhone = () => !!(window.matchMedia && matchMedia("(max-width:700px)").m
 const schModeCtl = month => schPhone()
   ? `<button class="btn small" data-act="sch-mode" data-id="${month ? "week" : "month"}">${month ? "Week View" : "Month View"}</button>`
   : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="sch-mode" data-id="week" aria-pressed="${!month}">Week</button><button data-act="sch-mode" data-id="month" aria-pressed="${month}">Month</button></div>`;
-// Computers (980px and wider): the Schedule's buttons sit level with its Schedule / Due Dates / Crunch tabs, at the right (schPillsFit), and the
-// week's (or month's) arrows are built into the top of the schedule itself
-const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:980px)").matches);
-{ let was = null; try { const q = matchMedia("(min-width:980px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
+// Computers and iPads (wider than a phone): Print, Notices and Calendar Sync sit level with the Schedule / Due Dates / Crunch tabs, at the
+// right (schPillsFit), and the week's (or month's) arrows, the Week / Month switch and the settings gear are in the top of the schedule itself
+const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:701px)").matches);
+{ let was = null; try { const q = matchMedia("(min-width:701px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
+const schGear = () => `<button type="button" class="icon-btn sch-gear" data-act="sch-settings" aria-label="Schedule Settings" title="Schedule Settings: availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>`;
 const SCH_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 // (each icon's drawing is centred in its 24 x 24 box, so it sits in the middle of its colour dot: tests/sch-month-keep.e2e.js)
 // What kind of thing an event or class is, for its icon in the Schedule's month (drawn like a task's icon on Due Dates):
@@ -1192,8 +1193,8 @@ function viewScheduleMonth(){
   }
   const dayEvs = evBy[pick] || [], dayHol = hol[pick] || [], dayLabel = parse(pick).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
   const isNow = monthKey === today.slice(0, 7), desk = schDesk();
-  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button></div>`;
-  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(true)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button>${schModeCtl(true)}${schGear()}</div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${proBtns("schedule")}
 </div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button>
     <span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span>
@@ -1217,8 +1218,8 @@ function viewSchedule(){
   if (ui.schMode === "month") return viewScheduleMonth();
   const today = todayISO(), mon = ui.schWeek || mondayOf(today);
   const cs = coursesArr(), desk = schDesk();
-  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button></div>`;
-  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(false)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button>${schModeCtl(false)}${schGear()}</div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${proBtns("schedule")}
 </div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span>
@@ -1375,7 +1376,7 @@ function pageHeadUp(v){
   // The page's buttons sit level with the tabs, at the right: they come after the tabs for the keyboard too (Tab reaches the
   // page's own Notes / Whiteboard or Flashcards / Quizzes switch first, as it's read left to right)
   const r = !phone && !tabs.matches(".bview-row") && pg.querySelector(":scope > .pg-right");
-  if (r) { const w = document.createElement("div"); w.className = "pg-rwrap"; w.appendChild(r); tabs.after(w); requestAnimationFrame(pgFit); }
+  if (r) { const w = document.createElement("div"); w.className = "pg-rwrap"; w.appendChild(r); tabs.after(w); }
 }
 // The page's buttons sit level with the tabs at the right; where the window is too narrow for both, they'd cover the tabs, so
 // they move to their own line under the tabs instead
@@ -1407,7 +1408,14 @@ function pgLead(on){
   pick.classList.add("pg-lead"); r.prepend(pick); row.classList.add("pg-lead-home");
 }
 addEventListener("resize", () => requestAnimationFrame(pgFit));
-// Schedule on a computer: its buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
+// Everything on a page that's placed by measuring it, done in the redraw itself, before it's drawn on screen. (A queued redraw already
+// runs in an animation frame, so work it left to requestAnimationFrame came one frame late: the buttons flashed over the tabs, then
+// jumped to their own line, on every redraw behind an open sheet.) Checked once more a frame later, for anything filled in since.
+function pageFit(){
+  const fit = () => { try { pgFit(); schPillsFit(); } catch (e) { console.warn("page fit", e); } };
+  fit(); requestAnimationFrame(fit);
+}
+// Schedule and Due Dates on a computer or iPad: their buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
 // with the tabs' bottom (as the Flashcards page's buttons are); where they don't fit beside the tabs, they're on their own line under
 // them, still at the right
 function schPillsFit(){
@@ -1423,8 +1431,7 @@ function schPillsFit(){
   // (the holder's top is under the tabs: the buttons' bottom goes up by that gap, to the tabs' bottom)
   top.style.setProperty("--sch-up", Math.max(0, top.getBoundingClientRect().top - tr.bottom) + "px");
 }
-hook("render", tab => { if (tab === "schedule") requestAnimationFrame(schPillsFit); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "schedule") requestAnimationFrame(schPillsFit); });
+addEventListener("resize", () => requestAnimationFrame(schPillsFit));
 // Pages without tabs: the same big title, then the content
 function soloHeadUp(v, phone){
   const head = v.firstElementChild;
@@ -1441,8 +1448,10 @@ function soloHeadUp(v, phone){
   v.insertBefore(pg, v.firstChild);
 }
 { let was = null; addEventListener("resize", () => { const p = innerWidth < 640; if (was !== null && p !== was && typeof ui !== "undefined" && document.querySelector("#view > .pg-head")) scheduleRender(); was = p; }); }
-// Timeline / Month, at the start of the Due Dates toolbar (wide screens)
-const tlModeSeg = () => tlPhone() ? "" : `<div class="segb" role="group" aria-label="View"><button data-act="tl-mode" data-id="bars" aria-pressed="${ui.tlMode === "bars"}">Timeline</button><button data-act="tl-mode" data-id="calendar" aria-pressed="${ui.tlMode === "calendar"}">Month</button></div>`;
+// Due Dates, wider than a phone: the course filter and Print sit level with the tabs (schPillsFit), like the Schedule's buttons
+const dueTopHtml = () => `<div class="view-head sch-top sch-desk"><div class="sch-nav">${coursePickHtml()}${proBtns("timeline")}</div></div>`;
+// Timeline / Month, in the bar along the top of the calendar (wide screens)
+const tlModeSeg = () => tlPhone() ? "" : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="tl-mode" data-id="bars" aria-pressed="${ui.tlMode === "bars"}">Timeline</button><button data-act="tl-mode" data-id="calendar" aria-pressed="${ui.tlMode === "calendar"}">Month</button></div>`;
 function planHeadHtml(){
   const t = ui.tab;
   const title = t === "schedule" ? "Schedule" : t === "crunch" ? "Crunch Forecast" : "Due Dates";

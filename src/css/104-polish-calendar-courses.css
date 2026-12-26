@@ -12,7 +12,7 @@
 /* ---- Schedule ---- */
 /* Month's top bar joins the grid like the Week's bar does, instead of a separate rounded card over a grey 4px gap */
 @media (min-width:980px){
-  .sch-month > .sch-bar{margin-bottom:0;border:0;border-radius:0;background:color-mix(in srgb,var(--soft) 55%,var(--surface))}
+  :is(.sch-month,.due-month) > .sch-bar{margin-bottom:0;border:0;border-radius:0;background:color-mix(in srgb,var(--soft) 55%,var(--surface))}
 }
 
 /* ---- Courses tab ---- */
