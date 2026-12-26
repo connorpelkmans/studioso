@@ -47,3 +47,8 @@
 .plan-row .alloc.rk-due.late{color:var(--late)}
 .plan-foot .pf-link > .pe-dot{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted);margin-left:2px}
 @media (max-width:600px){.plan .plan-foot .pf-link.pf-link > .pe-dot{display:inline-grid;vertical-align:middle;text-decoration:none}}
+
+/* 11. High and Urgent are a plain outlined chip with a flag (Urgent's is filled in), so they don't look like At risk, which keeps its colour */
+.prio:is(.high,.urgent){display:inline-flex;align-items:center;gap:4px;background:transparent;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 32%,var(--surface));padding:0 7px 0 5px}
+.prio:is(.high,.urgent) svg{width:11px;height:11px;flex:none}
+.prio.urgent svg path{fill:currentColor}
