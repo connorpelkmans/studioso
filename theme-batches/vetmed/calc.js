@@ -1,4 +1,4 @@
-  DESIGN.vetmed = {body: "#8fb0b2", fn: "#f6efd9", md: "#dfe6d6", nm: "#fffaf0", op: "#f2cf7e", dl: "#a8472a", eq: "#47693a", sh: "#f0b63c", lcd: "#f3f5dd", lcdink: "#2b2a1c", frame: "#3f2e20", alt: "#2a2219", brand: "#2a2219", brand2: "#5a2413", tone: "#33291f"};
-  M.vettortoise = () => (t, a) => `<path d='M-9 3C-9.4-3-5-7 0-7S9.2-3.2 8.6 2.6C5 4.2-5 4.4-9 3Z' ${F(t, a)}/><path d='M8.8 1.4C10-1.4 14.2-1.2 14.2 1.4 14 3.6 11 4 8.6 3.4ZM-6.6 4.4-7.2 7.6H-3.6L-3.2 4.8ZM3.4 4.8 3.8 7.6H7.2L6.8 4.2ZM-9 2.2-11.8 3.8-8.6 3.8Z' ${F(t, a)}/>`;
+  DESIGN.vetmed = {body: "#7fbf66", fn: "#e3f1d6", md: "#cfebf5", nm: "#ffffff", op: "#ffd15c", dl: "#c44a36", eq: "#2f6b28", sh: "#ffc94d", lcd: "#e4f5fc", lcdink: "#173048", frame: "#2f6b28", alt: "#143015", brand: "#143015", brand2: "#143015", tone: "#1f4f19"};
+  M.vetpaw = () => (t, a) => `<path d='M0 .2C3 .2 6 3.4 6 6.6 6 9 3.4 9.2 0 9.2S-6 9-6 6.6C-6 3.4-3 .2 0 .2ZM-8-3.4C-6.4-3.8-4.8-1.8-4.8 .2-4.8 2-6.2 2.6-7.5 1.9-9.4 .8-9.8-2.9-8-3.4ZM-3.1-8.6C-1.3-8.6-.5-6.2-.7-4-.9-2.2-2.6-1.6-3.8-2.6-5.5-4.2-5-8.6-3.1-8.6ZM3.1-8.6C5-8.6 5.5-4.2 3.8-2.6 2.6-1.6 .9-2.2 .7-4 .5-6.2 1.3-8.6 3.1-8.6ZM8-3.4C9.8-2.9 9.4 .8 7.5 1.9 6.2 2.6 4.8 2 4.8 .2 4.8-1.8 6.4-3.8 8-3.4Z' ${F(t, a)}/>`;
   M.hentrack = () => (t, a) => `<path d='M0 5V-7M0 0-5.4-5.2M0 0 5.2-5.6' fill='none' ${ST(t, a)} stroke-width='1.8' stroke-linecap='round'/>`;
-  MOTIFS.vetmed = [32, [[M.vettortoise(), 2, 1], [M.hentrack(), 3]]];
+  MOTIFS.vetmed = [32, [[M.vetpaw(), 2, 1], [M.hentrack(), 3]]];

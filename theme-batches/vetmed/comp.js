@@ -82,7 +82,7 @@
         cheeks: {lx: 41.5, rx: 78.5, y: 51.5, w: 4, h: 2.4, color: "#F2A08A"},
         anchors: {top: [60, 21.5, 0.92, 0], neck: [60, 71, 0.86, 0, 30, 88], cape: [60, 65, 1.3, 50, 114], chest: [68, 88, 0.56], back: [92, 88, 0.8], hands: [60, 98, 0.86]},
         lines: {
-          tap: ["I wasn't lost. I was on my way.", "There's a poster of me. It isn't my best side.", "Page one, page two. That's how it's done.", "I passed the gate on Wednesday. Good gate.", "Is that lettuce? No? Never mind, then.", "The bandage is for a scratch. I met a wall.", "I'm eighty-one. There's time to check it twice.", "You're further along than you were this morning."],
+          tap: ["I wasn't lost. I was on my way.", "I asked the hen for directions. She was wrong.", "Page one, page two. That's how it's done.", "I passed the gate on Wednesday. Good gate.", "Is that lettuce? No? Never mind, then.", "The bandage is for a scratch. I met a wall.", "I'm eighty-one. There's time to check it twice.", "You're further along than you were this morning."],
           pet: ["I can feel that, you know. Shells have nerves.", "Mm. A bit to the left. Take your time."],
           hello: ["There you are. I only just got here myself.", "Hello again. I've walked nearly to the lamp."],
           morning: ["Good morning. I'll need some sun before I'm any use.", "Up already? I've had one eye open since five."],
