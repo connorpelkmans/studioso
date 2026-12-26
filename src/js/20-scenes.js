@@ -529,7 +529,7 @@
     if (!raf && cur === c) raf = nextFrame();
   }
   // a scene that moves by CSS (the Founder themes) rests whenever a canvas scene's loop would
-  function cssRun(){ const el = document.getElementById("sceneArt"); if (el) el.classList.toggle("fz-still", !(liveOK() && !popup && !pvHold && !document.hidden)); }
+  function cssRun(){ const el = document.getElementById("sceneArt"); if (el) el.classList.toggle("fz-still", !((liveOK() && !popup && !pvHold || performance.now() < finUntil) && !document.hidden)); }
   function syncRun(){
     cssRun();
     if (cur && cur.wk) { wkSync(); return; }
@@ -566,11 +566,22 @@
   });
 
   /* Scene moments Finishing a task plays the theme's pop-up in front of the page */
-  const hasMoment = () => !!(cur && cur.eng && cur.id === document.documentElement.dataset.skin);
+  // (a scene drawn as finished SVG has its moment in CSS: data-fin on it is how many seconds it runs)
+  const finSvg = () => cur && !cur.eng && cur.el ? cur.el.querySelector("svg[data-fin]") : null;
+  let finOff = 0;
+  function finCss(sv){
+    const s = Math.max(2, Math.min(12, parseFloat(sv.dataset.fin) || 6));
+    clearTimeout(finOff); sv.classList.remove("fz-fin"); void sv.getBoundingClientRect(); sv.classList.add("fz-fin");
+    finUntil = performance.now() + s * 1000;
+    finOff = setTimeout(() => { sv.classList.remove("fz-fin"); cssRun(); }, s * 1000);
+  }
+  const hasMoment = () => !!(cur && (cur.eng || finSvg()) && cur.id === document.documentElement.dataset.skin);
   function sceneMoment(byUser){
     if (!hasMoment() || document.hidden || (MO() && MO().level() === "static")) return false;
     const cfg = styleCfg();
     if (!byUser && (cfg.celebrate === false || cfg.motion === false)) return false;
+    const sv = finSvg();
+    if (sv) { finCss(sv); syncRun(); return true; }
     if (cur.wk) WK.post({t: "finish"});
     else if (!safe(() => cur.eng.finish(T))) return false;
     finUntil = Math.max(finUntil, performance.now() + 6000);

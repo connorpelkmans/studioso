@@ -279,7 +279,8 @@ function skinVars(s, dark){
     // mid-tone of the spine's own hue (and was just darkened for the page), so in light mode it all but vanished there;
     // lift it until it reads on every stop of the spine's gradient, as Classic's bright blue does on its navy
     // (checked against the selected item's lighter pill too: the spine under --spine-hi's white wash)
-    if (s.plain) { const sp = [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []); o["nav-hi"] = ensureContrast(v[9], sp.concat(sp.map(h => mixHex(h, "#FFFFFF", dark ? 0.08 : 0.14))), 3); }
+    // (a theme can ask for its own: navHi, [light, dark])
+    if (s.plain || s.navHi) { const sp = [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []); o["nav-hi"] = ensureContrast(s.navHi ? s.navHi[dark ? 1 : 0] : v[9], sp.concat(sp.map(h => mixHex(h, "#FFFFFF", dark ? 0.08 : 0.14))), 3); }
   } catch (e) {}
   const kv = kitVars(s.id);
   return Object.entries(o).map(([k, x]) => `--${k}:${x}`).join(";") + (kv ? ";" + kv : "");

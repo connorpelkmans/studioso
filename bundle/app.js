@@ -13324,7 +13324,8 @@ function skinVars(s, dark){
     // mid-tone of the spine's own hue (and was just darkened for the page), so in light mode it all but vanished there;
     // lift it until it reads on every stop of the spine's gradient, as Classic's bright blue does on its navy
     // (checked against the selected item's lighter pill too: the spine under --spine-hi's white wash)
-    if (s.plain) { const sp = [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []); o["nav-hi"] = ensureContrast(v[9], sp.concat(sp.map(h => mixHex(h, "#FFFFFF", dark ? 0.08 : 0.14))), 3); }
+    // (a theme can ask for its own: navHi, [light, dark])
+    if (s.plain || s.navHi) { const sp = [o.spine].concat(String(o["spine-bg"]).match(/#[0-9a-f]{6}/gi) || []); o["nav-hi"] = ensureContrast(s.navHi ? s.navHi[dark ? 1 : 0] : v[9], sp.concat(sp.map(h => mixHex(h, "#FFFFFF", dark ? 0.08 : 0.14))), 3); }
   } catch (e) {}
   const kv = kitVars(s.id);
   return Object.entries(o).map(([k, x]) => `--${k}:${x}`).join(";") + (kv ? ";" + kv : "");
@@ -35866,7 +35867,7 @@ const SCN20 = (() => {
     if (!raf && cur === c) raf = nextFrame();
   }
   // a scene that moves by CSS (the Founder themes) rests whenever a canvas scene's loop would
-  function cssRun(){ const el = document.getElementById("sceneArt"); if (el) el.classList.toggle("fz-still", !(liveOK() && !popup && !pvHold && !document.hidden)); }
+  function cssRun(){ const el = document.getElementById("sceneArt"); if (el) el.classList.toggle("fz-still", !((liveOK() && !popup && !pvHold || performance.now() < finUntil) && !document.hidden)); }
   function syncRun(){
     cssRun();
     if (cur && cur.wk) { wkSync(); return; }
@@ -35903,11 +35904,22 @@ const SCN20 = (() => {
   });
 
   /* Scene moments Finishing a task plays the theme's pop-up in front of the page */
-  const hasMoment = () => !!(cur && cur.eng && cur.id === document.documentElement.dataset.skin);
+  // (a scene drawn as finished SVG has its moment in CSS: data-fin on it is how many seconds it runs)
+  const finSvg = () => cur && !cur.eng && cur.el ? cur.el.querySelector("svg[data-fin]") : null;
+  let finOff = 0;
+  function finCss(sv){
+    const s = Math.max(2, Math.min(12, parseFloat(sv.dataset.fin) || 6));
+    clearTimeout(finOff); sv.classList.remove("fz-fin"); void sv.getBoundingClientRect(); sv.classList.add("fz-fin");
+    finUntil = performance.now() + s * 1000;
+    finOff = setTimeout(() => { sv.classList.remove("fz-fin"); cssRun(); }, s * 1000);
+  }
+  const hasMoment = () => !!(cur && (cur.eng || finSvg()) && cur.id === document.documentElement.dataset.skin);
   function sceneMoment(byUser){
     if (!hasMoment() || document.hidden || (MO() && MO().level() === "static")) return false;
     const cfg = styleCfg();
     if (!byUser && (cfg.celebrate === false || cfg.motion === false)) return false;
+    const sv = finSvg();
+    if (sv) { finCss(sv); syncRun(); return true; }
     if (cur.wk) WK.post({t: "finish"});
     else if (!safe(() => cur.eng.finish(T))) return false;
     finUntil = Math.max(finUntil, performance.now() + 6000);
@@ -38982,7 +38994,7 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
       light: ["#FBF2F2", "rgba(200,54,46,.09)", "#FFFFFF", "#2A1418", "#6E5458", "#EED8DA", "#F8E6E8", "#FFFAFA", "#C8362E", "#E25A48", "#FFFFFF", "#8E2A2A", "#3E8E6A", "#F4DCDC", "#FFE0A0"],
       dark: ["#141222", "rgba(127,224,180,.07)", "#1E1A30", "#F8EEF2", "#C8B4C8", "#342C48", "#28223A", "#18152A", "#7FE0B4", "#A6EED0", "#0E2A22", "#3E8E6A", "#100E1C", "#E2D2E0", "#5A3A4A"],
       glow: ["linear-gradient(180deg,#F4DDE6,#FBEFF2 50%,#E8D2E8)", "linear-gradient(180deg,#1C1A3A,#2A2448 55%,#3A2440)"],
-      spine: [lg("#D2463C", "#8E2A2A"), lg("#3A2440", "#1A1228")], btn: [lg2("#C8362E", "#E25A48"), lg2("#7FE0B4", "#A6EED0")]},
+      spine: [lg("#D2463C", "#8E2A2A"), lg("#3A2440", "#1A1228")], navHi: ["#FFD98A", "#7FE0B4"], btn: [lg2("#C8362E", "#E25A48"), lg2("#7FE0B4", "#A6EED0")]},
     kit: {motif: "petal", card: ["#FFFAFA", "#F8E6E8"], ink: "#2A1418", bd: "#E6C4C8", mc: "#C8362E", r: 12, notes: ["#FADCE2", "#FFF0C2", "#D6F2E4", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "10px"},
     fx: FX.dragonpeak,
     tag: "A mountain temple above a sea of clouds: a three-tier pagoda, red gates up the stairs, lanterns and a jade dragon asleep round the peak"
@@ -38993,7 +39005,7 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
       light: ["#EEF9FB", "rgba(31,143,166,.10)", "#FFFFFF", "#0E2A34", "#4A6A74", "#CFE8EE", "#DFF2F6", "#F6FCFD", "#1F8FA6", "#2BB6C8", "#FFFFFF", "#136A80", "#C98E22", "#D8F0F4", "#FFE7A0"],
       dark: ["#081826", "rgba(111,224,238,.07)", "#0E2638", "#E6F8FB", "#9CC4CE", "#1C3E52", "#143246", "#0A1E2E", "#6FE0EE", "#A6F0F6", "#06202A", "#2BB6C8", "#06121C", "#CFEAF0", "#5A4A1A"],
       glow: ["linear-gradient(180deg,#9FDDEA,#C8EEF4 45%,#7CC8D8)", "linear-gradient(180deg,#0B2A44,#0E3450 45%,#08182A)"],
-      spine: [lg("#1F9AAE", "#136A80"), lg("#123A54", "#08182A")], btn: [lg2("#1F8FA6", "#2BB6C8"), lg2("#6FE0EE", "#A6F0F6")]},
+      spine: [lg("#1F9AAE", "#136A80"), lg("#123A54", "#08182A")], navHi: ["#A8F2F4", "#6FE0EE"], btn: [lg2("#1F8FA6", "#2BB6C8"), lg2("#6FE0EE", "#A6F0F6")]},
     kit: {motif: "shell", card: ["#F6FCFD", "#DFF2F6"], ink: "#0E2A34", bd: "#A8D8E2", mc: "#1F8FA6", r: 18, notes: ["#D6F0F4", "#FFF3B8", "#FFE0CC", "#D6E6FF", "#E8DCFF", "#D9F2E4"], shape: "scallop", pin: "magnet", fab: "999px", btn: "999px"},
     fx: FX.atlantis,
     tag: "A sunken palace on the sea floor: domes and columns, sunbeams through the water, coral, fish and an old stone tablet with your number"
@@ -131671,6 +131683,12 @@ var SBCALCSKIN = null;
     brazil: [32, [[M.palm(), 2, 1], [M.sun(), 1], [M.leaf(), 1]]]
   };
 
+  // calc_cityofgold
+  // end of calc_cityofgold
+  // calc_dragonpeak
+  // end of calc_dragonpeak
+  // calc_atlantis
+  // end of calc_atlantis
   /* The pattern: a seeded random scatter over one tile the size of the calculator */
   const W = 360, H = 680;
   function rng(seed){ let x = seed >>> 0; return () => { x |= 0; x = x + 0x6D2B79F5 | 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }
@@ -142208,6 +142226,12 @@ const CMPACK = (() => {
     sky: ["#F0F7FD", "#3E8AC8", "#E3F0FB", "#16324D"], sage: ["#F3F6F1", "#6F8F6B", "#E8EFE5", "#243322"], peach: ["#FFF5EF", "#E07A5F", "#FCE8DF", "#4A2418"],
     butter: ["#FFF5F5", "#C21E33", "#FBE3E6", "#4A0D16"], teal: ["#EFF8F7", "#2A9D8F", "#DDF1EE", "#123F3A"], mocha: ["#F7F1EC", "#7B4B33", "#EFE4DB", "#2E1A10"],
     plum: ["#F8F2F7", "#8E3E7E", "#F1E3EE", "#3A1433"], indigo: ["#F0F2FA", "#3F51A0", "#E3E7F6", "#18214A"]};
+  // cmap_cityofgold
+  // end of cmap_cityofgold
+  // cmap_dragonpeak
+  // end of cmap_dragonpeak
+  // cmap_atlantis
+  // end of cmap_atlantis
   const tint = (c, k) => "#" + [1, 3, 5].map(i => Math.round(255 + (parseInt(c.slice(i, i + 2), 16) - 255) * k).toString(16).padStart(2, "0")).join("");
   const dotGrid = c => tile(22, 22, `<circle cx="11" cy="11" r="1.1" fill="${c}" opacity=".3"/>`);
   Object.entries(PLAIN).forEach(([k, [paper, c, fill, ink]]) => { const was = T2[k] || {};

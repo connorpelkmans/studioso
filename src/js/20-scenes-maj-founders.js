@@ -50,7 +50,7 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
       light: ["#FBF2F2", "rgba(200,54,46,.09)", "#FFFFFF", "#2A1418", "#6E5458", "#EED8DA", "#F8E6E8", "#FFFAFA", "#C8362E", "#E25A48", "#FFFFFF", "#8E2A2A", "#3E8E6A", "#F4DCDC", "#FFE0A0"],
       dark: ["#141222", "rgba(127,224,180,.07)", "#1E1A30", "#F8EEF2", "#C8B4C8", "#342C48", "#28223A", "#18152A", "#7FE0B4", "#A6EED0", "#0E2A22", "#3E8E6A", "#100E1C", "#E2D2E0", "#5A3A4A"],
       glow: ["linear-gradient(180deg,#F4DDE6,#FBEFF2 50%,#E8D2E8)", "linear-gradient(180deg,#1C1A3A,#2A2448 55%,#3A2440)"],
-      spine: [lg("#D2463C", "#8E2A2A"), lg("#3A2440", "#1A1228")], btn: [lg2("#C8362E", "#E25A48"), lg2("#7FE0B4", "#A6EED0")]},
+      spine: [lg("#D2463C", "#8E2A2A"), lg("#3A2440", "#1A1228")], navHi: ["#FFD98A", "#7FE0B4"], btn: [lg2("#C8362E", "#E25A48"), lg2("#7FE0B4", "#A6EED0")]},
     kit: {motif: "petal", card: ["#FFFAFA", "#F8E6E8"], ink: "#2A1418", bd: "#E6C4C8", mc: "#C8362E", r: 12, notes: ["#FADCE2", "#FFF0C2", "#D6F2E4", "#D6E6FF", "#FFD9C8", "#EBD9FF"], shape: "classic", pin: "gold", fab: "999px", btn: "10px"},
     fx: FX.dragonpeak,
     tag: "A mountain temple above a sea of clouds: a three-tier pagoda, red gates up the stairs, lanterns and a jade dragon asleep round the peak"
@@ -61,7 +61,7 @@ const FOUNDER_EXCLUSIVE = {cityofgold: "founder", dragonpeak: "early", atlantis:
       light: ["#EEF9FB", "rgba(31,143,166,.10)", "#FFFFFF", "#0E2A34", "#4A6A74", "#CFE8EE", "#DFF2F6", "#F6FCFD", "#1F8FA6", "#2BB6C8", "#FFFFFF", "#136A80", "#C98E22", "#D8F0F4", "#FFE7A0"],
       dark: ["#081826", "rgba(111,224,238,.07)", "#0E2638", "#E6F8FB", "#9CC4CE", "#1C3E52", "#143246", "#0A1E2E", "#6FE0EE", "#A6F0F6", "#06202A", "#2BB6C8", "#06121C", "#CFEAF0", "#5A4A1A"],
       glow: ["linear-gradient(180deg,#9FDDEA,#C8EEF4 45%,#7CC8D8)", "linear-gradient(180deg,#0B2A44,#0E3450 45%,#08182A)"],
-      spine: [lg("#1F9AAE", "#136A80"), lg("#123A54", "#08182A")], btn: [lg2("#1F8FA6", "#2BB6C8"), lg2("#6FE0EE", "#A6F0F6")]},
+      spine: [lg("#1F9AAE", "#136A80"), lg("#123A54", "#08182A")], navHi: ["#A8F2F4", "#6FE0EE"], btn: [lg2("#1F8FA6", "#2BB6C8"), lg2("#6FE0EE", "#A6F0F6")]},
     kit: {motif: "shell", card: ["#F6FCFD", "#DFF2F6"], ink: "#0E2A34", bd: "#A8D8E2", mc: "#1F8FA6", r: 18, notes: ["#D6F0F4", "#FFF3B8", "#FFE0CC", "#D6E6FF", "#E8DCFF", "#D9F2E4"], shape: "scallop", pin: "magnet", fab: "999px", btn: "999px"},
     fx: FX.atlantis,
     tag: "A sunken palace on the sea floor: domes and columns, sunbeams through the water, coral, fish and an old stone tablet with your number"

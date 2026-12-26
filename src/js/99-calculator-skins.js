@@ -333,6 +333,12 @@ var SBCALCSKIN = null;
     brazil: [32, [[M.palm(), 2, 1], [M.sun(), 1], [M.leaf(), 1]]]
   };
 
+  // calc_cityofgold
+  // end of calc_cityofgold
+  // calc_dragonpeak
+  // end of calc_dragonpeak
+  // calc_atlantis
+  // end of calc_atlantis
   /* The pattern: a seeded random scatter over one tile the size of the calculator */
   const W = 360, H = 680;
   function rng(seed){ let x = seed >>> 0; return () => { x |= 0; x = x + 0x6D2B79F5 | 0; let t = Math.imul(x ^ x >>> 15, 1 | x); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; }

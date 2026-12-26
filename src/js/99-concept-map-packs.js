@@ -596,6 +596,12 @@ const CMPACK = (() => {
     sky: ["#F0F7FD", "#3E8AC8", "#E3F0FB", "#16324D"], sage: ["#F3F6F1", "#6F8F6B", "#E8EFE5", "#243322"], peach: ["#FFF5EF", "#E07A5F", "#FCE8DF", "#4A2418"],
     butter: ["#FFF5F5", "#C21E33", "#FBE3E6", "#4A0D16"], teal: ["#EFF8F7", "#2A9D8F", "#DDF1EE", "#123F3A"], mocha: ["#F7F1EC", "#7B4B33", "#EFE4DB", "#2E1A10"],
     plum: ["#F8F2F7", "#8E3E7E", "#F1E3EE", "#3A1433"], indigo: ["#F0F2FA", "#3F51A0", "#E3E7F6", "#18214A"]};
+  // cmap_cityofgold
+  // end of cmap_cityofgold
+  // cmap_dragonpeak
+  // end of cmap_dragonpeak
+  // cmap_atlantis
+  // end of cmap_atlantis
   const tint = (c, k) => "#" + [1, 3, 5].map(i => Math.round(255 + (parseInt(c.slice(i, i + 2), 16) - 255) * k).toString(16).padStart(2, "0")).join("");
   const dotGrid = c => tile(22, 22, `<circle cx="11" cy="11" r="1.1" fill="${c}" opacity=".3"/>`);
   Object.entries(PLAIN).forEach(([k, [paper, c, fill, ink]]) => { const was = T2[k] || {};

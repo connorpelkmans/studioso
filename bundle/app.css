@@ -3531,6 +3531,20 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 .fz-cloudx{animation:fz-cloudx 18s ease-in-out infinite alternate}@keyframes fz-cloudx{from{transform:translateX(-30px)}to{transform:translateX(30px)}}
 .fz-zip{animation:fz-zip 9s ease-in infinite}@keyframes fz-zip{0%,10%{transform:translate(0,0);opacity:0}16%{opacity:1}78%{transform:translate(var(--zx,200px),var(--zy,200px));opacity:1}86%,100%{transform:translate(var(--zx,200px),var(--zy,200px));opacity:0}}
 .fz-wag{transform-origin:0% 100%;animation:fz-sway 1.6s ease-in-out infinite alternate}
+/* Their finish moment (20-scenes.js, finCss): .fz-fin is on the <svg> while it runs. .fz-f-on things are only there during it.
+   --t is when a thing starts, --l how long it takes */
+.fz-f-on{opacity:0}
+.fz-fin .fz-f-pop{transform-origin:50% 50%;animation:fz-f-pop var(--l,3s) ease-out var(--t,0s) both}@keyframes fz-f-pop{0%{opacity:0;transform:scale(.3)}14%{opacity:1;transform:scale(1.12)}22%{transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(1)}}
+.fz-fin .fz-f-fade{animation:fz-f-fade var(--l,4s) ease-in-out var(--t,0s) both}@keyframes fz-f-fade{0%,100%{opacity:0}20%,75%{opacity:1}}
+.fz-fin .fz-f-hide{animation:fz-f-hide var(--l,4s) ease-in-out var(--t,0s) both}@keyframes fz-f-hide{0%,100%{opacity:1}6%,94%{opacity:0}}
+.fz-fin .fz-f-rise{animation:fz-f-rise var(--l,4s) ease-out var(--t,0s) both}@keyframes fz-f-rise{0%{opacity:0;transform:translate(0,0)}12%{opacity:1}75%{opacity:1}100%{opacity:0;transform:translate(var(--dx,0px),var(--h,-260px))}}
+.fz-fin .fz-f-ring{transform-origin:50% 50%;animation:fz-f-ring var(--l,2.4s) ease-out var(--t,0s) both}@keyframes fz-f-ring{0%{opacity:0;transform:scale(.1)}12%{opacity:1}100%{opacity:0;transform:scale(1)}}
+/* finish: cityofgold */
+/* end of finish: cityofgold */
+/* finish: dragonpeak */
+/* end of finish: dragonpeak */
+/* finish: atlantis */
+/* end of finish: atlantis */
 .fz-still .fza,.fz-still .fz-dash,html[data-motion="static"] .fza,html[data-motion="static"] .fz-dash{animation-play-state:paused!important}
 /* ===== module: 30-search.css ===== */
 /* Search Everywhere */

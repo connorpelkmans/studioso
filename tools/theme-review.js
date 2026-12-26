@@ -22,9 +22,9 @@ async function open(browser, id, scheme, viewport, style) {
   page.on("console", m => { if (m.type() === "error") errors.push(`${id} ${scheme}: ${m.text()}`); });
   page.on("pageerror", e => errors.push(`${id} ${scheme}: ${e.message}`));
   await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForSelector("#view", {state: "attached"});
-  // a Pro theme is only worn with Pro
+  // a Pro theme is only worn with Pro, a Founder theme only by a member
   await page.waitForFunction(() => window.SBPACKS && window.__sbSync && window.__sbPlanObj, null, {timeout: 30000});
-  await page.evaluate(id => { window.__sbPlanObj().isPro = () => true; const st = window.__sbSync.state; st.settings.style = Object.assign({}, st.settings.style || {}, {skin: id}); window.__sbSync.render(); }, id);
+  await page.evaluate(id => { window.__sbPlanObj().isPro = () => true; if (window.SBEARLY) Object.assign(SBEARLY, {has: () => true, plaque: () => ({kind: "founder", no: 3})}); window.__sbFire("early-changed"); const st = window.__sbSync.state; st.settings.style = Object.assign({}, st.settings.style || {}, {skin: id}); window.__sbSync.render(); }, id);
   await page.waitForFunction(() => document.querySelector("#sceneArt svg"), null, {timeout: 20000}).catch(() => {});
   await page.waitForTimeout(1500);
   for (let i = 0; i < 3; i++) { await page.evaluate(() => { document.querySelectorAll("dialog[open] [data-act=close], dialog[open] .x").forEach(b => b.click()); }); await page.keyboard.press("Escape").catch(() => {}); await page.waitForTimeout(150); }
