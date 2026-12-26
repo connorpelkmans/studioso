@@ -83,7 +83,10 @@ const seed = tasks => { localStorage.setItem("studioso:welcomed", "1"); localSto
     const pdoing = await q.evaluate(() => [...document.querySelectorAll('.col[data-status="doing"] .card[data-id]:not(.ghost)')].map(c => c.dataset.id));
     ok(pdoing.includes("t1"), "phone: the card was dropped into In Progress: " + pdoing.join(","));
     ok(Math.abs(end - mid.full) <= 2, "phone: the board ends lined up on In Progress (" + end + " vs " + mid.full + ")");
-    ok(between >= 3 && jump < (mid.full - mid.at) * 0.6, "phone: it glides there from half way instead of snapping (" + between + " in-between frames, biggest step " + jump + "px of " + (mid.full - mid.at) + "): " + xs.slice(0, 14).join(" "));
+    // a glide, measured in time rather than in steps per frame (on a slow runner frames drop, so one step can be most of the way;
+    // locally the biggest step is about 55% of the distance, in CI 67%): a snap gets there in one frame, the glide takes ~100ms
+    const gs = (pan.find(p => p[1] > mid.at + 3) || [0])[0], ge = (pan.find(p => Math.abs(p[1] - end) <= 2) || [0])[0];
+    ok(between >= 3 && ge - gs >= 60, "phone: it glides there from half way instead of snapping (" + between + " in-between frames over " + (ge - gs) + "ms, biggest step " + jump + "px of " + (mid.full - mid.at) + "): " + xs.slice(0, 14).join(" "));
     ok(await q.evaluate(() => !document.querySelector(".board.panning, .board.dragging") && getComputedStyle(document.querySelector(".board")).scrollSnapType.startsWith("x")), "phone: swipe snapping is back on afterwards");
     // holding a dragged card at the right edge glides the board one whole column over (not a jump, not a creep)
     await q.waitForTimeout(800);

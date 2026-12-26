@@ -208,14 +208,17 @@ const CMAP = (() => {
     const out = {}; ns.forEach((x, i) => { out[x.id] = [Math.round(P[i].x), Math.round(P[i].y)]; });
     return out;
   }
-  // Fill In the Map: up to 12 labelled nodes (topics and ideas first), each with its number
+  // Fill In the Map: up to 12 topics and ideas, each with its number (what there is to know: recalling a file's name teaches nothing).
+  // same: the other items with a blank's name ("Photosynthesis" the note beside the topic), which would give it away
   function quizPick(g, seed){
     let s = seed || 1; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
-    const score = n => (n.kind === "topic" ? 3 : n.kind === "idea" ? 2.5 : n.kind === "note" || n.kind === "deck" ? 2 : 1) + rnd();
-    const ok = g.nodes.filter(n => !n.root && n.deg > 0 && String(n.label).trim() && String(n.label).length <= 60);
+    const score = n => (n.kind === "topic" ? 3 : 2.5) + rnd();
+    const ok = g.nodes.filter(n => !n.root && (n.kind === "topic" || n.kind === "idea") && n.deg > 0 && String(n.label).trim() && String(n.label).length <= 60);
     const seen = new Set(), pick = ok.sort((a, b) => score(b) - score(a)).filter(n => { const k = keyOf(n.label); if (seen.has(k)) return false; seen.add(k); return true; }).slice(0, 12);
     const bank = pick.map(n => ({id: n.id, label: n.label})).sort(() => rnd() - 0.5);
-    return {ids: pick.map(n => n.id), bank};
+    const by = {}, same = {}; pick.forEach(n => { by[keyOf(n.label)] = n.id; });
+    g.nodes.forEach(n => { const id = by[keyOf(n.label)]; if (id && id !== n.id && !n.root) same[n.id] = id; });
+    return {ids: pick.map(n => n.id), bank, same};
   }
   // Suggestions from AI, checked: links between real nodes, and new ideas tied to real nodes
   function parseSuggest(data, ids){
@@ -645,7 +648,7 @@ function atPanel(n, kind){
   kind = kind === "lec" ? "lec" : "pdf";
   if (window.SBPRO && SBPRO.locked()) { PLAN.openSheet("Linking a concept map to your PDFs and lectures is part of Studyboard Pro."); return; }
   const P = M.el.querySelector(".cm-panel"), all = atFiles(M.own), fs = all.filter(kind === "lec" ? isLec : isPdf), same = n.at && (kind === "lec" ? n.at.t != null : !!n.at.p), cur = same ? n.at : {}, pdfs = kind === "pdf" ? fs : [], lecs = kind === "lec" ? fs : [];
-  if (!fs.length) { P.innerHTML = `<p class="mini" style="margin:0">${kind === "lec" ? `Capture a class in this course (Record This Class on the course page) and you can link <b>${esc(n.label)}</b> to the moment it's taught.` : `Add a PDF to this course's Files and you can link <b>${esc(n.label)}</b> to the page it's on.`} <button type="button" class="link-btn" data-cm="err-x">OK</button></p>`; return; }
+  if (!fs.length) { P.innerHTML = `<p class="mini" style="margin:0">${kind === "lec" ? `Capture a class in this course (Lecture Capture on the course page) and you can link <b>${esc(n.label)}</b> to the moment it's taught.` : `Add a PDF to this course's Files and you can link <b>${esc(n.label)}</b> to the page it's on.`} <button type="button" class="link-btn" data-cm="err-x">OK</button></p>`; return; }
   const now = window.SBREPLAY && SBREPLAY.state ? SBREPLAY.state() : {}, pick = state.files[cur.f] ? cur.f : now.fid && lecs.some(f => f.id === now.fid) ? now.fid : fs[0].id;
   const opt = f => `<option value="${esc(f.id)}" ${f.id === pick ? "selected" : ""}>${esc(f.name || "Untitled")}</option>`;
   P.innerHTML = `<form class="cm-atf"><label class="lh" for="cmAtF">${kind === "lec" ? "Link" : "Link"} <b>${esc(trunc(n.label, 40))}</b> to ${kind === "lec" ? "a Lecture Moment" : "a PDF Page"}</label>
@@ -679,14 +682,20 @@ function quietly(changes, label){
   M.undoS = (M.undoS || []).concat([{label: label || "Moved a box", before, after, gops: gb ? GM.steps(gb, GM.snap(M.own)) : null}]).slice(-60); M.redoS = [];
 }
 const stepOf = (e, which) => { const GM = window.SBCMAPG, ch = e.gops && GM ? GM.change(M.own, e.gops[which]) : null; return (which === "before" ? e.before : e.after).map(x => ch && x.kind === ch.kind && x.id === ch.id ? ch : x); };
-function replay(list, label){
+function replay(list, label, other){
   M.replaying = true; M.ownSave = true;
-  try { applyChanges(list.map(x => ({kind: x.kind, id: x.id, after: clone(x.after)})), label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
+  // only what the step changed goes back: what came in for the course meanwhile (another device, a school sync) stays
+  const back = list.map((x, i) => { const r = other && other[i] ? undoMerge(x.after, other[i].after, getItem(x.kind, x.id), SyncMerge.eq) : {val: x.after}; return r.skip ? null : {kind: x.kind, id: x.id, after: clone(r.val)}; }).filter(Boolean);
+  try { applyChanges(back, label, null, {quiet: true}); } finally { M.replaying = false; M.ownSave = false; }
   M.kc = null; M.sel = M.sel && M.g && M.g.nodes.some(n => n.id === M.sel) ? M.sel : ""; rebuild(true); if (M.sel && !M.g.nodes.some(n => n.id === M.sel)) M.sel = ""; if (M.selE && !M.g.edges.some(e => e.key === M.selE)) M.selE = ""; paint();
 }
-function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label); }
-function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label); }
+function undoMap(){ const e = (M.undoS || []).pop(); if (!e) return; M.redoS = (M.redoS || []).concat([e]); replay(stepOf(e, "before"), "Undid: " + e.label, e.gops ? null : e.after); }
+function redoMap(){ const e = (M.redoS || []).pop(); if (!e) return; M.undoS = (M.undoS || []).concat([e]); replay(stepOf(e, "after"), "Redid: " + e.label, e.gops ? null : e.before); }
+const MAX_IDEAS = 400, MAX_LINKS = 1200;
 function saveUser(u, label, meta){
+  // a full map says so; it never drops its oldest ideas to make room
+  const was = userOf(M.own);
+  if ((u.add.length > MAX_IDEAS && u.add.length > was.add.length) || (u.links.length > MAX_LINKS && u.links.length > was.links.length)) { toast(`This map is full (${MAX_IDEAS} ideas). Start another map for the rest.`, null, null, {error: true}); return; }
   const ch = mapChange(u, meta); if (ch) quietly([ch], label === undefined ? null : label);
 }
 // the change that saves the open map (u: its overlay, meta: the map's own fields, like its deck)
@@ -696,7 +705,7 @@ function mapChange(u, meta){
   // (an idea being added isn't drawn yet, but keeps its place)
   const live = new Set((M.g ? M.g.nodes : []).map(n => n.id).concat(u.add.map(i => "idea:" + i.id))), pos = {}; Object.keys(u.pos).forEach(k => { if (live.has(k)) pos[k] = u.pos[k]; });
   const styles = {}; Object.keys(u.styles || {}).forEach(k => { const st = CMAP.styleOf(u.styles[k]); if (CMAP.styled(st) && (live.has(k) || k === "root")) styles[k] = st; });
-  const ov = {pos, hide: u.hide.slice(-200), add: u.add.slice(-80), links: u.links.slice(-240), cut: u.cut.slice(-200), names: u.names, styles, at: Date.now()};
+  const ov = {pos, hide: u.hide.slice(-1000), add: u.add, links: u.links, cut: u.cut.slice(-1000), names: u.names, styles, at: Date.now()};
   if (M.own.kind === "course") {
     const cur = mapOf(M.own) || {id: M.own.map || uid(), name: `${courseName(x)} Map`, auto: true}, ms = mapsOf(x), rec = Object.assign({}, cur, ov, meta || {}, {created: cur.created || Date.now()});
     const i = ms.findIndex(m => m.id === rec.id), next = i >= 0 ? ms.map((m, k) => k === i ? rec : m) : ms.concat([rec]);
@@ -1225,12 +1234,12 @@ function paint(){
   M.byId = {}; g.nodes.forEach(n => { M.byId[n.id] = n; }); M.size = {}; const embLater = [];
   // nodes first (their sizes come from their labels), then the lines between their edges
   const nodes = g.nodes.map(n => {
-    const [x, y] = P(n.id), col = n.color && !know ? n.color : pkCol || nodeColor(n, know), qi = Q ? Q.ids.indexOf(n.id) : -1, hidden = qi >= 0 && !Q.done.has(n.id), shape = CMAP.shapeOf(n);
+    const [x, y] = P(n.id), col = n.color && !know ? n.color : pkCol || nodeColor(n, know), qi = Q ? Q.ids.indexOf(n.id) : -1, hidden = qi >= 0 && !Q.done.has(n.id), twin = !!Q && !!Q.same[n.id] && !Q.done.has(Q.same[n.id]), shape = CMAP.shapeOf(n);
     const pt = pkb && !n.img && !n.emb ? pkText(pkb, n) : null; if (pt && pt.font && !n.font) pkFonts.add(pt.font);
-    const lab0 = hidden ? `${qi + 1}` : trunc(n.label, n.root ? 32 : 28), label = pt && pt.up ? lab0.toUpperCase() : lab0, dot = false;
+    const lab0 = hidden ? `${qi + 1}` : twin ? "…" : trunc(n.label, n.root ? 32 : 28), label = pt && pt.up ? lab0.toUpperCase() : lab0, dot = false;
     const fs = n.size || Math.round((n.root ? 15 : 13) * (pt && pt.sz ? pt.sz : 1)), fam = n.font ? FONT_STACK[n.font] : pt && pt.font ? FONT_STACK[pt.font] : "", ink = n.text || autoInk(n.fill) || (pt ? pt.ink : "");
     const kind = (KIND[n.kind] || KIND.file)[0], conf = know && know[n.id] ? `, ${CONF[know[n.id]][0]}` : "";
-    return `<g class="cm-node k-${n.kind} sh-${shape}${n.root ? " is-root" : ""}${n.color ? " has-col" : ""}${M.sel === n.id ? " is-sel" : ""}${M.connect === n.id ? " is-con" : ""}${hidden ? " is-blank" : ""}${qi >= 0 && Q.done.has(n.id) ? " is-got" : ""}${Q && Q.pick === n.id ? " is-pick" : ""}" data-n="${esc(n.id)}" data-col="${col}" data-dot="${dot ? 1 : ""}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(hidden ? `Blank ${qi + 1}` : `${n.label}, ${kind}${conf}`)}">
+    return `<g class="cm-node k-${n.kind} sh-${shape}${n.root ? " is-root" : ""}${n.color ? " has-col" : ""}${M.sel === n.id ? " is-sel" : ""}${M.connect === n.id ? " is-con" : ""}${hidden ? " is-blank" : ""}${qi >= 0 && Q.done.has(n.id) ? " is-got" : ""}${Q && Q.pick === n.id ? " is-pick" : ""}" data-n="${esc(n.id)}" data-col="${col}" data-dot="${dot ? 1 : ""}" transform="translate(${x},${y})" tabindex="0" role="button" aria-label="${esc(hidden ? `Blank ${qi + 1}` : twin ? `${kind}, named like a blank` : `${n.label}, ${kind}${conf}`)}">
       ${dot ? `<circle class="cm-kdot" r="4.5" style="fill:${col}"/>` : ""}<text class="cm-lab${n.font ? " f-" + n.font : ""}" y="${Math.round(fs * 0.36) + (pt && pt.dy || 0)}"${dot ? "" : ` text-anchor="middle" x="${pt && pt.dx || 0}"`} style="${n.size || (pt && pt.sz) ? `font-size:${fs}px;` : ""}${n.b === 1 ? "font-weight:800;" : n.b === -1 ? "font-weight:500;" : pt && pt.fw ? `font-weight:${pt.fw};` : ""}${n.i || (pt && pt.it) ? "font-style:italic;" : ""}${fam ? `font-family:${esc(fam)};` : ""}${ink ? `fill:${ink};` : ""}${pt && pt.ls ? `letter-spacing:${pt.ls}px;` : ""}${pt && pt.sc ? "font-variant:small-caps;" : ""}${pt && pkHalo(pt.halo, ink, n) ? `stroke:${pkHalo(pt.halo, ink, n)};stroke-width:3.5px;paint-order:stroke;stroke-linejoin:round;` : ""}${pt && pt.fx ? `filter:${pt.fx};` : ""}">${esc(label)}</text></g>`;
   }).join("");
   world.innerHTML = `<defs>${pk && pk.defs ? pk.defs : ""}<marker id="cmArr" viewBox="0 0 10 10" refX="2" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M0 0L10 5L0 10Z"/></marker><marker id="cmArrS" viewBox="0 0 10 10" refX="8" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path class="cm-arrow" d="M10 0L0 5L10 10Z"/></marker></defs><g class="cm-edges"></g><g class="cm-nodes">${nodes}</g>`;
@@ -1327,7 +1336,7 @@ function tools(){
       item("idea", `${mi('<rect x="3" y="7" width="18" height="10" rx="5"/>')} Idea`, 'title="Or double-click anywhere on the map to add one there"') + item("mat", `${mi('<path d="M4 5h6l2 2h8v12H4z"/>')} Course Material`) + item("pic", `${mi('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>')} Picture${pro}`) + item("emb", `${mi('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>')} Video or Embed${pro}`)
       + `<span class="cm-msep">Studyboard AI Pro</span>` + item("desc", `${AI_ICON} Describe Ideas`) + item("suggest", `${AI_ICON} ${M.busy ? "Thinking…" : "Suggest Connections"}`, M.busy ? "disabled" : ""))
     + menu("study", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')}<span class="cm-ml">Study</span>`, "Study from the map",
-      item("quiz", `${mi('<path d="M4 6h16M4 12h10M4 18h7"/>')} Fill In the Map`, M.g.nodes.filter(n => !n.root && n.deg).length >= 3 ? "" : "disabled") + item("cards", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} ${mapDeck(M.own) ? "Update Flashcards" : "Make Flashcards"}`)
+      item("quiz", `${mi('<path d="M4 6h16M4 12h10M4 18h7"/>')} Fill In the Map`) + item("cards", `${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} ${mapDeck(M.own) ? "Update Flashcards" : "Make Flashcards"}`)
       + item("matchall", `${AI_ICON} Match Cards to Ideas${pro}`)
       + (weak ? item("shaky", `${mi('<circle cx="12" cy="12" r="8"/><path d="M12 8v4M12 16h.01"/>')} Review ${weak} Shaky Idea${weak === 1 ? "" : "s"}`) : ""))
     + `<label class="cm-chiptog${M.know ? " on" : ""}" title="Colour each idea by your flashcard and quiz results"><input type="checkbox" data-cm="know" aria-label="Colour by Knowledge" ${M.know ? "checked" : ""}><span class="cm-kdots" aria-hidden="true"><i></i><i></i><i></i></span><span class="cm-ml">Colour by Knowledge</span><span class="cm-ms">Knowledge</span></label>`
@@ -1767,7 +1776,7 @@ async function onClick(e){
     case "shape": case "color": { if (!n) return; const x = u(), cur = CMAP.styleOf(x.styles[n.id]), next = Object.assign({}, cur, a === "shape" ? {shape: b.dataset.v === (n.kind === "topic" || n.kind === "idea" ? "pill" : "rounded") && !cur.shape ? "" : b.dataset.v} : {color: b.dataset.v});
       x.styles = Object.assign({}, x.styles, {[n.id]: CMAP.styleOf(next)}); if (!CMAP.styled(CMAP.styleOf(next))) delete x.styles[n.id]; saveUser(x, a === "shape" ? `Made ${trunc(n.label, 30)} a ${SHAPE_NAMES[b.dataset.v].toLowerCase()}` : "Changed a colour on the map"); rebuild(true); paint(); break; }
     case "ecut": { const e2 = M.g.edges.find(x => x.key === M.selE); if (!e2) return; const x = u(); x.links = x.links.filter(l => CMAP.ek(l.a, l.b) !== e2.key); if (!e2.user) x.cut = x.cut.concat([e2.key]); saveUser(x, "Removed a connection from the map"); M.selE = ""; rebuild(true); paint(); break; }
-    case "quiz": case "quiz-again": { const q = CMAP.quizPick(M.g, (Date.now() % 100000) + 7); M.quiz = Object.assign(q, {done: new Set(), pick: q.ids[0] || "", miss: 0, wrong: "", firstMiss: new Set()}); M.sel = ""; M.selE = ""; paint(); panTo(M.quiz.pick); break; }
+    case "quiz": case "quiz-again": { const q = CMAP.quizPick(M.g, (Date.now() % 100000) + 7); if (q.ids.length < 3) { M.quiz = null; M.sel = ""; M.selE = ""; M.err = "Add a few topics or ideas first."; paint(); break; } M.quiz = Object.assign(q, {done: new Set(), pick: q.ids[0] || "", miss: 0, wrong: "", firstMiss: new Set()}); M.sel = ""; M.selE = ""; paint(); panTo(M.quiz.pick); break; }
     case "quiz-end": M.quiz = null; paint(); break;
     case "suggest": suggest(); break;
     case "sug-x": M.sug = null; paint(); break;

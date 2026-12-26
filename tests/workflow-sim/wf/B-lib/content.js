@@ -1,0 +1,41 @@
+// Cluster B: what each student writes on their cards and in their notes, by course code (falls back to generic terms).
+"use strict";
+const BANK = {
+  "JAPN 202": [["図書館", "としょかん: library"], ["経験", "けいけん: experience"], ["約束", "やくそく: promise"], ["届ける", "とどける: to deliver"], ["案内", "あんない: guidance"], ["準備", "じゅんび: preparation"], ["心配", "しんぱい: worry"], ["説明", "せつめい: explanation"], ["研究", "けんきゅう: research"], ["留学", "りゅうがく: study abroad"], ["文化", "ぶんか: culture"], ["習慣", "しゅうかん: custom"], ["意見", "いけん: opinion"], ["相談", "そうだん: consultation"], ["予定", "よてい: plan"], ["遠慮", "えんりょ: reserve"]],
+  "CS 251": [["Binary search tree invariant", "left < node < right"], ["AVL rotation trigger", "balance factor of +-2"], ["Hash load factor", "n / table size"], ["Heapify cost", "O(n)"], ["Topological sort needs", "a DAG"], ["Union-find with path compression", "near O(1) amortized (inverse Ackermann)"], ["Red-black tree height", "at most 2 log2(n+1)"], ["Adjacency list space", "O(V + E)"], ["Prim's algorithm finds", "a minimum spanning tree"], ["Trie lookup cost", "O(length of key)"]],
+  "LING 101": [["Phoneme", "the smallest sound unit that changes meaning"], ["Morpheme", "the smallest unit of meaning"], ["Allophone", "a variant of a phoneme"], ["Minimal pair", "two words differing in one sound"], ["Syntax", "the structure of sentences"], ["Pragmatics", "meaning in context"], ["Fricative", "a sound with turbulent airflow"], ["Bound morpheme", "a morpheme that can't stand alone"], ["Isogloss", "a line on a map dividing dialect features"], ["Recursion", "a rule that can apply to its own output"]],
+  "CHEM 241": [["SN1 rate law", "rate = k[substrate]"], ["SN2 stereochemistry", "inversion of configuration"], ["E2 requires", "an anti-periplanar H and leaving group"], ["Grignard + ketone gives", "a tertiary alcohol"], ["PCC oxidizes a primary alcohol to", "an aldehyde"], ["Diels-Alder forms", "a six-membered ring"], ["Aldol condensation product", "an alpha,beta-unsaturated carbonyl"], ["NaBH4 reduces", "aldehydes and ketones"], ["Markovnikov addition puts H on", "the carbon with more H"], ["Aromaticity rule", "4n+2 pi electrons"], ["Fischer esterification", "acid + alcohol -> ester (acid catalyst)"], ["LiAlH4 reduces esters to", "primary alcohols"]],
+  "BIOL 251": [["SA node", "the heart's pacemaker"], ["Systole", "ventricles contracting"], ["Nephron", "the kidney's functional unit"], ["ADH effect", "more water reabsorbed in the collecting duct"], ["Surfactant", "lowers alveolar surface tension"], ["Erythropoietin", "made by the kidney; drives red cell production"], ["Bundle of His", "carries the impulse from AV node to ventricles"], ["Aldosterone", "Na+ reabsorption in the distal tubule"], ["Tidal volume", "air moved in one normal breath (~500 mL)"], ["Loop of Henle", "sets up the medullary concentration gradient"], ["Frank-Starling law", "stroke volume rises with end-diastolic volume"], ["Hematocrit", "percent of blood volume that is red cells"]],
+  "STAT 200": [["Standard error of the mean", "s / sqrt(n)"], ["p-value", "P(data this extreme | H0 true)"], ["Type I error", "rejecting a true H0"], ["Central limit theorem", "sample means are ~normal for large n"], ["Correlation r range", "-1 to 1"], ["z-score", "(x - mean) / sd"], ["Confidence interval for a mean", "x̄ ± t* s/sqrt(n)"], ["Power", "1 - beta"]],
+  "MATH 251": [["Gradient of f(x,y)", "$\\nabla f = \\langle f_x, f_y \\rangle$"], ["Divergence", "$\\nabla \\cdot \\mathbf{F} = P_x + Q_y + R_z$"], ["Curl", "$\\nabla \\times \\mathbf{F}$"], ["Green's theorem", "$\\oint_C P\\,dx + Q\\,dy = \\iint_D (Q_x - P_y)\\,dA$"], ["Polar area element", "$dA = r\\,dr\\,d\\theta$"], ["Spherical volume element", "$dV = \\rho^2 \\sin\\phi\\,d\\rho\\,d\\phi\\,d\\theta$"], ["Directional derivative", "$D_{\\mathbf{u}} f = \\nabla f \\cdot \\mathbf{u}$"], ["Arc length", "$\\int_a^b |\\mathbf{r}'(t)|\\,dt$"], ["Integration by parts", "$\\int u\\,dv = uv - \\int v\\,du$"], ["Second derivative test D", "$D = f_{xx} f_{yy} - f_{xy}^2$"]],
+  "ME 211": [["Equilibrium (2D)", "$\\sum F_x = 0,\\ \\sum F_y = 0,\\ \\sum M = 0$"], ["Moment of a force", "$\\mathbf{M} = \\mathbf{r} \\times \\mathbf{F}$"], ["Two-force member", "forces equal, opposite, collinear"], ["Friction (impending)", "$F = \\mu_s N$"], ["Centroid x", "$\\bar{x} = \\frac{\\int x\\,dA}{\\int dA}$"], ["Parallel axis theorem", "$I = \\bar{I} + A d^2$"], ["Method of joints", "equilibrium at each pin of a truss"], ["Distributed load resultant", "area under the load curve"]],
+  "PHYS 241": [["Coulomb's law", "$F = k\\frac{q_1 q_2}{r^2}$"], ["Gauss's law", "$\\oint \\mathbf{E}\\cdot d\\mathbf{A} = \\frac{Q_{enc}}{\\varepsilon_0}$"], ["Capacitance (parallel plate)", "$C = \\varepsilon_0 A / d$"], ["Ohm's law", "$V = IR$"], ["Faraday's law", "$\\mathcal{E} = -\\frac{d\\Phi_B}{dt}$"], ["RC time constant", "$\\tau = RC$"], ["Magnetic force on a charge", "$\\mathbf{F} = q\\mathbf{v} \\times \\mathbf{B}$"], ["Energy in a capacitor", "$U = \\tfrac{1}{2} C V^2$"]],
+  "MKTG 301": [["4 Ps", "product, price, place, promotion"], ["Segmentation", "splitting a market into groups with shared needs"], ["Positioning", "the place a brand holds in buyers' minds"], ["SWOT", "strengths, weaknesses, opportunities, threats"], ["Penetration pricing", "low launch price to win share"], ["Brand equity", "the value a brand name adds"], ["Product life cycle", "intro, growth, maturity, decline"], ["Push strategy", "promotion through the channel"]],
+  "ACCT 201": [["Accounting equation", "Assets = Liabilities + Equity"], ["Debit increases", "assets and expenses"], ["Accrual basis", "record revenue when earned"], ["Depreciation (straight line)", "(cost - salvage) / life"], ["Current ratio", "current assets / current liabilities"], ["FIFO", "first in, first out"], ["Retained earnings", "accumulated net income minus dividends"], ["Unearned revenue is a", "liability"]],
+  "HIST 150": [["Treaty of Westphalia", "1648"], ["Columbian Exchange", "transfer of crops, animals, disease after 1492"], ["Meiji Restoration", "1868"], ["Congress of Vienna", "1814-15"], ["Haitian Revolution", "1791-1804"], ["Opium Wars", "1839-42, 1856-60"], ["Scramble for Africa", "Berlin Conference 1884-85"], ["Taiping Rebellion", "1850-64"]],
+};
+// the topics a student copies from the syllabus's exam outline
+const TOPICS = {
+  "CHEM 241": ["SN1 and SN2 substitution", "E2 elimination", "Grignard and carbonyl additions", "Oxidation and reduction", "Aromaticity"],
+  "BIOL 251": ["Cardiac conduction and the heart", "Kidney and nephron", "Respiratory system", "Blood"],
+  "STAT 200": ["Sampling distributions", "Hypothesis tests and p-values", "Confidence intervals", "Correlation"],
+  "MATH 251": ["Partial derivatives and gradient", "Double and triple integrals", "Vector fields, divergence and curl", "Green's theorem"],
+  "ME 211": ["Equilibrium of rigid bodies", "Trusses", "Friction", "Centroids and moments of inertia"],
+  "PHYS 241": ["Coulomb's law and electric fields", "Gauss's law", "Capacitance", "Circuits and Ohm's law", "Faraday's law"],
+  "MKTG 301": ["Segmentation and positioning", "The 4 Ps", "Pricing strategy", "Product life cycle"],
+  "ACCT 201": ["The accounting equation", "Debits and credits", "Depreciation", "Inventory (FIFO)"],
+  "HIST 150": ["Early modern Europe and Westphalia", "Atlantic revolutions", "East Asia in the 19th century", "Imperialism and Africa"],
+};
+const topics = (code, name) => TOPICS[code] || bank(code, name).slice(0, 5).map(x => x[0]);
+function bank(code, name){
+  if (BANK[code]) return BANK[code];
+  const w = String(name || code || "Course").split(/\s+/).filter(x => x.length > 3)[0] || "Course";
+  return Array.from({length: 12}, (_, i) => [`${w} key term ${i + 1}`, `${w} definition ${i + 1}`]);
+}
+// lecture notes a student types for a week, in their own words, from the bank's pairs
+function noteText(code, name, week){
+  const b = bank(code, name), k = (week * 3) % b.length;
+  const pick = [0, 1, 2, 3].map(i => b[(k + i) % b.length]);
+  return `# ${code} week ${week}\n` + pick.map(([f, x]) => `- **${f}**: ${x}`).join("\n") + `\nRemember to review these before the next exam.`;
+}
+module.exports = {BANK, bank, noteText, topics};

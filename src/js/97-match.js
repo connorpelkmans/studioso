@@ -6,7 +6,7 @@
     const N = 6, PENALTY = 1000, KEEP = 5, MIN = 2;
     const norm = s => String(s == null ? "" : s).replace(/\s+/g, " ").trim();
     // Cards that can be tiles
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && !c.draft && !c.img && norm(c.front) && norm(c.back));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && !c.draft && !c.suspended && !c.img && norm(c.front) && norm(c.back));
     const mix = (a, rnd) => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
     // Up to six cards, none repeating another's text on either side
     function pick(cards, n, rnd){

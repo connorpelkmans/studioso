@@ -290,8 +290,10 @@ const DATA = {src: "api", origin: "https://learn.example.edu", name: "Ana", cour
     });
     ok(hs.evTime === "23:59", "a deadline entry from 5:00 to 11:59 PM is due at 11:59 PM: " + JSON.stringify({t: hs.evTime}));
     await app.evaluate(() => SBLMS.applyChanges(Object.values(SBLMS.st().tasks).filter(x => /Midterm/.test(x.title)).map(x => ({kind: "task", id: x.id, after: null})), ""));
+    // (the duplicates sheet from the step before can still be open: close it, then wait for this one's quiz row, not any row)
+    await app.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     await app.evaluate(() => SBLMS_DUPES(false));
-    await app.waitForSelector("dialog[open] .mg-row", {timeout: 5000});
+    await app.waitForFunction(() => [...document.querySelectorAll("dialog[open] .mg-row")].some(r => /HSIP 0300 Quiz/.test(r.innerText)), null, {timeout: 5000}).catch(() => {});
     const hrow = await app.evaluate(() => [...document.querySelectorAll("dialog[open] .mg-row")].map(r => r.innerText.replace(/\s+/g, " ")));
     ok(hrow.some(r => /Seminar Quiz/.test(r) && /HSIP 0300 Quiz/.test(r)) && !hrow.some(r => /Practice Quiz/.test(r)), "the generic calendar entry is paired with the quiz its description names: " + JSON.stringify(hrow));
     await app.click("dialog[open] [data-submit]");

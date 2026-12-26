@@ -42,7 +42,7 @@ const ids = M => M.groups.flatMap(g => g.items.map(x => x.id));
   const g4 = M.groups[1].items;
   ok(g4.some(x => x.kind === "formula" && x.a === "V = IR" && x.q === "Ohm's law") && g4.some(x => x.kind === "def" && x.q === "Current"), "formulas and definitions from linked material: " + JSON.stringify(g4));
   ok(!ids(M).some(x => /\|g$/.test(x)), "a card on a topic this exam doesn't have is left out");
-  eq(M.kinds, {missed: 3, card: 3, formula: 1, def: 1}, "kinds are counted");
+  eq(M.kinds, {missed: 3, card: 3, picture: 0, formula: 1, def: 1}, "kinds are counted");
   eq([M.n, M.left], [8, 0], "every candidate fits: 8 items, none left over");
 }
 
@@ -54,6 +54,16 @@ const ids = M => M.groups.flatMap(g => g.items.map(x => x.id));
   eq(M.groups[0].items.map(x => x.kind), ["card"], "once, as the missed card");
   const M2 = LL.build({topics: [{id: "t1", name: "K", lvl: "weak"}], cards: [], pool: [{id: "p", q: "Velocity", a: "rate of change of displacement", topicId: "t1", missed: true}], sheet: sec});
   eq(M2.n, 1, "the same question and answer twice is listed once");
+}
+
+// picture cards: one line for each picture, with the labels missed on it, where its most-missed label would be
+{
+  const pic = {key: "k1", name: "Heart diagram", can: true}, pc = (id, back, wrong, p) => ({topicId: "t1", deckId: "d1", id, front: "Name the hidden label", back, wrong, img: {k: "x"}, pic: p === undefined ? pic : p});
+  const cards = [pc("a", "Left atrium", 2), pc("b", "Aorta", 5), pc("c", "Never missed", 0), pc("d", "Femur", 1, {key: "k2", name: "Leg", can: false}), pc("e", "No picture known", 4, null), {topicId: "t1", deckId: "d1", id: "f", front: "Unit of force", back: "newton", wrong: 3}];
+  const M = LL.build({topics: [{id: "t1", name: "Heart", lvl: "weak"}], cards, pool: [], sheet: {sections: []}}), g = M.groups[0].items;
+  eq(g.map(x => [x.kind, x.q, x.a]), [["picture", "Heart diagram: 2 labels you keep missing", "Aorta, Left atrium"], ["card", "Unit of force", "newton"], ["picture", "Leg: a label you keep missing", "Femur"]], "one line a picture, the labels most missed first");
+  eq([g[0].deckId, g[0].pic, g[0].can, g[2].can, M.kinds.picture], ["d1", "k1", true, false, 2], "it knows which diagram to practice, and whether it can be");
+  ok(new Set(g.map(x => x.id)).size === 3, "each line has its own id");
 }
 
 // the cap, and topics taking turns so every Shaky topic is on it

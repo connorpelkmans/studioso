@@ -66,7 +66,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       ok(await topicConf(page, "t1") === "weak" && (await F.exam(page)).planTopics.find(x => x.name === "Kinematics").conf === "weak", "the topic is now Shaky (and planTopics follow)");
       const chk = ((await F.exam(page)).tbChecks || {}).t1;
       ok(chk && chk.right === 2 && chk.total === 4 && chk.conf === "weak", "the check is kept on the exam");
-      ok(/Kinematics on your Midterm topics\s*Shaky\s*\(was OK\)/.test(await dlgText(page)) && /1 of 3 topics checked/.test(await dlgText(page)), "the result shows the topic's place on the exam's topics");
+      ok(/Kinematics on your Midterm topics\s*Shaky\s*You have the main equation/.test(await dlgText(page)) && /1 of 3 topics checked/.test(await dlgText(page)), "the result shows the topic's place on the exam's topics");
       ok(await page.locator('.tb-map [data-tb="next"][data-topic="t2"]').count() === 1, "and the topic to check next (Forces, Shaky by guess, before Waves)");
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll in the result");
       await page.screenshot({path: path.join(OUT, `result-${W}.png`)});
@@ -155,7 +155,8 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       await openTopic(page, "t1");
       ok(/Checking uses AI/.test(await dlgText(page)), "without AI it says checking needs AI");
       await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForTimeout(400);
-      ok(await page.locator('#dlg [data-key="gemini"]').count() === 1 && tbCalls(ctx).length === 0, "Check opens AI setup and calls nothing");
+      // (AI setup with no AI on is the Turn On AI sheet, its keys behind Advanced)
+      ok(await page.locator("dialog[open] .ai-on-sheet").count() === 1 && tbCalls(ctx).length === 0, "Check opens AI setup (Turn On AI) and calls nothing");
       await F.act(page, "close"); await page.waitForTimeout(200);
       await openTopic(page, "t1");
       ok((await said(page)) === EXPLAIN, "the explanation is still there afterwards");

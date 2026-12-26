@@ -49,7 +49,7 @@ const EXAMPREP = (() => {
     const ck = extra ? null : String(s == null ? "" : s);
     if (ck !== null && TOK.has(ck)) return TOK.get(ck).slice();
     const out = [], seen = new Set();
-    strip(s).replace(/[^a-z0-9]+/g, " ").split(" ").forEach(w => {
+    strip(s).replace(/[^\p{L}\p{N}]+/gu, " ").split(" ").forEach(w => {
       if (!w || STOP.has(w) || (w.length < 2 && !/\d/.test(w))) return;
       let t = stem(w); if (extra && extra[t]) t = extra[t];
       if (!seen.has(t)) { seen.add(t); out.push(t); }
@@ -184,7 +184,7 @@ const EXAMPREP = (() => {
     if (has(style, "essay")) return `Plan two essay answers on ${t}: a thesis and three supporting points each, then check against your notes.`;
     if (has(style, "practical")) return `Talk through the practical steps for ${t} from memory, then check the details.`;
     if (has(style, "short")) return `Write short answers to 5 questions on ${t} from memory, then mark them against your notes.`;
-    return `Do 15 multiple-choice questions on ${t} without notes, then review every miss.`;
+    return `Do 15 multiple-choice questions on ${t} without notes, 5 at a time, then review every miss.`;
   }
   const pick = (links, k) => (links || []).find(l => l.k === k);
   function textFor(kind, t, o){
@@ -259,7 +259,8 @@ const EXAMPREP = (() => {
     if (inp.rest && days.length >= 4 && days[days.length - 1].date === last) { days.pop(); restDay = true; }
     if (inp.light !== false && days.length >= 3) lightDay = days[days.length - 1];
     const reg = days.filter(d => d !== lightDay);
-    const maxT = intensity <= 60 ? 2 : MAX_TOPICS;
+    // (with one study day left, every topic has to fit on it: as many as hold a 20-minute session each)
+    const maxT = reg.length === 1 ? Math.max(MAX_TOPICS, Math.floor(reg[0].cap / (MIN_SESSION * 2))) : intensity <= 60 ? 2 : MAX_TOPICS;
     /* inp.need: the minutes of study this exam still needs (the planner's own estimate, less sessions already done). When the
        chosen intensity can't hold it, the days take more of their free time, up to what each has, so a 22% final needing
        10 hours doesn't get a 5-hour plan; and each topic's share grows to match (below). */
@@ -400,6 +401,19 @@ const EXAMPREP = (() => {
       const hit = firstFit([late.filter(d => !d.heavy), late, any], t, t.touches.recap, MIN_SESSION);
       if (hit) { putIn(hit.d, t, "recap", hit.m); lastTouch[t.id] = hit.d.date; }
     });
+    /* What a topic's sessions couldn't place (its reviews need a later day, and an exam a day or two away has none) goes into
+       that topic's own sessions where their day still has room, latest first. Without it a close exam got a fraction of the
+       free time it has ("1h of study, needs 9h 45m" with hours free today). Card sessions keep their size (it's the cards due). */
+    order.filter(t => active.includes(t)).forEach(t => {
+      const mine = []; let placed = 0;
+      reg.forEach(d => d.items.forEach(it => { if ((it.topics || [])[0] === t.id) { placed += it.min; if (it.kind !== "cards") mine.push({d, it}); } }));
+      let miss = r5(t.min - placed);
+      for (const {d, it} of mine.reverse()) {
+        if (miss < 5) break;
+        const add = Math.min(miss, Math.floor((d.cap - d.used) / 5) * 5); if (add <= 0) continue;
+        it.min += add; d.used += add; miss -= add;
+      }
+    });
     if (lightDay && lightMin) {
       const top = active.slice().sort((a, b) => b.score - a.score).slice(0, 3).map(t => t.name);
       lightDay.items.push({kind: "light", names: top, min: lightMin, topics: active.slice().sort((a, b) => b.score - a.score).slice(0, 3).map(t => t.id), text: textFor("light", null, {names: top}), mat: null});
@@ -435,14 +449,15 @@ const EXAMPREP = (() => {
 
   /* progress: coverage and readiness */
   function readiness(o){
-    o = o || {}; const topics = o.topics || [], sess = o.sessions || [], decks = o.decks || {}, quiz = o.quiz || {}, checks = o.checks || {};
+    o = o || {}; const topics = o.topics || [], sess = o.sessions || [], decks = o.decks || {}, quiz = o.quiz || {}, checks = o.checks || {}, size = num(o.size) ? clamp(Number(o.size), 0, 1) : 1;
     const prior = {weak: 0.1, ok: 0.2, strong: 0.35};
     const doneS = sess.filter(s => s.done || Number(s.part) >= 5), ev = {sessions: doneS.length, cards: 0, quizzes: 0, checks: 0};
     const byTopic = {}; let wsum = 0, rsum = 0;
     topics.forEach(t => {
       // a session counts in full once it's done; before that, the time actually focused on it counts, up to its length
       const mine = sess.filter(s => (s.topicIds || []).includes(t.id)), planned = mine.reduce((a, s) => a + (s.min || 0), 0), got = mine.reduce((a, s) => a + (s.done ? (s.min || 0) : Math.min(s.min || 0, Math.max(0, Number(s.part) || 0))), 0);
-      const cov = t.done && !planned ? 1 : planned ? Math.min(1, got / planned) : 0;
+      // o.size: how much of the study the exam needs the plan holds (1 when it's enough), so all of a short plan isn't all of the work
+      const cov = t.done && !planned ? 1 : planned ? Math.min(1, got / planned) * size : 0;
       const links = t.links || [], ds = links.filter(l => l.k === "deck" && decks[l.id] && decks[l.id].mastery > 0), qs = links.filter(l => l.k === "quiz" && quiz[l.id] != null);
       const mastery = ds.length ? ds.reduce((a, l) => a + decks[l.id].mastery, 0) / ds.length : null, qz = qs.length ? qs.reduce((a, l) => a + quiz[l.id], 0) / qs.length / 100 : null;
       // a check of the topic itself (Quick Check, Teach It Back, Listen, solved problems): o.checks[topic id], 0 to 100
@@ -468,10 +483,10 @@ const EXAMPREP = (() => {
      the remaining gap for each topic's study done after them (by minutes, "full" counts the rest of the plan as done), blended with
      readiness as if readiness were worth PRIOR_N questions. A topic with no answers keeps its readiness.
      o.measured: {topicId: [{right, total, date}]} (each source's latest result); o.sessions as readiness's, with date.
-     o.shift: points to move the effort-based part by (how far this student's past forecasts were off, see calibrate). */
+     o.size: as readiness's. o.shift: points to move the effort-based part by (how far this student's past forecasts were off, see calibrate). */
   const PRIOR_N = 6, AFTER_GAIN = 0.5;
   function predict(o){
-    o = o || {}; const topics = o.topics || [], sess = o.sessions || [], meas = o.measured || {}, R = o.ready || {byTopic: {}}, shift = num(o.shift) ? Number(o.shift) / 100 : 0;
+    o = o || {}; const topics = o.topics || [], sess = o.sessions || [], meas = o.measured || {}, R = o.ready || {byTopic: {}}, shift = num(o.shift) ? Number(o.shift) / 100 : 0, size = num(o.size) ? clamp(Number(o.size), 0, 1) : 1;
     let wsum = 0, psum = 0, nAll = 0; const byTopic = {};
     topics.forEach(t => {
       const b = R.byTopic[t.id]; if (!b) return;
@@ -481,7 +496,7 @@ const EXAMPREP = (() => {
         n = ms.reduce((a, m) => a + Number(m.total), 0); const right = ms.reduce((a, m) => a + clamp(Number(m.right) || 0, 0, Number(m.total)), 0), m0 = right / n;
         const since = ms.map(m => m.date || "").sort().pop() || "";
         const mine = sess.filter(s => (s.topicIds || []).includes(t.id)), all = mine.reduce((a, s) => a + (s.min || 0), 0);
-        const after = all ? mine.filter(s => s.done && s.date && s.date > since).reduce((a, s) => a + (s.min || 0), 0) / all : 0;
+        const after = all ? mine.filter(s => s.done && s.date && s.date > since).reduce((a, s) => a + (s.min || 0), 0) / all * size : 0;
         const proj = m0 + (1 - m0) * AFTER_GAIN * after;
         p = (n * proj + PRIOR_N * r) / (n + PRIOR_N);
       }
@@ -614,6 +629,13 @@ function needMinFor(ex, P, done){
     return Math.max(0, Math.round(e - got));
   } catch (e) { return 0; }
 }
+/* How big the plan is beside the study the exam needs: k is 1 when the plan holds enough (80% of the estimate, where its own
+   "exam needs about" warning stops) or there is no estimate, less for a shorter plan. Finishing 2 of the 9 hours an exam needs
+   isn't being ready, so readiness counts a short plan's sessions at this share. */
+function planSize(ex, P){
+  const need = needMinFor(ex, P, []), got = sessionsOf(ex.id).reduce((a, s) => a + minOf(s), 0);
+  return {need, got, k: need && got ? Math.min(1, got / (need * 0.8)) : 1};
+}
 function inputFor(ex, P, topics, due){
   const today = todayISO(), done = sessionsOf(ex.id).filter(t => t.status === "done").map(t => ({topicId: t.topicId, kind: t.kind, min: minOf(t), date: t.due}));
   return {today, due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
@@ -631,7 +653,15 @@ function readyFor(ex, doneOf, opts){
   const P = prepOf(ex), ss = sessionsOf(ex.id), decks = {}, quiz = {};
   // a Mock Exam's score on a topic counts as a quiz on it (99-mock-exam.js); the topic's own links are left as they are
   const mock = window.SBMOCK ? SBMOCK.topicScores(ex) : null;
-  const topics = readyTopics(ex, P).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
+  const topics = readyTopics(ex, P).map(t => {
+    // a Practice Quiz taken on a deck the topic links counts for the topic, though the quiz was made after the plan (its latest two).
+    // A Mock Exam saved on the deck covers every topic: it counts by topic below, not with its overall score
+    const links = t.links || [];
+    if (links.some(l => l.k === "quiz")) return t;
+    const add = [];
+    links.forEach(l => { const d = l.k === "deck" && state.decks[l.id]; if (d) (d.aiQuizzes || []).forEach(q => { if (q && q.kind !== "mock" && (q.results || []).length) add.push({k: "quiz", id: q.id, deckId: d.id}); }); });
+    return add.length ? Object.assign({}, t, {links: links.concat(add.slice(-2))}) : t;
+  }).map(t => { if (!mock || mock[t.id] == null) return t; quiz["mock:" + t.id] = Number(mock[t.id]) || 0; return Object.assign({}, t, {links: (t.links || []).concat({k: "quiz", id: "mock:" + t.id})}); });
   topics.forEach(t => (t.links || []).forEach(l => {
     // a linked deck: how well its cards are known now, with forgetting (DR, the same score as everywhere else), not just its boxes
     if (l.k === "deck" && state.decks[l.id] && !decks[l.id]) decks[l.id] = {mastery: deckStats(state.decks[l.id]).ready / 100};
@@ -640,7 +670,9 @@ function readyFor(ex, doneOf, opts){
   // every check of the topic itself (Teach It Back, Quick Check, Listen, solved problems): one figure a topic (checkPct)
   const checks = {}; topics.forEach(t => { const v = checkPct(ex, t); if (v != null) checks[t.id] = v; });
   const sessions = ss.map(s => ({topicIds: s.topicId ? [s.topicId] : [], min: minOf(s), part: Number(s.focusMin) || 0, done: doneOf ? !!doneOf(s) : s.status === "done", kind: s.kind, date: s.due || ""}));
-  const R = EXAMPREP.readiness({topics, sessions, decks, quiz, checks});
+  const size = planSize(ex, P).k, R = EXAMPREP.readiness({topics, sessions, decks, quiz, checks, size});
+  // what a topic's quiz score is from, in the words the topic map shows
+  topics.forEach(t => { const b = R.byTopic[t.id], m = mock && mock[t.id] != null; if (b && b.quiz != null) b.quizBy = !m ? "quiz" : (t.links || []).some(l => l.k === "quiz" && quiz[l.id] != null && !String(l.id).startsWith("mock:")) ? "quizzes and Mock Exam" : "Mock Exam"; });
   // questions actually answered on each topic lead where there are some (EXAMPREP.predict): each linked quiz's latest result, the
   // latest Quick Check and the Mock Exam's questions on the topic
   const dayOf = at => Number(at) > 0 ? iso(new Date(Number(at))) : "";
@@ -652,7 +684,7 @@ function readyFor(ex, doneOf, opts){
     if (all && typeof all === "object") ["quick", "mock"].forEach(k => { const c = all[k]; if (c && Number(c.total) > 0) m.push({right: clamp(Number(c.right) || 0, 0, Number(c.total)), total: Number(c.total), date: dayOf(c.at)}); });
     if (m.length) measured[t.id] = m;
   });
-  const pr = EXAMPREP.predict({topics, ready: R, sessions, measured, shift: (opts && opts.shift) || 0});
+  const pr = EXAMPREP.predict({topics, ready: R, sessions, measured, size, shift: (opts && opts.shift) || 0});
   const byTopic = {}; Object.keys(R.byTopic).forEach(id => { byTopic[id] = Object.assign({}, R.byTopic[id], {effort: R.byTopic[id].pct, pct: pr.byTopic[id] ? pr.byTopic[id].pct : R.byTopic[id].pct, answered: pr.byTopic[id] ? pr.byTopic[id].measured : 0}); });
   return Object.assign({}, R, {pct: pr.pct, effort: R.pct, answered: pr.measured, byTopic});
 }
@@ -660,17 +692,19 @@ function readyFor(ex, doneOf, opts){
    flashcard mastery, quiz scores, and each topic's confidence, which Teach It Back sets), never a guess:
    - if you do every session: every session not done yet counted as done, slipped ones too (that's what Catch Up is for)
    - at your pace: today's readiness moved toward that by the share of sessions due so far that got done
-     (only once at least one session has come due)
+     (only once at least one session has come due). A missed session that was moved to a later day (t.planDue, its first day) still
+     counts as one that came due, until it's done: moving it isn't doing it
+   - a plan much shorter than the study the exam needs counts for that share of it (planSize), and the card says so
    - the topic to work on next: the one still lowest if every session gets done, with Teach It Back (or a quiz, once it's Strong) */
 function forecastOf(ex){
   if (!ex || !hasPlan(ex)) return null;
   const today = todayISO(); if (!ex.due || ex.due < today) return null;
   const P = prepOf(ex), ss = sessionsOf(ex.id).slice().sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : 0);
-  const now = readyMemo(ex), dueSoFar = ss.filter(s => s.due < today), doneSoFar = dueSoFar.filter(s => s.status === "done").length;
+  const now = readyMemo(ex), dueSoFar = ss.filter(s => (s.planDue || s.due) < today), doneSoFar = dueSoFar.filter(s => s.status === "done").length;
   const left = ss.filter(s => s.status !== "done" && s.due >= today), rate = dueSoFar.length ? doneSoFar / dueSoFar.length : null;
   // the exam-day figures carry how far this student's past forecasts were off (EXAMPREP.calibrate); today's figure doesn't
   const shift = shiftFor(ex), nowS = shift ? readyFor(ex, null, {shift}) : now;
-  const full = readyFor(ex, () => true, {shift}), slipped = dueSoFar.length - doneSoFar;
+  const full = readyFor(ex, () => true, {shift}), missed = dueSoFar.filter(s => s.status !== "done"), slipped = missed.filter(s => s.due < today).length;
   // at your pace: as far from today's readiness toward finishing the plan as the share of sessions done so far
   const pace = rate == null || nowS.pct == null || full.pct == null ? null : Math.round(nowS.pct + rate * (full.pct - nowS.pct));
   const topics = readyTopics(ex, P).map(t => ({id: t.id, name: t.name, conf: t.conf || "ok", now: (now.byTopic[t.id] || {}).pct || 0, full: (full.byTopic[t.id] || {}).pct || 0}));
@@ -680,7 +714,7 @@ function forecastOf(ex){
   const cap = v => v == null ? null : Math.min(95, v), ev = full.evidence || {};
   // answered: questions answered on the exam's topics (quizzes, Quick Checks, a Mock Exam). With none, the forecast is only how much
   // of the plan gets done, and says so
-  return {now: now.pct, pace: cap(pace), full: cap(full.pct), thin: !(ev.cards || ev.quizzes), answered: now.answered || 0, shift, slipped, rate, dueSoFar: dueSoFar.length, doneSoFar, left: left.length, days, topics, weakest};
+  return {now: now.pct, pace: cap(pace), full: cap(full.pct), thin: !(ev.cards || ev.quizzes), answered: now.answered || 0, shift, slipped, moved: missed.length - slipped, rate, dueSoFar: dueSoFar.length, doneSoFar, left: left.length, days, topics, weakest, size: planSize(ex, P)};
 }
 const FC_WHY = "The Exam Day Forecast is part of Studyboard Pro: where your readiness is heading by exam day, and the topic to work on next.";
 /* The three figures on one line: ready today, on exam day at your pace, and if you finish the plan. A figure that can't be worked
@@ -698,8 +732,11 @@ function forecastHtml(ex){
   // free plan: open on the term's free exam (PLAN.unlocked: "one of each", 10-plan.js), else the locked look
   const P0 = typeof PLAN !== "undefined" && PLAN ? PLAN : null, freeHere = !!(P0 && P0.freeOn && P0.freeOn(ex.id));
   const locked = !!(window.SBPRO && SBPRO.locked()) && !(P0 && P0.unlocked && P0.unlocked(ex.id));
+  // on the day itself there's no plan left to finish: today's readiness, and what still helps
+  if (F.days === 0) return `<div class="pp-fc pp-fc-dday"><div class="pp-fc-h"><b>Exam Day</b><span class="mini">Today</span></div>${F.now == null ? "" : `<p class="pp-fc-today">Ready today: <b>${F.now}%</b></p>`}
+    <p class="pp-fc-why">${window.SBLOOK ? "Open Last Look for a quick pass over what's most likely to cost you marks." : ""}${F.slipped ? " Sessions you missed don't matter now." : ""}</p></div>`;
   const left = F.left + F.slipped;
-  const when = F.days === 0 ? "Today" : F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
+  const when = F.days === 1 ? "Tomorrow" : `In ${F.days} days`;
   const figs = figsOf(F), noPace = F.pace == null ? (F.rate == null ? "Your pace shows once a session has come due." : "") : "";
   const fig = f => `<span class="pp-fc-n${f.day ? " pp-fc-day" : ""} pp-fc-${f.k}"><small>${esc(f.label)}</small>${f.k === "now" ? "" : "~"}${f.v}%</span>`;
   /* Free plan: the shared locked look (SBPRO.lockedLook) over the student's real exam-day figures. Today's readiness is free (it's on
@@ -713,21 +750,22 @@ function forecastHtml(ex){
     ${now ? `<p class="pp-fc-today" aria-label="${esc(now.aria)}">Ready today: <b>${now.v}%</b></p>` : ""}${look}</div>`;
   }
   const day = F.pace != null ? F.pace : F.full;
-  const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far.`
+  const why = F.pace != null ? `At your pace: you've done ${F.doneSoFar} of the ${F.dueSoFar} session${F.dueSoFar === 1 ? "" : "s"} so far${F.moved ? ` (${F.moved === F.dueSoFar ? "" : F.moved + " "}moved to later days)` : ""}.`
     : F.rate != null ? "You haven't done a session yet, so your pace is if you start with today's."
     : `${noPace} If you do all ${left} session${left === 1 ? "" : "s"} in your plan, you reach about ${F.full}%.`;
   const tip = F.pace != null && left && F.full - day >= 5
     ? `Do ${left === 1 ? "the last session" : `all ${left} sessions left`}${F.slipped ? `, including ${F.slipped === 1 ? "the one that slipped" : `the ${F.slipped} that slipped`},` : ""} to reach about <b>${F.full}%</b>.` : "";
-  // the best next move: the topic map's Do Next, with its own step (a quiet button: the sheet's main button is in its footer)
-  const M = mapOf(ex), nx = M.next, st = nx ? stepBtn(ex, nx, {cls: "btn small", label: (stepFor(ex, nx) || {}).kind === "teach" ? "Teach It Back" : "Start Quick Check"}) : "";
+  // the best next move: the topic map's Do Next, with its own step (the sheet's main button; your own plan has Add Sessions as its)
+  const M = mapOf(ex), nx = M.next, st = nx ? stepBtn(ex, nx, {cls: prepOf(ex).manual ? "btn small" : "btn small primary", label: (stepFor(ex, nx) || {}).kind === "teach" ? "Teach It Back" : "Start Quick Check"}) : "";
   const nextH = nx && st ? `<div class="pp-fc-next"><span>Do Next: <b>${esc(nx.t.name)}</b> <span class="mini">${esc(LV[nx.lvl])}</span></span>${st}</div>` : "";
   // what it rests on: with no questions answered on the exam's topics it's only the plan's progress, so it says how to make it real
+  const sizeT = F.size.k < 1 ? `Your plan has ${fmtMins(F.size.got)} of study and this exam needs about ${fmtMins(Math.round(F.size.need / 30) * 30)}, so finishing it counts for part of that.` : "";
   const basisT = (!F.answered ? "So far this is from your plan's progress alone. Answer some questions (a Quick Check, a practice quiz or a Mock Exam) and the forecast follows how you actually do. " : "")
     + (F.shift ? `Moved ${F.shift > 0 ? "up" : "down"} ${Math.abs(F.shift)} point${Math.abs(F.shift) === 1 ? "" : "s"} for how your last forecasts compared with your marks.` : "");
   const basis = basisT ? `<p class="mini pp-fc-basis">${esc(basisT.trim())}</p>` : "";
   return `<div class="pp-fc"><div class="pp-fc-h"><b>Exam Day Forecast</b>${freeHere && window.SBPRO && SBPRO.locked() ? `<span class="pill">Free on This Exam</span>` : ""}<span class="mini">${esc(when)}</span></div>
     <div class="pp-fc-big" role="img" aria-label="${esc(figs.map(f => f.aria).join(". "))}">${figs.map(fig).join("")}</div>
-    <p class="pp-fc-why">${esc(why)}</p>${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${basis}${nextH}</div>`;
+    <p class="pp-fc-why">${esc(why)}</p>${sizeT ? `<p class="mini pp-fc-size">${esc(sizeT)}</p>` : ""}${tip ? `<p class="pp-fc-tip">${tip}</p>` : ""}${basis}${nextH}</div>`;
 }
 /* The need line: the mark this exam needs for the course's goal (SBNEED.for, the Grades tab's own maths), beside the forecast.
    The gap is said only where the forecast is shown (Pro, or the free forecast on this exam). */
@@ -789,7 +827,8 @@ function pctOf(ex){ if (!ex || !ex.prep || !hasPlan(ex)) return null; try { retu
 function summaryOf(ex){
   const ss = sessionsOf(ex.id); if (!ss.length) return null;
   const done = ss.filter(s => s.status === "done").length, r = readyMemo(ex), today = todayISO();
-  const missed = ss.filter(s => s.status !== "done" && s.due < today).length;
+  // (on the exam's own day there's nowhere left to move one, so none are asked about)
+  const missed = ex.due === today ? 0 : ss.filter(s => s.status !== "done" && s.due < today).length;
   return {total: ss.length, done, missed, pct: r.pct, gate: r.gate, line: `${done} of ${ss.length} sessions done${r.pct != null ? ` · readiness ${r.pct}%` : ""}`, moved: !!(ex.prep && ex.prep.examDue && ex.prep.examDue !== ex.due)};
 }
 
@@ -827,7 +866,7 @@ const WEAK_N = 12;
 // the cards a session is about: its topic's linked cards (a link can name some of a deck's cards), else the session's decks
 function sessCards(s){
   const ex = state.tasks[s.prepFor], P = ex ? prepOf(ex) : null, t = P && s.topicId ? P.topics.find(x => x.id === s.topicId) : null, out = [];
-  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
+  const add = (d, ids) => { if (!d || !d.cards) return; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!ids || ids.includes(c.id))) out.push({deckId: d.id, c}); }); };
   if (t) liveLinks(t.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null));
   else if (s.kind === "light" || s.kind === "recap") (P ? P.topics : []).forEach(x => liveLinks(x.links).filter(l => l.k === "deck").forEach(l => add(state.decks[l.id], l.cardIds && l.cardIds.length ? l.cardIds : null)));
   if (!out.length) (s.studyDecks || []).forEach(id => add(state.decks[id], null));
@@ -836,6 +875,8 @@ function sessCards(s){
 }
 // how many cards a study round on them takes: the due and new ones (as Study picks them), else all of them, at most STUDY_MAX
 const roundOf = cs => { const due = cs.filter(x => cardDue(x.c) || cardNew(x.c)); return Math.min(typeof STUDY_MAX === "number" ? STUDY_MAX : 60, (due.length || cs.length)); };
+// a session's own words, without the card count its plan guessed on the day it was made (its Study button has today's count)
+const sessSay = s => s.kind === "cards" ? s.notes.replace(/: (?:about )?\d+ cards?(?: due)?\.$/, ".") : s.notes;
 const weakOf = cs => cs.filter(x => (Number(x.c.wrong) || 0) > 0).sort((a, b) => (b.c.wrong || 0) - (a.c.wrong || 0) || (a.c.box || 0) - (b.c.box || 0)).slice(0, WEAK_N);
 const fileOf = s => { if (s.matKind === "file" && state.files[s.matId]) return s.matId; const ex = state.tasks[s.prepFor], t = ex && s.topicId ? prepOf(ex).topics.find(x => x.id === s.topicId) : null, l = t ? liveLinks(t.links).find(x => x.k === "file") : null; return l ? l.id : ""; };
 const noteOf = s => { if (s.matKind === "note" && state.notes[s.matId]) return s.matId; const ex = state.tasks[s.prepFor], t = ex && s.topicId ? prepOf(ex).topics.find(x => x.id === s.topicId) : null, l = t ? liveLinks(t.links).find(x => x.k === "note") : null; return l ? l.id : ""; };
@@ -877,7 +918,7 @@ hook("render", () => {
 });
 hook("changed", changes => {
   const w = WATCH; if (!w || w.kind !== "mock") return;
-  (changes || []).forEach(c => { if (c.kind === "task" && c.id === w.exId && c.after && c.after.mock && Number(c.after.mock.at) >= w.at) sessDone(w.id); });
+  (changes || []).forEach(c => { if (c.kind === "task" && c.id === w.exId && c.after && c.after.mock && Math.max(Number(c.after.mock.at) || 0, Number((c.after.mock.re || {}).at) || 0) >= w.at) sessDone(w.id); });
 });
 function start(id){
   const s = state.tasks[id], L = launchOf(s);
@@ -907,6 +948,8 @@ function taskFields(ex, s, topic, all){
   if (s.gen) f.gen = true;
   return f;
 }
+// the first day planned for a session that was missed (its own, or the one it was moved from before), or ""
+const missDay = t => t.planDue || (t.due && t.due < todayISO() ? t.due : "");
 function applyPlan(ex0, P, topics, due, time, out, opts){
   opts = opts || {};
   const ex = opts.courseId != null ? Object.assign({}, ex0, {courseId: opts.courseId}) : ex0;
@@ -916,10 +959,13 @@ function applyPlan(ex0, P, topics, due, time, out, opts){
   out.sessions.forEach(s => {
     const f = taskFields(ex, s, tById[s.topicIds && s.topicIds[0]], topics);
     const old = olds.find(o => !used.has(o.id) && o.topicId === f.topicId && o.kind === f.kind);
-    if (old) { used.add(old.id); const n = Object.assign(clone(old), f, {doneAt: null}); if (!f.slot) n.slot = ""; changes.push({kind: "task", id: old.id, after: normTask(n)}); }
+    if (old) { used.add(old.id); const n = Object.assign(clone(old), f, {doneAt: null}); if (missDay(old)) n.planDue = missDay(old); if (!f.slot) n.slot = ""; changes.push({kind: "task", id: old.id, after: normTask(n)}); }
     else { const t = newTask(Object.assign({}, f, {order, status: "todo"})); order += 10; changes.push({kind: "task", id: t.id, after: t}); }
   });
-  olds.filter(o => !used.has(o.id)).forEach(o => changes.push({kind: "task", id: o.id, after: null}));
+  const gone = olds.filter(o => !used.has(o.id)); gone.forEach(o => changes.push({kind: "task", id: o.id, after: null}));
+  // a missed session this plan drops was still missed: its day goes to the first of the new ones, which stand in for it
+  const lost = gone.map(missDay).filter(Boolean).sort();
+  changes.filter(c => c.after && !olds.some(o => o.id === c.id)).sort((a, b) => a.after.due < b.after.due ? -1 : 1).slice(0, lost.length).forEach((c, i) => { c.after.planDue = lost[i]; });
   const prep = {v: 1, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: !!t.done, links: (t.links || []).slice(0, 8).map(l => ({k: l.k, id: l.id, title: l.title, deckId: l.deckId || "", cardIds: l.cardIds || null, total: l.total || 0})), edited: !!t.edited, unlinked: Array.isArray(t.unlinked) ? t.unlinked.slice(-40) : []})),
     intensity: P.intensity, style: P.style, styleText: P.styleText || "", days: P.days, rest: !!P.rest, light: P.light !== false, start: P.start || "", ai: !!P.ai, lesson: P.lesson || null, examDue: due, createdAt: (ex.prep && ex.prep.createdAt) || Date.now(), updatedAt: Date.now()};
   const ne = Object.assign(clone(state.tasks[ex.id]), {courseId: ex.courseId || "", prep, due, time: time == null ? ex.time : time, planTopics: topics.map(t => ({name: t.name, conf: t.conf})), planPerDay: P.intensity, planStyle: [P.style.map(k => (EXAMPREP.STYLES.find(x => x[0] === k) || [0, k])[1]).join(", "), P.styleText].filter(Boolean).join("; "), planAt: Date.now()});
@@ -952,7 +998,7 @@ async function aiWords(ex, out, P, status){
 }
 
 /* the planner sheet */
-let S = null, SEQ = 0;
+let S = null, SEQ = 0, FORM = null;
 const topicOpt = (id, k) => (S.topics.find(t => t.id === id) || {})[k];
 function stateFor(ex, P){
   const today = todayISO(), act = availActive();
@@ -1126,17 +1172,19 @@ function checkSignals(ex, t){
   return sig;
 }
 const wMean = sig => sig.length ? Math.round(sig.reduce((a, x) => a + x.w * x.v, 0) / sig.reduce((a, x) => a + x.w, 0)) : null;
+// one topic's signals as one score. Listen alone stops short of Strong: a card not marked is the student's own say, with nothing answered
+const scoreOf = sig => { const v = wMean(sig); return v != null && sig.every(x => x.k === "listen") ? Math.min(v, 79) : v; };
 // the checks of one topic as one figure, for the readiness percentage (readyFor)
-const checkPct = (ex, t) => wMean(checkSignals(ex, t));
+const checkPct = (ex, t) => scoreOf(checkSignals(ex, t));
 const levelOf = score => score == null ? "none" : score >= 80 ? "strong" : score >= 55 ? "ok" : "weak";
 function verdicts(ex){
   if (typeof ex === "string") ex = state.tasks[ex]; if (!ex) return [];
   const P = prepOf(ex), r = readyMemo(ex);
   return P.topics.map((t, i) => {
     const b = r.byTopic[t.id] || {}, sig = checkSignals(ex, t), tb = ex.tbChecks && typeof ex.tbChecks === "object" ? ex.tbChecks[t.id] : null;
-    if (b.quiz != null) sig.push({k: "quiz", w: 1.2, v: b.quiz, txt: `quiz ${b.quiz}%`});
+    if (b.quiz != null) sig.push({k: "quiz", w: 1.2, v: b.quiz, txt: `${b.quizBy || "quiz"} ${b.quiz}%`});
     if (b.mastery != null) sig.push({k: "cards", w: 1, v: b.mastery, txt: `flashcards ${b.mastery}% known`});
-    const score = wMean(sig);
+    const score = scoreOf(sig);
     return {t, i, lvl: levelOf(score), score, basis: sig.map(x => x.txt), guess: t.conf || "ok", links: liveLinks(t.links), cov: b.cov || 0, pct: b.pct == null ? null : b.pct, tb: tb || null};
   });
 }
@@ -1271,34 +1319,46 @@ function offerFor(ex){
 }
 /* The exam's practice pool (ex.pool, on the exam so it syncs): questions the student met somewhere else and should meet again
    before the exam: problems worked in Stuck?, and questions missed in a Quick Check or a Mock Exam. Quick Check asks from it,
-   and Last Look lists the missed ones. At most 60, the newest kept; the same question added again replaces the earlier one. */
+   and Last Look lists the missed ones. At most 60, the newest kept; the same question added again replaces the earlier one.
+   A question with choices keeps them (type, options, correct), so it's asked again the way it was. */
 const POOL_MAX = 60;
 const poolOf = ex => ex && Array.isArray(ex.pool) ? ex.pool.filter(x => x && typeof x.q === "string" && x.q) : [];
 const pool = examId => poolOf(state.tasks[examId]).map(x => Object.assign({}, x));
 const qKey = s => String(s || "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 // o: one question {q, a, topicId, src, missed}, or a list of them (added in one change)
-function poolAdd(examId, o){
+// got: questions answered right, to stop counting as missed, in the same change
+function poolAdd(examId, o, got){
   const ex = examId && state.tasks[examId]; if (!ex || !MILESTONE(ex.type) || ex.prepFor || !o) return false;
-  const ne = clone(ex); if (!poolPut(ne, o)) return false;
+  const ne = clone(ex), g = got ? poolGot(ne, got) : 0; if (!poolPut(ne, o) && !g) return false;
   applyChanges([{kind: "task", id: examId, after: normTask(ne)}], "", null, {quiet: true});
   return true;
 }
 // the same, onto a copy of the exam that is saved with other changes (a Mock Exam's result): how many were added
+const tidy = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n), tidyQ = q => tidy(q, 600);
 function poolPut(ne, o){
-  const tidy = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
   const known = new Set((ne.prep && Array.isArray(ne.prep.topics) ? ne.prep.topics : []).map(t => t.id));
   let list = poolOf(ne), n = 0;
   (Array.isArray(o) ? o : [o]).forEach(x => {
-    if (!x) return; const q = tidy(x.q, 600), a = tidy(x.a, 800); if (q.length < 3) return;
+    if (!x) return; const q = tidyQ(x.q), a = tidy(x.a, 800); if (q.length < 3) return;
     const it = {id: uid(), q, a, topicId: x.topicId && known.has(x.topicId) ? x.topicId : topicFor(ne.id, q + " " + a), src: tidy(x.src, 20), missed: !!x.missed, at: Date.now()};
+    const os = (Array.isArray(x.options) ? x.options : []).slice(0, 8).map(o => tidy(typeof o === "string" ? o : o && o.text, 300)), k = Array.isArray(x.correct) && x.correct.length === 1 ? Number(x.correct[0]) : -1;
+    if (x.type === "short" && a) it.type = "short";
+    else if ((x.type === "single" || x.type === "truefalse") && os.length > 1 && os[k]) Object.assign(it, {type: x.type, options: os, correct: [k]});
     list = list.filter(y => qKey(y.q) !== qKey(q)).concat(it); n++;
   });
   if (n) ne.pool = list.slice(-POOL_MAX);
   return n;
 }
+// questions answered right this time stop counting as missed (they stay in the pool, and out of Last Look)
+function poolGot(ne, qs){
+  const got = new Set((qs || []).map(q => qKey(tidyQ(q))).filter(Boolean)); let n = 0;
+  poolOf(ne).forEach(x => { if (x.missed && got.has(qKey(x.q))) { x.missed = false; n++; } });
+  return n;
+}
 /* A check's result, kept on the exam (see "One readiness record" above). The topic's own confidence follows its new level, as it
    does after Teach It Back, so the plan gives a Shaky topic more time. One step, with Undo in the toast (o.quiet: no toast).
-   Returns {was, lvl} (the topic's level before and after), or null when there was nothing to store it on. */
+   o.miss: the questions missed, for the practice pool (poolPut); o.got: the ones answered right (poolGot), in the same step.
+   Returns {was, lvl, pooled} (the topic's level before and after, how many went to the pool), or null when there was nothing to store it on. */
 function record(examId, topicId, o){
   const ex = examId && state.tasks[examId], t = ex && ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics.find(x => x.id === topicId) : null;
   if (!t || !o || !CHECKS[o.src]) return null;
@@ -1308,11 +1368,13 @@ function record(examId, topicId, o){
   ne.checks = Object.assign({}, ne.checks && typeof ne.checks === "object" ? ne.checks : {});
   ne.checks[topicId] = Object.assign({}, ne.checks[topicId] || {}, {[o.src]: rec});
   // the level this gives, worked out on the exam as it will be
-  const lvlOf = e => { const b = readyFor(e).byTopic[topicId] || {}, sig = checkSignals(e, t); if (b.quiz != null) sig.push({w: 1.2, v: b.quiz}); if (b.mastery != null) sig.push({w: 1, v: b.mastery}); return levelOf(wMean(sig)); };
+  const lvlOf = e => { const b = readyFor(e).byTopic[topicId] || {}, sig = checkSignals(e, t); if (b.quiz != null) sig.push({w: 1.2, v: b.quiz}); if (b.mastery != null) sig.push({w: 1, v: b.mastery}); return levelOf(scoreOf(sig)); };
   const lvl = lvlOf(ne), nt = ne.prep.topics.find(x => x.id === topicId);
   if (lvl !== "none" && nt.conf !== lvl) { nt.conf = lvl; if (Array.isArray(ne.planTopics)) ne.planTopics = ne.prep.topics.map(x => ({name: x.name, conf: x.conf})); }
+  if (o.got) poolGot(ne, o.got);
+  const pooled = o.miss && o.miss.length ? poolPut(ne, o.miss) : 0;
   applyChanges([{kind: "task", id: examId, after: normTask(ne)}], `${t.name}: ${LV[lvl]} on your ${ex.title} topics`, null, o.quiet ? {quiet: true} : undefined);
-  return {was, lvl};
+  return {was, lvl, pooled};
 }
 // the next exam or quiz still to come in a course, on or after a day: its id, or ""
 function examFor(courseId, dateISO){
@@ -1329,7 +1391,7 @@ function topicWords(ex, t){
   if (TF_CACHE.m[t.id]) return TF_CACHE.m[t.id];
   let text = "";
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
+    if (l.k === "deck" && state.decks[l.id]) { const ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; state.decks[l.id].cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id))).slice(0, 200).forEach(c => { text += ` ${c.front || ""} ${c.back || ""}`; }); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) text += " " + String(state.notes[l.id].text || "").slice(0, 4000);
   });
   return (TF_CACHE.m[t.id] = new Set(EXAMPREP.core(EXAMPREP.tokens(text.slice(0, 30000)))));
@@ -1366,7 +1428,7 @@ async function sortVecs(texts){
 // the exam's material that can be sorted: its course's cards (up to 120 a deck, 400 in all), notes and files, without what isn't on it
 function sortItems(ex){
   const cid = ex.courseId || "", off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []), out = [];
-  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && String(c.front || "").trim()).slice(0, 120).forEach(c => {
+  decksArr().filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).forEach(d => (d.cards || []).filter(c => !c.draft && !c.suspended && String(c.front || "").trim()).slice(0, 120).forEach(c => {
     if (out.length < 400) out.push({k: "card", deck: d.id, id: c.id, text: `${String(c.front || "").slice(0, 200)} - ${String(c.back || "").slice(0, 300)}`});
   }));
   notesArr().filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40 && !off.has("note:" + n.id)).slice(0, 60).forEach(n => {
@@ -1414,7 +1476,7 @@ async function sortMaterial(exId, o){
       [...byDeck.entries()].sort((a, b) => b[1].length - a[1].length).forEach(([did, ids]) => {
         const d = state.decks[did]; if (!d || off.has("deck:" + did)) return;
         const n = items.filter(x => x.k === "card" && x.deck === did).length;
-        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft).length});
+        if (ids.length / Math.max(1, n) >= 0.7) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: null, total: (d.cards || []).filter(c => !c.draft && !c.suspended).length});
         else if (ids.length >= 2 || n <= 3) found.push({k: "deck", id: did, title: d.name, deckId: "", cardIds: ids.slice(0, 300), total: ids.length});
       });
       mine.filter(x => x.it.k !== "card" && !off.has(x.it.k + ":" + x.it.id)).forEach(x => found.push({k: x.it.k, id: x.it.id, title: x.it.title, deckId: "", cardIds: null, total: 0}));
@@ -1487,7 +1549,7 @@ function drawView(){
   const body = $("#ppBody"), foot = $("#ppFoot"); if (!body) return;
   const today = todayISO(), ss = sessionsOf(ex.id), sm = summaryOf(ex), r = readyMemo(ex), P = prepOf(ex);
   const past = ex.due < today, byDate = {}; ss.forEach(s => { (byDate[s.due] = byDate[s.due] || []).push(s); });
-  const ev = r.evidence, evTxt = [ev.sessions ? `${ev.sessions} finished session${ev.sessions === 1 ? "" : "s"}` : "", ev.cards ? `flashcard mastery in ${ev.cards} topic${ev.cards === 1 ? "" : "s"}` : "", ev.quizzes ? `${ev.quizzes} quiz score${ev.quizzes === 1 ? "" : "s"}` : "", ev.checks ? `checks in ${ev.checks} topic${ev.checks === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
+  const ev = r.evidence, evTxt = [ev.sessions ? `${ev.sessions} finished session${ev.sessions === 1 ? "" : "s"}` : "", ev.cards ? `flashcard mastery in ${ev.cards} topic${ev.cards === 1 ? "" : "s"}` : "", ev.quizzes ? `${ev.quizzes} ${ex.mock ? "quiz or mock" : "quiz"} score${ev.quizzes === 1 ? "" : "s"}` : "", ev.checks ? `checks in ${ev.checks} topic${ev.checks === 1 ? "" : "s"}` : ""].filter(Boolean).join(", ");
   const order = ss.slice().sort((a, b) => a.due < b.due ? -1 : a.due > b.due ? 1 : String(a.slot || "").localeCompare(String(b.slot || "")));
   const next = past ? null : order.find(s => s.status !== "done" && s.due >= today);
   const days = dayDiff(today, ex.due), when = past ? "Done" : days === 0 ? "Today" : days === 1 ? "Tomorrow" : `In ${days} days`;
@@ -1515,7 +1577,7 @@ function drawView(){
       <ul>${byDate[d].map(s => `<li class="pp-sess${s.status === "done" ? " is-done" : ""}${s.status !== "done" && d < today ? " is-missed" : ""}${s === next ? " is-next" : ""}" style="--c:${esc(col)}">
         ${s === next ? `<span class="pp-next-tag">Up Next</span>` : ""}
         <div class="pp-sess-top"><button type="button" class="check pp-check" data-act="prep-done" data-id="${esc(s.id)}" aria-label="${s.status === "done" ? "Mark not done" : "Mark done"}: ${esc(s.title)}">${CHECK}</button>
-          <span class="pp-sess-t"><b>${esc(s.kind === "past" && window.SBMOCK ? "Mock Exam" : s.kind === "past" || s.kind === "light" ? EXAMPREP.KIND_LABEL[s.kind] : (s.topic || "Topic") + ": " + (KLOW[s.kind] || s.kind))}</b><span class="mini">${minOf(s)} min${s.slot ? " · " + esc(fmtTime(s.slot)) : ""}${s.status !== "done" && d < today ? " · missed" : ""}${s.notes ? " · " + esc(s.notes) : ""}</span></span></div>
+          <span class="pp-sess-t"><b>${esc(s.kind === "past" && window.SBMOCK ? "Mock Exam" : s.kind === "past" || s.kind === "light" ? EXAMPREP.KIND_LABEL[s.kind] : (s.topic || "Topic") + ": " + (KLOW[s.kind] || s.kind))}</b><span class="mini">${minOf(s)} min${s.slot ? " · " + esc(fmtTime(s.slot)) : ""}${s.status !== "done" && d < today ? " · missed" : ""}${s.notes ? " · " + esc(sessSay(s)) : ""}</span></span></div>
         <button type="button" class="link-btn pp-edit" data-act="edit-task" data-edit="1" data-id="${esc(s.id)}" aria-label="Edit ${esc(s.title)}">Edit</button><div class="pp-sess-acts">${matBtn(s)}</div></li>`).join("")}</ul></li>`; }).join("");
   // under the forecast: the Mock Exam (booked, done, its score), then Last Look from 2 days before the exam
   const mockH = past || !window.SBMOCK ? "" : SBMOCK.planHtml(ex), lookH = past || !window.SBLOOK ? "" : SBLOOK.planHtml(ex);
@@ -1523,14 +1585,14 @@ function drawView(){
   const extra = "";
   const extraBtns = [!lookH && !past && window.SBLOOK ? SBLOOK.btn(ex) : "", window.SBCMAP ? SBCMAP.examBtn(ex) : ""].filter(Boolean).join("");
   const M = mapOf(ex), bare = M.V.filter(v => !ss.some(x => x.topicId === v.t.id) && !v.t.done).length;
-  const notes2 = bare && !past && !P.manual ? `<p class="pp-note"><b>${bare === 1 ? "1 topic has" : bare + " topics have"} no sessions yet.</b> <button type="button" class="link-btn" data-pp="replan">Re-Plan to Fit ${bare === 1 ? "It" : "Them"} In</button></p>` : "";
+  const notes2 = bare && !past && days && !P.manual ? `<p class="pp-note"><b>${bare === 1 ? "1 topic has" : bare + " topics have"} no sessions yet.</b> <button type="button" class="link-btn" data-pp="replan">Re-Plan to Fit ${bare === 1 ? "It" : "Them"} In</button></p>` : "";
   body.innerHTML = `${hero}${notes}${notes2}
     ${topicMapHtml(ex)}
     ${past ? "" : forecastHtml(ex)}${mockH}${lookH}
     <h3 class="fsec pp-sec${!past && ss.length && window.SBPRO && SBPRO.printBtn ? " pp-sec-print" : ""}">Your Sessions${!past && ss.length && window.SBPRO && SBPRO.printBtn ? SBPRO.printBtn("prep", ex.id) : ""}</h3><ol class="pp-agenda">${agenda}</ol>
     ${extra || extraBtns ? `<h3 class="fsec pp-sec">Extra Practice</h3><div class="pp-extra">${extra}${extraBtns ? `<div class="pp-extra-btns">${extraBtns}</div>` : ""}</div>` : ""}`;
   // the × in the header closes; the footer holds what changes the plan
-  foot.innerHTML = `${P.manual ? "" : `<button type="button" class="btn" data-pp="edit">Edit Plan</button>`}${sm.missed && !past ? `<button type="button" class="btn" data-pp="catch">Catch Up</button>` : ""}${P.manual ? `<button type="button" class="btn" data-pp="replan">Let Studyboard Plan It</button><button type="button" class="btn primary" data-pp="manual">Add Sessions</button>` : `<button type="button" class="btn primary" data-pp="replan">Re-Plan</button>`}`;
+  foot.innerHTML = `${P.manual ? "" : `<button type="button" class="btn" data-pp="edit">Edit Plan</button>`}${sm.missed && !past ? `<button type="button" class="btn" data-pp="catch">Catch Up</button>` : ""}${P.manual ? `<button type="button" class="btn" data-pp="replan">Let Studyboard Plan It</button><button type="button" class="btn primary" data-pp="manual">Add Sessions</button>` : `<button type="button" class="btn" data-pp="replan">Re-Plan</button>`}`;
   const t = $("#ppTitle"); if (t) t.textContent = "Prep Plan";
 }
 /* First, for an exam with no plan yet: Studyboard plans it, or the student makes their own */
@@ -1640,7 +1702,8 @@ function sheet(){
   // a plan you've started editing (or AI still finding topics or wording it) is set aside when you tap away; Cancel or Create clears it
   form.addEventListener("input", () => { if (S && S.step === "plan") S.touched = true; });
   form.addEventListener("click", e => { if (S && S.step === "plan" && e.target.closest && e.target.closest("[data-pp]:not([data-pp=view]):not([data-pp=create])")) S.touched = true; }, true);
-  const arm = () => dlg.addEventListener("close", () => { S = null; }, {once: true});
+  // (only the sheet that's in use lets go of the plan: one another sheet took the place of is still waiting for its close event)
+  const arm = () => { FORM = form; sheetGone(form, () => { if (FORM === form) { FORM = null; S = null; } }); };
   arm();
   let held = null;
   sheetKeep("prep:" + S.exId, {name: "Exam Prep", dirty: () => { held = S; return !!S && ((S.step === "plan" && !!S.touched) || (S.step === "manual" && !!S.m && S.m.rows.length > 0)); }, busy: () => { held = held || S; return !!(S && S.busy); },
@@ -1784,7 +1847,7 @@ function manualMoves(ex){
   late.slice().sort((a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0)).forEach(t => {
     let best = days[0]; days.forEach(d => { if (load[d] < load[best]) best = d; });
     load[best] += minOf(t); moved.push({id: t.id, from: t.due, to: best});
-    changes.push({kind: "task", id: t.id, after: normTask(Object.assign(clone(t), {due: best, start: best, slot: ""}))});
+    changes.push({kind: "task", id: t.id, after: normTask(Object.assign(clone(t), {due: best, start: best, slot: ""}, missDay(t) ? {planDue: missDay(t)} : {}))});
   });
   // the plan now matches the exam's date, so it stops asking to re-plan
   if (ex.prep && ex.prep.examDue !== ex.due) changes.push({kind: "task", id: ex.id, after: normTask(Object.assign(clone(ex), {prep: Object.assign({}, ex.prep, {examDue: ex.due, updatedAt: Date.now()})}))});
@@ -1937,6 +2000,6 @@ hook("changed", changes => {
     });
   } catch (e) { console.warn("prep changed", e); }
 });
-window.SBPREP = {sortMaterial, sortBusy: id => SORTED.busy.has(id), open, start, offerFor, launchOf, planTopic, bookMock, poolPut, chip: chipHtml, proof, forecastNow, shiftNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
+window.SBPREP = {sortMaterial, sortBusy: id => SORTED.busy.has(id), open, start, offerFor, launchOf, planTopic, bookMock, poolPut, poolGot, qKey, chip: chipHtml, proof, forecastNow, shiftNow, need: needHtml, forecast: forecastOf, verdicts, byNeed, mapOf, mapLine, mapBar, addToPlan, LV, record, examFor, topicFor, pool, poolAdd, stepFor, stepBtn, deep, CHECK_RULE, todayHtml, formHtml, rowBtn, rowLine, courseHtml, courseExams, matBtn, pct: pctOf, summary: summaryOf, offer, offered, ideaValid, runIdea, catchUp, replanChanges, sessions: sessionsOf, EXAMPREP, _state: () => S, _plan: id => { const ex = state.tasks[id], P = prepOf(ex); return EXAMPREP.plan(inputFor(ex, P, P.topics, ex.due)); }};
 })();
 

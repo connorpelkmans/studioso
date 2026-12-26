@@ -1510,7 +1510,7 @@
     const choose = (list, cat, rnd) => { const c = (list || []).filter(t => ok(t, cat)); return c.length ? c[Math.floor((rnd || Math.random)() * c.length)] : ""; };
     return {norm, ok, note, choose, last: () => st.all, reset: () => { st = {all: "", cats: {}}; save(); }};
   }
-  const SPEECH = speechGuard(localStorage);
+  const SPEECH = speechGuard((() => { try { return localStorage; } catch (e) { return {getItem: () => null, setItem: () => {}}; } })());
   const pickedCat = {};
   // Walks the pool in a shuffled order (every line once before any repeats)
   function pickFrom(key, list){
@@ -2140,8 +2140,8 @@
     const live = t => !!t && Date.parse(t) > Date.now();
     const trial = e.plan !== "lifetime" && !(e.plan === "pro" && (!e.pro_until || live(e.pro_until))) && live(e.trial_until);
     return !trial; } catch (e) { return false; } };
-  // (browser tests see them only when they ask; giftPro is the tests' stand-in for a paid plan)
-  const giftOff = () => { try { return !!window.__SB_TEST && localStorage.getItem("studyboard:gift-test") !== "1"; } catch (e) { return false; } };
+  // (browser tests see them only when they ask, whatever the date; giftPro is the tests' stand-in for a paid plan)
+  const giftOff = () => { try { return !!(window.__SB_TEST || navigator.webdriver) && localStorage.getItem("studyboard:gift-test") !== "1"; } catch (e) { return false; } };
   const giftProNow = () => { try { if (window.__SB_TEST && localStorage.getItem("studyboard:gift-pro")) return localStorage.getItem("studyboard:gift-pro") === "1"; } catch (e) {} return paidPro(); };
   // when this student joined: the account's creation, or (with no account) when their first welcome setup was finished
   const joinedISO = () => { try { const t = Date.parse((typeof sbUser !== "undefined" && sbUser && sbUser.created_at) || "") || Number(localStorage.getItem("sb:onboarded:first")) || Number(localStorage.getItem("sb:onboarded:at")) || 0;
@@ -2191,12 +2191,19 @@
   const GIFT_AFTER_SETUP = 5 * 60000;
   // how long until the first welcome setup (sb:onboarded:first: a replay from Settings doesn't count) is 5 minutes old (0 once it is, or with no setup on record)
   const setupJustDone = () => { try { const at = Number(localStorage.getItem("sb:onboarded:first")) || 0, left = at ? at + GIFT_AFTER_SETUP - Date.now() : 0; return left > 0 && left <= GIFT_AFTER_SETUP ? left + 500 : 0; } catch (e) { return 0; } };
+  // in the middle of something a present shouldn't cover: cards or a quiz with some still to go, a running focus session, or a class
+  // being recorded. It opens once that's over (the results screen and a break are fine)
+  const midWork = () => {
+    const f = ui.fc, l = f && (f.q || f.qs); if (l && f.i < l.length) return true;
+    if (typeof pomo !== "undefined" && pomo.running && pomo.mode === "focus") return true;
+    try { return !!(window.SBLEC && SBLEC.live()); } catch (e) { return false; }
+  };
   function giftSoon(){
     clearTimeout(giftT);
     if (giftOn || giftLater || !giftNow()) return;
     // a new student: presents wait until 5 minutes after the welcome setup is finished, so they don't arrive with the welcome spin
     const fresh = setupJustDone(); if (fresh) { giftT = setTimeout(giftSoon, fresh); return; }
-    if (revealOn || revealBusy() || document.querySelector(".scr-rw, .cpu") || (window.SBTOUR && SBTOUR.active())) { giftT = setTimeout(giftSoon, 2500); return; }
+    if (revealOn || revealBusy() || midWork() || document.querySelector(".scr-rw, .cpu") || (window.SBTOUR && SBTOUR.active())) { giftT = setTimeout(giftSoon, 2500); return; }
     showGift(giftNow());
   }
   function showGift(gf){

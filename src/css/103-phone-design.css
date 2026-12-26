@@ -38,6 +38,8 @@
   /* phones: the task choices are a tidy list, one full-width row each */
   .acc-chip[data-kind="which"]{padding:12px 6px 12px 16px}
   .acc-chip[data-kind="which"] .acc-q{white-space:normal}
+  /* "How long do problem sets usually take you?" is a whole question: it wraps rather than running under the X */
+  .acc-chip[data-kind="usual"] .acc-q{white-space:normal}
   .acc-chip[data-kind="which"] .acc-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:4px 10px 0 0;min-width:0;width:100%;box-sizing:border-box}
   .acc-chip[data-kind="which"] .acc-opt{width:100%;min-width:0;box-sizing:border-box;overflow:hidden;min-height:46px;padding:8px 14px;border-radius:14px;justify-content:flex-start;text-align:start;font-weight:600}
   .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){min-height:44px;justify-content:center}
@@ -236,7 +238,8 @@
 /* Phones: the header reaches up behind the clock and battery, so that strip is always the header's colour and the logo sits just below the clock */
 @media (max-width:639px){
   :root{padding-top:0}
-  html{scroll-padding-top:0}
+  /* a field or button the page scrolls to (focus, Tab) stops above the bottom tab bar, not under it */
+  html{scroll-padding-top:0;scroll-padding-bottom:calc(var(--sb-snack-b) + 12px)}
   header.top{top:0!important}
   header.top,body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 4px)!important}
   body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 6px)!important}
@@ -702,13 +705,18 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .c2-box > .pp-exams li{flex-wrap:nowrap}
 .c2-box > .pp-exams .pp-ex-main{flex:1 1 auto;min-width:0}
 .c2-box > .pp-exams li > .btn{flex:none;white-space:nowrap}
-/* Writing Studio on phones: the tabs scroll sideways; the last one was simply cut ("Outlin"). Tighter tabs show more,
-   and the edge fades so the strip reads as one that scrolls. The fade goes once you reach the end */
+/* Writing Studio on phones: all seven tabs fit from 375px up (smaller, without the counts, which the page under them
+   says, and a done stage's tick sits over its name). On a narrower one they scroll sideways and the edge fades so the strip reads as one
+   that scrolls. The fade goes once you reach the end */
 @property --ws-fade{syntax:"<length>";inherits:false;initial-value:32px}
 @keyframes ws-fade{to{--ws-fade:0px}}
 @media (max-width:560px){
   .ws-bar .ws-tabs{gap:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent)}
-  .ws-bar .ws-tabs .ws-tab{padding:9px 5px}
+  .ws-bar .ws-tabs.is-all{justify-content:space-between;-webkit-mask-image:none;mask-image:none}
+  .ws-bar .ws-tabs .ws-tab{position:relative;padding:12px 2.5px;font-size:.8rem}
+  .ws-bar .ws-tabs .ws-n{display:none}
+  .ws-bar .ws-tabs .ws-tk{position:absolute;top:1px;left:50%;margin:0;transform:translateX(-50%);line-height:0}
+  .ws-bar .ws-tabs .ws-tk svg{width:10px;height:10px}
   @supports (animation-timeline:scroll()){.ws-bar .ws-tabs{animation:ws-fade linear both;animation-timeline:scroll(self inline);animation-range:calc(100% - 40px) 100%}}
 }
 /* Last week in review on phones: three actions did not fit one row, so Skip This Week dropped alone onto a second.

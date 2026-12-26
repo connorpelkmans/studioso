@@ -78,6 +78,8 @@ nav.tabs:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .nav-sy
   #view > .pg-head > .top-add{margin-left:auto}
   #view > .top-add{display:flex;width:max-content;margin:12px 0 0 auto}
   .top-add.is-off{opacity:.45;filter:saturate(.3)}
+  /* a narrow phone: just the round "+", so the Studyboard name beside it stays readable (the label is still read aloud) */
+  @media (max-width:399px){ .top-add > span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 }
 .head-actions > .top-add{order:-1}
 @media not all and (max-height:600px){ .top-add{display:none!important} }
@@ -101,3 +103,6 @@ html.kb-open .top-add{display:none!important}
 .sfx-vol output{min-width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
 /* (also on tablets, where Settings' side list leaves the row too narrow: the title broke into "Sound Effects / Volume" beside the slider) */
 @media (max-width:900px){.sfx-vol-row{flex-wrap:wrap}.sfx-vol{width:100%}.sfx-vol input[type=range]{flex:1;width:auto}}
+/* Readable Font (Settings > Accessibility) */
+html[data-readable] body,html[data-readable] input,html[data-readable] textarea,html[data-readable] select,html[data-readable] button{font-family:Verdana,"Atkinson Hyperlegible",Tahoma,"Segoe UI",sans-serif;letter-spacing:.03em;word-spacing:.12em}
+html[data-readable] body{line-height:1.6}

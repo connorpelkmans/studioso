@@ -368,6 +368,13 @@ const SY = (() => {
     return drops.length || bonus ? {drops, bonus: bonus ? {pts: bonus, got: 0, src: "syllabus"} : null} : null;
   }
   /*SYRULES-END*/
+  // A sentence saying the course is curved ("Final grades may be curved", "the exam average will be curved to a B"), kept as a hint
+  // for Grade Settings: a syllabus rarely says how much, so it's never applied on its own. -> the sentence, or ""
+  function curveHint(text){
+    const sents = String(text || "").replace(/\r/g, "").split(/[.!?;](?=\s|$)|\n(?=[ \t]*(?:[-•*·]|\d|[A-Z]))/).map(x => x.replace(/\s+/g, " ").trim()).filter(x => x && x.length < 320);
+    const hit = sents.find(sn => /\bcurv(?:e|ed|es|ing)\b/i.test(sn) && !/\blearning\s+curve|\bcurved?\s+(?:line|surface|mirror|arrow|space|path)|\bcurve\s+(?:fitting|sketching)|\b(?:demand|supply|cost|indifference|bell|titration|growth|dose|response|standard|calibration|power|light)\s+curves?/i.test(sn) && /\b(?:grades?|graded|grading|scores?|exams?|marks?|average|final|midterm|class|course)\b/i.test(sn));
+    return hit ? hit.slice(0, 240) : "";
+  }
 
   // Main entry: text -> {course, items, term}
   function parse(text, today){
@@ -517,7 +524,8 @@ const SY = (() => {
       const w = weights[key];
       if (!w) return;
       const v = w.each != null ? w.each : w.pct / Math.max(1, w.count || (key === "Final" ? 1 : countOf(x.type)));
-      if (v > 0 && v <= 100) x.weight = Math.round(v * 10) / 10;
+      // (to the hundredth: 25% over 4 labs is 6.25% each, so the weights still add up to 100)
+      if (v > 0 && v <= 100) x.weight = Math.round(v * 100) / 100;
       if (w.each == null && !w.count && key !== "Final" && x.weight != null) splits[key] = {label: w.label || x.type, pct: w.pct, n: countOf(x.type), each: x.weight};
     });
     // A breakdown line for one item with nothing dated to carry it ("Midterm Exam 20%"): an undated item, so its weight isn't lost
@@ -529,7 +537,7 @@ const SY = (() => {
       if (!(w.count === 1 || (!w.count && !/s$/i.test(label)))) return;
       final.push({title: label, type: kind, due: "", start: "", time: "", source: "breakdown", note: label + " " + w.pct + "%", weight: w.pct, ph: true});
     });
-    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), splits: Object.values(splits)};
+    return {course, items: final, term, lineCount: lines.length, weightsFound: final.some(x => x.weight != null), byType: weights, rules: gradeRules(text), curveHint: curveHint(text), splits: Object.values(splits)};
   }
   // Every "Name  NN%" line of a grading breakdown, by its name: [{t, w}] ("Lab Report 15%", "Term Essay: 20%"). Category lines
   // ("Quizzes 20%") are left out: they're shared over several items, which gradeWeights does.
@@ -556,7 +564,7 @@ const SY = (() => {
       .map(i => Object.assign({}, i, {source: "cut"}));
     return {last, added};
   }
-  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, normTitle, fillCut, breakdown};
+  return {parse, findDates, termInfo, findTime, meetingDays, gradeRules, curveHint, normTitle, fillCut, breakdown};
 })();
 
 /* Syllabus import (PDF or text, parsed on this device) */
@@ -565,14 +573,12 @@ const PDFW_URL = "vendor/pdfjs/pdf.worker.min.mjs";
 function loadScript(src, integrity){
   return new Promise((res, rej) => { const s = document.createElement("script"); s.src = src; if (integrity) { s.integrity = integrity; s.crossOrigin = "anonymous"; } s.onload = res; s.onerror = () => rej(new Error("Couldn't load " + src)); document.head.appendChild(s); });
 }
-// Same-origin vendored copy first, then the CDN; both must match the pinned hash
+// The same-origin vendored copy, checked against the pinned hash. There's no CDN fallback: the page's policy blocks scripts from
+// any CDN, so trying one only raised a policy violation
 async function loadSupabaseLib(){
-  const tried = [];
-  for (const src of [SBJS_LOCAL, SBJS]) {
-    try { await loadScript(src, SBJS_SRI); if (window.supabase) return; tried.push(src + " (loaded but no client)"); }
-    catch(e) { tried.push(src); }
-  }
-  throw new Error("Couldn't load the sign-in library from any source (" + tried.join(", ") + "). Offline, blocked by a network filter, or the file failed its integrity check.");
+  const src = SBJS_LOCAL;
+  try { await loadScript(src, SBJS_SRI); } catch(e) { throw new Error("Couldn't load the sign-in library (" + src + "). Offline, blocked by a network filter, or the file failed its integrity check."); }
+  if (!window.supabase) throw new Error("Couldn't load the sign-in library (" + src + " loaded but no client).");
 }
 // One set of options for every PDF opened
 const PDF_OPTS = {isEvalSupported: false, disableFontFace: true, enableXfa: false, useWasm: false, useSystemFonts: false, stopAtErrors: false, maxImageSize: 16777216, verbosity: 0};
@@ -756,6 +762,7 @@ function importSheet(courseId, file){
   function show(text, from, pre, lead){
     const r = pre || SY.parse(text, todayISO());
     if (!r.rules && text) r.rules = SY.gradeRules(text);
+    if (!r.curveHint && text) r.curveHint = SY.curveHint(text);
     // what the syllabus says about time: credits, hours a week, hours per assignment (estimates for the course use it)
     if (!r.workload && text && typeof parseWorkload === "function") r.workload = parseWorkload(text);
     result = r;
@@ -911,6 +918,13 @@ function importSheet(courseId, file){
       const drops = od.filter(d => mine(d) || !rules.drops.some(x => x.cat === d.cat)).concat(rules.drops.filter(x => !od.some(d => mine(d) && d.cat === x.cat)));
       const bonus = ob && mine(ob) && Number(ob.pts) > 0 ? ob : rules.bonus ? Object.assign({}, rules.bonus, {got: ob ? Number(ob.got) || 0 : 0}) : ob || null;
       g.rules = {drops, bonus};
+    }
+    // a syllabus that says the course is curved: Grade Settings shows the sentence, and the student sets the curve
+    if (result.curveHint && (state.courses[cid] || changes.some(x => x.kind === "course" && x.id === cid))) {
+      let ch = changes.find(x => x.kind === "course" && x.id === cid);
+      if (!ch) { ch = {kind: "course", id: cid, after: clone(state.courses[cid])}; changes.push(ch); }
+      const g = ch.after.grading = Object.assign({}, ch.after.grading || {});
+      if (!g.curve) g.curveHint = result.curveHint;
     }
     // The breakdown by type ("Quizzes 20%"), kept on the course for Grade Settings to offer as category weights
     const sylCats = window.SBGRADES && SBGRADES.catsFrom ? SBGRADES.catsFrom(result.byType) : null;

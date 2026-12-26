@@ -128,7 +128,8 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
 
     await page.keyboard.press("Escape");
     await page.click('.wb-tray .wb-fontpick[data-id="font"]'); await page.waitForSelector('.wb-fontmenu', {timeout: 3000}).catch(() => {}); await page.waitForTimeout(60);
-    ok(await page.locator('.wb-fontmenu [data-wb="font"]').count() === 5 && await page.locator('.wb-tray .wb-fontpick[data-id="font"][aria-expanded=true]').count() === 1, "the Text tool's writing style dropdown lists 5 styles");
+    const fmN = await page.locator('.wb-fontmenu [data-wb="font"]').count(), fmX = await page.locator('.wb-tray .wb-fontpick[data-id="font"][aria-expanded=true]').count();
+    ok(fmN === 5 && fmX === 1, `the Text tool's writing style dropdown lists 5 styles (${fmN}, ${fmX})`);
     await page.keyboard.press("Escape"); await page.waitForTimeout(40);
     ok(await page.locator(".wb-fontmenu").count() === 0, "Escape closes it");
     await page.evaluate(() => SBWB.select([SBWB.board().items[0]].map(i => "i" + i.id)));
@@ -136,7 +137,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     ok(/Marker/.test(await page.locator('.wb-tray .wb-fontpick[data-id="font"]').textContent()) && await page.locator(".wb-fontmenu").count() === 0, "picking from the dropdown closes it and shows the choice");
     const ff1 = await page.evaluate(() => [SBWB.board().items[0].ff, getComputedStyle(document.querySelector(".wb-t")).fontFamily]);
     ok(ff1[0] === "marker" && /Permanent Marker/.test(ff1[1]) && await page.evaluate(() => document.fonts.check('40px "Permanent Marker"')), "picking Marker changes the selected text to it (font served from vendor/fonts): " + ff1.join(" / "));
-    await page.mouse.click(F.x + 600, F.y + 120); await page.waitForTimeout(60); await page.keyboard.type("Quick"); await page.keyboard.press("Escape"); await page.waitForTimeout(60);
+    await page.mouse.click(F.x + 600, F.y + 120); await page.waitForSelector(".wb-ta", {timeout: 3000}).catch(() => {}); await page.keyboard.type("Quick"); await page.keyboard.press("Escape"); await page.waitForTimeout(60);
     ok((await live()).items.some(i => i.s === "Quick" && i.ff === "marker"), "new text is written in the chosen style");
     await page.evaluate(() => { const it = SBWB.board().items.find(i => i.s === "Quick"); SBWB.change(set => set("i", it.id, null)); });
     await page.evaluate(() => SBWB.select([SBWB.board().items[0]].map(i => "i" + i.id))); await page.click('.wb-tray .wb-fontpick[data-id="font"]'); await page.click('.wb-fontmenu [data-id="neat"]'); await page.waitForTimeout(60);
@@ -222,8 +223,10 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     const mid = await page.evaluate(([x, y]) => SBWB.toWorld(x, y), [F.x + 500, F.y + 450]);
     const ends = await Promise.all(cut.map(s => decode(s.d)));
     ok(cut.every(s => Array.isArray(s.x) && s.x.some(e => Math.hypot(e[0] - mid[0], e[1] - mid[1]) < 3 && e[3] === 1)) && ends.every(e => e.every(p => Math.abs(p[0] - mid[0]) > 4)), "each piece is cut along the eraser's edge (it keeps the rubbed circle)");
-    const inkAt = ([x, y]) => page.evaluate(([x, y]) => { const c = document.querySelector(".wb-ink"), r = c.getBoundingClientRect(), k = c.width / r.width; return c.getContext("2d").getImageData(Math.round((x - r.left) * k), Math.round((y - r.top) * k), 1, 1).data[3]; }, [x, y]);
-    ok(await inkAt([F.x + 500, F.y + 450]) === 0 && await inkAt([F.x + 560, F.y + 450]) > 200, "nothing shows where it was rubbed, and the line is still there beside it");
+    // (read once the board has painted its next frame)
+    const inkAt = ([x, y]) => page.evaluate(async ([x, y]) => { await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const c = document.querySelector(".wb-ink"), r = c.getBoundingClientRect(), k = c.width / r.width; return c.getContext("2d").getImageData(Math.round((x - r.left) * k), Math.round((y - r.top) * k), 1, 1).data[3]; }, [x, y]);
+    const rubbed = await inkAt([F.x + 500, F.y + 450]), beside = await inkAt([F.x + 560, F.y + 450]);
+    ok(rubbed === 0 && beside > 200, `nothing shows where it was rubbed, and the line is still there beside it (${rubbed}, ${beside})`);
     await wb("erase", "whole");
     const [ex, ey] = [F.x + 400, F.y + 450], nW = (await live()).strokes.length;
     await stroke([[ex, ey - 30], [ex, ey + 30]]);
@@ -246,7 +249,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     const am = await inkAt([F.x + 600, F.y + 450]);
     ok(am < a0 - 40 && am > 20, "medium takes more than soft, but not all of it: " + am);
     await page.keyboard.press("Control+z"); await wb("eh", 2);
-    await wb("tool", "text"); await page.mouse.click(F.x + 150, F.y + 330); await page.waitForTimeout(60);
+    await wb("tool", "text"); await page.mouse.click(F.x + 150, F.y + 330); await page.waitForSelector(".wb-ta", {timeout: 3000}).catch(() => {});
     await page.keyboard.type("ABCDEFGH"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(60);
     const tx = (await live()).items.find(i => i.s === "ABCDEFGH");
     const tm = await page.evaluate(id => { const it = SBWB.board().items.find(i => i.id === id), b = SBWB.itemBB(it), c = SBWB.cam(), r = document.querySelector(".wb-frame").getBoundingClientRect(); return {x: r.left + (b[0] + b[2]) / 2 * c.z + c.x, y: r.top + (b[1] + b[3]) / 2 * c.z + c.y, top: r.top + b[1] * c.z + c.y, bot: r.top + b[3] * c.z + c.y}; }, tx.id);

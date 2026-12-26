@@ -202,7 +202,7 @@ function fcChipsHtml(c, f){
 }
 
 /* ---------- 4. The end of a study session ---------- */
-const masteredIn = ids => ids.reduce((s, id) => { const d = state.decks[id]; return s + (d ? d.cards.filter(c => !c.draft && c.box >= 4).length : 0); }, 0);
+const masteredIn = ids => ids.reduce((s, id) => { const d = state.decks[id]; return s + (d ? d.cards.filter(c => !c.draft && !c.suspended && c.box >= 4).length : 0); }, 0);
 function studyDoneHtml(f, cards, total, again){
   const missed = Object.keys(f.missed || {}).length, known = Math.max(0, cards - missed), pct = cards ? known / cards : 0;
   const R = 84, C = 2 * Math.PI * R, gain = Math.max(0, masteredIn(f.deckIds || []) - (f.m0 || 0));

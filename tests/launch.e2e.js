@@ -5,6 +5,7 @@
 const path = require("path"), fs = require("fs"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const ROOT = path.join(__dirname, ".."), APP = "https://app.test", SHOTS = path.join(ROOT, "tests-out");
+fs.mkdirSync(SHOTS, {recursive: true});   // a fresh checkout (CI) has no tests-out/
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const TYPES = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".css": "text/css", ".json": "application/json", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml", ".webp": "image/webp"};
 const SEED = {v: 2, updated: 1, courses: [{id: "c1", name: "Biology", code: "BIO 110", color: "#3B6FE0"}], settings: {}, decks: [], notes: [], files: [], events: [],

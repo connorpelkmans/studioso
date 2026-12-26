@@ -92,8 +92,11 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     ok(T.m3.due === "2026-11-07" && T.m4.due === "2026-11-10", "the on-track milestones stayed");
     ok(T.st.due >= "2026-11-04" && T.st.due !== "2026-11-06", "the overdue Study task got a free day: " + T.st.due);
     ok(T.ex.prep.examDue === "2026-11-10" && T.ex.due === "2026-11-10", "the exam's date is unchanged");
-    const L = await line(p), m = /^Autopilot moved (?:(\d+) sessions?)?(?: and )?(?:(\d+) steps?)?\. Your week still fits\. See What Changed · Undo/.exec(L);
+    const L = await line(p), m = /^Autopilot moved (?:(\d+) sessions?)?(?: and )?(?:(\d+) steps?)? to (today|tomorrow|\w{3})(?:(?:, | and )(?:today|tomorrow|\w{3}))*\.( Your week still fits\.)? See What Changed · Undo/.exec(L);
     ok(m && Number(m[1] || 0) + Number(m[2] || 0) === run.n && Number(m[2] || 0) === run.moves.filter(x => x.k === "step").length && run.n >= 3, "the line at the top of Today's Plan, with the right counts: " + L);
+    // it only says the week fits when the Time Cushion beside it agrees
+    const shortSoon = await p.evaluate(() => (window.SBCUSH.now().groups || []).some(g => g.dl <= 7 && g.mins < 0));
+    ok(!!m[4] === !shortSoon, `"Your week still fits" agrees with the Time Cushion (${shortSoon ? "short" : "fits"}): ` + L);
     // Autopilot only moves: nothing added, only the two missed sessions of the midterm, none pulled earlier without a reason
     ok(Object.keys(T).length === Object.keys(p.pre).length && run.moves.every(x => x.from), "nothing was added: " + Object.keys(T).length + " tasks");
     ok(run.moves.filter(x => x.k === "prep").map(x => x.id).sort().join() === "s1,s2" && ["s3", "s4", "s5"].every(id => T[id].due === p.pre[id].due), "only the missed prep sessions moved; the rest kept their days");
@@ -191,7 +194,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     const AT = await tasks(a);
     ok(same(a.pre, AT, Object.keys(a.pre)), "Ask Me First: nothing moved on its own");
     const al = await line(a);
-    ok(/^Autopilot can move \d+ sessions?( and \d+ steps?)? to fit your plan\. See What Changes · Apply · Not Now$/.test(al), "it proposes on the same line: " + al);
+    ok(/^Autopilot can move \d+ sessions?( and \d+ steps?)? to (today|tomorrow|\w{3})(( and |, )(today|tomorrow|\w{3}))*\. See What Changes · Apply · Not Now$/.test(al), "it proposes on the same line: " + al);
     await a.click('.ap-line [data-act="ap-open"]'); await a.waitForSelector("dialog[open] .ap-sheet"); await settle(a, 100);
     ok(await a.locator(".ap-sheet h2").textContent() === "What Would Change" && await a.locator(".ap-sheet .ap-list li").count() >= 3 && await a.locator(".ap-sheet .ap-card").count() >= 2, "See What Changes lists the proposal, per plan");
     await a.click('.ap-sheet [data-act="ap-apply"]'); await settle(a, 400);
@@ -269,7 +272,7 @@ const SOFT = ["s1", "s2", "s3", "s4", "s5", "m2", "m3", "m4", "st"], FIXED = ["l
     await act(f, "cr-day", "2026-11-07"); await f.waitForSelector("dialog[open] .cr-sheet .ap-dayrow"); await settle(f, 100); // on a phone the sheet's slide-up waits for its first drawn frames (99-smooth.js hold), which run on the page's clock
     await f.click(".cr-sheet .ap-dayrow button"); await settle(f, 400);
     ok(same(fb, await tasks(f), Object.keys(fb)), "free: Saturday's sessions stay where they are");
-    ok(/^Sat, Nov 7 is a day off\. \d+ things? (is|are) still planned that day\.$/.test(await f.locator("#toastMsg").textContent()) && await f.locator("#toastExtra").textContent() === "Move Them", "free: the toast offers Move Them: " + await f.locator("#toastMsg").textContent());
+    ok(/^Sat, Nov 7 is a day off\. \d+ things? (is|are) still planned that day\.$/.test(await f.locator("#toastMsg").textContent()) && /^Move (It|Them)$/.test(await f.locator("#toastExtra").textContent()), "free: the toast offers Move Them: " + await f.locator("#toastMsg").textContent());
     await f.click("#toastExtra"); await settle(f, 400);
     ok(await f.locator("dialog[open] .plan-sheet").count() === 1, "free: Move Them opens the Pro sheet");
     ok(!f.errs.length, "no console errors (locked): " + f.errs.join(" | "));

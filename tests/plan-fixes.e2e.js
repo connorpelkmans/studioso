@@ -81,6 +81,8 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}},
     const why = await page.evaluate(() => { try { return (window.__sbPlan().ranked.find(x => x.id === "bp") || {}).why || ""; } catch (e) { return ""; } });
     ok(/Start your 30% project: 6h left over 6 days/.test(body + " " + why) || /Start your 30% project/.test(await page.evaluate(() => document.querySelector("#view").innerText)), "Do This Next says to start the 30% project early");
     // marking work done with no time logged asks how long it took, one tap
+    // (the estimate chip can ask the same thing, and then the bar doesn't: one question at a time. It's kept quiet here, to check the bar)
+    await page.evaluate(() => localStorage.setItem("studyboard:acc:ask", JSON.stringify({skip: 5})));
     const tg = await page.evaluate(() => { const b = document.querySelector('[data-act="toggle"][data-id="e1"]'); if (b) { b.click(); return true; } return [...document.querySelectorAll('[data-act="toggle"]')].map(x => x.dataset.id).join(","); });
     if (tg !== true) console.log("toggles:", tg);
     const asked = await page.waitForSelector("#timeAsk:not([hidden])", {timeout: 3000}).then(() => true, () => false);

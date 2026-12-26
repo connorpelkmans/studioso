@@ -27,12 +27,14 @@ const ACC = (() => {
     ? t.workLog.filter(e => e && Number(e.m) > 0 && /^\d{4}-\d{2}-\d{2}$/.test(e.d || "")).map(e => ({at: Number(e.at) || new Date(e.d + "T12:00").getTime(), min: Number(e.m), kind: e.k === "log" ? "logged" : "focus"}))
     : ((t && t.history) || []).map(entry).filter(Boolean);
   const bornDone = t => !!(t && t.created && t.doneAt && t.doneAt - t.created < 60000);
-  // "90", "1h", "1.5h", "1h30", "1h 30m", "45m", "1:30" -> minutes (0 when it isn't a time)
+  // "90", "1h", "1.5h", "1.5", "1h30", "1h 30m", "45m", "1:30" -> minutes (0 when it isn't a time)
   function parseDur(s){
     s = String(s == null ? "" : s).trim().toLowerCase().replace(/,/g, ".");
     if (!s) return 0;
     let m = /^(\d{1,2}):(\d{2})$/.exec(s); if (m) return Number(m[1]) * 60 + Number(m[2]);
     m = /^(\d+(?:\.\d+)?)\s*(h|hr|hrs|hour|hours)\s*(?:(\d{1,2})\s*(m|min|mins|minute|minutes)?)?$/.exec(s); if (m) return Math.round(Number(m[1]) * 60 + (m[3] ? Number(m[3]) : 0));
+    // a bare decimal is hours: nobody logs "1.5" minutes ("90" is still minutes)
+    m = /^(\d*\.\d+)$/.exec(s); if (m) return Math.round(Number(m[1]) * 60);
     m = /^(\d+(?:\.\d+)?)\s*(m|min|mins|minute|minutes)?$/.exec(s); if (m) return Math.round(Number(m[1]));
     return 0;
   }
@@ -517,6 +519,8 @@ function maybeAskTook(t, batch){
   if (a.askedLast && !few) { a.askedLast = false; lsSet(LS_ASK, a); return; }
   if (a.skip > 0) { a.skip--; lsSet(LS_ASK, a); return; }
   if (chip && chip.kind === "which") return;
+  // the task row's own "How long did it take?" bar (01-next-up.js askTimeTaken) is already asking: one question at a time
+  { const ta = document.getElementById("timeAsk"); if (ta && !ta.hidden && ta.dataset.id === t.id) return; }
   a.askedLast = true; lsSet(LS_ASK, a);
   chipShow({kind: "took", id: t.id, estH: Math.round(E * 100) / 100}, 30000);
 }
@@ -601,9 +605,12 @@ function leftCheckDue(t){
   const asked = lsGet(LS_LEFT_DAY, {})[t.id];
   return asked !== todayISO();
 }
+// a class is on, or starts within 15 minutes: getting ready to capture it comes first (the question sat on Lecture Capture)
+const classSoon = () => { try { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), T = s => { const [h, n] = String(s || "").split(":").map(Number); return h * 60 + (n || 0); };
+  return schOccurrences(todayISO(), todayISO()).some(o => o.type === "meet" && !o.skipped && o.start && m >= T(o.start) - 15 && m < (o.end ? T(o.end) : T(o.start) + 50)); } catch (e) { return false; } };
 let leftScanAt = 0;
 function leftScan(force){
-  if (!on() || chip || (!force && Date.now() - leftScanAt < 5 * 60000)) return false;
+  if (!on() || chip || (!force && (classSoon() || Date.now() - leftScanAt < 5 * 60000))) return false;
   leftScanAt = Date.now();
   let list = []; try { list = FOCUS && FOCUS.ranked ? FOCUS.ranked.slice(0, 6).map(x => x.t) : []; } catch (e) { list = []; }
   const t = list.map(x => state.tasks[x && x.id]).find(leftCheckDue); if (!t) return false;

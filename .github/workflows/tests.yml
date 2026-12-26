@@ -30,10 +30,16 @@ jobs:
       - run: npm run lint
       - run: npm test
 
+  # 450+ browser test files take about 3.5 hours one after another, so they run as 12 slices side by side
+  # (about 20 minutes each). One slice failing doesn't stop the others, so a run shows every failing file at once.
   e2e:
-    name: Browser tests
+    name: Browser tests (${{ matrix.shard }}/12)
     runs-on: ubuntu-24.04  # Playwright 1.56 has no Chromium for ubuntu-latest (26.04) yet
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:
@@ -44,7 +50,15 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
-      - run: npm run test:e2e
+      # the tests run in Chrome for Testing 158, the build local runs use (tests/pw.js reads PW_CHROMIUM), not Playwright 1.56's
+      # Chromium 141 or the runner's Google Chrome (which has Chrome's own AI and a "Google Chrome" brand the tests don't expect)
+      - name: Chrome for Testing
+        run: |
+          out=$(npx -y @puppeteer/browsers@2.13.2 install chrome@158.0.8127.88 --path "$RUNNER_TEMP/cft" | tail -1)
+          echo "PW_CHROMIUM=${out#* }" >> "$GITHUB_ENV"
+          "${out#* }" --version
+      # a file that fails is run once more; one that then passes is flagged as flaky on the run (scripts/run-tests.js)
+      - run: npm run test:e2e -- --shard=${{ matrix.shard }}/12 --retries=1
 
   e2e-slow:
     name: Browser tests (slow)
@@ -60,4 +74,11 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npx playwright install --with-deps chromium
+      # the tests run in Chrome for Testing 158, the build local runs use (tests/pw.js reads PW_CHROMIUM), not Playwright 1.56's
+      # Chromium 141 or the runner's Google Chrome (which has Chrome's own AI and a "Google Chrome" brand the tests don't expect)
+      - name: Chrome for Testing
+        run: |
+          out=$(npx -y @puppeteer/browsers@2.13.2 install chrome@158.0.8127.88 --path "$RUNNER_TEMP/cft" | tail -1)
+          echo "PW_CHROMIUM=${out#* }" >> "$GITHUB_ENV"
+          "${out#* }" --version
       - run: npm run test:slow

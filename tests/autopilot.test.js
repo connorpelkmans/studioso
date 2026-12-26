@@ -59,6 +59,13 @@ ok(["lab", "lms", "lms2", "ics", "done", "paper", "m1"].every(id => !ids.has(id)
 ok(byId(after, "ex").due === "2026-11-10" && byId(after, "lab").due === "2026-11-03" && byId(after, "lms2").due === "2026-11-03", "real due dates stay");
 eq(r.exams.map(e => [e.id, e.why, e.missed]), [["ex", "missed", 2]], "the midterm's prep is re-spread because two sessions slipped");
 const prep = after.filter(x => x.prepFor === "ex" && x.status !== "done");
+// a missed prep session keeps the day it was first planned for (planDue), so moving it isn't counted as doing it
+ok(byId(after, "s1").planDue === "2026-11-02" && byId(after, "s2").planDue === "2026-11-03", "the two missed sessions keep their first day: " + [byId(after, "s1").planDue, byId(after, "s2").planDue].join(", "));
+ok(!after.some(x => x.planDue && x.id !== "s1" && x.id !== "s2"), "and nothing else gets one: sessions still to come, milestones and study tasks");
+{
+  const later = after.map(x => x.id === "s1" ? Object.assign({}, x, {due: "2026-11-05", start: "2026-11-05"}) : x), r2 = applied(later, run(later, {today: "2026-11-06"}));
+  ok(!byId(r2, "s1") || byId(r2, "s1").planDue === "2026-11-02", "missed and moved again: still the first day");
+}
 ok(prep.length >= 3 && prep.every(x => x.due >= TODAY && x.due < "2026-11-10"), "every open prep session is between today and the day before the exam: " + prep.map(x => x.due).join(","));
 ok(prep.every(x => x.due !== "2026-11-08" && x.due !== "2026-11-06"), "no session on the day off or the full placement day");
 ok(r.moves.some(m => m.id === "s1" && m.from === "2026-11-02" && m.to >= TODAY && /Missed/.test(m.why)), "the missed session is listed with from, to and why: " + JSON.stringify(r.moves.find(m => m.id === "s1")));
@@ -173,6 +180,28 @@ eq([r2.changes.length, r2.moves.length, r2.short.length, r2.exams.length], [0, 0
   const tasks = after.concat([t("st3", {title: "Read ch 5", type: "Study", due: "2026-11-05", hours: 1})]);
   const r9 = AP.plan({today: TODAY, tasks, off: {"2026-11-05": 1}, cap: CAP, dh: 2, only: "2026-11-05"});
   ok(r9.moves.length && r9.moves.every(m => m.to > m.from || /moved earlier/.test(m.why)), "day off: later first: " + JSON.stringify(r9.moves.map(m => [m.id, m.from, m.to, m.why])));
+}
+
+// Late at night today has half an hour left: missed sessions go to days that have room, not to a day that's over
+{
+  const tasks = [t("e", {title: "Midterm", type: "Exam", due: "2026-11-12"}), t("a1", {title: "Midterm: One", type: "Study", prepFor: "e", due: "2026-11-02", hours: 0.75}), t("a2", {title: "Midterm: Two", type: "Study", prepFor: "e", due: "2026-11-03", hours: 0.75})];
+  const r = AP.plan({today: TODAY, tasks, cap: {[TODAY]: 0.5}, dh: 3});
+  ok(r.moves.length === 2 && r.moves.every(m => m.to > TODAY && !m.tight), "with half an hour left today nothing is moved to today: " + r.moves.map(m => m.to).join());
+}
+// Work due tomorrow that won't fit tomorrow takes today's time too, and work that can't fit in either runs over into the next days
+{
+  const tasks = [t("ps", {title: "Problem Set", due: "2026-11-05", hours: 5}), t("st", {title: "Review", type: "Study", due: "2026-11-02", hours: 1})];
+  const go = (h, o) => AP.plan(Object.assign({today: TODAY, tasks: tasks.map(x => x.id === "ps" ? Object.assign({}, x, {hours: h}) : x), dh: 3}, o || {})).moves[0].to;
+  ok(go(2) === TODAY, "2 hours due tomorrow fit tomorrow, so today is free");
+  ok(go(5.5) === "2026-11-06", "5.5 hours due tomorrow fill tomorrow and most of today: the session goes to the day after: " + go(5.5));
+  ok(go(8.5) === "2026-11-07", "8.5 hours run over into the day after tomorrow, so it isn't free either: " + go(8.5));
+  ok(go(8.5, {left: x => 0}) === TODAY, "work with nothing left on it (left) takes no time");
+}
+// No day has room once the real work is counted: the least full day, and it says it's tight
+{
+  const tasks = [t("e", {title: "Quiz", type: "Quiz", due: "2026-11-07"}), t("a1", {title: "Quiz: One", type: "Study", prepFor: "e", due: "2026-11-03", hours: 1}), t("w", {title: "Essay", due: "2026-11-05", hours: 5.5}), t("w2", {title: "Lab", due: "2026-11-06", hours: 5})];
+  const r = AP.plan({today: TODAY, tasks, dh: 3}), m = r.moves[0];
+  ok(m && m.tight === 1 && r.groups[0].tight === 1, "the move is marked tight rather than called a fit: " + JSON.stringify(m));
 }
 
 // Which items count as soft

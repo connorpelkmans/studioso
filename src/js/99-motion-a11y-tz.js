@@ -21,7 +21,11 @@
   let gov = 0;
   const IDLE_MS = 5 * 60000;
 
-  const reduceSys = () => !!(mqReduce && mqReduce.matches);
+  // Chromium only fires a media query's change event if nothing read its .matches since the setting changed, and the scenes and the
+  // companion ask for the level all the time (a 1s timer among them), so the switch to or from Reduce Motion could go unannounced and
+  // a scene kept playing. Whoever reads it first after a change announces it.
+  let reduceWas = !!(mqReduce && mqReduce.matches);
+  const reduceSys = () => { const m = !!(mqReduce && mqReduce.matches); if (m !== reduceWas) { reduceWas = m; try { queueMicrotask(() => emit(true)); } catch (e) { setTimeout(() => emit(true), 0); } } return m; };
   const batLow = () => !!(battery && battery.charging === false && battery.level < 0.2);
   const batCritical = () => !!(battery && battery.charging === false && battery.level < 0.08);
   // Reduced motion in Auto: only for a low battery (under 20% and not charging, or the phone's Low Power Mode)
@@ -74,7 +78,7 @@
     if (DESK.getPower) DESK.getPower().then(set).catch(() => {});
     if (DESK.onPower) DESK.onPower(set);
   } } catch (e) {}
-  onMq(mqReduce, () => emit(true)); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
+  onMq(mqReduce, () => { reduceSys(); emit(true); }); onMq(mqData, () => emit(true)); onMq(mqTouch, () => emit(true)); onMq(mqContrast, () => applyContrast());
   window.addEventListener("blur", () => { blurred = true; emit(); });
   window.addEventListener("focus", () => { blurred = false; lastInput = Date.now(); idle = false; emit(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) { lastInput = Date.now(); idle = false; } emit(); });
@@ -124,7 +128,10 @@
   const applyTextSize = () => { const v = tsNow(); if (v === "d") root.removeAttribute("data-ts"); else root.setAttribute("data-ts", v); };
   const hcPref = () => ls("studyboard:contrast") === "1";
   function applyContrast(){ const on = hcPref() || !!(mqContrast && mqContrast.matches); if (on) root.setAttribute("data-hc", "1"); else root.removeAttribute("data-hc"); }
-  applyTextSize(); applyContrast();
+  // Readable Font: a plainer typeface with more space between letters, words and lines (easier with dyslexia), on this device
+  const rfPref = () => ls("studyboard:readable") === "1";
+  function applyReadable(){ if (rfPref()) root.setAttribute("data-readable", "1"); else root.removeAttribute("data-readable"); }
+  applyTextSize(); applyContrast(); applyReadable();
 
   /* ================= Time zones ================= */
   /* TZ-CORE-START */
@@ -192,6 +199,8 @@
     const tzr = homeZone(), cur = deviceZone(), differs = SBTZ_CORE.zoneChanged(tzr, cur);
     return `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Animations<span class="sub" data-anim-status>${esc(statusText())}</span></span>${seg("anim-mode", [["full", "On"], ["off", "Off"]], effPref(), "Animations")}</div>
     <div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Text Size</span>${seg("text-size", TS, tsNow(), "Text size")}</div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Readable Font<span class="sub">A plainer typeface with more space between letters, words and lines. Many people with dyslexia find it easier to read.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-font" ${rfPref() ? "checked" : ""}> On</label></div>
+    <div class="cap-row" data-group="access"><span style="flex:1;font-weight:600">Reduce Motion<span class="sub">Turns off animations, the same as Animations in Appearance.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-motion" ${effPref() === "off" ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">High Contrast and Calm Backgrounds<span class="sub">Dims and blurs theme scenery and makes cards and text stronger. Turns on by itself if your device asks for more contrast.</span></span><label class="anim-tog"><input type="checkbox" data-act="a11y-contrast" ${hcPref() ? "checked" : ""}> On</label></div>
     <div class="cap-row" data-group="appearance"><span style="flex:1;font-weight:600">Sound Effects<span class="sub">Short, happy sounds when you earn credits, open a chest, spin the prize wheel, unlock an accessory, pass a quiz and a few other big moments. Never while you type or scroll. <button type="button" class="link-btn" data-act="sfx-try">Try It</button></span></span><label class="anim-tog"><input type="checkbox" data-act="sfx" ${window.SBSFX && SBSFX.on() ? "checked" : ""}> On</label></div>${(() => { const v = window.SBSFX && SBSFX.volume ? Math.round(SBSFX.volume() * 100) : 50, off = !(window.SBSFX && SBSFX.on()); return `
     <div class="cap-row sfx-vol-row" data-group="appearance"><label for="sfxVol" style="flex:1;font-weight:600">Sound Effects Volume<span class="sub">How loud the sound effects are.</span></label><span class="sfx-vol"><input type="range" id="sfxVol" data-sfx-vol min="0" max="100" step="5" value="${v}" aria-valuetext="${v}%"${off ? " disabled" : ""}><output for="sfxVol" data-sfx-vol-out>${v}%</output></span></div>`; })()}
@@ -228,6 +237,8 @@
     if (act === "sfx-try") { if (window.SBSFX) { if (!SBSFX.on()) toast("Turn Sound Effects on to hear them."); else { SBSFX.play("chest", {rarity: "rare"}); setTimeout(() => SBSFX.play("coinLand"), 1300); } } return true; }
     if (act === "sfx") { if (window.SBSFX) { SBSFX.set(el.checked); if (el.checked) SBSFX.play("coinLand"); } const r = document.getElementById("sfxVol"); if (r) r.disabled = !el.checked; return true; }
     if (act === "haptics") { ls(HAPTIC_KEY, el.checked ? null : "off"); if (el.checked) sbHaptic("tap", {force: true}); return true; }
+    if (act === "a11y-font") { ls("studyboard:readable", el.checked ? "1" : null); applyReadable(); return true; }
+    if (act === "a11y-motion") { setPref(el.checked ? "off" : "full"); dlg.querySelectorAll('[data-act="anim-mode"]').forEach(b => b.setAttribute("aria-pressed", b.dataset.id === effPref())); return true; }
     if (act === "a11y-contrast") { ls("studyboard:contrast", el.checked ? "1" : null); applyContrast(); try { artSig = ""; renderSkinArt(); } catch (e) {} return true; }
     if (act === "tz-keep") { ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); return true; }
     if (act === "tz-shift") { ls(HOME_KEY, deviceZone()); ls(ACK_KEY, deviceZone()); closeNote(); refreshAfterZone(); try { toast("School sites will use " + city(deviceZone()) + " time from the next sync."); } catch (e) {} return true; }
@@ -445,7 +456,7 @@
     }
     if (wantCsv) {
       say("Writing the spreadsheet files…", 0.4); await tick();
-      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions")});
+      const csvs = TB.toCsvFiles(data, {tasks: inc.has("tasks"), notes: inc.has("notes"), grades: inc.has("grades"), decks: inc.has("decks"), courses: inc.has("courses"), events: inc.has("events"), sessions: inc.has("sessions"), live: true});
       Object.keys(csvs).forEach(n => entries.push({name: n, data: csvs[n]}));
     }
     return entries;
@@ -497,8 +508,9 @@
 /* Board notices */
 (() => {
   let more = false;
-  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices
-  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card"];
+  // kept out of the fold: the free plan's one offer card (99-offers.js) shows without opening Notices, and so does the Rough Week
+  // banner: a student opening the app in a bad week sees the way out at once, not a "Notices" button
+  const KEEP = ["bn-more", "fgs-strip", "sem-card-b", "gs-card", "offer-card", "rw-banner"];
   const PRI = ["wkr-card", "rw-banner", "crunch-card", "sem-card-b", "nudge", "fgs-intro"];
   const CHEV = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>';
   function mergeWeek(v){
@@ -691,19 +703,15 @@ hook("render", () => { const sc = document.querySelector(".tl-scroll"); if (sc) 
 
 /* Start */
 let bootDone = false, bootErr = "";
+try { window.__sbBoot.loaded = true; } catch (e) {}
 const bootNote = e => { if (!bootDone && !bootErr) { try { bootErr = String((e && (e.stack || e.message)) || e).slice(0, 1500); } catch (x) { bootErr = "unknown error"; } } };
 window.addEventListener("error", ev => bootNote(ev.error || ev.message));
 window.addEventListener("unhandledrejection", ev => bootNote(ev.reason));
 function bootStuck(){
   if (bootDone || document.getElementById("bootFail")) return;
   const info = `Studyboard ${(window.studiosoDesktop && window.studiosoDesktop.version) || ""} ${navigator.userAgent}\n${bootErr || "Starting up didn't finish."}`;
-  const box = document.createElement("div"); box.id = "bootFail"; box.setAttribute("role", "alert");
-  box.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,20,40,.55);font:15px/1.45 system-ui,sans-serif";
-  box.innerHTML = `<div style="max-width:520px;width:100%;background:#fff;color:#1d2433;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><h2 style="margin:0 0 8px;font-size:20px">Studyboard Didn't Finish Starting</h2><p style="margin:0 0 12px">Your data is safe. Try again, and if this keeps happening, copy the details and send them to support@studyboardapp.com.</p><pre style="max-height:160px;overflow:auto;background:#f2f4f8;border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;margin:0 0 14px"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-b="copy" style="padding:9px 16px;border-radius:999px;border:1px solid #c9d1e0;background:#fff;font:inherit;cursor:pointer">Copy Details</button><button type="button" data-b="again" style="padding:9px 16px;border-radius:999px;border:0;background:#1d5fd1;color:#fff;font:inherit;font-weight:600;cursor:pointer">Try Again</button></div></div>`;
-  box.querySelector("pre").textContent = info;
-  box.querySelector('[data-b="copy"]').onclick = ev => { try { navigator.clipboard.writeText(info); ev.target.textContent = "Copied"; } catch (e) {} };
-  box.querySelector('[data-b="again"]').onclick = () => location.reload();
-  document.body.appendChild(box);
+  // (the box itself is in index.html, so it's there even when this file isn't)
+  try { window.__sbBoot.stuck(info); } catch (e) { console.error("start", info); }
 }
 setTimeout(bootStuck, 15000);
 (async () => {
@@ -714,6 +722,7 @@ try { applyTheme(); } catch(e) {}
 try { applySkin(); } catch(e) {}
 try { await spillLoad(); } catch(e) { console.warn("device copy", e); }
 loadLocal();
+try { lateApply(); } catch(e) { console.warn("late changes", e); }
 try { noteDraftRecover(); } catch(e) { console.warn("note draft", e); }
 setTimeout(async () => {
   try {
@@ -776,6 +785,7 @@ initCloud();
 setTimeout(() => dailyQuote(false), 1600);
 fire("boot");
 bootDone = true;
+try { window.__sbBoot.ready(); } catch (e) {}
 // the launch screen finishes once the first page has painted and the app's fonts are in (never more than a moment)
 try { if (window.SBLaunch) { SBLaunch.to(94); let fin = false; const go = () => { if (!fin) { fin = true; SBLaunch.done(); } }; requestAnimationFrame(() => requestAnimationFrame(() => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); setTimeout(go, 700); })); } } catch (e) {}
 } catch (e) { bootNote(e); console.error("start", e); try { if (window.SBLaunch) SBLaunch.hide(); } catch (e2) {} bootStuck(); }
@@ -784,3 +794,6 @@ setInterval(() => { try { trashEnforce(); } catch(e) {} }, 36e5);
 setInterval(() => { const d = todayISO(); if (d !== ui._day) { ui._day = d; scheduleRender(); setTimeout(() => dailyQuote(false), 1000); } }, 60000);
 document.addEventListener("visibilitychange", () => { if (!document.hidden) setTimeout(() => dailyQuote(false), 800); });
 ui._day = todayISO();
+
+// Test handle for the workflow-simulation fixes (only when a test page sets window.__SB_TEST)
+if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDue, parseCards, ruleCopies, newTask, TASK_RX, DOCLINK, TB};

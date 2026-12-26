@@ -27,7 +27,7 @@ const done = (o) => Object.assign({id: "t" + Math.random(), type: "Assignment", 
 // durations typed by people
 {
   const d = A.parseDur;
-  ok(d("90") === 90 && d("45m") === 45 && d("1h") === 60 && d("1.5h") === 90 && d("1h30") === 90 && d("1h 30m") === 90 && d("1:30") === 90 && d("2 hours") === 120 && d("1,5h") === 90, "durations");
+  ok(d("90") === 90 && d("45m") === 45 && d("1h") === 60 && d("1.5h") === 90 && d("1h30") === 90 && d("1h 30m") === 90 && d("1:30") === 90 && d("2 hours") === 120 && d("1,5h") === 90 && d("1.5") === 90 && d("0.5") === 30 && d("1,5") === 90, "durations");
   ok(d("") === 0 && d("abc") === 0 && d("-5") === 0 && d(null) === 0, "bad durations are 0");
 }
 // no data: exactly 1

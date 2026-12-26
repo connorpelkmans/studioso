@@ -368,6 +368,8 @@ var SBWB = null;
   const opBegin = () => { OP = OP || new Map(); };
   function set(t, id, v){
     const k = t + id;
+    // (a full board keeps what it has: another item would be the one not saved)
+    if (t === "i" && v && !getI(id) && items().length >= LIM.items) { if (Date.now() - fullShown > 4000) { fullShown = Date.now(); toast(`This board is full (${LIM.items} texts and pictures). Delete some, or start a new board.`, null, null, {error: true}); } return; }
     if (OP && !OP.has(k)) OP.set(k, {t, id, before: (t === "s" ? getS(id) : getI(id)) || null});
     (t === "s" ? B.pS : B.pI).set(id, v);
     if (OP) OP.get(k).after = v;
@@ -504,6 +506,9 @@ var SBWB = null;
     trayDraw(); bindPointer(); bindKeys();
     STAGE.addEventListener("click", onStageClick);
     if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(frame);
+    // the board never scrolls inside its frame: focusing something near its edge (a text box, the selection menu) scrolled it,
+    // which slid the ink off the pointer until the next redraw. (overflow:clip stops it; this is for browsers without clip)
+    frame.addEventListener("scroll", () => { if (frame.scrollLeft || frame.scrollTop) { frame.scrollLeft = 0; frame.scrollTop = 0; } });
     if (document.fonts && document.fonts.load) Promise.all(FONTS.map(f => document.fonts.load(`40px ${f[2]}`))).then(() => { MEAS.clear(); itemsDraw(true); dirty(); }).catch(() => {});
   }
   // The drawing surfaces only ever grow: a smaller board draws into the top-left of them (the frame clips the rest), so a
@@ -690,6 +695,7 @@ var SBWB = null;
     ta.value = it.s || ""; Object.assign(ta.style, {left: it.x + "px", top: it.y + "px", fontSize: it.f + "px", color: penHex(it.c), fontFamily: famOf(it.ff)});
     front.appendChild(ta); ED = {it, ta, isNew, sy: scrollY}; itemsDraw(); fitTa(); trayDraw();
     keepTaVisible(true);   // rise now, together with the keyboard, so iOS has nothing to scroll into view
+    ta.maxLength = 2000;
     ta.addEventListener("input", () => { fitTa(); keepTaVisible(); });
     [120, 450, 800].forEach(ms => setTimeout(() => { if (ED && ED.ta === ta) keepTaVisible(); }, ms));
     ta.addEventListener("pointerdown", e => e.stopPropagation());
@@ -1080,6 +1086,8 @@ var SBWB = null;
 
   /* The marker tray (tools under the board) */
   function setTool(t){ fontMenu(false); if (ED && t !== "text") endText(); if (t !== "select" && SEL) select(null); T.tool = t; saveT(); trayDraw(); dirty(true); }
+  // the open writing style or text size menu (fontMenu)
+  let FM = null;
   function trayDraw(){
     if (!tray) return;
     // Editing or selecting text shows the text options, so size and writing style apply to it
@@ -1107,6 +1115,8 @@ var SBWB = null;
       <div class="wb-hist" role="group" aria-label="Undo and redo">${b("undo", "", "Undo (Ctrl+Z)", IC.undo, false, ' class="wb-u"')}${b("redo", "", "Redo (Ctrl+Shift+Z)", IC.redo, false, ' class="wb-r"')}</div>
       <button type="button" class="wb-fold" data-wb="fold" aria-label="Hide tools" title="Hide Tools" aria-expanded="true">${IC.fold}</button>
       <div class="wb-opts">${opts}</div>`;
+    // a writing style or size menu that's open stays open across the redraw: its new button says so
+    if (FM) { const fb = tray.querySelector(`.wb-fontpick[data-id="${FM.dataset.kind}"]`); if (fb) fb.setAttribute("aria-expanded", "true"); }
     frame.dataset.tool = t0;
     miniDraw(t0);
     trayState();
@@ -1137,7 +1147,6 @@ var SBWB = null;
     if (had) (on ? m : fb) && (on ? m : fb).focus({preventScroll: true});
   }
   // A writing style
-  let FM = null;
   // kind: "font" (writing style) or "size" (text size)
   function fontMenu(open, kind){
     const wasKind = FM && FM.dataset.kind;
@@ -1530,7 +1539,7 @@ html:has(#wbHost) body,html:has(#wbHost) body *{-webkit-user-select:none;user-se
 html:has(#wbHost) body :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text}
 .wb-stage{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 10px 8px;border-radius:18px;background:linear-gradient(180deg,#EEF1F4,#D4DAE1 60%,#C5CCD4);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.08),0 8px 24px rgba(20,30,45,.16)}
 .wb-stage.wb-dk{background:linear-gradient(180deg,#5B636E,#3E454E 60%,#353B43);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.4)}
-.wb-frame{position:relative;flex:1;min-height:0;overflow:hidden;border-radius:10px;background:#FDFEFE;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;cursor:crosshair}
+.wb-frame{position:relative;flex:1;min-height:0;overflow:hidden;overflow:clip;border-radius:10px;background:#FDFEFE;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;cursor:crosshair}
 .wb-frame::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 0 0 1px rgba(0,0,0,.12),inset 0 2px 8px rgba(0,0,0,.12);pointer-events:none;z-index:2}
 .wb-frame:focus-visible{box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 55%,transparent)}
 .wb-frame[data-tool=select]{cursor:default}.wb-frame[data-tool=text]{cursor:text}.wb-frame[data-tool=hand],.wb-frame.pan-ready{cursor:grab}.wb-frame.panning{cursor:grabbing}.wb-frame[data-tool=eraser]{cursor:none}

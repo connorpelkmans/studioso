@@ -40,14 +40,14 @@ const HM = (() => {
     return (Array.isArray(t.history) ? t.history : []).map(h => { const m = h && typeof h.text === "string" ? TIME_RX.exec(h.text) : null; return m && num(h.at) ? {d: dayOf(h.at), m: Number(m[2])} : null; }).filter(x => x && x.d && x.m > 0);
   }
   /* src: {today, from (optional), courseId (optional: that course only), tasks, focusDays {day: minutes}, focusLog [{d, m, c}],
-     fcDays ({day: count} or [day]), cards [{last}], gentleLog {day: 1}}
+     fcDays ({day: count} or [day]), cards [{last}], deckRv [{day: reviews}] (each deck's rv), gentleLog {day: 1}}
      returns {day: {focus, cards, tasks, steps, min, study}} for days with anything in them */
   function series(src){
     src = src || {};
     const today = src.today, from = isDay(src.from) ? src.from : add(today, -MAXBACK), cid = src.courseId || "";
     const inR = d => isDay(d) && d >= from && d <= today;
     const sum = (map, d, n) => { if (inR(d) && n > 0) map[d] = (map[d] || 0) + n; };
-    const fTask = {}, fLog = {}, fStats = {}, cDays = {}, cCards = {}, done = {}, steps = {}, marked = {};
+    const fTask = {}, fLog = {}, fStats = {}, cDays = {}, cCards = {}, cRv = {}, done = {}, steps = {}, marked = {};
     (src.tasks || []).forEach(t => {
       if (!t || typeof t !== "object" || (cid && t.courseId !== cid)) return;
       workOf(t).forEach(e => sum(fTask, e.d, e.m));
@@ -66,9 +66,11 @@ const HM = (() => {
       Object.keys(gl).forEach(d => { if (gl[d] && inR(d)) marked[d] = 1; });
     }
     (src.cards || []).forEach(c => { if (c && !c.draft) sum(cCards, c.last, 1); });
-    const out = {}, days = new Set([fTask, fLog, fStats, cDays, cCards, done, steps, marked].flatMap(Object.keys));
+    // each deck's reviews per day (a card reviewed again on a later day only keeps its last day in c.last)
+    (Array.isArray(src.deckRv) ? src.deckRv : []).forEach(rv => { if (rv && typeof rv === "object") Object.keys(rv).forEach(d => { if (isDay(d)) sum(cRv, d, num(rv[d])); }); });
+    const out = {}, days = new Set([fTask, fLog, fStats, cDays, cCards, cRv, done, steps, marked].flatMap(Object.keys));
     days.forEach(d => {
-      const focus = Math.round(Math.max(fTask[d] || 0, fLog[d] || 0, fStats[d] || 0)), cards = Math.max(cDays[d] || 0, cCards[d] || 0), tasks = done[d] || 0, st = steps[d] || 0;
+      const focus = Math.round(Math.max(fTask[d] || 0, fLog[d] || 0, fStats[d] || 0)), cards = Math.max(cDays[d] || 0, cCards[d] || 0, cRv[d] || 0), tasks = done[d] || 0, st = steps[d] || 0;
       const min = focus + cards * CARD_MIN + tasks * TASK_MIN;
       const study = focus >= FOCUS_MIN || cards > 0 || tasks > 0 || st > 0 || !!marked[d];
       if (min > 0 || study) out[d] = {focus, cards, tasks, steps: st, min: Math.round(min * 10) / 10, study};
@@ -155,7 +157,7 @@ const HM = (() => {
     let fd = {}; try { fd = typeof SBSTATS !== "undefined" ? SBSTATS.focusDays() : {}; } catch (e) {}
     const decks = Object.values(state.decks || {}).filter(d => d && (!cid || d.courseId === cid));
     return {today: todayISO(), courseId: cid || "", tasks: allTasks(), focusDays: fd, focusLog: S().focusLog, fcDays: S().fcDays,
-      cards: decks.flatMap(d => Array.isArray(d.cards) ? d.cards : []), gentleLog: (S().gentle || {}).log};
+      cards: decks.flatMap(d => Array.isArray(d.cards) ? d.cards : []), deckRv: decks.map(d => d.rv), gentleLog: (S().gentle || {}).log};
   }
   let MEMO = {};
   function data(cid){

@@ -100,4 +100,21 @@ const forT = (list, kind) => list.filter(r => r.taskId === "t1" && (!kind || r.k
   eq(C.taskAlarms({due: "2026-11-04", time: "17:00", remind: "off", remindAlso: ["1w"]}, "app", cfg), [], "No Reminder still means none");
 }
 
+
+// Shifts (Availability) and check-ins after the due time (workflow simulation: Lucia's clinicals, Ryan's late check-ins)
+{
+  const tasks = [T({id: "lab", title: "Lab 4", due: "2026-11-02", time: "20:00"}), T({id: "hw", title: "Connect HW 9", due: "2026-11-02", time: "23:59"})];
+  const cfg = {quiet: false, tasks: true, dayBefore: false, hoursBefore: true, hours: 2, nag: false, morning: false, cards: false, nudges: false, events: false, checkin: true};
+  const base = {now: NOW, tasks, occ: [], cards: [], cfg, top: "", snoozes: [], smart: []};
+  const free = R.compute(Object.assign({}, base, {checkins: [{id: "ck", taskId: "hw", at: at("2026-11-03", "00:45"), title: "Did you get to Connect HW 9?"}]}));
+  ok(!free.some(r => r.kind === "checkin"), "a check-in that would come after its task is due is dropped");
+  const lab0 = free.find(r => r.taskId === "lab" && r.kind === "task");
+  ok(lab0 && hm(lab0.at) === "18:00", "no shift: two hours before, " + (lab0 && hm(lab0.at)));
+  const shift = R.compute(Object.assign({}, base, {busy: [{s: at("2026-11-02", "17:00"), e: at("2026-11-02", "19:00")}]}));
+  const lab1 = shift.find(r => r.taskId === "lab" && r.kind === "task");
+  ok(lab1 && hm(lab1.at) === "19:00", "a reminder during a shift waits until the shift ends: " + (lab1 && hm(lab1.at)));
+  const late = R.compute(Object.assign({}, base, {busy: [{s: at("2026-11-02", "17:00"), e: at("2026-11-02", "21:00")}]}));
+  const lab2 = late.find(r => r.taskId === "lab" && r.kind === "task");
+  ok(lab2 && hm(lab2.at) === "16:55", "a shift that runs past the due time: the reminder comes just before it starts: " + (lab2 && hm(lab2.at)));
+}
 console.log(`reminders-more: ${n} checks passed`);

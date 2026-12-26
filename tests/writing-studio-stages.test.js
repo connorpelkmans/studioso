@@ -82,4 +82,34 @@ ok(RBC.unpack(r2).rows[2].status === "OK" && RBC.unpack(r2).summary === "s2", "a
 ok(RBC.hash("abc") === RBC.hash("abc") && RBC.hash("abc") !== RBC.hash("abd"), "a draft's hash says whether it changed");
 ok(RBC.looks("Rubric\n- Thesis is clear and arguable\n- Evidence from 3 sources", lines) && RBC.looks("- Thesis (20 points)\n- Evidence (30 points)", lines) && !RBC.looks("Write 1500 words about cities.\nUse MLA.", lines), "notes that read like a rubric");
 
+
+/* What a task is: writing or not, and whether its sources are asked for */
+{
+  const rd = (t, q, m) => { const r = STAGE.reads(t, q, m || 0); return (r.writing ? "w" : "-") + (r.sources ? "s" : "-"); };
+  ok(["Chapter 5 Exercises", "Build the App Prototype", "Lab 4 Data Sheet", "Unit 3 Review Sheet", "Past Paper 2023", "Paper Chromatography"].every(t => rd(t, "Do 1 to 20") === "--"), "problems, builds and review sheets aren't writing");
+  ok(rd("Reflection on Clinical Day", "One page.") === "w-" && rd("Persuasive Essay", "800 words") === "w-", "writing that doesn't mention sources");
+  ok(rd("Argument Essay", "Cite 3 sources") === "ws" && rd("Research Paper: Sleep", "") === "ws" && rd("Final project", "Write it up in 1,500 words, APA") === "ws" && rd("Essay 2", "", 4) === "ws", "writing with sources");
+  ok(rd("Personal Essay", "600 words. No outside sources.") === "w-", "told to use none: no research");
+  ok(STAGE.of({noSrc: true}).key === "draft" && /not started/.test(STAGE.of({noSrc: true}).line) && STAGE.of({}).key === "research" && STAGE.of({noSrc: true, src: 1}).key === STAGE.of({src: 1}).key, "nothing yet and no sources asked for: it starts at Draft; once there's a source, the stages run as for any paper");
+}
+/* Progress: a draft in Writing Studio is never taken back by steps added later */
+{
+  const progress = new Function("MILESTONE", "allTasks", between("const examSpread = ", "function hoursLeft(t){").replace(/^[^\n]*\n/, "") + ";return progress;")(() => false, () => []);
+  const P = (pct, done, total, dr) => progress({id: "t", status: "doing", pct, checklist: Array.from({length: total}, (_, i) => ({id: "c" + i, done: i < done})), ws: dr ? {draft: {t: "words"}} : undefined}).frac;
+  ok(P(71, 0, 2, true) === 0.71 && P(20, 1, 2, true) === 0.5, "with a draft, the larger of the draft's and the checklist's");
+  ok(P(71, 0, 2, false) === 0 && P(71, 1, 2, false) === 0.5 && P(71, 0, 0, false) === 0.71, "without one, the checklist's alone, as before");
+  ok(progress({id: "t", status: "done", pct: 71, checklist: [{id: "c"}], ws: {draft: {t: "x"}}}).frac === 0, "a finished task keeps the checklist rule");
+}
+/* Rubric Check: where a quote is, the steps a re-check meets, the line above the outline */
+{
+  const dr = "One. “Sleep helps\nmemory” – it's clear. Two.";
+  const at = RBC.place('"sleep helps memory" - it\'s clear.', dr); ok(at && dr.slice(at.at, at.at + at.len) === "“Sleep helps\nmemory” – it's clear.", "a quote is found in the draft whatever its quotes, dashes and line breaks: " + JSON.stringify(at));
+  ok(RBC.place("not in there", dr) === null && RBC.place("", dr) === null && RBC.place("a.*b(", dr) === null, "one that isn't there is nothing");
+  const rows = [{t: "Use of evidence (30 points)", status: "Weak", tip: "Add a source."}, {t: "Clear thesis", status: "Missing", tip: ""}, {t: "Grammar", status: "Strong"}];
+  let id = 0; const st = RBC.steps(rows, [], () => "s" + ++id); ok(st.length === 2 && st.every(x => x.rb && !x.done), "a step remembers the criterion it came from: " + JSON.stringify(st));
+  const again = rows.map((r, i) => Object.assign({}, r, {status: i ? r.status : "OK"}));
+  ok(RBC.stepsMet(again, st).map(x => x.id).join() === "s1" && RBC.stepsMet(rows, st).length === 0, "after a better check, only the met criterion's step is offered");
+  ok(RBC.stepsMet(again, [{id: "o", text: "Use of evidence (30 points): Add a source.", done: false}, {id: "m", text: "My own step", done: false}, {id: "d", rb: st[0].rb, done: true}]).map(x => x.id).join() === "o", "one from before by its name; the student's own steps and ticked ones never");
+  ok(RBC.gradedOn(RBC.criteria("- Clear thesis (25 points)\n- Use of evidence, at least 4 sources (30 points)\n- Grammar", lines)) === "Use of evidence 30 · Clear thesis 25 · Grammar", "what it's graded on, the most points first: " + RBC.gradedOn(RBC.criteria("- Clear thesis (25 points)\n- Use of evidence, at least 4 sources (30 points)\n- Grammar", lines)));
+}
 console.log(`writing-studio-stages: ${n} checks passed`);

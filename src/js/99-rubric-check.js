@@ -65,6 +65,12 @@ const RBC = (() => {
     for (let k = Math.min(20, w.length); k >= Math.min(4, w.length); k--) { const q2 = w.slice(0, k).join(" "), f = flat(q2).replace(/[.…,;:]+$/, ""); if (f.length >= 3 && d.includes(f)) return q2; }
     return "";
   }
+  // where a quote is in the draft as it's written there: {at, len}, or null (the draft changed, or it isn't word for word)
+  function place(q, draft){
+    const w = words(q); if (!w.length) return null;
+    const rx = w.map(x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/['‘’]/g, "['‘’]").replace(/["“”]/g, '["“”]').replace(/[-–—]/g, "[-–—]")).join("\\s+");
+    try { const m = new RegExp(rx, "i").exec(String(draft || "")); return m ? {at: m.index, len: m[0].length} : null; } catch (e) { return null; }
+  }
   const statusOf = s => { const k = String(s || "").trim().toLowerCase(); return STATUSES.find(x => x.toLowerCase() === k) || (k === "okay" || k === "adequate" ? "OK" : k === "missing or not addressed" ? "Missing" : ""); };
   // The AI's reply, checked: {summary, rows: [{t, pts, status, quote, tip}], skipped}; null when it makes no sense
   function parse(data, crits, draft){
@@ -82,11 +88,16 @@ const RBC = (() => {
     rows.sort((a, b) => a.n - b.n);
     return {summary: String(data.summary || "").replace(/\s+/g, " ").trim().slice(0, 700), rows: rows.slice(0, 20), skipped: crits.length ? crits.length - rows.length : 0};
   }
+  const critKey = t => flat(t).replace(/[^a-z0-9]+/g, " ").trim();
+  // Steps still open for a criterion this check found OK or Strong (rb says which criterion a step came from; older ones start with its name)
+  const stepsMet = (rows, checklist) => (checklist || []).filter(x => x && !x.done).map(x => {
+    const r = (rows || []).find(y => x.rb ? x.rb === critKey(y.t) : flat(x.text).startsWith(flat(y.t) + ":")); return r && (r.status === "Strong" || r.status === "OK") ? {id: x.id, t: nameOf(r)} : null;
+  }).filter(Boolean);
   // Checklist steps for the weak and missing criteria not already on the task
   function steps(rows, checklist, mkId){
     const have = (checklist || []).map(x => flat(x.text));
     return rows.filter(r => r.status === "Weak" || r.status === "Missing").filter(r => { const k = flat(r.t); if (have.some(h => h.startsWith(k))) return false; have.push(k); return true; })
-      .map(r => ({id: mkId(), text: (r.t + (r.tip ? ": " + r.tip : "")).slice(0, 200), done: false}));
+      .map(r => ({id: mkId(), text: (r.t + (r.tip ? ": " + r.tip : "")).slice(0, 200), done: false, rb: critKey(r.t)}));
   }
   const SYSTEM = "You review a student's draft against their assignment's rubric and give feedback before they hand it in. Write the summary and every suggestion in the language the draft is written in (a Spanish draft gets feedback in Spanish); keep each criterion's name as the rubric words it. " +
     "For each rubric criterion, judge how well the draft meets it right now. status: Strong (clearly meets it at the top level), OK (meets it but could be stronger), Weak (tries but falls short) or Missing (not addressed at all). " +
@@ -101,7 +112,7 @@ const RBC = (() => {
     const cr = o.crits.length ? `RUBRIC CRITERIA (judge every one, in this order; n is its number):\n${o.crits.map((c, i) => `${i + 1}. ${c.t}${c.pts != null ? ` (${c.pts} points)` : ""}`).join("\n")}\n\nTHE FULL RUBRIC:\n` : "RUBRIC (find its criteria, at most 15, and judge each one):\n";
     // (the task's own instructions, without the rubric: a required length or number of sources the rubric itself may not state)
     const brief = String(o.brief || "").trim().slice(0, 2000);
-    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n${brief ? `ASSIGNMENT INSTRUCTIONS (from the student's task; if the draft is far from a required length or count given here, say so first in the summary):\n${brief}\n` : ""}\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.total} words${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
+    return `ASSIGNMENT: ${o.title}${o.course ? ` (${o.course})` : ""}\n${brief ? `ASSIGNMENT INSTRUCTIONS (from the student's task; if the draft is far from a required length or count given here, say so first in the summary):\n${brief}\n` : ""}\n${cr}${o.rubric.slice(0, 15000)}\n\nSTUDENT DRAFT (about ${o.draft.body && o.draft.body < o.draft.total ? `${o.draft.body} words, not counting its reference list` : `${o.draft.total} words`}${o.draft.cut ? `; shortened to its first and last parts, about ${o.draft.kept} words, so don't mark something Missing only because it could be in the left-out middle: say so in the suggestion instead` : ""}):\n<<<\n${o.draft.text}\n>>>`;
   }
   /* The likely score. Each level is a band of its criterion's points (Strong 90 to 100%, OK 75 to 90%, Weak 50 to 70%, Missing 0 to 30%);
      the likely score is the bands added up. With points on every criterion and every criterion checked it is a number out of the
@@ -136,7 +147,7 @@ const RBC = (() => {
   // What changed since the run before: the likely score (in points when both runs have the same total, else percent), and each criterion that moved a level
   function delta(prev, cur){
     if (!prev || !cur || !prev.sc || !cur.sc) return null;
-    const same = prev.sc.exact && cur.sc.exact && prev.sc.max === cur.sc.max, key = r => flat(r.t).replace(/[^a-z0-9]+/g, " ").trim();
+    const same = prev.sc.exact && cur.sc.exact && prev.sc.max === cur.sc.max, key = r => critKey(r.t);
     const was = {}; (prev.rows || []).forEach(r => { was[key(r)] = r.s; });
     const moved = (cur.rows || []).map(r => ({t: nameOf({t: r.t, pts: r.pts}), from: was[key(r)], to: r.s})).filter(x => x.from && x.from !== x.to);
     const rank = st => STATUSES.length - STATUSES.indexOf(st);
@@ -145,7 +156,9 @@ const RBC = (() => {
   }
   // Does this text read like a rubric: two or more criteria, and either points on two of them or the word for it
   const looks = (text, lines) => { const c = criteria(text, lines); return c.length >= 2 && (c.filter(x => x.pts != null).length >= 2 || /\b(rubric|criteria|marking scheme|marking guide|grading scheme|graded on|marked on)\b/i.test(String(text || ""))); };
-  return {STATUSES, eligible, criteria, lmsText, clip, quote, parse, steps, prompt, SYSTEM, SCHEMA, ptsOf, BAND, score, atRisk, fixes, nameOf, hash, pack, unpack, runsOf, keep, delta, looks};
+  // The criteria as one short line, the most points first: "Use of evidence 30 · Thesis and argument 25"
+  const gradedOn = crits => (crits || []).slice().sort((a, b) => (Number(b.pts) || 0) - (Number(a.pts) || 0)).map(c => { const n = nameOf(c), s = n.split(/[:;,(]| - /)[0].trim() || n; return (s.length > 34 ? s.slice(0, 33).trim() + "…" : s) + (Number(c.pts) > 0 ? " " + c.pts : ""); }).join(" · ");
+  return {STATUSES, eligible, criteria, lmsText, clip, quote, place, parse, steps, stepsMet, gradedOn, prompt, SYSTEM, SCHEMA, ptsOf, BAND, score, atRisk, fixes, nameOf, hash, pack, unpack, runsOf, keep, delta, looks};
 })();
 /*RUBRIC-END*/
 
@@ -156,11 +169,11 @@ const locked = () => !!(window.SBPRO && SBPRO.locked());
 // locked for this task: the free plan, unless it's the term's free paper or presentation ("one of each", PLAN.unlocked), where
 // Rubric Check is open with no count until it's due
 const lockedFor = id => locked() && !(typeof PLAN !== "undefined" && PLAN && PLAN.unlocked && PLAN.unlocked(id));
-const left = id => { try { return PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
+const left = id => { try { return PLAN.shownLeft ? PLAN.shownLeft("rubric", id) : PLAN.runsLeft("rubric", id); } catch (e) { return 0; } };
 // a free account can open it for this paper: a free check left for it, or the check it already got (to read again)
 const canFree = id => !lockedFor(id) || left(id) > 0 || (R.tid === id && !!(R.res || R.busy)) || RBC.runsOf(state.tasks[id]).length > 0;
 const LMS_F = ["cv", "bs", "bb", "md", "sg", "gc"];
-const R = {tid: "", view: "form", rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, err: "", busy: false, cut: null, saved: 0, ac: null, el: null};
+const R = {tid: "", view: "form", rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, err: "", busy: false, cut: null, saved: 0, ac: null, el: null, rubNew: false, draftNew: false, wsKey: "", late: 0, show: -1};
 const WS_SRC = "Your paper, from Writing Studio.";
 // A check that's still running is set aside (not stopped) when you tap away, and comes back when you open Rubric Check again
 const KEY = id => "rubric:" + id;
@@ -223,8 +236,27 @@ function load(t){
   const run = lastRun(t); if (!run || R.busy) return;
   R.res = RBC.unpack(run); R.run = run; R.cut = run.cut ? {cut: true, total: run.w, kept: Number(run.cut) > 1 ? Number(run.cut) : 0} : null;
 }
+const bodyLen = s => { try { return window.SBWRITE ? SBWRITE.CITE.bodyOf(s).trim().split(/\s+/).filter(Boolean).length : 0; } catch (e) { return 0; } };
 // The paper in Writing Studio's My Doc, when this task has one: the draft to check, so it isn't pasted twice
 const wsDraft = id => { try { return window.SBWRITE && SBWRITE.draftOf ? String(SBWRITE.draftOf(id) || "") : ""; } catch (e) { return ""; } };
+/* What the student adds here is kept as it goes, quietly (a moment after the last key, and at once when they move on): the rubric on the
+   task, and the draft on the paper's My Doc in Writing Studio, only when My Doc is empty (R.wsKey: the version put there from here, so
+   it can go on being kept; anything else on My Doc is never written over). */
+function keepTyped(){
+  clearTimeout(R.late); const t = state.tasks[R.tid]; if (!t) return;
+  const say = (k, x) => { const e = R.el && R.el.querySelector(`[data-rb-${k}src]`); if (e && !e.textContent) e.textContent = x; };
+  if (R.rubNew) {
+    R.rubNew = false; const x = R.rubric.trim().slice(0, 12000);
+    if (x && x !== String(t.rubricText || "").trim()) { applyChanges([{kind: "task", id: t.id, after: Object.assign(clone(t), {rubricText: x})}], null); say("rub", "Saved with this task."); }
+  }
+  if (R.draftNew && !R.embed) { R.draftNew = false; const k = window.SBWRITE && SBWRITE.keepDraft ? SBWRITE.keepDraft(t.id, R.draft, R.wsKey) : null; if (k != null) { R.wsKey = k; if (k) say("draft", "Saved on this paper's My Doc."); } }
+}
+const keepSoon = () => { clearTimeout(R.late); R.late = setTimeout(keepTyped, 1500); };
+dlg.addEventListener("close", keepTyped);
+addEventListener("pagehide", keepTyped);
+document.addEventListener("visibilitychange", () => { if (document.hidden) keepTyped(); });
+// is the draft in the form on My Doc (or about to be)
+const onMyDoc = t => !/^Your recorded talk/.test(R.draftSrc) && (!!R.embed || R.draftSrc === WS_SRC || !!(window.SBWRITE && SBWRITE.canKeep && SBWRITE.canKeep(t.id, R.wsKey)));
 /* The one way in, for the free plan and Pro alike. o (optional): a draft to check that isn't a paper, e.g. the words of a recorded
    talk: {draft: "its text", src: "Your recorded talk."} (or just the text). */
 function open(id, o){
@@ -233,11 +265,14 @@ function open(id, o){
   // a check already done for this task can always be opened again; starting a new one needs a free run (or Pro)
   // (with none left it still opens where it lives, on the shared locked look over this rubric's criteria)
   const lk = !canFree(id);
+  if (R.tid !== id || R.embed) keepTyped();
   if (!given && !lk && sheetResume(KEY(id))) return;
-  if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null}); R.embed = null; R.fromWS = false; }
+  if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, wsKey: ""}); R.embed = null; R.fromWS = false; }
   if (!R.res) load(t);
   if (given && given.draft.trim()) { R.draft = given.draft; R.draftSrc = String(given.src || "") || "The text you sent here."; }
-  else if (!R.draft.trim() || R.draftSrc === WS_SRC) { const d = wsDraft(id); if (d.trim()) { R.draft = d; R.draftSrc = WS_SRC; } }
+  else if (!R.draft.trim() || R.draftSrc === WS_SRC || /^Your recorded talk/.test(R.draftSrc)) { const d = wsDraft(id); if (d.trim()) { R.draft = d; R.draftSrc = WS_SRC; } else {
+    // a talk that was recorded: what was said in it (the newest recording)
+    const s = window.SBPRESENT && SBPRESENT.saidFor ? SBPRESENT.saidFor(t) : null; if (s && s.text) { R.draft = s.text; R.draftSrc = `Your recorded talk, ${new Date(s.at).toLocaleDateString(undefined, {month: "short", day: "numeric"})}.`; } } }
   Object.assign(R, {view: lk ? "locked" : own() ? (R.res && !(given && given.draft.trim()) ? "result" : "form") : R.res ? "result" : "nokey", err: "", busy: false, saved: 0});
   draw();
   fillRubric(t);
@@ -250,15 +285,15 @@ function fillRubric(t){
 const pill = s => `<span class="rbx-st st-${s.toLowerCase()}">${esc(s)}</span>`;
 function formHtml(t){
   const cr = crits(), files = Object.values(state.files).filter(f => isDoc(f) && f.id !== R.rubFid && (f.taskIds.includes(t.id) || (t.courseId && f.courseId === t.courseId))).sort((a, b) => (b.taskIds.includes(t.id) - a.taskIds.includes(t.id)) || String(a.name).localeCompare(String(b.name))).slice(0, 40);
-  const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0;
+  const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0, nb = R.fromWS && bodyLen(R.draft) || n;
   // in Writing Studio the draft is the paper on My Doc (the rubric is all there is to add)
-  const draftPart = R.embed ? (R.fromWS ? `<p class="mini rbx-from" style="margin:0">Checking your paper from My Doc (about ${n.toLocaleString()} words).</p>` : `<div class="rbx-row"><span class="mini">Add your paper on My Doc first: Rubric Check reads it from there.</span><button type="button" class="btn small" data-ws-go="doc">Go to My Doc</button></div>`) : null;
+  const draftPart = R.embed ? (R.fromWS ? `<p class="mini rbx-from" style="margin:0">Checking your paper from My Doc (about ${nb.toLocaleString()} words${nb < n ? ", not counting its reference list" : ""}).</p>` : `<div class="rbx-row"><span class="mini">Add your paper on My Doc first: Rubric Check reads it from there.</span><button type="button" class="btn small" data-ws-go="doc">Go to My Doc</button></div>`) : null;
   return `<p style="margin:0">Add the rubric, and see which criteria your ${R.embed ? "paper" : "draft"} looks weak on before you submit. It gives feedback only: it never writes or rewrites your work.</p>${lastTimeHtml(t)}
     <label class="f"><span class="lh">Rubric <span class="hint" data-rb-cr>${cr.length ? `${cr.length} criteri${cr.length === 1 ? "on" : "a"} found` : ""}</span></span><textarea data-rb-rub rows="6" data-noenter placeholder="- Clear thesis that takes a position (20 points)&#10;- Uses at least 4 scholarly sources (15 points)&#10;- Addresses a counterargument (15 points)">${esc(R.rubric)}</textarea></label>
     <div class="rbx-row"><span class="mini" data-rb-rubsrc>${esc(R.rubSrc)}</span><label class="btn small rbx-pick">Choose a File<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-rubfile class="sr" tabindex="-1" aria-label="Choose the rubric file"></label></div>
     ${draftPart != null ? draftPart : `<label class="f"><span class="lh">Your Draft <span class="hint" data-rb-n>${n ? `about ${n} words` : ""}</span></span><textarea data-rb-draft rows="8" data-noenter placeholder="Paste your draft here">${esc(R.draft)}</textarea></label>
     <div class="rbx-row"><span class="mini" data-rb-draftsrc>${esc(R.draftSrc)}</span><label class="btn small rbx-pick">Upload Draft<input type="file" accept=".pdf,.docx,.txt,.md,application/pdf,text/plain" data-rb-draftfile class="sr" tabindex="-1" aria-label="Choose your draft file"></label>${files.length ? `<select data-rb-draftpick aria-label="Use a file in Studyboard"><option value="">Or use a file in Studyboard</option>${files.map(f => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join("")}</select>` : ""}</div>`}
-    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}${ownKey() ? ", with your own AI key," : ""} to check it. Studyboard doesn't keep a copy.</p>
+    <p class="mini rbx-priv" style="margin:0">Your draft is sent only to ${esc(who())}${ownKey() ? ", with your own AI key," : ""} to check it. ${onMyDoc(t) ? "It's kept only with this paper, on My Doc in Writing Studio." : "Studyboard doesn't keep a copy."}</p>
     ${R.err ? `<p class="mini rbx-err" role="alert" style="margin:0">${esc(R.err)}</p>` : ""}`;
 }
 const num = n => (Math.round(Number(n) * 10) / 10).toLocaleString();
@@ -311,14 +346,17 @@ function scoreHtml(t){
 function resultHtml(t){
   const r = R.res, fx = RBC.fixes(r.rows), strong = r.rows.filter(x => x.status === "Strong"), hasPts = r.rows.every(x => Number(x.pts) > 0);
   const weak = r.rows.filter(x => x.status === "Weak" || x.status === "Missing").length;
+  const at = x => window.SBWRITE && SBWRITE.draftView ? RBC.place(x.quote, R.draft) : null;
+  const met = RBC.stepsMet(r.rows, t.checklist);
   const item = x => { const risk = Math.round(RBC.atRisk(x) * 2) / 2; return `<li class="rbx-item st-${x.status.toLowerCase()}"><div class="rbx-top">${pill(x.status)}<b>${esc(RBC.nameOf(x))}</b>${x.pts != null ? `<span class="mini rbx-pts">${x.status !== "Strong" && hasPts && risk >= 1 ? `about ${num(risk)} of ${esc(num(x.pts))} points at risk` : `${esc(num(x.pts))} points`}</span>` : ""}</div>
-      ${x.quote ? `<p class="rbx-q mini">From your draft: “${esc(x.quote)}”</p>` : x.status === "Missing" ? `<p class="rbx-q mini">Not found in your draft.</p>` : ""}
+      ${x.quote ? `<p class="rbx-q mini">From your draft: “${esc(x.quote)}”${at(x) ? ` <button type="button" class="link-btn rbx-show" data-rb-show="${x.n}" aria-expanded="${R.show === x.n}">${R.show === x.n ? "Hide" : "Show in Draft"}</button>` : ""}</p>${R.show === x.n && at(x) ? SBWRITE.draftView(R.draft, at(x)) : ""}` : x.status === "Missing" ? `<p class="rbx-q mini">Not found in your draft.</p>` : ""}
       ${x.tip ? `<p class="rbx-tip">${esc(x.tip)}</p>` : ""}</li>`; };
-  return `${scoreHtml(t)}${lastTimeHtml(t)}
+  return `${R.err ? `<p class="mini rbx-err" role="alert" style="margin:0">${esc(R.err)}</p>` : R.busy ? `<p class="mini" role="status" style="margin:0">Checking your draft again…</p>` : ""}${scoreHtml(t)}${lastTimeHtml(t)}
+    ${met.length && !R.busy ? `<div class="rbx-met" role="status"><span>${met.length === 1 ? "1 step looks" : met.length + " steps look"} done now: ${esc(met.map(m => m.t.split(/[:,(]/)[0].trim()).join(", "))}.</span><button type="button" class="btn small" data-rb-tick>${met.length === 1 ? "Tick It" : "Tick Them"}</button></div>` : ""}
     ${r.summary ? `<p class="rbx-sum" style="margin:0">${esc(r.summary)}</p>` : ""}
     ${fx.length ? `<h3 class="fsec rbx-h">${fx.length === 1 ? "Fix This First" : `Fix These ${fx.length}`}<span class="mini">${hasPts ? "Most points at risk first" : "Biggest gap first"}</span></h3><ol class="rbx-list rbx-fixes">${fx.map(item).join("")}</ol>` : `<p class="rbx-ok" style="margin:0">Every criterion looks strong.</p>`}
     ${strong.length ? `<h3 class="fsec rbx-h">Already Strong<span class="mini">${strong.length}</span></h3><ul class="rbx-list rbx-strong">${strong.map(item).join("")}</ul>` : ""}
-    ${R.run && R.run.h && R.draft.trim() && RBC.hash(R.draft.trim()) !== R.run.h ? `<p class="mini rbx-stale" role="status" style="margin:0">Your draft changed since this check (${esc(agoTxt(R.run.at))}). Check again to see where it stands now.</p>` : ""}
+    ${R.run && R.run.h && R.draft.trim() && RBC.hash(R.draft.trim()) !== R.run.h ? `<p class="mini rbx-stale" role="status" style="margin:0">Your draft changed since this check (${esc(agoTxt(R.run.at))}). Check again to see where it stands now. <button type="button" class="link-btn" data-rb-form>Change the Rubric</button></p>` : ""}
     ${r.skipped > 0 ? `<p class="mini" style="margin:0">${r.skipped} criteri${r.skipped === 1 ? "on wasn't" : "a weren't"} checked. Check again to include ${r.skipped === 1 ? "it" : "them"}.</p>` : ""}
     ${R.cut && R.cut.cut ? `<p class="mini" style="margin:0">Your draft is long (about ${R.cut.total} words), so the check read its first and last parts${R.cut.kept ? `, about ${R.cut.kept} words` : ""}.</p>` : ""}
     <p class="mini" style="margin:0">This is feedback to help you revise. Your writing stays your own: Rubric Check never writes or rewrites your work.${weak && !R.saved ? " Add the weak spots as steps on this task to work through them." : ""}</p>`;
@@ -356,7 +394,7 @@ function parts(t){
   } else if (R.view === "result" && R.res) {
     const weak = R.res.rows.filter(x => x.status === "Weak" || x.status === "Missing").length, add = RBC.steps(R.res.rows, t.checklist, () => "x").length;
     body = resultHtml(t);
-    foot = `<button type="button" class="btn" data-rb-back>Check Again</button><button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span>${weak ? `<button type="button" class="btn primary" data-rb-save ${add && !R.saved ? "" : "disabled"}>${R.saved ? `Added ${R.saved} Step${R.saved === 1 ? "" : "s"}` : add ? `Add ${add} Step${add === 1 ? "" : "s"} to This Task` : "Already on This Task"}</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}`;
+    foot = `<button type="button" class="btn" data-rb-back="again" ${R.busy ? "disabled" : ""}>${R.busy ? "Checking…" : "Check Again"}</button><button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span>${weak ? `<button type="button" class="btn primary" data-rb-save ${add && !R.saved ? "" : "disabled"}>${R.saved ? `Added ${R.saved} Step${R.saved === 1 ? "" : "s"}` : add ? `Add ${add} Step${add === 1 ? "" : "s"} to This Task` : "Already on This Task"}</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`}`;
   } else {
     body = formHtml(t);
     foot = `<button type="button" class="btn" data-act="edit-task" data-id="${esc(t.id)}">Back to Task</button><span class="spacer"></span><button type="button" class="btn primary ai-btn" data-rb-go ${R.busy ? "disabled" : ""}>${AI_ICON} ${R.busy ? "Checking…" : "Check My Draft"}</button>`;
@@ -367,7 +405,8 @@ function parts(t){
 hook("unlocked", id => { if (R.tid === id && R.view === "locked") { R.view = "form"; if (R.embed) R.embed.redraw(); else if (shown()) draw(); } });
 /* Writing Studio's Rubric tab: the same check, drawn in Writing Studio (its draft is the paper on My Doc); redraw draws Writing Studio */
 function tab(t, draftText, redraw){
-  if (R.tid !== t.id) { if (R.tid && !R.embed) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: t.id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, auto: false, view: "form", err: "", saved: 0}); }
+  if (R.tid !== t.id || !R.embed) keepTyped();
+  if (R.tid !== t.id) { if (R.tid && !R.embed) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: t.id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, auto: false, view: "form", err: "", saved: 0, wsKey: ""}); }
   // a check saved on the paper is there again after the app was closed
   if (!R.res && !R.busy && lastRun(t)) { load(t); if (R.view === "form" && !R.err) R.view = "result"; }
   if (!R.embed) { R.auto = false; if (sheetKept(KEY(t.id))) sheetDrop(KEY(t.id)); }
@@ -379,16 +418,23 @@ function tab(t, draftText, redraw){
   return {body: `<div class="rbx-in">${p.body}</div>`, foot: p.foot};
 }
 function tabWire(el, t){ R.el = el; wire(t); if (R.err && R.view === "form") { const e = el.querySelector(".rbx-err"); if (e && typeof aiShowStatus === "function") aiShowStatus(e); } }
-const tabOff = () => { R.embed = null; };
+const tabOff = () => { if (R.embed) keepTyped(); R.embed = null; };
 function wire(t){
   const q = s => R.el.querySelector(s);
   const su = q("[data-rb-setup]"); if (su) su.addEventListener("click", () => { const id = R.tid, emb = !!R.embed; aiSetupSheet(true, {back: () => emb && window.SBWRITE ? SBWRITE.open(id, "rubric") : open(id)}); });
-  const bk = q("[data-rb-back]"); if (bk) bk.addEventListener("click", () => { R.view = "form"; R.err = ""; draw(); if (!R.embed) fillRubric(t); });
+  const toForm = () => { R.view = "form"; R.err = ""; draw(); fillRubric(t); };
+  [q("[data-rb-back]"), q("[data-rb-form]")].forEach(b => { if (b) b.addEventListener("click", b.dataset.rbBack === "again" ? () => again(t.id) : toForm); });
+  R.el.querySelectorAll("[data-rb-show]").forEach(b => b.addEventListener("click", () => { const n = Number(b.dataset.rbShow); R.show = R.show === n ? -1 : n; draw(); const e = R.el.querySelector(`[data-rb-show="${n}"]`); if (e) e.focus({preventScroll: true}); }));
+  { const mk = q(".ws-dv .ws-mark"); if (mk && !R.embed) { const dv = mk.closest(".ws-dv"); dv.scrollTop = Math.max(0, mk.getBoundingClientRect().top - dv.getBoundingClientRect().top + dv.scrollTop - 40); } }
+  const tk = q("[data-rb-tick]"); if (tk) tk.addEventListener("click", () => {
+    const x = state.tasks[t.id]; if (!x || !R.res) return; const ids = RBC.stepsMet(R.res.rows, x.checklist).map(m => m.id); if (!ids.length) return;
+    applyChanges([{kind: "task", id: x.id, after: Object.assign(clone(x), {checklist: x.checklist.map(c => ids.includes(c.id) ? Object.assign({}, c, {done: true}) : c)})}], `Ticked ${ids.length} step${ids.length === 1 ? "" : "s"} on ${x.title}`); draw();
+  });
   const sv = q("[data-rb-save]"); if (sv) sv.addEventListener("click", () => save(t.id));
   const rub = q("[data-rb-rub]"), dr = q("[data-rb-draft]");
-  if (rub) rub.addEventListener("input", () => { R.rubric = rub.value; R.rubSrc = ""; const c = crits().length, h = q("[data-rb-cr]"), s = q("[data-rb-rubsrc]"); if (h) h.textContent = c ? `${c} criteri${c === 1 ? "on" : "a"} found` : ""; if (s) s.textContent = ""; });
-  if (dr) dr.addEventListener("input", () => { R.draft = dr.value; R.draftSrc = ""; const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0, h = q("[data-rb-n]"), s = q("[data-rb-draftsrc]"); if (h) h.textContent = n ? `about ${n} words` : ""; if (s) s.textContent = ""; });
-  const take = (which, text, src) => { if (which === "rub") { R.rubric = text; R.rubSrc = src; } else { R.draft = text; R.draftSrc = src; } R.err = ""; draw(); };
+  if (rub) rub.addEventListener("input", () => { R.rubric = rub.value; R.rubSrc = ""; R.rubNew = true; keepSoon(); const c = crits().length, h = q("[data-rb-cr]"), s = q("[data-rb-rubsrc]"); if (h) h.textContent = c ? `${c} criteri${c === 1 ? "on" : "a"} found` : ""; if (s) s.textContent = ""; });
+  if (dr) dr.addEventListener("input", () => { R.draft = dr.value; R.draftSrc = ""; R.draftNew = true; keepSoon(); const n = R.draft.trim() ? R.draft.trim().split(/\s+/).length : 0, h = q("[data-rb-n]"), s = q("[data-rb-draftsrc]"); if (h) h.textContent = n ? `about ${n} words` : ""; if (s) s.textContent = ""; });
+  const take = (which, text, src) => { if (which === "rub") { R.rubric = text; R.rubSrc = src; R.rubNew = true; } else { R.draft = text; R.draftSrc = src; R.draftNew = true; } R.err = ""; keepTyped(); draw(); };
   const fail = msg => { R.err = msg; draw(); };
   [["rub", "[data-rb-rubfile]"], ["draft", "[data-rb-draftfile]"]].forEach(([which, sel]) => { const inp = q(sel); if (inp) inp.addEventListener("change", async () => {
     const f = inp.files && inp.files[0]; if (!f) return;
@@ -404,6 +450,16 @@ function wire(t){
   });
   const go = q("[data-rb-go]"); if (go) go.addEventListener("click", () => run(t.id));
 }
+/* Check Again: a draft that changed since the last check is checked straight away. The same draft, or a rubric that can't be found,
+   opens the form instead; so does the free plan's own check, so the month's one is never spent by a tap on a result. */
+async function again(id){
+  const t = state.tasks[id]; if (!t || R.busy) return;
+  if (R.tid !== id) return;
+  if (!R.rubric.trim()) { const a = await autoRubric(t); if (a && R.tid === id && !R.rubric.trim()) { R.rubric = a.text; R.rubSrc = a.src; R.rubFid = a.fid || ""; } }
+  const d = R.draft.trim(), changed = !!d && !!R.run && RBC.hash(d) !== R.run.h;
+  if (changed && R.rubric.trim() && own() && !lockedFor(id) && d.split(/\s+/).length >= 30) { R.view = "result"; await run(id); return; }
+  R.view = own() ? "form" : "nokey"; R.err = ""; draw(); fillRubric(t);
+}
 async function run(id){
   const t = state.tasks[id]; if (!t || R.busy) return;
   if (!own()) { R.view = "nokey"; draw(); return; }
@@ -411,10 +467,14 @@ async function run(id){
   if (lockedFor(id) && left(id) <= 0) { R.view = "locked"; draw(); return; }
   if (!R.rubric.trim()) { R.err = "Add the rubric first: paste it, or choose the file."; draw(); return; }
   if (R.draft.trim().split(/\s+/).length < 30) { R.err = R.draft.trim() ? "Your draft is too short to check. Paste at least a paragraph, upload it or pick a file." : "Add your draft first: paste it, upload it or pick a file."; draw(); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (lockedFor(id)) { R.busy = true; const ok = await PLAN.takeRun("rubric", id); R.busy = false; if (!ok) { draw(); return; } took = true; }
+  // the draft just kept on My Doc is checked as it's kept there, so Submit knows this check is of that draft
+  keepTyped();
+  if (!R.embed && R.wsKey) { const d = wsDraft(id); if (d && SBWRITE.CITE.capDraft(R.draft, 60000) === d) R.draft = d; }
+  // the free plan's free check is taken once the AI has checked the draft (below): an AI error, an answer that makes no sense or a
+  // cancel costs nothing. The check above already stops a month whose free one is spent before the AI starts
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
+  // a length the assignment asks for doesn't count the reference list (as in Writing Studio)
+  draft.body = bodyLen(R.draft);
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
   try {
@@ -422,7 +482,12 @@ async function run(id){
       parts: [{text: RBC.prompt({title: t.title, course: c ? courseLabel(c) : "", crits: cr, rubric: R.rubric, draft, brief: briefOf(t)})}]});
     if (ac && ac.signal.aborted) return;
     const out = RBC.parse(res && res.data, cr, draft.text);
+    // an answer that makes no sense costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!out && lockedFor(id) && PLAN.freeFail) { await PLAN.freeFail("rubric", id, {tool: "paper"}); if (ac && ac.signal.aborted) return; }
     if (!out) throw Object.assign(new Error("The AI's answer didn't make sense. Try again."), {code: "bad"});
+    // the check worked: this month's free one is taken now, on the server (if it can't be, takeRun says why and nothing is kept)
+    if (lockedFor(id) && !(await PLAN.takeRun("rubric", id))) { if (R.ac === ac) { R.busy = false; R.ac = null; } if (R.tid === id && shown()) draw(); return; }
+    if (ac && ac.signal.aborted) return;
     // kept on the task (the last 5), so it is there after the app is closed and the next check can say what changed; a rubric the
     // student pasted or picked is kept with it, so it is asked for once
     const now = state.tasks[id];
@@ -432,9 +497,9 @@ async function run(id){
       if (!/^(From (the rubric your school site|this task's notes|the rubric in this task's notes|the attached file)|The rubric you added)/.test(R.rubSrc) && R.rubric.trim() !== String(now.rubricText || "").trim()) after.rubricText = R.rubric.trim().slice(0, 12000);
       applyChanges([{kind: "task", id, after}], null);
     }
-    Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0});
+    Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0, show: -1});
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked the draft)
     if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
     if (e && e.code === "nokey") R.view = "nokey";
@@ -502,6 +567,9 @@ css.textContent = `
 .rbx-delta{color:var(--ink)}
 .rbx-delta.up b{color:color-mix(in srgb,#1D6B3D 85%,var(--ink))}
 .rbx-delta.down b{color:color-mix(in srgb,#B42318 80%,var(--ink))}
+.rbx-met{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,#2E9E5B 12%,var(--surface));min-width:0}
+.rbx-met > span{flex:1 1 200px;min-width:0}
+.rbx-show{font-style:normal;white-space:nowrap}
 .rbx-h{margin:4px 0 0;display:flex;align-items:baseline;gap:8px}
 .rbx-h .mini{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted)}
 .rbx-pts{white-space:nowrap}
@@ -511,5 +579,7 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBRUBRIC = {taskBtn, canFree, open, RBC, state: () => R, tab, tabWire, tabOff, found, lastRun, proof, likelyTxt, likelyPct, needOf};
+// the criteria of a rubric already here as text (not one still in a file), for the line above a paper's outline
+const critsOf = t => { const n = String((t && t.notes) || ""), x = !t ? "" : R.tid === t.id && R.rubric.trim() ? R.rubric : String(t.rubricText || "").trim() || (LMS_F.map(f => t[f] && t[f].rub && RBC.lmsText(t[f].rub)).find(Boolean) || "") || (RBC.looks(n, lines) ? n : inlineRubric(n)); return x ? RBC.criteria(x, lines) : []; };
+window.SBRUBRIC = {taskBtn, canFree, open, again, critsOf, RBC, state: () => R, tab, tabWire, tabOff, found, lastRun, proof, likelyTxt, likelyPct, needOf};
 })();

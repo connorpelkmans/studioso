@@ -22,13 +22,14 @@
     // How a card can be asked: "pic" (a picture card, picked), "pick" (math answer, picked), "type" (picked, then typed)
     const kindOf = c => c && c.img ? "pic" : mathy(c && c.back) ? "pick" : "type";
     // Cards Learn can ask: not drafts, with a prompt and an answer. A picture card needs a typed label (not "nl": the picture is the answer)
-    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
+    const usable = cards => (Array.isArray(cards) ? cards : []).filter(c => c && c.id && !c.draft && !c.suspended && norm(c.back) && (c.img ? !c.img.nl : norm(c.front)));
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
-    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count
-    const marks = s => norm(s).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
-      .replace(/[^\p{L}\p{N}%.\- ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, " ").replace(/\s+/g, " ").trim();
+    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
+    const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
+      .replace(/[^\p{L}\p{N}%.\-+*\/^=<>×÷ ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, m => /^\s-$/.test(m) ? m : " ")
+      .replace(/\s*([+*\/^=<>×÷])\s*/g, "$1").replace(/(?<=\S)\s+-\s+(?=\S)/g, "-").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
     function lev(a, b){
       if (a === b) return 0; if (!a.length) return b.length; if (!b.length) return a.length;
@@ -46,15 +47,19 @@
     const digits = s => (s.match(/\d+/g) || []).join(" ");
     const TYPO = 0.2;
     // {ok, close}: close = right, with a small typo (or the key words of a long answer)
+    // the operators in an answer: "x+2" and "x-2" are a different answer, never a typo of each other
+    const ops = s => (String(s).match(/[+*\/^=<>×÷]|(?<=\p{N}\s*)-|-(?=\s*\p{N})|\s-\s|^-/gu) || []).join("");
     function check(given, expected){
-      const g = plain(given); if (!g) return {ok: false, close: false};
+      const g = plain(given);
+      // only symbols or emoji (nothing left once compared as words): the very same symbols count
+      if (!g) { const r = norm(given); return {ok: !!r && !plain(expected) && r === norm(expected), close: false}; }
       const list = alts(expected);
       if (list.includes(g)) return {ok: true, close: false};
       // a typo is measured with the little words left in too ("holds th dna" is close to "holds the dna")
       const pairs = list.map(a => [g, a]).concat(alts(expected, marks).map(a => [marks(given), a]));
       for (const [x, a] of pairs) {
         // short answers and numbers must be exact: "42" isn't "43", and "1945" isn't "1946"
-        if (a.length < 4 || digits(a) !== digits(x)) continue;
+        if (a.length < 4 || digits(a) !== digits(x) || ops(a) !== ops(x)) continue;
         if (lev(x, a) / Math.max(a.length, x.length) <= TYPO) return {ok: true, close: true};
       }
       // a long definition: nearly all of its key words, in any order
@@ -219,7 +224,7 @@
   const usableN = d => LEARN.usable(cardsOf(d)).length;
   // what's left out, said once on the first screen
   function leftOut(d){
-    const all = (d.cards || []).filter(c => !c.draft), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
+    const all = (d.cards || []).filter(c => !c.draft && !c.suspended), pics = all.filter(c => c.img && (c.img.nl || !canPic())).length;
     const empty = all.filter(c => !c.img && !(LEARN.norm(c.front) && LEARN.norm(c.back))).length;
     const out = [];
     if (pics) out.push(`${pl(pics, "picture card")} with no typed label`);

@@ -218,7 +218,7 @@ function pomoFinish(missed, quiet){
   if (auto) { pomo.len = modeMs(next); pomo.endAt = Date.now() + pomo.len; pomo.running = true; pomoSave(); pomoSchedule(); }
   if (!quiet) pomoAlarm(done, next, auto, missed);
   pomoUI(true);
-  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, taskId: done === "focus" ? pomo.taskId : "", courseId: done === "focus" ? pomoCourse() : ""});
+  fire("focus", {type: "end", mode: done, minutes: done === "focus" ? fm : 0, next: pomo.mode, auto, missed: !!missed, day: endDay, endAt: endAt || Date.now(), taskId: done === "focus" ? pomo.taskId : "", courseId: done === "focus" ? pomoCourse() : ""});
 }
 function pomoAlarm(done, next, auto, missed){
   const cfg = pomoCfg();
@@ -309,20 +309,22 @@ function islandSync(){
   let accent = ""; try { accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim(); } catch (e) {}
   const st = {mode: pomo.mode, label: MODE_LABEL[pomo.mode], task: t ? t.title : "", running: pomo.running, endsAt: pomo.running ? pomo.endAt : 0,
     left: pomo.running ? 0 : Math.max(1, Math.floor(pomoLeft() / 1000)), total: Math.round(pomoLen() / 1000), accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "",
-    plan: pomoPlan(6)};
+    plan: pomoPlan(6), session: pomo.mode === "focus" ? pomoNth(pomo.cycle) : 0, sessions: Number(pomoCfg().every) || 4};
   const sig = JSON.stringify(st);
   if (sig === ISLAND.sig) return;
   ISLAND.sig = sig;
   FA.show(st).then(ok => { if (ISLAND.sig === sig) islandOn(!!ok); }, () => islandOn(false));
 }
 // What Skip moves through next, the same steps as the Skip button in the app (a skipped session doesn't count toward a long break)
+// Which focus session before the long break ("Focus 2 of 4"), as the timer's dial counts them
+const pomoNth = cycle => cycle % (Number(pomoCfg().every) || 4) + 1;
 function pomoPlan(n){
   const cfg = pomoCfg(), every = Number(cfg.every) || 4, out = [];
   let m = pomo.mode, c = pomo.cycle;
   for (let i = 0; i < n; i++) {
     const next = m === "focus" ? ((c + 1) % every === 0 ? "long" : "short") : "focus";
     if (m === "long") c = 0;
-    out.push({mode: next, label: MODE_LABEL[next], total: Math.max(1, Number(cfg[next]) || POMO_DEF[next]) * 60});
+    out.push({mode: next, label: MODE_LABEL[next], total: Math.max(1, Number(cfg[next]) || POMO_DEF[next]) * 60, session: next === "focus" ? pomoNth(c) : 0});
     m = next;
   }
   return out;
@@ -337,7 +339,7 @@ function pomoTakeLock(){
     ISLAND.hold = true;
     try {
       // the card's exact result when it says it (left in seconds when paused, end in ms when running), so both show the same
-      list.forEach(({a, t, left, end, task, mins}) => {
+      list.forEach(({a, t, left, end, task, mins, done}) => {
         // "Hey Siri, start studying for bio": a new focus session on the task Siri named (it opened the app for this)
         if (a === "start") {
           if (Date.now() - t > 10 * 60000) return;
@@ -351,6 +353,8 @@ function pomoTakeLock(){
           pomoStart();
           return;
         }
+        // Start Break (or Start Focus) on the card once the time ran out
+        if (a === "skip" && (done || pomo.running && pomo.endAt <= t)) { pomoNextFrom(t); return; }
         if (pomo.running && pomo.endAt <= t) return; // the timer had already run out by then
         if (a === "pause" && pomo.running) { pomo.left = left > 0 ? left * 1000 : Math.max(1000, pomo.endAt - t); pomo.pausedAt = t; pomo.running = false; clearTimeout(pomoTimer); fire("focus", {type: "pause", mode: pomo.mode}); }
         else if (a === "play" && !pomo.running && pomo.left > 0) { pomo.endAt = end > t ? end : t + pomo.left; pomo.left = 0; pomo.running = true; fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()}); }
@@ -361,6 +365,22 @@ function pomoTakeLock(){
     } finally { ISLAND.hold = false; }
     pomoUI(true);
   }, () => {});
+}
+// The session that ended counts in full, without the alarm sheet (iOS rang it, and it was answered on the card), and what comes
+// next has been running since t. The app may have got there first: then it's already on the next mode, running (breaks start by
+// themselves unless that's turned off) or waiting to be started
+function pomoNextFrom(t){
+  if (pomo.running && pomo.endAt <= t) {
+    const was = pomo.mode;
+    try { localStorage.setItem(POMO_FIN, String(pomo.endAt)); } catch(e) {}
+    pomoFinish(true, true);
+    pomo.mode = was !== "focus" ? "focus" : pomo.cycle % (Number(pomoCfg().every) || 4) === 0 ? "long" : "short";
+  } else {
+    const ad = $("#alarmDlg"); if (ad && ad.open) { stopAlarm(); ad.close(); }
+    if (pomo.running || pomo.left > 0) return;
+  }
+  pomo.len = modeMs(pomo.mode); pomo.done = 0; pomo.left = 0; pomo.endAt = t + pomo.len; pomo.running = true;
+  fire("focus", {type: "start", mode: pomo.mode, endAt: pomo.endAt, taskId: pomo.taskId, courseId: pomoCourse()});
 }
 // iPhone app: the alarm at the end of a session is rung by iOS (so it sounds with the app closed or the phone locked), with
 // the sound and volume you picked, made here once as a short recording and saved in the app
@@ -484,13 +504,16 @@ function renderPomo(){
   $("#pomoTask").addEventListener("change", e => { pomoRetask(e.target.value); pomoUI(true); });
   $("#pomoCourse").addEventListener("change", e => { pomoRecourse(e.target.value); pomoUI(true); });
   $("#pomoSetD").addEventListener("toggle", e => { ui.pomoSet = e.target.open; });
-  const num = (id, lo, hi, def) => { const v = Math.round(Number($(id).value)); return isFinite(v) && v >= lo && v <= hi ? v : def; };
+  // a number past the range is taken as the nearest it allows (500 minutes is 120), not the default; an empty box is the default
+  const num = (id, lo, hi, def) => { const raw = String($(id).value).trim(), v = Math.round(Number(raw)); return raw && isFinite(v) ? Math.min(hi, Math.max(lo, v)) : def; };
   const saveCfg = () => {
     const c = {focus: num("#psFocus", 1, 120, 25), short: num("#psShort", 1, 60, 5), long: num("#psLong", 1, 90, 15), every: num("#psEvery", 2, 8, 4),
       autoBreak: $("#psAutoBreak").checked, autoFocus: $("#psAutoFocus").checked, sound: $("#psSound").value, volume: Number($("#psVol").value), notify: $("#psNotify").checked};
     state.settings = Object.assign({}, state.settings, {pomo: c}); saveSettings();
     if (c.notify && notifySupported() && Notification.permission === "default") { try { Notification.requestPermission().then(() => renderPomo()); } catch(e) {} }
-    if (!pomo.running && !pomo.left) pomoUI(true);
+    // after the browser has moved focus on (change fires as a field loses focus): drawn now, the field Tab or a click was
+    // going to would be gone, and focus would drop to the page
+    if (!pomo.running && !pomo.left) setTimeout(() => pomoUI(true), 0);
   };
   $$("#pomoSetD input, #pomoSetD select", d).forEach(el => el.addEventListener("change", saveCfg));
   if (keep) { const k = d.querySelector(keep); if (k) k.focus(); }
@@ -549,6 +572,8 @@ function pomoAction(act, el){
       return true;
     }
     case "pomo-task": { const tk = state.tasks[el.dataset.id]; if (tk && !canDoNow(tk) && !el.dataset.study) { toast(`“${tk.title}” is taken in person, so it can't be started as a focus session. Start one of its study sessions instead.`); return true; } } if (ui.nextShown && ui.nextShown === el.dataset.id) { nufbAdd("accept", state.tasks[el.dataset.id]); ui.nextShown = null; } if (dlg.open) dlg.close(); const prevTask = pomo.taskId;
+      // Start Focus during a break (the one that starts by itself after a session) ends the break: the student is ready now
+      if (pomo.mode !== "focus" && (pomo.running || pomo.left > 0)) pomoSetMode("focus");
       // Start on another task while a focus session runs: the time so far goes to the first task (pomoRetask), and a new session starts
       if (prevTask !== el.dataset.id && pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { pomoRetask(el.dataset.id); pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer); pomoSave(); }
       openPomo(el.dataset.id);

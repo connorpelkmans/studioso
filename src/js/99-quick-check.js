@@ -2,13 +2,14 @@
 /* Quick Check (was Quiz Me): five questions on one exam topic, one at a time, each checked and explained, written by AI from that
    topic's own material (the same material Teach It Back reads: its linked decks, notes and files, cards from the exam's window, the
    study guide; SBTEACH.sources) and from the exam's practice pool (SBPREP.pool: questions the student met before, the missed ones
-   asked again as they were). At the end: the score, what was missed, the result kept on the exam (SBPREP.record, src "quick"), the
+   asked again as they were, until they're answered right). At the end: the score, what was missed, the result kept on the exam (SBPREP.record, src "quick"), the
    missed questions added to the pool (missed: true), the topic's new level beside the old one, and one button for the best next step.
    Shaky topics get Teach It Back instead (SBPREP.stepFor: one rule everywhere); Quick Check is the lighter check for the rest.
    Free-form (from Ask): a passage of text instead of a topic, with the course's next exam and the topic it best matches attached
    when there is one, so the score still counts. The free plan meters it with Quiz Me's rule (PLAN run kind "quiz").
    SBQUICK.open(examId, topicId, opts): opts.sess, the Prep Plan session it was started from (done when the check ends);
-   opts.text / opts.title / opts.courseId, free-form. */
+   opts.text / opts.title / opts.courseId, free-form; opts.skip, the questions of the rounds before (5 More Questions);
+   opts.general, from general knowledge. */
 (() => {
 const N = 5;
 const WHY = "Quick Check asks 5 questions on one exam topic from your own cards and notes, each checked and explained.";
@@ -19,6 +20,8 @@ const locked = exId => lockedBase() && !openOn(exId !== undefined ? exId : Q && 
 const left = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("quiz") : 0; } catch (e) { return 0; } };
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const clip = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, "") + "…" : s; };
+const optText = o => typeof o === "string" ? o : (o && o.text) || "";
+const ansOf = q => q.type === "short" ? q.answer : optText(q.options[q.correct[0]]);
 const topicsOf = ex => ex && ex.prep && Array.isArray(ex.prep.topics) ? ex.prep.topics : [];
 const topicOf = (ex, id) => topicsOf(ex).find(t => t.id === id) || null;
 const SP = () => window.SBPREP || null;
@@ -37,19 +40,24 @@ async function gather(me){
   }
   // the exam's practice pool on this topic: met elsewhere (Stuck?, a Mock Exam, an earlier Quick Check)
   const pool = me.exId && t && SP() && SP().pool ? SP().pool(me.exId).filter(x => x.topicId === t.id) : [];
-  pool.slice(-12).forEach(x => items.push({label: `Practice question${x.missed ? ", missed before" : ""}`, text: `Practice question${x.missed ? " the student missed before" : ""}. Question: ${clip(x.q, 400)}${x.a ? ` Answer: ${clip(x.a, 400)}` : ""}`}));
+  // up to 2 missed questions come back the way they were asked (newest first), the rest are written new. A choice question kept
+  // before its choices were (no type), or one with several answers, can't be asked again as it was: it's material for a new one
+  const skip = new Set(me.skip.map(qKey)), back = pool.filter(x => x.missed && x.a && (x.type || x.src === "solve") && !skip.has(qKey(x.q))).slice(-2).reverse();
+  me.again = back.map(x => ({type: x.type || "short", stem: x.q, answer: x.options ? "" : x.a, options: x.options || [], correct: x.correct || [], rationale: "", again: x.src || "missed", label: ""}));
+  pool.slice(-12).forEach(x => items.push({label: `Practice question${x.missed ? ", missed before" : ""}`, text: `Practice question${x.missed ? " the student missed before" : ""}${back.includes(x) ? " (already in this check: don't ask it again)" : ""}. Question: ${clip(x.q, 400)}${x.a ? ` Answer: ${clip(x.a, 400)}` : ""}`}));
   me.items = items; me.unread = unread;
-  // up to 2 missed questions come back as they were (newest first), the rest are written new
-  me.again = pool.filter(x => x.missed && x.a).slice(-2).reverse().map(x => ({type: "short", stem: x.q, answer: x.a, options: [], correct: [], rationale: "", again: true, label: "You missed this one before"}));
 }
+const qKey = s => SP() && SP().qKey ? SP().qKey(s) : String(s || "").toLowerCase().trim();
 async function write(me){
   const ex = state.tasks[me.exId], t = ex && topicOf(ex, me.topicId), c = courseOf(me.courseId || (ex && ex.courseId));
   const want = N - me.again.length;
   let text = me.items.map((it, i) => `[${i + 1}] ${it.label}\n${String(it.text).slice(0, 2500)}`).join("\n\n");
   if (me.general) text = `The student has no course material linked for this topic. Write the questions from standard knowledge of "${t ? t.name : me.title}"${c ? ` at the level of the course ${c.name}` : ""}. Leave 'source' empty.`;
   text = text.slice(0, 24000);
-  const r = await aiMakeStudySet({sources: [{name: "Quick Check: " + (t ? t.name : me.title || "Ask"), kind: "Text", size: text.length, part: {text}}], style: QC_STYLE(t ? t.name : ""), difficulty: "mixed", cards: false, quiz: true, quizCount: String(Math.max(want, 1) + 1), courseName: c ? c.name : ""});
-  const qs = (r.questions || []).filter(q => q && q.stem && ["single", "truefalse", "short"].includes(q.type) && (q.type === "short" ? String(q.answer || "").trim() : Array.isArray(q.options) && q.options.length >= 2 && Array.isArray(q.correct) && q.correct.length))
+  const r = await aiMakeStudySet({sources: [{name: "Quick Check: " + (t ? t.name : me.title || "Ask"), kind: "Text", size: text.length, part: {text}}], style: QC_STYLE(t ? t.name : "") + (me.skip.length ? ` The student just answered these, so ask about other things: ${me.skip.slice(-15).map(s => `"${clip(s, 140)}"`).join(" ")}` : ""), difficulty: "mixed", cards: false, quiz: true, quizCount: String(Math.max(want, 1) + 1), courseName: c ? c.name : ""});
+  // (never one that's in this check already, or was in the round before)
+  const seen = new Set(me.again.map(q => q.stem).concat(me.skip).map(qKey)), fresh = q => { const k = qKey(q.stem); return !seen.has(k) && !!seen.add(k); };
+  const qs = (r.questions || []).filter(q => q && q.stem && ["single", "truefalse", "short"].includes(q.type) && (q.type === "short" ? String(q.answer || "").trim() : Array.isArray(q.options) && q.options.length >= 2 && Array.isArray(q.correct) && q.correct.length)).filter(fresh)
     .slice(0, want).map(q => { const n = Number((/\[(\d{1,2})\]/.exec(q.source || "") || [])[1]), it = me.items[n - 1]; return Object.assign({}, q, {label: it && !me.general ? it.label : ""}); });
   return me.again.concat(qs).slice(0, N);
 }
@@ -86,8 +94,7 @@ function draw(){
     foot.innerHTML = `${backBtn}`; return;
   }
   if (me.state === "empty") {
-    body.innerHTML = `${hero}<div class="tb-none"><p style="margin:0"><b>Nothing is linked to ${esc(name)} yet.</b> Quick Check asks from your own decks, notes and files on this topic, so link some first.</p>
-      ${me.unread && me.unread.length ? `<p class="mini" style="margin:0">Couldn't read the text in ${esc(me.unread.join(", "))}.</p>` : ""}
+    body.innerHTML = `${hero}<div class="tb-none"><p style="margin:0">${me.unread && me.unread.length ? `<b>Couldn't find any words to read in ${esc(me.unread.join(", "))}.</b> ${me.unread.length === 1 ? "It's" : "They're"} linked to ${esc(name)}, but Quick Check needs text to ask from. Link a deck, a note or another file too.` : `<b>Nothing is linked to ${esc(name)} yet.</b> Quick Check asks from your own decks, notes and files on this topic, so link some first.`}</p>
       <div class="tb-row"><button type="button" class="btn small primary" data-qc="link">Link Material</button><button type="button" class="btn small" data-qc="general">Ask From General Knowledge</button></div></div>`;
     foot.innerHTML = backBtn; return;
   }
@@ -106,7 +113,7 @@ function draw(){
     const right = q.type === "short" ? q.answer : (q.options[q.correct[0]] && (typeof q.options[q.correct[0]] === "string" ? q.options[q.correct[0]] : q.options[q.correct[0]].text)) || "", why = a.fb || q.rationale;
     res = `<div class="qc-fb ${a.correct ? "ok" : "no"}" role="status"><p class="qc-res"><b>${a.correct ? "Right." : "Not quite."}</b>${a.correct ? "" : ` The answer is <b>${esc(String(right).replace(/[.\s]+$/, ""))}</b>.`}</p>${why ? `<p class="qc-why">${esc(String(why).replace(/\s?\[\d{1,2}\]/g, ""))}</p>` : ""}${q.label ? `<p class="mini qc-src">From ${esc(q.label)}</p>` : ""}${!a.correct && window.SBASK ? `<div class="qc-fb-acts"><button type="button" class="btn small" data-qc="explain" data-k="${me.i}">Explain</button></div>` : ""}</div>`;
   }
-  body.innerHTML = `${hero}<div class="qc-q"><p class="qc-stem" id="qcStem">${esc(q.stem)}</p>${q.again ? `<span class="mini qc-again">You missed this one before</span>` : ""}${opts}${inp}${res}</div>
+  body.innerHTML = `${hero}<div class="qc-q"><p class="qc-stem" id="qcStem">${esc(q.stem)}</p>${q.again ? `<span class="mini qc-again">You missed this ${q.again === "teach" ? "in Teach It Back" : "one before"}</span>` : ""}${opts}${inp}${res}</div>
     ${me.took && me.i === 0 && !a ? `<p class="mini tb-free-note">${esc(PLAN.freeLabel("quiz", {as: "used", n: left()}))}</p>` : ""}`;
   foot.innerHTML = `<button type="button" class="btn" data-qc="end">End Check</button><span class="spacer"></span>${done ? `<button type="button" class="btn primary" data-qc="next">${me.i + 1 < me.qs.length ? "Next Question" : "See My Score"}</button>` : ""}`;
   if (done) setTimeout(() => { const b = me.el.querySelector('[data-qc="next"]'); if (b && here(me)) try { b.focus({preventScroll: true}); } catch (e) {} }, 0);
@@ -124,14 +131,15 @@ function nextOf(me){
 function drawDone(me, body, foot, hero, backBtn){
   const n = me.qs.length, right = me.ans.filter(a => a && a.correct).length, miss = me.qs.map((q, k) => ({q, a: me.ans[k]})).filter(x => !x.a || !x.a.correct);
   const ex = state.tasks[me.exId], R = me.res, t = ex && topicOf(ex, me.topicId);
-  const verdict = right === n ? "All right. You know this one." : right >= n - 1 ? "Nearly all right." : right * 2 >= n ? "Good start. Go over the ones you missed." : "This one needs more work.";
-  const lvl = R ? `<p class="qc-lvl">${esc(t ? t.name : "This topic")} is <span class="tb-conf c-${esc(R.lvl)}">${esc(LVL(R.lvl))}</span> on your ${esc(ex.title)} topics${R.was !== R.lvl ? ` (was ${esc(LVL(R.was))})` : ""}.</p>` : me.free && !me.exId ? `<p class="mini qc-lvl">Not counted toward an exam: this course has no exam coming up.</p>` : "";
-  const ans = (q, a) => q.type === "short" ? q.answer : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[q.correct[0]]);
-  const given = (q, a) => !a ? "No answer" : q.type === "short" ? a.given : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[a.given]);
+  const verdict = me.early ? `You stopped after ${n} of ${me.early}.` : right === n ? "All right. You know this one." : right >= n - 1 ? "Nearly all right." : right * 2 >= n ? "Good start. Go over the ones you missed." : "This one needs more work.";
+  const lvl = R ? `<p class="qc-lvl">${esc(t ? t.name : "This topic")} is <span class="tb-conf c-${esc(R.lvl)}">${esc(LVL(R.lvl))}</span> on your ${esc(ex.title)} topics${R.was !== R.lvl ? ` (was ${esc(LVL(R.was))})` : ""}.</p>` : me.early && t && n < COUNTS ? `<p class="mini qc-lvl">Answer at least ${COUNTS} and it counts on your ${esc(ex.title)} topics.</p>` : me.free && !me.exId ? `<p class="mini qc-lvl">Not counted toward an exam: this course has no exam coming up.</p>` : "";
+  const given = (q, a) => !a ? "No answer" : q.type === "short" ? a.given : optText(q.options[a.given]);
   body.innerHTML = `${hero}<div class="tb-score"><div class="tb-big" aria-hidden="true"><b>${right}</b><span>/ ${n}</span></div><div class="tb-score-t"><p class="tb-sum"><b>${right} of ${n} right.</b></p><p class="tb-verdict">${esc(verdict)}</p>${lvl}</div></div>
-    ${miss.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>Missed <span class="tb-n">${miss.length}</span></h3><ul class="tb-list tb-miss">${miss.map(({q, a}) => `<li><b>${esc(q.stem)}</b><span>Answer: ${esc(ans(q, a))}</span><span class="mini">You said: ${esc(given(q, a))}</span>${window.SBASK ? `<button type="button" class="link-btn qc-exp" data-qc="explain" data-k="${me.qs.indexOf(q)}">Explain</button>` : ""}</li>`).join("")}</ul>
-      ${me.pooled ? `<p class="mini" style="margin:0">${me.pooled === 1 ? "The question you missed is" : `The ${me.pooled} questions you missed are`} saved to your ${esc(ex.title)} practice, so they come back.</p>` : ""}</section>` : ""}
-    <div class="qc-save">${me.saved && savedQuiz(me) ? `<p class="mini" role="status" style="margin:0">Saved as a practice quiz in ${esc(state.decks[me.saved.d].name)}.</p><button type="button" class="btn small" data-qc="open-quiz">Open Quiz</button>` : `<button type="button" class="btn small" data-qc="save">Save as Practice Quiz</button><span class="mini">All ${n} questions, to take again any time.</span>`}</div>`;
+    ${miss.length ? `<section class="tb-sec"><h3 class="tb-h miss"><span class="tb-ic" aria-hidden="true">!</span>Missed <span class="tb-n">${miss.length}</span></h3><ul class="tb-list tb-miss">${miss.map(({q, a}) => `<li><b>${esc(q.stem)}</b><span>Answer: ${esc(ansOf(q))}</span><span class="mini">You said: ${esc(given(q, a))}</span>${window.SBASK ? `<button type="button" class="link-btn qc-exp" data-qc="explain" data-k="${me.qs.indexOf(q)}">Explain</button>` : ""}</li>`).join("")}</ul>
+      ${me.pooled ? `<p class="mini" style="margin:0">${me.pooled === 1 ? "The question you missed is" : `The ${me.pooled} questions you missed are`} saved to your ${esc(ex.title)} practice, so ${me.pooled === 1 ? "it comes" : "they come"} back.</p>` : ""}</section>` : ""}
+    ${me.unread && me.unread.length && !me.general ? `<p class="mini" style="margin:0">Couldn't read ${esc(me.unread.join(", "))}, so nothing was asked from ${me.unread.length === 1 ? "it" : "them"}.</p>` : ""}
+    ${t && !me.free ? `<div class="qc-save"><button type="button" class="btn small" data-qc="more">${N} More Questions${badge(me.exId)}</button><span class="mini">New ones on ${esc(clip(t.name, 60))}.</span></div>` : ""}
+    <div class="qc-save">${me.saved && savedQuiz(me) ? `<p class="mini" role="status" style="margin:0">Saved as a practice quiz in ${esc(state.decks[me.saved.d].name)}.</p><button type="button" class="btn small" data-qc="open-quiz">Open Quiz</button>` : `<button type="button" class="btn small" data-qc="save">Save as Practice Quiz</button><span class="mini">${n === 1 ? "This question" : n === 2 ? "Both questions" : `All ${n} questions`}, to take again any time.</span>`}</div>`;
   const nx = nextOf(me);
   const main = nx ? `<button type="button" class="btn primary" data-qc="go" data-kind="${esc(nx.kind || "teach")}" data-topic="${esc(nx.v.t.id)}">${esc(nx.label)}</button>`
     : me.exId && !me.free ? `<button type="button" class="btn primary" data-qc="back">Back to Prep Plan</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`;
@@ -141,8 +149,7 @@ function drawDone(me, body, foot, hero, backBtn){
 /* Explain a question (Ask, over this sheet: closing Ask comes back here) */
 function explain(me, k){
   const q = me.qs[k], a = me.ans[k]; if (!q || !window.SBASK) return;
-  const ex = state.tasks[me.exId], right = q.type === "short" ? q.answer : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[q.correct[0]]);
-  const said = !a ? "" : q.type === "short" ? a.given : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[a.given]);
+  const ex = state.tasks[me.exId], right = ansOf(q), said = !a ? "" : q.type === "short" ? a.given : optText(q.options[a.given]);
   SBASK.explain({question: `Why is the answer to "${clip(q.stem, 300)}" ${clip(right, 160)}${said ? `, not ${clip(said, 120)}` : ""}?`, text: `${q.stem} Answer: ${right}`,
     courseId: me.courseId || (ex && ex.courseId) || "", examId: me.exId, topicId: me.topicId, source: "quick"});
 }
@@ -168,20 +175,24 @@ async function begin(me){
     if (me.dropped) return;
     if (!me.general && !me.items.length && !me.again.length) { me.state = "empty"; draw(); return; }
     if (!aiReady()) { const a = [me.exId, me.topicId, me.opts]; if (dlg.open) dlg.close(); aiSetupSheet(true, {back: () => open(a[0], a[1], a[2])}); return; }
-    // the free plan's Quick Check is taken on the server before the AI starts (given back only by the AI Worker if its job fails)
-    if (locked(me.exId) && !me.took) {
-      if (left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
-      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
-      me.took = true;
-    }
+    // the free plan's Quick Check: none left stops it before the AI starts; one is taken once the questions are written, so an AI
+    // error, a cancel or no questions costs nothing (and Try Again after one doesn't take another)
+    if (locked(me.exId) && !me.took && left() <= 0) { if (dlg.open) dlg.close(); PLAN.runsGone("quiz", WHY); return; }
     const qs = await write(me);
     if (me.dropped) return;
+    // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+    if (!qs.length && locked(me.exId) && !me.took && PLAN.freeFail) { if (await PLAN.freeFail("quiz", null, {why: WHY})) me.took = true; if (me.dropped) return; }
     if (!qs.length) throw new Error("Couldn't write questions from this material. Link a deck or note with more on this topic, then try again.");
+    if (locked(me.exId) && !me.took) {
+      if (!(await PLAN.takeRun("quiz", null, {quiet: true, why: WHY}))) { if (dlg.open && Q === me) dlg.close(); return; }
+      if (me.dropped) return;
+      me.took = true;
+    }
     Object.assign(me, {qs, i: 0, ans: [], state: "ready"});
     if (me.took) { try { PLAN.freeUsed("quiz"); } catch (e) {} }
     try { if (window.SBGS) SBGS.mark("p_quiz"); } catch (e) {}
   } catch (e) {
-    me.took = false;   // (its free use is given back by the AI Worker when its job failed, not from here)
+    // (nothing to give back: the free use is taken only once the questions are written)
     if (me.dropped) return;
     Object.assign(me, {state: "error", msg: (e && e.message) || "Couldn't write questions right now. Try again."});
   }
@@ -194,20 +205,27 @@ async function answer(me, given){
   const txt = String(given || "").trim(); if (!txt) return;
   me.ans[i] = {given: txt, checking: true}; draw();
   const r = await judge(q, txt);
-  if (Q !== me) return;
+  // (ended while it was being checked: the score is already shown without it)
+  if (Q !== me || me.state === "done") return;
   me.ans[i] = Object.assign({given: txt}, r); draw();
 }
+// a check ended early counts on the topic from 3 answers: one or two would say too much, and replace a full check's result
+const COUNTS = 3;
 function finish(me){
   me.state = "done";
   const ex = state.tasks[me.exId], P = SP(), n = me.qs.length, right = me.ans.filter(a => a && a.correct).length;
   if (ex && me.topicId && P && P.record && !me.recorded) {
     me.recorded = true;
-    // the missed questions go to the exam's practice pool first (quietly), then the result, with its Undo
-    let k = 0; me.qs.forEach((q, j) => { const a = me.ans[j]; if (a && a.correct) return; const ans = q.type === "short" ? q.answer : (o => typeof o === "string" ? o : (o && o.text) || "")(q.options[q.correct[0]]); if (P.poolAdd(me.exId, {q: q.stem, a: ans, topicId: me.topicId, src: "quick", missed: true})) k++; });
-    me.pooled = k;
-    try { me.res = P.record(me.exId, me.topicId, {src: "quick", right, total: n, general: me.general}); } catch (e) { console.warn("quick check record", e); }
-    // the Prep Plan session it was started from is done (its own Completed toast has Undo)
-    const s = me.sess && state.tasks[me.sess];
+    // the missed questions go to the exam's practice pool as they were asked, the ones answered right stop counting as missed
+    // there, and the result is kept: one change, with one Undo
+    const ok = j => !!(me.ans[j] && me.ans[j].correct), got = me.qs.filter((q, j) => ok(j)).map(q => q.stem);
+    const miss = me.qs.filter((q, j) => !ok(j)).map(q => ({q: q.stem, a: ansOf(q), topicId: me.topicId, src: "quick", missed: true, type: q.type, options: q.options, correct: q.correct}));
+    try {
+      if (me.early && n < COUNTS) me.pooled = P.poolAdd(me.exId, miss, got) ? miss.length : 0;
+      else { me.res = P.record(me.exId, me.topicId, {src: "quick", right, total: n, general: me.general, miss, got}); me.pooled = (me.res && me.res.pooled) || 0; }
+    } catch (e) { console.warn("quick check record", e); }
+    // the Prep Plan session it was started from is done, unless the check was ended early (its own Completed toast has Undo)
+    const s = !me.early && me.sess && state.tasks[me.sess];
     if (s && s.status !== "done" && typeof toggleTask === "function") setTimeout(() => { const cur = state.tasks[me.sess]; if (cur && cur.status !== "done") toggleTask(cur.id); }, 0);
   }
   draw();
@@ -221,7 +239,14 @@ function onClick(e){
   if (a === "explain") { explain(me, Number(b.dataset.k)); return; }
   if (a === "save") { saveQuiz(me); return; }
   if (a === "open-quiz") { const sv = me.saved; if (!sv || !savedQuiz(me)) return; if (dlg.open) dlg.close(); ui.tab = "flashcards"; ui.fc = null; ui.deckId = null; if (typeof rvSet === "function") rvSet("quizzes"); ui.qzOpen = sv.d + ":" + sv.q; render(); window.scrollTo(0, 0); return; }
-  if (a === "end") { me.dropped = true; if (dlg.open) dlg.close(); return; }
+  if (a === "end") {
+    // the answers given so far still count: the score of those, and the session it was started from stays to do
+    const k = me.ans.filter(x => x && !x.checking).length;
+    if (!k) { me.dropped = true; if (dlg.open) dlg.close(); return; }
+    if (k < me.qs.length) { me.early = me.qs.length; me.qs = me.qs.slice(0, k); me.ans = me.ans.slice(0, k); }
+    finish(me); return;
+  }
+  if (a === "more") { const id = me.exId, tid = me.topicId, o = {skip: me.skip.concat(me.qs.map(q => q.stem)), general: me.general, sess: me.early ? me.sess : ""}; if (dlg.open) dlg.close(); setTimeout(() => open(id, tid, o), 0); return; }
   if (a === "retry") { me.items = null; begin(me); return; }
   if (a === "general") { me.general = true; me.items = []; me.again = []; begin(me); return; }
   if (a === "link") { const id = me.exId; if (dlg.open) dlg.close(); if (SP()) setTimeout(() => SP().open(id, {edit: true}), 0); return; }
@@ -245,12 +270,12 @@ function open(examId, topicId, opts){
   if (locked(ex ? ex.id : "") && left() <= 0) { if (dlg.open) dlg.close(); try { PLAN.runsGone("quiz", WHY); } catch (e) {} return; }
   // a free-form check that found its topic asks about the topic too, with the text as one more source
   const me = Q = {exId: ex ? ex.id : "", topicId: t ? t.id : "", courseId: opts.courseId || (ex && ex.courseId) || "", sess: opts.sess || "", free, title: opts.title || "", opts,
-    items: null, again: [], qs: null, i: 0, ans: [], state: "loading", msg: "", took: false, general: false, el: null, dropped: false};
+    items: null, again: [], qs: null, i: 0, ans: [], state: "loading", msg: "", took: false, general: !!opts.general, skip: Array.isArray(opts.skip) ? opts.skip : [], early: 0, el: null, dropped: false};
   openSheet(`<form class="sheet ai-sheet qc-sheet">${bandHead("Quick Check", SH_IC.quiz, colorOf(me.courseId) || "var(--accent)", sub(me))}<div class="sheet-body" id="qcBody"></div><div class="sheet-foot" id="qcFoot"></div></form>`);
   const form = dlg.querySelector(".qc-sheet"); me.el = form;
   form.addEventListener("click", onClick);
   form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "qcIn") { e.preventDefault(); onClick({target: {closest: () => ({dataset: {qc: "check"}})}}); } });
-  dlg.addEventListener("close", () => { if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } }, {once: true});
+  sheetGone(form, () => { if (Q === me) { me.dropped = me.state !== "done"; Q = null; try { render(); } catch (e) {} } });
   begin(me);
 }
 const badge = exId => locked(exId || "") && left() > 0 && typeof PLAN !== "undefined" && PLAN.freeLabel ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: left()}))}</span>` : locked(exId || "") || (typeof tagPro === "function" && tagPro()) ? " " + PRO_BADGE : "";

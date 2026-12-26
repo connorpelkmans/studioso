@@ -1902,6 +1902,7 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-fc-day small{color:var(--muted)}
 .pp-fc-arrow{font-size:1.4rem;color:var(--muted);padding-bottom:4px}
 .pp-fc-why{margin:0;font-size:.9rem;color:var(--muted)}
+.pp-fc-dday{gap:4px}.pp-fc-dday p,.pp-fc-size{margin:0}
 .pp-fc-tip{margin:0;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:.92rem}
 .pp-fc-next{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}
 .pp-fc-btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -2092,7 +2093,7 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .plan .fh-txt{flex:1 1 220px;min-width:0}
 .plan .fh-ctl{display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;margin-left:auto}
 .plan .hours-ctl{display:flex;align-items:center;gap:0;background:transparent;border:1px solid var(--line);border-radius:999px;padding:2px 3px 2px 12px;min-height:36px}
-.plan .hours-ctl .mini{margin-right:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.plan .hours-ctl .mini{margin-right:4px;font-size:.78rem;color:color-mix(in srgb,var(--muted) 55%,var(--ink));white-space:nowrap}
 .plan .hours-ctl b{min-width:36px;font-size:.92rem}
 .plan .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
 /* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */
@@ -3026,6 +3027,10 @@ dialog .sheet-body > .menu-list:not(.fm-list) > button:disabled{opacity:.55;curs
 .ai-live-bar .ai-callout > :last-child{flex:none}
 .ai-live-bar .ai-live-msg{font-variant-numeric:tabular-nums}
 .fc-chk{display:block;width:fit-content;margin:6px auto 0;font-size:.72rem;font-weight:600}
+.fc-susp{display:block;width:fit-content;margin:6px auto 0;font-size:.72rem;font-weight:600;color:var(--muted)}
+.fc-row.is-susp .fc-face{opacity:.62}
+.fc-susp-bar{margin:10px 0 0}
+.fc-susp-note{margin:0 0 8px;color:var(--muted)}
 .fc-row.ai-new,.qzd-q.ai-new{animation:aiPopIn .45s ease-out both}
 @keyframes aiPopIn{from{opacity:0;transform:translateY(8px) scale(.97)}to{opacity:1;transform:none}}
 @media (prefers-reduced-motion:reduce){.fc-row.ai-new,.qzd-q.ai-new{animation:none}}
@@ -5093,6 +5098,10 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .gr-mz-acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .gr-mk-chips{margin-top:-4px}
 .gr-pen summary{cursor:pointer;font-weight:600;font-size:.9rem;color:var(--muted)}
+.gr-curve-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.gr-curve-row select{min-width:0;flex:1 1 200px}.gr-curve-row input{width:7em}
+.gr-curve-mk .mini#gmCvHint{display:block;margin-top:4px}
+.gr-curve-pill{font-weight:600}
+.gr-curve-est{margin:6px 0 0}
 .gr-pen[open] summary{margin-bottom:6px}
 /* What If: group rows, Solve, pretend marks on work you have back */
 .gr-wi-grp label .gr-row-t{font-weight:700}
@@ -8563,6 +8572,8 @@ nav.tabs:is([data-fit="2"],[data-fit="3"],[data-fit="4"],[data-fit="5"]) .nav-sy
   #view > .pg-head > .top-add{margin-left:auto}
   #view > .top-add{display:flex;width:max-content;margin:12px 0 0 auto}
   .top-add.is-off{opacity:.45;filter:saturate(.3)}
+  /* a narrow phone: just the round "+", so the Studyboard name beside it stays readable (the label is still read aloud) */
+  @media (max-width:399px){ .top-add > span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap} }
 }
 .head-actions > .top-add{order:-1}
 @media not all and (max-height:600px){ .top-add{display:none!important} }
@@ -8586,6 +8597,9 @@ html.kb-open .top-add{display:none!important}
 .sfx-vol output{min-width:3.2em;text-align:right;font-weight:700;font-variant-numeric:tabular-nums;color:var(--muted)}
 /* (also on tablets, where Settings' side list leaves the row too narrow: the title broke into "Sound Effects / Volume" beside the slider) */
 @media (max-width:900px){.sfx-vol-row{flex-wrap:wrap}.sfx-vol{width:100%}.sfx-vol input[type=range]{flex:1;width:auto}}
+/* Readable Font (Settings > Accessibility) */
+html[data-readable] body,html[data-readable] input,html[data-readable] textarea,html[data-readable] select,html[data-readable] button{font-family:Verdana,"Atkinson Hyperlegible",Tahoma,"Segoe UI",sans-serif;letter-spacing:.03em;word-spacing:.12em}
+html[data-readable] body{line-height:1.6}
 /* ===== module: 99-smooth.css ===== */
 /* Smooth reveals: only opacity and transform, 160 to 260 ms, so they feel instant and still ease */
 :root{--sm-ease:cubic-bezier(.2,.8,.2,1)}
@@ -10732,7 +10746,7 @@ html[data-plan-top="week"] .plan .fh-ctl.has-stats .hours-ctl{display:none}
 /* Time Today sits in the row with Today's Plan / Task Board */
 .bview-row > .bv-hours{flex:none;margin-inline-start:auto;display:flex;align-items:center}
 .bv-hours .hours-ctl{display:flex;align-items:center;gap:0;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:2px 3px;padding-inline-start:12px;min-height:40px;box-sizing:border-box}
-.bv-hours .hours-ctl .mini{margin-inline-end:4px;font-size:.78rem;color:var(--muted);white-space:nowrap}
+.bv-hours .hours-ctl .mini{margin-inline-end:4px;font-size:.78rem;color:color-mix(in srgb,var(--muted) 55%,var(--ink));white-space:nowrap}
 .bv-hours .hours-ctl b{min-width:34px;text-align:center;font-size:.92rem}
 .bv-hours .hours-ctl .icon-btn.sm{width:30px;height:30px;border-radius:50%;border:0;background:transparent;color:var(--ink);box-shadow:none}
 /* shaded under a mouse only: on a phone a tap left it shaded until the next tap somewhere else; a press shows instead */
@@ -11304,6 +11318,8 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   /* phones: the task choices are a tidy list, one full-width row each */
   .acc-chip[data-kind="which"]{padding:12px 6px 12px 16px}
   .acc-chip[data-kind="which"] .acc-q{white-space:normal}
+  /* "How long do problem sets usually take you?" is a whole question: it wraps rather than running under the X */
+  .acc-chip[data-kind="usual"] .acc-q{white-space:normal}
   .acc-chip[data-kind="which"] .acc-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:4px 10px 0 0;min-width:0;width:100%;box-sizing:border-box}
   .acc-chip[data-kind="which"] .acc-opt{width:100%;min-width:0;box-sizing:border-box;overflow:hidden;min-height:46px;padding:8px 14px;border-radius:14px;justify-content:flex-start;text-align:start;font-weight:600}
   .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){min-height:44px;justify-content:center}
@@ -11502,7 +11518,8 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 /* Phones: the header reaches up behind the clock and battery, so that strip is always the header's colour and the logo sits just below the clock */
 @media (max-width:639px){
   :root{padding-top:0}
-  html{scroll-padding-top:0}
+  /* a field or button the page scrolls to (focus, Tab) stops above the bottom tab bar, not under it */
+  html{scroll-padding-top:0;scroll-padding-bottom:calc(var(--sb-snack-b) + 12px)}
   header.top{top:0!important}
   header.top,body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 4px)!important}
   body.sb-scrolled header.top{padding-top:calc(max(0px, env(safe-area-inset-top,0px) - 10px) + 6px)!important}
@@ -11968,13 +11985,18 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .c2-box > .pp-exams li{flex-wrap:nowrap}
 .c2-box > .pp-exams .pp-ex-main{flex:1 1 auto;min-width:0}
 .c2-box > .pp-exams li > .btn{flex:none;white-space:nowrap}
-/* Writing Studio on phones: the tabs scroll sideways; the last one was simply cut ("Outlin"). Tighter tabs show more,
-   and the edge fades so the strip reads as one that scrolls. The fade goes once you reach the end */
+/* Writing Studio on phones: all seven tabs fit from 375px up (smaller, without the counts, which the page under them
+   says, and a done stage's tick sits over its name). On a narrower one they scroll sideways and the edge fades so the strip reads as one
+   that scrolls. The fade goes once you reach the end */
 @property --ws-fade{syntax:"<length>";inherits:false;initial-value:32px}
 @keyframes ws-fade{to{--ws-fade:0px}}
 @media (max-width:560px){
   .ws-bar .ws-tabs{gap:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent)}
-  .ws-bar .ws-tabs .ws-tab{padding:9px 5px}
+  .ws-bar .ws-tabs.is-all{justify-content:space-between;-webkit-mask-image:none;mask-image:none}
+  .ws-bar .ws-tabs .ws-tab{position:relative;padding:12px 2.5px;font-size:.8rem}
+  .ws-bar .ws-tabs .ws-n{display:none}
+  .ws-bar .ws-tabs .ws-tk{position:absolute;top:1px;left:50%;margin:0;transform:translateX(-50%);line-height:0}
+  .ws-bar .ws-tabs .ws-tk svg{width:10px;height:10px}
   @supports (animation-timeline:scroll()){.ws-bar .ws-tabs{animation:ws-fade linear both;animation-timeline:scroll(self inline);animation-range:calc(100% - 40px) 100%}}
 }
 /* Last week in review on phones: three actions did not fit one row, so Skip This Week dropped alone onto a second.
@@ -12978,8 +13000,6 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
    sized for a full study card (up to 56px a side); on this small cover that squeezed the name into a column a few letters wide.
    Here the name uses the card's width like the plain styles do; each style's top and bottom offsets, and its art, stay */
 .rv-fan.rv-fan .rv-f .face-text{padding-left:0;padding-right:0}
-/* Italia's tiled lemon frame is 19px thick on a study card: thinner here, as in the Style Shop's preview */
-.rv-fan.cs-tp-italy .face{--itt:8px;--itc:30px}
 .rv-foot.rv-foot-bar{justify-content:flex-end;padding:10px 10px 10px 14px}
 .rv-foot.rv-foot-bar::before{content:none}
 /* on the index-card style the red header line is faint in the preview, so it doesn't strike through the deck's name */
@@ -13230,6 +13250,12 @@ p.pr-wait{flex-direction:row}
 .pr-rbar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:#36B37E}
 .pr-rbar i.t-warn{background:#F5A623}.pr-rbar i.t-over{background:#E5484D}
 .pr-rbar em{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
+.pr-rbar small{position:absolute;top:50%;translate:0 -50%;font:600 .7rem/1 var(--display);color:color-mix(in srgb,#8A5A00 75%,var(--ink));white-space:nowrap}
+.pr-lasttip{margin:0;font-size:.86rem;line-height:1.4;text-align:start}
+.pr-plainl{margin:0}
+.pr-parts{display:inline-flex;align-items:center;gap:6px;font-size:.86rem}
+.pr-parts select{height:36px;min-height:0;width:auto;padding:0 28px 0 12px;line-height:1.2}
+.pr-ftype.is-plain{background:var(--muted)}
 .pr-rt{font:700 .82rem var(--display);text-align:end;font-variant-numeric:tabular-nums}
 .pr-dtop{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .pr-dpic{width:min(280px,100%);flex:none}
@@ -13338,7 +13364,7 @@ button.pr-stat{cursor:pointer}
 .pr-coach-btn{background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 9%,var(--surface));border-color:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 30%,var(--line))}
 .pr-coach-btn svg{color:var(--pc,var(--accent,#7A4FD6))}
 .pr-coach[hidden]{display:none}
-.pr-coach{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:18px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 28%,var(--line))}
+.pr-coach{scroll-margin:14px;display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:18px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 28%,var(--line))}
 .pr-coach p{margin:0;line-height:1.55}
 .pr-coach-h{display:flex;align-items:center;gap:8px;color:var(--pc,var(--accent,#7A4FD6))}
 .pr-coach-h b{color:var(--ink);font:700 1rem var(--display)}
@@ -14478,11 +14504,14 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 .sg-sum{font-size:.85rem;color:var(--muted)}
 .sg-shelf{--plank:color-mix(in srgb,#A87B50 72%,var(--surface));display:grid;grid-template-columns:repeat(7,minmax(0,1fr));position:relative;padding-top:2px}
 .sg-shelf::before{content:"";position:absolute;left:0;right:0;top:46px;height:6px;border-radius:3px;background:var(--plank);box-shadow:0 3px 0 -1px color-mix(in srgb,var(--plank) 60%,#000 25%)}
-.sg-day{display:grid;justify-items:center;gap:12px;min-width:0;position:relative}
-.sg-pots{display:flex;align-items:flex-end;justify-content:center;height:44px;position:relative;z-index:1}
+.sg-day{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:12px;min-width:0;position:relative}
+.sg-pots{display:flex;align-items:flex-end;justify-content:center;height:44px;max-width:100%;position:relative;z-index:1}
 .sg-p{width:30px;height:36px;flex:none;margin-bottom:-1px}
-.sg-day.sg-two .sg-p{margin:0 -3px -1px}
-.sg-day.sg-many .sg-p{width:24px;height:29px;margin:0 -4px -1px}
+/* two or more pots overlap each other but stay inside their day's column; in a narrow column (a phone) they shrink a little rather than poke out past the shelf */
+.sg-day.sg-two .sg-p,.sg-day.sg-many .sg-p{flex:0 1 auto;min-width:0}
+.sg-day.sg-two .sg-p + .sg-p{margin-left:-6px}
+.sg-day.sg-many .sg-p{width:24px;height:29px}
+.sg-day.sg-many .sg-p + .sg-p{margin-left:-8px}
 .sg-day.sg-many .sg-p:nth-child(2){position:relative;z-index:1;width:27px;height:32px}
 .sg-more{position:absolute;top:-4px;right:0;font:700 .7rem/1 var(--display);color:var(--muted);background:var(--soft);border-radius:999px;padding:2px 5px}
 .sg-lbl{font-size:.75rem;font-weight:600;color:var(--muted);line-height:1}

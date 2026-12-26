@@ -5,6 +5,7 @@
 const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http");
 const ROOT = path.join(__dirname, ".."), SHOTS = path.join(ROOT, "tests-out");
+fs.mkdirSync(SHOTS, {recursive: true});   // a fresh checkout (CI) has no tests-out/
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".webp": "image/webp"};
 const server = http.createServer((req, res) => {
   let f; try { f = path.join(ROOT, decodeURIComponent(new URL(req.url, "http://x").pathname)); } catch (e) { res.writeHead(400); res.end(); return; }

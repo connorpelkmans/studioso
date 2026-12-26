@@ -17,6 +17,9 @@ const pc = {pics: 0, sounds: 0};
 eq(IA.htmlText("A &amp; B &lt;3 &#233;t&eacute; &#x1F600; <img src=x.jpg> [sound:a.mp3]&nbsp;end", pc), "A & B <3 été 😀 end", "entities decoded");
 ok(pc.pics === 1 && pc.sounds === 1, "pictures and sounds are counted");
 eq(IA.htmlText("<ul><li>one</li><li>two</li></ul><style>.x{}</style>"), "• one\n• two", "lists keep their items, styles go");
+eq(IA.htmlText("<ruby>日本語<rp>(</rp><rt>にほんご</rt><rp>)</rp></ruby>を話す"), "日本語(にほんご)を話す", "<ruby> furigana reads as kanji(reading)");
+eq(IA.htmlText("私[わたし]は 学生[がくせい]です"), "私(わたし)は学生(がくせい)です", "Anki's bracket furigana reads as kanji(reading)");
+eq(IA.htmlText("[1] see note [a]"), "[1] see note [a]", "other brackets are left alone");
 eq(IA.clozeCard("{{c1::Paris}} is in {{c2::France::country}}", 1), {front: "_____ is in France", back: "Paris"}, "cloze 1");
 eq(IA.clozeCard("{{c1::Paris}} is in {{c2::France::country}}", 2), {front: "Paris is in _____ (country)", back: "France"}, "cloze 2 with its hint");
 eq(IA.clozeCard("{{c1::a}} and {{c1::b}}", 1), {front: "_____ and _____", back: "a, b"}, "two blanks of the same number");
@@ -35,7 +38,7 @@ else {
   ok(IA.isSqlite(c11) && !IA.isSqlite(new Uint8Array(20)), "spots a SQLite file");
   const db = IA.sqlite(c11);
   ok(["col", "notes", "cards", "revlog"].every(t => db.tables().includes(t)) && !db.has("decks"), "tables from sqlite_master: " + db.tables());
-  ok(db.count("cards") === 409 && db.count("notes") === 407, "every row across interior pages: " + db.count("cards"));
+  ok(db.count("cards") === 410 && db.count("notes") === 408, "every row across interior pages: " + db.count("cards"));
   const long = db.all("notes").find(r => r.id === 1007);
   ok(long && long.flds.length > 4000 && long.flds.endsWith("\u001fBack 7"), "a long field read through overflow pages: " + (long && long.flds.length));
   ok(db.all("cards").find(r => r.id === 19).due === -100000, "negative integers");
@@ -60,14 +63,16 @@ else {
   const z1 = card("Biology › Cells", "The capital of _____ is Paris."), z2 = card("Biology › Cells", "The capital of France is _____ (city).");
   ok(z1 && z1.back === "France\n\nExtra info" && z2 && z2.back === "Paris\n\nExtra info", "cloze cards, with the extra field on the back");
   ok(z1.seen === 1 && z1.due === local(2026, 10, 21) && z1.box === 0, "a learning card: due from its time in seconds: " + JSON.stringify(z1));
-  const sus = card("Chem › Cells", "Suspended Q");
-  ok(sus.due === local(2026, 11, 1) && sus.seen === 8 && sus.wrong === 3 && sus.box === 5 && sus.fs.d === 8 && sus.last === local(2026, 10, 2), "a suspended card keeps its due date; a low ease is harder: " + JSON.stringify(sus));
+  const sus = a.decks.flatMap(d => d.cards).find(c => c.front === "Suspended Q");
+  ok(a.suspended === 1 && sus && sus.suspended === true && sus.seen > 0, "a card suspended in Anki (a leech) comes in suspended, with its history, and is counted: " + JSON.stringify(sus));
+  const bur = card("Chem › Cells", "Buried Q");
+  ok(bur && bur.due === local(2026, 11, 2) && bur.seen === 3, "a buried card comes in as a normal card: " + JSON.stringify(bur));
   const fl = card("Spanish", "Filtered");
   ok(fl && fl.due === local(2026, 10, 30), "a card in a filtered deck goes back to its home deck with its real due date");
   ok(a.pics === 2 && a.sounds === 1 && a.skipped === 1, "pictures and sounds counted, a picture-only card left out: " + JSON.stringify({p: a.pics, s: a.sounds, k: a.skipped}));
-  ok(a.total === 408 && a.learned === 5 && !a.capped, "totals: " + a.total + " " + a.learned);
+  ok(a.total === 409 && a.learned === 6 && !a.capped, "totals: " + a.total + " " + a.learned);
   const capped = IA.readAnki(db, {cap: 100});
-  ok(capped.total === 100 && capped.capped && capped.found === 408, "a card cap");
+  ok(capped.total === 100 && capped.capped && capped.found === 409, "a card cap");
   ok(D("Big").cards[0].front === "Filler 0" && D("Big").cards[7].front.length <= 4000, "cards in the order they were written, long sides clipped");
 
   // the new schema (collection.anki21b)
@@ -154,7 +159,16 @@ const td = IA.todoist([
   "task,Someday task,,1,1,Me,,,,,,,,",
 ].join("\n"), "BIO 101 [2203306141].csv", T);
 ok(td.name === "BIO 101" && td.tasks.length === 3 && td.steps === 1, "project name and tasks: " + JSON.stringify(td.name));
-eq(td.tasks[0], {title: "Read chapter 4", notes: "Pages 80-120\n\nSection: Readings\n\nBring the textbook", priority: "urgent", due: "2026-10-22", start: "", time: "", checklist: ["Take notes"]}, "a task with its section, sub-task and comment");
+eq(td.tasks[0], {title: "Read chapter 4", notes: "Pages 80-120\n\nSection: Readings\n\nBring the textbook", priority: "urgent", due: "2026-10-22", start: "", time: "", checklist: ["Take notes"], labels: []}, "a task with its section, sub-task and comment");
+const td2 = IA.todoist([
+  "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE",
+  "task,Problem Set @macro,,1,1,Me,,every friday at 11:59pm,en,",
+  "task,Research Paper,,1,1,Me,,Nov 30 2026,en,",
+  "task,Annotated bibliography,,1,2,Me,,Nov 2 2026,en,",
+  "task,Outline,,1,2,Me,,,,",
+].join("\n"), "ECON [1].csv", T);
+ok(td2.tasks[0].title === "Problem Set" && td2.tasks[0].labels[0] === "macro" && td2.tasks[0].repeat === "every friday at 11:59pm", "a label leaves the title, a repeat is kept: " + JSON.stringify(td2.tasks[0]));
+ok(td2.tasks.length === 3 && td2.tasks[2].title === "Annotated bibliography" && td2.tasks[2].due === "2026-11-02" && /Research Paper/.test(td2.tasks[2].notes) && td2.tasks[1].checklist.join() === "Outline", "a dated sub-task is its own task; an undated one a step: " + JSON.stringify(td2.tasks.map(t => t.title)));
 ok(td.tasks[1].title === "Lab report (https://example.com/lab)" && td.tasks[1].due === "2026-10-30" && td.tasks[1].start === "2026-10-26" && td.tasks[1].priority === "high", "a deadline is the due date, the next date of a repeat is the start: " + JSON.stringify(td.tasks[1]));
 ok(td.tasks[2].due === "" && td.tasks[2].notes === "Section: Readings", "no date stays undated");
 ok(IA.todoist("Name,Date\nx,y", "a.csv", T) === null, "not a Todoist file");
@@ -164,14 +178,23 @@ eq(IA.notionTitle("Export/My Notes/Lecture 3 0123456789abcdef0123456789abcdef.md
 eq(IA.notionTitle("Tasks 0123456789abcdef0123456789abcdef_all.csv"), "Tasks", "and the _all of a database");
 const md = "# Cell Biology\n\n## Organelles\n\n- **Nucleus**: holds DNA\n    - nested item\n- [ ] review\n- [x] read\n1. first\n\n> a quote\n\n![diagram](Cell%20Biology/diagram.png)\n\nSee [Lecture 2](Lecture%202%200123456789abcdef0123456789abcdef.md) and [the site](https://example.com).\n\n| A | B |\n|---|---|\n| 1 | 2 |\n\n```\ncode line\n```";
 const cnt = {pics: 0};
-eq(IA.mdText(md, cnt), "Cell Biology\n\nOrganelles\n\n• Nucleus: holds DNA\n  • nested item\n☐ review\n☑ read\n1. first\n\na quote\n\nSee Lecture 2 and the site (https://example.com).\n\n| A | B |\n| 1 | 2 |\n\ncode line", "Markdown to plain note text");
+eq(IA.mdText(md, cnt), "Cell Biology\n\nOrganelles\n\n• Nucleus: holds DNA\n  • nested item\n☐ review\n☑ read\n1. first\n\na quote\n\nSee [[Lecture 2]] and the site (https://example.com).\n\n| A | B |\n| 1 | 2 |\n\ncode line", "Markdown to plain note text");
 ok(cnt.pics === 1, "pictures are counted");
 const tasksDb = IA.notionTable("Name,Due Date,Status,Priority\nEssay,\"October 22, 2026\",Not started,High\nOld,\"October 1, 2026\",Done,\nTrip,\"October 24, 2026 → October 26, 2026\",,", "Tasks 0123456789abcdef0123456789abcdef.csv", T);
 ok(tasksDb.kind === "tasks" && tasksDb.tasks.length === 2 && tasksDb.done === 1 && tasksDb.name === "Tasks", "a task database: " + JSON.stringify(tasksDb));
 ok(tasksDb.tasks[0].due === "2026-10-22" && tasksDb.tasks[0].priority === "high" && tasksDb.tasks[1].due === "2026-10-26" && tasksDb.tasks[1].start === "2026-10-24", "dates, ranges and priority");
+const typed = IA.notionTable("Name,Due,Course,Type,Weight\nLit Review,\"October 22, 2026\",PSYC 301 Research Methods (PSYC%20301%20Research%20Methods%20abc.md),Paper,15%\nMidterm,\"October 28, 2026\",PSYC 330,Exam,25", "Assignments.csv", T);
+ok(typed.tasks[0].course === "PSYC 301 Research Methods" && typed.tasks[0].kind === "Paper" && typed.tasks[0].weight === 15 && typed.tasks[1].weight === 25 && typed.tasks[1].kind === "Exam", "a database's Course, Type and Weight columns are read: " + JSON.stringify(typed.tasks[0]));
 const deckDb = IA.notionTable("Term,Definition,Tags\nOsmosis,Water moving across a membrane,bio\n,missing\nATP,Energy currency,", "Vocab abc.csv", T);
 ok(deckDb.kind === "deck" && deckDb.cards.length === 2 && deckDb.cards[0].back === "Water moving across a membrane", "a flashcard database");
 ok(IA.notionTable("Name,Tags,Created\nx,y,z", "Other.csv", T) === null, "another kind of table is left out");
+// two columns with no header: every row is a card (the first one too); with a header, the header isn't a card
+const bare = IA.notionTable("Osmosis,Water moving across a membrane\nATP,Energy currency", "vocab.csv", T);
+ok(bare && bare.cards.length === 2 && bare.cards[0].front === "Osmosis", "a headerless two-column list keeps its first row");
+const one = IA.notionTable("Osmosis,Water moving across a membrane", "vocab.csv", T);
+ok(one && one.cards.length === 1, "a one-row two-column list is one card");
+const named = IA.notionTable("Name,Notes\nOsmosis,Water moving", "Deck 0123456789abcdef0123456789abcdef.csv", T);
+ok(named && named.cards.length === 1 && named.cards[0].front === "Osmosis", "a header row of column names isn't a card");
 
 const files = [
   {name: "Export/Home 0123456789abcdef0123456789abcdef.md", text: "# Home\n\nWelcome page"},

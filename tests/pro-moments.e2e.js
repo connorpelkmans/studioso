@@ -58,8 +58,9 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       // while it records, the tile says so; once there's a recording, it opens the class
       await page.evaluate(() => { window.__live = SBLEC.live; SBLEC.live = () => ({cid: "c1", t0: Date.now() - 12 * 60000}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.evaluate(() => document.querySelector(".dtl-act").textContent) === "Rec · 12m", "while it records: Rec · 12m on the tile");
-      await page.evaluate(() => { SBLEC.live = window.__live; const s = JSON.parse(localStorage.getItem("coursework:v2")); s.files = [{id: "lf1", name: "PHYS 101 Lecture", courseId: "c1", folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: "Recorded"}]; localStorage.setItem("coursework:v2", JSON.stringify(s)); });
-      await page.reload(); await page.waitForSelector(".dtl-act", {state: "attached"}); await page.waitForTimeout(800);
+      await page.evaluate(() => { SBLEC.live = window.__live; const s = JSON.parse(localStorage.getItem("coursework:v2")); s.files = [{id: "lf1", name: "PHYS 101 Lecture", courseId: "c1", folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: "Recorded"}]; localStorage.setItem("coursework:v2", JSON.stringify(s)); Storage.prototype.setItem = () => {}; /* the page being left can't save its own copy over it */ });
+      // (after the reload the tile can still be the first one drawn for a moment; a fixed 800 ms wait wasn't always enough)
+      await page.reload(); await page.waitForSelector(".dtl-act", {state: "attached"}); await page.waitForFunction(() => document.querySelector(".dtl-act.rec-done"), null, {timeout: 10000}).catch(() => {});
       ok(await page.evaluate(() => document.querySelector(".dtl-act").textContent) === "✓ Transcript", "with a recording: ✓ Transcript");
       ok(await page.evaluate(() => { const b = document.querySelector(".dtl-act"), t = b.closest(".dtl-c"); return b.scrollWidth <= b.clientWidth + 1 && b.getBoundingClientRect().right <= t.getBoundingClientRect().right; }), "the button fits inside its tile");
       await page.click(".dtl-act.rec-done"); await page.waitForSelector(".cls-sheet");
@@ -76,14 +77,16 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       await ctx.close();
     }
     {
-      // desktop: the card in Today's Plan too, and on the Task Board view. Not Now hides it for this class only
+      // desktop: the card in Today's Plan too, and only there: not on the Task Board view (49622c9). Not Now hides it for this class only
       const {ctx, page} = await F.mk(browser, 1280, 860, {ai: true, seed: seed()});
       await page.waitForSelector(".pmo-card");
       ok(await page.locator(".pmo-card .btn.primary").count() === 1 && await page.locator(".dtl-act.rec").count() === 0, "a wide screen gets the card in Today's Plan, with one Record This Class (none on the tile as well)");
-      await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector(".pmo-card");
+      await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector('.bview[data-bview="board"]'); await page.waitForTimeout(300);
+      ok(await page.evaluate(() => ![...document.querySelectorAll(".pmo-card")].some(e => e.getClientRects().length)), "the Task Board view doesn't have the card: it's in Today's Plan only");
+      await page.click('[data-act="bview"][data-id="plan"]'); await page.waitForSelector(".pmo-card");
       const card = await page.evaluate(() => document.querySelector(".pmo-card").innerText.replace(/\s+/g, " "));
       ok(/PHYS 101 Lecture \d+ is on now/.test(card) && /Lecture Capture/.test(card) && /Not Now/.test(card) && !/\$|Get Pro|Pro\b/.test(card), "the class on now gets a Record This Class card, with no price or Get Pro: " + card);
-      ok(await page.locator(".gs-card, .sem-card-b").count() === 1, "it's the only card on the Board");
+      ok(await page.evaluate(() => [...document.querySelectorAll(".gs-card, .sem-card-b")].filter(e => e.getClientRects().length).length) === 1, "it's the only card on the Board");
       ok(!((((await F.store(page)).settings.moments || {}).lecture || {}).classes || []).length, "showing it counts nothing against it: there is no cap on classes");
       await page.click('.pmo-card [data-act="pm-no"]'); await page.waitForTimeout(300);
       ok(await page.locator(".pmo-card").count() === 0, "Not Now hides the card for this class");
@@ -103,11 +106,12 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       await ctx.close();
     }
     {
-      // the free plan, Task Board view: no card for a day after a Pro sheet
+      // the free plan, on a wide screen (Today's Plan: the card isn't on the Task Board view since 49622c9): no card for a day after a Pro sheet
       const {ctx, page} = await F.mk(browser, 1280, 860, {ai: true, free: true, seed: seed()});
-      await page.click('[data-act="bview"][data-id="board"]'); await page.waitForSelector(".pmo-card");
+      await page.waitForSelector(".pmo-card");
       // (E1: Capture This Class is 2 free a month)
-      ok(/2 free this month/.test(await page.evaluate(() => document.querySelector(".pmo-card").innerText.replace(/\u00a0/g, " "))), "free plan: the card mentions this month's 2 free classes");
+      // (its words, not innerText: Today's Plan shows the free tag in capitals)
+      ok(/2 free this month/.test(await page.evaluate(() => document.querySelector(".pmo-card").textContent.replace(/\u00a0/g, " "))), "free plan: the card mentions this month's 2 free classes");
       await page.evaluate(() => { localStorage.setItem("studyboard:proShownAt", String(Date.now())); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".pmo-card").count() === 0, "for a day after a Pro sheet, no card");
       await ctx.close();

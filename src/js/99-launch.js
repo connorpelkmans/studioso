@@ -260,9 +260,11 @@
     setTimeout(() => { toast(`You joined from a friend's invite, so you both get ${span(days)} of Pro free. Enjoy!`, null, {label: "Invite a Friend", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
   }
   function gotRewards(n, days){
-    const had = Number(ls.get(REW_KEY));
+    // only a reward that came since this device last checked: the first check on a device (or after its storage was cleared) just
+    // learns the count, so rewards from long ago aren't announced again
+    const prev = ls.get(REW_KEY), had = Number(prev);
     ls.set(REW_KEY, String(n));
-    if (ls.get(REW_KEY) !== null && Number.isFinite(had) && n > had) {
+    if (prev !== null && Number.isFinite(had) && n > had) {
       try { if (window.StudyboardPlan && StudyboardPlan.refresh) StudyboardPlan.refresh(); } catch (e) {}
       setTimeout(() => { toast(`A friend joined Studyboard from your invite, so you've earned ${span(days)} of Pro free. Thanks for sharing!`, null, {label: "See Invites", fn: inviteSheet}); try { celebrate("check"); } catch (e) {} }, 1500);
     }

@@ -54,6 +54,17 @@ function refreshFab(){
 let tourDemo = null, demoDrawing = false;
 // set while the queued redraw runs (it was asked for, and counted, by scheduleRender); any other call to render() is a new ask
 let renderGo = false;
+let viewErr = "";
+function viewFailed(e){
+  const k = ui.tab + "|" + ((e && e.message) || e);
+  if (k !== viewErr) { viewErr = k; console.error("view", e); setTimeout(() => { throw e; }, 0); }   // (reported like any other error, once)
+  return `<div class="empty view-failed" role="alert"><strong>This Page Couldn't Be Shown</strong><p>Your data is safe, and the other tabs still work. If it keeps happening, write to support@studyboardapp.com.</p>
+    <p class="row-actions" style="justify-content:center"><button type="button" class="btn primary" data-act="view-again">Try Again</button><button type="button" class="btn" data-act="view-data">Download My Data</button></p></div>`;
+}
+hook("act", act => {
+  if (act === "view-again") { viewErr = ""; render(); return true; }
+  if (act === "view-data") { try { saveBlob(`studyboard-backup-${todayISO()}.json`, JSON.stringify(Object.assign({app: "studyboard"}, exportArrays()), null, 1), "application/json"); } catch (e) { toast("Couldn't make the file."); } return true; }
+});
 function render(){
   if (!renderGo) focusStale();
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
@@ -89,19 +100,22 @@ function renderNow(){
   document.body.classList.add("wide");
   const v = $("#view");
   const y = window.scrollY;
-  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null;
+  const nt = $("#noteText"), ntVal = nt ? nt.value : null, ntFocus = nt && document.activeElement === nt, ntSel = nt ? [nt.selectionStart, nt.selectionEnd] : null, ntId = noteBoxFor(nt), ntBase = nt ? noteBoxBase(nt) : null;
   const nbs = $("#nbScroll"), nbPos = nbs ? [nbs.scrollLeft, nbs.scrollTop] : null;
   const bds = $$(".board").map(b => b.scrollLeft);
   const fk = focusKeep(v);
   // where the rows are now, so they can slide to where they land (99-feel.js)
   const feel = window.SBFEEL ? SBFEEL.before(v) : null;
-  v.innerHTML = (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  const page = () => (isPlanTab(ui.tab) ? planHeadHtml() + planSwitchHtml() : isCfTab(ui.tab) && !(ui.tab === "courses" && ui.courseId) ? cfSwitchHtml() : "") + (VIEWS[ui.tab] ? VIEWS[ui.tab]() : ui.tab === "archive" ? viewArchive() : ui.tab === "schedule" ? viewSchedule() : ui.tab === "timeline" ? viewTimeline() : ui.tab === "courses" ? viewCourses() : ui.tab === "files" ? viewFiles() : ui.tab === "notes" ? viewNotes() : ui.tab === "flashcards" ? viewFlashcards() : viewBoard());
+  // A page that can't be drawn (one odd value in one task) says so on its own: the other tabs, saving and syncing go on working
+  let html; try { html = page(); viewErr = ""; } catch (e) { html = viewFailed(e); }
+  v.innerHTML = html;
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;
   const nbs2 = $("#nbScroll"); if (nbs2) fitNoteBoard(); if (nbs2 && nbPos) { nbs2.scrollLeft = nbPos[0]; nbs2.scrollTop = nbPos[1]; }
   const nt2 = $("#noteText");
-  if (nt2 && ntVal !== null) { nt2.value = ntVal; if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
+  if (nt2 && ntVal !== null && noteBoxFor(nt2) === ntId) { nt2.value = ntVal; nt2.__base = ntBase; noteBoxSync(); if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
   const sc = $(".tl-scroll");
   if (sc) {
     if (ui.tlJump || ui.tlScroll == null) {
@@ -362,7 +376,7 @@ const dlg = $("#dlg");
 let dlgGuard = null;
 function dlgClose(){
   if (!(dlgGuard && dlgGuard())) { dlg.close(); return; }
-  askBox({title: "Discard Changes?", text: "Your changes to this task aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
+  askBox({title: "Discard Changes?", text: "Your changes here aren't saved yet.", yes: "Discard", no: "Keep Editing", danger: true}).then(ok => { if (ok && dlg.open) { dlgGuard = null; dlg.close(); } });
 }
 /* Sheets that keep their place. A sheet with work in it (typed input, or an AI job still running) is set aside, not thrown
    away, when you tap outside it, press Escape or tap ✕, or when another sheet opens over it. Opening it again from the same
@@ -449,6 +463,25 @@ function fitSheetTitle(){
   };
   fit(); fit2(); requestAnimationFrame(() => requestAnimationFrame(() => { fit(); fit2(); }));
 }
+/* Typed work in any form (a pasted card list, an event, a course) asks before Escape, ✕ or a tap beside the sheet throws it
+   away. A word or two in one box doesn't: that's as quick to type again as to answer the question */
+function formTyped(form){
+  let n = 0, big = false;
+  form.querySelectorAll("textarea,input").forEach(el => {
+    if (!el.__typed || el.disabled || /^(hidden|checkbox|radio|file|search|password|range|color|button|submit)$/.test(el.type)) return;
+    const v = el.value.trim(); if (!v || el.value === el.defaultValue) return;
+    n++; if (Math.abs(v.length - el.defaultValue.length) >= 20) big = true;
+  });
+  return big || n >= 2;
+}
+dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
+/* Runs fn once this sheet (node, its element) has really gone. A dialog's close event comes a moment after it closes, so when one sheet closes
+   and the next opens at once, the first one's event arrives with the second already showing: that one isn't this sheet's, and letting go
+   then would leave a sheet on screen whose buttons do nothing */
+function sheetGone(node, fn){
+  const f = () => { if (dlg.open && node && node.isConnected) return; dlg.removeEventListener("close", f); fn(); };
+  dlg.addEventListener("close", f);
+}
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();
@@ -460,6 +493,8 @@ function openSheet(html, onSubmit){
   fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
+  // (a sheet that's set aside instead of closed keeps its work: sheetKeep)
+  if (form && (onSubmit || form.matches("[data-ask]"))) dlgGuard = () => form.isConnected && !keepShown() && formTyped(form);
   if (form && onSubmit) {
     const run = () => {
       const bad = [...form.querySelectorAll("input[required]")].find(i => !String(i.value).trim());
@@ -594,7 +629,7 @@ function taskView(t0){
     const tags = [`<span class="occv-tag">${esc(t.type || "Task")}</span>`, `<span class="occv-tag${done ? " ok" : ""}">${esc(statusLabels(t.type)[t.status] || t.status)}</span>`,
       t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc(PRIO[t.priority] + (ms ? " Importance" : " Priority"))}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
     const band = c ? `<span class="occv-ic" aria-hidden="true">${courseRingHtml(c)}</span><b>${esc(courseLabel(c))}</b>` : `<span class="occv-ic" aria-hidden="true">${typeIcon(t.type)}</span><b>${esc(t.type || "Task")}</b>`;
-    const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
+    const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : p.draft ? `Progress comes from your draft in Writing Studio. Checklist: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
       : "";
     // Exams: readiness measured from your results comes first; the slider is how ready you feel, and a big gap between them is pointed out
     const xr = ms && !done ? examReadiness(t) : null, feelLbl = ms ? "How Ready You Feel" : cfg.prog || "Progress";
@@ -670,6 +705,7 @@ function taskForm(t, preset = {}){
   const isNew = !t;
   t = t ? clone(t) : normTask({id: uid(), title:"", courseId: preset.courseId || (ui.filter !== "all" ? ui.filter : ""), type:"Assignment",
     start: (preset.due && preset.due < todayISO()) ? preset.due : todayISO(), due: preset.due || "", status: preset.status || "todo"});
+  const opened = isNew ? null : clone(t);
   let items = clone(t.checklist || []);
   const rxEff = isNew ? {v: "", src: ""} : remoteOf(t), rxInit = rxEff.v || "";
   let deps = (t.dependsOn || []).filter(id => state.tasks[id]);
@@ -768,7 +804,8 @@ function taskForm(t, preset = {}){
       status: fd.get("status") || "todo", priority: fd.get("priority") || "med",
       notes: String(fd.get("notes") || ""), hours: !cfg.hours || hours === "" || hours === null ? null : Number(hours),
       checklist: items.filter(i => i.text.trim()).map(i => ({id: i.id, text: i.text.trim(), done: !!i.done})),
-      pct: Number(fd.get("pct") || 0), dependsOn: deps.slice(),
+      // (the slider goes in tens: left alone, it keeps the exact progress, e.g. the 71% a paper's draft set)
+      pct: !isNew && fd.get("pct") === pct0 ? Math.round(Number(t.pct) || 0) : Number(fd.get("pct") || 0), dependsOn: deps.slice(),
       weight: isNum(fd.get("weight")) && Number(fd.get("weight")) > 0 ? Math.min(100, Number(fd.get("weight"))) : null,
       // extra credit: the weight is what it can add on top of 100% (normTask keeps it only with a weight)
       xc: !!fd.get("xc"),
@@ -808,11 +845,12 @@ function taskForm(t, preset = {}){
       if (planAfter && MILESTONE(base.type) && base.due) setTimeout(() => { if (window.SBPREP) SBPREP.open(base.id); }, 80);
       else if (MILESTONE(base.type) && base.due && base.due >= todayISO() && base.status !== "done") setTimeout(() => { if (!dlg.open) remoteAsk(base.id); }, 80);
     } else {
-      const x = state.tasks[t.id]; if (!x) return;
-      const next = Object.assign(clone(x), data);
-      if (data.status === "done" && x.status !== "done") next.doneAt = Date.now();
-      if (data.status !== "done") next.doneAt = null;
-      if (data.status !== x.status) next.order = nextOrder(data.status);
+      // (deleted on another device meanwhile: saving it here brings it back)
+      const x = state.tasks[t.id] || opened;
+      const next = formOnto("task", opened, data, x);
+      if (next.status === "done" && x.status !== "done") next.doneAt = Date.now();
+      if (next.status !== "done") next.doneAt = null;
+      if (next.status !== x.status) next.order = nextOrder(next.status);
       if (every) next.seriesId = uid();
       const copies = every ? repeatCopies(next, every, until) : [];
       const moved = next.due !== x.due || startOf(next) !== startOf(x);
@@ -841,7 +879,7 @@ function taskForm(t, preset = {}){
   };
   const drawCl = () => {
     const pw = $("#pctWrap"); if (pw) pw.hidden = isNew || (items.length > 0 && !MILESTONE(curType()));
-    const pc = $("#pctFromCl"); if (pc) { pc.hidden = isNew || !(items.length > 0 && !MILESTONE(curType())); pc.textContent = `Progress comes from the checklist in Advanced Settings: ${items.filter(i => i.done).length} of ${items.length} done.`; }
+    const pc = $("#pctFromCl"); if (pc) { pc.hidden = isNew || !(items.length > 0 && !MILESTONE(curType())); const p = progress(Object.assign({}, t, {checklist: items})); pc.textContent = p.draft ? `Progress (${Math.round(p.frac * 100)}%) comes from your draft in Writing Studio. Checklist: ${p.done} of ${p.total} done.` : `Progress comes from the checklist in Advanced Settings: ${p.done} of ${p.total} done.`; }
     if (typeof advSummary === "function" && $("#advSum")) advSummary();
     list.innerHTML = items.map((i, n) => `<li class="${i.done ? "done" : ""}"><input type="checkbox" data-i="${n}" ${i.done ? "checked" : ""} aria-label="Done"><input type="text" data-i="${n}" value="${esc(i.text)}" data-noenter aria-label="Step ${n + 1}"><button type="button" class="x-btn" data-rm="${n}" aria-label="Remove step">${CLOSE}</button></li>`).join("");
   };
@@ -850,7 +888,7 @@ function taskForm(t, preset = {}){
   list.addEventListener("input", e => { const n = e.target.dataset.i; if (e.target.type === "text" && n != null) items[n].text = e.target.value; });
   list.addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { items.splice(Number(b.dataset.rm), 1); drawCl(); } });
   const add = () => { const inp = $("#clNew"), v = inp.value.trim(); if (!v) return; items.push({id: uid(), text: v, done: false}); inp.value = ""; drawCl(); inp.focus(); };
-  const pctIn = dlg.querySelector("input[name=pct]");
+  const pctIn = dlg.querySelector("input[name=pct]"), pct0 = pctIn.value;
   const pctHint = () => {
     const v = Number(pctIn.value);
     const xr = MILESTONE(curType()) && state.tasks[t.id] ? examReadiness(state.tasks[t.id]) : null;
@@ -935,7 +973,9 @@ function taskForm(t, preset = {}){
   const planHint = () => {
     const f = new FormData(dlg.querySelector("form"));
     const probe = normTask(Object.assign(clone(t), {type: f.get("type"), hours: f.get("hours") === "" ? null : Number(f.get("hours")), pct: Number(f.get("pct") || 0),
-      status: f.get("status") || "todo", weight: f.get("weight") === "" ? null : Number(f.get("weight")), difficulty: f.get("difficulty") || "med", checklist: items}));
+      status: f.get("status") || "todo", weight: f.get("weight") === "" ? null : Number(f.get("weight")), difficulty: f.get("difficulty") || "med", checklist: items,
+      // the pages and course typed so far, so this estimate and the Pages line above agree
+      pages: Number(f.get("pages")) >= 1 ? Number(f.get("pages")) : undefined, courseId: f.get("courseId") || t.courseId || ""}));
     const w = dlg.querySelector("input[name=weight]"); w.placeholder = `typical ${typeDef(probe).w}`;
     const R = remainingOf(probe);
     const ms = MILESTONE(probe.type);
@@ -1087,7 +1127,10 @@ function ruleCopies(base, rule){
   const dates = rule.days && rule.days.length ? SBCAPTURE.core.ruleDates(rule, base.due, until).filter(d => d > base.due) : repeatDates(base.due, rule.every, until);
   return {copies: repeatCopiesAt(base, dates.slice(0, 120)), until};
 }
+// A day off from school (School Days: a holiday, reading week, spring break): coursework that repeats skips it
+function schoolOffOn(d){ try { return !!(window.SBSCHOOL && state.settings && state.settings.school && SBSCHOOL.off(state.settings.school, d)); } catch (e) { return false; } }
 function repeatCopiesAt(base, dates){
+  if (base.courseId) dates = dates.filter(d => !schoolOffOn(d));
   const off = dayDiff(base.start || base.due, base.due);
   return dates.map((d, i) => {
     const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages"].forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
@@ -1161,7 +1204,7 @@ function courseForm(c){
       schedule: meetings.length ? meetingsSummary(meetings) : (c.meetings && c.meetings.length ? "" : c.schedule || ""), room: String(fd.get("room") || "").trim(), office: String(fd.get("office") || "").trim(),
       color: fd.get("color") || COLORS[0], icon: (COURSE_ICONS[fd.get("icon")] || customIcon(String(fd.get("icon") || ""))) && ($("#ciGrid") || {dataset: {}}).dataset.picked ? String(fd.get("icon")) : "", notes: String(fd.get("notes") || ""), links};
     if (isNew) { const nc = Object.assign({id: uid(), created: Date.now()}, data); applyChanges([{kind:"course", id: nc.id, after: nc}], `Added ${name}`); }
-    else { applyChanges([{kind:"course", id: c.id, after: Object.assign(clone(state.courses[c.id] || c), data)}], "Course saved"); }
+    else { applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, data, state.courses[c.id] || c)}], "Course saved"); }
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");

@@ -227,8 +227,8 @@ function eventForm(ev, preset){
     if (!allDay && (!start || !end || end === start)) { toast("The event needs to end after it starts"); return false; }
     if (rep && !pickDays.length) { toast("Pick the days it repeats on"); return false; }
     if (rep && fd.get("until") && String(fd.get("until")) < String(fd.get("date"))) { toast("The repeat needs to end on or after the date"); return false; }
-    const n = normEvent(Object.assign(clone(ev), {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
-      repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}));
+    const n = normEvent(formOnto("event", isNew ? null : ev, {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
+      repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}, isNew ? ev : state.events[ev.id] || ev));
     if (isNew) n.id = uid();
     applyChanges([{kind: "event", id: n.id, after: n}], (isNew ? `Added ${title}` : "Event saved") + (!allDay && end < start ? " (ends the next day)" : ""));
     ui.schWeek = mondayOf(n.date);
@@ -385,7 +385,8 @@ function icsWhen(x){
 }
 const icsDur = s => { const m = String(s || "").match(/P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?)?/); return m ? ((+m[1] || 0) * 7 * 1440 + (+m[2] || 0) * 1440 + (+m[3] || 0) * 60 + (+m[4] || 0)) : 0; };
 const ICS_DAY = {SU: 0, MO: 1, TU: 2, WE: 3, TH: 4, FR: 5, SA: 6};
-const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit)\b/i;
+// (a school calendar's homework: "Unit Reading Guide 4", "Chapter 7 Questions", "Lab 3", "Worksheet 2.1")
+const TASK_RX = /\b(exam|midterm|final exam|finals?|quiz(?:zes)?|test|due|deadline|assignment|homework|hw\s?\d*|problem set|p-?set|project|paper|essay|lab report|presentation|submission|submit|reading guide|reading response|study guide|worksheets?|discussion post|reflection|rough draft|final draft|lab\s*#?\d+|(?:chapter|ch\.?|unit|section|lesson)\s*\d+(?:\.\d+)?\s+(?:questions|problems|exercises|review|homework))\b/i;
 // Something about an exam that isn't the exam itself, told by where the words sit
 const notSitting = s => { const t = String(s || "").replace(/\s+/g, " ");
   return /\b(exams?|examination|midterms?|mid-term|finals?|tests?|quiz(zes)?)(\s+exam)?\s*[-:]?\s*(review|prep|preparation|tutorial|workshop|study\s+session|info(rmation)?\s+session|walk-?through|debrief|q\s*&\s*a|results|feedback|solutions?|answer\s+key|registration|sign[- ]?up|booking|accommodations?|reflection|grades|marks|scores|viewing|overview)\b/i.test(t)
@@ -420,11 +421,22 @@ function icsPlan(text){
     }
     const s = icsWhen(g("DTSTART")); if (!s) return;
     let e = icsWhen(g("DTEND")); const dur = icsDur(txt("DURATION"));
-    let end = "", endDate = "";
-    if (s.allDay) { if (e && e.date > addDays(s.date, 1)) endDate = addDays(e.date, -1); }
-    // an end the next morning (a 10 PM to 2 AM shift) stays overnight; one at midnight or days later ends the day
-    else if (e && e.ms) end = e.date === s.date ? e.time : e.date === addDays(s.date, 1) && e.time !== "00:00" && e.time < s.time ? e.time : "23:59"; else end = minToT(Math.min(1439, tToMin(s.time) + (dur || 60)));
-    let repeat = null, until = "", note = "";
+    let end = "", endDate = "", spanNote = "";
+    // a DURATION instead of DTEND ends where the duration says (P5D: five days; PT2H from 11 PM: 1 AM the next day)
+    if (s.allDay) { const last = e ? addDays(e.date, -1) : dur >= 1440 ? addDays(s.date, Math.ceil(dur / 1440) - 1) : s.date; if (last > s.date) endDate = last; }
+    else {
+      if (!(e && e.ms)) { const m = tToMin(s.time) + (dur || 60); e = {date: addDays(s.date, Math.floor(m / 1440)), time: minToT(m % 1440), ms: 1}; }
+      // an end the next morning (a 10 PM to 2 AM shift) stays overnight; one at midnight ends the day
+      if (e.date === s.date) end = e.time;
+      else if (e.date === addDays(s.date, 1) && (e.time === "00:00" || e.time < s.time)) end = e.time === "00:00" ? "23:59" : e.time;
+      else if (e.date > s.date) {
+        // over several days (a field trip, a conference): the days it covers, with its times in the notes, so none of them is lost
+        const lastDay = e.time === "00:00" ? addDays(e.date, -1) : e.date;
+        spanNote = `${fmtTime(s.time)} ${fmtDate(s.date)} to ${e.time === "00:00" ? "midnight" : fmtTime(e.time)} ${fmtDate(lastDay)}.`;
+        s.allDay = true; if (lastDay > s.date) endDate = lastDay;
+      } else end = "23:59";
+    }
+    let repeat = null, until = "", note = spanNote;
     const rr = txt("RRULE");
     if (rr) {
       const R = {}; rr.split(";").forEach(kv => { const [k, v] = kv.split("="); R[(k || "").toUpperCase()] = v || ""; });
@@ -1252,7 +1264,9 @@ function viewSchedule(){
   const phoneDay = !!(window.matchMedia && matchMedia("(max-width:700px)").matches), onMark = t => phoneDay && t.time && !onGrid(t);
   const shown = new Set(days.map(d => d.iso)), timed = occ.filter(o => !o.allDay && shown.has(o.date));
   // the morning end of an overnight event (a night shift to 2 AM) doesn't stretch the grid back to midnight: it sits at the top
-  const nightTail = o => o.ovn === "tail" && tToMin(o.end) <= 7 * 60;
+  // (an overnight availability block marks its morning piece as avail.seg "tail", a calendar event as ovn "tail")
+  const isTail = o => o.ovn === "tail" || (o.type === "avail" && !!o.avail && o.avail.seg === "tail");
+  const nightTail = o => isTail(o) && tToMin(o.end) <= 7 * 60;
   let lo = Math.min(...timed.filter(o => !nightTail(o)).map(o => tToMin(o.start)), ...weekTasks.filter(t => onGrid(t) || onMark(t)).map(t => tToMin(t.time)), 9 * 60);
   let hi = Math.max(...timed.map(o => tToMin(o.end)), ...weekTasks.filter(onGrid).map(t => tToMin(t.time) + 60), ...weekTasks.filter(onMark).map(t => tToMin(t.time) + 30), 17 * 60);
   const h0 = Math.max(0, Math.floor(lo / 60)), h1 = Math.min(24, Math.ceil(hi / 60));
@@ -1260,7 +1274,7 @@ function viewSchedule(){
   const sel = ui.schDay === -1 ? days.length - 1 : ui.schDay != null && days[ui.schDay] ? ui.schDay : Math.max(0, days.findIndex(d => d.iso === today));
   let classMin = 0, availMinSum = 0;
   const cols = days.map(d => {
-    const items = timed.filter(o => o.date === d.iso).map(o => o.ovn === "tail" ? (s => ({s, e: Math.max(tToMin(o.end), s + 45), o}))(Math.max(tToMin(o.start), h0 * 60)) : {s: tToMin(o.start), e: Math.max(tToMin(o.end), tToMin(o.start) + 15), o})
+    const items = timed.filter(o => o.date === d.iso).map(o => isTail(o) ? (s => ({s, e: Math.max(tToMin(o.end), s + 45), o}))(Math.max(tToMin(o.start), h0 * 60)) : {s: tToMin(o.start), e: Math.max(tToMin(o.end), tToMin(o.start) + 15), o})
       .concat(weekTasks.filter(t => t.due === d.iso && onGrid(t)).map(t => ({s: tToMin(t.time), e: tToMin(t.time) + 60, t})))
       .concat(weekTasks.filter(t => t.due === d.iso && onMark(t)).map(t => ({s: tToMin(t.time), e: Math.min(24 * 60, tToMin(t.time) + 30), t, mk: true}))).sort((a, b) => a.s - b.s || b.e - a.e);
     let group = [], groupEnd = -1;
