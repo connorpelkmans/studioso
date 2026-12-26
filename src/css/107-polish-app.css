@@ -15,3 +15,10 @@
 .grp-start p{margin:0}
 .grp-start .btn{color:var(--ink)}
 #grpPT .grp-start{margin-bottom:12px}
+
+/* 42. Phone Groups: a plain page title with Friends and Profile beside it, not a one-tab switch */
+@media (max-width:639.98px){
+  #view > .view-head[data-grp-list]{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:4px 0 12px;min-height:44px}
+  #view > .view-head[data-grp-list] > h2{flex:1 1 auto;min-width:0;margin:0}
+  #view > .view-head[data-grp-list] > .btn{flex:none;margin:0}
+}
