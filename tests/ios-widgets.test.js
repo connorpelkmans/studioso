@@ -119,4 +119,11 @@ const quiet = () => {};
     ok(setupHomeWidgets(wrap, quiet).ok, kind + ": and the Home Screen widgets still set up after it");
   }
 }
+// 5. an exam within 3 days doesn't take the widget over while there's a next task (it used to, so Do This Next was gone)
+{
+  const w = fs.readFileSync(path.join(ROOT, "ios-wrapper", "native", "HomeWidgets", "StudyboardHomeWidgets.swift"), "utf8");
+  ok(/if let e = exam, next == nil \|\| [^\n]*\{ return \.exam\(e\) \}/.test(w) && (w.match(/return \.exam\(/g) || []).length === 1, "the exam has the whole widget only when there's no next task");
+  const view = n => w.slice(w.indexOf(`struct ${n}: View`)).split("\n// MARK")[0].split("\nprivate struct ")[0];
+  ok(["SBWSmall", "SBWMedium", "SBWLarge", "SBWLockView"].every(n => /case \.overdue, \.day:[\s\S]*m\.exam/.test(view(n))), "and every size that shows Do This Next shows the exam with it");
+}
 console.log("ios-widgets.test: " + n + " checks passed");
