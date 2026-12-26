@@ -52,6 +52,7 @@ if (require.main === module) {
     const p = AF.problems(html); if (p.length) { console.error("csp: " + p.join("; ").replace("node scripts/app-files.js", "node scripts/csp.js")); process.exit(1); }
     console.log("csp: script hashes are current");
   } else {
+    require("./founder-scenes").write();   // (the Founder themes' scenes, drawn into the scene library before the packs are made from it)
     const built = AF.build();
     if (built.length) console.log("csp: built bundle/" + built.join(", bundle/"));
     const out = apply(AF.stamp(html));

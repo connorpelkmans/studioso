@@ -92,18 +92,19 @@ function build(){
   return out.join("\n");
 }
 
-function main(){
+function main(quiet){
   const lib = fs.readFileSync(LIB, "utf8").replace(/\r\n/g, "\n"), block = build();
   const a = lib.indexOf(A), b = lib.indexOf(B);
   let next;
   if (a >= 0 && b > a) next = lib.slice(0, a) + block + lib.slice(b + B.length);
   else { const at = lib.indexOf("\nfunction buildSceneAt("); if (at < 0) throw new Error("founder-scenes: no buildSceneAt in " + LIB); next = lib.slice(0, at + 1) + block + "\n" + lib.slice(at + 1); }
-  if (process.argv.includes("--check")) {
+  if (!quiet && process.argv.includes("--check")) {
     if (next !== lib) { console.error("founder-scenes: src/js/20-scenes-lib.js is out of date; run node scripts/founder-scenes.js"); process.exit(1); }
     return;
   }
+  if (next === lib && quiet) return;
   if (next !== lib) fs.writeFileSync(LIB, next);
   console.log("founder-scenes: " + THEMES.map(t => t.id).join(", ") + " (" + Math.round(block.length / 1024) + " KB)");
 }
 if (require.main === module) main();
-module.exports = {build, THEMES};
+module.exports = {build, write: () => main(true), THEMES};
