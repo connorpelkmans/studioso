@@ -8956,7 +8956,12 @@ body.wide .course-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 .c2-head .g2-code{color:#fff;font-size:.7rem}
 .c2-head .cd-tabs{margin:14px 16px 12px;max-width:420px}
 .c2-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 22px;align-items:start}
-.c2-side > :first-child,.c2-main > :first-child{margin-top:18px}
+/* The header makes the space under itself, the same as between cards, so what's below starts at one height on Overview, Grades and Classes
+   (each tab's first card brought its own margin: 14, 18 or 22px) */
+#view .detail-head.c2-head{margin-bottom:14px}
+#view .c2-head + *,#view .c2-head + .c2-cols > .c2-main > :first-child{margin-top:0!important}
+#view .c2-cols > .c2-side > :first-child{margin-top:0}
+@media (max-width:899px){#view .c2-cols > .c2-side > :first-child{margin-top:14px}}
 .c2-main .show-old{width:100%;margin-top:8px;min-height:40px}
 /* Optional extras with nothing in them yet, folded to one line */
 .c2-promo{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
@@ -10294,7 +10299,7 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   .cpt-priv .link-btn{display:inline;min-height:0;padding:8px 4px;margin:-8px -4px;line-height:inherit;font-size:inherit;vertical-align:baseline}
   .cf-acts{display:flex;gap:6px;flex:none}
   /* Review's buttons above the course dropdown */
-  #view > .view-head.ph-fill{display:flex!important;flex-wrap:wrap;gap:8px;width:100%;justify-content:stretch}
+  #view > .view-head.ph-fill{margin-bottom:12px;display:flex!important;flex-wrap:wrap;gap:8px;width:100%;justify-content:stretch}
   /* 10px sides (not 12): Explore, Course Library and Import fit one row on a 360px Android, where Import used to drop to a line of its own */
   #view > .view-head.ph-fill > :not(h2){flex:1 1 auto;min-width:0;justify-content:center;white-space:nowrap;margin:0!important;padding-inline:10px}
   #view > .view-head.ph-fill + .cf-chips + .cf-row,#view > .view-head.ph-fill + .cf-row{margin-top:12px}
@@ -10804,7 +10809,7 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
   #view > .pview-tabs + .cr{position:relative}
   #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;top:-59px;margin:0!important;padding:0;min-height:0}
   #view > .pview-tabs + .cr > .cr-head > .cr2-range{margin:0!important}
-  #view > .pview-tabs + .cr > .cr2-top{margin-top:2px}
+  #view > .pview-tabs + .cr > .cr2-top{margin-top:5px}
 }
 
 /* Write Your Own Quiz */
@@ -11361,6 +11366,9 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   body:is(.f-toast,#_._) .acc-chip{bottom:calc(var(--sb-snack-b) + var(--toast-h,52px) + 8px)}
   .acc-chip .acc-q{flex:1 1 0;min-width:0;display:flex;white-space:nowrap;font:700 .92rem/1.3 var(--display)}
   .acc-chip .acc-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
+  /* "Did you get to …?": when it was planned goes on a line of its own under the question, not squeezed in beside it */
+  .acc-chip .acc-q:has(> .acc-sub){display:grid;grid-template-columns:auto minmax(0,auto) 1fr}
+  .acc-chip .acc-q > .acc-sub{grid-column:1/-1}
   .acc-chip .acc-x{order:2;min-width:44px;min-height:44px;margin:-10px -2px -10px auto}
   .acc-chip .acc-opts{order:3;flex:1 1 100%;padding-right:10px}
   .acc-chip[data-kind="took"] .acc-opts{flex-wrap:nowrap;gap:6px}
@@ -11831,7 +11839,7 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
    with a round Review Options button */
 .rv-min-s,.rv-more-ic{display:none}
 @media (max-width:639px){
-  #view .rv-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"s h h" "s p w" "a a a";align-items:center;gap:2px 16px;padding:14px 12px 12px 18px;margin:4px 0 12px}
+  #view .rv-hero{display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"s h h" "s p w" "a a a";align-items:center;gap:2px 16px;padding:14px 12px 12px 18px;margin:0 0 12px}
   #view .rv-hero .rv-stack{grid-area:s;width:42px;height:32px;margin:0 2px 0 8px}
   #view .rv-hero .rv-stack i{border-radius:6px}
   /* the title gets the whole width; the time and decks share the next line with the week */
@@ -14409,7 +14417,6 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 /* Why the card is back, and a run of known cards */
 .fc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px;min-height:28px}
 .fc-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,var(--line) 55%,var(--surface));color:var(--muted);font-size:.8rem;font-weight:700}
-.fc-chip.run{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:color-mix(in srgb,var(--accent) 80%,var(--ink));animation:fcChipIn .25s ease-out}
 @keyframes fcChipIn{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
 
 /* Mochi's Hint and Explain, between the card and the rating buttons */
@@ -14462,7 +14469,7 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 /* Missed quiz questions now cards */
 .qz-added{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 2px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));font-size:.92rem;text-align:left}
 
-@media (prefers-reduced-motion:reduce){.fc-chip.run,.fc-bubble{animation:none}}
+@media (prefers-reduced-motion:reduce){.fc-bubble{animation:none}}
 
 /* The first deck */
 .fd-hi{display:flex;align-items:center;gap:12px;margin-bottom:12px}

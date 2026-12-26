@@ -1346,7 +1346,7 @@ var SBWB = null;
     openSheet(`<form class="sheet wb-sheet">${bandHead("New Whiteboard", SH_IC.board, "var(--accent-band,var(--accent))")}<div class="sheet-body">
       <label class="f"><span class="lh">Name ${REQ}</span><input type="text" name="name" required maxlength="60" value="${esc(nextName())}"></label>
       <fieldset class="wb-tplset"><legend>Start With</legend>
-        <div class="segb wb-start" role="radiogroup" aria-label="Start with"><label><input type="radio" name="start" value="blank"${!tpl || tpl === "blank" ? " checked" : ""}> Blank Whiteboard</label><label><input type="radio" name="start" value="tpl"${tpl && tpl !== "blank" ? " checked" : ""}> A Template</label></div>
+        <div class="seg wb-start" role="radiogroup" aria-label="Start with"><label><input type="radio" name="start" value="blank"${!tpl || tpl === "blank" ? " checked" : ""}><span>Blank Whiteboard</span></label><label><input type="radio" name="start" value="tpl"${tpl && tpl !== "blank" ? " checked" : ""}><span>A Template</span></label></div>
         <div class="wb-tiles wb-tpl-pick"${!tpl || tpl === "blank" ? " hidden" : ""}>${tiles("tpl", tpl && tpl !== "blank" ? tpl : "grid", false, true)}</div></fieldset>
       <label class="f">Course<select name="courseId">${courseOpts("")}</select></label></div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Create Whiteboard</button></div></form>`, fd => {
@@ -1727,11 +1727,7 @@ html:is(.f-wb,#_) body :is(input,textarea,[contenteditable="true"]){-webkit-user
 .wb-tpv{display:block;position:relative;aspect-ratio:3/2;border-radius:8px;background:#FDFEFE;box-shadow:inset 0 0 0 1px rgba(0,0,0,.1);overflow:hidden}
 .wb-tplset{border:0;padding:0;margin:0}
 .wb-tplset legend{font-weight:600;margin-bottom:8px;padding:0}
-.wb-start{display:flex;margin-bottom:10px}
-.wb-start label{flex:1;padding:8px 10px;border-radius:999px;display:flex;align-items:center;justify-content:center;gap:6px;cursor:pointer;font-weight:600}
-.wb-start label:has(input:checked){background:var(--sel,var(--surface));color:var(--sel-ink,var(--accent));box-shadow:none}
-.wb-start input{position:absolute;opacity:0;pointer-events:none}
-.wb-start label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+.wb-start{margin-bottom:10px}
 .wb-tpl-pick[hidden]{display:none}
 .wb-blank-go{display:flex;align-items:center;gap:14px;width:100%;max-width:420px;border:2px solid #1D5BD6;background:#fff;color:#22262D;border-radius:14px;padding:10px;cursor:pointer;text-align:left;font:inherit}
 .wb-blank-go .wb-tpv{width:96px;flex:none}
@@ -1801,6 +1797,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   .wb-stage .wb-max svg{width:14px;height:14px}
   /* phones: the board picker with its options (⋯) on one row, then All Boards, Export and Notes and Cards evenly on the next */
   .tl-controls.wb-head{display:grid!important;grid-template-columns:minmax(0,1fr) minmax(0,.85fr) minmax(0,1.45fr) 42px;gap:6px!important;align-items:center;overflow:visible!important}
+  #view > .tl-controls.wb-head{padding-top:0}
   .tl-controls.wb-head>*{margin:0!important;min-width:0;max-width:none!important;width:auto!important;flex:none!important}
   .tl-controls.wb-head>h2{grid-column:1/-1;order:0}
   .tl-controls.wb-head>.wb-pick{grid-column:1/4;order:1}

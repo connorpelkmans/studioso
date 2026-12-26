@@ -29,7 +29,6 @@
 /* Why the card is back, and a run of known cards */
 .fc-chips{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 10px;min-height:28px}
 .fc-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 11px;border-radius:999px;background:color-mix(in srgb,var(--line) 55%,var(--surface));color:var(--muted);font-size:.8rem;font-weight:700}
-.fc-chip.run{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:color-mix(in srgb,var(--accent) 80%,var(--ink));animation:fcChipIn .25s ease-out}
 @keyframes fcChipIn{from{transform:scale(.9);opacity:0}to{transform:none;opacity:1}}
 
 /* Mochi's Hint and Explain, between the card and the rating buttons */
@@ -82,7 +81,7 @@
 /* Missed quiz questions now cards */
 .qz-added{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:4px 0 2px;padding:10px 14px;border-radius:14px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));font-size:.92rem;text-align:left}
 
-@media (prefers-reduced-motion:reduce){.fc-chip.run,.fc-bubble{animation:none}}
+@media (prefers-reduced-motion:reduce){.fc-bubble{animation:none}}
 
 /* The first deck */
 .fd-hi{display:flex;align-items:center;gap:12px;margin-bottom:12px}

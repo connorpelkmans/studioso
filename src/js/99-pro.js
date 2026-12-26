@@ -2300,7 +2300,7 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
   const css = document.createElement("style");
   css.textContent = `
 .dk-ahead{height:96px}
-.dk-prog{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:12px 0}
+.dk-prog{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:14px 22px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:14px 0}
 .dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
 .dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .dk-fc{margin:0;font-size:1rem;line-height:1.4}

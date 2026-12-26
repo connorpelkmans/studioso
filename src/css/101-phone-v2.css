@@ -186,7 +186,7 @@
   .cpt-priv .link-btn{display:inline;min-height:0;padding:8px 4px;margin:-8px -4px;line-height:inherit;font-size:inherit;vertical-align:baseline}
   .cf-acts{display:flex;gap:6px;flex:none}
   /* Review's buttons above the course dropdown */
-  #view > .view-head.ph-fill{display:flex!important;flex-wrap:wrap;gap:8px;width:100%;justify-content:stretch}
+  #view > .view-head.ph-fill{margin-bottom:12px;display:flex!important;flex-wrap:wrap;gap:8px;width:100%;justify-content:stretch}
   /* 10px sides (not 12): Explore, Course Library and Import fit one row on a 360px Android, where Import used to drop to a line of its own */
   #view > .view-head.ph-fill > :not(h2){flex:1 1 auto;min-width:0;justify-content:center;white-space:nowrap;margin:0!important;padding-inline:10px}
   #view > .view-head.ph-fill + .cf-chips + .cf-row,#view > .view-head.ph-fill + .cf-row{margin-top:12px}
@@ -696,7 +696,7 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
   #view > .pview-tabs + .cr{position:relative}
   #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;top:-59px;margin:0!important;padding:0;min-height:0}
   #view > .pview-tabs + .cr > .cr-head > .cr2-range{margin:0!important}
-  #view > .pview-tabs + .cr > .cr2-top{margin-top:2px}
+  #view > .pview-tabs + .cr > .cr2-top{margin-top:5px}
 }
 
 /* Write Your Own Quiz */

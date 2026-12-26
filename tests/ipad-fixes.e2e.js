@@ -43,6 +43,33 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); };
     ok(co.cards >= 3 && co.w > .98, "the small cards that ran past the left column go across the page: " + JSON.stringify(co));
     ok(co.rowH > 0 && co.rowH < 50, "hours out of class are on one line: " + JSON.stringify(co));
 
+    // the space under the header is the same on every tab
+    const gaps = []; for (const w of [1194, 834, 390]) { await p.setViewportSize({width: w, height: 834}); for (const t of ["info", "grades", "lectures"]) {
+      await p.evaluate(t => { const b = document.querySelector(`#view .cd-tabs [data-id="${t}"]`); if (b) b.click(); }, t); await p.waitForTimeout(500);
+      gaps.push(await p.evaluate(() => { const h = document.querySelector("#view .c2-head"), n = h.nextElementSibling, c = n.matches(".c2-cols") ? n.querySelector(".c2-main > *") : n; return Math.round(c.getBoundingClientRect().top - h.getBoundingClientRect().bottom); })); } }
+    await p.setViewportSize({width: 1194, height: 834});
+    ok(gaps.every(g => g === 14), "a course's first card starts at the same height on every tab: " + gaps);
+
+    // phones: the content starts the same distance under the buttons on every Review tab
+    await p.setViewportSize({width: 390, height: 844}); await nav("flashcards"); const rv = [];
+    for (const [k, sel] of [[0, ".rv-hero"], [2, ".cm-mapcard"]]) {
+      await p.evaluate(k => document.querySelectorAll("#view .pg-tabs button")[k].click(), k); await p.waitForTimeout(700);
+      rv.push(await p.evaluate(sel => { const t = document.querySelector("#view " + sel).getBoundingClientRect().top, b = [...document.querySelectorAll("#view .btn,#view .cf-pick")].map(e => e.getBoundingClientRect()).filter(r => r.height && r.bottom <= t + 1).map(r => r.bottom); return Math.round(t - Math.max(...b)); }, sel)); }
+    ok(rv.every(g => g === 12), "content starts the same distance under the buttons on Review's tabs: " + rv);
+    // New Whiteboard's Start With: the chosen half has the same corners and height as in every other selector
+    await p.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "wb-new"; document.body.append(b); b.click(); b.remove(); }); await p.waitForSelector("#dlg .wb-start"); await p.waitForTimeout(400);
+    const seg = await p.evaluate(() => { const t = document.querySelector("#dlg .wb-start"), s = t.querySelector("input:checked + span"), a = t.getBoundingClientRect(), b = s.getBoundingClientRect(); return {in: [b.top - a.top, a.bottom - b.bottom].map(Math.round), r: parseFloat(getComputedStyle(s).borderTopLeftRadius), tr: parseFloat(getComputedStyle(t).borderTopLeftRadius)}; });
+    ok(seg.in[0] >= 2 && seg.in[0] === seg.in[1] && seg.r <= seg.tr, "Start With's chosen half sits inside its track with matching corners: " + JSON.stringify(seg));
+    if (process.env.SHOT) await p.screenshot({path: process.env.SHOT});
+    await p.keyboard.press("Escape"); await p.waitForTimeout(300);
+    // the Companion's Chat and Wardrobe: the panel never goes see-through on a tap
+    await nav("companion"); await p.waitForTimeout(900); const dim = [];
+    for (const t of ["Wardrobe", "Chat", "Wardrobe"]) {
+      await p.evaluate(() => { window.__min = 1; const t0 = performance.now(), tick = () => { document.querySelectorAll("#view *").forEach(e => { if (e.getAnimations().some(a => a.id === "feel-fade")) window.__min = Math.min(window.__min, +getComputedStyle(e).opacity); }); if (performance.now() - t0 < 350) requestAnimationFrame(tick); }; requestAnimationFrame(tick); });
+      await p.locator("#view [role=tab]", {hasText: t}).first().click(); await p.waitForTimeout(450); dim.push(await p.evaluate(() => window.__min)); }
+    ok(dim.every(x => x === 1), "Chat and Wardrobe switch without the panel fading out: " + dim);
+    await p.setViewportSize({width: 1194, height: 834});
+
     // the week view's holidays
     await nav("plan"); await p.evaluate(() => { const b = [...document.querySelectorAll("#view [role=tab],#view button")].find(b => /^Schedule/.test(b.textContent.trim())); if (b) b.click(); }); await p.waitForTimeout(900);
     const hol = await p.evaluate(() => [...document.querySelectorAll(".sch-sd")].map(e => [e.textContent, e.scrollWidth <= e.clientWidth + 1 && e.scrollHeight <= e.clientHeight + 2, Math.round(e.getBoundingClientRect().top)]));
