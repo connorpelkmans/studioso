@@ -1,0 +1,9 @@
+{
+  "name": "studyboard-credit-run",
+  "private": true,
+  "description": "Spends API credits on the flashcard library and a bug hunt (see README.md)",
+  "dependencies": {
+    "@anthropic-ai/claude-code": "^2.1.358",
+    "@anthropic-ai/sdk": "^1.25.0"
+  }
+}
