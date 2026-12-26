@@ -113,6 +113,7 @@ function renderNow(){
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;
+  window.sbFlags && sbFlags();   // (00-core.js)
   const nbs2 = $("#nbScroll"); if (nbs2) fitNoteBoard(); if (nbs2 && nbPos) { nbs2.scrollLeft = nbPos[0]; nbs2.scrollTop = nbPos[1]; }
   const nt2 = $("#noteText");
   if (nt2 && ntVal !== null && noteBoxFor(nt2) === ntId) { nt2.value = ntVal; nt2.__base = ntBase; noteBoxSync(); if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
@@ -129,12 +130,14 @@ function renderNow(){
     let edgeRaf = 0; tlEdges(sc);
     sc.addEventListener("scroll", () => { ui.tlScroll = sc.scrollLeft; if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; tlEdges(sc); }); }, {passive: true});
   }
-  drawDeps(); fitTodayLine();
+  { const top = todayLineAt(); drawDeps(); if (top > 0) $(".tl-bg .today-line").style.top = top + "px"; }   // (measured together, then drawn: one layout, not two)
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   restoreBoards(bds);
   if (AUTO_ON) autoKick();
   if (ui.tab === "notes") fitNoteBoard();
+  pgFit();   // (first: what the pages size to the room left, the notes board say, is measured with the page's buttons in place)
   fire("render", ui.tab);
+  pageFit();
   focusBack(v, fk);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   if (window.SBFEEL) SBFEEL.after(v, feel);
@@ -336,12 +339,13 @@ function boardStep(b, dir){
 // The red today line starts just inside the first course's coloured bar (which is drawn over it), not at a fixed 58px: the date header's
 // real height differs a little with the browser's zoom, and a sliver of the line showed above the bar. (2px in, so rounding at any
 // zoom can't leave a gap; measured in layout pixels, which zoom doesn't change)
-function fitTodayLine(){
-  const l = $(".tl-bg .today-line"); if (!l) return;
-  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return;
+function todayLineAt(){
+  const l = $(".tl-bg .today-line"); if (!l) return 0;
+  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return 0;
   const h = hs[hs.length - 1], top = h.offsetTop + h.offsetHeight - l.parentElement.offsetTop;
-  if (top > 0) l.style.top = (top + 2) + "px";
+  return top > 0 ? top + 2 : 0;
 }
+function fitTodayLine(){ const t = todayLineAt(); if (t > 0) $(".tl-bg .today-line").style.top = t + "px"; }
 window.addEventListener("resize", () => { try { fitTodayLine(); } catch (e) {} });
 function flashToday(){
   const l = $(".tl-bg .today-line"), d = $(".tl-d.is-today");
@@ -404,6 +408,7 @@ function sheetResume(key){
   if (inSheet) dlg.appendChild(tt);
   KEEP = k;
   if (!dlg.open) dlg.showModal();
+  fitSheetTitle();
   if (k.resume) { try { k.resume(); } catch (e) { console.warn(e); } }
   return true;
 }
@@ -455,7 +460,7 @@ function fitSheetTitle(){
     const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
     const key = h.clientWidth + "|" + h.textContent; if (h.dataset.fit === key) return; h.dataset.fit = key;
     h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
-    const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
+    const lines = () => Math.round(h.offsetHeight / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
     if (lines() < 2) return;
     // (marked important: the phone title size in 100-phone.css is, and a plain inline size lost to it, so nothing shrank)
     let f = base; while (lines() > 1 && f > base * 0.75) { f -= 1; h.style.setProperty("font-size", f + "px", "important"); }
@@ -490,7 +495,6 @@ function openSheet(html, onSubmit){
   if (inSheet) document.body.appendChild(tt);
   dlg.innerHTML = html;
   if (inSheet) dlg.appendChild(tt);
-  fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
   // (a sheet that's set aside instead of closed keeps its work: sheetKeep)
@@ -514,6 +518,8 @@ function openSheet(html, onSubmit){
   const narrow = !window.matchMedia("(min-width:601px)").matches;
   if (narrow) dlg.querySelectorAll("[autofocus]").forEach(x => x.removeAttribute("autofocus"));
   if (!dlg.open) dlg.showModal();
+  // once it's open (a closed sheet has no size to fit to) and before it's drawn: the title showed on two lines, then snapped to one
+  fitSheetTitle();
   const first = dlg.querySelector("[autofocus]");
   if (first && window.matchMedia("(min-width:601px)").matches) first.focus();
 }

@@ -13,6 +13,56 @@ try {
     return r;
   };
 } catch(e) {}
+/* Idle moments in Safari. It has no requestIdleCallback, so work meant for a quiet moment ran on a short timer instead: on an iPad
+   the app was busy for minutes after opening, and taps waited behind it. Here a quiet moment is: nothing touched, typed or
+   scrolled for a little while, and the screen keeping up with its frames (or the wait asked for has run out). */
+if (!window.requestIdleCallback) {
+  let touched = 0, seq = 0; const open = new Set(), now = () => performance.now(), QUIET = 350, MOST = 2500;
+  ["pointerdown", "pointermove", "touchmove", "wheel", "scroll", "keydown", "input"].forEach(t => document.addEventListener(t, () => { touched = now(); }, {capture: true, passive: true}));
+  window.requestIdleCallback = (fn, o) => {
+    const id = ++seq, t0 = now(); open.add(id);
+    const run = (late) => { if (!open.delete(id)) return; const s = now(); fn({didTimeout: late, timeRemaining: () => late ? 0 : Math.max(0, 10 - (now() - s))}); };
+    const look = () => {
+      if (!open.has(id)) return;
+      if (now() - touched < QUIET) { setTimeout(look, 120); return; }
+      requestAnimationFrame(() => { const f = now(); setTimeout(() => { if (now() - f < 10 && now() - touched >= QUIET || now() - t0 > MOST && now() - touched >= QUIET) run(false); else setTimeout(look, 60); }, 0); });
+    };
+    if (o && o.timeout > 0) setTimeout(() => run(true), o.timeout);
+    setTimeout(look, 1);
+    return id;
+  };
+  window.cancelIdleCallback = id => { open.delete(id); };
+}
+/* What's on the page right now, as classes on <html> and <body> (f-toast: a message is showing, f-dlg: a sheet is open, ...).
+   The stylesheets asked this with html:has(...) and body:has(...). With those, anything added anywhere made the browser restyle every
+   element on the page: six to eight times on each change of tab, and again at every blink of the companion. Don't bring one back: add a
+   line here and use body:is(.f-name,#_) (the part after the comma matches nothing; it keeps the rule as strong as an id was). */
+(() => {
+  const D = document, H = D.documentElement, id = x => D.getElementById(x), cls = n => D.getElementsByClassName(n);
+  const accs = cls("acc-chip"), sess = cls("sess-head"), live = cls("ai-live-bar"), pde = cls("pde-panel");
+  const toast = () => { const t = id("toast"); return t && t.classList.contains("show") ? t : null; };
+  const FLAGS = [
+    ["f-toast", 3, () => !!toast()], ["f-toast-pg", 1, () => { const t = toast(); return !!t && t.parentNode === D.body; }],
+    ["f-toast-dlg", 1, () => { const t = toast(), p = t && t.parentNode; return !!p && p.nodeName === "DIALOG" && p.hasAttribute("open"); }],
+    ["f-wb", 1, () => !!id("wbHost")], ["f-dlg", 2, () => { const d = id("dlg"); return !!d && d.hasAttribute("open"); }],
+    ["f-acc", 2, () => { for (const a of accs) if (!a.hidden) return true; return false; }],
+    ["f-sess", 2, () => { for (const a of sess) if (a.closest("#view")) return true; return false; }],
+    ["f-lsc", 2, () => { const i = id("lmsSyncIco"); return !!i && i.classList.contains("ls-corner"); }],
+    ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
+    ["f-mkap", 2, () => { for (const a of live) if (a.querySelector(".mk-approve-row")) return true; return false; }],
+    ["f-pdep", 2, () => { for (const a of pde) if (a.closest("dialog[open]")) return true; return false; }]
+  ];
+  const set = (el, n, on) => { if (el && el.classList.contains(n) !== on) el.classList.toggle(n, on); };
+  const holds = (v, n) => { for (const c of v.children) if (c.classList.contains(n)) return true; return false; };
+  const look = () => {
+    FLAGS.forEach(([n, at, f]) => { const on = f(); if (at & 1) set(H, n, on); if (at & 2) set(D.body, n, on); });
+    const v = id("view"); if (v) { set(v, "f-flip", holds(v, "flip-cs")); set(v, "f-qcard", holds(v, "q-card")); }   // (#view:has(> ...) before)
+  };
+  window.sbFlags = look;   // (for code that builds a page and measures it at once, before the observer's turn: renderNow)
+  // (an observer's turn comes before the next frame is drawn, so a rule never shows a frame late)
+  new MutationObserver(look).observe(H, {childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "open", "id"]});
+  look();
+})();
 /* Basics */
 const $ = (s, el=document) => el.querySelector(s);
 // Set when Studyboard runs as the installed desktop app
@@ -14807,6 +14857,11 @@ function animRows(){
     + (!DAILY_QUOTE_ON ? "" : row("quotes", "💬", "Daily Quote", "A short motivational quote the first time you open Studyboard each day.")
     + `<button data-act="daily-quote"><span>${STREAK_HIDDEN ? "Today's Quote" : "Today's Quote and Streak"}<span class="sub">${esc(STREAK_HIDDEN ? "See today's quote again" : streakLine())}</span></span></button>`);
 }
+// The shop is put together in steps by several files: its content is out of the layout until the last one has hidden what's further
+// down (shopReady, 97-ui-shop.js), so opening it doesn't lay out every preview twice. shopShell: just the frame, for a page that
+// draws its own content into it (the Shop's home page, Collections, Stickers).
+let shopShell = false;
+const shopReady = () => dlg.querySelectorAll(".shop-raw").forEach(x => x.classList.remove("shop-raw"));
 function styleShop(tab){
   if (typeof PLAN !== "undefined" && PLAN && PLAN.endStyleGrace && PLAN.endStyleGrace()) { try { applySkin(); } catch (e) {} render(); }
   ui.shopTab = tab || ui.shopTab || "themes";
@@ -14823,6 +14878,8 @@ function styleShop(tab){
   } else if (ui.shopTab === "cards") {
     body = `<p class="mini" style="margin:0">How flashcards look while you study. You can also give one deck its own style under Edit Deck.</p>
       ${split(CARD_STYLES.filter(c => c.id !== "theme" || themeKit()), c => `<div class="shop-tile ${cardStyleOf(null) === c.id ? "on" : ""}"><div class="cs-demo cs-${c.id}"><span class="face"><span class="face-label">Front</span><span class="face-text">Mitochondria</span></span></div>${nameRow(c)}${btnFor("card", c, cardStyleOf(null) === c.id)}</div>`)}`;
+  } else if (ui.shopTab === "notes" && shopShell) {
+    body = "";
   } else if (ui.shopTab === "notes") {
     body = `<p class="mini" style="margin:0">The shape of your sticky notes. Change one note's shape while editing it.</p>
       ${split(NOTE_SHAPES, (sh, i) => `<div class="shop-tile ${noteShapeOf(null) === sh.id ? "on" : ""}">${noteDemo(sh.id, notePinOf(null), NOTE_SHAPES.indexOf(sh))}${nameRow(sh)}${btnFor("note", sh, noteShapeOf(null) === sh.id)}</div>`)}`;
@@ -14834,12 +14891,13 @@ function styleShop(tab){
       ${[["free", "Free"], ["pro", `${PRO_BADGE} Pro`]].map(([t, l]) => `<h3 class="fsec shop-sec">${l}</h3>${STICKER_PACKS.filter(p => p.tier === t).map(p => `<div class="shop-pack"><div class="shop-name"><b>${esc(p.name)}</b><span class="mini">${Object.keys(p.items).length} stickers</span>${owns("sticker", p.id) ? "" : `<button type="button" class="btn small" data-act="shop-unlock" data-kind="sticker" data-id="${p.id}">🔒 Unlock</button>`}</div><div class="pack-grid">${Object.keys(p.items).map(k => `<span class="stk-cell">${stickerSvg(k)}</span>`).join("")}</div></div>`).join("")}`).join("")}`;
   }
   const tabs = [["themes", "Themes"], ["cards", "Flashcards"], ["notes", "Note Shapes"], ["pins", "Pins"], ["stickers", "Stickers"]];
-  openSheet(`<form class="sheet shop">${head("Style Shop")}
+  openSheet(`<form class="sheet shop shop-raw">${head("Style Shop")}
     <div class="sheet-body">
       <div class="segb shop-tabs" role="tablist">${tabs.map(([k, l]) => `<button type="button" role="tab" data-act="shop-tab" data-id="${k}" aria-selected="${ui.shopTab === k}" aria-pressed="${ui.shopTab === k}">${l}</button>`).join("")}</div>
       ${body}
     </div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button></div></form>`);
+  requestAnimationFrame(shopReady);
 }
 function shopRow(){
   const s = SKINS.find(x => x.id === styleCfg().skin) || SKINS[0];
@@ -15840,7 +15898,7 @@ function toastShowIn(host, fade){
     if (fade) { try { if (!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) t.animate([{opacity: 0}, {opacity: 1}], {duration: 180, easing: "ease-out"}); } catch (e) {} }
   }
 }
-const toastMeasure = () => { try { document.documentElement.style.setProperty("--toast-h", TOAST_EL.offsetHeight + "px"); } catch (e) {} };
+const toastMeasure = () => { try { const h = TOAST_EL.offsetHeight + "px", st = document.documentElement.style; if (st.getPropertyValue("--toast-h") !== h) st.setProperty("--toast-h", h); } catch (e) {} };
 /* A pop-up closing puts a toast that's up in it back where it can be seen (the pop-up under it, or the page) before the screen is
    next drawn. It used to vanish with the sheet until the close event came a moment later, then pop back up somewhere else.
    Esc and form buttons close a sheet without close(), so this watches the open attribute itself. (A sheet opening over a toast
@@ -17990,15 +18048,15 @@ function viewBars(){
   });
 
   const zoom = [["week","Days"],["month","Weeks"],["term","Term"]].map(([k, l]) => `<button data-act="tl-zoom" data-id="${k}" aria-pressed="${ui.tlZoom === k}">${l}</button>`).join("");
-  const head = `<div class="tl-controls tl-tools">${coursePickHtml()}<div class="segb" role="group" aria-label="Zoom">${zoom}</div>${tlModeSeg()}<button class="btn small" data-act="tl-today">Today</button>${proBtns("timeline")}</div>`;
-  if (!ts.length) return head + searchNote() + `<div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
-  return head + searchNote() + `<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
+  const head = dueTopHtml(), bar = `<div class="sch-bar"><button class="btn small" data-act="tl-today">Today</button>${tlModeSeg()}<div class="segb tl-zoom" role="group" aria-label="Zoom">${zoom}</div></div>`;
+  if (!ts.length) return head + searchNote() + `<div class="tl-box">${bar}</div><div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
+  return head + searchNote() + `<div class="tl-box">${bar}<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
       <div class="tl" style="width:${LW + W}px" data-lw="${LW}">
         <div class="tl-bg" style="left:${LW}px;width:${W}px">${bg}</div><div class="tl-bg tl-bg-top" style="left:${LW}px;width:${W}px"><i class="today-line" style="left:${x(today) + dw/2 - 1}px"></i></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${months}</div></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${dayh}</div></div>
         ${rows}
-      </div></div>
+      </div></div></div>
     <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${ts.some(t => (t.dependsOn || []).some(id => ts.some(o => o.id === id))) ? `<span><i class="dep-key"></i>Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
     <p class="hint-line tip-everyday">Drag to change a due date${noDue ? ` · <button type="button" class="link-btn" data-act="undated-open">${noDue} with no date</button>` : ""}</p>`;
 }
@@ -18070,14 +18128,17 @@ function viewCalendar(){
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
   const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
-  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
+  // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
+  const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
+  const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}${bar ? "" : `
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}</h2>
-      <button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>
+      <h2>${monthTxt}</h2>
+      ${todayBtn}
       <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>
-    <div class="cal" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}. Arrow keys move between days, Page Up and Page Down between months.">${dows.join("")}${cells}</div>
+    </div>`}
+    <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
       // No due dates anywhere yet: the welcome, minus its picture (the empty month above already shows what fills in) and minus a day heading, so its buttons stay in view
@@ -18554,6 +18615,21 @@ function viewCourseDetail(c){
     ${links ? c2Box("links", "Links", "", `<dl class="facts">${links}</dl>`) : ""}
     </aside></div>`;
 }
+// A course page's two columns: when the right one runs well past the left, its last cards go under both, side by side across the page
+// (they were a long narrow stack beside empty space). Measured once, as the page is drawn.
+hook("render", tab => {
+  if (tab !== "courses" || !ui.courseId || innerWidth < 900) return;
+  const cols = document.querySelector("#view .c2-cols"), main = cols && cols.querySelector(".c2-main"), side = cols && cols.querySelector(".c2-side"); if (!main || !side) return;
+  const cards = [...side.children].filter(e => e.offsetHeight), top = side.getBoundingClientRect().top;
+  const end = Math.max(0, ...[...main.children].map(e => e.getBoundingClientRect().bottom - top)), at = cards.map(e => e.getBoundingClientRect().bottom - top);
+  // the first one stays, and any that end by the left column's end (or reach only a little past it)
+  let n = cards.findIndex((e, i) => i && at[i] > end + 60); if (n < 1 || at[at.length - 1] - end < 220) return;
+  const rest = document.createElement("div"); rest.className = "c2-rest";
+  const L = document.createElement("div"), R = document.createElement("div"); rest.append(L, R);
+  const hs = cards.map((e, i) => at[i] - (i ? at[i - 1] : 0)); let l = 0, r = 0;
+  cards.slice(n).forEach((e, i) => { if (l <= r) { L.append(e); l += hs[n + i]; } else { R.append(e); r += hs[n + i]; } });
+  cols.append(rest);
+});
 // The course header's facts, in the room right of the name: who teaches it, when it meets and where (each with a small icon).
 // The teaching team is the course's own instructor; a synced school site's staff replaces it (95-lms.js, through courseTeamLine).
 const CH_IC = {
@@ -18572,7 +18648,7 @@ function courseTeamLine(people){
   const helper = p => CH_HELPER.test(String(p.role || "")) || [...String(p.name).matchAll(/\(([^)]*)\)|^\s*([^:]{1,24}):|\s[-–—]\s*([^-–—]+)$/g)].some(m => CH_HELPER.test(m[1] || m[2] || m[3] || ""));
   const ps = (people || []).filter(p => p && String(p.name || "").trim() && !helper(p));
   if (!ps.length) return "<!--team-head--><!--/team-head-->";
-  const names = ps.map(p => String(p.name).trim()), text = names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+  const names = ps.map(p => String(p.name).trim()), text = names.length === 1 ? names[0] : names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
   return `<!--team-head-->${chRow("team", text, names.join(", "), names.length === 1 ? "one" : "")}<!--/team-head-->`;
 }
 function courseHeadFacts(c){
@@ -18605,11 +18681,11 @@ function coursePaceHtml(c){
   let rows = "", notes = [];
   if (read) {
     const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
-    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>`;
+    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><span class="c2-pace-v"><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></span></label>`;
     notes.push(P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}.` : own ? "Reading pace is your setting; your focus time on readings fine-tunes it." : "Reading pace learns from your focus time on finished readings.");
   }
   if (work) {
-    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></label>`;
+    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><span class="c2-pace-v"><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></span></label>`;
     const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
     notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
   }
@@ -21020,10 +21096,11 @@ const schPhone = () => !!(window.matchMedia && matchMedia("(max-width:700px)").m
 const schModeCtl = month => schPhone()
   ? `<button class="btn small" data-act="sch-mode" data-id="${month ? "week" : "month"}">${month ? "Week View" : "Month View"}</button>`
   : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="sch-mode" data-id="week" aria-pressed="${!month}">Week</button><button data-act="sch-mode" data-id="month" aria-pressed="${month}">Month</button></div>`;
-// Computers (980px and wider): the Schedule's buttons sit level with its Schedule / Due Dates / Crunch tabs, at the right (schPillsFit), and the
-// week's (or month's) arrows are built into the top of the schedule itself
-const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:980px)").matches);
-{ let was = null; try { const q = matchMedia("(min-width:980px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
+// Computers and iPads (wider than a phone): Print, Notices and Calendar Sync sit level with the Schedule / Due Dates / Crunch tabs, at the
+// right (schPillsFit), and the week's (or month's) arrows, the Week / Month switch and the settings gear are in the top of the schedule itself
+const schDesk = () => !!(window.matchMedia && matchMedia("(min-width:701px)").matches);
+{ let was = null; try { const q = matchMedia("(min-width:701px)"), f = () => { if (was !== null && was !== q.matches && typeof ui !== "undefined" && ui.tab === "schedule") scheduleRender(); was = q.matches; }; f(); if (q.addEventListener) q.addEventListener("change", f); } catch (e) {} }
+const schGear = () => `<button type="button" class="icon-btn sch-gear" data-act="sch-settings" aria-label="Schedule Settings" title="Schedule Settings: availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>`;
 const SCH_ARROW = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="${d}"/></svg>`;
 // (each icon's drawing is centred in its 24 x 24 box, so it sits in the middle of its colour dot: tests/sch-month-keep.e2e.js)
 // What kind of thing an event or class is, for its icon in the Schedule's month (drawn like a task's icon on Due Dates):
@@ -21101,8 +21178,8 @@ function viewScheduleMonth(){
   }
   const dayEvs = evBy[pick] || [], dayHol = hol[pick] || [], dayLabel = parse(pick).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"});
   const isNow = monthKey === today.slice(0, 7), desk = schDesk();
-  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button></div>`;
-  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(true)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+  const mBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span><button class="icon-btn" data-act="sch-mnext" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-mtoday" ${isNow ? 'disabled aria-pressed="true" title="You are viewing this month"' : 'aria-pressed="false"'}>This Month</button>${schModeCtl(true)}${schGear()}</div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${proBtns("schedule")}
 </div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-mprev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button>
     <span class="sch-range">${esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"}))}</span>
@@ -21126,8 +21203,8 @@ function viewSchedule(){
   if (ui.schMode === "month") return viewScheduleMonth();
   const today = todayISO(), mon = ui.schWeek || mondayOf(today);
   const cs = coursesArr(), desk = schDesk();
-  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button></div>`;
-  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${schModeCtl(false)}<button class="btn small" data-act="sch-settings" title="Availability (work, shifts and protected time, so Today's Plan only uses free time) and your school schedule (term dates, days off, holidays and rotating days)">Schedule Settings</button>${proBtns("schedule")}
+  const wBar = `<div class="sch-bar"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week">${SCH_ARROW("M15 6l-6 6 6 6")}</button><span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span><button class="icon-btn" data-act="sch-next" aria-label="Next week">${SCH_ARROW("M9 6l6 6-6 6")}</button><button class="btn small" data-act="sch-today" ${mon === mondayOf(today) && ui.schDay == null ? 'disabled aria-pressed="true" title="You are viewing this week"' : 'aria-pressed="false"'}>This Week</button>${schModeCtl(false)}${schGear()}</div>`;
+  const nav = desk ? `<div class="view-head sch-top sch-desk"><div class="sch-nav">${proBtns("schedule")}
 </div></div>` : `<div class="view-head sch-top">
     <div class="sch-nav"><button class="icon-btn" data-act="sch-prev" aria-label="Previous week"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
     <span class="sch-range">${esc(fmtShort(mon))} – ${esc(fmtShort(addDays(mon, 6)))}</span>
@@ -21284,19 +21361,56 @@ function pageHeadUp(v){
   // The page's buttons sit level with the tabs, at the right: they come after the tabs for the keyboard too (Tab reaches the
   // page's own Notes / Whiteboard or Flashcards / Quizzes switch first, as it's read left to right)
   const r = !phone && !tabs.matches(".bview-row") && pg.querySelector(":scope > .pg-right");
-  if (r) { const w = document.createElement("div"); w.className = "pg-rwrap"; w.appendChild(r); tabs.after(w); requestAnimationFrame(pgFit); }
+  if (r) { const w = document.createElement("div"); w.className = "pg-rwrap"; w.appendChild(r); tabs.after(w); }
 }
 // The page's buttons sit level with the tabs at the right; where the window is too narrow for both, they'd cover the tabs, so
 // they move to their own line under the tabs instead
 function pgFit(){
   const w = document.querySelector("#view > .pg-rwrap"), r = w && w.querySelector(".pg-right"), t = w && w.previousElementSibling;
   if (!w || !r || !t) return;
-  // first the tabs take their short names (Maps, Writing); only if that's still too wide do the buttons go under them
-  pgLead(false);
-  const v = document.getElementById("view"), over = () => { const tr = (t.querySelector(".pg-tabs") || t).getBoundingClientRect(), rr = r.getBoundingClientRect(); return rr.width && tr.right + 12 > rr.left; };
-  w.classList.remove("pg-below"); v.classList.remove("pg-short");
-  if (over()) { v.classList.add("pg-short"); if (over()) w.classList.add("pg-below"); }
+  pgLead(false); w.classList.remove("pg-below");
+  if (!rowTight(r, () => { const tr = (t.querySelector(".pg-tabs") || t).getBoundingClientRect(), rr = r.getBoundingClientRect(); return rr.width > 0 && tr.right + 12 > rr.left; })) w.classList.add("pg-below");
   pgLead(true);
+}
+// Making the page's buttons fit on the tabs' line. First every button takes its short name (Course Library > Library); then, one at a
+// time and only as many as it takes, they become round icon buttons (the full name is the button's label and tip), the ones whose
+// icon says the most first. Returns false when even that is too wide: the buttons then go on their own line, with their full names.
+// The tabs never change for this, so they're the same on every page. act: [short name, order (lower becomes an icon sooner), icon for a
+// button that has none]
+const ROW_BTN = {
+  "pub-explore": ["", 1], "pro-pr-open": ["", 1], "pro-recap-open": ["Recap", 2], "gp-opts": ["", 1], "cal-sync": ["Sync", 2, '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M9 15.2l2.2 2.2 4-4.2"/>'],
+  "lib-open": ["Library", 3, '<path d="M4 5h4v15H4zM8 5h4v15H8z"/><path d="M12.6 6.2l3.8-1.1 3.9 14.3-3.8 1.1z"/>'], "ws-lib": ["Library", 3, '<path d="M4 5h4v15H4zM8 5h4v15H8z"/><path d="M12.6 6.2l3.8-1.1 3.9 14.3-3.8 1.1z"/>'],
+  "ws-zot": ["", 4], "grp-share-menu": ["Share", 4], "grp-share-any": ["Share", 4], "pr-join-code": ["Join", 4], "pde-scan": ["Scan", 2], "pdt-tools": ["Tools", 3], "cl-open": ["", 1],
+  "pro-ins-open": ["", 4], "pro-coach-grades": ["", 4], "sch-notices": ["", 3, '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>'], "note-photo": ["Photo", 3], "note-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'],
+  "wb-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'], "wb-all": ["Boards", 2, '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'], "wb-ai": ["Cards", 3]
+};
+const rowBtnOf = b => ROW_BTN[b.dataset.act] || (b.matches(".cm-sortb") ? ["", 1] : null);
+// a button's name in its own element, with its short one beside it (once per button: the page's redraw makes new ones)
+function rowBtnReady(b, d){
+  if (b.querySelector(":scope > .pgb-f")) return;
+  const named = c => c.nodeType === 3 ? c.data.trim() : c.nodeType === 1 && c.matches("span:not(.pro-badge,.free-tag,.mini,.ai-ic,.nb-photo-ai,.fs-dot,.sch-ntc-n)") && c.textContent.trim();
+  const parts = [...b.childNodes].filter(named); if (!parts.length) return;
+  const f = document.createElement("span"); f.className = "pgb-f"; parts[0].before(f); parts.forEach(c => f.append(c));
+  const full = f.textContent.replace(/\s+/g, " ").trim();
+  if (d[0]) { const s = document.createElement("span"); s.className = "pgb-s"; s.textContent = d[0]; f.after(s); }
+  if (d[2]) f.insertAdjacentHTML("beforebegin", `<svg class="pgb-i" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d[2]}</svg>`);
+  if (b.matches("button")) { if (!b.hasAttribute("aria-label")) { const n = b.querySelector(":scope > .sch-ntc-n"); b.setAttribute("aria-label", full + (n ? ` (${n.textContent.trim()})` : "")); } if (!b.title && !b.dataset.tip && !b.dataset.tipfull) b.title = full; }
+}
+function rowTight(r, over){
+  const all = [...r.children].map(b => [b, rowBtnOf(b)]).filter(x => x[1]), wide = () => { r.classList.remove("pgb-short"); all.forEach(x => x[0].classList.remove("pgb-ic")); };
+  wide(); if (!over()) return true;
+  all.forEach(x => rowBtnReady(x[0], x[1]));
+  r.classList.add("pgb-short"); if (!over()) return true;
+  for (const [b] of all.sort((x, y) => x[1][1] - y[1][1])) { b.classList.add("pgb-ic"); if (!over()) return true; }
+  wide(); return false;
+}
+// Today's Plan and Task Board: the same for what's beside their tabs (Time Today; the course filter and Group By)
+function boardRowFit(){
+  const row = document.querySelector("#view > .bview-row"), t = row && row.querySelector(":scope > .pg-tabs"), c = row && row.querySelector(":scope > .bv-hours, :scope > .board-ctl");
+  if (!t || !c) return;
+  row.classList.remove("pg-below");
+  const cr = c.getBoundingClientRect();
+  if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
 }
 // iPad: when the page's buttons are on their own line under the tabs, the course filter (on its own line under them) moves up
 // to the start of theirs, where there's room for it, so it's one line, filter at the left and the buttons at the right
@@ -21315,8 +21429,15 @@ function pgLead(on){
   if (need > r.clientWidth) return;
   pick.classList.add("pg-lead"); r.prepend(pick); row.classList.add("pg-lead-home");
 }
-addEventListener("resize", () => requestAnimationFrame(pgFit));
-// Schedule on a computer: its buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
+addEventListener("resize", () => requestAnimationFrame(() => { pgFit(); boardRowFit(); }));
+// Everything on a page that's placed by measuring it, done in the redraw itself, before it's drawn on screen. (A queued redraw already
+// runs in an animation frame, so work it left to requestAnimationFrame came one frame late: the buttons flashed over the tabs, then
+// jumped to their own line, on every redraw behind an open sheet.) Checked once more a frame later, for anything filled in since.
+function pageFit(){
+  const fit = () => { try { pgFit(); schPillsFit(); boardRowFit(); } catch (e) { console.warn("page fit", e); } };
+  fit(); requestAnimationFrame(fit);
+}
+// Schedule and Due Dates on a computer or iPad: their buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
 // with the tabs' bottom (as the Flashcards page's buttons are); where they don't fit beside the tabs, they're on their own line under
 // them, still at the right
 function schPillsFit(){
@@ -21324,16 +21445,15 @@ function schPillsFit(){
   if (!top || !tabs) return;
   const nav = top.querySelector(".sch-nav"); if (!nav) return;
   top.classList.remove("sch-beside", "sch-below"); top.style.removeProperty("--sch-l"); top.style.removeProperty("--sch-up");
-  const tr = (tabs.querySelector(".pg-tabs") || tabs).getBoundingClientRect(), vr = v.getBoundingClientRect(), w = nav.scrollWidth;
+  const tr = (tabs.querySelector(".pg-tabs") || tabs).getBoundingClientRect(), vr = v.getBoundingClientRect();
   // (at the right, ending where the page ends)
-  const left = vr.width - w;
-  if (left < tr.right - vr.left + 16) { top.classList.add("sch-below"); return; }
+  let left = 0;
+  if (!rowTight(nav, () => { left = vr.width - nav.scrollWidth; return left < tr.right - vr.left + 12; })) { top.classList.add("sch-below"); return; }
   top.classList.add("sch-beside"); top.style.setProperty("--sch-l", left + "px");
   // (the holder's top is under the tabs: the buttons' bottom goes up by that gap, to the tabs' bottom)
   top.style.setProperty("--sch-up", Math.max(0, top.getBoundingClientRect().top - tr.bottom) + "px");
 }
-hook("render", tab => { if (tab === "schedule") requestAnimationFrame(schPillsFit); });
-addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "schedule") requestAnimationFrame(schPillsFit); });
+addEventListener("resize", () => requestAnimationFrame(schPillsFit));
 // Pages without tabs: the same big title, then the content
 function soloHeadUp(v, phone){
   const head = v.firstElementChild;
@@ -21350,8 +21470,10 @@ function soloHeadUp(v, phone){
   v.insertBefore(pg, v.firstChild);
 }
 { let was = null; addEventListener("resize", () => { const p = innerWidth < 640; if (was !== null && p !== was && typeof ui !== "undefined" && document.querySelector("#view > .pg-head")) scheduleRender(); was = p; }); }
-// Timeline / Month, at the start of the Due Dates toolbar (wide screens)
-const tlModeSeg = () => tlPhone() ? "" : `<div class="segb" role="group" aria-label="View"><button data-act="tl-mode" data-id="bars" aria-pressed="${ui.tlMode === "bars"}">Timeline</button><button data-act="tl-mode" data-id="calendar" aria-pressed="${ui.tlMode === "calendar"}">Month</button></div>`;
+// Due Dates, wider than a phone: the course filter and Print sit level with the tabs (schPillsFit), like the Schedule's buttons
+const dueTopHtml = () => `<div class="view-head sch-top sch-desk"><div class="sch-nav">${coursePickHtml()}${proBtns("timeline")}</div></div>`;
+// Timeline / Month, in the bar along the top of the calendar (wide screens)
+const tlModeSeg = () => tlPhone() ? "" : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="tl-mode" data-id="bars" aria-pressed="${ui.tlMode === "bars"}">Timeline</button><button data-act="tl-mode" data-id="calendar" aria-pressed="${ui.tlMode === "calendar"}">Month</button></div>`;
 function planHeadHtml(){
   const t = ui.tab;
   const title = t === "schedule" ? "Schedule" : t === "crunch" ? "Crunch Forecast" : "Due Dates";
@@ -21484,6 +21606,7 @@ function renderNow(){
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;
+  window.sbFlags && sbFlags();   // (00-core.js)
   const nbs2 = $("#nbScroll"); if (nbs2) fitNoteBoard(); if (nbs2 && nbPos) { nbs2.scrollLeft = nbPos[0]; nbs2.scrollTop = nbPos[1]; }
   const nt2 = $("#noteText");
   if (nt2 && ntVal !== null && noteBoxFor(nt2) === ntId) { nt2.value = ntVal; nt2.__base = ntBase; noteBoxSync(); if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
@@ -21500,12 +21623,14 @@ function renderNow(){
     let edgeRaf = 0; tlEdges(sc);
     sc.addEventListener("scroll", () => { ui.tlScroll = sc.scrollLeft; if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; tlEdges(sc); }); }, {passive: true});
   }
-  drawDeps(); fitTodayLine();
+  { const top = todayLineAt(); drawDeps(); if (top > 0) $(".tl-bg .today-line").style.top = top + "px"; }   // (measured together, then drawn: one layout, not two)
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   restoreBoards(bds);
   if (AUTO_ON) autoKick();
   if (ui.tab === "notes") fitNoteBoard();
+  pgFit();   // (first: what the pages size to the room left, the notes board say, is measured with the page's buttons in place)
   fire("render", ui.tab);
+  pageFit();
   focusBack(v, fk);
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   if (window.SBFEEL) SBFEEL.after(v, feel);
@@ -21707,12 +21832,13 @@ function boardStep(b, dir){
 // The red today line starts just inside the first course's coloured bar (which is drawn over it), not at a fixed 58px: the date header's
 // real height differs a little with the browser's zoom, and a sliver of the line showed above the bar. (2px in, so rounding at any
 // zoom can't leave a gap; measured in layout pixels, which zoom doesn't change)
-function fitTodayLine(){
-  const l = $(".tl-bg .today-line"); if (!l) return;
-  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return;
+function todayLineAt(){
+  const l = $(".tl-bg .today-line"); if (!l) return 0;
+  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return 0;
   const h = hs[hs.length - 1], top = h.offsetTop + h.offsetHeight - l.parentElement.offsetTop;
-  if (top > 0) l.style.top = (top + 2) + "px";
+  return top > 0 ? top + 2 : 0;
 }
+function fitTodayLine(){ const t = todayLineAt(); if (t > 0) $(".tl-bg .today-line").style.top = t + "px"; }
 window.addEventListener("resize", () => { try { fitTodayLine(); } catch (e) {} });
 function flashToday(){
   const l = $(".tl-bg .today-line"), d = $(".tl-d.is-today");
@@ -21775,6 +21901,7 @@ function sheetResume(key){
   if (inSheet) dlg.appendChild(tt);
   KEEP = k;
   if (!dlg.open) dlg.showModal();
+  fitSheetTitle();
   if (k.resume) { try { k.resume(); } catch (e) { console.warn(e); } }
   return true;
 }
@@ -21826,7 +21953,7 @@ function fitSheetTitle(){
     const h = dlg.open && dlg.querySelector(".sheet-head:not(.g2-sheet-head) > h2"); if (!h || !h.clientWidth) return;
     const key = h.clientWidth + "|" + h.textContent; if (h.dataset.fit === key) return; h.dataset.fit = key;
     h.style.fontSize = ""; const cs = getComputedStyle(h), base = parseFloat(cs.fontSize) || 20;
-    const lines = () => Math.round(h.getBoundingClientRect().height / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
+    const lines = () => Math.round(h.offsetHeight / ((parseFloat(getComputedStyle(h).lineHeight) || base * 1.2)));
     if (lines() < 2) return;
     // (marked important: the phone title size in 100-phone.css is, and a plain inline size lost to it, so nothing shrank)
     let f = base; while (lines() > 1 && f > base * 0.75) { f -= 1; h.style.setProperty("font-size", f + "px", "important"); }
@@ -21861,7 +21988,6 @@ function openSheet(html, onSubmit){
   if (inSheet) document.body.appendChild(tt);
   dlg.innerHTML = html;
   if (inSheet) dlg.appendChild(tt);
-  fitSheetTitle();
   const form = dlg.querySelector("form");
   if (form) form.addEventListener("submit", e => e.preventDefault());
   // (a sheet that's set aside instead of closed keeps its work: sheetKeep)
@@ -21885,6 +22011,8 @@ function openSheet(html, onSubmit){
   const narrow = !window.matchMedia("(min-width:601px)").matches;
   if (narrow) dlg.querySelectorAll("[autofocus]").forEach(x => x.removeAttribute("autofocus"));
   if (!dlg.open) dlg.showModal();
+  // once it's open (a closed sheet has no size to fit to) and before it's drawn: the title showed on two lines, then snapped to one
+  fitSheetTitle();
   const first = dlg.querySelector("[autofocus]");
   if (first && window.matchMedia("(min-width:601px)").matches) first.focus();
 }
@@ -27774,7 +27902,8 @@ function rvExamDot(){
     if (b.top > a.bottom - 4 || a.left - left < 3) dot.style.visibility = "hidden";
   });
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+// fitted in the redraw itself, before it's drawn on screen (a frame later, the names showed at full size for a moment), and checked once more after
+hook("render", tab => { if (tab !== "flashcards") return; const fit = () => { rvTitlesFit(); rvExamDot(); }; fit(); requestAnimationFrame(fit); });
 addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
 try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") { rvTitlesFit(); rvExamDot(); } }); } catch (e) {}
 /* ===== module: 01-study-rewards.js: studying that feels rewarding, without the annoying parts ===== */
@@ -60263,26 +60392,26 @@ function cleanFile(r) {
 #lmsSyncIco:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){#lmsSyncIco svg{animation:lsSpin 2.4s ease-in-out 2}}
 @keyframes lsSpin{to{transform:rotate(360deg)}}
-body:has(#dlg[open]) #lmsSyncIco.ls-corner{display:none}
+body:is(.f-dlg,#_._) #lmsSyncIco.ls-corner{display:none}
 #lmsRelog .lr-x:hover{opacity:1;background:color-mix(in srgb,#fff 14%,transparent)}
 @keyframes lrIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){#lmsRelog{animation:none}}
 /* hidden while a sheet is open without display:none, which replayed its slide-in (popping up again) every time a sheet closed */
-body:has(#dlg[open]) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
+body:is(.f-dlg,#_._) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
 #lmsRelog{transition:bottom .2s ease}
 @media (prefers-reduced-motion:reduce){#lmsRelog{transition:none}}
 /* computers: a message sits at the bottom too (32px up from 980px wide), so the notice steps up above it instead of covering its button */
-body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){#lmsRelog{left:calc(50% + 68px);bottom:32px}html[dir="rtl"] #lmsRelog{left:calc(50% - 68px)}body:has(#toast.show) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
+body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){#lmsRelog{left:calc(50% + 68px);bottom:32px}html[dir="rtl"] #lmsRelog{left:calc(50% - 68px)}body:is(.f-toast,#_._) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
 /* Phones: the message was cut to "Brightspace sign..." beside the button. The notice is a card the width of the screen, the message
    can take two lines, and the button says just "Sign In" (the message already says you were signed out) */
 @media (max-width:639px){
   #lmsRelog{left:12px;right:12px;bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));transform:none;max-width:none;border-radius:16px;padding:10px 6px 10px 16px;gap:8px;animation-name:lrInP}
   /* above the tab bar, where the app's other notices sit, and above a message when one shows */
-  body:has(#toast.show) #lmsRelog{bottom:calc(var(--sb-snack-b,84px) + var(--toast-h,52px) + 8px)}
+  body:is(.f-toast,#_._) #lmsRelog{bottom:calc(var(--sb-snack-b,84px) + var(--toast-h,52px) + 8px)}
   /* the Add button steps up above it, as it does for a message */
-  body:has(#lmsRelog) .fab{transform:translateY(-66px)}
-  body:has(#lmsRelog):has(#toast.show) .fab{transform:translateY(calc(-74px - var(--toast-h,52px)))}
+  body:is(.f-relog,#_) .fab{transform:translateY(-66px)}
+  body:is(.f-relog,#_):is(.f-toast,#_._) .fab{transform:translateY(calc(-74px - var(--toast-h,52px)))}
   #lmsRelog .lr-txt{flex:1 1 auto;white-space:normal;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   #lmsRelog .lr-again{display:none}
   #lmsRelog .lr-go{padding:9px 14px}
@@ -68645,7 +68774,10 @@ var TP_DATA = [];
   // Fit in the same frame as the change, so the menu never shows a squeezed or scrolling state
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fit()); ro.observe(nav); [...nav.children].forEach(c => ro.observe(c)); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
-  hook("render", () => fit());
+  // (a redraw of the page leaves the menu alone unless something in it changed: fitting it again measured the page on every tap of a
+  // tab. Its size changing is watched above.)
+  let fitKey = "";
+  hook("render", () => { const k = nav.textContent + "|" + document.documentElement.className + "|" + [...nav.querySelectorAll("button")].map(b => b.className + (b.hidden ? "-" : "")).join(); if (k === fitKey) return; fitKey = k; fit(); });
   hook("boot", soon);
   window.SBUI = Object.assign(window.SBUI || {}, {navFit: () => (fit(), Number(nav.dataset.fit || 0))});
 })();
@@ -68708,6 +68840,9 @@ var TP_DATA = [];
   const BMP = new Map();
   const LIVE = new Map();
   const IDB_KEY = "studyboard:stkBitmaps:v2";   // bytes, not Blobs (see TH_KEY below); v1 is cleared
+  // Phones and tablets make only what's on show (and the theme in use's own pack): the rest waits until it's scrolled to
+  const light = () => !!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches;
+  let ownPack = [], stkAll = false;
   let loaded = null, queue = [], pumping = false, dirty = false, saveT = 0, readyRes = null;
   const ready = new Promise(r => { readyRes = r; });
   const esc1 = k => (window.CSS && CSS.escape) ? CSS.escape(k) : String(k).replace(/"/g, '\\"');
@@ -68783,6 +68918,8 @@ var TP_DATA = [];
         // few together: one at a time, with an idle moment between, left the cells on screen empty for seconds. The quiet
         // warm-up of the rest stays one at a time, in idle moments only, so it never competes with the page
         const urgent = onScreenFirst() > 0;
+        // (stickers of a page that's since been closed aren't made here: they're asked for again when it's next opened)
+        if (light() && !stkAll) { const wanted = new Set([...document.querySelectorAll("img.ui-wait[data-stk]")].map(i => i.dataset.stk).concat(ownPack)); queue = queue.filter(k => wanted.has(k)); if (!queue.length) break; }
         const batch = [];
         while (queue.length && batch.length < (urgent ? 6 : 1)) { const k = queue.shift(); if (!sharp(BMP.get(k)) && !batch.includes(k)) batch.push(k); }
         const ds = await Promise.all(batch.map(k => decode(k).catch(() => { fail(k); return null; })));
@@ -68803,10 +68940,11 @@ var TP_DATA = [];
       const all = Object.keys(STICKERS);
       const cur = (window.SBTP && SBTP.rec && SBTP.rec(styleCfg().skin)) || null;
       const first = cur && cur.pack ? Object.keys((STICKER_PACKS.find(p => p.id === cur.pack) || {items: {}}).items) : [];
-      // On a phone only the current theme's pack is made ahead: making all ~800 took minutes of background work on a
+      // On a phone or tablet only the current theme's pack is made ahead: making all ~800 took minutes of background work on a
       // mid-range phone the first time and made taps feel slow. The shop still makes the rest as its cells come into view.
-      const phone = window.matchMedia && matchMedia("(max-width:639px)").matches;
-      load().then(() => want(phone ? first : first.concat(all)));
+      // An iPad is the same: it was busy more than half the time, for minutes after each opening.
+      ownPack = first;
+      load().then(() => want(light() ? first : first.concat(all)));
     };
     if (window.requestIdleCallback) requestIdleCallback(warm, {timeout: 20000}); else warm();
   }, 6000));
@@ -68830,6 +68968,7 @@ var TP_DATA = [];
     if (!window.IntersectionObserver || !scroller) { grids.forEach(fillGrid); return; }
     if (!io || io.root !== scroller) { if (io) io.disconnect(); io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fillGrid(e.target); } }), {root: scroller, rootMargin: "700px 0px"}); }
     grids.forEach(g => io.observe(g));
+    if (light()) return;
     const idle = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 8}), 30));
     const rest = () => idle(d => {
       const left = [...root.querySelectorAll(".pack-grid[data-stks], .ui-col-stk[data-stks]")].filter(g => g.offsetParent);
@@ -68841,7 +68980,7 @@ var TP_DATA = [];
   }
   // Newly drawn cells that are still waiting move to the front of the queue
   const bump = root => { const ks = [...root.querySelectorAll("img.ui-wait[data-stk]")].map(i => i.dataset.stk); if (ks.length) want(ks, true); };
-  window.SBUI = Object.assign(window.SBUI, {stkCell, stkGrid, stkKeys: () => Object.keys(STICKERS), stkInner: k => STICKERS[k] ? STICKERS[k].svg : "", stkOriginal: k => stickerSvg(k), stkReady: () => (want(Object.keys(STICKERS)), ready), stkBitmaps: () => BMP.size});
+  window.SBUI = Object.assign(window.SBUI, {stkCell, stkGrid, stkKeys: () => Object.keys(STICKERS), stkInner: k => STICKERS[k] ? STICKERS[k].svg : "", stkOriginal: k => stickerSvg(k), stkReady: () => (stkAll = true, want(Object.keys(STICKERS)), ready), stkBitmaps: () => BMP.size});
 
   /* Theme previews as cached bitmaps Scene previews in the shop are big SVG pictures */
   // (v2 keeps the pictures as bytes, not Blobs: Safari on iOS can lose a Blob kept in IndexedDB once the app is opened again, and the
@@ -68935,10 +69074,11 @@ var TP_DATA = [];
     notePos(was);
     const p = POS[t], keep = was && was.dataset.uiTab === t ? was.scrollTop : p && Date.now() - p.at < POS_MS ? p.y : 0;
     let r;
-    if (t === "collections" || t === "stickers") { r = origShop.call(this, "notes"); ui.shopTab = t; }
+    if (t === "collections" || t === "stickers") { const was = shopShell; shopShell = true; try { r = origShop.call(this, "notes"); } finally { shopShell = was; } ui.shopTab = t; }
     else r = origShop.apply(this, arguments);
     S.tab = ui.shopTab; save();
     try { enhance(ui.shopTab); } catch (e) { console.warn("shop layout", e); }
+    shopReady();
     const body = dlg.querySelector(".sheet.shop .sheet-body");
     if (body) { body.dataset.uiTab = lastTab = ui.shopTab; if (keep) { body.style.overflowAnchor = "none"; releaseTo(body, keep); body.scrollTop = keep; requestAnimationFrame(() => { body.style.overflowAnchor = ""; }); } body.addEventListener("scroll", () => notePos(body), {passive: true}); }
     return r;
@@ -69094,6 +69234,7 @@ var TP_DATA = [];
       body.querySelector(".ui-cols").after(sp); sizeMore(body); holdIO.observe(sp);
     }
     const idle = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 8}), 30));
+    if (holdIO && light()) return;
     const step = () => idle(d => {
       if (!body.isConnected) return;
       let any = false;
@@ -69146,7 +69287,9 @@ var TP_DATA = [];
   /* Collections: each theme's stickers, pins and flashcard style together */
   const useBtn = (kind, id, cur, label) => !owns(kind, id) ? `<button type="button" class="btn small" data-act="shop-unlock" data-kind="${kind}" data-id="${id}">🔒 Unlock</button>${kind === "skin" ? cpBtn(id) : ""}` : cur ? `<button type="button" class="btn small shop-inuse" disabled data-kind="${kind}" data-id="${id}" data-l="${label || "Use"}">✓ In Use</button>` : `<button type="button" class="btn small primary" data-act="shop-use" data-kind="${kind}" data-id="${id}">${label || "Use"}</button>`;
   // a theme's Signature Sets (98-comp-sets*.js): its Collection brings them
-  const setsOf = th => { try { return window.SBCOMP && SBCOMP.setList ? SBCOMP.setList().filter(x => x.skins.includes(th)) : []; } catch (e) { return []; } };
+  // (the list of sets is worked out once for a whole page of Collections, not again for each of them)
+  let setsAll = null;
+  const setsOf = th => { try { if (!window.SBCOMP || !SBCOMP.setList) return []; if (!setsAll) { setsAll = SBCOMP.setList(); Promise.resolve().then(() => { setsAll = null; }); } return setsAll.filter(x => x.skins.includes(th)); } catch (e) { return []; } };
   function collectionsHtml(){
     const T = window.SBTP;
     if (!T || !T.ordered) return `<p class="ui-none">Theme Collections aren't available in this version.</p>`;
@@ -74940,7 +75083,8 @@ var COMP_NECK_OVER = {
     }
     // the Add button stands inside the home bar's space on an iPad: the companion may stand as low as it, so the two line up
     let insB = ins.b;
-    if (insB && !phone()) { const fb = document.getElementById("fab"), fr = fb && fb.getClientRects().length ? fb.getBoundingClientRect() : null; if (fr && fr.height) insB = Math.min(insB, Math.max(0, lh - fr.bottom - 20)); }
+    // (on a page without the button too, by where it last was: it went up and down between a course's Overview and Grades)
+    if (insB && !phone()) insB = Math.min(insB, Math.max(0, lh - fabRect().bottom - 20));
     l = Math.max(l, ins.l); t = Math.max(t, ins.t); r = Math.min(r, lw - ins.r); b = Math.min(b, lh - insB);
     // the iOS app's keyboard slides over the page without shrinking it: what it covers comes from the app (sbVisibleH)
     if (!phone() && de.classList.contains("kb-native") && typeof window.sbVisibleH === "function") { const vh = window.sbVisibleH(); if (vh > 100 && vh < b) b = vh; }
@@ -75316,6 +75460,25 @@ var COMP_NECK_OVER = {
     }
     return Math.round(u / VB * px);
   }
+  // In the Companion tab's circle it sits a little low, which leaves room for a hat: always by a touch, and by more when something on
+  // its head reaches up, as far as centres the two together (never past what still looks right without one)
+  const SEAT_DROP = {};
+  function seatDrop(c, px, worn){
+    if (!c) return 0;
+    const on = (worn || wearOf(c)).filter(id => slotOf(id) === "head"), key = c.id + "|" + on.join();
+    let u = SEAT_DROP[key];
+    if (u === undefined) {
+      u = 3;
+      try {
+        const box = w => { const host = document.createElement("div"); host.style.cssText = "position:fixed;left:-999px;top:0;width:120px;height:120px;visibility:hidden;pointer-events:none";
+          host.innerHTML = rigSvg(c, w ? {wear: w} : {}).replace(/<g class="cp-zs">[\s\S]*?<\/g>/, ""); document.body.appendChild(host);
+          const g = host.querySelector(".cp-rig") || host.firstElementChild, b = g.getBoundingClientRect(), h = host.getBoundingClientRect(); host.remove(); return {t: (b.top - h.top) / h.height * VB, b: (b.bottom - h.top) / h.height * VB}; };
+        if (on.length) { const bare = box([]), hat = box(on); u = Math.max(3, Math.min(9, (bare.t - hat.t) / 2)); }
+      } catch (e) {}
+      if (!c.stub) SEAT_DROP[key] = u;
+    }
+    return Math.round(u / VB * px);
+  }
   let spotKind = "", spotSig = "", atGap = false, reGap = false;
   // where it may be carried and dropped: on screen, with clear room beside the side menu (lifted and swaying, it reaches a
   // little wider than when it stands)
@@ -75341,7 +75504,7 @@ var COMP_NECK_OVER = {
     const r = el.getBoundingClientRect();
     if (r.width < 20) return null;
     px = Math.max(px, Math.round(Math.min(r.width, r.height) * 1.02));
-    return {left: Math.round(r.left + (r.width - px) / 2), top: Math.round(r.top + (r.height - px) / 2 - seatLift(cur, px)), kind: "slot", px};
+    return {left: Math.round(r.left + (r.width - px) / 2), top: Math.round(r.top + (r.height - px) / 2 - seatLift(cur, px) + seatDrop(cur, px)), kind: "slot", px};
   }
   // Phones (and short windows): its seat in the bottom tab bar
   function dockSpot(px){
@@ -75604,9 +75767,9 @@ var COMP_NECK_OVER = {
     spotKind = s.kind;
     document.body.classList.toggle("cp-docked", s.kind === "dock");
     box.hidden = false;
-    document.documentElement.style.setProperty("--cp-reserve", s.kind === "home" ? Math.round(s.fab.right - s.left + 12) + "px" : "0px");
-    // room under the page's last row, so it can scroll clear of the companion
-    document.documentElement.style.setProperty("--cp-pad", s.kind !== "slot" && s.kind !== "dock" && s.top > innerHeight * 0.45 ? Math.round(innerHeight - s.top + 16) + "px" : "0px");
+    // room under the page's last row, so it can scroll clear of the companion (on .wrap, which uses it, and only when it changes: set on
+    // <html>, it restyled the whole page at every step the companion took)
+    { const w = document.querySelector(".wrap"), pad = s.kind !== "slot" && s.kind !== "dock" && s.top > innerHeight * 0.45 ? Math.round(innerHeight - s.top + 16) + "px" : "0px"; if (w && w.style.getPropertyValue("--cp-pad") !== pad) w.style.setProperty("--cp-pad", pad); }
     document.body.classList.toggle("cp-on", true);
     if (box.parentNode !== front) front.appendChild(box);
     box.classList.toggle("cp-h-fab", s.kind === "home");
@@ -76247,7 +76410,7 @@ var COMP_NECK_OVER = {
   function teardown(){
     clearTimers(); clearInterval(tickT); if (act) act.stopAll();
     if (layer) layer.remove(); if (front) front.remove();
-    document.body.classList.remove("cp-on"); document.documentElement.style.removeProperty("--cp-reserve"); document.documentElement.style.removeProperty("--cp-pad");
+    document.body.classList.remove("cp-on"); { const w = document.querySelector(".wrap"); if (w) w.style.removeProperty("--cp-pad"); }
     layer = front = box = act = cur = null; curSig = ""; home = ""; homeSig = ""; vext = null; shrink = 1;
     compChanged();
   }
@@ -76464,14 +76627,13 @@ var COMP_NECK_OVER = {
     try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["present", "unwrap"]); } catch (e) {}
     giftOn = true;
     const o = document.createElement("div");
-    o.className = "cpu cpu-legendary cpu-gift" + (still() ? " cpu-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "cpgT"); o.setAttribute("aria-describedby", "cpgD");
+    o.className = "cpu cpu-legendary cpu-gift" + (still() ? " cpu-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "cpgT");
     if (o.showPopover) o.setAttribute("popover", "manual");
     const sp = (x, y, d, z) => `<span class="cpu-spark" style="left:${x}%;top:${y}%;animation-delay:${d}s;width:${z}px;height:${z}px" aria-hidden="true">${SPARK}</span>`;
     o.innerHTML = `<div class="cpu-dim"></div><div class="cpu-box">
       <button type="button" class="cpu-stage cpg-stage" data-cpg="open" aria-label="Open the present"><span class="cpu-rays"></span><span class="cpu-rays b"></span><span class="cpu-glow"></span>
         ${sp(8, 18, 0, 20)}${sp(84, 12, .5, 16)}${sp(90, 70, 1.1, 22)}${sp(4, 74, .8, 14)}${sp(48, -4, 1.4, 12)}${giftBox(gf.wrap)}</button>
-      <span class="cpu-kick">${esc(gf.hi)}</span><h2 class="cpu-name" id="cpgT">A Gift for You</h2>
-      <p class="cpu-how" id="cpgD">Something to wear is wrapped up inside. Open it to see.</p>${gf.all ? "" : `<span class="cpg-pro">${PRO_BADGE}<span>A thank-you for being Pro</span></span>`}
+      <span class="cpu-kick">${esc(gf.hi)}</span><h2 class="cpu-name" id="cpgT">A Gift for You</h2>${gf.all ? "" : `<span class="cpg-pro">${PRO_BADGE}<span>A thank-you for being Pro</span></span>`}
       <div class="cpu-acts"><button type="button" class="btn cpu-later" data-cpg="later">Later</button><button type="button" class="btn cpu-wear" data-cpg="open">Open It</button></div></div>`;
     document.body.appendChild(o);
     try { if (o.showPopover) o.showPopover(); } catch (e) {}
@@ -77376,21 +77538,26 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   /* A Signature Set worn, as one picture for the Style Shop's tiles and lists (as each companion is one there): an image of its own,
      so many copies of the same companion never share (or lose) each other's colours, and nothing in it animates. Its frame is
      cut to the drawing's own edges, measured once, so every set fills its box the same way whatever the height of its hat */
+  // (measuring a drawing is slow, some 10 ms each on an iPad, so its edges are kept for the next visits, by what was drawn)
+  const setBox = {k: "studyboard:setBoxes", m: null, t: 0,
+    all(){ if (!this.m) { try { this.m = JSON.parse(localStorage.getItem(this.k) || "{}") || {}; } catch (e) { this.m = {}; } } return this.m; },
+    put(k, b){ const m = this.all(), ks = Object.keys(m); if (ks.length > 300) ks.slice(0, 100).forEach(x => delete m[x]); m[k] = [b.x, b.y, b.width, b.height].map(n => +n.toFixed(2)); clearTimeout(this.t); this.t = setTimeout(() => { try { localStorage.setItem(this.k, JSON.stringify(m)); } catch (e) {} }, 1200); }};
   const setPics = {}, SET_DROP = ".cp-e-happy,.cp-e-sleepy,.cp-mouth>g:not(.cp-m-neutral),.cp-prop,.cp-zs";
   function setPicUrl(c, st){
     const wear = setOn(c, st), key = c.id + "|" + fp(wear.join() + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()));
     if (setPics[key]) return setPics[key];
     const svg = rigSvg(c, {wear});
     // its edges: drawn once out of sight (without what a still never shows), measured, then taken away
-    let box = null;
-    try {
+    const bk = fp(svg.replace(/-u[0-9a-z]+(?=["')])/g, "")), kept = setBox.all()[bk];
+    let box = Array.isArray(kept) && kept[2] > 0 && kept[3] > 0 ? {x: kept[0], y: kept[1], width: kept[2], height: kept[3]} : null;
+    if (!box) try {
       const host = document.createElement("div"); host.setAttribute("aria-hidden", "true");
       host.style.cssText = "position:fixed;left:-4000px;top:0;width:240px;height:240px;visibility:hidden;pointer-events:none;contain:strict";
       host.innerHTML = svg; document.body.appendChild(host);
       const el = host.querySelector("svg"); el.querySelectorAll(SET_DROP).forEach(n => n.remove());
       el.querySelectorAll("*").forEach(n => { n.style.animation = "none"; n.style.transition = "none"; });
       const b = el.getBBox(); host.remove();
-      if (b && b.width > 0 && b.height > 0) box = b;
+      if (b && b.width > 0 && b.height > 0) { box = b; setBox.put(bk, b); }
     } catch (e) {}
     // (outlines are drawn past each shape's edge, so a little room all round; the box is made square, centred)
     const pad = 4, x = box ? box.x - pad : -18, y = box ? box.y - pad : -18, w = box ? box.width + 2 * pad : 156, h = box ? box.height + 2 * pad : 156, side = Math.max(w, h);
@@ -77432,9 +77599,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // Read the saved pictures a little after start-up, so the shop's lists open ready
   // and make any that are missing (once per device; they're saved), a few at a time in quiet moments
   let warmAll = false;
-  // (not on a phone: reading and making every picture at start-up kept a mid-range phone busy and taps slow; there the
+  const lightDev = () => !!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches;
+  // (not on a phone or an iPad: reading and making every picture at start-up kept a mid-range phone busy and taps slow; there the
   // shop reads and makes them when it opens, as its lists come into view)
-  hook("boot", () => { if (window.matchMedia && matchMedia("(max-width:639px)").matches) return; setTimeout(() => idleTick().then(loadSaved).then(() => { if (Object.keys(BYID).some(id => !pngs[id])) { warmAll = true; warmStills(); } }), 5000); });
+  hook("boot", () => { if (lightDev()) return; setTimeout(() => idleTick().then(loadSaved).then(() => { if (Object.keys(BYID).some(id => !pngs[id])) { warmAll = true; warmStills(); } }), 5000); });
   const swapStill = id => document.querySelectorAll(`img.cp-still[data-still="${CSS.escape(id)}"]`).forEach(im => { im.src = pngs[id]; });
   const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => { if (saved && window.SBUI && SBUI.cacheSet) SBUI.cacheSet(STILL_KEY, saved).catch(() => {}); }, 1500); };
   // Every companion, in quiet moments while the Style Shop is open, so its lists are ready
@@ -77448,7 +77616,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
           while (performance.now() - lastScrollC < 300) await nap(150);
           await idleTick();
           const id = pngQ.shift(), c = BYID[id]; if (!c || c.stub || pngs[id]) continue;
-          if (!warmAll && !document.querySelector(`img.cp-still[data-still="${CSS.escape(id)}"]`) && !(dlg.open && dlg.querySelector(".sheet.shop"))) continue;
+          if (!warmAll && !document.querySelector(`img.cp-still[data-still="${CSS.escape(id)}"]`) && (lightDev() || !(dlg.open && dlg.querySelector(".sheet.shop")))) continue;
           try {
             const h = stillFp(c), b = await stillPng(c);
             pngs[id] = URL.createObjectURL(b); saved[id] = {h, px: stillPx(), blob: b}; saveSoon();
@@ -77551,6 +77719,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const box = t.closest(".cp-acc-tabs").parentElement;
     box.querySelectorAll("[data-acc-tab]").forEach(b => b.setAttribute("aria-selected", String(b === t)));
     box.querySelectorAll(".cp-acc-panel").forEach(p => { p.hidden = p.id !== "cpap-" + ACC_TAB; });
+    icPump();
   });
   document.addEventListener("keydown", e => {
     // Left and Right move between the tabs, as tabs do
@@ -77558,8 +77727,50 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const all = [...t.parentElement.querySelectorAll("[data-acc-tab]")], n = all[(all.indexOf(t) + (e.key === "ArrowRight" ? 1 : all.length - 1)) % all.length];
     e.preventDefault(); n.focus(); n.click();
   });
+  /* The wardrobe's pictures on phones and tablets. As drawings (some 800, 150 of them moving), an iPad never stopped repainting the page:
+     changing tabs lagged, and scrolling back up showed bare board where tiles had already been. There each one is a small still picture,
+     made once and kept: the tab on screen first, the others in quiet moments. */
+  const IC = new Map(), IC_KEYS = [], IC_PX = 60; let icBusy = false;
+  // svg: the drawing; col: the colour it takes from the tile; gray: one that can't be bought yet
+  function icPic(svg, col, gray){
+    if (!lightDev() || !window.Blob || !URL.createObjectURL) return svg;
+    const k = svg.replace(/-u[0-9a-z]+(?=["')])/g, "") + "|" + col + (gray ? "|g" : "");
+    let r = IC.get(k); if (!r) { r = {n: IC_KEYS.length, svg, col, gray, url: ""}; IC.set(k, r); IC_KEYS.push(r); }
+    return r.fail ? svg : `<img class="cp-ic" alt="" draggable="false" data-ic="${r.n}"${r.url ? ` src="${r.url}"` : ""}>`;
+  }
+  async function icMake(r){
+    const css = v => String(v).replace(/[<>"&]/g, ""), px = Math.round(IC_PX * Math.min(3, Math.max(1, devicePixelRatio || 1)));
+    const root = getComputedStyle(document.documentElement);
+    const text = r.svg.replace(/var\(--cp-wear(?:,[^()]*)?\)/g, css(r.col)).replace(/var\((--[\w-]+)(?:,\s*([^()]*))?\)/g, (m, n, d) => css(root.getPropertyValue(n).trim() || d || "currentColor"))
+      .replace(/^<svg /, `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${px}" height="${px}" `);
+    const src = URL.createObjectURL(new Blob([text], {type: "image/svg+xml"}));
+    try {
+      const im = new Image(); im.src = src; await im.decode();
+      const c = document.createElement("canvas"); c.width = c.height = px; const x = c.getContext("2d", r.gray ? {willReadFrequently: true} : undefined); x.drawImage(im, 0, 0, px, px);
+      if (r.gray) { const d = x.getImageData(0, 0, px, px), a = d.data; for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = a[i] * .2126 + a[i + 1] * .7152 + a[i + 2] * .0722; x.putImageData(d, 0, 0); }
+      const b = await new Promise(ok => c.toBlob(ok, "image/png")); if (!b) throw 0;
+      r.url = URL.createObjectURL(b);
+    } catch (e) { r.fail = true; } finally { URL.revokeObjectURL(src); }
+  }
+  async function icPump(){
+    if (icBusy) return; icBusy = true;
+    try {
+      for (;;) {
+        const wait = [...document.querySelectorAll("img.cp-ic:not([src])")]; if (!wait.length) break;
+        const H = innerHeight, near = wait.filter(i => { const p = i.closest(".cp-acc-panel"); return !p || !p.hidden; });
+        // what's on screen, then the rest of its tab, a few a frame; the other tabs only when nothing else is going on
+        const seen = near.filter(i => { const b = i.getBoundingClientRect(); return b.bottom > -200 && b.top < H + 400; });
+        const go = (seen.length ? seen : near.length ? near : wait).slice(0, near.length ? 8 : 4);
+        if (!near.length) await new Promise(ok => (window.requestIdleCallback || (f => setTimeout(f, 80)))(ok, {timeout: 3000}));
+        const ns = [...new Set(go.map(i => +i.dataset.ic))];
+        for (const n of ns) { const r = IC_KEYS[n]; if (r && !r.url && !r.fail) await icMake(r); }
+        document.querySelectorAll("img.cp-ic:not([src])").forEach(i => { const r = IC_KEYS[+i.dataset.ic]; if (!r) i.remove(); else if (r.url) i.src = r.url; else if (r.fail) i.outerHTML = r.svg; });
+        await new Promise(ok => { let done = 0; const f = () => { if (!done) { done = 1; ok(); } }; requestAnimationFrame(f); setTimeout(f, 100); });
+      }
+    } finally { icBusy = false; }
+  }
   function pickerBody(){
-    requestAnimationFrame(accSeen);
+    requestAnimationFrame(accSeen); requestAnimationFrame(icPump);
     const list = setOf(skinId()), c = current(), key = themeKey(skinId());
     const lockedMsg = paywall() && !pro();
     const ord = id => { const k = SET_ORDER.indexOf(id); return k < 0 ? 99 : k; };
@@ -77579,18 +77790,18 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // Signature Set pieces are gifts but their set tiles show them whether earned or not: measure them in this one batch too,
     // or each is measured on its own (350 layouts, a 15 s wait for the tab)
     iconFitMany(ACC.filter(a => !a.gift || a.set || isEarned(a)), tints);
-    const accTile = a => {
+    const accTile = (a, gi) => {
       const got = isEarned(a), on = wear.includes(a.id), sale = forSale(a), afford = sale && bal >= a.price;
       const icon = propIcon(a, tints);
       const sub = got ? (on ? "Wearing" : "Wear") : !sale ? "Back Dec 1" : `${coinHtml(14)}<b>${a.price.toLocaleString()}</b>`;
       return `<button type="button" class="cp-acc-tile cp-r-${rarityOf(a)}${on ? " on" : ""}${got ? "" : " off"}${!got && afford ? " can-buy" : ""}" data-act="comp-wear" data-acc="${a.id}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(a.name)}: ${sale ? `buy for ${creditsTxt(a.price)}` : "on sale again Dec 1"}"`}>
-        ${rarityTag(a)}<span class="cp-acc-ic"${hexOk(tints[a.id]) || ACC_DEF[a.id] ? ` style="--cp-wear:${colOf(a.id)}"` : ""}>${icon}</span><span class="cp-acc-n">${esc(a.name)}</span><span class="mini cp-acc-p">${sub}</span></button>`;
+        ${rarityTag(a)}<span class="cp-acc-ic"${hexOk(tints[a.id]) || ACC_DEF[a.id] ? ` style="--cp-wear:${colOf(a.id)}"` : ""}>${icPic(icon, colOf(a.id), !got && !afford)}</span><span class="cp-acc-n">${esc(a.name)}</span><span class="mini cp-acc-p">${sub}</span></button>`;
     };
     const setTile = (st, wear, tints) => {
       const got = setOwned(st), on = got && st.pieces.every(id => wear.includes(id));
       const sub = got ? `<span class="cp-set-own">${on ? "✓ Wearing" : "Wear Set"}</span>` : `<span class="cp-set-bucks">${bucksBill()}<b>${setPrice()}</b></span><span class="cp-set-pro">Free with ${PRO_BADGE}</span>`;
       return `<button type="button" class="cp-set-tile${on ? " on" : ""}${got ? " got" : ""}" data-act="comp-set" data-set="${esc(st.id)}" ${got ? `aria-pressed="${on}"` : `aria-label="${esc(st.name)} set: ${setPrice()} Studyboard Bucks, or free with Studyboard Pro"`}>
-        <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${propIcon(a, tints)}</span>`; }).join("")}</span>
+        <span class="cp-set-ics" aria-hidden="true">${st.pieces.map(id => { const a = ACC.find(x => x.id === id); return `<span class="cp-acc-ic" style="--cp-wear:${hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {})}">${icPic(propIcon(a, tints), hexOk(tints[id]) ? tints[id] : ACC_DEF[id] || wearColor(c || {}))}</span>`; }).join("")}</span>
         <span class="cp-set-t"><b>${esc(st.name)}</b><span class="mini">${st.skins.includes(skinId()) ? "Matches your theme" : esc(st.theme)} · ${st.pieces.length} pieces</span></span><span class="cp-set-foot">${sub}</span></button>`;
     };
     const patRow = (id, a, col) => { const curP = (cfg().pat || {})[id] || "", on = pro(), tryP = on ? "" : PAT_TRY[id] || "";
@@ -77615,7 +77826,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
             // the colour and pattern of what's worn from this tab's group sit at the top of its tab (only this tab's)
             const w = g.list.filter(a => wear.includes(a.id)).map(a => a.id), pw = w.filter(id => PAT_PROPS.includes(id));
             const cust = w.length ? `<div class="cp-acc-cust"><h3 class="fsec">Color</h3><div class="cp-tints">${w.map(tintRow).join("")}</div>${pw.length ? `<h3 class="fsec">Pattern${pro() && !tagPro() ? "" : " " + PRO_BADGE}</h3><div class="cp-tints">${pw.map(id => patRow(id, ACC.find(x => x.id === id), colOf(id))).join("")}</div>${!pro() && patTry() ? `<p class="cp-pat-try" role="status"><span>Previewing a pattern. Keep it with Pro.</span><button type="button" class="btn small primary" data-act="comp-pat-pro">Get Pro</button></p>` : ""}` : ""}</div>` : "";
-            return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(accTile).join("")}</div></div>`;
+            return `<div class="cp-acc-panel" role="tabpanel" id="cpap-${g.gi}" aria-labelledby="cpat-${g.gi}"${g.gi === ACC_TAB ? "" : " hidden"}>${cust}<div class="cp-accs">${g.list.map(a => accTile(a)).join("")}</div></div>`;
           }).join("")}`;
       })()}
       ${!accIntroOn() ? "" : `<p class="mini cp-acc-intro" style="margin:0">Wear one prop each on the head, face, neck and chest. A new one in the same spot swaps it. Buy them with Studyboard Credits, the gold coins you earn by studying. The rarer a thing is, the more it costs: Common ${PRICE.common}, Uncommon ${PRICE.uncommon}, Rare ${PRICE.rare}, Epic ${PRICE.exotic} and Legendary ${PRICE.legendary.toLocaleString()}. ${nGot} of ${ACC.length} are yours so far, and what you buy is yours to keep.</p>`}
@@ -78299,6 +78510,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const ey = num(c.eyes && c.eyes.y) ? c.eyes.y : 60, size = 90, y = Math.max(0, Math.min(VB - size, ey - 50));
       return svg.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${(VB - size) / 2} ${f1(y)} ${size} ${size}"`);
     },
+    // Where it sits in the Companion tab's circle: px up to centre it, px down to leave room for a hat (for tests and review sheets)
+    seat: (id, px, worn) => { const c = BYID[id]; return c ? {lift: seatLift(c, px), drop: seatDrop(c, px, worn)} : null; },
     // For tools/companion-wear-review.js
     fit: id => { const c = BYID[id]; return c ? JSON.parse(JSON.stringify({anchors: c.anchors, eyes: c.eyes, mouth: c.mouth, neck: c.neck, head: !!partSvg(c.parts.head), hatTop: !!c.hatTop})) : null; },
     // The next accessory to save up for (the cheapest one not yet owned that's on sale), for the end of a study session:
@@ -87538,18 +87751,25 @@ You can also DO things in Studyboard, but only when the student asks or what the
   const compKey = th => { try { return window.SBCOMP && SBCOMP.themes().includes(th) ? th : "plain"; } catch (e) { return "plain"; } };
   const compsOf = th => { try { return window.SBCOMP ? SBCOMP.list(compKey(th)).map(c => c.id) : []; } catch (e) { return []; } };
   const allComps = () => { try { return window.SBCOMP && SBCOMP.all ? SBCOMP.all() : []; } catch (e) { return []; } };
-  const compName = id => (allComps().find(c => c.id === id) || {}).name || "";
+  const compName = id => (byId("comp").get(id) || {}).name || "";
   const curComp = () => { try { return window.SBCOMP && SBCOMP.current ? SBCOMP.current() || "" : ""; } catch (e) { return ""; } };
   const tpThemes = () => { try { return T() && T().ordered ? T().ordered() : []; } catch (e) { return []; } };
   const rec = th => { try { return T() && T().rec ? T().rec(th) : null; } catch (e) { return null; } };
   // A theme collection's piece shows only while its theme is in the shop (the same rule as the shop's own lists); a hidden
   // theme's pieces would otherwise read as free and owned
-  const shown = x => { if (!x || !x.theme) return true; try { return T() && T().themes ? T().themes().includes(x.theme) : SKINS.some(s => s.id === x.theme); } catch (e) { return false; } };
+  // The shop's lists, worked out once per drawing: a page asks for a name hundreds of times, and each one built its whole list again
+  // (that was most of the wait when the shop opens). Forgotten as soon as the drawing is done, and at the start of each (fresh).
+  let MEMO = null;
+  const fresh = () => { MEMO = null; };
+  const once = (k, f) => { if (!MEMO) { MEMO = new Map(); Promise.resolve().then(fresh); } if (!MEMO.has(k)) MEMO.set(k, f()); return MEMO.get(k); };
+  const listOf = kind => once("list:" + kind, () => LIST[kind] ? LIST[kind]() : []);
+  const byId = kind => once("by:" + kind, () => { const m = new Map(); listOf(kind).forEach(x => { if (!m.has(x.id)) m.set(x.id, x); }); return m; });
+  const shown = x => { if (!x || !x.theme) return true; try { return once("themes", () => new Set(T() && T().themes ? T().themes() : SKINS.map(s => s.id))).has(x.theme); } catch (e) { return false; } };
   const LIST = {skin: () => SKINS.filter(s => !s.photo), card: () => CARD_STYLES.filter(c => c.id !== "theme" && shown(c)), note: () => NOTE_SHAPES, pin: () => PINS.filter(shown), sticker: () => STICKER_PACKS.filter(shown), comp: () => allComps(), aset: () => setList()};
   // Signature Sets (98-comp-sets*.js through SBCOMP): each comes with the Collection of the theme it's made to match, or on its own
   const SC = () => window.SBCOMP && SBCOMP.setList ? SBCOMP : null;
-  const setList = () => { try { return SC() ? SC().setList() : []; } catch (e) { return []; } };
-  const setBy = id => setList().find(x => x.id === id) || null;
+  const setList = () => { try { return SC() ? once("sets", () => SC().setList()) : []; } catch (e) { return []; } };
+  const setBy = id => byId("aset").get(id) || null;
   const setsFor = th => { try { return SC() ? SC().setsFor(th) : []; } catch (e) { return []; } };
   const setNow = () => { try { return SC() && SC().setNow ? SC().setNow() : ""; } catch (e) { return ""; } };
   // the theme in use's own sets first, then every other in the order they're made
@@ -87557,7 +87777,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   const CM = () => window.SBCMSTYLE || null;
   const cmOwns = id => !!CM() && !!(CM().owned ? CM().owned(id) : CM().free(id));
   const cmSale = () => CM() ? CM().ids().filter(id => id !== "theme" && id !== "plain") : [];
-  const find = (kind, id) => (LIST[kind] ? LIST[kind]() : []).find(x => x.id === id) || null;
+  const find = (kind, id) => byId(kind).get(id) || null;
   const nameOf = (kind, id) => kind === "cm" ? (CM() ? CM().name(id) : "") : kind === "comp" ? compName(id) : String((find(kind, id) || {}).name || "").replace(/\s*\(Default\)\s*$/i, "");
   const tierOf = (kind, id) => { try { return itemTier(kind, id); } catch (e) { return "free"; } };
   const inUse = (kind, id) => {
@@ -87666,7 +87886,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
     return `<div class="sbh-top${feat ? "" : " solo"}">${feat}${build}</div>`;
   }
   function rowHtml([tab, kind, ids, title, sub]){
-    const list = ids().filter(id => nameOf(kind, id)).slice(0, 6); if (!list.length) return "";
+    const list = []; for (const id of ids()) { if (nameOf(kind, id)) list.push(id); if (list.length === 6) break; }
+    if (!list.length) return "";
     return `<section class="sbh-row" data-row="${tab}"><div class="sbh-row-h"><h3>${esc(title || NAMES[tab])}</h3><span class="mini">${esc(sub || SUBS[tab])}</span><button type="button" class="link-btn" data-act="sbh-go" data-id="${tab}">See All ›</button></div>
       <div class="sbh-grid">${list.map((id, i) => tile(kind, id, i)).join("")}</div></section>`;
   }
@@ -87677,7 +87898,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     return `<div class="sbh-bar"><div class="ui-shop-q" role="search"><input type="search" id="sbhQ" data-noenter placeholder="Search themes, stickers, companions…" aria-label="Search the Style Shop" autocomplete="off" spellcheck="false" enterkeyhint="search" maxlength="40" value="${esc(Q)}"></div>
       <div class="sbh-types" role="group" aria-label="Browse">${TYPES.map(([k, l]) => `<button type="button" class="ui-chip" data-act="sbh-go" data-id="${k}">${l}</button>`).join("")}</div></div>
       <div class="sbh-res" id="sbhRes"${Q ? "" : " hidden"}>${Q ? resultsHtml(Q) : ""}</div>
-      <div class="sbh-home"${Q ? " hidden" : ""}>${heroHtml()}${ROWS.map((r, i) => i < 2 || EAGER ? rowHtml(r) : `<section class="sbh-row sbh-wait" data-wait="${i}"></section>`).join("")}</div>`;
+      <div class="sbh-home"${Q ? " hidden" : ""}>${heroHtml()}${ROWS.map((r, i) => i < 1 || EAGER ? rowHtml(r) : `<section class="sbh-row sbh-wait" data-wait="${i}"></section>`).join("")}</div>`;
   }
   // Searching from the home looks through everything, by name (and a theme's group)
   function resultsHtml(q){
@@ -87934,6 +88155,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     for (let i = bc.length; i < ac.length; i++) if (ac[i].parentNode === a) a.removeChild(ac[i]);
   }
   function draw(){
+    fresh();
     const body = frame(); if (!body) return;
     const y = body.dataset.sbh === VIEW ? body.scrollTop : KEEP[VIEW] || 0;
     EAGER = y > 0;
@@ -88043,7 +88265,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
       // a redraw of the open shop (after using or buying something) builds the sheet again for its header (the Bucks count),
       // but keeps the page that's showing, so it's updated in place rather than drawn from nothing (no flicker or jump)
       const keep = sh && sh.classList.contains("sbh-on") ? sh.querySelector(".sheet-body") : null, kTop = keep ? keep.scrollTop : 0;
-      const r = prev.call(this, "notes");
+      let r; shopShell = true; try { r = prev.call(this, "notes"); } finally { shopShell = false; }
       if (keep) { const nb = sheetOf() && sheetOf().querySelector(".sheet-body"); if (nb && nb !== keep) { nb.replaceWith(keep); keep.scrollTop = kTop; } }
       ui.shopTab = t;
       if (t === "look" && !LOOK) startLook("", "");
@@ -122911,7 +123133,7 @@ html[data-motion="static"] :is(.pde-bar.pde-in,.pde-menu.pde-pop,.pde-panel.pde-
 .pde-saybox{position:absolute;z-index:3;pointer-events:none;background:rgba(255,216,77,.35);mix-blend-mode:multiply;border-radius:3px;box-shadow:0 0 0 1px rgba(200,150,0,.35)}
 .pde-saybar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 10px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
 .pde-saybar select{width:auto;padding:4px 6px}
-:root:has(#toast.show) .pde-saybar{bottom:84px}   /* a toast (with its Undo) sits where the bar is: the bar moves up over it */
+:root:is(.f-toast,#_._) .pde-saybar{bottom:84px}   /* a toast (with its Undo) sits where the bar is: the bar moves up over it */
 .pdr-sheet{position:relative}
 .pde-rt{display:inline-flex;align-items:center;gap:6px}
 .pdr-ai{display:inline-flex;align-items:center;gap:8px}
@@ -123047,7 +123269,7 @@ a.pde-mi{text-decoration:none}
   .pdr-sheet .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
 }
 /* while a panel is open, toasts show at the top, clear of its buttons */
-body:has(dialog[open] .pde-panel) #toast.toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
+body:is(.f-pdep,a._._) #toast.toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
 /* touch: every small control gets a hit area of at least 40px; the visible part stays small */
 @media (pointer:coarse){
   .pde-grip::after{content:"";position:absolute;inset:-15px}
@@ -126058,8 +126280,8 @@ var SBWB = null;
 .wb-host{position:relative;min-height:420px;margin-top:4px}
 /* a hand resting on the screen while writing with a pencil mustn't select text anywhere on the page (that also cancels the
    pencil's line): the whiteboard page doesn't select as text, except in boxes you type in */
-html:has(#wbHost) body,html:has(#wbHost) body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html:has(#wbHost) body :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text}
+html:is(.f-wb,#_) body,html:is(.f-wb,#_) body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html:is(.f-wb,#_) body :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text}
 .wb-stage{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 10px 8px;border-radius:18px;background:linear-gradient(180deg,#EEF1F4,#D4DAE1 60%,#C5CCD4);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.08),0 8px 24px rgba(20,30,45,.16)}
 .wb-stage.wb-dk{background:linear-gradient(180deg,#5B636E,#3E454E 60%,#353B43);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.4)}
 .wb-frame{position:relative;flex:1;min-height:0;overflow:hidden;overflow:clip;border-radius:10px;background:#FDFEFE;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;cursor:crosshair}
@@ -150567,7 +150789,7 @@ css.textContent = `
 @media (max-width:600px){.ai-sheet .mk-cust .ai-make{grid-template-columns:minmax(0,1fr)}.ai-sheet .mk-cust .ai-make > .seg{justify-self:start;max-width:100%;overflow-x:auto}}
 .mk-pane-badge{display:none;margin:0 0 6px}
 /* while the finished bar offers Approve All and Review for the new drafts, the deck page does not repeat them in its drafts banner */
-body:has(.ai-live-bar .mk-approve-row) .lc-drafts{display:none}
+body:is(.f-mkap,._._) .lc-drafts{display:none}
 @media (max-width:600px){.mk-tab .cl-free,.mk-tab .pro-badge{display:none}.mk-pane-badge{display:block}}
 .mk-cust .ai-make[hidden],.mk-cust .ai-fmts-f[hidden]{display:none}
 .mk-approve-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}
@@ -151613,7 +151835,9 @@ const AUTOPILOT = (() => {
     if (!window.SBREVIEW) return;
     if (dlg.open) dlg.close();
     SBREVIEW.open(true);
-    setTimeout(() => { const el = dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } }, 60);
+    // (at once, before the sheet is first drawn, so it doesn't open at its top and then jump; and again once it has settled)
+    const toCoach = () => { const el = dlg.open && dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } };
+    toCoach(); setTimeout(toCoach, 60);
   }
 
   hook("act", (a, el) => {
@@ -153725,8 +153949,10 @@ document.addEventListener("wheel", e => {
 function tlBandSync(sc){
   if (!sc || !sc.classList || !sc.classList.contains("tl-scroll")) return;
   const lab = sc.querySelector(".tl-group .tl-label");
-  sc.style.setProperty("--tls", sc.scrollLeft + "px");
-  sc.style.setProperty("--tlv", Math.max(200, sc.clientWidth - (lab ? lab.offsetWidth : 0)) + "px");
+  // (read first, then write, and only what changed: each write restyles the whole timeline)
+  const s = sc.scrollLeft + "px", v = Math.max(200, sc.clientWidth - (lab ? lab.offsetWidth : 0)) + "px";
+  if (sc.style.getPropertyValue("--tls") !== s) sc.style.setProperty("--tls", s);
+  if (sc.style.getPropertyValue("--tlv") !== v) sc.style.setProperty("--tlv", v);
 }
 document.addEventListener("scroll", e => tlBandSync(e.target), true);
 window.addEventListener("resize", () => tlBandSync(document.querySelector(".tl-scroll")));

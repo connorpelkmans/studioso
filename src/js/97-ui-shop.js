@@ -55,6 +55,9 @@
   const BMP = new Map();
   const LIVE = new Map();
   const IDB_KEY = "studyboard:stkBitmaps:v2";   // bytes, not Blobs (see TH_KEY below); v1 is cleared
+  // Phones and tablets make only what's on show (and the theme in use's own pack): the rest waits until it's scrolled to
+  const light = () => !!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches;
+  let ownPack = [], stkAll = false;
   let loaded = null, queue = [], pumping = false, dirty = false, saveT = 0, readyRes = null;
   const ready = new Promise(r => { readyRes = r; });
   const esc1 = k => (window.CSS && CSS.escape) ? CSS.escape(k) : String(k).replace(/"/g, '\\"');
@@ -130,6 +133,8 @@
         // few together: one at a time, with an idle moment between, left the cells on screen empty for seconds. The quiet
         // warm-up of the rest stays one at a time, in idle moments only, so it never competes with the page
         const urgent = onScreenFirst() > 0;
+        // (stickers of a page that's since been closed aren't made here: they're asked for again when it's next opened)
+        if (light() && !stkAll) { const wanted = new Set([...document.querySelectorAll("img.ui-wait[data-stk]")].map(i => i.dataset.stk).concat(ownPack)); queue = queue.filter(k => wanted.has(k)); if (!queue.length) break; }
         const batch = [];
         while (queue.length && batch.length < (urgent ? 6 : 1)) { const k = queue.shift(); if (!sharp(BMP.get(k)) && !batch.includes(k)) batch.push(k); }
         const ds = await Promise.all(batch.map(k => decode(k).catch(() => { fail(k); return null; })));
@@ -150,10 +155,11 @@
       const all = Object.keys(STICKERS);
       const cur = (window.SBTP && SBTP.rec && SBTP.rec(styleCfg().skin)) || null;
       const first = cur && cur.pack ? Object.keys((STICKER_PACKS.find(p => p.id === cur.pack) || {items: {}}).items) : [];
-      // On a phone only the current theme's pack is made ahead: making all ~800 took minutes of background work on a
+      // On a phone or tablet only the current theme's pack is made ahead: making all ~800 took minutes of background work on a
       // mid-range phone the first time and made taps feel slow. The shop still makes the rest as its cells come into view.
-      const phone = window.matchMedia && matchMedia("(max-width:639px)").matches;
-      load().then(() => want(phone ? first : first.concat(all)));
+      // An iPad is the same: it was busy more than half the time, for minutes after each opening.
+      ownPack = first;
+      load().then(() => want(light() ? first : first.concat(all)));
     };
     if (window.requestIdleCallback) requestIdleCallback(warm, {timeout: 20000}); else warm();
   }, 6000));
@@ -177,6 +183,7 @@
     if (!window.IntersectionObserver || !scroller) { grids.forEach(fillGrid); return; }
     if (!io || io.root !== scroller) { if (io) io.disconnect(); io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { io.unobserve(e.target); fillGrid(e.target); } }), {root: scroller, rootMargin: "700px 0px"}); }
     grids.forEach(g => io.observe(g));
+    if (light()) return;
     const idle = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 8}), 30));
     const rest = () => idle(d => {
       const left = [...root.querySelectorAll(".pack-grid[data-stks], .ui-col-stk[data-stks]")].filter(g => g.offsetParent);
@@ -188,7 +195,7 @@
   }
   // Newly drawn cells that are still waiting move to the front of the queue
   const bump = root => { const ks = [...root.querySelectorAll("img.ui-wait[data-stk]")].map(i => i.dataset.stk); if (ks.length) want(ks, true); };
-  window.SBUI = Object.assign(window.SBUI, {stkCell, stkGrid, stkKeys: () => Object.keys(STICKERS), stkInner: k => STICKERS[k] ? STICKERS[k].svg : "", stkOriginal: k => stickerSvg(k), stkReady: () => (want(Object.keys(STICKERS)), ready), stkBitmaps: () => BMP.size});
+  window.SBUI = Object.assign(window.SBUI, {stkCell, stkGrid, stkKeys: () => Object.keys(STICKERS), stkInner: k => STICKERS[k] ? STICKERS[k].svg : "", stkOriginal: k => stickerSvg(k), stkReady: () => (stkAll = true, want(Object.keys(STICKERS)), ready), stkBitmaps: () => BMP.size});
 
   /* Theme previews as cached bitmaps Scene previews in the shop are big SVG pictures */
   // (v2 keeps the pictures as bytes, not Blobs: Safari on iOS can lose a Blob kept in IndexedDB once the app is opened again, and the
@@ -282,10 +289,11 @@
     notePos(was);
     const p = POS[t], keep = was && was.dataset.uiTab === t ? was.scrollTop : p && Date.now() - p.at < POS_MS ? p.y : 0;
     let r;
-    if (t === "collections" || t === "stickers") { r = origShop.call(this, "notes"); ui.shopTab = t; }
+    if (t === "collections" || t === "stickers") { const was = shopShell; shopShell = true; try { r = origShop.call(this, "notes"); } finally { shopShell = was; } ui.shopTab = t; }
     else r = origShop.apply(this, arguments);
     S.tab = ui.shopTab; save();
     try { enhance(ui.shopTab); } catch (e) { console.warn("shop layout", e); }
+    shopReady();
     const body = dlg.querySelector(".sheet.shop .sheet-body");
     if (body) { body.dataset.uiTab = lastTab = ui.shopTab; if (keep) { body.style.overflowAnchor = "none"; releaseTo(body, keep); body.scrollTop = keep; requestAnimationFrame(() => { body.style.overflowAnchor = ""; }); } body.addEventListener("scroll", () => notePos(body), {passive: true}); }
     return r;
@@ -441,6 +449,7 @@
       body.querySelector(".ui-cols").after(sp); sizeMore(body); holdIO.observe(sp);
     }
     const idle = window.requestIdleCallback || (f => setTimeout(() => f({timeRemaining: () => 8}), 30));
+    if (holdIO && light()) return;
     const step = () => idle(d => {
       if (!body.isConnected) return;
       let any = false;
@@ -493,7 +502,9 @@
   /* Collections: each theme's stickers, pins and flashcard style together */
   const useBtn = (kind, id, cur, label) => !owns(kind, id) ? `<button type="button" class="btn small" data-act="shop-unlock" data-kind="${kind}" data-id="${id}">🔒 Unlock</button>${kind === "skin" ? cpBtn(id) : ""}` : cur ? `<button type="button" class="btn small shop-inuse" disabled data-kind="${kind}" data-id="${id}" data-l="${label || "Use"}">✓ In Use</button>` : `<button type="button" class="btn small primary" data-act="shop-use" data-kind="${kind}" data-id="${id}">${label || "Use"}</button>`;
   // a theme's Signature Sets (98-comp-sets*.js): its Collection brings them
-  const setsOf = th => { try { return window.SBCOMP && SBCOMP.setList ? SBCOMP.setList().filter(x => x.skins.includes(th)) : []; } catch (e) { return []; } };
+  // (the list of sets is worked out once for a whole page of Collections, not again for each of them)
+  let setsAll = null;
+  const setsOf = th => { try { if (!window.SBCOMP || !SBCOMP.setList) return []; if (!setsAll) { setsAll = SBCOMP.setList(); Promise.resolve().then(() => { setsAll = null; }); } return setsAll.filter(x => x.skins.includes(th)); } catch (e) { return []; } };
   function collectionsHtml(){
     const T = window.SBTP;
     if (!T || !T.ordered) return `<p class="ui-none">Theme Collections aren't available in this version.</p>`;

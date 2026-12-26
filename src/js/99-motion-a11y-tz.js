@@ -694,8 +694,10 @@ document.addEventListener("wheel", e => {
 function tlBandSync(sc){
   if (!sc || !sc.classList || !sc.classList.contains("tl-scroll")) return;
   const lab = sc.querySelector(".tl-group .tl-label");
-  sc.style.setProperty("--tls", sc.scrollLeft + "px");
-  sc.style.setProperty("--tlv", Math.max(200, sc.clientWidth - (lab ? lab.offsetWidth : 0)) + "px");
+  // (read first, then write, and only what changed: each write restyles the whole timeline)
+  const s = sc.scrollLeft + "px", v = Math.max(200, sc.clientWidth - (lab ? lab.offsetWidth : 0)) + "px";
+  if (sc.style.getPropertyValue("--tls") !== s) sc.style.setProperty("--tls", s);
+  if (sc.style.getPropertyValue("--tlv") !== v) sc.style.setProperty("--tlv", v);
 }
 document.addEventListener("scroll", e => tlBandSync(e.target), true);
 window.addEventListener("resize", () => tlBandSync(document.querySelector(".tl-scroll")));

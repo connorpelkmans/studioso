@@ -1535,8 +1535,8 @@ var SBWB = null;
 .wb-host{position:relative;min-height:420px;margin-top:4px}
 /* a hand resting on the screen while writing with a pencil mustn't select text anywhere on the page (that also cancels the
    pencil's line): the whiteboard page doesn't select as text, except in boxes you type in */
-html:has(#wbHost) body,html:has(#wbHost) body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html:has(#wbHost) body :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text}
+html:is(.f-wb,#_) body,html:is(.f-wb,#_) body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html:is(.f-wb,#_) body :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text}
 .wb-stage{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 10px 8px;border-radius:18px;background:linear-gradient(180deg,#EEF1F4,#D4DAE1 60%,#C5CCD4);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.08),0 8px 24px rgba(20,30,45,.16)}
 .wb-stage.wb-dk{background:linear-gradient(180deg,#5B636E,#3E454E 60%,#353B43);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.4)}
 .wb-frame{position:relative;flex:1;min-height:0;overflow:hidden;overflow:clip;border-radius:10px;background:#FDFEFE;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;cursor:crosshair}

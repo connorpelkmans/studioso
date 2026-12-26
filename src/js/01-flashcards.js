@@ -1669,6 +1669,7 @@ function rvExamDot(){
     if (b.top > a.bottom - 4 || a.left - left < 3) dot.style.visibility = "hidden";
   });
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+// fitted in the redraw itself, before it's drawn on screen (a frame later, the names showed at full size for a moment), and checked once more after
+hook("render", tab => { if (tab !== "flashcards") return; const fit = () => { rvTitlesFit(); rvExamDot(); }; fit(); requestAnimationFrame(fit); });
 addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
 try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") { rvTitlesFit(); rvExamDot(); } }); } catch (e) {}

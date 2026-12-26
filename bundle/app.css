@@ -411,6 +411,8 @@ dialog::backdrop{background:rgba(10,14,24,.5)}
 }
 .sheet{display:flex;flex-direction:column;max-height:inherit}
 a.btn{text-decoration:none}
+/* A link or a file picker dressed as a button centres its words as a real button does (on a touch screen, where buttons are taller, they sat high) */
+:where(a,label).btn{display:inline-flex;align-items:center;justify-content:center;column-gap:.35em}
 /* A sheet scrolls in its own body; the dialog around it never shows a second, stray scrollbar */
 dialog:has(> .sheet){overflow:hidden}
 .sheet-head{display:flex;align-items:center;gap:10px;padding:16px 18px 8px}
@@ -2647,11 +2649,11 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .sch-nav{flex-wrap:wrap;justify-content:flex-end}
 /* wide screens: the week selector on the left */
 @media (min-width:640px){.view-head > .sch-nav{flex:1 1 100%;justify-content:flex-start}.sch-nav > [data-act="sch-today"] + *,.sch-nav > [data-act="sch-mtoday"] + *{margin-left:auto}}
-/* Computers: the Schedule's buttons level with its Schedule / Due Dates / Crunch tabs, at the right, bottoms in line with the tabs'
+/* Computers and iPads: the Schedule's Print, Notices and Calendar Sync level with its Schedule / Due Dates / Crunch tabs, at the right, bottoms in line with the tabs'
    bottom (schPillsFit, 01-calendar.js); or on their own line under the tabs, still at the right, where they don't fit. The week's (or
-   month's) arrows are in a bar along the top of the schedule itself */
-@media (min-width:980px){
-  #view > .sch-top.sch-desk > .sch-nav{flex:0 0 auto;width:max-content;max-width:100%;justify-content:flex-start;align-items:center;gap:8px;flex-wrap:nowrap}
+   month's) arrows, the Week / Month switch and the settings gear are in a bar along the top of the schedule itself */
+@media (min-width:640px){
+  #view > .sch-top.sch-desk > .sch-nav{flex:0 0 auto;width:max-content;max-width:100%;justify-content:flex-start;align-items:flex-end;gap:8px;flex-wrap:nowrap}
   #view > .sch-top.sch-beside{position:relative;display:block;height:0;min-height:0;margin:0!important;padding:0!important;border:0}
   #view > .sch-top.sch-beside > .sch-nav{position:absolute;left:var(--sch-l,0px);bottom:calc(100% + var(--sch-up,0px));z-index:2}
   #view > .sch-top.sch-below{display:flex;justify-content:flex-end}
@@ -2660,7 +2662,15 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   .sch-bar .icon-btn{width:36px;height:36px;min-height:36px;border-radius:10px}
   .sch-bar .sch-range{min-width:0;padding:0 6px;font:700 1.05rem var(--display);text-align:left;white-space:nowrap}
   .sch-bar .btn.small{margin-left:6px;border-radius:999px}
-  .sch-month > .sch-bar{grid-column:1 / -1;margin-bottom:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+  .sch-bar > .btn.small:first-child{margin-left:0}
+  .sch-bar .sch-mode{margin-left:2px}
+  .sch-bar :is(.sch-gear,.tl-zoom){margin-left:auto}
+  .sch-bar h2.sch-range{margin:0}
+  /* Due Dates' timeline: the same bar, on top of the part that scrolls sideways */
+  .tl-box{border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .tl-box > .tl-scroll{margin-top:0;border:0;border-radius:0!important;box-shadow:none}
+  .tl-box > .sch-bar:last-child{border-bottom:0}
+  :is(.sch-month,.due-month) > .sch-bar{grid-column:1 / -1;margin-bottom:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 }
 /* Schedule Settings: Availability and School Schedule tabs under the sheet's title (schSetTabs, 01-courses.js) */
 .sst-sheet > .sst-tabs{flex:none;align-self:flex-start;width:max-content;max-width:calc(100% - 32px);margin:14px 16px 2px}
@@ -2891,9 +2901,9 @@ html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top
 html[data-motion="static"] .sp-dots i{animation:none;opacity:.8}
 .toast.sync-pill{font-variant-numeric:tabular-nums}
 /* with a message showing too, the notice moves up just above it (by the message's own height, which 01-helpers.js measures) */
-html:has(body > #toast.show) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
+html:is(.f-toast-pg,a#_._) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
 /* (on a phone a message in a sheet shows at the top, so there it stays put) */
-@media (min-width:640px){html:has(dialog[open] > #toast.show) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
+@media (min-width:640px){html:is(.f-toast-dlg,a#_._._) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
 /* phones: in the same spot as the message (above the tab bar), so it doesn't sit in the middle of the list */
 @media (max-width:639px){
   .toast.sync-pill{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));max-width:calc(100vw - 24px)}
@@ -5203,8 +5213,10 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .qa-meta .qa-rep{display:inline-flex;align-items:center;gap:4px;color:var(--ink)}
 .qa-meta .qa-rep svg{flex:none}
 .pages-hint{margin:-4px 0 4px}
-.c2-pace-row{display:flex;align-items:center;flex-wrap:wrap;gap:8px;font-weight:600}
-.c2-pace-row input{width:5.5em;flex:none;text-align:center;font-weight:700}
+.c2-pace-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px;font-weight:600;font-size:.94rem}
+.c2-pace-row + .c2-pace-row{margin-top:10px}
+.c2-pace-v{display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.c2-pace-row input{width:3.4em;min-height:0;height:38px;padding:0 4px;flex:none;text-align:center;font-weight:700}
 .c2-pace .mini{margin:8px 0 0}
 /* ===== module: 92-cushion.css ===== */
 /* Time Cushion: the pill next to Time Today, and its sheet */
@@ -5668,6 +5680,8 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 @media (prefers-reduced-motion:reduce){.skin-loading{transition:opacity .2s ease;transform:translate(-50%,0)}.skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}}
 html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}
 @keyframes sl-pulse{50%{opacity:.35}}
+/* the shop's content while it's being put together (shopReady, 01-style-shop.js) */
+.sheet.shop-raw > .sheet-body > *,.sheet.shop-raw .shop-wrap > .sheet-body > *{display:none!important}
 /* ===== module: 97-credits.css ===== */
 /* Studyboard Bucks (green bills; the server calls them credits): the balance in the Style Shop, the buy sheet and the packs */
 .sbc-coin{flex:none;width:1.6em;height:1em;vertical-align:-.15em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
@@ -6230,6 +6244,10 @@ span.cp-ai-face.ai-ic{display:inline-block;position:relative;width:1.45em;height
 .cp-buy-go{display:inline-flex;align-items:center;gap:6px}
 .cp-acc-ic{width:44px;height:44px;display:block;--cp-wear:var(--accent)}
 .cp-acc-ic svg{width:100%;height:100%;overflow:visible}
+.cp-acc-ic img.cp-ic{display:block;width:100%;height:100%;pointer-events:none;-webkit-user-drag:none}
+.cp-set-ics .cp-acc-ic img.cp-ic{width:88%;height:88%}
+/* (gray is in the picture itself there: a filter on every tile is what made them slow to draw) */
+.cp-acc-tile .cp-acc-ic:has(> img.cp-ic){filter:none!important}
 .cp-tints{display:grid;gap:8px}
 .cp-tint{display:grid;gap:4px}
 .cp-tint-n{font:600 .8rem/1.2 var(--display)}
@@ -7324,9 +7342,9 @@ button.vcall-past:hover{background:var(--soft)}
 .vcall-bar .vcall-people{margin:0;flex-wrap:nowrap;gap:0}
 .vcall-bar .vcall-person + .vcall-person{margin-left:-6px}
 /* it sits where notices go, and notices (the toast), the Study Together pill and the + button move up above it */
-body:has(#callBar) .room-pill{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
-body:has(#callBar) .fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
-body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .room-pill{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 @media (max-width:639px){
   /* the call controls in an even grid (Leave sits in the last cell instead of alone on its own row) */
   .vcall-ctrls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -7335,13 +7353,13 @@ body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
   .vcall-ctrls .vcall-btn > span{text-wrap:balance;line-height:1.2}
   .vcall-ctrls .vcall-btn.vcall-leave{margin-left:0}
   .vcall-bar{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)))}
-  body:has(#callBar) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
-  body:has(#callBar) .room-pill{bottom:calc(var(--sb-snack-b,84px) + 62px)}
+  body:is(.f-call,#_) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
+  body:is(.f-call,#_) .room-pill{bottom:calc(var(--sb-snack-b,84px) + 62px)}
 }
 @media (min-width:980px){
   .vcall-bar{bottom:18px;left:calc(50% + 118px)}
-  body:has(#callBar) .fab{bottom:84px}
-  body:has(#callBar) .toast{bottom:90px}
+  body:is(.f-call,#_) .fab{bottom:84px}
+  body:is(.f-call,#_) .toast{bottom:90px}
 }
 @media (prefers-reduced-motion:reduce){.vcall-dot{animation:none}}
 
@@ -7584,7 +7602,9 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .about-lic pre{white-space:pre-wrap;font-size:.72rem;max-height:240px;overflow:auto;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--surface)}
 .link-btn:focus-visible,.btn:focus-visible,.icon-btn:focus-visible,[role="tab"]:focus-visible,[role="switch"]:focus-visible,[data-act]:focus-visible,summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  /* (transitions at 0s, not a sliver of time: an element with no transition of its own counts as "all", so with any time at all every
+     change of size or place was drawn at its old value for one frame, and the page flickered as it settled) */
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:0s!important;scroll-behavior:auto!important}
 }
 @media (pointer:coarse),(max-width:719px){
   .icon-btn,.pomo-btn,nav.tabs button,.btn,.btn.small,.icon-btn.sm,.seg label span,.segb button,.chips button,.chip,.bview-tabs button,.pview-tabs button,[role="tab"],.menu-list>button,.cap-row>.btn,
@@ -7713,6 +7733,9 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .sd-sub{display:block;font-size:.84rem;color:var(--muted);margin-top:2px}
 /* the day's name (a holiday) shrinks with its column instead of running under the next day */
 .sch-dn .sch-sd{flex:1 1 auto;min-width:0}
+/* A holiday's name: always on its own line under the date (two at most). Beside it, it was cut to "Christm…" */
+.sch-dn:has(> .sch-sd){flex-wrap:wrap;row-gap:2px}
+.sch-dn > .sch-sd{flex:0 1 100%;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-height:1.2;overflow-wrap:break-word}
 /* Day pills (phone week) and the month: days off are marked */
 .sch-pills button.is-off{border-style:dashed}
 .sch-pills button.is-off:not([aria-pressed="true"]) b{color:var(--accent)}
@@ -7740,8 +7763,8 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 /* it steps up above a message (#toast only: the Syncing and download pills used to push it up and down too), gliding rather than
    jumping; on computers it sits in line with the message (beside the sidebar) all the time, so it never slides sideways when one shows */
 .acc-chip{transition:bottom var(--mo-3) ease,background-color var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),border-radius var(--mo-2) var(--mo-ease)}
-body:has(#toast.show) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:has(#toast.show) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
+body:is(.f-toast,#_._) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:is(.f-toast,#_._) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
 @media (prefers-reduced-motion:reduce){.acc-chip{transition:none}}
 html[data-motion="static"] .acc-chip{transition:none}
 /* The check-in: how much is left? */
@@ -7762,19 +7785,19 @@ html[data-motion="static"] .acc-chip{transition:none}
 .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){background:none;border-color:transparent;color:var(--accent,#2C55D6);font-weight:700}
 /* Asked right after finishing, "How long did it take?" joins the toast it follows: one card at the bottom (the question over
    "Completed … · Undo") in the toast's colours, not a second box stacked above it over the page */
-body:has(#toast.show) .acc-chip:not([hidden]){width:min(620px,calc(100vw - 24px));bottom:calc(158px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-color:transparent;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px -10px rgba(8,20,50,.35)}
-body:has(#toast.show) .acc-chip:not([hidden]) .acc-opt:not(.link){background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 24%,transparent);color:inherit}
-body:has(#toast.show) .acc-chip:not([hidden]) :is(.acc-x,.acc-opt.link){color:inherit;opacity:.85}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]){width:min(620px,calc(100vw - 24px));bottom:calc(158px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-color:transparent;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px -10px rgba(8,20,50,.35)}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) .acc-opt:not(.link){background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 24%,transparent);color:inherit}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-x,.acc-opt.link){color:inherit;opacity:.85}
 /* joined to the toast the chip is dark, so its quiet lines (time so far, each answer's time) take the toast's ink, not the page's muted colour */
-body:has(#toast.show) .acc-chip:not([hidden]) :is(.acc-sub,.acc-tm,.acc-q .mini){color:inherit;opacity:.82}
-body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 24px));max-width:none;border-radius:0 0 16px 16px;box-shadow:0 12px 30px -8px rgba(8,20,50,.45)}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-sub,.acc-tm,.acc-q .mini){color:inherit;opacity:.82}
+body:is(.f-acc,._._) #toast.show{width:min(620px,calc(100vw - 24px));max-width:none;border-radius:0 0 16px 16px;box-shadow:0 12px 30px -8px rgba(8,20,50,.45)}
 @media (min-width:980px){
-  body:has(#toast.show) .acc-chip:not([hidden]){bottom:calc(32px + var(--toast-h,44px))}
-  body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 300px))}
+  body:is(.f-toast,#_._) .acc-chip:not([hidden]){bottom:calc(32px + var(--toast-h,44px))}
+  body:is(.f-acc,._._) #toast.show{width:min(620px,calc(100vw - 300px))}
 }
 /* while a question is up, the page can scroll its last row out from under it (the plan's footer buttons sit right where it does) */
-body:has(.acc-chip:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){body:has(.acc-chip:not([hidden])){padding-bottom:120px}}
+body:is(.f-acc,._._){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){body:is(.f-acc,._._){padding-bottom:120px}}
 /* Planned vs Happened (93-ledger.js) */
 /* the "Did you get to …?" chip: three answers side by side */
 .led-opts{display:flex;flex-wrap:wrap;gap:6px}
@@ -8505,7 +8528,7 @@ html[data-ts] body{font-size:1rem}
 .cap-row.sb-wide{flex-wrap:wrap;gap:8px}
 .cap-row.sb-wide .segb{flex-wrap:wrap}
 /* Animations: Off, and Auto when the device asks for less motion */
-html[data-motion="static"] *,html[data-motion="static"] *::before,html[data-motion="static"] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:.01ms!important;transition-delay:0s!important;scroll-behavior:auto!important}
+html[data-motion="static"] *,html[data-motion="static"] *::before,html[data-motion="static"] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
 /* Loading indicators keep moving with Animations off: they show something is working, they aren't decoration */
 html[data-motion="static"] .ai-spin{animation-duration:1.1s!important;animation-iteration-count:infinite!important}
 html[data-motion="static"] :is(.sx-dots i,.cp-thinking i){animation-duration:1s!important;animation-iteration-count:infinite!important}
@@ -8966,7 +8989,8 @@ h2.sec.c2-bh{align-items:center}
 .c2-box > .pp-exams{margin:0}
 .c2-big{display:flex;align-items:center;gap:8px;font:800 2.2rem/1.1 var(--display);margin:4px 0 8px}
 .c2-side .c2-card2 .prog .track i,.c2-head ~ .c2-cols .c2-card2 .prog i{background:var(--c,var(--accent))}
-@media (max-width:899px){.c2-cols{grid-template-columns:1fr}}
+.c2-rest{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;align-items:start}
+@media (max-width:899px){.c2-cols,.c2-rest{grid-template-columns:1fr}}
 @media (max-width:719px){
   .c2-head .g2-band{min-height:0;padding:12px 14px 50px}
   .c2-head .g2-band .btn{min-height:34px;padding:6px 11px;font-size:.84rem}
@@ -10366,9 +10390,6 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
 /* the narrowest phones */
 @media (max-width:359px){header.top .today{font-size:.68rem!important}}
 @media (max-width:359px){nav.tabs .in button,html[data-ts] nav.tabs .in button{font-size:0!important;line-height:0!important;gap:0;min-height:48px;justify-content:center}}
-/* Due Dates: course, zoom, Today and Print in one row */
-#view .tl-controls.tl-tools{display:flex;align-items:center;flex-wrap:wrap;gap:8px 10px;min-height:40px;height:auto;margin:0 0 14px}
-#view .tl-controls.tl-tools .cf-pick{margin:0}
 /* Side menu: never show a scrollbar while it re-fits */
 @media (min-width:640px){nav.tabs{scrollbar-width:none}nav.tabs::-webkit-scrollbar{display:none}}
 /* The page never scrolls sideways; a stray wide frame (the companion moving between pages) can't add a scrollbar that squeezes the side menu */
@@ -10398,7 +10419,6 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   #view > .pg-rwrap.pg-below > .pg-right > [data-act="pub-explore"]{margin-inline-end:auto}
   #view > .pg-rwrap.pg-below > .pg-right:has(> [data-act="pub-explore"]) > .cf-pick.pg-lead{margin-inline-end:0}
 }
-#view .tl-controls.tl-tools > :not(.pro-tab-btn) + .pro-tab-btn{margin-inline-start:auto}
 /* Task Board: the tab line runs the full width, Group By sits on it like the other page buttons */
 @media (min-width:640px){
   #view > .bview-row:has(> .pg-tabs){position:relative;display:block}
@@ -10903,9 +10923,38 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 .dtl-c.ev:is(.now,.next){box-shadow:none;border:2px solid var(--c);border-left-width:5px;padding-left:9px}
 .dtl-c.tk:is(.now,.next){box-shadow:none;border:2px solid var(--c,var(--accent))}
 
-/* Where the page's buttons would cover the tabs, the tabs use their short names */
-#view.pg-short .rv-tabs .rv-long{display:none}
-#view.pg-short .rv-tabs .rv-short{display:inline}
+/* iPads and narrower windows: the tabs have the phone's short names on every page (they depended on how many buttons the page had, so
+   Maps became Concept Maps on the way to Presentations) */
+@media (pointer:coarse),(max-width:1279px){
+  .rv-tabs .rv-long{display:none!important}
+  .rv-tabs .rv-short{display:inline!important}
+  .cf-tabs .ws-tab-long{display:none!important}
+  .cf-tabs .ws-tab-short{display:inline!important}
+}
+/* the smallest iPads (and an iPad mini upright): tabs a little closer together, on every page, so the buttons fit beside them */
+@media (min-width:640px) and (max-width:780px) and (pointer:coarse),(min-width:981px) and (max-width:1100px) and (pointer:coarse){
+  #view .pg-tabs > button{padding-inline:17px!important}
+}
+/* Files' Newest / Name on a touch screen: as tall as the buttons beside it, with its choices inside it (the picked one hung out below) */
+@media (min-width:640px) and (pointer:coarse){
+  #view .pg-right > .segb{height:40px}
+  #view .pg-right > .segb > button{height:34px;min-height:0}
+}
+/* The page's buttons, made to fit beside the tabs (rowTight, 01-calendar.js): short names, then round icon buttons */
+.pgb-s,.pgb-i{display:none}
+.pgb-f{display:inline}
+.pgb-short > .btn > .pgb-f:has(+ .pgb-s){display:none}
+.pgb-short > .btn > .pgb-s{display:inline}
+.pgb-short > .btn .pr-ft-l{display:none}
+.pgb-short > .btn .pr-free-tag .pr-ft-s{display:inline}
+#view .pgb-short > .btn.pgb-ic{position:relative;overflow:visible;width:2.3rem;min-width:2.3rem;height:2.3rem;min-height:0;padding:0!important;gap:0;display:inline-flex;align-items:center;justify-content:center;flex:none;align-self:flex-end}
+.pgb-short > .btn.pgb-ic > :is(.pgb-f,.pgb-s){display:none}
+.pgb-short > .btn.pgb-ic > .pgb-i{display:block}
+.pgb-short > .btn.pgb-ic > .nb-photo-ai{display:none}
+.pgb-short > .btn.pgb-ic > .nb-photo-cam{display:block;width:18px;height:18px}
+.pgb-short > .btn.pgb-ic > svg{top:0!important;margin:0}
+.pgb-short > .btn.pgb-ic > :is(.pr-free-tag,.sch-ntc-n){position:absolute;top:-9px;inset-inline-end:-6px;margin:0}
+.pgb-short > .btn.pgb-ic > .pr-free-tag{font:800 .5rem/1.25 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:1px 4px;border-radius:5px;pointer-events:none;background:#DDF3E4;color:#1F6B3A}
 /* several buttons beside the course picker (Concept Maps: Sort, Import, Recently Deleted): round icon buttons, all on one line */
 @media (max-width:639px){
   .cf-acts.ph-many .btn.small{width:40px;padding:0!important;gap:0}
@@ -11305,11 +11354,11 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   /* over an open sheet it goes to the top of the screen, so it never covers the sheet's footer buttons or the rows above them */
   html dialog[open] > #toast.toast{top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto}
   #toast.toast-done #toastMsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  body:has(#toast.show) .fab{transform:translateY(calc(-8px - var(--toast-h,52px)))}
-  body:has(.acc-chip:not([hidden])) .fab{opacity:0;pointer-events:none}
+  body:is(.f-toast,#_._) .fab{transform:translateY(calc(-8px - var(--toast-h,52px)))}
+  body:is(.f-acc,._._) .fab{opacity:0;pointer-events:none}
   .fab{transition:transform var(--mo-3) ease,opacity var(--mo-2) ease}
   .acc-chip{left:12px;right:12px;width:auto;transform:none;bottom:var(--sb-snack-b);gap:8px;padding:10px 4px 10px 14px;border-radius:18px;box-shadow:0 14px 34px -12px rgba(8,20,50,.38)}
-  body:has(#toast.show) .acc-chip{bottom:calc(var(--sb-snack-b) + var(--toast-h,52px) + 8px)}
+  body:is(.f-toast,#_._) .acc-chip{bottom:calc(var(--sb-snack-b) + var(--toast-h,52px) + 8px)}
   .acc-chip .acc-q{flex:1 1 0;min-width:0;display:flex;white-space:nowrap;font:700 .92rem/1.3 var(--display)}
   .acc-chip .acc-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .acc-chip .acc-x{order:2;min-width:44px;min-height:44px;margin:-10px -2px -10px auto}
@@ -11658,13 +11707,6 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
   .ph-sch .sch-range{white-space:normal;line-height:1.15;font-size:.88rem}
 }
 
-/* Due Dates row: course, Days / Weeks / Term, Timeline / Month, Today, then Print at the right end (the page builds them in
-   this order too, so Tab goes along the row as it's seen) */
-#view .tl-tools > .segb[aria-label="Zoom"]{order:1}
-#view .tl-tools > .segb[aria-label="View"]{order:2}
-#view .tl-tools > [data-act="tl-today"]{order:3}
-#view .tl-tools > .pro-tab-btn{order:4}
-
 /* iPad held sideways: the side menu starts below the clock and battery, so they don't cover the Studyboard logo */
 @media (min-width:701px) and (orientation:landscape) and (pointer:coarse){
   nav.tabs > .nav-brand{margin-top:env(safe-area-inset-top,0px)}
@@ -11751,8 +11793,8 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 }
 /* Phones: the time question joins the toast (see 92-accuracy.css) */
 @media (max-width:639px){
-  body:has(#toast.show) .acc-chip:not([hidden]){left:12px;right:12px;width:auto;bottom:calc(var(--sb-snack-b) + var(--toast-h,52px));border-radius:18px 18px 0 0}
-  body:has(.acc-chip:not([hidden])) #toast.show{width:auto;border-radius:0 0 16px 16px}
+  body:is(.f-toast,#_._) .acc-chip:not([hidden]){left:12px;right:12px;width:auto;bottom:calc(var(--sb-snack-b) + var(--toast-h,52px));border-radius:18px 18px 0 0}
+  body:is(.f-acc,._._) #toast.show{width:auto;border-radius:0 0 16px 16px}
 }
 
 /* Do This Next: under the title, one line with the course, a take-home exam's tag and Details (01-next-up.js nuMeta) */
@@ -12212,27 +12254,27 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    so the session has the whole screen; at the screen's left edge, pointing right, it brings the menu back */
 .rail-tog{display:none}
 @media (min-width:980px){
-  body:has(#view .sess-head) .rail-tog{display:grid;place-items:center;position:fixed;z-index:7;top:calc(50% + var(--tb,0px) / 2);transform:translateY(-50%);left:calc(var(--rail-edge,136px) - 14px);width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);box-shadow:0 1px 4px rgba(14,42,86,.16);cursor:pointer;transition:left .25s ease,color .15s,border-color .15s}
-  body:has(#view .sess-head) .rail-tog:is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent)}
-  body:has(#view .sess-head) nav.tabs{transition:transform .25s ease,visibility .25s}
-  body:has(#view .sess-head){transition:padding-inline-start .25s ease}
-  html.rail-off body:has(#view .sess-head){padding-inline-start:0!important}
-  html.rail-off body:has(#view .sess-head) nav.tabs{transform:translateX(-100%);visibility:hidden}
-  html.rail-off body:has(#view .sess-head) .rail-tog{left:10px}
-  html.rail-off body:has(#view .sess-head) .rail-tog svg{transform:scaleX(-1)}
+  body:is(.f-sess,#_._) .rail-tog{display:grid;place-items:center;position:fixed;z-index:7;top:calc(50% + var(--tb,0px) / 2);transform:translateY(-50%);left:calc(var(--rail-edge,136px) - 14px);width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);box-shadow:0 1px 4px rgba(14,42,86,.16);cursor:pointer;transition:left .25s ease,color .15s,border-color .15s}
+  body:is(.f-sess,#_._) .rail-tog:is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent)}
+  body:is(.f-sess,#_._) nav.tabs{transition:transform .25s ease,visibility .25s}
+  body:is(.f-sess,#_._){transition:padding-inline-start .25s ease}
+  html.rail-off body:is(.f-sess,#_._){padding-inline-start:0!important}
+  html.rail-off body:is(.f-sess,#_._) nav.tabs{transform:translateX(-100%);visibility:hidden}
+  html.rail-off body:is(.f-sess,#_._) .rail-tog{left:10px}
+  html.rail-off body:is(.f-sess,#_._) .rail-tog svg{transform:scaleX(-1)}
   /* the theme carries on into the strip the menu leaves: the scene mirrored at its left edge, live animation and all */
-  html:is(.rail-off,.rail-back) body:has(#view .sess-head) #sceneArt{-webkit-box-reflect:left;contain:size layout style}
+  html:is(.rail-off,.rail-back) body:is(.f-sess,#_._) #sceneArt{-webkit-box-reflect:left;contain:size layout style}
 }
 @media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
 /* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
 .mo-hold{display:none}
-body:has(#view .sess-head) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
-body:has(#lmsSyncIco.ls-corner) .mo-hold{right:68px}
-body:has(#view .sess-head) .mo-hold.mo-head{position:static;box-shadow:none}
-body:has(#view .sess-head) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
-body:has(#view .sess-head) .mo-hold[aria-pressed="true"]{color:var(--accent)}
+body:is(.f-sess,#_._) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
+body:is(.f-lsc,#_._) .mo-hold{right:68px}
+body:is(.f-sess,#_._) .mo-hold.mo-head{position:static;box-shadow:none}
+body:is(.f-sess,#_._) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
+body:is(.f-sess,#_._) .mo-hold[aria-pressed="true"]{color:var(--accent)}
 .mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-body:has(#dlg[open]) .mo-hold{display:none!important}
+body:is(.f-dlg,#_._) .mo-hold{display:none!important}
 html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
 /* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
 .fpane > .flist:first-child{margin-top:0}
@@ -13710,7 +13752,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-card .pr-book{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
 .pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
 /* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
-body:has(#prStage) #toast.toast{z-index:1001}
+body:is(.f-pres,#_) #toast.toast{z-index:1001}
 /* the 3rd talk of a term on the free plan: the shared locked look, over a preview made from the talk's own slides */
 .pr-lk-sheet .sb-locked{min-height:280px;border-radius:16px}
 .pr-lk-prev{display:grid;gap:12px;padding:14px}
@@ -13804,6 +13846,13 @@ body:has(#prStage) #toast.toast{z-index:1001}
 .sbh-row-h > .mini{grid-area:s;margin:0}
 .sbh-row-h .link-btn{grid-area:a;margin:0;font-weight:800;white-space:nowrap}
 .sbh-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+/* iPads lost every picture in these rows (the names showed, the pictures didn't): in Safari a sideways scroller inside a scrolling sheet
+   is a layer of its own, and the positioned picture boxes in it were left to a layer outside. isolate keeps them in the row's; and where all
+   six tiles fit, the row doesn't scroll at all */
+.sbh-grid,.sheet-body.sbh-body{isolation:isolate}
+@media (min-width:700px) and (max-width:999px){.sbh-row[data-row] > .sbh-grid:not(.sbh-wrap){grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+  .sbh-row[data-row] > .sbh-grid:not(.sbh-wrap) .sbh-pic{height:140px}}
+@media (min-width:1000px){.sbh-row[data-row] > .sbh-grid:not(.sbh-wrap){grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible}}
 .sbh-grid.sbh-wrap{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));overflow:visible}
 .sbh-tile{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px 8px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(14,42,86,.05);transition:border-color var(--mo-2) var(--mo-ease),transform var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease)}
 @media (hover:hover){.sbh-tile:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)}}
@@ -14052,6 +14101,7 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
   .skin-prev .sp-spine i{width:7px;height:5px;border-radius:2px}
   .skin-prev .sp-main{flex:1}
   .skin-prev .sp-art,.sheet.shop .skin-prev .sp-art,.sbh-stage .skin-prev .sp-art{inset:-1px -1px 11px -1px!important}
+  .skin-prev .sp-spine ~ .sp-main .sp-mode,.skin-prev .sp-spine ~ .sp-mode{bottom:15px}
   .sbh-stage{aspect-ratio:4/3}
   .sbh-stage-in,.sbh-stage-in .skin-prev{height:240px}
 }
@@ -14452,18 +14502,18 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 /* A study session reads as one column: the header, progress, card, its buttons and the companion all share the card's width,
    so the eye goes straight down the middle. On phones the card grows into the free space, keeping Show Answer and the
    rating buttons low on the screen, where the thumb is, and the card the same size on both sides so nothing jumps on a flip. */
-#view:has(> .flip-cs) > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
-#view:has(> .flip-cs) > .sess-head{width:100%}
-#view:has(> .flip-cs) > .hint-line{text-align:center}
+#view.f-flip > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
+#view.f-flip > .sess-head{width:100%}
+#view.f-flip > .hint-line{text-align:center}
 @media (max-width:639px){
   #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(180px,calc(100dvh - 560px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),460px)}
   /* the progress line and the "Nothing is due" note sit close under the header, and the card takes the space they gave up */
-  #view:has(> .flip-cs) > .sess-head{margin-bottom:6px}
-  #view:has(> .flip-cs) > .progress{margin-top:6px;margin-bottom:0}
-  #view:has(> .flip-cs) > .mini{margin-top:8px;margin-bottom:0}
+  #view.f-flip > .sess-head{margin-bottom:6px}
+  #view.f-flip > .progress{margin-top:6px;margin-bottom:0}
+  #view.f-flip > .mini{margin-top:8px;margin-bottom:0}
   #view > .flip-cs{margin-top:10px}
-  #view:has(> .flip-cs) > .rate{margin-top:14px}
-  #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
+  #view.f-flip > .rate{margin-top:14px}
+  #view.f-flip > .rate .rate-btn{min-height:62px}
 }
 /* ===== module: 99-focus-sprout.css: Focus Sprout, the Focus Garden and Block Distracting Apps (01-focus-sprout.js) ===== */
 .sp-plant{--pot:#C8734A;--sp-leaf:var(--leaf,#2E9D5B);--sp-leaf-d:color-mix(in srgb,var(--sp-leaf) 68%,#0B2A1C);--sp-dry:#C2A675;--sp-dry-d:#9C8052;display:block;overflow:visible}
@@ -14787,10 +14837,10 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 
 /* In-between window sizes (wider than a phone, narrower than the sidebar layout, where the tab bar floats at the bottom).
    Nothing here applies at phone or full sizes. */
-/* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs they take the
+/* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs (boardRowFit, 01-calendar.js) they take the
    line under them, at the right, instead of sitting on top of the second tab */
-@media (min-width:640px) and (max-width:799px){
-  #view > .bview-row:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+@media (min-width:640px){
+  #view > .bview-row.pg-below:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 }
 /* The strip of page that showed under and around the floating tab bar is softened, so half-seen rows don't read as controls */
 @media (min-width:640px) and (max-width:979px){
@@ -15126,7 +15176,7 @@ dialog:has(.prv-ws){width:min(1320px,calc(100% - 24px));height:min(94vh,1400px)}
 /* ---- Schedule ---- */
 /* Month's top bar joins the grid like the Week's bar does, instead of a separate rounded card over a grey 4px gap */
 @media (min-width:980px){
-  .sch-month > .sch-bar{margin-bottom:0;border:0;border-radius:0;background:color-mix(in srgb,var(--soft) 55%,var(--surface))}
+  :is(.sch-month,.due-month) > .sch-bar{margin-bottom:0;border:0;border-radius:0;background:color-mix(in srgb,var(--soft) 55%,var(--surface))}
 }
 
 /* ---- Courses tab ---- */
@@ -15248,7 +15298,7 @@ dialog:has(.prv-ws){width:min(1320px,calc(100% - 24px));height:min(94vh,1400px)}
 /* Taking a quiz: the question card is 880px wide and centred, but the title, "Question 1 of 9", Quit and the progress bar ran the
    page's full width, so Quit sat 100px past the card's edge. They share the card's column, as a study session's header does
    (01-study-rewards.css) */
-#view:has(> .q-card) > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
+#view.f-qcard > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
 
 /* Quiz results: the score card is centred (640px) but the Review list of missed questions under it started at the page's left edge,
    so the page read as two unrelated columns. The list and its heading sit under the card, at its width */
@@ -15827,6 +15877,9 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
 @media (max-width:560px){
   .grp-check > .btn:only-of-type{grid-column:1/-1}
 }
+/* Phones and tablets: a group's cards keep their border and lose the faint soft shadow. Every tab switch paints all of them afresh,
+   and those blurs were half the wait on an iPad (measured in WebKit). */
+@media (pointer:coarse){#grpDetail :is(#grpHead,.grp-pane > *,.grp-pane .c2-card2,.grp-pane section,.grp-pane .grp-sec){box-shadow:none!important}}
 /* Third UI polish pass (December 2026). Loaded last so these win cascade ties. */
 
 /* Import from Another App: the OneNote icon sits in its title's line, so every app's name and steps start at the same edge */

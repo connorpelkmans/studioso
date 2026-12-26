@@ -411,6 +411,8 @@ dialog::backdrop{background:rgba(10,14,24,.5)}
 }
 .sheet{display:flex;flex-direction:column;max-height:inherit}
 a.btn{text-decoration:none}
+/* A link or a file picker dressed as a button centres its words as a real button does (on a touch screen, where buttons are taller, they sat high) */
+:where(a,label).btn{display:inline-flex;align-items:center;justify-content:center;column-gap:.35em}
 /* A sheet scrolls in its own body; the dialog around it never shows a second, stray scrollbar */
 dialog:has(> .sheet){overflow:hidden}
 .sheet-head{display:flex;align-items:center;gap:10px;padding:16px 18px 8px}
@@ -2647,11 +2649,11 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
 .sch-nav{flex-wrap:wrap;justify-content:flex-end}
 /* wide screens: the week selector on the left */
 @media (min-width:640px){.view-head > .sch-nav{flex:1 1 100%;justify-content:flex-start}.sch-nav > [data-act="sch-today"] + *,.sch-nav > [data-act="sch-mtoday"] + *{margin-left:auto}}
-/* Computers: the Schedule's buttons level with its Schedule / Due Dates / Crunch tabs, at the right, bottoms in line with the tabs'
+/* Computers and iPads: the Schedule's Print, Notices and Calendar Sync level with its Schedule / Due Dates / Crunch tabs, at the right, bottoms in line with the tabs'
    bottom (schPillsFit, 01-calendar.js); or on their own line under the tabs, still at the right, where they don't fit. The week's (or
-   month's) arrows are in a bar along the top of the schedule itself */
-@media (min-width:980px){
-  #view > .sch-top.sch-desk > .sch-nav{flex:0 0 auto;width:max-content;max-width:100%;justify-content:flex-start;align-items:center;gap:8px;flex-wrap:nowrap}
+   month's) arrows, the Week / Month switch and the settings gear are in a bar along the top of the schedule itself */
+@media (min-width:640px){
+  #view > .sch-top.sch-desk > .sch-nav{flex:0 0 auto;width:max-content;max-width:100%;justify-content:flex-start;align-items:flex-end;gap:8px;flex-wrap:nowrap}
   #view > .sch-top.sch-beside{position:relative;display:block;height:0;min-height:0;margin:0!important;padding:0!important;border:0}
   #view > .sch-top.sch-beside > .sch-nav{position:absolute;left:var(--sch-l,0px);bottom:calc(100% + var(--sch-up,0px));z-index:2}
   #view > .sch-top.sch-below{display:flex;justify-content:flex-end}
@@ -2660,7 +2662,15 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   .sch-bar .icon-btn{width:36px;height:36px;min-height:36px;border-radius:10px}
   .sch-bar .sch-range{min-width:0;padding:0 6px;font:700 1.05rem var(--display);text-align:left;white-space:nowrap}
   .sch-bar .btn.small{margin-left:6px;border-radius:999px}
-  .sch-month > .sch-bar{grid-column:1 / -1;margin-bottom:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
+  .sch-bar > .btn.small:first-child{margin-left:0}
+  .sch-bar .sch-mode{margin-left:2px}
+  .sch-bar :is(.sch-gear,.tl-zoom){margin-left:auto}
+  .sch-bar h2.sch-range{margin:0}
+  /* Due Dates' timeline: the same bar, on top of the part that scrolls sideways */
+  .tl-box{border:1px solid var(--line);border-radius:18px;overflow:hidden}
+  .tl-box > .tl-scroll{margin-top:0;border:0;border-radius:0!important;box-shadow:none}
+  .tl-box > .sch-bar:last-child{border-bottom:0}
+  :is(.sch-month,.due-month) > .sch-bar{grid-column:1 / -1;margin-bottom:4px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
 }
 /* Schedule Settings: Availability and School Schedule tabs under the sheet's title (schSetTabs, 01-courses.js) */
 .sst-sheet > .sst-tabs{flex:none;align-self:flex-start;width:max-content;max-width:calc(100% - 32px);margin:14px 16px 2px}
@@ -2891,9 +2901,9 @@ html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top
 html[data-motion="static"] .sp-dots i{animation:none;opacity:.8}
 .toast.sync-pill{font-variant-numeric:tabular-nums}
 /* with a message showing too, the notice moves up just above it (by the message's own height, which 01-helpers.js measures) */
-html:has(body > #toast.show) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
+html:is(.f-toast-pg,a#_._) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
 /* (on a phone a message in a sheet shows at the top, so there it stays put) */
-@media (min-width:640px){html:has(dialog[open] > #toast.show) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
+@media (min-width:640px){html:is(.f-toast-dlg,a#_._._) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
 /* phones: in the same spot as the message (above the tab bar), so it doesn't sit in the middle of the list */
 @media (max-width:639px){
   .toast.sync-pill{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));max-width:calc(100vw - 24px)}
