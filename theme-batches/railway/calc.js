@@ -1,4 +1,4 @@
-  DESIGN.railway = {body: "#1c6b49", fn: "#14543a", md: "#195f41", nm: "#fff8e6", op: "#ffd98a", dl: "#cf3a32", eq: "#f0b83c", sh: "#ffd98a", lcd: "#f3ead0", lcdink: "#24302e", frame: "#0c3323", alt: "#ffe09a", brand: "#fff8e6", brand2: "#ffd36a"};
+  DESIGN.railway = {body: "#15694a", fn: "#0f5039", md: "#12593f", nm: "#ffffff", op: "#ffd35c", dl: "#d63f37", eq: "#ffbe2e", sh: "#bfe0f2", lcd: "#dceef7", lcdink: "#1e2c44", frame: "#0a3626", alt: "#ffe08a", brand: "#ffffff", brand2: "#ffd35c"};
   M.rwengine = () => (t, a) => `<path d='M-10 3V-8H-3.6V-3.6H3.4V-8H2.4V-9.8H7.4V-8H6.4V-3.6Q10 -3.4 10 0V3ZM-11.4 -10H-2.2V-8H-11.4ZM-7.6 -6V-3.6H-5.2V-6Z' fill-rule='evenodd' ${F(t, a)}/><g ${F(t, a)}><circle cx='-6.6' cy='5' r='3.6'/><circle cx='1' cy='5.4' r='3.2'/><circle cx='7' cy='5.8' r='2.6'/></g>`;
   M.rwtrack = () => (t, a) => `<g ${ST(t, a)} stroke-width='1.6' stroke-linecap='round' fill='none'><path d='M-13 -3H13M-13 3H13M-10 -5.6V5.6M-5 -5.6V5.6M0 -5.6V5.6M5 -5.6V5.6M10 -5.6V5.6'/></g>`;
-  MOTIFS.railway = [36, [[M.rwengine(), 3, true], [M.rwtrack(), 2], [M.pine(13), 2, true], [M.dot(1.6), 2]]];
+  MOTIFS.railway = [36, [[M.rwengine(), 3, true], [M.rwtrack(), 2], [M.pine(13), 2, true]]];

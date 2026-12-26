@@ -15,7 +15,7 @@ function railway_pen(uid) {
   var st = function (s) { return s.map(function (q) { return '<stop offset="' + q[0] + '" stop-color="' + q[1] + '"' + (q[2] == null ? '' : ' stop-opacity="' + q[2] + '"') + '/>'; }).join(''); };
   var sq = function (d) { return railway_rel(d).replace(/\s*([A-Za-z,])\s*/g, '$1').replace(/ -/g, '-').replace(/(^|[^0-9.])0\./g, '$1.'); };
   var P = {
-    // a gradient spec ({v: [y0, y1, stops]}, {h: [x0, x1, stops]}, {r: [cx, cy, r, stops]}) or a colour, as a fill
+    // a gradient spec ({v: [y0, y1, stops]}, {h: [x0, x1, stops]}, {r: [cx, cy, r, stops]}) or a color, as a fill
     c: function (f) { if (typeof f === 'string') return f; var key = JSON.stringify(f); if (memo[key]) return memo[key]; var id = uid + (++n), a = f.v || f.h || f.r;
       defs += f.r ? '<radialGradient id="' + id + '" gradientUnits="userSpaceOnUse" cx="' + n1(a[0]) + '" cy="' + n1(a[1]) + '" r="' + n1(a[2]) + '">' + st(a[3]) + '</radialGradient>'
         : '<linearGradient id="' + id + '" gradientUnits="userSpaceOnUse" ' + (f.v ? 'x1="0" x2="0" y1="' + n1(a[0]) + '" y2="' + n1(a[1]) : 'y1="0" y2="0" x1="' + n1(a[0]) + '" x2="' + n1(a[1])) + '">' + st(a[2]) + '</linearGradient>';
@@ -45,7 +45,7 @@ function railway_sm(p, z) { var n = p.length, g = function (i) { return z ? p[(i
 // numerals on a 4 x 6 grid, as lines
 function railway_num(s, x, y, h) { var G = {2: [[0, 1], [1, 0], [3, 0], [4, 1], [4, 2.2], [0, 6], [4, 6]], 4: [[3, 6], [3, 0], [0, 4], [4, 4]], 7: [[0, 0], [4, 0], [1.4, 6]]}, u = h / 6; return s.split('').map(function (k, i) { return railway_ln(G[k].map(function (q) { return [x + (q[0] + i * 5.4) * u, y + q[1] * u]; })); }).join(''); }
 
-// ---------- the colours: fresh greens and a pale blue attic, white stone, a deep green engine, red as the second voice ----------
+// ---------- the colors: fresh greens and a pale blue attic, white stone, a deep green engine, red as the second voice ----------
 var railway_C = {
   L: {wall: '#BFE0F2', wall2: '#BADDF1', wallLn: '#A3CDE5', slope: '#D6EAF6', slope2: '#C6E0F0', slopeLn: '#A3CBE2', beam: '#EAF4FA', beamHi: '#FFFFFF', beamDk: '#C2DCEB',
     frame: '#FFFFFF', frameSh: '#9FC0D6', sky: ['#5DB8EE', '#A6DBF6', '#E2F4FC'], sun: '#FFF3B0', cloud: '#FFFFFF', far: ['#A5DBA0', '#7CC47E'],
@@ -111,11 +111,11 @@ function railway_loco(P, dk, lite) {
   F(railway_r(400, -78, 9, 32), r[1]); if (!lite) { F(railway_r(400, -78, 3, 32), r[0]); F(railway_r(409, -66, 9, 7), k[2]); } F(railway_rr(417, -72, 5, 19, 2), st[1]);
   // the headlamp over the buffer beam
   F(railway_r(388, -84, 12, 14), k[2]); F(railway_rr(386, -100, 16, 18, 4), b[2]); if (!lite) { F(railway_rr(389, -104, 9, 5, 2), b[1]); } F(railway_e(402, -91, 3.4, 7), dk ? '#FFF6D0' : '#FFFDF0');
-  // the cab: the back wall and firelight inside, the driver (a cat in a cap), the side sheet with its window, the roof
+  // the cab: the back wall and firelight inside, the driver in a cap, the side sheet with its window, the roof
   F('M6 -190H86V-84H6Z', {v: [-190, -84, [[0, dk ? '#5A2E2C' : P.in], [1, dk ? P.in : '#6E4A38']]]});
   F('M44 -140V-147Q45 -153 54 -153Q63 -153 64 -147V-140Z', dk ? '#2A3E74' : '#3E6CB0'); F(railway_c(54.6, -160, 7), dk ? '#B4805F' : '#D9A07A'); F('M47 -161Q47 -169 54.6 -169Q62 -169 62.4 -162.6L68 -161H47Z', dk ? '#1C2B54' : '#27406F');
   F('M4 -87V-128Q4 -136 12 -136Q22 -137 22 -148V-190H90V-87ZM36 -176Q33 -176 33 -173V-143Q33 -140 36 -140H72Q75 -140 75 -143V-173Q75 -176 72 -176Z', {v: [-190, -84, [[0, g[1]], [0.5, g[2]], [1, g[3]]]]});
-  S('M36 -176Q33 -176 33 -173V-143Q33 -140 36 -140H72Q75 -140 75 -143V-173Q75 -176 72 -176Z', b[1], 2.4); S(railway_rr(14, -127, 68, 34, 5), P.ln, 1.8); S(railway_num(lite ? '7' : '24', lite ? 41 : 34, -121, 21), b[0], 4.2); if (!lite) { S('M10 -90V-126', st[1], 2.6); } S('M88 -90V-186', g[4], 1.6);
+  S('M36 -176Q33 -176 33 -173V-143Q33 -140 36 -140H72Q75 -140 75 -143V-173Q75 -176 72 -176Z', b[1], 2.4); S(railway_rr(14, -127, 68, 34, 5), P.ln, 1.8); S(railway_num(P.no || (lite ? '7' : '24'), lite ? 41 : 34, -121, 21), b[0], 4.2); if (!lite) { S('M10 -90V-126', st[1], 2.6); } S('M88 -90V-186', g[4], 1.6);
   F('M-14 -188Q42 -214 104 -188V-182H-14Z', {v: [-206, -182, [[0, k[0]], [0.3, k[1]], [1, k[3]]]]}); S('M-6 -190Q42 -209 92 -191', k[0], 2, 0.8);
   // cab steps, the cylinder and its slide bars
   S('M10 -80V-26M34 -80V-26M8 -50H36M6 -27H38', k[1], 3.4);
@@ -162,9 +162,10 @@ function railway_coach(P, dk, seed, x0) {
   return L;
 }
 function railway_coachFront(P) { var L = [], W = railway_LK.cl; [58, W - 58].forEach(function (c) { L.push({d: railway_pg([[c - 34, -44], [c + 34, -44], [c + 22, -30], [c - 22, -30]]), f: P.k}, {d: railway_c(c - 27, -18, 4) + railway_c(c + 27, -18, 4), f: '#98A4B8'}); }); return L; }
-// one vehicle, drawn still with the pen; kind l/t/c, q: a name for its colours. ang: how far its wheels have turned
+// one vehicle, drawn still with the pen; kind l/t/c, q: a name for its colors. ang: how far its wheels have turned
+function railway_lite(L) { return L.filter(function (x) { return !(x.s && x.w < 2.5) && (x.o == null || x.o > 0.6) && x.d.length < 900; }).map(function (x) { return {d: x.d.replace(/-?\d*\.\d+/g, function (v) { return Math.round(v); }), f: x.f && x.f.h ? x.f.h[2][1][1] : x.f, s: x.s, w: x.w}; }); }
 function railway_vehicle(p, kind, P, dk, ang, q, x0) {
-  if (q === 'b') { var p0 = p; p = Object.assign({}, p0); p.parts = function (L) { p0.parts(L.filter(function (x) { return !(x.s && x.w < 2.5) && (x.o == null || x.o > 0.6) && x.d.length < 900; }).map(function (x) { return {d: x.d.replace(/-?\d*\.\d+/g, function (v) { return Math.round(v); }), f: x.f && x.f.h ? x.f.h[2][1][1] : x.f, s: x.s, w: x.w}; })); return p; }; p.def = function (k, f) { p0.def(k, f); return p; }; p.at = function (k, f) { p0.at(k, f); return p; }; }
+  if (q === 'b') { var p0 = p; p = Object.assign({}, p0); p.parts = function (L) { p0.parts(railway_lite(L)); return p; }; p.def = function (k, f) { p0.def(k, f); return p; }; p.at = function (k, f) { p0.at(k, f); return p; }; }
   var K = railway_LK, steel = ['#8D98AC', '#5A6480', '#343A4C'], W = function (x, r, n, cr) { var k = 'w' + q + r; p.def(k, function () { p.parts(railway_wheel(r, n, cr, P.st || ['#FFFFFF', dk ? '#98A4C8' : '#CBD5DF', dk ? '#5C668E' : '#8995A5'], P.r || steel, n ? (dk ? '#451D34' : '#782A36') : P.k)); }).at(k, 'translate(' + x + ' ' + (-r) + ')rotate(' + n1(ang * 180 / Math.PI * (cr ? 1 : K.dr / r)) + ')'); };
   if (kind === 'l') { p.parts(railway_loco(P, dk, q === 'b')); K.bog.forEach(function (x) { W(x, K.br, 8, 0); }); K.drv.forEach(function (x) { W(x, K.dr, 14, K.cr); }); p.parts(railway_rods(P, ang)); }
   else if (kind === 't') { p.parts(railway_tender(P, dk)); [30, 80, 130].forEach(function (x) { W(x, 22, 9, 0); }); p.parts(railway_tenderFront(P)); }
@@ -245,12 +246,50 @@ function railway_station(p, C, dk, still) {
   var cols = ''; [2, 60, 118, 172, 230, 288].forEach(function (x) { cols += seg(x, -40, x, 0) + 'M' + (x - 8) + ' -40Q' + x + ' -38 ' + x + ' -28Q' + x + ' -38 ' + (x + 8) + ' -40'; }); p.s(cols, C.slateDk, 2.8);
 }
 // a semaphore signal, 100 tall; its arm (drawn by the engine when it runs) lies level for stop and lifts for go
-function railway_sigPost(p, C) { p.f(railway_e(0, 0, 9, 2.6), C.shadow).f(railway_r(-3, -98, 6, 98), {h: [-3, 3, [[0, C.quoin], [1, C.rail]]]}).f(railway_pg([[-4.5, -98], [4.5, -98], [0, -107]]), C.redDk).f(railway_r(-5, -8, 10, 8), C.ctlDk).s('M4 -14V-84M4 -20H10M4 -34H10M4 -48H10M4 -62H10', C.rail, 1.6); }
+function railway_sigPost(C) { return [{d: railway_e(0, 0, 9, 2.6), f: C.shadow}, {d: railway_r(-3, -98, 6, 98), f: {h: [-3, 3, [[0, C.quoin], [1, C.rail]]]}}, {d: railway_pg([[-4.5, -98], [4.5, -98], [0, -107]]), f: C.redDk}, {d: railway_r(-5, -8, 10, 8), f: C.ctlDk}, {d: 'M4 -14V-84M4 -20H10M4 -34H10M4 -48H10M4 -62H10', s: C.rail, w: 1.6}]; }
 function railway_sigArm(C) { return [{d: railway_rr(-2, -6, 44, 12, 2), f: C.red}, {d: railway_r(28, -6, 6, 12), f: '#FFFFFF'}, {d: railway_c(-9, 0, 8), f: C.ctlDk}]; }
 // the attic cat's tail, hanging from the sill; a: its swing
 function railway_tail(a) { return 'M0 0C6 14 ' + PT(4 + a * 5, 26) + ' ' + PT(2 + a * 14, 40) + 'S' + PT(6 + a * 24, 58) + ' ' + PT(14 + a * 26, 56); }
 // the control box's lever, pivot at 0,0
 function railway_lever(C) { return [{d: 'M0 0V-34', s: C.st[3], w: 6}, {d: 'M-0.8 0V-34', s: C.railHi, w: 2.4}, {d: railway_c(0, -39, 9.5), f: C.redDk}, {d: railway_c(-0.6, -40, 8.4), f: C.red}, {d: railway_c(-3.4, -43, 2.6), f: '#FFFFFF', o: 0.8}]; }
+
+// the tunnel in the mountain's foot, seen at the same slant as the line: u across the track (-1 near side, 1 far side), v up from the rails
+function railway_tun(G) { var t = G.ts / 0.3, xy = function (x, y) { return [G.via[0] + (x - 26) * t, G.deck + y * t]; }, P = function (u, v) { return xy(17 * u, -4 - 5 * u - v); }, q = function (a) { return PT(a[0], a[1]); };
+  // the arch, g wider all round; way 1: everything a train shows on its way in (the arch's near edge and all that lies outside)
+  var arch = function (g, way) { var U = 1 + g / 36, R = 36 + g, k = 0.5523, d = 'M' + q(P(-U, way ? -9 : -2)) + 'L' + q(P(-U, 42)) + 'C' + q(P(-U, 42 + k * R)) + ' ' + q(P(-k * U, 42 + R)) + ' ' + q(P(0, 42 + R)); return d + (way ? 'V-90H9000V' + n1(P(-U, -9)[1]) : 'C' + q(P(k * U, 42 + R)) + ' ' + q(P(U, 42 + k * R)) + ' ' + q(P(U, 42)) + 'L' + q(P(U, -2))) + 'Z'; };
+  return {t: t, xy: xy, P: P, arch: arch}; }
+// the dark a train rolls into
+function railway_gloom(U, C) { var a = U.P(-1, 0)[0]; return {h: [a, a + 30 * U.t, [[0, C.dark, 0.92], [0.35, C.dark, 0.6], [1, C.dark, 0]]]}; }
+function railway_shoulder(p, C, U) { var R = C.rk, g = function (a) { return railway_pg(a.map(function (q) { return U.xy(q[0], q[1]); })); };
+  // the shoulder of rock behind and above it, running down to the lake
+  p.f(g([[-64, -130], [-38, -158], [-12, -150], [16, -162], [40, -142], [58, -140], [80, -104], [98, -96], [120, -48], [142, -34], [164, 8], [170, 34], [-60, 34]]), R[1]);
+  p.f(g([[16, -162], [40, -142], [58, -140], [80, -104], [66, -92], [72, -60], [46, -84], [40, -116], [22, -128]]) + g([[98, -96], [120, -48], [142, -34], [164, 8], [130, 10], [112, -14], [116, -44], [94, -64]]), R[0]);
+  p.f(g([[-38, -158], [-12, -150], [16, -162], [22, -128], [2, -118], [-30, -124]]) + g([[72, -60], [94, -64], [116, -44], [112, -14], [130, 10], [84, 14], [88, -26]]) + g([[46, -84], [72, -60], [88, -26], [84, 14], [40, 14], [34, -80]]), R[2]);
+  p.f(g([[40, -116], [46, -84], [34, -76], [28, -120]]) + g([[88, -26], [84, 14], [62, 14], [66, -8]]), R[3]); }
+function railway_tunnel(p, C, U) { var t = U.t, P = U.P, w = function (a) { return railway_pg(a.map(function (q) { return P(q[0], q[1]); })); }, l = function (a, b) { a = P(a[0], a[1]); b = P(b[0], b[1]); return seg(a[0], a[1], b[0], b[1]); }, d, i, j, a;
+  // stonework: far wing, near wing, the wall with its courses, the coping
+  p.f(w([[1.7, -8], [1.7, 78], [2.9, 34], [2.9, -8]]), mix(C.st[1], C.st[2], 0.7)).f(w([[1.7, 78], [1.7, 84], [3, 39], [3, 33]]), C.st[0]);
+  p.f(w([[-1.7, -8], [-1.7, 78], [-3, 30], [-3, -12]]), mix(C.st[1], C.st[2], 0.15)).f(w([[-1.7, 78], [-1.7, 84], [-3.1, 35], [-3.1, 29]]), C.st[0]);
+  p.f(w([[-1.75, -6], [-1.75, 101], [1.75, 101], [1.75, -6]]), mix(C.st[1], C.st[2], 0.4));
+  d = ''; for (i = 0; i < 8; i++) { a = 12 + i * 12.6; if (a < 100) d += l([-1.75, a], [1.75, a]); for (j = -1.75 + (i % 2 ? 0.34 : 0.68); j < 1.75; j += 0.68) d += l([j, a - 12.6], [j, a]); } for (i = 0; i < 4; i++) d += l([1.75, 12 + i * 15], [2.9 - i * 0.28, 12 + i * 15]) + l([-1.75, 12 + i * 15], [-3 + i * 0.32, 12 + i * 15]);
+  p.s(d, mix(C.st[2], C.st[3], 0.35), 1.1 * t);
+  p.f(w([[-1.92, 100], [-1.92, 110], [1.92, 110], [1.92, 100]]), C.st[0]).f(w([[-1.92, 97], [-1.92, 100], [1.92, 100], [1.92, 97]]), C.st[3]);
+  // the ring of wedge stones with its keystone, then the bore: light on the far wall, dark further in
+  p.f(U.arch(12), C.st[3]).f(U.arch(10.5), C.st[0]); d = ''; for (i = 0; i < 13; i++) { a = i / 12 * Math.PI; d += l([Math.cos(a), 42 + 36 * Math.sin(a)], [Math.cos(a) * 1.29, 42 + 46.5 * Math.sin(a)]); } for (i = 0; i < 3; i++) d += l([-1, i * 14 + 2], [-1.29, i * 14 + 2]) + l([1, i * 14 + 2], [1.29, i * 14 + 2]); p.s(d, C.st[2], 1.3 * t);
+  p.f(w([[-0.2, 76], [-0.27, 94], [0.27, 94], [0.2, 76]]), C.st[1]).s(l([-0.2, 76], [-0.27, 94]) + l([0.2, 76], [0.27, 94]), C.st[3], 1.2 * t);
+  a = P(-1, 0)[0]; p.f(U.arch(0), {h: [a, a + 34 * t, [[0, C.dark], [0.5, C.dark], [1, C.st[3]]]]}).f(U.arch(0), {h: [a, a + 34 * t, [[0, C.dark, 0.5], [0.9, C.dark, 0.35], [1, C.dark, 0.15]]]}); }
+// what stands before the tunnel: rock over its near edge, the wall under the track, scree and grass
+function railway_foot(p, C, U) { var R = C.rk, t = U.t, g = function (a) { return railway_pg(a.map(function (q) { return U.xy(q[0], q[1]); })); }, m = function (a) { return railway_sm(a.map(function (q) { return U.xy(q[0], q[1]); })); }, d = '', i;
+  p.f(g([[-22, 4], [24, 4], [24, 44], [-22, 44]]), C.st[1]).f(g([[-24, 2], [24, 2], [24, 8], [-24, 8]]), C.st[0]).f(g([[-22, 8], [24, 8], [24, 11], [-22, 11]]), C.st[3]); for (i = 0; i < 3; i++) d += seg.apply(null, U.xy(-22, 20 + i * 9).concat(U.xy(24, 20 + i * 9))) + seg.apply(null, U.xy(-8 + i % 2 * 9, 11 + i * 9).concat(U.xy(-8 + i % 2 * 9, 20 + i * 9))) + seg.apply(null, U.xy(10 + i % 2 * 8, 11 + i * 9).concat(U.xy(10 + i % 2 * 8, 20 + i * 9))); p.s(d, C.st[2], 1.1 * t);
+  p.f(g([[-150, 20], [-128, -70], [-104, -96], [-84, -150], [-62, -166], [-38, -158], [-14, -134], [-22, -116], [-19, -104], [-31, -92], [-28, -76], [-37, -62], [-46, -50], [-44, -34], [-54, -22], [-52, 4], [-40, 10], [-30, 8], [-20, 24], [-20, 48], [-150, 48]]), R[2]);
+  p.f(g([[-62, -166], [-38, -158], [-14, -134], [-22, -116], [-19, -104], [-31, -92], [-40, -112], [-56, -128]]) + g([[-56, -78], [-37, -62], [-46, -50], [-44, -34], [-54, -22], [-66, -46]]), R[1]);
+  p.f(g([[-84, -150], [-62, -166], [-56, -128], [-72, -96], [-66, -46], [-86, -72], [-104, -96]]) + g([[-128, -70], [-108, -40], [-96, 48], [-150, 48], [-150, 20]]) + g([[-54, -22], [-52, 4], [-40, 10], [-46, 48], [-74, 48], [-70, 0]]), R[3]);
+  // fallen stones, then the grass that grows up to them
+  [[-34, 30, 8, 0], [-22, 36, 6, 1], [-47, 34, 7, 1], [-10, 40, 5, 0], [-58, 26, 6, 0], [6, 42, 4, 1]].forEach(function (q) { p.f(g([[q[0] - q[2], q[1] + q[2] * 0.8], [q[0] - q[2] * 0.8, q[1] - q[2] * 0.2], [q[0] - q[2] * 0.1, q[1] - q[2] * 0.8], [q[0] + q[2] * 0.8, q[1] - q[2] * 0.3], [q[0] + q[2], q[1] + q[2] * 0.8]]), R[2]).f(g([[q[0] - q[2] * 0.8, q[1] - q[2] * 0.2], [q[0] - q[2] * 0.1, q[1] - q[2] * 0.8], [q[0] + q[2] * 0.8, q[1] - q[2] * 0.3], [q[0], q[1] + q[2] * 0.1]]), R[0]); });
+  p.f(m([[-156, 6], [-128, -6], [-96, 14], [-70, 22], [-48, 38], [-20, 42], [2, 45], [21, 52]]) + 'L' + m([[21, 52], [-20, 58], [-80, 66], [-156, 62]]).slice(1) + 'Z', C.turf[2]); d = ''; [[-86, 17], [-60, 28], [-38, 40], [-14, 43], [14, 45]].forEach(function (q) { [-4, -1.4, 1.4, 4].forEach(function (e, j) { d += seg.apply(null, U.xy(q[0] + e * 0.5, q[1] + 2).concat(U.xy(q[0] + e, q[1] - (j % 3 ? 7 : 4.6)))); }); }); p.s(d, C.turf[2], 1.8 * t); }
+
+// the sailing boat on the lake, its waterline at y = 0
+function railway_boat(C) { return [{d: railway_e(0, 6, 24, 3), f: C.lake[2], o: 0.6}, {d: 'M0 0V-42', s: C.trunk, w: 2.2}, {d: 'M2 -5V-40Q18 -24 20 -5Z', f: C.quoin}, {d: 'M-2 -5V-34Q-13 -20 -14 -5Z', f: C.red}, {d: 'M-22 -3H22Q18 6 10 6H-12Q-19 6 -22 -3Z', f: C.slate}, {d: railway_r(-22, -3, 44, 2.4), f: C.quoin}]; }
 
 SCENES.railway = function (W, H, dk, rnd) {
   var C = railway_C[dk ? 'D' : 'L'], G = railway_geo(W, H), S = G.S, ls = G.ls, ph = G.ph, K = railway_LK, uid = 'rw' + (dk ? 'd' : 'l') + W + 'x' + H + '-', i, k, x, y, a;
@@ -289,6 +328,7 @@ SCENES.railway = function (W, H, dk, rnd) {
   var hl = [], hb = dkY - 26 * S; for (x = -60; x <= W + 60; x += 60) hl.push([x, hb + Math.sin(x / (150 * S) + 1) * 13 * S + Math.sin(x / (61 * S)) * 5 * S]);
   p.f(railway_sm(hl) + 'V' + n1(H) + 'H-60Z', T[3]); for (i = 0; i < hl.length - 1; i++) if (ph ? i % 3 === 1 : i % 4 === 1 || i > hl.length - 4) tree(hl[i][0] + 20 * S, hl[i][1] + 5 * S, (26 + (i * 7 % 14)) * ls, 'f2');
   [G.peak2, G.peak].forEach(function (m, j) { p.g('translate(' + PT(m[0], m[1]) + ') scale(' + n1(m[2] * (j ? 1 : -1) * 100) / 100 + ' ' + n1(m[2] * 100) / 100 + ')', function () { railway_mountain(p, C, j); }, j ? '' : dk ? ' opacity=".7"' : ' opacity=".5"'); });
+  var U = railway_tun(G), ut = U.t; railway_shoulder(p, C, U); tree(U.xy(92, 0)[0], U.xy(0, -92)[1], 20 * ut, 'f2'); tree(U.xy(66, 0)[0], U.xy(0, -122)[1], 16 * ut, 'f2');
   // the valley floor behind the lake, then the right bank that carries the station
   var vf = [[-60, dkY + 60 * S], [W * 0.1, dkY + 46 * S], [v0, dkY + 30 * S], [(v0 + v1) / 2, dkY + 44 * S], [v1, dkY + 34 * S], [W + 60, dkY + 40 * S]];
   p.f(railway_sm(vf) + 'V' + n1(H) + 'H-60Z', {v: [dkY + 30 * S, G.rail, [[0, T[2]], [0.5, T[1]], [1, T[1]]]]});
@@ -315,24 +355,21 @@ SCENES.railway = function (W, H, dk, rnd) {
   p.f(bs, C.st[2]).s(ln, C.st[2], S, 0.7).f(railway_r(v0 - 6 * S, top - 4 * S, v1 - v0 + 12 * S, 7 * S), C.st[0]).f(railway_r(v0 - 6 * S, top + 3 * S, v1 - v0 + 12 * S, 3 * S), C.st[3]);
   p.f(railway_r(v1 - 9 * S, top, 20 * S, wY - top + 6 * S), {h: [v1 - 9 * S, v1 + 11 * S, [[0, C.st[0]], [0.5, C.st[1]], [1, C.st[2]]]]}).f(railway_r(v1 - 13 * S, wY - 6 * S, 28 * S, 13 * S), C.st[2]).f(railway_r(v1 - 12 * S, top - 4 * S, 26 * S, 8 * S), C.st[0]).f(railway_r(v1 - 9 * S, top + 4 * S, 20 * S, 3 * S), C.st[3]);
   if (dk) for (i = 0; i < nA; i++) { x = v0 + (i + 0.5) * mw; p.f('M' + PT(x - rA, wY) + 'V' + n1(spr) + 'A' + n1(rA) + ' ' + n1(rA) + ' 0 0 1 ' + PT(x + rA, spr) + 'V' + n1(wY) + 'Z', {v: [spr - rA, wY, [[0, '#FFC868', 0], [1, '#FFC868', 0.3]]]}); }
-  // the far line's rails, two tracks
-  p.f(railway_r(v0 - 30 * S, dkY - 2 * S, W, 5 * S), C.balDk).s(seg(v0 - 30 * S, dkY - 1 * S, W + 40, dkY - 1 * S), C.railHi, 1.5 * S).s(seg(v0 - 30 * S, dkY - 7 * S, W + 40, dkY - 7 * S), C.rail, 1.2 * S, 0.7);
-  // the tunnel's mouth in the mountain's side
-  var tp = function (g) { var q = 27 * ls + g; return 'M' + PT(v0 - 20 * S - q * 0.62, dkY + 4 * S) + 'V' + n1(dkY - 26 * ls) + 'A' + n1(q * 0.62) + ' ' + n1(q) + ' 0 0 1 ' + PT(v0 - 20 * S + q * 0.62, dkY - 26 * ls) + 'V' + n1(dkY + 4 * S) + 'Z'; };
-  p.f(railway_pg([[v0 - 58 * ls, dkY + 26 * S], [v0 - 52 * ls, dkY - 64 * ls], [v0 + 8 * ls, dkY - 70 * ls], [v0 + 14 * ls, dkY + 26 * S]]), C.st[2]).f(railway_pg([[v0 - 56 * ls, dkY - 62 * ls], [v0 - 54 * ls, dkY - 70 * ls], [v0 + 12 * ls, dkY - 77 * ls], [v0 + 10 * ls, dkY - 68 * ls]]), C.st[0]).f(tp(9 * ls), C.st[0]).f(tp(5 * ls), C.st[3]).f(tp(0), C.dark);
-  ln = ''; for (k = 0; k < 4; k++) ln += seg(v0 - 50 * ls, dkY - (50 - k * 18) * ls, v0 - 42 * ls, dkY - (50 - k * 18) * ls) + seg(v0 + 2 * ls, dkY - (54 - k * 18) * ls, v0 + 11 * ls, dkY - (55 - k * 18) * ls); p.s(ln, C.st[3], 1.4 * S);
+  // the tunnel, and the far line's rails running into it
+  railway_tunnel(p, C, U); p.clip(U.arch(0, 1), function () { var x0 = U.xy(-40, 0)[0]; p.f(railway_pg([U.xy(-40, 4), U.xy(-40, -9), U.P(1.05, 0), U.xy(24, -3), [W + 40, dkY - 3 * S], [W + 40, dkY + 3 * S], U.xy(20, 3)]), C.balDk).s(seg(x0, dkY - S, W + 40, dkY - S), C.railHi, 1.5 * S).s(seg(x0, dkY - 7 * S, W + 40, dkY - 7 * S), C.rail, 1.2 * S, 0.7); });
   // the red train, on its way over the viaduct
   if (still) p.def('co', function () { railway_vehicle(p, 'c', railway_mx(C.coach, C.coach2), dk, -0.5, 'b'); });
   var beam = function (x, y, s) { p.f(railway_pg([[x, y - 5 * s], [x + 330 * s, y - 62 * s], [x + 330 * s, y + 84 * s], [x, y + 5 * s]]), {h: [x, x + 330 * s, [[0, '#FFE9A8', 0.5], [0.5, '#FFE9A8', 0.14], [1, '#FFE9A8', 0]]]}); };
   if (still && dk) beam(G.nose2 - 20 * G.ts, dkY - 93 * G.ts, G.ts);
-  if (still) p.clip(railway_r(v0 - 24 * S, 0, W, dkY + 4 * S), function () { railway_consist(2, G.nose2, G.ts).forEach(function (q) { if (q[0] === 'c') { p.use('co', q[1], dkY - 2 * S, G.ts.toFixed(3)); return; } p.g('translate(' + PT(q[1], dkY - 2 * S) + ') scale(' + G.ts.toFixed(3) + ')', function () { railway_vehicle(p, q[0], railway_mx(C.lco, C.lco2), dk, -0.5, 'b'); }); }); });
+  if (still) p.clip(U.arch(0, 1), function () { railway_consist(2, G.nose2, G.ts).forEach(function (q) { if (q[0] === 'c') { p.use('co', q[1], dkY - 2 * S, G.ts.toFixed(3)); return; } p.g('translate(' + PT(q[1], dkY - 2 * S) + ') scale(' + G.ts.toFixed(3) + ')', function () { railway_vehicle(p, q[0], railway_mx(C.lco, C.lco2), dk, -0.5, 'b'); }); }); });
+  p.f(U.arch(0), railway_gloom(U, C)); railway_foot(p, C, U); tree(U.xy(-66, 0)[0], U.xy(0, 40)[1], 58 * ut, 'f1'); tree(U.xy(-84, 0)[0], U.xy(0, 32)[1], 42 * ut, 'f2');
 
   // ---- the village climbing the mountain's foot
   var vl = G.vil, vs = vl[2], hs = ph ? [[40, 484, 38, 27, 22, 22, 1, 1, 1], [82, 520, 42, 31, 24, 24, 0, 0, 1], [22, 532, 44, 32, 26, 20, 2, 3, 0], [70, 578, 48, 35, 28, 24, 1, 2, 1]]
     : [[276, 412, 42, 29, 24, 24, 2, 3, 0], [40, 452, 48, 35, 27, 27, 4, 0, 0], [136, 446, 46, 44, 27, 27, 3, 2, 0], [226, 456, 50, 36, 28, 28, 0, 1, 1], [318, 474, 50, 36, 28, 27, 1, 4, 0]];
   var X = function (v) { return ph ? v * S : v / 1280 * W; };
   if (dk) { glow(p, X(ph ? 70 : 200), 450 * S, (ph ? 110 : 230) * S, '#FFB85C', 0.42); }
-  p.s(ph ? railway_sm([[X(-10), 580 * S], [X(70), 566 * S], [X(128), 548 * S], [X(150), 512 * S], [X(110), 505 * S]]) : railway_sm([[X(424), 640 * S], [X(420), 560 * S], [X(392), 516 * S], [X(300), 478 * S], [X(200), 462 * S], [X(110), 458 * S], [X(210), 414 * S], [X(330), 434 * S]]), C.pathDk, (ph ? 11 : 17) * S).s(ph ? railway_sm([[X(-10), 579 * S], [X(70), 565 * S], [X(128), 547 * S], [X(150), 511 * S], [X(110), 504 * S]]) : railway_sm([[X(424), 640 * S], [X(420), 559 * S], [X(392), 515 * S], [X(300), 477 * S], [X(200), 461 * S], [X(110), 457 * S], [X(210), 413 * S], [X(330), 433 * S]]), C.path, (ph ? 8 : 13) * S);
+  p.s(ph ? railway_sm([[X(-10), 580 * S], [X(70), 566 * S], [X(128), 548 * S], [X(150), 512 * S], [X(110), 505 * S]]) : railway_sm([[X(655), 584 * S], [X(606), 596 * S], [X(540), 588 * S], [X(478), 596 * S], [X(442), 588 * S], [X(425), 564 * S], [X(412), 536 * S], [X(392), 516 * S], [X(300), 478 * S], [X(200), 462 * S], [X(110), 458 * S], [X(210), 414 * S], [X(330), 434 * S]]), C.pathDk, (ph ? 11 : 17) * S).s(ph ? railway_sm([[X(-10), 579 * S], [X(70), 565 * S], [X(128), 547 * S], [X(150), 511 * S], [X(110), 504 * S]]) : railway_sm([[X(655), 583 * S], [X(606), 595 * S], [X(540), 587 * S], [X(478), 595 * S], [X(442), 587 * S], [X(425), 563 * S], [X(412), 535 * S], [X(392), 515 * S], [X(300), 477 * S], [X(200), 461 * S], [X(110), 457 * S], [X(210), 413 * S], [X(330), 433 * S]]), C.path, (ph ? 8 : 13) * S);
   (ph ? [[8, 488, 48, 'f2'], [146, 512, 40, 'b1']] : [[24, 424, 66, 'f2'], [66, 402, 52, 'f1'], [216, 400, 52, 'f2'], [386, 440, 56, 'f1']]).forEach(function (q) { tree(X(q[0]), q[1] * S, q[2] * S, q[3]); });
   hs.forEach(function (h) { railway_house(p, C, dk, X(h[0]), h[1] * S, h[2] * S, h[3] * S, h[4] * S, h[5] * S, h[6], h[7], h[8]); });
   (ph ? [[146, 574, 46, 'f1'], [6, 600, 58, 'f1']] : [[206, 474, 58, 'b2'], [300, 494, 48, 'b1'], [12, 490, 78, 'f2'], [402, 508, 72, 'f2']]).forEach(function (q) { tree(X(q[0]), q[1] * S, q[2] * S, q[3]); });
@@ -349,33 +386,42 @@ SCENES.railway = function (W, H, dk, rnd) {
 
   // ---- a sailing boat and two swans on the lake
   var bx = lk[0] + lk[2] * (ph ? -0.3 : 0.2), bY = lk[1] + lk[3] * (ph ? 0.35 : -0.12), bz = (ph ? 0.6 : 0.95) * S;
-  p.g('translate(' + PT(bx, bY) + ') scale(' + n1(bz * 100) / 100 + ')', function () { p.f(railway_e(0, 6, 24, 3), C.lake[2], 0.6).s('M0 0V-42', C.trunk, 2.2).f('M2 -5V-40Q18 -24 20 -5Z', C.quoin).f('M-2 -5V-34Q-13 -20 -14 -5Z', C.red).f('M-22 -3H22Q18 6 10 6H-12Q-19 6 -22 -3Z', C.slate).f(railway_r(-22, -3, 44, 2.4), C.quoin); });
+  if (still) p.g('translate(' + PT(bx, bY) + ') scale(' + n1(bz * 100) / 100 + ')', function () { p.parts(railway_boat(C)); });
   (ph ? [[-0.1, 0.5, 1], [0.6, 0.3, -1]] : [[0.1, 0.42, 1], [0.24, 0.6, 1]]).forEach(function (q) { p.g('translate(' + PT(lk[0] - lk[2] * (ph ? -0.1 : 0.62) + q[0] * 200 * S * (ph ? 0.4 : 1), lk[1] + lk[3] * q[1] * (ph ? 1 : 0.5)) + ') scale(' + n1(bz * q[2] * 100) / 100 + ' ' + n1(bz * 100) / 100 + ')', function () { p.f('M-10 0Q-12 -7 -4 -8Q3 -8 5 -4Q4 -14 9 -15Q13 -15 13 -11L16 -9L12.5 -9Q10 -10 10 -6Q11 1 4 2H-6Q-10 2 -10 0Z', dk ? '#C6CCF0' : '#FFFFFF').f('M12.6 -11L17 -9L12.6 -8.6Z', '#F2963E'); }); });
 
+  // ---- what the green train hides while it stands there (so only drawn when the engine runs): a jetty with a rowing boat, reeds, a few bushes
+  if (!still) { var jx = lk[0] - lk[2] * (ph ? 0.12 : 0.2), jy = lk[1] + lk[3] + (ph ? 7 : 9) * S, js = ph ? 0.8 * S : S;
+    p.g('translate(' + PT(jx, jy) + ') scale(' + n1(js * 100) / 100 + ')', function () { p.f(railway_pg([[-7, 4], [9, 4], [8, -30], [-4, -30]]), C.shadow).f(railway_r(-7.4, -30, 2.6, 10) + railway_r(5.4, -30, 2.6, 10) + railway_r(-9, -10, 3, 10) + railway_r(7, -10, 3, 10), C.wd[3]).f(railway_pg([[-9, 2], [9, 2], [7, -32], [-6, -32]]), C.wd[0]).s('M-8.8 -4H8.8M-8.4 -10H8.4M-8 -16H8M-7.4 -22H7.6M-6.8 -27H7.2', C.wd[3], 1.2);
+      p.f(railway_e(30, -13, 19, 2.6), C.lake[2], 0.6).f('M12 -20H48Q44 -12 38 -12H22Q15 -12 12 -20Z', C.wd[3]).f(railway_r(12, -21.4, 36, 2.6), C.wd[0]).s('M10 -16L6 -17', C.quoin, 1.2);
+      p.s('M-44 -6V-20M-40 -5L-37 -18M-48 -7L-51 -17M62 -8V-22M66 -9L69 -20M58 -7L55 -18', C.turf[3], 1.8).f(railway_rr(-45.2, -23, 2.6, 6, 1.3) + railway_rr(60.8, -25, 2.6, 6, 1.3), C.trunk); });
+    (ph ? [[30, 632, 42, 'f1'], [52, 640, 30, 'b1'], [318, 622, 34, 'b2'], [350, 634, 46, 'f2']] : [[322, 604, 62, 'f1'], [352, 616, 44, 'f2'], [294, 618, 32, 'b1'], [560, 612, 30, 'b1'], [828, 604, 40, 'b2'], [862, 620, 58, 'f1'], [894, 616, 34, 'b1']]).forEach(function (q) { tree(X(q[0]), q[1] * S, q[2] * S, q[3]); }); }
+
   // ---- the near line: meadow, fence, the crossing's road, ballast, sleepers, rails
-  var mY = G.rail - (ph ? 64 : 86) * S, ty = function (x) { return railway_ty(G, W, x); }, strip = function (o0, o1) { var q = [], x; for (x = -40; x <= W + 40; x += W / 16) q.push([x, ty(x) + o0 * S]); var r = q.map(function (e) { return [e[0], e[1] + (o1 - o0) * S]; }).reverse(); return railway_ln(q) + 'L' + railway_ln(r).slice(1) + 'Z'; };
+  var mY = G.rail - (ph ? 64 : 86) * S, ty = function (x) { return railway_ty(G, W, x); }, strip = function (o0, o1) { var q = [], x; for (x = -40; x < W + 40 + W / 16; x += W / 16) q.push([x, ty(x) + o0 * S]); var r = q.map(function (e) { return [e[0], e[1] + (o1 - o0) * S]; }).reverse(); return railway_ln(q) + 'L' + railway_ln(r).slice(1) + 'Z'; };
   p.f(railway_sm([[-60, mY + 8 * S], [W * 0.16, mY - 6 * S], [W * 0.36, mY + 16 * S], [W * 0.58, mY + 20 * S], [W * 0.78, mY + 2 * S], [W + 60, mY - 4 * S]]) + 'V' + n1(H) + 'H-60Z', {v: [mY, G.rail, [[0, T[0]], [0.35, T[1]], [1, T[2]]]]});
   if (!ph) [[0.852, 40, 0], [0.866, 47, 1], [0.975, 46, 1], [0.988, 40, 0]].forEach(function (q) { p.f(railway_c(W * q[0], mY + q[1] * S, 3 * S) + railway_c(W * q[0] + 9 * S, mY + (q[1] + 5) * S, 2.6 * S) + railway_c(W * q[0] - 7 * S, mY + (q[1] + 6) * S, 2.4 * S), C.fl[q[2]]); });
+  if (!still) (ph ? [[0.16, 22, 1], [0.24, 27, 0], [0.62, 24, 2], [0.7, 20, 0]] : [[0.1, 30, 1], [0.122, 38, 0], [0.31, 40, 2], [0.45, 44, 0], [0.466, 38, 1], [0.64, 40, 2], [0.71, 34, 1], [0.724, 42, 0]]).forEach(function (q) { x = W * q[0]; y = mY + q[1] * S; p.s(seg(x, y, x, y + 7 * S) + seg(x + 9 * S, y + 5 * S, x + 9 * S, y + 11 * S) + seg(x - 7 * S, y + 6 * S, x - 7 * S, y + 11 * S), T[3], 1.4 * S).f(railway_c(x, y, 3 * S) + railway_c(x + 9 * S, y + 5 * S, 2.6 * S) + railway_c(x - 7 * S, y + 6 * S, 2.4 * S), C.fl[q[2]]); });
   var cr = G.cross; if (cr) { p.f(railway_pg([[cr - 9.5 * S, mY - 4 * S], [cr + 9.5 * S, mY - 4 * S], [cr + 40 * S, G.tableY], [cr - 44 * S, G.tableY]]), C.pathDk).f(railway_pg([[cr - 7.5 * S, mY - 4 * S], [cr + 7.5 * S, mY - 4 * S], [cr + 36 * S, G.tableY], [cr - 40 * S, G.tableY]]), C.path); }
   // a white fence along the line, broken by the road
   ln = ''; k = ''; for (x = 10 * S; x < W + 20; x += 26 * S) { if (x < G.nose - 30 * S) continue; if (cr && Math.abs(x - cr) < 44 * S) continue; y = ty(x) - 32 * S; ln += seg(x, y, x, y - 17 * S); if (!(cr && Math.abs(x + 26 * S - cr) < 44 * S)) k += seg(x, y - 13 * S, x + 26 * S, ty(x + 26 * S) - 45 * S) + seg(x, y - 7 * S, x + 26 * S, ty(x + 26 * S) - 39 * S); } p.s(k, C.quoin, 1.8 * S).s(ln, C.quoin, 2.8 * S);
   p.f(strip(-19, 17), C.balDk).f(strip(-17, 13), C.bal);
   k = ''; ln = ''; for (x = -20 * S; x < W + 30 * S; x += (ph ? 20 : 31) * S) { y = ty(x); var h = ph ? 0.72 : 1; k += railway_pg([[x + 3 * S, y - 13 * S * h], [x + 13 * S * h, y - 13 * S * h], [x + 11 * S * h, y + 7 * S], [x - 1 * S, y + 7 * S]]); ln += railway_r(x - 1 * S, y + 7 * S, 12 * S * h, 3 * S); } p.f(k, C.slpHi).f(ln, C.slp);
   if (cr) p.f(railway_pg([[cr - 30 * S, ty(cr) - 15 * S], [cr + 24 * S, ty(cr) - 15 * S], [cr + 30 * S, ty(cr) + 10 * S], [cr - 37 * S, ty(cr) + 10 * S]]), C.wd[1]).s([0, 1, 2, 3].map(function (q) { return seg(cr - (30 + q * 1.8) * S, ty(cr) - (11 - q * 6) * S, cr + (24 + q * 1.6) * S, ty(cr) - (11 - q * 6) * S); }).join(''), C.wd[3], 1.4 * S);
-  var rl = function (o) { var q = [], x; for (x = -40; x <= W + 40; x += W / 16) q.push([x, ty(x) + o * S]); return railway_ln(q); }, gg = ph ? 8 : 11; p.s(rl(-gg + 1.6), C.rail, 3 * S).s(rl(-gg), C.railHi, 2.2 * S).s(rl(2.6), C.slp, 4 * S).s(rl(1.4), C.rail, 3.6 * S).s(rl(0.4), C.railHi, 2 * S);
+  var rl = function (o) { var q = [], x; for (x = -40; x < W + 40 + W / 16; x += W / 16) q.push([x, ty(x) + o * S]); return railway_ln(q); }, gg = ph ? 8 : 11; p.s(rl(-gg + 1.6), C.rail, 3 * S).s(rl(-gg), C.railHi, 2.2 * S).s(rl(2.6), C.slp, 4 * S).s(rl(1.4), C.rail, 3.6 * S).s(rl(0.4), C.railHi, 2 * S);
   // the near signal, and the far end's two little ones
-  var sq = G.sig, sgs = (sq ? [[sq[0], ty(sq[0]) - 24 * S, 1.24 * S * sq[1]]] : []).concat([[v0 + (ph ? 8 : 26) * S, dkY + 1 * S, 0.5 * ls], [v1 - 6 * S, dkY + 1 * S, 0.5 * ls]]), sig = function (q, up) { p.g('translate(' + PT(q[0], q[1]) + ') scale(' + Math.round(q[2] * 1000) / 1000 + ')', function () { railway_sigPost(p, C); if (still) p.g('translate(0 -84) rotate(' + (up ? -45 : 0) + ')', function () { p.parts(railway_sigArm(C)); p.f(railway_c(-9, 0, 5), up ? C.grn : '#FF5A4C'); }); }); };
-  sgs.forEach(function (q, j) { sig(q, 0); });
+  var sq = G.sig, sgs = (sq ? [[sq[0], ty(sq[0]) - 24 * S, 1.24 * S * sq[1]]] : []).concat([[v0 + (ph ? 12 : 36) * S, dkY + 1 * S, 0.5 * ls], [v1 - 6 * S, dkY + 1 * S, 0.5 * ls]]), sig = function (q, up) { p.g('translate(' + PT(q[0], q[1]) + ') scale(' + Math.round(q[2] * 1000) / 1000 + ')', function () { p.parts(railway_sigPost(C)); if (still) p.g('translate(0 -84) rotate(' + (up ? -45 : 0) + ')', function () { p.parts(railway_sigArm(C)); p.f(railway_c(-9, 0, 5), up ? C.grn : '#FF5A4C'); }); }); };
+  sgs.forEach(function (q, j) { if (still || (sq && !j)) sig(q, 0); });
 
-  // ---- the desk lamp leaning in from the right: lit at night, its light falling on the station and the lane
+  // ---- the desk lamp's light at night, falling on the station and the lane (the lamp itself is in the front layer)
   var dl = G.dl; if (dl) { var lx = dl[0] - 112 * S, ly = dl[1] - 64 * S; if (dk) { p.f(railway_pg([[lx - 36 * S, ly], [lx + 36 * S, ly], [lx + 210 * S, ly + 290 * S], [lx - 230 * S, ly + 290 * S]]), {v: [ly, ly + 290 * S, [[0, '#FFE6A0', 0.46], [0.5, '#FFE6A0', 0.16], [1, '#FFE6A0', 0]]]}); glow(p, lx, ly + 150 * S, 180 * S, '#FFDC90', 0.24); }
-    p.g('translate(' + PT(dl[0], dl[1]) + ') scale(' + n1(dl[2] * 100) / 100 + ')', function () { var E = C.lamp;
-    p.s('M60 60L4 -8L-14 -112L-84 -124', E[3], 9).s('M60 57L3 -10L-16 -112L-84 -125', E[0], 2.6).f(railway_c(4, -8, 9) + railway_c(-15, -112, 9), E[3]).f(railway_c(4, -8, 4.6) + railway_c(-15, -112, 4.6), C.brass);
-    p.f(railway_e(-112, -66, 40, 9), C.lampIn).f('M-90 -138Q-86 -124 -80 -116Q-72 -100 -72 -66H-152Q-152 -100 -130 -116Q-108 -128 -104 -140Z', {h: [-152, -72, [[0, E[2]], [0.35, E[1]], [0.55, E[0]], [0.7, E[1]], [1, E[2]]]]}).f('M-152 -66A40 9 0 0 0 -72 -66L-74 -70A38 7 0 0 1 -150 -70Z', E[2]).f(railway_c(-112, -62, 8), dk ? '#FFFBE6' : '#FFFFFF').f(railway_rr(-107, -146, 22, 13, 4), E[3]); }); if (dk) glow(p, lx, ly + 4 * S, 46 * S, '#FFF0C0', 0.8); }
+  }
 
   // ---- the light through the round window: sunbeams by day, moonlight by night
+  var lit = []; if (dk && dl) lit.push([[[lx - 36 * S, ly], [lx + 36 * S, ly], [lx + 210 * S, ly + 290 * S], [lx - 230 * S, ly + 290 * S]], ly, ly + 290 * S, [[0, '#FFE6A0', 0.46], [0.5, '#FFE6A0', 0.16], [1, '#FFE6A0', 0]]]);
   a = Math.min(W * 0.62, 900 * S); [[-0.92, -0.2, 0.86, 1.3], [0.05, 0.86, 0.24, 0.66]].forEach(function (q) { var c = dk ? '#A9C0FF' : '#FFFFFF', o = dk ? 0.1 : 0.3;
-    p.f(railway_pg([[wx + q[0] * wr, wy - Math.sqrt(1 - q[0] * q[0]) * wr * 0.2], [wx + q[1] * wr, wy + wr * 0.5], [wx - a * q[2] + 60 * S, G.rail - 40 * S], [wx - a * q[3], G.rail - 40 * S]]), {v: [wy, G.rail - 40 * S, [[0, c, o], [1, c, 0]]]}); });
+    q = [[[wx + q[0] * wr, wy - Math.sqrt(1 - q[0] * q[0]) * wr * 0.2], [wx + q[1] * wr, wy + wr * 0.5], [wx - a * q[2] + 60 * S, G.rail - 40 * S], [wx - a * q[3], G.rail - 40 * S]], wy, G.rail - 40 * S, [[0, c, o], [1, c, 0]]]; lit.push(q); p.f(railway_pg(q[0]), {v: q.slice(1)}); });
+  if (ANIM) { ANIM.G = G; ANIM.S = S; ANIM.ph = ph; ANIM.ls = ls; ANIM.sgs = sgs; ANIM.box = G.box; ANIM.win = [wx, wy, wr, u]; ANIM.sta = [st[0], dkY - 14 * S, sg]; ANIM.lake = lk; ANIM.boat = [bx, bY, bz]; ANIM.lit = lit;
+    ANIM.chim = (ph ? [1, 3] : [1, 4]).map(function (j) { var h = hs[j]; return [X(h[0]) + h[2] * S / 2 - h[5] * 0.62 * S + 4, (h[1] - h[3] - h[4] - 12) * S - h[5] * 0.16 * S]; }); }
   // the cat asleep on the sill, its tail hanging over the edge
   p.g('translate(' + PT(wx, wy) + ') scale(' + Math.round(u * 1000) / 1000 + ')', function () {
     if (still) p.g('translate(-52 88)', function () { p.s(railway_tail(0), C.catDk, 9).s(railway_tail(0), C.cat, 6.4); });
@@ -384,13 +430,17 @@ SCENES.railway = function (W, H, dk, rnd) {
   });
   // the green train, waiting on the near line
   if (still && dk) beam(G.nose - 20 * G.fs, railway_ty(G, W, G.nose) - 91 * G.fs, G.fs * (ph ? 0.5 : 0.9));
-  a = G.nose - 16 * S; p.f('M-40 ' + n1(ty(-40) - 12 * S) + 'L' + PT(a * 0.5, ty(a * 0.5) - 12 * S) + 'L' + PT(a - 20 * S, ty(a) - 12 * S) + 'Q' + PT(a + 22 * S, ty(a)) + ' ' + PT(a - 34 * S, ty(a) + 9 * S) + 'L' + PT(a * 0.5, ty(a * 0.5) + 9 * S) + 'L-40 ' + n1(ty(-40) + 9 * S) + 'Z', C.cast, dk ? 0.5 : 0.3);
+  a = G.nose - 16 * S; if (still) p.f('M-40 ' + n1(ty(-40) - 12 * S) + 'L' + PT(a * 0.5, ty(a * 0.5) - 12 * S) + 'L' + PT(a - 20 * S, ty(a) - 12 * S) + 'Q' + PT(a + 22 * S, ty(a)) + ' ' + PT(a - 34 * S, ty(a) + 9 * S) + 'L' + PT(a * 0.5, ty(a * 0.5) + 9 * S) + 'L-40 ' + n1(ty(-40) + 9 * S) + 'Z', C.cast, dk ? 0.5 : 0.3);
   if (still) railway_consist(ph ? 0 : 1, G.nose, G.fs).forEach(function (q, j) { p.g('matrix(' + railway_tf(G, W, q[1], q[2]).map(function (v) { return Math.round(v * 1000) / 1000; }).join(' ') + ')', function () { railway_vehicle(p, q[0], q[0] === 'c' ? C.coach : C.lco, dk, -0.5, 'a', -q[1] / G.fs); }); });
   mid.raw = p.out();
   // ---- in front: the viaduct's railing, the crossing's gate, the near grass, the table's edge and top, and the real-size things on it
   p = railway_pen(uid + 'n'); ln = ''; for (x = v0 + 14 * S; x < v1; x += 9 * S) ln += seg(x, dkY + 1 * S, x, dkY - 5 * S); p.s(ln, C.st[3], 1.1 * S).s(seg(v0 + 8 * S, dkY - 5.4 * S, v1, dkY - 5.4 * S), C.st[0], 2 * S);
+  // the desk lamp leaning in from the right
+  if (dl) {p.g('translate(' + PT(dl[0], dl[1]) + ') scale(' + n1(dl[2] * 100) / 100 + ')', function () { var E = C.lamp;
+    p.s('M60 60L4 -8L-14 -112L-84 -124', E[3], 9).s('M60 57L3 -10L-16 -112L-84 -125', E[0], 2.6).f(railway_c(4, -8, 9) + railway_c(-15, -112, 9), E[3]).f(railway_c(4, -8, 4.6) + railway_c(-15, -112, 4.6), C.brass);
+    p.f(railway_e(-112, -66, 40, 9), C.lampIn).f('M-90 -138Q-86 -124 -80 -116Q-72 -100 -72 -66H-152Q-152 -100 -130 -116Q-108 -128 -104 -140Z', {h: [-152, -72, [[0, E[2]], [0.35, E[1]], [0.55, E[0]], [0.7, E[1]], [1, E[2]]]]}).f('M-152 -66A40 9 0 0 0 -72 -66L-74 -70A38 7 0 0 1 -150 -70Z', E[2]).f(railway_c(-112, -62, 8), dk ? '#FFFBE6' : '#FFFFFF').f(railway_rr(-107, -146, 22, 13, 4), E[3]); }); if (dk) glow(p, lx, ly + 4 * S, 46 * S, '#FFF0C0', 0.8); }
   var gy = G.tableY; if (dk) { p.f(railway_r(-40, G.rail + 8 * S, W + 80, 40 * S), {v: [G.rail + 8 * S, G.rail + 48 * S, [[0, '#070D26', 0], [1, '#070D26', 0.2]]]}); }
-  var gr = 'M-40 ' + n1(gy + 4), tf = W / 16; for (x = -40; x < W + 60; x += tf) gr += 'L' + PT(x, ty(x) + 15 * S); p.f(gr + 'V' + n1(gy + 4) + 'Z', {v: [G.rail + 6 * S, gy, [[0, T[1]], [1, T[2]]]]});
+  var gr = 'M-40 ' + n1(gy + 4), tf = W / 16; for (x = -40; x < W + 40 + tf; x += tf) gr += 'L' + PT(x, ty(x) + 15 * S); p.f(gr + 'V' + n1(gy + 4) + 'Z', {v: [G.rail + 6 * S, gy, [[0, T[1]], [1, T[2]]]]});
   if (cr) p.f(railway_pg([[cr - 32 * S, ty(cr) + 10 * S], [cr + 27 * S, ty(cr) + 10 * S], [cr + 36 * S, gy + 2], [cr - 40 * S, gy + 2]]), C.path);
   // the layout's board, its shadow on the table, the planks
   p.f(railway_r(-40, gy, W + 80, 13 * S), C.wd[0]);

@@ -37,8 +37,19 @@ These are finished but **not in the app**: nothing in `src/`, `bundle/`, `stills
    `node tools/companion-fit.js <id> --out <folder>` tries every accessory in the shop on them.
 3. `ONLY=<id>,<id> node scripts/theme-stills.js` for the still pictures, then `node scripts/csp.js` again.
 4. Look at it: `node tools/theme-sheet.js <id> --out <folder>` draws everything the theme comes with; `node tools/theme-shots.js <id>` shows it in the app.
-5. Update the counts that tests keep on purpose: `tests/concept-map-packs.test.js` and `tests/concept-maps.e2e.js` (number of styles),
-   `tests/theme-visibility.e2e.js` (which themes show in each category), `tests/theme-packs-bundle.test.js`. Then run the whole test suite.
+5. Update what two tests keep on purpose. With all twelve in:
+   - `tests/concept-map-packs.test.js`: 103 styles become 115, and 83 themes become 95.
+   - `tests/theme-visibility.e2e.js`: add the ids to `VISIBLE` (`world`, `majors`, `hobby`); with access, World is 14 (was 11) and Fields is 22 (was 19).
+   With fewer than twelve, count only the ones released. With these numbers all the theme tests passed on a trial build of the twelve
+   (26 December 2026). Then run the whole test suite.
 6. Add any new recordings to `sounds/CREDITS.md` (all are CC0; each `sound.py` names the ones it uses).
 7. Pro themes are served from the private `theme-packs` storage, so the packs have to be uploaded with the release (see `THEME-PACKS.md`).
 8. New Pro themes show in the Style Shop as soon as they're inserted. To hold one back, add its id to `HIDDEN_THEMES` in `src/js/20-scenes-visible.js`.
+
+## Good to know
+
+- Each folder's `stills/` holds the pictures step 3 makes, so they can be compared: `scene-<id>-l.webp` is `stills/scene/<id>-l.webp`, and so on.
+- In light mode the selected sidebar icon is hard to see on most themes with their own colours, these twelve included. The cause is in the app:
+  `skinVars()` in `src/js/01-style-shop.js` sets `--nav-hi` only for plain colour themes. Setting it for every theme fixes these as well; nothing in
+  the theme folders has to change.
+- Every accessory in the shop was tried on the 36 companions. Accessories added after December 2026 need another look (step 2).
