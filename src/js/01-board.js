@@ -1202,22 +1202,30 @@ function ribbonHtml(week, pick, late){
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide", CRUNCH_LS = "studyboard:crunchHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
 const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197", finals: "\u2605"})[k] || "i";
+// The busy days ahead, in words: "Tomorrow and Tuesday (Work)" (Heads Up and the Time Cushion sheet both say it)
+function busyDaysTxt(b){
+  const name = d => dayDiff(todayISO(), d.d) === 1 ? "Tomorrow" : parse(d.d).toLocaleDateString(undefined, {weekday: "long"});
+  // days with the same reason say it once: "Monday and Wednesday (Shift at campus library)"
+  const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
+  const same = b.days.length > 1 && b.days[0].what && b.days.every(d => d.what === b.days[0].what);
+  return {list: same ? and(b.days.map(name)) + ` (${b.days[0].what})` : and(b.days.map(d => name(d) + (d.what ? ` (${d.what})` : ""))), many: b.days.length > 1};
+}
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today. Not Today hides it until tomorrow, or until another deadline is the short one
   const cid = F.crunch && F.crunch.t ? String(F.crunch.t.id) : "";
   if (crunchMain && cid && (() => { try { return localStorage.getItem(CRUNCH_LS) === today + "|" + cid; } catch (e) { return false; } })()) crunchMain = null;
   const b = F.busyAhead;
-  const busy = b && (() => { try { return localStorage.getItem(BUSY_LS) !== today; } catch (e) { return true; } })() ? (() => {
-    const name = d => dayDiff(today, d.d) === 1 ? "Tomorrow" : parse(d.d).toLocaleDateString(undefined, {weekday: "long"});
-    // days with the same reason say it once: "Monday and Wednesday (Shift at campus library)"
-    const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
-    const same = b.days.length > 1 && b.days[0].what && b.days.every(d => d.what === b.days[0].what);
-    const list = same ? and(b.days.map(name)) + ` (${b.days[0].what})` : and(b.days.map(d => name(d) + (d.what ? ` (${d.what})` : "")));
-    return {list: esc(list), many: b.days.length > 1, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide"${crunchMain && cid ? ` data-id="${esc(cid)}"` : ""}>Not Today</button>`};
+  // The Time Cushion pill beside Time Today is the one shortage figure on the page (92-cushion.js), and its sheet makes room for it
+  // (Make Today 8h, and what gives the fewest marks). While it says how short you are, this row doesn't say it a second way.
+  const pillSays = !!(crunchMain && window.SBCUSH && SBCUSH.short && SBCUSH.short(F));
+  const busy = b && !pillSays && (() => { try { return localStorage.getItem(BUSY_LS) !== today; } catch (e) { return true; } })() ? (() => {
+    const w = busyDaysTxt(b);
+    return {list: esc(w.list), many: w.many, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide"${crunchMain && cid ? ` data-id="${esc(cid)}"` : ""}>Not Today</button>`};
   })() : null;
   // Short of time and busy days ahead both ask for more time today: one row, one button
-  if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
+  if (pillSays) {}
+  else if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
   else if (crunchMain) rows.push({k: "warn", main: crunchMain.head + " " + crunchMain.tip, acts: cid ? `<button class="btn small" data-act="crunch-hide" data-id="${esc(cid)}">Not Today</button>` : ""});
   else if (busy) rows.push({k: "busy", main: `<b>Busy days ahead.</b> ${busy.list} ${busy.many ? "leave" : "leaves"} little study time, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts});
   // How ready you feel against your results, for the nearest exam with a clear gap (hidden for the day with Got It)

@@ -520,9 +520,11 @@
     if (!ws || !t || ws > addDays(todayISO(), 7)) return;
     const txt = rw.querySelector(".rw-txt"), acts = rw.querySelector(".rw-acts"), hide = rw.querySelector('[data-act="rw-hide"]');
     if (!txt || !acts || !hide) return;
-    // The banner's hours cover the next 7 days, so the merged header names that range too, not the forecast's Mon-Sun week
+    // The banner is about the next 7 days, so the merged header names that range too, not the forecast's Mon-Sun week
+    // (and it already says the week is heavy, so the banner's own words don't say it again)
     const b = t.querySelector("b"), today = todayISO();
-    if (b && /next 7 days/.test(txt.textContent)) {
+    if (rw.dataset.over) txt.textContent = "A few things can probably move.";
+    if (b && rw.dataset.over) {
       b.textContent = b.textContent.replace(/:.*$/, `: ${fmtShort(today)} to ${fmtShort(addDays(today, 6))}`);
       const away = b.nextSibling; if (away && away.nodeType === 3) away.textContent = " (the next 7 days)";
     }
