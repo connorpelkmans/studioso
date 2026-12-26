@@ -15924,3 +15924,7 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
   .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > span:first-child > .sub{grid-column:1}
   .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > label.anim-tog{grid-column:2;grid-row:2}
 }
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
