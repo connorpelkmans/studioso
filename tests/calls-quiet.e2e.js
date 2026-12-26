@@ -8,7 +8,7 @@
 // The recording is speech (synthesized by ffmpeg's flite where this machine has it) and the hard cases for anything that stops
 // sending in silence: a soft "s" starting a word after a long silence, a short "p", a word that fades out, a whisper-quiet talker,
 // a short "mm" between silences, and a quiet sentence. Checked, comparing what arrives through the gate to what arrives without, 10 ms at a time:
-//   - every sound starts and ends at the same moment (within 20 ms), and every audible part of it arrives at the same loudness;
+//   - every sound starts and ends at the same moment (within 20 ms, allowing for how a fading one is measured), and every audible part of it arrives at the same loudness;
 //   - while it's quiet, the gated connection sends a few packets a second instead of 50, and far fewer bytes over the whole recording.
 // In a quiet room, and in a room with a fan running.
 "use strict";
@@ -120,6 +120,7 @@ async function run({callsPart, secs, quiet}){
   return res;
 }
 
+const WOBBLE = 4;   // dB two separately coded copies of a fading sound may differ by
 const dB = x => 20 * Math.log10(Math.max(x, 1e-7));
 const envOf = a => { const F = SR / 100, out = []; for (let i = 0; i + F <= a.length; i += F) { let s = 0; for (let j = 0; j < F; j++) s += a[i + j] * a[i + j]; out.push(Math.sqrt(s / F)); } return out; };
 // where the recording is in what arrived (the fake mic started playing it before the connections were up): the shift that best
@@ -161,8 +162,13 @@ async function room(name, noise, voices){
     const sh = new Map(); for (let i = a0 - 3; i < b0 + 3; i++) sh.set(i, shiftAt(i));
     const best = sh.get(Math.round((a0 + b0) / 2));
     const ep = ep0, ed = i => ed0(i + (sh.has(i) ? sh.get(i) : best));
-    const edge = e => { let f = -1, l = -1; for (let i = a0; i < b0; i++) if (dB(e(i)) > th) { if (f < 0) f = i; l = i; } return [f, l]; };
+    const edge = (e, over = th) => { let f = -1, l = -1; for (let i = a0; i < b0; i++) if (dB(e(i)) > over) { if (f < 0) f = i; l = i; } return [f, l]; };
     const [pa, pb] = edge(ep), [da, db] = edge(ed);
+    // Most sounds die away in an echo that loses 1 to 3 dB every 10 ms, so one exact loudness can't say when they end: the two are coded
+    // separately and differ by a dB or two, which alone moves that moment by 20 or 30 ms. So the gated one has to end between where
+    // the plain one falls through WOBBLE dB above that loudness and WOBBLE dB below it, give or take 20 ms. A sound that stops at once
+    // falls through all three together, so it's held to the 20 ms alone, and what's cut off a fading one shows in 'lost' below.
+    const near = edge(ep, th + WOBBLE)[1], eb0 = near < 0 ? pb : near, eb1 = edge(ep, th - WOBBLE)[1];
     // every 10 ms that's heard on the plain one, on the gated one too, as loud (give or take 10 ms)
     let lost = 0, worst = 0, sp = 0, sd = 0; const miss = [];
     for (let i = a0; i < b0; i++) {
@@ -174,7 +180,7 @@ async function room(name, noise, voices){
     const eDiff = 10 * Math.log10(sd / sp);
     if (REPORT) console.log(`#   ${s.name} (lined up ${best * 10} ms): plain ${(pa - a0 - 10) * 10}..${(pb - a0 - 10) * 10} ms, gated ${(da - a0 - 10) * 10}..${(db - a0 - 10) * 10} ms, energy ${eDiff.toFixed(2)} dB, worst 10 ms ${worst.toFixed(1)} dB${miss.length ? "; quieter at " + miss.join(", ") : ""}`);
     ok(pa >= 0 && da >= 0, `${name}: ${s.name}: arrives`);
-    ok(Math.abs(da - pa) <= 2 && Math.abs(db - pb) <= 2, `${name}: ${s.name}: starts and ends at the same moment through the gate (${(da - pa) * 10} ms, ${(db - pb) * 10} ms)`);
+    ok(Math.abs(da - pa) <= 2 && db >= eb0 - 2 && db <= eb1 + 2, `${name}: ${s.name}: starts and ends at the same moment through the gate (${(da - pa) * 10} ms, ${(db - pb) * 10} ms)`);
     ok(Math.abs(eDiff) <= 1 && lost === 0, `${name}: ${s.name}: every part of it arrives as loud (${eDiff >= 0 ? "+" : ""}${eDiff.toFixed(2)} dB over the sound, the quietest 10 ms ${worst.toFixed(1)} dB)`);
   }
   // what was sent in the pauses (from 400 ms after a sound) and over the whole recording
