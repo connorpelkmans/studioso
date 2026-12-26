@@ -1448,34 +1448,45 @@
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && (!!c.dropped || courseGrade(c).current != null); }).length;
   // the term at a glance (the Progress Report's summary row in 99-pro.js): the same figures as the Grades tab's GPA strip
-  window.SBGRADES.summary = () => { try { const S = termStats(grades()); return {avg: S.avg, marked: S.marked.length, max: S.max, n: S.n, gpaNow: S.gpaNow, gpaProj: S.gpaProj, pastGpa: S.pastGpa, fmtG, fmtP}; } catch (e) { return null; } };
+  window.SBGRADES.summary = () => { try { const S = termStats(grades()); return {avg: S.avg, marked: S.marked.length, max: S.max, n: S.n, gpaNow: S.gpaNow, gpaProj: S.gpaProj, fc: gpaForecast(S, grades()), pastGpa: S.pastGpa, fmtG, fmtP}; } catch (e) { return null; } };
   window.SBGRADES.snapTerm = (name, ids) => { const r = termRecord(name, ids); if (r) saveTerm(r); return !!r; };
 
-  function gpaStrip(S){
+  /* The one GPA forecast, the same number wherever the app shows one: {mid, lo, hi, cum}. It's the forecast's likeliest GPA
+     (90-grade-forecast.js), which goes by how each course's marks run for each type of work. S.gpaProj, every open item at the
+     course's average so far, lands on a different number and has no range, so it only stands in when there's nothing to forecast. */
+  function gpaForecast(S, all){
+    if (S.gpaProj == null) return null;
+    let f = null; try { f = window.SBGFC ? SBGFC.gpaFc(all) : null; } catch (e) { f = null; }
+    const mid = f ? f.p50 : S.gpaProj, past = [].concat(...S.past.map(p => p.rows)), def = S.def;
+    const crs = S.marked.reduce((n, gr) => n + (isNum(gr.c.credits) ? Number(gr.c.credits) : def), 0);
+    return {mid, lo: f ? f.p10 : null, hi: f ? f.p90 : null, cum: past.length ? GRULES.avg(past.concat([{v: mid, cr: crs}]), def) : null};
+  }
+  function gpaStrip(S, all){
     if (!S.marked.length && S.pastGpa == null) return "";
     const of = S.max === 4.3 ? "4.3" : "4.0";
-    // on phones the line under the number is left out (it stays the tile's tooltip) and the scale sits beside the number
-    const tile = (k, v, sub) => `<div class="gp-g"${sub ? ` title="${esc(sub)}"` : ""}><span class="gr-k">${k}</span><span class="gr-v">${v}<span class="gp-of"> / ${of}</span></span>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`;
-    // Projected only shows when it differs: keeping up your average lands on the grade you have, so it moves only when
-    // missed work counts as 0 or a drop rule changes what counts. The reason goes under it.
-    const same = fmtG(S.gpaNow) === fmtG(S.gpaProj);
+    // on phones the line under the number is left out (it stays the tile's tooltip) and the scale (or the range) sits beside the number
+    const tile = (k, v, sub, by) => `<div class="gp-g"${sub ? ` title="${esc(sub)}"` : ""}><span class="gr-k">${k}</span><span class="gr-v">${v}<span class="gp-of"> ${by || "/ " + of}</span></span>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`;
+    // With no range to show (nothing to forecast from yet), the forecast is your average kept up: it lands on the grade you have,
+    // so it only shows when missed work counted as 0 or a drop rule moves it, with the reason under it.
+    const fc = gpaForecast(S, all) || {}, range = fc.lo != null && fmtG(fc.lo) !== fmtG(fc.hi), same = !range && fmtG(S.gpaNow) === fmtG(fc.mid);
     const why = () => {
       const moved = S.marked.filter(gr => !gr.done && gr.current != null && letterOf(nowOf(gr), gr.g.scale) !== letterOf(finalOf(gr), gr.g.scale));
       const nz = moved.reduce((n, gr) => n + (gr.missed || []).length, 0), dr = moved.some(gr => gr.ruled);
       return `if you keep this up${nz ? `, counting ${nz} missed item${nz === 1 ? "" : "s"} as 0` : ""}${dr ? `${nz ? " and" : ","} with your drop rules` : ""}`;
     };
-    const tiles = (S.n ? (same ? tile("Term GPA", fmtG(S.gpaNow), `out of ${of}, from your grades now, and on track to stay there`) : tile("Term GPA", fmtG(S.gpaNow), `out of ${of}, from your grades now`) + tile("Projected Term GPA", fmtG(S.gpaProj), why())) : "")
-      + (S.cum != null && S.max ? tile("Cumulative GPA", fmtG(S.cum), `with this term · past terms ${fmtG(S.pastGpa)}`) : "");
+    const tiles = (S.n ? (same ? tile("GPA Now", fmtG(S.gpaNow), `out of ${of}, from your grades now, and on track to stay there`) : tile("GPA Now", fmtG(S.gpaNow), `out of ${of}, from your grades now`)
+        + (range ? tile("GPA Forecast", fmtG(fc.mid), `likely between ${fmtG(fc.lo)} and ${fmtG(fc.hi)}`, `${fmtG(fc.lo)}–${fmtG(fc.hi)}`) : tile("GPA Forecast", fmtG(fc.mid), why()))) : "")
+      + (S.cum != null && S.max ? tile("Cumulative GPA", fmtG(fc.cum != null ? fc.cum : S.cum), `with this term · past terms ${fmtG(S.pastGpa)}`) : "");
     const k = S.noCr.length;
     const note = !k ? "" : S.anyCr ? `${k} course${k === 1 ? " has" : "s have"} no credits yet, so ${k === 1 ? "it counts" : "they count"} as ${fmtCr(S.def)} credit${S.def === 1 ? "" : "s"}.` : "Add each course's credits to weight your average and GPA by course size.";
     return `<div class="gp-gpa">${tiles}<div class="gp-gpa-foot">${note ? `<span class="mini">${note}</span>` : ""}<span class="spacer"></span><button type="button" class="btn small" data-act="gp-credits">${k ? "Add Credits" : "Credits"}</button></div></div>`;
   }
-  function histHtml(S){
+  function histHtml(S, all){
     const T = S.T, show = !!S.max;
     const rows = T.map((t, i) => { const p = S.past[i], est = (t.courses || []).some(x => x.est);
       return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credit${p.credits === 1 ? "" : "s"}` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
     return `<section class="gp-hist" aria-labelledby="gpHistH"><div class="gp-sec-h"><h3 class="fsec" id="gpHistH">Past Terms</h3><span class="spacer"></span><button type="button" class="btn small" data-act="gp-term-save">Save This Term</button><button type="button" class="btn small" data-act="gp-term-add">Add an Earlier Record</button></div>
-      ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's projected grades: <b>${fmtG(S.cum)}</b>` : ""}.</p>` : ""}`
+      ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's forecast: <b>${fmtG(((all && gpaForecast(S, all)) || {}).cum || S.cum)}</b>` : ""}.</p>` : ""}`
         : `<p class="mini" style="margin:0">Save each term to track your cumulative GPA.</p>`}</section>`;
   }
   function creditsSheet(){
@@ -1560,7 +1571,7 @@
   };
   function aiContext(){
     const all = grades(), S = termStats(all), L = [`Today is ${todayISO()}.`];
-    if (S.max && S.n) L.push(`Term GPA from grades now: ${fmtG(S.gpaNow)}; projected: ${fmtG(S.gpaProj)} (out of ${S.max}).`);
+    if (S.max && S.n) L.push(`Term GPA from grades now: ${fmtG(S.gpaNow)}; forecast: ${fmtG((gpaForecast(S, all) || {}).mid)} (out of ${S.max}).`);
     if (S.max && S.pastGpa != null) L.push(`Cumulative GPA from past terms: ${fmtG(S.pastGpa)}.`);
     if (S.avg != null) L.push(`${S.weighted ? "Credit-weighted average" : "Average"} across courses with marks: ${fmtP(S.avg)}.`);
     all.filter(gr => gr.ts.length).forEach(gr => {
@@ -1589,7 +1600,8 @@
     const J = [];
     if (S.max && S.n && S.gpaNow != null) {
       J.push(`Term GPA ${fmtG(S.gpaNow)} out of ${S.max} is ${gpaBand(S.gpaNow, S.max)}.`);
-      if (S.gpaProj != null && Math.abs(S.gpaProj - S.gpaNow) >= 0.05) J.push(`The projected GPA (${fmtG(S.gpaProj)}) is ${S.gpaProj > S.gpaNow ? "higher" : "lower"} than now: ${S.gpaProj > S.gpaNow ? "on track to improve" : "on track to drop unless upcoming work goes better"}.`);
+      const fg = (gpaForecast(S, all) || {}).mid;
+      if (fg != null && Math.abs(fg - S.gpaNow) >= 0.05) J.push(`The GPA forecast (${fmtG(fg)}) is ${fg > S.gpaNow ? "higher" : "lower"} than now: ${fg > S.gpaNow ? "on track to improve" : "on track to drop unless upcoming work goes better"}.`);
     }
     if (S.max && S.pastGpa != null && S.gpaNow != null) J.push(`This term (${fmtG(S.gpaNow)}) is ${Math.abs(S.gpaNow - S.pastGpa) < 0.1 ? "about the same as" : S.gpaNow > S.pastGpa ? "better than" : "worse than"} past terms (${fmtG(S.pastGpa)}).`);
     const live = all.filter(gr => gr.ts.length && gr.current != null && !zeroed(gr));
@@ -1777,7 +1789,7 @@
     const key = all.length ? `<div class="gp-key" aria-hidden="true"><span><i class="gp-pass"></i>Pass Mark</span>${all.some(gr => gr.g.goal != null) ? `<span><i class="gp-goal"></i>Your Goal</span>` : ""}</div>` : "";
     const wait = waiting.length ? `<h3 class="fsec">Waiting for a Mark</h3><ul class="gs-wait">${waiting.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="gs-name">${esc(t.title)}<span class="mini">${c ? esc(courseLabel(c)) + ", " : ""}worth ${esc(fmtW(wOf(t)))}, ${waitAgo(t)}</span></span><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></li>`; }).join("")}</ul>` : "";
     return `<section class="gp" aria-label="Grades"><div class="view-head"><h2>Grades</h2>${proBtns("grades")}<button type="button" class="btn small pro-tab-btn" data-act="gp-opts" title="Default pass mark, GPA scale and other grade settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></button></div>
-      <div class="gp-hero">${hero}${gpaStrip(S)}${key}<ul class="gp-list">${rows}</ul></div>${wait}${pageTabs({now: low + comingUpHtml(all) + aiHtml(all), forecast: "", history: droppedHtml() + pastHtml() + histHtml(S)})}
+      <div class="gp-hero">${hero}${gpaStrip(S, all)}${key}<ul class="gp-list">${rows}</ul></div>${wait}${pageTabs({now: low + comingUpHtml(all) + aiHtml(all), forecast: "", history: droppedHtml() + pastHtml() + histHtml(S, all)})}
       </section>`;
   }
   document.addEventListener("change", e => { const t = e.target; if (t && t.classList && t.classList.contains("gp-calc-c")) { ui.gpCalc = {cid: t.value}; render(); } });
@@ -2759,7 +2771,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
   }
   window.SBGRADES.stakesHtml = t => { try { return stakesHtml(t); } catch (e) { console.warn("grades: stakes", e); return ""; } };
   // The rest of the grade math, for the insights modules (90-grade-insights.js and the ones after it)
-  Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
+  Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, gpaForecast, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
     inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1, goalShort});
   // An "Add Mark" toast button for an exam or quiz just marked done; the later "Got a Mark Back?" prompt is skipped for it
   window.SBGRADES.offerMark = id => { const t = state.tasks[id]; if (!t || t.mark || t.prepFor) return undefined; setAsked(id); return {label: "Add Mark", fn: () => markSheet(id)}; };

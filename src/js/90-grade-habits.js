@@ -272,7 +272,7 @@
   function recapSlides(T){
     const m = M(); if (!m) return [];
     const all = m.grades(), S = m.termStats(all), out = [];
-    const g = S.gpaProj != null ? S.gpaProj : S.gpaNow, prev = S.T.length ? S.past[0].gpa : null;
+    const fc = m.gpaForecast(S, all), g = fc ? fc.mid : S.gpaNow, prev = S.T.length ? S.past[0].gpa : null;
     if (S.max && g != null) out.push({id: "gpa", k: tr("rc.gpa", "Term GPA"), big: m.fmtG(g), line: prev != null ? (g >= prev + 0.05 ? tr("rc.gpaUp", "Up from {p} last term. That's real progress.", {p: m.fmtG(prev)}) : g <= prev - 0.05 ? tr("rc.gpaDn", "{p} last term. One term doesn't define you, and you know more now than you did.", {p: m.fmtG(prev)}) : tr("rc.gpaSame", "Right in line with last term's {p}.", {p: m.fmtG(prev)})) : tr("rc.gpaFirst", "Out of {max}, across {n} courses.", {max: m.fmtG(S.max), n: S.n})});
     const best = all.flatMap(gr => gr.marked.map(t => ({t, gr, p: gr.pm.get(t.id), w: m.wOf(t)}))).filter(x => x.p != null && x.w >= 3).sort((a, b) => b.p - a.p || b.w - a.w)[0];
     if (best) out.push({id: "best", k: tr("rc.best", "Best Mark"), big: P(best.p), line: tr("rc.bestL", "On {title} in {c}.", {title: best.t.title, c: courseLabel(best.gr.c)})});

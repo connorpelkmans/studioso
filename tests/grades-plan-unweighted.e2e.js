@@ -1,6 +1,6 @@
 // node tests/grades-plan-unweighted.e2e.js (Playwright + Chromium; see tests/pw.js)
 // Target GPA with an unweighted course (marks, no weights): it counts at its letter now in the projected GPA, so the planner counts
-// it the same way. Before, the planner left it out, and "the most still possible" could come out under "projected now".
+// it the same way. Before, the planner left it out, and "the most still possible" could come out under the forecast it shows.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const {SEED, SEED_INIT, day} = require("./grade-insights-seed");
@@ -36,11 +36,11 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
     await page.evaluate(() => document.querySelector('[data-act="cf-view"][data-id="grades"]').click()); await page.waitForTimeout(500);
     await page.click('.gp-tabs [data-id="forecast"]'); // Target GPA is in the Forecast tab
     await page.waitForSelector(".gi-plan");
-    const proj = Number((await txt(page.locator(".gi-plan h3"))).match(/projected now (\d\.\d\d)/)[1]);
+    const proj = Number((await txt(page.locator(".gi-plan h3"))).match(/forecast (\d\.\d\d)/)[1]);
     await page.fill("#giPlanT", "4"); await page.dispatchEvent("#giPlanT", "change"); await page.waitForTimeout(300);
     const plan = await txt(page.locator(".gi-plan"));
     const most = Number((plan.match(/most still possible is (\d\.\d\d)/) || [])[1]);
-    ok(most >= proj, `the most still possible (${most}) is at least the projected GPA (${proj})`);
+    ok(most >= proj, `the most still possible (${most}) is at least the GPA forecast (${proj})`);
     ok(/HSIP0100 counts at its A\+ now/.test(plan), "it says the unweighted course counts at its letter now");
     // a reachable target lists the unweighted course as it is, with no letter to pick
     await page.fill("#giPlanT", String(Math.min(most, proj + 0.05).toFixed(2))); await page.dispatchEvent("#giPlanT", "change"); await page.waitForTimeout(300);
@@ -48,7 +48,8 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
     ok(/counted at its A\+ now: add weights to plan it/.test(row) && !(await page.locator('.gi-plan-list select[data-plan-c="c5"]').count()), "the unweighted course is in the plan at its letter now, not a pick: " + row);
     // the projection and the planner's top agree once it's counted: the same courses in both
     const S = await page.evaluate(() => window.SBGRADES.summary());
-    ok(Math.abs(S.gpaProj - proj) < 0.006, "the header shows the projected GPA");
+    const strip = await txt(page.locator(".gp-gpa"));
+    ok(Math.abs(S.fc.mid - proj) < 0.006 && strip.includes(proj.toFixed(2)), `the header shows the same GPA forecast (${proj}): ${strip}`);
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     await ctx.close();
   } finally { await browser.close(); server.close(); }

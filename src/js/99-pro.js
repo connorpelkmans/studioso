@@ -2537,7 +2537,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const cells = [
       S.avg != null ? cell("Term average", S.fmtP(S.avg), `${S.marked} course${S.marked === 1 ? "" : "s"} with marks`) : "",
       S.max && S.n && S.gpaNow != null ? cell("Term GPA", S.fmtG(S.gpaNow), `out of ${S.max === 4.3 ? "4.3" : "4.0"}, from grades now`) : "",
-      S.max && S.n && S.gpaProj != null && S.fmtG(S.gpaProj) !== S.fmtG(S.gpaNow) ? cell("Projected GPA", S.fmtG(S.gpaProj), "if the rest goes as your marks so far") : "",
+      S.max && S.n && S.fc && (S.fc.lo != null || S.fmtG(S.fc.mid) !== S.fmtG(S.gpaNow)) ? cell("GPA forecast", S.fmtG(S.fc.mid), S.fc.lo != null ? `likely ${S.fmtG(S.fc.lo)} to ${S.fmtG(S.fc.hi)}` : "if the rest goes as your marks so far") : "",
       S.pastGpa != null && S.max ? cell("Past terms", S.fmtG(S.pastGpa), "GPA") : ""].filter(Boolean);
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
