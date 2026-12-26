@@ -69,10 +69,28 @@ const cardHash = id => { let h = 2166136261; for (const ch of String(id)) { h ^=
 // and (Smart Review) not already expected to be remembered on the day as well as its deck's target (SBPRO.examSafe)
 const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !c.suspended && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
   && !(d && window.SBPRO && SBPRO.examSafe && SBPRO.examSafe(d, c, ex.due));
-// The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck
+/* A course with no exam entered: its Last Class date stands in for one, so cards that would be forgotten by then come back the week
+   before classes end instead of after the course is over. Only a date that was set (SBCLS.endOf set), never the guess from the last
+   deadline known, which early in a term can be next week. Not once the course's final is behind you. {courseId: {id, due, days, end}} */
+let FC_ENDS = {k: "", m: {}};
+function fcEnds(){
+  const today = todayISO(), k = today + "|" + (state.updated || 0);
+  if (FC_ENDS.k === k) return FC_ENDS.m;
+  const m = {}, sat = new Set();
+  Object.values(state.tasks || {}).forEach(t => { if (t && t.courseId && t.type === "Exam" && !t.prepFor && /\bfinal\b/i.test(t.title || "") && (t.status === "done" || (t.due && t.due <= today))) sat.add(t.courseId); });
+  if (window.SBCLS && SBCLS.endOf) coursesArr().forEach(c => {
+    if (c.archived || c.dropped || sat.has(c.id)) return;
+    const e = SBCLS.endOf(c);
+    if (e && e.set && e.until > today) m[c.id] = {id: "end:" + c.id, title: "", due: e.until, days: dayDiff(today, e.until), end: true};
+  });
+  FC_ENDS = {k, m}; return m;
+}
+// The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck;
+// with neither, the end of its course (fcEnds)
 function deckExam(d){
   if (!d) return null;
   const a = d.courseId ? fcExams()[d.courseId] : null, b = fcTopicExam(d.id);
+  if (!a && !b) return (d.courseId && fcEnds()[d.courseId]) || null;
   return !a ? b : !b ? a : b.due < a.due ? b : a;
 }
 // The day each pulled card comes due: {cardId: date}
@@ -972,7 +990,7 @@ function viewStudy(){
   const d = state.decks[it.deckId], c = d && d.cards.find(x => x.id === it.cardId);
   if (!c) { f.i++; return viewStudy(); }
   const RD = f.flipped ? rateDues(d, c) : null;
-  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? " (before your exam)" : ""); };
+  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? (deckExam(d) || {}).end ? " (before class ends)" : " (before your exam)" : ""); };
   // the hint (before the answer) and the explanation (after) go under Show Answer and the rating buttons, so those stay right below the card
   const buddy = fcBuddyHtml(d, c, f, `c|${it.deckId}|${it.cardId}`);
   // Studyboard Credits this session has earned so far (98-0study-credits.js): one a card, each card once

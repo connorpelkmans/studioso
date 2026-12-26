@@ -95,6 +95,27 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await shot(page, "3-rate-before-exam", "#view");
       await done(ctx, page);
     }
+    { // 4b. No exam entered: a Last Class date that was set stands in for one
+      const {ctx, page} = await open({tasks: [mk("hw", "Homework", "Assignment", 5, {weight: 5})], decks: [bioDeck]});
+      const ask = o => page.evaluate(async o => {
+        const S = window.__sbSync, st = S.state, cid = st.decks.d1.courseId, c = st.courses[cid], t = st.tasks.hw;
+        const at = n => { const d = new Date(todayT() + n * 864e5); return d.toISOString().slice(0, 10); }; function todayT(){ const d = new Date(); return Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()); }
+        Object.values(st.courses).forEach(x => delete x.classDates);
+        if (o.end) c.classDates = {from: at(-60), until: at(o.end)};
+        delete st.tasks.zx; if (o.exam) st.tasks.zx = Object.assign({}, t, {id: "zx", type: "Exam", title: o.exam[0], due: at(o.exam[1]), weight: 30, status: o.exam[2] || "todo"});
+        const k = st.decks.d1.cards.find(x => x.id === "b0"); Object.assign(k, {box: 4, seen: 5, right: 5, wrong: 0, last: at(-14), due: at(0), rate: "good"}); delete k.fs;
+        st.updated = (st.updated || 0) + 1;
+        S.ui.tab = "flashcards"; S.ui.fc = Object.assign({mode: "study", again: 0, hard: 0, good: 0, easy: 0, repeats: {}, hist: [], deckIds: ["d1"]}, {q: [{deckId: "d1", cardId: "b0"}], i: 0, flipped: true}); S.render();
+        await new Promise(r => setTimeout(r, 150));
+        return document.querySelector(".rate-btn.easy span").innerText.trim();
+      }, o);
+      const plain = await ask({}), end = await ask({end: 20}), far = await ask({end: 20, exam: ["Midterm 2", 12]}), sat = await ask({end: 20, exam: ["Final Exam", -1, "done"]});
+      ok(/^\d+ days$/.test(plain), "no end date set: the card keeps its own gap, whatever the last deadline is: " + plain);
+      ok(/^(1[3-8]) days \(before class ends\)$/.test(end), "a Last Class date in 20 days: it comes back the week before: " + end);
+      ok(/^([5-9]|10) days \(before your exam\)$/.test(far), "a real exam takes over: " + far);
+      ok(sat === plain, "not once the final is behind you: " + sat);
+      await done(ctx, page);
+    }
     { // 5. The day before an exam you're ready for: light review only (one you aren't ready for gets real study time: below)
       const {ctx, page} = await open({tasks: [mk("f", "Final Exam", "Exam", 1, Object.assign({weight: 40, time: "09:00", focusMin: 600}, inPerson)), mk("a", "Lab report", "Lab", 5, {weight: 10, hours: 3})], decks: [bioDeck]});
       const pl = await page.evaluate(() => __sbPlan());
