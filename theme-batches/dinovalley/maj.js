@@ -17,6 +17,6 @@
     fx: {spawn: (W, H, d, n) => fxBurst(W, H, n(26), "dvginkgo", d ? ["#D9B565", "#B98E40", "#EBC574"] : ["#DDA63C", "#C08A2A", "#EBC574"], [[0.12, 1.03], [0.52, 1.05], [0.88, 1.03]], {smin: 12, smax: 19})
       .concat(fxBurst(W, H, n(16), "dvshell", d ? ["#DAD6AE", "#BFC29C"] : ["#F2E3BD", "#E0C894"], [[0.32, 1.03], [0.68, 1.03]], {smin: 8, smax: 13}),
         fxFall(W, H, n(18), "dvpetal", d ? ["#D08F80", "#A9766B"] : ["#E79A8C", "#D2694B"], {sway: 1.5, flip: true, smin: 8, smax: 12, vmin: 1.1, vmax: 2.1}))},
-    tag: "A lake valley in the Late Cretaceous: a huge striped long-neck reaches over to a ginkgo tree, her calf stands beside a nest of speckled eggs, two triceratops walk on the shore and a herd wades past a waterfall, with a quiet volcano behind"
+    tag: "A lake valley in the Late Cretaceous: a huge teal long-neck reaches over to a golden ginkgo, her calf stands beside a nest of speckled eggs, a triceratops family rests on the shore and a herd wades past table rocks and a waterfall"
   });
 })();
