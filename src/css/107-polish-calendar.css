@@ -42,3 +42,25 @@
 }
 @container (max-width:46px) and (max-height:60px){.sch-e{display:none}}
 @media (min-width:701px){.sch-b:not(:has(> .sch-band)){padding-right:4px!important}.sch-b.sch-half:not(:has(> .sch-band)){padding-inline:5px 2px!important}}
+
+/* 16. The "now" line. It's drawn behind the day's blocks, with its dot in front at the column's edge. The class you're in gets its own
+   piece of the line, under its words: each line of text sits on the block's own colour, so the line stops short of the room's name
+   and carries on after it. The course band covers it */
+.sch-now{pointer-events:none}
+.sch-now-l{z-index:auto}.sch-now-l::before{display:none!important}
+.sch-now-d{background:none}
+.sch-in{position:absolute;left:0;right:0;height:2px;background:var(--late);pointer-events:none}
+.sch-b:has(> .sch-band) > .sch-in{margin-top:-1px}
+.sch-b.is-now{--tb:color-mix(in srgb,var(--c) 16%,var(--surface))}
+.sch-b.is-now:hover{--tb:color-mix(in srgb,var(--c) 24%,var(--surface))}
+.sch-b.is-now.k-event,.sch-b.is-now.k-other{--tb:color-mix(in srgb,var(--c) 12%,var(--surface))}
+.sch-b.is-now.sch-exam{--tb:color-mix(in srgb,var(--late) 10%,var(--surface))}
+.sch-b.is-now.k-officehours{--tb:color-mix(in srgb,var(--c) 6%,var(--surface))}
+.sch-b.is-now.skipped,.sch-b.is-now:has(> .sch-band):not(.k-event,.k-other,.k-lab){--tb:var(--surface)}
+.sch-b.is-now.k-lab:has(> .sch-band){--tb:color-mix(in srgb,var(--c) 8%,var(--surface))}
+.sch-b.is-now:has(> .sch-band):not(.k-event,.k-other):hover{--tb:color-mix(in srgb,var(--c) 6%,var(--surface))}
+.sch-b.is-now > .sch-band,.sch-b.is-now > .sch-bd,.sch-b.is-now > :is(b,span:not(.sch-band,.sch-bd)){position:relative}
+/* (--surface can be a little see-through, over a background picture: the block and its words are both backed by the page's colour, so the
+   line doesn't show through and the two match) */
+.sch-b.is-now:not(.skipped,.k-lab),.sch-b.is-now > :is(b,span:not(.sch-band,.sch-bd)),.sch-b.is-now > .sch-bd > span{background:linear-gradient(var(--tb),var(--tb)),var(--paper,var(--bg))!important}
+.sch-b.is-now > :is(b,span:not(.sch-band,.sch-bd)),.sch-b.is-now > .sch-bd > span{justify-self:start;padding:1px 4px 0;margin:-1px -4px 0;max-width:calc(100% + 8px)}
