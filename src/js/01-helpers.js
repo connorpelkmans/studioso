@@ -604,7 +604,7 @@ function toastShowIn(host, fade){
     if (fade) { try { if (!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) t.animate([{opacity: 0}, {opacity: 1}], {duration: 180, easing: "ease-out"}); } catch (e) {} }
   }
 }
-const toastMeasure = () => { try { document.documentElement.style.setProperty("--toast-h", TOAST_EL.offsetHeight + "px"); } catch (e) {} };
+const toastMeasure = () => { try { const h = TOAST_EL.offsetHeight + "px", st = document.documentElement.style; if (st.getPropertyValue("--toast-h") !== h) st.setProperty("--toast-h", h); } catch (e) {} };
 /* A pop-up closing puts a toast that's up in it back where it can be seen (the pop-up under it, or the page) before the screen is
    next drawn. It used to vanish with the sheet until the close event came a moment later, then pop back up somewhere else.
    Esc and form buttons close a sheet without close(), so this watches the open attribute itself. (A sheet opening over a toast

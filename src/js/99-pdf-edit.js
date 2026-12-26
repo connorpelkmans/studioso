@@ -5028,7 +5028,7 @@ html[data-motion="static"] :is(.pde-bar.pde-in,.pde-menu.pde-pop,.pde-panel.pde-
 .pde-saybox{position:absolute;z-index:3;pointer-events:none;background:rgba(255,216,77,.35);mix-blend-mode:multiply;border-radius:3px;box-shadow:0 0 0 1px rgba(200,150,0,.35)}
 .pde-saybar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);z-index:60;display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:6px 10px;box-shadow:0 8px 28px rgba(0,0,0,.22)}
 .pde-saybar select{width:auto;padding:4px 6px}
-:root:has(#toast.show) .pde-saybar{bottom:84px}   /* a toast (with its Undo) sits where the bar is: the bar moves up over it */
+:root:is(.f-toast,#_._) .pde-saybar{bottom:84px}   /* a toast (with its Undo) sits where the bar is: the bar moves up over it */
 .pdr-sheet{position:relative}
 .pde-rt{display:inline-flex;align-items:center;gap:6px}
 .pdr-ai{display:inline-flex;align-items:center;gap:8px}
@@ -5164,7 +5164,7 @@ a.pde-mi{text-decoration:none}
   .pdr-sheet .pdr-bar :is(.pdr-modes,.pdr-ai) svg{display:none}
 }
 /* while a panel is open, toasts show at the top, clear of its buttons */
-body:has(dialog[open] .pde-panel) #toast.toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
+body:is(.f-pdep,a._._) #toast.toast{top:calc(12px + env(safe-area-inset-top,0px));bottom:auto}
 /* touch: every small control gets a hit area of at least 40px; the visible part stays small */
 @media (pointer:coarse){
   .pde-grip::after{content:"";position:absolute;inset:-15px}

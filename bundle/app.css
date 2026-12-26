@@ -2898,9 +2898,9 @@ html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top
 html[data-motion="static"] .sp-dots i{animation:none;opacity:.8}
 .toast.sync-pill{font-variant-numeric:tabular-nums}
 /* with a message showing too, the notice moves up just above it (by the message's own height, which 01-helpers.js measures) */
-html:has(body > #toast.show) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
+html:is(.f-toast-pg,a#_._) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
 /* (on a phone a message in a sheet shows at the top, so there it stays put) */
-@media (min-width:640px){html:has(dialog[open] > #toast.show) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
+@media (min-width:640px){html:is(.f-toast-dlg,a#_._._) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
 /* phones: in the same spot as the message (above the tab bar), so it doesn't sit in the middle of the list */
 @media (max-width:639px){
   .toast.sync-pill{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));max-width:calc(100vw - 24px)}
@@ -5675,6 +5675,8 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 @media (prefers-reduced-motion:reduce){.skin-loading{transition:opacity .2s ease;transform:translate(-50%,0)}.skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}}
 html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}
 @keyframes sl-pulse{50%{opacity:.35}}
+/* the shop's content while it's being put together (shopReady, 01-style-shop.js) */
+.sheet.shop-raw > .sheet-body > *,.sheet.shop-raw .shop-wrap > .sheet-body > *{display:none!important}
 /* ===== module: 97-credits.css ===== */
 /* Studyboard Bucks (green bills; the server calls them credits): the balance in the Style Shop, the buy sheet and the packs */
 .sbc-coin{flex:none;width:1.6em;height:1em;vertical-align:-.15em;filter:drop-shadow(0 1px 1px rgba(0,0,0,.18))}
@@ -7331,9 +7333,9 @@ button.vcall-past:hover{background:var(--soft)}
 .vcall-bar .vcall-people{margin:0;flex-wrap:nowrap;gap:0}
 .vcall-bar .vcall-person + .vcall-person{margin-left:-6px}
 /* it sits where notices go, and notices (the toast), the Study Together pill and the + button move up above it */
-body:has(#callBar) .room-pill{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
-body:has(#callBar) .fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
-body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .room-pill{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 @media (max-width:639px){
   /* the call controls in an even grid (Leave sits in the last cell instead of alone on its own row) */
   .vcall-ctrls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -7342,13 +7344,13 @@ body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
   .vcall-ctrls .vcall-btn > span{text-wrap:balance;line-height:1.2}
   .vcall-ctrls .vcall-btn.vcall-leave{margin-left:0}
   .vcall-bar{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)))}
-  body:has(#callBar) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
-  body:has(#callBar) .room-pill{bottom:calc(var(--sb-snack-b,84px) + 62px)}
+  body:is(.f-call,#_) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
+  body:is(.f-call,#_) .room-pill{bottom:calc(var(--sb-snack-b,84px) + 62px)}
 }
 @media (min-width:980px){
   .vcall-bar{bottom:18px;left:calc(50% + 118px)}
-  body:has(#callBar) .fab{bottom:84px}
-  body:has(#callBar) .toast{bottom:90px}
+  body:is(.f-call,#_) .fab{bottom:84px}
+  body:is(.f-call,#_) .toast{bottom:90px}
 }
 @media (prefers-reduced-motion:reduce){.vcall-dot{animation:none}}
 
@@ -7749,8 +7751,8 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 /* it steps up above a message (#toast only: the Syncing and download pills used to push it up and down too), gliding rather than
    jumping; on computers it sits in line with the message (beside the sidebar) all the time, so it never slides sideways when one shows */
 .acc-chip{transition:bottom var(--mo-3) ease,background-color var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),border-radius var(--mo-2) var(--mo-ease)}
-body:has(#toast.show) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:has(#toast.show) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
+body:is(.f-toast,#_._) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:is(.f-toast,#_._) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
 @media (prefers-reduced-motion:reduce){.acc-chip{transition:none}}
 html[data-motion="static"] .acc-chip{transition:none}
 /* The check-in: how much is left? */
@@ -7771,19 +7773,19 @@ html[data-motion="static"] .acc-chip{transition:none}
 .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){background:none;border-color:transparent;color:var(--accent,#2C55D6);font-weight:700}
 /* Asked right after finishing, "How long did it take?" joins the toast it follows: one card at the bottom (the question over
    "Completed … · Undo") in the toast's colours, not a second box stacked above it over the page */
-body:has(#toast.show) .acc-chip:not([hidden]){width:min(620px,calc(100vw - 24px));bottom:calc(158px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-color:transparent;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px -10px rgba(8,20,50,.35)}
-body:has(#toast.show) .acc-chip:not([hidden]) .acc-opt:not(.link){background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 24%,transparent);color:inherit}
-body:has(#toast.show) .acc-chip:not([hidden]) :is(.acc-x,.acc-opt.link){color:inherit;opacity:.85}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]){width:min(620px,calc(100vw - 24px));bottom:calc(158px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-color:transparent;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px -10px rgba(8,20,50,.35)}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) .acc-opt:not(.link){background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 24%,transparent);color:inherit}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-x,.acc-opt.link){color:inherit;opacity:.85}
 /* joined to the toast the chip is dark, so its quiet lines (time so far, each answer's time) take the toast's ink, not the page's muted colour */
-body:has(#toast.show) .acc-chip:not([hidden]) :is(.acc-sub,.acc-tm,.acc-q .mini){color:inherit;opacity:.82}
-body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 24px));max-width:none;border-radius:0 0 16px 16px;box-shadow:0 12px 30px -8px rgba(8,20,50,.45)}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-sub,.acc-tm,.acc-q .mini){color:inherit;opacity:.82}
+body:is(.f-acc,._._) #toast.show{width:min(620px,calc(100vw - 24px));max-width:none;border-radius:0 0 16px 16px;box-shadow:0 12px 30px -8px rgba(8,20,50,.45)}
 @media (min-width:980px){
-  body:has(#toast.show) .acc-chip:not([hidden]){bottom:calc(32px + var(--toast-h,44px))}
-  body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 300px))}
+  body:is(.f-toast,#_._) .acc-chip:not([hidden]){bottom:calc(32px + var(--toast-h,44px))}
+  body:is(.f-acc,._._) #toast.show{width:min(620px,calc(100vw - 300px))}
 }
 /* while a question is up, the page can scroll its last row out from under it (the plan's footer buttons sit right where it does) */
-body:has(.acc-chip:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){body:has(.acc-chip:not([hidden])){padding-bottom:120px}}
+body:is(.f-acc,._._){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){body:is(.f-acc,._._){padding-bottom:120px}}
 /* Planned vs Happened (93-ledger.js) */
 /* the "Did you get to …?" chip: three answers side by side */
 .led-opts{display:flex;flex-wrap:wrap;gap:6px}
@@ -11339,11 +11341,11 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   /* over an open sheet it goes to the top of the screen, so it never covers the sheet's footer buttons or the rows above them */
   html dialog[open] > #toast.toast{top:calc(env(safe-area-inset-top,0px) + 8px);bottom:auto}
   #toast.toast-done #toastMsg{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  body:has(#toast.show) .fab{transform:translateY(calc(-8px - var(--toast-h,52px)))}
-  body:has(.acc-chip:not([hidden])) .fab{opacity:0;pointer-events:none}
+  body:is(.f-toast,#_._) .fab{transform:translateY(calc(-8px - var(--toast-h,52px)))}
+  body:is(.f-acc,._._) .fab{opacity:0;pointer-events:none}
   .fab{transition:transform var(--mo-3) ease,opacity var(--mo-2) ease}
   .acc-chip{left:12px;right:12px;width:auto;transform:none;bottom:var(--sb-snack-b);gap:8px;padding:10px 4px 10px 14px;border-radius:18px;box-shadow:0 14px 34px -12px rgba(8,20,50,.38)}
-  body:has(#toast.show) .acc-chip{bottom:calc(var(--sb-snack-b) + var(--toast-h,52px) + 8px)}
+  body:is(.f-toast,#_._) .acc-chip{bottom:calc(var(--sb-snack-b) + var(--toast-h,52px) + 8px)}
   .acc-chip .acc-q{flex:1 1 0;min-width:0;display:flex;white-space:nowrap;font:700 .92rem/1.3 var(--display)}
   .acc-chip .acc-t{min-width:0;overflow:hidden;text-overflow:ellipsis}
   .acc-chip .acc-x{order:2;min-width:44px;min-height:44px;margin:-10px -2px -10px auto}
@@ -11778,8 +11780,8 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 }
 /* Phones: the time question joins the toast (see 92-accuracy.css) */
 @media (max-width:639px){
-  body:has(#toast.show) .acc-chip:not([hidden]){left:12px;right:12px;width:auto;bottom:calc(var(--sb-snack-b) + var(--toast-h,52px));border-radius:18px 18px 0 0}
-  body:has(.acc-chip:not([hidden])) #toast.show{width:auto;border-radius:0 0 16px 16px}
+  body:is(.f-toast,#_._) .acc-chip:not([hidden]){left:12px;right:12px;width:auto;bottom:calc(var(--sb-snack-b) + var(--toast-h,52px));border-radius:18px 18px 0 0}
+  body:is(.f-acc,._._) #toast.show{width:auto;border-radius:0 0 16px 16px}
 }
 
 /* Do This Next: under the title, one line with the course, a take-home exam's tag and Details (01-next-up.js nuMeta) */
@@ -12234,27 +12236,27 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    so the session has the whole screen; at the screen's left edge, pointing right, it brings the menu back */
 .rail-tog{display:none}
 @media (min-width:980px){
-  body:has(#view .sess-head) .rail-tog{display:grid;place-items:center;position:fixed;z-index:7;top:calc(50% + var(--tb,0px) / 2);transform:translateY(-50%);left:calc(var(--rail-edge,136px) - 14px);width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);box-shadow:0 1px 4px rgba(14,42,86,.16);cursor:pointer;transition:left .25s ease,color .15s,border-color .15s}
-  body:has(#view .sess-head) .rail-tog:is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent)}
-  body:has(#view .sess-head) nav.tabs{transition:transform .25s ease,visibility .25s}
-  body:has(#view .sess-head){transition:padding-inline-start .25s ease}
-  html.rail-off body:has(#view .sess-head){padding-inline-start:0!important}
-  html.rail-off body:has(#view .sess-head) nav.tabs{transform:translateX(-100%);visibility:hidden}
-  html.rail-off body:has(#view .sess-head) .rail-tog{left:10px}
-  html.rail-off body:has(#view .sess-head) .rail-tog svg{transform:scaleX(-1)}
+  body:is(.f-sess,#_._) .rail-tog{display:grid;place-items:center;position:fixed;z-index:7;top:calc(50% + var(--tb,0px) / 2);transform:translateY(-50%);left:calc(var(--rail-edge,136px) - 14px);width:28px;height:28px;padding:0;border-radius:50%;border:1px solid var(--line);background:var(--surface);color:var(--muted);box-shadow:0 1px 4px rgba(14,42,86,.16);cursor:pointer;transition:left .25s ease,color .15s,border-color .15s}
+  body:is(.f-sess,#_._) .rail-tog:is(:hover,:focus-visible){color:var(--accent);border-color:var(--accent)}
+  body:is(.f-sess,#_._) nav.tabs{transition:transform .25s ease,visibility .25s}
+  body:is(.f-sess,#_._){transition:padding-inline-start .25s ease}
+  html.rail-off body:is(.f-sess,#_._){padding-inline-start:0!important}
+  html.rail-off body:is(.f-sess,#_._) nav.tabs{transform:translateX(-100%);visibility:hidden}
+  html.rail-off body:is(.f-sess,#_._) .rail-tog{left:10px}
+  html.rail-off body:is(.f-sess,#_._) .rail-tog svg{transform:scaleX(-1)}
   /* the theme carries on into the strip the menu leaves: the scene mirrored at its left edge, live animation and all */
-  html:is(.rail-off,.rail-back) body:has(#view .sess-head) #sceneArt{-webkit-box-reflect:left;contain:size layout style}
+  html:is(.rail-off,.rail-back) body:is(.f-sess,#_._) #sceneArt{-webkit-box-reflect:left;contain:size layout style}
 }
 @media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
 /* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
 .mo-hold{display:none}
-body:has(#view .sess-head) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
-body:has(#lmsSyncIco.ls-corner) .mo-hold{right:68px}
-body:has(#view .sess-head) .mo-hold.mo-head{position:static;box-shadow:none}
-body:has(#view .sess-head) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
-body:has(#view .sess-head) .mo-hold[aria-pressed="true"]{color:var(--accent)}
+body:is(.f-sess,#_._) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
+body:is(.f-lsc,#_._) .mo-hold{right:68px}
+body:is(.f-sess,#_._) .mo-hold.mo-head{position:static;box-shadow:none}
+body:is(.f-sess,#_._) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
+body:is(.f-sess,#_._) .mo-hold[aria-pressed="true"]{color:var(--accent)}
 .mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-body:has(#dlg[open]) .mo-hold{display:none!important}
+body:is(.f-dlg,#_._) .mo-hold{display:none!important}
 html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
 /* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
 .fpane > .flist:first-child{margin-top:0}
@@ -13726,7 +13728,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-card .pr-book{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
 .pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
 /* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
-body:has(#prStage) #toast.toast{z-index:1001}
+body:is(.f-pres,#_) #toast.toast{z-index:1001}
 /* the 3rd talk of a term on the free plan: the shared locked look, over a preview made from the talk's own slides */
 .pr-lk-sheet .sb-locked{min-height:280px;border-radius:16px}
 .pr-lk-prev{display:grid;gap:12px;padding:14px}
@@ -14468,18 +14470,18 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 /* A study session reads as one column: the header, progress, card, its buttons and the companion all share the card's width,
    so the eye goes straight down the middle. On phones the card grows into the free space, keeping Show Answer and the
    rating buttons low on the screen, where the thumb is, and the card the same size on both sides so nothing jumps on a flip. */
-#view:has(> .flip-cs) > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
-#view:has(> .flip-cs) > .sess-head{width:100%}
-#view:has(> .flip-cs) > .hint-line{text-align:center}
+#view.f-flip > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
+#view.f-flip > .sess-head{width:100%}
+#view.f-flip > .hint-line{text-align:center}
 @media (max-width:639px){
   #view > .flip[class*="cs-"]:not(.has-img){aspect-ratio:auto;height:clamp(180px,calc(100dvh - 560px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px)),460px)}
   /* the progress line and the "Nothing is due" note sit close under the header, and the card takes the space they gave up */
-  #view:has(> .flip-cs) > .sess-head{margin-bottom:6px}
-  #view:has(> .flip-cs) > .progress{margin-top:6px;margin-bottom:0}
-  #view:has(> .flip-cs) > .mini{margin-top:8px;margin-bottom:0}
+  #view.f-flip > .sess-head{margin-bottom:6px}
+  #view.f-flip > .progress{margin-top:6px;margin-bottom:0}
+  #view.f-flip > .mini{margin-top:8px;margin-bottom:0}
   #view > .flip-cs{margin-top:10px}
-  #view:has(> .flip-cs) > .rate{margin-top:14px}
-  #view:has(> .flip-cs) > .rate .rate-btn{min-height:62px}
+  #view.f-flip > .rate{margin-top:14px}
+  #view.f-flip > .rate .rate-btn{min-height:62px}
 }
 /* ===== module: 99-focus-sprout.css: Focus Sprout, the Focus Garden and Block Distracting Apps (01-focus-sprout.js) ===== */
 .sp-plant{--pot:#C8734A;--sp-leaf:var(--leaf,#2E9D5B);--sp-leaf-d:color-mix(in srgb,var(--sp-leaf) 68%,#0B2A1C);--sp-dry:#C2A675;--sp-dry-d:#9C8052;display:block;overflow:visible}
@@ -15264,7 +15266,7 @@ dialog:has(.prv-ws){width:min(1320px,calc(100% - 24px));height:min(94vh,1400px)}
 /* Taking a quiz: the question card is 880px wide and centred, but the title, "Question 1 of 9", Quit and the progress bar ran the
    page's full width, so Quit sat 100px past the card's edge. They share the card's column, as a study session's header does
    (01-study-rewards.css) */
-#view:has(> .q-card) > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
+#view.f-qcard > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
 
 /* Quiz results: the score card is centred (640px) but the Review list of missed questions under it started at the page's left edge,
    so the page read as two unrelated columns. The list and its heading sit under the card, at its width */

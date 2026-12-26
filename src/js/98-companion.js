@@ -1350,9 +1350,9 @@
     spotKind = s.kind;
     document.body.classList.toggle("cp-docked", s.kind === "dock");
     box.hidden = false;
-    document.documentElement.style.setProperty("--cp-reserve", s.kind === "home" ? Math.round(s.fab.right - s.left + 12) + "px" : "0px");
-    // room under the page's last row, so it can scroll clear of the companion
-    document.documentElement.style.setProperty("--cp-pad", s.kind !== "slot" && s.kind !== "dock" && s.top > innerHeight * 0.45 ? Math.round(innerHeight - s.top + 16) + "px" : "0px");
+    // room under the page's last row, so it can scroll clear of the companion (on .wrap, which uses it, and only when it changes: set on
+    // <html>, it restyled the whole page at every step the companion took)
+    { const w = document.querySelector(".wrap"), pad = s.kind !== "slot" && s.kind !== "dock" && s.top > innerHeight * 0.45 ? Math.round(innerHeight - s.top + 16) + "px" : "0px"; if (w && w.style.getPropertyValue("--cp-pad") !== pad) w.style.setProperty("--cp-pad", pad); }
     document.body.classList.toggle("cp-on", true);
     if (box.parentNode !== front) front.appendChild(box);
     box.classList.toggle("cp-h-fab", s.kind === "home");
@@ -1993,7 +1993,7 @@
   function teardown(){
     clearTimers(); clearInterval(tickT); if (act) act.stopAll();
     if (layer) layer.remove(); if (front) front.remove();
-    document.body.classList.remove("cp-on"); document.documentElement.style.removeProperty("--cp-reserve"); document.documentElement.style.removeProperty("--cp-pad");
+    document.body.classList.remove("cp-on"); { const w = document.querySelector(".wrap"); if (w) w.style.removeProperty("--cp-pad"); }
     layer = front = box = act = cur = null; curSig = ""; home = ""; homeSig = ""; vext = null; shrink = 1;
     compChanged();
   }
@@ -3114,21 +3114,26 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   /* A Signature Set worn, as one picture for the Style Shop's tiles and lists (as each companion is one there): an image of its own,
      so many copies of the same companion never share (or lose) each other's colours, and nothing in it animates. Its frame is
      cut to the drawing's own edges, measured once, so every set fills its box the same way whatever the height of its hat */
+  // (measuring a drawing is slow, some 10 ms each on an iPad, so its edges are kept for the next visits, by what was drawn)
+  const setBox = {k: "studyboard:setBoxes", m: null, t: 0,
+    all(){ if (!this.m) { try { this.m = JSON.parse(localStorage.getItem(this.k) || "{}") || {}; } catch (e) { this.m = {}; } } return this.m; },
+    put(k, b){ const m = this.all(), ks = Object.keys(m); if (ks.length > 300) ks.slice(0, 100).forEach(x => delete m[x]); m[k] = [b.x, b.y, b.width, b.height].map(n => +n.toFixed(2)); clearTimeout(this.t); this.t = setTimeout(() => { try { localStorage.setItem(this.k, JSON.stringify(m)); } catch (e) {} }, 1200); }};
   const setPics = {}, SET_DROP = ".cp-e-happy,.cp-e-sleepy,.cp-mouth>g:not(.cp-m-neutral),.cp-prop,.cp-zs";
   function setPicUrl(c, st){
     const wear = setOn(c, st), key = c.id + "|" + fp(wear.join() + "|" + JSON.stringify(tintsNow()) + "|" + JSON.stringify(patsNow()));
     if (setPics[key]) return setPics[key];
     const svg = rigSvg(c, {wear});
     // its edges: drawn once out of sight (without what a still never shows), measured, then taken away
-    let box = null;
-    try {
+    const bk = fp(svg.replace(/-u[0-9a-z]+(?=["')])/g, "")), kept = setBox.all()[bk];
+    let box = Array.isArray(kept) && kept[2] > 0 && kept[3] > 0 ? {x: kept[0], y: kept[1], width: kept[2], height: kept[3]} : null;
+    if (!box) try {
       const host = document.createElement("div"); host.setAttribute("aria-hidden", "true");
       host.style.cssText = "position:fixed;left:-4000px;top:0;width:240px;height:240px;visibility:hidden;pointer-events:none;contain:strict";
       host.innerHTML = svg; document.body.appendChild(host);
       const el = host.querySelector("svg"); el.querySelectorAll(SET_DROP).forEach(n => n.remove());
       el.querySelectorAll("*").forEach(n => { n.style.animation = "none"; n.style.transition = "none"; });
       const b = el.getBBox(); host.remove();
-      if (b && b.width > 0 && b.height > 0) box = b;
+      if (b && b.width > 0 && b.height > 0) { box = b; setBox.put(bk, b); }
     } catch (e) {}
     // (outlines are drawn past each shape's edge, so a little room all round; the box is made square, centred)
     const pad = 4, x = box ? box.x - pad : -18, y = box ? box.y - pad : -18, w = box ? box.width + 2 * pad : 156, h = box ? box.height + 2 * pad : 156, side = Math.max(w, h);
@@ -3170,9 +3175,10 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   // Read the saved pictures a little after start-up, so the shop's lists open ready
   // and make any that are missing (once per device; they're saved), a few at a time in quiet moments
   let warmAll = false;
-  // (not on a phone: reading and making every picture at start-up kept a mid-range phone busy and taps slow; there the
+  const lightDev = () => !!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches;
+  // (not on a phone or an iPad: reading and making every picture at start-up kept a mid-range phone busy and taps slow; there the
   // shop reads and makes them when it opens, as its lists come into view)
-  hook("boot", () => { if (window.matchMedia && matchMedia("(max-width:639px)").matches) return; setTimeout(() => idleTick().then(loadSaved).then(() => { if (Object.keys(BYID).some(id => !pngs[id])) { warmAll = true; warmStills(); } }), 5000); });
+  hook("boot", () => { if (lightDev()) return; setTimeout(() => idleTick().then(loadSaved).then(() => { if (Object.keys(BYID).some(id => !pngs[id])) { warmAll = true; warmStills(); } }), 5000); });
   const swapStill = id => document.querySelectorAll(`img.cp-still[data-still="${CSS.escape(id)}"]`).forEach(im => { im.src = pngs[id]; });
   const saveSoon = () => { clearTimeout(saveT); saveT = setTimeout(() => { if (saved && window.SBUI && SBUI.cacheSet) SBUI.cacheSet(STILL_KEY, saved).catch(() => {}); }, 1500); };
   // Every companion, in quiet moments while the Style Shop is open, so its lists are ready
@@ -3186,7 +3192,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
           while (performance.now() - lastScrollC < 300) await nap(150);
           await idleTick();
           const id = pngQ.shift(), c = BYID[id]; if (!c || c.stub || pngs[id]) continue;
-          if (!warmAll && !document.querySelector(`img.cp-still[data-still="${CSS.escape(id)}"]`) && !(dlg.open && dlg.querySelector(".sheet.shop"))) continue;
+          if (!warmAll && !document.querySelector(`img.cp-still[data-still="${CSS.escape(id)}"]`) && (lightDev() || !(dlg.open && dlg.querySelector(".sheet.shop")))) continue;
           try {
             const h = stillFp(c), b = await stillPng(c);
             pngs[id] = URL.createObjectURL(b); saved[id] = {h, px: stillPx(), blob: b}; saveSoon();

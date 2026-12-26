@@ -2917,26 +2917,26 @@ function cleanFile(r) {
 #lmsSyncIco:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){#lmsSyncIco svg{animation:lsSpin 2.4s ease-in-out 2}}
 @keyframes lsSpin{to{transform:rotate(360deg)}}
-body:has(#dlg[open]) #lmsSyncIco.ls-corner{display:none}
+body:is(.f-dlg,#_._) #lmsSyncIco.ls-corner{display:none}
 #lmsRelog .lr-x:hover{opacity:1;background:color-mix(in srgb,#fff 14%,transparent)}
 @keyframes lrIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){#lmsRelog{animation:none}}
 /* hidden while a sheet is open without display:none, which replayed its slide-in (popping up again) every time a sheet closed */
-body:has(#dlg[open]) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
+body:is(.f-dlg,#_._) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
 #lmsRelog{transition:bottom .2s ease}
 @media (prefers-reduced-motion:reduce){#lmsRelog{transition:none}}
 /* computers: a message sits at the bottom too (32px up from 980px wide), so the notice steps up above it instead of covering its button */
-body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){#lmsRelog{left:calc(50% + 68px);bottom:32px}html[dir="rtl"] #lmsRelog{left:calc(50% - 68px)}body:has(#toast.show) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
+body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){#lmsRelog{left:calc(50% + 68px);bottom:32px}html[dir="rtl"] #lmsRelog{left:calc(50% - 68px)}body:is(.f-toast,#_._) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
 /* Phones: the message was cut to "Brightspace sign..." beside the button. The notice is a card the width of the screen, the message
    can take two lines, and the button says just "Sign In" (the message already says you were signed out) */
 @media (max-width:639px){
   #lmsRelog{left:12px;right:12px;bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));transform:none;max-width:none;border-radius:16px;padding:10px 6px 10px 16px;gap:8px;animation-name:lrInP}
   /* above the tab bar, where the app's other notices sit, and above a message when one shows */
-  body:has(#toast.show) #lmsRelog{bottom:calc(var(--sb-snack-b,84px) + var(--toast-h,52px) + 8px)}
+  body:is(.f-toast,#_._) #lmsRelog{bottom:calc(var(--sb-snack-b,84px) + var(--toast-h,52px) + 8px)}
   /* the Add button steps up above it, as it does for a message */
-  body:has(#lmsRelog) .fab{transform:translateY(-66px)}
-  body:has(#lmsRelog):has(#toast.show) .fab{transform:translateY(calc(-74px - var(--toast-h,52px)))}
+  body:is(.f-relog,#_) .fab{transform:translateY(-66px)}
+  body:is(.f-relog,#_):is(.f-toast,#_._) .fab{transform:translateY(calc(-74px - var(--toast-h,52px)))}
   #lmsRelog .lr-txt{flex:1 1 auto;white-space:normal;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   #lmsRelog .lr-again{display:none}
   #lmsRelog .lr-go{padding:9px 14px}

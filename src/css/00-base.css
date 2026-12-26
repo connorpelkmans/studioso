@@ -2898,9 +2898,9 @@ html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top
 html[data-motion="static"] .sp-dots i{animation:none;opacity:.8}
 .toast.sync-pill{font-variant-numeric:tabular-nums}
 /* with a message showing too, the notice moves up just above it (by the message's own height, which 01-helpers.js measures) */
-html:has(body > #toast.show) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
+html:is(.f-toast-pg,a#_._) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
 /* (on a phone a message in a sheet shows at the top, so there it stays put) */
-@media (min-width:640px){html:has(dialog[open] > #toast.show) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
+@media (min-width:640px){html:is(.f-toast-dlg,a#_._._) dialog[open] > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}}
 /* phones: in the same spot as the message (above the tab bar), so it doesn't sit in the middle of the list */
 @media (max-width:639px){
   .toast.sync-pill{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));max-width:calc(100vw - 24px)}

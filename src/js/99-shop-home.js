@@ -22,18 +22,25 @@
   const compKey = th => { try { return window.SBCOMP && SBCOMP.themes().includes(th) ? th : "plain"; } catch (e) { return "plain"; } };
   const compsOf = th => { try { return window.SBCOMP ? SBCOMP.list(compKey(th)).map(c => c.id) : []; } catch (e) { return []; } };
   const allComps = () => { try { return window.SBCOMP && SBCOMP.all ? SBCOMP.all() : []; } catch (e) { return []; } };
-  const compName = id => (allComps().find(c => c.id === id) || {}).name || "";
+  const compName = id => (byId("comp").get(id) || {}).name || "";
   const curComp = () => { try { return window.SBCOMP && SBCOMP.current ? SBCOMP.current() || "" : ""; } catch (e) { return ""; } };
   const tpThemes = () => { try { return T() && T().ordered ? T().ordered() : []; } catch (e) { return []; } };
   const rec = th => { try { return T() && T().rec ? T().rec(th) : null; } catch (e) { return null; } };
   // A theme collection's piece shows only while its theme is in the shop (the same rule as the shop's own lists); a hidden
   // theme's pieces would otherwise read as free and owned
-  const shown = x => { if (!x || !x.theme) return true; try { return T() && T().themes ? T().themes().includes(x.theme) : SKINS.some(s => s.id === x.theme); } catch (e) { return false; } };
+  // The shop's lists, worked out once per drawing: a page asks for a name hundreds of times, and each one built its whole list again
+  // (that was most of the wait when the shop opens). Forgotten as soon as the drawing is done, and at the start of each (fresh).
+  let MEMO = null;
+  const fresh = () => { MEMO = null; };
+  const once = (k, f) => { if (!MEMO) { MEMO = new Map(); Promise.resolve().then(fresh); } if (!MEMO.has(k)) MEMO.set(k, f()); return MEMO.get(k); };
+  const listOf = kind => once("list:" + kind, () => LIST[kind] ? LIST[kind]() : []);
+  const byId = kind => once("by:" + kind, () => { const m = new Map(); listOf(kind).forEach(x => { if (!m.has(x.id)) m.set(x.id, x); }); return m; });
+  const shown = x => { if (!x || !x.theme) return true; try { return once("themes", () => new Set(T() && T().themes ? T().themes() : SKINS.map(s => s.id))).has(x.theme); } catch (e) { return false; } };
   const LIST = {skin: () => SKINS.filter(s => !s.photo), card: () => CARD_STYLES.filter(c => c.id !== "theme" && shown(c)), note: () => NOTE_SHAPES, pin: () => PINS.filter(shown), sticker: () => STICKER_PACKS.filter(shown), comp: () => allComps(), aset: () => setList()};
   // Signature Sets (98-comp-sets*.js through SBCOMP): each comes with the Collection of the theme it's made to match, or on its own
   const SC = () => window.SBCOMP && SBCOMP.setList ? SBCOMP : null;
-  const setList = () => { try { return SC() ? SC().setList() : []; } catch (e) { return []; } };
-  const setBy = id => setList().find(x => x.id === id) || null;
+  const setList = () => { try { return SC() ? once("sets", () => SC().setList()) : []; } catch (e) { return []; } };
+  const setBy = id => byId("aset").get(id) || null;
   const setsFor = th => { try { return SC() ? SC().setsFor(th) : []; } catch (e) { return []; } };
   const setNow = () => { try { return SC() && SC().setNow ? SC().setNow() : ""; } catch (e) { return ""; } };
   // the theme in use's own sets first, then every other in the order they're made
@@ -41,7 +48,7 @@
   const CM = () => window.SBCMSTYLE || null;
   const cmOwns = id => !!CM() && !!(CM().owned ? CM().owned(id) : CM().free(id));
   const cmSale = () => CM() ? CM().ids().filter(id => id !== "theme" && id !== "plain") : [];
-  const find = (kind, id) => (LIST[kind] ? LIST[kind]() : []).find(x => x.id === id) || null;
+  const find = (kind, id) => byId(kind).get(id) || null;
   const nameOf = (kind, id) => kind === "cm" ? (CM() ? CM().name(id) : "") : kind === "comp" ? compName(id) : String((find(kind, id) || {}).name || "").replace(/\s*\(Default\)\s*$/i, "");
   const tierOf = (kind, id) => { try { return itemTier(kind, id); } catch (e) { return "free"; } };
   const inUse = (kind, id) => {
@@ -150,7 +157,8 @@
     return `<div class="sbh-top${feat ? "" : " solo"}">${feat}${build}</div>`;
   }
   function rowHtml([tab, kind, ids, title, sub]){
-    const list = ids().filter(id => nameOf(kind, id)).slice(0, 6); if (!list.length) return "";
+    const list = []; for (const id of ids()) { if (nameOf(kind, id)) list.push(id); if (list.length === 6) break; }
+    if (!list.length) return "";
     return `<section class="sbh-row" data-row="${tab}"><div class="sbh-row-h"><h3>${esc(title || NAMES[tab])}</h3><span class="mini">${esc(sub || SUBS[tab])}</span><button type="button" class="link-btn" data-act="sbh-go" data-id="${tab}">See All ›</button></div>
       <div class="sbh-grid">${list.map((id, i) => tile(kind, id, i)).join("")}</div></section>`;
   }
@@ -161,7 +169,7 @@
     return `<div class="sbh-bar"><div class="ui-shop-q" role="search"><input type="search" id="sbhQ" data-noenter placeholder="Search themes, stickers, companions…" aria-label="Search the Style Shop" autocomplete="off" spellcheck="false" enterkeyhint="search" maxlength="40" value="${esc(Q)}"></div>
       <div class="sbh-types" role="group" aria-label="Browse">${TYPES.map(([k, l]) => `<button type="button" class="ui-chip" data-act="sbh-go" data-id="${k}">${l}</button>`).join("")}</div></div>
       <div class="sbh-res" id="sbhRes"${Q ? "" : " hidden"}>${Q ? resultsHtml(Q) : ""}</div>
-      <div class="sbh-home"${Q ? " hidden" : ""}>${heroHtml()}${ROWS.map((r, i) => i < 2 || EAGER ? rowHtml(r) : `<section class="sbh-row sbh-wait" data-wait="${i}"></section>`).join("")}</div>`;
+      <div class="sbh-home"${Q ? " hidden" : ""}>${heroHtml()}${ROWS.map((r, i) => i < 1 || EAGER ? rowHtml(r) : `<section class="sbh-row sbh-wait" data-wait="${i}"></section>`).join("")}</div>`;
   }
   // Searching from the home looks through everything, by name (and a theme's group)
   function resultsHtml(q){
@@ -418,6 +426,7 @@
     for (let i = bc.length; i < ac.length; i++) if (ac[i].parentNode === a) a.removeChild(ac[i]);
   }
   function draw(){
+    fresh();
     const body = frame(); if (!body) return;
     const y = body.dataset.sbh === VIEW ? body.scrollTop : KEEP[VIEW] || 0;
     EAGER = y > 0;
@@ -527,7 +536,7 @@
       // a redraw of the open shop (after using or buying something) builds the sheet again for its header (the Bucks count),
       // but keeps the page that's showing, so it's updated in place rather than drawn from nothing (no flicker or jump)
       const keep = sh && sh.classList.contains("sbh-on") ? sh.querySelector(".sheet-body") : null, kTop = keep ? keep.scrollTop : 0;
-      const r = prev.call(this, "notes");
+      let r; shopShell = true; try { r = prev.call(this, "notes"); } finally { shopShell = false; }
       if (keep) { const nb = sheetOf() && sheetOf().querySelector(".sheet-body"); if (nb && nb !== keep) { nb.replaceWith(keep); keep.scrollTop = kTop; } }
       ui.shopTab = t;
       if (t === "look" && !LOOK) startLook("", "");

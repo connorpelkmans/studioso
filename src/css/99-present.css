@@ -626,7 +626,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-card .pr-book{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
 .pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
 /* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
-body:has(#prStage) #toast.toast{z-index:1001}
+body:is(.f-pres,#_) #toast.toast{z-index:1001}
 /* the 3rd talk of a term on the free plan: the shared locked look, over a preview made from the talk's own slides */
 .pr-lk-sheet .sb-locked{min-height:280px;border-radius:16px}
 .pr-lk-prev{display:grid;gap:12px;padding:14px}

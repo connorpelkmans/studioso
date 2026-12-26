@@ -99,6 +99,7 @@ function renderNow(){
   pageHeadUp(v);
   refreshFab();
   document.body.dataset.view = ui.tab;
+  window.sbFlags && sbFlags();   // (00-core.js)
   const nbs2 = $("#nbScroll"); if (nbs2) fitNoteBoard(); if (nbs2 && nbPos) { nbs2.scrollLeft = nbPos[0]; nbs2.scrollTop = nbPos[1]; }
   const nt2 = $("#noteText");
   if (nt2 && ntVal !== null) { nt2.value = ntVal; if (ntFocus) { nt2.focus(); try { nt2.setSelectionRange(ntSel[0], ntSel[1]); } catch(e){} } }
@@ -115,7 +116,7 @@ function renderNow(){
     let edgeRaf = 0; tlEdges(sc);
     sc.addEventListener("scroll", () => { ui.tlScroll = sc.scrollLeft; if (!edgeRaf) edgeRaf = requestAnimationFrame(() => { edgeRaf = 0; tlEdges(sc); }); }, {passive: true});
   }
-  drawDeps(); fitTodayLine();
+  { const top = todayLineAt(); drawDeps(); if (top > 0) $(".tl-bg .today-line").style.top = top + "px"; }   // (measured together, then drawn: one layout, not two)
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo(0, y);
   restoreBoards(bds);
   if (AUTO_ON) autoKick();
@@ -324,12 +325,13 @@ function boardStep(b, dir){
 // The red today line starts just inside the first course's coloured bar (which is drawn over it), not at a fixed 58px: the date header's
 // real height differs a little with the browser's zoom, and a sliver of the line showed above the bar. (2px in, so rounding at any
 // zoom can't leave a gap; measured in layout pixels, which zoom doesn't change)
-function fitTodayLine(){
-  const l = $(".tl-bg .today-line"); if (!l) return;
-  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return;
+function todayLineAt(){
+  const l = $(".tl-bg .today-line"); if (!l) return 0;
+  const tl = l.closest(".tl"), hs = tl && tl.querySelectorAll(":scope > .tl-headrow"); if (!hs || !hs.length) return 0;
   const h = hs[hs.length - 1], top = h.offsetTop + h.offsetHeight - l.parentElement.offsetTop;
-  if (top > 0) l.style.top = (top + 2) + "px";
+  return top > 0 ? top + 2 : 0;
 }
+function fitTodayLine(){ const t = todayLineAt(); if (t > 0) $(".tl-bg .today-line").style.top = t + "px"; }
 window.addEventListener("resize", () => { try { fitTodayLine(); } catch (e) {} });
 function flashToday(){
   const l = $(".tl-bg .today-line"), d = $(".tl-d.is-today");
