@@ -934,6 +934,13 @@
     const P = v => (v = r1(v)) + (v === 1 ? " pt" : " pts");
     return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${P(goal - gr.minFinal)} under goal`) : gap >= 0 ? `${P(gap)} above goal` : `${P(-gap)} to goal`};
   }
+  // Under the Pass Mark: how far you are from it. (The letter beside it read like your own grade, and the points to your goal belong beside
+  // Target Grade, which already says them.)
+  function passGap(gr){
+    if (gr.current == null) return "";
+    const d = r1(nowOf(gr) - gr.g.pass), n = r1(Math.abs(d));
+    return `<span class="mini">${d === 0 ? "You're right on it" : `You're ${n} ${n === 1 ? "pt" : "pts"} ${d > 0 ? "above" : "below"} it`}</span>`;
+  }
   // The unmarked graded item with the most weight
   function biggestSwing(gr){
     const open = (gr.open || []).filter(t => wOf(t) > 0);
@@ -1260,7 +1267,7 @@
       <div class="gr-headrow"><h3>Where You Stand</h3><span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Unweighted Average</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span>` : ""}<span class="mini">of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}, each counted the same</span></div>
-        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span></div>
+        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}</span>${passGap(gr)}</div>
       </div>
       ${ptsNote(gr)}
       ${breakdownHtml(gr)}
@@ -1269,7 +1276,7 @@
     if (!gr.ts.length) return `<section class="gr-card gr-empty" aria-label="Grades"><p style="margin:0">Add a <b>Grade Weight</b> to assignments, quizzes and exams (in Advanced Settings on each task) to track your grade and see what you need on the rest. Pass mark: <b>${fmtP(g.pass)}</b>.</p><div class="gr-acts">${settingsBtn}</div></section>`;
     // extra credit is listed with the rest, under Marked or Still to Mark, with its own pill
     const marked = gr.ts.concat(gr.xc).filter(t => markPct(t) != null), unmarked = gr.ts.concat(gr.xc).filter(t => markPct(t) == null && !excused(t));
-    const need = needLines(gr), sw = biggestSwing(gr), gg = goalGap(gr);
+    const need = needLines(gr), sw = biggestSwing(gr);
     // Projected Final is shown only when it says something the current grade doesn't (they're usually the same)
     const projSame = gr.projected == null || gr.current == null || fmtP(gr.projected) === fmtP(gr.current);
     if (sw) need.push(`<b>Biggest Swing:</b> ${esc(sw.t.title)} is worth ${fmtW(sw.share)} of the course. Every 10 points on it moves your final grade by ${r1(sw.per10)}.`);
@@ -1280,7 +1287,7 @@
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
-        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span><span class="mini">${g.goal != null && gg ? `<b class="${gg.gap >= 0 ? "gr-ok" : ""}">${esc(gg.text)}</b>` : ""}</span></div>
+        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}</span>${passGap(gr)}</div>
       </div>
       ${ptsNote(gr)}
       ${g.pf ? "" : goalAsk(gr) || goalField(c, gr)}

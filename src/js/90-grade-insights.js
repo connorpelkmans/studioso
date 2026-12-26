@@ -396,7 +396,7 @@
   addSection("course", (gr, card) => {
     // letter cutoff close by, under the three numbers at the top
     const e = edgeOf(gr), top = card.querySelector(".gr-top");
-    if (e && top && !card.querySelector(".gi-edge")) top.insertAdjacentHTML("afterend", `<p class="gi-edge gi-edge-${e.dir}" role="note"><span class="pill">${esc(edgeText(e))}</span> ${esc(edgeLong(gr, e))}</p>`);
+    if (e && top && !card.querySelector(".gi-edge")) top.insertAdjacentHTML("afterend", `<p class="gi-edge gi-edge-${e.dir}" role="note"><span>${esc(edgeLong(gr, e)).replace(esc(edgeText(e)), "<b>$&</b>")}</span></p>`); /* said once: the short form is the bold part of the sentence */
     const html = lostHtml(gr) + compareHtml(gr); if (!html || card.querySelector(".gi-lost,.gi-cmp")) return;
     const gb = card.querySelector(".gr-sub.gb"), wi = card.querySelector(".gr-wi"), marked = [...card.querySelectorAll(".gr-sub")].find(x => !x.classList.contains("gt-sec") && /Marked/.test((x.querySelector("h4") || {}).textContent || ""));
     if (gb) gb.insertAdjacentHTML("afterend", html); else if (wi) wi.insertAdjacentHTML("beforebegin", html); else if (marked) marked.insertAdjacentHTML("beforebegin", html); else card.insertAdjacentHTML("beforeend", html);
