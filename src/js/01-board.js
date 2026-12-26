@@ -1105,15 +1105,16 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
 }
 // Scroll the rail so what is happening now (or next) starts at the left edge
 // Late in the day the cards still to come can be narrower than the strip, leaving empty space on the right once the strip is
-// scrolled to now: they're widened to fill it, each by its share of the time (on phones; on computers the strip fills itself)
+// scrolled to now: they're widened to fill it, each by its share of the time. On computers the strip fills itself while the whole day
+// fits; once it doesn't, it's filled the same way, or it could only scroll part of the way and opened on half a card
 function dtlFill(r){
-  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; delete c.dataset.fill; } });
-  if (!t || r.closest(".dtl-over") || matchMedia("(min-width:900px)").matches) return;
+  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; c.style.flex = ""; delete c.dataset.fill; } });
+  if (!t || r.closest(".dtl-over") || (matchMedia("(min-width:900px)").matches && r.scrollWidth <= r.clientWidth + 1)) return;
   const rest = cs.slice(cs.indexOf(t)); if (!rest.length) return;
   const last = rest[rest.length - 1], used = last.offsetLeft + last.offsetWidth - t.offsetLeft, spare = r.clientWidth - 16 - used;
   if (spare < 8) return;
   const ws = rest.map(c => c.offsetWidth), mins = rest.map(c => Math.max(1, Number(c.style.getPropertyValue("--m")) || 60)), tot = mins.reduce((a, b) => a + b, 0);
-  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.dataset.fill = "1"; });
+  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.style.flex = "none"; c.dataset.fill = "1"; });
 }
 hook("render", () => { document.querySelectorAll(".dtl-rail").forEach(r => { dtlFill(r); const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); if (!r.dataset.edges) { r.dataset.edges = "1"; r.addEventListener("scroll", () => dtlEdges(r), {passive: true}); } }); });
 // The rail fades softly at an edge that has more cards past it, so the card cut off there reads as "scroll for more"

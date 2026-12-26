@@ -15,3 +15,7 @@
   #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:6px}
   .plan.next-first > .next-up{margin-top:8px}
 }
+
+/* 4. Day strip: the last free card keeps room for "Day ends" and its time (a short last stretch cut them off) */
+.dtl-c.fr:has(> .dtl-eod){min-width:126px}
+.dtl-c.fr > .dtl-eod{overflow:visible}
