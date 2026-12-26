@@ -27,3 +27,11 @@
   .next-up .nu-title .nu-tt{margin-right:8px}
   .next-up .nu-title .tag.tag{margin-left:0;margin-right:6px}
 }
+
+/* 6. Notices at the top of the Board: the usual 12px between the rough-week notice, the Notices button and the notices it opens, and
+   before the add bar. On phones Not This Week sits beside Make a Plan (item 3's one line), also when the notice names a crunch: its
+   title keeps the dates, without "(the next 7 days)" */
+#view > .bn-more{display:flex;width:max-content;margin:0 0 12px}
+#view > :not([hidden]) + .bn-more{margin-top:12px}
+#view > :is(.wkr-card,.rw-banner,.crunch-card,.nudge,.gi-dg,.fgs-intro):not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
+@media (max-width:639px){#view > .rw-crunch .cc-away{display:none}}

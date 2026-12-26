@@ -526,12 +526,14 @@
     if (rw.dataset.over) txt.textContent = "A few things can probably move.";
     if (b && rw.dataset.over) {
       b.textContent = b.textContent.replace(/:.*$/, `: ${fmtShort(today)} to ${fmtShort(addDays(today, 6))}`);
-      const away = b.nextSibling; if (away && away.nodeType === 3) away.textContent = " (the next 7 days)";
+      const away = b.nextSibling; if (away && away.nodeType === 3) { const sp = document.createElement("span"); sp.className = "cc-away"; sp.textContent = " (the next 7 days)"; away.replaceWith(sp); }
     }
     // (the banner's sentence in its own element: a phone's one-line notice leaves it to screen readers)
     const say = document.createElement("span"); say.className = "rw-say"; say.append(...txt.childNodes); txt.append(say);
     txt.prepend(t);
     acts.insertBefore(go, hide);
+    // The title already names the crunch: the short button leaves room for all three on one line of a phone
+    const mk = acts.querySelector('[data-act="rw-open"]'); if (mk) mk.textContent = "Make a Plan";
     hide.dataset.crWeek = ws;
     rw.classList.add("rw-crunch"); if (cr.classList.contains("lv4")) rw.classList.add("lv4");
     rw.setAttribute("aria-label", cr.getAttribute("aria-label") || "Heavy week ahead");
