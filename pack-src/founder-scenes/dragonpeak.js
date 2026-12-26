@@ -216,17 +216,27 @@ const hump = (...k) => t => k.reduce((s, [c, w, h]) => s + h * Math.exp(-Math.po
 const mist = (id, x, y, w, h, op = 1) => P(ell(x, y, w * .46, h * .8), `url(#${id}ms)`, `opacity="${op}"`) + blade(id, x + w * .06, y - h * .1, w * .8, h * .5, op);
 const blade = (id, x, y, w, h, op) => P(`M${PT(x - w / 2, y)}C${PT(x - w * .3, y - h * .5)} ${PT(x - w * .1, y - h * .2)} ${PT(x + w * .06, y - h * .5)}C${PT(x + w * .2, y - h * .8)} ${PT(x + w * .34, y - h * .3)} ${PT(x + w / 2, y)}C${PT(x + w * .28, y + h * .4)} ${PT(x + w * .08, y + h * .2)} ${PT(x - w * .1, y + h * .5)}C${PT(x - w * .26, y + h * .6)} ${PT(x - w * .36, y + h * .3)} ${PT(x - w / 2, y)}Z`, `url(#${id}mist)`, `opacity="${op}"`);
 
-/* ---------- the stair: flights of real steps cut into the rock, a red rail on the open side, lamps at the turns ---------- */
-function flight(c, [x1, y1], [x2, y2], o = {}) { const u = o.u || 1, n = o.n || Math.max(3, Math.round(Math.abs(x2 - x1) / (9.5 * u))), dx = (x2 - x1) / n, dy = (y2 - y1) / n, dir = Math.sign(dx), S = c.stone, de = 6.5 * u, sx = dir * 3 * u, th = 9 * u;
+/* ---------- the stair: one way up, cut into the rock. Every flight ends on the edge of a landing, and the next one leaves the same
+   landing a lane further in. Depth always goes up and to the right (3u, -6.5u), for steps and landings alike ---------- */
+function flight(c, [x1, y1], [x2, y2], u) { const n = Math.max(3, Math.round(Math.abs(x2 - x1) / (9 * u))), dx = (x2 - x1) / n, dy = (y2 - y1) / n, dir = Math.sign(dx), S = c.stone, sx = 3 * u, de = 6.5 * u, th = 9 * u;
   let tr = "", ri = "", fr = `M${PT(x1, y1)}`, jt = "";
-  for (let i = 0; i < n; i++) { const x = x1 + dx * i, y = y1 + dy * i, ny = y + dy; ri += poly([[x, y], [x, ny], [x + sx, ny - de], [x + sx, y - de]]); tr += poly([[x, ny], [x + dx, ny], [x + dx + sx, ny - de], [x + sx, ny - de]]); fr += `V${n1(ny)}H${n1(x + dx)}`; if (i % 2) jt += seg(x, y + 1, x, y + th * .5); }
-  fr += `L${PT(x2, y2 + th)}L${PT(x1, y1 + th * .7)}Z`;
-  const cut = poly([[x1, y1], [x1 + sx, y1 - 22 * u], [x2 + sx, y2 - 24 * u], [x2, y2]]);
-  let post = "", cap = "", rail = "", ph = 12 * u; const np = Math.max(2, Math.round(n / 2)); for (let i = 0; i <= np; i++) { const t = i / np, x = lerp(x1, x2, t), y = lerp(y1, y2, t) + (i && i < np ? dy * .5 : 0); post += rect(x - .9 * u, y - ph, 1.8 * u, ph + 1); cap += circ(x, y - ph - .6 * u, 1.3 * u); }
-  rail = seg(x1, y1 - ph + 1.8 * u, x2, y2 - ph + 1.8 * u) + seg(x1, y1 - ph * .45, x2, y2 - ph * .45);
-  return P(cut, c.rk[3], `opacity=".5"`) + P(ri, dir > 0 ? S[2] : S[1]) + P(tr, S[0]) + P(fr, dir > 0 ? S[2] : S[2]) + Sk(jt, S[3], .8 * u, `opacity=".7"`) + `<g stroke="${c.wood[0]}" fill="none">` + `<path d="${rail}" stroke-width="${n1(1.5 * u)}"/></g>` + P(post, c.wood[1]) + P(cap, c.gold[1]); }
-// a landing at a turn: a flagged platform with a stone lamp on its outer corner
-const landing = (c, id, x, y, w, o = {}) => { const u = o.u || 1, S = c.stone, d = 7 * u; return P(poly([[x - w / 2, y], [x - w / 2 + 3 * u, y - d], [x + w / 2 + 3 * u, y - d], [x + w / 2, y]]), S[0]) + P(poly([[x - w / 2, y], [x + w / 2, y], [x + w / 2 - 4 * u, y + 10 * u], [x - w / 2 + 6 * u, y + 11 * u]]), S[2]) + Sk(seg(x - w * .15, y, x - w * .15 + 2 * u, y - d) + seg(x + w * .2, y, x + w * .2 + 2 * u, y - d) + seg(x - w * .3, y + 5 * u, x + w * .3, y + 5 * u), S[3], .8 * u, `opacity=".6"`) + (o.lamp ? lamp(c, id, x + o.lamp * w * .36, y - 1, .62 * u) : ""); };
+  for (let i = 0; i < n; i++) { const x = x1 + dx * i, y = y1 + dy * i, ny = y + dy; if (dir > 0) ri += poly([[x, y], [x, ny], [x + sx, ny - de], [x + sx, y - de]]); tr += poly([[x, ny], [x + dx, ny], [x + dx + sx, ny - de], [x + sx, ny - de]]); fr += `V${n1(ny)}H${n1(x + dx)}`; if (i % 2) jt += seg(x, y + 1, x, y + th * .5); }
+  fr += `V${n1(y2 + th)}L${PT(x1, y1 + th)}Z`;
+  let post = "", cap = ""; const ph = 12 * u, np = Math.max(2, Math.round(n / 2)); for (let i = 0; i <= np; i++) { const t = i / np, x = lerp(x1, x2, t), y = lerp(y1, y2, t) + (i && i < np ? dy * .5 : 0); post += rect(x - .9 * u, y - ph, 1.8 * u, ph + 1); cap += circ(x, y - ph - .6 * u, 1.3 * u); }
+  const rail = seg(x1, y1 - ph + 1.8 * u, x2, y2 - ph + 1.8 * u) + seg(x1, y1 - ph * .45, x2, y2 - ph * .45);
+  return P(ri, S[2]) + P(tr, S[0]) + P(fr, S[2]) + Sk(jt, S[3], .8 * u, `opacity=".7"`) + `<path d="${rail}" stroke="${c.wood[0]}" fill="none" stroke-width="${n1(1.5 * u)}"/>` + P(post, c.wood[1]) + P(cap, c.gold[1]); }
+// a landing at a turn: two lanes deep, flagged, on stone brackets, with the rail carried round its open sides and a lamp in the far corner
+function landing(c, id, [x, y], w, dir, u, o = {}) { const S = c.stone, X = x + dir * w, a = Math.min(x, X), e = Math.max(x, X), sx = 6 * u, de = 13 * u, ph = 12 * u, out = dir > 0 ? e : a; let b = "";
+  b += P([.14, .66].map(t => { const q = lerp(a, e, t), v = 7 * u; return `M${n1(q)} ${n1(y + 8 * u)}h${n1(v)}v${n1(3.6 * u)}h${n1(-.18 * v)}v${n1(3 * u)}h${n1(-.18 * v)}v${n1(2.6 * u)}h${n1(-.28 * v)}v${n1(-2.6 * u)}h${n1(-.18 * v)}v${n1(-3 * u)}h${n1(-.18 * v)}Z`; }).join(""), S[3]) + P(poly([[a, y], [e, y], [e + sx, y - de], [a + sx, y - de]]), S[0]) + P(rect(a, y, e - a, 9 * u), S[2]) + P(rect(a, y, e - a, 2.2 * u), S[1]);
+  b += Sk(seg(a + sx / 2, y - de / 2, e + sx / 2, y - de / 2) + [.34, .68].map(t => seg(lerp(a, e, t), y, lerp(a, e, t) + sx, y - de)).join(""), S[1], .9 * u);
+  if (o.lamp !== 0) b += lamp(c, id, out + sx - dir * 5.5 * u - (dir < 0 ? 0 : 1.5 * u), y - de + 2 * u, .56 * u);
+  if (o.open) return b; const ps = [[x, y], [out, y], [out + sx, y - de]], rl = k => "M" + ps.map(p => PT(p[0], p[1] - k)).join("L");
+  return b + `<path d="${rl(ph - 1.8 * u) + rl(ph * .45)}" stroke="${c.wood[0]}" fill="none" stroke-width="${n1(1.5 * u)}"/>` + P(ps.map(p => rect(p[0] - .9 * u, p[1] - ph, 1.8 * u, ph + 1)).join("") + (w > 24 * u ? rect((x + out) / 2 - .9 * u, y - ph, 1.8 * u, ph + 1) : ""), c.wood[1]) + P(ps.map(p => circ(p[0], p[1] - ph - .6 * u, 1.3 * u)).join("") + (w > 24 * u ? circ((x + out) / 2, y - ph - .6 * u, 1.3 * u) : ""), c.gold[1]); }
+// from a foot [x, y] up through the turns [[x, y, landing width (0: the turn is out of sight), landing options]]. Drawn from the top down, so
+// a lower flight stands in front of the one above it
+function stair(c, id, foot, turns, u) { const f = []; let p = foot; turns.forEach(t => { f.push([p, t]); p = [t[0] + 3 * u, t[1] - 6.5 * u]; });
+  const sh = f.map(([a, b]) => poly([[a[0] + 3 * u, a[1] - 6 * u], [a[0] + 7 * u, a[1] - 17 * u], [b[0] + 7 * u, b[1] - 17 * u], [b[0] + 3 * u, b[1] - 6 * u]])).join("");
+  return P(sh, c.rk[3], `opacity=".42"`) + f.reverse().map(([a, b]) => { const d = Math.sign(b[0] - a[0]); return (b[2] ? landing(c, id, b, b[2], d, u, b[3]) : "") + flight(c, a, b, u); }).join(""); }
 // a stone lamp: foot, shaft, light box with a round opening, a cap with turned-up corners
 const lamp = (c, id, x, y, s) => `<g transform="translate(${PT(x, y)}) scale(${n1(s * 100) / 100})">${P(`M-8 0L-6.5 -5H6.5L8 0ZM-3.2 -5L-2.6 -19H2.6L3.2 -5ZM-7.5 -19L-6 -23H6L7.5 -19Z`, c.stone[2])}${P(rect(-5.5, -34, 11, 11), c.stone[1])}${P(rect(1.5, -34, 4, 11), c.stone[0])}${P(rect(-3.2, -32.4, 6.4, 8), c.lamp)}${P(`M-11 -33Q-6 -35.5 -3 -41H3Q6 -35.5 11 -33L9 -32H-9Z`, c.stone[2])}${P(`M0 -41H3Q6 -35.5 11 -33L9 -32H2Z`, c.stone[1])}${P(circ(0, -43, 2.4), c.stone[1])}</g>` + P(circ(x, y - 28 * s, 26 * s), `url(#${id}lg)`, `opacity="${c.dk ? .9 : .4}"`);
 
@@ -444,7 +454,7 @@ function wide(c, id, o) { let D = "", b = ""; const cx = 640, top = 300;
     + P(taper([[866, 474], [858, 500], [846, 530]], t => 2.6 - 2 * t) + taper([[930, 472], [926, 490], [912, 512]], t => 2.4 - 2 * t), c.rk[3]);
   // the plateau's edge, then the stair, from the bridge's foot up to the temple
   b += P(poly([[492, 306], [520, 298], [780, 298], [800, 304], [796, 311], [660, 309], [500, 313]]), c.rk[0]);
-  const u = 1.05; b += [[[476, 712], [604, 668]], [[640, 662], [508, 604]], [[500, 498], [640, 470]], [[676, 462], [560, 420]], [[566, 340], [630, 306]]].map(([p, q]) => flight(c, p, q, {u})).join("") + landing(c, id, 622, 664, 42, {u, lamp: 1}) + landing(c, id, 658, 464, 42, {u, lamp: 1}) + landing(c, id, 646, 305, 36, {u});
+  const u = 1.05; b += P(poly([[456, 706], [486, 706], [490, 700], [462, 698]]), c.stone[0]) + P(rect(456, 706, 30, 9), c.stone[2]) + stair(c, id, [485, 706], [[600, 664, 40], [452, 579, 0]], u) + stair(c, id, [462, 520], [[636, 466, 40], [536, 411, 0]], u) + stair(c, id, [540, 354], [[626, 306, 34, {lamp: 0, open: 1}]], u);
   b += at(470, 360, .74, tree(id, 0), true) + at(452, 560, .55, tree(id, 1)) + at(740, 520, .5, tree(id, 0));
   // the temple and its yard
   b += at(530, 301, .86, plum(c)) + at(498, 305, .86, bellHouse(c, id)) + at(cx, 301, .84, pagoda(c, id)) + lamp(c, id, 762, 302, .8);
@@ -514,7 +524,7 @@ function tall(c, id, o) { let D = "", b = ""; const cx = 172, top = 268, PI = Ma
   const lg = [[232, 402], [270, 404], [330, 406], [392, 408], [397, 413], [384, 422], [362, 430], [344, 446], [320, 456], [313, 472], [311, 520], [301, 560], [270, 622], [250, 560]];
   b += P(poly(lg), c.rk[1]) + P(poly([[232, 414], [308, 418], [292, 456], [274, 496], [250, 500]]), c.rk[2]) + P(poly([[330, 414], [395, 413], [384, 422], [362, 430], [344, 446], [332, 450]]), c.rk[0], `opacity=".5"`) + P(poly([[232, 402], [270, 404], [330, 406], [392, 408], [397, 413], [350, 415], [290, 413], [240, 414]]), c.rk[0]) + P(crack([[308, 417], [304, 432], [296, 448]], 2.4) + crack([[350, 415], [346, 428], [338, 440]], 2.2), c.rk[3]);
   b += P(poly([[78, 273], [96, 267], [262, 267], [274, 272], [270, 277], [180, 275], [84, 278]]), c.rk[0]);
-  const u = .78; b += [[[250, 706], [312, 664]], [[296, 654], [226, 610]], [[238, 602], [300, 566]], [[96, 438], [196, 414]], [[206, 408], [130, 376]], [[124, 296], [164, 273]]].map(([p, q]) => flight(c, p, q, {u})).join("") + landing(c, id, 306, 660, 30, {u, lamp: 1}) + landing(c, id, 230, 606, 30, {u, lamp: -1}) + landing(c, id, 206, 412, 28, {u, lamp: 1}) + landing(c, id, 176, 272, 26, {u});
+  const u = .78; b += stair(c, id, [250, 706], [[293, 662, 25], [226, 611, 26], [284, 566, 24], [140, 478, 0]], u) + stair(c, id, [84, 444], [[194, 413, 26], [116, 370, 0]], u) + stair(c, id, [108, 304], [[163, 272, 24, {lamp: 0, open: 1}]], u);
   b += at(62, 318, .56, tree(id, 0), true);
   b += at(100, 269, .62, plum(c)) + at(80, 272, .62, bellHouse(c, id)) + at(cx + 4, 269, .6, pagoda(c, id)) + lamp(c, id, 260, 270, .56);
   if (c.dk) b += warm(id, 172, 278, 120, 22, .5) + warm(id, 316, 646, 44, 34, .5) + warm(id, 222, 594, 44, 34, .5) + warm(id, 214, 398, 44, 30, .5);
