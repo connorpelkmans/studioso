@@ -419,6 +419,11 @@ function relDue(t){
   if (t.time) s += ", " + fmtTime(t.time);
   return s;
 }
+// A row's short due date ("Due Sat", "Due tomorrow", "3 days late"); its tooltip has the whole one
+function dueShort(t){
+  const n = t.due ? dayDiff(todayISO(), t.due) : 0;
+  return !t.due ? "No due date" : n < 0 && t.status !== "done" || n === 0 || n === 1 ? relDue(Object.assign({}, t, {time: ""})) : "Due " + (n > 1 && n < 7 ? parse(t.due).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(t.due));
+}
 function dueDate(t){ const d = parse(t.due); if (t.time) { const [h, m] = t.time.split(":").map(Number); d.setHours(h, m); } else d.setHours(23, 59); return d; }
 function soonBadge(t){
   if (t.status === "done" || !t.due) return "";

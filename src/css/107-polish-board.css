@@ -41,3 +41,9 @@
 @media (max-width:639px){
   #view .plan-notes .pn > .pn-acts{grid-column:2;justify-content:flex-start;margin-left:0}
 }
+
+/* 8. Full Ranking: each row ends in its due date (it was a raw score), and the link's counts are badges like the ones beside it */
+.plan-row .alloc.rk-due{min-width:92px;font-weight:600;white-space:nowrap}
+.plan-row .alloc.rk-due.late{color:var(--late)}
+.plan-foot .pf-link > .pe-dot{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted);margin-left:2px}
+@media (max-width:600px){.plan .plan-foot .pf-link.pf-link > .pe-dot{display:inline-grid;vertical-align:middle;text-decoration:none}}
