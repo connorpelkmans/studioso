@@ -11,15 +11,15 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "australia", name: "Australia", group: "world", desc: "A tin-roofed homestead on red earth, with a ghost gum, a wind pump and a kangaroo whose joey keeps looking out.",
-      light: ["#FBF4E6", "rgba(169,68,42,.08)", "#FFFCF4", "#2E1D18", "#6E5548", "#E8D6B8", "#F5E8CF", "#FFFEF9", "#A9442A", "#E9AC42", "#FFFFFF", "#6C302E", "#1D4886", "#F6ECD6", "#F3CC74"],
-      dark: ["#15100D", "rgba(238,154,82,.07)", "#1F1813", "#F3E9D6", "#B9AB97", "#3A2D24", "#2B211A", "#191310", "#EE9A52", "#93B4B4", "#22120A", "#7A4426", "#0E1519", "#E4DCCB", "#6E4A1C"],
-      glow: ["linear-gradient(180deg,#2B62AC,#A9BFAE 48%,#EFCB8E)", "linear-gradient(180deg,#0B131D,#1F2E35 50%,#57483D)"],
-      spine: [lg("#24569C", "#173A70"), lg("#17222A", "#0B1014")], btn: [lg2("#A9442A", "#B9562C"), lg2("#EE9A52", "#F0BC68")]},
-    kit: {motif: "australialeaf", card: ["#FFFCF4", "#F7E9CE"], ink: "#2E1D18", bd: "#E2C79C", mc: "#A9442A", r: 6, notes: ["#F6D3C4", "#D5E0E6", "#F6E2A8", "#F1D9B4", "#DCE2C6", "#EAD6D4"], shape: "folded", pin: "pins", fab: "16px", btn: "8px"},
-    fx: {spawn: (W, H, d, n) => fxFall(W, H, n(30), "australialeaf", d ? ["#64735F", "#3F564A", "#C08A34"] : ["#55684E", "#848F68", "#B4502C"], {sway: 1.7, smin: 8, smax: 13, vmin: 1, vmax: 2})
-      .concat(fxBurst(W, H, n(24), "australiagalah", d ? ["#C46878", "#7D888B", "#E0A6A4"] : ["#DE7488", "#AE4E68", "#969FA4"], [[0.12, 1.02], [0.45, 1.04], [0.82, 1.02]], {smin: 10, smax: 17}).map(p => Object.assign(p, {vr: fxR(-0.02, 0.02)})),
-        fxBurst(W, H, n(8), "australiaroo", d ? ["#9A6340", "#EBA25C"] : ["#B86A3D", "#8A4628"], [[0.25, 1.02], [0.7, 1.02]], {smin: 14, smax: 19}).map(p => Object.assign(p, {vr: fxR(-0.02, 0.02)})))},
-    tag: "Red earth and an outback homestead in the afternoon sun: a white ghost gum, a wind pump, a billabong, a red kangaroo with her joey, a kookaburra and galahs going over"
+    skin: {id: "australia", name: "Australia", group: "world", desc: "A tin-roofed homestead on red earth, with a white gum, a wind pump, the flag out front and a kangaroo with her joey.",
+      light: ["#FFF8F6", "rgba(194,63,53,.07)", "#FFFFFF", "#2E1A22", "#5F444C", "#F4D5CC", "#FDEAE5", "#FFFCFB", "#C23F35", "#E8684A", "#FFFFFF", "#7E2A33", "#0F5464", "#EAF8FA", "#BDEBEF"],
+      dark: ["#10142F", "rgba(255,156,134,.07)", "#181D40", "#F1EEF8", "#B4B0D2", "#31376A", "#232952", "#13183A", "#FF9C86", "#7FCBB0", "#2A0D14", "#8A3A4A", "#0B1030", "#DDE1F4", "#4F3A66"],
+      glow: ["linear-gradient(180deg,#86D8E5,#E6F7F6 50%,#FBCBBA)", "linear-gradient(180deg,#081132,#27306C 55%,#54406C)"],
+      spine: [lg("#125F70", "#0C4654"), lg("#161D48", "#0A0F2C")], btn: [lg2("#C23F35", "#C94A3B"), lg2("#FF9C86", "#FFC09A")]},
+    kit: {motif: "australialeaf", card: ["#FFFFFF", "#FDEFEB"], ink: "#2E1A22", bd: "#F0C6BA", mc: "#C23F35", r: 10, notes: ["#FCD8CF", "#CFEFF3", "#D6EEDB", "#FFEFB8", "#F9D3DF", "#E2E6F6"], shape: "folded", pin: "pins", fab: "16px", btn: "10px"},
+    fx: {spawn: (W, H, d, n) => fxFall(W, H, n(30), "australialeaf", d ? ["#3C7284", "#5E9C97", "#8CC9B0"] : ["#3F8462", "#68AA78", "#97C98B"], {sway: 1.7, smin: 8, smax: 13, vmin: 1, vmax: 2})
+      .concat(fxBurst(W, H, n(24), "australiagalah", d ? ["#D9708F", "#94A4C6", "#EFB2C2"] : ["#EE6E8C", "#C44A70", "#8CA4B5"], [[0.12, 1.02], [0.45, 1.04], [0.82, 1.02]], {smin: 10, smax: 17}).map(p => Object.assign(p, {vr: fxR(-0.02, 0.02)})),
+        fxBurst(W, H, n(8), "australiaroo", d ? ["#E07A66", "#FF9C86"] : ["#D95A48", "#B43E37"], [[0.25, 1.02], [0.7, 1.02]], {smin: 14, smax: 19}).map(p => Object.assign(p, {vr: fxR(-0.02, 0.02)})))},
+    tag: "Red earth and an outback homestead under a wide blue sky: a white gum, a wind pump, the flag of Australia, a waterhole with lilies and a turtle, a kangaroo with her joey, a kookaburra and galahs"
   });
 })();

@@ -10,7 +10,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "skatepark", name: "Skate Park", group: "hobby", desc: "A white concrete skate park by the sea, late in the afternoon, with a painted bowl, a halfpipe, palm trees and a giant lemon on the lemonade stand.",
+    skin: {id: "skatepark", name: "Skate Park", group: "hobby", desc: "A half-painted concrete bowl by the sea, late in the afternoon, with a handful of kids who won't go home until the lights come on.",
       light: ["#F6EEDD", "rgba(31,110,118,.10)", "#FFFCF4", "#2B2A3C", "#625E68", "#E2D3B6", "#EFE3CB", "#FBF5E8", "#1F6E76", "#E6AE45", "#FFFCF4", "#B5492F", "#1F5F67", "#F4E8CF", "#F3D48C"],
       dark: ["#0F2229", "rgba(230,174,69,.07)", "#17313A", "#F1E9D6", "#A9B8B2", "#2B4A51", "#203F47", "#132A32", "#E6AE45", "#EFC474", "#1B2126", "#7D4A34", "#0B1B21", "#DDE3D2", "#6E5626"],
       glow: ["linear-gradient(180deg,#B4D0B6,#F1D3A3 55%,#E8D6B6)", "linear-gradient(180deg,#0B1E26,#2C5150 55%,#23434A)"],
@@ -19,6 +19,6 @@
     fx: {spawn: (W, H, d, n) => fxBurst(W, H, n(15), "skboard", d ? ["#C9573B", "#E6AE45", "#3F908F", "#EADDBD"] : ["#DB6749", "#E6AE45", "#2F8C90", "#2B2A3C"], [[0.16, 1.03], [0.55, 1.05], [0.9, 1.03]], {smin: 14, smax: 21})
       .concat(fxBurst(W, H, n(22), "skpaint", d ? ["#C9573B", "#E6AE45", "#EADDBD"] : ["#DB6749", "#E6AE45", "#2F8C90"], [[0.3, 1.02], [0.72, 1.02]], {smin: 8, smax: 19}),
         fxBurst(W, H, n(12), "skwheel", d ? ["#EADDBD", "#E6AE45"] : ["#F4E8CF", "#E6AE45", "#DB6749"], [[0.08, 1.02], [0.6, 1.02]], {smin: 7, smax: 11}))},
-    tag: "A skate park by the sea: a tiled concrete bowl with a mural of a sun and a wave, a halfpipe, wide steps with a rail, a yellow lemonade stand with a giant lemon on its roof, palm trees, a pier and three skaters"
+    tag: "A skate park by the sea: a concrete bowl with a half-finished mural, a plywood halfpipe, a lemonade stand with a big lemon on its roof, and kids riding: one carving the wall on a skateboard, one leaning a wheelchair through a turn"
   });
 })();

@@ -34,7 +34,7 @@
           pet: ["Heh! Mind the tail, it comes off!", "Ooh, right between the spots!"],
           hello: ["You made it! Park's all ours!", "Hey you! Grab a board!"],
           morning: ["Morning! The concrete's still cool!", "Nobody's here yet. First run's yours!"],
-          night: ["They're switching the lights off. Time to roll home.", "One more run? No. Bed."],
+          night: ["They're switching the floodlights off. Time to roll home.", "One more run? No. Bed."],
           focus: ["Eyes where you want to go.", "Quiet now. This is the tricky part."],
           done: ["You landed it! You actually landed it!", "Clean! Roll away like it was nothing!"],
           task: ["Stomped it!", "Clack clack! That's boards on the coping, for you!", "And that's another trick down!", "Smooth! Do the next one!"],
