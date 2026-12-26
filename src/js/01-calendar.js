@@ -1383,12 +1383,49 @@ function pageHeadUp(v){
 function pgFit(){
   const w = document.querySelector("#view > .pg-rwrap"), r = w && w.querySelector(".pg-right"), t = w && w.previousElementSibling;
   if (!w || !r || !t) return;
-  // first the tabs take their short names (Maps, Writing); only if that's still too wide do the buttons go under them
-  pgLead(false);
-  const v = document.getElementById("view"), over = () => { const tr = (t.querySelector(".pg-tabs") || t).getBoundingClientRect(), rr = r.getBoundingClientRect(); return rr.width && tr.right + 12 > rr.left; };
-  w.classList.remove("pg-below"); v.classList.remove("pg-short");
-  if (over()) { v.classList.add("pg-short"); if (over()) w.classList.add("pg-below"); }
+  pgLead(false); w.classList.remove("pg-below");
+  if (!rowTight(r, () => { const tr = (t.querySelector(".pg-tabs") || t).getBoundingClientRect(), rr = r.getBoundingClientRect(); return rr.width > 0 && tr.right + 12 > rr.left; })) w.classList.add("pg-below");
   pgLead(true);
+}
+// Making the page's buttons fit on the tabs' line. First every button takes its short name (Course Library > Library); then, one at a
+// time and only as many as it takes, they become round icon buttons (the full name is the button's label and tip), the ones whose
+// icon says the most first. Returns false when even that is too wide: the buttons then go on their own line, with their full names.
+// The tabs never change for this, so they're the same on every page. act: [short name, order (lower becomes an icon sooner), icon for a
+// button that has none]
+const ROW_BTN = {
+  "pub-explore": ["", 1], "pro-pr-open": ["", 1], "pro-recap-open": ["Recap", 2], "gp-opts": ["", 1], "cal-sync": ["Sync", 2, '<rect x="3" y="4.5" width="18" height="16.5" rx="2.5"/><path d="M3 9.5h18M8 2.5v4M16 2.5v4M9 15.2l2.2 2.2 4-4.2"/>'],
+  "lib-open": ["Library", 3, '<path d="M4 5h4v15H4zM8 5h4v15H8z"/><path d="M12.6 6.2l3.8-1.1 3.9 14.3-3.8 1.1z"/>'], "ws-lib": ["Library", 3, '<path d="M4 5h4v15H4zM8 5h4v15H8z"/><path d="M12.6 6.2l3.8-1.1 3.9 14.3-3.8 1.1z"/>'],
+  "ws-zot": ["", 4], "grp-share-menu": ["Share", 4], "grp-share-any": ["Share", 4], "pr-join-code": ["Join", 4], "pde-scan": ["Scan", 2], "pdt-tools": ["Tools", 3], "cl-open": ["", 1],
+  "pro-ins-open": ["", 4], "pro-coach-grades": ["", 4], "sch-notices": ["", 3, '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>'], "note-photo": ["Photo", 3], "note-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'],
+  "wb-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'], "wb-all": ["Boards", 2, '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'], "wb-ai": ["Cards", 3]
+};
+const rowBtnOf = b => ROW_BTN[b.dataset.act] || (b.matches(".cm-sortb") ? ["", 1] : null);
+// a button's name in its own element, with its short one beside it (once per button: the page's redraw makes new ones)
+function rowBtnReady(b, d){
+  if (b.querySelector(":scope > .pgb-f")) return;
+  const named = c => c.nodeType === 3 ? c.data.trim() : c.nodeType === 1 && c.matches("span:not(.pro-badge,.free-tag,.mini,.ai-ic,.nb-photo-ai,.fs-dot,.sch-ntc-n)") && c.textContent.trim();
+  const parts = [...b.childNodes].filter(named); if (!parts.length) return;
+  const f = document.createElement("span"); f.className = "pgb-f"; parts[0].before(f); parts.forEach(c => f.append(c));
+  const full = f.textContent.replace(/\s+/g, " ").trim();
+  if (d[0]) { const s = document.createElement("span"); s.className = "pgb-s"; s.textContent = d[0]; f.after(s); }
+  if (d[2]) f.insertAdjacentHTML("beforebegin", `<svg class="pgb-i" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d[2]}</svg>`);
+  if (b.matches("button")) { if (!b.hasAttribute("aria-label")) { const n = b.querySelector(":scope > .sch-ntc-n"); b.setAttribute("aria-label", full + (n ? ` (${n.textContent.trim()})` : "")); } if (!b.title && !b.dataset.tip && !b.dataset.tipfull) b.title = full; }
+}
+function rowTight(r, over){
+  const all = [...r.children].map(b => [b, rowBtnOf(b)]).filter(x => x[1]), wide = () => { r.classList.remove("pgb-short"); all.forEach(x => x[0].classList.remove("pgb-ic")); };
+  wide(); if (!over()) return true;
+  all.forEach(x => rowBtnReady(x[0], x[1]));
+  r.classList.add("pgb-short"); if (!over()) return true;
+  for (const [b] of all.sort((x, y) => x[1][1] - y[1][1])) { b.classList.add("pgb-ic"); if (!over()) return true; }
+  wide(); return false;
+}
+// Today's Plan and Task Board: the same for what's beside their tabs (Time Today; the course filter and Group By)
+function boardRowFit(){
+  const row = document.querySelector("#view > .bview-row"), t = row && row.querySelector(":scope > .pg-tabs"), c = row && row.querySelector(":scope > .bv-hours, :scope > .board-ctl");
+  if (!t || !c) return;
+  row.classList.remove("pg-below");
+  const cr = c.getBoundingClientRect();
+  if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
 }
 // iPad: when the page's buttons are on their own line under the tabs, the course filter (on its own line under them) moves up
 // to the start of theirs, where there's room for it, so it's one line, filter at the left and the buttons at the right
@@ -1407,12 +1444,12 @@ function pgLead(on){
   if (need > r.clientWidth) return;
   pick.classList.add("pg-lead"); r.prepend(pick); row.classList.add("pg-lead-home");
 }
-addEventListener("resize", () => requestAnimationFrame(pgFit));
+addEventListener("resize", () => requestAnimationFrame(() => { pgFit(); boardRowFit(); }));
 // Everything on a page that's placed by measuring it, done in the redraw itself, before it's drawn on screen. (A queued redraw already
 // runs in an animation frame, so work it left to requestAnimationFrame came one frame late: the buttons flashed over the tabs, then
 // jumped to their own line, on every redraw behind an open sheet.) Checked once more a frame later, for anything filled in since.
 function pageFit(){
-  const fit = () => { try { pgFit(); schPillsFit(); } catch (e) { console.warn("page fit", e); } };
+  const fit = () => { try { pgFit(); schPillsFit(); boardRowFit(); } catch (e) { console.warn("page fit", e); } };
   fit(); requestAnimationFrame(fit);
 }
 // Schedule and Due Dates on a computer or iPad: their buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
@@ -1423,10 +1460,10 @@ function schPillsFit(){
   if (!top || !tabs) return;
   const nav = top.querySelector(".sch-nav"); if (!nav) return;
   top.classList.remove("sch-beside", "sch-below"); top.style.removeProperty("--sch-l"); top.style.removeProperty("--sch-up");
-  const tr = (tabs.querySelector(".pg-tabs") || tabs).getBoundingClientRect(), vr = v.getBoundingClientRect(), w = nav.scrollWidth;
+  const tr = (tabs.querySelector(".pg-tabs") || tabs).getBoundingClientRect(), vr = v.getBoundingClientRect();
   // (at the right, ending where the page ends)
-  const left = vr.width - w;
-  if (left < tr.right - vr.left + 16) { top.classList.add("sch-below"); return; }
+  let left = 0;
+  if (!rowTight(nav, () => { left = vr.width - nav.scrollWidth; return left < tr.right - vr.left + 12; })) { top.classList.add("sch-below"); return; }
   top.classList.add("sch-beside"); top.style.setProperty("--sch-l", left + "px");
   // (the holder's top is under the tabs: the buttons' bottom goes up by that gap, to the tabs' bottom)
   top.style.setProperty("--sch-up", Math.max(0, top.getBoundingClientRect().top - tr.bottom) + "px");

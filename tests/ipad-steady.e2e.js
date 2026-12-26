@@ -52,13 +52,22 @@ async function run(b, name, w, h, touch, reducedMotion){
   ok(!(await page.locator('.sch-bar [data-act="cal-today"]').isDisabled()), `${name}: the next month's arrow works, and Today comes on`);
   await page.click('.sch-bar [data-act="tl-mode"][data-id="bars"]'); await page.waitForTimeout(400); x = await look();
   ok(level(x) && x.pick && ["tl-today", "tl-mode", "tl-zoom"].every(a => x.barActs.includes(a)), `${name}: Due Dates (timeline): Today, Timeline / Month and Days / Weeks / Term in the bar`);
+  // every page's buttons are on the tabs' line, readable or labelled, and the tabs are the same on each page of a set
+  const names = {};
+  for (const [t, set, tabs] of [["Courses", {tab: "courses", courseTab: ""}, "c"], ["Grades", {tab: "courses", courseTab: "grades"}, "c"], ["Writing Studio", {tab: "courses", courseTab: "writing"}, "c"], ["Files", {tab: "files", courseTab: ""}, "c"], ["Flashcards", {tab: "flashcards", rvView: "cards"}, "r"], ["Quizzes", {tab: "flashcards", rvView: "quizzes"}, "r"], ["Concept Maps", {tab: "flashcards", rvView: "maps"}, "r"], ["Presentations", {tab: "flashcards", rvView: "present"}, "r"], ["Notes", {tab: "notes"}, "n"]]) {
+    await go(set);
+    const y = await page.evaluate(() => { const T = document.querySelector("#view .pg-tabs"), t = T.getBoundingClientRect(), v = document.getElementById("view").getBoundingClientRect(); return {tabs: T.innerText.replace(/\s+/g, " ").trim() + "@" + Math.round(t.width), btns: [...document.querySelectorAll("#view .pg-rwrap .pg-right > *")].filter(e => e.getClientRects().length).map(e => { const r = e.getBoundingClientRect(); return {n: e.innerText.trim() || e.getAttribute("aria-label") || "", ok: r.width > 30 && r.left > t.right && r.right <= v.right + 1 && r.bottom <= t.bottom + 2 && r.top > t.top - 4}; })}; });
+    ok(y.btns.length && y.btns.every(q => q.ok && q.n), `${name}: ${t}: its buttons are beside the tabs (${y.btns.map(q => q.n.replace(/\s+/g, " ")).join(", ")})`);
+    if (names[tabs]) ok(names[tabs] === y.tabs, `${name}: ${t}: the same tabs as the pages beside it (${y.tabs})`); names[tabs] = y.tabs;
+  }
+  if (touch) ok(/Maps Present@/.test(names.r) && !/Concept/.test(names.r) && /Studio/.test(names.c) && !/Writing/.test(names.c), `${name}: the tabs have the phone's short names`);
   ok(!errs.length, `${name}: no page errors ${errs.join(" | ")}`);
   await ctx.close();
 }
 (async () => {
   await new Promise(r => server.listen(0, r)); const b = await chromium.launch({executablePath});
   try {
-    await Promise.all([run(b, "iPad sideways", 1194, 834, true, "no-preference"), run(b, "iPad upright, Reduce Motion", 834, 1194, true, "reduce"), run(b, "computer", 1366, 860, false, "no-preference")]);
+    await Promise.all([run(b, "iPad sideways", 1194, 834, true, "no-preference"), run(b, "iPad upright, Reduce Motion", 834, 1194, true, "reduce"), run(b, "iPad mini upright", 744, 1133, true, "no-preference"), run(b, "small iPad sideways", 1024, 768, true, "no-preference"), run(b, "computer", 1366, 860, false, "no-preference")]);
     console.log(`ipad-steady.e2e: ${n} checks passed`);
   } catch (e) { console.error(e); process.exitCode = 1; }
   finally { await b.close(); server.close(); }

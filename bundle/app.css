@@ -10908,9 +10908,38 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 .dtl-c.ev:is(.now,.next){box-shadow:none;border:2px solid var(--c);border-left-width:5px;padding-left:9px}
 .dtl-c.tk:is(.now,.next){box-shadow:none;border:2px solid var(--c,var(--accent))}
 
-/* Where the page's buttons would cover the tabs, the tabs use their short names */
-#view.pg-short .rv-tabs .rv-long{display:none}
-#view.pg-short .rv-tabs .rv-short{display:inline}
+/* iPads and narrower windows: the tabs have the phone's short names on every page (they depended on how many buttons the page had, so
+   Maps became Concept Maps on the way to Presentations) */
+@media (pointer:coarse),(max-width:1279px){
+  .rv-tabs .rv-long{display:none!important}
+  .rv-tabs .rv-short{display:inline!important}
+  .cf-tabs .ws-tab-long{display:none!important}
+  .cf-tabs .ws-tab-short{display:inline!important}
+}
+/* the smallest iPads (and an iPad mini upright): tabs a little closer together, on every page, so the buttons fit beside them */
+@media (min-width:640px) and (max-width:780px) and (pointer:coarse),(min-width:981px) and (max-width:1100px) and (pointer:coarse){
+  #view .pg-tabs > button{padding-inline:17px!important}
+}
+/* Files' Newest / Name on a touch screen: as tall as the buttons beside it, with its choices inside it (the picked one hung out below) */
+@media (min-width:640px) and (pointer:coarse){
+  #view .pg-right > .segb{height:40px}
+  #view .pg-right > .segb > button{height:34px;min-height:0}
+}
+/* The page's buttons, made to fit beside the tabs (rowTight, 01-calendar.js): short names, then round icon buttons */
+.pgb-s,.pgb-i{display:none}
+.pgb-f{display:inline}
+.pgb-short > .btn > .pgb-f:has(+ .pgb-s){display:none}
+.pgb-short > .btn > .pgb-s{display:inline}
+.pgb-short > .btn .pr-ft-l{display:none}
+.pgb-short > .btn .pr-free-tag .pr-ft-s{display:inline}
+#view .pgb-short > .btn.pgb-ic{position:relative;overflow:visible;width:2.3rem;min-width:2.3rem;height:2.3rem;min-height:0;padding:0!important;gap:0;display:inline-flex;align-items:center;justify-content:center;flex:none;align-self:flex-end}
+.pgb-short > .btn.pgb-ic > :is(.pgb-f,.pgb-s){display:none}
+.pgb-short > .btn.pgb-ic > .pgb-i{display:block}
+.pgb-short > .btn.pgb-ic > .nb-photo-ai{display:none}
+.pgb-short > .btn.pgb-ic > .nb-photo-cam{display:block;width:18px;height:18px}
+.pgb-short > .btn.pgb-ic > svg{top:0!important;margin:0}
+.pgb-short > .btn.pgb-ic > :is(.pr-free-tag,.sch-ntc-n){position:absolute;top:-9px;inset-inline-end:-6px;margin:0}
+.pgb-short > .btn.pgb-ic > .pr-free-tag{font:800 .5rem/1.25 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:1px 4px;border-radius:5px;pointer-events:none;background:#DDF3E4;color:#1F6B3A}
 /* several buttons beside the course picker (Concept Maps: Sort, Import, Recently Deleted): round icon buttons, all on one line */
 @media (max-width:639px){
   .cf-acts.ph-many .btn.small{width:40px;padding:0!important;gap:0}
@@ -14774,10 +14803,10 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 
 /* In-between window sizes (wider than a phone, narrower than the sidebar layout, where the tab bar floats at the bottom).
    Nothing here applies at phone or full sizes. */
-/* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs they take the
+/* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs (boardRowFit, 01-calendar.js) they take the
    line under them, at the right, instead of sitting on top of the second tab */
-@media (min-width:640px) and (max-width:799px){
-  #view > .bview-row:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+@media (min-width:640px){
+  #view > .bview-row.pg-below:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 }
 /* The strip of page that showed under and around the floating tab bar is softened, so half-seen rows don't read as controls */
 @media (min-width:640px) and (max-width:979px){
