@@ -6,7 +6,15 @@ plain people in uneven groups; a blue snack stand; a blue HOME and AWAY scoreboa
 
 **Palette:** mown grass green and pale blue sky, white, red as the lead, scoreboard blue beside it, a little yellow. Night is navy and dark natural green, with two pools of floodlight on the field and warm windows.
 
-**On hold until the owner's yes on the new look:** the loop, the finish moment and everything coloured to match the scene (skin, flashcard, pins, stickers, calculator, concept map).
+**What moves:** clouds drift, their shadow crosses the field, the flags wave, people shift in their seats, smoke rises from the snack stand, birds cross the sky (a plane's lights at night), and the robin hops, pecks and flies between the ball and the corner flag.
+
+**Finishing a task:** a ball curls in from off the field, the net bulges and settles, the crowd stands up with flags, streamers and paper, and the HOME number is turned up by one. The ball stays in the goal.
+
+**Skin:** white and pale green with navy words, a red accent, a lighter scoreboard blue beside it and a deep green sidebar; night is navy with a softer red. The finish burst is small soccer balls, bunting pennants and slips of paper.
+
+**Collection:** stickers of the ball, a red soccer shoe, a pie from the snack stand, a bank of floodlights, the corner flag, a keeper's glove, orange quarters and the trainer's bucket and sponge; Brass Whistle Pin and Mown Stripes Tape; the Behind the Goal flashcard, with the net in one corner and the ball on mown grass.
+
+**Calculator and concept map:** a deep green calculator with white, yellow and red keys; white cards around a blue scoreboard, joined by strips of mown grass.
 
 **Companions:** Dribbles (Old Match Ball), Webster (Frog Goalkeeper), Peep (Brass Whistle).
 
