@@ -680,11 +680,17 @@ function courseTeamHtml(c, staff){
   if (!rows && !c.office) return "<!--team--><!--/team-->";
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
+// The bar under it is the grade itself, with a tick at the goal (it used to be the share marked, so 82% sat over a bar under half full).
+// The goal is named over its tick when there's room beside the grade, and always in the tooltip
+function courseGradeBar(gn){
+  const at = v => Math.max(0, Math.min(100, Number(v))).toFixed(1), g = gn.goal, say = `Grade ${gn.fmt(gn.pct)}${g != null ? `, goal ${gn.fmt(g)}` : ""}`;
+  return `<div class="prog c2-gbar" role="img" aria-label="${esc(say)}" title="${esc(say)}"><span class="track"><i style="width:${at(gn.pct)}%"></i></span>${g != null ? `<i class="c2-gtick" style="left:${at(g)}%">${g >= 62 ? `<span${g > 93 ? ' class="end"' : ""}>Goal ${esc(gn.fmt(g))}</span>` : ""}</i>` : ""}</div>`;
+}
 // The side card on a course's page
 function courseGradeSide(c){
   const gn = window.SBGRADES && SBGRADES.now(c); if (!gn) return "";
   return `<section class="c2-card2 c2-box">${c2Head("grade", "Grade So Far", gn.unw ? "unweighted" : `${esc(gn.fmt(gn.marked))} marked`)}
-    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
+    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div>${courseGradeBar(gn)}` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
 // Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes

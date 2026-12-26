@@ -3,3 +3,11 @@
 /* 25. A course card's "Due Fri" took the course's own colour, so on a red course it looked like "1 late". It's a neutral pill now;
    today and tomorrow stay amber, late work stays red. */
 #view .c2-card .g2-pill:not(.late,.due){background:color-mix(in srgb,var(--ink) 8%,var(--surface));color:color-mix(in srgb,var(--ink) 78%,var(--surface))}
+
+/* 26. Grade So Far on a course page: the bar is the grade, with a small tick where the goal is and its name over it. */
+.c2-gbar{position:relative;margin-top:10px}
+.c2-gbar .track{height:8px;border-radius:99px}
+.c2-side .c2-card2 .c2-gbar .track i{border-radius:99px}
+#view .c2-card2 .c2-gtick{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
+.c2-gtick span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;white-space:nowrap;font:700 .72rem/1.2 var(--body);color:var(--muted)}
+.c2-gtick span.end{left:auto;right:0;transform:none}

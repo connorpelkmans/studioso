@@ -1245,7 +1245,7 @@
   }); };
   window.SBGRADES.waiting = () => waitingOf(grades()).map(t => ({title: t.title, course: courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", weight: wOf(t), ago: waitAgo(t)}));
   window.SBGRADES.goalHtml = c => { try { const gr = courseGrade(c); return gr.ts.length && !gr.g.pf && !gr.unw ? goalField(c, gr) : ""; } catch (e) { return ""; } };
-  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
+  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, goal: gr.g.pf ? null : gr.g.goal, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
   // The Grades tab of one course
   function gradeCard(c){
     const gr = courseGrade(c), g = gr.g, L = p => letterOf(p, g.scale);
