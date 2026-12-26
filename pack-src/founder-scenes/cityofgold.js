@@ -70,6 +70,9 @@ module.exports = (dk, o = {}) => {
   const quad = (a, b, d, e) => poly([a, b, d, e]);
   // the things that light up: by night, and one after another in the finish moment
   const LT = {lamps: [], doors: [], roads: [], fires: [], occ: []};
+  // the finish moment's lights are drawn where the lit thing itself is drawn, so whatever stands in front of it stands in front of its light
+  // too: mark leaves a place in the drawing, and finish() puts the light there. o: a lamp, a door, or {k: what}
+  const MK = [], mark = o => `\u0001${MK.push(o) - 1}\u0001`;
   // a light behind something built in front of it stays dark: every wall is kept with its place in the order of drawing (seen: is the
   // point x, y still in view, for a light that was drawn when there were n walls)
   const seen = (x, y, n) => !LT.occ.some(([a, b, t, u], i) => i >= n && x > a && x < b && y > t && y < u);
@@ -91,7 +94,7 @@ module.exports = (dk, o = {}) => {
   // a flight of steps facing us, from y0 up to y1, its foot at depth D (each step runs back); cheeks: low walls at both sides
   const flight = (x, y0, y1, D, w, n, m, run = 3, cheek = 5) => { let tr = "", ri = ""; const h = (y1 - y0) / n; for (let i = 0; i < n; i++) { const a = p(x - w / 2, y0 + i * h, D + i * run), b = p(x + w / 2, y0 + (i + 1) * h, D + i * run), e = p(x + w / 2, y0 + (i + 1) * h, D + (i + 1) * run), f = p(x - w / 2, y0 + (i + 1) * h, D + (i + 1) * run);
       ri += poly([a, [b[0], a[1]], b, [a[0], b[1]]]); tr += poly([[a[0], b[1]], b, e, f]); }
-    let s = P(ri, m.s) + P(tr, m.t); if (cheek) s += blk(x - w / 2 - cheek, x - w / 2, y0, y1 + 3, D - 2, D + n * run, m) + blk(x + w / 2, x + w / 2 + cheek, y0, y1 + 3, D - 2, D + n * run, m); return s; };
+    const s = P(ri, m.s) + P(tr, m.t); if (!cheek) return s; const L = blk(x - w / 2 - cheek, x - w / 2, y0, y1 + 3, D - 2, D + n * run, m), Q = blk(x + w / 2, x + w / 2 + cheek, y0, y1 + 3, D - 2, D + n * run, m); return x < 0 ? L + s + Q : Q + s + L; };
 
   // ---------- roads ----------
   // a raised road along points [X, D] at height y: a kerb face, the paving with its joints and a few paler and darker slabs, and
@@ -121,8 +124,8 @@ module.exports = (dk, o = {}) => {
   const litAt = (X, y, D) => { const [x, v] = p(X, y, D); let b = 1e9, t = 2; LT.roads.forEach(([a, u, z]) => { const e = Math.hypot(a - x, (u - v) * 1.6); if (e < b) { b = e; t = z; } }); return t; };
   // where a street crosses a lane: one square of paving, no kerbs across the way
   const cross = (X, y, D, w, lw) => pave(X - w / 2 - .4, X + w / 2 + .4, y, D - lw / 2 - .6, D + lw / 2 + .6, {D, rows: Math.max(2, Math.round(lw / 14 * V.s(D) * 1.3)), sw: 17 / Math.max(.6, V.s(D)), seed: Math.round(D) + 7, lit: [[litAt(X, y, D), X - w / 2, X + w / 2]]});
-  // the short path from a lane to a doorstep or the foot of a building's stair
-  const spur = (X, y, d0, d1, w) => { const t = (litAt(X, y, d0) - 1.5) / .8 + 1.6; return road([[X, d0], [X, (d0 + d1) / 2], [X, d1]], y, w, {flat: 1, seed: Math.round(X + d0) % 90 + 100, st: 9, t0: t + .1, t1: t + .3}); };
+  // the short path from a lane to a doorstep or the foot of a building's stair (it runs on a little under the step, which is drawn after it)
+  const spur = (X, y, d0, d1, w) => { d1 += 3; const t = (litAt(X, y, d0) - 1.5) / .8 + 1.6; return road([[X, d0], [X, (d0 + d1) / 2], [X, d1]], y, w, {flat: 1, seed: Math.round(X + d0) % 90 + 100, st: 9, t0: t + .1, t1: t + .3}); };
   // a stretch of the street, from the top of one stair (x0) to the foot of the next (x1): straight over the lane, then a gentle bend
   const street = (x0, x1, y, d0, lf, d1, w, sd, t0, t1) => { const e = d1 - 26, pt = [[x0, d0], [x0, (d0 + lf) / 2], [x0, lf]]; for (let i = 1; i < 5; i++) { const t = i / 5; pt.push([lerp(x0, x1, t * t * (3 - 2 * t)), lerp(lf, e, t)]); } pt.push([x1, e], [x1, d1]); return road(pt, y, w, {flat: 1, seed: sd, t0, t1, st: 12}); };
   // ---------- fire and lamps ----------
@@ -136,9 +139,9 @@ module.exports = (dk, o = {}) => {
     + (dk ? flame(0, -23.4, .5, v) : P("M-3.6 -24.6Q0 -26.6 3.6 -24.6Z", "#5A3A1E")) + P("M-5.4 -24.6H5.4C5 -21 2.8 -19 0 -19C-2.8 -19 -5 -21 -5.4 -24.6Z", mg.f) + P("M-5.4 -24.6H-1.4C-2 -21.6 -1.6 -20 -.8 -19C-3.2 -19.2 -5 -21.4 -5.4 -24.6Z", mg.l) + P("M-5.9 -25.4H5.9V-24H-5.9Z", mg.t);
   sym("lm0", lampArt(0)); sym("lm1", lampArt(1)); sym("lm2", lampArt(2));
   // lamps stand at X, D on ground y; their glows go on later, over the buildings beside them
-  let lampN = 0; const lamp = (X, y, D, s = 1) => { const q = p(X, y, D), k = V.s(D) * s; LT.lamps.push([q[0], q[1], k, 0, LT.occ.length]); return use(id + "lm" + (lampN++ % 3), q[0], q[1], k); };
+  let lampN = 0; const lamp = (X, y, D, s = 1) => { const q = p(X, y, D), k = V.s(D) * s; const o = [q[0], q[1], k, 0, LT.occ.length]; LT.lamps.push(o); return use(id + "lm" + (lampN++ % 3), q[0], q[1], k) + mark(o); };
   // a big fire bowl on a stepped stone foot: burning by day and by night
-  const brazier = (x, y, s, v) => (LT.fires.push([x, y, s]), "") + P(`M${n1(x + 10 * s)} ${n1(y)}l${n1(26 * s)} ${n1(-4 * s)}l${n1(-4 * s)} ${n1(-3 * s)}h${n1(-20 * s)}Z`, c.shade, op(c.sh)) + G(P("M-12 0V-4H12V0Z", ms.s) + P("M-12 -4H12V-5H-12Z", ms.t) + P("M-8.6 -5V-10H8.6V-5Z", ms.f) + P("M-8.6 -5V-10H-3V-5Z", ms.l) + P("M4 -5V-10H8.6V-5Z", ms.s) + flame(0, -21, 1, v) + P("M-13 -22H13C12.4 -14 7 -10 0 -10C-7 -10 -12.4 -14 -13 -22Z", mg.f) + P("M-13 -22H-5C-6 -15 -5 -12 -2.4 -10C-8 -10.6 -12.6 -14.6 -13 -22Z", mg.l) + P("M7 -22H13C12.4 -14.6 8 -10.8 3 -10.2C6 -13 7 -17 7 -22Z", mg.s)
+  const brazier = (x, y, s, v) => { const o = [x, y, s]; LT.fires.push(o); return brazierArt(x, y, s, v) + mark(o); }, brazierArt = (x, y, s, v) => P(`M${n1(x + 10 * s)} ${n1(y)}l${n1(26 * s)} ${n1(-4 * s)}l${n1(-4 * s)} ${n1(-3 * s)}h${n1(-20 * s)}Z`, c.shade, op(c.sh)) + G(P("M-12 0V-4H12V0Z", ms.s) + P("M-12 -4H12V-5H-12Z", ms.t) + P("M-8.6 -5V-10H8.6V-5Z", ms.f) + P("M-8.6 -5V-10H-3V-5Z", ms.l) + P("M4 -5V-10H8.6V-5Z", ms.s) + flame(0, -21, 1, v) + P("M-13 -22H13C12.4 -14 7 -10 0 -10C-7 -10 -12.4 -14 -13 -22Z", mg.f) + P("M-13 -22H-5C-6 -15 -5 -12 -2.4 -10C-8 -10.6 -12.6 -14.6 -13 -22Z", mg.l) + P("M7 -22H13C12.4 -14.6 8 -10.8 3 -10.2C6 -13 7 -17 7 -22Z", mg.s)
     + P("M-14 -23.6H14V-21.4H-14Z", mg.t) + Sk("M-10.6 -17.6Q0 -13 10.6 -17.6", mg.d, .9, op(.6)) + P(circ(0, -15.6, 1.7), c.jade), `translate(${n1(x)} ${n1(y)}) scale(${+s.toFixed(2)})`);
   // the light a fire throws: a halo in the air and a pool on the ground
   const halo = (x, y, r, a = 1) => `<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r)}" fill="${U("lamp")}" ${op(a)}/>`, pool = (x, y, rx, ry, a = 1) => `<ellipse cx="${n1(x)}" cy="${n1(y)}" rx="${n1(rx)}" ry="${n1(ry)}" fill="${U("pool")}" ${op(a)}/>`;
@@ -178,7 +181,7 @@ module.exports = (dk, o = {}) => {
   const door = (x, w, h, g, T = 0) => { const a = w / 2, b = a * .8, f = T ? `M${PT(x - a * .62, 0)}V${n1(-h * .55)}H${n1(x - a)}V${n1(-h)}H${n1(x + a)}V${n1(-h * .55)}H${n1(x + a * .62)}V0Z` : `M${PT(x - a, 0)}L${PT(x - b, -h)}H${n1(x + b)}L${PT(x + a, 0)}Z`, e = Math.max(1, w * .1);
     const fr = T ? "" : P(`M${PT(x - a - e * 1.5, 0)}L${PT(x - b - e * 1.5, -h - e * 1.6)}H${n1(x + b + e * 1.5)}L${PT(x + a + e * 1.5, 0)}Z`, g.f) + P(`M${PT(x - b - e * 2.4, -h)}h${n1(2 * b + e * 4.8)}v${n1(-e * 1.8)}h${n1(-2 * b - e * 4.8)}Z`, g.l);
     return fr + P(f, dk ? c.door : c.door) + (dk ? P(`M${PT(x - a * .5, 0)}L${PT(x - b * .5, -h * .7)}Q${PT(x, -h * .95)} ${PT(x + b * .5, -h * .7)}L${PT(x + a * .5, 0)}Z`, "#FFE9A6", op(.8)) : T ? "" : P(`M${PT(x + a, 0)}L${PT(x + b, -h)}h${n1(-e)}L${PT(x + a - e * 1.2, 0)}Z`, g.l, op(.55))); };
-  const lit = (X, y, D, w, h) => { const q = p(X, y, D), k = V.s(D); LT.doors.push([q[0], q[1], w * k, h * k, LT.occ.length]); };
+  const lit = (X, y, D, w, h) => { const q = p(X, y, D), k = V.s(D); const o = [q[0], q[1], w * k, h * k, LT.occ.length]; LT.doors.push(o); return mark(o); };
   // a carved band: a strip of darker ground with its pattern standing out of it, lit above and shaded below
   const band = (x0, x1, y, h, kind, m, g = c.gold, bg = null) => P(rect(x0, y, x1 - x0, h), bg || m.s, op(bg ? 1 : .75)) + relief(MOTIF[kind](x0 + 1.4, x1 - 1.4, y + h * .16, h * .68), n1(h * .15), g.d, .55, g.l, .5, .7);
   // a roof comb: a tall pierced crest along the roof, stepped at both ends, gold along its edges
@@ -192,9 +195,9 @@ module.exports = (dk, o = {}) => {
     out.push(cast(X - a - 8, X + a + 8, y, D - 8, D + dp, h + ph), blk(X - a - 8, X + a + 8, y, y + ph, D - 9, D + dp + 5, m, 1.5), onF(X, y, D - 9, Sk(`M${-a - 6} -3.4H${a + 6}`, m.s, .9)));
     out.push(flight(X + (q.sx || 0), y, y + ph, D - 22, w * .24, 4, m, 3.2, 3));
     out.push(blk(X - a, X + a, y + ph, y + ph + h, D, D + dp, m, 1));
-    let f = courses(-a + 2, a - 2, h - fh - 3, 6, m, r) + P(rect(-a, -3, w, 3), m.t, op(.7)); const gap = w / nd; for (let i = 0; i < nd; i++) { const dx = -a + gap * (i + .5), dw = q.dw || 11; f += door(dx, dw, h - fh - 6, g, q.T && i % 2); if (i === (nd >> 1)) lit(X + dx, y + ph, D, dw, h * .6); }
+    let lk = "", f = courses(-a + 2, a - 2, h - fh - 3, 6, m, r) + P(rect(-a, -3, w, 3), m.t, op(.7)); const gap = w / nd; for (let i = 0; i < nd; i++) { const dx = -a + gap * (i + .5), dw = q.dw || 11; f += door(dx, dw, h - fh - 6, g, q.T && i % 2); if (i === (nd >> 1)) lk = lit(X + dx, y + ph, D, dw, h * .6); }
     f += P(rect(-a - 1.5, -h + fh, w + 3, 2.4), m.t) + P(rect(-a, -h + fh + 2.4, w, 1.8), m.s, op(.7)) + band(-a + .6, a - .6, -h + 2.4, fh - 4, q.band || "fret", m, g, q.bg ? hz(q.bg, D) : null) + wash(-a, a, h * .8);
-    out.push(onF(X, y + ph, D, f), blk(X - a - 3, X + a + 3, y + ph + h, y + ph + h + 4, D - 3, D + dp + 3, g));
+    out.push(onF(X, y + ph, D, f), lk, blk(X - a - 3, X + a + 3, y + ph + h, y + ph + h + 4, D - 3, D + dp + 3, g));
     if (q.comb) { const cw = w * q.comb; out.push(blk(X - cw / 2, X - cw / 2 + 1, y + ph + h + 4, y + ph + h + 6, D + dp * .5, D + dp * .6, g), onF(X, y + ph + h + 4, D + dp * .45, comb(cw, q.ch || h * .62, g, m, q.cn || 6))); }
     if (q.garden) for (let i = 0; i < 4; i++) out.push(plant(i % 2 ? "bf" : "bu", X - a * .75 + i * a * .5, y + ph + h + 4, D + 14, .8));
     return out.join(""); };
@@ -202,29 +205,29 @@ module.exports = (dk, o = {}) => {
   const temple = (X, y, D, w, tiers, th, q = {}) => { const m = far(c.stone, D), g = far(c.gold, D), out = [cast(X - w / 2, X + w / 2, y, D, D + w * .8, tiers * th * 1.2)], sb = q.sb || w * .1, dd = q.dp || w * .75; let y1 = y;
     for (let i = 0; i < tiers; i++) { const a = w / 2 - i * sb, d0 = D + i * sb, d1 = D + dd - i * sb * .6; out.push(blk(X - a, X + a, y1, y1 + th, d0, d1, m, 2), onF(X, y1, d0, P(rect(-a + 2, -th * .62, 2 * a - 4, th * .3), m.s, op(.5)) + (i % 2 === 0 ? Sk(MOTIF.fret2(-a + 6, a - 6, -th * .6, th * .26), g.l, 1.1) : P([...Array(9)].map((_, k) => circ(-a + 8 + k * (2 * a - 16) / 8, -th * .47, 1.3)).join(""), g.l)) + wash(-a, a, th * .8)), blk(X - a - .6, X + a + .6, y1 + th, y1 + th + 2.4, d0 + 1, d1, i === tiers - 1 ? g : {...m, f: m.l})); y1 += th + 2.4; }
     const sw = w * .2, ns = tiers * 4; out.push(flight(X, y, y1, D - 10, sw, ns, m, (tiers * sb + 8) / ns, 3.4));
-    const s = w * .5 - tiers * sb * .8, sh = q.sh || th * 1.7, ds = D + tiers * sb + 4; out.push(blk(X - s, X + s, y1, y1 + sh, ds, ds + s * 1.2, m, 1.5)); lit(X, y1, ds, 10, sh);
-    out.push(onF(X, y1, ds, door(0, sw * .72, sh * .62, g, q.T) + band(-s + 1.4, s - 1.4, -sh + 1.4, sh * .22, "step", m, g) + wash(-s, s, sh)), blk(X - s - 3, X + s + 3, y1 + sh, y1 + sh + 3.4, ds - 3, ds + s * 1.2 + 2, g), onF(X, y1 + sh + 3.4, ds + s * .5, comb(s * 1.7, q.ch || sh * 1.05, g, m, 4)));
+    const s = w * .5 - tiers * sb * .8, sh = q.sh || th * 1.7, ds = D + tiers * sb + 4; out.push(blk(X - s, X + s, y1, y1 + sh, ds, ds + s * 1.2, m, 1.5));
+    out.push(onF(X, y1, ds, door(0, sw * .72, sh * .62, g, q.T) + band(-s + 1.4, s - 1.4, -sh + 1.4, sh * .22, "step", m, g) + wash(-s, s, sh)), lit(X, y1, ds, 10, sh * .62), blk(X - s - 3, X + s + 3, y1 + sh, y1 + sh + 3.4, ds - 3, ds + s * 1.2 + 2, g), onF(X, y1 + sh + 3.4, ds + s * .5, comb(s * 1.7, q.ch || sh * 1.05, g, m, 4)));
     return out.join(""); };
   // a square tower of stacked storeys, each a little smaller, with openings on every side (as at Palenque)
   const tower = (X, y, D, w, fl, h) => { const m = far(c.stone, D), g = far(c.gold, D), out = [cast(X - w / 2 - 6, X + w / 2 + 6, y, D - 6, D + w, fl * h * .8), blk(X - w / 2 - 7, X + w / 2 + 7, y, y + 8, D - 7, D + w + 6, m, 1)]; let y1 = y + 8; for (let i = 0; i < fl; i++) { const a = w / 2 - i * 2.2, dd = D + i * 2.2, ow = a * .46; out.push(blk(X - a, X + a, y1, y1 + h, dd, dd + 2 * a, m, .8), onF(X, y1, dd, (i ? P(rect(-a * .62 - ow / 2, -h * .72, ow, h * .5) + rect(a * .62 - ow / 2, -h * .72, ow, h * .5) + rect(-ow / 2, -h * .72, ow, h * .5), dk ? c.win : m.d, op(dk ? .9 : .85)) + P(rect(-a * .62 - ow / 2, -h * .22, ow, 1) + rect(a * .62 - ow / 2, -h * .22, ow, 1) + rect(-ow / 2, -h * .22, ow, 1), m.t) : door(0, a * .62, h * .7, g)) + P(rect(-a, -h * .92, 2 * a, h * .1), m.s, op(.5)) + wash(-a, a, i ? h * .4 : h)), blk(X - a - 2.4, X + a + 2.4, y1 + h, y1 + h + 2.6, dd - 2.4, dd + 2 * a + 2, i === fl - 1 ? g : {...m, f: m.l})); y1 += h + 2.6; }
-    lit(X, y + 8, D, 8, h); const a = w / 2 - fl * 2.2, dd = D + fl * 2.2; out.push(blk(X - a, X + a, y1, y1 + 9, dd, dd + 2 * a, g, a * .42), blk(X - a * .5, X + a * .5, y1 + 9, y1 + 13, dd + a * .5, dd + a * 1.5, g, 1.4)); return out.join(""); };
+    out.push(lit(X, y + 8, D, 8, h)); const a = w / 2 - fl * 2.2, dd = D + fl * 2.2; out.push(blk(X - a, X + a, y1, y1 + 9, dd, dd + 2 * a, g, a * .42), blk(X - a * .5, X + a * .5, y1 + 9, y1 + 13, dd + a * .5, dd + a * 1.5, g, 1.4)); return out.join(""); };
   // the observatory: a round tower with a stepped dome on two square terraces (the Caracol at Chichen Itza)
   const observatory = (X, y, D, R2) => { const m = far(c.stone, D), g = far(c.gold, D), out = [cast(X - R2 * 1.7, X + R2 * 1.7, y, D, D + R2 * 2.6, 60)]; out.push(blk(X - R2 * 1.75, X + R2 * 1.75, y, y + 11, D, D + R2 * 3.2, m, 1.5), onF(X, y, D, P(rect(-R2 * 1.75, -8, R2 * 3.5, 2.4), m.s, op(.6)) + wash(-R2 * 1.75, R2 * 1.75, 10)), flight(X, y, y + 11, D - 12, R2 * .7, 5, m, 3, 3), blk(X - R2 * 1.3, X + R2 * 1.3, y + 11, y + 20, D + 9, D + R2 * 2.8, m, 1.2));
     const d0 = D + R2 * 1.5, tb = y + 20, e = q => { const v = p(X, q, d0); return [v[0], v[1], (V.E - q) / V.E * .3 * (V.k / V.z(d0))]; }, ks = V.s(d0);
     def(lin(id + "cyl" + Math.round(D), [[0, m.l], [.35, m.f], [.72, m.s], [1, mix(m.s, m.d, .35)]], 1, 0) + lin(id + "cyg" + Math.round(D), [[0, g.t], [.3, g.l], [.62, g.f], [1, g.s]], 1, 0));
     const cy = U("cyl" + Math.round(D)), gy = U("cyg" + Math.round(D)), drum = (y0, y1, r0, r1, fill) => { const a = e(y0), b = e(y1), ra = r0 * ks, rb = r1 * ks, va = Math.max(0, a[2] * r0 * .9), vb = Math.max(0, b[2] * r1 * .9); return (y1 < V.E ? P(ell(b[0], b[1], rb, vb), fill === gy ? g.t : m.t) : "") + P(`M${PT(a[0] - ra, a[1])}L${PT(b[0] - rb, b[1])}A${n1(rb)} ${n1(vb)} 0 0 0 ${PT(b[0] + rb, b[1])}L${PT(a[0] + ra, a[1])}A${n1(ra)} ${n1(va)} 0 0 1 ${PT(a[0] - ra, a[1])}Z`, fill); };
     const T2 = [[0, 24, R2, R2 * .97, cy], [24, 28, R2 * 1.08, R2 * 1.08, gy], [28, 44, R2 * .88, R2 * .85, cy], [44, 47, R2 * .95, R2 * .95, gy], [47, 53, R2 * .8, R2 * .66, cy], [53, 58, R2 * .6, R2 * .44, cy], [58, 63, R2 * .42, R2 * .16, gy]];
-    T2.forEach(([a, b, r0, r1, f], i) => { out.push(drum(tb + a, tb + b, r0, r1, f)); if (i === 0) { const q = onF(X, tb, d0 - R2 * .9, door(-R2 * .1, 9, 17, g)); out.push(q); lit(X, tb, d0 - R2, 9, 17); } if (i === 2) out.push(onF(X, tb + 30, d0 - R2 * .8, P(rect(-R2 * .62, -11, 4, 8) + rect(-R2 * .16, -11, 5, 8) + rect(R2 * .36, -11, 4, 8), dk ? c.win : m.d))); });
+    T2.forEach(([a, b, r0, r1, f], i) => { out.push(drum(tb + a, tb + b, r0, r1, f)); if (i === 0) { const q = onF(X, tb, d0 - R2 * .9, door(-R2 * .1, 9, 17, g)); out.push(q, lit(X, tb, d0 - R2, 9, 17)); } if (i === 2) out.push(onF(X, tb + 30, d0 - R2 * .8, P(rect(-R2 * .62, -11, 4, 8) + rect(-R2 * .16, -11, 5, 8) + rect(R2 * .36, -11, 4, 8), dk ? c.win : m.d))); });
     return out.join(""); };
   // a colonnade: a flat roof on a row of round columns, deep shade behind them, stepped battlements of cut stone along the roof
   const colonnade = (X, y, D, w, h, n) => { const m = far(c.stone, D), g = far(c.gold, D), a = w / 2, out = [cast(X - a - 6, X + a + 6, y, D - 6, D + 50, h), blk(X - a - 6, X + a + 6, y, y + 6, D - 7, D + 56, m, 1), flight(X, y, y + 6, D - 16, w * .3, 3, m, 3, 3), blk(X - a, X + a, y + 6, y + 6 + h, D, D + 50, m)]; const step = w / n, hh = h * .74; let cs = "", cl = "", cd = "";
     out.push(onF(X, y + 6, D, P(rect(-a, -hh, w, hh), dk ? "#3B2430" : m.d) + (dk ? `<rect x="${-a}" y="${n1(-hh)}" width="${w}" height="${n1(hh)}" fill="#FFB64C" opacity=".62"/>` : P(rect(-a, -hh * .34, w, hh * .34), m.s, op(.5)))));
     for (let i = 0; i <= n; i++) { const x = -a + i * step, r = 3.2; const cx = Math.max(-a + r, Math.min(a - r, x)); cs += rect(cx - r, -hh, 2 * r, hh); cl += rect(cx - r, -hh, 2.2, hh); cd += rect(cx + 1.2, -hh, 2, hh) + rect(cx - r - .8, -hh, 2 * r + 1.6, 2) + rect(cx - r - .8, -2.4, 2 * r + 1.6, 2.4); }
-    lit(X, y + 6, D, w * .7, hh); out.push(onF(X, y + 6, D, P(cs, m.f) + P(cl, m.l) + P(cd, m.s) + P(rect(-a, -h, w, h - hh), m.f) + band(-a + 1, a - 1, -h + 1, h - hh - 2.4, "disc", m, g) + P(rect(-a, -hh - 1.2, w, 1.2), m.d, op(.4))), blk(X - a - 2.4, X + a + 2.4, y + 6 + h, y + 6 + h + 3.4, D - 2.4, D + 52, g));
+    out.push(lit(X, y + 6, D, w * .7, hh), onF(X, y + 6, D, P(cs, m.f) + P(cl, m.l) + P(cd, m.s) + P(rect(-a, -h, w, h - hh), m.f) + band(-a + 1, a - 1, -h + 1, h - hh - 2.4, "disc", m, g) + P(rect(-a, -hh - 1.2, w, 1.2), m.d, op(.4))), blk(X - a - 2.4, X + a + 2.4, y + 6 + h, y + 6 + h + 3.4, D - 2.4, D + 52, g));
     let mer = ""; for (let i = 0; i < n + 1; i++) { const x = -a + 4 + i * (w - 8) / n; mer += `M${n1(x - 4)} 0V-3.4H${n1(x - 2.4)}V-6.4H${n1(x + 2.4)}V-3.4H${n1(x + 4)}V0Z`; } out.push(onF(X, y + h + 9.4, D, P(mer, m.f) + P(mer.replace(/M([-\d.]+) 0V-3\.4H([-\d.]+)V-6\.4H[-\d.]+V-3\.4H[-\d.]+V0Z/g, (_, u, v) => `M${u} 0V-3.4H${v}V-6.4h1.5V0Z`), m.t))); return out.join(""); };
   // the people's houses: white plaster walls on a stone footing under a steep palm thatch with a gold ridge
   const house = (X, y, D, w, h, q = {}) => { const m = far(c.stone, D), g = far(c.gold, D), t = far(c.thatch, D), a = w / 2, dp = q.dp || w * .7, rh = q.rh || h * 1.15, ov = w * .09, r = rng(X * 3 + D + 500), out = [cast(X - a, X + a, y, D, D + dp, h + rh * .6), blk(X - a - 3, X + a + 3, y, y + 4, D - 4, D + dp + 2, m), blk(X - a, X + a, y + 4, y + 4 + h, D, D + dp, {...m, f: mix(m.f, m.t, .5)})];
-    out.push(blk(X + (q.dx || 0) - w * .15, X + (q.dx || 0) + w * .15, y, y + 2, D - 9, D - 4, m), onF(X, y + 4, D, P(rect(-a, -4, w, 4), m.s, op(.5)) + door(q.dx || 0, w * .2, h * .74, g) + (q.win === 0 ? "" : P(rect(a * .52, -h * .66, w * .1, h * .28) + rect(-a * .52 - w * .1, -h * .66, w * .1, h * .28), dk ? c.win : m.d, op(.85))) + P(rect(-a, -h, w, 2.4), m.s, op(.8)) + wash(-a, a, h))); lit(X + (q.dx || 0), y + 4, D, w * .2, h);
+    out.push(blk(X + (q.dx || 0) - w * .15, X + (q.dx || 0) + w * .15, y, y + 2, D - 9, D - 4, m), onF(X, y + 4, D, P(rect(-a, -4, w, 4), m.s, op(.5)) + door(q.dx || 0, w * .2, h * .74, g) + (q.win === 0 ? "" : P(rect(a * .52, -h * .66, w * .1, h * .28) + rect(-a * .52 - w * .1, -h * .66, w * .1, h * .28), dk ? c.win : m.d, op(.85))) + P(rect(-a, -h, w, 2.4), m.s, op(.8)) + wash(-a, a, h)), lit(X + (q.dx || 0), y + 4, D, w * .2, h * .74));
     // the thatch: front slope and the end slope we can see, combed straw lines, a fringe along the eave
     const e = y + 3 + h, x0 = X - a - ov, x1 = X + a + ov, d0 = D - ov * 1.4, d1 = D + dp + ov, dm = (d0 + d1) / 2, ri = a * .52, A = p(x0, e, d0), B = p(x1, e, d0), Cc = p(X + ri, e + rh, dm), Dd = p(X - ri, e + rh, dm), Bb = p(x1, e, d1), Ab = p(x0, e, d1);
     LT.occ.push([lerp(A[0], Dd[0], .5), lerp(B[0], Cc[0], .5), Dd[1], A[1]]);
@@ -272,6 +275,7 @@ module.exports = (dk, o = {}) => {
       y += h; });
     // its worn corners: a stone or two gone from the left-hand edges
     [[1, -1], [3, 1], [4, -1]].forEach(([i, sd]) => { const [yy, D, a, h] = lv[i]; s += onF(0, yy, D, P(sd < 0 ? `M${-a - 1} ${n1(-h - .3)}h9l-2 2.6l-3.4 .6l-1 2.4h-2.6Z` : `M${a + 1} ${n1(-h - .3)}h-10l2 2.8l4 .4l1.4 2.4h2.6Z`, mp.s)); });
+    s += mark({k: "lips"});
     // plants that have taken hold in the joints
     [[0, -196, 1], [0, 150, 0], [1, -150, 1], [1, 190, 1], [2, 118, 1], [2, -172, 0], [3, -120, 1], [4, 84, 1], [5, -90, 1], [5, 74, 0]].forEach(([i, x, t], j) => { const [yy, D, , h] = lv[i], qv = cam.p(x, yy + h, D), z = cam.s(D) * (.55 + (j % 3) * .14); s += use(id + (t ? "tu" : "bu"), qv[0], qv[1] + .6, z); if (j % 3 === 0) s += use(id + "vn", qv[0], qv[1], cam.s(D)); });
     // the stair's own flank, and the shadow it throws on each tier
@@ -296,7 +300,7 @@ module.exports = (dk, o = {}) => {
       [[-52, c.coral, 0], [52, c.teal, 1]].forEach(([x, col, j]) => { const v = cam.p(x, y1 + tH * .64, td - 3), z = cam.s(td); s += AN("s-sway", P("M-5.4 0H5.4V34L0 39L-5.4 34Z", col) + P("M-5.4 0H-2.4V36.4L-5.4 34Z", "#FFFFFF", op(dk ? .08 : .2)) + P("M-5.4 5H5.4V7H-5.4ZM-5.4 26H5.4V28H-5.4Z", c.gold.l) + Sk("M-3 21L0 12L3 21", c.gold.l, 1.4) + P("M-6.6 -1.6H6.6V.8H-6.6Z", c.gold.f), `--a:2deg;animation-duration:${3.4 + j * .8}s;animation-delay:-${j}s`, `translate(${n1(v[0])} ${n1(v[1])}) scale(${n1(z * 100) / 100})`); });
       if (dk) glow.push([...cam.p(0, y1 + dh * .5, td), 46 * k, .8]); LT.temple = cam.p(0, y1, td - 6); LT.tdoor = [cam.p(0, y1, td), 28 * k, dh * k]; }
     // small fire bowls at the landings either side of the stair
-    const bowls = []; lv.forEach(([yy, D, , h], i) => { if (i === 6 || i % 2 === 1 && !dk && false) return; [-1, 1].forEach(z => { const v = cam.p(z * (xr + 13 + (z > 0 && ox ? 4 : 0)), yy + h, D + 4), z2 = cam.s(D) * .62; bowls.push([v[0], v[1], z2]); s += use(id + "lm" + ((i + (z > 0 ? 1 : 0)) % 3), v[0], v[1], z2); }); });
+    s += mark({k: "stair"}); const bowls = []; lv.forEach(([yy, D, , h], i) => { if (i === 6 || i % 2 === 1 && !dk && false) return; [-1, 1].forEach(z => { const v = cam.p(z * (xr + 13 + (z > 0 && ox ? 4 : 0)), yy + h, D + 4), z2 = cam.s(D) * .62; const o = [v[0], v[1], z2]; bowls.push(o); s += use(id + "lm" + ((i + (z > 0 ? 1 : 0)) % 3), v[0], v[1], z2) + mark(o); }); });
     LT.bowls = bowls; { const cp = cam; LT.stair = {at: (t, x) => cp.p(x * sw, Hs * t, dS(Hs * t)), lip: lv.map(([yy, D, a, h]) => [cp.p(-a - 1, yy + h, D - 1), cp.p(-xr, yy + h, D - 1), cp.p(xr, yy + h, D - 1), cp.p(a + 1, yy + h, D - 1), 5.4 * k])}; }
     // the jaguars at its foot
     [-1, 1].forEach(z => { const v = cam.p(z * (sw + bw / 2), 0, Db - 8), zz = k * 1.08; s += G(jaguar(z), `translate(${n1(v[0])} ${n1(v[1] + 1)}) scale(${n1(zz * 100) / 100})`); });
@@ -510,7 +514,7 @@ module.exports = (dk, o = {}) => {
     let vj = ""; for (let i = 0; i < n; i++) { const a = i / n; if (i) vj += seg(...at(a, u0, wy), ...at(a, u0, cam2(a))); [.3, .7].forEach(k => { const t = (i + k) / n; vj += seg(...at(t, u0, cam2(t) + 2), ...at(t, u0, cam2(t) + 6.6)); }); } s += Sk(vj, st.s, 1, op(.8));
     if (q.t0) for (let i = 0; i < 3; i++) { const e = [0, 1, 2, 3, 4].map(j => (i * 4 + j) / 12); s += glowUp(when(lerp(q.t0, q.t1, i / 3)), pl(e.map(t => at(t, u0 * .92, cam2(t))).concat(e.slice().reverse().map(t => at(t, u1 * .92, cam2(t)))), 1), 7); LT.roads.push([...at(e[2], 0, cam2(e[2])), when(lerp(q.t0, q.t1, i / 3))]); }
     LT.bridge = {at, cam: cam2, w}; return s; };
-  const bridgePosts = (list, D0, D1, ls) => { const B = LT.bridge; list.forEach(([t, u]) => { const q = B.at(t, u * B.w, B.cam(t)), k = V.k / V.z(lerp(D0, D1, t)), st = c.stone; add(G(P("M-5 3V-11H5V3Z", st.f) + P("M-5 3V-11H-2.4V3Z", st.l) + P("M2.2 3V-11H5V3Z", st.s) + P("M-6.6 -11H6.6V-13.8H-6.6Z", st.t) + P("M-5 -11H5V-10H-5Z", st.d, op(.35)), `translate(${n1(q[0])} ${n1(q[1])}) scale(${+k.toFixed(3)})`)); const ly = q[1] - 13.6 * k; LT.lamps.push([q[0], ly, k * ls, 1, LT.occ.length]); add(use(id + "lm" + (lampN++ % 3), q[0], ly, k * ls)); }); };
+  const bridgePosts = (list, D0, D1, ls) => { const B = LT.bridge; list.forEach(([t, u]) => { const q = B.at(t, u * B.w, B.cam(t)), k = V.k / V.z(lerp(D0, D1, t)), st = c.stone; add(G(P("M-5 3V-11H5V3Z", st.f) + P("M-5 3V-11H-2.4V3Z", st.l) + P("M2.2 3V-11H5V3Z", st.s) + P("M-6.6 -11H6.6V-13.8H-6.6Z", st.t) + P("M-5 -11H5V-10H-5Z", st.d, op(.35)), `translate(${n1(q[0])} ${n1(q[1])}) scale(${+k.toFixed(3)})`)); const ly = q[1] - 13.6 * k; const o = [q[0], ly, k * ls, 1, LT.occ.length]; LT.lamps.push(o); add(use(id + "lm" + (lampN++ % 3), q[0], ly, k * ls), mark(o)); }); };
 
   // ================================ the pictures ================================
   let b = "";
@@ -571,11 +575,13 @@ module.exports = (dk, o = {}) => {
     sym("fd", way(8, 13) + [0, 1, 2, 3].map(i => { const a = 56 - i * 11, y = -i * 21; return P(poly([[a, y], [a - 3, y - 21], [a + 11 - i * 2, y - 23], [a + 15 - i * 2, y - 3]]), fm.s) + P(poly([[-a, y], [-a + 3, y - 21], [a - 3, y - 21], [a, y]]), i % 2 ? fm.l : fm.f) + P(rect(-a + 1, y - 22.4, 2 * a - 2, 3), fm.t); }).join("") + P("M-9 0L-6 -84H6L9 0Z", fm.t) + Sk([...Array(12)].map((_, i) => `M${n1(-8.6 + i * .24)} ${-4 - i * 7}H${n1(8.6 - i * .24)}`).join(""), fm.s, 1.4) + P(rect(-17, -106, 34, 22), fm.f) + P(rect(-5, -99, 10, 15), dn, op(dw)) + P(rect(-20, -109, 40, 4), fg.f) + P("M-13 -109V-120H-7V-128H7V-120H13V-109Z", fg.l));
     // a far terrace: its wall, its lane, and what stands along it [what, X, size]
     LT.far = [];
-    const farT = (j, x0, x1, hide, t0, list) => { const y = Y[j], ln = D[j] + 44, k = V.s(ln + 30); add(terrace(x0, x1, Y[j - 1], y, D[j], D[j + 1], 40 + j, 1, hide), road([[x0, ln], [(x0 + x1) / 2, ln], [x1, ln]], y, 46, {o: SX[j], seed: 60 + j, st: 46, up: 1, t0, t1: t0 + .8}));
-      list.forEach(([w, X, z = 1]) => { const [u, v] = p(X, y, ln + 34); if (/^\d/.test(w)) add(tree(u, v, k * 1.15 * z, +w[0], 1)); else { add(use(id + w, u, v, X > 0 ? -k * z : k * z, k * z)); const h = {fa: [6, 18, 0], fb: [6, 20, 0], fc: [30, 21, 8], fd: [5, 15, 84]}[w]; LT.far.push([u, v - h[2] * k * z, h[0] * k * z, h[1] * k * z, LT.occ.length, t0 + .3 + Math.abs(X - SX[j]) / (x1 - x0) * .7]); } }); };
-    const farStair = (j, w, n, t) => add(stairAt(j, w, n, t));
+    const farT = (j, x0, x1, hide, t0, list, ways) => { const y = Y[j], ln = D[j] + 44, k = V.s(ln + 30); add(terrace(x0, x1, Y[j - 1], y, D[j], D[j + 1], 40 + j, 1, hide), road([[x0, ln], [(x0 + x1) / 2, ln], [x1, ln]], y, 46, {o: SX[j], seed: 60 + j, st: 46, up: 1, t0, t1: t0 + .8}), ways ? ways() : "");
+      list.forEach(([w, X, z = 1]) => { const [u, v] = p(X, y, ln + 34); if (/^\d/.test(w)) add(tree(u, v, k * 1.15 * z, +w[0], 1)); else { add(use(id + w, u, v, X > 0 ? -k * z : k * z, k * z)); const h = {fa: [6, 18, 0], fb: [6, 20, 0], fc: [30, 21, 8], fd: [5, 15, 84]}[w]; const o = [u, v - h[2] * k * z, h[0] * k * z, h[1] * k * z, LT.occ.length, t0 + .3 + Math.abs(X - SX[j]) / (x1 - x0) * .7]; LT.far.push(o); add(mark(o)); } }); };
+    // where a stair of n steps meets the ground below it. A stair is drawn after that ground and the street that leads to it (which runs on
+    // under its first step), so all its steps show and no grass comes between them
+    const foot = (j, n) => D[j] - n * 2.6;
     const stairAt = (j, w, n, t) => { const x = SX[j], d = D[j] - n * 2.6, q = p(x, (Y[j - 1] + Y[j]) / 2, d); LT.roads.push([...q, when(t)]); return flight(x, Y[j - 1], Y[j], d, w, n, far(c.stone, D[j]), 2.6, 5) + glowUp(when(t), poly([p(x - w / 2, Y[j - 1], d), p(x + w / 2, Y[j - 1], d), p(x + w / 2, Y[j], D[j]), p(x - w / 2, Y[j], D[j])]), 3); };
-    return {farT, farStair, stairAt}; };
+    return {farT, foot, stairAt}; };
   const wide = () => { const PX = 322;
     sky(330, 178, 92);
     add(AN("s-cloudx", cloud(1010, 128, 1.05, 0), "animation-duration:38s"), AN("s-cloudx", cloud(690, 214, .62, 1), "animation-duration:52s;animation-delay:-20s"), AN("s-cloudx", cloud(128, 84, .8, 1), "animation-duration:46s;animation-delay:-9s"));
@@ -585,57 +591,50 @@ module.exports = (dk, o = {}) => {
     // terraces: [ground height, front depth]; the great street climbs the near ones by a stair at each, a second one the far ones
     const Y = [0, 17, 41, 70, 104, 138, 172, 204], D = [-120, 62, 262, 520, 840, 1240, 1700, 2250, 2900], SX = [0, -58, -37, -20, -12, -392, -560, -752];
     add(P("M-20 660V366C60 360 130 354 220 353C330 352 450 356 540 366C600 372 650 384 700 398C740 408 780 404 830 398C890 392 950 400 1000 408V660Z", hz(c.lawn, 1500)));
-    const {farT, farStair, stairAt} = farCity(1500, Y, D, SX);
+    const {farT, foot, stairAt} = farCity(1500, Y, D, SX);
     for (let i = 0; i < 15; i++) add(tree(i * 38 + (i % 3) * 9, 361 + Math.abs(i - 6) * .9, .46 + (i % 3) * .07, i, 1));
     farT(7, -2560, -470, [250, 420], 5.5, [["fa", -2360], ["1", -2300, .9], ["fb", -2205], ["fa", -2110, .94], ["2", -2040], ["fd", -1960, .9], ["fa", -1850], ["0", -1790, .8], ["fa", -1180, .96], ["fb", -1080], ["2", -1015, .8], ["fa", -930], ["fd", -845, .84], ["fa", -650, .94], ["1", -590, .9], ["0", -500, 1.1], ["2", -455, 1.2]]);
     mist(372, 40, dk ? .2 : .34);
-    farStair(7, 44, 5, 5.4);
-    farT(6, -2120, -330, [230, 440], 5.2, [["1", -2050], ["fb", -1980], ["fa", -1880, 1.04], ["fc", -1745, .92], ["2", -1650, .9], ["fa", -1590], ["fb", -1490, .94], ["0", -950, .9], ["fc", -845, .9], ["fa", -725], ["1", -660, .8], ["fa", -470, 1.04], ["2", -400, .9], ["1", -352, 1.15], ["0", -310, 1.2], ["2", -262, 1]]); add(street(-560, -752, Y[6], D[6], D[6] + 70, D[7] - 15, 40, 72, 5.1, 5.4));
-    farStair(6, 46, 6, 5.1);
-    farT(5, -1760, -150, [200, 470], 4.9, [["2", -1700], ["fa", -1625], ["fd", -1520, .96], ["1", -1440, .9], ["fc", -1330, .94], ["fa", -1215, 1.04], ["fa", -740], ["0", -690, .8], ["fb", -625, 1.02], ["fa", -520], ["fc", -262, .82], ["1", -168, 1], ["0", -132, 1.15], ["2", -96, .9]]); add(street(-392, -560, Y[5], D[5], D[5] + 70, D[6] - 18, 42, 73, 4.8, 5.1));
+    farT(6, -2120, -330, [230, 440], 5.2, [["1", -2050], ["fb", -1980], ["fa", -1880, 1.04], ["fc", -1745, .92], ["2", -1650, .9], ["fa", -1590], ["fb", -1490, .94], ["0", -950, .9], ["fc", -845, .9], ["fa", -725], ["1", -660, .8], ["fa", -470, 1.04], ["2", -400, .9], ["1", -352, 1.15], ["0", -310, 1.2], ["2", -262, 1]], () => street(-560, -752, Y[6], D[6], D[6] + 70, foot(7, 5) + 1, 40, 72, 5.1, 5.4) + stairAt(7, 44, 5, 5.4));
+    farT(5, -1760, -150, [200, 470], 4.9, [["2", -1700], ["fa", -1625], ["fd", -1520, .96], ["1", -1440, .9], ["fc", -1330, .94], ["fa", -1215, 1.04], ["fa", -740], ["0", -690, .8], ["fb", -625, 1.02], ["fa", -520], ["fc", -262, .82], ["1", -168, 1], ["0", -132, 1.15], ["2", -96, .9]], () => street(-392, -560, Y[5], D[5], D[5] + 70, foot(6, 6) + 1, 42, 73, 4.8, 5.1) + stairAt(6, 46, 6, 5.1));
     mist(414, 46, dk ? .16 : .26);
     for (let i = 0; i < 6; i++) add(tree(822 + i * 25 + (i % 3) * 5, 424 - (i % 4) * 3, .62 + (i % 3) * .1, i, 1));
     // the top of the near city: a temple at the end of the street, houses and a palace along the lane, which runs on behind the pyramid
     const walk = (j, w, ln, lw, t) => cross(SX[j], Y[j], ln, w, lw), rim = (j, x0, x1, w, sd, D0) => { const a = SX[j] - w / 2 - 20, e = SX[j] + w / 2 + 20, d = D0 || D[j] + 6, k = 27; return hedge(x0, a, Y[j], d, Math.round((a - x0) / k), sd) + hedge(e, x1, Y[j], d, Math.round((x1 - e) / k), sd + 1) + lamp(a + 9, Y[j], D[j] + 3) + lamp(e - 9, Y[j], D[j] + 3); };
     { const y = Y[4], ln = 885, lw = 44, e = ln + lw / 2 - 3.6; add(terrace(-1500, 260, Y[3], y, D[4], D[5], 3, 1, [205, 490]), lane(-1490, 250, y, ln, lw, 31, 4.4, 5.4, [], SX[4]));
-      add(street(SX[4], SX[4], y, D[4], 910, 998, 46, 21, 4, 4.4), walk(4, 46, ln, lw), street(-306, SX[5], y, e, e + 40, D[5] - 17, 40, 74, 4.6, 4.8), farStair(5, 44, 6, 4.8) || "");
+      add(street(SX[4], SX[4], y, D[4], 910, 1001, 46, 21, 4, 4.4), walk(4, 46, ln, lw), street(-306, SX[5], y, e, e + 40, foot(5, 6) + 1, 40, 74, 4.6, 4.8), stairAt(5, 44, 6, 4.8));
       add(spur(-196, y, e, 951, 16), spur(156, y, e, 936, 30), spur(-420, y, e, 951, 16), spur(-520, y, e, 946, 16), spur(-1290, y, e, 936, 32), spur(-1420, y, e, 951, 16), spur(-1196, y, e, 951, 16));
       add([-1455, -1350, -1236, -470, -368, -254, -140, 60, 222].map(x => lamp(x, y, e + 7)).join(""));
       add(tree(...p(-350, y, 1090), .62, 1, 1), tree(...p(-246, y, 1060), .7, 0, 1), temple(-12, y, 1010, 176, 3, 22, {T: 1}), house(-196, y, 960, 74, 28), tree(...p(-128, y, 1010), .5, 2, 1), palace(156, y, 960, 124, 40, {doors: 3, band: "disc", comb: .56, cn: 4}), tree(...p(250, y, 950), .7, 2, 1));
       add(house(-520, y, 955, 78, 29, {rh: 31}), house(-420, y, 960, 70, 27), tree(...p(-1360, y, 1010), .62, 0, 1), palace(-1290, y, 960, 128, 40, {doors: 3, band: "fret", comb: .5, cn: 4, T: 1}), house(-1420, y, 960, 76, 28), house(-1196, y, 960, 74, 28), rim(4, -300, 240, 46, 5, 846), hedge(-590, -330, y, 846, 7, 8), hedge(-1480, -1150, y, 846, 8, 9)); }
-    add(stairAt(4, 46, 8, 3.95));
     // the third: the round observatory, a palace, houses
-    { const y = Y[3], ln = 575, lw = 48, e = ln + lw / 2 - 3.8; add(terrace(-1330, 235, Y[2], y, D[3], D[4], 8, 1, [178, 520]), lane(-1320, 230, y, ln, lw, 33, 3.6, 4.6, [], SX[3]), street(SX[3], SX[4], y, D[3], 606, D[4] - 22.8, 48, 22, 3.4, 3.9), walk(3, 48, ln, lw));
+    { const y = Y[3], ln = 575, lw = 48, e = ln + lw / 2 - 3.8; add(terrace(-1330, 235, Y[2], y, D[3], D[4], 8, 1, [178, 520]), lane(-1320, 230, y, ln, lw, 33, 3.6, 4.6, [], SX[3]), street(SX[3], SX[4], y, D[3], 606, foot(4, 8) + 1, 48, 22, 3.4, 3.9), walk(3, 48, ln, lw), stairAt(4, 46, 8, 3.95));
       add(spur(-214, y, e, 636, 36), spur(-94, y, e, 661, 15), spur(134, y, e, 622, 25), spur(-378, y, e, 661, 15), spur(-1102, y, e, 661, 15), spur(-1224, y, e, 666, 22));
       add([-1262, -1160, -1050, -330, -134, -50, 78, 192].map(x => lamp(x, y, e + 7)).join(""));
       add(tree(...p(-306, y, 740), .8, 1, 1), tree(...p(-1170, y, 740), .8, 0, 1), palace(-214, y, 660, 150, 44, {doors: 5, band: "lattice", comb: .5, cn: 5, bg: c.coral}), house(-378, y, 670, 74, 28), house(-94, y, 670, 66, 27), palm(-130, y, 730, 0, 1.1), observatory(134, y, 636, 36), palm(56, y, 720, 2, .95), palm(222, y, 640, 0, 1));
       add(temple(-1224, y, 678, 112, 2, 19, {sb: 12, dp: 66}), house(-1102, y, 670, 76, 29), palm(-1052, y, 690, 2, 1), rim(3, -420, 230, 48, 15), hedge(-1310, -1020, y, 526, 9, 17)); }
-    add(stairAt(3, 48, 8, 3.35));
     // the second: the tall tower, a house, the colonnade
-    { const y = Y[2], ln = 316, lw = 50, e = ln + lw / 2 - 4; add(terrace(-1130, 210, Y[1], y, D[2], D[3], 13, 1, [140, 540]), lane(-1120, 205, y, ln, lw, 35, 2.9, 3.9, [], SX[2]), street(SX[2], SX[3], y, D[2], 350, D[3] - 22.8, 50, 23, 2.7, 3.3), walk(2, 50, ln, lw));
+    { const y = Y[2], ln = 316, lw = 50, e = ln + lw / 2 - 4; add(terrace(-1130, 210, Y[1], y, D[2], D[3], 13, 1, [140, 540]), lane(-1120, 205, y, ln, lw, 35, 2.9, 3.9, [], SX[2]), street(SX[2], SX[3], y, D[2], 350, foot(3, 8) + 1, 50, 23, 2.7, 3.3), walk(2, 50, ln, lw), stairAt(3, 48, 8, 3.35));
       add(spur(-212, y, e, 385, 18), spur(-122, y, e, 391, 16), spur(128, y, e, 381, 38), spur(-1066, y, e, 391, 16));
       add([-1010, -160, -76, 80, 178].map(x => lamp(x, y, e + 7)).join(""));
       add(tree(...p(-84, y, 470), .7, 0), tree(...p(-920, y, 470), .9, 1), tower(-212, y, 392, 46, 4, 21), house(-128, y, 400, 70, 27, {dx: 6}), palm(-168, y, 420, 2, .9), palm(-64, y, 430, 0, .95), colonnade(128, y, 398, 128, 40, 6), palm(206, y, 420, 1, 1), house(-1066, y, 400, 78, 29), palm(-1000, y, 420, 0, 1), rim(2, -290, 200, 50, 25), hedge(-1110, -900, y, 268, 7, 27)); }
-    add(stairAt(2, 50, 7, 2.65));
     // the first: a palace with a garden roof, a small temple
-    { const y = Y[1], ln = 112, lw = 50, e = ln + lw / 2 - 4; add(terrace(-345, 175, Y[0], y, D[1], D[2], 18), lane(-340, 172, y, ln, lw, 37, 2.2, 3, [], SX[1]), street(SX[1], SX[2], y, D[1], 146, D[2] - 20.2, 52, 24, 2, 2.6), walk(1, 52, ln, lw));
+    { const y = Y[1], ln = 112, lw = 50, e = ln + lw / 2 - 4; add(terrace(-345, 175, Y[0], y, D[1], D[2], 18), lane(-340, 172, y, ln, lw, 37, 2.2, 3, [], SX[1]), street(SX[1], SX[2], y, D[1], 146, foot(2, 7) + 1, 52, 24, 2, 2.6), walk(1, 52, ln, lw), stairAt(2, 50, 7, 2.65));
       add(spur(-170, y, e, 152, 32), spur(96, y, e, 164, 21));
       add([-226, -112, 40, 142].map(x => lamp(x, y, e + 7)).join(""));
       add(palace(-170, y, 176, 132, 44, {doors: 3, T: 1, band: "fret", garden: 1, dp: 50}), palm(-250, y, 200, 0, 1), temple(96, y, 176, 104, 2, 17, {sb: 11, dp: 60}), palm(168, y, 200, 0, 1.05), rim(1, -250, 172, 52, 35)); }
-    add(stairAt(1, 52, 6, 1.95));
     // ---------- the cliff, the sun mask and the golden falls ----------
     const M = [1088, 344]; cliffAt(M[0], M[1], 1);
     // ---------- the ground by the river: the plaza, the causeway, the landing ----------
     add(P(poly([[-20, 538], [330, 538], [330, p(0, 0, 61)[1]], p(190, 0, 61), p(196, 0, 0), p(196, 0, -120), p(-1000, 0, -120)]), c.lawn));
-    add(P(ell(130, 566, 120, 12) + ell(96, 588, 90, 8), c.lawnS, op(.5)));
-    [[92, 548, .9, 0], [70, 566, 1.1, 1], [112, 562, .8, 2], [60, 590, 1, 0]].forEach(([x, y, s, i]) => add(tree(x, y, s * 1.3, i)));
-    add(use(id + "ce", 104, 606, 1.25));
+    // left of the pyramid: a ceiba, the tree the Maya hold sacred, alone on the lawn, and low plants along the edge of the paving
+    add(P(ell(70, 585, 36, 4.2), c.shade, op(c.sh)), use(id + "ce", 56, 584, .74), hedge(-960, -850, 0, 54, 3, 51, .95), hedge(-770, -715, 0, 54, 2, 53, .9));
     // ---------- the pyramid on its plaza ----------
     const ped = pyramid(PX, {ox: .085}), qx = x => (x - V.vx) / V.s(-120);
     // one floor of paving along the whole quay: before the pyramid, then past the foot of the great street to the market
-    add(pave(-790, -232, 0, -119, 46, {rows: 8, sw: 36, seed: 6, lit: [[1.35, -560, -400], [1.55, -400, -232], [1.6, -790, -560]]}), quay(-232, 196, 1.7), curb(-232, 196, -36));
-    add(pave(20, 194, 0, -36, 34, {rows: 4, sw: 26, seed: 44, lit: [[when(2.4), 20, 107], [when(2.6), 107, 194]]}), Sk(pl([p(20, 0, -36), p(20, 0, 34), p(194, 0, 34)]), c.path.k, 3), road([[-58, -37], [-58, 4], [-58, 45]], 0, 56, {flat: 1, seed: 42, t0: 1.8, t1: 2, st: 12}), road([[-158, -37], [-158, -16], [-158, 7]], 0, 17, {flat: 1, seed: 48, t0: 2, t1: 2.1, st: 9}));
-    add(`<g id="${id}py">`, ped.svg, "</g>"); add(palm(-218, 0, 40, 0, 1.1), house(-152, 0, 16, 82, 31, {dx: -6}), palm(-101, 0, 40, 2, .8));
+    add(pave(-972, -232, 0, -119, 46, {rows: 8, sw: 36, seed: 6, lit: [[1.35, -560, -400], [1.55, -400, -232], [1.6, -972, -560]]}), Sk(pl([p(-972, 0, 46), p(-232, 0, 46), p(-232, 0, -34)]), c.path.k, 3), quay(-232, 196, 1.7), curb(-232, 196, -36));
+    add(pave(20, 194, 0, -36, 34, {rows: 4, sw: 26, seed: 44, lit: [[when(2.4), 20, 107], [when(2.6), 107, 194]]}), Sk(pl([p(20, 0, -36), p(20, 0, 34), p(194, 0, 34)]), c.path.k, 3), road([[-58, -37], [-58, 4], [-58, foot(1, 6) + 1]], 0, 56, {flat: 1, seed: 42, t0: 1.8, t1: 2, st: 12}), stairAt(1, 52, 6, 1.95), road([[-158, -37], [-158, -16], [-158, 7]], 0, 17, {flat: 1, seed: 48, t0: 2, t1: 2.1, st: 9}));
+    add(`<g id="${id}py">`, ped.svg, "</g>", mark({k: "rays"})); add(palm(-218, 0, 40, 0, 1.1), house(-152, 0, 16, 82, 31, {dx: -6}), palm(-101, 0, 40, 2, .8));
     add(brazier(PX - 118, 622, 1.05, 2), brazier(PX + 104, 622, 1.05, 0));
     add(market(0, 0, -8, [[52, 56, 24, c.coral, c.cream, 0], [116, 50, 22, c.teal, "#FFD66A", 1], [170, 40, 21, "#F0B63C", c.coral, 2]]), hedge(-230, -172, 0, -24, 3, 45, .9), hedge(-145, -98, 0, -24, 2, 47, .9), hedge(-22, 14, 0, -20, 2, 46, .9));
     [-190, -94, -22, 84, 146].forEach(x => add(lamp(x, 0, -29, 1.1)));
@@ -648,7 +647,7 @@ module.exports = (dk, o = {}) => {
     // the gold of the falls spreads out over the pool; the pyramid and the quay stand on their heads in the water
     add(`<g ${op(dk ? .34 : .42)} transform="translate(0 ${n1(2 * p(0, wy, 0)[1])}) scale(1 -1)"><use href="#${id}py"/></g>`, `<ellipse cx="1100" cy="634" rx="250" ry="62" fill="${U("gp")}"/>`);
     const rip = rng(64); let rh = "", rs = "", rg = ""; for (let i = 0; i < 54; i++) { const x = rip(20, 1260), t = Math.pow(rip(0, 1), .8), y = lerp(far0 + 6, 744, t), w = rip(12, 34) * (.6 + t * .7), h = rip(1.1, 2) * (.7 + t * .8); if (x > 1000 && y < 670) rg += ripple(x, y, w, h); else if (x > 800 && y < 700 && i % 2) rg += ripple(x, y, w, h); else if (i % 3) rh += ripple(x, y, w, h); else rs += ripple(x, y, w * 1.3, h * 1.4); }
-    add(P(rs, c.wSh, op(.35)), AN("s-shim", P(rh, c.wHi, op(dk ? .45 : .7)), "--sx:9px;animation-duration:6s;animation-delay:-3s"), P(rg, c.fall.w, op(.75)), `<rect x="-20" y="${n1(far0)}" width="${n1(qR + 20)}" height="12" fill="${dk ? "#04101F" : "#0F5560"}" ${op(.28)}/>`, "</g>");
+    add(P(rs, c.wSh, op(.35)), AN("s-shim", P(rh, c.wHi, op(dk ? .45 : .7)), "--sx:9px;animation-duration:6s;animation-delay:-3s"), P(rg, c.fall.w, op(.75)), `<rect x="-20" y="${n1(far0)}" width="${n1(qR + 20)}" height="12" fill="${dk ? "#04101F" : "#0F5560"}" ${op(.28)}/>`, "</g>", mark({k: "pool"}));
     // the quay's face
     add(P(rect(-20, topY, qR + 20, far0 - topY), c.stone.f), P(rect(-20, topY + 5, qR + 20, 4), c.stone.s, op(.6)), P(rect(-20, far0 - 3, qR + 20, 3), c.stone.d, op(.45))); { const r = rng(19); let j = ""; for (let x = 0; x < qR; x += r(20, 38)) j += `M${n1(x)} ${n1(topY + 5)}v${n1(far0 - topY - 5)}`; add(Sk(j, c.stone.s, 1.1, op(.9)), P(rect(-20, topY - 1.5, qR + 22, 5.5), c.path.k), P(rect(-20, topY + 3.4, qR + 22, 1.2), c.path.j));
       // it ends in a pier of its own, with a step down to the pool
@@ -657,7 +656,9 @@ module.exports = (dk, o = {}) => {
     { const st = c.stone, x = PX - 6, w = 128, n = 5, h = (far0 - topY + 10) / n; let s = P(rect(x - w / 2 - 14, topY - 4, 14, far0 - topY + 14), st.f) + P(rect(x + w / 2, topY - 4, 14, far0 - topY + 14), st.f) + P(rect(x + w / 2 + 9, topY - 4, 5, far0 - topY + 14) + rect(x - w / 2 - 5, topY - 4, 5, far0 - topY + 14), st.s) + P(rect(x - w / 2 - 15, topY - 7, 16, 4) + rect(x + w / 2 - 1, topY - 7, 16, 4), st.t); for (let i = 0; i < n; i++) s += P(rect(x - w / 2 - i * 1.6, topY + i * h, w + i * 3.2, h * .5), st.t) + P(rect(x - w / 2 - i * 1.6, topY + i * h + h * .5, w + i * 3.2, h * .5), st.s); add(s, P(ripple(x, far0 + 11, w * .66, 2.4), c.wHi, op(.8))); }
     fallsFoot(1088, 616, 1);
     // ---------- boats ----------
-    add(P(ripple(520, 714, 104, 6), c.wSh, op(.4)), AN("s-bob", G(raft(), "translate(520 708) scale(1.06)"), "--b:-3px;animation-duration:6s"), P(ripple(516, 717, 88, 1.6), c.wHi, op(.8)));
+    // the golden raft is far too tall for the bridge: it lies at the pyramid's stair, its bow toward the open river on the left, tied to a post
+    add(P(ripple(512, 700, 94, 5.4), c.wSh, op(.4)), AN("s-bob", G(raft(), "translate(512 694) scale(-.92 .92)"), "--b:-2.4px;animation-duration:6s"), P(ripple(516, 702, 80, 1.6), c.wHi, op(.8)));
+    { const st = c.stone, x = 408, y = topY; add(P(rect(x - 3.4, y - 13, 6.8, 16), st.f) + P(rect(x - 3.4, y - 13, 2.2, 16), st.l) + P(rect(x + 1.8, y - 13, 1.6, 16), st.s) + P(rect(x - 4.8, y - 15.6, 9.6, 3), st.t), Sk(`M${x - 3.6} ${n1(y - 7)}h7.2m-7.2 2h7.2`, c.thatch.s, 1.4), Sk(`M${x + 3} ${n1(y - 5)}Q${x + 14} ${n1(y + 26)} ${x + 28} 672`, c.thatch.s, 1.7)); }
     add(P(ripple(196, 736, 46, 4), c.wSh, op(.4)), AN("s-bob", G(canoe(1), "translate(196 734)"), "--b:-2.4px;animation-duration:5s;animation-delay:-2s"), P(ripple(194, 738, 40, 1.4), c.wHi, op(.8)));
     add(P(ripple(968, 668, 36, 3), c.wSh, op(.4)), AN("s-bob", G(canoe(0), "translate(968 667) scale(.78)"), "--b:-2px;animation-duration:5.4s;animation-delay:-1s"));
     // ---------- the bridge, the near bank and its path ----------
@@ -679,26 +680,25 @@ module.exports = (dk, o = {}) => {
     add(AN("s-cloudx", cloud(46, 236, .62, 1), "animation-duration:44s"), AN("s-cloudx", cloud(352, 128, .6, 0), "animation-duration:52s;animation-delay:-20s"), AN("s-cloudx", cloud(-70, 130, .8, 0), "animation-duration:58s;animation-delay:-9s"));
     range(352, 20, 5, c.m1, 0); mist(366, 60, .5); const fy = range(382, 11, 12, c.m2, 1); farTemple(-62, fy(-62) + 8, .6); mist(402, 50, dk ? .3 : .5); range(414, 8, 23, c.m3, 1);
     // ---------- the city: it climbs the valley side behind the pyramid, left and right of it; an upright tablet sees more of it ----------
-    const Y = [0, 12, 24, 58, 96, 132], D = [-120, 90, 330, 700, 1150, 1700, 2400], SX = [0, -300, -336, -372, -470, 0], {farT, farStair, stairAt} = farCity(1000, Y, D, SX);
+    const Y = [0, 12, 24, 58, 96, 132], D = [-120, 90, 330, 700, 1150, 1700, 2400], SX = [0, -300, -336, -372, -470, 0], {farT, foot, stairAt} = farCity(1000, Y, D, SX);
     add(P("M-140 520V364C-60 356 40 352 130 354C240 356 320 360 400 366C450 370 500 372 530 374V520Z", hz(c.lawn, 1200)));
     for (let i = 0; i < 17; i++) if (i < 5 || i > 9) add(tree(-128 + i * 38 + (i % 3) * 7, 364 + (i % 4), .4 + (i % 3) * .06, i, 1));
     farT(5, -1330, 980, [84, 306], 4.4, [["fa", -1180], ["fb", -1090], ["1", -1020], ["fa", -950], ["fc", -835, .9], ["fa", -715], ["2", -650, .9], ["fb", -585], ["fa", -496, .96], ["fa", 505], ["0", 575, .9], ["fb", 640], ["fa", 730]]);
     mist(380, 36, dk ? .18 : .3);
     farT(4, -1060, 780, [70, 320], 4.1, [["fa", -985], ["fd", -890, .94], ["1", -812, .9], ["fa", -745], ["fc", -625, .86], ["fa", -510], ["0", -450, .7], ["fa", -404, .94], ["fa", 412, .96], ["fb", 495], ["2", 560]]);
-    farStair(4, 42, 5, 4);
-    farT(3, -860, 640, [54, 336], 3.8, [["2", -800], ["fa", -735], ["fc", -630, .84], ["1", -548, .9], ["fd", -482, .8], ["fa", -404], ["0", -352, .7], ["fa", 356, .96], ["1", 408, .8], ["fa", 452]]);
-    farStair(3, 42, 5, 3.7); mist(414, 34, dk ? .12 : .2);
+    farT(3, -860, 640, [54, 336], 3.8, [["2", -800], ["fa", -735], ["fc", -630, .84], ["1", -548, .9], ["fd", -482, .8], ["fa", -404], ["0", -352, .7], ["fa", 356, .96], ["1", 408, .8], ["fa", 452]], () => street(-372, -470, Y[3], D[3], D[3] + 70, foot(4, 5) + 1, 38, 79, 3.8, 4) + stairAt(4, 42, 5, 4));
+    mist(414, 34, dk ? .12 : .2);
     add(P(poly([p(-900, 0, 420), p(900, 0, 420), p(900, 0, -300), p(-900, 0, -300)]), c.lawn));
-    { const y = 24, e = 352 + 16; add(terrace(-620, -150, 12, y, 330, 700, 8), lane(-610, -240, y, 352, 40, 31, 3, 3.6, [], -300), spur(-420, y, e, 411, 17), spur(-300, y, e, 376, 26), road([[-372, e], [-372, 520], [-372, 684]], y, 38, {flat: 1, seed: 75, t0: 3.4, t1: 3.7, st: 24}), [-460, -348, -250].map(x => lamp(x, y, e + 6)).join(""), house(-420, y, 420, 84, 30), palm(-350, y, 440, 1, 1), palace(-300, y, 400, 110, 42, {doors: 3, band: "disc", comb: .5, cn: 4}), palm(-486, y, 400, 0, 1.1)); }
-    { const y = 12, e = 116 + 15; add(terrace(-560, -200, 0, y, 90, 330, 9), lane(-550, -205, y, 116, 38, 32, 2.5, 3, [], -300), road([[-300, 93], [-300, 116], [-300, 134]], y, 34, {flat: 1, seed: 76, t0: 2.4, t1: 2.5}), spur(-372, y, e, 151, 18), spur(-262, y, e, 145, 15), road([[-322, e], [-326, 200], [-336, 270], [-336, 316]], y, 30, {flat: 1, seed: 77, t0: 2.7, t1: 3, st: 12}), [-404, -340, -230].map(x => lamp(x, y, e + 6)).join(""), stairAt(2, 34, 4, 2.9), tower(-372, y, 158, 48, 4, 22), house(-262, y, 154, 74, 29), palm(-430, y, 190, 2, 1), palm(-214, y, 130, 0, .95), hedge(-420, -326, y, 97, 4, 25), hedge(-276, -210, y, 97, 3, 26)); add(stairAt(1, 34, 4, 2.3)); }
+    { const y = 24, e = 352 + 16; add(terrace(-620, -150, 12, y, 330, 700, 8), lane(-610, -240, y, 352, 40, 31, 3, 3.6, [], -300), spur(-420, y, e, 411, 17), spur(-300, y, e, 376, 26), road([[-372, e], [-372, 520], [-372, foot(3, 5) + 1]], y, 38, {flat: 1, seed: 75, t0: 3.4, t1: 3.7, st: 24}), stairAt(3, 42, 5, 3.7), [-460, -348, -250].map(x => lamp(x, y, e + 6)).join(""), house(-420, y, 420, 84, 30), palm(-350, y, 440, 1, 1), palace(-300, y, 400, 110, 42, {doors: 3, band: "disc", comb: .5, cn: 4}), palm(-486, y, 400, 0, 1.1)); }
+    { const y = 12, e = 116 + 15; add(terrace(-560, -200, 0, y, 90, 330, 9), lane(-550, -205, y, 116, 38, 32, 2.5, 3, [], -300), road([[-300, 93], [-300, 116], [-300, 134]], y, 34, {flat: 1, seed: 76, t0: 2.4, t1: 2.5}), spur(-372, y, e, 151, 18), spur(-262, y, e, 145, 15), road([[-322, e], [-326, 200], [-336, 270], [-336, foot(2, 4) + 1]], y, 30, {flat: 1, seed: 77, t0: 2.7, t1: 3, st: 12}), [-404, -340, -230].map(x => lamp(x, y, e + 6)).join(""), stairAt(2, 34, 4, 2.9), tower(-372, y, 158, 48, 4, 22), house(-262, y, 154, 74, 29), palm(-430, y, 190, 2, 1), palm(-214, y, 130, 0, .95), hedge(-420, -326, y, 97, 4, 25), hedge(-276, -210, y, 97, 3, 26)); add(stairAt(1, 34, 4, 2.3)); }
     add(tree(376, 470, 1.4, 2));
     cliffAt(456, 356, .6);
     // ---------- the pyramid and its plaza ----------
     const ped = pyramid(195, {vs: 1.2, disc: 1.06});
     // the plaza, the great street down the middle, a lane across it and a walk along the quay, each path running into the next
-    const dq = -306; add(pave(-430, 216, 0, -118, 24, {rows: 8, sw: 32, seed: 6, lit: [[1.35, -80, 80], [1.6, -262, -80], [1.6, 80, 216], [1.9, -430, -262]]}), curb(-430, 216, -121), `<g id="${id}py">`, ped.svg, "</g>");
+    const dq = -306; add(pave(-430, 216, 0, -118, 24, {rows: 8, sw: 32, seed: 6, lit: [[1.35, -80, 80], [1.6, -262, -80], [1.6, 80, 216], [1.9, -430, -262]]}), curb(-430, 216, -121), `<g id="${id}py">`, ped.svg, "</g>", mark({k: "rays"}));
     add(brazier(195 - 78, g0(-60), .8, 2), brazier(195 + 78, g0(-60), .8, 0));
-    add(road([[-300, 22], [-300, 50], [-300, 78]], 0, 34, {flat: 1, seed: 78, t0: 2, t1: 2.2}));
+    add(road([[-300, 22], [-300, 50], [-300, foot(1, 4) + .2]], 0, 34, {flat: 1, seed: 78, t0: 2, t1: 2.2}));
     add(road([[-430, -204], [-200, -204], [0, -204], [100, -204], [188, -204]], 0, 40, {o: 0, seed: 47, t0: 2.1, t1: 3, st: 12, up: 1}), quay(-430, 161, 2.4, dq - 1, -283, 1), curb(-430, 161, -286));
     add(road([[0, -121], [0, -200], [0, -303]], 0, 62, {flat: 1, seed: 42, t0: 1.6, t1: 2.3, st: 12}), cross(0, 0, -204, 62, 40), P(poly([p(-27, 0, -288), p(27, 0, -288), p(27, 0, -280), p(-27, 0, -280)]), c.path.a));
     // a short path from the lane or the quay to every door: the palace, the observatory, the house; the market has a paved court
@@ -711,10 +711,11 @@ module.exports = (dk, o = {}) => {
     const wy = -14, dn = -432, topY = g0(dq), far0 = p(0, wy, dq)[1], ny = g0(dn), near = [[-140, ny + 4], [-60, ny + 1], [40, ny - 1], [130, ny + 1], [200, ny + 2], [280, ny], [350, ny + 3], [430, ny + 8], [530, ny + 12]], riv = `M-140 ${n1(far0)}H398L404 530L420 521H530V${n1(ny + 20)}L` + smooth(near.slice().reverse(), false).slice(1) + "Z";
     def(lin(id + "wat", c.water) + `<clipPath id="${id}rc"><path d="${riv}"/></clipPath>` + rad(id + "gp", [[0, dk ? "#FFD372" : "#FFDF7E", .95], [.45, dk ? "#E0A040" : "#F7C654", .7], [1, dk ? "#C98A34" : "#F2B840", 0]]));
     const rip = rng(64); let rh = "", rs = "", rg = ""; for (let i = 0; i < 26; i++) { const x = rip(-120, 520), y = lerp(far0 + 6, ny - 1, rip(0, 1)), w = rip(12, 30), h = rip(1, 1.8); if (x > 400) rg += ripple(x, y - 16, w, h); else if (i % 3) rh += ripple(x, y, w, h); else rs += ripple(x, y, w * 1.3, h * 1.4); }
-    add(P(riv, U("wat")), `<g clip-path="url(#${id}rc)">`, P(poly([[60, far0], [330, far0], [300, ny + 10], [90, ny + 10]]), dk ? "#C08A3C" : "#F2C860", op(.24)), `<ellipse cx="458" cy="546" rx="150" ry="58" fill="${U("gp")}"/>`, P(rs, c.wSh, op(.35)), AN("s-shim", P(rh, c.wHi, op(dk ? .45 : .7)), "--sx:7px;animation-duration:6s;animation-delay:-3s"), P(rg, c.fall.w, op(.75)), `<rect x="-140" y="${n1(far0)}" width="538" height="9" fill="${dk ? "#04101F" : "#0F5560"}" ${op(.28)}/>`, "</g>");
+    add(P(riv, U("wat")), `<g clip-path="url(#${id}rc)">`, P(poly([[60, far0], [330, far0], [300, ny + 10], [90, ny + 10]]), dk ? "#C08A3C" : "#F2C860", op(.24)), `<ellipse cx="458" cy="546" rx="150" ry="58" fill="${U("gp")}"/>`, P(rs, c.wSh, op(.35)), AN("s-shim", P(rh, c.wHi, op(dk ? .45 : .7)), "--sx:7px;animation-duration:6s;animation-delay:-3s"), P(rg, c.fall.w, op(.75)), `<rect x="-140" y="${n1(far0)}" width="538" height="9" fill="${dk ? "#04101F" : "#0F5560"}" ${op(.28)}/>`, "</g>", mark({k: "pool"}));
     { const r = rng(19); let j = ""; for (let x = -136; x < 398; x += r(22, 40)) j += `M${n1(x)} ${n1(topY + 5)}v${n1(far0 - topY - 5)}`; add(P(rect(-140, topY, 538, far0 - topY), c.stone.f), P(rect(-140, topY + 5, 538, 4), c.stone.s, op(.6)), P(rect(-140, far0 - 3, 538, 3), c.stone.d, op(.45)), Sk(j, c.stone.s, 1.1, op(.9)), P(rect(-140, topY - 2, 540, 5.5), c.path.k), P(rect(-140, topY + 3.2, 540, 1.2), c.path.j)); }
     fallsFoot(456, 520, .6);
-    add(P(ripple(322, 593, 48, 3.4), c.wSh, op(.4)), AN("s-bob", G(raft(), "translate(322 590) scale(.5)"), "--b:-2px;animation-duration:6s"), P(ripple(320, 594, 40, 1.3), c.wHi, op(.8)));
+    // (the tall raft keeps to the open side of the bridge, seen on a tablet; by the falls there's a low canoe)
+    add(P(ripple(322, 596, 40, 3.2), c.wSh, op(.4)), AN("s-bob", G(canoe(1), "translate(322 595) scale(.96)"), "--b:-2px;animation-duration:6s"), P(ripple(320, 598, 34, 1.3), c.wHi, op(.8)), P(ripple(-72, 598, 48, 3.4), c.wSh, op(.4)), AN("s-bob", G(raft(), "translate(-72 594) scale(-.5 .5)"), "--b:-2px;animation-duration:6s"));
     add(P(ripple(16, 602, 32, 3), c.wSh, op(.4)), AN("s-bob", G(canoe(0), "translate(16 601) scale(.74)"), "--b:-1.6px;animation-duration:5s;animation-delay:-2s"));
     // ---------- the bridge, the near bank, the road past the stela ----------
     add(bridge([0, dq + 5], [3, dn - 6], 62, 0, 0, wy, 2, {hump: 5, t0: 2.4, t1: 2.8}));
@@ -739,18 +740,24 @@ module.exports = (dk, o = {}) => {
     // the disc: a burst of rays that stays, and one ring of light going out
     let ra = "", rb = ""; for (let i = 0; i < 24; i++) { const a = i / 24 * Math.PI * 2 + .06, w = i % 2 ? .02 : .034, L = R * [6.4, 3.9, 5.2, 3.6][i % 4], q = (u, l) => [dx + Math.cos(u) * l, dy + Math.sin(u) * l], t = poly([q(a - w * 2.2, R * 1.3), q(a, L), q(a + w * 2.2, R * 1.3)]); if (i % 2) ra += t; else rb += t; }
     def(rad(id + "fr", [[0, "#FFF6D0", 1], [.4, dk ? "#FFE08A" : "#FFD23E", .8], [1, "#FFC02E", 0]], ` gradientUnits="userSpaceOnUse" cx="${n1(dx)}" cy="${n1(dy)}" r="${n1(R * 6.4)}"`));
-    add(`<g class="sa s-f-on s-f-pop" opacity="0" style="--l:6.7s">${halo(dx, dy, R * 4.6, dk ? .8 : .5)}${P(rb, U("fr"))}</g>`, `<g class="sa s-f-on s-f-pop" opacity="0" style="--t:.25s;--l:6.4s">${P(ra, U("fr"))}</g>`, `<g class="sa s-f-on s-f-ring" opacity="0" style="--t:.1s;--l:2.2s">${Sk(circ(dx, dy, R * 7), "#FFE9A6", 5, op(.7))}</g>`);
+    // every light goes where its mark was left (mark, above), so nothing in front of a lit thing is painted over by its light
+    const at = {}, put = (o, t, inner) => { const n = MK.indexOf(o); if (n >= 0) (at[n] = at[n] || []).push([Math.round(t / .2), inner]); }, raw = (k, str) => { MK.forEach((o, n) => { if (o.k === k) (at[n] = at[n] || []).push([-1, str]); }); };
+    raw("rays", `<g class="sa s-f-on s-f-pop" opacity="0" style="--l:6.7s">${halo(dx, dy, R * 4.6, dk ? .8 : .5)}${P(rb, U("fr"))}</g><g class="sa s-f-on s-f-pop" opacity="0" style="--t:.25s;--l:6.4s">${P(ra, U("fr"))}</g><g class="sa s-f-on s-f-ring" opacity="0" style="--t:.1s;--l:2.2s">${Sk(circ(dx, dy, R * 7), "#FFE9A6", 5, op(.7))}</g>`);
     // down the stair, a flight at a time, and along the lip of each tier
-    const S = LT.stair, n = 7; for (let i = 0; i < n; i++) { const t1 = 1 - i / n, t0 = 1 - (i + 1) / n, [a, b, e, f, h] = S.lip[n - 1 - i]; add(on(.35 + i * .17, P(poly([S.at(t0, -1), S.at(t0, 1), S.at(t1, 1), S.at(t1, -1)]), "#FFE27A", op(dk ? .62 : .7)) + P(rect(a[0], a[1], b[0] - a[0], h) + rect(e[0], e[1], f[0] - e[0], h), "#FFF6C8", op(.9)))); }
-    add(on(.3, halo(...LT.tdoor[0].map((v, i) => i ? v - LT.tdoor[2] * .5 : v), LT.tdoor[2] * 2, 1)));
+    const S = LT.stair, n = 7; for (let i = 0; i < n; i++) { const t1 = 1 - i / n, t0 = 1 - (i + 1) / n, [a, b, e, f, h] = S.lip[n - 1 - i], t = .35 + i * .17; raw("stair", on(t, P(poly([S.at(t0, -1), S.at(t0, 1), S.at(t1, 1), S.at(t1, -1)]), "#FFE27A", op(dk ? .62 : .7)))); raw("lips", on(t, P(rect(a[0], a[1], b[0] - a[0], h) + rect(e[0], e[1], f[0] - e[0], h), "#FFF6C8", op(.9)))); }
+    raw("stair", on(.3, halo(...LT.tdoor[0].map((v, i) => i ? v - LT.tdoor[2] * .5 : v), LT.tdoor[2] * 2, 1)));
     // lamps and doors, a few at a time as the light goes by
     const fl0 = dk ? "" : flame(0, -23.4, .6, 0).replace(/ class="[^"]*"| style="[^"]*"/g, "");
     def(`<g id="${id}lh">${halo(0, -27, dk ? 40 : 30, dk ? .9 : .55)}${fl0}</g><g id="${id}ll">${halo(0, -27, dk ? 40 : 30, dk ? .9 : .55)}${pool(0, 1, 52, 13, dk ? .9 : .7)}${fl0}</g>`);
-    const B = {}, put = (t, s) => { const k = Math.round(t / .2); (B[k] = B[k] || []).push(s); }; LT.lamps.forEach(([x, y, k, w]) => put(near(x, y) + .1, use(id + (w ? "lh" : "ll"), x, y, k))); LT.doors.forEach(([x, y, w, h]) => put(near(x, y) + .3, `<rect x="${n1(x - w * .42)}" y="${n1(y - h)}" width="${n1(w * .84)}" height="${n1(h)}" fill="#FFD66E" ${op(dk ? .5 : .85)}/>` + halo(x, y - h * .5, Math.max(w, h) * 1.4, dk ? .8 : .5))); LT.bowls.forEach(([x, y, k], i) => put(.6 + (6 - (i >> 1)) * .17, use(id + "ll", x, y, k))); LT.fires.forEach(([x, y, s]) => put(near(x, y) + .1, halo(x, y - 32 * s, 74 * s, dk ? .8 : .4) + pool(x, y + 1, 96 * s, 20 * s, 1)));
-    Object.keys(B).map(Number).sort((a, b) => a - b).forEach(k => add(on(k * .2, B[k].join(""))));
-    { const F = {}; (LT.far || []).filter(([x, y, , h, n]) => seen(x, y - h * .6, n)).forEach(([x, y, w, h, , t]) => { const k = Math.round(when(t) / .2); F[k] = (F[k] || "") + rect(x - w, y - h, 2 * w, h); }); Object.keys(F).map(Number).sort((a, b) => a - b).forEach(k => add(on(k * .2, P(F[k], "#FFD66E", `stroke="#FFB52E" stroke-width="3" stroke-opacity=".45"`)))); }
+    LT.lamps.forEach(l => put(l, near(l[0], l[1]) + .1, use(id + (l[3] ? "lh" : "ll"), l[0], l[1], l[2])));
+    LT.doors.forEach(l => { const [x, y, w, h] = l; put(l, near(x, y) + .3, `<rect x="${n1(x - w * .42)}" y="${n1(y - h)}" width="${n1(w * .84)}" height="${n1(h)}" fill="#FFD66E" ${op(dk ? .5 : .85)}/>` + halo(x, y - h * .5, Math.max(w, h) * 1.4, dk ? .8 : .5)); });
+    LT.bowls.forEach((l, i) => put(l, .6 + (6 - (i >> 1)) * .17, use(id + "ll", l[0], l[1], l[2])));
+    LT.fires.forEach(l => { const [x, y, s] = l; put(l, near(x, y) + .1, halo(x, y - 32 * s, 74 * s, dk ? .8 : .4) + pool(x, y + 1, 96 * s, 20 * s, 1)); });
+    (LT.far || []).filter(([x, y, , h, n]) => seen(x, y - h * .6, n)).forEach(l => { const [x, y, w, h, , t] = l; put(l, when(t), P(rect(x - w, y - h, 2 * w, h), "#FFD66E", `stroke="#FFB52E" stroke-width="3" stroke-opacity=".45"`)); });
     // the pool under the falls flares gold
-    const [px, py, pr] = o.pool; add(on(2.6, `<ellipse cx="${px}" cy="${py}" rx="${n1(pr * 1.15)}" ry="${n1(pr * .27)}" fill="${U("gp")}"/>` + P(ripple(px - pr * .3, py + pr * .05, pr * .5, 3) + ripple(px + pr * .2, py + pr * .12, pr * .44, 3) + ripple(px - pr * .1, py - pr * .05, pr * .34, 2.4), "#FFF6D0", op(.9))), [2.7, 3.3].map(t => `<g class="sa s-f-on s-f-ring" opacity="0" style="--t:${t}s;--l:2.6s">${Sk(ell(px, py, pr * .95, pr * .2), "#FFF0B4", 3, op(.9))}</g>`).join(""), on(2.8, halo(o.mask[0], o.mask[1], o.mask[2], dk ? .45 : .28)));
+    const [px, py, pr] = o.pool; raw("pool", on(2.6, `<ellipse cx="${px}" cy="${py}" rx="${n1(pr * 1.15)}" ry="${n1(pr * .27)}" fill="${U("gp")}"/>` + P(ripple(px - pr * .3, py + pr * .05, pr * .5, 3) + ripple(px + pr * .2, py + pr * .12, pr * .44, 3) + ripple(px - pr * .1, py - pr * .05, pr * .34, 2.4), "#FFF6D0", op(.9))) + [2.7, 3.3].map(t => `<g class="sa s-f-on s-f-ring" opacity="0" style="--t:${t}s;--l:2.6s">${Sk(ell(px, py, pr * .95, pr * .2), "#FFF0B4", 3, op(.9))}</g>`).join(""));
+    b = b.replace(/(?:\u0001\d+\u0001)+/g, m => { const B = {}; let out = ""; m.match(/\d+/g).forEach(k => (at[k] || []).forEach(([t, str]) => { if (t < 0) out += str; else B[t] = (B[t] || "") + str; })); return out + Object.keys(B).map(Number).sort((x, y) => x - y).map(t => on(t * .2, B[t])).join(""); });
+    add(on(2.8, halo(o.mask[0], o.mask[1], o.mask[2], dk ? .45 : .28)));
     if (o.wall) add(on(3.4, halo(...o.wall, dk ? .7 : .5) + pool(o.wall[0], o.wall[1] + 44, 60, 11, .9)));
     // the macaws: off their perches, out of the trees and away
     o.birds.forEach(([x, y, s, v, t, ex, ey]) => add(G(`<g class="s-f-on s-cg-off" opacity="0" style="--t:${t}s;--x:${ex}px;--y:${ey}px">${use(id + "mc" + v, 0, 0)}</g>`, `translate(${x} ${y}) scale(${s})`))); };
