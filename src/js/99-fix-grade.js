@@ -416,7 +416,7 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, trackHtml};
+window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, trackHtml, dayInfo};
 /* Today's Plan (Heads Up): a course well below its goal (5 points or more under, with at least 15% of the course marked and 20% still
    to come, so there's something to fix it with) is pointed at Fix This Grade once, the course furthest under first. Only while it can be
    used: Pro, or this month's free use for that course not spent (never an ad). Not Now hides that course for 21 days

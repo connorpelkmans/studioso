@@ -55,7 +55,7 @@ function syncLabel(){
 const syncPaused = () => !!window.__sbSyncPaused;
 function queueWrite(kind, id, data){
   if (demoDrawing) return;
-  if (cloud.on && cloud.noteBase && !inPreview() && !syncPaused()) { try { cloud.noteBase(kind, kind === "meta" ? "planner" : id); } catch(e) {} }
+  if (cloud.on && cloud.noteBase && !inPreview()) { try { cloud.noteBase(kind, kind === "meta" ? "planner" : id); } catch(e) {} }
   outboxAdd(kind, id, data);
   if (!cloud.on) return;
   if (syncPaused()) { syncLabel(); return; }
@@ -166,6 +166,7 @@ function applySnap(kind, snap){
   const same = Object.keys(prev).length === Object.keys(m).length && Object.keys(m).every(id => prev[id] && JSON.stringify(prev[id]) === JSON.stringify(m[id]));
   if (same) return;
   state[KIND_MAP[kind]] = m;
+  if (kind === "note" && noteEditing) { noteBoxSync(); if (prev[noteEditing] && !m[noteEditing]) noteBoxKeep(prev[noteEditing]); }
   saveLocal();
   if (kind === "trash") { trashEnforce(); trashSaveLocal(); }
   fxDefer(scheduleRender);
@@ -194,7 +195,7 @@ async function connectBackend(b){
   if (b.alive && !b.alive()) return;
   const md = snap.exists ? clone(snap.data()) : null;
   if (b.hooks) b.hooks.onMeta = applyRemoteSettings;
-  Object.assign(cloud, {noteBase: b.noteBase || null, base: b.base, tasks: b.tasks, courses: b.courses, files: b.files, notes: b.notes, decks: b.decks, events: b.events || null, trash: b.trash || null, backups: b.backups, refresh: b.refresh || null});
+  Object.assign(cloud, {noteBase: b.noteBase || null, loadBases: b.loadBases || null, base: b.base, tasks: b.tasks, courses: b.courses, files: b.files, notes: b.notes, decks: b.decks, events: b.events || null, trash: b.trash || null, backups: b.backups, refresh: b.refresh || null});
   cloud.schema = md && Number(md.schema) > 2 ? Number(md.schema) : 2;
   if (md && md.schema >= 2) {
     if (md.settings) {
@@ -243,9 +244,33 @@ async function connectBackend(b){
 
 /* Offline outbox */
 const OUTBOX = "studioso:outbox";
-const outboxGet = () => { try { return JSON.parse(localStorage.getItem(OUTBOX) || "{}") || {}; } catch(e) { return {}; } };
+const outboxRaw = () => { try { return JSON.parse(localStorage.getItem(OUTBOX) || "{}") || {}; } catch(e) { return {}; } };
+// A change too big for localStorage (a note with pictures in it) is listed without its content: that's on this device already, in
+// the planner's own saved copy, which moves to IndexedDB when it's big
+const OUT_HERE = "__onDevice";
+const outboxGet = () => {
+  const o = outboxRaw();
+  Object.keys(o).forEach(key => {
+    if (!o[key] || !o[key][OUT_HERE]) return;
+    const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]], v = m && m[key.slice(i + 1)];
+    if (v) o[key] = clone(v); else delete o[key];
+  });
+  return o;
+};
+// Saves the list. Where it doesn't fit, its big items are listed without their content
+function outboxPut(o){
+  try { localStorage.setItem(OUTBOX, JSON.stringify(o)); return; } catch(e) {
+    let cut = 0;
+    Object.keys(o).forEach(key => {
+      const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]];
+      if (o[key] && !o[key][OUT_HERE] && m && m[key.slice(i + 1)] && JSON.stringify(o[key]).length > 2000) { o[key] = {[OUT_HERE]: 1}; cut++; }
+    });
+    if (!cut) throw e;
+    localStorage.setItem(OUTBOX, JSON.stringify(o));
+  }
+}
 // The outbox lives in localStorage, which every open tab and window of Studyboard shares
-const outboxOwn = new Set(Object.keys(outboxGet()));
+const outboxOwn = new Set(Object.keys(outboxRaw()));
 const outboxMine = k => outboxOwn.has(k) && k in outboxGet();
 let outboxWarnAt = 0;
 // Nobody has signed in on this device (or the last account signed out and erased its copy): there's no account to send changes to,
@@ -257,7 +282,7 @@ function outboxNoAccount(){
 // A tab that closes hands its unsent changes to the tabs still open, which send them (instead of waiting for the next launch).
 // Settings aren't handed over: a tab sends its own settings
 const OUTBOX_LEFT = "studioso:outboxLeft";
-addEventListener("pagehide", () => { try { const o = outboxGet(), mine = [...outboxOwn].filter(k => k in o && k !== "meta:meta"); if (mine.length && !deviceWiping) localStorage.setItem(OUTBOX_LEFT, JSON.stringify({keys: mine, at: Date.now()})); } catch(e) {} });
+addEventListener("pagehide", () => { try { const o = outboxRaw(), mine = [...outboxOwn].filter(k => k in o && k !== "meta:meta" && !(o[k] && o[k][OUT_HERE])); if (mine.length && !deviceWiping) localStorage.setItem(OUTBOX_LEFT, JSON.stringify({keys: mine, at: Date.now()})); } catch(e) {} });
 addEventListener("storage", e => {
   if (e.key !== OUTBOX_LEFT || !e.newValue || deviceWiping) return;
   try { const o = outboxGet(); (JSON.parse(e.newValue).keys || []).forEach(k => { if (typeof k === "string" && k in o && k !== "meta:meta") outboxOwn.add(k); }); if (cloud.on) flushOutbox(); else syncLabel(); } catch(x) {}
@@ -265,22 +290,23 @@ addEventListener("storage", e => {
 function outboxAdd(kind, id, data){
   if (demoDrawing) return;
   if (inPreview() || !sbConfig() || deviceWiping || outboxNoAccount()) return;
-  const o = outboxGet(); o[kind + ":" + id] = data === null ? null : clone(data);
-  try { localStorage.setItem(OUTBOX, JSON.stringify(o)); outboxOwn.add(kind + ":" + id); }
+  const o = outboxRaw(); o[kind + ":" + id] = data === null ? null : clone(data);
+  try { outboxPut(o); outboxOwn.add(kind + ":" + id); }
   catch(e) { if (Date.now() - outboxWarnAt > 6e4) { outboxWarnAt = Date.now(); try { toast("This device's storage is full, so offline changes may not be kept. Export a backup, then free some space.", null, null, {error: true}); } catch(e2) {} } }
 }
 function outboxDone(key, data){
   if (inPreview()) return;
   const o = outboxGet();
   if (!(key in o)) return;
-  if (JSON.stringify(o[key]) === JSON.stringify(data === null ? null : data)) { delete o[key]; try { localStorage.setItem(OUTBOX, JSON.stringify(o)); } catch(e) {} }
+  if (JSON.stringify(o[key]) === JSON.stringify(data === null ? null : data)) { const raw = outboxRaw(); delete raw[key]; try { outboxPut(raw); } catch(e) {} }
 }
 let flushing = false;
 async function flushOutbox(){
   if (flushing || !cloud.on || syncPaused()) return;
-  const o = outboxGet(), keys = Object.keys(o);
-  if (!keys.length) { if (syncError && !queue.size && !syncLater.size) { syncError = false; syncRetryN = 0; syncLabel(); } return; }
+  if (!Object.keys(outboxGet()).length) { if (syncError && !queue.size && !syncLater.size) { syncError = false; syncRetryN = 0; syncLabel(); } return; }
   flushing = true;
+  if (cloud.loadBases) { try { await cloud.loadBases(); } catch(e) {} }
+  const o = outboxGet(), keys = Object.keys(o);
   let sent = 0, failed = false; const merged = [], sentBy = {}, readAs = {};
   keys.forEach(k => { readAs[k] = JSON.stringify(o[k]); });
   for (const k of keys) {
@@ -300,9 +326,9 @@ async function flushOutbox(){
     }
   }
   try {
-    const cur = outboxGet();
-    Object.keys(sentBy).forEach(k => { if (k in cur && JSON.stringify(cur[k]) === readAs[k]) delete cur[k]; });
-    localStorage.setItem(OUTBOX, JSON.stringify(cur));
+    const cur = outboxGet(), raw = outboxRaw();
+    Object.keys(sentBy).forEach(k => { if (k in cur && JSON.stringify(cur[k]) === readAs[k]) delete raw[k]; });
+    outboxPut(raw);
   } catch(e) {}
   flushing = false;
   merged.forEach(([k, sentData, res]) => syncAdopt(k, sentData, res));
@@ -421,6 +447,7 @@ function syncAdopt(key, sent, res){
       if (next === null) delete m[id]; else m[id] = norm(kind, clone(next));
       if (next !== null && !SyncMerge.eq(next, merged)) queueWrite(kind, id, m[id]);
     }
+    if (kind === "note" && id === noteEditing) noteBoxSync();
     state.updated = Date.now(); saveLocal(); scheduleRender();
     syncNotify(info);
   } catch(e) { console.warn("sync merge", e); }

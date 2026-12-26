@@ -374,7 +374,10 @@ function progress(t){
     const frac = t.status === "done" ? 1 : xr && xr.measured != null ? xr.pct / 100 : Math.max((Number(t.pct) || 0) / 100, sess);
     return {total, done, frac, prep: true, plan: ps.length, ai, xr};
   }
-  return {total, done, frac: total ? done / total : (t.status === "done" ? 1 : (Number(t.pct) || 0) / 100)};
+  // a paper with a draft in Writing Studio: its words set pct (99-writing-studio.js), and steps added later (a Rubric Check's, say) never
+  // take that back, so the larger of the two counts. Without a draft the checklist alone says how far along it is
+  const own = (Number(t.pct) || 0) / 100, draft = total > 0 && t.status !== "done" && !!(t.ws && t.ws.draft && t.ws.draft.t) && own > done / total;
+  return {total, done, frac: draft ? own : total ? done / total : (t.status === "done" ? 1 : own), draft};
 }
 function hoursLeft(t){
   if (!isNum(t.hours) || t.status === "done" || MILESTONE(t.type)) return 0;

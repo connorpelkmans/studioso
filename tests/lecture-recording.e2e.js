@@ -343,6 +343,8 @@ const SEED = {v: 2, updated: 1, decks: [], notes: [], tasks: [], files: [], sett
     const f2 = await p2.evaluate(() => window.__sbProStudy.state().files.L1);
     ok(/therapies for psychiatric disorders/.test(f2.tr.text) && /★ 0:12/.test(f2.tr.text) && !/Describe the evolution/.test(f2.tr.text), "the transcript is replaced by the AI's, keeping the marks");
     ok(ctx2.aiBodies.some(b => /inline_data/.test(b) && /audio\/wav/.test(b)), "the saved recording is what was sent");
+    // (it had no summary yet, so that is written before it says it's done)
+    await p2.waitForFunction(() => /transcribed/.test((document.querySelector("#toastMsg") || {}).textContent || ""), null, {timeout: 15000}).catch(() => {});
     ok(/Transcribe Again/.test(await p2.textContent('[data-act="lec-retr"]')) && /transcribed, with times/i.test(await p2.textContent("#toastMsg")), "and it says so: " + await p2.textContent("#toastMsg"));
     // the summary: a student's question the lecturer answered gets its own Questions and Answers section after it
     await p2.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "lec-make"; b.dataset.id = "L1"; b.dataset.doc = "sum"; document.body.appendChild(b); b.click(); b.remove(); });

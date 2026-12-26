@@ -1909,7 +1909,7 @@ window.__sbPlanObj = () => PLAN;
   const plusOn = () => !!cfg.plus_plan && !!plusPrice() && route() !== "store";
   function plusOfferHtml(){
     if (!plusOn()) return "";
-    return `<div class="plan-plus"><span class="plan-plus-t"><b>Don't Need Studyboard AI Pro?</b><span class="mini">Studyboard Plus has every Pro theme and feature except the built-in Studyboard AI Pro. AI with your own key still works. ${esc(plusPrice())} a month, cancel any time.</span></span><button type="button" class="btn" data-act="plan-buy" data-id="plus">Get Plus · ${esc(plusPrice())}/mo</button></div>`;
+    return `<div class="plan-plus"><span class="plan-plus-t"><b>Don't Need Studyboard AI Pro?</b><span class="mini">Studyboard Plus has every Pro theme and feature except the built-in Studyboard AI Pro. ${aiOwnPaidOk() ? "AI with your own key still works. " : ""}${esc(plusPrice())} a month, cancel any time.</span></span><button type="button" class="btn" data-act="plan-buy" data-id="plus">Get Plus · ${esc(plusPrice())}/mo</button></div>`;
   }
   /* The Pro sheet opened over another sheet (a concept map, a quiz, a form) goes back to that sheet when it's closed with ✕,
      Maybe Later, Escape or a tap outside, instead of closing everything. The sheet is set aside as it was, not drawn again. */
@@ -1976,7 +1976,7 @@ window.__sbPlanObj = () => PLAN;
         ${pro || !paywall() ? "" : `<h3 class="fsec plan-prod-h">What Pro Adds</h3>${SP && SP.productsHtml ? SP.productsHtml() : ""}`}
         ${free ? taste : ""}
         ${free && typeof aiProStarter === "function" && aiProStarter() ? `<p class="plan-taste plan-starter mini">${IC.spark}<span><b>Studyboard AI Pro:</b> About <b>${typeof AI_PRO_X === "number" ? AI_PRO_X : 40}x</b> as much AI as your first 2 months, and no limits on Pro tools.</span></p>` : ""}
-        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync, and AI with your own key.</span></p>
+        <p class="plan-free mini">${IC.check}<span>Always free: Board, Due Dates, Schedule, Focus, notes (with photos), flashcards, grades, reminders, PDF reading and highlights, Term Recap, Brightspace, Canvas and Blackboard sync${aiOwnPaidOk() ? ", and AI with your own key" : ""}.</span></p>
         ${paywall() ? `<p class="plan-state mini" role="status"><b>Plan:</b> ${esc(planLabel())}</p>` : ""}
         ${pro || !paywall() ? (SP && SP.extrasHtml ? SP.extrasHtml(true) : "") : ""}
         ${pro ? "" : usageHtml}

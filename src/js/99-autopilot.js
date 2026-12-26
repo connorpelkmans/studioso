@@ -31,11 +31,13 @@ const AUTOPILOT = (() => {
   const q = s => "“" + String(s || "Untitled").slice(0, 60) + "”";
   const byDue = (a, b) => (a.due < b.due ? -1 : a.due > b.due ? 1 : 0) || (parseInt(a.step, 10) || 0) - (parseInt(b.step, 10) || 0) || String(a.id).localeCompare(String(b.id));
   const forward = (lo, hi) => { const r = []; for (let d = lo, i = 0; d <= hi && i < 120; d = add(d, 1), i++) r.push(d); return r; };
-  // inp: {today, tasks, off: {date: 1}, cap: {date: free study hours}, dh (hours on a day missing from cap), horizon,
+  // inp: {today, tasks, off: {date: 1}, cap: {date: free study hours; today's is what is left of today}, dh (hours on a day
+  //   missing from cap), horizon, left(task) -> hours of work left on a real task (else its hours less its progress),
   //   only (a date: just what is planned that day, for Take a Day Off),
   //   replanExam(exam, why) -> {ok, changes: [{kind:"task", id, after}]} | {ok:false}: the app's own Catch Up plan. Autopilot never
   //   applies it: it only counts the sessions that plan would hold, and when that is more than the plan has now, asks (asked)}
-  // out: {changes (one batch), moves: [{id, title, from, to, kind, why, g, gt, gk, h, sk, topic}], short: [{id, title, kind, text, g}],
+  // out: {changes (one batch), moves: [{id, title, from, to, kind, why, g, gt, gk, h, sk, topic, tight (1: no day had room once
+  //   real work is counted, so it went to the least full one)}], short: [{id, title, kind, text, g}],
   //   exams: [{id, why, missed}], asked: [{id, title, add, have, why}],
   //   groups: [{id, title, kind, n, missed, fits, until, perDay (minutes), days: [{d, b, a}] (soft minutes planned that day before → after this plan's moves)}]}
   // Autopilot only moves: a session that needs it (missed, on a day off, on or after a moved exam date) goes to the nearest day
@@ -57,24 +59,38 @@ const AUTOPILOT = (() => {
     const use = (t, sign) => { if (kindOf(t) && t.due >= today) used[t.due] = (used[t.due] || 0) + sign * hrs(t); };
     Object.values(T).forEach(t => use(t, 1));
     const used0 = Object.assign({}, used);
-    // Real work due sooner (overdue, today or tomorrow) takes its time first, so a moved step or study task doesn't push
-    // it out of the day (Today's Plan ranks a moved item as due that day, ahead of what is really due). Only when no day
-    // before its deadline has room after that work does it go where it would otherwise.
-    const tmr = add(today, 1), firm = {};
-    orig.filter(t => open(t) && isDate(t.due) && t.due <= tmr && !kindOf(t) && !isMs(t) && !t.breakdownParent && !orig.some(x => x.breakdownOf === t.id))
-      .forEach(t => { const d = t.due < today ? today : t.due; firm[d] = (firm[d] || 0) + hrs(t) * (1 - Math.min(100, Math.max(0, Number(t.pct) || 0)) / 100); });
     const capOf = d => isOff(d) ? 0 : cap[d] != null ? Math.max(0, Number(cap[d]) || 0) : dh;
+    // Real work (assignments and the like) takes its time first, so a moved step or study task doesn't push it out of a day.
+    // It is counted as late as it can be left: on the day it's due, and what doesn't fit there on the days just before, back to
+    // today (so 5 hours due tomorrow take today's time too). Overdue work counts today.
+    const last0 = add(today, horizon), parents = new Set(orig.map(t => t.breakdownOf).filter(Boolean)), dueH = {}, firm = {};
+    const left = t => { if (inp.left) { let v = NaN; try { v = Number(inp.left(t)); } catch (e) {} if (v >= 0) return v; } return hrs(t) * (1 - Math.min(100, Math.max(0, Number(t.pct) || 0)) / 100); };
+    orig.filter(t => open(t) && isDate(t.due) && t.due <= last0 && !kindOf(t) && !isMs(t) && !t.breakdownParent && !parents.has(t.id))
+      .forEach(t => { const d = t.due < today ? today : t.due; dueH[d] = (dueH[d] || 0) + left(t); });
+    for (let d = last0, carry = 0; d >= today; d = add(d, -1)) { const need = (dueH[d] || 0) + carry; firm[d] = d === today ? need : Math.min(need, Math.max(0, capOf(d) - (used0[d] || 0))); carry = need - firm[d]; }
+    // What doesn't fit in today either runs over into the next days, so they aren't as free as they look
+    let over = Math.max(0, (firm[today] || 0) - Math.max(0, capOf(today) - (used0[today] || 0)));
+    for (let d = add(today, 1); d <= last0 && over > 1e-9; d = add(d, 1)) { const k = Math.min(over, Math.max(0, capOf(d) - (used0[d] || 0) - (firm[d] || 0))); firm[d] = (firm[d] || 0) + k; over -= k; }
     const roomOf = f => d => capOf(d) - (used[d] || 0) - (f ? firm[d] || 0 : 0);
-    // The first day it fits, or else the lightest day with at least half an hour free
-    const pickBy = (room, cands, h) => cands.find(d => d >= today && !isOff(d) && room(d) >= Math.max(0.25, Math.min(h, NEED)) - 1e-9) || cands.filter(d => d >= today && !isOff(d) && room(d) >= 0.5 - 1e-9).sort((a, b) => room(b) - room(a) || (a < b ? -1 : 1))[0];
-    const pick = (cands, h) => pickBy(roomOf(true), cands, h) || pickBy(roomOf(false), cands, h);
+    const fitsIn = (room, h) => d => d >= today && !isOff(d) && room(d) >= Math.max(0.25, Math.min(h, NEED)) - 1e-9;
+    const lightest = (list, room) => list.slice().sort((a, b) => room(b) - room(a) || (a < b ? -1 : 1))[0];
+    // The first day it fits, or else the lightest day with at least half an hour free. When real work leaves no such day before
+    // its deadline, the least full day of those it would otherwise fit on (TIGHT: said, rather than called a fit).
+    let TIGHT = 0;
+    const pick = (cands, h) => {
+      const a = roomOf(true), b = roomOf(false); TIGHT = 0;
+      const d = cands.find(fitsIn(a, h)) || lightest(cands.filter(fitsIn(a, 0.5)), a); if (d) return d;
+      TIGHT = 1; return lightest(cands.filter(fitsIn(b, h)), a) || lightest(cands.filter(fitsIn(b, 0.5)), a);
+    };
     const place = (t, d, kind, why, grp) => {
       const a = Object.assign({}, t, {due: d});
       if (kind === "step" || kind === "prep" || (a.start && a.start > d)) a.start = d;
       if (a.slot) a.slot = "";
+      // a missed session keeps the day it was first planned for: the exam forecast's pace still counts the miss
+      if (kind === "prep" && t.due < today && !a.planDue) a.planDue = t.due;
       use(t, -1); use(a, 1); T[t.id] = a;
       out.changes.push({kind: "task", id: t.id, after: a});
-      out.moves.push(Object.assign({id: t.id, title: t.title, from: t.due, to: d, kind, why, h: hrs(t)}, grp, kind === "prep" ? {sk: t.kind || "", topic: t.topic || ""} : {}));
+      out.moves.push(Object.assign({id: t.id, title: t.title, from: t.due, to: d, kind, why, h: hrs(t)}, grp, kind === "prep" ? {sk: t.kind || "", topic: t.topic || ""} : {}, TIGHT ? {tight: 1} : {}));
     };
     // Later days first (to `hi`), then earlier ones back to today: a session only goes earlier when nothing later has room
     const laterFirst = (c, hi, lo) => { lo = lo && lo > today ? lo : today; const r = forward(c < lo ? lo : add(c, 1), hi); for (let d = add(c > hi ? add(hi, 1) : c, -1), i = 0; d >= lo && i < 120; d = add(d, -1), i++) r.push(d); return r; };
@@ -145,7 +161,7 @@ const AUTOPILOT = (() => {
     // One summary per exam or assignment: what moved, the minutes planned on the days it touched (before → after), and
     // for an exam, about how much a day its plan holds until the day before it
     const G = {};
-    out.moves.forEach(m => { const g = G[m.g] || (G[m.g] = {id: m.g, title: m.gt, kind: m.gk, n: 0, missed: 0, fits: true, until: "", perDay: 0, dd: new Set(), dh: {}}); g.n++; if (m.from && m.from < today) g.missed++; [m.from, m.to].forEach((d, i) => { if (isDate(d) && d >= today) { g.dd.add(d); g.dh[d] = (g.dh[d] || 0) + (i ? 1 : -1) * (Number(m.h) || 0); } }); });
+    out.moves.forEach(m => { const g = G[m.g] || (G[m.g] = {id: m.g, title: m.gt, kind: m.gk, n: 0, missed: 0, fits: true, until: "", perDay: 0, dd: new Set(), dh: {}}); g.n++; if (m.tight) g.tight = 1; if (m.from && m.from < today) g.missed++; [m.from, m.to].forEach((d, i) => { if (isDate(d) && d >= today) { g.dd.add(d); g.dh[d] = (g.dh[d] || 0) + (i ? 1 : -1) * (Number(m.h) || 0); } }); });
     out.short.forEach(s => { if (G[s.g]) G[s.g].fits = false; });
     Object.values(G).forEach(g => {
       // this plan's own change on each day, on top of what that day held before Autopilot ran
@@ -183,18 +199,29 @@ const AUTOPILOT = (() => {
   // Autopilot is doing the Catch Up work itself, so the Today cards for it stay out of the way
   const handles = () => !locked() && mode() === "on";
 
+  // What's left of today: Time Today, and no more than the free time from now to the end of the study day (at 10:30 pm that is half
+  // an hour, not a full day)
+  function todayLeft(){
+    try {
+      const av = availToday(), sd = av.sd; if (sd.date !== todayISO()) return Infinity;
+      return Math.max(0, Math.min(todayHours(), (sd.night ? sd.end - sd.start : sd.left) / 60, av.res && isNum(av.res.total) ? av.res.total / 60 : Infinity));
+    } catch (e) { return Infinity; }
+  }
   // Free study hours per day, as Today's Plan counts them (availability, or daily hours less long class days); none on a day off
   function capMap(from, to){
     const out = {}, dh = dailyHours(); let AD = null, B = {m: {}};
     try { if (availActive()) AD = availDays(from, to); } catch (e) {}
     const keep = BUSY_CACHE; try { B = busyDays(from, to); } catch (e) {} finally { BUSY_CACHE = keep; }
     for (let d = from, i = 0; d <= to && i < 60; d = addDays(d, 1), i++) out[d] = dayIsOff(d) ? 0 : Math.min(dh * busyFactor(B.m[d] || 0), AD && AD[d] != null ? AD[d] : Infinity);
+    const today = todayISO(); if (out[today]) out[today] = Math.min(out[today], todayLeft());
     return out;
   }
+  // Past due with no late work taken (or the late window over): it gets no time in Today's Plan, so none is kept for it here
+  const closed = t => { try { if (dueDate(t).getTime() > Date.now()) return false; const lu = lateUntilOf(t); return lateOf(t) === "none" || !!(lu && lu < nowStamp()); } catch (e) { return false; } };
   function compute(only){
     const today = todayISO(), off = {};
     Object.keys(offMap()).forEach(d => { if (d >= today && offMap()[d]) off[d] = 1; });
-    return AP.plan({today, tasks: tasksArr(), off, cap: capMap(today, addDays(today, AP.HORIZON + 21)), dh: dailyHours(), only,
+    return AP.plan({today, tasks: tasksArr(), off, cap: capMap(today, addDays(today, AP.HORIZON + 21)), dh: dailyHours(), only, left: t => closed(t) ? 0 : remainingOf(t),
       replanExam: ex => {
         const r = window.SBPREP && SBPREP.replanChanges ? SBPREP.replanChanges(ex.id) : null;
         if (!r) return {ok: false};
@@ -213,9 +240,9 @@ const AUTOPILOT = (() => {
     const post = {}; before.forEach(b => { post[b.id] = sig(state.tasks[b.id]); });
     return {before, post};
   }
-  const slim = m => ({id: m.id, k: m.kind || "", title: String(m.title || "Untitled").slice(0, 90), from: m.from || "", to: m.to || "", why: String(m.why || "").slice(0, 120), g: m.g || "", sk: m.sk || "", tp: String(m.topic || "").slice(0, 80), h: Number(m.h) || 0});
+  const slim = m => ({id: m.id, k: m.kind || "", title: String(m.title || "Untitled").slice(0, 90), from: m.from || "", to: m.to || "", why: String(m.why || "").slice(0, 120), g: m.g || "", sk: m.sk || "", tp: String(m.topic || "").slice(0, 80), h: Number(m.h) || 0, tight: m.tight ? 1 : 0});
   const slimS = s => ({title: String(s.title || "Untitled").slice(0, 90), text: String(s.text || "").slice(0, 200), g: s.g || ""});
-  const slimG = g => ({id: g.id, title: String(g.title || "").slice(0, 90), kind: g.kind, n: g.n, missed: g.missed, fits: !!g.fits, until: g.until || "", perDay: g.perDay || 0, days: (g.days || []).slice(0, 7)});
+  const slimG = g => ({id: g.id, title: String(g.title || "").slice(0, 90), kind: g.kind, n: g.n, missed: g.missed, fits: !!g.fits, tight: g.tight ? 1 : 0, until: g.until || "", perDay: g.perDay || 0, days: (g.days || []).slice(0, 7)});
   // A bigger plan the student said Not Now to stays quiet for a week, unless it grows
   const declined = () => { const v = cfg().declined; return v && typeof v === "object" && !Array.isArray(v) ? v : {}; };
   const askable = a => { const d = declined()[a.id]; return !(d && AP.isDate(d.day) && d.day > addDays(todayISO(), -7) && a.add <= (Number(d.add) || 0)); };
@@ -271,7 +298,7 @@ const AUTOPILOT = (() => {
     if (!res.changes.length) { record("done", res, {seen: true}); lsSet(null); scheduleRender(); toast(res.short.length ? "Nothing can move right now without missing a deadline." : "Nothing needs moving now."); return; }
     const r = moveNow(res);
     if (dlg.open && dlg.querySelector(".ap-sheet")) dlg.close();
-    toast(`Autopilot moved ${sessions(r.n, r.moves)}.`, undo);
+    toast(`Autopilot moved ${sessions(r.n, r.moves)}${toDays(r.moves)}.`, undo);
   }
   // Puts back what the run moved (all of it, or one exam's or assignment's part), except what the student changed since
   function putBack(ids){
@@ -351,6 +378,12 @@ const AUTOPILOT = (() => {
   const dayWord = d => { const n = dayDiff(todayISO(), d); return n === 0 ? "today" : n === 1 ? "tomorrow" : n > 1 && n < 7 ? parse(d).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(d); };
   const andList = a => a.length <= 1 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
   const mins = m => { m = Math.max(0, Math.round(m / 5) * 5); const h = Math.floor(m / 60), r = m % 60; return h && r ? `${h}h ${r}m` : h ? `${h}h` : `${r}m`; };
+  // " to today and Fri": where the moved sessions went, so the line answers it without opening anything (" to the next 5 days"
+  // past three days)
+  const toDays = moves => { const ds = [...new Set((moves || []).map(m => m.to).filter(AP.isDate))].sort(); return !ds.length ? "" : ds.length <= 3 ? " to " + andList(ds.map(dayWord)) : ` to ${ds.length} days by ${dayWord(ds[ds.length - 1])}`; };
+  // Whether the next 7 days have time for the work due in them (the Time Cushion's own figures), so the line never says it all
+  // fits beside a pill that says you're hours short
+  const weekFits = () => { try { const c = window.SBCUSH && SBCUSH.now(); return !(c && (c.groups || []).some(g => g.dl <= 7 && g.mins < 0)); } catch (e) { return true; } };
   function lineHtml(){
     try {
       const today = todayISO(), parts = [], sep = ` <span aria-hidden="true">·</span> `;
@@ -360,8 +393,8 @@ const AUTOPILOT = (() => {
       if (!locked() && r && r.day === today && !r.seen && !r.undone && (r.n || (r.short || []).length) && (r.kind === "ask" ? mode() === "ask" : true)) {
         const k = (r.short || []).length;
         let t, a;
-        if (r.kind === "ask" && r.n) { t = `Autopilot can move ${sessions(r.n, r.moves)} to fit your plan.`; a = `<button type="button" class="link-btn" data-act="ap-open">See What Changes</button>${sep}<button type="button" class="link-btn" data-act="ap-apply">Apply</button>${sep}<button type="button" class="link-btn" data-act="ap-dismiss">Not Now</button>`; }
-        else if (r.n) { t = `Autopilot moved ${sessions(r.n, r.moves)}. ${k ? `${k === 1 ? "One thing" : k + " things"} couldn't fit before ${k === 1 ? "its deadline" : "their deadlines"}.` : "Your week still fits."}`; a = `<button type="button" class="link-btn" data-act="ap-open">See What Changed</button>${canUndo(r) ? `${sep}<button type="button" class="link-btn" data-act="ap-undo">Undo</button>` : ""}`; }
+        if (r.kind === "ask" && r.n) { t = `Autopilot can move ${sessions(r.n, r.moves)}${toDays(r.moves)}.`; a = `<button type="button" class="link-btn" data-act="ap-open">See What Changes</button>${sep}<button type="button" class="link-btn" data-act="ap-apply">Apply</button>${sep}<button type="button" class="link-btn" data-act="ap-dismiss">Not Now</button>`; }
+        else if (r.n) { t = `Autopilot moved ${sessions(r.n, r.moves)}${toDays(r.moves)}. ${k ? `${k === 1 ? "One thing" : k + " things"} couldn't fit before ${k === 1 ? "its deadline" : "their deadlines"}.` : (r.moves || []).some(m => m.tight) ? "It's a tight fit." : weekFits() ? "Your week still fits." : ""}`.trim(); a = `<button type="button" class="link-btn" data-act="ap-open">See What Changed</button>${canUndo(r) ? `${sep}<button type="button" class="link-btn" data-act="ap-undo">Undo</button>` : ""}`; }
         else { t = `Autopilot couldn't find time for ${things(k)} before ${k === 1 ? "its deadline" : "their deadlines"}.`; a = `<button type="button" class="link-btn" data-act="ap-open">See Why</button>`; }
         parts.push(`<div class="ap-line" role="status" data-kind="${esc(r.kind)}"><span class="ap-t">${esc(t)}</span> <span class="ap-a">${a}${r.kind === "ask" && r.n ? "" : `<button type="button" class="icon-btn sm" data-act="ap-dismiss" aria-label="Dismiss">${CLOSE}</button>`}</span></div>`);
       }
@@ -402,7 +435,7 @@ const AUTOPILOT = (() => {
       try { localStorage.setItem(LS_PAIN, todayISO()); } catch (e) {}
       const r = moveNow(res);
       const left = weekLeft();
-      toast(`Autopilot moved ${sessions(r.n, r.moves)}. ${left > 0 ? PLAN.freeLabel("week", {as: "line", n: left}) : "That was this month's free Fix My Week."}`, undo);
+      toast(`Autopilot moved ${sessions(r.n, r.moves)}${toDays(r.moves)}. ${left > 0 ? PLAN.freeLabel("week", {as: "line", n: left}) : "That was this month's free Fix My Week."}`, undo);
     } catch (e) { console.warn("fix my week", e); } finally { fixing = false; }
   }
   function painSheet(){
@@ -423,8 +456,8 @@ const AUTOPILOT = (() => {
   function groupSummary(g, moves){
     const u = UNIT[g.kind] || "session", n = moves.length, to = [...new Set(moves.map(m => m.to).filter(Boolean))].sort().map(dayWord);
     const did = n ? `${n} ${g.missed === n ? "missed " : ""}${u}${n === 1 ? "" : "s"} moved to ${andList(to)}.` : "";
-    const fit = g.kind === "exam" ? (g.fits ? `Your plan still fits${g.perDay ? `: about ${mins(g.perDay)} a day until ${fmtShort(g.until)}` : ""}.` : "Not everything fits before the exam.")
-      : g.kind === "step" ? (g.fits ? `Its steps still fit before it's due${g.until ? " " + fmtShort(addDays(g.until, 1)) : ""}.` : "A step couldn't fit before it's due.") : "";
+    const fit = g.kind === "exam" ? (g.fits ? `${g.tight ? "It's a tight fit" : "Your plan still fits"}${g.perDay ? `: about ${mins(g.perDay)} a day until ${fmtShort(g.until)}` : ""}.` : "Not everything fits before the exam.")
+      : g.kind === "step" ? (g.fits && g.tight ? `It's a tight fit before it's due${g.until ? " " + fmtShort(addDays(g.until, 1)) : ""}.` : g.fits ? `Its steps still fit before it's due${g.until ? " " + fmtShort(addDays(g.until, 1)) : ""}.` : "A step couldn't fit before it's due.") : "";
     return [did, fit].filter(Boolean).join(" ");
   }
   // The minutes of study planned on each day it touched, before and after, as two small bars

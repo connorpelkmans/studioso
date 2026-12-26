@@ -58,6 +58,14 @@ function historyDiff(a, b){
   if (da !== db) out.push("Dependencies changed");
   return out;
 }
+// What a form saves. The item can change while its form is open (another device, a school sync): then only what was changed in
+// the form goes onto it. opened: the item when the form opened (null for a new one); live: the item now
+function formOnto(kind, opened, data, live){
+  const plain = () => Object.assign(clone(live), data);
+  if (!opened || SyncMerge.eq(norm(kind, clone(opened)), norm(kind, clone(live)))) return plain();
+  try { return SyncMerge.mergeItem(kind, norm(kind, clone(opened)), norm(kind, Object.assign(clone(opened), data)), norm(kind, clone(live)), {mineAt: Date.now()}).merged || plain(); }
+  catch(e) { console.warn("form", e); return plain(); }
+}
 function setItem(kind, id, obj, record){
   const m = mapOf(kind);
   if (obj === null) delete m[id];
@@ -70,7 +78,9 @@ function setItem(kind, id, obj, record){
     }
     m[id] = n;
   }
+  lateMark(kind, id);
   queueWrite(kind, id, obj === null ? null : m[id]);
+  if (kind === "note" && id === noteEditing) noteBoxSync();
 }
 // Work done here after an account signed out and erased its copy (claimDevice asks whether to add it to the next account that signs in)
 const OUT_WORK = "studyboard:signedOutWork";

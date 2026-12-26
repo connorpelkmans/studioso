@@ -6,6 +6,7 @@ const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
 const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens");
+const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const enc = s => Buffer.from(s, "latin1");
@@ -308,5 +309,27 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   await storeB.put(mkB({})); await storeB.remove("mark01", "u1", 5); stopB(); await storeB.put(mkB({id: "mark03"}));
   ok(toldB === 2 && (await storeB.list(fkB, "g1")).find(x => x.id === "mark01").del, "the store keeps marks and removals and tells watchers");
 
+  // Which of a long PDF's text goes to the AI (Ask This PDF, Study)
+  {
+    const pages = (k, len, f) => Array.from({length: k}, (_, i) => ({n: i + 1, t: f && f(i + 1) || (`Page ${i + 1} opens here. ` + "Filler words go on and on. ".repeat(Math.ceil(len / 27))).slice(0, len)}));
+    const size = L => L.reduce((s, p) => s + p.t.length, 0), short = pages(5, 2000);
+    let a = RD.pdrAsk(short, "What is the main point?", "", 30000);
+    ok(a.passages.length === 5 && !a.spread && a.passages[4].t === short[4].t, "Ask: a short PDF goes whole");
+    const long = pages(48, 3500, n => n === 30 ? "The mitral valve sits between the left atrium and ventricle. " + "Filler words go on. ".repeat(170) : "");
+    a = RD.pdrAsk(long, "What does the mitral valve do?", "", 30000);
+    ok(!a.spread && a.passages.length === 1 && a.passages[0].n === 30, "Ask: a long PDF sends the passages that match the question");
+    for (const q of ["Summarize this chapter for me", "What's the main argument?", "What about zebras?"]) {
+      a = RD.pdrAsk(long, q, "", 30000);
+      ok(a.spread && a.passages.length >= 30 && a.passages[0].n === 1 && a.passages[a.passages.length - 1].n === 48 && size(a.passages) <= 30000 && a.passages.every(p => long[p.n - 1].t.startsWith(p.t)), `Ask: with nothing to match ("${q}"), the openings of pages from across it, each under its own page number`);
+    }
+    a = RD.pdrAsk(long, "and why?", "What does the mitral valve do?", 30000);
+    ok(!a.spread && a.passages[0].n === 30, "Ask: a follow-up is matched with the question before it");
+    ok(RD.pdrAsk(pages(3, 0, () => "").map(p => ({n: p.n, t: ""})), "What is this?", "", 30000).passages.length === 0, "Ask: a scan has nothing to send");
+    let s = RD.pdrStudy(short, 58000, 1000); ok(!s.cut && !s.rest && s.used.length === 5, "Study: a short PDF is used whole");
+    s = RD.pdrStudy(long, 58000, 1000); ok(s.used.length === 48 && s.cut && !s.rest && size(s.used) <= 58000 && s.used.every(p => p.t.length > 900), "Study: a 48-page PDF is used to its last page, each page getting a share");
+    s = RD.pdrStudy(pages(130, 3500), 58000, 1000); ok(s.used.length === 58 && s.used[57].n === 58 && s.rest[0] === 59 && s.rest[1] === 130 && size(s.used) <= 58000, "Study: a 130-page PDF uses as many pages as get enough each, and says which are left");
+    s = RD.pdrStudy(pages(20, 9000, n => n % 2 ? "A short page." : ""), 58000, 1000); ok(s.used.find(p => p.n === 2).t.length > 5000 && s.used.find(p => p.n === 1).t === "A short page.", "Study: what short pages don't need goes to the long ones");
+    ok(/[.!?]$/.test(s.used.find(p => p.n === 2).t), "Study: a shortened page ends at the end of a sentence");
+  }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error("FAIL:", e && e.stack || e); process.exit(1); });

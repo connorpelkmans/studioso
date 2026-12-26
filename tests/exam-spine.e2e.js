@@ -125,7 +125,8 @@ const graded = () => { const s = F.SEED(); s.courses[0].grading = {goal: 80}; s.
         await page.evaluate(() => { const b = document.querySelector('[data-act="fc-flip"]'); if (b && !b.classList.contains("is-flipped")) b.click(); }); await page.waitForTimeout(60);
         await page.evaluate(() => { const b = document.querySelector('[data-act="fc-rate"][data-id="good"], [data-act="fc-rate"][data-rate="good"], [data-rate="good"]'); if (b) b.click(); }); await page.waitForTimeout(80);
       }
-      await page.waitForTimeout(300);
+      // (on a busy machine the last card's save and redraw take longer than a fixed 300 ms)
+      await page.waitForFunction(() => window.__sbProStudy.state().tasks.s2.status === "done", null, {timeout: 8000}).catch(() => {});
       ok((await st(page)).tasks.s2.status === "done", "finishing the round marks the session done");
 
       // forecast against result: marking the exam done keeps its forecast, and proof() lists it with the mark

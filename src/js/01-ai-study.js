@@ -79,7 +79,7 @@ function weakSheet(deckIds){
   openSheet(`<form class="sheet ai-sheet">${head("Practice Your Weak Spots")}
     <div class="sheet-body">
       <p style="margin:0">You keep missing <b>${w.cards.length}</b> card${w.cards.length === 1 ? "" : "s"}${w.qs.length ? ` and <b>${w.qs.length}</b> practice question${w.qs.length === 1 ? "" : "s"}` : ""}${topics.length ? `, mostly on ${esc(topics.slice(0, 4).join(", "))}` : ""}.</p>
-      <ul class="weak-list">${w.cards.slice(0, 6).map(x => `<li><b>${esc(x.c.front)}</b><span class="mini">Missed ${x.c.wrong} time${x.c.wrong === 1 ? "" : "s"}</span></li>`).join("")}${w.qs.slice(0, 4).map(x => `<li><b>${esc(x.q.stem.slice(0, 120))}</b><span class="mini">Missed ${x.q.miss} of ${x.q.tries || x.q.miss}</span></li>`).join("")}</ul>
+      <ul class="weak-list">${w.cards.slice(0, 6).map(x => `<li><b>${esc(window.SBPRO && SBPRO.cardName ? SBPRO.cardName(x.c) : x.c.front)}</b><span class="mini">Missed ${x.c.wrong} time${x.c.wrong === 1 ? "" : "s"}</span></li>`).join("")}${w.qs.slice(0, 4).map(x => `<li><b>${esc(x.q.stem.slice(0, 120))}</b><span class="mini">Missed ${x.q.miss} of ${x.q.tries || x.q.miss}</span></li>`).join("")}</ul>
       ${aiReady() ? `<fieldset><legend>New Questions on These Concepts</legend><p class="mini" style="margin:0 0 8px">AI writes fresh questions on the same ideas from new angles, so you learn the concept, not one question.</p>${seg("wkN", [["8", "8"], ["12", "12"], ["20", "20"]], "12")}</fieldset>${aiModelBar()}` : `<p class="mini" style="margin:0">Turn on AI Features in Settings to get new questions written on these concepts.</p>`}
       <p class="status-msg" id="wkStatus" style="margin:0" aria-live="polite"></p>
     </div>
@@ -294,12 +294,13 @@ async function summarizeFile(fid, again){
   } catch(e) { if (job.dropped || (e && e.code === "cancelled")) return; st(e.message || "Couldn't summarize that file.", true); }
 }
 
-function addNoteText(text, courseId, color, extra){
+// more, label: other changes that belong to the same step (dates from the photo), saved and undone with the note
+function addNoteText(text, courseId, color, extra, more, label){
   const all = notesArr().filter(n => !n.archived && noteBoardOf(n) === noteBoardId());
   const z = all.reduce((m, n) => Math.max(m, n.z || 0), 0) + 1;
   const col = all.length % 5, row = Math.floor(all.length / 5) % 4;
   const n = normNote(Object.assign({id: uid(), board: noteBoardId(), text, color: color || "yellow", x: 40 + col * (NOTE_W() + 30) + Math.round(Math.random() * 20), y: 40 + row * 240 + Math.round(Math.random() * 20), z, rot: Math.round((Math.random() * 4 - 2) * 10) / 10, courseId: courseId || "", created: Date.now()}, extra || {}));
-  applyChanges([{kind: "note", id: n.id, after: n}], null);
+  applyChanges([{kind: "note", id: n.id, after: n}].concat(more || []), label || null);
   return n;
 }
 
@@ -421,27 +422,45 @@ function photoNoteSheet(file, o){
       if (sheetKept(KK)) toast("Couldn't read those photos. Open Photo to Note again to see why.", null, {label: "Open", fn: () => sheetResume(KK)}, {error: true});
     }
   });
+  /* The dates found, each checked against the plan (SBLC.inPlan, the same check Heard in Class uses): one already there isn't ticked,
+     nor is moving one that's there on another date; one that might be the same thing says what you have. Changing the course checks again */
+  const inPlan = (cid, x) => window.SBLC && SBLC.inPlan ? SBLC.inPlan(cid, x) : null;
+  const dateRows = (R, cid) => R.dates.map((x, i) => {
+    const m = inPlan(cid, x), k = m ? m.k : "", t = m && m.t, at = `${esc(fmtDate(x.due))}${x.time ? " " + esc(fmtTime(x.time)) : ""}`;
+    if (x.k !== k || (t && x.tid !== t.id)) { x.k = k; x.tid = t ? t.id : ""; x.on = k !== "same" && k !== "move"; }
+    const txt = k === "same" ? `${esc(t.title)} <span class="mini">Already in your plan${t.due ? ", " + esc(fmtDate(t.due)) : ""}</span>`
+      : k === "move" ? `Move ${esc(t.title)} <span class="mini">From ${esc(fmtDate(t.due))} to ${at}</span>`
+      : `${esc(x.title)} <span class="mini">${esc(x.type)}, ${at}${k ? `. You already have ${esc(t.title)}${t.due ? ` on ${esc(fmtDate(t.due))}` : ""}` : ""}</span>`;
+    return `<label class="mi-check"><input type="checkbox" data-pd="${i}"${x.on ? " checked" : ""}><span>${txt}</span></label>`; }).join("");
   const review = () => {
     const R = S.result;
     $("#pnBody").innerHTML = `<label class="f"><span class="lh">Note</span><textarea id="pnText" rows="14" maxlength="8000">${esc(R.text != null ? R.text : (R.title ? R.title + "\n\n" : "") + R.notes)}</textarea></label>
       <label class="f">Course<select id="pnCourse2">${courseSelectHtml(R.courseId)}</select></label>
-      ${R.dates.length ? `<fieldset><legend>Dates Found in the Photos</legend>${R.dates.map((x, i) => `<label class="mi-check"><input type="checkbox" data-pd="${i}" checked> ${esc(x.title)} <span class="mini">${esc(x.type)}, ${esc(fmtDate(x.due))}${x.time ? " " + esc(fmtTime(x.time)) : ""}</span></label>`).join("")}</fieldset>` : ""}
+      ${R.dates.length ? `<fieldset><legend>Dates Found in the Photos</legend><div id="pnDates">${dateRows(R, R.courseId)}</div></fieldset>` : ""}
       ${caps.assets ? `<label class="mi-check"><input type="checkbox" id="pnKeep" checked> Also save the photos in the course's Lecture Notes folder</label>` : ""}`;
-    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnSave">${o ? "Save Class" : "Save Note"}${R.dates.length ? " and Tasks" : ""}</button>`;
+    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnSave"></button>`;
+    const saveBtn = () => { $("#pnSave").textContent = (o ? "Save Class" : "Save Note") + (R.dates.some(x => x.on) ? " and Tasks" : ""); }; saveBtn();
+    if ($("#pnDates")) $("#pnDates").addEventListener("change", e => { const x = R.dates[Number(e.target.dataset.pd)]; if (x) { x.on = e.target.checked; saveBtn(); } });
     $("#pnText").addEventListener("input", e => { R.text = e.target.value; });
-    $("#pnCourse2").addEventListener("change", e => { R.courseId = e.target.value; });
+    $("#pnCourse2").addEventListener("change", e => { R.courseId = e.target.value; if ($("#pnDates")) { $("#pnDates").innerHTML = dateRows(R, R.courseId); saveBtn(); } });
     $("#pnSave").addEventListener("click", async () => {
       const text = $("#pnText").value.trim(); if (!text) return;
       const cid = $("#pnCourse2").value;
-      const tasks = R.dates.filter((x, i) => { const cb = $(`[data-pd="${i}"]`); return cb && cb.checked; });
+      const start = x => MILESTONE(x.type) ? x.due : addDays(x.due, -(SPAN[x.type] ?? 3)) < todayISO() ? todayISO() : addDays(x.due, -(SPAN[x.type] ?? 3));
+      const plan = R.dates.filter(x => x.on).map(x => {
+        if (x.k === "move" && state.tasks[x.tid]) { const c = SBLC.moveDue(state.tasks[x.tid], x.due); if (x.time) c.after.time = x.time; return c; }
+        const t = newTask({title: x.title, type: x.type, courseId: cid, due: x.due, time: x.time, start: start(x), priority: x.type === "Exam" ? "high" : "med"}); return {kind: "task", id: t.id, after: t}; });
       const keep = $("#pnKeep") && $("#pnKeep").checked;
       dlg.close();
-      if (o && o.save) { o.save(text, cid, keep ? S.files : []); }
-      else addNoteText(text, cid, "yellow");
-      if (tasks.length) applyChanges(tasks.map(x => { const t = newTask({title: x.title, type: x.type, courseId: cid, due: x.due, time: x.time, start: MILESTONE(x.type) ? x.due : addDays(x.due, -(SPAN[x.type] ?? 3)) < todayISO() ? todayISO() : addDays(x.due, -(SPAN[x.type] ?? 3)), priority: x.type === "Exam" ? "high" : "med"}); return {kind: "task", id: t.id, after: t}; }), `Added ${tasks.length} task${tasks.length === 1 ? "" : "s"} from your photos`);
-      if (o && o.save) { if (tasks.length) toast(`Class saved, and ${tasks.length} task${tasks.length === 1 ? "" : "s"} added`); return; }
-      ui.tab = "notes"; render();
-      toast(tasks.length ? `Note saved, and ${tasks.length} task${tasks.length === 1 ? "" : "s"} added` : "Note saved to your board");
+      // the note (or the class) and what it adds to the plan are one step, with one Undo
+      if (o && o.save) { o.save(text, cid, keep ? S.files : [], plan); return; }
+      const nNew = plan.filter(c => !state.tasks[c.id]).length, nMv = plan.length - nNew;
+      const added = nNew ? `${nNew} task${nNew === 1 ? "" : "s"} added` : "", moved = nMv ? `${nMv} date${nMv === 1 ? "" : "s"} moved` : "";
+      const did = added && moved ? `${added} and ${moved}` : added || moved ? `and ${added || moved}` : "";
+      ui.tab = "notes";
+      addNoteText(text, cid, "yellow", null, plan, did ? `Note saved, ${did}` : "");
+      render();
+      if (!did) toast("Note saved to your board");
       if (keep) uploadFiles(S.files, {courseId: cid, folderId: "notes"});
     });
   };

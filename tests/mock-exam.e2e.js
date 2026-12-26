@@ -117,7 +117,7 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
       await page.click("#mkPlan"); await page.waitForSelector(".pp-mock");
       ok(/Last one: 70% \(7 of 10\)/.test(await txt(page, ".pp-mock")) && /Sit Another/.test(await txt(page, ".pp-mock")), "the Prep Plan shows the last mock");
       const cov = await page.evaluate(() => [...document.querySelectorAll(".tm-row")].map(li => li.innerText.replace(/\s+/g, " ").trim()));
-      ok(cov.some(c => /quiz 100%/.test(c)) && cov.some(c => /quiz 50%/.test(c)) && cov.some(c => /quiz 67%/.test(c)) && /quiz 50%/.test(cov[0]), "each topic on the map is rated from its mock score, the weakest first: " + cov.map(c => c.slice(0, 70)).join(" | "));
+      ok(cov.some(c => /Mock Exam 100%/.test(c)) && cov.some(c => /Mock Exam 50%/.test(c)) && cov.some(c => /Mock Exam 67%/.test(c)) && /Mock Exam 50%/.test(cov[0]), "each topic on the map is rated from its mock score, the weakest first: " + cov.map(c => c.slice(0, 70)).join(" | "));
       // the free plan: sitting that paper again is free, a new one is Pro
       await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup");
       ok(/Last mock: 70%/.test(await txt(page, ".mock-last")) && /Sitting your last paper again is free/.test(await txt(page, ".mock-setup")), "a second visit offers the last paper again, free");
@@ -213,7 +213,8 @@ const STEMS = ["A cyclist speeds up steadily from rest along a straight road. Wh
         const out = isPlan ? plan : isCheck ? {fixes: []} : gen;
         return route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({id: "m", type: "message", role: "assistant", model: b.model, content: [{type: "text", text: JSON.stringify(out)}], stop_reason: "end_turn", usage: {input_tokens: 9000, output_tokens: 3000}})});
       });
-      const run = async () => { await F.act(page, "prep-plan", "ex1"); await page.waitForSelector(".pp-mock"); await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup"); await page.click('[data-mk-n="10"]'); await page.click("#mkGo"); await page.waitForSelector("#mkStart", {timeout: 30000}); };
+      // (a paper written before and not sat yet opens first, so a new one is asked for)
+      const run = async () => { await F.act(page, "prep-plan", "ex1"); await page.waitForSelector(".pp-mock"); await page.click('.pp-mock [data-act="mock-open"]'); await page.waitForSelector(".mock-setup"); if (await page.locator("#mkFresh").count()) await page.click("#mkFresh"); await page.click('[data-mk-n="10"]'); await page.click("#mkGo"); await page.waitForSelector("#mkStart", {timeout: 30000}); };
       await run();
       const [p1, w1, c1] = reqs, user = r => JSON.stringify(r.messages);
       ok(reqs.length === 3 && p1.model === "claude-sonnet-5-5" && p1.max_tokens === 5800 && w1.model === "claude-haiku-5-5" && c1.model === "claude-haiku-5-5", "three steps: the plan on Sonnet (at most 5,800 tokens out), the questions and the check on Haiku: " + reqs.map(r => r.model).join(", "));

@@ -66,6 +66,16 @@ const R = (page, id) => page.evaluate(id => { const x = window.__sbPlan().ranked
     ok(!(await chip(page)), "nothing to ask about: " + JSON.stringify(await chip(page)));
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     await ctx.close();
+
+    // 4. a class starting in 10 minutes, or on now: the question waits until it's over (it sat on the Lecture Capture button)
+    const s4 = seed([CIVIC, PRES]); s4.courses[1].meetings = [{id: "m1", kind: "Lecture", days: [NOW.getDay()], start: "21:10", end: "22:00", where: ""}];
+    ({ctx, page, errs} = await open(browser, s4));
+    ok(!(await chip(page)), "10 minutes before a class: not asked");
+    const later = async ms => { await page.clock.fastForward(ms); await page.evaluate(() => window.__sbSync.render()); await page.waitForTimeout(200); };
+    await later(40 * 60000); ok(!(await chip(page)), "during the class: not asked");
+    await later(25 * 60000); ok((await chip(page) || {}).id === "civic", "after it: asked");
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
+    await ctx.close();
     console.log(`\n${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

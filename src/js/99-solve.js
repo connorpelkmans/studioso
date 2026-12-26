@@ -45,7 +45,24 @@ const SOLVE = (() => {
     if (r.similar) L.push("", `Try a similar one: ${r.similar.question}`, `Answer: ${r.similar.answer}`);
     return L.join("\n").slice(0, 7900);
   }
-  return {clean, ok, noteText, KINDS};
+  /* A worked question kept on its task (t.solved, the last 5), to read again: short, as the task is synced. Text is cut at a word (never inside
+     a formula), and one still long after that loses its extras first: the similar question, the mistake, the check, then each step's why. */
+  const KEEP = 5, MAX = 3200;
+  const cut = (s, n) => { s = str(s); if (s.length <= n) return s; let c = s.slice(0, n - 1); const sp = c.lastIndexOf(" "); if (sp > n * 0.6) c = c.slice(0, sp); if ((c.match(/(^|[^\\])\$/g) || []).length % 2) c = c.slice(0, c.lastIndexOf("$")); return c.trim() + "…"; };
+  function pack(r, at){
+    const x = {at, s: r.subject || undefined, q: cut(r.question, 500), i: cut(r.idea, 260) || undefined, st: r.steps.map(s => ({t: cut(s.title, 90), w: cut(s.work, 420), y: cut(s.why, 160) || undefined})), a: cut(r.answer, 500), c: cut(r.check, 200) || undefined, m: cut(r.mistake, 200) || undefined,
+      sim: r.similar ? {q: cut(r.similar.question, 300), h: cut(r.similar.hint, 160) || undefined, a: cut(r.similar.answer, 300)} : undefined};
+    const big = () => JSON.stringify(x).length > MAX;
+    ["sim", "m", "c"].forEach(k => { if (big()) delete x[k]; });
+    if (big()) x.st.forEach(s => { delete s.y; });
+    if (big()) x.st.forEach(s => { s.w = cut(s.w, 240); });
+    return x;
+  }
+  const unpack = x => clean({readable: true, subject: x.s, question: x.q, idea: x.i, steps: (Array.isArray(x.st) ? x.st : []).map(s => ({title: s && s.t, work: s && s.w, why: s && s.y})), answer: x.a, check: x.c, mistake: x.m, similar: x.sim ? {question: x.sim.q, hint: x.sim.h, answer: x.sim.a} : null});
+  const kept = list => (Array.isArray(list) ? list : []).filter(x => x && x.q && x.a && Array.isArray(x.st) && x.st.length && Number(x.at) > 0);
+  // the same question worked again takes the place of the one before
+  const keep = (list, x) => kept(list).filter(y => y.q !== x.q).concat([x]).slice(-KEEP);
+  return {clean, ok, noteText, cut, pack, unpack, kept, keep, KINDS};
 })();
 /*SOLVE-END*/
 
@@ -91,8 +108,11 @@ const IMG_IC = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stro
 // text with formulas: $...$ drawn as maths (01-math.js), the rest as text with its line breaks
 const rich = s => { try { return mathSplit(String(s || "")).map(p => p.m ? mathHtml(p.s, p.d) : esc(p.s).replace(/\n/g, "<br>")).join(""); } catch (e) { return esc(String(s || "")).replace(/\n/g, "<br>"); } };
 const fill = s => { try { return window.SBMATHAI && /\[\[/.test(s) ? SBMATHAI.fill(s).text : s; } catch (e) { return s; } };
-const ONE_KEY = "studyboard:solve:one";   // "0" when the student chose to see every step at once
-const oneAtATime = () => { try { return localStorage.getItem(ONE_KEY) !== "0"; } catch (e) { return true; } };
+// Worked before on this task: each opens again as it was, with no AI (and with none of the free problems left)
+const solvedOf = id => SOLVE.kept(id && state.tasks[id] && state.tasks[id].solved);
+const whenAt = ms => { const n = Math.floor((new Date(todayISO() + "T23:59:59") - ms) / 864e5); return n <= 0 ? "Today" : n === 1 ? "Yesterday" : new Date(ms).toLocaleDateString(undefined, {month: "short", day: "numeric"}); };
+const pastHtml = id => { const l = solvedOf(id); return l.length ? `<div class="slv-past"><b class="lh">Worked Before</b><ul>${l.slice().reverse().map(x => `<li><button type="button" class="link-btn" data-slv-past="${Number(x.at)}">${rich(SOLVE.cut(x.q, 110))}</button><span class="mini">${esc(whenAt(x.at))}</span></li>`).join("")}</ul></div>` : ""; };
+const pastWire = (el, o) => el.querySelectorAll("[data-slv-past]").forEach(b => b.addEventListener("click", () => { sheetDrop("solve"); if (dlg.open) dlg.close(); setTimeout(() => open({taskId: o.taskId, courseId: o.courseId, past: Number(b.dataset.slvPast)}), 0); }));
 
 /* The free problems spent: Stuck? still opens where it lives (tagged PRO), with the shared locked look (SBPRO.lockedLook) over how
    the worked answer to this task's question would be laid out, and Unlock with Pro (the same as Mock Exam) */
@@ -102,16 +122,19 @@ function lockedSheet(o){
     <section><b>Step 1</b><p>······ ········ ····· ·········</p></section><section><b>Step 2</b><p>········ ····· ·······</p></section><section><b>The Answer</b><p>·········</p></section></div>`;
   const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(inner, {feature: "solve", primary: true, why: WHY,
     say: `You've used your free problems${left() <= 0 && PLAN.runsBack && PLAN.runsBack("solve") ? `. More come ${PLAN.runsBack("solve")}` : ""}. With Pro, get every question on ${name} worked step by step.`}) : "";
-  openSheet(`<div class="sheet slv-sheet slv-locked">${head("Stuck?")}<div class="sheet-body">${look}</div>
+  openSheet(`<div class="sheet slv-sheet slv-locked">${head("Stuck?")}<div class="sheet-body">${look}${pastHtml(o.taskId)}</div>
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
+  pastWire(dlg.querySelector(".slv-locked"), o);
 }
 function open(o){
   o = o || {};
   if (typeof inPreview === "function" && inPreview()) { toast("Stuck? works in the Studyboard app, not in this preview."); return; }
-  if (locked() && left() <= 0) { lockedSheet(o); return; }
-  if (!aiReady("solve")) { aiSetupSheet(true, {feature: "Stuck?"}); return; }
+  // one worked before opens again as it was; its steps can be explained again while a new question could be asked
+  const past = o.past ? solvedOf(o.taskId).find(x => Number(x.at) === o.past) : null, asks = !(locked() && left() <= 0) && aiReady("solve");
+  if (!past && locked() && left() <= 0) { lockedSheet(o); return; }
+  if (!past && !aiReady("solve")) { aiSetupSheet(true, {feature: "Stuck?"}); return; }
   const KK = "solve";
-  if (!o.file && !o.text && sheetResume(KK)) return;
+  if (!past && !o.file && !o.text && sheetResume(KK)) return;
   sheetDrop(KK);
   const tk = o.taskId && state.tasks[o.taskId], cid0 = o.courseId || (tk && tk.courseId) || "";
   const S = {srcs: [], urls: [], result: null, busy: false, ac: null, dropped: false, phone: null, shown: 0, simHint: false, simAns: false, more: {}, saved: false, pool: null, simGot: "", course: cid0 && courseOf(cid0) ? cid0 : ui.filter !== "all" && ui.filter ? ui.filter : ""};
@@ -127,6 +150,7 @@ function open(o){
       <label class="f"><span class="lh">Or type the question</span><textarea id="slvText" rows="3" maxlength="2000" placeholder="Type it here, or say which one in the photo (like &quot;question 3&quot; or &quot;I'm stuck on part b&quot;)">${esc(o.text || "")}</textarea></label>
       <label class="f">Course <span class="hint">Optional</span><select id="slvCourse">${courseSelectHtml(S.course)}</select></label>
       ${badge}
+      ${pastHtml(o.taskId)}
       <p class="status-msg" id="slvStatus" style="margin:0" aria-live="polite"></p>
     </div>
     <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="slvGo">${AI_ICON} Solve It</button></div></form>`);
@@ -162,6 +186,9 @@ function open(o){
   dropEl.addEventListener("drop", e => { if (!S.result) add([...((e.dataTransfer && e.dataTransfer.files) || [])]); });
   $("#slvSrcs").addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { const i = Number(b.dataset.rm), u = S.urls[i]; if (u) try { URL.revokeObjectURL(u); } catch (er) {} S.srcs.splice(i, 1); S.urls.splice(i, 1); drawSrcs(); } });
   $("#slvCourse").addEventListener("change", e => { S.course = e.target.value; });
+  pastWire(form, {taskId: o.taskId, courseId: S.course});
+  // the worked question on its task, quietly (seen: every step has been opened, so it opens whole next time)
+  const keepOn = (R, at, seen) => { const x = o.taskId && state.tasks[o.taskId]; if (!x) return; const p = Object.assign(SOLVE.pack(R, at), seen ? {all: 1} : {}); applyChanges([{kind: "task", id: x.id, after: Object.assign(clone(x), {solved: SOLVE.keep(x.solved, p)})}], null); };
 
   $("#slvGo").addEventListener("click", async () => {
     const go = $("#slvGo"), typed = ($("#slvText").value || "").trim();
@@ -189,7 +216,8 @@ function open(o){
         if (!ok) { plain(); status.textContent = ""; go.disabled = false; go.classList.remove("busy"); return; }
         took = true;
       }
-      S.result = R; S.typed = typed; S.shown = oneAtATime() ? 1 : R.steps.length; S.simGot = "";
+      S.result = R; S.typed = typed; S.shown = 1; S.simGot = ""; S.at = Date.now();
+      keepOn(R, S.at, R.steps.length < 2);
       S.pool = toPool(S.course, R.question, R.answer, false);
       try { if (window.SBGS) SBGS.mark("p_solve"); } catch (e) {}
       try { if (window.SBMOMENT) SBMOMENT.used("solve"); } catch (e) {}
@@ -209,7 +237,7 @@ function open(o){
       ${s.work ? `<div class="slv-work">${rich(s.work)}</div>` : ""}
       ${s.why ? `<p class="slv-why"><b>Why:</b> ${rich(s.why)}</p>` : ""}
       ${S.more[i] && S.more[i].text ? `<div class="slv-more" role="note">${rich(S.more[i].text)}</div>` : ""}
-      ${S.more[i] && S.more[i].text ? "" : `<button type="button" class="link-btn slv-more-b" data-more="${i}"${S.more[i] && S.more[i].busy ? " disabled" : ""}>${S.more[i] && S.more[i].busy ? "Explaining…" : S.more[i] && S.more[i].err ? "Couldn't explain that. Try again" : "Explain this step more simply"}</button>`}
+      ${(S.more[i] && S.more[i].text) || !asks ? "" : `<button type="button" class="link-btn slv-more-b" data-more="${i}"${S.more[i] && S.more[i].busy ? " disabled" : ""}>${S.more[i] && S.more[i].busy ? "Explaining…" : S.more[i] && S.more[i].err ? "Couldn't explain that. Try again" : "Explain this step more simply"}</button>`}
     </div></li>`;
   function draw(){
     const R = S.result, n = R.steps.length, shown = Math.min(S.shown, n), all = shown >= n;
@@ -226,18 +254,18 @@ function open(o){
           ${S.simHint ? `<p class="slv-check"><b>Hint:</b> ${rich(R.similar.hint)}</p>` : ""}
           ${S.simAns ? `<p class="slv-check"><b>Answer:</b> ${rich(R.similar.answer)}</p>` : ""}
           <div class="row-actions">${!S.simHint && !S.simAns && R.similar.hint ? `<button type="button" class="btn small" id="slvHint">Show a Hint</button>` : ""}${S.simAns ? "" : `<button type="button" class="btn small" id="slvSimAns">Show the Answer</button>`}</div>
-          ${S.simAns && S.pool && !S.simGot ? `<div class="slv-got" role="group" aria-label="Could you do it?"><span>Could you do it on your own?</span><button type="button" class="btn small" data-slv-got="yes">I Got It</button><button type="button" class="btn small" data-slv-got="no">I Couldn't</button></div>` : ""}
+          ${S.simAns && (S.pool || past) && !S.simGot ? `<div class="slv-got" role="group" aria-label="Could you do it?"><span>Could you do it on your own?</span><button type="button" class="btn small" data-slv-got="yes">I Got It</button><button type="button" class="btn small" data-slv-got="no">I Couldn't</button></div>` : ""}
           ${S.simGot ? `<p class="mini slv-pool" role="status">${esc(S.simGot)}</p>` : ""}</section>` : ""}` : ""}
       ${S.pool ? `<p class="mini slv-pool" role="status">${esc(poolLine(S.pool))}</p>` : ""}`;
     $(".sheet-foot").innerHTML = `<button type="button" class="btn" id="slvNew">Solve Another</button><span class="spacer"></span>${S.saved ? `<span class="mini" role="status">Saved to Notes</span>` : `<button type="button" class="btn${all ? " primary" : ""}" id="slvSave">Save as a Note</button>`}`;
     try { mathPending(form); } catch (e) {}
     const on = (q, fn) => { const el = $(q); if (el) el.addEventListener("click", fn); };
-    const reveal = k => { S.shown = k; draw(); const li = form.querySelector(`.slv-step[data-step="${Math.min(k, n) - 1}"]`), tgt = k >= n ? $(".slv-ans") || li : li; if (tgt) try { tgt.scrollIntoView({block: "nearest", behavior: "smooth"}); } catch (e) {} };
+    const reveal = k => { S.shown = k; if (k >= n && S.at) { keepOn(R, S.at, true); S.at = 0; } draw(); const li = form.querySelector(`.slv-step[data-step="${Math.min(k, n) - 1}"]`), tgt = k >= n ? $(".slv-ans") || li : li; if (tgt) try { tgt.scrollIntoView({block: "nearest", behavior: "smooth"}); } catch (e) {} };
     on("#slvNext", () => reveal(shown + 1));
-    on("#slvAll", () => { try { localStorage.setItem(ONE_KEY, "0"); } catch (e) {} reveal(n); });
+    on("#slvAll", () => reveal(n));
     on("#slvHint", () => { S.simHint = true; draw(); });
     on("#slvSimAns", () => { S.simAns = true; draw(); });
-    on("#slvNew", () => { sheetDrop(KK); if (dlg.open) dlg.close(); setTimeout(() => open({}), 0); });
+    on("#slvNew", () => { sheetDrop(KK); if (dlg.open) dlg.close(); setTimeout(() => open({taskId: o.taskId, courseId: S.course}), 0); });
     on("#slvSave", () => { addNoteText(SOLVE.noteText(R), S.course, "yellow"); S.saved = true; draw(); toast("Saved to your notes", null, {label: "Open Notes", fn: () => { if (dlg.open) dlg.close(); ui.tab = "notes"; render(); }}); });
     form.querySelectorAll("[data-more]").forEach(b => b.addEventListener("click", () => explain(Number(b.dataset.more))));
     // the similar one, done or not: saved to the exam's practice too (missed when they couldn't), so it comes back before the exam
@@ -261,7 +289,8 @@ function open(o){
     if (!S.dropped && form.isConnected) draw();
   }
   if (o.file) add([o.file]);
-  if (window.__SB_TEST) window.__sbSolve = {S, draw, show: R => { S.result = SOLVE.clean(R, fill); S.shown = oneAtATime() ? 1 : S.result.steps.length; draw(); }};
+  if (past) { S.result = SOLVE.unpack(past); S.shown = past.all ? S.result.steps.length : 1; S.at = past.all ? 0 : Number(past.at); draw(); }
+  if (window.__SB_TEST) window.__sbSolve = {S, draw, show: R => { S.result = SOLVE.clean(R, fill); S.shown = 1; draw(); }};
 }
 
 /* A worked question to the practice pool of the course's next exam (SBPREP.poolAdd, guarded: the exam spine may not be there).
@@ -316,6 +345,9 @@ css.textContent = `
 .slv-open{display:inline-flex;align-items:center;gap:6px}
 .slv-got{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .slv-got > span{font-weight:600;margin-right:auto}
+.slv-past{display:grid;gap:4px}.slv-past ul{list-style:none;margin:0;padding:0;display:grid}
+.slv-past li{display:flex;gap:10px;align-items:baseline;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)}
+.slv-past .link-btn{text-align:left;min-width:0;overflow-wrap:anywhere;font-weight:600}.slv-past .mini{flex:none}
 .slv-pool{margin:0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--accent) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
 .slv-task{display:inline-flex;align-items:center;gap:6px}
 `;

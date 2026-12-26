@@ -186,7 +186,7 @@ const SMR_CORE = (() => {
     if (!tasks.length) return null;
     const active = availActive(), inp = {now, cfg: c, tasks, sent: lsGet(), fmtTime, fmtDay: s => fmtDate(s), fmtWeekday: weekday, mode: active ? "avail" : "daily"};
     if (active) inp.free = freeMap(today);
-    else { const sd = studyDay(new Date(now)), th = todayHours(); inp.daily = {h: dailyHours(), today: sd.date === today ? Math.min(th, sd.left / 60) : th, start: sd.start, end: sd.end}; inp.busy = busyMap(today, last); }
+    else { const sd = studyDay(new Date(now)), th = todayHours(); inp.daily = {h: dailyHours(), today: sd.date === today ? Math.min(th, (sd.night ? sd.end - sd.start : sd.left) / 60) : th, start: sd.start, end: sd.end}; inp.busy = busyMap(today, last); }
     return inp;
   }
   function list(c, now){
