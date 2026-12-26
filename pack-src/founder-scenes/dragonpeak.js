@@ -72,7 +72,7 @@ const rq = (a, m, b) => `q${n1(m[0] - a[0])} ${n1(m[1] - a[1])} ${n1(b[0] - a[0]
 function bodyDetail(S, i0, i1, c, id, hid = () => false, fk = 1) {
   const at = s => { let i = i0; while (i < i1 - 1 && S[i + 1].s < s) i++; const a = S[i], b = S[Math.min(i1, i + 1)], t = Math.max(0, Math.min(1, (s - a.s) / ((b.s - a.s) || 1))), mix = (u, v) => u.map((x, k) => x + (v[k] - x) * t);
     const D = V3.unit(mix(a.D, b.D)), B = V3.unit(mix(a.B, b.B)), T = V3.unit(mix(a.T, b.T)); const ang = v => Math.atan2(V3.dot(v, B), V3.dot(v, D));
-    return {c: mix(a.c, b.c), r: a.r + (b.r - a.r) * t, D, B, T, vis: ang(VW), lit: ang(LT), ll: Math.hypot(V3.dot(LT, B), V3.dot(LT, D)), s}; };
+    return {c: mix(a.c, b.c), r: a.r + (b.r - a.r) * t, D, B, T, vis: ang(VW), lit: ang(LT), ll: Math.hypot(V3.dot(LT, B), V3.dot(LT, D)), s, i}; };
   const s0 = S[i0].s, s1 = S[i1].s, cl = s => Math.max(s0, Math.min(s1, s)); let line = "", plate = "", fins = "", finHi = "", ring = 0;
   // scales: rings of overlapping U shapes, each ring half a scale round from the last, their free edge toward the tail
   for (let s = s0; s < s1; ring++) { const q = at(s), L = Math.max(6.5, q.r * .6), n = 4, dp = BEL / n; if (hid(proj(q.c), q) || s < s0 + L) { s += L * .8; continue; }
@@ -83,7 +83,7 @@ function bodyDetail(S, i0, i1, c, id, hid = () => false, fk = 1) {
   // belly plates: bands across, each lapping the next
   for (let s = s0 + 3; s < s1;) { const q = at(s), r = belly(q); if (r && r[1] - r[0] > .12 && Math.abs(V3.dot(q.T, VW)) < .8 && !hid(proj(q.c), q)) { const A = on(q, r[0]), Z = on(q, r[1]); plate += `M${PT(...A)}${rq(A, on(at(cl(s - q.r * .2)), (r[0] + r[1]) / 2), Z)}`; } s += Math.max(5.5, q.r * .4); }
   // fins: a row of flames along the back, leaning toward the tail (none where the back runs straight at us)
-  for (let s = s0 + 4, k = 0; s < s1 - 2; k++) { const q = at(s), w = q.r * .66, h = q.r * (.58 + (k % 2) * .22) * fk; s += w * 1.1; if (Math.abs(V3.dot(q.T, VW)) > .8 || hid(proj(q.c), q)) continue;
+  for (let s = s0 + 4, k = 0; s < s1 - 2; k++) { const q = at(s), w = q.r * .66, h = q.r * (.58 + (k % 2) * .22) * fk; s += w * 1.1; if (Math.abs(V3.dot(q.T, VW)) > .8 || (hid.fin || hid)(proj(q.c), q)) continue;
     const p = (sh, up) => { const g = at(cl(q.s + sh * w)); return proj(V3.add(g.c, V3.mul(g.D, g.r * .9 + up * h))); }, tip = proj(V3.add(V3.add(q.c, V3.mul(q.D, q.r * .9 + h)), V3.mul(q.T, -w * .95)));
     const a = p(.62, -.1), b = p(-.5, -.1), e = p(.5, .02), g = p(.12, .02); fins += `M${PT(...a)}${rq(a, p(.42, .62), tip)}${rq(tip, p(-.28, .34), b)}Z`; finHi += `M${PT(...e)}${rq(e, p(.3, .56), tip)}${rq(tip, p(.1, .4), g)}Z`; }
   const u = id + "sc" + useN++;
@@ -216,27 +216,33 @@ const hump = (...k) => t => k.reduce((s, [c, w, h]) => s + h * Math.exp(-Math.po
 const mist = (id, x, y, w, h, op = 1) => P(ell(x, y, w * .46, h * .8), `url(#${id}ms)`, `opacity="${op}"`) + blade(id, x + w * .06, y - h * .1, w * .8, h * .5, op);
 const blade = (id, x, y, w, h, op) => P(`M${PT(x - w / 2, y)}C${PT(x - w * .3, y - h * .5)} ${PT(x - w * .1, y - h * .2)} ${PT(x + w * .06, y - h * .5)}C${PT(x + w * .2, y - h * .8)} ${PT(x + w * .34, y - h * .3)} ${PT(x + w / 2, y)}C${PT(x + w * .28, y + h * .4)} ${PT(x + w * .08, y + h * .2)} ${PT(x - w * .1, y + h * .5)}C${PT(x - w * .26, y + h * .6)} ${PT(x - w * .36, y + h * .3)} ${PT(x - w / 2, y)}Z`, `url(#${id}mist)`, `opacity="${op}"`);
 
-/* ---------- the stair: one way up, cut into the rock. Every flight ends on the edge of a landing, and the next one leaves the same
-   landing a lane further in. Depth always goes up and to the right (3u, -6.5u), for steps and landings alike ---------- */
-function flight(c, [x1, y1], [x2, y2], u) { const n = Math.max(3, Math.round(Math.abs(x2 - x1) / (9 * u))), dx = (x2 - x1) / n, dy = (y2 - y1) / n, dir = Math.sign(dx), S = c.stone, sx = 3 * u, de = 6.5 * u, th = 9 * u;
-  let tr = "", ri = "", fr = `M${PT(x1, y1)}`, jt = "";
-  for (let i = 0; i < n; i++) { const x = x1 + dx * i, y = y1 + dy * i, ny = y + dy; if (dir > 0) ri += poly([[x, y], [x, ny], [x + sx, ny - de], [x + sx, y - de]]); tr += poly([[x, ny], [x + dx, ny], [x + dx + sx, ny - de], [x + sx, ny - de]]); fr += `V${n1(ny)}H${n1(x + dx)}`; if (i % 2) jt += seg(x, y + 1, x, y + th * .5); }
-  fr += `V${n1(y2 + th)}L${PT(x1, y1 + th)}Z`;
-  let post = "", cap = ""; const ph = 12 * u, np = Math.max(2, Math.round(n / 2)); for (let i = 0; i <= np; i++) { const t = i / np, x = lerp(x1, x2, t), y = lerp(y1, y2, t) + (i && i < np ? dy * .5 : 0); post += rect(x - .9 * u, y - ph, 1.8 * u, ph + 1); cap += circ(x, y - ph - .6 * u, 1.3 * u); }
-  const rail = seg(x1, y1 - ph + 1.8 * u, x2, y2 - ph + 1.8 * u) + seg(x1, y1 - ph * .45, x2, y2 - ph * .45);
-  return P(ri, S[2]) + P(tr, S[0]) + P(fr, S[2]) + Sk(jt, S[3], .8 * u, `opacity=".7"`) + `<path d="${rail}" stroke="${c.wood[0]}" fill="none" stroke-width="${n1(1.5 * u)}"/>` + P(post, c.wood[1]) + P(cap, c.gold[1]); }
-// a landing at a turn: two lanes deep, flagged, on stone brackets, with the rail carried round its open sides and a lamp in the far corner
-function landing(c, id, [x, y], w, dir, u, o = {}) { const S = c.stone, X = x + dir * w, a = Math.min(x, X), e = Math.max(x, X), sx = 6 * u, de = 13 * u, ph = 12 * u, out = dir > 0 ? e : a; let b = "";
-  b += P([.14, .66].map(t => { const q = lerp(a, e, t), v = 7 * u; return `M${n1(q)} ${n1(y + 8 * u)}h${n1(v)}v${n1(3.6 * u)}h${n1(-.18 * v)}v${n1(3 * u)}h${n1(-.18 * v)}v${n1(2.6 * u)}h${n1(-.28 * v)}v${n1(-2.6 * u)}h${n1(-.18 * v)}v${n1(-3 * u)}h${n1(-.18 * v)}Z`; }).join(""), S[3]) + P(poly([[a, y], [e, y], [e + sx, y - de], [a + sx, y - de]]), S[0]) + P(rect(a, y, e - a, 9 * u), S[2]) + P(rect(a, y, e - a, 2.2 * u), S[1]);
-  b += Sk(seg(a + sx / 2, y - de / 2, e + sx / 2, y - de / 2) + [.34, .68].map(t => seg(lerp(a, e, t), y, lerp(a, e, t) + sx, y - de)).join(""), S[1], .9 * u);
-  if (o.lamp !== 0) b += lamp(c, id, out + sx - dir * 5.5 * u - (dir < 0 ? 0 : 1.5 * u), y - de + 2 * u, .56 * u);
-  if (o.open) return b; const ps = [[x, y], [out, y], [out + sx, y - de]], rl = k => "M" + ps.map(p => PT(p[0], p[1] - k)).join("L");
-  return b + `<path d="${rl(ph - 1.8 * u) + rl(ph * .45)}" stroke="${c.wood[0]}" fill="none" stroke-width="${n1(1.5 * u)}"/>` + P(ps.map(p => rect(p[0] - .9 * u, p[1] - ph, 1.8 * u, ph + 1)).join("") + (w > 24 * u ? rect((x + out) / 2 - .9 * u, y - ph, 1.8 * u, ph + 1) : ""), c.wood[1]) + P(ps.map(p => circ(p[0], p[1] - ph - .6 * u, 1.3 * u)).join("") + (w > 24 * u ? circ((x + out) / 2, y - ph - .6 * u, 1.3 * u) : ""), c.gold[1]); }
-// from a foot [x, y] up through the turns [[x, y, landing width (0: the turn is out of sight), landing options]]. Drawn from the top down, so
-// a lower flight stands in front of the one above it
-function stair(c, id, foot, turns, u) { const f = []; let p = foot; turns.forEach(t => { f.push([p, t]); p = [t[0] + 3 * u, t[1] - 6.5 * u]; });
-  const sh = f.map(([a, b]) => poly([[a[0] + 3 * u, a[1] - 6 * u], [a[0] + 7 * u, a[1] - 17 * u], [b[0] + 7 * u, b[1] - 17 * u], [b[0] + 3 * u, b[1] - 6 * u]])).join("");
-  return P(sh, c.rk[3], `opacity=".42"`) + f.reverse().map(([a, b]) => { const d = Math.sign(b[0] - a[0]); return (b[2] ? landing(c, id, b, b[2], d, u, b[3]) : "") + flight(c, a, b, u); }).join(""); }
+/* ---------- the stair: one way up. Lanes lie one behind the other, straight up the page by LN: a flight comes in on the front lane of a
+   landing, you turn on its far half, and the next flight leaves from the lane behind. One rail runs up a flight and round its landing ---------- */
+const LN = 7.5, RH = 12.5;   // depth of a lane and height of the rail, in units of u
+const rails = (c, runs, u) => { let hi = "", lo = "", post = "", cap = ""; runs.forEach(([ps, posts]) => { hi += "M" + ps.map(p => PT(p[0], p[1] - RH * u)).join("L"); lo += "M" + ps.map(p => PT(p[0], p[1] - RH * .5 * u)).join("L"); posts.forEach(([x, y, k]) => { const w = (k || 1) * .95 * u; post += rect(x - w, y - RH * u - (k > 1 ? 2 * u : 0), 2 * w, RH * u + (k > 1 ? 2 * u : 0)); if (k > 1) cap += circ(x, y - (RH + 3.2) * u, 1.7 * u); }); });
+  return `<path d="${lo}" stroke="${c.wood[1]}" fill="none" stroke-width="${n1(1.1 * u)}"/>` + P(post, c.wood[1]) + `<path d="${hi}" stroke="${c.wood[0]}" fill="none" stroke-width="${n1(1.9 * u)}"/>` + P(cap, c.gold[1]); };
+// the steps: from [x1, y1] on one landing to the edge [x2, y2] of the next. The stone under them is cut level where it stands on the landing
+function flight(c, [x1, y1], [x2, y2], u) { const S = c.stone, n = Math.max(2, Math.round(Math.abs(y2 - y1) / (4.6 * u))), dx = (x2 - x1) / n, dy = (y2 - y1) / n, th = 8 * u, m = Math.abs(dy / dx), d = Math.sign(dx); let tr = "", nose = "", fr = `M${PT(x1, y1)}`;
+  for (let i = 0; i < n; i++) { const x = x1 + dx * i, y = y1 + dy * (i + 1); tr += rect(Math.min(x, x + dx), y - LN * u, Math.abs(dx), LN * u); nose += seg(x, y + .6 * u, x + dx, y + .6 * u); fr += `V${n1(y)}H${n1(x + dx)}`; }
+  fr += `V${n1(y2 + th)}L${PT(x1 + d * th / m, y1)}Z`;
+  return P(tr, S[0]) + P(fr, S[2]) + P(poly([[x1 + d * th / m, y1], [x2, y2 + th], [x2, y2 + th - 2 * u], [x1 + d * (th - 2 * u) / m, y1]]), S[3], `opacity=".6"`) + Sk(nose, S[1], 1.3 * u); }
+// a landing at a turn, two lanes deep, flagged; it stands on a shoulder of the rock
+function landing(c, id, [x, y], w, dir, u, o = {}) { const S = c.stone, k = c.rk, X = x + dir * w, a = Math.min(x, X), e = Math.max(x, X), dp = (o.lanes || 2) * LN * u, q = t => lerp(a, e, t), v = 1.6 * u; let b = "";
+  if (o.rock !== 0) b += P(poly([[a - 2 * u, y + 4 * u], [e + 2 * u, y + 4 * u], [q(.98), y + 13 * u], [q(.84), y + 19 * u], [q(.74), y + 31 * u], [q(.5), y + 42 * u], [q(.34), y + 28 * u], [q(.12), y + 17 * u]]), k[2]) + P(poly([[q(.52), y + 4 * u], [e + 2 * u, y + 4 * u], [q(.98), y + 13 * u], [q(.84), y + 19 * u], [q(.74), y + 31 * u], [q(.6), y + 24 * u]]), k[1]) + P(poly([[a - 2 * u, y + 4 * u], [e + 2 * u, y + 4 * u], [q(.99), y + 11 * u], [q(.03), y + 11 * u]]), k[3], `opacity=".6"`);
+  b += P(rect(a, y - dp, e - a, dp), S[0]) + Sk([.3, .62].map(t => seg(q(t), y - dp, q(t), y)).join("") + (o.lanes === 1 ? "" : seg(a, y - dp / 2, e, y - dp / 2)), S[1], .9 * u) + P(rect(a, y - dp, e - a, 1.6 * u), S[1]) + P(rect(a - v / 2, y, e - a + v, 6.5 * u), S[2]) + P(rect(a - v, y, e - a + 2 * v, 2.2 * u), S[1]);
+  return b + (o.lamp === 0 ? "" : lamp(c, id, X - dir * 6 * u, y - dp + 3 * u, .56 * u)); }
+// a level walk along the rock from [x, y] to the foot of the first flight
+const walk = (c, [x, y], x2, u) => P(rect(x, y - LN * u, x2 - x, LN * u), c.stone[0]) + Sk([.2, .4, .6, .8].map(t => seg(lerp(x, x2, t), y - LN * u, lerp(x, x2, t), y)).join(""), c.stone[1], .9 * u) + P(rect(x, y, x2 - x, 6.5 * u), c.stone[2]) + P(rect(x, y, x2 - x, 2.2 * u), c.stone[1]) + P(poly([[x + 2, y + 6.5 * u], [x2 + 14 * u, y + 6.5 * u], [x2, y + 12 * u], [lerp(x, x2, .5), y + 10 * u], [x + 8, y + 13 * u]]), c.rk[3], `opacity=".6"`);
+// from a foot [x, y] up through the turns [[x, y, landing width (0: the turn is out of sight), landing options]]; "from": where a walk
+// leads in. Drawn from the top down, so each flight stands in front of the one that leaves behind it
+function stair(c, id, foot, turns, u, from) { const f = []; let p = foot; turns.forEach(t => { const d = Math.sign(t[0] - p[0]); f.push({a: p, b: t, d}); p = [t[0] + d * t[2] * .44, t[1] - LN * u]; });
+  let o = P(f.map(({a, b}) => poly([[a[0], a[1] - LN * u], [a[0], a[1] - 17 * u], [b[0], b[1] - 17 * u], [b[0], b[1] - LN * u]])).join(""), c.rk[3], `opacity=".3"`); const L = i => f[i] && f[i].b[2] ? landing(c, id, f[i].b, f[i].b[2], f[i].d, u, f[i].b[3]) : "";
+  o += L(f.length - 1); for (let i = f.length - 1; i >= 0; i--) { const {a, b, d} = f[i], w = b[2]; o += (i ? L(i - 1) : from ? walk(c, [from, a[1]], a[0], u) : "") + flight(c, a, b, u);
+    const line = [], ps = [], n = Math.max(1, Math.round(Math.abs(b[0] - a[0]) / (17 * u))); if (!i && from) { line.push([from, a[1]]); const k = Math.round((a[0] - from) / (17 * u)); for (let j = 0; j < k; j++) ps.push([lerp(from, a[0], j / k), a[1]]); }
+    line.push(a, [b[0], b[1]]); ps.push([a[0], a[1], 1.3]); for (let j = 1; j < n; j++) ps.push([lerp(a[0], b[0], j / n), lerp(a[1], b[1], j / n)]);
+    if (w) { const X = b[0] + d * (w - 1.2 * u); line.push([X, b[1]]); ps.push([b[0], b[1], 1.3], [b[0] + d * w / 2, b[1]], [X, b[1], 1.3]); }
+    o += rails(c, [[line, ps]], u); }
+  return o; }
 // a stone lamp: foot, shaft, light box with a round opening, a cap with turned-up corners
 const lamp = (c, id, x, y, s) => `<g transform="translate(${PT(x, y)}) scale(${n1(s * 100) / 100})">${P(`M-8 0L-6.5 -5H6.5L8 0ZM-3.2 -5L-2.6 -19H2.6L3.2 -5ZM-7.5 -19L-6 -23H6L7.5 -19Z`, c.stone[2])}${P(rect(-5.5, -34, 11, 11), c.stone[1])}${P(rect(1.5, -34, 4, 11), c.stone[0])}${P(rect(-3.2, -32.4, 6.4, 8), c.lamp)}${P(`M-11 -33Q-6 -35.5 -3 -41H3Q6 -35.5 11 -33L9 -32H-9Z`, c.stone[2])}${P(`M0 -41H3Q6 -35.5 11 -33L9 -32H2Z`, c.stone[1])}${P(circ(0, -43, 2.4), c.stone[1])}</g>` + P(circ(x, y - 28 * s, 26 * s), `url(#${id}lg)`, `opacity="${c.dk ? .9 : .4}"`);
 
@@ -368,7 +374,7 @@ function dragon(c, id, o) { const PI = Math.PI, cyl = (a, y, r, th, tw = 0) => [
   o.neck.forEach(([x, y, z, th, tw]) => ctrl.push([x, -(y - z * Math.sin(EYE)) / Math.cos(EYE), z, th, tw]));
   const S = tube(ctrl, o.cx, o.per || 4), N = S.length - 1, t0 = cnt * (o.per || 4); // samples before t0 are the tail
   const runs = []; let from = 0; for (let i = 1; i <= N; i++) { const f = q => S[q].i < t0 ? false : S[q].z > 0; if (f(i) !== f(i - 1) || i === N) { runs.push([Math.max(0, from - 1), i, f(i - 1)]); from = i; } }
-  const half = o.rock, hid = ([x], q) => q.i > t0 && Math.abs(x - o.cx) < half - q.r - 6;
+  const half = o.rock, hid = ([x], q) => q.i > t0 && Math.abs(x - o.cx) < half - q.r - 6; hid.fin = ([x], q) => q.i > t0 && Math.abs(x - o.cx) < half;   // no fin tips over the plateau
   const draw = ([a, z, f]) => { const d = bodyDetail(S, a, z, c, id, f ? undefined : hid, o.fin || 1); return (f || a < 3 ? "" : d.fins) + bodyRun(S, a, z, c, f ? undefined : hid) + d.plates + d.scales + (f || a < 3 ? d.fins : ""); };
   const sh = runs.filter(r => r[2]).map(([a, z]) => { let i = a, j = z; while (i < z && Math.abs(S[i].c[0] - o.cx) > half - 8) i++; while (j > i && Math.abs(S[j].c[0] - o.cx) > half - 8) j--; return j > i + 2 ? strips(S, i, j, q => [q.vis - HP, q.vis + HP]) : ""; }).join("");
   // the tail's tuft: flames of hair
@@ -446,25 +452,25 @@ function wide(c, id, o) { let D = "", b = ""; const cx = 640, top = 300;
   const PI = Math.PI, dr = dragon(c, id, {cx, rock: 176, r: [214, 184], a: [-.05 * PI, -3.6 * PI], y: [604, 326], n: 24, per: 4, w: u => 40 + 50 * Math.sin(Math.min(1, u * 1.15 + .08) * PI * .72), ts: .95,
     tail: [[996, 566, 30, 6, 1], [1004, 604, 30, 13, 1], [976, 640, 20, 21, 1], [930, 640, 0, 29, .9], [884, 616, -30, 36, .6]], neck: [[788, 386, 170, 60, .3], [830, 388, 165, 54, .5]]});
   b += dr.back; seed(23);
-  const peak = [{x: [462, 520], y: 352, b: [418, 508], yb: 810, ledges: 3}, {x: [770, 826], y: 340, b: [790, 878], yb: 810, div: .3, ledges: 3}, {x: [496, 584], y: top + 4, b: [474, 578], yb: 810}, {x: [690, 792], y: top + 2, b: [694, 812], yb: 810, div: .36}, {x: [566, 704], y: top, b: [560, 712], yb: 810, ledges: 5}];
+  const peak = [{x: [462, 520], y: 352, b: [418, 508], yb: 810, ledges: 3}, {x: [770, 826], y: 340, b: [790, 878], yb: 810, div: .3, ledges: 3}, {x: [464, 584], y: top + 4, b: [446, 578], yb: 810}, {x: [690, 792], y: top + 2, b: [694, 812], yb: 810, div: .36}, {x: [566, 704], y: top, b: [560, 712], yb: 810, ledges: 0}];
   b += peak.map(q => column(c, q)).join("");
   // the ledge where it rests its head
   const ledge = [[744, 452], [800, 455], [900, 458], [1004, 461], [1012, 468], [992, 484], [958, 496], [930, 520], [892, 532], [872, 556], [864, 604], [853, 642], [806, 724], [780, 640]];
   b += P(poly(ledge), c.rk[1]) + P(poly([[744, 470], [866, 474], [842, 530], [826, 590], [780, 600]]), c.rk[2]) + P(poly([[900, 470], [1010, 468], [992, 484], [958, 496], [930, 520], [908, 526]]), c.rk[0], `opacity=".5"`) + P(poly([[744, 452], [800, 455], [900, 458], [1004, 461], [1012, 468], [940, 471], [840, 468], [760, 470]]), c.rk[0])
     + P(taper([[866, 474], [858, 500], [846, 530]], t => 2.6 - 2 * t) + taper([[930, 472], [926, 490], [912, 512]], t => 2.4 - 2 * t), c.rk[3]);
   // the plateau's edge, then the stair, from the bridge's foot up to the temple
-  b += P(poly([[492, 306], [520, 298], [780, 298], [800, 304], [796, 311], [660, 309], [500, 313]]), c.rk[0]);
-  const u = 1.05; b += P(poly([[456, 706], [486, 706], [490, 700], [462, 698]]), c.stone[0]) + P(rect(456, 706, 30, 9), c.stone[2]) + stair(c, id, [485, 706], [[600, 664, 40], [452, 579, 0]], u) + stair(c, id, [462, 520], [[636, 466, 40], [536, 411, 0]], u) + stair(c, id, [540, 354], [[626, 306, 34, {lamp: 0, open: 1}]], u);
-  b += at(470, 360, .74, tree(id, 0), true) + at(452, 560, .55, tree(id, 1)) + at(740, 520, .5, tree(id, 0));
+  b += P(poly([[460, 306], [486, 298], [780, 298], [800, 304], [796, 311], [660, 309], [560, 313], [468, 312]]), c.rk[0]);
+  const u = 1.15; b += stair(c, id, [566, 706], [[642, 665, 46], [540, 604, 0]], u, 474) + stair(c, id, [548, 512], [[640, 463, 46], [540, 405, 0]], u);
+  b += at(452, 560, .55, tree(id, 1)) + at(740, 520, .5, tree(id, 0));
   // the temple and its yard
-  b += at(530, 301, .86, plum(c)) + at(498, 305, .86, bellHouse(c, id)) + at(cx, 301, .84, pagoda(c, id)) + lamp(c, id, 762, 302, .8);
-  if (c.dk) b += warm(id, 640, 312, 190, 34, .5) + warm(id, 640, 640, 60, 44, .5) + warm(id, 672, 442, 60, 44, .5) + warm(id, 754, 300, 50, 34, .5);
+  b += at(530, 301, .86, plum(c)) + at(497, 304, .86, bellHouse(c, id)) + at(cx, 301, .84, pagoda(c, id)) + lamp(c, id, 762, 302, .8) + stair(c, id, [552, 356], [[622, 312, 36, {lamp: 0, lanes: 1}]], u);
+  if (c.dk) b += warm(id, 640, 312, 190, 34, .5) + warm(id, 680, 634, 60, 44, .5) + warm(id, 678, 432, 60, 44, .5) + warm(id, 754, 300, 50, 34, .5);
   // the dragon on this side: hind legs, the loops, the head on its forelegs
   const p2 = dr.at(.4), q2 = proj(p2.c); b += dr.shade;
   b += limb(c, id, [716, 560], [762, 600], [736, 634], 42, 78, {dk: 1, s: .9, sh: 1}) + dr.front + limb(c, id, [512, 548], [556, 600], [520, 636], 54, 72, {s: 1.05, bx: 6, by: -8, sh: 1});
   const hd = headGroup(c, id), hx = 836, hy = 386, hs = 1; b += `<g transform="translate(${hx} ${hy}) rotate(2) scale(${hs})">${hd.back}${hd.front}</g>` + wisp(c, 971, 370, .9) + breath(c, id, 971, 362, [[0, 0], [30, 6], [62, -8], [92, -44], [128, -62], [160, -44]], [[52, 4, 9, 1, 2.1], [80, -40, 13, -1, 2.3], [108, -40, 11, 1, 2.5], [122, -76, 18, -1, 2.6], [150, -48, 14, 1, 2.8], [172, -66, 22, -1, 3]], 15);
   // mist crossing the rock, then the clouds at its foot
-  b += layer(22, -3, mist(id, 470, 480, 190, 15, .85) + mist(id, 830, 628, 260, 20, .9) + mist(id, 560, 706, 260, 18, .8), 22);
+  b += layer(22, -3, mist(id, 470, 480, 190, 15, .85) + mist(id, 830, 628, 260, 20, .9) + mist(id, 690, 748, 240, 16, .8), 22);
   b += layer(28, -8, bank(id, 330, 1330, 860, [[.06, .06, 120], [.2, .07, 136], [.4, .09, 112], [.62, .07, 168], [.78, .05, 120], [.95, .08, 150]], [7, 22], "cb"), 12);
   b += letGo(c, id, [[150, 640, .9, -60, 560, .9], [316, 640, 1, 60, 600, 1.1], [180, 600, .8, 10, 620, 1.7], [280, 560, 1.05, 170, 520, 1.5], [240, 540, .85, 90, 560, 2], [340, 660, .9, 250, 640, 2.2], [130, 660, .8, 20, 590, 2.4], [300, 560, .75, 330, 540, 2.6], [220, 560, .95, -90, 520, 2.8]]);
   // ---- the terrace with the gate ----
@@ -520,14 +526,13 @@ function tall(c, id, o) { let D = "", b = ""; const cx = 172, top = 268, PI = Ma
   const dr = dragon(c, id, {cx, rock: 114, r: [146, 120], a: [-.3 * PI, -3.58 * PI], y: [500, 298], n: 24, per: 4, w: u => 27 + 35 * Math.sin(Math.min(1, u * 1.15 + .08) * PI * .72), ts: .66,
     tail: [[356, 522, 20, 5, 1], [364, 552, 20, 9, 1], [354, 575, 14, 13, 1], [334, 583, 0, 17, .9], [306, 574, -20, 22, .6], [276, 546, -60, 26, .4]], neck: [[262, 348, 112, 41, .3], [290, 350, 108, 38, .5]]});
   b += dr.back; seed(23);
-  b += [{x: [58, 94], y: 312, b: [28, 86], yb: 800}, {x: [252, 290], y: 304, b: [270, 326], yb: 800, div: .3}, {x: [80, 136], y: top + 3, b: [66, 132], yb: 800}, {x: [204, 270], y: top + 2, b: [206, 282], yb: 800, div: .36}, {x: [124, 214], y: top, b: [120, 220], yb: 800, ledges: 3}].map(q => column(c, {...q, u: .72})).join("");
+  b += [{x: [58, 94], y: 312, b: [28, 86], yb: 800}, {x: [252, 290], y: 304, b: [270, 326], yb: 800, div: .3}, {x: [57, 136], y: top + 3, b: [46, 132], yb: 800}, {x: [204, 270], y: top + 2, b: [206, 282], yb: 800, div: .36}, {x: [124, 214], y: top, b: [120, 220], yb: 800, ledges: 3}].map(q => column(c, {...q, u: .72})).join("");
   const lg = [[232, 402], [270, 404], [330, 406], [392, 408], [397, 413], [384, 422], [362, 430], [344, 446], [320, 456], [313, 472], [311, 520], [301, 560], [270, 622], [250, 560]];
   b += P(poly(lg), c.rk[1]) + P(poly([[232, 414], [308, 418], [292, 456], [274, 496], [250, 500]]), c.rk[2]) + P(poly([[330, 414], [395, 413], [384, 422], [362, 430], [344, 446], [332, 450]]), c.rk[0], `opacity=".5"`) + P(poly([[232, 402], [270, 404], [330, 406], [392, 408], [397, 413], [350, 415], [290, 413], [240, 414]]), c.rk[0]) + P(crack([[308, 417], [304, 432], [296, 448]], 2.4) + crack([[350, 415], [346, 428], [338, 440]], 2.2), c.rk[3]);
-  b += P(poly([[78, 273], [96, 267], [262, 267], [274, 272], [270, 277], [180, 275], [84, 278]]), c.rk[0]);
-  const u = .78; b += stair(c, id, [250, 706], [[293, 662, 25], [226, 611, 26], [284, 566, 24], [140, 478, 0]], u) + stair(c, id, [84, 444], [[194, 413, 26], [116, 370, 0]], u) + stair(c, id, [108, 304], [[163, 272, 24, {lamp: 0, open: 1}]], u);
-  b += at(62, 318, .56, tree(id, 0), true);
-  b += at(100, 269, .62, plum(c)) + at(80, 272, .62, bellHouse(c, id)) + at(cx + 4, 269, .6, pagoda(c, id)) + lamp(c, id, 260, 270, .56);
-  if (c.dk) b += warm(id, 172, 278, 120, 22, .5) + warm(id, 316, 646, 44, 34, .5) + warm(id, 222, 594, 44, 34, .5) + warm(id, 214, 398, 44, 30, .5);
+  b += P(poly([[54, 273], [70, 267], [262, 267], [274, 272], [270, 277], [180, 275], [110, 278], [60, 277]]), c.rk[0]);
+  const u = .84; b += stair(c, id, [246, 706], [[288, 676, 30], [238, 629, 26], [281, 585, 30], [168, 482, 0]], u) + stair(c, id, [118, 446], [[190, 408, 32], [120, 366, 0]], u);
+  b += at(100, 269, .62, plum(c)) + at(77, 271, .62, bellHouse(c, id)) + at(cx + 4, 269, .6, pagoda(c, id)) + lamp(c, id, 260, 270, .56) + stair(c, id, [110, 312], [[163, 277, 27, {lamp: 0, lanes: 1}]], u);
+  if (c.dk) b += warm(id, 172, 278, 120, 22, .5) + warm(id, 313, 652, 44, 34, .5) + warm(id, 217, 605, 40, 30, .5) + warm(id, 297, 560, 44, 34, .5) + warm(id, 217, 386, 44, 30, .5);
   b += dr.shade + limb(c, id, [214, 466], [246, 494], [230, 516], 29, 78, {dk: 1, s: .62, sh: 1}) + dr.front + limb(c, id, [84, 462], [114, 496], [90, 516], 38, 76, {s: .7, bx: 4, by: -6, sh: 1});
   const hd = headGroup(c, id); b += `<g transform="translate(256 350) rotate(2) scale(.7)">${hd.back}${hd.front}</g>` + wisp(c, 349, 337.5, .6) + breath(c, id, 349, 332, [[0, 0], [10, -14], [2, -40], [-18, -66], [-14, -100], [8, -120]], [[12, -24, 5.5, 1, 2.1], [-14, -52, 7.5, -1, 2.3], [-6, -76, 6.5, 1, 2.5], [-24, -90, 11, -1, 2.6], [0, -108, 9, 1, 2.8], [8, -128, 14, 1, 3]], 9);
   b += layer(22, -3, mist(id, 60, 420, 130, 11, .85) + mist(id, 300, 520, 170, 13, .8), 12);
