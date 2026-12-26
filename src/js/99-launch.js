@@ -12,7 +12,8 @@
    5. Anonymous usage totals (Settings, Share Anonymous Usage Totals; off with Do Not Track or Global Privacy Control). During the day
       the device notes which parts of Studyboard were used (a list of names like "flashcards" or "focus", no counts per part), how
       many focus minutes and how many flashcard reviews, and how long the day's first opening took (a range, like "1 to 2 seconds"). The next day it sends that once, with the browser's language (two letters),
-      and forgets it. The server adds each to that day's totals. No account id, device id, content, times or IP address is sent or kept. */
+      and forgets it. The server adds each to that day's totals. On a device's very first day the list also has the kind of place it came
+      from ("from_tiktok", "from_search"; see cameFrom, below). No account id, device id, content, times or IP address is sent or kept. */
 (() => {
   const DAY_KEY = "studyboard:checkinDay", POL_KEY = "studyboard:versionPolicy", REF_KEY = "studyboard:ref", MYREF_KEY = "studyboard:myRef",
     REW_KEY = "studyboard:refRewards", FREW_KEY = "studyboard:refFriendReward", NEW_KEY = "studyboard:whatsNew", NUDGE_KEY = "studyboard:nudgeSeen";
@@ -22,6 +23,8 @@
   const plural = (k, w) => `${k} ${w}${k === 1 ? "" : "s"}`;
   const ls = {get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} },
     del: k => { try { localStorage.removeItem(k); } catch (e) {} }, json: k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } }};
+  // the iPhone and iPad app's own version (set by scripts/ios-stage.js from "iosVersion"); "" anywhere else
+  const iosVer = () => native() === "ios" && typeof window.SB_IOS_VERSION === "string" ? window.SB_IOS_VERSION : "";
   const ver = () => { try { return typeof APP_VERSION === "string" ? APP_VERSION : ""; } catch (e) { return ""; } };
   // "1.15.8" < "1.16.0"; anything that isn't a version compares as equal (never pauses by mistake)
   const cmp = (a, b) => {
@@ -170,8 +173,32 @@
       if (okd) ls.del(USE_SEND);   // sent (or the server doesn't take reports yet): either way, never sent twice
     } catch (e) {} finally { sending = false; }
   }
+  // Where a brand-new device came from, noted once, on its first day, as one more name in the day's list ("from_instagram"). It's the
+  // word in a link you post (studyboardapp.com/?src=reel_exam), else the kind of site the visit came from, by name for the ones below
+  // and "other" for the rest (never its address). Taken out of the address bar straight away. The phone and desktop apps can't tell.
+  const SITES = [["tiktok", /(^|\.)tiktok\.com$/], ["instagram", /(^|\.)instagram\.com$/], ["youtube", /(^|\.)(youtube\.com|youtu\.be)$/], ["reddit", /(^|\.)reddit\.com$/],
+    ["discord", /(^|\.)discord\.com$/], ["x", /(^|\.)(x\.com|twitter\.com|t\.co)$/], ["facebook", /(^|\.)(facebook\.com|fb\.com)$/], ["threads", /(^|\.)threads\.(net|com)$/],
+    ["pinterest", /(^|\.)(pinterest\.[a-z.]+|pin\.it)$/], ["linkedin", /(^|\.)(linkedin\.com|lnkd\.in)$/], ["producthunt", /(^|\.)producthunt\.com$/],
+    ["ai_chat", /(^|\.)(chatgpt\.com|openai\.com|claude\.ai|perplexity\.ai|gemini\.google\.com|copilot\.microsoft\.com)$/],
+    ["search", /^(www\.)?google\.[a-z.]+$|(^|\.)(bing\.com|duckduckgo\.com|ecosia\.org|yahoo\.com|search\.brave\.com|startpage\.com)$/]];
+  function cameFrom(href, referrer){
+    const u = new URL(href), q = k => u.searchParams.get(k);
+    const tag = String(q("src") || "").toLowerCase(); if (/^[a-z0-9][a-z0-9_-]{1,17}$/.test(tag)) return "from_" + tag.replace(/-/g, "_");
+    if (q("ref") || q("group") || q("deck") || q("map") || q("shared")) return "from_friend";
+    let host = ""; try { host = referrer ? new URL(referrer).hostname.toLowerCase() : ""; } catch (e) {}
+    if (!host) return "from_direct";
+    if (host === u.hostname) return "from_website";   // the website's own pages, when they couldn't tell either
+    const hit = SITES.find(x => x[1].test(host)); return "from_" + (hit ? hit[0] : "other");
+  }
+  let source = "";
+  try {
+    // brand new: this device has never checked in or kept a day's note
+    if (!ls.get(DAY_KEY) && !ls.get(USE_KEY) && !ls.get(USE_SEND) && ["web", "app"].includes(platform())) source = cameFrom(location.href, document.referrer);
+    const u = new URL(location.href);
+    if (u.searchParams.has("src")) { u.searchParams.delete("src"); history.replaceState(history.state, "", u.pathname + (u.search || "") + u.hash); }
+  } catch (e) {}
   // what counts as using a part of Studyboard: opening its tab, or one of its buttons (by the start of the button's action name)
-  hook("render", tab => { if (typeof tab === "string" && tab) mark("tab_" + tab); noteLoad(); });
+  hook("render", tab => { if (typeof tab === "string" && tab) mark("tab_" + tab); if (source) { mark(source); source = ""; } noteLoad(); });
   // how long the app took to open, the day's first opening, as a range (a tab opened in the background is slow for its own reasons)
   const shownAtStart = document.visibilityState === "visible";
   let loadNoted = false;
@@ -191,7 +218,8 @@
   hook("room", e => { if (e && e.type === "join") mark("study_room"); });
   const ACTS = [[/^lrn-/, "learn"], [/^mt-/, "match"], [/^(exam-|prep-)/, "exam_prep"], [/^ws-/, "writing_studio"], [/^cm-/, "concept_map"],
     [/^wb-/, "whiteboard"], [/^pr-/, "presentations"], [/^bd-/, "breakdown"], [/^xs-/, "exam_sheet"], [/^tb-/, "teach_back"], [/^pdt-/, "pdf_tools"],
-    [/^invite-friends$/, "invites"]];
+    [/^invite-friends$/, "invites"], [/^import-syllabus$/, "syllabus_import"], [/^(lec|rp)-/, "class_recordings"], [/^call-/, "calls"], [/^ls-open$/, "listen"],
+    [/^csy-/, "calendar_sync"], [/^mk-/, "make_cards"], [/^pub-/, "shared_library"], [/^ap-apply$/, "autopilot"], [/^wrap-(done|now)$/, "wrap_up"]];
   document.addEventListener("click", e => {
     try { const a = e.target && e.target.closest && e.target.closest("[data-act]"), act = a && a.getAttribute("data-act"); if (!act) return;
       const hit = ACTS.find(x => x[0].test(act)); if (hit) mark(hit[1]); } catch (x) {}
@@ -294,7 +322,7 @@
   }
   // links other parts of the app share (group invites, decks) carry your code once you've opened Invite Friends
   window.SBINVITE = {open: inviteSheet, myCode: () => ls.get(MYREF_KEY) || "", checkin: () => checkin(true), claim, verdict, cmp};
-  window.SBUSE = {mark, on: useOn, send: sendUsage, tally: () => ls.json(USE_KEY)};
+  window.SBUSE = {mark, on: useOn, send: sendUsage, tally: () => ls.json(USE_KEY), cameFrom};
   // fetch your code quietly once signed in, so the first group invite already carries it
   setTimeout(async () => { if (!ls.get(MYREF_KEY) && signedIn() && !quiet()) { try { const {data} = await sb.rpc("studyboard_my_invites", {p_device: devId()}); if (data && data.code) ls.set(MYREF_KEY, data.code); } catch (e) {} } }, 8000);
 
@@ -319,19 +347,29 @@
       ["Your Own Order", "Drag Concept Maps, Presentations and Writing cards into the order you like."]
     ]
   };
+  // The iPhone and iPad app has its own version number and its own notes: under "iosVersion" in package.json. A version with no
+  // notes here shows nothing, rather than the website's notes from an earlier release.
+  const NOTES_IOS = {
+    "1.4": [
+      ["Faster on iPhone and iPad", "The Style Shop, the wardrobe and every tab open in about half the time."],
+      ["Focus Timer Dial", "See your session count down on the Lock Screen and in the Dynamic Island."],
+      ["Set Cards Aside", "Suspend a flashcard to keep it out of reviews, and bring it back whenever you like."]
+    ]
+  };
+  const newVer = () => iosVer() || ver();
   // (a brand-new install counts for its first two days, even once the welcome setup has added courses and tasks)
   const freshInstall = () => { try { const e = window.SBESS && SBESS.state(); return !!e && e.why === "new" && Date.now() - (e.at || 0) < 2 * 864e5; } catch (e) { return false; } };
   const isNewcomer = () => { try { return freshInstall() || (!tasksArr().length && !decksArr().length); } catch (e) { return true; } };
   function whatsNewDue(){
-    const v = ver(), seen = ls.json(NEW_KEY) || {}, notes = NOTES[v];
+    const v = newVer(), seen = ls.json(NEW_KEY) || {}, notes = native() === "ios" ? NOTES_IOS[iosVer()] : NOTES[v];
     if (!notes || seen.v === v) return null;
     if (!seen.v && isNewcomer()) { ls.set(NEW_KEY, JSON.stringify({v})); return null; }   // a brand-new student has nothing to compare with
     return notes;
   }
   function whatsNew(notes){
-    ls.set(NEW_KEY, JSON.stringify({v: ver()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
+    ls.set(NEW_KEY, JSON.stringify({v: newVer()})); window.__sbWhatsNewShown = true;   // one card a visit: the survey (99-pmf.js) waits
     openSheet(`<form class="sheet wn-sheet">${head("What's New in Studyboard")}<div class="sheet-body"><ul class="wn-list">${notes.map(n => `<li><b>${esc(n[0])}</b><span>${esc(n[1])}</span>${n[2] ? `<button type="button" class="link-btn" data-act="${esc(n[2].act)}">${esc(n[2].label)}</button>` : ""}</li>`).join("")}</ul>
-      <p class="mini">Version ${esc(ver())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
+      <p class="mini">Version ${esc(newVer())}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Got It</button></div></form>`);
     const done = () => { dlg.removeEventListener("close", done); setTimeout(() => fire("good-moment", "whats-new"), 600); };
     dlg.addEventListener("close", done);
   }
@@ -346,7 +384,7 @@
     whatsNew(notes);
   }
   setTimeout(maybeWhatsNew, 4000);
-  if (window.__SB_TEST) window.__sbLaunch = {whatsNewDue, maybeWhatsNew, applyPolicy, NOTES};
+  if (window.__SB_TEST) window.__sbLaunch = {whatsNewDue, maybeWhatsNew, applyPolicy, NOTES, NOTES_IOS};
 
   hook("act", act => {
     if (act === "sb-update") { doUpdate(); return true; }

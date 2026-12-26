@@ -180,7 +180,12 @@ body.wide .course-list{grid-template-columns:repeat(2,minmax(0,1fr))}
 .c2-head .g2-code{color:#fff;font-size:.7rem}
 .c2-head .cd-tabs{margin:14px 16px 12px;max-width:420px}
 .c2-cols{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:0 22px;align-items:start}
-.c2-side > :first-child,.c2-main > :first-child{margin-top:18px}
+/* The header makes the space under itself, the same as between cards, so what's below starts at one height on Overview, Grades and Classes
+   (each tab's first card brought its own margin: 14, 18 or 22px) */
+#view .detail-head.c2-head{margin-bottom:14px}
+#view .c2-head + *,#view .c2-head + .c2-cols > .c2-main > :first-child{margin-top:0!important}
+#view .c2-cols > .c2-side > :first-child{margin-top:0}
+@media (max-width:899px){#view .c2-cols > .c2-side > :first-child{margin-top:14px}}
 .c2-main .show-old{width:100%;margin-top:8px;min-height:40px}
 /* Optional extras with nothing in them yet, folded to one line */
 .c2-promo{margin-top:14px;border:1px solid var(--line);border-radius:14px;background:var(--surface)}
@@ -213,7 +218,8 @@ h2.sec.c2-bh{align-items:center}
 .c2-box > .pp-exams{margin:0}
 .c2-big{display:flex;align-items:center;gap:8px;font:800 2.2rem/1.1 var(--display);margin:4px 0 8px}
 .c2-side .c2-card2 .prog .track i,.c2-head ~ .c2-cols .c2-card2 .prog i{background:var(--c,var(--accent))}
-@media (max-width:899px){.c2-cols{grid-template-columns:1fr}}
+.c2-rest{grid-column:1 / -1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 22px;align-items:start}
+@media (max-width:899px){.c2-cols,.c2-rest{grid-template-columns:1fr}}
 @media (max-width:719px){
   .c2-head .g2-band{min-height:0;padding:12px 14px 50px}
   .c2-head .g2-band .btn{min-height:34px;padding:6px 11px;font-size:.84rem}

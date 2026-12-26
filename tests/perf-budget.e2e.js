@@ -80,6 +80,19 @@ const sample = JSON.parse(fs.readFileSync(path.join(root, "sample-data/studyboar
     ok(all > 500, `the page is a real one (${all} elements)`);
     ok(cls < Math.max(60, all / 10), `a class changed on one button restyles ${cls} of ${all} elements, not the page`);
 
+    // Something added to the page restyles what's near it, not the page: a stylesheet asking html:has(...) or body:has(...) made every
+    // addition anywhere restyle everything (00-core.js keeps those answers as classes)
+    const css = ["app.css", "app.js", "tp.css"].map(f => fs.readFileSync(path.join(root, "bundle", f), "utf8")).join("\n").replace(/\/\*[\s\S]*?\*\//g, "");
+    const bad = css.match(/(?<![\w-])(?:html|body|:root)(?:[.\[][^\s{},>+~:]*)*:has\([^{}\n]{0,60}/g) || [];
+    ok(!bad.length, "no rule asks html:has() or body:has() " + bad.slice(0, 2).join(" | "));
+    // (three goes, the least counts: the page's own timers can restyle something else while one is being recorded; a page-wide rule shows in all three)
+    const goes = []; for (let k = 0; k < 3; k++) { goes.push(await restyled(() => { document.body.offsetWidth; const i = document.createElement("i"); i.className = "sess-x"; document.querySelector("#view").firstElementChild.append(i); document.body.offsetWidth; i.remove(); document.body.offsetWidth; })); await page.waitForTimeout(400); }
+    const add = Math.min(...goes);
+    ok(add < Math.max(60, all / 10), `one thing added to the page restyles ${add} of ${all} elements, not the page (${goes.join(", ")})`);
+    const flags = await page.evaluate(async () => { const t = () => new Promise(r => setTimeout(r, 0)), has = c => document.body.classList.contains(c), out = []; const d = document.createElement("div"); d.id = "callBar"; document.body.append(d); await t(); out.push(has("f-call")); d.remove(); await t(); out.push(!has("f-call"));
+      const g = document.getElementById("dlg"); g.showModal(); await t(); out.push(has("f-dlg")); g.close(); await t(); out.push(!has("f-dlg")); const w = document.createElement("div"); w.id = "wbHost"; document.body.append(w); await t(); out.push(document.documentElement.classList.contains("f-wb")); w.remove(); await t(); out.push(!document.documentElement.classList.contains("f-wb")); return out; });
+    ok(flags.every(Boolean), "the classes that took their place come and go with what they stand for " + JSON.stringify(flags));
+
     // Style Shop, Companions: the first opening measures every accessory icon; in one pass, not one layout each
     const opened = await page.evaluate(async () => {
       const b = document.createElement("button"); b.dataset.act = "shop"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove();
@@ -100,6 +113,14 @@ const sample = JSON.parse(fs.readFileSync(path.join(root, "sample-data/studyboar
       ok(layouts >= 0 && layouts < Math.max(30, c.icons / 3), `their icons are measured together: ${layouts} layouts for ${c.icons} icons`);
       ok(c.ms < LIMIT.companions, `the Companions tab opens in under ${LIMIT.companions} ms (${c.ms} ms)`);
     }
+    // An iPad (Safari has no idle callback): left alone, it isn't making the shop's hundreds of sticker pictures in the background
+    const ipad = await browser.newContext({serviceWorkers: "block", viewport: {width: 1194, height: 834}, isMobile: true, hasTouch: true});
+    await ipad.addInitScript(seed => { delete window.requestIdleCallback; delete window.cancelIdleCallback; try { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); } catch (e) {}
+      window.__pics = 0; const o = HTMLCanvasElement.prototype.toBlob; HTMLCanvasElement.prototype.toBlob = function () { window.__pics++; return o.apply(this, arguments); }; }, sample);
+    const ip = await ipad.newPage(); ip.on("pageerror", e => errs.push("iPad: " + e.message)); await ip.goto(base); await ip.waitForTimeout(14000);
+    const pics = await ip.evaluate(() => window.__pics); ok(pics < 40, `an iPad left alone makes ${pics} pictures in the background, not hundreds`);
+    ok(await ip.evaluate(() => new Promise(r => { requestIdleCallback(d => r(d.timeRemaining() > 0)); setTimeout(() => r(false), 5000); })), "and quiet moments still come, for work that waits for one");
+    await ipad.close();
     ok(errs.length === 0, "no page errors: " + errs.slice(0, 2).join(" | "));
     console.log(`perf-budget: ${n} checks passed`);
   } finally { await browser.close(); server.close(); }

@@ -11,6 +11,56 @@ try {
     return r;
   };
 } catch(e) {}
+/* Idle moments in Safari. It has no requestIdleCallback, so work meant for a quiet moment ran on a short timer instead: on an iPad
+   the app was busy for minutes after opening, and taps waited behind it. Here a quiet moment is: nothing touched, typed or
+   scrolled for a little while, and the screen keeping up with its frames (or the wait asked for has run out). */
+if (!window.requestIdleCallback) {
+  let touched = 0, seq = 0; const open = new Set(), now = () => performance.now(), QUIET = 350, MOST = 2500;
+  ["pointerdown", "pointermove", "touchmove", "wheel", "scroll", "keydown", "input"].forEach(t => document.addEventListener(t, () => { touched = now(); }, {capture: true, passive: true}));
+  window.requestIdleCallback = (fn, o) => {
+    const id = ++seq, t0 = now(); open.add(id);
+    const run = (late) => { if (!open.delete(id)) return; const s = now(); fn({didTimeout: late, timeRemaining: () => late ? 0 : Math.max(0, 10 - (now() - s))}); };
+    const look = () => {
+      if (!open.has(id)) return;
+      if (now() - touched < QUIET) { setTimeout(look, 120); return; }
+      requestAnimationFrame(() => { const f = now(); setTimeout(() => { if (now() - f < 10 && now() - touched >= QUIET || now() - t0 > MOST && now() - touched >= QUIET) run(false); else setTimeout(look, 60); }, 0); });
+    };
+    if (o && o.timeout > 0) setTimeout(() => run(true), o.timeout);
+    setTimeout(look, 1);
+    return id;
+  };
+  window.cancelIdleCallback = id => { open.delete(id); };
+}
+/* What's on the page right now, as classes on <html> and <body> (f-toast: a message is showing, f-dlg: a sheet is open, ...).
+   The stylesheets asked this with html:has(...) and body:has(...). With those, anything added anywhere made the browser restyle every
+   element on the page: six to eight times on each change of tab, and again at every blink of the companion. Don't bring one back: add a
+   line here and use body:is(.f-name,#_) (the part after the comma matches nothing; it keeps the rule as strong as an id was). */
+(() => {
+  const D = document, H = D.documentElement, id = x => D.getElementById(x), cls = n => D.getElementsByClassName(n);
+  const accs = cls("acc-chip"), sess = cls("sess-head"), live = cls("ai-live-bar"), pde = cls("pde-panel");
+  const toast = () => { const t = id("toast"); return t && t.classList.contains("show") ? t : null; };
+  const FLAGS = [
+    ["f-toast", 3, () => !!toast()], ["f-toast-pg", 1, () => { const t = toast(); return !!t && t.parentNode === D.body; }],
+    ["f-toast-dlg", 1, () => { const t = toast(), p = t && t.parentNode; return !!p && p.nodeName === "DIALOG" && p.hasAttribute("open"); }],
+    ["f-wb", 1, () => !!id("wbHost")], ["f-dlg", 2, () => { const d = id("dlg"); return !!d && d.hasAttribute("open"); }],
+    ["f-acc", 2, () => { for (const a of accs) if (!a.hidden) return true; return false; }],
+    ["f-sess", 2, () => { for (const a of sess) if (a.closest("#view")) return true; return false; }],
+    ["f-lsc", 2, () => { const i = id("lmsSyncIco"); return !!i && i.classList.contains("ls-corner"); }],
+    ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
+    ["f-mkap", 2, () => { for (const a of live) if (a.querySelector(".mk-approve-row")) return true; return false; }],
+    ["f-pdep", 2, () => { for (const a of pde) if (a.closest("dialog[open]")) return true; return false; }]
+  ];
+  const set = (el, n, on) => { if (el && el.classList.contains(n) !== on) el.classList.toggle(n, on); };
+  const holds = (v, n) => { for (const c of v.children) if (c.classList.contains(n)) return true; return false; };
+  const look = () => {
+    FLAGS.forEach(([n, at, f]) => { const on = f(); if (at & 1) set(H, n, on); if (at & 2) set(D.body, n, on); });
+    const v = id("view"); if (v) { set(v, "f-flip", holds(v, "flip-cs")); set(v, "f-qcard", holds(v, "q-card")); }   // (#view:has(> ...) before)
+  };
+  window.sbFlags = look;   // (for code that builds a page and measures it at once, before the observer's turn: renderNow)
+  // (an observer's turn comes before the next frame is drawn, so a rule never shows a frame late)
+  new MutationObserver(look).observe(H, {childList: true, subtree: true, attributes: true, attributeFilter: ["class", "hidden", "open", "id"]});
+  look();
+})();
 /* Basics */
 const $ = (s, el=document) => el.querySelector(s);
 // Set when Studyboard runs as the installed desktop app

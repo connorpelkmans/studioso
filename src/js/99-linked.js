@@ -146,7 +146,9 @@
   const css = document.createElement("style");
   css.textContent = `
 .lk-row{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-width:0;max-width:100%}
-.lk-row.lk-deck{margin:10px 0 2px}
+.lk-row.lk-deck{margin:14px 0}
+/* (the label above its chips: beside them, it floated halfway down when they took two lines) */
+.lk-row.lk-deck > .lk-h{flex:1 1 100%}
 .lk-row.lk-task{margin:0 0 2px}
 .lk-h{font-size:.76rem;font-weight:700;letter-spacing:.02em;color:var(--muted)}
 .lk-list{display:flex;flex-wrap:wrap;gap:6px;margin:0;padding:0;list-style:none;min-width:0;max-width:100%}

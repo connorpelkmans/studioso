@@ -63,7 +63,7 @@ const blocks = p => p.evaluate(() => window.__sbAvail.state().blocks);
 
     await p.evaluate(() => window.__sbAvail.view({tab: "schedule"}));
     await p.waitForSelector(".sch-nav");
-    ok(await p.locator('.sch-nav [data-act="sch-settings"]').count() === 1, tag + " Schedule Settings button (Availability and School Schedule) in the schedule");
+    ok(await p.locator(':is(.sch-nav, .sch-bar) [data-act="sch-settings"]').count() === 1, tag + " Schedule Settings button (Availability and School Schedule) in the schedule");
     await addBlock(p, {type: "class", title: "Anatomy lab", days: [3], start: "13:00", end: "15:00"});
     await addBlock(p, {type: "work", title: "Cafe shift", days: [1, 4], start: "16:00", end: "21:00", bufB: 20, bufA: 10, shot: `02-form-${tag}.png`});
     await addBlock(p, {type: "shift", title: "Ward placement", days: [2, 5], every: 2, start: "07:00", end: "15:30"});

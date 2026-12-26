@@ -234,7 +234,7 @@ document.addEventListener("click", e => {
     case "note-redo": noteUndoRedo(1); break;
     case "note-versions": noteVersionsSheet(id); break;
     case "note-export": if (noteEditing && !id) saveNoteText(); noteExportSheet(id || ""); break;
-    case "note-color": { const n = state.notes[id]; if (!n) break; const t = $("#noteText"); try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(clone(n), {color: el.dataset.color, text: t ? t.value : n.text})}], ""); break; }
+    case "note-color": { const n = state.notes[id]; if (!n) break; try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(noteTyped(n), {color: el.dataset.color})}], ""); break; }
     case "note-archive": noteToArchive(id); break;
     case "note-trash": noteToTrash(id); break;
     case "note-archive-open": if (noteEditing) saveNoteText(); archiveSheet(); break;
@@ -331,14 +331,14 @@ document.addEventListener("dblclick", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.classList && e.target.classList.contains("note-task")) {
-    const n = state.notes[e.target.dataset.id]; const t = $("#noteText");
+    const n = state.notes[e.target.dataset.id];
     const tk = state.tasks[e.target.value];
-    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId, text: t ? t.value : n.text})}], tk ? `Note attached to ${tk.title}` : "Note detached");
+    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId})}], tk ? `Note attached to ${tk.title}` : "Note detached");
     return;
   }
   if (e.target.classList && e.target.classList.contains("note-course")) {
-    const n = state.notes[e.target.dataset.id]; const t = $("#noteText");
-    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(clone(n), {courseId: e.target.value, text: t ? t.value : n.text})}], "");
+    const n = state.notes[e.target.dataset.id];
+    if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {courseId: e.target.value})}], "");
     return;
   }
   if (e.target.id === "fUploadIn") { const list = [...(e.target.files || [])]; e.target.value = ""; if (list.length) { if (ui.fFolder === "notes" && ui.fCls && ui.fCourse !== "all" && window.SBCLS && SBCLS.uploadTo) SBCLS.uploadTo(ui.fCourse, ui.fCls, list); else uploadFiles(list, Object.assign(uploadTarget(), {cloud: true})); } }

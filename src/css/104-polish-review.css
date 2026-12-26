@@ -59,7 +59,7 @@
 /* Taking a quiz: the question card is 880px wide and centred, but the title, "Question 1 of 9", Quit and the progress bar ran the
    page's full width, so Quit sat 100px past the card's edge. They share the card's column, as a study session's header does
    (01-study-rewards.css) */
-#view:has(> .q-card) > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
+#view.f-qcard > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
 
 /* Quiz results: the score card is centred (640px) but the Review list of missed questions under it started at the page's left edge,
    so the page read as two unrelated columns. The list and its heading sit under the card, at its width */

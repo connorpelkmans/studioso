@@ -36,14 +36,15 @@ const STUB = `window.supabase = {createClient: () => ({
     const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message));
     // the page's integrity check would refuse the stand-in client: drop it for this test
     await ctx.route(`${SITE}/website/stats/`, async route => { const html = fs.readFileSync(path.join(ROOT, "website/stats/index.html"), "utf8").replace(/ integrity="[^"]+"/, ""); route.fulfill({status: 200, contentType: "text/html", body: html}); });
-    await page.goto(`${SITE}/website/stats/`); await page.evaluate(() => { const h = document.querySelector("header.top"); if (h) h.style.position = "static"; });
+    await page.goto(`${SITE}/website/stats/#plans`);   // Starter AI is in the Plans tab
+    await page.evaluate(() => { const h = document.querySelector("header.top"); if (h) h.style.position = "static"; });
     await page.waitForFunction(() => !/Loading/.test((document.getElementById("st-starter-body") || {}).textContent || "Loading"), null, {timeout: 10000});
     return {ctx, page};
   };
   try {
     let {ctx, page} = await open(1280, 900, STARTER);
     const t = await page.evaluate(() => document.getElementById("st-starter").innerText.replace(/\s+/g, " "));
-    ok(await page.evaluate(() => { const s = document.getElementById("st-starter"), h = [...document.querySelectorAll("h2.st-h")].map(x => x.textContent); return !!s && h[h.length - 1] === "Starter AI"; }), "a Starter AI section, after the launch figures");
+    ok(await page.evaluate(() => { const s = document.getElementById("st-starter"), h = [...document.querySelectorAll("#st-p-plans h2.st-h")].map(x => x.textContent); return !!s && h[h.length - 1] === "Starter AI"; }), "a Starter AI section, last in the Plans tab");
     ok(/Students on Starter AI Now 214/.test(t) && /Average Budget Used 38%/.test(t) && /Earned the Setup Bonus 61%/.test(t) && /Went Pro Within 14 Days 13%/.test(t) && /11 of 88 whose 2 months ended/.test(t), "tiles: students now, average used, bonus, conversion within 14 days: " + t.slice(0, 260));
     ok(/Mock Exam and Prep Plan 412 \$2\.18 47%/.test(t) && /Photo to Note <5 – –/.test(t), "use and cost by tool, with its share of the spend; a tool used under 5 times is <5, its cost hidden");
     ok(/Capture This Class 41 12 0 9 6/.test(t) && /Mock Exam and Prep Plan 0 7 22 <5 0/.test(t), "limit moments by tool: week used, all used, saved share used, 2 months over, refused");

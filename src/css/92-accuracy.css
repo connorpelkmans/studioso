@@ -16,8 +16,8 @@
 /* it steps up above a message (#toast only: the Syncing and download pills used to push it up and down too), gliding rather than
    jumping; on computers it sits in line with the message (beside the sidebar) all the time, so it never slides sideways when one shows */
 .acc-chip{transition:bottom var(--mo-3) ease,background-color var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),border-radius var(--mo-2) var(--mo-ease)}
-body:has(#toast.show) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:has(#toast.show) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
+body:is(.f-toast,#_._) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:is(.f-toast,#_._) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
 @media (prefers-reduced-motion:reduce){.acc-chip{transition:none}}
 html[data-motion="static"] .acc-chip{transition:none}
 /* The check-in: how much is left? */
@@ -38,16 +38,16 @@ html[data-motion="static"] .acc-chip{transition:none}
 .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){background:none;border-color:transparent;color:var(--accent,#2C55D6);font-weight:700}
 /* Asked right after finishing, "How long did it take?" joins the toast it follows: one card at the bottom (the question over
    "Completed … · Undo") in the toast's colours, not a second box stacked above it over the page */
-body:has(#toast.show) .acc-chip:not([hidden]){width:min(620px,calc(100vw - 24px));bottom:calc(158px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-color:transparent;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px -10px rgba(8,20,50,.35)}
-body:has(#toast.show) .acc-chip:not([hidden]) .acc-opt:not(.link){background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 24%,transparent);color:inherit}
-body:has(#toast.show) .acc-chip:not([hidden]) :is(.acc-x,.acc-opt.link){color:inherit;opacity:.85}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]){width:min(620px,calc(100vw - 24px));bottom:calc(158px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-color:transparent;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px -10px rgba(8,20,50,.35)}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) .acc-opt:not(.link){background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 24%,transparent);color:inherit}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-x,.acc-opt.link){color:inherit;opacity:.85}
 /* joined to the toast the chip is dark, so its quiet lines (time so far, each answer's time) take the toast's ink, not the page's muted colour */
-body:has(#toast.show) .acc-chip:not([hidden]) :is(.acc-sub,.acc-tm,.acc-q .mini){color:inherit;opacity:.82}
-body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 24px));max-width:none;border-radius:0 0 16px 16px;box-shadow:0 12px 30px -8px rgba(8,20,50,.45)}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-sub,.acc-tm,.acc-q .mini){color:inherit;opacity:.82}
+body:is(.f-acc,._._) #toast.show{width:min(620px,calc(100vw - 24px));max-width:none;border-radius:0 0 16px 16px;box-shadow:0 12px 30px -8px rgba(8,20,50,.45)}
 @media (min-width:980px){
-  body:has(#toast.show) .acc-chip:not([hidden]){bottom:calc(32px + var(--toast-h,44px))}
-  body:has(.acc-chip:not([hidden])) #toast.show{width:min(620px,calc(100vw - 300px))}
+  body:is(.f-toast,#_._) .acc-chip:not([hidden]){bottom:calc(32px + var(--toast-h,44px))}
+  body:is(.f-acc,._._) #toast.show{width:min(620px,calc(100vw - 300px))}
 }
 /* while a question is up, the page can scroll its last row out from under it (the plan's footer buttons sit right where it does) */
-body:has(.acc-chip:not([hidden])){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){body:has(.acc-chip:not([hidden])){padding-bottom:120px}}
+body:is(.f-acc,._._){padding-bottom:calc(150px + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){body:is(.f-acc,._._){padding-bottom:120px}}

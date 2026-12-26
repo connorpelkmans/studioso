@@ -605,9 +605,12 @@ function leftCheckDue(t){
   const asked = lsGet(LS_LEFT_DAY, {})[t.id];
   return asked !== todayISO();
 }
+// a class is on, or starts within 15 minutes: getting ready to capture it comes first (the question sat on Lecture Capture)
+const classSoon = () => { try { const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), T = s => { const [h, n] = String(s || "").split(":").map(Number); return h * 60 + (n || 0); };
+  return schOccurrences(todayISO(), todayISO()).some(o => o.type === "meet" && !o.skipped && o.start && m >= T(o.start) - 15 && m < (o.end ? T(o.end) : T(o.start) + 50)); } catch (e) { return false; } };
 let leftScanAt = 0;
 function leftScan(force){
-  if (!on() || chip || (!force && Date.now() - leftScanAt < 5 * 60000)) return false;
+  if (!on() || chip || (!force && (classSoon() || Date.now() - leftScanAt < 5 * 60000))) return false;
   leftScanAt = Date.now();
   let list = []; try { list = FOCUS && FOCUS.ranked ? FOCUS.ranked.slice(0, 6).map(x => x.t) : []; } catch (e) { list = []; }
   const t = list.map(x => state.tasks[x && x.id]).find(leftCheckDue); if (!t) return false;

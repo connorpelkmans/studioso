@@ -16,6 +16,7 @@ const seed = () => { const s = F.SEED();
   s.tasks.push({id: "g3", title: "Problem Set 2", courseId: "c2", type: "Assignment", due: F.plus(-3), status: "done", weight: 20, mark: {got: 74, outOf: 100}});
   s.tasks.push({id: "w1", title: "Read chapter 4", courseId: "c2", type: "Reading", due: F.plus(1), status: "done"});
   s.tasks.push({id: "w2", title: "Problem Set 3", courseId: "c2", type: "Assignment", due: F.plus(2), status: "todo", weight: 20});
+  s.tasks.push({id: "w3", title: "MATH 1220: Series review", courseId: "c2", type: "Study", due: F.plus(1), start: F.plus(1), hours: 0.75, status: "todo", pins: [{date: F.plus(1), s: 960, e: 1005}]});
   return s; };
 const go = async (page, t) => {
   if (t !== "grades") { await F.act(page, "plan-view", t); await page.waitForTimeout(350); return; }
@@ -62,6 +63,8 @@ const tabPrint = page => page.evaluate(() => [...document.querySelectorAll('#vie
       await page.click('#dlg [data-act="pro-pr-kind"][data-id="week"]'); await page.waitForTimeout(250);
       await page.selectOption("#dlg [data-pr-week]", {index: 1}); await page.waitForTimeout(250);   // next week: the seed's tasks
       ok(await page.evaluate(() => { const r = [...document.querySelectorAll("#dlg .pr-prev .pp-day .pp-tk")]; const a = r.find(x => /Read chapter 4/.test(x.textContent)), b = r.find(x => /Problem Set 3/.test(x.textContent)); return !!a && !!a.querySelector(".pp-cb.on") && !!b && !b.querySelector(".pp-cb.on"); }), "the week agenda ticks a finished task and leaves an open one empty");
+      const wk = await page.evaluate(() => [...document.querySelectorAll("#dlg .pr-prev .pp-day .pp-tk")].map(x => x.textContent.trim()));
+      ok(wk.some(x => /^MATH 1220: Series review 4:00/.test(x)) && wk.some(x => /^Problem Set 3 MATH 1220$/.test(x)), "a study session prints the time it's booked for, and a title that already says its course doesn't say it twice: " + JSON.stringify(wk));
       ok(page.errs.length === 0, "no errors (Pro): " + page.errs.join(" | "));
       await ctx.close();
     }

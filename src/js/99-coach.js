@@ -30,18 +30,36 @@
   const liveCourses = () => coursesArr().filter(c => !c.archived && !c.archivedTerm);
   const hhmm = min => { try { return typeof availMin === "function" ? availMin(min) : `${Math.floor(min / 60)}:00`; } catch (e) { return `${Math.floor(min / 60)}:00`; } };
 
-  /* When the coming days have room: tomorrow onwards, lightest first (the Crunch Forecast's load), earliest on a tie */
-  function roomDays(n, from){
+  /* When the coming days have room: from tomorrow (or `from`), lightest first (the Crunch Forecast's load), earliest on a tie. Never a
+     day off or a day past `until`; days with less than `min` minutes of free study time come last, not first. */
+  function roomDays(n, from, o){
+    o = o || {};
     const start = from || addDays(todayISO(), 1), m = (() => { try { return window.SBCRUNCH ? SBCRUNCH.model() : null; } catch (e) { return null; } })(), days = [];
-    for (let i = 0; i < 7; i++) { const d = addDays(start, i), D = m && (m.days || []).find(x => x.date === d); days.push({date: d, ratio: D ? D.ratio : 0}); }
-    const R = RS(), extra = {}, out = [];
-    for (let k = 0; k < n; k++) {
-      const d = R ? R.pickDay(days.filter(x => !out.includes(x.date)), extra) : days.filter(x => !out.includes(x.date))[0].date;
+    const info = (() => { try { return SBFIX.dayInfo(start, addDays(start, 6)); } catch (e) { return null; } })();
+    for (let i = 0; i < 7; i++) {
+      const d = addDays(start, i); if ((o.until && d > o.until) || dayIsOff(d)) continue;
+      const D = m && (m.days || []).find(x => x.date === d); let full = 0;
+      try { if (info && info(d).room < (o.min || 45)) full = 10; } catch (e) {}
+      days.push({date: d, ratio: (D ? D.ratio : 0) + full});
+    }
+    const R = RS(), extra = o.extra || {}, out = [];
+    for (let k = 0; k < n && days.length; k++) {
+      const left = days.filter(x => !out.includes(x.date)), c = left.length ? left : days, d = R ? R.pickDay(c, extra) : c[0].date;
       if (!d) break; out.push(d); extra[d] = (extra[d] || 0) + 0.5;
     }
     return out.sort();
   }
-  const sessionTask = (cid, day, min, k) => normTask({id: uid(), title: `Study ${cname(cid) || "for your course"}`.slice(0, 190), type: "Study", courseId: cid, start: day, due: day, hours: Math.round(min / 60 * 100) / 100, priority: "med", status: "todo", created: Date.now(), coach: k});
+  // What an added session is for: the course's deck with the least of it known, so the session says what to study and opens it
+  function weakDeck(cid){
+    try {
+      return decksArr().filter(d => d.courseId === cid && !d.archived && !isQuizHolder(d)).map(d => ({d, s: deckStats(d)})).filter(x => x.s.total >= 3 && x.s.known < 90)
+        .sort((x, y) => x.s.known - y.s.known || y.s.total - x.s.total)[0] || null;
+    } catch (e) { return null; }
+  }
+  const sessionTask = (cid, day, min, k) => {
+    const w = weakDeck(cid), n = cname(cid) || "for your course";
+    return normTask(Object.assign({id: uid(), title: `Study ${n}${w ? ": " + w.d.name : ""}`.slice(0, 190), type: "Study", courseId: cid, start: day, due: day, hours: Math.round(min / 60 * 100) / 100, priority: "med", status: "todo", created: Date.now(), coach: k}, w ? {studyDecks: [w.d.id]} : {}));
+  };
 
   /* The focus log by part of the day, last 30 days */
   const PARTS = [["morning", "morning", 9 * 60, h => h >= 5 && h < 12], ["afternoon", "afternoon", 14 * 60, h => h >= 12 && h < 17], ["evening", "evening", 18 * 60, h => h >= 17 && h < 21], ["late", "late evening", 21 * 60, h => h >= 21 || h < 5]];
@@ -59,7 +77,22 @@
   }
   const pinStart = (t, day) => { const p = (Array.isArray(t.pins) ? t.pins : []).filter(x => x && x.date === day && x.e > x.s).sort((a, b) => a.s - b.s)[0]; if (p) return p.s; const m = /^(\d{1,2}):(\d{2})$/.exec(t.slot || ""); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
 
+  // The last day a session can go to: the day before the exam or assignment it's for ("" when that has passed or is done)
+  const untilOf = t => { const id = t.prepFor || t.breakdownOf; if (!id) return "9999-12-31"; const p = state.tasks[id]; return !p || p.status === "done" ? "" : p.due ? addDays(p.due, -1) : "9999-12-31"; };
+
   /* ===== The moves ===== */
+  // Free time for `min` minutes on a day inside a part of the day (PARTS), nearest its usual start: clear of classes, events, busy
+  // times and other pinned study. null when there is none, and then the move isn't offered.
+  const SPAN = {morning: [300, 720], afternoon: [720, 1020], evening: [1020, 1260], late: [1260, 1740]};
+  function freeStart(day, part, min){
+    let W = null; try { W = SBFIX.dayInfo(day, day)(day).windows; } catch (e) { return null; }
+    const [lo, hi] = SPAN[part[0]], best = [];
+    (W || []).forEach(w => {
+      const a = Math.ceil(Math.max(w.s, lo) / 15) * 15, b = Math.min(w.e - min, hi - 15); if (a > b) return;
+      const at = Math.max(a, Math.min(part[2], Math.floor(b / 15) * 15)); best.push(at);
+    });
+    return best.length ? best.sort((x, y) => Math.abs(x - part[2]) - Math.abs(y - part[2]))[0] : null;
+  }
   // period: the Weekly Review's {weekStart, weekEnd}. -> [{key, k, say, btn, ...}] at most 3, strongest evidence first
   function movesFor(period){
     const out = [], used = new Set(), today = todayISO();
@@ -69,13 +102,16 @@
     done.forEach(r => used.add(r.key));
     const push = m => { if (out.length < max && !used.has(m.key)) { used.add(m.key); out.push(m); } };
     const courses = liveCourses();
-    // 1. The least-studied course whose grade is falling: add 2 sessions
+    // 1. The course whose grade needs it most (the biggest drop, and under its goal counts for more), least study time on a tie:
+    //    add 2 sessions. A drop under 2 points on a course that is meeting its goal is ordinary marking, not a trend.
     try {
+      const m = M(), under = c => { try { const g = m && m.courseGrade(c); return g && window.SBFIX && SBFIX.fixable(g) ? g : null; } catch (e) { return null; } };
       const rows = courses.map(c => ({c, min: Math.round(st.byCourse[c.id] || 0), tr: window.SBPRO && SBPRO.trend ? SBPRO.trend(c) : null}));
-      const down = rows.filter(r => r.tr && r.tr.dir === "down" && r.tr.n >= 2).sort((x, y) => x.min - y.min);
+      const down = rows.filter(r => r.tr && r.tr.dir === "down" && r.tr.n >= 2).map(r => Object.assign(r, {drop: r.tr.from - r.tr.cur, u: under(r.c)})).filter(r => r.drop >= 2 || r.u)
+        .sort((x, y) => (y.drop + (y.u ? 5 : 0)) - (x.drop + (x.u ? 5 : 0)) || x.min - y.min);
       if (rows.length >= 2 && down.length) {
-        const r = down[0], least = rows.every(o => o.c.id === r.c.id || o.min >= r.min), name = courseLabel(r.c);
-        const say = `${name} got ${r.min ? dur(r.min) + " of" : "no"} study time ${when}${least ? ", the least of your courses" : ""}, and its grade has gone from ${pctTxt(r.tr.from)} to ${pctTxt(r.tr.cur)}.`;
+        const r = down[0], least = rows.every(o => o.c.id === r.c.id || o.min >= r.min), name = courseLabel(r.c), goal = r.u && Number(r.u.g && r.u.g.goal) > 0 ? Number(r.u.g.goal) : 0;
+        const say = `${name} got ${r.min ? dur(r.min) + " of" : "no"} study time ${when}${least ? ", the least of your courses" : ""}, and its grade has gone from ${pctTxt(r.tr.from)} to ${pctTxt(r.tr.cur)}${goal ? `, under your goal of ${pctTxt(goal)}` : ""}.`;
         push({key: "course:" + r.c.id, k: "course", cid: r.c.id, min: r.min, say, btn: `Add 2 ${name} Sessions`, tr: r.tr});
       }
     } catch (e) { console.warn("coach: course", e); }
@@ -87,29 +123,30 @@
         if (nx) push({key: "early:" + nx.id, k: "early", id: nx.id, say: `Work you started 3 or more days before it was due averaged ${pctTxt(h.a)} (${plural(h.na, "mark")}). Work started the day before averaged ${pctTxt(h.b)} (${plural(h.nb, "mark")}). ${nx.title} is due ${fmtShort(nx.due)}.`, btn: `Start ${cut(nx.title, 32)} Today`});
       }
     } catch (e) { console.warn("coach: early", e); }
-    // 3. Best focus hours: move tomorrow's session into them
-    try {
-      const bh = bestHours(), tmr = addDays(today, 1);
-      if (bh) {
-        const s = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && t.due === tmr).sort((x, y) => (Number(y.hours) || 0) - (Number(x.hours) || 0))[0];
-        const at = s ? pinStart(s, tmr) : null, inBest = at != null && bh.part[3](Math.floor(at / 60));
-        if (s && !inBest) push({key: "hours:" + s.id, k: "hours", id: s.id, at: bh.part[2], part: bh.part[1], say: `Your focus sessions in the ${bh.part[1]} last about ${dur(bh.a)}, against ${dur(bh.lowA)} in the ${bh.low[1]} (${plural(bh.total, "session")} in the last 30 days). Tomorrow you have ${s.title}.`, btn: `Move It to ${hhmm(bh.part[2])} Tomorrow`});
-      }
-    } catch (e) { console.warn("coach: hours", e); }
-    // 4. An exam within 3 weeks with no Prep Plan
+    // 3. An exam within 3 weeks with no Prep Plan
     try {
       if (window.SBPREP) {
         const ex = tasksArr().filter(t => MILESTONE(t.type) && !t.prepFor && t.status !== "done" && t.due && t.due >= today && t.due <= addDays(today, 21) && !SBPREP.sessions(t.id).length).sort((x, y) => x.due.localeCompare(y.due))[0];
         if (ex) { const n = dayDiff(today, ex.due); push({key: "prep:" + ex.id, k: "prep", id: ex.id, say: `${ex.title} is ${n === 0 ? "today" : n === 1 ? "tomorrow" : `in ${n} days, on ${fmtShort(ex.due)}`}, and it has no Prep Plan yet.`, btn: "Plan My Prep"}); }
       }
     } catch (e) { console.warn("coach: prep", e); }
+    // 4. Best focus hours: move tomorrow's session into them
+    try {
+      const bh = bestHours(), tmr = addDays(today, 1);
+      if (bh) {
+        const s = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && t.due === tmr).sort((x, y) => (Number(y.hours) || 0) - (Number(x.hours) || 0))[0];
+        const at = s ? pinStart(s, tmr) : null, inBest = at != null && bh.part[3](Math.floor(at / 60));
+        const free = s && !inBest ? freeStart(tmr, bh.part, Math.max(15, Math.round((Number(s.hours) || 0.75) * 60))) : null;
+        if (s && !inBest && free != null) push({key: "hours:" + s.id, k: "hours", id: s.id, at: free, part: bh.part[1], say: `Your focus sessions in the ${bh.part[1]} last about ${dur(bh.a)}, against ${dur(bh.lowA)} in the ${bh.low[1]} (${plural(bh.total, "session")} in the last 30 days). Tomorrow you have ${s.title}.`, btn: `Move It to ${hhmm(free)} Tomorrow`});
+      }
+    } catch (e) { console.warn("coach: hours", e); }
     // 5. Planned against actual study time, per course
     try {
       const pl = plannedOf(a, b), rows = Object.keys(pl).filter(c => c && courseOf(c) && !used.has("course:" + c)).map(c => ({c, plan: pl[c], did: Math.round(st.byCourse[c] || 0)}))
         .filter(r => r.plan >= 60 && r.did < r.plan * 0.6).sort((x, y) => (y.plan - y.did) - (x.plan - x.did));
       const r = rows[0];
       if (r) {
-        const missed = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && (t.courseId || "") === r.c && t.due && t.due >= a && t.due < today);
+        const missed = tasksArr().filter(t => t.status !== "done" && t.type === "Study" && (t.courseId || "") === r.c && t.due && t.due >= a && t.due < today && untilOf(t) >= today);
         const short = Math.min(90, Math.max(30, Math.round((r.plan - r.did) / 15) * 15)), name = cname(r.c);
         push({key: "planned:" + r.c, k: "planned", cid: r.c, ids: missed.map(t => t.id), add: missed.length ? 0 : short,
           say: `You planned ${dur(r.plan)} of ${name} study ${when} and did ${r.did ? dur(r.did) : "none"}.${missed.length ? ` ${plural(missed.length, "session")} ${missed.length === 1 ? "is" : "are"} still open from earlier days.` : ""}`,
@@ -121,7 +158,9 @@
 
   /* ===== Apply: one undoable batch ===== */
   const applied = () => (Array.isArray(cfg().applied) ? cfg().applied : []).filter(r => r && r.key && r.wk);
-  const appliedFor = wk => applied().filter(r => r.wk === wk);
+  // Plan My Prep opens the planner, and the student may close it again: it counts as applied only once the exam has a Prep Plan
+  const made = r => r.k !== "prep" || !!(window.SBPREP && state.tasks[r.id] && SBPREP.sessions(r.id).length);
+  const appliedFor = wk => applied().filter(r => r.wk === wk && made(r));
   let UNDO = null;   // {key, wk, changes}
   function lastMark(cid){
     const ts = allTasks().filter(t => (t.courseId || "") === cid && !t.prepFor && markOf(t) != null).sort((x, y) => markAtOf(y) - markAtOf(x));
@@ -129,7 +168,7 @@
   }
   function changesFor(mv){
     const today = todayISO();
-    if (mv.k === "course") { const ds = roomDays(2), ts = ds.map(d => sessionTask(mv.cid, d, 45, "course")); return {changes: ts.map(t => ({kind: "task", id: t.id, after: t})), ids: ts.map(t => t.id), days: ds, label: `Added 2 ${cname(mv.cid)} sessions, on ${ds.map(dayName).join(" and ")}`}; }
+    if (mv.k === "course") { const ds = roomDays(2); if (!ds.length) return null; const ts = ds.map(d => sessionTask(mv.cid, d, 45, "course")); return {changes: ts.map(t => ({kind: "task", id: t.id, after: t})), ids: ts.map(t => t.id), days: ds, label: `Added ${plural(ts.length, `${cname(mv.cid)} session`)}, on ${ds.map(dayName).join(" and ")}`}; }
     if (mv.k === "early") { const t = state.tasks[mv.id]; if (!t) return null; const n = clone(t); n.start = today; return {changes: [{kind: "task", id: t.id, after: n}], ids: [t.id], label: `${cut(t.title, 36)} now starts today`}; }
     if (mv.k === "hours") {
       const t = state.tasks[mv.id]; if (!t) return null; const n = clone(t), day = n.due, min = Math.max(15, Math.round((Number(t.hours) || 0.75) * 60));
@@ -138,8 +177,16 @@
       return {changes: [{kind: "task", id: t.id, after: n}], ids: [t.id], label: `${cut(t.title, 36)} moved to ${hhmm(mv.at)} tomorrow`};
     }
     if (mv.k === "planned") {
-      if (mv.ids && mv.ids.length) { const ds = roomDays(mv.ids.length, today), ch = []; mv.ids.forEach((id, i) => { const t = state.tasks[id]; if (!t) return; const n = clone(t); n.due = ds[i] || ds[ds.length - 1]; n.start = n.due; n.pins = (n.pins || []).filter(p => p && p.date >= today); ch.push({kind: "task", id, after: n}); }); return ch.length ? {changes: ch, ids: ch.map(c => c.id), label: `Moved ${plural(ch.length, `${cname(mv.cid)} session`)} into this week`} : null; }
-      const d = roomDays(1)[0], t = sessionTask(mv.cid, d, mv.add, "planned"); return {changes: [{kind: "task", id: t.id, after: t}], ids: [t.id], label: `Added a ${fmtMins(mv.add)} ${cname(mv.cid)} session on ${dayName(d)}`};
+      if (mv.ids && mv.ids.length) {
+        // soonest deadline first, each to a day with room before the exam or assignment it's for
+        const ch = [], extra = {};
+        mv.ids.map(id => state.tasks[id]).filter(Boolean).sort((x, y) => untilOf(x).localeCompare(untilOf(y))).forEach(t => {
+          const d = roomDays(1, today, {until: untilOf(t), min: Math.round((Number(t.hours) || 0.75) * 60), extra})[0]; if (!d) return;
+          const n = clone(t); n.due = d; n.start = d; if (n.slot) n.slot = ""; if (t.prepFor && t.due && t.due < today && !n.planDue) n.planDue = t.due; n.pins = (n.pins || []).filter(p => p && p.date >= today); ch.push({kind: "task", id: t.id, after: n});
+        });
+        return ch.length ? {changes: ch, ids: ch.map(c => c.id), label: `Moved ${plural(ch.length, `${cname(mv.cid)} session`)} into this week`} : null;
+      }
+      const d = roomDays(1, "", {min: mv.add})[0]; if (!d) return null; const t = sessionTask(mv.cid, d, mv.add, "planned"); return {changes: [{kind: "task", id: t.id, after: t}], ids: [t.id], label: `Added a ${fmtMins(mv.add)} ${cname(mv.cid)} session on ${dayName(d)}`};
     }
     return null;
   }
@@ -152,7 +199,7 @@
     const period = {weekStart: wk, weekEnd: R.add(wk, 6)}, mv = movesFor(period).find(m => m.key === key);
     if (!mv) { toast("That move no longer fits your plan."); return false; }
     if (mv.k === "prep") {
-      record(mv, wk, [mv.id], {label: `Opened Plan My Prep for ${cut(mv.btn && state.tasks[mv.id] ? state.tasks[mv.id].title : "", 40)}`});
+      record(mv, wk, [mv.id], {label: `Made a Prep Plan for ${cut(state.tasks[mv.id] ? state.tasks[mv.id].title : "your exam", 40)}`});
       if (dlg.open) dlg.close();
       setTimeout(() => { try { SBPREP.open(mv.id); } catch (e) {} }, 30);
       return true;
@@ -204,7 +251,8 @@
     if (r.k === "prep") {
       const ex = state.tasks[r.id]; if (!ex) return "";
       const ss = window.SBPREP ? SBPREP.sessions(ex.id) : [], dn = ss.filter(t => t.status === "done").length;
-      if (!ss.length) return `${ex.title} still has no Prep Plan.`;
+      // opened and closed again: with the exam still ahead the move is offered again, so there is nothing to report
+      if (!ss.length) return ex.due && ex.due >= today ? "" : `${ex.title} had no Prep Plan.`;
       let s = `You made a Prep Plan for ${ex.title}: ${dn} of ${ss.length} sessions done so far.`;
       const p = markOf(ex); if (p != null) s += ` It got ${pctTxt(p)}.`;
       return s;
@@ -266,7 +314,7 @@
 
   /* ===== In the Weekly Review ===== */
   const moveLi = (mv, wk) => `<li class="cch-mv"><p>${esc(mv.say)}</p><button type="button" class="btn small cch-apply" data-act="coach-apply" data-id="${esc(mv.key)}" data-wk="${esc(wk)}">${esc(mv.btn)}</button></li>`;
-  const doneLi = (r, wk) => `<li class="cch-mv is-done"><p>${esc(r.label || "Applied.")}.</p><p class="cch-done mini">Applied ${esc(fmtShort(r.day))}.${UNDO && UNDO.key === r.key && UNDO.wk === wk ? ` <button type="button" class="link-btn" data-act="coach-undo">Undo</button>` : ""}</p></li>`;
+  const doneLi = (r, wk) => `<li class="cch-mv is-done"><p>${esc(String(r.label || "Applied").replace(/^Opened Plan My Prep for/, "Made a Prep Plan for").replace(/\.$/, ""))}.</p><p class="cch-done mini">Applied ${esc(fmtShort(r.day))}.${UNDO && UNDO.key === r.key && UNDO.wk === wk ? ` <button type="button" class="link-btn" data-act="coach-undo">Undo</button>` : ""}</p></li>`;
   function reviewHtml(period){
     const wk = period.weekStart, did = appliedFor(wk), mv = movesFor(period), back = reportHtml(period), n = did.length + mv.length;
     if (!n && !back) return "";
@@ -299,7 +347,9 @@
     if (!window.SBREVIEW) return;
     if (dlg.open) dlg.close();
     SBREVIEW.open(true);
-    setTimeout(() => { const el = dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } }, 60);
+    // (at once, before the sheet is first drawn, so it doesn't open at its top and then jump; and again once it has settled)
+    const toCoach = () => { const el = dlg.open && dlg.querySelector("#wkrCoach"); if (el) { try { el.scrollIntoView({block: "start"}); } catch (e) {} el.focus({preventScroll: true}); } };
+    toCoach(); setTimeout(toCoach, 60);
   }
 
   hook("act", (a, el) => {

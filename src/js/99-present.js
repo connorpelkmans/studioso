@@ -31,10 +31,11 @@
   const put = (k, v) => tx("readwrite", st => { st.put(v, k); });
   const del = k => tx("readwrite", st => { st.delete(k); }).catch(() => {});
 
-  let LIST = [], LOADED = false;
-  const save = () => put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
+  let LIST = [], LOADED = false, UNREAD = false;
+  // (after a failed read the list here is empty while the saved one isn't: nothing is saved over it)
+  const save = () => UNREAD ? Promise.resolve(toast("Your presentations couldn't be opened, so nothing is saved for now. Reload Studyboard to try again.", null, null, {error: true})) : put("list", LIST).catch(e => { console.warn("present save", e); toast("Couldn't save on this device. It may be out of space.", null, null, {error: true}); });
   const byId = id => LIST.find(p => p.id === id);
-  get("list").then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
+  tx("readonly", st => st.get("list")).catch(() => { UNREAD = true; return null; }).then(v => { LIST = Array.isArray(v) ? v : []; LOADED = true; if (ui.tab === "flashcards" && ui.rvView === "present") render(); });
 
   /* ---------- small helpers ---------- */
   const fmt = ms => { const s = Math.max(0, Math.round(ms / 1000)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
@@ -376,6 +377,23 @@
     if (first >= last) first = today < last ? today : "";
     return first ? [first, last] : [last];
   }
+  // A talk with no slides is rehearsed on plain pages made here: one for each part, named on it ("Opening", "Point 1", … "Closing"),
+  // as an ordinary PDF, so the timing, the recording, the coach and the rubric check work as they do for slides.
+  const plainParts = n => { n = Math.max(1, Math.min(10, Math.round(Number(n)) || 3)); return ["Opening"].concat(Array.from({length: n}, (_, i) => n === 1 ? "Main Point" : `Point ${i + 1}`), ["Closing"]); };
+  function plainPdf(names){
+    const ascii = s => String(s).replace(/[^\x20-\x7e]/g, "").replace(/[\\()]/g, "\\$&"), objs = ["<< /Type /Catalog /Pages 2 0 R >>", "", "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"];
+    const kids = names.map(nm => {
+      const c = `0.12 0.16 0.24 rg BT /F1 64 Tf 80 250 Td (${ascii(nm)}) Tj ET`;
+      objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R >> >> /Contents ${objs.length + 2} 0 R >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`);
+      return `${objs.length - 1} 0 R`;
+    });
+    objs[1] = `<< /Type /Pages /Kids [${kids.join(" ")}] /Count ${kids.length} >>`;
+    let out = "%PDF-1.4\n"; const at = objs.map((o, i) => { const p = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return p; }), x = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map(p => String(p).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+    return Uint8Array.from(out, c => c.charCodeAt(0));
+  }
+  // a slide got through in well under its time (skipped ones, and ones planned for only a few seconds, aren't called rushed)
+  const rushed = (ms, b) => ms > 0 && b >= 20000 && ms < b * 0.6;
   /*REHEARSE-END*/
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
@@ -673,6 +691,8 @@
   }
   const secsToBudgets = s => s.map(x => x * 1000);
   const tone = (ms, b) => ms <= b * 1.17 || ms - b <= 3000 ? "ok" : ms <= b * 1.5 ? "warn" : "over";
+  // a finished run's slide: amber too when it was rushed
+  const runTone = (ms, b) => rushed(ms, b) ? "warn" : tone(ms, b);
   // while a slide is being presented: yellow in the last fifth of its target time, red the moment it goes over
   const liveTone = (ms, b) => !(b > 0) ? "ok" : ms > b ? "over" : ms >= b * 0.8 ? "warn" : "ok";
   const roundTo = (x, step) => Math.max(step, Math.round(x / step) * step);
@@ -722,7 +742,7 @@
     const n = Math.max(1, Number(p.slides) || 1); let secs; try { secs = baseSecs(p, null); } catch (e) { secs = []; }
     if (secs.length !== n) secs = Array(n).fill(1);
     const run = (p.runs || []).find(r => !r.sec && Array.isArray(r.times) && r.times.length === n);
-    let segs = secs.map((x, i) => ({w: Math.max(0.2, Number(x) || 1), t: run ? tone(run.times[i], run.budgets[i]) : ""}));
+    let segs = secs.map((x, i) => ({w: Math.max(0.2, Number(x) || 1), t: run ? runTone(run.times[i], run.budgets[i]) : ""}));
     if (segs.length > 40) { const k = Math.ceil(segs.length / 40), out = []; for (let i = 0; i < segs.length; i += k) { const g = segs.slice(i, i + k), rank = {over: 3, warn: 2, ok: 1, "": 0}; out.push({w: g.reduce((a, x) => a + x.w, 0), t: g.reduce((a, x) => rank[x.t] > rank[a] ? x.t : a, "")}); } segs = out; }
     return `<span class="pr-tl" aria-hidden="true">${segs.map(x => `<i class="${x.t ? "t-" + x.t : ""}" style="flex-grow:${Math.round(x.w * 10) / 10}"></i>`).join("")}</span>`;
   }
@@ -760,7 +780,7 @@
     const canG = driveOn() && !!(window.SBCLOUD && SBCLOUD.pickGoogleSlides);
     const files = Object.values(state.files || {}).filter(f => f && f.kind === "file" && f.revs && f.revs.length && kindOfName(fileNameOf(f)) && (!A.courseId || f.courseId === A.courseId)).slice(0, 60);
     const conv = A.deck && A.kind === "pptx" && driveOn() ? `<button type="button" class="link-btn pr-conv" data-act="pr-convert">Make it look exactly like PowerPoint: convert to PDF with Google Drive</button>` : "";
-    const picked = A.deck ? `<div class="pr-picked"><span class="pr-ftype">${A.kind === "pdf" ? "PDF" : "PPTX"}</span><b>${esc(A.name)}</b><span class="mini">${A.deck.n} slide${A.deck.n === 1 ? "" : "s"}${A.pages ? ` (from ${A.deck.np} pages)` : ""}${A.deck.notes.some(Boolean) ? " · speaker notes found" : ""}${A.converted ? " · converted by Google" : ""}</span>${extrasLine(A)}${conv}</div>` : "";
+    const picked = A.deck && A.plain ? `<div class="pr-picked"><span class="pr-ftype is-plain">No Slides</span><b>A plain page for each part</b><label class="pr-parts">Main points <select id="prParts">${Array.from({length: 10}, (_, i) => `<option value="${i + 1}" ${A.plain === i + 1 ? "selected" : ""}>${i + 1}</option>`).join("")}</select></label><span class="mini">Opening, ${A.plain === 1 ? "your main point" : `${A.plain} points`}, closing. Go to the next page as you start each part, and Studyboard times them.</span></div>` : A.deck ? `<div class="pr-picked"><span class="pr-ftype">${A.kind === "pdf" ? "PDF" : "PPTX"}</span><b>${esc(A.name)}</b><span class="mini">${A.deck.n} slide${A.deck.n === 1 ? "" : "s"}${A.pages ? ` (from ${A.deck.np} pages)` : ""}${A.deck.notes.some(Boolean) ? " · speaker notes found" : ""}${A.converted ? " · converted by Google" : ""}</span>${extrasLine(A)}${conv}</div>` : "";
     const busy = A.busy ? `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>${esc(A.busy)}</p>` : "";
     const err = A.err ? `<p class="pr-err" role="alert">${esc(A.err)}</p>` : "";
     const tgt = A.target || (A.deck ? A.deck.n * 60 : 300);
@@ -773,18 +793,20 @@
           <label class="pr-srcb">${IC.folder}<b>From a Course</b><span>${files.length ? `${files.length} slide file${files.length === 1 ? "" : "s"}` : "No slide files yet"}</span><select id="prCF" ${files.length ? "" : "disabled"} aria-label="A slides file from your courses"><option value="">Choose…</option>${files.map(f => `<option value="${esc(f.id)}">${esc(fileNameOf(f))}</option>`).join("")}</select></label>
         </div>
         ${A.canva ? canvaHtml(A) : ""}
+        ${A.plain || A.link || A.busy ? "" : `<p class="pr-plainl"><button type="button" class="link-btn" data-act="pr-plain">${A.deck ? "Rehearse Without Slides Instead" : "No Slides? Rehearse Without Them"}</button></p>`}
         ${busy}${err}${picked}
         <label class="f">Name<input type="text" name="name" id="prName" value="${esc(A.title || "")}" placeholder="e.g. Essay 2 presentation" maxlength="120"></label>
         <label class="f">Course<select name="courseId" id="prCourse">${courseSelectHtml(A.courseId)}</select></label>
         ${taskOpts(A.taskId) ? `<label class="f">For a Task <span class="hint">reminds you to practice before it's due</span><select id="prTask"><option value="">None</option>${taskOpts(A.taskId)}</select></label>` : ""}
         ${gated() ? `<p class="mini pr-freenote" role="note">${IC.check} ${esc(freeSlot() ? "Your free presentation this term: the first talk you rehearse all the way through gets every Rehearse tool and unlimited runs, until the day after it's due." : "Timing, the slide plan and booking rehearsals are free. Recording, pace, filler words, coaching and Since Your Last Run are in Pro.")}</p>` : ""}
         ${A.link ? `<p class="mini pr-linknote">${IC.users} This is your copy of <b>${esc(A.link.title)}</b> from ${esc(A.link.gname || "your group")}. Its plan and speakers come from the group.</p>` : ""}
-        <div class="f${A.fromTask && !A.limit && !A.tgtSet ? " pr-tgt-ask" : ""}"><span class="lh">${A.fromTask && !A.limit ? "How Long Is Your Talk?" : "Time Goal"}</span>${A.limit ? `<span class="mini pr-limit">Your task says ${esc(A.limit.txt)}${A.limit.lo ? `, so you're aiming for ${fmt(A.limit.target * 1000)}` : ""}.</span>` : A.fromTask && !A.tgtSet ? `<span class="mini pr-limit">Your task doesn't say. Set the time you have.</span>` : ""}${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each slide starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any slide more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
-        <p class="mini">Your slides open here in Studyboard, so it knows the moment you move to the next one: use the arrow keys, Space, a presentation clicker, your phone (Pro), or tap the slide. They stay on this device.</p>
+        <div class="f${A.fromTask && !A.limit && !A.tgtSet ? " pr-tgt-ask" : ""}"><span class="lh">${A.fromTask && !A.limit ? "How Long Is Your Talk?" : "Time Goal"}</span>${A.limit ? `<span class="mini pr-limit">Your task says ${esc(A.limit.txt)}${A.limit.lo ? `, so you're aiming for ${fmt(A.limit.target * 1000)}` : ""}.</span>` : A.fromTask && !A.tgtSet ? `<span class="mini pr-limit">Your task doesn't say. Set the time you have.</span>` : ""}${stepper(tgt, "pr-tgt", "prTgtV")}<span class="mini pr-tgt-hint">${A.deck ? `Each ${A.plain ? "part" : "slide"} starts with ${fmt(tgt * 1000 / A.deck.n)}. You can give any ${A.plain ? "part" : "slide"} more or less before you start.` : "Add your slides to see the time per slide"}</span></div>
+        <p class="mini">${A.plain ? "The pages" : "Your slides"} open here in Studyboard, so it knows the moment you move to the next one: use the arrow keys, Space, a presentation clicker, your phone (Pro), or tap the slide. They stay on this device.</p>
       </div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" data-act="pr-create" ${A.deck && !A.busy ? "" : "disabled"}>Continue</button></div></form>`);
     const fi = dlg.querySelector("#prFile"); if (fi) fi.addEventListener("change", () => { const f = fi.files && fi.files[0]; if (f) fromBlob(f, f.name); });
     canvaBind(A);
+    const pn = dlg.querySelector("#prParts"); if (pn) pn.addEventListener("change", () => usePlain(Number(pn.value)));
     const cf = dlg.querySelector("#prCF"); if (cf) cf.addEventListener("change", () => { const f = state.files[cf.value]; if (f) fromCourseFile(f); });
     const nm = dlg.querySelector("#prName"); if (nm) nm.addEventListener("input", () => { A.title = nm.value; });
     const co = dlg.querySelector("#prCourse"); if (co) co.addEventListener("change", () => { A.courseId = co.value; });
@@ -847,13 +869,15 @@
       if (extra && extra.vids && Object.keys(extra.vids).length && !Object.keys(vids).length) vids = extra.vids;
       if (ADD !== A) { releaseDeck(deck); return; }
       const texts = await textsOf(deck);
-      Object.assign(A, {bytes, kind, name, deck, busy: "", target: A.target || deck.n * 60, title: A.title || String(name).replace(/\.[a-z0-9]+$/i, ""), first: titleOf(texts[0]), converted: false, notesArr: null}, extra || {}, {steps, pages, vids});
+      Object.assign(A, {bytes, kind, name, deck, busy: "", target: A.target || deck.n * 60, title: A.title || String(name).replace(/\.[a-z0-9]+$/i, ""), first: titleOf(texts[0]), converted: false, notesArr: null, plain: 0}, extra || {}, {steps, pages, vids});
     } catch (e) {
       if (ADD !== A) return;
       A.busy = ""; A.err = (e && e.office) || /no slides/.test(String(e && e.message)) ? String(e.message) : "Studyboard couldn't open that file. Use a PowerPoint (.pptx) or PDF.";
     }
     drawNew();
   }
+  // no slides: the pages are made here, on this device
+  const usePlain = n => { const A = ADD; if (!A || A.busy) return; const names = plainParts(n); return useBytes(plainPdf(names), "Without slides.pdf", {source: "plain", plain: names.length - 2, title: A.title || "", first: "", target: A.target || 300}); };
   async function fromBlob(b, name){
     if (b.size > 150 * 1024 * 1024) { ADD.err = "That file is over 150 MB. Save a smaller copy or a PDF and try again."; drawNew(); return; }
     if (!kindOfName(name)) { ADD.err = /\.(ppt|key|odp)$/i.test(name) ? "Save it as a PowerPoint (.pptx) or PDF first, then add it here." : "Use a PowerPoint (.pptx) or PDF."; drawNew(); return; }
@@ -933,7 +957,7 @@
     if (fp) {
       ADD = null; if (dlg.open) dlg.close(); releaseDeck(A.deck);
       const r = await replaceSlides(fp, A.bytes, A.name);
-      if (r === "same" || r === "asked-same") stageOpen(fp.id);
+      if (r === "same" || r === "asked-same") { if (A.plain) { fp.source = "plain"; save(); } stageOpen(fp.id); }
       return;
     }
     const p = {id: pid, name: String(nm || A.title || "Presentation").trim().slice(0, 120) || "Presentation", title: A.first || "", courseId: co || "", kind: A.kind, source: A.source || "upload",
@@ -1118,6 +1142,7 @@
   async function putDeck(p, u8, kind, d){
     try { await put("deck:" + p.id, u8); } catch (e) { toast("There isn't room on this device for these slides.", null, null, {error: true}); releaseDeck(d); return; }
     if (d.n !== p.slides) { p.custom = null; if (p.group) splitEvenlyN(p, d.n); else { p.slides = d.n; p.split = "even"; } }
+    if (p.source === "plain") p.source = "upload";
     Object.assign(p, {kind, notesArr: null, slides: d.n, steps: null, pages: null, pagesAuto: null, vids: {}, updated: Date.now(), versions: (Array.isArray(p.versions) ? p.versions : []).concat([{at: Date.now()}]).slice(-20)});
     save();
     const S = STG;
@@ -1228,6 +1253,11 @@
     paintReady(); drawCur(); drawThumbs(); paint();
   }
 
+  // what the coach said to work on, from the newest run it read
+  function tipHtml(p){
+    const r = (p.runs || []).find(x => x.coach && x.coach.tip && runOpen(x)); if (!r) return "";
+    return `<p class="pr-lasttip"><b>${r === p.runs[0] ? "Last time:" : "From your coach:"}</b> ${esc(r.coach.tip)}</p>`;
+  }
   /* before the clock starts: the settings, and the plan (per-slide times, speakers, a section) */
   function paintReady(){
     const S = STG; if (!S) return; const box = S.el.querySelector("#prReady"); if (!box) return;
@@ -1253,7 +1283,8 @@
         <b class="pr-card-h">Ready When You Are</b>
         ${S.sec ? `<div class="pr-card-row"><span>Section: slides ${S.sec[0] + 1} to ${S.sec[1] + 1}</span>${stepper(S.secTgt, "pr-sectgt", "prSecT", "this section")}</div><button type="button" class="link-btn pr-card-link" data-act="pr-sec-off">Practice the Whole Talk Instead</button>`
           : `<div class="pr-card-row"><span>Time Goal</span>${stepper(p.target, "pr-tgt", "prTgtS")}</div>`}
-        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each slide: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} slides${p.limit && !S.sec ? ` · limit ${esc(p.limit.txt)}` : ""}</span>
+        <span class="pr-card-sub">${p.split === "custom" ? "Your own time for each slide" : `Each ${p.source === "plain" ? "part" : "slide"}: ${fmt(p.target * 1000 / S.d.n)}`} · ${S.d.n} ${p.source === "plain" ? "parts" : "slides"}${p.limit && !S.sec ? ` · limit ${esc(p.limit.txt)}` : ""}</span>
+        ${tipHtml(p)}
         <button type="button" class="btn small pr-plan-btn pr-hero" data-act="pr-plan" aria-expanded="${S.planOpen}">${S.planOpen ? "Hide the Plan" : "Plan: Slide Times, Speakers, Sections"}</button>
         <div class="pr-card-pair${onPhone() ? " one" : ""}">${onPhone() ? "" : `<button type="button" class="btn small pr-plan-btn" data-act="pr-remote">${IC.phone} Use Your Phone as the Remote</button>`}<button type="button" class="btn small pr-plan-btn" data-act="pr-friend">${IC.users} Rehearse With a Friend</button></div>
         ${S.sec ? "" : bookHtml(p, "ready")}
@@ -1264,7 +1295,7 @@
         ${S.sec ? "" : `<label class="pr-tog"><span><b>Q&amp;A After the Last Slide</b><em>Your companion asks 3 questions an audience might</em></span><input type="checkbox" id="prQaOn" ${S.qaOn ? "checked" : ""}></label>`}
         ${fire("pr-ready-extra", p, S).filter(Boolean).join("")}
         ${readyFree(p)}
-        <label class="btn small pr-replace">${IC.upload} Replace Slides<input type="file" id="prReplace" class="sr" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"></label>
+        <label class="btn small pr-replace">${IC.upload} ${p.source === "plain" ? "Add Slides" : "Replace Slides"}<input type="file" id="prReplace" class="sr" accept=".pptx,.ppsx,.pptm,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation"></label>
         ${p.source === "gslides" && p.gid ? `<button type="button" class="btn small" data-act="pr-gfresh">Get Latest From Google Slides</button>` : ""}
         ${p.source === "canva" && p.cid ? `<button type="button" class="btn small" data-act="pr-cfresh">Get Latest From Canva</button>` : ""}
         ${S.note ? `<p class="mini pr-card-note">${esc(S.note)}</p>` : ""}
@@ -2165,7 +2196,7 @@
   }
   // the change since the last counted run of the same talk: time, slides on time, and (with both recorded and open) pace and
   // filler words a minute. "Fillers 4 a minute → 1 a minute"
-  const onTime = r => r.times.filter((t, k) => t > 0 && r.budgets[k] > 0 && tone(t, r.budgets[k]) === "ok").length;
+  const onTime = r => r.times.filter((t, k) => t > 0 && r.budgets[k] > 0 && runTone(t, r.budgets[k]) === "ok").length;
   const fillRate = r => { const s = stats(r); return r.total > 20000 && (r.tr || []).length ? Math.round(fillN(s.fill) / (r.total / 60000) * 10) / 10 : null; };
   // "New version: Oct 6": the slides were replaced between two runs (Replace Slides)
   const verBetween = (p, a, b) => (Array.isArray(p.versions) ? p.versions : []).filter(v => v && v.at > a && v.at <= b);
@@ -2194,6 +2225,8 @@
   }
   // the words of a recorded run (before Q&A), for Rubric Check
   const saidOf = run => (run.tr || []).filter(x => !run.qa || x.t < run.total).map(x => x.s).join(" ").replace(/\s+/g, " ").trim();
+  // the newest recorded run of a task's talk, as text, for a rubric check started from the task itself (same rule as the button on the run)
+  const talkSaid = t => { const p = presOf(t), r = p && pOpen(p) ? (p.runs || []).find(x => !x.short && !x.sec && (x.tr || []).length) : null; return r ? {text: saidOf(r), at: r.at} : null; };
   // a talk unlocked elsewhere (PLAN.unlock, Pro bought): what's open shows at once
   hook("unlocked", id => { try { if (RV && RV.p && RV.p.taskId === id) reviewDraw(); else if (STG && STG.p && STG.p.taskId === id && !STG.started) paintReady(); } catch (e) {} });
 
@@ -2252,15 +2285,15 @@
         ${rub ? `<button type="button" class="pr-stat pr-rub-btn" data-act="pr-rubric" data-id="${esc(run.id)}">${IC.check}<b>Check Against Rubric</b><span>What you said, against the rubric for ${esc(task.title)}</span></button>` : ""}</div>`
         : ""}
       ${run.early ? "" : bookHtml(p, "review")}
-      <div class="pr-coach" id="prCoach" ${run.coach ? "" : "hidden"}></div>
+      <div class="pr-coach" id="prCoach" role="region" aria-label="Coach Feedback" aria-live="polite" ${run.coach ? "" : "hidden"}></div>
       ${fire("pr-review-extra", p, run).filter(Boolean).join("")}
       <div class="pr-rbody">
         <section class="pr-rbars" aria-label="Time on each slide">
           ${spRows.length ? `<div class="pr-rh"><b>Each Speaker</b></div><div class="pr-spbars">${spRows.map(x => `<div class="pr-spbar" style="--sp:${esc(x.s.c)}"><span class="pr-spbar-n"><i></i>${esc(x.s.name)}</span><span class="pr-rbar"><i class="t-${tone(x.t, x.b)}" style="width:${(x.t / spMax * 100).toFixed(1)}%"></i><em style="left:${(x.b / spMax * 100).toFixed(1)}%"></em></span><span class="pr-rt">${fmt(x.t)} <small>of ${fmt(x.b)}</small></span></div>`).join("")}</div>` : ""}
           <div class="pr-rh"><b>Time on Each Slide</b><span class="mini"><i class="pr-aim-key"></i>target</span></div>
-          <div class="pr-rlist">${idx.map(k => { const t = run.times[k], s = sp ? sp.sp.find(x => x.id === (sp.by[k] || sp.sp[0].id)) : null; return `<button type="button" class="pr-rrow${k === R.i ? " on" : ""}" data-act="pr-rsel" data-i="${k}" aria-pressed="${k === R.i}"${s ? ` style="--sp:${esc(s.c)}"` : ""}><span class="pr-rn">${k + 1}</span><span class="pr-rbar"><i class="t-${tone(t, run.budgets[k])}" style="width:${(t / max * 100).toFixed(1)}%"></i><em style="left:${(run.budgets[k] / max * 100).toFixed(1)}%"></em></span><span class="pr-rt">${fmt(t)}</span></button>`; }).join("")}
+          <div class="pr-rlist">${idx.map(k => { const t = run.times[k], s = sp ? sp.sp.find(x => x.id === (sp.by[k] || sp.sp[0].id)) : null; return `<button type="button" class="pr-rrow${k === R.i ? " on" : ""}" data-act="pr-rsel" data-i="${k}" aria-pressed="${k === R.i}"${s ? ` style="--sp:${esc(s.c)}"` : ""}><span class="pr-rn">${k + 1}</span><span class="pr-rbar"><i class="t-${runTone(t, run.budgets[k])}" style="width:${(t / max * 100).toFixed(1)}%"></i><em style="left:${(run.budgets[k] / max * 100).toFixed(1)}%"></em>${rushed(t, run.budgets[k]) ? `<small style="left:${((run.budgets[k] / max < 0.72 ? run.budgets[k] : t) / max * 100 + 2).toFixed(1)}%">Rushed</small>` : ""}</span><span class="pr-rt">${fmt(t)}</span></button>`; }).join("")}
             ${run.qa ? `<button type="button" class="pr-rrow pr-rqa${R.qi >= 0 ? " on" : ""}" data-act="pr-rqa" data-i="0"><span class="pr-rn">Q</span><span class="pr-rqa-t">Q&amp;A practice · ${run.qa.qs.length} questions</span><span class="pr-rt">${fmt(run.qa.seg.reduce((a, g) => a + (g[2] - g[1]), 0))}</span></button>` : ""}</div>
-          <p class="mini">Green is within a little of the target, amber up to half again, red more.</p>
+          <p class="mini">Green is close to the target, amber is rushed or up to half again, red is more.</p>
         </section>
         <section class="pr-rdetail" id="prDetail" aria-live="polite"></section>
       </div>`;
@@ -2518,7 +2551,7 @@
     const chk = notesFor(R, i), chkAI = chk.some(c => c.ai);
     const sp = run.sp && run.sp.sp.length ? run.sp.sp.find(x => x.id === (run.sp.by[i] || run.sp.sp[0].id)) : null;
     box.innerHTML = `<div class="pr-dtop"><div class="pr-dpic" id="prDPic"></div>
-        <div class="pr-dinfo"><span class="pr-eyebrow">Slide ${i + 1} of ${run.times.length}${sp ? ` · ${esc(sp.name)}` : ""}</span><b class="pr-dt t-${tone(t, b)}">${fmt(t)}${t ? `, ${Math.abs(diff) < 3000 ? "right on target" : diff > 0 ? `${fmt(diff)} over the target` : `${fmt(-diff)} under the target`}` : ", skipped"}</b><span class="mini">Target ${fmt(b)}${wc && !lk ? ` · ${wc} words${wpm ? ` · ${wpm} a minute` : ""}${fillN(fm) ? ` · ${fillTxt(fm)}` : ""}` : ""}</span></div></div>
+        <div class="pr-dinfo"><span class="pr-eyebrow">Slide ${i + 1} of ${run.times.length}${sp ? ` · ${esc(sp.name)}` : ""}</span><b class="pr-dt t-${runTone(t, b)}">${fmt(t)}${t ? `, ${Math.abs(diff) < 3000 ? "right on target" : diff > 0 ? `${fmt(diff)} over the target` : `${fmt(-diff)} under the target${rushed(t, b) ? ": rushed" : ""}`}` : ", skipped"}</b><span class="mini">Target ${fmt(b)}${wc && !lk ? ` · ${wc} words${wpm ? ` · ${wpm} a minute` : ""}${fillN(fm) ? ` · ${fillTxt(fm)}` : ""}` : ""}</span></div></div>
       ${R.audio ? `<div class="pr-player"><button type="button" class="pr-pbtn" data-act="pr-aplay" aria-label="Play slide ${i + 1}">${IC.play}</button><div class="pr-pbar"><i id="prPBar"></i></div><span class="pr-ptime" id="prPTime">0:00 / ${fmt(t)}</span></div>${R.clip && R.clip !== R.own ? `<p class="mini pr-from">From ${esc(clipWho(R, R.clip.id))}'s recording</p>` : ""}` : run.live && run.sp && clipWanted(R) && sp && sp.id !== meId() ? `<p class="mini pr-from">${esc(sp.name.split(" ")[0])}'s recording of this slide isn't here yet. It shows once their device has shared it.</p>` : run.audio ? `<p class="mini">The recording isn't on this device.</p>` : ""}
       ${chk.length ? `<div class="pr-check"><div class="pr-check-h"><b>Your Notes</b><span class="mini">${chkAI ? `${IC.spark} Checked by AI` : R.notesBusy ? `<span class="ai-spin" aria-hidden="true"></span> AI is checking…` : "Matched to what you said"}</span></div><ul>${chk.map(c => `<li class="${c.st === "ok" ? "ok" : c.st === "moved" ? "moved" : c.st === "part" ? "part" : "miss"}">${c.st === "ok" || c.st === "moved" ? IC.check : IC.miss}<span>${esc(c.pt)}${c.why ? `<small>${esc(c.why)}</small>` : c.st === "part" && c.miss.length ? `<small>Didn't hear: ${esc(c.miss.join(", "))}</small>` : c.st === "flip" ? `<small>It sounded like you said the opposite.</small>` : ""}</span>${c.st === "ok" ? "" : c.st === "moved" ? `<button type="button" class="pr-chk-tag" data-act="pr-rsel" data-i="${c.on}">On slide ${c.on + 1}</button>` : `<em>${c.st === "part" ? "Partly" : c.st === "flip" ? "Check" : "Missed"}</em>`}</li>`).join("")}</ul></div>` : ""}
       <div class="pr-trans"><b>${R.clip && R.clip !== R.own ? `What ${esc(clipWho(R, R.clip.id))} Said` : sp && run.live && sp.id !== meId() && meId() ? `What ${esc(sp.name.split(" ")[0])} Said` : "What You Said"}</b>${said ? `<p>${esc(said)}</p>` : `<p class="mini">${run.audio ? "No words were picked up on this slide." : "Turn on Record Me before your next run to see what you said on each slide."}</p>`}</div>`;
@@ -2576,20 +2609,22 @@
   async function coach(){
     const R = RV; if (!R) return; const box = R.el.querySelector("#prCoach"); if (!box) return;
     if (!runOpen(R.run)) { extrasLocked("Coach feedback: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
-    if (R.run.coach) { box.hidden = !box.hidden; if (!box.hidden) coachDraw(); return; }
+    if (R.run.coach) { box.hidden = !box.hidden; if (!box.hidden) { coachDraw(); coachShow(box); } return; }
     // new coaching: only while the talk is open (Pro, or the free talk inside its window); an older free run keeps what it has
     if (locked() && !R.run.trial) { extrasLocked("Coach feedback: how clear your run was, the slides you rushed, and what to cut where you ran long."); return; }
     if (typeof aiReady !== "function" || !aiReady("present")) { toast("Set up AI first, then try again.", null, {label: "Set Up AI", fn: () => { stageClose(); clickAct("ai-setup"); }}); return; }
-    box.hidden = false; box.innerHTML = `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Your coach is listening back…</p>`;
+    box.hidden = false; box.innerHTML = `<p class="pr-busy"><span class="ai-spin" aria-hidden="true"></span>Your coach is listening back…</p>`; coachShow(box);
     const run = R.run, texts = R.d ? await textsOf(R.d) : [];
     const body = R.idx.map(i => { const said = wordsIn(run, segsOf(run, i)).map(x => x.s).join(" "); return `Slide ${i + 1}: planned ${fmt(run.budgets[i])}, took ${fmt(run.times[i])}\nSlide text: ${(texts[i] || "").slice(0, 600)}\nSpeaker notes: ${(R.d ? R.d.notes[i] : "").slice(0, 600) || "(none)"}\nSaid: ${said.slice(0, 1500) || "(nothing picked up)"}`; }).join("\n\n").replace(/<\/?run>/gi, " ");
     try {
-      const r = await aiCall({task: "present-coach", tool: "present", maxTokens: 2500, temperature: 0.3, timeout: 90000, schema: COACH_SCHEMA, system: COACH_SYS, parts: [{text: `Presentation: ${R.p.name}. Total ${fmt(run.total)} against a target of ${fmt(run.target * 1000)}.\n<run>\n${body}\n</run>`}]});
+      const r = await aiCall({task: "present-coach", tool: "present", maxTokens: 2500, temperature: 0.3, timeout: 90000, schema: COACH_SCHEMA, system: COACH_SYS, parts: [{text: `Presentation: ${R.p.name}.${R.p.source === "plain" ? " It has no slides: each numbered slide below is a part of the talk (its opening, its points, its closing)." : ""} Total ${fmt(run.total)} against a target of ${fmt(run.target * 1000)}.\n<run>\n${body}\n</run>`}]});
       const x = (r && r.data) || {}, s = v => String(v || "").replace(/\s+/g, " ").trim().slice(0, 600);
       run.coach = {summary: s(x.summary), clarity: s(x.clarity), rushed: (x.rushed || []).slice(0, 3).map(y => ({slide: Number(y.slide) || 0, why: s(y.why)})), cuts: (x.cuts || []).slice(0, 3).map(y => ({slide: Number(y.slide) || 0, cut: s(y.cut)})), tip: s(x.tip), at: Date.now()};
-      save(); if (RV === R) { coachDraw(); const b = R.el.querySelector(".pr-coach-btn b"); if (b) b.textContent = "Coach Feedback"; }
+      save(); if (RV === R) { coachDraw(); coachShow(R.el.querySelector("#prCoach")); const b = R.el.querySelector(".pr-coach-btn b"); if (b) b.textContent = "Coach Feedback"; }
     } catch (e) { if (RV === R) box.innerHTML = `<p class="pr-err">${esc(String((e && e.message) || "The coach couldn't read this run. Try again."))}</p>`; }
   }
+  // it shows under the run's figures, often below the screen: brought into view when it's asked for and when it arrives
+  const coachShow = box => { if (box && box.scrollIntoView) box.scrollIntoView({block: "start", behavior: matchMedia("(prefers-reduced-motion:reduce)").matches ? "auto" : "smooth"}); };
   function coachDraw(){
     const R = RV; if (!R || !R.run.coach) return; const box = R.el.querySelector("#prCoach"); if (!box) return; const c = R.run.coach;
     const sl = n => `<button type="button" class="pr-slref" data-act="pr-rsel" data-i="${Math.max(0, n - 1)}">Slide ${n}</button>`;
@@ -2740,6 +2775,7 @@
       case "pr-book-no": { const p = byId(id); if (p) { p.bookNo = true; save(); if (STG && !STG.started) paintReady(); else if (RV) reviewDraw(); } return true; }
       case "pr-rubric": { const R = RV; if (!R || !R.p.taskId || !window.SBRUBRIC) return true; const tid = R.p.taskId, text = saidOf(R.run); stageClose(); SBRUBRIC.open(tid, {draft: text, src: "Your recorded talk."}); return true; }
       case "pr-gslides": fromGoogle(); return true;
+      case "pr-plain": usePlain(3); return true;
       case "pr-convert": convertViaGoogle(); return true;
       case "pr-create": create(); return true;
       case "pr-open": { const p = byId(id); if (!p) return true; if ((p.runs || []).length) reviewOpen(p.id); else stageOpen(p.id); return true; }
@@ -2832,10 +2868,10 @@
   if (window.SBPRO && SBPRO.addFeature) {
     SBPRO.addFeature({id: "present", name: "Rehearse", free: `${K().n === 1 ? "1 free presentation" : K().n + " free presentations"} a term`, pro: "Every Presentation", where: "On a presentation task: Rehearse (and Review, Presentations)", icon: '<rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/>'});
   }
-  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""), isTalk, rowBtn, sheetBtn, sheetRow, rehearse, presOf, talkLimit, freeTask, relink, replaceSlides,
+  window.SBPRESENT = {listHtml, open: stageOpen, add: newSheet, list: () => LIST.slice(), loaded: () => LOADED, todayHtml: () => fire("pr-today").filter(Boolean).join(""), taskHtml: t => fire("pr-task", t).filter(Boolean).join(""), isTalk, rowBtn, sheetBtn, sheetRow, rehearse, presOf, saidFor: talkSaid, talkLimit, freeTask, relink, replaceSlides,
     // the free plan's free talk (tests and PLAN): this term's claims, whether a talk is it, its window, the same-talk score
     free: {claims, isFree: id => isFree(byId(id)), canClaim: id => canClaim(byId(id)), open: id => pOpen(byId(id)), windowEnd, windowEndOf, sameTalkScore},
     // for 99-present-groups.js
     px: {byId, all: () => LIST, save, refreshPlan: quiet => { if (STG) refreshPlan(quiet); }, get, put, del, fmt, IC, tone, baseSecs, spOf, grp, splitEvenly, openDeck, createFrom, stageOpen, reviewOpen, historyOpen, newSheet, follow, liveHost, stage: () => STG, review: () => RV, refreshReady: () => { if (STG && !STG.started) { plan(STG); paintReady(); paint(); } }, rerenderList: () => { if (ui.tab === "flashcards" && ui.rvView === "present") render(); }, kindOfName, titleOf, textsOf, deckFor},
-    _: {notesCheck, NOTES, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo}};
+    _: {notesCheck, NOTES, fillers, baseSecs, setSlideSecs, talkLimit, bookDays, bookInfo, plainParts, plainPdf, rushed}};
 })();

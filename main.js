@@ -239,6 +239,15 @@ async function ensureRoot() {
 
 // Window
 let win = null, flushed = false, quitting = false, tray = null, widget = null, pendingMax = false;
+// The planner's page crashed (out of memory, say): it's loaded again, so the window isn't left blank. Saved work is untouched. At
+// most 3 times in 5 minutes; after that the window is closed, and opening Studyboard makes a new one
+let goneAt = [];
+app.on("render-process-gone", (e, wc, d) => {
+  if (!win || win.isDestroyed() || wc !== win.webContents || quitting || !d || d.reason === "clean-exit") return;
+  goneAt = goneAt.filter(t => Date.now() - t < 5 * 60000).concat(Date.now());
+  const w = win;
+  setTimeout(() => { if (w.isDestroyed()) return; try { if (goneAt.length <= 3) w.webContents.reload(); else { goneAt = []; w.destroy(); } } catch (x) {} }, 500);
+});
 // The saved place is used only while it's still on a screen (a monitor may have been unplugged since)
 function windowState() {
   const s = cfg.window || {}, width = s.width || 1320, height = s.height || 860;

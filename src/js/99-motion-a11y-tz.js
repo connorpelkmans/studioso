@@ -694,8 +694,10 @@ document.addEventListener("wheel", e => {
 function tlBandSync(sc){
   if (!sc || !sc.classList || !sc.classList.contains("tl-scroll")) return;
   const lab = sc.querySelector(".tl-group .tl-label");
-  sc.style.setProperty("--tls", sc.scrollLeft + "px");
-  sc.style.setProperty("--tlv", Math.max(200, sc.clientWidth - (lab ? lab.offsetWidth : 0)) + "px");
+  // (read first, then write, and only what changed: each write restyles the whole timeline)
+  const s = sc.scrollLeft + "px", v = Math.max(200, sc.clientWidth - (lab ? lab.offsetWidth : 0)) + "px";
+  if (sc.style.getPropertyValue("--tls") !== s) sc.style.setProperty("--tls", s);
+  if (sc.style.getPropertyValue("--tlv") !== v) sc.style.setProperty("--tlv", v);
 }
 document.addEventListener("scroll", e => tlBandSync(e.target), true);
 window.addEventListener("resize", () => tlBandSync(document.querySelector(".tl-scroll")));
@@ -703,19 +705,15 @@ hook("render", () => { const sc = document.querySelector(".tl-scroll"); if (sc) 
 
 /* Start */
 let bootDone = false, bootErr = "";
+try { window.__sbBoot.loaded = true; } catch (e) {}
 const bootNote = e => { if (!bootDone && !bootErr) { try { bootErr = String((e && (e.stack || e.message)) || e).slice(0, 1500); } catch (x) { bootErr = "unknown error"; } } };
 window.addEventListener("error", ev => bootNote(ev.error || ev.message));
 window.addEventListener("unhandledrejection", ev => bootNote(ev.reason));
 function bootStuck(){
   if (bootDone || document.getElementById("bootFail")) return;
   const info = `Studyboard ${(window.studiosoDesktop && window.studiosoDesktop.version) || ""} ${navigator.userAgent}\n${bootErr || "Starting up didn't finish."}`;
-  const box = document.createElement("div"); box.id = "bootFail"; box.setAttribute("role", "alert");
-  box.style.cssText = "position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;padding:24px;background:rgba(10,20,40,.55);font:15px/1.45 system-ui,sans-serif";
-  box.innerHTML = `<div style="max-width:520px;width:100%;background:#fff;color:#1d2433;border-radius:16px;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.35)"><h2 style="margin:0 0 8px;font-size:20px">Studyboard Didn't Finish Starting</h2><p style="margin:0 0 12px">Your data is safe. Try again, and if this keeps happening, copy the details and send them to support@studyboardapp.com.</p><pre style="max-height:160px;overflow:auto;background:#f2f4f8;border-radius:8px;padding:10px;font-size:12px;white-space:pre-wrap;margin:0 0 14px"></pre><div style="display:flex;gap:8px;justify-content:flex-end"><button type="button" data-b="copy" style="padding:9px 16px;border-radius:999px;border:1px solid #c9d1e0;background:#fff;font:inherit;cursor:pointer">Copy Details</button><button type="button" data-b="again" style="padding:9px 16px;border-radius:999px;border:0;background:#1d5fd1;color:#fff;font:inherit;font-weight:600;cursor:pointer">Try Again</button></div></div>`;
-  box.querySelector("pre").textContent = info;
-  box.querySelector('[data-b="copy"]').onclick = ev => { try { navigator.clipboard.writeText(info); ev.target.textContent = "Copied"; } catch (e) {} };
-  box.querySelector('[data-b="again"]').onclick = () => location.reload();
-  document.body.appendChild(box);
+  // (the box itself is in index.html, so it's there even when this file isn't)
+  try { window.__sbBoot.stuck(info); } catch (e) { console.error("start", info); }
 }
 setTimeout(bootStuck, 15000);
 (async () => {
@@ -726,6 +724,7 @@ try { applyTheme(); } catch(e) {}
 try { applySkin(); } catch(e) {}
 try { await spillLoad(); } catch(e) { console.warn("device copy", e); }
 loadLocal();
+try { lateApply(); } catch(e) { console.warn("late changes", e); }
 try { noteDraftRecover(); } catch(e) { console.warn("note draft", e); }
 setTimeout(async () => {
   try {
@@ -788,6 +787,7 @@ initCloud();
 setTimeout(() => dailyQuote(false), 1600);
 fire("boot");
 bootDone = true;
+try { window.__sbBoot.ready(); } catch (e) {}
 // the launch screen finishes once the first page has painted and the app's fonts are in (never more than a moment)
 try { if (window.SBLaunch) { SBLaunch.to(94); let fin = false; const go = () => { if (!fin) { fin = true; SBLaunch.done(); } }; requestAnimationFrame(() => requestAnimationFrame(() => { if (document.fonts && document.fonts.ready) document.fonts.ready.then(go, go); setTimeout(go, 700); })); } } catch (e) {}
 } catch (e) { bootNote(e); console.error("start", e); try { if (window.SBLaunch) SBLaunch.hide(); } catch (e2) {} bootStuck(); }

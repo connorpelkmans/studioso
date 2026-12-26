@@ -7,6 +7,7 @@ function normDeck(d){
   // a blank name (from an import) would leave the deck's card with no title
   if (typeof d.name !== "string" || !d.name.trim()) d.name = "Untitled Deck";
   if (!Array.isArray(d.cards)) d.cards = [];
+  d.cards.forEach(c => { if (!c || typeof c !== "object") return; if (c.due != null && typeof c.due !== "string") c.due = ""; if (c.last != null && typeof c.last !== "string") c.last = ""; });
   // the counts are numbers whatever a file brought in (they're drawn into the page as they are; a backup made elsewhere could
   // hold text there): a real number stays exactly as it is
   const num0 = v => typeof v === "number" && isFinite(v) ? v : (isFinite(Number(v)) && v !== null && typeof v !== "object" && typeof v !== "boolean" ? Number(v) : 0);
@@ -68,10 +69,28 @@ const cardHash = id => { let h = 2166136261; for (const ch of String(id)) { h ^=
 // and (Smart Review) not already expected to be remembered on the day as well as its deck's target (SBPRO.examSafe)
 const needsPull = (c, ex, d) => c.seen > 0 && !c.draft && !c.suspended && !(c.last && c.last >= addDays(ex.due, -EXAM_WIN)) && !(c.due && c.due <= addDays(ex.due, -1))
   && !(d && window.SBPRO && SBPRO.examSafe && SBPRO.examSafe(d, c, ex.due));
-// The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck
+/* A course with no exam entered: its Last Class date stands in for one, so cards that would be forgotten by then come back the week
+   before classes end instead of after the course is over. Only a date that was set (SBCLS.endOf set), never the guess from the last
+   deadline known, which early in a term can be next week. Not once the course's final is behind you. {courseId: {id, due, days, end}} */
+let FC_ENDS = {k: "", m: {}};
+function fcEnds(){
+  const today = todayISO(), k = today + "|" + (state.updated || 0);
+  if (FC_ENDS.k === k) return FC_ENDS.m;
+  const m = {}, sat = new Set();
+  Object.values(state.tasks || {}).forEach(t => { if (t && t.courseId && t.type === "Exam" && !t.prepFor && /\bfinal\b/i.test(t.title || "") && (t.status === "done" || (t.due && t.due <= today))) sat.add(t.courseId); });
+  if (window.SBCLS && SBCLS.endOf) coursesArr().forEach(c => {
+    if (c.archived || c.dropped || sat.has(c.id)) return;
+    const e = SBCLS.endOf(c);
+    if (e && e.set && e.until > today) m[c.id] = {id: "end:" + c.id, title: "", due: e.until, days: dayDiff(today, e.until), end: true};
+  });
+  FC_ENDS = {k, m}; return m;
+}
+// The exam a deck's cards are reviewed for: its course's nearest exam that matters, or a nearer one whose Prep Plan links the deck;
+// with neither, the end of its course (fcEnds)
 function deckExam(d){
   if (!d) return null;
   const a = d.courseId ? fcExams()[d.courseId] : null, b = fcTopicExam(d.id);
+  if (!a && !b) return (d.courseId && fcEnds()[d.courseId]) || null;
   return !a ? b : !b ? a : b.due < a.due ? b : a;
 }
 // The day each pulled card comes due: {cardId: date}
@@ -772,7 +791,7 @@ function reviewSheet(){
     </div>`);
 }
 function addCardSheet(d){
-  openSheet(`<form class="sheet fc-add" id="fcAdd" data-id="${esc(d.id)}">${bandHead("Add Card", SH_IC.card, "var(--accent-band,var(--accent))", esc(d.name))}
+  openSheet(`<form class="sheet fc-add" id="fcAdd" data-ask data-id="${esc(d.id)}">${bandHead("Add Card", SH_IC.card, "var(--accent-band,var(--accent))", esc(d.name))}
     <div class="sheet-body">
       <label class="f"><span class="lh">Front ${REQ}<span class="hint">term or question</span></span><textarea id="fcFront" rows="3" required data-noenter autofocus placeholder="e.g. Logistic growth"></textarea></label>
       <label class="f"><span class="lh">Back ${REQ}<span class="hint">definition or answer</span></span><textarea id="fcBack" rows="3" required data-noenter placeholder="e.g. Growth that slows as a population nears carrying capacity"></textarea></label>
@@ -785,7 +804,7 @@ function addCardSheet(d){
   const f = $("#fcFront"); if (f && window.matchMedia("(min-width:601px)").matches) f.focus();
 }
 function bulkSheet(d){
-  openSheet(`<form class="sheet">${head("Paste Cards")}
+  openSheet(`<form class="sheet" data-ask>${head("Paste Cards")}
     <div class="sheet-body">
       <p class="mini" style="margin:0">One card per line, with the front and back separated by a tab, a dash, a colon or an equals sign. A list exported from Quizlet or Knowt pastes in as is.</p>
       <label class="f">Cards<textarea id="bkText" rows="9" data-noenter placeholder="Carrying capacity - the largest population an environment can support&#10;r-selected species - many offspring, little parental care"></textarea></label>
@@ -971,7 +990,7 @@ function viewStudy(){
   const d = state.decks[it.deckId], c = d && d.cards.find(x => x.id === it.cardId);
   if (!c) { f.i++; return viewStudy(); }
   const RD = f.flipped ? rateDues(d, c) : null;
-  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? " (before your exam)" : ""); };
+  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? (deckExam(d) || {}).end ? " (before class ends)" : " (before your exam)" : ""); };
   // the hint (before the answer) and the explanation (after) go under Show Answer and the rating buttons, so those stay right below the card
   const buddy = fcBuddyHtml(d, c, f, `c|${it.deckId}|${it.cardId}`);
   // Studyboard Credits this session has earned so far (98-0study-credits.js): one a card, each card once
@@ -1339,7 +1358,7 @@ function viewQuiz(){
       return `<button class="opt ${cls}" data-act="fc-answer" data-val="${esc(o)}" ${a ? "disabled" : ""}><span class="key">${"ABCD"[i]}</span><span>${esc(o)}</span></button>`; }).join("")}</div>`;
   else if (q.type === "tf") body = `<div class="tf-pair"><span class="mini">Matching ${kind[1]}</span><p>${esc(q.shown)}</p></div>
       <div class="mc two-col">${[["true", "True"], ["false", "False"]].map(([v, l]) => { const isRight = (v === "true") === q.truth; const cls = a ? (isRight ? "right" : a.given === v ? "wrong" : "") : ""; return `<button class="opt ${cls}" data-act="fc-answer" data-val="${v}" ${a ? "disabled" : ""}><span class="key">${l[0]}</span><span>${l}</span></button>`; }).join("")}</div>`;
-  else body = `<form class="written" id="qForm"><label class="f">Your answer<input type="text" id="qWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : ""} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
+  else body = `<form class="written" id="qForm"><label class="f">Your answer<input type="text" id="qWritten" autocomplete="off" ${a ? `value="${esc(a.given)}" disabled` : `value="${esc(typedAnswer(f))}"`} data-noenter></label>${a ? "" : `<button type="submit" class="btn primary${aiReady() ? " ai-btn" : ""}">${aiReady() ? AI_ICON + " " : ""}Check</button>`}</form>`;
   const fb = a ? `<div class="feedback ${a.correct ? "ok" : "no"}" role="status"><b>${a.correct ? (a.close ? "Close enough, counted as correct." : "Correct.") : "Not quite."}</b>${a.correct && !a.close ? "" : ` The answer is <span class="ans">${esc(String(q.answer).replace(/[.\s]+$/, ""))}</span>.`}${!a.correct && q.type === "written" ? ` <button class="link-btn" data-act="fc-override">I Was Right</button>` : ""}${a.ai ? `<p class="ai-fb">${AI_ICON}${esc(a.ai)}</p>` : ""}</div>
       ${explainHtml(`c|${q.deckId}|${q.cardId}`, q.type === "written" ? a.given : "")}
       <div class="row-actions"><button class="btn primary" data-act="fc-next" id="qNext">${f.i + 1 < f.qs.length ? "Next Question" : "See Results"}</button></div>` : "";
@@ -1668,6 +1687,7 @@ function rvExamDot(){
     if (b.top > a.bottom - 4 || a.left - left < 3) dot.style.visibility = "hidden";
   });
 }
-hook("render", tab => { if (tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
+// fitted in the redraw itself, before it's drawn on screen (a frame later, the names showed at full size for a moment), and checked once more after
+hook("render", tab => { if (tab !== "flashcards") return; const fit = () => { rvTitlesFit(); rvExamDot(); }; fit(); requestAnimationFrame(fit); });
 addEventListener("resize", () => { if (typeof ui !== "undefined" && ui.tab === "flashcards") requestAnimationFrame(() => { rvTitlesFit(); rvExamDot(); }); });
 try { document.fonts && document.fonts.ready.then(() => { if (typeof ui !== "undefined" && ui.tab === "flashcards") { rvTitlesFit(); rvExamDot(); } }); } catch (e) {}

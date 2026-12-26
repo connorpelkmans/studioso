@@ -90,7 +90,13 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   const fits = page => page.evaluate(() => { const w = document.documentElement, d = document.querySelector("dialog[open]"); return w.scrollWidth <= w.clientWidth + 1 && (!d || [...d.querySelectorAll(".sheet-body, .sheet-foot, .ws-stages, .rbx-item, .ws-rdy")].every(x => x.scrollWidth <= x.clientWidth + 1)); });
   const selTab = page => page.evaluate(() => { const b = document.querySelector('#dlg[open] .ws-tab[aria-selected="true"]'); return b ? b.dataset.wsTab : ""; });
   const runRubric = async page => {
-    if (await page.locator("#dlg[open] [data-rb-back]").count()) await page.click("#dlg[open] [data-rb-back]");
+    // Check Again: a draft that changed since the last check is checked straight away; the same draft opens the form
+    if (await page.locator("#dlg[open] [data-rb-back]").count()) {
+      const last = () => { const r = window.__sbProStudy.state().tasks.t1.rubricRuns || []; return r.length ? r[r.length - 1].at : 0; }, was = await page.evaluate(last);
+      await page.click("#dlg[open] [data-rb-back]");
+      await page.waitForFunction(was => { const r = window.__sbProStudy.state().tasks.t1.rubricRuns || []; return document.querySelector("#dlg[open] [data-rb-go]") || (r.length && r[r.length - 1].at !== was); }, was);
+      if (!await page.locator("#dlg[open] [data-rb-go]").count()) { await page.waitForSelector("#dlg[open] .rbx-score"); return; }
+    }
     await page.waitForFunction(() => { const r = document.querySelector("[data-rb-rub]"); return r && r.value.length > 20; });
     await page.click("#dlg[open] [data-rb-go]"); await page.waitForSelector("#dlg[open] .rbx-score");
   };
@@ -100,25 +106,25 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   // Today's Plan: a big paper's row says its stage, with a way in on it; Do This Next too
   const r2 = page.locator(".plan-row", {hasText: "Research paper: water policy"}).first();
   ok(/Research: 0 of 5 sources\s*Start Research/.test(await r2.innerText()), "Today's Plan: a big paper's row says its stage: " + (await r2.innerText()).replace(/\s+/g, " "));
-  ok(/Draft: 208 of 1,200 words/.test(await page.textContent("body")) && await page.locator('[data-act="ws-open"][data-id="t1"][data-ws-to="doc"]').count() >= 1, "Do This Next names the essay's stage (Draft: 208 of 1,200 words) and opens it");
+  ok(/Draft: 176 of 1,200 words/.test(await page.textContent("body")) && await page.locator('[data-act="ws-open"][data-id="t1"][data-ws-to="doc"]').count() >= 1, "Do This Next names the essay's stage (Draft: 176 of 1,200 words) and opens it");
   await r2.locator('[data-act="ws-open"]').click(); await page.waitForSelector("#dlg[open] .ws-stages");
   ok(await selTab(page) === "sources", "Start Research opens Writing Studio on Sources");
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);
   // the task sheet: the stage line and Check Against Rubric
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .tv");
-  ok((await txt(page, "#dlg[open] .ws-tsk-l")) === "Draft: 208 of 1,200 words", "the task sheet has the stage in one line");
+  ok((await txt(page, "#dlg[open] .ws-tsk-l")) === "Draft: 176 of 1,200 words", "the task sheet has the stage in one line");
   ok(await page.locator('#dlg[open] .tv-tools [data-act="rb-check"]').count() === 1 && !/PRO|free/.test(await page.textContent('#dlg[open] [data-act="rb-check"]')), "and Check Against Rubric (a rubric is in its notes)");
   await act(page, "edit-task", "t2"); await page.waitForTimeout(300);
   ok(await page.locator('#dlg[open] [data-act="rb-check"]').count() === 0, "no rubric found: no Check Against Rubric button");
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .ws-tsk-l");
   await page.click("#dlg[open] .ws-tsk-l"); await page.waitForSelector("#dlg[open] .ws-stages");
   ok(await selTab(page) === "doc", "the stage line opens Writing Studio on the stage's tab (My Doc)");
-  ok((await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.dataset.wsTab + ":" + e.className.match(/is-(done|now|todo)/)[1]))).join() === "sources:todo,quotes:todo,outline:todo,doc:now,check:todo,rubric:todo,submit:todo" && /Draft\s*208 of 1,200 words/.test(await page.textContent("#dlg[open] .ws-stg-line")), "the tracker: Draft now (2 of 3 sources: Research not done; the outline has no quotes placed)");
+  ok((await page.$$eval("#dlg[open] .ws-tab", x => x.map(e => e.dataset.wsTab + ":" + e.className.match(/is-(done|now|todo)/)[1]))).join() === "sources:todo,quotes:todo,outline:todo,doc:now,check:todo,rubric:todo,submit:todo" && /Draft\s*176 of 1,200 words/.test(await page.textContent("#dlg[open] .ws-stg-line")), "the tracker: Draft now (2 of 3 sources: Research not done; the outline has no quotes placed)");
   ok(await page.locator("#dlg[open] [data-ws-style]").count() === 1 && /Citations/.test(await page.textContent('#dlg[open] [data-ws-tab="check"]')), "the citation tab is called Citations, with the style picker");
   // progress from the words, on the citation check that saves the draft's check
   await page.click('#dlg[open] [data-ws-tab="check"]'); await page.click("#dlg[open] [data-ws-check]"); await page.waitForTimeout(1200);
   let t1 = await task(page, "t1");
-  ok(t1.pct === 17 && t1.status === "doing", "the draft's words against the length set the task's progress (208 of 1,200: 17%): " + t1.pct);
+  ok(t1.pct === 15 && t1.status === "doing", "the draft's words against the length set the task's progress (176 of 1,200, without the Works Cited: 15%): " + t1.pct);
   // progress set by hand after the draft last changed is left alone
   await page.evaluate(() => { const S = window.__sbProStudy, t = S.clone(S.state().tasks.t1); t.pct = 40; t.pctAt = Date.now(); S.applyChanges([{kind: "task", id: "t1", after: t}], null); });
   await page.click("#dlg[open] [data-ws-check]"); await page.waitForTimeout(800);
@@ -135,8 +141,9 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   // Ready to Submit
   await page.click('#dlg[open] [data-ws-tab="submit"]'); await page.waitForSelector("#dlg[open] .ws-ready");
   const rdy = await page.$$eval("#dlg[open] .ws-rdy", x => x.map(e => e.className.replace("ws-rdy ", "") + ":" + e.querySelector("b").textContent));
-  ok(rdy.length === 4 && /^todo:\d+ citations? to fix$|^ok:Every citation/.test(rdy[0]) && rdy[1] === "ok:Your Works Cited has every source" && rdy[2] === "todo:208 words" && rdy[3] === "ok:Likely around 70 of 100", "Ready to Submit, from the paper: " + rdy.join(" | "));
-  ok(/992 short of 1,200/.test(await page.textContent("#dlg[open] .ws-ready")) && (await txt(page, "#dlg[open] .sheet-foot .btn.primary")) === "Mark Done", "how far short of the length, then Mark Done");
+  ok(rdy.length === 4 && /^todo:\d+ citations? to fix$|^ok:Every citation/.test(rdy[0]) && rdy[1] === "ok:Your Works Cited has every source" && rdy[2] === "todo:176 words" && rdy[3] === "todo:Likely around 70 of 100", "Ready to Submit, from the paper: " + rdy.join(" | "));
+  ok(/2 criteria still weak or missing\./.test(await txt(page, "#dlg[open] .ws-ready")), "a check with criteria still weak isn't ready: it says how many");
+  ok(/1,024 short of 1,200/.test(await page.textContent("#dlg[open] .ws-ready")) && (await txt(page, "#dlg[open] .sheet-foot .btn.primary")) === "Mark Done", "how far short of the length, then Mark Done");
   ok(await fits(page), "Ready to Submit fits at 1280px");
   // the need from the Grades maths sits beside the likely score (when that part of the app is there)
   await page.keyboard.press("Escape"); await page.waitForTimeout(200);

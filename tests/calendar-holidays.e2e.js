@@ -24,8 +24,8 @@ const SEED = {v: 2, updated: 1, courses: [{id: "c1", name: "Nursing", code: "BSN
       await page.goto("http://localhost:" + server.address().port + "/"); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(800);
       await page.waitForFunction(() => window.__sbSync);
       await page.evaluate(() => { const S = window.__sbSync; S.ui.tab = "timeline"; S.ui.tlMode = "calendar"; S.ui.calMonth = "2026-11-01"; S.ui.calDay = "2026-11-26"; S.render(); }); await page.waitForTimeout(400);
-      for (let i = 0; i < 12; i++) { const h = await page.textContent(".cal-head h2"); if (/November 2026/.test(h)) break; await page.click('[data-act="cal-next"]'); await page.waitForTimeout(150); }
-      ok(/November 2026/.test(await page.textContent(".cal-head h2")), `${vp.w}: on November 2026`);
+      for (let i = 0; i < 12; i++) { const h = await page.textContent(":is(.cal-head, .sch-bar) h2"); if (/November 2026/.test(h)) break; await page.click('[data-act="cal-next"]'); await page.waitForTimeout(150); }
+      ok(/November 2026/.test(await page.textContent(":is(.cal-head, .sch-bar) h2")), `${vp.w}: on November 2026`);
       const hol = d => page.evaluate(d => { const b = document.querySelector(`.cal .day[data-id="${d}"]`); const h = b && b.querySelector(".day-hol"); return {txt: h ? h.textContent : "", off: !!(h && h.classList.contains("off")), shown: !!(h && getComputedStyle(h).display !== "none"), label: b ? b.getAttribute("aria-label") : ""}; }, d);
       const th = await hol("2026-11-26"), rw = await hol("2026-11-11"), plain = await hol("2026-11-18");
       ok(/Thanksgiving/.test(th.txt) && th.off, `${vp.w}: Thanksgiving is named on the 26th, as a day off`);

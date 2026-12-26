@@ -327,6 +327,29 @@ function cleanFile(r) {
     try { if (navigator.onLine !== false) { const b = document.createElement("button"); b.dataset.act = "lms-sync-all"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); } } catch (e) {}
     return true;
   });
+  /* What you did on the task that goes, carried onto the one that stays: its steps, hours, mark, time spent, linked docs and
+     anything else the one that stays has nothing for */
+  const NOT_CARRIED = new Set(["id", "created", "updated", "order", "status", "doneAt", "pct", "history", "title", "due", "time", "dueBad", "start", "type", "courseId", "notes", "priority", "dependsOn", "checklist", "docs", "focusMin", "series", "seriesId", "repeat", "icsUid", "synced", "src", "late", "latePen", "archivedTerm", "archivedAt", "breakdownParent"]);
+  window.SBLMS_CARRY = (keep, other) => {
+    const none = v => v == null || v === "" || v === 0 || (Array.isArray(v) && !v.length) || (typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length);
+    Object.keys(other).forEach(k => { if (NOT_CARRIED.has(k) || FIELDS.includes(k) || /^remote/.test(k)) return; if (none(keep[k]) && !none(other[k])) keep[k] = clone(other[k]); });
+    if (keep.difficulty === "med" && other.difficulty && other.difficulty !== "med") keep.difficulty = other.difficulty;
+    const words = x => String((x && (x.text || x.title)) || x || "").trim().toLowerCase(), have = new Map((keep.checklist || []).map(x => [words(x), x]));
+    (other.checklist || []).forEach(x => { const h = have.get(words(x)); if (h) { if (x && x.done && typeof h === "object") h.done = true; } else keep.checklist = (keep.checklist || []).concat(clone(x)); });
+    const urls = new Set((keep.docs || []).map(d => d && d.url)); const docs = (other.docs || []).filter(d => d && !urls.has(d.url)); if (docs.length) keep.docs = (keep.docs || []).concat(clone(docs));
+    if (Number(other.focusMin) > 0) keep.focusMin = (Number(keep.focusMin) || 0) + Number(other.focusMin);
+    keep.dependsOn = [...new Set((keep.dependsOn || []).concat(other.dependsOn || []))].filter(x => x !== keep.id && x !== other.id);
+    return keep;
+  };
+  // ...and what points at it points at the one that stays: its notes, files, steps and prep. now(kind, id): the item as it is now
+  window.SBLMS_REPOINT = (from, to, now) => {
+    const out = [], each = (kind, m, fn) => Object.keys(state[m] || {}).forEach(id => { const x = now ? now(kind, id) : state[m][id]; if (!x || id === from || id === to) return; if (!JSON.stringify(x).includes(from)) return; const n = clone(x); if (fn(n)) out.push({kind, id, after: n}); });
+    const list = a => [...new Set(a.map(x => x === from ? to : x))];
+    each("note", "notes", n => { if (n.taskId !== from) return false; n.taskId = to; return true; });
+    each("file", "files", f => { if (!(f.taskIds || []).includes(from)) return false; f.taskIds = list(f.taskIds); return true; });
+    each("task", "tasks", t => { let c = false; ["breakdownOf", "prepFor"].forEach(k => { if (t[k] === from) { t[k] = to; c = true; } }); if ((t.dependsOn || []).includes(from)) { t.dependsOn = list(t.dependsOn); c = true; } return c; });
+    return out;
+  };
   function mergeTasks(keep0, other, useDate){
     const keep = clone(keep0);
     if (useDate && other.due) { keep.due = other.due; keep.time = other.time || keep.time || ""; }
@@ -337,10 +360,11 @@ function cleanFile(r) {
     if (other.remoteSrc === "user" && keep.remoteSrc !== "user") { keep.remote = other.remote; keep.remoteSrc = "user"; keep.remoteWhy = "You set this"; keep.remoteAt = Date.now(); keep.remoteSig = ""; }
     if (keep.weight == null && other.weight != null) keep.weight = other.weight;
     if (!keep.prep && other.prep) keep.prep = other.prep;
+    window.SBLMS_CARRY(keep, other);
     FIELDS.forEach(f => { if (other[f] && other[f].key && LMS[{bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f]]) LMS[{bs: "brightspace", cv: "canvas", bb: "blackboard", md: "moodle", sg: "schoology", gc: "classroom"}[f]].drop(other[f].key, "merge"); });
     const kf = lmsKeyOf(keep);
     if (kf) { const took = FIELDS.filter(f => other[f] && other[f].key && f === kf).map(f => other[f].key); if (took.length) keep[kf] = Object.assign({}, keep[kf], {merged: [...new Set((keep[kf].merged || []).concat(took))].slice(-8)}); }
-    applyChanges([{kind: "task", id: keep.id, after: normTask(keep)}, {kind: "task", id: other.id, after: null}], `Merged ${other.title} into ${keep.title}`);
+    applyChanges([{kind: "task", id: keep.id, after: normTask(keep)}, {kind: "task", id: other.id, after: null}].concat(window.SBLMS_REPOINT(other.id, keep.id)), `Merged ${other.title} into ${keep.title}`);
   }
   let dupeAsking = false;
   window.SBLMS_DUPES = quiet => {
@@ -991,7 +1015,10 @@ function cleanFile(r) {
   function autoMatch(bc, not){
     const code = bc.code || codeOf(bc.name);
     // your active courses first; an archived or dropped one before ever making a second copy of a course you already have
-    for (const cs0 of [coursesArr(), allCourses().filter(c => c.archived || c.dropped)]) {
+    // (but not one that belongs to another of the school's courses: that's a class you took before, and this is taking it again.
+    // Matched to it, everything due in the new one would be out of sight)
+    const m0 = cfg().map || {}, other = c => (c[F] && c[F].ou && String(c[F].ou) !== String(bc.ou)) || Object.keys(m0).some(ou => m0[ou] === c.id && String(ou) !== String(bc.ou));
+    for (const cs0 of [coursesArr(), allCourses().filter(c => (c.archived || c.dropped) && !other(c))]) {
       const cs = not ? cs0.filter(c => c.id !== not) : cs0;
       if (code) { const k = codeKey(code); const c = cs.find(c => c.code && codeKey(c.code) === k) || cs.find(c => codeKey(c.name).includes(k) || (c.code && codeKey(c.code).includes(k))); if (c) return c.id; }
       const nm = courseName(bc.name, code).toLowerCase();
@@ -1202,6 +1229,8 @@ function cleanFile(r) {
         if ((f === "notes" || f === "link" || f === "location" || f === "start") && !nv) return;
         const mine = last ? have !== (last[f] == null ? "" : last[f]) && have !== "" : have !== "" && f !== "due" && f !== "time";
         if (mine || have === nv) return;
+        // a due date you cleared stays cleared, until the school changes its own
+        if ((f === "due" || f === "time") && last && have === "" && last[f] && nv === last[f] && !(f === "time" && t.due)) return;
         if (f === "due" && t.due && t.due !== nv) rep.moved.push({t, from: t.due, to: nv});
         t[f] = nv;
       });
@@ -1233,6 +1262,9 @@ function cleanFile(r) {
         const extra = String(t.notes || "").trim();
         if (extra && !String(keep.notes || "").includes(extra) && (!t[F].last || extra !== String(t[F].last.notes || "").trim())) { keep.notes = (keep.notes ? keep.notes + "\n\n" : "") + extra; put("task", normTask(keep)); }
         if (t.status === "done" && keep.status !== "done" && !statusMine(keep)) { const k2 = clone(cur("task", realT.id) || keep); k2.status = "done"; k2.doneAt = t.doneAt || Date.now(); k2.pct = 100; put("task", normTask(k2)); }
+        // your own work on the copy comes along, with the notes and files that belong to it
+        put("task", normTask(window.SBLMS_CARRY(clone(cur("task", realT.id) || keep), t)));
+        window.SBLMS_REPOINT(t.id, realT.id, (k, id) => k === "task" ? cur("task", id) : byId[k + ":" + id] != null ? ch[byId[k + ":" + id]].after : state[k + "s"][id]).forEach(c => put(c.kind, c.after));
         ch.push({kind: "task", id: t.id, after: null}); byIdDel(t.id);
         rep.merged = (rep.merged || 0) + 1;
       });
@@ -1522,8 +1554,16 @@ function cleanFile(r) {
   /* Sync */
   let running = null, reading = false;
   const statusMine = t => !!(t && t[F]) && (t[F].ss != null ? t.status !== t[F].ss : !!t[F].sm || (t.status !== "todo" && !(t.status === "done" && t[F].doneSeen)));
+  // New work that went to a course you archived or dropped is out of sight, so that's said, with a way to bring the course back
+  function hiddenWork(added){
+    const n = {}; (added || []).forEach(t => { const c = t && t.status !== "done" && state.courses[t.courseId]; if (c && (c.archived || c.dropped)) n[c.id] = (n[c.id] || 0) + 1; });
+    const id = Object.keys(n).sort((a, b) => n[b] - n[a])[0], c = id && state.courses[id]; if (!c) return;
+    setTimeout(() => { const now = state.courses[id]; if (!now || !(now.archived || now.dropped)) return;
+      toast(`${plural(n[id], "new item")} from ${P.name} went to ${courseLabel(now)}, which ${now.dropped ? "you dropped" : "is archived"} here.`, null, {label: "Restore Course", fn: () => (now.dropped ? undropCourse : restoreCourse)(id)}); }, 2600);
+  }
   function applyPlan(data, p, how, quiet, opt){
     const c = cfg();
+    setTimeout(() => { try { hiddenWork(p.rep && p.rep.added); } catch (e) {} }, 0);
     const newMap = Object.assign({}, c.map); Object.entries(p.map).forEach(([ou, v]) => { newMap[ou] = v === "new" ? F + "c_" + hid(ou) : v; });
     const courses = Object.assign({}, c.courses); data.courses.forEach(bc => { courses[bc.ou] = {code: bc.code || "", name: String(bc.name || "").slice(0, 120)}; });
     const had = new Set(c.newsItems.map(n => n.ou + "|" + n.id));
@@ -2768,16 +2808,19 @@ function cleanFile(r) {
   const synced = c => FIELDS.some(f => c && c[f] && typeof c[f] === "object" && String(c.id || "").startsWith(f + "c_"));
   const dupKey = c => { const code = cleanCourseCode(c.code, c.name); return code ? "c:" + codeKey(code) : synced(c) ? "n:" + String(c.name || "").toLowerCase().replace(/[^a-z0-9]/g, "") : ""; };
   const blank = v => v == null || v === "" || (Array.isArray(v) && !v.length);
+  // (an archived or dropped course is never folded in: it's a class you finished or left, and its marks aren't this one's.
+  // Nor two you took apart again with Undo: settings.dupeApart)
+  const pairKey = (a, b) => [a.id, b.id].sort().join("|");
   function dupePlan(){
-    const groups = {};
-    allCourses().forEach(c => { const k = dupKey(c); if (k.length > 3) (groups[k] = groups[k] || []).push(c); });
+    const groups = {}, apart = new Set(Array.isArray((state.settings || {}).dupeApart) ? state.settings.dupeApart : []);
+    allCourses().filter(c => !c.archived && !c.dropped).forEach(c => { const k = dupKey(c); if (k.length > 3) (groups[k] = groups[k] || []).push(c); });
     const out = [];
     Object.values(groups).forEach(g => {
       if (g.length < 2 || !g.some(synced)) return;
       // the one that stays: one you made yourself, else an active one, else the oldest
       const rank = c => (synced(c) ? 2 : 0) + (c.archived ? 1 : 0);
       const keep = g.slice().sort((a, b) => rank(a) - rank(b) || (Number(a.created) || 0) - (Number(b.created) || 0) || String(a.id).localeCompare(String(b.id)))[0];
-      g.filter(c => c !== keep && synced(c)).forEach(c => out.push({keep, dup: c}));
+      g.filter(c => c !== keep && synced(c) && !apart.has(pairKey(c, keep))).forEach(c => out.push({keep, dup: c}));
     });
     return out;
   }
@@ -2789,6 +2832,8 @@ function cleanFile(r) {
       const k = kept[keep.id] || (kept[keep.id] = clone(keep));
       Object.keys(dup).forEach(f => { if (["id", "created", "name", "color", "order", "archived", "updated"].includes(f)) return; if (blank(k[f]) && !blank(dup[f])) k[f] = clone(dup[f]); });
       const urls = new Set((k.links || []).map(l => l && l.url)); k.links = (k.links || []).concat((dup.links || []).filter(l => l && l.url && !urls.has(l.url))).slice(0, 12);
+      // both courses' folders and concept maps
+      ["folders", "maps"].forEach(f => { const ids = new Set((k[f] || []).map(x => x && x.id)), more = (Array.isArray(dup[f]) ? dup[f] : []).filter(x => x && x.id && !ids.has(x.id)); if (more.length) k[f] = (Array.isArray(k[f]) ? k[f] : []).concat(clone(more)); });
       ch.push({kind: "course", id: dup.id, after: null});
     });
     Object.values(kept).forEach(k => { k.updated = Date.now(); ch.push({kind: "course", id: k.id, after: k}); });
@@ -2798,7 +2843,11 @@ function cleanFile(r) {
     if (ui.filter && to[ui.filter]) ui.filter = to[ui.filter];
     if (ui.courseId && to[ui.courseId]) ui.courseId = to[ui.courseId];
     const names = [...new Set(pairs.map(x => courseLabel(x.keep)))];
-    applyChanges(ch, quiet ? "" : `Merged a duplicate of ${names.join(", ")}`);
+    const maps = ALL().map(L => { try { return [L, clone(L.cfg().map || {})]; } catch (e) { return null; } }).filter(Boolean);
+    applyChanges(ch, quiet ? "" : `Merged a duplicate of ${names.join(", ")}`, null, {onUndo: () => {
+      state.settings = Object.assign({}, state.settings, {dupeApart: [...new Set((state.settings.dupeApart || []).concat(pairs.map(x => pairKey(x.keep, x.dup))))].slice(-100)}); saveSettings();
+      maps.forEach(([L, map]) => { if (JSON.stringify(L.cfg().map || {}) !== JSON.stringify(map)) L.save({map}); });
+    }});
     // each school site's course list points at the course that stays
     ALL().forEach(L => { try { L.repoint(to); } catch (e) {} });
     return pairs.length;
@@ -2917,26 +2966,26 @@ function cleanFile(r) {
 #lmsSyncIco:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 @media (prefers-reduced-motion:no-preference){#lmsSyncIco svg{animation:lsSpin 2.4s ease-in-out 2}}
 @keyframes lsSpin{to{transform:rotate(360deg)}}
-body:has(#dlg[open]) #lmsSyncIco.ls-corner{display:none}
+body:is(.f-dlg,#_._) #lmsSyncIco.ls-corner{display:none}
 #lmsRelog .lr-x:hover{opacity:1;background:color-mix(in srgb,#fff 14%,transparent)}
 @keyframes lrIn{from{opacity:0;transform:translate(-50%,16px)}to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){#lmsRelog{animation:none}}
 /* hidden while a sheet is open without display:none, which replayed its slide-in (popping up again) every time a sheet closed */
-body:has(#dlg[open]) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
+body:is(.f-dlg,#_._) #lmsRelog{visibility:hidden;opacity:0;pointer-events:none}
 #lmsRelog{transition:bottom .2s ease}
 @media (prefers-reduced-motion:reduce){#lmsRelog{transition:none}}
 /* computers: a message sits at the bottom too (32px up from 980px wide), so the notice steps up above it instead of covering its button */
-body:has(#toast.show) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}
-@media (min-width:980px){#lmsRelog{left:calc(50% + 68px);bottom:32px}html[dir="rtl"] #lmsRelog{left:calc(50% - 68px)}body:has(#toast.show) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
+body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}
+@media (min-width:980px){#lmsRelog{left:calc(50% + 68px);bottom:32px}html[dir="rtl"] #lmsRelog{left:calc(50% - 68px)}body:is(.f-toast,#_._) #lmsRelog{bottom:calc(42px + var(--toast-h,44px) + env(safe-area-inset-bottom,0px))}}
 /* Phones: the message was cut to "Brightspace sign..." beside the button. The notice is a card the width of the screen, the message
    can take two lines, and the button says just "Sign In" (the message already says you were signed out) */
 @media (max-width:639px){
   #lmsRelog{left:12px;right:12px;bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)));transform:none;max-width:none;border-radius:16px;padding:10px 6px 10px 16px;gap:8px;animation-name:lrInP}
   /* above the tab bar, where the app's other notices sit, and above a message when one shows */
-  body:has(#toast.show) #lmsRelog{bottom:calc(var(--sb-snack-b,84px) + var(--toast-h,52px) + 8px)}
+  body:is(.f-toast,#_._) #lmsRelog{bottom:calc(var(--sb-snack-b,84px) + var(--toast-h,52px) + 8px)}
   /* the Add button steps up above it, as it does for a message */
-  body:has(#lmsRelog) .fab{transform:translateY(-66px)}
-  body:has(#lmsRelog):has(#toast.show) .fab{transform:translateY(calc(-74px - var(--toast-h,52px)))}
+  body:is(.f-relog,#_) .fab{transform:translateY(-66px)}
+  body:is(.f-relog,#_):is(.f-toast,#_._) .fab{transform:translateY(calc(-74px - var(--toast-h,52px)))}
   #lmsRelog .lr-txt{flex:1 1 auto;white-space:normal;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   #lmsRelog .lr-again{display:none}
   #lmsRelog .lr-go{padding:9px 14px}

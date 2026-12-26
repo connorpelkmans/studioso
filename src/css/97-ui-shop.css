@@ -124,3 +124,5 @@
 @media (prefers-reduced-motion:reduce){.skin-loading{transition:opacity .2s ease;transform:translate(-50%,0)}.skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}}
 html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}
 @keyframes sl-pulse{50%{opacity:.35}}
+/* the shop's content while it's being put together (shopReady, 01-style-shop.js) */
+.sheet.shop-raw > .sheet-body > *,.sheet.shop-raw .shop-wrap > .sheet-body > *{display:none!important}

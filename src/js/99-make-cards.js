@@ -211,7 +211,7 @@ css.textContent = `
 @media (max-width:600px){.ai-sheet .mk-cust .ai-make{grid-template-columns:minmax(0,1fr)}.ai-sheet .mk-cust .ai-make > .seg{justify-self:start;max-width:100%;overflow-x:auto}}
 .mk-pane-badge{display:none;margin:0 0 6px}
 /* while the finished bar offers Approve All and Review for the new drafts, the deck page does not repeat them in its drafts banner */
-body:has(.ai-live-bar .mk-approve-row) .lc-drafts{display:none}
+body:is(.f-mkap,._._) .lc-drafts{display:none}
 @media (max-width:600px){.mk-tab .cl-free,.mk-tab .pro-badge{display:none}.mk-pane-badge{display:block}}
 .mk-cust .ai-make[hidden],.mk-cust .ai-fmts-f[hidden]{display:none}
 .mk-approve-row{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 0}

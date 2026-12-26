@@ -172,6 +172,12 @@ p.pr-wait{flex-direction:row}
 .pr-rbar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:#36B37E}
 .pr-rbar i.t-warn{background:#F5A623}.pr-rbar i.t-over{background:#E5484D}
 .pr-rbar em{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
+.pr-rbar small{position:absolute;top:50%;translate:0 -50%;font:600 .7rem/1 var(--display);color:color-mix(in srgb,#8A5A00 75%,var(--ink));white-space:nowrap}
+.pr-lasttip{margin:0;font-size:.86rem;line-height:1.4;text-align:start}
+.pr-plainl{margin:0}
+.pr-parts{display:inline-flex;align-items:center;gap:6px;font-size:.86rem}
+.pr-parts select{height:36px;min-height:0;width:auto;padding:0 28px 0 12px;line-height:1.2}
+.pr-ftype.is-plain{background:var(--muted)}
 .pr-rt{font:700 .82rem var(--display);text-align:end;font-variant-numeric:tabular-nums}
 .pr-dtop{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .pr-dpic{width:min(280px,100%);flex:none}
@@ -280,7 +286,7 @@ button.pr-stat{cursor:pointer}
 .pr-coach-btn{background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 9%,var(--surface));border-color:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 30%,var(--line))}
 .pr-coach-btn svg{color:var(--pc,var(--accent,#7A4FD6))}
 .pr-coach[hidden]{display:none}
-.pr-coach{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:18px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 28%,var(--line))}
+.pr-coach{scroll-margin:14px;display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:18px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 28%,var(--line))}
 .pr-coach p{margin:0;line-height:1.55}
 .pr-coach-h{display:flex;align-items:center;gap:8px;color:var(--pc,var(--accent,#7A4FD6))}
 .pr-coach-h b{color:var(--ink);font:700 1rem var(--display)}
@@ -626,7 +632,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day .pr-card .pr-book{background:color-mix(in srgb,var(--ink) 4%,transparent);border-color:color-mix(in srgb,var(--ink) 12%,transparent)}
 .pr-stage.pr-day .pr-card .pr-book em,.pr-stage.pr-day .pr-card .pr-book .link-btn{color:var(--muted)}
 /* a toast said while the practice stage is open (Booked 2 rehearsals, with Undo) shows above it */
-body:has(#prStage) #toast.toast{z-index:1001}
+body:is(.f-pres,#_) #toast.toast{z-index:1001}
 /* the 3rd talk of a term on the free plan: the shared locked look, over a preview made from the talk's own slides */
 .pr-lk-sheet .sb-locked{min-height:280px;border-radius:16px}
 .pr-lk-prev{display:grid;gap:12px;padding:14px}

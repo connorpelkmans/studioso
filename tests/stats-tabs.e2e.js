@@ -1,0 +1,125 @@
+// Browser test for the stats page's tabs and its figures from supabase-stats-more.sql: node tests/stats-tabs.e2e.js
+// The page against a stand-in Supabase client, with made-up totals for a school year from now, then with next to no data, then without the function.
+// Screenshots of each tab go to SHOTS (default: the system temp folder).
+const path = require("path"), fs = require("fs"), os = require("os"), assert = require("assert");
+const {chromium, executablePath} = require("./pw");
+const ROOT = path.join(__dirname, ".."), SITE = "https://site.test", SHOTS = process.env.SHOTS || path.join(os.tmpdir(), "stats-tabs-shots");
+let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
+const TYPES = {".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".webp": "image/webp", ".png": "image/png", ".woff2": "font/woff2", ".svg": "image/svg+xml"};
+const day = k => new Date(Date.now() - k * 864e5).toISOString().slice(0, 10);
+const TABS = ["overview", "new", "back", "use", "plans", "feedback", "health", "numbers"];
+const NEW = ["st-journey", "st-signin", "st-recent", "st-connect", "st-lms", "st-plan-mix", "st-after"];
+function launch(days) {
+  const rows = [], cohorts = [], usage = [];
+  for (let k = days; k >= 1; k--) {
+    const w = 1 + 0.4 * Math.sin(k / 1.1), g = 1 + (days - k) / days;
+    rows.push({day: day(k), signups: Math.round(6 * w * g), active_accounts: Math.round(80 * w * g), devices_no_account: Math.round(40 * w * g), devices_account: 90, people_studied: Math.round(30 * w), decks_studied: Math.round(55 * w), quizzes: Math.round(14 * w),
+      group_joins: 2, deck_adds: 3, invite_joins: Math.round(w), new_with_course: 5, new_with_task: 4, new_with_deck: 2, paying: Math.round(30 * g), trials: 40, active_7d: Math.round(300 * g), active_30d: Math.round(700 * g)});
+    [1, 7, 30].forEach(a => { if (k - a >= 1) cohorts.push({day: day(k - a), cohort: day(k), active: a === 1 ? 4 : a === 7 ? 3 : 2}); });
+    [["sum", "reports", 60], ["sum", "focus_minutes", 900], ["sum", "cards_reviewed", 2100], ["feature", "tab_board", 55], ["feature", "tab_flashcards", 31], ["feature", "syllabus_import", 6], ["feature", "from_tiktok", 4], ["feature", "from_search", 3],
+      ["feature", "from_reel_exam", 2], ["feature", "from_friend", 1], ["feature", "ob_started", 6], ["feature", "ob_finished", 4], ["feature", "ob_skipped", 2], ["feature", "ob_skip_at_area", 2], ["lang", "en", 50], ["lang", "es", 10],
+      ["load", "under_1s", 20], ["load", "1_2s", 25], ["load", "4_8s", 3], ["version", "1.16.0", 100], ["deleted", "older", 1]].forEach(([kind, key, c]) => usage.push({day: day(k), kind, key, n: c}));
+  }
+  return {today: {active_accounts: 121, signups: 9, paying: 58, trials: 41, decks_studied: 60, quizzes: 12}, days: rows, cohorts, setup: [{cohort: day(20), signups: 10, set_up: 4, d7_set_up: 3, d7_other: 2}], survey: {answers: 52, very: 23, somewhat: 20, not: 9, na: 3, benefits: [], calls: []},
+    totals: {accounts: 1840, invite_rewards: 60}, versions: {}, platforms: [{day: day(1), platform: "web", n: 60}, {day: day(1), platform: "ios", n: 44}],
+    usage: {rows: usage, upgrades: [{reason: "Mock Exam", event: "shown", n: 220}, {reason: "Mock Exam", event: "buy", n: 14}], errors: [{day: day(1), release: "1.16.0", n: 12, kinds: 3}], credits: [{day: day(1), earned: 900, bought: 100, spent: 640}],
+      feedback: [{category: "bug", n: 9, open: 4}, {category: "idea", n: 5, open: 1}], library: {kinds: {course: 1200, task: 1300, deck: 600, note: 500, event: 300}, in_groups: 210, group_count: 48, reminders: 420, storage: {data_bytes: 4e8, file_bytes: 6e9, backup_bytes: 1e8, with_files: 300}},
+      invites: {joined: 30, counted: 18, waiting: 9, held: 3}}};
+}
+const more = days => ({days, previous: {days, signups: Math.round(days * 6), active_accounts: days * 70, people_studied: days * 25, decks_studied: days * 60, quizzes: days * 14},
+  journey: {signups: 270, confirmed: 251, added: 198, set_up: 92, week_of: 210, week: 96, month_of: 0, month: 0, paying: 11}, signin: [{provider: "google", n: 900, new: 140}, {provider: "apple", n: 420, new: 60}, {provider: "azure", n: 90, new: 11}, {provider: "email", n: 500, new: 70}],
+  after: {ended: 190, paying: 12, gifted: 20, active: 61, quiet: 97}, plan: {paying: 58, monthly: 30, quarterly: 8, yearly: 18, lifetime: 2, no_term: 0, plus: 6, website: 40, apple: 14, google: 4, ending: 5, lapsed: 9, gifted: 33},
+  now_day: day(1), then_day: day(days), now: {recent: {week: 610, month: 400, quarter: 380, older: 400, never: 50}, connect: {two_devices: 640, school_sync: 700, calendar_sync: 120, quick_capture: 80, friend: 300, shared: 90}, lms: {canvas: 410, brightspace: 130, blackboard: 70, moodle: 60, classroom: 30}},
+  then: {recent: {week: 540, month: 420, quarter: 380, older: 350, never: 40}, connect: {two_devices: 500, school_sync: 600}, lms: {canvas: 380}}});
+const EMPTY = {today: {}, days: [{day: day(1), signups: 0, active_accounts: 0}], cohorts: [], totals: {accounts: 1}, versions: {}};
+const EMPTY_MORE = {days: 30, previous: {days: 0, signups: 0}, journey: {signups: 0}, signin: [], after: {ended: 0}, plan: {paying: 0}, now_day: day(1), then_day: day(1), now: {recent: {never: 0}}, then: {}};
+const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
+  auth: {getSession: async () => ({data: {session: {user: {email: "owner@example.com"}}}})},
+  rpc: async (fn, a) => { window.__CALLS.push([fn, a.p_days]); return fn === "studyboard_launch_stats" ? {data: window.__LAUNCH[a.p_days] || window.__LAUNCH.any, error: null}
+    : fn === "studyboard_more_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__MORE[a.p_days] || window.__MORE.any, error: null}) : {data: {}, error: null}; }
+})};`;
+(async () => {
+  fs.mkdirSync(SHOTS, {recursive: true});
+  const browser = await chromium.launch({executablePath});
+  const open = async (w, h, L, M, {hash = "", dark = false} = {}) => {
+    const ctx = await browser.newContext({viewport: {width: w, height: h}, colorScheme: dark ? "dark" : "light"});
+    await ctx.addInitScript({content: `window.__LAUNCH = ${JSON.stringify(L)}; window.__MORE = ${JSON.stringify(M)};`});
+    await ctx.route(`${SITE}/**`, route => {
+      const p = decodeURIComponent(new URL(route.request().url()).pathname);
+      if (/\/vendor\/supabase-js/.test(p)) return route.fulfill({status: 200, contentType: "text/javascript", body: STUB});
+      if (p === "/website/config.js") return route.fulfill({status: 200, contentType: "text/javascript", body: 'window.STUDYBOARD_SITE = {SUPABASE_URL: "https://sb.test", SUPABASE_ANON_KEY: "anon"};'});
+      const f = path.join(ROOT, p.endsWith("/") ? p + "index.html" : p); if (!f.startsWith(ROOT) || !fs.existsSync(f)) return route.fulfill({status: 404, body: ""});
+      let body = fs.readFileSync(f); if (p === "/website/stats/") body = body.toString().replace(/ integrity="[^"]+"/, "");   // the stand-in client isn't the real file
+      route.fulfill({status: 200, contentType: TYPES[path.extname(f)] || "application/octet-stream", body});
+    });
+    const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message)); page.on("console", m => { if (m.type() === "error" && !/404/.test(m.text())) page.errs.push(m.text()); });
+    await page.goto(`${SITE}/website/stats/${hash}`);
+    await page.waitForFunction(() => { const e = document.getElementById("st-after"); return e && e.textContent && !/Loading/.test(e.textContent); }, null, {timeout: 10000});
+    return {ctx, page};
+  };
+  const shown = page => page.evaluate(() => [...document.querySelectorAll(".st-panel")].filter(p => !p.hidden).map(p => p.id.slice(5)));
+  const text = (page, id) => page.evaluate(i => document.getElementById(i).textContent.replace(/\s+/g, " "), id);
+  const L = {30: launch(30), 182: launch(182), 364: launch(364), any: launch(30)}, M = {30: more(30), 364: more(364), any: more(30)};
+  try {
+    let {ctx, page} = await open(1280, 900, L, M);
+    ok((await shown(page)).join() === "overview" && (await page.$$eval("[role=tab]", t => t.map(x => x.dataset.tab).join())) === TABS.join(), "8 tabs, starting on Overview, one shown at a time");
+    ok(await page.evaluate(() => [...document.querySelectorAll("#st-body [id^=st-]")].every(e => !/^st-(t|p)-/.test(e.id) ? e.closest(".st-panel") : true)), "every figure is in a tab");
+    for (const t of TABS) {
+      await page.click(`#st-t-${t}`);
+      ok((await shown(page)).join() === t && await page.evaluate(x => location.hash === "#" + x && document.querySelectorAll('[role=tab][aria-selected="true"]').length === 1, t), t + ": opens, and is in the address");
+      ok(!/NaN|undefined|null|Infinity/.test(await text(page, "st-p-" + t)), t + ": no broken numbers");
+      await page.screenshot({path: path.join(SHOTS, `desktop-${t}.png`), fullPage: true});
+    }
+    await page.focus("#st-t-numbers"); await page.keyboard.press("ArrowRight");
+    ok((await shown(page)).join() === "overview" && await page.evaluate(() => document.activeElement.id === "st-t-overview" && document.activeElement.tabIndex === 0), "arrow keys move between tabs and wrap around");
+    await page.keyboard.press("End"); ok((await shown(page)).join() === "numbers", "End goes to the last tab");
+    // further down one tab, the next one starts at its top, under the row
+    await page.evaluate(() => window.scrollTo(0, 900)); await page.click("#st-t-use"); await page.waitForTimeout(100);
+    ok(await page.evaluate(() => { const b = document.querySelector(".st-tabs").getBoundingClientRect(), p = document.getElementById("st-p-use").getBoundingClientRect(); return b.top >= 60 && Math.abs(p.top - b.bottom) < 12; }), "the row stays under the top bar, and a new tab starts at its top");
+    ok(await page.evaluate(() => [...document.querySelectorAll("#st-p-use .st-hf")].some(e => e.style.width === "100%")), "bars drawn in a tab that was hidden have their widths");
+
+    const g = await text(page, "st-glance"), sumNew = L[30].days.reduce((a, r) => a + r.signups, 0);
+    ok(g.includes(`New Accounts${sumNew}Up from 180`) && /Decks Studied[\d,]+Down from 1,800/.test(g), "this period against the one before: " + g);
+    ok(/Next Milestone2,5001,840 accounts now\. Around \w+ \d+, \d{4} at this pace/.test(g), "the next milestone, at this pace");
+    ok(/Made an account270100%Confirmed email25193%Added something19873%Set up in 24 hours9234%Here after a week9646%Here after a month0too earlyPaying114%/.test(await text(page, "st-journey")), "the journey, in order; later steps are of the accounts old enough: " + await text(page, "st-journey"));
+    ok(/TikTok120/.test(await text(page, "st-sources")) && /Link: reel exam60/.test(await text(page, "st-sources")) && !/from/i.test(await text(page, "st-features")), "where new devices came from, your own link by name, apart from the features");
+    ok(/This week610\+70/.test(await text(page, "st-recent")) && /1 to 4 weeks ago400−20/.test(await text(page, "st-recent")), "when accounts were last active, with the change");
+    ok(/5 set to end/.test(await text(page, "st-plan-mix")) && /Website 40 · App Store 14 · Google Play 4/.test(await text(page, "st-plan-mix")), "the plan mix");
+    ok(/Paying126%On gifted Pro2011%Free, still active6132%Free, gone quiet9751%/.test(await text(page, "st-after")), "after the free weeks");
+    ok(/Microsoft90\(11\)/.test(await text(page, "st-signin")) && /Canvas410\+30/.test(await text(page, "st-lms")) && /School Sync38%\+100/.test(await text(page, "st-connect")), "sign-in methods, school systems and connected features");
+    ok(/^Monday/.test(await text(page, "st-weekday")) && /Sunday[\d.]+$/.test(await text(page, "st-weekday")), "days of the week, Monday first");
+    // a year: weeks, not 364 slivers
+    await page.selectOption("#st-days", "364"); await page.waitForFunction(() => document.querySelectorAll("#st-charts-new .st-chart:first-child .st-bar").length === 52);
+    ok((await shown(page)).join() === "use", "changing the period keeps the tab");
+    await page.click("#st-t-new"); await page.hover("#st-charts-new .st-chart:first-child .st-bar:nth-of-type(10) .st-hit", {force: true, timeout: 5000});
+    ok(/Week of/.test(await page.textContent("#st-charts-new .st-tip:not([hidden])")), "a year shows 52 weeks, and the pointer names the week");
+    ok(/Each Week's New Accounts/.test(await text(page, "st-p-back")) && await page.$$eval("#st-cohorts tbody tr", r => r.length) === 52, "new accounts by week over a year");
+    await page.click("#st-t-new"); await page.screenshot({path: path.join(SHOTS, "desktop-new-year.png"), fullPage: true});
+    ok(!page.errs.length, "no page errors: " + page.errs.join(" | ")); await ctx.close();
+
+    ({ctx, page} = await open(390, 844, L, M, {hash: "#plans", dark: true}));
+    ok((await shown(page)).join() === "plans", "an address with a tab opens on it");
+    ok(await page.evaluate(() => { const b = document.querySelector(".st-tabs").getBoundingClientRect(), t = document.getElementById("st-t-health"); t.click(); const r = t.getBoundingClientRect(); return r.left >= b.left - 1 && r.right <= b.right + 1; }), "on a phone the open tab is kept in view");
+    for (const t of TABS) { await page.evaluate(x => document.getElementById("st-t-" + x).click(), t); ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), t + ": fits a phone"); await page.screenshot({path: path.join(SHOTS, `phone-${t}.png`), fullPage: true}); }
+    ok(!page.errs.length, "no page errors on a phone: " + page.errs.join(" | ")); await ctx.close();
+
+    ({ctx, page} = await open(1280, 900, {any: EMPTY}, {any: EMPTY_MORE}));
+    ok(!/NaN|undefined|null|Infinity/.test(await text(page, "st-body")) && /No one is paying yet/.test(await text(page, "st-plan-mix")) && !page.errs.length, "with next to no data: plain notes, no broken numbers: " + page.errs.join(" | ") + ((await text(page, "st-body")).match(/.{60}(NaN|undefined|null|Infinity).{20}/g) || []).join(" / "));
+    await ctx.close();
+    ({ctx, page} = await open(1280, 900, L, "missing"));
+    ok((await Promise.all(NEW.map(i => text(page, i)))).every(t => /Run supabase-stats-more\.sql to see this/.test(t)) && /New Accounts/.test(await text(page, "st-glance")) && !page.errs.length, "before the SQL is run: those cards say so, the rest works");
+    await ctx.close();
+    // the website carries where a visit came from in its links to the app, stores nothing, and not with Global Privacy Control
+    const link = async (url, referer, gpc) => {
+      const c = await browser.newContext(); if (gpc) await c.addInitScript(() => Object.defineProperty(navigator, "globalPrivacyControl", {get: () => true}));
+      await c.route(`${SITE}/**`, route => { const f = path.join(ROOT, new URL(route.request().url()).pathname); fs.existsSync(f) && fs.statSync(f).isFile() ? route.fulfill({status: 200, contentType: TYPES[path.extname(f)] || "text/plain", body: fs.readFileSync(f)}) : route.fulfill({status: 404, body: ""}); });
+      const p = await c.newPage(); await p.goto(SITE + url, referer ? {referer} : {});
+      const r = await p.evaluate(() => { const a = document.querySelector('a[href="/website/account/"]'), m = document.createElement("a"); m.href = "https://example.com/x"; document.body.appendChild(m); document.addEventListener("click", e => e.preventDefault()); a.click(); m.click(); return [new URL(a.href).search, m.href, localStorage.length + document.cookie.length]; });
+      await c.close(); return r;
+    };
+    assert.deepStrictEqual(await link("/website/terms.html", "https://www.tiktok.com/"), ["?src=tiktok", "https://example.com/x", 0]); ok(true, "the website's links carry the kind of site the visit came from; other sites' links don't; nothing is stored");
+    ok((await link("/website/terms.html?src=reel_exam", "https://www.tiktok.com/"))[0] === "?src=reel_exam", "your own word in the link wins");
+    ok((await link("/website/terms.html", "https://www.tiktok.com/", true))[0] === "" && (await link("/website/terms.html"))[0] === "", "not with Global Privacy Control, and nothing when there's nothing to tell");
+  } finally { await browser.close(); }
+  console.log(`\nstats-tabs: ${n} checks passed`);
+})().catch(e => { console.error(e); process.exit(1); });
