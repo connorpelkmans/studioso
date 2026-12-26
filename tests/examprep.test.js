@@ -369,6 +369,18 @@ ok(dates(mk(14))[0] === T0 && dates(mk(14)).length >= 6, "14 days starts today")
   eq(up.pct, R.pct - 15, "a shift moves the effort-based figure");
   eq(E.predict({topics, ready: {pct: null, byTopic: {}}, sessions: []}).pct, null, "no readiness: no forecast");
 }
+// size: a plan shorter than the study the exam needs counts for its share, and never for more than it did
+{
+  const topics = [{id: "a", conf: "ok", links: [{k: "deck", id: "d1"}]}, {id: "b", conf: "weak", links: []}], decks = {d1: {mastery: 0.5}};
+  const sess = done => [{topicIds: ["a"], min: 60, done, date: "2026-03-02"}, {topicIds: ["b"], min: 60, done, date: "2026-03-02"}, {topicIds: ["b"], min: 30, done: false, date: "2026-03-09"}];
+  const measured = {a: [{right: 7, total: 10, date: "2026-03-01"}]};
+  const at = (done, size, m) => { const sessions = sess(done), R = E.readiness({topics, sessions, decks, size}); return [R.pct, E.predict({topics, ready: R, sessions, measured: m || {}, size}).pct]; };
+  [true, false].forEach(done => [undefined, measured].forEach(m => {
+    const plain = at(done, undefined, m); eq(at(done, 1, m), plain, "a big enough plan: the same figures as without a size");
+    let last = plain; [0.9, 0.6, 0.3, 0.1].forEach(k => { const v = at(done, k, m); ok(v[0] <= last[0] && v[1] <= last[1], `size ${k} never raises readiness or the forecast: ${last} to ${v}`); last = v; });
+  }));
+  ok(at(true, 0.3)[1] < at(true)[1] - 10, "every session done of a plan a third the size: clearly lower");
+}
 // calibrate: how far this student's forecasts have been off, shrunk while there are few
 {
   eq(E.calibrate([]), 0, "no history: no shift");

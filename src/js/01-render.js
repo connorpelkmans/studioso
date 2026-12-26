@@ -475,6 +475,13 @@ function formTyped(form){
   return big || n >= 2;
 }
 dlg.addEventListener("input", e => { if (e.isTrusted && e.target) e.target.__typed = true; }, true);
+/* Runs fn once this sheet (node, its element) has really gone. A dialog's close event comes a moment after it closes, so when one sheet closes
+   and the next opens at once, the first one's event arrives with the second already showing: that one isn't this sheet's, and letting go
+   then would leave a sheet on screen whose buttons do nothing */
+function sheetGone(node, fn){
+  const f = () => { if (dlg.open && node && node.isConnected) return; dlg.removeEventListener("close", f); fn(); };
+  dlg.addEventListener("close", f);
+}
 function openSheet(html, onSubmit){
   // another sheet opening over one with work in it sets that one aside; one just closed in code (its close event still to come) is let go
   if (keepShown() || (KEEP && keepAway)) keepPark(); else keepLetGo();
@@ -622,7 +629,7 @@ function taskView(t0){
     const tags = [`<span class="occv-tag">${esc(t.type || "Task")}</span>`, `<span class="occv-tag${done ? " ok" : ""}">${esc(statusLabels(t.type)[t.status] || t.status)}</span>`,
       t.priority && t.priority !== "med" ? `<span class="occv-tag${t.priority === "urgent" || t.priority === "high" ? " warn" : ""}">${esc(PRIO[t.priority] + (ms ? " Importance" : " Priority"))}</span>` : "", late ? `<span class="occv-tag warn">Late</span>` : ""].join("");
     const band = c ? `<span class="occv-ic" aria-hidden="true">${courseRingHtml(c)}</span><b>${esc(courseLabel(c))}</b>` : `<span class="occv-ic" aria-hidden="true">${typeIcon(t.type)}</span><b>${esc(t.type || "Task")}</b>`;
-    const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
+    const hint = !drag ? (p.ms ? `Progress comes from its milestones: ${p.done} of ${p.total} done.` : p.draft ? `Progress comes from your draft in Writing Studio. Checklist: ${p.done} of ${p.total} done.` : `Progress comes from the checklist: ${items.filter(i => i.done).length} of ${items.length} done.`)
       : "";
     // Exams: readiness measured from your results comes first; the slider is how ready you feel, and a big gap between them is pointed out
     const xr = ms && !done ? examReadiness(t) : null, feelLbl = ms ? "How Ready You Feel" : cfg.prog || "Progress";
@@ -797,7 +804,8 @@ function taskForm(t, preset = {}){
       status: fd.get("status") || "todo", priority: fd.get("priority") || "med",
       notes: String(fd.get("notes") || ""), hours: !cfg.hours || hours === "" || hours === null ? null : Number(hours),
       checklist: items.filter(i => i.text.trim()).map(i => ({id: i.id, text: i.text.trim(), done: !!i.done})),
-      pct: Number(fd.get("pct") || 0), dependsOn: deps.slice(),
+      // (the slider goes in tens: left alone, it keeps the exact progress, e.g. the 71% a paper's draft set)
+      pct: !isNew && fd.get("pct") === pct0 ? Math.round(Number(t.pct) || 0) : Number(fd.get("pct") || 0), dependsOn: deps.slice(),
       weight: isNum(fd.get("weight")) && Number(fd.get("weight")) > 0 ? Math.min(100, Number(fd.get("weight"))) : null,
       // extra credit: the weight is what it can add on top of 100% (normTask keeps it only with a weight)
       xc: !!fd.get("xc"),
@@ -871,7 +879,7 @@ function taskForm(t, preset = {}){
   };
   const drawCl = () => {
     const pw = $("#pctWrap"); if (pw) pw.hidden = isNew || (items.length > 0 && !MILESTONE(curType()));
-    const pc = $("#pctFromCl"); if (pc) { pc.hidden = isNew || !(items.length > 0 && !MILESTONE(curType())); pc.textContent = `Progress comes from the checklist in Advanced Settings: ${items.filter(i => i.done).length} of ${items.length} done.`; }
+    const pc = $("#pctFromCl"); if (pc) { pc.hidden = isNew || !(items.length > 0 && !MILESTONE(curType())); const p = progress(Object.assign({}, t, {checklist: items})); pc.textContent = p.draft ? `Progress (${Math.round(p.frac * 100)}%) comes from your draft in Writing Studio. Checklist: ${p.done} of ${p.total} done.` : `Progress comes from the checklist in Advanced Settings: ${p.done} of ${p.total} done.`; }
     if (typeof advSummary === "function" && $("#advSum")) advSummary();
     list.innerHTML = items.map((i, n) => `<li class="${i.done ? "done" : ""}"><input type="checkbox" data-i="${n}" ${i.done ? "checked" : ""} aria-label="Done"><input type="text" data-i="${n}" value="${esc(i.text)}" data-noenter aria-label="Step ${n + 1}"><button type="button" class="x-btn" data-rm="${n}" aria-label="Remove step">${CLOSE}</button></li>`).join("");
   };
@@ -880,7 +888,7 @@ function taskForm(t, preset = {}){
   list.addEventListener("input", e => { const n = e.target.dataset.i; if (e.target.type === "text" && n != null) items[n].text = e.target.value; });
   list.addEventListener("click", e => { const b = e.target.closest("[data-rm]"); if (b) { items.splice(Number(b.dataset.rm), 1); drawCl(); } });
   const add = () => { const inp = $("#clNew"), v = inp.value.trim(); if (!v) return; items.push({id: uid(), text: v, done: false}); inp.value = ""; drawCl(); inp.focus(); };
-  const pctIn = dlg.querySelector("input[name=pct]");
+  const pctIn = dlg.querySelector("input[name=pct]"), pct0 = pctIn.value;
   const pctHint = () => {
     const v = Number(pctIn.value);
     const xr = MILESTONE(curType()) && state.tasks[t.id] ? examReadiness(state.tasks[t.id]) : null;

@@ -755,7 +755,7 @@ function openWeek(ws, o){
   showSheet(); return true;
 }
 function openDay(d){ SH = {kind: "day", key: d, pv: null, focus: false}; showSheet(); }
-dlg.addEventListener("close", () => { SH = null; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".cr-sheet")) return; SH = null; });   // (another sheet's close: sheetGone, 01-render)
 
 /* Moving work */
 function changeFor(mv){

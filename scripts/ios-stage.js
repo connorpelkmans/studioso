@@ -334,6 +334,8 @@ if (fs.existsSync(path.join(wrap, "ios")) && fs.existsSync(cli)) {
   try { hapticsCheck(); } catch (e) { console.log("ios-stage: couldn't check haptics: " + e.message); }
   // Background App Refresh for the widgets: AppDelegate.swift registers the task at launch (scripts/ios-bgrefresh.js)
   try { require("./ios-bgrefresh").setupBackgroundRefresh(wrap); } catch (e) { console.log("ios-stage: couldn't turn on Background App Refresh: " + e.message); }
+  // Apple's cloud model needs an entitlement that only Xcode can add: say so when it's missing (scripts/ios-apple-cloud.js)
+  try { require("./ios-apple-cloud").checkProject(wrap); } catch (e) { console.log("ios-stage: couldn't check for Apple's cloud model: " + e.message); }
   console.log("ios-stage: synced into the Xcode project. Open it with: cd ios-wrapper && npx cap open ios");
 } else if (fs.existsSync(path.join(wrap, "ios"))) {
   // The Xcode project is there but Capacitor isn't installed beside it: nothing above copied the new app into the project, so a

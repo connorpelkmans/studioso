@@ -1902,6 +1902,7 @@ body.cap-drag::after{content:"Drop a photo to capture its tasks";position:fixed;
 .pp-fc-day small{color:var(--muted)}
 .pp-fc-arrow{font-size:1.4rem;color:var(--muted);padding-bottom:4px}
 .pp-fc-why{margin:0;font-size:.9rem;color:var(--muted)}
+.pp-fc-dday{gap:4px}.pp-fc-dday p,.pp-fc-size{margin:0}
 .pp-fc-tip{margin:0;padding:8px 10px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:.92rem}
 .pp-fc-next{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:0}
 .pp-fc-btns{display:flex;gap:8px;flex-wrap:wrap}
@@ -11984,13 +11985,18 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .c2-box > .pp-exams li{flex-wrap:nowrap}
 .c2-box > .pp-exams .pp-ex-main{flex:1 1 auto;min-width:0}
 .c2-box > .pp-exams li > .btn{flex:none;white-space:nowrap}
-/* Writing Studio on phones: the tabs scroll sideways; the last one was simply cut ("Outlin"). Tighter tabs show more,
-   and the edge fades so the strip reads as one that scrolls. The fade goes once you reach the end */
+/* Writing Studio on phones: all seven tabs fit from 375px up (smaller, without the counts, which the page under them
+   says, and a done stage's tick sits over its name). On a narrower one they scroll sideways and the edge fades so the strip reads as one
+   that scrolls. The fade goes once you reach the end */
 @property --ws-fade{syntax:"<length>";inherits:false;initial-value:32px}
 @keyframes ws-fade{to{--ws-fade:0px}}
 @media (max-width:560px){
   .ws-bar .ws-tabs{gap:0;-webkit-mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - var(--ws-fade) - 1px),transparent)}
-  .ws-bar .ws-tabs .ws-tab{padding:9px 5px}
+  .ws-bar .ws-tabs.is-all{justify-content:space-between;-webkit-mask-image:none;mask-image:none}
+  .ws-bar .ws-tabs .ws-tab{position:relative;padding:12px 2.5px;font-size:.8rem}
+  .ws-bar .ws-tabs .ws-n{display:none}
+  .ws-bar .ws-tabs .ws-tk{position:absolute;top:1px;left:50%;margin:0;transform:translateX(-50%);line-height:0}
+  .ws-bar .ws-tabs .ws-tk svg{width:10px;height:10px}
   @supports (animation-timeline:scroll()){.ws-bar .ws-tabs{animation:ws-fade linear both;animation-timeline:scroll(self inline);animation-range:calc(100% - 40px) 100%}}
 }
 /* Last week in review on phones: three actions did not fit one row, so Skip This Week dropped alone onto a second.
@@ -13244,6 +13250,12 @@ p.pr-wait{flex-direction:row}
 .pr-rbar i{position:absolute;left:0;top:0;bottom:0;border-radius:7px;background:#36B37E}
 .pr-rbar i.t-warn{background:#F5A623}.pr-rbar i.t-over{background:#E5484D}
 .pr-rbar em{position:absolute;top:-3px;bottom:-3px;width:2px;margin-left:-1px;background:var(--ink)}
+.pr-rbar small{position:absolute;top:50%;translate:0 -50%;font:600 .7rem/1 var(--display);color:color-mix(in srgb,#8A5A00 75%,var(--ink));white-space:nowrap}
+.pr-lasttip{margin:0;font-size:.86rem;line-height:1.4;text-align:start}
+.pr-plainl{margin:0}
+.pr-parts{display:inline-flex;align-items:center;gap:6px;font-size:.86rem}
+.pr-parts select{height:36px;min-height:0;width:auto;padding:0 28px 0 12px;line-height:1.2}
+.pr-ftype.is-plain{background:var(--muted)}
 .pr-rt{font:700 .82rem var(--display);text-align:end;font-variant-numeric:tabular-nums}
 .pr-dtop{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
 .pr-dpic{width:min(280px,100%);flex:none}
@@ -13352,7 +13364,7 @@ button.pr-stat{cursor:pointer}
 .pr-coach-btn{background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 9%,var(--surface));border-color:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 30%,var(--line))}
 .pr-coach-btn svg{color:var(--pc,var(--accent,#7A4FD6))}
 .pr-coach[hidden]{display:none}
-.pr-coach{display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:18px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 28%,var(--line))}
+.pr-coach{scroll-margin:14px;display:flex;flex-direction:column;gap:8px;padding:16px 18px;border-radius:18px;background:color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 7%,var(--surface));border:1px solid color-mix(in srgb,var(--pc,var(--accent,#7A4FD6)) 28%,var(--line))}
 .pr-coach p{margin:0;line-height:1.55}
 .pr-coach-h{display:flex;align-items:center;gap:8px;color:var(--pc,var(--accent,#7A4FD6))}
 .pr-coach-h b{color:var(--ink);font:700 1rem var(--display)}

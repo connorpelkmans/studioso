@@ -58,7 +58,7 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       // while it records, the tile says so; once there's a recording, it opens the class
       await page.evaluate(() => { window.__live = SBLEC.live; SBLEC.live = () => ({cid: "c1", t0: Date.now() - 12 * 60000}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.evaluate(() => document.querySelector(".dtl-act").textContent) === "Rec · 12m", "while it records: Rec · 12m on the tile");
-      await page.evaluate(() => { SBLEC.live = window.__live; const s = JSON.parse(localStorage.getItem("coursework:v2")); s.files = [{id: "lf1", name: "PHYS 101 Lecture", courseId: "c1", folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: "Recorded"}]; localStorage.setItem("coursework:v2", JSON.stringify(s)); });
+      await page.evaluate(() => { SBLEC.live = window.__live; const s = JSON.parse(localStorage.getItem("coursework:v2")); s.files = [{id: "lf1", name: "PHYS 101 Lecture", courseId: "c1", folderId: "lectures", kind: "file", created: Date.now(), updated: Date.now(), desc: "Recorded"}]; localStorage.setItem("coursework:v2", JSON.stringify(s)); Storage.prototype.setItem = () => {}; /* the page being left can't save its own copy over it */ });
       // (after the reload the tile can still be the first one drawn for a moment; a fixed 800 ms wait wasn't always enough)
       await page.reload(); await page.waitForSelector(".dtl-act", {state: "attached"}); await page.waitForFunction(() => document.querySelector(".dtl-act.rec-done"), null, {timeout: 10000}).catch(() => {});
       ok(await page.evaluate(() => document.querySelector(".dtl-act").textContent) === "✓ Transcript", "with a recording: ✓ Transcript");

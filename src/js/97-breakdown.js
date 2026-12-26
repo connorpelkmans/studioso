@@ -834,7 +834,7 @@ function show(S){
   if (!S.kind) S.kind = BD.detectKind(S.title, S.text);
   openSheet(sheetHtml(S));
   S.root = dlg.querySelector(".bd-sheet");
-  const arm = () => dlg.addEventListener("close", () => { if (CUR === S) CUR = null; }, {once: true});
+  const arm = () => sheetGone(S.root, () => { if (CUR === S) CUR = null; });
   arm();
   // tapping away keeps a plan you've worked on (or one AI is still writing); Cancel or Create clears it
   S.root.addEventListener("input", () => { S.touched = true; }); S.root.addEventListener("change", () => { S.touched = true; });
