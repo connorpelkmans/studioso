@@ -16450,7 +16450,7 @@ const SFX = (() => {
   const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
     "bokeh neon candy arcade gaming music reading baking photography valentines ramadan holi stpatricks easter july4 newyear midautumn halloween " +
     "diadelosmuertos mexico brazil diwali koi jelly aquarium marinebio biology bamboo lavenderfields greenhouse rainforest nursing compsci engineering " +
-    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
+    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece cityofgold dragonpeak atlantis").split(" ");
   const hasTheme = id => THEMES.indexOf(id) >= 0;
   // the event sounds (sounds/ev/) and how many takes of each
   const EVN = {acorn: 3, ball: 2, bats: 1, bee: 2, beep: 1, blip: 4, bloom: 5, bloop: 3, buzz: 2, candle: 1, chalk: 3, chip: 2, chuff: 3, clink: 3, clunk: 1, coins: 2, crack: 1, crackle: 4, crystal: 3, dip: 1, dough: 1, drip: 1, drop: 3, erupt: 1, flap: 3, ghost: 1, gull: 2, gust: 1, jingle: 1, lamp: 3, lantern: 3, lights: 1, note: 5, page: 3, paper: 2, peep: 2, peg: 3, pencil: 3, pin: 2, plop: 3, poof: 3, popcorn: 2, ring: 2, rumble: 3, shutter: 1, splash: 1, stamp: 1, swoosh: 3, tap: 2, toss: 1, whoomp: 1};
@@ -91699,6 +91699,7 @@ var SOUNDS_HOOK = hook;
     writing: "library 1, birds .4 | library 1, fire .6", concert: "pad 1, library .3", track: "wind .8, birds .5 | wind .6, crickets .6",
     math: "pad 1, brown .4", chem: "library .8, stream .4", observatory: "wind .6, crickets .8 | wind .5, pad .6", ruins: "ocean .7, wind .6, birds .3 | ocean .7, crickets .6",
     valley: "wind 1, birds .6 | wind .8, crickets .6", sketchcity: "library 1, city .4",
+    cityofgold: "stream 1, birds .7 | stream .8, crickets .8, fire .4", dragonpeak: "wind .8, stream .4, birds .3 | wind .7, pad .5", atlantis: "ocean .7, pad .6 | pad .8, ocean .5, brown .3",
     onsen: "stream 1, snow .5 | stream .9, snow .4, crickets .3", rainforest: "birds 1, rain .45, stream .4 | crickets 1, rain .5, stream .4", tidepool: "ocean 1, wind .35, birds .25 | ocean 1, crickets .35", volcano: "ocean .8, wind .5, birds .35 | ocean .7, fire .45, crickets .4", savanna: "wind 1, birds .5 | wind .7, crickets 1",  // sounds-n1
     pride: "city 1, birds .5 | city 1, crickets .5", graduation: "birds .9, wind .5 | crickets 1, wind .4", birthday: "cafe .6, pad .6 | pad .8, fire .5", geology: "stream .6, pad .7 | pad .9, stream .5",  // sounds-n5
     film: "pad .8, library .5 | pad .9, city .3", culinary: "cafe 1, fire .4 | cafe .7, fire .6", marinebio: "ocean .8, stream .5, brown .3 | ocean .7, pad .5",  // sounds-n6

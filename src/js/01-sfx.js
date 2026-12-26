@@ -274,7 +274,7 @@ const SFX = (() => {
   const THEMES = ("winter xmas spring summer autumn thanksgiving canada ocean sakura japan forest galaxy arctic lemonade mint lunarnewyear cafe sunset " +
     "bokeh neon candy arcade gaming music reading baking photography valentines ramadan holi stpatricks easter july4 newyear midautumn halloween " +
     "diadelosmuertos mexico brazil diwali koi jelly aquarium marinebio biology bamboo lavenderfields greenhouse rainforest nursing compsci engineering " +
-    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece").split(" ");
+    "education justice chem sketchcity volcano geology film culinary pottery campfire nighttrain hanukkah morocco egypt italy greece cityofgold dragonpeak atlantis").split(" ");
   const hasTheme = id => THEMES.indexOf(id) >= 0;
   // the event sounds (sounds/ev/) and how many takes of each
   const EVN = {acorn: 3, ball: 2, bats: 1, bee: 2, beep: 1, blip: 4, bloom: 5, bloop: 3, buzz: 2, candle: 1, chalk: 3, chip: 2, chuff: 3, clink: 3, clunk: 1, coins: 2, crack: 1, crackle: 4, crystal: 3, dip: 1, dough: 1, drip: 1, drop: 3, erupt: 1, flap: 3, ghost: 1, gull: 2, gust: 1, jingle: 1, lamp: 3, lantern: 3, lights: 1, note: 5, page: 3, paper: 2, peep: 2, peg: 3, pencil: 3, pin: 2, plop: 3, poof: 3, popcorn: 2, ring: 2, rumble: 3, shutter: 1, splash: 1, stamp: 1, swoosh: 3, tap: 2, toss: 1, whoomp: 1};
