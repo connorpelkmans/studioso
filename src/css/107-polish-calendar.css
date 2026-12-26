@@ -1,1 +1,8 @@
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 14. Short events. A one-hour block has room for a title, a time and a place, one line each: a name that ran to a second line was
+   squeezed, its second line sliced through on top of the time. There it's one line ending in "…" (the whole name is in its tooltip).
+   With no place to show, or a longer block, two lines still fit.
+   (Cut by the letter, not by a clamp, which drops the whole second word) */
+.sch-b.sch-short > b{min-height:1.24em}
+@container (max-height:56px){.sch-b.sch-short > b:has(~ span ~ span){display:block!important;white-space:nowrap;text-overflow:ellipsis}}
