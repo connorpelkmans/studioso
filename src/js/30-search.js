@@ -194,9 +194,10 @@
   }
 
   /* Everything that isn't a file's contents */
-  const GROUPS = [["tasks", "Tasks"], ["writing", "Writing Studio"], ["courses", "Courses"], ["cards", "Flashcards"], ["notes", "Notes"], ["schedule", "Events and Classes"], ["files", "Files"], ["study", "Study Sets and Quizzes"], ["actions", "Actions"]];
+  // (in the order results are shown: the student's own work first, the app's features last)
+  const GROUPS = [["ask", "Ask"], ["tasks", "Tasks"], ["courses", "Courses"], ["schedule", "Events and Classes"], ["notes", "Notes"], ["writing", "Writing Studio"], ["files", "Files"], ["cards", "Flashcards"], ["study", "Study Sets and Quizzes"], ["actions", "Actions"]];
   const GLABEL = Object.fromEntries(GROUPS);
-  const CHIP = {all: "All", tasks: "Tasks", courses: "Courses", cards: "Flashcards", notes: "Notes", schedule: "Schedule", files: "Files", study: "Study Sets", actions: "Actions"};
+  const CHIP = {all: "All", tasks: "Tasks", courses: "Courses", schedule: "Schedule", notes: "Notes", files: "Files", cards: "Flashcards", study: "Study Sets", actions: "Actions"};
   const cName = id => { const c = courseOf(id); return c ? `${c.code || ""} ${c.name || ""}` : ""; };
   const lecText = f => f && f.folderId === "lectures" && f.tr ? String((f.lec && f.lec.org) || f.tr.text || "").trim() : "";
   function actionsList(){
@@ -839,8 +840,9 @@
     });
     // a course is known by its code as much as its name: "biol" or "PSYC 1010" puts the course itself first, ahead of everything
     // tagged with it (the code is in every one of those, so on its own it weighed little and the course came 11th)
+    let byCode = false;
     { const qk = fq.replace(/\s+/g, ""), top = hits.reduce((m, h) => Math.max(m, h.s), 0);
-      if (qk.length > 1) hits.forEach(h => { const k = h.doc.code && fold(h.doc.code).replace(/\s+/g, ""); if (k && k.startsWith(qk)) h.s = Math.max(h.s, top * (k === qk ? 1.1 : 1.05)); }); }
+      if (qk.length > 1) hits.forEach(h => { const k = h.doc.code && fold(h.doc.code).replace(/\s+/g, ""); if (k && k.startsWith(qk)) { byCode = true; h.s = Math.max(h.s, top * (k === qk ? 1.1 : 1.05)); } }); }
     hits = hits.filter(h => pass(h.doc));
     ch = ch.filter(h => pass(h.doc) && state.files[h.doc.fid]);
     const rows = [];
@@ -857,20 +859,27 @@
     const groups = new Map();
     rows.forEach(r => { const g = r.doc.g; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
     groups.forEach(list => list.sort((a, b) => b.s - a.s));
-    const out = [...groups].map(([g, list]) => ({g, list, best: list[0].s}));
+    const out = [...groups].map(([g, list]) => ({g, list}));
     if (S.type === "all" || S.type === "actions") {
       let ag = out.find(x => x.g === "actions");
-      if (!ag && !S.course) { ag = {g: "actions", list: [], best: 0}; out.push(ag); }
+      if (!ag && !S.course) { ag = {g: "actions", list: []}; out.push(ag); }
       if (ag) {
         const extra = [{doc: {g: "actions", type: "filter", id: "filter-board", title: `Filter the Board for “${q.trim()}”`, text: "Show only the Board cards that match"}, s: 0}];
         if (["files", "notes", "flashcards"].includes(ui.tab)) extra.push({doc: {g: "actions", type: "filter", id: "filter-page", tab: ui.tab, title: `Filter This Page for “${q.trim()}”`, text: "Keep the " + ui.tab + " page filtered by this"}, s: 0});
         const askRow = {doc: {g: "actions", type: "ask", id: "ask", title: `Ask: “${q.trim()}”`, text: semOn() ? "Find things by meaning, with a short answer" : aiReady() ? "Find related things and get a short answer" : "Find related things, even with different words"}, s: 0};
-        if (looksLikeQuestion(q)) { ag.list.unshift(askRow); ag.best = Math.max(ag.best, 99); } else extra.push(askRow);
+        // a question leads with Ask, on its own above the results
+        if (looksLikeQuestion(q)) { if (S.type === "all") out.push({g: "ask", list: [askRow]}); else ag.list.unshift(askRow); } else extra.push(askRow);
         ag.list.push(...extra);
       }
     }
+    // The groups keep one order whatever matched best: "exam" gave a French flashcard, then the app's own features, with ten exams
+    // below them. Two exceptions: a course's code ("biol") puts the course itself above its tasks, and an action asked for by name
+    // ("dark mode", "settings") comes first when nothing of the student's own has those words in its title
     const ord = Object.fromEntries(GROUPS.map(([g], i) => [g, i]));
-    out.sort((a, b) => (b.best - a.best) || (ord[a.g] - ord[b.g]));
+    if (byCode && out.some(x => x.g === "courses")) ord.courses = ord.tasks - 0.5;
+    const named = x => x.list.some(h => h.s > 0 && fold(h.doc.title || "").includes(fq));
+    if (fq.length > 2 && out.some(x => x.g === "actions" && named(x)) && !out.some(x => x.g !== "actions" && named(x))) ord.actions = ord.tasks - 1;
+    out.sort((a, b) => ord[a.g] - ord[b.g]);
     return {P, groups: out.filter(x => x.list.length)};
   }
   // Passages for Ask With AI
