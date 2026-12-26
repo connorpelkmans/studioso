@@ -18,18 +18,18 @@
     theme: "theatre",
     companions: [
       {
-        id: "theatre-encore", name: "Encore", kind: "Velvet Curtain", pose: "stand", wearColor: "#1C6068", scarfOverArms: true,
+        id: "theatre-encore", name: "Encore", kind: "Velvet Curtain", pose: "stand", wearColor: "#14798D", scarfOverArms: true,
         bio: "The house curtain from a very small theater. He opens early because he likes to see who comes in.",
         idle: ["sway", "wave", "topBob"], cheer: "bounce",
         parts: {
           feet: `<path d="M41 103Q41 98 48 98H55Q57 104 56 110H40Q36.6 110 37 107Q38 103.6 41 103Z" fill="#5A3823" ${O}/><path d="M79 103Q79 98 72 98H65Q63 104 64 110H80Q83.4 110 83 107Q82 103.6 79 103Z" fill="#5A3823" ${O}/><path d="M41 105.4Q44 103.4 47 104.2M79 105.4Q76 103.4 73 104.2" fill="none" stroke="#A9764A" stroke-width="1.8" stroke-linecap="round"/>`,
-          body: `${LG("theatre-encore-b", [[0, "#D8413F"], [0.55, "#B8282F"], [1, "#8C1A25"]])}<defs><clipPath id="theatre-encore-c"><path d="${CUR}"/></clipPath></defs>
+          body: `${LG("theatre-encore-b", [[0, "#D94A73"], [0.55, "#C62B57"], [1, "#8F1A40"]])}<defs><clipPath id="theatre-encore-c"><path d="${CUR}"/></clipPath></defs>
             <path d="${CUR}" fill="#FFF1D6"/>
             <g clip-path="url(#theatre-encore-c)"><path d="M30 97.4H90V112H30Z" fill="#C98F52"/><path d="M30 97.4H90M52 98L50 108M68 98L70 108" stroke="#8C5D35" stroke-width="1.8"/>
-              ${[1, -1].map(s => `<g transform="translate(${s > 0 ? 0 : 120} 0) scale(${s} 1)"><path d="${DRAPE}" fill="url(#theatre-encore-b)" stroke="${INK}" stroke-width="2.6"/><path d="M35 40Q36 64 36.4 82Q33 92 28 102L34 104Q39 92 38.6 82Q42 60 42 40Z" fill="#7C1420" opacity=".55"/><path d="M46.4 46Q43.6 56 40 64" fill="none" stroke="#7C1420" stroke-width="2.6" stroke-linecap="round" opacity=".6"/><path d="M32.6 48Q33 62 34.6 72" fill="none" stroke="#F08A72" stroke-width="2" stroke-linecap="round" opacity=".8"/></g>`).join("")}</g>
+              ${[1, -1].map(s => `<g transform="translate(${s > 0 ? 0 : 120} 0) scale(${s} 1)"><path d="${DRAPE}" fill="url(#theatre-encore-b)" stroke="${INK}" stroke-width="2.6"/><path d="M35 40Q36 64 36.4 82Q33 92 28 102L34 104Q39 92 38.6 82Q42 60 42 40Z" fill="#7A1136" opacity=".55"/><path d="M46.4 46Q43.6 56 40 64" fill="none" stroke="#7A1136" stroke-width="2.6" stroke-linecap="round" opacity=".6"/><path d="M32.6 48Q33 62 34.6 72" fill="none" stroke="#F08A72" stroke-width="2" stroke-linecap="round" opacity=".8"/></g>`).join("")}</g>
             <path d="M24 100.4Q28.6 104 34.4 100Q41 105.4 47 101.4M96 100.4Q91.4 104 85.6 100Q79 105.4 73 101.4" fill="none" stroke="#EAB44C" stroke-width="4" stroke-dasharray="2.2 1"/>
             <path d="${CUR}" fill="none" ${O}/>
-            <path d="${SWAG}" fill="#C5313A" ${OW(2.6)}/><path d="M34 34.6Q41 40.4 47 36.4M54 35.4Q60.4 41.4 66.6 35.4M73.6 36.4Q80 40 86 34.4" fill="none" stroke="#7C1420" stroke-width="2.2" stroke-linecap="round" opacity=".6"/><path d="${SW}" fill="none" stroke="#8F5E1C" stroke-width="5"/><path d="${SW}" fill="none" stroke="#EAB44C" stroke-width="3.8" stroke-dasharray="2.2 1"/>
+            <path d="${SWAG}" fill="#CC3862" ${OW(2.6)}/><path d="M34 34.6Q41 40.4 47 36.4M54 35.4Q60.4 41.4 66.6 35.4M73.6 36.4Q80 40 86 34.4" fill="none" stroke="#7A1136" stroke-width="2.2" stroke-linecap="round" opacity=".6"/><path d="${SW}" fill="none" stroke="#8F5E1C" stroke-width="5"/><path d="${SW}" fill="none" stroke="#EAB44C" stroke-width="3.8" stroke-dasharray="2.2 1"/>
             <path d="M23.6 28H96.4" stroke="${INK}" stroke-width="8" stroke-linecap="round"/><path d="M23.6 28H96.4" stroke="#DDA23A" stroke-width="3.4" stroke-linecap="round"/><path d="M28 27H50" stroke="#FBE3A6" stroke-width="1.4" stroke-linecap="round"/><circle cx="21.6" cy="28" r="4.6" fill="#EAB44C" ${O}/><circle cx="98.4" cy="28" r="4.6" fill="#EAB44C" ${O}/>`,
           armL: {svg: tassel, pivot: [31, 80]},
           armR: {svg: flip(tassel), pivot: [89, 80]}
@@ -51,14 +51,14 @@
         }
       },
       {
-        id: "theatre-cue", name: "Cue", kind: "Stage Mouse", pose: "sit", wearColor: "#D9992E", scarfOverArms: true,
+        id: "theatre-cue", name: "Cue", kind: "Stage Mouse", pose: "sit", wearColor: "#EFB845", scarfOverArms: true,
         bio: "Cue lives behind the ropes and knows every creaky board on the stage. The flashlight stays on until everyone has found the stairs.",
         idle: ["earTwitch", "tailSwish", "headTilt"], cheer: "hop",
         neck: [60, 78],
         parts: {
-          tail: {svg: `<path d="M80 100Q98 103 103 92Q107 81 98 77Q91 75 90.6 82Q91 87 97 86" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><g transform="rotate(24 97 74)"><path d="M92.4 72H101.6V90Q97 92.6 92.4 90Z" fill="#2B7A7E" ${O}/><path d="M90 62.4H104L101.6 72H92.4Z" fill="#D8D0C0" ${O}/><path d="M90 62.4Q97 58.6 104 62.4Q97 65.4 90 62.4Z" fill="#FFE9A8" ${OW(2.2)}/><path d="M95 76V83" stroke="#8FC9C4" stroke-width="1.8" stroke-linecap="round"/></g><path d="M80 100Q98 103 103 92Q107 81 98 77Q91 75 90.6 82Q91 87 97 86" fill="none" stroke="#EE9F90" stroke-width="3.6" stroke-linecap="round"/>`, pivot: [80, 100]},
+          tail: {svg: `<path d="M80 100Q98 103 103 92Q107 81 98 77Q91 75 90.6 82Q91 87 97 86" fill="none" stroke="${INK}" stroke-width="7.6" stroke-linecap="round"/><g transform="rotate(24 97 74)"><path d="M92.4 72H101.6V90Q97 92.6 92.4 90Z" fill="#1F8CA3" ${O}/><path d="M90 62.4H104L101.6 72H92.4Z" fill="#D8D0C0" ${O}/><path d="M90 62.4Q97 58.6 104 62.4Q97 65.4 90 62.4Z" fill="#FFE9A8" ${OW(2.2)}/><path d="M95 76V83" stroke="#8FE0EA" stroke-width="1.8" stroke-linecap="round"/></g><path d="M80 100Q98 103 103 92Q107 81 98 77Q91 75 90.6 82Q91 87 97 86" fill="none" stroke="#EE9F90" stroke-width="3.6" stroke-linecap="round"/>`, pivot: [80, 100]},
           earL: {svg: ear, pivot: [40, 47]},
-          earR: {svg: `${flip(ear)}<path d="M91.6 25.4L96.4 30.4L93 34.4" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M86.4 28L98.4 36.6L95.4 40.4L83.6 31.8Z" fill="#E9F07A" ${OW(2)}/>`, pivot: [80, 47]},
+          earR: {svg: `${flip(ear)}<path d="M91.6 25.4L96.4 30.4L93 34.4" fill="none" stroke="${INK}" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/><path d="M86.4 28L98.4 36.6L95.4 40.4L83.6 31.8Z" fill="#8FE0EA" ${OW(2)}/>`, pivot: [80, 47]},
           body: `${LG("theatre-cue-b", [[0, "#B49A86"], [1, "#8D7360"]])}
             <path d="M60 68C80.4 68 86 82 86.6 94C87 106 78 111 60 111C42 111 33 106 33.4 94C34 82 39.6 68 60 68Z" fill="url(#theatre-cue-b)" ${O}/><path d="M60 78C69 78 73.6 88 73 98C72.4 106.4 47.6 106.4 47 98C46.4 88 51 78 60 78Z" fill="#F7E6D0"/>
             <ellipse cx="46" cy="109" rx="7.6" ry="4" fill="#F2A99A" ${O}/><ellipse cx="74" cy="109" rx="7.6" ry="4" fill="#F2A99A" ${O}/><path d="M37.4 92Q39 85.4 43 81.4" fill="none" stroke="#E0CBB6" stroke-width="2.4" stroke-linecap="round" opacity=".8"/>`,
@@ -86,14 +86,14 @@
         }
       },
       {
-        id: "theatre-trunkett", name: "Trunkett", kind: "Prop Trunk", pose: "stand", wearColor: "#C0392F",
+        id: "theatre-trunkett", name: "Trunkett", kind: "Prop Trunk", pose: "stand", wearColor: "#D23A64",
         bio: "Trunkett has been on tour for thirty years, mostly in the back of a van. He knows where everything is except one glove.",
         idle: ["headTilt", "bounce", "wave"], cheer: "hop",
         neck: [60, 77],
         parts: {
           back: {svg: `<g transform="rotate(38 88 78)"><path d="M84.8 82V54H91.2V82Z" fill="#CBC4B6" ${O}/><path d="M86.8 80V56" stroke="#fff" stroke-width="1.6" opacity=".8"/><path d="M78.4 50.4H97.6Q99.6 50.4 99.6 53T97.6 55.6H78.4Q76.4 55.6 76.4 53T78.4 50.4Z" fill="#E8B04A" ${O}/><path d="M85 38H91V50.4H85Z" fill="#7A2A26" ${O}/><path d="M85.6 42L90.4 43.6M85.6 46L90.4 47.6" stroke="#C0665A" stroke-width="1.4"/><circle cx="88" cy="35" r="4.4" fill="#F2C566" ${O}/></g>`, pivot: [87, 76]},
           feet: `${caster(42)}${caster(78)}`,
-          armL: {svg: `<path d="M34 86Q22 85 21.6 91.6Q22 98 34 96.6" fill="none" stroke="${INK}" stroke-width="7.4" stroke-linecap="round"/><path d="M34 86Q22 85 21.6 91.6Q22 98 34 96.6" fill="none" stroke="#7A4A2C" stroke-width="3" stroke-linecap="round"/><path d="M23 97L18.6 101" stroke="${INK}" stroke-width="1.8"/><path d="M19.6 98.6L24 104.6L16.6 111L10.4 108.4L11.4 104Z" fill="#F8EDD2" ${OW(2.4)}/><circle cx="19" cy="102" r="1.2" fill="${INK}"/><path d="M14 106.6L18.4 103.6" stroke="#C0392F" stroke-width="1.6" stroke-linecap="round" transform="translate(1.6 1.8)"/>`, pivot: [33, 90]},
+          armL: {svg: `<path d="M34 86Q22 85 21.6 91.6Q22 98 34 96.6" fill="none" stroke="${INK}" stroke-width="7.4" stroke-linecap="round"/><path d="M34 86Q22 85 21.6 91.6Q22 98 34 96.6" fill="none" stroke="#7A4A2C" stroke-width="3" stroke-linecap="round"/><path d="M23 97L18.6 101" stroke="${INK}" stroke-width="1.8"/><path d="M19.6 98.6L24 104.6L16.6 111L10.4 108.4L11.4 104Z" fill="#F8EDD2" ${OW(2.4)}/><circle cx="19" cy="102" r="1.2" fill="${INK}"/><path d="M14 106.6L18.4 103.6" stroke="#D23A64" stroke-width="1.6" stroke-linecap="round" transform="translate(1.6 1.8)"/>`, pivot: [33, 90]},
           armR: {svg: `<path d="M86 86Q98 85 98.4 91.6Q98 98 86 96.6" fill="none" stroke="${INK}" stroke-width="7.4" stroke-linecap="round"/><path d="M86 86Q98 85 98.4 91.6Q98 98 86 96.6" fill="none" stroke="#7A4A2C" stroke-width="3" stroke-linecap="round"/>`, pivot: [87, 90]},
           body: `${LG("theatre-trunkett-b", [[0, "#B8743C"], [1, "#8A4F28"]])}
             <path d="M33.4 74H86.6Q88 74 88 76L87 102.6Q87 105 84.6 105H35.4Q33 105 33 102.6L32 76Q32 74 33.4 74Z" fill="url(#theatre-trunkett-b)" ${O}/><path d="M33.8 75.4H86.2V80Q60 83 33.8 80Z" fill="#3A2014"/>

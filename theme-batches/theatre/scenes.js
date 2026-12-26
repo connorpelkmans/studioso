@@ -294,10 +294,10 @@ SCENES.theatre = function (W, H, dk, rnd) { var P = theatre_pg, S = theatre_ln, 
   var ry = G.rig, lm = (ph ? [[0.17,-22,0,0],[0.41,-7,1,1],[0.68,11,2,0],[0.9,25,0,1]] : [[0.13,-27,0,0],[0.275,-17,1,1],[0.425,-6,2,0],[0.57,7,0,1],[0.715,17,1,0],[0.865,27,2,0]]).map(function (l) { return [l[0] * W, ry + 4 * u, l[1], l[2], l[3]]; }), ls = u * (ph ? 0.78 : 0.94), rs = G.bags = ph ? [[14, H * 0.33,0.62],[W - 17, H * 0.41,0.56]] : [[58 * u, H * 0.4,1],[126 * u, H * 0.27,0.84],[W - 66 * u, H * 0.24,0.9]];
   o = ''; for (i = 0; i < lm.length - 1; i++) { var x0 = lm[i][0] + 10 * u, x1 = lm[i + 1][0] - 10 * u, sg = (10 + 22 * hash(i * 3 + 5)) * u; o += R([[x0, ry + 3 * u],[lerp(x0, x1,0.3), ry + sg],[lerp(x0, x1,0.7), ry + sg * 0.7],[x1, ry + 3 * u]]); } 
   N.push([S([[-20, ry],[W + 20, ry + 2 * u]]), C.ironD, 9 * u],[S([[-20, ry - 2.4 * u],[W + 20, ry - 0.4 * u]]), C.ironHi, 2.6 * u],[o, C.cable, 3 * u]);
-  G.spots = ph ? [0,3] : [0,5]; lm.forEach(function (l, n) { N.push(E(theatre_lamp(C, C.gels[l[3]], l[4]), l[0], l[1], ls, l[2])); });
+  G.spots = ph ? [0,3] : [0,5]; lm.forEach(function (l, n) { if (!ANIM || G.spots.indexOf(n) < 0) N.push(E(theatre_lamp(C, C.gels[l[3]], l[4]), l[0], l[1], ls, l[2])); });
   if (!ANIM) { rs.forEach(function (r) { var l = S([[r[0],-10],[r[0], r[1]]]); N.push([l, C.hempD, 5 * u],[l, C.hemp, 2.2 * u], E(theatre_bag(C), r[0], r[1] + 8 * u, r[2] * u)); });
   }
-  if (dk) { defs = theatre_rgd(X + 'lp', [[0, '#FFE9B0', 0.75],[0.4, '#FFC766', 0.28],[1, '#FFC766', 0]]); N.push('<g fill="url(#' + X + 'lp)">' + lm.map(function (l) { var a = l[2] * Math.PI / 180, y = (l[4] ? 90 : 58) * ls; return '<circle cx="' + n1(l[0] - Math.sin(a) * y) + '" cy="' + n1(l[1] + Math.cos(a) * y) + '" r="' + n1(46 * ls) + '"/>'; }).join('') + '</g>'); }
+  if (dk) { defs = theatre_rgd(X + 'lp', [[0, '#FFE9B0', 0.75],[0.4, '#FFC766', 0.28],[1, '#FFC766', 0]]); N.push('<g fill="url(#' + X + 'lp)">' + lm.map(function (l, n) { if (ANIM && G.spots.indexOf(n) >= 0) return ''; var a = l[2] * Math.PI / 180, y = (l[4] ? 90 : 58) * ls; return '<circle cx="' + n1(l[0] - Math.sin(a) * y) + '" cy="' + n1(l[1] + Math.cos(a) * y) + '" r="' + n1(46 * ls) + '"/>'; }).join('') + '</g>'); }
   theatre_paint(near, N, defs);
   if (ANIM) { ANIM.G = G; ANIM.T = T; ANIM.lm = lm; ANIM.ls = ls; ANIM.lamps = hs.lamps; ANIM.pool = [cx - 20 * u, py]; }
   return {sky: C.sky, far: far, mid: mid, near: near};

@@ -1,9 +1,13 @@
-### Backstage (id: theatre), Study Fields
-- Idea: You're on the stage of an old theater, behind the curtain, looking out at the seats. A painted ship stands among three rows of plywood waves, and the back of the front row isn't finished: bare board, a pencil fish, a paint pot with the brush across it. On the left the back of a scenery flat (ACT 2) and a dressing table cut off by the edge, one bulb dead and one gone; on the right a brick wall with the rope rail, one rope come loose, the costume rail and an open trunk with a rubber chicken over its side. Past the curtain: red seats, three tiers, a dust sheet by day, one lamp on the director's table.
-- Day is rehearsal with the house lights up. Night is the show: tobacco dark, five lamps, none aimed the same way, the mirror's bulbs the only thing that glows.
-- Palette, six inks: velvet #B8282F / #7D1A22 (in charge), teal #2B7A7E, ochre #DDA23A, cream #F8EDD2, umber #54351F, and a little clear blue in the work light and the floor tape. Lines wobble by hand; a dry brush here and there.
-- Loop: the waves roll on their tracks and the ship rocks between them; the moon and clouds sway on their ropes; the curtain breathes; one sandbag goes up as another comes down; now and then a stagehand mouse crosses behind the waves with a ladder.
-- Finish moment (6 s): the curtain closes, two spotlights look for each other over the velvet and meet; it opens on a high sea, the ship sails across, and roses and paper come down from the house.
-- Companions: Encore (the velvet curtain, on a rod), Cue (a stagehand mouse), Trunkett (the prop trunk).
-- Signature Set "From the Prop Box": cardboard crown, prop spectacles, tape measure round the neck, a thrown rose.
-- Not shown on purpose: any real theater, production, play title or mask design.
+# Backstage (`theatre`, Study Fields)
+
+You are on stage behind the curtain of an old theater, looking out at the balconies and the rows of seats. A plywood ship with red and white striped sails stands between three rows of cut-out waves. A moon, clouds and stars hang over it on ropes. In the wings: a stool with the script open on it, a trunk of props, a rail of costumes. By day the house is pale and empty. In dark mode the lamps are lit and the seats are full.
+
+**Palette:** raspberry velvet, aqua sea, gold fringe, white sails, honey-colored boards. Night: plum velvet, navy house, deep teal sea, amber lamps.
+
+**Loop:** the waves slide on their tracks and the ship rides between them with its pennants out; the moon, stars and clouds sway on their ropes; the curtain moves in the draft; a sandbag goes up as the next goes down; the two end lamps turn slowly (with a faint beam at night); a page of the script turns over; at night the lamps on the balconies flicker.
+
+**Finish (7 s): the show.** The velvet closes behind the ship and the stage goes dark. Two round pools of light sweep in and meet on the sails. Tin stars come down on strings and light up one after the other from left to right, then the moon, while the ship rides a swell. The stars go up again, the curtain opens and the lights come back.
+
+**Companions:** Encore (a velvet curtain on its rod), Cue (a stagehand mouse) and Trunkett (the prop trunk). **Outfit:** From the Prop Box: cardboard crown, prop spectacles, tape measure, a thrown rose.
+
+**Collection:** 8 stickers (ship, ghost light, plumed hat, stage lamp, dressing-room mirror, sandbag, ticket, tape), the Paper Moon Pin, a strip of Do Not Move tape and the flashcard From the Wings.
