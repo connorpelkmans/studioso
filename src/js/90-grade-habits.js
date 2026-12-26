@@ -300,7 +300,7 @@
     const kids = [...card.children];
     const subs = kids.filter(el => el.classList.contains("gr-sub"));
     const groups = {
-      marks: subs.filter(el => /^(Marked|Still to Mark)\b/.test(h4Of(el))),
+      marks: subs.filter(el => /^(Marked|Waiting for a Mark|Coming Up)\b/.test(h4Of(el))),
       breakdown: subs.filter(el => el.matches(".gb, .gi-lost, .gi-cmp")),
       outlook: subs.filter(el => el.matches(".gi-fc, .gt-sec, .gi-su")),
       whatif: subs.filter(el => el.matches(".gr-wi"))};
