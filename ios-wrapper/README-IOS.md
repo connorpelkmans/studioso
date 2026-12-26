@@ -129,10 +129,10 @@ extension's minimum to iOS 18 and keep only the watch version. This has not been
 Two widgets, in the same `StudyboardWidgets` extension as the Focus timer (do 3c first). Files: `native/HomeWidgets/`.
 
 * **Today**: small (Do This Next), medium (Do This Next with Start a Focus, and the next three tasks), large (the whole day) and, on
-  iPad, extra large (the day and the week ahead). It changes with the day: a running Focus counts down, Exam Mode shows the countdown
-  and readiness, overdue work comes first, then "Today's plan is done", a Day Off, or nothing planned. On iOS 17 and later the circles
-  can be ticked right on the widget.
-* **Up Next** (Lock Screen): rectangular (the next task and when it's due), circular (today's progress, 1/4) and inline (the next
+  iPad, extra large (the day and the week ahead). It changes with the day: a running Focus counts down, overdue work comes first, then "Today's plan is done", a Day Off, or nothing planned. Within 3 days of an
+  exam, the exam (when it is, and readiness) shares the widget with Do This Next, and has it to itself only when nothing is left to
+  do. On iOS 17 and later the circles can be ticked right on the widget.
+* **Up Next** (Lock Screen): rectangular (the next task and when it's due, or the exam within 3 days), circular (today's progress, 1/4) and inline (the next
   exam, or how many tasks are left). Task names are marked private, so iOS hides them while the phone is locked.
 
 How it works: after each change the page (`src/js/70-widgets.js`, `phoneData`) sends the day through `StudyboardNative.homeWidgets.save`
