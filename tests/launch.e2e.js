@@ -201,6 +201,27 @@ const STUB = () => {
     ok(await page.evaluate(() => SBUSE.on() === false && localStorage.getItem("studyboard:usageSend") === null), "and the waiting tally is dropped");
     await ctx.close(); }
 
+  // 6. Where a brand-new device came from: once, on its first day, as a kind of place, never an address
+  { const {ctx, page} = await device({path: "/?src=Reel-Exam&x=1"});
+    await page.waitForFunction(() => { const t = SBUSE.tally(); return t && t.f.tab_board; });
+    ok(await page.evaluate(() => SBUSE.tally().f.from_reel_exam === 1), "a new device notes the word in the link it opened: " + JSON.stringify(await page.evaluate(() => SBUSE.tally().f)));
+    ok(await page.evaluate(() => !/src=/.test(location.href) && /x=1/.test(location.href)), "and the word leaves the address bar, the rest stays");
+    const from = (h, r) => page.evaluate(([a, b]) => SBUSE.cameFrom(a, b), [APP + h, r || ""]);
+    ok(await from("/", "https://www.tiktok.com/@someone/video/1") === "from_tiktok" && await from("/", "https://l.instagram.com/?u=x") === "from_instagram" && await from("/", "https://www.google.co.uk/search?q=private") === "from_search"
+      && await from("/", "https://gemini.google.com/app") === "from_ai_chat", "known sites by kind");
+    ok(await from("/", "https://classroom.google.com/c/123") === "from_other" && await from("/", "https://notx.com/") === "from_other" && await from("/", "https://myschool.edu/secret") === "from_other", "any other site is just \"other\": a school's address is never kept");
+    ok(await from("/") === "from_direct" && await from("/?ref=ABCDEFGH", "https://discord.com/") === "from_friend" && await from("/?src=a%20b<c") === "from_direct" && await from("/?src=" + "a".repeat(30)) === "from_direct", "typed in, a friend's link, and a word that isn't one");
+    ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
+    await ctx.close(); }
+  { const {ctx, page} = await device({path: "/?src=reel_exam", extra: `if (!localStorage.getItem("studyboard:checkinDay")) localStorage.setItem("studyboard:checkinDay", "2026-01-01");`});
+    await page.waitForFunction(() => { const t = SBUSE.tally(); return t && t.f.tab_board; });
+    ok(await page.evaluate(() => !Object.keys(SBUSE.tally().f).some(k => /^from_/.test(k)) && !/src=/.test(location.href)), "a device that has been here before notes nothing about where it came from");
+    await ctx.close(); }
+  { const {ctx, page} = await device({path: "/?src=reel_exam", extra: `Object.defineProperty(navigator, "globalPrivacyControl", {get: () => true});`});
+    await page.waitForTimeout(1500);
+    ok(await page.evaluate(() => localStorage.getItem("studyboard:usage") === null), "nor with Global Privacy Control");
+    await ctx.close(); }
+
   await browser.close();
   console.log(`\nlaunch.e2e.js: ${n} checks passed`);
 })().catch(e => { console.error("FAILED:", e.message); process.exit(1); });
