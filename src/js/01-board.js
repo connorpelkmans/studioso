@@ -131,9 +131,7 @@ function viewBoard(){
 
 // Wide enough for All Courses to sit on the tab line next to Group By (narrower, it keeps its own row)
 const boardWide = () => !!(window.matchMedia && matchMedia("(min-width:760px)").matches);
-// A phone's Today's Plan opens with Do This Next (focusHtml), so it's on the first screen
-const planPhone = () => !!(window.matchMedia && matchMedia("(max-width:639px)").matches);
-{ let was = null; addEventListener("resize", () => { const w = boardWide() + "|" + planPhone(); if (was !== null && w !== was && typeof ui !== "undefined" && ui.tab === "board") scheduleRender(); was = w; }); }
+{ let was = null; addEventListener("resize", () => { const w = boardWide(); if (was !== null && w !== was && typeof ui !== "undefined" && ui.tab === "board") scheduleRender(); was = w; }); }
 /* Focus engine: what to work on today */
 const TYPE_DEFAULTS = {Assignment:{w:5, h:3}, Project:{w:15, h:10}, Lab:{w:5, h:4}, Reading:{w:1, h:1.5}, Exam:{w:20, h:8}, Quiz:{w:3, h:2}, Study:{w:2, h:1}, Other:{w:2, h:1.5}};
 const DIFF_M = {easy:0.7, med:1, hard:1.5};
@@ -1368,17 +1366,13 @@ function focusHtml(){
   const hoursTitle = F.doneToday >= 0.25 ? `${fmtMins(F.doneToday * 60)} done so far, ${fmtHM(F.th)} left` : planH && Math.abs(planH - F.thSet) >= 0.25 ? `${fmtHM(planH)} of tasks planned` : "";
   const planTile = offToday ? "" : `<div class="pt-stat pt-hours" role="group" aria-label="Study time today"><div class="pt-adj"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></div><span>Planned Today</span>${freeMin != null ? `<span class="pt-free">${esc(fmtHM(freeMin / 60) || "0m")} free left</span>` : ""}</div>`;
   const ptStats = todayList.length || overdue || queued ? `<div class="pt-stats">${planTile}${ribbonHtml(week, pick, {n: overdue, title: ((lateRows[0] || pastFixed[0]) || {t: {}}).t.title || ""})}</div>` : "";
-  // The class on now and the day's other cards come first, then the day strip and Do This Next. On a phone those cards pushed Do This
-  // Next off the first screen, so there it goes first and they follow the day strip.
-  const cards = `${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
+  return `<section class="focus plan" aria-label="Today's Plan">
+    ${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
     ${ui.focusOpen && window.SBLOOK && SBLOOK.todayHtml ? SBLOOK.todayHtml() : ""}
-    ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}`;
-  const next = ui.focusOpen ? nextUpHtml(F, hero) + skipped + spare : "", nextFirst = !!(heroId || spare) && planPhone();
-  return `<section class="focus plan${nextFirst ? " next-first" : ""}" aria-label="Today's Plan">
-    ${nextFirst ? next : cards}
+    ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}
     <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length && !offToday ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
       ${(hoursBar => { PLAN_HOURS = hoursBar; return `<div class="fh-ctl${ptStats ? " fh-chip has-stats" : ""}${autoChipHtml() ? "" : " fh-only-hours"}">${hoursBar}${autoChipHtml()}</div>`; })(offToday ? "" : `<div class="hours-ctl" role="group" aria-label="Study time available today"><span class="mini">Time Today</span><span class="hc-row"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></span></div>`)}</div>
-    ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextFirst ? cards : next}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
+    ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextUpHtml(F, hero)}${skipped}${spare}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
       ${show.length ? `${listLabel ? `<h3 class="plan-sub" id="planListLbl">${listLabel}</h3>` : ""}<ol class="plan-list"${listLabel ? ' aria-labelledby="planListLbl"' : ""}>${show.map((x, i) => planRow(x, i)).join("")}</ol>${ui.planAllToday && rowsAll.length > 5 ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="true">${esc(tr("plan.fewerRows", "Show fewer"))}</button>` : ""}${hiddenToday.length ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="false">${esc(trn("plan.moreRows", hiddenToday.length, "{n} more task today, {time} | {n} more tasks today, {time}", {time: fmtHM(hiddenToday.reduce((t, x) => t + x.alloc, 0))}))}</button>` : ""}` : pickDay ? `<p class="focus-sum" style="margin-top:10px">Nothing due that day.</p>` : heroId || spare || pick || offToday || termHtml || laterSum || allDone ? "" : `<p class="focus-sum" style="margin-top:10px">Nothing to work on right now.</p>`}${pick ? `<button type="button" class="pf-link plan-rows" data-act="plan-tile" data-id="">Back to Today's Plan</button>` : ""}
       ${fixedHtml}
       ${extraHtml}

@@ -528,8 +528,6 @@
       b.textContent = b.textContent.replace(/:.*$/, `: ${fmtShort(today)} to ${fmtShort(addDays(today, 6))}`);
       const away = b.nextSibling; if (away && away.nodeType === 3) { const sp = document.createElement("span"); sp.className = "cc-away"; sp.textContent = " (the next 7 days)"; away.replaceWith(sp); }
     }
-    // (the banner's sentence in its own element: a phone's one-line notice leaves it to screen readers)
-    const say = document.createElement("span"); say.className = "rw-say"; say.append(...txt.childNodes); txt.append(say);
     txt.prepend(t);
     acts.insertBefore(go, hide);
     // The title already names the crunch: the short button leaves room for all three on one line of a phone
