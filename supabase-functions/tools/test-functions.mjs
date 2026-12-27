@@ -228,6 +228,95 @@ await test("stripe: invoice.paid extends; refunds and disputes revoke; won dispu
   await wh.handle(await stripeReq({ id: "evt_d3", type: "charge.dispute.closed", created: S, data: { object: { charge: "ch_1", status: "lost" } } }), deps);
   assert.deepEqual(applied.map(a => a.state), ["revoke", "unrevoke"]);
 });
+await test("stripe: a change of plan is read from what's charged, not from the refund of the old plan", async () => {
+  const D = 86400, env = { STRIPE_PRICE_PLUS: "price_PLUS", STRIPE_PRICE_MONTHLY: "price_M", STRIPE_PRICE_YEARLY: "price_Y" };
+  const line = (price, amount, start, end) => ({ amount, price: { id: price }, period: { start: S + start * D, end: S + end * D } });
+  const run = async (lines, amount_paid = 400) => {
+    const { deps, applied } = whDeps({ env });
+    await wh.handle(await stripeReq({ id: "evt_up", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", billing_reason: "subscription_update", amount_paid, lines: { data: lines } } } }), deps);
+    return applied[0];
+  };
+  let a = await run([line("price_PLUS", -150, 0, 15), line("price_M", 350, 0, 15)]);
+  assert.equal(a.ai, true, "Plus to Pro: Studyboard AI Pro is on"); assert.equal(a.term, "monthly");
+  a = await run([line("price_M", -350, 0, 15), line("price_PLUS", 150, 0, 15)]);
+  assert.equal(a.ai, false, "Pro to Plus: off");
+  a = await run([line("price_Y", -2500, 0, 200), line("price_M", 699, 0, 30)]);
+  assert.equal(a.term, "monthly", "yearly to monthly"); assert.equal(a.pro_until, new Date(NOW + 33 * D * 1000).toISOString(), "only the month that was bought");
+  a = await run([line("price_M", -350, 0, 15), line("price_Y", 4499, 0, 365)]);
+  assert.equal(a.term, "yearly"); assert.equal(a.pro_until, new Date(NOW + 368 * D * 1000).toISOString());
+  // changed to Pro, to Plus and back to Pro in one month, all billed with the next renewal
+  a = await run([line("price_PLUS", -200, -20, 0), line("price_M", 400, -20, 0), line("price_M", -300, -15, 0), line("price_PLUS", 100, -15, 0), line("price_PLUS", -90, -10, 0), line("price_M", 250, -10, 0), line("price_M", 699, 0, 30)]);
+  assert.equal(a.ai, true); assert.equal(a.pro_until, new Date(NOW + 33 * D * 1000).toISOString());
+  // an ordinary renewal, and an invoice with nothing but credit, are as before
+  a = await run([line("price_M", 699, 0, 30)]); assert.equal(a.term, "monthly"); assert.equal(a.ai, true);
+  a = await run([line("price_M", -699, 0, 30)], 0); assert.equal(a.state, "extend"); assert.equal(a.paid, undefined);
+});
+await test("stripe: a failed renewal keeps Pro 3 days past the time paid for; a failed plan change, or an unknown reason, takes nothing", async () => {
+  const D = 86400, sub = { id: "sub_1", customer: "cus_1", status: "past_due", latest_invoice: "in_1", items: { data: [{ current_period_start: S - 3600, current_period_end: S + 365 * D, price: { id: "price_Y" } }] } };
+  const run = async (inv, o = {}) => {
+    const { deps, applied, stripeCalls } = whDeps({ stripe: u => (u.includes("/invoices/in_1") ? inv : {}) });
+    const r = await wh.handle(await stripeReq({ id: "evt_pd", type: "customer.subscription.updated", created: S, data: { object: { ...sub, ...o } } }), deps);
+    assert.equal(r.status, 200); return { ...applied[0], calls: stripeCalls.length };
+  };
+  const paidEnd = new Date((S - 3600 + 3 * D) * 1000).toISOString(), full = new Date((S + 368 * D) * 1000).toISOString();
+  for (const status of ["open", "uncollectible", "draft"]) {
+    const a = await run({ id: "in_1", status, billing_reason: "subscription_cycle" });
+    assert.equal(a.state, "active"); assert.equal(a.pro_until, paidEnd, status);
+  }
+  assert.equal((await run({ id: "in_1", status: "open", billing_reason: "subscription_update" })).pro_until, full, "the year was paid for; only the change of plan wasn't");
+  assert.equal((await run({ id: "in_1", status: "paid", billing_reason: "subscription_cycle" })).pro_until, full, "paid since");
+  assert.equal((await run({ id: "in_1", status: "void", billing_reason: "subscription_cycle" })).pro_until, full, "let off");
+  assert.equal((await run({})).pro_until, full, "the invoice can't be read: nothing is taken away");
+  assert.equal((await run({}, { latest_invoice: null })).pro_until, full);
+  assert.equal((await run({}, { status: "active" })).calls, 0, "an active plan asks Stripe nothing");
+  // an order the events really come in: the card fails, then the payment goes through
+  const { deps, applied } = whDeps();
+  await wh.handle(await stripeReq({ id: "evt_ok", type: "invoice.paid", created: S, data: { object: { customer: "cus_1", subscription: "sub_1", amount_paid: 4499, lines: { data: [{ amount: 4499, price: { id: "price_Y" }, period: { start: S - 3600, end: S + 365 * D } }] } } } }), deps);
+  assert.equal(applied[0].state, "extend"); assert.equal(applied[0].pro_until, full, "Pro is back");
+});
+await test("stripe: one of two subscriptions ending keeps Pro while the other is paid for", async () => {
+  const D = 86400, other = (o = {}) => ({ id: "sub_2", customer: "cus_1", status: "active", current_period_start: S - 5 * D, current_period_end: S + 25 * D, items: { data: [{ price: { id: "price_M" } }] }, ...o });
+  const run = async (list, o = {}, type = "customer.subscription.deleted") => {
+    const { deps, applied } = whDeps({ stripe: u => (u.includes("/subscriptions?") ? list : {}) });
+    const r = await wh.handle(await stripeReq({ id: "evt_end", type, created: S, data: { object: { id: "sub_1", customer: "cus_1", status: "canceled", current_period_end: S + 300 * D, ...o } } }), deps);
+    assert.equal(r.status, 200); assert.equal(applied.length, 1); assert.equal(applied[0].event_id, "evt_end"); return applied[0];
+  };
+  const kept = new Date((S + 28 * D) * 1000).toISOString();
+  let a = await run({ data: [{ id: "sub_1", customer: "cus_1", status: "active", current_period_end: S + 300 * D }, other()] });
+  assert.equal(a.state, "active"); assert.equal(a.pro_until, kept, "the other plan's time, never the ended one's");
+  assert.equal((await run({ data: [other()] }, { status: "unpaid" }, "customer.subscription.updated")).state, "active");
+  assert.equal((await run({ data: [other({ current_period_end: S + 2 * D }), other({ id: "sub_3" })] })).pro_until, kept, "the one that lasts longest");
+  // nothing else is paid for: ended, as before
+  for (const list of [{ data: [] }, {}, { data: [other({ status: "canceled" })] }, { data: [other({ status: "incomplete" })] }, { data: [other({ customer: "cus_9" })] }, { data: [other({ current_period_end: S - 9 * D })] }]) assert.equal((await run(list)).state, "ended", JSON.stringify(list));
+});
+await test("stripe: a won dispute gives back the plan still paid for, once, and a retry finishes what a failure cut short", async () => {
+  const D = 86400, won = { id: "evt_w", type: "charge.dispute.closed", created: S, data: { object: { charge: "ch_1", status: "won" } } };
+  const st = list => u => (u.includes("/charges/") ? { customer: "cus_1" } : u.includes("/subscriptions?") ? list : {});
+  let m = whDeps({ stripe: st({ data: [{ id: "sub_1", customer: "cus_1", status: "active", current_period_end: S + 200 * D, items: { data: [{ price: { id: "price_Y" } }] } }] }) });
+  await wh.handle(await stripeReq(won), m.deps);
+  assert.deepEqual(m.applied.map(a => [a.event_id, a.state]), [["evt_w", "unrevoke"], ["evt_w:restore", "active"]]);
+  assert.equal(m.applied[1].pro_until, new Date((S + 203 * D) * 1000).toISOString()); assert.equal(m.applied[1].ai, true); assert.equal(m.applied[1].paid, undefined, "not a new payment");
+  assert.ok(!m.applied[1].fresh, "a refund made since then still counts");
+  m = whDeps({ stripe: st({ data: [{ id: "sub_1", customer: "cus_1", status: "canceled", current_period_end: S + 200 * D }] }) });
+  await wh.handle(await stripeReq(won), m.deps); assert.deepEqual(m.applied.map(a => a.state), ["unrevoke"], "cancelled since: nothing to give back");
+});
+await test("stripe: Stripe busy or down is answered 500, so the event comes again (a dispute is never lost)", async () => {
+  const D = 86400;
+  for (const status of [429, 500, 503]) for (const ev of [
+    { id: "evt_x1", type: "charge.dispute.created", created: S, data: { object: { charge: "ch_1" } } },
+    { id: "evt_x2", type: "charge.dispute.closed", created: S, data: { object: { charge: "ch_1", status: "won" } } },
+    { id: "evt_x3", type: "customer.subscription.deleted", created: S, data: { object: { id: "sub_1", customer: "cus_1", status: "canceled" } } },
+    { id: "evt_x4", type: "checkout.session.completed", created: S, data: { object: { mode: "subscription", payment_status: "paid", amount_total: 4499, customer: "cus_1", subscription: "sub_1", client_reference_id: UID, metadata: { uid: UID } } } }]) {
+    const { deps, applied } = whDeps(), f = deps.fetch;
+    deps.fetch = async (u, i) => (String(u).startsWith("https://api.stripe.com/") ? new Response("{}", { status }) : f(u, i));
+    assert.equal((await wh.handle(await stripeReq(ev), deps)).status, 500, ev.type + " " + status); assert.equal(applied.length, 0, ev.type);
+  }
+  // a key that isn't allowed to look isn't a hiccup: answered as before
+  const { deps, applied } = whDeps(), f = deps.fetch;
+  deps.fetch = async (u, i) => (String(u).startsWith("https://api.stripe.com/") ? new Response("{}", { status: 403 }) : f(u, i));
+  assert.equal((await wh.handle(await stripeReq({ id: "evt_x5", type: "customer.subscription.deleted", created: S, data: { object: { id: "sub_1", customer: "cus_1", status: "canceled", current_period_end: S + D } } }), deps)).status, 200);
+  assert.equal(applied[0].state, "ended");
+});
 await test("stripe: errors are generic and keys never reach the log", async () => {
   const logs = [];
   const { deps } = whDeps();
@@ -668,6 +757,21 @@ await test("checkout: refuses bad plans, no sign-in, unconfirmed email, rate lim
   assert.equal(bad.headers.get("access-control-allow-origin"), null);
   const noCfg = await co.handle(coReq({ plan: "monthly" }), coDeps({ env: { SITE_ORIGINS: "" } }).deps);
   assert.equal(noCfg.status, 500);
+});
+await test("checkout: a renewal still owed isn't sold a second subscription; one Stripe gave up on is", async () => {
+  const ent = { plan: "pro", source: "stripe", will_renew: true, external_id: "cus_have", pro_until: new Date(NOW - 5 * 86400e3).toISOString() };
+  const run = async (answer, e = ent) => {
+    const x = coDeps({ customer: "cus_have", ent: e }), f = x.deps.fetch; let asked = 0;
+    x.deps.fetch = async (u, i) => { if (String(u).startsWith("https://api.stripe.com/v1/subscriptions?")) { asked++; assert.match(String(u), /customer=cus_have&status=past_due/); return answer(); } return f(u, i); };
+    const r = await co.handle(coReq({ plan: "yearly" }), x.deps); return { status: r.status, body: await r.json(), asked, sessions: x.stripeBodies.filter(b => b[0] === "session").length };
+  };
+  const list = data => () => new Response(JSON.stringify({ data }));
+  let r = await run(list([{ id: "sub_1", status: "past_due" }]));
+  assert.equal(r.status, 409); assert.equal(r.body.error, "already_subscribed"); assert.match(r.body.message, /Manage billing/); assert.equal(r.sessions, 0);
+  assert.equal((await run(list([]))).status, 200, "Stripe gave up on it");
+  assert.equal((await run(() => new Response("{}", { status: 403 }))).status, 200, "can't tell: the checkout still works");
+  assert.equal((await run(() => { throw new Error("network"); })).status, 200);
+  r = await run(list([]), { ...ent, plan: "free", will_renew: false }); assert.equal(r.status, 200); assert.equal(r.asked, 0, "an ended plan isn't looked up");
 });
 await test("checkout: no card trial unless checkoutTrialDays is set (new accounts get the free week instead)", async () => {
   const d = coDeps({ prices: { trialDays: 7 } });
