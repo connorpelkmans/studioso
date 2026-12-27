@@ -81,3 +81,6 @@
   .rv-deck .rv-known{grid-area:known;align-self:start}
   .rv-deck .rv-go{grid-area:go;margin:0;min-height:40px;align-self:end}
 }
+
+/* 37. Writing Studio: the free paper is said once, above the papers */
+.wsr-free{margin:12px 0 0;line-height:1}
