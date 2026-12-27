@@ -168,6 +168,7 @@
 .cx[data-cxskin=gaming] .cx-lcd{background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px),repeating-linear-gradient(90deg,rgba(0,0,0,.18) 0 1px,transparent 1px 3px),linear-gradient(180deg,var(--lcd1),var(--lcd2))}
 .cx[data-cxskin=gaming] .k-eq button{border-radius:999px}
 /* Photo Walk: a silver lens ring round the screen */
+.cx[data-cxskin=photography] .cx-lcd{border-radius:16px}
 .cx:not([data-cxart])[data-cxskin=photography] .cx-lcd{border-color:#a9a9a9;border-radius:16px;box-shadow:inset 0 2px 6px rgba(0,0,0,.3),0 0 0 2px #dcdcdc,0 0 0 4px #555}
 /* Movie Palace: marquee lights round the screen */
 .cx:not([data-cxart])[data-cxskin=film] .cx-lcd{box-shadow:inset 0 2px 6px rgba(0,0,0,.25),0 0 0 3px #2a0a0d;outline:3px dotted #f4d48a;outline-offset:3px}
