@@ -36,6 +36,8 @@ ok(X.noteText(X.clean({question: "q", answer: "a".repeat(9000), steps: [{title: 
   eq([F("P = [[(0.215+0.0850)*0.0821*300/2.50|3]] atm"), F("n = [[0.215+0.0850|3]] mol"), F("[[2/3|3]] and [[1/3|2]]")], ["P = 2.96 atm", "n = 0.300 mol", "0.667 and 0.33"], "[[expression|N]] rounds to N significant figures, trailing zeros kept");
   eq([F("[[6.022*10^23*2|4]]"), F("[[0.00001234*1|3]]"), F("[[1500*1|2]] m")], ["1.204 × 10^24", "1.23 × 10^-5", "1,500 m"], "very large and small values and whole numbers");
   eq([F("x = [[8/2]]"), F("$[[12.5*3]]"), F("[[0.0850/0.300]]")], ["x = 4", "$37.50", "0.283333"], "no bar: as before");
+  eq([F("45 = 5 × 9, so 45/9 = [[45/9]]"), F("x² = 25 = 5², so x = [[sqrt(25)]]"), F("Given $a = 5$ and $b = 3$, a + b = [[5+3]]")], ["45 = 5 × 9, so 45/9 = 5", "x² = 25 = 5², so x = 5", "Given $a = 5$ and $b = 3$, a + b = 8"], "working around a filled-in number is left as written, and a formula keeps its closing $");
+  eq([F("[[180/4]] = 45"), F("It costs $[[40*0.75]]"), F("[[45*2]] = 90 miles")], ["45", "It costs $30.00", "90 miles"], "a value said twice is still said once");
   eq(F("[[6.022e23*2]]"), "1.2044 × 10^24", "e-notation is a power of ten (it was read as the letter e: 752.996686)");
 }
 // a worked question kept on its task, to read again later: whole when it's short, small when it's long, the last 5

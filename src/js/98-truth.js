@@ -61,16 +61,6 @@ window.SBTRUTH = (() => {
   // how students type: "wats due tmrw", "do i have hw", "whens my nxt test", "am i gonna pass bio"
   const SLANG = [[/\b(tmrw|tmr|tmrrw|2morrow|tomorow|tommorow|tommorrow)\b/g, "tomorrow"], [/\b(tdy|2day|tday)\b/g, "today"], [/\b(hw|hmwk|homewrk)\b/g, "homework"], [/\b(wats|wat|whats|wuts|wut)\b/g, "what's"], [/\bwhens\b/g, "when's"], [/\bwheres\b/g, "where's"], [/\b(nxt)\b/g, "next"], [/\b(wk)\b/g, "week"], [/\b(u)\b/g, "you"], [/\b(r)\b/g, "are"], [/\b(ur)\b/g, "your"], [/\b(gonna)\b/g, "going to"], [/\b(prof)\b/g, "professor"], [/\b(asgmt|assgn|assignmt)\b/g, "assignment"], [/\b(exm)\b/g, "exam"], [/\b(dont)\b/g, "don't"], [/\bim\b/g, "i'm"], [/\b(thx|ty)\b/g, "thanks"]];
   const norm = q => SLANG.reduce((t, [re, to]) => t.replace(re, to), low(String(q || "").replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"')));
-  // + - * / ^ and brackets, worked out here (no eval: the app's security policy blocks it, rightly)
-  function calc(src){
-    const t = String(src).replace(/\s+/g, ""); let i = 0;
-    const num = () => { const m = /^\d+(\.\d+)?|^\.\d+/.exec(t.slice(i)); if (!m) throw 0; i += m[0].length; return Number(m[0]); };
-    const atom = () => { if (t[i] === "-") { i++; return -atom(); } if (t[i] === "+") { i++; return atom(); } if (t[i] === "(") { i++; const v = sum(); if (t[i] !== ")") throw 0; i++; return v; } return num(); };
-    const pow = () => { const b = atom(); if (t[i] === "^") { i++; return Math.pow(b, pow()); } return b; };
-    const prod = () => { let v = pow(); while (t[i] === "*" || t[i] === "/") { const o = t[i++], r = pow(); v = o === "*" ? v * r : v / r; } return v; };
-    const sum = () => { let v = prod(); while (t[i] === "+" || t[i] === "-") { const o = t[i++], r = prod(); v = o === "+" ? v + r : v - r; } return v; };
-    const v = sum(); if (i !== t.length) throw 0; return v;
-  }
   function facts(q){
     q = norm(q);
     const s = low(q).replace(/[?!.]+$/, ""), today = todayISO(), L = window.SBLOCALANS;
@@ -82,11 +72,8 @@ window.SBTRUTH = (() => {
     // plain arithmetic ("what is 3x3", "12% of 80", "(4+5)*2"): worked out here, exactly
     { const m = /^\s*(?:what(?:'s| is)|whats|calculate|compute|solve|how much is)?\s*([-+*/x×÷^().\d\s]+|[\d.]+\s*%\s*of\s*[\d.]+)\s*[=?]*\s*$/i.exec(s);
       if (m && /\d\s*[-+*/x×÷^%]\s*[\d(]|%\s*of/i.test(m[1])) {
-        let e = m[1].trim(), v = null;
-        const po = /^([\d.]+)\s*%\s*of\s*([\d.]+)$/i.exec(e);
-        if (po) v = Number(po[1]) / 100 * Number(po[2]);
-        else { try { v = calc(e.replace(/[x×]/gi, "*").replace(/÷/g, "/")); } catch (x) { v = null; } }
-        if (typeof v === "number" && isFinite(v)) { const r = Math.round(v * 1e10) / 1e10; return {answer: `${e.replace(/\s+/g, " ").replace(/\*/g, "×")} = ${r.toLocaleString("en-US", {maximumFractionDigits: 10})}`, show: []}; }
+        // (by the chat's own maths, 98-math.js, so both give the same answer: -2^2 is -4, 3/4 ÷ 1/2 is 1.5, a date is not a sum)
+        const r = window.SBMATH ? SBMATH.solve(m[1].trim()) : null; if (r && r.math && r.math.kind === "num") return {answer: r.answer, show: []};
       }
     }
     // class announcements from their school site (95-announce.js): the latest, a course's, or what's new, word for word
