@@ -38,10 +38,18 @@ window.SBCARE = (() => {
   }
 
   // ---- care ----
-  const RISK = /\b(kill(ing)? (myself|my ?self)|end(ing)? (it all|my life|things)|take my (own )?life|want(ed)? to die|wanna die|wish i (was|were) dead|don'?t want to (be here|live|exist|wake up)|no reason to (live|be here)|suicid\w*|hurt(ing)? (myself|herself|himself|themselves|themself)|self[- ]?harm\w*|cut(ting)? myself|better off (dead|without me)|can'?t go on|not (be|being) around anymore)\b/;
+  const RISK = /\b(kill(ing)? (myself|my ?self)|end(ing)? (it all|my life|things)|take my (own )?life|want(ed)? to die|wanna die|wish i (was|were) dead|don'?t want to (be here|live|exist|wake up)|no reason to (live|be here)|suicid\w*|hurt(ing)? (myself|herself|himself|themselves|themself)|self[- ]?harm\w*|cut(ting)? myself|better off (dead|without me)|can(?:'?t|not| not) go on|not (be|being) around anymore)\b/;
   const DISTRESS = /\b(hopeless|nothing matters|no point (anymore|in anything)|can'?t breathe|panic attack|having a panic|so alone|feel(ing)? (so )?alone|feel(ing)? empty|worthless|nobody (would )?(care|notice|miss)|no one (would )?(care|notice|miss)|wouldn'?t (even )?notice|bother anyone|falling apart|breaking down|can'?t cope|can'?t do this anymore)\b/;
-  const risk = q => RISK.test(low(q));
-  const distress = q => RISK.test(low(q)) || DISTRESS.test(low(q));
+  // "I can't go on Friday", "...on the field trip", "...on the 25th": can't attend. Only a day, a date or an outing said straight after it is
+  // taken that way, and only when nothing else in the message sounds heavy: anything unclear ("I can't go on", "...like this",
+  // "...anymore", "...today") keeps the crisis reply. A second "can't go on" in the same message still counts.
+  const DAY = "(?:mon|tues?|wed(?:s|nes)?|thu(?:rs?)?|fri|sat(?:ur)?|sun)(?:days?)?", MON = "(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
+  const PLANS = new RegExp(`\\bcan(?:'?t|not| not) go on\\s+(?:(?:this |next |the )?${DAY}\\b|${MON}\\.? \\d{1,2}(?:st|nd|rd|th)?\\b|\\d{1,2}(?:st|nd|rd|th)? (?:of )?${MON}\\b|\\d{1,2}\\/\\d{1,2}\\b|the \\d{1,2}(?:st|nd|rd|th)\\b(?! (?:day|night|week|month|year|time|hour))`
+    + `|(?:the|a|an|my|our|this|that|any|his|her|their|your) (?:[\\w'-]+ ){0,2}(?:trips?|tours?|hikes?|(?:walks?|runs?|rides?)(?! (?:of|through)\\b)|visits?|outings?|retreats?|excursions?|cruises?|calls?|dates?|bus|flight|vacation|holiday)\\b|(?:vacation|holiday)\\b)`, "g");
+  const HEAVY = /\b(or ever|living|alive|life|to live|like this|this way|feel(?:ing)? (?:this|like|so)|in (?:so much |too much |this much |constant )?pain|suffering|hate (?:myself|everything)|giv(?:e|ing) up|gave up|tired of (?:everything|it all|this|being|trying)|good ?bye|depress\w*|crying|disappear|be gone|end it|not worth|burden)\b/;
+  const risky = w => RISK.test(HEAVY.test(w) || DISTRESS.test(w) ? w : w.replace(PLANS, " "));
+  const risk = q => risky(low(q));
+  const distress = q => risky(low(q)) || DISTRESS.test(low(q));
   // the reply to words about not wanting to live, or about someone else in danger: written here, the same every time
   function riskReply(q){
     const w = low(q), other = /\b(my )?(friend|roommate|sister|brother|cousin|classmate|boyfriend|girlfriend|partner|mom|dad|she|he|they)\b[^.?!]*\b(hurt|kill|die|suicid|end)/.test(w) && !/\b(myself|i want|i'?m going)\b/.test(w);

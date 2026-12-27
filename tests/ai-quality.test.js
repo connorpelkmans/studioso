@@ -108,4 +108,36 @@ t("the copy check is off: cards and questions in the material's own wording are 
   assert.strictEqual(q.questions.length, 1);
   assert.strictEqual(api.aiCopiedCardsIndex([{front: "a", back: "The sinoatrial node is the natural pacemaker of the heart", copied: true}]), null, "no copied-card index either");
 });
-console.log(n + " tests passed");
+/* aiCleanQuestions, aiQuizBySection and aiSaveCfg, cut out of the app with stand-ins for what they call */
+const cut = (from, to) => { const i = src.indexOf(from), j = src.indexOf(to, i); assert.ok(i >= 0 && j > i, "found " + from); return src.slice(i, j); };
+const clean = (() => { let k = 0; return new Function("uid", "aiTidyText", cut("function aiCleanQuestions(", "\nconst AI_RULES") + "; return aiCleanQuestions;")(() => "id" + (++k), api.aiTidyText); })();
+t("a true/false question written as False, True keeps its right answer and its notes", () => {
+  const q = (options, correct, more) => clean([Object.assign({type: "truefalse", stem: "The earth is flat", options, correct, rationale: "r"}, more)])[0];
+  for (const [opts, correct] of [[["False", "True"], [0]], [["True", "False"], [1]], [["false", "true"], ["0"]], [["F", "T"], [0]]]) {
+    const x = q(opts, correct); assert.deepStrictEqual([x.options, x.correct], [["True", "False"], [1]], JSON.stringify(opts));
+  }
+  assert.deepStrictEqual(q(["False", "True"], [1]).correct, [0], "true stays true");
+  assert.deepStrictEqual(q(["False", "True"], [0], {optionNotes: ["It's round.", "No."]}).notes, ["No.", "It's round."]);
+  assert.deepStrictEqual(q(["Fact", "Opinion"], [0]).correct, [0], "only False or F first is turned round");
+  assert.deepStrictEqual(q([], [], {answer: "False"}).correct, [1], "no options, only the answer");
+  assert.strictEqual(q(["False", "True"], []), undefined, "no right answer: left out, as before");
+});
+const later = (async () => {
+  // a quiz made part by part
+  const sata = {type: "multiple", stem: "Which findings suggest hypoxia? Select all that apply.", options: ["Cyanosis", "Restlessness", "Bradycardia at rest", "Warm dry skin"], correct: [0, 1], rationale: "Both are signs of low oxygen."};
+  const one = {type: "single", stem: "What carries oxygen in the **blood**?", options: ["Haemoglobin", "Albumin", "Insulin", "Fibrin"], correct: [0], rationale: "It binds oxygen."};
+  const bad = {type: "single", stem: "What is missing its answer?", options: ["One", "Two", "Three", "Four"], correct: [], rationale: ""};
+  const by = new Function("aiOnDevice", "SBSECT", "aiRetry", "aiCall", "QUIZ_SCHEMA", "AI_QUIZ_SYSTEM", "AI_GROUND", "AI_PART", "aiFigParts", "aiFigAsk", "aiPool", "aiCorpus", "aiGateQuestions", "aiCleanQuestions", "DEV_STEPS", "aiErr",
+    cut("async function aiQuizBySection(", "\n// A PDF read on this device") + "; return aiQuizBySection;")(() => false, {plan: () => [{count: 3, section: {text: "Hypoxia: cyanosis and restlessness. Haemoglobin carries oxygen."}}]}, f => f(), async () => ({data: {questions: [sata, one, bad], title: "Oxygen"}}),
+    {}, "", "", () => "", () => [], () => "", async (list, k, fn) => Promise.all(list.map(fn)), api.aiCorpus, api.aiGateQuestions, clean, {}, (c, m) => new Error(m));
+  const r = await by({secs: [], n: 3, kind: "quiz", ctx: ""});
+  assert.deepStrictEqual(r.data.questions.map(q => q.stem), [sata.stem, one.stem], "the usable questions, as the AI wrote them");
+  n++; console.log("ok - a quiz made part by part keeps its Select All That Apply questions");
+})();
+t("choosing another model in an AI sheet leaves the Automatic AI settings alone", () => {
+  const run = (ai, patch) => { const state = {settings: {ai, other: 1}}; new Function("state", "aiCfg", "AI_PROVIDERS", "saveSettings", cut("function aiSaveCfg(", "\nfunction aiParseJson") + "; return aiSaveCfg;")(state, () => ({provider: "gemini", model: "auto"}), {anthropic: {models: [["studyboard"]]}}, () => {})(patch); assert.strictEqual(state.settings.other, 1); return state.settings.ai; };
+  assert.deepStrictEqual(run({provider: "gemini", model: "auto", keys: {}, auto: false, autoModel: "default", autoPaidOk: "gemini|pro"}, {provider: "gemini", model: "flash"}), {provider: "gemini", model: "flash", keys: {}, auto: false, autoModel: "default", autoPaidOk: "gemini|pro"});
+  assert.deepStrictEqual(run({provider: "gemini", keys: {}, ownKey: true, key: "old"}, {ownKey: false}), {provider: "gemini", model: "auto", keys: {}}, "ownKey can still be turned off");
+  assert.strictEqual(run({keys: {}, ownKey: true}, {model: "x"}).ownKey, true);
+});
+later.then(() => console.log(n + " tests passed"), e => { console.error(e); process.exit(1); });

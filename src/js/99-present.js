@@ -890,11 +890,7 @@
   }
   // the speaker notes of a PowerPoint, slide by slide (for a PDF made from it)
   async function pptxNotes(bytes){
-    try { const files = await unzipText(bytes, n => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(n) || n === "ppt/slides/_rels/x");
-      const num = n => Number((n.match(/(\d+)\.xml$/) || [0, 0])[1]);
-      const slides = Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b));
-      return slides.map(n => { const nt = files["ppt/notesSlides/notesSlide" + num(n) + ".xml"]; return nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""; });
-    } catch (e) { return []; }
+    try { return (await pptxSlides(bytes)).map(s => s.notes); } catch (e) { return []; }
   }
   const GAPI = "https://www.googleapis.com/drive/v3/files/";
   const GEXPORT = (id, mime) => `${GAPI}${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(mime)}`;

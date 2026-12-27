@@ -606,7 +606,7 @@ Examples:
   // the date and time from the student's own words first (exact), the AI's reading second
   function whenOf(q, d){
     // the short day names students type ("tues 3pm", "thurs", "weds")
-    q = String(q || "").replace(/\btues\b/gi, "tuesday").replace(/\b(weds|wed)\b/gi, "wednesday").replace(/\b(thurs|thur|thu)\b/gi, "thursday").replace(/\bfri\b/gi, "friday").replace(/\bsat\b/gi, "saturday").replace(/\bmon\b/gi, "monday");
+    q = String(q || "").replace(/\btues\b/gi, "tuesday").replace(/\b(weds|wed)\b/gi, "wednesday").replace(/\b(thurs|thur|thu)\b/gi, "thursday").replace(/\bfri\b/gi, "friday").replace(/\bsat\b/gi, x => window.SBASSIST && SBASSIST.satExam && SBASSIST.satExam(q) ? x : "saturday").replace(/\bmon\b/gi, "monday");
     // "same date as the care plan": that task's due date
     { const sm = /\bsame\s+(?:day|date|due date|deadline|time)?\s*as\s+(?:the\s+|my\s+)?(.{2,60}?)\s*[?.!]*$/i.exec(q); if (sm) { const t = taskOf(sm[1], null, true); if (t && t.due) return {date: t.due, time: t.time || ""}; } }
     // counted from another item ("2 days before the history essay", "a week after care plan 2", "the day after the study group")
@@ -677,6 +677,8 @@ Examples:
       return say(`Here's ${x.name}.`);
     }
     if (it === "delete_item") {
+      // (something in it or on it is to go, "remove the reminder from the study group": never the whole thing)
+      { const off = A && A.partAsked ? A.partAsked(q, x.name, x.kind) : ""; if (off) { LASTD = Object.assign({}, d, {intent: "cant"}); return say(A.partReply(x.name, off)); } }
       // (an empty deck, like one just made in the chat, goes without asking: nothing is lost, and Undo brings it back)
       const big = x.kind === "course" || (x.kind === "deck" && ((state.decks[x.id] || {}).cards || []).length > 0) || x.kind === "board";
       if (big && !(await askBox({title: `Delete ${x.name}?`, text: x.kind === "course" ? "The course is deleted. Its tasks stay on your board." : x.kind === "deck" ? "The deck and its cards and quizzes are deleted. You can undo right after." : "The board is deleted. Its notes move to My Notes.", yes: "Delete", no: "Keep It", danger: true}))) return say(`Okay, I kept ${x.name}.`);
@@ -776,6 +778,13 @@ Examples:
   // An event to another day or time: it keeps its length
   function eventMove(x, q, d){
     const say = answer => ({answer, sources: [], followUps: [], actions: []}), ev = state.events[x.id]; if (!ev) return say("I couldn't find that event.");
+    // one that repeats: the next one moves, and the rest stay (every week's, to another weekday, when they say so). The change as Ask makes it
+    const A = window.SBASSIST, next = ev.repeat && A && A.nextOcc ? A.nextOcc(ev.id) : null, every = /\b(every|each|all of (?:them|it)|always|weekly|permanently|from now on|(?:mon|tues|wednes|thurs|fri|satur|sun)days)\b/.test(String(q).toLowerCase().replace(ev.title.toLowerCase(), " "));
+    if (next) q = String(q).replace(/\b((?:mon|tues|wednes|thurs|fri|satur|sun)day)s\b/gi, "$1");
+    const moveOne = (date, time) => { const refs = new Map([["X", Object.assign({kind: "event", id: ev.id}, next)]]), ch = [["date", date], ["from", time]].filter(x => x[1]).map(([field, value]) => A.check({ref: "X", field, value, scope: every ? "all" : "once"}, refs)).filter(Boolean), one = ch.some(c => c.scope === "once");
+      if (!ch.length) return say(`I couldn't move ${ev.title}.`);
+      applyChanges(A.build(ch), `${ev.title} moved`); render();
+      return say(`Moved ${ev.title} ${one ? `on ${fmtDate(next.date)} ` : ""}to ${one ? fmtDate(date) : parse(date).toLocaleDateString("en-US", {weekday: "long"}) + "s"}${time ? ` at ${fmtTime(time)}` : ""}${one ? " (just that one)" : ""}.`); };
     const n = clone(ev), mins = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + m; }, hhmm = m => pad2(Math.floor(((m % 1440) + 1440) % 1440 / 60)) + ":" + pad2(((m % 60) + 60) % 60);
     // "2 hours earlier", "an hour later", "push it back 30 min", "a day later": counted from when it is now ("2" isn't 2 o'clock)
     { const lw = String(q).toLowerCase(), NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, "half an": 0.5, "half a": 0.5};
@@ -785,13 +794,15 @@ Examples:
         // ("push it back" and "later" are later; "move it up", "forward" and "earlier" are earlier)
         const k = (NW[amt] != null ? NW[amt] : Number(amt)) * (/^d/.test(unit) ? 1440 : /^w/.test(unit) ? 10080 : /^(h|hr|hrs|hour|hours)$/.test(unit) ? 60 : 1);
         const delta = (/^(earlier|sooner|before|up|forward|ahead)$/.test(dir) ? -1 : 1) * k;
+        if (k >= 1440 && next) return moveOne(addDays(next.date, Math.round(delta / 1440)), "");
         if (k >= 1440) { const dt = new Date(ev.date + "T12:00:00"); dt.setDate(dt.getDate() + Math.round(delta / 1440)); n.date = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; }   // the local date (noon here is the day before in UTC, in New Zealand's summer)
         else if (ev.start) { const st = mins(ev.start) + delta; n.start = hhmm(st); if (ev.end) n.end = hhmm(mins(ev.end) + delta); }
         else return say(`${ev.title} doesn't have a time yet. What time should it be?`);
         applyChanges([{kind: "event", id: ev.id, after: normEvent(n)}], `${ev.title} moved`); render();
         const k2 = state.events[ev.id]; return say(`Moved ${ev.title} to ${fmtDate(k2.date)}${k2.start ? ` at ${fmtTime(k2.start)}` : ""}.`); } }
     const w = whenOf(q, d); if (!w.date && !w.time) return say(`When should ${ev.title} be? For example: move it to 6pm, or to Friday.`);
-    if (w.date) n.date = w.date;
+    if (w.date && next) return moveOne(w.date, w.time);
+    if (w.date) { if (n.endDate) n.endDate = addDays(n.endDate, dayDiff(n.date, w.date)); n.date = w.date; }
     if (w.time) { const len = ev.start && ev.end ? (mins(ev.end) - mins(ev.start) + 1440) % 1440 || 60 : 60; n.allDay = false; n.start = w.time; n.end = hhmm(mins(w.time) + len); }
     applyChanges([{kind: "event", id: ev.id, after: normEvent(n)}], `${ev.title} moved`); render();
     const k = state.events[ev.id]; return say(`Moved ${ev.title} to ${fmtDate(k.date)}${k.start ? ` at ${fmtTime(k.start)}` : ""}.`);
@@ -1659,7 +1670,10 @@ Careful, these are easy to mix up:
       else if (it === "rename_task") { const nm = clip(String(d.title || "").trim(), 160); if (!nm) return say(`What should ${t.title} be called?`); n.title = nm; label = `Renamed to ${nm}`; }
       else if (it === "task_course") { const cc = courseOfName(d.course); if (!cc) return say("Which course should it be in?"); if (t.courseId === cc.id) return say(`${t.title} is already in ${courseLabel(cc)}.`); n.courseId = cc.id; label = `${t.title} moved to ${courseLabel(cc)}`; }
       else if (it === "set_priority") { if (!d.priority) return say(`What priority should ${t.title} have: urgent, high, medium or low?`); n.priority = d.priority; label = `${t.title} set to ${({urgent: "urgent", high: "high", med: "medium", low: "low"})[d.priority]} priority`; }
-      if (it === "delete_task") { applyChanges([{kind: "task", id: t.id, after: null}], `Deleted ${t.title}`); return state.tasks[t.id] ? null : say(`Deleted ${t.title}. It's in Recently Deleted if you need it back (or say "undo").`); }
+      if (it === "delete_task") {
+        // ("remove the due date from my history essay": taking something off a task never deletes the task)
+        const off = window.SBASSIST && SBASSIST.partAsked ? SBASSIST.partAsked(q, t.title, "task") : ""; if (off) { LASTD = Object.assign({}, d, {intent: "cant"}); return say(SBASSIST.partReply(t.title, off)); }
+        applyChanges([{kind: "task", id: t.id, after: null}], `Deleted ${t.title}`); return state.tasks[t.id] ? null : say(`Deleted ${t.title}. It's in Recently Deleted if you need it back (or say "undo").`); }
       applyChanges([{kind: "task", id: t.id, after: n}], label);
       const k = state.tasks[t.id]; if (!k) return null;
       return say(it === "mark_done" ? `Nice work! I marked ${t.title} done.` : `${label}.`, {changes: undefined});
