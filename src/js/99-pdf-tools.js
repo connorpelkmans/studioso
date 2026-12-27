@@ -60,9 +60,9 @@ function pdtNumbering(xml){
   });
   return out;
 }
-// a list number as Word shows it: 3, c, C, iii or III
+// a list number as Word shows it: 3, c, C, iii or III (after z comes aa, then bb)
 function pdtNumFmt(n, fmt){
-  if (/letter/i.test(fmt)) { let s = ""; for (let k = n; k > 0; k = Math.floor((k - 1) / 26)) s = String.fromCharCode(97 + (k - 1) % 26) + s; return fmt === "upperLetter" ? s.toUpperCase() : s; }
+  if (/letter/i.test(fmt)) { const s = n > 0 ? String.fromCharCode(97 + (n - 1) % 26).repeat(Math.min(30, Math.ceil(n / 26))) : ""; return fmt === "upperLetter" ? s.toUpperCase() : s; }
   if (/roman/i.test(fmt)) { let s = "", k = n; [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]].forEach(([v, r]) => { while (k >= v) { s += r; k -= v; } }); return fmt === "upperRoman" ? s.toUpperCase() : s; }
   return String(n);
 }

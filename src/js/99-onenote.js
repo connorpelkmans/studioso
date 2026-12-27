@@ -449,8 +449,16 @@ const SBONENOTE = (() => {
       case "on-link": {
         const s = U.secs && U.secs[Number(($("#onSec") || {}).value)]; if (!s) return true;
         const courseId = ($("#onCourse") || {}).value || "", pr = prefs();
-        const links = pr.links.filter(l => l.sid !== s.sid).concat({sid: s.sid, g: s.g || "", name: s.name, nb: s.nb, courseId, board: "", at: 0, seen: [], n: 0, more: 0});
-        setPrefs({links}); U.adding = false; paint();
+        // linked before (to pick another course, say): it keeps its board, and the board and the notes on it move to the new course
+        const was = pr.links.find(l => l.sid === s.sid) || {board: "", seen: [], n: 0, courseId};
+        const links = pr.links.filter(l => l.sid !== s.sid).concat({sid: s.sid, g: s.g || "", name: s.name, nb: s.nb, courseId, board: was.board || "", at: 0, seen: was.seen || [], n: was.n || 0, more: 0});
+        setPrefs({links}); U.adding = false;
+        if ((was.courseId || "") !== courseId) {
+          state.settings = Object.assign({}, state.settings, {noteBoards: noteBoards().map(b => b.id === was.board ? Object.assign({}, b, {courseId}) : b)}); saveSettings();
+          const moved = fromSection(s.sid).filter(x => (x.courseId || "") === (was.courseId || "")).map(x => ({kind: "note", id: x.id, after: Object.assign(clone(x), {courseId})}));
+          if (moved.length) applyChanges(moved, null);
+        }
+        paint();
         syncLink(s.sid, {say: true});
         return true;
       }

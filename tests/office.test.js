@@ -52,6 +52,20 @@ const O = ctx.O;
   eq(f(1234.5, "[$€-407]#,##0"), "€1,235", "locale currency");
   eq(f(0, '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)'), " $-   ", "accounting zero");
   eq(f(12345, "0.00E+00"), "1.23E+04", "scientific");
+  eq(f(45000, "[$-409]d-mmm-yy;@"), "15-Mar-23", "Excel's own date list: the language isn't shown");
+  eq(f(45000, "[$-F800]dddd\\,\\ mmmm\\ dd\\,\\ yyyy"), "Wednesday, March 15, 2023", "Long Date");
+  eq(f(45000.5, "[$-F400]h:mm:ss\\ AM/PM"), "12:00:00 PM", "Time");
+  eq(f(45000, "[$-en-US]mmmm d, yyyy;@"), "March 15, 2023", "a named language");
+  eq(f(1.5, "[h]:mm"), "36:00", "hours past a day still count");
+  eq([f(900123456, "@"), f(-7, "0;@"), f(42, "0.0;-0.0;0;_(@_)")].join(), "900123456,-7,42.0", "a number in a cell set to Text shows as it is");
+  eq([f(85, '0"%"'), f(85, "0\\%"), f(0.85, "0%")].join(), "85%,85%,85%", "a % that's only text doesn't multiply");
+  eq([f(1234567, "0.0,,"), f(1234567, '#,##0.0,,"M"'), f(1234567, '#,##0,"K"')].join(" "), "1.2 1.2M 1,235K", "thousands and millions, with decimals too");
+  eq([f(0.285, "0%"), f(2.675, "0.00"), f(1.005, "0.00"), f(1.15, "0.0"), f(-1.255, "0.00"), f(1e16, "0"), f(0.1 + 0.2, "0.00")].join(), "29%,2.68,1.01,1.2,-1.26,10000000000000000,0.30", "a 5 at the end rounds up, as in Excel");
+  eq([f(0.5, "# ?/?"), f(0.25, "# ?/4"), f(2.5, "# ??/??"), f(-1.333, "# ?/?"), f(3, "# ?/?"), f(0.999, "# ?/?"), f(1.5, "?/?"), f(0.375, "# ?/8")].join(), "1/2,1/4,2 1/2,-1 1/3,3,1,3/2,3/8", "fractions");
+  const big = '[>999999]#,##0.0,,"M";[>999]#,##0,"K";0';
+  eq([f(500, big), f(2500, big), f(2500000, big), f(-500, big)].join(), "500,3K,2.5M,-500", "parts with their own rule");
+  eq([f(5551234567, "(000) 000-0000"), f(5551234, "[<=9999999]###\\-####;\\(###\\)\\ ###\\-####"), f(5551234567, "[<=9999999]###\\-####;\\(###\\)\\ ###\\-####"), f(12345678, "000\\-00\\-0000"), f(1234567.5, "# ### ##0.00")].join("|"), "(555) 123-4567|555-1234|(555) 123-4567|012-34-5678|1 234 567.50", "phone and ID numbers keep what's between the digits");
+  eq(JSON.stringify([f(0, "0;-0;;@"), f(0, "0;-0"), f(3, "0;-0;;@")]), JSON.stringify(["", "0", "3"]), "a sheet that hides its zeros");
   eq(O._.colName(0) + O._.colName(25) + O._.colName(26) + O._.colName(701), "AZAAZZ", "column letters");
 
   // CSV
@@ -71,6 +85,24 @@ const O = ctx.O;
   ok(dt.includes("<script>alert(1)</script>"), "docx text is plain text (not escaped)");
   const stored = await O.text(F.docx({filler: 1, store: true}), "s.docx");
   ok(stored.includes("Lab Report"), "stored (method 0) zip reads too");
+  // lists in Word: two lists from one definition count on, one that says where it starts doesn't, a list style has its numbers, and after z comes aa
+  {
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"', REL = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const rels = l => `<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">${l.map(([i, t, g]) => `<Relationship Id="${i}" Type="${REL}/${t}" Target="${g}"/>`).join("")}</Relationships>`;
+    const P = (t, n) => `<w:p><w:pPr><w:numPr><w:ilvl w:val="0"/><w:numId w:val="${n}"/></w:numPr></w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`, lvl = (fmt, t) => `<w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${t}"/></w:lvl>`;
+    const abs = (id, x) => `<w:abstractNum w:abstractNumId="${id}">${x}</w:abstractNum>`, nm = (id, a, x) => `<w:num w:numId="${id}"><w:abstractNumId w:val="${a}"/>${x || ""}</w:num>`;
+    const numbering = `<w:numbering ${W}>${abs(0, lvl("decimal", "%1."))}${abs(1, lvl("lowerLetter", "%1)"))}${abs(2, '<w:numStyleLink w:val="MyList"/>')}${abs(3, '<w:styleLink w:val="MyList"/>' + lvl("upperRoman", "%1."))}${nm(1, 0)}${nm(2, 0)}${nm(3, 1)}${nm(4, 2)}${nm(5, 0, '<w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride>')}</w:numbering>`;
+    const body = [P("one", 1), P("two", 1), P("three", 2), P("again", 5), P("next", 5), P("styled", 4), ...Array.from({length: 28}, (_, i) => P("L" + (i + 1), 3))].join("");
+    const t = await O.text(F.zip({"_rels/.rels": rels([["r1", "officeDocument", "word/document.xml"]]), "word/document.xml": `<w:document ${W}><w:body>${body}</w:body></w:document>`, "word/_rels/document.xml.rels": rels([["r1", "numbering", "numbering.xml"]]), "word/numbering.xml": numbering}), "lists.docx");
+    const lines = t.split("\n").map(x => x.trim()).filter(Boolean);
+    eq(lines.slice(0, 6).join("|"), "1. one|2. two|3. three|1. again|2. next|I. styled", "Word lists count as Word does");
+    eq([lines[31], lines[32], lines[33]].join("|"), "z) L26|aa) L27|bb) L28", "letters after z");
+    // Excel: a merged cell over a hidden row, a number kept as text, half a line break
+    const S = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"', row = (r, cells, hid) => `<row r="${r}"${hid ? ' hidden="1"' : ""}>${cells}</row>`, str = (ref, x) => `<c r="${ref}" t="inlineStr"><is><t>${x}</t></is></c>`, nr = (ref, v, st) => `<c r="${ref}"${st ? ` s="${st}"` : ""}><v>${v}</v></c>`;
+    const book = sheet => F.zip({"_rels/.rels": rels([["r1", "officeDocument", "xl/workbook.xml"]]), "xl/workbook.xml": `<workbook ${S}><sheets><sheet name="S" sheetId="1" r:id="r1"/></sheets></workbook>`, "xl/_rels/workbook.xml.rels": rels([["r1", "worksheet", "worksheets/sheet1.xml"], ["r2", "sharedStrings", "sharedStrings.xml"], ["r3", "styles", "styles.xml"]]), "xl/worksheets/sheet1.xml": sheet, "xl/sharedStrings.xml": `<sst ${S}><si><t>line1_x000D_\nline2 _x005F_x000D_</t></si></sst>`, "xl/styles.xml": `<styleSheet ${S}><cellXfs><xf numFmtId="0"/><xf numFmtId="49"/></cellXfs></styleSheet>`});
+    const grid = async hid => { const r = await O.render(book(`<worksheet ${S}><sheetData>${[row(1, str("A1", "Group") + nr("B1", 1), hid === 1), row(2, nr("B2", 2), hid === 2), row(3, nr("B3", 3), hid === 3), row(4, str("A4", "Next") + nr("B4", 4)), row(5, '<c r="A5" t="s"><v>0</v></c>' + nr("B5", 900123, 1))].join("")}</sheetData><mergeCells><mergeCell ref="A1:A3"/></mergeCells></worksheet>`), "m.xlsx"); return r.pages[0].html.split("<tbody>")[1].split("</tr>").map(x => (x.match(/<td[^>]*>[^<]*/g) || []).map(c => ((/rowspan="(\d+)"/.exec(c) || [])[1] || "") + "/" + c.replace(/^[^>]*>/, "")).join(" ")).filter(Boolean); };
+    for (const h of [0, 1, 2, 3]) { const g = await grid(h), n0 = h ? 2 : 3; eq(g[0], `${n0}/Group /${h === 1 ? 2 : 1}`, "a merged cell covers the rows that show, row hidden: " + h); eq(g[n0], "/Next /4", "and the next row stays in its columns"); if (!h) eq(g[4], "/line1\nline2 _x000D_ /900123", "half a line break isn't shown, and a number set to Text is"); }
+  }
   const pt = await O.text(F.pptx(), "deck.pptx");
   ok(/^Slide 1:\nCell Biology/.test(pt), "slides in presentation order with Slide N: prefix: " + pt.slice(0, 40));
   ok(pt.includes("• Mitochondria") && pt.includes("Speaker notes: Remember the powerhouse joke"), "bullets inherited from the master, speaker notes");
