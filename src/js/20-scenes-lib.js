@@ -5359,28 +5359,91 @@ SCENES.dunes = function (W, H, dk, rnd) {
 
 // 6. Jellyfish Drift
 // Jelly colours as 'r,g,b': lilac, pink, peach, aqua, gold, blue (glowing neons at night)
-function jellyPal(dk) { return dk ? ['169,140,255', '245,123,230', '255,150,130', '111,243,255', '255,214,110', '110,160,255'] : ['190,160,240', '246,160,198', '255,184,150', '112,210,214', '248,206,110', '140,176,248']; }
-function jelly(L, keyBell, keyIn, x, y, r, colB, colIn) { var dome = [], i; for (i = 0; i <= 20; i++) { var a = Math.PI + i / 20 * Math.PI; dome.push([x + r * Math.cos(a), y + r * 0.85 * Math.sin(a)]); } for (i = 0; i <= 16; i++) { var xx = x + r - i / 16 * 2 * r; dome.push([xx, y + r * 0.1 + Math.abs(Math.sin(i / 16 * Math.PI * 4)) * r * 0.12]); } add(L, keyBell, poly(dome), colB); add(L, keyIn, ell(x, y - r * 0.28, r * 0.55, r * 0.4), colIn); }
+// 6. Jellyfish Drift
+// a colour seen through d (0..1) of water, dimmed at night by n
+function jelly_C(c, d, dk, n) { if (dk) c = mix(c, '#0A1B36', n == null ? 0.55 : n); return d > 0.01 ? mix(c, dk ? '#0C2342' : '#58A9C6', Math.min(0.94, d)) : c; }
+function jelly_rgba(h, a) { return 'rgba(' + [1, 3, 5].map(function (i) { return parseInt(h.slice(i, i + 2), 16); }).join(',') + ',' + a + ')'; }
+function jelly_sm(p) { var n = p.length, d = 'M' + PT((p[n - 1][0] + p[0][0]) / 2, (p[n - 1][1] + p[0][1]) / 2); for (var i = 0; i < n; i++) { var q = p[(i + 1) % n]; d += 'Q' + PT(p[i][0], p[i][1]) + ' ' + PT((p[i][0] + q[0]) / 2, (p[i][1] + q[1]) / 2); } return d + 'Z'; }
+function jelly_dot(x, y) { return 'M' + PT(x, y) + 'h.1'; }
+// a drawing pen with the canvas's own words that writes picture paths instead, so the still jellies and the moving ones share one drawing
+function jelly_pen(L) { var d = '', c = {svg: L, fillStyle: '', strokeStyle: '', lineWidth: 1, globalAlpha: 1}; function op() { return c.globalAlpha < 0.995 ? 'opacity="' + c.globalAlpha.toFixed(2) + '"' : ''; } c.beginPath = function () { d = ''; }; c.moveTo = function (x, y) { d += 'M' + PT(x, y); }; c.lineTo = function (x, y) { d += 'L' + PT(x, y); }; c.quadraticCurveTo = function (a, b, x, y) { d += 'Q' + PT(a, b) + ' ' + PT(x, y); }; c.bezierCurveTo = function (a, b, e, f, x, y) { d += 'C' + PT(a, b) + ' ' + PT(e, f) + ' ' + PT(x, y); }; c.closePath = function () { d += 'Z'; }; c.fill = function () { q_p(L, d, c.fillStyle, op()); }; c.stroke = function () { q_k(L, d, c.strokeStyle, n1(c.lineWidth), op()); }; return c; }
+function jelly_grad(c, x, y, r, st) { if (c.svg) return q_rad(c.svg, x, y, r, st.map(function (s) { return [s[0], s[1], s[2]]; })); var g = c.createRadialGradient(x, y, 0, x, y, r); st.forEach(function (s) { g.addColorStop(s[0], jelly_rgba(s[1], s[2])); }); return g; }
+function jelly_line(c, p) { c.moveTo(p[0][0], p[0][1]); for (var i = 1; i < p.length - 1; i++) c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + p[i + 1][0]) / 2, (p[i][1] + p[i + 1][1]) / 2); i = p.length - 1; c.lineTo(p[i][0], p[i][1]); }
+function jelly_loop(c, x, y, a, b) { var k = 0.5523; c.moveTo(x - a, y); c.bezierCurveTo(x - a, y - b * k, x - a * k, y - b, x, y - b); c.bezierCurveTo(x + a * k, y - b, x + a, y - b * k, x + a, y); c.bezierCurveTo(x + a, y + b * k, x + a * k, y + b, x, y + b); c.bezierCurveTo(x - a * k, y + b, x - a, y + b * k, x - a, y); c.closePath(); }
+// the kinds: 0 and 1 sea nettles (striped bell, long threads, ruffled arms), 2 and 3 moon jellies (flat, four rings, a fringe), 4 and 5 spotted jellies (round, dotted, stubby frilled arms)
+var jelly_KIND = [
+  {t: 0, k: 0.86, bell: '#F4AE48', deep: '#CC6E2C', pale: '#FFE9B8', line: '#B4551F', ten: '#A5483A', arm: '#FFEBD2', armD: '#E39C6C'},
+  {t: 0, k: 0.8, bell: '#CDB6F2', deep: '#8D6ACB', pale: '#F8F1FF', line: '#6E3FB2', ten: '#8759C6', arm: '#FBE6F6', armD: '#C48FD0'},
+  {t: 1, k: 0.5, bell: '#9FE3E8', deep: '#4FB2C4', pale: '#F2FFFF', line: '#B587DA', ten: '#D8FAFA', arm: '#DDFAFA', armD: '#6CC3CF'},
+  {t: 1, k: 0.52, bell: '#F9B9D4', deep: '#D9719F', pale: '#FFF3F8', line: '#C24B8A', ten: '#FFE3EE', arm: '#FFE0EC', armD: '#E58BB2'},
+  {t: 2, k: 0.82, bell: '#7DA6F2', deep: '#3F68C8', pale: '#DDEAFF', line: '#FFFFFF', ten: '#C5D6FA', arm: '#C3D4FA', armD: '#4E74CC'},
+  {t: 2, k: 0.8, bell: '#FFAE88', deep: '#D86C50', pale: '#FFEADB', line: '#FFFFFF', ten: '#FFD9C4', arm: '#FFD3BA', armD: '#DB7A5C'}];
+// one jelly around (0, 0), the middle of its bell's rim, swimming toward -y. j: {r, k, d, ph, len: [..], cc: how far the bell is squeezed, tl: how much the threads trail, bend}
+function jelly_draw(c, j, t, am, dk) { var K = jelly_KIND[j.k], r = j.r, cc = j.cc || 0, R = r * (1 - 0.2 * cc) * (1 + 0.05 * (1 - cc)), h = r * K.k * (1 + 0.2 * cc), e = 0.2 * (1 - cc * 0.4), d = j.d, i, q, p, n;
+  function C(x) { return jelly_C(x, d * 0.8, dk, 0.08); } function rim(x) { return R * e * Math.sqrt(Math.max(0, 1 - x * x / (R * R))); }
+  var f = dk ? 0.92 : 1 - d * 0.35, bd = j.bend || 0, tr = j.tl || 0;
+  // a point on something trailing: base x0, how far down s (0..1), its length l
+  function trail(x0, y0, l, s, w, a, sp) { return [x0 * (1 + s * sp) + Math.sin(s * w - t * a + j.ph * 9 + x0 * 0.09) * r * 0.13 * Math.pow(s, 0.8) * am * (1 + s) + bd * l * s * s, y0 + l * s]; }
+  function threads(back) { c.beginPath(); for (var i = 0; i < K.n; i++) { var a = (i + 0.5) / K.n * 2 - 1, x = Math.sin(a * 1.45) * R * (back ? 0.86 : 0.97), y0 = (back ? -0.4 : 1) * rim(x), l = r * (2.6 + 2.6 * j.len[(i + (back ? 5 : 0)) % j.len.length]) * (1 - 0.16 * tr), P = []; for (var s = 0; s <= 8; s++) P.push(trail(x, y0, l, s / 8, 6.2 + (i % 3), 1.5, 0.22 - 0.34 * tr)); jelly_line(c, P); } c.stroke(); }
+  // a ruffled ribbon
+  function ribbon(x0, l, w0, k, wv, m) { var A = [], B = [], M = [], N = m || 12; for (var i = 0; i <= N; i++) { var s = i / N, P = trail(x0, -h * 0.12, l, s, wv, 1.2, 0.3), w = w0 * Math.pow(1 - s, 0.7) * (0.75 + 0.5 * Math.sin(Math.PI * Math.min(1, s * 1.6 + 0.12))), o = i % 2 ? 1.35 : 0.62, z = i % 2 ? 0.66 : 1.3; A.push([P[0] - w * o, P[1]]); B.unshift([P[0] + w * z, P[1]]); M.push(P); } p = A.concat(B); n = p.length; c.fillStyle = C(k ? K.arm : K.armD); c.beginPath(); c.moveTo((p[n - 1][0] + p[0][0]) / 2, (p[n - 1][1] + p[0][1]) / 2); for (i = 0; i < n; i++) { q = p[(i + 1) % n]; c.quadraticCurveTo(p[i][0], p[i][1], (p[i][0] + q[0]) / 2, (p[i][1] + q[1]) / 2); } c.closePath(); c.fill(); if (k) { c.strokeStyle = C(K.armD); c.lineWidth = Math.max(0.6, r * 0.03); c.beginPath(); jelly_line(c, M.slice(0, N - 1)); c.stroke(); } }
+  c.lineCap = c.lineJoin = 'round'; K.n = K.t === 0 ? 9 : 0;
+  // behind: far threads and arms
+  if (K.t === 0) { c.globalAlpha = 0.5 * f; c.strokeStyle = C(K.ten); c.lineWidth = Math.max(0.6, r * 0.022); threads(1); c.globalAlpha = 0.85 * f; ribbon(-r * 0.2, r * 3 * (1 - 0.14 * tr), r * 0.15, 0, 7); ribbon(r * 0.26, r * 2.7 * (1 - 0.14 * tr), r * 0.14, 0, 8); c.globalAlpha = 0.94 * f; ribbon(r * 0.04, r * 3.5 * (1 - 0.14 * tr), r * 0.17, 1, 6.4, 14); }
+  else if (K.t === 1) { c.globalAlpha = 0.8 * f; ribbon(-r * 0.3, r * 1.25, r * 0.09, 0, 4); ribbon(r * 0.32, r * 1.2, r * 0.09, 0, 4.4); c.globalAlpha = 0.9 * f; ribbon(-r * 0.1, r * 1.6, r * 0.1, 1, 4.8); ribbon(r * 0.14, r * 1.5, r * 0.1, 1, 5.2); }
+  else { c.globalAlpha = 0.8 * f; c.strokeStyle = C(K.armD); c.lineWidth = Math.max(0.6, r * 0.035); var E = []; c.beginPath(); for (i = 0; i < 6; i++) { p = []; for (var s = 0; s <= 6; s++) p.push(trail((i - 2.5) * r * 0.17, r * 0.3, r * (1.2 + j.len[i] * 0.9), s / 6, 5, 1.3, 0.3)); jelly_line(c, p); E.push(p[6]); } c.stroke(); c.fillStyle = C(K.pale); c.globalAlpha = 0.92 * f; c.beginPath(); E.forEach(function (q) { jelly_loop(c, q[0], q[1], r * 0.045, r * 0.13); }); c.fill(); c.globalAlpha = 0.95 * f; ribbon(-r * 0.4, r * 0.98, r * 0.17, 0, 3, 8); ribbon(r * 0.42, r * 0.94, r * 0.17, 0, 3.3, 8); ribbon(-r * 0.2, r * 1.24, r * 0.19, 1, 3.6, 8); ribbon(r * 0.24, r * 1.18, r * 0.19, 1, 3.9, 8); ribbon(0, r * 1.36, r * 0.19, 1, 4.2, 8); }
+  // the bell: a see-through dome with a scalloped rim
+  function dome() { c.moveTo(-R, 0); c.bezierCurveTo(-R * 1.03, -h * 0.72, -R * 0.6, -h, 0, -h); c.bezierCurveTo(R * 0.6, -h, R * 1.03, -h * 0.72, R, 0); }
+  c.globalAlpha = f; c.fillStyle = jelly_grad(c, -R * 0.18, -h * 0.66, r * 1.35, [[0, C(K.pale), dk ? 0.92 : 0.96], [0.42, C(K.bell), dk ? 0.82 : 0.9], [1, C(K.deep), dk ? 0.62 : 0.82]]); c.beginPath(); dome(); n = 14; for (i = n - 1; i >= 0; i--) { var a0 = ((i + 0.5) / n * 2 - 1) * 1.571, a1 = (i / n * 2 - 1) * 1.571, x0 = Math.sin(a0) * R, x1 = Math.sin(a1) * R; c.quadraticCurveTo(x0, rim(x0) + r * 0.15, x1, rim(x1)); } c.closePath(); c.fill();
+  // the shaded inside, seen through the wall of the bell
+  c.fillStyle = C(K.deep); c.globalAlpha = 0.3 * f; c.beginPath(); jelly_loop(c, 0, -h * 0.06, R * 0.9, R * e * 0.86); c.fill();
+  if (K.t === 0) { c.strokeStyle = C(K.line); c.globalAlpha = 0.7 * f; c.lineWidth = Math.max(0.7, r * 0.05); c.beginPath(); for (i = 0; i < 9; i++) { var x = Math.sin((i / 8 * 2 - 1) * 1.36) * R; c.moveTo(x * 0.16, -h * 0.95); c.quadraticCurveTo(x * 0.92, -h * 0.84, x, rim(x) * 0.9); } c.stroke(); c.globalAlpha = 0.5 * f; c.beginPath(); jelly_loop(c, 0, -h * 0.9, R * 0.2, h * 0.05); c.stroke(); }
+  else if (K.t === 1) { c.strokeStyle = C(K.pale); c.globalAlpha = 0.5 * f; c.lineWidth = Math.max(0.5, r * 0.018); c.beginPath(); for (i = 0; i < 15; i++) { x = Math.sin((i / 14 * 2 - 1) * 1.45) * R; c.moveTo(x * 0.5, -h * 0.5); c.quadraticCurveTo(x * 0.86, -h * 0.34, x * 0.98, rim(x) * 0.8); } c.stroke(); c.strokeStyle = C(K.line); c.globalAlpha = 0.85 * f; c.lineWidth = Math.max(0.8, r * 0.05); c.beginPath(); jelly_loop(c, -R * 0.17, -h * 0.74, R * 0.12, h * 0.09); jelly_loop(c, R * 0.19, -h * 0.73, R * 0.12, h * 0.09); jelly_loop(c, -R * 0.26, -h * 0.42, R * 0.18, h * 0.14); jelly_loop(c, R * 0.24, -h * 0.41, R * 0.18, h * 0.14); c.stroke(); }
+  else { c.fillStyle = C(K.line); c.globalAlpha = 0.86 * f; c.beginPath(); [[0.12, 7, 0.062], [0.36, 6, 0.076], [0.6, 5, 0.07], [0.82, 3, 0.055]].forEach(function (w, wi) { for (i = 0; i < w[1]; i++) { var az = ((i + (wi % 2 ? 0.5 : 0.2) + j.len[(i + wi) % 9] * 0.3) / w[1] * 2 - 1) * 1.3, el = w[0] * 1.571, X = R * Math.cos(el) * Math.sin(az) * 1.02, Y = -h * Math.sin(el) * 0.96 + rim(X) * (1 - w[0]) * 0.8 * Math.cos(az); jelly_loop(c, X, Y, r * w[2] * (0.35 + 0.65 * Math.cos(az)) * (0.8 + j.len[(i * 2 + wi) % 9] * 0.5), r * w[2] * 0.9); } }); c.fill(); }
+  // light along the shoulder and the rim
+  c.strokeStyle = C('#FFFFFF'); c.globalAlpha = (dk ? 0.5 : 0.75) * f; c.lineWidth = Math.max(0.8, r * 0.045); c.beginPath(); c.moveTo(-R * 0.8, -h * 0.42); c.bezierCurveTo(-R * 0.72, -h * 0.74, -R * 0.5, -h * 0.87, -R * 0.24, -h * 0.92); c.stroke(); c.globalAlpha = 0.45 * f; c.lineWidth = Math.max(0.6, r * 0.026); c.beginPath(); for (i = 0; i <= 16; i++) { x = Math.sin((i / 8 - 1) * 1.5) * R * 0.985; if (i) c.lineTo(x, rim(x) * 0.86 - r * 0.01); else c.moveTo(x, rim(x) * 0.86); } c.stroke();
+  // in front: near threads, or the moon jelly's fringe
+  if (K.t === 0) { c.globalAlpha = 0.9 * f; c.strokeStyle = C(K.ten); c.lineWidth = Math.max(0.7, r * 0.03); K.n = 8; threads(0); }
+  else if (K.t === 1) { c.globalAlpha = 0.8 * f; c.strokeStyle = C(K.ten); c.lineWidth = Math.max(0.5, r * 0.018); c.beginPath(); for (i = 0; i < 34; i++) { x = Math.sin(((i + 0.5) / 34 * 2 - 1) * 1.5) * R; q = rim(x) + r * 0.05; var L = r * (0.26 + 0.2 * j.len[i % 9]); c.moveTo(x, q); c.quadraticCurveTo(x * 1.02 + Math.sin(t * 1.7 + i * 0.6 + j.ph * 7) * r * 0.05 * am, q + L * 0.5, x * (1 - 0.06 * cc) + Math.sin(t * 1.7 + i * 0.6 + j.ph * 7 - 0.8) * r * 0.08 * am + bd * L, q + L); } c.stroke(); }
+  c.globalAlpha = 1; }
+// ---- the reef below, all in deep blue
+function jelly_rock(G, x, y, w, h, rnd, C) { var n = 7, i, P = [], pk = 0.3 + rnd() * 0.4, T = ['', '', '']; for (i = 0; i <= n; i++) { var u = i / n, e = u < pk ? 1 - Math.pow((pk - u) / (pk + 0.06), 2) : 1 - Math.pow((u - pk) / (1.06 - pk), 2); P.push([x + (u - 0.5) * w * (1 + (rnd() - 0.5) * 0.08), y - h * (0.2 + 0.8 * Math.max(0, e) * (0.84 + rnd() * 0.28))]); } var Q = P.map(function (p) { return [x + (p[0] - x) * 0.98 + (rnd() - 0.4) * w * 0.03, y - (y - p[1]) * (0.46 + rnd() * 0.24)]; }); q_p(G, poly([[x - w * 0.5, y + h * 0.3]].concat(P, [[x + w * 0.5, y + h * 0.3]])), C('#3F7492')); for (i = 0; i < n; i++) { var m = (i + 0.5) / n; T[m < pk + 0.1 ? 2 : m < 0.8 ? 1 : 0] += poly([P[i], P[i + 1], Q[i + 1], Q[i]]); if (m > pk) T[0] += poly([Q[i], Q[i + 1], [Q[i + 1][0], y + h * 0.3], [Q[i][0], y + h * 0.3]]); } ['#2F5E7C', '#5B93AC', '#7FB4C4'].forEach(function (k, i) { q_p(G, T[i], C(k), 'stroke="' + C(k) + '" stroke-width="0.6"'); }); function top(px) { for (var i = 0; i < n; i++) if (px <= P[i + 1][0] || i === n - 1) return P[i][1] + (P[i + 1][1] - P[i][1]) * Math.max(0, Math.min(1, (px - P[i][0]) / Math.max(1, P[i + 1][0] - P[i][0]))); }
+  var cr = '', k1 = '', k2 = '', tf = '', j, m0 = Math.round(w / 34); for (i = 0; i < m0; i++) { var cx = x + ((i + 0.2 + rnd() * 0.6) / m0 - 0.5) * w * 0.86, cy = y - (y - top(cx)) * (0.3 + rnd() * 0.45); cr += 'M' + PT(cx, cy); for (j = 0; j < 3; j++) { cx += (rnd() - 0.5) * 9; cy += 4 + rnd() * 5; cr += 'L' + PT(cx, cy); } } q_k(G, cr, C('#264F6A'), 1.2, 'opacity="0.6"');
+  for (i = 0; i < w / 9; i++) { var bx = x + (rnd() - 0.5) * w * 0.88, by = top(bx), r = 2.4 + rnd() * rnd() * 8, yy = by + r * 0.5 + (y - by) * Math.pow(rnd(), 1.6) * 0.5, q = q_blob(bx, yy, r * 1.4, r * 0.55, rnd, 8); if (i % 3) k1 += q; else k2 += q; } q_clip(G, poly([[x - w * 0.5, y + h * 0.3]].concat(P, [[x + w * 0.5, y + h * 0.3]])), function () { q_p(G, k1, C('#8E86B4'), 'opacity="0.7"'); q_p(G, k2, C('#5FA096'), 'opacity="0.7"'); });
+  for (i = 0; i < w / 4; i++) { var tx = x + (rnd() - 0.5) * w * 0.94, th = (3 + rnd() * 7) * (0.5 + 0.5 * Math.sin(tx * 0.11 + x)); if (th > 2.4) tf += 'M' + PT(tx, top(tx) + 1) + 'q' + PT(-1 + rnd() * 2, -th * 0.6) + ' ' + PT((rnd() - 0.3) * th * 0.8, -th); } q_k(G, tf, C('#5FA096'), 1.3); return top; }
+function jelly_fan(G, x, y, s, rnd, C, a, b) { var D = ['', '', ''], tp = ''; function go(px, py, an, l, k) { var r = an * Math.PI / 180, qx = px + Math.cos(r) * l * s, qy = py + Math.sin(r) * l * s; D[k > 2 ? 2 : k > 0 ? 1 : 0] += 'M' + PT(px, py) + 'Q' + PT((px + qx) / 2 + (rnd() - 0.5) * 4 * s, (py + qy) / 2) + ' ' + PT(qx, qy); if (k >= 5) { tp += jelly_dot(qx, qy); return; } go(qx, qy, an - (12 + rnd() * 14), l * (0.74 + rnd() * 0.18), k + 1); go(qx, qy, an + (12 + rnd() * 14), l * (0.74 + rnd() * 0.18), k + 1); } go(x, y + 2, -88 + (rnd() - 0.5) * 10, 11, 0); go(x, y - 5 * s, -132, 10, 2); go(x, y - 5 * s, -46, 10, 2); q_k(G, D[2], C(a), n1(1.4 * s)); q_k(G, D[1], C(a), n1(2.3 * s)); q_k(G, D[0], C(a), n1(3.4 * s)); q_k(G, tp, C(b), n1(1.7 * s)); }
+function jelly_tubes(G, x, y, s, rnd, C, a, b, m) { var T = [], i; for (i = 0; i < 5; i++) T.push([(i - 2) * 7 + (rnd() - 0.5) * 3, 16 + rnd() * 22, (i - 2) * 2.6 + (rnd() - 0.5) * 4, 3.6 + rnd() * 1.4]); T.sort(function (p, q) { return q[1] - p[1]; }); T.forEach(function (q) { var x0 = x + q[0] * 0.6 * s, x1 = x + (q[0] + q[2]) * s, yt = y - q[1] * s, w = q[3] * s; q_p(G, 'M' + PT(x0 - w * 0.7, y + 3) + 'Q' + PT(x0 - w * 0.8, y - q[1] * 0.5 * s) + ' ' + PT(x1 - w, yt) + 'L' + PT(x1 + w, yt) + 'Q' + PT(x0 + w * 1.1, y - q[1] * 0.5 * s) + ' ' + PT(x0 + w * 0.8, y + 3) + 'Z', C(a)); q_p(G, 'M' + PT(x0 - w * 0.7, y + 3) + 'Q' + PT(x0 - w * 0.8, y - q[1] * 0.5 * s) + ' ' + PT(x1 - w, yt) + 'L' + PT(x1 - w * 0.2, yt) + 'Q' + PT(x0 - w * 0.1, y - q[1] * 0.5 * s) + ' ' + PT(x0 - w * 0.1, y + 3) + 'Z', C(b)); q_p(G, ell(x1, yt, w, w * 0.4), C(b)); q_p(G, ell(x1, yt + w * 0.04, w * 0.66, w * 0.24), C(m)); }); }
+function jelly_whips(G, x, y, s, rnd, C, a, b) { var d = '', p = '', i; for (i = 0; i < 9; i++) { var h = (22 + rnd() * 34) * s, o = (i - 4) * 2.4 * s, l = (i - 4) * 4 * s + (rnd() - 0.2) * 12 * s, bx = x + o; d += 'M' + PT(bx, y + 3) + 'C' + PT(bx - 3 * s, y - h * 0.4) + ' ' + PT(bx + l * 0.9, y - h * 0.6) + ' ' + PT(bx + l, y - h); for (var k = 0.3; k <= 1; k += 0.14) { var m = 1 - k; p += jelly_dot(m * m * m * bx + 3 * m * m * k * (bx - 3 * s) + 3 * m * k * k * (bx + l * 0.9) + k * k * k * (bx + l), y - h * (3 * m * m * k * 0.4 + 3 * m * k * k * 0.6 + k * k * k)); } } q_k(G, d, C(a), n1(1.9 * s)); q_k(G, p, C(b), n1(2.1 * s)); }
+function jelly_brain(G, x, y, s, rnd, C, a, b) { var w = 17 * s, h = 13 * s, d = '', i, j; q_p(G, 'M' + PT(x - w, y + 3) + 'C' + PT(x - w * 1.12, y - h * 0.9) + ' ' + PT(x - w * 0.5, y - h * 1.1) + ' ' + PT(x, y - h * 1.06) + 'S' + PT(x + w * 1.14, y - h * 0.8) + ' ' + PT(x + w, y + 3) + 'Z', C(a)); for (i = 0; i < 7; i++) { var px = x + (i / 6 - 0.5) * w * 1.75, py = y - h * (0.98 - Math.pow(i / 6 - 0.5, 2) * 1.5) + rnd() * 2 * s; d += 'M' + PT(px, py); for (j = 0; j < 6; j++) d += 'q' + PT((j % 2 ? 1 : -1) * (2.2 + rnd() * 1.6) * s, h * 0.09) + ' ' + PT((i / 6 - 0.5) * 1.4 * s, h * 0.19); } q_clip(G, 'M' + PT(x - w, y + 3) + 'C' + PT(x - w * 1.12, y - h * 0.9) + ' ' + PT(x - w * 0.5, y - h * 1.1) + ' ' + PT(x, y - h * 1.06) + 'S' + PT(x + w * 1.14, y - h * 0.8) + ' ' + PT(x + w, y + 3) + 'Z', function () { q_k(G, d, C(b), n1(1.3 * s)); q_p(G, 'M' + PT(x + w * 0.5, y + 4) + 'Q' + PT(x + w * 0.75, y - h * 0.6) + ' ' + PT(x + w * 0.2, y - h * 1.1) + 'L' + PT(x + w * 1.2, y - h * 1.1) + 'L' + PT(x + w * 1.2, y + 4) + 'Z', '#12304E', 'opacity="0.18"'); }); }
 SCENES.jelly = function (W, H, dk, rnd) {
-  var ph = H > W, far = Lay(18), mid = Lay(1.4), near = Lay(0);
-  var sky = dk ? 'linear-gradient(180deg,#0C2036 0%,#081628 45%,#040B18 100%)' : 'linear-gradient(180deg,#BDE8EE 0%,#79C6D2 32%,#3A8BAE 72%,#22628A 100%)';
-  // sun shafts fade out with depth instead of ending in a bright blunt foot
-  if (!dk) spread(0, -20, W, 10, 220, 10, rnd, 0.6).forEach(function (c) { var yb = H * 0.88, lx0 = c.x - 20, rx0 = c.x + 30, lx1 = c.x + 70 + c.r * 60, rx1 = c.x + 150 + c.r * 120, at = function (y, a0, a1) { return a0 + (a1 - a0) * (y + 40) / (yb + 40); }, seg4 = function (y0, y1) { return poly([[at(y0, lx0, lx1), y0], [at(y0, rx0, rx1), y0], [at(y1, rx0, rx1), y1], [at(y1, lx0, lx1), y1]]); };
-    add(far, 'a', seg4(-40, H * 0.5), 'rgba(255,255,255,0.26)'); add(far, 'c', seg4(H * 0.5, H * 0.68), 'rgba(255,255,255,0.17)'); add(far, 'd', seg4(H * 0.68, yb), 'rgba(255,255,255,0.08)'); });
-  spread(0, 0, W, H, 130, 130, rnd, 1).forEach(function (c) { if (c.q < 0.5) add(mid, 'a', circ(c.x, c.y, 1 + c.r * 2.4), dk ? 'rgba(140,230,255,0.45)' : 'rgba(255,255,255,0.5)'); });
-  var JP = jellyPal(dk), nj = 0;
-  // distant jellies, softly tinted in the same colours as the near ones
-  spread(0, 10, W, H - 20, 150, 150, rnd, 1).forEach(function (c) { if (c.q > 0.55) return; var r = 7 + c.r * 7, hu = (Math.floor(c.k * 6) + nj++) % 6; jelly(mid, ['b', 'd', 'e', 'f', 'g', 'h'][hu], 'c', c.x, c.y, r, 'rgba(' + JP[hu] + (dk ? ',0.32)' : ',0.42)'), dk ? 'rgba(200,240,255,0.25)' : 'rgba(255,255,255,0.3)'); var tt = ''; for (var k = -1.5; k <= 1.5; k++) { var tl = r * (1.7 + 0.25 * ((k + 2.5) * 7 % 3)), sw = (k < 0 ? -1 : 1) * r * (0.25 + 0.1 * Math.abs(k)); tt += 'M' + PT(c.x + k * r * 0.42, c.y + r * 0.18) + ' q' + n1(sw) + ' ' + n1(tl * 0.5) + ' ' + n1(sw * 0.4) + ' ' + n1(tl) + ' '; } stk(mid, 's', tt, dk ? 'rgba(150,215,255,0.34)' : 'rgba(255,255,255,0.4)', 0.9); });
-  var cols = JP.map(function (rgb, i) { return [['a', 'b', 'c', 'd', 'e', 'f'][i], 'rgba(' + rgb + (dk ? ',0.7)' : ',0.82)'), 'rgba(' + rgb + ',0.5)', i]; }); nj = 0;
-  var tent = '', arms = ''; if (ANIM) { ANIM.jellies = []; ANIM.tentC = dk ? 'rgba(160,240,255,0.55)' : 'rgba(255,225,238,0.8)'; ANIM.armC = dk ? 'rgba(245,160,240,0.5)' : 'rgba(255,200,225,0.7)'; ANIM.inC = dk ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.5)'; }
-  spread(0, 30, W, H - 90, ph ? 150 : 240, ph ? 200 : 250, rnd, 0.8).forEach(function (c) { if (c.q > 0.8) return; var r = 22 + c.r * 22, x = c.x, y = c.y, cc = cols[(Math.floor(c.k * 6) + nj++) % 6], J = {x: x, y: y, r: r, c: cc[1], hue: cc[3], glow: cc[2].replace('0.5)', '0.4)'), ten: []};
-    if (ANIM) ANIM.jellies.push(J); else if (dk) add(far, 'b', circ(x, y, r * 1.9), cc[2].replace('0.5)', '0.4)'));
-    for (var k = 0; k < 7; k++) { var tx = x - r * 0.8 + k * r * 0.27, len = r * (2.2 + rnd() * 1.6), sw = r * 0.25 * (rnd() < 0.5 ? -1 : 1); J.ten.push({dx: tx - x, len: len, sw: sw}); tent += 'M' + PT(tx, y + r * 0.15) + ' q' + n1(sw) + ' ' + n1(len * 0.25) + ' 0 ' + n1(len * 0.5) + ' t0 ' + n1(len * 0.5) + ' '; }
-    for (var a = -1; a <= 1; a += 2) { var ax = x + a * r * 0.18; arms += 'M' + PT(ax, y + r * 0.1) + ' q' + n1(a * r * 0.3) + ' ' + n1(r * 0.6) + ' 0 ' + n1(r * 1.2) + ' t0 ' + n1(r * 1.2) + ' '; }
-    if (!ANIM) jelly(near, cc[0], 'h', x, y, r, cc[1], dk ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.5)'); });
-  if (!ANIM) { stk(near, 's', tent, dk ? 'rgba(160,240,255,0.55)' : 'rgba(255,225,238,0.8)', 1.3);
-  stk(near, 't', arms, dk ? 'rgba(245,160,240,0.5)' : 'rgba(255,200,225,0.7)', 3.2); }
-  return {sky: sky, far: far, mid: mid, near: near};
+  var ph = H > W, far = Lay(0), refl = Lay(0), mid = Lay(0), near = Lay(0), i, x, y, S = ph ? 0.72 : 1;
+  var sky = dk ? 'linear-gradient(180deg,#1B3F66 0%,#122C50 20%,#0B1D3A 52%,#071429 100%)' : 'linear-gradient(180deg,#D2F0F0 0%,#9FDCE3 16%,#62B7CD 46%,#3A8FB5 76%,#2A7299 100%)', lx = W * (ph ? 0.6 : 0.62);
+  // ---- light from the surface, fading with depth on every side
+  q_glow(far, lx, -H * 0.06, W * (ph ? 0.95 : 0.55), dk ? '#8FC4E8' : '#FFFFF4', dk ? 0.42 : 0.95, ph ? 0.75 : 0.62);
+  (ph ? [[-0.42, 0.9, 0.5], [-0.12, 1, 0.8], [0.12, 0.86, 0.7], [0.4, 0.95, 0.5]] : [[-0.56, 0.78, 0.6], [-0.36, 0.95, 0.8], [-0.17, 1.02, 0.9], [-0.03, 0.8, 0.6], [0.13, 0.98, 0.9], [0.3, 0.86, 0.7]]).forEach(function (r) { q_g(far, 'transform="translate(' + PT(lx + r[0] * W * 0.86, -H * 0.05) + ') rotate(' + n1(90 - r[0] * 34) + ')"', function () { q_glow(far, 0, 0, H * r[1], dk ? '#9CCBEA' : '#FFFFFF', r[2] * (dk ? 0.13 : 0.42), (ph ? 0.05 : 0.055) + rnd() * 0.03); }); });
+  // ripples of the surface
+  var rp = ''; for (i = 0; i < (ph ? 26 : 54); i++) { x = rnd() * W; y = 1 + Math.pow(rnd(), 1.8) * H * 0.05; var l = 14 + rnd() * 50; rp += 'M' + PT(x - l, y) + 'Q' + PT(x, y - 2 - rnd() * 2) + ' ' + PT(x + l, y) + 'Q' + PT(x, y + 2) + ' ' + PT(x - l, y) + 'Z'; } q_p(far, rp, '#FFFFFF', 'opacity="' + (dk ? 0.14 : 0.6) + '"');
+  // ---- drop-offs of the reef fading into the blue
+  function slope(d, hL, hR, lo, st, seed) { var r = SR(seed), p = [[-60, H + 60]], x = -60; while (x < W + 80) { var u = x / W, k = Math.pow(Math.max(0, 1 - u / 0.42), 1.5) * hL + Math.pow(Math.max(0, (u - 0.56) / 0.44), 1.5) * hR + lo; p.push([x, H * (1 - k) - r() * H * 0.03 * (0.5 + k * 5)]); x += st * (0.5 + r()); } p.push([W + 80, H + 60]); return p; }
+  q_p(refl, poly(slope(0.8, 0.42, 0.3, 0.07, ph ? 20 : 44, 7)), jelly_C('#3F7492', dk ? 0.72 : 0.72, dk)); q_p(refl, poly(slope(0.6, 0.25, 0.37, 0.05, ph ? 17 : 36, 23)), jelly_C('#38698A', 0.46, dk));
+  q_p(refl, rect(-45, H * 0.52, W + 90, H * 0.5), q_lin(refl, 0, H * 0.52, 0, H, [[0, dk ? '#0A1A34' : '#4E9FC0', 0], [1, dk ? '#0A1A34' : '#3A8AB0', 0.6]]));
+  // drifting specks, and small jellies far off
+  var s1 = '', s2 = ''; for (i = 0; i < (ph ? 90 : 190); i++) { x = rnd() * W; y = rnd() * H * 0.95; if (rnd() < 0.72) s1 += jelly_dot(x, y); else s2 += jelly_dot(x, y); } q_k(mid, s1, dk ? '#9FD8F0' : '#FFFFFF', 1.3, 'opacity="' + (dk ? 0.45 : 0.6) + '"'); q_k(mid, s2, dk ? '#BDF0FF' : '#FFFFFF', 2.2, 'opacity="' + (dk ? 0.5 : 0.65) + '"');
+  function len(s) { var r = SR(s * 13 + 3), o = []; for (var i = 0; i < 9; i++) o.push(r()); return o; }
+  (ph ? [[0.12, 0.42, 9, 2], [0.5, 0.28, 8, 0], [0.9, 0.56, 10, 4], [0.36, 0.84, 9, 3], [0.7, 0.62, 7, 1]] : [[0.215, 0.1, 11, 2], [0.315, 0.4, 13, 0], [0.46, 0.79, 12, 3], [0.605, 0.32, 10, 4], [0.735, 0.4, 13, 1], [0.86, 0.31, 10, 2], [0.61, 0.68, 11, 5], [0.055, 0.6, 10, 1], [0.99, 0.5, 12, 0], [0.445, 0.09, 9, 1]]).forEach(function (p, i) { q_g(mid, 'transform="translate(' + PT(W * p[0], H * p[1]) + ') rotate(' + n1((hash(i + 3) - 0.5) * 36) + ')"', function () { jelly_draw(jelly_pen(mid), {r: p[2], k: p[3], d: 0.72, ph: hash(i), len: len(i + 50), cc: hash(i + 6) * 0.6, tl: 0.3, bend: (hash(i + 8) - 0.5) * 0.2}, i, 1, dk); }); });
+  // ---- the jellies near you: x, y, size, kind, how much water lies between
+  var JL = (ph ? [[0.27, 0.22, 42, 0, 0], [0.75, 0.42, 47, 1, 0], [0.2, 0.6, 36, 2, 0.12], [0.42, 0.75, 36, 4, 0.08], [0.88, 0.15, 24, 3, 0.36], [0.47, 0.47, 20, 5, 0.42]] : [[0.1, 0.25, 58, 0, 0], [0.255, 0.62, 47, 2, 0.12], [0.385, 0.2, 38, 4, 0.24], [0.525, 0.42, 66, 1, 0], [0.675, 0.17, 42, 3, 0.2], [0.79, 0.56, 52, 5, 0.05], [0.925, 0.22, 44, 0, 0.16], [0.385, 0.76, 27, 1, 0.42], [0.185, 0.36, 30, 3, 0.36], [0.66, 0.78, 29, 2, 0.42], [0.905, 0.6, 30, 4, 0.36]]).map(function (p, i) { return {x: W * p[0], y: H * p[1], r: p[2], k: p[3], d: p[4], len: len(i), ph: hash(i + 7), head: (hash(i + 11) - 0.5) * 0.56}; });
+  JL.sort(function (a, b) { return b.d - a.d; });
+  if (ANIM) ANIM.jellies = JL; else JL.forEach(function (j) { if (dk) { q_glow(mid, j.x, j.y - j.r * 0.3, j.r * 3.1, jelly_KIND[j.k].bell, 0.5 * (1 - j.d)); } q_g(mid, 'transform="translate(' + PT(j.x, j.y) + ') rotate(' + n1(j.head * 57) + ')"', function () { j.cc = hash(j.ph * 9) * 0.6; j.bend = -j.head * 0.3; jelly_draw(jelly_pen(mid), j, j.ph * 20, 1, dk); }); });
+  // ---- the edge of the reef in front, tall at the sides and open in the middle
+  var CR = function (c) { return jelly_C(c, dk ? 0.08 : 0.2, dk, 0.6); }, CG = function (c) { return jelly_C(c, dk ? 0 : 0.16, dk, 0.42); }, CT = function (c) { return dk ? c : jelly_C(c, 0.12, dk); };
+  var RK = ph ? [[0.5, 6, 200, 26], [0.27, 4, 130, 46], [0.76, 4, 140, 50], [0.02, 0, 150, 112], [0.99, 0, 150, 92], [0.14, 10, 90, 40], [0.88, 10, 90, 36]] : [[0.5, 8, 460, 26], [0.33, 4, 210, 44], [0.68, 4, 230, 46], [0.2, 2, 210, 84], [0.81, 2, 220, 92], [0.055, 0, 230, 168], [0.955, 0, 240, 180], [0.135, 10, 130, 62], [0.875, 10, 140, 66], [0.42, 12, 90, 26], [0.6, 12, 100, 28]], tops = [];
+  RK.forEach(function (p) { tops.push(jelly_rock(near, W * p[0], H + p[1], p[2], p[3], rnd, CR)); });
+  // [rock, where along it, piece, size, colours]
+  var PC = ph ? [[3, 0.05, 'f', 1.5, '#C46A9E', '#FFC2DE'], [3, 0.17, 't', 0.9, '#8C7AC8', '#B8AAEA'], [5, 0.12, 'b', 0.9, '#5E9A7C', '#A6D8AE'], [1, 0.3, 'w', 0.8, '#D08A4A', '#FFD79A'], [4, 0.97, 'w', 1.2, '#D0744E', '#FFC49A'], [4, 0.87, 'f', 1.1, '#8A6AC4', '#D0B8F6'], [6, 0.86, 't', 0.8, '#C4953E', '#EFCB74'], [2, 0.73, 'b', 0.8, '#B4668A', '#F2B0CC']] : [[5, 0.03, 'f', 2.2, '#C46A9E', '#FFC2DE'], [5, 0.09, 't', 1.4, '#8C7AC8', '#B8AAEA'], [3, 0.18, 'w', 1.35, '#D08A4A', '#FFD79A'], [3, 0.222, 'b', 1.2, '#B4668A', '#F2B0CC'], [7, 0.128, 'b', 1.35, '#5E9A7C', '#A6D8AE'], [1, 0.32, 'f', 1, '#4E8FB8', '#A8DCF0'], [1, 0.35, 't', 0.8, '#C4953E', '#EFCB74'], [2, 0.665, 'w', 0.95, '#A86AC0', '#E6BCF6'], [2, 0.7, 'b', 0.95, '#5E9A7C', '#A6D8AE'], [4, 0.795, 'f', 1.5, '#D07A4A', '#FFCB9A'], [4, 0.835, 't', 1.15, '#B45E8E', '#EAA2C8'], [6, 0.93, 'f', 2.3, '#8A6AC4', '#D0B8F6'], [6, 0.98, 'w', 1.7, '#D0744E', '#FFC49A'], [8, 0.878, 'b', 1.35, '#C4953E', '#F4D488'], [0, 0.47, 'b', 0.7, '#8C7AC8', '#C6BAF2'], [9, 0.42, 'w', 0.7, '#4E9A8C', '#A8E6D2'], [10, 0.597, 't', 0.7, '#D0744E', '#F4A98A']];
+  PC.forEach(function (p) { var x = W * p[1], y = tops[p[0]](x) + 5 + 3 * p[3], F = {f: jelly_fan, t: jelly_tubes, w: jelly_whips, b: jelly_brain}[p[2]], s = p[3]; q_p(near, ell(x + s, y + 2 * s, (p[2] === 'f' ? 5 : p[2] === 'b' ? 18 : 12) * s, 2 * s), dk ? '#081A32' : '#2C5F80', 'opacity="0.45"'); if (dk && p[2] !== 't') q_glow(near, x, y - 14 * s, 34 * s, p[4], 0.3); F(near, x, y, s, rnd, function (c) { return c === p[5] ? CT(c) : CG(c); }, p[4], p[5], '#24435C'); });
+  if (ANIM) ANIM.lx = lx;
+  return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
 // 7. Bamboo Grove
@@ -18427,94 +18490,59 @@ ENGINES.dunes = function (A, v, dk) {
 };
 
 // Jellyfish Drift
+// a green sea turtle from the side, nose to the right: far flippers, belly, shell with its plates, head; the front flippers beat like wings
+var jelly_TUR = {rim: 'M36 -1C28 5 14 7 -2 7C-20 7 -36 5 -47 3C-39 8.6 -20 11 -2 11C16 11 31 8 36 -1Z', belly: 'M33 3C27 11 10 15.4 -6 15.2C-20 15 -34 11 -43 6C-30 9 -16 10.6 0 10.6C14 10.6 26 8.6 33 3Z', shell: 'M36 -1C32 -14 15 -23 -6 -21C-25 -19 -39 -8 -47 3C-36 6 -20 8 -2 8C16 8 28 6 36 -1Z', plates: 'M22 -15L30 -7L21 -4L13 -8.4L12.4 -18.4ZM10.6 -19.4L11.2 -9.6L1.4 -9.4L-6 -12L-7 -19.8ZM-9 -19.6L-8 -11.8L-16.4 -10.4L-23.6 -13L-19 -17ZM11.6 -7L20 -2.4L18.6 4.4L6 5.8L-.6 0L2 -7.6ZM0 -7.8L-2.8 -.4L-9.6 5.6L-21.6 4.6L-24.6 -1.6L-15.4 -8.8ZM-17.6 -9L-26.6 -1.6L-24 4.2L-38 2.4L-31.4 -5.4L-24.6 -11.4ZM23 -3L31.4 -5.4L33.6 -1.4L28 2.6L20.8 4Z', shine: 'M27 -13.4C18 -20 6 -22 -6 -20.4C6 -20 17 -17 27 -13.4Z', head: 'M31 -5C38 -10 45 -13 52 -12C58.6 -11 62.6 -7.6 63 -3.6C62.6 -1 58.6 .8 52 1C45 1.6 39 4.4 31 6Z', jaw: 'M62.8 -2.6C58 -1.8 51 -1.6 44 1.8C48 1.2 50 1.2 52 1C58.6 .8 62 -.6 62.8 -2.6Z', scale: 'M50 -11.4L56 -10L54 -7.6L48.6 -8.2ZM46.6 -11L48.6 -7L43.6 -5.4L41.6 -9ZM51 -6.6L52 -3L46.4 -2.4L46.6 -5.6ZM42.4 -4.4L44.6 -1.6L39 1.2L37 -3.4Z', fin: 'M-3 -6C12 -11 34 -7 50 8C38 7.4 18 9 -2 7Z', finS: 'M6 -5L13 -6L13 -1L7 0ZM16 -6L24 -4.4L23 0L15.6 -1ZM27 -3.6L34 -.4L32 3L25.6 .8ZM9 2L16 1L17 5L10 5.6ZM20 1.6L27 3L26 6L20 5.6Z', rear: 'M-2 -4C8 -7 18 -4 25 3C16 4.6 6 5 -2 4Z'};
 ENGINES.jelly = function (A, v, dk) {
-  var W = v.bw, H = v.bh, ph = !v.desk, J = [], turtles = [], bubbles = [], PAL = jellyPal(dk);
-  function mixW(rgb, k, al) { var c = rgb.split(',').map(Number); return 'rgba(' + c.map(function (x) { return Math.round(x + (255 - x) * k); }).join(',') + ',' + al + ')'; }
-  A.jellies.forEach(function (o, i) {
-    var r = o.r, rgb = PAL[o.hue || 0], g = (bn_gctx || (bn_gctx = document.createElement('canvas').getContext('2d'))).createRadialGradient(-r * 0.2, -r * 0.62, r * 0.05, 0, -r * 0.3, r * 1.15);
-    g.addColorStop(0, mixW(rgb, 0.6, dk ? 0.8 : 0.95)); g.addColorStop(0.55, 'rgba(' + rgb + (dk ? ',0.62)' : ',0.8)')); g.addColorStop(1, 'rgba(' + rgb + (dk ? ',0.38)' : ',0.55)'));
-    J.push({x0: o.x, x: o.x, y: o.y, r: r, ten: o.ten, fill: g, glow: dk ? bn_glow('rgba(' + rgb + ',0.4)', r * 2.3) : null,
-      tenC: mixW(rgb, 0.55, dk ? 0.55 : 0.78), armC: mixW(rgb, 0.25, dk ? 0.5 : 0.62), gonC: dk ? mixW(rgb, 0.7, 0.55) : mixW(rgb, 0.75, 0.75), rimC: dk ? mixW(rgb, 0.8, 0.45) : 'rgba(255,255,255,0.6)',
-      per: 2.6 + hash(i + 1) * 1.4, ph: hash(i + 7), c: 0, sq: 0, sqL: 0, vel: 4, ang: 0, angL: 0, head: (hash(i + 11) - 0.5) * 0.5, boost: 0, push: 0});
-  });
-  var order = J.slice().sort(function (p, q) { return p.r - q.r; });
-  var boostG = bn_glow(dk ? 'rgba(200,250,255,0.55)' : 'rgba(255,255,255,0.6)', 1);
-  var shell = dk ? '#2F5E5A' : '#5F8F68', plate = dk ? '#44807A' : '#86B489', skin = dk ? '#5E9C90' : '#A6CC9C', rim = dk ? 'rgba(150,240,255,0.35)' : 'rgba(255,255,255,0.35)';
-  var shP = new Path2D(ell(0, 0, 26, 20)), plP = new Path2D(ell(-2, 0, 9, 7) + ell(-15, -7, 6, 5) + ell(-15, 7, 6, 5) + ell(10, -8, 6, 5) + ell(10, 8, 6, 5) + ell(17, 0, 4, 4) + ell(-21, 0, 3.5, 4));
-  var fin = new Path2D(leaf(0, 0, 30, 7, 0)), rfin = new Path2D(leaf(0, 0, 13, 5, 0));
-  function spawnTurtle(t) { var n = turtles.length, a = ph ? [W + 60, H * 0.86 - n * 60] : [W + 70, H * 0.9 - n * 70], b = ph ? [-70, H * 0.5 - n * 40] : [W * 0.3, H * 0.34 - n * 50]; turtles.push({t0: t, a: a, b: b, dur: ph ? 5.2 : 5.6, x: a[0], y: a[1], ang: Math.atan2(b[1] - a[1], b[0] - a[0])}); }
-  function tpos(T, u) { var e = u, x = T.a[0] + (T.b[0] - T.a[0]) * e, y = T.a[1] + (T.b[1] - T.a[1]) * e, nx = -(T.b[1] - T.a[1]), ny = T.b[0] - T.a[0], nl = Math.hypot(nx, ny), w = Math.sin(u * Math.PI * 1.5) * (ph ? 18 : 30); return [x + nx / nl * w, y + ny / nl * w]; }
-  // A jelly in its own frame (bell centre at 0,0, swimming toward -y), tilted the way it heads
-  function drawJelly(c, j, t, f) {
-    var r = j.r, cc = j.c, sx = 1 - 0.2 * cc, sy = 1 + 0.2 * cc, fl = 1 + 0.1 * (1 - cc), bend = (j.angL - j.ang) * 1.6, i, k, N = 9;
-    c.save(); c.translate(j.x, j.y); c.rotate(j.ang); c.lineCap = 'round'; c.lineJoin = 'round';
-    // oral arms: frilly ribbons that trail behind the pulse
-    c.strokeStyle = j.armC;
-    for (var a = -1; a <= 1; a += 1) { var ax = a * r * 0.16 * sx, L = r * (2.1 - 0.35 * j.sqL) * (a ? 1 : 0.8); c.lineWidth = (a ? 3.4 : 2.6) * Math.max(0.7, r / 32); c.beginPath(); c.moveTo(ax, r * 0.05);
-      for (k = 1; k <= N; k++) { var q = k / N, yy = r * 0.05 + L * q, wv = Math.sin(q * 5.2 - t * 1.6 * f.s + a * 1.7 + j.ph * 6) * r * 0.16 * q * f.a; c.lineTo(ax * (1 - q * 0.4) + wv + bend * yy * q, yy); }
-      c.stroke(); }
-    // tentacles: hang from the rim, bunch up as the bell snaps shut and stream out behind as it glides
-    c.lineWidth = 1.2 * Math.max(0.8, r / 32); c.strokeStyle = j.tenC; c.beginPath();
-    j.ten.forEach(function (q0, n) { var x0 = q0.dx * sx * fl * 0.95, y0 = r * 0.12, len = q0.len * (1 - 0.18 * j.sqL), spread = 1 - 0.5 * j.sqL; c.moveTo(x0, y0);
-      for (k = 1; k <= N; k++) { var q = k / N, yy = y0 + len * q, wv = Math.sin(q * 6.5 - t * 2.1 * f.s + n * 1.3 + j.ph * 5) * (Math.abs(q0.sw) * 0.55 + r * 0.06) * q * f.a, xx = x0 * (1 + q * 0.35 * spread - q * 0.25 * j.sqL) + wv + bend * yy * q * 1.2; c.lineTo(xx, yy); } });
-    c.stroke();
-    // bell: a dome that narrows and lengthens on the stroke, with a scalloped margin that flares as it relaxes
-    c.beginPath();
-    for (i = 0; i <= 22; i++) { var an = Math.PI + i / 22 * Math.PI, e = Math.abs(Math.cos(an)), m = Math.pow(e, 4) * (fl - 1); c[i ? 'lineTo' : 'moveTo'](Math.cos(an) * r * sx * (1 + m), Math.sin(an) * r * 0.85 * sy + Math.pow(e, 6) * r * 0.08 * (1 - cc)); }
-    for (i = 0; i <= 16; i++) { var xm = (1 - i / 8) * r * sx * fl * 0.98; c.lineTo(xm, r * 0.1 + r * 0.06 * (1 - cc) + Math.abs(Math.sin(i / 16 * Math.PI * 4)) * r * 0.1 - Math.pow(Math.abs(xm) / r, 2) * r * 0.1 * cc); }
-    c.closePath(); c.fillStyle = j.fill; c.fill();
-    // a highlight along the top of the dome
-    c.strokeStyle = j.rimC; c.lineWidth = Math.max(1, r / 22); c.beginPath(); c.ellipse(0, 0, r * sx * 0.82, r * 0.85 * sy * 0.82, 0, Math.PI * 1.18, Math.PI * 1.55); c.stroke();
-    c.restore();
-  }
+  var W = v.bw, H = v.bh, ph = !v.desk, J = [], turtles = [], bubbles = [], i;
+  // one soft halo per colour; it fades out with no edge
+  var halo = jelly_KIND.map(function (K) { var cv = document.createElement('canvas'); cv.width = cv.height = 96; var c = cv.getContext('2d'), g = c.createRadialGradient(48, 48, 0, 48, 48, 48); [[0, 0.62], [0.2, 0.42], [0.42, 0.2], [0.68, 0.06], [1, 0]].forEach(function (s) { g.addColorStop(s[0], jelly_rgba(K.bell, s[1])); }); c.fillStyle = g; c.fillRect(0, 0, 96, 96); return cv; });
+  A.jellies.forEach(function (o, i) { J.push(Object.assign({}, o, {x0: o.x, per: 2.8 + hash(i + 1) * 1.4 + o.r / 60, cc: 0, sq: 0, tl: 0, vel: 4, ang: o.head, angL: o.head, boost: 0, push: 0})); });
+  var fish = [], FP = new Path2D('M9 0Q4 -4 -4 -1L-9 -4L-7.4 0L-9 4L-4 1Q4 4 9 0Z'), cF = dk ? 'rgba(120,170,205,0.5)' : 'rgba(38,104,138,0.42)'; for (i = 0; i < (ph ? 16 : 30); i++) fish.push([(i % 8 - 3.5) * 21 + (hash(i) - 0.5) * 12 + Math.floor(i / 8) * 9, (Math.floor(i / 8) - 1.5) * 15 + (hash(i + 50) - 0.5) * 8, 0.62 + hash(i + 90) * 0.24, hash(i + 20) * 6.28]);
+  var TC = {}; [['shell', '#6B6A3C'], ['plates', '#8E8A4C'], ['shine', '#B7B26C'], ['rim', '#A39A60'], ['belly', '#F0E3B0'], ['head', '#7F9A70'], ['jaw', '#D9DDAE'], ['scale', '#56714F'], ['fin', '#7F9A70'], ['finS', '#56714F'], ['rear', '#7F9A70'], ['farF', '#5C7858']].forEach(function (c) { TC[c[0]] = jelly_C(c[1], 0.06, dk, 0.4); }); var TP = {}; Object.keys(jelly_TUR).forEach(function (k) { TP[k] = new Path2D(jelly_TUR[k]); });
+  function spawnTurtle(t) { var n = turtles.length, a = ph ? [W + 90, H * 0.8 - n * 70] : [W + 120, H * 0.8 - n * 90], b = ph ? [-100, H * 0.4 - n * 50] : [W * 0.2, H * 0.22 - n * 40]; turtles.push({t0: t, a: a, b: b, dur: ph ? 5.6 : 6.2, x: a[0], y: a[1], ang: 0}); }
+  function tpos(T, u) { var x = T.a[0] + (T.b[0] - T.a[0]) * u, y = T.a[1] + (T.b[1] - T.a[1]) * u + Math.sin(u * Math.PI * 1.6) * H * 0.05; return [x, y]; }
+  function turtle(c, T, t) { var u = (t - T.t0) / T.dur, al = Math.min(1, u * 9, (1 - u) * 7), b = Math.sin((t - T.t0) * 2.7), b2 = Math.sin((t - T.t0) * 2.7 - 0.7), s = ph ? 1.05 : 1.75; function part(k, col) { c.fillStyle = TC[col || k]; c.fill(TP[k]); }
+    c.save(); c.globalAlpha = al; c.translate(T.x, T.y); c.scale(s, s); c.scale(-1, 1); c.rotate(T.ang);
+    function flip(x, y, a, sy, far) { c.save(); c.translate(x, y); c.rotate(a); c.scale(far ? 0.9 : 1, sy); part('fin', far ? 'farF' : 'fin'); if (!far) part('finS'); c.restore(); }
+    flip(25, 0, 2.5 + b * 0.75, 0.85, 1); c.save(); c.translate(-36, 4); c.rotate(2.9 + b2 * 0.2); part('rear', 'farF'); c.restore();
+    part('belly'); part('head'); part('jaw'); part('scale'); part('shell'); part('plates'); part('shine'); part('rim');
+    c.strokeStyle = TC.shell; c.lineWidth = 0.8; c.beginPath(); [26, 17, 7, -3, -13, -23, -33].forEach(function (x) { c.moveTo(x, 4.6 - Math.max(0, x - 14) * 0.24); c.lineTo(x - 1.4, 10 - Math.max(0, x - 14) * 0.28); }); c.stroke();
+    c.save(); c.translate(-35, 8); c.rotate(2.62 - b2 * 0.24); part('rear'); c.restore(); flip(22, 7, 2.02 - b * 0.72, 1);
+    c.fillStyle = TC.jaw; c.beginPath(); c.ellipse(55.6, -6.4, 2.5, 2, 0, 0, 7); c.fill(); c.fillStyle = '#10181E'; c.beginPath(); c.arc(55.9, -6.3, 1.45, 0, 7); c.fill(); c.strokeStyle = TC.scale; c.lineWidth = 0.7; c.beginPath(); c.moveTo(62.6, -3); c.quadraticCurveTo(57, -1.8, 52.6, -2.6); c.stroke(); c.restore(); }
   return {
     step: function (dt, t, f) {
       var born = [];
       J.forEach(function (j) {
         // one pulse: the bell snaps shut fast (thrust), then slowly opens again while the jelly glides
-        var u = ((t * f.s / j.per + j.ph) % 1 + 1) % 1;
-        j.c = u < 0.22 ? b2_ease(u / 0.22) : Math.max(0, 1 - b2_ease((u - 0.22) / 0.5));
-        j.sq = u < 0.22 ? Math.sin(Math.PI * u / 0.22) : 0; j.sqL += (j.c - j.sqL) * Math.min(1, dt * 3);
-        var sc = j.r / 32, thrust = j.sq * (150 + 90 * j.push) * sc * f.a;
-        j.vel += (thrust - j.vel * 2.2) * Math.min(0.1, dt * f.s);
-        // heading wanders slowly; the body leans the way it swims
-        j.ang = (j.head + Math.sin(t * 0.09 * f.s + j.ph * 9) * 0.32 + Math.sin(t * 0.23 * f.s + j.ph * 3) * 0.1) * f.a;
-        j.angL += (j.ang - j.angL) * Math.min(1, dt * 1.2);
-        var sp = (j.vel + 2.5 * sc) * f.s * dt; j.y -= Math.cos(j.ang) * sp + j.push * dt * 30; j.x0 += Math.sin(j.ang) * sp;
-        j.x = j.x0 + Math.sin(t * 0.13 * f.s + j.ph * 6) * 10 * f.a;
-        if (j.x0 < -j.r * 2) j.x0 = W + j.r * 2; else if (j.x0 > W + j.r * 2) j.x0 = -j.r * 2;
-        // as soon as a jelly starts leaving through the top, a fresh one rises in from below the bottom edge,
-        // at whichever spot along the bottom is most open; the old one is dropped once it's fully gone
-        if (!j.rep && j.y < j.r * 0.6) { j.rep = true; var best = W / 2, bd = -1;
-          for (var q = 0; q < 12; q++) { var cx = j.r + Math.random() * (W - 2 * j.r), dmin = 1e9; J.forEach(function (o) { if (o !== j && o.y > H * 0.45) dmin = Math.min(dmin, Math.abs(o.x - cx)); }); if (dmin > bd) { bd = dmin; best = cx; } }
-          born.push(Object.assign({}, j, {x0: best, x: best, y: H + j.r * 1.05, rep: false, ph: Math.random(), c: 0, sq: 0, sqL: 0, vel: 4, push: 0, boost: 0, head: (Math.random() - 0.5) * 0.5, ang: 0, angL: 0})); }
+        var u = ((t * f.s / j.per + j.ph) % 1 + 1) % 1, sc = j.r / 44;
+        j.cc = u < 0.22 ? b2_ease(u / 0.22) : Math.max(0, 1 - b2_ease((u - 0.22) / 0.55)); j.sq = u < 0.22 ? Math.sin(Math.PI * u / 0.22) : 0; j.tl += (j.cc - j.tl) * Math.min(1, dt * 3);
+        j.vel += (j.sq * (130 + 90 * j.push) * sc * f.a - j.vel * 2.2) * Math.min(0.1, dt * f.s);
+        j.ang = (j.head + Math.sin(t * 0.09 * f.s + j.ph * 9) * 0.24 + Math.sin(t * 0.23 * f.s + j.ph * 3) * 0.08) * f.a; j.angL += (j.ang - j.angL) * Math.min(1, dt * 1.2);
+        var sp = (j.vel + 2.5 * sc) * f.s * dt; j.y -= Math.cos(j.ang) * sp + j.push * dt * 26; j.x0 += Math.sin(j.ang) * sp;
+        // neighbours keep clear of each other's bell and threads
+        J.forEach(function (o) { if (o === j) return; var dx = j.x0 - o.x0, dy = j.y - o.y, need = (j.r + o.r) * 1.25 + 10, up = dy > 0 ? o.r * 4.2 + j.r : j.r * 4.2 + o.r; if (Math.abs(dx) < need && Math.abs(dy) < up) j.x0 += (dx >= 0 ? 1 : -1) * (1 - Math.abs(dx) / need) * dt * 16 * f.s * (o.r / (j.r + o.r)) * 2; });
+        if (j.x0 < j.r * 0.4) j.x0 += dt * 8; else if (j.x0 > W - j.r * 0.4) j.x0 -= dt * 8;
+        j.x = j.x0 + Math.sin(t * 0.13 * f.s + j.ph * 6) * 8 * f.a;
+        // as soon as a jelly starts leaving through the top, a fresh one rises in from below the bottom edge, at whichever spot is most open
+        if (!j.rep && j.y < j.r * 0.4) { j.rep = true; var best = W / 2, bd = -1; for (var q = 0; q < 14; q++) { var cx = j.r * 1.2 + Math.random() * (W - 2.4 * j.r), dmin = 1e9; J.forEach(function (o) { if (o !== j && o.y > H * 0.4) dmin = Math.min(dmin, Math.abs(o.x - cx)); }); if (dmin > bd) { bd = dmin; best = cx; } }
+          born.push(Object.assign({}, j, {x0: best, x: best, y: H + j.r * 1.05, rep: false, ph: Math.random(), cc: 0, sq: 0, tl: 0, vel: 4, push: 0, boost: 0, head: (Math.random() - 0.5) * 0.5, ang: 0, angL: 0})); }
         j.boost = Math.max(0, j.boost - dt * 0.6); j.push = Math.max(0, j.push - dt * 0.8);
       });
-      if (born.length) J = J.concat(born);
-      J = J.filter(function (j) { return j.y > -j.r * 4.2; });
-      order = J.slice().sort(function (p, q) { return p.r - q.r; });
-      turtles.forEach(function (T) { var u = (t - T.t0) / T.dur, p = tpos(T, u), q = tpos(T, u + 0.01); T.x = p[0]; T.y = p[1]; T.ang = Math.atan2(q[1] - p[1], q[0] - p[0]);
-        J.forEach(function (j) { var d = Math.hypot(j.x - T.x, j.y - T.y); if (d < (ph ? 110 : 150)) { j.boost = Math.min(1, j.boost + dt * 3); j.push = Math.min(1, j.push + dt * 2); } });
-        if (Math.random() < dt * 3) bubbles.push({x: T.x + Math.cos(T.ang) * 40, y: T.y + Math.sin(T.ang) * 40, r: 1.5 + Math.random() * 2.5, t0: t}); });
+      if (born.length) J = J.concat(born).sort(function (a, b) { return b.d - a.d; });
+      J = J.filter(function (j) { return j.y > -j.r * 5.4; });
+      turtles.forEach(function (T) { var u = (t - T.t0) / T.dur, p = tpos(T, u), q = tpos(T, u + 0.01); T.x = p[0]; T.y = p[1]; T.ang = Math.atan2(q[1] - p[1], p[0] - q[0]);
+        J.forEach(function (j) { var d = Math.hypot(j.x - T.x, j.y - T.y); if (d < (ph ? 130 : 210)) { j.boost = Math.min(1, j.boost + dt * 2.6); j.push = Math.min(1, j.push + dt * 2); } });
+        if (Math.random() < dt * 5) bubbles.push({x: T.x - Math.cos(T.ang) * (ph ? 60 : 100), y: T.y - 6, r: 1.4 + Math.random() * 2.6, t0: t}); });
       turtles = turtles.filter(function (T) { return t - T.t0 < T.dur; });
-      bubbles.forEach(function (b) { b.y -= dt * 22; b.x += Math.sin((t - b.t0) * 4 + b.r) * dt * 6; }); bubbles = bubbles.filter(function (b) { return t - b.t0 < 2.4; });
+      bubbles.forEach(function (b) { b.y -= dt * 26; b.x += Math.sin((t - b.t0) * 4 + b.r) * dt * 6; }); bubbles = bubbles.filter(function (b) { return t - b.t0 < 2.6; });
     },
     draw: function (ca, cb, t, f) {
-      var i;
-      if (dk) J.forEach(function (j) { ca.save(); ca.translate(j.x, j.y); ca.globalAlpha = Math.min(1, 0.8 + 0.2 * j.sq + j.boost * 0.6); ca.fillStyle = j.glow; ca.beginPath(); ca.arc(0, 0, j.r * 2.3 * (1 + j.boost * 0.4), 0, 7); ca.fill(); ca.restore(); });
-      order.forEach(function (j) { if (j.boost > 0.02) { ca.save(); ca.globalAlpha = j.boost; ca.translate(j.x, j.y - j.r * 0.2); ca.scale(j.r * 1.8, j.r * 1.8); ca.fillStyle = boostG; ca.beginPath(); ca.arc(0, 0, 1, 0, 7); ca.fill(); ca.restore(); }
-        drawJelly(ca, j, t, f); });
-      turtles.forEach(function (T) {
-        var u = (t - T.t0) / T.dur, al = Math.min(1, u * 8, (1 - u) * 8), st = Math.sin((t - T.t0) * 3.1), sc = ph ? 1.0 : 1.35;
-        cb.save(); cb.globalAlpha = al; cb.translate(T.x, T.y); cb.rotate(T.ang); cb.scale(sc, sc);
-        cb.fillStyle = skin;
-        [-1, 1].forEach(function (s) { cb.save(); cb.translate(10, s * 15); cb.rotate(s * (2.2 + st * 0.55)); cb.scale(1, s); cb.fill(fin); cb.restore(); cb.save(); cb.translate(-18, s * 12); cb.rotate(s * (2.5 - st * 0.3)); cb.fill(rfin); cb.restore(); });
-        cb.beginPath(); cb.ellipse(31 + st * 0.5, 0, 9, 7, 0, 0, 7); cb.fill(); cb.beginPath(); cb.moveTo(-24, -3); cb.lineTo(-33, 0); cb.lineTo(-24, 3); cb.fill();
-        cb.fillStyle = shell; cb.fill(shP); cb.fillStyle = plate; cb.fill(plP); cb.strokeStyle = rim; cb.lineWidth = 1.5; cb.stroke(shP);
-        cb.fillStyle = dk ? '#0C1E26' : '#2A3A2E'; cb.beginPath(); cb.arc(34, -4, 1.4, 0, 7); cb.arc(34, 4, 1.4, 0, 7); cb.fill();
-        cb.restore();
-      });
-      cb.strokeStyle = dk ? 'rgba(170,240,255,0.6)' : 'rgba(255,255,255,0.75)'; cb.lineWidth = 1; bubbles.forEach(function (b) { cb.globalAlpha = 1 - (t - b.t0) / 2.4; cb.beginPath(); cb.arc(b.x, b.y, b.r, 0, 7); cb.stroke(); }); cb.globalAlpha = 1;
+      // a small school far behind the jellies
+      var sx = W * 1.15 - (t * 9 * f.s + W * 0.5) % (W * 1.6), sy = H * (0.52 + 0.05 * Math.sin(t * 0.13)); ca.fillStyle = cF; ca.beginPath(); ca.save(); fish.forEach(function (q) { ca.save(); ca.translate(sx + q[0] * (ph ? 0.8 : 1) + Math.sin(t * 0.6 + q[3]) * 4, sy + q[1] + Math.sin(t * 0.9 + q[3]) * 3); ca.scale(-q[2], q[2]); ca.fill(FP); ca.restore(); }); ca.restore();
+      J.forEach(function (j) { if (dk) { var R = j.r * (3.3 + j.boost * 0.9 + j.sq * 0.2); ca.globalAlpha = Math.min(1, (0.72 + 0.2 * j.sq + j.boost * 0.28) * (1 - j.d)); ca.drawImage(halo[j.k], j.x - R, j.y - j.r * 0.35 - R, R * 2, R * 2); ca.globalAlpha = 1; } });
+      J.forEach(function (j) { j.bend = (j.angL - j.ang) * 0.9 - j.ang * 0.12; ca.save(); ca.translate(j.x, j.y); ca.rotate(j.ang); jelly_draw(ca, j, t * f.s, f.a, dk); ca.restore(); });
+      turtles.forEach(function (T) { turtle(ca, T, t); });
+      ca.strokeStyle = dk ? 'rgba(190,232,255,0.6)' : 'rgba(255,255,255,0.85)'; ca.lineWidth = 1; bubbles.forEach(function (b) { ca.globalAlpha = 1 - (t - b.t0) / 2.6; ca.beginPath(); ca.arc(b.x, b.y, b.r, 0, 7); ca.stroke(); }); ca.globalAlpha = 1;
     },
     finish: function (t) { if (turtles.length < 2) spawnTurtle(t); }
   };
