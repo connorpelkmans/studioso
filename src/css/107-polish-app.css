@@ -69,3 +69,8 @@
 .tv-tm dd::first-letter{text-transform:uppercase}
 .tv-tm dd{margin:0;font-weight:600;color:var(--ink);text-align:end}
 @media (pointer:coarse){.occv-rows .tv-tm > summary{padding:11px 0;margin:-10px 0}}
+
+/* 47. Add quick dates to New Task: one-click dates under Due Date */
+.tf-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
+.tf-quick .chip{min-height:34px;padding:5px 12px;font-size:.86rem}
+@media (pointer:coarse){.tf-quick .chip{min-height:44px}}

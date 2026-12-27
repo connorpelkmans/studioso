@@ -735,6 +735,7 @@ function taskForm(t, preset = {}){
         <label class="f"><span><span class="lbl" id="dueLbl">Due Date</span> <span class="req" id="dueReq" aria-hidden="true" hidden>*</span></span><input type="date" name="due" value="${esc(t.due)}"></label>
         <label class="f" data-fld="time"><span class="lbl">Due Time</span><input type="time" name="time" value="${esc(t.time)}"></label>
       </div>
+      ${isNew || !t.due ? `<div class="tf-quick" id="tfQuick" role="group" aria-label="Quick dates"></div>` : ""}
       <p class="tf-sec" aria-hidden="true">Planning and Grade</p>
       <div class="two">
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
@@ -966,6 +967,23 @@ function taskForm(t, preset = {}){
       };
       un.addEventListener("input", () => { touched = !!un.value; drawRepeat(); });
       [rs, dueIn, cSel].forEach(x => x.addEventListener("change", drawRepeat));
+    }
+  }
+  // One-click dates under Due Date: today, tomorrow, the chosen course's next class and next Monday (each date once)
+  {
+    const box = $("#tfQuick"), dueIn = dlg.querySelector("input[name=due]"), cSel = dlg.querySelector("select[name=courseId]");
+    if (box) {
+      const draw = () => {
+        const today = todayISO(), tmr = addDays(today, 1), mon = addDays(today, ((8 - parse(today).getDay()) % 7) || 7), next = nextClassDay(cSel.value);
+        const day = dayDiff(today, next || today) < 7 ? parse(next || today).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(next), opts = [[today, "Today"], [tmr, next === tmr ? "Tomorrow, Next Class" : "Tomorrow"]];
+        if (next && next !== tmr) opts.push([next, `Next Class, ${day}`]);
+        if (mon !== tmr && mon !== next) opts.push([mon, "Next Monday"]);
+        box.innerHTML = opts.map(([d, l]) => `<button type="button" class="chip" data-tfq="${d}" aria-pressed="${dueIn.value === d}" title="${esc(fmtDate(d))}">${esc(l)}</button>`).join("");
+      };
+      const mark = () => box.querySelectorAll("[data-tfq]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tfq === dueIn.value)));
+      box.addEventListener("click", e => { const b = e.target.closest("[data-tfq]"); if (!b) return; dueIn.value = dueIn.value === b.dataset.tfq ? "" : b.dataset.tfq; ["input", "change"].forEach(k => dueIn.dispatchEvent(new Event(k, {bubbles: true}))); });
+      dueIn.addEventListener("input", mark); dueIn.addEventListener("change", mark); cSel.addEventListener("change", draw);
+      draw();
     }
   }
   { const ppB = $("#tfPlanPrep"); if (ppB) { const sync = () => { ppB.hidden = !MILESTONE(curType()); }; $("#tfType").addEventListener("change", sync); sync(); ppB.addEventListener("click", () => { planAfter = true; try { dlg.querySelector("[data-submit]").click(); } finally { planAfter = false; } }); } }
