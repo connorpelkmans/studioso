@@ -13,7 +13,7 @@ const ENT = require("../tests/ent-token-fixture"), PS = require("../tests/pack-s
 require("./app-files").build();
 const OUT = path.join(root, "stills");
 // how many seconds into a scene its picture is taken, where two isn't the best moment (fireworks need to be up)
-const AT = {newyear: 3.2, lunarnewyear: 3.8, july4: 5};
+const AT = {newyear: 3.2, lunarnewyear: 3.8, july4: 7};
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2"};
 
 (async () => {

@@ -1772,7 +1772,7 @@ SCENES.cafe = function (W, H, dk, rnd) {
   bar(wx0 - fw, wy0 - fw, ww + 2 * fw, fw, 0); bar(wx0 - fw, wy0 - fw, fw, wh + fw, 1); bar(wx1, wy0 - fw, fw, wh + fw, 1);
   q_p(mid, rect(wx0, wy0, ww, 5 * u), 'rgba(40,20,10,0.22)'); if (!ph) bar(wx0, tb, ww, fw * 0.8, 0); for (i = 1; i <= nm; i++) bar(wx0 + ww * i / (nm + 1) - fw * 0.45, wy0, fw * 0.9, wh, 1); bar(wx0 - fw, wy1 - fw * 0.9, ww + 2 * fw, fw, 0);
   // ---- lamplight in the room, behind the plant and the lamps ----
-  var lamps = ph ? [[W * 0.8, H * 0.45]] : [[W * 0.62, H * 0.2], [W * 0.84, H * 0.2]]; lamps.forEach(function (l) { q_glow(mid, l[0], l[1] + 12 * u, (dk ? 210 : 120) * u, dk ? '#FFB868' : '#FFE9B8', dk ? 0.6 : 0.55); });
+  var lamps = ph ? [[W * 0.8, H * 0.45]] : W < 1100 ? [[W * 0.46, H * 0.2], [W * 0.69, H * 0.2]] : [[W * 0.62, H * 0.2], [W * 0.84, H * 0.2]]; lamps.forEach(function (l) { q_glow(mid, l[0], l[1] + 12 * u, (dk ? 210 : 120) * u, dk ? '#FFB868' : '#FFE9B8', dk ? 0.6 : 0.55); });
   // ---- plants ----
   if (ph) { var GA = {st: '', a: '', b: '', c: '', v: ''}, m = []; for (x = -8; x <= W + 8; x += 26) m.push([x, 15 + Math.sin(x * 0.045) * 5]); GA.st += q_smooth(m); for (x = -6; x < W + 6; x += 6.4) { var lf = cafe_leaf(x, 14 + Math.sin(x * 0.045) * 5, (10 + qr() * 5) * 0.86, 20 + qr() * 140), z = qr(); GA[z < 0.4 ? 'a' : z < 0.8 ? 'b' : 'c'] += lf; }
     [[8, 86], [28, 40], [120, 62], [140, 98], [168, 46], [196, 118], [222, 70], [250, 34], [276, 58], [345, 52], [366, 92], [384, 132]].forEach(function (v) { cafe_vine(GA, W * v[0] / 390, 16, v[1], 0.86, qr, (qr() - 0.5) * 12); }); cafe_vineInk(mid, GA, TI); cafe_hangpot(mid, W * 0.2, wt * 0.42, 12, 1.0, TI, qr); }
@@ -3915,7 +3915,7 @@ SCENES.painting = function (W, H, dk, rnd) {
     else { pt('bl', poly([[x + w * 0.42, y + h * 0.62], [x + w * 0.58, y + h * 0.62], [x + w * 0.62, y + h * 0.9], [x + w * 0.38, y + h * 0.9]])); pt('gr', leaf(x + w * 0.5, y + h * 0.62, h * 0.32, h * 0.07, -120) + leaf(x + w * 0.5, y + h * 0.62, h * 0.3, h * 0.07, -60)); var fr = ''; var stm = ''; [[0.38, 0.3], [0.52, 0.22], [0.64, 0.34], [0.46, 0.44], [0.6, 0.48]].forEach(function (q) { var hr = Math.min(w, h) * 0.075, qx = x + w * q[0], qy = y + h * q[1], bx = x + w * (0.5 + (q[0] - 0.51) * 0.35), by = y + h * 0.62; fr += b2_ellA(qx, qy, hr, hr); stm += 'M' + PT(qx, qy + hr * 0.6) + ' Q' + PT(bx + (qx - bx) * 0.75, qy + (by - qy) * 0.55) + ' ' + PT(bx, by) + ' '; }); q_k(mid, stm, P.gr, Math.max(1.6, Math.min(w, h) * 0.018)); pt('ro', fr); pt('ye', rect(x, y + h * 0.9, w, h * 0.1)); }
   }
   if (ph) { art(W * 0.78, H * 0.17, W * 0.17, H * 0.12, 1); art(W * 0.78, H * 0.31, W * 0.17, H * 0.09, 0); }
-  else { art(60, 70, 150, 110, 0); art(250, 60, 120, 150, 2); art(W * 0.5 + W * 0.3 + (W * 0.2 - 170) / 2 + 6, 70, 170, 130, 2); art(90, 408, 130, 96, 1); art(260, 400, 104, 120, 0); }
+  else { art(60, 70, 150, 110, 0); art(250, 60, 120, 150, 2); if (fl > 530) art(W * 0.5 + W * 0.3 + (W * 0.2 - 170) / 2 + 6, 70, 170, 130, 2); if (fl > 570) { art(90, 408, 130, 96, 1); art(260, 400, 104, 120, 0); } }
   var tx0 = ph ? -20 : 60, tx1 = ph ? W * 0.5 : 450, tt = fl + (ph ? 18 : 6), tb = '';
   tb += rect(tx0, tt, tx1 - tx0, 16) + rect(tx0 + 16, tt + 16, 13, (ph ? 110 : 150)) + rect(tx1 - 30, tt + 16, 13, (ph ? 110 : 150)) + rect(tx0 + 50, tt + 16, 10, (ph ? 60 : 80)) + rect(tx1 - 62, tt + 16, 10, (ph ? 60 : 80));
   add(mid, 'b', tb);
@@ -8409,7 +8409,7 @@ SCENES.writing = function (W, H, dk, rnd) {
   var dTop = rect(deskX0 - 10, deskY, W - deskX0 + 30, 14), dr = '';
   for (x = Math.max(0, deskX0) + 20; x + (ph ? 100 : 150) < W; x += (ph ? 100 : 150) + 18) dr += rrect(x, deskY + 32, ph ? 100 : 150, (H - deskY) * 0.4, 5);
   add(near, 'b', dTop + dr, dk ? '#6A4A38' : '#CC9466');
-  var ts = ph ? 0.7 : 0.95, tx = W * (ph ? 0.505 : 0.62), T = m3_typewriter(tx, deskY, ts), pgW = 120 * ts, pgH = (ph ? 110 : 150) * ts, pgX = tx - pgW / 2, pgY = T.top - pgH;
+  var tight = !ph && W < 1100, ts = ph ? 0.7 : tight ? 0.88 : 0.95, tx = W * (ph ? 0.505 : tight ? 0.6 : 0.62), T = m3_typewriter(tx, deskY, ts), pgW = 120 * ts, pgH = (ph ? 110 : 150) * ts, pgX = tx - pgW / 2, pgY = T.top - pgH;
   add(near, 'c', T.body, dk ? '#4EA898' : '#7ED8C0');
   var lines = ''; for (i = 0; i < 3; i++) lines += seg(pgX + 12 * ts, pgY + (18 + i * 11) * ts, pgX + pgW - (20 + rnd() * 30) * ts, pgY + (18 + i * 11) * ts);
   if (Q) Q.page = {x: pgX, y: pgY, w: pgW, h: pgH, s: ts, n0: 3};
@@ -8436,7 +8436,7 @@ SCENES.writing = function (W, H, dk, rnd) {
   if (!Q && dk) { add(far, 'c', '', null); stk(near, 't', 'M' + PT(cdx, cTop - 10 * cs) + ' l0 0.1 ', '#FFC860', 7); }
   if (!ph) { var hpx = W * 0.705, hpy = H * 0.2; stk(near, 's', seg(hpx - 16, hpy - 22, hpx, H * 0.03) + seg(hpx + 16, hpy - 22, hpx, H * 0.03), null); add(near, 'f', 'M' + PT(hpx - 24, hpy - 24) + ' L' + PT(hpx + 24, hpy - 24) + ' Q' + PT(hpx + 22, hpy + 6) + ' ' + PT(hpx, hpy + 8) + ' Q' + PT(hpx - 22, hpy + 6) + ' ' + PT(hpx - 24, hpy - 24) + ' Z ', null);
     var vines = ''; [[-20, 70], [-8, 110], [8, 90], [20, 60]].forEach(function (v2) { var st = []; for (var k = 0; k < v2[1]; k += 14) st.push([hpx + v2[0] + Math.sin(k * 0.1) * 4, hpy - 6 + k]); vines += m2_tube(st, 1.5); for (k = 0; k < v2[1]; k += 14) vines += leaf(hpx + v2[0] + Math.sin(k * 0.1) * 4, hpy - 6 + k, 12, 5, k % 28 ? 60 : 120); }); [-140, -110, -70, -40].forEach(function (a3) { vines += leaf(hpx, hpy - 24, 26, 8, a3); }); add(near, 'c', vines, null); }
-  if (Q) { Q.win = {x0: wx0, y0: wy0, x1: wx1, y1: wy1, gy: gy, rod: rodY}; Q.deskY = deskY; Q.ph = ph; Q.ink = {x: ix, y: iy - 34 * is, s: is}; Q.book = ph ? null : {x: W * 0.43, y: deskY, s: 1}; Q.pop = ph ? null : {x: W * 0.755, y: deskY, s: 1}; }
+  if (Q) { Q.win = {x0: wx0, y0: wy0, x1: wx1, y1: wy1, gy: gy, rod: rodY}; Q.deskY = deskY; Q.ph = ph; Q.ink = {x: ix, y: iy - 34 * is, s: is}; Q.book = ph ? null : {x: W * 0.43, y: deskY, s: 1}; Q.pop = ph ? null : {x: W * (tight ? 0.745 : 0.755), y: deskY, s: tight ? 0.8 : 1}; }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
@@ -8583,7 +8583,7 @@ SCENES.concert = function (W, H, dk, rnd) {
   spots.forEach(function (sp, i) { var x = W * sp[0], y = sy + (fy - sy) * sp[1], s = sp[2] * (ph ? 1.05 : 1.15) * (0.85 + sp[1] * 0.3);
     var fd = ph ? 1 : -1; chairs += m4_chair(x + 24 * s * fd, y - 2, s, fd); var st = m4_stand(x - 2 * s * fd, y + 4 * s, s, 0); boxes.push([x + 9 * s, y - 2 - 67 * s, x + 42 * s, y - 1], [x - 20 * s, y + 4 * s - 77 * s, x + 16 * s, y + 4 * s + 1]); desks += st.desk; sheets += st.sheet; slines += st.lines;
     add(mid, 'd', ell(x + 24 * s * fd, y - 1, 24 * s, 3.4 * s) + rrect(x - (fd > 0 ? 17 : 13) * s, y + 3 * s, 34 * s, 2.8 * s, 1.4 * s)); });
-  var cdX = ph ? W * 0.14 : W * 0.575, cdY = sy + (fy - sy) * (ph ? 0.7 : 0.72), cdS = ph ? 0.75 : 1;
+  var cdX = W * (ph ? 0.14 : W < 1100 ? 0.515 : 0.575), cdY = sy + (fy - sy) * (ph ? 0.7 : 0.72), cdS = ph ? 0.75 : 1;
   chairs += rrect(cdX - 22 * cdS, cdY - 12 * cdS, 44 * cdS, 13 * cdS, 3); add(mid, 'd', rrect(cdX - 23 * cdS, cdY - 2, 54 * cdS, 3 + 3.4 * cdS, 2)); boxes.push([cdX - 23 * cdS, cdY - 13 * cdS, cdX + 23 * cdS, cdY + 1]);
   stk(mid, 's', seams + planks.map(function (q) { return seg(q[0], q[1], q[2], q[3]); }).join(''), C.seam, 1.2); m4_flat(mid);
   add(mid, 'f', chairs + desks, C.wood); add(mid, 'g', sheets, C.sheet); stk(mid, 't', slines, dk ? 'rgba(60,40,30,0.5)' : 'rgba(80,60,50,0.45)', 0.8);
