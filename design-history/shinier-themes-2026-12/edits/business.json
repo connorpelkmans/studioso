@@ -1,0 +1,22 @@
+{
+"id": "business",
+"what": "gloss patch on the golden bull and its sparkle, on the blimp and on the cart balloons",
+"edits": [
+[
+"c.fill(); c.beginPath(); c.ellipse(-8, -24, 10, 5, -0.3, 0, 7); c.fill();",
+"c.fill(); c.fillStyle = dk ? '#F9D26F' : '#FAD677'; c.beginPath(); c.ellipse(-8, -24, 10, 5, -0.3, 0, 7); c.fill();"
+],
+[
+"Math.sin(g / 0.25 * Math.PI) * 0.9 + ')'; c.beginPath(); m1_spark(c, -10 + g * 120, -30, 5);",
+"Math.sin(g / 0.25 * Math.PI) * 0.5 + ')'; c.beginPath(); m1_spark(c, -10 + g * 120, -30, 4);"
+],
+[
+"c.fillStyle = 'rgba(255,255,255,0.4)'; c.beginPath(); c.ellipse(-6, -13, 34, 6, -0.05, 0, 7);",
+"c.fillStyle = 'rgba(255,255,255,0.18)'; c.beginPath(); c.ellipse(-6, -13, 34, 6, -0.05, 0, 7);"
+],
+[
+"c.fillStyle = 'rgba(255,255,255,0.5)'; c.beginPath(); c.arc(bx - 3, byy - 4, 2, 0, 7);",
+"c.fillStyle = 'rgba(255,255,255,0.28)'; c.beginPath(); c.arc(bx - 3, byy - 4, 2, 0, 7);"
+]
+]
+}

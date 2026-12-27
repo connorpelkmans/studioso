@@ -1,0 +1,22 @@
+{
+"id": "autumn",
+"what": "pale leaf highlights in the tree crowns and on the spruces, light streaks on pumpkins and on the big trunk",
+"edits": [
+[
+"fir: ['#1F4033', '#2C5540', '#3F6E4D', '#7FA268']};",
+"fir: ['#1F4033', '#2C5540', '#3F6E4D', '#7FA268']}; Object.keys(K6).forEach(function (k) { var c = K6[k]; if (c.length > 4) { c[4] = mix(c[4], c[3], 0.28); c[5] = mix(c[5], c[4], 0.5); } else c[3] = mix(c[3], c[2], 0.4); });"
+],
+[
+"r * 0.34, o[2] * r * 0.42), pc[2], 'opacity=\"0.8\"');",
+"r * 0.34, o[2] * r * 0.42), pc[2], 'opacity=\"0.38\"');"
+],
+[
+"'#38241A', '#A47C5A']};",
+"'#38241A', '#946F50']};"
+],
+[
+"'#120906', '#5F4030']",
+"'#120906', '#553829']"
+]
+]
+}

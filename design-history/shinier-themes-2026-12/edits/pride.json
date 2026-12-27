@@ -1,0 +1,18 @@
+{
+ "id": "pride",
+ "what": "balloons, heart on the parade float",
+ "edits": [
+  [
+   "// Pride Parade: flags ripple, bunting sways between the lamp posts, confetti drifts\nENGINES.pride = function (A, v, dk) {",
+   "// a balloon as n5_balloonImg, with a calmer light on it\nfunction pride_balloonImg(col, r) { return n5_sprite('blp' + col + r, r * 2.4, r * 2.8, function (o) { o.translate(0, -r * 0.2);\n  var g = o.createRadialGradient(-r * 0.33, -r * 0.38, r * 0.1, 0, 0, r * 1.16); g.addColorStop(0, n5_light(col, 0.21)); g.addColorStop(0.55, col); g.addColorStop(1, n5_dark(col, 0.17));\n  o.fillStyle = g; o.beginPath(); o.moveTo(0, r * 1.12); o.bezierCurveTo(-r * 0.5, r * 1.05, -r, r * 0.55, -r, -r * 0.05); o.bezierCurveTo(-r, -r * 0.7, -r * 0.55, -r * 1.05, 0, -r * 1.05); o.bezierCurveTo(r * 0.55, -r * 1.05, r, -r * 0.7, r, -r * 0.05); o.bezierCurveTo(r, r * 0.55, r * 0.5, r * 1.05, 0, r * 1.12); o.fill();\n  o.fillStyle = n5_dark(col, 0.15); o.beginPath(); o.moveTo(-r * 0.14, r * 1.24); o.lineTo(r * 0.14, r * 1.24); o.lineTo(0, r * 1.08); o.fill();\n  o.fillStyle = 'rgba(255,255,255,0.2)'; o.beginPath(); o.ellipse(-r * 0.42, -r * 0.48, r * 0.14, r * 0.28, 0.6, 0, 7); o.fill(); }); }\n// Pride Parade: flags ripple, bunting sways between the lamp posts, confetti drifts\nENGINES.pride = function (A, v, dk) {"
+  ],
+  [
+   "img = n5_balloonImg(o.c, o.r);\n        cb.strokeStyle = dk ? 'rgba(230,220,255,0.55)'",
+   "img = pride_balloonImg(o.c, o.r);\n        cb.strokeStyle = dk ? 'rgba(230,220,255,0.55)'"
+  ],
+  [
+   "c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(-7, -7, 3, 5, 0.6, 0, 7); c.fill(); m5_face(c, 0, 1, 9,",
+   "c.fillStyle = 'rgba(255,255,255,0.2)'; c.beginPath(); c.ellipse(-7, -7, 3, 5, 0.6, 0, 7); c.fill(); m5_face(c, 0, 1, 9,"
+  ]
+ ]
+}

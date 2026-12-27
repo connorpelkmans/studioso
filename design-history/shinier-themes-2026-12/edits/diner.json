@@ -1,0 +1,126 @@
+{
+"id": "diner",
+"what": "chrome bands calmer (stools, urn, jukebox, counter edge), white patches on the stool seats, white streaks on glasses, milkshake, cake dome and jukebox bands, light bands on bottles, tubes and wood, dots on cherries, clock balls and bell",
+"edits": [
+[
+"[0.18, T('#F7FAFC')], [0.34, T('#CBD4DC')]",
+"[0.18, T('#E3EAEF')], [0.34, T('#C8D1DA')]"
+],
+[
+"[0.16, TM('#FFFFFF')], [0.34, TM('#C6D0D9')], [0.5, TM('#8E9BA8')], [0.62, TM('#F4F7F9')]",
+"[0.16, TM('#E8EDF1')], [0.34, TM('#C6D0D9')], [0.5, TM('#97A3AF')], [0.62, TM('#DFE5EA')]"
+],
+[
+"[0.45, TF('#FFFFFF')], [0.75, TF('#E4DBCB')]",
+"[0.45, TF('#FDF9F1')], [0.75, TF('#E4DBCB')]"
+],
+[
+"sR * 0.065, -3), TF('#D2F6F2'), 'opacity=\"0.85\"');",
+"sR * 0.065, -3), TF('#D2F6F2'), 'opacity=\"0.34\"');"
+],
+[
+"[0.26, TF('#5CCFC9')], [0.6, TF('#2A9F9B')]",
+"[0.26, TF('#44B9B4')], [0.6, TF('#2A9F9B')]"
+],
+[
+"vy + sR * 0.12), TM('#FFFFFF'), 1.1 * S);",
+"vy + sR * 0.12), TM('#E3E9EE'), 1.1 * S);"
+],
+[
+"'#D9282E', '#FF8A80', '#8E1420'",
+"'#D9282E', '#EA5650', '#8E1420'"
+],
+[
+"'#F2C21E', '#FFF0A0', '#AF8208'",
+"'#F2C21E', '#F7D558', '#AF8208'"
+],
+[
+"[0.3, TF('#FFC4D8')], [0.6, TF('#F797B8')]",
+"[0.3, TF('#FBB0C9')], [0.6, TF('#F797B8')]"
+],
+[
+"TF('#FFE3EC'), 1.2 * u2, 'opacity=\"0.7\"');",
+"TF('#FFE3EC'), 1.2 * u2, 'opacity=\"0.4\"');"
+],
+[
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.35 : 0.75) + '\"');",
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.15 : 0.28) + '\"');"
+],
+[
+"1.8 * u2, 1.3 * u2, -30), TF('#FFB3BE')",
+"1.8 * u2, 1.3 * u2, -30), TF('#EC7385')"
+],
+[
+"[0.3, TF('#FFD9E4')], [0.65, TF('#F9B4C9')]",
+"[0.3, TF('#FCC9D8')], [0.65, TF('#F9B4C9')]"
+],
+[
+"1 * u2, 0.8 * u2), TF('#FFB3BE')",
+"1 * u2, 0.8 * u2), TF('#EC7385')"
+],
+[
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.28 : 0.7) + '\"'); q_p(N, Q(kX, kB - kH * 2.1 - 3.6 * u2",
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.13 : 0.28) + '\"'); q_p(N, Q(kX, kB - kH * 2.1 - 3.6 * u2"
+],
+[
+"1.4 * u2, 1.2 * u2), '#FFFFFF', 'opacity=\"0.8\"');",
+"1.4 * u2, 1.2 * u2), '#FFFFFF', 'opacity=\"0.42\"');"
+],
+[
+"bb - h + 1]]), '#FFFFFF', 'opacity=\"' + (dk ? 0.3 : 0.8) + '\"');",
+"bb - h + 1]]), '#FFFFFF', 'opacity=\"' + (dk ? 0.16 : 0.4) + '\"');"
+],
+[
+"q_p(M, band(jr - ab * 0.2, jr - ab * 0.28, yArch), TM('#FFFFFF'));",
+"q_p(M, band(jr - ab * 0.2, jr - ab * 0.28, yArch), TM('#EBF0F3'));"
+],
+[
+"a - ab * 0.22, yArch), '#FFFFFF', 'opacity=\"0.55\"');",
+"a - ab * 0.22, yArch), '#FFFFFF', 'opacity=\"0.3\"');"
+],
+[
+"['#2E7ACB', '#7ACBFF', '#D9F3FF']",
+"['#2E7ACB', '#7ACBFF', '#B2E3FF']"
+],
+[
+"['#D96A1E', '#FFB04E', '#FFF0C8']",
+"['#D96A1E', '#FFB04E', '#FFD795']"
+],
+[
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.35 : 0.9) + '\"');",
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.2 : 0.45) + '\"');"
+],
+[
+"wdL = TF('#E0905A')",
+"wdL = TF('#CF7E49')"
+],
+[
+"ml = TF('#D2F4EA')",
+"ml = TF('#B2E6D7')"
+],
+[
+"[[0, TM('#E9EEF2')], [0.5, TM('#C3CDD6')]",
+"[[0, TM('#D7DEE4')], [0.5, TM('#C3CDD6')]"
+],
+[
+"[[0, TM('#FFFFFF')], [0.4, TM('#D3DCE3')], [1, TM('#94A1AE')]]",
+"[[0, TM('#ECF0F3')], [0.4, TM('#D3DCE3')], [1, TM('#94A1AE')]]"
+],
+[
+"[[0, T('#F9C983')], [0.45, T('#E6A04C')]",
+"[[0, T('#EFB569')], [0.45, T('#E6A04C')]"
+],
+[
+"[bh, TF('#FFF0B8')]",
+"[bh, TF('#F1D27C')]"
+],
+[
+"[0.28, TF('#FFF0B0')], [0.5, TF('#E8B640')]",
+"[0.28, TF('#F4D47A')], [0.5, TF('#E8B640')]"
+],
+[
+"[diner_e(x - w * 0.42, y - w * 0.42, w * 0.16, w * 0.07), C.steelHi]",
+"[diner_e(x - w * 0.42, y - w * 0.42, w * 0.16, w * 0.07), mix(C.chrome, C.steelHi, 0.4)]"
+]
+]
+}

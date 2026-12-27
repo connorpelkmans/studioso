@@ -56,7 +56,7 @@ module.exports = [
     "theme-batches/*/free.js", "vendor/**", "website/vendor/**", "extension/build/**", "extension/dist/**", "extension/released/**", "**/*.min.js", "android-wrapper/**", "ios-wrapper/**", "supabase-functions/**", "index*.ts"]},
   // Electron main process and Node build/tooling scripts
   {
-    files: ["main.js", "prepare.js", "make-headers.js", "notarize.js", "build-id.js", "scripts/**/*.js", "eslint.config.js", "build-resources/**/*.js"],
+    files: ["main.js", "prepare.js", "make-headers.js", "notarize.js", "build-id.js", "scripts/**/*.js", "eslint.config.js", "build-resources/**/*.js", "design-history/**/*.js"],
     languageOptions: {ecmaVersion: 2024, sourceType: "commonjs", globals: {...globals.node}},
     rules: bugRules,
   },

@@ -1,0 +1,26 @@
+{
+"id": "july4",
+"what": "buns, folds of the bunting, gold ball of the flagpole, lantern glass and pitcher",
+"edits": [
+[
+".4 -15.6 -26Z', c.bunL);\n  var d = '';",
+".4 -15.6 -26Z', mix(c.bunL, c.bun, 0.5));\n  var d = '';"
+],
+[
+"55,' + (dk ? 0.07 : 0.2) + ')'}); });\n ",
+"55,' + (dk ? 0.05 : 0.11) + ')'}); });\n "
+],
+[
+" dk ? '#F0D890' : '#FFF0B8');\n  ps.for",
+" dk ? '#DDBD6C' : '#F1D387');\n  ps.for"
+],
+[
+"FFF', 1.4, 'opacity=\"0.7\"'); q_p(L, ",
+"FFF', 1.3, 'opacity=\"0.35\"'); q_p(L, "
+],
+[
+"glassL, 2, 'opacity=\"0.8\"'); }\nfunct",
+"glassL, 1.7, 'opacity=\"0.42\"'); }\nfunct"
+]
+]
+}

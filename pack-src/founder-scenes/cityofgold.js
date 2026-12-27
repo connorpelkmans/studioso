@@ -15,16 +15,16 @@ const mix = (a, b, t) => { const B = hex(b); return "#" + hex(a).map((v, i) => M
 const C = {
   L: {sky: [[0, "#FAD78E"], [.3, "#FDE7B0"], [.55, "#FFF3D2"], [1, "#FFF9E8"]], sun: "#FFFBE4", sunG: "#FFE48C", star: "#FFFFFF", cloud: "#FFF9EA", cloudS: "#F9DDA6",
     m1: "#C3D6BE", m2: "#A4C6A6", m3: "#83B48C", haze: "#EFE6BC", mist: "#FFF6DA",
-    stone: {t: "#FFF9E8", l: "#FFF2D6", f: "#F3DEB4", s: "#D0AC78", d: "#8E683C"}, gold: {t: "#FFF2AE", l: "#FFE07A", f: "#F0B63C", s: "#C58420", d: "#7E4A12"},
-    pyr: {t: "#FFEFA6", l: "#FFDD7C", f: "#EFB645", s: "#B97B22", d: "#7E4A12"}, path: {t: "#FFF6E0", a: "#FBEACB", b: "#EBD2A4", j: "#D3B27C", k: "#FFFDF4", s: "#B8935C"},
+    stone: {t: "#FFF9E8", l: "#FFF2D6", f: "#F3DEB4", s: "#D0AC78", d: "#8E683C"}, gold: {t: "#FBE79C", l: "#FAD56C", f: "#F0B63C", s: "#C58420", d: "#7E4A12"},
+    pyr: {t: "#FBE595", l: "#FAD470", f: "#EFB645", s: "#B97B22", d: "#7E4A12"}, path: {t: "#FFF6E0", a: "#FBEACB", b: "#EBD2A4", j: "#D3B27C", k: "#FFFDF4", s: "#B8935C"},
     leaf: {h: "#A9D573", l: "#74B95C", f: "#46985A", s: "#2C764E", d: "#1B5742"}, lawn: "#9FCB72", lawnS: "#7DB463", earth: "#D9BE84",
     water: [[0, "#4FB8AC"], [.5, "#3AA6A2"], [1, "#24868E"]], wHi: "#C4F0E2", wSh: "#1B6F7A", cliff: {l: "#B9BE97", f: "#8FA07E", s: "#667F68", d: "#456252"},
     fall: {b: "#D68E22", m: "#F5BE40", f: "#FFE28A", w: "#FFFAE6"}, door: "#5C3818", win: "#7C4F22", coral: "#E4573F", teal: "#1F9E93", jade: "#25B07C", cream: "#FFF3D6", thatch: {l: "#EBC274", f: "#CF9C4C", s: "#A4712F"},
     wood: {l: "#C58E52", f: "#9A6533", s: "#6C421E"}, ink: "#4A2A08", shade: "#6B3E10", sh: .2},
   D: {sky: [[0, "#070C24"], [.4, "#101A42"], [.72, "#243063"], [1, "#4A4678"]], sun: "#FFF3D2", sunG: "#FFD88A", star: "#FFF6DE", cloud: "#2C3869", cloudS: "#3B4679",
     m1: "#2C3967", m2: "#232F5A", m3: "#1B2A4E", haze: "#2B3767", mist: "#5A639C",
-    stone: {t: "#8E92C0", l: "#8387B6", f: "#5D6294", s: "#3C416F", d: "#1F2348"}, gold: {t: "#FFE9A4", l: "#FFD873", f: "#CF9636", s: "#7F5426", d: "#3E2720"},
-    pyr: {t: "#FFE08A", l: "#F2BE58", f: "#A87432", s: "#5C4032", d: "#2F2230"}, path: {t: "#C9B7C4", a: "#AF9FB6", b: "#94859F", j: "#665B80", k: "#E2CDC6", s: "#40406A"},
+    stone: {t: "#8E92C0", l: "#8387B6", f: "#5D6294", s: "#3C416F", d: "#1F2348"}, gold: {t: "#F6D98C", l: "#F5CB66", f: "#CF9636", s: "#7F5426", d: "#3E2720"},
+    pyr: {t: "#F6D27A", l: "#E9B450", f: "#A87432", s: "#5C4032", d: "#2F2230"}, path: {t: "#C9B7C4", a: "#AF9FB6", b: "#94859F", j: "#665B80", k: "#E2CDC6", s: "#40406A"},
     leaf: {h: "#3F7A6A", l: "#2B5E58", f: "#1D474A", s: "#12323C", d: "#0A2030"}, lawn: "#28514F", lawnS: "#1F4346", earth: "#4C4A6E",
     water: [[0, "#1D4C6C"], [.5, "#153C5C"], [1, "#0C2644"]], wHi: "#8FC4D8", wSh: "#081C36", cliff: {l: "#4C5B78", f: "#35445F", s: "#223049", d: "#141F36"},
     fall: {b: "#9E6A24", m: "#E8AC3E", f: "#FFDF8E", w: "#FFF6DA"}, door: "#FFC65A", win: "#FFC65A", coral: "#B8433F", teal: "#1C7C80", jade: "#35D79A", cream: "#C9BFC0", thatch: {l: "#8C7A78", f: "#665A6C", s: "#443E58"},
@@ -345,7 +345,7 @@ module.exports = (dk, o = {}) => {
       + P("M-46 30Q-22 21 0 28Q22 21 46 30Q40 72 0 75Q-40 72 -46 30Z", g.d, op(.42)) + P("M-43 30Q-34 27 -20 25.6Q-8 25.6 0 29.6Q8 25.6 20 25.6Q34 27 43 30Q39 67 0 71Q-39 67 -43 30Z", g.f) + P("M-43 30Q-34 27 -20 25.6Q-8 25.6 0 29.6Q8 25.6 20 25.6Q34 27 43 30Q22 30 0 34Q-22 30 -43 30Z", g.t) + P("M43 30Q39 67 0 71Q30 60 36 31Z", g.s, op(.75)) + P("M-36 33Q-18 31.6 0 36Q18 31.6 36 33Q31 59 0 62Q-31 59 -36 33Z", dk ? "#1A0D08" : "#3A2008")
       // the crown band and its rubies
       + P("M-64 -56.6Q0 -78 64 -56.6L64 -77Q0 -100 -64 -77Z", g.d) + P("M-62 -59.4Q0 -80.6 62 -59.4L62 -75.6Q0 -98 -62 -75.6Z", g.l) + P("M-62 -75.6Q0 -98 62 -75.6L62 -72.6Q0 -94.8 -62 -72.6Z", g.t) + P("M-62 -61.6Q0 -82.8 62 -61.6L62 -59.4Q0 -80.6 -62 -59.4Z", g.s)
-      + P(ruby.map(x => circ(x, by(x), 6.4)).join(""), g.d) + P(ruby.map(x => circ(x, by(x), 5.2)).join(""), c.coral) + P(ruby.map(x => ell(x - 1.6, by(x) - 1.8, 1.8, 1.2)).join(""), "#FFFFFF", op(.65)); }
+      + P(ruby.map(x => circ(x, by(x), 6.4)).join(""), g.d) + P(ruby.map(x => circ(x, by(x), 5.2)).join(""), c.coral) + P(ruby.map(x => ell(x - 1.6, by(x) - 1.8, 1.8, 1.2)).join(""), "#FFFFFF", op(.35)); }
 
   // one falling strand: wavy sides, brighter toward the bottom where it breaks up, darker threads in it, streaks that run
   let fallN = 0; const strand = (x, w0, w1, top, bot, sd) => { const r = rng(sd), L = [], Rr = [], n = 7; for (let i = 0; i <= n; i++) { const t = i / n, w = lerp(w0, w1, Math.pow(t, 1.4)) / 2, y = lerp(top, bot, t); L.push([x - w + (i ? r(-1.4, 1.4) : 0), y]); Rr.push([x + w + (i ? r(-1.4, 1.4) : 0), y]); } const d = smooth(L, false) + "L" + smooth(Rr.slice().reverse(), false).slice(1) + "Z"; let th = "", hi = "", da = "";
@@ -443,11 +443,11 @@ module.exports = (dk, o = {}) => {
   // a tall carved slab of gold on a stepped base: glyph blocks down both sides, a stepped crown with a jade sun, and in the sunk
   // middle the member's number, cut into the metal. Its foot is at 0,0; about 110 wide and 176 high
   const stela = () => { const g = c.gold, st = c.stone, r = rng(88), Tt = 7; let s = ""; const T = (x, y, size, wt, ls, txt) => [[1.1, g.t, dk ? .5 : .95], [0, c.ink, 1]].map(([dy, col, a]) => `<text x="${x}" y="${n1(y + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="${wt}" font-size="${size}" letter-spacing="${ls}" fill="${col}"${a < 1 ? ` fill-opacity="${a}"` : ""}>${txt}</text>`).join("");
-    def(lin(id + "sf", dk ? [[0, "#FFE7A0"], [.5, "#F0BC55"], [1, "#C98B34"]] : [[0, "#FFEFA8"], [.45, "#FBCF62"], [1, "#E5A634"]], .7, 1) + lin(id + "sp", dk ? [[0, "#FFE9AE"], [1, "#F3C465"]] : [[0, "#FFF3C0"], [1, "#FBD678"]]));
+    def(lin(id + "sf", dk ? [[0, "#F6D688"], [.5, "#EBB550"], [1, "#C98B34"]] : [[0, "#FCE395"], [.45, "#F8CA5C"], [1, "#E5A634"]], .7, 1) + lin(id + "sp", dk ? [[0, "#FFE9AE"], [1, "#F3C465"]] : [[0, "#FFF3C0"], [1, "#FBD678"]]));
     s += P("M54 0H64L132 -10L122 -18L60 -10Z", c.shade, op(c.sh));
     // the base: three steps of stone, the top one edged in gold
     [[64, 0, 11, st], [55, -11, 10, st], [46.5, -21, 8, {...g}]].forEach(([a, y, h, m], i) => { s += P(rect(-a, y - h, 2 * a, h), m.f) + P(poly([[a, y], [a + Tt, y - 4], [a + Tt, y - h - 3], [a, y - h]]), m.s) + P(poly([[-a, y - h], [a, y - h], [a + Tt, y - h - 3.4], [-a + 6, y - h - 3.4]]), m.t) + P(rect(-a, y - h, 2 * a, 1.4), m.t); if (i < 2) { let j = ""; for (let x = -a + (i ? 12 : 20); x < a - 4; x += r(17, 25)) j += `M${n1(x)} ${n1(y - h + 2)}V${y}`; s += Sk(j, m.s, 1.1) + P(rect(-a, y - 2.4, 2 * a, 2.4), m.s, op(.55)); } });
-    s += P([-39, -26, -13, 0, 13, 26, 39].map(x => `M${x - 3.4} -25L${x} -28L${x + 3.4} -25L${x} -22Z`).join(""), c.jade) + P("M-46.5 -29H-30L-34 -21H-46.5Z", "#FFFFFF", op(dk ? .1 : .25));
+    s += P([-39, -26, -13, 0, 13, 26, 39].map(x => `M${x - 3.4} -25L${x} -28L${x + 3.4} -25L${x} -22Z`).join(""), c.jade) + P("M-46.5 -29H-30L-34 -21H-46.5Z", "#FFFFFF", op(dk ? .05 : .12));
     // the slab: its thickness, the front with its stepped top, the lit edge
     const F = "M-42 -29L-39.6 -146H-31V-156H-22V-166H22V-156H31V-146H39.6L42 -29Z"; s += P(`M42 -29L39.6 -146L${39.6 + Tt} -149.6L${42 + Tt} -33Z`, g.s) + P(`M31 -146V-156L${31 + Tt} -159.6V-149.4ZM22 -156V-166L${22 + Tt} -169.6V-159.4Z`, g.s) + P(`M-22 -166H22L${22 + Tt} -169.6H${-22 + Tt}ZM22 -156H31L${31 + Tt} -159.6H${22 + Tt}ZM31 -146H39.6L${39.6 + Tt} -149.6H${31 + Tt}Z`, g.t);
     s += P(F, U("sf")) + P("M-42 -29L-39.6 -146H-31V-156H-22V-166H22V-163.6H-19.6V-153.6H-28.6V-143.6H-37.2L-39.4 -29Z", g.t, op(.95)) + P("M42 -29L39.6 -146H37L39 -29Z", g.s, op(.6)) + P("M31 -146V-156H28.6V-146ZM22 -156V-166H19.6V-156Z", g.s, op(.5));
@@ -456,7 +456,7 @@ module.exports = (dk, o = {}) => {
     let gb = "", gs = "", gl = ""; [-1, 1].forEach((z, zi) => { for (let i = 0; i < 9; i++) { const y = -39 - i * 11.4, x = n1(z * (36.2 - (i * 11.4 + 10) * .0205)), a = 4.6, b = 4.7; gb += `M${n1(x - a + 1.4)} ${n1(y - b)}h${2 * a - 2.8}q1.4 0 1.4 1.4v${n1(2 * b - 2.8)}q0 1.4 -1.4 1.4h${-2 * a + 2.8}q-1.4 0 -1.4 -1.4v${n1(-2 * b + 2.8)}q0 -1.4 1.4 -1.4Z`; gl += `M${n1(x - a + .6)} ${n1(y + b - 1)}V${n1(y - b + .8)}H${n1(x + a - 1)}`; gs += sign(x, n1(y), i * 5 + zi * 3 + (i > 4 ? 1 : 0)); } });
     s += P(gb, g.s, op(.5)) + Sk(gl, g.t, 1) + Sk(gs, c.ink, 1.1, op(.72));
     // the sunk panel
-    const pn = "M-29.6 -33L-28.4 -134H28.4L29.6 -33Z"; s += P(pn, U("sp")) + Sk("M-29.6 -33L-28.4 -134H28.4", g.d, 1.8, op(.75)) + Sk("M28.6 -133L29.8 -33H-29.6", "#FFFFFF", 1.4, op(dk ? .45 : .85));
+    const pn = "M-29.6 -33L-28.4 -134H28.4L29.6 -33Z"; s += P(pn, U("sp")) + Sk("M-29.6 -33L-28.4 -134H28.4", g.d, 1.8, op(.75)) + Sk("M28.6 -133L29.8 -33H-29.6", "#FFFFFF", 1.4, op(dk ? .18 : .4));
     s += T(.4, -108.4, 8.7, 700, .9, KIND) + Sk("M-21 -102.4H21", c.ink, 1.3, op(.65)) + P("M-3 -102.4L0 -105L3 -102.4L0 -99.8Z", c.jade);
     s += [[1.2, g.t, dk ? .5 : .95], [0, c.ink, 1]].map(([dy, col, a]) => `<text x="0" y="${n1(-63 + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" fill="${col}"${a < 1 ? ` fill-opacity="${a}"` : ""}><tspan font-size="${NO.length > 2 && NO[0] !== "%" ? 27 : 37}" letter-spacing="-.6">${NO}</tspan></text><text x="0" y="${n1(-92.2 + dy)}" text-anchor="middle" font-family="Lexend, sans-serif" font-weight="800" font-size="8.8" fill="${col}"${a < 1 ? ` fill-opacity="${a}"` : ""}>Nº</text>`).join("");
     s += Sk("M-21 -55.6H21", c.ink, 1.3, op(.65)) + T(.6, -44.4, 9, 700, 1.4, "OF " + OF);

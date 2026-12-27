@@ -684,13 +684,18 @@
       let head = null;
       if (m[1] === "linear" && /deg$/.test(args[0])) head = args.shift();
       if (m[1] === "radial" && /^[\d.]+%|at /.test(args[0]) && !/^#|^rgb/.test(args[0])) head = args.shift();
-      const stops = args.map(a => { const mm = /^(.*?)\s+([\d.]+)%$/.exec(a); return mm ? {c: mm[1], o: +mm[2] / 100} : {c: a, o: null}; });
+      // (a sun or moon in the sky: "circle at 640px 120px", its stops in pixels too)
+      const round = /^circle at ([\d.-]+)(px|%) ([\d.-]+)(px|%)$/.exec(head || ""), far = round && /px$/.test(args[args.length - 1]) ? parseFloat(/([\d.]+)px$/.exec(args[args.length - 1])[1]) || 1 : 0;
+      const stops = args.map(a => { const mm = /^(.*?)\s+([\d.]+)(%|px)$/.exec(a); return mm ? {c: mm[1], o: +mm[2] / (mm[3] === "px" ? far || 1 : 100)} : {c: a, o: null}; });
       stops.forEach((s, i) => { if (s.o == null) s.o = i === 0 ? 0 : i === stops.length - 1 ? 1 : null; });
       for (let i = 1; i < stops.length - 1; i++) if (stops[i].o == null) { let j = i; while (stops[j].o == null) j++; const a = stops[i - 1].o, b = stops[j].o; for (let q = i; q < j; q++) stops[q].o = a + (b - a) * (q - i + 1) / (j - i + 1); }
       const st = stops.map(s => `<stop offset="${s.o}" stop-color="${s.c}"/>`).join("");
       if (m[1] === "linear") {
         const a = (head ? parseFloat(head) : 180) * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), len = Math.abs(w * dx) + Math.abs(h * dy), cx = x + w / 2, cy = y + h / 2;
         defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${cx - dx * len / 2}" y1="${cy - dy * len / 2}" x2="${cx + dx * len / 2}" y2="${cy + dy * len / 2}">${st}</linearGradient>`;
+      } else if (round) {
+        const cx = x + (round[2] === "px" ? +round[1] : w * round[1] / 100), cy = y + (round[4] === "px" ? +round[3] : h * round[3] / 100);
+        defs += `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${far || Math.hypot(Math.max(cx - x, x + w - cx), Math.max(cy - y, y + h - cy))}">${st}</radialGradient>`;
       } else {
         const p = /([\d.]+)%\s+([\d.]+)%(?:\s+at\s+([\d.]+)%\s+([\d.]+)%)?/.exec(head || "") || [];
         const rx = w * (p[1] ? +p[1] / 100 : 0.71), ry = h * (p[2] ? +p[2] / 100 : 0.71), cx = x + w * (p[3] ? +p[3] / 100 : 0.5), cy = y + h * (p[4] ? +p[4] / 100 : 0.5);

@@ -1,0 +1,70 @@
+{
+"id": "culinary",
+"what": "light lines on the tiles, white bands on stockpot, copper pan and crock, wedges on the hanging pans, ladles, colander, lid, jars, bottles, tomatoes, sauce and omelette",
+"edits": [
+[
+"q_k(refl, g2, dk ? '#5C4E5C' : '#FFFFFF', 1.2, 'opacity=\"' + (dk ? 0.35 : 0.75) + '\"');",
+"q_k(refl, g2, dk ? '#5C4E5C' : '#FFFFFF', 1.2, 'opacity=\"' + (dk ? 0.2 : 0.4) + '\"');"
+],
+[
+"q_k(refl, g2, dk ? '#58736A' : '#E6F3E0', 1.1, 'opacity=\"0.6\"');",
+"q_k(refl, g2, dk ? '#58736A' : '#E6F3E0', 1.1, 'opacity=\"0.32\"');"
+],
+[
+"S3 = TS('#F6F9FB')",
+"S3 = TS('#DEE4EA')"
+],
+[
+"c3 = TF('#F6BE96')",
+"c3 = TF('#E39A6C')"
+],
+[
+"cl = TW('#F0A878'), ch = TW('#FFD9B8')",
+"cl = TW('#E29260'), ch = TW('#EBA67A')"
+],
+[
+"Q(cx - 6 * u, yb + 0.5 * u, 3 * u, 2 * u, -30), TS('#E8EDF2')",
+"Q(cx - 6 * u, yb + 0.5 * u, 3 * u, 2 * u, -30), TS('#C2CAD4')"
+],
+[
+"r * 0.46, r * 0.4, -40), TS('#E4EAF0')",
+"r * 0.46, r * 0.4, -40), TS('#D3DAE2')"
+],
+[
+"+ 'Z', TW('#F2F1F3')); }",
+"+ 'Z', TW('#E6E4E8')); }"
+],
+[
+"T('#F2F6FA'), 0]",
+"T('#DCE2E9'), 0]"
+],
+[
+"T('#FFEFA6'), 0]",
+"T('#FDE384'), 0]"
+],
+[
+", '#FFFFFF', 'opacity=\"' + (dk ? 0.22 : 0.6) + '\"'); q",
+", '#FFFFFF', 'opacity=\"' + (dk ? 0.12 : 0.27) + '\"'); q"
+],
+[
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.18 : 0.42) + '\"');",
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.1 : 0.19) + '\"');"
+],
+[
+"el * 0.14), TF('#EE8468'));",
+"el * 0.14), TF('#D8614A'));"
+],
+[
+"3.4, 2.2, -30), TF('#FBC6B0')",
+"3.4, 2.2, -30), TF('#ED937D')"
+],
+[
+"[0.25, TF('#EE9A74')]",
+"[0.25, TF('#DE835C')]"
+],
+[
+"2.4, 1.2), TF('#FBC6A6')",
+"2.4, 1.2), TF('#EFA37F')"
+]
+]
+}

@@ -1,0 +1,22 @@
+{
+"id": "japan",
+"what": "light spots on the round tree crowns of the pagoda hill, light strip on the cherry trunks",
+"edits": [
+[
+"A6A', trunkL: '#94695A', s0: '#A29A8F",
+"A6A', trunkL: '#84594A', s0: '#A29A8F"
+],
+[
+"5B', trunkL: '#4C3646', s0: '#444462'",
+"5B', trunkL: '#40303D', s0: '#444462'"
+],
+[
+"f2, 'opacity=\"0.7\"'); }\n  for (k = 0;",
+"f2, 'opacity=\"0.35\"'); }\n  for (k = 0;"
+],
+[
+"f2, 'opacity=\"0.7\"'); }\n    hillT.pus",
+"f2, 'opacity=\"0.35\"'); }\n    hillT.pus"
+]
+]
+}

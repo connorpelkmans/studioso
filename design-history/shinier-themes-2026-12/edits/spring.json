@@ -1,0 +1,10 @@
+{
+"id": "spring",
+"what": "the light streak on the big tulips in front",
+"edits": [
+[
+"c[2], 'opacity=\".75\"'",
+"c[2], 'opacity=\".36\"'"
+]
+]
+}

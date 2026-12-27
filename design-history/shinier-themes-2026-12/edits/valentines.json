@@ -1,0 +1,38 @@
+{
+"id": "valentines",
+"what": "heart balloons (highlight and glint tones), pale rims on the big roses",
+"edits": [
+[
+"'#A52C54', '#EE7090', '#FFC4D0'",
+"'#A52C54', '#E1597C', '#E77A95'"
+],
+[
+"'#C05F82', '#FAB2C4', '#FFE6EC'",
+"'#C05F82', '#F39DB3', '#F5B1C3'"
+],
+[
+"'#D09AA4', '#FFE6E2', '#FFFFFF'",
+"'#D09AA4', '#FADAD8', '#FAE3E3'"
+],
+[
+"'#AF2443', '#E8637B', '#FFD3DA'",
+"'#AF2443', '#DD4E68', '#E57A8D'"
+],
+[
+"'#DB6888', '#F9AFC1', '#FFF0F3'",
+"'#DB6888', '#F49AB1', '#F6B4C5'"
+],
+[
+"'#E8B2B0', '#FFE9E3', '#FFFFFF'",
+"'#E8B2B0', '#FCDDD7', '#FCE8E5'"
+],
+[
+"'\" opacity=\".85\"/>'; }",
+"'\" opacity=\".5\"/>'; }"
+],
+[
+"(i < 3 ? c[4] : c[3])",
+"(i < 3 ? mix(c[3], c[4], 0.4) : c[3])"
+]
+]
+}

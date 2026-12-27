@@ -8,14 +8,14 @@ const C = {
   L: {sky: [["0", "#7FA9E6"], [".4", "#BDBCE9"], [".68", "#F5C2CF"], ["1", "#FFDDB9"]], sun: "#FFF6E4", sunGlow: "#FFDDAE", star: "none",
     far: ["#CDBCE0", "#B9A8D6", "#A395C8"], rk: ["#E3C6CC", "#B3A3C8", "#857DB0", "#5F5B8E", "#47446F"], stone: ["#F2E2DC", "#D3C2CE", "#A698B8", "#776C96"],
     cl: ["#FFFFFF", "#FBE6EA", "#EFCBDC", "#D5B4D8", "#B9A3D2"],
-    jade: ["#C2F3D3", "#57C096", "#35977A", "#1F7565", "#7AD6AC"], jline: "#1D6A5A", belly: ["#FFF0CC", "#EBCB90", "#BF9254"], red: ["#FF9468", "#E4523F", "#AE3036"], gold: ["#FFE59A", "#F0B843", "#BC7C28"],
-    pine: ["#6BAE7E", "#3E8468", "#265E54"], bark: ["#8A6258", "#553A42"], wall: ["#FFF6E4", "#EBD6C6", "#C9AFB4"], roof: ["#63BE9C", "#37917A", "#216459"], wood: ["#E2574A", "#C23B36", "#852A32"],
+    jade: ["#A3E2BF", "#57C096", "#35977A", "#1F7565", "#69CCA2"], jline: "#1D6A5A", belly: ["#FFF0CC", "#EBCB90", "#BF9254"], red: ["#F98259", "#E4523F", "#AE3036"], gold: ["#FBD983", "#F0B843", "#BC7C28"],
+    pine: ["#6BAE7E", "#3E8468", "#265E54"], bark: ["#8A6258", "#553A42"], wall: ["#FFF6E4", "#EBD6C6", "#C9AFB4"], roof: ["#54AE8F", "#37917A", "#216459"], wood: ["#E2574A", "#C23B36", "#852A32"],
     glass: "#6E3A38", glow: "#FFD48A", lamp: "#FFE9B4", ink: "#33294A", plum: ["#FFE1E8", "#FBB2C6", "#E58AA8"], fall: ["#FFFFFF", "#DCEBFB", "#A9C6EA"], crane: ["#FFFFFF", "#DCD0E6"], haze: "#FBDCE0", pane: "#F3D9B4", door: ["#5A2A30", "#8A4A38"], board: "#FFE8B0", txt: "#8E1F2A"},
   D: {sky: [["0", "#0A0F34"], [".5", "#25276A"], ["1", "#5A4B8C"]], sun: "#FFF6DC", sunGlow: "#A9A0FF", star: "#FFF6E0",
     far: ["#3A3974", "#312F66", "#282858"], rk: ["#7E86C0", "#4B5190", "#33376C", "#22254E", "#171938"], stone: ["#8088BE", "#5C6298", "#3E4274", "#2A2C56"],
     cl: ["#B4B6EC", "#8486C8", "#5F60A6", "#464788", "#34356E"],
-    jade: ["#8BE6C0", "#35947A", "#216459", "#143F46", "#4FB494"], jline: "#113B40", belly: ["#F0DFAE", "#B99C70", "#7A6250"], red: ["#F27A52", "#BE3E3C", "#741F33"], gold: ["#FFD978", "#D69A38", "#8A5A2A"],
-    pine: ["#3E7C74", "#23504F", "#142F38"], bark: ["#4A3A50", "#241B30"], wall: ["#FFDF9C", "#D9A860", "#8E6458"], roof: ["#3F9080", "#22605A", "#12383E"], wood: ["#C4483F", "#912E34", "#561C2C"],
+    jade: ["#6FCDA9", "#35947A", "#216459", "#143F46", "#44A68A"], jline: "#113B40", belly: ["#F0DFAE", "#B99C70", "#7A6250"], red: ["#DF6A4B", "#BE3E3C", "#741F33"], gold: ["#F2C765", "#D69A38", "#8A5A2A"],
+    pine: ["#3E7C74", "#23504F", "#142F38"], bark: ["#4A3A50", "#241B30"], wall: ["#FFDF9C", "#D9A860", "#8E6458"], roof: ["#358072", "#22605A", "#12383E"], wood: ["#C4483F", "#912E34", "#561C2C"],
     glass: "#FFE9A6", glow: "#FFB65C", lamp: "#FFF0BC", ink: "#12102A", plum: ["#E6A6C6", "#B96C9A", "#7E4678"], fall: ["#DCE4FF", "#A2B0E4", "#6673B4"], crane: ["#E2E5FF", "#A9ABDA"], haze: "#5A5AA0", pane: "#FFE08C", door: ["#B8642E", "#FFC766"], board: "#FFE3A0", txt: "#7E1826", dk: true}};
 
 /* ---------- small helpers ---------- */

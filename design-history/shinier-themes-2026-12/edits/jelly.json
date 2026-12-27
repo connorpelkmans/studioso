@@ -1,0 +1,22 @@
+{
+"id": "jelly",
+"what": "white gloss streak and white center on the domes, bright rim line, light strips on the tube sponges",
+"edits": [
+[
+"5 : 0.75) * f; c.lineWidth = Math.max(0.8, r * 0.045",
+"18 : 0.26) * f; c.lineWidth = Math.max(0.8, r * 0.04"
+],
+[
+"globalAlpha = 0.45 * f; c.lineWidth = ",
+"globalAlpha = 0.28 * f; c.lineWidth = "
+],
+[
+"[0, C(K.pale), dk ? 0.92 : 0.96], [0.42",
+"[0, mix(C(K.pale), C(K.bell), 0.45), dk ? 0.9 : 0.94], [0.42"
+],
+[
+"C(b)); q_p(G, ell(x1, yt, w, w * 0.4), C(b",
+"mix(C(b), C(a), 0.45)); q_p(G, ell(x1, yt, w, w * 0.4), mix(C(b), C(a), 0.2"
+]
+]
+}
