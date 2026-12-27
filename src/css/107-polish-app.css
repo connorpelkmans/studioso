@@ -74,3 +74,8 @@
 .tf-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
 .tf-quick .chip{min-height:34px;padding:5px 12px;font-size:.86rem}
 @media (pointer:coarse){.tf-quick .chip{min-height:44px}}
+
+/* 48. Write focus routines in words: "New Routine" beside its +, and a track that is a rounded box now it has rows */
+#pomoDlg .pr-chips.segb{border-radius:16px}
+.pr-chips.segb > .rt-chip.pr-new b{gap:7px;white-space:nowrap}
+.pr-chips.segb > .rt-chip.pr-new .pr-plus{font-size:1.25rem;color:inherit}
