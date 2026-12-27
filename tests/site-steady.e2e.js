@@ -1,6 +1,6 @@
 // node tests/site-steady.e2e.js: the home page's headline, blue button and app picture are drawn once, in their final places, on a first
 // visit and on a refresh. The button used to start smaller and be swapped for the real one by a script at the end of the page, which also
-// added buttons under it and pushed the picture down; a late font re-wrapped the text. Files arrive slowly here, as on a real connection.
+// added buttons under it and pushed the picture down; a late font re-wrapped the text. Nothing from the next section shows until you scroll. Files arrive slowly here, as on a real connection.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert"); const {chromium, executablePath} = require("./pw");
 const ROOT = path.join(__dirname, "..");
 const M = {html: "text/html", js: "text/javascript", css: "text/css", webp: "image/webp", png: "image/png", woff2: "font/woff2", svg: "image/svg+xml"}, LAG = {css: 30, js: 200, woff2: 350, webp: 300, png: 300, svg: 300};
@@ -30,9 +30,13 @@ function watch(){
       // 3px: the button is as wide as its words, which the stand-in font matches to within a pixel or two
       for (const k in P) { const a = P[k], far = Math.max(0, ...a.flatMap(v => v.map((x, i) => Math.abs(x - a[a.length - 1][i])))); ok(a.length && far <= 3, `${os} ${width}px, ${when}: the ${k} stays where it's first drawn (${a.map(v => v.join()).join(" -> ")})`); }
     }
+    // the first screen is the headline, buttons and picture alone: the next card, and the shadow above it, wait for a scroll
+    const f = await p.evaluate(() => ({next: document.querySelector("#top + section .sync").getBoundingClientRect().top - innerHeight, pic: document.querySelector(".hero .shot").getBoundingClientRect().bottom - innerHeight}));
+    ok(f.next >= 23.5, `${os} ${width}x${height}: nothing from the next section shows before scrolling (it starts ${Math.round(f.next)}px below the window)`);
+    if (!phone && height >= 789) ok(f.pic < (width === 700 ? 90 : 0), `${os} ${width}x${height}: the app picture still shows on the first screen (${Math.round(f.pic)})`);
     ok(await p.evaluate(() => document.querySelectorAll("#allDownloads .plat").length > 3 && document.querySelectorAll("#heroDownloads .dl.primary svg").length === 1), `${os} ${width}px: the download lists are filled in`);
     ok(!errs.length, `${os} ${width}px: no page errors (${errs})`); await c.close();
   };
-  try { await Promise.all([["Mac", MAC, 1440, 900], ["Mac", MAC, 1100, 800], ["Mac", MAC, 820, 1100], ["Windows", WIN, 1920, 1000], ["Windows", WIN, 700, 900], ["iPhone", IOS, 390, 844]].map(one)); console.log(n + " passed"); }
+  try { await Promise.all([["Mac", MAC, 1440, 900], ["Mac", MAC, 1100, 800], ["Mac", MAC, 820, 1100], ["Mac", MAC, 1024, 1292], ["Windows", WIN, 1920, 1000], ["Windows", WIN, 1280, 640], ["Windows", WIN, 700, 900], ["iPhone", IOS, 390, 844]].map(one)); console.log(n + " passed"); }
   finally { await b.close(); server.close(); }
 })().catch(e => { console.error(String(e.message).slice(0, 600)); process.exit(1); });
