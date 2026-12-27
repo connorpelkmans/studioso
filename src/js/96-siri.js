@@ -87,8 +87,8 @@ function siriUpdated(t, u, now, courseOk){
   const title = siriStr(u.title, 200); if (title) n.title = title;
   if (u.clearDue === true) { n.due = ""; n.time = ""; }
   else if (siriDate(u.due)) { n.due = u.due; n.time = siriTime(u.time) || (siriDate(t.due) ? siriTime(t.time) : ""); if (n.start && n.start > n.due) n.start = n.due; }
-  if (u.done === true && n.status !== "done") Object.assign(n, {status: "done", doneAt: now, pct: 100});
-  if (u.done === false && n.status === "done") { n.status = "todo"; delete n.doneAt; }
+  if (u.done === true && n.status !== "done") setTaskStatus(n, "done", now);
+  if (u.done === false && n.status === "done") { setTaskStatus(n, "todo"); delete n.doneAt; }
   if (u.flagged === true && n.priority !== "urgent") n.priority = "high";
   if (u.flagged === false && (n.priority === "high" || n.priority === "urgent")) n.priority = "med";
   if (typeof u.course === "string") { if (u.course === "inbox") n.courseId = ""; else if (courseOk(u.course)) n.courseId = u.course; }

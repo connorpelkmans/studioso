@@ -309,6 +309,14 @@ const PRIO = {low:"Low", med:"Medium", high:"High", urgent:"Urgent"};
 const PRIO_W = {urgent:40, high:25, med:10, low:0};
 const SPAN = {Assignment:5, Exam:0, Quiz:0, Reading:3, Project:14, Lab:4, Study:0, Other:3};
 const MILESTONE = type => type === "Exam" || type === "Quiz";
+// Finishing a task, or bringing it back: the one rule for every way it's done (a tick, a drag, a mark, Siri, the school site).
+// A task's percent is how much of it is done: 100 when finished, and brought back it starts again at 0 (In Progress: 90). An exam's or
+// quiz's is how ready the student said they feel, so it's left as it is. n is a copy of the task, changed here; at: when it was finished
+function setTaskStatus(n, status, at){
+  n.status = status; n.doneAt = status === "done" ? at || Date.now() : null;
+  if (!MILESTONE(n.type)) { if (status === "done") n.pct = 100; else if (Number(n.pct) >= 100) n.pct = status === "doing" ? 90 : 0; }
+  return n;
+}
 // Which fields each task type uses, and what they're called
 const TYPE_CFG = {
   Assignment: {start:"Start Date", due:"Due Date", time:"Due Time", hours:"Hours Needed", prog:"Progress", checklist:"Checklist", step:"Add a step, e.g. Draft answers", link:"Submission Link", notes:"Notes", notesPh:"Instructions, page numbers…", title:"e.g. Homework 3"},

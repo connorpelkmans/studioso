@@ -166,7 +166,7 @@
         ids.push(a.id);
         const t = a.kind === "done" && state.tasks[a.task];
         if (!t || t.status === "done") return;
-        const n = clone(t); n.status = "done"; n.doneAt = Number(a.at) > 0 && a.at <= Date.now() ? Number(a.at) : Date.now(); if (!MILESTONE(t.type)) n.pct = 100;
+        const n = clone(t); setTaskStatus(n, "done", Number(a.at) > 0 && a.at <= Date.now() ? Number(a.at) : 0);
         n.order = nextOrder("done");
         applyChanges([{kind: "task", id: t.id, after: n}], `Completed ${t.title} (from the widget)`);
       });

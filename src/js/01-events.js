@@ -15,7 +15,7 @@ function toggleTask(id, el, extra){
     lastToggle = {at: now, x: ev.clientX, y: ev.clientY};
   }
   const n = clone(t);
-  if (t.status === "done") { n.status = "todo"; n.doneAt = null; if (!MILESTONE(t.type) && n.pct >= 100) n.pct = 0; } else { n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }
+  setTaskStatus(n, t.status === "done" ? "todo" : "done");
   n.order = nextOrder(n.status);
   if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
@@ -298,8 +298,7 @@ document.addEventListener("click", e => {
       confirmSheet("Clear All Data?", `This removes ${plural0(Object.keys(state.courses).length, "course")}, ${plural0(Object.keys(state.tasks).length, "task")}, ${plural0(Object.keys(state.notes).length, "note")}, ${plural0(Object.keys(state.decks || {}).length, "flashcard deck")}, ${plural0(Object.keys(state.files).length, "file")} and ${plural0(Object.keys(state.events || {}).length, "event")}. All of it goes to Recently Deleted for ${TB.KEEP_DAYS} days, you can undo right after, and weekly backups stay available.`, "Clear Everything", () => {
         ui.courseId = null; ui.filter = "all";
         backupBefore("Before clearing all data");
-        applyChanges(replaceAllChanges([], [], [], [], [], []), "All data cleared");
-        try { availRestore(null); } catch(e) {}
+        applyReplaceAll(replaceAllChanges([], [], [], [], [], []), "All data cleared", () => availRestore(null));
       });
       break;
   }
@@ -842,9 +841,7 @@ function endDrag(ok){
   else order = 10;
   const n = Object.assign(clone(t), {status, order});
   if (t.status === status) setBoardManual(status, true);
-  if (status === "done" && t.status !== "done") { n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }   // (an exam's percent is how ready you feel, as in toggleTask)
-  if (status !== "done") n.doneAt = null;
-  if (!MILESTONE(t.type) && status !== t.status) { if (status === "todo") n.pct = 0; else if (status === "doing" && n.pct >= 100) n.pct = 90; }
+  if (status !== t.status) { setTaskStatus(n, status); if (status === "todo" && !MILESTONE(t.type)) n.pct = 0; }
   // (a task of an archived or dropped course is shown under No Course: moving it inside that lane keeps its course)
   const laneFrom = d.el.closest && d.el.closest(".col") && d.el.closest(".col").hasAttribute("data-course") ? d.el.closest(".col").dataset.course : coursesArr().some(c => c.id === t.courseId) ? t.courseId : "";
   const movedCourse = laneCourse !== null && laneCourse !== laneFrom && laneCourse !== (t.courseId || "");

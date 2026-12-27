@@ -71,23 +71,31 @@ var SBCLS = null;
   const courseIdOf = o => o.type === "meet" ? o.id : o.ev && o.ev.courseId;
 
   /* The term */
+  // The Term Dates of other courses that this one can share: not a term that was over before this course was added, or that this
+  // course's own work runs well past (last fall's courses, still here when a spring course is added)
+  function sharedTerms(c){
+    const cd = (c && c.classDates) || {}, born = c && c.created ? dOf(c.created) : "", last = c ? allTasks().reduce((m, t) => t.courseId === c.id && isDate(t.due) && t.due > m ? t.due : m, "") : "";
+    return coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from && (!born || born <= d.until) && last <= addDays(d.until, 21) && !(isDate(cd.from) && cd.from > d.until) && !(isDate(cd.until) && cd.until < d.from));
+  }
+  // The courses whose dates say something about this one's term: not those whose own term was over before this one was added
+  const sameTerm = c => { const born = c && c.created ? dOf(c.created) : ""; return coursesArr().filter(x => { if (!born || x.id === c.id) return true; const e = endOf(x); return !(e.set && e.until < born); }); };
   function termOf(c){
     const cd = c.classDates || {}, today = todayISO();
     let from = isDate(cd.from) ? cd.from : "", until = isDate(cd.until) ? cd.until : "";
     // Courses usually share one term: dates set on another course are the best guess for this one
     if (!from || !until) {
-      const other = coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from);
+      const other = sharedTerms(c);
       if (other.length) { if (!from) from = other[0].from; if (!until) until = other[0].until; }
     }
     if (!from || !until) {
       // ...otherwise the term is guessed from every course's dates, so all courses agree on Week 1
-      const seen = [], mine = new Set(coursesArr().map(x => x.id));
+      const seen = [], own = sameTerm(c), mine = new Set(own.map(x => x.id));
       allTasks().forEach(t => { if (mine.has(t.courseId)) { if (isDate(t.due)) seen.push(t.due); if (isDate(t.start)) seen.push(t.start); } });
       Object.values(state.files || {}).forEach(f => { if (mine.has(f.courseId) && isLec(f)) seen.push(dOf(f.created)); });
       Object.values(state.notes || {}).forEach(n => { if (mine.has(n.courseId) && n.cls) seen.push(keyParts(n.cls).date); });
       eventsArr().forEach(e => { if (mine.has(e.courseId) && isClassEvent(e)) { seen.push(e.date); if (e.repeat && e.repeat.until) seen.push(e.repeat.until); } });
       const early = seen.filter(isDate).sort()[0], late = seen.filter(isDate).sort().pop();
-      if (!from) { from = [...coursesArr().map(x => x.created ? dOf(x.created) : today), early || today].filter(isDate).sort()[0] || today; if (from < addDays(today, -150)) from = addDays(today, -150); }
+      if (!from) { from = [...own.map(x => x.created ? dOf(x.created) : today), early || today].filter(isDate).sort()[0] || today; if (from < addDays(today, -150)) from = addDays(today, -150); }
       if (!until) { until = late && late > addDays(today, 28) ? late : addDays(today, 28); if (until > addDays(from, 180)) until = addDays(from, 180);
         // there are no lectures in finals week: classes end the day before the first final exam coming up
         const fin = allTasks().filter(t => mine.has(t.courseId) && t.type === "Exam" && /\bfinal\b/i.test(t.title || "") && isDate(t.due) && t.due > today).map(t => t.due).sort()[0];
@@ -105,7 +113,7 @@ var SBCLS = null;
   function endOf(c){
     const cd = (c && c.classDates) || {};
     if (isDate(cd.until)) return {until: cd.until, set: true};
-    const other = coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from);
+    const other = sharedTerms(c);
     if (other.length) return {until: other[0].until, set: true};
     if (!LAST || LAST.st !== state || LAST.at !== state.updated) {
       const mine = new Set(coursesArr().map(x => x.id)); let late = "";

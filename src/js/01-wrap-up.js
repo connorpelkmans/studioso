@@ -277,7 +277,7 @@ const SBDAYWRAP = (() => {
     const work = {}, gone = new Set(), logged = [], said = (w.blocks || []).filter(r => r.v);
     said.forEach(r => {
       const t = state.tasks[r.h]; if (!t || t.status === "done") return;
-      if (r.v === "done" && !r.xs) { const n = clone(work[r.h] || t); n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
+      if (r.v === "done" && !r.xs) { const n = clone(work[r.h] || t); setTaskStatus(n, "done"); n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
       else if (r.v === "some" || r.v === "done") { work[r.h] = addWork(clone(work[r.h] || t), r.min, "log", w.date); logged.push(r.min); }
     });
     const first = pickEl && !gone.has(pickEl.value) ? pickEl.value : "";

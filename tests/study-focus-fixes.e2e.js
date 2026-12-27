@@ -161,6 +161,34 @@ const studyDeck = async (p, id) => { await p.evaluate(() => { document.querySele
     await g.close(); await a.close();
     a = await open(ctx);
 
+    /* S4c: the same with the page left open while the laptop or phone slept; and Start Focus on a task whose session is paused */
+    const run = (task, len, endAgo, at) => a.evaluate(([task, len, endAgo, at]) => {
+      document.querySelectorAll("dialog[open]").forEach(d => d.close());
+      const p = window.__sbPomo.pomo; Object.assign(p, {mode: "focus", taskId: task, len: len * 60000, preset: 0, done: 0, left: 0, endAt: at || Date.now() - endAgo, running: true}); window.__sbPomo.save();
+    }, [task, len, endAgo, at || 0]);
+    const alarm = () => a.evaluate(() => { const d = document.getElementById("alarmDlg"); return d.open ? d.querySelector("h2").textContent : ""; });
+    const noon = await a.evaluate(() => { const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(11, 30, 0, 0); return d.getTime(); });
+    const a0 = (await work("tA")).m;
+    await run("tA", 25, 0, noon); await a.waitForTimeout(900);
+    let w = await work("tA");
+    ok(w.m === a0 + 25 && w.days[w.days.length - 1] === yday && !(await alarm()) && !(await P(a)).running, "a session that ended yesterday while the computer slept counts yesterday, with no alarm and no break running: " + JSON.stringify(w));
+    await run("tA", 25, 10 * 60000); await a.waitForTimeout(900);
+    ok((await alarm()) === "Your timer finished while you were away" && !(await P(a)).running && (await work("tA")).m === a0 + 50, "ended ten minutes ago: it says so, and the break waits to be started: " + (await alarm()));
+    await run("tA", 25, 500); await a.waitForTimeout(900);
+    ok((await alarm()) === "Focus Session Complete" && (await work("tA")).m === a0 + 75, "ended just now: it rings as always: " + (await alarm()));
+    const paused = (task, len, left) => a.evaluate(([task, len, left]) => {
+      document.querySelectorAll("dialog[open]").forEach(d => d.close());
+      Object.assign(window.__sbPomo.pomo, {mode: "focus", taskId: task, len: len * 60000, preset: 0, done: 0, left: left * 60000, running: false}); window.__sbPomo.save();
+    }, [task, len, left]);
+    const a1 = (await work("tA")).m, bb1 = (await work("tB")).m;
+    await paused("tA", 25, 10); await act(a, "pomo-task", "tA"); await a.waitForTimeout(200);
+    ok((await work("tA")).m === a1 + 15 && (await P(a)).running && (await P(a)).done === 0, "Start Focus on a task paused 15 minutes in keeps those 15 and starts a new session: " + ((await work("tA")).m - a1));
+    await act(a, "pomo-pause"); await act(a, "pomo-task", "tA"); await a.waitForTimeout(200);
+    ok((await work("tA")).m === a1 + 15, "and nothing is counted twice, or for a session just begun");
+    await paused("tA", 25, 15); await act(a, "pomo-task", "tB"); await a.waitForTimeout(200);
+    ok((await work("tA")).m === a1 + 25 && (await work("tB")).m === bb1, "starting another task still gives the paused minutes to the first one");
+    await act(a, "pomo-reset"); await a.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+
     await studyDeck(a, "dEarly");
     await a.focus('[data-act="fc-flip"]'); await a.keyboard.press("Enter"); await a.waitForTimeout(100);
     ok((await fc(a)).flipped, "Enter on the card itself still flips it");

@@ -89,8 +89,22 @@ function markSignedOutWork(){
   if (outWorkSeen || (typeof sbUser !== "undefined" && sbUser)) return;
   try { if (localStorage.getItem(OWNER) === NO_OWNER) { localStorage.setItem(OUT_WORK, "1"); outWorkSeen = true; } } catch(e) {}
 }
+// Replaces everything (Clear All Data, a restored or imported backup): the items, then the settings that go with them, which setSettings
+// changes. Its Undo puts the settings back too (work shifts and unavailable times, the day's hours), and like the items' undo it
+// keeps what was changed since
+function applyReplaceAll(changes, label, setSettings){
+  const was = clone(state.settings || {}); let left = null;
+  const undo = () => {
+    const now = state.settings || {}; let back = was;
+    if (left && !SyncMerge.eq(left, now)) { try { back = SyncMerge.mergeItem("meta", left, was, now, {mineAt: 1, theirsAt: Date.now()}).merged || was; } catch(e) { console.warn("undo settings", e); } }
+    state.settings = back; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender();
+  };
+  applyChanges(changes, label, null, {onUndo: undo});
+  try { setSettings(); } catch(e) { console.warn(e); }
+  left = clone(state.settings || {});
+}
 function applyChanges(changes, label, extra, opts){
-  if (!changes.length) return;
+  if (!changes.length && !(opts && opts.onUndo)) return;   // (onUndo: something else changed, such as the settings a backup brings)
   const inverse = changes.map(c => ({kind:c.kind, id:c.id, after: clone(getItem(c.kind, c.id))}));
   const progressed = label !== null && typeof isProgress === "function" && changes.some(c => c.kind === "task" && c.after && isProgress(getItem("task", c.id), c.after));
   let binned = [];

@@ -984,7 +984,7 @@ function deleteHook(id){
 }
 function completeParent(id){
   const t = state.tasks[id]; if (!t || t.status === "done") return;
-  const n = Object.assign(clone(t), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")});
+  const n = Object.assign(setTaskStatus(clone(t), "done"), {order: nextOrder("done")});
   try { celebrate("check", {sound: true}); } catch (e) {}
   applyChanges([{kind: "task", id, after: n}], `Completed ${t.title}`);
 }
@@ -1008,7 +1008,7 @@ hook("changed", changes => {
       } else if (a.breakdownOf) delete offered.done[a.breakdownOf];
       if (a.breakdownParent && a.status === "done") {
         const open = kidsOfTask(a.id).filter(k => k.status !== "done");
-        if (open.length && !offered.kids[a.id]) { offered.kids[a.id] = 1; setTimeout(() => toast(`${a.title.slice(0, 36)} is done. Mark its ${open.length} remaining milestone${open.length === 1 ? "" : "s"} done too?`, null, {label: "Mark Done", fn: () => applyChanges(open.map(k => ({kind: "task", id: k.id, after: Object.assign(clone(k), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})})), `Marked ${open.length} milestone${open.length === 1 ? "" : "s"} done`)}), 700); }
+        if (open.length && !offered.kids[a.id]) { offered.kids[a.id] = 1; setTimeout(() => toast(`${a.title.slice(0, 36)} is done. Mark its ${open.length} remaining milestone${open.length === 1 ? "" : "s"} done too?`, null, {label: "Mark Done", fn: () => applyChanges(open.map(k => ({kind: "task", id: k.id, after: Object.assign(setTaskStatus(clone(k), "done"), {order: nextOrder("done")})})), `Marked ${open.length} milestone${open.length === 1 ? "" : "s"} done`)}), 700); }
       } else if (a.breakdownParent) delete offered.kids[a.id];
       if (a.breakdownParent && a.status !== "done") {
         const kids = kidsOfTask(a.id);

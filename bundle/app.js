@@ -643,6 +643,14 @@ const PRIO = {low:"Low", med:"Medium", high:"High", urgent:"Urgent"};
 const PRIO_W = {urgent:40, high:25, med:10, low:0};
 const SPAN = {Assignment:5, Exam:0, Quiz:0, Reading:3, Project:14, Lab:4, Study:0, Other:3};
 const MILESTONE = type => type === "Exam" || type === "Quiz";
+// Finishing a task, or bringing it back: the one rule for every way it's done (a tick, a drag, a mark, Siri, the school site).
+// A task's percent is how much of it is done: 100 when finished, and brought back it starts again at 0 (In Progress: 90). An exam's or
+// quiz's is how ready the student said they feel, so it's left as it is. n is a copy of the task, changed here; at: when it was finished
+function setTaskStatus(n, status, at){
+  n.status = status; n.doneAt = status === "done" ? at || Date.now() : null;
+  if (!MILESTONE(n.type)) { if (status === "done") n.pct = 100; else if (Number(n.pct) >= 100) n.pct = status === "doing" ? 90 : 0; }
+  return n;
+}
 // Which fields each task type uses, and what they're called
 const TYPE_CFG = {
   Assignment: {start:"Start Date", due:"Due Date", time:"Due Time", hours:"Hours Needed", prog:"Progress", checklist:"Checklist", step:"Add a step, e.g. Draft answers", link:"Submission Link", notes:"Notes", notesPh:"Instructions, page numbers…", title:"e.g. Homework 3"},
@@ -3884,7 +3892,7 @@ const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "st
   // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
   // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
   "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe", "studyboard:pdeCards",
-  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue",
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue", "studyboard:wbQueue",
   // this device's notifications, and the reminders it has shown or snoozed
   "studyboard:push", "studyboard:remFired", "studyboard:remSnooze"];
 // What has to happen while the sign-in still lasts, the same for every way of signing out: the parts of the app that hold something
@@ -4183,8 +4191,22 @@ function markSignedOutWork(){
   if (outWorkSeen || (typeof sbUser !== "undefined" && sbUser)) return;
   try { if (localStorage.getItem(OWNER) === NO_OWNER) { localStorage.setItem(OUT_WORK, "1"); outWorkSeen = true; } } catch(e) {}
 }
+// Replaces everything (Clear All Data, a restored or imported backup): the items, then the settings that go with them, which setSettings
+// changes. Its Undo puts the settings back too (work shifts and unavailable times, the day's hours), and like the items' undo it
+// keeps what was changed since
+function applyReplaceAll(changes, label, setSettings){
+  const was = clone(state.settings || {}); let left = null;
+  const undo = () => {
+    const now = state.settings || {}; let back = was;
+    if (left && !SyncMerge.eq(left, now)) { try { back = SyncMerge.mergeItem("meta", left, was, now, {mineAt: 1, theirsAt: Date.now()}).merged || was; } catch(e) { console.warn("undo settings", e); } }
+    state.settings = back; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender();
+  };
+  applyChanges(changes, label, null, {onUndo: undo});
+  try { setSettings(); } catch(e) { console.warn(e); }
+  left = clone(state.settings || {});
+}
 function applyChanges(changes, label, extra, opts){
-  if (!changes.length) return;
+  if (!changes.length && !(opts && opts.onUndo)) return;   // (onUndo: something else changed, such as the settings a backup brings)
   const inverse = changes.map(c => ({kind:c.kind, id:c.id, after: clone(getItem(c.kind, c.id))}));
   const progressed = label !== null && typeof isProgress === "function" && changes.some(c => c.kind === "task" && c.after && isProgress(getItem("task", c.id), c.after));
   let binned = [];
@@ -8577,7 +8599,9 @@ const SBPAGE = (() => {
   const ENT = {amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", copy: "©", reg: "®", deg: "°", times: "×", middot: "·", bull: "•", eacute: "é", egrave: "è", aacute: "á", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", uuml: "ü", ouml: "ö", auml: "ä", szlig: "ß", ccedil: "ç", plusmn: "±", micro: "µ", alpha: "α", beta: "β", gamma: "γ", delta: "δ", pi: "π", sigma: "σ", mu: "μ", lambda: "λ", theta: "θ", omega: "ω", le: "≤", ge: "≥", ne: "≠", rarr: "→", larr: "←", harr: "↔", minus: "−", frac12: "½", sup2: "²", sup3: "³"};
   const decode = s => String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => {
     if (e[0] === "#") { const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ""; } catch (x) { return ""; } }
-    const k = e.toLowerCase(); return ENT[k] != null ? ENT[k] : m;
+    // (a capital letter's own name: &Delta; is Δ and &Eacute; É, while &AMP; is still &)
+    const v = ENT[e] != null ? ENT[e] : ENT[e.toLowerCase()]; if (v == null) return m;
+    return ENT[e] == null && /^[A-Z][a-z]+$/.test(e) && v.length === 1 ? v.toUpperCase() : v;
   });
   // Parts of a page that are never the content
   const DROP = ["script", "style", "noscript", "template", "svg", "canvas", "iframe", "object", "embed", "select", "button", "form", "nav", "footer", "aside", "header", "menu", "dialog", "figure"];
@@ -8589,9 +8613,18 @@ const SBPAGE = (() => {
     return decode((og ? og[1] : m ? m[1] : "").replace(/\s+/g, " ").trim()).slice(0, 200); };
   // Remove whole elements (with what's inside them) by tag name, or by a class/id that marks furniture. Nested tags of the same name
   // are counted, so an open <div class="nav"> removes up to its own closing tag.
+  // What holds most of the page's writing (its text that isn't links) is the page, not furniture: the one <form> a whole .aspx page sits
+  // in, or a layout wrapper called "with-sidebar" or "fixed-header". Those stay, and what's inside them is still looked through.
+  // Comments and references are never the page, however long they are.
+  const LONG = /(^|[\s_-])(comments?|related|recommend|references?|reflist)([\s_-]|$)/i;
+  const textLen = c => c.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").length;
   function strip(html){
     let h = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, " ");
-    for (const t of DROP) h = h.replace(new RegExp(`<${t}\\b[^>]*>[\\s\\S]*?<\\/${t}\\s*>`, "gi"), " ").replace(new RegExp(`<${t}\\b[^>]*\\/?>`, "gi"), " ");
+    const written = x => textLen(x.replace(/<a\b[^>]*>[\s\S]*?<\/a\s*>/gi, "")); let half = Infinity; const most = x => x.length > half && written(x) > half;
+    for (const t of DROP) {
+      if (t === "form") half = written(h) / 2;   // (measured once the scripts and styles are out)
+      h = h.replace(new RegExp(`<${t}\\b[^>]*>[\\s\\S]*?<\\/${t}\\s*>`, "gi"), m => t === "form" && most(m) ? m : " ").replace(new RegExp(`<${t}\\b[^>]*\\/?>`, "gi"), " ");
+    }
     // furniture by class or id, on block elements: find each opening tag and cut to its matching close
     const open = /<(div|section|ul|ol|span|p|table|sup)\b([^>]*)>/gi; let out = "", last = 0, m;
     while ((m = open.exec(h))) {
@@ -8600,14 +8633,13 @@ const SBPAGE = (() => {
       if (!FURNITURE.test(vals.replace(/\b(class|id|role)\s*=\s*["']/gi, " ").replace(/["']/g, " ")) && !/role\s*=\s*["'](navigation|banner|contentinfo|complementary|dialog|search)["']/i.test(attrs)) continue;
       const tag = m[1].toLowerCase(), re = new RegExp(`<(/?)${tag}\\b[^>]*>`, "gi"); re.lastIndex = open.lastIndex; let depth = 1, end = -1, x;
       while ((x = re.exec(h))) { depth += x[1] ? -1 : 1; if (!depth) { end = re.lastIndex; break; } }
-      if (end < 0) continue;
+      if (end < 0 || (!LONG.test(vals.replace(/["']/g, " ")) && most(h.slice(m.index, end)))) continue;
       out += h.slice(last, m.index) + " "; last = end; open.lastIndex = end;
     }
     return out + h.slice(last);
   }
   // The part of the page that holds the content: <article> or <main> when there's real text in it, else the whole body
   // (scored by the length of their text, measured once each: this runs in a Worker with a few milliseconds to spare)
-  const textLen = c => c.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").length;
   function main(h){
     const pick = tag => { let best = "", bl = 0; for (const x of h.matchAll(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "gi"))) { const l = textLen(x[1]); if (l > bl) { bl = l; best = x[1]; } } return [best, bl]; };
     // (an <article> that's only a small part of the page, such as a FAQ box beside the real article, loses to the whole body)
@@ -8695,7 +8727,7 @@ const SBPAGE = (() => {
     return words(lines.join(" ")) >= 150 ? tidy(lines).join("\n") : lines.join("\n");
   }
   // Raise when the extraction changes, so the Worker's cache of earlier answers isn't served
-  const VERSION = 3;
+  const VERSION = 4;
   return {extract, safeUrl, toText, titleOf, decode, words, cleanText, MAX_HTML, MAX_TEXT, VERSION};
 })();
 globalThis.SBPAGE = SBPAGE;
@@ -18948,8 +18980,8 @@ function awayWith(c){
 function restoreTask(id, st){
   const t = state.tasks[id]; if (!t) return;
   const n = clone(t);
-  n.status = st; n.doneAt = null; n.archivedTerm = null; n.archivedAt = null;
-  if (!MILESTONE(t.type)) { if (st === "todo") n.pct = 0; else if (n.pct >= 100) n.pct = 90; }
+  setTaskStatus(n, st); n.archivedTerm = null; n.archivedAt = null;
+  if (st === "todo" && !MILESTONE(t.type)) n.pct = 0;
   n.order = nextOrder(st);
   const ch = [{kind: "task", id, after: n}];
   const c = state.courses[t.courseId];
@@ -20278,38 +20310,44 @@ function occSheet(type, id, key){
   if (type === "avail") { availOccSheet(id, key); return; }
   if (type === "event" && state.events[id] && !state.events[id].repeat && !evInSeries(state.events[id])) { eventForm(state.events[id]); return; }
   const o = findOcc(type, id, key); if (!o) return;
+  const allDay = !!o.allDay;   // no times: only the day can change
   const usual = type === "meet" ? {date: o.orig, start: o.m.start, end: o.m.end} : {date: o.orig, start: o.ev.start, end: o.ev.end};
   // an overnight event (10 PM to 2 AM) is edited as one piece, whichever half was tapped
   const oS = o.ds || o.start, oE = o.de || o.end, oD = o.ovn === "tail" ? addDays(o.date, -1) : o.date;
   const name = `${o.title}${o.label && o.label !== o.title ? " " + o.label : ""}`;
   openSheet(`<form class="sheet">${head(name)}
     <div class="sheet-body">
-      <p class="mini" style="margin:0 0 10px">Usually ${esc(parse(usual.date).toLocaleDateString(undefined, {weekday: "long"}))}s, ${esc(fmtTime(usual.start))}–${esc(fmtTime(usual.end))}${o.where ? `, ${esc(o.where)}` : ""}. Changes here only affect the week of ${esc(fmtShort(o.orig))}; every other week stays the same.${o.skipped ? " <b>Skipped this week.</b>" : o.moved ? " <b>Moved this week.</b>" : ""}</p>
+      <p class="mini" style="margin:0 0 10px">Usually ${esc(parse(usual.date).toLocaleDateString(undefined, {weekday: "long"}))}s${allDay ? ", all day" : `, ${esc(fmtTime(usual.start))}–${esc(fmtTime(usual.end))}`}${o.where ? `, ${esc(o.where)}` : ""}. Changes here only affect the week of ${esc(fmtShort(o.orig))}; every other week stays the same.${o.skipped ? " <b>Skipped this week.</b>" : o.moved ? " <b>Moved this week.</b>" : ""}</p>
       <div class="two">
         <label class="f">Date<input type="date" name="date" value="${esc(o.skipped ? usual.date : oD)}" required></label>
         <span></span>
       </div>
-      <div class="two">
+      ${allDay ? "" : `<div class="two">
         <label class="f">Starts<input type="time" name="start" value="${esc(o.skipped ? usual.start : oS)}" required></label>
         <label class="f"><span class="lh">Ends${type === "event" ? ` <span class="hint" id="occNext"${(o.skipped ? usual.end < usual.start : oE < oS) ? "" : " hidden"}>the next day</span>` : ""}</span><input type="time" name="end" value="${esc(o.skipped ? usual.end : oE)}" required></label>
       </div>
-      <p class="mini" style="margin:6px 0 0">Tip: on the schedule you can also drag a class to a new time or day.</p>
+      <p class="mini" style="margin:6px 0 0">Tip: on the schedule you can also drag a class to a new time or day.</p>`}
     </div>
     <div class="sheet-foot occ-foot">
       <button type="button" class="btn" id="occSkip">${o.skipped ? "Don't Skip" : "Skip This Week"}</button>
-      ${o.moved ? `<button type="button" class="btn" id="occReset">Reset to Usual Time</button>` : ""}
+      ${o.moved ? `<button type="button" class="btn" id="occReset">Reset to Usual ${allDay ? "Day" : "Time"}</button>` : ""}
       <button type="button" class="btn" id="occAll">${type === "meet" ? "Edit All Weeks" : "Edit Every Week"}</button>
       <button type="button" class="btn primary" data-submit>Save This Week</button></div>
   </form>`, fd => {
     const date = String(fd.get("date") || ""), start = String(fd.get("start") || ""), end = String(fd.get("end") || "");
+    if (allDay) {
+      if (!isDate(date)) { toast("Pick a date"); return false; }
+      setOccurrence(type, id, key, date === usual.date ? null : {date}, date === usual.date ? `${name} is back to its usual day` : `Moved ${name} to ${fmtShort(date)} (this week only)`);
+      return;
+    }
     // an event may run past midnight (an end before the start is the next day); a class can't
     if (!isDate(date) || !start || !end || end === start || (end < start && type !== "event")) { toast("Pick a date, and an end time after the start"); return false; }
     const same = date === usual.date && start === usual.start && end === usual.end;
     setOccurrence(type, id, key, same ? null : {date, start, end}, same ? `${name} is back to its usual time` : `Moved ${name} to ${fmtShort(date)}, ${fmtTime(start)} (this week only)`);
   });
-  { const f = dlg.querySelector("form"), nx = f && f.querySelector("#occNext"); if (nx) { const upd = () => { nx.hidden = !(f.elements.start.value && f.elements.end.value && f.elements.end.value < f.elements.start.value); }; f.elements.start.addEventListener("input", upd); f.elements.end.addEventListener("input", upd); } }
+  { const f = dlg.querySelector("form"), nx = f && f.querySelector("#occNext"); if (nx && !allDay) { const upd = () => { nx.hidden = !(f.elements.start.value && f.elements.end.value && f.elements.end.value < f.elements.start.value); }; f.elements.start.addEventListener("input", upd); f.elements.end.addEventListener("input", upd); } }
   $("#occSkip").addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, o.skipped ? null : {skip: true}, o.skipped ? `${name} is back on` : `Skipped ${name} on ${fmtShort(o.orig)}`); });
-  const r = $("#occReset"); if (r) r.addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, null, `${name} is back to its usual time`); });
+  const r = $("#occReset"); if (r) r.addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, null, `${name} is back to its usual ${allDay ? "day" : "time"}`); });
   $("#occAll").addEventListener("click", () => { dlg.close(); setTimeout(() => type === "meet" ? courseForm(state.courses[id]) : eventForm(state.events[id]), 30); });
 }
 function eventForm(ev, preset){
@@ -20348,6 +20386,8 @@ function eventForm(ev, preset){
     if (rep && fd.get("until") && String(fd.get("until")) < String(fd.get("date"))) { toast("The repeat needs to end on or after the date"); return false; }
     const n = normEvent(formOnto("event", isNew ? null : ev, {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
       repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}, isNew ? ev : state.events[ev.id] || ev));
+    // An event over several days (an imported trip) keeps its length when its date changes; one with times has no last day
+    if (!isNew && n.endDate) n.endDate = n.allDay && ev.endDate > ev.date ? addDays(n.date, dayDiff(ev.date, ev.endDate)) : "";
     if (isNew) n.id = uid();
     applyChanges([{kind: "event", id: n.id, after: n}], (isNew ? `Added ${title}` : "Event saved") + (!allDay && end < start ? " (ends the next day)" : ""));
     ui.schWeek = mondayOf(n.date);
@@ -20666,8 +20706,14 @@ function icsImportSheet(text, fileName){
         ch.push({kind: "task", id: t.id, after: t}); prev ? nU++ : nT++;
       } else {
         const prev = existingEv[it.uid];
-        const ev = normEvent(Object.assign(prev ? clone(prev) : {id: uid(), created: Date.now(), src: "ics"}, {title: it.title, courseId: prev && prev.courseId && !courseId ? prev.courseId : courseId, label: it.label || "", date: it.date || it.due, endDate: it.endDate || "", allDay: !!it.allDay || !it.start, start: it.start || "", end: it.end || "", repeat: it.repeat, exdates: it.exdates || [], where: it.where || "", notes: prev && prev.notes ? prev.notes : (it.notes || ""), icsUid: it.uid, icsSrc: src,
-          moved: Object.assign({}, it.moved || {}, prev ? prev.moved : {})}));
+        // Weeks deleted or moved by the student stay that way, and the ones the calendar itself has moved since follow it: icsX is what the
+        // file said last time, so a difference from it is the student's own change
+        const px = prev && prev.icsX, fx = {ex: it.exdates || [], moved: it.moved || {}}, pm = (prev && prev.moved) || {}, pe = (prev && prev.exdates) || [];
+        const own = (mine, was, file) => JSON.stringify(mine) === JSON.stringify(was) ? file : mine;
+        const exdates = [...new Set(pe.concat(fx.ex))].filter(d => !px || own(pe.includes(d), (px.ex || []).includes(d), fx.ex.includes(d)));
+        const moved = {};
+        new Set(Object.keys(pm).concat(Object.keys(fx.moved))).forEach(k => { const v = px ? own(pm[k], (px.moved || {})[k], fx.moved[k]) : pm[k] || fx.moved[k]; if (v) moved[k] = v; });
+        const ev = normEvent(Object.assign(prev ? clone(prev) : {id: uid(), created: Date.now(), src: "ics"}, {title: it.title, courseId: prev && prev.courseId && !courseId ? prev.courseId : courseId, label: it.label || "", date: it.date || it.due, endDate: it.endDate || "", allDay: !!it.allDay || !it.start, start: it.start || "", end: it.end || "", repeat: it.repeat, exdates, where: it.where || "", notes: prev && prev.notes ? prev.notes : (it.notes || ""), icsUid: it.uid, icsSrc: src, icsX: fx, moved}));
         if (prev && JSON.stringify(prev) === JSON.stringify(ev)) return;
         ch.push({kind: "event", id: ev.id, after: ev}); prev ? nU++ : nE++;
       }
@@ -21207,6 +21253,23 @@ function schoolDayText(d){
 }
 // Courses saved before class times existed still have a "Meets" line; read the times from it
 const courseMeetings = c => Array.isArray(c.meetings) ? c.meetings : parseMeetings(c.schedule, "Lecture", c.room).concat(parseMeetings(c.office, "Office Hours"));
+/* A class is known by its usual date, start and kind ("date|start|kind"): that's how a skipped or moved week, a class's own name, and the
+   notes and files on its class page find it. So when a class time's start or kind is corrected, all of those go along with it.
+   pairs: [the class time as it was, as it is now]. Gives {course: the fields to set on the course, items: [{kind, id, cls}]}, only what changes */
+function classKeysMoved(c, pairs){
+  const reKey = k => {
+    const [d, s, ...rest] = String(k).split("|"), kind = rest.join("|"); let at = pairs.filter(([a]) => a.start === s && a.kind === kind);
+    // two class times that start alike (Monday in one room, Wednesday in another) are told apart by the day
+    if (at.length > 1 && isDate(d)) at = at.filter(([a]) => (a.days || []).includes(parse(d).getDay()));
+    return at.length === 1 ? `${d}|${at[0][1].start}|${at[0][1].kind}` : k;
+  };
+  const out = {course: {}, items: []};
+  ["meetMoves", "clsNames"].forEach(f => { const o = c[f]; if (!o || typeof o !== "object") return; const ks = Object.keys(o);
+    if (ks.some(k => reKey(k) !== k)) out.course[f] = Object.fromEntries(ks.map(k => [reKey(k), o[k]])); });
+  [["note", state.notes], ["file", state.files]].forEach(([kind, m]) => Object.values(m || {}).forEach(x => {
+    if (x && x.cls && x.courseId === c.id && reKey(x.cls) !== x.cls) out.items.push({kind, id: x.id, cls: reKey(x.cls)}); }));
+  return out;
+}
 // The class times on a course's colour band, always in one format
 const DAY_ABBR = {1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 0: "Sun"};
 function meetDaysText(ds){
@@ -22865,7 +22928,11 @@ function courseForm(c){
       schedule: meetings.length ? meetingsSummary(meetings) : (c.meetings && c.meetings.length ? "" : c.schedule || ""), room: String(fd.get("room") || "").trim(), office: String(fd.get("office") || "").trim(),
       color: fd.get("color") || COLORS[0], icon: (COURSE_ICONS[fd.get("icon")] || customIcon(String(fd.get("icon") || ""))) && ($("#ciGrid") || {dataset: {}}).dataset.picked ? String(fd.get("icon")) : "", notes: String(fd.get("notes") || ""), links};
     if (isNew) { const nc = Object.assign({id: uid(), created: Date.now()}, data); applyChanges([{kind:"course", id: nc.id, after: nc}], `Added ${name}`); }
-    else { applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, data, state.courses[c.id] || c)}], "Course saved"); }
+    else {
+      const live = state.courses[c.id] || c, mv = classKeysMoved(live, meets.map((m, i) => [m.was, meetings[i]]).filter(x => x[0]));
+      applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, Object.assign(data, mv.course), live)}]
+        .concat(mv.items.map(x => ({kind: x.kind, id: x.id, after: Object.assign(clone((x.kind === "note" ? state.notes : state.files)[x.id]), {cls: x.cls})}))), "Course saved");
+    }
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");
@@ -22876,7 +22943,8 @@ function courseForm(c){
       pk.addEventListener("click", () => { if (!rd.checked) { rd.checked = true; rd.dispatchEvent(new Event("change", {bubbles: true})); } }); } }
   { const g = $("#ciGrid"), follow = () => { if (!g || g.dataset.picked) return; const k = courseIconKey({name: (dlg.querySelector('input[name="name"]') || {}).value, code: (dlg.querySelector('input[name="code"]') || {}).value}); const r = g.querySelector(`input[value="${k}"]`); if (r) r.checked = true; };
     if (g) { g.addEventListener("change", () => { g.dataset.picked = "1"; }); dlg.querySelectorAll('input[name="name"],input[name="code"]').forEach(i => i.addEventListener("input", follow)); } }
-  let meets = clone(courseMeetings(c)).map(m => Object.assign(m, {days: m.days || [], cyc: m.cyc || [], rep: m.cyc && m.cyc.length ? "c" : "w"}));
+  // (was: the class time as it was when the form opened, so its skipped weeks, names and notes can follow a corrected time)
+  let meets = clone(courseMeetings(c)).map(m => Object.assign(m, {was: {start: m.start, kind: m.kind, days: (m.days || []).slice()}, days: m.days || [], cyc: m.cyc || [], rep: m.cyc && m.cyc.length ? "c" : "w"}));
   // the school's rotating cycle (Day 1 to 6, A/B days): saved, or being set up in this form
   let cycNew = null;
   const cycC = () => cycNew || (cycOn() ? SBSCHOOL.norm(schoolCfg()).cycle : null);
@@ -23028,9 +23096,10 @@ async function restoreSheet(){
     const b = list[Number(btn.dataset.i)];
     confirmSheet("Restore This Backup?", `Everything here is replaced with the backup from ${new Date(b.at).toLocaleString(undefined, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}. What's here now is saved as a device backup first, and you can undo right after.`, "Restore", () => {
     backupBefore("Before restoring a backup");
-    applyChanges(replaceAllChanges(b.courses || [], b.tasks || [], Array.isArray(b.files) ? b.files : null, Array.isArray(b.notes) ? b.notes : null, Array.isArray(b.decks) ? b.decks : null, Array.isArray(b.events) ? b.events : null), "Backup restored");
-    if (b.avail !== undefined) { try { availRestore(b.avail); } catch(e) {} }
-    restoreSettingsFrom(b.keep);
+    applyReplaceAll(replaceAllChanges(b.courses || [], b.tasks || [], Array.isArray(b.files) ? b.files : null, Array.isArray(b.notes) ? b.notes : null, Array.isArray(b.decks) ? b.decks : null, Array.isArray(b.events) ? b.events : null), "Backup restored", () => {
+      if (b.avail !== undefined) { try { availRestore(b.avail); } catch(e) {} }
+      restoreSettingsFrom(b.keep);
+    });
     });
   }));
 }
@@ -23637,8 +23706,11 @@ const SY = (() => {
       if (m[6]) { const mo2 = m[5] ? MIDX(m[5]) : mo; const yy = y2(m[7], m[8]) || (mo2 < mo ? y + 1 : y); isoEnd = isoOf(yy, mo2, Number(m[6])); }
       if (push(m.index, m.index + m[0].length, isoOf(y, mo, d), isoEnd)) {
         const rest = line.slice(m.index + m[0].length);
-        const more = /^(\s*(?:&|and|,|\/)\s*(\d{1,2})(?:st|nd|rd|th)?)(?![\d:%]|\s*(?:am|pm|a\.m|p\.m|points?|pts|%))/i.exec(rest);
-        if (more && Number(more[2]) >= 1 && Number(more[2]) <= 31) push(m.index + m[0].length, m.index + m[0].length + more[1].length, isoOf(y, mo, Number(more[2])));
+        // "Oct 14 & 16", "Sept 9, 11": a second, later day. The "6-8 PM" of "October 14, 6-8 PM" and the "5 pages" of "Nov 3, 5 pages" aren't:
+        // after a comma the number has to end there, go on as a list, or have the item's name next
+        const more = /^(\s*(&|and|,|\/)\s*(\d{1,2})(?:st|nd|rd|th)?)(?![\d:%]|\s*(?:-|–|—|to)\s*\d|\s*(?:am|pm|a\.m|p\.m|points?|pts|pages?|pp|problems?|questions?|students?|people|minutes?|mins?|hours?|hrs?|%))/i.exec(rest);
+        const listed = more && (more[2] !== "," || /^(?:\s*(?:$|[,;.)&\/|@:]|(?:and|due|at|by|in class)\b)|\s+[A-Z])/.test(rest.slice(more[0].length)));
+        if (listed && Number(more[3]) > d && Number(more[3]) <= 31) push(m.index + m[0].length, m.index + m[0].length + more[1].length, isoOf(y, mo, Number(more[3])));
       }
     }
     const reB = new RegExp("\\b(\\d{1,2})" + ORD + "(?:" + RANGE + "(\\d{1,2})" + ORD + ")?(?:\\s+of\\s+|\\s*[-/.]\\s*|\\s+)" + MONTH_RE + "(?:\\s*[-/]\\s*(\\d{2}|20\\d{2})(?![\\d:])|,?\\s+(20\\d{2})(?![\\d:]))?", "gi");
@@ -23654,7 +23726,7 @@ const SY = (() => {
       if (mo < 0 || mo > 11 || d < 1 || d > 31) continue;
       push(m.index + m[1].length, m.index + m[0].length, isoOf(yNum(m[5]), mo, d));
     }
-    const reG = new RegExp("\\b" + WDAY + ",?\\s*\\(?\\s*(\\d{1,2})[-.](\\d{1,2})\\)?(?![\\d.])", "gi");
+    const reG = new RegExp("\\b" + WDAY + ",?\\s*\\(?\\s*(\\d{1,2})[-.](\\d{1,2})\\)?(?![\\d.:])(?!\\s*(?:(?:-|–|—|to)\\s*\\d{1,2}(?:[:.]\\d{2})?\\s*)?(?:[ap]\\.?m\\b|[ap](?![a-z.])))", "gi");   // (not the hours of "Tuesday 7-9pm")
     while ((m = reG.exec(line))) {
       const [mo, d] = md(m[1], m[2]);
       if (mo >= 0 && mo < 12) push(m.index, m.index + m[0].length, isoOf(yearFor(mo), mo, d));
@@ -23700,6 +23772,9 @@ const SY = (() => {
   }
 
   const SKIP_LINE = /\b(no class(?:es)?|holiday|spring break|fall break|winter break|thanksgiving|recess|last day to|withdraw|add\/drop|drop deadline|office hours?|classes (?:begin|start|end)|first day of class|last day of class|reading day|study day|grades? (?:are |will be )?(?:posted|due))\b/i;
+  // ...but a holiday on the line doesn't hide the week's own work ("No class Monday. Quiz 1 Friday")
+  const HOLIDAY = /\b(no class(?:es)?|holiday|(?:spring|fall|winter|thanksgiving) break|thanksgiving|recess|last day of class)\b/i, NOT_WORK = /\b(office hours?|withdraw|add\/drop|drop deadline|last day to)\b/i;
+  const NUMBERED = /(?<!\b(?:no|for|review)\s+)\b(?:(?:homework|hw|problem set|pset|quiz|exam|midterm|lab|project|essay|paper|assignment)\s*#?\s*\d|project presentations?\b|final (?:project|paper)\b|final exam\W{0,3}(?:on\s+)?(?:[a-z]{3,9}\.?,?\s+)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*|\d{1,2}\/)\d)/i;
   const POLICY = /(\d+\s*%|\bpercent\b|\bpoints?\b|\bworth\b|\bweight(?:ed)?\b|\bpolic(?:y|ies)\b|\blate (?:work|submissions?|penalt)|\bmake-?ups?\b|\bwill be\b|\bmust\b|\bshould\b|\beach\b|\bevery\b|\ball (?:homework|assignments|quizzes|exams)\b|\bdrop(?:ped)? the lowest\b|\bcount(?:s)? (?:for|toward)\b|\bgrad(?:e|ing)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days\b|\ball\s+\w+(?:\s+\w+)?\s+(?:are|will)\b)/i;
   const ASSIGNED = /\b(assigned|released|posted|handed out|available|out|begins?|starts?|opens?|kicks? off)\b/i;
 
@@ -23732,6 +23807,10 @@ const SY = (() => {
   function canonicalTitle(seg, type, yearFor){
     const ds = findDates(seg, yearFor);
     for (let i = ds.length - 1; i >= 0; i--) seg = seg.slice(0, ds[i].index) + " " + seg.slice(ds[i].end);
+    // its time isn't its number ("Midterm Oct 14 7-9pm" is Midterm, not Midterm 7); the number in "Homework 2 - 11:59 PM" is
+    seg = seg.replace(/((?:[a-z]{2,}|#)\s*#?\s*)?\b(\d{1,2}(?:[:.]\d{2})?(?:\s*(?:a\.?m\.?|p\.?m\.?))?)(\s*(?:-|–|—|to)\s*)\d{1,2}([:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])/gi,
+      (all, w, a, sep, mm) => w && /^\d+$/.test(a.trim()) && (/^\s.*\s$/.test(sep) || /59/.test(mm || "")) && !new RegExp("^" + WDAY + "\\b", "i").test(w) ? w + a + " " : (w || "") + " ")
+      .replace(/\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])|\b\d{1,2}:\d{2}\b/gi, " ");
     let m;
     const n = x => x ? " " + x : "";
     if ((m = seg.match(/\b(?:homework|hw)\s*#?\s*(\d+[a-z]?)\b/i))) return "Homework " + m[1];
@@ -23989,6 +24068,25 @@ const SY = (() => {
       return "";
     };
 
+    // The day an entry names for itself in a row about a week: "Week 4 (Sep 21 - 25): Quiz 2 on Thursday" is that week's Thursday.
+    // d is the row's date; one date on its own only gives way to "due Tuesday", or to a day named in a week's row or another column
+    const DOW = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], dowOf = iso => (new Date(iso + "T00:00:00").getDay() + 6) % 7;
+    const ownDay = (seg, d, inWeek) => {
+      const own = findDates(seg, yearFor); let rest = seg, named = false;
+      for (let i = own.length - 1; i >= 0; i--) {   // (the weekday said with a date goes with it: "Fri Oct 16", "Oct 16 (Fri)")
+        const a = rest.slice(0, own[i].index), b = rest.slice(own[i].end), a2 = a.replace(new RegExp("\\b" + WDAY + "[\\s,(]*$", "i"), " "), b2 = b.replace(new RegExp("^[\\s,(]*" + WDAY + "\\b\\)?", "i"), " ");
+        if (a2 !== a || b2 !== b) named = true; rest = a2 + " " + b2;
+      }
+      rest = rest.replace(new RegExp("\\bno class(?:es)?\\s+(?:on\\s+)?" + WDAY + "\\b", "gi"), m => " ".repeat(m.length));
+      const days = [...rest.matchAll(new RegExp("\\b" + WDAY + "\\b", "gi"))].filter(w => !/^SAT$/.test(w[0]) && !(/^(?:sun|sat|mon|wed)$/i.test(w[0]) && /\bthe\s+$/i.test(rest.slice(0, w.index))));
+      const isDue = w => /\bdue\s+(?:(?:on|by)\s+)?$/i.test(rest.slice(0, w.index)), at = Math.max(0, rest.search(/\b(?:mid-?term|final|exam|test|quiz|homework|hw|problem set|pset|project|essay|paper|lab|assignment|report|presentation)(?:s|zes)?(?![a-z])/i));
+      const w = days.find(isDue) || days.sort((a, b) => Math.abs(a.index - at) - Math.abs(b.index - at))[0]; if (!w) return "";
+      const byDue = isDue(w); if (!d.isoEnd && !byDue && (named || (!inWeek && own.length))) return "";
+      const x = addD(d.iso, (DOW.indexOf(w[0].slice(0, 3).toLowerCase()) - dowOf(d.iso) + 7) % 7);
+      const last = d.isoEnd || addD(d.iso, byDue || dowOf(d.iso) === 6 ? 6 : 6 - dowOf(d.iso));
+      return x <= last && last <= addD(d.iso, 6) ? x : "";
+    };
+
     const items = [], assigned = {};
     const timeCol = x => { const ds = findDates(x, yearFor); for (let i = ds.length - 1; i >= 0; i--) x = x.slice(0, ds[i].index) + " " + x.slice(ds[i].end); return x.replace(/\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?|[ap](?![a-z]))|\b\d{1,2}[:.]\d{2}\b/gi, " ").replace(WEEKDAY_RE, " ").replace(/\b(?:due|by|at|until|before|noon|midnight|eod|end of (?:the )?day)\b/gi, " "); };
     let ctxMonth = -1, ctxMonthAge = 99;
@@ -24011,7 +24109,7 @@ const SY = (() => {
       }
       if (dates.length && !SKIP_LINE.test(line)) { ctxDate = dates; ctxAge = 0; } else ctxAge++;
       if (wk) { ctxWeek = wk.n; ctxWeekAge = 0; } else ctxWeekAge++;
-      if (SKIP_LINE.test(line) && !/\b(homework|hw\s*\d|quiz|exam|midterm|project|lab\s*\d|essay|paper)\b.*\bdue\b/i.test(line)) return;
+      if (SKIP_LINE.test(line) && !/\b(homework|hw\s*\d|quiz|exam|midterm|project|lab\s*\d|essay|paper)\b.*\bdue\b/i.test(line) && !(HOLIDAY.test(line) && !NOT_WORK.test(line) && NUMBERED.test(line))) return;
       const segs = segments(line);
       segs.forEach(seg => {
         const type = classify(seg);
@@ -24028,6 +24126,7 @@ const SY = (() => {
           if (ds.length >= 2 && /(assigned|out|released).*(due)/i.test(seg)) { start = ds[0].iso; due = ds[ds.length - 1].iso; }
           else if (d.isoEnd && (type === "Project" || /through|thru|window|open/i.test(seg))) { start = d.iso; due = d.isoEnd; }
           else due = d.isoEnd && /due/i.test(seg) ? d.isoEnd : d.iso;
+          due = ownDay(seg, d, !!wk) || due;
         } else if (ctxWeek && ctxWeekAge <= 8) {
           due = weekDue(ctxWeek); source = due ? "week" : "none";
           const wd = seg.match(/\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/i);
@@ -26307,7 +26406,7 @@ const SBDAYWRAP = (() => {
     const work = {}, gone = new Set(), logged = [], said = (w.blocks || []).filter(r => r.v);
     said.forEach(r => {
       const t = state.tasks[r.h]; if (!t || t.status === "done") return;
-      if (r.v === "done" && !r.xs) { const n = clone(work[r.h] || t); n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
+      if (r.v === "done" && !r.xs) { const n = clone(work[r.h] || t); setTaskStatus(n, "done"); n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
       else if (r.v === "some" || r.v === "done") { work[r.h] = addWork(clone(work[r.h] || t), r.min, "log", w.date); logged.push(r.min); }
     });
     const first = pickEl && !gone.has(pickEl.value) ? pickEl.value : "";
@@ -28825,7 +28924,7 @@ function stopAlarm(){
 /* Timer */
 function pomoSchedule(){
   clearTimeout(pomoTimer);
-  if (pomo.running) pomoTimer = setTimeout(() => pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }), Math.max(0, pomo.endAt - Date.now()) + 30);
+  if (pomo.running) pomoTimer = setTimeout(() => pomoDue(pomoLate), Math.max(0, pomo.endAt - Date.now()) + 30);
 }
 function pomoStart(){
   audio(); audioIdle(400); alarmLoad();   // switched on with the tap, so the alarm can play later, then off again
@@ -28896,24 +28995,39 @@ function pomoSkip(){ const next = pomo.mode === "focus" ? ((pomo.cycle + 1) % po
 const POMO_FIN = "studioso:pomo-fin";
 const pomoStored = () => { try { const raw = localStorage.getItem(POMO_LS); return raw ? pomoLoad() : null; } catch(e) { return null; } };
 function pomoAdopt(p){ pomo = p; pomoSchedule(); pomoUI(true); }
-function pomoEnd(missed){
+// missed: it ended while the app was closed or the device slept. quiet: that was hours ago, so there's a note instead of the alarm
+function pomoEnd(missed, quiet){
   if (!pomo.running) return;
   const end = pomo.endAt, go = () => {
     const cur = pomoStored();
     let fin = ""; try { fin = localStorage.getItem(POMO_FIN) || ""; } catch(e) {}
     if (cur && (fin === String(end) || !cur.running || cur.endAt !== end)) { pomoAdopt(cur); return; }
     try { localStorage.setItem(POMO_FIN, String(end)); } catch(e) {}
-    if (pomo.running && pomo.endAt === end) pomoFinish(missed);
+    if (!pomo.running || pomo.endAt !== end) return;
+    if (!quiet) { pomoFinish(missed); return; }
+    if (pomo.mode !== "focus") { pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.mode = "focus"; pomoSave(); pomoUI(true); return; }
+    const m = Math.max(1, Math.round(pomoLen() / 60000) - (Number(pomo.done) || 0));
+    pomoFinish(true, true);
+    // a moment later, so the reminders shown on opening or waking don't write over it
+    setTimeout(() => toast(`Your ${m}-minute focus session from ${pomoWhen(end)} ended while you were away. It's counted.`), 6000);
   };
   try { if (navigator.locks && navigator.locks.request) { navigator.locks.request("studioso-pomo-finish", go).catch(e => console.warn(e)); return; } } catch(e) {}
   go();
+}
+// The timer is up. Noticed right away, it rings. Noticed later (the app was closed, or the laptop or phone slept through the end),
+// the session counts on the day and at the time it ended, with no alarm and no break started late.
+// (Two minutes' allowance: a browser runs the timers of a tab in the background only once a minute)
+function pomoLate(){
+  if (!pomo.running || Date.now() < pomo.endAt) return;
+  const late = Date.now() - pomo.endAt;
+  pomoEnd(late >= 2 * 60000, late >= 3 * 3600000);
 }
 // quiet: a session that ended long ago, counted without the alarm
 function pomoFinish(missed, quiet){
   if (!pomo.running) return;
   // minutes already logged to another task when the session changed task part way (pomoRetask) aren't counted twice
   const cfg = pomoCfg(), done = pomo.mode, fm = done === "focus" ? Math.max(1, Math.round(pomoLen() / 60000) - (Number(pomo.done) || 0)) : 0;
-  // a session that ended while Studyboard was closed counts on the day it ended
+  // a session that ended while Studyboard was closed or the device slept counts on the day it ended
   const endDay = missed && pomo.endAt ? isoDay(pomo.endAt) : todayISO(), endAt = missed && pomo.endAt ? pomo.endAt : 0;
   pomo.running = false; pomo.left = 0; pomo.preset = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer);
   pomoToday();
@@ -28958,7 +29072,7 @@ function pomoAlarm(done, next, auto, missed){
   const grown = done === "focus" && typeof SBSPROUT !== "undefined" ? SBSPROUT.alarmArt() : "", grownLine = grown ? SBSPROUT.alarmLine() : "";
   ad.innerHTML = `<div class="alarm-card ${done === "focus" ? "is-focus" : "is-break"}">
     <div class="alarm-ring${grown ? " sp-ring" : ""}" aria-hidden="true">${grown || TOMATO}</div>
-    <h2>${missed ? "Your timer finished while Studyboard was closed" : esc(title)}</h2>
+    <h2>${missed ? "Your timer finished while you were away" : esc(title)}</h2>
     <p>${esc(body)}</p>${grownLine ? `<p class="sp-alarm-line">${esc(grownLine)}</p>` : ""}
     <div class="row-actions">${!auto ? `<button class="btn primary" id="alStart">Start ${esc(MODE_LABEL[next])}</button>` : ""}<button class="btn ${auto ? "primary" : ""}" id="alOk">${auto ? "Got It" : "Not Yet"}</button></div>
     ${task || (auto && next !== "focus") ? `<div class="row-actions alarm-more">${task ? `<button class="btn" id="alDone" data-act="toggle" data-id="${esc(task.id)}">Mark “${esc(short)}” Done</button><button class="btn" id="alAgain">Another Session on It</button>` : ""}${auto && next !== "focus" ? `<button class="btn" id="alSkip">Skip Break</button>` : ""}</div>` : ""}
@@ -29245,10 +29359,10 @@ function pomoDue(then){
   if (!FA || typeof FA.take !== "function") { then(); return; }
   pomoTaking = pomoTakeLock().then(() => { pomoTaking = null; then(); }, () => { pomoTaking = null; then(); });
 }
-setInterval(() => { if (pomo.running) { if (Date.now() >= pomo.endAt) pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }); else pomoUI(false); } }, 500);
+setInterval(() => { if (pomo.running) { if (Date.now() >= pomo.endAt) pomoDue(pomoLate); else pomoUI(false); } }, 500);
 // Another tab or window changed the timer: show the same
 window.addEventListener("storage", e => { if (e.key === POMO_LS && e.newValue) { const p = pomoStored(); if (p) pomoAdopt(p); } });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearInterval(flashT); flashT = null; setTitle(); pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearInterval(flashT); flashT = null; setTitle(); pomoDue(pomoLate); } });
 // "3:40 PM", "yesterday at 3:40 PM" or "Tue, Nov 24 at 3:40 PM"
 function pomoWhen(ms){
   const d = new Date(ms), day = isoDay(ms), t = d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
@@ -29259,16 +29373,7 @@ function pomoBoot(){
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (FA && typeof FA.onAction === "function") FA.onAction(() => pomoDue(() => {}));
   pomoDue(() => {
-    if (pomo.running && Date.now() >= pomo.endAt) {
-      if (Date.now() - pomo.endAt < 3 * 3600000) pomoEnd(true);
-      // finished long ago: a focus session still counts (on the day it ended), with a note instead of the alarm
-      else if (pomo.mode === "focus") {
-        const m = Math.max(1, Math.round(pomoLen() / 60000) - (Number(pomo.done) || 0)), at = pomo.endAt;
-        pomoFinish(true, true);
-        // a moment after start-up, so the start-up reminders don't write over it
-        setTimeout(() => toast(`Your ${m}-minute focus session from ${pomoWhen(at)} ended while Studyboard was closed. It's counted.`), 6000);
-      } else { pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.mode = "focus"; pomoSave(); }
-    }
+    if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(true, Date.now() - pomo.endAt >= 3 * 3600000);
     pomoSchedule(); pomoUI(true);
   });
 }
@@ -29296,8 +29401,9 @@ function pomoAction(act, el){
       // Start on another task while a focus session runs: the time so far goes to the first task (pomoRetask), and a new session starts
       if (prevTask !== el.dataset.id && pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { pomoRetask(el.dataset.id); pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer); pomoSave(); }
       openPomo(el.dataset.id);
-      // A new session starts at the length asked for (or the default for a different task), never from an older paused one
-      { let m = Math.round(Number(el.dataset.mins)); if (!(m >= 5 && m <= 180) && !el.dataset.study && el.dataset.id) m = focusMinsFor(el.dataset.id); const ok = m >= 5 && m <= 180; if (!pomo.running) { if (ok) { pomo.mode = "focus"; pomo.left = 0; pomo.preset = m; pomoSave(); renderPomo(); } else if (prevTask !== el.dataset.id && pomo.mode === "focus") { pomo.left = 0; pomo.preset = 0; pomoSave(); renderPomo(); } } }
+      // A new session starts at the length asked for (or the default for a different task), never from an older paused one, whose
+      // minutes are kept (paused on this same task; another task's were kept above)
+      { let m = Math.round(Number(el.dataset.mins)); if (!(m >= 5 && m <= 180) && !el.dataset.study && el.dataset.id) m = focusMinsFor(el.dataset.id); const ok = m >= 5 && m <= 180; if (!pomo.running) { if (ok) { if (pomo.mode === "focus" && pomo.left > 0) { pomoEarly(pomoElapsedMin(), "reset"); pomo.len = 0; pomo.done = 0; } pomo.mode = "focus"; pomo.left = 0; pomo.preset = m; pomoSave(); renderPomo(); } else if (prevTask !== el.dataset.id && pomo.mode === "focus") { pomo.left = 0; pomo.preset = 0; pomoSave(); renderPomo(); } } }
       if (!pomo.running) pomoStart(); return true;
   }
   return false;
@@ -32194,10 +32300,10 @@ $("#importFile").addEventListener("change", async e => {
         msg = `Backup imported with ${r.moved} file${r.moved === 1 ? "" : "s"}${r.skipped ? `, ${r.skipped} couldn't be restored${sbActive() || inPreview() ? "" : " (sign in first)"}` : ""}`;
       }
       // Undo puts the settings back too (folders, days off, grade settings), not only the items
-      const was = clone(state.settings || {});
-      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg, null, {onUndo: () => { state.settings = was; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender(); }});
-      if (d.settings && d.settings.avail !== undefined) { try { availRestore(d.settings.avail); } catch(e) {} }
-      if (raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)) restoreSettingsFrom(d.settings, "file");
+      applyReplaceAll(replaceAllChanges(cs, ts, fs, ns, ds, es), msg, () => {
+        if (d.settings && d.settings.avail !== undefined) { try { availRestore(d.settings.avail); } catch(e) {} }
+        if (raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)) restoreSettingsFrom(d.settings, "file");
+      });
       if (has("trash")) trashMerge(Object.values(d.trash));
     });
   } catch(err) { toast(/compressed/.test(String(err && err.message)) ? "That zip wasn't made by Studyboard" : "That file isn't a Studyboard backup"); }
@@ -32219,7 +32325,7 @@ function toggleTask(id, el, extra){
     lastToggle = {at: now, x: ev.clientX, y: ev.clientY};
   }
   const n = clone(t);
-  if (t.status === "done") { n.status = "todo"; n.doneAt = null; if (!MILESTONE(t.type) && n.pct >= 100) n.pct = 0; } else { n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }
+  setTaskStatus(n, t.status === "done" ? "todo" : "done");
   n.order = nextOrder(n.status);
   if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
@@ -32502,8 +32608,7 @@ document.addEventListener("click", e => {
       confirmSheet("Clear All Data?", `This removes ${plural0(Object.keys(state.courses).length, "course")}, ${plural0(Object.keys(state.tasks).length, "task")}, ${plural0(Object.keys(state.notes).length, "note")}, ${plural0(Object.keys(state.decks || {}).length, "flashcard deck")}, ${plural0(Object.keys(state.files).length, "file")} and ${plural0(Object.keys(state.events || {}).length, "event")}. All of it goes to Recently Deleted for ${TB.KEEP_DAYS} days, you can undo right after, and weekly backups stay available.`, "Clear Everything", () => {
         ui.courseId = null; ui.filter = "all";
         backupBefore("Before clearing all data");
-        applyChanges(replaceAllChanges([], [], [], [], [], []), "All data cleared");
-        try { availRestore(null); } catch(e) {}
+        applyReplaceAll(replaceAllChanges([], [], [], [], [], []), "All data cleared", () => availRestore(null));
       });
       break;
   }
@@ -33046,9 +33151,7 @@ function endDrag(ok){
   else order = 10;
   const n = Object.assign(clone(t), {status, order});
   if (t.status === status) setBoardManual(status, true);
-  if (status === "done" && t.status !== "done") { n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }   // (an exam's percent is how ready you feel, as in toggleTask)
-  if (status !== "done") n.doneAt = null;
-  if (!MILESTONE(t.type) && status !== t.status) { if (status === "todo") n.pct = 0; else if (status === "doing" && n.pct >= 100) n.pct = 90; }
+  if (status !== t.status) { setTaskStatus(n, status); if (status === "todo" && !MILESTONE(t.type)) n.pct = 0; }
   // (a task of an archived or dropped course is shown under No Course: moving it inside that lane keeps its course)
   const laneFrom = d.el.closest && d.el.closest(".col") && d.el.closest(".col").hasAttribute("data-course") ? d.el.closest(".col").dataset.course : coursesArr().some(c => c.id === t.courseId) ? t.courseId : "";
   const movedCourse = laneCourse !== null && laneCourse !== laneFrom && laneCourse !== (t.courseId || "");
@@ -43794,10 +43897,11 @@ const SBICS = (() => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
         // The course's own First Class and Last Class (Term Dates) bound it, as on the Schedule. A course that starts after the dates
-        // chosen here (a live link left on from last term) goes by its own.
+        // chosen here (a live link left on from last term) goes by its own, and so does one added before they ended whose work is due well after them.
         const cd = c.classDates && typeof c.classDates === "object" ? c.classDates : {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : "";
-        const later = (cFrom || created) > untilAll, ends = later ? cUntil || addD(today, 112) : cUntil && cUntil < untilAll ? cUntil : untilAll, until = ends > farEnd ? farEnd : ends;
-        const start0 = later ? cFrom || created : o.classesFrom || (created && created > addD(untilAll, -240) ? created : addD(today, -28)), start1 = cFrom > start0 ? cFrom : start0, start = start1 < farStart ? farStart : start1;
+        const past = today > untilAll && !cUntil && list(data && data.tasks).some(t => t && t.courseId === c.id && isDate(t.due) && t.due > addD(untilAll, 21));
+        const later = past || (cFrom || created) > untilAll, ends = later ? cUntil || addD(today, 112) : cUntil && cUntil < untilAll ? cUntil : untilAll, until = ends > farEnd ? farEnd : ends;
+        const start0 = later ? cFrom || (created > untilAll ? created : addD(untilAll, 1)) : o.classesFrom || (created && created > addD(untilAll, -240) ? created : addD(today, -28)), start1 = cFrom > start0 ? cFrom : start0, start = start1 < farStart ? farStart : start1;
         if (start > until) return;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet
@@ -44432,15 +44536,17 @@ const RM_CORE = (() => {
     // Shifts, work and placements the student entered in Availability ([{s, e}] in ms): a reminder that would go off during one
     // waits until it ends, or comes 5 minutes before it starts when the end is too late for the deadline
     const busy = (inp.busy || []).filter(b => b && b.e > b.s);
-    const offBusy = (ms, deadline) => {
+    const offBusy = (ms, deadline, n) => {
       for (let k = 0; k < 4; k++) {
         const b = busy.find(x => ms >= x.s && ms < x.e); if (!b) return ms;
         if (!deadline || b.e <= deadline - 5 * 60000) { ms = b.e; continue; }
-        return b.s - 5 * 60000 > now ? b.s - 5 * 60000 : ms;
+        return b.s - 5 * 60000 > n ? b.s - 5 * 60000 : ms;
       }
       return ms;
     };
-    const add = (r, deadline) => { let ms = place(r.at, c, deadline, now); if (ms != null && busy.length) ms = place(offBusy(ms, deadline), c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // where a reminder goes: out of quiet hours and shifts (n: the moment it's asked at; -Infinity for where it went, past or not)
+    const spot = (at0, deadline, n) => { const ms = place(at0, c, deadline, n); return ms != null && busy.length ? place(offBusy(ms, deadline, n), c, deadline, n) : ms; };
+    const add = (r, deadline) => { const ms = spot(r.at, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
     // a check-in or Tight on Time reminder about a task is pointless once the task is due
     const dueOf = {}; (inp.tasks || []).forEach(t => { if (t && t.id && isD(t.due)) dueOf[t.id] = t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59"); });
     const beforeDue = s => !s.taskId || dueOf[s.taskId] == null || s.at <= dueOf[s.taskId];
@@ -44455,11 +44561,10 @@ const RM_CORE = (() => {
     };
     (inp.tasks || []).forEach(t => {
       if (!t || !t.id || !isD(t.due) || t.status === "done" || t.type === "Study") return;
-      const timed = !!(t.time && isT(t.time)), dl = dueMs(t), mk = (code, ms) => add({id: `r:t:${t.id}:${code}:${Math.round(ms / 60000).toString(36)}`, at: ms, title: t.title || "Task", body: "", taskId: t.id, kind: "task", _t: t}, dl);
+      const timed = !!(t.time && isT(t.time)), dl = dueMs(t), times = [], mk = (code, ms) => { const s = spot(ms, dl, -Infinity); if (s != null && s <= dl) times.push(s); add({id: `r:t:${t.id}:${code}:${Math.round(ms / 60000).toString(36)}`, at: ms, title: t.title || "Task", body: "", taskId: t.id, kind: "task", _t: t}, dl); };
       const o = t.remind;
       if (o === "off") return;
       const one = k => { if (k in OVR_DAY) mk(k, at(addD(t.due, -OVR_DAY[k]), c.dayTime)); else if (timed) mk(k, dl - OVR_MIN[k] * 60000); else mk(k, at(t.due, c.morningTime)); };
-      const from = out.length;
       if (o && (o in OVR_MIN || o in OVR_DAY)) one(o);
       else if (c.tasks) {
         if (c.dayBefore) mk("1d", at(addD(t.due, -1), c.dayTime));
@@ -44471,8 +44576,11 @@ const RM_CORE = (() => {
       // time / the morning of the due day), again every few minutes until it's done. Never in quiet hours, never a day past due.
       const nagOn = t.nag === true || (t.nag !== false && c.nag);
       if (!nagOn) return;
-      const mine = out.slice(from).filter(r => r.taskId === t.id).map(r => r.at);
-      const anchor = mine.length ? Math.max(...mine) : (timed ? dl - HOUR : at(t.due, c.morningTime));
+      // Counted from the last reminder even once it has gone by, so the repeats stay put when this list is worked out again. (With all of
+      // them gone by, such as for a task added late: from the hour before it's due)
+      const base = timed ? dl - HOUR : at(t.due, c.morningTime);
+      let anchor = times.length ? Math.max(...times) : base;
+      if (anchor + c.nagTimes * c.nagEvery * 60000 < now - GRACE) anchor = Math.max(anchor, base);
       for (let k = 1; k <= c.nagTimes; k++) {
         const ms = anchor + k * c.nagEvery * 60000;
         if (ms > dl + DAY) break;
@@ -44482,10 +44590,11 @@ const RM_CORE = (() => {
     });
     (inp.occ || []).forEach(o => {
       if (!o || !isD(o.date) || !isT(o.start)) return;
-      const startMs = at(o.date, o.start);
-      if (o.study) { if (c.nudges) add({id: `r:n:${o.id}`, at: startMs - 10 * 60000, title: "Study Session Soon", body: `${o.title} at ${fT(o.start)}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "nudge"}, startMs); return; }
+      // (its time is in the id: moved to later the same day, it's a new reminder, not the one already shown)
+      const startMs = at(o.date, o.start), when = Math.round(startMs / 60000).toString(36);
+      if (o.study) { if (c.nudges) add({id: `r:n:${o.id}:${when}`, at: startMs - 10 * 60000, title: "Study Session Soon", body: `${o.title} at ${fT(o.start)}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "nudge"}, startMs); return; }
       if (!c.events || (o.meeting && !c.classes)) return;
-      add({id: `r:e:${o.id}`, at: startMs - c.eventLead * 60000, title: o.title || "Event", body: `${c.eventLead ? "Starts" : "Starting now,"} at ${fT(o.start)}${o.label ? " · " + o.label : ""}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "event"}, startMs);
+      add({id: `r:e:${o.id}:${when}`, at: startMs - c.eventLead * 60000, title: o.title || "Event", body: `${c.eventLead ? "Starts" : "Starting now,"} at ${fT(o.start)}${o.label ? " · " + o.label : ""}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "event"}, startMs);
     });
     if (c.nudges) (inp.tasks || []).forEach(t => {
       if (!t || t.type !== "Study" || t.status === "done" || t.remind === "off") return;
@@ -44495,7 +44604,7 @@ const RM_CORE = (() => {
       const timed = !!(t.time && isT(t.time)), len = Number(t.hours) > 0 ? ` · about ${hm(Math.round(Number(t.hours) * 60))}` : "";
       days.forEach(day => {
         const soon = timed && day === last, ms = soon ? at(day, t.time) - 10 * 60000 : at(day, c.nudgeTime);
-        add({id: `r:n:${t.id}:${day}`, at: ms, title: soon ? "Study Session Soon" : "Study Session Today", body: `${t.title}${len}${t.course ? " · " + t.course : ""}`, taskId: t.id, kind: "nudge"}, isD(t.due) ? dueMs(t) : null);
+        add({id: `r:n:${t.id}:${day}${soon ? ":" + Math.round(ms / 60000).toString(36) : ""}`, at: ms, title: soon ? "Study Session Soon" : "Study Session Today", body: `${t.title}${len}${t.course ? " · " + t.course : ""}`, taskId: t.id, kind: "nudge"}, isD(t.due) ? dueMs(t) : null);
       });
     });
     const open = (inp.tasks || []).filter(t => t && isD(t.due) && t.status !== "done");
@@ -44598,7 +44707,8 @@ const RM_CORE = (() => {
     if (c.cards) { try { cards = decksArr().flatMap(d => (d.cards || []).map(x => ({due: x.due, seen: x.seen}))); } catch (e) {} }
     let top = "";
     if (c.morning) { try { const F = FOCUS || computeFocus(); const x = F && F.ranked && F.ranked.find(r => r.t && !MILESTONE(r.t.type)); top = x && x.t ? x.t.title : ""; } catch (e) {} }
-    const snoozes = lsGet(LS_SNOOZE, []).filter(s => s && s.at > now - 36e5);
+    // (not for a task finished or deleted since it was snoozed)
+    const snoozes = lsGet(LS_SNOOZE, []).filter(s => s && s.at > now - 36e5 && (!s.taskId || (state.tasks[s.taskId] ? state.tasks[s.taskId].status !== "done" : isGt(s.taskId) || String(s.taskId).indexOf(XS_ID) === 0)));
     let smart = [];
     if (c.smart && SBSMART) { try { smart = SBSMART.list(c, now); } catch (e) { console.warn("reminders: smart", e); } }
     let checkins = [];
@@ -44783,6 +44893,20 @@ const RM_CORE = (() => {
       const {error} = await sb.rpc("studyboard_reminders_mark_sent", {ids: mine});
       if (error) await sb.from("reminder_queue").update({sent_at: new Date().toISOString()}).eq("user_id", sbUser.id).in("id", mine).is("sent_at", null);
     } catch (e) {}
+  }
+
+  // Finished or deleted tasks: their snoozed reminders don't come by push either (the usual ones leave the queue with the list, a
+  // snoozed one stays, whichever device it was snoozed on). One brought back gets its snooze back, under a new id
+  async function snoozeOver(changes, before){
+    const over = [], again = new Set();
+    changes.forEach((c, i) => {
+      if (c.kind !== "task") return;
+      const was = before && before[i] && before[i].after, open = x => !!x && x.status !== "done";
+      if (open(was) && !open(c.after)) over.push(c.id); else if (!open(was) && open(c.after)) again.add(c.id);
+    });
+    if (again.size) { const l = lsGet(LS_SNOOZE, []); if (l.some(s => s && again.has(s.taskId))) lsSet(LS_SNOOZE, l.map(s => s && again.has(s.taskId) ? Object.assign({}, s, {id: s.id + "b"}) : s)); }
+    if (!over.length || !cloudOk() || !rmCfg().push || Q.missing) return;
+    try { await sb.from("reminder_queue").update({sent_at: new Date().toISOString()}).eq("user_id", sbUser.id).in("task_id", over.slice(0, 200)).like("id", "s:%").is("sent_at", null); } catch (e) {}
   }
 
   /* Web Push on this device */
@@ -45109,7 +45233,7 @@ const RM_CORE = (() => {
     return `<button data-act="rm-open"><span>Reminders and Notifications<span class="sub">${esc(on.length ? `${where}. Reminding you about ${on.join(", ")}.` : "All reminders are off.")}</span></span></button>`;
   });
   hook("reminders-setup", () => { setupSheet(); return true; });
-  hook("changed", () => refreshSoon());
+  hook("changed", (changes, before) => { snoozeOver(changes || [], before); refreshSoon(); });
   let wasCloud = false;
   hook("render", () => {
     refreshSoon();
@@ -45240,14 +45364,34 @@ const CAP = (() => {
     const take = (re, fn) => { const m = s.match(re); if (m) { const r = fn(m); if (r !== false) { s = s.replace(m[0], " "); return true; } } return false; };
     take(/\b(?:worth\s*)?(\d{1,3}(?:\.\d+)?)\s*%(?:\s*of\s*(?:the\s*|my\s*)?(?:final\s*)?grade)?/i, m => { out.weight = Number(m[1]); });
     // durations: "4 hrs", "4 hrs long", "for 2 hours", "a 3-hour", "takes about 1.5 hours of work", "an hour", "half an hour", "90 min"
-    const LONG = "(?:\\s*(?:long|of\\s+(?:work|studying|reading)|total|to\\s+do|to\\s+finish))?";
-    take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:a\\s+)?(\\d{1,2}(?:\\.\\d+)?)\\s*-?\\s*(?:h|hr|hrs|hours?)\\b${LONG}`, "i"), m => { out.hours = Number(m[1]); }) ||
-      take(new RegExp(`\\b(?:takes?\\s*|about\\s*|around\\s*|for\\s*)*(half\\s+an?|an?|one|two|three|four|five|six)\\s*-?\\s*(?:and\\s+a\\s+half\\s+)?hours?\\b${LONG}`, "i"), m => {
+    const LONG = "(?:\\s*(?:long|of\\s+work|of|total|to\\s+do|to\\s+finish)(?![a-z]))?";
+    // "1 hour 30 min", "1h30", then "an hour and a half", "2 and a half hours"; the plain "2 hours" after them
+    take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:(\\d{1,2})\\s*(?:h|hr|hrs|hours?)\\s*(?:and\\s+)?(\\d{1,2})\\s*(?:m|min|mins|minutes)|([1-6])h([0-5]\\d))\\b${LONG}`, "i"), m => {
+      const h = Number(m[1] || m[3]), min = Number(m[2] || m[4]); if (min > 59) return false;
+      out.hours = Math.round((h + min / 60) * 4) / 4;
+    }) ||
+      take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:(\\d{1,2}|an?|one|two|three|four|five|six)\\s+hours?\\s+and\\s+a\\s+half|(\\d{1,2}|one|two|three|four|five|six)\\s+and\\s+a\\s+half\\s+hours?)\\b${LONG}`, "i"), m => {
+        const w = String(m[1] || m[2]).toLowerCase(), n = Number(w) || NUMW[w] || 0; if (!n) return false; out.hours = n + 0.5;
+      }) ||
+      take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:a\\s+)?(\\d{1,2}(?:\\.\\d+)?)\\s*-?\\s*(?:h|hr|hrs|hours?)\\b${LONG}`, "i"), m => { out.hours = Number(m[1]); }) ||
+      take(new RegExp(`\\b(?:takes?\\s*|about\\s*|around\\s*|for\\s*)*(half\\s+an?|an?|one|two|three|four|five|six)\\s*-?\\s*hours?\\b${LONG}`, "i"), m => {
         const w = m[1].toLowerCase().replace(/\s+/g, " "), n = w.startsWith("half") ? 0.5 : (NUMW[w] || 0); if (!n) return false;
-        out.hours = n + (/and\s+a\s+half/i.test(m[0]) ? 0.5 : 0);
+        out.hours = n;
       }) ||
       take(new RegExp(`\\b(?:takes?\\s*|about\\s*|around\\s*|for\\s*)*(\\d{2,3})\\s*-?\\s*(?:m|min|mins|minutes)\\b${LONG}`, "i"), m => { out.hours = Math.round(Number(m[1]) / 60 * 4) / 4; });
     take(/\b(urgent|asap)\b/i, () => { out.priority = "urgent"; }) || take(/\b(important|high priority)\b/i, () => { out.priority = "high"; });
+    // "2-3:30pm", "9am-11am", "from 2pm to 3:30pm", "1:00-3:50": it's set for the start. A start with no am or pm takes the end's
+    // (11-12:30pm starts in the morning)
+    s = s.replace(/(\S+\s+)?((?:\bfrom\s+|\bat\s+|@\s*)?)\b(?<![#.:\/-])(\d{1,2})(:[0-5]\d)?(?:\s*(a\.?m\.?|p\.?m\.?))?(\s*(?:-|–|—|\bto\b|\buntil\b|\btill?\b)\s*)(\d{1,2})(:[0-5]\d)?(?:\s*(a\.?m\.?|p\.?m\.?)(?![a-z])|(?![\d:\/%.]))/i, (all, pre, at, h, hm, hap, sep, e, em, eap) => {
+      const a = Number(h), b = Number(e), dash = /[-–—]/.test(sep), spaced = /^\s|\s$/.test(sep), max = eap ? 12 : 23;
+      // with no am or pm, the minutes show it's a time; and 11:59 is a deadline, not when something ends
+      if (a > max || b > max || (eap && (!a || !b)) || em === ":59" || (!eap && !em && (!hm || spaced))) return all;
+      // "hw 2-5pm", "exam 1 - 2pm", "cs 10 - 2pm": the first number belongs to the word before it
+      if (dash && !at && !hm && !hap && (spaced ? !new RegExp(`(?:^|\\s|\\d|\\/)(?:${WDRE}|\\d+(?:st|nd|rd|th)?|today|tonight|tomorrow|tmrw)[.,]?\\s+$`, "i").test(pre || " ")
+        : /^(?:hw|homework|assignment|pset|set|project|essay|paper|ch\.?|chap\.?|chapters?|unit|module|week|wk|part|section|lesson|problems?|questions?)\s+$/i.test(pre || ""))) return all;
+      const early = (a % 12) * 60 + Number((hm || ":0").slice(1)) < (b % 12) * 60 + Number((em || ":0").slice(1)), pm = /p/i.test(eap || "");
+      return (pre || "") + h + (hm || ":00") + (hap || (eap ? (early === pm ? "pm" : "am") : ""));
+    });
     take(/\b(?:at\s*|@\s*|by\s*)?(\d{1,2})(?::([0-5]\d))?\s*(a\.?m\.?|p\.?m\.?)(?![a-z])/i, m => {
       let h = Number(m[1]); if (h < 1 || h > 12) { out.flags.push("time"); return false; }
       h %= 12; if (/p/i.test(m[3])) h += 12; out.time = pad2(h) + ":" + (m[2] || "00");
@@ -45285,7 +45429,13 @@ const CAP = (() => {
     take(/\b(\d{1,2}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(days?|weeks?|wks?)\s+from\s+(?:now|today)\b/i, m => {
       const n = NUMW[m[1].toLowerCase()] || Number(m[1]); if (!n) return false; out.due = addDays(today, /^w/i.test(m[2]) ? n * 7 : n);
     }) ||
-    take(/\b(today|tonight)\b/i, m => { out.due = today; if (/tonight/i.test(m[1]) && !out.time) out.time = "23:59"; }) ||
+    take(/\b(today|tonight)\b/i, m => { 
+      out.due = today; if (!/tonight/i.test(m[1])) return;
+      // "tonight at 8" is 8 PM, and midnight is the end of today
+      const h = Number(out.time.slice(0, 2)), k = out.flags.indexOf("ampm");
+      if (!out.time) out.time = "23:59";
+      else if (k >= 0) { out.flags.splice(k, 1); if (h === 12) out.time = "23:59"; else if (h < 12) out.time = pad2(h + 12) + out.time.slice(2); }
+    }) ||
     take(/\b(?:the\s+)?day\s+after\s+(?:tomorrow|tmrw|tmr)\b/i, () => { out.due = addDays(today, 2); }) ||
     take(/\b(tomorrow|tmrw|tmr|tmw)\b/i, () => { out.due = addDays(today, 1); }) ||
     take(/\bin\s+(\d{1,2}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(days?|weeks?|wks?)\b/i, m => {
@@ -45316,7 +45466,8 @@ const CAP = (() => {
       const d = withDay(a - 1, b, y, m[1]); if (!d) { out.flags.push("date"); return false; } out.due = d;
     }) ||
     // "due the 15th", "friday the 30th": the next 15th, this month or next (with a weekday, the next one that falls on it)
-    take(new RegExp(`\\b(?:on\\s+)?(?:(${WDRE})\\.?,?\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b`, "i"), m => {
+    // ("the 3rd problem set" is which one, not a day: the phrase has to end there, go on with a time or "at", "by", or follow "due", "by", "on")
+    take(new RegExp(`\\b(?:on\\s+)?(?:(${WDRE})\\.?,?\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b(?:(?=\\s*(?:$|[,.;:!?)@]|\\d|(?:at|by|for|in|and|from|before|until|to|worth|every|noon|midnight|morning|afternoon|evening|night)\\b))|(?<=\\b(?:on|due|by|before|until|till?|starting|${WDRE})\\.?,?\\s+the\\s+\\w+)(?!\\s+(?:weeks?|half|period|chap(?:ter)?|ch|unit|module|section|part|draft|book|act|page|problem|question|edition|lecture|group)\\b))`, "i"), m => {
       const n = Number(m[2]), k = wdOf(m[1]); let [y, mo] = parts(today), d = "";
       for (let i = 0; i < 14 && !d; i++) { const c = isoOf(y, mo, n); if (validISO(c) && c >= today && (k < 0 || dow(c) === k)) d = c; mo = mo % 12 + 1; if (mo === 1) y++; }
       if (!d && k >= 0) { [y, mo] = parts(today); const c = isoOf(y, mo, n); d = validISO(c) && c >= today ? c : ""; if (!d) { mo = mo % 12 + 1; if (mo === 1) y++; const c2 = isoOf(y, mo, n); d = validISO(c2) ? c2 : ""; } if (d) out.flags.push("date"); }
@@ -45496,6 +45647,11 @@ const CAP = (() => {
     take(/(?:^|\s)(?:on\s+)?(mwf|tth|tuth|mtwrf|mtwthf|m\/w\/f|m\/w|t\/th|tu\/th|tu\/thu|tue\/thu)(?=\s|$|[,.;])/i, m => ({every: "7", days: CODES[m[1].toLowerCase()].slice()})) ||
     take(/(?:^|\s)(?:on\s+)?(MW|WF|TR)(?=\s|$|[,.;])/, m => ({every: "7", days: CODES_UP[m[1]].slice()}));
     if (!rule) return null;
+    // "weekly quizzes on fridays", "hw every week due fridays": the days come later in the sentence
+    if (!rule.days.length && Number(rule.every) >= 7) {
+      const dm = s.match(new RegExp(`\\b(?:(?:due|on)\\s+)*((?:sun|mon|tues|wednes|thurs|fri|satur)days(?:\\s*(?:,|\\/|&|\\+|\\band\\b)?\\s*${WD1})*)\\b`, "i"));
+      if (dm) { rule.days = seqDays(dm[1]); s = s.replace(dm[0], " "); }
+    }
     rule.days = sortDays(rule.days);
     // how long: "until dec 12", "till 1/15", "through the end of the month", "for 4 weeks"
     rule.until = ""; rule.flags = [];
@@ -45574,7 +45730,7 @@ const CAP = (() => {
     let weeklyTest = false;
     { const rp = readRepeat(s.trim(), today);
       if (rp) { const sitting = ty0 === "Exam"; weeklyTest = sitting && /\btests?\b/i.test(s) && !/\b(?:midterm|finals?|exam)\b/i.test(s); if (!sitting || weeklyTest) d.repeat = rp.rule; s = " " + rp.rest + " "; } }
-    if (!ty0 || ty0 === "Reading") { const pg = readPages(s.trim()); if (pg) { d.pages = pg.pages; if (pg.reading) d.reading = pg.reading; s = " " + pg.rest + " "; } }
+    if (ty0 === "Reading" || (!ty0 && !/\b(?:write|writing|response|reflection|journal|summary|memo|draft)\b/i.test(s))) { const pg = readPages(s.trim()); if (pg) { d.pages = pg.pages; if (pg.reading) d.reading = pg.reading; s = " " + pg.rest + " "; } }
     const w = readWhen(s.trim(), today, {termStart: ctx.termStart});
     d.due = w.due; d.time = w.time; d.hours = w.hours; d.weight = w.weight; d.priority = w.priority; w.flags.forEach(f => d.flags.push(f));
     s = " " + w.rest + " ";
@@ -45691,13 +45847,15 @@ const CAP = (() => {
   /* checking drafts from anywhere (inbox, links) */
   const normTitle = t => String(t || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w && !["the", "a", "an", "of", "for", "to", "due", "by"].includes(w)).join(" ");
   const dupKey = (t, due) => normTitle(t) + "|" + (due || "");
+  // What's already there is left out: the same title and day, in the same course (the course is taken out of a title, so "bio quiz friday" and
+  // "chem quiz friday" are both "Quiz"). One that names no course matches any. A finished task with no date doesn't count: "buy milk" comes round again
   function dedupe(drafts, existing){
-    const seen = new Set((existing || []).map(t => dupKey(t.title, t.due))), noDue = new Set((existing || []).filter(t => !t.due).map(t => normTitle(t.title)));
+    const by = new Map(), put = t => { const k = dupKey(t.title, t.due); if (!by.has(k)) by.set(k, []); by.get(k).push(t.courseId); };
+    (existing || []).forEach(t => { if (t.due || !t.done) put(t); });
     const out = []; let dups = 0;
     (drafts || []).forEach(d => {
-      const k = dupKey(d.title, d.due);
-      if (seen.has(k) || (!d.due && noDue.has(normTitle(d.title)))) { dups++; return; }
-      seen.add(k); out.push(d);
+      if ((by.get(dupKey(d.title, d.due)) || []).some(c => !d.courseId || c === undefined || c === d.courseId)) { dups++; return; }
+      put(d); out.push(d);
     });
     return {drafts: out, dups};
   }
@@ -45879,7 +46037,7 @@ const prefs = () => { const p = lsRead(PREF_LS, {}) || {}; return {auto: p.auto 
 const setPref = (k, v) => lsWrite(PREF_LS, Object.assign(lsRead(PREF_LS, {}) || {}, {[k]: !!v}));
 const isNative = () => { try { const C = window.Capacitor; return !!(DESK || window.studyboardNative || window.StudyboardNative || (C && (typeof C.isNativePlatform === "function" ? C.isNativePlatform() : true))); } catch (e) { return false; } };
 const ctx = () => ({today: todayISO(), nowMin: (n => n.getHours() * 60 + n.getMinutes())(new Date()), courses: coursesArr().map(c => ({id: c.id, code: c.code || "", name: c.name || "", aliases: [].concat(c.aliases || c.alias || []).map(String)})),
-  existing: allTasks().map(t => ({title: t.title, due: t.due || ""}))});
+  existing: allTasks().map(t => ({title: t.title, due: t.due || "", courseId: t.courseId || "", done: t.status === "done"}))});
 const limiter = CAP.rateLimiter(10, 60000);
 const dueLabel = (due, time) => {
   if (!due) return "";
@@ -46693,7 +46851,7 @@ hook("boot", boot);
         ids.push(a.id);
         const t = a.kind === "done" && state.tasks[a.task];
         if (!t || t.status === "done") return;
-        const n = clone(t); n.status = "done"; n.doneAt = Number(a.at) > 0 && a.at <= Date.now() ? Number(a.at) : Date.now(); if (!MILESTONE(t.type)) n.pct = 100;
+        const n = clone(t); setTaskStatus(n, "done", Number(a.at) > 0 && a.at <= Date.now() ? Number(a.at) : 0);
         n.order = nextOrder("done");
         applyChanges([{kind: "task", id: t.id, after: n}], `Completed ${t.title} (from the widget)`);
       });
@@ -46945,8 +47103,7 @@ hook("boot", boot);
       const t = state.tasks[a.task];
       if (!t || t.status === "done") return;
       const n = clone(t), now = Date.now();
-      n.status = "done"; n.doneAt = Number(a.at) > 0 && Number(a.at) <= now ? Number(a.at) : now;
-      if (!MILESTONE(t.type)) n.pct = 100;
+      setTaskStatus(n, "done", Number(a.at) > 0 && Number(a.at) <= now ? Number(a.at) : now);
       n.order = nextOrder("done");
       applyChanges([{kind: "task", id: t.id, after: n}], `Completed ${t.title} (from a reminder)`);
     });
@@ -46995,6 +47152,8 @@ hook("boot", boot);
   const q = async p => { let r; try { r = await p; } catch(e) { throw gErr(e); } if (r && r.error) throw gErr(r.error); return r ? r.data : null; };
   const first = r => (Array.isArray(r) ? r[0] : r) || null;
 
+  // How many messages a group opens with, and how many more each Show Older Messages brings
+  const MSG_STEP = 150;
   // The whole data layer
   const api = {
     profile: () => q(cli().from("study_profiles").select("display_name").eq("user_id", myId()).maybeSingle()),
@@ -47007,7 +47166,15 @@ hook("boot", boot);
     members: ids => q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at").in("group_id", ids).order("joined_at")),
     stamps: ids => q(cli().from("group_items").select("id,group_id,kind,user_id,ref_id,updated_at").in("group_id", ids)),
     items: gid => q(cli().from("group_items").select("*").eq("group_id", gid).order("created_at", {ascending: false})),
-    messages: gid => q(cli().from("group_messages").select("*").eq("group_id", gid).order("created_at", {ascending: false}).limit(150)),
+    // The newest n. The server gives at most 1,000 rows at a time, so a longer history is read in parts
+    messages: async (gid, n) => {
+      const part = () => cli().from("group_messages").select("*").eq("group_id", gid).order("created_at", {ascending: false});
+      const rows = await q(part().limit(Math.min(n || MSG_STEP, 1000))) || [];
+      while (rows.length < (n || 0) && rows.length % 1000 === 0 && rows.length) { const more = await q(part().range(rows.length, Math.min(n, rows.length + 1000) - 1)) || []; if (!more.length) break; rows.push(...more); }
+      return rows;
+    },
+    // Pinned ones on their own, so they stay at the top however old they are
+    pins: gid => q(cli().from("group_messages").select("*").eq("group_id", gid).eq("pinned", true).order("created_at", {ascending: false}).limit(50)),
     group: gid => q(cli().from("study_groups").select("*").eq("id", gid).maybeSingle()),
     // A group's icon is one small shared item (a hidden "link" row titled __icon__)
     icons: ids => q(cli().from("group_items").select("id,group_id,data").eq("kind", "link").eq("title", "__icon__").in("group_id", ids)),
@@ -47313,7 +47480,8 @@ hook("boot", boot);
   const S = {groups: null, members: {}, items: {}, msgs: {}, busy: false, err: "", setup: false, loadingG: {}, errG: {},
     name: undefined, shares: null, sharesBusy: false, unsub: null, subGid: null, drafts: {}, changed: {}, pushQ: new Set(), pushT: 0, linkChecked: {}, linkNew: {},
     ext: {}, lb: {}, rep: {}, repT: 0, extT: 0, unsubX: null, subX: null, pick: "", blocked: new Set(), blocksFor: "",
-    pt: {}, peer: {}, miss: {}, ptPend: new Map(), ptT: 0, unsubT: null, subT: null, mine: {}, mineFor: "", mineAt: 0, mineBusy: false, mineOff: false, tab: {}};
+    pt: {}, peer: {}, miss: {}, ptPend: new Map(), ptT: 0, unsubT: null, subT: null, mine: {}, mineFor: "", mineAt: 0, mineBusy: false, mineOff: false, tab: {},
+    pins: {}, msgN: {}, msgMore: {}};
   const str = (x, n) => String(x == null ? "" : x).slice(0, n);
   const hashOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + "s")}`;
@@ -47700,20 +47868,21 @@ hook("boot", boot);
     const w = String(u.email || "").split("@")[0].split(/[._\-+0-9]+/).filter(Boolean)[0] || "";
     return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : "";
   }
-  async function ensureName(then){
+  // not: called when no name came of it (it couldn't be looked up, or the sheet was closed), so a button waiting on this works again
+  async function ensureName(then, not){
     if (!S.name) { try { S.name = localStorage.getItem(NAMEK()) || S.name; } catch(e) {} }
     if (S.name) return then();
     // offline the change waits on this device and the server puts the name on it when it's sent
     if (offNow()) return then();
     try { const r = await api.profile(); S.name = (r && r.display_name) || null; }
-    catch(e) { toast(e.message); return; }
+    catch(e) { toast(e.message); if (not) not(); return; }
     if (S.name) { try { localStorage.setItem(NAMEK(), S.name); } catch(e) {} return then(); }
-    nameSheet(true, then);
+    nameSheet(true, then, not);
   }
   // The sheet you were in (Create Group, Join, Share…) is set aside while the name is asked, and put back after
   // With no task to go back to, this is the Profile sheet: the display name and (where usernames work) the @username,
   // each with where it's shown, so both names are changed in one place
-  function nameSheet(firstTime, then){
+  function nameSheet(firstTime, then, not){
     const U = !firstTime && !then && window.SBUNAME && SBUNAME.live && SBUNAME.live() ? SBUNAME : null, uCur = U ? U.cached() : "";
     const tt = $("#toast"), prev = then && dlg.open ? [...dlg.childNodes].filter(n => n !== tt) : null;
     // a sheet that keeps its work (sheetKeep) is set aside by openSheet itself, so it comes back the same way
@@ -47739,14 +47908,18 @@ hook("boot", boot);
         if (un && un !== uCur) { try { await U.save(un); } catch(e) { busyBtn(btn, false); const m = $("#unMsg"); if (m) { m.textContent = e.message; m.className = "mini un-msg bad"; } return; } }
         S.name = name; try { localStorage.setItem(NAMEK(), name); } catch(e) {}
         (S.groups || []).forEach(g => (S.members[g.id] || []).forEach(m => { if (m.user_id === myId()) m.display_name = name; }));
+        settled = true;
         if (dlg.open && dlg.contains(form)) { if (prev) putBack(); else dlg.close(); }
         if (then) then(); else { toast(un && un !== uCur ? `Saved. You're ${name}, @${un} on published pages` : `Groups will see you as ${name}`); scheduleRender(); }
       })();
       return false;
     });
+    // Closed without a name (the close event of a sheet that was open before this one is let go)
+    let settled = false; const mineF = dlg.querySelector("form");
+    if (not) { const gone = () => { if (!settled && dlg.open && dlg.contains(mineF)) return; dlg.removeEventListener("close", gone); if (!settled) not(); settled = true; }; dlg.addEventListener("close", gone); }
     if (U) { const ui0 = $("#unIn"), um = $("#unMsg"); if (ui0 && um) U.wireCheck(ui0, um); }
     const back = $("#grpNameBack");
-    if (back) back.addEventListener("click", () => { putBack(); prev.forEach(n => { if (n.querySelectorAll) n.querySelectorAll("button.busy").forEach(b => busyBtn(b, false)); }); });
+    if (back) back.addEventListener("click", () => { settled = true; putBack(); prev.forEach(n => { if (n.querySelectorAll) n.querySelectorAll("button.busy").forEach(b => busyBtn(b, false)); }); });
   }
 
   /* Loading group data */
@@ -47759,7 +47932,7 @@ hook("boot", boot);
       const ms = ids.length ? await api.members(ids) || [] : [];
       const members = {}; ids.forEach(id => { members[id] = []; }); ms.forEach(m => { (members[m.group_id] = members[m.group_id] || []).push(m); });
       try { const rows = ids.length ? await api.icons(ids) || [] : []; S.icons = {}; rows.forEach(x => { if (x.data && STICKERS[x.data.icon]) S.icons[x.group_id] = {id: x.id, key: x.data.icon}; }); } catch(e) {}
-      S.groups = gs; S.members = members; S.err = ""; S.setup = false; S.offline = 0; S.seenAt = Date.now();
+      S.groups = gs; S.newsGroups = gs; S.members = members; S.err = ""; S.setup = false; S.offline = 0; S.seenAt = Date.now();
       outAll().forEach(o => { const g = gs.find(x => x.id === o.gid); if (g) o.gname = g.name; }); outSave();
       if (outAll().some(o => !o.err)) setTimeout(outFlush, 0);
       if (S.name === undefined) { try { const r = await api.profile(); S.name = (r && r.display_name) || null; if (S.name) localStorage.setItem(NAMEK(), S.name); } catch(e) {} }
@@ -47870,13 +48043,16 @@ hook("boot", boot);
     outSave(); outLine();
   }
   // What waits is put back on what was last loaded (a reload brings back the server's copy)
+  // A message by its id, also a pinned one from before the messages that are loaded
+  const msgFind = (gid, id) => (S.msgs[gid] || []).find(m => m.id === id) || (S.pins[gid] || []).find(m => m.id === id);
+  const msgDrop = (gid, id) => { S.msgs[gid] = (S.msgs[gid] || []).filter(m => m.id !== id); S.pins[gid] = (S.pins[gid] || []).filter(m => m.id !== id); };
   function outApply(gid){
     const ops = outOf(gid).filter(o => !o.err); if (!ops.length) return;
     const ms = S.msgs[gid], x = S.ext[gid] && S.ext[gid].ok ? S.ext[gid] : null, p = ptX(gid), me2 = myId(), iso = new Date().toISOString();
     ops.forEach(o => {
       if (o.k === "post" && ms && !ms.some(m => m.id === o.tmp)) ms.unshift({id: o.tmp, group_id: gid, user_id: me2, author_name: S.name || "You", body: o.body, created_at: new Date(o.at).toISOString(), _out: true});
-      else if (o.k === "unpost" && ms) S.msgs[gid] = S.msgs[gid].filter(m => m.id !== o.msg);
-      else if (o.k === "pin" && ms) { const m = ms.find(m => m.id === o.msg); if (m) m.pinned = o.on; }
+      else if (o.k === "unpost" && ms) msgDrop(gid, o.msg);
+      else if (o.k === "pin" && ms) { const m = msgFind(gid, o.msg); if (m) m.pinned = o.on; }
       else if (o.k === "react" && x) { const i = x.reactions.findIndex(r => r.message_id === o.msg && r.user_id === me2 && r.kind === o.kind); if (o.on && i < 0) x.reactions.push({message_id: o.msg, user_id: me2, kind: o.kind}); else if (!o.on && i >= 0) x.reactions.splice(i, 1); }
       else if (o.k === "rsvp" && x) { x.rsvps = x.rsvps.filter(r => !(r.item_id === o.item && r.user_id === me2)); if (o.status) x.rsvps.push({item_id: o.item, group_id: gid, user_id: me2, status: o.status}); }
       else if (o.k === "checkin" && x) { const c = x.checkins.find(c => c.user_id === me2 && c.day === o.day); if (c) Object.assign(c, {plan: o.plan, done: o.done}); else x.checkins.push({group_id: gid, user_id: me2, day: o.day, plan: o.plan, done: o.done, updated_at: iso}); }
@@ -47981,11 +48157,13 @@ hook("boot", boot);
     if (S.loadingG[gid]) { S.againG = S.againG || {}; S.againG[gid] = true; return; }   // read again once this load ends (a message sent mid-load)
     S.loadingG[gid] = true;
     try {
-      const [g, items, msgs, ms] = await Promise.all([api.group(gid), api.items(gid), api.messages(gid), api.members([gid]), loadBlocks()]);
-      if (!g) { S.groups = (S.groups || []).filter(x => x.id !== gid); if (ui.grp === gid) { ui.grp = null; toast("You're not in that group anymore."); } unsubscribe(); }
+      const n0 = S.msgN[gid] || MSG_STEP;
+      const [g, items, msgs, ms, pins] = await Promise.all([api.group(gid), api.items(gid), api.messages(gid, n0), api.members([gid]), api.pins(gid).catch(() => []), loadBlocks()]);
+      if (!g) { dropGroup(gid); if (ui.grp === gid) { ui.grp = null; toast("You're not in that group anymore."); } unsubscribe(); }
       else {
         const k = (S.groups || []).findIndex(x => x.id === gid); if (k >= 0) S.groups[k] = g; else S.groups = (S.groups || []).concat(g);
         S.items[gid] = (items || []).filter(x => !S.blocked.has(x.user_id)); S.msgs[gid] = (msgs || []).filter(x => !S.blocked.has(x.user_id)); S.members[gid] = ms || [];
+        S.pins[gid] = pins || []; S.msgMore[gid] = (msgs || []).length >= n0;
         indexItems(gid, S.items[gid]); delete S.errG[gid]; calSync(gid); outApply(gid);
         const n = (S.items[gid] || []).filter(it => { const c = it.kind === "task" ? copyOfTask(it.id) : copyOfItem(it.id), ref = c && (c.groupRef || c.sharedFrom); return ref && it.user_id !== myId() && ts(it.updated_at) > ts(ref.v) + 1000; }).length;
         if (n) S.changed[gid] = n; else delete S.changed[gid];
@@ -48008,7 +48186,7 @@ hook("boot", boot);
       if (table === "joined") { if (S.lastLoadG && Date.now() - (S.lastLoadG[gid] || 0) > 3000) { clearTimeout(refreshT); refreshT = setTimeout(() => loadGroup(gid), 350); } return; }   // (re)connected: catch up on what came while it was down
       if (anyDelete) {
         const old = (p && p.old) || {};
-        const hit = table === "group_members" ? old.group_id === gid : (table === "group_items" ? S.items[gid] || [] : S.msgs[gid] || []).some(x => x.id === old.id);
+        const hit = table === "group_members" ? old.group_id === gid : table === "group_items" ? (S.items[gid] || []).some(x => x.id === old.id) : !!msgFind(gid, old.id);
         if (!hit) return;
       }
       clearTimeout(refreshT); refreshT = setTimeout(() => loadGroup(gid), 350);
@@ -48034,9 +48212,9 @@ hook("boot", boot);
   function updateNavBadge(){
     const b = $('nav.tabs [data-tab="groups"]'); if (!b) return;
     // (friend requests waiting for you count too: 81-friends.js)
-    const n = Object.values(S.changed).reduce((a, x) => a + x, 0) + newsTotal() + (globalThis.SBFRIENDS && SBFRIENDS.waiting ? SBFRIENDS.waiting() : 0);
+    const n = newsGroups().reduce((a, g) => a + (S.changed[g.id] || 0), 0) + newsTotal() + (globalThis.SBFRIENDS && SBFRIENDS.waiting ? SBFRIENDS.waiting() : 0);
     let dot = $(".grp-dot", b);
-    if (!n) { if (dot) dot.remove(); return; }
+    if (!n) { if (dot) { dot.remove(); b.removeAttribute("aria-label"); } return; }
     if (!dot) { dot = document.createElement("span"); dot.className = "grp-dot"; b.appendChild(dot); }
     dot.textContent = n > 9 ? "9+" : String(n);
     b.setAttribute("aria-label", `Groups, ${n} update${n === 1 ? "" : "s"}`);
@@ -48056,7 +48234,10 @@ hook("boot", boot);
   // Which section each kind of shared thing lives in
   const KIND_TAB = {study: {deck: "study", quiz: "study", qa: "study", answer: "study", task: "study", event: "sessions", battle: "challenge"},
     project: {link: "files", gfile: "files", event: "meetings", minutes: "meetings"}};
-  const newsTotal = () => Object.values(S.news).reduce((a, m) => a + Object.values(m).reduce((x, y) => x + y, 0), 0);
+  // Only the groups you're in now: one you left or deleted no longer counts
+  const newsTotal = () => newsGroups().reduce((a, g) => a + Object.values(S.news[g.id] || {}).reduce((x, y) => x + y, 0), 0);
+  // A group you're no longer in: off your list, and off the list the counts start from
+  const dropGroup = gid => { S.groups = (S.groups || []).filter(x => x.id !== gid); S.newsGroups = (S.newsGroups || []).filter(x => x.id !== gid); updateNavBadge(); };
   function newsCount(gid){
     const g = newsGroup(gid), raw = S.newsRaw[gid]; if (!g || !raw) { delete S.news[gid]; return; }
     const tabs = new Set(tabsOf(g).map(x => x[0])), s = seenOf(gid), me = myId(), out = {}, mx = {};
@@ -48462,8 +48643,10 @@ hook("boot", boot);
     const ex = its.filter(x => x.kind === "task" && forGroupCourse(g, x.data, true)).map(x => ({it: x, f: taskFields(x.data)})).filter(x => MILESTONE(x.f.type) && x.f.due && x.f.due >= today)
       .sort((a, b) => a.f.due.localeCompare(b.f.due) || (a.f.time || "").localeCompare(b.f.time || ""))[0];
     if (ex) { const n = dayDiff(today, ex.f.due); chips.push(`<span class="grp-chip${n <= 3 ? " soon" : ""}"><small>Next ${esc(ex.f.type.toLowerCase())}</small><b>${esc(ex.f.title)}</b><em>${n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days away`} · ${esc(fmtShort(ex.f.due))}</em></span>`); }
-    const ev = its.filter(x => x.kind === "event" && x.data && ts(x.data.start) > Date.now() - 36e5).sort((a, b) => ts(a.data.start) - ts(b.data.start))[0];
-    if (ev) chips.push(`<span class="grp-chip"><small>${isProj(g) ? "Next meeting" : "Next study session"}</small><b>${esc(ev.title)}</b><em>${esc(gWhen(ev.data.start))}</em></span>`);
+    // (a weekly one counts by its next time, not the first one it was made for)
+    const at = x => { const t = ts(x.data.start), rp = x.data.repeat; return rp && rp.weekly ? GXP.nextWeekly(t, rp.until || "", Date.now() + 36e5) || 0 : t; };
+    const nx = its.filter(x => x.kind === "event" && x.data).map(x => ({ev: x, at: at(x)})).filter(x => x.at > Date.now() - 36e5).sort((a, b) => a.at - b.at)[0], ev = nx && nx.ev;
+    if (ev) chips.push(`<span class="grp-chip"><small>${isProj(g) ? "Next meeting" : "Next study session"}</small><b>${esc(ev.title)}</b><em>${esc(gWhen(new Date(nx.at).toISOString()))}</em></span>`);
     return chips.length ? `<div class="grp-chips">${chips.join("")}</div>` : "";
   }
 
@@ -48551,7 +48734,7 @@ hook("boot", boot);
           if (add.length) await api.addItems(add);
           if (dlg.open) dlg.close(); toast(`Shared ${plural(picks.length, "quiz", "quizzes")} with ${g.name}`); loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -48735,6 +48918,8 @@ hook("boot", boot);
         try {
           const data = {v: 1, type: "event", start: start.toISOString(), mins: sessMins({data: {mins: fd.get("mins")}}), where: str(fd.get("where"), 120).trim(), notes: str(fd.get("notes"), 500).trim()};
           if (fd.get("weekly")) { const until = String(fd.get("until") || ""); data.repeat = {weekly: true, until: isDate(until) && until >= date ? until : ""}; }
+          // Every Week isn't offered without Pro: a session that already repeats keeps doing so
+          else if (ed && ed.repeat && !gxOn(g)) data.repeat = ed.repeat;
           if (it) {
             const row = await api.updateItem(it.id, {title, data}); Object.assign(it, row || {title, data});
             if (dlg.open) dlg.close(); toast("Saved the changes"); calSync(g.id); patch(g.id); return;
@@ -48746,7 +48931,7 @@ hook("boot", boot);
           api.rsvp(rows && rows[0] ? rows[0].id : "", "yes").then(() => loadExtras(g.id)).catch(() => {});
           loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -48794,7 +48979,7 @@ hook("boot", boot);
     try {
       if (cur && (same || !key)) { await api.removeItem(cur.id); S.items[g.id] = S.items[g.id].filter(x => x.id !== cur.id); }
       else if (cur) { const row = await api.updateItem(cur.id, {title: name, data}); Object.assign(cur, row || {}); }
-      else await new Promise(res => ensureName(async () => { try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "role", ref_id: myId(), title: name, data}])); } catch(e) { toast(e.message); } res(); }));
+      else await new Promise(res => ensureName(async () => { try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "role", ref_id: myId(), title: name, data}])); } catch(e) { toast(e.message); } res(); }, res));
     } catch(e) { toast(e.message); }
     patch(g.id);
   }
@@ -48890,7 +49075,7 @@ hook("boot", boot);
       ensureName(async () => {
         try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "link", ref_id: "", title, data: {v: 1, url, note}}])); if (dlg.open) dlg.close(); toast(`Added ${title}`); patch(g.id); }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -48939,7 +49124,7 @@ hook("boot", boot);
           if (dlg.open && dlg.contains(mForm)) dlg.close(); else sheetDrop(KK);
           toast(made ? `Saved. ${plural(made, "action item")} added to Tasks.` : "Saved the meeting notes"); patch(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
     const mForm = dlg.querySelector("form.sheet"), mJob = {busy: false, edited: false, key: KK};
@@ -49045,13 +49230,14 @@ hook("boot", boot);
         <p class="status-msg" id="gpStatus2" style="margin:0" aria-live="polite"></p>`;
       $(".sheet-foot").innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="gpAdd">Add Tasks</button>`;
       $("#gpAdd").addEventListener("click", async () => {
-        const pick = list.filter((t, i) => { const cb = $(`[data-gp="${i}"]`); return cb && cb.checked; }), add = $("#gpAdd"), st = $("#gpStatus2");
+        const pick = list.map((t, i) => ({t, cb: $(`[data-gp="${i}"]`)})).filter(p => p.cb && p.cb.checked), add = $("#gpAdd"), st = $("#gpStatus2");
         if (!pick.length) { st.textContent = "Tick at least one task."; return; }
         add.disabled = true; st.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Adding…`;
         let n = 0;
         try {
           const lst = await ptDefaultList(g); if (!lst) throw new Error("Couldn't start the task list. Try again.");
-          for (const t of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; }
+          // (each one added is unticked, so pressing Add again after a problem adds only the rest)
+          for (const {t, cb} of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; cb.checked = false; cb.disabled = true; }
           await loadPT(g.id); if (dlg.open && dlg.contains(form)) dlg.close(); else sheetDrop(KK);
           toast(`Added ${plural(n, "task")}`);
 
@@ -49072,13 +49258,14 @@ hook("boot", boot);
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${steps.length ? `<button type="button" class="btn primary" id="bpAdd">Add Tasks</button>` : `<button type="button" class="btn primary" data-act="grp-pt-plan-ai">Set Up AI</button>`}</div></form>`);
     const add = $("#bpAdd"); if (!add) return;
     add.addEventListener("click", async () => {
-      const pick = steps.filter((t, i) => { const cb = $(`[data-bp="${i}"]`); return cb && cb.checked; }), st = $("#bpStatus");
+      const pick = steps.map((t, i) => ({t, cb: $(`[data-bp="${i}"]`)})).filter(p => p.cb && p.cb.checked), st = $("#bpStatus");
       if (!pick.length) { st.textContent = "Tick at least one task."; return; }
       add.disabled = true; st.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Adding…`;
       let n = 0;
       try {
         const lst = await ptDefaultList(g); if (!lst) throw new Error("Couldn't start the task list. Try again.");
-        for (const t of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; }
+        // (each one added is unticked, so pressing Add again after a problem adds only the rest)
+          for (const {t, cb} of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; cb.checked = false; cb.disabled = true; }
         await loadPT(g.id); if (dlg.open) dlg.close();
         toast(`Added ${plural(n, "task")}`);
       } catch(e) { st.textContent = e.message; add.disabled = false; if (n) loadPT(g.id); }
@@ -49128,7 +49315,7 @@ hook("boot", boot);
       ensureName(async () => {
         try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "qa", ref_id: "", title, data: {v: 1, body: str(fd.get("body"), GK.LIM.detail).trim(), solved: false, best: ""}}])); if (dlg.open) dlg.close(); toast("Question posted"); patch(g.id); }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -49283,7 +49470,7 @@ hook("boot", boot);
         else { await setMatchTime(it.group_id, it.id, null); toast("Your time was removed from the board"); }
         drawMatchPanel(); if (ui.tab === "groups" && ui.grp === it.group_id) patch(it.group_id);
       } catch(e) { busyBtn(el, false); toast(/kind_check|battle/i.test(e.message) ? srvSetup("Posting Match times", "groups.sql") : e.message); }
-    });
+    }, () => busyBtn(el, false));
     return true;
   });
   hook("act", (act, el, id) => {
@@ -49320,7 +49507,7 @@ hook("boot", boot);
     ensureName(async () => {
       try { addRows(q.group_id, await api.addItems([{group_id: q.group_id, kind: "answer", ref_id: qid, title: str(body, 300), data: {v: 1, body}}])); if (ta) ta.value = ""; drawThread(); patch(q.group_id); }
       catch(err) { toast(err.message); busyBtn(btn, false); }
-    });
+    }, () => busyBtn(btn, false));
   });
 
   /* Project Tasks (groups.sql 1.13) */
@@ -49484,6 +49671,9 @@ hook("boot", boot);
     S.mineBusy = true; const id = myId(); mineRows();
     try {
       const gs = await api.groups() || [], names = {}; gs.forEach(g => { names[g.id] = g.name; });
+      // A group opened earlier but not on screen now isn't listened to, so its tasks are read again here (loadPT also
+      // says when one was just given to you)
+      await Promise.all(gs.filter(g => ptX(g.id) && S.subT !== g.id).map(g => loadPT(g.id)));
       const rows = gs.length ? await api.ptMine() || [] : [], gids = [...new Set(rows.map(r => r.group_id))];
       const lists = gids.length ? await api.ptListsIn(gids) || [] : [];
       if (myId() !== id) return;
@@ -49582,15 +49772,15 @@ hook("boot", boot);
     S.unsubT = api.listenTasks(gid, () => { clearTimeout(S.ptT); S.ptT = setTimeout(() => loadPT(gid), 400); });
   }
 
-  /* Changing things */
+  /* Changing things (each says true once it's saved or waiting to be sent, and false when it couldn't be done) */
   function ptMutate(gid, id, patch){
-    const x = ptX(gid), i = x ? x.tasks.findIndex(t => t.id === id) : -1; if (i < 0) return Promise.resolve();
+    const x = ptX(gid), i = x ? x.tasks.findIndex(t => t.id === id) : -1; if (i < 0) return Promise.resolve(false);
     const snap = x.tasks[i], was = snap.status;
     x.tasks[i] = Object.assign(GTL.applyPatch(snap, patch, myId(), new Date().toISOString()), snap._out ? {_out: true} : {});
     const wait = () => { const base = {}; Object.keys(patch).forEach(k => { base[k] = snap[k] == null ? null : snap[k]; });
       outAdd({k: "ptUpd", gid, task: id, patch: Object.assign({}, patch), base, title: snap.title}); deriveMineFor(gid); ptRefresh(gid);
       if (patch.status === "done" && was !== "done") toast(`Done: ${str(snap.title, 50)}. ${OUT_PEND}.`); };
-    if (offNow() || outWaits(id)) { wait(); return Promise.resolve(); }
+    if (offNow() || outWaits(id)) { wait(); return Promise.resolve(true); }
     ptPendAdd(id); deriveMineFor(gid); ptRefresh(gid);
     return api.ptUpd(id, patch).then(row => {
       ptPendDone(id);
@@ -49598,13 +49788,15 @@ hook("boot", boot);
       if (j >= 0 && row && !S.ptPend.has(id)) x.tasks[j] = row;
       deriveMineFor(gid); ptRefresh(gid);
       if (patch.status === "done" && was !== "done") ptCelebrate(gid, id, was);
+      return true;
     }).catch(e => {
       ptPendDone(id);
-      if (netErr(e)) { goOffline(); wait(); if (ui.tab === "groups") render(); return; }
+      if (netErr(e)) { goOffline(); wait(); if (ui.tab === "groups") render(); return true; }
       const j = x.tasks.findIndex(t => t.id === id);
       if (j >= 0) x.tasks[j] = snap;
       deriveMineFor(gid); ptRefresh(gid); toast(e.message);
-      if (!/permission|isn't there|only the/i.test(e.message)) return; loadPT(gid);
+      if (/permission|isn't there|only the/i.test(e.message)) loadPT(gid);
+      return false;
     });
   }
   function ptCelebrate(gid, id, was){
@@ -49763,6 +49955,7 @@ hook("boot", boot);
         if (dlg.open) dlg.close();
         confirmSheet("Delete This Task?", `${t.title} is removed for the whole group.`, "Delete", async () => {
           const xx = ptX(t.group_id); if (!xx) return; const i = xx.tasks.findIndex(k => k.id === id), snap = xx.tasks[i];
+          if (i < 0) { loadPT(t.group_id); return; }   // someone else deleted it while this was asking
           xx.tasks.splice(i, 1); deriveMineFor(t.group_id); ptRefresh(t.group_id);
           if (offNow() || outWaits(id)) { outAdd({k: "ptDel", gid: t.group_id, task: id, title: t.title}); ptRefresh(t.group_id); toast(isTmp(id) ? "Task deleted" : `Task deleted. ${OUT_PEND}.`); return; }
           try { await api.ptDel(id); toast("Task deleted"); } catch(e) { if (netErr(e)) { goOffline(); outAdd({k: "ptDel", gid: t.group_id, task: id, title: t.title}); if (ui.tab === "groups") render(); return; } xx.tasks.splice(Math.min(i, xx.tasks.length), 0, snap); deriveMineFor(t.group_id); ptRefresh(t.group_id); toast(e.message); } });
@@ -49949,6 +50142,13 @@ hook("boot", boot);
     try { await api.block(id); } catch(e) { if (!(e && (e.setup || /duplicate|23505/i.test(String(e.message))))) { } }
     if (ui.grp) patch(ui.grp);
   }
+  // blocked or unblocked in Friends: what groups hide follows
+  function setBlocked(id, on){
+    if (S.blocksFor !== myId()) S.blocked = new Set(localBlocks());   // (groups haven't loaded yet: loadBlocks reads the rest then)
+    if (on) S.blocked.add(id); else S.blocked.delete(id);
+    saveBlocks();
+    if (ui.grp) loadGroup(ui.grp);
+  }
   async function unblockUser(id){
     S.blocked.delete(id); saveBlocks();
     try { await api.unblock(id); } catch(e) {}
@@ -50001,10 +50201,13 @@ hook("boot", boot);
 
   /* Messages: reactions and pins */
   function pinsHtml(g){
-    const list = (S.msgs[g.id] || []).filter(m => m.pinned && !S.blocked.has(m.user_id));
+    const all = S.msgs[g.id] || [], have = new Set(all.map(m => m.id));
+    const list = all.concat((S.pins[g.id] || []).filter(m => !have.has(m.id))).filter(m => m.pinned && !S.blocked.has(m.user_id));
     if (!list.length) return `<div id="grpPins"></div>`;
     return `<ul class="grp-pins" id="grpPins" aria-label="Pinned messages">${list.map(m => `<li>${I_PIN}<div><span class="mini">Pinned · ${esc(m.user_id === myId() ? "You" : m.author_name || "Member")}</span><p>${esc(str(m.body, 300))}</p></div>${canPin(g, m) ? `<button class="link-btn" data-act="grp-pin" data-id="${esc(m.id)}">Unpin</button>` : ""}</li>`).join("")}</ul>`;
   }
+  // The messages before the ones shown, a part at a time (Pro groups keep their whole history)
+  const olderHtml = g => `<div id="grpMsgMore" style="margin-top:10px;text-align:center"${S.msgMore[g.id] ? "" : " hidden"}><button type="button" class="btn small" data-act="grp-msg-older" data-id="${esc(g.id)}">Show Older Messages</button></div>`;
   function msgsHtml(g){
     const owner = isOwner(g), ext = extOf(g.id), all = S.msgs[g.id], list = all && all.filter(m => !S.blocked.has(m.user_id));
     if (!list) return loadingLine(g.id);
@@ -50042,6 +50245,7 @@ hook("boot", boot);
       ${pinsHtml(g)}
       <form class="grp-post" id="grpPost" data-gid="${esc(g.id)}"><textarea id="grpMsgIn" rows="2" maxlength="2000" aria-label="Write a message to the group"${keys ? ` aria-describedby="grpPostHint"` : ""} placeholder="Write to the group…">${esc(S.drafts[g.id] || "")}</textarea><button type="submit" class="btn primary small">Post</button>${keys ? `<span class="mini grp-post-hint" id="grpPostHint">Press ${/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "") ? "⌘" : "Ctrl"}+Enter to post</span>` : ""}</form>
       <ul class="grp-msgs" id="grpMsgList" aria-live="polite">${msgsHtml(g)}</ul>
+      ${olderHtml(g)}
       ${days ? `<p class="mini" style="margin:8px 0 0">Messages are kept ${days} days in Free groups. ${freeGrpAct(g, kind, "Pro keeps your group's message history for good.", "to keep them all.")}</p>` : ""}</section>`;
   }
   // Pick a colour
@@ -50097,7 +50301,7 @@ hook("boot", boot);
       <ul class="grp-members">${ms.map(m => {
         const st = ext ? streakOf(ext, m.user_id) : 0, bd = ext ? badgesFor(g, m.user_id) : [], me2 = m.user_id === myId();
         if (!me2 && S.blocked.has(m.user_id)) return `<li class="blocked">${av(m.display_name, m.user_id)}<span class="nm">${esc(m.display_name || "Member")} <span class="pill">Blocked</span></span><button class="btn small" data-act="grp-unblock" data-id="${esc(m.user_id)}">Unblock</button>${owner ? `<button class="x-btn" data-act="grp-member-del" data-id="${esc(m.user_id)}" aria-label="Remove ${esc(m.display_name)} from the group">${CLOSE}</button>` : ""}</li>`;
-        return `<li>${av(m.display_name, m.user_id)}<span class="nm">${esc(m.display_name || "Member")}${m.badge ? gxBadgeIcon(m) : ""}${bd.some(b => b[0] === "champ") ? CHAMP_CROWN : ""}${me2 ? ` <span class="mini">(You)</span>` : ""}${bd.some(b => b[0] !== "champ") || gxBadgeLabel(m) ? `<span class="grp-badges">${gxBadgeLabel(m)}${bd.filter(b => b[0] !== "champ").map(b => `<span class="grp-badge ${b[0]}" title="${esc(b[2])}">${esc(b[1])}</span>`).join("")}</span>` : ""}${st >= 2 && !bd.some(b => b[0] === "streak") ? `<span class="mini">${st}-day streak</span>` : ""}</span>${isProj(g) && roleOf(g.id, m.user_id) ? `<span class="pill gk-role">${esc(GK.roleLabel(roleOf(g.id, m.user_id)))}</span>` : ""}${m.role === "owner" ? `<span class="pill">Owner</span>` : ""}${me2 ? "" : `<details class="grp-more g2-mm"><summary class="g2-dots" aria-label="More for ${esc(m.display_name || "this member")}">⋯</summary><div class="grp-menu"><button class="btn" data-act="grp-report" data-kind="member" data-id="${esc(m.user_id)}">Report or Block</button>${owner ? `<button class="btn" data-act="grp-member-del" data-id="${esc(m.user_id)}">Remove from Group</button>` : ""}</div></details>`}</li>`; }).join("")}</ul>
+        return `<li>${av(m.display_name, m.user_id)}<span class="nm">${esc(m.display_name || "Member")}${m.badge ? gxBadgeIcon(m) : ""}${bd.some(b => b[0] === "champ") ? CHAMP_CROWN : ""}${me2 ? ` <span class="mini">(You)</span>` : ""}${bd.some(b => b[0] !== "champ") || gxBadgeLabel(m) ? `<span class="grp-badges">${gxBadgeLabel(m)}${bd.filter(b => b[0] !== "champ").map(b => `<span class="grp-badge ${b[0]}" title="${esc(b[2])}">${esc(b[1])}</span>`).join("")}</span>` : ""}${st >= 2 && !bd.some(b => b[0] === "streak") ? `<span class="mini">${st}-day streak</span>` : ""}</span>${isProj(g) && roleName(g.id, m.user_id) ? `<span class="pill gk-role">${esc(roleName(g.id, m.user_id))}</span>` : ""}${m.role === "owner" ? `<span class="pill">Owner</span>` : ""}${me2 ? "" : `<details class="grp-more g2-mm"><summary class="g2-dots" aria-label="More for ${esc(m.display_name || "this member")}">⋯</summary><div class="grp-menu"><button class="btn" data-act="grp-report" data-kind="member" data-id="${esc(m.user_id)}">Report or Block</button>${owner ? `<button class="btn" data-act="grp-member-del" data-id="${esc(m.user_id)}">Remove from Group</button>` : ""}</div></details>`}</li>`; }).join("")}</ul>
       ${(k => k ? `<p class="mini" style="margin:8px 0 0">Free groups hold up to ${freeGrpLim("groupMembers")} members (${ms.length} now). ${freeGrpAct(g, k, "Pro groups hold up to 100 members.", "for up to 100.")}</p>` : "")(freeGrpKind(g))}</section>`;
   }
   // The header (with the section tabs) is redrawn only when it would look different. A fresh copy used to land with its
@@ -50121,6 +50325,7 @@ hook("boot", boot);
     if (isProj(g)) { swapEl("grpOverview", overviewHtml(g)); swapEl("grpFiles", linksHtml(g)); swapEl("grpMinutes", minutesHtml(g)); }
     else { swapEl("grpChallenge", challengeHtml(g)); swapEl("grpBattle", battleHtml(g)); swapEl("grpDecks", decksHtml(g)); swapEl("grpQuizzes", quizzesHtml(g)); swapEl("grpWeak", weakHtml(g)); swapEl("grpQA", qaHtml(g)); swapEl("grpCheckin", checkinHtml(g)); }
     swapEl("grpOut", outHtml(gid)); swapEl("grpSessions", sessionsHtml(g)); swapEl("grpTasks", tasksHtml(g)); swapPT(g); swapEl("grpMembers", membersHtml(g)); swapEl("grpPins", pinsHtml(g)); drawThread();
+    { const mo = $("#grpMsgMore"); if (mo) mo.hidden = !S.msgMore[gid]; }
     const ml = $("#grpMsgList"); if (ml) { const h = msgsHtml(g), k = drawKey(h); if (!(ml._mk === k && ml._mo === ml.innerHTML)) { ml.innerHTML = h; ml._mk = k; ml._mo = null; requestAnimationFrame(() => requestAnimationFrame(() => { if (ml._mk === k) ml._mo = ml.innerHTML; })); } }   // unchanged messages stay put (as replaceKeep)
     const eb = $(".grp-err", root); if (eb && !S.errG[gid]) eb.remove();
     refreshFab();
@@ -50131,7 +50336,8 @@ hook("boot", boot);
     const id = online() ? myId() : "";
     if (S.uid === id) return;
     unsubscribe();
-    Object.assign(S, {uid: id, groups: null, members: {}, items: {}, msgs: {}, err: "", setup: false, errG: {}, name: undefined, shares: null, drafts: {}, changed: {}, linkChecked: {}, linkNew: {}, ext: {}, lb: {}, rep: {}, pick: "", blocked: new Set(), blocksFor: "", pt: {}, peer: {}, miss: {}, ptPend: new Map(), mine: {}, mineFor: "", mineAt: 0, mineOff: false});
+    Object.assign(S, {uid: id, groups: null, members: {}, items: {}, msgs: {}, err: "", setup: false, errG: {}, name: undefined, shares: null, drafts: {}, changed: {}, linkChecked: {}, linkNew: {}, ext: {}, lb: {}, rep: {}, pick: "", blocked: new Set(), blocksFor: "", pt: {}, peer: {}, miss: {}, ptPend: new Map(), mine: {}, mineFor: "", mineAt: 0, mineOff: false,
+      news: {}, newsRaw: {}, newsMax: {}, newsGroups: null, icons: {}, binned: null, pins: {}, msgN: {}, msgMore: {}});
     ui.grp = null; checked = false; updateNavBadge();
   }
   // The app tour's example (see tourDemo)
@@ -50336,7 +50542,7 @@ hook("boot", boot);
       ensureName(async () => {
         try { const gid = await api.join(code); S.groups = null; toast(`You joined ${pv.name}`); if (dlg.open) dlg.close(); openGroup(gid || pv.id); await loadGroups(); askColorSoon(gid || pv.id); }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -50430,7 +50636,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
         if (gcolor && gcolor !== String(g.color || "").toUpperCase()) patchG.color = gcolor;
         const shown = new Set(fd.getAll("feat").map(String)), hidden = GFEAT[proj ? "project" : "study"].map(x => x[0]).filter(k => !shown.has(k))
           .concat(GXFEAT[proj ? "project" : "study"].map(x => x[0]).filter(k => typeof gxOn === "function" && gxOn(g) ? !shown.has(k) : hiddenOf(g).has(k)));
-        if (hidden.join() !== [...hiddenOf(g)].filter(k => GFEAT[proj ? "project" : "study"].some(x => x[0] === k)).join()) patchG.hidden_features = hidden;
+        const known = GFEAT[proj ? "project" : "study"].concat(GXFEAT[proj ? "project" : "study"]).map(x => x[0]);
+        if (hidden.slice().sort().join() !== [...hiddenOf(g)].filter(k => known.includes(k)).sort().join()) patchG.hidden_features = hidden;
         if (proj) { if (due !== (g.project_due || "")) patchG.project_due = due || null; }
         else if (goal !== (Number(g.weekly_goal) || 0)) patchG.weekly_goal = goal;
         (async () => { try {
@@ -50462,7 +50669,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
           askColorSoon(gid); toast(`${name} is ready. Invite your ${kind === "project" ? "team" : "classmates"}.${note}`, null, {label: "Invite", fn: () => inviteSheet(groupOf(gid))});
         }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
     {
@@ -50525,11 +50732,11 @@ ${kindPreview("study")}${kindPreview("project")}`;
     }
     if (!edit) return;
     $("#grpNewCode").addEventListener("click", async e => {
-      busyBtn(e.currentTarget, true);
-      try { g.invite_code = await api.newCode(g.id); toast(`New invite code: ${g.invite_code}`); newGroupSheet(g); } catch(err) { busyBtn(e.currentTarget, false); toast(err.message); }
+      const b = e.currentTarget; busyBtn(b, true);   // (currentTarget is empty again after the wait)
+      try { g.invite_code = await api.newCode(g.id); toast(`New invite code: ${g.invite_code}`); newGroupSheet(g); } catch(err) { busyBtn(b, false); toast(err.message); }
     });
     $("#grpDel").addEventListener("click", () => confirmSheet(`Delete ${g.name}?`, "This removes the group, its message board and everything shared in it for all members. Copies people added to their own boards and flashcards stay. You can restore it for 30 days under Recently Deleted Groups.", "Delete Group", async () => {
-      try { await api.deleteGroup(g.id); S.groups = (S.groups || []).filter(x => x.id !== g.id); ui.grp = null; unsubscribe(); render(); toast(`Deleted ${g.name}. You can restore it for 30 days.`); loadGroups(true); } catch(e) { toast(e.message); }
+      try { await api.deleteGroup(g.id); dropGroup(g.id); ui.grp = null; unsubscribe(); render(); toast(`Deleted ${g.name}. You can restore it for 30 days.`); loadGroups(true); } catch(e) { toast(e.message); }
     }));
   }
   function inviteSheet(g){
@@ -50571,7 +50778,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
           if (ex) await api.updateItem(ex.id, {title: str(d.name, 300), data: p}); else await api.addItems([{group_id: g.id, kind: "deck", ref_id: d.id, title: str(d.name, 300) || "Deck", data: p}]);
           if (dlg.open) dlg.close(); toast(ex ? `Updated ${d.name} in ${g.name}` : `Shared ${d.name} with ${g.name}`); loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -50605,7 +50812,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
           if (rows && S.items[g.id]) { S.items[g.id] = rows.concat(S.items[g.id]); indexItems(g.id, S.items[g.id]); patch(g.id); }
           loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
     const upd = () => { const n = $$("#grpTL input:checked").length; $("#grpTGo").textContent = n ? `Share ${plural(n, "Deadline")}` : "Share"; };
@@ -50699,9 +50906,9 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "grp-more-feats": { const gg = groupOf(id); if (!gg || !isOwner(gg)) return true; newGroupSheet(gg); setTimeout(() => { const f = dlg.querySelector(".grp-feats"); if (f) f.scrollIntoView({block: "start", behavior: "smooth"}); }, 60); return true; }
       case "grp-invite": inviteSheet(groupOf(id) || g); return true;
       case "grp-leave": if (g) confirmSheet(`Leave ${g.name}?`, `You'll stop seeing its decks, quizzes, sessions and messages. Anything you added to your own board or flashcards stays. ${isHub(g) ? "You can join again from the course's page." : "You can rejoin with the invite code."}`, "Leave Group", async () => {
-        try { await api.removeMember(g.id, myId()); S.groups = (S.groups || []).filter(x => x.id !== g.id); ui.grp = null; unsubscribe(); render(); toast(`You left ${g.name}`); } catch(e) { toast(e.message); } }); return true;
+        try { await api.removeMember(g.id, myId()); dropGroup(g.id); ui.grp = null; unsubscribe(); render(); toast(`You left ${g.name}`); } catch(e) { toast(e.message); } }); return true;
       case "grp-member-del": { const m = g && (S.members[g.id] || []).find(x => x.user_id === id); if (!m) return true;
-        confirmSheet(`Remove ${m.display_name || "This Member"}?`, `They'll stop seeing ${g.name}. What they shared stays unless you remove it. They could rejoin with the invite code, so make a new code in Edit Group if needed.`, "Remove", async () => {
+        confirmSheet(`Remove ${m.display_name || "This Member"}?`, `They'll stop seeing ${g.name}. What they shared stays unless you remove it. They can't rejoin, even with the invite code.`, "Remove", async () => {
           try { await api.removeMember(g.id, id); S.members[g.id] = (S.members[g.id] || []).filter(x => x.user_id !== id); patch(g.id); toast(`Removed ${m.display_name || "member"}`); } catch(e) { toast(e.message); } }); return true; }
       case "grp-deck-share": { const d = state.decks[id]; if (d) deckShareSheet(d); return true; }
       case "grp-file-deck": { const d = state.decks[id]; if (d) deckFileSheet(d); return true; }
@@ -50739,10 +50946,10 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "grp-unblock": unblockUser(id); return true;
       case "grp-color": { const gg = groupOf(id); if (gg) colorSheet(gg, false); return true; }
       case "grp-msg-del": { const m = g && (S.msgs[g.id] || []).find(x => x.id === id); if (!m) return true;
-        if (m._out) { outAdd({k: "unpost", gid: g.id, msg: m.id}); S.msgs[g.id] = (S.msgs[g.id] || []).filter(x => x.id !== m.id); patch(g.id); toast("Message not sent"); return true; }
+        if (m._out) { outAdd({k: "unpost", gid: g.id, msg: m.id}); msgDrop(g.id, m.id); patch(g.id); toast("Message not sent"); return true; }
         confirmSheet("Delete Message?", "It's removed for everyone in the group.", "Delete", async () => {
-          if (offNow()) { outAdd({k: "unpost", gid: g.id, msg: m.id}); S.msgs[g.id] = (S.msgs[g.id] || []).filter(x => x.id !== m.id); patch(g.id); return; }
-          try { await api.unpost(m.id); S.msgs[g.id] = (S.msgs[g.id] || []).filter(x => x.id !== m.id); patch(g.id); } catch(e) { toast(e.message); } });
+          if (offNow()) { outAdd({k: "unpost", gid: g.id, msg: m.id}); msgDrop(g.id, m.id); patch(g.id); return; }
+          try { await api.unpost(m.id); msgDrop(g.id, m.id); patch(g.id); } catch(e) { toast(e.message); } });
         return true; }
       case "grp-share-quiz": if (g) shareQuizSheet(g); return true;
       case "fc-share": case "qz-share": {
@@ -50778,9 +50985,9 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "grp-tab": showTab(g, el.dataset.t); return true;
       case "grp-lb": if (g) { S.lb[g.id] = el.dataset.m === "quiz" ? "quiz" : "focus"; patch(g.id); } return true;
       case "grp-check-done": { const x = g && extOf(g.id), mine = x && x.checkins.find(c => c.user_id === myId() && c.day === todayISO()); if (!mine) return true;
-        mine.done = !mine.done; patch(g.id);
-        outSend({k: "checkin", gid: g.id, day: mine.day, plan: mine.plan, done: mine.done}, () => api.checkin(g.id, mine.day, mine.plan, mine.done), e => { toast(e.message); loadExtras(g.id); })
-          .then(ok => { if (mine.done) toast(ok ? "Nice work. Marked as done." : `Marked as done. ${OUT_PEND}.`); patch(g.id); });
+        const done = !mine.done; let failed = false; mine.done = done; patch(g.id);
+        outSend({k: "checkin", gid: g.id, day: mine.day, plan: mine.plan, done}, () => api.checkin(g.id, mine.day, mine.plan, done), e => { failed = true; mine.done = !done; toast(e.message); loadExtras(g.id); })
+          .then(ok => { if (done && !failed) toast(ok ? "Nice work. Marked as done." : `Marked as done. ${OUT_PEND}.`); patch(g.id); });
         return true; }
       case "grp-react-open": S.pick = S.pick === id ? "" : id; if (g) patch(g.id); return true;
       case "grp-react": { const x = g && extOf(g.id); if (!x) return true; const kind = el.dataset.k;
@@ -50789,9 +50996,13 @@ ${kindPreview("study")}${kindPreview("project")}`;
         S.pick = ""; patch(g.id);
         outSend({k: "react", gid: g.id, msg: id, kind, on: i < 0}, () => api.react(id, kind), e => { toast(e.message); loadExtras(g.id); }).then(() => patch(g.id));
         return true; }
-      case "grp-pin": { const m = g && (S.msgs[g.id] || []).find(x => x.id === id); if (!m) return true;
+      case "grp-pin": { const m = g && msgFind(g.id, id); if (!m) return true;
         const on = !m.pinned; m.pinned = on; patch(g.id);
         outSend({k: "pin", gid: g.id, msg: id, on}, () => api.pin(id, on), e => { m.pinned = !on; toast(e.message); patch(g.id); });
+        return true; }
+      case "grp-msg-older": { if (!g) return true;
+        busyBtn(el, true); S.msgN[g.id] = (S.msgN[g.id] || MSG_STEP) + MSG_STEP;
+        loadGroup(g.id).then(() => { busyBtn(el, false); if (document.activeElement === document.body && el.isConnected) el.focus({preventScroll: true}); });
         return true; }
       case "grp-upgrade": if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(el.dataset.r || ""); return true;
       case "grp-link-update": { const d = state.decks[id]; if (!d || !d.sharedFrom || !d.sharedFrom.code) return true;
@@ -50818,7 +51029,9 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const btn = $("button[type=submit]", e.target); busyBtn(btn, true);
     ensureName(async () => {
       S.posting = true;
-      const clear = () => { S.drafts[gid] = ""; const t2 = $("#grpMsgIn"); if (t2) t2.value = ""; };
+      // Only the words that were sent are taken out, and only from this group's box: what you typed while it was sending stays
+      const rest = v => { const t = String(v || "").trimStart(); return t.startsWith(body) ? t.slice(body.length).trimStart() : String(v || ""); };
+      const clear = () => { S.drafts[gid] = rest(S.drafts[gid]); const f = $("#grpPost"), t2 = $("#grpMsgIn"); if (f && t2 && f.dataset.gid === gid) t2.value = rest(t2.value); };
       // offline it waits on this device and shows in the list as sending
       const wait = () => { outAdd({k: "post", gid, tmp: "tmp-m" + uid(), body: body.slice(0, 2000)}); clear(); outApply(gid); patch(gid); };
       if (offNow()) wait();
@@ -50830,7 +51043,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       } catch(err) { if (netErr(err)) { goOffline(); wait(); if (ui.tab === "groups") render(); } else toast(err.message); }
       S.posting = false;
       busyBtn($("#grpPost button[type=submit]"), false);
-    });
+    }, () => busyBtn(btn, false));
   });
   // Daily check-in
   document.addEventListener("submit", e => {
@@ -50847,7 +51060,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
         patch(gid);
       }
       busyBtn($("#grpCheck button[type=submit]"), false);
-    });
+    }, () => busyBtn(btn, false));
   });
   document.addEventListener("input", e => { if (e.target && e.target.id === "grpMsgIn" && ui.grp) S.drafts[ui.grp] = e.target.value; });
   document.addEventListener("keydown", e => {
@@ -50951,13 +51164,26 @@ ${kindPreview("study")}${kindPreview("project")}`;
   const PEND = "sb:grpPending";
   let watchT = 0, checked = false, outTicks = 0, askedIn = "";
   function takePending(){ try { const p = JSON.parse(localStorage.getItem(PEND) || "null"); if (p && Date.now() - p.at < 864e5) return p; localStorage.removeItem(PEND); } catch(e) {} return null; }
+  // A signed-in account answers the birthday question first (96-usernames.js): an invite that opened at the same moment took
+  // its place on screen. The link stays pending meanwhile, so it opens right after; refused, it isn't tried again on this page
+  let linkWait = false, linkNo = "";
+  function whenReady(fn){
+    if (!online() || !(window.SBUNAME && SBUNAME.ageReady)) { fn(); return; }
+    const id = myId(); if (linkWait || linkNo === id) return;
+    linkWait = true;
+    SBUNAME.ageReady().catch(() => true).then(ok => {
+      linkWait = false;
+      if (!ok) linkNo = id;
+      else if (!dlg.open && takePending()) fn();   // (else the next look opens it)
+    });
+  }
   function tick(){
     const p = takePending();
     const pub = p && window.SBSHARE && SBSHARE.can() && (p.kind === "share" || (p.kind === "deck" && !online()));
-    if (pub) { if (!dlg.open) { try { localStorage.removeItem(PEND); } catch(e) {} SBSHARE.open(p.code); } }
+    if (pub) { if (!dlg.open) whenReady(() => { try { localStorage.removeItem(PEND); } catch(e) {} SBSHARE.open(p.code); }); }
     else if (p) {
       if (online()) {
-        if (!dlg.open) { try { localStorage.removeItem(PEND); } catch(e) {} if (p.kind === "group") openGroupCode(p.code, p.from); else openDeckCode(p.code); }
+        if (!dlg.open) whenReady(() => { try { localStorage.removeItem(PEND); } catch(e) {} if (p.kind === "group") openGroupCode(p.code, p.from); else openDeckCode(p.code); });
       } else {
         const local = (!sbConfig() && sbLocalOnly()) || inPreview();
         // Signed out: ask once, after sign-in has had a moment to finish, and keep the invite so it opens once you're in
@@ -50977,7 +51203,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
         try {
           const gs = await api.groups() || []; if (!gs.length) return;
           const n = markChanges(await api.stamps(gs.map(g => g.id)) || []);
-          updateNavBadge(); S.newsGroups = gs; newsFetch(true);
+          S.newsGroups = gs; updateNavBadge(); newsFetch(true);
           if (n && ui.tab !== "groups") toast(`${plural(n, "shared item")} changed in your study groups`, null, {label: "View", fn: () => openGroup(Object.keys(S.changed).length === 1 ? Object.keys(S.changed)[0] : null)});
         } catch(e) {}
       })();
@@ -51019,7 +51245,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     };
     function split(tasks, members, roles, room, rnd){
       const load = {}, out = {}; members.forEach(m => { load[m] = 0; out[m] = []; });
-      const cap = m => Math.max(0.5, Number(room && room[m]) || 1);
+      // (someone who shared no free time at all gets the smallest share; someone who hasn't shared counts as average)
+      const cap = m => { const v = room ? room[m] : null; return v == null ? 1 : Math.max(0.25, Number(v) || 0); };
       const r = rnd || (() => 0.5);
       tasks.slice().sort((a, b) => String(a.due || "9999").localeCompare(String(b.due || "9999"))).forEach(t => {
         let best = null, bs = Infinity;
@@ -51052,17 +51279,20 @@ ${kindPreview("study")}${kindPreview("project")}`;
     }
     function nextWeekly(start, until, now){
       if (!(start > 0)) return null;
-      const WK = 7 * DAYMS; let t = start;
-      if (t < now - 2 * 3600000) t += Math.ceil((now - 2 * 3600000 - t) / WK) * WK;
+      // Counted in days on the calendar, so 5 PM stays 5 PM when the clocks change
+      const from = now - 2 * 3600000, at = k => { const d = new Date(start); d.setDate(d.getDate() + 7 * k); return d.getTime(); };
+      let k = Math.max(0, Math.floor((from - start) / (7 * DAYMS))); while (at(k) < from) k++;
+      const t = at(k);
       if (until && new Date(t) > new Date(until + "T23:59:59")) return null;
       return t;
     }
-    function contrib(tasks, members, minutes){
+    // The day something was finished where you are (the server keeps the time in UTC, which is already tomorrow in the evening)
+    const dayOf = s => { const d = new Date(s), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+    function contrib(tasks, members){
       return members.map(m => {
         const mine = tasks.filter(t => !t.deleted && t.assignee_id === m.user_id), done = mine.filter(t => t.status === "done");
-        const onTime = done.filter(t => !t.due_at || !t.completed_at || String(t.completed_at).slice(0, 10) <= String(t.due_at).slice(0, 10)).length;
-        const met = (minutes || []).filter(x => Array.isArray(x.attended) ? x.attended.includes(m.user_id) : false).length;
-        return {id: m.user_id, name: m.display_name || "Member", assigned: mine.length, done: done.length, onTime, meetings: met, titles: done.map(t => t.title)};
+        const onTime = done.filter(t => !t.due_at || !t.completed_at || dayOf(t.completed_at) <= String(t.due_at).slice(0, 10)).length;
+        return {id: m.user_id, name: m.display_name || "Member", assigned: mine.length, done: done.length, onTime, titles: done.map(t => t.title)};
       });
     }
     return {busyHex, freeAt, bestTimes, split, rubricLines, shareTopics, nextWeekly, contrib, SLOT, SLOTS, ROLE_WORDS};
@@ -51232,17 +51462,20 @@ ${kindPreview("study")}${kindPreview("project")}`;
   // How you share
   const shareMode = gid => { try { const v = localStorage.getItem(shareKey(gid)); return v === "1" || v === "auto" ? "auto" : v === "manual" ? "manual" : ""; } catch(e) { return ""; } };
   const sharing = gid => shareMode(gid) === "auto";
+  const hourAt = (d, h) => new Date(d).setHours(h, 0, 0, 0);
   // My busy half-hours for 14 days
   function myBusy(){
     const start = parse(todayISO()).getTime(), from = todayISO(), to = addDays(from, 13), busy = [];
     try { schOccurrences(from, to).forEach(o => { if (o.skipped || o.allDay || !o.start || !o.end) return; const a = new Date(`${o.date}T${o.start}`).getTime(), b = new Date(`${o.date}T${o.end}`).getTime(); if (b > a) busy.push([a, b]); }); } catch(e) {}
     const end = parse(addDays(from, 14)).getTime();
     Object.keys(S.ext).forEach(gid => { const x = extOf(gid); if (!x) return; x.rsvps.forEach(r => { const it = r.user_id === myId() && r.status === "yes" ? itemOf(r.item_id) : null; if (it && it.kind === "event" && !calCopy(it.id)) sessTimes(it, start, end).forEach(b => busy.push(b)); }); });
-    for (let i = 0; i < 14; i++) { const d0 = start + i * 864e5, day = new Date(d0); const at = (h, m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime(); busy.push([d0, at(7, 0)]); busy.push([at(23, 0), d0 + 864e5]); }
+    // (each day by the calendar, not 24 hours after the last: a day the clocks change is 23 or 25 hours long)
+    const d0 = new Date(start), at = (i, h) => new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i, h).getTime();
+    for (let i = 0; i < 14; i++) { busy.push([at(i, 0), at(i, 7)]); busy.push([at(i, 23), at(i + 1, 0)]); }
     return {from: start, hex: GXP.busyHex(start, busy)};
   }
   async function gxShareAvail(gid, quiet, picked){
-    const g = groupOf(gid); if (!g || !gxOn(g)) return;
+    const g = groupOf(gid); if (!g) return;   // (Find a Time is free in every group)
     const mine = picked || myBusy(), it = myItem(gid, "avail"), data = {v: 1, from: mine.from, hex: mine.hex};
     try {
       if (it) { const row = await api.updateItem(it.id, {title: "free", data}); Object.assign(it, row || {data}); }
@@ -51253,7 +51486,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
   // Kept fresh: once you've chosen to share
   function gxAvailRefresh(gid){
-    const g = groupOf(gid); if (!g || !gxOn(g) || !isProj(g) || !sharing(gid)) return;
+    const g = groupOf(gid); if (!g || !featOn(g, "findtime") || !sharing(gid)) return;
     const a = availOf(gid, myId()); if (a && Date.now() - ts(a.at) < 12 * 3600000 && a.from === parse(todayISO()).getTime()) return;
     gxShareAvail(gid, true);
   }
@@ -51266,7 +51499,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const enough = have >= 2;
     const best = enough ? GXP.bestTimes(avs, days, FT.mins, Date.now(), 3) : [];
     const hours = Array.from({length: 14}, (_, i) => 8 + i);
-    const cell = (d, h) => { const a = d.start + h * 3600000; let f = 0; avs.forEach(av => { if (GXP.freeAt(av, a, a + 3600000)) f++; }); return f; };
+    const cell = (d, h) => { const a = hourAt(d.start, h); let f = 0; avs.forEach(av => { if (GXP.freeAt(av, a, a + 3600000)) f++; }); return f; };
     const grid = avs.length ? `<div class="ft-grid" role="img" aria-label="How many people are free, by day and time"><span></span>${days.map(d => ftDay(d.start)).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map(d => { const f = cell(d, h); return `<span class="ft-c" style="--a:${Math.round(f / Math.max(1, avs.length) * 100)}%" title="${f} of ${avs.length} free"></span>`; }).join("")}`).join("")}</div>` : "";
     openSheet(`<div class="sheet pro-sheet">${head("Find a Time")}<div class="sheet-body">
       ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share Your Free Times</b><span class="mini">${tapWord()} the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
@@ -51282,11 +51515,11 @@ ${kindPreview("study")}${kindPreview("project")}`;
   function gxPickFree(g){
     const today = parse(todayISO()).getTime(), days = Array.from({length: 7}, (_, i) => new Date(new Date(today).setDate(new Date(today).getDate() + i)).getTime());
     const hours = Array.from({length: 14}, (_, i) => 8 + i);
-    const fromPlan = () => { const mine = myBusy(), on = new Set(); days.forEach((d, di) => hours.forEach(h => { const a = d + h * 3600000; if (a >= Date.now() - 3600000 && GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); })); return on; };
+    const fromPlan = () => { const mine = myBusy(), on = new Set(); days.forEach((d, di) => hours.forEach(h => { const a = hourAt(d, h); if (a >= Date.now() - 3600000 && GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); })); return on; };
     let filled = false;
     if (!PF || PF.gid !== g.id) {
       const mine = availOf(g.id, myId()), on = new Set();
-      if (mine) days.forEach((d, di) => hours.forEach(h => { const a = d + h * 3600000; if (GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); }));
+      if (mine) days.forEach((d, di) => hours.forEach(h => { const a = hourAt(d, h); if (GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); }));
       PF = {gid: g.id, on: mine ? on : fromPlan()}; filled = !mine;
     }
     const draw = () => {
@@ -51297,7 +51530,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     openSheet(`<div class="sheet pro-sheet">${head("Your Free Times")}<div class="sheet-body">
       <p style="margin:0">${filled ? "We filled in your free hours from your planner. " : ""}${tapWord()} or drag across hours to change them. Only free or busy is shared with the group, never what's in your plan.</p>
       <div class="pr-row"><span class="mini" id="pfN" style="flex:1"></span><button type="button" class="btn small" id="pfAuto">Fill In Automatically</button><button type="button" class="btn small" id="pfClear">Clear</button></div>
-      <div class="ft-grid pf-grid" id="pfGrid" role="group" aria-label="Your free hours"><span></span>${days.map(ftDay).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map((d, di) => { const past = d + (h + 1) * 3600000 <= Date.now(); return `<button type="button" class="pf-c" data-pf="${di}:${h}" aria-pressed="false" aria-label="${esc(new Date(d + h * 3600000).toLocaleString(undefined, {weekday: "long", hour: "numeric"}))}"${past ? " disabled" : ""}></button>`; }).join("")}`).join("")}</div>
+      <div class="ft-grid pf-grid" id="pfGrid" role="group" aria-label="Your free hours"><span></span>${days.map(ftDay).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map((d, di) => { const past = hourAt(d, h + 1) <= Date.now(); return `<button type="button" class="pf-c" data-pf="${di}:${h}" aria-pressed="false" aria-label="${esc(new Date(hourAt(d, h)).toLocaleString(undefined, {weekday: "long", hour: "numeric"}))}"${past ? " disabled" : ""}></button>`; }).join("")}`).join("")}</div>
       <p class="mini" style="margin:0">Fill In Automatically uses your classes, events and work blocks. ${shareMode(g.id) === "auto" ? "Right now your free times come from your planner automatically." : ""}</p>
     </div><div class="sheet-foot"><button type="button" class="btn" id="pfKeepAuto">Share Automatically Instead</button><span class="spacer"></span><button type="button" class="btn" id="pfBack">Back</button><button type="button" class="btn primary" id="pfSave">Share</button></div></div>`);
     draw();
@@ -51356,9 +51589,14 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const g = SP2 && groupOf(SP2.gid); if (!g) return;
     if (dlg.open) dlg.close();
     const all = Object.entries(SP2.plan).flatMap(([who, ids]) => ids.map(id => [id, who]));
-    for (const [id, who] of all) await ptMutate(g.id, id, {assignee_id: who});
-    toast(`Assigned ${all.length} task${all.length === 1 ? "" : "s"}`);
-    try { await api.post(g.id, `I split up the ${all.length} unassigned task${all.length === 1 ? "" : "s"} with Split the Work. Check Tasks for yours.`); } catch(e) {}
+    let n = 0, tried = 0;
+    for (const [id, who] of all) {
+      const x = ptX(g.id), t = x && x.tasks.find(k => k.id === id); if (!t || t.assignee_id) continue;   // gone, or someone took it meanwhile
+      tried++; if (await ptMutate(g.id, id, {assignee_id: who})) n++;
+    }
+    if (!n) { if (!tried) toast("Those tasks already have someone on them."); return; }   // (why one couldn't be assigned was just shown)
+    toast(n < tried ? `Assigned ${n} of ${tried} tasks. The rest couldn't be changed.` : `Assigned ${n} task${n === 1 ? "" : "s"}`);
+    try { await api.post(g.id, `I split up ${n === 1 ? "an unassigned task" : `${n} unassigned tasks`} with Split the Work. Check Tasks for yours.`); } catch(e) {}
   }
 
   /* Rubric Checklist */
@@ -51383,13 +51621,17 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
   async function gxRubricGo(){
     const g = RB && groupOf(RB.gid); if (!g) return;
-    const keep = RB.lines.filter((l, i) => { const c = dlg.querySelector(`[data-rb-i="${i}"]`); return !c || c.checked; });
+    const keep = RB.lines.map((l, i) => ({l, c: dlg.querySelector(`[data-rb-i="${i}"]`)})).filter(k => !k.c || k.c.checked);
     if (!keep.length) return;
     const go = $("#gxRbGo"); if (go) busyBtn(go, true);
     try {
-      const list = await api.ptNewList(g.id, "Rubric", g.course || ""); const x = ptX(g.id); if (x && list && !x.lists.some(l => l.id === list.id)) x.lists.push(list);
+      // (pressed again after some couldn't be added: the same list, and only the ones left)
+      const list = RB.list || (RB.list = await api.ptNewList(g.id, "Rubric", g.course || "")); const x = ptX(g.id); if (x && list && !x.lists.some(l => l.id === list.id)) x.lists.push(list);
       const due = teamDue(g) || (GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "");
-      for (const l of keep) await ptAddTask(g.id, list.id, "Check: " + l, "", due);
+      for (const k of keep) {
+        if (!await ptAddTask(g.id, list.id, "Check: " + k.l, "", due)) { if (go) busyBtn(go, false); return; }   // ptAddTask said why
+        if (k.c) { k.c.checked = false; k.c.disabled = true; }
+      }
       if (dlg.open) dlg.close(); toast(`Added ${keep.length} checklist task${keep.length === 1 ? "" : "s"}`);
     } catch(e) { if (go) busyBtn(go, false); toast(e.message); }
   }
@@ -51428,8 +51670,10 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const due = teamDue(g) || (GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "");
     try {
       const list = await ptDefaultList(g); if (!list) throw new Error("Couldn't start the task list. Try again.");
-      for (const k of t.tasks) await ptAddTask(g.id, list.id, k.title, "", due && k.off != null ? addDays(due, -Math.max(0, k.off)) : "");
-      toast(`Added ${t.tasks.length} tasks from ${t.name}`);
+      let n = 0;
+      for (const k of t.tasks) { if (!await ptAddTask(g.id, list.id, k.title, "", due && k.off != null ? addDays(due, -Math.max(0, k.off)) : "")) break; n++; }
+      if (n === t.tasks.length) toast(`Added ${n} tasks from ${t.name}`);
+      else if (n) toast(`Added ${n} of ${t.tasks.length} tasks from ${t.name}. The rest couldn't be added.`);   // (with none, ptAddTask said why)
     } catch(e) { toast(e.message); }
   }
 
@@ -51437,11 +51681,11 @@ ${kindPreview("study")}${kindPreview("project")}`;
   function gxReport(g){
     const x = ptX(g.id); if (!x) { toast("Tasks aren't ready yet. Try again in a moment."); return; }
     const act = new Set(x.lists.filter(l => !l.archived).map(l => l.id)), tasks = x.tasks.filter(t => act.has(t.list_id));
-    const ms = S.members[g.id] || [], mins = kindItems(g.id, "minutes").map(it => it.data || {});
-    const rows = GXP.contrib(tasks, ms, mins), real = GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "";
+    const ms = S.members[g.id] || [];
+    const rows = GXP.contrib(tasks, ms), real = GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "";
     const meetings = kindItems(g.id, "minutes").length;
     const html = `<div class="pp-page"><div class="pp-head"><div><h1>Contribution Report</h1><p>${esc(g.name)}${g.course ? " · " + esc(g.course) : ""}</p></div><div class="pp-box">${real ? `Due ${esc(fmtShort(real))}<br>` : ""}${tasks.filter(t => !t.deleted).length} tasks · ${meetings} meeting note${meetings === 1 ? "" : "s"}</div></div>
-      <section class="pp-gc"><table><thead><tr><th>Member</th><th>Role</th><th>Tasks done</th><th>On time</th>${meetings ? "<th>Meetings</th>" : ""}</tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(roleName(g.id, r.id) || "")}</td><td>${r.done} of ${r.assigned}</td><td>${r.onTime}</td>${meetings ? `<td>${r.meetings}</td>` : ""}</tr>`).join("")}</tbody></table></section>
+      <section class="pp-gc"><table><thead><tr><th>Member</th><th>Role</th><th>Tasks done</th><th>On time</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(roleName(g.id, r.id) || "")}</td><td>${r.done} of ${r.assigned}</td><td>${r.onTime}</td></tr>`).join("")}</tbody></table></section>
       <h2>What Each Person Finished</h2><div class="pp-plan">${rows.map(r => `<div class="pp-pd"><b>${esc(r.name)}</b><span>${esc(r.titles.slice(0, 14).join(" · ") || "Nothing marked done yet")}</span></div>`).join("")}</div>
       <div class="pp-foot"><span>Made by Studyboard from the group's own tasks and meeting notes. Every member can see this report.</span><span>${esc(new Date().toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"}))}</span></div></div>`;
     if (!(window.SBPRO && SBPRO.printRaw)) { toast("Printing isn't available here."); return; }
@@ -51527,7 +51771,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
 
   /* Live Quiz (study groups) */
-  const LQ = {gid: "", ch: null, ok: false, host: false, item: null, i: 0, reveal: false, answers: {}, mine: null, live: null, seen: 0};
+  const LQ = {gid: "", ch: null, ok: false, host: false, item: null, i: 0, reveal: false, answers: {}, mine: null, live: null, seen: ""};
   /* SECURITY: any group member can broadcast on the channel */
   const lqInt = (v, lo, hi) => { const x = Math.floor(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo; };
   const lqClean = p => {
@@ -51544,7 +51788,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     lqDisconnect();
     LQ.gid = g.id;
     const ch = c.channel("sbquiz:" + g.id, {config: {private: true, broadcast: {self: false, ack: false}}});
-    ch.on("broadcast", {event: "state"}, m => { const p = lqClean(m && m.payload); if (!p || LQ.host) return; LQ.live = Object.assign(p, {at: Date.now()}); if (p.i !== LQ.seen) { LQ.mine = null; LQ.seen = p.i; } lqDraw(); });
+    ch.on("broadcast", {event: "state"}, m => { const p = lqClean(m && m.payload); if (!p || LQ.host) return; LQ.live = Object.assign(p, {at: Date.now()}); const key = p.item + ":" + p.i; if (key !== LQ.seen) { LQ.mine = null; LQ.seen = key; } lqDraw(); });
+    ch.on("broadcast", {event: "end"}, () => { if (LQ.host) return; Object.assign(LQ, {live: null, mine: null, seen: ""}); lqDraw(); });
     ch.on("broadcast", {event: "ans"}, m => { const p = m && m.payload; if (!LQ.host || !p || p.i !== LQ.i || typeof p.u !== "string") return; LQ.answers[p.u] = Number(p.c); lqSend(); lqDraw(); });
     ch.on("broadcast", {event: "hello"}, () => { if (LQ.host) lqSend(); });
     try { ch.subscribe(st => { if (st === "SUBSCRIBED") { LQ.ok = true; try { ch.send({type: "broadcast", event: "hello", payload: {}}); } catch(e) {} } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") LQ.ok = false; lqDraw(); }); } catch(e) {}
@@ -51557,6 +51802,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const counts = q.options.map((o, k) => Object.values(LQ.answers).filter(v => v === k).length);
     try { LQ.ch.send({type: "broadcast", event: "state", payload: {item: LQ.item.id, title: LQ.item.title, i: LQ.i, n: qs.length, stem: str(q.stem, 400), options: q.options.map(o => str(o, 200)), reveal: LQ.reveal, correct: LQ.reveal ? q.correct : null, counts: LQ.reveal ? counts : null, answered: Object.keys(LQ.answers).length, host: S.name || ""}}); } catch(e) {}
   }
+  // The host is done: everyone else's question closes too
+  function lqEnd(){ if (LQ.ch) { try { LQ.ch.send({type: "broadcast", event: "end", payload: {}}); } catch(e) {} } Object.assign(LQ, {host: false, item: null}); lqDraw(); }
   setInterval(() => { if (LQ.host) lqSend(); }, 8000);
   function lqHtml(g){
     if (isProj(g)) return "";
@@ -51568,7 +51815,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       body = `<div class="lq-card"><span class="mini">You're hosting · Question ${LQ.i + 1} of ${qs.length} · ${Object.keys(LQ.answers).length} answered</span><b class="lq-stem">${esc(q.stem)}</b><ol class="lq-opts">${q.options.map((o, k) => `<li class="${LQ.reveal && (q.correct || []).includes(k) ? "right" : ""}">${esc(o)}${LQ.reveal ? ` <span class="mini">${Object.values(LQ.answers).filter(v => v === k).length}</span>` : ""}</li>`).join("")}</ol>
         <div class="row-actions"><button type="button" class="btn primary" data-act="gx-lq-next">${LQ.reveal ? (LQ.i < qs.length - 1 ? "Next Question" : "Finish") : "Show the Answer"}</button><button type="button" class="btn" data-act="gx-lq-stop">End Quiz</button></div></div>`;
     } else if (live) {
-      body = `<div class="lq-card"><span class="mini">${esc(live.host || "A member")} is running a live quiz · Question ${live.i + 1} of ${live.n}</span><b class="lq-stem">${esc(live.stem)}</b><div class="lq-opts btns">${(live.options || []).map((o, k) => `<button type="button" class="pr-kind${LQ.mine === k ? " on" : ""}${live.reveal && (live.correct || []).includes(k) ? " right" : live.reveal && LQ.mine === k ? " wrong" : ""}" data-act="gx-lq-ans" data-id="${k}"${live.reveal ? " disabled" : ""}><b>${esc(o)}</b>${live.reveal && live.counts ? `<span>${live.counts[k]} chose this</span>` : ""}</button>`).join("")}</div>${live.reveal ? `<p class="mini" style="margin:0">${LQ.mine == null ? "The answer is shown." : (live.correct || []).includes(LQ.mine) ? "You got it." : "Not this time. It's added to your review."}</p>` : ""}</div>`;
+      body = `<div class="lq-card"><span class="mini">${esc(live.host || "A member")} is running a live quiz · Question ${live.i + 1} of ${live.n}</span><b class="lq-stem">${esc(live.stem)}</b><div class="lq-opts btns">${(live.options || []).map((o, k) => `<button type="button" class="pr-kind${LQ.mine === k ? " on" : ""}${live.reveal && (live.correct || []).includes(k) ? " right" : live.reveal && LQ.mine === k ? " wrong" : ""}" data-act="gx-lq-ans" data-id="${k}"${live.reveal ? " disabled" : ""}><b>${esc(o)}</b>${live.reveal && live.counts ? `<span>${live.counts[k]} chose this</span>` : ""}</button>`).join("")}</div>${live.reveal ? `<p class="mini" style="margin:0">${LQ.mine == null ? "The answer is shown." : (live.correct || []).includes(LQ.mine) ? "You got it." : "Not this time."}</p>` : ""}</div>`;
     } else body = quizzes.length ? `<p class="grp-none">Quiz each other live: one person hosts, everyone answers on their own device.</p>` : `<p class="grp-none">Share a quiz with the group first, then run it live here.</p>`;
     return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}" aria-label="Host a Live Quiz">Host a Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
   }
@@ -51653,8 +51900,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "gx-tp-done": { const gg = groupOf(ui.grp); if (gg) gxTopicDone(gg, id, el.dataset.t); return true; }
       case "gx-lq-start": if (g && need()) lqStartSheet(g); return true;
       case "gx-lq-go": { const it = itemOf(id), gg = it && groupOf(it.group_id); if (!gg) return true; if (dlg.open) dlg.close(); lqConnect(gg); Object.assign(LQ, {host: true, item: it, i: 0, reveal: false, answers: {}}); lqSend(); lqDraw(); return true; }
-      case "gx-lq-next": { if (!LQ.host || !LQ.item) return true; const qs = quizQs(LQ.item); if (!LQ.reveal) LQ.reveal = true; else if (LQ.i < qs.length - 1) { LQ.i++; LQ.reveal = false; LQ.answers = {}; } else { LQ.host = false; LQ.item = null; toast("Live quiz finished"); } lqSend(); lqDraw(); return true; }
-      case "gx-lq-stop": LQ.host = false; LQ.item = null; lqDraw(); return true;
+      case "gx-lq-next": { if (!LQ.host || !LQ.item) return true; const qs = quizQs(LQ.item); if (!LQ.reveal) LQ.reveal = true; else if (LQ.i < qs.length - 1) { LQ.i++; LQ.reveal = false; LQ.answers = {}; } else { lqEnd(); toast("Live quiz finished"); return true; } lqSend(); lqDraw(); return true; }
+      case "gx-lq-stop": lqEnd(); return true;
       case "gx-lq-ans": { if (!LQ.live || LQ.live.reveal || !LQ.ch) return true; LQ.mine = Number(id); try { LQ.ch.send({type: "broadcast", event: "ans", payload: {i: LQ.live.i, c: LQ.mine, u: myId()}}); } catch(e) {} lqDraw(); return true; }
       case "gx-rv-ok": { const t = ptTaskOf(id); if (t) ptMutate(t.group_id, id, {status: "done"}); return true; }
       case "gx-rv-back": { const t = ptTaskOf(id); if (t) ptMutate(t.group_id, id, {status: "doing"}); return true; }
@@ -51739,7 +51986,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // visitor sees what was shared first, then the welcome and setup
     sharePending: () => { const p = takePending(); return !!p && (p.kind === "deck" || p.kind === "share") && !!window.SBSHARE && SBSHARE.can(); }};
   // For 97-sharing.js (public links and the Course Library)
-  window.SBGROUPS.share = {localQuiz, reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
+  window.SBGROUPS.share = {setBlocked, localQuiz, reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
     // the Assign Pro sheet for a group (from its call card)
     proSheet: gid => { const g = groupOf(gid); if (g) gxProSheet(g); },
@@ -51932,15 +52179,35 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       // (the check that asked is told no: left waiting, it held every later check, so publishing again showed nothing)
       if (refused() || yearsOld(iso) < 13) { if (then) then(0); closeUnderage(); return false; }
       const b = $("#bdSave"); if (b) b.disabled = true;
-      call("set_birthdate", {p_date: iso}).then(age => { ageKeep("ok"); if (dlg.open) dlg.close(); if (then) setTimeout(() => then(Number(age)), 0); })
-        .catch(e => { if (isUnder13(e)) { if (then) then(0); closeUnderage(); return; } answered = false; if (b) b.disabled = false; $("#bdMsg").textContent = rpcErr(e); });
+      call("set_birthdate", {p_date: iso}).then(age => { ageKeep("ok"); if (shown()) dlg.close(); if (then) setTimeout(() => then(Number(age)), 0); })
+        .catch(e => {
+          if (isUnder13(e)) { if (then) then(0); closeUnderage(); return; }
+          answered = false;
+          if (!shown()) { again(); return; }   // (closed while it was being saved)
+          if (b) b.disabled = false; $("#bdMsg").textContent = rpcErr(e);
+        });
       return false;
     });
-    const form = dlg.querySelector("#ageAsk");
+    const form = dlg.querySelector("#ageAsk"), shown = () => dlg.open && !!form && dlg.contains(form);
     const later = $("#bdLater"); if (later) later.addEventListener("click", () => { answered = true; leave(); });
-    // closed any other way without an answer: signed out too
-    // (if another sheet took its place, it is asked again next time instead)
-    dlg.addEventListener("close", function onClose(){ dlg.removeEventListener("close", onClose); if (!answered && form && dlg.contains(form)) leave(); });
+    // Closed any other way without an answer: signed out too. If another sheet took its place (an invite opening at the same
+    // moment), it is asked again as soon as that one closes: left there, nobody asked until Studyboard was reopened, and
+    // syncing, which waits for the answer, never started
+    const me = (who() || {}).id;
+    dlg.addEventListener("close", function onClose(){
+      if (!answered && dlg.open) return;   // (the event of a sheet that closed just before this one opened)
+      dlg.removeEventListener("close", onClose);
+      if (answered) return;
+      if (form && dlg.contains(form)) leave(); else again();
+    });
+    // (something else may be open by then: wait for that one to close too)
+    let back = false;
+    const again = () => { if (!back) { back = true; setTimeout(reask, 0); } };
+    const reask = () => {
+      if ((who() || {}).id !== me) { if (then) then(0); return; }
+      if (dlg.open) dlg.addEventListener("close", () => setTimeout(reask, 0), {once: true});
+      else askBirthday(then);
+    };
   }
   // Signing out quietly, after unsent changes are given a few seconds to reach the account
   async function leave(){
@@ -52091,7 +52358,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // "today", "yesterday", "3 days ago"
     function ago(iso, now){
       const t = Date.parse(iso || ""); if (!Number.isFinite(t)) return "";
-      const d = Math.floor(((now || Date.now()) - t) / 864e5);
+      // days on the calendar: last night is yesterday
+      const day = x => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); }, d = Math.round((day(now || Date.now()) - day(t)) / 864e5);
       return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 30 ? d + " days ago" : d < 60 ? "a month ago" : Math.floor(d / 30) + " months ago";
     }
     // The friend-link card on Groups: signed in, no friends or requests yet, not dismissed
@@ -52127,16 +52395,19 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     answer: (id, yes) => rpc("answer_friend", {p_user: id, p_accept: !!yes}),
     remove: id => rpc("remove_friend", {p_user: id}),
     code: fresh => rpc("my_friend_code", {p_new: !!fresh}),
-    block: async id => { const c = cli(); const r = await c.from("group_blocks").insert({blocked_id: id}); if (r && r.error && r.error.code !== "23505") throw fErr(r.error); }
+    block: async id => { const c = cli(); const r = await c.from("group_blocks").insert({blocked_id: id}); if (r && r.error && r.error.code !== "23505") throw fErr(r.error); },
+    blocked: () => rpc("my_blocked"),
+    unblock: async id => { const r = await cli().from("group_blocks").delete().eq("blocker_id", me().id).eq("blocked_id", id); if (r && r.error) throw fErr(r.error); }
   };
 
   /* State */
-  const S = {rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false, uid: ""};
+  // blocked: the people you've blocked, or null when the server can't list them yet (my_blocked is newer than the rest)
+  const S = {blocked: null, rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false, uid: ""};
   const HIDE = () => "studyboard:friendCard:" + ((me() || {}).id || "");
   const PEND = "studyboard:friendLink";
   const cardHidden = () => { try { return !!localStorage.getItem(HIDE()); } catch (e) { return false; } };
   const ready = () => (window.SBUNAME && SBUNAME.ageReady) ? SBUNAME.ageReady() : Promise.resolve(true);
-  function reset(){ Object.assign(S, {rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false}); }
+  function reset(){ Object.assign(S, {blocked: null, rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false}); }
   // Load the list (at most once a minute unless forced)
   function load(force){
     if (!live()) return Promise.resolve(null);
@@ -52146,8 +52417,9 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     S.loading = (async () => {
       try {
         if (!(await ready())) return null;
-        const rows = await api.list();
+        const [rows, bl] = await Promise.all([api.list(), api.blocked().catch(e => e.setup ? null : S.blocked)]);
         if (S.uid !== id) return null;
+        S.blocked = Array.isArray(bl) ? bl.filter(r => r && typeof r.user_id === "string") : null;
         S.rows = Array.isArray(rows) ? rows : []; S.lists = FRIENDS.split(S.rows); S.err = ""; S.setup = false; S.at = Date.now();
       } catch (e) { S.err = e.message; S.setup = !!e.setup; S.at = Date.now(); if (!S.rows) S.rows = []; }
       finally { S.loading = null; }
@@ -52225,6 +52497,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       ${L.incoming.length ? sec("Requests", L.incoming.length, incoming) : ""}
       ${sec("Friends", L.friends.length, friends || `<li class="frd-empty mini">${S.rows == null ? "Loading…" : "No friends yet. Add someone by their @username or friend code, or give them yours."}</li>`)}
       ${L.sent.length ? sec("Sent", L.sent.length, sent) : ""}
+      ${S.blocked && S.blocked.length ? sec("Blocked", S.blocked.length, S.blocked.map(r => row(r, "", `<button type="button" class="btn small" data-act="frd-unblock" data-id="${esc(r.user_id)}">Unblock</button>`)).join("")) : ""}
       <p class="hint-line">Friends see your display name and @username. Nobody can search for you: they need your exact username or your link.</p>`;
   }
   const sheetOpen = () => dlg.open && !!dlg.querySelector("#frdSheet");
@@ -52307,7 +52580,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   /* Actions */
   hook("act", (act, el) => {
     if (!/^frd-/.test(act)) return false;
-    const id = el && el.dataset ? el.dataset.id || "" : "", r = (S.rows || []).find(x => x.user_id === id), nm = r ? r.display_name || "this person" : "this person";
+    const id = el && el.dataset ? el.dataset.id || "" : "", r = (S.rows || []).concat(S.blocked || []).find(x => x.user_id === id), nm = r ? r.display_name || "this person" : "this person";
     const busy = fn => { if (el) el.disabled = true; return Promise.resolve().then(fn).catch(e => { say(e.message, true); toast(e.message); }).finally(() => { if (el && el.isConnected) el.disabled = false; }); };
     switch (act) {
       case "frd-open": if (dlg.open) dlg.close(); setTimeout(() => openFriends(), 0); return true;
@@ -52320,10 +52593,15 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         });
         return true;
       case "frd-block":
-        confirmSheet(`Block ${nm}?`, `This removes ${nm} as a friend, and neither of you can send the other a friend request. In study groups you share, you won't see what they post. You can unblock them from a group's member list.`, "Block", () => {
-          api.block(id).then(() => { toast(`Blocked ${nm}.`); S.at = 0; setTimeout(() => openFriends(), 60); }, e => toast(e.message));
+        confirmSheet(`Block ${nm}?`, `This removes ${nm} as a friend, and neither of you can send the other a friend request. In study groups you share, you won't see what they post. You can unblock them ${S.blocked ? "in Friends" : "from a group's member list"}.`, "Block", () => {
+          api.block(id).then(() => { const G = window.SBGROUPS && SBGROUPS.share; if (G && G.setBlocked) G.setBlocked(id, true); toast(`Blocked ${nm}.`); S.at = 0; setTimeout(() => openFriends(), 60); }, e => toast(e.message));
         });
         return true;
+      case "frd-unblock": busy(async () => {
+        const G = window.SBGROUPS && SBGROUPS.share;
+        await api.unblock(id); if (G && G.setBlocked) G.setBlocked(id, false);
+        say(`Unblocked ${nm}. You can ask each other to be friends again.`); await load(true);
+      }); return true;
       // the code itself, to paste or read out; Share sends it in a message (with a link that opens it, for whoever's on a phone)
       case "frd-copy": {
         const G = window.SBGROUPS && SBGROUPS.share;
@@ -52429,7 +52707,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     if (r && r.error) { const err = new Error(missing(r.error) ? srvSetup("Sending to friends", "friend-shares.sql") : words(r.error)); err.setup = missing(r.error); throw err; }
     return r ? r.data : null;
   }
-  const S = {uid: "", seen: new Set(), chan: null, busy: false, setup: false, at: 0, rows: []};
+  const S = {uid: "", seen: new Set(), chan: null, busy: false, setup: false, at: 0, rows: [], kept: [], told: new Set()};
   /* What's already been offered is kept on this device (per account), so a send shows once: put off with Later, closed with ✕,
      Esc or a tap outside, it waits in Sent to You instead of popping up again on every reload. A send drops off once it's
      gone from the waiting list (added, declined or past its 30 days) */
@@ -52443,6 +52721,21 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       localStorage.setItem(seenKey(S.uid), JSON.stringify(o));
     } catch (e) {}
   }
+
+  /* What you tapped Add on, kept on this device until your copy is saved: the server hands it over once and then forgets it. If saving
+     was cut short (Studyboard closed, no connection, storage full), it's back in Sent to You, and Add there finishes it. */
+  const keptKey = () => "fsKept:" + S.uid, SAVING = new Set(), MINE = new Set();   // MINE: tapped in this tab
+  let keepQ = Promise.resolve();
+  const keep = fn => { const k = keptKey(), uid = S.uid; keepQ = keepQ.then(async () => {
+    const was = await idbGet(k), l = Array.isArray(was) ? was.filter(x => x && x.r && x.r.id && x.res) : [], next = fn ? fn(l) : l;
+    if (S.uid === uid) S.kept = next;
+    if (fn) await idbSet(k, next);
+  }).catch(() => {}); return Promise.race([keepQ, new Promise(res => setTimeout(res, 1500))]); };
+  const keepAdd = (r, res) => keep(l => l.filter(x => x.r.id !== r.id).concat([{r, res, at: Date.now()}]));
+  const keepDrop = id => keep(l => l.filter(x => x.r.id !== id));
+  // (a friend's recording can be downloaded for 3 days after Add; another tab may still be saving one from the last few minutes)
+  const unsaved = () => (S.kept || []).filter(x => { const age = Date.now() - x.at; return !SAVING.has(x.r.id) && age < (x.r.kind === "lecture" ? 3 : 30) * 864e5 && (MINE.has(x.r.id) || age > 3 * 60000); }).map(x => Object.assign({}, x.r, {half: true}));
+  const waitingAll = () => { const h = unsaved(); return h.concat(S.rows.filter(r => !h.some(x => x.id === r.id))); };
 
   /* What goes */
   function payloadOf(kind, ref){
@@ -52517,13 +52810,15 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   /* Receiving */
   async function check(){
     if (!live() || S.busy || S.setup) return;
-    const id = me().id; if (S.uid !== id) { S.uid = id; S.seen = seenLoad(id); listen(); }
+    const id = me().id; if (S.uid !== id) { S.uid = id; S.kept = []; S.seen = seenLoad(id); listen(); }
     S.busy = true;
     try {
       const rows = await rpc("my_friend_shares");
+      await keep();
       S.rows = Array.isArray(rows) ? rows.filter(r => r && r.id) : []; paintDot();
-      const todo = FS.fresh(rows, S.seen);
+      const todo = FS.fresh(rows, S.seen), half = unsaved().find(r => !S.told.has(r.id));
       if (todo.length) offer(todo);
+      else if (half) { S.told.add(half.id); toast(`“${half.title}” from ${half.from_name || "a friend"} wasn't saved yet`, null, {label: "View", fn: () => sheet(half, [])}); }
     } catch (e) { if (e.setup) S.setup = true; }
     finally { S.busy = false; S.at = Date.now(); }
   }
@@ -52539,16 +52834,19 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const where = r.kind === "map" ? "your concept maps" : r.kind === "quiz" ? "your quizzes" : r.kind === "lecture" ? "your recorded classes, with its recording, transcript and slides" : "your flashcards";
     openSheet(`<div class="sheet fs-sheet fs-in">${head(FS.line(r))}<div class="sheet-body">
       <div class="fs-card">${pic}<div class="fs-who"><b>${esc(r.title)}</b><span class="mini">${esc(r.info || FS.WHAT[r.kind])}${r.from_username ? ` · from @${esc(r.from_username)}` : ""}</span></div></div>
-      <p class="mini" style="margin:0">Add puts your own copy in ${where}. Choose Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.</p></div>
+      <p class="mini" style="margin:0">${r.half ? "You added this, but it stopped before your copy was saved. Add finishes it. " : ""}Add puts your own copy in ${where}. ${r.half ? "" : `Choose Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.`}</p></div>
       <div class="sheet-foot"><button type="button" class="btn" id="fsNo">No Thanks</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" id="fsYes">Add</button></div></div>`);
     const done = () => { if (rest && rest.length) setTimeout(() => offer(rest), 350); };
     const go = add => async e => {
       e.currentTarget.disabled = true;
       try {
-        const res = await rpc("take_friend_share", {p_id: r.id, p_add: add});
-        S.rows = S.rows.filter(x => x.id !== r.id); paintDot();
+        const had = (S.kept || []).find(x => x.r.id === r.id), res = had ? had.res : await rpc("take_friend_share", {p_id: r.id, p_add: add});
+        MINE.add(r.id);
+        if (add && !had && res && res.data) await keepAdd(r, res); else if (!add && had) await keepDrop(r.id);
+        S.rows = S.rows.filter(x => x.id !== r.id);
         if (dlg.open) dlg.close();
-        if (add) take(r, res); else toast("Okay, not added.");
+        if (add) save(r, res); else toast("Okay, not added.");
+        paintDot();
       } catch (err) { if (dlg.open) dlg.close(); toast(err.message, null, null, {error: true}); }
       done();
     };
@@ -52560,7 +52858,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   const narrow = () => !!(window.matchMedia && matchMedia("(max-width:639px)").matches);
   const ago = t => { const d = Math.max(0, Date.now() - new Date(t).getTime()), m = Math.round(d / 60000), h = Math.round(d / 3600000), n = Math.round(d / 86400000); return !t || !isFinite(d) ? "" : m < 60 ? (m <= 1 ? "just now" : m + " min ago") : h < 24 ? h + (h === 1 ? " hour ago" : " hours ago") : n === 1 ? "yesterday" : n + " days ago"; };
   function paintDot(){
-    const n = S.rows.length;
+    const n = waitingAll().length;
     document.querySelectorAll('[data-act="grp-share-menu"]').forEach(b => {
       let d = b.querySelector(".fs-dot");
       if (!n) { if (d) d.remove(); return; }
@@ -52570,25 +52868,33 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   }
   function menuOpt(){
     if (!live() || S.setup) return "";
-    const n = S.rows.length;
+    const n = waitingAll().length;
     return `<button type="button" class="sm-opt fs-inbox-opt" data-act="fs-inbox"><b>Sent to You${n ? ` <span class="fs-n">${n}</span>` : ""}</b><span class="mini">${n ? `${FS.plural(n, "thing")} from friends waiting for you` : "Decks, quizzes and maps your friends send you"}</span></button>`;
   }
   async function inbox(){
     openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body"><p class="mini" style="margin:0" role="status">Loading…</p></div></div>`);
-    try { const rows = await rpc("my_friend_shares"); S.rows = Array.isArray(rows) ? rows.filter(r => r && r.id) : []; paintDot(); }
+    try { const rows = await rpc("my_friend_shares"); S.rows = Array.isArray(rows) ? rows.filter(r => r && r.id) : []; await keep(); paintDot(); }
     catch (e) { if (dlg.open && dlg.querySelector(".fs-sheet")) openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body"><p style="margin:0" role="alert">${esc(e.message)}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`); return; }
     if (!dlg.open || !dlg.querySelector(".fs-sheet")) return;
     const g = G(), pic = r => { try { return g && g.avatar ? g.avatar("", r.from_user, r.from_name, r.from_face || "") : ""; } catch (e) { return ""; } };
-    const list = S.rows.map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : r.kind === "lecture" ? "Class recording" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
+    const list = waitingAll().map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : r.kind === "lecture" ? "Class recording" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
     openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body">
       ${list ? `<p class="mini" style="margin:0">Choose one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz, concept map or class recording, it shows up here until you add it.</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
-    dlg.querySelectorAll(".fs-open").forEach(b => b.addEventListener("click", () => { const r = S.rows.find(x => x.id === b.dataset.id); if (r) { S.seen.add(r.id); sheet(r, []); } }));
+    dlg.querySelectorAll(".fs-open").forEach(b => b.addEventListener("click", () => { const r = waitingAll().find(x => x.id === b.dataset.id); if (r) { S.seen.add(r.id); sheet(r, []); } }));
   }
-  // Their copy, made yours
+  // Saves it, then lets go of the copy kept on this device (one that couldn't be saved now stays, in Sent to You)
+  async function save(r, res){
+    if (SAVING.has(r.id)) return; SAVING.add(r.id);
+    let done = false; try { done = (await take(r, res)) !== false; } catch (e) { toast((e && e.message) || "That couldn't be added.", null, null, {error: true}); }
+    if (done) await keepDrop(r.id);
+    SAVING.delete(r.id); paintDot();
+  }
+  // Their copy, made yours. Gives false when it isn't saved but could be later.
   function take(r, res){
     const g = G(), data = res && res.data, by = String((res && res.from) || r.from_name || "A friend").slice(0, 60), meta = {by, v: r.created_at, friend: 1};
-    if (!data || !g) { toast("That couldn't be added. Ask them to send it again."); return; }
+    if (!data) { toast("That couldn't be added. Ask them to send it again."); return; }
+    if (!g) { toast("That couldn't be added just now. It's in Sent to You."); return false; }
     if (r.kind === "deck") {
       const p = g.cleanPayload(data); if (!p) { toast("That deck couldn't be read. Ask them to send it again."); return; }
       p.name = String(r.title || p.name).slice(0, 120);
@@ -52601,7 +52907,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         nd => { toast(`Added ${r.title} to your quizzes`, null, nd && nd.aiQuizzes && nd.aiQuizzes[0] && typeof startAiQuiz === "function" ? {label: "Take It", fn: () => startAiQuiz(nd.id, nd.aiQuizzes[0].id)} : null); }, true);
       return;
     }
-    if (r.kind === "lecture") { addLecture(r, data, by); return; }
+    if (r.kind === "lecture") return addLecture(r, res, data, by);
     if (r.kind === "map") {
       const rec = window.SBCMAPG && SBCMAPG.friendRec ? SBCMAPG.friendRec(data) : null;
       if (!rec || !window.SBCMAP || !SBCMAP.addMapCopy) { toast("That map couldn't be read. Ask them to send it again."); return; }
@@ -52609,13 +52915,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       try {
         const w = SBCMAP.addMapCopy(rec, data.course, `Added ${rec.name} from ${by}`);
         toast(`Added ${rec.name} to ${w.where}`, null, {label: "Open", fn: () => SBCMAP.open("course", w.course, w.map)});
-      } catch (e) { toast(e.message || "Couldn't add the map."); }
+      } catch (e) { toast(e.message || "Couldn't add the map."); return false; }
     }
   }
   // A class: its files are copied into your storage (the server lets you download them for 3 days after Add), then it's saved.
-  // If that fails (offline, storage full), Try Again copies them again.
-  async function addLecture(r, data, by){
-    if (!window.SBLEC || !SBLEC.friendAdd) { toast("That class couldn't be added here."); return; }
+  // If that fails (offline, storage full), Try Again copies them again, and it stays in Sent to You until it's saved.
+  async function addLecture(r, res, data, by){
+    if (!window.SBLEC || !SBLEC.friendAdd) { toast("That class couldn't be added here."); return false; }
     const g = G(), cid = g && g.matchCourse ? g.matchCourse(data && data.course) : "";
     toast("Saving the class recording…");
     try {
@@ -52623,7 +52929,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const assets = stub() ? {upload: async (file, o) => ({id: await putFile(file, file.name, o.type), sizeBytes: file.size})} : null;
       const f = await SBLEC.friendAdd(data, Object.assign({by, cid, download: path => sbDownload(path, cli())}, assets ? {assets} : {}));
       toast(`Added ${f.name} to your classes`, null, {label: "Open", fn: () => SBLEC.open(f.id)}, {done: true});
-    } catch (e) { toast((e && e.message) || "That class couldn't be added.", null, {label: "Try Again", fn: () => addLecture(r, data, by)}, {error: true}); }
+    } catch (e) { toast((e && e.message) || "That class couldn't be added.", null, {label: "Try Again", fn: () => save(r, res)}, {error: true}); return false; }
   }
   // Online: hear about a new one the moment it's sent
   function listen(){
@@ -52645,8 +52951,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return true;
   });
   // the count on Share or Import comes back after the Flashcards page is drawn again
-  hook("render", () => { if (S.rows.length) requestAnimationFrame(paintDot); });
-  window.SBFSHARE = {send, check, inbox, menuOpt, waiting: () => S.rows.length, T: {FS, payloadOf}};
+  hook("render", () => { if (waitingAll().length) requestAnimationFrame(paintDot); });
+  window.SBFSHARE = {send, check, inbox, menuOpt, waiting: () => waitingAll().length, T: {FS, payloadOf}};
 })();
 /* ===== module: 97-sharing.js ===== */
 /* Public share links and the Course Library */
@@ -54069,7 +54375,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       // a late penalty taken as a percent is kept on the task as its penalty per day, so Today's Plan's late-cost guesses learn from it
       const pd = latePerDay(cur, v); if (pd != null && (!hasLatePen(cur) || (cur.mark && cur.mark.pen))) { n.latePen = pd; if (!n.late || n.late === "unknown") n.late = "penalty"; }
       // A marked task has been handed in: finish it, the way Paste Grades does
-      if (v && n.status !== "done") { n.status = "done"; n.doneAt = Date.now(); n.pct = 100; }
+      if (v && n.status !== "done") setTaskStatus(n, "done");
       dlg.close();
       applyChanges([{kind: "task", id, after: n}], v ? (v.ex ? "Marked excused: it won't count toward your grade" : `Mark saved: ${fmtMark(v)}${n.weight !== cur.weight ? `, worth ${fmtW(n.weight)}` : ""}`) : cur.mark ? "Mark removed" : `Weight saved: ${fmtW(n.weight)}`);
       // After an exam or quiz's first mark: a one-minute reflection (the exam wrapper), then back to where you were
@@ -54128,8 +54434,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         const x = dlg.querySelector(`[data-pg-on="${i}"]`); if (!x || !x.checked) return;
         const w = weightOf(i), mark = {got: it.got, outOf: it.outOf, src: "paste"};
         const t = have.find(y => key(y.title) === key(it.name));
-        if (t) { const nt = clone(t); nt.mark = mark; if (w > 0) nt.weight = w; if (nt.status !== "done") { nt.status = "done"; nt.doneAt = Date.now(); nt.pct = 100; } changes.push({kind: "task", id: nt.id, after: nt}); }
-        else { const nt = newTask(Object.assign({title: it.name, courseId: cid, type: guessTaskType(it.name), due: "", status: "done", pct: 100, mark}, w > 0 ? {weight: w} : {})); changes.push({kind: "task", id: nt.id, after: nt}); }
+        if (t) { const nt = clone(t); nt.mark = mark; if (w > 0) nt.weight = w; if (nt.status !== "done") setTaskStatus(nt, "done"); changes.push({kind: "task", id: nt.id, after: nt}); }
+        else { const ty = guessTaskType(it.name), nt = newTask(Object.assign({title: it.name, courseId: cid, type: ty, due: "", status: "done", pct: MILESTONE(ty) ? 0 : 100, mark}, w > 0 ? {weight: w} : {})); changes.push({kind: "task", id: nt.id, after: nt}); }
       });
       dlg.close();
       applyChanges(changes, `Added ${rows.length} ${rows.length === 1 ? "grade" : "grades"}`);
@@ -56152,7 +56458,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
       case "g-xc-fix": xcSheet(id, true); return true;
       case "g-paste": pasteGradesSheet(id); return true;
       // missed work the student did hand in: it's done (waiting for a mark), not a 0
-      case "g-handed": { const t = state.tasks[id]; if (!t) return true; const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; applyChanges([{kind: "task", id, after: n}], "Marked as handed in. It's waiting for a mark now, not counted as 0."); return true; }
+      case "g-handed": { const t = state.tasks[id]; if (!t) return true; const n = setTaskStatus(clone(t), "done"); applyChanges([{kind: "task", id, after: n}], "Marked as handed in. It's waiting for a mark now, not counted as 0."); return true; }
       case "g-grades": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true;
       case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); window.scrollTo(0, 0); return true;
       case "gp-add": hidePrompt(); markSheet(id); return true;
@@ -58282,8 +58588,7 @@ function cleanFile(r) {
     if (act !== "lms-resync") return;
     const id = el && el.dataset.id, t = id && state.tasks[id], off = t && window.SBLMS_OFF(t);
     if (!off) return true;
-    const n = clone(t); n.status = off.ss;
-    if (off.ss === "done") { n.doneAt = n.doneAt || Date.now(); n.pct = 100; } else { delete n.doneAt; if (n.pct === 100) n.pct = 0; }
+    const n = setTaskStatus(clone(t), off.ss, t.doneAt);
     n.order = nextOrder(off.ss); n[off.f] = Object.assign({}, t[off.f]); delete n[off.f].sm;
     applyChanges([{kind: "task", id, after: normTask(n)}], `${t.title} is back in step with ${off.site}`);
     // and a fresh look at the school site, in case it has changed since
@@ -58318,7 +58623,7 @@ function cleanFile(r) {
     if (useDate && other.due) { keep.due = other.due; keep.time = other.time || keep.time || ""; }
     if (!keep.location && other.location) keep.location = other.location;
     if (!keep.time && other.time && other.due === keep.due) keep.time = other.time;
-    if (other.status === "done" && keep.status !== "done" && !statusMineAny(keep)) { keep.status = "done"; keep.doneAt = other.doneAt || Date.now(); keep.pct = 100; }
+    if (other.status === "done" && keep.status !== "done" && !statusMineAny(keep)) setTaskStatus(keep, "done", other.doneAt);
     const extra = String(other.notes || "").trim(); if (extra && !String(keep.notes || "").includes(extra)) keep.notes = (keep.notes ? keep.notes + "\n\n" : "") + extra;
     if (other.remoteSrc === "user" && keep.remoteSrc !== "user") { keep.remote = other.remote; keep.remoteSrc = "user"; keep.remoteWhy = "You set this"; keep.remoteAt = Date.now(); keep.remoteSig = ""; }
     if (keep.weight == null && other.weight != null) keep.weight = other.weight;
@@ -59175,7 +59480,7 @@ function cleanFile(r) {
         if (r.due < from && !(r.done && r.gid)) return;
         const done = !!(r.done && o.markDone);
         const t = normTask({id, created: Date.now(), title: val.title, courseId: cid, type: val.type, due: val.due, time: val.time, start: val.start, notes: val.notes, link: val.link, location: val.location,
-          status: done ? "done" : "todo", doneAt: done ? whenDone(r.doneAt, r.due, r.time) : null, pct: done ? 100 : 0, order: nextOrder(done ? "done" : "todo"),
+          status: done ? "done" : "todo", doneAt: done ? whenDone(r.doneAt, r.due, r.time) : null, pct: done && !MILESTONE(val.type) ? 100 : 0, order: nextOrder(done ? "done" : "todo"),
           [F]: Object.assign({key, ou: r.ou, gid: r.gid || "", last: val, seen: {[data.src]: Date.now()}, doneSeen: !!r.done, ss: done ? "done" : "todo", files: r.files || [], made: data.via || data.src || "", madeAt: Date.now()}, data.src === "api" ? {item: !!r.pid} : {}, r.lateUntil ? {lateUntil: r.lateUntil} : {}, r.rx ? {rx: r.rx} : {},
             r.st ? {st: r.st} : {}, r.fb ? {fb: r.fb} : {}, r.rub ? {rub: r.rub} : {}, data.src === "api" ? {sub: r.sub || ""} : {})});
         if (r.outOf && !t[F].outOf) t[F].outOf = r.outOf;
@@ -59199,7 +59504,7 @@ function cleanFile(r) {
       });
       if (t.start && t.due && t.start > t.due) t.start = "";
       const wasDone = prev[F] && prev[F].doneSeen, sMine = statusMine(prev);
-      if (r.done && o.markDone && !wasDone && t.status !== "done" && !sMine) { t.status = "done"; t.doneAt = whenDone(r.doneAt, r.due, r.time); t.pct = 100; t.order = nextOrder("done"); rep.done.push(t); }
+      if (r.done && o.markDone && !wasDone && t.status !== "done" && !sMine) { setTaskStatus(t, "done", whenDone(r.doneAt, r.due, r.time)); t.order = nextOrder("done"); rep.done.push(t); }
       // ticked off by an earlier read before it knew when you handed it in (it took the time of that read): now the school site's time
       else if (r.done && (r.doneAt || (r.due && r.due < todayISO())) && t.status === "done" && !sMine && prev[F] && prev[F].ss === "done" && autoDone(prev) && Math.abs(whenDone(r.doneAt, r.due, r.time) - Number(prev.doneAt)) > 6e4) t.doneAt = whenDone(r.doneAt, r.due, r.time);
       const seenMap = Object.assign({}, (prev[F] && prev[F].seen) || {}, {[data.src]: Date.now()});
@@ -59224,7 +59529,7 @@ function cleanFile(r) {
         const keep = clone(cur("task", realT.id) || realT);
         const extra = String(t.notes || "").trim();
         if (extra && !String(keep.notes || "").includes(extra) && (!t[F].last || extra !== String(t[F].last.notes || "").trim())) { keep.notes = (keep.notes ? keep.notes + "\n\n" : "") + extra; put("task", normTask(keep)); }
-        if (t.status === "done" && keep.status !== "done" && !statusMine(keep)) { const k2 = clone(cur("task", realT.id) || keep); k2.status = "done"; k2.doneAt = t.doneAt || Date.now(); k2.pct = 100; put("task", normTask(k2)); }
+        if (t.status === "done" && keep.status !== "done" && !statusMine(keep)) { const k2 = clone(cur("task", realT.id) || keep); setTaskStatus(k2, "done", t.doneAt); put("task", normTask(k2)); }
         // your own work on the copy comes along, with the notes and files that belong to it
         put("task", normTask(window.SBLMS_CARRY(clone(cur("task", realT.id) || keep), t)));
         window.SBLMS_REPOINT(t.id, realT.id, (k, id) => k === "task" ? cur("task", id) : byId[k + ":" + id] != null ? ch[byId[k + ":" + id]].after : state[k + "s"][id]).forEach(c => put(c.kind, c.after));
@@ -59240,7 +59545,7 @@ function cleanFile(r) {
       const near = byCourse[t.courseId].filter(r => titleKey(r.title) === base && (!t.due || !r.due || Math.abs(dayDiff(t.due, r.due)) <= 14));
       if (!near.length) return;
       if (near.some(r => r.done) && o.markDone && !t[F].doneSeen && !statusMine(t)) {
-        const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, ss: "done"});
+        const n = setTaskStatus(clone(t), "done"); n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, ss: "done"});
         put("task", normTask(n)); rep.done.push(n);
       } else if (!t[F].gone && !rep.gone.some(x => x.id === t.id)) rep.gone.push(t);
     });
@@ -59268,7 +59573,7 @@ function cleanFile(r) {
         readSub[L.key] = "yes";
         if (t.status === "done") { if (L.sub !== "yes" || L.via !== via.via) { const n = clone(t); n[F] = Object.assign({}, L, {sub: "yes"}, via); put("task", normTask(n)); } return; }
         if (!o.markDone || (L.doneSeen && !fresh) || statusMine(t) || rep.done.some(x => x.id === t.id)) return;
-        const n = clone(t); n.status = "done"; n.doneAt = whenDone(w.at, w.d || t.due, ""); n.pct = 100; n.order = nextOrder("done");
+        const n = setTaskStatus(clone(t), "done", whenDone(w.at, w.d || t.due, "")); n.order = nextOrder("done");
         n[F] = Object.assign({}, L, {doneSeen: true, ss: "done", sub: "yes"}, via);
         put("task", normTask(n));
         if (fresh) { const i = rep.added.findIndex(x => x.id === t.id); rep.added[i] = n; } else { rep.done.push(n); rep.updated = rep.updated.filter(x => x.id !== t.id); }
@@ -59313,7 +59618,8 @@ function cleanFile(r) {
         if (cur("task", id)) t = cur("task", id);
         else {
           const gd = gradeDay(g), doneAt = whenDone(g.when || g.at, gd.date, gd.time);
-          t = normTask({id, created: Date.now(), title: g.name, courseId: cid, type: g.kind === "q" ? typeFor(g.name, "quiz") : (x => x === "Assignment" && !WORKISH.test(g.name) ? "Other" : x)(typeFor(g.name)), due: gd.date, time: gd.time, status: "done", doneAt, pct: 100, order: nextOrder("done"),
+          const ty = g.kind === "q" ? typeFor(g.name, "quiz") : (x => x === "Assignment" && !WORKISH.test(g.name) ? "Other" : x)(typeFor(g.name));
+          t = normTask({id, created: Date.now(), title: g.name, courseId: cid, type: ty, due: gd.date, time: gd.time, status: "done", doneAt, pct: MILESTONE(ty) ? 0 : 100, order: nextOrder("done"),
             [F]: {key, ou: g.ou, gid: g.gid, last: {title: g.name, courseId: cid, due: gd.date}, seen: {[data.src]: Date.now()}, doneSeen: true, ss: "done", fromGrade: true, doneWhen: doneAt}});
         }
       }
@@ -59571,7 +59877,7 @@ function cleanFile(r) {
     save({merges: Object.assign({}, cfg().merges || {}, {[t[F].key + ">" + itemKey]: "yes"})});
     if (dlg.open) dlg.close();
     if (lastRead) { const d = P.fromApi(lastRead); applyPlan(d, plan(d), (cfg().lastSrc === "grab" || cfg().lastSrc === "direct" ? cfg().lastSrc : "api"), false); return; }
-    if (it.s === "yes" && t.status !== "done") { const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, sub: "yes"}); applyChanges([{kind: "task", id: n.id, after: normTask(n)}], `Linked to ${it.t}: it's submitted, so it's done`); }
+    if (it.s === "yes" && t.status !== "done") { const n = setTaskStatus(clone(t), "done"); n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, sub: "yes"}); applyChanges([{kind: "task", id: n.id, after: normTask(n)}], `Linked to ${it.t}: it's submitted, so it's done`); }
     else toast(`Linked to ${it.t}. It follows it from the next read.`);
   }
   /* Same item */
@@ -61388,7 +61694,7 @@ body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(s
   // "today", "yesterday", "3 days ago", "2 weeks ago", else the date
   function rel(d){
     const t = Date.parse(d); if (isNaN(t)) return "";
-    const n = Math.floor((Date.now() - t) / 864e5);
+    const n = Math.round((parse(todayISO()) - parse(iso(new Date(t)))) / 864e5);   // days on the calendar: last night is yesterday
     return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 14 ? `${n} days ago` : n < 60 ? `${Math.floor(n / 7)} weeks ago` : fmtShort(iso(new Date(t)));
   }
   const ago = ms => { const m = Math.floor((Date.now() - ms) / 6e4); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };
@@ -79792,7 +80098,7 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
         if (c.field === "mark") { if (v) n.mark = Object.assign({}, n.mark || {}, v); else delete n.mark; continue; }
         const map = {startDate: "start", course: "courseId"}; n[map[c.field] || c.field] = v;
         if (c.field === "due" && n.start && n.start > n.due) n.start = n.due;   // (never starts after it's due, as everywhere else)
-        if (c.field === "status") { if (v === "done" && !n.doneAt) n.doneAt = Date.now(); if (v !== "done") n.doneAt = null; }
+        if (c.field === "status") setTaskStatus(n, v, n.doneAt);
       } else if (t.kind === "course") { if (c.field === "delete") { dead.add("course:" + t.id); continue; } const n = get("course", t.id); if (n) n[c.field] = v; }
       else if (t.kind === "class") {
         const n = get("course", t.id); if (!n) continue;
@@ -79802,11 +80108,13 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
           else { const mv = Object.assign({date: t.date, start: t.start, end: t.end}, n.meetMoves[t.key] && !n.meetMoves[t.key].skip ? n.meetMoves[t.key] : {}); if (c.field === "date") mv.date = v; if (c.field === "from") { const len = tToMin(mv.end) - tToMin(mv.start); mv.start = v; if (!list.some(x => x !== c && x.t === t && x.field === "to") && len > 0) mv.end = minToT(Math.min(1439, tToMin(v) + len)); } if (c.field === "to") mv.end = v; n.meetMoves[t.key] = mv; }
         } else {
           const ms = courseMeetings(n).map(m => Object.assign({}, m)), m = ms.find(x => x.id === t.mid) || ms.find(x => x.start === t.start && x.kind === t.label); if (!m) continue;
+          const was = ms.map(x => Object.assign({}, x));
           if (c.field === "from") { const len = tToMin(m.end) - tToMin(m.start); m.start = v; if (!list.some(x => x !== c && x.t === t && x.field === "to") && len > 0) m.end = minToT(Math.min(1439, tToMin(v) + len)); }
           if (c.field === "to") m.end = v;
           if (c.field === "where") m.where = v;
           if (c.field === "weekday") { const old = parse(t.date).getDay(); m.days = [...new Set((m.days || []).filter(x => x !== old).concat([v]))].sort(); }
           n.meetings = ms; n.schedule = meetingsSummary(ms);
+          const mv = classKeysMoved(n, ms.map((x, i) => [was[i], x])); Object.assign(n, mv.course); mv.items.forEach(x => { const o = get(x.kind, x.id); if (o) o.cls = x.cls; });
         }
       } else if (t.kind === "event") {
         if (c.field === "delete") { dead.add("event:" + t.id); continue; }
@@ -85128,9 +85436,9 @@ Careful, these are easy to mix up:
           if (it === "task_course" && !cc) return say("Which course should they be in?");
           const ch = [];
           L.forEach(t => { const n = clone(t);
-            if (it === "mark_done") { if (t.status === "done") return; n.status = "done"; n.doneAt = Date.now(); }
-            else if (it === "mark_not_done") { if (t.status !== "done") return; n.status = "todo"; n.doneAt = null; }
-            else if (it === "mark_in_progress") n.status = "doing";
+            if (it === "mark_done") { if (t.status === "done") return; setTaskStatus(n, "done"); }
+            else if (it === "mark_not_done") { if (t.status !== "done") return; setTaskStatus(n, "todo"); }
+            else if (it === "mark_in_progress") setTaskStatus(n, "doing");
             else if (it === "set_priority") n.priority = pr;
             else if (it === "task_course") n.courseId = cc.id;
             else if (it === "move_task") { if (wh.date) n.due = wh.date; else if (rel && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, k = (NW[rel[1].toLowerCase()] || Number(rel[1])) * (/week/i.test(rel[2]) ? 7 : 1), x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -k : k)); n.due = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } if (wh.time) n.time = wh.time; if (n.start && n.due && n.start > n.due) n.start = n.due; }
@@ -85160,9 +85468,9 @@ Careful, these are easy to mix up:
       if (!t && !preset && !/\b(task|assignment|homework|hw|essay|paper|report|lab|quiz|test|exam|midterm|final|reading|chapter|ch\s?\d|care plan|journal|project|worksheet|due|priority|deadline|course|class|module|unit|study)\b/i.test(q) && !(chat && (chat.msgs || []).slice(-2).some(x => x.a && /\b(which task|which one)\b/i.test(x.a.answer || "")))) { LASTD = Object.assign({}, d, {intent: "chat"}); return null; }
       if (!t) return say(d.taskFromQ ? "Which task do you mean?" : `Which task do you mean? I couldn't find ${d.task && !/^(it|that|this)$/i.test(d.task) ? `"${clip(d.task, 60)}"` : "the one you mean"} among your open tasks.`);
       const n = clone(t); let label = "";
-      if (it === "mark_done") { if (t.status === "done") return say(`${t.title} is already done.`); n.status = "done"; n.doneAt = Date.now(); label = `${t.title} marked done`; }
-      else if (it === "mark_not_done") { n.status = "todo"; n.doneAt = null; label = `${t.title} moved back to To Do`; }
-      else if (it === "mark_in_progress") { n.status = "doing"; label = `${t.title} moved to In Progress`; }
+      if (it === "mark_done") { if (t.status === "done") return say(`${t.title} is already done.`); setTaskStatus(n, "done"); label = `${t.title} marked done`; }
+      else if (it === "mark_not_done") { setTaskStatus(n, "todo"); label = `${t.title} moved back to To Do`; }
+      else if (it === "mark_in_progress") { setTaskStatus(n, "doing"); label = `${t.title} moved to In Progress`; }
       else if (it === "move_task") {
         // the day it goes to, not the day that names it ("the A&P thing on thursday is now friday", "move the friday quiz to monday")
         const tail = /\b(?:is now|are now|now|moved to|pushed to|changed to|to|until|till|instead(?:\s+on)?)\s+((?:the\s+|next\s+|this\s+)?(?:today|tonight|tomorrow|tmrw|mon|tues?|wed|thu|thurs|fri|sat|sun|\w+day|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b[^.?!]*)$/i.exec(q);
@@ -86556,7 +86864,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
           if (x.time) n.time = x.time;
           if (x.hours) n.hours = x.hours;
           if (x.priority) n.priority = x.priority;
-          if (x.status) { n.status = x.status; n.doneAt = x.status === "done" ? Date.now() : null; }
+          if (x.status && x.status !== t.status) setTaskStatus(n, x.status);
           ch.push({kind: "task", id: t.id, after: n});
         });
         if (!ch.length) { toast("I couldn't find those tasks any more."); return; }
@@ -89244,7 +89552,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function updateChannel(){ const g = wantGid(); if (g !== R.chGid || (g && !R.ch)) { disconnect(); if (g) connect(g); } else trackMe(); }
   function connect(gid){
     const c = cli(); if (!c || typeof c.channel !== "function") return;
-    R.chGid = gid; R.chTriedPublic = false; R.chPublic = false; R.presence = new Map(); R.presenceOK = false; R.tracked = false;
+    R.chGid = gid; R.chTriedPublic = false; R.chJoined = false; R.chPublic = false; R.presence = new Map(); R.presenceOK = false; R.tracked = false;
     const mk = priv => {
       R.chPublic = !priv;
       const ch = c.channel("sbroom:" + gid, {config: priv ? {private: true, presence: {key: myId()}, broadcast: {self: false, ack: false}} : {private: false}});
@@ -89257,9 +89565,12 @@ You can also DO things in Studyboard, but only when the student asks or what the
       try {
         ch.subscribe(status => {
           if (R.ch !== ch) return;
-          if (status === "SUBSCRIBED") { R.chReady = true; R.tracked = false; trackMe(); }
-          else if (status === "CHANNEL_ERROR" && priv && !R.chTriedPublic) {
-            R.chTriedPublic = true; R.chReady = false; try { c.removeChannel(ch); } catch(e) {}
+          // (again after a drop: read what changed meanwhile)
+          if (status === "SUBSCRIBED") { R.chReady = true; R.tracked = false; trackMe(); if (R.chJoined) loadRoomSoon(gid); R.chJoined = true; }
+          // Refused from the start: a server without the room rules, so listen without presence. Once it has worked, an error is only a
+          // dropped connection, and the channel comes back by itself.
+          else if (status === "CHANNEL_ERROR" && priv && !R.chJoined && !R.chTriedPublic && navigator.onLine !== false) {
+            R.chTriedPublic = true; R.chReady = false; R.presence = new Map(); R.presenceOK = false; try { c.removeChannel(ch); } catch(e) {}
             R.ch = mk(false);
           } else if (status === "CLOSED" || status === "TIMED_OUT" || status === "CHANNEL_ERROR") { R.chReady = false; R.tracked = false; }
         });
@@ -89960,7 +90271,7 @@ const CALLS = (() => {
     return l ? l.id : "";
   }
   // What a task added from a call carries in its notes: where it came from, in the words that were said
-  const taskNote = (row, started, speaker) => `From the call on ${day(started)}${speaker ? `, ${speaker}` : ""} at ${at(row.atMs)}: “${String(row.evidence).slice(0, 200)}”`;
+  const taskNote = (row, started, speaker) => `From the call on ${day(started)}${speaker ? `, ${speaker}` : ""} at ${at(row.atMs)}${row.evidence ? `: “${String(row.evidence).slice(0, 200)}”` : ""}`;
   // The recap, as one group message (messages are at most 2000 characters)
   function chatText(recap, started, nTasks){
     const parts = [`📝 Notes from the call on ${day(started)}`];
@@ -90013,11 +90324,13 @@ const CALLS = (() => {
       return {id: q.id, kind: q.kind, stem: q.stem, options: opts, correct: opts.indexOf(q.answer), answer: q.answer};
     });
   }
-  // What you missed in a finished quiz: the questions you got wrong or didn't answer
+  // How many of a quiz's questions were asked: ended early, the rest never were (at: the last one shown)
+  const quizAsked = st => { const all = st && (st.total || (st.questions || []).length) || 0; return st && Number.isInteger(st.at) ? Math.min(all, st.at + 1) : all; };
+  // What you missed in a finished quiz: the questions you got wrong or didn't answer, of the ones that were asked
   function quizMissed(st){
     if (!st || st.phase !== "done" || !Array.isArray(st.questions)) return [];
-    const mine = new Map((st.mine || []).map(a => [a.q, a]));
-    return st.questions.map((q, i) => Object.assign({i}, q)).filter(q => { const a = mine.get(q.i); return !a || a.correct === false; });
+    const mine = new Map((st.mine || []).map(a => [a.q, a])), asked = quizAsked(Object.assign({}, st, {total: st.questions.length}));
+    return st.questions.map((q, i) => Object.assign({i}, q)).filter(q => { const a = mine.get(q.i); return q.i < asked && (!a || a.correct === false); });
   }
   /* Quiet calls: while you're quiet, your mic sends (almost) nothing, and no word is cut off.
      Opus codes your mic every 20 ms as always; the app picks which of those frames go out (an RTCRtpScriptTransform on your mic's
@@ -90141,7 +90454,7 @@ const CALLS = (() => {
       return run >= o.reads;
     };
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate, HOWL, howl, langOf, taskCue};
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, quizAsked, QUIET, voice, gate, quietGate, HOWL, howl, langOf, taskCue};
 })();
 /*CALLS-END*/
 
@@ -90206,6 +90519,8 @@ const CALLS = (() => {
     item: id => q(cli().from("group_items").select("id,kind,title,user_id,ref_id").eq("id", id).maybeSingle()),
     post: (gid, body) => q(cli().from("group_messages").insert({group_id: gid, body}).select().single())
   };
+  // Your time zone, so "tomorrow" said in an evening call is worked out from your day (the Worker's clock is in UTC)
+  const tzQ = () => "&tz=" + new Date().getTimezoneOffset();
   // The Worker's call routes
   async function wk(path, callId, body, extra){
     const tok = await token();
@@ -90294,13 +90609,19 @@ const CALLS = (() => {
       ch.on("broadcast", {event: "nudge"}, () => { if (C.ch === ch) loadSoon(gid); });
       ch.on("broadcast", {event: "cap"}, m => { if (C.ch === ch) addCap(m && m.payload); });
       ch.on("broadcast", {event: "quiz"}, () => { if (C.ch === ch && C.cur) loadQuiz(C.cur.id); });
-      ch.subscribe && ch.subscribe();
+      // connected, or connected again after a drop: a call may have started or ended while nobody was telling this device
+      ch.subscribe && ch.subscribe(st => { if (st === "SUBSCRIBED" && C.ch === ch) peek(gid); });
       C.ch = ch; C.chGid = gid;
     } catch(e) { C.ch = null; C.chGid = null; }
   }
   function disconnect(){ if (C.ch) { try { cli() && cli().removeChannel(C.ch); } catch(e) {} } C.ch = null; C.chGid = null; }
   function send(event, payload){ try { if (C.ch && C.ch.send) C.ch.send({type: "broadcast", event, payload: payload || {}}); } catch(e) {} }
   const nudge = () => send("nudge", {by: myId()});
+  // One small question first, so opening a group with no call going on doesn't read everything twice
+  async function peek(gid){
+    if (!online() || !gid) return;
+    try { const call = await api.live(gid); if (call || C.calls[gid]) loadGroup(gid, true); } catch(e) {}
+  }
   let loadT = 0;
   function loadSoon(gid){ clearTimeout(loadT); loadT = setTimeout(() => loadGroup(gid, true), 250); }
 
@@ -90385,7 +90706,7 @@ const CALLS = (() => {
   }
   // One SFU session for you in this call. Every change to it waits for the one before (the SFU wants them one at a time).
   function transport(call, peer){
-    let chain = Promise.resolve(), session = null, trackName = "", closed = false;
+    let chain = Promise.resolve(), session = null, trackName = "", closed = false, ready = false;   // ready: your mic is published
     const mids = new Map();   // mid -> user id (the mics you listen to)
     const byUser = new Map(); // user id -> {sid, mid}
     const failed = new Map(); // user id -> when to try again
@@ -90413,13 +90734,14 @@ const CALLS = (() => {
           if (!r.sessionDescription || !(await peer.setRemote(r.sessionDescription))) throw new Error("answer");
         })();
         chain = pub.catch(() => {});
-        try { await pub; }
+        try { await pub; ready = true; }
         catch(e) { throw e && e.code ? e : Object.assign(new Error("Couldn't connect your microphone to the call. Try joining again."), {code: "publish"}); }
         return api;
       },
       // listen to everyone in the call you aren't listening to yet; stop listening to anyone who left
+      // (not while the browser still asks for the mic: there's no connection yet, and joinCall does this once there is)
       pullAll: () => one(async () => {
-        if (!session) return;
+        if (!session || !ready) return;
         const j = await wk("peers", call.id, {});
         const peers = (j.peers || []).filter(p => p.user !== myId());
         const want = new Map(peers.map(p => [p.user, p]));
@@ -90461,7 +90783,8 @@ const CALLS = (() => {
       rec.onstop = () => {
         const ms = Date.now() - startedAt, blob = new Blob(chunks, {type: (type || "audio/webm").split(";")[0]}), wasLoud = loud;
         if (!stopped) begin();
-        if (CALLS.voiced(wasLoud, ms) && blob.size > 600) sendPart(call, blob, startedAt, ms);
+        const sent = CALLS.voiced(wasLoud, ms) && blob.size > 600 ? sendPart(call, blob, startedAt, ms) : null;
+        if (stopped && C.cur && C.cur.partCut) C.cur.partCut(sent);
       };
       rec.start();
     }
@@ -90509,6 +90832,11 @@ const CALLS = (() => {
   }
 
   /* ---------- Joining and leaving ---------- */
+  // This tab is in the call, for as long as it holds this lock: Studyboard opened in a second tab sees that (boot, below) and
+  // doesn't take you out of it
+  function holdCall(id){ freeCall(); try { if (navigator.locks) navigator.locks.request("sbcall:" + id, () => new Promise(res => { if (C.lockId === id) C.unlock = res; else res(); })).catch(() => {}); C.lockId = id; } catch(e) {} }
+  function freeCall(){ C.lockId = ""; if (C.unlock) { C.unlock(); C.unlock = null; } }
+  const heldCall = id => { try { return navigator.locks ? navigator.locks.query().then(q => (q.held || []).some(l => l.name === "sbcall:" + id), () => false) : Promise.resolve(false); } catch(e) { return Promise.resolve(false); } };
   let T = null, P = null, R = null;
   async function joinCall(gid, startNew, btn){
     if (C.busy || !online()) return;
@@ -90517,6 +90845,8 @@ const CALLS = (() => {
     C.busy = true; if (btn) btn.disabled = true; draw();
     let cur = null;
     try {
+      // still leaving the last one: that finishes first, so it can't take you out of this one
+      if (C.out) await C.out.done;
       const existing = C.calls[gid];
       if (!startNew && existing) {
         const n = await api.blocked(existing.id).catch(() => 0);
@@ -90535,7 +90865,7 @@ const CALLS = (() => {
       T = transport(call, P);
       await T.start(groupName(gid) || "Group Call");
       stillJoining();
-      ls("sb:call:" + myId(), JSON.stringify({id: call.id, gid}));
+      ls("sb:call:" + myId(), JSON.stringify({id: call.id, gid})); holdCall(call.id);
       nudge();
       await loadGroup(gid, true);
       stillJoining();
@@ -90553,7 +90883,7 @@ const CALLS = (() => {
       // the server has you in the call by now: take you out again, so nobody waits for someone who isn't there
       const m = C.cur;
       await cleanup();
-      if (m) { api.leave(m.id, rxTake()).catch(() => {}); nudge(); loadSoon(gid); }
+      if (m) api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); loadSoon(gid); offCall(m); });
       const err = cErr(e);
       if (err.setup) C.setup = true;
       // calls were just paused (kept free): the page shows it, and until when
@@ -90567,7 +90897,8 @@ const CALLS = (() => {
     if (e.type === "action") { if (e.action === "mute") setMute(true); else if (e.action === "unmute") setMute(false); else if (e.action === "leave") leaveCall(); }
     else if (e.type === "chunk" && C.cur && C.cur.recording && typeof e.b64 === "string") {
       try { const bin = atob(e.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        sendPart(C.calls[C.cur.gid], new Blob([u], {type: String(e.mime || "audio/mp4")}), Number(e.at) || Date.now(), Number(e.ms) || 20000); } catch(x) {}
+        const sent = sendPart(C.calls[C.cur.gid], new Blob([u], {type: String(e.mime || "audio/mp4")}), Number(e.at) || Date.now(), Number(e.ms) || 20000);
+        if (C.cur.partCut) C.cur.partCut(sent); } catch(x) {}
     }
     else if (e.type === "state" && (e.state === "failed")) dropped("The call's connection dropped.");
     else if (e.type === "interrupted") setMute(true, true);
@@ -90580,19 +90911,35 @@ const CALLS = (() => {
     T = null; P = null;
     const m = C.cur; C.cur = null; C.caps = []; C.speaking = new Set(); C.focusMuted = false;
     ls("sb:call:" + myId(), null);
-    if (m && m.gid !== C.pageGid) disconnect();
+    freeCall();
     try { fire("call", {type: "leave"}); } catch(e) {}
     return m;
+  }
+  // Off the call's channel, once everyone has been told you left (the group on screen keeps its own)
+  function offCall(m){ if (C.cur || !m || m.gid === C.pageGid) return; if (C.pageGid) connect(C.pageGid); else disconnect(); }
+  // What you were saying when you pressed Leave still goes in the notes: that part ends here, before the mic closes, and you leave
+  // the call on the server once it's sent. Gives {sent: the upload}.
+  async function lastPart(m){
+    if (!m.recording || m.muted || !P) return null;
+    const cut = new Promise(res => { m.partCut = sent => res({sent}); setTimeout(() => res(null), 1000); });
+    // (a phone hands its last part over when it's muted)
+    try { if (P.kind === "native") await P.mute(true); else if (R) R.stop(); else return null; } catch(e) {}
+    return cut;
   }
   async function leaveCall(quiet){
     const m = C.cur; if (!m || m.leaving) return;
     m.leaving = true;
-    const call = C.calls[m.gid];
-    await cleanup();
-    try { await api.leave(m.id, rxTake()); } catch(e) {}
-    send("nudge", {by: myId()});
+    const call = C.calls[m.gid], part = await lastPart(m);
+    let left; const out = C.out = {gid: m.gid, done: new Promise(res => { left = res; })};
+    try {
+      await cleanup(); draw();
+      if (part && part.sent) await Promise.race([part.sent, new Promise(res => setTimeout(res, 4000))]);
+      try { await api.leave(m.id, rxTake()); } catch(e) {}
+      nudge();
+    } finally { if (C.out === out) C.out = null; left(); }
     if (!quiet) toast("You left the call.");
     await loadGroup(m.gid, true);
+    offCall(m);
     // the last one out makes the notes, when there are some
     const ended = !C.calls[m.gid] || C.calls[m.gid].id !== m.id;
     if (ended && call && call.notes_at) makeRecap(m.gid, m.id, true);
@@ -90603,12 +90950,12 @@ const CALLS = (() => {
   function dropped(msg){
     const m = C.cur; if (!m) return;
     cleanup().then(() => {
-      api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); loadSoon(m.gid); });
+      api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); loadSoon(m.gid); offCall(m); });
       toast(msg, null, {label: "Rejoin", fn: () => { if (C.pageGid !== m.gid) { ui.tab = "groups"; ui.grp = m.gid; render(); window.scrollTo(0, 0); } joinCall(m.gid, false); }});
       draw();
     });
   }
-  function hangUp(msg, keep){ const m = C.cur; cleanup().then(() => { if (msg) toast(msg); if (m && !keep) api.leave(m.id, rxTake()).catch(() => {}); draw(); }); }
+  function hangUp(msg, keep){ const m = C.cur; cleanup().then(() => { if (msg) toast(msg); if (m && !keep) api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); offCall(m); }); else offCall(m); draw(); }); }
   async function setMute(on, quiet){
     const m = C.cur; if (!m || !P) return;
     const was = m.muted;
@@ -90835,7 +91182,7 @@ const CALLS = (() => {
       if (t.linked) return `<li class="vcall-heard-i is-added" data-key="${esc(t.key)}"><span class="vcall-done" aria-hidden="true">✓</span><div class="vcall-tbody"><b>${esc(t.title)}</b>
         <span class="mini">${t.assignee ? `Added for ${esc(t.assignee === myId() ? "you" : nameOf(gid, t.assignee))}${t.answer === "accepted" ? " · accepted" : t.answer === "not_mine" ? " · not theirs, so it's open" : ""}` : "Added · open for anyone to take"}</span></div></li>`;
       return `<li class="vcall-heard-i" data-key="${esc(t.key)}"><div class="vcall-tbody"><b>${esc(t.title)}</b>
-        <q>${esc(t.evidence)}</q><span class="mini vcall-when">${esc(speaker)} at ${esc(CALLS.at(t.atMs))}${t.due ? ` · due ${esc(fmtShort(t.due))}` : ""}${t.matches ? " · already a project task: updates it" : ""}</span>
+        ${t.evidence ? `<q>${esc(t.evidence)}</q>` : ""}<span class="mini vcall-when">${esc(speaker)} at ${esc(CALLS.at(t.atMs))}${t.due ? ` · due ${esc(fmtShort(t.due))}` : ""}${t.matches ? " · already a project task: updates it" : ""}</span>
         ${t.assignee ? "" : `<span class="mini vcall-open">Nobody was named. Choose who, or add it open.</span>`}
         <div class="vcall-heard-b">${who(t)}<button type="button" class="btn small primary" data-act="call-heard-add" data-id="${esc(t.key)}">Add to Project</button><button type="button" class="link-btn" data-act="call-heard-no" data-id="${esc(t.key)}">Not a Task</button></div></div></li>`;
     };
@@ -90854,7 +91201,7 @@ const CALLS = (() => {
     const keysOf = () => { const r = (C.recaps[m.gid] || []).find(x => x.call_id === m.id); return new Set(CALLS.heard(r && r.recap, members(m.gid)).map(t => t.key)); };
     const before = force ? keysOf() : null;
     try {
-      await wk("recap", m.id, {}, force ? "" : "&live=1"); const fresh = await api.recap(m.id);
+      await wk("recap", m.id, {}, (force ? "" : "&live=1") + tzQ()); const fresh = await api.recap(m.id);
       if (fresh) { C.recaps[m.gid] = [fresh].concat((C.recaps[m.gid] || []).filter(x => x.call_id !== m.id)); nudge(); }
       if (force) { const n = [...keysOf()].filter(k => !before.has(k)).length;
         toast(n ? `Found ${n} new task${n === 1 ? "" : "s"}.` : "No new tasks yet. Words reach the notes a few seconds after they're said."); }
@@ -90891,7 +91238,7 @@ const CALLS = (() => {
     const who = sel ? sel.value : t.assignee;
     if (btn) { btn.disabled = true; btn.textContent = "Adding…"; }
     const n = await addTasks(gid, r, [Object.assign({}, t, {assignee: who})], true);
-    if (n) { delete C.pick[call.id + "|" + key]; toast(who ? `Added to the project for ${who === myId() ? "you" : nameOf(gid, who)}. They're asked to accept it.` : "Added to the project, open for anyone to take."); }
+    if (n) { delete C.pick[call.id + "|" + key]; toast(who === myId() ? "Added to the project for you." : who ? `Added to the project for ${nameOf(gid, who)}. They're asked to accept it.` : "Added to the project, open for anyone to take."); }
     else if (btn) { btn.disabled = false; btn.textContent = "Add to Project"; }
   }
   async function heardNo(gid, key){
@@ -90985,7 +91332,7 @@ const CALLS = (() => {
     const top = `<div class="vcall-qtop"><span class="vcall-qic">${QUIZ}</span><b>Quiz Together</b><span class="mini">${esc(st.title || "Group quiz")}${st.phase === "done" ? "" : ` · Question ${st.at + 1} of ${st.total}`}</span><span class="spacer"></span>
       ${st.phase !== "done" && (st.startedBy === me || canHost(gid)) ? `<button type="button" class="link-btn" data-act="call-quiz-step" data-id="end">End Quiz</button>` : ""}</div>`;
     if (st.phase === "done") {
-      const total = st.total || 0, missed = CALLS.quizMissed(st).length;
+      const total = CALLS.quizAsked(st), missed = CALLS.quizMissed(st).length;
       const rows = (st.scores || []).map((r, i) => `<li class="vcall-qrow${r.user === me ? " is-me" : ""}"><span class="vcall-qrank">${i + 1}</span>${face(gid, r.user, r.name, 28)}<b>${esc(r.user === me ? "You" : r.name || nameOf(gid, r.user))}</b><span class="spacer"></span><span class="vcall-qscore">${r.right} of ${total}</span></li>`).join("");
       return `<div class="vcall-quiz is-done" id="vcallQuiz">${top}
         ${rows ? `<ol class="vcall-qboard">${rows}</ol>` : `<p class="mini">Nobody answered this one.</p>`}
@@ -91195,7 +91542,7 @@ const CALLS = (() => {
   async function makeRecap(gid, callId, quiet){
     if (!quiet) loadingSheet("Making the notes…");
     try {
-      const j = await wk("recap", callId, {});
+      const j = await wk("recap", callId, {}, tzQ());
       C.recaps[gid] = [{call_id: callId, group_id: gid, started_at: (C.noted[gid] || []).concat(C.calls[gid] ? [C.calls[gid]] : []).find(c => c.id === callId)?.started_at || new Date().toISOString(), recap: j.recap, stale: false}]
         .concat((C.recaps[gid] || []).filter(r => r.call_id !== callId));
       draw();
@@ -91217,7 +91564,7 @@ const CALLS = (() => {
         <div class="vcall-tbody"><input type="text" name="t${t.i}" value="${esc(t.title)}" maxlength="200" aria-label="Task" ${t.linked ? "disabled" : ""}>
           <div class="vcall-tmeta"><select name="a${t.i}" aria-label="Who" ${t.linked ? "disabled" : ""}>${opts(t.assignee)}</select><input type="date" name="d${t.i}" value="${esc(t.due)}" aria-label="Due" ${t.linked ? "disabled" : ""}>
           ${t.linked ? `<span class="mini vcall-ans">${t.answer === "accepted" ? "Added · accepted" : t.answer === "not_mine" ? "Added · not theirs, so unassigned" : t.assignee ? "Added · waiting for them to accept" : "Added"}</span>` : t.matches ? `<span class="mini">Already a group task: updates it</span>` : ""}</div>
-          <q>${esc(t.evidence)}</q><span class="mini vcall-when">${esc(nameOf(gid, (rc.actionItems[t.i] || {}).speaker || ""))} at ${esc(CALLS.at(t.atMs))}</span></div></li>`).join("")}</ul></section>` : "";
+          ${t.evidence ? `<q>${esc(t.evidence)}</q>` : ""}<span class="mini vcall-when">${esc(nameOf(gid, (rc.actionItems[t.i] || {}).speaker || ""))} at ${esc(CALLS.at(t.atMs))}</span></div></li>`).join("")}</ul></section>` : "";
     const todo = rows.filter(t => !t.linked).length;
     openSheet(`<form class="sheet vcall-recap">${head("Notes From the Call")}<div class="sheet-body">
       <p class="mini vcall-rmeta">${esc(CALLS.day(r.started_at))}${r.ended_at ? " · " + esc(CALLS.len(r.started_at, r.ended_at)) : ""}${(r.people || []).length ? " · " + esc(r.people.map(p => p.name).join(", ")) : ""}${r.stale ? ` · <b>Someone deleted their lines since.</b> <button type="button" class="link-btn" data-act="call-make" data-id="${esc(callId)}">Make Again</button>` : ""}</p>
@@ -91248,20 +91595,23 @@ const CALLS = (() => {
     const b = quiet ? null : $("#vcallAdd"); if (b) { b.disabled = true; b.textContent = "Adding…"; }
     try {
       const list = pick.some(t => !t.matches) ? await targetList(gid) : null;
-      let n = 0;
-      for (const t of pick) {
+      // One that's refused (someone else's task, say) doesn't stop the rest
+      let n = 0, why = "";
+      for (const t of pick) try {
         const speaker = nameOf(gid, ((r.recap.actionItems || [])[t.i] || {}).speaker || "");
         let task;
         if (t.matches) task = await api.updTask(t.matches, Object.assign({}, t.assignee ? {assignee_id: t.assignee} : {}, t.due ? {due_at: t.due} : {}));
         else task = await api.addTask(list.id, t.title, t.assignee, t.due, CALLS.taskNote(t, r.started_at, speaker));
         const id = (task && task.id) || t.matches;
         if (id) { if (t.key) await api.link(r.call_id, t.key, id).catch(() => {}); n++; }
-      }
+      } catch(e) { why = cErr(e).message; }
+      if (!n && why) throw new Error(why);
       const fresh = await api.recap(r.call_id).catch(() => null);
       if (fresh) C.recaps[gid] = [fresh].concat((C.recaps[gid] || []).filter(x => x.call_id !== r.call_id));
       nudge(); draw();
       if (quiet) return n;
-      toast(`Added ${n} task${n === 1 ? "" : "s"} to ${isProject(gid) ? `the project${list ? ` (${list.title})` : ""}` : "the group's tasks"}. Everyone with a task is asked to accept it.`);
+      toast(`Added ${n} task${n === 1 ? "" : "s"} to ${isProject(gid) ? `the project${list ? ` (${list.title})` : ""}` : "the group's tasks"}. Everyone with a task is asked to accept it.${n < pick.length && why ? ` ${pick.length - n === 1 ? "One" : pick.length - n} couldn't be added: ${why}` : ""}`);
+      // drawn again from the group's own copy, so what was added is ticked off and can't be added twice
       recapSheet(gid, r.call_id);
       return n;
     } catch(e) { toast(cErr(e).message); if (b) { b.disabled = false; b.textContent = "Add Tasks"; } return 0; }
@@ -91279,7 +91629,7 @@ const CALLS = (() => {
     try { const g = (window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.groups ? SBGROUPS.share.groups() : []).find(x => x.id === gid); const c = g && SBGROUPS.share.matchCourse ? SBGROUPS.share.matchCourse(g.course || g.name) : null; cid = c ? (c.id || c) : ""; } catch(e) {}
     if (typeof cid !== "string") cid = "";
     const text = `Study call: ${groupName(gid)} (${CALLS.day(r.started_at)})\n\n${r.recap.studyNotes}`.slice(0, 20000);
-    const n = typeof addNoteText === "function" ? addNoteText(text, cid, "blue", {lecAt: new Date(r.started_at).toISOString().slice(0, 10)}) : null;
+    const n = typeof addNoteText === "function" ? addNoteText(text, cid, "blue", {lecAt: iso(new Date(r.started_at))}) : null;
     if (dlg.open) dlg.close();
     if (!n) { toast("Couldn't save the note."); return; }
     toast("Saved as a note in your Notes.", null, window.SBLC ? {label: "Make Cards", fn: () => SBLC.makeCards(n.id)} : null);
@@ -91354,19 +91704,22 @@ const CALLS = (() => {
   hook("render", tab => {
     checkUser();
     const gid = tab === "groups" && ui.grp && online() && $("#grpDetail") ? ui.grp : null;
-    C.pageGid = gid;
+    // coming back to a group reads it again: nothing told this page about its calls while you were elsewhere
+    const back = gid !== C.pageGid; C.pageGid = gid;
     if (gid) {
-      if (!C.loaded[gid] && !C.loading[gid]) loadGroup(gid);
-      connect(C.cur ? C.cur.gid : gid);
+      if ((!C.loaded[gid] || back) && !C.loading[gid]) loadGroup(gid);
+      connect(C.cur ? C.cur.gid : C.out ? C.out.gid : gid);
       draw();
-    } else if (!C.cur) disconnect();
+    } else if (!C.cur && !C.out) disconnect();
     updateBar();
   });
   // A call you were in when the page closed: say so (the audio can't carry on through a reload)
   hook("boot", () => {
-    setTimeout(() => { try { const s = JSON.parse(ls("sb:call:" + myId()) || "null"); if (s && s.id && !C.cur && online()) { ls("sb:call:" + myId(), null); api.leave(s.id).catch(() => {});
+    setTimeout(async () => { try { const s = JSON.parse(ls("sb:call:" + myId()) || "null"); if (s && s.id && !C.cur && online() && !(await heldCall(s.id)) && !C.cur) { ls("sb:call:" + myId(), null); api.leave(s.id).catch(() => {});
       toast("You left your group call when Studyboard closed.", null, {label: "Rejoin", fn: () => { ui.tab = "groups"; ui.grp = s.gid; render(); setTimeout(() => joinCall(s.gid, false), 600); }}); } } catch(e) {} }, 2500);
   });
+  // back from another tab or app: the live channel may have slept
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && C.pageGid && C.loaded[C.pageGid]) peek(C.pageGid); });
   window.addEventListener("pagehide", () => { const m = C.cur; if (m) { try { api.leave(m.id, rxTake()); } catch(e) {} } });
 
   window.SBCALLS = {CALLS,
@@ -96206,8 +96559,8 @@ function siriUpdated(t, u, now, courseOk){
   const title = siriStr(u.title, 200); if (title) n.title = title;
   if (u.clearDue === true) { n.due = ""; n.time = ""; }
   else if (siriDate(u.due)) { n.due = u.due; n.time = siriTime(u.time) || (siriDate(t.due) ? siriTime(t.time) : ""); if (n.start && n.start > n.due) n.start = n.due; }
-  if (u.done === true && n.status !== "done") Object.assign(n, {status: "done", doneAt: now, pct: 100});
-  if (u.done === false && n.status === "done") { n.status = "todo"; delete n.doneAt; }
+  if (u.done === true && n.status !== "done") setTaskStatus(n, "done", now);
+  if (u.done === false && n.status === "done") { setTaskStatus(n, "todo"); delete n.doneAt; }
   if (u.flagged === true && n.priority !== "urgent") n.priority = "high";
   if (u.flagged === false && (n.priority === "high" || n.priority === "urgent")) n.priority = "med";
   if (typeof u.course === "string") { if (u.course === "inbox") n.courseId = ""; else if (courseOk(u.course)) n.courseId = u.course; }
@@ -99714,7 +100067,7 @@ function replanChanges(id){
 function wrapUp(id){
   const ex = state.tasks[id]; if (!ex) return;
   const open = sessionsOf(id).filter(t => t.status !== "done"), changes = open.map(t => ({kind: "task", id: t.id, after: null}));
-  const n = Object.assign(clone(ex), {status: "done", doneAt: Date.now(), order: nextOrder("done"), pct: 100}); n.prep = Object.assign({}, n.prep || {}, {archived: true});
+  const n = Object.assign(setTaskStatus(clone(ex), "done"), {order: nextOrder("done")}); n.prep = Object.assign({}, n.prep || {}, {archived: true});
   changes.push({kind: "task", id, after: n});
   if (dlg.open) dlg.close();
   applyChanges(changes, `${ex.title} wrapped up${open.length ? `, ${open.length} unused session${open.length === 1 ? "" : "s"} removed` : ""}`);
@@ -102180,7 +102533,7 @@ function deleteHook(id){
 }
 function completeParent(id){
   const t = state.tasks[id]; if (!t || t.status === "done") return;
-  const n = Object.assign(clone(t), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")});
+  const n = Object.assign(setTaskStatus(clone(t), "done"), {order: nextOrder("done")});
   try { celebrate("check", {sound: true}); } catch (e) {}
   applyChanges([{kind: "task", id, after: n}], `Completed ${t.title}`);
 }
@@ -102204,7 +102557,7 @@ hook("changed", changes => {
       } else if (a.breakdownOf) delete offered.done[a.breakdownOf];
       if (a.breakdownParent && a.status === "done") {
         const open = kidsOfTask(a.id).filter(k => k.status !== "done");
-        if (open.length && !offered.kids[a.id]) { offered.kids[a.id] = 1; setTimeout(() => toast(`${a.title.slice(0, 36)} is done. Mark its ${open.length} remaining milestone${open.length === 1 ? "" : "s"} done too?`, null, {label: "Mark Done", fn: () => applyChanges(open.map(k => ({kind: "task", id: k.id, after: Object.assign(clone(k), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})})), `Marked ${open.length} milestone${open.length === 1 ? "" : "s"} done`)}), 700); }
+        if (open.length && !offered.kids[a.id]) { offered.kids[a.id] = 1; setTimeout(() => toast(`${a.title.slice(0, 36)} is done. Mark its ${open.length} remaining milestone${open.length === 1 ? "" : "s"} done too?`, null, {label: "Mark Done", fn: () => applyChanges(open.map(k => ({kind: "task", id: k.id, after: Object.assign(setTaskStatus(clone(k), "done"), {order: nextOrder("done")})})), `Marked ${open.length} milestone${open.length === 1 ? "" : "s"} done`)}), 700); }
       } else if (a.breakdownParent) delete offered.kids[a.id];
       if (a.breakdownParent && a.status !== "done") {
         const kids = kidsOfTask(a.id);
@@ -103010,7 +103363,10 @@ const QADD = (() => {
     const rows = (courses || []).map(c => {
       let s = 0; const why = [];
       const code = fold(c.code).replace(/[^a-z0-9]/g, "");
-      if (code.length >= 4 && /\d/.test(code) && /[a-z]/.test(code) && compact.includes(code)) { s += 10; why.push("course code " + c.code); }
+      // the whole code, however it's spaced ("BIO-101", "bio101"), and not the start of another one (BIO 101 in "BIO 101L", MATH 1 in "MATH110")
+      const cm = /^([a-z]+)(\d.*)$/.exec(code);
+      if (code.length >= 4 && (cm ? new RegExp("(?:^|[^a-z])" + cm[1] + "[^a-z0-9]{0,3}" + cm[2].split("").join("[^a-z0-9]?") + (/[a-z]$/.test(code) ? "(?![a-z])" : "(?!\\d)(?![a-z](?![a-z]))")).test(hay)
+        : /\d/.test(code) && /[a-z]/.test(code) && compact.includes(code))) { s += 10; why.push("course code " + c.code); }
       const cn = fold(c.name).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
       if (cn.length >= 5 && (" " + hay.replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ") + " ").includes(" " + cn + " ")) { s += 8; why.push("the course name"); }
       const sur = words(c.instructor).filter(w => w.length >= 4 && !/^(prof|professor|dr|mrs|miss)$/.test(w)).pop();
@@ -106047,7 +106403,7 @@ window.SBSEM = {
     // the day the "Today is" answer is about: today if it's a school day, else the next one
     const refDay = () => S().nextSchool({off, cycle: {n: draft.n, ref: today, k: 1, days: draft.days}}, today);
     const curK = () => { const r = refDay(); return cy ? (S().dayOf(cfg(), r) || 1) : 1; };
-    let k = Math.min(draft.n, curK());
+    let k = Math.min(draft.n, curK()), kSet = false;   // kSet: you picked what day it is yourself
     // days off that ended more than two weeks ago stay saved (they still set the cycle) but leave the list
     const recent = () => off.filter(o => (o.to || o.from) >= addDays(today, -14));
     const offRows = () => recent().length ? recent().map(o => `<li class="sd-off"><span><b>${esc(o.name || "Day off")}</b><span class="mini">${esc(range(o))}</span></span><button type="button" class="btn small" data-sd-rm="${esc(o.id)}" aria-label="Remove ${esc(o.name || "day off")}">Remove</button></li>`).join("")
@@ -106119,13 +106475,16 @@ window.SBSEM = {
     if (typeof schSetWire === "function") schSetWire();
     const f = dlg.querySelector(".sd-sheet"), $f = q => f.querySelector(q);
     const drawK = () => { const sel = $f("#sdK"); k = Math.min(k, draft.n); sel.innerHTML = Array.from({length: draft.n}, (_, i) => `<option value="${i + 1}"${i + 1 === k ? " selected" : ""}>${esc(cycName(draft.names, i + 1))}</option>`).join(""); $f("#sdRefL").textContent = refText(); };
-    const drawOff = () => { $f("#sdList").innerHTML = offRows(); $f("#sdToday").hidden = !isSchoolToday(); $f("#sdRefL").textContent = refText(); };
+    // A day off added or removed moves the cycle (a snow day yesterday makes today the day yesterday would have been), so what
+    // today is gets worked out again, unless you picked it
+    const reK = () => { if (!cy || kSet || draft.n !== cy.n) return; k = S().dayOf(Object.assign({}, cfg(), {off}), refDay()) || k; drawK(); };
+    const drawOff = () => { $f("#sdList").innerHTML = offRows(); $f("#sdToday").hidden = !isSchoolToday(); $f("#sdRefL").textContent = refText(); reK(); };
     drawK();
     f.addEventListener("change", e => {
       if (e.target.name === "sdMode") $f("#sdCycle").hidden = e.target.value !== "cycle";
       if (e.target.id === "sdN") { draft.n = Number(e.target.value); if (!draft.namesSet) { draft.names = draft.n === 2 ? "abc" : "num"; $f("#sdNames").value = draft.names; } drawK(); }
       if (e.target.id === "sdNames") { draft.names = e.target.value; draft.namesSet = true; drawK(); }
-      if (e.target.id === "sdK") k = Number(e.target.value);
+      if (e.target.id === "sdK") { k = Number(e.target.value); kSet = true; }
       if (e.target.id === "sdPub") pub = e.target.checked;
       if (e.target.dataset && e.target.dataset.hol) { if (e.target.value) ans[e.target.dataset.hol] = e.target.value; else delete ans[e.target.dataset.hol]; }
     });
@@ -128304,7 +128663,9 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   const me = () => G().myId();
   const q = async p => { const r = await p; if (r && r.error) throw r.error; return r ? r.data : null; };
   const cut = (s, n) => String(s == null ? "" : s).slice(0, n);
-  const K_SEQ = "studyboard:wbSeq", TAG = uid();
+  const K_SEQ = "studyboard:wbSeq", K_Q = "studyboard:wbQueue", TAG = uid();
+  // the server says this board isn't yours to draw on any more (you left the group, or were removed)
+  const denied = e => !!e && (e.code === "42501" || /row-level security|permission denied|isn't in one of your groups/i.test(String(e.message || "")));
   const live = n => (n && n.wb && n.wb.g) || null;
 
   /* Pictures travel as small images inside the board */
@@ -128404,12 +128765,31 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     return out;
   }
   let L = null;
+  /* What the group doesn't have yet, for each board: Q[bid] = {gid, k: {"s<id>" or "i<id>": 1, or 0 when it was taken off}}. It's kept
+     on the device, so what you drew with no connection still goes out after Studyboard was closed. Only which strokes and items: what
+     they are now is in NEW (changed since Studyboard opened) or on your copy, so pictures aren't stored twice. */
+  const Q = (() => { try { const v = JSON.parse(localStorage.getItem(K_Q) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } })();
+  const qSave = () => { try { localStorage.setItem(K_Q, JSON.stringify(Q)); } catch (e) {} };
+  const NEW = new Map(), TIMERS = {}, BUSY = new Set(), FULL = new Set();   // FULL: boards whose history reached its size limit this session
+  const waiting = (bid, k) => !!(Q[bid] && Q[bid].k && k in Q[bid].k);
+  function wait(bid, gid, t, id, v){
+    const k = t + id, x = Q[bid] = Q[bid] && Q[bid].k ? Q[bid] : {gid, k: {}}, is = v ? 1 : 0;
+    if (!NEW.has(bid)) NEW.set(bid, new Map()); NEW.get(bid).set(k, {v: v || null});
+    if (x.gid !== gid || x.k[k] !== is) { x.gid = gid; x.k[k] = is; qSave(); }
+  }
+  function waitNone(bid){ clearTimeout(TIMERS[bid]); NEW.delete(bid); if (Q[bid]) { delete Q[bid]; qSave(); } }
+  const sendSoon = (bid, ms) => { clearTimeout(TIMERS[bid]); TIMERS[bid] = setTimeout(() => send(bid), ms); };
   async function catchUp(nid, Lx, from){
     const g = live(state.notes[nid]); if (!g || !online()) return;
     const rows = await fetchOps(g.bid, from != null ? Math.min(from, seqGet(g.bid)) : seqGet(g.bid));
-    let ch = [];
-    rows.forEach(r => { if (r.tag === TAG || (Lx && (Lx.sent.has(r.id) || Lx.seen.has(r.id)))) return; if (Lx) Lx.seen.add(r.id); ch = ch.concat(clean(r.ch)); });
-    applyNote(nid, ch);
+    // The newest change to each stroke or item counts. When that one is yours, or is on your board already, what came before it is
+    // skipped; the same when yours is still on its way, since it comes after all of these.
+    const last = new Map();
+    rows.forEach(r => {
+      const have = !!Lx && (r.tag === TAG || Lx.sent.has(r.id) || Lx.seen.has(r.id)); if (Lx) Lx.seen.add(r.id);
+      clean(r.ch).forEach(c => { const k = c.t + c.id, was = last.get(k); if (was && !was.c.v) last.delete(k); last.set(k, {c, have}); });
+    });
+    applyNote(nid, [...last.values()].filter(x => !x.have && !waiting(g.bid, x.c.t + x.c.id)).map(x => x.c));
     if (rows.length) seqSet(g.bid, rows[rows.length - 1].id);
   }
   // While the connection may be down (the live channel dropped, the device went offline or the tab was hidden), strokes
@@ -128425,63 +128805,103 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   document.addEventListener("visibilitychange", () => { if (document.hidden) mark(L); else resume(L); });
   function stop(){
     if (!L) return; const x = L; L = null;
-    if (x.q.length) send(x);
+    if (Q[x.bid]) send(x.bid);
     try { if (x.ch) cli().removeChannel(x.ch); } catch (e) {}
     chip();
+  }
+  // The group's board is gone for you (you left, the group was deleted, or the board was taken off it): yours stays, as your own board
+  function detach(bid, why){
+    const n = mineOf(bid); waitNone(bid); if (L && L.bid === bid) stop();
+    if (!n) return;
+    const after = clone(n), g = after.wb.g; after.wb = Object.assign({}, after.wb); delete after.wb.g;
+    applyChanges([{kind: "note", id: n.id, after}], null);
+    toast(why(g.gn || "that group", W.boardName(n)));
+    render();
+  }
+  // Still in the group, and still shared there? (checked each time the board opens)
+  function still(x){
+    q(cli().from("group_boards").select("id,deleted").eq("id", x.bid).maybeSingle()).then(row => {
+      if (L !== x || (row && !row.deleted)) return;
+      detach(x.bid, (gn, nm) => row ? `“${nm}” was taken off ${gn}. Your copy stays, as your own board.` : `“${nm}” isn't shared with you any more (you left ${gn}, or it was deleted). Your copy stays, as your own board.`);
+    }).catch(() => {});
   }
   function listen(nid){
     const n = state.notes[nid], g = live(n);
     if (L && L.nid === nid) return;
     stop(); if (!g || !online()) return;
-    const x = L = {nid, bid: g.bid, gid: g.gid, ch: null, q: [], timer: 0, sent: new Set(), seen: new Set(), on: false};
+    const x = L = {nid, bid: g.bid, gid: g.gid, ch: null, sent: new Set(), seen: new Set(), on: false};
     const c = cli();
     if (c && typeof c.channel === "function") {
       try {
         const ch = c.channel("sbwb-" + g.bid + "-" + uid());
         ch.on("postgres_changes", {event: "INSERT", schema: "public", table: "group_board_ops", filter: "board_id=eq." + g.bid}, p => {
           const r = p && p.new; if (!r || L !== x || r.tag === TAG || x.sent.has(r.id) || x.seen.has(r.id)) return;
-          x.seen.add(r.id); applyNote(x.nid, clean(r.ch)); seqSet(x.bid, r.id);
+          x.seen.add(r.id); applyNote(x.nid, clean(r.ch).filter(c => !waiting(x.bid, c.t + c.id))); seqSet(x.bid, r.id);   // (yours is on its way and comes after it)
         });
         // a channel that comes back (after sleep or a dropped connection) catches up on what it missed meanwhile
         ch.subscribe(st => { x.on = st === "SUBSCRIBED" || st === undefined; chip(); if (!x.on) mark(x); else if (x.subbed) resume(x); else x.subbed = true; });
         x.ch = ch;
       } catch (e) {}
     }
-    catchUp(nid, x).catch(() => {});
+    still(x);
+    mark(x); resume(x);
+    if (Q[g.bid]) send(g.bid);
     addMe(g.bid, g.gid); access(g.bid);
     chip();
   }
   let errShown = 0;
-  async function send(x){
-    clearTimeout(x.timer); x.timer = 0;
-    const last = new Map(); x.q.splice(0).forEach(c => last.set(c.t + c.id, c));
-    let list = [...last.values()];
-    list = await Promise.all(list.map(async c => {
-      if (!(c.t === "i" && c.v && c.v.k === "i")) return c;
-      const src = await picData(c.v); return src ? {t: c.t, id: c.id, v: Object.assign({}, c.v, {src, f: undefined})} : null;
+  // One send at a time for a board, so a picture still going out can't arrive after you've taken it off again
+  async function send(bid){
+    clearTimeout(TIMERS[bid]);
+    if (!Q[bid] || !online()) return;
+    if (BUSY.has(bid)) { sendSoon(bid, 300); return; }
+    BUSY.add(bid);
+    try { await sendNow(bid); } finally { BUSY.delete(bid); }
+  }
+  async function sendNow(bid){
+    const n = mineOf(bid), x = Q[bid]; if (!n || !x || !x.k) return;
+    const mem = NEW.get(bid) || new Map(), S = new Map((n.wbInk || []).map(s => [s.id, s])), I = new Map((n.wbItems || []).map(i => [i.id, i]));
+    // [key, what NEW had for it, the change]. (One that's on neither isn't taken as removed: it's left as the group has it.)
+    const now = Object.keys(x.k).map(k => {
+      const t = k[0], id = k.slice(1), m = mem.get(k), v = m ? m.v : x.k[k] ? (t === "s" ? S : I).get(id) : null;
+      return [k, m, v === undefined ? undefined : {t, id, v}];
+    });
+    const done = part => { const q0 = Q[bid]; if (!q0) return; const cur = NEW.get(bid);
+      part.forEach(([k, m]) => { if ((cur && cur.get(k)) !== m) return; delete q0.k[k]; if (cur) cur.delete(k); });   // (unless it changed again meanwhile)
+      if (!Object.keys(q0.k).length) { delete Q[bid]; NEW.delete(bid); } qSave(); };
+    const all = await Promise.all(now.map(async ([k, m, c]) => {
+      if (!c || !(c.t === "i" && c.v && c.v.k === "i")) return [k, m, c];
+      const src = await picData(c.v); return [k, m, src ? {t: c.t, id: c.id, v: Object.assign({}, c.v, {src, f: undefined})} : undefined];
     }));
-    list = JSON.parse(JSON.stringify(list.filter(Boolean)));
+    done(all.filter(e => !e[2]));
+    const list = all.filter(e => e[2]);
     for (let i = 0; i < list.length;) {
-      let n = Math.min(150, list.length - i), part = list.slice(i, i + n);
-      while (n > 1 && JSON.stringify(part).length > 500000) { n = Math.ceil(n / 2); part = list.slice(i, i + n); }
+      let k = Math.min(150, list.length - i), part = list.slice(i, i + k); const ch = p => JSON.parse(JSON.stringify(p.map(e => e[2])));
+      while (k > 1 && JSON.stringify(ch(part)).length > 500000) { k = Math.ceil(k / 2); part = list.slice(i, i + k); }
       try {
-        const rows = await q(cli().from("group_board_ops").insert({board_id: x.bid, group_id: x.gid, ch: part, tag: TAG}).select("id"));
-        (Array.isArray(rows) ? rows : rows ? [rows] : []).forEach(r => { x.sent.add(r.id); seqSet(x.bid, r.id); });
+        const rows = await q(cli().from("group_board_ops").insert({board_id: bid, group_id: x.gid, ch: ch(part), tag: TAG}).select("id"));
+        // (with the board closed, what others did meanwhile isn't on your copy yet: where you were up to stays as it is)
+        if (L && L.bid === bid) (Array.isArray(rows) ? rows : rows ? [rows] : []).forEach(r => { L.sent.add(r.id); seqSet(bid, r.id); });
+        done(part);
       } catch (e) {
+        if (denied(e)) { detach(bid, (gn, nm) => `You're no longer in ${gn}, so “${nm}” is now just your own board.`); return; }
         // the board's history is full (sbg_item_cap): stop sending, say so once; what you drew stays on your copy
-        if (/SB_(ITEM|OWNER)_FULL/.test(String(e && e.message))) { x.full = true; x.q = []; toast(String(e.message).replace(/^SB_[A-Z_]+:\s*/, "")); return; }
-        x.q.unshift(...list.slice(i)); x.timer = setTimeout(() => send(x), 4000);
+        if (/SB_(ITEM|OWNER)_FULL/.test(String(e && e.message))) { FULL.add(bid); waitNone(bid); toast(String(e.message).replace(/^SB_[A-Z_]+:\s*/, "")); return; }
+        sendSoon(bid, 4000);
         if (Date.now() - errShown > 60000) { errShown = Date.now(); toast("The group board isn't getting your changes right now. They'll be sent when you're back online."); }
         return;
       }
-      i += n;
+      i += k;
     }
-    previewSoon(x.nid);
+    if (Q[bid]) sendSoon(bid, 250);
+    previewSoon(n.id);
   }
+  const flushAll = () => Object.keys(Q).forEach(bid => send(bid));
+  window.addEventListener("online", flushAll);
+  setTimeout(flushAll, 4000);
   W.onLive((t, id, v) => {
-    const x = L; if (!x || W.curId() !== x.nid) return;
-    if (x.full) return;
-    x.q.push({t, id, v}); clearTimeout(x.timer); x.timer = setTimeout(() => send(x), 250);
+    const g = live(state.notes[W.curId()]); if (!g || FULL.has(g.bid)) return;
+    wait(g.bid, g.gid, t, id, v); sendSoon(g.bid, 250);
   });
 
   /* Share With a Study Group */
@@ -128519,11 +128939,9 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     const after = clone(cur); after.wb = Object.assign({}, after.wb, {g: {gid, bid: row.id, seq: 0, gn: cut(gname, 80)}});
     applyChanges([{kind: "note", id: nid, after}], "");
     listen(nid);
-    if (L && L.nid === nid) {
-      (after.wbInk || []).forEach(s => L.q.push({t: "s", id: s.id, v: s}));
-      (after.wbItems || []).forEach(it => L.q.push({t: "i", id: it.id, v: it}));
-      if (L.q.length) await send(L);
-    }
+    (after.wbInk || []).forEach(s => wait(row.id, gid, "s", s.id, s));
+    (after.wbItems || []).forEach(it => wait(row.id, gid, "i", it.id, it));
+    await send(row.id);
     await addMe(row.id, gid); previewSoon(nid, true); GB.delete(gid);
     toast(`Shared with ${gname}. Everyone in the group can add it from the group's Shared tab.`);
     render();
@@ -128533,8 +128951,10 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     const have = Object.values(state.notes || {}).find(n => live(n) && n.wb.g.bid === row.id); if (have) return have.id;
     const now = Date.now(), n = normNote({id: uid(), text: cut(row.name, 60) || "Group Whiteboard", wb: {v: 1, tpl: row.tpl, g: {gid: row.group_id, bid: row.id, seq: 0, gn: cut(gname || "your study group", 80)}}, courseId: "", board: "", created: now, updated: now});
     const gone = goneList(); if (gone.includes(row.id)) { state.settings = Object.assign({}, state.settings, {wbGone: gone.filter(x => x !== row.id)}); saveSettings(); }
+    waitNone(row.id);
     applyChanges([{kind: "note", id: n.id, after: n}], "");
-    try { seqSet(row.id, 0); await catchUp(n.id, null); } catch (e) {}
+    // from its first change on: a new copy has nothing yet, even when you had (and deleted) one before
+    try { await catchUp(n.id, null, 0); } catch (e) {}
     await addMe(row.id, row.group_id);
     return n.id;
   }
@@ -128636,7 +129056,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   // Deleting your copy of a group board
   hook("changed", (changes, inverse) => {
     changes.forEach((c, i) => { const was = inverse && inverse[i] && inverse[i].after; if (c.kind === "note" && c.after === null && live(was)) {
-      addGone(was.wb.g.bid); ADDED.delete(was.wb.g.bid);
+      addGone(was.wb.g.bid); ADDED.delete(was.wb.g.bid); waitNone(was.wb.g.bid);
       if (online()) q(cli().from("group_board_people").delete().eq("board_id", was.wb.g.bid).eq("user_id", me())).catch(() => {}); } });
   });
 
@@ -128700,7 +129120,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     }
     return false;
   });
-  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L), picData, access: bid => access(bid, true),
+  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L.bid), picData, access: bid => access(bid, true),
     // for a group call's Show a Board: the group's boards, a board's picture, and opening one (adding your copy first)
     rows: gid => { const c = GB.get(gid); return c && c.rows ? c.rows : null; }, pic: r => okPv(pvOf(r)) ? `<img src="${esc(pvOf(r))}" alt="">` : "", open: (bid, gid) => openFromGroup(bid, gid, false)}});
 
@@ -129788,23 +130208,31 @@ var SBCLS = null;
   const courseIdOf = o => o.type === "meet" ? o.id : o.ev && o.ev.courseId;
 
   /* The term */
+  // The Term Dates of other courses that this one can share: not a term that was over before this course was added, or that this
+  // course's own work runs well past (last fall's courses, still here when a spring course is added)
+  function sharedTerms(c){
+    const cd = (c && c.classDates) || {}, born = c && c.created ? dOf(c.created) : "", last = c ? allTasks().reduce((m, t) => t.courseId === c.id && isDate(t.due) && t.due > m ? t.due : m, "") : "";
+    return coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from && (!born || born <= d.until) && last <= addDays(d.until, 21) && !(isDate(cd.from) && cd.from > d.until) && !(isDate(cd.until) && cd.until < d.from));
+  }
+  // The courses whose dates say something about this one's term: not those whose own term was over before this one was added
+  const sameTerm = c => { const born = c && c.created ? dOf(c.created) : ""; return coursesArr().filter(x => { if (!born || x.id === c.id) return true; const e = endOf(x); return !(e.set && e.until < born); }); };
   function termOf(c){
     const cd = c.classDates || {}, today = todayISO();
     let from = isDate(cd.from) ? cd.from : "", until = isDate(cd.until) ? cd.until : "";
     // Courses usually share one term: dates set on another course are the best guess for this one
     if (!from || !until) {
-      const other = coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from);
+      const other = sharedTerms(c);
       if (other.length) { if (!from) from = other[0].from; if (!until) until = other[0].until; }
     }
     if (!from || !until) {
       // ...otherwise the term is guessed from every course's dates, so all courses agree on Week 1
-      const seen = [], mine = new Set(coursesArr().map(x => x.id));
+      const seen = [], own = sameTerm(c), mine = new Set(own.map(x => x.id));
       allTasks().forEach(t => { if (mine.has(t.courseId)) { if (isDate(t.due)) seen.push(t.due); if (isDate(t.start)) seen.push(t.start); } });
       Object.values(state.files || {}).forEach(f => { if (mine.has(f.courseId) && isLec(f)) seen.push(dOf(f.created)); });
       Object.values(state.notes || {}).forEach(n => { if (mine.has(n.courseId) && n.cls) seen.push(keyParts(n.cls).date); });
       eventsArr().forEach(e => { if (mine.has(e.courseId) && isClassEvent(e)) { seen.push(e.date); if (e.repeat && e.repeat.until) seen.push(e.repeat.until); } });
       const early = seen.filter(isDate).sort()[0], late = seen.filter(isDate).sort().pop();
-      if (!from) { from = [...coursesArr().map(x => x.created ? dOf(x.created) : today), early || today].filter(isDate).sort()[0] || today; if (from < addDays(today, -150)) from = addDays(today, -150); }
+      if (!from) { from = [...own.map(x => x.created ? dOf(x.created) : today), early || today].filter(isDate).sort()[0] || today; if (from < addDays(today, -150)) from = addDays(today, -150); }
       if (!until) { until = late && late > addDays(today, 28) ? late : addDays(today, 28); if (until > addDays(from, 180)) until = addDays(from, 180);
         // there are no lectures in finals week: classes end the day before the first final exam coming up
         const fin = allTasks().filter(t => mine.has(t.courseId) && t.type === "Exam" && /\bfinal\b/i.test(t.title || "") && isDate(t.due) && t.due > today).map(t => t.due).sort()[0];
@@ -129822,7 +130250,7 @@ var SBCLS = null;
   function endOf(c){
     const cd = (c && c.classDates) || {};
     if (isDate(cd.until)) return {until: cd.until, set: true};
-    const other = coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from);
+    const other = sharedTerms(c);
     if (other.length) return {until: other[0].until, set: true};
     if (!LAST || LAST.st !== state || LAST.at !== state.updated) {
       const mine = new Set(coursesArr().map(x => x.id)); let late = "";
@@ -139181,7 +139609,7 @@ function keepResult(R){
       SBPREP.poolPut(ex, R.qs.filter(q => !marks[q.id]).map(q => ({q: full(q), a: ansOf(q), topicId: MOCK.topicOf(q.topic, topics), src: "mock", missed: true, type: q.type, options: q.options, correct: q.correct}))); } } catch (e) { console.warn("mock pool", e); }
     ch.push({kind: "task", id: ex.id, after: typeof normTask === "function" ? normTask(ex) : ex});
     const sess = first ? bookedRun(ex.id) : null;
-    if (sess && sess.due <= addDays(todayISO(), 3)) { const s = clone(sess); s.status = "done"; s.pct = 100; ch.push({kind: "task", id: s.id, after: s}); } }
+    if (sess && sess.due <= addDays(todayISO(), 3)) { const s = setTaskStatus(clone(sess), "done"); ch.push({kind: "task", id: s.id, after: s}); } }
   R.kept = Object.assign({}, marks);
   if (ch.length) applyChanges(ch, `Mock exam marked: ${sc.pct}%`);
   R.res.after = readyOf(); R.res.lvAfter = lvlOf();
@@ -141511,7 +141939,7 @@ function save(t, w, label, extra, more){
   } else if (w.tk.length) ws.tk = w.tk;
   applyChanges(changes, label === undefined ? null : label, extra);
 }
-function stepDone(x){ const n = clone(x); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; if (typeof nextOrder === "function") n.order = nextOrder("done"); return {kind: "task", id: x.id, after: n}; }
+function stepDone(x){ const n = setTaskStatus(clone(x), "done"); if (typeof nextOrder === "function") n.order = nextOrder("done"); return {kind: "task", id: x.id, after: n}; }
 // Which of a paper's steps are met: only the clearly measurable ones. A "find N sources" step once the paper has N sources, and a step that's only
 // about the citations ("Check the citations", "Format the bibliography") once the saved draft's latest check found nothing to fix.
 // Quotes, the outline, drafting, proofreading and handing in are never ticked here: only the student knows when those are done.
@@ -150455,7 +150883,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const today = todayISO(), f = from && state.tasks[from];
     const s = f && f.rehFor === t.id && f.status !== "done" ? f : tasksArr().filter(x => x.rehFor === t.id && x.status !== "done" && x.due && x.due <= today).sort((a, b) => a.due.localeCompare(b.due))[0];
     if (!s) return;
-    applyChanges([{kind: "task", id: s.id, after: Object.assign(clone(s), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
+    applyChanges([{kind: "task", id: s.id, after: Object.assign(setTaskStatus(clone(s), "done"), {order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
   }
 
   /* ---------- deleting ---------- */
@@ -150694,6 +151122,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     SH = {pid, gid: "", members: [], picked: new Set(), busy: "", err: "", file: true, size: 0, vsize: 0};
     try { const b = await X.get("deck:" + p.id); SH.size = b ? b.byteLength : 0; if (b && p.kind === "pptx") SH.vsize = await mediaBytes(b); } catch (e) {}
     openSheet(`<div class="sheet">${head("Share With a Group")}<div class="sheet-body"><p class="mini" role="status">Loading your groups…</p></div></div>`);
+    // closed: nothing still loading opens it again (while it's sharing, what went wrong still shows)
+    const S0 = SH; dlg.addEventListener("close", () => { if (SH === S0 && !S0.busy) SH = null; }, {once: true});
     try { C.groups = (await q(cli().from("study_groups").select("id,name,kind"))) || []; } catch (e) { SH.err = "Couldn't load your groups. Check your connection."; }
     if (!SH || SH.pid !== pid) return;
     SH.gid = (gid0 && C.groups.find(g => g.id === gid0) ? gid0 : "") || (C.groups.find(g => g.kind === "project") || C.groups[0] || {}).id || "";
@@ -150701,7 +151131,9 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   async function pickGroup(gid){
     const S = SH; if (!S) return; S.gid = gid; S.members = [];
-    if (gid) { try { await G().loadMembers(gid); } catch (e) {} S.members = (G().members(gid) || []).slice(0, 30); S.picked = new Set(S.members.slice(0, 6).map(m => m.id)); }
+    if (gid) { try { await G().loadMembers(gid); } catch (e) {}
+      if (SH !== S || S.gid !== gid) return;   // another group was picked meanwhile, or the sheet was closed
+      S.members = (G().members(gid) || []).slice(0, 30); S.picked = new Set(S.members.slice(0, 6).map(m => m.id)); }
     drawShare();
   }
   function drawShare(){
@@ -150746,6 +151178,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       }
     } catch (e) { const m = String((e && e.message) || e); note = /SB_STORAGE_LIMIT/.test(m) ? "Your file storage is full, so the slides weren't shared: each member adds their own copy." : /SB_TOO_BIG/.test(m) ? "The slides are over 50 MB, so each member adds their own copy." : /SB_GROUP_PRO/.test(m) ? "Sharing slides with this group needs the newest supabase-plans.sql on the server, so each member adds their own copy." : /SB_GROUP_STORAGE/.test(m) ? "The group's uploads are full (2 GB), so each member adds their own copy of the slides." : "The slides couldn't be uploaded, so each member adds their own copy."; }
     const sp = chosen.slice(0, 6).map((m, k) => ({id: m.id, name: str(m.name || (m.id === me() ? "You" : "Member"), 40), c: okColor(m.color) || SP_COLORS[k % 6]}));
+    const was = {share: p.share || null, group: p.group};   // a group it's shared with already keeps it if this doesn't work
     p.group = {on: true, sp, by: null}; X.splitEvenly(p);
     const secret = b64u(crypto.getRandomValues(new Uint8Array(18)));
     p.share = {gid: S.gid, gname: gname(S.gid), iid: "", own: true, path, secret, ver: ""};
@@ -150753,7 +151186,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       const row = await q(cli().from("group_items").insert({group_id: S.gid, kind: "pres", ref_id: p.id, title: str(p.name, 300) || "Presentation", data: itemData(p)}).select().single());
       p.share.iid = row.id; p.share.ver = String(row.updated_at || ""); C.items.unshift(row);
     } catch (e) {
-      p.share = null; S.busy = "";
+      p.share = was.share; p.group = was.group; S.busy = "";
       S.err = /check constraint|kind_check/i.test(String(e && e.message)) ? "Group presentations need the newest supabase-groups.sql on the server." : String((e && e.message) || "Couldn't share it. Try again.").replace(/^SB_[A-Z_]+:\s*/, "").slice(0, 200);
       drawShare(); return;
     }
@@ -150768,12 +151201,12 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     return out;
   }
   // the owner's plan changes reach the group (a moment after the last one)
-  let upT = 0;
+  const upT = {};   // by presentation, so changing another one doesn't stop this one's going out
   // anyone else's plan changes (who presents which slide, the target) reach the group too, through sbg_pres_plan (only the plan
   // changes: the slides, notes and name stay the sharer's)
   hook("pr-plan-changed", p => {
     if (!p || !p.share || !p.share.iid || !online()) return;
-    clearTimeout(upT); upT = setTimeout(async () => {
+    clearTimeout(upT[p.id]); upT[p.id] = setTimeout(async () => {
       try {
         if (p.share.own) { const row = await q(cli().from("group_items").update({title: str(p.name, 300) || "Presentation", data: itemData(p)}).eq("id", p.share.iid).select().single()); if (row) { p.share.ver = String(row.updated_at || ""); const k = C.items.findIndex(i => i.id === row.id); if (k >= 0) C.items[k] = row; X.save(); } return; }
         const d = itemData(p), it0 = C.items.find(i => i.id === p.share.iid), cur = it0 && it0.data;
@@ -150810,7 +151243,12 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
 
   /* ---------- adding a group's presentation ---------- */
-  async function addFromGroup(iid, then){
+  const ADDING = new Map();   // being added now: a second tap waits for the same copy
+  function addFromGroup(iid, then){
+    if (ADDING.has(iid)) return ADDING.get(iid);
+    const a = addNow(iid, then).finally(() => ADDING.delete(iid)); ADDING.set(iid, a); return a;
+  }
+  async function addNow(iid, then){
     const it = pres().find(i => i.id === iid); if (!it) { toast("That presentation isn't in your groups any more."); return null; }
     const have = localOf(iid); if (have) { if (then) then(have); return have; }
     const d = it.data, matchC = G() && G().matchCourse ? G().matchCourse(d.course) : "";
@@ -150843,7 +151281,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   hook("pr-finish", async (p, run) => {
     if (!p || !p.share || !p.share.iid || !online()) return;
-    const m = mine(p, run), data = {v: 1, t: Math.round(m.t), b: Math.round(m.b), n: m.n, total: run.total, target: run.target, full: !run.sec, live: !!run.live, at: run.at};
+    const m = mine(p, run); if (!m.n) return;   // practicing only someone else's slides leaves your own result as it is
+    const data = {v: 1, t: Math.round(m.t), b: Math.round(m.b), n: m.n, total: run.total, target: run.target, full: !run.sec, live: !!run.live, at: run.at};
     try {
       const old = runsOf(p.share.iid).find(i => i.user_id === me());
       const row = old ? await q(cli().from("group_items").update({data, title: str(p.name, 300) || "Presentation"}).eq("id", old.id).select().single())
@@ -151495,12 +151934,15 @@ setTimeout(flushAll, 4000);
 // Every change you make to a group map (on the map, its name in Review, Undo...) goes to the group, item by item
 hook("changed", (changes, inverse) => {
   if (REMOTE) return;
+  const list = x => x ? B.mapsOf(x).filter(m => live(m)) : [];
+  // every group map there is after these changes: one moved to another course is still yours, not deleted
+  const all = new Map(); (changes || []).forEach(c => { if (c.kind === "course" && c.after) list(c.after).forEach(m => all.set(m.g.bid, m)); });
   (changes || []).forEach((c, i) => {
     if (c.kind !== "course") return;
-    const was = inverse && inverse[i] && inverse[i].after, list = x => x ? B.mapsOf(x).filter(m => live(m)) : [];
+    const was = inverse && inverse[i] && inverse[i].after;
     const A = new Map(list(was).map(m => [m.g.bid, m])), Z = new Map(list(c.after).map(m => [m.g.bid, m]));
     A.forEach((m, bid) => {
-      const n = Z.get(bid);
+      const n = Z.get(bid) || all.get(bid);
       if (!n) { gone(bid, m.g.gid); return; }
       const st = CMG.steps(m, n).after; if (st.length) enqueue(bid, n.g.gid, st);
     });
@@ -151540,11 +151982,12 @@ async function takePics(bid, ops){
   return ops;
 }
 const PEER = new Map(), EDITING = new Map();   // node -> {uid, at}; member -> last change
-function applyRows(bid, rows, now){
+// (fresh: for a copy just added, which has none of it yet, your own earlier changes included)
+function applyRows(bid, rows, now, fresh){
   CHAIN[bid] = (CHAIN[bid] || Promise.resolve()).then(async () => {
     let ops = [];
     rows.slice().sort((a, b) => a.id - b.id).forEach(r => {
-      if (!r || r.tag === TAG || SENT.has(r.id) || SEEN.has(r.id)) { if (r) seqSet(bid, r.id); return; }
+      if (!r || (!fresh && (r.tag === TAG || SENT.has(r.id) || SEEN.has(r.id)))) { if (r) seqSet(bid, r.id); return; }
       SEEN.add(r.id);
       CMG.clean(r.ch).forEach(o => {
         if (pendingKey(bid, o.t, o.id) || ksGet(bid, o) > r.id) return;   // yours is on its way and comes after it
@@ -151569,7 +152012,7 @@ async function fetchOps(bid, after){
   }
   return out;
 }
-async function catchUp(bid, from){ if (!online()) return; const rows = await fetchOps(bid, from != null ? Math.min(from, seqGet(bid)) : seqGet(bid)); if (rows.length) await applyRows(bid, rows); }
+async function catchUp(bid, from, fresh){ if (!online()) return; const rows = await fetchOps(bid, from != null ? Math.min(from, seqGet(bid)) : seqGet(bid)); if (rows.length) await applyRows(bid, rows, false, fresh); }
 const mark = () => { if (L && L.low == null) L.low = seqGet(L.bid); };
 function resume(){ const x = L; if (!x || x.low == null) return; const from = x.low; x.low = null; catchUp(x.bid, from).catch(() => { if (x.low == null) x.low = from; }); }
 function stop(){
@@ -151769,7 +152212,7 @@ async function addCopy(row, gname, gid){
   const gl = goneList(); if (gl.includes(row.id)) { state.settings = Object.assign({}, state.settings, {cmGone: gl.filter(x => x !== row.id)}); saveSettings(); }
   quietSave(courseWith(cid, ms => ms.concat([rec])));
   try { const s = seqs(); delete s[row.id]; localStorage.setItem(K_SEQ, JSON.stringify(s)); } catch (e) {}
-  try { await catchUp(row.id, 0); } catch (e) {}
+  try { await catchUp(row.id, 0, true); } catch (e) {}
   await addMe(row.id, row.group_id);
   return byBid(row.id);
 }

@@ -1535,7 +1535,7 @@ function save(t, w, label, extra, more){
   } else if (w.tk.length) ws.tk = w.tk;
   applyChanges(changes, label === undefined ? null : label, extra);
 }
-function stepDone(x){ const n = clone(x); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; if (typeof nextOrder === "function") n.order = nextOrder("done"); return {kind: "task", id: x.id, after: n}; }
+function stepDone(x){ const n = setTaskStatus(clone(x), "done"); if (typeof nextOrder === "function") n.order = nextOrder("done"); return {kind: "task", id: x.id, after: n}; }
 // Which of a paper's steps are met: only the clearly measurable ones. A "find N sources" step once the paper has N sources, and a step that's only
 // about the citations ("Check the citations", "Format the bibliography") once the saved draft's latest check found nothing to fix.
 // Quotes, the outline, drafting, proofreading and handing in are never ticked here: only the student knows when those are done.

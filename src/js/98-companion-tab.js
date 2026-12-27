@@ -1619,9 +1619,9 @@ Careful, these are easy to mix up:
           if (it === "task_course" && !cc) return say("Which course should they be in?");
           const ch = [];
           L.forEach(t => { const n = clone(t);
-            if (it === "mark_done") { if (t.status === "done") return; n.status = "done"; n.doneAt = Date.now(); }
-            else if (it === "mark_not_done") { if (t.status !== "done") return; n.status = "todo"; n.doneAt = null; }
-            else if (it === "mark_in_progress") n.status = "doing";
+            if (it === "mark_done") { if (t.status === "done") return; setTaskStatus(n, "done"); }
+            else if (it === "mark_not_done") { if (t.status !== "done") return; setTaskStatus(n, "todo"); }
+            else if (it === "mark_in_progress") setTaskStatus(n, "doing");
             else if (it === "set_priority") n.priority = pr;
             else if (it === "task_course") n.courseId = cc.id;
             else if (it === "move_task") { if (wh.date) n.due = wh.date; else if (rel && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, k = (NW[rel[1].toLowerCase()] || Number(rel[1])) * (/week/i.test(rel[2]) ? 7 : 1), x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -k : k)); n.due = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } if (wh.time) n.time = wh.time; if (n.start && n.due && n.start > n.due) n.start = n.due; }
@@ -1651,9 +1651,9 @@ Careful, these are easy to mix up:
       if (!t && !preset && !/\b(task|assignment|homework|hw|essay|paper|report|lab|quiz|test|exam|midterm|final|reading|chapter|ch\s?\d|care plan|journal|project|worksheet|due|priority|deadline|course|class|module|unit|study)\b/i.test(q) && !(chat && (chat.msgs || []).slice(-2).some(x => x.a && /\b(which task|which one)\b/i.test(x.a.answer || "")))) { LASTD = Object.assign({}, d, {intent: "chat"}); return null; }
       if (!t) return say(d.taskFromQ ? "Which task do you mean?" : `Which task do you mean? I couldn't find ${d.task && !/^(it|that|this)$/i.test(d.task) ? `"${clip(d.task, 60)}"` : "the one you mean"} among your open tasks.`);
       const n = clone(t); let label = "";
-      if (it === "mark_done") { if (t.status === "done") return say(`${t.title} is already done.`); n.status = "done"; n.doneAt = Date.now(); label = `${t.title} marked done`; }
-      else if (it === "mark_not_done") { n.status = "todo"; n.doneAt = null; label = `${t.title} moved back to To Do`; }
-      else if (it === "mark_in_progress") { n.status = "doing"; label = `${t.title} moved to In Progress`; }
+      if (it === "mark_done") { if (t.status === "done") return say(`${t.title} is already done.`); setTaskStatus(n, "done"); label = `${t.title} marked done`; }
+      else if (it === "mark_not_done") { setTaskStatus(n, "todo"); label = `${t.title} moved back to To Do`; }
+      else if (it === "mark_in_progress") { setTaskStatus(n, "doing"); label = `${t.title} moved to In Progress`; }
       else if (it === "move_task") {
         // the day it goes to, not the day that names it ("the A&P thing on thursday is now friday", "move the friday quiz to monday")
         const tail = /\b(?:is now|are now|now|moved to|pushed to|changed to|to|until|till|instead(?:\s+on)?)\s+((?:the\s+|next\s+|this\s+)?(?:today|tonight|tomorrow|tmrw|mon|tues?|wed|thu|thurs|fri|sat|sun|\w+day|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b[^.?!]*)$/i.exec(q);
@@ -3047,7 +3047,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
           if (x.time) n.time = x.time;
           if (x.hours) n.hours = x.hours;
           if (x.priority) n.priority = x.priority;
-          if (x.status) { n.status = x.status; n.doneAt = x.status === "done" ? Date.now() : null; }
+          if (x.status && x.status !== t.status) setTaskStatus(n, x.status);
           ch.push({kind: "task", id: t.id, after: n});
         });
         if (!ch.length) { toast("I couldn't find those tasks any more."); return; }

@@ -166,38 +166,44 @@ function occSheet(type, id, key){
   if (type === "avail") { availOccSheet(id, key); return; }
   if (type === "event" && state.events[id] && !state.events[id].repeat && !evInSeries(state.events[id])) { eventForm(state.events[id]); return; }
   const o = findOcc(type, id, key); if (!o) return;
+  const allDay = !!o.allDay;   // no times: only the day can change
   const usual = type === "meet" ? {date: o.orig, start: o.m.start, end: o.m.end} : {date: o.orig, start: o.ev.start, end: o.ev.end};
   // an overnight event (10 PM to 2 AM) is edited as one piece, whichever half was tapped
   const oS = o.ds || o.start, oE = o.de || o.end, oD = o.ovn === "tail" ? addDays(o.date, -1) : o.date;
   const name = `${o.title}${o.label && o.label !== o.title ? " " + o.label : ""}`;
   openSheet(`<form class="sheet">${head(name)}
     <div class="sheet-body">
-      <p class="mini" style="margin:0 0 10px">Usually ${esc(parse(usual.date).toLocaleDateString(undefined, {weekday: "long"}))}s, ${esc(fmtTime(usual.start))}–${esc(fmtTime(usual.end))}${o.where ? `, ${esc(o.where)}` : ""}. Changes here only affect the week of ${esc(fmtShort(o.orig))}; every other week stays the same.${o.skipped ? " <b>Skipped this week.</b>" : o.moved ? " <b>Moved this week.</b>" : ""}</p>
+      <p class="mini" style="margin:0 0 10px">Usually ${esc(parse(usual.date).toLocaleDateString(undefined, {weekday: "long"}))}s${allDay ? ", all day" : `, ${esc(fmtTime(usual.start))}–${esc(fmtTime(usual.end))}`}${o.where ? `, ${esc(o.where)}` : ""}. Changes here only affect the week of ${esc(fmtShort(o.orig))}; every other week stays the same.${o.skipped ? " <b>Skipped this week.</b>" : o.moved ? " <b>Moved this week.</b>" : ""}</p>
       <div class="two">
         <label class="f">Date<input type="date" name="date" value="${esc(o.skipped ? usual.date : oD)}" required></label>
         <span></span>
       </div>
-      <div class="two">
+      ${allDay ? "" : `<div class="two">
         <label class="f">Starts<input type="time" name="start" value="${esc(o.skipped ? usual.start : oS)}" required></label>
         <label class="f"><span class="lh">Ends${type === "event" ? ` <span class="hint" id="occNext"${(o.skipped ? usual.end < usual.start : oE < oS) ? "" : " hidden"}>the next day</span>` : ""}</span><input type="time" name="end" value="${esc(o.skipped ? usual.end : oE)}" required></label>
       </div>
-      <p class="mini" style="margin:6px 0 0">Tip: on the schedule you can also drag a class to a new time or day.</p>
+      <p class="mini" style="margin:6px 0 0">Tip: on the schedule you can also drag a class to a new time or day.</p>`}
     </div>
     <div class="sheet-foot occ-foot">
       <button type="button" class="btn" id="occSkip">${o.skipped ? "Don't Skip" : "Skip This Week"}</button>
-      ${o.moved ? `<button type="button" class="btn" id="occReset">Reset to Usual Time</button>` : ""}
+      ${o.moved ? `<button type="button" class="btn" id="occReset">Reset to Usual ${allDay ? "Day" : "Time"}</button>` : ""}
       <button type="button" class="btn" id="occAll">${type === "meet" ? "Edit All Weeks" : "Edit Every Week"}</button>
       <button type="button" class="btn primary" data-submit>Save This Week</button></div>
   </form>`, fd => {
     const date = String(fd.get("date") || ""), start = String(fd.get("start") || ""), end = String(fd.get("end") || "");
+    if (allDay) {
+      if (!isDate(date)) { toast("Pick a date"); return false; }
+      setOccurrence(type, id, key, date === usual.date ? null : {date}, date === usual.date ? `${name} is back to its usual day` : `Moved ${name} to ${fmtShort(date)} (this week only)`);
+      return;
+    }
     // an event may run past midnight (an end before the start is the next day); a class can't
     if (!isDate(date) || !start || !end || end === start || (end < start && type !== "event")) { toast("Pick a date, and an end time after the start"); return false; }
     const same = date === usual.date && start === usual.start && end === usual.end;
     setOccurrence(type, id, key, same ? null : {date, start, end}, same ? `${name} is back to its usual time` : `Moved ${name} to ${fmtShort(date)}, ${fmtTime(start)} (this week only)`);
   });
-  { const f = dlg.querySelector("form"), nx = f && f.querySelector("#occNext"); if (nx) { const upd = () => { nx.hidden = !(f.elements.start.value && f.elements.end.value && f.elements.end.value < f.elements.start.value); }; f.elements.start.addEventListener("input", upd); f.elements.end.addEventListener("input", upd); } }
+  { const f = dlg.querySelector("form"), nx = f && f.querySelector("#occNext"); if (nx && !allDay) { const upd = () => { nx.hidden = !(f.elements.start.value && f.elements.end.value && f.elements.end.value < f.elements.start.value); }; f.elements.start.addEventListener("input", upd); f.elements.end.addEventListener("input", upd); } }
   $("#occSkip").addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, o.skipped ? null : {skip: true}, o.skipped ? `${name} is back on` : `Skipped ${name} on ${fmtShort(o.orig)}`); });
-  const r = $("#occReset"); if (r) r.addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, null, `${name} is back to its usual time`); });
+  const r = $("#occReset"); if (r) r.addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, null, `${name} is back to its usual ${allDay ? "day" : "time"}`); });
   $("#occAll").addEventListener("click", () => { dlg.close(); setTimeout(() => type === "meet" ? courseForm(state.courses[id]) : eventForm(state.events[id]), 30); });
 }
 function eventForm(ev, preset){
@@ -236,6 +242,8 @@ function eventForm(ev, preset){
     if (rep && fd.get("until") && String(fd.get("until")) < String(fd.get("date"))) { toast("The repeat needs to end on or after the date"); return false; }
     const n = normEvent(formOnto("event", isNew ? null : ev, {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
       repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}, isNew ? ev : state.events[ev.id] || ev));
+    // An event over several days (an imported trip) keeps its length when its date changes; one with times has no last day
+    if (!isNew && n.endDate) n.endDate = n.allDay && ev.endDate > ev.date ? addDays(n.date, dayDiff(ev.date, ev.endDate)) : "";
     if (isNew) n.id = uid();
     applyChanges([{kind: "event", id: n.id, after: n}], (isNew ? `Added ${title}` : "Event saved") + (!allDay && end < start ? " (ends the next day)" : ""));
     ui.schWeek = mondayOf(n.date);
@@ -554,8 +562,14 @@ function icsImportSheet(text, fileName){
         ch.push({kind: "task", id: t.id, after: t}); prev ? nU++ : nT++;
       } else {
         const prev = existingEv[it.uid];
-        const ev = normEvent(Object.assign(prev ? clone(prev) : {id: uid(), created: Date.now(), src: "ics"}, {title: it.title, courseId: prev && prev.courseId && !courseId ? prev.courseId : courseId, label: it.label || "", date: it.date || it.due, endDate: it.endDate || "", allDay: !!it.allDay || !it.start, start: it.start || "", end: it.end || "", repeat: it.repeat, exdates: it.exdates || [], where: it.where || "", notes: prev && prev.notes ? prev.notes : (it.notes || ""), icsUid: it.uid, icsSrc: src,
-          moved: Object.assign({}, it.moved || {}, prev ? prev.moved : {})}));
+        // Weeks deleted or moved by the student stay that way, and the ones the calendar itself has moved since follow it: icsX is what the
+        // file said last time, so a difference from it is the student's own change
+        const px = prev && prev.icsX, fx = {ex: it.exdates || [], moved: it.moved || {}}, pm = (prev && prev.moved) || {}, pe = (prev && prev.exdates) || [];
+        const own = (mine, was, file) => JSON.stringify(mine) === JSON.stringify(was) ? file : mine;
+        const exdates = [...new Set(pe.concat(fx.ex))].filter(d => !px || own(pe.includes(d), (px.ex || []).includes(d), fx.ex.includes(d)));
+        const moved = {};
+        new Set(Object.keys(pm).concat(Object.keys(fx.moved))).forEach(k => { const v = px ? own(pm[k], (px.moved || {})[k], fx.moved[k]) : pm[k] || fx.moved[k]; if (v) moved[k] = v; });
+        const ev = normEvent(Object.assign(prev ? clone(prev) : {id: uid(), created: Date.now(), src: "ics"}, {title: it.title, courseId: prev && prev.courseId && !courseId ? prev.courseId : courseId, label: it.label || "", date: it.date || it.due, endDate: it.endDate || "", allDay: !!it.allDay || !it.start, start: it.start || "", end: it.end || "", repeat: it.repeat, exdates, where: it.where || "", notes: prev && prev.notes ? prev.notes : (it.notes || ""), icsUid: it.uid, icsSrc: src, icsX: fx, moved}));
         if (prev && JSON.stringify(prev) === JSON.stringify(ev)) return;
         ch.push({kind: "event", id: ev.id, after: ev}); prev ? nU++ : nE++;
       }
@@ -1095,6 +1109,23 @@ function schoolDayText(d){
 }
 // Courses saved before class times existed still have a "Meets" line; read the times from it
 const courseMeetings = c => Array.isArray(c.meetings) ? c.meetings : parseMeetings(c.schedule, "Lecture", c.room).concat(parseMeetings(c.office, "Office Hours"));
+/* A class is known by its usual date, start and kind ("date|start|kind"): that's how a skipped or moved week, a class's own name, and the
+   notes and files on its class page find it. So when a class time's start or kind is corrected, all of those go along with it.
+   pairs: [the class time as it was, as it is now]. Gives {course: the fields to set on the course, items: [{kind, id, cls}]}, only what changes */
+function classKeysMoved(c, pairs){
+  const reKey = k => {
+    const [d, s, ...rest] = String(k).split("|"), kind = rest.join("|"); let at = pairs.filter(([a]) => a.start === s && a.kind === kind);
+    // two class times that start alike (Monday in one room, Wednesday in another) are told apart by the day
+    if (at.length > 1 && isDate(d)) at = at.filter(([a]) => (a.days || []).includes(parse(d).getDay()));
+    return at.length === 1 ? `${d}|${at[0][1].start}|${at[0][1].kind}` : k;
+  };
+  const out = {course: {}, items: []};
+  ["meetMoves", "clsNames"].forEach(f => { const o = c[f]; if (!o || typeof o !== "object") return; const ks = Object.keys(o);
+    if (ks.some(k => reKey(k) !== k)) out.course[f] = Object.fromEntries(ks.map(k => [reKey(k), o[k]])); });
+  [["note", state.notes], ["file", state.files]].forEach(([kind, m]) => Object.values(m || {}).forEach(x => {
+    if (x && x.cls && x.courseId === c.id && reKey(x.cls) !== x.cls) out.items.push({kind, id: x.id, cls: reKey(x.cls)}); }));
+  return out;
+}
 // The class times on a course's colour band, always in one format
 const DAY_ABBR = {1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 0: "Sun"};
 function meetDaysText(ds){

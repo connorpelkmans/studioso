@@ -706,7 +706,7 @@ function keepResult(R){
       SBPREP.poolPut(ex, R.qs.filter(q => !marks[q.id]).map(q => ({q: full(q), a: ansOf(q), topicId: MOCK.topicOf(q.topic, topics), src: "mock", missed: true, type: q.type, options: q.options, correct: q.correct}))); } } catch (e) { console.warn("mock pool", e); }
     ch.push({kind: "task", id: ex.id, after: typeof normTask === "function" ? normTask(ex) : ex});
     const sess = first ? bookedRun(ex.id) : null;
-    if (sess && sess.due <= addDays(todayISO(), 3)) { const s = clone(sess); s.status = "done"; s.pct = 100; ch.push({kind: "task", id: s.id, after: s}); } }
+    if (sess && sess.due <= addDays(todayISO(), 3)) { const s = setTaskStatus(clone(sess), "done"); ch.push({kind: "task", id: s.id, after: s}); } }
   R.kept = Object.assign({}, marks);
   if (ch.length) applyChanges(ch, `Mock exam marked: ${sc.pct}%`);
   R.res.after = readyOf(); R.res.lvAfter = lvlOf();
