@@ -4234,85 +4234,76 @@ function hw_bat(x, y, s, deg, f) {
   var c0 = T([0, 0.01]), c1 = T([0, -0.085]); body += b2_ellA(c0[0], c0[1], 0.055 * s, 0.085 * s) + b2_ellA(c1[0], c1[1], 0.046 * s, 0.04 * s);
   return {wing: wing, body: body, eye: eye};
 }
+// Halloween's own pieces. A long thin cloud lit by the moon
+function halloween_cloud(L, x, y, w, R, c, o) { function band(dx, dy, ww, hh) { var a = [], b = [], n = 7; for (var i = 0; i <= n; i++) { var t = i / n, k = Math.pow(Math.sin(Math.PI * t), 0.7); a.push([x + dx + (t - 0.5) * ww, y + dy - hh * k * (0.5 + R() * 0.65)]); b.unshift([x + dx + (t - 0.5) * ww, y + dy + hh * 0.35 * k * (0.7 + R() * 0.5)]); } return q_smooth(a.concat(b), 1); } q_p(L, band(w * 0.1, -w * 0.034, w * 0.56, w * 0.062), c[0]); q_p(L, band(0, 0, w, w * 0.06), c[1]); q_p(L, band(-w * 0.05, -w * 0.012, w * 0.66, w * 0.018), c[2]); }
+// blades of grass standing on (x, y)
+function halloween_tuft(x, y, h, rnd, n) { var d = '', i; for (i = 0; i < n; i++) { var f = (i + 0.5) / n * 2 - 1, b = n1((f * 0.6 + (rnd() - 0.5) * 0.4) * h), k = n1(-h * (1 - Math.abs(f) * 0.35) * (0.7 + rnd() * 0.3)), w = n1(0.4 + h * 0.05), o = n1(f * h * 0.08), c = n1(b * 0.2); d += 'M' + PT(x + o - w, y) + 'q' + c + ' ' + n1(k * 0.6) + ' ' + n1(b + w) + ' ' + k + 'q' + n1(c - b) + ' ' + n1(-k * 0.45) + ' ' + n1(w - b) + ' ' + n1(-k) + 'z'; } return d; }
+// a bare tree far away: o collects the trunk, the boughs and the twigs
+function halloween_bare(o, x, y, h, rnd) { function limb(x0, y0, a, l, n) { var x1 = x0 + Math.cos(a) * l, y1 = y0 + Math.sin(a) * l; o[n] = (o[n] || '') + 'M' + PT(x0, y0) + 'Q' + PT((x0 + x1) / 2 + (rnd() - 0.5) * l * 0.35, (y0 + y1) / 2) + ' ' + PT(x1, y1); if (n < 3) { var k = n ? 2 : 3; for (var i = 0; i < k; i++) limb(x1, y1, a + (i - (k - 1) / 2) * (0.62 + rnd() * 0.36) + (rnd() - 0.5) * 0.3, l * (0.6 + rnd() * 0.2), n + 1); if (n === 1 && rnd() < 0.6) limb((x0 + x1) / 2, (y0 + y1) / 2, a + (rnd() < 0.5 ? -0.9 : 0.9), l * 0.55, 3); } } limb(x, y + 2, -Math.PI / 2 + (rnd() - 0.5) * 0.2, h * 0.36, 0); }
+// soft round lights, one gradient shared by them all. p: [x, y, r]
+function halloween_lights(L, p, c, a) { var i = q_id(); L.raw = (L.raw || '') + '<radialGradient id="' + i + '">' + q_stops([[0, c, a], [0.35, c, a * 0.5], [0.7, c, a * 0.12], [1, c, 0]]) + '</radialGradient>' + p.map(function (q) { return '<circle cx="' + n1(q[0]) + '" cy="' + n1(q[1]) + '" r="' + n1(q[2]) + '" fill="url(#' + i + ')"/>'; }).join(''); }
+// the old house on the hill, standing on (0, 0), about 100 wide: a leaning tower, a mansard roof, a porch and lit windows
+function halloween_house(L, c) { var i, d = '';
+  q_p(L, poly([[37, -52], [35, -82], [44, -83], [46, -52]]), c.brick); q_p(L, poly([[33.4, -81], [33, -85], [45.6, -86.4], [46, -82.4]]), c.roofD);
+  q_p(L, rect(20, -38, 34, 39), c.wallD); q_p(L, 'M17 -36.6Q24 -44 25 -58L48 -58Q50 -44 59 -36.6Z', c.roof); q_p(L, 'M40 -36.6Q43 -46 42 -58L48 -58Q50 -44 59 -36.6Z', c.roofD);
+  q_p(L, rect(-24, -53, 48, 54), c.wall); q_p(L, rect(15, -53, 9, 54), c.wallD); for (i = -48; i < 0; i += 6) d += 'M-24 ' + i + 'H24'; for (i = -34; i < 0; i += 6) d += 'M24 ' + i + 'H54'; q_k(L, d, c.line, 0.7);
+  q_p(L, 'M-30 -51.6Q-20 -61 -18.4 -80L18.4 -80Q20 -61 30 -51.6Z', c.roof); q_p(L, 'M10 -51.6Q13 -64 12 -80L18.4 -80Q20 -61 30 -51.6Z', c.roofD); q_k(L, 'M-30 -51.2H30', c.trim, 1.8); q_k(L, 'M-19 -80.4H19M-16 -81V-85M-10.7 -81V-84M-5.4 -81V-85M5.4 -81V-85M10.7 -81V-84M16 -81V-85', c.roofD, 1.3); q_k(L, 'M-24 -58H-10M-21.6 -65H-10M-20 -72H-6M10 -58H24M11 -65H21M8 -72H19', c.roofD, 0.8, 'opacity="0.7"');
+  q_p(L, 'M-8.4 -53V-69L0 -79L8.4 -69V-53Z', c.wall); q_k(L, 'M-11.4 -66L0 -80.6L11.4 -66', c.roofD, 3); q_p(L, circ(0, -64, 4.6), c.win); q_k(L, circ(0, -64, 4.6) + 'M0 -68.6V-59.4M-4.6 -64H4.6', c.trim, 1.3);
+  q_p(L, poly([[-46, 1], [-47, -74], [-25, -75], [-24, 1]]), c.wall); q_p(L, poly([[-30.6, 1], [-31.4, -74.6], [-25, -75], [-24, 1]]), c.wallD); d = ''; for (i = -68; i < 0; i += 6) d += 'M-46.6 ' + i + 'H-24.4'; q_k(L, d, c.line, 0.7); q_p(L, 'M-51 -72.4Q-41 -92 -41.6 -122Q-34 -92 -21 -74Z', c.roof); q_p(L, 'M-32 -73.6Q-38 -96 -41.6 -122Q-34 -92 -21 -74Z', c.roofD); q_k(L, 'M-51 -72.4L-21 -74', c.trim, 1.8); q_k(L, 'M-41.6 -120V-134', c.roofD, 1.2); q_p(L, circ(-41.6, -125.6, 2.2), c.roofD);
+  var w = 'M-40.6 -46V-56A4.6 4.6 0 0 1 -31.4 -56V-46ZM-40.6 -20V-30A4.6 4.6 0 0 1 -31.4 -30V-20Z' + rect(-20, -45, 9, 13) + rect(7, -45, 9, 13) + rect(-20, -21, 8, 12) + rect(12, -21, 8, 12) + rect(28, -28, 7, 11) + rect(42, -28, 7, 11); q_p(L, w, c.win); q_k(L, w + 'M-36 -60.6V-46M-40.6 -53H-31.4M-36 -34.6V-20M-40.6 -27H-31.4M-15.5 -45V-32M-20 -38.5H-11M11.5 -45V-32M7 -38.5H16M-16 -21V-9M-20 -15H-12M16 -21V-9M12 -15H20M31.5 -28V-17M28 -22.5H35M45.5 -28V-17M42 -22.5H49', c.trim, 1.3); q_p(L, poly([[-24, -46], [-21.4, -46], [-21.4, -31.4], [-24, -31.4]]) + poly([[-9.8, -46], [-7, -45], [-8.6, -30.6], [-11.2, -31.4]]) + poly([[3.4, -46], [6, -46], [6, -31.4], [3.4, -31.4]]), c.roofD);
+  q_p(L, 'M-5.4 0V-13A5.4 5.4 0 0 1 5.4 -13V0Z', c.door); q_p(L, 'M-2.8 -8V-13A2.8 2.8 0 0 1 2.8 -13V-8Z', c.win); q_p(L, 'M-12 -20.6L0 -30L12 -20.6Z', c.roof); q_k(L, 'M-12 -20.4H12M-9.6 -20V-0.4M9.6 -20V-0.4', c.trim, 1.7); q_p(L, rect(-12, -1, 24, 3), c.trim); q_p(L, rect(-9, 1.6, 18, 2.8), c.step); }
 SCENES.halloween = function (W, H, dk, rnd) {
-  var ph = H > W, hz = H * (ph ? 0.6 : 0.58), far = Lay(14), refl = Lay(1), mid = Lay(13), near = Lay(0), P = Math.round(hz / H * 100);
+  var ph = H > W, hz = H * (ph ? 0.6 : 0.58), far = Lay(0), refl = Lay(0), mid = Lay(13), near = Lay(0), P = Math.round(hz / H * 100);
   'ABCDEFGHIJKLMNOP'.split('').forEach(function (k) { refl[k] = E(); near[k] = E(); mid[k] = E(); });
-  var sky = dk ? 'linear-gradient(180deg,#140F18 0%,#2C1A3C ' + (P - 20) + '%,#6A3A5E ' + P + '%,#1A1020 100%)' : 'linear-gradient(180deg,#D8CBE6 0%,#EFE3E6 ' + (P - 25) + '%,#FAD9BC ' + P + '%,#B89AB0 100%)';
+  var sky = dk ? 'linear-gradient(180deg,#130E22 0%,#251740 ' + (P - 30) + '%,#4C2C58 ' + (P - 10) + '%,#7C4560 ' + P + '%,#1A1020 100%)' : 'linear-gradient(180deg,#B9A3D8 0%,#CDB4DC ' + (P - 32) + '%,#EBC9CF ' + (P - 14) + '%,#FFD9B0 ' + P + '%,#B89AB0 100%)';
   var sil = dk ? '#0E0914' : '#4E2E66', u = ph ? 0.8 : 1.1;
-  // ---- sky: moon with craters and shading, thin clouds drifting across it, stars ----
-  var mx = W * (ph ? 0.7 : 0.76), my = ph ? H * 0.47 : H * 0.24, mr = ph ? 46 : 70, stq = [], cl7 = [];
-  add(far, 'a', circ(mx, my, mr * 1.9), dk ? 'rgba(255,220,170,0.28)' : 'rgba(255,236,210,0.9)');
-  spread(0, 20, W, hz * 0.75, 380, 170, rnd, 0.8).forEach(function (c) { var s = 0.7 + c.r * 0.6; cl7.push([c.x, c.y, 90 * s, 14 * s]); cl7.push([c.x + 30 * s, c.y - 8 * s, 46 * s, 14 * s]); add(far, 'b', ell(c.x, c.y, 90 * s, 14 * s) + ell(c.x + 30 * s, c.y - 8 * s, 46 * s, 14 * s), dk ? 'rgba(120,80,140,0.3)' : 'rgba(255,255,255,0.6)'); });
-  if (dk) { stq = spread(0, 0, W, hz * 0.9, 42, 42, rnd, 1).filter(function (c) { return c.q < 0.45; }); add(refl, 'a', b7_clearStars(stq, cl7), 'rgba(255,240,220,0.75)'); }
-  add(refl, 'b', b2_ellA(mx, my, mr, mr), dk ? '#F8E7C4' : '#FFF3DE');
-  add(refl, 'c', b2_cres(mx, my, mr, mx - mr * 0.22, my - mr * 0.18, mr * 1.02), dk ? 'rgba(200,160,120,0.35)' : 'rgba(235,200,165,0.4)');
-  var crRim = '', crIn = ''; [[-0.3, -0.2, 0.18], [0.35, 0.25, 0.13], [0.1, -0.45, 0.09], [-0.42, 0.3, 0.08], [0.48, -0.15, 0.06], [-0.05, 0.12, 0.06]].forEach(function (q) { var cx = mx + q[0] * mr, cy = my + q[1] * mr, rr = q[2] * mr; crRim += b2_ellA(cx + rr * 0.14, cy + rr * 0.14, rr * 1.05, rr * 0.95); crIn += b2_ellA(cx, cy, rr, rr * 0.9); });
-  add(refl, 'd', crRim, dk ? 'rgba(255,250,232,0.7)' : 'rgba(255,255,248,0.85)'); add(refl, 'e', crIn, dk ? 'rgba(196,160,118,0.5)' : 'rgba(222,190,158,0.55)');
-  var wisp = ''; [[0.3, 1.5, 0.05], [-0.36, 1.05, 0.035]].forEach(function (q, i) { var cy = my + q[0] * mr, half = q[1] * mr, x0 = mx - half + (i - 1) * mr * 0.4; for (var k = 0; k < 4; k++) { var cx = x0 + (k + 0.5) / 4 * half * 2; wisp += b2_ellA(cx, cy + Math.sin(k * 1.7 + i) * mr * 0.03, half * 0.38, q[2] * mr * (0.8 + 0.4 * Math.sin(k + i))); } });
-  add(refl, 'f', wisp, dk ? 'rgba(54,32,72,0.42)' : 'rgba(255,255,255,0.45)');
-  // ---- hills: a far ridge, the hill with the house and fence, a closer hill with graves, the ground ----
-  var w1 = [[16, 190, 0.9], [6, 70, 2.2]], y2 = hz + H * (ph ? 0.1 : 0.13), w2 = [[14, 160, 2.8], [5, 55, 0.6]], y3 = y2 + (H - y2) * 0.5, w3 = [[10, 150, 1.4]];
+  // ---- sky: the big moon and its soft light, stars, long clouds, one of them passing low across the moon ----
+  var Q = SR(ph ? 1031 : 3110), mx = W * (ph ? 0.7 : 0.76), my = ph ? H * 0.42 : H * 0.235, mr = ph ? 46 : 74, back = far, k, i;
+  q_glow(back, W * 0.45, hz, W * (ph ? 0.9 : 0.6), dk ? '#B4586A' : '#FFD9A8', dk ? 0.34 : 0.7, ph ? 0.5 : 0.32);
+  if (dk) { var st1 = '', st2 = ''; for (i = 0; i < (ph ? 90 : 190); i++) { var qx = Q() * W, qy = Math.pow(Q(), 1.2) * hz * 0.86; if (Math.hypot(qx - mx, qy - my) < mr * 1.9) continue; if (Q() < 0.82) st1 += circ(qx, qy, 0.6 + Q() * 0.5); else st2 += circ(qx, qy, 1.1 + Q() * 0.5); } q_p(back, st1, '#DCCBEA', 'opacity="0.55"'); q_p(back, st2, '#FFF3DC', 'opacity="0.85"'); }
+  q_moon(back, mx, my, mr, dk ? {f: '#FFEFC6', s: '#E8C28C', g: '#F2B678'} : {f: '#FFF6D8', s: '#F3C482', g: '#FFE6AE'}, dk ? 0.4 : 0.8);
+  var clC = dk ? ['#33224A', '#43305C', '#7A5A78'] : ['#C2A8D2', '#DCC6DE', '#FFEBD2'];
+  (ph ? [[0.2, 0.2, 230], [0.86, 0.28, 180]] : [[0.1, 0.17, 330], [0.41, 0.3, 270], [0.98, 0.42, 240], [0.52, 0.075, 220]]).forEach(function (q) { halloween_cloud(back, W * q[0], H * q[1], q[2], Q, clC); });
+  halloween_cloud(back, mx - mr * 0.7, my + mr * 0.62, mr * 4, Q, clC);
+  // ---- hills: a far wooded ridge, the hill with the house and fence, a closer hill with graves, the ground ----
+  var w1 = [[16, 190, 0.9], [6, 70, 2.2]], y2 = hz + H * (ph ? 0.1 : 0.13), w2 = [[14, 160, 2.8], [5, 55, 0.6]], y3 = y2 + (H - y2) * 0.5, w3 = [[10, 150, 1.4]], wfar = [[22, 260, 1.7], [8, 90, 0.4]];
   function h1y(x) { return b7_hAt(W, hz, w1, x); } function h2y(x) { return b7_hAt(W, y2, w2, x); }
-  // a line of bare, crooked trees along the far ridge, in its colour, so the hills read as a spooky wood in the distance
-  var wfar = [[22, 260, 1.7], [8, 90, 0.4]], woods = '';
-  for (var wx0 = -10; wx0 < W + 10; wx0 += (ph ? 10 : 14) + rnd() * (ph ? 18 : 26)) { var wb = b7_hAt(W, hz - H * 0.035, wfar, wx0) + 3, wh0 = (ph ? 14 : 20) + rnd() * (ph ? 14 : 24), lean0 = (rnd() - 0.5) * 6;
-    woods += b2_limb([wx0, wb], [wx0 + lean0 * 0.3, wb - wh0 * 0.5], [wx0 + lean0, wb - wh0], 2.6, 0.6, 6);
-    for (var wbk = 0; wbk < 4; wbk++) { var bt0 = 0.35 + wbk * 0.16, sd = wbk % 2 ? 1 : -1, bx0 = wx0 + lean0 * bt0, by0 = wb - wh0 * bt0, bl = wh0 * (0.42 - wbk * 0.07);
-      woods += b2_limb([bx0, by0], [bx0 + sd * bl * 0.5, by0 - bl * 0.25], [bx0 + sd * bl * 0.9, by0 - bl * 0.75 + rnd() * 3], 1.4, 0.4, 5); } }
-  add(refl, 'g', below(ridge(W, hz - H * 0.035, wfar, 10), H + 10) + woods, dk ? '#24172F' : '#C8B4CC');
-  var h1 = ridge(W, hz, w1, 10); add(refl, 'h', below(h1, H + 10), dk ? '#2A1A36' : '#B9A2BF');
-  // the haunted house: a crooked gable, a turret with a leaning spire, a crooked chimney, lit windows and an arched door
-  var hx = W * (ph ? 0.42 : 0.62), hb = h1y(hx) + 4, hs = ph ? 0.85 : 1.2;
-  function Hp(px, py) { return [hx + px * hs, hb + py * hs]; }
-  var houseB = b2_polyA([Hp(-22, 2), Hp(19, 2), Hp(19, -29), Hp(-23, -31)]) + b2_polyA([Hp(-35, 2), Hp(-21, 2), Hp(-21, -47), Hp(-35, -48)]) + b2_polyA([Hp(8, -38), Hp(14, -39), Hp(15, -53), Hp(9, -52)]);
-  var houseR = b2_polyA([Hp(-28, -28), Hp(-5, -60), Hp(24, -27), Hp(21, -25), Hp(-5, -55), Hp(-25, -26)]) + b2_polyA([Hp(-25, -29), Hp(-5, -57), Hp(21, -27)]) + b2_polyA([Hp(-38, -45), Hp(-25, -79), Hp(-17, -45)]) + b2_polyA([Hp(-36.5, -47), Hp(-19, -47), Hp(-18, -44), Hp(-37.5, -44)]) + b2_polyA([Hp(-25.6, -78), Hp(-24.4, -78), Hp(-23.6, -88), Hp(-24.4, -88)]) + b2_polyA([Hp(7, -53), Hp(16, -54.5), Hp(16, -51), Hp(7, -50)]);
-  var winL = hw_R(hx - 16 * hs, hb - 22 * hs, 7 * hs, 9 * hs) + hw_R(hx + 5 * hs, hb - 22 * hs, 7 * hs, 9 * hs) + b2_ellA(hx - 5 * hs, hb - 41 * hs, 3.4 * hs, 3.4 * hs) + b2_polyA([Hp(-30, -30), Hp(-26, -30), Hp(-26, -38), Hp(-28, -40.5), Hp(-30, -38)]) + b2_polyA([Hp(-7, 2), Hp(0, 2), Hp(0, -11), Hp(-3.5, -14.5), Hp(-7, -11)]);
-  var winF = hw_R(hx - 12.9 * hs, hb - 22 * hs, 0.9 * hs, 9 * hs) + hw_R(hx - 16 * hs, hb - 17.9 * hs, 7 * hs, 0.9 * hs) + hw_R(hx + 8.1 * hs, hb - 22 * hs, 0.9 * hs, 9 * hs) + hw_R(hx + 5 * hs, hb - 17.9 * hs, 7 * hs, 0.9 * hs) + hw_R(hx - 5.5 * hs, hb - 44.4 * hs, 1 * hs, 6.8 * hs) + hw_R(hx - 3.9 * hs, hb - 10 * hs, 0.8 * hs, 12 * hs) + b2_ellA(hx - 1.6 * hs, hb - 5 * hs, 0.8 * hs, 0.8 * hs);
-  add(refl, 'i', houseB, dk ? '#1C1026' : '#8E7598'); add(refl, 'j', houseR, dk ? '#130A1B' : '#7A6286');
-  add(refl, 'k', winL, dk ? '#FFC870' : '#F2C27A'); add(refl, 'l', winF, dk ? '#1C1026' : '#8E7598');
-  if (dk) add(mid, 'c', b2_ellA(hx - 5 * hs, hb - 20 * hs, 40 * hs, 30 * hs), 'rgba(255,170,80,0.35)');
-  // a wrought-iron fence along the hill: spear-topped bars, two rails, posts with ball finials and an arched gate below the house
-  var fs = ph ? 0.8 : 1, fence = '', posts = [], gx = hx + 44 * hs; // the gate sits off to the side, so a full run of bars passes in front of the door
-  function fy(x) { return h1y(x) + 24 * fs; }
-  function vis(x, top) { return top < h2y(x) - 3; }
-  for (var fx = -10, fi = 0; fx < W + 10; fx += 7 * fs, fi++) { var b0 = fy(fx); if (!vis(fx, b0 - 2)) continue; if (Math.abs(fx - gx) < 15 * fs) continue;
-    var post = fi % 7 === 0, bh = (post ? 19 : 15) * fs, bw = (post ? 2.6 : 1.4) * fs;
-    fence += hw_R(fx - bw / 2, b0 - bh, bw, bh);
-    if (post) posts.push([fx, b0 - bh - 3.6 * fs]);
-    fence += post ? b2_ellA(fx, b0 - bh - 1.6 * fs, 2 * fs, 2 * fs) : b2_polyA([[fx - 1.8 * fs, b0 - bh + 0.5], [fx, b0 - bh - 4 * fs], [fx + 1.8 * fs, b0 - bh + 0.5]]); }
-  var railA = [], railB = []; function flush() { if (railA.length > 1) fence += hw_taper(railA, 1.3 * fs, 1.3 * fs) + hw_taper(railB, 1.1 * fs, 1.1 * fs); railA = []; railB = []; }
-  for (var rx = -10; rx < W + 12; rx += 6) { var ry = fy(rx); if (!vis(rx, ry - 2) || Math.abs(rx - gx) < 14 * fs) { flush(); continue; } railA.push([rx, ry - 4 * fs]); railB.push([rx, ry - 12 * fs]); } flush();
-  var gb = fy(gx); if (vis(gx, gb - 2)) { fence += hw_R(gx - 15 * fs, gb - 24 * fs, 3 * fs, 24 * fs) + hw_R(gx + 12 * fs, gb - 24 * fs, 3 * fs, 24 * fs) + b2_ellA(gx - 13.5 * fs, gb - 26 * fs, 2.4 * fs, 2.4 * fs) + b2_ellA(gx + 13.5 * fs, gb - 26 * fs, 2.4 * fs, 2.4 * fs);
-    fence += b2_limb([gx - 12 * fs, gb - 16 * fs], [gx, gb - 28 * fs], [gx + 12 * fs, gb - 16 * fs], 1.4 * fs, 1.4 * fs, 10) + hw_R(gx - 12 * fs, gb - 5 * fs, 24 * fs, 1.3 * fs);
-    for (var gk = -2; gk <= 2; gk++) { var gxx = gx + gk * 4.4 * fs, gt = gb - 16 * fs - (1 - Math.pow(gk / 2.7, 2)) * 9 * fs; fence += hw_R(gxx - 0.6 * fs, gt, 1.2 * fs, gb - gt); } }
-  add(refl, 'm', fence, dk ? '#120A18' : '#7E6888');
-  // orange string lights draped from post to post, little jack-o'-lanterns on some posts, a witch crossing the moon, a far-off flock of bats
-  var wire = '', bulb = '', bglow = '', bglow2 = '', jk = '', jkF = '', jkS = '', witch = '', flock = '';
-  posts.forEach(function (p0, i) { var p1 = posts[i + 1]; if (p1 && p1[0] - p0[0] < 70 * fs) { var pts = [], nb = Math.max(3, Math.round((p1[0] - p0[0]) / (7 * fs)));
-      for (var k = 0; k <= 12; k++) { var u = k / 12; pts.push([lerp(p0[0], p1[0], u), lerp(p0[1], p1[1], u) + Math.sin(Math.PI * u) * 6 * fs]); }
-      wire += hw_taper(pts, 0.7, 0.7);
-      for (k = 1; k < nb; k++) { var u2 = k / nb, bx = lerp(p0[0], p1[0], u2), by = lerp(p0[1], p1[1], u2) + Math.sin(Math.PI * u2) * 6 * fs + 2 * fs; bulb += b2_ellA(bx, by, 1.3 * fs, 1.8 * fs); bglow += b2_ellA(bx, by, 6 * fs, 6 * fs); bglow2 += b2_ellA(bx, by, 3.4 * fs, 3.4 * fs); } }
-    if (i % 4 === 2) { var jx = p0[0], jy = p0[1] + 1, jr = 4.2 * fs; jk += b2_ellA(jx, jy - jr * 0.8, jr * 1.15, jr * 0.85); jkS += b2_limb([jx, jy - jr * 1.6], [jx + 0.6, jy - jr * 1.9], [jx + 1.2, jy - jr * 2.1], 1.1 * fs, 0.7 * fs, 4);
-      jkF += b2_polyA([[jx - 2.4 * fs, jy - jr * 1.0], [jx - 1.0 * fs, jy - jr * 1.0], [jx - 1.7 * fs, jy - jr * 1.35]]) + b2_polyA([[jx + 1.0 * fs, jy - jr * 1.0], [jx + 2.4 * fs, jy - jr * 1.0], [jx + 1.7 * fs, jy - jr * 1.35]]) + b2_polyA([[jx - 2.6 * fs, jy - jr * 0.62], [jx + 2.6 * fs, jy - jr * 0.62], [jx, jy - jr * 0.25]]);
-      bglow += b2_ellA(jx, jy - jr * 0.8, jr * 2.4, jr * 2.2); bglow2 += b2_ellA(jx, jy - jr * 0.8, jr * 1.6, jr * 1.5); } });
+  var wo = [], wC = dk ? '#2B1C3A' : '#B69AC4', wx; for (wx = -30; wx < W + 40; wx += (ph ? 9 : 13) + Q() * (ph ? 20 : 34)) halloween_bare(wo, wx, b7_hAt(W, hz - H * 0.035, wfar, wx), (ph ? 24 : 34) + Q() * (ph ? 20 : 34), Q);
+  [3.2, 1.9, 1.1, 0.7].forEach(function (w, n) { q_k(back, wo[n], wC, n1(w * (ph ? 0.7 : 1))); });
+  q_p(back, below(ridge(W, hz - H * 0.035, wfar, 10), H + 10), q_lin(back, 0, hz - H * 0.06, 0, hz + 40, dk ? [[0, '#2B1C3A'], [1, '#3A2546']] : [[0, '#B69AC4'], [1, '#CBB2D0']]));
+  q_p(back, below(ridge(W, hz, w1, 10), H + 10), q_lin(back, 0, hz - 16, 0, y2, dk ? [[0, '#3A2749'], [1, '#291A37']] : [[0, '#A98CB8'], [1, '#977AA8']]));
+  // the house, its light on the grass, and the walk that runs from the porch out through the open gate and over the hill
+  var hx = W * (ph ? 0.42 : 0.62), hb = h1y(hx) + 5, hs = ph ? 0.66 : 1, hc = dk ? {wall: '#4A3560', wallD: '#38274B', line: '#38274B', roof: '#21162F', roofD: '#170E22', trim: '#75597F', win: '#FFC870', door: '#2A1A34', brick: '#4E2F42', step: '#5E4668'} : {wall: '#8A6C9A', wallD: '#735684', line: '#7C5E8D', roof: '#553C6A', roofD: '#432D57', trim: '#D9C0DA', win: '#FFD98C', door: '#4A2F52', brick: '#8A5668', step: '#C2A6C6'};
+  q_glow(back, hx - 6 * hs, hb - 34 * hs, 120 * hs, dk ? '#FF9E48' : '#FFD08A', dk ? 0.42 : 0.3, 0.8);
+  var fs = ph ? 0.8 : 1, gx = hx, wk0 = dk ? '#6A5068' : '#D6BECF', wkD = dk ? '#4C3750' : '#A98CB2'; function fy(x) { return h1y(x) + 24 * fs; }
+  function walk(e, c) { var gy1 = fy(gx), ey = h2y(W * 0.53) - 9, d = 'M' + PT(hx - 8 * hs - e, hb + 2) + 'C' + PT(hx - 9 * hs - e, hb + 14 * fs) + ' ' + PT(gx - 13 * fs - e, gy1 - 8 * fs) + ' ' + PT(gx - 12 * fs - e, gy1 + 6 * fs);
+    // on a wide screen it meets the walk on the near hill at the hilltop; on a phone it bends off to the left past the old tree
+    if (ph) d += 'C' + PT(gx - 13 * fs - e, gy1 + 22) + ' ' + PT(gx - 70 - e, gy1 + 14 - e) + ' ' + PT(-46, gy1 + 22 - e) + 'V' + n1(gy1 + 40 + e) + 'C' + PT(gx - 60, gy1 + 34 + e) + ' ' + PT(gx + 13 * fs + e, gy1 + 40 + e) + ' ' + PT(gx + 12 * fs + e, gy1 + 6 * fs); else d += 'C' + PT(gx - 16 - e, gy1 + 38) + ' ' + PT(W * 0.512 - e, gy1 + 44) + ' ' + PT(W * 0.507 - e, ey) + 'V' + n1(ey + 40) + 'H' + n1(W * 0.55 + e) + 'V' + n1(ey) + 'C' + PT(W * 0.551 + e, gy1 + 62) + ' ' + PT(gx + 15 + e, gy1 + 50) + ' ' + PT(gx + 12 + e, gy1 + 6);
+    q_p(back, d + 'C' + PT(gx + 11 * fs + e, gy1 - 8 * fs) + ' ' + PT(hx + 9 * hs + e, hb + 14 * fs) + ' ' + PT(hx + 8 * hs + e, hb + 2) + 'Z', c); } walk(2, wkD); walk(0, wk0);
+  q_p(back, ell(hx + 5 * hs, hb + 0.5, 58 * hs, 3.6 * hs), dk ? 'rgba(10,4,18,0.5)' : 'rgba(60,30,80,0.3)'); q_g(back, 'transform="translate(' + PT(hx, hb - 1) + ') scale(' + hs + ')"', function () { halloween_house(back, hc); });
+  // a wrought-iron fence along the hill: spear-topped bars, two rails, posts with ball tops, an arched gate standing open in front of the house
+  var fence = '', posts = [], rails = '', fC = dk ? '#120A1C' : '#5E4672', gb = fy(gx); [-1, 1].forEach(function (sd) { var run = [], rA = [], rB = []; for (var n = 0; n < 400; n++) { var fx = gx + sd * (14 + n * 7) * fs, b0 = fy(fx), post = n % 7 === 0, bh = (n ? post ? 19 : 15 : 25) * fs, bw = (post ? 2.8 : 1.3) * fs; if (fx < -50 || fx > W + 50) break; fence += rect(fx - bw / 2, b0 - bh, bw, bh + 1) + (post ? b2_circA(fx, b0 - bh - 1.6 * fs, 2.2 * fs) : poly([[fx - 1.8 * fs, b0 - bh + 0.5], [fx, b0 - bh - 4 * fs], [fx + 1.8 * fs, b0 - bh + 0.5]])); if (post) run.push([fx, b0 - bh - 2.4 * fs]); rA.push([fx, b0 - 4 * fs]); rB.push([fx, b0 - 12 * fs]); } rails += pline(rA) + pline(rB); posts.push(run); });
+  q_k(back, rails + 'M' + PT(gx - 14 * fs, gb - 22 * fs) + 'Q' + PT(gx, gb - 41 * fs) + ' ' + PT(gx + 14 * fs, gb - 22 * fs) + 'M' + PT(gx - 14 * fs, gb - 18 * fs) + 'Q' + PT(gx, gb - 36 * fs) + ' ' + PT(gx + 14 * fs, gb - 18 * fs), fC, n1(1.3 * fs)); q_p(back, fence, fC);
+  [-1, 1].forEach(function (sd) { var x0 = gx + sd * 14 * fs, x1 = x0 - sd * 4 * fs, d = 'M' + PT(x0, gb - 18 * fs) + 'L' + PT(x1, gb - 14 * fs) + 'V' + n1(gb + 4 * fs) + 'L' + PT(x0, gb - 2 * fs) + 'M' + PT((x0 + x1) / 2, gb - 16 * fs) + 'V' + n1(gb + 1 * fs); q_k(back, d, fC, n1(1.3 * fs)); });
+  // orange lights draped from post to post and small jack-o'-lanterns on some of the posts
+  var wire = '', bulb = '', gl = [], jk = '', jkF = '', jkS = '', jkD = '';
+  posts.forEach(function (run) { run.forEach(function (p0, i) { var p1 = run[i + 1], u, bx, by, nb = 6; if (p1) { wire += 'M' + PT(p0[0], p0[1]) + 'Q' + PT((p0[0] + p1[0]) / 2, (p0[1] + p1[1]) / 2 + 13 * fs) + ' ' + PT(p1[0], p1[1]); for (var k = 1; k < nb; k++) { u = k / nb; bx = lerp(p0[0], p1[0], u); by = lerp(p0[1], p1[1], u) + 26 * fs * u * (1 - u) + 2 * fs; bulb += ell(bx, by, 1.4 * fs, 1.9 * fs); gl.push([bx, by, 7.5 * fs]); } }
+    if (i % 4 === 2) { var jx = p0[0], jy = p0[1] + 1, jr = 5 * fs; jk += b2_ellA(jx - jr * 0.5, jy - jr * 0.8, jr * 0.72, jr * 0.84) + b2_ellA(jx + jr * 0.5, jy - jr * 0.8, jr * 0.72, jr * 0.84) + b2_ellA(jx, jy - jr * 0.8, jr * 0.7, jr * 0.9); jkD += b2_ellA(jx + jr * 0.86, jy - jr * 0.76, jr * 0.32, jr * 0.6); jkS += 'M' + PT(jx, jy - jr * 1.6) + 'q0 ' + n1(-jr * 0.4) + ' ' + PT(jr * 0.3, -jr * 0.6); jkF += poly([[jx - jr * 0.56, jy - jr * 0.98], [jx - jr * 0.2, jy - jr * 0.98], [jx - jr * 0.38, jy - jr * 1.34]]) + poly([[jx + jr * 0.2, jy - jr * 0.98], [jx + jr * 0.56, jy - jr * 0.98], [jx + jr * 0.38, jy - jr * 1.34]]) + poly([[jx - jr * 0.62, jy - jr * 0.64], [jx + jr * 0.62, jy - jr * 0.64], [jx, jy - jr * 0.24]]); gl.push([jx, jy - jr * 0.8, jr * 3.4]); } }); });
+  halloween_lights(back, gl, dk ? '#FFA040' : '#FFB05A', dk ? 0.62 : 0.4); q_k(back, wire, dk ? '#120A1C' : '#5E4672', 0.8); q_p(back, bulb, dk ? '#FFC468' : '#FF9A3A'); q_k(back, jkS, dk ? '#5A6A34' : '#6E7A3A', n1(1.4 * fs)); q_p(back, jk, dk ? '#D9661F' : '#EE8030'); q_p(back, jkD, dk ? '#A84812' : '#D0601A'); q_p(back, jkF, dk ? '#FFE08A' : '#FFD660');
   // the witch is drawn at the moon in the still; in the live scene she only flies by now and then (the engine draws her)
-  var wk = mr / 70, wX = ANIM ? 0 : mx - mr * 0.15, wY = ANIM ? 0 : my + mr * 0.22; function WP(pp) { return b2_polyA(pp.map(function (q) { return [wX + q[0] * wk, wY + q[1] * wk]; })); }
+  var witch = '', wk = mr / 64, wX = ANIM ? 0 : mx - mr * 0.15, wY = ANIM ? 0 : my + mr * 0.22; function WP(pp) { return b2_polyA(pp.map(function (q) { return [wX + q[0] * wk, wY + q[1] * wk]; })); }
   function WL(a, b, c, w0, w1) { return b2_limb([wX + a[0] * wk, wY + a[1] * wk], [wX + b[0] * wk, wY + b[1] * wk], [wX + c[0] * wk, wY + c[1] * wk], w0 * wk, w1 * wk, 8); }
   witch += WL([-42, 8], [-6, 3], [30, -1], 2.4, 2.6) + WP([[28, -4], [46, -12], [50, -4], [47, 4], [29, 2]]) + WP([[-8, 3], [6, 3], [3, -14], [-4, -13]]) + WP([[2, -13], [16, -9], [26, 1], [6, 2]])
     + b2_ellA(wX - 1 * wk, wY - 18 * wk, 4.2 * wk, 4.4 * wk) + WP([[-10, -20], [7, -21], [7, -19], [-10, -18]]) + WP([[-5, -20.5], [4, -21], [10, -36], [6, -33]]) + WL([-2, 2], [-8, 7], [-13, 9], 2.4, 1.8) + WL([1, -10], [-6, -4], [-14, 4], 2, 1.6);
-  (ph ? [[0.2, 0.22], [0.26, 0.2], [0.23, 0.26], [0.3, 0.24]] : [[0.3, 0.1], [0.34, 0.08], [0.32, 0.13], [0.37, 0.11], [0.4, 0.07], [0.36, 0.15]]).forEach(function (q, i) { var x = q[0] * W, y = q[1] * H, b = (ph ? 3 : 4) * (0.8 + (i % 3) * 0.15);
-    flock += b2_polyA([[x - b * 2, y - b * 0.6], [x - b, y], [x, y - b * 0.3], [x + b, y], [x + b * 2, y - b * 0.6], [x + b, y + b * 0.45], [x, y + b * 0.2], [x - b, y + b * 0.45]]); });
-  if (ANIM) { ANIM.witch = {d: witch, x: mx, y: my + mr * 0.22, s: wk, c: dk ? '#120A18' : '#6A4A80'}; witch = ''; }
-  add(refl, 'D', witch + flock, dk ? '#120A18' : '#6A4A80');
-  add(refl, 'E', wire, dk ? '#120A18' : '#6E5880'); add(refl, 'F', jk, dk ? '#D9661F' : '#E87A2A'); add(refl, 'G', jkS, dk ? '#4A5A2A' : '#6E7A3A');
-  add(refl, 'H', jkF, dk ? '#FFD060' : '#5A2A10'); add(refl, 'L', bulb, dk ? '#FFB347' : '#FF9A3A');
-  // the glow sits on each bulb, on the same sharp layer, as two soft rings (a blurred layer smeared it into a band)
-  add(refl, 'I', bglow, dk ? 'rgba(255,160,60,0.16)' : 'rgba(255,180,100,0.14)'); add(refl, 'J', bglow2, dk ? 'rgba(255,180,80,0.22)' : 'rgba(255,190,110,0.18)');
-  add(far, 'd', ell(W * 0.5, hz + 20, W * 0.8, 30) + ell(W * 0.3, y2 + 10, W * 0.5, 22), dk ? 'rgba(150,110,170,0.25)' : 'rgba(255,255,255,0.55)');
-  add(refl, 'n', below(ridge(W, y2, w2, 10), H + 10), dk ? '#1C1226' : '#9A7FA2');
+  if (ANIM) { ANIM.witch = {d: witch, x: mx, y: my + mr * 0.22, s: wk, c: dk ? '#1C1030' : '#4E3466'}; witch = ''; }
+  q_p(back, witch, dk ? '#1C1030' : '#4E3466');
+  // the near hill, with the walk coming over its top again and down to the front (behind the pumpkins on a phone, so it is left out there)
+  function onWalk(x, y) { if (ph) return false; var t = Math.max(0, (y - h2y(W * 0.53)) / (H - h2y(W * 0.53))); return x > lerp(W * 0.505, W * 0.468, t) - 12 && x < lerp(W * 0.55, W * 0.6, t) + 12; }
+  function walk2(e, c) { var yc = h2y(W * 0.53) + 4, x0 = W * 0.507 - e, x1 = W * 0.55 + e, d = 'M' + PT(x0, yc - 20) + 'V' + n1(yc) + 'C' + PT(x0 - W * 0.001, yc + H * 0.06) + ' ' + PT(W * 0.514 - e, y3 - 16) + ' ' + PT(W * 0.503 - e, y3 + H * 0.02) + 'C' + PT(W * 0.492 - e, y3 + H * 0.07) + ' ' + PT(W * 0.476 - e, H - 40) + ' ' + PT(W * 0.466 - e * 2, H + 12) + 'H' + n1(W * 0.602 + e * 2) + 'C' + PT(W * 0.59 + e, H - 50) + ' ' + PT(W * 0.553 + e, y3 + H * 0.07) + ' ' + PT(W * 0.555 + e, y3 + 6) + 'C' + PT(W * 0.557 + e, y3 - 40) + ' ' + PT(x1 + W * 0.0005, yc + H * 0.05) + ' ' + PT(x1, yc) + 'V' + n1(yc - 20) + 'Z'; if (!ph && c) q_p(back, d, c); return d; }
+  var hill2 = below(ridge(W, y2, w2, 10), H + 10); q_p(back, hill2, q_lin(back, 0, y2 - 14, 0, y3 + 20, dk ? [[0, '#2B1C3A'], [1, '#20142C']] : [[0, '#9478A6'], [1, '#85699A']])); q_clip(back, below(ridge(W, y2 - 1, w2, 10), H + 10), function () { walk2(2, wkD); }); q_clip(back, below(ridge(W, y2 - 4, w2, 10), H + 10), function () { walk2(0, wk0); });
   // tombstones on the near hill: rounded slabs, a cross, a leaning one, with a shaded side, cracks, words and moss
-  var tS = '', tSide = '', tDet = '', moss = '', crestG = '', ts = ph ? 0.95 : 1.3, tombX = [];
-  (ph ? [[0.2, 0, 4], [0.5, 1, -3], [0.78, 2, 8]] : [[0.17, 0, -4], [0.25, 1, 3], [0.34, 2, 9], [0.43, 0, -2], [0.52, 1, -7]]).forEach(function (q, i) {
+  var tS = '', tSide = '', tDet = '', moss = '', crestG = '', ts = ph ? 1.05 : 1.5, tombX = [];
+  (ph ? [[0.2, 0, 4], [0.5, 1, -3], [0.78, 2, 8]] : [[0.165, 0, -4], [0.232, 1, 3], [0.335, 2, 9], [0.384, 0, -2], [0.468, 1, -7]]).forEach(function (q, i) {
     var x = W * q[0], y = h2y(x) + 9 * ts, k = q[1], a = q[2], s = ts * (0.85 + (i % 3) * 0.12); tombX.push([x, 13 * s]);
     function T(pts) { return b2_polyA(rotp(pts.map(function (p) { return [p[0] * s, p[1] * s]; }), x, y, a)); }
     function TP(px, py) { return rotp([[px * s, py * s]], x, y, a)[0]; }
@@ -4323,11 +4314,12 @@ SCENES.halloween = function (W, H, dk, rnd) {
       tDet += b2_limb(TP(3, top + 3), TP(4.8, top + 7), TP(3.4, top + 10), 0.9 * s, 0.3 * s, 5); }
     moss += b2_ellA(TP(-4, -1)[0], TP(-4, -1)[1], 5 * s, 2.2 * s) + b2_ellA(TP(4, -2)[0], TP(4, -2)[1], 3.4 * s, 1.8 * s);
     if (k !== 1) moss += b2_ellA(TP(-4, -26 + (k === 2 ? 6 : 0))[0], TP(-4, -26 + (k === 2 ? 6 : 0))[1], 2.6 * s, 1.4 * s); });
-  for (var cx2 = -6; cx2 < W + 6; cx2 += 9 + rnd() * 10) { var cy2 = h2y(cx2) + 2, gh = (3 + rnd() * 4) * ts; if (tombX.some(function (tq) { return Math.abs(cx2 - tq[0]) < tq[1]; })) continue; crestG += 'M' + PT(cx2 - 2, cy2 + 2) + ' L' + PT(cx2 - 3, cy2 - gh) + ' M' + PT(cx2, cy2 + 2) + ' L' + PT(cx2 + 1, cy2 - gh * 1.3) + ' M' + PT(cx2 + 2, cy2 + 2) + ' L' + PT(cx2 + 4, cy2 - gh * 0.8) + ' '; }
-  add(refl, 'o', tS, dk ? '#5A5068' : '#B8ACC0'); add(refl, 'p', tSide, dk ? '#3A3246' : '#94869E');
-  add(refl, 'A', tDet, dk ? '#262030' : '#6E6278'); add(refl, 'B', moss, dk ? '#3A5236' : '#7FA36A');
-  stk(refl, 's', crestG, dk ? '#140C1C' : '#86699A', 1.2);
-  add(refl, 'C', below(ridge(W, y3, w3, 12), H + 10), dk ? '#160E1E' : '#8A6E93');
+  for (var cx2 = -6; cx2 < W + 6; cx2 += 7 + Q() * 15) { if (onWalk(cx2, h2y(cx2) + 1)) continue; crestG += halloween_tuft(cx2, h2y(cx2) + 3, (5 + Q() * 7) * ts * 0.8, Q, 5); }
+  q_p(back, crestG, dk ? '#3A2B48' : '#7D6090');
+  q_p(back, tSide, dk ? '#41374F' : '#8E7E9C'); q_p(back, tS, dk ? '#6C607C' : '#C4B7CE');
+  q_p(back, tDet, dk ? '#33293F' : '#7C6D8A'); q_p(back, moss, dk ? '#44603C' : '#7C9C64');
+  q_p(back, below(ridge(W, y3, w3, 12), H + 10), q_lin(back, 0, y3, 0, H, dk ? [[0, '#271935'], [1, '#170E22']] : [[0, '#8A6E9C'], [1, '#6F5484']])); q_clip(back, below(ridge(W, y3 - 1, w3, 12), H + 10), function () { walk2(2, dk ? '#46324C' : '#9A7DA6'); }); q_clip(back, below(ridge(W, y3 - 4, w3, 12), H + 10), function () { walk2(0, wk0); });
+  if (!ph) { var stn = '', stn2 = ''; for (i = 0; i < 90; i++) { var sy2 = lerp(y2 + 12, H, Math.pow(Q(), 0.8)), sk = (sy2 - y2) / (H - y2), sx2 = lerp(W * 0.47, W * 0.6, Q()); if (i % 3) stn += ell(sx2, sy2, (4 + Q() * 8) * (0.4 + sk), (1.2 + Q() * 1.4) * (0.4 + sk)); else stn2 += ell(sx2, sy2, (5 + Q() * 8) * (0.4 + sk), (1.4 + Q()) * (0.4 + sk)); } q_clip(back, walk2(-3), function () { q_p(back, stn, wkD, 'opacity="0.6"'); q_p(back, stn2, dk ? '#86698A' : '#EAD8E0', 'opacity="0.55"'); }); }
   // fog lying in the dips
   var fog = ''; for (var fx2 = -60; fx2 < W + 60; fx2 += 170) { fog += b2_ellA(fx2 + rnd() * 60, h2y(fx2) + 46, 110 + rnd() * 50, 8 + rnd() * 4) + b2_ellA(fx2 + 80, y3 + 16 + rnd() * 10, 120 + rnd() * 60, 9 + rnd() * 4); }
   add(mid, 'g', fog, dk ? 'rgba(170,140,200,0.18)' : 'rgba(255,255,255,0.32)');
@@ -4456,7 +4448,8 @@ SCENES.halloween = function (W, H, dk, rnd) {
     [[-96, 1, -6, 70], [-74, -1, 8, 60]].forEach(function (b) { var bw = b[3] * ss, bh = 15 * ss, bx = sx + b[1] * bw * 0.3, by = sy + b[0] * ss, d = b[1];
       var pts = [[-bw / 2, -bh / 2], [bw / 2 - bh * 0.5, -bh / 2], [bw / 2, 0], [bw / 2 - bh * 0.5, bh / 2], [-bw / 2, bh / 2]].map(function (p) { return [p[0] * d, p[1]]; });
       S.board += b2_polyA(rotp(pts, bx, by, b[2])); S.hi += b2_polyA(rotp([[-bw / 2 * d + d * 2, -bh / 2 + 1.5], [(bw / 2 - bh * 0.6) * d, -bh / 2 + 1.5], [(bw / 2 - bh * 0.6) * d, -bh / 2 + 3], [-bw / 2 * d + d * 2, -bh / 2 + 3]], bx, by, b[2]));
-      for (var lk = 0; lk < 4; lk++) { var lx2 = (-bw / 2 + 8 + lk * (bw - 22) / 4) * d; S.dark += b2_polyA(rotp([[lx2, -2.5], [lx2 + 5 * d, -2.5], [lx2 + 5 * d, 2.5], [lx2, 2.5]], bx, by, b[2])); }
+      [[-0.42, -0.2, -4.6], [0.16, 0.34, -3.4], [-0.44, -0.14, 4.2], [0.12, 0.36, 4.6]].forEach(function (l) { var g = rotp([[l[0] * bw * d, l[2]], [l[1] * bw * d, l[2] + 0.6]], bx, by, b[2]); veins += seg(g[0][0], g[0][1], g[1][0], g[1][1]); });
+      if (d > 0) { var cb = hw_bat(bx - 1, by + 0.6, 30, b[2], 0.02); S.dark += cb.wing + cb.body; } else S.dark += b2_polyA(rotp([[-5.6, 5], [-5.6, -0.6], [-8, -0.6], [0, -6.8], [2.6, -4.8], [2.6, -6.6], [4.8, -6.6], [4.8, -3.1], [8, -0.6], [5.6, -0.6], [5.6, 5], [1.7, 5], [1.7, 0.6], [-1.7, 0.6], [-1.7, 5]], bx, by, b[2]));
       var nl = rotp([[-bw / 2 * d + d * 4, 0]], bx, by, b[2])[0]; S.dark += b2_ellA(nl[0], nl[1], 1.2, 1.2); });
     boxes.push([sx - 45, sy - 125 * ss, sx + 50, sy + 4]); }
   // a jack-o'-lantern candy pail with candies poking out
@@ -4476,14 +4469,16 @@ SCENES.halloween = function (W, H, dk, rnd) {
     if (c.q < 0.34) { var s = (7 + c.r * 6) * (ph ? 0.9 : 1.1), a = c.k * 360, pts;
       if (c.k < 0.55) pts = b8_sq(rotp(B2_MAPLE.map(function (p) { return [p[0] * s, p[1] * s]; }), c.x, c.y, a), c.y, 0.55); else pts = b8_sq(b8_lfp(c.x, c.y, s, s * 0.38, a), c.y, 0.55);
       S[['lfA', 'lfB', 'gourd'][Math.floor(c.r * 3) % 3]] += b2_polyA(pts); var e = b8_sq(rotp([[s * (c.k < 0.55 ? 0.85 : 0.9), 0]], c.x, c.y, a), c.y, 0.55)[0]; veins += seg(c.x, c.y, e[0], e[1]); }
-    else if (c.q < 0.6) { var g = (6 + c.r * 7) * (ph ? 0.85 : 1); gr += 'M' + PT(c.x - 3, c.y) + ' Q' + PT(c.x - 4, c.y - g * 0.5) + ' ' + PT(c.x - 6, c.y - g * 0.9) + ' M' + PT(c.x, c.y) + ' L' + PT(c.x + 0.5, c.y - g * 1.2) + ' M' + PT(c.x + 3, c.y) + ' Q' + PT(c.x + 4, c.y - g * 0.5) + ' ' + PT(c.x + 6, c.y - g * 0.8) + ' '; } });
+    else if (c.q < 0.46 && !onWalk(c.x, c.y)) gr += halloween_tuft(c.x, c.y, (11 + c.r * 9) * (ph ? 0.8 : 1), Q, 6); });
+  for (i = 0; i < (ph ? 9 : 24); i++) { var tq = Q() * W, tr = lerp(y2 + 30, H, Math.pow(Q(), 0.75)); for (k = 0; k < 2 + Q() * 5; k++) { var tk = tq + (Q() - 0.5) * 70, tl = tr + (Q() - 0.5) * 14; if (!onThing(tk, tl, 4) && !onWalk(tk, tl)) gr += halloween_tuft(tk, tl, (6 + Q() * 5 + 9 * (tl - y2) / (H - y2)) * (ph ? 0.8 : 1), Q, 5); } }
+  q_p(back, gr, dk ? '#46563A' : '#7F9658');
   // bats: static ones are drawn here; the animation flies its own
-  (ph ? [[0.45, 0.46, 28, -8, 0.1], [0.84, 0.55, 24, 10, -0.05], [0.22, 0.52, 20, 6, 0.08], [0.72, 0.4, 20, -6, 0.05]] : [[0.6, 0.14, 40, -8, 0.1], [0.88, 0.1, 32, 12, -0.05], [0.7, 0.38, 30, -4, 0.08], [0.95, 0.46, 24, 8, 0], [0.46, 0.52, 26, 6, -0.04], [0.34, 0.08, 28, -10, 0.06]]).forEach(function (q) { var s = q[2] * (ph ? 1.7 : 2.1);
-    if (ANIM) { (ANIM.bats = ANIM.bats || []).push({x: q[0] * W, y: q[1] * H, s: s, deg: q[3]}); return; }
+  (ph ? [[0.52, 0.475, 14, -8, 0.1, 1], [0.6, 0.45, 18, 6, -0.05, 1], [0.7, 0.455, 22, -6, 0.08, 1], [0.86, 0.415, 28, 8, 0.05, 1], [0.24, 0.5, 20, -6, 0.06, 1]] : [[0.655, 0.4, 15, -8, 0.1, 1], [0.69, 0.355, 19, 8, -0.05, 1], [0.725, 0.375, 22, -4, 0.08, 1], [0.778, 0.3, 27, 6, 0.02, 1], [0.862, 0.25, 34, -6, 0.1, 1], [0.93, 0.13, 42, 10, -0.02, 1], [0.12, 0.42, 22, 6, 0.06, 1], [0.165, 0.36, 28, -6, 0, 1]]).forEach(function (q) { var s = q[2] * (ph ? 1.7 : 2.1);
+    if (ANIM) { (ANIM.bats = ANIM.bats || []).push({x: q[0] * W, y: q[1] * H, s: s, deg: q[3], dir: q[5]}); return; }
     var bt = hw_bat(q[0] * W, q[1] * H, s, q[3], q[4]); S.bwing += bt.wing; S.sil += bt.body; S.eye += bt.eye; });
   if (dk && !ANIM) spread(0, y2, W, H - y2, 140, 90, rnd, 1).forEach(function (c) { if (c.q < 0.3 && !onThing(c.x, c.y, 6)) { add(mid, 'h', b2_ellA(c.x, c.y, 9, 9), 'rgba(230,255,150,0.4)'); S.ff += b2_ellA(c.x, c.y, 1.6, 1.6); } });
   var leafC = dk ? ['#A8501E', '#8A3A2C', '#B8862A'] : ['#D9722E', '#B8483A', '#E0A83A'];
-  var order = [['sh', dk ? 'rgba(0,0,0,0.4)' : 'rgba(60,30,60,0.22)'], ['lfA', leafC[0]], ['lfB', leafC[1]], ['bwing', dk ? '#36264E' : '#6E4C86'], ['sil', sil], ['bark', dk ? '#241830' : '#664282'],
+  var order = [['sh', dk ? 'rgba(0,0,0,0.4)' : 'rgba(60,30,60,0.22)'], ['lfA', leafC[0]], ['lfB', leafC[1]], ['bwing', dk ? '#66508C' : '#6E4C86'], ['sil', sil], ['bark', dk ? '#241830' : '#664282'],
     ['mStem', dk ? '#CFC2B0' : '#F4ECDC'], ['mCap', dk ? '#8E3448' : '#C8506A'], ['owl', dk ? '#4A3436' : '#8A6650'], ['owlW', dk ? '#36262A' : '#72523E'], ['board', dk ? '#54402E' : '#9E7A58'], ['owlF', dk ? '#6E5654' : '#C8A890'],
     ['eye', dk ? '#FFC24A' : '#F2B33A'], ['pkB', dk ? '#A84812' : '#D9661F'], ['pkM', dk ? '#C85E1C' : '#EE8030'], ['pkF', dk ? '#DC742A' : '#F7A04A'], ['pkH', dk ? '#EA8C3C' : '#FBB866'],
     ['ghost', dk ? '#CFC7D6' : '#F4EFE6'], ['ghostM', dk ? '#BAB2C4' : '#E6DEDC'], ['ghostS', dk ? '#A49CB0' : '#D4CACE'], ['gourd', dk ? '#B8902A' : '#E8B83A'], ['rib', dk ? '#8A3A0C' : '#B84C14'], ['ghostG', dk ? '#867D94' : '#B8ACB4'],
@@ -4491,9 +4486,9 @@ SCENES.halloween = function (W, H, dk, rnd) {
     ['rind', dk ? '#E8A048' : '#FFE2A6'], ['glow', dk ? '#FFD060' : '#F8A428'], ['glowC', dk ? '#FFF0A8' : '#FFD660'], ['dark', sil], ['candy', dk ? '#9A6ADA' : '#A878E8'], ['ff', dk ? '#F6FFC8' : '#FFFFFF']];
   var keys = 'abcdefghijklmnopABCDEFGHIJKLMNOP';
   order.forEach(function (o, k) { add(near, keys[k], S[o[0]], o[1]); });
-  stk(near, 's', vines + gr, dk ? '#3E4A2C' : '#6E8A3E', ph ? 1.6 : 2);
+  stk(near, 's', vines, dk ? '#3E4A2C' : '#6E8A3E', ph ? 1.6 : 2);
   stk(near, 't', veins, dk ? 'rgba(40,16,10,0.55)' : 'rgba(110,50,30,0.5)', 1);
-  if (ANIM) { ANIM.lanterns = lanterns; ANIM.face = S.glow; ANIM.batColor = sil; ANIM.batWing = dk ? '#36264E' : '#6E4C86'; ANIM.batEye = dk ? '#FFC24A' : '#F2B33A'; ANIM.tree = [tx, ty - th * 0.7]; ANIM.leafC = leafC; ANIM.hz = hz; ANIM.y2 = y2; }
+  if (ANIM) { ANIM.lanterns = lanterns; ANIM.face = S.glow; ANIM.batColor = dk ? '#2A1C40' : sil; ANIM.batWing = dk ? '#66508C' : '#6E4C86'; ANIM.batEye = dk ? '#FFC24A' : '#F2B33A'; ANIM.tree = [tx, ty - th * 0.7]; ANIM.leafC = leafC; ANIM.hz = hz; ANIM.y2 = y2; }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
@@ -15230,10 +15225,10 @@ function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n 
   ENGINES.halloween = function (A, v, dk) {
     var W = v.bw, H = v.bh, bats = [], lan = A.lanterns, face = new Path2D(A.face), flare = 0, flareIdx = 0, leaves = [], ff = [];
     lan.forEach(function (l, i) { if (l.r > lan[flareIdx].r) flareIdx = i; });
-    A.bats.forEach(function (b, i) { bats.push({x: b.x, y0: b.y, y: b.y, s: b.s, dir: hash(i + 9) < 0.5 ? -1 : 1, v: 22 + hash(i) * 18, ph: hash(i + 2) * 6.28, fl: 7 + hash(i + 4) * 3}); });
+    A.bats.forEach(function (b, i) { bats.push({x: b.x, y0: b.y, y: b.y, s: b.s, dir: b.dir || (hash(i + 9) < 0.5 ? -1 : 1), v: b.dir ? 24 : 22 + hash(i) * 18, ph: hash(i + 2) * 6.28, fl: 7 + hash(i + 4) * 3}); });
     function addBats() { var tr = A.tree; for (var j = 0; j < 2; j++) bats.push({x: tr[0] + 20, y0: tr[1] - j * 30, y: tr[1], s: (v.desk ? 50 : 36) - j * 8, dir: 1, v: 60 - j * 12, ph: j * 2, fl: 9, fresh: 1}); }
     // a few leaves drifting down, and fireflies over the field at night
-    var leafP = [new Path2D(b2_polyA(B2_MAPLE.map(function (p) { return [p[0] - 0.5, p[1]]; }))), new Path2D(b2_polyA(b8_lfp(-0.5, 0, 1, 0.38, 0)))];
+    var leafP = [new Path2D(b2_polyA(B2_MAPLE.map(function (p) { return [p[0] * 20 - 10, p[1] * 20]; }))), new Path2D(b2_polyA(b8_lfp(-10, 0, 20, 7.6, 0)) + rect(-14, -0.5, 6, 1))];
     for (var i = 0; i < (v.desk ? 8 : 5); i++) leaves.push({x: hash(i + 31) * W, y: hash(i + 37) * H, s: (v.desk ? 12 : 9) * (0.8 + hash(i + 41) * 0.5), vy: 16 + hash(i + 43) * 14, ph: hash(i + 47) * 6.28, a: hash(i + 53) * 6.28, va: (hash(i + 59) - 0.5) * 2.4, k: i % 2, c: A.leafC[i % 3]});
     if (dk) for (i = 0; i < (v.desk ? 12 : 7); i++) ff.push({x: hash(i + 71) * W, y: A.y2 + hash(i + 73) * (H - A.y2) * 0.85, ph: hash(i + 79) * 6.28, sp: 0.5 + hash(i + 83) * 0.6});
     var ffG = null, WI = A.witch, wiP = WI ? new Path2D(WI.d) : null, wiT = 10 + Math.random() * 15, wiX = null;
@@ -15266,7 +15261,7 @@ function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n 
           ff.forEach(function (p) { var x = p.x + Math.sin(t * 0.3 * p.sp + p.ph) * 30, y = p.y + Math.sin(t * 0.5 * p.sp + p.ph * 2) * 12, a = Math.pow(Math.max(0, Math.sin(t * 1.3 * p.sp + p.ph)), 2); if (a < 0.03) return;
             cb.globalAlpha = a; cb.save(); cb.translate(x, y); cb.scale(10, 10); cb.fillStyle = ffG; cb.beginPath(); cb.arc(0, 0, 1, 0, 7); cb.fill(); cb.restore(); cb.fillStyle = '#F6FFC8'; cb.beginPath(); cb.arc(x, y, 1.5, 0, 7); cb.fill(); }); cb.globalAlpha = 1; }
         cb.restore();
-        leaves.forEach(function (l) { cb.save(); cb.translate(l.x, l.y); cb.rotate(l.a); cb.scale(l.s, l.s * (0.55 + 0.45 * Math.abs(Math.cos(t * 1.4 + l.ph)))); cb.fillStyle = l.c; cb.globalAlpha = 0.9; cb.fill(leafP[l.k]); cb.restore(); }); cb.globalAlpha = 1;
+        leaves.forEach(function (l) { cb.save(); cb.translate(l.x, l.y); cb.rotate(l.a); cb.scale(l.s / 20, l.s / 20 * (0.55 + 0.45 * Math.abs(Math.cos(t * 1.4 + l.ph)))); cb.fillStyle = l.c; cb.globalAlpha = 0.9; cb.fill(leafP[l.k]); cb.restore(); }); cb.globalAlpha = 1;
       },
       finish: function () { flare = 1.2; addBats(); }
     };
