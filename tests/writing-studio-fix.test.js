@@ -187,4 +187,11 @@ const sameOutside = (a, b, from, to) => b.startsWith(a.slice(0, from)) && b.ends
   ok(/Use sentence case for the title/.test(say("Nitric-Oxide-Driven Oxygen Release in Anoxic Pseudomonas Aeruginosa")), "Title Case in APA: sentence case");
   ok(!say("Nitric-oxide-driven Oxygen release in anoxic Pseudomonas aeruginosa").includes("title"), "one capital the source doesn't have isn't questioned (it may be a name, like New York)");
 }
+/* the list's heading as notes and reports write it */
+{
+  const S = [CITE.clean({id: "x", type: "book", title: "Quiet rivers", author: [{family: "Adams", given: "Ann"}], publisher: "Knopf", issued: {"date-parts": [[2001]]}})], R = {x: "Adams, A. (2001). Quiet rivers. Knopf."};
+  const bad = h => CITE.check(`Rivers matter (Adams, 2001).\n\n${h}\nAdams, A. (2001). Quiet rivers. Knopf.`, S, Object.assign({}, APA, {refs: R})).issues.filter(x => x.k !== "ok");
+  for (const h of ["References", "## References", "5. References", "V. References", "**References**", "**References:**", "REFERENCES:"]) ok(!bad(h).length, `"${h}" is the list's heading: ${bad(h).map(x => x.t).join(" | ")}`);
+  const w = bad("## Works Cited")[0]; ok(w && w.edits.length === 1 && w.edits[0].from === "Works Cited" && w.edits[0].to === "References", "renaming keeps the marks around it: " + JSON.stringify(w && w.edits));
+}
 console.log(`writing-studio-fix.test: ${n} passed`);

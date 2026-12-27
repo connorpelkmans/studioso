@@ -26,4 +26,11 @@ has(T.length, "end", "no stop (Ray, 2004)", "the end of the text");
 ok(C.citePlace(T, 0, o).edit.to === "Ray (2004) ", "the very start: the authors, then a space");
 const num = C.citePlace("It works. Done.", 8, {paren: "[3]", narr: "[3]"});
 ok(C.applyEdits("It works. Done.", [num.edit]).text === "It works [3]. Done.", "a numbered style: [3] before the full stop");
+// AMA: a raised number after the full stop and the quote mark, with no space, and after a number that's already there
+{ const up = (t, at, k) => { const r = C.citePlace(t, at, {paren: k || "²", narr: k || "²"}); return C.applyEdits(t, [r.edit]).text; };
+  ok(up("It works. Done.", 8) === "It works.² Done." && up("It works. Done.", 9) === "It works.² Done.", "after the full stop: " + up("It works. Done.", 8));
+  ok(up("He wrote “bodies heal.” Then", 23) === "He wrote “bodies heal.”² Then", "after the closing quote mark: " + up("He wrote “bodies heal.” Then", 23));
+  ok(up("It works well here now.", 9) === "It works² well here now.", "in a sentence: after the word before: " + up("It works well here now.", 9));
+  ok(up("It works.¹ Done.", 8) === "It works.¹,² Done." && up("It works.¹,³ Done.", 8, "⁴") === "It works.¹,³,⁴ Done.", "after another one: " + up("It works.¹ Done.", 8));
+  ok(C.draftText([["1,3–5", {sup: true}]]) === "¹,³⁻⁵" && C.draftText([["(Ray, 2004)", {}]]) === "(Ray, 2004)", "raised digits for the draft"); }
 console.log(`writing-studio-cite-here: ${n} checks passed`);

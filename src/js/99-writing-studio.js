@@ -79,11 +79,20 @@ const CITE = (() => {
   const STR = ["title", "title-short", "container-title", "container-title-short", "collection-title", "collection-number", "publisher", "publisher-place", "event-title", "event-place", "genre", "medium", "dimensions", "number", "number-of-pages", "number-of-volumes", "volume", "issue", "page", "section", "edition", "version", "DOI", "ISBN", "ISSN", "PMID", "URL", "language", "note", "archive", "archive_location", "references", "authority", "chapter-number", "status", "source"];
   // an organisation, not a person: no comma, and a word like University or Association (or wrapped in {braces}, as BibTeX does)
   const ORG = /\b(organi[sz]ation|association|institute|institution|department|university|college|society|council|agency|cent(er|re)s?|ministry|office|bureau|foundation|committee|commission|board|inc|ltd|llc|corp(oration)?|company|group|news|press|times|post|journal|government|nations|bank|fund|network|project|team|staff|editors|service|services|museum|library|school|hospital|clinic|authority|trust|union|federation|alliance|coalition|party|court|congress|parliament|senate|state|city|county|bbc|cnn|npr|nasa|who|unesco|unicef)\b/i;
+  const SFX = /^(?:jr|sr|ii|iii|iv)\.?$/i;   // "Jr." goes with the name; it isn't one
   function person(p){
     p = sq(p).replace(/^(and|&)\s+/i, ""); if (!p) return null;
     const lit = /^\{(.+)\}$/.exec(p); if (lit) return {literal: sq(lit[1])};
-    if (p.includes(",")) { const [f, ...g] = p.split(","); const given = sq(g.join(" ")); return f ? (given ? {family: sq(f), given} : {family: sq(f)}) : null; }
-    const w = p.split(" ");
+    const w = p.split(" "), sfx = !p.includes(",") && w.length > 2 && SFX.test(w[w.length - 1]) ? w.pop() : "", nm = w.join(" ");
+    if (sfx) { const a = person(nm); return a && a.family ? Object.assign(a, {suffix: sfx}) : {literal: p}; }
+    if (p.includes(",")) {
+      // "King, Martin Luther, Jr.", "King, Jr., Martin Luther" (BibTeX) and "Martin Luther King, Jr."
+      const ps = p.split(",").map(sq), i = ps.findIndex((x, k) => k && SFX.test(x)), jr = i > 0 ? null : /^(.+\S)\s+(\S+)$/.exec(ps[0]); let suffix = i > 0 ? ps.splice(i, 1)[0] : "";
+      if (jr && SFX.test(jr[2]) && ps[1]) { ps[0] = jr[1]; suffix = jr[2]; }   // "King Jr., Martin Luther"
+      const more = suffix ? {suffix} : {};
+      if (suffix && ps.length === 1) { const a = person(ps[0]); return a ? Object.assign(a.family ? a : {family: ps[0]}, more) : null; }
+      const given = sq(ps.slice(1).join(" ")); return ps[0] ? Object.assign(given ? {family: ps[0], given} : {family: ps[0]}, more) : null;
+    }
     if (w.length === 1 || ORG.test(p) || w.length > 4) return {literal: p};
     let i = w.length - 1; while (i > 1 && /^(van|von|de|del|della|da|di|la|le|du|der|den|ter|bin|al|dos|das)$/i.test(w[i - 1])) i--;
     return {family: w.slice(i).join(" "), given: w.slice(0, i).join(" ")};
@@ -115,12 +124,16 @@ const CITE = (() => {
   // person's name doesn't have ("Centers for Disease Control and Prevention", "Bill and Melinda Gates Foundation")
   const orgLine = l => !l.includes(",") && (ORG.test(l) || /\s(of|for|the|on|in|at)\s/i.test(l));
   // Names typed one per line (or split by ;), "Family, Given" or "Given Family"; BibTeX's "and" lists too
-  function names(text){
+  // was: the names this text was written from; a line that hasn't changed is still that name, with whatever a line of text can't say about it
+  function names(text, was){
     const s = String(text || "").replace(/\r/g, "");
     const parts = /[\n;]/.test(s) ? s.split(/[\n;]+/) : orgLine(s.trim()) ? [s] : splitAnd(s);
-    return parts.map(person).filter(Boolean).slice(0, 60);
+    const old = new Map((was || []).map(a => [sq(nameText(a)), a]));
+    return parts.map(p => old.get(sq(p)) || person(p)).filter(Boolean).slice(0, 60);
   }
-  const nameText = a => a.literal ? (/,|\s/.test(a.literal) && !ORG.test(a.literal) ? `{${a.literal}}` : a.literal) : a.given ? `${a.family}, ${a.given}` : a.family ? a.family + "," : "";
+  // (an organisation with a comma in it is always in braces: "{University of California, Berkeley}" isn't a person called Berkeley)
+  const famText = a => [a["non-dropping-particle"], a.family].filter(Boolean).join(" "), givenText = a => [a.given, a["dropping-particle"]].filter(Boolean).join(" ");
+  const nameText = a => a.literal ? (a.literal.includes(",") || (/\s/.test(a.literal) && !ORG.test(a.literal)) ? `{${a.literal}}` : a.literal) : !a.family ? "" : (givenText(a) ? `${famText(a)}, ${givenText(a)}` : famText(a) + (a.suffix ? "" : ",")) + (a.suffix ? ", " + a.suffix : "");
   // (a person known only by a family name is written "Garcia," so it reads back as a person, not as an organisation called Garcia)
   const namesText = list => (list || []).map(nameText).join("\n");
   const familyOf = a => a ? (a.literal || a.family || "") : "";
@@ -170,9 +183,10 @@ const CITE = (() => {
   function sentenceCase(t){
     t = String(t || ""); if (!looksTitleCase(t)) return t;
     let first = true;
-    return t.replace(/([\p{L}][\p{L}'’]*)|([:?!.—–]\s)/gu, (m, word, brk) => {
-      if (brk) { first = true; return m; }
-      const keep = first || /\p{Lu}/u.test(word.slice(1)) || /\d/.test(word) || word === "I";
+    // (a capital on its own is a name of its own: U.S., Vitamin D, Group A; and the stop after "U.S." doesn't end a sentence)
+    return t.replace(/([\p{L}][\p{L}'’]*)|([:?!.—–]\s)/gu, (m, word, brk, off) => {
+      if (brk) { if (!(brk[0] === "." && /\.\p{L}$/u.test(t.slice(0, off)))) first = true; return m; }
+      const keep = first || /\p{Lu}/u.test(word.slice(1)) || /\d/.test(word) || word === "I" || (/^\p{Lu}$/u.test(word) && (word !== "A" || /\b(?:group|type|vitamin|hepatitis|influenza|class|grade|plan|part|protein|factor|appendix|title)\s$/i.test(t.slice(0, off))));
       first = false;
       return keep ? word : word.charAt(0).toLowerCase() + word.slice(1);
     });
@@ -195,7 +209,13 @@ const CITE = (() => {
   function parseId(raw){
     const s = sq(raw); if (!s) return null;
     const ax = /(?:arxiv\.org\/(?:abs|pdf)\/|^arxiv:\s*)(\d{4}\.\d{4,5})(?:v\d+)?/i.exec(s); if (ax) return {kind: "doi", v: "10.48550/arXiv." + ax[1]};
-    const d = /\b(10\.\d{4,9}\/[^\s"<>]+)/i.exec(s.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")); if (d) return {kind: "doi", v: d[1].replace(/[.,;)\]]+$/, "")};
+    const d = /\b(10\.\d{4,9}\/[^\s"<>]+)/i.exec(s.replace(/^https?:\/\/(dx\.)?doi\.org\//i, "")); 
+    if (d) {
+      let v = d[1];
+      // a publisher's own link has more after the DOI: "/full", "?journal=…", "&type=printable", bioRxiv's "v2.full"
+      if (/^https?:\/\/(?!(?:dx\.)?doi\.org\/)/i.test(s)) v = v.replace(/[?#&].*$/, "").replace(/\/(?:full|abstract|pdf|epdf|pdfdirect|epub|html|summary|meta|references|figures|citation)(?:\/.*)?$/i, "").replace(/^(10\.1101\/[\d.]+)v\d+(?:\.[\w-]+)*$/i, "$1");
+      return {kind: "doi", v: v.replace(/[.,;)\]]+$/, "")};
+    }
     const digits = s.replace(/^isbn(-1[03])?:?\s*/i, "").replace(/[\s-]/g, "");
     if (/^(\d{9}[\dX]|\d{13})$/i.test(digits) && isbnOk(digits)) return {kind: "isbn", v: digits.toUpperCase()};
     if (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(s)) return {kind: "url", v: s};
@@ -207,13 +227,15 @@ const CITE = (() => {
     return clean({type: "book", author: (b.authors || []).map(a => person(a.name || "")).filter(Boolean), title: b.subtitle ? `${b.title}: ${b.subtitle}` : b.title,
       issued: parseDate(b.publish_date), publisher: ((b.publishers || [])[0] || {}).name, "publisher-place": ((b.publish_places || [])[0] || {}).name, ISBN: isbn, "number-of-pages": b.number_of_pages});
   }
-  const untag = s => sq(String(s || "").replace(/<[^>]+>/g, " ").replace(/&amp;/g, "&").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&#0?39;|&apos;/g, "'"));
+  const ENTITY = {ndash: "–", mdash: "—", lsquo: "‘", rsquo: "’", ldquo: "“", rdquo: "”", hellip: "…", apos: "'"};
+  const untag = s => sq(ent(String(s || "").replace(/<[^>]+>/g, " ").replace(/&([a-z]+);/g, (m, k) => ENTITY[k] || m)));
   const hostOf = url => { try { return new URL(url).hostname.replace(/^www\./, ""); } catch (e) { return ""; } };
   // A web page's citation details from its <meta> tags (Highwire citation_*, Dublin Core, Open Graph), the way Zotero's Embedded Metadata reads them
   function fromHtml(html, url){
     const s = String(html || "").slice(0, 400000), metas = {};
     s.replace(/<meta\s[^>]*>/gi, tag => {
-      const k = (/\b(?:name|property)\s*=\s*["']([^"']+)["']/i.exec(tag) || [])[1], v = (/\bcontent\s*=\s*["']([^"']*)["']/i.exec(tag) || [])[1];
+      // (the value ends at the kind of quote it began with: "It's Time to Rethink Sleep" has an apostrophe in it)
+      const k = (/\b(?:name|property)\s*=\s*["']([^"']+)["']/i.exec(tag) || [])[1], c = /\bcontent\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(tag), v = c ? (c[1] != null ? c[1] : c[2]) : null;
       if (k && v != null) (metas[k.toLowerCase()] = metas[k.toLowerCase()] || []).push(untag(v));
       return tag;
     });
@@ -304,7 +326,7 @@ const CITE = (() => {
       const g = (...ks) => { for (const k of ks) if (f[k] && f[k][0]) return f[k][0]; return ""; }, all = (...ks) => ks.flatMap(k => f[k] || []);
       const type = RIS_TYPE[ty] || "document", sn = g("SN"), isbn = sn && /^[\dX-]{10,17}$/i.test(sn.replace(/\s/g, "")) && sn.replace(/[^\dX]/gi, "").length >= 10;
       const it = {type, title: g("TI", "T1", "CT"), author: all("AU", "A1").map(risPerson).filter(Boolean), editor: (type === "chapter" ? all("A2", "ED") : all("ED")).map(person).filter(Boolean),
-        "container-title": type === "chapter" ? g("BT", "T2") : g("T2", "JO", "JF", "JA", "BT"), volume: g("VL"), issue: g("IS"), page: [g("SP"), g("EP")].filter(Boolean).join("–"),
+        "container-title": type === "chapter" ? g("BT", "T2") : g("T2", "JF", "JO", "JA", "BT"), volume: g("VL"), issue: g("IS"), page: [g("SP"), g("EP")].filter(Boolean).join("–"),
         publisher: g("PB"), "publisher-place": g("CY", "PP"), DOI: g("DO"), URL: g("UR", "L2"), edition: g("ET"), "collection-title": type === "chapter" ? "" : g("T3"), ann: all("N1", "RN").join("\n"), genre: g("M3"),
         issued: risDate(g("PY"), g("Y1"), g("DA")), accessed: parseDate(g("Y2").replace(/\//g, "-"))};
       if (isbn) it.ISBN = sn; else if (sn) it.ISSN = sn;
@@ -326,7 +348,7 @@ const CITE = (() => {
   /* Exports */
   const BIB_OUT = {"article-journal": "article", "book": "book", "chapter": "incollection", "paper-conference": "inproceedings", "thesis": "phdthesis", "report": "techreport", "webpage": "online", "post-weblog": "online", "post": "online", "dataset": "misc", "software": "misc"};
   const bibEsc = s => String(s).replace(/[{}]/g, "").replace(/([&%#_$])/g, "\\$1");
-  const bibName = a => a.literal ? `{${a.literal}}` : a.given ? `${a.family}, ${a.given}` : a.family;
+  const bibName = a => a.literal ? `{${a.literal}}` : [famText(a), a.suffix, givenText(a)].filter(Boolean).join(", ");
   function toBibTeX(items){
     const used = new Set();
     return items.map(x => {
@@ -345,7 +367,8 @@ const CITE = (() => {
   function toRIS(items){
     return items.map(x => {
       const it = clean(x), L = [`TY  - ${RIS_OUT[it.type] || "GEN"}`], add = (k, v) => { if (v) L.push(`${k}  - ${v}`); }, dp = dateParts(it.issued);
-      (it.author || []).forEach(a => add("AU", a.literal || (a.given ? `${a.family}, ${a.given}` : a.family))); (it.editor || []).forEach(a => add(it.type === "chapter" ? "A2" : "ED", a.literal || (a.given ? `${a.family}, ${a.given}` : a.family)));
+      const nm = a => a.literal || [famText(a), givenText(a), a.suffix].filter(Boolean).join(", ");
+      (it.author || []).forEach(a => add("AU", nm(a))); (it.editor || []).forEach(a => add(it.type === "chapter" ? "A2" : "ED", nm(a)));
       add("TI", it.title); add(it.type === "chapter" ? "BT" : "T2", it["container-title"]); if (dp[0]) add("PY", String(dp[0])); if (dp.length > 1) add("DA", dp.map(n => String(n).padStart(2, "0")).join("/"));
       add("VL", it.volume); add("IS", it.issue); const [sp, ep] = String(it.page || "").split("–"); add("SP", sp); add("EP", ep);
       add("PB", it.publisher); add("CY", it["publisher-place"]); add("ET", it.edition); add("DO", it.DOI); add("SN", it.ISBN || it.ISSN); add("UR", it.URL); add("Y2", isoOf(it.accessed).replace(/-/g, "/")); add("N1", it.ann && sq(it.ann));
@@ -356,13 +379,16 @@ const CITE = (() => {
 
   /* Duplicates: the same DOI, ISBN, or title and year */
   const tkey = s => sq(s).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  // (chapters of one edited book share its ISBN, so for those it takes the title too)
+  const PARTOF = new Set(["chapter", "paper-conference", "entry-encyclopedia", "entry-dictionary"]);
   function dupOf(it, list){
     const d = (it.DOI || "").toLowerCase(), b = (it.ISBN || "").replace(/[^\dX]/gi, ""), t = tkey(it.title), y = yearOf(it);
-    return (list || []).find(x => (d && (x.DOI || "").toLowerCase() === d) || (b && (x.ISBN || "").replace(/[^\dX]/gi, "") === b) || (t && t.length > 8 && tkey(x.title) === t && String(yearOf(x)) === String(y))) || null;
+    return (list || []).find(x => (d && (x.DOI || "").toLowerCase() === d) || (b && (x.ISBN || "").replace(/[^\dX]/gi, "") === b && (!(PARTOF.has(it.type) || PARTOF.has(x.type)) || (t && tkey(x.title) === t))) || (t && t.length > 8 && tkey(x.title) === t && String(yearOf(x)) === String(y))) || null;
   }
 
   /* citeproc's HTML into runs [text, {i, b, sc, sup, sub}], and back to safe HTML */
-  const ent = s => s.replace(/&#(\d+);/g, (m, n) => String.fromCodePoint(Number(n))).replace(/&#x([0-9a-f]+);/gi, (m, n) => String.fromCodePoint(parseInt(n, 16))).replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+  const chr = (m, n) => { try { return String.fromCodePoint(n); } catch (e) { return m; } };
+  const ent = s => s.replace(/&#(\d+);/g, (m, n) => chr(m, Number(n))).replace(/&#x([0-9a-f]+);/gi, (m, n) => chr(m, parseInt(n, 16))).replace(/&nbsp;/g, " ").replace(/&lt;/g, "<").replace(/&gt;/g, ">").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
   function runs(html){
     const out = [], st = []; let m; const re = /<(\/?)([a-z]+)([^>]*)>|([^<]+)/gi;
     const flags = () => { const f = {}; st.forEach(x => { if (x) f[x] = true; }); return f; };
@@ -383,6 +409,8 @@ const CITE = (() => {
   const escH = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
   const runsHtml = rs => rs.map(([t, f]) => { let h = escH(t); if (f.sc) h = `<span style="font-variant:small-caps">${h}</span>`; if (f.sup) h = `<sup>${h}</sup>`; if (f.sub) h = `<sub>${h}</sub>`; if (f.b) h = `<b>${h}</b>`; if (f.i) h = `<i>${h}</i>`; return h; }).join("");
   const runsText = rs => rs.map(r => r[0]).join("");
+  // the same for the draft itself, where a raised number has to be one of the raised characters to be seen as one
+  const draftText = rs => rs.map(r => r[1] && r[1].sup ? String(r[0]).replace(/\d/g, d => "⁰¹²³⁴⁵⁶⁷⁸⁹"[d]).replace(/[–-]/g, "⁻") : r[0]).join("");
 
   /* The engine: citeproc-js with a CSL style. CSLlib is citeproc's CSL; locales: {"en-US": xml} */
   function engine(CSLlib, styleXml, locales, items, lang){
@@ -439,7 +467,8 @@ const CITE = (() => {
   // The list's heading is the last one with reference entries under it: an essay's own section called "Sources" is part of the essay. When the
   // list is in two parts (Works Cited, then Works Consulted), it starts at the first of them.
   function refSection(draft){
-    const re = /(^|\n)[ \t]*(references|works cited|bibliography|reference list|sources cited|works consulted|literature cited|sources)[ \t]*:?[ \t]*(?=\n|$)/gi, all = []; let m;
+    // (as it's written: "References", "## References" in a note, "5. References" in a report, "**References**", "References Cited")
+    const re = /(^|\n)[ \t]*(?:#{1,6}[ \t]+)?(?:\*\*|__)?(?:(?:\d{1,2}|[IVX]{1,5})[.)]?[ \t]+)?(references(?: cited)?|works cited|bibliography|reference list|sources cited|works consulted|literature cited|sources)[ \t]*:?(?:\*\*|__)?[ \t]*:?[ \t]*(?=\n|$)/gi, all = []; let m;
     while ((m = re.exec(draft))) { const end = m.index + m[0].length; all.push({name: m[2], at: m.index + m[1].length, from: Math.min(draft.length, end + 1)}); }
     if (!all.length) return bareList(draft);
     const under = i => draft.slice(all[i].from, i + 1 < all.length ? all[i + 1].at : draft.length).split("\n").map(sq).filter(Boolean);
@@ -740,6 +769,8 @@ const CITE = (() => {
 
   // Each issue can carry where in the draft it is (at, len), so the draft can be shown with that sentence marked; a group of the same
   // problem carries its other places (more: [{at, len, s}]); a reference entry carries its right version (should) and its source (sid)
+  // A quotation, in curly or straight marks (a straight one doesn't open right after a letter or a number: 6" pipe)
+  const QUOTED = /“([^”\n]{0,4000})”|(?<![\p{L}\p{N}])"([^"\n]{0,4000})"|“([^”"\n]{0,4000})"/gu;
   function check(draftIn, itemsIn, o){
     o = o || {}; const style = o.style || "apa", kind = o.kind || "author-date", label = o.label || style, want = headingOf(style, kind), wantL = /list$/i.test(want) ? want : want + " list";
     const draft = String(draftIn || "").replace(/\r\n?/g, "\n"), sources = (itemsIn || []).map(clean), issues = [], push = (k, t, d, fix, at, len, extra) => issues.push(Object.assign({k, t, d: d || "", fix: fix || ""}, at != null && at >= 0 ? {at, len: len || 1} : {}, extra || {}));
@@ -755,7 +786,9 @@ const CITE = (() => {
     const named = sources.filter(s => keyName(s));
     // a group's abbreviation, given once in the draft: "(World Health Organization [WHO], 2021)", then "(WHO, 2021)"
     const abbr = new Map(); { const AB = /\[(\p{Lu}[\p{Lu}&]{1,9})\]/gu; let a; while ((a = AB.exec(body))) { const pre = body.slice(Math.max(0, a.index - 160), a.index), s = named.find(x => new RegExp("(^|[^\\p{L}])" + famPat(keyName(x)) + "\\s*$", "iu").test(pre)); if (s && !abbr.has(a[1])) abbr.set(a[1], s); } }
-    const match = seg => { const h = named.filter(s => famRe(keyName(s)).test(seg)); if (!h.length) abbr.forEach((s, k) => { if (new RegExp(`(^|[^\\p{L}])${reEsc(k)}($|[^\\p{L}])`, "u").test(seg) && !h.includes(s)) h.push(s); }); return h; };
+    // a source with no author goes by what the style itself calls it: "(The Daily News 2020)" for a news article in Chicago
+    const ownName = named.filter(s => o.cite && !(s.author || s.editor || []).length).map(s => { let c = ""; try { c = String(o.cite(s.id, "") || ""); } catch (e) {} return [s, sq(c.replace(/^\(|\)$/g, "").replace(/,?\s*(?:(?:1[5-9]|20)\d\d[a-z]?|n\.\s?d\.)\s*$/, "").replace(/^[“"]|[,”"]+$/g, ""))]; }).filter(x => x[1].length > 2 && /\p{L}/u.test(x[1]));
+    const match = seg => { const h = named.filter(s => famRe(keyName(s)).test(seg)); if (!h.length) ownName.forEach(([s, c]) => { if (famRe(c).test(seg)) h.push(s); }); if (!h.length) abbr.forEach((s, k) => { if (new RegExp(`(^|[^\\p{L}])${reEsc(k)}($|[^\\p{L}])`, "u").test(seg) && !h.includes(s)) h.push(s); }); return h; };
     // two sources by people with the same family name: "(Smith, 2018)" is the one from 2018, and the one Smith wrote alone, not Smith & Jones
     const narrow = (list, seg, names) => {
       if (list.length < 2) return list;
@@ -774,12 +807,22 @@ const CITE = (() => {
       const nm = foldL(((String(name || "").match(/[\p{Lu}][\p{L}'’-]+/u) || [])[0]) || keyName(list[0])); return !!nm && refEnts.some(e => e.startsWith(nm) && ys.some(y => e.slice(0, 400).includes(y)));
     };
     const fmts = [], mism = [], parsed = [];
+    const DATED = /^(?:(?:c\.|ca\.|r\.|b\.|d\.|born|died|reigned|ruled)?\s*\d{3,4}\s*[–—-]\s*(?:\d{2,4}|present)|(?:born|died|b\.|d\.|c\.|ca\.|r\.)\s*\d{3,4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+\d{4}|\d{1,2}\s+(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?,?\s+\d{4})$/i;
+    const sentTo = at => body.slice(Math.max(0, at - 240), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!]\s/).pop();
     let m; const PAR = /\(([^()\n]{1,200})\)/g;
     while ((m = PAR.exec(body))) {
       const at = m.index, len = m[0].length, segsP = m[1].split(/;\s*/).map(sq).filter(Boolean), multi = segsP.length > 1, inOne = [];
       segsP.forEach(seg => {
+        // a date isn't a citation: a life, a reign or a war "(1939–1945)", "(born 1770)", "(July 4, 2010)". (In MLA a number after a
+        // source's name can be its pages)
+        if (YEAR.test(seg) && DATED.test(seg) && !(kind === "author" && match(sentTo(at)).length)) return;
         const hasYear = YEAR.test(seg), hits0 = narrow(match(seg), seg), other = hasYear && otherWork(hits0, seg, (/^[“"]?([\p{Lu}][\p{L}'’-]+)/u.exec(seg) || [])[1]), hits = other ? [] : hits0, mlaLike = /^[“"]?[\p{Lu}][\p{L}'’-]+.*?\s\d{1,4}(?:[–-]\d+)?$/u.test(seg) && !hasYear;
         let nb = [], nbOther = other;
+        // a footnote's "(Knopf, 2001)" is the book's publisher and year, not a citation in the text
+        if (kind === "note" && hasYear && !hits.length) {
+          const line = body.slice(body.lastIndexOf("\n", at) + 1, at);
+          if (/^\s*(?:\[?\d{1,3}[\].)]?\s|[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/.test(line) || named.some(s => s.title && famRe(keyName(s)).test(line) && loose(line).includes(loose(s.title).split(" ").slice(0, 3).join(" ")))) return;
+        }
         if (hits.length) hits.forEach(s => cite(s.id, at, len));
         else if (hasYear) {
           // "Walker (2017)": the brackets hold only the year, so the name is just before them, in the same sentence.
@@ -793,7 +836,7 @@ const CITE = (() => {
           else if (/^[“"]?[\p{Lu}]/u.test(seg) || /(\p{Lu}[\p{L}'’-]+)\s*$/u.test(before) || nn0) unknown.push([nn0 ? `${nn0.names} (${seg})` : seg, at, len]);
         } else if (kind === "author" && /^(?:(?:pp?|paras?)\.\s*)?\d{1,4}(?:\s*[–-]\s*\d{1,4})?$/.test(seg)) {
           // MLA: the author named in the sentence, the page alone in brackets
-          const sent = body.slice(Math.max(0, at - 240), at).split(/(?<!\b(?:al|e\.g|i\.e|cf|vs|ed|eds|Dr|Mr|Mrs|Ms|Prof|St))[.?!]\s/).pop();
+          const sent = sentTo(at);
           narrow(named.filter(s => famRe(keyName(s)).test(sent)), seg, sent).forEach(s => cite(s.id, at, len));
         } else if (mlaLike && kind === "author" && !/^(p|pp|para|ch|fig|figure|table|see|chapter|section)\b/i.test(seg)) unknown.push([seg, at, len]);
         // the citation's format in this style
@@ -850,6 +893,8 @@ const CITE = (() => {
     if (P.num === "sup" || P.num === "any") {
       const SUPD = "⁰¹²³⁴⁵⁶⁷⁸⁹", SR = /(?<=[\p{L}.,;:)”"'’])(?:([⁰¹²³⁴⁵⁶⁷⁸⁹]+(?:[,⁻–-][⁰¹²³⁴⁵⁶⁷⁸⁹]+)*)|\^(\d{1,3}(?:[,–-]\d{1,3})*))/gu;
       while ((m = SR.exec(body))) {
+        // kg/m², R², χ²: a square or a cube, not source 2 or 3
+        if (/^\^?[²³23]$/.test(m[0]) && /(?:^|[^\p{L}])(?:[kcmdμµn]?m|in|ft|yd|mi|s|R|r|x|y|n|χ|η|ω|I)$/u.test(body.slice(Math.max(0, m.index - 6), m.index))) continue;
         const t = (m[1] || m[2]).replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹]/g, d => String(SUPD.indexOf(d))).replace(/⁻/g, "–");
         t.split(",").forEach(part => { const r = part.split(/[–-]/).map(Number); for (let k = r[0]; k <= (r[1] || r[0]) && k - r[0] < 50; k++) useNum(k, m.index, m[0].length); });
       }
@@ -862,15 +907,16 @@ const CITE = (() => {
     if (kind !== "numeric" && /\[\d{1,3}\]/.test(body) && !/\(([^()]*\b(1[5-9]\d\d|20\d\d))\)/.test(body)) { const b = /\[\d{1,3}\]/.exec(body); slip(`Your draft uses numbered citations like [1]; ${label} uses the author${kind === "author" ? " and page" : kind === "note" ? " in footnotes" : " and year"}.`, b.index, b[0].length); }
     // names in footnotes (note styles): when the footnotes came along in the paste, count a source named anywhere in the body
     if (kind === "note") named.forEach(s => { const r = famRe(keyName(s)).exec(body); if (r) cite(s.id, r.index, r[0].length); });
-    const bare = [];
-    const Q = /[“"]([^”"\n]{30,500})[”"]/g;
-    while ((m = Q.exec(body))) {
+    const bare = []; QUOTED.lastIndex = 0;
+    // every quotation is matched, short ones too, so the words between two short ones aren't taken for one
+    while ((m = QUOTED.exec(body))) {
+      const qt = m[1] || m[2] || m[3] || ""; if (qt.length < 30 || qt.length > 500) continue;
       const after = body.slice(m.index + m[0].length, m.index + m[0].length + 160), before = body.slice(Math.max(0, m.index - 200), m.index);
       // a quote that ends its sentence inside the marks (…in first period.") has nothing after it in that sentence: the next
       // sentence's citation belongs to the next sentence
-      const sAfter = /[.?!]$/.test(m[1]) && /^\s+[\p{Lu}“"]/u.test(after) ? "" : after.split(/(?<=[.?!])\s+(?=[\p{Lu}“"])/u)[0], sBefore = before.split(/[.?!]\s+(?=[\p{Lu}“"])/u).pop();
+      const sAfter = /[.?!]$/.test(qt) && /^\s+[\p{Lu}“"]/u.test(after) ? "" : after.split(/(?<=[.?!])\s+(?=[\p{Lu}“"])/u)[0], sBefore = before.split(/[.?!]\s+(?=[\p{Lu}“"])/u).pop();
       const has = s => /\([^()]*(\d|n\.\s?d\.)[^()]*\)/.test(s) || /\[\d{1,3}/.test(s) || /^[.,;:]?\s*\d{1,3}\b/.test(s) || /^[.,;:]?\s*[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(s) || (kind === "author" && named.some(x => famRe(keyName(x)).test(s)));
-      if (!has(sAfter) && !has(sBefore)) bare.push([m[1].split(/\s+/).slice(0, 8).join(" "), m.index, m[0].length]);
+      if (!has(sAfter) && !has(sBefore)) bare.push([qt.split(/\s+/).slice(0, 8).join(" "), m.index, m[0].length]);
     }
     // a name a letter or two off a source's, with the same year, is that source misspelled ("Lingham et al. (2024)" for Lingam): it counts as
     // citing it, and Check the spelling says so, with a Fix that writes the source's spelling everywhere the draft has the other one
@@ -956,9 +1002,11 @@ const CITE = (() => {
         const nums = ents.map(e => e.num), i = nums.findIndex((k, j) => k !== j + 1);
         if (nums.filter(Boolean).length >= 2 && i >= 0) push("warn", `Your ${wantL} isn't numbered 1, 2, 3…`, `Number the entries in order from 1: in ${P.n}, the list follows the order you first cite each source.`, "", ents[i].at, ents[i].len, {key: "ref-num"});
       } else if (ents.length >= 2 && !ents.some(e => e.num)) {
+        // (two entries in the order the style itself files them are in order: Chicago puts The Daily News under T)
+        const filed = Object.keys(o.refs || {}), placeOf = e => e.sid ? filed.indexOf(e.sid) : filed.findIndex(id => loose(o.refs[id]) === loose(e.t)), okPair = (x, y) => { const i = placeOf(x), j = placeOf(y); return i >= 0 && i < j; };
         const first = e => (loose(e.t).replace(/^(the|a|an)\s+/, "").split(" ")[0] || ""), name = e => (/^[“"‘']?([\p{L}'’-]+)/u.exec(nq(e.t).replace(/^["']?(the|a|an)\s+/i, "")) || [])[1] || "";
         for (let i = 1; i < ents.length; i++) {
-          if (/^[-—–_]{2,}/.test(ents[i].t) || /^[-—–_]{2,}/.test(ents[i - 1].t)) continue;
+          if (/^[-—–_]{2,}/.test(ents[i].t) || /^[-—–_]{2,}/.test(ents[i - 1].t) || okPair(ents[i - 1], ents[i])) continue;
           if (first(ents[i - 1]).localeCompare(first(ents[i]), "en", {sensitivity: "base"}) > 0) {
             // the entries in order, each exactly as written, with the list's own spacing between them
             const a = ents[0].at, end = ents[ents.length - 1].at + ents[ents.length - 1].len, seps = ents.slice(1).map((e, j) => draft.slice(ents[j].at + ents[j].len, e.at)), same = seps.every(x => x === seps[0]);
@@ -1182,14 +1230,22 @@ const CITE = (() => {
     const c = clean(it);
     return c.title || c.author ? c : null;
   }
+  // A quote without the marks around it: only when they're around the whole of it ("tired of giving in" at its end is the source's own quote)
+  function unquote(x){
+    const s = String(x || "").trim(), n = (s.match(/["“”]/g) || []).length;
+    if (n === 1) return s.replace(/^["“]|["”]$/g, "").trim();
+    return (n === 2 && /^["“][\s\S]*["”]$/.test(s)) || (!n && /^(?:‘[^‘]*’|'[^']*')$/.test(s)) ? s.slice(1, -1).trim() : s;
+  }
   // Quoted passages in the draft with a citation right after them: (Smith, 2020, p. 4), (Smith 42), [3], [3, p. 4] or a footnote mark
   const SUP = "⁰¹²³⁴⁵⁶⁷⁸⁹";
+  const RAISED = /[⁰¹²³⁴⁵⁶⁷⁸⁹]/;
   function quotesIn(draftIn, itemsIn, o){
     o = o || {}; const draft = String(draftIn || "").replace(/\r\n?/g, "\n"), ref = refSection(draft), body = ref ? draft.slice(0, ref.at) : draft;
     const sources = (itemsIn || []).map(clean), byName = seg => (sources.find(s => keyName(s) && famRe(keyName(s)).test(seg)) || {}).id || "", out = [];
-    let m; const Q = /[“"]([^”"\n]{20,600})[”"]/g;
-    while ((m = Q.exec(body)) && out.length < 60) {
-      const t = sq(m[1]).replace(/[,.;:]$/, ""); if (t.split(" ").length < 5) continue;
+    let m; QUOTED.lastIndex = 0;
+    while ((m = QUOTED.exec(body)) && out.length < 60) {
+      const qt = m[1] || m[2] || m[3] || ""; if (qt.length < 20 || qt.length > 600) continue;
+      const t = sq(qt).replace(/[,.;:]$/, ""); if (t.split(" ").length < 5) continue;
       const after = body.slice(m.index + m[0].length, m.index + m[0].length + 200), before = body.slice(Math.max(0, m.index - 220), m.index), sBefore = before.split(/[.?!]\s+(?=[\p{Lu}“"])/u).pop();
       let sid = "", p = "", cite = "", x;
       if ((x = /^\s*[,.;:]?\s*\(([^()\n]{1,160})\)/.exec(after))) {
@@ -1207,7 +1263,7 @@ const CITE = (() => {
     return out;
   }
   return {TYPES, LABEL, CONT, NAMES, names, namesText, person, familyOf, date, parseDate, dateParts, yearOf, isoOf, clean, mapType, parseId, isbnOk, fromOpenLibrary, fromHtml, hostOf, keyName,
-    parseBibTeX, parseRIS, parseCslJson, parseAny, toBibTeX, toRIS, toCslJson, dupOf, runs, runsHtml, runsText, engine, styleInfo, plain, check, rules, headingOf, detex, sentenceCase, looksTitleCase,
+    parseBibTeX, parseRIS, parseCslJson, parseAny, toBibTeX, toRIS, toCslJson, dupOf, runs, runsHtml, runsText, draftText, unquote, engine, styleInfo, plain, check, rules, headingOf, detex, sentenceCase, looksTitleCase,
     diffIssues, issueKeys, hash, capDraft, applyEdits, refAdd, sentenceAt, refEntries, refEntriesAt, bodyOf, parseRef, authorsOf, segs, quotesIn, refSection, parseCite, profileOf, refDiff,
     narrOf, citePlace};
   /* Cite Here: a citation where the student clicked. The style's own citation is the one in brackets, "(Lingam et al., 2024)"; in the middle
@@ -1224,7 +1280,16 @@ const CITE = (() => {
   // Where it goes and which form: at the end of a sentence (next to its full stop, in its last word, or at the end of a paragraph) the one in
   // brackets, before the full stop; right after a quotation, the one in brackets just after the closing quote mark; anywhere else the one in
   // the sentence, at the start of the word clicked in. o: {paren, narr}; at: the place (or the end of what was selected).
+  // Raised numbers (AMA) go after the full stop or comma and the closing quote mark, with no space: summer.¹ and, after another one, summer.¹,²
   function citePlace(textIn, at, o){
+    const pl = placeAt(textIn, at, o); if (!RAISED.test(String(o.paren || "")[0] || "")) return pl;
+    const text = String(textIn || ""); let e = pl.edit.at;
+    if (pl.kind === "end") while (/[.?!,;:"”’»)]/.test(text[e] || "")) e++; else while (e > 0 && text[e - 1] === " ") e--;
+    while (/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]/.test(text[e] || "") || (text[e] === "," && RAISED.test(text[e + 1] || ""))) e++;
+    if (e > 0) return Object.assign({}, pl, {edit: {at: e, len: 0, from: "", to: (RAISED.test(text[e - 1]) ? "," : "") + o.paren}});
+    return pl;
+  }
+  function placeAt(textIn, at, o){
     const text = String(textIn || ""), W_ = /[\p{L}\p{N}'’-]/u, END = /[.?!]/, CQ = /["”’»]/;
     let p = Math.max(0, Math.min(at, text.length));
     const lineEnd = (i => i < 0 ? text.length : i)(text.indexOf("\n", p));
@@ -1263,8 +1328,11 @@ const STAGE = (() => {
   /* The length the assignment asks for, from its instructions: {lo, hi, aim, how} in words, or null.
      "1,500 words" (about 1,500: within 10% either way), "900-1100 words", "between 1,200 and 1,500 words", "at least 1,200 words",
      "no more than 800 words", "a 2000-word essay". aim is what the draft is measured against for progress. */
-  function goal(text){
-    const s = String(text || "").replace(/(\d),(\d{3})\b/g, "$1$2"), N = "(\\d{3,5})", W = "[\\s-]*(?:words?|wds)\\b";
+  // (the length of one part, "a 250-word abstract", "introduction (150 words)", isn't the paper's when another length is given)
+  const PARTLEN = /\b\d{2,3}(?:\s*(?:-|–|to)\s*\d{2,3})?[\s-]*words?\s+(?:abstracts?|summar(?:y|ies)|annotations?|introduction|conclusion|bio|captions?)\b|\b(?:abstracts?|summar(?:y|ies)|annotations?|introduction|conclusion|bio|captions?)\s*(?:[(:–-]|of|is|should be|must be)?\s*(?:about|around|up to|max(?:imum)?(?: of)?|at most|no more than)?\s*\d{2,3}(?:\s*(?:-|–|to)\s*\d{2,3})?[\s-]*words?\b/gi;
+  const goal = text => { const s = String(text || "").replace(/(\d),(\d{3})\b/g, "$1$2"); return goalIn(s.replace(PARTLEN, " ")) || goalIn(s); };
+  function goalIn(s){
+    const N = "(\\d{3,5})", W = "[\\s-]*(?:words?|wds)\\b";
     let m = new RegExp(`\\b(?:between\\s+)?${N}\\s*(?:-|–|—|to|and)\\s*${N}${W}`, "i").exec(s);
     if (m && num(m[1]) && num(m[2]) > num(m[1])) return {lo: num(m[1]), hi: num(m[2]), aim: num(m[1]), how: "range"};
     m = new RegExp(`\\b(?:no more than|not more than|a maximum of|maximum of|maximum|max\\.?|up to|at most|under|not (?:to )?exceed(?:ing)?|limit(?: of)?)\\s+${N}${W}`, "i").exec(s);
@@ -2073,7 +2141,7 @@ function formRec(){
   const o = Object.assign({}, W.form || base);
   const ty = g("type"); if (ty) o.type = ty;
   Object.keys(CITE.LABEL).concat(["title"]).forEach(k => { if (k === "editor" || k === "translator" || k === "accessed") return; const v = g(k); if (v !== undefined) { if (v.trim()) o[k] = v.trim(); else delete o[k]; } });
-  ["author", "editor", "translator"].forEach(k => { const v = g(k); if (v !== undefined) { const l = CITE.names(v); if (l.length) o[k] = l; else delete o[k]; } });
+  ["author", "editor", "translator"].forEach(k => { const v = g(k); if (v !== undefined) { const l = CITE.names(v, o[k]); if (l.length) o[k] = l; else delete o[k]; } });
   const y = g("y"); if (y !== undefined) { const d = /\d{4}/.test(y) ? CITE.date(y, g("m"), g("d")) : y.trim() ? {literal: y.trim()} : null; if (d) o.issued = d; else delete o.issued; }
   const ac = g("accessed"); if (ac !== undefined) { if (ac) o.accessed = CITE.parseDate(ac); else delete o.accessed; }
   const kc = W.el.querySelector("[data-wcase]"); if (kc) { if (kc.checked) o.caseAsIs = true; else delete o.caseAsIs; }
@@ -2265,7 +2333,7 @@ function quotePage(w, sid, at){
   const x = (w.q || []).find(y => y.sid === sid && y.p && said && (normText(y.t).includes(said) || said.includes(normText(y.t))));
   return x ? String(x.p) : "";
 }
-function citeForms(t, w, sid, at){ const paren = CITE.runsText(citeOf(t, w, sid, quotePage(w, sid, at))).trim(); return {paren, narr: CITE.narrOf(paren)}; }
+function citeForms(t, w, sid, at){ const paren = CITE.draftText(citeOf(t, w, sid, quotePage(w, sid, at))).trim(); return {paren, narr: CITE.narrOf(paren)}; }
 // the menu at a click or a selection: Cite Here (or Cite After It), Add Quote; then which source, each showing exactly what goes in
 function popHtml(t, w){
   const P = W.pop; if (!P) return "";
@@ -2278,7 +2346,8 @@ function popHtml(t, w){
       const f = citeForms(t, w, s.id, P.b), pl = P.mode === "cite" ? CITE.citePlace(d.t, P.b, f) : null;
       return `<button type="button" class="ws-pop-s" data-ws-pops="${esc(s.id)}"${pl ? ` data-ctx="${esc(ctx(s.id))}"` : ""}><b>${esc(pl ? (pl.kind === "mid" ? f.narr : f.paren) : CITE.keyName(s) + (CITE.yearOf(s) ? ` (${CITE.yearOf(s)})` : ""))}</b><span class="mini">${esc(cut(s.title || "", 70))}</span></button>`;
     }).join("");
-    const how = P.mode === "quote" ? "Which source is it from?" : CITE.citePlace(d.t, P.b, {paren: "(A)", narr: "A"}).kind === "mid" ? "In the middle of a sentence: the authors go in it" : "At the end of a sentence: in brackets, before the full stop";
+    const raised = P.mode !== "quote" && /^[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(citeForms(t, w, srcs[0].id, P.b).paren);
+    const how = P.mode === "quote" ? "Which source is it from?" : raised ? "A raised number, after the full stop or the word before it" : CITE.citePlace(d.t, P.b, {paren: "(A)", narr: "A"}).kind === "mid" ? "In the middle of a sentence: the authors go in it" : "At the end of a sentence: in brackets, before the full stop";
     return `<div class="ws-pop-h">${P.mode === "quote" ? "Add Quote" : "Cite Here"}<button type="button" class="ws-pop-x" data-ws-popx aria-label="Close">×</button></div><p class="mini ws-pop-how">${esc(how)}</p>${P.mode === "cite" ? `<p class="ws-pop-ctx" aria-live="polite">${ctx(srcs[0].id)}</p>` : ""}<div class="ws-pop-list">${rows}</div>`;
   }
   if (P.mode === "after") { const s = w.src.find(x => x.id === P.sid), f = s ? citeForms(t, w, s.id) : null, pl = f ? CITE.citePlace(d.t, P.b, f) : null; return f && !note ? `<span class="mini">Cite it here too?</span><button type="button" class="btn small primary" data-ws-pops="${esc(s.id)}" data-ws-popc>${esc(pl.kind === "mid" ? f.narr : f.paren)}</button><button type="button" class="ws-pop-x" data-ws-popx aria-label="Close">×</button>` : ""; }
@@ -2302,8 +2371,8 @@ async function citeHere(t, sid){
 async function quoteHere(t, qid){
   const w = wsOf(state.tasks[t.id]), P = W.pop, x = w.q.find(y => y.id === qid); if (!w.draft || !P || !x) return;
   const text = w.draft.t, WD = /[\p{L}\p{N}'’-]/u; let p = P.b; while (p > 0 && WD.test(text[p - 1]) && WD.test(text[p] || "")) p--;
-  const note = styleFmt(styleOf(state.tasks[t.id], w)) === "note", paren = note ? "" : CITE.runsText(citeOf(state.tasks[t.id], w, x.sid, x.p || "")).trim();
-  const body = `“${String(x.t).trim().replace(/^["“‘']+|["”’']+$/g, "")}”${paren ? " " + paren : ""}`;
+  const note = styleFmt(styleOf(state.tasks[t.id], w)) === "note", paren = note ? "" : CITE.draftText(citeOf(state.tasks[t.id], w, x.sid, x.p || "")).trim();
+  const body = `“${CITE.unquote(x.t)}”${paren ? (/^[⁰¹²³⁴⁵⁶⁷⁸⁹]/.test(paren) ? "" : " ") + paren : ""}`;
   const pre = p > 0 && !/[\s(\[“"‘—-]/.test(text[p - 1]) ? " " : "", post = WD.test(text[p] || "") ? " " : "";
   W.pop = null;
   const n = await fixDraft(state.tasks[t.id], [{at: p, len: 0, from: "", to: pre + body + post}], "Added a quote to your paper");
@@ -2313,7 +2382,7 @@ async function quoteHere(t, qid){
 // Add Quote: the selected passage, kept as a quote from that source (and then Cite After It is one tap)
 function quoteFromSel(t, sid){
   const w = wsOf(state.tasks[t.id]), P = W.pop; if (!w.draft || !P) return;
-  const q = w.draft.t.slice(P.a, P.b).replace(/\s+/g, " ").trim().replace(/^["“‘']+|["”’']+$/g, "");
+  const sel = w.draft.t.slice(P.a, P.b).replace(/\s+/g, " "), q = CITE.unquote(sel);
   if (!q) return;
   if (w.q.some(x => normText(x.t) === normText(q) && x.sid === sid)) { W.okMsg = "That quote is already on the Quotes tab."; W.pop = null; draw(); return; }
   w.q.push({id: uid(), sid, t: q.slice(0, 2000), p: "", sec: "", at: Date.now()});
@@ -2607,7 +2676,7 @@ function roGuard(){
 
 /* ---------- Export ---------- */
 function exportSheet(t){
-  const w = wsOf(t); if (!w.src.length && !w.q.length) return;
+  const w = wsOf(t); if (!w.src.length && !w.q.length && !w.out.length) return;
   // the choices open as a small panel at the top of the body, so the footer (and the list on a phone) keeps its size
   const ft = W.el.querySelector(".sheet-foot"), body = W.el.querySelector(".ws-body"), f = document.createElement("section");
   ft.innerHTML = `<button type="button" class="btn" data-ws-xback>Back</button><span class="spacer"></span>`;
@@ -3464,7 +3533,7 @@ function wire(t){
   qa("[data-ws-qedit]").forEach(b => b.addEventListener("click", () => { W.qedit = b.dataset.wsQedit; W.qform = false; draw(); const ta = W.el.querySelector("[data-wq-t]"); if (ta) ta.focus(); }));
   on("[data-wq-cancel]", "click", () => { W.qedit = ""; draw(); });
   on("[data-wq-save]", "click", () => {
-    const tx = String(q("[data-wq-t]").value || "").trim().replace(/^["“]|["”]$/g, ""); if (!tx) { toast("Type or paste the quote first"); return; }
+    const tx = CITE.unquote(q("[data-wq-t]").value); if (!tx) { toast("Type or paste the quote first"); return; }
     const w = ws(), sid = q("[data-wq-s]").value, pg = String(q("[data-wq-p]").value || "").trim().slice(0, 12), n = String((q("[data-wq-n]") || {}).value || "").replace(/\s+/g, " ").trim().slice(0, 400);
     if (W.qedit) {
       // an edited quote keeps its place in the outline; its highlight stays linked only while the words and page are the highlight's
