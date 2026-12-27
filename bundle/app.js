@@ -36186,8 +36186,8 @@ const SCN20 = (() => {
     }
     let A = null, v = null, eng = null;
     const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && (opts.manual || lvOK());
-    // the box's own pixels: its size on screen, not the size it's laid out at (a pop-up opens a little small)
-    const lay = () => { const r = box.getBoundingClientRect(), w = box.offsetWidth || r.width, h = box.offsetHeight || r.height, k = Math.max(w / LV_W, h / LV_H); return {w, h, k, s: Math.min(opts.manual ? 9 : 3, k * (window.devicePixelRatio || 1))}; };
+    // the box's own pixels: its size on screen, not the size it's laid out at (the Shop's preview is laid out small and enlarged)
+    const lay = () => { const r = box.getBoundingClientRect(), w = box.offsetWidth || r.width, h = box.offsetHeight || r.height, k = Math.max(w / LV_W, h / LV_H); return {w, h, k, s: Math.min(opts.manual ? 9 : 3, k * (r.width / w || 1) * (window.devicePixelRatio || 1))}; };
     try { if (wantEng) { A = {}; L.setAnim(A); } v = L.buildSceneAt(sc, !!dark, LV_W, LV_H, true); L.setAnim(null); if (wantEng) L.setScale(sc, lay().s); if (wantEng) eng = L.ENGINES[sc](A, v, !!dark); }
     catch (e) { L.setAnim(null); eng = null; if (!v) return false; }
     const el = document.createElement("span"); el.className = "sc-live"; el.setAttribute("aria-hidden", "true");
@@ -36237,6 +36237,8 @@ const SCN20 = (() => {
       me.raf = requestAnimationFrame(step);
     };
     me.fit();
+    // measured while its pop-up was still opening (a little small): measured again once it's open
+    if (!opts.manual) setTimeout(() => { if (lv === me && el.isConnected) me.fit(); }, 600);
     if (eng) {
       try {
         if (swap) { for (let i = 0; i < LV_WARM * 24; i++) { me.T += 1 / 24; eng.step(1 / 24, me.T, F_BAL); } }
