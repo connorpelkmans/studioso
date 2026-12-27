@@ -4,7 +4,9 @@ const fs = require("fs"), path = require("path"), assert = require("assert");
 const src = require("../scripts/app-files").source();
 const a = src.indexOf("/* SIRI-START"), b = src.indexOf("/* SIRI-PURE-END */");
 assert.ok(a > 0 && b > a && src.indexOf("/* SIRI-END */") > b, "markers present");
-const {siriSnapshot, siriUpdated, siriLibrary, siriChunks, SIRI_LIB_CHARS} = new Function(src.slice(a, b) + "; return {siriSnapshot, siriUpdated, siriLibrary, siriChunks, SIRI_LIB_CHARS};")();
+// the app's own rule for finishing a task and bringing it back (01-i18n.js)
+const rule = /const MILESTONE = [^\n]*\n(?:\/\/[^\n]*\n)*function setTaskStatus\([\s\S]*?\n\}\n/.exec(src); assert.ok(rule, "setTaskStatus");
+const {siriSnapshot, siriUpdated, siriLibrary, siriChunks, SIRI_LIB_CHARS} = new Function(rule[0] + src.slice(a, b) + "; return {siriSnapshot, siriUpdated, siriLibrary, siriChunks, SIRI_LIB_CHARS};")();
 let n = 0; const t = (name, fn) => { fn(); n++; console.log("ok -", name); };
 
 const courses = [{id: "c1", name: "Biology", code: "BIO 101", room: "Room 204", instructor: "Dr. Ana Ruiz", office: "Tue 2–3 PM · Room 5", credits: 4,
@@ -87,6 +89,16 @@ t("Siri changes: done, not done, and no change at all", () => {
   assert.strictEqual(siriUpdated(task, {done: false}, 1, ok), null, "nothing to do");
   assert.strictEqual(siriUpdated(task, {}, 1, ok), null);
   assert.strictEqual(task.status, "todo", "the original is never changed");
+});
+t("Siri changes: an exam's percent is how ready you feel, so finishing it (or not) leaves it; a task brought back isn't at 100%", () => {
+  ["Exam", "Quiz"].forEach(type => {
+    const ex = Object.assign({}, task, {type, pct: 40}), d = siriUpdated(ex, {done: true}, 123, ok);
+    assert.deepStrictEqual([d.status, d.doneAt, d.pct], ["done", 123, 40]);
+    assert.deepStrictEqual((x => [x.status, x.pct])(siriUpdated(d, {done: false}, 200, ok)), ["todo", 40]);
+    assert.ok(!(siriUpdated(Object.assign({}, task, {type}), {done: true}, 123, ok).pct > 0), "never said: still not said");
+  });
+  const lab = Object.assign({}, task, {type: "Lab", pct: 30}), d = siriUpdated(lab, {done: true}, 123, ok);
+  assert.strictEqual(d.pct, 100); assert.strictEqual(siriUpdated(d, {done: false}, 200, ok).pct, 0);
 });
 t("Siri changes: a new day keeps the time; a new time replaces it; start never after due; clearing the date", () => {
   assert.deepStrictEqual((x => [x.due, x.time])(siriUpdated(task, {due: "2026-11-09"}, 1, ok)), ["2026-11-09", "17:00"]);

@@ -1231,7 +1231,11 @@ function courseForm(c){
       schedule: meetings.length ? meetingsSummary(meetings) : (c.meetings && c.meetings.length ? "" : c.schedule || ""), room: String(fd.get("room") || "").trim(), office: String(fd.get("office") || "").trim(),
       color: fd.get("color") || COLORS[0], icon: (COURSE_ICONS[fd.get("icon")] || customIcon(String(fd.get("icon") || ""))) && ($("#ciGrid") || {dataset: {}}).dataset.picked ? String(fd.get("icon")) : "", notes: String(fd.get("notes") || ""), links};
     if (isNew) { const nc = Object.assign({id: uid(), created: Date.now()}, data); applyChanges([{kind:"course", id: nc.id, after: nc}], `Added ${name}`); }
-    else { applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, data, state.courses[c.id] || c)}], "Course saved"); }
+    else {
+      const live = state.courses[c.id] || c, mv = classKeysMoved(live, meets.map((m, i) => [m.was, meetings[i]]).filter(x => x[0]));
+      applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, Object.assign(data, mv.course), live)}]
+        .concat(mv.items.map(x => ({kind: x.kind, id: x.id, after: Object.assign(clone((x.kind === "note" ? state.notes : state.files)[x.id]), {cls: x.cls})}))), "Course saved");
+    }
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");
@@ -1242,7 +1246,8 @@ function courseForm(c){
       pk.addEventListener("click", () => { if (!rd.checked) { rd.checked = true; rd.dispatchEvent(new Event("change", {bubbles: true})); } }); } }
   { const g = $("#ciGrid"), follow = () => { if (!g || g.dataset.picked) return; const k = courseIconKey({name: (dlg.querySelector('input[name="name"]') || {}).value, code: (dlg.querySelector('input[name="code"]') || {}).value}); const r = g.querySelector(`input[value="${k}"]`); if (r) r.checked = true; };
     if (g) { g.addEventListener("change", () => { g.dataset.picked = "1"; }); dlg.querySelectorAll('input[name="name"],input[name="code"]').forEach(i => i.addEventListener("input", follow)); } }
-  let meets = clone(courseMeetings(c)).map(m => Object.assign(m, {days: m.days || [], cyc: m.cyc || [], rep: m.cyc && m.cyc.length ? "c" : "w"}));
+  // (was: the class time as it was when the form opened, so its skipped weeks, names and notes can follow a corrected time)
+  let meets = clone(courseMeetings(c)).map(m => Object.assign(m, {was: {start: m.start, kind: m.kind, days: (m.days || []).slice()}, days: m.days || [], cyc: m.cyc || [], rep: m.cyc && m.cyc.length ? "c" : "w"}));
   // the school's rotating cycle (Day 1 to 6, A/B days): saved, or being set up in this form
   let cycNew = null;
   const cycC = () => cycNew || (cycOn() ? SBSCHOOL.norm(schoolCfg()).cycle : null);

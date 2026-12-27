@@ -869,8 +869,8 @@ function awayWith(c){
 function restoreTask(id, st){
   const t = state.tasks[id]; if (!t) return;
   const n = clone(t);
-  n.status = st; n.doneAt = null; n.archivedTerm = null; n.archivedAt = null;
-  if (!MILESTONE(t.type)) { if (st === "todo") n.pct = 0; else if (n.pct >= 100) n.pct = 90; }
+  setTaskStatus(n, st); n.archivedTerm = null; n.archivedAt = null;
+  if (st === "todo" && !MILESTONE(t.type)) n.pct = 0;
   n.order = nextOrder(st);
   const ch = [{kind: "task", id, after: n}];
   const c = state.courses[t.courseId];

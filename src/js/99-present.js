@@ -2748,7 +2748,7 @@
     const today = todayISO(), f = from && state.tasks[from];
     const s = f && f.rehFor === t.id && f.status !== "done" ? f : tasksArr().filter(x => x.rehFor === t.id && x.status !== "done" && x.due && x.due <= today).sort((a, b) => a.due.localeCompare(b.due))[0];
     if (!s) return;
-    applyChanges([{kind: "task", id: s.id, after: Object.assign(clone(s), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
+    applyChanges([{kind: "task", id: s.id, after: Object.assign(setTaskStatus(clone(s), "done"), {order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
   }
 
   /* ---------- deleting ---------- */

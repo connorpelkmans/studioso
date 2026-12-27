@@ -357,10 +357,11 @@ const SBICS = (() => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
         // The course's own First Class and Last Class (Term Dates) bound it, as on the Schedule. A course that starts after the dates
-        // chosen here (a live link left on from last term) goes by its own.
+        // chosen here (a live link left on from last term) goes by its own, and so does one added before they ended whose work is due well after them.
         const cd = c.classDates && typeof c.classDates === "object" ? c.classDates : {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : "";
-        const later = (cFrom || created) > untilAll, ends = later ? cUntil || addD(today, 112) : cUntil && cUntil < untilAll ? cUntil : untilAll, until = ends > farEnd ? farEnd : ends;
-        const start0 = later ? cFrom || created : o.classesFrom || (created && created > addD(untilAll, -240) ? created : addD(today, -28)), start1 = cFrom > start0 ? cFrom : start0, start = start1 < farStart ? farStart : start1;
+        const past = today > untilAll && !cUntil && list(data && data.tasks).some(t => t && t.courseId === c.id && isDate(t.due) && t.due > addD(untilAll, 21));
+        const later = past || (cFrom || created) > untilAll, ends = later ? cUntil || addD(today, 112) : cUntil && cUntil < untilAll ? cUntil : untilAll, until = ends > farEnd ? farEnd : ends;
+        const start0 = later ? cFrom || (created > untilAll ? created : addD(untilAll, 1)) : o.classesFrom || (created && created > addD(untilAll, -240) ? created : addD(today, -28)), start1 = cFrom > start0 ? cFrom : start0, start = start1 < farStart ? farStart : start1;
         if (start > until) return;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet

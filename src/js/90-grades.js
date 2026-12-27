@@ -672,7 +672,7 @@
       // a late penalty taken as a percent is kept on the task as its penalty per day, so Today's Plan's late-cost guesses learn from it
       const pd = latePerDay(cur, v); if (pd != null && (!hasLatePen(cur) || (cur.mark && cur.mark.pen))) { n.latePen = pd; if (!n.late || n.late === "unknown") n.late = "penalty"; }
       // A marked task has been handed in: finish it, the way Paste Grades does
-      if (v && n.status !== "done") { n.status = "done"; n.doneAt = Date.now(); n.pct = 100; }
+      if (v && n.status !== "done") setTaskStatus(n, "done");
       dlg.close();
       applyChanges([{kind: "task", id, after: n}], v ? (v.ex ? "Marked excused: it won't count toward your grade" : `Mark saved: ${fmtMark(v)}${n.weight !== cur.weight ? `, worth ${fmtW(n.weight)}` : ""}`) : cur.mark ? "Mark removed" : `Weight saved: ${fmtW(n.weight)}`);
       // After an exam or quiz's first mark: a one-minute reflection (the exam wrapper), then back to where you were
@@ -731,8 +731,8 @@
         const x = dlg.querySelector(`[data-pg-on="${i}"]`); if (!x || !x.checked) return;
         const w = weightOf(i), mark = {got: it.got, outOf: it.outOf, src: "paste"};
         const t = have.find(y => key(y.title) === key(it.name));
-        if (t) { const nt = clone(t); nt.mark = mark; if (w > 0) nt.weight = w; if (nt.status !== "done") { nt.status = "done"; nt.doneAt = Date.now(); nt.pct = 100; } changes.push({kind: "task", id: nt.id, after: nt}); }
-        else { const nt = newTask(Object.assign({title: it.name, courseId: cid, type: guessTaskType(it.name), due: "", status: "done", pct: 100, mark}, w > 0 ? {weight: w} : {})); changes.push({kind: "task", id: nt.id, after: nt}); }
+        if (t) { const nt = clone(t); nt.mark = mark; if (w > 0) nt.weight = w; if (nt.status !== "done") setTaskStatus(nt, "done"); changes.push({kind: "task", id: nt.id, after: nt}); }
+        else { const ty = guessTaskType(it.name), nt = newTask(Object.assign({title: it.name, courseId: cid, type: ty, due: "", status: "done", pct: MILESTONE(ty) ? 0 : 100, mark}, w > 0 ? {weight: w} : {})); changes.push({kind: "task", id: nt.id, after: nt}); }
       });
       dlg.close();
       applyChanges(changes, `Added ${rows.length} ${rows.length === 1 ? "grade" : "grades"}`);
@@ -2755,7 +2755,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
       case "g-xc-fix": xcSheet(id, true); return true;
       case "g-paste": pasteGradesSheet(id); return true;
       // missed work the student did hand in: it's done (waiting for a mark), not a 0
-      case "g-handed": { const t = state.tasks[id]; if (!t) return true; const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; applyChanges([{kind: "task", id, after: n}], "Marked as handed in. It's waiting for a mark now, not counted as 0."); return true; }
+      case "g-handed": { const t = state.tasks[id]; if (!t) return true; const n = setTaskStatus(clone(t), "done"); applyChanges([{kind: "task", id, after: n}], "Marked as handed in. It's waiting for a mark now, not counted as 0."); return true; }
       case "g-grades": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true;
       case "g-open-course": if (dlg.open) dlg.close(); ui.tab = "courses"; ui.courseId = id; ui.courseTab = "grades"; ui.courseTabFor = id; ui.courseFrom = "grades"; render(); window.scrollTo(0, 0); return true;
       case "gp-add": hidePrompt(); markSheet(id); return true;

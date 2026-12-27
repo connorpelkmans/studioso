@@ -1893,7 +1893,7 @@ function replanChanges(id){
 function wrapUp(id){
   const ex = state.tasks[id]; if (!ex) return;
   const open = sessionsOf(id).filter(t => t.status !== "done"), changes = open.map(t => ({kind: "task", id: t.id, after: null}));
-  const n = Object.assign(clone(ex), {status: "done", doneAt: Date.now(), order: nextOrder("done"), pct: 100}); n.prep = Object.assign({}, n.prep || {}, {archived: true});
+  const n = Object.assign(setTaskStatus(clone(ex), "done"), {order: nextOrder("done")}); n.prep = Object.assign({}, n.prep || {}, {archived: true});
   changes.push({kind: "task", id, after: n});
   if (dlg.open) dlg.close();
   applyChanges(changes, `${ex.title} wrapped up${open.length ? `, ${open.length} unused session${open.length === 1 ? "" : "s"} removed` : ""}`);

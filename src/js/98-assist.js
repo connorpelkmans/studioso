@@ -447,7 +447,7 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
         const n = get("task", t.id); if (!n) continue;
         if (c.field === "mark") { if (v) n.mark = Object.assign({}, n.mark || {}, v); else delete n.mark; continue; }
         const map = {startDate: "start", course: "courseId"}; n[map[c.field] || c.field] = v;
-        if (c.field === "status") { if (v === "done" && !n.doneAt) n.doneAt = Date.now(); if (v !== "done") n.doneAt = null; }
+        if (c.field === "status") setTaskStatus(n, v, n.doneAt);
       } else if (t.kind === "course") { if (c.field === "delete") { dead.add("course:" + t.id); continue; } const n = get("course", t.id); if (n) n[c.field] = v; }
       else if (t.kind === "class") {
         const n = get("course", t.id); if (!n) continue;
@@ -457,11 +457,13 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
           else { const mv = Object.assign({date: t.date, start: t.start, end: t.end}, n.meetMoves[t.key] && !n.meetMoves[t.key].skip ? n.meetMoves[t.key] : {}); if (c.field === "date") mv.date = v; if (c.field === "from") { const len = tToMin(mv.end) - tToMin(mv.start); mv.start = v; if (!list.some(x => x !== c && x.t === t && x.field === "to") && len > 0) mv.end = minToT(Math.min(1439, tToMin(v) + len)); } if (c.field === "to") mv.end = v; n.meetMoves[t.key] = mv; }
         } else {
           const ms = courseMeetings(n).map(m => Object.assign({}, m)), m = ms.find(x => x.id === t.mid) || ms.find(x => x.start === t.start && x.kind === t.label); if (!m) continue;
+          const was = ms.map(x => Object.assign({}, x));
           if (c.field === "from") { const len = tToMin(m.end) - tToMin(m.start); m.start = v; if (!list.some(x => x !== c && x.t === t && x.field === "to") && len > 0) m.end = minToT(Math.min(1439, tToMin(v) + len)); }
           if (c.field === "to") m.end = v;
           if (c.field === "where") m.where = v;
           if (c.field === "weekday") { const old = parse(t.date).getDay(); m.days = [...new Set((m.days || []).filter(x => x !== old).concat([v]))].sort(); }
           n.meetings = ms; n.schedule = meetingsSummary(ms);
+          const mv = classKeysMoved(n, ms.map((x, i) => [was[i], x])); Object.assign(n, mv.course); mv.items.forEach(x => { const o = get(x.kind, x.id); if (o) o.cls = x.cls; });
         }
       } else if (t.kind === "event") {
         if (c.field === "delete") { dead.add("event:" + t.id); continue; }
