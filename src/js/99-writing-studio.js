@@ -1469,7 +1469,8 @@ const WRITING = /\b(essay|paper|report|presentation|thesis|dissertation|draft|wr
 const hasData = t => !!(t && t.ws && typeof t.ws === "object" && ((Array.isArray(t.ws.src) && t.ws.src.length) || (Array.isArray(t.ws.q) && t.ws.q.length) || (t.ws.draft && t.ws.draft.t)));
 // a problem set, worksheet or homework is an Assignment with nothing to write a paper for, unless its title says there's writing
 const NOT_WRITING = /\b(homework|hw\s*\d*|problem\s*sets?|psets?|p-?sets?|worksheets?|exercises?|problems?|quiz(z?es)?|practice)\b/i;
-const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (!(window.SBPRESENT && SBPRESENT.isTalk && SBPRESENT.isTalk(t)) && (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || "")))))));
+// (a task you put in Writing Studio's list yourself, with Add a Paper, counts whatever its type)
+const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (pickOf(t.id) === 1 && t.status !== "done") || (!(window.SBPRESENT && SBPRESENT.isTalk && SBPRESENT.isTalk(t)) && (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || "")))))));
 // The draft kept on the paper (t.ws.draft): its text (capped), where it came from and when; and the last check (t.ws.chk): when, on which version of
 // the draft, and what it found (the issues' titles, so the next check can say what changed)
 const MAX_SRC = 150, MAX_Q = 300, MAX_SEC = 30, MAX_DRAFT = 60000;
@@ -3174,12 +3175,58 @@ function paperParts(raw){
   const title = ti >= 0 ? head[ti].t : "", rest = head.filter((h, k) => k !== ti);
   return {head: rest, title, body: lines.slice(i).filter(Boolean).join(" "), page: ti === 0 && rest.length > 0};
 }
+// What the Writing view lists by itself: something to hand in as writing. The title names a kind of paper (an essay, a report, a
+// draft, a reflection...), or it's a project that isn't something to build, present or solve. A lab, a problem set, study credits
+// or a peer review workshop isn't a paper; Add a Paper puts any of them in the list, and any paper can be hidden from it.
+const PAPER = /\b(essays?|papers?|reports?|thes[ie]s|dissertations?|drafts?|write[- ]?ups?|reflections?|reflective|proposals?|portfolios?|articles?|memos?|briefs?|speech(es)?|critiques?|manuscripts?|annotated|bibliograph(y|ies)|op-?ed|case\s+stud(y|ies)|(literature|lit\.?|book|film|article|critical|systematic|policy)\s+reviews?|(literary|rhetorical|critical)\s+analys[ie]s|argumentative|persuasive|expository)\b/i;
+const NOT_PAPER = /\b(participation|workshops?|sign[- ]?ups?|(past|practice|exam|question|mock|sample|specimen)\s+papers?|paper\s+(airplanes?|chromatography|mach[eé]|cut|craft|plates?))\b/i;
+const NOT_WRITTEN = /\b(presentations?|slides?|posters?|videos?|podcasts?|websites?|apps?|code|coding|programming|builds?|models?|prototypes?|demos?|performances?|exhibits?)\b/i;
+const isPaper = t => { const s = String(t.title || ""); return !NOT_PAPER.test(s) && (PAPER.test(s) || (t.type === "Project" && !NOT_WRITTEN.test(s) && !NOT_WRITING.test(s))); };
+// your own choices for that list (settings.wsPick, so they sync): 1 added, 0 hidden, by task. A deleted task's goes with the next change
+const pickOf = id => { const v = ((state.settings || {}).wsPick || {})[id]; return v === 1 || v === 0 ? v : null; };
+function setPick(id, v){
+  const o = {}; Object.entries((state.settings || {}).wsPick || {}).forEach(([k, x]) => { if (state.tasks[k]) o[k] = x; });
+  if (v === null) delete o[id]; else o[id] = v;
+  state.settings.wsPick = o; saveSettings(); render();
+}
+// a paper with work on it stays (until two weeks past due once it's done), a real paper shows when it's due in the next 45 days, and
+// one you added shows until it's done
+function inList(t, p = pickOf(t.id)){
+  const today = todayISO();
+  if (p === 0 || !eligible(t)) return false;
+  if (hasData(t)) return t.status !== "done" || !!(t.due && t.due >= addDays(today, -14));
+  if (t.status === "done") return false;
+  return p === 1 || !!(t.due && t.due >= today && t.due <= addDays(today, 45) && isPaper(t));
+}
+// Add a Paper: every open task that isn't in the list (ones you hid too), soonest first with exams and quizzes last; Add puts it there
+const addable = () => {
+  const f = ui.filter && ui.filter !== "all" ? ui.filter : "", late = t => /^(Exam|Quiz|Study)$/.test(t.type) ? 1 : 0;
+  return allTasks().filter(t => t.status !== "done" && !t.prepFor && !t.breakdownOf && (!f || t.courseId === f) && !inList(t))
+    .sort((a, b) => late(a) - late(b) || String(a.due || "9").localeCompare(String(b.due || "9")));
+};
+function addSheet(){
+  const ts = addable();
+  const row = t => { const c = courseOf(t.courseId), when = t.due ? relDue(t) : "No due date";
+    return `<li data-t="${esc((t.title + " " + (c ? courseLabel(c) : "")).toLowerCase())}"><span class="da-name"><b>${esc(t.title)}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${esc(when)}</span></span><span class="da-btns"><button type="button" class="btn small" data-act="ws-pick" data-id="${esc(t.id)}" aria-label="Add ${esc(t.title)}">Add</button></span></li>`; };
+  openSheet(`<div class="sheet wsa-sheet">${head("Add a Paper")}<div class="sheet-body">
+    ${ts.length ? `<p class="mini" style="margin:0 0 10px">Any task can be written in Writing Studio. The ones you add stay in the list until they're done.</p>
+    ${ts.length > 8 ? `<input type="search" class="wsa-q" placeholder="Search Your Tasks" aria-label="Search your tasks" autocomplete="off">` : ""}
+    <div class="deck-archived"><ul>${ts.map(row).join("")}</ul></div><p class="mini wsa-none" role="status" hidden>No tasks match.</p>`
+      : `<div class="empty"><strong>Nothing to Add</strong>Every task you have open is in the list already.</div>`}
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
+  const q = dlg.querySelector(".wsa-q"); if (!q) return;
+  q.addEventListener("input", () => {
+    const v = q.value.trim().toLowerCase(); let n = 0;
+    dlg.querySelectorAll(".wsa-sheet li").forEach(li => { const on = !v || li.dataset.t.includes(v); li.hidden = !on; if (on) n++; });
+    dlg.querySelector(".wsa-none").hidden = n > 0; dlg.querySelector(".wsa-sheet .deck-archived").hidden = !n;
+  });
+}
 // The Writing view in Review: papers with Writing Studio, and essays and reports coming up
 let rvFull = [];
 if (window.SBRV) SBRV.reg("writing", {full: () => rvFull, name: id => (state.tasks[id] || {}).title || "the paper"});
 function reviewHtml(){
-  const today = todayISO(), f = typeof ui !== "undefined" && ui.filter && ui.filter !== "all" ? ui.filter : "";
-  const listAll = allTasks().filter(t => eligible(t) && (hasData(t) ? t.status !== "done" || (t.due && t.due >= addDays(today, -14)) : t.status !== "done" && t.due && t.due >= today && t.due <= addDays(today, 45)))
+  const f = typeof ui !== "undefined" && ui.filter && ui.filter !== "all" ? ui.filter : "";
+  const listAll = allTasks().filter(t => inList(t))
     .sort((a, b) => (hasData(b) - hasData(a)) || String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 40);
   const list = listAll.filter(t => !f || t.courseId === f);
   // in the order you've dragged them into (01-flashcards.js SBRV), within each list; the whole order is kept for a drag to save
@@ -3202,6 +3249,7 @@ function reviewHtml(){
     const page = `<span class="wsr-page" aria-hidden="true"><span class="wsr-ptitle"><span class="wsr-ph wsr-t">${esc(cut(t.title, 160))}</span></span>${snip ? `<span class="wsr-pt">${snip}</span>` : `<span class="wsr-pl"></span>`}</span>`;
     return `<li class="wsr-card" data-rv="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
       <button type="button" class="wsr-peekb" ${open} tabindex="-1" aria-hidden="true"><span class="wsr-back" aria-hidden="true"></span>${page}<span class="cm-cchip wsr-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>${badge ? `<span class="wsr-badge k-${badge[0]}">${badge[1]}</span>` : ""}${ldIc ? `<span class="wsr-ld" title="${esc(w.ld.name || "Linked doc")}">${ldIc}</span>` : ""}</button>
+      <button type="button" class="icon-btn wsr-more${badge ? " is-low" : ""}" data-act="ws-more" data-id="${esc(t.id)}" aria-haspopup="menu" aria-label="More for ${esc(t.title)}" title="More">${RV_DOTS}</button>
       <div class="wsr-foot wsr-foot-bar">
       <div class="wsr-row"><span class="wsr-sub"><span class="mini">${esc(t.due ? (t.status === "done" ? "Done" : relDue(t)) : "No due date")}</span>${line ? `<span class="mini wsr-l${ck && ck.err ? " bad" : ""}">${esc(line)}</span>` : ""}</span>
       <button type="button" class="btn small primary" ${open} aria-label="Open ${esc(t.title)} in Writing Studio">Open</button></div></div></li>`;
@@ -3210,8 +3258,8 @@ function reviewHtml(){
   const fr = pro && list.length ? freeLeft() : 0, freeLine = fr > 0 ? `<p class="wsr-free"><span class="free-tag">${fr} free paper${fr === 1 ? "" : "s"} this term</span></p>` : "";
   return `<div class="view-head"><h2>Writing Studio</h2><button class="btn small" data-act="ws-lib"><span class="ws-my">My </span>Library${pro}</button><button class="btn small" data-act="ws-zot">${ZICON} Zotero${pro}</button></div>
     ${typeof chipsHtml === "function" ? chipsHtml() : ""}${freeLine}
-    ${list.length ? `${started.length ? `<ul class="wsr-list" data-rv-kind="writing">${started.map(card).join("")}</ul>` : ""}${next.length ? `<h3 class="plan-sub">Coming Up</h3><ul class="wsr-list" data-rv-kind="writing">${next.map(card).join("")}</ul>` : ""}${list.length < 3 ? `<p class="hint-line">Essays, reports and projects due in the next 45 days show up here, ready for their sources, quotes and a citation check.</p>` : ""}`
-      : `<div class="empty sb-es" style="margin-top:14px">${typeof emptyArt === "function" ? emptyArt("papers") : ""}<strong>No Papers Yet</strong>Essays, reports and projects with a due date show up here, ready for their sources, quotes and a citation check.</div>`}`;
+    ${list.length ? `${started.length ? `<ul class="wsr-list" data-rv-kind="writing">${started.map(card).join("")}</ul>` : ""}<div class="wsr-h">${next.length ? `<h3 class="plan-sub">Coming Up</h3>` : ""}<button type="button" class="btn small" data-act="ws-add-paper">Add a Paper</button></div>${next.length ? `<ul class="wsr-list" data-rv-kind="writing">${next.map(card).join("")}</ul>` : ""}${list.length < 3 ? `<p class="hint-line">Essays, reports and projects due in the next 45 days show up here. Add a Paper puts any other task in the list.</p>` : ""}`
+      : `<div class="empty sb-es" style="margin-top:14px">${typeof emptyArt === "function" ? emptyArt("papers") : ""}<strong>No Papers Yet</strong>Essays, reports and projects due in the next 45 days show up here, ready for their sources, quotes and a citation check.${addable().length ? `<div class="wsr-e"><button type="button" class="btn small primary" data-act="ws-add-paper">Add a Paper</button></div>` : ""}</div>`}`;
 }
 // Today's Plan: from 3 days before the due date, a saved draft that hasn't been checked since it changed gets one gentle row (the
 // soonest paper first). Early enough to find a missing source; on the due date itself it's a last look.
@@ -3625,6 +3673,20 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   if (act === "ws-lib" || act === "ws-zot") { if (dlg.open) dlg.close(); openHub(act === "ws-zot" ? "zotero" : "library"); return true; }
+  if (act === "ws-add-paper") { addSheet(); return true; }
+  // Add keeps the picker open for another one; its row goes, and focus moves to the next row's button
+  if (act === "ws-pick") {
+    const t = state.tasks[id], li = el.closest("li"), to = li && (li.nextElementSibling || li.previousElementSibling); if (!t) return true;
+    // one you'd hidden that lists by itself just stops being hidden
+    setPick(id, inList(t, null) ? null : 1);
+    if (li) { const all = li.parentNode; li.remove(); if (all.children.length) { const b = to && to.querySelector("button"); if (b) b.focus(); } else addSheet(); }
+    toast(`Added ${t.title}`); return true;
+  }
+  if (act === "ws-more") {
+    const t = state.tasks[id], r = el.getBoundingClientRect(); if (!t || !window.SBFEEL) return true;
+    SBFEEL.menu(r.right - 190, r.bottom + 4, [{label: "Open", run: () => open(id)}, {label: "Hide From This List", run: () => { const was = pickOf(id); setPick(id, 0); toast(`Hid ${t.title}${hasData(t) ? ". Its work is kept" : ""}`, () => { setPick(id, was); toast("Undone"); }); }}], {label: t.title, keys: el.matches(":focus-visible")});
+    return true;
+  }
   if (act === "ws-pro") { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("The Writing Studio on every paper, with Studyboard Pro."); } catch (e) {} return true; }
   if (act === "ws-free-hide") { try { if (window.SBPACE) SBPACE.no(freeLeft() > 0 ? "ws" : "up:ws"); } catch (e) {} try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
   // (ws-stage: the stage line in a task's sheet, the same way in)
@@ -3953,6 +4015,10 @@ svg.ws-zic{display:block;flex:none}
 .wsr-page .wsr-ph.wsr-t{font:800 .92rem/1.18 var(--display,var(--font,system-ui));text-align:start;color:#1E2230;padding:0;-webkit-line-clamp:3;overflow-wrap:anywhere;word-break:normal;text-align:center}
 .wsr-main{border:0;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;display:grid;gap:2px;margin-top:auto}
 @media (prefers-reduced-motion:reduce){.wsr-page{transition:none}.wsr-card:hover .wsr-page{translate:none}}
+.wsr-more{position:absolute;z-index:2;right:8px;top:8px;width:30px;height:30px;border-radius:999px;border:0;box-shadow:none;background:color-mix(in srgb,var(--surface) 82%,transparent);color:var(--muted)}
+.wsr-more.is-low{top:36px}.wsr-more::after{content:"";position:absolute;inset:-7px}
+.wsr-h{display:flex;align-items:center;gap:10px;margin-top:14px}.wsr-h .plan-sub{margin:0}.wsr-h .btn{margin-inline-start:auto}.wsr-h > .btn:first-child{margin-inline-start:0}.wsr-e{margin-top:12px}
+.wsa-q{width:100%;margin:0 0 10px}.wsa-sheet li[hidden]{display:none}
 .wsr-t{font-weight:700;font-size:1rem;line-height:1.25;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wsr-l.bad{color:#B42318}
 @media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg-line{font-size:.8rem}}
