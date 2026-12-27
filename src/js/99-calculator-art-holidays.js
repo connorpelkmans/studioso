@@ -1,33 +1,13 @@
 /* ===== module: 99-calculator-art-holidays.js: drawn calculators for the holidays and seasons (the kit is 99-calculator-art.js) ===== */
 (() => {
-  const {ART, PARTS, sv, pf, pl, ci, op, r1, mv, around, bend, arc, winding, rep, both, rnd, inlay, big, small, foot} = SBCALCART;
-  // small shapes: a shape with an outline, an ellipse, a box, an outline by itself; tint is a plain top to bottom gradient
+  const {ART, sv, pf, pl, ci, op, r1, mv, rep, both, inlay, big, small, foot} = SBCALCART;
+  // small shapes: a shape with an outline, an ellipse, a box
   const st = (c, w = .6) => `stroke='${c}' stroke-width='${w}'`, ol = (d, f, s, w = .6, x = "") => pf(d, f, `${st(s, w)} stroke-linejoin='round' ${x}`);
   const el = (x, y, a, b, f, q = "") => `<ellipse cx='${r1(x)}' cy='${r1(y)}' rx='${r1(a)}' ry='${r1(b)}' fill='${f}' ${q}/>`, bx = (x, y, w, h, f, q = "") => `<rect x='${r1(x)}' y='${r1(y)}' width='${r1(w)}' height='${r1(h)}' fill='${f}' ${q}/>`;
-  const tint = (id, a, b, m = 0) => `<linearGradient id='${id}' x2='0' y2='1'><stop offset='${m}' stop-color='${a}'/><stop offset='1' stop-color='${b}'/></linearGradient>`;
-  // a drawing kept once (keep) and put down many times (us)
-  const keep = (id, g) => `<g id='${id}'>${g}</g>`, us = (id, x, y, s = 1, sx = 1, rot = 0) => `<use href='#${id}' transform='translate(${x} ${y})${rot ? ` rotate(${rot})` : ""}${s * sx == 1 ? "" : ` scale(${r1(s * sx * 10) / 10} ${s})`}'/>`;
   // a soft light, to fill a circle with
   const halo = (id, c, o) => `<radialGradient id='${id}'><stop stop-color='${c}' stop-opacity='${o}'/><stop offset='1' stop-color='${c}' stop-opacity='0'/></radialGradient>`;
-  // the rim: its ground, lines along it ([depth, width, colour]), and a piece that stands n times on an edge and m times round a corner (x = 0
-  // is its middle, y = 0 the outside); the corner may have a piece of its own (g), and something on top (x). A piece is a drawing or a function of its number, from 0
-  const rimOf = (fill, lines, n, f, m, g = f, x = "") => { const ln = at => lines.map(([d, w, c, q]) => pl(at(d), c, w, q)).join(""), put = (q, id, k, at) => typeof q == "string" ? `<defs>${keep(id, q)}</defs>` + rep(k, i => `<use href='#${id}' transform='${at(i)}'/>`) : rep(k, i => `<g transform='${at(i)}'>${q(i)}</g>`);
-    return around(30, pf("M0 0H30V11H0Z", fill) + ln(d => `M-1 ${d}H31`) + put(f, "e", n + 2, i => `translate(${r1((i - .5) * 30 / n)} 0)`),
-      pf(bend(30, 11), fill) + ln(d => arc(30, d)) + put(g, "g", m + 2, i => `rotate(${r1(-90 + (i - .5) * 90 / m)} 30 30) translate(30 0)`) + x); };
-  // the frame round the screen, the same way: ground, lines along it, what stands on an edge, what stands on a corner
-  const frameOf = (fill, lines, edge, corner) => around(20, pf("M0 0H20V8H0Z", fill) + lines.map(([d, w, c, q]) => pl(`M-1 ${d}H21`, c, w, q)).join("") + edge,
-    pf("M0 20V10A10 10 0 0 1 10 0H20V8H11A3 3 0 0 0 8 11V20Z", fill) + lines.map(([d, w, c, q]) => pl(d > 6 ? `M${d} 21V11A${r1(11 - d)} ${r1(11 - d)} 0 0 1 11 ${d}H21` : `M${d} 21V10A${10 - d} ${10 - d} 0 0 1 10 ${d}H21`, c, w, q)).join("") + corner);
   // one drawing in all four corners of a key
   const four = (w, h, g) => [[0, 0, 1, 1], [w, 0, -1, 1], [0, h, 1, -1], [w, h, -1, -1]].map(([x, y, a, b]) => `<g transform='translate(${x} ${y}) scale(${a} ${b})'>${g}</g>`).join("");
-  // a tree in pink blossom, 26 high, its foot at (269, 25.4)
-  const cherry = () => ol("M266.4 25.4C267.6 20 267 17.4 265.4 14.4L268.6 15.6L271 13L270.6 16.8C270 19.6 270.6 22.4 272 25.4Z", "#8a5a4e", "#4e2c28", .5) + ol("M250.6 11.6C247.6 8.4 250.4 4.4 254.4 5.2C255.6 1.4 261.6 .4 264.4 3C267.4 -.6 274.4 .2 276 3.6C280.4 2.6 284.4 6 282.4 9.6C285.4 12 283 16.4 278.6 15.8C276 18.4 271.4 18 269.4 16C266 18.6 260.4 18.4 258.4 15.8C254.4 17.2 250 15.4 250.6 11.6Z", "#f090ac", "#b04a70", .6) + pf("M252.6 10.6C251 8 253.4 6 256 6.8C257 3.2 262 2.6 264.2 5.2C266.8 2.4 272 2.6 273.6 5.4C270.4 5.6 269.4 7.6 270 9.4C267 8.2 264.4 9.6 264 12C261.4 10.2 258.4 11 257.4 13C255 13.4 252.6 12.6 252.6 10.6Z", "#ffbccb");
-  // a round tree in its season's colors (its own, its light side, its outline), 17 high at s = 1
-  const oak = (x, y, s, c, l, d) => mv(ol("M-1.4 0C-.6 -3 -.8 -6 -1.8 -8L1.8 -8C.9 -6 .8 -3 1.6 0Z", "#7a5230", "#3f2712", .5) + ol("M-7.6 -8C-10 -10.6 -7.8 -14 -5 -13.6C-4.4 -17 .6 -18 2.6 -15.6C6 -16.4 8.6 -13.2 7.4 -10.6C8.4 -8 5.6 -6.2 3.6 -7C1.4 -5.4 -1.6 -5.6 -2.8 -6.8C-4.8 -5.8 -7 -6.4 -7.6 -8Z", c, d, .6) + pf("M-6.6 -9C-8 -11.4 -6 -13 -4 -12.4C-3.4 -15.4 .4 -16.4 2 -14.4C-.4 -14 -1 -12.4 -.4 -11C-2.4 -11.8 -3.8 -10.6 -3.8 -9C-5 -8.4 -6.2 -8.4 -6.6 -9Z", l), x, y, s);
-  // a thatched cottage, 38 wide, standing on (0, 0)
-  const cottage = (door, dd) => bx(-17, -9, 34, 9, "#fbf7ea", st("#8f8a72", .5)) + bx(9.4, -9, 7.6, 9, "#ddd8c4") + bx(-14.6, -19.4, 4, 5, "#e8e2d0", st("#8f8a72", .5)) + bx(10.2, -19.4, 4, 5, "#e8e2d0", st("#8f8a72", .5)) + pl("M-15 -19.6H-10.2M9.8 -19.6H14.6", "#a8583a", 1.2) + ol("M-19 -8C-18.4 -11.6 -17.4 -14.4 -16 -16.6C-8 -17.6 8 -17.6 16 -16.6C17.4 -14.4 18.4 -11.6 19 -8C15 -7.2 12.4 -8.4 9 -7.6C5 -7 2 -8.6 -2 -7.6C-6 -6.8 -9 -8.4 -12 -7.6C-15 -7 -17 -7.4 -19 -8Z", "#d9a441", "#7a5414", .6) + pl("M-15.4 -16.4C-8 -17.2 8 -17.2 15.4 -16.4", "#f4d284", 1.1) + pl("M-13 -14L-14.4 -9.6M-9 -14.6L-9.8 -9.4M-4.6 -14.8L-5 -9.4M0 -14.8V-9.8M4.6 -14.8L5 -9.4M9 -14.6L9.8 -9.6M13 -14L14.4 -9.8", "#a8762a", .5) + bx(-2, -6.6, 4, 6.6, door, st(dd, .5)) + pl("M-2 -3.4H2", dd, .5) + [-11.6, 6].map(x => bx(x, -6, 4.4, 3.4, "#ffe08a", st("#2f6a4a", .8)) + pl(`M${x + 2.2} -6V-2.6`, "#2f6a4a", .5)).join("") + ol("M-16.8 0C-17 -2.4 -14.8 -2.8 -14.2 -1.8C-13 -2.4 -11.8 -1.4 -12 0ZM12 0C12 -2.2 14 -2.6 14.6 -1.8C16 -2.4 17 -1.2 16.8 0Z", "#4f9a48", "#134a22", .4);
-  // a round firework: c its color, l the lighter one of its tips, r how far it reaches
-  const rays = (n, a, b, c, w, t = 0) => pl(rep(n, i => { const q = (i + t) * 2 * Math.PI / n, x = Math.cos(q), y = Math.sin(q); return `M${r1(x * a)} ${r1(y * a)}L${r1(x * b)} ${r1(y * b)}`; }), c, w), tips = (n, b, c, r, t = 0) => rep(n, i => { const q = (i + t) * 2 * Math.PI / n; return ci(r1(Math.cos(q) * b), r1(Math.sin(q) * b), r, c); });
-  const chry = (c, l, r) => rays(18, r * .42, r * .94, c, .75) + rays(18, r * .16, r * .55, l, .5, .5) + tips(18, r, l, .62) + tips(18, r * .66, c, .5, .5);
   // a tulip on its stem with two leaves, 13 high (c its color, l the light side, d the outline), and a daisy, all seen from the front
   const tulip = (c, l, d) => pl("M0 0C.4 -3 .2 -5 0 -7.6", "#3f7d3a", 1) + ol("M0 0C-3.4 -1.4 -3.8 -5 -3.4 -7.4C-1.8 -5.6 -.4 -3 0 0ZM0 0C3 -1 4 -3.6 4 -6C2.2 -4.8 .6 -2.6 0 0Z", "#62a84c", "#2f6a2e", .4) + ol("M-2.2 -8C-3.2 -10 -2.8 -12 -2.3 -13.2L-1 -11.6L0 -13.6L1 -11.6L2.3 -13.2C2.8 -12 3.2 -10 2.2 -8C1.2 -7 -1.2 -7 -2.2 -8Z", c, d, .5) + pl("M-1.7 -8.6C-2.2 -10 -2 -11.2 -1.8 -12", l, .7) + pl("M-.9 -7.6C-1.3 -9.4 -.6 -11.6 0 -13.4C.6 -11.6 1.3 -9.4 .9 -7.6", d, .35);
   const daisy = (n = 8) => rep(n, i => `<ellipse cx='0' cy='-2.3' rx='.95' ry='1.7' fill='#fff' ${st("#a9a4c0", .3)} transform='rotate(${i * 360 / n})'/>`) + ci(0, 0, 1.1, "#f4bd3a", st("#a8761a", .3));
@@ -35,15 +15,9 @@
   const star = (r, x = 0, y = 0, k = .382) => "M" + [0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => { const a = i * Math.PI / 5 - Math.PI / 2, q = i % 2 ? r * k : r; return `${r1((x + Math.cos(a) * q) * 10) / 10} ${r1((y + Math.sin(a) * q) * 10) / 10}`; }).join("L") + "Z";
   // a flame, 9 high, and a pumpkin a wide to each side and b high, both standing on (0, 0); f are its four tones from dark to light
   const flame = (k = 1) => mv(pf("M0 .4C-2.6 .2 -3.4 -2 -2.5 -4C-1.7 -5.7 -.3 -6.6 .2 -9.2C2.2 -7 3.3 -4.8 2.9 -2.7C2.6 -.8 1.6 .4 0 .4Z", "#f08222") + pf("M0 .2C-1.6 0 -2 -1.4 -1.4 -2.8C-.9 -4 -.1 -4.6 .2 -6.2C1.4 -4.8 2 -3.2 1.7 -1.9C1.5 -.7 .9 .2 0 .2Z", "#ffe58a"), 0, 0, k);
-  const pumpkin = (a, b, f, d) => { const lobe = (x, w, h, c) => el(x * a, -b * .5, w * a, h * b, c, st(d, .6)); return lobe(.68, .32, .42, f[0]) + lobe(-.68, .32, .42, f[1]) + lobe(.4, .34, .47, f[1]) + lobe(-.4, .34, .47, f[2]) + lobe(0, .33, .5, f[2]) + pl(`M${r1(-a * .84)} ${r1(-b * .5)}Q${r1(-a * .82)} ${r1(-b * .76)} ${r1(-a * .7)} ${r1(-b * .84)}M${r1(-a * .54)} ${r1(-b * .5)}Q${r1(-a * .54)} ${r1(-b * .8)} ${r1(-a * .42)} ${r1(-b * .89)}M${r1(-a * .14)} ${r1(-b * .55)}Q${r1(-a * .16)} ${r1(-b * .84)} ${r1(-a * .06)} ${r1(-b * .93)}`, f[3], r1(a * .09)) + ol(`M${r1(-a * .1)} ${r1(-b * .95)}C${r1(-a * .08)} ${r1(-b * 1.1)} ${r1(-a * .16)} ${r1(-b * 1.18)} ${r1(-a * .28)} ${r1(-b * 1.22)}L${r1(-a * .06)} ${r1(-b * 1.3)}C${r1(a * .06)} ${r1(-b * 1.2)} ${r1(a * .08)} ${r1(-b * 1.1)} ${r1(a * .14)} ${r1(-b * .95)}Z`, "#6f8a3a", "#2f4014", .5); };
-  // New Year: midnight blue and Art Deco gold. Fans round the edge with a sunburst in each corner, a marquee of lit bulbs round the screen; a clock face
-  // on = and a clock at twelve under the keys
-  ART.newyear = () => { const N = "#0c1130", G = "#dcae42", L = "#ffe9a6", D = "#65480f";
-    const fan = pf("M-4.8 9.7A4.8 4.8 0 0 1 4.8 9.7Z", G, op(.2)) + pl("M-4.8 9.7A4.8 4.8 0 0 1 4.8 9.7M-2.2 9.7A2.2 2.2 0 0 1 2.2 9.7M2.1 8.5L4 7.4M.8 7.4L1.6 5.4M-.8 7.4L-1.6 5.4M-2.1 8.5L-4 7.4", G, .8) + pf("M5 1.9L6 3.5L5 5.1L4 3.5Z", L);
-    const rim = rimOf(N, [[.7, 1.3, G], [.35, .5, L], [10.3, 1.1, G]], 3, fan, 9, i => pf("M-1.5 9.8L0 " + (i % 2 ? 1.9 : 4.6) + "L1.5 9.8Z", i % 2 ? G : L), pl("M1 29.5H10M29.5 1V10", G, .9));
+  // New Year: midnight blue and Art Deco gold. A clock face on = and a clock at twelve under the keys
+  ART.newyear = () => { const G = "#dcae42", L = "#ffe9a6", D = "#65480f";
     // round the screen: the bulbs of a theater sign
-    const bulb = (x, y) => ci(x, y, 2.7, "#e8952a", op(.35)) + ci(x, y, 1.85, "#ffe7a8", st("#a8701e", .5)) + ci(x - .5, y - .5, .75, "#fff");
-    const frame = frameOf("#27143a", [[.6, 1.2, G], [.3, .5, L], [7.3, 1, G], [7.9, .5, N]], [3.33, 10, 16.67].map(x => bulb(x, 3.9)).join(""), [[3.9, 17], [3.9, 11], [5.9, 5.9], [11, 3.9], [17, 3.9]].map(p => bulb(...p)).join(""));
     // a gold willow: it climbs on its trail, opens and hangs down
     // the keys
     const step = c => pl("M4 17V8.5H8.5V4H17", c, 1) + pl("M7 14V11.2H11.2V7H14", c, .8, op(.75)), qfan = c => pl("M4 17A13 13 0 0 0 17 4M4 12A8 8 0 0 0 12 4M10 10L13.2 13.2M6.8 11.4L8.4 16.2M11.4 6.8L16.2 8.4", c, .8);
@@ -54,14 +28,10 @@
     // the foot: a clock at midnight, between stepped wings
     const wing = [[14.5, 9, G], [11, 12.4, "#24306e"], [7.5, 16, G], [4, 19, "#24306e"]].map(([w, y, f], i) => bx(32 + i * 4, 8 + (3 - i) * 3.9, 4, 26, f, st(D, .6)) + pl(`M${32.9 + i * 4} ${9.4 + (3 - i) * 3.9}V22`, i % 2 ? L : "#7485d6", .7)).join("");
     const ft = foot(both(wing, 120) + ol("M46 23V12A14 11.6 0 0 1 74 12V23Z", "#24306e", D, .9) + pl("M47.4 21V12A12.6 10.4 0 0 1 58 1.9", G, .9) + bx(26, 22, 68, 4, G, st(D, .7)) + pl("M27 23H93", L, .8) + ci(60, 11.6, 8.9, G, st(D, .7)) + ci(60, 11.6, 7.3, "#fffaf0", st(D, .6)) + pl("M54.6 7.4A7.6 7.6 0 0 1 59 3.6", L, 1) + rep(12, i => `<path d='M60 5.3V${i % 3 ? 6.3 : 7}' transform='rotate(${i * 30} 60 11.6)' stroke='#24306e' stroke-width='${i % 3 ? .6 : 1}'/>`) + ol("M59 11.6L60 7.6L61 11.6Z", "#24306e", "#24306e", .7) + pl("M60 12.6V5.8", "#24306e", .8) + ci(60, 11.6, .8, "#c43d6a"));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Lunar New Year: red lacquer with a gold fret of linked coins round the edge, black lacquer with square spirals round the screen; a bowl of tangerines
-  // under the keys
-  ART.lunarnewyear = () => { const G = "#e9b13c", L = "#ffe7a3", D = "#5c0f0c", K = "#2b1210";
-    const coin = `<circle cx='0' cy='5.5' r='3.9' fill='none' ${st("#4a0806", 1.9)}/><circle cx='0' cy='5.5' r='3.9' fill='none' ${st(G, 1)}/>` + bx(-1.1, 4.4, 2.2, 2.2, "#4a0806", st(L, .7)), link = pf("M3 3.2Q4.2 5.5 3 7.8Q1.8 5.5 3 3.2Z", G);
-    const rim = rimOf("#7d1310", [[.6, 1.2, G], [.3, .5, L], [10.4, 1.1, G]], 5, coin + link, 6);
-    const key = "M.8 6.3H8.4V1.9H2.7V4.5H6.2", blossom = (c, b, s, y = "#f5c542") => rep(5, i => `<path transform='rotate(${i * 72})' d='M0 -.4C-2.1 -1.4 -2.2 -4.2 0 -4.3C2.2 -4.2 2.1 -1.4 0 -.4Z' fill='${i == 4 || !i ? b : c}' ${st(s, .5)}/>`) + pl(rep(5, i => { const a = i * 1.257 - .95; return `M0 0L${r1(Math.cos(a) * 1.9)} ${r1(Math.sin(a) * 1.9)}`; }), s, .4) + ci(0, 0, .85, y);
-    const frame = frameOf(K, [[.6, 1.2, G], [.3, .5, L], [7.6, .8, G]], [0, 10].map(x => pl(key, G, .85, `transform='translate(${x} .2)'`)).join(""), pf("M1.2 17.5V10A8.8 8.8 0 0 1 10 1.2H17.5C18 3.4 16.4 5.2 14.2 5C13.4 6.6 12 7.2 10.6 7.2A3.4 3.4 0 0 0 7.2 10.6C7.2 12 6.6 13.4 5 14.2C5.2 16.4 3.4 18 1.2 17.5Z", "#a01b16", st(G, .7)) + mv(blossom(G, L, D, D), 6, 6, .84));
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Lunar New Year: a bowl of tangerines under the keys
+  ART.lunarnewyear = () => { const G = "#e9b13c";
+    const blossom = (c, b, s, y = "#f5c542") => rep(5, i => `<path transform='rotate(${i * 72})' d='M0 -.4C-2.1 -1.4 -2.2 -4.2 0 -4.3C2.2 -4.2 2.1 -1.4 0 -.4Z' fill='${i == 4 || !i ? b : c}' ${st(s, .5)}/>`) + pl(rep(5, i => { const a = i * 1.257 - .95; return `M0 0L${r1(Math.cos(a) * 1.9)} ${r1(Math.sin(a) * 1.9)}`; }), s, .4) + ci(0, 0, .85, y);
     // the scroll
     // the keys: paper with a red line that turns in at the corners and a sprig of plum; gold with a coin on =
     const ogee = (w, h, m, c, lw, o = 1) => pl(`M${m + 6} ${m}H${w - m - 6}C${w - m - 6} ${m + 3.4} ${w - m - 3.4} ${m + 6} ${w - m} ${m + 6}V${h - m - 6}C${w - m - 3.4} ${h - m - 6} ${w - m - 6} ${h - m - 3.4} ${w - m - 6} ${h - m}H${m + 6}C${m + 6} ${h - m - 3.4} ${m + 3.4} ${h - m - 6} ${m} ${h - m - 6}V${m + 6}C${m + 3.4} ${m + 6} ${m + 6} ${m + 3.4} ${m + 6} ${m}Z`, c, lw, op(o));
@@ -74,20 +44,15 @@
     const table = ol("M34 26C35.6 23 34.6 20.4 35.4 18.4H38.6C40 21.4 38 23.6 38.4 26Z", "#b3221e", "#4a0806", .6) + pl("M36 20C36 22 36.6 23 36 25", "#f0664c", .6);
     const ft = foot(both(table, 120) + ol("M35 18H85C84 21.4 78 20.4 74 20.4C70 20.4 70 23 66 22.4C63 22 62 20.8 60 20.8C58 20.8 57 22 54 22.4C50 23 50 20.4 46 20.4C42 20.4 36 21.4 35 18Z", "#8f1712", "#4a0806", .6) + pl("M42 19.4C46 18.8 48 21.4 52 21C54 20.6 57 19.4 60 19.4C63 19.4 66 20.6 68 21C72 21.4 74 18.8 78 19.4", G, .6) + bx(31, 15.8, 58, 2.6, "#c8261f", st("#4a0806", .7) + " rx='1'") + pl("M32.4 16.6H86", "#ff8a6a", .6)
       + tan(52.4, 9.6, 0) + tan(67.6, 9.6, 0) + tan(60, 9.8, 0) + tan(63.8, 5.6, 0) + tan(56.2, 5.6, 1) + tan(49, 10.6, 0) + tan(71, 10.6, 0) + ol("M44.6 11.4H75.4C74.6 14.4 70 15.9 66 15.9H54C50 15.9 45.4 14.4 44.6 11.4Z", "#f6f8fb", "#3a5590", .7) + pl("M49 13.4C51 12.4 52 14.6 54 13.6S57 12.8 60 13.6S64 14.6 66 13.6S69 12.6 71 13.4", "#2f57a8", .8) + pl("M46.4 12.2H58", "#fff", .7));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Valentine's Day: white paper lace over rose pink round the edge, climbing roses round the screen; quilted satin keys, a wax seal on =, a bunch of
-  // roses under the keys
-  ART.valentines = () => { const W = "#8a1034", P = "#e0527c", V = "#3f7d4c", VD = "#1f4a2c";
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Valentine's Day: quilted satin keys, a wax seal on =, a bunch of roses under the keys
+  ART.valentines = () => { const V = "#3f7d4c", VD = "#1f4a2c";
     const heart = (s = 1) => `M0 ${3.4 * s}C${-4.6 * s} ${.4 * s} ${-3.6 * s} ${-3 * s} ${-1.6 * s} ${-3 * s}C${-.7 * s} ${-3 * s} ${-.2 * s} ${-2.4 * s} 0 ${-1.6 * s}C${.2 * s} ${-2.4 * s} ${.7 * s} ${-3 * s} ${1.6 * s} ${-3 * s}C${3.6 * s} ${-3 * s} ${4.6 * s} ${.4 * s} 0 ${3.4 * s}Z`;
     // the lace: scallops with a cut out heart, a row of eyelets, and picots along the edge
-    const lobe = pf("M-5.1 4.4H5.1A5.1 5.1 0 0 1 -5.1 4.4Z", "#b02a58", "opacity='.45' transform='translate(.3 1.1)'") + rep(5, i => { const a = Math.PI * (.1 + i * .2); return ci(r1(Math.cos(a) * 5.1), r1(4.6 + Math.sin(a) * 5.1), .75, "#fff"); }) + pf("M-5.1 4.4H5.1A5.1 5.1 0 0 1 -5.1 4.4Z", "#fff") + pf(heart(.62), P, "transform='translate(0 5.6)'") + rep(5, i => { const a = Math.PI * (.12 + i * .19); return ci(r1(Math.cos(a) * 3.9), r1(4.7 + Math.sin(a) * 3.9), .5, P); }) + ci(-5, 3, .85, P) + ci(-2.4, 1.9, .5, P) + ci(2.4, 1.9, .5, P) + ci(0, 1.9, .5, P);
-    const rim = rimOf(P, [[2.4, 4.9, "#fff"], [.3, .6, "#f3b9c9"]], 3, lobe, 4);
     // a rose seen from above: outer petals, then the bud turning in on itself; c is dark, middle, light, outline
     const rose = (r, c) => `<g transform='scale(${r1(r / 5 * 10) / 10})'>` + rep(5, i => `<path transform='rotate(${i * 72 + 12})' d='M-3 -1.4C-4 -4 -2 -5.6 .4 -5.2C3 -5.2 4 -3.4 3 -1.2L0 1Z' fill='${i == 4 || !i ? c[2] : i == 2 ? c[0] : c[1]}' ${st(c[3], .5)}/>`) + ci(0, 0, 3.3, c[1], st(c[3], .5)) + pf("M-3 -.6A3.1 3.1 0 0 1 2 -2.4C.4 -2.6 -1.6 -1.6 -1.6 .4C-1.6 1.6 -1 2.4 0 2.9A3 3 0 0 1 -3 -.6Z", c[2]) + pl("M-1.9 1C-2.4 -1.4 -.6 -2.6 1 -2.2C2.6 -1.7 2.4 .8 .8 1.2C-.6 1.4 -1 0 -.1 -.5M2.6 -.9C3 .9 1.6 2.6 -.2 2.5", c[3], .55) + "</g>";
     const red = ["#9c1036", "#cf2348", "#ee5f79", "#5e0820"], pink = ["#d9597f", "#f08aa6", "#ffc0cf", "#a02c54"], cream = ["#eec4b4", "#fbe2d4", "#fff6ee", "#b8806e"];
     const leaf = (l, a, x = 0, y = 0) => `<g transform='translate(${x} ${y}) rotate(${a})'>` + ol(`M0 0C${l * .25} ${-l * .42} ${l * .7} ${-l * .36} ${l} 0C${l * .7} ${l * .36} ${l * .25} ${l * .42} 0 0Z`, V, VD, .5) + pl(`M0 0H${r1(l * .8)}`, "#8cc08a", .45) + "</g>", bud = (x, y, a) => mv(ol("M0 0C-1.9 -.6 -1.8 -2.8 0 -3.8C1.8 -2.8 1.9 -.6 0 0Z", "#ee5f79", "#5e0820", .4) + pl("M-1.1 .2L-.6 -1.4M1.1 .2L.6 -1.4", "#8cc08a", .7), x, y, 1, 1, a);
-    const vine = d => pl(d, VD, 1.5) + pl(d, V, .8), frame = frameOf("#fde9ee", [[.6, 1.2, W], [7.6, .8, W]], vine("M-5 5.4C0 5.4 0 2.8 5 2.8S10 5.4 15 5.4S20 2.8 25 2.8") + leaf(3.6, 42, 4.4, 3) + leaf(3.4, -58, 9.4, 4.2) + leaf(3.8, -38, 14.6, 5) + mv(rose(2, pink), 5.6, 3.2) + bud(12, 4.6, 165),
-      vine("M2.8 25C2.8 20 5.4 20 5.4 15C5.4 9 9 5.4 15 5.4S20 2.8 25 2.8") + leaf(4.4, 96, 5.2, 9) + leaf(4.4, -6, 9, 5.2) + leaf(3.4, 42, 13.6, 4.4) + mv(rose(3.4, red), 5.7, 5.7));
     // the garden
     // the keys
     const lace = (w, h, m, n, k, c, lw, o) => { const a = r1((w - 2 * m) / n * 100) / 100, b = r1((h - 2 * m) / k * 100) / 100; return pl(`M${m} ${m}` + rep(n, () => `q${a / 2} ${-a * .5} ${a} 0`) + rep(k, () => `q${b * .5} ${b / 2} 0 ${b}`) + rep(n, () => `q${-a / 2} ${a * .5} ${-a} 0`) + rep(k, () => `q${-b * .5} ${-b / 2} 0 ${-b}`), c, lw, op(o)); };
@@ -100,17 +65,11 @@
     // the foot: a bunch of roses
     const side = leaf(15, 196, 50, 19) + leaf(12, 222, 46, 16) + leaf(10, 172, 36, 23) + bud(31, 15, -52).replace("scale(1 1)", "scale(1.5)") + pl("M31.6 15.4C36 18 40 20 44 21", V, 1) + mv(rose(6, pink), 43.4, 18.6);
     const ft = foot(side + `<g transform='translate(120 0) scale(-1 1)'>${side}</g>` + leaf(9, -128, 54, 10) + leaf(9, -52, 66, 10) + mv(rose(5, cream), 51.6, 22.6) + mv(rose(5, cream), 68.4, 22.6, 1, -1) + mv(rose(8.4, red), 60, 13.6));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // St. Patrick's Day: a Celtic plait of gold on dark green enamel round the edge and old field stones round the screen; a gold coin on =, a clump of
-  // shamrocks under the keys
-  ART.stpatricks = () => { const G = "#dcae3a", L = "#ffe79a", D = "#0b2c17", S = "#3f9a4a", SL = "#7cc873", SD = "#134a22";
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // St. Patrick's Day: a gold coin on =, a clump of shamrocks under the keys
+  ART.stpatricks = () => { const G = "#dcae3a", S = "#3f9a4a", SL = "#7cc873", SD = "#134a22";
     // three strands: each goes over the next as it leaves the edge of the band, then under
-    const plait = at => { const seg = (k, a, b) => { let d = ""; for (let i = 0; i <= 24; i++) { const s = a + (b - a) * i / 24; d += (i ? "L" : "M") + at(s, 5.5 + 3.5 * Math.cos((s + k / 3) * 2 * Math.PI)).map(r1).join(" "); } return d; }, rope = (d, cap) => `<path d='${d}' fill='none' ${st(D, 3.9)}/>` + `<path d='${d}' fill='none' ${st(G, 2.5)}/><path d='${d}' fill='none' ${st("#8a6414", .6)}/>`;
-      let o = [0, 1, 2].map(k => rope(seg(k, -.05, 1.05))).join(""); for (const k of [0, 1, 2]) for (const p of [.167, .667]) for (const q of [-1, 0, 1]) { const m = p - k / 3 + q; if (m > -.12 && m < 1.12) o += rope(seg(k, m - .09, m + .09)); } return o; };
-    const edgeLn = [[.6, 1.2, G], [.3, .5, L], [10.5, .9, G]], rim = around(30, pf("M0 0H30V11H0Z", "#0f4a24") + plait((s, d) => [30 * s, d]) + edgeLn.map(([d, w, c]) => pl(`M-1 ${d}H31`, c, w)).join(""), pf(bend(30, 11), "#0f4a24") + plait((s, d) => { const a = s * Math.PI / 2; return [30 - (30 - d) * Math.cos(a), 30 - (30 - d) * Math.sin(a)]; }) + edgeLn.map(([d, w, c]) => pl(arc(30, d), c, w)).join(""));
     // dry stones, two courses, with moss in the joints
-    const stone = (d, f, h) => ol(d, f, "#2b3a30", .6) + (h ? pl(h, "#dfe6d6", .6, op(.75)) : ""), frame = frameOf("#2b3a30", [], stone("M.4 .5L6.8 .4L7.2 3.6L.3 3.9Z", "#93a094", "M1 1.1H6.2") + stone("M7.7 .4L14 .6L13.8 3.4L7.8 3.8Z", "#7d8c80", "M8.4 1H13.2") + stone("M14.6 .5L19.8 .4L19.7 3.9L14.4 3.6Z", "#a9b3a4", "M15.2 1.1H19.2") + stone("M.4 4.5L3.6 4.3L3.8 7.5H.4Z", "#7d8c80", "M.9 5.1H3") + stone("M4.4 4.3L11 4.2L10.8 7.5H4.5Z", "#b4bcac", "M5 4.9H10.2") + stone("M11.6 4.1L16.4 4.1L16.6 7.5H11.4Z", "#8b998c", "M12.2 4.8H15.8") + stone("M17.2 4.3L19.7 4.4V7.5H17.3Z", "#98a598") + pf("M6.4 4.2C6.8 3 8 3.2 8.4 3.8C9.4 3.4 10.2 4 10 4.6C9 5.2 7 5.2 6.4 4.2ZM15.4 7.4C15.6 6.4 16.8 6.2 17.2 7C18 6.8 18.4 7.2 18.2 7.6H15.4Z", "#6fae4e"),
-      stone("M.4 19.7V14.8L7.5 14.6V19.7Z", "#8b998c", "M1.1 18.8V15.4H6") + stone("M14.8 .4H19.7V7.5H14.6Z", "#98a598", "M15.4 6.6V1.1H19") + stone("M.4 14.2V10A9.6 9.6 0 0 1 9 .5L10 7.4C8.6 7.6 7.8 8.4 7.6 9.4L7.4 14Z", "#b4bcac", "M1.1 13V10A8.8 8.8 0 0 1 8 1.4") + stone("M9.6 .4H14.2L14 7.5H10.6Z", "#7d8c80", "M10.4 1.1H13.4") + pf("M4.8 14.4C5.2 13 6.6 13 7 13.8C7.8 13.6 8 14.2 7.8 14.8H5ZM9.4 3.2C10.6 2.8 11 3.8 10.4 4.4C11 5 10.4 5.8 9.8 5.6Z", "#6fae4e"));
     // a shamrock: three heart leaves on a stem
     const clover = (c = S, l = SL, d = SD) => pl("M0 0C.4 3 .2 5 -1.4 7", d, 1.5) + pl("M0 0C.4 3 .2 5 -1.4 7", l, .6) + [0, 118, -118].map(a => `<g transform='rotate(${a})'>` + ol("M0 0C-1.4 -1.4 -4.6 -2.4 -4 -5C-3.4 -7.2 -.8 -7 0 -5.4C.8 -7 3.4 -7.2 4 -5C4.6 -2.4 1.4 -1.4 0 0Z", c, d, .6) + pl("M-2.6 -4.8Q-1.6 -3.4 0 -3.2Q1.6 -3.4 2.6 -4.8", l, .7) + pl("M0 -.8V-4.4", d, .4) + "</g>").join("");
     // the keys: a line that knots in the corners; a clover let into the numbers; the coin
@@ -122,14 +81,9 @@
     const bloom = ol("M-3.8 1C-4.6 -2.4 -2.4 -4.8 0 -4.8S4.6 -2.4 3.8 1C2 2.2 -2 2.2 -3.8 1Z", "#fdfaf0", "#9aa886", .5) + pl("M-2.6 .8L-3 -1.8M-1 1L-1.2 -3M1 1L1.2 -3M2.6 .8L3 -1.8M0 .4V-4", "#e3b7c4", .6), stem = (x, y, X) => pl(`M${x} ${y}Q${x} 22 ${X} 26`, SD, 1.6) + pl(`M${x} ${y}Q${x} 22 ${X} 26`, SL, .7);
     const half = stem(21, 16, 30) + mv(bloom, 21, 14.6, .9) + stem(12, 21, 24) + mv(clover(), 13, 21.6, .74, 1, -26) + stem(34, 14, 42) + mv(clover(S, "#a4dc92"), 33, 15.4, 1.12, 1, -16) + mv(clover("#358a42"), 44.4, 21, 1, 1, 10);
     const ft = foot(both(half, 120) + stem(60, 12, 60) + stem(49.6, 7, 54) + mv(bloom, 49.6, 6.2, .95) + mv(clover("#4aa854", "#a4dc92"), 61, 11.6, 1.5) + mv(clover("#358a42"), 53.6, 22, .92, 1, -16) + mv(clover("#358a42"), 68, 22.2, .92, 1, 20));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Easter: a wicker basket's weave round the edge and the painted band of an egg round the screen; an egg on =, three painted eggs in the grass under the
-  // keys
-  ART.easter = () => { const W = "#cf9c56", WL = "#f2d396", WD = "#6f4a1c", V = "#7a63bd", VD = "#4a3785", PK = "#f29dbb", Y = "#ffd85c", MT = "#8fd6b4", CR = "#fff8e4";
-    const strand = (x, y) => ol(`M${x - 3.8} ${y + 1.1}C${x - 2.4} ${y - .5} ${x + 2.4} ${y - .5} ${x + 3.8} ${y + 1.1}C${x + 3.6} ${y + 2.5} ${x + 2.4} ${y + 3.2} ${x} ${y + 3.2}S${x - 3.6} ${y + 2.5} ${x - 3.8} ${y + 1.1}Z`, W, WD, .55) + pl(`M${x - 2.4} ${y + 1}Q${x} ${y} ${x + 2.4} ${y + 1}`, WL, .8);
-    const rim = rimOf(WD, [[.8, 1.8, WL]], 4, strand(3.75, 1.5) + strand(0, 4.5) + strand(3.75, 7.5) + pl("M-3 1.7L-1.8 .2M-.5 1.7L.7 .2M2 1.7L3.2 .2", WD, .5), 5);
-    const frame = frameOf(V, [[.6, 1.2, CR], [7.5, 1, CR]], pl("M0 5.8L2.5 2.6L5 5.8L7.5 2.6L10 5.8L12.5 2.6L15 5.8L17.5 2.6L20 5.8", CR, 1.1) + [0, 5, 10, 15, 20].map(x => ci(x, 2.9, .85, [PK, Y, PK, Y, PK][x / 5])).join("") + [2.5, 7.5, 12.5, 17.5].map(x => ci(x, 5.7, .75, MT)).join(""),
-      pl("M5.8 20L2.6 17.5L5.8 15M20 5.8L17.5 2.6L15 5.8", CR, 1.1) + ci(5.7, 17.5, .75, MT) + ci(17.5, 5.7, .75, MT) + ci(2.9, 15, .85, PK) + ci(15, 2.9, .85, PK) + ci(2.9, 20, .85, PK) + ci(20, 2.9, .85, PK) + ci(6.6, 6.6, 4.4, VD) + mv(daisy(), 6.6, 6.6, 1.02));
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Easter: an egg on =, three painted eggs in the grass under the keys
+  ART.easter = () => { const V = "#7a63bd", VD = "#4a3785", PK = "#f29dbb", Y = "#ffd85c", CR = "#fff8e4";
     // painted eggs, 11 high, standing on (0, 0): a zigzag, dots, or stripes and waves; y is the clip to the egg's outline
     const eggD = "M0 -11C3 -11 4.8 -7 4.8 -4.1C4.8 -1.4 2.8 0 0 0S-4.8 -1.4 -4.8 -4.1C-4.8 -7 -3 -11 0 -11Z", painted = [t => pf("M-5 -7.2H5V-3H-5Z", t[1]) + pl("M-5.4 -3.7L-3.6 -6.3L-1.8 -3.7L0 -6.3L1.8 -3.7L3.6 -6.3L5.4 -3.7", t[2], 1) + pl("M-5 -8.6H5M-5 -1.6H5", t[2], .7), t => [[-3, -4], [0, -4], [3, -4], [-1.6, -6.6], [1.6, -6.6], [0, -9], [-1.6, -1.6], [1.6, -1.6]].map(([x, y]) => ci(x, y, .8, t[2])).join(""), t => pf("M-5 -6.4H5V-4.4H-5Z", t[2]) + pl("M-5 -8.4Q-3.75 -9.6 -2.5 -8.4T0 -8.4T2.5 -8.4T5 -8.4M-5 -2.4Q-3.75 -3.6 -2.5 -2.4T0 -2.4T2.5 -2.4T5 -2.4", t[1], 1)];
     const PAL = {v: ["#a58be0", VD, CR], p: ["#f5a8c4", "#c2457a", "#fff4f6"], y: ["#ffd968", "#d98a2a", CR], m: ["#8ed8bb", "#3f9a84", CR]}, egg = (c, k) => pf(eggD, PAL[c][0]) + `<g clip-path='url(#y)'>` + painted[k](PAL[c]) + pf("M2.6 -11C4 -8 4 -3 -2.4 -.6L0 1H6V-11Z", PAL[c][1], op(.28)) + "</g>" + pl("M-3 -5C-3 -7 -2.2 -8.6 -1.2 -9.4", "#fff", .9, op(.8)) + ol(eggD, "none", PAL[c][1], .6), clip = `<clipPath id='y'><path d='${eggD}'/></clipPath>`;
@@ -143,14 +97,10 @@
     // the foot
     const blades = (x, k) => ol(`M${x} 26C${x - 1} 23 ${x - 3 * k} 21 ${x - 4.4 * k} 20C${x - 1.6 * k} 20.4 ${x} 21.6 ${x + .8} 23C${x + .4} 20 ${x + 1.4 * k} 17.4 ${x + 3 * k} 16C${x + 2.8 * k} 19 ${x + 3} 21.4 ${x + 3.4} 23C${x + 4.4} 21.4 ${x + 6 * k} 20.4 ${x + 7.6 * k} 20.4C${x + 5.6} 22 ${x + 5} 24 ${x + 5} 26Z`, "#6fb257", "#2f6a2e", .5);
     const ft = foot(both(mv(tulip("#a58be0", "#dccdf8", VD), 27, 26.4, 1.2, 1, -8) + mv(tulip("#f084a8", "#ffd0de", "#a83a66"), 20, 26.4, .96, 1, -14), 120) + mv(egg("p", 1), 45, 25.4, 1.62, 1, -12) + mv(egg("m", 2), 75, 25.4, 1.62, 1, 12) + mv(egg("y", 0), 60, 25.6, 2.1) + [[16, 1], [32, -1], [38, 1], [50, -1], [54, 1], [66, -1], [72, 1], [84, -1], [104, -1]].map(q => blades(...q)).join("") + mv(daisy(), 35, 22.4, .9) + mv(daisy(), 86.6, 22.6, .9), clip);
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Fourth of July: pleated red, white and blue bunting hangs all round the edge, stars on a striped border round the screen; a picnic table under the
-  // keys
-  ART.july4 = () => { const R = "#c8283a", RD = "#7e1420", W = "#f7f8fc", WS = "#c3cbe0", N = "#22397c", ND = "#101c44";
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Fourth of July: a picnic table under the keys
+  ART.july4 = () => { const R = "#c8283a", RD = "#7e1420", N = "#22397c";
     // one swag: three bands gathered at the top, the pleats fanning out
-    const fan = (r, c, d) => ol(`M${-r} 1.4A${r} ${r1(r * 1.12)} 0 0 0 ${r} 1.4Z`, c, d, .5), swag = fan(7.4, R, RD) + fan(5.3, W, "#8b95b5") + fan(3.3, N, ND) + pl(rep(9, i => { const a = Math.PI * (.1 + i * .1); return `M${r1(Math.cos(a) * 1.4)} ${r1(1.4 + Math.sin(a) * 1.4)}L${r1(Math.cos(a) * 7.2)} ${r1(1.4 + Math.sin(a) * 8)}`; }), ND, .4, op(.45)) + pf(star(.95, -1.5, 2.8) + star(.95, 1.5, 2.8) + star(.95, 0, 3.7), "#fff");
-    const rim = rimOf(ND, [[.7, 1.5, W], [1.6, .5, WS]], 2, swag + ci(-7.5, 1.5, 1.1, "#e8b84a", st("#7a5410", .4)), 3);
-    const frame = frameOf(N, [[.6, 1.3, R], [1.7, .9, W], [7.5, 1.1, R], [6.5, .7, W]], pf(star(1.75, 3.33, 4.2) + star(1.75, 10, 4.2) + star(1.75, 16.67, 4.2), "#fff"), pf("M0 17.6V10A10 10 0 0 1 10 0H17.6V8H11A3 3 0 0 0 8 11V17.6Z", N, st("#e8b84a", .7)) + pf(star(3.9, 6.2, 6.4), W, st(ND, .5)) + pf("M6.2 2.5V6.4L2.5 5.2L5.1 5ZM6.2 6.4L9.9 5.2L8.5 9.6ZM6.2 6.4L3.9 9.6L4.8 6.8Z", WS, op(.8)) + ci(13.6, 4, .9, "#e8b84a") + ci(4, 13.6, .9, "#e8b84a"));
     // the flag: 13 stripes and 50 stars in nine rows of six and five, in a light wind
     // the wheel: twelve cars that hang from the rim
     // the keys
@@ -164,16 +114,11 @@
     const jug = ol("M29 1.8H37.4L39 7C40 10.6 40 14.6 38.6 17.6H28.4C27 14.6 27 10.6 28 7Z", "#eef4fb", "#6f7a98", .6) + pf("M28 7.6H39C39.6 11 39.5 14.4 38.3 17.2H28.7C27.5 14.4 27.4 11 28 7.6Z", "#ffdf5e") + pl("M39 5C43.4 5 43.4 13.4 39.4 13.6", "#6f7a98", 1.6) + pl("M39 5C43.4 5 43.4 13.4 39.4 13.6", "#eef4fb", .7) + ci(32, 12.6, 2.4, "#fff3b0", st("#d8a01c", .6)) + pl("M32 10.8V14.4M30.4 11.6L33.6 13.6M33.6 11.6L30.4 13.6", "#d8a01c", .4) + ci(36, 9.8, 1.6, "#fff3b0", st("#d8a01c", .5)) + pl("M29.4 4L28.8 7M29.4 9.6V14.6", "#fff", .8);
     const cloth = `<pattern id='g' width='6' height='6' patternUnits='userSpaceOnUse' x='18' y='17'><path d='M0 0H6V6H0Z' fill='#fff'/><path d='M0 0H3V6H0Z' fill='${R}' opacity='.5'/><path d='M0 0H6V3H0Z' fill='${R}' opacity='.5'/></pattern>`;
     const ft = foot(ol("M19 17.4H101L104 26H16Z", "url(#g)", RD, .7) + pf("M19 17.4H101L101.6 19.2H18.4Z", "#fff", op(.45)) + jug + pie + el(86, 17.8, 12, 2, "#f4f6fb", st("#6f7a98", .6)) + slice(91.4, 14.6, 12) + slice(81.6, 14.6, -8), cloth);
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Halloween: a wrought iron graveyard fence with a string of orange lights all round the edge and old signpost wood round the screen; in the dark screen
-  // glows the house on its hill; a pail of candy under the keys
-  ART.halloween = () => { const I = "#5f4d78", IL = "#a693c4", ID = "#0a060e", O = "#ff9a3a", OR = ["#a8430e", "#c95a14", "#e87a22", "#ffb768"], OD = "#5e2206";
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Halloween: in the dark screen glows the house on its hill; a pail of candy under the keys
+  ART.halloween = () => { const O = "#ff9a3a", OR = ["#a8430e", "#c95a14", "#e87a22", "#ffb768"], OD = "#5e2206";
     // two pickets with their spear points and one light to a piece
-    const spear = x => ol(`M${x - .75} 10V4.4L${x - 1.5} 3.5L${x} .5L${x + 1.5} 3.5L${x + .75} 4.4V10Z`, I, ID, .4) + pl(`M${x - .3} 9.4V4.2L${x - .7} 3.4L${x - .1} 1.8`, IL, .5), bulb = (x, y) => ci(x, y + .9, 2.3, O, op(.28)) + ol(`M${x - .5} ${y - .2}H${x + .5}C${x + 1.5} ${y + 1} ${x + 1} ${y + 2.6} ${x} ${y + 2.8}C${x - 1} ${y + 2.6} ${x - 1.5} ${y + 1} ${x - .5} ${y - .2}Z`, "#ffc067", "#8a3c0a", .35);
-    const rim = rimOf("#120b18", [5.2, 9.9].flatMap(y => [[y, 1.9, ID], [y, 1.2, I], [y - .3, .4, IL]]), 3, spear(-2.5) + spear(2.5) + pl("M-5.2 5.6Q0 9.6 5.2 5.6", "#e0a468", .45) + bulb(0, 7.1), 4);
     // planks with their grain, nailed at the corners
-    const frame = frameOf("#5b3d2b", [[.4, .8, "#8a6446"], [7.6, .8, "#25160d"], [4, .7, "#25160d"]], pl("M0 2.3C4 1.6 6 2.8 10 2.2S16 1.8 20 2.3M0 5.8C5 6.4 8 5.2 12 5.7S18 6 20 5.8", "#3f291b", .6) + pl("M2 1.4H9M12 4.9H18", "#8a6446", .5) + el(14.4, 2.3, 1.3, .7, "#3f291b") + el(5, 6, 1.1, .6, "#3f291b") + pl("M7.6 .3V3.8M16.4 4.2V7.6", "#25160d", .6),
-      pf("M.4 19V10A9.6 9.6 0 0 1 10 .4H19V7.6H11A3.4 3.4 0 0 0 7.6 11V19Z", "#6b4933", st("#25160d", .7)) + pl("M1.2 18V10A8.8 8.8 0 0 1 10 1.2H18", "#a17a58", .6) + pl("M3 18C3.4 14 2.8 11 5 7.6S11 3 18 3M5.6 17.6C5.4 13 6 9.4 9.6 7S14 5.6 18 5.8", "#46301f", .6) + [[4.6, 15.4], [15.4, 4.6]].map(([x, y]) => ci(x, y, 1.3, "#2a2230", st("#120b18", .4)) + ci(x - .4, y - .4, .45, "#b7a9c8")).join(""));
     // carved faces, cut right through to the candle light
     const bat = "M0 -1.2L.7 -2.4L1.1 -1.2C2.6 -3 5 -3.6 8.4 -2.8C7 -1.8 6.8 -.6 7 .8C5.8 0 4.8 .2 4.2 1.2C3.2 .2 2 .6 1.2 1.6L0 2.6L-1.2 1.6C-2 .6 -3.2 .2 -4.2 1.2C-4.8 .2 -5.8 0 -7 .8C-6.8 -.6 -7 -1.8 -8.4 -2.8C-5 -3.6 -2.6 -3 -1.1 -1.2L-.7 -2.4Z";
     // in the screen: the old house with its lights on
@@ -187,15 +132,11 @@
     const sweet = (x, y, a, c, d) => mv(ol("M-2.6 0L-5 -1.9L-4.4 0L-5 1.9ZM2.6 0L5 -1.9L4.4 0L5 1.9Z", c, d, .5) + el(0, 0, 3, 2.1, c, st(d, .5)) + pl("M-1.4 -1.6L.2 1.8M.6 -1.8L1.8 1.2", "#fff", .8), x, y, 1, 1, a), corn = (x, y, a) => mv(ol("M-2.6 2C-2.8 2.8 2.8 2.8 2.6 2L.7 -2.6C.4 -3.2 -.4 -3.2 -.7 -2.6Z", "#ff9a2a", "#8a3c0a", .5) + pf("M-1.4 -.8H1.4L.7 -2.6C.4 -3.2 -.4 -3.2 -.7 -2.6Z", "#fff6e2") + pf("M-2.2 1H2.2L2.6 2C2.6 2.5 -2.6 2.5 -2.6 2Z", "#ffd84a"), x, y, 1, 1, a);
     const ft = foot(pl("M50.4 10C49.6 -1.4 70.4 -1.4 69.6 10", "#8d7f9c", 1.3) + sweet(54, 8.4, -30, "#a86ad8", "#4a2270") + sweet(65, 8, 24, "#7cc24a", "#335c18") + corn(59.4, 6.8, 8) + sweet(60, 9.4, 0, "#ff6fa0", "#8a1f48") + ol("M48.6 10H71.4L69 24.4C68.8 25.6 51.2 25.6 51 24.4Z", OR[2], OD, .8) + pf("M66.6 10.4H71L68.8 24.4C68.4 25 65 25.2 63.6 25.2C65.6 20 66.6 15 66.6 10.4Z", OR[0], op(.7)) + pl("M52.8 13L54 22", OR[3], 1.2) + bx(47.6, 9, 24.8, 2.2, OR[1], st(OD, .7) + " rx='1.1'") + pl("M49 9.8H60", OR[3], .6) + mv(pf("M-6.4 -9.4L-3.6 -13.6L-1.8 -9.2ZM6.4 -9.4L3.6 -13.6L1.8 -9.2ZM-1 -7L0 -8.8L1 -7ZM-7 -6L-4.4 -5L-3.6 -3.6L-2.4 -4.7H2.4L3.6 -3.6L4.4 -5L7 -6C6 -3 3.6 -1.4 1.6 -1.4L.6 -2.6L-.6 -1.4C-3.6 -1.4 -6 -3 -7 -6Z", "#2a1206"), 60, 26, .9)
       + sweet(40.6, 23, -14, "#ff9a3a", "#8a3c0a") + corn(31, 22.8, -70) + sweet(80.4, 23, 12, "#a86ad8", "#4a2270") + corn(89.4, 22.8, 64) + corn(74.6, 23.2, -16));
-    return {rim, frame, lcd, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Diwali: a garland of marigolds and mango leaves all round the edge and chased brass with lotus petals round the screen; a rangoli on =, a lamp in an
-  // open lotus under the keys
-  ART.diwali = () => { const G = "#e3a93a", L = "#ffe39a", D = "#6d400c", M = "#c2307c", MD = "#5e1040", O = "#f08a24";
+    return {lcd, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Diwali: a rangoli on =, a lamp in an open lotus under the keys
+  ART.diwali = () => { const G = "#e3a93a", M = "#c2307c", MD = "#5e1040";
     const mari = (c, l, d, r = 1) => mv(pf("M" + rep(10, i => { const a = i * .6283, b = a + .314; return `${i ? "" : "3.3 0"}Q${r1(Math.cos(b) * 4.5)} ${r1(Math.sin(b) * 4.5)} ${r1(Math.cos(a + .628) * 3.3)} ${r1(Math.sin(a + .628) * 3.3)}`; }) + "Z", c, `${st(d, .5)} stroke-linejoin='round'`) + `<circle r='2.5' fill='${l}' ${st(d, .45)} stroke-dasharray='1.1 .5'/><circle r='1.2' fill='${c}' ${st(d, .4)}/>`, 0, 0, r);
-    const OM = ["#ee7d1c", "#ffa63a", "#9a4208"], YM = ["#f7bd2c", "#ffdf66", "#a86a0c"], mango = (x, a) => `<g transform='translate(${x} 6.4) rotate(${a})'>` + ol("M0 0C1.7 1 1.6 3 0 5C-1.6 3 -1.7 1 0 0Z", "#4f9a48", "#1f4a22", .45) + pl("M0 .8V3.8", "#a3d488", .4) + "</g>";
-    const rim = rimOf("#4a0c33", [[.35, .7, G]], 2, [-7.5, -3.75, 0, 3.75].map((x, i) => mango(x, i % 2 ? 8 : -8)).join("") + mv(mari(...OM), -3.75, 4.3, .98) + mv(mari(...YM), 3.75, 4.3, .92), 3);
-    const petal = x => ol(`M${x - 2.3} 1.6C${x - 2.5} 4 ${x - 1.2} 5.4 ${x} 6.7C${x + 1.2} 5.4 ${x + 2.5} 4 ${x + 2.3} 1.6Z`, M, D, .5) + pl(`M${x} 2.2V5M${x - 1.2} 2.4Q${x - 1.2} 3.8 ${x - .6} 4.6`, "#ff9ac4", .5);
-    const frame = frameOf(G, [[.5, 1, L], [1.4, .5, D], [7.5, .5, D]], rep(6, i => ci(i * 4, 6, .7, L, st(D, .3))) + rep(5, i => petal(2 + i * 4)), pf("M0 19V10A10 10 0 0 1 10 0H19V8H11A3 3 0 0 0 8 11V19Z", G) + pl("M.5 20V10A9.5 9.5 0 0 1 10 .5H20", L, 1) + pl("M1.5 20V10A8.5 8.5 0 0 1 10 1.5H20M7.5 20V11A3.5 3.5 0 0 1 11 7.5H20", D, .5) + rep(8, i => `<path transform='translate(6 6) rotate(${i * 45})' d='M0 -.6C-1.5 -1.8 -1.3 -3.4 0 -4.4C1.3 -3.4 1.5 -1.8 0 -.6Z' fill='${i % 2 ? O : M}' ${st(D, .4)}/>`) + ci(6, 6, 1.1, L, st(D, .4)) + petal(14) + petal(18) + `<g transform='rotate(-90) scale(-1 1)'>${petal(14) + petal(18)}</g>`);
+    const OM = ["#ee7d1c", "#ffa63a", "#9a4208"], YM = ["#f7bd2c", "#ffdf66", "#a86a0c"];
     const diya = ci(0, -10, 9, "url(#h)") + mv(flame(), 0, -6.2, 1.02) + ol("M-10.4 -7.4C-7 -5.6 -3 -5.6 0 -6.6C3 -5.6 7 -5.6 10.4 -7.4C9.6 -2.4 5.6 0 0 0S-9.6 -2.4 -10.4 -7.4Z", "#c4562c", "#5a1c0c", .7) + pf("M3 -.2C7 -1.6 8.8 -4 9.8 -6.8C9.6 -2.8 6 0 0 0Z", "#8f3418") + pl("M-9 -6.4C-6 -5 -2.6 -5.2 0 -6C2.6 -5.2 6 -5 9 -6.4", "#ffb27a", .7) + rep(7, i => ci(r1(-6.3 + i * 2.1), r1(-3.4 + Math.abs(i - 3) * -.26), .62, i % 2 ? "#fff6e6" : "#ffd84a")) + pl("M-4.4 -1.5Q0 -.7 4.4 -1.5", "#ffd84a", .5) + pl("M0 -6.4V-7.2", "#3a1408", .9);
     // the keys: henna paisleys, lotus petals, a rangoli round =
     const paisley = c => pl("M4 15.6C3 9 6.6 3.8 12.4 4C16.4 4.2 17 9 13.8 9.6C11.6 10 11.2 7.4 12.8 7.2M6.4 14.4C5.8 10 8 6.8 11 6.4M4 15.6C7.6 16 10.6 14.6 11.6 11.6", c, .9) + ci(8.8, 11.4, .8, c) + ci(18.6, 4.2, .8, c) + ci(4.2, 18.6, .8, c), nm = big(four(56, 44, paisley("#b0603a")) + pl("M21.6 4H34.4M21.6 40H34.4", "#b0603a", .8, "stroke-dasharray='.1 2.1'"));
@@ -205,15 +146,10 @@
     // the foot
     const lp = (a, l, w, f, d = MD) => `<g transform='translate(60 24.4) rotate(${a})'>` + ol(`M0 0C${-w} ${-l * .3} ${-w * .9} ${-l * .7} 0 ${-l}C${w * .9} ${-l * .7} ${w} ${-l * .3} 0 0Z`, f, d, .6) + pl(`M0 ${-l * .3}V${-l * .82}M${r1(-w * .36)} ${-l * .4}Q${r1(-w * .4)} ${-l * .6} ${r1(-w * .16)} ${-l * .8}`, "#ffd0e4", .5) + "</g>";
     const ft = foot(both(mv(mari(...YM), 23, 21.6, 1) + mv(mari(...OM), 14, 22.4, .84) + ol("M34 25C28 25.6 25 23 22 19.4C28 18 33 20 36 24Z", "#4f9a48", "#1f4a22", .5) + mv(mari(...OM), 31.4, 21, 1.16), 120) + lp(-78, 24, 5.4, "#b32a72") + lp(78, 24, 5.4, "#b32a72") + lp(-56, 23, 6, "#d6478f") + lp(56, 23, 6, "#d6478f") + lp(-34, 20, 6, "#e76aa8") + lp(34, 20, 6, "#e76aa8") + mv(diya, 60, 18.4, .98) + lp(-22, 11, 4.4, "#ee8fbd") + lp(22, 11, 4.4, "#ee8fbd") + lp(-50, 14, 4.4, "#f2a3ca") + lp(50, 14, 4.4, "#f2a3ca") + lp(0, 10, 4.4, "#f7b9d6"), halo("h", "#ffb24a", .6));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Thanksgiving: an ear of wheat runs all round the edge and a pieced quilt border of flying geese round the screen; a maple leaf on =, a basket of
-  // apples under the keys
-  ART.thanksgiving = () => { const G = "#e0a83e", L = "#fbdf93", D = "#5c3208", RU = "#c9561c", MU = "#e3a52e", OL = "#6f7f32", BU = "#8e2f22", CR = "#fbeccb", BK = "#33180a";
-    const grain = k => `<g transform='translate(0 5.5) scale(1 ${k})'>` + pl("M2.6 -3.6L7.4 -4.9", L, .45, op(.8)) + ol("M-3 -.2C-2.4 -2.6 .8 -4.4 3.6 -4.2C3.4 -1.8 .6 .2 -3 -.2Z", k > 0 ? G : "#cf9430", D, .5) + pl("M-1.6 -1.2Q.2 -3 2.4 -3.5", L, .7) + "</g>";
-    const rim = rimOf("#4a230c", [[.5, 1, G], [10.5, .9, G], [5.5, .8, "#a8701e"]], 6, grain(1) + grain(-1) + ol("M-2.6 5.5C-1 4.5 1.4 4.5 2.8 5.5C1.4 6.5 -1 6.5 -2.6 5.5Z", "#efc058", D, .4), 8);
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Thanksgiving: a maple leaf on =, a basket of apples under the keys
+  ART.thanksgiving = () => { const D = "#5c3208", CR = "#fbeccb", BK = "#33180a";
     // the quilt: triangles flying round, a pinwheel in each corner, every seam stitched
-    const goose = (x, f) => ol(`M${x} 1.5L${x + 5} 4.1L${x} 6.7Z`, f, BK, .4) + pl(`M${x + .8} 2.9L${x + 3.2} 4.1L${x + .8} 5.3`, CR, .35, "stroke-dasharray='.7 .6'");
-    const frame = frameOf(CR, [[.6, 1.3, BU], [7.4, 1.2, BU], [.5, .35, "#f2b98a", "stroke-dasharray='1.2 1'"], [7.5, .35, "#f2b98a", "stroke-dasharray='1.2 1'"]], [RU, MU, OL, BU].map((f, i) => goose(i * 5, f)).join(""), pl("M12 1.3V6.8M1.3 12H6.8", BK, .4) + goose(13.6, MU) + `<g transform='rotate(-90 4.1 4.1) translate(-10.6 0)'>${goose(0, RU)}</g>` + ol("M1.5 12V9.6A8.2 8.2 0 0 1 9.6 1.5H12V7L7 12Z", CR, BK, .4) + ol("M7 7V2.2L2.8 4.4ZM7 7H11.8L9.6 2Z", RU, BK, .4) + ol("M7 7H2L2.4 11.6ZM7 7L7.2 11.6L11.6 7.2Z", OL, BK, .4) + ci(7, 7, .8, MU, st(BK, .3)));
     // the farm
     const apple = c => ol("M0 -5C-1.4 -6 -4 -5.4 -4 -2.8C-4 -.8 -2.2 .4 0 0C2.2 .4 4 -.8 4 -2.8C4 -5.4 1.4 -6 0 -5Z", c || "#cf2f2a", "#5e100c", .5) + pl("M0 -5Q0 -6.4 .8 -7", "#4a2a10", .6) + pl("M-2.6 -2.8Q-2.6 -4.2 -1.4 -4.5", "#ffb3a0", .8);
     // the keys: a running stitch, a leaf and an acorn; ears of wheat; a maple leaf
@@ -225,16 +161,11 @@
     const acorn = ol("M-2.8 0C-2.8 3.4 -1.2 5 0 6.2C1.2 5 2.8 3.4 2.8 0Z", "#c98a3e", BK, .5) + pl("M-1.4 1.4Q-1.4 3 -.6 4", "#f2c98a", .7) + ol("M-3.4 .4C-3.4 -2.6 3.4 -2.6 3.4 .4Z", "#7a4a20", BK, .5) + pl("M0 -1.8V-3.4", BK, .9), bough = (x, y, a, s, f, d) => mv(ol(maple, f, d, .7) + pl("M0 6V-7M0 2L5.6 -2.4M0 2L-5.6 -2.4", d, .5), x, y, s, 1, a);
     const ft = foot(bough(33, 19.4, -58, .8, "#d9622a", "#6b200a") + bough(22, 21.6, -80, .56, "#e8b23a", "#7a5010") + bough(87, 19.6, 62, .8, "#c23a26", "#5a120c") + bough(98, 21.8, 84, .56, "#d9622a", "#6b200a") + mv(acorn, 40.6, 21.4, .8, 1, 70) + mv(acorn, 80, 21, .8, 1, -64) + [[51.6, 9.8], [68.4, 9.8], [60, 8.4], [55.8, 11.4], [64.4, 11.4]].map(([x, y], i) => mv(apple(i % 2 ? "#e04a34" : "#c42a26"), x, y, 1.12)).join("") + mv(apple(), 47.8, 12.6, 1) + mv(apple("#e04a34"), 72.2, 12.6, 1)
       + ol("M43.6 12H76.4L72.6 25.6H47.4Z", "#d9a860", D, .7) + pl("M48.6 13L51 25M53.6 13L54.8 25M58 13L58.4 25M62 13L61.6 25M66.4 13L65.2 25M71.4 13L69 25", "#8a5a22", .6) + pf("M68 13H75.6L72.4 25.2H66.4Z", "#8a5a22", op(.4)) + bx(42.6, 11, 34.8, 2.6, "#eac07a", st(D, .6) + " rx='1.2'") + ol("M45.4 18.6L46 20.8H74L74.6 18.6Z", "#eac07a", D, .5) + pl("M43.8 11.7H64M46.6 19.2H64", "#fff0c4", .6) + pl("M43 12.6C39.6 12 39.6 17.4 44.4 16.6M77 12.6C80.4 12 80.4 17.4 75.6 16.6", "#8a5a22", 1.1));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Hanukkah: the gold cord of the curtains runs all round the edge, silver with blue enameled stars round the screen; keys like the woven runner, a
-  // dreidel and gelt below
-  ART.hanukkah = () => { const G = "#e3b548", L = "#fff0b4", D = "#6e4a0e", N = "#122a66", B = "#2f5cc0", S = "#dfe5f0", SD = "#6c7896";
-    const twist = ol("M-4.6 9.2C-4.4 5.6 -1.4 5.8 -.4 2.2C.6 1.2 4 1.2 4.6 2.2C4.6 5.6 1.4 5.6 .6 9C-.4 10 -4 10 -4.6 9.2Z", G, D, .6) + pl("M-3.4 8.4C-3 6 -.4 5.8 .8 2.6", L, .9) + pl("M-1.6 9C-.8 6.4 1.6 5.8 2.8 2.6", "#a87a1c", .5);
-    const rim = rimOf(N, [[.5, .9, "#4a72cc"], [10.6, .8, "#4a72cc"]], 6, twist, 8);
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Hanukkah: keys like the woven runner, a dreidel and gelt below
+  ART.hanukkah = () => { const G = "#e3b548", L = "#fff0b4", D = "#6e4a0e", B = "#2f5cc0";
     // a Star of David: two triangles, each over and under the other
     const magen = (r, c, w, x = 0, y = 0) => { const p = (a, q = r) => `${r1((x + Math.sin(a) * q) * 10) / 10} ${r1((y - Math.cos(a) * q) * 10) / 10}`, k = Math.PI / 3; return pl(`M${p(0)}L${p(2 * k)}L${p(4 * k)}ZM${p(k)}L${p(3 * k)}L${p(5 * k)}Z`, c, w); };
-    const boss = (x, y, r) => ci(x, y, r + .7, "#fff", st(SD, .5)) + ci(x, y, r, B, st("#17357c", .4)) + (r > 3 ? magen(r * .84, "#fff", .55, x, y) : pf(magen(r * .84, "", 1, x, y).match(/d='([^']+)/)[1], "#fff")), roll = x => pl(`M${x - 2.4} 5.4C${x - 1.6} 6.4 ${x - .2} 5.6 ${x} 4S${x + 1.6} 1.8 ${x + 2.4} 2.8M${x - 2.4} 2.8Q${x - 1.4} 2.4 ${x - 1.2} 3.6M${x + 2.4} 5.4Q${x + 1.4} 5.8 ${x + 1.2} 4.6`, SD, .6);
-    const frame = frameOf(S, [[.4, .8, "#fff"], [.9, .4, SD], [7.6, .8, SD]], roll(5) + roll(15) + boss(0, 4.1, 2.2) + boss(10, 4.1, 2.2) + boss(20, 4.1, 2.2), pl("M4.1 21V11A7 7 0 0 1 11 4.1H21", SD, .5) + boss(6.4, 6.4, 3.9) + boss(4.1, 20, 2.2) + boss(20, 4.1, 2.2) + ci(4.1, 14.4, .9, B) + ci(14.4, 4.1, .9, B));
     // the menorah: eight branches at one height and the shamash above them
     // the street outside; roofs under snow
     const coin = (x, y, r = 3.2) => el(x, y, r, r * .52, D) + el(x, y - .5, r, r * .52, G, st(D, .4)) + `<ellipse cx='${x}' cy='${y - .5}' rx='${r1(r * .68)}' ry='${r1(r * .33)}' fill='none' ${st("#a87a1c", .35)}/>`, stack = (x, y, n, r) => rep(n, i => coin(x + (i % 2 ? .4 : 0), r1(y - i * 1.5), r));
@@ -246,17 +177,11 @@
     const drd = ol("M-1.4 -17.6H1.4V-12H-1.4Z", "#d9a441", D, .5) + pl("M-.6 -17V-12.6", L, .5) + ol("M-7 -11.6L1.6 -13L7.4 -11L-1.4 -9.2Z", "#7fa4ee", "#142a68", .6) + ol("M-7 -11.6L-1.4 -9.2V-1.2L-5.6 -4.2C-6.8 -5.4 -7 -7 -7 -8.4Z", "#1f459f", "#142a68", .6) + ol("M-1.4 -9.2L7.4 -11V-7.6C7.4 -5.6 6.6 -4.6 5 -3.6L-1.4 -1.2Z", B, "#142a68", .6) + ol("M-5.6 -4.2L-1.4 -1.2L5 -3.6L-1 1.4Z", "#17357c", "#142a68", .5);
     const gimel = pl("M1.4 -8L4.2 -8.6V-5L5.2 -3.9M4.1 -5L1.6 -3.8", L, 1), hei = pl("M-6 -9.5L-2.5 -8V-3.4M-5.3 -7.4V-5", L, .8);
     const ft = foot(stack(34, 23.6, 3, 5.4) + stack(24, 24.4, 1, 4.6) + stack(86, 23.6, 4, 5.4) + stack(96.6, 24.4, 2, 4.8) + mv(drd + gimel + hei, 60, 23.4, 1.22, 1, 9) + stack(45.4, 24.4, 1, 5) + stack(74.8, 24.6, 1, 5));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
-  // Christmas: a fir garland wound with red ribbon and hung with baubles all round the edge, a candy cane with holly round the screen; snow lies on the
-  // number keys, and presents stand under them all
-  ART.xmas = () => { const R = "#c8283a", RD = "#6e0f1c", G = "#e2b33c", GL = "#ffe9a6", F = "#2f7d46", FD = "#0c2e1a", FL = "#6fb878", W = "#fffaf0";
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+  // Christmas: snow lies on the number keys, and presents stand under them all
+  ART.xmas = () => { const R = "#c8283a", RD = "#6e0f1c", G = "#e2b33c", GL = "#ffe9a6", F = "#2f7d46", FD = "#0c2e1a", W = "#fffaf0";
     // one stretch of garland: needles sweep along it on both sides, then a turn of ribbon and a bauble
-    const nd = (x, k) => `M${x} 5.5q1.6 ${-1.4 * k} 2.2 ${-4.4 * k}M${x + 1.2} 5.5q2 ${-1 * k} 3.4 ${-3.6 * k}`, run = [-8, -5.6, -3.2, -.8, 1.6, 4, 6.4], ball = (x, y, c, d, l) => ci(x, y, 1.7, c, st(d, .45)) + pl(`M${x - .8} ${y - .3}Q${x - .7} ${y - .9} ${x - .2} ${y - 1}`, l, .6) + bx(x - .5, y - 2.3, 1, .8, G);
-    const rim = rimOf("#123f24", [[5.5, 5, "#1c5c33"]], 2, pl(run.map(x => nd(x, 1) + nd(x + .8, -1)).join(""), FD, 1.7) + pl(run.map(x => nd(x, 1) + nd(x + .8, -1)).join(""), F, .9) + pl(run.map(x => nd(x + .5, 1)).join(""), FL, .5) + ol("M-7.2 9.8C-6 6.4 -4.4 3.6 -3.8 .8L-.8 .8C-1.2 4 -2.8 7 -4 9.8Z", R, RD, .5) + pl("M-5.8 8.8C-4.8 6 -3.4 3.6 -2.8 1.4", "#ff8a90", .6) + ball(1.4, 7.4, G, "#7a5410", "#fff") + ball(4.8, 3.6, R, RD, "#ffc0c0"), 3);
     // the candy cane, round like a stick; holly in the corners
-    const stripe = (x, w, c) => pf(`M${x} 0H${x + w}L${x + w - 4} 8H${x - 4}Z`, c), holly = "M0 0C1 -1.4 1 -2.4 2.6 -2.6C3 -1.6 3.6 -2.2 4.6 -3.2C5 -2 5.8 -2 7.4 -2.6C7 -1.4 7.6 -.8 9 0C7.6 .8 7 1.4 7.4 2.6C5.8 2 5 2 4.6 3.2C3.6 2.2 3 1.6 2.6 2.6C1 2.4 1 1.4 0 0Z", hl = a => `<g transform='translate(6 6) rotate(${a})'>${ol(holly, F, FD, .5) + pl("M.6 0H7.6", FL, .5)}</g>`;
-    const cane = x => stripe(x, 4.6, R) + stripe(x + 6.4, 1, "#e06a74"), frame = frameOf(W, [], cane(0) + cane(10) + cane(20) + pl("M0 1.7H20", "#fff", 1.2, op(.6)) + pl("M0 6.8H20", "#5a1420", 2.4, op(.22)) + pl("M0 .3H20M0 7.7H20", RD, .6),
-      cane(10) + cane(20) + `<g transform='matrix(0 -1 1 0 0 20)'>${cane(-10) + cane(0)}</g>` + pl("M1.7 20V10A8.3 8.3 0 0 1 10 1.7H20", "#fff", 1.2, op(.6)) + pl("M6.8 20V11A4.2 4.2 0 0 1 11 6.8H20", "#5a1420", 2.4, op(.22)) + pl("M7.7 20V11A3.3 3.3 0 0 1 11 7.7H20M.3 20V10A9.7 9.7 0 0 1 10 .3H20", RD, .6) + hl(4) + hl(86) + [[5.4, 6.8], [7.2, 5.4], [5, 4.6]].map(([x, y]) => ci(x, y, 1.35, R, st(RD, .4)) + ci(x - .4, y - .4, .4, "#ffc0c0")).join(""));
     // the street
     const pine = (s, x, y) => mv(ol("M0 -15L3.4 -9.6H2L4.6 -5.4H2.6L5.4 -1.4H-5.4L-2.6 -5.4H-4.6L-2 -9.6H-3.4Z", "#2a6a4a", FD, .5) + pl("M-.4 -13.6L-2.4 -10.4M-1.4 -9L-3.4 -6M-2 -4.8L-4.2 -2", "#fff", 1) + pl("M0 -1.2V0", "#4a2a18", 1.4), x, y, s);
     const gift = (x, y, w, h, c, d, b) => bx(x, y - h, w, h, c, st(d, .6)) + bx(x + w * .78, y - h, w * .22, h, d, op(.35)) + bx(x + w * .4, y - h, w * .2, h, b, st(d, .3)) + ol(`M${r1(x + w / 2)} ${y - h}C${r1(x + w * .2)} ${r1(y - h - w * .1)} ${r1(x + w * .06)} ${r1(y - h - w * .36)} ${r1(x + w * .24)} ${r1(y - h - w * .36)}S${r1(x + w * .46)} ${r1(y - h - w * .16)} ${r1(x + w / 2)} ${y - h}C${r1(x + w * .54)} ${r1(y - h - w * .16)} ${r1(x + w * .58)} ${r1(y - h - w * .36)} ${r1(x + w * .76)} ${r1(y - h - w * .36)}S${r1(x + w * .8)} ${r1(y - h - w * .1)} ${r1(x + w / 2)} ${y - h}Z`, b, d, .5) + pl(`M${x + .9} ${y - h + 1}V${y - 1}`, "#fff", .5, op(.6));
@@ -266,34 +191,24 @@
     const knit = (n, y, k) => rep(n, i => `M${i * 6 + .5} ${y}l2.5 ${2.6 * k}l2.5 ${-2.6 * k}`), dl = big(pl(knit(10, 2.4, 1) + knit(10, 41.6, -1), W, 1.5, op(.9)) + pf(rep(7, i => `M${1 + i * 9} 8.4l1.8 -1.6l1.8 1.6l-1.8 1.6ZM${1 + i * 9} 35.6l1.8 -1.6l1.8 1.6l-1.8 1.6Z`), W, op(.75))), sh = small(pl(knit(8, 1.8, 1) + knit(8, 28.2, -1), W, 1.3, op(.85)));
     const fn = small(inlay(48, 30, G, .4, {rx: 6.5, pad: 2.8, lw: .8})), eq = big(bx(25, 1.6, 6, 4, "#c99322", st("#7a5410", .8)) + ci(28, 23.4, 17.6, "#efc552", st("#7a5410", 1.2)) + pl("M11.6 17.6L15.4 13.6L19.2 17.6L23 13.6L26.8 17.6L30.6 13.6L34.4 17.6L38.2 13.6L43.6 17.6M12.6 31.6H43.4M14.4 34.4H41.6", R, 1.3) + pl("M15.4 20.6C15.6 14 19.6 9.6 24.4 8.2", "#fff6d0", 1.5));
     const ft = foot(ol("M12 26C18 22.6 28 23.6 36 22.6C50 21 74 21 86 22.6C94 23.4 102 22.8 108 26Z", "#fff", "#9fb4d8", .7) + pine(1.24, 27, 24.4) + pine(1, 95, 24.4) + gift(47, 23.6, 15, 14.6, R, RD, G) + gift(65, 23.8, 13.6, 10, "#3f7fc8", "#173a6e", W) + gift(36, 24.4, 11.6, 8.4, F, FD, GL) + gift(59, 25, 8.4, 6, G, "#7a5410", R) + gift(79.6, 24.8, 7.6, 5.6, W, "#8a6a4a", R));
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: ft}; };
+    return {nm, op: opk, fn, dl, sh, eq, foot: ft}; };
 })();
 (() => {
-  const {ART, PARTS, sv, pf, pl, ci, op, r1, mv, around, bend, arc, winding, rep, both, rnd, inlay, big, small, foot} = SBCALCART;
-  // a shape and a dot with their outline, a line round a corner of the rim, the frame's corner and lines round it at some depths
-  const po = (d, f, s, w = .5) => pf(d, f, `stroke='${s}' stroke-width='${w}' stroke-linejoin='round'`), co = (x, y, r, f, s, w = .5) => ci(x, y, r, f, `stroke='${s}' stroke-width='${w}'`), ln = (d, c, w) => pl(arc(30, d), c, w), FB = "M0 20V9A9 9 0 0 1 9 0H20V8H11A3 3 0 0 0 8 11V20Z",
-    fc = (...L) => L.map(d => { const c = d < 5 ? 9 : 11, r = r1(c - d); return `M${d} 20V${c}A${r} ${r} 0 0 1 ${c} ${d}H20`; }).join("");
+  const {ART, pf, pl, ci, op, r1, mv, rep, both, inlay, big, small, foot} = SBCALCART;
+  // a shape and a dot with their outline
+  const po = (d, f, s, w = .5) => pf(d, f, `stroke='${s}' stroke-width='${w}' stroke-linejoin='round'`), co = (x, y, r, f, s, w = .5) => ci(x, y, r, f, `stroke='${s}' stroke-width='${w}'`);
   // n cells of an edge pattern turned round a corner (f(i) draws cell i as on the straight edge), and one wedge of a corner ring
-  let cut = 0;
-  const clip = (d, g) => `<clipPath id='k${++cut}'><path d='${d}'/></clipPath><g clip-path='url(#k${cut})'>${g}</g>`, turn = (n, f, a = -2, b = n + 1, w = 12) => clip(bend(30, w), rep(b - a, i => `<g transform='rotate(${r1(-90 + (i + a) * 90 / n)} 30 30) translate(30 0)'>${f(i + a)}</g>`));
-  const wedge = (a, b, R, r) => { const p = (t, q) => `${r1(30 - Math.cos(t * Math.PI / 180) * q)} ${r1(30 - Math.sin(t * Math.PI / 180) * q)}`; return `M${p(a, R)}L${p(b, R)}L${p(b, r)}L${p(a, r)}Z`; };
   // a line of print stitched in both directions: the same drawing in the four corners of a key
   const corners = (w, h, g, which = [0, 1, 2, 3]) => which.map(i => `<g transform='translate(${i % 2 ? w : 0} ${i > 1 ? h : 0}) scale(${i % 2 ? -1 : 1} ${i > 1 ? -1 : 1})'>${g}</g>`).join("");
 
-  // Spring: a willow flower basket. A rolled willow border round the edge, painted tulips round the screen; number keys are old Dutch tiles, the = sits in
-  // a daffodil, and tulips grow in wooden shoes
-  ART.spring = () => { const D = "#6b4218", W = ["#cf9a55", "#b9803c"], P = {r: ["#e2475c", "#b32a44", "#f58a90"], y: ["#f7c62f", "#d1931a", "#ffe98a"], p: ["#f58ab4", "#cf5488", "#ffc6da"], v: ["#8d63cf", "#6440a2", "#bd9cec"], o: ["#f58a3c", "#c65c1a", "#ffbe80"]}, G = "#4e9a3e", GD = "#2c6a2a", GL = "#8cc866";
+  // Spring: a willow flower basket. Number keys are old Dutch tiles, the = sits in a daffodil, and tulips grow in wooden shoes
+  ART.spring = () => { const P = {r: ["#e2475c", "#b32a44", "#f58a90"], y: ["#f7c62f", "#d1931a", "#ffe98a"], p: ["#f58ab4", "#cf5488", "#ffc6da"], v: ["#8d63cf", "#6440a2", "#bd9cec"], o: ["#f58a3c", "#c65c1a", "#ffbe80"]}, G = "#4e9a3e", GD = "#2c6a2a", GL = "#8cc866";
     // two willow rods that roll over the edge together
-    const rod = i => { const d = "M-3 11.6C2 11.6 3.4 9.6 5.4 5.8C7.4 2 9.4 .4 14 .2"; return pl(d, D, 6) + pl(d, W[(i + 8) % 2], 4.8) + pl("M-3.6 10.4C.4 10.3 2.2 8.6 4 5C5.6 2 8 -.6 12 -.9", "#f0cd8e", .9) + pl("M-2 12C2.6 12 4.2 10 6 6.2C8 2.4 9.8 1 13.6 .9", D, .6, op(.75)); };
-    const rim = around(30, pf("M0 0H30V11H0Z", D) + clip("M0 0H30V11.4H0Z", rep(7, i => mv(rod(i), i * 7.5 - 15, 0))) + pl("M0 11.3H30M0 .5H30", D), pf(bend(30, 11), D) + turn(6, rod, -2, 7, 11.4) + ln(11.3, D) + ln(.5, D));
     // a tulip: two outer petals behind, the inner one in front; its foot is at (0, 0) and it is 11 high
     const head = ([c, d, l]) => po("M0 0C-4.4 0 -5.4 -3.4 -5 -6.8C-4.8 -8.8 -4.2 -10 -3.6 -11C-2 -9.8 -.8 -8.6 0 -7C.8 -8.6 2 -9.8 3.6 -11C4.2 -10 4.8 -8.8 5 -6.8C5.4 -3.4 4.4 0 0 0Z", d, d) + pf("M0 0C-4.2 0 -5 -3.4 -4.6 -6.8C-4.4 -8.6 -4 -9.6 -3.5 -10.4C-2.6 -7.6 -2.8 -3.4 0 0Z", c) + po("M0 -.2C-3.2 -2 -3.2 -7.2 0 -11.4C3.2 -7.2 3.2 -2 0 -.2Z", c, d, .45) + pl("M-3.7 -3.4C-4 -5 -3.9 -6.8 -3.6 -8.2M-.9 -3.4C-1.3 -5.2 -1 -7.4 -.1 -9.2", l, .9);
     const tulip = (c, h) => pl(`M0 0V${-h}`, GD, 1.7) + pl(`M-.2 0V${-h}`, GL, .8) + mv(head(P[c]), 0, -h + .4, .82);
     const blade = po("M0 0C-3 -3 -5.4 -7 -5.6 -12.6C-2.4 -10 -.2 -5.6 1.2 0Z", G, GD) + pl("M-.2 -.6C-2 -3.8 -3.8 -7.4 -4.9 -11", GL, .7);
     // round the screen: a green painted frame with a row of tulips on cream
-    const bud = c => pl("M0 7V4.4", GD, .8) + pf("M0 6.8C-1.4 6.6 -2.8 5.4 -3.2 3.6C-1.6 3.8 -.4 5 0 6.8C.4 5 1.6 3.8 3.2 3.6C2.8 5.4 1.4 6.6 0 6.8Z", G) + po("M0 4.9C-1.9 4.9 -2.2 3 -1.7 1.3L-.8 2.4L0 .9L.8 2.4L1.7 1.3C2.2 3 1.9 4.9 0 4.9Z", P[c][0], P[c][1], .4);
-    const frame = around(20, pf("M0 0H20V8H0Z", "#2f5128") + pf("M0 .9H20V7H0Z", "#fff8e6") + mv(bud("p"), 5, 0) + mv(bud("y"), 15, 0) + pl("M0 .35H20", "#6f9a5c", .7) + pl("M0 7.7H20", "#1d3718", .7),
-      pf(FB, "#2f5128") + pf("M.9 20V9.6H7V20ZM20 .9H9.6V7H20Z", "#fff8e6") + mv(bud("y"), 15, 0) + mv(bud("p"), 0, 15, 1, 1, -90) + pl(fc(7.65), "#1d3718", .7) + pl(fc(.35), "#6f9a5c", .7) + rep(6, i => mv(pf("M0 -.4C-1.5 -1.4 -1.3 -3 0 -3.7C1.3 -3 1.5 -1.4 0 -.4Z", i % 2 ? "#ffd0e0" : "#f58ab4"), 5.3, 5.3, 1, 1, i * 60)) + ci(5.3, 5.3, .9, "#ffe27a"));
     let fields = ""; [..."yprvoyrpvyrpoyvrpyvropyrvpoyr"].forEach((c, i) => { const x = -278 + i * 30; fields += pf(`M157 12L${x} 32H${x + 21}Z`, P[c][0]) + `<path d='M157 12L${x + 6} 32M157 12L${x + 14} 32' stroke='${P[c][2]}' stroke-width='1' stroke-dasharray='.9 .9'/><path d='M157 12L${x + 20} 32' stroke='${P[c][1]}' stroke-width='.8'/>`; });
     // the keys: Dutch tiles with their corner ornament, tulip petals, and a daffodil
     const ox = pf("M3 11.4C3.2 8.8 4.4 7.8 6 7.6C4.6 6.4 4.2 4.8 4.6 3.6C5.6 3.4 6.8 4.2 7.6 5.8C7.8 4.2 8.8 3.2 11.4 3C10.6 4.4 9.8 4.8 9.6 6C10.8 5.8 12.4 6.6 13 8C11.4 8.8 9.8 8.6 8.8 7.8C9 9.4 8.6 11 7.8 12.6C6.6 11.8 6 10.6 6.2 9.4C5 9.6 4.4 10.4 3 11.4Z", "#3f6fb5"), petals = (c, d) => both(pf("M28 42C11 42 2.6 32 3.6 16C4 10 5.6 5.6 7.8 3C11.6 7.4 14.6 12.6 15.4 18.4C13.8 27 17.6 36.6 28 42Z", c) + pl("M7.8 3C11.6 7.4 14.6 12.6 15.4 18.4C13.8 27 17.6 36.6 28 42", d, .9), 56) + pl("M6.6 14C6 22 7.6 30 13 35.6", d, .7, op(.7));
@@ -305,17 +220,11 @@
     // the foot: a pair of wooden shoes planted with tulips
     const clog = po("M31 25H10C4 25 .6 22.4 .4 18.8C.3 16.4 1.6 14.6 .4 11.8C3.4 12 4.4 14 6.8 13.7C10.4 13.2 12 10.6 15.6 10.4C18.4 10.3 19 12.6 21 13.2H30.6C33.4 13.4 34.6 16 34.6 19C34.6 22 33.4 25 31 25Z", "#f2b93a", "#8a5a14", .8) + pf("M31 25H9C3 25 0 22.6 0 19.6C3 22.4 8 22.8 14 22.6C22 22.4 30 23 34.4 20.6C34.2 23 33 25 31 25Z", "#d1912a") + pl("M2.2 13.6C3.8 14.8 5.6 15.6 8 15.1C11 14.4 12.6 12.4 15.4 12.1", "#ffe49a", .9) + pf("M19 12.6C19.6 15.4 29.6 16 32 14C28.8 12.6 21.6 13.4 19 12.6Z", "#5a3a14") + mv(pf("M0 0C-1.8 -.4 -2.6 -1.8 -2.2 -3.4L-1.1 -2.6L0 -4L1.1 -2.6L2.2 -3.4C2.6 -1.8 1.8 -.4 0 0Z", "#d8405a"), 10.4, 20.6) + pl("M10.4 20.4C9 21.2 7.6 20.8 7 19.6M10.4 20.4C11.8 21.2 13.2 20.8 13.8 19.6", "#3f8a38", .8);
     const pot = L => L.map(([x, c, h, k]) => mv(blade, x, 14.8, .62, k) + mv(tulip(c, h), x, 14.8, .82)).join("") + clog;
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: foot(mv(pot([[21.6, "p", 6, 1], [30, "r", 6.4, -1], [26, "y", 7.8, 1]]), 24.4, 0) + mv(pot([[21.6, "o", 6, 1], [30, "v", 6.4, -1], [26, "p", 7.8, -1]]), 95.6, 0, 1, -1))}; };
-  // Summer: the beach from above. A boardwalk goes round the edge and a swimming line with floats round the screen; number keys are beach towels, DEL and
-  // AC life buoys, the = a parasol, and a sand castle below
-  ART.summer = () => { const D = "#5e3a1c", T = "#0b5a6e", R = "#ee5a45", C = "#fff8ea", S = "#f7e0ae", SD = "#d9b06c", W = ["#cf9f68", "#bd8850", "#d9ad78", "#c4925a", "#b57d47"];
+    return {nm, op: opk, fn, dl, sh, eq, foot: foot(mv(pot([[21.6, "p", 6, 1], [30, "r", 6.4, -1], [26, "y", 7.8, 1]]), 24.4, 0) + mv(pot([[21.6, "o", 6, 1], [30, "v", 6.4, -1], [26, "p", 7.8, -1]]), 95.6, 0, 1, -1))}; };
+  // Summer: the beach from above. Number keys are beach towels, DEL and AC life buoys, the = a parasol, and a sand castle below
+  ART.summer = () => { const R = "#ee5a45", C = "#fff8ea", S = "#f7e0ae", SD = "#d9b06c";
     // boards laid across the walk, nailed at both ends
-    const nails = pl("M0 1.9h.01M0 9.3h.01", D, 1.1), grain = ["M1.6 2.4V8.2M4 3.4V10", "M2 4V10M3.8 1.4V6", "M1.4 1.6V5.4M4.2 5V9.8", "M2 2V9M4 6.4V9.6", "M1.8 5V9.6M3.8 1.6V7"];
-    const board = i => pf(`M.3 ${i % 2 ? .3 : 0}H5.7V${i % 3 ? 11 : 10.6}H.3Z`, W[i]) + pl("M.8 .6V10.4", "#f3d3a2", .7, op(.8)) + pl(grain[i], "#8e5f30", .5, op(.7)) + mv(nails, 3, 0), rim = around(30, pf("M0 0H30V11.6H0Z", D) + rep(5, i => mv(board(i), i * 6, 0)), pf(bend(30, 11.6), D) + rep(7, i => { const a = i * 90 / 7 + .7, b = a + 90 / 7 - 1.4; return pf(wedge(a, b, 29.9, 19.2), W[i * 2 % 5]) + pl(wedge(a + 1.2, a + 1.2, 29, 20).slice(0, -1), "#f3d3a2", .6, op(.8)) + pl(wedge(b - 3, b - 3, 28, 22).slice(0, -1), "#8e5f30", .5, op(.7)) + [28.2, 21].map(q => pl(wedge(a + 5.7, a + 5.7, q, q).slice(0, -1), D, 1.1)).join(""); }) + ln(11.4, D, .8));
     // the swimming line: a twisted rope on the water, a red and a white float by turns
-    const rope = (x, n) => rep(n, i => pl(`M${r1(x + i * 1.67)} 5L${r1(x + 1.3 + i * 1.67)} 3.2`, "#a9b9b4", .6)), fl = (c, d, l) => `<rect x='-3.1' y='-2.5' width='6.2' height='5' rx='2.2' fill='${c}' stroke='${d}' stroke-width='.6'/>` + pf("M-.8 -2.5H.8V2.5H-.8Z", d, op(.55)) + pl("M-2 -1.2H-1.4M1.2 -1.2H2", l, .9);
-    const frame = around(20, pf("M0 0H20V8H0Z", "#1590ad") + pl("M0 1.5Q2.5 .6 5 1.5T10 1.5T15 1.5T20 1.5M0 6.6Q2.5 5.7 5 6.6T10 6.6T15 6.6T20 6.6", "#8fe0ea", .6, op(.75)) + pf("M0 3H20V5.2H0Z", "#fdf8ea") + rope(0, 12) + pl("M0 5.4H20", T, .5) + mv(fl(R, "#a5301f", "#ffc0b0"), 5, 4.1) + mv(fl(C, "#b8a684", "#fff"), 15, 4.1) + pl("M0 .3H20M0 7.7H20", T, .7),
-      pf(FB, "#1590ad") + [[T, 2.9], ["#fdf8ea", 2.2]].map(([c, w]) => pl("M4.1 20V11A7 7 0 0 1 11 4.1H20", c, w)).join("") + pl("M10 1.5T15 1.5T20 1.5M10 6.6T15 6.6T20 6.6M1.5 20Q.6 17.5 1.5 15T1.5 10M6.6 20Q5.7 17.5 6.6 15", "#8fe0ea", .6, op(.75)) + mv(rope(1, 6), 10, 0) + mv(rope(0, 5), 0, 20, 1, 1, -90) + mv(fl(R, "#a5301f", "#ffc0b0"), 4.1, 15, 1, 1, -90) + mv(fl(C, "#b8a684", "#fff"), 15, 4.1) + pl(fc(.35, 7.65), T, .7) + co(6.3, 6.3, 3.7, "#ffcc33", "#a8741a", .7) + ci(6.3, 6.3, 1.4, "#a8741a", op(.7)) + pl("M3.9 5.6A2.6 2.6 0 0 1 5.6 3.9", "#fff3c4", 1));
     // a parasol from above: n panels by turns in two colors, lit from the top left, its pole's cap in the middle
     const star = po("M0 -4.4L1.2 -1.5L4.2 -1.4L1.9 .6L2.7 3.6L0 1.9L-2.7 3.6L-1.9 .6L-4.2 -1.4L-1.2 -1.5Z", "#f08a4a", "#a84a1c") + pl("M0 -2.8V0M2.6 -.8L0 0M1.7 2.3L0 0M-1.7 2.3L0 0M-2.6 -.8L0 0", "#ffd0a0", .5);
     // the keys: towels, ripples in the sand, life buoys, sailcloth with a stitched seam, a parasol
@@ -328,21 +237,14 @@
     const wall = (x, w, y) => po(`M${x} 25V${y}h${w * .2}v2h${w * .2}v-2h${w * .2}v2h${w * .2}v-2h${w * .2}V25Z`, "#ecc682", "#9a6a2c", .7) + pf(`M${x + w * .66} 24.6V${y + 2}h${w * .14}v-2h${w * .2}V24.6Z`, "#c9984e", op(.65));
     const castle = pl("M60 6V.8", "#8a5a2c", .9) + po("M60.4 .6L67 2.6L60.4 4.6Z", R, "#a5301f", .4) + wall(53, 14, 6) + wall(44, 10, 12) + wall(66, 10, 12) + pf("M57.4 25V19.4A2.6 2.6 0 0 1 62.6 19.4V25ZM58.8 12V10.4A1.2 1.2 0 0 1 61.2 10.4V12ZM48 18V16.4A1 1 0 0 1 50 16.4V18ZM70 18V16.4A1 1 0 0 1 72 16.4V18Z", "#8a5a2a");
     const pail = pl("M85 16C85 11.6 95 11.6 95 16", "#8a6a1a", .9) + po("M84.4 16H95.6L94.2 25H85.8Z", "#ffcc33", "#a8741a", .7) + pf("M92.4 16.4H95.2L93.9 24.6H91.8Z", "#e0a21f") + po("M84 15H96V17H84Z", "#ffe08a", "#a8741a"), spade = `<g transform='rotate(-20 31 25)'>` + pl("M31 17V8.4M28.8 8H33.2", "#c23c2a", 1.8) + po("M28.2 16.6H33.8V21.6C33.8 24 32 26 31 27C30 26 28.2 24 28.2 21.6Z", R, "#a5301f", .6) + pl("M29.6 18V22", "#ffc0b0", .8) + "</g>";
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: foot(spade + pail + castle + po("M14 26C24 23.4 34 24.6 44 23.6C54 22.8 66 22.8 76 23.6C86 24.4 96 23.2 106 26Z", S, "#b98a4a", .6) + pl("M26 25.2C30 24.6 34 25.4 38 24.8M70 25C75 24.4 80 25.2 84 24.8", SD, .6))}; };
-  // Autumn: carved walnut with oak leaves and acorns round the edge, birch poles lashed together round the screen; slices of wood for + and -, the = is a
-  // pumpkin
-  ART.autumn = () => { const D = "#2e1406", N = "#5c2e14", H = "#d9995a", M = "#a3622c";
+    return {nm, op: opk, fn, dl, sh, eq, foot: foot(spade + pail + castle + po("M14 26C24 23.4 34 24.6 44 23.6C54 22.8 66 22.8 76 23.6C86 24.4 96 23.2 106 26Z", S, "#b98a4a", .6) + pl("M26 25.2C30 24.6 34 25.4 38 24.8M70 25C75 24.4 80 25.2 84 24.8", SD, .6))}; };
+  // Autumn: slices of wood for + and -, the = is a pumpkin
+  ART.autumn = () => {
     // an oak leaf: rounded lobes, four on each side; its stalk ends at (0, 0), it is 13 long and points right
     const oak = (f, d, l) => po("M0 -.4L2.2 -.5C2.6 -2.2 4.2 -2.4 4.6 -1.4C4.8 -3.4 7 -3.8 7.4 -2.1C7.8 -3.7 9.8 -3.6 9.9 -1.8C11 -2.6 12.8 -1.4 12.8 0C12.8 1.4 11 2.6 9.9 1.8C9.8 3.6 7.8 3.7 7.4 2.1C7 3.8 4.8 3.4 4.6 1.4C4.2 2.4 2.6 2.2 2.2 .5L0 .4Z", f, d, .6) + pl("M.6 0H11.4M4.2 0L5.8 -1.8M4.2 0L5.8 1.8M7 0L8.6 -1.9M7 0L8.6 1.9", l, .55);
     // an acorn hanging down from (0, 0), 8 long
     const acorn = (f, d, l, c, cl) => pl("M0 0C.2 -.9 .1 -1.5 -.5 -2.2", c, .9) + po("M-2.4 2.4C-2.4 5 -1.4 6.6 0 7.8C1.4 6.6 2.4 5 2.4 2.4Z", f, d) + pl("M-1.3 3.4C-1.2 4.6 -.9 5.4 -.4 6", l, .8) + po("M-3 2.8C-3.2 .8 -1.6 -.1 0 -.1C1.6 -.1 3.2 .8 3 2.8C1.4 3.3 -1.4 3.3 -3 2.8Z", c, d) + pl("M-2.2 1.6C-1 2.2 1 2.2 2.2 1.6M-1.2 .7C-.4 1.1 .4 1.1 1.2 .7", cl, .5);
-    const vine = pl("M0 5.6C5 2.4 10 2.4 15 5.6S25 8.8 30 5.6", D, 2.2) + pl("M0 5.4C5 2.2 10 2.2 15 5.4S25 8.6 30 5.4", H, 1.2), cl = oak("#c07c3e", D, "#f0c084"), ca = mv(acorn("#cf8f4c", D, "#f7d3a0", "#9a5a28", "#e0a868"), 0, 0, .82, 1, -14), stem = pl("M0 0C1 -1 1.6 -1.6 1.4 -2.6", H, .9), young = mv(cl, 0, 0, .5, 1, -40);
-    const bow = (t, y, g) => `<g transform='rotate(${r1(90 * t - 90)} 30 30) translate(30 ${y})'>${g}</g>`, ground = pf("M0 0H30V11H0Z", N) + pl("M0 2.6H12M17 3.4H30M0 8.8H8M12 9.2H26", "#44200c", .6), rim = around(30, ground + vine + mv(cl, 1.5, 6.2, .92, 1, 7) + mv(stem, 20, 5.4) + mv(ca, 20.8, 2.3) + mv(young, 23.4, 5.2) + pf("M0 0H30V1.2H0Z", M) + pl("M0 .3H30", H, .7) + pf("M0 10.1H30V11.2H0Z", M) + pl("M0 10H30M0 11.4H30", D, .7),
-      pf(bend(30, 11), N) + [[D, 2.2, .2], [H, 1.2, 0]].map(([c, w, y]) => pl(`M${rep(17, i => { const t = i / 16, a = t * Math.PI / 2, q = 24.6 - y + 2.3 * Math.sin(t * 2 * Math.PI); return `${i ? "L" : ""}${r1(30 - Math.cos(a) * q)} ${r1(30 - Math.sin(a) * q)}`; })}`, c, w)).join("") + bow(.24, 6.7, mv(cl, -5.6, -.4, .92, 1, 6)) + bow(.72, 5.2, mv(stem, -1, 0) + mv(ca, 0, -3.2)) + bow(.8, 5, young) + ln(.6, M, 1.2) + ln(.3, H, .7) + ln(10.6, M, 1.1) + ln(10, D, .7) + ln(11.4, D, .7));
     // round the screen: birch poles, one laid over the other at each corner and tied with twine
-    const bark = "M2 .6V2.4M4.6 3.4V5.8M6 1V1.8M9.2 4.6V7.2M11 .8V3M13.6 5V6.4M15.4 1.4V2.2M17 3.6V6.6M18.8 .8V2", pole = pf("M0 .3H20V7.7H0Z", "#efe5d2") + pf("M0 5.2H20V7.7H0Z", "#c9b593") + pf("M0 .3H20V1.4H0Z", "#fffaf0") + pl(bark, "#5a4634", .7) + pf("M7 7.4C7.4 5.6 8.8 5.4 9.6 7.4ZM12 .6C12.6 2 13.8 2 14.4 .6Z", "#3e2a1c") + pl("M0 .3H20M0 7.7H20", "#6e543c", .6);
-    const tie = d => pl(d, "#7a5420", 1.7) + pl(d, "#dcae62", 1), twine = tie("M1.4 7.6L3.6 .5") + tie("M3.3 7.4L5.5 .5") + tie("M5.2 7.2L7.4 .5") + tie("M.8 2.4L7.6 5.8");
-    const frame = around(20, pole, mv(pole, 0, 20, 1, 1, -90) + pf("M8 8V9.4H.2V8Z", "#3e2a1c", op(.35)) + pf("M1.6 .3H20V7.7H1.6C-.2 6.4 -.2 1.6 1.6 .3Z", "#efe5d2") + pf("M1 5.2H20V7.7H1.6C1 7 .8 6.2 1 5.2Z", "#c9b593") + pl("M11 .8V3M13.6 5V6.4M15.4 1.4V2.2M17 3.6V6.6M18.8 .8V2M9.6 3.6V5", "#5a4634", .7) + pl("M20 .3H1.6C-.2 1.6 -.2 6.4 1.6 7.7H20", "#6e543c", .6) + twine);
     // the keys: a pressed leaf on paper, year rings, wood grain, and the pumpkin
     const nm = big(inlay(56, 44, "#c98a4a", .45, {pad: 3, rx: 7, lw: .9}) + `<g opacity='.8'>${[[51.4, 40, -142], [4.6, 4, 38]].map(([x, y, a]) => mv(oak("#e39a4e", "#b4642a", "#a8561e"), x, y, .98, 1, a)).join("")}</g>`);
     const opk = big(pl("M6 9C5 4.6 9 2.6 14 3C24 2.4 34 3.4 43 2.8C49 2.6 52.6 5 52.2 10C53 18 52 26 52.6 34C52.4 39.4 49 41.4 43 41C33 41.8 23 40.6 13 41.2C7 41.4 3.4 39.4 3.8 33C3 25 4.4 17 6 9ZM9.6 11C9 7.6 12 6 16 6.4C25 5.8 34 6.8 42 6.2C46.6 6.2 49.2 8.4 48.8 12C49.6 18.6 48.6 26 49 32.4C49 36.4 46.6 38 42 37.6C33 38.4 24 37.2 15 37.8C10.4 38 7.2 36.4 7.4 32C6.8 25 8.2 17.6 9.6 11Z", "#a8641e", .9, op(.5)) + pl("M52.4 22.4L42.6 21.6M52.4 23.4L45 23.4", "#8a4a12", .7, op(.6)));
@@ -352,21 +254,11 @@
     // the foot: mushrooms, acorns and fallen leaves
     const cap = po("M-2.4 0C-2 -3 -1.8 -5.6 -1.8 -8H1.8C1.8 -5.6 2 -3 2.6 0C1.2 .7 -1.2 .7 -2.4 0Z", "#f3e2c4", "#8a6238", .6) + pf("M.6 -8H1.8C1.8 -5.6 2 -3 2.6 0L.8 .4Z", "#cda878", op(.8)) + po("M-7.6 -8C-7.4 -13 -3.6 -15.4 0 -15.4C3.6 -15.4 7.4 -13 7.6 -8C4.4 -6.4 -4.4 -6.4 -7.6 -8Z", "#b8602a", "#5e2a0e", .7) + po("M-7.6 -8C-4.4 -9.6 4.4 -9.6 7.6 -8C4.4 -6.4 -4.4 -6.4 -7.6 -8Z", "#e6c694", "#5e2a0e", .4) + pl("M-4.8 -11.4C-4 -12.8 -2.8 -13.6 -1.2 -13.9", "#f0a870", 1.1);
     const oL = (x, y, a, s, c) => mv(oak(c, "#6e2408", "#ffd9a0"), x, y, s, 1, a), A = acorn("#c98a3c", "#5e3410", "#ffe0a8", "#7a4a22", "#c98a4e");
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: foot(oL(43, 23.4, 184, 1.5, "#e07a2a") + oL(76, 23.4, -4, 1.5, "#d8432a") + mv(cap, 61, 24.4, 1.34) + mv(cap, 48.6, 24.8, .82, -1) + mv(cap, 71.6, 24.8, .66) + oL(54, 25, 190, 1.2, "#e8a83a") + oL(66, 25.2, -8, 1.2, "#e8a83a") + mv(A, 36.6, 15.8, 1.05, 1, 24) + mv(A, 84, 15.8, 1.05, 1, -30))}; };
-  // Winter: blocks of clear ice round the edge, a red and white knitted scarf round the screen; snow lies on the keys, frost grows on the number keys, the
-  // = is a snowflake
-  ART.winter = () => { const D = "#5f86ba", R = "#c23a34", RD = "#7e1c1c", S = "#ffffff";
+    return {nm, op: opk, fn, dl, sh, eq, foot: foot(oL(43, 23.4, 184, 1.5, "#e07a2a") + oL(76, 23.4, -4, 1.5, "#d8432a") + mv(cap, 61, 24.4, 1.34) + mv(cap, 48.6, 24.8, .82, -1) + mv(cap, 71.6, 24.8, .66) + oL(54, 25, 190, 1.2, "#e8a83a") + oL(66, 25.2, -8, 1.2, "#e8a83a") + mv(A, 36.6, 15.8, 1.05, 1, 24) + mv(A, 84, 15.8, 1.05, 1, -30))}; };
+  // Winter: blocks of clear ice round the edge; snow lies on the keys, frost grows on the number keys, the = is a snowflake
+  ART.winter = () => { const RD = "#7e1c1c", S = "#ffffff";
     // a block of ice, w wide: lit on top and on the left, dark below, with a crack in it, and snow lying along the outside
-    const ice = (w, a, crack) => po(`M.5 1H${w - .5}V10.8H.5Z`, a, D, .8) + pf(`M1 1.4H${w - 1}L${w - 3} 3.6H3V8.4L1 10.4Z`, "#fff", op(.62)) + pf(`M1 10.4H${w - 1}V1.4L${w - 3} 3.6V8.4H3Z`, "#5b8cc8", op(.45)) + (crack ? pl(crack, "#4f82c0", .5, op(.75)) + pl(crack, "#fff", .5, "opacity='.9' transform='translate(-.4 -.5)'") : "");
-    const snow = "M0 0H30V2.4C28.6 3.2 27.4 2 26 2.6C24 3.6 22.6 4.2 20.8 3C19 1.8 17.6 2.6 16 2.8C14 3 13 1.8 11.4 2.2C9.4 2.6 8.8 4.4 6.6 4.2C4.4 4 3.8 2 2 2C1.2 2 .6 2.2 0 2.4Z", cr = "M3.4 9.6L5 8L4.8 6.8L7.2 5.2L7 4";
-    const rim = around(30, pf("M0 .5H30V11.2H0Z", D) + ice(16.4, "#bcd9f4", cr) + mv(ice(13.6, "#a9cbee"), 16.4, 0) + po(snow, S, "#8fb2d8") + pl("M0 .25H30", "#a9c1dc", .5),
-      pf(bend(30, 11.2), D) + [0, 1, 2].map(i => { const a = i * 30 + .8, b = a + 28.4, q = (t, r) => `${r1(30 - Math.cos(t * Math.PI / 180) * r)} ${r1(30 - Math.sin(t * Math.PI / 180) * r)}`, m = (a + b) / 2; return pf(wedge(a, b, 29.4, 19.4), i % 2 ? "#a9cbee" : "#bcd9f4") + pf(`M${q(a, 19.4)}L${q(a, 29.4)}L${q(b, 29.4)}L${q(b - 4, 26.4)}L${q(a + 4, 26.4)}L${q(a + 5, 21.6)}Z`, S, op(.62)) + pf(`M${q(a, 19.4)}Q${q(m, 20)} ${q(b, 19.4)}L${q(b, 29.4)}L${q(b - 4, 26.4)}L${q(b - 5, 21.6)}Q${q(m, 22.2)} ${q(a + 5, 21.6)}Z`, "#5b8cc8", op(.45)); }).join("")
-      + po("M0 30A30 30 0 0 1 30 0V2.4C26 1.6 24.6 4.4 21.6 3.6C18.4 2.8 17.6 6 14.6 6.4C11.8 6.8 12 9.6 9.4 10.8C7 12 7.8 14.6 5.6 16.6C3.2 18.6 5 21.4 3.4 23.6C2 25.6 3.4 28 2.4 30Z", S, "#8fb2d8") + ln(.25, "#a9c1dc", .5));
     // the scarf: rows of plain stitches, a white zigzag knitted into the red
-    const st = (x, y, c, d) => mv(po("M0 0C.1 1.4 .7 2.4 1.25 2.9C1.8 2.4 2.4 1.4 2.5 0C1.9 .2 1.4 .9 1.25 1.4C1.1 .9 .6 .2 0 0Z", c, d, .3), x, r1(y));
-    const knit = n => rep(3, r => rep(n, i => r === [0, 1, 2, 1][i % 4] ? st(i * 2.5, r * 2.4 + .3, "#fdf4ea", "#a8583f") : st(i * 2.5, r * 2.4 + .3, r % 2 ? "#cc463e" : "#d04a41", RD)));
-    const frame = around(20, pf("M0 0H20V8H0Z", RD) + clip("M0 0H20V8H0Z", knit(8)) + pl("M0 .3H20M0 7.7H20", RD, .6),
-      clip("M0 20V7A7 7 0 0 1 7 0H20V8H8V20Z", pf("M0 0H20V20H0Z", RD) + mv(knit(8), 10, 0) + mv(knit(4), 0, 20, 1, 1, -90)) + pf("M0 10V7A7 7 0 0 1 7 0H10V8H8V10Z", R) + pl("M.3 20V7A6.7 6.7 0 0 1 7 .3H20M7.7 20V7.7H20", RD, .6) + ci(5, 5, 3.5, "#6e4526") + ci(5, 5, 3, "#c28a52") + pl("M2.9 5A2.1 2.1 0 0 1 5 2.9", "#f3cf9c", .8) + pl("M4.2 4.2L5.8 5.8M5.8 4.2L4.2 5.8", "#fff3e0", .7));
     const bird = po("M-7.6 4.8L-2.4 -.6L-.6 1.4L-6.4 5.6Z", "#a82420", RD, .4) + po("M-3.4 1.6C-3.6 -2 -1 -4.4 1 -5.4C1.4 -7.4 1.6 -8.6 .6 -10.2C3 -9.8 4.8 -8.4 5.2 -6.6C5.6 -5 5 -3.6 4.6 -2.4C4.6 1 2.4 3.6 -.6 3.4C-2.2 3.4 -3.2 2.8 -3.4 1.6Z", "#dd3a30", RD) + po("M-3.4 1C-2 -2 .6 -2.6 2 -2C1.6 .6 -.8 2.4 -4.6 3Z", "#b82a24", RD, .35) + pf("M3.2 -6.8C4.4 -6.8 5.2 -6.4 5.4 -5.4C5.2 -4.4 4.4 -4 3.2 -4.4Z", "#2a1414") + po("M4.8 -6.4L7.4 -5.2L4.8 -4.4Z", "#f4a03a", "#a85a14", .3) + ci(3.4, -6.5, .5, "#120808") + pl("M-1.4 -2.6C-.6 -3.6 .4 -4.2 1.4 -4.6", "#ff9a88", .8);
     // the keys: frost on the glass, snow lying on top, and the snowflake
     const fern = c => pl("M3 15C3.6 9.6 6.4 5.4 15 3M3.6 11.4C6.4 11.6 8.4 10.4 9.4 8.4M5 8.6C5 7 4.6 5.8 3.6 4.8M7 6.4C9.4 7.4 11.6 6.8 13 5.2M9 5C9 4 8.6 3.2 8 2.6M3.2 13.4C5 14 6.6 13.6 7.6 12.4", c, .8), nm = big(`<g opacity='.8'>${corners(56, 44, fern("#8fb4e0"), [0, 3])}</g>`);
@@ -375,5 +267,5 @@
     const eq = big(`<g transform='translate(28 23) scale(1.08 .9)' opacity='.9'>` + rep(6, i => `<g transform='rotate(${i * 60 + 30})'>` + pl("M0 -10.6V-21M0 -13.6L-3.6 -17M0 -13.6L3.6 -17M0 -17L-2.6 -19.6M0 -17L2.6 -19.6", "#dcebff", 1.6) + "</g>") + pl(`M${rep(6, i => `${i ? "L" : ""}${r1(Math.cos(i * Math.PI / 3) * 11)} ${r1(Math.sin(i * Math.PI / 3) * 11)}`)}Z`, "#dcebff", 1.4) + "</g>");
     // the foot: a cardinal on a snowy bough of fir with its cones
     const twig = (x, y, a, l) => `<g transform='translate(${x} ${y}) rotate(${a})'>` + pl(`M0 0H${l}`, "#5a3a26", 1.6) + rep(Math.round(l / 1.7), i => pl(`M${r1(i * 1.7)} 0L${r1(i * 1.7 + 3)} -3.6M${r1(i * 1.7)} 0L${r1(i * 1.7 + 3)} 3.2`, i % 2 ? "#2f6b66" : "#437f78", 1)) + pl(`M1 -.4H${l - 2}`, "#7fb0a8", .6) + "</g>", cone = po("M0 0C-3 1 -3.4 5 0 8.4C3.4 5 3 1 0 0Z", "#8a5a34", "#4a2c16") + pl("M-2.2 2.4Q0 4 2.2 2.4M-2.4 4.2Q0 6 2.4 4.2M-1.6 6Q0 7.4 1.6 6", "#d8a878", .6);
-    return {rim, frame, nm, op: opk, fn, dl, sh, eq, foot: foot(twig(56, 19.6, 176, 30) + twig(64, 19.6, 4, 30) + twig(52, 20.6, 200, 17) + twig(68, 20.6, -20, 17) + twig(60, 21, 90, 1) + mv(cone, 45, 17.6, .95, 1, 14) + mv(cone, 76.6, 17.6, .95, 1, -14) + po("M32 20.4C38 17.6 46 19 52 17C58 15.4 64 15.8 70 17.4C76 18.6 84 18 88 20.6C82 21.4 78 20 73 21C68 22.2 64 20.4 59 21.4C53 22.4 50 20.6 45 21.4C40 22 36 20.8 32 20.4Z", S, "#9db6d2") + mv(pl("M-.6 3V6M1 3V6", "#7a4a2a", .7) + bird, 60, 11.6, 1.02))}; };
+    return {nm, op: opk, fn, dl, sh, eq, foot: foot(twig(56, 19.6, 176, 30) + twig(64, 19.6, 4, 30) + twig(52, 20.6, 200, 17) + twig(68, 20.6, -20, 17) + twig(60, 21, 90, 1) + mv(cone, 45, 17.6, .95, 1, 14) + mv(cone, 76.6, 17.6, .95, 1, -14) + po("M32 20.4C38 17.6 46 19 52 17C58 15.4 64 15.8 70 17.4C76 18.6 84 18 88 20.6C82 21.4 78 20 73 21C68 22.2 64 20.4 59 21.4C53 22.4 50 20.6 45 21.4C40 22 36 20.8 32 20.4Z", S, "#9db6d2") + mv(pl("M-.6 3V6M1 3V6", "#7a4a2a", .7) + bird, 60, 11.6, 1.02))}; };
 })();

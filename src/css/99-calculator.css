@@ -12,11 +12,11 @@
 .cx-body{padding:10px 14px 16px;border-radius:22px 22px 30px 30px;background:var(--deco),linear-gradient(170deg,var(--b1) 0%,var(--b2) 38%,var(--b3) 100%);border:1px solid var(--edge);box-shadow:inset 0 1px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.4)}
 .cx-top{display:flex;align-items:center;gap:10px;height:34px;margin:0 -2px 6px;cursor:grab}
 .cx-top:active{cursor:grabbing}
-.cx-brand{font:800 .72rem/1 var(--display);letter-spacing:.14em;color:var(--brand)}
+.cx-brand{flex:none;white-space:nowrap;font:800 .72rem/1 var(--display);letter-spacing:.14em;color:var(--brand)}
 .cx-brand b{font-style:italic;letter-spacing:0;color:var(--brand2)}
-.cx-solar{display:flex;margin-left:auto;padding:3px;border-radius:5px;background:var(--solarbg);box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
-.cx-solar i{width:15px;height:13px;margin:0 1px;border-radius:2px;background:linear-gradient(160deg,var(--solar1),var(--solar2))}
-.cx-x{display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--xbg);color:var(--xink);cursor:pointer}
+.cx-solar{display:flex;flex:0 1 72px;flex-wrap:wrap;row-gap:6px;justify-content:center;box-sizing:border-box;height:19px;min-width:0;overflow:hidden;margin-left:auto;padding:3px 2px;border-radius:5px;background:var(--solarbg);box-shadow:inset 0 1px 2px rgba(0,0,0,.7)}
+.cx-solar i{flex:none;width:15px;height:13px;margin:0 1px;border-radius:2px;background:linear-gradient(160deg,var(--solar1),var(--solar2))}
+.cx-x{flex:none;display:grid;place-items:center;width:28px;height:28px;padding:0;border:0;border-radius:50%;background:var(--xbg);color:var(--xink);cursor:pointer}
 .cx-x svg{width:15px;height:15px}
 .cx-x:hover,.cx-x:focus-visible{filter:brightness(1.15)}
 .cx-lcd{position:relative;margin:0 0 14px;padding:6px 12px 8px;border-radius:10px;background:linear-gradient(180deg,var(--lcd1),var(--lcd2));border:5px solid var(--lcdframe);box-shadow:inset 0 2px 6px rgba(0,0,0,.35),0 1px 0 rgba(255,255,255,.08);color:var(--lcdink);min-height:104px;display:flex;flex-direction:column}
@@ -124,8 +124,8 @@
 .cx[data-cxskin=diadelosmuertos]{--band:linear-gradient(90deg,#e8327a 0 20%,#ff9d2e 20% 40%,#20a39e 40% 60%,#8e44f0 60% 80%,#f2c230 80%)}
 /* Summer: sun glare in the screen */
 .cx[data-cxskin=summer] .cx-lcd{background:radial-gradient(90px 60px at 100% 0,rgba(255,230,140,.6),transparent 70%),linear-gradient(180deg,var(--lcd1),var(--lcd2))}
-/* Japan: a red hanko seal by the brand */
-.cx[data-cxskin=japan] .cx-brand::after{content:"";display:inline-block;width:13px;height:13px;margin-left:8px;vertical-align:-2px;border-radius:3px;background:#c8321f;box-shadow:inset 0 0 0 2px #e05a44,inset 0 0 0 3.5px #c8321f,inset 0 0 0 4.5px rgba(255,255,255,.55)}
+/* Japan: a red hanko seal by the brand (on a narrow phone the header drops solar cells, never a button) */
+.cx[data-cxskin=japan] .cx-brand::after{content:"";display:inline-block;width:12px;height:12px;margin-left:3px;vertical-align:-2px;border-radius:3px;background:#c8321f;box-shadow:inset 0 0 0 2px #e05a44,inset 0 0 0 3.5px #c8321f,inset 0 0 0 4.5px rgba(255,255,255,.55)}
 /* Greece: a Greek key along the bottom edge */
 .cx[data-cxskin=greece] .cx-body::after{height:9px;bottom:4px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='9'%3E%3Cpath d='M0 8.25H13.5V.75H4.5V5.25H9V3' fill='none' stroke='%230d4f9e' stroke-width='1.5'/%3E%3C/svg%3E") 0 0/18px 9px repeat-x}
 /* Morocco: a zellige-teal inlay round the body */
@@ -225,7 +225,7 @@
 .cx:focus{outline:none}
 
 /* "Select an equation on screen" (99-calc-snip.js): the corner button and the sheet you drag a box on */
-.cx-snip{display:grid;place-items:center;width:28px;height:28px;margin-left:0;padding:0;border:0;border-radius:50%;background:var(--xbg);color:var(--xink);cursor:pointer}
+.cx-snip{flex:none;display:grid;place-items:center;width:28px;height:28px;margin-left:0;padding:0;border:0;border-radius:50%;background:var(--xbg);color:var(--xink);cursor:pointer}
 .cx-snip svg{width:16px;height:16px}
 .cx-snip:hover,.cx-snip:focus-visible{filter:brightness(1.15)}
 .cx-snip + .cx-x{margin-left:0}
@@ -292,9 +292,8 @@
 .cx[data-cxart] .cx-body::after{left:50%;right:auto;bottom:1px;width:120px;height:26px;margin-left:-60px;border-radius:0;background:var(--a-foot,none) center bottom/contain no-repeat}
 .cx[data-cxart] .cx-top{margin:0 1px 6px 3px;gap:7px}
 .cx[data-cxart] .cx-brand{letter-spacing:.11em}
-.cx[data-cxart][data-cxskin=japan] .cx-brand{white-space:nowrap}
-.cx[data-cxart][data-cxskin=japan] .cx-brand::after{margin-left:6px}
-.cx[data-cxart] .cx-lcd{margin-bottom:14px;padding:4px 9px 6px;border:8px solid transparent;background:var(--a-lcd,none) 0 100%/auto 58% no-repeat padding-box,linear-gradient(180deg,var(--lcd1),var(--lcd2)) padding-box;box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 2px 6px rgba(0,0,0,.35)}
+.cx[data-cxart][data-cxskin=japan] .cx-brand{letter-spacing:.09em}
+.cx[data-cxart] .cx-lcd{border-radius:11px;margin-bottom:14px;padding:4px 9px 6px;border:8px solid transparent;background:var(--a-lcd,none) 0 100%/auto 58% no-repeat padding-box,linear-gradient(180deg,var(--lcd1),var(--lcd2)) padding-box;box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 2px 6px rgba(0,0,0,.35)}
 .cx[data-cxart] .cx-lcd::before{content:"";position:absolute;inset:-8px;border:8px solid transparent;border-image:var(--a-frame,none) 20/20px round;pointer-events:none;clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,9px 19px,19px 9px,calc(100% - 19px) 9px,calc(100% - 9px) 19px,calc(100% - 9px) calc(100% - 19px),calc(100% - 19px) calc(100% - 9px),19px calc(100% - 9px),9px calc(100% - 19px),9px 19px)}
 .cx[data-cxart=strip] .cx-lcd{margin-bottom:38px}
 .cx[data-cxart=strip] .cx-lcd::after{content:"";position:absolute;left:-8px;right:-8px;top:calc(100% + 12px);aspect-ratio:314/30;background:var(--a-frieze,none) center/100% 100% no-repeat;pointer-events:none}
