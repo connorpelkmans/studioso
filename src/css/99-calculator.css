@@ -292,6 +292,8 @@
 .cx[data-cxart] .cx-body::after{left:50%;right:auto;bottom:1px;width:120px;height:26px;margin-left:-60px;border-radius:0;background:var(--a-foot,none) center bottom/contain no-repeat}
 .cx[data-cxart] .cx-top{margin:0 1px 6px 3px;gap:7px}
 .cx[data-cxart] .cx-brand{letter-spacing:.11em}
+.cx[data-cxart][data-cxskin=japan] .cx-brand{white-space:nowrap}
+.cx[data-cxart][data-cxskin=japan] .cx-brand::after{margin-left:6px}
 .cx[data-cxart] .cx-lcd{margin-bottom:38px;padding:4px 9px 6px;border:8px solid transparent;background:var(--a-lcd,none) 0 100%/auto 58% no-repeat padding-box,linear-gradient(180deg,var(--lcd1),var(--lcd2)) padding-box;box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 2px 6px rgba(0,0,0,.35)}
 .cx[data-cxart] .cx-lcd::before{content:"";position:absolute;inset:-8px;border:8px solid transparent;border-image:var(--a-frame,none) 20/20px round;pointer-events:none;clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,9px 19px,19px 9px,calc(100% - 19px) 9px,calc(100% - 9px) 19px,calc(100% - 9px) calc(100% - 19px),calc(100% - 19px) calc(100% - 9px),19px calc(100% - 9px),9px calc(100% - 19px),9px 19px)}
 .cx[data-cxart] .cx-lcd::after{content:"";position:absolute;left:-8px;right:-8px;top:calc(100% + 12px);aspect-ratio:314/30;background:var(--a-frieze,none) center/100% 100% no-repeat;pointer-events:none}
