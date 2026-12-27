@@ -699,7 +699,7 @@ function sheetHtml(S){
         <p id="bdTotal" class="mini bd-total" aria-live="polite"></p>
       </div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="bdGo" ${isNew ? "hidden" : ""}>Create Milestones</button></div></form>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="bdGo" ${isNew ? "hidden" : ""}>Create Milestones</button></div></form>`;
 }
 function wire(S){
   const root = dlg.querySelector(".bd-sheet");
@@ -975,7 +975,7 @@ function deleteHook(id){
   const kids = kidsOfTask(id); if (!kids.length) return false;
   const openK = kids.filter(k => k.status !== "done");
   openSheet(`<form class="sheet">${head("Delete Assignment")}<div class="sheet-body"><p style="margin:0">“${esc(t.title)}” has ${kids.length} milestone${kids.length === 1 ? "" : "s"} (${openK.length} not done). Delete just the assignment, or its milestones too?</p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="bdDelOne">Keep Milestones</button><button type="button" class="btn primary danger" id="bdDelAll">Delete All ${kids.length + 1}</button></div></form>`);
+    <div class="sheet-foot"><button type="button" class="btn" id="bdDelOne">Keep Milestones</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary danger" id="bdDelAll">Delete All ${kids.length + 1}</button></div></form>`);
   $("#bdDelOne").addEventListener("click", () => { dlg.close(); applyChanges([{kind: "task", id, after: null}].concat(kids.map(k => ({kind: "task", id: k.id, after: Object.assign(clone(k), {breakdownOf: ""})}))), `Deleted ${t.title}`); });
   $("#bdDelAll").addEventListener("click", () => { dlg.close(); applyChanges([t].concat(kids).map(x => ({kind: "task", id: x.id, after: null})), `Deleted ${kids.length + 1} tasks`); });
   return true;

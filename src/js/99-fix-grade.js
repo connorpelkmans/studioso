@@ -302,7 +302,7 @@ function sheet(cid, o){
   S.cid = cid; S.free = !!(o && o.free); S.d = data(cid);
   const n = S.d.sessions.length;
   openSheet(`<div class="sheet fx-sheet">${bandHead("Fix This Grade", ICON, colorOf(cid), esc(courseLabel(c)))}<div class="sheet-body">${body(S.d)}</div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span>${S.d.tg.items.length ? `<button type="button" class="btn primary" data-fx-add>${n ? `Add ${n} ${n === 1 ? "Session" : "Sessions"} and Track` : "Track These Targets"}</button>` : ""}</div></div>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button>${S.d.tg.items.length ? `<button type="button" class="btn primary" data-fx-add>${n ? `Add ${n} ${n === 1 ? "Session" : "Sessions"} and Track` : "Track These Targets"}</button>` : ""}</div></div>`);
   const el = dlg.querySelector(".fx-sheet"); if (!el) return;
   const a = el.querySelector("[data-fx-add]"); if (a) a.addEventListener("click", () => add(cid));
   const p = el.querySelector("[data-fx-pro]"); if (p) p.addEventListener("click", () => plan().openSheet(`${WHY} Unlimited, for every course, with Studyboard Pro.`));

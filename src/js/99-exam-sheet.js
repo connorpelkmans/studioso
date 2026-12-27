@@ -438,7 +438,7 @@ function swipe(root){
 
 /* where it lives: the Prep Plan (a row from 2 days before the exam; a quiet link before then), the Final recap sessions' Start
    (SBPREP.launchOf), and a card at the top of Today's Plan on the exam's day */
-const tag = exId => locked() && !openFor(exId) ? (canFree(exId) ? ` <span class="mini free-tag">Free on 1 exam</span>` : " " + (typeof PRO_BADGE === "string" ? PRO_BADGE : "")) : "";
+const tag = exId => locked() && !openFor(exId) ? (canFree(exId) ? ` <span class="mini free-tag">Free on 1 Exam</span>` : " " + (typeof PRO_BADGE === "string" ? PRO_BADGE : "")) : "";
 function planHtml(ex){
   if (!ex || ex.status === "done" || !ex.due || !topicsOf(ex).length) return "";
   const days = dayDiff(todayISO(), ex.due); if (days < 0 || days > 2) return "";

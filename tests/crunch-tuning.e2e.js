@@ -61,6 +61,23 @@ async function open(browser, seed){
       const after = await page.evaluate(w => window.SBCRUNCH.model().weeks.find(x => x.start === w).level, ws);
       const due = await page.evaluate(() => window.__sbSync.state.tasks.paper.due);
       ok(/calm|steady/.test(after) && due === tasks[0].due, "the week is lighter and the real due date didn't move: " + after);
+      // under the Calendar tabs: Crunch starts as far below them as Due Dates does, and its Next 6 Weeks / Whole Term switch ends level with them
+      const under = (tab, noNote) => page.evaluate(async ([tab, noNote]) => {
+        document.querySelectorAll("dialog[open]").forEach(d => d.close()); const S = window.__sbSync; S.ui.tab = "calendar"; S.render(); await new Promise(r => setTimeout(r, 80));
+        const vis = e => e.getClientRects().length && e.getBoundingClientRect().height > 4, tabs = () => [...document.querySelectorAll("#view .pview-tabs")].find(vis);
+        [...tabs().querySelectorAll("[role=tab]")].find(b => b.textContent.trim().startsWith(tab)).click(); await new Promise(r => setTimeout(r, 300));
+        if (noNote) document.querySelectorAll(".cr-over").forEach(e => e.remove());
+        const T = tabs().getBoundingClientRect(), sw = document.querySelector(".cr2-range"), s = sw && vis(sw) ? sw.getBoundingClientRect() : null;
+        const first = Math.min(...[...document.querySelectorAll("#view > *, #view > .cr > *")].filter(e => vis(e) && !e.matches(".cr, .cr-head")).map(e => e.getBoundingClientRect().top).filter(t => t >= T.bottom - 1));
+        return {gap: first - T.bottom, level: s && s.bottom - T.bottom, apart: !s || s.left >= T.right || s.top >= T.bottom};
+      }, [tab, noNote]);
+      for (const [w, ts] of [[1440, ""], [1100, "xl"], [1024, "xl"], [980, "xl"], [820, ""]]) {
+        await page.setViewportSize({width: w, height: 900}); await page.evaluate(t => { if (t) document.documentElement.dataset.ts = t; else delete document.documentElement.dataset.ts; }, ts);
+        const d = await under("Due Dates"), c = await under("Crunch"), c2 = await under("Crunch", true), near = (a, b) => Math.abs(a - b) <= 0.6, tag = `${w}px${ts ? " with extra large text" : ""}`;
+        ok(c.apart && c2.apart, `${tag}: the switch doesn't touch the tabs`);
+        if (ts && w < 1100) ok(c.level > 0 && near(c2.level, c.level), `${tag}: no room beside the tabs, so the switch is on its own row`);
+        else ok(near(c.gap, d.gap) && near(c2.gap, d.gap) && near(c.level, 0), `${tag}: Crunch and Due Dates start the same distance under the tabs, and the switch ends level with them: ` + JSON.stringify([d.gap, c.gap, c2.gap, c.level]));
+      }
       ok(!errs.length, "no page errors: " + errs.join("; "));
       await ctx.close();
     }

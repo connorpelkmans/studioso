@@ -48,7 +48,8 @@ function viewBars(){
   groups.filter(g => g.list.length).forEach(g => {
     const col = g.c ? g.c.color : "#8A94A6";
     rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname" style="left:${LW + 10}px">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
-    g.list.slice().sort((a, b) => (startOf(a) < startOf(b) ? -1 : startOf(a) > startOf(b) ? 1 : sortTasks(a, b))).forEach(t => {
+    // by due date, then time: the markers sit on the due dates, so they step down and to the right
+    g.list.slice().sort(sortTasks).forEach(t => {
       const s = startOf(t);
       const late = t.due < today;
       const range = s === t.due ? fmtShort(t.due) : `${fmtShort(s)} to ${fmtShort(t.due)}`;
@@ -65,6 +66,9 @@ function viewBars(){
   const zoom = [["week","Days"],["month","Weeks"],["term","Term"]].map(([k, l]) => `<button data-act="tl-zoom" data-id="${k}" aria-pressed="${ui.tlZoom === k}">${l}</button>`).join("");
   const head = dueTopHtml(), bar = `<div class="sch-bar"><button class="btn small" data-act="tl-today">Today</button>${tlModeSeg()}<div class="segb tl-zoom" role="group" aria-label="Zoom">${zoom}</div></div>`;
   if (!ts.length) return head + searchNote() + `<div class="tl-box">${bar}</div><div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
+  // the key's arrow is drawn like the chart's own lines (drawDeps): grey, dashed red where a task starts too early, or one of each
+  const deps = ts.flatMap(t => (t.dependsOn || []).map(id => ts.find(o => o.id === id)).filter(Boolean).map(pt => depClash(t, pt)));
+  const depKey = [false, true].filter(b => deps.includes(b)).map(b => `<svg class="dep-key${b ? " bad" : ""}" viewBox="0 0 32 12" width="32" height="12" aria-hidden="true">${b ? "<title>Starts before the task it depends on is due</title>" : ""}<path d="M1 6H24"/><path class="head" d="M21 1L31 6L21 11z"/></svg>`).join("");
   return head + searchNote() + `<div class="tl-box">${bar}<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
       <div class="tl" style="width:${LW + W}px" data-lw="${LW}">
         <div class="tl-bg" style="left:${LW}px;width:${W}px">${bg}</div><div class="tl-bg tl-bg-top" style="left:${LW}px;width:${W}px"><i class="today-line" style="left:${x(today) + dw/2 - 1}px"></i></div>
@@ -72,7 +76,7 @@ function viewBars(){
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${dayh}</div></div>
         ${rows}
       </div></div></div>
-    <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${ts.some(t => (t.dependsOn || []).some(id => ts.some(o => o.id === id))) ? `<span><i class="dep-key"></i>Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
+    <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${depKey ? `<span>${depKey}Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
     <p class="hint-line tip-everyday">Drag to change a due date${noDue ? ` · <button type="button" class="link-btn" data-act="undated-open">${noDue} with no date</button>` : ""}</p>`;
 }
 // Open tasks with no due date: the Timeline and Today's Plan can't place them, so they're listed here, each with a way to date it
@@ -146,13 +150,10 @@ function viewCalendar(){
   // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
   const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
   const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
-  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}${bar ? "" : `
-    <div class="cal-head">
-      <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>${monthTxt}</h2>
-      ${todayBtn}
-      <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>`}
+  // on a phone, the same row as the Schedule's, under the course filter and Print: arrows, the month, then a button on the right (Today,
+  // where that has Options)
+  const phHead = `<div class="view-head sch-top due-head"><div class="sch-nav"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}</div></div>`;
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) + phHead : dueTopHtml()}${searchNote()}
     <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
@@ -208,7 +209,9 @@ function courseNextHtml(open, today){
   // late work is counted once, by the pill in the card's footer (courseStatusPill), so the line says nothing is coming up
   // today and tomorrow say so: "Final Exam · Dec 15" on Dec 15 read like a date to work out
   const when = next && (next.due === today ? "Today" : next.due === addDays(today, 1) ? "Tomorrow" : fmtShort(next.due));
-  return next ? `<div class="next">Next: <b>${esc(next.title)}</b> · ${esc(when)}</div>` : `<div class="next">Nothing coming up</div>`;
+  // the footer's pill already says "Due Fri" (nothing late, due within a week), so the date isn't written here as well
+  const said = !late && dayDiff(today, next.due) <= 6;
+  return next ? `<div class="next">Next: <b>${esc(next.title)}</b>${said ? "" : ` · ${esc(when)}`}</div>` : `<div class="next">Nothing coming up</div>`;
 }
 // 30 study-topic icons a course can wear in its ring (Edit Course > Icon)
 const COURSE_ICONS = {
@@ -576,6 +579,7 @@ const C2_ICONS = {
   done: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
   goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   shared: '<rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>',
+  time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   grade: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 21l5-3 5 3-1.5-7"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
   files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -678,11 +682,17 @@ function courseTeamHtml(c, staff){
   if (!rows && !c.office) return "<!--team--><!--/team-->";
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
+// The bar under it is the grade itself, with a tick at the goal (it used to be the share marked, so 82% sat over a bar under half full).
+// The goal is named over its tick when there's room beside the grade, and always in the tooltip
+function courseGradeBar(gn){
+  const at = v => Math.max(0, Math.min(100, Number(v))).toFixed(1), g = gn.goal, say = `Grade ${gn.fmt(gn.pct)}${g != null ? `, goal ${gn.fmt(g)}` : ""}`;
+  return `<div class="prog c2-gbar" role="img" aria-label="${esc(say)}" title="${esc(say)}"><span class="track"><i style="width:${at(gn.pct)}%"></i></span>${g != null ? `<i class="c2-gtick" style="left:${at(g)}%">${g >= 62 ? `<span${g > 93 ? ' class="end"' : ""}>Goal ${esc(gn.fmt(g))}</span>` : ""}</i>` : ""}</div>`;
+}
 // The side card on a course's page
 function courseGradeSide(c){
   const gn = window.SBGRADES && SBGRADES.now(c); if (!gn) return "";
   return `<section class="c2-card2 c2-box">${c2Head("grade", "Grade So Far", gn.unw ? "unweighted" : `${esc(gn.fmt(gn.marked))} marked`)}
-    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
+    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div>${courseGradeBar(gn)}` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
 // Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes
@@ -704,7 +714,7 @@ function coursePaceHtml(c){
     const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
     notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
   }
-  return `<section class="c2-card2 c2-box c2-pace" aria-label="Time for this course">${rows}
+  return `<section class="c2-card2 c2-box c2-pace">${c2Head("time", work ? "Weekly Study Time" : "Reading Pace", "")}${rows}
     <p class="mini" id="cPaceNote">${esc(notes.join(" "))}${w.quote && !wk ? ` <button type="button" class="link-btn" data-act="wl-clear" data-id="${esc(c.id)}">Not right?</button>` : ""}</p></section>`;
 }
 // A new pace is the course's own from now on (earlier readings stop counting; later ones keep fine-tuning it). Undo puts the old one back

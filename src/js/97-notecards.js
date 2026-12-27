@@ -359,7 +359,7 @@ function sheetHtml(){
         <label class="f" id="ncNameWrap" ${S.deck === "new" ? "" : "hidden"}><span class="lh">${esc(tr("nc.deck.name", "New Deck Name"))}</span><input type="text" id="ncName" maxlength="120" value="${esc(S.name)}"></label>
       </div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><span class="spacer"></span><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
 }
 function cardHtml(c, i){
   const kinds = KIND(), rows = s => Math.max(2, Math.min(6, Math.ceil(String(s).length / 40))), num = i + 1;
@@ -690,12 +690,23 @@ function raFitTablet(ra){
   for (const b of order) { if (line()) break; b.setAttribute("role", "menuitem"); menu.appendChild(b); }
   if (!menu.children.length) box.remove();
 }
+// A group's header on a computer: its buttons stay out while they fit on the label's line, and fold into More when they don't. A full
+// draw and a live update both ask this, so the row looks the same after either: a full draw used to fold Edit away and the next live
+// update put it back, and Invite jumped sideways each time
+const raGrp = ra => !RA_MQ.matches && !!ra.closest(".grp-head");
+function raFits(ra){
+  const k = ra.previousElementSibling, r = ra.getBoundingClientRect(), b = ra.firstElementChild;
+  if (!b || !r.width) return true;
+  return r.height <= b.getBoundingClientRect().height * 1.6 && (!k || r.top < k.getBoundingClientRect().bottom - 1);
+}
 function raMore(onlyGx){
   document.querySelectorAll(".g2-band > .row-actions:not([data-ra])").forEach(ra => {
+    const grp = raGrp(ra);
+    if (grp && !ra.querySelector(":scope > .gx-assign") && raFits(ra)) return;
     if (!onlyGx && RA_TAB_MQ.matches && ra.closest(".c2-head") && !ra.querySelector(":scope > .gx-assign")) { raFitTablet(ra); return; }
     const deck = !RA_MQ.matches && !!ra.closest(".deck-head");
     const gxp = !deck && ra.querySelector(":scope > .gx-assign");
-    if (onlyGx && !ra.querySelector(":scope > .gx-assign")) return;
+    if (onlyGx && !grp && !ra.querySelector(":scope > .gx-assign")) return;
     if (!RA_MQ.matches && !deck && !gxp) return;
     const btns = [...ra.children].filter(b => b.matches("button.btn, a.btn"));
     const wraps = btns.length >= 2 && ra.getBoundingClientRect().height > btns[0].getBoundingClientRect().height * 1.6;
@@ -714,8 +725,15 @@ function raMore(onlyGx){
     const menu = box.querySelector(".ra-menu");
     btns.filter(b => !keep.includes(b)).forEach(b => { b.setAttribute("role", "menuitem"); menu.appendChild(b); });
     ra.appendChild(box);
+    if (grp) ra._all = btns;
   });
 }
+// The window changed width: a group's header folds or unfolds to suit at once, not at whichever redraw comes next
+window.addEventListener("resize", () => {
+  const ra = document.querySelector(".grp-head > .g2-band > .row-actions"); if (!ra || !raGrp(ra)) return;
+  if (ra._all) { const box = ra.querySelector(":scope > .ra-more"); ra._all.forEach(b => { b.removeAttribute("role"); ra.appendChild(b); }); if (box) box.remove(); ra._all = null; delete ra.dataset.ra; }
+  raMore(true);
+});
 // a header redrawn on its own folds at once, before it is painted, just as the watcher below would a frame later (80-groups.js swapHead)
 window.raFoldNow = () => raMore(!RA_MQ.matches);
 // Tidied right after the redraw

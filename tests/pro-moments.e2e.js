@@ -111,7 +111,7 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       await page.waitForSelector(".pmo-card");
       // (E1: Capture This Class is 2 free a month)
       // (its words, not innerText: Today's Plan shows the free tag in capitals)
-      ok(/2 free this month/.test(await page.evaluate(() => document.querySelector(".pmo-card").textContent.replace(/\u00a0/g, " "))), "free plan: the card mentions this month's 2 free classes");
+      ok(/2 Free This Month/.test(await page.evaluate(() => document.querySelector(".pmo-card").textContent.replace(/\u00a0/g, " "))), "free plan: the card mentions this month's 2 free classes");
       await page.evaluate(() => { localStorage.setItem("studyboard:proShownAt", String(Date.now())); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       ok(await page.locator(".pmo-card").count() === 0, "for a day after a Pro sheet, no card");
       await ctx.close();
@@ -122,9 +122,9 @@ const quiet = page => page.evaluate(() => { localStorage.setItem("sb:onboarded:m
       await page.waitForSelector(".plan-row");
       let b = await btns(page);
       ok(b.some(x => x.k === "mock") && await page.locator('.pmo-card [data-act="pm-go"]').count() === 1, "free plan with free use left: the moments show, and the class card");
-      ok(await page.evaluate(() => /1 free/.test(document.querySelector('.pm-btn[data-kind="mock"]').getAttribute("aria-label"))) && /2 free/.test(await page.evaluate(() => document.querySelector('.pmo-card [data-act="pm-go"]').getAttribute("aria-label"))), "and say how much is free, quietly");
+      ok(await page.evaluate(() => /1 Free/.test(document.querySelector('.pm-btn[data-kind="mock"]').getAttribute("aria-label"))) && /2 Free/.test(await page.evaluate(() => document.querySelector('.pmo-card [data-act="pm-go"]').getAttribute("aria-label"))), "and say how much is free, quietly");
       await page.evaluate(() => { const st = window.__sbProStudy.state(); st.tasks.es1.status = "done"; st.tasks.s3.status = "done"; window.__sbProStudy.render(); }); await page.waitForTimeout(300);
-      ok(await page.evaluate(() => /2 free/.test(document.querySelector('.pm-btn[data-kind="solve"]').getAttribute("aria-label"))), "Stuck? too, with its 2 free");
+      ok(await page.evaluate(() => /2 Free/.test(document.querySelector('.pm-btn[data-kind="solve"]').getAttribute("aria-label"))), "Stuck? too, with its 2 free");
       await page.evaluate(async () => { const st = window.__sbProStudy.state(); st.tasks.s3.status = "todo"; await StudyboardPlan.takeRun("mock", "x", {quiet: true}); for (let i = 0; i < 3; i++) await StudyboardPlan.takeRun("solve", "y" + i, {quiet: true}); window.__sbProStudy.render(); }); await page.waitForTimeout(300);
       b = await btns(page);
       // (E1: Mock Exam and Stuck? behave the same once spent: visible, tagged PRO, opening the locked look)

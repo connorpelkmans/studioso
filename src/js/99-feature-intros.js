@@ -59,7 +59,7 @@
         <p class="fi-lead">${esc(f.lead)}</p>
         <ul class="fi-pts">${f.points.map(p => `<li><span class="fi-tick" aria-hidden="true">${svg('<path d="M5 12.5l4.2 4.2L19 7"/>')}</span><span>${esc(p)}</span></li>`).join("")}</ul>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-fi="later">Maybe Later</button><span class="spacer"></span><button type="button" class="btn primary fi-go" data-fi="go">Try It</button></div></div>`;
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-fi="later">Maybe Later</button><button type="button" class="btn primary fi-go" data-fi="go">Try It</button></div></div>`;
   }
   function show(f){
     const i = FEATURES.indexOf(f), s = seen(); s[f.id] = {at: Date.now()}; ls(K_SEEN, JSON.stringify(s));

@@ -871,7 +871,7 @@ var SBREPLAY = null;
       ${X && X.est && durOf(f) ? `<p class="mini rp-est">This lecture was saved before times were kept, so its times are estimated from the transcript's length.</p>` : ""}`;
   }
   // A replay button on each row of Slides and Notes
-  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="${a.k === "note" ? "Replay the lecture with this note" : "Go over these slides with the lecture"}">${IC.play(14)}${a.k === "note" ? "Replay" : "Review"}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button>` : "";
+  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="${a.k === "note" ? "Replay the lecture with this note" : "Go over these slides with the lecture"}">${IC.play(14)}${a.k === "note" ? "Replay" : "Review"}${lockedFor(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button>` : "";
   // Notes and files that belong with the lecture without being added to it (typed while recording, its class page, its study notes)
   const extraItems = f => items(f).filter(x => x.why !== "att");
   const chip = (fid, t, how, label) => t == null ? `<span class="rp-chip none" aria-hidden="true">–:––</span>`
@@ -939,7 +939,7 @@ var SBREPLAY = null;
       if (k === "file" && !r.none) return slideRow(f, x, r, i);
       return `<li class="rp-line${r.t == null ? " untimed" : ""}${k === "file" ? " page" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>${chip(fid, r.t, r.how, label.slice(0, 60))}<span class="rp-txt">${k === "file" ? `<b>${esc(r.label)}</b> ` : ""}${esc(k === "note" ? r.shown || r.s : r.s.replace(/\s+/g, " ").trim().slice(0, 220))}${also(fid, r)}</span></li>`;
     };
-    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button></div>
+    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button></div>
       ${fix ? `<p class="mini rp-fixhint">Play the recording to the moment you want, then tap a ${k === "note" ? "line" : "page"} to set it there.</p>` : ""}
       <ol class="rp-lines${k === "file" && !fix && rows[0] && !rows[0].none ? " rp-slides" : ""}" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
     ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : canRead(x) ? `<button type="button" class="btn" data-act="rp-annot" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">Open Slides</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
@@ -1077,7 +1077,7 @@ var SBREPLAY = null;
   function cardHtml(d, c){
     const f = cardLecture(c); if (!f || !d) return "";
     const t = c.from && Number.isFinite(c.from.t) ? c.from.t : TC.get(c.id);
-    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
+    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${lockedFor(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
   }
   async function hearCard(deckId, cardId){
     const d = state.decks[deckId], c = d && (d.cards || []).find(x => x.id === cardId), f = cardLecture(c); if (!f) return;
@@ -1100,7 +1100,7 @@ var SBREPLAY = null;
     const all = lecturesFor(fid); if (!all.length) return "";
     // on the free plan, only the lectures made with a free capture; the others offer Pro
     const L = all.filter(f => !lockedFor(f));
-    if (!L.length) return `<div class="rp-rbar locked" role="group" aria-label="Lecture audio with the slides"><button type="button" class="btn small" data-act="rp-rb-pro">${IC.play(14)}Hear the Lecture With These Slides <span class="pro-badge">PRO</span></button><span class="rp-rb-st mini">${esc(all[0].name)}</span></div>`;
+    if (!L.length) return `<div class="rp-rbar locked" role="group" aria-label="Lecture audio with the slides"><button type="button" class="btn small" data-act="rp-rb-pro">${IC.play(14)}Hear the Lecture With These Slides <span class="pro-badge">Pro</span></button><span class="rp-rb-st mini">${esc(all[0].name)}</span></div>`;
     Object.assign(RB, {fid, lid: L.some(f => f.id === RB.lid) ? RB.lid : L[0].id, page: 0});
     const f = state.files[RB.lid], my = RB.my;
     setTimeout(() => { if (RB.my === my) loadMap(); }, 0);

@@ -975,7 +975,7 @@ function aiReadyFirst(then){
       </ul>
       <p class="mini" style="margin:0">${where} once, in the background (${size}, best on Wi-Fi), while you keep setting things up. You can change this any time in Settings, AI Features.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-ready="no">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" data-ready="yes">Get It Ready</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-ready="no">Not Now</button><button type="button" class="btn primary" data-ready="yes">Get It Ready</button></div>
   </form>`);
   const go = yes => { devLs.set(AI_READY_ASKED, yes ? "1" : "no"); if (yes) aiReadyStart(w); else if (w.kind === "e4b") devLs.set(E4B_ON, ""); try { dlg.close(); } catch (e) {} setTimeout(() => { try { then && then(); } catch (e) { console.warn(e); } }, 60); };
   // (the download starts inside the tap itself: Chrome only starts its model's download from a tap)

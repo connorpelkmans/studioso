@@ -196,7 +196,7 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const offer = await page.locator(".tb-offer").textContent().catch(() => "");
       ok(/Free check/i.test(offer) && /Do you really know Forces\?/.test(offer) && /marked Forces as Shaky/.test(offer), "free: Today's Plan offers the exam's free check on its weakest topic");
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
-      ok(/1 free/.test(await page.locator('#ppBody [data-act="tb-open"]').first().textContent()), "free: Teach It Back on the Prep Plan says it's free");
+      ok(/1 Free/.test(await page.locator('#ppBody [data-act="tb-open"]').first().textContent()), "free: Teach It Back on the Prep Plan says it's free");
       await page.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); }); await page.waitForTimeout(300);
       await page.click(".tb-offer-go"); await pass(page); await page.waitForSelector("#tbText, .tb-a");
       ok(/Free check for this exam/i.test(await dlgText(page)), "free: the sheet says this is the exam's free check");

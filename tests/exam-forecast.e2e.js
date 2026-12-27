@@ -105,7 +105,7 @@ const planAsItCloses = page => page.evaluate(() => { document.querySelectorAll("
       ok(JSON.stringify(lk.btns) === '["Try Free on This Exam"]', "free: one button, Try Free on This Exam: " + JSON.stringify(lk.btns));
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "free: nothing scrolls sideways");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 1), "free: this term's free exam is unused");
-      ok(/Free on 1 exam a term/.test(await page.textContent("#ppBody .pp-fc-h")) && await page.locator("#ppBody .pp-fc-h .pro-badge").count() === 0, "free: the card's header says it's free on 1 exam a term (the PRO badge is the locked look's)");
+      ok(/Free on 1 Exam a Term/.test(await page.textContent("#ppBody .pp-fc-h")) && await page.locator("#ppBody .pp-fc-h .pro-badge").count() === 0, "free: the card's header says it's free on 1 exam a term (the PRO badge is the locked look's)");
       // asked first: it's the term's only one
       await page.click('#ppBody .sb-locked [data-act="sb-unlock"]'); await page.waitForSelector("#askDlg[open]");
       ok(/Try Pro Free on This Exam\?/.test(await page.textContent("#askDlg")) && /Use it on PHYS 101 Midterm\?/.test(await page.textContent("#askDlg")), "free: it asks first: " + (await page.textContent("#askDlg .sheet-body")).trim());

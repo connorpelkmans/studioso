@@ -58,7 +58,9 @@ const SEED = () => ({v: 2, updated: 1, settings: {}, courses: [
     await goCourse(page, "c1");
     ok(/Biggest Swing:\s*Final is worth 20%/.test(await page.locator(".gr-need").textContent()), "biggest swing names the heaviest unmarked item");
     ok(await page.locator(".gr-swing").count() === 1, "its row carries a Biggest Swing pill");
-    ok(/pts (above|to) goal/.test(await page.locator(".gr-pass").textContent()), "goal distance sits beside the pass mark");
+    const passCard = await page.locator(".gr-pass").textContent();
+    ok(/You're (\d[\d.]* pts? (above|below) it|right on it)/.test(passCard) && !/goal/.test(passCard), "the pass mark card says how far you are from the pass mark: " + passCard);
+    ok(/pts? (above goal|under it now)|better than your average/.test(await page.locator(".gr-target").textContent()), "goal distance sits beside Target Grade");
     ok(/Nothing is saved/.test(await page.locator(".gr-wi-out").textContent()), "what-if starts empty");
     const before = await page.evaluate(() => JSON.stringify(Object.values(JSON.parse(localStorage.getItem("coursework:v2")).tasks || {})));
     // What If sits in its own tab on a course's Grades tab

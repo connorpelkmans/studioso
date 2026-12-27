@@ -80,6 +80,7 @@ const SEED = {v: 2, updated: 1, settings: {}, courses: [
     await page.evaluate(() => __sbSync.dlg.close());
 
     // Restore Course
+    await page.click('.gp-tabs [data-id="history"]'); await page.waitForTimeout(100); // Dropped is in the History tab
     await page.click(".gp-drops .gp-dropped summary"); await page.waitForTimeout(100);
     await page.click('.gp-drops [data-act="course-undrop"][data-id="ch"]');
     await page.waitForTimeout(300);

@@ -1,0 +1,55 @@
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 14. Short events. A one-hour block has room for a title, a time and a place, one line each: a name that ran to a second line was
+   squeezed, its second line sliced through on top of the time. There it's one line ending in "…" (the whole name is in its tooltip).
+   With no place to show, or a longer block, two lines still fit.
+   (Cut by the letter, not by a clamp, which drops the whole second word) */
+.sch-b.sch-short > b{min-height:1.24em}
+@container (max-height:56px){.sch-b.sch-short > b:has(~ span ~ span){display:block!important;white-space:nowrap;text-overflow:ellipsis}}
+
+/* 17. The legend matches the blocks. A discussion or tutorial has a pale head with the course's name in its colour (a lecture's head is
+   solid), and each swatch is a small copy of its block: a head over a plain body for a class, stripes for a lab, dashes for office hours,
+   a bar down the side for an event. The class ones are grey, as on the month's legend, since a class takes its course's colour */
+.sch-b.k-discussion{--dc:color-mix(in srgb,var(--c) 50%,var(--ink))}
+.sch-b.k-discussion:has(> .sch-band){border-color:color-mix(in srgb,var(--c) 55%,var(--line))!important}
+.sch-b.k-discussion > .sch-band{background:color-mix(in srgb,var(--c) 22%,var(--surface))!important;color:var(--dc);text-shadow:none}
+.sch-b.k-discussion:not(.sch-tiny) > .sch-band{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--c) 40%,var(--line))}
+.sch-b.k-discussion > .sch-band b{color:var(--dc)!important}
+.sch-b.k-discussion .cc-ic svg.ci-svg{--ci-ink:var(--dc);stroke:var(--dc);color:var(--dc)}
+.sch-b.k-discussion .cc-ic svg :is(.sa,.sb){stroke:var(--dc)}
+.sch-b.k-discussion .cc-ic svg :is(.a,.b,.y,.g,.r){fill:color-mix(in srgb,var(--c) 40%,transparent)}
+.sch-col .sch-b.k-discussion.sch-tiny:has(> .sch-band){background:color-mix(in srgb,var(--c) 22%,var(--surface))!important;border-color:color-mix(in srgb,var(--c) 55%,var(--line))!important}
+.sch-b.k-discussion.sch-tiny > .sch-bd > span{color:var(--muted)!important}
+.sch-legend .lg{--k:var(--muted)}
+.sch-legend .lg::before{box-sizing:border-box;flex:none;width:26px;height:18px;border:0;border-radius:5px}
+.sch-legend :is(.k-lecture,.k-lab,.k-discussion)::before{border:1px solid color-mix(in srgb,var(--k) 55%,var(--line));background:linear-gradient(var(--k) 0 0) 0 0/100% 7px no-repeat,var(--surface)}
+.sch-legend .k-lab::before{background:linear-gradient(var(--k) 0 0) 0 0/100% 7px no-repeat,repeating-linear-gradient(135deg,var(--surface) 0 3px,color-mix(in srgb,var(--k) 38%,var(--surface)) 3px 5px)}
+.sch-legend .k-discussion::before{background:linear-gradient(color-mix(in srgb,var(--k) 34%,var(--surface)) 0 0) 0 0/100% 7px no-repeat,var(--surface)}
+.sch-legend .k-officehours::before{background:color-mix(in srgb,var(--k) 6%,var(--surface));border:1.5px dashed color-mix(in srgb,var(--k) 80%,transparent);border-left:4px solid var(--k)}
+.sch-legend .k-event::before{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-left:4px solid var(--accent)}
+.sch-legend .sch-exam::before{background:color-mix(in srgb,var(--late) 14%,var(--surface));border-left:4px solid var(--late)}
+.sch-legend .k-av::before{background:color-mix(in srgb,var(--c) 20%,var(--surface));border:0;border-left:4px solid var(--c)}
+
+/* 21. The Depends On key is a short copy of the arrow the chart draws, dashed and red where the chart's is */
+svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:visible}
+.dep-key path{fill:none;stroke:var(--ink);stroke-opacity:.55;stroke-width:1.6}
+.dep-key path.head{fill:var(--ink);fill-opacity:.55;stroke:none}
+.dep-key.bad path{stroke:var(--late);stroke-opacity:.9;stroke-dasharray:4 3}
+.dep-key.bad path.head{fill:var(--late);fill-opacity:.9;stroke:none}
+
+/* 23. Phone: the Schedule and Due Dates have the same row of arrows, title and one button on the right, at the same sizes (Due
+   Dates' is under its course filter and Print). The Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
+   neither says so, which also keeps the hours at the same height from day to day */
+.sch-none{display:none}
+@media (max-width:700px){
+  .sch-dn > :is(span,b),.sch-dn:not(:has(> .sch-sd)){display:none!important}
+  .sch-head{min-height:43.4px;align-content:center}
+  .sch-none{display:block;padding:0 4px}
+}
+@media (max-width:639px){
+  .ph-sch .sch-range{margin:0;font:700 clamp(.86rem,4.1vw,1rem)/1.15 var(--display);letter-spacing:-.01em}
+  .ph-sch .sch-nav > .ph-more{margin-left:4px}
+  .ph-sch .ph-more > summary,.due-head .sch-nav > .btn{min-width:98px;min-height:40px;justify-content:center;text-align:center}
+  .due-head .sch-nav > .btn{margin-left:4px;flex:none}
+  #view > .cf-row + .due-head{margin:0 0 12px!important}
+}

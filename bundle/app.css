@@ -2585,7 +2585,7 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 .shop-tile>.btn{justify-self:start}
 .shop-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pro-badge{font:800 .62rem var(--display);letter-spacing:.08em;background:linear-gradient(135deg,#FFB443,#FF5C8A);color:#fff!important;border-radius:6px;padding:2px 6px}
-/* A free count beside a feature's name ("1 free this term"): one look everywhere, the small green tag Print has, sized like PRO */
+/* A free count beside a feature's name ("1 Free This Term"): one look everywhere, the small green tag Print has, sized like PRO */
 .free-tag{display:inline-block;font:800 .6rem/1.3 var(--display)!important;letter-spacing:.06em;text-transform:uppercase;background:#DDF3E4!important;color:#1F6B3A!important;border-radius:6px;padding:1px 6px!important;white-space:nowrap;vertical-align:middle;opacity:1}
 .free-tag b,.free-tag span{color:inherit;font:inherit}
 /* Beta: a feature still being improved (blue pill, white bold BETA, light ring) */
@@ -4857,7 +4857,7 @@ html :is(.tl-controls.f-title,.pview-tabs + .tl-controls:has(> .segb)) > h2{flex
 #view .cf-row + *{margin-top:12px}
 @media (max-width:639px){#view .pview-tabs + .view-head + :is(.course-list,.empty),#view .pview-tabs.ph-solo + :is(.empty,.grp-list,.cr,.gp){margin-top:12px}}
 /* Crunch's title sits at the top of its row (the range toggle beside it is taller) */
-@media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:-12px}
+@media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:0}
 .pview-tabs + .cr > .cr-head + *{margin-top:4px}}
 @media (max-width:600px){.pview-tabs + .cr > .cr-head + *{margin-top:4px}}
 .pview-tabs + .cr,.cr{gap:12px}
@@ -5329,6 +5329,24 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .plan .fh-ctl .hours-ctl.cush-in > .cush-pill{grid-row:1 / span 2;justify-self:start}
 .plan .fh-ctl .hours-ctl.cush-in > .hc-row{grid-column:2;grid-row:1}
 .plan .fh-ctl .hours-ctl.cush-in > .mini{position:static!important;width:auto;height:auto;overflow:visible;clip:auto;grid-column:2;grid-row:2;justify-self:center;margin:-4px 0 0!important;font-size:.7rem;line-height:1.2}
+
+/* The pill's dropdown: the figures behind it and ways to make room. In the page's own coordinates, so it scrolls with the pill */
+.cush-ar{width:12px;height:12px;flex:none;margin-inline:-1px -3px;transition:transform var(--mo-2) var(--mo-ease)}
+.cush-pill[aria-expanded="true"] .cush-ar{transform:rotate(180deg)}
+.cush-pill[aria-expanded="true"]{background:color-mix(in srgb,var(--cc) 18%,var(--surface));border-color:color-mix(in srgb,var(--cc) 60%,var(--line))}
+.cush-dd{position:absolute;inset:auto;margin:0;box-sizing:border-box;z-index:60;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(var(--surface),var(--surface)),var(--paper);color:var(--ink);font:400 .9rem/1.4 var(--body);text-align:start;white-space:normal;box-shadow:0 16px 40px rgb(15 20 40/.2)}
+.cush-dd-t{display:grid;gap:1px;margin:0;font-size:.8rem;color:var(--muted)}
+.cush-dd-t b{font:700 1rem/1.3 var(--display);color:var(--ink);overflow-wrap:anywhere}
+.cush-dd-n{margin:10px 0 0;padding:4px 12px;border-radius:12px;background:color-mix(in srgb,var(--cc) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--cc) 25%,var(--line))}
+.cush-dd-n > div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.cush-dd-n > div + div{border-top:1px solid color-mix(in srgb,var(--cc) 18%,var(--line))}
+.cush-dd-n dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cush-dd-n .cush-c :is(dt,dd){font-weight:800;color:var(--cc)}
+.cush-dd-w{margin:10px 0 0;font-size:.86rem;color:var(--muted)}
+.cush-dd-w b{color:var(--ink)}
+.cush-dd .cush-fix{margin-top:12px;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.cush-dd .cush-fix li > span{flex-basis:180px}
+.cush-dd-all{margin-top:10px;min-height:32px}
 /* ===== module: 95-lms.css ===== */
 /* Brightspace */
 .bs-sheet .sheet-body{display:grid;gap:10px}
@@ -8768,7 +8786,7 @@ html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=
 /* The main button on a coloured page band (a deck's or a course's header): the primary-button glow layer painted it solid white
    under white text in dark mode. It's a white pill with dark text in every mode, so it stays the one that stands out. */
 html #view :is(.g2-head .g2-band .btn.primary, .c2-head .g2-band .btn.primary){color:color-mix(in srgb,var(--c,var(--accent)) 52%,#000)!important;border-color:#fff}
-html #view :is(.g2-head .g2-band .btn.primary, .c2-head .g2-band .btn.primary)::before{background:#fff;opacity:1}
+html #view :is(.g2-head .g2-band .btn.primary, .c2-head .g2-band .btn.primary)::before{background:#fff;opacity:1;inset:-1px} /* under the border too: a hairline of the band showed between the two, coming and going as the button landed on part pixels */
 
 /* At rest, every card in Review (decks, quizzes, concept maps, Writing), every course card and every study group's card has the same faint glow in its own
    colour, with an edge tinted to match: concept map and Writing cards have it in their own styles, the rest get it here */
@@ -9271,8 +9289,6 @@ h2.sec.c2-bh{align-items:center}
 .g2-sheet-head .sh-t .mini{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .g2-sheet-head > .icon-btn{position:absolute;right:14px;top:12px;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5);color:var(--hd-ink,#fff);box-shadow:none}
 @media (max-width:600px){.g2-sheet-head{padding:70px 14px 10px 96px!important;min-height:104px}.g2-sheet-head .sh-ring{width:64px;height:64px;left:16px;top:26px}}
-/* switches in band sheets: the chosen option is a soft tint of the theme accent (the Focus Timer's too, not its red) */
-.sheet:has(.g2-sheet-head) .segb button[aria-pressed="true"],.sheet:has(.g2-sheet-head) .pomo-modes button.on,.sheet:has(.g2-sheet-head) .pomo-modes button[aria-pressed="true"]{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important;box-shadow:none}
 /* One sheet header everywhere: a sheet without an icon ring gets the same band, in the theme's colour, with its title in it at
    the same size and the same round close button (Settings, Export, confirmations...; not the welcome screen, which has no header bar). The Style Shop's band and the task
    view's band match it; in the task view the course is the accent (its ring and name in the band), not the band's colour */
@@ -10733,8 +10749,7 @@ dialog:has(> .sheet > .g2-sheet-head){background:transparent}
    top while the section scrolls (the header itself sticks with only its tab row showing: --grp-stick, 80-groups.js stickTabs) */
 @media (max-width:639px){
   .g2-head .grp-tabs{display:flex;flex-wrap:nowrap;gap:6px;padding:0 12px 10px;margin-top:10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-padding-inline:12px}
-  .g2-head .grp-tabs button{flex:none;display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;font-size:.88rem;white-space:nowrap;background:color-mix(in srgb,var(--ink) 5%,transparent)!important;border-radius:999px}
-  .g2-head .grp-tabs button.on{background:color-mix(in srgb,var(--c) 18%,var(--surface))!important}
+  .g2-head .grp-tabs button{flex:none;display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;font-size:.88rem;white-space:nowrap;border-radius:999px}
   #grpHead.g2-head{position:sticky;top:var(--grp-stick,auto);z-index:4;background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
   .g2-head .g2-band{padding:10px 12px 30px}
   .g2-head .g2-ring{width:58px;height:58px}
@@ -10856,12 +10871,19 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 /* Header buttons in the colour band stay clickable all the way down: the title block below overlaps them */
 .g2-band .row-actions,.g2-band .row-actions > *{position:relative;z-index:4}
 
-/* Crunch: the Next 6 Weeks / Whole Term switch sits beside the view tabs; the content starts the same distance below the tabs as Due Dates */
+/* Crunch: the Next 6 Weeks / Whole Term switch sits beside the view tabs, its bottom edge level with theirs (the tabs have 16px below
+   them), and the content starts that same 16px below the tabs, as on Due Dates and Schedule */
 @media (min-width:760px){
   #view > .pview-tabs + .cr{position:relative}
-  #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;top:-59px;margin:0!important;padding:0;min-height:0}
+  #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;bottom:calc(100% + 16px);margin:0!important;padding:0;min-height:0}
   #view > .pview-tabs + .cr > .cr-head > .cr2-range{margin:0!important}
-  #view > .pview-tabs + .cr > .cr2-top{margin-top:5px}
+  #view > .pview-tabs + .cr > .cr-head + *{margin-top:0}
+  #view > .pview-tabs + .cr > .cr-over + .cr2-top{margin-top:4px}
+}
+/* large text just after the side menu appears: there isn't room for both on one line, so the switch takes its own row */
+@media (min-width:980px) and (max-width:1099px){
+  html:is([data-ts="l"],[data-ts="xl"]) #view > .pview-tabs + .cr > .cr-head{position:static}
+  html:is([data-ts="l"],[data-ts="xl"]) #view > .pview-tabs + .cr > .cr-head + *{margin-top:4px}
 }
 
 /* Write Your Own Quiz */
@@ -11579,7 +11601,7 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 /* Lighter toggle buttons */
 .cf-pick .dot-all{display:none}
 @media (max-width:639px){
-  :is(.segb,.seg,.us-subs,.pt-bar):not(.ep-topic .segb){--seg-on:var(--surface);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
+  :is(.segb,.seg,.us-subs,.pt-bar):not(.ep-topic .segb){--seg-on:var(--sw-on);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
   :where(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab){min-height:40px}
   :is(.f-row,.board-ctl) .segb > button{min-height:40px!important}
   :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
@@ -11589,11 +11611,8 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
   .seg label{padding-block:3px}
   .seg span{display:grid;place-items:center;min-height:34px;padding-block:0;border-radius:9px;background:transparent;color:color-mix(in srgb,var(--muted) 70%,var(--ink));font-weight:700;box-shadow:none}
-  .seg input:checked + span{background:var(--seg-on);color:var(--ink);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
-  :is(.segb > button[aria-pressed="true"],.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button){color:var(--ink)!important}
-  /* sheets with a coloured head (the Focus timer) used to tint the whole chosen button too (100-phone.css), which showed as a
-     second, taller shape around the pill: here the pill alone marks the choice */
-  .sheet:has(.g2-sheet-head) .segb > button[aria-pressed="true"]:not(.ep-topic button){background:transparent!important;color:var(--ink)!important}
+  .seg input:checked + span{background:var(--seg-on);color:var(--sw-ink);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
+  :is(.segb > button[aria-pressed="true"],.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button){color:var(--sw-ink)!important}
   :is(.segb > button[aria-pressed="true"],.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button)::before{background:var(--seg-on);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
   .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px}
   .cf-pick:not(.on){background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line);min-height:40px;font-size:.88rem}
@@ -11601,8 +11620,6 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   #view .cal-head .icon-btn{border:0;background:var(--soft);box-shadow:none}
   #view .cal-head .btn.small{border-radius:999px}
 }
-@media (max-width:639px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) :is(.segb,.seg,.us-subs,.pt-bar){--seg-on:color-mix(in srgb,var(--ink) 18%,var(--surface))}}
-@media (max-width:639px){:root[data-theme="dark"] :is(.segb,.seg,.us-subs,.pt-bar){--seg-on:color-mix(in srgb,var(--ink) 18%,var(--surface))}}
 
 /* Friendlier first screen */
 .sb-acct[data-mode="hello"]{position:relative}
@@ -11698,14 +11715,14 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 
 /* Desktop: a task's sheet footer in two even rows, the same for every task: its tools (Focus, Writing Studio, Stuck? ...) share the
    first row, Mark Done and Edit split the second. (Fitting the tools beside Mark Done and Edit wrapped raggedly whenever they were
-   a little too wide, like Focus and Writing Studio with its "1 free this term") */
+   a little too wide, like Focus and Writing Studio with its "1 Free This Term") */
 @media (min-width:481px){
   .sheet-foot.tv-foot{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
   .tv-foot .tv-row{width:100%;margin-left:0}
   .tv-foot .tv-row > .btn{flex:1 1 0}
   .tv-foot .tv-tools > .btn{flex:1 1 auto;padding-left:12px;padding-right:12px}
 }
-/* The tools always stay one row (two rows at most in all, with Mark Done and Edit): a button's note ("1 free this term", "2 free ·
+/* The tools always stay one row (two rows at most in all, with Mark Done and Edit): a button's note ("1 Free This Term", "2 free ·
    next ones Mon", a Writing Studio step) goes on a small second line under its name, instead of making the button so wide the row
    wrapped to a third line */
 .tv-foot .tv-tools{flex-wrap:nowrap}
@@ -12279,7 +12296,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    + stays a narrow button at the end), a rounded track with a thin border, the chosen
    routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
 @media (max-width:639px){
-  #pomoDlg .pr-chips.segb{display:flex!important;flex-wrap:wrap;background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pr-chips.segb{display:flex!important;flex-wrap:wrap;background:var(--sw-track)!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
   #pomoDlg .pr-chips.segb > .rt-chip{flex:1 0 auto;border-radius:12px!important;min-height:48px;padding:6px 4px!important}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new){min-width:min(4.2rem,22vw)}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new) b{display:block;font-size:min(.86rem,3.6vw)}
@@ -12287,7 +12304,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #pomoDlg .pr-chips.segb > .rt-chip b,#pomoDlg .pr-chips.segb > .rt-chip > span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   #pomoDlg .pr-chips.segb > .rt-chip.pr-new{flex:0 0 44px;min-width:44px}
   #pomoDlg .pr-chips.segb > .rt-chip::before{display:none!important}
-  #pomoDlg .pr-chips.segb > .rt-chip.on{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+  #pomoDlg .pr-chips.segb > .rt-chip.on{background:var(--sw-on)!important;color:var(--sw-ink)!important;box-shadow:var(--sw-up)!important}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.on):not(.pr-new){color:var(--ink)!important}
   #pomoDlg .pr-chips.segb > .rt-chip span{font-weight:500;color:var(--muted)}
   #pomoDlg .pr-chips.segb > .rt-chip.on span{color:inherit;opacity:.85}
@@ -12295,10 +12312,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Focus timer on phones: Focus / Short Break / Long Break matches the routine picker and the computer: a rounded, bordered
    track, the chosen mode on a soft pill in the timer's colour, the others in ink */
 @media (max-width:639px){
-  #pomoDlg .pomo-modes.segb{background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pomo-modes.segb{background:var(--sw-track)!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
   #pomoDlg .pomo-modes.segb > button{border-radius:999px!important;min-height:40px;color:var(--ink)!important;font-weight:500!important}
   #pomoDlg .pomo-modes.segb > button::before{display:none!important}
-  #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+  #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:var(--sw-on)!important;color:var(--sw-ink)!important;box-shadow:var(--sw-up)!important}
 }
 /* Course, deck, quiz and group headers on wider screens: the buttons in the coloured band don't move when the text to
    their left (code, days, times, room) is long. That text keeps at least 200px and shows as much as fits before the
@@ -12308,6 +12325,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #view .g2-band:has(> .g2-kick + .row-actions){flex-wrap:wrap!important;column-gap:24px!important}
   #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex:1 1 200px;min-width:200px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick > span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* a group's label is short (Study Group), so it takes only its own width and the buttons stay beside it */
+  #view .grp-head .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex-basis:auto;min-width:max-content}
   #view .g2-band > .g2-kick + .row-actions{flex:0 1 auto!important;max-width:100%!important;margin-left:0!important}
 }
 /* A flashcard or quiz session on a wide screen: a round handle on the side menu's edge hides the menu (99-rail-toggle.js),
@@ -12429,8 +12448,8 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 html :is(.btn, button, summary):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
 html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
 
-/* Print's free note: "1 free this term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
-   one row, a small "1 free" tag on the corner like the PRO tag, so the three fit side by side */
+/* Print's free note: "1 Free This Term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
+   one row, a small "1 Free" tag on the corner like the PRO tag, so the three fit side by side */
 .pr-free-tag .pr-ft-s{display:none}
 @media (max-width:480px){
   #view .view-head .pr-btn:has(> .pr-free-tag){position:relative;overflow:visible}
@@ -14278,15 +14297,13 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 }
 .us-cat .us-ic{border-radius:10px!important}
 .us-empty{margin:24px 6px;color:var(--muted)}
-/* Studyboard Pro: its row shares the plan-row class with Today's Plan (a grid), so it's laid out here: the Pro icon,
-   the name and line beside it, the chevron at the end */
+/* Studyboard Pro: its row shares the plan-row class with Today's Plan (a grid), so it's laid out here: the
+   name and line, the chevron at the end */
 .us-pane .menu-list.us-group > button.plan-row{display:flex!important;grid-template:none!important;align-items:center;justify-content:flex-start!important;gap:14px;border-top:0}
-.us-pane .menu-list.us-group > button.plan-row > span:not(.plan-row-ic){flex:1;min-width:0;text-align:start;font-weight:700}
-.us-pane .menu-list.us-group > button.plan-row .plan-row-ic{width:36px;height:36px}
+.us-pane .menu-list.us-group > button.plan-row > span{flex:1;min-width:0;text-align:start;font-weight:700}
 
-/* The emoji before each row's title */
+/* A row's title, with its icon (107-polish-app.css, 49) */
 .us-ttl{display:block!important}
-.us-emo{display:inline-block!important;width:1.45em;margin-inline-end:.15em;text-align:center;font-style:normal;font-weight:400}
 .us-ttl > :is(.pro-badge,.free-badge){margin-inline-start:8px;vertical-align:2px}
 
 /* Focus timer (Style A): a big round play button between round Reset and Skip, the session count in the ring, and the
@@ -16001,4 +16018,329 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
   .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > span:first-child > .us-ttl{grid-column:1 / -1}
   .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > span:first-child > .sub{grid-column:1}
   .cap-row:has(> span:first-child > .us-ttl + .sub):has(> label.anim-tog) > label.anim-tog{grid-column:2;grid-row:2}
+}
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 4. Day strip: the last free card keeps room for "Day ends" and its time (a short last stretch cut them off) */
+.dtl-c.fr:has(> .dtl-eod){min-width:126px}
+.dtl-c.fr > .dtl-eod{overflow:visible}
+
+/* 5. Do This Next on tablets and computers: the reasons and the next step start at the title's edge (they lined up with the words
+   inside the pills above them, 11px further in), and so does a course tag that wraps under the title */
+@media (min-width:640px){
+  .next-up .nu-why > .nu-note,.next-up .nu-step{padding-left:0}
+  .next-up .nu-title .nu-tt{margin-right:8px}
+  .next-up .nu-title .tag.tag{margin-left:0;margin-right:6px}
+}
+
+/* 6. Notices at the top of the Board: the usual 12px between the rough-week notice, the Notices button and the notices it opens, and
+   before the add bar. On phones Not This Week sits beside Make a Plan: the pair starts at the notice's edge, where both fit on one line.
+   When the notice names a crunch, its title keeps the dates, without "(the next 7 days)" */
+#view > .bn-more{display:flex;width:max-content;margin:0 0 12px}
+#view > :not([hidden]) + .bn-more{margin-top:12px}
+#view > :is(.wkr-card,.rw-banner,.crunch-card,.nudge,.gi-dg,.fgs-intro):not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
+@media (max-width:639px){
+  #view > .rw-crunch .cc-away{display:none}
+  #view > .rw-banner > .rw-acts{padding-left:0;justify-content:space-between;gap:6px 4px}
+  #view > .rw-banner > .rw-acts > .btn{padding-inline:12px;font-size:.84rem}
+  #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:6px}
+  #view > .rw-banner > .rw-txt{flex:1 1 0;min-width:0}
+}
+@media (max-width:379px){
+  #view > .rw-banner > .rw-acts{gap:6px 0}
+  #view > .rw-banner > .rw-acts > .btn{padding-inline:10px;font-size:.8rem}
+  #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:4px}
+}
+
+/* 7. Heads Up on phones: each row's buttons start where its text starts, so they form one column down the box (they were centred, at a
+   different place in every row) */
+@media (max-width:639px){
+  #view .plan-notes .pn > .pn-acts{grid-column:2;justify-content:flex-start;margin-left:0}
+}
+
+/* 8. Full Ranking: each row ends in its due date (it was a raw score), and the link's counts are badges like the ones beside it */
+.plan-row .alloc.rk-due{min-width:92px;font-weight:600;white-space:nowrap}
+.plan-row .alloc.rk-due.late{color:var(--late)}
+.plan-foot .pf-link > .pe-dot{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted);margin-left:2px}
+@media (max-width:600px){.plan .plan-foot .pf-link.pf-link > .pe-dot{display:inline-grid;vertical-align:middle;text-decoration:none}}
+
+/* 11. High and Urgent are a plain outlined chip with a flag (Urgent's is filled in), so they don't look like At Risk, which keeps its colour */
+.prio:is(.high,.urgent){display:inline-flex;align-items:center;gap:4px;background:transparent;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 32%,var(--surface));padding:0 7px 0 5px}
+.prio:is(.high,.urgent) svg{width:11px;height:11px;flex:none}
+.prio.urgent svg path{fill:currentColor}
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 14. Short events. A one-hour block has room for a title, a time and a place, one line each: a name that ran to a second line was
+   squeezed, its second line sliced through on top of the time. There it's one line ending in "…" (the whole name is in its tooltip).
+   With no place to show, or a longer block, two lines still fit.
+   (Cut by the letter, not by a clamp, which drops the whole second word) */
+.sch-b.sch-short > b{min-height:1.24em}
+@container (max-height:56px){.sch-b.sch-short > b:has(~ span ~ span){display:block!important;white-space:nowrap;text-overflow:ellipsis}}
+
+/* 17. The legend matches the blocks. A discussion or tutorial has a pale head with the course's name in its colour (a lecture's head is
+   solid), and each swatch is a small copy of its block: a head over a plain body for a class, stripes for a lab, dashes for office hours,
+   a bar down the side for an event. The class ones are grey, as on the month's legend, since a class takes its course's colour */
+.sch-b.k-discussion{--dc:color-mix(in srgb,var(--c) 50%,var(--ink))}
+.sch-b.k-discussion:has(> .sch-band){border-color:color-mix(in srgb,var(--c) 55%,var(--line))!important}
+.sch-b.k-discussion > .sch-band{background:color-mix(in srgb,var(--c) 22%,var(--surface))!important;color:var(--dc);text-shadow:none}
+.sch-b.k-discussion:not(.sch-tiny) > .sch-band{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--c) 40%,var(--line))}
+.sch-b.k-discussion > .sch-band b{color:var(--dc)!important}
+.sch-b.k-discussion .cc-ic svg.ci-svg{--ci-ink:var(--dc);stroke:var(--dc);color:var(--dc)}
+.sch-b.k-discussion .cc-ic svg :is(.sa,.sb){stroke:var(--dc)}
+.sch-b.k-discussion .cc-ic svg :is(.a,.b,.y,.g,.r){fill:color-mix(in srgb,var(--c) 40%,transparent)}
+.sch-col .sch-b.k-discussion.sch-tiny:has(> .sch-band){background:color-mix(in srgb,var(--c) 22%,var(--surface))!important;border-color:color-mix(in srgb,var(--c) 55%,var(--line))!important}
+.sch-b.k-discussion.sch-tiny > .sch-bd > span{color:var(--muted)!important}
+.sch-legend .lg{--k:var(--muted)}
+.sch-legend .lg::before{box-sizing:border-box;flex:none;width:26px;height:18px;border:0;border-radius:5px}
+.sch-legend :is(.k-lecture,.k-lab,.k-discussion)::before{border:1px solid color-mix(in srgb,var(--k) 55%,var(--line));background:linear-gradient(var(--k) 0 0) 0 0/100% 7px no-repeat,var(--surface)}
+.sch-legend .k-lab::before{background:linear-gradient(var(--k) 0 0) 0 0/100% 7px no-repeat,repeating-linear-gradient(135deg,var(--surface) 0 3px,color-mix(in srgb,var(--k) 38%,var(--surface)) 3px 5px)}
+.sch-legend .k-discussion::before{background:linear-gradient(color-mix(in srgb,var(--k) 34%,var(--surface)) 0 0) 0 0/100% 7px no-repeat,var(--surface)}
+.sch-legend .k-officehours::before{background:color-mix(in srgb,var(--k) 6%,var(--surface));border:1.5px dashed color-mix(in srgb,var(--k) 80%,transparent);border-left:4px solid var(--k)}
+.sch-legend .k-event::before{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-left:4px solid var(--accent)}
+.sch-legend .sch-exam::before{background:color-mix(in srgb,var(--late) 14%,var(--surface));border-left:4px solid var(--late)}
+.sch-legend .k-av::before{background:color-mix(in srgb,var(--c) 20%,var(--surface));border:0;border-left:4px solid var(--c)}
+
+/* 21. The Depends On key is a short copy of the arrow the chart draws, dashed and red where the chart's is */
+svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:visible}
+.dep-key path{fill:none;stroke:var(--ink);stroke-opacity:.55;stroke-width:1.6}
+.dep-key path.head{fill:var(--ink);fill-opacity:.55;stroke:none}
+.dep-key.bad path{stroke:var(--late);stroke-opacity:.9;stroke-dasharray:4 3}
+.dep-key.bad path.head{fill:var(--late);fill-opacity:.9;stroke:none}
+
+/* 23. Phone: the Schedule and Due Dates have the same row of arrows, title and one button on the right, at the same sizes (Due
+   Dates' is under its course filter and Print). The Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
+   neither says so, which also keeps the hours at the same height from day to day */
+.sch-none{display:none}
+@media (max-width:700px){
+  .sch-dn > :is(span,b),.sch-dn:not(:has(> .sch-sd)){display:none!important}
+  .sch-head{min-height:43.4px;align-content:center}
+  .sch-none{display:block;padding:0 4px}
+}
+@media (max-width:639px){
+  .ph-sch .sch-range{margin:0;font:700 clamp(.86rem,4.1vw,1rem)/1.15 var(--display);letter-spacing:-.01em}
+  .ph-sch .sch-nav > .ph-more{margin-left:4px}
+  .ph-sch .ph-more > summary,.due-head .sch-nav > .btn{min-width:98px;min-height:40px;justify-content:center;text-align:center}
+  .due-head .sch-nav > .btn{margin-left:4px;flex:none}
+  #view > .cf-row + .due-head{margin:0 0 12px!important}
+}
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 25. A course card's "Due Fri" took the course's own colour, so on a red course it looked like "1 late". It's a neutral pill now;
+   today and tomorrow stay amber, late work stays red. */
+#view .c2-card .g2-pill:not(.late,.due){background:color-mix(in srgb,var(--ink) 8%,var(--surface));color:color-mix(in srgb,var(--ink) 78%,var(--surface))}
+
+/* 26. Grade So Far on a course page: the bar is the grade, with a small tick where the goal is and its name over it. */
+.c2-gbar{position:relative;margin-top:10px}
+.c2-gbar .track{height:8px;border-radius:99px}
+.c2-side .c2-card2 .c2-gbar .track i{border-radius:99px}
+#view .c2-card2 .c2-gtick{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
+.c2-gtick span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;white-space:nowrap;font:700 .72rem/1.2 var(--body);color:var(--muted)}
+.c2-gtick span.end{left:auto;right:0;transform:none}
+
+/* 27. Grades: the course list has a heading line, and the key for the two marks on each bar is at the end of it. */
+.gp-hero .gp-lh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin:0 16px;padding:14px 0 10px;border-bottom:1px solid var(--line)}
+.gp-lh h3{margin:0;font:700 1rem/1.3 var(--display);color:var(--ink)}
+.gp-lh + .gp-list{padding-top:2px!important}
+.gp-key{display:flex;gap:4px 16px;font-size:.8rem;color:var(--muted)}
+.gp-key span{display:inline-flex;align-items:center;gap:7px}
+.gp-key i{flex:none;height:14px}
+.gp-key .gp-pass{width:2px;border-radius:2px;background:var(--ink);opacity:.75}
+.gp-key .gp-goal{box-sizing:border-box;width:8px;border:2px solid var(--ink);border-radius:4px;background:var(--surface)}
+
+/* 29. A course's Coming Up list: the date sits where Waiting for a Mark has its Add Mark button. */
+.gr-when{flex:none;font-weight:600;font-size:.88rem;color:var(--muted);white-space:nowrap}
+
+/* 30. Grades: Waiting for a Mark sits right under the course list, and the rest of the page is in three tabs. */
+.gp-tabs{margin-top:12px;background:color-mix(in srgb,var(--ink) 7%,var(--surface));box-shadow:inset 0 0 0 1px var(--line)}
+.gp-tabs[hidden],.gp-tabs .gi-tab[hidden],.gp-pan[hidden]{display:none}
+.gp-pan{display:block;margin-top:2px}
+:root[data-theme="dark"] .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}}
+.gp-pan > :first-child,.gp-pan > .gi-page:first-child{margin-top:0}
+
+/* 32. A course page's side column: Weekly Study Time has a heading like the other cards, with the same space under it */
+.c2-pace .c2-bh{margin-bottom:10px}
+
+/* 33. The ruled index card: text sits on its lines. The lines are a line of text apart (--rl, wider on a big card) and stop above the
+   hint; 99-fc-fit.js moves the text onto them. On a deck's cover the ruling goes where the name is: the red line above it, each line
+   of it on a blue one (rvRule in 01-flashcards.js sets --r0 and --rl). */
+.flip.cs-index{--rl:28px}
+@media (min-width:720px){.flip.cs-index{--rl:38px}}
+.flip.cs-index .face,.rv-fan.cs-index .face.rv-f{background-image:linear-gradient(to bottom,transparent var(--r0,38px),rgba(214,57,44,var(--red,.55)) var(--r0,38px) calc(var(--r0,38px) + 2px),transparent calc(var(--r0,38px) + 2px)),repeating-linear-gradient(to bottom,transparent 0 calc(var(--rl,28px) - 1px),rgba(57,136,254,.18) calc(var(--rl,28px) - 1px) var(--rl,28px));background-size:100% 100%,100% var(--rh,calc(100% - var(--r0,38px) - 2px));background-position:0 0,0 calc(var(--r0,38px) + 2px)}
+.rv-fan.cs-index .face.rv-f{--red:.4}
+.flip.cs-index .face-text{line-height:var(--rl)}
+
+/* 34. A deck tile's bar says what it is ("51% known"), across the tile over the counts and buttons, and is the accent colour at every
+   level (a low one was red, as if something was wrong). */
+.rv-known{display:flex;align-items:center;gap:10px}
+.rv-known .mastery{flex:1 1 auto;min-width:0;height:6px}
+.rv-known .mini{flex:none;font-size:.78rem;line-height:1.2;color:var(--muted)}
+.rv-foot.rv-foot-bar{gap:8px;padding-top:11px}
+.rv-foot-bar .rv-row{align-items:center}
+
+/* 35. Phones: every list on Review (decks, quizzes, maps, presentations, papers) is rows about as tall as a course card, not 180px
+   tiles. The cover becomes a small one on the left, the name and course sit beside it, and the smaller buttons are in a "…" menu. The
+   cards inside a study group (no data-rv) keep their tiles: who's on them needs the room. */
+.rv-nm,.rv-dots{display:none}
+@media (max-width:480px){
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv],.cm-mapcard[data-rv],.wsr-card){flex-direction:row;align-items:stretch}
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek,.cm-mapcard[data-rv] > .cm-peekb,.wsr-card > .wsr-peekb{flex:none;width:92px;min-height:96px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
+  .rv-foot-bar:has(> .rv-known){grid-template-areas:"nm nm more" "sub go go" "known go go"}
+  .rv-foot-bar:has(> .rv-nm) :is(.rv-row,.rv-cacts),.cm-cfoot-bar:has(> .rv-nm) :is(.cm-crow,.cm-cacts),.wsr-foot-bar > .wsr-row{display:contents}
+  :is(.rv-foot-bar,.cm-cfoot-bar):has(> .rv-nm) .icon-btn:not(.rv-dots){display:none}
+  .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
+  .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .rv-nm-c{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rv-nm-c i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+  .rv-dots{grid-area:more;display:inline-grid;align-self:start;justify-self:end;width:44px;height:40px;margin:-6px -6px -4px 0;border:0;background:none;box-shadow:none}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-sub,.cm-csub,.wsr-sub){grid-area:sub}
+  .rv-deck .rv-sub{align-self:end}
+  .rv-deck .rv-known{grid-area:known;align-self:start}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-go,.cm-openb,.wsr-open){grid-area:go;margin:0;min-height:40px;align-self:end}
+  /* the covers, small: no words on them (they're beside it), just what kind of thing it is */
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > :is(.rv-count,.rv-chip),.rv-deck .rv-peek .rv-title,.cm-mapcard[data-rv] > .cm-peekb > :is(.cm-cchip,.cm-exam),.wsr-peekb > :is(.wsr-chip,.wsr-badge){display:none}
+  .rv-deck .rv-fan .face.rv-f{width:64px;top:40%;border-radius:4px;padding:0}
+  .rv-deck .rv-fan:is(.cs-chalk,.cs-polaroid) .face.rv-f{border-width:3px}
+  .rv-deck .rv-fan.cs-polaroid .face.rv-f{border-bottom-width:9px}
+  .rv-deck .rv-fan.cs-index .face.rv-f{--r0:9px;--rl:7px}
+  .rv-deck .rv-fan .rv-f2{width:60px;transform:translate(5px,13px) rotate(5deg)}
+  .rv-deck .rv-fan .rv-f3{width:60px;transform:translate(-5px,14px) rotate(-7deg)}
+  /* a quiz's clipboard and a presentation's screen are whole and in the middle of their box, with no stamp on them: the line beside
+     them already says "Best 90%" or "not practiced yet" */
+  .rv-quiz > .rv-clip,.rv-pres[data-rv] > .pr-peek{display:grid;place-items:center}
+  :is(.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-stamp{display:none}
+  /* a tapped card keeps its hover on a phone, which left these lifted off the middle */
+  .rv-card.rv-quiz:hover .rv-board{transform:none;rotate:-3deg}
+  .rv-card.rv-pres[data-rv]:hover .pr-scr{transform:none}
+  /* a quiz: the clipboard, with three answer bubbles (its clamp stands 5px above the board, so the board sits that much lower) */
+  .rv-quiz .rv-board{position:relative;left:auto;top:auto;translate:none;width:56px;height:72px;margin-top:5px;border-radius:7px;box-shadow:0 4px 10px rgb(0 0 0/.16)}
+  .rv-quiz .rv-clamp{top:-5px;height:10px}
+  .rv-quiz .rv-sheet{inset:6px 5px 5px;padding:11px 6px 0;gap:7px;border-radius:3px}
+  .rv-quiz .rv-sheet > :is(.rv-qt,.rv-qn,.rv-q){display:none}
+  .rv-quiz .rv-opt{gap:4px;font-size:0}
+  .rv-quiz .rv-opt i{width:7px;height:7px}
+  .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
+  /* a map: more of its shape, without the words */
+  .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
+  .cm-mapcard[data-rv] .cm-peek :is(line,path){vector-effect:non-scaling-stroke}
+  .cm-mapcard[data-rv] .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
+  .cm-mapcard[data-rv] .cm-peek text{display:none}
+  .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
+  .cm-mapcard[data-rv] .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
+  /* a presentation: its screen */
+  .rv-pres[data-rv] .pr-scr{position:relative;inset:auto;margin:0;width:62px}
+  .rv-pres[data-rv] .pr-rod{height:5px}
+  .rv-pres[data-rv] .pr-pane{padding:5px 7px;gap:4px;align-items:flex-start}
+  .rv-pres[data-rv] .pr-pane b{display:none}
+  .rv-pres[data-rv] .pr-pane i{display:block;height:3px}
+  .rv-pres[data-rv] .pr-tl{display:none}
+  /* shared with a group: the mark sits in the corner, clear of the screen */
+  .rv-pres[data-rv] .prg-cbadge{left:6px;bottom:6px;width:22px;height:22px}
+  .rv-pres[data-rv] .prg-cbadge svg{width:13px;height:13px}
+  /* a paper: its page, with lines for its text; how its check stands is beside its course */
+  .wsr-peekb .wsr-page,.wsr-peekb .wsr-back{width:52px;top:18px}
+  .wsr-peekb .wsr-page{padding:12px 8px 0}
+  .wsr-peekb .wsr-page > :is(.wsr-ptitle,.wsr-pt){display:none}
+  .wsr-peekb .wsr-page::before{content:"";flex:1;background:repeating-linear-gradient(180deg,#D3D7DF 0 3px,transparent 3px 8px)}
+  .wsr-peekb .wsr-page::after{width:11px;height:11px}
+  .wsr-peekb .wsr-pl{display:none}
+  .wsr-ld{right:8px;bottom:8px;width:24px;height:24px}
+  .rv-nm-c .wsr-badge{position:static;display:inline-block;margin-inline-start:3px;padding:1px 7px;font-size:.66rem;line-height:1.35;box-shadow:none;vertical-align:1px}
+  .rv-nm-c .wsr-badge:is(.k-new,.k-none){background:var(--soft)}
+  .wsr-card > .wsr-more,.wsr-card > .wsr-more.is-low{top:3px;right:4px;width:44px;height:40px;background:none}
+  .wsr-card:has(.rv-nm .k-new) .wsr-l{display:none}
+}
+@media (min-width:481px){.wsr-foot-bar .wsr-badge{display:none}}
+
+/* 39. One look for free uses and one for Pro, wherever they show: both are pills in Title Case ("1 Free This Month", "Pro"), and each
+   has a quieter version for dark mode so it doesn't pull the eye */
+:root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
+:root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
+html :is(.free-tag,.free-badge,.tb-free-tag,.wb-pro.wb-free){font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
+html :is(.free-tag,.free-badge,.tb-free-tag){font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
+html :is(.pro-badge,.wb-pro:not(.wb-free),.wsr-badge.k-pro,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag,.scr-kick.scr-kick-pro){background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
+html :is(.pro-badge,.wb-pro,.wsr-badge,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag){letter-spacing:.01em!important;text-transform:none!important}
+/* Print's tag on a phone sits on its button's corner, so it's the short one ("1 Free"), smaller */
+@media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
+.pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}
+/* where a button has room for it, Pro is a pill after the button's name, as a free use is; on a phone, and on icon buttons, toolbars
+   and swatches, it stays the small tag on the corner */
+@media (min-width:641px){
+  html .btn:not(:is(.pdr-sheet,.np-bar,.wb-selbar,.tv-tools,.menu-list) *) > .pro-badge.pro-badge{position:static;font-size:.6rem;line-height:1.35;padding:1px 6px}
+}
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 41. An empty group section can carry its own Add button, so the hint no longer points at an unlabelled + across the screen */
+.grp-start{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
+.grp-start p{margin:0}
+.grp-start .btn{color:var(--ink)}
+#grpPT .grp-start{margin-bottom:12px}
+
+/* 44. One look for "selected". The page tabs stay solid; every smaller switch is a soft track with the chosen option raised on it
+   in white (a step lighter than the track in the dark) and its words in the accent. It was navy, pale blue, white or an outline,
+   depending on the control. (Phones keep their own track sizes: 103-phone-design.css draws the pill there with these colours.) */
+:is(.segb,.seg,.us-subs,.pt-bar,.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg,.pt-filters,.pt-view,.sx-types,.ann-tabs,.g2-head .grp-tabs){
+  --sw-track:color-mix(in srgb,var(--ink) 7%,transparent);
+  --sw-on:color-mix(in srgb,#fff 15%,var(--surface));
+  --sw-ink:color-mix(in srgb,var(--accent) 72%,var(--ink));
+  --sw-up:0 1px 3px rgba(14,42,86,.2),0 0 0 .5px rgba(14,42,86,.1)}
+@media (min-width:639.02px){
+  :is(.segb,.seg,.us-subs,.pt-bar):not(.ep-topic .segb,.pr-card .segb){background:var(--sw-track);border-color:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px}
+  :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button,.pr-card button){color:color-mix(in srgb,var(--muted) 60%,var(--ink))}
+  :is(.segb > :is([aria-pressed="true"],[aria-selected="true"],.on),.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button,.pr-card button),
+  .seg input:checked + span{background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up);font-weight:650}
+}
+:is(.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg) > :is([aria-pressed="true"],[aria-selected="true"]):is(button){background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
+:is(.cd-tabs,.gi-tabs,.sst-tabs,.cp-acc-tabs){background:var(--sw-track)}
+/* (these had no track of their own: a row of outlined or tinted pills) */
+:is(.pt-filters,.pt-view,.cpt3-tabs,.sx-types,.ann-tabs,.g2-head .grp-tabs){display:flex;flex-wrap:nowrap;gap:2px;width:max-content;max-width:100%;box-sizing:border-box;padding:3px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px;background:var(--sw-track);overflow-x:auto;scrollbar-width:none}
+:is(.pt-filters,.pt-view) > .pt-f,.sx-types > .chip,.ann-tabs > .ann-tab{flex:none;border:0;background:none;box-shadow:none;color:color-mix(in srgb,var(--muted) 60%,var(--ink));white-space:nowrap}
+:is(.pt-filters,.pt-view) > .pt-f.on,.sx-types > .chip[aria-pressed="true"],.ann-tabs > .ann-tab[aria-selected="true"],.g2-head .grp-tabs > button.on{background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
+.pt-filters{margin-bottom:12px}
+.cpt3-tabs{margin-inline:auto}
+.ann-tabs{margin:0 0 10px}
+.ann-tab[aria-selected="true"] .ann-pill{background:var(--accent);color:var(--accent-ink)}
+/* search: the line under the row belongs to the list now, so it isn't part of the track */
+.sx > .sx-types{margin:2px 14px 10px;max-width:calc(100% - 28px)}
+.sx-types + .sx-body{border-top:1px solid var(--line)}
+.g2-head .grp-tabs{margin:14px 16px 12px;max-width:calc(100% - 32px)}
+.g2-head .grp-tabs > button{min-height:40px}
+@media (max-width:639px){.g2-head .grp-tabs{margin-inline:12px;max-width:calc(100% - 24px);padding:3px}}
+
+/* 45. Lead with Mark Done on the task sheet: the time left, with what it comes from behind Details */
+.occv-rows .tv-tm > summary{display:flex;flex-wrap:wrap;align-items:center;gap:0 8px;padding:5px 0;margin:-4px 0;list-style:none;cursor:pointer;border-radius:6px;font-weight:400;color:var(--muted)}
+.tv-tm > summary::after{margin-left:-2px;color:var(--accent)}
+.tv-tm > summary::-webkit-details-marker{display:none}
+.tv-tm-m{font-weight:600;color:var(--accent)}
+.occv-rows li:has(.tv-tm[open]){align-items:flex-start}
+.tv-tm > summary:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.tv-tm dl{display:grid;gap:4px;margin:8px 0 2px;max-width:340px}
+.tv-tm dl > div{display:flex;justify-content:space-between;gap:12px}
+.tv-tm dt{color:var(--muted)}
+.tv-tm dd::first-letter{text-transform:uppercase}
+.tv-tm dd{margin:0;font-weight:600;color:var(--ink);text-align:end}
+@media (pointer:coarse){.occv-rows .tv-tm > summary{padding:11px 0;margin:-10px 0}}
+
+/* 47. Add quick dates to New Task: one-click dates under Due Date */
+.tf-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
+.tf-quick .chip{min-height:34px;padding:5px 12px;font-size:.86rem}
+@media (pointer:coarse){.tf-quick .chip{min-height:44px}}
+
+/* 49. Give Settings rows one icon style: a line icon in the category's colour in the row's first column, on the title's line
+   (the icon sits in the title, so its top is the title's; its side is the row's edge), and every title starts at the same place */
+.us-pane .menu-list:is(.us-group,.us-top) > .us-r{position:relative;padding-inline-start:52px!important}
+.us-ri{position:absolute;inset-inline-start:16px;width:22px;height:22px;margin-top:calc((1lh - 22px) / 2);color:var(--uc,var(--accent))}
+.us-ri svg{display:block;width:100%;height:100%;stroke-width:1.8}
+.us-danger-g .us-r{--uc:var(--late,#C0392B)}
+:root[data-theme="dark"] .us-ri{color:color-mix(in srgb,var(--uc,var(--accent)) 55%,#fff)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .us-ri{color:color-mix(in srgb,var(--uc,var(--accent)) 55%,#fff)}}
+@media (max-width:600px){
+  /* (a row with a button and a switch, such as Wrap Up Today, had both above its title: title, then its line and the switch, then the button) */
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > span:first-child > .us-ttl{grid-row:1}
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > span:first-child > .sub{grid-row:2}
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .anim-tog{grid-row:2}
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .btn.small{grid-row:3}
+  .us-pane .us-r:has(> select:last-child) > span:first-child{min-width:9.5rem!important}
 }
