@@ -917,6 +917,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #view .g2-band:has(> .g2-kick + .row-actions){flex-wrap:wrap!important;column-gap:24px!important}
   #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex:1 1 200px;min-width:200px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick > span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* a group's label is short (Study Group), so it takes only its own width and the buttons stay beside it */
+  #view .grp-head .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex-basis:auto;min-width:max-content}
   #view .g2-band > .g2-kick + .row-actions{flex:0 1 auto!important;max-width:100%!important;margin-left:0!important}
 }
 /* A flashcard or quiz session on a wide screen: a round handle on the side menu's edge hides the menu (99-rail-toggle.js),

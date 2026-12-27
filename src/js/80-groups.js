@@ -1336,9 +1336,8 @@
   hook("render", tab => {
     if (tab !== "groups" || !ui.grp) return;
     setTimeout(stickTabs, 0);
-    // what the header was drawn from, so a live update that changes nothing in it leaves it alone (swapHead). Not on a
-    // computer, where the first update has always redrawn it (a full draw folds its buttons into More, an update doesn't)
-    const h = $("#grpHead"), g = groupOf(ui.grp); if (h && g && matchMedia("(max-width:600px)").matches) h._html = drawKey(headHtml(g));
+    // what the header was drawn from, so a live update that changes nothing in it leaves it alone (swapHead)
+    const h = $("#grpHead"), g = groupOf(ui.grp); if (h && g) h._html = drawKey(headHtml(g));
   });
   window.addEventListener("resize", () => { if (ui.tab === "groups" && ui.grp) stickTabs(); });
   function headHtml(g){
@@ -4178,7 +4177,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
   const headBase = headHtml;
   // Assign Pro / Unassign Pro (with a PRO badge) goes in the header's More menu (raMore)
   function gxAssignBtn(g){
-    if (!PAYWALL() || !meGroupPro() || S.gproErr) return "";
+    // (one failed check of the group's plan keeps the button as it was: it used to drop out and come back at the next check)
+    if (!PAYWALL() || !meGroupPro() || S.gproErr === "setup") return "";
     const st = S.gpro[g.id]; if (!st) return "";
     if (st.by && st.by === myId()) return `<button class="btn gx-assign" data-act="gx-pro-off" data-id="${esc(g.id)}">Unassign Pro ${PRO_BADGE}</button>`;
     if (st.active || gxMine() >= GX_MAX) return "";
