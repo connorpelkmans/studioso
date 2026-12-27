@@ -5571,34 +5571,111 @@ SCENES.jelly = function (W, H, dk, rnd) {
 };
 
 // 7. Bamboo Grove
+// Bamboo parts. A leaf: a slim blade with a round base and a long point, turned to a degrees
+function bamboo_leaf(x, y, l, w, a) { var r = a * Math.PI / 180, c = Math.cos(r), s = Math.sin(r); function q(u, v) { return PT(u * c - v * s, u * s + v * c).replace(' -', '-'); } return 'M' + PT(x, y) + 'q' + q(l * 0.26, -w) + ' ' + q(l, w * 0.5) + 'q' + q(-l * 0.66, w * 0.55) + ' ' + q(-l, -w * 0.5) + 'z'; }
+// a tuft of grass, a few bent blades
+function bamboo_tuft(x, y, h, rnd, n) { var d = ''; for (var i = 0; i < n; i++) { var b = (rnd() - 0.5) * h * 0.9, k = h * (0.55 + rnd() * 0.45), w = h * 0.07 + 0.6; d += 'M' + PT(x + b * 0.3, y + rnd() * h * 0.08) + 'q' + PT(b * 0.15 - w, -k * 0.55) + ' ' + PT(b, -k) + 'q' + PT(-b * 0.6 + w, k * 0.4) + ' ' + PT(-b, k) + 'z'; } return d; }
+// a side branch from a node at (x, y): a thin twig that rises and droops, with leaves hanging from it in small fans. Returns {t: twigs, a, b, c: leaves from dark to light}
+function bamboo_spray(x, y, dir, len, rnd) { var o = {t: '', a: '', b: '', c: ''}, up = 0.3 + rnd() * 0.25, dn = 0.45 + rnd() * 0.35, i, n = len < 50 ? 3 : len > 60 ? 5 : 4;
+  function P(t) { return [x + dir * len * t, y - len * up * t + len * dn * t * t]; } var p = [0, 0.25, 0.5, 0.75, 1].map(P); o.t += q_smooth(p);
+  for (i = 0; i < n; i++) { var t = 0.36 + 0.64 * i / (n - 1), b = P(t), e = i === n - 1, m = 3 + Math.round(rnd()), sd = i % 2 ? 1 : -1, tx = e ? b[0] : b[0] + dir * len * 0.07, ty = e ? b[1] : b[1] + sd * len * 0.07; if (!e) o.t += seg(b[0], b[1], tx, ty);
+    for (var k = 0; k < m; k++) { var a = 58 - (m - 1) * 15 + k * 31 + (rnd() - 0.5) * 16 - (sd < 0 && !e ? 26 : 0), l = len * (0.3 + rnd() * 0.16); if (dir < 0) a = 180 - a; var q = rnd(); o[q < 0.36 ? 'a' : q < 0.78 ? 'b' : 'c'] += bamboo_leaf(tx, ty, l, l * 0.13, a); } }
+  return o; }
+function bamboo_put(L, o, c) { q_k(L, o.t, c.twig, 1.1); q_p(L, o.a, c.l0); q_p(L, o.b, c.l1); q_p(L, o.c, c.l2); }
+// the outline of a stem between two heights: from f0 to f1 of its width
+function bamboo_strip(s, f0, f1) { var a = [], b = []; for (var i = 0; i <= 3; i++) { var y = s.y1 + (s.y0 - s.y1) * i / 3, w = bamboo_w(s, y), x = bamboo_x(s, y) - w / 2; a.push([x + w * f0, y]); b.unshift([x + w * f1, y]); } return poly(a.concat(b)); }
+function bamboo_x(s, y) { var k = (s.y0 - y) / (s.y0 - s.y1); return s.x + s.lean * k * k; }
+function bamboo_w(s, y) { return s.w * (0.84 + 0.16 * (y - s.y1) / (s.y0 - s.y1)); }
+// a joint: two rims bent round the stem (up above eye level, down below it), with a pale waxy band under them
+function bamboo_joint(s, y, x, w, eye) { var b = (y - eye) * 0.0045 * w * 0.4; b = Math.max(-w * 0.16, Math.min(w * 0.16, b)); var h = w * 0.51, u = Math.max(1.2, w * 0.075), g = w * 0.21; function q(a, z) { return 'q' + PT(a / 2, z) + ' ' + PT(a, 0); }
+  return {d: 'M' + PT(x - h, y) + q(h * 2, b * 2), l: 'M' + PT(x - h * 0.9, y - u) + q(h * 1.7, b * 1.7), w: 'M' + PT(x - w / 2, y + w * 0.03) + q(w, b * 2) + 'v' + n1(g) + q(-w, b * 2) + 'z'}; }
+// a whole stem: s = {x, y0 (foot), y1 (top), w, lean, nodes}
+function bamboo_stem(L, s, c, eye) { q_p(L, bamboo_strip(s, 0, 1), c.m); q_p(L, bamboo_strip(s, 0.68, 1), c.s); q_p(L, bamboo_strip(s, 0.12, 0.3), c.h); var d = '', l = '', w = ''; s.nodes.forEach(function (y) { var j = bamboo_joint(s, y, bamboo_x(s, y), bamboo_w(s, y), eye); d += j.d; l += j.l; w += j.w; }); q_p(L, w, c.wax); q_k(L, l, c.h, n1(Math.max(0.8, s.w * 0.06))); q_k(L, d, c.n, n1(Math.max(1, s.w * 0.075))); }
+function bamboo_nodes(y0, y1, gap, rnd) { var o = [], y = y0 - gap * (0.2 + rnd() * 0.3), g = gap * 0.55; while (y > y1) { o.push(y); y -= g * (0.88 + rnd() * 0.24); g = Math.min(gap, g * 1.18); } return o; }
+// a fern: fronds arching out of one root, each with paired leaflets that shorten to the tip
+function bamboo_fern(L, x, y, h, rnd, c) { for (var i = 0; i < 6; i++) { var f = (i % 2 ? 1 : -1) * (0.15 + 0.32 * Math.ceil(i / 2) / 1.2) + (rnd() - 0.5) * 0.12, l = h * (0.8 + rnd() * 0.3), d = '', rib = [], n = 8; for (var k = 0; k <= n; k++) { var t = k / n; rib.push([x + f * l * 1.25 * t, y - l * (1.25 * t - 0.72 * t * t * (0.5 + Math.abs(f)))]); }
+    for (k = 1; k < n; k++) { var a = Math.atan2(rib[k + 1][1] - rib[k - 1][1], rib[k + 1][0] - rib[k - 1][0]) * 180 / Math.PI, e = l * 0.24 * Math.sin(Math.PI * (0.16 + 0.8 * k / n)); d += bamboo_leaf(rib[k][0], rib[k][1], e, e * 0.2, a + 62) + bamboo_leaf(rib[k][0], rib[k][1], e, e * 0.2, a - 62); } d += bamboo_leaf(rib[n - 1][0], rib[n - 1][1], l * 0.12, l * 0.02, Math.atan2(rib[n][1] - rib[n - 1][1], rib[n][0] - rib[n - 1][0]) * 180 / Math.PI);
+    q_k(L, q_smooth(rib), c[0], 1); q_p(L, d, c[i % 3 === 0 ? 1 : i % 3 === 1 ? 2 : 0]); } }
+// a young shoot: a brown cone wrapped in sheaths, with a green tip
+function bamboo_shoot(L, x, y, h, c) { var w = h * 0.2; q_p(L, ell(x + w * 0.5, y, w * 1.5, w * 0.28), c.sh); q_p(L, 'M' + PT(x - w, y) + 'Q' + PT(x - w * 1.08, y - h * 0.5) + ' ' + PT(x, y - h) + 'Q' + PT(x + w * 1.08, y - h * 0.5) + ' ' + PT(x + w, y) + 'Q' + PT(x, y + w * 0.3) + ' ' + PT(x - w, y) + 'Z', c.m); q_p(L, 'M' + PT(x + w * 0.2, y + w * 0.14) + 'Q' + PT(x + w * 0.5, y - h * 0.5) + ' ' + PT(x, y - h) + 'Q' + PT(x + w * 1.08, y - h * 0.5) + ' ' + PT(x + w, y) + 'Z', c.d);
+  var s = ''; [[0.16, -0.95, 0.35], [0.34, 0.9, -0.3], [0.52, -0.78, 0.3], [0.68, 0.6, -0.2]].forEach(function (q) { s += 'M' + PT(x + q[1] * w, y - h * q[0]) + 'Q' + PT(x + q[2] * w * 0.4, y - h * q[0] - h * 0.04) + ' ' + PT(x + q[2] * w, y - h * q[0] - h * 0.2); }); q_k(L, s, c.l, 1); q_p(L, bamboo_leaf(x, y - h * 0.93, h * 0.2, h * 0.03, -112) + bamboo_leaf(x, y - h * 0.95, h * 0.22, h * 0.03, -72), c.g); }
+// a stone lantern on (x, y): plinth, round post with a ring, shelf, light box with a window, a wide roof with turned-up corners, a jewel on top. c: {m, s (shade), l (light), w (window), b (window bars), g (moss)}
+function bamboo_toro(L, x, y, u, c) { function p(a, col) { q_p(L, poly(a.map(function (q) { return [x + q[0] * u, y + q[1] * u]; })), col); } function el(a, b, rx, ry, col) { q_p(L, ell(x + a * u, y + b * u, rx * u, ry * u), col); }
+  p([[-27, 1], [-27, -8], [-22, -11], [22, -11], [27, -8], [27, 1]], c.m); p([[8, 1], [8, -11], [22, -11], [27, -8], [27, 1]], c.s); p([[-27, -8], [-22, -11], [22, -11], [27, -8]], c.l); p([[-18, -10], [-15, -17], [15, -17], [18, -10]], c.m); p([[5, -10], [5, -17], [15, -17], [18, -10]], c.s);
+  p([[-8, -16], [-7, -58], [7, -58], [8, -16]], c.m); p([[2, -16], [2, -58], [7, -58], [8, -16]], c.s); p([[-6, -17], [-5.4, -57], [-3.4, -57], [-3.6, -17]], c.l); p([[-9.5, -34], [-9.5, -40], [9.5, -40], [9.5, -34]], c.m); p([[2, -34], [2, -40], [9.5, -40], [9.5, -34]], c.s); p([[-9.5, -39], [-9.5, -40.4], [9.5, -40.4], [9.5, -39]], c.l);
+  p([[-10, -57], [-21, -64], [-21, -70], [21, -70], [21, -64], [10, -57]], c.m); p([[5, -57], [8, -64], [8, -70], [21, -70], [21, -64], [10, -57]], c.s); p([[-21, -68.4], [-21, -70.4], [21, -70.4], [21, -68.4]], c.l);
+  p([[-14, -70], [-14, -93], [14, -93], [14, -70]], c.m); p([[8.5, -70], [8.5, -93], [14, -93], [14, -70]], c.s); p([[-9, -73.5], [-9, -89.5], [6, -89.5], [6, -73.5]], c.w); q_k(L, seg(x - 1.5 * u, y - 73.5 * u, x - 1.5 * u, y - 89.5 * u) + seg(x - 9 * u, y - 81.5 * u, x + 6 * u, y - 81.5 * u), c.b, n1(1.3 * u));
+  function rf(k) { return 'M' + PT(x - 36 * u, y - 96 * u) + 'Q' + PT(x - 35 * u, y - 91 * u) + ' ' + PT(x - 29 * u, y - 91 * u) + 'L' + PT(x + 29 * u, y - 91 * u) + 'Q' + PT(x + 35 * u, y - 91 * u) + ' ' + PT(x + 36 * u, y - 96 * u) + 'Q' + PT(x + 22 * u, y - 99 * u) + ' ' + PT(x + 9 * u, y - 114 * u) + 'L' + PT(x - 9 * u, y - 114 * u) + 'Q' + PT(x - 22 * u, y - 99 * u) + ' ' + PT(x - 36 * u, y - 96 * u) + 'Z'; }
+  q_p(L, rf(), c.m); q_clip(L, rf(), function () { q_p(L, 'M' + PT(x + 3 * u, y - 116 * u) + 'Q' + PT(x + 6 * u, y - 100 * u) + ' ' + PT(x + 15 * u, y - 90 * u) + 'L' + PT(x + 40 * u, y - 90 * u) + 'L' + PT(x + 40 * u, y - 116 * u) + 'Z', c.s); q_p(L, 'M' + PT(x - 40 * u, y - 90 * u) + 'L' + PT(x + 40 * u, y - 90 * u) + 'L' + PT(x + 40 * u, y - 93.4 * u) + 'L' + PT(x - 40 * u, y - 93.4 * u) + 'Z', c.s); q_p(L, 'M' + PT(x - 9 * u, y - 115 * u) + 'Q' + PT(x - 20 * u, y - 101 * u) + ' ' + PT(x - 37 * u, y - 97 * u) + 'L' + PT(x - 31 * u, y - 96 * u) + 'Q' + PT(x - 16 * u, y - 100 * u) + ' ' + PT(x - 5 * u, y - 115 * u) + 'Z', c.l);
+    q_p(L, 'M' + PT(x - 24 * u, y - 103 * u) + 'q' + PT(5 * u, 5 * u) + ' ' + PT(9 * u, 3 * u) + 'q' + PT(5 * u, 4 * u) + ' ' + PT(8 * u, -1 * u) + 'q' + PT(3 * u, 1 * u) + ' ' + PT(4 * u, -4 * u) + 'L' + PT(x - 2 * u, y - 116 * u) + 'L' + PT(x - 11 * u, y - 116 * u) + 'Z', c.g, 'opacity="0.8"'); });
+  p([[-10, -113], [-8, -117], [8, -117], [10, -113]], c.m); p([[2, -113], [2, -117], [8, -117], [10, -113]], c.s); q_p(L, 'M' + PT(x, y - 131 * u) + 'Q' + PT(x + 2 * u, y - 127 * u) + ' ' + PT(x + 5.6 * u, y - 123.5 * u) + 'Q' + PT(x + 7 * u, y - 119 * u) + ' ' + PT(x + 3.6 * u, y - 117 * u) + 'L' + PT(x - 3.6 * u, y - 117 * u) + 'Q' + PT(x - 7 * u, y - 119 * u) + ' ' + PT(x - 5.6 * u, y - 123.5 * u) + 'Q' + PT(x - 2 * u, y - 127 * u) + ' ' + PT(x, y - 131 * u) + 'Z', c.m); el(-2, -121, 1.6, 2.4, c.l);
+  q_p(L, 'M' + PT(x - 27 * u, y + 1 * u) + 'L' + PT(x - 27 * u, y - 6 * u) + 'q' + PT(4 * u, -3 * u) + ' ' + PT(8 * u, 1 * u) + 'q' + PT(4 * u, -1 * u) + ' ' + PT(6 * u, 3 * u) + 'q' + PT(3 * u, 1 * u) + ' ' + PT(3 * u, 3 * u) + 'Z', c.g); }
 SCENES.bamboo = function (W, H, dk, rnd) {
-  var far = Lay(6), mid = Lay(1.5), near = Lay(0);
-  var sky = dk ? 'linear-gradient(180deg,#0E1F1A 0%,#132B23 55%,#1A362C 100%)' : 'linear-gradient(180deg,#E8F1DD 0%,#D3E6C8 50%,#C1D8B2 100%)';
-  spread(0, 0, W, 10, 260, 10, rnd, 0.6).forEach(function (c) { add(far, 'a', poly([[c.x, -40], [c.x + 70, -40], [c.x - 120 + c.r * 60, H + 40], [c.x - 240 + c.r * 60, H + 40]]), dk ? 'rgba(170,210,200,0.12)' : 'rgba(255,255,225,0.5)'); });
-  function stalk(L, kS, kN, x, w, lean, cS, cN, gap, ny, kR) { var d = poly([[x - w / 2, H + 20], [x + w / 2, H + 20], [x + lean + w / 2, -20], [x + lean - w / 2, -20]]); add(L, kS, d, cS); var nodes = '', ridge = '', ys = ny || [], y;
-    if (!ny) { y = H - rnd() * gap; while (y > -20) { ys.push(y); y -= gap * (0.8 + rnd() * 0.4); } }
-    ys.forEach(function (y) { var xx = x + lean * (1 - (y + 20) / (H + 40)), nh = Math.max(2, w * 0.14); nodes += rect(xx - w / 2 - 1, y, w + 2, nh); ridge += rect(xx - w / 2, y + nh, w, Math.max(1.2, w * 0.06)); }); add(L, kN, nodes, cN); if (kR) add(L, kR, ridge, ''); return ys; }
-  // leaf tufts grow out of a node of their own stalk, not from a random height
-  function tuftNodes(ys, y0, y1, minGap, keep) { var out = [], last = -1e9; ys.slice().sort(function (a, b) { return a - b; }).forEach(function (y) { if (y > y0 && y < y1 && y - last >= minGap && rnd() < keep) { out.push(y); last = y; } }); return out; }
-  for (var x = -10; x < W + 20; x += 26 + rnd() * 24) stalk(far, 'b', 'c', x, 10 + rnd() * 8, (rnd() - 0.5) * 40, dk ? 'rgba(58,100,78,0.55)' : 'rgba(168,196,146,0.7)', dk ? 'rgba(40,74,56,0.5)' : 'rgba(140,172,120,0.6)', 70);
-  var midX = []; for (x = 10; x < W; x += 60 + rnd() * 50) { var mw = 15 + rnd() * 8, ml = (rnd() - 0.5) * 30; midX.push({x: x, lean: ml, ys: stalk(mid, 'a', 'b', x, mw, ml, dk ? '#2E5A41' : '#96BA7E', dk ? '#244934' : '#789E63', 100)}); }
-  midX.forEach(function (m, i) { if (rnd() < 0.55) { var ok = m.ys.filter(function (y) { return y > H * 0.1 && y < H * 0.7; }), y = ok.length ? ok[Math.floor(rnd() * ok.length)] : H * 0.4, x = m.x + m.lean * (1 - (y + 20) / (H + 40)), right = i % 2 === 1, s = ''; for (var k = 0; k < 4; k++) s += leaf(x, y + 1, 30 + rnd() * 16, 6, (right ? -30 : 150) + k * 22 + rnd() * 10); add(mid, 'c', s, dk ? 'rgba(62,110,78,0.85)' : 'rgba(118,166,94,0.85)'); } });
-  var bigX = [W * 0.04, W * 0.97, W * 0.62, W * 0.83]; if (H > W) bigX = [W * 0.06, W * 0.94];
-  if (ANIM) { ANIM.stalks = []; ANIM.leaves = []; ANIM.col = {stalk: dk ? '#3D7550' : '#6E9C57', node: dk ? '#2B5A3C' : '#4F7A41', hi: dk ? 'rgba(140,200,150,0.25)' : 'rgba(200,230,160,0.45)', l1: dk ? '#3F7A52' : '#5E8F4B', l2: dk ? '#4E8C60' : '#7BAA5F'}; }
-  bigX.forEach(function (x, i) { var w = 26 + rnd() * 12, lean = (rnd() - 0.5) * 24, S = {x: x, w: w, lean: lean, nodes: [], leaves: []};
-    var ny = H - rnd() * 130; while (ny > -20) { S.nodes.push(ny); ny -= 130 * (0.8 + rnd() * 0.4); }
-    if (ANIM) ANIM.stalks.push(S);
-    else { stalk(near, 'a', 'b', x, w, lean, dk ? '#3D7550' : '#6E9C57', dk ? '#2B5A3C' : '#4F7A41', 130, S.nodes, 'c'); add(near, 'c', poly([[x - w * 0.3, H + 20], [x - w * 0.12, H + 20], [x + lean - w * 0.12, -20], [x + lean - w * 0.3, -20]]), dk ? 'rgba(140,200,150,0.25)' : 'rgba(200,230,160,0.45)'); }
-    tuftNodes(S.nodes, H * 0.06, H * 0.8, 150, 0.8).forEach(function (y) { y += 1; var xx = x + lean * (1 - (y + 20) / (H + 40)), dir = x < W / 2 ? 1 : -1, s1 = '', s2 = ''; for (var k = 0; k < 5; k++) { var a = dir > 0 ? 10 + k * 16 : 170 - k * 16, ll = 46 + rnd() * 20; S.leaves.push({y: y, len: ll, a: a, k: k % 2}); if (k % 2) s1 += leaf(xx, y, ll, 8, a); else s2 += leaf(xx, y, ll, 8, a); } if (!ANIM) { add(near, 'd', s1, dk ? '#3F7A52' : '#5E8F4B'); add(near, 'e', s2, dk ? '#4E8C60' : '#7BAA5F'); } }); });
-  add(far, 'd', ell(W * 0.3, H + 10, W * 0.6, 60) + ell(W * 0.85, H + 20, W * 0.4, 70), dk ? 'rgba(160,200,190,0.18)' : 'rgba(255,255,255,0.7)');
-  var lx = W * (H > W ? 0.74 : 0.9), ly = H > W ? H - 92 : H - 12;
-  add(mid, 'd', ell(lx, ly + 34, H > W ? 150 : 110, 40) + ell(W * 0.15, H + 6, W * 0.35, 40), dk ? '#1E3A2A' : '#8FB57A');
-  add(near, 'f', rect(lx - 7, ly - 44, 14, 44) + rrect(lx - 22, ly - 64, 44, 22, 3) + poly([[lx - 30, ly - 64], [lx, ly - 84], [lx + 30, ly - 64]]) + rect(lx - 18, ly - 4, 36, 6) + rrect(lx - 16, ly - 46, 32, 5, 1.5) + circ(lx, ly - 86, 4) + rect(lx - 1.5, ly - 92, 3, 6), dk ? '#4A5048' : '#A3A393');
-  add(near, 'g', rrect(lx - 9, ly - 59, 18, 12, 2), dk ? '#FFD27F' : '#7F806F');
-  add(near, 'h', poly([[lx, ly - 84], [lx + 30, ly - 64], [lx, ly - 64]]) + rect(lx + 2, ly - 41, 5, 37), dk ? 'rgba(10,16,12,0.3)' : 'rgba(60,64,50,0.16)');
-  if (dk && !ANIM) add(far, 'e', circ(lx, ly - 53, 50), 'rgba(255,200,110,0.45)');
+  var ph = H > W, cx0, far = Lay(6), mid = Lay(0), near = Lay(0), hz = H * (ph ? 0.74 : 0.745), eye = hz - H * 0.12, i, x, q = SR(5077);
+  var sky = dk ? 'linear-gradient(180deg,#0B1A18 0%,#14302A 46%,#24504A 74%,#12261F 100%)' : 'linear-gradient(180deg,#DDEBC8 0%,#E4F0D6 40%,#F6F8E4 74%,#B9D49C 100%)';
+  var C1 = dk ? {m: '#24493E', s: '#1D3D34', h: '#2F5A4C', n: '#193329', wax: '#2F5A4C', twig: '#1D3D34', l0: '#1F4437', l1: '#285345', l2: '#316151'} : {m: '#BFD5A6', s: '#AFC894', h: '#D0E1BA', n: '#9DB980', wax: '#D2E2BE', twig: '#A6C089', l0: '#A9C78C', l1: '#B7D29C', l2: '#C6DDAE'};
+  var C2 = dk ? {m: '#2C5B42', s: '#224834', h: '#3B7255', n: '#193828', wax: '#46795D', twig: '#224834', l0: '#22503A', l1: '#2F6748', l2: '#418059'} : {m: '#93B974', s: '#7CA45F', h: '#B2D093', n: '#648B4B', wax: '#BFD7A6', twig: '#789C5B', l0: '#74A257', l1: '#8AB66A', l2: '#A6CB84'};
+  var C3 = dk ? {m: '#3D7650', s: '#2C5C3D', h: '#5C9A6E', n: '#1F452E', wax: '#6BA37E', twig: '#2F5E3F', l0: '#2F6A44', l1: '#448557', l2: '#5DA06D'} : {m: '#73A256', s: '#598643', h: '#9CC47A', n: '#446B33', wax: '#B4D197', twig: '#557F3E', l0: '#4C8037', l1: '#669C49', l2: '#88B963'};
+  var OL = dk ? {m: '#4C6146', s: '#3B4E38', h: '#647A58', n: '#2A3A28', wax: '#647A58'} : {m: '#C3BF7E', s: '#ABA667', h: '#D9D6A0', n: '#8B8650', wax: '#DEDCB4'};
+  // light falling between the stems, softest at the far end of the path
+  var px = W * (ph ? 0.47 : 0.49); q_glow(far, px, hz - H * 0.1, H * 0.62, dk ? '#6FB3A0' : '#FFFFF0', dk ? 0.42 : 0.95);
+  [[0.1, 60], [0.31, 90], [0.52, 50], [0.7, 110], [0.9, 60], [1.12, 80]].forEach(function (b) { var bx = W * b[0] + 90, bw = b[1] * (ph ? 0.6 : 1); q_p(far, poly([[bx, -40], [bx + bw, -40], [bx - H * 0.3 + bw * 0.6, hz + 20], [bx - H * 0.3 - bw * 0.7, hz + 20]]), q_lin(far, 0, -40, 0, hz, [[0, dk ? '#BFE6D8' : '#FFFFE6', dk ? 0.17 : 0.75], [1, dk ? '#BFE6D8' : '#FFFFE6', 0]])); });
+  var fs = '', fn = ''; for (x = -20; x < W + 20; x += 15 + q() * 24) { var fw = 6 + q() * 8, fl = (q() - 0.5) * 36; fs += poly([[x - fw / 2, hz + 14], [x + fw / 2, hz + 14], [x + fl + fw / 2, -30], [x + fl - fw / 2, -30]]); for (var fy = hz - q() * 60; fy > 0; fy -= 58 + q() * 30) fn += rect(x + fl * (hz - fy) / hz - fw / 2 - 1, fy, fw + 2, 2.5); }
+  q_p(far, fs, dk ? '#356455' : '#B4CD9A', 'opacity="' + (dk ? 0.5 : 0.6) + '"'); q_p(far, fn, dk ? '#1D3D34' : '#97B57B', 'opacity="0.5"');
+  // where the path runs: centre and half width at t (0 far, 1 at the bottom of the picture)
+  function pc(t) { return px + (ph ? W * 0.05 : W * 0.035) * Math.sin(t * 5.2) * (1 - t * 0.4) - t * t * W * (ph ? 0.06 : 0.07); } function pw(t) { return 5 + Math.pow(t, 1.25) * (ph ? W * 0.27 : 128); } function py(t) { return hz + 5 + (H + 6 - hz) * t; } function tAt(y) { return Math.max(0, (y - hz - 5) / (H + 6 - hz)); }
+  // ground: a bank on each side of the path, hazy at the back
+  var g = mid, gt = []; for (x = -40; x <= W + 40; x += 20) gt.push([x, hz + 3 - 7 * Math.sin(x / 97 + 1) * Math.min(1, Math.abs(x - px) / 90) - 3 * Math.sin(x / 31) * Math.min(1, Math.abs(x - px) / 90) - Math.min(16, Math.abs(x - px) * 0.035)]);
+  q_p(g, below(gt, H + 40), q_lin(g, 0, hz - 12, 0, H, dk ? [[0, '#2A5547'], [0.3, '#214536'], [1, '#142B20']] : [[0, '#CFE1B0'], [0.3, '#A6C684'], [1, '#7FA75F']]));
+  function overPath(x, y, m) { var t = tAt(y); return Math.abs(x - pc(t)) < pw(t) + m; }
+  // the stems at the back, then the banks' mounds, then nearer stems
+  function row(n, y0, y1, w0, w1, C, gap, seed, sp, m) { var r = SR(seed), list = [], tries = 0; while (list.length < n && tries++ < 900) { var fy = y0 + r() * (y1 - y0), fx = -14 + r() * (W + 28); if (overPath(fx, fy, m) || list.some(function (s) { return Math.abs(s.x - fx) < sp * (0.45 + r()); })) continue; var fw = w0 + (w1 - w0) * (fy - y0) / (y1 - y0) * 0.6 + r() * (w1 - w0) * 0.4; list.push({x: fx, y0: fy, y1: -44, w: fw, lean: (r() - 0.5) * 46, old: r() < 0.13}); }
+    list.sort(function (a, b) { return a.y0 - b.y0; }); list.forEach(function (s) { s.nodes = bamboo_nodes(s.y0, s.y1, gap, r); var c = s.old ? OL : C; q_p(g, ell(s.x + s.w * 0.9, s.y0 + s.w * 0.06, s.w * 1.5, s.w * 0.22), dk ? '#0E2018' : '#5F8747', 'opacity="' + (C === C1 ? 0.3 : 0.45) + '"'); bamboo_stem(g, s, c, eye); q_p(g, bamboo_tuft(s.x, s.y0 + s.w * 0.24, s.w * 0.9, r, 7), C.s);
+      var hi = s.nodes.filter(function (y) { return y < H * 0.62 && y > 10; }), k = C === C1 ? 1 + Math.round(r()) : 2 + Math.round(r()); while (k-- > 0 && hi.length) { var ny = hi.splice(Math.floor(Math.pow(r(), 1.7) * hi.length * 0.999 * 1), 1)[0]; if (r() < 0.5) ny = hi.length ? hi[hi.length - 1] : ny; var dir = r() < 0.5 ? -1 : 1; bamboo_put(g, bamboo_spray(bamboo_x(s, ny) + dir * s.w * 0.3, ny - 1, dir, (C === C1 ? 34 : 52) * (0.85 + r() * 0.5), r), C); } }); return list; }
+  row(ph ? 9 : 24, hz + 2, hz + 15, 8, 12, C1, 66, 311, ph ? 26 : 34, 8);
+  // the crown of leaves overhead
+  for (i = 0; i < (ph ? 6 : 15); i++) { cx0 = W * (i + q()) / (ph ? 6 : 15); bamboo_put(g, bamboo_spray(cx0, -26 + q() * 34, q() < 0.5 ? -1 : 1, 56 + q() * 30, q), C1); }
+  q_p(g, rect(-40, hz - 70, W + 80, 96), q_lin(g, 0, hz - 70, 0, hz + 26, [[0, dk ? '#4C8876' : '#F8FAE6', 0], [0.7, dk ? '#4C8876' : '#F8FAE6', dk ? 0.34 : 0.62], [1, dk ? '#4C8876' : '#F8FAE6', 0]]));
+  // moss mounds
+  [[-0.02, 0.2, 0.1], [0.2, 0.17, 0.2], [0.8, 0.2, 0.16], [1.0, 0.2, 0.3], [0.68, 0.13, 0.08]].forEach(function (m) { var mx = W * m[0], mw = W * m[1] * (ph ? 1.2 : 1), my = hz + (H - hz) * m[2], mh = (H - hz) * 0.1; q_p(g, 'M' + PT(mx - mw, my + mh * 1.4) + 'C' + PT(mx - mw * 0.6, my - mh * 0.7) + ' ' + PT(mx + mw * 0.5, my - mh * 1.1) + ' ' + PT(mx + mw, my + mh * 1.4) + 'Z', q_lin(g, 0, my - mh, 0, my + mh * 1.4, dk ? [[0, '#30604B'], [1, '#30604B', 0]] : [[0, '#BCD798'], [1, '#BCD798', 0]])); });
+  // the path: trodden earth with a stone edge, thinning out into the light
+  var pl = [], pr = [], T; for (i = 0; i <= 26; i++) { T = i / 26; pl.push([pc(T) - pw(T) + Math.sin(i * 2.1) * pw(T) * 0.02, py(T)]); pr.unshift([pc(T) + pw(T) + Math.sin(i * 1.7) * pw(T) * 0.02, py(T)]); }
+  q_p(g, poly(pl.concat(pr)), q_lin(g, 0, hz, 0, H, dk ? [[0, '#6E9A86'], [0.25, '#4E6A5A'], [1, '#3B4C3F']] : [[0, '#F4F1D8'], [0.25, '#E4DBB8'], [1, '#CDBE95']]));
+  var pe = '', pd = '', pf = ''; for (i = 0; i < (ph ? 40 : 70); i++) { T = Math.pow(q(), 0.7); var u = (q() * 2 - 1) * 0.86, ex = pc(T) + u * pw(T), es = 1 + 3.6 * T; if (i % 3) pd += ell(ex, py(T), es * (0.8 + q()), es * 0.34); else pe += ell(ex, py(T), es * (0.8 + q()), es * 0.34); } q_p(g, pd, dk ? '#2F3E34' : '#B9A97E', 'opacity="0.55"'); q_p(g, pe, dk ? '#5C7565' : '#E9E1C4', 'opacity="0.8"');
+  // dapples of light on the path
+  for (i = 0; i < 7; i++) { T = 0.12 + i * 0.13; pf += 'M' + PT(pc(T) - pw(T) * 0.8, py(T)) + 'q' + PT(pw(T) * 0.7, -3 - 5 * T) + ' ' + PT(pw(T) * (1 + q() * 0.4), 1) + 'q' + PT(-pw(T) * 0.5, 3 + 6 * T) + ' ' + PT(-pw(T) * (1 + q() * 0.4), -1) + 'Z'; } q_p(g, pf, dk ? '#8FC0AA' : '#FFFBE4', 'opacity="' + (dk ? 0.13 : 0.45) + '"');
+  // grass, and leaves that have fallen
+  var tf = ['', '', '']; for (i = 0; i < (ph ? 50 : 130); i++) { T = 0.1 + q() * 0.9; var gx = q() * W, gy = py(T); if (overPath(gx, gy, 12 + 18 * T)) continue; tf[i % 3] += bamboo_tuft(gx, gy, 7 + 13 * T, q, 5); } q_p(g, tf[0], dk ? '#24493A' : '#6E9A50'); q_p(g, tf[1], dk ? '#336049' : '#8DB56A'); q_p(g, tf[2], dk ? '#3F7258' : '#A9CB82');
+  var lf = ['', '', '']; for (i = 0; i < (ph ? 50 : 120); i++) { T = 0.12 + q() * 0.86; gx = q() * W; lf[i % 3] += bamboo_leaf(gx, py(T), 5 + 9 * T, 1 + 1.3 * T, (q() - 0.5) * 50 + (q() < 0.5 ? 180 : 0)); } q_p(g, lf[0], dk ? '#6E7A50' : '#D9C878', 'opacity="0.9"'); q_p(g, lf[1], dk ? '#57633F' : '#B79A56', 'opacity="0.85"'); q_p(g, lf[2], dk ? '#4E8060' : '#93B565', 'opacity="0.9"');
+  // a low bamboo fence on both sides, upright canes tied to rails, getting smaller toward the light
+  function fence(x0, x1, yb0, yb1, h0, h1) { var n = 0, u = 0, posts = [], cn = '', cs = '', rl = '', rs = '', tie = '', sh = ''; while (u < 1) { posts.push(u); u += lerp(0.052, 0.034, u) * (ph ? 1.7 : 1); } posts.push(1);
+    function B(u) { return [lerp(x0, x1, u), lerp(yb0, yb1, u), lerp(h0, h1, u)]; }
+    posts.forEach(function (u, i) { var b = B(u), big = i % 5 === 0, w = b[2] * (big ? 0.1 : 0.06), top = b[1] - b[2] * (big ? 1.12 : 0.98 - (i % 3) * 0.03); cn += rect(b[0] - w / 2, top, w, b[1] - top + 2); cs += rect(b[0] + w * 0.12, top + 1, w * 0.38, b[1] - top + 1); });
+    [0.24, 0.54, 0.82].forEach(function (k) { var a = B(0), b = B(1), w0 = h0 * 0.055, w1 = h1 * 0.055; rl += poly([[a[0], a[1] - h0 * k - w0], [b[0], b[1] - h1 * k - w1], [b[0], b[1] - h1 * k + w1 * 0.6], [a[0], a[1] - h0 * k + w0 * 0.6]]); rs += poly([[a[0], a[1] - h0 * k], [b[0], b[1] - h1 * k], [b[0], b[1] - h1 * k + w1 * 0.6], [a[0], a[1] - h0 * k + w0 * 0.6]]); posts.forEach(function (u, i) { if (i % 5 && (i + Math.round(k * 10)) % 2) return; var p = B(u), y = p[1] - p[2] * k, w = p[2] * (i % 5 ? 0.05 : 0.075); tie += rect(p[0] - w, y - p[2] * 0.07, w * 2, p[2] * 0.028) + rect(p[0] - w, y + p[2] * 0.005, w * 2, p[2] * 0.028); }); });
+    var a = B(0), b = B(1); sh = poly([[a[0], a[1] - 1], [b[0], b[1] - 1], [b[0], b[1] + h1 * 0.12], [a[0], a[1] + h0 * 0.14]]);
+    q_p(g, sh, dk ? '#0E2018' : '#5F8747', 'opacity="0.35"'); q_p(g, cn, dk ? '#6F7F5C' : '#D8CC93'); q_p(g, cs, dk ? '#55644A' : '#BDAF76'); q_p(g, rl, dk ? '#7F8F68' : '#E6DCA8'); q_p(g, rs, dk ? '#5E6D4F' : '#C4B77E'); q_p(g, tie, dk ? '#1F2A20' : '#5B4B30'); }
+  row(ph ? 3 : 8, hz + 18, hz + 26, 13, 17, C2, 92, 727, ph ? 70 : 90, 16);
+  var fy0 = hz + (H - hz) * (ph ? 0.36 : 0.42), fy1 = hz + (H - hz) * 0.17; fence(-40, pc(0.19) - pw(0.19) - 8, fy0, fy1, ph ? 46 : 58, ph ? 22 : 26); fence(W + 40, pc(0.19) + pw(0.19) + 8, fy0, fy1, ph ? 46 : 58, ph ? 22 : 26);
+  row(ph ? 2 : 6, hz + (H - hz) * 0.46, hz + (H - hz) * 0.62, 18, 24, C2, 112, ph ? 36 : 9091, ph ? 150 : 150, 22);
+  for (i = 0; i < (ph ? 5 : 13); i++) { cx0 = W * (i + q()) / (ph ? 5 : 13); bamboo_put(g, bamboo_spray(cx0, -34 + q() * 20, q() < 0.5 ? -1 : 1, 70 + q() * 40, q), C2); }
+  // edging stones along the path, bigger toward the front
+  var stC = dk ? ['#39473D', '#526456', '#71867A'] : ['#9A9B84', '#BDBEA8', '#DAdBC8']; [-1, 1].forEach(function (m) { for (T = 0.07 + q() * 0.02; T < 1.02; T += (0.02 + 0.07 * T) * (0.7 + q() * (q() < 0.2 ? 2.2 : 0.8))) { var s = (3 + 21 * Math.pow(T, 1.1)) * (0.7 + q() * 0.65), tt = T; q_rock(g, pc(tt) + m * (pw(tt) + s * 0.25) + (q() - 0.5) * 3, py(tt) + s * 0.2, s * (0.9 + q() * 0.4), s * (0.45 + q() * 0.18), q, stC, dk ? 'rgba(8,20,14,0.4)' : 'rgba(70,100,45,0.35)'); } });
+  // front stems (they sway in the wind in the app)
+  var bigX = ph ? [W * 0.055, W * 0.945] : [W * 0.04, W * 0.972, W * 0.655, W * 0.845]; if (ANIM) { ANIM.stalks = []; ANIM.leaves = []; ANIM.col = C3; ANIM.eye = eye; }
+  var G = Lay(0); bigX.forEach(function (x, i) { var S = {x: x, y0: H + 20, y1: -20, w: (ph ? 26 : 30) + q() * 9, lean: (q() - 0.5) * 24}, last = -1e9, dir = x < W / 2 ? 1 : -1; S.nodes = bamboo_nodes(H + 20 + q() * 50, -20, 124, q); S.sprays = [];
+    S.nodes.slice().sort(function (a, b) { return a - b; }).forEach(function (y, j) { if (y < H * 0.02 || y > H * 0.7 || y - last < 110) return; last = y; var d = (ph || i < 2) ? (q() < 0.8 ? dir : -dir) : (q() < 0.5 ? 1 : -1), l = (ph ? 62 : 84) * (0.85 + q() * 0.45), pr = bamboo_spray(0, 0, d, l, q), p2 = q() < 0.45 ? bamboo_spray(0, 0, -d, l * 0.6, q) : null; if (p2) 'tabc'.split('').forEach(function (k) { pr[k] += p2[k]; }); S.sprays.push({y: y, p: pr, d: d}); });
+    if (ANIM) ANIM.stalks.push(S); else { bamboo_stem(G, S, C3, eye); S.sprays.forEach(function (r) { q_g(G, 'transform="translate(' + PT(bamboo_x(S, r.y), r.y) + ')"', function () { bamboo_put(G, r.p, C3); }); }); } });
+  near.raw = (near.raw || '') + (G.raw || '');
+  // the stone lantern, its light on the ground and mist round it at night
+  var lx = W * (ph ? 0.745 : 0.915), ly = ph ? H - 104 : H - 44, u = ph ? 0.92 : 1.12, li = ly - 81 * u;
+  if (dk) { q_glow(mid, lx, li, 150 * u, '#FFC76E', 0.62); q_glow(mid, lx, ly + 4, 170 * u, '#FFC76E', 0.36, 0.24); }
+  q_p(near, ell(lx + 8, ly + 1, 42 * u, 6 * u), dk ? 'rgba(6,16,10,0.55)' : 'rgba(60,90,40,0.38)');
+  bamboo_toro(near, lx, ly, u, dk ? {m: '#5F685C', s: '#434C43', l: '#7F897A', w: '#FFDD94', b: '#8A6A3C', g: '#3F6E4C'} : {m: '#B3B4A2', s: '#8E907C', l: '#D2D3C2', w: '#5E6150', b: '#A5A692', g: '#86AB5E'});
   if (ANIM) ANIM.lantern = {x: lx, y: ly};
-  spread(0, 0, W, H, 160, 200, rnd, 1).forEach(function (c) { if (c.q < 0.3) { if (ANIM) ANIM.leaves.push({x: c.x, y: c.y, len: 14 + c.r * 8, a: c.k * 360}); else add(near, 'e', leaf(c.x, c.y, 14 + c.r * 8, 3, c.k * 360), dk ? '#4E8C60' : '#7BAA5F'); } });
+  var fC = dk ? ['#24573A', '#377A4F', '#2C6843'] : ['#4F8639', '#7FB356', '#679E47'], shC = dk ? {m: '#6B5A44', d: '#4C4031', l: '#8B7758', g: '#4E8A5C', sh: 'rgba(6,16,10,0.5)'} : {m: '#A08656', d: '#7F6A42', l: '#CDB98A', g: '#7FAF55', sh: 'rgba(60,90,40,0.38)'};
+  (ph ? [[0.24, H - 96, 34], [0.17, H - 90, 22]] : [[0.142, H - 34, 48], [0.168, H - 26, 30], [0.118, H - 24, 26]]).forEach(function (b) { bamboo_shoot(near, W * b[0], b[1], b[2], shC); });
+  (ph ? [[0.1, H - 74, 44], [0.9, H - 84, 42], [0.62, H - 92, 26]] : [[0.075, H - 8, 66], [0.2, H + 2, 46], [0.982, H - 4, 60], [0.868, H - 18, 38], [0.765, H + 4, 52], [0.0, H + 6, 50]]).forEach(function (b) { bamboo_fern(near, W * b[0], b[1], b[2], q, fC); });
+  spread(0, 0, W, H, 190, 220, rnd, 1).forEach(function (c) { if (c.q < 0.3) { if (ANIM) ANIM.leaves.push({x: c.x, y: c.y, len: 14 + c.r * 8, a: c.k * 360}); else q_p(near, bamboo_leaf(c.x, c.y, 15 + c.r * 7, 2.4, c.k * 360), C3.l1); } });
   return {sky: sky, far: far, mid: mid, near: near};
 };
 
@@ -18622,57 +18699,60 @@ ENGINES.jelly = function (A, v, dk) {
 
 // Bamboo Grove: the big stalks sway from the root, leaves flutter down
 ENGINES.bamboo = function (A, v, dk) {
-  var W = v.bw, H = v.bh, ph = !v.desk, S = A.stalks, C = A.col, falls = [], pandas = [], queue = 0;
-  S.forEach(function (s, i) { s.kick = 0; s.ph = i * 1.3 + 0.4; s.leafP = s.leaves.map(function (l) { return {y: l.y, k: l.k, p: new Path2D(leaf(0, 0, l.len, 8, l.a)), s: hash(l.y + l.a)}; }); });
-  A.leaves.forEach(function (l, i) { falls.push({x: l.x, y: l.y, p: new Path2D(leaf(-l.len / 2, 0, l.len, 3, 0)), a: l.a * Math.PI / 180, vy: 10 + hash(i) * 8, ph: hash(i + 3) * 6.28, spin: 0.6 + hash(i + 5) * 0.8}); });
-  var extra = Math.round(W * H / 90000); for (var e = 0; e < extra; e++) falls.push({x: hash(e + 40) * W, y: hash(e + 50) * H, p: new Path2D(leaf(-9, 0, 18, 3.5, 0)), a: hash(e + 60) * 6, vy: 10 + hash(e + 70) * 8, ph: hash(e + 80) * 6.28, spin: 0.6 + hash(e + 90) * 0.8});
-  var amp = ph ? 7 : 11;
+  var W = v.bw, H = v.bh, ph = !v.desk, S = A.stalks, C = A.col, falls = [], pandas = [], queue = 0, P2 = function (d) { return new Path2D(d || 'M0 0'); };
+  S.forEach(function (s, i) { s.kick = 0; s.ph = i * 1.3 + 0.4; s.sp = s.sprays.map(function (l) { return {y: l.y, d: l.d, t: P2(l.p.t), a: P2(l.p.a), b: P2(l.p.b), c: P2(l.p.c), s: hash(l.y)}; }); });
+  A.leaves.forEach(function (l, i) { falls.push({x: l.x, y: l.y, p: P2(bamboo_leaf(-l.len / 2, 0, l.len, 2.4, 0)), a: l.a * Math.PI / 180, vy: 10 + hash(i) * 8, ph: hash(i + 3) * 6.28, spin: 0.6 + hash(i + 5) * 0.8, c: i % 3}); });
+  var extra = Math.round(W * H / 90000); for (var e = 0; e < extra; e++) falls.push({x: hash(e + 40) * W, y: hash(e + 50) * H, p: P2(bamboo_leaf(-9, 0, 18, 2.6, 0)), a: hash(e + 60) * 6, vy: 10 + hash(e + 70) * 8, ph: hash(e + 80) * 6.28, spin: 0.6 + hash(e + 90) * 0.8, c: e % 3});
+  var amp = ph ? 7 : 11, N = 8, fc = [C.l1, C.l2, dk ? '#7C8A5C' : '#C9B968'];
   function off(s, y, t, f) { var top = (Math.sin(t * 0.5 * f.s + s.ph) * amp + Math.sin(t * 1.13 * f.s + s.ph * 2) * amp * 0.3) * f.a + s.kick * Math.sin(t * 9) * 5, k = (H + 20 - y) / (H + 40); return top * k * k; }
-  function ax(s, y, t, f) { return s.x + s.lean * (1 - (y + 20) / (H + 40)) + off(s, y, t, f); }
-  var pi = ph ? 1 : 2, pdir = ph ? -1 : 1;
-  var lampG = dk && A.lantern ? bn_glow('rgba(255,200,110,0.5)', 72) : null;
-  var white = dk ? '#D9DDD2' : '#F7F5EE', black = dk ? '#1A1C1E' : '#2A2C2E', pink = dk ? '#B88A8A' : '#E8A7A7';
+  function ax(s, y, t, f) { return bamboo_x(s, y) + off(s, y, t, f); }
+  var pi = ph ? 1 : 2, pdir = ph ? -1 : 1, white = dk ? '#DDE0D6' : '#F8F6EF', whiteS = dk ? '#B4BAAE' : '#DEDACB', black = dk ? '#1B1E20' : '#2B2D30', blackL = dk ? '#34393B' : '#474A4E', pad = dk ? '#6B6464' : '#8D8080';
+  function el(c, x, y, rx, ry, r, col) { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, rx, ry, r || 0, 0, 7); c.fill(); }
+  // the panda clings to the side of its stem: arms and legs reach round it, and it looks out from beside it
   function drawPanda(c, P, t, f) {
-    var T = t - P.t0, s = S[P.si], R = ph ? 0.8 : 1, topY = H * (ph ? 0.64 : 0.6), y;
+    var T = t - P.t0, s = S[P.si], R = ph ? 0.92 : 1.12, topY = H * (ph ? 0.62 : 0.56), y;
     if (T < 1.9) y = H + 70 - (H + 70 - topY) * bn_ease(T / 1.9); else if (T < 3.7) y = topY; else y = topY + (H + 90 - topY) * Math.pow(Math.min(1, (T - 3.7) / 0.8), 2);
-    var climb = T < 1.9 ? Math.sin(T * 9) : 0, wave = T > 2.2 && T < 3.4 ? Math.sin((T - 2.2) * 11) : null, blink = Math.abs(T - 2.05) < 0.07 || Math.abs(T - 3.5) < 0.07, tilt = T > 1.9 && T < 3.7 ? Math.sin((T - 1.9) * 2.2) * 0.1 : 0;
-    var x = ax(s, y, t, f) + (ph ? -12 : 0);
-    c.save(); c.translate(x, y); c.scale(R, R);
-    c.fillStyle = black; c.beginPath(); c.ellipse(-13, 50 + climb * 4, 9, 11, 0.3, 0, 7); c.ellipse(13, 50 - climb * 4, 9, 11, -0.3, 0, 7); c.fill();
-    c.fillStyle = white; c.beginPath(); c.ellipse(0, 30, 19, 26, 0, 0, 7); c.fill();
-    c.fillStyle = black; c.beginPath(); c.ellipse(0, 20, 20, 8, 0, 0, 7); c.fill();
-    c.beginPath(); c.ellipse(-15, 12 - climb * 5, 7, 12, -0.5, 0, 7); c.fill();
-    if (wave === null) { c.beginPath(); c.ellipse(15, 12 + climb * 5, 7, 12, 0.5, 0, 7); c.fill(); }
-    else { c.save(); c.translate(17 * pdir, 6); c.rotate(pdir * (-1.9 + wave * 0.35)); c.beginPath(); c.ellipse(0, 12, 6.5, 13, 0, 0, 7); c.fill(); c.restore(); }
-    c.save(); c.translate(0, -6); c.rotate(tilt);
-    c.fillStyle = black; c.beginPath(); c.arc(-15, -15, 7.5, 0, 7); c.arc(15, -15, 7.5, 0, 7); c.fill();
-    c.fillStyle = white; c.beginPath(); c.ellipse(0, 0, 21, 19, 0, 0, 7); c.fill();
-    c.fillStyle = black; c.beginPath(); c.ellipse(-8, -2, 5.5, 7, 0.5, 0, 7); c.ellipse(8, -2, 5.5, 7, -0.5, 0, 7); c.fill();
-    c.fillStyle = white; c.beginPath(); if (blink) { c.rect(-10, -3, 4, 1.2); c.rect(6, -3, 4, 1.2); } else { c.arc(-7.2, -3, 1.9, 0, 7); c.arc(7.2, -3, 1.9, 0, 7); } c.fill();
-    c.fillStyle = black; c.beginPath(); c.ellipse(0, 6, 3.6, 2.6, 0, 0, 7); c.fill();
-    if (T > 1.9 && T < 3.7) { c.fillStyle = pink; c.beginPath(); c.ellipse(-12, 7, 3, 1.8, 0, 0, 7); c.ellipse(12, 7, 3, 1.8, 0, 0, 7); c.fill(); }
+    var climb = T < 1.9 ? Math.sin(T * 9) : 0, wave = T > 2.2 && T < 3.4 ? Math.sin((T - 2.2) * 11) : null, blink = Math.abs(T - 2.05) < 0.07 || Math.abs(T - 3.5) < 0.07, tilt = T > 1.9 && T < 3.7 ? Math.sin((T - 1.9) * 2.2) * 0.08 : 0, w = s.w / R;
+    c.save(); c.translate(ax(s, y, t, f), y); c.scale(R * pdir, R); c.lineCap = 'round';
+    // body beside the stem (x = 0 is the middle of the stem), a tail, the far shoulder
+    var bx = w / 2 + 15; el(c, bx + 17, 47, 6, 5, 0.3, white); el(c, bx + 2, 27, 20, 27, -0.1, whiteS); el(c, bx, 26, 19, 26, -0.1, white); el(c, bx + 1, 9, 19, 12, -0.12, black);
+    // legs: thigh on the body, foot round the stem
+    c.strokeStyle = black; c.lineWidth = 13; c.beginPath(); c.moveTo(bx + 7, 45); c.quadraticCurveTo(bx - 4, 52 + climb * 3, -w / 2 + 3, 42 + climb * 6); c.stroke(); el(c, -w / 2 + 2, 41 + climb * 6, 7, 8, 0.2, black); el(c, -w / 2 + 3, 43 + climb * 6, 2.6, 3, 0, pad);
+    // the arm that holds on
+    c.lineWidth = 12; c.beginPath(); c.moveTo(bx + 2, 10); c.quadraticCurveTo(bx - 14, 14 - climb * 5, -w / 2 + 3, 5 - climb * 8); c.stroke(); el(c, -w / 2 + 2, 4 - climb * 8, 6.6, 7.4, 0.2, black);
+    // the outer arm: round the stem while climbing, a wave at the top
+    if (wave === null) { c.beginPath(); c.moveTo(bx + 13, 13); c.quadraticCurveTo(bx - 2, 27 + climb * 4, -w / 2 + 4, 21 + climb * 8); c.stroke(); el(c, -w / 2 + 3, 20 + climb * 8, 6.4, 7, 0.2, black); }
+    else { c.save(); c.translate(bx + 15, 9); c.rotate(-2.35 + wave * 0.3); c.beginPath(); c.moveTo(0, 0); c.lineTo(0, 0); c.lineTo(-3, 20); c.stroke(); el(c, -3, 23, 6.8, 7, 0, black); el(c, -3, 24, 3, 2.6, 0, pad); c.restore(); }
+    c.save(); c.translate(bx - 1, -10); c.rotate(tilt - 0.08);
+    el(c, -15, -15, 7.4, 7.4, 0, black); el(c, 15, -15, 7.4, 7.4, 0, black); el(c, -14.4, -14, 3.6, 3.8, 0, blackL); el(c, 14.4, -14, 3.6, 3.8, 0, blackL);
+    el(c, 0, 1, 22, 18.6, 0, whiteS); el(c, -0.6, 0, 21.4, 18, 0, white);
+    el(c, -8.6, -1, 5.2, 6.8, 0.6, black); el(c, 8.6, -1, 5.2, 6.8, -0.6, black);
+    if (blink) { c.strokeStyle = blackL; c.lineWidth = 1.4; c.beginPath(); c.moveTo(-10.4, -1.6); c.lineTo(-6, -1.6); c.moveTo(6, -1.6); c.lineTo(10.4, -1.6); c.stroke(); } else { el(c, -7.8, -2, 2.5, 2.7, 0, dk ? '#4A3B30' : '#5A4637'); el(c, 7.8, -2, 2.5, 2.7, 0, dk ? '#4A3B30' : '#5A4637'); el(c, -7.6, -1.9, 1.5, 1.7, 0, '#0E0F10'); el(c, 7.6, -1.9, 1.5, 1.7, 0, '#0E0F10'); el(c, -8.4, -3, 0.8, 0.8, 0, '#FFFFFF'); el(c, 7, -3, 0.8, 0.8, 0, '#FFFFFF'); }
+    el(c, 0, 8.4, 7.4, 5.4, 0, whiteS); el(c, 0, 7.8, 7, 5, 0, white); el(c, 0, 5.4, 3.5, 2.4, 0, black);
+    c.strokeStyle = black; c.lineWidth = 1.2; c.beginPath(); c.moveTo(0, 7.4); c.lineTo(0, 9.4); c.moveTo(-3.4, 10.2); c.quadraticCurveTo(-1.6, 11.4, 0, 9.4); c.quadraticCurveTo(1.6, 11.4, 3.4, 10.2); c.stroke();
     c.restore(); c.restore();
   }
+  function strip(c, s, X, f0, f1, col) { var k, w; c.fillStyle = col; c.beginPath(); for (k = 0; k <= N; k++) { w = bamboo_w(s, X[k][1]); c.lineTo(X[k][0] - w / 2 + w * f0, X[k][1]); } for (k = N; k >= 0; k--) { w = bamboo_w(s, X[k][1]); c.lineTo(X[k][0] - w / 2 + w * f1, X[k][1]); } c.fill(); }
   function start(t) { pandas.push({t0: t, si: Math.min(pi, S.length - 1), shook: 0}); }
   return {
     step: function (dt, t, f) {
       S.forEach(function (s) { s.kick = Math.max(0, s.kick - dt * 1.2); });
       falls.forEach(function (l) { l.y += l.vy * dt * f.s; l.x += (Math.sin(t * 0.7 * f.s + l.ph) * 14 + 6) * dt * f.a; l.a += Math.sin(t * 0.9 * f.s + l.ph) * dt * l.spin; if (l.y > H + 20) { l.y = -20; l.x = Math.random() * W; } if (l.x > W + 20) l.x = -20; });
-      pandas.forEach(function (P) { var T = t - P.t0, s = S[P.si]; if (T < 1.9 || T > 3.7) s.kick = Math.max(s.kick, 0.35); if (T > 1.2 && !P.shook) { P.shook = 1; for (var k = 0; k < 3; k++) { var yy = H * (0.1 + k * 0.08); falls.push({x: ax(s, yy, t, f) + (k - 1) * 20, y: yy, p: new Path2D(leaf(-11, 0, 22, 4, 0)), a: k * 2, vy: 16 + k * 4, ph: k * 2, spin: 1.2, tmp: 1}); } } });
+      pandas.forEach(function (P) { var T = t - P.t0, s = S[P.si]; if (T < 1.9 || T > 3.7) s.kick = Math.max(s.kick, 0.35); if (T > 1.2 && !P.shook) { P.shook = 1; for (var k = 0; k < 5; k++) { var yy = H * (0.06 + k * 0.07); falls.push({x: ax(s, yy, t, f) + (k - 2) * 16, y: yy, p: P2(bamboo_leaf(-11, 0, 22, 3, 0)), a: k * 2, vy: 16 + k * 4, ph: k * 2, spin: 1.2, tmp: 1, c: k % 3}); } } });
       pandas = pandas.filter(function (P) { return t - P.t0 < 4.6; }); if (!pandas.length && queue > 0) { queue--; start(t); }
       if (falls.length > 40) falls = falls.filter(function (l) { return !l.tmp || l.y < H; });
     },
     draw: function (ca, cb, t, f) {
-      var N = 8;
-      if (lampG) { ca.save(); ca.translate(A.lantern.x, A.lantern.y - 53); ca.fillStyle = lampG; ca.beginPath(); ca.arc(0, 0, 72, 0, 7); ca.fill(); ca.restore(); }
-      S.forEach(function (s) { var L = [], R = [], hi = []; for (var k = 0; k <= N; k++) { var y = -20 + (H + 40) * k / N, x = ax(s, y, t, f); L.push([x - s.w / 2, y]); R.push([x + s.w / 2, y]); hi.push([x - s.w * 0.3, y], [x - s.w * 0.12, y]); }
-        ca.fillStyle = C.stalk; ca.beginPath(); ca.moveTo(L[0][0], L[0][1]); for (k = 1; k <= N; k++) ca.lineTo(L[k][0], L[k][1]); for (k = N; k >= 0; k--) ca.lineTo(R[k][0], R[k][1]); ca.fill();
-        ca.fillStyle = C.hi; ca.beginPath(); for (k = 0; k <= N; k++) ca.lineTo(hi[2 * k][0], hi[2 * k][1]); for (k = N; k >= 0; k--) ca.lineTo(hi[2 * k + 1][0], hi[2 * k + 1][1]); ca.fill();
-        ca.fillStyle = C.node; ca.beginPath(); s.nodes.forEach(function (y) { var x = ax(s, y, t, f); ca.rect(x - s.w / 2 - 1, y, s.w + 2, Math.max(2, s.w * 0.14)); }); ca.fill();
-        ca.fillStyle = C.hi; ca.beginPath(); s.nodes.forEach(function (y) { var x = ax(s, y, t, f), nh = Math.max(2, s.w * 0.14); ca.rect(x - s.w / 2, y + nh, s.w, Math.max(1.2, s.w * 0.06)); }); ca.fill(); });
-      for (var pass = 1; pass >= 0; pass--) { ca.fillStyle = pass ? C.l1 : C.l2; S.forEach(function (s) { s.leafP.forEach(function (l) { if (l.k !== pass) return; var x = ax(s, l.y, t, f), rot = (Math.sin(t * 1.4 * f.s + l.s * 9) * 0.05 + (off(s, l.y - 30, t, f) - off(s, l.y + 30, t, f)) / 60) * f.a; ca.save(); ca.translate(x, l.y); ca.rotate(rot); ca.fill(l.p); ca.restore(); }); }); }
+      ca.lineCap = 'round';
+      S.forEach(function (s) { var X = [], k; for (k = 0; k <= N; k++) { var y = -20 + (H + 40) * k / N; X.push([ax(s, y, t, f), y]); }
+        strip(ca, s, X, 0, 1, C.m); strip(ca, s, X, 0.68, 1, C.s); strip(ca, s, X, 0.12, 0.3, C.h);
+        var J = s.nodes.map(function (y) { return {x: ax(s, y, t, f), y: y, w: bamboo_w(s, y), b: Math.max(-0.16, Math.min(0.16, (y - A.eye) * 0.0018)) * bamboo_w(s, y) * 2}; });
+        ca.fillStyle = C.wax; ca.beginPath(); J.forEach(function (j) { var h = j.w / 2, a = j.y + j.w * 0.03, b = j.y + j.w * 0.24; ca.moveTo(j.x - h, a); ca.quadraticCurveTo(j.x, a + j.b, j.x + h, a); ca.lineTo(j.x + h, b); ca.quadraticCurveTo(j.x, b + j.b, j.x - h, b); }); ca.fill();
+        ca.strokeStyle = C.h; ca.lineWidth = s.w * 0.06; ca.beginPath(); J.forEach(function (j) { var h = j.w * 0.45, a = j.y - j.w * 0.075; ca.moveTo(j.x - h, a); ca.quadraticCurveTo(j.x, a + j.b, j.x + h * 0.8, a); }); ca.stroke();
+        ca.strokeStyle = C.n; ca.lineWidth = s.w * 0.075; ca.beginPath(); J.forEach(function (j) { var h = j.w * 0.512; ca.moveTo(j.x - h, j.y); ca.quadraticCurveTo(j.x, j.y + j.b, j.x + h, j.y); }); ca.stroke(); });
+      ca.lineWidth = 1.2; S.forEach(function (s) { s.sp.forEach(function (l) { var rot = (Math.sin(t * 1.4 * f.s + l.s * 9) * 0.035 + (off(s, l.y - 30, t, f) - off(s, l.y + 30, t, f)) / 60) * f.a; ca.save(); ca.translate(ax(s, l.y, t, f) + l.d * s.w * 0.3, l.y); ca.rotate(rot); ca.strokeStyle = C.twig; ca.stroke(l.t); ca.fillStyle = C.l0; ca.fill(l.a); ca.fillStyle = C.l1; ca.fill(l.b); ca.fillStyle = C.l2; ca.fill(l.c); ca.restore(); }); });
       pandas.forEach(function (P) { drawPanda(ca, P, t, f); });
-      cb.fillStyle = C.l2; falls.forEach(function (l) { cb.save(); cb.translate(l.x, l.y); cb.rotate(l.a); cb.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(t * l.spin * f.s + l.ph))); cb.fill(l.p); cb.restore(); });
+      falls.forEach(function (l) { cb.fillStyle = fc[l.c]; cb.save(); cb.translate(l.x, l.y); cb.rotate(l.a); cb.scale(1, 0.35 + 0.65 * Math.abs(Math.cos(t * l.spin * f.s + l.ph))); cb.fill(l.p); cb.restore(); });
     },
     finish: function (t) { if (pandas.length) { if (queue < 2) queue++; } else start(t); }
   };
