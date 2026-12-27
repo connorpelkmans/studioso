@@ -329,6 +329,26 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       ok(page.errs.length === 0, "no console errors (map): " + page.errs.join(" | "));
       await ctx.close();
     }
+
+    // Speak Instead (a stand-in for the browser's speech to text): the words show in the answer box as they're said, and stay after Stop
+    {
+      const init = [() => { window.__sr = []; window.SpeechRecognition = function(){ const r = this; window.__sr.push(r); r.start = () => {}; r.stop = () => { setTimeout(() => { if (r.onend) r.onend(); }, 0); }; };
+        window.__say = (t, fin) => { const r = window.__sr[window.__sr.length - 1]; r.onresult({resultIndex: 0, results: [Object.assign([{transcript: t}], {isFinal: fin})]}); }; }, null];
+      const {ctx, page} = await mk(browser, 390, 844, {ai: true, init});
+      ctx.aiReply = REPLY;
+      await openTopic(page, "t1"); await page.waitForSelector("#tbA1", {timeout: 8000});
+      await page.fill("#tbA0", "Typed first.");
+      await page.click("#tbA1"); await page.click('[data-tb="mic"]'); await page.waitForTimeout(200);
+      ok(/Stop Listening/.test(await page.locator('[data-tb="mic"]').textContent()), "Speak Instead starts listening");
+      await page.evaluate(() => window.__say("velocity has a direction", false)); await page.waitForTimeout(100);
+      ok(/velocity has a direction/.test(await page.locator("#tbA1").inputValue()), "the words show in the answer box as they're said");
+      await page.evaluate(() => window.__say("velocity has a direction and speed does not", true)); await page.waitForTimeout(100);
+      await page.click('[data-tb="mic"]'); await page.waitForTimeout(300);
+      ok((await page.locator("#tbA1").inputValue()) === "velocity has a direction and speed does not" && (await page.locator("#tbA0").inputValue()) === "Typed first.", "after Stop the spoken answer is still in its box, next to what was typed: " + await page.locator("#tbA1").inputValue());
+      ok(/Speak Instead/.test(await page.locator('[data-tb="mic"]').textContent()) && !(await page.locator("#tbA1").getAttribute("readonly")), "and the box can be typed in again");
+      ok(page.errs.length === 0, "no console errors (speaking): " + page.errs.join(" | "));
+      await ctx.close();
+    }
     console.log(`\nteach-back.e2e: ${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });
