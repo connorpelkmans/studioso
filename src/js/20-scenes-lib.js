@@ -4128,67 +4128,135 @@ function b7_blades(d, w0, w1) { var tk = d.match(/[MQqLl]|-?[\d.]+/g) || [], i =
     else if (c === 'l') { var lx = x + num(), ly = y + num(); blade(x, y, (x + lx) / 2, (y + ly) / 2, lx, ly); x = lx; y = ly; }
     else if (c === 'L') { var mx = num(), my = num(); blade(x, y, (x + mx) / 2, (y + my) / 2, mx, my); x = mx; y = my; } }
   return out; }
-function b7_heartPts(s) { var p = []; for (var i = 0; i < 26; i++) { var t = i / 26 * Math.PI * 2, a = Math.sin(t); p.push([s * a * a * a, -s * (13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) / 16 - s * 0.15]); } return p; }
-function b7_inPoly(x, y, P) { var c = false; for (var i = 0, j = P.length - 1; i < P.length; j = i++) { if ((P[i][1] > y) !== (P[j][1] > y) && x < (P[j][0] - P[i][0]) * (y - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; } return c; }
 // Stars that would sit on top of a (see-through) cloud are left out
 function b7_clearStars(st, ells, skip) { var d = ''; st.forEach(function (c) { var hid = ells.some(function (e) { var dx = (c.x - e[0]) / (e[2] + 14), dy = (c.y - e[1]) / (e[3] + 14); return dx * dx + dy * dy < 1; }) || (skip && skip(c.x, c.y)); if (!hid) d += circ(c.x, c.y, 0.6 + c.r); }); return d; }
-// Little balloon knot under a heart's tip (the tip sits at 0.91*s below the centre)
-function b7_knot(x, y, s, deg) { return poly(rotp([[-s * 0.1, s * 0.98], [s * 0.1, s * 0.98], [0, s * 0.82]], x, y, deg || 0)); }
 function b7_hAt(W, base, waves, x) { var y = base; for (var k = 0; k < waves.length; k++) y += waves[k][0] * Math.sin(x / waves[k][1] + waves[k][2]); return y; }
 
 // Valentine's Day
+// a heart balloon, one unit = half its width, its knot at (0, 1.1): [path, colour number]. Colours: [seam, body, shade, light, glint]
+var VALENTINES_BALLOON = [
+  ['M0-.44C-.12-.9-.64-1.06-.97-.75C-1.25-.44-1.1.02-.75.36C-.48.6-.17.77 0 1.02C.17.77.48.6.75.36C1.1.02 1.25-.44.97-.75C.64-1.06.12-.9 0-.44Z', 0],
+  ['M0-.4C-.12-.85-.62-1-.93-.7C-1.18-.42-1.04 0-.7.32C-.45.55-.15.72 0 .94C.15.72.45.55.7.32C1.04 0 1.18-.42.93-.7C.62-1 .12-.85 0-.4Z', 1],
+  ['M.93-.7C1.18-.42 1.04 0 .7.32C.45.55.15.72 0 .94C-.13.74-.36.6-.56.44C-.2.5.3.36.6 0C.82-.28.92-.5.8-.8C.85-.77.89-.74.93-.7ZM0-.4C.02-.5.05-.58.1-.65C.08-.42.06-.22 0 0C-.06-.18-.05-.3 0-.4Z', 2],
+  ['M-.86-.62C-.66-.88-.36-.84-.2-.6C-.1-.42-.2-.1-.4.02C-.62.1-.86-.06-.94-.24C-.98-.38-.95-.5-.86-.62Z', 3],
+  ['M-.8-.52C-.72-.7-.56-.76-.42-.72C-.55-.66-.66-.55-.71-.38C-.75-.28-.85-.38-.8-.52ZM-.73-.18C-.68-.22-.62-.2-.6-.14C-.58-.08-.64-.04-.69-.06C-.75-.08-.77-.14-.73-.18ZM.36-.74C.5-.8.66-.76.74-.64C.62-.7.48-.7.36-.66Z', 4],
+  ['M-.05.96L-.12 1.14Q0 1.09.12 1.14L.05.96Z', 0]];
+function valentines_paint(dk) { return dk ? [['#8E2145', '#D6456B', '#A52C54', '#EE7090', '#FFC4D0'], ['#A9486C', '#EE8BA6', '#C05F82', '#FAB2C4', '#FFE6EC'], ['#B9818C', '#F6CFCF', '#D09AA4', '#FFE6E2', '#FFFFFF']] : [['#A8223F', '#D23A56', '#AF2443', '#E8637B', '#FFD3DA'], ['#D2607F', '#F089A3', '#DB6888', '#F9AFC1', '#FFF0F3'], ['#D9A3A3', '#F9D3CE', '#E8B2B0', '#FFE9E3', '#FFFFFF']]; }
+function valentines_cloud(L, x, y, w, rnd, c, a) {
+  var n = 8 + Math.round(rnd() * 3), pk = 0.3 + rnd() * 0.4, h = w * 0.15, b = '', s = '', g = '', i;
+  for (i = 0; i < n; i++) { var end = i === 0 || i === n - 1, u = end ? (i ? 1 - 0.3 / n : 0.3 / n) : (i + 0.2 + rnd() * 0.6) / n, e = Math.max(0.12, 1 - Math.abs(u - pk) / (u < pk ? pk : 1 - pk)), r = end ? h * (0.4 + rnd() * 0.12) : h * (0.27 + e * 0.43) * (0.8 + rnd() * 0.4), cx = x + (u - 0.5) * w * 0.86, cy = end ? y - r : y - r * 0.62 - h * e * 0.26; b += ell(cx, cy, r * 1.25, r); var c0 = Math.max(x - w * 0.43, cx - r * 1.25), c1 = Math.min(x + w * 0.43, cx + r * 1.25); g += 'M' + PT(c0, cy) + 'V' + n1(y) + 'H' + n1(c1) + 'V' + n1(cy) + 'Z'; s += ell(cx + r * 0.16, cy - r * 0.14, r * 1.05, r * 0.82); }
+  q_g(L, 'opacity="' + a + '"', function () { q_clip(L, rect(x - w, y - w, w * 2, w), function () { var f = q_lin(L, x, y - h, x, y, [[0, c[1]], [0.45, c[1]], [0.92, c[2]], [1, c[2]]]); q_p(L, g, f); q_p(L, b, f); q_p(L, s, q_lin(L, x, y - h, x, y - h * 0.05, [[0, c[0]], [0.4, c[0]], [1, c[0], 0]])); }); });
+}
+// an open garden rose, 10 units from its heart to the edge: three rings of rolled petals round a tight swirl. c: [deep, shade, base, light, rim]
+function valentines_rose(q, c) {
+  var id = q_id(), o = '<radialGradient id="' + id + '" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="10.6"><stop offset=".2" stop-color="' + c[0] + '"/><stop offset=".5" stop-color="' + c[1] + '"/><stop offset=".76" stop-color="' + c[2] + '"/><stop offset="1" stop-color="' + c[3] + '"/></radialGradient>', a0 = q() * 6.28, i;
+  function petal(a, r, w) { var k = Math.cos(a), s = Math.sin(a), z = (q() - 0.5) * 0.3; function P(u, v) { return PT(r * u * k - w * v * s, r * u * s + w * v * k); } o += '<path d="M' + P(0.1, 0) + 'C' + P(0.3, -0.92) + ' ' + P(0.76, -1.16) + ' ' + P(0.95, -0.52 + z) + 'Q' + P(1.05, -0.2) + ' ' + P(0.98, 0.04 + z) + 'Q' + P(1.07, 0.24) + ' ' + P(0.93, 0.56) + 'C' + P(0.74, 1.14) + ' ' + P(0.3, 0.9) + ' ' + P(0.1, 0) + 'Z" fill="url(#' + id + ')" stroke="' + c[1] + '" stroke-width=".3"/><path d="M' + P(0.8, -0.86) + 'C' + P(0.97, -0.66) + ' ' + P(1.05, -0.2) + ' ' + P(0.98, 0.04 + z) + 'Q' + P(1.07, 0.24) + ' ' + P(0.9, 0.64) + 'C' + P(0.93, 0.3) + ' ' + P(0.87, 0.1) + ' ' + P(0.88, 0) + 'C' + P(0.92, -0.3) + ' ' + P(0.88, -0.6) + ' ' + P(0.8, -0.86) + 'Z" fill="' + c[4] + '" opacity=".85"/>'; }
+  [[5, 10, 5.9], [5, 8.1, 5.1], [4, 6.3, 4.5]].forEach(function (r, n) { for (i = 0; i < r[0]; i++) petal(a0 + n * 0.7 + i / r[0] * 6.283 + (q() - 0.5) * 0.3, r[1] * (0.94 + q() * 0.1), r[2]); });
+  for (i = 0; i < 6; i++) { var R = 4.5 - i * 0.64, a = a0 + i * 2.25, d = 0.66 - i * 0.08, x = Math.cos(a) * d, y = Math.sin(a) * d, e = R * 0.94; o += '<path d="' + circ(x, y, R) + '" fill="' + mix(i % 2 ? c[1] : c[2], c[0], 0.12 + i * 0.1) + '"/><path d="M' + PT(x + Math.cos(a - 1.25) * e, y + Math.sin(a - 1.25) * e) + 'A' + n1(e) + ' ' + n1(e) + ' 0 0 1 ' + PT(x + Math.cos(a + 1.05) * e, y + Math.sin(a + 1.05) * e) + '" fill="none" stroke="' + (i < 3 ? c[4] : c[3]) + '" stroke-width="' + n1(0.75 - i * 0.07) + '" stroke-linecap="round"/>'; }
+  return o + '<path d="' + circ(0.1, 0.1, 0.8) + '" fill="' + c[0] + '"/>';
+}
+// a rose bud on its stalk, stalk end at (0, 0), 16 units tall. g: [leaf, shade]
+function valentines_bud(c, g) { return '<path d="M0 0Q.8-3 .1-6" fill="none" stroke="' + g[1] + '" stroke-width=".9" stroke-linecap="round"/><path d="M-3.1-8.6C-3.6-11.6-1.8-14.4.2-16C2.2-14.6 3.8-11.8 3.2-8.6C2.6-6.6-2.4-6.6-3.1-8.6Z" fill="' + c[2] + '"/><path d="M.2-16C2.2-14.6 3.8-11.8 3.2-8.6C2.9-7.4.8-7 0-7.1C1.8-9.4 2-13 .2-16Z" fill="' + c[1] + '"/><path d="M.2-16C-1.4-14-1.8-11-.8-8.2C-2-9.6-2.6-12.6.2-16Z" fill="' + c[4] + '"/><path d="M-3.8-10.6C-3.4-8-2.4-5.8 0-5.6C2.6-5.8 3.6-8 4-10.4C2.6-9.6 2-8.6 1.7-7.6C1.2-9.2.7-10.4.1-11C-.5-10-1-8.8-1.4-7.6C-1.9-8.8-2.7-9.8-3.8-10.6Z" fill="' + g[0] + '"/>'; }
+// one leaflet with a toothed edge from (x, y) along a: [outline, shaded half, veins]
+function valentines_leaf(x, y, a, l, w) { var k = Math.cos(a), s = Math.sin(a), n = 6, i, U = '', D = '', v; function P(u, h) { return PT(x + u * l * k - h * w * s, y + u * l * s + h * w * k); } function wd(t) { return 0.5 * Math.pow(Math.sin(Math.PI * Math.pow(t, 0.8)), 0.8); } for (i = 1; i < n; i++) { var t = i / n; U += 'L' + P(t - 0.06, -wd(t)) + 'L' + P(t, -wd(t) * 0.86); D = 'L' + P(t, wd(t) * 0.86) + 'L' + P(t - 0.06, wd(t)) + D; } v = 'M' + P(0, 0) + 'L' + P(0.92, 0); [0.25, 0.5].forEach(function (t) { v += 'M' + P(t, 0) + 'L' + P(t + 0.18, -0.3) + 'M' + P(t, 0) + 'L' + P(t + 0.18, 0.3); }); return ['M' + P(0, 0) + U + 'L' + P(1, 0) + D + 'Z', 'M' + P(0, 0) + 'L' + P(1, 0) + D + 'Z', v]; }
+// a rose leaf: five leaflets on one stalk, 12 units long, growing to the right from (0, 0). g: [leaf, shade, vein]
+function valentines_spray(g) { var A = '', B = '', V = 'M0 0Q4-.6 7 0'; [[7, 0, 0, 6, 4.4], [6.4, 0, -0.95, 5, 3.4], [6.4, 0, 0.95, 5, 3.4], [2.8, -0.3, -1.1, 4.2, 2.9], [2.8, -0.3, 1.05, 4.2, 2.9]].forEach(function (l) { var f = valentines_leaf(l[0], l[1], l[2], l[3], l[4]); A += f[0]; B += f[1]; V += f[2]; }); return '<path d="' + A + '" fill="' + g[0] + '"/><path d="' + B + '" fill="' + g[1] + '"/><path d="' + V + '" fill="none" stroke="' + g[2] + '" stroke-width=".28"/>'; }
 SCENES.valentines = function (W, H, dk, rnd) {
-  var ph = H > W, hy = H * (ph ? 0.66 : 0.64), far = Lay(14), mid = Lay(1.2), near = Lay(0), P = Math.round(hy / H * 100);
-  var sky = dk ? 'linear-gradient(180deg,#1C0F14 0%,#3C1830 ' + (P - 25) + '%,#8A3A5A ' + P + '%,#2A1220 100%)' : 'linear-gradient(180deg,#F5C9D6 0%,#FBE6EC ' + (P - 25) + '%,#FFEDE4 ' + P + '%,#F4D2D9 100%)';
-  var mx = W * (ph ? 0.72 : 0.8), my = ph ? H * 0.47 : H * 0.2;
-  var stq = [], cl7 = [];
-  if (dk) { add(far, 'a', circ(mx, my, 80), 'rgba(255,200,215,0.3)'); add(mid, 'b', circ(mx, my, 24), '#FBE3E8'); stq = spread(0, 0, W, hy * 0.9, 42, 42, rnd, 1).filter(function (c) { return c.q < 0.5; }); }
-  else add(far, 'a', circ(mx, my, 95), 'rgba(255,238,225,0.95)');
-  spread(0, 10, W, hy * 0.85, 360, 200, rnd, 0.8).forEach(function (c) { var s = 0.7 + c.r * 0.7; cl7.push([c.x, c.y, 80 * s, 20 * s]); cl7.push([c.x - 30 * s, c.y - 10 * s, 36 * s, 20 * s]); cl7.push([c.x + 26 * s, c.y - 14 * s, 44 * s, 24 * s]); add(far, 'b', ell(c.x, c.y, 80 * s, 20 * s) + ell(c.x - 30 * s, c.y - 10 * s, 36 * s, 20 * s) + ell(c.x + 26 * s, c.y - 14 * s, 44 * s, 24 * s), dk ? 'rgba(140,70,110,0.3)' : 'rgba(255,255,255,0.8)'); });
-  if (dk) add(mid, 'a', b7_clearStars(stq, cl7), 'rgba(255,235,240,0.8)');
-  var w1 = [[14, 170, 0.6], [6, 60, 1.9]], w2 = [[16, 140, 2.4], [6, 50, 0.3]], y2 = hy + H * (ph ? 0.08 : 0.1), w3 = [[12, 120, 1.1], [5, 45, 2.7]], y3 = y2 + H * (ph ? 0.1 : 0.12), w4 = [[10, 150, 0.2], [5, 40, 1.4]], y4 = y3 + H * (ph ? 0.11 : 0.12);
-  var h1 = ridge(W, hy, w1, 10), h2 = ridge(W, y2, w2, 10), h3 = ridge(W, y3, w3, 10), h4 = ridge(W, y4, w4, 10);
-  add(mid, 'c', below(h1, H + 10), dk ? '#4A2038' : '#EFC6D0');
-  h1.forEach(function (p, i) { if (i % 2 === 0 && rnd() < 0.7) add(mid, 'd', circ(p[0], p[1] + 3, 5 + rnd() * 6), dk ? '#3B1A2E' : '#D9A9B6'); });
-  add(near, 'a', below(h2, H + 10), dk ? '#34162A' : '#E6AFBD');
-  add(near, 'b', below(h3, H + 10), dk ? '#281020' : '#DC9CAD');
-  add(mid, 'g', '', 'none');
-  // the front band has its own slot: adding it to 'b' recoloured the middle band with the front band's colour
-  add(near, 'c', below(h4, H + 10), dk ? '#200C1A' : '#D48FA2');
-  var hedgeSh = '';
-  var roseSp = [], bigH = [], strs = [], bigP = [];
-  [[h2, 30, 0.75], [h3, 38, 1], [h4, 46, 1]].forEach(function (row) { row[0].forEach(function (p, i) { if (i % 3) return; var s = row[1] * (0.7 + rnd() * 0.5), x = p[0], y = p[1] + 4;
-    hedgeSh += ell(x + s * 0.12, y + s * 0.58, s * 1.0, s * 0.17);
-    add(near, 'e', circ(x, y, s * 0.55) + circ(x - s * 0.45, y + s * 0.2, s * 0.42) + circ(x + s * 0.45, y + s * 0.2, s * 0.42), dk ? '#233524' : '#7FA58A');
-    add(near, 'f', ell(x - s * 0.62, y + s * 0.02, s * 0.3, s * 0.13) + ell(x + s * 0.62, y + s * 0.02, s * 0.3, s * 0.13), dk ? '#2E4630' : '#96BB9E');
-    if (rnd() < 0.8) { var rx = x + (rnd() - 0.5) * s * 0.6, ry = y - s * 0.15 + (rnd() - 0.5) * s * 0.3, rr = s * (0.22 + rnd() * 0.12), pk = rnd() < 0.55;
-      add(near, pk ? 'g' : 'h', circ(rx, ry, rr), pk ? (dk ? '#D9577C' : '#D8506F') : (dk ? '#F08FAA' : '#F59AB2'));
-      var sp = []; for (var t = 0; t <= 9; t++) { var a = t * 0.75, q = rr * 0.72 * t / 9; sp.push([rx + Math.cos(a) * q, ry + Math.sin(a) * q]); } roseSp.push({x: rx, y: ry, r: rr, d: pline(sp)});
-      if (dk && rnd() < 0.3) add(far, 'd', circ(rx, ry, rr * 3), 'rgba(255,120,160,0.3)'); } }); });
-  spread(0, y2 + 20, W, H - y2 - 20, 70, 60, rnd, 1).forEach(function (c) { if (c.q < 0.35) add(mid, 'e', ell(c.x, c.y, 2.5 + c.r * 2, 1.5 + c.r), dk ? 'rgba(255,140,170,0.5)' : 'rgba(255,255,255,0.75)'); });
-  var cols = dk ? ['#FF86A6', '#D94A74', '#FFC2D2'] : ['#E8607F', '#F4A0B6', '#C23A5E'], slots = ['e', 'f', 'g'];
-  var hearts = spread(0, 0, W, y3 - 30, ph ? 110 : 150, ph ? 110 : 130, rnd, 0.9).filter(function (c) { var cornerish = (c.x / W) + (1 - c.y / hy); return c.q < 0.4 + cornerish * 0.25; });
-  spread(W * 0.55, 0, W * 0.45, H * 0.3, 80, 70, rnd, 0.9).forEach(function (c) { if (c.q < 0.6) { c.small = 1; hearts.push(c); } });
-  if (ANIM) { ANIM.hy = hy; ANIM.y2 = y2; ANIM.y3 = y3; ANIM.hearts = []; ANIM.tiny = []; ANIM.strCol = dk ? 'rgba(255,200,215,0.45)' : 'rgba(160,70,95,0.4)'; ANIM.cols = cols; }
-  hearts.forEach(function (c) { var s = c.small ? 7 + c.r * 9 : 9 + c.r * 15 + (ph ? 0 : 3), deg = (c.k - 0.5) * 36, k = Math.floor(c.k * 2.99), L = s > 17 ? near : mid, sl = L === near ? ['i', 'j', 'j'][k] : slots[k];
-    if (dk && Math.hypot(c.x - mx, c.y - my) < s * 1.1 + 30) return;
-    if (ANIM) { ANIM.hearts.push({x: c.x, y: c.y, s: s, deg: deg, big: L === near, col: L === near ? (k === 0 ? cols[0] : cols[2]) : cols[k]}); return; }
-    if (L === near) { bigH.push([c.x, c.y, s]); var kn = rotp([[0, s * 0.95]], c.x, c.y, deg)[0]; add(near, k === 0 ? 'i' : 'j', b7_heart(c.x, c.y, s, deg) + b7_knot(c.x, c.y, s, deg), k === 0 ? cols[0] : cols[2]); strs.push([kn[0], kn[1], s]); bigP.push(rotp(b7_heartPts(s + 3), c.x, c.y, deg));
-      }
-    else add(mid, sl, b7_heart(c.x, c.y, s, deg), cols[k]);
-    if (dk) add(far, 'c', circ(c.x, c.y, s * 1.8), 'rgba(255,110,150,0.35)'); });
-  // each rose hedge casts a soft shadow onto the band below it (they sat flat on the pink with nothing under them)
-  add(near, 'd', hedgeSh, dk ? 'rgba(10,0,6,0.35)' : 'rgba(150,60,90,0.2)');
-  var strD = ''; strs.forEach(function (q, qi) { var x = q[0], y = q[1], sz = q[2], P = [];
-    for (var i = 0; i <= 24; i++) { var u = i === 24 ? 1 : (i % 12) / 12, A0 = i < 12 ? [x, y] : [x + 2, y + sz * 2.2], C = i < 12 ? [x - 8, y + sz * 1.2] : [x + 12, y + sz * 3.2], B = i < 12 ? [x + 2, y + sz * 2.2] : [x - 2, y + sz * 4];
-      var px = (1 - u) * (1 - u) * A0[0] + 2 * u * (1 - u) * C[0] + u * u * B[0], py = (1 - u) * (1 - u) * A0[1] + 2 * u * (1 - u) * C[1] + u * u * B[1];
-      if (bigP.some(function (hp, hi) { return hi !== qi && b7_inPoly(px, py, hp); })) { while (P.length > 2 && py - P[P.length - 1][1] < 14) P.pop(); break; }
-      P.push([px, py]); }
-    if (P.length > 1) strD += pline(P); });
-  stk(near, 't', strD, dk ? 'rgba(255,200,215,0.45)' : 'rgba(160,70,95,0.4)', 1);
-  roseSp.forEach(function (r) { var hid = false; bigH.forEach(function (h) { if (Math.hypot(r.x - h[0], r.y - h[1]) < h[2] * 1.05 + r.r) hid = true; }); if (!hid || ANIM) stk(near, 's', r.d, dk ? 'rgba(90,20,45,0.55)' : 'rgba(150,40,70,0.45)', 1.1); });
-  spread(0, hy * 0.4, W, y3 - hy * 0.4, 60, 60, rnd, 1).forEach(function (c) { if (c.q < 0.22 && ANIM) { ANIM.tiny.push({x: c.x, y: c.y, s: 3 + c.r * 3, deg: (c.k - 0.5) * 40, col: dk ? 'rgba(255,170,195,0.8)' : 'rgba(236,130,160,0.75)'}); return; } if (c.q < 0.22) add(mid, 'f', b7_heart(c.x, c.y, 3 + c.r * 3, (c.k - 0.5) * 40), dk ? 'rgba(255,170,195,0.8)' : 'rgba(236,130,160,0.75)'); });
-  return {sky: sky, far: far, mid: mid, near: near};
+  var ph = H > W, hy = Math.round(H * (ph ? 0.6 : 0.575)), u = (ph ? 0.66 : 1) * (ph ? H / 844 : H / 800), far = Lay(0), refl = Lay(0), mid = Lay(0), near = Lay(0), q = SR(ph ? 214 : 1402), i, x, y, t, pct = Math.round(hy / H * 100);
+  function N(c, k) { return dk ? mix(c, '#2B1238', k == null ? 0.55 : k) : c; }
+  function G(c, k) { return dk ? mix(c, '#141B38', k == null ? 0.58 : k) : c; }
+  var sky = dk ? 'linear-gradient(180deg,#1E1030 0%,#43204A ' + Math.round(pct * 0.5) + '%,#8C3F63 ' + Math.round(pct * 0.84) + '%,#D9798A ' + pct + '%,#2A1530 100%)' : 'linear-gradient(180deg,#F3B9CB 0%,#F9D3DB ' + Math.round(pct * 0.5) + '%,#FFE9DD ' + pct + '%,#D9C6B4 100%)';
+  var mx = W * (ph ? 0.72 : 0.8), my = ph ? H * 0.36 : H * 0.19;
+  if (dk) { var z = SR(17), s0 = '', s1 = ''; for (i = 0; i < (ph ? 60 : 120); i++) { x = z() * W; y = Math.pow(z(), 1.2) * hy * 0.8; if (Math.hypot(x - mx, y - my) < 56) continue; if (z() < 0.8) s0 += circ(x, y, 0.75); else s1 += circ(x, y, 1.3); } q_p(far, s0, '#F2D4E2', 'opacity="0.6"'); q_p(far, s1, '#FFF1E8', 'opacity="0.9"'); q_moon(far, mx, my, ph ? 20 : 25, {f: '#FFF1E6', s: '#F2CFC8', g: '#F7B2BE'}, 0.42); }
+  else { q_glow(far, mx, my, ph ? 220 : 350, '#FFF3DC', 0.95); q_p(far, circ(mx, my, ph ? 24 : 31), q_rad(far, mx, my, ph ? 24 : 31, [[0, '#FFFFFF'], [0.6, '#FFFBEF'], [1, '#FFEFD2']])); }
+  var cc = dk ? ['#A0587C', '#7C416C', '#5A2E58'] : ['#FFFDFB', '#FFF1EE', '#F6CBD3'];
+  (ph ? [[0.16, 0.2, 210], [0.84, 0.36, 170], [0.24, 0.68, 150]] : [[0.13, 0.3, 280], [0.44, 0.2, 230], [0.62, 0.54, 190], [0.95, 0.52, 260], [0.33, 0.66, 170]]).forEach(function (c) { valentines_cloud(far, W * c[0], hy * c[1], c[2], q, cc, dk ? 1 : 0.92); });
+  // two far ranges, then low hills with woods along them
+  function line(y0, a, k, s) { var p = SR(s), b = p() * 6, c = p() * 6; return function (x) { return y0 - a * (0.5 + 0.5 * Math.sin(x / k + b)) - a * 0.36 * Math.sin(x / k * 2.4 + c); }; }
+  function hill(L, f, step, c, x0, x1) { var P = []; x0 = x0 == null ? -60 : x0; x1 = x1 == null ? W + 60 : x1; for (var x = x0; x < x1 + step; x += step) P.push([Math.min(x, x1), f(Math.min(x, x1))]); q_p(L, q_smooth(P) + 'V' + (H + 50) + 'H' + n1(x0) + 'Z', c); }
+  var f1 = line(hy - 12, ph ? 60 : 84, ph ? 100 : 210, 5), f2 = line(hy + 6, ph ? 34 : 48, ph ? 80 : 150, 23); hill(mid, f1, 40, q_lin(mid, 0, hy - 110, 0, hy + 20, dk ? [[0, '#73396A'], [1, '#94517A']] : [[0, '#E7B9CB'], [1, '#F3CFD2']])); hill(mid, f2, 36, q_lin(mid, 0, hy - 50, 0, hy + 40, dk ? [[0, '#5E2E5E'], [1, '#7A406C']] : [[0, '#DCA3B6'], [1, '#EBBFC2']]));
+  var wa = '', wb = '', wt = ''; for (x = -20; x < W + 30;) { var n = 2 + Math.floor(q() * 5); for (i = 0; i < n; i++) { var r = (ph ? 6 : 8) + q() * (ph ? 6 : 10), yy = f2(x) + 2; wt += rect(x - 0.8, yy - r * 0.7, 1.6, r * 0.8); wa += q_blob(x, yy - r * 1.1, r * 0.86, r, q, 8); wb += q_blob(x + r * 0.2, yy - r * 1.35, r * 0.5, r * 0.55, q, 7); x += r * (1.1 + q() * 0.7); } x += (ph ? 16 : 26) + q() * (ph ? 50 : 90); } q_p(mid, wt, N('#A77886', 0.7)); q_p(mid, wa, N('#C98DA2', 0.66)); q_p(mid, wb, N('#DBA6B6', 0.6), 'opacity="0.8"');
+  // near: the cottage hill, a meadow in flower, and the lawn in front of it
+  var hx = W * (ph ? 0.6 : 0.655), gy = hy + (ph ? 34 : 42), fA = function (x) { var d = (x - hx) / (ph ? 150 : 270); return hy + (ph ? 18 : 24) - (ph ? 42 : 38) * Math.exp(-d * d) + 5 * Math.sin(x / 90 + 1); }, fB = function (x) { return gy + 5 * Math.sin(x / (ph ? 70 : 140) + 0.7) + 3 * Math.sin(x / 47); };
+  hill(near, fA, 30, q_lin(near, 0, hy - 20, 0, gy + 10, dk ? [[0, '#69355F'], [1, '#522852']] : [[0, '#EDC1C2'], [1, '#DFA4AE']]), 0, W);
+  var ma = '', mb = '', mc = ''; for (i = 0; i < (ph ? 150 : 420); i++) { x = q() * W; t = q(); y = lerp(fA(x) + 3, gy + 6, t); r = 1.2 + t * 1.3; var fl = ell(x, y, r * 1.6, r * 0.7); if (i % 3 === 0) ma += fl; else if (i % 3 === 1) mb += fl; else mc += ell(x, y + 0.6, r * 1.8, r * 0.6); } q_p(near, mc, N('#C9939A', 0.66), 'opacity="0.55"'); q_p(near, ma, N('#F8DAD8', 0.5), 'opacity="0.85"'); q_p(near, mb, N('#E27F98', 0.52), 'opacity="0.75"');
+  var gT = dk ? '#2F5E58' : '#C7CDA8', gB = dk ? '#173A3E' : '#8FAE84'; hill(near, fB, 40, q_lin(near, 0, gy, 0, H, [[0, gT], [0.35, dk ? '#264F4D' : '#AEC197'], [1, gB]]), 0, W);
+  var ga = '', gb = ''; for (i = 0; i < (ph ? 70 : 170); i++) { t = Math.pow(q(), 0.8); y = lerp(gy + 14, H, t); x = q() * W; var tf = q_tuft(x, y, (4 + 9 * t) * (ph ? 0.8 : 1), q, 4); if (i % 2) ga += tf; else gb += tf; } q_p(near, ga, dk ? '#17403F' : '#7E9F76', 'opacity="0.6"'); q_p(near, gb, dk ? '#4F8671' : '#D3DBB6', 'opacity="0.6"');
+  // the path: from the bottom edge under the arch and up the hill to the cottage door
+  var ax = W * (ph ? 0.7 : 0.8), ay = gy + (ph ? 86 : 122) * (H / (ph ? 844 : 800)), dX = hx + 3 * u, dY = fA(hx) + 3, bx = W * (ph ? 0.46 : 0.56), PW = ph ? 84 : 176; function pth(k, o, c, op) { var a0 = PW / 2 * k + o, a1 = 27 * u * k + o, a2 = 5.5 * u * k + o * 0.4; q_p(near, 'M' + PT(bx - a0, H + 4) + 'C' + PT(bx - a0 + W * 0.02, H - (H - ay) * 0.4) + ' ' + PT(ax - a1 - W * 0.03, ay + (H - ay) * 0.42) + ' ' + PT(ax - a1, ay) + 'C' + PT(ax - a1 * 0.9, ay - (ay - gy) * 0.5) + ' ' + PT(dX + (ax - dX) * 0.42, gy + 6) + ' ' + PT(dX - a2, dY) + 'H' + n1(dX + a2) + 'C' + PT(dX + (ax - dX) * 0.5, gy - 2) + ' ' + PT(ax + a1 * 0.94, ay - (ay - gy) * 0.6) + ' ' + PT(ax + a1, ay) + 'C' + PT(ax + a1 + W * 0.02, ay + (H - ay) * 0.5) + ' ' + PT(bx + a0 + W * 0.05, H - (H - ay) * 0.36) + ' ' + PT(bx + a0, H + 4) + 'Z', c, op ? 'opacity="' + op + '"' : ''); }
+  pth(1, 3 * u, dk ? '#16373B' : '#7E9A74', 0.5); pth(1, 0, q_lin(near, 0, hy, 0, H, dk ? [[0, '#A9708A'], [1, '#8E6484']] : [[0, '#F0D3C6'], [1, '#F4DFCD']])); pth(0.62, 0, dk ? '#B58AA0' : '#FBECDD', 0.55);
+  function pX(y, s) { var t = Math.max(0, Math.min(1, (y - ay) / (H - ay))), e = t * t * (3 - 2 * t); return lerp(ax, bx, e) + s * lerp(27 * u, PW / 2, t); }
+  var g0 = '', g1 = ''; for (i = 0; i < (ph ? 60 : 130); i++) { t = Math.pow(q(), 0.8); y = lerp(ay + 4, H, t); x = pX(y, (q() * 2 - 1) * 0.9); r = (0.7 + 1.9 * t) * (0.6 + q() * 0.8) * (ph ? 0.8 : 1); if (i % 2) g0 += ell(x, y, r * 1.5, r * 0.8); else g1 += ell(x, y, r * 1.4, r * 0.8); } q_p(near, g0, dk ? '#6F4A6C' : '#D9B8A6', 'opacity="0.8"'); q_p(near, g1, dk ? '#C9A3B2' : '#FFF7EC', 'opacity="0.8"');
+  // small daisies in the grass
+  var da = '', dc = '', dg = ''; for (i = 0; i < (ph ? 9 : 24); i++) { t = q(); y = lerp(gy + 50 * u, H - 70 * u, t); x = q() * W; if (y > ay - 6 && Math.abs(x - pX(y, 0)) < lerp(27 * u, PW / 2, (y - ay) / (H - ay)) + 26) continue; if (y <= ay && Math.abs(x - ax) < 70 * u) continue; r = (1.5 + 1.5 * t) * (ph ? 0.85 : 1); for (var j = 0; j < 4; j++) { var X = x + (j - 1.5) * r * 3.4 + (q() - 0.5) * r * 2, Y = y - r * (1 + q() * 3.4); dg += 'M' + PT(X, Y) + 'L' + PT(x + (j - 1.5) * r * 1.6, y + r * 2); for (var m = 0; m < 5; m++) da += circ(X + Math.cos(m * 1.257 + j) * r, Y + Math.sin(m * 1.257 + j) * r * 0.75, r * 0.62); dc += circ(X, Y, r * 0.55); } } q_k(near, dg, dk ? '#3C705F' : '#7E9F76', 1); q_p(near, da, dk ? '#E3C4D2' : '#FFF6F2'); q_p(near, dc, dk ? '#D9A05E' : '#F0B65C');
+  // fallen petals on the lawn and the path
+  var pe = ['', '']; for (i = 0; i < (ph ? 26 : 60); i++) { t = q(); y = lerp(ay + 8, H - 6, t); x = q() < 0.5 ? ax + (q() - 0.5) * W * 0.24 - (y - ay) * 0.7 * (ph ? 0.3 : 1) : q() * W; r = (2 + 3.4 * t) * (ph ? 0.8 : 1); a = q() * 6.28; pe[i % 2] += 'M' + PT(x - Math.cos(a) * r, y - Math.sin(a) * r * 0.5) + 'Q' + PT(x + Math.sin(a) * r * 1.1, y - Math.cos(a) * r * 0.7) + ' ' + PT(x + Math.cos(a) * r, y + Math.sin(a) * r * 0.5) + 'Q' + PT(x - Math.sin(a) * r * 0.7, y + Math.cos(a) * r * 0.5) + ' ' + PT(x - Math.cos(a) * r, y - Math.sin(a) * r * 0.5) + 'Z'; } q_p(near, pe[0], N('#EE97AC', 0.3)); q_p(near, pe[1], N('#D8506C', 0.3));
+  // parts drawn once: roses in three colours, buds, leaves
+  var id = q_id(), RC = [['#7E1530', '#AA2344', '#CF3D5C', '#E7677F', '#F6A3B1'], ['#BC4E70', '#D9708D', '#EE97AC', '#F8BAC8', '#FFDDE4'], ['#D88F87', '#ECB4A6', '#F8D3C5', '#FDE7DC', '#FFF8F2']].map(function (c) { return c.map(function (x) { return N(x, 0.3); }); }), LG = dk ? [['#39785C', '#275A48', '#68A681'], ['#4F9270', '#3A7459', '#86C09A'], ['#245043', '#183B36', '#437C62']] : [['#5C8A62', '#47734F', '#88B084'], ['#7DA777', '#628E62', '#B1CDA2'], ['#406A4B', '#305640', '#648E68']];
+  near.raw += '<defs>' + RC.map(function (c, n) { return '<g id="' + id + 'r' + n + '">' + valentines_rose(q, c) + '</g><g id="' + id + 's' + n + '">' + valentines_rose(q, c) + '</g><g id="' + id + 'b' + n + '">' + valentines_bud(c, LG[0]) + '</g>'; }).join('') + LG.map(function (g, n) { return '<g id="' + id + 'l' + n + '">' + valentines_spray(g) + '</g>'; }).join('') + [0, 1, 2].map(function (k) { var o = '<g id="' + id + 'h' + k + '">'; for (var i = 0; i < 6; i++) o += '<use href="#' + id + 'l' + (i < 3 ? k === 0 ? 2 : 0 : k === 2 ? (i < 5 ? 1 : 0) : i < 5 ? 0 : 2 - k) + '" transform="translate(' + PT((i % 3 - 1) * 9 + (q() - 0.5) * 6, (i % 2 - 0.5) * 10 + (q() - 0.5) * 7) + ')rotate(' + Math.round(q() * 360) + ')scale(' + n1(0.8 + q() * 0.4) + ')"/>'; return o + '</g>'; }).join('') + '</defs>';
+  function use(k, x, y, s, a, sy) { near.raw += '<use href="#' + id + k + '" transform="translate(' + PT(x, y) + ')' + (a ? 'rotate(' + Math.round(a) + ')' : '') + 'scale(' + Math.round(s * 100) / 100 + (sy ? ' ' + Math.round(s * sy * 100) / 100 : '') + ')"/>'; }
+  function rose(x, y, r, n) { use((q() < 0.5 ? 'r' : 's') + (n == null ? (q() < 0.42 ? 0 : q() < 0.66 ? 1 : 2) : n), x, y, r / 10, q() * 360); }
+  function leaves(x, y, s, a, n) { use('l' + n, x, y, s / 12, a); }
+  // a clipped rose hedge between x0 and x1, foot along fy(x), h high
+  function hedge(x0, x1, fy, h, dens) {
+    var P = [], D = [], n = Math.max(5, Math.round((x1 - x0) / (h * 0.62))), i, t, w = x1 - x0; for (i = 0; i <= n; i++) { t = i / n; x = x0 + w * t; var e = Math.min(1, Math.min(t, 1 - t) * w / (h * 0.5)); P.push([x, fy(x) - h * (0.55 + 0.45 * Math.sqrt(e)) * (0.92 + q() * 0.14)]); D.unshift([x, fy(x) + 2 * (e < 1 ? 0 : 1)]); }
+    var su = [], sd = []; for (i = 0; i <= n; i++) { x = x0 + w * i / n; su.push([x, fy(x) - h * 0.1]); sd.unshift([x - h * 0.24, fy(x) + h * (i === 0 || i === n ? 0.1 : 0.2)]); } q_p(near, 'M' + su.concat(sd).map(function (p) { return PT(p[0], p[1]); }).join('L') + 'Z', dk ? '#0E2A30' : '#5E7F5C', 'opacity="0.45"');
+    var ym = fy(x0 + w / 2), hg = q_lin(near, 0, ym - h, 0, ym, [[0, LG[0][0]], [0.45, LG[0][1]], [1, LG[2][1]]]), bb = '', bl = '', bd = ''; q_p(near, q_smooth(P) + 'L' + D.map(function (p) { return PT(p[0], p[1]); }).join('L') + 'Z', hg);
+    for (x = x0; x < x1 + h * 0.1; x += h * (0.16 + q() * 0.1)) { t = Math.max(0, Math.min(1, (x - x0) / w)) * n; var pi = Math.min(n - 1, Math.floor(t)), py = lerp(P[pi][1], P[pi + 1][1], t - pi), br = h * (0.13 + q() * 0.08); bb += q_blob(x, py + br * 0.5, br * 1.15, br, q, 5); bl += ell(x - br * 0.2, py + br * 0.3, br * 0.7, br * 0.5); bd += ell(x, fy(x) - br * 0.5, br * 1.1, br * 0.7); }
+    [0.2, 0.42, 0.66].forEach(function (t) { bb += q_blob(x0 + h * 0.02, fy(x0) - h * t, h * 0.17, h * 0.16, q, 7) + q_blob(x1 - h * 0.02, fy(x1) - h * t, h * 0.17, h * 0.16, q, 7); }); q_p(near, bd, LG[2][1]); q_p(near, bb, hg); q_p(near, bl, LG[1][1], 'opacity="0.55"');
+    var m = Math.round(w / h * 3.6 * (dens || 1)); for (i = 0; i < m; i++) { t = i / m; x = x0 + h * 0.24 + (w - h * 0.48) * ((i * 0.618 + 0.2) % 1); y = fy(x) - h * (0.31 + 0.6 * t); use('h' + (t < 0.34 ? 0 : t < 0.68 ? 1 : 2), x, y, h * (0.3 + q() * 0.08) / 12, (q() - 0.5) * 60 + (q() < 0.5 ? 180 : 0)); }
+    var had = [], g = 0, c = Math.round(w / h * 2.7); while (had.length < c && g++ < c * 10) { x = x0 + h * 0.16 + (w - h * 0.32) * q(); t = 0.2 + 0.74 * Math.sqrt(q()); y = fy(x) - h * t; r = h * (0.1 + q() * 0.075); if (had.some(function (o) { return Math.hypot(o[0] - x, o[1] - y) < (o[2] + r) * 0.95; })) continue; had.push([x, y, r]); rose(x, y, r); }
+  }
+  // the cottage at the end of the path
+  (function () { var k = (ph ? 0.74 : 1) * (H / (ph ? 844 : 800)), y0 = fA(hx) + 2, w = N('#FBEBE0', 0.44), w2 = N('#EBCFC6', 0.48), rf = N('#C96F7C', 0.42), rd = N('#A9525F', 0.48), wi = dk ? '#FFD68C' : '#8C7A86', fr = N('#FFFFFF', 0.4); q_p(near, ell(hx - 4 * k, y0 + 1, 40 * k, 4 * k), N('#A87080', 0.7), 'opacity="0.5"');
+    q_g(near, 'transform="translate(' + PT(hx, y0) + ') scale(' + n1(k * 10) / 10 + ')"', function () { q_p(near, 'M18-38V-50H24V-32Z', N('#D9A79B', 0.5)); q_p(near, 'M17-50H25V-52H17Z', rd); q_p(near, 'M-28 0V-22H28V0Z', w); q_p(near, 'M20 0V-22H28V0Z', w2); q_p(near, 'M-32-21L-22-40H22L32-21Z', rf); q_k(near, 'M-30-24.6H30M-28-28.4H28M-26-32.2H26M-24-36H24', rd, 0.8, 'opacity="0.7"'); q_p(near, 'M-32-21H32V-19.4H-32Z', rd); q_p(near, 'M-13-21V-30L-7-36L-1-30V-21Z', w); q_p(near, 'M-15-29.4L-7-37.6L1-29.4L-.4-28.4L-7-35L-13.6-28.4Z', rd);
+      q_p(near, 'M-1 0V-13Q3-16.6 7-13V0Z', N('#A84E60', 0.4)); q_k(near, 'M3 0V-14.6', N('#8C3C50', 0.45), 0.6); q_p(near, 'M-22-15.6H-12V-6H-22ZM13-15.6H22V-6H13ZM-9.6-29.6H-4.4V-23H-9.6Z', wi); q_k(near, 'M-22-15.6H-12V-6H-22ZM-17-15.6V-6M-22-10.8H-12M13-15.6H22V-6H13ZM17.5-15.6V-6M13-10.8H22M-9.6-29.6H-4.4V-23H-9.6ZM-7-29.6V-23', fr, 0.9); });
+    [[-24, -2, 6], [-17, -1, 5], [12, -1, 5], [24, -1, 7], [30, 0, 5]].forEach(function (b) { q_p(near, q_blob(hx + b[0] * k, y0 + b[1] * k - 1, b[2] * k, b[2] * k * 0.7, q, 7), LG[0][1]); }); for (i = 0; i < 9; i++) rose(hx + (i < 5 ? -26 + i * 3.4 : 10 + (i - 5) * 6) * k, y0 - (2 + q() * 3) * k, 1.7 * k); [[-2, -14], [-1.6, -9], [8, -14.6], [3, -16.6], [8, -8], [9, -3]].forEach(function (b, n) { q_p(near, q_blob(hx + b[0] * k, y0 + b[1] * k, 2.2 * k, 2 * k, q, 6), LG[0][0]); if (n % 2) rose(hx + b[0] * k, y0 + b[1] * k, 1.5 * k); });
+    if (dk) { q_glow(near, hx - 17 * k, y0 - 11 * k, 26 * k, '#FFC873', 0.5); q_glow(near, hx + 18 * k, y0 - 11 * k, 26 * k, '#FFC873', 0.5); } })();
+  // blossom trees on the lawn
+  var tP = {trunk: N('#8A6266', 0.55), trunkL: N('#B58B88', 0.5), dark: dk ? '#7E3A6A' : '#D9829A', mid: dk ? '#A9527F' : '#EDA3B6', light: dk ? '#CF7D9E' : '#FBCBD5', w: 0.95, sun: 1};
+  function tree(x, y, h) { q_p(near, ell(x - h * 0.06, y, h * 0.46, h * 0.06), q_rad(near, x - h * 0.06, y, h * 0.46, [[0, dk ? '#0E2A30' : '#5E7F5C', 0.75], [0.6, dk ? '#0E2A30' : '#5E7F5C', 0.4], [1, dk ? '#0E2A30' : '#5E7F5C', 0]], 0.13)); q_tree(near, x, y, h, q, tP); var d = ''; for (var i = 0; i < 22; i++) d += ell(x + (q() - 0.5) * h * 0.9, y + (q() - 0.4) * h * 0.1, 1.8 * u, 0.9 * u); q_p(near, d, N('#F9C6D0', 0.36)); q_p(near, q_tuft(x - h * 0.045, y + 2, h * 0.05, q, 5) + q_tuft(x + h * 0.04, y + 2, h * 0.045, q, 5), dk ? '#3C705F' : '#93AE80'); }
+  (ph ? [[0.94, 24, 118]] : [[0.285, 22, 118], [0.93, 26, 168], [0.985, 40, 130]]).forEach(function (t) { tree(W * t[0], fB(W * t[0]) + t[1] * u, t[2] * (ph ? 0.9 : 1)); });
+  // hedges behind the bench and beside the arch
+  var L0 = function (o, s) { return function (x) { return fB(x) + (o + s * Math.sin(x / (ph ? 60 : 130))) * u; }; };
+  if (ph) { hedge(-14, W * 0.46, L0(56, 4), 27, 0.9); hedge(W * 0.86, W + 14, L0(108, 3), 32, 0.9); } else { hedge(-20, W * 0.52, L0(52, 5), 38); hedge(W * 0.865, W + 20, L0(118, 4), 48); }
+  // the rose arch over the path
+  (function () { var a = ax, b = ay, k = u * (ph ? 1.02 : 1.08), wh = N('#FFF8F2', 0.36), ws = N('#E3CCC6', 0.46), wd = N('#C9A9A8', 0.52);
+    q_p(near, 'M' + PT(a - 58 * k, b + 1) + 'l' + PT(-34 * k, 13 * k) + 'l' + PT(12 * k, 2 * k) + 'L' + PT(a - 40 * k, b + 2) + 'ZM' + PT(a + 48 * k, b + 1) + 'l' + PT(-40 * k, 15 * k) + 'l' + PT(13 * k, 2 * k) + 'L' + PT(a + 60 * k, b + 2) + 'Z', (dk ? '#0E2A30' : '#5E7F5C'), 'opacity="0.4"');
+    q_g(near, 'transform="translate(' + PT(a, b) + ') scale(' + Math.round(k * 100) / 100 + ')"', function () { // back frame, side lattice, cross pieces, front frame
+      q_p(near, 'M-41-9V-122Q-41-168 0-168Q41-168 41-122V-9H36V-122Q36-163 0-163Q-36-163-36-122V-9Z', wd); q_k(near, 'M-53-22L-38-34M-53-44L-38-56M-53-66L-38-78M-53-88L-38-100M-53-110L-38-122M-53-34L-38-22M-53-56L-38-44M-53-78L-38-66M-53-100L-38-88M-53-122L-38-110M53-22L38-34M53-44L38-56M53-66L38-78M53-88L38-100M53-110L38-122M53-34L38-22M53-56L38-44M53-78L38-66M53-100L38-88M53-122L38-110', ws, 2);
+      for (var i = 0; i < 9; i++) { var t = Math.PI * (1.06 + i / 8 * 0.88), c = Math.cos(t), s = Math.sin(t); q_k(near, 'M' + PT(c * 55, -122 + s * 60) + 'L' + PT(c * 39, -124 + s * 43), i % 2 ? ws : wh, 3); }
+      q_p(near, 'M-58 0V-122Q-58-184 0-184Q58-184 58-122V0H51V-122Q51-177 0-177Q-51-177-51-122V0Z', wh); q_p(near, 'M51 0V-122Q51-177 0-177Q-8-177-14-176Q-6-179 0-179Q53.4-178 53.4-122V0ZM-53 0V-122Q-53-150-44-162Q-51-146-51-122V0Z', ws); q_p(near, 'M-61 0V-7H-48V0ZM48 0V-7H61V0Z', wh); q_p(near, 'M-61 1V-1.6H-48V1ZM48 1V-1.6H61V1Z', wd); });
+    // the climbing rose: thick on the left post and over the top, thinner on the right
+    var st = []; for (var i = 0; i <= 26; i++) { var t = i / 26, p; if (t < 0.36) p = [-55 + Math.sin(i * 1.3) * 4, -13 - t / 0.36 * 113]; else if (t < 0.78) { var g = Math.PI * (1.0 + (t - 0.36) / 0.42); p = [Math.cos(g) * 55, -122 + Math.sin(g) * 60]; } else p = [55 + Math.sin(i * 1.7) * 3, -122 + (t - 0.78) / 0.22 * 84]; st.push([a + p[0] * k, b + p[1] * k]); } q_k(near, q_smooth(st), N('#7D6A58', 0.6), n1(2.6 * k));
+    st.forEach(function (p, i) { var top = i > 8 && i < 21, m = i > 22 ? 2 : top ? 6 : 5; for (var j = 0; j < m; j++) leaves(p[0] + (q() - 0.5) * 15 * k, p[1] + (q() - 0.6) * (top ? 18 : 9) * k, (13 + q() * 7) * k, q() * 360, j < m * 0.4 ? 2 : j < m * 0.75 ? 0 : 1); });
+    for (i = 0; i < 40; i++) { var h = Math.floor(Math.pow(q(), 0.9) * 25), f = q(), c = st[h], d = st[h + 1]; if (h > 21 && q() < 0.6) continue; rose(lerp(c[0], d[0], f) + (q() - 0.5) * 17 * k, lerp(c[1], d[1], f) + (q() - 0.65) * 16 * k, (4.4 + q() * 3.6) * k, i % 5 === 0 ? 2 : i % 2 ? 1 : 0); }
+    if (dk) { var bl = ''; for (i = 0; i <= 14; i++) { g = Math.PI * (1.04 + i / 14 * 0.92); var X = a + Math.cos(g) * 47 * k, Y = b + (-121 + Math.sin(g) * 51 + (i % 2) * 3) * k; q_glow(near, X, Y, 11 * k, '#FFD08A', 0.5); bl += circ(X, Y, 1.6 * k); } q_p(near, bl, '#FFF0C4'); } })();
+  // the bench under a lamp, with a bouquet on the seat and balloons tied to its arm
+  var sx = W * (ph ? 0.24 : 0.155), sy = ay + (ph ? 6 : 26) * u, bk = u * (ph ? 1.02 : 1.05), arm = [sx + 73 * bk, sy - 57 * bk];
+  (function () { var ir = N('#5B4650', 0.5), il = N('#8D7480', 0.46), w = N('#C98F6C', 0.42), wl = N('#E5B48E', 0.38), wd = N('#A06A4E', 0.48), lx = sx - (ph ? 82 : 104) * bk, ly = sy + 2 * u; if (ph) lx = Math.max(12, lx);
+    q_p(near, ell(sx - 8 * bk, sy + 1, 92 * bk, 8 * bk) + ell(lx - 6 * bk, ly, 14 * bk, 2.6 * bk), (dk ? '#0E2A30' : '#5E7F5C'), 'opacity="0.5"');
+    q_g(near, 'transform="translate(' + PT(lx, ly) + ') scale(' + Math.round(bk * 100) / 100 + ')"', function () { q_p(near, 'M-7 0Q-6-5-3.4-7V-14H3.4V-7Q6-5 7 0Z', ir); q_p(near, 'M-2-12V-168H2V-12Z', ir); q_p(near, 'M.6-12V-168H2V-12Z', il); q_p(near, 'M-3.6-60H3.6V-63H-3.6ZM-3.6-140H3.6V-143H-3.6ZM-5-166H5V-169H-5Z', ir); q_p(near, 'M-6-169L-9.6-194H9.6L6-169Z', dk ? '#FFDC94' : '#FFF3DA'); q_k(near, 'M-6-169L-9.6-194M6-169L9.6-194M0-169V-194', ir, 1.3); q_p(near, 'M-12-194L-4-203H4L12-194Z', ir); q_p(near, 'M-1.4-203H1.4V-208H-1.4Z', ir); });
+    q_g(near, 'transform="translate(' + PT(sx, sy) + ') scale(' + Math.round(bk * 100) / 100 + ')"', function () { q_k(near, 'M-68 0Q-62-20-68-34M-52-2Q-56-20-64-36M68 0Q62-20 68-34M52-2Q56-20 64-36', ir, 3.4); q_k(near, 'M-68-34V-88Q-68-94-73-95M68-34V-88Q68-94 73-95', ir, 3.2);
+      [[-90, 7], [-79, 7], [-68, 7], [-57, 7]].forEach(function (s) { q_p(near, 'M-66 ' + s[0] + 'H66V' + (s[0] + s[1]) + 'H-66Z', w); q_p(near, 'M-66 ' + s[0] + 'H66V' + (s[0] + 2) + 'H-66Z', wl); q_p(near, 'M-66 ' + (s[0] + s[1] - 1.2) + 'H66V' + (s[0] + s[1]) + 'H-66Z', wd); }); q_k(near, 'M-50-87.4H-20M6-76H40M-44-65H-8M20-54H52', wd, 0.6, 'opacity="0.7"');
+      q_p(near, 'M-66-41H66L70-37H-70Z', w); q_p(near, 'M-70-36.4H70L73-32H-73Z', wl); q_p(near, 'M-73-31.4H73L76-27H-76Z', w); q_p(near, 'M-76-27H76V-24H-76Z', wd); q_k(near, 'M-68-58H-74Q-80-58-80-52V-28M68-58H74Q80-58 80-52V-28M-68-56Q-56-46-66-38M68-56Q56-46 66-38', ir, 3); });
+    // the bouquet
+    var X = sx - 22 * bk, Y = sy - 35 * bk; q_p(near, ell(X, Y + 1, 26 * bk, 3 * bk), wd, 'opacity="0.6"'); [[-20, -12, 200], [-16, -20, 235], [-6, -24, 262], [4, -20, 300], [-22, -4, 180]].forEach(function (l, i) { leaves(X + (l[0] + 10) * bk, Y + (l[1] + 6) * bk, 17 * bk, l[2], i % 2); }); q_p(near, 'M' + PT(X - 14 * bk, Y - 17 * bk) + 'Q' + PT(X - 2 * bk, Y - 5 * bk) + ' ' + PT(X + 29 * bk, Y + 0.5 * bk) + 'L' + PT(X + 27 * bk, Y - 4 * bk) + 'Q' + PT(X + 8 * bk, Y - 14 * bk) + ' ' + PT(X + 2 * bk, Y - 22 * bk) + 'Z', N('#FFF6EA', 0.34)); q_p(near, 'M' + PT(X - 15 * bk, Y - 2 * bk) + 'Q' + PT(X + 6 * bk, Y - 3 * bk) + ' ' + PT(X + 29 * bk, Y + 0.5 * bk) + 'Q' + PT(X + 6 * bk, Y - 9 * bk) + ' ' + PT(X - 13 * bk, Y - 17 * bk) + 'Z', N('#EFD9CC', 0.4)); [[-17, -5, 0], [-13, -13, 1], [-6, -20, 0], [-7, -10, 2], [1, -17, 1]].forEach(function (r) { rose(X + (r[0] - 2) * bk, Y + r[1] * bk, 6.2 * bk, r[2]); }); q_p(near, 'M' + PT(X + 12 * bk, Y - 10 * bk) + 'L' + PT(X + 16 * bk, Y - 1 * bk) + 'L' + PT(X + 19 * bk, Y - 1.6 * bk) + 'L' + PT(X + 15.6 * bk, Y - 9 * bk) + 'Z', N('#CF3D5C', 0.3));
+    if (dk) { q_glow(near, lx, ly - 182 * bk, 120 * bk, '#FFCB86', 0.62); q_p(near, ell(lx + 40 * bk, ly - 2, 150 * bk, 24 * bk), q_rad(near, lx + 40 * bk, ly - 2, 150 * bk, [[0, '#FFC98A', 0.3], [1, '#FFC98A', 0]], 0.16)); } })();
+  // hedges in front, on both sides of the path
+  if (ph) { hedge(-16, W * 0.21, L0(214, 3), 44); hedge(W * 0.8, W + 16, L0(206, 3), 42); } else { hedge(-24, W * 0.4, L0(214, 5), 56); hedge(W * 0.79, W + 24, L0(236, 5), 62); }
+  // big roses close to us in both lower corners
+  function bush(x0, dir, s) { var B = [], i, a; q_p(near, 'M' + PT(x0, H + 10) + 'V' + n1(H - 132 * s) + 'Q' + PT(x0 + dir * 80 * s, H - 146 * s) + ' ' + PT(x0 + dir * 132 * s, H - 92 * s) + 'Q' + PT(x0 + dir * 200 * s, H - 60 * s) + ' ' + PT(x0 + dir * 222 * s, H + 10) + 'Z', LG[2][1]);
+    for (i = 0; i < 78; i++) { var v = i / 78, R = 1 - v * 0.75; a = -Math.PI / 2 * q(); var X = x0 + dir * Math.cos(a) * 246 * s * R * (0.9 + q() * 0.14), Y = H + 6 + Math.sin(a) * 158 * s * R * (0.94 + q() * 0.16); leaves(X, Y, (34 + q() * 16) * s, dir > 0 ? a * 57.3 + (q() - 0.5) * 90 : 180 - a * 57.3 + (q() - 0.5) * 90, v < 0.25 ? (q() < 0.5 ? 0 : 2) : q() < 0.4 ? 1 : 0); }
+    [[60, 176, 8, 0], [132, 142, 14, 1], [218, 94, 26, 0], [18, 188, -6, 2]].forEach(function (b) { use('b' + b[3], x0 + dir * b[0] * s, H - b[1] * s + 34 * s, 2.5 * s, dir * b[2]); }); [[28, 128, 33, 0], [98, 116, 36, 1], [168, 70, 31, 0], [52, 58, 41, 2], [124, 40, 38, 0], [216, 26, 30, 1], [8, 14, 36, 1], [172, 6, 30, 2], [88, -4, 34, 1]].forEach(function (r) { rose(x0 + dir * r[0] * s, H - r[1] * s, r[2] * s, r[3]); }); }
+  var bs = H / (ph ? 844 : 800); bush(0, 1, (ph ? 0.52 : 0.8) * bs); bush(W, -1, (ph ? 0.6 : 0.92) * bs);
+  // balloons: five on the bench arm, the rest let go long ago
+  var bal = (ph ? [[-18, -128, 21, 0, -8], [22, -142, 22, 1, 7], [2, -186, 24, 0, 2], [-30, -196, 18, 2, -10], [34, -198, 18, 1, 12]] : [[-34, -152, 27, 0, -10], [24, -164, 28, 1, 6], [-6, -218, 31, 0, -2], [-58, -224, 23, 2, -13], [46, -232, 24, 1, 12], [16, -282, 22, 2, 5]]).map(function (b) { return {x: arm[0] + b[0] * bs, y: arm[1] + b[1] * bs, s: b[2] * bs, k: b[3], deg: b[4]}; });
+  var free = (ph ? [[0.12, 0.13, 20, 0], [0.36, 0.09, 13, 1], [0.62, 0.2, 24, 1], [0.9, 0.12, 17, 0], [0.42, 0.33, 15, 2], [0.86, 0.45, 20, 0], [0.12, 0.42, 12, 1]] : [[0.05, 0.12, 25, 1], [0.2, 0.2, 18, 2], [0.3, 0.09, 28, 0], [0.4, 0.36, 15, 1], [0.52, 0.14, 21, 1], [0.6, 0.3, 27, 0], [0.7, 0.1, 17, 2], [0.76, 0.42, 20, 1], [0.88, 0.32, 30, 0], [0.95, 0.12, 22, 1], [0.575, 0.46, 13, 0], [0.45, 0.5, 12, 2]]).map(function (b, i) { return {x: W * b[0], y: H * b[1], s: b[2] * bs, k: b[3], deg: (q() - 0.5) * 22}; });
+  if (ANIM) { ANIM.free = free; ANIM.tied = bal; ANIM.arm = arm; ANIM.gy = gy; ANIM.petal = [N('#F2A0B4', 0.24), N('#D9506E', 0.24)]; ANIM.str = dk ? '#E7B9C6' : '#B77286'; }
+  else { var VP = valentines_paint(dk), draw = function (L, b) { q_g(L, 'transform="translate(' + PT(b.x, b.y) + ')rotate(' + n1(b.deg) + ')scale(' + b.s + ')"', function () { VALENTINES_BALLOON.forEach(function (p) { q_p(L, p[0], VP[b.k][p[1]]); }); }); }; free.forEach(function (b) { var r = b.deg / 57.3, X = b.x - Math.sin(r) * b.s * 1.1, Y = b.y + Math.cos(r) * b.s * 1.1; if (dk) q_glow(mid, b.x, b.y, b.s * 2, '#FF7E9E', 0.3); q_k(mid, 'M' + PT(X, Y) + 'q-7 ' + n1(b.s * 0.9) + ' 0 ' + n1(b.s * 1.6) + 't-2 ' + n1(b.s * 1.5), dk ? '#E7B9C6' : '#B77286', 0.9); draw(mid, b); });
+    bal.forEach(function (b) { var r = b.deg / 57.3, X = b.x - Math.sin(r) * b.s * 1.1, Y = b.y + Math.cos(r) * b.s * 1.1; q_k(near, 'M' + PT(X, Y) + 'Q' + PT(lerp(X, arm[0], 0.4), lerp(Y, arm[1], 0.6)) + ' ' + PT(arm[0], arm[1]), dk ? '#E7B9C6' : '#B77286', 1); }); bal.slice().sort(function (a, b) { return a.y - b.y; }).forEach(function (b) { if (dk) q_glow(near, b.x, b.y, b.s * 2, '#FF7E9E', 0.26); draw(near, b); }); }
+  return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
 function easter_egg(rx, ry, kind, c) {
@@ -18150,24 +18218,25 @@ function b7_glint(c, x, y, r) { c.beginPath(); c.moveTo(x, y - r); c.quadraticCu
 
 // Valentine's Day
 ENGINES.valentines = function (A, v, dk) {
-  var W = v.bw, H = v.bh, HP = new Path2D(b7_heart(0, 0, 100, 0)), HB = new Path2D(b7_heart(0, 0, 100, 0) + b7_knot(0, 0, 100, 0)), hs = [], tiny = [], glow = dk ? b7_sprite('255,110,150', 0.35) : null, warm = b7_sprite(dk ? '255,150,180' : '255,255,255', dk ? 0.5 : 0.9);
-  var M = v.desk ? {x: W * 0.74, y: H * 0.4} : {x: W * 0.5, y: H * 0.52}, mom = null, queue = 0, pops = [];
-  A.hearts.forEach(function (h, i) { hs.push({x0: h.x, x: h.x, y: h.y, s: h.s, deg: h.deg * Math.PI / 180, rot: 0, big: h.big, col: h.col, ph: hash(i + 1) * 6.28, fq: 0.27 + hash(i + 9) * 0.16, vy: (h.big ? 5 : 3.5) + hash(i + 7) * 3, sc: 1}); });
-  A.tiny.forEach(function (h, i) { tiny.push({x: h.x, y: h.y + 60, s: h.s, deg: h.deg * Math.PI / 180, col: h.col, R: 150 + hash(i + 40) * 120, off: hash(i + 50), v: 9 + hash(i + 60) * 6, ph: hash(i + 70) * 6.28}); });
-  function respawn(b) { b.y = b.big ? H + b.s * 1.3 + Math.random() * 60 : A.y2 + 34 + b.s * 1.3 + Math.random() * 50; var m = b.s * 1.1 + 14; b.x0 = Math.min(W - m, Math.max(m, W * (0.06 + 0.9 * Math.sqrt(Math.random())))); b.pair = null; }
-  function nearest(px, py, not) { var best = null, bd = 1e9; hs.forEach(function (b) { if (b === not || b.pair || !b.big || b.y < 30 || b.y > A.y2) return; var d = Math.hypot(b.x - px, b.y - py); if (d < bd) { bd = d; best = b; } }); return best; }
+  var W = v.bw, H = v.bh, ph = !v.desk, VP = valentines_paint(dk), BP = VALENTINES_BALLOON.map(function (p) { return [new Path2D(p[0]), p[1]]; }), glow = dk ? b7_sprite('255,120,150', 0.32) : null, warm = b7_sprite(dk ? '255,160,180' : '255,250,240', dk ? 0.5 : 0.85);
+  var M = ph ? {x: W * 0.5, y: H * 0.38} : {x: W * 0.72, y: H * 0.34}, mom = null, queue = 0, petals = [], i;
+  var hs = A.free.map(function (h, i) { return {x0: h.x, x: h.x, y: h.y, s: h.s, k: h.k, deg: h.deg / 57.3, rot: h.deg / 57.3, ph: hash(i + 1) * 6.28, fq: 0.27 + hash(i + 9) * 0.16, vy: 2.6 + h.s * 0.12 + hash(i + 7) * 2, sc: 1}; });
+  var tied = A.tied.map(function (h, i) { return {x: h.x, y: h.y, s: h.s, k: h.k, deg: h.deg / 57.3, ph: hash(i + 31) * 6.28}; }).sort(function (a, b) { return a.y - b.y; });
+  // one petal: a cupped oval with a paler edge
+  var PE = new Path2D('M-1 0C-.7-.7.5-.8 1-.1C.8.5-.4.8-1 0Z'), PE2 = new Path2D('M-1 0C-.7-.7.5-.8 1-.1C.4-.5-.5-.4-1 0Z');
+  function petal(p, first) { p.x = Math.random() * W * 1.2 - W * 0.2; p.y = first ? Math.random() * H * 0.9 : -20 - Math.random() * 60; p.vx = 10 + Math.random() * 10; p.vy = 13 + Math.random() * 9; p.s = (ph ? 3.2 : 4) + Math.random() * 2.6; p.ph = Math.random() * 6.28; p.w = 0.7 + Math.random() * 0.8; p.c = Math.random() < 0.65 ? 0 : 1; p.life = 0; return p; }
+  for (i = 0; i < (ph ? 7 : 14); i++) petals.push(petal({}, true));
+  function respawn(b) { b.y = A.gy + b.s * 1.6 + Math.random() * 40; var m = b.s * 1.2 + 14; b.x0 = m + (W - 2 * m) * Math.random(); b.pair = null; }
+  function nearest(px, py, not) { var best = null, bd = 1e9; hs.forEach(function (b) { if (b === not || b.pair || b.s < (ph ? 14 : 18) || b.y < 30 || b.y > A.gy - 40) return; var d = Math.hypot(b.x - px, b.y - py); if (d < bd) { bd = d; best = b; } }); return best; }
   function start(t) {
-    var a = nearest(M.x - 140, M.y + 30), b = nearest(M.x + 140, M.y + 50, a); if (!a || !b) return;
-    if (a.x > b.x) { var tmp = a; a = b; b = tmp; }
-    var gap = (a.s + b.s) * 0.78;
-    mom = {a: a, b: b, t0: t, ax: a.x, ay: a.y, bx: b.x, by: b.y, ar: a.rot, br: b.rot, tax: M.x - gap * 0.5, tbx: M.x + gap * 0.5, vp: Math.max(a.vy, b.vy), popped: false}; a.busy = b.busy = true;
+    var a = nearest(M.x - 140, M.y + 30), b = nearest(M.x + 140, M.y + 50, a); if (!a || !b) return; if (a.x > b.x) { var tmp = a; a = b; b = tmp; }
+    var gap = (a.s + b.s) * 0.86; mom = {a: a, b: b, t0: t, ax: a.x, ay: a.y, bx: b.x, by: b.y, ar: a.rot, br: b.rot, tax: M.x - gap * 0.5, tbx: M.x + gap * 0.5, vp: Math.max(a.vy, b.vy), popped: false}; a.busy = b.busy = true;
   }
-  function heart(c, x, y, s, rot, col, sc, knot) { c.save(); c.translate(x, y); c.rotate(rot); var k = s / 100 * (sc || 1); c.scale(k, k); c.fillStyle = col; c.fill(knot ? HB : HP); c.restore(); }
-  function tie(b) { var d = b.s * 0.95 * (b.sc || 1); return [b.x - Math.sin(b.rot) * d, b.y + Math.cos(b.rot) * d]; }
-  function joint(a, b, t) { var ta = tie(a), tb = tie(b), s = Math.max(a.s, b.s), ex = (ta[0] + tb[0]) / 2, ey = Math.max(ta[1] + a.s * 1.65, tb[1] + b.s * 1.65), sw = Math.sin(t * 0.35 + a.ph - 0.9) * 7; return [ex, ey, ex + sw * 0.3, ey + s * 1.4]; }
+  function balloon(c, x, y, s, rot, k, sc) { c.save(); c.translate(x, y); c.rotate(rot); c.scale(s * (sc || 1), s * (sc || 1)); BP.forEach(function (p) { c.fillStyle = VP[k][p[1]]; c.fill(p[0]); }); c.restore(); }
+  function tie(b) { var d = b.s * 1.1 * (b.sc || 1); return [b.x - Math.sin(b.rot) * d, b.y + Math.cos(b.rot) * d]; }
+  function joint(a, b, t) { var ta = tie(a), tb = tie(b), s = Math.max(a.s, b.s), ex = (ta[0] + tb[0]) / 2, ey = Math.max(ta[1] + a.s * 1.5, tb[1] + b.s * 1.5), sw = Math.sin(t * 0.35 + a.ph - 0.9) * 7; return [ex, ey, ex + sw * 0.3, ey + s * 1.4]; }
   function string(c, b, t, k, J) {
-    var tp = tie(b), sx = tp[0], sy = tp[1], sw = Math.sin(t * 0.35 + b.ph - 0.9) * 7, s = b.s;
-    var f = [sx - 8, sy + s * 1.2, sx + 2 + sw * 0.4, sy + s * 2.2, sx + 12 + sw * 0.7, sy + s * 3.2, sx - 2 + sw, sy + s * 4];
+    var tp = tie(b), sx = tp[0], sy = tp[1], sw = Math.sin(t * 0.35 + b.ph - 0.9) * 7, s = b.s, f = [sx - 8, sy + s, sx + 2 + sw * 0.4, sy + s * 1.7, sx + 11 + sw * 0.7, sy + s * 2.4, sx - 2 + sw, sy + s * 3.1];
     if (k > 0) { var j = [sx + (J[0] - sx) * 0.2 - 6, sy + (J[1] - sy) * 0.5, J[0], J[1], (J[0] + J[2]) / 2, (J[1] + J[3]) / 2, J[2], J[3]]; for (var i = 0; i < 8; i++) f[i] += (j[i] - f[i]) * k; }
     c.moveTo(sx, sy); c.quadraticCurveTo(f[0], f[1], f[2], f[3]); c.quadraticCurveTo(f[4], f[5], f[6], f[7]);
   }
@@ -18176,35 +18245,34 @@ ENGINES.valentines = function (A, v, dk) {
     step: function (dt, t, f) {
       hs.forEach(function (b) {
         if (b.busy) return;
-        if (b.pair && b.lead) { var am = b7_ease((t - b.pt0) / 2.5); b.y -= b.vy * f.s * dt; b.x = b.x0 + Math.sin(t * 0.35 * f.s + b.ph) * 10 * f.a * am; b.rot = 0.22 + Math.sin(t * 0.5 * f.s + b.ph) * 0.05 * am; var o = b.pair; o.y = b.y + (o.dy || 0); o.x = b.x + o.dx; o.rot = -0.22 - Math.sin(t * 0.5 * f.s + b.ph) * 0.05 * am; if (b.y < -b.s * 5) { respawn(b); respawn(o); o.pair = null; o.follow = false; } return; }
+        if (b.pair && b.lead) { var am = b7_ease((t - b.pt0) / 2.5); b.y -= b.vy * f.s * dt; b.x = b.x0 + Math.sin(t * 0.35 * f.s + b.ph) * 10 * f.a * am; b.rot = 0.16 + Math.sin(t * 0.5 * f.s + b.ph) * 0.05 * am; var o = b.pair; o.y = b.y + (o.dy || 0); o.x = b.x + o.dx; o.rot = -0.16 - Math.sin(t * 0.5 * f.s + b.ph) * 0.05 * am; if (b.y < -b.s * 5) { respawn(b); respawn(o); o.pair = null; o.follow = false; b.lead = false; } return; }
         if (b.follow) return;
         b.y -= b.vy * f.s * dt * (1 + 0.18 * Math.sin(t * 0.21 + b.ph * 3)); b.x = b.x0 + Math.sin(t * b.fq * f.s + b.ph) * 10 * f.a + Math.sin(t * 0.13 * f.s + b.ph * 5) * 6 * f.a; b.rot = b.deg + Math.sin(t * (0.42 + b.fq * 0.25) * f.s + b.ph) * 0.08 * f.a;
-        if (b.y < -b.s * (b.big ? 5 : 2)) respawn(b);
+        if (b.y < -b.s * 5) respawn(b);
       });
       if (mom) {
         var T = t - mom.t0, a = mom.a, b = mom.b, k = b7_ease(T / 1.7), lift = T > 2.8 ? mom.vp * (T - 2.8) * (T - 2.8) / 2.8 : 0;
         a.x = mom.ax + (mom.tax - mom.ax) * k + Math.sin(T * 2.2) * 3 * (1 - k); a.y = mom.ay + (M.y - mom.ay) * k - lift; b.x = mom.bx + (mom.tbx - mom.bx) * k - Math.sin(T * 2.2) * 3 * (1 - k); b.y = mom.by + (M.y + 4 - mom.by) * k - lift;
-        var lean = b7_ease((T - 1.2) / 0.6) * 0.22; a.rot = mom.ar * (1 - k) + lean; b.rot = mom.br * (1 - k) - lean;
-        var beat = 0; [1.9, 2.35].forEach(function (bt) { var q = (T - bt) / 0.32; if (q > 0 && q < 1) beat = Math.max(beat, Math.sin(Math.PI * q)); }); a.sc = b.sc = 1 + beat * 0.16;
-        if (T > 2.2 && !mom.popped) { mom.popped = true; pops.push({x: (a.x + b.x) / 2, y: M.y - Math.max(a.s, b.s) * 0.9, t0: t, s: Math.min(a.s, b.s) * 0.55}); }
-        if (T > 4.2) {
-          a.busy = b.busy = false; a.sc = b.sc = 1; a.pair = b; a.lead = true; b.pair = a; b.follow = true; b.dx = b.x - a.x; b.dy = b.y - a.y; a.vy = b.vy = mom.vp;
-          a.x0 = a.x; a.pt0 = t; mom = null;
-          if (queue > 0) { queue--; start(t); }
-        }
+        var lean = b7_ease((T - 1.2) / 0.6) * 0.16; a.rot = mom.ar * (1 - k) + lean; b.rot = mom.br * (1 - k) - lean;
+        var beat = 0; [1.9, 2.35].forEach(function (bt) { var q = (T - bt) / 0.32; if (q > 0 && q < 1) beat = Math.max(beat, Math.sin(Math.PI * q)); }); a.sc = b.sc = 1 + beat * 0.12;
+        // a gust full of rose petals as they meet
+        if (T > 1.6 && !mom.popped) { mom.popped = true; for (var i = 0; i < (ph ? 26 : 44); i++) { var p = petal({}, true), r = Math.random() * 6.28, d = Math.random(); p.x = M.x - (ph ? 60 : 130) + Math.cos(r) * d * (ph ? 70 : 130); p.y = M.y + 20 + Math.sin(r) * d * (ph ? 60 : 90); p.vx = 40 + Math.random() * 60; p.vy = -34 + Math.random() * 50; p.gust = 1; petals.push(p); } }
+        if (T > 4.2) { a.busy = b.busy = false; a.sc = b.sc = 1; a.pair = b; a.lead = true; b.pair = a; b.follow = true; b.dx = b.x - a.x; b.dy = b.y - a.y; a.vy = b.vy = mom.vp; a.x0 = a.x; a.pt0 = t; mom = null; if (queue > 0) { queue--; start(t); } }
       }
-      pops = pops.filter(function (p) { return t - p.t0 < 3; });
+      petals = petals.filter(function (p) { p.life += dt; if (p.gust) { p.vx += (16 - p.vx) * dt * 0.5; p.vy += (20 - p.vy) * dt * 0.7; } var s = p.gust ? 1 : f.s; p.x += (p.vx + Math.sin(t * p.w + p.ph) * 14) * s * dt; p.y += (p.vy + Math.sin(t * p.w * 1.7 + p.ph) * 6) * s * dt; if (p.y > H + 12 || p.x > W + 20) { if (p.gust) return false; petal(p); } return true; });
     },
     draw: function (ca, cb, t, f) {
-      if (mom) { var T = t - mom.t0, g = b7_bell((T - 1.6) / 2.4); if (g > 0) { var r = (mom.a.s + mom.b.s) * (1.6 + 0.4 * g); ca.globalAlpha = g; ca.drawImage(warm, (mom.a.x + mom.b.x) / 2 - r, (mom.a.y + mom.b.y) / 2 - r, r * 2, r * 2); ca.globalAlpha = 1; } }
-      if (glow) hs.forEach(function (b) { var r = b.s * 1.9; ca.drawImage(glow, b.x - r, b.y - r, r * 2, r * 2); });
-      hs.forEach(function (b) { if (!b.big) heart(ca, b.x, b.y, b.s, b.rot, b.col, b.sc); });
-      tiny.forEach(function (p) { var q = (t * p.v * f.s / p.R + p.off) % 1, a = b7_bell(q); if (a <= 0.02) return; ca.globalAlpha = a; heart(ca, p.x + Math.sin(t * 0.8 + p.ph) * 5 * f.a, p.y - q * p.R, p.s, p.deg, p.col); }); ca.globalAlpha = 1;
-      var cz = cb; cz.strokeStyle = A.strCol; cz.lineWidth = 1; cz.beginPath();
-      hs.forEach(function (b) { if (!b.big) return; if (b.pair) { var L = b.lead ? b : b.pair; string(cz, b, t, 1, joint(L, L.pair, t)); } else if (mom && b.busy) string(cz, b, t, b7_ease((t - mom.t0 - 1.2) / 1.2), joint(mom.a, mom.b, t)); else string(cz, b, t, 0); });
-      cz.stroke();
-      hs.forEach(function (b) { if (b.big) heart(cb, b.x, b.y, b.s, b.rot, b.col, b.sc, true); });
-      pops.forEach(function (p) { var q = (t - p.t0) / 3, gr = Math.min(1, q * 5); cb.globalAlpha = q < 0.6 ? 1 : 1 - (q - 0.6) / 0.4; heart(cb, p.x + Math.sin(q * 9) * 4, p.y - q * 70, p.s * (0.4 + 0.6 * gr), Math.sin(q * 7) * 0.15, A.cols[dk ? 2 : 0]); cb.fillStyle = dk ? 'rgba(255,240,245,0.9)' : 'rgba(255,255,255,0.95)'; b7_glint(cb, p.x + p.s * 1.3, p.y - q * 70 - p.s * 0.8, 5 * gr); b7_glint(cb, p.x - p.s * 1.2, p.y - q * 70 - p.s * 0.2, 3.5 * gr); }); cb.globalAlpha = 1;
+      // free balloons fly behind the garden, so they come up from behind the hedges
+      if (mom) { var T = t - mom.t0, g = b7_bell((T - 1.4) / 2.6); if (g > 0) { var r = (mom.a.s + mom.b.s) * (1.7 + 0.4 * g); ca.globalAlpha = g; ca.drawImage(warm, (mom.a.x + mom.b.x) / 2 - r, (mom.a.y + mom.b.y) / 2 - r, r * 2, r * 2); ca.globalAlpha = 1; } }
+      if (glow) hs.forEach(function (b) { var r = b.s * 2; ca.drawImage(glow, b.x - r, b.y - r, r * 2, r * 2); });
+      ca.strokeStyle = A.str; ca.lineWidth = 0.9; ca.beginPath(); hs.forEach(function (b) { if (b.pair) { var L = b.lead ? b : b.pair; string(ca, b, t, 1, joint(L, L.pair, t)); } else if (mom && b.busy) string(ca, b, t, b7_ease((t - mom.t0 - 1.2) / 1.2), joint(mom.a, mom.b, t)); else string(ca, b, t, 0); }); ca.stroke();
+      hs.forEach(function (b) { balloon(ca, b.x, b.y, b.s, b.rot, b.k, b.sc); });
+      // the bunch on the bench tugs at its ribbons
+      var T5 = tied.map(function (b) { var s = (Math.sin(t * 0.5 * f.s + b.ph) * 5 + Math.sin(t * 0.31 * f.s) * 7) * f.a, k = (A.arm[1] - b.y) / 200; return {x: b.x + s * k, y: b.y + Math.sin(t * 0.7 * f.s + b.ph) * 2.4 * f.a, s: b.s, k: b.k, rot: b.deg + s * 0.012}; });
+      if (glow) T5.forEach(function (b) { var r = b.s * 2; cb.drawImage(glow, b.x - r, b.y - r, r * 2, r * 2); });
+      cb.strokeStyle = A.str; cb.lineWidth = 1; cb.lineCap = 'round'; cb.beginPath(); T5.forEach(function (b) { var p = tie(b); cb.moveTo(p[0], p[1]); cb.quadraticCurveTo(p[0] + (A.arm[0] - p[0]) * 0.4, p[1] + (A.arm[1] - p[1]) * 0.6, A.arm[0], A.arm[1]); }); cb.moveTo(A.arm[0], A.arm[1]); cb.quadraticCurveTo(A.arm[0] + 5, A.arm[1] + 7, A.arm[0] + 3, A.arm[1] + 13); cb.moveTo(A.arm[0], A.arm[1]); cb.quadraticCurveTo(A.arm[0] - 1, A.arm[1] + 8, A.arm[0] - 4, A.arm[1] + 11); cb.stroke();
+      T5.forEach(function (b) { balloon(cb, b.x, b.y, b.s, b.rot, b.k); });
+      petals.forEach(function (p) { var o = Math.cos(t * p.w * 2.2 + p.ph), k = p.gust ? Math.min(1, p.life / 0.3) : 1; if (v.desk && !p.gust && p.x < W * 0.45 && p.y < H * 0.4) k *= 0.6; cb.globalAlpha = k * 0.95; cb.save(); cb.translate(p.x, p.y); cb.rotate(p.ph + t * p.w * 0.6); cb.scale(p.s, p.s * (0.25 + 0.75 * Math.abs(o))); cb.fillStyle = A.petal[p.c]; cb.fill(PE); cb.fillStyle = o > 0 ? 'rgba(255,240,240,0.4)' : 'rgba(120,20,50,0.18)'; cb.fill(PE2); cb.restore(); }); cb.globalAlpha = 1;
     },
     finish: function (t) { if (mom) { queue = Math.min(queue + 1, 2); return; } start(t); }
   };
