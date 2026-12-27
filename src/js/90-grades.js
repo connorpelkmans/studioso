@@ -2145,7 +2145,7 @@
       ${rows.length ? `<ul class="xc-list">${rows.map(row).join("")}</ul>` : `<p class="mini" style="margin:0">Nothing in ${esc(courseLabel(c))} has its own weight. Its weights come from the categories in Grade Settings.</p>`}
       ${cats.length ? `<p class="mini" style="margin:0">Categories in Grade Settings add ${fmtW(catW)}. <button type="button" class="link-btn" data-act="g-course-set" data-id="${esc(cid)}">Change Them</button></p>` : ""}
       <p class="xc-sum" id="xcSum" role="status" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
       const changes = [];
       let bad = false;
       dlg.querySelectorAll(".xc-row").forEach(li => {
@@ -2647,7 +2647,7 @@
         <div id="rwAfter"></div>
         ${aiBit}
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="rwApply">Apply Plan</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="rwApply">Apply Plan</button></div></div>`);
     const draw = () => { const el = $("#rwAfter"); if (el) el.innerHTML = rwAfterHtml(RW); const b = $("#rwApply"); if (b) b.disabled = !rwChanges(RW).length; };
     dlg.querySelectorAll("[data-rw]").forEach(cb => cb.addEventListener("change", () => { RW.sugg[Number(cb.dataset.rw)].on = cb.checked; draw(); }));
     const ext = $("#rwExt"); if (ext) ext.addEventListener("change", () => { RW.ext = ext.checked; draw(); });

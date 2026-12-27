@@ -348,9 +348,11 @@
     "Download a file you can keep anywhere, like Google Drive or a USB drive": "Descarga un archivo que puedes guardar donde quieras, como Google Drive o una memoria USB",
     "Download Backup": "Descargar copia",
     "Drag a note to move it. Tap one to edit.": "Arrastra una nota para moverla. Toca una para editarla.",
+    "Drag a note to move it. Click one to edit.": "Arrastra una nota para moverla. Haz clic en una para editarla.",
     "Drag cards between columns to change status.": "Arrastra las tarjetas entre columnas para cambiar su estado.",
     "Drag to change a due date": "Arrastra para cambiar la fecha de entrega",
     "Drag to move · drop on a tab, the archive or the trash · tap to edit": "Arrastra para mover · suéltala en una pestaña, el archivo o la papelera · toca para editar",
+    "Drag to move · drop on a tab, the archive or the trash · click to edit": "Arrastra para mover · suéltala en una pestaña, el archivo o la papelera · haz clic para editar",
     "Drag to move, drag off the note to remove, tap to resize, turn it with the round handle": "Arrastra para mover, sácala de la nota para quitarla, toca para cambiar el tamaño, gírala con el control redondo",
     "Drag to rotate": "Arrastra para girar",
     "Due": "Vence",
@@ -1101,10 +1103,7 @@
     "” really take?": "” en realidad?",
     "” take?": "”?",
     "↶ Undo": "↶ Deshacer",
-    "↷ Redo": "↷ Rehacer",
-    "✨ Background Animations": "✨ Animaciones de fondo",
-    "🎉 Completion Animations": "🎉 Animaciones al completar",
-    "💬 Daily Quote": "💬 Frase del día"
+    "↷ Redo": "↷ Rehacer"
   },
   "@pat": {
     "(the next {n} days)": "(los próximos {n} días)",

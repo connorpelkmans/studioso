@@ -359,7 +359,7 @@ function sheetHtml(){
         <label class="f" id="ncNameWrap" ${S.deck === "new" ? "" : "hidden"}><span class="lh">${esc(tr("nc.deck.name", "New Deck Name"))}</span><input type="text" id="ncName" maxlength="120" value="${esc(S.name)}"></label>
       </div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><span class="spacer"></span><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
 }
 function cardHtml(c, i){
   const kinds = KIND(), rows = s => Math.max(2, Math.min(6, Math.ceil(String(s).length / 40))), num = i + 1;

@@ -1695,7 +1695,9 @@ function stageLine(t){
 // a row in a task's sheet: "Draft: 820 of 1,500 words", a way into Writing Studio on that stage
 function sheetRow(t){
   const L = stageLine(t); if (!L) return null;
-  return [ICON.replace(/width="16" height="16"/, 'width="18" height="18"'), `<button type="button" class="link-btn ws-tsk-l" data-act="ws-stage" data-id="${esc(t.id)}" data-ws-to="${L.tab}">${esc(L.line)}</button>`, L.key === "done" ? "Writing Studio" : `Writing Studio · stage ${L.n} of 5`];
+  // (a stage with nothing in it yet says what to do: "Draft: not started" over "stage 3 of 5" read as two different answers)
+  const blank = !!L.go && /: (not started|no outline yet|no sources yet)$/.test(L.line);
+  return [ICON.replace(/width="16" height="16"/, 'width="18" height="18"'), `<button type="button" class="link-btn ws-tsk-l" data-act="ws-stage" data-id="${esc(t.id)}" data-ws-to="${L.tab}">${esc(blank ? L.go : L.line)}</button>`, L.key === "done" ? "Writing Studio" : `Writing Studio · Stage ${L.n} of 5`];
 }
 // on a big paper's row in Today's Plan (the time the plan gives it is a session of its current stage) and a paper with work in Writing Studio
 function planLine(t, x){
@@ -2449,9 +2451,9 @@ function footHtml(t, w){
   if (W.view === "import") return cancel + (W.imp && W.imp.items ? `<button type="button" class="btn primary" data-wi-add>Add Selected</button>` : `<button type="button" class="btn primary" data-wi-read>Read</button>`);
   if (W.view === "library") return cancel + `<button type="button" class="btn primary" data-wl-add>Add Selected</button>`;
   if (W.view) return cancel;
-  if (W.tab === "sources" && W.edit) return `<button type="button" class="btn" data-ws-cancel>Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-ws-esave>Save Source</button>`;
+  if (W.tab === "sources" && W.edit) return `<span class="spacer"></span><button type="button" class="btn" data-ws-cancel>Cancel</button><button type="button" class="btn primary" data-ws-esave>Save Source</button>`;
   if (W.tab === "sources") return back + (w.src.length ? `<button type="button" class="btn" data-ws-bibcopy>Copy List</button>${w.draft ? `<button type="button" class="btn" data-ws-refadd title="Put every source in your draft's ${esc(listOf(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w)))))} (made if there isn't one)">Update My ${esc(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w))))}</button>` : ""}<button type="button" class="btn primary" data-ws-export>Export…</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`);
-  if (W.tab === "quotes" && W.hlPick) return `<button type="button" class="btn" data-ws-hlcancel>Cancel</button><span class="spacer"></span>${W.hlPick.length ? `<button type="button" class="btn primary" data-ws-hladd ${W.busy ? "disabled" : ""}>${W.busy === "hl" ? "Adding…" : "Add Quotes"}</button>` : ""}`;
+  if (W.tab === "quotes" && W.hlPick) return `<span class="spacer"></span><button type="button" class="btn" data-ws-hlcancel>Cancel</button>${W.hlPick.length ? `<button type="button" class="btn primary" data-ws-hladd ${W.busy ? "disabled" : ""}>${W.busy === "hl" ? "Adding…" : "Add Quotes"}</button>` : ""}`;
   if (W.tab === "outline") return back + (w.out.length || w.q.length ? `<button type="button" class="btn primary" data-ws-export>Export…</button>` : "");
   if (W.tab === "rubric") return W.rbFoot || back;
   if (W.tab === "submit") return back + (t.status === "done" ? `<button type="button" class="btn primary" data-act="close">Done</button>` : `<button type="button" class="btn primary" data-ws-markdone>Mark Done</button>`);

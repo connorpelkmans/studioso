@@ -248,7 +248,7 @@ const SBGUEST = window.SBGUEST = (() => {
     openSheet(`<div class="sheet">${head("Save Your Planner")}<div class="sheet-body">
       <p style="margin:0">${esc(lead || "Your planner is only on this device right now.")} A free Studyboard account keeps it safe online, even if you clear your browser or lose this device, and puts it on your phone and laptop too.</p>
       <p class="mini" style="margin:0">Everything you've made here comes with you into the new account.</p>
-    </div><div class="sheet-foot"><button type="button" class="btn" data-guest="later">Not Now</button><span class="spacer"></span><button type="button" class="btn" data-guest="signin">I Have an Account</button><button type="button" class="btn primary" data-guest="signup">Create a Free Account</button></div></div>`);
+    </div><div class="sheet-foot"><button type="button" class="btn" data-guest="signin">I Have an Account</button><span class="spacer"></span><button type="button" class="btn" data-guest="later">Not Now</button><button type="button" class="btn primary" data-guest="signup">Create a Free Account</button></div></div>`);
     dlg.querySelectorAll("[data-guest]").forEach(b => b.addEventListener("click", () => {
       const v = b.dataset.guest; dlg.close(); set("asked", Date.now());
       if (v !== "later") setTimeout(() => signUp(v), 120);

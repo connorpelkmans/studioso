@@ -1418,7 +1418,7 @@ function panel(){
     P.innerHTML = `<p style="margin:0"><b>Suggested by AI.</b> Tick the ones that are right for your course.</p>
       ${S.links.length || S.ideas.length ? `<ul class="cm-sugs">${S.links.map((l, i) => `<li><label><input type="checkbox" data-cm-sl="${i}" checked><span><b>${esc(name(l.a))}</b> — ${esc(l.label || "relates to")} — <b>${esc(name(l.b))}</b>${l.why ? `<span class="mini">${esc(l.why)}</span>` : ""}</span></label></li>`).join("")}
         ${S.ideas.map((c, i) => `<li><label><input type="checkbox" data-cm-si="${i}" checked><span>New idea: <b>${esc(c.name)}</b>, linked to ${c.near.map(id => `<b>${esc(name(id))}</b>`).join(", ")}${c.why ? `<span class="mini">${esc(c.why)}</span>` : ""}</span></label></li>`).join("")}</ul>` : `<p class="mini">No new connections stood out. Link more notes with [[ ]] or add exam topics, then try again.</p>`}
-      <div class="cm-row"><button type="button" class="btn small" data-cm="sug-x">Cancel</button><span class="spacer"></span>${S.links.length || S.ideas.length ? `<button type="button" class="btn small primary" data-cm="sug-add">Add to the Map</button>` : ""}</div>`;
+      <div class="cm-row"><span class="spacer"></span><button type="button" class="btn small" data-cm="sug-x">Cancel</button>${S.links.length || S.ideas.length ? `<button type="button" class="btn small primary" data-cm="sug-add">Add to the Map</button>` : ""}</div>`;
     return;
   }
   if (M.selE) {
@@ -1926,7 +1926,7 @@ function newMapSheet(cid, o){
       <div class="cm-more" data-for="tpl" ${start === "tpl" ? "" : "hidden"}><div class="cm-tpls" role="radiogroup" aria-label="Templates">${CMAP.TEMPLATES.map((t, i) => `<label class="cm-tpl"><input type="radio" name="cmTpl" value="${t.id}" ${(o.tpl || "hub") === t.id ? "checked" : ""}>${tplThumb(t)}<b>${esc(t.name)}</b><span class="mini">${esc(t.desc)}</span></label>`).join("")}</div></div>
       <p class="mini cm-err" role="alert" data-cm-err hidden></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Create Map</button></div></form>`, () => { createFromSheet(); return false; });
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Create Map</button></div></form>`, () => { createFromSheet(); return false; });
   const root = dlg.querySelector(".cm-new-sheet"), nm = root.querySelector("#cmName");
   const sync = () => { const v = (root.querySelector('[name="cmStart"]:checked') || {}).value; root.querySelectorAll(".cm-more").forEach(m => { m.hidden = m.dataset.for !== v; }); const sb = root.querySelector("[data-submit]"); sb.textContent = v === "describe" ? "Draw My Map" : v === "scan" ? "Scan My Drawing" : "Create Map"; };
   // the scanned picture: chosen, dropped or pasted, shown back so the student knows it's the right one
@@ -2060,7 +2060,7 @@ function renameSheet(cid, mid){
   openSheet(`<form class="sheet">${bandHead("Edit Map", ICON.replace('width="16" height="16"', ""), c.color || "#2F6FE4")}<div class="sheet-body"><label class="f"><span class="lh">Name</span><input type="text" id="cmName" maxlength="80" required value="${esc(rootName(m, m.name))}" autocomplete="off"></label>
     <label class="f"><span class="lh">Course</span><select id="cmCourse">${cs.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? "selected" : ""}>${esc(isGen(x) ? "General (No Course)" : courseLabel(x))}</option>`).join("")}</select></label>
     <p class="mini" id="cmEditErr" role="alert" style="margin:0;color:var(--danger,#C2412D)"></p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
     const name = String(dlg.querySelector("#cmName").value || "").trim().slice(0, 80); if (!name) return false;
     const to = dlg.querySelector("#cmCourse").value || c.id;
     const renamed = x => { const y = Object.assign({}, x, {name, at: Date.now()}); if (y.names && y.names.root != null) { y.names = Object.assign({}, y.names); delete y.names.root; } return y; };

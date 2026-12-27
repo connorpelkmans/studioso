@@ -38,7 +38,7 @@
       <label class="f"><span>What would make it better for you? <span class="mini">(optional)</span></span><textarea name="missing" rows="2" maxlength="500"></textarea></label>
       <label class="pmf-call"><input type="checkbox" name="call"><span>I'm happy to do a 15-minute call about how I use Studyboard. You can email me at the address on my account.</span></label>
       <p class="mini">One question, asked once. Your answer helps decide what gets built next.</p>
-      </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Send</button></div></form>`, fd => {
+      </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="submit" class="btn primary" data-submit>Send</button></div></form>`, fd => {
       const answer = String(fd.get("answer") || ""); if (!ANSWERS.some(a => a[0] === answer)) return false;
       send({answer, benefit: String(fd.get("benefit") || "").trim(), missing: String(fd.get("missing") || "").trim(), call: fd.get("call") === "on"});
       return true;

@@ -30,8 +30,8 @@
       el.querySelector(".ph-k").textContent = k.trim();
       el.querySelector(".ph-k").hidden = !k.trim();
       const view = document.getElementById("view"); if (!view) return;
-      // (not on a group's own page: its header already names it, and the title would push the group down)
-      if (isPhone() && (tab === "notes" || (tab === "groups" && !ui.grp)) && !view.querySelector(":scope > .pview-tabs")) {
+      // (Groups has no views to switch between, so its list keeps a plain page title, with Friends and Profile beside it)
+      if (isPhone() && tab === "notes" && !view.querySelector(":scope > .pview-tabs")) {
         // drawn as the other tabs' switch with its one choice picked (a real tab button, so every theme styles it the same way);
         // to screen readers it's just the page's heading
         const pill = document.createElement("div"); pill.className = "pview-tabs pg-tabs ph-solo"; pill.setAttribute("role", "heading"); pill.setAttribute("aria-level", "2"); pill.setAttribute("aria-label", t);
@@ -41,7 +41,7 @@
       const sel = view.querySelector(":scope > .pview-tabs [aria-selected=true], :scope > .pview-tabs.ph-solo > .ph-solo-t");
       const selT = sel ? norm(sel.textContent) : "";
       const same = new Set([norm(t), sel ? norm(sel.textContent) : "", tab === "courses" ? "your courses" : "", tab === "flashcards" ? "your decks" : "", tab === "flashcards" ? "your quizzes" : "", tab === "flashcards" && /maps$/.test(selT) ? "concept maps" : "", /(writing|studio)$/.test(selT) ? "writing studio" : "", tab === "flashcards" && /^present/.test(selT) ? "presentations" : "", "study " + norm(t)].filter(Boolean));
-      view.querySelectorAll(":scope > .view-head > h2, :scope > .tl-controls > h2, :scope > * > .view-head > h2").forEach(h => { const x = norm(h.textContent); h.classList.toggle("ph-dup", same.has(x) || (!!selT && x.startsWith(selT + " "))); });
+      view.querySelectorAll(":scope > .view-head > h2, :scope > .tl-controls > h2, :scope > * > .view-head > h2").forEach(h => { const x = norm(h.textContent); h.classList.toggle("ph-dup", (same.has(x) && tab !== "groups") || (!!selT && x.startsWith(selT + " "))); });
       view.querySelectorAll(":scope > .view-head, :scope > section > .view-head").forEach(v => { const h = v.querySelector(":scope > h2.ph-dup"), rest = [...v.children].filter(c => c !== h); v.classList.toggle("ph-btns", !!h && rest.length > 0 && rest.length <= 3 && rest.every(c => c.matches("button.btn"))); });
       const row = view.querySelector(":scope > .cf-row");
       if (row && isPhone()) view.querySelectorAll(":scope > .view-head.ph-btns").forEach(v => {

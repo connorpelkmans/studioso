@@ -255,7 +255,7 @@ const PEER_REVIEW_ON = false;
     const friends = (Array.isArray(rows) ? rows : []).filter(r => r && r.status === "accepted");
     if (!friends.length) {
       openSheet(`<div class="sheet prv-sheet">${head("Ask for Feedback")}<div class="sheet-body"><p style="margin:0">Add a friend first. Then you can send them your paper or slides to mark up.</p></div>
-        <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="prAddF">Add a Friend</button></div></div>`);
+        <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="prAddF">Add a Friend</button></div></div>`);
       $("#prAddF").addEventListener("click", () => { dlg.close(); if (window.SBFRIENDS && SBFRIENDS.open) SBFRIENDS.open(); });
       return;
     }
@@ -280,7 +280,7 @@ const PEER_REVIEW_ON = false;
       <label class="prv-tog"><input type="checkbox" name="open"><span><b>Reviewers see each other's marks</b><span class="mini">Off: each friend gives their own first take. You always see everyone's.</span></span></label>
       <label class="prv-tog"><input type="checkbox" name="mine" required><span><b>This is my own work, or I have the right to share it</b><span class="mini">The files go only to the friends you pick, for this review.</span></span></label>
       <p class="mini" id="prMsg" role="status" style="margin:0"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit id="prGo">${ico(IC.send)}Send</button></div></form>`, fd => { send(fd, main, F, friends); return false; });
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit id="prGo">${ico(IC.send)}Send</button></div></form>`, fd => { send(fd, main, F, friends); return false; });
     const paintFocus = () => { const box = $("#prFocus"); if (box) box.innerHTML = F.focus.map((f, i) => `<span class="prv-chip on">${esc(f)}<button type="button" data-i="${i}" aria-label="Remove ${esc(f)}">×</button></span>`).join("") || `<span class="mini">None: they'll just mark it up.</span>`; };
     const paintExtras = () => { const box = $("#prExtras"); if (box) box.innerHTML = F.extras.map((id, i) => `<span class="prv-chip">${esc((state.files[id] || {}).name || "File")}<button type="button" data-x="${i}" aria-label="Remove">×</button></span>`).join(""); };
     paintFocus(); paintExtras();
@@ -725,7 +725,7 @@ const PEER_REVIEW_ON = false;
     const src = Object.values(state.files).find(f => f.name === (r.files[0] || {}).name), cid = src ? src.courseId || "" : "", due = r.due || "";
     openSheet(`<form class="sheet prv-sheet">${head("Make To-Dos")}<div class="sheet-body"><p class="mini" style="margin:0">Each open comment becomes a to-do${cid && courseOf(cid) ? ` in ${esc(courseLabel(courseOf(cid)))}` : ""}. Untick any you'll skip.</p>
       <ul class="prv-todo">${list.map((t, i) => `<li><label><input type="checkbox" name="t" value="${i}" checked><span>${esc(t.title)}<span class="mini">${esc(t.notes)}</span></span></label></li>`).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Add To-Dos</button></div></form>`, fd => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Add To-Dos</button></div></form>`, fd => {
       const pick = fd.getAll("t").map(Number).map(i => list[i]).filter(Boolean); if (!pick.length) return;
       const changes = pick.map(t => { const x = newTask({title: t.title, type: "Assignment", courseId: cid, due: due && due >= todayISO() ? due : "", notes: t.notes}); return {kind: "task", id: x.id, after: x}; });
       applyChanges(changes, `Added ${plural(changes.length, "to-do")} from the review`);

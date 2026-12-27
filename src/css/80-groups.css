@@ -443,9 +443,6 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .kb-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 12px 6px;display:grid;gap:2px;min-width:0;box-shadow:var(--shadow);overflow:hidden;transition:border-color var(--mo-2) var(--mo-ease)}
 .kb-card:hover{border-color:color-mix(in srgb,var(--kc) 55%,var(--line))}
 .kb-card.is-late{border-color:color-mix(in srgb,var(--late) 50%,var(--line))}
-.kb-band{display:flex;align-items:center;gap:6px;margin:0 -12px;padding:4px 10px;min-height:26px;color:#fff;font:800 .72rem/1.2 var(--display);letter-spacing:.04em;background:linear-gradient(120deg,color-mix(in srgb,var(--kc) 88%,#000),color-mix(in srgb,var(--kc) 70%,var(--surface)))}
-.kb-band span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.kb-band .grp-av{width:18px;height:18px;font-size:.5rem;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .mc-me{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .mc-me .mc-t{flex:1;display:grid;gap:1px;min-width:0}
 .mc-dot{width:22px;height:22px;border-radius:50%;background:var(--mc);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--mc) 25%,transparent)}
@@ -461,7 +458,6 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .mc-sw:hover:not(:disabled){transform:scale(1.06)}
 .mc-sw.on{box-shadow:0 0 0 3px var(--mc)}
 .mc-sw:disabled{opacity:.45;cursor:not-allowed}
-.kb-free{width:14px;height:14px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.85);flex:none}
 .kb-card .pt-title{padding-top:8px}
 .kb-main{display:flex;align-items:flex-start;gap:2px;margin-left:-10px;min-width:0}
 .kb-main .pt-title{flex:1;min-width:0}
@@ -470,7 +466,6 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 /* To Do card: one tap to In Progress */
 .kb-start{min-height:34px;color:var(--accent)}
 .kb-card .pt-meta:empty{display:none}
-.kb-col.k-done .kb-band{opacity:.6}
 .kb-card.is-saving{opacity:.65}
 .kb-card{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* Dragging a card: the same look as the Task Board's (00-base.css .ghost, .placeholder, .col.over): the card leaves a dashed gap

@@ -163,16 +163,16 @@ async function twoShots(page, name, sel){
       ok(!page.errs.length, "free: no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
-    /* Focus: routines wrap, "+" saves the current settings, Focus History on the same record */
+    /* Focus: routines wrap, New Routine saves the current settings, Focus History on the same record */
     {
       const {ctx, page} = await open(false, 390, 844, null, s => { s.settings.routines = [{id: "r1", name: "Reading", focus: 35, short: 5, long: 15, every: 4}, {id: "r2", name: "Problem Sets", focus: 45, short: 10, long: 20, every: 3}]; });
       await act(page, "pomo-open"); await page.waitForTimeout(400);
       const chips = await page.evaluate(() => { const box = document.querySelector("#pomoDlg .pr-chips").getBoundingClientRect(); return [...document.querySelectorAll("#pomoDlg .pr-chips .rt-chip")].map(c => { const r = c.getBoundingClientRect(); return {l: r.left >= box.left - 1, r: r.right <= box.right + 1, w: r.width}; }); });
       ok(chips.length === 6 && chips.every(c => c.l && c.r && c.w > 40), "phone: all six routine chips fit inside the row (they wrap): " + JSON.stringify(chips.map(c => Math.round(c.w))));
-      ok((await txt(page, '#pomoDlg [data-act="pro-rt-new"]')).trim() === "+", "New is a + chip");
+      ok(/^\+\s*New Routine$/.test((await txt(page, '#pomoDlg [data-act="pro-rt-new"]')).trim()), "New Routine has its name beside the +");
       await page.click('#pomoDlg [data-act="pro-rt-new"]'); await page.waitForTimeout(300);
       const f = await txt(page, "#dlg .sheet");
-      ok(/Save Current Settings as a Routine/.test(f) && await page.locator('#dlg input[type="number"]').count() === 0, "the + chip saves the current settings, with no second form of numbers");
+      ok(/Save Current Settings as a Routine/.test(f) && await page.locator('#dlg input[type="number"]').count() === 0, "New Routine saves the current settings, with no second form of numbers");
       await page.fill('#dlg input[name="name"]', "Evenings"); await page.click("#dlg [data-submit]"); await page.waitForTimeout(400);
       const s = await saved(page);
       ok(s.settings.routines.length === 3 && s.settings.routines[2].name === "Evenings" && s.settings.routines[2].focus === s.settings.pomo.focus, "the routine is saved from the timer's settings");

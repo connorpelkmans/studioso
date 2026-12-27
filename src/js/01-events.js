@@ -23,12 +23,15 @@ function toggleTask(id, el, extra){
   else { const b = document.getElementById("timeAsk"); if (b && b.dataset.id === id) b.hidden = true; }
   if (n.status === "done") { const cleared = todayCleared(); sbHaptic(cleared ? "success" : "tap"); if (cleared) fire("good-moment", "plan"); }
 }
+// The course's next class after today ("" with no class times in the next four weeks)
+function nextClassDay(courseId){
+  const today = todayISO();
+  try { const o = !courseId ? null : schOccurrences(addDays(today, 1), addDays(today, 28)).filter(o => o.type === "meet" && o.id === courseId && !o.skipped && o.m.kind !== "Office Hours").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)[0]; return o ? o.date : ""; } catch (e) { return ""; }
+}
 // "Did you take X?" → Move Date: a small picker (tomorrow, the course's next class, or any date) instead of the whole edit sheet
 function moveDateSheet(id){
   const t = state.tasks[id]; if (!t) return;
-  const today = todayISO(), tmr = addDays(today, 1);
-  let next = "";
-  try { const o = schOccurrences(tmr, addDays(today, 28)).filter(o => o.type === "meet" && o.id === t.courseId && !o.skipped && o.m.kind !== "Office Hours").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)[0]; next = o ? o.date : ""; } catch (e) {}
+  const today = todayISO(), tmr = addDays(today, 1), next = nextClassDay(t.courseId);
   const day = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"});
   const opt = (d, label, note) => `<button type="button" data-md="${d}"><span class="fm-t"><b>${label}</b><span class="sub">${note ? esc(parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"})) + " · " + esc(note) : esc(day(d))}</span></span></button>`;
   // the quick picks: tomorrow, the next class, the coming weekend and next Monday, each date once and in order
