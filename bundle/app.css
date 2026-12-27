@@ -3575,7 +3575,7 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 /* what this scene alone does in its loop: parts that turn about a point of their own, things that cross it, fish tails, the
    manta's wings, bubbles, the light from above and the skin of the water */
 .fz-pv{transform-box:view-box;transform-origin:0 0}
-.fz-atl-go{animation:fz-atl-go 60s linear infinite}@keyframes fz-atl-go{from{transform:translateX(var(--a))}to{transform:translateX(var(--z))}}
+.fz-atl-cross{animation:fz-atl-cross 60s linear infinite}@keyframes fz-atl-cross{from{transform:translateX(var(--a))}to{transform:translateX(var(--z))}}
 .fz-atl-tail{animation:fz-atl-tail .45s ease-in-out infinite alternate}@keyframes fz-atl-tail{from{transform:scaleX(1) skewY(-5deg)}to{transform:scaleX(.62) skewY(5deg)}}
 .fz-atl-wing{animation:fz-atl-wing 5s ease-in-out infinite alternate}@keyframes fz-atl-wing{from{transform:scaleY(1)}to{transform:scaleY(.76)}}
 .fz-atl-up{animation:fz-atl-up 12s linear infinite}@keyframes fz-atl-up{0%{transform:translateY(var(--a));opacity:0}8%{opacity:1}90%{opacity:1}100%{transform:translateY(var(--z));opacity:0}}

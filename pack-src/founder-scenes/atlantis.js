@@ -365,7 +365,7 @@ module.exports = (dk, o = {}) => {
 
   // ======================================================================= the living things
   // something that crosses the picture: it rests at x (where it stands with animations off), and goes from one side to the other
-  const cross = (x, y, dir, dur, inner, a = X0 - 260, z = X1 + 260) => { const from = dir > 0 ? a : z, to = dir > 0 ? z : a; return at(x, y, AN("s-atl-go", inner, `--a:${Math.round(from - x)}px;--z:${Math.round(to - x)}px;animation-duration:${dur}s;animation-delay:${n1(-dur * (x - from) / (to - from))}s`)); };
+  const cross = (x, y, dir, dur, inner, a = X0 - 260, z = X1 + 260) => { const from = dir > 0 ? a : z, to = dir > 0 ? z : a; return at(x, y, AN("s-atl-cross", inner, `--a:${Math.round(from - x)}px;--z:${Math.round(to - x)}px;animation-duration:${dur}s;animation-delay:${n1(-dur * (x - from) / (to - from))}s`)); };
   def("bb", Sk(circ(0, 0, 4), c.bub, 1.2, op(.9)) + Sk("M-2 -.4A2 2 0 0 1 -.4 -2", c.bub, 1.2));
   // small fish, facing right; the colour comes from whoever uses them. The tail is a part of its own, so it can beat.
   const FS = dk ? "#04182E" : "#0B3A5C", eye = (x, y, r) => P(circ(x, y, r * 1.45), "#FFFFFF", op(.85)) + P(circ(x + .1, y, r), "#101C2A") + P(circ(x - r * .3, y - r * .35, r * .3), "#FFFFFF");
