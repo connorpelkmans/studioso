@@ -235,6 +235,7 @@ hook("render", () => {
   const txt = n > 99 ? "99+" : String(n); if (dot.textContent !== txt) dot.textContent = txt;
   b.setAttribute("aria-label", `${tr("nav.flashcards", "Review")}, ${n} card${n === 1 ? "" : "s"} due`);
 });
+const RV_DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
 const RV_SHARE = '<svg viewBox="1.5 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const dueWords = n => `${n.due} due${n.fresh ? ` + ${n.fresh} new` : ""}`;
 const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && cardDue(c))).map(d => d.id);
@@ -452,6 +453,8 @@ function viewFlashcards(){
         <span class="rv-count">${st.total} card${st.total === 1 ? "" : "s"}</span>
       </button>
       <div class="rv-foot rv-foot-bar">
+        <div class="rv-nm" data-act="fc-open" data-id="${esc(d.id)}" aria-hidden="true"><span class="rv-nm-c">${esc(c ? courseLabel(c) : "General")}<i> · ${st.total} card${st.total === 1 ? "" : "s"}</i></span><b>${nm}</b></div>
+        <button type="button" class="icon-btn rv-ib rv-dots" data-act="fc-more" data-id="${esc(d.id)}" aria-haspopup="menu" aria-label="More for ${nm}" title="More">${RV_DOTS}</button>
         ${st.total ? `<div class="rv-known"><span class="mastery" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span><span class="mini" aria-hidden="true">${st.known}% known</span></div>` : ""}
         <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span></div>
       <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
@@ -1417,6 +1420,13 @@ function fcAction(act, el){
     case "fc-edit": if (state.decks[id]) deckSheet(state.decks[id]); return true;
     case "fc-bulk": if (state.decks[id]) bulkSheet(state.decks[id]); return true;
     case "fc-add": if (state.decks[id]) addCardSheet(state.decks[id]); return true;
+    // a phone's deck row keeps Share and Archive in this menu (107-polish-courses.css); picking one presses the tile's own button
+    case "fc-more": {
+      const card = el.closest(".rv-deck"), r = el.getBoundingClientRect(), press = a => () => { const b = card && card.isConnected && card.querySelector(`[data-act="${a}"]`); if (b) b.click(); };
+      if (!card || !window.SBFEEL) return true;
+      SBFEEL.menu(r.right - 190, r.bottom + 4, [{label: "Open", run: press("fc-open")}].concat(card.querySelector('[data-act="fc-share"]:not(:disabled)') ? [{label: "Share", run: press("fc-share")}] : [], [{label: "Archive", run: press("fc-archive")}]), {label: (state.decks[id] || {}).name || "", keys: el.matches(":focus-visible")});
+      return true;
+    }
     case "fc-archive": { const d = state.decks[id]; if (d) applyChanges([{kind: "deck", id, after: Object.assign(clone(d), {archived: "Archived", updated: Date.now()})}], `Archived ${d.name}`); return true; }
     case "fc-unarchive": { const d = state.decks[id]; if (d) applyChanges([{kind: "deck", id, after: Object.assign(clone(d), {archived: null, updated: Date.now()})}], `Restored ${d.name}`); if (dlg.open && dlg.querySelector(".fc-arch-sheet")) { if (archivedDecks().length) archivedDecksSheet(); else dlg.close(); } return true; }
     case "fc-arch-open": archivedDecksSheet(); return true;

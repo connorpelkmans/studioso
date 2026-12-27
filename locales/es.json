@@ -1190,6 +1190,7 @@
     "likely between {n} and {n2}": "probablemente entre {n} y {n2}",
     "likely between {n} and {n2} out of {n3}": "probablemente entre {n} y {n2} de {n3}",
     "likely {n} to {n2}": "probablemente de {n} a {n2}",
+    "More for {a}": "Más para {a}",
     "Moved {a}": "Moviste {a}",
     "Needs {n}% on the remaining {n2}% to keep your {a}.": "Necesitas {n}% en el {n2}% restante para mantener tu {a}.",
     "Next {n} Weeks": "Próximas {n} semanas",
