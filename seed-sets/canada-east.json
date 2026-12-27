@@ -373,8 +373,8 @@
     "back": "E cell = E(cathode) - E(anode), using standard reduction potentials for both. A positive E cell means the reaction is spontaneous as written."
    },
    {
-    "front": "Link between delta G, E cell and K",
-    "back": "delta G = -nFE cell and delta G standard = -RT ln K, where n is moles of electrons transferred and F = 96485 C/mol. Positive E means negative delta G and K greater than 1."
+    "front": "Link between ΔG, E cell and K",
+    "back": "ΔG = -nFEcell, and under standard conditions ΔG° = -nFE°cell = -RT ln K, where n is moles of electrons transferred and F = 96485 C/mol. Positive Ecell means negative ΔG (spontaneous under the current conditions). Positive E°cell means negative ΔG° and K greater than 1."
    },
    {
     "front": "Nernst equation",
@@ -1575,7 +1575,7 @@
    },
    {
     "front": "Long-run equilibrium in monopolistic competition",
-    "back": "Entry pushes economic profit to zero, so P = ATC, but the demand curve slopes down, so P > MC and firms produce below minimum ATC (excess capacity)."
+    "back": "Entry and exit push economic profit to zero, so P = ATC, but the demand curve slopes down, so P > MC and each firm produces less than the output that minimizes ATC (excess capacity). ATC is therefore above its minimum."
    },
    {
     "front": "Prisoner's dilemma in oligopoly",

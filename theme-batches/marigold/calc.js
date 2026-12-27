@@ -1,0 +1,1 @@
+  DESIGN.marigold = {body: "#f7c548", fn: "#fff3cf", md: "#ffe59c", nm: "#fffdf4", op: "#ffdc82", dl: "#a35c00", eq: "#4a3300", sh: "#fff0b8", lcd: "#fffbea", frame: "#4a3300", alt: "#4a3300", brand: "#4a3300", brand2: "#6b4400"};

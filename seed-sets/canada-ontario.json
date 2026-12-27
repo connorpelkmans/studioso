@@ -443,7 +443,7 @@
    },
    {
     "front": "Trend in first ionization energy, and one exception",
-    "back": "Increases across a period and decreases down a group. Exception: O is lower than N because pairing in a 2p orbital adds repulsion (similarly B is lower than Be)."
+    "back": "Increases across a period and decreases down a group. Exception: O is lower than N because pairing in a 2p orbital adds repulsion. (B is also lower than Be, but for a different reason: its 2p electron is higher in energy and better shielded than Be's 2s electrons.)"
    },
    {
     "front": "Ionic vs covalent bonding",
@@ -547,7 +547,7 @@
     "back": "A result with p < .05, meaning that if the null hypothesis were true, a result at least this extreme would occur less than 5% of the time."
    },
    {
-    "front": "Mean, median and mode: which is least affected by outliers?",
+    "front": "Mean vs median: which is less affected by outliers?",
     "back": "The median (middle score). The mean is pulled toward extreme values, which is why income is often reported as a median."
    },
    {
@@ -709,7 +709,7 @@
    },
    {
     "front": "What is the genetic code's redundancy?",
-    "back": "Most amino acids are coded by more than one codon (64 codons for 20 amino acids), often differing at the third position (wobble), which reduces the impact of some mutations."
+    "back": "Most amino acids are coded by more than one codon (61 of the 64 codons specify 20 amino acids; the other 3 are stop codons), often differing at the third position (wobble), which reduces the impact of some mutations."
    },
    {
     "front": "Missense vs nonsense vs frameshift mutation",
@@ -1346,7 +1346,7 @@
    },
    {
     "front": "Short run vs long run in production",
-    "back": "In the short run at least one input (usually plant size) is fixed. In the long run all inputs are variable, including the number of firms."
+    "back": "In the short run at least one input (usually plant size) is fixed. In the long run all inputs are variable, and firms can also enter or exit the industry."
    },
    {
     "front": "Four characteristics of perfect competition",

@@ -11,7 +11,7 @@ listed in BSB_IDS below and Kenney's RPG Audio pack (OpenGameArt, CC0). sounds/C
 Each sound follows its theme's animation: the moment of the burst or the first fall at 0 s, a short tune in the theme's own
 instrument right after, all inside about 2.5 s and kept quieter than the rewards, because it plays every time a task is done.
 """
-import os, sys, zlib, importlib.util
+import os, shutil, sys, zlib, importlib.util
 import numpy as np
 HERE = os.path.dirname(os.path.abspath(__file__))
 _s = importlib.util.spec_from_file_location("make_sounds", os.path.join(HERE, "make-sounds.py")); ms = importlib.util.module_from_spec(_s); _s.loader.exec_module(ms)
@@ -24,7 +24,7 @@ ms.BSB_IDS += ["0831", "1278", "1279", "1137", "1138", "1139", "1140", "0550", "
     "2573", "1670", "0100", "2857", "0227", "3011", "0541", "3236", "2527", "2528", "2529", "0794", "3589", "0243", "0456", "2268", "0648", "1335", "1325",
     "2394", "2965", "3459", "1825", "1529", "1384", "0230", "0116", "0659", "0595", "1631", "0292", "1017", "1022", "0740", "0371", "0150", "0183", "1124",
     "1074", "1687", "2697", "1799", "1800", "1797", "0811", "2261", "2262", "2304", "2333", "2338", "0340", "0470", "1110", "1225", "2088", "2089", "2090",
-    "0997", "0999", "2135", "0149", "1328", "1336"]
+    "0997", "0999", "2135", "0149", "1328", "1336", "1386"]
 ms.OGA["50-rpg"] = "https://opengameart.org/sites/default/files/RPGsounds_Kenney.zip"
 os.makedirs(os.path.join(ms.PRO_SOUNDS, "theme"), exist_ok=True)
 nrm = lambda x: x / max(1e-9, np.abs(x).max())
@@ -777,16 +777,43 @@ def greece():
     for k, n in enumerate([74, 77, 81]): m.add(tremolo(mbira, n, 0.25, 0.045, 0.3, 8), 0.06 + k * 0.17, -9, (k - 1) * 0.4)
     m.add(mbira(86, 1.0), 0.6, -11, 0); return m, dict(decay=1.4)
 
+@theme
+def cityofgold():
+    # gold coins burst up and bounce: a sack of them, single coins landing, a low tom like a temple drum (2338) and a warm rising kalimba line
+    m = Mix(3.0); m.add(hit("2338", length=0.9, fo=0.5, lp=1800), 0.0, -11, 0)
+    for k, t in enumerate([0.03, 0.14, 0.3, 0.52, 0.8]): m.add(coin(k % 3), t, -13 - k * 1.2, (-0.5, 0.4, -0.2, 0.6, 0)[k])
+    arp(m, [67, 71, 74, 79, 83, 86], 0.08, 0.09, -7, 0.9, inst=mbira, spread=0.6); m.add(met(98, 1.4), 0.66, -18, 0.2); return m, dict(decay=1.6)
+@theme
+def dragonpeak():
+    # paper lanterns rise and petals drift: a soft gong (1482), mountain wind (0595) and an unhurried pentatonic line with a pipa-like tremolo at the end
+    m = Mix(3.0); m.add(seg("1482", 0.08, 3.0, fi=0.002, fo=1.2, hp=80), 0.0, -13, 0); m.add(seg("0595", 11.0, 13.2, fi=0.4, fo=1.0, hp=300), 0.0, -17, 0)
+    arp(m, [69, 72, 74, 79, 81], 0.12, 0.14, -7, 1.1, inst=mbira, spread=0.6); m.add(tremolo(mbira, 84, 0.35, 0.05, 0.3), 0.86, -13, 0.3); return m, dict(decay=1.5)
+@theme
+def atlantis():
+    # bubbles and pearls rising: real bubbles (0150), a deep slow bell as if through water, and pearls on the music box
+    m = Mix(3.0); m.add(seg("0150", 11.2, 12.8, fi=0.08, fo=0.6, hp=200), 0.0, -14, 0); m.add(seg("1110", 0.08, 2.8, fi=0.004, fo=1.4, hp=80, lp=2600, r=0.75), 0.0, -14, 0)
+    scatter(m, lambda k: bubble(420 + 80 * k, 0.09, 1.5), [0.06, 0.18, 0.3, 0.44, 0.62], -13)
+    arp(m, [76, 83, 88, 91, 95], 0.14, 0.12, -9, 1.2, spread=0.8); return m, dict(decay=1.5)
+
 if __name__ == "__main__":
     ms.fetch_sources()
     only = sys.argv[1:]; FAILED = []
+    # a stored theme's recipe is its batch folder's own sound.py (one @theme function, written like the ones above). While the theme
+    # waits for its update (theme-batches/LATER.txt) its sound is kept there too, as sound.mp3
+    BATCH = os.path.join(ms.ROOT, "theme-batches"); LATER = os.path.join(BATCH, "LATER.txt")
+    later = [w for l in open(LATER, encoding="utf-8") for w in l.split("#")[0].split()] if os.path.exists(LATER) else []
+    for d in sorted(os.listdir(BATCH)):
+        f = os.path.join(BATCH, d, "sound.py")
+        if d not in T and os.path.exists(f): exec(compile(open(f, encoding="utf-8").read(), f, "exec"), globals())
     if not only or "fireworks" in only: rng = np.random.default_rng(7); fireworks()
     if not only or "companion" in only: rng = np.random.default_rng(13); companion()
     if not only or "ev" in only or any(k in EV for k in only): rng = np.random.default_rng(11); build_events(only)
     for k, f in T.items():
         if only and k not in only: continue
         rng = np.random.default_rng(zlib.crc32(k.encode()))   # the same sound every build, whichever themes are built
-        try: m, o = f(); out(f"theme/{k}", m, **o)
+        try:
+            m, o = f(); out(f"theme/{k}", m, **o)
+            if k in later: shutil.move(os.path.join(ms.PRO_SOUNDS, "theme", k + ".mp3"), os.path.join(BATCH, k, "sound.mp3"))
         except Exception as e: print("FAILED", k, repr(e)); FAILED.append(k)
     for k, v in ms.INFO.items(): print(f"{k:22} {v}  {'(turned down %s dB to keep its peak)' % ms.LIM[k] if k in ms.LIM else ''}")
     if FAILED: sys.exit("failed: " + " ".join(FAILED))

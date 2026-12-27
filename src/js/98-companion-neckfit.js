@@ -71,7 +71,7 @@ var COMP_MOUTH_LOW = {
   "business-piggy":[95,0],"cafe-bean":[81.5,7],"cafe-croissant":[78.5,9.5],"cafe-latte":[66,41],"campfire-lumen":[78,19],
   "campfire-moosey":[73,24.5],"campfire-smory":[79.5,13],"canada-bucky":[69,28],"canada-mapleton":[70,30],"canada-mooska":[73.5,9.5],
   "candy-gummy":[57.5,36.5],"candy-mallow":[86.5,4],"candy-wrap":[72.5,0.5],"cats-box":[90,1.5],"cats-kitten":[68,22],
-  "cats-toebean":[83.5,0],"chem-beaker":[86,3],"chem-flask":[91.5,7],"chem-molecule":[76,2.5],"cityofgold-frog":[68.5,22.5],
+  "cats-toebean":[83.5,0],"chem-beaker":[86,3],"chem-flask":[91.5,7],"chem-molecule":[76,2.5],"cityofgold-frog":[67,22.5],
   "cityofgold-jaguar":[70,22.5],"cityofgold-macaw":[67,22.5],"civics-ballot":[83.5,7],"civics-gavel":[81.5,4],
   "civics-scales":[86,1.5],"comms-megaphone":[67,14],"comms-mic":[62.5,23.5],"comms-radio":[71.5,13],"compsci-duck":[65.5,25],
   "compsci-floppy":[83.5,2],"compsci-robot":[57.5,26],"concert-metronome":[89.5,0],"concert-piano":[76,0],"concert-violin":[92,5],
@@ -130,7 +130,7 @@ var COMP_MOUTH_LOW = {
   "writing-typewriter":[75.5,13],"xmas-bulb":[77,22],"xmas-gift":[88.5,4],"xmas-reindeer":[68,21.5]
 };
 var COMP_NECK_TOP = {
-  "amulet":[0,24],"at-pearlstrand":[0,13],"aurorascarf":[-3.5,21.5],"bandana":[-3,22],"batbowtie":[-4,9.5],"beads":[-1,6.5],
+  "amulet":[0,24],"at-pearlstrand":[0,15],"aurorascarf":[-3.5,21.5],"bandana":[-3,22],"batbowtie":[-4,9.5],"beads":[-1,6.5],
   "bellcollar":[-2,17],"bib":[-1,17],"boa":[-4,26.5],"bowtie":[-5,9],"bubbles":[0,8],"candyhearts":[0,11],"celestialchain":[0,15],
   "cg-torc":[0,17],"choker":[-0.5,12],"cravat":[0,18],"crystal":[0,22],"daisychain":[-1,8],"dp-cloudscarf":[-3.5,21.5],
   "dragonscale":[-3.5,10.5],"ermine":[-3.5,19.5],"fairylights":[0,12],"frostcollar":[-2,17.5],"galaxyscarf":[-3.5,21.5],
