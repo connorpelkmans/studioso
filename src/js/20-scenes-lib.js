@@ -14069,80 +14069,117 @@ SCENES.italy = function (W, H, dk, rnd) {
 
 // scenes_greece.js
 function greece_area(p) { var s = 0; for (var i = 0; i < p.length; i++) { var a = p[i], b = p[(i + 1) % p.length]; s += a[0] * b[1] - b[0] * a[1]; } return s; }
-function greece_pg(p) { return p.length < 3 ? '' : poly(greece_area(p) < 0 ? p.slice().reverse() : p); }
 function greece_hole(p) { return poly(greece_area(p) > 0 ? p.slice().reverse() : p); }
-function greece_e(x, y, rx, ry) { return 'M' + PT(x - rx, y) + ' a' + n1(rx) + ' ' + n1(ry) + ' 0 1 1 ' + n1(2 * rx) + ' 0 a' + n1(rx) + ' ' + n1(ry) + ' 0 1 1 ' + n1(-2 * rx) + ' 0 Z '; }
-function greece_c(x, y, r) { return greece_e(x, y, r, r); }
-// an arched opening
-function greece_archPts(x, y, w, h) { var r = w / 2, p = [[x, y + Math.max(h, r)], [x, y + r]]; for (var i = 1; i < 14; i++) { var a = Math.PI + i / 14 * Math.PI; p.push([x + r + Math.cos(a) * r, y + r + Math.sin(a) * r]); } p.push([x + w, y + r], [x + w, y + Math.max(h, r)]); return p; }
-function greece_arch(x, y, w, h) { return greece_pg(greece_archPts(x, y, w, h)); }
-// a dome standing on the line y = by
-function greece_domePts(cx, by, r, k) { var p = []; for (var i = 0; i <= 18; i++) { var a = Math.PI + i / 18 * Math.PI; p.push([cx + Math.cos(a) * r, by + Math.sin(a) * r * k]); } return p; }
-// the shaded side of a dome
-function greece_domeShade(cx, by, r, k) { var p = [], i, a; for (i = 0; i <= 9; i++) { a = Math.PI * 1.5 + i / 9 * Math.PI * 0.5; p.push([cx + Math.cos(a) * r, by + Math.sin(a) * r * k]); } for (i = 9; i >= 0; i--) { a = Math.PI * 1.5 + i / 9 * Math.PI * 0.5; p.push([cx + Math.cos(a) * r * 0.42, by + Math.sin(a) * r * k * 0.98]); } return greece_pg(p); }
-function greece_rects(list) { var d = ''; list.forEach(function (q) { d += rect(q[0], q[1], q[2], q[3]); }); return d; }
+// an arched opening standing on y
+function greece_archPts(x, y, w, h) { var r = w / 2, p = [[x - r, y], [x - r, y - h + r]]; for (var i = 1; i < 14; i++) { var a = Math.PI + i / 14 * Math.PI; p.push([x + Math.cos(a) * r, y - h + r + Math.sin(a) * r]); } p.push([x + r, y - h + r], [x + r, y]); return p; }
+function greece_arch(x, y, w, h) { var r = w / 2; return 'M' + PT(x - r, y) + 'V' + n1(y - h + r) + 'a' + n1(r) + ' ' + n1(r) + ' 0 0 1 ' + n1(w) + ' 0V' + n1(y) + 'Z'; }
+// a gradient that fits each shape it fills, top to bottom, or left to right with hz
+function greece_grad(L, st, hz) { var i = q_id(); L.raw = (L.raw || '') + '<linearGradient id="' + i + '" x1="0" y1="0" x2="' + (hz ? 1 : 0) + '" y2="' + (hz ? 0 : 1) + '">' + q_stops(st) + '</linearGradient>'; return 'url(#' + i + ')'; }
 // points of a hanging string from (x0, y0) to (x1, y1) that sags by 'sag' in the middle
 function greece_cat(x0, y0, x1, y1, sag, n) { var p = []; for (var i = 0; i <= n; i++) { var u = i / n; p.push([x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + sag * 4 * u * (1 - u)]); } return p; }
-// a bougainvillea mass along a list of points
-function greece_bloom(pts, s, rnd, out) { pts.forEach(function (p) { var r = (5 + rnd() * 5) * s; out.leaf += greece_c(p[0], p[1], r) + greece_c(p[0] + r * 0.8, p[1] + r * 0.3, r * 0.7);
-  for (var q = 0; q < 3; q++) { if (rnd() < 0.2) continue; var a = rnd() * 6.28, d = rnd() * r * 0.9, fx = p[0] + Math.cos(a) * d, fy = p[1] + Math.sin(a) * d * 0.8, fr = (1.6 + rnd() * 1.4) * s; out.fl += greece_c(fx, fy, fr) + greece_c(fx + fr * 1.1, fy + fr * 0.5, fr * 0.85) + greece_c(fx - fr * 0.9, fy + fr * 0.7, fr * 0.8); } }); }
-// a terracotta pot with a little plant and its flowers
-function greece_pot(x, y, s, out) { out.terra += greece_pg([[x - 7 * s, y - 12 * s], [x + 7 * s, y - 12 * s], [x + 5 * s, y], [x - 5 * s, y]]) + rect(x - 8 * s, y - 14 * s, 16 * s, 3 * s);
-  out.leaf += greece_c(x - 4 * s, y - 17 * s, 4.5 * s) + greece_c(x + 3 * s, y - 19 * s, 5 * s) + greece_c(x, y - 23 * s, 4 * s); out.fl += greece_c(x - 3 * s, y - 22 * s, 2.2 * s) + greece_c(x + 4 * s, y - 23 * s, 2.2 * s) + greece_c(x + 1 * s, y - 27 * s, 2 * s); }
 // piecewise-linear lookup in a list of points sorted by coordinate a (0 = x, 1 = y)
 function greece_lin(pts, v, a) { var b = 1 - a, n = pts.length; if (v <= pts[0][a]) return pts[0][b]; if (v >= pts[n - 1][a]) return pts[n - 1][b];
   for (var i = 1; i < n; i++) if (v <= pts[i][a]) { var f = (v - pts[i - 1][a]) / ((pts[i][a] - pts[i - 1][a]) || 1); return pts[i - 1][b] + (pts[i][b] - pts[i - 1][b]) * f; } return pts[n - 1][b]; }
-// drop points that sit on the straight line between their neighbours
-function greece_simp(p) { var o = []; p.forEach(function (c) { var n = o.length; if (n && Math.abs(o[n - 1][0] - c[0]) < 0.05 && Math.abs(o[n - 1][1] - c[1]) < 0.05) return;
-  if (n >= 2) { var A = o[n - 2], B = o[n - 1], L = Math.hypot(c[0] - A[0], c[1] - A[1]); if (L > 0 && Math.abs((B[0] - A[0]) * (c[1] - A[1]) - (B[1] - A[1]) * (c[0] - A[0])) / L < 0.08) { o[n - 1] = c; return; } } o.push(c); }); return o; }
-// Occlusion buffer for drawing the village front to back
-function greece_occ(W, y0, q) {
-  var n = Math.ceil((W + 160) / q), a = [], o = {}; for (var i = 0; i < n; i++) a.push(y0);
-  function ci(x) { return Math.max(0, Math.min(n - 1, Math.floor((x + 80) / q))); }
-  o.at = function (x) { return a[ci(x)]; };
-  o.min = function (x0, x1) { var i0 = ci(x0 + q / 2), i1 = Math.max(i0, ci(x1 - q / 2)), m = 1e9; for (var i = i0; i <= i1; i++) m = Math.min(m, a[i]); return m; };
-  o.max = function (x0, x1) { var i0 = ci(x0 + q / 2), i1 = Math.max(i0, ci(x1 - q / 2)), m = -1e9; for (var i = i0; i <= i1; i++) m = Math.max(m, a[i]); return m; };
-  o.vis = function (x0, x1, yb) { return o.min(x0, x1) >= yb - 0.6; };
-  o.put = function (x0, x1, tf) { for (var i = ci(x0 + q / 2); i <= ci(x1 - q / 2); i++) { var v = tf(i * q - 80 + q / 2); if (v < a[i]) a[i] = v; } };
-  o.band = function (x0, x1, tf, bf) {
-    if (x1 - x0 < 0.4) return '';
-    var xs = [x0], B = [], any = false, k; for (k = ci(x0) + 1; k <= ci(x1); k++) { var xb = k * q - 80; if (xb > x0 + 0.01 && xb < x1 - 0.01) xs.push(xb); } xs.push(x1);
-    for (k = 0; k < xs.length - 1; k++) { var xa = xs[k], xc = xs[k + 1], s = a[ci((xa + xc) / 2)], ta = tf(xa), tc = tf(xc), ba = Math.max(ta, Math.min(bf(xa), s)), bc = Math.max(tc, Math.min(bf(xc), s));
-      B.push([xa, ba], [xc, bc]); if (ba - ta > 0.35 || bc - tc > 0.35) any = true; }
-    if (!any) return '';
-    var T = [], m = Math.max(2, Math.ceil((x1 - x0) / 3)); for (k = 0; k <= m; k++) { var xt = x0 + (x1 - x0) * k / m; T.push([xt, tf(xt)]); }
-    return greece_pg(greece_simp(T).concat(greece_simp(B.reverse())));
-  };
-  return o;
-}
-// a tuft of scrub
-function greece_tuft(x, y, r) { return greece_e(x, y, r * 1.3, r * 0.8) + greece_e(x - r * 0.9, y + r * 0.25, r * 0.85, r * 0.6) + greece_e(x + r * 0.9, y + r * 0.2, r * 0.75, r * 0.55); }
-
-// Santorini
+// one small leaf
+function greece_lf(x, y, l, w, a) { var c = Math.cos(a), s = Math.sin(a); return 'M' + PT(x, y) + 'q' + PT(c * l * 0.45 - s * w, s * l * 0.45 + c * w) + ' ' + PT(c * l, s * l) + 'q' + PT(-c * l * 0.55 + s * w, -s * l * 0.55 - c * w) + ' ' + PT(-c * l, -s * l) + 'Z'; }
+// a small ragged patch of n corners (flowers, leaves and shrubs seen from far away)
+function greece_bit(x, y, R, r, n) { var i, a, q, px, py, d = '', ox = 0, oy = 0, f = r() * 6; for (i = 0; i < n; i++) { a = f + (i + r() * 0.5) / n * 6.283; q = R * (0.72 + r() * 0.5); px = Math.cos(a) * q; py = Math.sin(a) * q * 0.86; d += i ? 'l' + PT(px - ox, py - oy) : 'M' + PT(x + px, y + py); ox = px; oy = py; } return d + 'z'; }
+// long thin streaks of high cloud
+function greece_wisp(L, x, y, w, r, c, a) { for (var i = 0, d = ''; i < 5; i++) { var l = w * (0.35 + r() * 0.6), px = x + (r() - 0.5) * w * 0.7, py = y + (i - 2) * w * 0.022 + r() * 3, h = l * (0.022 + r() * 0.02); d += 'M' + PT(px - l / 2, py) + 'C' + PT(px - l * 0.2, py - h * 1.6) + ' ' + PT(px + l * 0.2, py - h * 1.3) + ' ' + PT(px + l / 2, py - h * 0.3) + 'C' + PT(px + l * 0.2, py + h * 0.5) + ' ' + PT(px - l * 0.2, py + h * 0.8) + ' ' + PT(px - l / 2, py) + 'Z'; } q_p(L, d, c, 'opacity="' + a + '"'); }
+// bougainvillea: uneven clumps of leaves with clusters of paper-thin bracts along a list of points [x, y, radius]
+function greece_boug(L, pts, s, r, dk) { var d0 = '', d1 = '', d2 = '', f0 = '', f1 = '', f2 = '', C = dk ? ['#16332C', '#22503E', '#34694C', '#6E1F55', '#A22F74', '#C85A94'] : ['#23613A', '#3C8A48', '#6CB057', '#B01C6C', '#E0388E', '#F580B8'];
+  pts.forEach(function (p) { var R = p[2] * s, i, n = Math.max(5, Math.round(p[2] * 0.9)); d0 += q_blob(p[0], p[1], R, R * 0.78, r, 7);
+    for (i = 0; i < n; i++) { var a = r() * 6.283, q = Math.sqrt(r()) * R * 0.95, x = p[0] + Math.cos(a) * q, y = p[1] + Math.sin(a) * q * 0.8; if (i % 3) d1 += greece_lf(x, y, (3.6 + r() * 2.4) * s, 1.7 * s, a + (r() - 0.5) * 2); else d2 += greece_lf(x, y, (3 + r() * 2) * s, 1.3 * s, a + (r() - 0.5) * 2); }
+    for (i = 0; i < 3; i++) { a = r() * 6.283; q = R * (0.2 + r() * 0.5); f0 += greece_bit(p[0] + Math.cos(a) * q, p[1] + Math.sin(a) * q * 0.75, R * (0.3 + r() * 0.16), r, 9); } n = Math.max(3, Math.round(p[2] * 0.62)); for (i = 0; i < n; i++) { a = r() * 6.283; q = Math.sqrt(r()) * R * 0.92; x = p[0] + Math.cos(a) * q; y = p[1] + Math.sin(a) * q * 0.8; for (var k = 0; k < 5; k++) { var b = r() * 6.283, e = r() * 3 * s, t = greece_lf(x + Math.cos(b) * e, y + Math.sin(b) * e * 0.8, (3.2 + r() * 1.8) * s, 2.2 * s, r() * 6.283); if (k > 3) f2 += t; else f1 += t; } } });
+  q_p(L, d0, C[0]); q_p(L, d1, C[1]); q_p(L, d2, C[2]); q_p(L, f0, C[3]); q_p(L, f1, C[4]); q_p(L, f2, C[5]); }
+// a terracotta pot of flowers standing on (x, y)
+function greece_pot(L, x, y, s, r, dk, sh) { var c = dk ? ['#4E2E30', '#7C4C3E', '#96604C'] : ['#A4552F', '#CB7647', '#E39A68'], i, d = '', d2 = '', f = '', f2 = ''; q_p(L, ell(x + 3 * s, y, 8 * s, 1.8 * s), sh);
+  for (i = 0; i < 17; i++) { var a = -Math.PI * (0.04 + r() * 0.92), q = (3 + r() * 7) * s, t = greece_lf(x + Math.cos(a) * q * 0.4, y - 14 * s + Math.sin(a) * q * 0.7, (4 + r() * 4) * s, 1.9 * s, a + (r() - 0.5)); if (i % 3) d += t; else d2 += t; } q_p(L, d, dk ? '#22503E' : '#3C8A48'); q_p(L, d2, dk ? '#34694C' : '#6CB057');
+  for (i = 0; i < 7; i++) { a = -Math.PI * (0.1 + r() * 0.8); q = (6 + r() * 7) * s; var fx = x + Math.cos(a) * q, fy = y - 14 * s + Math.sin(a) * q; f += greece_bit(fx, fy, 2.7 * s, r, 10); f2 += circ(fx, fy, 0.7 * s); } q_p(L, f, dk ? '#B8405E' : '#E8455E'); q_p(L, f2, dk ? '#D8A868' : '#FFD774');
+  q_p(L, poly([[x - 6.6 * s, y - 11 * s], [x + 6.6 * s, y - 11 * s], [x + 4.6 * s, y], [x - 4.6 * s, y]]), q_lin(L, x - 7 * s, 0, x + 7 * s, 0, [[0, c[2]], [0.45, c[1]], [1, c[0]]])); q_p(L, rrect(x - 7.8 * s, y - 14 * s, 15.6 * s, 3.8 * s, 1 * s), q_lin(L, x - 8 * s, 0, x + 8 * s, 0, [[0, c[2]], [0.45, c[1]], [1, c[0]]])); q_p(L, rect(x - 6.4 * s, y - 10.2 * s, 12.8 * s, 1.1 * s), c[0], 'opacity="0.6"'); }
+// the flag of Greece: nine stripes, blue at top and bottom, and a white cross on blue in the corner
+function greece_flag(L, x, yb, h, w, dk) { var fh = w * 2 / 3, y0 = yb - h + 2, C = dk ? ['#27408C', '#A9B2D8'] : ['#1F5FB4', '#FFFFFF'], k; function wv(u) { return Math.sin(u * 5) * fh * 0.075 * u; } function pc(u0, u1, v0, v1) { var a = [], b = []; for (k = 0; k <= 10; k++) { var u = u0 + (u1 - u0) * k / 10; a.push([x + 1 + u * w, y0 + v0 * fh + wv(u)]); b.unshift([x + 1 + u * w, y0 + v1 * fh + wv(u)]); } return poly(a.concat(b)); }
+  q_p(L, rect(x - 1.1, yb - h, 2.2, h), dk ? '#8A8CB4' : '#D8DEE8'); q_p(L, rect(x + 0.2, yb - h, 0.9, h), dk ? '#5A5C88' : '#A9B5C8'); q_p(L, circ(x, yb - h - 1.6, 2.2), dk ? '#C8A050' : '#D9A640'); q_p(L, pc(0, 1, 0, 1), C[1]); var d = '', i; for (i = 0; i < 9; i += 2) d += pc(0, 1, i / 9, (i + 1) / 9); q_p(L, d, C[0]); q_p(L, pc(0, 5 / 13.5, 0, 5 / 9), C[0]); q_p(L, pc(2 / 13.5, 3 / 13.5, 0, 5 / 9) + pc(0, 5 / 13.5, 2 / 9, 3 / 9), C[1]); q_p(L, pc(0.2, 0.42, 0, 1) + pc(0.78, 1, 0, 1), '#0A1C44', 'opacity="0.13"'); }
+// a white low-domed house of the village. o: x, w, top, base, sx, sy (depth to the right and up), vault, c (colours: wall, side, roof, inset, edge)
+function greece_block(L, o, S) { var x = o.x, w = o.w, t = o.top, b = o.base, x1 = x + w, sx = o.sx, sy = o.sy, c = o.c, vh = o.vh, cx = x + w / 2; q_p(L, poly([[x1 - 0.6, t], [x1 + sx, t - sy], [x1 + sx, b], [x1 - 0.6, b]]), c.side);
+  if (vh) { var a = Math.atan2(sx * vh, sy * w / 2), px = cx - Math.cos(a) * w / 2, py = t - Math.sin(a) * vh, R = n1(w / 2) + ' ' + n1(vh); q_p(L, 'M' + PT(px, py) + 'L' + PT(px + sx, py - sy) + 'A' + R + ' 0 0 1 ' + PT(x1 + sx, t - sy) + 'L' + PT(x1, t) + 'A' + R + ' 0 0 0 ' + PT(px, py) + 'Z', c.vault); q_p(L, 'M' + PT(x, b) + 'V' + n1(t) + 'A' + R + ' 0 0 1 ' + PT(x1, t) + 'V' + n1(b) + 'Z', c.wall); q_k(L, 'M' + PT(x + 0.4, t + 0.6 * S) + 'A' + R + ' 0 0 1 ' + PT(x1 - 0.4, t + 0.6 * S), c.edge, n1(0.8 * S)); }
+  else { q_p(L, poly([[x, t], [x + sx, t - sy], [x1 + sx, t - sy], [x1, t]]), c.roof); if (sy > 2.4 * S && w > 9 * S) { var p = 1.4 * S, q = p * sy / Math.max(sx, 0.1); q_p(L, poly([[x + p * 1.6 + sx * 0.2, t - sy * 0.22], [x + p * 0.6 + sx * 0.86, t - sy * 0.86], [x1 - p + sx * 0.86, t - sy * 0.86], [x1 - p * 0.8 + sx * 0.2, t - sy * 0.22]]), c.inset); } q_p(L, 'M' + PT(x, b) + 'V' + n1(t + S) + 'q0 ' + n1(-S) + ' ' + PT(S, -S) + 'H' + n1(x1 - S) + 'q' + PT(S, 0) + ' ' + PT(S, S) + 'V' + n1(b) + 'Z', c.wall); q_p(L, rect(x + 0.3, t + 2 * S, w - 0.6, 0.9 * S), c.edge); } }
+// a blue church dome on a round drum with small windows. (x, y) is the middle of the drum's foot
+function greece_dome(L, x, y, r, dk, S, big) { var c = dk ? ['#1C2A62', '#2F4A9A', '#5B7ACB', '#565D8E', '#3E4577'] : ['#1A4688', '#2D6BB8', '#7CB0E8', '#FCFBF8', '#C3D0E2'], h = r * 0.42, y0 = y - h, i, d = ''; q_p(L, rect(x - r * 0.9, y0, r * 1.8, h + r * 0.03), q_lin(L, x - r, 0, x + r, 0, [[0, c[3]], [0.55, c[3]], [1, c[4]]])); for (i = -2; i <= 2; i++) { var u = i * 0.4, fx = x + r * 0.9 * Math.sin(u * 1.15), w = r * 0.16 * Math.cos(u * 1.1); d += greece_arch(fx, y - h * 0.18, w, h * 0.58); } q_p(L, d, dk ? '#FFC870' : c[0]);
+  if (big) { q_k(L, d, dk ? '#7A82B4' : '#D8E0EC', n1(1.1 * S)); }
+  var dm = 'M' + PT(x - r, y0) + 'C' + PT(x - r, y0 - r * 0.62) + ' ' + PT(x - r * 0.52, y0 - r * 1.02) + ' ' + PT(x, y0 - r * 1.02) + 'C' + PT(x + r * 0.52, y0 - r * 1.02) + ' ' + PT(x + r, y0 - r * 0.62) + ' ' + PT(x + r, y0) + 'Z'; q_p(L, dm, q_rad(L, x - r * 0.38, y0 - r * 0.68, r * 1.5, [[0, c[2]], [0.34, c[1]], [0.8, c[0]], [1, c[0]]]));
+  if (big) q_clip(L, dm, function () { var rb = ''; for (i = -3; i <= 3; i++) { var k = Math.sin(i * 0.42) * r * 1.02; rb += 'M' + PT(x, y0 - r * 1.02) + 'C' + PT(x + k * 0.62, y0 - r * 0.98) + ' ' + PT(x + k, y0 - r * 0.5) + ' ' + PT(x + k, y0); } q_k(L, rb, c[0], n1(1 * S), 'opacity="0.45"'); q_p(L, 'M' + PT(x - r * 0.72, y0 - r * 0.2) + 'C' + PT(x - r * 0.72, y0 - r * 0.6) + ' ' + PT(x - r * 0.46, y0 - r * 0.86) + ' ' + PT(x - r * 0.22, y0 - r * 0.92) + 'C' + PT(x - r * 0.4, y0 - r * 0.72) + ' ' + PT(x - r * 0.56, y0 - r * 0.5) + ' ' + PT(x - r * 0.6, y0 - r * 0.18) + 'Z', '#FFFFFF', 'opacity="' + (dk ? 0.16 : 0.3) + '"'); });
+  q_p(L, rrect(x - r * 1.05, y0 - r * 0.045, r * 2.1, r * 0.1, r * 0.04), c[3]); q_p(L, rect(x - r * 1.0, y0 + r * 0.05, r * 2, r * 0.04), c[4]); greece_cross(L, x, y0 - r * 1.0, Math.max(5 * S, r * 0.3), dk); }
+// a small cross on a ball, standing on (x, y)
+function greece_cross(L, x, y, h, dk) { var c = dk ? '#C6CCEA' : '#FFFFFF', w = n1(Math.max(0.9, h * 0.13)); q_k(L, seg(x, y, x, y - h) + seg(x - h * 0.27, y - h * 0.64, x + h * 0.27, y - h * 0.64), dk ? '#2A3468' : '#7C93B4', n1(Math.max(0.9, h * 0.13) + 1)); q_k(L, seg(x, y, x, y - h) + seg(x - h * 0.27, y - h * 0.64, x + h * 0.27, y - h * 0.64), c, w); q_p(L, circ(x, y, h * 0.13), c); }
+// the round windmill; its sails turn on the canvas
+function greece_mill(L, x, y, h, w, S, dk) { var c = dk ? ['#6A72A6', '#4A5084', '#343A6C'] : ['#FFFFFF', '#EEF2F8', '#B9C8DE'], t = y - h; q_p(L, poly([[x - w, y], [x - w * 0.84, t], [x + w * 0.84, t], [x + w, y]]), q_lin(L, x - w, 0, x + w, 0, [[0, c[1]], [0.3, c[0]], [0.62, c[1]], [1, c[2]]])); var g = dk ? ['#4A3A4A', '#6A5058'] : ['#8A6038', '#C0935A'], s = '', i; var cap = 'M' + PT(x - w * 1.08, t + 1.4 * S) + 'Q' + PT(x - w * 0.5, t - w * 0.5) + ' ' + PT(x, t - w * 1.2) + 'Q' + PT(x + w * 0.5, t - w * 0.5) + ' ' + PT(x + w * 1.08, t + 1.4 * S) + 'Q' + PT(x, t + 3.6 * S) + ' ' + PT(x - w * 1.08, t + 1.4 * S) + 'Z'; q_p(L, cap, q_lin(L, x - w, 0, x + w, 0, [[0, g[1]], [0.4, g[1]], [1, g[0]]])); for (i = -4; i <= 4; i++) s += 'M' + PT(x + i * 0.3, t - w * 1.1) + 'Q' + PT(x + i * w * 0.12, t - w * 0.5) + ' ' + PT(x + i * w * 0.25, t + 2 * S); q_k(L, s, g[0], n1(0.7 * S), 'opacity="0.7"');
+  q_p(L, greece_arch(x - w * 0.1, y, w * 0.62, h * 0.32), dk ? '#24386E' : '#2D6BB8'); q_p(L, greece_arch(x + w * 0.2, t + h * 0.5, w * 0.34, w * 0.52), dk ? '#FFC870' : '#2E4468'); }
+// a stepped path down a cliff. K: the turning points; it hugs the rock between them
+function greece_steps(L, K, S, dk) { var c = dk ? {st: '#5E5A7C', ln: '#38365A', wl: '#7A80B0', wd: '#4C5284', rt: '#2C2440', rj: '#1C1630'} : {st: '#D8CDBB', ln: '#978B7C', wl: '#FCFBF8', wd: '#C6D0E0', rt: '#8D6C58', rj: '#5E4234'}, legs = [], i, k; for (i = 0; i < K.length - 1; i++) { var A = K[i], B = K[i + 1], sg = [5, 2.4, 6.5, 3.4, 5.6, 2.8, 4][i % 7] * S * Math.min(1, Math.abs(B[0] - A[0]) / (90 * S)), p = []; for (k = 0; k <= 26; k++) { var u = k / 26, e = u * 0.7 + 0.3 * u * u * (3 - 2 * u); p.push([A[0] + (B[0] - A[0]) * u, A[1] + (B[1] - A[1]) * e + sg * Math.sin(Math.PI * u) * (1 - 0.4 * u) + Math.sin(u * 9 + i * 2) * 0.6 * S]); } legs.push(p); }
+  legs.forEach(function (p, i) { var hw = (2.5 + 0.16 * i) * S, up = hw * 1.15, lo = hw * 0.7, n = p.length - 1, last = i === legs.length - 1, m = p[n][0] > p[0][0] ? 1 : -1, a = i ? 2 : 0, b = last ? n : n - 2; function off(d, i0, i1, tp) { var o = []; for (var q = i0; q <= i1; q++) { var f = tp ? Math.min(1, q / 7, (n - q) / 7) : 1; o.push([p[q][0], p[q][1] + (typeof d === 'function' ? d(q) : d) * f + (tp ? tp * (1 - f) : 0)]); } return o; }
+    q_p(L, poly(off(function (q) { return -up - (4.2 + 1.6 * Math.sin(q * 1.3 + i)) * S; }, 0, n, -up).concat(off(-up + 0.5, 0, n).reverse())), dk ? '#0C0618' : '#3E1C16', 'opacity="0.42"');
+    var rw = off(function (q) { return lo + (5 + 1.8 * Math.sin(q * 0.9 + i * 2) + (q % 3) * 0.5) * S; }, a, b, lo), ed = off(lo - 0.5, a, b); q_p(L, poly(ed.concat(rw.slice().reverse())), c.rt); var j = ''; for (k = a + 1; k < b; k++) { var y0 = p[k][1] + lo, y1 = rw[k - a][1]; if (y1 - y0 > 2.6 * S) j += seg(p[k][0], y0 + (k % 2 ? 0 : (y1 - y0) * 0.5), p[k][0] + 0.4 * S, y0 + (y1 - y0) * (k % 2 ? 0.5 : 0.94)) + (k < b - 1 ? seg(p[k][0], (y0 + y1) / 2, p[k + 1][0], (p[k + 1][1] + lo + rw[k + 1 - a][1]) / 2) : ''); } q_k(L, j, c.rj, n1(0.55 * S), 'opacity="0.6"');
+    q_p(L, poly(off(function (q) { return lo + (5.4 + 1.8 * Math.sin(q * 0.9 + i * 2) + (q % 3) * 0.5) * S; }, a, b, lo).concat(off(function (q) { return lo + (8.6 + 1.8 * Math.sin(q * 0.9 + i * 2)) * S; }, a, b, lo).reverse())), dk ? '#0C0618' : '#3E1C16', 'opacity="0.3"');
+    q_p(L, poly(off(-up, 0, n).concat(off(lo, 0, n).reverse())), c.st); if (!last) q_p(L, ell(p[n][0] - m * 0.4 * S, p[n][1] - 0.2 * S, hw * 2.1, hw * 1.35), c.st);
+    j = ''; var acc = 0; for (k = 1; k <= n; k++) { acc += Math.hypot(p[k][0] - p[k - 1][0], p[k][1] - p[k - 1][1]); if (acc > 3.1 * S) { acc = 0; j += seg(p[k][0] + m * 0.7 * S, p[k][1] - up + 0.4, p[k][0] - m * 0.5 * S, p[k][1] + lo - 1.8 * S); } } q_k(L, j, c.ln, n1(0.7 * S)); 
+    var w0 = off(lo - 2 * S, a, b), w1 = off(lo + 0.5 * S, a, b); q_p(L, poly(w0.concat(w1.slice().reverse())), c.wl); q_k(L, pline(w1), c.wd, n1(0.7 * S)); if (!last) { var ex = p[n][0], ey = p[n][1] - 0.2 * S, rx = hw * 2.1 - 0.5 * S, ry = hw * 1.35 - 0.3 * S, arc = 'M' + PT(ex - m * rx * 0.1, ey - ry) + 'A' + n1(rx) + ' ' + n1(ry) + ' 0 0 ' + (m > 0 ? 1 : 0) + ' ' + PT(ex + m * rx * 0.25, ey + ry * 0.97), nl = legs[i + 1][3]; arc += 'L' + PT(nl[0], nl[1] + (2.66 + 0.16 * i) * 0.7 * S - 0.8 * S); q_k(L, arc, c.wd, n1(2.6 * S)); q_k(L, arc, c.wl, n1(1.8 * S)); } });
+  return legs; }
+// a donkey with a saddle rug, standing on (x, y), with a rider when o.rider
+function greece_donkey(L, x, y, s, m, dk, c, rider) { var b = dk ? '#2E2638' : '#6E5A50', b2 = dk ? '#463C52' : '#94796A', P = function (p) { return poly(p.map(function (q) { return [x + m * q[0] * s, y + q[1] * s]; })); }; q_p(L, ell(x, y, 8 * s, 1.4 * s), '#1A0A10', 'opacity="0.3"'); q_k(L, seg(x - m * 4.6 * s, y - 6 * s, x - m * 5.2 * s, y) + seg(x - m * 3 * s, y - 6 * s, x - m * 2.8 * s, y) + seg(x + m * 3 * s, y - 6 * s, x + m * 2.6 * s, y) + seg(x + m * 4.4 * s, y - 6 * s, x + m * 5 * s, y), b, n1(1.3 * s)); q_p(L, P([[-6, -10], [-3, -10.6], [3, -10.4], [5.4, -11], [8, -15], [9.4, -15.4], [12.6, -11.8], [11.8, -10.6], [8.6, -11.8], [6.4, -7], [5, -5], [-4.6, -5], [-6.2, -7]]) + P([[8, -14.6], [7.2, -18.6], [8.8, -15.6]]) + P([[9, -15], [9.2, -19], [10, -15.2]]), b2); q_k(L, 'M' + PT(x - m * 6 * s, y - 9.4 * s) + 'q' + PT(-m * 1.6 * s, 2 * s) + ' ' + PT(-m * 1.2 * s, 5 * s), b, n1(0.9 * s)); q_p(L, P([[-3.4, -11], [2.6, -11], [3, -6], [-3.6, -6]]), c); q_p(L, P([[-3.5, -7.4], [2.9, -7.4], [3, -6.4], [-3.6, -6.4]]), dk ? '#A08A5A' : '#F2D38A'); if (rider) { q_p(L, P([[-2, -11], [-1.8, -17], [1.4, -17], [1.8, -11]]), dk ? '#7A80B0' : '#F7F3EA'); q_p(L, P([[0.2, -12], [2.4, -11.4], [3.4, -6], [2, -5.8]]), dk ? '#26325E' : '#34507E'); q_p(L, circ(x - m * 0.1 * s, y - 18.6 * s, 1.7 * s), dk ? '#7A5A5A' : '#C98F6C'); q_p(L, P([[-3, -19.2], [2.8, -19.2], [1.4, -21.2], [-1.6, -21.2]]), dk ? '#A08A6A' : '#EBCF94'); } }
+// a wooden fishing boat, afloat at y. bl: half its length, m: which way the bow points
+function greece_boat(L, x, y, bl, m, c, dk, mast) { var h = bl * 0.36, P = function (p) { return p.map(function (q) { return [x + m * q[0] * bl, y + q[1] * h]; }); }, W1 = dk ? '#8E94C0' : '#FFFFFF', wd = dk ? '#4C3E48' : '#B27A46'; q_p(L, poly([[x - bl, y + h * 0.1], [x + bl, y + h * 0.1], [x + bl * 0.7, y + h * 0.95], [x - bl * 0.76, y + h * 0.95]]), dk ? '#070C26' : '#083A6E', 'opacity="0.4"'); if (mast) { q_k(L, seg(x + m * bl * 0.2, y - h * 0.8, x + m * bl * 0.2, y - h * 4.4) + seg(x + m * bl * 0.2, y - h * 1.6, x - m * bl * 0.62, y - h * 2.3), wd, n1(bl * 0.06)); q_k(L, seg(x + m * bl * 0.2, y - h * 4.3, x + m * bl * 1.02, y - h * 1.5) + seg(x + m * bl * 0.2, y - h * 4.3, x - m * bl * 0.92, y - h * 1), dk ? '#5A5C88' : '#7C8CA6', n1(bl * 0.022)); }
+  q_p(L, rrect(x - bl * (m > 0 ? 0.52 : 0.02), y - h * 2.2, bl * 0.54, h * 1.7, bl * 0.05), W1); q_p(L, rrect(x - bl * (m > 0 ? 0.58 : 0.08), y - h * 2.45, bl * 0.66, h * 0.36, bl * 0.05), c); q_p(L, rect(x - bl * (m > 0 ? 0.42 : -0.08), y - h * 1.85, bl * 0.14, h * 0.62) + rect(x - bl * (m > 0 ? 0.2 : -0.28), y - h * 1.85, bl * 0.14, h * 0.62), dk ? '#FFC870' : '#2E4468'); var p = P([[-1, -1.15], [0.3, -0.92], [0.8, -1.2], [1.12, -1.75], [0.98, -0.6], [0.78, 0.1], [-0.84, 0.1], [-0.95, -0.4]]), hull = 'M' + PT(p[0][0], p[0][1]) + 'Q' + PT(p[1][0], p[1][1] + h * 0.1) + ' ' + PT(p[2][0], p[2][1]) + 'L' + PT(p[3][0], p[3][1]) + 'Q' + PT(p[4][0], p[4][1]) + ' ' + PT(p[5][0], p[5][1]) + 'L' + PT(p[6][0], p[6][1]) + 'Q' + PT(p[7][0], p[7][1]) + ' ' + PT(p[0][0], p[0][1]) + 'Z'; q_p(L, hull, W1);
+  q_clip(L, hull, function () { q_p(L, poly(P([[-1.1, -0.1], [1.2, -0.3], [1.2, 0.3], [-1.1, 0.3]])), c); q_k(L, 'M' + PT(x - m * bl, y - h * 0.92) + 'Q' + PT(x + m * bl * 0.3, y - h * 0.58) + ' ' + PT(x + m * bl * 1.12, y - h * 1.5), c, n1(h * 0.2)); q_p(L, rect(x - bl * 1.2, y - h * 0.24, bl * 2.4, h * 0.12), dk ? '#5A5C88' : '#C3D0E2'); }); q_k(L, seg(x - bl * 1.02, y + h * 0.16, x + bl * 0.98, y + h * 0.16), '#FFFFFF', n1(bl * 0.04), 'opacity="' + (dk ? 0.3 : 0.65) + '"'); }
+// a big wooden door in a stone surround. (x, y) is the middle of the doorstep
+function greece_door(L, x, y, w, h, s, dk) { var b = dk ? ['#2C478C', '#4767B4', '#18275A', '#6A86CC'] : ['#2A69B4', '#4A8CD6', '#164482', '#8DBCEB'], st = dk ? ['#8E91BA', '#62669A'] : ['#EFE6D6', '#C6B79F'], e = 4.4 * s, r = w / 2, fy = y - h + r + 0.5 * s, i, d = '', a;
+  q_p(L, greece_arch(x + 2.4 * s, y, w + 2 * e, h + e - 1.4 * s), dk ? '#0C1030' : '#5E76A4', 'opacity="0.28"'); q_p(L, greece_arch(x, y, w + 2 * e, h + e), st[0]);
+  for (i = y - 9 * s; i > fy + 3 * s; i -= 9.5 * s) d += seg(x - r - e + 0.4 * s, i, x - r, i) + seg(x + r, i - 2 * s, x + r + e - 0.4 * s, i - 2 * s); for (i = 1; i < 9; i++) { a = Math.PI * (1 + i / 9); d += seg(x + Math.cos(a) * (r + 0.4 * s), fy + Math.sin(a) * (r + 0.4 * s), x + Math.cos(a) * (r + e - 0.5 * s), fy + Math.sin(a) * (r + e - 0.5 * s)); } q_k(L, d, st[1], n1(0.8 * s));
+  q_p(L, greece_arch(x, y, w, h), b[2]); q_p(L, greece_arch(x + 0.7 * s, y, w - 1.4 * s, h - 1.4 * s), q_lin(L, x - r, 0, x + r, 0, [[0, b[1]], [0.55, b[0]], [1, b[0]]])); var g = r - 3 * s;
+  q_p(L, 'M' + PT(x - g, fy) + 'A' + n1(g) + ' ' + n1(g) + ' 0 0 1 ' + PT(x + g, fy) + 'Z', dk ? q_rad(L, x, fy, g * 1.1, [[0, '#FFE9B0'], [1, '#F0A84C']]) : '#24406C'); d = 'M' + PT(x - g * 0.4, fy) + 'A' + n1(g * 0.4) + ' ' + n1(g * 0.4) + ' 0 0 1 ' + PT(x + g * 0.4, fy); for (i = 1; i < 5; i++) { a = Math.PI * (1 + i / 5); d += seg(x + Math.cos(a) * g * 0.4, fy + Math.sin(a) * g * 0.4, x + Math.cos(a) * g, fy + Math.sin(a) * g); } q_k(L, d, b[0], n1(1.1 * s)); q_p(L, rect(x - r + 0.7 * s, fy - 0.4 * s, w - 1.4 * s, 2.4 * s), b[3]);
+  var hh = y - fy, d2 = '', pw = w * 0.3; d = ''; [-1, 1].forEach(function (m) { var px = x + m * w * 0.245 - pw / 2; [[0.12, 0.36], [0.55, 0.36]].forEach(function (q) { d += rrect(px, fy + hh * q[0], pw, hh * q[1], 1 * s); d2 += 'M' + PT(px + 1 * s, fy + hh * (q[0] + q[1])) + 'h' + n1(pw - 1 * s) + 'v' + n1(-hh * q[1] + 1 * s); }); }); q_p(L, d, b[2], 'opacity="0.55"'); q_k(L, d2, b[3], n1(0.8 * s), 'opacity="0.8"'); q_k(L, seg(x, fy + 2.4 * s, x, y), b[2], n1(1.2 * s)); q_p(L, circ(x - 2.6 * s, y - hh * 0.5, 1.2 * s) + circ(x + 2.6 * s, y - hh * 0.5, 1.2 * s), dk ? '#D8B468' : '#E2B550'); }
+// a deep-set window with open louvered shutters and a stone sill, a box of geraniums on it with o.box
+function greece_win(L, x, y, w, h, s, dk, r, o) { var b = dk ? ['#2C478C', '#4767B4', '#18275A'] : ['#2F70BC', '#5595DC', '#164482'], sw = w * 0.62, i, d = '', m = x + w / 2; q_p(L, rect(x - sw + 1.6 * s, y + 2 * s, w + 2 * sw, h), dk ? '#0C1030' : '#5E76A4', 'opacity="0.24"'); q_p(L, rrect(x - 1.8 * s, y - 1.8 * s, w + 3.6 * s, h + 2 * s, 1 * s), dk ? '#8E91BA' : '#E4E9F2'); q_p(L, rect(x, y, w, h), dk ? q_lin(L, 0, y, 0, y + h, [[0, '#FFDE96'], [1, '#F2A850']]) : q_lin(L, x, y, x + w, y + h, [[0, '#1E3658'], [0.5, '#36557F'], [1, '#22395C']]));
+  if (dk) q_p(L, 'M' + PT(x, y) + 'h' + n1(w * 0.3) + 'q' + PT(-w * 0.06, h * 0.5) + ' ' + PT(-w * 0.3, h * 0.72) + 'Z' + 'M' + PT(x + w, y) + 'h' + n1(-w * 0.3) + 'q' + PT(w * 0.06, h * 0.5) + ' ' + PT(w * 0.3, h * 0.72) + 'Z', '#FFF3D2', 'opacity="0.55"'); else q_p(L, poly([[x + w * 0.12, y + h], [x + w * 0.5, y], [x + w * 0.78, y], [x + w * 0.4, y + h]]), '#9CC4EA', 'opacity="0.28"');
+  q_p(L, rect(x, y, w, 1.8 * s) + rect(x, y, 1.4 * s, h), '#0A1430', 'opacity="0.35"'); q_k(L, seg(m, y, m, y + h) + seg(x, y + h * 0.36, x + w, y + h * 0.36), b[0], n1(1.5 * s)); q_k(L, rect(x, y, w, h), b[0], n1(1.4 * s));
+  [-1, 1].forEach(function (g) { var a = g < 0 ? x - sw - 0.8 * s : x + w + 0.8 * s; q_p(L, rrect(a, y - 0.6 * s, sw, h + 1.2 * s, 0.8 * s), q_lin(L, a, 0, a + sw, 0, [[0, g < 0 ? b[1] : b[0]], [1, g < 0 ? b[0] : b[2]]])); d = ''; for (i = y + 3 * s; i < y + h - 2 * s; i += 2.5 * s) if (Math.abs(i - y - h * 0.52) > 1.6 * s) d += seg(a + 1.8 * s, i, a + sw - 1.8 * s, i); q_k(L, d, b[2], n1(0.9 * s), 'opacity="0.75"'); });
+  q_p(L, rrect(x - 4 * s, y + h, w + 8 * s, 3.4 * s, 0.8 * s), dk ? '#9A9EC8' : '#FFFFFF'); q_p(L, rect(x - 3 * s, y + h + 3.4 * s, w + 6 * s, 1.6 * s), dk ? '#1A2048' : '#7288B0', 'opacity="0.4"');
+  if (o && o.box) { var by = y + h, g1 = '', g2 = '', f = '', f2 = ''; for (i = 0; i < 26; i++) { var t = r(), lx = x - 2 * s + t * (w + 4 * s), l = greece_lf(lx, by - 2.6 * s, (3.4 + r() * 3.4) * s, 1.5 * s, -Math.PI / 2 + (t - 0.5) * 2.4 + (r() - 0.5) * 1.2); if (i % 3) g1 += l; else g2 += l; } for (i = 0; i < 9; i++) { lx = x + r() * w; var ly = by - (4.4 + r() * 4) * s; f += circ(lx, ly, 1.5 * s) + circ(lx + 1.4 * s, ly + 0.7 * s, 1.2 * s); f2 += circ(lx + 0.3 * s, ly - 0.4 * s, 0.7 * s); } q_p(L, g1, dk ? '#22503E' : '#3C8A48'); q_p(L, g2, dk ? '#34694C' : '#6CB057'); q_p(L, f, dk ? '#B8405E' : '#E8455E'); q_p(L, f2, dk ? '#D8788E' : '#FF9AA8'); q_p(L, rrect(x - 2.6 * s, by - 3.4 * s, w + 5.2 * s, 5.4 * s, 1 * s), q_lin(L, 0, by - 3.4 * s, 0, by + 2 * s, [[0, dk ? '#8A5846' : '#D98556'], [1, dk ? '#5E3A36' : '#A9592F']])); } }
+// a lantern: (x, y) is the top of its cap
+function greece_lan(L, x, y, s, dk) { var m = dk ? '#1A2044' : '#234068', m2 = dk ? '#3C4880' : '#4A74A8'; q_p(L, poly([[x - 3.6 * s, y + 4 * s], [x + 3.6 * s, y + 4 * s], [x + 2.6 * s, y + 13 * s], [x - 2.6 * s, y + 13 * s]]), dk ? q_lin(L, 0, y + 4 * s, 0, y + 13 * s, [[0, '#FFE6A4'], [1, '#FFB850']]) : '#F6EBC8'); if (!dk) q_p(L, poly([[x + 0.6 * s, y + 4 * s], [x + 3.6 * s, y + 4 * s], [x + 2.6 * s, y + 13 * s], [x + 0.6 * s, y + 13 * s]]), '#CBBE98'); q_k(L, seg(x - 3.6 * s, y + 4 * s, x - 2.6 * s, y + 13 * s) + seg(x + 3.6 * s, y + 4 * s, x + 2.6 * s, y + 13 * s) + seg(x, y + 4 * s, x, y + 13 * s), m, n1(0.9 * s)); q_p(L, 'M' + PT(x - 4.8 * s, y + 4.4 * s) + 'Q' + PT(x - 3 * s, y + 1.4 * s) + ' ' + PT(x, y) + 'Q' + PT(x + 3 * s, y + 1.4 * s) + ' ' + PT(x + 4.8 * s, y + 4.4 * s) + 'Z' + rrect(x - 3.2 * s, y + 12.6 * s, 6.4 * s, 1.8 * s, 0.6 * s), m); q_k(L, seg(x - 3 * s, y + 3.2 * s, x - 0.4 * s, y + 1 * s), m2, n1(0.7 * s)); }
+// a lantern on an iron arm fixed to the wall at (x, y), reaching out to side m
+function greece_lamp(L, x, y, s, dk, m) { var c = dk ? '#1A2044' : '#234068'; if (dk) q_glow(L, x + m * 10 * s, y + 9 * s, 34 * s, '#FFC36A', 0.5); q_p(L, rrect(x - 1.5 * s, y - 4 * s, 3 * s, 12 * s, 1 * s), c); q_k(L, seg(x, y - 1 * s, x + m * 11 * s, y - 1 * s) + 'M' + PT(x, y + 6 * s) + 'Q' + PT(x + m * 5 * s, y + 5 * s) + ' ' + PT(x + m * 6.5 * s, y - 1 * s) + seg(x + m * 10 * s, y - 1 * s, x + m * 10 * s, y + 1.6 * s), c, n1(1.2 * s)); greece_lan(L, x + m * 10 * s, y + 1.2 * s, s, dk); }
+// a lemon tree in a clay jar. (x, y) is the foot of the jar, h the whole height
+function greece_lemon(L, x, y, h, s, r, dk, sh) { var i, a, q, t, d = ['', '', ''], C = dk ? ['#1C4636', '#2A5C46', '#3F7A58'] : ['#2C6B3C', '#4A9450', '#86C06A'], ty = y - h * 0.68, R = h * 0.3, f = '', f2 = ''; q_p(L, ell(x + 4 * s, y, 11 * s, 2 * s), sh); q_k(L, 'M' + PT(x, y - 14 * s) + 'Q' + PT(x - 1.6 * s, y - h * 0.4) + ' ' + PT(x + 0.6 * s, ty) + 'M' + PT(x - 0.6 * s, y - h * 0.42) + 'L' + PT(x + 5 * s, ty) + 'M' + PT(x - 0.4 * s, y - h * 0.46) + 'L' + PT(x - 5 * s, ty), dk ? '#4A382E' : '#8A6544', n1(2 * s));
+  q_p(L, q_blob(x, ty, R, R * 0.92, r, 11) + q_blob(x - R * 0.35, ty + R * 0.3, R * 0.6, R * 0.5, r, 8), C[0]); for (i = 0; i < 95; i++) { a = r() * 6.283; q = Math.sqrt(r()) * R; var lx = x + Math.cos(a) * q, ly = ty + Math.sin(a) * q * 0.92; t = greece_lf(lx, ly, (4.4 + r() * 2.6) * s, 1.7 * s, a + (r() - 0.5) * 1.6); d[lx - x + (ly - ty) < -R * 0.1 && i % 2 ? 2 : i % 4 ? 1 : 0] += t; } q_p(L, d[1], C[1]); q_p(L, d[2], C[2]); q_p(L, d[0], C[0]);
+  for (i = 0; i < 9; i++) { a = i * 2.4 + r(); q = R * (0.25 + r() * 0.6); lx = x + Math.cos(a) * q; ly = ty + Math.sin(a) * q * 0.85; f += 'M' + PT(lx, ly - 2.6 * s) + 'q' + PT(2.6 * s, 0.6 * s) + ' ' + PT(2 * s, 3.2 * s) + 'q' + PT(-0.8 * s, 2 * s) + ' ' + PT(-2 * s, 2.6 * s) + 'q' + PT(-1.6 * s, -0.8 * s) + ' ' + PT(-2.2 * s, -2.8 * s) + 'q' + PT(-0.2 * s, -2.4 * s) + ' ' + PT(2.2 * s, -3 * s) + 'Z'; f2 += circ(lx - 0.7 * s, ly - 0.6 * s, 0.7 * s); } q_p(L, f, dk ? '#C9A648' : '#FFD23E'); q_p(L, f2, '#FFF3B4', 'opacity="' + (dk ? 0.4 : 0.9) + '"');
+  var c = dk ? ['#4E2E30', '#7C4C3E', '#96604C'] : ['#A4552F', '#CB7647', '#E39A68']; q_p(L, 'M' + PT(x - 6 * s, y - 16 * s) + 'Q' + PT(x - 11 * s, y - 9 * s) + ' ' + PT(x - 5.4 * s, y) + 'H' + n1(x + 5.4 * s) + 'Q' + PT(x + 11 * s, y - 9 * s) + ' ' + PT(x + 6 * s, y - 16 * s) + 'Z', q_lin(L, x - 9 * s, 0, x + 9 * s, 0, [[0, c[2]], [0.4, c[1]], [1, c[0]]])); q_p(L, rrect(x - 7.4 * s, y - 18 * s, 14.8 * s, 3.4 * s, 1.2 * s), q_lin(L, x - 8 * s, 0, x + 8 * s, 0, [[0, c[2]], [0.4, c[1]], [1, c[0]]])); q_k(L, 'M' + PT(x - 7.8 * s, y - 11 * s) + 'q' + PT(7.8 * s, 2.4 * s) + ' ' + PT(15.6 * s, 0), c[0], n1(0.9 * s), 'opacity="0.7"'); }
+// a lane of gray flagstones with whitewashed joints, between y0 (far edge) and y1
+function greece_flags(L, x0, x1, y0, y1, s, r, dk) { q_p(L, rect(x0, y0, x1 - x0, y1 - y0), q_lin(L, 0, y0, 0, y1, dk ? [[0, '#5C639A'], [1, '#6E76AC']] : [[0, '#E3E7EE'], [0.3, '#F7F5EF'], [1, '#FFFFFF']])); var y = y0 + 2 * s, h = 5.6 * s, d = ['', '', '']; while (y < y1) { for (var x = x0 - r() * 14 * s; x < x1;) { var w = h * (1.5 + r() * 1.7), g = 0.9 * s + h * 0.07, j = h * 0.16, a = x + g, b = x + w - g, t = y + g * 0.6, e = y + h - g * 0.6, m = (a + b) / 2, z = function () { return (r() - 0.5) * j; }; if (b > x0 + 2 && a < x1 - 2) { a = Math.max(a, x0); b = Math.min(b, x1); d[Math.floor(r() * 2.99)] += 'M' + PT(a + z(), t + h * 0.22) + 'Q' + PT(a, t) + ' ' + PT(a + h * 0.3, t + z()) + 'L' + PT(m, t + z() * 0.8) + 'L' + PT(b - h * 0.26, t + z()) + 'Q' + PT(b, t) + ' ' + PT(b + z(), t + h * 0.3) + 'L' + PT(b + z(), e - h * 0.26) + 'Q' + PT(b, e) + ' ' + PT(b - h * 0.3, e + z()) + 'L' + PT(a + h * 0.3, e + z()) + 'Q' + PT(a, e) + ' ' + PT(a + z(), e - h * 0.28) + 'Z'; } x += w; } y += h; h *= 1.34; } var c = dk ? ['#474C80', '#3F4476', '#50568C'] : ['#C4BFB6', '#B5B2AE', '#D3CCBF']; d.forEach(function (p, i) { q_p(L, p, c[i]); }); }
+// a slatted blue bench seen from the front, standing on y
+function greece_bench(L, x, y, w, s, dk, sh) { var b = dk ? ['#2C478C', '#4767B4', '#18275A'] : ['#2F70BC', '#5E9CE0', '#1B4A8C'], i, d = ''; q_p(L, ell(x + w / 2 + 2 * s, y, w * 0.54, 2.2 * s), sh); q_p(L, rect(x + 3 * s, y - 10 * s, 2.6 * s, 10 * s) + rect(x + w - 5.6 * s, y - 10 * s, 2.6 * s, 10 * s) + rect(x + 1.6 * s, y - 25 * s, 2.6 * s, 16 * s) + rect(x + w - 4.2 * s, y - 25 * s, 2.6 * s, 16 * s), b[2]); for (i = 0; i < 3; i++) d += rrect(x, y - (25 - i * 4.6) * s, w, 3.2 * s, 1 * s); q_p(L, d, b[0]); q_p(L, rrect(x - 1.6 * s, y - 11.4 * s, w + 3.2 * s, 3.4 * s, 1.2 * s), b[1]); q_p(L, rect(x, y - 8 * s, w, 1.4 * s), b[2]);
+  var c = dk ? ['#8A8EBA', '#B0507E', '#D8B468'] : ['#FFFFFF', '#E0528F', '#F6C75A']; [[0.24, -0.12, 0], [0.42, 0.14, 1]].forEach(function (q) { var cx = x + w * q[0], cy = y - 17 * s; q_g(L, 'transform="rotate(' + n1(q[1] * 60) + ' ' + PT(cx, cy) + ')"', function () { q_p(L, 'M' + PT(cx - 5.4 * s, cy - 5.4 * s) + 'q' + PT(5.4 * s, 1.4 * s) + ' ' + PT(10.8 * s, 0) + 'q' + PT(-1.2 * s, 5.4 * s) + ' ' + PT(0, 10.8 * s) + 'q' + PT(-5.4 * s, -1.2 * s) + ' ' + PT(-10.8 * s, 0) + 'q' + PT(1.2 * s, -5.4 * s) + ' ' + PT(0, -10.8 * s) + 'Z', c[q[2]]); q_k(L, seg(cx - 2.4 * s, cy - 4.6 * s, cx - 2.4 * s, cy + 5 * s) + seg(cx + 2.4 * s, cy - 4.6 * s, cx + 2.4 * s, cy + 5 * s), q[2] ? c[2] : b[0], n1(1.1 * s)); }); }); }
+// a tall clay storage jar standing on (x, y)
+function greece_jar(L, x, y, h, dk, sh) { var c = dk ? ['#4A2E34', '#75493E', '#8E5C4A'] : ['#9A5030', '#C6764A', '#DE9A6C'], w = h * 0.3; q_p(L, ell(x + w * 0.3, y, w * 0.9, h * 0.05), sh); q_k(L, 'M' + PT(x - w * 0.4, y - h * 0.9) + 'Q' + PT(x - w * 1.25, y - h * 0.86) + ' ' + PT(x - w * 0.82, y - h * 0.62) + 'M' + PT(x + w * 0.4, y - h * 0.9) + 'Q' + PT(x + w * 1.25, y - h * 0.86) + ' ' + PT(x + w * 0.82, y - h * 0.62), c[0], n1(h * 0.055)); q_p(L, 'M' + PT(x - w * 0.36, y - h * 0.97) + 'C' + PT(x - w * 0.3, y - h * 0.78) + ' ' + PT(x - w, y - h * 0.78) + ' ' + PT(x - w * 0.98, y - h * 0.52) + 'C' + PT(x - w * 0.96, y - h * 0.26) + ' ' + PT(x - w * 0.5, y - h * 0.1) + ' ' + PT(x - w * 0.42, y) + 'H' + n1(x + w * 0.42) + 'C' + PT(x + w * 0.5, y - h * 0.1) + ' ' + PT(x + w * 0.96, y - h * 0.26) + ' ' + PT(x + w * 0.98, y - h * 0.52) + 'C' + PT(x + w, y - h * 0.78) + ' ' + PT(x + w * 0.3, y - h * 0.78) + ' ' + PT(x + w * 0.36, y - h * 0.97) + 'Z', q_lin(L, x - w, 0, x + w, 0, [[0, c[2]], [0.4, c[1]], [1, c[0]]])); q_p(L, rrect(x - w * 0.52, y - h, w * 1.04, h * 0.06, h * 0.03), c[2]); q_k(L, 'M' + PT(x - w * 0.94, y - h * 0.6) + 'q' + PT(w * 0.94, h * 0.07) + ' ' + PT(w * 1.88, 0) + 'M' + PT(x - w * 0.95, y - h * 0.44) + 'q' + PT(w * 0.95, h * 0.07) + ' ' + PT(w * 1.9, 0), c[0], n1(h * 0.022), 'opacity="0.7"'); }
+// a church bell hanging still (the moving ones are drawn on the canvas)
+function greece_bell(L, x, y, w, dk) { q_k(L, seg(x, y - w * 0.4, x, y - w * 0.2), dk ? '#2A2030' : '#4A3A2A', n1(w * 0.06)); q_p(L, 'M' + PT(x - w * 0.12, y - w * 0.22) + 'Q' + PT(x - w * 0.17, y + w * 0.1) + ' ' + PT(x - w * 0.3, y + w * 0.28) + 'H' + n1(x + w * 0.3) + 'Q' + PT(x + w * 0.17, y + w * 0.1) + ' ' + PT(x + w * 0.12, y - w * 0.22) + 'Q' + PT(x, y - w * 0.32) + ' ' + PT(x - w * 0.12, y - w * 0.22) + 'Z', q_lin(L, x - w * 0.3, 0, x + w * 0.3, 0, dk ? [[0, '#7A5A2A'], [0.45, '#C8A050'], [1, '#6A4A22']] : [[0, '#9A6A26'], [0.45, '#F0C460'], [1, '#8A5A1E']])); q_p(L, circ(x, y + w * 0.32, w * 0.06), dk ? '#5A4220' : '#7A5420'); }
+// the windmill's eight canvas sails standing still, for the still picture
+function greece_sails(L, x, y, r, u, dk) { var a, b, c, p = '', p2 = '', w = '', rim = [], i; for (i = 0; i < 8; i++) { a = i * Math.PI / 4 + 0.2; b = a + 0.75; c = a + 0.3; rim.push([x + Math.cos(a) * r, y + Math.sin(a) * r]); w += seg(x, y, x + Math.cos(a) * r, y + Math.sin(a) * r); p += 'M' + PT(x + Math.cos(a) * r * 0.16, y + Math.sin(a) * r * 0.16) + 'L' + PT(x + Math.cos(a) * r * 0.97, y + Math.sin(a) * r * 0.97) + 'Q' + PT(x + Math.cos(c) * r * 0.72, y + Math.sin(c) * r * 0.72) + ' ' + PT(x + Math.cos(b) * r * 0.42, y + Math.sin(b) * r * 0.42) + 'Z'; p2 += poly([[x + Math.cos(a + 0.2) * r * 0.24, y + Math.sin(a + 0.2) * r * 0.24], [x + Math.cos(a + 0.13) * r * 0.62, y + Math.sin(a + 0.13) * r * 0.62], [x + Math.cos(b - 0.05) * r * 0.4, y + Math.sin(b - 0.05) * r * 0.4]]); } q_k(L, pline(rim.concat([rim[0]])), dk ? '#A096BE' : '#6E5640', n1(0.6 * u), 'opacity="0.45"'); q_p(L, p, dk ? '#B0B4D6' : '#FCF8EE'); q_p(L, p2, dk ? '#787CAA' : '#D8CDB8', 'opacity="0.6"'); q_k(L, w, dk ? '#3A3048' : '#6E5640', n1(1.3 * u)); q_p(L, circ(x, y, 2.6 * u), dk ? '#3A3048' : '#6E5640'); }
 var greece_C = {
-  L: {haze: 'rgba(255,240,222,0.9)', cloud: 'rgba(255,255,255,0.82)', glare: 'rgba(255,250,236,0.5)', sun: '#FFF8E2',
-    spk: 'rgba(255,255,255,0.92)', thera: '#9AB3CD', kam: '#6E6676', rock: '#7A4636', band1: '#B8987A', band2: '#4A302C', rshade: 'rgba(40,14,20,0.34)', strata: 'rgba(72,34,30,0.34)', foam: 'rgba(255,255,255,0.8)',
-    mwall: '#FCFBF8', past1: '#F4CF92', past2: '#F3B6A6', mshade: 'rgba(58,82,156,0.24)', pool: '#55CFE0', haze2: 'rgba(214,232,248,0.55)', stone: '#B9B1A4', bronze: '#B88A3E', rail: 'rgba(40,52,86,0.55)', wood: '#8A6648',
-    wall: '#FCFBF8', nShade: '#C3D0E2', blue: '#2F6DB8', leaf: '#3F8A4C', fl: '#DA338A', terra: '#C6764A', navy: '#1E4C90', win: '#2E4468', line: 'rgba(80,104,140,0.38)', wire: 'rgba(70,60,60,0.5)'},
-  D: {haze: 'rgba(196,104,148,0.42)', cloud: 'rgba(150,140,200,0.35)', glare: 'rgba(200,210,255,0.2)', sun: '#FFF4D8',
-    spk: 'rgba(255,196,110,0.92)', thera: '#2C2E5A', kam: '#1C1E3E', rock: '#2E2440', band1: '#4A3E5E', band2: '#1A1428', rshade: 'rgba(6,4,22,0.36)', strata: 'rgba(4,2,16,0.4)', foam: 'rgba(210,220,255,0.4)',
-    mwall: '#5A6192', past1: '#6E5F7C', past2: '#6A5276', mshade: 'rgba(8,8,36,0.4)', pool: '#2F8CB4', haze2: 'rgba(30,34,80,0.45)', stone: '#47425C', bronze: '#A07A3A', rail: 'rgba(10,10,30,0.6)', wood: '#3A2A2A',
-    wall: '#565D8E', nShade: '#40467A', blue: '#3450A0', leaf: '#2A5440', fl: '#A23578', terra: '#7C4C3E', navy: '#202F66', win: '#FFC870', line: 'rgba(20,20,50,0.4)', wire: 'rgba(20,16,30,0.6)'}
+  L: {leaf: '#3F8A4C', leaf2: '#6CB057', fl: '#E0388E', fl2: '#B01C6C', wire: 'rgba(60,58,72,0.7)'},
+  D: {leaf: '#24523E', leaf2: '#34694C', fl: '#A8327A', fl2: '#6E1F55', wire: 'rgba(14,14,34,0.8)'}
 };
 SCENES.greece = function (W, H, dk, rnd) {
-  var ph = H > W, C = greece_C[dk ? 'D' : 'L'], i, j, k, x, y, v, r;
-  var far = Lay(14), bg = Lay(0), mid = Lay(0), near = Lay(0);
-  var u = ph ? 0.72 : Math.max(0.62, Math.min(1.1, H / 820)), S = u, hz = H * (ph ? 0.4 : 0.46), p1 = Math.round(hz / H * 100);
-  var sky = dk ? 'linear-gradient(180deg,#0E1838 0%,#1D2A5A ' + Math.round(p1 * 0.62) + '%,#6A3E62 ' + p1 + '%,#0E1838 100%)' : 'linear-gradient(180deg,#8EC9F0 0%,#D8EEFA ' + Math.round(p1 * 0.62) + '%,#FFF2DC ' + p1 + '%,#FFF2DC 100%)';
-  var sea = dk ? 'linear-gradient(180deg,#3A3C70 0%,#1E2858 5%,#141E4A 35%,#0B1434 100%)' : 'linear-gradient(180deg,#8CC0E2 0%,#3C88C6 5%,#1B69AC 38%,#0D4E8C 100%)';
-  var sun = [W * (ph ? 0.24 : 0.535), H * (ph ? 0.17 : 0.1), (ph ? 22 : 30) * u], moon = [W * (ph ? 0.3 : 0.52), H * (ph ? 0.16 : 0.09), (ph ? 15 : 19) * u], setX = W * 0.27;
-  var G = {a: '', b: '', c: '', d: '', e: '', f: '', g: '', h: ''}, M = {a: '', b: '', c: '', d: '', e: '', f: '', g: '', h: ''}, N = {a: '', b: '', c: '', d: '', e: '', f: '', g: '', h: ''};
-  var gS = '', gT = '', mRail = '', mWood = '', lines = '', wires = '', wins = [], O = greece_occ(W, H + 60, 2);
+  var ph = H > W, C = greece_C[dk ? 'D' : 'L'], i, k, x, y, v, r, R = SR(ph ? 77 : 41), RL = SR(5);
+  var far = Lay(0), bg = Lay(0), mid = Lay(0), L = Lay(0);
+  var u = ph ? 0.72 : Math.max(0.62, Math.min(1.1, H / 820)), S = u, hz = H * (ph ? 0.4 : 0.46), p1 = Math.round(hz / H * 100), sh = dk ? 'rgba(8,10,40,0.42)' : 'rgba(52,72,120,0.26)';
+  var sky = dk ? 'linear-gradient(180deg,#0E1838 0%,#1D2A5A ' + Math.round(p1 * 0.62) + '%,#6A3E62 ' + p1 + '%,#0E1838 100%)' : 'linear-gradient(180deg,#86C4EE 0%,#CFE9FA ' + Math.round(p1 * 0.62) + '%,#FFF0D8 ' + p1 + '%,#FFF2DC 100%)';
+  var sea = dk ? 'linear-gradient(180deg,#6E4A78 0%,#3A3A6C 7%,#182252 34%,#0B1434 100%)' : 'linear-gradient(180deg,#A9D0E8 0%,#62A6D6 6%,#2E7DBF 26%,#155F9F 62%,#0D4E8C 100%)';
+  var sun = [W * (ph ? 0.24 : 0.535), H * (ph ? 0.17 : 0.1), (ph ? 22 : 30) * u], moon = [W * (ph ? 0.3 : 0.52), H * (ph ? 0.16 : 0.09), (ph ? 15 : 19) * u], setX = W * (ph ? 0.26 : 0.35);
 
-  // the lie of the land
-  var Rr = W * (ph ? 0.34 : 0.2), Dk = Rr * 0.32, thMax = 1.42, gap = (ph ? 25 : 28) * S;
-  var vFoot = H * (ph ? 0.77 : 0.85), vTop = H * (ph ? 0.23 : 0.345), vBot = vTop + H * (ph ? 0.34 : 0.25), TL = H * (ph ? 0.1 : 0.22), xA = W * (ph ? 0.3 : 0.45);
-  var sxT = W * 0.5, sxF = W * (ph ? 0.15 : 0.35);
+  // the lie of the land: a headland that curves away to the left, the town on its slope, a bare cliff below
+  var Rr = W * (ph ? 0.34 : 0.2), Dk = Rr * 0.32, gap = (ph ? 25 : 28) * S;
+  var vFoot = H * (ph ? 0.77 : 0.85), vTop = H * (ph ? 0.23 : 0.345), vBot = vTop + H * (ph ? 0.34 : 0.25), TL = H * (ph ? 0.1 : 0.22), xA = W * (ph ? 0.3 : 0.45), sxT = W * 0.5, sxF = W * (ph ? 0.15 : 0.35);
   function Sx(v) { var f = Math.max(0, Math.min(1.05, (v - vTop) / (vFoot - vTop))); return sxT + (sxF - sxT) * Math.pow(f, 1.15) + 2.5 * S * Math.sin(v / 19) + 1.5 * S * Math.sin(v / 7 + 1); }
   function xcOf(v) { return Sx(v) + Rr; }
   function ramp(x) { return Math.max(0, Math.min(1, (x - xA) / (W - xA))); }
@@ -14158,379 +14195,202 @@ SCENES.greece = function (W, H, dk, rnd) {
   function ridgeY(x) { return cY(vR, Math.max(x, xR0)) + 1.5 * S * Math.sin(x / 13) + 2 * S * Math.sin(x / 31); }
   function shoreY(x) { return cY(vFoot, x) + 1.2 * S * Math.sin(x / 27); }
   function topAt(x) { return x >= xR0 ? ridgeY(x) : silY(x); }
-  function inMassif(x, y) { return x > silX(y) - 2 && y > topAt(x) - 2 && y < shoreY(x) + 3; }
-  var vis = O.vis, band = function (x0, x1, t0, t1, b0, b1) { var d = x1 - x0 || 1; return O.band(x0, x1, function (X) { return t0 + (t1 - t0) * (X - x0) / d; }, function (X) { return b0 + (b1 - b0) * (X - x0) / d; }); };
-
-  // sky: a warm haze on the horizon, soft clouds by day, the glare of the sun
-  add(far, 'a', greece_e(W * 0.3, hz, W * 0.62, H * 0.07), C.haze);
-  if (!dk) { var cl = ''; spread(0, H * 0.04, W, H * 0.22, ph ? 200 : 320, 90, rnd, 0.8).forEach(function (c) { if (c.q < 0.55 && Math.hypot(c.x - sun[0], c.y - sun[1]) > sun[2] * 3) cl += greece_e(c.x, c.y, (60 + c.r * 70) * u, (8 + c.k * 5) * u) + greece_e(c.x + 30 * u, c.y - 7 * u, 38 * u, 8 * u); }); add(far, 'b', cl, C.cloud); }
-  var lit = dk ? moon : sun; add(far, 'c', greece_e(lit[0], hz + H * 0.08, W * (dk ? 0.06 : 0.12), H * 0.1), C.glare);
-
-  // across the caldera
-  var tx1 = W * (ph ? 0.2 : 0.21), tH = H * (ph ? 0.032 : 0.036), thP = [];
-  for (x = -30; x <= tx1; x += 5) thP.push([x, hz - tH * Math.pow(Math.min(1, (tx1 - x) / (W * 0.08)), 0.7) * (1 + 0.08 * Math.sin(x / 23) + 0.05 * Math.sin(x / 7))]);
-  G.b += greece_pg(thP.concat([[tx1 + 4, hz + 1], [-30, hz + 1]]));
-  for (k = 0; k < thP.length - 2; k += 2) { var ta = thP[k], tb = thP[k + 1]; rnd(); if (ta[0] > W * 0.02 && ta[0] < tx1 - W * 0.04 && rnd() < 0.5) G.a += rect(ta[0], ta[1] - 1.2 * u, 2.4 * u, 1.8 * u); }
-  var fr0 = W * (ph ? 0.34 : 0.33), fr1 = silX(hz) + 30, frH = H * 0.017, frP = [];
-  if (fr1 - fr0 > 30) { for (x = fr0; x <= fr1; x += 5) frP.push([x, hz - frH * Math.min(1, (x - fr0) / (W * 0.04)) * (1 + 0.1 * Math.sin(x / 17))]);
-    G.b += greece_pg(frP.concat([[fr1, hz + 1], [fr0, hz + 1]])); frP.forEach(function (p, q) { if (q % 2 && p[0] > fr0 + W * 0.03 && rnd() < 0.6) G.a += rect(p[0], p[1] - 1, 1.8 * u, 1.3 * u); }); M.f += greece_pg(frP.concat([[fr1, hz + 1], [fr0, hz + 1]]).map(function (p) { return [Math.min(p[0], silX(p[1]) - 0.5), p[1]]; })); }
-  function islTop(x) { var t = hz; if (x < tx1) t = Math.min(t, greece_lin(thP, x, 0)); if (frP.length && x > fr0 && x < fr1) t = Math.min(t, greece_lin(frP, x, 0)); return t; }
-  var kx0 = W * (ph ? 0.02 : 0.03), kx1 = W * (ph ? 0.42 : 0.33), ky = hz + H * (ph ? 0.05 : 0.06), kh = H * (ph ? 0.04 : 0.05), kp = [];
-  for (i = 0; i <= 40; i++) { var ku = i / 40; kp.push([kx0 + (kx1 - kx0) * ku, ky - kh * Math.pow(Math.sin(Math.PI * ku), 0.55) * (0.78 + 0.3 * Math.exp(-Math.pow((ku - 0.42) / 0.12, 2)) + 0.18 * Math.exp(-Math.pow((ku - 0.68) / 0.1, 2)) + 0.07 * Math.sin(ku * 23) + 0.04 * Math.sin(ku * 57))]); }
-  G.c += greece_pg(kp.concat([[kx1, ky + 1], [kx0, ky + 1]]));
-  G.g += greece_pg(kp.slice(17).concat([[kx1, ky + 1], [kx0 + (kx1 - kx0) * 0.55, ky + 1]]));
-  gS += seg(kx0 + 4, ky + 2, kx1 - 4, ky + 2);
-
-  // the caldera cliff
-  var mass = [];
-  for (x = xR0; x <= W + 30; x += 6) mass.push([x, ridgeY(x)]);
-  for (x = W + 30; x >= Sx(vFoot); x -= 6) mass.push([x, shoreY(x)]);
-  for (k = silP.length - 1; k >= 0; k--) mass.push(silP[k]);
-  G.d += greece_pg(mass);
-  var fv = function (f) { return vBot + f * (vFoot - vBot); };
-  function strat(f0, f1, ph0, pinch) { var v0 = fv(f0), v1 = fv(f1), A = [], B = [], th0 = v1 - v0, x0 = Math.min(Sx(v0), Sx(v1));
-    for (x = x0; x <= W + 30; x += 5) { var c = Math.sin(x / 61 + ph0) * 4 * S + Math.sin(x / 19 + ph0 * 2) * 1.5 * S, k2 = pinch ? Math.max(0, 0.55 + 0.6 * Math.sin(x / 83 + ph0 * 3) + 0.25 * Math.sin(x / 29 + ph0)) : 1,
-      ya = Math.min(shoreY(x) - 1, cY(v0, x) + c), yb = Math.min(shoreY(x) - 1, Math.max(ya, cY(v0 + th0 * Math.min(1.3, k2), x) + c + Math.sin(x / 11 + ph0) * 0.8 * S));
-      A.push([Math.max(x, silX(ya)), ya]); B.unshift([Math.max(x, silX(yb)), yb]); }
-    return A.length > 1 ? greece_pg(A.concat(B)) : ''; }
-  G.e += strat(0.1, 0.22, 0, true) + strat(0.36, 0.4, 2, true) + strat(0.62, 0.66, 4, true) + strat(0.71, 0.73, 7, true);
-  G.f += strat(0.27, 0.3, 1, true) + strat(0.47, 0.55, 3, true) + strat(0.79, 0.87, 5, true) + strat(0.97, 1.02, 8);
-  G.g += strat(-0.05, 0.05, 6);
-  var pMin = -(W + 30 - xcOf(vFoot)) / Rr, p, gi = 0;
-  for (p = pMin + 0.05; p < 1.32; p += ((ph ? 34 : 54) * S / Rr) * (0.7 + rnd() * 0.6)) { gi++;
-    var L = [], R2 = [], wd = (ph ? 9 : 15) * S / Rr * (0.6 + rnd() * 0.8), vg0 = fv(-0.02 + rnd() * 0.08), wq = rnd() * 6;
-    for (k = 0; k <= 12; k++) { var t = k / 12, vv = vg0 + (vFoot - vg0) * t, pc = p + 0.03 * Math.sin(t * 5 + wq), wv = wd * (0.25 + t * 1.1);
-      var xl = pX(vv, pc), xr = pX(vv, pc - wv); L.push([xl, Math.min(shoreY(xl) - 0.5, cY(vv, xl))]); R2.unshift([xr, Math.min(shoreY(xr) - 0.5, cY(vv, xr))]); }
-    G.g += greece_pg(L.concat(R2));
-    if (rnd() < 0.7) { var va = fv(0.88), xa0 = pX(va, p - wd * 0.5), xb0 = pX(vFoot, p + wd * 0.9), xb1 = pX(vFoot, p - wd * 2.2);
-      G.e += greece_pg([[xa0, cY(va, xa0)], [xb1, shoreY(xb1) - 0.5], [xb0, shoreY(xb0) - 0.5]]); } }
-  for (i = 0; i < (ph ? 26 : 44); i++) { var vl = fv(0.08 + rnd() * 0.8), pl = pMin + rnd() * (1.3 - pMin), dl = (0.15 + rnd() * 0.3) * (ph ? 0.6 : 1), lp = [];
-    for (k = 0; k <= 6; k++) { var xx0 = pX(vl, pl - dl * k / 6); lp.push([xx0, cY(vl, xx0) + Math.sin(k * 1.7 + i) * 0.8 * S]); }
-    gT += pline(lp); }
-  var xq0 = Math.max(xcOf(vFoot) - Rr * 0.15, W * (ph ? 0.5 : 0.6)), qh = 6 * S, rocks = 0;
-  function boulder(bx, by, r) { var bp = []; for (i = 0; i < 9; i++) { var a = i / 9 * 6.283, rr = r * (0.82 + rnd() * 0.3); bp.push([bx + Math.cos(a) * rr, by + Math.sin(a) * rr * (Math.sin(a) > 0 ? 0.35 : 0.72)]); }
-    G.f += greece_pg(bp); G.g += greece_pg([[bx + r * 0.1, by - r * 0.1], [bx + r * 0.5, by - r * 0.55], [bx + r * 0.95, by], [bx + r * 0.6, by + r * 0.3], [bx, by + r * 0.3]]);
-    gS += 'M' + PT(bx - r * 1.15, by + r * 0.35) + ' Q' + PT(bx, by + r * 0.75) + ' ' + PT(bx + r * 1.15, by + r * 0.35) + ' '; rocks++; }
-  for (x = Sx(vFoot) - 6 * S; x < xq0 - 4 * S; x += (6 + rnd() * 10) * S) if (rnd() < 0.8) { var bth = thetaAt(vFoot, x), br = (2.4 + rnd() * 3.6) * S * (1 - 0.4 * (1 - Math.cos(bth))); boulder(x, shoreY(x) + br * 0.15, br); }
-  var fl0 = []; for (x = Sx(vFoot); x <= W + 30; x += 8) fl0.push([x, shoreY(x) + 1.6 * S]); gS += pline(fl0);
-
-  // the sea: short glints that lengthen toward us, only on open water
-  spread(0, hz + 6, W, H - hz - 6, ph ? 44 : 70, 14, rnd, 1).forEach(function (c) { if (c.q > 0.5) return; var t = (c.y - hz) / (H - hz), len = (8 + t * 34) * u;
-    if (inMassif(c.x, c.y) || inMassif(c.x + len, c.y) || c.y < shoreY(c.x + len) + 5 * S && c.x + len > silX(c.y) - 4) return; if (c.x + len > kx0 - 4 && c.x < kx1 + 4 && c.y < ky + 4 && c.y > ky - kh - 4) return; gS += seg(c.x, c.y, c.x + len, c.y); });
-
-  // the foreground terrace
-  var s = ph ? 0.78 : u, yW = H * (ph ? 0.935 : 0.89), capH = 7 * s;
-  var hx1 = W * (ph ? 0.27 : 0.2), hT = H * (ph ? 0.84 : 0.715), hG = H * (ph ? 0.975 : 0.945);
-  var sx0 = hx1, sy0 = hT + 22 * s, sx1 = W * (ph ? 0.44 : 0.34);
-  var c0 = W * (ph ? 0.52 : 0.4), c1 = W * (ph ? 0.8 : 0.52), cT = H * (ph ? 0.875 : 0.735), dR = (c1 - c0) * 0.3, dCx = (c0 + c1) / 2 - (c1 - c0) * 0.04, dBy = cT - dR * 0.42;
-  var tw0 = c1 - 2 * s, twW = W * (ph ? 0.15 : 0.06), tT0 = H * (ph ? 0.8 : 0.615), ex0 = tw0 + twW, eT = H * (ph ? 0.86 : 0.665), wE = ph ? W + 20 : ex0 + W * 0.07;
-  O.put(-20, hx1, function () { return hT; }); O.put(hx1 - W * 0.07, hx1, function () { return hT - 18 * s; });
-  O.put(sx0, sx1, function (X) { return sy0 + (yW - sy0) * (X - sx0) / (sx1 - sx0) - 2 * s; }); O.put(sx1 - 4 * s, wE, function () { return yW; });
-  O.put(c0 - 4 * s, c1 + 4 * s, function () { return cT - 4 * s; }); O.put(dCx - dR * 1.1, dCx + dR * 1.1, function (X) { var q = (X - dCx) / (dR * 1.1); return dBy - dR * 1.06 * Math.sqrt(Math.max(0, 1 - q * q)) - 2; });
-  O.put(dCx - 4 * s, dCx + 4 * s, function () { return dBy - dR * 1.06 - 12 * s; }); O.put(tw0, ex0, function () { return tT0 - twW * 0.05; }); O.put(tw0 + twW * 0.25, tw0 + twW * 0.75, function () { return tT0 - twW * 0.24 - 12 * s; });
-  if (ph && ex0 < W) O.put(ex0, W + 30, function () { return eT; });
-  if (!ph) O.put(wE - 12 * s, wE + 2 * s, function () { return yW - 10 * s; });
-  if (!ph) O.put(wE - 11 * s, wE + 1 * s, function () { return yW - 48 * s; });
-
-  // the harbour of Ammoudi at the foot of the cliff
-  var boatsAt = [];
-  for (x = xq0 + 30 * S; x < W - 10 * S; x += (ph ? 36 : 54) * S * (0.8 + rnd() * 0.5)) { var by0 = shoreY(x) + 7 * S, bl = (ph ? 12 : 17) * S; if (!vis(x - bl - 2 * S, x + bl + 2 * S, by0 + 3 * S)) continue;
-    G.g += greece_e(x, by0 + 4.2 * S, bl * 0.95, 1.6 * S);
-    N.a += greece_pg([[x - bl * 1.08, by0 - 4.6 * S], [x - bl * 0.3, by0 - 3.4 * S], [x + bl * 0.9, by0 - 3.6 * S], [x + bl * 1.1, by0 - 5.6 * S], [x + bl * 0.82, by0 + 3 * S], [x - bl * 0.8, by0 + 3.2 * S]]);
-    N[rnd() < 0.6 ? 'c' : 'f'] += greece_pg([[x - bl * 0.98, by0 - 1.6 * S], [x + bl * 0.96, by0 - 2.2 * S], [x + bl * 0.9, by0 - 0.2 * S], [x - bl * 0.92, by0 + 0.4 * S]]);
-    N.a += rect(x - bl * 0.35, by0 - 9 * S, bl * 0.55, 5.6 * S); N.g += rect(x - bl * 0.38, by0 - 10 * S, bl * 0.61, 1.6 * S) + rect(x - bl * 0.26, by0 - 7.6 * S, bl * 0.14, 2.2 * S) + rect(x - bl * 0.04, by0 - 7.6 * S, bl * 0.14, 2.2 * S); boatsAt.push(x); O.put(x - bl * 1.1, x + bl * 1.1, function () { return by0 - 10 * S; }); }
-  M.g += band(xq0, W + 30, shoreY(xq0) - qh - 4 * S, shoreY(W + 30) - qh - 4 * S, shoreY(xq0) - qh, shoreY(W + 30) - qh);
-  M.g += O.band(xq0, W + 30, function (X) { return shoreY(X) - qh; }, function (X) { return shoreY(X) + 0.5; }); M.d += O.band(xq0, W + 30, function (X) { return shoreY(X) - qh; }, function (X) { return shoreY(X) + 0.5; });
-  M.g += greece_pg([[xq0 - 6 * S, shoreY(xq0 - 6 * S) + 0.5], [xq0, shoreY(xq0) - qh - 4 * S], [xq0 + 2, shoreY(xq0) + 0.5]]);
-  boatsAt.forEach(function (bx, q) { var jx = q ? (bx + boatsAt[q - 1]) / 2 : bx - (ph ? 22 : 30) * S; if (jx < xq0 + 8 * S) return;
-    var jy0 = shoreY(jx) - 0.5, jL = (ph ? 9 : 13) * S, jw0 = 2.6 * S, jw1 = 3.6 * S;
-    G.g += greece_pg([[jx - jw0 + 2 * S, jy0 + 2 * S], [jx + jw0 + 2 * S, jy0 + 2 * S], [jx + jw1 + 3 * S, jy0 + jL + 3 * S], [jx - jw1 + 3 * S, jy0 + jL + 3 * S]]);
-    for (var pp = 0; pp <= 1; pp++) { var py3 = jy0 + jL * (0.45 + pp * 0.5), pw3 = jw0 + (jw1 - jw0) * (0.45 + pp * 0.5); mWood += seg(jx - pw3 + 0.6 * S, py3, jx - pw3 + 0.6 * S, py3 + 2.6 * S) + seg(jx + pw3 - 0.6 * S, py3, jx + pw3 - 0.6 * S, py3 + 2.6 * S); }
-    M.h += greece_pg([[jx - jw0, jy0], [jx + jw0, jy0], [jx + jw1, jy0 + jL], [jx - jw1, jy0 + jL]]);
-    for (var pl = 1; pl < 5; pl++) { var ply = jy0 + jL * pl / 5, plw = jw0 + (jw1 - jw0) * pl / 5; mRail += seg(jx - plw, ply, jx + plw, ply); } });
-  O.put(xq0, W + 30, function (X) { return shoreY(X) - qh - 4 * S; });
-
-  // a house of the village
-  var domes = [], domeR = [], belfries = 0, lastDome = -1e9, footings = [], hBox = [];
-  function windowAt(wx, wy, ww, wh, arch) { var sh = arch ? greece_arch(wx, wy, ww, wh) : rect(wx, wy, ww, wh); if (!dk) { N.h += sh; return; } if (rnd() < 0.6) { N.h += sh; wins.push([wx + ww / 2, wy + wh / 2, ww]); } else N.g += sh; }
-  function drape(bx, by, len) { for (var q = 0; q < len; q += 3.5 * S) { var px = bx + Math.sin(q * 0.4) * 1.6 * S, py = by + q, rr = (3.6 - q / len * 1.8) * S; if (!vis(px - rr * 1.2, px + rr * 1.2, py + rr)) return;
-    N.d += greece_c(px - rr * 0.4, py, rr * 0.9); N.e += greece_c(px + rr * 0.3, py - rr * 0.2, rr * 0.55) + greece_c(px - rr * 0.5, py + rr * 0.35, rr * 0.5); } }
-  function onMule(x0, x1, y0, y1) { for (var q = 0; q < legs.length - 1; q++) { var A1 = legs[q], B1 = legs[q + 1], L1 = A1[0] < B1[0] ? A1 : B1, R1 = A1[0] < B1[0] ? B1 : A1;
-      for (var xq = Math.max(x0, L1[0]); xq <= Math.min(x1, R1[0]); xq += 1) { var yq = L1[1] + (R1[1] - L1[1]) * (xq - L1[0]) / (R1[0] - L1[0] || 1); if (yq > y0 && yq - 4.6 * S < y1) return true; } } return false; }
+  function fv(f) { return vBot + f * (vFoot - vBot); }
   function kkAt(X) { return 1 - 0.36 * (1 - Math.cos(thetaAt(vBot, X))); }
   function baseY(X) { return cY(vBot, X) + gap * 0.55 * kkAt(X); }
-  function house(o) {
-    var x = o.x, w = o.w, top = o.top, base = o.base, x1 = x + w, sx = o.sx, sy = o.sy, col = o.col, hgt = base - top, kk = o.k, th = o.th, det = th < 1.12, xr = x1 + sx, q;
-    if (o.row >= 0) hBox.push([x, x1, top, o.perch ? base + gap * 0.55 * kk : base]);
-    if (O.max(x, xr) < top - sy - 2 * S) return;
-    if (o.perch) { var sb1 = base + gap * 0.55 * kk;
-      var fi0 = x - 0.6 * S, fi1 = x1 + 0.6 * S; M.a += o.row === 0 ? O.band(fi0, fi1, function () { return base; }, function (X) { return Math.max(sb1, baseY(X) + 1.5 * S); }) : band(fi0, fi1, base, base, sb1 - 3 * S, sb1); M.d += band(x1 - 3.5 * S, x1 - 1 * S, base, base, sb1, sb1) + band(x + 1.5 * S, x1 - 1 * S, base, base, base + 1.6 * S, base + 1.6 * S);
-      if (det && w > 16 * S && vis(x + w * 0.3, x + w * 0.3 + 6 * S * kk, sb1 - 2 * S) && !onMule(x + w * 0.3 - 1 * S, x + w * 0.3 + 7 * S * kk, base + 3 * S * kk, sb1) && !(o.row === 0 && sb1 - 2 * S * kk > Math.min(baseY(x + w * 0.3), baseY(x + w * 0.3 + 6 * S * kk)))) N.g += greece_arch(x + w * 0.3, base + 3 * S * kk, 6 * S * kk, sb1 - base - 5 * S * kk);
-      G.g += O.band(x1 - 1 * S, x1 + 8 * S, function (X) { return base + (X - x1) * 0.5; }, function () { return sb1 + 5 * S; });
-      G.g += greece_pg([[x + 0.5 * S, sb1 - 1], [x1 + 3 * S, sb1 - 1], [x1 + 3 * S, sb1 + 3 * S * kk], [x + 0.5 * S, sb1 + 3.6 * S * kk]]);
-      O.put(x + 1.5 * S, x1 - 1 * S, function () { return base; }); if (o.row === 0) footings.push([x, x1, sb1, kk]); }
-    var vault = o.roof === 1 && w > 9 * S, cx = x + w / 2, vh = Math.min(w * 0.3, 8 * S * kk);
-    var archF = function (X) { var q2 = (X - cx) / (w / 2); return Math.abs(q2) > 1.02 ? 1e9 : top - vh * Math.sqrt(Math.max(0, 1 - q2 * q2)); };
-    var sideT = function (X) { return top - sy * Math.max(0, Math.min(1, (X - x1) / sx)); };
-    var roofT = vault ? function (X) { var m = 1e9; for (var t = 0; t <= 1.001; t += 0.125) m = Math.min(m, archF(X - t * sx) - t * sy); return Math.min(m, sideT(X) + (X > x1 ? 0 : 1e9)); } : function (X) { return top - sy * Math.min(1, Math.max(0, (X - x) / sx)); };
-    var roofB = vault ? function (X) { return X <= x1 ? Math.min(archF(X), top) : sideT(X); } : sideT;
-    var front = O.band(x, x1, vault ? function (X) { return Math.min(archF(X), top); } : function () { return top; }, function () { return base; });
-    var side = O.band(x1, xr, sideT, function (X) { return base - sy * Math.min(1, (X - x1) / sx); }), roof = O.band(x, xr, roofT, roofB);
-    M[col] += front + side + roof; M.d += side;
-    if (vault) M.d += O.band(x, x1, function (X) { return Math.min(archF(X), top); }, function (X) { return Math.min(archF(X), top) + 1.3 * S; }) + O.band(x1 - w * 0.12, xr, roofT, roofB);
-    else M.d += band(x, x1, top + 0.3 * S, top + 0.3 * S, top + 1.6 * S, top + 1.6 * S);
-    if (o.haze) M.f += front + side + roof;
-    var roofVis = !vault && vis(x, xr, top + 1), skyTop = vault ? top - vh - sy : top - sy;
-    if (det) {
-      var dw = Math.min(6.5 * S * kk, w * 0.3), dh = Math.min(hgt * 0.6, 10.5 * S * kk), dx = x + 1.5 * S + (w - dw - 3 * S) * (0.15 + rnd() * 0.7);
-      var hasDoor = w > 11 * S && hgt > 9 * S && vis(dx - 0.5 * S, dx + dw + 0.5 * S, o.row === -1 ? base - 1.5 * S : base);
-      if (hasDoor) { N[rnd() < 0.62 ? 'c' : 'g'] += greece_arch(dx, base - dh, dw, dh); }
-      var fh = 11 * S * kk, ww = 4 * S * kk * Math.max(0.55, o.sq), wh = 5.2 * S * kk, archW = rnd() < 0.5, shut = rnd() < 0.45, nwin = w > 32 * S * kk ? 2 : 1, bal = rnd() < 0.14 && w > 24 * S;
-      for (var fl = 0; fl < 4; fl++) { var wy = top + (vault ? 2.4 : 4.2) * S * kk + fl * fh; if (wy + wh > base - 2.5 * S * kk) break;
-        for (i = 0; i < nwin; i++) { var wx = x + w * (nwin === 2 ? 0.27 + i * 0.46 : (dx + dw / 2 < cx ? 0.7 : 0.3)) - ww / 2;
-          if (hasDoor && wx < dx + dw + 1.5 * S && wx + ww > dx - 1.5 * S && wy + wh > base - dh - 2 * S) continue;
-          var pad = shut ? ww * 0.62 : 0.6 * S; if (wx - pad < x + 0.5 || wx + ww + pad > x1 - 0.5 || !vis(wx - pad, wx + ww + pad, wy + wh + 0.6)) continue;
-          windowAt(wx, wy, ww, wh, archW); if (shut) N.c += rect(wx - ww * 0.58, wy, ww * 0.5, wh) + rect(wx + ww * 1.08, wy, ww * 0.5, wh); }
-        if (bal && fl === 0 && wy + wh + 2.4 * S < base - 1) { var bx0 = x + 2 * S, bx1 = x1 - 2 * S, byb = wy + wh + 1.4 * S; if (vis(bx0 - S, bx1 + S, byb + 1.4 * S)) { mRail += seg(bx0, byb - 3.2 * S, bx1, byb - 3.2 * S); for (var px0 = bx0; px0 <= bx1 + 0.1; px0 += 2.2 * S) mRail += seg(px0, byb - 3.2 * S, px0, byb);
-          M.d += band(bx0 - S, bx1 + S, byb, byb, byb + 1.4 * S, byb + 1.4 * S); if (rnd() < 0.7) { N.d += greece_tuft(bx0 + 2 * S, byb - 3 * S, 1.6 * S); N.e += greece_c(bx0 + 1.4 * S, byb - 3.6 * S, 1.2 * S) + greece_c(bx0 + 3.2 * S, byb - 2.8 * S, 1.1 * S); } } } }
-      if (vault && w > 14 * S && vis(cx - 2.2 * S * kk, cx + 2.2 * S * kk, top - vh * 0.25)) windowAt(cx - 1.8 * S * kk, top - vh * 0.62, 3.6 * S * kk, 3 * S * kk, true);
-      if (rnd() < 0.16) drape(rnd() < 0.5 ? x + 2.5 * S : x1 - 2.5 * S, top + 1.5 * S, Math.min(hgt * 0.7, 22 * S));
-    }
-    var Ls = Math.min(18 * S * kk, hgt * 0.7); M.d += O.band(xr, xr + Ls, function (X) { return top - sy + (X - xr) * 0.85; }, function () { return base; });
-    O.put(x, xr, roofT);
-    if (vault) O.put(x, x1, function (X) { return Math.min(archF(X), top); });
-    if (det && (o.dome || o.bell || roofVis)) {
-      var rk = rnd(), P = function (a, b) { return [x + a * w + b * sx, top - b * sy]; };
-      if (o.dome) { var dr = Math.min(w * 0.42, 14 * S * kk), dcx = x + w * 0.5 + sx * 0.5, dby = top - sy * 0.5, drh = 3.4 * S * kk;
-        M.a += band(dcx - dr * 0.88, dcx + dr * 0.88, dby - drh, dby - drh, dby + 0.5, dby + 0.5); M.d += band(dcx + dr * 0.4, dcx + dr * 0.88, dby - drh, dby - drh, dby + 0.5, dby + 0.5);
-        if (vis(dcx - dr, dcx + dr, dby - drh)) { var dt = dby - drh; N.c += greece_pg(greece_domePts(dcx, dt, dr, 1)); N.g += greece_domeShade(dcx, dt, dr, 1) + rect(dcx - dr * 1.02, dt - 0.8 * S, dr * 2.04, 1.4 * S) + rect(dcx - 0.5 * S, dt - dr - 5 * S, 1 * S, 5.2 * S) + rect(dcx - 1.9 * S, dt - dr - 3.8 * S, 3.8 * S, 0.9 * S);
-          domes.push([dcx, dt - dr]); domeR.push([dcx, dt, dr]); O.put(dcx - dr, dcx + dr, function (X) { var q3 = (X - dcx) / dr; return dt - dr * Math.sqrt(Math.max(0, 1 - q3 * q3)); }); O.put(dcx - S, dcx + S, function () { return dt - dr - 5 * S; }); skyTop = Math.min(skyTop, dt - dr - 5 * S); } }
-      else if (o.bell) { var tw = Math.max(8 * S, Math.min(w * 0.42, 13 * S)) * kk, tx = x + w * 0.1, tH = 22 * S * kk, tt = top - tH, tcx = tx + tw / 2;
-        M.a += O.band(tx, tx + tw, function (X) { var q4 = (X - tcx) / (tw / 2); return tt + tw * 0.5 * (1 - Math.sqrt(Math.max(0, 1 - q4 * q4))); }, function () { return top + 0.5; }); M.d += band(tx + tw - 1.4 * S, tx + tw, tt + tw * 0.5, tt + tw * 0.5, top, top);
-        if (vis(tx, tx + tw, top)) { N.g += greece_arch(tx + tw * 0.24, tt + tw * 0.32, tw * 0.52, tH * 0.42) + rect(tcx - 0.5 * S, tt - 5 * S, 1 * S, 5.2 * S) + rect(tcx - 1.9 * S, tt - 3.8 * S, 3.8 * S, 0.9 * S); N.f += greece_c(tcx, tt + tw * 0.32 + tH * 0.28, tw * 0.15); }
-        O.put(tx, tx + tw, function () { return tt; }); skyTop = Math.min(skyTop, tt - 5 * S); belfries++; }
-      else if (!roofVis) rk = 1;
-      else if (rk < 0.24 && w > 22 * S && sy > 3 * S && th < 0.8) { M.e += greece_pg([P(0.14, 0.22), P(0.82, 0.22), P(0.82, 0.82), P(0.14, 0.82)]); mRail += seg(P(0.15, 0.78)[0], P(0.15, 0.78)[1], P(0.81, 0.78)[0], P(0.81, 0.78)[1]);
-        if (rnd() < 0.6) N.a += rect(P(0.86, 0.3)[0], P(0.86, 0.3)[1] - 1.2 * S, 4 * S * kk, 1.2 * S); }
-      else if (rk < 0.38 && w > 20 * S) { var pa0 = x + 3 * S, pa1 = x1 - 3 * S + sx * 0.5, pt = top - sy * 0.3 - 8 * S * kk; if (vis(pa0 - S, pa1 + S, top)) { mWood += seg(pa0, top - 0.3, pa0, pt) + seg(x1 - 3 * S, top - 0.3, x1 - 3 * S, pt) + seg(pa0 - 1.5 * S, pt, pa1 + 1.5 * S, pt);
-          for (var vx = pa0; vx < pa1; vx += 4.5 * S) { N.d += greece_e(vx + 2 * S, pt - 0.4 * S, 3 * S, 1.8 * S); if (rnd() < 0.4) N.e += greece_c(vx + 2.6 * S, pt + 0.6 * S, 1.3 * S); }
-          O.put(pa0 - 1.5 * S, pa1 + 1.5 * S, function () { return pt - 2.2 * S; }); skyTop = Math.min(skyTop, pt - 2.2 * S); } }
-      else if (rk < 0.5) { var ppx = x + w * 0.2 + sx * 0.3, ppy = top - sy * 0.3; if (vis(ppx - 3 * S, ppx + 3 * S, ppy)) { N.f += greece_pg([[ppx - 2 * S, ppy - 3.6 * S], [ppx + 2 * S, ppy - 3.6 * S], [ppx + 1.4 * S, ppy], [ppx - 1.4 * S, ppy]]); N.d += greece_tuft(ppx, ppy - 5 * S, 1.8 * S); if (rnd() < 0.6) N.e += greece_c(ppx + 1 * S, ppy - 6 * S, 1.1 * S); } }
-    }
-  }
-  function stairs(x0, x1, yb, extra) { var top = yb - gap * 1.05 - (extra || 0); M.a += band(x0, x1, top, top, yb, yb); for (var sy2 = yb - 2.4 * S; sy2 > top + 1; sy2 -= 2.6 * S) M.d += band(x0, x1, sy2, sy2, sy2 + 0.8 * S, sy2 + 0.8 * S);
-    M.d += band(x0, x0 + 1.4 * S, top, top, yb, yb); O.put(x0, x1, function () { return top; }); }
 
-  // the mule path
-  var pxa = W * (ph ? 0.6 : 0.68), pxb = W * (ph ? 0.88 : 0.8), nLeg = ph ? 7 : 6, legs = [], pathLamps = [];
-  for (k = 0; k <= nLeg; k++) { var vk = fv(0.02 + 0.98 * k / nLeg), xk = k % 2 ? pxb : pxa; legs.push([xk, (k === nLeg ? shoreY(xk) - qh - 4 * S : cY(vk, xk))]); }
-  // the tavernas on the quay
-  for (x = W + 10 - rnd() * 10 * S; x > xq0 + 14 * S;) { var tw2 = (ph ? 16 : 24) * S * (0.8 + rnd() * 0.6), tb = shoreY(x - tw2 / 2) - qh - 3 * S;
-    if (rnd() < 0.18) { x -= (6 + rnd() * 10) * S; continue; }
-    if (Math.abs(x - tw2 / 2 - pxb) < tw2 / 2 + 5 * S && nLeg % 2) { x = pxb - 8 * S; continue; }
-    var dd2 = 6 * S; house({x: x - tw2, w: tw2, top: tb - gap * (0.8 + rnd() * 0.4), base: tb, col: rnd() < 0.2 ? 'b' : 'a', sx: dd2 * 0.8, sy: dd2 * 0.55, roof: rnd() < 0.3 ? 1 : 0, k: 1, sq: 1, th: 0, row: -1});
-    x -= tw2 + (rnd() < 0.3 ? 2 * S : 0); }
+  // the terrace in front
+  var s = ph ? 0.78 : u, yW = H * (ph ? 0.925 : 0.885), hG = H * (ph ? 0.968 : 0.948), hx1 = W * (ph ? 0.27 : 0.2), hT = H * (ph ? 0.84 : 0.715), sx0 = hx1, sy0 = hT + 22 * s, sx1 = W * (ph ? 0.44 : 0.34);
+  var c0 = W * (ph ? 0.52 : 0.405), c1 = W * (ph ? 0.8 : 0.525), cT = H * (ph ? 0.85 : 0.735), dR = (c1 - c0) * (ph ? 0.31 : 0.32), dCx = (c0 + c1) / 2 - (c1 - c0) * 0.04, tw0 = c1 - 2 * s, twW = W * (ph ? 0.15 : 0.06), tT0 = H * (ph ? 0.79 : 0.615), ex0 = tw0 + twW, eT = H * (ph ? 0.85 : 0.665), wE = ph ? W + 20 : ex0 + W * 0.07;
+  var fg = [[-20, hx1, hT], [sx0, sx1, hT + 60 * s], [sx1, wE, yW], [c0, c1, cT], [dCx - dR * 0.7, dCx + dR * 0.7, cT - dR * 1.2], [tw0, ex0, tT0]]; if (ph) fg.push([ex0, W + 30, eT]);
+  function hid(x, y) { for (var q = 0; q < fg.length; q++) if (x > fg[q][0] - 3 && x < fg[q][1] + 3 && y > fg[q][2] - 3) return true; return false; }
 
-  // the mule path, drawn after the tavernas so they hide its foot
-  function muleLeg(k, clip) { var A0 = legs[k], B0 = legs[k + 1], th2 = 4.6 * S;
-    var Lp = A0[0] < B0[0] ? A0 : B0, Rp = A0[0] < B0[0] ? B0 : A0, lpY = function (X) { return Lp[1] + (Rp[1] - Lp[1]) * Math.min(1, Math.max(0, (X - Lp[0]) / (Rp[0] - Lp[0]))); };
-    var bd = function (x0, x1, tf, bf) { if (clip) return O.band(x0, x1, tf, bf); var T = [], B2 = []; for (var xq = x0; xq <= x1 + 0.01; xq += Math.max(1, (x1 - x0) / 24)) { T.push([xq, tf(xq)]); B2.unshift([xq, bf(xq)]); } return greece_pg(T.concat(B2)); };
-    G.g += bd(Lp[0], Rp[0], function (X) { return lpY(X) - th2 - 4.2 * S; }, function (X) { return lpY(X) - th2 + 0.5; });
-    M.g += bd(Lp[0], Rp[0], function (X) { return lpY(X) - th2; }, function (X) { return lpY(X) - 1.6 * S; });
-    M.a += bd(Lp[0], Rp[0], function (X) { return lpY(X) - 1.8 * S; }, lpY);
-    for (var stx = Lp[0] + 3 * S; stx < Rp[0] - 2 * S; stx += 3.2 * S) { var sty = lpY(stx); if (!clip || O.at(stx) > sty) mRail += seg(stx, sty - th2 + 0.6, stx - 0.8 * S, sty - 1.9 * S); }
-    G.g += bd(Lp[0], Rp[0] + 2 * S, lpY, function (X) { return lpY(X) + 3.4 * S; });
-    if (!clip || vis(B0[0] - th2 * 1.3, B0[0] + th2 * 1.3, B0[1] + th2 * 0.3)) { M.a += greece_e(B0[0], B0[1] - th2 * 0.5, th2 * 1.3, th2 * 0.8); M.g += greece_e(B0[0] + (k % 2 ? -0.5 : 0.5) * S, B0[1] - th2 * 0.62, th2 * 1.0, th2 * 0.55); }
-    if (k < nLeg - 1) pathLamps.push([B0[0], B0[1] - th2 - 2.5 * S, 4.5 * S]); }
-  for (k = 2; k < nLeg; k++) muleLeg(k, true);
+  // sky
+  if (dk) { var st = '', st2 = ''; spread(0, 0, W, hz - 8, 34, 34, rnd, 1).forEach(function (c) { if (c.q < 0.34 && Math.hypot(c.x - moon[0], c.y - moon[1]) > moon[2] * 2.4) { if (c.r > 0.8) st2 += circ(c.x, c.y, 1.1); else st += rect(c.x, c.y, 0.8 + c.r * 0.8, 0.8 + c.r * 0.8); } }); q_p(far, st, '#C9D4FF', 'opacity="0.8"'); q_p(far, st2, '#FFFFFF');
+    greece_wisp(far, W * 0.16, H * (ph ? 0.3 : 0.3), W * (ph ? 0.5 : 0.3), R, '#7A5286', 0.5); greece_wisp(far, W * 0.36, H * (ph ? 0.345 : 0.37), W * (ph ? 0.4 : 0.2), R, '#8E5A80', 0.45); }
+  else { greece_wisp(far, W * (ph ? 0.3 : 0.17), H * (ph ? 0.255 : 0.25), W * (ph ? 0.5 : 0.28), R, '#FFFFFF', 0.75); greece_wisp(far, W * 0.36, H * (ph ? 0.32 : 0.345), W * (ph ? 0.4 : 0.2), R, '#FFFDF6', 0.8); greece_wisp(far, W * (ph ? 0.7 : 0.3), H * 0.07, W * (ph ? 0.4 : 0.2), R, '#FFFFFF', 0.6);
+    q_p(far, rect(-40, hz - H * 0.13, W + 80, H * 0.13), q_lin(far, 0, hz - H * 0.13, 0, hz, [[0, '#FFE6BE', 0], [1, '#FFE3B4', 0.75]])); }
 
-  // the village, row by row from the front (bottom) up to the rim
-  var stDone = [0, 0];
-  var nR = Math.floor((vBot - vTop) / gap) + 1, vTopRow = vBot - (nR - 1) * gap, mxX = W * (ph ? 0.84 : 0.885), mw = 9.5 * S, mH = 40 * S, millL = 34 * u;
-  var mb = cY(vTopRow, mxX), mTop = mb - mH, mill = null, lastCol = '';
-  for (r = 0; r < nR; r++) {
-    v = vBot - r * gap; var xx = W + 20 - rnd() * 10 * S, topRow = r === nR - 1;
-    for (var guard = 0; guard < 400; guard++) {
-      var th = thetaAt(v, xx); if (xx < silX(cY(v, xx)) + 1 * S || xx < -20) break;
-      var kk = 1 - 0.36 * (1 - Math.cos(th)), cs = Math.max(0.16, Math.cos(th)), sn = Math.sin(th);
-      if (topRow && !mill && xx <= mxX + mw + 2 * S) {
-        M.a += O.band(mxX - mw, mxX + mw, function (X) { return mTop + Math.abs(X - mxX) * 0.1; }, function () { return mb + 3 * S; }); M.d += band(mxX + mw * 0.35, mxX + mw, mTop, mTop, mb + 3 * S, mb + 3 * S);
-        M.h += greece_pg([[mxX - mw - 1.5 * S, mTop + 1], [mxX - mw * 0.55, mTop - 9 * S], [mxX, mTop - 14 * S], [mxX + mw * 0.55, mTop - 9 * S], [mxX + mw + 1.5 * S, mTop + 1]]);
-        M.d += greece_pg([[mxX + 1 * S, mTop - 13.5 * S], [mxX + mw * 0.55, mTop - 9 * S], [mxX + mw + 1.5 * S, mTop + 1], [mxX + 2 * S, mTop + 1]]);
-        if (vis(mxX - 4 * S, mxX + 4 * S, mb)) { N.c += greece_arch(mxX - 3.6 * S, mb - 12 * S, 7.2 * S, 12 * S); windowAt(mxX - 2.2 * S, mTop + 10 * S, 4.4 * S, 5.4 * S, true); }
-        O.put(mxX - mw - 1.5 * S, mxX + mw + 1.5 * S, function (X) { return mTop - 14 * S + Math.abs(X - mxX) * 1.2; });
-        mill = {x: mxX, y: mTop - 4 * S, L: millL}; xx = mxX - mw - 3 * S; continue; }
-      var gk = rnd();
-      if (r > 0 && gk < 0.05 && th < 0.5) rnd();
-      if (false && gk < 0.08 + 0.14 * th / thMax) { var gw = (5 + rnd() * 12) * S * cs; if (th < 1.1 && rnd() < 0.5 && vis(xx - gw * 0.8, xx - gw * 0.2, cY(v, xx) - 1 * S)) N.d += greece_tuft(xx - gw / 2, cY(v, xx - gw / 2) - 2.5 * S, 2.6 * S * kk); xx -= gw; continue; }
-      var w = (ph ? 17 + rnd() * 20 : 22 + rnd() * 30) * S, fw = Math.max(3 * S, w * kk * cs), x0 = xx - fw, bse = cY(v, xx - fw * 0.5) - (r > 0 && rnd() < 0.3 ? (rnd(), 0) : 0);
-      var hh = gap * (1.0 + rnd() * 0.6) * kk; if (rnd() < 0.1) hh = gap * (1.6 + rnd() * 0.4) * kk;
-      var stW = 9 * S, stL = pxa - stW / 2, stR = pxa + stW / 2;
-      if (r === 0 && !stDone[r] && x0 < stR && xx > stL) {
-        if (xx > stR + 3 * S) { x0 = stR; fw = xx - x0; }
-        else { var sYb = baseY(pxa) + 1 * S, sTop = cY(v, pxa) - gap * 0.75; M.g += band(stL, xx, sTop, sTop, sYb, sYb); M.d += band(xx - 1.6 * S, xx, sTop, sTop, sYb, sYb);
-          for (var sy4 = sYb - 2.2 * S; sy4 > sTop + 1; sy4 -= 2.4 * S) mRail += seg(stL + 0.3 * S, sy4, xx - 1.8 * S, sy4);
-          M.a += band(stL - 1.2 * S, stL + 0.6 * S, sTop - 1.5 * S, sTop - 1.5 * S, sYb, sYb); O.put(stL - 1.2 * S, xx, function () { return sTop; }); stDone[r] = 1; xx = stL; continue; } }
-      var xEdge = silX(bse + (r === 0 ? gap * 0.6 * kk : 2 * S)) + 0.5 * S, capped = false;
-      if (x0 < xEdge) { if (xx - xEdge < 2.5 * S) break; x0 = xEdge; fw = xx - x0; capped = true; }
-      var top = bse - hh; if ((capped || th > 1.0) && r < nR - 1) top = Math.min(top, bse - gap * 1.12); if (capped && r === nR - 1) top = Math.min(top, topAt(x0) - 1 * S);
-      if (r >= nR - 3 && Math.abs(xx - fw / 2 - mxX) < millL + fw / 2 + 2 * S) top = Math.max(top, mb - 8 * S);
-      if (bse - top > gap * 0.4 * kk) { var col = rnd() < 0.1 ? 'b' : rnd() < 0.1 ? 'c' : 'a'; if (col !== 'a' && col === lastCol) col = 'a'; lastCol = col;
-        var flatRoof = rnd() > 0.28 || th > 0.9, pool = flatRoof && rnd() < 0.3 && th < 0.7, dd = (pool ? 11 + rnd() * 5 : 6 + rnd() * 4) * S * kk, cxH = xx - fw / 2;
-        var wantDome = !capped && flatRoof && r >= 1 && fw > (ph ? 20 : 24) * S && th < 0.75 && Math.abs(cxH - lastDome) > 70 * S && Math.abs(cxH - mxX) > millL + 20 * S && rnd() < (r >= nR - 4 ? 0.4 : 0.2) * (ph ? 1.6 : 1);
-        var wantBell = !capped && !wantDome && flatRoof && fw > 20 * S && th < 0.6 && belfries < (ph ? 3 : 6) && Math.abs(cxH - mxX) > millL + 20 * S && rnd() < 0.12;
-        if (wantDome) { lastDome = cxH; top = Math.min(top, bse - gap * 1.3 * kk); }
-        house({x: x0, w: fw, top: top, base: bse, col: col, sx: dd * 0.8 + w * kk * sn * 0.42, sy: dd * 0.55, roof: flatRoof ? 0 : 1, row: r, k: kk, sq: cs, th: th, haze: th > 0.82, perch: r === 0 || (th > 0.6 && rnd() < 0.25), dome: wantDome, bell: wantBell}); }
-      if (capped) { xx = x0; break; }
-      rnd(); xx = x0;
-    }
-    var bE = cY(v, xx), thE = thetaAt(v, xx), kE = 1 - 0.36 * (1 - Math.cos(thE)), xe = silX(bE + (r === 0 ? gap * 0.6 * kE : 2 * S)) + 0.3 * S;
-    if (xx - xe > 0.8 * S && xx > -10) { var tE = bE - gap * 1.12; if (r === nR - 1) tE = Math.min(tE, topAt(xe) - 1 * S);
-      house({x: xe, w: xx - xe, top: tE, base: bE, col: 'a', sx: 2 * S * kE, sy: 1.5 * S, roof: 0, row: r, k: kE, sq: Math.max(0.16, Math.cos(thE)), th: thE, haze: thE > 0.82, perch: r === 0}); }
-  }
-  (function () { if (!hBox.length) return; var bx0 = Math.min.apply(null, hBox.map(function (b) { return b[0]; })), T = [], B = [];
-    for (x = bx0; x <= W + 20; x += 2 * S) { var tq = 1e9, bq = -1e9; hBox.forEach(function (b) { if (x >= b[0] - 0.5 && x <= b[1] + 0.5) { tq = Math.min(tq, b[2]); bq = Math.max(bq, b[3]); } });
-      if (tq > bq) { if (T.length > 1) M.a += greece_pg(T.concat(B.reverse())); T = []; B = []; continue; } T.push([x, tq + 1.5 * S]); B.push([x, bq]); }
-    if (T.length > 1) M.a += greece_pg(T.concat(B.reverse())); })();
-  if (footings.length) {
-    var fx0 = Math.min.apply(null, footings.map(function (f) { return f[0]; })), fx1 = Math.max.apply(null, footings.map(function (f) { return f[1]; }));
-    var footAt = function (X) { var yb = -1; footings.forEach(function (f) { if (X >= f[0] - 2 * S && X <= f[1] + 2 * S) yb = Math.max(yb, f[2]); }); return yb; };
-    var crag = function (X) { return (5 + 4 * Math.abs(Math.sin(X / (9 * S))) + 3 * Math.abs(Math.sin(X / (23 * S) + 1.3))) * S; };
-    var xL = xcOf(vBot) - Rr * Math.sin(1.53), stp2 = 2 * S, xs2 = [];
-    for (x = Math.min(xL, fx0 - 4 * S); x <= fx1 + 4 * S; x += stp2) xs2.push(x);
-    var ptY = xs2.map(function (X) { return baseY(X) + 0.5 * S; });
-    var pathW = 5.5 * S, parH = 2.8 * S, rp2 = xs2.map(function (X, q) { return [X, ptY[q], thetaAt(vBot, X)]; }).filter(function (p) { return p[0] > silX(p[1]) + 0.5 * S; });
-    var out = function (pts, d) { return pts.map(function (p) { var yq = p[1] + Math.cos(p[2]) * d; return [Math.max(silX(yq) + 0.3 * S, p[0] - Math.sin(p[2]) * d * 1.9), yq]; }); };
-    var dn = function (pts, d) { return pts.map(function (p) { return [p[0], p[1] + d]; }); };
-    var inner = dn(rp2, -1), edge = out(rp2, pathW), wallB = dn(edge, parH);
-    G.f += greece_pg(dn(rp2, -3 * S).concat(dn(edge, parH).map(function (p) { return [p[0], p[1] + crag(p[0])]; }).reverse()));
-    M.g += greece_pg(inner.concat(edge.slice().reverse()));
-    M.d += greece_pg(inner.concat(out(rp2, 1.3 * S).reverse()));
-    M.a += greece_pg(edge.concat(wallB.slice().reverse()));
-    for (var cr = 0; cr < 4; cr++) for (var cq = cr % 2; cq < rp2.length; cq += 2) { var hq = hash(cq * 1.7 + cr * 9.1), cd = pathW * (0.14 + cr * 0.24) + (hq - 0.5) * 0.5 * S, cp = out([rp2[cq]], cd)[0], fk = Math.max(0.4, Math.cos(rp2[cq][2]));
-      if (hq < 0.12) continue; mRail += greece_e(cp[0] + (hq - 0.5) * 0.8 * S, cp[1], (0.75 + hq * 0.45) * S * fk, (0.38 + hq * 0.18) * S); }
-    M.d += greece_pg(dn(wallB, -0.6 * S).concat(dn(wallB, 1.2 * S).reverse()));
-    for (var q2 = 0, pst = 0; q2 < edge.length - 1; q2++) { pst += Math.hypot(edge[q2 + 1][0] - edge[q2][0], edge[q2 + 1][1] - edge[q2][1]); if (pst >= 9 * S) { pst = 0; mRail += seg(edge[q2][0], edge[q2][1] + 0.3 * S, edge[q2][0], edge[q2][1] + parH - 0.3 * S); } }
-    var pathTop = function (X) { var q = Math.round((X - xs2[0]) / stp2); return q >= 0 && q < ptY.length ? ptY[q] : -1; };
-    var L1x = legs[1][0], want = legs[2] ? Math.abs((legs[2][1] - legs[1][1]) / (legs[2][0] - L1x)) : 0.18, jx = legs[0][0], jy = pathTop(jx);
-    if (jy < 0) xs2.forEach(function (xq, q) { if (ptY[q] > 0 && (jy < 0 || Math.abs(xq - legs[0][0]) < Math.abs(jx - legs[0][0]))) { jx = xq; jy = ptY[q]; } });
-    if (jy > 0) { legs[0] = [jx, jy + pathW + parH]; legs[1] = [L1x, legs[2] ? Math.max(legs[1][1], (legs[0][1] + legs[2][1]) / 2) : Math.max(legs[1][1], legs[0][1] + want * Math.abs(L1x - jx))];
-      muleLeg(0, false); muleLeg(1, false);
-      var lw = 4.6 * S; M.a += greece_e(jx, jy + pathW + parH * 0.4, lw * 1.9, lw * 1.05); M.g += greece_e(jx, jy + pathW + parH * 0.1, lw * 1.55, lw * 0.75) + greece_pg([[jx - lw * 1.4, jy + pathW - 1], [jx + lw * 1.4, jy + pathW - 1], [jx + lw * 1.4, jy + pathW + parH * 0.4], [jx - lw * 1.4, jy + pathW + parH * 0.4]]); M.g += greece_pg([[jx - 5 * S, jy + pathW - 1], [jx + 6 * S, jy + pathW - 1], [jx + 6 * S, jy + pathW + parH + 0.5], [jx - 5 * S, jy + pathW + parH + 0.5]]); }
-    else { muleLeg(0, false); muleLeg(1, false); }
-    footings.forEach(function (f) { var tp = [], bt = []; for (x = f[0] + 1.5 * S; x <= f[1] - 1 * S; x += 1.5 * S) { var py2 = pathTop(x); if (py2 < 0) continue; tp.push([x, f[2] - 1]); bt.push([x, Math.max(f[2] - 1, py2)]); }
-      if (tp.length > 1 && bt.some(function (b, q) { return b[1] - tp[q][1] > 1.2 * S; })) { M.a += greece_pg(tp.concat(bt.reverse())); var bx3 = f[0] + (f[1] - f[0]) * 0.5; for (var sy3 = f[2] + 1.6 * S; sy3 < pathTop(bx3) - 0.5 * S; sy3 += 1.8 * S) mRail += seg(bx3 - 3 * S, sy3, bx3 + 3 * S, sy3); } });
-  }
-  if (!footings.length) { muleLeg(0, false); muleLeg(1, false); }
-  O.put(silP[silP.length - 1][0], W + 30, topAt);
-  if (dk) pathLamps.forEach(function (l) { if (vis(l[0] - 1, l[0] + 1, l[1])) { N.h += greece_c(l[0], l[1], 1.6 * S); wins.push(l); } });
+  // the sea: broken light far off, longer ripples near us, and the cliff's reflection
+  q_p(mid, rect(-40, hz, W + 80, 1.4), dk ? '#8A6A8E' : '#EAF5FB', 'opacity="0.55"'); var rf = [[W + 40, shoreY(W) - 2]], rh = H * (ph ? 0.06 : 0.115); for (x = W + 40; x > Sx(vFoot) - 14 * S; x -= 13 * S) { var rd = rh * (0.72 + R() * 0.4) * Math.min(1, 0.2 + Math.max(0, x - Sx(vFoot)) / (330 * S)); rf.push([x, shoreY(x) + rd], [x - (4 + R() * 5) * S, shoreY(x) + rd * (0.74 + R() * 0.2)]); } rf.push([Sx(vFoot) - 6 * S, shoreY(Sx(vFoot))]); q_p(mid, q_smooth(rf) + 'Z', q_lin(mid, 0, vFoot, 0, vFoot + rh, dk ? [[0, '#0B0A24', 0.75], [1, '#0B0A24', 0]] : [[0, '#2B3A55', 0.62], [0.45, '#214A70', 0.42], [1, '#155F9F', 0]]));
+  var w0 = '', w1 = '', w2 = ''; spread(-20, hz + 4, W + 40, H - hz, ph ? 46 : 66, ph ? 13 : 12, rnd, 1).forEach(function (c) { var t = (c.y - hz) / (H - hz), l = (5 + t * 30) * (0.6 + c.r * 0.9) * u, b = (0.4 + t * 2.4) * u, d; if (c.q > 0.74) return; d = 'M' + PT(c.x, c.y) + 'q' + PT(l * 0.25, -b) + ' ' + PT(l * 0.5, 0) + 't' + PT(l * 0.5, 0); if (c.q < 0.3) w0 += d; else if (c.q < 0.58) w1 += d; else w2 += d; });
+  q_k(mid, w2, dk ? '#070D2C' : '#0C4A88', n1(1.5 * u), 'opacity="0.4"'); q_k(mid, w1, dk ? '#5A68B0' : '#7FC0E6', n1(1.2 * u), 'opacity="0.5"'); q_k(mid, w0, dk ? '#A9B4E8' : '#FFFFFF', n1(1.1 * u), 'opacity="' + (dk ? 0.3 : 0.62) + '"');
 
-  // the skyline (the rim and everything standing on it, and the islands)
-  var sky0 = [];
-  for (x = -40; x <= W + 40; x += 4) sky0.push([x, Math.min(islTop(x), O.at(x))]);
-  var skyAt = function (x) { var i2 = Math.max(0, Math.min(sky0.length - 1, Math.round((x + 40) / 4))); return sky0[i2][1]; };
-  if (dk) spread(0, 0, W, hz - 8, 34, 34, rnd, 1).forEach(function (c) { if (c.q < 0.3 && c.y < skyAt(c.x) - 8 && Math.hypot(c.x - moon[0], c.y - moon[1]) > moon[2] * 2.2) G.h += greece_c(c.x, c.y, 0.5 + c.r * 0.9); });
+  // across the caldera: the long far rim with its white village, and the dark volcano islet
+  function isle(p, st, y0) { q_p(L, poly(p.concat([[p[p.length - 1][0] + 3, y0 + 0.6], [p[0][0], y0 + 0.6]])), q_lin(L, 0, y0 - H * 0.05, 0, y0, st)); }
+  var tx1 = W * (ph ? 0.2 : 0.21), tH = H * (ph ? 0.032 : 0.036), thP = [], d0 = '', d1 = ''; for (x = -6; x <= tx1; x += 4) thP.push([x, hz - tH * Math.pow(Math.min(1, (tx1 - x) / (W * 0.08)), 0.7) * (1 + 0.08 * Math.sin(x / 23) + 0.05 * Math.sin(x / 7) + 0.03 * Math.sin(x / 2.9))]);
+  isle(thP, dk ? [[0, '#34356A'], [1, '#4A3E70']] : [[0, '#8FA9C8'], [1, '#C3D2E0']], hz); for (k = 2; k < thP.length - 7; k += 1) { var ta = thP[k], tq = R(); if (tq < 0.62) d0 += rect(ta[0], ta[1] - (0.8 + tq * 1.6) * u, (1.4 + R() * 1.6) * u, (1.8 + tq) * u); if (k % 3 === 0) d1 += 'M' + PT(ta[0], ta[1] + 4 * u) + 'q' + PT(-3 * u, 5 * u) + ' ' + PT(-2 * u, (hz - ta[1]) * 0.7); } q_k(L, d1, dk ? '#24265A' : '#7E99BB', n1(0.9 * u), 'opacity="0.5"'); q_p(L, d0, dk ? '#FFD28A' : '#FFFFFF', 'opacity="0.95"');
+  var fr0 = W * (ph ? 0.34 : 0.33), fr1 = silX(hz) + 30, frP = []; if (fr1 - fr0 > 30) { for (x = fr0; x <= fr1; x += 4) frP.push([x, hz - H * 0.017 * Math.min(1, (x - fr0) / (W * 0.04)) * (1 + 0.1 * Math.sin(x / 17) + 0.05 * Math.sin(x / 5))]); isle(frP, dk ? [[0, '#34356A'], [1, '#4A3E70']] : [[0, '#A5BBD3'], [1, '#CBD8E3']], hz); d0 = ''; frP.forEach(function (p) { if (p[0] > fr0 + W * 0.02 && R() < 0.4) d0 += rect(p[0], p[1] - 0.8, 1.6 * u, 1.4 * u); }); q_p(L, d0, dk ? '#FFD28A' : '#FFFFFF', 'opacity="0.9"'); }
+  var kx0 = W * (ph ? 0.02 : 0.03), kx1 = W * (ph ? 0.42 : 0.33), ky = hz + H * (ph ? 0.035 : 0.05), kh = H * (ph ? 0.034 : 0.044), kp = [], kw = kx1 - kx0;
+  for (i = 0; i <= 56; i++) { var ku = i / 56; kp.push([kx0 + kw * ku, ky - kh * Math.pow(Math.sin(Math.PI * ku), 0.62) * (0.7 + 0.42 * Math.exp(-Math.pow((ku - 0.4) / 0.13, 2)) + 0.22 * Math.exp(-Math.pow((ku - 0.68) / 0.1, 2)) + 0.05 * Math.sin(ku * 23) + 0.035 * Math.sin(ku * 57) + 0.02 * Math.sin(ku * 131))]); }
+  var kD = poly(kp.concat([[kx1, ky + 1.6 * S], [kx0, ky + 1.6 * S]])); q_p(mid, poly(kp.map(function (p, q) { return [p[0] + (q % 2 ? 3 : -3) * u, ky + (ky - p[1]) * 0.62]; }).concat([[kx1, ky], [kx0, ky]])), dk ? '#0A0E30' : '#1E4C80', 'opacity="0.42"');
+  q_p(L, kD, q_lin(L, 0, ky - kh, 0, ky, dk ? [[0, '#2A2850'], [1, '#1A1A3C']] : [[0, '#7A6A72'], [0.55, '#625666'], [1, '#4C4358']])); q_clip(L, kD, function () { var a = '', b = ''; for (i = 3; i < 54; i += 2 + Math.floor(R() * 3)) { var p = kp[i], l = ky - p[1], w = (5 + R() * 9) * u; if (i % 2) a += 'M' + PT(p[0], p[1] - 1) + 'q' + PT(w * 0.3, l * 0.4) + ' ' + PT(w * 1.6, l * (0.6 + R() * 0.4)) + 'l' + PT(-w * 1.1, l * 0.05) + 'Z'; else b += 'M' + PT(p[0], p[1] - 1) + 'q' + PT(-w * 0.2, l * 0.4) + ' ' + PT(-w * 1.3, l * (0.55 + R() * 0.4)) + 'l' + PT(w * 0.9, l * 0.08) + 'Z'; } q_p(L, a, dk ? '#0E0E2C' : '#3C3448', 'opacity="0.55"'); q_p(L, b, dk ? '#46427A' : '#A08C88', 'opacity="0.6"'); });
+  d0 = ''; for (x = kx0 + 2 * u; x < kx1 - 4 * u;) { var kl = (5 + R() * 22) * u; if (R() < 0.75) d0 += 'M' + PT(x, ky + 1.8 * S + R() * 1.2) + 'h' + n1(Math.min(kl, kx1 - x)); x += kl + (3 + R() * 8) * u; } q_k(L, d0, dk ? '#8E98D0' : '#FFFFFF', n1(1.1 * u), 'opacity="' + (dk ? 0.5 : 0.8) + '"');
 
-  // the foreground terrace (near)
-  var nearWin = [], P2 = {leaf: '', fl: '', terra: ''};
-  N.a += rect(-12, hT, hx1 + 12, H - hT + 12) + rect(hx1 - W * 0.07, hT - 18 * s, W * 0.07, 19 * s);
-  N.b += rect(hx1 - 8 * s, hT, 8 * s, H - hT + 12) + rect(-12, hT + 3 * s, hx1 - W * 0.07 + 12, 2 * s) + rect(hx1 - 7 * s, hT - 18 * s, 7 * s, 18 * s);
-  var dX = W * (ph ? 0.07 : 0.055), dW = 30 * s, dH = 56 * s;
-  N.a += rect(dX - 4 * s, hG - dH - 4 * s, dW + 8 * s, dH + 4 * s); N.c += greece_arch(dX, hG - dH, dW, dH); N.g += rect(dX + dW / 2 - 0.8 * s, hG - dH + dW / 2, 1.6 * s, dH - dW / 2) + rect(dX + 3 * s, hG - dH * 0.45, dW - 6 * s, 1.6 * s);
-  N.f += rect(dX - 6 * s, hG - 1, dW + 12 * s, 4 * s);
-  var wY = hT + (hG - dH - hT) * 0.3;
-  [dX + dW + 24 * s, ph ? -99 : dX + dW + 68 * s].forEach(function (wx) { if (wx < 0 || wx + 30 * s > hx1 - 10 * s) return; N.h += rect(wx, wY, 16 * s, 20 * s); nearWin.push([wx + 8 * s, wY + 10 * s, 18 * s]); N.a += rect(wx - 2.5 * s, wY + 20 * s, 21 * s, 3 * s); N.c += rect(wx - 9 * s, wY - 1 * s, 8 * s, 22 * s) + rect(wx + 17 * s, wY - 1 * s, 8 * s, 22 * s);
-    lines += seg(wx - 9 * s, wY + 6 * s, wx - 1 * s, wY + 6 * s) + seg(wx - 9 * s, wY + 12 * s, wx - 1 * s, wY + 12 * s) + seg(wx + 17 * s, wY + 6 * s, wx + 25 * s, wY + 6 * s) + seg(wx + 17 * s, wY + 12 * s, wx + 25 * s, wY + 12 * s); });
-  var ns = ph ? 6 : 8, stp = [[sx0, sy0]], sdx = (sx1 - sx0) / ns, sdy = (yW - sy0) / ns, potQ = [1, 3, 5].filter(function (q) { return q < ns - 1; });
-  for (i = 0; i < ns; i++) { stp.push([sx0 + sdx * (i + 1), sy0 + sdy * i], [sx0 + sdx * (i + 1), sy0 + sdy * (i + 1)]); var lx0 = sx0 + sdx * i, lx1 = sx0 + sdx * (i + 1), ly0 = sy0 + sdy * i + 1.5 * s;
-    if (potQ.indexOf(i) >= 0) { var pcx = sx0 + sdx * (i + 0.55); lines += seg(lx0, ly0, pcx - 9 * s, ly0) + seg(pcx + 9 * s, ly0, lx1, ly0); } else lines += seg(lx0, ly0, lx1, ly0); }
-  stp.push([sx1, H + 12], [sx0, H + 12]); N.a += greece_pg(stp);
-  N.b += greece_pg([[sx0, sy0 + 10 * s], [sx1, yW + 10 * s], [sx1, yW + 14 * s], [sx0, sy0 + 14 * s]]);
-  potQ.forEach(function (q) { greece_pot(sx0 + sdx * (q + 0.55), sy0 + sdy * q, s * 0.9, P2); });
-  N.a += rrect(sx1 - 4 * s, yW, wE - sx1 + 4 * s, capH, 3 * s) + rect(sx1, yW + capH - 1, wE - sx1, H - yW + 10);
-  N.b += rect(sx1, yW + capH - 1, wE - sx1, 3 * s);
-  if (!ph) { N.a += rrect(wE - 12 * s, yW - 10 * s, 14 * s, H - yW + 20, 3 * s); N.b += rect(wE - 4 * s, yW - 7 * s, 4 * s, H - yW + 10) + rect(wE - 12 * s, yW - 3 * s, 14 * s, 2 * s); }
-  var gX = sx1 + (c0 - sx1) * 0.42 - (ph ? 0 : 8 * s), gW = (ph ? 46 : 40) * s, gTp = yW + capH + 5 * s, cwX0 = c0 - 2 * s, cwX1 = ph ? W + 20 : ex0 + 2 * s;
-  for (x = sx1 + 30 * s; x < wE - 14 * s; x += 62 * s) if (Math.abs(x - gX - gW / 2) > gW * 0.7 && (x < cwX0 || x > cwX1)) lines += seg(x, yW + capH + 8 * s, x, H + 4);
-  N.c += greece_arch(gX, gTp, gW, H - gTp + 10); for (x = gX + gW / 5; x < gX + gW - 2; x += gW / 5) N.g += rect(x - 0.7 * s, gTp + gW * 0.3, 1.4 * s, H - gTp); N.g += rect(gX + 3 * s, gTp + gW * 0.62, gW - 6 * s, 2 * s);
-  N.b += rect(gX - 4 * s, gTp - 3 * s, gW + 8 * s, 3 * s) + greece_rects([[sx1 + 6 * s, H - 26 * s, 34 * s, 2 * s], [gX - 70 * s, H - 18 * s, 50 * s, 2 * s]].filter(function (q) { return q[0] + q[2] < gX - 2 * s && q[0] > sx1; }));
-  var nX = gX + gW + (ph ? 18 : 60) * s; if (nX + 20 * s < c0 - 4 * s) { N.g += greece_arch(nX, yW + capH + 14 * s, 18 * s, 24 * s); N.f += rect(nX + 6 * s, yW + capH + 30 * s, 6 * s, 8 * s); N.h += greece_c(nX + 9 * s, yW + capH + 27 * s, 2.4 * s); nearWin.push([nX + 9 * s, yW + capH + 27 * s, 8 * s]); }
-  var drT = dBy;
-  N.a += rect(c0, cT, c1 - c0, H - cT + 10) + rect(dCx - dR * 1.0, drT, dR * 2.0, cT - drT + 1) + rrect(c0 - 4 * s, cT - 4 * s, c1 - c0 + 8 * s, 6 * s, 2 * s);
-  N.b += rect(dCx + dR * 0.55, drT, dR * 0.45, cT - drT) + rect(c0, cT + 2 * s, c1 - c0, 2.5 * s) + rect(c1 - 6 * s, cT + 4.5 * s, 6 * s, H - cT);
-  N.c += greece_pg(greece_domePts(dCx, dBy, dR * 1.06, 1.0)); N.g += greece_domeShade(dCx, dBy, dR * 1.06, 1.0) + rect(dCx - dR * 1.08, dBy - 1.5 * s, dR * 2.16, 3 * s);
-  N.g += rect(dCx - 0.9 * s, dBy - dR * 1.06 - 12 * s, 1.8 * s, 12.5 * s) + rect(dCx - 4 * s, dBy - dR * 1.06 - 9 * s, 8 * s, 1.8 * s);
-  for (i = 0; i < 5; i++) { var wxd = dCx - dR * 0.8 + i * dR * 0.4; N.g += greece_arch(wxd - 2.2 * s, drT + 3 * s, 4.4 * s, cT - drT - 6 * s); }
-  var cdW = (c1 - c0) * 0.24, cdX = (c0 + c1) / 2 - cdW / 2 - (c1 - c0) * 0.1;
-  N.c += greece_arch(cdX, yW - (yW - cT) * 0.72, cdW, (yW - cT) * 0.72 + 2); N.g += rect(cdX + cdW / 2 - 0.8 * s, yW - (yW - cT) * 0.72 + cdW / 2, 1.6 * s, (yW - cT) * 0.72 - cdW / 2);
-  N.h += greece_c(cdX + cdW / 2, cT + (yW - cT) * 0.14, 5 * s); nearWin.push([cdX + cdW / 2, cT + (yW - cT) * 0.14, 10 * s]);
-  var belfry = greece_archPts(tw0 + twW * 0.25, tT0 - twW * 0.24, twW * 0.5, twW * 0.45);
-  var twTop = tT0 + twW * 0.18, by2 = Math.max(tT0 + (cT - tT0) * 0.4, twTop + twW * 0.14), bw2 = twW * 0.3, bh2 = Math.min((cT - tT0) * 0.34, cT - 6 * s - by2);
-  N.a += rect(tw0, twTop, twW, H - twTop + 10) + rrect(tw0 - 2.5 * s, twTop - 2.5 * s, twW + 5 * s, 4 * s, 1.5 * s) + greece_pg(belfry);
-  var bells = [[tw0 + twW * 0.1, by2, bw2, bh2], [tw0 + twW * 0.6, by2, bw2, bh2], [tw0 + twW * 0.39, tT0 - twW * 0.13, twW * 0.22, twW * 0.24]];
-  bells.forEach(function (b) { N.a += greece_hole(greece_archPts(b[0], b[1], b[2], b[3])); });
-  N.b += rect(tw0 + twW * 0.91, twTop + 1.5 * s, twW * 0.09, H - tT0) + rect(tw0, by2 + bh2 + 2 * s, twW, 2.5 * s) + rect(tw0 - 2.5 * s, twTop + 1.5 * s, twW + 5 * s, 1.6 * s) + (function () { var xs = tw0 + twW * 0.66, rt = belfry.filter(function (p) { return p[0] >= xs; }); return rt.length > 1 ? greece_pg([[xs, rt[0][1]]].concat(rt, [[xs, rt[rt.length - 1][1]]])) : ''; })();
-  N.g += rect(tw0 + twW / 2 - 0.9 * s, tT0 - twW * 0.24 - 12 * s, 1.8 * s, 12.5 * s) + rect(tw0 + twW / 2 - 4 * s, tT0 - twW * 0.24 - 9 * s, 8 * s, 1.8 * s);
-  var bellAt = bells.map(function (b) { return {x: b[0] + b[2] / 2, y: b[1] + b[2] * 0.42, s: b[2] / (24 * s)}; });
-  if (ph && ex0 < W) { N.a += rect(ex0 - 1, eT, W - ex0 + 20, H - eT + 10); N.b += rect(ex0 - 1, eT + 3 * s, W - ex0 + 20, 2 * s); var ewx = ex0 + (W - ex0) * 0.3; if (W - ex0 > 40 * s) { N.h += rect(ewx, eT + 22 * s, 14 * s, 18 * s); N.c += rect(ewx - 7 * s, eT + 21 * s, 6.5 * s, 20 * s) + rect(ewx + 14.5 * s, eT + 21 * s, 6.5 * s, 20 * s); nearWin.push([ewx + 7 * s, eT + 31 * s, 16 * s]); } }
-  (function () { var gx = hx1 - W * 0.07 + 10 * s, gb = hT - 18 * s, gH = (ph ? 46 : 58) * s, gw = (ph ? 30 : 38) * s, gh = gw * 2 / 3, g0 = gb - gH + 2 * s;
-    if (gx < 8 * s) return;
-    var wv = function (u) { return Math.sin(u * 4.2) * 1.4 * s * u; }, pt = function (u, v) { return [gx + 1.2 * s + u * gw, g0 + v * gh + wv(u)]; };
-    var piece = function (u0, u1, v0, v1) { var a = [], b = [], k; for (k = 0; k <= 8; k++) { var uu = u0 + (u1 - u0) * k / 8; a.push(pt(uu, v0)); b.unshift(pt(uu, v1)); } return greece_pg(a.concat(b)); };
-    N.a += rect(gx - 1.1 * s, gb - gH, 2.2 * s, gH) + piece(0, 1, 0, 1); N.g += greece_c(gx, gb - gH - 1.2 * s, 2 * s);
-    for (var st = 0; st < 9; st += 2) N.c += piece(st < 5 ? 0.37 : 0, 1, st / 9, (st + 1) / 9);
-    var c1 = 0.37 * 2 / 5, c2 = 0.37 * 3 / 5; N.c += piece(0, c1, 0, 2 / 9) + piece(c2, 0.37, 0, 2 / 9) + piece(0, c1, 3 / 9, 5 / 9) + piece(c2, 0.37, 3 / 9, 5 / 9); })();
-  var B = {leaf: '', fl: ''}, sprays = [];
-  var bl0 = []; for (x = -10; x < hx1 + 8 * s; x += 9 * s) bl0.push([x, hT - 4 * s + Math.sin(x / 17) * 3 * s]);
-  for (y = hT; y < hT + (ph ? 40 : 70) * s; y += 9 * s) bl0.push([hx1 - 2 * s + Math.sin(y / 9) * 3 * s, y]);
-  var bx2 = c0 - W * (ph ? 0.12 : 0.05), bl2 = []; for (x = bx2; x < c0 + 6 * s; x += 9 * s) bl2.push([x, yW - 4 * s + Math.sin(x / 13) * 2 * s]);
-  for (y = yW; y < yW + 30 * s; y += 9 * s) bl2.push([bx2 + W * 0.02 + Math.sin(y / 7) * 4 * s, y + 4 * s]);
-  greece_bloom(bl0, s, rnd, B); greece_bloom(bl2, s, rnd, B);
-  var trA = [], trB = []; for (y = hG - 8 * s; y >= hT; y -= 6 * s) { var tq = (hG - y) / (hG - hT), tcx2 = dX + dW + 8 * s + Math.sin(y / (14 * s)) * 4 * s + tq * 6 * s, tw3 = (3.4 - tq * 1.6) * s; trA.push([tcx2 - tw3 / 2, y]); trB.unshift([tcx2 + tw3 / 2, y]); }
-  N.f += greece_pg(trA.concat(trB));
-  // the climbing stem from the pot to the roof was a bare wavy brown line (read as a rope); give it leaves along its length and a few blooms
-  // near the top where it meets the roof-line bougainvillea (deterministic, so the scene's random sequence is unchanged)
-  (function () { var lf = function (x, y, side, L, tilt) { var a = side > 0 ? -0.45 - tilt : Math.PI + 0.45 + tilt, ca = Math.cos(a), sa = Math.sin(a), nx = -sa, ny = ca, w = L * 0.3, l = [], r = [];
-      for (var m = 0; m <= 6; m++) { var t = m / 6, ww = Math.sin(Math.PI * Math.pow(t, 0.8)) * w, bx = x + ca * L * t, by = y + sa * L * t + t * t * L * 0.18; l.push([bx + nx * ww, by + ny * ww]); r.unshift([bx - nx * ww, by - ny * ww]); }
-      return greece_pg(l.concat(r.slice(1, -1))); };
-    for (var k = 1; k < trA.length - 1; k++) { var q = (trA[k][1] - hT) / Math.max(1, hG - hT), x = (trA[k][0] + trB[trB.length - 1 - k][0]) / 2, y = trA[k][1], side = k % 2 ? 1 : -1, L = (6.5 + (1 - q) * 2.5 + (k % 3) * 0.8) * s;
-      N.d += lf(x, y, side, L, (k % 3) * 0.15); if (k % 4 === 0) N.d += lf(x, y - 3 * s, -side, L * 0.75, 0.3);
-      if (q < 0.4 && k % 2 === 0) N.e += greece_c(x - side * 4.5 * s, y - 1.5 * s, 2.2 * s) + greece_c(x - side * 6.8 * s, y + 1.2 * s, 1.8 * s) + greece_c(x - side * 3.2 * s, y + 2.2 * s, 1.6 * s); } })();
-  var lx = dX - 16 * s, ly = hG - dH - 2 * s; N.g += rect(lx - 0.8 * s, ly - 10 * s, 1.6 * s, 6 * s) + greece_pg([[lx - 5 * s, ly - 4 * s], [lx + 5 * s, ly - 4 * s], [lx + 3.5 * s, ly + 9 * s], [lx - 3.5 * s, ly + 9 * s]]); N.h += rect(lx - 3 * s, ly - 1.5 * s, 6 * s, 8.5 * s); nearWin.push([lx, ly + 3 * s, 10 * s]);
-  N.b += rect(-12, hG - 5 * s, dX - 6 * s + 12, 5 * s) + rect(dX + dW + 6 * s, hG - 5 * s, hx1 - dX - dW - 14 * s, 5 * s);
-  greece_pot(dX + dW + 7 * s, hG + 2 * s, s * 1.1, P2);
-  [[W * 0.03, 0.9], [W * 0.12, 1.1], [hx1 - 4 * s, 1.2]].forEach(function (q) { if (q[0] < hx1) sprays.push({x: q[0], y: hT - 2 * s, len: 34 * s * q[1], s: s}); });
-  sprays.push({x: bx2 + W * 0.02, y: yW + 4 * s, len: 44 * s, s: s}, {x: c0 - W * 0.02, y: yW + 2 * s, len: 30 * s, s: s});
-  if (!ph) { greece_pot(ex0 + (wE - 12 * s - ex0) * 0.45, yW + 1, s, P2);
-    N.g += rect(wE - 6 * s, yW - 38 * s, 2 * s, 28 * s) + greece_pg([[wE - 10 * s, yW - 46 * s], [wE + 0 * s, yW - 46 * s], [wE - 1.6 * s, yW - 36 * s], [wE - 8.4 * s, yW - 36 * s]]) + rect(wE - 11 * s, yW - 48 * s, 12 * s, 2.4 * s);
-    N.h += rect(wE - 8 * s, yW - 44.5 * s, 6 * s, 7 * s); nearWin.push([wE - 5 * s, yW - 41 * s, 10 * s]); }
-  N.d += B.leaf + P2.leaf; N.e += B.fl + P2.fl; N.f += P2.terra;
-  var strings = [greece_cat(hx1 - 6 * s, hT - 16 * s, tw0 + 2 * s, tT0 + twW * 0.5, H * (ph ? 0.03 : 0.06), 40)];
-  if (ph && ex0 < W - 20) strings.push(greece_cat(tw0 + twW - 2 * s, tT0 + twW * 0.5, W + 20, eT + 8 * s, H * 0.02, 16));
-  if (!ph) strings.push(greece_cat(tw0 + twW - 2 * s, tT0 + twW * 0.5, wE - 6 * s, yW - 34 * s, H * 0.025, 14));
-  strings.forEach(function (q) { wires += pline(q); });
+  // the caldera cliff: layers of red, tan and ash, with worn gullies
+  var mass = []; for (x = xR0; x <= W + 8; x += 5) mass.push([x, ridgeY(x)]); for (x = W + 8; x >= Sx(vFoot); x -= 5) mass.push([x, shoreY(x)]); for (k = silP.length - 1; k >= 0; k--) mass.push(silP[k]);
+  var K0 = dk ? ['#3D2F50', '#33264A', '#221A3A'] : ['#A35F47', '#86472F', '#5B2E26'], K = dk ? {tan: '#5A4A68', tan2: '#6A5A78', dark: '#1E1632', ash: '#483E60', red: '#4A304E', lit: '#7A6488', shd: '#120C28'} : {tan: '#C9A27C', tan2: '#E0C09A', dark: '#4A2A27', ash: '#8B6F66', red: '#B4654A', lit: '#D89A72', shd: '#3A1A1C'};
+  q_p(L, poly(mass), q_lin(L, 0, vBot - TL * 0.2, 0, vFoot, [[0, K0[0]], [0.5, K0[1]], [1, K0[2]]]));
+  function strat(f0, f1, ph0, pinch) { var v0 = fv(f0), A = [], B = [], th0 = fv(f1) - v0; for (x = Math.min(Sx(v0), Sx(fv(f1))); x <= W + 10; x += 6) { var c = Math.sin(x / 61 + ph0) * 4 * S + Math.sin(x / 19 + ph0 * 2) * 1.5 * S, k2 = pinch ? Math.max(0, 0.55 + 0.6 * Math.sin(x / 83 + ph0 * 3) + 0.25 * Math.sin(x / 29 + ph0)) : 1, ya = Math.min(shoreY(x) - 1, cY(v0, x) + c), yb = Math.min(shoreY(x) - 1, Math.max(ya, cY(v0 + th0 * Math.min(1.3, k2), x) + c + Math.sin(x / 11 + ph0) * 0.8 * S)); A.push([Math.max(x, silX(ya)), ya]); B.unshift([Math.max(x, silX(yb)), yb]); } return A.length > 1 ? poly(A.concat(B)) : ''; }
+  q_clip(L, poly(mass), function () { q_p(L, strat(0.02, 0.24, 0, true), K.tan); q_p(L, strat(0.05, 0.1, 0.3, true), K.tan2, 'opacity="0.8"'); q_p(L, strat(0.27, 0.33, 1, true) + strat(0.47, 0.55, 3, true) + strat(0.8, 0.88, 5, true), K.dark, 'opacity="0.85"'); q_p(L, strat(0.34, 0.42, 2, true), K.ash); q_p(L, strat(0.58, 0.68, 4, true) + strat(0.72, 0.75, 7, true), K.tan, 'opacity="0.85"'); q_p(L, strat(0.6, 0.62, 4.1, true), K.tan2, 'opacity="0.7"'); q_p(L, strat(0.42, 0.47, 2.6, true) + strat(0.9, 0.95, 9, true), K.red);
+    var g0 = '', g1 = '', g2 = '', g3 = '', pMin = -(W + 30 - xcOf(vFoot)) / Rr, p, q = 0; for (p = pMin + 0.02; p < 1.34; p += ((ph ? 26 : 40) * S / Rr) * (0.6 + R() * 0.8)) { q++; var A = [], B = [], D = [], wd = (ph ? 6 : 9) * S / Rr * (0.6 + R() * 1.1), a0 = R() < 0.35 ? 0.2 + R() * 0.3 : -0.04, a1 = R() < 0.3 ? 0.6 + R() * 0.2 : 1, wq = R() * 6; for (k = 0; k <= 7; k++) { var t = k / 7, vv = fv(a0 + (a1 - a0) * t), pc = p + 0.035 * Math.sin(t * 5 + wq) + 0.012 * Math.sin(t * 13 + wq), wv = wd * (a1 < 1 ? Math.sin(Math.PI * (0.08 + t * 0.9)) * 1.1 : 0.2 + t * 1.15), xl = pX(vv, pc), xr = pX(vv, pc - wv), xm = pX(vv, pc + wv * (0.6 + 0.3 * Math.sin(k * 2 + q))); A.push([xl, cY(vv, xl)]); B.unshift([xr, cY(vv, xr)]); D.unshift([xm, cY(vv, xm)]); } g0 += q_smooth(A) + 'L' + q_smooth(B).slice(1) + 'Z'; g1 += q_smooth(A) + 'L' + q_smooth(D).slice(1) + 'Z'; if (q % 2) g2 += q_smooth(A.map(function (z) { return [z[0] + 2.4 * S, z[1]]; })); }
+    q_p(L, g1, K.lit, 'opacity="' + (dk ? 0.2 : 0.3) + '"'); q_p(L, g0, K.shd, 'opacity="0.36"'); q_k(L, g2, K.shd, n1(0.9 * S), 'opacity="0.35"');
+    for (i = 0; i < (ph ? 34 : 62); i++) { var vl = fv(0.06 + R() * 0.86), pl = pMin + R() * (1.3 - pMin), dl = (0.06 + R() * 0.2) * (ph ? 0.6 : 1), lp = []; for (k = 0; k <= 4; k++) { var x3 = pX(vl, pl - dl * k / 4); lp.push([x3, cY(vl, x3) + Math.sin(k * 1.7 + i) * 1.1 * S]); } if (i % 3) g3 += q_smooth(lp); else g2 += q_smooth(lp); } q_k(L, g3, K.shd, n1(0.8 * S), 'opacity="0.4"');
+    var m = []; for (x = Sx(vBot) - 4; x < W + 10; x += 12) m.push([x, baseY(x)]); q_k(L, q_smooth(m), K.shd, n1(26 * S), 'opacity="0.28"'); q_k(L, q_smooth(m), K.shd, n1(38 * S), 'opacity="0.16"');
+    q_p(L, rect(Sx(vFoot) - 10, vFoot - 40 * S, W, 60 * S), q_lin(L, 0, vFoot - 40 * S, 0, vFoot, [[0, K.shd, 0], [1, K.shd, 0.5]])); });
+  // tough little shrubs on the ledges
+  d0 = ''; d1 = ''; for (i = 0; i < (ph ? 11 : 24); i++) { var vb = fv([0.24, 0.34, 0.47, 0.57, 0.69, 0.79][i % 6] + R() * 0.04), xb = pX(vb, pMinOf() + R() * 2.6), yb0 = cY(vb, xb), rb = (1.6 + R() * R() * 5) * S; if (xb < silX(yb0) + 8 * S || xb > W + 4 || hid(xb, yb0)) continue; for (k = 0; k < 3; k++) { var x5 = xb + (k - 1) * rb * 1.3, r5 = rb * (0.7 + R() * 0.5); d0 += greece_bit(x5, yb0 + (R() - 0.5) * rb * 0.6, r5, R, 9); d1 += greece_bit(x5 - r5 * 0.25, yb0 - r5 * 0.35, r5 * 0.55, R, 7); } } q_p(L, d0, dk ? '#1E3A34' : '#56693A'); q_p(L, d1, dk ? '#2C5042' : '#83985A');
+  function pMinOf() { return -(W + 30 - xcOf(vFoot)) / Rr; }
 
-  add(bg, 'a', G.a, C.spk); add(bg, 'b', G.b, C.thera); add(bg, 'c', G.c, C.kam); add(bg, 'd', G.d, C.rock); add(bg, 'e', G.e, C.band1); add(bg, 'f', G.f, C.band2); add(bg, 'g', G.g, C.rshade); add(bg, 'h', G.h, C.sun);
-  stk(bg, 's', gS, C.foam, 1.2); stk(bg, 't', gT, C.strata, 1.1 * S);
-  add(mid, 'a', M.a, C.mwall); add(mid, 'b', M.b, C.past1); add(mid, 'c', M.c, C.past2); add(mid, 'd', M.d, C.mshade); add(mid, 'e', M.e, C.pool); add(mid, 'f', M.f, C.haze2); add(mid, 'g', M.g, C.stone); add(mid, 'h', M.h, C.bronze);
-  stk(mid, 's', mRail, C.rail, 0.8); stk(mid, 't', mWood, C.wood, 1.1 * S);
-  add(near, 'a', N.a, C.wall); add(near, 'b', N.b, C.nShade); add(near, 'c', N.c, C.blue); add(near, 'd', N.d, C.leaf); add(near, 'e', N.e, C.fl); add(near, 'f', N.f, C.terra); add(near, 'g', N.g, C.navy); add(near, 'h', N.h, C.win);
-  stk(near, 's', lines, C.line, 1.2); stk(near, 't', wires, C.wire, 1);
+  // the little harbor at the foot of the cliff
+  var xq0 = Math.max(xcOf(vFoot) - Rr * 0.15, W * (ph ? 0.5 : 0.6)), qh = 6 * S, qd = 7.5 * S, xf = W * (ph ? 0.665 : 0.735), wins = [], Q = [], QF = [], QB = [];
+  for (x = xq0; x <= W + 8; x += 6) { Q.push([x, shoreY(x) - qh - qd]); QF.push([x, shoreY(x) - qh]); QB.push([x, shoreY(x) + 0.8 * S]); }
+  // the steps that zigzag down from the lane to the quay (the first one starts at the gap in the lane's wall)
+  var jx = W * (ph ? 0.6 : 0.679), pathW = 7 * S, parH = 3 * S, KP = [[jx + 3 * S, baseY(jx) + pathW + 15 * S]]; [[ph ? 0.9 : 0.815, 0.2], [ph ? 0.57 : 0.7, 0.4], [ph ? 0.86 : 0.795, 0.56], [ph ? 0.6 : 0.688, 0.72], [ph ? 0.84 : 0.772, 0.86]].forEach(function (q) { var a = W * q[0]; KP.push([a, cY(fv(q[1]), a)]); }); KP.push([xf, shoreY(xf) - qh - qd + 1.5 * S]); var sq0 = xf - 9 * S, sq1 = KP[5][0] + 9 * S;
+  var legs = greece_steps(L, KP, S, dk);
+  if (ph) { greece_donkey(L, legs[1][15][0], legs[1][15][1] + 1.6 * S, 0.62 * S, -1, dk, dk ? '#8C3A5A' : '#C8385E', true); greece_donkey(L, legs[2][12][0], legs[2][12][1] + 1.6 * S, 0.64 * S, 1, dk, dk ? '#3A5AA0' : '#2F70BC', false); } else { greece_donkey(L, legs[1][15][0], legs[1][15][1] + 1.8 * S, 0.62 * S, -1, dk, dk ? '#8C3A5A' : '#C8385E', true); greece_donkey(L, legs[1][19][0], legs[1][19][1] + 1.8 * S, 0.6 * S, -1, dk, dk ? '#3A5AA0' : '#2F70BC', false); greece_donkey(L, legs[3][9][0], legs[3][9][1] + 1.9 * S, 0.66 * S, -1, dk, dk ? '#A07A3A' : '#E0A33C', true); }
 
-  var bulbs = []; strings.forEach(function (q, si) { for (var b = 2; b < q.length - 1; b += si ? 3 : 2) bulbs.push([q[b][0], q[b][1] + 3, (b + si) % 4]); });
-  if (ANIM) {
-    ANIM.hz = hz; ANIM.sun = sun; ANIM.moon = moon; ANIM.setX = setX; ANIM.sky = sky0; ANIM.cliff = mass.map(function (q) { return [q[0], Math.max(q[1], hz + 1)]; }); ANIM.C = C; ANIM.u = u; ANIM.s = s;
-    ANIM.kam = [kx0, ky - kh, kx1 - kx0, kh + 4]; ANIM.sea = [0, hz + 4, W, yW - hz - 4];
-    ANIM.mill = mill || {x: -999, y: -999, L: 0}; ANIM.bells = bellAt; ANIM.tower = [tw0 + twW / 2, tT0 - twW * 0.3, twW];
-    ANIM.domes = domes.concat([[dCx, dBy - dR]]); ANIM.domeR = domeR.concat([[dCx, dBy, dR * 1.06]]);
-    var cx1 = (ph ? W : wE - 14 * s) - 30 * s; if (tw0 - 16 * s > sx1 + 70 * s) cx1 = Math.min(cx1, tw0 - 16 * s); ANIM.cat = {x0: sx1 + 26 * s, x1: cx1, y: yW, s: s}; ANIM.sprays = sprays; ANIM.bulbs = bulbs; ANIM.wins = wins; ANIM.nearWins = nearWin;
-    ANIM.boat = {y: ph ? H * 0.815 : H * 0.945, s: (ph ? 0.7 : 0.9) * u};
-  } else {
-    if (dk) { add(far, 'd', greece_c(moon[0], moon[1], moon[2] * 2.6), 'rgba(220,220,255,0.3)'); add(bg, 'h', greece_c(moon[0], moon[1], moon[2]), C.sun); }
-    else { add(far, 'd', greece_c(sun[0], sun[1], sun[2] * 2.6), 'rgba(255,250,230,0.9)'); add(bg, 'h', greece_c(sun[0], sun[1], sun[2]), C.sun); }
-    var bd = ''; bulbs.forEach(function (b) { bd += greece_c(b[0], b[1], 2.2 * s); }); add(near, dk ? 'h' : 'a', bd);
-  }
-  return {sky: sky, far: far, refl: bg, mid: mid, near: near, band: {top: hz, bg: sea}};
+  // colours of the houses: by paint (0 white, 1 warm white, 2 ochre, 3 rose, 4 pale blue) and by how far they turn into the haze
+  var HC = dk ? [['#828BC2', '#6C75AE', '#4C5490', '#3A4176', '#8A93C8', '#5C659C'], ['#8E8AB8', '#7872A2', '#565286', '#403D70', '#9691BE', '#665F94'], ['#9A8494', '#82697E', '#604C6C', '#48385C', '#A28E9C', '#705A74'], ['#9A7898', '#805F84', '#5E4570', '#46345E', '#A2829E', '#6E5278'], ['#7088C6', '#5870B2', '#3E5292', '#2E3E78', '#7C92CC', '#4C62A0']]
+    : [['#FFFFFF', '#FAFAF9', '#DCE5F1', '#B7C7DF', '#F1F5FA', '#D3DEEC'], ['#FFFFFB', '#FCF7EE', '#EADFD6', '#CDC5CC', '#FAF4EA', '#E2D8CE'], ['#FCE3B2', '#F5D090', '#E0AE70', '#C4935E', '#FAE6C0', '#E3BC82'], ['#FBD3C6', '#F3BAA9', '#DB9688', '#B87B78', '#FADACE', '#E0A496'], ['#E2EEF9', '#CADFF2', '#A6C3E2', '#84A5CE', '#DCEAF6', '#B2CCE6']], hzC = dk ? '#3A3C74' : '#DDEBF7', pc = {};
+  function pal(c, l) { var key = c + '_' + l; if (pc[key]) return pc[key]; var q = HC[c].map(function (z) { return mix(z, hzC, [0, 0.34, 0.6][l]); }), G = Lay(0), o = {wall: greece_grad(G, [[0, q[0]], [0.4, q[1]], [1, q[2]]]), side: greece_grad(G, [[0, q[3]], [1, mix(q[3], q[2], 0.5)]]), roof: q[4], inset: q[5], vault: greece_grad(G, [[0, q[0]], [0.45, q[1]], [1, q[3]]], true), edge: mix(q[2], q[3], 0.3), flat: q[1]}; L.raw += G.raw; return (pc[key] = o); }
+  'x'.split('').forEach(function () { for (i = 0; i < 5; i++) for (k = 0; k < (i ? 2 : 3); k++) pal(i, k); }); var wg = greece_grad(L, [[0, '#FFE2A0'], [1, '#F0A648']]), gl = q_id(); L.raw += '<radialGradient id="' + gl + '">' + q_stops([[0, '#FFC97A', 0.55], [0.35, '#FFB860', 0.24], [1, '#FFB050', 0]]) + '</radialGradient>';
+
+  // the details of a row of houses are gathered here and painted after its walls
+  function row() { return {g: '', l: '', f: '', b: '', n: '', w: '', r: '', wd: '', lf: '', fl: '', fl2: '', gw: '', p: '', e: ''}; }
+  function win(o, wx, wy, w, h, arch, shut, seen) { var d = arch ? greece_arch(wx + w / 2, wy + h, w, h) : rect(wx, wy, w, h), on = dk && RL() < 0.62; if (on) { o.l += d; if (RL() < 0.3) o.gw += '<circle cx="' + n1(wx + w / 2) + '" cy="' + n1(wy + h / 2) + '" r="' + n1(w * 2.8) + '"/>'; } else o.g += d; o.f += rect(wx - 0.7 * S, wy + h, w + 1.4 * S, 0.9 * S); if (shut) { o.b += rect(wx - w * 0.62, wy, w * 0.54, h) + rect(wx + w * 1.08, wy, w * 0.54, h); } if (seen) wins.push([n1(wx), n1(wy), n1(w), n1(h), on ? 1 : 0]); }
+  function paint(o) { if (o.gw) L.raw += '<g fill="url(#' + gl + ')">' + o.gw + '</g>'; q_p(L, o.e, dk ? '#23295A' : '#7F97BE', 'opacity="0.35"'); q_p(L, o.g, dk ? '#222A5C' : '#2E4A74'); q_p(L, o.l, '#FFCF7E'); q_p(L, o.f, dk ? '#A2AAD8' : '#FFFFFF'); q_p(L, o.b, dk ? '#38549E' : '#3A7CC8'); q_p(L, o.n, dk ? '#22366E' : '#1F569A'); q_p(L, o.w, dk ? '#8F98CC' : '#FFFFFF'); q_k(L, o.wd, dk ? '#3E3040' : '#8E6846', n1(1.1 * S)); q_k(L, o.r, dk ? '#1C2352' : '#33528A', n1(0.7 * S)); q_p(L, o.p, dk ? '#7C4C3E' : '#CB7647'); q_p(L, o.lf, C.leaf); if (!dk) q_p(L, o.fl2, C.fl2); q_p(L, o.fl, C.fl); }
+  function tiny(o, x, y, r) { o.lf += greece_bit(x, y, r * 1.15, R, 8); o.fl2 += greece_bit(x + r * 0.25, y + r * 0.2, r * 0.72, R, 7); o.fl += greece_bit(x - r * 0.15, y - r * 0.15, r * 0.62, R, 7); }
+
+  // houses on the quay, then the quay and its boats
+  var hq = [], pq = row(); for (x = xq0 + 10 * S; x < W + 10;) { var tw2 = (ph ? 17 : 24) * S * (0.8 + R() * 0.6); if (x < sq1 && x + tw2 > sq0) { if (sq0 - x > 13 * S) tw2 = sq0 - x; else { x = sq1; continue; } } var bq = shoreY(x + tw2 / 2) - qh - qd * 0.86; hq.push({x: x, w: tw2, base: bq, top: bq - gap * (0.72 + R() * 0.5), c: [0, 1, 0, 2, 0, 1, 3, 0, 4][hq.length % 9], v: R() < 0.32}); x += tw2 + (R() < 0.3 ? 2.5 * S : 0); }
+  q_p(L, poly(Q.concat(QF.slice().reverse())), dk ? '#6A6890' : '#DCD3C4');
+  hq.forEach(function (o) { var dd = 5 * S, w = o.w; q_p(L, poly([[o.x + 1, o.base - 1], [o.x + w + 4 * S, o.base - 1], [o.x + w + 2 * S, o.base + 1.8 * S], [o.x - 1 * S, o.base + 1.8 * S]]), sh); greece_block(L, {x: o.x, w: w, top: o.top, base: o.base, sx: dd * 0.8, sy: dd * 0.55, vh: o.v ? Math.min(w * 0.3, 8 * S) : 0, c: pal(o.c, 0)}, S);
+    var dh = 10 * S, dx = o.x + w * (R() < 0.5 ? 0.26 : 0.7), hw = 3.4 * S; pq.n += greece_arch(dx, o.base, hw * 2, dh); pq.b += greece_arch(dx - 0.2 * S, o.base, hw * 1.5, dh - 1 * S); var fx = dx < o.x + w / 2 ? o.x + w * 0.62 : o.x + w * 0.16; if (fx > o.x + 1.5 * S && fx + 4.4 * S < o.x + w - 1.5 * S) { win(pq, fx, o.base - 9.6 * S, 4.4 * S, 5.4 * S, false, false, !hid(fx, o.base)); } for (k = 0; k < 2; k++) { var ux = o.x + w * (0.22 + k * 0.42), uy = o.top + (o.v ? 1 : 4) * S; if (uy + 5.4 * S < o.base - dh - 1.5 * S) win(pq, ux, uy, 3.6 * S, 5 * S, R() < 0.4, w > 26 * S, !hid(ux, uy)); } if (R() < 0.3) tiny(pq, o.x + w - 3 * S, o.top + 3 * S, 3 * S); });
+  paint(pq);
+  // awnings, tables and parasols of the tavernas
+  hq.forEach(function (o, n) { if (n % 3 !== 1 || o.w < 20 * S || hid(o.x + o.w / 2, o.base)) return; var a = o.x + 1.5 * S, w = o.w - 3 * S, y = o.base - 11.5 * S, c = dk ? ['#4767B4', '#A2AAD8'] : ['#3F82CC', '#FFFFFF'], d = '', m = 7; q_p(L, poly([[a, y], [a + w, y], [a + w + 1.6 * S, y + 4.4 * S], [a - 1.6 * S, y + 4.4 * S]]), c[1]); for (k = 0; k < m; k += 2) d += poly([[a + w * k / m, y], [a + w * (k + 1) / m, y], [a - 1.6 * S + (w + 3.2 * S) * (k + 1) / m, y + 4.4 * S], [a - 1.6 * S + (w + 3.2 * S) * k / m, y + 4.4 * S]]); q_p(L, d, c[0]); q_k(L, seg(a - 1 * S, y + 4.4 * S, a - 1 * S, o.base + 2 * S) + seg(a + w + 1 * S, y + 4.4 * S, a + w + 1 * S, o.base + 2 * S), dk ? '#5A628E' : '#8A97B2', n1(0.8 * S)); d = ''; [0.2, 0.72].forEach(function (q) { var tx = a + w * q, ty = o.base + 3.2 * S; d += rect(tx - 2.4 * S, ty - 3.4 * S, 4.8 * S, 1 * S) + rect(tx - 0.4 * S, ty - 3 * S, 0.8 * S, 3 * S); }); q_p(L, d, dk ? '#2C3F86' : '#2F6DB8'); });
+  q_p(L, poly(QF.concat(QB.slice().reverse())), q_lin(L, 0, vFoot - qh, 0, vFoot, dk ? [[0, '#4C4A74'], [1, '#2E2C54']] : [[0, '#B9AE9E'], [1, '#867B72']])); d0 = ''; QF.forEach(function (p, q) { if (q % 2 && q < QF.length - 1) d0 += seg(p[0], p[1] + 0.6 * S, p[0], p[1] + 2.8 * S) + seg(p[0] + 6, p[1] + 3 * S, p[0] + 6, p[1] + 5.6 * S); }); q_k(L, d0 + pline(QF.map(function (p) { return [p[0], p[1] + 2.9 * S]; })), dk ? '#22204A' : '#6E645E', n1(0.7 * S), 'opacity="0.7"'); q_k(L, pline(QF), dk ? '#8A88B4' : '#F4EDE0', n1(1.3 * S));
+  // fallen rocks where the quay begins and along the point
+  var foam = ''; for (x = Sx(vFoot) - 7 * S; x < xq0 + 4 * S; x += (R() < 0.3 ? 16 + R() * 14 : 5 + R() * 9) * S) { var br = (2.6 + R() * R() * 9) * S * (1 - 0.4 * (1 - Math.cos(thetaAt(vFoot, x)))), yb = shoreY(x) + br * 0.24; if (hid(x, yb - br)) continue; q_rock(L, x, yb, br * 2, br * 1.35, R, dk ? ['#3A2C48', '#5A4662', '#1E1630'] : ['#7A4A3A', '#B07C5E', '#4A2A28'], sh); foam += 'M' + PT(x - br * 1.3, yb + 0.8 * S) + 'q' + PT(br * 1.3, (1.2 + R()) * S) + ' ' + PT(br * 2.6, 0); } q_k(L, foam, '#FFFFFF', n1(1.2 * S), 'opacity="' + (dk ? 0.35 : 0.8) + '"');
+  d0 = ''; for (x = xq0 + 4 * S; x < W + 8;) { var fl = (5 + R() * 16) * S; d0 += 'M' + PT(x, shoreY(x) + 1.6 * S) + 'q' + PT(fl / 2, 1 * S) + ' ' + PT(fl, shoreY(x + fl) - shoreY(x)); x += fl + (2 + R() * 5) * S; } q_k(L, d0, '#FFFFFF', n1(1.1 * S), 'opacity="' + (dk ? 0.3 : 0.7) + '"');
+  // plank jetties on piles, and the boats tied up between them
+  var bc = dk ? ['#3A5AA0', '#A0463E', '#3E7A6E', '#A07A3A'] : ['#2F70BC', '#D2503C', '#2F9A8C', '#E0A33C'], bn = 0, jx1 = xq0 + 26 * S; while (jx1 < W + 6) { var step = (ph ? 44 : 64) * S * (0.85 + R() * 0.45), jy = shoreY(jx1) - qh * 0.45, jl = (ph ? 11 : 15) * S, jw = 3.2 * S; if (!hid(jx1, jy)) { q_p(L, poly([[jx1 - jw * 1.1, jy + 6 * S], [jx1 + jw * 1.3, jy + 6 * S], [jx1 + jw * 1.7, jy + jl + 6 * S], [jx1 - jw * 1.3, jy + jl + 6 * S]]), dk ? '#070C26' : '#0B3A68', 'opacity="0.42"'); q_p(L, rect(jx1 - jw * 1.12, jy + jl * 0.45, 1.4 * S, 7 * S) + rect(jx1 + jw * 0.8, jy + jl * 0.45, 1.4 * S, 7 * S) + rect(jx1 - jw * 1.35, jy + jl - 1 * S, 1.6 * S, 6.4 * S) + rect(jx1 + jw * 1.02, jy + jl - 1 * S, 1.6 * S, 6.4 * S), dk ? '#2E2438' : '#6A4A32'); q_p(L, poly([[jx1 - jw, jy], [jx1 + jw, jy], [jx1 + jw * 1.4, jy + jl], [jx1 - jw * 1.4, jy + jl]]), dk ? '#6A5662' : '#C79A66'); d0 = ''; for (k = 1; k < 7; k++) { var jf = k / 7; d0 += seg(jx1 - jw * (1 + 0.4 * jf), jy + jl * jf, jx1 + jw * (1 + 0.4 * jf), jy + jl * jf); } q_k(L, d0, dk ? '#3E3040' : '#8A6238', n1(0.7 * S)); q_p(L, rect(jx1 - jw * 1.4, jy + jl, jw * 2.8, 1.5 * S), dk ? '#3E3040' : '#8A6238'); }
+    var bx = jx1 + step * 0.5, bl = (ph ? 11 : 15.5) * S * (0.86 + R() * 0.3), byy = shoreY(bx) + (7 + R() * 4) * S; if (!hid(bx - bl, byy) && !hid(bx + bl, byy)) greece_boat(L, bx, byy, bl, R() < 0.5 ? 1 : -1, bc[bn % 4], dk, bn % 3 !== 1); bn++; jx1 += step; }
+
+  // the town: lay out the rows from the lane up to the rim, then paint them from the back
+  var hs = [], nR = Math.floor((vBot - vTop) / gap) + 1, vRow = vBot - (nR - 1) * gap, mxX = W * (ph ? 0.84 : 0.885), mw = 10 * S, mb = cY(vRow, mxX) + 2 * S, mH = (ph ? 46 : 50) * S, mL = 33 * u, mill = null, lastD = -1e9, lastC = 0;
+  for (r = 0; r < nR; r++) { v = vBot - r * gap; var xx = W + 20 - R() * 10 * S, topR = r === nR - 1; for (var guard = 0; guard < 400; guard++) {
+      var th = thetaAt(v, xx); if (xx < silX(cY(v, xx)) + 1 * S || xx < -20) break; var kk = 1 - 0.36 * (1 - Math.cos(th)), cs = Math.max(0.16, Math.cos(th)), sn = Math.sin(th);
+      if (topR && !mill && xx <= mxX + mw + 2 * S) { mill = {x: mxX, y: mb - mH + 3 * S, L: mL}; xx = mxX - mw - 3 * S; continue; }
+      if (r === 0 && xx < jx + 34 * S && xx > jx + 4.9 * S && !hs.st) { if (xx - (jx + 5 * S) <= 9 * S) { var pv = hs[hs.length - 1]; if (pv) { pv.w += pv.x - jx - 5 * S; pv.x = jx + 5 * S; } } else { hs.push({r: 0, x: jx + 5 * S, w: xx - jx - 5 * S, top: cY(v, xx) - gap * 1.05, base: Math.max(baseY(jx + 5 * S), baseY(xx)) + 1, sx: 6 * S, sy: 4 * S, c: 0, l: 0, k: kk, cs: cs, th: th}); } hs.st = 1; xx = jx - 5 * S; continue; }
+      var w = (ph ? 17 + R() * 20 : 22 + R() * 30) * S, fw = Math.max(3 * S, w * kk * cs), x0 = xx - fw, bse = cY(v, xx - fw * 0.5), hh = gap * (1.0 + R() * 0.6) * kk; if (R() < 0.12) hh = gap * (1.6 + R() * 0.4) * kk; if (r === 0 && !hs.st && x0 < jx + 5 * S) { x0 = jx + 5 * S; fw = xx - x0; }
+      var xE = silX(bse + (r === 0 ? gap * 0.6 * kk : 2 * S)) + 0.5 * S, cap = false; if (x0 < xE) { if (xx - xE < 2.5 * S) break; x0 = xE; fw = xx - x0; cap = true; }
+      var top = bse - hh; if ((cap || th > 1.0) && !topR) top = Math.min(top, bse - gap * 1.12); if (cap && topR) top = Math.min(top, topAt(x0) - 1 * S); if (r >= nR - 2 && Math.abs(xx - fw / 2 - mxX) < mw + fw / 2 + 6 * S) top = Math.max(top, mb - 5 * S); else if (r >= nR - 3 && Math.abs(xx - fw / 2 - mxX) < mL + fw / 2) top = Math.max(top, mb - 14 * S);
+      if (bse - top > gap * 0.35 * kk) { var col = R() < 0.62 ? (R() < 0.4 ? 1 : 0) : [2, 3, 2, 4, 1, 3][Math.floor(R() * 5.99)]; if (col > 1 && col === lastC) col = 0; if (th > 0.8) col = Math.min(col, 1) * (R() < 0.5 ? 1 : 0); lastC = col; var flat = R() > 0.3 || th > 0.9, dd = (flat && R() < 0.3 && th < 0.7 ? 11 + R() * 5 : 6 + R() * 4) * S * kk, mx = xx - fw / 2;
+        var dome = !cap && flat && r >= 1 && fw > (ph ? 19 : 24) * S && th < 0.75 && Math.abs(mx - lastD) > (ph ? 55 : 80) * S && Math.abs(mx - mxX) > mL + 14 * S && R() < 0.42, bell = !cap && !dome && flat && r >= 1 && fw > 20 * S && th < 0.6 && Math.abs(mx - mxX) > mL + 14 * S && R() < 0.09; if (dome) { lastD = mx; top = Math.min(top, bse - gap * 1.2 * kk); col = 0; }
+        hs.push({r: r, x: x0, w: fw, top: top, base: r === 0 ? Math.max(baseY(x0), baseY(x0 + fw)) + 1 : bse + 2 * S, sx: dd * 0.8 + w * kk * sn * 0.42, sy: dd * 0.55, c: col, l: th > 1.05 ? 2 : th > 0.72 ? 1 : 0, k: kk, cs: cs, th: th, v: !flat && !dome && fw > 9 * S, dome: dome, bell: bell}); }
+      if (cap) { xx = x0; break; } xx = x0; }
+    var bE = cY(v, xx), tE = thetaAt(v, xx), kE = 1 - 0.36 * (1 - Math.cos(tE)), xe = silX(bE + (r === 0 ? gap * 0.6 * kE : 2 * S)) + 0.3 * S; if (xx - xe > 0.8 * S && xx > -10) hs.push({r: r, x: xe, w: xx - xe, top: Math.min(bE - gap * 1.12, topR ? topAt(xe) - 1 * S : 1e9), base: r === 0 ? Math.max(baseY(xe), baseY(xx)) + 1 : bE + 2 * S, sx: 2 * S * kE, sy: 1.5 * S, c: 0, l: 2, k: kE, cs: 0.16, th: tE}); }
+  // a pale ground of walls and steps behind the houses, so that no bare rock shows between them
+  var tb = [], tb2 = []; for (x = xR0 - 60 * S; x <= W + 10; x += 6) if (x > mxX + 40 * S || x < mxX - 40 * S || x < xR0) { tb.push([x, topAt(x) + 5 * S]); } for (x = W + 10; x > xcOf(vBot) - Rr * 1.1; x -= 6) tb2.push([x, baseY(x) + 2 * S]); q_clip(L, poly(mass), function () { q_p(L, poly(tb.concat([[W + 10, mb + 24 * S]], tb2, [[-10, baseY(xcOf(vBot) - Rr)]])), q_lin(L, xR0 - 60 * S, 0, xR0 + 200 * S, 0, dk ? [[0, '#3E4478'], [1, '#4C5490']] : [[0, '#CFDFF0'], [1, '#DCE5F1']])); });
+  function front(x, y, r) { if (hid(x, y)) return true; if (r > 0 && y > baseY(x)) return true; for (var q = 0; q < hs.length; q++) { var o = hs[q]; if (o.r < r && x > o.x - 0.3 && x < o.x + o.w + 0.3 && y > o.top - 0.3 && y < o.base) return true; } return false; }
+  function millDraw() { greece_mill(L, mxX, mb + 6 * S, mH + 6 * S, mw, S, dk); }
+  for (r = nR - 1; r >= 0; r--) { var o = row(), hr = hs.filter(function (h) { return h.r === r; }).sort(function (a, b) { return a.x - b.x; }), roofs = []; if (r === nR - 2 && mill) millDraw();
+    hr.forEach(function (h) { var x = h.x, w = h.w, x1 = x + w, t = h.top, b = h.base, kk = h.k, vh = h.v ? Math.min(w * 0.3, 8 * S * kk) : 0, ok = false, q, z; for (q = 0; q <= 4; q++) for (z = 0; z <= 3; z++) if (!front(x + (w + h.sx) * q / 4, t - vh - h.sy * 0.6 + (b - t) * z / 4, r)) ok = true; if (!ok) return;
+      greece_block(L, {x: x, w: w, top: t, base: b, sx: h.sx, sy: h.sy, vh: vh, c: pal(h.c, h.c ? Math.min(1, h.l) : h.l)}, S);
+      if (h.th > 1.12 || w < 7 * S) { if (w > 4.5 * S && R() < 0.75 && !front(x + w / 2, t + 8 * S, r)) win(o, x + w / 2 - 1 * S, t + 5 * S, 2 * S, 4.6 * S * kk, false, false, false); return; }
+      if (h.dome) { var dr = Math.min(w * 0.4, 14.5 * S * kk); if (!front(x + w / 2 + h.sx * 0.45, t - h.sy * 0.5 - dr, r)) roofs.push(function () { greece_dome(L, x + w / 2 + h.sx * 0.45, t - h.sy * 0.42, dr, dk, S); }); }
+      else if (h.bell) { var tw = Math.max(9 * S, Math.min(w * 0.44, 13 * S)) * kk, tx = x + w * 0.3, tH = 21 * S * kk, ty = t - 0.5; if (!front(tx, ty - tH * 0.6, r)) roofs.push(function () { var pp = pal(0, h.l); q_p(L, poly([[tx + tw / 2 - 0.4, ty - tH + tw * 0.5], [tx + tw / 2 + 2.6 * S, ty - tH + tw * 0.5 - 1.8 * S], [tx + tw / 2 + 2.6 * S, ty - 1.8 * S], [tx + tw / 2 - 0.4, ty]]), pp.side); q_p(L, greece_arch(tx, ty, tw, tH) + greece_hole(greece_archPts(tx, ty - tH * 0.4, tw * 0.5, tH * 0.42)), pp.wall); q_k(L, seg(tx - tw * 0.6, ty - tH * 0.36, tx + tw * 0.6, ty - tH * 0.36), pp.edge, n1(1.2 * S)); greece_bell(L, tx, ty - tH * 0.6, tw * 0.52, dk); greece_cross(L, tx, ty - tH, 5.4 * S, dk); }); }
+      else if (!h.v && h.sy > 3.4 * S && w > 15 * S && !front(x + w * 0.5, t - 2 * S, r)) { q = R(); if (q < 0.2) { var cw = (3 + R() * 2) * S, cx = x + w * (0.2 + R() * 0.5) + h.sx * 0.5, cy = t - h.sy * 0.5; o.w += rect(cx, cy - 7 * S, cw, 7 * S) + rect(cx - 0.6 * S, cy - 8 * S, cw + 1.2 * S, 1.4 * S); o.e += rect(cx + cw * 0.62, cy - 6.6 * S, cw * 0.38, 6.6 * S); }
+        else if (q < 0.42) { var pa = x + 2.5 * S, pb = x1 - 2.5 * S, pt = t - 9 * S * kk; o.wd += seg(pa, t - 0.4 * S, pa, pt) + seg(pb, t - 0.4 * S, pb, pt) + seg(pa - 1.6 * S, pt, pb + 1.6 * S, pt); for (z = pa; z < pb; z += 3.4 * S) o.wd += seg(z, pt + 0.9 * S, z + 2.6 * S, pt - 1.6 * S); if (q < 0.36) for (z = pa + R() * 3 * S; z < pb - S; z += (4 + R() * 5) * S) tiny(o, z, pt - 0.6 * S, (2 + R() * 1.4) * S); }
+        else if (q < 0.62) { z = x + w * (0.2 + R() * 0.5); o.p += poly([[z - 2 * S, t - 4 * S], [z + 2 * S, t - 4 * S], [z + 1.4 * S, t], [z - 1.4 * S, t]]); o.lf += greece_bit(z, t - 6 * S, 2.9 * S, R, 8); if (R() < 0.7) o.fl += greece_bit(z + 0.6 * S, t - 6.8 * S, 1.3 * S, R, 6); }
+        else if (q < 0.8) { o.r += seg(x + 1 * S, t - 4 * S, x1 - 1 * S, t - 4 * S); for (z = x + 1 * S; z <= x1 - 0.9 * S; z += (w - 2 * S) / Math.max(3, Math.round(w / (3 * S)))) o.r += seg(z, t - 4 * S, z, t); } }
+      var ht = b - t, db = r === 0 ? 0 : b - 2 * S, dw = Math.min(6.8 * S * kk, w * 0.32), dh = Math.min(ht * 0.62, 11 * S * kk), dx = x + 1.5 * S + (w - dw - 3 * S) * (0.12 + R() * 0.76); if (r === 0) db = baseY(dx + dw / 2) + 0.6 * S; var door = w > 11 * S && !front(dx + dw / 2, db - dh * 0.75, r); if (door) { o.n += greece_arch(dx + dw / 2, db, dw, dh); o.b += greece_arch(dx + dw / 2 - 0.3 * S, db, dw * 0.76, dh - 1.1 * S); if (r === 0) o.f += rect(dx - 1 * S, db - 0.4 * S, dw + 2 * S, 1.4 * S); }
+      var fh = 11 * S * kk, ww = 4.1 * S * kk * Math.max(0.55, h.cs), wh = 5.4 * S * kk, arc = R() < 0.5, shut = R() < 0.55 && h.cs > 0.7, nw = w > 32 * S * kk ? (R() < 0.4 ? 3 : 2) : 1, bal = R() < 0.24 && w > 22 * S; for (var f = 0; f < 4; f++) { var wy = t + (h.v ? 2.2 : 4.4) * S * kk + f * fh; if (wy + wh > (r === 0 ? baseY(x) : b) - 2.5 * S * kk) break; var low = false; for (i = 0; i < nw; i++) { var wx = x + w * (nw === 3 ? 0.2 + i * 0.3 : nw === 2 ? 0.27 + i * 0.46 : (dx + dw / 2 < x + w / 2 ? 0.7 : 0.3)) - ww / 2; if (door && wx < dx + dw + 1.8 * S && wx + ww > dx - 1.8 * S && wy + wh > db - dh - 1.6 * S) continue; var pad = shut ? ww * 0.66 : 0.7 * S; if (wx - pad < x + 0.5 || wx + ww + pad > x1 - 0.5) continue; var c1a = front(wx, wy, r), c2a = front(wx + ww, wy, r), c3a = front(wx, wy + wh, r), c4a = front(wx + ww, wy + wh, r); if (c1a && c2a && c3a && c4a) continue; win(o, wx, wy, ww, wh, arc, shut, !(c1a || c2a || c3a || c4a)); if (c3a || c4a) low = true; }
+        if (bal && f === 0 && !low && wy + wh + 3 * S < b - 6 * S) { var b0 = x + 1.6 * S, b1 = x1 - 1.6 * S, bb = wy + wh + 1.6 * S; o.w += rect(b0 - S, bb, b1 - b0 + 2 * S, 1.6 * S); o.e += rect(b0, bb + 1.6 * S, b1 - b0, 1.6 * S); o.r += seg(b0, bb - 3.6 * S, b1, bb - 3.6 * S); for (z = b0; z <= b1 + 0.1; z += (b1 - b0) / Math.max(4, Math.round((b1 - b0) / (3 * S)))) o.r += seg(z, bb - 3.6 * S, z, bb); if (R() < 0.7) tiny(o, b0 + 3 * S, bb - 2.4 * S, 2.4 * S); } }
+      if (h.v && w > 14 * S && !front(x + w / 2, t - vh * 0.4, r)) win(o, x + w / 2 - 1.7 * S * kk, t - vh * 0.66, 3.4 * S * kk, 3.2 * S * kk, true, false, true);
+      if (R() < 0.13 && w > 12 * S) { z = R() < 0.5 ? x + 2.4 * S : x1 - 2.4 * S; for (q = 0; q < Math.min(ht * 0.7, 20 * S); q += 3.6 * S) if (!front(z, t + q + 2 * S, r)) tiny(o, z + Math.sin(q) * 1.2 * S, t + 1.4 * S + q, (3.4 - q / (20 * S) * 1.5) * S); } });
+    roofs.forEach(function (f) { f(); }); paint(o);
+    // a stepped alley up from the lane, where the way down to the harbor begins
+    if (r === 0) { var ay = baseY(jx) + 1, at = cY(vBot, jx) - gap * 0.6; q_p(L, poly([[jx - 5.4 * S, ay], [jx - 4 * S, at], [jx + 4 * S, at], [jx + 5.4 * S, ay + 0.6]]), dk ? '#454B80' : '#C9D5E6'); d0 = ''; d1 = ''; for (k = 0; k < 9; k++) { var af = k / 9, a2 = (k + 0.62) / 9, h5 = 4.6 - af * 1.2; d0 += rect(jx - h5 * S, ay + (at - ay) * a2, h5 * 2 * S, (ay - at) * 0.62 / 9); d1 += seg(jx - h5 * S, ay + (at - ay) * a2, jx + h5 * S, ay + (at - ay) * a2); } q_p(L, d0, dk ? '#6A72A8' : '#F2F4F8'); q_k(L, d1, dk ? '#A2AAD8' : '#FFFFFF', n1(0.9 * S)); tiny2(jx - 6.4 * S, at + 4 * S); } }
+  function tiny2(x, y) { var o = row(); tiny(o, x, y, 3.4 * S); tiny(o, x - 1 * S, y + 4.4 * S, 2.8 * S); paint(o); }
+
+  // the lane that runs along the foot of the town, with its low white wall
+  var ln = [], xs = xcOf(vBot) - Rr * Math.sin(1.53); for (x = xs; x <= W + 14; x += (x < xcOf(vBot) - Rr * 0.6 ? 2.5 : 5) * S) { y = baseY(x) + 0.4 * S; if (x > silX(y) + 0.5 * S) ln.push([x, y, thetaAt(vBot, x)]); } function out(d) { return ln.map(function (p) { var q = p[1] + Math.cos(p[2]) * d; return [Math.max(silX(q) + 0.3 * S, p[0] - Math.sin(p[2]) * d * 1.9), q]; }); } function dn(p, d) { return p.map(function (q) { return [q[0], q[1] + d]; }); }
+  var inn = dn(ln, -1), edge = out(pathW), wb = dn(edge, parH); q_p(L, poly(edge.concat(dn(edge, parH + 1.4 * S).map(function (p) { return [p[0], p[1] + (3 + 3 * Math.abs(Math.sin(p[0] / (9 * S))) + 2.4 * Math.abs(Math.sin(p[0] / (23 * S) + 1.3))) * S]; }).reverse())), dk ? '#2A2040' : '#8A6350');
+  q_p(L, poly(inn.concat(edge.slice().reverse())), dk ? '#6C6A94' : '#DDD5C8'); q_p(L, poly(inn.concat(out(1.6 * S).reverse())), dk ? '#33335E' : '#8E98B2', 'opacity="0.5"'); d0 = ''; for (k = 0; k < 3; k++) for (i = k; i < ln.length; i += 1) { var hq2 = R(), cp, fk = Math.max(0.4, Math.cos(ln[i][2])); if (hq2 < 0.2) continue; cp = out(pathW * (0.28 + k * 0.24) + (hq2 - 0.5) * 0.5 * S)[i]; if (cp[0] > W + 4) continue; d0 += 'M' + PT(cp[0], cp[1]) + 'h' + n1((1.4 + hq2) * S * fk); } q_k(L, d0, dk ? '#4C4A74' : '#A9A094', n1(0.8 * S), 'opacity="0.8"');
+  var w0i = 0; edge.forEach(function (p, q) { if (Math.abs(p[0] - jx) < Math.abs(edge[w0i][0] - jx)) w0i = q; }); var gp = 1; [[0, w0i - gp], [w0i + gp, edge.length - 1]].forEach(function (q) { var a = edge.slice(q[0], q[1] + 1), b = dn(a, parH); q_p(L, poly(dn(a, -2.2 * S).concat(b.slice().reverse())), dk ? '#6E76AC' : '#FBFBFA'); q_k(L, pline(dn(a, -2 * S)), dk ? '#A2AAD8' : '#FFFFFF', n1(1.2 * S)); q_k(L, pline(b), dk ? '#3A4176' : '#B7C7DF', n1(1.3 * S)); d0 = ''; for (k = 2; k < a.length - 1; k += 4) d0 += seg(a[k][0], a[k][1] - 1 * S, a[k][0], a[k][1] + parH - 0.8 * S); q_k(L, d0, dk ? '#4C5490' : '#CBD7E8', n1(0.7 * S)); });
+  var eg = edge[w0i], f0 = [eg[0], eg[1] - 1 * S], f1 = [KP[0][0], KP[0][1] + 1.4 * S], fw2 = 4.6 * S; q_p(L, poly([[f0[0] - fw2 - 1.6 * S, f0[1]], [f0[0] + fw2 + 1.6 * S, f0[1] - 1 * S], [f1[0] + fw2 + 2 * S, f1[1]], [f1[0] - fw2 - 1.6 * S, f1[1] + 1 * S]]), dk ? '#7A80B0' : '#FCFBF8'); q_p(L, poly([[f0[0] - fw2, f0[1] - 1.4 * S], [f0[0] + fw2, f0[1] - 2.4 * S], [f1[0] + fw2, f1[1] + 0.4], [f1[0] - fw2, f1[1] + 0.4]]), dk ? '#5E5A7C' : '#D8CDBB'); d0 = ''; for (k = 1; k < 6; k++) { var fq = k / 6; d0 += seg(f0[0] - fw2 + (f1[0] - f0[0]) * fq, f0[1] + (f1[1] - f0[1]) * fq, f0[0] + fw2 + (f1[0] - f0[0]) * fq, f0[1] + (f1[1] - f0[1]) * fq - 0.8 * S * (1 - fq)); } q_k(L, d0, dk ? '#38365A' : '#978B7C', n1(0.8 * S));
+  if (dk) [0.2, 0.42, 0.66, 0.86].forEach(function (q) { var e = edge[Math.floor(edge.length * q)]; if (!e || hid(e[0], e[1])) return; L.raw += '<circle cx="' + n1(e[0]) + '" cy="' + n1(e[1] - 9 * S) + '" r="' + n1(13 * S) + '" fill="url(#' + gl + ')"/>'; }); d0 = ''; d1 = ''; [0.2, 0.42, 0.66, 0.86].forEach(function (q) { var e = edge[Math.floor(edge.length * q)]; if (!e || hid(e[0], e[1])) return; d0 += seg(e[0], e[1] - 1 * S, e[0], e[1] - 8 * S) + seg(e[0] - 1.8 * S, e[1] - 11 * S, e[0] + 1.8 * S, e[1] - 11 * S); d1 += rect(e[0] - 1.3 * S, e[1] - 10.8 * S, 2.6 * S, 3.2 * S); }); q_k(L, d0, dk ? '#161C44' : '#2A4370', n1(1.1 * S)); q_p(L, d1, dk ? '#FFDF98' : '#FFF6DC');
+
+
+  // the church on the terrace
+  var nearWin = [], wl = dk ? ['#7E86BC', '#666EA4', '#4C538C', '#9AA2D2'] : ['#FFFFFF', '#F8F8F8', '#D9E2EF', '#FFFFFF'], shd = dk ? '#1A2050' : '#7F97BE', cw = c1 - c0, ch = yW - cT, wall = q_lin(L, 0, cT, 0, yW, [[0, wl[0]], [0.5, wl[1]], [1, wl[2]]]), cap = dk ? '#9AA2D2' : '#FFFFFF', dx = c0 + cw * 0.5, dw = Math.min(30, ch / s * 0.28) * s, dh = ch * (ph ? 0.54 : 0.6), fy = yW - 7 * s;
+  if (ph) { q_p(L, rect(ex0 - 2, eT, W - ex0 + 20, yW - eT + 2), wall); q_p(L, rrect(ex0 - 2, eT - 3 * s, W - ex0 + 30, 5 * s, 2 * s), cap); q_p(L, rect(ex0 - 2, eT + 2 * s, W - ex0 + 20, 2.4 * s), shd, 'opacity="0.3"'); q_p(L, rect(ex0 - 2, eT + 2 * s, 5 * s, yW - eT), shd, 'opacity="0.22"'); }
+  greece_dome(L, dCx, cT - 3 * s, dR, dk, s, true);
+  q_p(L, 'M' + PT(c0 + 3 * s, cT + ch * 0.24) + 'C' + PT(c0 - 3 * s, cT + ch * 0.36) + ' ' + PT(c0 - 13 * s, cT + ch * 0.6) + ' ' + PT(c0 - 15 * s, yW) + 'H' + n1(c0 + 3 * s) + 'Z', q_lin(L, c0 - 15 * s, 0, c0 + 3 * s, 0, [[0, wl[1]], [1, wl[2]]]));
+  q_p(L, rect(c0, cT - 1, cw, ch + 1), wall); q_p(L, rect(c0, cT - 1, cw, ch + 1), q_lin(L, c0, 0, c1, 0, [[0, shd, 0], [0.7, shd, 0.05], [1, shd, 0.26]]));
+  q_p(L, 'M' + PT(c0 + 10 * s, cT + ch * 0.42) + 'q' + PT(14 * s, -3 * s) + ' ' + PT(26 * s, 1 * s) + 'q' + PT(-8 * s, 3 * s) + ' ' + PT(-26 * s, -1 * s) + 'M' + PT(c1 - 44 * s, cT + ch * 0.3) + 'q' + PT(12 * s, -2 * s) + ' ' + PT(22 * s, 2 * s) + 'q' + PT(-10 * s, 2 * s) + ' ' + PT(-22 * s, -2 * s), shd, 'opacity="0.13"');
+  q_p(L, rrect(c0 - 5 * s, cT - 5 * s, cw + 8 * s, 6 * s, 2.4 * s), cap); q_p(L, rect(c0, cT + 1 * s, cw, 3 * s), shd, 'opacity="0.34"'); q_p(L, rect(c0 - 1.6 * s, cT + 4 * s, cw + 2 * s, 2.4 * s), cap); q_p(L, rect(c0, cT + 6.4 * s, cw, 1.6 * s), shd, 'opacity="0.26"');
+  [0.17, 0.83].forEach(function (q) { var ax = c0 + cw * q, ay = yW - ch * 0.3, aw = 9.5 * s, ah = ch * 0.34; q_p(L, greece_arch(ax, ay + 2 * s, aw + 6 * s, ah + 5 * s), wl[3]); q_k(L, greece_arch(ax, ay + 2 * s, aw + 6 * s, ah + 5 * s), shd, n1(0.9 * s), 'opacity="0.5"'); q_p(L, greece_arch(ax, ay, aw, ah), dk ? q_lin(L, 0, ay - ah, 0, ay, [[0, '#FFE2A0'], [1, '#EFA04A']]) : '#28497A'); q_k(L, seg(ax, ay, ax, ay - ah) + seg(ax - aw / 2, ay - ah * 0.34, ax + aw / 2, ay - ah * 0.34) + seg(ax - aw / 2, ay - ah * 0.64, ax + aw / 2, ay - ah * 0.64), dk ? '#2C478C' : '#6FA4DC', n1(1 * s)); q_p(L, rrect(ax - aw * 0.8, ay, aw * 1.6, 2.6 * s, 0.8 * s), dk ? '#8E91BA' : '#EFE6D6'); if (dk) nearWin.push([ax, ay - ah * 0.5, 10 * s]); });
+  var oy = (cT + 8 * s + fy - dh - 4.4 * s) / 2, or = Math.min(8 * s, (fy - dh - 12.4 * s - cT) / 2 - 4 * s); q_p(L, circ(dx, oy, or + 3 * s), dk ? '#8E91BA' : '#EFE6D6'); q_k(L, circ(dx, oy, or + 3 * s), dk ? '#62669A' : '#C6B79F', n1(0.8 * s)); q_p(L, circ(dx, oy, or), dk ? q_rad(L, dx, oy, or, [[0, '#FFEBB4'], [1, '#F0A84C']]) : '#24406C'); d0 = ''; for (k = 0; k < 6; k++) d0 += circ(dx + Math.cos(k * 1.047) * or * 0.58, oy + Math.sin(k * 1.047) * or * 0.58, or * 0.3); q_k(L, d0 + circ(dx, oy, or * 0.24), dk ? '#7A5A3A' : '#8DBCEB', n1(0.8 * s)); if (dk) nearWin.push([dx, oy, 11 * s]);
+  greece_door(L, dx, fy, dw, dh, s, dk); if (dk) nearWin.push([dx, fy - dh + dw * 0.4, 13 * s]); q_p(L, rrect(dx - dw * 0.5 - 11 * s, fy, dw + 22 * s, 4 * s, 1 * s), dk ? '#8E91BA' : '#F3ECDF'); q_p(L, rect(dx - dw * 0.5 - 10 * s, fy + 2.8 * s, dw + 20 * s, 1.2 * s), shd, 'opacity="0.4"'); q_p(L, rrect(dx - dw * 0.5 - 17 * s, fy + 3.6 * s, dw + 34 * s, 4 * s, 1 * s), dk ? '#7E82AE' : '#E9E0D0');
+  greece_lamp(L, dx + dw * 0.5 + 13 * s, fy - dh * 0.86, s * 0.86, dk, 1); if (dk) nearWin.push([dx + dw * 0.5 + 21.6 * s, fy - dh * 0.86 + 8 * s, 8 * s]);
+
+  // the bell tower: three arched openings, right through to the view behind
+  var tTp = tT0 + twW * 0.18, by2 = Math.max(tT0 + (cT - tT0) * 0.4, tTp + twW * 0.16), bw2 = twW * 0.29, bh2 = Math.min((cT - tT0) * 0.4, cT + 2 * s - by2), tcx = tw0 + twW / 2, bel = [[tw0 + twW * 0.245, by2 + bh2, bw2, bh2], [tw0 + twW * 0.7, by2 + bh2, bw2, bh2], [tcx, tT0 + twW * 0.11, twW * 0.24, twW * 0.26]], tg = q_lin(L, tw0, 0, tw0 + twW, 0, dk ? [[0, '#8088BE'], [0.6, '#6A72A8'], [1, '#444B84']] : [[0, '#FFFFFF'], [0.62, '#F6F7F9'], [1, '#C6D3E6']]), gb = greece_archPts(tcx, tTp + 1, twW * 0.54, twW * 0.46), hol = bel.map(function (b) { return greece_hole(greece_archPts(b[0], b[1], b[2], b[3])); });
+  q_p(L, poly([[tw0 - 5 * s, cT + 6 * s], [tw0, cT + 2 * s], [tw0, yW], [tw0 - 5 * s, yW]]), shd, 'opacity="0.3"'); q_p(L, poly(gb) + hol[2], tg); q_p(L, rect(tw0, tTp, twW, yW - tTp) + hol[0] + hol[1], tg);
+  bel.forEach(function (b) { var d = greece_arch(b[0], b[1], b[2], b[3]); q_clip(L, d, function () { q_k(L, greece_arch(b[0] - 1.6 * s, b[1] + 6 * s, b[2] + 1 * s, b[3] + 5 * s), dk ? '#30376C' : '#A9BBD6', n1(3.4 * s)); }); q_k(L, d, wl[3], n1(1.2 * s)); });
+  bel.forEach(function (b, q) { var bw = b[2] * 0.92, y0 = b[1] - b[3] + b[2] * 0.42; b.b = {x: b[0], y: y0 + bw * 0.4 + 1 * s, s: bw / (24 * s)}; q_p(L, rect(b[0] - b[2] / 2 - 0.5 * s, y0 - 1.4 * s, b[2] + 1 * s, 2.4 * s), dk ? '#4A382E' : '#8A6544'); if (!ANIM) greece_bell(L, b.b.x, b.b.y, bw, dk); });
+  q_p(L, rrect(tw0 - 3.4 * s, tTp - 3.4 * s, twW + 6.8 * s, 5.4 * s, 2 * s), cap); q_p(L, rect(tw0, tTp + 2 * s, twW, 2.2 * s), shd, 'opacity="0.34"'); y = by2 + bh2 + 3.4 * s; q_p(L, rrect(tw0 - 2.4 * s, y, twW + 4.8 * s, 4 * s, 1.6 * s), cap); q_p(L, rect(tw0, y + 4 * s, twW, 2 * s), shd, 'opacity="0.32"'); greece_cross(L, tcx, tTp - twW * 0.46 + 1.5 * s, 15 * s, dk);
+  var nh = Math.min(30 * s, (yW - y) * 0.36), ny = y + 14 * s + nh; q_p(L, greece_arch(tcx + 1 * s, ny + 3 * s, 19 * s, nh + 6 * s), shd, 'opacity="0.3"'); greece_door(L, tcx, ny, 12 * s, nh, s * 0.62, dk); q_p(L, rrect(tcx - 11 * s, ny, 22 * s, 3 * s, 1 * s), dk ? '#8E91BA' : '#EFE6D6');
+  q_p(L, rect(c0 - 15 * s, yW - 3 * s, dx - dw * 0.5 - 2 * s - c0, 3 * s) + rect(dx + dw * 0.5 + 17 * s, yW - 3 * s, ex0 - dx - dw * 0.5 - 17 * s, 3 * s), shd, 'opacity="0.24"');
+  if (!ph) greece_bench(L, tcx - 21 * s, yW, 42 * s, s * 0.8, dk, sh);
+  greece_lemon(L, sx1 + (c0 - 13 * s - sx1) * (ph ? 0.5 : 0.62), yW, (ph ? 52 : 74) * s, s * (ph ? 0.8 : 1), R, dk, sh); greece_pot(L, dx - dw * 0.5 - 24 * s, yW, s * 0.9, R, dk, sh); if (!ph) { greece_pot(L, ex0 + 16 * s, yW, s * 1.05, R, dk, sh); greece_pot(L, ex0 + 33 * s, yW, s * 0.8, R, dk, sh); }
+
+  // the terrace wall, and the lane of flagstones below it
+  greece_flags(L, -8, wE, hG, H + 8, s, R, dk); q_p(L, rect(sx1 - 6 * s, yW, wE - sx1 + 6 * s, hG - yW), q_lin(L, 0, yW, 0, hG, [[0, wl[0]], [0.55, wl[1]], [1, wl[2]]])); q_p(L, rrect(sx1 - 6 * s, yW - 1 * s, wE - sx1 + 8 * s, 6.4 * s, 2.4 * s), cap); q_p(L, rect(sx1, yW + 5.4 * s, wE - sx1, 2.4 * s), shd, 'opacity="0.34"');
+  for (x = sx1 + (ph ? 128 : 150) * s, k = 0; x < wE - 40 * s; x += (ph ? 70 : 84) * s, k++) { y = yW + (hG - yW) * 0.62; q_p(L, greece_arch(x, y + 6 * s, 9 * s, 17 * s), shd, 'opacity="0.42"'); q_p(L, greece_arch(x + 0.8 * s, y + 6 * s, 7.4 * s, 15.4 * s), dk ? '#1A2050' : '#3F5C8E'); }
+  function foot(a, b) { q_p(L, rect(a, hG - 5 * s, b - a, 5 * s), q_lin(L, 0, hG - 5 * s, 0, hG, [[0, shd, 0], [1, shd, 0.3]])); q_p(L, rect(a, hG, b - a, 4 * s), q_lin(L, 0, hG, 0, hG + 4 * s, [[0, dk ? '#0C1030' : '#4A5A80', 0.42], [1, dk ? '#0C1030' : '#4A5A80', 0]])); } foot(sx0, wE);
+
+  // the outside stair up to the roof of the house on the left
+  var ns = ph ? 7 : 9, sdx = (sx1 - sx0) / ns, sdy = (yW - sy0) / ns, sp = [[sx0 - 2, sy0]]; for (i = 0; i < ns; i++) sp.push([sx0 + sdx * (i + 1), sy0 + sdy * i], [sx0 + sdx * (i + 1), sy0 + sdy * (i + 1)]); sp.push([sx1, hG], [sx0 - 2, hG]); q_p(L, poly(sp), q_lin(L, sx0, sy0, sx1, hG, [[0, wl[1]], [0.5, wl[0]], [1, wl[2]]]));
+  q_k(L, 'M' + PT(sx0, sy0 + 15 * s) + 'L' + PT(sx1, yW + 14 * s), shd, n1(1.4 * s), 'opacity="0.34"'); d0 = ''; d1 = ''; for (i = 0; i < ns; i++) { x = sx0 + sdx * i; y = sy0 + sdy * i; d0 += rrect(x - (i ? 0 : 2), y - 1.2 * s, sdx + 2.2 * s, 3 * s, 0.9 * s); d1 += rect(x, y + 1.8 * s, sdx + 1.2 * s, 1.5 * s); } q_p(L, d1, shd, 'opacity="0.42"'); q_p(L, d0, dk ? '#9094BE' : '#E6DCCB'); foot(sx0, sx1);
+  var ax = sx0 + (sx1 - sx0) * (ph ? 0.36 : 0.3), aw = Math.min(42 * s, (sx1 - sx0) * 0.4), ah = Math.min(62 * s, hG - (sy0 + (ax + aw / 2 - sx0) / (sx1 - sx0) * (yW - sy0)) - 20 * s), ad = greece_arch(ax, hG, aw, ah); q_p(L, greece_arch(ax, hG, aw + 6 * s, ah + 3.4 * s), wl[3]); q_k(L, greece_arch(ax, hG, aw + 6 * s, ah + 3.4 * s), shd, n1(0.9 * s), 'opacity="0.45"'); q_p(L, ad, q_lin(L, 0, hG - ah, 0, hG, dk ? [[0, '#171C46'], [1, '#2B3266']] : [[0, '#5F7299'], [1, '#93A5C4']])); q_clip(L, ad, function () { q_p(L, rect(ax - aw / 2, hG - ah, 5 * s, ah), dk ? '#3E4680' : '#C6D2E4'); q_p(L, rect(ax - aw, hG - 3.6 * s, aw * 2, 4 * s), dk ? '#474C80' : '#B9B8B6'); greece_jar(L, ax - aw * 0.12, hG - 1.4 * s, Math.min(36 * s, ah * 0.62), dk, sh); greece_jar(L, ax + aw * 0.24, hG - 0.4 * s, Math.min(27 * s, ah * 0.46), dk, sh); });
+  // its blue handrail, and pots on some of the treads
+  var rl = [], ps = ''; for (i = 0; i < ns; i++) { x = sx0 + sdx * (i + 0.8); y = sy0 + sdy * i; if (i % 2 === 0 || i === ns - 1) ps += seg(x, y - 1 * s, x, y - 21 * s); rl.push([x, y - 21 * s]); } rl.push([sx1 + 5 * s, yW - 19 * s]); ps += seg(sx1 + 5 * s, yW - 1 * s, sx1 + 5 * s, yW - 19 * s);
+  (ph ? [1, 4] : [1, 4, 6]).forEach(function (q, n) { greece_pot(L, sx0 + sdx * (q + 0.42), sy0 + sdy * q - 1 * s, s * [0.92, 0.78, 0.86][n], R, dk, sh); }); q_k(L, ps, dk ? '#38549E' : '#2F70BC', n1(1.5 * s)); q_k(L, pline(rl), dk ? '#4767B4' : '#3F82CC', n1(2.2 * s)); q_k(L, seg(rl[0][0], rl[0][1], sx0 - 2, sy0 - 16 * s), dk ? '#4767B4' : '#3F82CC', n1(2.2 * s));
+
+  // the house on the left
+  var hh2 = hG - hT, rb = hx1 - W * (ph ? 0.1 : 0.07), hw2 = hx1 + 8; greece_flag(L, rb + 9 * s, hT - 18 * s, (ph ? 44 : 58) * s, (ph ? 30 : 42) * s, dk);
+  q_p(L, rect(rb, hT - 18 * s, hx1 - rb, 20 * s), q_lin(L, rb, 0, hx1, 0, [[0, wl[0]], [0.7, wl[1]], [1, wl[2]]])); q_p(L, rrect(rb - 2.4 * s, hT - 20.4 * s, hx1 - rb + 4.8 * s, 5 * s, 2 * s), cap); q_p(L, rect(rb, hT - 15.4 * s, hx1 - rb, 2 * s), shd, 'opacity="0.3"');
+  q_p(L, rect(-8, hT, hw2, hh2), q_lin(L, 0, hT, 0, hG, [[0, wl[0]], [0.5, wl[1]], [1, wl[2]]])); q_p(L, rect(-8, hT, hw2, hh2), q_lin(L, 0, 0, hx1, 0, [[0, shd, 0], [0.8, shd, 0.03], [1, shd, 0.24]])); q_p(L, rrect(-14, hT - 4 * s, hx1 + 17 * s, 8 * s, 3.4 * s), cap); q_p(L, rect(-8, hT + 4 * s, hw2, 3 * s), shd, 'opacity="0.36"');
+  d0 = ''; d1 = ''; for (x = 18 * s, k = 0; x < hx1 - 10 * s; x += (23 + (k % 3) * 1.6) * s, k++) { d0 += circ(x, hT + 14 * s, 2.7 * s); d1 += ell(x + 1.6 * s, hT + 18 * s, 2.4 * s, 3.6 * s); } q_p(L, d1, shd, 'opacity="0.34"'); q_p(L, d0, dk ? '#4A382E' : '#9A7450');
+  q_p(L, 'M' + PT(W * 0.1, hT + hh2 * 0.2) + 'q' + PT(20 * s, -4 * s) + ' ' + PT(38 * s, 1 * s) + 'q' + PT(-14 * s, 4 * s) + ' ' + PT(-38 * s, -1 * s) + 'M' + PT(hx1 - 40 * s, hT + hh2 * 0.76) + 'q' + PT(14 * s, -3 * s) + ' ' + PT(30 * s, 1 * s) + 'q' + PT(-12 * s, 3 * s) + ' ' + PT(-30 * s, -1 * s), shd, 'opacity="0.14"');
+  q_p(L, rect(-8, hG - 9 * s, hw2, 9 * s), dk ? '#4A66A8' : '#A9CBEA'); q_p(L, rect(-8, hG - 9 * s, hw2, 1.4 * s), dk ? '#6A86C6' : '#CFE3F5'); foot(-8, hx1);
+  var hd = (ph ? 35 : 88) * s, hw3 = (ph ? 27 : 33) * s, hh3 = (ph ? 58 : 72) * s, wy2 = hT + hh2 * (ph ? 0.3 : 0.33), wxs = ph ? [79 * s] : [131 * s, 189 * s], ww2 = (ph ? 17 : 20) * s, wh2 = (ph ? 26 : 32) * s, tx2 = (ph ? 121 : 24) * s;
+  wxs.forEach(function (q, n) { if (dk) q_glow(L, q + ww2 / 2, wy2 + wh2 / 2, 46 * s, '#FFC36A', 0.32); greece_win(L, q, wy2, ww2, wh2, s, dk, R, {box: n === 0}); if (dk) nearWin.push([q + ww2 / 2, wy2 + wh2 / 2, 17 * s]); });
+  greece_door(L, hd, hG - 3.4 * s, hw3, hh3, s, dk); if (dk) nearWin.push([hd, hG - 3.4 * s - hh3 + hw3 * 0.4, 13 * s]); q_p(L, rrect(hd - hw3 * 0.5 - 10 * s, hG - 3.4 * s, hw3 + 20 * s, 5.4 * s, 1.2 * s), dk ? '#8E91BA' : '#EFE6D6'); q_p(L, rect(hd - hw3 * 0.5 - 9 * s, hG + 0.8 * s, hw3 + 18 * s, 1.4 * s), shd, 'opacity="0.5"');
+  if (!ph) { greece_lamp(L, hd - hw3 * 0.5 - 9 * s, hG - hh3 * 0.98, s, dk, -1); if (dk) nearWin.push([hd - hw3 * 0.5 - 19 * s, hG - hh3 * 0.98 + 9 * s, 9 * s]); }
+  // the old bougainvillea: a gnarled stem from the ground to the roof, and the flowers it carries
+  var tk = [], tk2 = [], trk = dk ? ['#3E2E30', '#5C4640'] : ['#7A5A44', '#A98465']; for (k = 0; k <= 9; k++) { var tf = k / 9, tx3 = tx2 + (Math.sin(tf * 7) * 4 + tf * (ph ? -4 : 7)) * s, tw4 = (3.4 - tf * 1.8) * s, ty3 = hG + 1.6 * s - tf * (hG - hT + 2 * s); tk.push([tx3 - tw4, ty3]); tk2.unshift([tx3 + tw4, ty3]); } q_p(L, ell(tx2 + 3 * s, hG + 2 * s, 9 * s, 2 * s), sh); q_p(L, q_smooth(tk) + 'L' + q_smooth(tk2).slice(1) + 'Z', trk[0]); q_k(L, q_smooth(tk.map(function (p) { return [p[0] + 1.2 * s, p[1]]; })), trk[1], n1(1 * s)); q_k(L, 'M' + PT(tk[6][0] + 2 * s, tk[6][1]) + 'Q' + PT(tk[6][0] + (ph ? -8 : 11) * s, tk[7][1]) + ' ' + PT(tk[6][0] + (ph ? -9 : 13) * s, hT + 12 * s), trk[0], n1(1.8 * s));
+  var bp = ph ? [[-2, -5, 9], [13, -9, 11], [28, -4, 9], [46, -8, 8], [66, -5, 9], [84, -9, 12], [101, -7, 14], [118, -2, 15], [130, 7, 12], [126, 24, 9], [112, 13, 9], [133, 22, 7], [97, 6, 8]] : [[2, -3, 13], [18, -9, 17], [38, -5, 16], [22, 9, 13], [8, 14, 11], [44, 10, 10], [58, -10, 13], [77, -4, 11], [95, -8, 9], [112, -4, 7], [12, 30, 9], [30, 26, 8], [4, 44, 7], [216, -4, 8], [231, -7, 12], [247, -3, 14], [258, 6, 11], [254, 22, 8], [240, 11, 8], [261, 34, 6]];
+  greece_boug(L, bp.map(function (p) { return [p[0] * s, hT + p[1] * s, p[2]]; }), s, R, dk);
+  // another one spills over the terrace wall, by a bench
+  var bq2 = sx1 + (ph ? 70 : 92) * s, bp2 = ph ? [[-8, -3, 7], [4, -6, 10], [18, -2, 9], [9, 8, 9], [-2, 10, 7], [14, 19, 6]] : [[-24, -3, 8], [-10, -6, 12], [7, -5, 13], [23, -2, 9], [-5, 9, 12], [11, 10, 10], [-16, 12, 8], [2, 22, 8], [15, 24, 6]]; greece_bench(L, sx1 + (ph ? 7 : 14) * s, hG + 3 * s, (ph ? 40 : 52) * s, s * (ph ? 0.86 : 1), dk, sh); greece_boug(L, bp2.map(function (p) { return [bq2 + p[0] * s, yW + p[1] * s, p[2]]; }), s, R, dk);
+  greece_pot(L, hd + hw3 * 0.5 + 15 * s, hG + 3 * s, s * (ph ? 0.9 : 1.15), R, dk, sh); if (!ph) { greece_jar(L, hx1 - 24 * s, hG + 3 * s, 33 * s, dk, sh); greece_pot(L, hx1 - 44 * s, hG + 4 * s, s * 0.95, R, dk, sh); } greece_pot(L, sx1 + (ph ? 118 : 214) * s, hG + 3 * s, s * 1.1, R, dk, sh); if (!ph) greece_jar(L, sx1 + 234 * s, hG + 3 * s, 30 * s, dk, sh);
+  if (!ph) { q_p(L, rect(wE - 11 * s, yW - 8 * s, 14 * s, H - yW + 20), q_lin(L, wE - 11 * s, 0, wE + 3 * s, 0, [[0, wl[0]], [0.6, wl[1]], [1, dk ? '#3E457C' : '#B4C5DD']])); q_p(L, rrect(wE - 14 * s, yW - 11 * s, 20 * s, 5 * s, 2 * s), cap); q_p(L, rect(wE - 11 * s, yW - 6 * s, 14 * s, 1.8 * s), shd, 'opacity="0.34"'); var lpx = wE - 4 * s, lpy = yW - 11 * s; if (dk) q_glow(L, lpx, lpy - 46 * s, 44 * s, '#FFC36A', 0.5); q_p(L, poly([[lpx - 2.6 * s, lpy], [lpx - 1.1 * s, lpy - 7 * s], [lpx - 0.9 * s, lpy - 38 * s], [lpx + 0.9 * s, lpy - 38 * s], [lpx + 1.1 * s, lpy - 7 * s], [lpx + 2.6 * s, lpy]]) + rrect(lpx - 3 * s, lpy - 39.4 * s, 6 * s, 2 * s, 0.8 * s), dk ? '#1A2044' : '#234068'); greece_lan(L, lpx, lpy - 53 * s, s, dk); if (dk) nearWin.push([lpx, lpy - 44 * s, 10 * s]); }
+
+  // strings of bulbs, tied to hooks at both ends
+  var ends = [[hx1 + 1 * s, hT - 15 * s, c0 - 4 * s, cT - 1 * s, ph ? 9 * s : 26 * s, ph ? 14 : 24]]; if (!ph) ends.push([tw0 + twW + 2 * s, tTp + twW * 0.62, wE - 5 * s, yW - 47 * s, 15 * s, 13]); var strings = ends.map(function (e) { return greece_cat(e[0], e[1], e[2], e[3], e[4], e[5]); }), bulbs = []; ends.forEach(function (e, n) { q_k(L, pline(strings[n]), C.wire, n1(1 * s)); q_p(L, circ(e[0], e[1], 1.6 * s) + circ(e[2], e[3], 1.6 * s), dk ? '#1A2044' : '#234068'); }); d0 = ''; strings.forEach(function (q, si) { for (var b = 1; b < q.length - 1; b += si ? 2 : 2) { bulbs.push([q[b][0], q[b][1] + 4.6 * s, (b + si) % 4]); d0 += rect(q[b][0] - 1 * s, q[b][1], 2 * s, 2.6 * s); } }); q_p(L, d0, dk ? '#1A2044' : '#3A4660');
+
+  var spr = []; (ph ? [[20, 0, 26], [92, 2, 30], [128, 26, 24]] : [[24, 14, 40], [52, 12, 30], [84, 0, 30], [250, 26, 38]]).forEach(function (q) { spr.push({x: q[0] * s, y: hT + q[1] * s, len: q[2] * s, s: s}); });
+  if (ANIM) { ANIM.hz = hz; ANIM.sun = sun; ANIM.moon = moon; ANIM.setX = setX; ANIM.C = C; ANIM.u = u; ANIM.s = s; ANIM.seaTop = hz; ANIM.mill = mill || {x: -999, y: -999, L: 0}; ANIM.bells = bel.map(function (b) { return b.b; }); ANIM.tower = [tcx, tT0 - twW * 0.2, twW]; ANIM.domes = hs.filter(function (h) { return h.dome && !hid(h.x, h.top); }).map(function (h) { return [h.x + h.w / 2, h.top - 18 * S]; }).concat([[dCx, cT - dR * 1.4]]);
+    ANIM.cat = {x0: sx1 + 24 * s, x1: (ph ? tw0 : tw0) - 18 * s, y: yW, s: s}; ANIM.sprays = spr; ANIM.bulbs = bulbs; ANIM.wins = wins; ANIM.nearWins = nearWin; ANIM.gl = [ph ? 0.4 : 0.3]; ANIM.boat = {y: ph ? H * 0.812 : H * 0.945, s: (ph ? 0.7 : 0.95) * u};
+  } else { var lit = dk ? moon : sun; if (dk) q_moon(far, moon[0], moon[1], moon[2], {f: '#FFF6DC', s: '#E9D3A6', g: '#C9D4FF'}, 0.35); else { q_glow(far, lit[0], lit[1], lit[2] * 4, '#FFF4D6', 0.8); q_p(far, circ(lit[0], lit[1], lit[2]), '#FFF8E2'); }
+    d0 = ''; bulbs.forEach(function (b) { if (dk) q_glow(L, b[0], b[1], 9 * s, '#FFD27A', 0.8); d0 += ell(b[0], b[1], 2 * s, 2.6 * s); }); q_p(L, d0, dk ? '#FFE6A8' : '#FFF3CF'); if (mill) greece_sails(L, mill.x, mill.y, mill.L, u, dk); }
+  return {sky: sky, far: far, refl: bg, mid: mid, near: L, band: {top: hz, bg: sea}};
 };
 // end of scenes_greece.js
 
@@ -25786,24 +25646,19 @@ function greece_kitty(c, x, y, sz, dir, p, sit, sw, col, dark) {
 // Santorini
 ENGINES.greece = function (A, v, dk) {
   var W = v.bw, H = v.bh, ph = !v.desk, u = A.u, s = A.s, hz = A.hz, C = A.C, T0 = -99, i, k;
-  var skyClip = new Path2D(); skyClip.moveTo(-40, -40); skyClip.lineTo(W + 40, -40); for (i = A.sky.length - 1; i >= 0; i--) skyClip.lineTo(A.sky[i][0], A.sky[i][1]); skyClip.closePath();
-  var seaClip = new Path2D(); seaClip.rect(-40, hz + 1, W + 80, H - hz + 40); seaClip.moveTo(A.cliff[0][0], A.cliff[0][1]); for (i = 1; i < A.cliff.length; i++) seaClip.lineTo(A.cliff[i][0], A.cliff[i][1]); seaClip.closePath(); seaClip.rect(A.kam[0], A.kam[1], A.kam[2], A.kam[3]);
   var sunG = greece_rg('rgba(255,244,214,0.75)', [0.3, 0.3]), warmG = greece_rg('rgba(255,150,70,0.6)', [0.35, 0.3]), moonG = greece_rg('rgba(210,220,255,0.4)', [0.3, 0.3]);
   var winG = greece_rg('rgba(255,190,100,0.55)', [0.3, 0.25]), bulbG = greece_rg('rgba(255,206,120,0.85)', [0.25, 0.3]);
   var Sx = A.sun[0], Sy = A.sun[1], SR = A.sun[2], setX = A.setX, Mx = A.moon[0], My = A.moon[1], MR = A.moon[2];
   var moonSpr = greece_sprite(MR * 2.4, MR * 2.4, 2, function (o) { var g = o.createRadialGradient(-MR * 0.3, -MR * 0.3, MR * 0.1, 0, 0, MR); g.addColorStop(0, '#FFFFF6'); g.addColorStop(0.8, '#FFF2D2'); g.addColorStop(1, '#F2DCB0'); o.fillStyle = g; o.beginPath(); o.arc(0, 0, MR, 0, 7); o.fill();
     o.fillStyle = 'rgba(214,190,150,0.3)'; [[-0.3, -0.2, 0.22], [0.32, 0.22, 0.17], [0.05, 0.45, 0.13]].forEach(function (q) { o.beginPath(); o.arc(q[0] * MR, q[1] * MR, q[2] * MR, 0, 7); o.fill(); }); });
-  var CLD = greece_sprite(220, 50, 1.5, function (o) { o.fillStyle = 'rgba(255,255,255,0.9)'; [[-70, 6, 40, 10], [-20, -2, 50, 15], [40, 4, 46, 12], [84, 9, 24, 7], [0, 10, 92, 8]].forEach(function (q) { o.beginPath(); o.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7); o.fill(); }); o.fillStyle = 'rgba(255,238,214,0.6)'; o.beginPath(); o.ellipse(-10, 13, 80, 4, 0, 0, 7); o.fill(); });
-  var clouds = dk ? [] : [0, 1, 2].map(function (q) { return {x: hash(q + 3) * W, y: H * (0.06 + q * 0.07), s: (ph ? 0.6 : 1) * (0.75 + hash(q + 7) * 0.4), v: 4 + hash(q + 5) * 4}; });
-  var WG = null; if (dk) { var off = document.createElement('canvas'), dpr = 1.25; off.width = Math.ceil(W * dpr); off.height = Math.ceil(H * dpr); var oc = off.getContext('2d'); oc.scale(dpr, dpr);
-    A.wins.forEach(function (w) { greece_dot(oc, winG, w[0], w[1], w[2] * 2.6, 0.8); }); WG = off; }
-  var glints = []; for (i = 0; i < (ph ? 22 : 40); i++) { var gx = hash(i + 11), near = i % 3 === 0; glints.push({x: near ? (dk ? Mx : Sx) + (hash(i + 12) - 0.5) * W * 0.14 : A.sea[0] + gx * A.sea[2], y: A.sea[1] + Math.pow(hash(i + 13), 1.3) * A.sea[3], ph: hash(i + 14) * 6.28, f: 0.6 + hash(i + 15) * 0.9}); }
+  var CLD = greece_sprite(220, 74, 1.5, function (o) { var puff = [[-82, 14, 15], [-60, 3, 22], [-30, -8, 28], [4, -3, 24], [32, -12, 21], [58, 3, 20], [84, 13, 13]], sh = new Path2D(); puff.forEach(function (q) { sh.moveTo(q[0] + q[2], q[1]); sh.arc(q[0], q[1], q[2], 0, 7); }); sh.rect(-84, 8, 170, 18); o.beginPath(); o.rect(-110, -40, 220, 64); o.clip(); var g = o.createLinearGradient(0, -34, 0, 24); g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.6, '#F8FAFD'); g.addColorStop(0.86, '#DCE7F3'); g.addColorStop(1, 'rgba(214,227,241,0.55)'); o.fillStyle = g; o.fill(sh); o.save(); o.clip(sh); o.fillStyle = 'rgba(190,208,230,0.26)'; [[-44, 20, 26, 13], [18, 17, 30, 14], [66, 20, 18, 9]].forEach(function (q) { o.beginPath(); o.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7); o.fill(); }); o.restore(); });
+  var clouds = dk ? [] : [0, 1, 2].map(function (q) { return {x: hash(q + 3) * W, y: H * (0.07 + q * 0.06), s: (ph ? 0.5 : 0.8) * (0.7 + hash(q + 7) * 0.5), v: 4 + hash(q + 5) * 4}; });
+  var glints = []; for (i = 0; i < (ph ? 22 : 40); i++) { var gx = hash(i + 11), near = i % 3 === 0; glints.push({x: near ? (dk ? Mx : Sx) + (hash(i + 12) - 0.5) * W * 0.14 : gx * W, y: hz + 5 + Math.pow(hash(i + 13), 1.3) * (H - hz - 10), ph: hash(i + 14) * 6.28, f: 0.6 + hash(i + 15) * 0.9}); }
   var boat = {x: W * 0.3, v: 7 * u}, B = A.boat, cat = {x: A.cat.x0 + (A.cat.x1 - A.cat.x0) * 0.3, dir: 1, p: 0, sit: 0, wait: 3, mode: 'walk'};
   var sprays = A.sprays.map(function (q, j) { return {x: q.x, y: q.y, len: q.len, s: q.s, ph: hash(j + 31) * 6.28}; }), petals = [], flock = [];
   var TW = A.tower, doves = [0, 1, 2].map(function (q) { return {a: q * 2.1, v: 0.5 + q * 0.08, ry: (14 + q * 5) * s, rx: (60 + q * 16) * s, fl: 7 + q}; });
   var dvCol = dk ? '#E4E2F6' : '#FFFFFF', catCol = dk ? '#8A6458' : '#E8A160', catDk = dk ? '#5E4038' : '#C2763A';
   var towerOut = new Path2D(); towerOut.rect(-40, -40, W + 80, H + 80); towerOut.rect(TW[0] - TW[2] * 0.5, TW[1] - 2 * s, TW[2], H);
-  function sky(c) { c.save(); c.clip(skyClip); }
   return {
     step: function (dt, t, f) {
       clouds.forEach(function (c) { c.x += c.v * dt * f.s; if (c.x > W + 180) c.x = -180; });
@@ -25826,39 +25681,36 @@ ENGINES.greece = function (A, v, dk) {
       var mom = !dk && T >= 0 && T < 12, down = mom ? greece_ease(T / 7.5) : 0, back = !dk && T >= 12 && T < 14 ? greece_ease((T - 12) / 2) : 1, sx = Sx + (setX - Sx) * (mom ? greece_ease(T / 4.2) : 0), sy = Sy + (hz + SR * 1.4 - Sy) * Math.pow(down, 1.4), sr = SR * (1 + down * 0.25);
       var gold = dk ? 0 : greece_env(T, 0.4, 3, 6, 8.5), pink = dk ? 0 : greece_env(T, 5.6, 8, 10, 13), glow = dk ? greece_env(T, 0.3, 2.6, 8, 12) : 0;
       // sky (canvas A, clipped to the open sky)
-      sky(ca);
+      ca.save(); ca.beginPath(); ca.rect(-40, -40, W + 80, hz + 40.6); ca.clip();
       if (!dk) { var cA = back, col = greece_mix([255, 248, 226], [255, 120, 60], Math.min(1, down * 1.2));
         greece_dot(ca, sunG, sx, sy, sr * (3.6 + 0.2 * Math.sin(tt * 0.6)), cA); if (down > 0.1) { ca.save(); ca.globalCompositeOperation = 'lighter'; greece_dot(ca, warmG, sx, sy, sr * 5, down * cA * 0.8); ca.restore(); }
         ca.globalAlpha = cA; ca.fillStyle = 'rgb(' + col.join(',') + ')'; ca.beginPath(); ca.arc(sx, sy, sr, 0, 7); ca.fill(); ca.globalAlpha = 1;
-        clouds.forEach(function (c) { var w = 220 * c.s; ca.globalAlpha = 1 - down * 0.4; ca.drawImage(CLD, c.x - w / 2, c.y - 25 * c.s, w, 50 * c.s); }); ca.globalAlpha = 1;
+        clouds.forEach(function (c) { var w = 220 * c.s; ca.globalAlpha = 1 - down * 0.4; ca.drawImage(CLD, c.x - w / 2, c.y - 37 * c.s, w, 74 * c.s); }); ca.globalAlpha = 1;
         if (gold + pink > 0) { var gr = ca.createLinearGradient(0, -40, 0, hz); gr.addColorStop(0, 'rgba(255,130,150,' + (0.25 * pink + 0.12 * gold) + ')'); gr.addColorStop(0.55, 'rgba(255,125,140,' + (0.32 * pink + 0.2 * gold) + ')'); gr.addColorStop(1, 'rgba(255,170,70,' + (0.55 * gold + 0.35 * pink) + ')'); ca.fillStyle = gr; ca.fillRect(-40, -40, W + 80, hz + 42); } }
       else { ca.save(); ca.globalCompositeOperation = 'lighter'; greece_dot(ca, moonG, Mx, My, MR * (4 + 0.2 * Math.sin(tt * 0.5)), 0.9); ca.restore(); var S2 = moonSpr.w; ca.drawImage(moonSpr, Mx - S2 / 2, My - S2 / 2, S2, S2);
         if (glow > 0) { var ag = ca.createLinearGradient(0, hz - H * 0.22, 0, hz); ag.addColorStop(0, 'rgba(255,110,150,0)'); ag.addColorStop(0.6, 'rgba(255,110,140,' + (0.35 * glow) + ')'); ag.addColorStop(1, 'rgba(255,190,110,' + (0.6 * glow) + ')'); ca.fillStyle = ag; ca.fillRect(-40, hz - H * 0.22, W + 80, H * 0.22 + 2); } }
       ca.restore();
       // the sea (clipped to open water)
-      ca.save(); ca.clip(seaClip, 'evenodd');
-      if (!dk) { glints.forEach(function (g) { var a = Math.max(0, Math.sin(tt * g.f + g.ph)); a = a * a * a; if (a < 0.05) return; var r = (1.5 + (g.y - hz) / (H - hz) * 4) * u * (0.5 + a * 0.7); ca.fillStyle = 'rgba(255,255,250,' + (0.9 * a * (1 - down * 0.6)) + ')'; ca.beginPath(); ca.moveTo(g.x, g.y - r * 2); ca.lineTo(g.x + r * 0.4, g.y - r * 0.4); ca.lineTo(g.x + r * 2.4, g.y); ca.lineTo(g.x + r * 0.4, g.y + r * 0.4); ca.lineTo(g.x, g.y + r * 2); ca.lineTo(g.x - r * 0.4, g.y + r * 0.4); ca.lineTo(g.x - r * 2.4, g.y); ca.lineTo(g.x - r * 0.4, g.y - r * 0.4); ca.fill(); });
-        var road = Math.min(1, down * 1.6) * (1 - greece_ease((T - 9.5) / 2.4)); if (road > 0) for (i = 0; i < (ph ? 14 : 20); i++) { var yy = hz + 3 + i * (A.sea[3] - 4) / (ph ? 14 : 20), ww = sr * (0.8 + i * 0.12) * (0.6 + 0.4 * Math.sin(tt * 1.7 + i * 1.9)), xx = setX + Math.sin(tt * 0.9 + i) * 5; ca.fillStyle = 'rgba(255,190,90,' + (road * (0.7 - i * 0.02)) + ')'; ca.fillRect(xx - ww / 2, yy, ww, 2.6 * u); } }
-      else { ca.save(); ca.globalCompositeOperation = 'lighter'; for (i = 0; i < (ph ? 14 : 20); i++) { var yy2 = hz + 3 + i * (A.sea[3] - 4) / (ph ? 14 : 20), w2 = MR * (0.9 + i * 0.16) * (0.6 + 0.4 * Math.sin(tt * 1.3 + i * 1.7)), x2 = Mx + Math.sin(tt * 0.8 + i) * 5; ca.fillStyle = 'rgba(255,236,190,' + (0.3 - i * 0.008) + ')'; ca.fillRect(x2 - w2 / 2, yy2, w2, 2.2 * u); } ca.restore(); }
+      ca.save(); ca.beginPath(); ca.rect(-40, hz + 1, W + 80, H - hz + 40); ca.clip();
+      if (!dk) { glints.forEach(function (g) { var a = Math.max(0, Math.sin(tt * g.f + g.ph)); a = a * a * a; if (a < 0.05) return; var k2 = (g.y - hz) / (H - hz), l = (5 + k2 * 26) * u * (0.6 + a * 0.5), b = (0.45 + k2 * 0.7) * u; ca.fillStyle = 'rgba(255,255,250,' + (0.85 * a * (1 - down * 0.6)) + ')'; ca.beginPath(); ca.ellipse(g.x, g.y, l / 2, b, 0, 0, 7); ca.fill(); });
+        var road = Math.min(1, down * 1.6) * (1 - greece_ease((T - 9.5) / 2.4)); if (road > 0) for (i = 0; i < (ph ? 14 : 20); i++) { var yy = hz + 3 + i * (H - hz - 8) / (ph ? 14 : 20), ww = sr * (0.8 + i * 0.12) * (0.6 + 0.4 * Math.sin(tt * 1.7 + i * 1.9)), xx = setX + Math.sin(tt * 0.9 + i) * 5; ca.fillStyle = 'rgba(255,190,90,' + (road * (0.7 - i * 0.02)) + ')'; ca.beginPath(); ca.ellipse(xx, yy, ww / 2 * (1 + i * 0.05), (0.6 + i * 0.05) * u, 0, 0, 7); ca.fill(); } }
+      else { ca.save(); ca.globalCompositeOperation = 'lighter'; for (i = 0; i < (ph ? 14 : 20); i++) { var yy2 = hz + 3 + i * (H - hz - 8) / (ph ? 14 : 20), w2 = MR * (0.9 + i * 0.16) * (0.6 + 0.4 * Math.sin(tt * 1.3 + i * 1.7)), x2 = Mx + Math.sin(tt * 0.8 + i) * 5; ca.fillStyle = 'rgba(255,236,190,' + (0.3 + glow * 0.3 - i * 0.012) + ')'; ca.beginPath(); ca.ellipse(x2, yy2, w2 / 2 * (1 + i * 0.05), (0.5 + i * 0.035) * u, 0, 0, 7); ca.fill(); } ca.restore(); }
       var bs = B.s, bx = boat.x, by = B.y + Math.sin(tt * 1.4) * 1.2 * bs, rk = Math.sin(tt * 1.1) * 0.03;
       ca.save(); ca.translate(bx, by); ca.globalAlpha = 0.25; ca.scale(1, -0.6); ca.rotate(rk); drawBoat(ca, bs); ca.restore();
       ca.save(); ca.translate(bx, by); ca.rotate(rk); drawBoat(ca, bs); if (dk) { ca.globalCompositeOperation = 'lighter'; greece_dot(ca, bulbG, 0, -40 * bs, 9 * bs, 0.6 + 0.2 * flick(tt, 3)); } ca.restore();
       ca.restore();
-      // the windmill's sails (canvas A, in front of the village on the cliff)
+      // the windmill's sails, in front of its tower
       var M = A.mill, ang = tt * 0.45;
-      ca.save(); ca.translate(M.x, M.y); ca.rotate(ang);
-      ca.strokeStyle = dk ? 'rgba(160,150,190,0.3)' : 'rgba(110,86,64,0.28)'; ca.lineWidth = 0.5 * u; ca.beginPath();
-      for (k = 0; k <= 8; k++) { var ga = k * Math.PI / 4; if (k) ca.lineTo(Math.cos(ga) * M.L, Math.sin(ga) * M.L); else ca.moveTo(M.L, 0); } ca.stroke();
-      for (k = 0; k < 8; k++) { ca.save(); ca.rotate(k * Math.PI / 4);
-        ca.fillStyle = dk ? 'rgba(176,180,214,0.9)' : 'rgba(252,248,238,0.97)'; ca.beginPath(); ca.moveTo(M.L * 0.16, 0); ca.lineTo(M.L * 0.97, 0); ca.quadraticCurveTo(M.L * 0.7, M.L * 0.2, M.L * 0.3, M.L * 0.3); ca.closePath(); ca.fill();
-        ca.fillStyle = dk ? 'rgba(120,124,170,0.6)' : 'rgba(200,190,170,0.5)'; ca.beginPath(); ca.moveTo(M.L * 0.2, M.L * 0.05); ca.lineTo(M.L * 0.6, M.L * 0.08); ca.lineTo(M.L * 0.32, M.L * 0.27); ca.closePath(); ca.fill();
-        ca.strokeStyle = dk ? '#3A3048' : '#6E5640'; ca.lineWidth = 1.4 * u; ca.beginPath(); ca.moveTo(0, 0); ca.lineTo(M.L, 0); ca.stroke(); ca.restore(); }
-      ca.fillStyle = dk ? '#3A3048' : '#6E5640'; ca.beginPath(); ca.arc(0, 0, 2.4 * u, 0, 7); ca.fill(); ca.restore();
-      // window glows on the cliff
-      if (dk && WG) { ca.save(); ca.globalCompositeOperation = 'lighter'; ca.globalAlpha = 0.75 + 0.1 * Math.sin(tt * 0.7) + glow * 0.25; ca.drawImage(WG, 0, 0, W, H); ca.restore();
-        if (glow > 0) { ca.save(); ca.globalCompositeOperation = 'lighter'; A.wins.forEach(function (w) { var on = greece_ease((T - 1 - (w[0] / W) * 3) * 2) * (1 - greece_ease((T - 9) / 3)); if (on > 0) greece_dot(ca, winG, w[0], w[1], w[2] * 3.4, on * 0.6); }); ca.restore(); } }
-      // moonlight on the blue domes
-      if (dk) { cb.save(); cb.globalCompositeOperation = 'lighter'; A.domeR.forEach(function (d) { greece_dot(cb, moonG, d[0] - d[2] * 0.35, d[1] - d[2] * 0.55, d[2] * 0.75, 0.55); }); cb.restore(); }
+      cb.save(); cb.translate(M.x, M.y); cb.rotate(ang);
+      cb.strokeStyle = dk ? 'rgba(160,150,190,0.3)' : 'rgba(110,86,64,0.28)'; cb.lineWidth = 0.5 * u; cb.beginPath();
+      for (k = 0; k <= 8; k++) { var ga = k * Math.PI / 4; if (k) cb.lineTo(Math.cos(ga) * M.L, Math.sin(ga) * M.L); else cb.moveTo(M.L, 0); } cb.stroke();
+      for (k = 0; k < 8; k++) { cb.save(); cb.rotate(k * Math.PI / 4);
+        cb.fillStyle = dk ? 'rgba(176,180,214,0.9)' : 'rgba(252,248,238,0.97)'; cb.beginPath(); cb.moveTo(M.L * 0.16, 0); cb.lineTo(M.L * 0.97, 0); cb.quadraticCurveTo(M.L * 0.7, M.L * 0.2, M.L * 0.3, M.L * 0.3); cb.closePath(); cb.fill();
+        cb.fillStyle = dk ? 'rgba(120,124,170,0.6)' : 'rgba(200,190,170,0.5)'; cb.beginPath(); cb.moveTo(M.L * 0.2, M.L * 0.05); cb.lineTo(M.L * 0.6, M.L * 0.08); cb.lineTo(M.L * 0.32, M.L * 0.27); cb.closePath(); cb.fill();
+        cb.strokeStyle = dk ? '#3A3048' : '#6E5640'; cb.lineWidth = 1.4 * u; cb.beginPath(); cb.moveTo(0, 0); cb.lineTo(M.L, 0); cb.stroke(); cb.restore(); }
+      cb.fillStyle = dk ? '#3A3048' : '#6E5640'; cb.beginPath(); cb.arc(0, 0, 2.4 * u, 0, 7); cb.fill(); cb.restore();
+      // windows of the town that light up one after another: at dusk by day, and the dark ones at night
+      if (glow > 0 || pink > 0) { A.wins.forEach(function (w) { if (w[4] && dk) return; var on = dk ? greece_ease((T - 0.8 - (w[0] / W) * 3.2) * 2) * (1 - greece_ease((T - 9.5) / 2.5)) : greece_ease((T - 5.8 - (1 - w[0] / W) * 1.6) * 2) * (1 - greece_ease((T - 11) / 2)); if (on <= 0 || (!dk && hash(w[0] + w[1]) < 0.35)) return; cb.globalAlpha = on; cb.fillStyle = '#FFCF7E'; cb.fillRect(w[0], w[1], w[2], w[3]); cb.globalAlpha = 1; }); }
       // doves circling the bell tower
       doves.forEach(function (d) { var x = TW[0] + Math.cos(d.a) * d.rx, y = TW[1] - 14 * s + Math.sin(d.a) * d.ry + Math.sin(d.a * 3) * 4 * s, dir = -Math.sin(d.a) < 0 ? -1 : 1, fl = Math.sin(tt * d.fl);
         cb.save(); if (Math.sin(d.a) < 0) cb.clip(towerOut, 'evenodd'); greece_dove(cb, x, y, s * 1.45, dir, fl, dvCol, 1 - greece_env(T, 6.4, 7, 14, 15)); cb.restore(); });
@@ -25869,13 +25721,12 @@ ENGINES.greece = function (A, v, dk) {
         cb.strokeStyle = dk ? '#2A2030' : '#4A3A2A'; cb.lineWidth = 1.2 * s; cb.beginPath(); cb.moveTo(0, -bw * 0.12); cb.lineTo(0, bw * 0.08); cb.stroke();
         cb.fillStyle = g; cb.beginPath(); cb.moveTo(-bw * 0.12, bw * 0.06); cb.quadraticCurveTo(-bw * 0.17, bw * 0.38, -bw * 0.3, bw * 0.56); cb.lineTo(bw * 0.3, bw * 0.56); cb.quadraticCurveTo(bw * 0.17, bw * 0.38, bw * 0.12, bw * 0.06); cb.quadraticCurveTo(0, -bw * 0.04, -bw * 0.12, bw * 0.06); cb.fill();
         cb.fillStyle = dk ? '#5A4220' : '#7A5420'; cb.beginPath(); cb.arc(Math.sin(sw * 2) * bw * 0.06, bw * 0.6, bw * 0.06, 0, 7); cb.fill(); cb.restore(); });
-      if (ring > 0) { cb.save(); cb.strokeStyle = dk ? 'rgba(255,230,170,' : 'rgba(255,255,255,'; for (k = 0; k < 3; k++) { var rp = ((t - T0) * 0.8 + k / 3) % 1, rr = TW[2] * (0.7 + rp * 1.6); cb.strokeStyle = (dk ? 'rgba(255,226,160,' : 'rgba(255,250,236,') + (ring * (1 - rp) * 0.8) + ')'; cb.lineWidth = 2 * s; cb.beginPath(); cb.arc(TW[0], TW[1] + TW[2] * 0.9, rr, Math.PI * 1.08, Math.PI * 1.42); cb.stroke(); cb.beginPath(); cb.arc(TW[0], TW[1] + TW[2] * 0.9, rr, Math.PI * 1.58, Math.PI * 1.92); cb.stroke(); } cb.restore(); }
       // bougainvillea sprays swaying over the walls, and a few bracts drifting down
       sprays.forEach(function (q) { var sw = Math.sin(tt * 1.1 + q.ph) * 0.12 * f.a + Math.sin(tt * 2.3 + q.ph * 2) * 0.04 * f.a, L = q.len, ex = q.x + Math.sin(sw) * L, ey = q.y + Math.cos(sw) * L;
         cb.strokeStyle = dk ? '#3A2A22' : '#7A5236'; cb.lineWidth = 1.2 * q.s; cb.beginPath(); cb.moveTo(q.x, q.y); cb.quadraticCurveTo(q.x + Math.sin(sw) * L * 0.2 + 4 * q.s, q.y + L * 0.5, ex, ey); cb.stroke();
-        for (var n = 1; n <= 5; n++) { var uu = n / 5, px = q.x + (ex - q.x) * uu + Math.sin(uu * 3) * 3 * q.s, py = q.y + (ey - q.y) * uu, rr2 = (3.4 - uu * 1.2) * q.s;
-          cb.fillStyle = C.leaf; cb.beginPath(); cb.ellipse(px - rr2 * 1.2, py - 1, rr2 * 1.1, rr2 * 0.6, 0.6, 0, 7); cb.fill();
-          cb.fillStyle = C.fl; cb.beginPath(); cb.arc(px, py, rr2, 0, 7); cb.arc(px + rr2 * 1.1, py + rr2 * 0.6, rr2 * 0.85, 0, 7); cb.arc(px - rr2 * 0.4, py + rr2 * 1.1, rr2 * 0.8, 0, 7); cb.fill(); } });
+        for (var n = 1; n <= 9; n++) { var uu = n / 9, px = q.x + (ex - q.x) * uu + Math.sin(uu * 3) * 3 * q.s, py = q.y + (ey - q.y) * uu, rr2 = (4.4 - uu * 1.6) * q.s, m = n % 2 ? 1 : -1, tl = m * (0.7 + hash(n + q.len) * 0.6);
+          cb.fillStyle = n % 3 ? C.leaf : C.leaf2; cb.beginPath(); cb.ellipse(px + m * rr2 * 0.9, py, rr2 * 1.05, rr2 * 0.42, tl, 0, 7); cb.fill(); if (n % 3 === 1 && n < 8) continue;
+          for (k = 0; k < 3; k++) { var a3 = k * 2.1 + n * 1.3; cb.fillStyle = k ? C.fl : C.fl2; cb.beginPath(); cb.ellipse(px - m * rr2 * 0.3 + Math.cos(a3) * rr2 * 0.5, py + Math.sin(a3) * rr2 * 0.5, rr2 * 0.72, rr2 * 0.46, a3, 0, 7); cb.fill(); } } });
       petals.forEach(function (p) { cb.save(); cb.translate(p.x, p.y); cb.rotate(p.r); cb.fillStyle = C.fl; cb.beginPath(); cb.ellipse(0, 0, 3 * s, 2 * s, 0, 0, 7); cb.fill(); cb.restore(); });
       // the cat on the terrace wall
       greece_kitty(cb, cat.x, A.cat.y, A.cat.s * 1.15, cat.dir, cat.p, greece_ease(cat.sit), Math.sin(tt * (cat.mode === 'sit' ? 2.4 : 1.4)) * f.a, catCol, catDk);
