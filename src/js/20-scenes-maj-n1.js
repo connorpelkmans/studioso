@@ -98,7 +98,7 @@
   /* ---- end of completion animations ---- */
 
   MAJ_THEMES.push({
-    skin: {id: "onsen", name: "Hot Spring", group: "ideas", desc: "A steaming rock pool under autumn maples, with lanterns and a little ryokan.",
+    skin: {id: "onsen", name: "Hot Spring", group: "newscenes", desc: "A steaming rock pool under autumn maples, with lanterns and a little ryokan.",
       light: ["#EEF3F8", "rgba(78,110,142,.10)", "#FFFFFF", "#1C2A38", "#566676", "#D6E0EA", "#E4ECF3", "#F8FAFC", "#B8523A", "#CB7458", "#FFFFFF", "#7A2E1E", "#33506E", "#D2E2F0", "#FFE3B0"],
       dark: ["#14172E", "rgba(242,168,106,.08)", "#1C2040", "#F1EFFA", "#B4B2CE", "#2E3258", "#242849", "#171A34", "#F2A86A", "#F7C48E", "#1C1830", "#8A5A38", "#161A36", "#D4D4F0", "#6A4A2A"],
       glow: ["linear-gradient(180deg,#BFD8EE,#E8F1F8 55%,#F6EEE6)", "linear-gradient(180deg,#1C2340,#3A3F6B 60%,#6B5A7A)"],
@@ -108,7 +108,7 @@
     tag: "A steaming rock pool under red and gold maples, with a bamboo spout that tips and clacks, floating yuzu, stone lanterns, a vermilion torii, a little ryokan and a snow-capped peak"
   });
   MAJ_THEMES.push({
-    skin: {id: "rainforest", name: "Rainforest Canopy", group: "ideas", desc: "Giant leaves, hanging vines and a distant waterfall, high in the treetops.",
+    skin: {id: "rainforest", name: "Rainforest Canopy", group: "newscenes", desc: "Giant leaves, hanging vines and a distant waterfall, high in the treetops.",
       light: ["#EEF6EF", "rgba(47,122,85,.10)", "#FFFFFF", "#132A1E", "#4E6A58", "#CFE3D4", "#E0EFE3", "#F7FBF7", "#C2482E", "#D26A4A", "#FFFFFF", "#7A2A18", "#1C5238", "#CDE8D4", "#FFE3A0"],
       dark: ["#0A1E1C", "rgba(127,240,208,.07)", "#102A27", "#E6F6EE", "#9EC2B2", "#1E423C", "#173733", "#0D2421", "#7FF0D0", "#A8F5DE", "#0C201A", "#3E8A72", "#0A221E", "#BFE6D8", "#2E6A5A"],
       glow: ["linear-gradient(180deg,#9FD4B8,#D9F0C9 55%,#F3F7D8)", "linear-gradient(180deg,#0F2A2A,#174240 55%,#2D5C4E)"],
@@ -118,7 +118,7 @@
     tag: "Giant leaves, swaying vines and a distant waterfall seen from the treetops, with a hopping toucan, tree frogs and glowing mushrooms at night"
   });
   MAJ_THEMES.push({
-    skin: {id: "tidepool", name: "Tide Pools", group: "ideas", desc: "Colourful tide pools full of life below a lighthouse and sea stacks.",
+    skin: {id: "tidepool", name: "Tide Pools", group: "newscenes", desc: "Colourful tide pools full of life below a lighthouse and sea stacks.",
       light: ["#EEF6F7", "rgba(47,122,142,.10)", "#FFFFFF", "#132B33", "#4E6870", "#D0E3E6", "#E1EFF1", "#F7FBFB", "#C2486E", "#D06A8A", "#FFFFFF", "#7A2244", "#1D5466", "#CDE6EC", "#FFE3B0"],
       dark: ["#0E1828", "rgba(127,224,240,.07)", "#152338", "#EAF2FA", "#A6B6CC", "#24364E", "#1C2C44", "#111D30", "#7FE0F0", "#A8EAF6", "#0E1A2E", "#3A8A9A", "#121F36", "#C6DAEC", "#2A5A6A"],
       glow: ["linear-gradient(180deg,#A8D8E8,#E6F3F2 55%,#E9DCC6)", "linear-gradient(180deg,#1A2B44,#2C4462 55%,#4A5A6E)"],
@@ -128,7 +128,7 @@
     tag: "Tide pools of every shape and color, with anemones, sea stars, urchins, snails, little fish and a crab, below a lighthouse, sea stacks and a passing sailboat"
   });
   MAJ_THEMES.push({
-    skin: {id: "volcano", name: "Volcano Island", group: "ideas", desc: "A friendly little volcano on a tropical island with palms and black sand.",
+    skin: {id: "volcano", name: "Volcano Island", group: "newscenes", desc: "A friendly little volcano on a tropical island with palms and black sand.",
       light: ["#FBF2EA", "rgba(184,86,58,.10)", "#FFFCF8", "#3A1C14", "#7A5A4C", "#EED8C8", "#F6E6DA", "#FFFAF5", "#1E8A8C", "#3EA2A0", "#FFFFFF", "#145A5C", "#7E3424", "#F4DCCB", "#FFE3A0"],
       dark: ["#1A0E1E", "rgba(255,154,90,.08)", "#26142A", "#FBEDEA", "#C8A8B0", "#3E2238", "#311B30", "#1F1024", "#FF9A5A", "#FFC07A", "#26142A", "#8A4A2A", "#160A18", "#E8C8D0", "#6A3A20"],
       glow: ["linear-gradient(180deg,#F7C9A0,#FBE6C8 50%,#BFE3D9)", "linear-gradient(180deg,#26142A,#4A1F33 55%,#8A3A35)"],
@@ -138,7 +138,7 @@
     tag: "A friendly volcano puffing over a tropical island, with swaying palms, black sand, steaming vents and glowing lava rivers at night"
   });
   MAJ_THEMES.push({
-    skin: {id: "savanna", name: "Savanna Sunset", group: "ideas", desc: "Golden grassland, flat-topped acacias and a huge low sun.",
+    skin: {id: "savanna", name: "Savanna Sunset", group: "newscenes", desc: "Golden grassland, flat-topped acacias and a huge low sun.",
       light: ["#FBF4E6", "rgba(184,120,46,.10)", "#FFFDF7", "#3A2412", "#7A604A", "#EEDDC0", "#F6EAD2", "#FFFBF2", "#B8502A", "#CC7448", "#FFFFFF", "#6E2E14", "#7E4E1C", "#F4E0BC", "#FFE3A0"],
       dark: ["#1A1226", "rgba(242,166,106,.08)", "#241830", "#F8EEF2", "#C2AEC4", "#3A2846", "#2E203C", "#1E1428", "#F2A66A", "#F6C88A", "#24162E", "#8A5A38", "#2A1C3E", "#E2D0E2", "#6A4A2A"],
       glow: ["linear-gradient(180deg,#F9D68B,#FBE9B9 55%,#E8D59A)", "linear-gradient(180deg,#2A1C3E,#5A2E4A 55%,#B4523E)"],

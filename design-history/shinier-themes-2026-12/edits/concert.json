@@ -1,0 +1,26 @@
+{
+"id": "concert",
+"what": "balloon gloss spots, light streaks on the velvet curtains, bright edge lines on seats and piano, streaks on the organ pipes",
+"edits": [
+[
+"c.fillStyle = hi || 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(bx - r * 0.32",
+"c.fillStyle = hi || 'rgba(255,255,255,0.28)'; c.beginPath(); c.ellipse(bx - r * 0.32"
+],
+[
+"hi: '#B23A5E', gold: '#D9A85A', seat: '#1C0E16', rim: 'rgba(255,196,140,0.42)'",
+"hi: '#9F2C51', gold: '#D9A85A', seat: '#1C0E16', rim: 'rgba(255,196,140,0.25)'"
+],
+[
+"hi: '#EE6A82', gold: '#D9A54C', seat: '#B8385A', rim: 'rgba(255,226,214,0.6)'",
+"hi: '#E1506C', gold: '#D9A54C', seat: '#B8385A', rim: 'rgba(255,226,214,0.32)'"
+],
+[
+"pipeHi: 'rgba(255,200,130,0.28)'",
+"pipeHi: 'rgba(255,200,130,0.17)'"
+],
+[
+"pipeHi: 'rgba(255,248,226,0.55)'",
+"pipeHi: 'rgba(255,248,226,0.3)'"
+]
+]
+}

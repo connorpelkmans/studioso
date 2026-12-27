@@ -1,0 +1,38 @@
+{
+"id": "hanukkah",
+"what": "light stripes on the curtains, light streaks on the menorah, coins, curtain rod and candles, gloss dots on the jam",
+"edits": [
+[
+"7A2C', goldL: '#FBE5A0', wick: '#3A2A1",
+"7A2C', goldL: '#ECCD7C', wick: '#3A2A1"
+],
+[
+"52F', goldL: '#FFF0B8', wick: '#4A3A",
+"52F', goldL: '#F0D588', wick: '#4A3A"
+],
+[
+"', '#3F67BC', '#8FB0F2'], ['#F1EDE2', ",
+"', '#3F67BC', '#789DEA'], ['#F1EDE2', "
+],
+[
+"', '#7F9CD2', '#D3E1FB']] : [['#4F7BD0",
+"', '#7F9CD2', '#C0D3F6']] : [['#4F7BD0"
+],
+[
+"', '#3A62B2', '#86A8EA'], ['#FFFDF6', ",
+"', '#3A62B2', '#6F95DE'], ['#FFFDF6', "
+],
+[
+"', '#7F9FD8', '#D2E0FA']];\n  var gs = ",
+"', '#7F9FD8', '#BED2F5']];\n  var gs = "
+],
+[
+"2], 'opacity=\"0.8\"'); }\n    // the ti",
+"2], 'opacity=\"0.4\"'); }\n    // the ti"
+],
+[
+"F', 'opacity=\"0.65\"'); }); }\n// a town",
+"F', 'opacity=\"0.3\"'); }); }\n// a town"
+]
+]
+}

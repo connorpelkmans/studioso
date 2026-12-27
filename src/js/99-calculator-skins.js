@@ -413,7 +413,7 @@ var SBCALCSKIN = null;
     el.style.setProperty("--deco", p);
     // a drawing that fails leaves the calculator in its colours
     let art = AC[id]; if (!art && ART[id]) try { art = AC[id] = ART[id](); } catch (e) { console.warn("calculator art", id, e); }
-    if (art) { el.dataset.cxart = ""; PARTS.forEach(k => { if (art[k]) el.style.setProperty("--a-" + k, art[k]); }); }
+    if (art) { el.dataset.cxart = art.frieze ? "strip" : ""; PARTS.forEach(k => { if (art[k]) el.style.setProperty("--a-" + k, art[k]); }); }
   }
   SBCALCSKIN = window.SBCALCSKIN = {apply, varsFor, strength, themeId, motifs: id => !!MOTIFS[id], designed: id => !!(HAND[id] || DESIGN[id]),
     list: () => (typeof SKINS !== "undefined" ? SKINS : []).filter(s => s.light).map(s => ({id: s.id, name: s.name, group: s.group || "", desc: s.desc || ""})), ids: () => ["classic"].concat((typeof SKINS !== "undefined" ? SKINS : []).filter(s => s.light).map(s => s.id))};

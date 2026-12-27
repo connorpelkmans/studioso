@@ -66,10 +66,12 @@ const PAIRS = [["fnink", ["fn1", "fn2"], "function keys"], ["fnink", ["md1", "md
   ok(!failures.length, "every label in every theme is readable:\n  " + failures.join("\n  "));
   console.log(`ok - every label in ${ids.length} themes is at least 4.5:1, also on the patterns`);
   // the drawn calculators (99-calculator-art*.js): every part of every drawing is there and is a sound picture
-  const art = await page.evaluate(() => { const bad = [], ids = Object.keys(window.SBCALCART.ART), need = ["rim", "frame", "frieze", "nm", "op", "fn", "dl", "sh", "eq", "foot"], known = window.SBCALCSKIN.ids().concat("cityofgold", "dragonpeak", "atlantis");   // (the founder and early access themes are listed only for people who have them)
+  const art = await page.evaluate(() => { const bad = [], ids = Object.keys(window.SBCALCART.ART), need = ["rim", "frame", "nm", "op", "fn", "dl", "sh", "eq", "foot"], known = window.SBCALCSKIN.ids().concat("cityofgold", "dragonpeak", "atlantis");   // (the founder and early access themes are listed only for people who have them)
     for (const id of ids) { let a; try { a = window.SBCALCART.ART[id](); } catch (e) { bad.push(`${id}: ${e.message}`); continue; }
       if (!known.includes(id)) bad.push(`${id}: no such theme`);
       for (const k of need) if (!a[k]) bad.push(`${id}: no ${k}`);
+      // the picture under the screen: only the Founder and Early Supporter themes' calculators have one
+      if (!!a.frieze !== ["cityofgold", "dragonpeak", "atlantis"].includes(id)) bad.push(`${id}: ${a.frieze ? "has a" : "no"} picture under the screen`);
       for (const [k, u] of Object.entries(a)) { const x = decodeURIComponent(String(u).replace(/^url\(["']?data:image\/svg\+xml[^,]*,/, "").replace(/["']?\)$/, ""));
         if (!window.SBCALCART.PARTS.includes(k)) bad.push(`${id}: ${k} is no part`);
         if (/NaN|undefined|Infinity/.test(x)) bad.push(`${id}: a broken number in ${k}`);

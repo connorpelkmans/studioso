@@ -1,0 +1,14 @@
+{
+"id": "winter",
+"what": "gloss on the snowman (snow is matte; the Christmas village shares him)",
+"edits": [
+[
+"r * 0.26, r * 0.13, ",
+"r * 0.24, r * 0.1, "
+],
+[
+"'rgba(232,240,255,0.62)' : '#FFFFFF'",
+"'rgba(232,240,255,0.4)' : '#FFFFFF'"
+]
+]
+}

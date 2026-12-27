@@ -1,0 +1,26 @@
+{
+"id": "chem",
+"what": "white streaks on flasks, tubes and bottles, highlight dots on the model atoms, light line on the drawers",
+"edits": [
+[
+"shine: 'rgba(240,250,255,0.5)', shine2: 'rgba(240,250,255,0.35)'",
+"shine: 'rgba(240,250,255,0.27)', shine2: 'rgba(240,250,255,0.18)'"
+],
+[
+"shine: 'rgba(255,255,255,0.88)', shine2: 'rgba(255,255,255,0.7)', mark: 'rgba(60,84,104,0.55)'",
+"shine: 'rgba(255,255,255,0.45)', shine2: 'rgba(255,255,255,0.34)', mark: 'rgba(60,84,104,0.55)'"
+],
+[
+"bh * 0.94, 1), o.hi || 'rgba(255,255,255,0.4)'); }",
+"bh * 0.94, 1), o.hi || 'rgba(255,255,255,0.17)'); }"
+],
+[
+"C: ['#4A5262', '#8A94A6', '#2C3342'], O: ['#D94A4A', '#FF9A8E', '#A02E36'], N: ['#4470D8', '#93B4FA', '#2A4A9E']",
+"C: ['#4A5262', '#6A7487', '#2C3342'], O: ['#D94A4A', '#EC736C', '#A02E36'], N: ['#4470D8', '#6C91E9', '#2A4A9E']"
+],
+[
+"q_p(near, pL, 'rgba(255,255,255,' + (dk ? 0.12 : 0.4) + ')');",
+"q_p(near, pL, 'rgba(255,255,255,' + (dk ? 0.08 : 0.24) + ')');"
+]
+]
+}

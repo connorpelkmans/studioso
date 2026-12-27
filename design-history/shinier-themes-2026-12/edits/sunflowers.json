@@ -1,0 +1,10 @@
+{
+"id": "sunflowers",
+"what": "the white gloss spot on the seed heads",
+"edits": [
+[
+"o.fillStyle = 'rgba(255,255,255,0.18)'; o.beginPath(); o.ellipse(-R0 * 0.18",
+"o.fillStyle = 'rgba(255,220,170,0.08)'; o.beginPath(); o.ellipse(-R0 * 0.18"
+]
+]
+}

@@ -1,0 +1,63 @@
+{
+ "id": "atlantis",
+ "file": "pack-src/founder-scenes/atlantis.js",
+ "what": "kelp leaves and their gas bulbs, green domes, gold trim, clay jar, turtle",
+ "edits": [
+  [
+   "kelpH: \"#93BF5E\"",
+   "kelpH: \"#7AAD56\""
+  ],
+  [
+   "bulb: \"#C9CE6A\"",
+   "bulb: \"#AEBD62\""
+  ],
+  [
+   "domeH: \"#8FE8D8\"",
+   "domeH: \"#74DACA\""
+  ],
+  [
+   "goldH: \"#FFE79B\"",
+   "goldH: \"#FADA84\""
+  ],
+  [
+   "clayH: \"#F0A273\"",
+   "clayH: \"#E69163\""
+  ],
+  [
+   "octoH: \"#DD8A70\"",
+   "octoH: \"#CF7863\""
+  ],
+  [
+   "tShH: \"#B9945C\"",
+   "tShH: \"#A98553\""
+  ],
+  [
+   "tSkH: \"#B8DCAE\"",
+   "tSkH: \"#A2CFA3\""
+  ],
+  [
+   "kelpH: \"#33756A\"",
+   "kelpH: \"#2A6560\""
+  ],
+  [
+   "bulb: \"#4E8F80\"",
+   "bulb: \"#3D776D\""
+  ],
+  [
+   "domeH: \"#4DB6B8\"",
+   "domeH: \"#3BA0A6\""
+  ],
+  [
+   "goldH: \"#FFE08A\"",
+   "goldH: \"#F2CC75\""
+  ],
+  [
+   "clayH: \"#B56F60\"",
+   "clayH: \"#A66356\""
+  ],
+  [
+   "octoH: \"#B86C78\"",
+   "octoH: \"#A75F6E\""
+  ]
+ ]
+}

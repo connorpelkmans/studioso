@@ -9,7 +9,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "snowriver", name: "Snowy River", group: "ideas", desc: "A lone log cabin on a quiet winter river, below a misty hill of snowy firs.",
+    skin: {id: "snowriver", name: "Snowy River", group: "newscenes", desc: "A lone log cabin on a quiet winter river, below a misty hill of snowy firs.",
       light: ["#EEF1F4", "rgba(60,110,92,.10)", "#FFFFFF", "#1C2630", "#56636E", "#D5DCE2", "#E3E8ED", "#F8FAFB", "#3C6E5C", "#5A8A74", "#FFFFFF", "#24483A", "#2E3A46", "#D6E6DE", "#F6D6A6"],
       dark: ["#0E141E", "rgba(242,194,122,.08)", "#172030", "#EEF2F6", "#A8B4C2", "#2A3648", "#202A3A", "#121A26", "#F2C27A", "#F7D49E", "#1A1610", "#8A6A3A", "#0E1524", "#D8E2EC", "#6A4E30"],
       glow: ["linear-gradient(180deg,#B4BFCB,#CDD5DE 46%,#E2E7EC)", "linear-gradient(180deg,#0E1524,#1B2537 48%,#2C3850)"],

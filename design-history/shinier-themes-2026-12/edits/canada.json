@@ -1,0 +1,14 @@
+{
+"id": "canada",
+"what": "pale highlight patches of the maple crowns, gloss line on the canoe",
+"edits": [
+[
+"{red: ['#3E1416', '#66221F', '#8C362C', '#B05440'], orange: ['#4A2410', '#743A18', '#9E5524', '#C27638'], gold: ['#4C3A15', '#79601F', '#A2842F', '#C7A64C']} : {red: ['#96281C', '#C43A28', '#E25A3C', '#F48C62'], orange: ['#B0501A', '#DB7424', '#F2983A', '#FCC46C'], gold: ['#B28A22', '#DCB034', '#F0CB52', '#FBE48E']}",
+"{red: ['#3E1416', '#66221F', '#8C362C', '#9A4233'], orange: ['#4A2410', '#743A18', '#9E5524', '#AC622B'], gold: ['#4C3A15', '#79601F', '#A2842F', '#B0913A']} : {red: ['#96281C', '#C43A28', '#DC5439', '#E66B49'], orange: ['#B0501A', '#DB7424', '#EE9036', '#F5A64D'], gold: ['#B28A22', '#DCB034', '#F0CB52', '#F5D569']}"
+],
+[
+"c.strokeStyle = dk ? 'rgba(255,200,180,0.25)' : 'rgba(255,255,255,0.45)'; c.lineWidth = Math.max(0.8, L * 0.016)",
+"c.strokeStyle = dk ? 'rgba(255,200,180,0.1)' : 'rgba(255,255,255,0.17)'; c.lineWidth = Math.max(0.8, L * 0.016)"
+]
+]
+}

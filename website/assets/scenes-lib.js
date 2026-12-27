@@ -161,6 +161,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
@@ -309,7 +314,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -483,6 +488,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
@@ -566,7 +576,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -708,6 +718,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
@@ -791,7 +806,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -986,6 +1001,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
@@ -1077,7 +1097,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -1295,6 +1315,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
@@ -1414,7 +1439,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -2020,6 +2045,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
 function flick(t, seed) { return 0.5 + 0.22 * Math.sin(t * 7.3 + seed) + 0.16 * Math.sin(t * 13.1 + seed * 2.3) + 0.12 * Math.sin(t * 23.7 + seed * 5.1); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
@@ -2033,7 +2063,7 @@ function japan_ctx() { return japan_gc || (japan_gc = document.createElement('ca
 function japan_rg(col, mid) { var g = japan_ctx().createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); if (mid) g.addColorStop(mid[0], col.replace(/[\d.]+\)$/, mid[1] + ')')); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); return g; }
 function japan_dot(c, g, x, y, r, a) { if (a <= 0.003 || r <= 0) return; c.save(); c.globalAlpha = Math.min(1, a); c.translate(x, y); c.scale(r, r); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); }
 // small offscreen canvas, drawn at k times the size, centred on (w/2, h/2)
-function japan_sprite(w, h, k, fn) { var cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); var o = cv.getContext('2d'); o.scale(k, k); o.translate(w / 2, h / 2); o.lineJoin = o.lineCap = 'round'; fn(o); cv.w = w; cv.h = h; return cv; }
+function japan_sprite(w, h, k, fn) { k = hiK(k); var cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); var o = cv.getContext('2d'); o.scale(k, k); o.translate(w / 2, h / 2); o.lineJoin = o.lineCap = 'round'; fn(o); cv.w = w; cv.h = h; return cv; }
 // one sakura petal (a rounded drop with a notch), about 2s long, pointing up
 function japan_petal(c, s) { c.beginPath(); c.moveTo(0, -s * 0.62); c.lineTo(-s * 0.24, -s); c.bezierCurveTo(-s * 0.72, -s * 0.9, -s * 0.72, -s * 0.2, -s * 0.44, s * 0.36); c.quadraticCurveTo(-s * 0.2, s * 0.8, 0, s); c.quadraticCurveTo(s * 0.2, s * 0.8, s * 0.44, s * 0.36); c.bezierCurveTo(s * 0.72, -s * 0.2, s * 0.72, -s * 0.9, s * 0.24, -s); c.closePath(); c.fill(); }
 // a red-crowned crane in flight, facing +x, s about a fifth of its length; flap -1
@@ -2059,7 +2089,7 @@ function japan_rs(seed) { var s = Math.floor(Math.abs(seed)) % 2147483647; if (s
 function japan_mix(a, b, t) { var p = parseInt(a.slice(1), 16), q = parseInt(b.slice(1), 16), f = function (sh) { var x = (p >> sh) & 255, y = (q >> sh) & 255; return Math.round(x + (y - x) * t); };
   return '#' + ((1 << 24) + (f(16) << 16) + (f(8) << 8) + f(0)).toString(16).slice(1); }
 // an offscreen canvas covering x0..x0+w, y0..y0+h of the scene at k pixels per unit
-function japan_deco(x0, y0, w, h, k, fn) { var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(w * k)); cv.height = Math.max(1, Math.ceil(h * k)); var o = cv.getContext('2d');
+function japan_deco(x0, y0, w, h, k, fn) { k = hiK(k); var cv = document.createElement('canvas'); cv.width = Math.max(1, Math.ceil(w * k)); cv.height = Math.max(1, Math.ceil(h * k)); var o = cv.getContext('2d');
   o.scale(k, k); o.translate(-x0, -y0); o.lineJoin = o.lineCap = 'round'; fn(o); cv.x0 = x0; cv.y0 = y0; cv.w = w; cv.h = h; return cv; }
 function japan_poly(o, p, col) { o.beginPath(); o.moveTo(p[0][0], p[0][1]); for (var i = 1; i < p.length; i++) o.lineTo(p[i][0], p[i][1]); o.closePath(); if (col) { o.fillStyle = col; o.fill(); } }
 function japan_path(o, p, col, w) { o.beginPath(); o.moveTo(p[0][0], p[0][1]); for (var i = 1; i < p.length; i++) o.lineTo(p[i][0], p[i][1]); if (col) { o.strokeStyle = col; o.lineWidth = w; o.stroke(); } }
@@ -2243,7 +2273,7 @@ ENGINES.japan = function (A, v, dk) {
     c.save(); c.translate(x, y0 - h + 3 * s); c.rotate(t * 3); c.strokeStyle = '#E6B23A'; c.lineWidth = 1.2 * s; for (var k = 0; k < 4; k++) { c.rotate(Math.PI / 4); c.beginPath(); c.moveTo(-5 * s, 0); c.lineTo(5 * s, 0); c.stroke(); } c.restore();
     ['#3A78C8', '#F2F2F2', '#D8402E', '#F2C23A', '#3A9A5A'].forEach(function (col, k) { c.strokeStyle = col; c.lineWidth = 2.4 * s; c.beginPath(); for (var j = 0; j <= 10; j++) { var u = j / 10, xx = x + u * 34 * s, yy = y0 - h + 9 * s + k * 2.3 * s + Math.sin(t * 5 - u * 6 + k * 0.3) * 3 * s * u + u * 4 * s; if (j) c.lineTo(xx, yy); else c.moveTo(xx, yy); } c.stroke(); });
     carp(c, x + 1, y0 - h + 26 * s, 46 * s, 12 * s, koiCols[0], t, 0); carp(c, x + 1, y0 - h + 46 * s, 38 * s, 10 * s, koiCols[1], t, 1.1); carp(c, x + 1, y0 - h + 63 * s, 31 * s, 8 * s, koiCols[2], t, 2.3); }
-  var DK = Math.min(3, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)), HS = A.hills, TN = A.town, lit = {lamps: []}, pagLights = [];
+  var DK = hiK(1), HS = A.hills, TN = A.town, lit = {lamps: []}, pagLights = [];
   var aboveHills = new Path2D(japan_pg(HS.fh1.concat([[HS.fh1[HS.fh1.length - 1][0], -100], [HS.fh1[0][0], -100]])));
   var hillP = new Path2D(japan_pg(HS.HL.concat([[HS.hx1 + 30, H + 10], [-60, H + 10]])));
   var hillsSpr = japan_deco(-60, 0, W + 120, HS.gy + 6, DK, function (o) {
@@ -2379,7 +2409,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -2875,6 +2905,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function hash(n) { var x = Math.sin(n * 127.1) * 43758.5453; return x - Math.floor(x); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
@@ -2887,7 +2922,7 @@ function italy_ctx() { return italy_gc || (italy_gc = document.createElement('ca
 function italy_rg(col, mid) { var g = italy_ctx().createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); if (mid) g.addColorStop(mid[0], col.replace(/[\d.]+\)$/, mid[1] + ')')); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); return g; }
 function italy_dot(c, g, x, y, r, a) { if (a <= 0.003 || r <= 0) return; c.save(); c.globalAlpha = Math.min(1, a); c.translate(x, y); c.scale(r, r); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); }
 // small offscreen canvas, drawn at k times the size, centred on (w/2, h/2)
-function italy_sprite(w, h, k, fn) { var cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); var o = cv.getContext('2d'); o.scale(k, k); o.translate(w / 2, h / 2); o.lineJoin = o.lineCap = 'round'; fn(o); cv.w = w; cv.h = h; return cv; }
+function italy_sprite(w, h, k, fn) { k = hiK(k); var cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); var o = cv.getContext('2d'); o.scale(k, k); o.translate(w / 2, h / 2); o.lineJoin = o.lineCap = 'round'; fn(o); cv.w = w; cv.h = h; return cv; }
 // a little wooden gozzo boat (bow to the right), its waterline at y = 0
 function italy_gozzo(o, stripe, dk) {
   var g = o.createLinearGradient(0, -9, 0, 3); g.addColorStop(0, dk ? '#C9CDDE' : '#FFFFFF'); g.addColorStop(1, dk ? '#8A8EA6' : '#DDE6EA'); o.fillStyle = g;
@@ -2918,7 +2953,8 @@ function italy_scooter(o, dk) {
   o.strokeStyle = '#3A3A44'; o.lineWidth = 1.4; o.beginPath(); o.moveTo(7, -16); o.lineTo(6, -21); o.lineTo(2.6, -22); o.stroke();
   o.fillStyle = dk ? '#FFF2B0' : '#FFF8E0'; o.beginPath(); o.arc(9.6, -16, 1.8, 0, 7); o.fill();
   o.fillStyle = '#FFFFFF'; o.globalAlpha = 0.5; o.fillRect(-11, -11.5, 6, 1.2); o.globalAlpha = 1; }
-function italy_lemonAt(c, x, y, r, rot, dk) { c.save(); c.translate(x, y); c.rotate(rot); var g = c.createRadialGradient(-r * 0.4, -r * 0.4, r * 0.1, 0, 0, r * 1.3); g.addColorStop(0, dk ? '#F6E08A' : '#FFF29A'); g.addColorStop(1, dk ? '#C8A030' : '#F2BC1A'); c.fillStyle = g;
+var italy_shine = {};
+function italy_lemonAt(c, x, y, r, rot, dk) { var g = italy_shine[+!!dk]; if (!g) { g = italy_shine[+!!dk] = italy_ctx().createRadialGradient(-0.4, -0.4, 0.1, 0, 0, 1.3); g.addColorStop(0, dk ? '#F6E08A' : '#FFF29A'); g.addColorStop(1, dk ? '#C8A030' : '#F2BC1A'); } c.save(); c.translate(x, y); c.rotate(rot); c.scale(r, r); r = 1; c.fillStyle = g;
   c.beginPath(); c.moveTo(-r * 1.45, 0); c.quadraticCurveTo(-r * 1.1, -r * 0.95, 0, -r * 0.95); c.quadraticCurveTo(r * 1.1, -r * 0.95, r * 1.45, 0); c.quadraticCurveTo(r * 1.1, r * 0.95, 0, r * 0.95); c.quadraticCurveTo(-r * 1.1, r * 0.95, -r * 1.45, 0); c.fill(); c.restore(); }
 function italy_blossom(c, x, y, s, rot, a) { c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(rot); c.fillStyle = '#FFFFFF'; for (var q = 0; q < 5; q++) { c.rotate(Math.PI * 0.4); c.beginPath(); c.ellipse(s * 0.85, 0, s * 0.7, s * 0.5, 0, 0, 7); c.fill(); } c.fillStyle = '#F6D04A'; c.beginPath(); c.arc(0, 0, s * 0.38, 0, 7); c.fill(); c.restore(); }
 // a flat glint on the water, pointed at both ends
@@ -2930,7 +2966,7 @@ ENGINES.italy = function (A, v, dk) {
   var boats = [], BS = [];
   for (i = 0; i < 4; i++) BS.push(italy_sprite(60, 34, 2.5, function (o) { o.translate(0, 8); italy_gozzo(o, stripes[i], dk); }));
   A.boats.forEach(function (q, k) { boats.push({x: q[0], y: q[1], s: q[2], ph: hash(k + 3) * 6.28, spr: BS[k % 4], flip: k % 2}); });
-  var SB = italy_sprite(60, 80, 5, function (o) { o.translate(0, 26); italy_sailboat(o, dk); }), SC = italy_sprite(34, 28, 3, function (o) { o.translate(0, 10); italy_scooter(o, dk); });
+  var SB = italy_sprite(60, 80, hiK(1) * (ph ? 0.75 : 1) * S, function (o) { o.translate(0, 26); italy_sailboat(o, dk); }), SC = italy_sprite(34, 28, hiK(1) * 1.6, function (o) { o.translate(0, 10); italy_scooter(o, dk); });
   var gulls = []; for (i = 0; i < (dk ? 1 : (ph ? 3 : 5)); i++) gulls.push({x: hash(i + 11) * W, y: H * (0.08 + hash(i + 12) * 0.3), v: (14 + hash(i + 13) * 12) * (hash(i + 14) < 0.5 ? 1 : -1), s: (ph ? 0.8 : 1) * (0.8 + hash(i + 15) * 0.5) * S, ph: hash(i + 16) * 6.28});
   var glints = []; for (i = 0; i < (ph ? 40 : 70); i++) { var gy = hz + 6 + hash(i + 70) * (H - hz - 10), gx = hash(i + 71) * W; if (A.isSea(gx - 8, gy) && A.isSea(gx + 8, gy)) glints.push({x: gx, y: gy, ph: hash(i + 72) * 6.28, s: 0.6 + (gy - hz) / (H - hz)}); }
   var lights = [], sh0 = A.shore; if (dk) for (i = 0; i < (ph ? 18 : 32); i++) { var lp = sh0[Math.floor(hash(i + 90) * sh0.length)], ly = lp[1] + (6 + hash(i + 91) * (H - lp[1])) ; if (A.isSea(lp[0], ly)) lights.push({x: lp[0], y: ly, w: (8 + hash(i + 92) * 18) * S, ph: hash(i + 93) * 6.28}); }
@@ -3035,7 +3071,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -3319,6 +3355,11 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
 
@@ -3374,7 +3415,7 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })(),
 (function(){
 var k;
@@ -3616,13 +3657,18 @@ function buildScene(theme, mode, device) {
 
 // engines_seed.js
 var ENGINES = {};
+// How many pixels one unit of the scene covers on this screen (the app says so before it makes an engine). The pictures an engine
+// draws once and then moves about are made at least that fine: made coarser, they looked blurry on sharp and on big screens
+var PXS = 2;
+function setScale(s) { PXS = Math.max(1, Math.min(4, s || 2)); }
+function hiK(k) { return Math.max(k || 1, PXS); }
 function rgba(hex, a) { var n = parseInt(hex.slice(1), 16); return 'rgba(' + (n >> 16) + ',' + ((n >> 8) & 255) + ',' + (n & 255) + ',' + a + ')'; }
   // animation engines
 
 function m2_ease(u) { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); }
 function m2_env(T, a, b, c, d) { if (T < a || T > d) return 0; if (T < b) return m2_ease((T - a) / (b - a)); if (T <= c) return 1; return 1 - m2_ease((T - c) / (d - c)); }
 // A soft round glow sprite (drawn once), stamped with drawImage
-function m2_spr(col, r) { var c = document.createElement('canvas'), S = Math.ceil(r * 2 * 1.5); c.width = c.height = S; var g = c.getContext('2d'), gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, col); gr.addColorStop(0.35, col.replace(/[\d.]+\)$/, function (m) { return (parseFloat(m) * 0.45) + ')'; })); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; g.fillRect(0, 0, S, S); c._r = r; return c; }
+function m2_spr(col, r) { var c = document.createElement('canvas'), S = Math.ceil(r * 2 * hiK(1.5)); c.width = c.height = S; var g = c.getContext('2d'), gr = g.createRadialGradient(S / 2, S / 2, 0, S / 2, S / 2, S / 2); gr.addColorStop(0, col); gr.addColorStop(0.35, col.replace(/[\d.]+\)$/, function (m) { return (parseFloat(m) * 0.45) + ')'; })); gr.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); g.fillStyle = gr; g.fillRect(0, 0, S, S); c._r = r; return c; }
 function m2_stamp(c, sp, x, y, r) { c.drawImage(sp, x - r, y - r, r * 2, r * 2); }
 function m2_at(P, s) { var L = P.L, p = P.p; s = Math.max(0, Math.min(L[L.length - 1], s)); var i = 1; while (i < L.length - 1 && L[i] < s) i++; var f = (s - L[i - 1]) / Math.max(1e-6, L[i] - L[i - 1]); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * f, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * f]; }
 
@@ -3682,10 +3728,10 @@ function buildSceneAt(theme, dk, bw, bh, desk) {
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
       {spine: 'linear-gradient(180deg,' + u[0] + ',' + u[1] + ')', sf: u[2], ink: u[3], mu: u[4], ac: u[5], bt: 'linear-gradient(135deg,' + u[6] + ',' + u[7] + ')', bf: u[8], ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'}};
 }
-return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};
+return {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};
 })()];
 var SCENES = {}, ENGINES = {}, UIC = {}, owner = {};
 libs.forEach(function (l, i) { var id = ["ocean","sunset","galaxy","forest","sakura","japan","italy","nursing","compsci"][i]; SCENES[id] = l.SCENES[id]; if (l.ENGINES[id]) ENGINES[id] = l.ENGINES[id]; if (l.UIC[id]) UIC[id] = l.UIC[id]; owner[id] = l; });
-return {SCENES: SCENES, ENGINES: ENGINES, UIC: UIC, setAnim: function (a) { libs.forEach(function (l) { l.setAnim(a); }); },
+return {SCENES: SCENES, ENGINES: ENGINES, UIC: UIC, setAnim: function (a) { libs.forEach(function (l) { l.setAnim(a); }); }, setScale: function (s) { libs.forEach(function (l) { l.setScale(s); }); },
   buildScene: function (t) { return owner[t].buildScene.apply(null, arguments); }, buildSceneAt: function (t) { return owner[t].buildSceneAt.apply(null, arguments); }};
 })();

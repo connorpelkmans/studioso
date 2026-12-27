@@ -1,0 +1,10 @@
+{
+ "id": "midautumn",
+ "what": "light dot on the gold tip of the pavilion",
+ "edits": [
+  [
+   "dk ? '#FFE0A0' : '#FFE9AE');",
+   "dk ? '#F0C57A' : '#F3CC79');"
+  ]
+ ]
+}

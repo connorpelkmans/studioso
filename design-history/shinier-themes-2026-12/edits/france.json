@@ -1,0 +1,10 @@
+{
+"id": "france",
+"what": "the gloss spot on the dome of the poster column",
+"edits": [
+[
+"cream += france_re(cx - r * 0.45, bt - 14 * s - r * 0.5, r * 0.24, r * 0.09, -50) +",
+"lfD += france_re(cx - r * 0.45, bt - 14 * s - r * 0.5, r * 0.24, r * 0.09, -50); cream +="
+]
+]
+}

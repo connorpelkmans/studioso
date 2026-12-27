@@ -1,0 +1,30 @@
+{
+ "id": "film",
+ "what": "seat backs, curtains and valance, hair, the piano lamp",
+ "edits": [
+  [
+   "n1(w * 0.035), 'opacity=\"' + (dk ? 0.08 : 0.2) + '\"'); q_p(L, bt,",
+   "n1(w * 0.035), 'opacity=\"' + (dk ? 0.045 : 0.09) + '\"'); q_p(L, bt,"
+  ],
+  [
+   "F2C98E' : '#F08C8C', n1(Math.max(1, w * 0.024)), 'opacity=\"' + (dk ? 0.5 : 0.8",
+   "D9A878' : '#E07A7E', n1(Math.max(1, w * 0.022)), 'opacity=\"' + (dk ? 0.42 : 0.7"
+  ],
+  [
+   "city=\"0.85\"');\n  q_cl",
+   "city=\"0.5\"');\n  q_cl"
+  ],
+  [
+   "(dk ? 0.7 : 0.6) + '\"'); i",
+   "(dk ? 0.42 : 0.36) + '\"'); i"
+  ],
+  [
+   "city=\"0.6\"'); if (k ",
+   "city=\"0.36\"'); if (k "
+  ],
+  [
+   "F', 'opacity=\"0.4\"'); q_p(L, rect",
+   "F', 'opacity=\"0.18\"'); q_p(L, rect"
+  ]
+ ]
+}

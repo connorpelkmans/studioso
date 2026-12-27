@@ -217,9 +217,10 @@
         bio: "A little laurel wreath who adds a leaf for every win, big or small.",
         idle: ["sparkle", "sway", "spin"], cheer: "spin",
         parts: {
-          back: `${[...Array(9)].map((_, i) => { const a = (150 + i * 30) * Math.PI / 180, x = +(60 + Math.cos(a) * 36).toFixed(1), y = +(64 + Math.sin(a) * 36).toFixed(1); return `<ellipse cx="${x}" cy="${y}" rx="10" ry="5" transform="rotate(${+(a * 57.3 + 115).toFixed(1)} ${x} ${y})" fill="${i % 2 ? "#8CCB7E" : "#6CB070"}" ${O2}/>`; }).join("")}
-            ${[...Array(9)].map((_, i) => { const a = (30 - i * 30) * Math.PI / 180, x = +(60 + Math.cos(a) * 36).toFixed(1), y = +(64 + Math.sin(a) * 36).toFixed(1); return `<ellipse cx="${x}" cy="${y}" rx="10" ry="5" transform="rotate(${+(a * 57.3 + 65).toFixed(1)} ${x} ${y})" fill="${i % 2 ? "#8CCB7E" : "#6CB070"}" ${O2}/>`; }).join("")}
-            <path d="M52 100Q60 94 68 100L66 110L60 105L54 110Z" fill="#9A2E4A" ${O2}/>`,
+          back: `<path d="M34 89A36 36 0 0 0 86 89" fill="none" stroke="${INK}" stroke-width="6" stroke-linecap="round"/><path d="M34 89A36 36 0 0 0 86 89" fill="none" stroke="#8A6A3E" stroke-width="2.6" stroke-linecap="round"/>
+            ${[...Array(11)].map((_, i) => { const a = (120 + i * 30) * Math.PI / 180, x = +(60 + Math.cos(a) * 36).toFixed(1), y = +(64 + Math.sin(a) * 36).toFixed(1); return `<ellipse cx="${x}" cy="${y}" rx="10" ry="5" transform="rotate(${+(a * 57.3 + 115).toFixed(1)} ${x} ${y})" fill="${i % 2 ? "#8CCB7E" : "#6CB070"}" ${O2}/>`; }).join("")}
+            ${[...Array(11)].map((_, i) => { const a = (60 - i * 30) * Math.PI / 180, x = +(60 + Math.cos(a) * 36).toFixed(1), y = +(64 + Math.sin(a) * 36).toFixed(1); return `<ellipse cx="${x}" cy="${y}" rx="10" ry="5" transform="rotate(${+(a * 57.3 + 65).toFixed(1)} ${x} ${y})" fill="${i % 2 ? "#8CCB7E" : "#6CB070"}" ${O2}/>`; }).join("")}
+            <path d="M58.6 101L49 111.6L54.4 111.8L57 115.6L62 103ZM61.4 101L71 111.6L65.6 111.8L63 115.6L58 103Z" fill="#8A2742" ${O2}/><path d="M60 100C54 92 44 92.4 44.4 99.6C44.8 106.6 54 107 60 100ZM60 100C66 92 76 92.4 75.6 99.6C75.2 106.6 66 107 60 100Z" fill="#B23A58" ${O2}/><ellipse cx="60" cy="100" rx="3.8" ry="4.2" fill="#9A2E4A" ${O2}/>`,
           body: `${RG("graduation-laurel-grad-lau-g", [[0, "#FFFCE8"], [0.55, "#FFE490"], [1, "#F2B83A"]], 0.42, 0.35, 0.75)}
             <circle cx="60" cy="64" r="22" fill="url(#graduation-laurel-grad-lau-g)" ${O}/><ellipse cx="48" cy="54" rx="5" ry="3" transform="rotate(-38 48 54)" fill="#fff"/>
             ${twinkle(60, 22, 5, "#F2B83A")}${twinkle(20, 40, 3, "#FFE490")}${twinkle(100, 44, 3, "#FFE490")}`,

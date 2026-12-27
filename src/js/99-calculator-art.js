@@ -1,9 +1,9 @@
 /* ===== module: 99-calculator-art.js: the drawing kit for calculators that are drawn, not only coloured ===== */
 /* 99-calculator-skins.js puts a theme's art on the calculator. The themes' own drawings are in 99-calculator-art-<group>.js, each as
-   ART.<theme id> = () => ({rim, frame, frieze, ...}), made only when that theme's calculator is first shown. */
+   ART.<theme id> = () => ({rim, frame, nm, op, ...}), made only when that theme's calculator is first shown. */
 var SBCALCART = window.SBCALCART = (() => {
   /* Art: a theme whose calculator is drawn, not only coloured. Each part is an SVG handed to the stylesheet as --a-<part>:
-     rim (the carved edge of the body), frame (round the screen), frieze (the picture under the screen), lcd (a faint picture in the
+     rim (the carved edge of the body), frame (round the screen), frieze (the picture under the screen: only City of Gold, Dragon's Peak and Atlantis have one), lcd (a faint picture in the
      screen, behind the digits), nm, op, fn, dl, sh, eq (what is cut into the faces of the keys) and foot (the ornament under the keys). */
   const ART = {}, PARTS = ["rim", "frame", "frieze", "lcd", "nm", "op", "fn", "dl", "sh", "eq", "foot"];
   const sv = (w, h, body, defs, par = "none") => `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='${w}' height='${h}' viewBox='0 0 ${w} ${h}' preserveAspectRatio='${par}'>${defs ? `<defs>${defs}</defs>` : ""}${body}</svg>`)}")`;
@@ -25,9 +25,7 @@ var SBCALCART = window.SBCALCART = (() => {
   // the faces of the keys: big (numbers, + - x, DEL, AC, =) 56 by 44, small (SHIFT and the functions) 48 by 30; inlay is a line let in along the rim
   const big = (g, defs) => sv(56, 44, g, defs), small = (g, defs) => sv(48, 30, g, defs);
   const inlay = (w, h, c, o = 1, {rx = 6, pad = 3.5, lw = 1} = {}) => `<rect x='${pad}' y='${pad}' width='${w - pad * 2}' height='${h - pad * 2}' rx='${rx}' fill='none' stroke='${c}' stroke-width='${lw}' opacity='${o}'/>`;
-  // the picture under the screen: 314 by 30, g cut off inside its border (bg and line: its ground and border colours; bg may be url(#id) from defs)
-  const strip = (bg, line, g, defs = "", rx = 6) => sv(314, 30, `<g clip-path='url(#c)'><path d='M0 0H314V30H0Z' fill='${bg}'/>${g}</g><rect x='.6' y='.6' width='312.8' height='28.8' rx='${rx}' fill='none' stroke='${line}' stroke-width='1.2'/>`, `<clipPath id='c'><rect x='.6' y='.6' width='312.8' height='28.8' rx='${rx}'/></clipPath>${defs}`);
   // the ornament under the keys, 120 by 26: it stands on the bottom edge
   const foot = (g, defs) => sv(120, 26, g, defs, "xMidYMax meet");
-  return {ART, PARTS, sv, pf, pl, ci, op, r1, mv, around, bend, arc, winding, rep, both, rnd, inlay, big, small, strip, foot};
+  return {ART, PARTS, sv, pf, pl, ci, op, r1, mv, around, bend, arc, winding, rep, both, rnd, inlay, big, small, foot};
 })();

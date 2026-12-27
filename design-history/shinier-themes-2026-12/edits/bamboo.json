@@ -1,0 +1,38 @@
+{
+"id": "bamboo",
+"what": "light stripes on the bamboo stems, pale bands under the rings, wet-looking patches on the path, gloss dot on the stone lantern",
+"edits": [
+[
+"h: '#5C9A6E', n: '#1F452E', wax: '#6BA37E'",
+"h: '#4F8B61', n: '#1F452E', wax: '#609872'"
+],
+[
+"h: '#9CC47A', n: '#446B33', wax: '#B4D197'",
+"h: '#8AB56A', n: '#446B33', wax: '#A7C88A'"
+],
+[
+"h: '#3B7255', n: '#193828'",
+"h: '#35694D', n: '#193828'"
+],
+[
+"h: '#B2D093', n: '#648B4B'",
+"h: '#A4C685', n: '#648B4B'"
+],
+[
+"h: '#647A58', n: '#2A3A28'",
+"h: '#5A7051', n: '#2A3A28'"
+],
+[
+"h: '#D9D6A0', n: '#8B8650'",
+"h: '#CFCC91', n: '#8B8650'"
+],
+[
+"dk ? '#8FC0AA' : '#FFFBE4', 'opacity=\"' + (dk ? 0.13 : 0.45) + '\"'",
+"dk ? '#8FC0AA' : '#FFFBE4', 'opacity=\"' + (dk ? 0.07 : 0.24) + '\"'"
+],
+[
+"el(-2, -121, 1.6, 2.4, c.l);",
+"el(-2, -121, 1.6, 2.4, mix(c.m, c.l, 0.4));"
+]
+]
+}

@@ -1,0 +1,46 @@
+{
+ "id": "music",
+ "what": "piano panels and lid, violin gloss arcs, guitar gloss streak, framed records, brass pot and lamp",
+ "edits": [
+  [
+   "[[0, c.d1], [0.3, c.d0], [0.42, c.e], [0.55, c.d0], [1, c.d1]]); }",
+   "[[0, c.d1], [0.3, c.d0], [0.42, mix(c.d0, c.e, 0.38)], [0.55, c.d0], [1, c.d1]]); }"
+  ],
+  [
+   "[0.55, dk ? '#6B5680' : '#A8848C'], [0.75, c.e]",
+   "[0.55, dk ? '#5F4C71' : '#94707A'], [0.75, c.e]"
+  ],
+  [
+   "dk ? '#7C658C' : '#B99AA0', 1.4 * u);",
+   "dk ? '#665276' : '#9C7982', 1.2 * u);"
+  ],
+  [
+   "hi: dk ? 'rgba(255,226,190,0.4)' : 'rgba(255,240,214,0.65)'",
+   "hi: dk ? 'rgba(255,226,190,0.13)' : 'rgba(255,240,214,0.22)'"
+  ],
+  [
+   "[0.5, '#FFFFFF', dk ? 0.13 : 0.24], [1, '#FFFFFF', 0]])); });",
+   "[0.5, '#FFFFFF', dk ? 0.07 : 0.12], [1, '#FFFFFF', 0]])); });"
+  ],
+  [
+   "[0.55, '#FFFFFF', dk ? 0.12 : 0.3], [1, '#FFFFFF', 0]])); });",
+   "[0.55, '#FFFFFF', dk ? 0.05 : 0.11], [1, '#FFFFFF', 0]])); });"
+  ],
+  [
+   "[[0, c.brass], [0.3, dk ? '#DDB470' : '#F2CF8C'], [0.55, c.brass], [1, c.brass2]]",
+   "[[0, c.brass], [0.3, dk ? '#CFA65F' : '#E6BD6E'], [0.55, c.brass], [1, c.brass2]]"
+  ],
+  [
+   "[[0, c.brass], [0.3, dk ? '#E8C484' : '#F8DDA4'], [0.55, c.brass], [1, c.brass2]]",
+   "[[0, c.brass], [0.3, dk ? '#D5AE69' : '#EAC47C'], [0.55, c.brass], [1, c.brass2]]"
+  ],
+  [
+   "[0.4, dk ? '#E2BC78' : '#F2CF8C'], [1, c.brass2]",
+   "[0.4, dk ? '#D5AC64' : '#E7C077'], [1, c.brass2]"
+  ],
+  [
+   "[0.35, dk ? '#DDB470' : '#F2CF8C'], [1, c.brass2]",
+   "[0.35, dk ? '#D0A75F' : '#E7C077'], [1, c.brass2]"
+  ]
+ ]
+}

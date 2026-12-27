@@ -1,0 +1,34 @@
+{
+ "id": "mint",
+ "what": "chocolate stream and drips, wet streaks on the ice cream lumps, light veins of the mint leaves",
+ "edits": [
+  [
+   "var F = ['#4B2817', '#6A3B25', '#93603F', '#C49670']",
+   "var F = ['#4B2817', '#6A3B25', '#835236', '#9D6C4C']"
+  ],
+  [
+   "c[3], 'opacity=\"0.75\"'); m.forEach(function (o) { if (o[1] > 0.25)",
+   "c[3], 'opacity=\"0.5\"'); m.forEach(function (o) { if (o[1] > 0.25)"
+  ],
+  [
+   "var c = ['#55B683', '#33946A', '#C3EBD2', '#7FCFA2',",
+   "var c = ['#55B683', '#33946A', '#9DD9B7', '#6DC494',"
+  ],
+  [
+   "return dk ? ['#36A47C', '#1B7259', '#A6E0C2', '#5CC198',",
+   "return dk ? ['#36A47C', '#1B7259', '#7DCBAA', '#4AB48B',"
+  ],
+  [
+   "[[0, mix(c.l, '#FFFFFF', 0.2)], [0.22, c.l], [0.55, c.b], [1, c.s]]",
+   "[[0, mix(c.l, c.b, 0.22)], [0.3, mix(c.l, c.b, 0.3)], [0.6, c.b], [1, c.s]]"
+  ],
+  [
+   "q_p(L, B, c.l, 'opacity=\"0.75\"');\n  });\n  // the skirt",
+   "q_p(L, B, c.l, 'opacity=\"0.5\"');\n  });\n  // the skirt"
+  ],
+  [
+   "if (g) q_p(L, J, c.l, 'opacity=\"0.85\"');",
+   "if (g) q_p(L, J, c.l, 'opacity=\"0.45\"');"
+  ]
+ ]
+}

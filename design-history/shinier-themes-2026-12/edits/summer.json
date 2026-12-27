@@ -1,0 +1,22 @@
+{
+"id": "summer",
+"what": "palm crowns (pale ribs and sunlit blades) and coconuts",
+"edits": [
+[
+"'#7DBE58' : '#5BA24C'",
+"'#6EB052' : '#5BA24C'"
+],
+[
+"C(up ? '#C6DC82' : '#6EA458'), up ? 1.5 : 1.1",
+"C(up ? '#97C066' : '#5C984F'), up ? 1.3 : 1"
+],
+[
+"C('#CDA05C')",
+"C('#B28647')"
+],
+[
+"C('#D8D890')",
+"C('#B4C074')"
+]
+]
+}

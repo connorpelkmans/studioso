@@ -1,0 +1,43 @@
+{
+ "id": "cityofgold",
+ "file": "pack-src/founder-scenes/cityofgold.js",
+ "what": "the gold of the pyramid, sun face and sign: softer highlights, no hard white glints",
+ "edits": [
+  [
+   "gold: {t: \"#FFF2AE\", l: \"#FFE07A\", f: \"#F0B63C\"",
+   "gold: {t: \"#FBE79C\", l: \"#FAD56C\", f: \"#F0B63C\""
+  ],
+  [
+   "pyr: {t: \"#FFEFA6\", l: \"#FFDD7C\", f: \"#EFB645\"",
+   "pyr: {t: \"#FBE595\", l: \"#FAD470\", f: \"#EFB645\""
+  ],
+  [
+   "[[0, \"#FFEFA8\"], [.45, \"#FBCF62\"], [1, \"#E5A634\"]]",
+   "[[0, \"#FCE395\"], [.45, \"#F8CA5C\"], [1, \"#E5A634\"]]"
+  ],
+  [
+   "[[0, \"#FFE7A0\"], [.5, \"#F0BC55\"], [1, \"#C98B34\"]]",
+   "[[0, \"#F6D688\"], [.5, \"#EBB550\"], [1, \"#C98B34\"]]"
+  ],
+  [
+   "\"#FFFFFF\", 1.4, op(dk ? .45 : .85)",
+   "\"#FFFFFF\", 1.4, op(dk ? .18 : .4)"
+  ],
+  [
+   "\"#FFFFFF\", op(.65)); }",
+   "\"#FFFFFF\", op(.35)); }"
+  ],
+  [
+   "\"#FFFFFF\", op(dk ? .1 : .25));",
+   "\"#FFFFFF\", op(dk ? .05 : .12));"
+  ],
+  [
+   "gold: {t: \"#FFE9A4\", l: \"#FFD873\"",
+   "gold: {t: \"#F6D98C\", l: \"#F5CB66\""
+  ],
+  [
+   "pyr: {t: \"#FFE08A\", l: \"#F2BE58\"",
+   "pyr: {t: \"#F6D27A\", l: \"#E9B450\""
+  ]
+ ]
+}

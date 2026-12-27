@@ -24,5 +24,7 @@ const SCN20 = (() => {
     pack: packOf,
     buildSceneAt: function (sc) { const L = need(sc); L.setAnim(anim); return L.buildSceneAt.apply(null, arguments); },
     buildScene: function (sc) { const L = need(sc); L.setAnim(anim); return L.buildScene.apply(null, arguments); },
-    setAnim: a => { anim = a; }};
+    setAnim: a => { anim = a; },
+    // how many pixels one unit of the scene covers here: said before its engine is made, for the pictures it draws once and moves about
+    setScale: (sc, s) => { const L = need(sc); if (L.setScale) L.setScale(s); }};
 })();

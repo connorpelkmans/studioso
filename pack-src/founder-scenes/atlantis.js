@@ -52,20 +52,20 @@ const pack = (s, id) => { const seen = {}; s.replace(/<path d="([^"]{44,})"/g, (
 const L = {sea: [[0, "#BFF5EC"], [.22, "#79DBE0"], [.55, "#43B4CC"], [1, "#2F8FB4"]], sun: "#FFFFFF", surf: "#EBFFFA", haze: "#5CC0D2", deep: "#1D5E80",
   f1: "#74C9D8", f1s: "#62BACD", f1h: "#92D9E2", f2: "#57AFC8", f2s: "#4399B6", f2h: "#7CC9D8", fw: "#4A9FBA", plain: [[0, "#5DB9CB"], [1, "#A9D6C6"]],
   rock: "#5A93A4", rockHi: "#86B9BD", rockSh: "#3B6F8B", rockDk: "#2B5673",
-  mb: "#F6F7EF", mbh: "#FFFFFF", mbs: "#D3E4E2", mbd: "#A9CAD0", mbx: "#7CA7B6", wall: "#BBD5D8", dome: "#4CCBBC", domeH: "#8FE8D8", domeS: "#2C9E9C", domeX: "#1F7F84",
-  gold: "#F4C452", goldH: "#FFE79B", goldS: "#CC8F2C", win: [[0, "#1E5674"], [1, "#4590A8"]], winH: "#5BA6BA", cry: "#A6F5EE", cryH: "#F2FFFD", cryS: "#4FCFD0", glow: "#FFFFFF",
+  mb: "#F6F7EF", mbh: "#FFFFFF", mbs: "#D3E4E2", mbd: "#A9CAD0", mbx: "#7CA7B6", wall: "#BBD5D8", dome: "#4CCBBC", domeH: "#74DACA", domeS: "#2C9E9C", domeX: "#1F7F84",
+  gold: "#F4C452", goldH: "#FADA84", goldS: "#CC8F2C", win: [[0, "#1E5674"], [1, "#4590A8"]], winH: "#5BA6BA", cry: "#A6F5EE", cryH: "#F2FFFD", cryS: "#4FCFD0", glow: "#FFFFFF",
   sand: [[0, "#E9D7AB"], [.5, "#F6E6C0"], [1, "#EBD5A4"]], sandH: "#FDF3D8", sandS: "#DDC390", slab: "#E4E2D2", slabS: "#C2BFA8", slabD: "#A39C7E",
-  moss: "#5FAE7C", mossH: "#93CF97", mossS: "#3C8268", kelp: "#5C9A4E", kelpH: "#93BF5E", kelpS: "#3A7550", bulb: "#C9CE6A", blue: "#155A80", blueS: "#0F4566", ink: "#0B3247",
-  shade: "#0E4A66", clay: "#D8784C", clayH: "#F0A273", clayS: "#A9512F", octo: "#B9594A", octoH: "#DD8A70", octoS: "#8A3B38",
-  tSh: "#8A6B44", tShH: "#B9945C", tShS: "#5F4A34", tSk: "#7FB58E", tSkH: "#B8DCAE", tSkS: "#4D8871", tLn: "#E6DDAE", manta: "#2F6F94", mantaH: "#6FAFC8", mantaS: "#22577A", jelly: "#F7B7DC", jellyH: "#FFFFFF", bub: "#FFFFFF"};
+  moss: "#5FAE7C", mossH: "#93CF97", mossS: "#3C8268", kelp: "#5C9A4E", kelpH: "#7AAD56", kelpS: "#3A7550", bulb: "#AEBD62", blue: "#155A80", blueS: "#0F4566", ink: "#0B3247",
+  shade: "#0E4A66", clay: "#D8784C", clayH: "#E69163", clayS: "#A9512F", octo: "#B9594A", octoH: "#CF7863", octoS: "#8A3B38",
+  tSh: "#8A6B44", tShH: "#A98553", tShS: "#5F4A34", tSk: "#7FB58E", tSkH: "#A2CFA3", tSkS: "#4D8871", tLn: "#E6DDAE", manta: "#2F6F94", mantaH: "#6FAFC8", mantaS: "#22577A", jelly: "#F7B7DC", jellyH: "#FFFFFF", bub: "#FFFFFF"};
 const D = {sea: [[0, "#124466"], [.25, "#0C3052"], [.6, "#092340"], [1, "#071A32"]], sun: "#8AD8FF", surf: "#3F86AA", haze: "#0D3556", deep: "#061226",
   f1: "#113A5A", f1s: "#0E314E", f1h: "#174868", f2: "#0E304E", f2s: "#0B2742", f2h: "#164261", fw: "#58D8EA", plain: [[0, "#0D3150"], [1, "#1B4460"]],
   rock: "#244A68", rockHi: "#3C6C8A", rockSh: "#173550", rockDk: "#0F253E",
-  mb: "#94AAC3", mbh: "#C2DAE6", mbs: "#6D88A6", mbd: "#4F6C8C", mbx: "#345070", wall: "#4A6B90", dome: "#1F7C88", domeH: "#4DB6B8", domeS: "#155C6E", domeX: "#0F4457",
-  gold: "#DDAB48", goldH: "#FFE08A", goldS: "#8E662B", win: [[0, "#4FD6EA"], [1, "#D8FFFF"]], winH: "#EFFFFF", cry: "#7DF2F6", cryH: "#F2FFFF", cryS: "#2EB8CC", glow: "#7AF3FF",
+  mb: "#94AAC3", mbh: "#C2DAE6", mbs: "#6D88A6", mbd: "#4F6C8C", mbx: "#345070", wall: "#4A6B90", dome: "#1F7C88", domeH: "#3BA0A6", domeS: "#155C6E", domeX: "#0F4457",
+  gold: "#DDAB48", goldH: "#F2CC75", goldS: "#8E662B", win: [[0, "#4FD6EA"], [1, "#D8FFFF"]], winH: "#EFFFFF", cry: "#7DF2F6", cryH: "#F2FFFF", cryS: "#2EB8CC", glow: "#7AF3FF",
   sand: [[0, "#33506A"], [.5, "#2B4460"], [1, "#1E3450"]], sandH: "#4E7086", sandS: "#223A55", slab: "#5F7C92", slabS: "#3E5A74", slabD: "#263F5A",
-  moss: "#2C6E66", mossH: "#48988A", mossS: "#1B4B50", kelp: "#1D4F50", kelpH: "#33756A", kelpS: "#133A44", bulb: "#4E8F80", blue: "#0E3A5E", blueS: "#0A2B48", ink: "#06182C",
-  shade: "#04101F", clay: "#8A4C48", clayH: "#B56F60", clayS: "#5A3038", octo: "#8A4458", octoH: "#B86C78", octoS: "#5A2C44",
+  moss: "#2C6E66", mossH: "#48988A", mossS: "#1B4B50", kelp: "#1D4F50", kelpH: "#2A6560", kelpS: "#133A44", bulb: "#3D776D", blue: "#0E3A5E", blueS: "#0A2B48", ink: "#06182C",
+  shade: "#04101F", clay: "#8A4C48", clayH: "#A66356", clayS: "#5A3038", octo: "#8A4458", octoH: "#A75F6E", octoS: "#5A2C44",
   tSh: "#4E4A44", tShH: "#77705A", tShS: "#312F38", tSk: "#3C7470", tSkH: "#74A898", tSkS: "#275458", tLn: "#93A58E", manta: "#1C5278", mantaH: "#4488A8", mantaS: "#153F60", jelly: "#8FF2FA", jellyH: "#FFFFFF", bub: "#BFF6FF"};
 
 module.exports = (dk, o = {}) => {
@@ -414,7 +414,7 @@ module.exports = (dk, o = {}) => {
   const crab = () => { const cy = "animation-duration:9s", a = dk ? "#A8483E" : "#E0603F", a2 = dk ? "#6E2C34" : "#B03F2C", a3 = dk ? "#D67A62" : "#F79A72"; const leg = (m, x, y, l, h, k) => PV("s-crabl", m * x, y, Sk(`M0 0Q${m * l * .4} ${-h} ${m * l * .66} ${-h * .5}L${m * l} ${10 - y}`, a2, 2.6), `${cy};--l:${k % 2 ? -8 : 8}deg`);
     const claw = m => `<g transform="scale(${m} 1)">${Sk("M13 -3L22 -1L27 -8", a, 4)}${at(27, -9, P("M-5 1C-7 -5 -4 -10 1 -12C.4 -8 1 -6 2.6 -4.4C4 -7 5.4 -9 5.4 -12C9 -8 9.4 -2 6 2C3 5 -3 5 -5 1Z", a) + P("M-4 -1C-5 -5 -3 -8 -.4 -9.6C-1.6 -6 -1 -3.4 -4 -1Z", a3))}</g>`;
     let lg = ""; [[15, 1, 21, 9], [14, -1, 26, 11], [12, -3, 28, 13], [9, 3, 15, 5]].forEach(([x, y, l, h], k) => { lg += leg(-1, x, y, l, h, k) + leg(1, x, y, l, h, k + 1); });
-    return P(ell(0, 11, 34, 4), c.shade, op(.2)) + AN("s-crab", AN("s-craby", lg + claw(-1) + claw(1) + Sk("M-4.4 -9L-5.4 -14M4.4 -9L5.4 -14", a, 2) + P(ell(-5.6, -15, 1.9, 2.2) + ell(5.6, -15, 1.9, 2.2), "#1C1A24") + P(circ(-6.1, -15.8, .6) + circ(5.1, -15.8, .6), "#FFFFFF", op(.8)) + P("M-19 -4L-20.6 -8L-16.4 -7.6L-16 -10.6L-11.6 -9.6C-6 -12 6 -12 11.6 -9.6L16 -10.6L16.4 -7.6L20.6 -8L19 -4C18 3 10 7 0 7C-10 7 -18 3 -19 -4Z", a) + P("M-18.4 -2C-10 3.4 10 3.4 18.4 -2C17 4 10 7 0 7C-10 7 -17 4 -18.4 -2Z", a2, op(.8)) + P("M-14 -6.4C-8 -9.6 2 -9.8 8 -8.4C1 -7 -6 -5.4 -14 -6.4Z", a3) + P(circ(-6, -3.4, 1.1) + circ(5, -4, 1.1) + circ(0, -1.6, .9), a2), cy), `${cy};--cx:22px`); };
+    return AN("s-crab", P(ell(0, 10.5, 32, 3.6), c.shade, op(.2)) + AN("s-craby", lg + claw(-1) + claw(1) + Sk("M-4.4 -9L-5.4 -14M4.4 -9L5.4 -14", a, 2) + P(ell(-5.6, -15, 1.9, 2.2) + ell(5.6, -15, 1.9, 2.2), "#1C1A24") + P(circ(-6.1, -15.8, .6) + circ(5.1, -15.8, .6), "#FFFFFF", op(.8)) + P("M-19 -4L-20.6 -8L-16.4 -7.6L-16 -10.6L-11.6 -9.6C-6 -12 6 -12 11.6 -9.6L16 -10.6L16.4 -7.6L20.6 -8L19 -4C18 3 10 7 0 7C-10 7 -18 3 -19 -4Z", a) + P("M-18.4 -2C-10 3.4 10 3.4 18.4 -2C17 4 10 7 0 7C-10 7 -17 4 -18.4 -2Z", a2, op(.8)) + P("M-14 -6.4C-8 -9.6 2 -9.8 8 -8.4C1 -7 -6 -5.4 -14 -6.4Z", a3) + P(circ(-6, -3.4, 1.1) + circ(5, -4, 1.1) + circ(0, -1.6, .9), a2), cy), `${cy};--cx:22px`); };
   // a great whale, for the finish: a humpback going by in the blue behind the palace, long flippers, pleats under its jaw
   const whale = k => { const b0 = dk ? "#1F5378" : "#3389AC", b1 = dk ? "#2F6E92" : "#58AAC4", b2 = dk ? "#5C9CB6" : "#B4E2E4", b3 = dk ? "#153C5C" : "#26708F"; const back = "M236 4C228 -20 186 -40 128 -46C60 -52 0 -46 -48 -36C-58 -46 -70 -50 -82 -50C-80 -42 -84 -34 -92 -28C-136 -18 -176 -10 -206 -9C-224 -22 -246 -38 -276 -42C-270 -28 -260 -14 -246 -5C-258 4 -272 16 -280 32C-252 28 -224 16 -204 3C-150 10 -100 26 -40 38C40 52 130 50 190 30C216 20 234 14 236 4Z";
     let pl = ""; for (let i = 0; i < 6; i++) pl += `M${218 - i * 6} ${14 + i * 4}C${160 - i * 6} ${30 + i * 4.4} ${90 - i * 4} ${34 + i * 3} ${30 - i * 8} ${34 + i * 1.6}`;
@@ -535,7 +535,7 @@ b += statue(PX - 168, PY + 120, 1) + statue(PX + 168, PY + 120, -1);
   b += `<g clip-path="${u("ft")}">${at(38, 648, use("tb"), 58, 1.05)}</g>` + drift(0, 124, 650, 13, .4);
   b += at(-150, 764, reefL(), 0, .82) + at(536, 706, reefR(), 0, .82);
   { seed(71); b += boulder(-86, 852, 190, 96, 0, RK) + boulder(24, 854, 110, 56, 1, RK) + boulder(460, 852, 200, 160, 1, RK) + boulder(352, 854, 130, 78, 2, RK); }
-  b += at(446, 712, brain(3, 42, 36, TEAL)) + at(402, 764, lettuce([[-14, 50, 50, -22, -1], [16, 52, 54, 14, -1], [0, 54, 44, -4, 0], [2, 40, 26, 0, 1]], GRN)) + at(338, 792, buttons(5, 20, 26, 18, MAG, YEL)) + at(8, 812, star(12, ORA), 14);
+  b += at(446, 712, brain(3, 42, 36, TEAL)) + at(402, 764, lettuce([[-14, 50, 50, -22, -1], [16, 52, 54, 14, -1], [0, 54, 44, -4, 0], [2, 40, 26, 0, 1]], GRN)) + at(348, 803, buttons(5, 20, 26, 18, MAG, YEL), -16) + at(8, 812, star(12, ORA), 14);
   // ---------- the number, a fallen capital, the jar ----------
   b += capital(268, 652, .62, 14) + plaque(152, 742, 1.03, -3) + drift(18, 96, 755, 11, .4) + at(258, 746, star(10, RED), 20) + at(40, 644, staghorn(31, .5, PINK, {len: 22, w: 5.4}).d, -8) + at(60, 646, buttons(15, 10, 18, 9, YEL, ORA), -4);
   b += at(312, 684, `<g transform="scale(-1 1)">${amphora(true)}</g>`, -6, .56);
