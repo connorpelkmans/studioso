@@ -52,3 +52,6 @@
 .prio:is(.high,.urgent){display:inline-flex;align-items:center;gap:4px;background:transparent;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 32%,var(--surface));padding:0 7px 0 5px}
 .prio:is(.high,.urgent) svg{width:11px;height:11px;flex:none}
 .prio.urgent svg path{fill:currentColor}
+
+/* 9. A tablet's Board: with no clear spot on the page the companion takes the Companion tab's place in the tab bar (98-companion.js, barSpot) */
+@media (min-width:640px){body.cp-docked nav.tabs .in [data-tab="companion"] svg{visibility:hidden}}
