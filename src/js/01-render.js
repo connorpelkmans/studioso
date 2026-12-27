@@ -1160,7 +1160,8 @@ function repeatCopiesAt(base, dates){
   if (base.courseId) dates = dates.filter(d => !schoolOffOn(d));
   const off = dayDiff(base.start || base.due, base.due);
   return dates.map((d, i) => {
-    const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages"].forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
+    const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages", "xc", "remind", "remindAlso", "nag"]
+      .concat(base.remoteSrc === "user" ? ["remote", "remoteSrc", "remoteWhy", "remoteAt", "remoteSig"] : []).forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
     const x = newTask(Object.assign(keep, {due: d, start: addDays(d, -off), status: "todo", checklist: (base.checklist || []).map(i => ({id: uid(), text: i.text, done: false}))}));
     x.order += i + 1;
     return {kind: "task", id: x.id, after: x};

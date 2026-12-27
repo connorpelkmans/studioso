@@ -213,9 +213,16 @@ const SPEAK = {alpha: "alpha", beta: "beta", gamma: "gamma", delta: "delta", Del
 function mathSpeech(s){
   return mathSplit(s).map(p => {
     if (!p.m) return p.s.replace(/\*\*|~~|==|`/g, "");
-    let t = p.s.replace(/\\ce\{([^{}]*)\}/g, "$1").replace(/->/g, " gives ").replace(/<=>/g, " in equilibrium with ");
-    for (let k = 0; k < 3; k++) t = t.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, " $1 over $2 ").replace(/\\sqrt\{([^{}]*)\}/g, " the square root of $1 ");
-    t = t.replace(/\^\{?2\}?/g, " squared ").replace(/\^\{?3\}?/g, " cubed ").replace(/\^\{([^{}]*)\}/g, " to the power $1 ").replace(/\^(\w)/g, " to the power $1 ").replace(/_\{([^{}]*)\}/g, " sub $1 ").replace(/_(\w)/g, " sub $1 ");
+    let t = p.s;
+    // Chemistry: \ce{SO4^{2-}} is "SO4 2 minus" (the braces inside are matched, and a charge is never "squared")
+    for (let i = t.indexOf("\\ce{"), guard = 0; i >= 0 && guard < 50; i = t.indexOf("\\ce{"), guard++) {
+      const j = braceEnd(t, i + 3); if (j < 0) break;
+      t = t.slice(0, i) + t.slice(i + 4, j).replace(/\^\{?([0-9]*)([+-])\}?/g, (m, n, c) => ` ${n} ${c === "+" ? "plus" : "minus"} `) + t.slice(j + 1);
+    }
+    t = t.replace(/<=>/g, " in equilibrium with ").replace(/->/g, " gives ");
+    const pow = x => x === "2" ? " squared " : x === "3" ? " cubed " : ` to the power ${x} `;
+    // (powers and subscripts inside a fraction or root first, then the fraction, a few levels deep)
+    for (let k = 0; k < 4; k++) t = t.replace(/\^\{([^{}]*)\}|\^(\w)/g, (m, a, b) => pow((a != null ? a : b).trim())).replace(/_\{([^{}]*)\}|_(\w)/g, (m, a, b) => ` sub ${a != null ? a : b} `).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, " $1 over $2 ").replace(/\\sqrt\{([^{}]*)\}/g, " the square root of $1 ");
     t = t.replace(/\\([A-Za-z]+)/g, (m, w) => SPEAK[w] != null ? " " + SPEAK[w] + " " : " " + w + " ").replace(/[{}\\&]/g, " ").replace(/=/g, " equals ").replace(/\+/g, " plus ").replace(/(\s)-(\s)/g, " minus ");
     return t.replace(/\s+/g, " ").trim();
   }).join("").replace(/\s+/g, " ");
@@ -239,10 +246,8 @@ function mathPlain(s){
       const c = t.slice(i + 4, j).replace(/\^\{?([0-9]*[+-])\}?/g, (q, x) => raise(x, SUPS) || q).replace(/([A-Za-z)\]])(\d+)/g, (q, a, d) => a + raise(d, SUBS)).replace(/<=>/g, "⇌").replace(/->/g, "→");
       t = t.slice(0, i) + c + t.slice(j + 1);
     }
-    for (let k = 0; k < 3; k++) t = t.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => `${a.length > 1 ? "(" + a + ")" : a}/${b.length > 1 ? "(" + b + ")" : b}`).replace(/\\sqrt\{([^{}]*)\}/g, (m, a) => "√" + (a.length > 1 ? "(" + a + ")" : a));
+    for (let k = 0; k < 4; k++) t = t.replace(/\^\{([^{}]*)\}|\^([^\s{(])/g, (m, a, b) => raise(a != null ? a : b, SUPS) || "^" + (a != null ? "(" + a + ")" : b)).replace(/_\{([^{}]*)\}|_([^\s{(])/g, (m, a, b) => raise(a != null ? a : b, SUBS) || "_" + (a != null ? "(" + a + ")" : b)).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => `${a.length > 1 ? "(" + a + ")" : a}/${b.length > 1 ? "(" + b + ")" : b}`).replace(/\\sqrt\{([^{}]*)\}/g, (m, a) => "√" + (a.length > 1 ? "(" + a + ")" : a));
     t = t.replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1").replace(/\\[,;!: ]/g, " ");
-    t = t.replace(/\^\{([^{}]*)\}|\^(\S)/g, (m, a, b) => raise(a != null ? a : b, SUPS) || "^" + (a != null ? "(" + a + ")" : b));
-    t = t.replace(/_\{([^{}]*)\}|_(\S)/g, (m, a, b) => raise(a != null ? a : b, SUBS) || "_" + (a != null ? "(" + a + ")" : b));
     return t.replace(/\\([A-Za-z]+)/g, (m, w) => PLAIN[w] != null ? PLAIN[w] : w).replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
   }).join("");
 }

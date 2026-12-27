@@ -724,12 +724,12 @@ const RM_CORE = (() => {
     if (btn) btn.addEventListener("click", arm, true);
     form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") arm(); }, true);
   }
-  // The form's save builds its own task object
+  // The form's save builds its own task object (and, when it repeats, the copies of it)
   const origApply = applyChanges;
   applyChanges = function (changes, label, extra, opts) {
     const A = armed;
     if (A && Array.isArray(changes)) changes = changes.map(ch => {
-      if (ch.kind !== "task" || !ch.after || !(A.isNew ? !state.tasks[ch.id] : ch.id === A.id)) return ch;
+      if (ch.kind !== "task" || !ch.after || !(ch.id === A.id || (!state.tasks[ch.id] && (A.isNew || ch.after.seriesId)))) return ch;
       const after = Object.assign({}, ch.after);
       if (A.val) after.remind = A.val; else delete after.remind;
       if (A.also && A.also.length && A.val !== "off") after.remindAlso = A.also; else delete after.remindAlso;
