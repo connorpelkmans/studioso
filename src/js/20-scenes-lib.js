@@ -2856,7 +2856,7 @@ SCENES.xmas = function (W, H, dk, rnd) {
 
   // strings of bulbs across the top: caps on a sagging wire, bulbs with a pointed tip and a glint (on a phone, from just under
   // the app's header, which covers the top of the scene)
-  var swY = ph ? 92 : -2, swD = ph ? 34 : 70, nS = ph ? 2 : 3, wire = '', sB = ['', '', ''], sG = [[], [], []], sock = '', gl = '', sD = ''; for (var sI = 0; sI < nS; sI++) { var s0 = ph ? 0 : 16, xa = -20 + s0 + sI * (W + 40) / nS, xb = -20 + s0 + (sI + 1) * (W + 40) / nS, pts = b4_qpts(xa, swY, (xa + xb) / 2 + (sI - 1) * 14, swY + swD * (2 + (sI % 2) * 0.24), xb, swY, 20); wire += pline(pts); for (var q2 = 1; q2 < 20; q2 += 2) { var p2 = pts[q2], ci = (q2 + sI) % 3, bx = p2[0], by = p2[1] + 8 * u0, z = 'M' + PT(bx - 2.6 * u0, by - 5 * u0) + 'C' + PT(bx - 6.4 * u0, by - 1 * u0) + ' ' + PT(bx - 4 * u0, by + 6 * u0) + ' ' + PT(bx, by + 10 * u0) + 'C' + PT(bx + 4 * u0, by + 6 * u0) + ' ' + PT(bx + 6.4 * u0, by - 1 * u0) + ' ' + PT(bx + 2.6 * u0, by - 5 * u0) + 'Z'; sB[ci] += z; sD += 'M' + PT(bx + 2.6 * u0, by - 5 * u0) + 'C' + PT(bx + 6.4 * u0, by - 1 * u0) + ' ' + PT(bx + 4 * u0, by + 6 * u0) + ' ' + PT(bx, by + 10 * u0) + 'Q' + PT(bx + 3 * u0, by + 2 * u0) + ' ' + PT(bx + 1.2 * u0, by - 5 * u0) + 'Z'; sock += rect(bx - 2.8 * u0, by - 9 * u0, 5.6 * u0, 4.6 * u0); gl += rotEll(bx - 1.9 * u0, by - 0.4, 1.1 * u0, 2.6 * u0, 8); sG[ci].push([bx, by + 1, 26 * u0]); if (ANIM) ANIM.bulbs.push({x: bx, y: by, c: ci, sw: 1}); } }
+  var swY = ph ? 92 : -2, swD = ph ? 34 : 70, nS = ph ? 1 : 3, nP = ph ? 40 : 20, wire = '', sB = ['', '', ''], sG = [[], [], []], sock = '', gl = '', sD = ''; for (var sI = 0; sI < nS; sI++) { var s0 = ph ? 0 : 16, xa = -20 + s0 + sI * (W + 40) / nS, xb = -20 + s0 + (sI + 1) * (W + 40) / nS, pts = b4_qpts(xa, swY, (xa + xb) / 2 + (sI - 1) * 14, swY + swD * (2 + (sI % 2) * 0.24), xb, swY, nP); wire += pline(pts); for (var q2 = 1; q2 < nP; q2 += 2) { var p2 = pts[q2], ci = (q2 + sI) % 3, bx = p2[0], by = p2[1] + 8 * u0, z = 'M' + PT(bx - 2.6 * u0, by - 5 * u0) + 'C' + PT(bx - 6.4 * u0, by - 1 * u0) + ' ' + PT(bx - 4 * u0, by + 6 * u0) + ' ' + PT(bx, by + 10 * u0) + 'C' + PT(bx + 4 * u0, by + 6 * u0) + ' ' + PT(bx + 6.4 * u0, by - 1 * u0) + ' ' + PT(bx + 2.6 * u0, by - 5 * u0) + 'Z'; sB[ci] += z; sD += 'M' + PT(bx + 2.6 * u0, by - 5 * u0) + 'C' + PT(bx + 6.4 * u0, by - 1 * u0) + ' ' + PT(bx + 4 * u0, by + 6 * u0) + ' ' + PT(bx, by + 10 * u0) + 'Q' + PT(bx + 3 * u0, by + 2 * u0) + ' ' + PT(bx + 1.2 * u0, by - 5 * u0) + 'Z'; sock += rect(bx - 2.8 * u0, by - 9 * u0, 5.6 * u0, 4.6 * u0); gl += rotEll(bx - 1.9 * u0, by - 0.4, 1.1 * u0, 2.6 * u0, 8); sG[ci].push([bx, by + 1, 26 * u0]); if (ANIM) ANIM.bulbs.push({x: bx, y: by, c: ci, sw: 1}); } }
   [K.red, K.grn, K.gld].forEach(function (c, k) { xmas_lights(near, sG[k], c, dk ? 0.6 : 0.4); }); q_k(near, wire, dk ? '#0C1420' : '#3E4A50', 1.6); [K.red, K.grn, K.gld].forEach(function (c, k) { q_p(near, sB[k], c); }); q_p(near, sD, '#40100C', 'opacity="0.2"'); q_p(near, sock, dk ? '#1E2A34' : '#3E4A50'); q_p(near, gl, '#FFFFFF', 'opacity="0.75"');
   var flakes = ''; spread(0, 0, W, H, ph ? 34 : 44, ph ? 34 : 44, rnd, 1).forEach(function (c) { if (c.q < 0.55) { if (ANIM) (ANIM.flakes = ANIM.flakes || []).push({x: c.x, y: c.y, r: 0.8 + c.r * 1.6}); else flakes += circ(c.x, c.y, 0.9 + c.r * 1.5); } });
   if (ANIM) ANIM.flakeC = dk ? 'rgba(235,242,250,0.8)' : 'rgba(255,255,255,0.95)';
@@ -18175,6 +18175,8 @@ ENGINES.newyear = function (A, v, dk) {
     return {x: b.x, y: b.y, R: b.R, c: b.c, P: (4.6 + nye_rand(i + 1) * 2.4), next: 0.4 + nye_rand(i + 13) * 6, cyc: 0, dim: calm ? 0.5 : 1, i: i}; });
   // a burst set low behind a tall building is raised to clear the rooftops, so it's seen rather than only mirrored
   if (sky) bursts.forEach(function (b) { var top = Infinity; for (var k = -2; k <= 2; k++) { var i = Math.round((b.x + k * b.R * 0.3) / 2); if (i >= 0 && i < sky.length) top = Math.min(top, sky[i]); } if (top < Infinity) b.y = Math.min(b.y, top - b.R * 0.45); });
+  // the countdown board stands above the roofs, so a burst behind it opens over the board, not half hidden by it
+  if (NY && A.sign) bursts.forEach(function (b) { if (Math.abs(b.x - A.sign.x - A.sign.w / 2) < A.sign.w / 2 + b.R) b.y = Math.min(b.y, A.sign.y - b.R * 1.1); });
   function add(p) { if (parts.length < MAXP) parts.push(p); }
   function P(x, y, vx, vy, o) { return {x: x, y: y, vx: vx, vy: vy, age: 0, life: o.life, c: o.c, tr: o.tr, w: o.w, g: o.g, dr: o.dr, tw: o.tw, ck: o.ck, dim: o.dim, glow: o.glow, sh: o.sh, ph: Math.random() * 6.28, x0: x, y0: y, u0: vx, v0: vy}; }
   function puff(x, y, r, life, a) { if (smoke.length < 46) smoke.push({x: x, y: y, r: r, age: 0, life: life, a: a, vx: 5 + Math.random() * 6, vy: -2 - Math.random() * 3}); }
@@ -18286,7 +18288,7 @@ ENGINES.newyear = function (A, v, dk) {
       if (!warm) { warm = true; prewarm(); }
       var sd = Math.min(dt, 0.05) * f.s; clk += sd;
       bursts.forEach(function (b) { if (clk >= b.next) { b.cyc++; b.next = clk + b.P; var R = b.R * (0.86 + 0.26 * nye_rand(b.cyc * 1.7 + b.i * 5)); launch(b.x + (nye_rand(b.cyc + b.i) - 0.5) * 24, b.x + (nye_rand(b.cyc * 2 + b.i) - 0.5) * 40, b.y + (nye_rand(b.cyc * 3 + b.i) - 0.5) * 30, R, pickStyle(b.i, b.cyc), (b.c + b.cyc) % 6, b.dim, 0.95 + nye_rand(b.cyc + b.i * 2) * 0.35); } });
-      shows.forEach(function (s) { var u = t - s.t0; s.ev.forEach(function (e) { if (!e.done && u >= e.at) { e.done = 1; if (e.tower) launch(T.x, s.x, s.y, BR, 3, 4, 1, 1.2); else launch(e.x0, e.x, e.y, e.R, e.st, e.c, 1, e.d); } }); });
+      shows.forEach(function (s) { var u = t - s.t0; s.ev.forEach(function (e) { if (!e.done && u >= e.at) { e.done = 1; if (e.tower) launch(T.x, s.x, s.y, BR, NY ? 1 : 3, NY ? 0 : 4, 1, NY ? 0.9 : 1.2); else launch(e.x0, e.x, e.y, e.R, e.st, e.c, 1, e.d); } }); });
       shows = shows.filter(function (s) { return t - s.t0 < 9; });
       physics(sd);
     },
@@ -18327,9 +18329,9 @@ ENGINES.newyear = function (A, v, dk) {
     finish: function (t) {
       if (shows.length && t - shows[shows.length - 1].t0 < 1.2) return;
       var n = shows.length, x = bx + (n ? (nye_rand(t) - 0.5) * BR : 0), y = by + (n ? (nye_rand(t + 1) - 0.5) * BR * 0.4 : 0), ev = [{at: 0.6, tower: 1}];
-      // the finale: a ring from the tower, then a volley of bursts around it, then a golden willow canopy over everything
+      // the finale: a big burst (a ring on the Fourth of July) from the tower, then a volley of bursts around it, then a golden willow canopy over everything
       [[0.9, -0.9, 0.25, 0.7, 0, 1], [1.25, 0.95, 0.1, 0.65, 1, 2], [1.6, -0.4, -0.35, 0.6, 6, 5], [1.85, 0.5, -0.4, 0.6, 0, 3], [2.15, -1.1, -0.1, 0.55, 5, 0], [2.4, 1.15, -0.25, 0.55, 1, 4], [2.7, 0, 0.35, 0.7, 4, 1], [3.1, 0, -0.15, 1.25, 2, 0]].forEach(function (q) {
-        var ex = x + q[1] * BR, ey = y + q[2] * BR; ev.push({at: q[0] + 1.2, x0: ex + (Math.random() - 0.5) * 30, x: ex, y: ey, R: BR * q[3], st: q[4], c: q[5], d: 0.9 + Math.random() * 0.3}); });
+        var ex = x + q[1] * BR, ey = y + q[2] * BR; ev.push({at: q[0] + (NY ? 0.5 : 1.2), x0: ex + (Math.random() - 0.5) * 30, x: ex, y: ey, R: BR * q[3], st: q[4], c: q[5], d: 0.9 + Math.random() * 0.3}); });
       shows.push({t0: t, x: x, y: y, ev: ev});
     }
   };
