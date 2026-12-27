@@ -7,42 +7,6 @@
 .sch-b.sch-short > b{min-height:1.24em}
 @container (max-height:56px){.sch-b.sch-short > b:has(~ span ~ span){display:block!important;white-space:nowrap;text-overflow:ellipsis}}
 
-/* 15. Class blocks show their whole time. "Lecture · 8:30–9:20": the kind gives way before the time does. In a narrow block (an iPad's
-   week, or two classes at once) the icon and the kind are dropped so the course code fits, and when even that is too wide the code goes
-   on two lines ("MATH / 1500") instead of being cut to "MA…" */
-.sch-sub{display:flex;min-width:0}
-.sch-b.sch-tiny > .sch-bd > .sch-sub{display:flex!important}
-.sch-sub i{font-style:normal}
-.sch-k{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.sch-w{flex:none}
-.sch-dot{white-space:pre}
-/* a half-hour block is one row, the course then the time: just the start when there isn't room for more */
-@container (max-width:240px){.sch-b.sch-tiny :is(.sch-k,.sch-dot,.sch-e){display:none}}
-@container (max-width:118px){
-  .sch-b > .sch-band .cc-ic,.sch-b.sch-tiny > .sch-band .cc-ic{display:none!important}
-  .sch-k,.sch-dot{display:none}
-  .sch-b > .sch-band,.sch-b.sch-tiny > .sch-band{padding-inline:6px!important}
-  .sch-b > .sch-band b{letter-spacing:0}
-  .sch-b > .sch-bd,.sch-b:has(> .sch-band) > .sch-bd{padding-inline:6px!important}
-  .sch-b.sch-tiny:has(> .sch-band) > .sch-bd{display:none!important}
-  .sch-b.sch-tiny > .sch-band{flex:1 1 auto!important}
-}
-@container (max-width:76px){
-  .sch-b > .sch-band,.sch-b.sch-tiny > .sch-band{padding-inline:3px!important}
-  .sch-b > .sch-bd,.sch-b:has(> .sch-band) > .sch-bd{padding-inline:3px!important}
-  .sch-b > .sch-band b,.sch-b.sch-slim > .sch-band b,.sch-b.sch-tiny > .sch-band b{font-size:.64rem!important;line-height:1.1!important;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
-  .sch-sub{font-size:.66rem!important}
-}
-/* (an event's title is on its own, with no band: a smaller size keeps its longer words whole) */
-@container (max-width:66px){.sch-b > b{font-size:.7rem!important}}
-/* two at once on a tablet: just the start, unless there's height for the end under it */
-@container (max-width:46px){
-  .sch-w{flex:0 1 auto;white-space:normal}
-  .sch-b > .sch-band b,.sch-b.sch-slim > .sch-band b,.sch-b.sch-tiny > .sch-band b,.sch-b > b{font-size:.6rem!important}
-}
-@container (max-width:46px) and (max-height:60px){.sch-e{display:none}}
-@media (min-width:701px){.sch-b:not(:has(> .sch-band)){padding-right:4px!important}.sch-b.sch-half:not(:has(> .sch-band)){padding-inline:5px 2px!important}}
-
 /* 17. The legend matches the blocks. A discussion or tutorial has a pale head with the course's name in its colour (a lecture's head is
    solid), and each swatch is a small copy of its block: a head over a plain body for a class, stripes for a lab, dashes for office hours,
    a bar down the side for an event. The class ones are grey, as on the month's legend, since a class takes its course's colour */
