@@ -47,3 +47,11 @@
 .flip.cs-index .face,.rv-fan.cs-index .face.rv-f{background-image:linear-gradient(to bottom,transparent var(--r0,38px),rgba(214,57,44,var(--red,.55)) var(--r0,38px) calc(var(--r0,38px) + 2px),transparent calc(var(--r0,38px) + 2px)),repeating-linear-gradient(to bottom,transparent 0 calc(var(--rl,28px) - 1px),rgba(57,136,254,.18) calc(var(--rl,28px) - 1px) var(--rl,28px));background-size:100% 100%,100% var(--rh,calc(100% - var(--r0,38px) - 2px));background-position:0 0,0 calc(var(--r0,38px) + 2px)}
 .rv-fan.cs-index .face.rv-f{--red:.4}
 .flip.cs-index .face-text{line-height:var(--rl)}
+
+/* 34. A deck tile's bar says what it is ("51% known"), across the tile over the counts and buttons, and is the accent colour at every
+   level (a low one was red, as if something was wrong). */
+.rv-known{display:flex;align-items:center;gap:10px}
+.rv-known .mastery{flex:1 1 auto;min-width:0;height:6px}
+.rv-known .mini{flex:none;font-size:.78rem;line-height:1.2;color:var(--muted)}
+.rv-foot.rv-foot-bar{gap:8px;padding-top:11px}
+.rv-foot-bar .rv-row{align-items:center}
