@@ -3340,7 +3340,7 @@ SCENES.music = function (W, H, dk, rnd) {
   q_p(mid, poly([[gp - ptw * 0.44, mb - pth + 4 * u], [gp + ptw * 0.44, mb - pth + 4 * u], [gp + ptw * 0.34, mb], [gp - ptw * 0.34, mb]]), q_lin(mid, gp - ptw * 0.5, 0, gp + ptw * 0.5, 0, [[0, c.brass], [0.3, dk ? '#DDB470' : '#F2CF8C'], [0.55, c.brass], [1, c.brass2]])); q_p(mid, rrect(gp - ptw * 0.5, mb - pth, ptw, 6 * u, 1.5 * u), q_lin(mid, gp - ptw * 0.5, 0, gp + ptw * 0.5, 0, [[0, c.brass], [0.3, dk ? '#E8C484' : '#F8DDA4'], [0.55, c.brass], [1, c.brass2]]));
   // light: the standing lamp warms the wall behind it, or day comes in at the window
   var lpx = W * 0.55, lpy = fy + 30, shB = lpy - H * 0.46, shT = shB - 50; if (!ph) { q_glow(mid, lpx, shB - 6, dk ? 330 : 190, dk ? '#FFB871' : '#FFE9BF', dk ? 0.42 : 0.34); }
-  // ---- in front: a long rug with a line of music woven into it ----
+  // ---- in front: a long rug with notes woven into it ----
   var rx = W * (ph ? 0.5 : 0.61), ry = fy + (ph ? 118 : 122), rw = W * (ph ? 0.455 : 0.335), rh = ph ? 48 : 61, rc = dk ? {b: '#463A86', b2: '#2C2458', f: '#372E66', f2: '#2F2758', l: '#7C6FD0', g: '#C09650', n: '#BDB1FF', fr: '#8E84C4', w: 'rgba(0,0,0,0.13)'} : {b: '#8378D8', b2: '#5F53B8', f: '#E9E4FA', f2: '#DAD3F4', l: '#8F84E0', g: '#D9A750', n: '#5B4FC9', fr: '#F4F0FC', w: 'rgba(70,50,140,0.07)'};
   function RM(a, v) { return [rx + (a * 2 - 1) * rw * (1 + 0.05 * v), ry + v * rh * (1 + 0.05 * v)]; }
   function RQ(a0, v0, a1, v1) { return poly([RM(a0, v0), RM(a1, v0), RM(a1, v1), RM(a0, v1)]); }
@@ -3350,24 +3350,20 @@ SCENES.music = function (W, H, dk, rnd) {
   // woven zigzag in the border, then the pale field
   var zz = '', zn = ph ? 34 : 62; [-0.8, 0.8].forEach(function (v) { var p = []; for (i = 0; i <= zn; i++) p.push(RM(0.04 + 0.92 * i / zn, v + (i % 2 ? 0.055 : -0.055))); zz += pline(p); }); [0.03, 0.97].forEach(function (a) { var p = []; for (i = 0; i <= 14; i++) p.push(RM(a + (i % 2 ? 0.005 : -0.005), -0.6 + 1.2 * i / 14)); zz += pline(p); }); [[0.03, -0.8], [0.97, -0.8], [0.03, 0.8], [0.97, 0.8]].forEach(function (k) { q_p(near, poly([RM(k[0], k[1] - 0.09), RM(k[0] + 0.0055, k[1]), RM(k[0], k[1] + 0.09), RM(k[0] - 0.0055, k[1])]), rc.g); }); q_k(near, zz, rc.g, ph ? 1 : 1.4);
   q_p(near, RQ(0.042, -0.7, 0.958, 0.7), rc.b2); q_p(near, RQ(0.045, -0.665, 0.955, 0.665), q_lin(near, 0, ry - rh * 0.66, 0, ry + rh * 0.66, [[0, rc.f2], [0.6, rc.f], [1, rc.f]]));
-  for (q = -0.98; q < 1; q += ph ? 0.062 : 0.05) { var w0 = RM(0, q), w1 = RM(1, q); wv += seg(w0[0], w0[1], w1[0], w1[1]); } q_k(near, wv, rc.w, 0.9);
-  var gap = ph ? 7.4 : 10.4, x0 = RM(ph ? 0.12 : 0.085, 0)[0], xE = RM(0.945, 0)[0], amp = ph ? 1.500 : 2.6, st5 = '', bars5 = '', nts = '', step = ph ? 29 : 45; function by0(z) { return ry + amp * Math.sin(z / (ph ? 60 : 105) + 0.6); }
-  for (j = -2; j <= 2; j++) { var pl = []; for (x = RM(0.055, 0)[0]; x <= xE; x += 8) pl.push([x, by0(x) + j * gap]); pl.push([xE, by0(xE) + j * gap]); st5 += pline(pl); } q_k(near, st5, rc.l, ph ? 1 : 1.4);
-  // the treble clef curls round the G line, loops at the top and ends in a hooked tail
-  var CK = [[0.15, 0.95], [-0.25, 0.75], [-0.2, 0.25], [0.35, 0.05], [0.95, 0.5], [0.9, 1.35], [0.2, 1.75], [-0.6, 1.5], [-1.0, 0.7], [-0.75, -0.3], [-0.05, -1.25], [0.45, -2.1], [0.45, -2.9], [0.15, -3.35], [-0.15, -2.9], [-0.15, -2.0], [0.0, -0.5], [0.15, 1.2], [0.25, 2.6], [0.1, 3.3], [-0.35, 3.45], [-0.6, 3.15], [-0.4, 2.85]].map(function (p) { return [x0 + p[0] * gap * 1.12, by0(x0) + p[1] * gap * 0.86]; }); q_k(near, q_smooth(CK), rc.n, ph ? 2 : 3); q_p(near, circ(CK[22][0], CK[22][1], gap * 0.24), rc.n);
-  function head(a, b) { var p = []; for (var z = 0; z < 22; z++) p.push([Math.cos(z / 22 * 6.2832) * gap * 0.74, Math.sin(z / 22 * 6.2832) * gap * 0.46]); return b2_polyA(rotp(p, a, b, -16)); }
-  function stem(a, b, up, l) { var sx1 = a + (up ? gap * 0.6 : -gap * 0.76); return rect(sx1, up ? b - l : b, gap * 0.17, l); }
-  var tune = [[2, 0], [0, 1], [-1, 2], [1, 0], [3, 0], null, [-2, 1], [-3, 2], [-1, 0], [1, 1], null, [2, 2], [0, 0], [-2, 0], [-4, 1], null, [-2, 2], [0, 0], [2, 1], [3, 0], null, [1, 2], [-1, 0], [0, 0]], sl = gap * 2.9; x = x0 + (ph ? 24 : 42);
-  if (ANIM) { ANIM.notes = []; ANIM.staff = {y0: ry, A: amp, p: ph ? 60 : 105, gap: gap, x0: x0 + 40, x1: xE - 14}; ANIM.sheet = [my, sy]; ANIM.air = {x0: px + pw * 0.08, x1: px + pw * 0.92, y: mtop - (ph ? 18 : 30)}; }
-  for (i = 0; i < tune.length && x < xE - gap * 1.4; i++) { var T = tune[i]; if (!T) { bars5 += seg(x - step * 0.2, by0(x) - gap * 2, x - step * 0.2, by0(x) + gap * 2); x += step * 0.42; continue; } y = by0(x) + T[0] * gap / 2; var up = T[0] >= 0, d = head(x, y), sx2 = x + (up ? gap * 0.6 : -gap * 0.76), ye = up ? y - sl : y + sl;
-    if (T[1] === 2 && x + gap * 2.5 < xE - gap * 1.4) { var x2 = x + gap * 2.5, y2 = by0(x2) + (T[0] + (up ? 1 : -1)) * gap / 2, ye2 = up ? y2 - sl : y2 + sl, z2 = x2 + (up ? gap * 0.6 : -gap * 0.76), th = (up ? 1 : -1) * gap * 0.42; d += head(x2, y2) + stem(x, y, up, sl) + stem(x2, y2, up, sl) + b2_polyA([[sx2, ye], [z2 + gap * 0.17, ye2], [z2 + gap * 0.17, ye2 + th], [sx2, ye + th]]); x += step * 1.25 + gap * 0.8; }
-    else { d += stem(x, y, up, sl); if (T[1] === 1) d += b2_polyA(up ? [[sx2, ye], [sx2 + gap * 0.5, ye + gap * 0.7], [sx2 + gap * 0.95, ye + gap * 1.5], [sx2 + gap * 0.45, ye + gap * 1.1], [sx2, ye + gap * 0.95]] : [[sx2, ye], [sx2 + gap * 0.5, ye - gap * 0.7], [sx2 + gap * 0.95, ye - gap * 1.5], [sx2 + gap * 0.45, ye - gap * 1.1], [sx2, ye - gap * 0.95]]); x += step; }
-    if (ANIM) ANIM.notes.push({d: d, x: x - step, y: y}); else nts += d; }
-  bars5 += seg(xE, by0(xE) - gap * 2, xE, by0(xE) + gap * 2) + seg(xE - gap * 0.55, by0(xE) - gap * 2, xE - gap * 0.55, by0(xE) + gap * 2); q_k(near, bars5, rc.l, ph ? 1.2 : 1.8);
+  for (q = -0.98; q < 1; q += ph ? 0.062 : 0.05) { if (Math.abs(q) < 0.68) continue; var w0 = RM(0, q), w1 = RM(1, q); wv += seg(w0[0], w0[1], w1[0], w1[1]); } q_k(near, wv, rc.w, 0.9);
+  // the pattern: two rows of notes and small diamonds, laid out on the rug itself (u along it, v into the room), so that they lie flat with it
+  var ns = ph ? 10.4 : 15.6, nU = ns / rw / 2, nV = ns * 0.5 / rh, ngap = ns * 0.62, npat = '', ndia = ''; if (ANIM) { ANIM.notes = []; ANIM.gap = ngap; ANIM.sheet = [my, sy]; ANIM.air = {x0: px + pw * 0.08, x1: px + pw * 0.92, y: mtop - (ph ? 18 : 30)}; }
+  function RF(a, v, p) { return poly(p.map(function (q) { return RM(a + q[0] * nU, v - q[1] * nV); })); }
+  function oval(x, y) { var p = []; for (var z = 0; z < 18; z++) { var c = Math.cos(z / 18 * 6.2832) * 0.78, d = Math.sin(z / 18 * 6.2832) * 0.52; p.push([x + c * 0.94 - d * 0.34, y + c * 0.34 + d * 0.94]); } return p; }
+  function stick(x, y, h) { return [[x, y], [x + 0.24, y], [x + 0.24, y + h], [x, y + h]]; }
+  var NOTE = [[oval(0, 0), stick(0.52, 0.2, 3.1)], [oval(0, 0), stick(0.52, 0.2, 3.1), [[0.7, 3.3], [0.76, 2.7], [1.5, 1.9], [1.72, 1.1], [1.5, 0.7], [1.42, 1.4], [0.76, 2]]], [oval(-0.9, -0.2), oval(1.3, 0.2), stick(-0.38, 0, 3), stick(1.82, 0.4, 3), [[-0.38, 3], [2.06, 3.4], [2.06, 2.7], [-0.38, 2.3]]]], RN = ph ? [6, 5] : [11, 10];
+  [-0.29, 0.35].forEach(function (v, w) { for (i = 0; i < RN[w]; i++) { var a = 0.5 + (i - (RN[w] - 1) / 2) * (0.86 / RN[0]), K2 = NOTE[[1, 0, 2, 0][(i + w * 2) % 4]], d = K2.map(function (p) { return RF(a - 0.3 * nU, v + 1.3 * nV, p); }).join(''), hd = RM(a, v); npat += d; if (ANIM) ANIM.notes.push({d: d, x: hd[0], y: hd[1]}); }
+    for (i = 0; i <= RN[w]; i++) { var a2 = 0.5 + (i - RN[w] / 2) * (0.86 / RN[0]); if (a2 > 0.065 && a2 < 0.935) ndia += RF(a2, v, [[-0.42, 0], [0, 0.6], [0.42, 0], [0, -0.6]]); } });
+  q_k(near, RQ(0.056, -0.59, 0.944, 0.59), rc.g, ph ? 0.8 : 1.1, 'opacity="0.75"'); q_p(near, ndia, rc.g); q_p(near, npat, rc.n);
+  wv = ''; for (q = -0.66; q < 0.67; q += ph ? 0.05 : 0.036) { var w2 = RM(0.046, q), w3 = RM(0.954, q); wv += seg(w2[0], w2[1], w3[0], w3[1]); } q_k(near, wv, dk ? 'rgba(47,39,88,0.5)' : 'rgba(233,228,250,0.42)', ph ? 0.6 : 0.8);
   // panes of light from the window lie across boards and rug alike, with soft edges
   var lt0 = fy + (ph ? 26 : 34), pn = []; [0, 1].forEach(function (a) { [0, 1].forEach(function (b) { pn.push([X + ww * (0.05 + a * 0.47), X + ww * (0.05 + a * 0.47 + 0.43), b * 0.52, b * 0.52 + 0.46]); }); }); function LP(z, v) { return [z - (v + 0.1) * W * (ph ? 0.2 : 0.11) + (z - X - ww / 2) * v * 0.14, lt0 + v * (H - lt0) * (ph ? 0.72 : 0.86)]; }
   for (i = 0; i < 9; i++) { var lpth = ''; pn.forEach(function (k) { var e = 7 - i * 1.7, ev = e / (H - lt0); lpth += poly([LP(k[0] - e, k[2] - ev), LP(k[1] + e, k[2] - ev), LP(k[1] + e, k[3] + ev), LP(k[0] - e, k[3] + ev)]); }); q_p(near, lpth, dk ? '#A9B4FF' : '#FFF3D2', 'opacity="' + (dk ? 0.009 : 0.045) + '"'); }
-  q_p(near, nts, rc.n);
   if (!ph) q_glow(near, lpx + 10, lpy + 8, dk ? 300 : 120, dk ? '#FFB46A' : '#FFE9BF', dk ? 0.3 : 0.2, 0.26);
   // the standing lamp: brass pole on a round foot, a pleated linen shade
   if (!ph) { q_p(near, ell(lpx + 6, lpy + 3, 34, 6.500), c.sh); R4(near, lpx - 2.6, shB - 6, lpx + 2.6, lpy - 5, q_lin(near, lpx - 2.6, 0, lpx + 2.6, 0, [[0, c.brass2], [0.4, dk ? '#E2BC78' : '#F2CF8C'], [1, c.brass2]])); q_p(near, ell(lpx, lpy - 1, 25, 6.4), c.brass2); q_p(near, ell(lpx, lpy - 3.2, 25, 5.8), q_lin(near, lpx - 25, 0, lpx + 25, 0, [[0, c.brass2], [0.35, dk ? '#DDB470' : '#F2CF8C'], [1, c.brass2]])); q_p(near, 'M' + PT(lpx - 8, lpy - 5) + 'Q' + PT(lpx - 3, lpy - 8) + ' ' + PT(lpx - 2.6, lpy - 15) + 'L' + PT(lpx + 2.6, lpy - 15) + 'Q' + PT(lpx + 3, lpy - 8) + ' ' + PT(lpx + 8, lpy - 5) + 'Z', c.brass);
@@ -3399,7 +3395,7 @@ SCENES.music = function (W, H, dk, rnd) {
   [-3.2, -3.32, -3.44].forEach(function (pv) { [-1, 1].forEach(function (s) { var pp = GP(s * 0.185, pv), p0 = GP(s * 0.12, pv); q_k(near, seg(p0[0], p0[1], pp[0], pp[1]), c.brass2, 1.3 * u); q_p(near, rotEll(pp[0], pp[1], 0.045 * gs, 0.03 * gs, ga), c.brass); }); });
   // the stand's padded arms cradle the body
   [-1, 1].forEach(function (s) { var a = GP(s * 0.3, -0.03), b = GP(s * 0.36, -0.16); q_k(near, 'M' + PT(gx + s * gs * 0.12, gy - gs * 0.1) + 'L' + PT(a[0], a[1] + 3 * u) + 'L' + PT(b[0], b[1]), gd, 5 * u); q_k(near, 'M' + PT(a[0], a[1] + 2 * u) + 'L' + PT(b[0], b[1]), gl, 1.6 * u); });
-  if (ANIM) ANIM.col = {note: rc.n, met: dk ? 'rgba(20,14,30,0.75)' : 'rgba(70,50,50,0.75)', key: dk ? 'rgba(150,130,255,0.75)' : 'rgba(91,79,201,0.7)', glow: dk ? 'rgba(190,178,255,' : 'rgba(255,255,255,'};
+  if (ANIM) ANIM.col = {note: rc.n, lit: dk ? '#FFFFFF' : '#C79326', met: dk ? 'rgba(20,14,30,0.75)' : 'rgba(70,50,50,0.75)', key: dk ? 'rgba(150,130,255,0.75)' : 'rgba(91,79,201,0.7)', glow: dk ? 'rgba(190,178,255,' : 'rgba(255,255,255,'};
   return {sky: 'linear-gradient(180deg,' + (dk ? '#1D1A30 0%,#292342 ' : '#F4F2FB 0%,#E7E2F4 ') + Math.round(fy / H * 100) + '%)', band: {top: fy, bg: dk ? 'linear-gradient(180deg,#33283A,#1E1724)' : 'linear-gradient(180deg,#CFAE8A,#BC9670)'}, far: far, refl: refl, mid: mid, near: near};
 };
 
@@ -18419,9 +18415,8 @@ ENGINES.cats = function (A, v, dk) {
 // MUSIC ROOM
 function b5_glowSprite(rgbPrefix, a) { var N = 256, h = N / 2, cv = document.createElement('canvas'); cv.width = cv.height = N; var g = cv.getContext('2d'), gr = g.createRadialGradient(h, h, 0, h, h, h); for (var i = 0; i <= 8; i++) { var u = i / 8; gr.addColorStop(u, rgbPrefix + (a * Math.pow(1 - u, 2) * (1 + 2 * u)).toFixed(3) + ')'); } g.fillStyle = gr; g.fillRect(0, 0, N, N); return cv; }
 ENGINES.music = function (A, v, dk) {
-  var W = v.bw, H = v.bh, C = A.col, St = A.staff, gap = St.gap, K = A.keys, M = A.met;
+  var W = v.bw, H = v.bh, C = A.col, gap = A.gap, K = A.keys, M = A.met;
   var notes = A.notes.map(function (n) { return {p: b5_p2(n.d), x: n.x, y: n.y}; });
-  function by0(x) { return St.y0 + St.A * Math.sin(x / St.p + 0.6); }
   var hx = v.desk ? 6.4 : 4.8, hy = hx * 0.72, sl = hx * 5, gp = hx * 1.45, eighth = new Path2D(), two = new Path2D();
   eighth.ellipse(0, 0, hx, hy, -0.38, 0, 7); eighth.rect(hx * 0.82, -sl, gp * 0.2, sl); eighth.moveTo(hx * 0.82, -sl); eighth.quadraticCurveTo(hx * 1.3, -sl * 0.7, hx * 2, -sl * 0.5); eighth.quadraticCurveTo(hx * 1.4, -sl * 0.62, hx * 0.82 + gp * 0.2, -sl * 0.7); eighth.closePath();
   var d2 = gp * 2.4; two.ellipse(0, 0, hx, hy, -0.38, 0, 7); two.ellipse(d2, -gp * 0.5, hx, hy, -0.38, 0, 7); two.rect(hx * 0.82, -sl, gp * 0.2, sl); two.rect(d2 + hx * 0.82, -sl - gp * 0.5, gp * 0.2, sl); two.moveTo(hx * 0.82, -sl); two.lineTo(d2 + hx * 0.82 + gp * 0.2, -sl - gp * 0.5); two.lineTo(d2 + hx * 0.82 + gp * 0.2, -sl); two.lineTo(hx * 0.82, -sl + gp * 0.5); two.closePath();
@@ -18431,7 +18426,7 @@ ENGINES.music = function (A, v, dk) {
     step: function (dt, t, f) {
       next -= dt * f.s; if (next <= 0) { next = 2.2 + Math.random() * 1.6; spawn(A.air.x0 + Math.random() * (A.air.x1 - A.air.x0), A.air.y, false); }
       var T = m.at(t);
-      if (T >= 0 && T < 1.2 && Math.floor(T / 0.24) >= burst) { var j = burst++, tx = A.sheet[0] + (v.desk ? 170 : 70) + j * (v.desk ? 90 : 48); tx = Math.min(St.x1, tx); fl.push({x0: A.sheet[0] + (j - 2) * 6, y0: A.sheet[1] - 4, tx: tx, ty: by0(tx) - gap * 1.5, age: 0, life: 2.3, s: 1.2, two: j % 2 === 1, ph: j, big: true}); }
+      if (T >= 0 && T < 1.2 && Math.floor(T / 0.24) >= burst) { var j = burst++; fl.push({x0: A.sheet[0] + (j - 2) * 6, y0: A.sheet[1] - 4, tx: A.sheet[0] + (j - 2) * (v.desk ? 74 : 34), ty: A.air.y - (v.desk ? 120 : 70) - (j * 37 % 60), age: 0, life: 3, s: 1.2, two: j % 2 === 1, ph: j, big: true}); }
       if (T < 0 || T < (api.T === undefined ? -1 : api.T)) burst = 0;
       fl.forEach(function (p) { p.age += dt * f.s; }); fl = fl.filter(function (p) { return p.age < p.life; });
       api.T = T;
@@ -18445,14 +18440,11 @@ ENGINES.music = function (A, v, dk) {
         for (var i = Math.max(0, Math.floor(pos) - 3); i <= Math.min(K.n - 1, Math.floor(pos)); i++) { var k = 1 - (pos - i) / 3.2; if (k <= 0) continue; ca.globalAlpha = k; ca.fillRect(K.x + i * kw + 0.5, K.y + 1, kw - 1, K.h - 1); } ca.globalAlpha = 1; }
       var front = T >= 0 ? A.sheet[0] - 150 + (T - 1.2) * (W + 300) / 2.6 : -1e4;
       cb.fillStyle = C.note;
-      notes.forEach(function (n) {
-        var e = Math.exp(-Math.pow((n.x - front) / 55, 2)), hop = e * (v.desk ? 16 : 11);
-        if (e > 0.05) { cb.globalAlpha = e; cb.drawImage(glow, n.x - gap * 4, n.y - hop - gap * 5.5, gap * 8, gap * 8); cb.globalAlpha = 1; }
-        cb.save(); cb.translate(0, -hop); cb.fill(n.p); cb.restore();
-      });
+      // the notes of the rug light up one after another where they lie
+      if (front > -1e3) notes.forEach(function (n) { var e = Math.exp(-Math.pow((n.x - front) / (v.desk ? 90 : 60), 2)); if (e < 0.03) return; cb.globalAlpha = e * 0.8; cb.drawImage(glow, n.x - gap * 3, n.y - gap * 1.5, gap * 6, gap * 3); cb.globalAlpha = e; cb.fillStyle = C.lit; cb.fill(n.p); }); cb.globalAlpha = 1; cb.fillStyle = C.note;
       fl.forEach(function (p) {
         var k = p.age / p.life, al, x, y;
-        if (p.big) { var u = b5_ss(Math.min(1, p.age / (p.life - 0.35))), mx = (p.x0 + p.tx) / 2, my = Math.min(p.y0, p.ty) - (v.desk ? 150 : 90); x = (1 - u) * (1 - u) * p.x0 + 2 * u * (1 - u) * mx + u * u * p.tx; y = (1 - u) * (1 - u) * p.y0 + 2 * u * (1 - u) * my + u * u * p.ty; al = Math.min(1, p.age / 0.25) * Math.min(1, (p.life - p.age) / 0.35); }
+        if (p.big) { var u = b5_ss(Math.min(1, p.age / (p.life - 0.35))), mx = (p.x0 + p.tx) / 2, my = Math.min(p.y0, p.ty); x = (1 - u) * (1 - u) * p.x0 + 2 * u * (1 - u) * mx + u * u * p.tx; y = (1 - u) * (1 - u) * p.y0 + 2 * u * (1 - u) * my + u * u * p.ty; al = Math.min(1, p.age / 0.25) * Math.min(1, (p.life - p.age) / 0.35); }
         else { al = Math.min(1, p.age / 0.6) * Math.min(1, (p.life - p.age) / 1.4); x = p.x0 + Math.sin(p.age * 1.3 + p.ph) * 10 * a; y = p.y - p.rise * (1 - Math.pow(1 - k, 1.5)) * 1.15; }
         cb.save(); cb.globalAlpha = al * (p.big ? 0.95 : 0.7); cb.translate(x, y); cb.rotate(Math.sin(p.age * 1.1 + p.ph) * 0.18); cb.scale(p.s, p.s);
         if (dk || p.big) { cb.globalAlpha *= 0.6; cb.drawImage(glow, -gap * 3, -gap * 5, gap * 7, gap * 7); cb.globalAlpha = al * (p.big ? 0.95 : 0.7); }
