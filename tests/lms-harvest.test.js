@@ -552,6 +552,34 @@ const BB = [
     assert(r && /^unreachable/.test(r.error) && !r.needLogin, JSON.stringify(r));
   });
 
+  await t("Moodle: totals the grade report adds up itself are never pieces of work, whatever they're called", async () => {
+    const root = "https://moodle.example.edu";
+    // rows as Moodle prints them (grade/report/user): 4.x writes the kind of item above its name; 3.x only the name
+    const row = (cls, type, name, id, got, max, w) => { const link = id ? `<a href="${root}/mod/assign/view.php?id=${id}" class="gradeitemheader " title="Link">${name}</a>` : `<span class="gradeitemheader " title="${name}" tabindex="0">${name}</span>`;
+      return `<tr class="cat_1" data-hidden="false"><th class="${cls} column-itemname cell c0" id="row_1_7" colspan="2">${type ? `<div class="item d-flex align-items-center"><div class="me-1"><i class="icon fa fa-pen" title="${type}"></i></div><div><span class="d-block text-uppercase small" title="${type}">${type}</span><div class="rowtitle">${link}</div></div></div>` : link}</th>` +
+        `<td class="${cls} column-weight cell">${w} %</td><td class="${cls} column-grade cell">${got}</td><td class="${cls} column-range cell">0&ndash;${max}</td><td class="${cls} column-percentage cell">${(got / max * 100).toFixed(2)} %</td></tr>`; };
+    const read = async rows => {
+      const f = async (url, o) => {
+        const p = String(url).replace(root, ""), send = (b, json) => ({ ok: true, status: 200, url: root + p, headers: { get: () => null }, text: async () => b, json: async () => json });
+        if (p === "/my/") return send('<html><script>M.cfg = {"sesskey":"sk1","userid":7}</script></html>');
+        if (/^\/lib\/ajax/.test(p)) return send("", [{ error: false, data: /enrolled_courses/.test(p) ? { courses: [{ id: 11, shortname: "CHEM 1010", fullname: "Chemistry" }] } : { weeks: [] } }]);
+        if (/^\/grade\/report\/user/.test(p)) return send(`<table class="generaltable user-grade"><thead><tr><th class="header column-itemname">Item</th></tr></thead><tbody>${rows}</tbody></table>`);
+        return send("<html></html>");
+      };
+      const out = await vm.runInContext(L.harvestScript(L.P.moodle, SAFE), vm.createContext({ fetch: f, URL, AbortController, setTimeout, clearTimeout, location: { origin: root }, console }), { filename: "moodle-totals.js" });
+      assert(out && out.ok, JSON.stringify(out));
+      return JSON.parse(JSON.stringify(out.courses[0]));
+    };
+    const c = await read(row("level2 item b1b", "Assignment", "Lab report 1", 100, "17.00", 20, "20.00") + row("level2 item b1b", "Assignment", "Subtotal exercises", 101, "9.00", 10, "10.00") +
+      row("level2 item b1b", "Assignment", "Total Station Survey", 102, "8.00", 10, "10.00") + row("level2 item b1b", "Manual item", "Total participation", 0, "5.00", 5, "5.00") +
+      row("level2 d2 baggb", "Aggregation", "Homework total", 0, "34.00", 40, "40.00") + row("level2 d2 baggt b2b", "Aggregation", "My labs overall", 0, "34.00", 40, "40.00") + row("level1 d1 baggb", "Aggregation", "Total del curso", 0, "39.00", 45, "100.00"));
+    assert.deepStrictEqual(c.grades.map(g => g.name), ["Lab report 1", "Subtotal exercises", "Total Station Survey", "Total participation"], "only real work, by its own name");
+    assert.deepStrictEqual(c.grades.map(g => g.gid), ["100", "101", "102", "gmanualitemtotalparticipation"], "and the ids stay as they were, so nothing already imported comes in twice");
+    assert(c.final && c.final.pct === 86.67, "the course total in another language is the course's grade: " + JSON.stringify(c.final));
+    const old = await read(row("level2 leveleven item b1b", "", "Lab report 1", 100, "17.00", 20, "20.00") + row("level2 leveleven oddd2 baggb", "", "Homework total", 0, "34.00", 40, "40.00") + row("level1 levelodd oddd1 baggb", "", "Course total", 0, "36.00", 40, "100.00"));
+    assert(old.grades.length === 1 && old.grades[0].name === "Lab report 1" && old.final.pct === 90, "Moodle 3 too: " + JSON.stringify(old.grades));
+  });
+
   console.log(fail ? `lms-harvest: ${fail} of ${n} failed` : `lms-harvest: ${n} checks passed`);
   process.exitCode = fail ? 1 : 0;
 })();

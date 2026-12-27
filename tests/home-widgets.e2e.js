@@ -83,9 +83,22 @@ const seed = () => ({v: 2, courses: [{id: "c1", name: "Biology 101", code: "BIO1
     d = await last();
     ok(d.focus && d.focus.running && d.focus.endsAt > Date.now() && d.focus.mode === "focus", `a running Focus is sent with when it ends (${JSON.stringify(d.focus)})`);
 
-    // signing out clears the widgets
+    // signing out clears the widgets, once it's confirmed (the whole way through: tests/phone-signout.e2e.js)
     await p.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "sb-signout"; b.hidden = true; document.body.appendChild(b); b.dispatchEvent(new MouseEvent("click", {bubbles: true})); b.remove(); });
+    ok((await p.evaluate(() => window.__hw.cleared)) === 0, "pressing Sign Out alone (it asks first) leaves them");
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent("sb:signing-out")));
     ok((await p.evaluate(() => window.__hw.cleared)) === 1, "signing out clears what the widgets show");
+    // more on the day than fits (12): how many more, and how many of those are done, so the widgets count right and don't say it's all
+    // done while there's more to do
+    const c2 = await b.newContext({viewport: {width: 390, height: 844}});
+    await c2.addInitScript(s => {
+      window.__SB_TEST = true; window.StudyboardNative = Object.assign(window.StudyboardNative || {}, {homeWidgets: {save: () => Promise.resolve(true), drain: () => Promise.resolve([]), ack: () => Promise.resolve(), clear: () => Promise.resolve()}});
+      localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("coursework:v2", JSON.stringify(s));
+    }, Object.assign(seed(), {tasks: Array.from({length: 17}, (_, i) => Object.assign({id: "m" + i, title: "Task " + i, courseId: "c1", type: "Assignment", due: dated(0), start: dated(0), hours: 1, priority: "med", created: 1}, i < 14 ? {status: "todo"} : {status: "done", doneAt: Date.now()}))}));
+    const p2 = await c2.newPage(); p2.on("pageerror", e => errs.push(e.message));
+    await p2.goto(F); await p2.waitForTimeout(2000);
+    d = await p2.evaluate(() => window.__sbPhoneWidgets.data());
+    ok(d.tasks.length === 12 && d.more === 5 && d.moreDone === 3, `17 on the day, 3 done: 12 sent, ${d.more} more, ${d.moreDone} of them done`);
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log("home-widgets.e2e: " + n + " checks passed");
   } finally { await b.close(); }

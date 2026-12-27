@@ -1373,7 +1373,9 @@ async function sbSignOut(){
   const onlyNote = only.length ? ` These are only on this device and will be erased: ${only.join(", ")}. Save or finish them first if you need them.` : "";
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
   confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
-    sbLeave(); try { window.dispatchEvent(new Event("sb:signing-out")); } catch(e) {}
+    // (listeners clear what they keep outside this page; wait(promise) is for what has to finish while still signed in)
+    const ends = []; sbLeave(); try { window.dispatchEvent(new CustomEvent("sb:signing-out", {detail: {wait: p => ends.push(p)}})); } catch(e) {}
+    try { await Promise.race([Promise.all(ends), new Promise(r => setTimeout(r, 3000))]); } catch(e) {}
     try { await sb.auth.signOut(); } catch(e) {}
     aiWipeLocal(true);
     await wipeDeviceData();

@@ -378,7 +378,8 @@ const RM_CORE = (() => {
     deskSig = sig;
     try { const p = DESK.setReminders(payload); if (p && p.catch) p.catch(e => console.warn("reminders: desktop", e)); } catch (e) { console.warn("reminders: desktop", e); }
   }
-  if (DESK && typeof DESK.onOpenTask === "function") { try { DESK.onOpenTask(id => { if (id) openTask(String(id)); }); } catch (e) {} }
+  // (a reminder that's clicked opens its task through 70-widgets.js, once the app has started. Only one listener: the desktop app hands
+  // over a click that started the app to the first one that asks, and one here asked before there were any tasks to open)
 
   /* 3. Phones and browsers, app closed */
   const Q = {missing: false, err: "", at: 0, sig: "", busy: false, t: 0, vkey: "", vtried: 0};

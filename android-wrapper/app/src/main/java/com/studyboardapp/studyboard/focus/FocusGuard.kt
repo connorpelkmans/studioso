@@ -129,7 +129,8 @@ class StudyboardFocusGuardPlugin : Plugin() {
 
     @PluginMethod
     fun start(call: PluginCall) {
-        val until = (call.getDouble("until") ?: 0.0).toLong()
+        // (a time in milliseconds arrives as a Long, which getDouble answers with its default)
+        val until = (call.data.opt("until") as? Number)?.toLong() ?: 0L
         if (call.getBoolean("dnd", false) != true || until <= System.currentTimeMillis() || !FocusGuardDnd.supported(context)) {
             call.resolve(JSObject().put("value", false)); return
         }

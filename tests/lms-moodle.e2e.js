@@ -42,6 +42,7 @@ const moodle = http.createServer((req, res) => {
   if (u.pathname === "/grade/report/user/index.php") return send(html(`<table class="user-grade"><tbody>
     <tr><th class="column-itemname"><a href="${base}/mod/assign/view.php?id=100">Lab report 1</a></th><td class="column-weight">20.00 %</td><td class="column-grade">17.00</td><td class="column-range">0–20</td><td class="column-percentage">85.00 %</td></tr>
     <tr><th class="column-itemname"><a href="${base}/mod/quiz/view.php?id=201">Unit 3 quiz</a></th><td class="column-weight">10.00 %</td><td class="column-grade">-</td><td class="column-range">0–10</td><td class="column-percentage">-</td></tr>
+    <tr><th class="level2 d2 baggb column-itemname"><span class="gradeitemheader">Homework total</span></th><td class="level2 d2 baggb column-weight">40.00 %</td><td class="level2 d2 baggb column-grade">17.00</td><td class="level2 d2 baggb column-range">0–20</td><td class="level2 d2 baggb column-percentage">85.00 %</td></tr>
     <tr><th class="column-itemname">Course total</th><td class="column-weight">-</td><td class="column-grade">17.00</td><td class="column-range">0–30</td><td class="column-percentage">56.67 %</td></tr></tbody></table>`));
   if (u.pathname === "/mod/forum/index.php") return send(html(`<table><tr><td><a href="${base}/mod/forum/view.php?f=5">Announcements</a></td></tr></table>`));
   if (u.pathname === "/mod/forum/view.php") return send(html(`<table><tr class="discussion"><th class="topic"><a href="${base}/mod/forum/discuss.php?d=9">Lab moved to Thursday</a></th></tr></table>`));
@@ -73,6 +74,7 @@ const app = http.createServer((req, res) => {
     ok(it("100").done === true && it("100").outOf === 20, "a past assignment, marked");
     const g = c.grades.find(x => x.gid === "100");
     ok(g && g.num === 17 && g.den === 20 && g.weight === 20 && c.final && c.final.pct === 56.67, "grades with weights, and the course total, from the grade report");
+    ok(!c.grades.some(x => /total/i.test(x.name)), "a category's total is not a piece of work");
     ok(c.events.some(e => e.title === "Midterm review session"), "course events come in as events");
     ok(c.news.length === 1 && c.news[0].title === "Lab moved to Thursday" && /Thursday/.test(c.news[0].text) && c.news[0].date, "announcements from the announcements forum");
     ok(L.cleanHarvest(h, site).ok === true, "what it reads passes the desktop's cleaning");
