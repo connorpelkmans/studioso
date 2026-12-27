@@ -131362,7 +131362,7 @@ dialog:has(.ln-sheet){width:min(1000px,calc(100% - 24px));max-width:none;height:
 /* ===== module: 99-calculator-art.js: the drawing kit for calculators that are drawn, not only coloured ===== */
 /* 99-calculator-skins.js puts a theme's art on the calculator. The themes' own drawings are in 99-calculator-art-<group>.js, each as
    ART.<theme id> = () => ({rim, frame, frieze, ...}), made only when that theme's calculator is first shown. */
-var SBCALCART = (() => {
+var SBCALCART = window.SBCALCART = (() => {
   /* Art: a theme whose calculator is drawn, not only coloured. Each part is an SVG handed to the stylesheet as --a-<part>:
      rim (the carved edge of the body), frame (round the screen), frieze (the picture under the screen), lcd (a faint picture in the
      screen, behind the digits), nm, op, fn, dl, sh, eq (what is cut into the faces of the keys) and foot (the ornament under the keys). */
@@ -134153,7 +134153,8 @@ var SBCALCSKIN = null;
     if (v.keys) Object.entries(v.keys).forEach(([k, [c1, c2, ink, sh]]) => { const b = el.querySelector(`[data-cx="${k}"]`); if (b) b.setAttribute("style", `background:var(--a-${partOf(b)},none) center/100% 100% no-repeat,linear-gradient(180deg,${c1},${c2});color:${ink};box-shadow:0 2px 0 ${sh},0 3px 5px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.5)`); });
     const p = id === "arcade" ? "none" : pattern(id, v);
     el.style.setProperty("--deco", p);
-    const art = ART[id] && (AC[id] = AC[id] || ART[id]());
+    // a drawing that fails leaves the calculator in its colours
+    let art = AC[id]; if (!art && ART[id]) try { art = AC[id] = ART[id](); } catch (e) { console.warn("calculator art", id, e); }
     if (art) { el.dataset.cxart = ""; PARTS.forEach(k => { if (art[k]) el.style.setProperty("--a-" + k, art[k]); }); }
   }
   SBCALCSKIN = window.SBCALCSKIN = {apply, varsFor, strength, themeId, motifs: id => !!MOTIFS[id], designed: id => !!(HAND[id] || DESIGN[id]),

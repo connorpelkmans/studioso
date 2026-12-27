@@ -1,7 +1,7 @@
 /* ===== module: 99-calculator-art.js: the drawing kit for calculators that are drawn, not only coloured ===== */
 /* 99-calculator-skins.js puts a theme's art on the calculator. The themes' own drawings are in 99-calculator-art-<group>.js, each as
    ART.<theme id> = () => ({rim, frame, frieze, ...}), made only when that theme's calculator is first shown. */
-var SBCALCART = (() => {
+var SBCALCART = window.SBCALCART = (() => {
   /* Art: a theme whose calculator is drawn, not only coloured. Each part is an SVG handed to the stylesheet as --a-<part>:
      rim (the carved edge of the body), frame (round the screen), frieze (the picture under the screen), lcd (a faint picture in the
      screen, behind the digits), nm, op, fn, dl, sh, eq (what is cut into the faces of the keys) and foot (the ornament under the keys). */
