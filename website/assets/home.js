@@ -96,6 +96,8 @@
     if (/Macintosh/i.test(ua) && touch > 1) return Promise.resolve({os: "ios"});
     if (/Android/i.test(ua)) return Promise.resolve({os: "android"});
     if (/Windows/i.test(ua)) return Promise.resolve({os: "windows"});
+    // one download for every Mac: the chip makes no difference, and asking for it takes long enough for the page to be drawn first
+    if (/Macintosh|Mac OS X/i.test(ua) && MAC_ONE) return Promise.resolve({os: "mac", chip: ""});
     if (/Macintosh|Mac OS X/i.test(ua)) return detectMacChip(navigator.userAgentData).then(function (chip) { return {os: "mac", chip: chip}; });
     if (/CrOS/i.test(ua)) return Promise.resolve({os: "chromeos"});
     if (/Linux/i.test(ua)) return Promise.resolve({os: "linux"});
@@ -194,8 +196,11 @@
       '<div class="group"><h3>Phone &amp; tablet</h3><div class="plats">' + card("ios", ICONS.phone, "iPhone &amp; iPad", "App Store") + card("android", ICONS.phone, "Android", "Google Play") + "</div></div>";
   }
 
+  // This script runs right after the hero's buttons (index.html), before the rest of the page is there: what's further down waits for it
+  function whenReady(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn(); }
+
   // -- Gallery of real screens
-  (function () {
+  whenReady(function () {
     var tabs = Array.prototype.slice.call(document.querySelectorAll(".gtabs [role=tab]")); if (!tabs.length) return;
     function pick(t, focus) {
       tabs.forEach(function (x) { var on = x === t; x.setAttribute("aria-selected", String(on)); x.tabIndex = on ? 0 : -1; var p = document.getElementById(x.getAttribute("aria-controls")); if (p) p.hidden = !on; });
@@ -208,8 +213,8 @@
         if (j === null) return; e.preventDefault(); pick(tabs[(j + tabs.length) % tabs.length], true);
       });
     });
-  })();
+  });
 
   var forced = null; try { forced = PREVIEWS[new URLSearchParams(location.search).get("os")] || null; } catch (e) { }
-  detectPlatform().then(function (d) { var p = forced || d; renderHero(p); renderAll(p); });
+  detectPlatform().then(function (d) { var p = forced || d; renderHero(p); whenReady(function () { renderAll(p); }); });
 })();
