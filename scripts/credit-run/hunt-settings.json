@@ -1,0 +1,6 @@
+{
+  "permissions": {
+    "allow": ["Read", "Edit", "Write", "Glob", "Grep", "Bash(node *)", "Bash(npm run lint*)", "Bash(npm test*)", "Bash(npx eslint *)", "Bash(git add *)", "Bash(git commit *)", "Bash(git status*)", "Bash(git diff*)", "Bash(git log*)", "Bash(git show*)", "Bash(ls*)", "Bash(cat *)", "Bash(head *)", "Bash(tail *)", "Bash(grep *)", "Bash(rg *)", "Bash(sed -n *)", "Bash(wc *)"],
+    "deny": ["Bash(git push*)", "Bash(curl *)", "Bash(wget *)", "Edit(/scripts/credit-run/**)", "Edit(/seed-sets/**)", "WebFetch", "WebSearch"]
+  }
+}
