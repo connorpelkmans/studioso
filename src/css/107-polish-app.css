@@ -1,15 +1,5 @@
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
 
-/* 40. Group task cards: the member is a small picture and a name on a plain card, so red only ever means overdue */
-.kb-card{padding-top:4px}
-.kb-card .pt-meta{gap:6px 10px;margin-top:3px}
-.kb-card .pt-who{gap:7px;font-size:.86rem}
-.kb-card .pt-who .grp-av{width:24px;height:24px}
-/* a face is told by its picture, so its ring is a plain line here, not the member's colour (which may be red) */
-.kb-card .pt-who .grp-av.is-comp{box-shadow:0 0 0 1px var(--line)}
-.kb-card.is-late{border-color:color-mix(in srgb,var(--late) 62%,var(--line))}
-.kb-col.k-done .kb-card .pt-who{opacity:.7}
-
 /* 41. An empty group section can carry its own Add button, so the hint no longer points at an unlabelled + across the screen */
 .grp-start{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .grp-start p{margin:0}
