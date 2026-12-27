@@ -313,8 +313,12 @@
       },
       build(m){
         stop(); cur = null; last = 0; T = 0;
-        let eng;
-        try { eng = L.ENGINES[m.sc](m.A, m.v, m.dk); } catch (e) { postMessage({t: "broken", gen: m.gen, err: String(e && e.stack || e)}); return; }
+        let eng, A = m.A, v = m.v;
+        try {
+          // scene data that can't be copied over (it holds a function) is made here instead: a scene comes out the same every time
+          if (!A) { A = {}; L.setAnim(A); v = L.buildSceneAt(m.sc, m.dk, m.at[0], m.at[1], m.at[2]); L.setAnim(null); }
+          eng = L.ENGINES[m.sc](A, v, m.dk);
+        } catch (e) { postMessage({t: "broken", gen: m.gen, own: !m.A, err: String(e && e.stack || e)}); return; }
         // a light engine (a few vector shapes) can ask to be drawn as sharp as the screen allows, up to minDpr
         const dpr = Math.min(Math.max(m.base, Math.min(m.dev || 1, eng.minDpr || 0)), eng.maxDpr || 9) * m.scale, [a, st, b] = m.cv;
         [a, b].forEach(c => { c.width = Math.round(m.W * dpr); c.height = Math.round(m.H * dpr); });
@@ -342,7 +346,7 @@
       if (m.t === "init") { if (!m.ok || !m.raf) fail(); return; }
       const c = cur; if (!c || !c.wk || m.gen !== c.gen) return;
       if (m.t === "ready") { c.has.pointer = m.pointer; shown(c); }
-      else if (m.t === "broken") { console.warn("scene engine " + c.sc, m.err); broken.add(c.sc); const id = c.id; cur = null; build(id); }
+      else if (m.t === "broken") { console.warn("scene engine " + c.sc, m.err); (m.own ? pageOnly : broken).add(c.sc); const id = c.id; cur = null; build(id); }
     }
     // One worker for the scene on screen: its blob holds that scene's pack script (already checked, 20-packs.js) and the drawing
     // loop, so it needs no other script (the page's policy lets workers start from a blob: and nothing else load in them)
@@ -388,7 +392,7 @@
   // a scene that can't keep up holds at 60 for a while, but never draws faster than the frame rate it was given
   const gapNow = () => { const g = MO() ? MO().frameMs() : FRAME_MS; return performance.now() < hold60 ? Math.max(14, g) : g; };
   const nextFrame = () => { const gap = gapNow(), wait = last ? gap - (performance.now() - last) + 1 : 0; if (gap > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
-  const broken = new Set();
+  const broken = new Set(), pageOnly = new Set();   // (pageOnly: the worker couldn't make this one's data, so it's drawn here)
   // the Shop's live preview of a scene is running (live(), below): the board's own scene waits under it
   let pvHold = false;
 
@@ -438,9 +442,10 @@
     if (!L.ready(sc)) return null;
     const wantEng = !!L.ENGINES[sc] && !broken.has(sc);
     let A = null, v = null, eng = null;
-    if (wantEng && WK.start(sc)) {
-      // the worker builds the engine from a copy of the same scene data; data that can't be copied keeps it here
-      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); structuredClone([A, v]); return {v, eng: {remote: true}, sc, A}; }
+    if (wantEng && !pageOnly.has(sc) && WK.start(sc)) {
+      // the worker builds the engine from a copy of the same scene data, or makes its own when that can't be copied. (Brazil, Egypt,
+      // Geology, Italy and Summer keep a function in theirs: they were drawn here, and the whole app ran at a third of its speed)
+      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); try { structuredClone([A, v]); } catch (e) { A = null; } return {v, eng: {remote: true}, sc, A, at: [g.bw, g.bh, g.desk]}; }
       catch (e) { L.setAnim(null); v = null; }
     }
     if (wantEng) {
@@ -475,7 +480,7 @@
       stopLoop(); last = 0; T = 0; wkRun = "";
       document.documentElement.classList.add("sc-on");
       cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * base, el, dprK: scale, wk: true, gen, has: {}, ctx: []};
-      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, base, dev: window.devicePixelRatio || 1, scale}, off);
+      WK.post({t: "build", gen, sc, dk, A: made.A, v: made.A ? v : null, at: made.at, cv: off, W: g.W, H: g.H, k, base, dev: window.devicePixelRatio || 1, scale}, off);
       // never left blank if the first frame is slow to come
       const c = cur; c.showT = setTimeout(() => shown(c), 1500);
       syncRun();
