@@ -939,9 +939,6 @@
       if (shut || skip(n)) return NodeFilter.FILTER_REJECT;
       // nothing inside display:none is drawn; asking the style of each word in there was the slowest part of all
       if (!n.getClientRects().length && getComputedStyle(n).display === "none") return NodeFilter.FILTER_REJECT;
-      // the day strip's cards that are scrolled out of it aren't on screen: they counted as standing in the empty margin beside the
-      // page, so on the Board it went to the Add button instead, over the plan's own buttons
-      if (n.classList.contains("dtl-c")) { const r = n.getBoundingClientRect(), q = n.parentElement.getBoundingClientRect(); if (r.right <= q.left + 1 || r.left >= q.right - 1) return NodeFilter.FILTER_REJECT; }
       // a box well above or below the strip is passed over with everything in it (the margin keeps what pokes out of its box,
       // like a note's pin or a formula's superscript). Zero-size boxes (display:contents, empty wrappers) are looked inside.
       if (band) { const r = n.getBoundingClientRect(); if (r.width > 0 && r.height > 0 && (r.bottom <= T - BAND_PAD || r.top >= B + BAND_PAD)) return NodeFilter.FILTER_REJECT; }
@@ -1113,11 +1110,8 @@
     return {left: Math.round(r.left + (r.width - px) / 2), top: Math.round(r.top + (r.height - px) / 2 - seatLift(cur, px) + seatDrop(cur, px)), kind: "slot", px};
   }
   // Phones (and short windows): its seat in the bottom tab bar
-  // A tablet's Board, with the tab bar along the bottom and the page as wide as the screen, has no empty margin to stand in: with no
-  // clear spot left it takes that seat too, until another page opens, rather than standing on the plan's buttons
-  const barSpot = px => typeof ui !== "undefined" && ui.tab === "board" && !docks() && !geometry().sideNav ? dockSpot(px, true) : null;
-  function dockSpot(px, bar){
-    if (!(bar || docks()) || (typeof ui !== "undefined" && ui.tab === "companion")) return null;
+  function dockSpot(px){
+    if (!docks() || (typeof ui !== "undefined" && ui.tab === "companion")) return null;
     const el = document.querySelector('nav.tabs .in [data-tab="companion"]'); if (!el) return null;
     const r = el.getBoundingClientRect(); if (r.width < 20 || r.height < 20) return null;
     const seat = 56, cx = r.left + r.width / 2, seatTop = r.top - 16, sz = Math.round(seat * 0.86);
@@ -1127,7 +1121,6 @@
     const px = sizePx(cur), f = fabRect();
     { const sl = slotSpot(px); if (sl) return Object.assign({px}, sl, {fab: f}); }
     { const dk = dockSpot(px); if (dk) return Object.assign({px}, dk, {fab: f}); }
-    if (!fresh && spotKind === "dock") { const bs = barSpot(px); if (bs) return Object.assign({px}, bs, {fab: f}); }
     // dropped or thrown there by the student: it stays on this page (kept on screen if the window changes). On another page it's
     // placed as usual from there: it stays put unless it would cover something.
     if (userHold) {
@@ -1141,7 +1134,7 @@
     // where it stands without the setting too (it used to be squeezed into the bottom-left corner instead, a little left of and
     // below that spot); with no gap there, the bottom-left corner (the Companion page still seats it in its ring, above)
     if (staysPut()) { const gp = candidates(px, f, false).find(c => c.gap); if (gp) return Object.assign(gp, {kind: "corner", px, fab: f}); }
-    if (staysPut()) { const rg = range(px), bs = barSpot(px); RECTS = null; if (bs && spotCheck({left: Math.round(rtl() ? Math.max(rg.L, rg.R) : rg.L), top: Math.round(Math.max(rg.T, rg.B))}, px, f).hard) return Object.assign({px}, bs, {fab: f}); return {left: Math.round(rtl() ? Math.max(rg.L, rg.R) : rg.L), top: Math.round(Math.max(rg.T, rg.B)), kind: "corner", px, fab: f}; }
+    if (staysPut()) { const rg = range(px); return {left: Math.round(rtl() ? Math.max(rg.L, rg.R) : rg.L), top: Math.round(Math.max(rg.T, rg.B)), kind: "corner", px, fab: f}; }
     if (spotKind === "slot") fresh = true;
     if (phone()) {
       const rg = range(px), feet = px * (112 / 120), left = Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, rtl() ? (f.shown ? f.right + 4 : f.left) : f.shown ? f.left - 4 - px : f.right - px)));
@@ -1180,7 +1173,6 @@
       if (!best || c.score < best.score) best = c;
     }
     atGap = !!(best && best.gap);
-    if (!best) { const bs = barSpot(px); if (bs) return Object.assign({px}, bs, {fab: f}); }
     if (!best) { const h = list.find(c => c.kind === "home"), rg = range(px); best = h ? {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, h.left))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, h.top))), kind: "home"} : edgeSpot(px, f, list, here, fresh); }
     // No clear spot: it waits in its reserved place beside the Add button (the page keeps room below its last row for it) rather than on top of text or buttons
     if (best.kind === "edge" && best.over > 0) { const h = list.find(c => c.kind === "home"), rg = range(px); if (h) best = {left: Math.round(Math.min(Math.max(rg.L, rg.R), Math.max(rg.L, h.left))), top: Math.round(Math.min(Math.max(rg.T, rg.B), Math.max(rg.T, h.top))), kind: "home"}; }
@@ -1698,25 +1690,16 @@
     // without a name: the same line with ", {n}" (or " {n}") taken out
     return {holiday: h, lines: pool.map(l => l.replace(/\{d\}/g, DAYS[d]).replace(/\{n\}/g, n || "\u0000").replace(/,? ?\u0000/g, "").replace(/^Hey, /, "Hey, ").replace(/\s+([!.?])/g, "$1"))};
   }
-  // On a tablet's or small laptop's Board its hello would land on the plan's buttons: about where the bubble goes, is one there?
-  const helloCovers = text => {
-    if (typeof ui === "undefined" || ui.tab !== "board" || phone() || innerWidth >= 1200) return false;
-    const r = box.getBoundingClientRect(), g = geometry(), tw = text.length * 8.5, w = Math.min(280, tw + 40), h = 20 + 20 * Math.ceil(tw / 240);
-    const l = Math.max(g.side + MARGIN, Math.min(g.sideR - MARGIN - w, r.left + r.width / 2 - w / 2)), b = r.top + r.height * 0.06;
-    return controlRects().some(c => c.left < l + w && c.right > l && c.top < b && c.bottom > b - h);
-  };
-  let helloT = 0;
   function dailyHello(){
-    clearTimeout(helloT);
     try {
       if (!talkOn() || !act || !cur || !box || box.hidden || document.hidden || mood !== "idle") return;
       if (window.SBESS && !SBESS.shows("companion-lines")) return;
       const t = todayISO(), n = userName(); if (localStorage.getItem(HELLO_KEY) === t) return;
-      // a toast or a button is where the bubble would go: say hello once it's clear
-      const g = hello(t, n), line = pick(g.lines);
-      if (toastUp() || helloCovers(line)) { helloT = setTimeout(dailyHello, 2500); return; }
+      // a toast is up where the bubble would go: say hello once it's gone
+      if (toastUp()) { setTimeout(dailyHello, 2500); return; }
       localStorage.setItem(HELLO_KEY, t);
-      say(line, {again: true, name: false, cheer: !!g.holiday, ambient: true});
+      const g = hello(t, n);
+      say(pick(g.lines), {again: true, name: false, cheer: !!g.holiday, ambient: true});
     } catch (e) {}
   }
   function say(text, opts){
