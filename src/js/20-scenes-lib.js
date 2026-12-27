@@ -14390,57 +14390,18 @@ function brazil_spline(c, n) { var out = [], i, k; for (i = 0; i < c.length - 1;
 function brazil_yAt(p, x) { for (var i = 0; i < p.length - 1; i++) { var a = p[i], b = p[i + 1]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) return a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); } return p[x < p[0][0] ? 0 : p.length - 1][1]; }
 function brazil_yIn(p, x) { return x < p[0][0] || x > p[p.length - 1][0] ? Infinity : brazil_yAt(p, x); }
 function brazil_off(p, dy) { return p.map(function (q) { return [q[0], q[1] + dy]; }); }
-// a tapering, gently curved limb from (x0, y0) to (x1, y1), w0 to w1 wide
-function brazil_limb(x0, y0, x1, y1, w0, w1, bend) { var dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L, A = [], B = [];
-  for (var i = 0; i <= 10; i++) { var t = i / 10, b = Math.sin(Math.PI * t) * bend, cx = x0 + dx * t + nx * b, cy = y0 + dy * t + ny * b, w = (w0 + (w1 - w0) * t) / 2; A.push([cx + nx * w, cy + ny * w]); B.unshift([cx - nx * w, cy - ny * w]); }
-  return brazil_pg(A.concat(B)); }
 // a granite dome on a spreading foot
 function brazil_dome(cx, base, top, wl, wr, lean, p, q, foot, n) { var out = [], h = base - top, hd = h * (1 - foot);
   for (var i = 0; i <= n; i++) { var u = -1.45 + 2.9 * i / n, a = Math.abs(u), y, t;
     if (a <= 1) y = top + hd * (1 - Math.pow(1 - Math.pow(a, p), q)); else { t = (a - 1) / 0.45; y = top + hd + (h - hd) * (1 - (1 - t) * (1 - t)); }
     out.push([cx + u * (u < 0 ? wl : wr) - lean * (1 - (y - top) / h), y]); }
   return out; }
-// a leaf from its stalk (x, y) pointing at angle a (radians, y down)
-function brazil_leaf(x, y, a, L, w, bend, kind, seed) { var A = [], B = [], V = '', n = kind === 'h' ? 22 : 44, i, ca = Math.cos(a), sa = Math.sin(a), rib = [];
-  for (i = 0; i <= n; i++) { var t = i / n, wd;
-    if (kind === 'b') wd = w * Math.min(1, t / 0.07) * (1 - Math.pow(t, 5)) * (0.9 + 0.1 * Math.sin(t * 9));
-    else if (kind === 'f') wd = w * Math.sin(Math.PI * Math.pow(t, 0.8)) * (i % 2 ? 0.3 : 1) * (t < 0.05 ? 0 : 1);
-    else wd = w * Math.pow(Math.sin(Math.PI * Math.pow(t, kind === 'h' ? 0.62 : 0.72)), 0.85) * (1 - 0.15 * t);
-    var bo = bend * L * t * t, cx = x + ca * L * t - sa * bo, cy = y + sa * L * t + ca * bo, ta = a + Math.atan(2 * bend * t), nx = -Math.sin(ta), ny = Math.cos(ta);
-    rib.push([cx, cy]);
-    var wa = wd, wb = wd;
-    if (kind === 'm' && t > 0.12 && t < 0.86) { if ((i + Math.floor(seed)) % 6 === 0) wa *= 0.22; if ((i + Math.floor(seed) + 3) % 6 === 0) wb *= 0.22; }
-    if (kind === 'b' && t > 0.1 && t < 0.95) { if (hash(seed + i * 1.7) < 0.12) wa *= 0.08; if (hash(seed + i * 2.3) < 0.1) wb *= 0.08; }
-    A.push([cx + nx * wa, cy + ny * wa]); B.unshift([cx - nx * wb, cy - ny * wb]); }
-  V += pline(rib.slice(0, Math.floor(n * 0.92)));
-  if (kind !== 'f') for (i = 4; i < n * 0.85; i += kind === 'h' ? 4 : 5) { var r = rib[i], q = rib[Math.min(n, i + 3)], d = Math.hypot(q[0] - r[0], q[1] - r[1]) || 1, ux = (q[0] - r[0]) / d, uy = (q[1] - r[1]) / d, ww = w * 0.62 * Math.sin(Math.PI * i / n);
-    V += seg(r[0], r[1], r[0] + (ux * 0.6 - uy) * ww, r[1] + (uy * 0.6 + ux) * ww) + seg(r[0], r[1], r[0] + (ux * 0.6 + uy) * ww, r[1] + (uy * 0.6 - ux) * ww); }
-  return {d: brazil_pg(A.concat(B)), v: V}; }
-// a palm frond from the crown (x, y) at angle a
-function brazil_frond(x, y, a, L, w, droop) { var A = [], B = [], n = 30, i, ca = Math.cos(a), sa = Math.sin(a);
-  for (i = 0; i <= n; i++) { var t = i / n, px = x + ca * L * t, py = y + sa * L * t + droop * L * t * t, dx = ca, dy = sa + 2 * droop * t, d = Math.hypot(dx, dy), nx = -dy / d, ny = dx / d;
-    var wd = w * Math.sin(Math.PI * Math.min(1, 0.12 + t * 0.95)) * (i % 2 ? 0.28 : 1), hang = (i % 2 ? 0 : w * 0.45 * t);
-    A.push([px + nx * wd, py + ny * wd + hang]); B.unshift([px - nx * wd, py - ny * wd + hang]); }
-  return brazil_pg(A.concat(B)); }
-// the toco toucan, standing at (x, y) facing right, s about a sixtieth of its height
-function brazil_toucanParts(x, y, s) { var P = function (u, v) { return [x + u * s, y + v * s]; }, el = function (cx, cy, rx, ry, rot) { var pts = []; for (var i = 0; i < 24; i++) { var t = i / 24 * Math.PI * 2, u = Math.cos(t) * rx, v = Math.sin(t) * ry; pts.push(P(cx + u * Math.cos(rot) - v * Math.sin(rot), cy + u * Math.sin(rot) + v * Math.cos(rot))); } return brazil_pg(pts); };
-  var tail = brazil_pg([P(-9, -10), P(-2, -6), P(-6, 22), P(-14, 21)]);
-  var body = el(-3, -20, 10.5, 17, -0.32) + el(1, -37, 9.4, 9) + tail;
-  var bib = el(5.4, -31, 6.6, 8.6, -0.25);
-  var beak = 'M' + PT.apply(null, P(8, -45.5)) + ' Q' + PT.apply(null, P(26, -49.5)) + ' ' + PT.apply(null, P(45, -37)) + ' Q' + PT.apply(null, P(46, -34.5)) + ' ' + PT.apply(null, P(43, -34)) + ' Q' + PT.apply(null, P(26, -31.5)) + ' ' + PT.apply(null, P(8, -33)) + ' Z ';
-  var tip = 'M' + PT.apply(null, P(37, -41)) + ' Q' + PT.apply(null, P(42, -40)) + ' ' + PT.apply(null, P(45, -37)) + ' Q' + PT.apply(null, P(46, -34.5)) + ' ' + PT.apply(null, P(43, -34)) + ' Q' + PT.apply(null, P(39, -33.6)) + ' ' + PT.apply(null, P(36.4, -33.6)) + ' Z ';
-  return {body: body, bib: bib, beak: beak, tip: tip, eye: brazil_c(x + 4.6 * s, y - 39 * s, 3.8 * s), pupil: brazil_c(x + 5 * s, y - 39 * s, 1.5 * s), vent: el(-6, -5, 5, 3.2, -0.3)}; }
-
 // Christ the Redeemer on his pedestal, feet at (x, y), s about a fortieth of his height
 function brazil_christ(x, y, s) { var P = function (u, v) { return [x + u * s, y + v * s]; };
   return rect(x - 4.6 * s, y - 8 * s, 9.2 * s, 8.4 * s) + rect(x - 5.6 * s, y - 9.4 * s, 11.2 * s, 1.8 * s)
     + brazil_pg([P(-3.1, -9.2), P(3.1, -9.2), P(2.45, -20), P(2.9, -33.2), P(-2.9, -33.2), P(-2.45, -20)])
     + brazil_pg([P(-14, -34.2), P(14, -34.2), P(14, -32.8), P(10.4, -32.6), P(4.2, -27.6), P(-4.2, -27.6), P(-10.4, -32.6), P(-14, -32.8)])
     + rect(x - 0.7 * s, y - 35.2 * s, 1.4 * s, 1.4 * s) + brazil_c(x, y - 36.8 * s, 1.8 * s); }
-// a Brazilian flag w by h with its top-left corner at (x, y), for the still scene
-function brazil_flagParts(x, y, w, h) { var cx = x + w / 2, cy = y + h / 2, mx = w * 0.085, my = h * 0.12, r = h * 0.25, band = [];
-  for (var i = 0; i <= 12; i++) { var a = -0.42 + 0.84 * i / 12; band.push([cx - w * 0.1 + Math.sin(a) * h * 0.62, cy + h * 0.52 - Math.cos(a) * h * 0.6]); }
-  return {g: rect(x, y, w, h), y: brazil_pg([[x + mx, cy], [cx, y + my], [x + w - mx, cy], [cx, y + h - my]]) + ell(cx, cy, r, r), b: brazil_c(cx, cy, r), band: [-1, 0, 1].map(function (o) { return pline(brazil_off(band, o * h * 0.025).filter(function (p) { return Math.hypot(p[0] - cx, p[1] - cy) < r * 0.94; })); }).join('')}; }
 // a favela climbing a hillside
 function brazil_favela(HL, x0, x1, hz, s0, ph) { var O = {col: ['', '', '', '', '', '', ''], ink: '', line: '', wins: []}, row = 0, yb = hz, top = Infinity, xx;
   for (xx = x0; xx <= x1; xx += 4) top = Math.min(top, brazil_yAt(HL, xx));
@@ -14469,192 +14430,239 @@ function brazil_favela(HL, x0, x1, hz, s0, ph) { var O = {col: ['', '', '', '', 
       x += w + (hv < 0.3 ? 1.6 * s : 0.5 * s); n++; }
     yb -= rowH; row++; }
   return O; }
+// colours: r Corcovado, k its bare rock, l the Sugarloaf, v forest, a sand, w water, p palms and leaves, b wood and bark, s stone and metal, t the toucan (0 deep to 3 light)
+var brazil_Q = {
+  L: {r0: '#5F9A74', r1: '#8FBBA2', rc: '#4F8C68', rl: '#86B98C', k0: '#878995', k1: '#ABA9AE', k2: '#C9C4C0', l0: '#7D8191', l1: '#A2A3AD', l2: '#C6C2C0', v0: '#3E7848', v1: '#569550', v2: '#80B765', n0: '#A7C5D3', n1: '#C3DAE2',
+    a0: '#F9E4B4', a1: '#F0CD8E', a2: '#DDB374', a3: '#FEF2D4', wet: '#D3AC78', w0: '#A5D8E4', w1: '#4BA7D0', w2: '#2F93C4', w3: '#48BFC6', w4: '#A8E4D8', rip: '#FFFFFF', rdk: '#1F78A8', foam: '#FFFFFF',
+    p0: '#1F5A38', p1: '#2F7F42', p2: '#4CA24B', p3: '#86C65A', b0: '#6B4C3A', b1: '#94705A', b2: '#BD9A7C', b3: '#D9BE9E', g0: '#A39C92', g1: '#C9C3B8', g2: '#E9E4DA',
+    s0: '#7C8494', s1: '#B9C0CA', s2: '#F3F1EC', q0: '#A89C8C', q1: '#CFC4B2', q2: '#EBE3D3', red: '#E2453A', redD: '#AE2F2E', yel: '#FFCB3A', yelD: '#D99A22', wh: '#FFF9EC', whD: '#DCD2C2', blu: '#2C74CC', bluD: '#1F5398', grn: '#2FA45A', grnD: '#1F7A44', pnk: '#F0578C', tea: '#22B4A8', ora: '#FF8A34', ink: '#2A2C44', in2: '#4A3A44',
+    t0: '#15141C', t1: '#2E2C3A', t2: '#FFF6DA', t3: '#FF9A22', t4: '#F0641C', t5: '#FFC247', sh: 'rgba(120,70,30,0.26)', pv0: '#5F5966', pv1: '#EFE6D4'},
+  D: {r0: '#1B2B4A', r1: '#2C4068', rc: '#162440', rl: '#34507C', k0: '#33375A', k1: '#4A4E74', k2: '#646A94', l0: '#2F3358', l1: '#484D74', l2: '#646B94', v0: '#12263A', v1: '#1D384A', v2: '#2F5262', n0: '#2A3264', n1: '#343C70',
+    a0: '#726A8C', a1: '#575072', a2: '#443D60', a3: '#8D86A8', wet: '#4A4568', w0: '#40508C', w1: '#2A3C78', w2: '#22346C', w3: '#2C5080', w4: '#4C7698', rip: '#A8B8F0', rdk: '#16245A', foam: '#C4D0FA',
+    p0: '#0C1F22', p1: '#153330', p2: '#204A40', p3: '#356452', b0: '#231A28', b1: '#3A2C3A', b2: '#544254', b3: '#6E5A6C', g0: '#3E3A54', g1: '#565270', g2: '#726E90',
+    s0: '#3A3E5C', s1: '#666C90', s2: '#A4A6C8', q0: '#3E3A58', q1: '#565074', q2: '#7A749A', red: '#A03A44', redD: '#702838', yel: '#C89A44', yelD: '#8E6A34', wh: '#B4AECB', whD: '#8680A4', blu: '#2E5596', bluD: '#22406E', grn: '#246A50', grnD: '#1A4C40', pnk: '#A44472', tea: '#247C84', ora: '#B4623A', ink: '#12132A', in2: '#2A2034',
+    t0: '#0B0A14', t1: '#22223A', t2: '#D0C8BE', t3: '#D07A2A', t4: '#A84A22', t5: '#E0A048', sh: 'rgba(8,4,30,0.34)', pv0: '#2C2846', pv1: '#7E789E'}
+};
+// the houses, wires and stations of the still picture
+var brazil_C = {
+  L: {fav: ['#FFF9EE', '#F28A4E', '#F2708C', '#FFCB3A', '#2EC2AE', '#4A9CEA', '#A584E0'], ink: '#43465E', wire: 'rgba(44,44,56,0.7)'},
+  D: {fav: ['#A6A4C6', '#8A5866', '#8E5478', '#9A8452', '#357080', '#3A5A96', '#64549A'], ink: '#14152A', wire: 'rgba(200,200,230,0.4)'}
+};
+// a list of painted parts, [path, fill] or [path, stroke, width, opacity]: laid into a layer here, or painted on a canvas for the moving picture
+function brazil_lay(L, ops) { ops.forEach(function (o) { if (o[2]) q_k(L, o[0], o[1], n1(o[2]), o[3] ? 'opacity="' + o[3] + '"' : ''); else q_p(L, o[0], o[1], o[3] ? 'opacity="' + o[3] + '"' : ''); }); }
+// a trunk or branch: where its middle runs, how wide it is, and strips of it (from a to b across, -1 to 1) for light and shade
+function brazil_trunk(x0, y0, x1, y1, w0, w1, bend, flare) { var dx = x1 - x0, dy = y1 - y0, L = Math.hypot(dx, dy) || 1, nx = -dy / L, ny = dx / L; if (nx < 0) { nx = -nx; ny = -ny; }
+  var at = function (t, v) { var b = Math.sin(Math.PI * t) * bend, w = (w0 + (w1 - w0) * t) / 2 * (1 + (flare || 0) * Math.pow(Math.max(0, 1 - t * 7), 2)); return [x0 + dx * t + nx * (b + v * w), y0 + dy * t + ny * (b + v * w)]; };
+  return {at: at, strip: function (a, b, t0, t1) { var A = [], C = [], i, t; for (i = 0; i <= 9; i++) { t = (t0 || 0) + ((t1 == null ? 1 : t1) - (t0 || 0)) * i / 9; A.push(at(t, a)); C.unshift(at(t, b)); } return q_smooth(A).trim() + 'L' + PT(C[0][0], C[0][1]) + q_smooth(C).replace(/^M[^C]*/, '') + 'Z '; }}; }
+// a palm frond from (0, 0) at angle a: a bent rib with a row of blades down each side. Gives its parts and the box it fits in
+function brazil_frond(a, L, droop, seed, Q, tone, n) { var r = SR(seed), i, up = '', dn = '', x0 = 0, y0 = 0, x1 = 0, y1 = 0, ca = Math.cos(a), sa = Math.sin(a), rib = [], P = function (t) { return [ca * L * t, sa * L * t + droop * L * t * t]; };
+  for (i = 0; i <= 8; i++) rib.push(P(i / 8 * 0.98));
+  for (i = 1; i <= n; i++) { var t = 0.07 + 0.93 * i / n, p = P(t), dx = ca, dy = sa + 2 * droop * t, d = Math.hypot(dx, dy); dx /= d; dy /= d; var l = L * 0.36 * Math.pow(Math.sin(Math.PI * Math.min(1, 0.16 + t * 0.74)), 0.8) * (0.86 + r() * 0.28), q = P(Math.min(1, t + 0.72 / n)), s = 1.15 - t * 0.75;
+    [-1, 1].forEach(function (m) { var c = Math.cos(s * m), z = Math.sin(s * m), ex = p[0] + (dx * c - dy * z) * l, ey = p[1] + (dx * z + dy * c) * l + l * (0.2 + 0.3 * t), mx = (p[0] + ex) / 2 + (dx * c - dy * z) * l * 0.08, my = (p[1] + ey) / 2 - l * 0.12, b = 'M' + PT(p[0], p[1]) + 'Q' + PT(mx, my) + ' ' + PT(ex, ey) + 'Q' + PT((q[0] + ex) / 2 + dx * l * 0.06, (q[1] + ey) / 2 - l * 0.02) + ' ' + PT(q[0], q[1]) + 'Z '; if (m * (ca < 0 ? -1 : 1) < 0) up += b; else dn += b; x0 = Math.min(x0, ex, p[0]); y0 = Math.min(y0, ey, p[1]); x1 = Math.max(x1, ex, p[0]); y1 = Math.max(y1, ey, p[1]); }); }
+  return {ops: [[dn, tone ? Q.p1 : Q.p0], [up, tone ? Q.p2 : Q.p1], [q_smooth(rib), tone ? Q.p3 : Q.p2, L * 0.016 + 0.4]], box: [x0 - 3, y0 - 3, x1 + 3, y1 + 3]}; }
+// a broad rainforest leaf from (0, 0) at angle a. kind b: a banana leaf with torn edges, h: a smooth one, m: a split-leaf plant
+function brazil_leaf(a, L, w, bend, kind, seed, Q, tone) { var r = SR(seed), i, n, ca = Math.cos(a), sa = Math.sin(a), box = [0, 0, 0, 0], A = ['', ''], ve = '', rib = [], K = tone ? [Q.p1, Q.p2, Q.p3] : [Q.p0, Q.p1, Q.p2];
+  var P = function (t, v) { var bo = bend * L * t * t, ta = a + Math.atan(2 * bend * t), x = ca * L * t - sa * bo - Math.sin(ta) * v * w, y = sa * L * t + ca * bo + Math.cos(ta) * v * w; box[0] = Math.min(box[0], x); box[1] = Math.min(box[1], y); box[2] = Math.max(box[2], x); box[3] = Math.max(box[3], y); return [x, y]; }, S2 = function (t, v) { var p = P(t, v); return PT(p[0], p[1]); };
+  for (i = 0; i <= 8; i++) rib.push(P(i / 8 * 0.97, 0));
+  [-1, 1].forEach(function (m, z) { var d = 'M' + S2(0, 0), t; if (kind === 'm') { n = 6; d += 'Q' + S2(-0.13, 0.32 * m) + ' ' + S2(-0.07, 0.62 * m) + 'Q' + S2(0.0, 0.98 * m) + ' ' + S2(0.11, 0.98 * m);
+      for (i = 0; i < n; i++) { t = 0.13 + i * 0.128; var W = Math.pow(Math.sin(Math.PI * Math.pow(0.26 + (t + 0.12) * 0.72, 1.1)), 0.7) * (0.94 + r() * 0.12), dp = 0.3 + r() * 0.14; d += 'Q' + S2(t + 0.035, 0.6 * m) + ' ' + S2(t, dp * m) + 'Q' + S2(t + 0.05, 0.62 * m) + ' ' + S2(t + 0.075, W * 0.86 * m) + 'Q' + S2(t + 0.12, W * 1.06 * m) + ' ' + S2(t + 0.165, W * 0.9 * m); ve += 'M' + S2(t - 0.02, 0.02 * m) + 'Q' + S2(t + 0.06, W * 0.4 * m) + ' ' + S2(t + 0.12, W * 0.78 * m); }
+      d += 'Q' + S2(0.95, 0.24 * m) + ' ' + S2(1, 0) + 'Z '; }
+    else { var wd = function (t) { return Math.pow(Math.sin(Math.PI * Math.pow(Math.min(1, t * 0.985 + 0.012), kind === 'b' ? 0.82 : 0.72)), kind === 'b' ? 0.55 : 0.8); }, p = [], tear = []; n = kind === 'b' ? 12 : 9; for (i = 1; i < n; i++) { t = i / n; tear.push(kind === 'b' && i > 1 && i < n - 1 && r() < 0.55); } d += 'C' + S2(0.02, 0.35 * m) + ' ' + S2(0.03, wd(1 / n) * 0.8 * m) + ' ' + S2(1 / n, wd(1 / n) * m);
+      for (i = 1; i < n; i++) { t = i / n; if (tear[i - 1]) { var de = 0.3 + r() * 0.35; d += 'L' + S2(t - 0.028, wd(t) * de * m) + 'L' + S2(t + 0.022, wd(t) * 0.97 * m); } d += 'Q' + S2(t + 0.5 / n, (wd(t + 0.5 / n) * 1.03 + 0.015) * m) + ' ' + S2(t + 1 / n, i === n - 1 ? 0 : wd(t + 1 / n) * m); } d += 'Z ';
+      for (i = 1; i < n * 2 - 2; i++) { t = i / n / 2; ve += 'M' + S2(t, 0) + 'Q' + S2(t + 0.03, wd(t) * 0.4 * m) + ' ' + S2(t + 0.075, wd(t + 0.075) * 0.82 * m); } }
+    A[z] = d; });
+  var lit = ca > 0 ? 0 : 1; return {ops: [[A[1 - lit], K[0]], [A[lit], K[1]], [ve, K[2], Math.max(0.6, w * 0.016), 0.55], [q_smooth(rib), K[2], Math.max(1.2, w * 0.045)]], box: [box[0] - 3, box[1] - 3, box[2] + 3, box[3] + 3]}; }
+// a tall heliconia flower from (0, 0) up: a zigzag stem with boat-shaped red bracts, green-gold along the edge
+function brazil_helic(h, s, Q) { var ops = [], st = [[0, 0]], i, n = 6, red = '', dk = '', ed = '', P = function (i) { var t = i / n; return [Math.sin(t * 2.4) * 5 * s + (i % 2 ? 1.6 : -1.6) * s, -h * (0.4 + 0.58 * t)]; }; for (i = 0; i <= n; i++) st.push(P(i));
+  for (i = n - 1; i >= 0; i--) { var p = P(i), m = i % 2 ? 1 : -1, l = (35 - i * 3.6) * s, b = function (u, v) { return PT(p[0] + m * u * l, p[1] + v * l); }; red += 'M' + b(-0.06, 0.12) + 'C' + b(0.3, 0.2) + ' ' + b(0.72, -0.1) + ' ' + b(1.04, -0.62) + 'C' + b(0.74, -0.42) + ' ' + b(0.3, -0.34) + ' ' + b(-0.02, -0.26) + 'Z '; dk += 'M' + b(-0.06, 0.12) + 'C' + b(0.3, 0.2) + ' ' + b(0.72, -0.1) + ' ' + b(1.04, -0.62) + 'C' + b(0.7, -0.2) + ' ' + b(0.3, 0.02) + ' ' + b(-0.06, 0.12) + 'Z '; ed += 'M' + b(1.02, -0.6) + 'C' + b(0.74, -0.42) + ' ' + b(0.3, -0.34) + ' ' + b(0.02, -0.26); }
+  ops.push([q_smooth(st), Q.p2, 4.4 * s], [q_smooth(st.map(function (p) { return [p[0] + 1.2 * s, p[1]]; })), Q.p1, 1.4 * s], [red, Q.red], [dk, Q.redD], [ed, Q.yel, 1.9 * s]); return {ops: ops, box: [-44 * s, -h - 26 * s, 44 * s, 4]}; }
+// the toco toucan, standing at (0, 0) and facing right, about 60 tall: the tail that hangs behind the branch, the body, the head
+function brazil_toucan(Q) { return {
+  tail: [['M-13,-14C-15,-4 -17,8 -18,19Q-14,22 -9,20C-7,10 -4,0 -3,-6Z ', Q.t0], ['M-11,-6C-12,4 -13,12 -13.5,19', Q.t1, 0.9]],
+  body: [['M8,-46C2,-52 -9,-49 -10,-40C-11,-34 -14.5,-31 -15.5,-23C-16.5,-13 -13,-4 -6,-2C1,-0.5 7,-4 9,-11C10.6,-17 10.4,-25 8.6,-31Z ', Q.t0], ['M-13,-12C-10,-8 -7,-6 -5,-5C-8,-2 -12,-3 -14,-7Z ', Q.t2], ['M-8,-3.4C-5,-5.6 1,-5 3,-2.6C1,0.4 -5,0.6 -8,-3.4Z ', Q.red],
+    ['M-4,-31C-11,-29 -14,-20 -12,-10C-9,-9 -4,-13 -2,-19C-1,-24 -2,-29 -4,-31Z ', Q.t1], ['M-5,-26C-8,-22 -10,-16 -10.6,-11M-3.4,-21C-5,-17 -7,-14 -9,-11.6', Q.t0, 0.9], ['M-4,-3L-4.6,0.6M1,-3L1.4,0.6M-7.4,1.2H-2M-0.8,1.2H5', Q.s0, 1.9]],
+  head: [['M9,-37C4,-39.5 0,-36 0.2,-29.6C0.6,-22 4,-18 7.6,-18.2C10.6,-21 11.4,-28 10.2,-35Z ', Q.t2], ['M1.2,-24.6C2.8,-20 5,-18 7.6,-18.2C9,-19.6 9.8,-21.6 10.2,-24', Q.red, 1.1], ['M9.6,-34C6,-32 3,-31 1,-31.4', Q.yel, 2.4, 0.55], ['M10,-44C8,-52 -7,-52.6 -9.6,-42C-10,-37 -6,-33 -1,-33C4,-33 9,-35.4 10.6,-38Z ', Q.t0],
+    ['M7,-47.6C18,-53.6 35,-51 43.4,-41.4C46,-38 45.4,-34.4 43,-32.4C40,-35.4 26,-35 8.6,-34.6Z ', Q.t3], ['M8,-40.6C22,-42.4 34,-41.6 44.6,-39C45.6,-36.4 45,-34 43,-32.4C40,-35.4 26,-35 8.6,-34.6Z ', Q.t4], ['M9,-46.4C18,-51.4 31,-50 39,-43.6', Q.t5, 1.8], ['M8.6,-38.4C21,-39.8 32,-39.4 41,-37.4', Q.redD, 0.8], ['M37,-46.6C41,-44 46.6,-39 45,-34.6C44.6,-33.4 43.8,-32.8 43,-32.4C41.6,-34 39.4,-34.8 36.6,-35C39.6,-38.6 39.6,-42.6 37,-46.6Z ', Q.t0], ['M7.4,-47.8C9.6,-44 9.8,-39 8.8,-34.6', Q.t0, 1.7],
+    ['M8.4,-41.4C8,-46 1.4,-47 -0.6,-42.6C-1.4,-39 2,-36.6 5,-37.2C7,-37.8 8.4,-39.4 8.4,-41.4Z ', Q.t3], [circ(3.9, -41.9, 3), Q.blu], [circ(4.2, -41.9, 1.7), Q.t0], [circ(4.9, -42.6, 0.6), '#FFFFFF']]}; }
+// a beach umbrella stuck in the sand at (0, 0), 1 = about 66 tall. c: its two colours and their darker shades
+function brazil_umb(s, c, Q) { var R = 38 * s, ry = 7.6 * s, yr = -43 * s, ya = -63 * s, n = 7, i, p = ['', ''], v = ['', ''], sm = '', sh = '', r = function (i) { var a = Math.PI * (1 - i / n); return [Math.cos(a) * R, yr + Math.sin(a) * ry]; }, k = function (i) { return [Math.cos(Math.PI * (1 - i / n)) * R * 0.66, ya + 4.6 * s]; };
+  for (i = 0; i < n; i++) { var a = r(i), b = r(i + 1), m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2 + 2 * s], d = 'M0,' + n1(ya) + 'Q' + PT(k(i)[0], k(i)[1]) + ' ' + PT(a[0], a[1]) + 'Q' + PT(m[0], m[1]) + ' ' + PT(b[0], b[1]) + 'Q' + PT(k(i + 1)[0], k(i + 1)[1]) + ' 0,' + n1(ya) + 'Z '; p[i % 2] += d; if (i > 3) sh += d; if (i) sm += 'M0,' + n1(ya) + 'Q' + PT(k(i)[0], k(i)[1]) + ' ' + PT(a[0], a[1]);
+    v[i % 2] += 'M' + PT(a[0], a[1]) + 'Q' + PT(m[0], m[1]) + ' ' + PT(b[0], b[1]) + 'L' + PT(b[0], b[1] + 4.4 * s) + 'Q' + PT(m[0], m[1] + 8 * s) + ' ' + PT(a[0], a[1] + 4.4 * s) + 'Z '; }
+  return [['M0,0.8L0,' + n1(ya), Q.whD, 2.5 * s], ['M' + PT(0.7 * s, 0.6) + 'L' + PT(0.7 * s, ya), Q.s0, 0.9 * s], ['M' + PT(-R, yr) + 'A' + n1(R) + ' ' + n1(ry) + ' 0 0 1 ' + PT(R, yr) + 'L' + PT(R, yr + 3 * s) + 'L' + PT(-R, yr + 3 * s) + 'Z', c[2]], [p[0], c[0]], [p[1], c[1]], [v[0], c[2]], [v[1], c[3]], [sh, Q.ink, 0, 0.13], [sm, Q.ink, 0.7 * s, 0.22], ['M0,' + n1(ya + 1 * s) + 'Q' + PT(k(2)[0] - 2 * s, k(2)[1] + 1 * s) + ' ' + PT(r(2)[0] * 0.86, yr + 1 * s), '#FFFFFF', 2.4 * s, 0.3], ['M0,' + n1(ya) + 'v' + n1(-3.4 * s), Q.whD, 2.2 * s]]; }
+// a folding beach chair, side on; m: the way it faces
+function brazil_chair(L, x, y, s, m, c, cd, Q) { var P = function (u, v) { return PT(x + u * m * s, y + v * s); }; q_p(L, ell(x + 5 * s, y + 0.4 * s, 19 * s, 3.4 * s), Q.sh);
+  q_k(L, 'M' + P(-3, -11) + 'L' + P(15, -2.6) + 'M' + P(15, -9.6) + 'L' + P(0, -2.6), Q.s0, n1(1.3 * s)); q_p(L, 'M' + P(-10, -9.4) + 'Q' + P(0, -6.4) + ' ' + P(9, -7.4) + 'L' + P(14.6, -10.4) + 'Q' + P(4, -9.6) + ' ' + P(-4, -12.4) + 'Z', cd); q_p(L, 'M' + P(9, -7.4) + 'Q' + P(15, -18) + ' ' + P(18, -31) + 'L' + P(23.6, -33) + 'Q' + P(20, -20) + ' ' + P(14.6, -10.4) + 'Z', c); q_k(L, 'M' + P(11.6, -12.6) + 'L' + P(17, -15.4) + 'M' + P(14.4, -19) + 'L' + P(19.6, -21.4) + 'M' + P(16.6, -25.4) + 'L' + P(21.8, -27.4), Q.wh, n1(1.7 * s), 'opacity="0.85"');
+  q_k(L, 'M' + P(-9.6, -9) + 'L' + P(10, 0) + 'M' + P(9, -7.4) + 'L' + P(-7, 0) + 'M' + P(-10.4, -9.4) + 'Q' + P(0, -6.2) + ' ' + P(9, -7.4) + 'Q' + P(15, -18) + ' ' + P(18, -31), Q.s1, n1(1.5 * s)); q_k(L, 'M' + P(-6.4, -8) + 'L' + P(-6, -15.4) + 'L' + P(12, -16) , Q.s1, n1(1.4 * s)); q_k(L, 'M' + P(-7, -15.6) + 'L' + P(8, -16), Q.b2, n1(2.2 * s)); }
+// a towel with a fringe, spread on the sand. sk: how far it slants
+function brazil_towel(L, x, y, s, sk, c, cd, st, Q) { var P = function (u, v) { return [x + (u * 56 + v * sk * 15) * s, y + v * 17 * s]; }, pg = function (a) { return poly(a.map(function (q) { return P(q[0], q[1]); })); }, i, f = '', g = ''; q_p(L, pg([[0.03, 0.12], [1.03, 0.12], [1.035, 1.14], [0.03, 1.14]]), Q.sh); for (i = 0; i <= 9; i++) { var a = P(0, i / 9), b = P(1, i / 9); f += seg(a[0], a[1], a[0] - 3 * s, a[1] + 0.8 * s) + seg(b[0], b[1], b[0] + 3 * s, b[1] + 0.8 * s); } q_k(L, f, st, n1(0.9 * s)); q_p(L, 'M' + PT(P(0, 0)[0], P(0, 0)[1]) + 'Q' + PT(P(0.5, 0.06)[0], P(0.5, 0.06)[1]) + ' ' + PT(P(1, -0.02)[0], P(1, -0.02)[1]) + 'L' + PT(P(1, 1)[0], P(1, 1)[1]) + 'Q' + PT(P(0.55, 0.95)[0], P(0.55, 0.95)[1]) + ' ' + PT(P(0, 1.02)[0], P(0, 1.02)[1]) + 'Z', c);
+  [[0.07, 0.04], [0.14, 0.08], [0.8, 0.08], [0.91, 0.04]].forEach(function (q) { g += pg([[q[0], 0.01], [q[0] + q[1], 0.01], [q[0] + q[1], 0.98], [q[0], 0.98]]); }); q_p(L, g, st); q_p(L, pg([[0, 0.82], [1, 0.82], [1, 1], [0, 1.02]]), cd, 'opacity="0.6"'); q_k(L, seg(P(0.36, 0.2)[0], P(0.36, 0.2)[1], P(0.62, 0.17)[0], P(0.62, 0.17)[1]) + seg(P(0.44, 0.6)[0], P(0.44, 0.6)[1], P(0.68, 0.63)[0], P(0.68, 0.63)[1]), cd, n1(1 * s)); return P; }
+// a surfboard standing in the sand, w wide and h tall
+function brazil_board(L, x, y, w, h, tilt, c, cd, st, Q) { q_p(L, ell(x + w * 0.5, y + 0.5, w * 1.05, w * 0.2), Q.sh); q_g(L, 'transform="translate(' + n1(x) + ' ' + n1(y) + ') rotate(' + tilt + ')"', function () { var side = function (m, k) { return 'C' + PT(m * w * 0.36 * k, -h * 0.03) + ' ' + PT(m * w * 0.56 * k, -h * 0.3) + ' ' + PT(m * w * 0.5 * k, -h * 0.55) + 'C' + PT(m * w * 0.42 * k, -h * 0.82) + ' ' + PT(m * w * 0.14 * k, -h * 0.97) + ' ' + PT(0, -h); }, bk = 'M' + PT(w * 0.3, 0) + side(1, 1), all = 'M' + PT(-w * 0.3, 0) + side(-1, 1) + 'C' + PT(w * 0.14, -h * 0.97) + ' ' + PT(w * 0.42, -h * 0.82) + ' ' + PT(w * 0.5, -h * 0.55) + 'C' + PT(w * 0.56, -h * 0.3) + ' ' + PT(w * 0.36, -h * 0.03) + ' ' + PT(w * 0.3, 0) + 'Z '; q_p(L, all, c); q_clip(L, all, function () { q_p(L, poly([[-w, -h * 0.16], [w, -h * 0.3], [w, -h * 0.2], [-w, -h * 0.06]]) + poly([[-w, -h * 0.66], [w, -h * 0.8], [w, -h * 0.73], [-w, -h * 0.59]]), st); q_p(L, rect(w * 0.24, -h, w, h), cd, 'opacity="0.5"'); }); q_k(L, seg(0, -h * 0.02, 0, -h * 0.97), cd, n1(w * 0.06)); q_k(L, 'M' + PT(-w * 0.34, -h * 0.4) + 'C' + PT(-w * 0.36, -h * 0.6) + ' ' + PT(-w * 0.28, -h * 0.78) + ' ' + PT(-w * 0.14, -h * 0.9), '#FFFFFF', n1(w * 0.07), 'opacity="0.55"'); }); q_p(L, 'M' + PT(x - w * 0.75, y + w * 0.13) + 'Q' + PT(x - w * 0.3, y - w * 0.24) + ' ' + PT(x, y - w * 0.14) + 'Q' + PT(x + w * 0.4, y - w * 0.26) + ' ' + PT(x + w * 0.8, y + w * 0.13) + 'Z', Q.a1); }
+// the drinks kiosk: a plank counter with green coconuts, shelves behind it, a striped awning
+function brazil_kiosk(L, x, y, s, Q, dk) { var i, d = '', e = '', f = ''; function P(u, v) { return [x + u * s, y + v * s]; } function pg(a) { return poly(a.map(function (q) { return P(q[0], q[1]); })); }
+  q_p(L, ell(x + 9 * s, y + 0.6 * s, 44 * s, 6 * s), Q.sh); q_p(L, pg([[-26, -55], [26, -55], [26, -20], [-26, -20]]), dk ? q_lin(L, 0, y - 55 * s, 0, y - 20 * s, [[0, '#8A5A3E'], [1, '#4A3038']]) : '#4E4450'); q_p(L, pg([[-26, -55], [-22, -55], [-22, -20], [-26, -20]]) + pg([[22, -55], [26, -55], [26, -20], [22, -20]]), Q.b1); q_p(L, pg([[-22, -39.4], [22, -39.4], [22, -38], [-22, -38]]), Q.b2);
+  // bottles and glasses on the shelf, bananas hanging at one side, a small fridge below
+  [[-19, 6, 'grn'], [-15.6, 7, 'ora'], [-12.4, 5.4, 'red'], [-9, 6.4, 'tea'], [2, 6.6, 'yel'], [5.4, 5.4, 'pnk'], [8.6, 7, 'grn'], [12, 6, 'blu']].forEach(function (b) { q_p(L, rect(x + b[0] * s, y - (39.4 + b[1]) * s, 2.3 * s, b[1] * s) + rect(x + (b[0] + 0.7) * s, y - (41.2 + b[1]) * s, 0.9 * s, 2 * s), Q[b[2]]); d += seg(x + (b[0] + 0.6) * s, y - (38.6 + b[1]) * s, x + (b[0] + 0.6) * s, y - 40.4 * s); }); q_k(L, d, '#FFFFFF', n1(0.6 * s), 'opacity="0.55"');
+  q_p(L, pg([[-6, -36], [6, -36], [6, -22], [-6, -22]]), Q.s1); q_p(L, pg([[-4.8, -34.8], [4.8, -34.8], [4.8, -22], [-4.8, -22]]), dk ? '#F4C878' : '#9CCDE0'); q_p(L, rect(x - 4 * s, y - 32 * s, 1.8 * s, 6 * s) + rect(x + 1 * s, y - 32 * s, 1.8 * s, 6 * s), Q.ora); q_p(L, rect(x - 1.4 * s, y - 32 * s, 1.8 * s, 6 * s) + rect(x + 3 * s, y - 32 * s, 1.2 * s, 6 * s), Q.grn);
+  d = ''; for (i = 0; i < 6; i++) { var bx = 17 + (i % 3 - 1) * 2, by = -36.4 + Math.floor(i / 3) * 3.4; d += 'M' + PT(x + bx * s, y + by * s) + 'q' + PT(-0.6 * s, 2.6 * s) + ' ' + PT((i % 3 - 1) * 1.4 * s, 4.4 * s); } q_k(L, d, Q.yel, n1(1.7 * s)); q_k(L, seg(x + 17 * s, y - 38 * s, x + 17 * s, y - 33 * s), Q.b0, n1(0.8 * s));
+  // the counter
+  q_p(L, pg([[-29, -21], [29, -21], [29, 0], [-29, 0]]), Q.b2); d = ''; for (i = 0; i < 10; i++) { if (i % 3 === 1) e += rect(x + (-29 + i * 5.8) * s, y - 19 * s, 5.8 * s, 19 * s); else if (i % 3 === 2) f += rect(x + (-29 + i * 5.8) * s, y - 19 * s, 5.8 * s, 19 * s); if (i) d += seg(x + (-29 + i * 5.8) * s, y - 18 * s, x + (-29 + i * 5.8) * s, y - 0.4 * s); } q_p(L, e, Q.b3, 'opacity="0.55"'); q_p(L, f, Q.b1, 'opacity="0.35"'); q_k(L, d, Q.b0, n1(0.7 * s), 'opacity="0.7"'); q_p(L, pg([[-29, -18.6], [29, -18.6], [29, -15.4], [-29, -15.4]]), Q.b0, 'opacity="0.35"'); q_p(L, pg([[19, -18.6], [29, -18.6], [29, 0], [19, 0]]), Q.b0, 'opacity="0.18"'); q_p(L, pg([[-29, -3], [29, -3], [29, 0], [-29, 0]]), Q.grn); q_p(L, pg([[-32.5, -22.4], [32.5, -22.4], [32.5, -18.6], [-32.5, -18.6]]), Q.b3); q_p(L, pg([[-32.5, -19.8], [32.5, -19.8], [32.5, -18.6], [-32.5, -18.6]]), Q.b1);
+  // green coconuts, one opened with a straw, and a bowl of limes
+  [[-25, 0], [-18.4, 0], [-21.8, -5.4]].forEach(function (c) { q_p(L, circ(x + c[0] * s, y + (-26 + c[1]) * s, 3.9 * s), Q.p2); q_p(L, circ(x + (c[0] - 1) * s, y + (-27 + c[1]) * s, 2.3 * s), Q.p3); q_p(L, circ(x + (c[0] + 0.2) * s, y + (-28.6 + c[1]) * s, 0.7 * s), Q.b0); }); q_p(L, circ(x - 9.6 * s, y - 26 * s, 3.9 * s), Q.p2); q_p(L, ell(x - 9.6 * s, y - 28.8 * s, 2.9 * s, 1.1 * s), Q.wh); q_k(L, 'M' + PT(x - 9.2 * s, y - 28.8 * s) + 'l' + PT(1.8 * s, -6 * s) + 'l' + PT(2.4 * s, -0.8 * s), Q.red, n1(0.9 * s));
+  q_p(L, circ(x + 13.4 * s, y - 26 * s, 1.7 * s) + circ(x + 16.4 * s, y - 26.4 * s, 1.7 * s) + circ(x + 19.4 * s, y - 26 * s, 1.7 * s) + circ(x + 15 * s, y - 28 * s, 1.6 * s) + circ(x + 17.8 * s, y - 28 * s, 1.6 * s), Q.p3); q_p(L, 'M' + PT(x + 10.6 * s, y - 26 * s) + 'L' + PT(x + 22.2 * s, y - 26 * s) + 'Q' + PT(x + 21 * s, y - 22.4 * s) + ' ' + PT(x + 16.4 * s, y - 22.4 * s) + 'Q' + PT(x + 12 * s, y - 22.4 * s) + ' ' + PT(x + 10.6 * s, y - 26 * s) + 'Z', Q.wh);
+  // the awning: its shade on the wall first, then stripes, then the scalloped edge
+  q_p(L, pg([[-26, -52], [26, -52], [26, -45], [-26, -45]]), Q.ink, 'opacity="0.5"'); var n = 9, a = ['', ''], b = ['', '']; for (i = 0; i < n; i++) { var u0 = i / n, u1 = (i + 1) / n, X0 = -38 + 76 * u0, X1 = -38 + 76 * u1; a[i % 2] += pg([[-27 + 54 * u0, -69], [-27 + 54 * u1, -69], [X1, -52], [X0, -52]]); b[i % 2] += 'M' + PT(x + X0 * s, y - 52.2 * s) + 'L' + PT(x + X1 * s, y - 52.2 * s) + 'L' + PT(x + X1 * s, y - 48.6 * s) + 'Q' + PT(x + (X0 + X1) / 2 * s, y - 43.4 * s) + ' ' + PT(x + X0 * s, y - 48.6 * s) + 'Z '; } q_p(L, a[0], Q.red); q_p(L, a[1], Q.yel); q_p(L, b[0], Q.redD); q_p(L, b[1], Q.yelD); q_p(L, pg([[9, -69], [27, -69], [38, -52], [12.7, -52]]), Q.ink, 'opacity="0.12"'); q_p(L, pg([[-28.4, -71], [28.4, -71], [28.4, -68.4], [-28.4, -68.4]]), Q.b1); q_k(L, seg(x - 27 * s, y - 70.4 * s, x + 26 * s, y - 70.4 * s), Q.b3, n1(0.9 * s));
+  // a string of coloured bulbs under the awning (the moving picture lights them at night)
+  var sw = [], bu = ['', '', '']; for (i = 0; i <= 8; i++) { var vx = x + (-34 + i * 8.5) * s, vy = y - (44.6 - Math.sin(Math.PI * i / 8) * 3.4) * s; sw.push([vx, vy]); bu[i % 3] += circ(vx, vy + 1.2 * s, 1.5 * s); } q_k(L, q_smooth([[x - 37.4 * s, y - 48 * s]].concat(sw, [[x + 37.4 * s, y - 48 * s]])), Q.in2, n1(0.6 * s)); ['yel', 'grn', 'pnk'].forEach(function (c, n) { q_p(L, bu[n], dk ? ['#FFD678', '#8CF0AA', '#FF96AA'][n] : Q[c]); });
+  // two stools
+  [-40, 40].forEach(function (u) { var sx = x + u * s, sy = y + 3 * s; q_p(L, ell(sx + 3 * s, sy + 0.4 * s, 9 * s, 2 * s), Q.sh); q_k(L, seg(sx - 2.4 * s, sy - 14 * s, sx - 5.4 * s, sy) + seg(sx + 2.4 * s, sy - 14 * s, sx + 5.4 * s, sy) + seg(sx, sy - 14 * s, sx, sy + 1 * s) + seg(sx - 4 * s, sy - 5.4 * s, sx + 4 * s, sy - 5.4 * s), Q.b1, n1(1.5 * s)); q_p(L, 'M' + PT(sx - 6.6 * s, sy - 15.4 * s) + 'A' + n1(6.6 * s) + ' ' + n1(2 * s) + ' 0 0 0 ' + PT(sx + 6.6 * s, sy - 15.4 * s) + 'L' + PT(sx + 6 * s, sy - 13.2 * s) + 'Q' + PT(sx, sy - 10.6 * s) + ' ' + PT(sx - 6 * s, sy - 13.2 * s) + 'Z', Q.redD); q_p(L, ell(sx, sy - 15.6 * s, 6.6 * s, 2 * s), Q.red); }); }
+// a sandcastle with a bucket and a spade
+function brazil_castle(L, x, y, s, Q) { var P = function (u, v) { return PT(x + u * s, y + v * s); }, tw = function (u, b, w, h) { q_p(L, 'M' + P(u - w, b) + 'L' + P(u - w * 0.86, b - h) + 'L' + P(u + w * 0.86, b - h) + 'L' + P(u + w, b) + 'Q' + P(u, b + 2.4) + ' ' + P(u - w, b) + 'Z', q_lin(L, x + (u - w) * s, 0, x + (u + w) * s, 0, [[0, Q.a3], [0.4, Q.a1], [1, Q.a2]])); var c = ''; for (var i = 0; i < 4; i++) c += rect(x + (u - w * 0.94 + i * w * 0.5) * s, y + (b - h - 2.4) * s, w * 0.34 * s, 2.8 * s); q_p(L, c, Q.a1); q_p(L, 'M' + P(u - 1.2, b - h * 0.34) + 'v' + n1(-2.6 * s) + 'q' + PT(1.2 * s, -1.8 * s) + ' ' + PT(2.4 * s, 0) + 'v' + n1(2.6 * s) + 'Z', Q.b1, 'opacity="0.7"'); };
+  q_p(L, ell(x + 6 * s, y + 1 * s, 30 * s, 5 * s), Q.sh); q_p(L, 'M' + P(-25, 1.4) + 'Q' + P(-18, -5) + ' ' + P(0, -5) + 'Q' + P(18, -5) + ' ' + P(24, 1.4) + 'Q' + P(0, 5) + ' ' + P(-25, 1.4) + 'Z', Q.a1); tw(0, -4, 6.4, 19); q_k(L, 'M' + P(0, -25) + 'L' + P(0, -34), Q.b1, n1(0.9 * s)); q_p(L, 'M' + P(0.3, -34) + 'L' + P(8, -31.6) + 'L' + P(0.3, -29) + 'Z', Q.red); q_p(L, 'M' + P(-14, 0) + 'L' + P(-13.6, -8) + 'L' + P(13, -8) + 'L' + P(13.6, 0) + 'Q' + P(0, 2.4) + ' ' + P(-14, 0) + 'Z', Q.a1); q_p(L, 'M' + P(-13.4, -7) + 'H' + n1(x + 13 * s) + 'v' + n1(1.4 * s) + 'H' + n1(x - 13.4 * s) + 'Z', Q.a3); tw(-14, 0.4, 5, 13); tw(13.6, 0.8, 5, 12);
+  q_p(L, ell(x + 35 * s, y + 3 * s, 8 * s, 1.8 * s), Q.sh); q_p(L, 'M' + P(25.4, -7) + 'L' + P(27.4, 3) + 'Q' + P(31, 5) + ' ' + P(35, 3) + 'L' + P(37, -7) + 'Z', Q.blu); q_p(L, 'M' + P(32, -7) + 'L' + P(31.4, 4) + 'Q' + P(33.6, 3.8) + ' ' + P(35, 3) + 'L' + P(37, -7) + 'Z', Q.bluD); q_p(L, ell(x + 31.2 * s, y - 7 * s, 5.9 * s, 1.6 * s), Q.a1); q_k(L, 'M' + P(25.6, -6.4) + 'Q' + P(24, 1) + ' ' + P(31, 0.4), Q.wh, n1(1 * s)); q_k(L, 'M' + P(42, 3) + 'L' + P(45.6, -9), Q.yel, n1(1.7 * s)); q_k(L, 'M' + P(43.6, -9.8) + 'L' + P(47.8, -8.6), Q.yel, n1(2 * s)); }
+// a football
+function brazil_ball(L, x, y, r, Q) { q_p(L, ell(x + r * 0.7, y + r * 0.94, r * 1.3, r * 0.26), Q.sh); var c = circ(x, y, r), d = '', e = '', k; for (k = 0; k < 5; k++) { var a = -1.57 + k * 1.2566, b = a + 0.6283; d += (k ? 'L' : 'M') + PT(x - r * 0.1 + Math.cos(a) * r * 0.36, y - r * 0.06 + Math.sin(a) * r * 0.36); e += seg(x - r * 0.1 + Math.cos(a) * r * 0.36, y - r * 0.06 + Math.sin(a) * r * 0.36, x + Math.cos(a) * r * 0.76, y + Math.sin(a) * r * 0.76); } d += 'Z '; for (k = 0; k < 5; k++) { a = -1.57 + k * 1.2566; d += poly([[x + Math.cos(a) * r * 0.74, y + Math.sin(a) * r * 0.74], [x + Math.cos(a + 0.34) * r * 0.98, y + Math.sin(a + 0.34) * r * 0.98], [x + Math.cos(a) * r * 1.1, y + Math.sin(a) * r * 1.1], [x + Math.cos(a - 0.34) * r * 0.98, y + Math.sin(a - 0.34) * r * 0.98]]); e += seg(x + Math.cos(a + 0.34) * r * 0.96, y + Math.sin(a + 0.34) * r * 0.96, x + Math.cos(a + 0.92) * r * 0.96, y + Math.sin(a + 0.92) * r * 0.96); } q_p(L, c, Q.wh); q_clip(L, c, function () { q_p(L, d, Q.ink); q_k(L, e, Q.ink, n1(r * 0.07)); q_p(L, 'M' + PT(x + r, y - r) + 'Q' + PT(x + r * 0.7, y + r * 0.7) + ' ' + PT(x - r * 0.8, y + r * 0.7) + 'L' + PT(x - r, y + r * 1.2) + 'L' + PT(x + r * 1.2, y + r * 1.2) + 'Z', Q.ink, 'opacity="0.2"'); }); }
+// treetops seen from far off: three rounded humps with a hollow foot
+function brazil_crown(x, y, r, rnd) { var a = r * (0.42 + rnd() * 0.18), b = r * (0.6 + rnd() * 0.2), c = r * (0.4 + rnd() * 0.18), w = a + b + c; return 'M' + PT(x - w, y) + 'a' + n1(a) + ' ' + n1(a) + ' 0 0 1 ' + PT(a * 1.9, -a * 0.5) + 'a' + n1(b) + ' ' + n1(b) + ' 0 1 1 ' + PT(b * 1.7, b * 0.1) + 'a' + n1(c) + ' ' + n1(c) + ' 0 0 1 ' + PT(c * 1.7, c * 0.9) + 'Q' + PT(x, y + r * 0.42) + ' ' + PT(x - w, y) + 'Z '; }
 
 // Brazil
-var brazil_C = {
-  L: {glow: 'rgba(255,246,222,0.22)', far: '#A6C8DE', haze: 'rgba(246,250,248,0.55)', water: '#3F9CC6',
-    nit: '#9EC0D2', ridge: '#79A88C', rock: '#A9AAB2', hill: '#5F9A5A', clump: '#528E54', loaf: '#A6A8B2', lshade: '#868B9A', lveg: '#5E9656', streak: 'rgba(74,78,96,0.34)', star: 'rgba(255,255,255,0)',
-    fav: ['#FFF9EE', '#F28A4E', '#F2708C', '#FFCB3A', '#2EC2AE', '#4A9CEA', '#A584E0'], ink: '#43465E', shine: 'rgba(255,255,255,0.75)', wire: 'rgba(44,44,56,0.7)',
-    sand: '#F6D79A', wet: '#E6BE7E', wood: '#B09C86', dleaf: '#2E6A3E', leaf: '#3E9C4A', warm: '#E8462E', nk: '#1E2350', lite: '#FFD23A', vein: 'rgba(255,255,255,0.9)', line: 'rgba(70,52,40,0.4)'},
-  D: {glow: 'rgba(170,150,230,0.16)', far: '#2E3466', haze: 'rgba(110,90,160,0.3)', water: '#24356A',
-    nit: '#2C3264', ridge: '#22345A', rock: '#4A4E70', hill: '#1E3448', clump: '#1A2E40', loaf: '#4C5072', lshade: '#3A3D5E', lveg: '#1E3446', streak: 'rgba(14,16,40,0.4)', star: 'rgba(255,246,226,0.85)',
-    fav: ['#A6A4C6', '#8A5866', '#8E5478', '#9A8452', '#357080', '#3A5A96', '#64549A'], ink: '#14152A', shine: 'rgba(190,200,255,0.3)', wire: 'rgba(200,200,230,0.4)',
-    sand: '#8A7A86', wet: '#6E6276', wood: '#4E3E4A', dleaf: '#10241E', leaf: '#1E3E30', warm: '#A8403A', nk: '#100E1A', lite: '#E0B850', vein: 'rgba(230,230,250,0.75)', line: 'rgba(10,8,24,0.45)'}
-};
 SCENES.brazil = function (W, H, dk, rnd) {
-  var ph = H > W, far = Lay(14), bg = Lay(1.2), mid = Lay(0), near = Lay(0), C = brazil_C[dk ? 'D' : 'L'], i, k, x, y;
+  var ph = H > W, far = Lay(0), bg = Lay(0.4), mid = Lay(0), near = Lay(0), Q = brazil_Q[dk ? 'D' : 'L'], C = brazil_C[dk ? 'D' : 'L'], sr = SR(4411), i, k, x, y;
   var S = ph ? Math.min(1, W / 390) * 0.78 : Math.max(0.6, Math.min(1.15, H / 800));
-  var sky = dk ? 'linear-gradient(180deg,#0C1838 0%,#1E2C5E 46%,#6A3A5E 78%,#4A3058 100%)' : 'linear-gradient(180deg,#7CC6F0 0%,#D4EEF8 48%,#FCE8C4 76%,#F8E0B8 100%)';
-  var hz = H * (ph ? 0.565 : 0.6), moon = [W * (ph ? 0.17 : 0.3), H * (ph ? 0.14 : 0.2), (ph ? 20 : 28) * (ph ? 1 : S)];
-  // far: a soft glow, the bay's water
-  add(far, 'a', brazil_e(dk ? moon[0] : W * 0.62, dk ? moon[1] : H * 0.32, W * (ph ? 0.5 : 0.3), H * 0.18), C.glow);
-  add(far, 'b', rect(-60, hz - 40, W + 120, H - hz + 100), C.water);
-  add(far, 'c', brazil_e(W * 0.5, hz - H * 0.012, W * 0.75, H * 0.035), C.haze);
+  var sky = dk ? 'linear-gradient(180deg,#0B1636 0%,#1D2B5E 44%,#54407A 66%,#4A3058 100%)' : 'linear-gradient(180deg,#6FC0EE 0%,#BCE3F6 40%,#F2F1E2 62%,#F8E0B8 100%)';
+  var hz = H * (ph ? 0.565 : 0.6), moon = [W * (ph ? 0.17 : 0.3), H * (ph ? 0.14 : 0.2), (ph ? 19 : 26) * (ph ? 1 : S)];
+  if (dk) q_glow(far, moon[0], moon[1], moon[2] * 9, '#8E9CF0', 0.3);
   // the hills of Niteroi across the mouth of the bay, low and pale
   var NIT = brazil_spline(ph ? [[W * 0.5, hz + 1], [W * 0.6, H * 0.535], [W * 0.75, H * 0.548], [W * 0.9, H * 0.53], [W + 60, H * 0.545]] : [[W * 0.6, hz + 1], [W * 0.7, H * 0.56], [W * 0.8, H * 0.548], [W * 0.88, H * 0.565], [W * 0.95, H * 0.54], [W + 60, H * 0.55]], 8);
-  add(bg, 'a', brazil_pg(NIT.concat([[W + 60, hz + 2], [NIT[0][0], hz + 2]])), C.nit);
-  // Corcovado: a steep granite peak with bare rock faces on its flanks
+  q_p(bg, brazil_pg(NIT.concat([[W + 60, hz + 2], [NIT[0][0], hz + 2]])), q_lin(bg, 0, H * 0.53, 0, hz, [[0, Q.n0], [1, Q.n1]]));
+  // Corcovado: a steep granite peak, forested up to its bare rock faces
   var RG = brazil_spline(ph ? [[-60, H * 0.33], [W * 0.08, H * 0.3], [W * 0.18, H * 0.255], [W * 0.27, H * 0.21], [W * 0.33, H * 0.188], [W * 0.37, H * 0.186], [W * 0.42, H * 0.205], [W * 0.49, H * 0.28], [W * 0.56, H * 0.37], [W * 0.64, H * 0.45], [W * 0.72, H * 0.52], [W * 0.8, hz + 1]]
     : [[-60, H * 0.31], [W * 0.08, H * 0.29], [W * 0.2, H * 0.33], [W * 0.32, H * 0.35], [W * 0.43, H * 0.31], [W * 0.51, H * 0.25], [W * 0.56, H * 0.205], [W * 0.585, H * 0.19], [W * 0.61, H * 0.193], [W * 0.635, H * 0.225], [W * 0.665, H * 0.31], [W * 0.7, H * 0.4], [W * 0.75, H * 0.5], [W * 0.8, hz + 1]], 8);
-  add(bg, 'b', brazil_pg(RG.concat([[RG[RG.length - 1][0], hz + 2], [-60, hz + 2]])), C.ridge);
-  var sum = RG.reduce(function (m, p) { return p[1] < m[1] ? p : m; }, [0, 1e9]);
-  var rock = '';
-  (ph ? [[W * 0.24, W * 0.47, 0.11]] : [[W * 0.5, W * 0.665, 0.14], [W * 0.42, W * 0.48, 0.04]]).forEach(function (q, n) { var top = [], bot = [];
-    for (x = q[0]; x <= q[1]; x += 4) { var u = (x - q[0]) / (q[1] - q[0]), taper = Math.pow(Math.sin(Math.PI * u), 0.6), yy = brazil_yAt(RG, x); top.push([x, yy - 1]);
-      bot.unshift([x, yy + H * q[2] * taper * (0.7 + 0.3 * Math.sin(x * 0.025 + n)) + Math.abs(Math.sin(x * 0.09)) * 5 * S]); }
-    rock += brazil_pg(top.concat(bot)); });
-  add(bg, 'c', rock, C.rock);
-  // Sugarloaf: the granite dome, shaded on its east side, streaked by rain
-  var sx = W * (ph ? 0.8 : 0.87), stop = H * (ph ? 0.29 : 0.13), wl = W * (ph ? 0.15 : 0.08), wr = W * (ph ? 0.19 : 0.1), sh = hz - stop, lean = (ph ? 10 : 16) * S;
-  var LF = brazil_dome(sx, hz + 2, stop, wl, wr, lean, 2.3, 0.58, 0.17, ph ? 90 : 140);
-  add(bg, 'd', brazil_pg(LF), C.loaf);
-  var midX = function (yy) { return sx - lean * (1 - (yy - stop) / sh); }, half = function (yy, side) { var pts = side < 0 ? LF.slice(0, Math.ceil(LF.length / 2) + 1) : LF.slice(Math.floor(LF.length / 2)); var xx = side < 0 ? pts.reduce(function (m, p) { return p[1] <= yy && p[0] < m ? p[0] : m; }, midX(yy)) : pts.reduce(function (m, p) { return p[1] <= yy && p[0] > m ? p[0] : m; }, midX(yy)); return Math.abs(xx - midX(yy)); };
-  var shade = [], inner = [];
-  LF.forEach(function (p) { if (p[0] > midX(p[1]) + wr * 0.12) shade.push(p); });
-  for (i = 20; i >= 0; i--) { var tt = i / 20, yy2 = stop + sh * 0.04 + (hz + 2 - stop - sh * 0.04) * tt; inner.push([midX(yy2) + wr * (0.14 + 0.3 * tt) + Math.sin(tt * 14) * wr * 0.025, yy2]); }
-  add(bg, 'e', brazil_pg(shade.concat(inner)), C.lshade);
-  var streak = '', raws = [], cc = [], cl = function (x2, y2, r2) { cc.push([x2, y2, r2]); return brazil_c(x2, y2, r2); };
-  [-0.82, -0.66, -0.5, -0.36, -0.22, -0.1, 0.04, 0.16, 0.28, 0.4, 0.52, 0.64, 0.76, 0.86].forEach(function (u, n) { var pts = [], y0 = stop + sh * (0.06 + Math.abs(u) * 0.22 + hash(n) * 0.06), y1 = stop + sh * (0.5 + hash(n + 3) * 0.28);
-    for (y = y0; y < y1; y += 6) { var xx = midX(y) + u * half(y, u < 0 ? -1 : 1) * (0.94 - 0.05 * Math.abs(u)) + Math.sin(y * 0.05 + n) * 1.5; pts.push([xx, y]); }
-    if (pts.length > 2) raws.push(pts); });
-
-  var vegY = function (xx) { var u = (xx - sx) / (xx < sx ? wl : wr); return hz - sh * (0.17 + 0.05 * Math.sin(xx * 0.06) + 0.03 * Math.sin(xx * 0.17) + (u > 0.35 ? 0.14 * Math.min(1, (u - 0.35) * 1.4) : 0)); }, vt = [], veg = '';
-  for (x = LF[0][0]; x <= LF[LF.length - 1][0]; x += 4) { var oy = brazil_yAt(LF, x); vt.push([x, Math.max(oy, vegY(x)) + (oy < vegY(x) ? Math.abs(Math.sin(x * 0.33)) * 3 * S : 0)]); }
-  veg += brazil_pg(vt.concat([[LF[LF.length - 1][0], hz + 3], [LF[0][0], hz + 3]]));
-  for (k = 0; k < (ph ? 16 : 26); k++) { var vx = sx + (hash(k * 3.7) * 2 - 1) * wr * 0.8, vy = stop + sh * (0.2 + hash(k * 5.1) * 0.5); if (vy > brazil_yAt(LF, vx) + 8 * S && vy < vegY(vx)) { var vr = (3 + hash(k) * 5) * S; veg += brazil_e(vx, vy, vr, (1.6 + hash(k + 1) * 2) * S); cc.push([vx, vy, vr]); } }
-  // Morro da Urca in front of Sugarloaf, forested (in the same green as Sugarloaf's foot)
-  var ux = W * (ph ? 0.6 : 0.735), utop = H * (ph ? 0.46 : 0.44), UR = brazil_dome(ux, hz + 2, utop, W * (ph ? 0.16 : 0.075), W * (ph ? 0.12 : 0.06), -6 * S, 2.6, 0.85, 0.3, ph ? 60 : 90);
-  veg += brazil_pg(UR);
-  UR.forEach(function (p, n) { if (n % 3 === 0 && p[1] < hz - 10 * S) veg += brazil_c(p[0], p[1] + 4 * S, (5 + hash(n + 9) * 5) * S); });
-  add(bg, 'f', veg, C.lveg);
-  // the favela's hill in front of Corcovado, green, with tree crowns along its top
+  q_p(bg, brazil_pg(RG.concat([[RG[RG.length - 1][0], hz + 2], [-60, hz + 2]])), q_lin(bg, 0, H * 0.2, 0, hz, [[0, Q.r0], [1, Q.r1]]));
+  var sum = RG.reduce(function (m, p) { return p[1] < m[1] ? p : m; }, [0, 1e9]), tops = [];
+  // the favela's hill in front of it, and the Sugarloaf with the lower Morro da Urca at its side
   var FH = brazil_spline(ph ? [[-60, H * 0.395], [W * 0.1, H * 0.385], [W * 0.22, H * 0.41], [W * 0.34, H * 0.455], [W * 0.45, H * 0.51], [W * 0.53, hz + 2]]
     : [[-60, H * 0.345], [W * 0.05, H * 0.325], [W * 0.13, H * 0.34], [W * 0.23, H * 0.38], [W * 0.33, H * 0.42], [W * 0.43, H * 0.47], [W * 0.51, H * 0.53], [W * 0.57, hz + 2]], 8);
-  var hill = brazil_pg(FH.concat([[FH[FH.length - 1][0], hz + 2], [-60, hz + 2]]));
-  FH.forEach(function (p, n) { if (n % 2 === 0 && p[1] < hz - 14 * S) hill += brazil_c(p[0], p[1] + 3 * S, (5 + hash(n + 0.3) * 6) * S); });
-  add(bg, 'g', hill, C.hill);
-  var clump = '';
-  spread(-20, H * 0.2, W * 0.75, hz - H * 0.2, (ph ? 16 : 22), (ph ? 14 : 18), rnd, 1).forEach(function (c) { var r = (4 + c.r * 7) * S, fy = brazil_yIn(FH, c.x), ry = brazil_yIn(RG, c.x);
-    if (c.q < 0.5 && c.y > fy + r * 1.4 && c.y < hz - r) clump += cl(c.x, c.y, r) + cl(c.x + r * 0.9, c.y + r * 0.35, r * 0.75) + cl(c.x - r * 0.8, c.y + r * 0.4, r * 0.65);
-    else if (c.q < 0.14 && c.y > ry + r * 2 && c.y < fy - r && c.y > ry + H * 0.1) clump += cl(c.x, c.y, r * 0.8); });
-  spread(UR[0][0], utop, UR[UR.length - 1][0] - UR[0][0], hz - utop, 14 * S + 6, 12 * S + 4, rnd, 1).forEach(function (c) { var r = (3 + c.r * 5) * S; if (c.q < 0.55 && c.y > brazil_yAt(UR, c.x) + r * 1.6 && c.y < hz - r * 0.5) clump += cl(c.x, c.y, r) + cl(c.x + r * 0.85, c.y + r * 0.3, r * 0.7) + cl(c.x - r * 0.8, c.y + r * 0.35, r * 0.6); });
-  var bare = (ph ? [[W * 0.24, W * 0.47, 0.11]] : [[W * 0.5, W * 0.665, 0.14], [W * 0.42, W * 0.48, 0.04]]), onRock = function (x2, y2) { return bare.some(function (q) { return x2 > q[0] - 4 * S && x2 < q[1] + 4 * S && y2 < brazil_yAt(RG, x2) + H * q[2] + 8 * S; }); };
-  var crowns = ''; RG.forEach(function (p, n) { if (n % 2 || p[0] > W * (ph ? 0.5 : 0.68) || Math.abs(p[0] - sum[0]) < 40 * S || onRock(p[0], p[1] + 2) || p[1] > hz - 10 * S) return; crowns += cl(p[0], p[1] + 3 * S, (4 + hash(n + 0.7) * 5) * S); });
-  add(bg, 'b', crowns);
-  spread(-20, H * 0.15, W * (ph ? 0.5 : 0.68), hz - H * 0.15, (ph ? 14 : 18), (ph ? 12 : 14), rnd, 1).forEach(function (c) { var r = (3 + c.r * 5) * S, ry = brazil_yIn(RG, c.x), fy = brazil_yIn(FH, c.x);
-    if (c.q < 0.45 && c.y > ry + r * 1.6 && c.y < Math.min(fy, hz) - r * 0.5 && !onRock(c.x, c.y) && Math.hypot(c.x - sum[0], c.y - sum[1]) > 50 * S) clump += cl(c.x, c.y, r) + cl(c.x + r * 0.8, c.y + r * 0.3, r * 0.7) + cl(c.x - r * 0.75, c.y + r * 0.35, r * 0.6); });
-  for (k = 0; k < (ph ? 7 : 12); k++) { var gx = W * (ph ? 0.03 + k * 0.07 : 0.02 + k * 0.055) + hash(k * 2.7) * 12 * S, gy0 = brazil_yAt(RG, gx) + 6 * S, glen = H * (0.05 + hash(k * 4.1) * 0.06), gp = [];
-    if (gx > W * (ph ? 0.5 : 0.68) || Math.abs(gx - sum[0]) < 40 * S) continue;
-    for (var gu = 0; gu <= 1.001; gu += 0.125) { var gxx = gx + Math.sin(gu * 4 + k) * 3 * S + gu * (gx < sum[0] ? -8 : 8) * S, gyy = gy0 + glen * gu; if (gyy > hz - 4) break; gp.push([gxx, gyy]); }
-    if (gp.length > 2 && !onRock(gp[0][0], gp[0][1])) raws.push(gp); }
-  bare.forEach(function (q, n) { for (k = 0; k < 4; k++) { var cxr = q[0] + (q[1] - q[0]) * (0.2 + k * 0.2), cy0 = brazil_yAt(RG, cxr) + 3 * S, cl = H * q[2] * (0.35 + hash(k + n * 7) * 0.4); raws.push([[cxr, cy0], [cxr + 2 * S, cy0 + cl * 0.5], [cxr + 0.5 * S, cy0 + cl]]); } });
-  add(bg, 'h', clump, C.clump);
-  var hid = function (x2, y2) { return y2 > brazil_yIn(FH, x2) - 2 * S || y2 > brazil_yIn(UR, x2) - 2 * S || (x2 > LF[0][0] && x2 < LF[LF.length - 1][0] && y2 > vegY(x2) - 3 * S) || cc.some(function (c) { return Math.hypot(x2 - c[0], y2 - c[1]) < c[2] + 2 * S; }); };
-  raws.forEach(function (pts) { var run = []; pts.concat([null]).forEach(function (q) { if (q && !hid(q[0], q[1])) { run.push(q); return; } if (run.length > 1) streak += pline(run); run = []; }); });
-  stk(bg, 's', streak, C.streak, ph ? 1.4 : 2.2);
-  if (dk) { var stars = ''; spread(0, 0, W, hz * 0.85, 40, 36, rnd, 1).forEach(function (c) { var hy = Math.min(brazil_yIn(RG, c.x), brazil_yIn(LF, c.x), brazil_yIn(NIT, c.x));
-    if (c.q < 0.5 && Math.hypot(c.x - moon[0], c.y - moon[1]) > moon[2] * 2.4 && c.y < hy - 8 && Math.hypot(c.x - sum[0], c.y - sum[1]) > 50 * S) stars += seg(c.x, c.y, c.x + 0.1, c.y); }); stk(bg, 't', stars, C.star, 1.5 + rnd()); }
-  var horizon = [];
-  for (x = -60; x <= W + 60; x += 6) horizon.push([x, Math.min(hz, brazil_yIn(RG, x), brazil_yIn(FH, x), brazil_yIn(LF, x), brazil_yIn(UR, x), brazil_yIn(NIT, x)) + 1]);
+  var sx = W * (ph ? 0.8 : 0.87), stop = H * (ph ? 0.29 : 0.13), wl = W * (ph ? 0.15 : 0.08), wr = W * (ph ? 0.19 : 0.1), sh = hz - stop, lean = (ph ? 10 : 16) * S;
+  var LF = brazil_dome(sx, hz + 2, stop, wl, wr, lean, 2.3, 0.58, 0.17, ph ? 90 : 140);
+  var ux = W * (ph ? 0.6 : 0.735), utop = H * (ph ? 0.46 : 0.44), UR = brazil_dome(ux, hz + 2, utop, W * (ph ? 0.16 : 0.075), W * (ph ? 0.12 : 0.06), -6 * S, 2.6, 0.85, 0.3, ph ? 60 : 90);
+  // the bare rock: how far down it reaches at x (0 outside it)
+  var bare = ph ? [[W * 0.2, W * 0.52, 0.12]] : [[W * 0.49, W * 0.69, 0.155], [W * 0.415, W * 0.485, 0.045]], rockY = function (xx) { var m = 0; bare.forEach(function (q, n) { var u = (xx - q[0]) / (q[1] - q[0]); if (u <= 0 || u >= 1) return; var tp = Math.pow(Math.sin(Math.PI * Math.pow(u, 1.15)), 0.9); m = Math.max(m, H * q[2] * tp * (0.74 + 0.26 * Math.sin(xx * 0.028 / S + n * 2)) + Math.abs(Math.sin(xx * 0.075 / S)) * 7 * S * tp); }); return m; };
+  bare.forEach(function (q, n) { var top = [], bot = [], sd = [], st = '', lt = ''; for (x = q[0]; x <= q[1]; x += 5) { var ry = brazil_yAt(RG, x), dn = rockY(x); top.push([x, ry - 0.5]); bot.unshift([x, ry + dn]); }
+    var mx = n ? (q[0] + q[1]) / 2 : sum[0]; q_p(bg, brazil_pg(top.concat(bot)), q_lin(bg, q[0], 0, q[1], 0, [[0, Q.k1], [0.42, Q.k2], [0.62, Q.k1], [1, Q.k0]]));
+    top.forEach(function (p) { if (p[0] >= mx + 6 * S) sd.push(p); }); if (sd.length > 2 && !n) { var bk = []; for (k = 7; k >= 0; k--) { var t = k / 7, xx = mx + 6 * S + (q[1] - mx) * 0.36 * t + (k % 2 ? 5 : -3) * S; bk.push([xx, brazil_yAt(RG, xx) + rockY(xx) * t]); } var bt = bot.filter(function (p) { return p[0] > bk[0][0]; }); q_p(bg, brazil_pg(sd.concat(bt, bk)), Q.k0, 'opacity="0.55"'); }
+    for (k = 1; k < (n ? 5 : 11); k++) { var u = k / (n ? 5 : 11) + (hash(k + n * 9) - 0.5) * 0.05, cx = q[0] + (q[1] - q[0]) * u, y0 = brazil_yAt(RG, cx) + (4 + hash(k) * 10) * S, ln = Math.max(0, rockY(cx) * (0.4 + hash(k * 2.7) * 0.45)), dr = (cx - mx) / (q[1] - q[0]) * 12 * S, wv = (1.2 + hash(k + 4) * 2.4) * S, d = 'M' + PT(cx, y0) + 'Q' + PT(cx + dr * 0.3 - wv * 1.6, y0 + ln * 0.4) + ' ' + PT(cx + dr, y0 + ln) + 'Q' + PT(cx + dr * 0.5 + wv * 1.6, y0 + ln * 0.5) + ' ' + PT(cx, y0) + 'Z '; if (ln < 10 * S) continue; if (k % 3 === 1 && k > 1 && cx < mx) lt += d; else st += d; } q_p(bg, st, Q.k0, 'opacity="0.6"'); q_p(bg, lt, '#FFFFFF', 'opacity="' + (dk ? 0.1 : 0.32) + '"'); });
+  // its forest: treetops row by row, thinner higher up, none on the rock
+  var rows = function (Hh, x0, x1, size, lim, c0, c1, cl) { if (!ANIM) size *= 1.3; for (var yy = H * 0.18, n = 0; yy < hz + size * 0.4; yy += size * 1.02, n++) { var f = Math.max(0, Math.min(1, (yy - H * 0.24) / (hz - H * 0.24))), b = mix(c0, c1, f), T = ['', '', ''], li = ''; for (var xx = x0 + (n % 2) * size * 0.7; xx < x1; xx += size * (1.15 + sr() * 0.7)) { var r = size * (0.62 + sr() * 0.5), y9 = yy + (sr() - 0.5) * size * 0.6; if (y9 - r * 1.7 < brazil_yIn(Hh, xx) || y9 - r * 1.3 < Math.max(brazil_yIn(Hh, xx - r), brazil_yIn(Hh, xx + r)) || lim(xx, y9, r)) continue; T[Math.floor(sr() * 3)] += 'M' + PT(xx, y9) + 'a' + n1(r) + ' ' + n1(r) + ' 0 1 1 .1 0Z'; if (sr() < 0.5) li += 'M' + PT(xx - r * 0.93, y9 - r * 0.72) + 'a' + n1(r) + ' ' + n1(r) + ' 0 0 1 ' + PT(r * 1.3, -r * 1.22) + 'a' + n1(r * 1.35) + ' ' + n1(r * 1.35) + ' 0 0 0 ' + PT(-r * 1.3, r * 1.22) + 'Z'; }
+    q_p(bg, T[0], mix(b, cl[0], 0.3)); q_p(bg, T[1], b); q_p(bg, T[2], mix(b, cl[1], 0.22)); q_p(bg, li, mix(b, cl[1], 0.42)); } };
+  rows(RG, -20, W * 0.8, (ph ? 9 : 12) * S, function (xx, yy, r) { return yy - r > brazil_yIn(FH, xx) + 6 || yy - r > brazil_yIn(UR, xx) + 6 || (rockY(xx) > 3 && yy - r * 1.25 < brazil_yAt(RG, xx) + rockY(xx)); }, Q.r0, mix(Q.r0, Q.r1, 0.75), [Q.rc, Q.rl]);
+  var edge = ''; for (x = -30; x < W * (ph ? 0.8 : 0.8); x += (6 + hash(x) * 7) * S) { var er = (3 + hash(x + 3) * 3.6) * S, ey = brazil_yAt(RG, x); if (rockY(x) > 6 * S || rockY(x + er) > 6 * S || rockY(x - er) > 6 * S || ey > hz - 6) continue; edge += circ(x, ey + er * 0.4, er); tops.push([x, ey + er * 0.4, er]); } q_p(bg, edge, Q.r0);
+  // the Sugarloaf: lit from the left, streaked by rain, green on its ledges
+  var midX = function (yy) { return sx - lean * (1 - (yy - stop) / sh); }, half = function (yy, side) { var pts = side < 0 ? LF.slice(0, Math.ceil(LF.length / 2) + 1) : LF.slice(Math.floor(LF.length / 2)), xx = side < 0 ? pts.reduce(function (m, p) { return p[1] <= yy && p[0] < m ? p[0] : m; }, midX(yy)) : pts.reduce(function (m, p) { return p[1] <= yy && p[0] > m ? p[0] : m; }, midX(yy)); return Math.abs(xx - midX(yy)); };
+  q_p(bg, brazil_pg(LF), q_lin(bg, sx - wl, 0, sx + wr, 0, [[0, Q.l1], [0.2, Q.l2], [0.5, Q.l1], [1, Q.l0]]));
+  [[0.1, 0.36, 0.45], [0.42, 0.3, 0.6]].forEach(function (z) { var shd = [], inn = []; LF.forEach(function (p) { if (p[0] > midX(p[1]) + half(p[1], 1) * z[0] && p[0] > midX(p[1]) + 4 * S && p[1] < hz) shd.push(p); }); for (i = 14; i >= 0; i--) { var tt = i / 14, yy = stop + sh * 0.02 + sh * 0.98 * tt; inn.push([midX(yy) + half(yy, 1) * (z[0] + z[1] * tt * 0.7) + (Math.sin(i * 1.9 + z[0] * 9) * 5) * S, yy]); } q_p(bg, brazil_pg(shd.concat(inn)), Q.l0, 'opacity="' + z[2] + '"'); });
+  var sd2 = '', sl = '', leds = '', ledl = ''; [-0.86, -0.7, -0.56, -0.43, -0.3, -0.19, -0.08, 0.05, 0.17, 0.3, 0.43, 0.56, 0.7, 0.84].forEach(function (u, n) { var y0 = stop + sh * (0.05 + Math.abs(u) * Math.abs(u) * 0.3 + hash(n) * 0.09), y1 = stop + sh * (0.44 + hash(n + 3) * 0.34), A = [], B = [], wv = (0.9 + hash(n + 6) * 1.9) * S; for (k = 0; k <= 5; k++) { var t = k / 5, yy = lerp(y0, y1, t), xx = midX(yy) + u * half(yy, u < 0 ? -1 : 1) * 0.94 + Math.sin(yy * 0.045 + n * 2) * 1.8 * S, w = wv * Math.sin(Math.PI * (0.12 + t * 0.86)); A.push([xx - w, yy]); B.unshift([xx + w, yy]); } if (n % 4 === 1 && u < 0.3) sl += q_smooth(A.concat(B), true); else sd2 += q_smooth(A.concat(B), true); }); q_p(bg, sd2, Q.l0, 'opacity="' + (dk ? 0.7 : 0.6) + '"'); q_p(bg, sl, '#FFFFFF', 'opacity="' + (dk ? 0.08 : 0.3) + '"');
+  for (k = 0; k < (ph ? 12 : 20); k++) { var lu = hash(k * 3.7) * 1.7 - 0.85, ly = stop + sh * (0.22 + hash(k * 5.1) * 0.5), lx = midX(ly) + lu * half(ly, lu < 0 ? -1 : 1) * 0.92, n2 = 1 + Math.floor(hash(k + 8) * 3); for (i = 0; i < n2; i++) { var r3 = (2.4 + hash(k * 3 + i) * 2.6) * S; leds += brazil_crown(lx + i * r3 * 1.9, ly + i * r3 * 0.5 * (lu < 0 ? -1 : 1), r3, sr); if (i % 2 === 0) ledl += brazil_crown(lx + i * r3 * 1.9 - r3 * 0.2, ly + i * r3 * 0.5 * (lu < 0 ? -1 : 1) - r3 * 0.26, r3 * 0.5, sr); } } q_p(bg, leds, Q.v1); q_p(bg, ledl, Q.v2);
+  // the forest round its foot, with an uneven top edge
+  var vegY = function (xx) { var u = (xx - sx) / (xx < sx ? wl : wr); return hz - sh * (0.15 + 0.028 * Math.sin(xx * 0.034 / S + 1) + 0.014 * Math.sin(xx * 0.09 / S) + (u > 0.3 ? 0.1 * Math.min(1, (u - 0.3) * 1.3) : 0)); }, vt = [], vE = ''; for (x = LF[0][0]; x <= LF[LF.length - 1][0]; x += 5) vt.push([x, Math.max(brazil_yAt(LF, x), vegY(x))]);
+  q_p(bg, brazil_pg(vt.concat([[LF[LF.length - 1][0], hz + 2], [LF[0][0], hz + 2]])), q_lin(bg, 0, hz - sh * 0.24, 0, hz, [[0, Q.v1], [1, Q.v0]])); for (i = 0; i < vt.length; i += 1 + Math.round(sr())) { var vr = (3.4 + sr() * 4.4) * S; if (vt[i][1] > hz - 8 * S) continue; if (vt[i][1] < brazil_yAt(LF, vt[i][0]) + 2) { vr *= 0.7; tops.push([vt[i][0], vt[i][1] + vr * 0.4, vr]); } vE += circ(vt[i][0], vt[i][1] + vr * 0.4, vr); } q_p(bg, vE, Q.v1);
+  rows(vt, LF[0][0], LF[LF.length - 1][0], (ph ? 7 : 9.5) * S, function (xx, yy, r) { return yy - r > brazil_yIn(UR, xx) + 6; }, Q.v1, mix(Q.v1, Q.v0, 0.8), [Q.v0, Q.v2]);
+  q_p(bg, brazil_pg(UR), q_lin(bg, 0, utop, 0, hz, [[0, Q.v1], [1, Q.v0]])); vE = ''; UR.forEach(function (p, n) { if (n % 2 === 0 && p[1] < hz - 8 * S) { var r = (4 + hash(n + 9) * 4.4) * S; vE += circ(p[0], p[1] + r * 0.4, r); tops.push([p[0], p[1] + r * 0.4, r]); } }); q_p(bg, vE, Q.v1);
+  rows(UR, UR[0][0], UR[UR.length - 1][0], (ph ? 7.6 : 10.5) * S, function () { return false; }, Q.v1, mix(Q.v1, Q.v0, 0.8), [Q.v0, Q.v2]);
+  // the green of the favela's hill
+  q_p(bg, brazil_pg(FH.concat([[FH[FH.length - 1][0], hz + 2], [-60, hz + 2]])), q_lin(bg, 0, H * 0.33, 0, hz, [[0, Q.v1], [1, Q.v0]])); vE = ''; FH.forEach(function (p, n) { if (n % 2 === 0 && p[1] < hz - 10 * S) { var r = (4 + hash(n + 0.3) * 4) * S; vE += circ(p[0], p[1] + r * 0.4, r); tops.push([p[0], p[1] + r * 0.4, r]); } }); q_p(bg, vE, Q.v1); rows(FH, W * (ph ? 0.3 : 0.36), FH[FH.length - 1][0], (ph ? 8 : 11) * S, function () { return false; }, Q.v1, mix(Q.v1, Q.v0, 0.8), [Q.v0, Q.v2]);
+  // the outline of all of it against the sky, treetops included: clouds, moon and sunset stay behind this line
+  var horizon = []; for (x = -60; x <= W + 60; x += 3) { var hy = Math.min(hz, brazil_yIn(RG, x), brazil_yIn(FH, x), brazil_yIn(LF, x), brazil_yIn(UR, x), brazil_yIn(NIT, x)); tops.forEach(function (q) { var e = Math.abs(x - q[0]); if (e < q[2]) hy = Math.min(hy, q[1] - Math.sqrt(q[2] * q[2] - e * e)); }); horizon.push([x, hy + 0.6]); }
+  var skyAt = function (xx) { return horizon[Math.max(0, Math.min(horizon.length - 1, Math.round((xx + 60) / 3)))][1]; };
+  if (dk) { var s1 = '', s2 = ''; spread(0, 0, W, hz * 0.85, 40, 36, rnd, 1).forEach(function (c) { if (c.q < 0.5 && Math.hypot(c.x - moon[0], c.y - moon[1]) > moon[2] * 2 && c.y < skyAt(c.x) - 8 && Math.hypot(c.x - sum[0], c.y - sum[1] + 30 * S) > 50 * S) { if (c.r < 0.7) s1 += circ(c.x, c.y, 0.6 + c.r * 0.4); else s2 += circ(c.x, c.y, 1.3); } }); q_p(far, s1, '#C8D0FF', 'opacity="0.75"'); q_p(far, s2, '#FFF3DA'); }
+  if (!ANIM) { if (dk) q_moon(far, moon[0], moon[1], moon[2], {f: '#FFF3D2', s: '#E8D2A2', g: '#FFEFC4'}, 0.3); [[0.72, 0.075, 150], [0.4, 0.13, 110], [0.12, 0.1, 130]].forEach(function (c) { q_cloud(far, W * c[0], H * c[1], c[2] * S, sr, dk ? {hi: '#5A5C94', mid: '#4A4C84', low: '#363A70'} : {hi: '#FFFFFF', mid: '#F4F8FC', low: '#C6DCEC'}); }); }
 
-  // mid: Christ the Redeemer, the favela, the cable car stations and wires
-  var ink = '', shine = '', wire = '';
-  var cs = (ph ? 1.35 : 1.8) * S, christ = [sum[0], sum[1] + 0.4 * cs, cs], fav = C.fav.map(function () { return ''; });
-  if (!ANIM) fav[0] += brazil_christ(christ[0], christ[1], cs) + brazil_pg([[sum[0] - 8 * cs, sum[1] + 4 * cs], [sum[0] + 8 * cs, sum[1] + 4 * cs], [sum[0] + 6 * cs, sum[1] + 0.5 * cs], [sum[0] - 6 * cs, sum[1] + 0.5 * cs]]);
-  var favEnd = ph ? W * 0.5 : W * 0.545, FV = brazil_favela(FH, -14, favEnd, hz - 1.5 * S, (ph ? 1.3 : 1.65) * S, ph), wins = FV.wins;
-  if (!ANIM) { FV.col.forEach(function (d, n) { fav[n] += d; }); ink += FV.ink; wire += FV.line; }
-  ink += rect(-40, hz - 1.6 * S, favEnd + 40, 2.4 * S);
-  var bs = (ph ? 0.75 : 1) * S;
-  // each station sits on the lowest point of the ground under its whole width, so neither end hangs over the slope
+  // the bay: water, the hills' reflection, ripples that grow toward the beach
+  var SH = brazil_spline(ph ? [[-60, H * 0.715], [W * 0.35, H * 0.735], [W * 0.7, H * 0.728], [W + 60, H * 0.7]] : [[-60, H * 0.75], [W * 0.2, H * 0.772], [W * 0.45, H * 0.78], [W * 0.7, H * 0.77], [W * 0.88, H * 0.745], [W + 60, H * 0.72]], 10), shy = brazil_yAt(SH, W * 0.5);
+  var waterPts = [[-60, hz], [W + 60, hz]].concat(SH.slice().reverse()), favEnd = ph ? W * 0.5 : W * 0.545, quay = ph ? favEnd + W * 0.012 : W * 0.645;
+  q_p(mid, rect(-40, hz, W + 80, H - hz), q_lin(mid, 0, hz, 0, shy, [[0, Q.w0], [0.16, Q.w1], [0.55, Q.w2], [0.86, Q.w3], [1, Q.w3]]));
+  var rf = [], rh = function (xx) { return Math.max(0, hz - Math.min(brazil_yIn(UR, xx), brazil_yIn(vt, xx), brazil_yIn(FH, xx))); }; for (x = quay; x <= W + 40; x += 8) { var rr = rh(x); rf.push([x + Math.sin(x * 0.5) * 2, hz + (Math.min(rr, 150 * S) * 0.24 + Math.sin(x * 0.21) * 2.4 * S) * Math.min(1, (x - quay) / (46 * S))]); } q_p(mid, brazil_pg([[quay, hz]].concat(rf, [[W + 40, hz]])), Q.v0, 'opacity="' + (dk ? 0.4 : 0.26) + '"');
+  if (!dk) q_p(mid, rect(-40, hz, quay + 40, 9 * S), Q.k2, 'opacity="0.35"');
+  [[30, 0.16], [18, 0.22], [8, 0.34]].forEach(function (q) { q_p(mid, brazil_pg(brazil_off(SH, -q[0] * S).map(function (p) { return [p[0], p[1] + Math.sin(p[0] * 0.02 + q[0]) * q[0] * 0.16 * S]; }).concat(brazil_off(SH, 4).reverse())), Q.w4, 'opacity="' + q[1] + '"'); });
+  var r1 = '', r2 = ''; for (y = hz + 5 * S; y < H * 0.78; y += (3.4 + (y - hz) * 0.05) * (ph ? 1.2 : 1)) { var f = (y - hz) / (shy - hz); for (x = sr() * 40; x < W; x += (26 + sr() * 70) * (ph ? 0.8 : 1) * (0.7 + f * 0.7)) { var l = (7 + sr() * 13) * (0.5 + f * 1.1) * (ph ? 0.62 : 1), h2 = (0.5 + f * 1.2) * (ph ? 0.8 : 1), yy = y + (sr() - 0.5) * 4; if (yy > brazil_yAt(SH, x) - 9 * S || yy > brazil_yAt(SH, x + l * 2) - 9 * S || sr() < 0.3) continue; var d = 'M' + PT(x, yy) + 'q' + PT(l, -h2 * 1.6) + ' ' + PT(l * 2, 0) + 'q' + PT(-l, h2 * 0.8) + ' ' + PT(-l * 2, 0) + 'Z '; if (sr() < 0.5) r1 += d; else r2 += d; } } q_p(mid, r2, Q.rdk, 'opacity="0.34"'); q_p(mid, r1, Q.rip, 'opacity="' + (dk ? 0.34 : 0.55) + '"');
+  // the shore under the hills: boulders and a line of foam
+  q_k(mid, 'M' + PT(quay - 4, hz + 2.4 * S) + 'Q' + PT(lerp(quay, W, 0.5), hz + 4 * S) + ' ' + PT(W + 40, hz + 2.4 * S), Q.foam, n1(1.5 * S), 'opacity="0.6"'); for (x = quay; x < W + 20; x += (7 + sr() * 16) * S) { var bw = (5 + sr() * 9) * S; q_rock(mid, x, hz + 1.6 * S, bw, bw * (0.42 + sr() * 0.24), sr, [Q.l0, Q.l1, Q.l2]); }
+
+  // Christ the Redeemer, the favela, the cable car stations and wires (the moving picture paints its own)
+  var ink = '', wire = '', cs = (ph ? 1.35 : 1.8) * S, christ = [sum[0], sum[1] + 0.4 * cs, cs], fav = C.fav.map(function () { return ''; }), wins = [], bs = (ph ? 0.75 : 1) * S;
   var footY = function (pts, x0, hw) { var m = -1e9; for (var q = -1; q <= 1.001; q += 0.25) m = Math.max(m, brazil_yAt(pts, x0 + q * hw)); return m; };
-  var s1x = ux + W * (ph ? 0.03 : 0.015), s1y = footY(UR, s1x, 15 * bs) + 2 * S, s2x = midX(stop + sh * 0.03) - wl * 0.18, s2y = footY(LF, s2x, 13 * bs) + 3 * S;
-  if (!ANIM) fav[0] += rect(s1x - 15 * bs, s1y - 12 * bs, 30 * bs, 12 * bs) + rect(s2x - 12 * bs, s2y - 10 * bs, 24 * bs, 10 * bs);
-  if (!ANIM) ink += rect(s1x - 17 * bs, s1y - 14 * bs, 34 * bs, 2.4 * bs) + rect(s2x - 14 * bs, s2y - 12 * bs, 28 * bs, 2.4 * bs);
-  if (!ANIM) [[s1x, s1y, 12], [s2x, s2y, 10]].forEach(function (q) { for (k = 0; k < 4; k++) { var wx = q[0] - q[2] * bs * 0.8 + k * q[2] * bs * 0.45; ink += rect(wx, q[1] - q[2] * bs * 0.7, 3 * bs, 3.6 * bs); wins.push([wx, q[1] - q[2] * bs * 0.7, 3 * bs, 3.6 * bs, 0.05 + k * 0.02]); } });
+  var s1x = ux + W * (ph ? 0.03 : 0.015), s1y = footY(UR, s1x, 15 * bs) + 2 * S, s2x = midX(stop + sh * 0.03) - wl * 0.1, s2y = footY(LF, s2x, 13 * bs) + 3 * S;
   var cab = {x1: s1x + 15 * bs, y1: s1y - 9 * bs, x2: s2x - 12 * bs, y2: s2y - 7 * bs}; cab.sag = Math.hypot(cab.x2 - cab.x1, cab.y2 - cab.y1) * 0.05;
-  var cabAt = function (t, d) { return [cab.x1 + (cab.x2 - cab.x1) * t, cab.y1 + (cab.y2 - cab.y1) * t + cab.sag * 4 * t * (1 - t) + d]; }, cw = [], cw2 = [];
-  for (i = 0; i <= 24; i++) { cw.push(cabAt(i / 24, 0)); cw2.push(cabAt(i / 24, 3 * bs)); }
-  if (!ANIM) wire += pline(cw) + pline(cw2);
-  var SH = brazil_spline(ph ? [[-60, H * 0.715], [W * 0.35, H * 0.735], [W * 0.7, H * 0.728], [W + 60, H * 0.7]] : [[-60, H * 0.75], [W * 0.2, H * 0.772], [W * 0.45, H * 0.78], [W * 0.7, H * 0.77], [W * 0.88, H * 0.745], [W + 60, H * 0.72]], 10);
-  var waterPts = [[-60, hz], [W + 60, hz]].concat(SH.slice().reverse());
-  spread(0, hz + 4, W, (H * 0.78 - hz) * 0.95, ph ? 40 : 64, 12, rnd, 1).forEach(function (c) { var l = (ph ? 6 : 10) + c.r * (ph ? 12 : 26) * (0.5 + (c.y - hz) / (H * 0.2)); if (c.q < 0.55 && c.y < brazil_yAt(SH, c.x) - 8 && c.y < brazil_yAt(SH, c.x + l) - 8) shine += seg(c.x, c.y, c.x + l, c.y); });
-  "abcdefg".split("").forEach(function (key, n) { add(mid, key, fav[n], C.fav[n]); }); add(mid, 'h', ink, C.ink);
-  stk(mid, 's', shine, C.shine, ph ? 1 : 1.4); stk(mid, 't', wire, C.wire, Math.max(0.8, 1.1 * S));
+  if (!ANIM) { var FV = brazil_favela(FH, -14, favEnd, hz - 1.5 * S, (ph ? 1.3 : 1.65) * S, ph), cw = [], cw2 = []; wins = FV.wins; FV.col.forEach(function (d, n) { fav[n] += d; });
+    fav[0] += brazil_christ(christ[0], christ[1], cs) + brazil_pg([[sum[0] - 8 * cs, sum[1] + 4 * cs], [sum[0] + 8 * cs, sum[1] + 4 * cs], [sum[0] + 6 * cs, sum[1] + 0.5 * cs], [sum[0] - 6 * cs, sum[1] + 0.5 * cs]]) + rect(s1x - 15 * bs, s1y - 12 * bs, 30 * bs, 12 * bs) + rect(s2x - 12 * bs, s2y - 10 * bs, 24 * bs, 10 * bs);
+    ink += FV.ink + rect(s1x - 17 * bs, s1y - 14 * bs, 34 * bs, 2.4 * bs) + rect(s2x - 14 * bs, s2y - 12 * bs, 28 * bs, 2.4 * bs); wire += FV.line; [[s1x, s1y, 12], [s2x, s2y, 10]].forEach(function (q) { for (k = 0; k < 4; k++) { var wx = q[0] - q[2] * bs * 0.8 + k * q[2] * bs * 0.45; ink += rect(wx, q[1] - q[2] * bs * 0.7, 3 * bs, 3.6 * bs); } });
+    for (i = 0; i <= 12; i++) { var ct = i / 12, cx0 = lerp(cab.x1, cab.x2, ct), cy0 = lerp(cab.y1, cab.y2, ct) + cab.sag * 4 * ct * (1 - ct); cw.push([cx0, cy0]); cw2.push([cx0, cy0 + 3 * bs]); } wire += pline(cw) + pline(cw2);
+    fav.forEach(function (d, n) { q_p(mid, d, C.fav[n]); }); q_p(mid, ink, C.ink); q_k(mid, wire, C.wire, n1(Math.max(0.8, 1.1 * S))); if (dk) { var wl2 = ''; wins.forEach(function (w) { if (w[4] < 0.42) wl2 += rect(w[0], w[1], w[2], w[3]); }); q_p(mid, wl2, '#FFD084'); } q_p(mid, rect(-40, hz - 3 * S, favEnd + 46 * S, 5 * S), Q.q1); q_p(mid, rect(-40, hz - 0.4 * S, favEnd + 46 * S, 2.6 * S), Q.q0); }
 
-  // near: the beach (sand, wet sand at the water's edge, ripples and shells), towels
-  var sand = '', wet = '', wood = '', dleaf = '', leaf = '', warm = '', nk = '', lite = '', vein = '', line = '', occ = [];
-  var sandW = H * (ph ? 0.075 : 0.085), beach = function (xx, f) { var y0 = brazil_yAt(SH, xx); return y0 + (H - y0) * f; }, PA = brazil_off(SH, sandW * 0.8);
-  sand += brazil_pg(SH.concat([[W + 60, H + 40], [-60, H + 40]]));
-  wet += brazil_pg(SH.concat(brazil_off(SH, 7 * S).reverse()));
-  var sandDots = [];
-  spread(0, brazil_yAt(SH, W / 2) + 14 * S, W, H - brazil_yAt(SH, W / 2), ph ? 26 : 38, ph ? 18 : 22, rnd, 1).forEach(function (c) { if (c.y < brazil_yAt(SH, c.x) + 12 * S) return; var r = (2 + c.r * 3) * S * (0.7 + (c.y - hz) / H);
-    if (c.q < 0.32) wet += brazil_e(c.x, c.y, r * 1.6, r * 0.35); else if (c.q < 0.36) sandDots.push([c.x, c.y, r]); });
-  (ph ? [[0.3, 0.5], [0.66, 0.78]] : [[0.43, 0.62], [0.74, 0.86], [0.18, 0.86]]).forEach(function (q, n) { var cx = W * q[0], cy = beach(cx, q[1]), r = 5 * S, pts = [];
-    for (k = 0; k < 10; k++) { var a = -Math.PI / 2 + k * Math.PI / 5 + n, rr = k % 2 ? r * 0.42 : r; pts.push([cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 0.7]); } warm += brazil_pg(pts); });
-  (ph ? [[0.2, 0.2, 0, -1], [0.56, 0.18, 1, 1]] : [[0.27, 0.2, 0, 1], [0.4, 0.38, 1, 1], [0.69, 0.26, 2, 1], [0.96, 0.32, 0, -1]]).map(function (q) { return [q[0] - 0.012 + (q[3] < 0 ? -0.035 : 0.004), q[1] + 0.07, q[2], q[3]]; }).forEach(function (q) { var tx = W * q[0], ty = beach(tx, q[1]), ts = S * (ph ? 0.8 : 1) * (0.85 + q[1] * 0.3), tw = 52 * ts, th = 17 * ts, sk = q[3] * 9 * ts;
-    var P = function (u, v) { return [tx + u * tw + v * sk, ty + v * th]; }, base = brazil_pg([P(0, 0), P(1, 0), P(1, 1), P(0, 1)]), str = '';
-    for (k = 1; k < 7; k += 2) str += brazil_pg([P(k / 8, 0), P((k + 0.7) / 8, 0), P((k + 0.7) / 8, 1), P(k / 8, 1)]);
-    wet += brazil_pg([P(0.02, 0.15), P(1.04, 0.15), P(1.04, 1.18), P(0.02, 1.18)]);
-    if (q[2] === 0) { warm += base; lite += str; } else if (q[2] === 1) { leaf += base; lite += str; } else { nk += base; lite += str; } });
-  var kx = W * (ph ? 0.4 : 0.6), ky = beach(kx, ph ? 0.4 : 0.6), ks = (ph ? 0.8 : 1) * S;
-  wet += brazil_e(kx + 6 * ks, ky + 1 * ks, 40 * ks, 6 * ks);
-  wood += rect(kx - 26 * ks, ky - 24 * ks, 52 * ks, 24 * ks);
-  nk += rect(kx - 24 * ks, ky - 50 * ks, 48 * ks, 24 * ks) + rect(kx - 25 * ks, ky - 50 * ks, 2.4 * ks, 26 * ks) + rect(kx + 22.6 * ks, ky - 50 * ks, 2.4 * ks, 26 * ks);
-  lite += rect(kx - 30 * ks, ky - 27 * ks, 60 * ks, 3.4 * ks);
-  for (k = 0; k < 5; k++) line += seg(kx - 26 * ks, ky - 19 * ks + k * 4.6 * ks, kx + 26 * ks, ky - 19 * ks + k * 4.6 * ks);
-  [-17, -10, 9, 16].forEach(function (q, n) { leaf += brazil_c(kx + q * ks, ky - 30.4 * ks, 3.6 * ks); if (n === 1) leaf += brazil_c(kx - 13.6 * ks, ky - 34.6 * ks, 3.4 * ks); });
-  var roofP = [[kx - 35 * ks, ky - 49 * ks], [kx - 24 * ks, ky - 63 * ks], [kx + 24 * ks, ky - 63 * ks], [kx + 35 * ks, ky - 49 * ks]];
-  warm += brazil_pg(roofP);
-  for (k = 0; k < 7; k++) { if (k % 2) continue; var u0 = k / 7, u1 = (k + 1) / 7; lite += brazil_pg([[kx - 35 * ks + 70 * ks * u0, ky - 49 * ks], [kx - 24 * ks + 48 * ks * u0, ky - 63 * ks], [kx - 24 * ks + 48 * ks * u1, ky - 63 * ks], [kx - 35 * ks + 70 * ks * u1, ky - 49 * ks]]); }
-  for (k = 0; k < 7; k++) { var vc = brazil_e(kx - 35 * ks + (k + 0.5) * 10 * ks, ky - 49 * ks, 5 * ks, 4 * ks); if (k % 2) warm += vc; else lite += vc; }
-  [[-34, 0], [32, 0]].forEach(function (q) { var sx2 = kx + q[0] * ks; nk += rect(sx2 - 1 * ks, ky - 12 * ks, 2 * ks, 12 * ks) + rrect(sx2 - 5 * ks, ky - 14 * ks, 10 * ks, 3 * ks, 1.4 * ks); });
-  for (k = 0; k < 4; k++) lite += brazil_e(kx + 26 * ks + (k % 2) * 2 * ks, ky - 44 * ks + k * 3 * ks, 1.6 * ks, 3.6 * ks);
-  var fs = (ph ? 0.85 : 1) * S, fx = W * (ph ? 0.75 : 0.795), fy = beach(fx, ph ? 0.36 : 0.5), fpole = ph ? 150 * fs : Math.max(150 * fs, fy - H * 0.6), flag = {x: fx + 1.6 * fs, y: fy - fpole + 3 * fs, w: (ph ? 62 : 74) * fs, h: (ph ? 43 : 52) * fs, s: fs};
-  nk += rect(fx - 1.6 * fs, fy - fpole, 3.2 * fs, fpole) + rect(fx - 4 * fs, fy - 2 * fs, 8 * fs, 3 * fs); occ.push({d: rect(fx - 1.6 * fs, fy - fpole, 3.2 * fs, fpole), y: fy});
-  lite += brazil_c(fx, fy - fpole - 2.4 * fs, 3 * fs);
-  wet += brazil_e(fx + 10 * fs, fy + 1 * fs, 16 * fs, 3 * fs);
-  var umb = [];
-  (ph ? [[0.56, 0.18], [0.9, 0.12], [0.2, 0.2]] : [[0.27, 0.2], [0.4, 0.38], [0.5, 0.16], [0.69, 0.26], [0.86, 0.14], [0.96, 0.32]]).forEach(function (q, n) { var ux2 = W * q[0], uy = beach(ux2, q[1]), us = S * (ph ? 0.85 : 1) * (0.95 + q[1] * 0.6);
-    wet += brazil_e(ux2 + 8 * us, uy + 2 * us, 22 * us, 5 * us); umb.push([ux2, uy, us, n]); });
-  var palms = [], trunks = [];
-  (ph ? [[0.62, 0.62, 1, 'c', 0.04, 0.4], [0.93, 0.5, -1, 'r', 0, 0.3]] : [[0.24, 0.6, -1, 'c', -0.05, 0.45], [0.335, 0.665, 1, 'c', 0.035, 0.6], [0.89, 0.42, 1, 'r', 0, 0.3], [0.975, 0.36, -1, 'r', 0, 0.45]]).forEach(function (q, n) {
-    var px = W * q[0], py = beach(px, q[5]), cy = H * q[1], royal = q[3] === 'r', cx = px + (royal ? 0 : (py - cy) * q[4] * 2.6), pc = {x: cx, y: cy, royal: royal, fr: [], n: n};
-    wet += brazil_e(px + 4 * S, py + 1 * S, 14 * S, 3 * S);
-    if (royal) { var rb = 3 * S * q[2], dxr = cx - px, dyr = cy + 4 * S - py; wood += brazil_limb(px, py, cx, cy + 4 * S, 15 * S, 9 * S, rb); occ.push({d: brazil_limb(px, py, cx, cy + 4 * S, 15 * S, 9 * S, rb), y: py});
-      for (k = 1; k < 18; k++) { var tr = k / 18, ry3 = py + dyr * tr, rx3 = px + dxr * tr + Math.sin(Math.PI * tr) * rb, wr = (15 - 6 * tr) * S / 2; line += seg(rx3 - wr * 0.9, ry3, rx3 + wr * 0.9, ry3 + 1.2 * S); } }
-    else { var bnd = -q[2] * 26 * S, dx0 = cx - px, dy0 = cy + 4 * S - py, L1 = Math.hypot(dx0, dy0), nx0 = -dy0 / L1, ny0 = dx0 / L1; wood += brazil_limb(px, py, cx, cy + 4 * S, 13 * S, 8 * S, bnd); occ.push({d: brazil_limb(px, py, cx, cy + 4 * S, 13 * S, 8 * S, bnd), y: py});
-      for (k = 1; k < 14; k++) { var tt2 = k / 14, b2 = Math.sin(Math.PI * tt2) * bnd, rx2 = px + dx0 * tt2 + nx0 * b2, ry2 = py + dy0 * tt2 + ny0 * b2, ww = (13 - 5 * tt2) * S / 2; line += seg(rx2 - ww * 0.9, ry2, rx2 + ww * 0.9, ry2 + 1.2 * S); } }
-    var L0 = (royal ? 74 : 62) * S * (ph ? 0.85 : 1), A0 = royal ? [-2.75, -2.25, -1.85, -1.45, -1.05, -0.62, -0.25, 0.4, 2.7] : [-3.0, -2.5, -2.0, -1.5, -1.05, -0.55, -0.1, 0.5, 2.6];
-    A0.forEach(function (a, j) { var back = j % 2 === 1, Lf = L0 * (0.8 + hash(n * 9 + j) * 0.35) * (Math.abs(a + 1.57) > 1.3 ? 0.9 : 1); pc.fr.push({d: brazil_frond(cx, cy, a, Lf, (royal ? 15 : 13) * S, royal ? 0.34 : 0.55), back: back, ph: hash(n * 7 + j) * 6.28}); });
-    pc.nuts = royal ? '' : brazil_c(cx - 4 * S, cy + 6 * S, 4.2 * S) + brazil_c(cx + 4 * S, cy + 6.6 * S, 4.2 * S) + brazil_c(cx, cy + 10 * S, 4 * S);
-    trunks.push([px, py, cx, cy, royal ? 0 : -q[2] * 26 * S]); palms.push(pc); });
-  sandDots.forEach(function (d) { if (trunks.some(function (t) { if (d[1] > t[1] + 4 * S || d[1] < t[3]) return false; var u = (t[1] - d[1]) / (t[1] - t[3] || 1), tx = t[0] + (t[2] - t[0]) * u + Math.sin(Math.PI * u) * t[4] * 0.5; return Math.abs(d[0] - tx) < 11 * S; })) return; lite += brazil_e(d[0], d[1], d[2] * 0.8, d[2] * 0.55); });
+  // the beach: dry sand, the wet edge the waves run over, soft hollows and footprints
+  var sandW = H * (ph ? 0.075 : 0.085), beach = function (xx, f) { var y0 = brazil_yAt(SH, xx); return y0 + (H - y0) * f; }, PA = brazil_off(SH, sandW * 0.8), prom = H * (ph ? 0.957 : 0.945), occ = [], sandP = function (o) { return brazil_pg(brazil_off(SH, o).map(function (p) { return [p[0], p[1] + (o ? Math.sin(p[0] * 0.013 + o) * o * 0.18 : 0)]; }).concat([[W + 60, H + 40], [-60, H + 40]])); };
+  q_p(near, sandP(0), Q.wet); q_p(near, sandP(7 * S), mix(Q.wet, Q.a1, 0.4)); q_p(near, sandP(15 * S), mix(Q.wet, Q.a1, 0.8)); q_p(near, sandP(25 * S), q_lin(near, 0, shy, 0, H, [[0, Q.a1], [0.3, Q.a0], [1, Q.a1]]));
+  var h1 = '', h2 = '', h3 = ''; spread(-20, shy + 34 * S, W + 40, H - shy - 40 * S, ph ? 70 : 110, ph ? 22 : 24, rnd, 1).forEach(function (c) { if (c.y < brazil_yAt(SH, c.x) + 32 * S || c.y > prom - 6 * S) return; var g = (c.y - hz) / (H - hz), l = (16 + c.r * 34) * S * (0.6 + g), t = (1.2 + c.k * 1.6) * S * (0.6 + g), d = 'M' + PT(c.x - l, c.y) + 'q' + PT(l * 0.6, -t * 1.9) + ' ' + PT(l * 1.1, -t * 0.4) + 'q' + PT(l * 0.5, t * 0.7) + ' ' + PT(l * 0.9, t * 0.2) + 'q' + PT(-l * 0.8, t * 1.3) + ' ' + PT(-l * 2, t * 0.2) + 'Z '; if (c.q < 0.4) h1 += d; else if (c.q < 0.75) h2 += d; for (k = 0; k < 3; k++) h3 += 'M' + PT(c.x + (sr() - 0.5) * 90 * S, c.y + (sr() - 0.5) * 20 * S) + 'h' + n1((0.4 + sr() * 1.4) * S); }); q_p(near, h1, Q.a2, 'opacity="0.3"'); q_p(near, h2, Q.a3, 'opacity="0.55"'); q_k(near, h3, Q.a2, n1(1.5 * S), 'opacity="0.7"');
+  // two lines of footprints from the promenade down to the water
+  var fp = '', fl2 = ''; (ph ? [[0.56, 0.7, 0.47, 0.13]] : [[0.545, 0.9, 0.44, 0.13]]).forEach(function (q, z) { for (k = 0; k < 15; k++) { var t = k / 14, px = W * lerp(q[0], q[2], t) + Math.sin(t * 5 + z) * 13 * S, py = lerp(beach(W * q[0], q[1]) - 10 * S, beach(W * q[2], q[3]), Math.pow(t, 0.8)), g = lerp(1.25, 0.72, t) * S * (ph ? 0.85 : 1), m = k % 2 ? 1 : -1; fp += rotEll(px + m * 3.6 * g, py, 1.7 * g, 3 * g, m * 6 - 14) + rotEll(px + m * 3.6 * g - 0.6 * g, py - 3.4 * g, 1.5 * g, 1.1 * g, m * 6); fl2 += rotEll(px + m * 3.6 * g + 1 * g, py + 1 * g, 1.7 * g, 2.6 * g, m * 6 - 14); } }); q_p(near, fl2, Q.a3, 'opacity="0.8"'); q_p(near, fp, Q.a2);
+
+  // the seaside promenade along the bottom, laid in black and white waves like the one at Copacabana
+  q_p(near, rect(-40, prom - 3.4 * S, W + 80, 3.6 * S), Q.a2, 'opacity="0.55"'); q_p(near, rect(-40, prom, W + 80, H - prom + 40), Q.pv1); q_clip(near, rect(-40, prom + 7 * S, W + 80, H - prom + 40), function () { q_p(near, rect(-40, prom + 7 * S, W + 80, H - prom), Q.pv1); var ph0 = prom + 9 * S, nb = 4, lh = (H + 6 * S - ph0) / nb, wvl = (ph ? 74 : 128) * S, d = ''; for (k = 0; k < nb; k++) { var g = 0.62 + k * 0.26, yk = ph0 + lh * (k + 0.5) + (k - 1.5) * lh * 0.12, am = lh * 0.36 * g, th = lh * 0.5 * g, A = [], B = []; for (x = -60 + (k % 2) * 0; x <= W + 60; x += wvl / 4) { var a = x / wvl * 6.283 + 0.4; A.push([x, yk - th / 2 + Math.sin(a) * am]); B.unshift([x, yk + th / 2 + Math.sin(a - 0.55) * am]); } d += q_smooth(A).trim() + 'L' + PT(B[0][0], B[0][1]) + q_smooth(B).replace(/^M[^C]*/, '') + 'Z '; } q_p(near, d, Q.pv0); });
+  q_p(near, rect(-40, prom, W + 80, 5 * S), Q.q2); q_p(near, rect(-40, prom + 5 * S, W + 80, 2.4 * S), Q.q0); var jn = ''; for (x = 10 * S; x < W; x += (46 + hash(x) * 14) * S) jn += seg(x, prom + 0.6 * S, x, prom + 6.6 * S); q_k(near, jn, Q.q0, n1(1 * S), 'opacity="0.7"');
+
+  // things on the sand, far to near
+  var items = [], put = function (y, fn) { items.push({y: y, n: items.length, f: fn}); };
+  var UC = [['yel', 'grn', 'yelD', 'grnD'], ['ora', 'wh', 'redD', 'whD'], ['blu', 'yel', 'bluD', 'yelD'], ['pnk', 'wh', 'redD', 'whD'], ['tea', 'wh', 'grnD', 'whD'], ['ora', 'blu', 'redD', 'bluD']], umb = [];
+  (ph ? [[0.27, 0.17, 0, 4, 1], [0.51, 0.12, 2, -5, 0], [0.83, 0.15, 3, 4, -1]] : [[0.385, 0.27, 0, 4, 1], [0.515, 0.15, 2, -4, 0], [0.47, 0.52, 1, 5, 0], [0.705, 0.2, 3, -4, 1], [0.86, 0.42, 4, 5, -1], [0.935, 0.14, 5, -3, 0]]).forEach(function (q, n) { var x2 = W * q[0], y2 = beach(x2, q[1]), us = S * (ph ? 0.88 : 1) * (0.98 + q[1] * 0.75), c = UC[q[2]]; umb.push({x: x2, y: y2, s: us, tilt: q[3], ph: n, ops: brazil_umb(us, c.map(function (n2) { return Q[n2]; }), Q)});
+    put(y2 - 1, function () { q_p(near, 'M' + PT(x2 - 2 * us, y2 - 0.6 * us) + 'Q' + PT(x2 + 8 * us, y2 - 7 * us) + ' ' + PT(x2 + 36 * us, y2 - 5 * us) + 'Q' + PT(x2 + 62 * us, y2 - 1 * us) + ' ' + PT(x2 + 48 * us, y2 + 5 * us) + 'Q' + PT(x2 + 22 * us, y2 + 9 * us) + ' ' + PT(x2 - 2 * us, y2 + 1 * us) + 'Z', Q.sh); });
+    if (q[4]) put(y2 + 3 * us, function () { brazil_chair(near, x2 + q[4] * 22 * us, y2 + 4 * us, us * 0.92, -1, Q[c[0]], Q[c[2]], Q); if (n % 3 === 0 && !ph) brazil_chair(near, x2 + q[4] * 54 * us, y2 + 2 * us, us * 0.9, -1, Q[c[1]], Q[c[3]], Q); });
+    put(y2 + 0.4, function () { if (!ANIM) q_g(near, 'transform="translate(' + n1(x2) + ' ' + n1(y2) + ') rotate(' + q[3] + ')"', function () { brazil_lay(near, umb[n].ops); }); q_p(near, 'M' + PT(x2 - 6 * us, y2 + 1.6 * us) + 'Q' + PT(x2 - 1 * us, y2 - 3.4 * us) + ' ' + PT(x2 + 6 * us, y2 + 1.6 * us) + 'Z', Q.a1); }); });
+  (ph ? [[0.6, 0.31, 1, 'red', 'redD', 'yel', 0], [0.05, 0.27, -1, 'blu', 'bluD', 'wh', 1]] : [[0.476, 0.58, 1, 'red', 'redD', 'yel', 0], [0.735, 0.42, -1, 'blu', 'bluD', 'wh', 1], [0.812, 0.6, 1, 'grn', 'grnD', 'yel', 2]]).forEach(function (q) { var x2 = W * q[0], y2 = beach(x2, q[1]), ts = S * (ph ? 0.85 : 1) * (0.9 + q[1] * 0.45); put(y2 + 14 * ts, function () { var P = brazil_towel(near, x2, y2, ts, q[2], Q[q[3]], Q[q[4]], Q[q[5]], Q), a = P(0.3, 0.45), b = P(0.6, 0.5);
+      if (q[6] === 0) { q_p(near, ell(a[0], a[1] + 1 * ts, 9.4 * ts, 3.6 * ts), Q.sh); q_p(near, ell(a[0], a[1], 9.4 * ts, 3.4 * ts), Q.b3); q_p(near, 'M' + PT(a[0] - 5 * ts, a[1] - 0.4 * ts) + 'C' + PT(a[0] - 5 * ts, a[1] - 7 * ts) + ' ' + PT(a[0] + 5 * ts, a[1] - 7 * ts) + ' ' + PT(a[0] + 5 * ts, a[1] - 0.4 * ts) + 'Q' + PT(a[0], a[1] + 1.6 * ts) + ' ' + PT(a[0] - 5 * ts, a[1] - 0.4 * ts) + 'Z', Q.b2); q_k(near, 'M' + PT(a[0] - 5 * ts, a[1] - 0.8 * ts) + 'Q' + PT(a[0], a[1] + 1.2 * ts) + ' ' + PT(a[0] + 5 * ts, a[1] - 0.8 * ts), Q.red, n1(1.6 * ts)); }
+      else if (q[6] === 1) { q_p(near, poly([[b[0] - 8 * ts, b[1] - 1 * ts], [b[0], b[1] - 2.4 * ts], [b[0] + 1.6 * ts, b[1] + 2.6 * ts], [b[0] - 6.4 * ts, b[1] + 3.8 * ts]]), Q.wh); q_p(near, poly([[b[0], b[1] - 2.4 * ts], [b[0] + 8 * ts, b[1] - 1.6 * ts], [b[0] + 9.6 * ts, b[1] + 3.2 * ts], [b[0] + 1.6 * ts, b[1] + 2.6 * ts]]), Q.whD); q_k(near, seg(b[0] - 5.6 * ts, b[1] - 0.2 * ts, b[0] - 0.8 * ts, b[1] - 1 * ts) + seg(b[0] - 5 * ts, b[1] + 1.4 * ts, b[0] - 0.4 * ts, b[1] + 0.7 * ts) + seg(b[0] + 2 * ts, b[1] - 1 * ts, b[0] + 6.8 * ts, b[1] - 0.6 * ts) + seg(b[0] + 2.6 * ts, b[1] + 0.8 * ts, b[0] + 7.4 * ts, b[1] + 1.2 * ts), Q.s0, n1(0.6 * ts)); }
+      else [0, 1].forEach(function (z) { var fx2 = a[0] + (z * 7 - 3) * ts, fy2 = a[1] + z * 1.4 * ts; q_p(near, rotEll(fx2, fy2, 4.6 * ts, 1.9 * ts, -12), Q.yel); q_k(near, 'M' + PT(fx2 - 0.4 * ts, fy2 - 1.5 * ts) + 'L' + PT(fx2 + 2.4 * ts, fy2 - 0.6 * ts) + 'L' + PT(fx2 - 0.2 * ts, fy2 + 1.3 * ts), Q.bluD, n1(0.9 * ts)); }); }); });
+  var kx = W * (ph ? 0.4 : 0.61), ky = beach(kx, ph ? 0.5 : 0.63), ks = (ph ? 1.12 : 1.42) * S; put(ky, function () { brazil_kiosk(near, kx, ky, ks, Q, dk); }); occ.push({d: poly([[kx - 38 * ks, ky - 52 * ks], [kx - 28 * ks, ky - 71 * ks], [kx + 28 * ks, ky - 71 * ks], [kx + 38 * ks, ky - 52 * ks], [kx + 37 * ks, ky - 47 * ks], [kx + 26 * ks, ky - 45 * ks], [kx + 29 * ks, ky], [kx - 29 * ks, ky], [kx - 26 * ks, ky - 45 * ks], [kx - 37 * ks, ky - 47 * ks]]), y: ky});
+  if (ph) put(beach(W * 0.6, 0.66), function () { brazil_castle(near, W * 0.6, beach(W * 0.6, 0.66), S * 0.95, Q); }); else put(beach(W * 0.7, 0.69), function () { brazil_castle(near, W * 0.7, beach(W * 0.7, 0.69), S * 1.15, Q); });
+  var bx = W * (ph ? 0.8 : 0.412), by = beach(bx, ph ? 0.5 : 0.7); put(by, function () { brazil_ball(near, bx, by - 8 * S, (ph ? 7.4 : 9) * S, Q); });
+  (ph ? [[0.84, 0.78, -6, 'wh', 'whD', 'blu'], [0.93, 0.76, 4, 'yel', 'yelD', 'red']] : [[0.9, 0.86, -5, 'wh', 'whD', 'tea'], [0.926, 0.845, 2, 'yel', 'yelD', 'red'], [0.951, 0.86, 7, 'tea', 'grnD', 'wh']]).forEach(function (q) { var x2 = W * q[0], y2 = beach(x2, q[1]) - (ph ? 0 : 18 * S), h = (ph ? 78 : 104) * S; put(y2, function () { brazil_board(near, x2, y2, h * 0.24, h, q[2], Q[q[3]], Q[q[4]], Q[q[5]], Q); }); occ.push({d: rect(x2 - h * 0.13, y2 - h * 0.98, h * 0.26, h * 0.98), y: y2}); });
+  // shells and a starfish near the waterline
+  put(shy + 20 * S, function () { (ph ? [[0.24, 0.4], [0.68, 0.24]] : [[0.565, 0.42], [0.31, 0.62], [0.787, 0.68], [0.78, 0.17]]).forEach(function (q, n) { var x2 = W * q[0], y2 = beach(x2, q[1]), r = 4.4 * S, d = '', t; if (n % 2) { for (k = 0; k < 10; k++) { t = -1.57 + k * 0.628 + n; var z = k % 2 ? r * 0.55 : r * 1.35; d += (k ? 'L' : 'M') + PT(x2 + Math.cos(t) * z, y2 + Math.sin(t) * z * 0.66); } q_p(near, ell(x2 + 1.4 * S, y2 + 1.4 * S, r * 1.2, r * 0.7), Q.sh); q_p(near, d + 'Z', Q.ora); q_k(near, d + 'Z', Q.ora, n1(1.5 * S)); } else { q_p(near, ell(x2 + 1.2 * S, y2 + 1 * S, r * 1.1, r * 0.4), Q.sh); q_p(near, 'M' + PT(x2 - r * 0.3, y2 + 1 * S) + 'C' + PT(x2 - r * 1.8, y2 - r) + ' ' + PT(x2 - r * 0.8, y2 - r * 1.7) + ' ' + PT(x2, y2 - r * 1.6) + 'C' + PT(x2 + r * 0.8, y2 - r * 1.7) + ' ' + PT(x2 + r * 1.8, y2 - r) + ' ' + PT(x2 + r * 0.3, y2 + 1 * S) + 'Z', Q.wh); q_k(near, seg(x2, y2, x2, y2 - r * 1.3) + seg(x2 - 0.6 * S, y2, x2 - r * 0.7, y2 - r) + seg(x2 + 0.6 * S, y2, x2 + r * 0.7, y2 - r), Q.b3, n1(0.7 * S)); } }); });
+  // the flagpole, set in a small stone foot
+  var fs = (ph ? 0.85 : 1) * S, fx = W * (ph ? 0.75 : 0.795), fy = beach(fx, ph ? 0.36 : 0.5), fpole = ph ? 205 * fs : Math.max(150 * fs, fy - H * 0.6), flag = {x: fx + 1.6 * fs, y: fy - fpole + 3 * fs, w: (ph ? 62 : 74) * fs, h: (ph ? 43 : 52) * fs, s: fs};
+  put(fy, function () { q_p(near, ell(fx + 12 * fs, fy + 0.6 * fs, 22 * fs, 3.2 * fs), Q.sh); q_p(near, rect(fx - 1.7 * fs, fy - fpole, 3.4 * fs, fpole), Q.s2); q_p(near, rect(fx + 0.3 * fs, fy - fpole, 1.4 * fs, fpole), Q.s0); q_p(near, poly([[fx - 7 * fs, fy + 1.4 * fs], [fx - 5.4 * fs, fy - 6 * fs], [fx + 5.4 * fs, fy - 6 * fs], [fx + 7 * fs, fy + 1.4 * fs]]), Q.q1); q_p(near, poly([[fx + 1.4 * fs, fy + 1.4 * fs], [fx + 1.4 * fs, fy - 6 * fs], [fx + 5.4 * fs, fy - 6 * fs], [fx + 7 * fs, fy + 1.4 * fs]]), Q.q0); q_p(near, rect(fx - 6.4 * fs, fy - 7.6 * fs, 12.8 * fs, 2 * fs), Q.q2); q_p(near, circ(fx, fy - fpole - 2.4 * fs, 3 * fs), Q.yel); q_p(near, circ(fx - 0.9 * fs, fy - fpole - 3.2 * fs, 1.1 * fs), Q.wh); }); occ.push({d: rect(fx - 1.7 * fs, fy - fpole, 3.4 * fs, fpole), y: fy});
+  // palms: leaning coconut palms, and tall smooth royal palms with a green neck
+  var palms = [];
+  (ph ? [[0.62, 0.6, 1, 'c', 0.04, 0.4], [0.94, 0.5, -1, 'r', 0, 0.3]] : [[0.235, 0.575, -1, 'c', -0.04, 0.42], [0.335, 0.645, 1, 'c', 0.035, 0.62], [0.885, 0.42, 1, 'r', 0, 0.26], [0.978, 0.35, -1, 'r', 0, 0.46]]).forEach(function (q, n) { var px = W * q[0], py = beach(px, q[5]), cy = H * q[1], royal = q[3] === 'r', cx = px + (royal ? 0 : (py - cy) * q[4] * 2.6), T = royal ? brazil_trunk(px, py, cx, cy, 15 * S, 9 * S, 3 * S * q[2], 0.35) : brazil_trunk(px, py, cx, cy + 3 * S, 14 * S, 7.6 * S, -q[2] * 26 * S, 0.7), G = royal ? [Q.g0, Q.g1, Q.g2] : [Q.b1, Q.b2, Q.b3], pc = {x: cx, y: cy, fr: [], n: n};
+    occ.push({d: T.strip(-1, 1), y: py});
+    put(py, function () { q_p(near, ell(px + 20 * S, py + 1.4 * S, 36 * S, 4.4 * S), Q.sh); q_p(near, T.strip(-1, 1), G[1]); q_p(near, T.strip(0.2, 1), G[0]); q_p(near, T.strip(-0.72, -0.3), G[2]); var rg = '', nr = royal ? 15 : 17; for (k = 1; k < nr; k++) { var t = (k + (hash(k + n * 7) - 0.5) * 0.4) / nr, a = T.at(t, -0.94), b = T.at(t, 0.94), m = T.at(t, 0); rg += 'M' + PT(a[0], a[1]) + 'Q' + PT(m[0], m[1] + 2.8 * S) + ' ' + PT(b[0], b[1]); } q_k(near, rg, royal ? Q.g0 : Q.b0, n1((royal ? 0.9 : 1.2) * S), 'opacity="0.65"');
+      if (royal) { q_p(near, T.strip(-1.08, 1.08, 0.84, 1), Q.p2); q_p(near, T.strip(0.2, 1.08, 0.84, 1), Q.p1); q_p(near, T.strip(-0.7, -0.3, 0.84, 1), Q.p3); } q_p(near, 'M' + PT(px - 11 * S, py + 2.4 * S) + 'Q' + PT(px - 5 * S, py - 3 * S) + ' ' + PT(px, py - 0.4 * S) + 'Q' + PT(px + 6 * S, py - 3.4 * S) + ' ' + PT(px + 12 * S, py + 2.4 * S) + 'Z', Q.a1); });
+    var L0 = (royal ? 86 : 80) * S * (ph ? 0.82 : 1), A0 = royal ? [-2.72, -2.3, -1.9, -1.5, -1.12, -0.74, -0.36, 0.12, -3.2, 0.5, 2.72] : [-2.95, -2.45, -1.95, -1.5, -1.05, -0.6, -0.15, 0.42, 2.72, 0.85, 2.3];
+    A0.forEach(function (a, j) { var back = j % 2 === 1, Lf = L0 * (0.84 + hash(n * 9 + j) * 0.28) * (a > 0.6 && a < 2.6 ? 0.72 : 1), F = brazil_frond(a + (hash(n * 5 + j) - 0.5) * 0.14, Lf, royal ? 0.42 : 0.6, n * 40 + j + 1, Q, back ? 0 : 1, ANIM ? 24 : back ? 9 : 12); F.back = back; F.ph = hash(n * 7 + j) * 6.28; pc.fr.push(F); }); pc.fr.sort(function (a, b) { return (b.back ? 1 : 0) - (a.back ? 1 : 0); });
+    pc.nuts = royal ? [] : [[-5, 5, 5], [5, 6, 4.8], [0, 9, 5.2]].reduce(function (o, c) { return o.concat([[circ(cx + c[0] * S, cy + c[1] * S, c[2] * S), Q.p1], [circ(cx + (c[0] - 1.2) * S, cy + (c[1] - 1.2) * S, c[2] * 0.6 * S), Q.p3]]); }, []); palms.push(pc); });
+  items.sort(function (a, b) { return a.y - b.y || a.n - b.n; }).forEach(function (o) { o.f(); });
+
+  // the rainforest corner: broad leaves, a flower, and a mossy branch with a toucan on it
   var J = [], jy = H, js = S * (ph ? 1.2 : 1);
-  var JL = ph ? [[-20, jy - 6, -1.05, 170, 34, 0.1, 'b', 0], [-26, jy - 64, -0.48, 140, 28, 0.12, 'b', 1], [W * 0.1, jy + 8, -1.4, 110, 52, -0.1, 'm', 0], [W * 0.24, jy + 12, -0.86, 96, 46, 0.12, 'm', 1], [-10, H * 0.715, -0.15, 110, 15, 0.15, 'f', 1], [-24, H * 0.665, -0.3, 120, 24, 0.14, 'b', 0], [-16, H * 0.75, 0.25, 90, 30, 0.1, 'h', 1], [W * 0.33, jy + 6, -0.55, 64, 30, 0.1, 'h', 0], [W * 0.02, jy + 4, -0.75, 78, 36, -0.08, 'h', 1]]
-    : [[-20, jy - 4, -1.0, 250, 46, 0.1, 'b', 0], [-30, jy - 80, -0.5, 210, 40, 0.12, 'b', 1], [W * 0.05, jy + 10, -1.36, 160, 72, -0.1, 'm', 0], [W * 0.15, jy + 18, -0.82, 136, 62, 0.12, 'm', 1], [-14, H * 0.77, -0.22, 150, 18, 0.16, 'f', 1], [W * 0.21, jy + 8, -0.5, 90, 42, 0.1, 'h', 0], [W * 0.005, jy + 6, -0.72, 110, 50, -0.08, 'h', 1], [-20, H * 0.6, 0.1, 120, 16, 0.2, 'f', 0]];
-  JL.forEach(function (q, n) { var lf = brazil_leaf(q[0], q[1], q[2], q[3] * js, q[4] * js, q[5], q[6], n * 13 + 5); J.push({d: lf.d, v: lf.v, dark: !!q[7], pv: [q[0], q[1]], ph: hash(n * 3.3) * 6.28, amp: q[6] === 'f' ? 0.05 : 0.025}); });
-  var hx = W * (ph ? 0.29 : 0.185), hy = jy + 4, hel = {stem: brazil_limb(hx, hy, hx - 4 * js, hy - (ph ? 110 : 150) * js, 3 * js, 2 * js, 4 * js), red: '', yel: '', pv: [hx, hy], ph: 1.3};
-  for (k = 0; k < 5; k++) { var by = hy - (ph ? 40 : 55) * js - k * (ph ? 15 : 20) * js, bxx = hx - k * 0.8 * js, sd = k % 2 ? 1 : -1, bl = (20 - k * 2) * js;
-    hel.red += brazil_pg([[bxx, by], [bxx + sd * bl, by - bl * 0.42], [bxx + sd * bl * 0.9, by - bl * 0.18], [bxx + sd * bl * 0.3, by + 2 * js]]); hel.yel += brazil_pg([[bxx + sd * bl, by - bl * 0.42], [bxx + sd * bl * 0.78, by - bl * 0.31], [bxx + sd * bl * 0.9, by - bl * 0.18]]); }
-  var brA = [-30, H * (ph ? 0.69 : 0.8)], brB = [W * (ph ? 0.4 : 0.25), H * (ph ? 0.71 : 0.835)], branch0 = brazil_limb(brA[0], brA[1], brB[0], brB[1], 15 * js, 5 * js, -10 * js), branch = branch0 + brazil_limb(brA[0] + (brB[0] - brA[0]) * 0.72, brA[1] + (brB[1] - brA[1]) * 0.72 - 3 * js, brB[0] - 6 * js, brB[1] - 34 * js, 5 * js, 2 * js, 4 * js);
-  occ.push({d: branch0, y: H});
-  var brY = function (xx) { var t = (xx - brA[0]) / (brB[0] - brA[0]); return brA[1] + (brB[1] - brA[1]) * t - Math.sin(Math.PI * t) * 10 * js; };
-  var tk2 = [W * (ph ? 0.2 : 0.13), 0, (ph ? 0.78 : 1.1) * S]; tk2[1] = brY(tk2[0]) - 5 * js;
-  var JT = ph ? [] : [[W + 8, -8, 2.05, 130, 34, -0.08, 'm', 1], [W - 40, -12, 1.75, 104, 24, 0.12, 'b', 0], [W + 6, H * 0.06, 2.6, 90, 14, -0.15, 'f', 0]];
-  JT.forEach(function (q, n) { var lf = brazil_leaf(q[0], q[1], q[2], q[3] * js, q[4] * js, q[5], q[6], n * 17 + 41); J.push({d: lf.d, v: lf.v, dark: !!q[7], pv: [q[0], q[1]], ph: hash(n * 5.1 + 2) * 6.28, amp: 0.03, top: true}); });
+  var JL = ph ? [[-20, jy - 6, -1.05, 170, 34, 0.1, 'b', 1], [-26, jy - 64, -0.48, 140, 28, 0.12, 'b', 0], [W * 0.1, jy + 8, -1.4, 110, 48, -0.1, 'm', 1], [W * 0.24, jy + 12, -0.86, 96, 42, 0.12, 'm', 0], [-24, H * 0.665, -0.3, 120, 24, 0.14, 'b', 1], [-16, H * 0.75, 0.25, 90, 26, 0.1, 'h', 0], [W * 0.33, jy + 6, -0.55, 60, 24, 0.1, 'h', 1], [W * 0.02, jy + 4, -0.75, 78, 30, -0.08, 'h', 0], [-14, H * 0.6, -0.05, 100, 0.4, 0, 'f', 0]]
+    : [[-20, jy - 4, -1.0, 250, 46, 0.1, 'b', 1], [-30, jy - 80, -0.5, 210, 40, 0.12, 'b', 0], [W * 0.05, jy + 10, -1.36, 160, 68, -0.1, 'm', 1], [W * 0.15, jy + 18, -0.82, 136, 58, 0.12, 'm', 0], [W * 0.21, jy + 8, -0.5, 88, 34, 0.1, 'h', 1], [W * 0.005, jy + 6, -0.72, 110, 42, -0.08, 'h', 0], [-14, H * 0.77, -0.22, 160, 0.34, 0, 'f', 0], [-20, H * 0.585, 0.02, 150, 0.42, 0, 'f', 1]];
+  var JT = ph ? [] : [[W + 8, -8, 2.05, 130, 36, -0.08, 'm', 0], [W - 46, -14, 1.75, 108, 24, 0.12, 'b', 1], [W + 6, H * 0.05, 2.72, 110, 0.4, 0, 'f', 1]];
+  JL.concat(JT).sort(function (a, b) { return a[7] - b[7]; }).forEach(function (q, n) { var lf = q[6] === 'f' ? brazil_frond(q[2], q[3] * js, q[4], n * 13 + 5, Q, q[7], ANIM ? 26 : 15) : brazil_leaf(q[2], q[3] * js, q[4] * js, q[5], q[6], n * 13 + 5, Q, q[7]); J.push({ops: lf.ops, box: lf.box, x: q[0], y: q[1], ph: hash(n * 3.3) * 6.28, amp: q[6] === 'f' ? 0.045 : 0.025}); });
+  var hel = brazil_helic((ph ? 104 : 122) * js, js, Q); hel.x = W * (ph ? 0.29 : 0.2); hel.y = jy + 4;
+  var brA = [-30, H * (ph ? 0.69 : 0.8)], brB = [W * (ph ? 0.36 : 0.212), H * (ph ? 0.705 : 0.822)], bd = 10 * js, Tb = brazil_trunk(brA[0], brA[1], brB[0], brB[1], 16 * js, 4 * js, 0), brAt = function (t, v) { var p = Tb.at(t, v); return [p[0], p[1] - Math.sin(Math.PI * t) * bd]; }, brS = function (a, b) { var A = [], Z = []; for (i = 0; i <= 8; i++) { A.push(brAt(i / 8, a)); Z.unshift(brAt(i / 8, b)); } return q_smooth(A).trim() + 'L' + PT(Z[0][0], Z[0][1]) + q_smooth(Z).replace(/^M[^C]*/, '') + 'Z '; }; var up = Tb.at(0.5, 1)[1] < Tb.at(0.5, -1)[1] ? 1 : -1;
+  var tw = function (t, l, a, w) { var p = brAt(t, 0), T = brazil_trunk(p[0], p[1], p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l, w, w * 0.4, 3 * js); return {d: T.strip(-1, 1), e: [p[0] + Math.cos(a) * l, p[1] + Math.sin(a) * l]}; }, t1 = tw(0.7, 52 * js, -0.72, 5 * js), t2 = tw(0.86, 30 * js, 0.62, 3.6 * js), bl = [[], []], bm = '', lvs = function (at, n) { for (var z = 0; z < n; z++) { var u = 0.3 + 0.7 * z / (n - 1), a = at(u), b = at(u - 0.1), an = Math.atan2(a[1] - b[1], a[0] - b[0]) + (z === n - 1 ? 0.06 : z % 2 ? 0.8 : -0.8), l = (15 + hash(z * 3 + n) * 7) * js; bl[z % 2].push(leafA(a[0], a[1], l, l * 0.24, an * 57.3)); } }, on = function (t0, e) { var p = brAt(t0, 0); return function (u) { return [lerp(p[0], e[0], u), lerp(p[1], e[1], u)]; }; }; lvs(on(0.7, t1.e), 6); lvs(on(0.86, t2.e), 4); lvs(function (u) { return brAt(0.84 + u * 0.16, 0); }, 4);
+  for (k = 0; k < 11; k++) { var mt = 0.06 + k * 0.05 + hash(k) * 0.03, mp = brAt(mt, up * 0.8); bm += ell(mp[0], mp[1] + 0.6 * js, (3 + hash(k + 2) * 4) * js, (1.6 + hash(k + 5) * 1.4) * js); } var bkl = ''; for (k = 0; k < 9; k++) { var ka = brAt(0.05 + k * 0.1, -up * (0.1 + hash(k) * 0.5)), kb = brAt(0.09 + k * 0.1, -up * (0.1 + hash(k) * 0.5)); bkl += seg(ka[0], ka[1], kb[0], kb[1]); }
+  var bp = brAt(ph ? 0.2 : 0.17, up), brom = '', brm2 = ''; for (k = 0; k < 9; k++) { var ba = -1.57 + (k - 4) * 0.34, bll = (26 - Math.abs(k - 4) * 1.6) * js, z = leafA(bp[0], bp[1] + 2 * js, bll, 3.2 * js, ba * 57.3); if (k % 2) brom += z; else brm2 += z; }
+  var brOps = [[t1.d + t2.d, Q.b1], [brS(-1, 1), Q.b2], [brS(-up * 1, -up * 0.1), Q.b1], [brS(up * 0.35, up * 0.8), Q.b3, 0, 0.8], [bkl, Q.b0, 1 * js, 0.6], [bm, Q.p2], [bl[0].join(''), Q.p1], [bl[1].join(''), Q.p2], [brom, Q.p1], [brm2, Q.p2], [leafA(bp[0], bp[1], 17 * js, 3.4 * js, -100) + leafA(bp[0], bp[1], 19 * js, 3.4 * js, -80) + leafA(bp[0], bp[1], 14 * js, 3 * js, -60) + leafA(bp[0], bp[1], 13 * js, 3 * js, -120), Q.red], [leafA(bp[0], bp[1] - 4 * js, 9 * js, 2 * js, -92), Q.yel]];
+  occ.push({d: brS(-1, 1), y: H});
+  var brY = function (xx) { var t = (xx - brA[0]) / (brB[0] - brA[0]); return brAt(t, up)[1]; }, tk2 = [W * (ph ? 0.2 : 0.115), 0, (ph ? 0.92 : 1.32) * S]; tk2[1] = brY(tk2[0]) + 0.6 * S;
   if (!ANIM) {
-    umb.forEach(function (u) { var s2 = u[2], top = u[1] - 34 * s2; nk += rect(u[0] - 0.9 * s2, top, 1.8 * s2, 34 * s2); var cn = brazil_pg([[u[0] - 24 * s2, top + 8 * s2], [u[0], top - 3 * s2], [u[0] + 24 * s2, top + 8 * s2]]); (u[3] % 2 ? warm += cn : lite += cn); });
-    palms.forEach(function (p) { p.fr.forEach(function (f) { if (f.back) dleaf += f.d; else leaf += f.d; }); wood += p.nuts; });
-    J.forEach(function (j) { if (j.dark) dleaf += j.d; else leaf += j.d; vein += j.v; });
-    leaf += hel.stem; warm += hel.red; lite += hel.yel; wood += branch;
-    var tp = brazil_toucanParts(tk2[0], tk2[1], tk2[2]); nk += tp.body; lite += tp.bib; warm += tp.beak + tp.vent;
-    var fp = brazil_flagParts(flag.x, flag.y, flag.w, flag.h); leaf += fp.g; lite += fp.y; nk += fp.b; vein += fp.band;
-    if (dk) lite += brazil_c(moon[0], moon[1], moon[2]); }
-  add(near, 'a', sand, C.sand); add(near, 'b', wet, C.wet); add(near, 'c', wood, C.wood); add(near, 'd', dleaf, C.dleaf); add(near, 'e', leaf, C.leaf); add(near, 'f', warm, C.warm); add(near, 'g', nk, C.nk); add(near, 'h', lite, C.lite);
-  stk(near, 's', vein, C.vein, ANIM ? 1.1 : 1.6); stk(near, 't', line, C.line, 1.2);
-  if (ANIM) { ANIM.C = C; ANIM.S = S; ANIM.moon = moon; ANIM.horizon = horizon; ANIM.hz = hz; ANIM.water = waterPts; ANIM.SH = SH; ANIM.PA = PA; ANIM.sandW = sandW;
-    ANIM.loaf = {x: sx, top: stop, wl: wl, wr: wr, lean: lean, body: LF}; ANIM.cab = cab; ANIM.cabS = bs; ANIM.wins = wins; ANIM.umb = umb; ANIM.palms = palms; ANIM.occ = occ;
-    ANIM.jungle = J; ANIM.hel = hel; ANIM.branch = branch; ANIM.toucan = tk2; ANIM.brX = [W * (ph ? 0.08 : 0.06), W * (ph ? 0.3 : 0.2)]; ANIM.brY = [brA, brB, 10 * js];
+    palms.forEach(function (p) { var nuts = false; p.fr.forEach(function (f) { if (!f.back && !nuts) { brazil_lay(near, p.nuts); nuts = true; } q_g(near, 'transform="translate(' + n1(p.x) + ' ' + n1(p.y) + ')"', function () { brazil_lay(near, f.ops); }); }); });
+    var fgx = flag.x, fgy = flag.y, fw = flag.w, fh = flag.h, fc = dk ? ['#2A6A54', '#B8A456', '#2E3C78', '#B8BAD0'] : ['#2E9A55', '#F3D046', '#2D4F9C', '#F7F5EC']; q_p(near, rect(fgx, fgy, fw, fh), fc[0]); q_p(near, poly([[fgx + fw * 0.085, fgy + fh / 2], [fgx + fw / 2, fgy + fh * 0.12], [fgx + fw * 0.915, fgy + fh / 2], [fgx + fw / 2, fgy + fh * 0.88]]), fc[1]); var fd = circ(fgx + fw / 2, fgy + fh / 2, fh * 0.25); q_p(near, fd, fc[2]); q_clip(near, fd, function () { q_k(near, circ(fgx + fw * 0.4, fgy + fh * 1.02, fh * 0.6), fc[3], n1(fh * 0.06)); var fst = ''; [[0.53, 0.62], [0.46, 0.65], [0.58, 0.6], [0.5, 0.69], [0.43, 0.58]].forEach(function (z) { fst += circ(fgx + fw * z[0], fgy + fh * z[1], fh * 0.014); }); q_p(near, fst, fc[3]); });
+    J.forEach(function (j) { q_g(near, 'transform="translate(' + n1(j.x) + ' ' + n1(j.y) + ')"', function () { brazil_lay(near, j.ops); }); }); q_g(near, 'transform="translate(' + n1(hel.x) + ' ' + n1(hel.y) + ')"', function () { brazil_lay(near, hel.ops); });
+    var tp = brazil_toucan(Q), tg = 'transform="translate(' + n1(tk2[0]) + ' ' + n1(tk2[1]) + ') scale(' + n1(tk2[2] * 100) / 100 + ')"'; q_g(near, tg, function () { brazil_lay(near, tp.tail); }); brazil_lay(near, brOps); q_g(near, tg, function () { brazil_lay(near, tp.body); brazil_lay(near, tp.head); }); }
+  if (ANIM) { ANIM.Q = Q; ANIM.S = S; ANIM.moon = moon; ANIM.horizon = horizon; ANIM.hz = hz; ANIM.water = waterPts; ANIM.SH = SH; ANIM.PA = PA; ANIM.sandW = sandW; ANIM.quay = quay;
+    ANIM.loaf = {x: sx, top: stop, wl: wl, wr: wr, lean: lean, body: LF}; ANIM.cab = cab; ANIM.umb = umb; ANIM.palms = palms; ANIM.occ = occ;
+    ANIM.jungle = J; ANIM.hel = hel; ANIM.branch = brOps; ANIM.toucan = tk2; ANIM.brX = [W * (ph ? 0.13 : 0.075), W * (ph ? 0.27 : 0.155)]; ANIM.brY = brY;
     ANIM.forest = [W * (ph ? 0.02 : 0.04), W * (ph ? 0.4 : 0.42), H * (ph ? 0.3 : 0.3), H * (ph ? 0.4 : 0.4)]; ANIM.city = favEnd; ANIM.st = {a: [s1x, s1y], b: [s2x, s2y], bs: bs};
     var fx0 = -16, fx1 = favEnd + W * 0.01, ftop = Infinity; for (x = fx0; x <= fx1; x += 4) ftop = Math.min(ftop, brazil_yAt(FH, x));
     ANIM.fav = {HL: FH, x0: fx0, x1: fx1, hz: hz - 1 * S, top: ftop, s: (ph ? 1.15 : 1.45) * S};
@@ -25685,19 +25693,18 @@ function brazil_ctx() { return brazil_gc || (brazil_gc = document.createElement(
 // radial glow centred on 0,0 with radius 1 that fades to transparent
 function brazil_rg(col, mid) { var g = brazil_ctx().createRadialGradient(0, 0, 0, 0, 0, 1); g.addColorStop(0, col); if (mid) g.addColorStop(mid[0], col.replace(/[\d.]+\)$/, mid[1] + ')')); g.addColorStop(1, col.replace(/[\d.]+\)$/, '0)')); return g; }
 function brazil_dot(c, g, x, y, r, a) { if (a <= 0.003 || r <= 0) return; c.save(); c.globalAlpha = Math.min(1, a); c.translate(x, y); c.scale(r, r); c.fillStyle = g; c.beginPath(); c.arc(0, 0, 1, 0, 7); c.fill(); c.restore(); }
+// lists of painted parts made by the scene's own drawing functions: brazil_pre readies them, brazil_run paints them, brazil_part keeps them as a picture
+function brazil_pre(ops) { return ops.map(function (q) { return {p: new Path2D(q[0]), c: q[1], w: q[2] || 0, a: q[3] || 1}; }); }
+function brazil_run(o, list) { var a = o.globalAlpha; o.lineCap = o.lineJoin = 'round'; list.forEach(function (q) { o.globalAlpha = a * q.a; if (q.w) { o.strokeStyle = q.c; o.lineWidth = q.w; o.stroke(q.p); } else { o.fillStyle = q.c; o.fill(q.p); } }); o.globalAlpha = a; }
+function brazil_part(ops, b, k) { return brazil_deco(b[0], b[1], b[2] - b[0], b[3] - b[1], k, function (o) { brazil_run(o, brazil_pre(ops)); }); }
 // small offscreen canvas, drawn at k times the size, centred on (w/2, h/2)
 function brazil_sprite(w, h, k, fn) { var cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); var o = cv.getContext('2d'); o.scale(k, k); o.translate(w / 2, h / 2); o.lineJoin = o.lineCap = 'round'; fn(o); cv.w = w; cv.h = h; return cv; }
-// a magnificent frigatebird in profile, flying toward +x
-function brazil_frigate(c, x, y, s, flap, dir, col, far) { c.save(); c.translate(x, y); c.scale(dir, 1); c.fillStyle = col;
-  var wing = function (f, k) { var ty = -15 * s * f * k, ey = -6 * s * f * k; c.beginPath(); c.moveTo(4 * s, -0.8 * s); c.quadraticCurveTo(1 * s, ey - 2.4 * s, -3 * s, ey - 0.6 * s); c.quadraticCurveTo(-9 * s, ty * 0.85 - 1 * s, -16 * s, ty + 1.5 * s);
-    c.quadraticCurveTo(-8 * s, ey + 1.2 * s, -4 * s, 1.2 * s); c.closePath(); c.fill(); };
-  c.save(); c.fillStyle = far; wing(flap * 0.8 + 0.15, 0.85); c.restore();
-  c.beginPath(); c.ellipse(0, 0, 9 * s, 2.5 * s, -0.04, 0, 7); c.fill();
-  c.beginPath(); c.arc(8.6 * s, -1.2 * s, 2.4 * s, 0, 7); c.fill();
-  c.beginPath(); c.moveTo(10 * s, -2 * s); c.lineTo(15.6 * s, -1 * s); c.quadraticCurveTo(16.4 * s, -0.4 * s, 15.6 * s, 0.4 * s); c.lineTo(10 * s, 0.2 * s); c.closePath(); c.fill();
-  c.beginPath(); c.moveTo(-7 * s, -1.2 * s); c.lineTo(-19 * s, -3.6 * s); c.lineTo(-12 * s, 0); c.lineTo(-19 * s, 3.2 * s); c.lineTo(-7 * s, 1.4 * s); c.closePath(); c.fill();
-  wing(flap, 1);
-  c.restore(); }
+// a magnificent frigatebird gliding toward +x: long bent wings, a deeply forked tail, a hooked bill
+function brazil_frigate(c, x, y, s, flap, dir, col, far) { c.save(); c.translate(x, y); c.scale(dir * s, s); c.rotate(-0.06);
+  var wing = function (sx, lean, k, f) { var wx = sx + 3 + lean * 5, wy = -8.5 * f * k, tx = sx - 9 + lean * 13, ty = wy - (9.5 * f + 2) * k; c.beginPath(); c.moveTo(sx + 2.4, -0.8); c.quadraticCurveTo(sx + 3.6 + lean * 2, wy * 0.6, wx, wy); c.quadraticCurveTo(wx - 1.6, wy - 3.4 * f * k, tx, ty); c.quadraticCurveTo(wx - 4.6, wy + 0.4, wx - 4.2, wy + 2.6 * k); c.quadraticCurveTo(sx - 2.4, wy * 0.35 + 1, sx - 4, 0.8); c.closePath(); c.fill(); };
+  c.fillStyle = far; wing(3, 0.62, 0.92, flap);
+  c.fillStyle = col; c.beginPath(); c.moveTo(16.4, 0.6); c.quadraticCurveTo(16.8, -0.7, 15.6, -0.9); c.lineTo(11, -1.7); c.quadraticCurveTo(9.4, -3, 7.4, -2.2); c.quadraticCurveTo(2, -2.6, -5, -1.2); c.lineTo(-17, -3.4); c.quadraticCurveTo(-12, -0.6, -10.4, 0.2); c.quadraticCurveTo(-12.6, 1.4, -17.4, 3.4); c.quadraticCurveTo(-10, 2.6, -5, 1.4); c.quadraticCurveTo(2, 2.8, 7.6, 1); c.quadraticCurveTo(9.6, 0.8, 11, -0.4); c.lineTo(15.4, -0.1); c.closePath(); c.fill();
+  wing(1, 0, 1, flap); c.restore(); }
 // a macaw or parrot in flight facing +x; kind 0 scarlet macaw, 1 blue-and-yellow macaw
 var brazil_BIRD = [{body: '#E2302A', wing: '#2A6AD0', cov: '#FFC81E', sh: '#E2302A', tail: '#D8282A', tip: '#2A6AD0', belly: '#E2302A', L: 1},
   {body: '#2A8AE0', wing: '#1E62C0', cov: '#2A8AE0', sh: '#36A0E8', tail: '#1E70D0', tip: '#1E62C0', belly: '#FFC21E', L: 1},
@@ -25817,7 +25824,7 @@ function brazil_paintChrist(o, s, dk) { var L = dk ? '#E4E6FA' : '#F7F2E8', D = 
   P([[-4.2, -4.4], [4.2, -4.4], [3.9, -10.4], [-3.9, -10.4]]); P([[-5, -10.4], [5, -10.4], [5, -11.6], [-5, -11.6]]);
   o.beginPath(); o.moveTo(-3.1, -11.6); o.lineTo(3.1, -11.6); o.quadraticCurveTo(2.6, -18, 2.45, -24); o.lineTo(2.9, -35.2); o.quadraticCurveTo(0, -36, -2.9, -35.2); o.lineTo(-2.45, -24); o.quadraticCurveTo(-2.6, -18, -3.1, -11.6); o.closePath(); o.fill();
   [-1, 1].forEach(function (sd) { o.beginPath(); o.moveTo(sd * 2.6, -36.2); o.lineTo(sd * 12.6, -35.9); o.quadraticCurveTo(sd * 14.1, -35.7, sd * 14, -35.1); o.quadraticCurveTo(sd * 13.9, -34.5, sd * 12.6, -34.6); o.lineTo(sd * 2.6, -34.2); o.closePath(); o.fill();
-    P([[sd * 2.6, -34.6], [sd * 10.4, -34.8], [sd * 9.6, -33.6], [sd * 4.2, -29.6], [sd * 2.5, -29.8]]); });
+    P([[sd * 2.4, -34.6], [sd * 11, -34.8], [sd * 10.7, -32.5], [sd * 7.4, -33], [sd * 4.2, -31.4], [sd * 2.5, -28.4]]); });
   o.fillRect(-0.7, -37.2, 1.4, 1.4); o.beginPath(); o.ellipse(0, -38.6, 1.35, 1.75, 0, 0, 7); o.fill();
   o.fillStyle = D; o.beginPath(); o.moveTo(-1.35, -38.8); o.quadraticCurveTo(-1.45, -40.5, 0, -40.5); o.quadraticCurveTo(1.45, -40.5, 1.35, -38.8); o.lineTo(1.45, -36.8); o.lineTo(0.85, -37); o.lineTo(0.8, -39); o.quadraticCurveTo(0, -39.5, -0.8, -39); o.lineTo(-0.85, -37); o.lineTo(-1.45, -36.8); o.closePath(); o.fill();
   o.save(); o.globalCompositeOperation = 'source-atop'; var g = o.createLinearGradient(-20, 0, 20, 0); g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, 'rgba(255,255,255,0)'); g.addColorStop(0.53, dk ? 'rgba(60,64,120,0.4)' : 'rgba(150,130,110,0.4)'); g.addColorStop(1, dk ? 'rgba(60,64,120,0.5)' : 'rgba(150,130,110,0.5)');
@@ -25825,7 +25832,7 @@ function brazil_paintChrist(o, s, dk) { var L = dk ? '#E4E6FA' : '#F7F2E8', D = 
   o.strokeStyle = LN; o.lineWidth = 0.3;
   o.beginPath(); [-1.8, -0.9, 0, 0.9, 1.8].forEach(function (fx, i) { o.moveTo(fx, -29.6); o.quadraticCurveTo(fx * 0.95 + (i % 2 ? 0.12 : -0.12), -20, fx * 1.35, -11.8); });
   o.moveTo(-2.45, -25); o.quadraticCurveTo(0, -24.5, 2.45, -25);
-  [-1, 1].forEach(function (sd) { o.moveTo(sd * 8.8, -34.4); o.lineTo(sd * 5.2, -31); o.moveTo(sd * 6.8, -34.4); o.lineTo(sd * 4, -31.2); });
+  [-1, 1].forEach(function (sd) { o.moveTo(sd * 9.2, -34.3); o.lineTo(sd * 8.6, -33); o.moveTo(sd * 6.6, -34.3); o.lineTo(sd * 5.4, -32.4); o.moveTo(sd * 4.4, -34.3); o.lineTo(sd * 3.1, -30.4); });
   o.moveTo(-4, -8.4); o.lineTo(4, -8.4); o.moveTo(-4.1, -6.4); o.lineTo(4.1, -6.4); o.stroke();
   o.fillStyle = dk ? 'rgba(255,255,255,0.35)' : 'rgba(255,255,255,0.7)'; o.beginPath(); o.ellipse(-0.35, -38.4, 0.42, 0.75, 0, 0, 7); o.fill();
   o.restore(); }
@@ -25861,29 +25868,23 @@ function brazil_gondola(o, x, y, s, ang, swing, frame, dk) { o.save(); o.transla
 
 // Brazil
 ENGINES.brazil = function (A, v, dk) {
-  var W = v.bw, H = v.bh, ph = !v.desk, S = A.S, C = A.C, M = A.moon, LF = A.loaf, T0 = -99, i, k;
+  var W = v.bw, H = v.bh, ph = !v.desk, S = A.S, Q = A.Q, M = A.moon, LF = A.loaf, T0 = -99, i, k;
   var skyClip = new Path2D(), hp = A.horizon; skyClip.moveTo(hp[0][0], -60); hp.forEach(function (p) { skyClip.lineTo(p[0], p[1]); }); skyClip.lineTo(hp[hp.length - 1][0], -60); skyClip.closePath();
   var water = new Path2D(brazil_pg(A.water)), below = new Path2D(); below.rect(-60, A.hz, W + 120, H - A.hz + 60);
-  var glowM = brazil_rg(dk ? 'rgba(255,236,200,0.5)' : 'rgba(255,255,255,0.4)', [0.3, 0.22]), winG = brazil_rg('rgba(255,196,110,0.55)', [0.35, 0.3]), lampG = brazil_rg('rgba(255,206,120,0.8)', [0.25, 0.32]), sunG = brazil_rg('rgba(255,150,70,0.9)', [0.3, 0.45]), christG = brazil_rg('rgba(230,236,255,0.55)', [0.25, 0.3]);
+  var glowM = brazil_rg('rgba(255,236,200,0.42)', [0.36, 0.12]), winG = brazil_rg('rgba(255,196,110,0.55)', [0.35, 0.3]), lampG = brazil_rg('rgba(255,206,120,0.8)', [0.25, 0.32]), sunG = brazil_rg('rgba(255,150,70,0.9)', [0.3, 0.45]), christG = brazil_rg('rgba(230,236,255,0.5)', [0.36, 0.15]);
   var moonSpr = brazil_sprite(M[2] * 2.2, M[2] * 2.2, 2, function (o) { var r = M[2], g = o.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r); g.addColorStop(0, '#FFFFF4'); g.addColorStop(0.75, '#FFF0CC'); g.addColorStop(1, '#F2D8A0'); o.fillStyle = g; o.beginPath(); o.arc(0, 0, r, 0, 7); o.fill();
-    o.fillStyle = 'rgba(214,190,140,0.3)'; [[-0.3, -0.2, 0.2], [0.28, 0.22, 0.16], [0.05, -0.45, 0.1], [-0.15, 0.42, 0.12]].forEach(function (q) { o.beginPath(); o.arc(q[0] * r, q[1] * r, q[2] * r, 0, 7); o.fill(); }); });
-  var CLD = brazil_sprite(220, 50, 1.5, function (o) { o.fillStyle = dk ? 'rgba(120,110,170,0.45)' : 'rgba(255,255,255,0.88)'; [[-70, 8, 40, 9], [-22, 0, 48, 15], [30, 4, 44, 12], [80, 9, 26, 7], [0, 11, 92, 7]].forEach(function (q) { o.beginPath(); o.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7); o.fill(); });
-    o.fillStyle = dk ? 'rgba(200,170,220,0.2)' : 'rgba(255,240,220,0.6)'; o.beginPath(); o.ellipse(-16, -7, 40, 4, 0, 0, 7); o.fill(); });
-  var clouds = [0, 1, 2].map(function (j) { return {x: W * hash(j + 3), y: H * (ph ? 0.08 + j * 0.06 : 0.06 + j * 0.09), s: (ph ? 0.55 : 1) * (0.7 + hash(j + 7) * 0.5), v: (5 + hash(j + 5) * 5) * (ph ? 0.6 : 1)}; });
+    o.fillStyle = 'rgba(206,176,120,0.32)'; [[-0.32, -0.3, 0.28, 0.22], [0.08, -0.42, 0.2, 0.15], [0.28, -0.14, 0.2, 0.18], [-0.44, 0.08, 0.18, 0.27], [0.42, 0.14, 0.13, 0.18], [-0.1, 0.4, 0.18, 0.11]].forEach(function (q) { o.beginPath(); o.ellipse(q[0] * r, q[1] * r, q[2] * r, q[3] * r, q[0], 0, 7); o.fill(); }); });
+  // three heaped clouds, white above and blue-grey along the flat foot
+  var CLD = [[[-66, 6, 15], [-44, -2, 22], [-14, -13, 29], [18, -8, 25], [44, 1, 19], [66, 8, 12]], [[-60, 7, 13], [-38, -3, 20], [-10, 0, 20], [16, -11, 27], [44, -4, 21], [68, 8, 12]], [[-48, 5, 15], [-24, -6, 23], [6, -10, 26], [34, 1, 18], [54, 8, 11]]].map(function (P) { return brazil_sprite(190, 100, 2, function (o) { var x0 = P[0][0], x1 = P[P.length - 1][0], j, base = 20;
+    o.save(); o.beginPath(); o.rect(-100, -60, 200, 60 + base); o.clip(); o.beginPath(); P.forEach(function (q) { o.moveTo(q[0] + q[2], q[1]); o.arc(q[0], q[1], q[2], 0, 7); }); o.moveTo(x0, base); o.lineTo(x0, 4); o.lineTo(x1, 4); o.lineTo(x1, base); o.moveTo(x1 + 12, 12); o.ellipse((x0 + x1) / 2, 12, (x1 - x0) / 2 + 12, 8, 0, 0, 7); var g = o.createLinearGradient(0, -40, 0, base); g.addColorStop(0, dk ? '#5C5E98' : '#FFFFFF'); g.addColorStop(0.55, dk ? '#4C4E88' : '#F4F8FC'); g.addColorStop(1, dk ? '#33366A' : '#BFD6E8'); o.fillStyle = g; o.fill(); o.globalCompositeOperation = 'source-atop';
+    for (j = 0; j < P.length; j++) { var q = P[j], h = o.createRadialGradient(q[0] - q[2] * 0.35, q[1] - q[2] * 0.4, q[2] * 0.2, q[0], q[1], q[2]); h.addColorStop(0, dk ? 'rgba(122,124,186,0.6)' : 'rgba(255,255,255,1)'); h.addColorStop(0.7, dk ? 'rgba(110,112,172,0.3)' : 'rgba(255,255,255,0.7)'); h.addColorStop(1, dk ? 'rgba(110,112,172,0)' : 'rgba(255,255,255,0)'); o.fillStyle = h; o.beginPath(); o.arc(q[0], q[1], q[2], 0, 7); o.fill(); } o.restore(); }); });
+  var clouds = [0, 1, 2].map(function (j) { return {x: W * hash(j + 3), y: H * (ph ? 0.06 + j * 0.055 : 0.065 + j * 0.075), s: (ph ? 0.6 : 1.05) * (0.7 + hash(j + 7) * 0.5), n: j, v: (5 + hash(j + 5) * 5) * (ph ? 0.6 : 1)}; });
   var SAILS = [['#FFFFFF', '#F2F0EA'], ['#FFFFFF', '#FFC84A'], ['#FFF6E6', '#FF7A4A'], ['#FFFFFF', '#4AA8E0']];
   var boats = []; for (i = 0; i < (ph ? 3 : 5); i++) { var fr = 0.15 + hash(i * 2.3) * 0.65, by = A.hz + (brazil_yAt(A.SH, W * 0.5) - A.hz) * fr; boats.push({x: W * hash(i * 4.1 + 1), fr: fr, y: by, s: S * (ph ? 0.55 : 0.7) * (0.6 + fr * 0.8), v: (3 + hash(i) * 5) * (hash(i + 9) < 0.5 ? -1 : 1), c: SAILS[i % 4], ph: hash(i) * 6}); }
-  var birds = [0, 1, 2, 3].map(function (j) { var dir = j % 3 ? 1 : -1; return {x: W * hash(j * 2.7 + 1), y: H * (ph ? 0.1 + j * 0.035 : 0.08 + j * 0.04), dir: dir, v: (ph ? 22 : 38) * (0.8 + hash(j + 2) * 0.5) * dir, s: S * (ph ? 0.7 : 1) * (0.8 + hash(j + 4) * 0.4), fl: hash(j) * 2, ph: hash(j + 6) * 6.28}; });
-  var UC = [['#FFD23A', '#1FA34A'], ['#FF6A3A', '#FFFFFF'], ['#2A7AD6', '#FFD23A'], ['#E8407A', '#FFFFFF'], ['#24B4A8', '#FFF0C0'], ['#FF9A2A', '#2A7AD6'], ['#8A5AD6', '#FFFFFF']];
-  function umbrella(c, u, t) { var x = u[0], y = u[1], s = u[2], cols = UC[u[3] % UC.length], top = y - 34 * s, tilt = Math.sin(t * 1.1 + u[3]) * 0.03 + Math.sin(t * 2.7 + u[3] * 2) * 0.012;
-    c.save(); c.translate(x, y); c.rotate(tilt); c.translate(-x, -y);
-    c.strokeStyle = dk ? '#3A3448' : '#6A5A50'; c.lineWidth = 1.8 * s; c.beginPath(); c.moveTo(x, y); c.lineTo(x, top - 2 * s); c.stroke();
-    var R = 25 * s, n = 8;
-    for (var j = 0; j < n; j++) { var a0 = Math.PI + j / n * Math.PI, a1 = Math.PI + (j + 1) / n * Math.PI; c.fillStyle = j % 2 ? cols[1] : cols[0]; if (dk) c.globalAlpha = 0.7;
-      c.beginPath(); c.moveTo(x, top - 4 * s); c.lineTo(x + Math.cos(a0) * R, top + 8 * s + Math.sin(a0 + Math.PI) * 0); var fl = Math.sin(t * 6 + j * 1.3 + u[3]) * 1.4 * s;
-      c.quadraticCurveTo(x + Math.cos((a0 + a1) / 2) * R * 1.02, top + 10.5 * s + fl, x + Math.cos(a1) * R, top + 8 * s); c.closePath(); c.fill(); }
-    c.globalAlpha = 1; c.fillStyle = dk ? 'rgba(10,8,30,0.25)' : 'rgba(120,60,20,0.12)'; c.beginPath(); c.moveTo(x, top - 4 * s); c.lineTo(x + R, top + 8 * s); c.quadraticCurveTo(x + R * 0.5, top + 9.5 * s, x, top + 9 * s); c.closePath(); c.fill();
-    c.fillStyle = dk ? '#5A5068' : '#FFF6E0'; c.beginPath(); c.arc(x, top - 4.6 * s, 1.6 * s, 0, 7); c.fill();
-    c.restore(); }
+  var birds = [0, 1, 2, 3].map(function (j) { var dir = j % 3 ? 1 : -1; return {x: W * [0.2, 0.44, 0.73, 0.86][j], y: H * (ph ? 0.1 + j * 0.03 : [0.075, 0.15, 0.06, 0.24][j]), dir: dir, v: (ph ? 22 : 38) * (0.8 + hash(j + 2) * 0.5) * dir, s: S * (ph ? 0.72 : 1.05) * (0.8 + hash(j + 4) * 0.4), fl: hash(j) * 2, ph: hash(j + 6) * 6.28}; });
+  // umbrellas, fronds, leaves, flower and branch: each painted once, then swayed
+  var KD = Math.min(3, Math.max(1.5, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)), umbs = A.umb.map(function (u) { var s = u.s; return {x: u.x, y: u.y, s: s, tilt: u.tilt / 57.3, ph: u.ph * 1.7, spr: brazil_part(u.ops, [-42 * s, -72 * s, 42 * s, 3 * s], KD)}; });
+  function stamp(c, spr) { c.drawImage(spr, spr.x0, spr.y0, spr.w, spr.h); }
   var FL = A.flag, FC = dk ? ['#2A6A54', '#B8A456', '#2E3C78', '#B8BAD0'] : ['#2E9A55', '#F3D046', '#2D4F9C', '#F7F5EC'];
   var FBand = [], FStars = [[0.53, 0.62], [0.46, 0.65], [0.58, 0.6], [0.5, 0.69], [0.43, 0.58], [0.56, 0.67], [0.52, 0.56]];
   for (i = 0; i <= 16; i++) { var fa = -Math.PI / 2 - 0.62 + 1.24 * i / 16; FBand.push([fa]); }
@@ -25907,7 +25908,9 @@ ENGINES.brazil = function (A, v, dk) {
     c.restore(); }
   var DK = Math.min(3, Math.max(1, (typeof window !== 'undefined' && window.devicePixelRatio) || 1)), tw = [], FV = A.fav, TN = A.town;
   var dTop = Math.min(FV.top, Math.min.apply(null, TN.map(function (q) { return A.hz - q.tall; }))) - 30 * S, dX1 = Math.max(FV.x1, Math.max.apply(null, TN.map(function (q) { return q.x1; }))) + 40 * S;
-  var decor = brazil_deco(-40, dTop, dX1 + 40, A.hz + 6 - dTop, DK, function (o) { brazil_paintFavela(o, FV, dk, tw); TN.forEach(function (q) { brazil_paintTown(o, q, dk, tw); }); });
+  var decor = brazil_deco(-40, dTop, dX1 + 40, A.hz + 6 - dTop, DK, function (o) { o.save(); o.beginPath(); o.rect(-100, dTop - 10, dX1 + 200, A.hz - dTop + 10); o.clip(); brazil_paintFavela(o, FV, dk, tw); TN.forEach(function (q) { brazil_paintTown(o, q, dk, tw); }); o.restore();
+    var qx = A.quay, qs = S * (ph ? 0.8 : 1), qh = 4.6 * qs; if (ph) for (var gx0 = 0; gx0 < qx - 6; gx0 += (9 + hash(gx0) * 9) * qs) { o.fillStyle = hash(gx0 + 1) < 0.5 ? Q.v1 : Q.v0; o.beginPath(); o.arc(gx0, A.hz - 3 * qs, (1.8 + hash(gx0 + 2) * 1.2) * qs, 0, 7); o.fill(); }
+    o.fillStyle = Q.q1; o.fillRect(-40, A.hz - 1.6 * qs, qx + 40, qh); o.fillStyle = Q.q2; o.fillRect(-40, A.hz - 2.4 * qs, qx + 41 * 1, 1.5 * qs); o.fillStyle = Q.q0; o.fillRect(-40, A.hz + 1.6 * qs, qx + 40, 1.4 * qs); o.strokeStyle = Q.q0; o.lineWidth = 0.6 * qs; o.beginPath(); for (var jx = 6; jx < qx; jx += (9 + hash(jx) * 6) * qs) { o.moveTo(jx, A.hz - 0.8 * qs); o.lineTo(jx, A.hz + 1.6 * qs); } o.stroke(); });
   var CH = A.christ, chS = CH[2], christSpr = brazil_deco(CH[0] - 20 * chS, CH[1] - 44 * chS, 40 * chS, 47 * chS, DK, function (o) { o.translate(CH[0], CH[1]); brazil_paintChrist(o, chS, dk); });
   var CB = A.cab, ST = A.st, bs = ST.bs, CBO = [0, 3.6 * bs], TRIP = ph ? 18 : 22, DWELL = 4, cabT = 6;
   var cabAt = function (t, off) { return [CB.x1 + (CB.x2 - CB.x1) * t, CB.y1 + off + (CB.y2 - CB.y1) * t + CB.sag * 4 * t * (1 - t)]; };
@@ -25920,34 +25923,21 @@ ENGINES.brazil = function (A, v, dk) {
     CBO.forEach(function (o) { c.beginPath(); c.moveTo(CB.x1, CB.y1 + o); c.quadraticCurveTo((CB.x1 + CB.x2) / 2, (CB.y1 + CB.y2) / 2 + o + 2 * CB.sag, CB.x2, CB.y2 + o); c.stroke(); });
     cars.forEach(function (car, n) { var t = carT(n), p = cabAt(t, CBO[n]); brazil_gondola(c, p[0], p[1], bs * 0.8, cabAng(t), car.sw, car.c, dk);
       if (dk) { c.save(); c.globalCompositeOperation = 'lighter'; brazil_dot(c, winG, p[0], p[1] + 14 * bs, 18 * bs, 0.55); c.restore(); } }); }
-  var TP = brazil_toucanParts(0, 0, 1), tbody = new Path2D(TP.body), tbib = new Path2D(TP.bib), tbeak = new Path2D(TP.beak), ttip = new Path2D(TP.tip), tvent = new Path2D(TP.vent);
+  var TP = brazil_toucan(Q), tTail = brazil_pre(TP.tail), tBody = brazil_pre(TP.body), tHead = brazil_pre(TP.head);
   var tou = {x: A.toucan[0], s: A.toucan[2], dir: 1, tilt: 0, tgt: 0, next: 2, hop: null, blink: 0};
-  var brA = A.brY[0], brB = A.brY[1], brBend = A.brY[2], brY = function (xx) { var t = (xx - brA[0]) / (brB[0] - brA[0]); return brA[1] + (brB[1] - brA[1]) * t - Math.sin(Math.PI * t) * brBend; };
-  function toucan(c, tt) { var s = tou.s, x = tou.x, y = brY(x) - 5 * s, hy = 0;
-    if (tou.hop) { var u = Math.min(1, tou.hop.u); x = tou.hop.x0 + (tou.hop.x1 - tou.hop.x0) * brazil_ease(u); y = brY(x) - 5 * s - Math.sin(Math.PI * u) * 16 * s; }
-    var squash = tou.hop ? (tou.hop.u < 0.12 ? 1 - tou.hop.u * 1.2 : 1) : 1 + Math.sin(tt * 2.2) * 0.01;
-    c.save(); c.translate(x, y); c.scale(tou.dir * s, s * squash);
-    c.strokeStyle = dk ? '#6A7090' : '#7A8AB0'; c.lineWidth = 2.2; c.lineCap = 'round'; c.beginPath(); c.moveTo(-4, -4); c.lineTo(-5, 2); c.moveTo(1, -4); c.lineTo(2, 2); c.stroke();
-    c.fillStyle = dk ? '#0E0C16' : '#1C1A22'; c.fill(tbody);
-    c.fillStyle = dk ? '#D8CCA0' : '#FFF4D0'; c.fill(tbib); c.fillStyle = dk ? 'rgba(220,180,60,0.6)' : 'rgba(255,214,90,0.7)'; c.beginPath(); c.ellipse(6, -24.6, 4.4, 2.4, -0.2, 0, 7); c.fill();
-    c.fillStyle = dk ? '#A8302A' : '#E2302A'; c.fill(tvent);
-    c.fillStyle = 'rgba(255,255,255,0.12)'; c.beginPath(); c.ellipse(-6, -22, 3.4, 10, -0.35, 0, 7); c.fill();
-    c.translate(1, -31); c.rotate(tou.tilt); c.translate(-1, 31);
-    c.fillStyle = dk ? '#0E0C16' : '#1C1A22'; c.beginPath(); c.arc(1, -37, 9.4, 0, 7); c.fill();
-    var g = c.createLinearGradient(8, -46, 30, -32); g.addColorStop(0, dk ? '#C86A28' : '#FFB02E'); g.addColorStop(0.6, dk ? '#D07A2A' : '#FF8A1E'); g.addColorStop(1, dk ? '#B85A22' : '#F26A18');
-    c.fillStyle = g; c.fill(tbeak); c.fillStyle = '#16141C'; c.fill(ttip);
-    c.strokeStyle = dk ? 'rgba(200,60,40,0.7)' : '#E8402A'; c.lineWidth = 1.2; c.beginPath(); c.moveTo(9, -45); c.quadraticCurveTo(26, -48.6, 38, -40.6); c.stroke();
-    c.strokeStyle = dk ? 'rgba(0,0,0,0.4)' : 'rgba(120,50,10,0.35)'; c.lineWidth = 0.8; c.beginPath(); c.moveTo(9, -38); c.quadraticCurveTo(24, -37, 40, -35.6); c.stroke();
-    c.fillStyle = dk ? '#C87A30' : '#FF9A2A'; c.beginPath(); c.arc(4.6, -39, 4.4, 0, 7); c.fill();
-    c.fillStyle = dk ? '#3A6AB0' : '#3A8AE8'; c.beginPath(); c.arc(4.6, -39, 3.2, 0, 7); c.fill();
-    if (tou.blink > 0) { c.strokeStyle = '#16141C'; c.lineWidth = 1.4; c.beginPath(); c.moveTo(2.6, -39); c.lineTo(6.6, -39); c.stroke(); }
-    else { c.fillStyle = '#100E16'; c.beginPath(); c.arc(4.9, -39, 1.6, 0, 7); c.fill(); c.fillStyle = '#fff'; c.beginPath(); c.arc(5.4, -39.6, 0.55, 0, 7); c.fill(); }
+  var brY = A.brY;
+  // where the toucan is now; then its tail (behind the branch), or its body and head
+  function toucan(c, tt, tail) { var s = tou.s, x = tou.x, y = brY(x) + 0.6 * S;
+    if (tou.hop) { var u = Math.min(1, tou.hop.u); x = tou.hop.x0 + (tou.hop.x1 - tou.hop.x0) * brazil_ease(u); y = brY(x) + 0.6 * S - Math.sin(Math.PI * u) * 16 * s; }
+    var squash = tou.hop ? (tou.hop.u < 0.12 ? 1 - tou.hop.u * 1.2 : 1) : 1 + Math.sin(tt * 2.2) * 0.008;
+    c.save(); c.translate(x, y); c.scale(tou.dir * s, s * squash); if (tail) { brazil_run(c, tTail); c.restore(); return; }
+    brazil_run(c, tBody); c.translate(1, -33); c.rotate(tou.tilt); c.translate(-1, 33); brazil_run(c, tHead);
+    if (tou.blink > 0) { c.fillStyle = Q.t3; c.beginPath(); c.arc(3.9, -41.9, 3.1, 0, 7); c.fill(); c.strokeStyle = Q.t0; c.lineWidth = 1; c.beginPath(); c.moveTo(1.4, -41.5); c.quadraticCurveTo(3.9, -40.4, 6.4, -41.5); c.stroke(); }
     c.restore(); }
   var occP = (A.occ || []).map(function (q) { var o = new Path2D(); o.rect(-100, -100, v.bw + 200, v.bh + 200); o.addPath(new Path2D(q.d)); o.y = q.y; return o; });
-  var palms = A.palms.map(function (p) { return {x: p.x, y: p.y, royal: p.royal, nuts: p.nuts ? new Path2D(p.nuts) : null, fr: p.fr.map(function (f) { return {p: new Path2D(f.d), back: f.back, ph: f.ph}; }).sort(function (a, b) { return (b.back ? 1 : 0) - (a.back ? 1 : 0); })}; });
-  var jungle = A.jungle.map(function (j) { return {p: new Path2D(j.d), v: new Path2D(j.v), dark: j.dark, pv: j.pv, ph: j.ph, amp: j.amp, top: j.top}; });
-  var hel = {stem: new Path2D(A.hel.stem), red: new Path2D(A.hel.red), yel: new Path2D(A.hel.yel), pv: A.hel.pv}, branch = new Path2D(A.branch);
-  function rot(c, pv, a) { c.translate(pv[0], pv[1]); c.rotate(a); c.translate(-pv[0], -pv[1]); }
+  var palms = A.palms.map(function (p) { return {x: p.x, y: p.y, nuts: brazil_pre(p.nuts), fr: p.fr.map(function (f) { return {spr: brazil_part(f.ops, f.box, KD), back: f.back, ph: f.ph}; })}; });
+  var jungle = A.jungle.map(function (j) { return {spr: brazil_part(j.ops, j.box, Math.min(2, KD)), x: j.x, y: j.y, ph: j.ph, amp: j.amp}; });
+  var hel = {spr: brazil_part(A.hel.ops, A.hel.box, KD), x: A.hel.x, y: A.hel.y}, branch = brazil_part(A.branch, [-40, brY(-30) - 40 * S, W * (ph ? 0.36 : 0.212) + 80 * S, brY(W * 0.2) + 70 * S], KD);
   var wins = tw, shoreL = [];
   for (var sxx = 0; sxx < A.city; sxx += 9 * S) shoreL.push(sxx);
   var flock = [], conf = [], CONF = ['#1FA34A', '#FFD23A', '#2A6FD6', '#FF5FA2', '#FF8A2A', '#9A4FD6', '#FFFFFF', '#2AC8C0'];
@@ -25978,23 +25968,22 @@ ENGINES.brazil = function (A, v, dk) {
         ca.save(); ca.globalAlpha = blaze; var gs = ca.createLinearGradient(0, 0, 0, A.hz); gs.addColorStop(0, dk ? 'rgba(120,60,120,0.35)' : 'rgba(255,170,120,0.25)'); gs.addColorStop(0.55, dk ? 'rgba(255,120,90,0.45)' : 'rgba(255,140,80,0.55)'); gs.addColorStop(1, dk ? 'rgba(255,170,90,0.6)' : 'rgba(255,200,110,0.8)'); ca.fillStyle = gs; ca.fillRect(-60, -60, W + 120, A.hz + 60); ca.restore();
         ca.save(); ca.globalCompositeOperation = 'lighter'; brazil_dot(ca, sunG, sunX, sy, (ph ? 160 : 320) * S, blaze * 0.9); ca.restore();
         ca.save(); ca.globalAlpha = blaze; var gd = ca.createRadialGradient(sunX, sy, 0, sunX, sy, 30 * S); gd.addColorStop(0, '#FFF6D0'); gd.addColorStop(0.7, '#FFD070'); gd.addColorStop(1, '#FFA040'); ca.fillStyle = gd; ca.beginPath(); ca.arc(sunX, sy, 30 * S, 0, 7); ca.fill(); ca.restore(); }
-      if (dk) { ca.save(); ca.globalCompositeOperation = 'lighter'; brazil_dot(ca, glowM, M[0], M[1], M[2] * 4, 0.55 + 0.05 * Math.sin(tt * 0.6)); ca.restore(); ca.drawImage(moonSpr, M[0] - moonSpr.w / 2, M[1] - moonSpr.h / 2, moonSpr.w, moonSpr.h); }
-      clouds.forEach(function (c) { ca.drawImage(CLD, c.x - 110 * c.s, c.y - 25 * c.s, 220 * c.s, 50 * c.s); });
+      if (dk) { ca.save(); ca.globalCompositeOperation = 'lighter'; brazil_dot(ca, glowM, M[0], M[1], M[2] * 5, 0.55 + 0.05 * Math.sin(tt * 0.6)); ca.restore(); ca.drawImage(moonSpr, M[0] - moonSpr.w / 2, M[1] - moonSpr.h / 2, moonSpr.w, moonSpr.h); }
+      clouds.forEach(function (c) { ca.drawImage(CLD[c.n], c.x - 95 * c.s, c.y - 50 * c.s, 190 * c.s, 100 * c.s); });
       ca.restore();
       ca.drawImage(decor, decor.x0, decor.y0, decor.w, decor.h);
-      if (dk || blaze > 0) { ca.save(); ca.globalCompositeOperation = 'lighter'; brazil_dot(ca, christG, CH[0], CH[1] - 26 * chS, 42 * chS, dk ? 0.75 + 0.05 * Math.sin(tt * 0.7) : blaze * 0.6); ca.restore(); }
+      if (dk || blaze > 0) { ca.save(); ca.globalCompositeOperation = 'lighter'; brazil_dot(ca, christG, CH[0], CH[1] - 26 * chS, 48 * chS, dk ? 0.75 + 0.05 * Math.sin(tt * 0.7) : blaze * 0.6); ca.restore(); }
       ca.drawImage(christSpr, christSpr.x0, christSpr.y0, christSpr.w, christSpr.h);
       if (blaze > 0) { ca.save(); ca.globalAlpha = blaze * 0.7; ca.strokeStyle = '#FFB070'; ca.lineWidth = 3 * S; ca.lineJoin = 'round'; ca.stroke(loafEdge); ca.restore(); }
-      birds.forEach(function (b, n) { var y = b.y + Math.sin(tt * 0.5 + b.ph) * 6 * S, fl = b.fl > 0 ? Math.sin(b.fl * 11) * 0.9 : 0.12 + Math.sin(tt * 0.8 + n) * 0.08; brazil_frigate(ca, b.x, y, b.s, fl, b.dir, dk ? 'rgba(20,18,40,0.9)' : 'rgba(40,38,56,0.92)', dk ? 'rgba(40,36,70,0.7)' : 'rgba(84,82,104,0.8)'); });
+      birds.forEach(function (b, n) { var y = b.y + Math.sin(tt * 0.5 + b.ph) * 6 * S, fl = b.fl > 0 ? 0.7 + Math.sin(b.fl * 11) * 0.4 : 0.66 + Math.sin(tt * 0.8 + n) * 0.12; brazil_frigate(ca, b.x, y, b.s, fl, b.dir, dk ? 'rgba(20,18,40,0.9)' : 'rgba(40,38,56,0.92)', dk ? 'rgba(40,36,70,0.7)' : 'rgba(84,82,104,0.8)'); });
       ca.save(); ca.clip(water);
-      var gw = ca.createLinearGradient(0, A.hz, 0, brazil_yAt(A.SH, W * 0.5)); gw.addColorStop(0, dk ? 'rgba(60,70,130,0.35)' : 'rgba(150,210,230,0.55)'); gw.addColorStop(0.4, dk ? 'rgba(30,40,90,0)' : 'rgba(40,130,190,0)'); gw.addColorStop(1, dk ? 'rgba(60,110,140,0.3)' : 'rgba(60,210,200,0.5)'); ca.fillStyle = gw; ca.fillRect(-60, A.hz, W + 120, H);
       if (dk) { ca.save(); ca.globalCompositeOperation = 'lighter';
-        for (k = 0; k < 22; k++) { var yy = A.hz + 3 + k * 4.6 * S, w = M[2] * (0.8 + k * 0.1) * (0.55 + 0.45 * Math.sin(tt * 1.4 + k * 1.9)), xx = M[0] + Math.sin(tt * 0.9 + k) * 4; ca.fillStyle = 'rgba(255,236,190,' + Math.max(0, 0.4 - k * 0.016) + ')'; ca.fillRect(xx - w / 2, yy, w, 1.6 * S); }
-        for (k = 0; k < shoreL.length; k += 2) { var la = 0.25 + 0.15 * Math.sin(tt * 1.3 + k); ca.fillStyle = 'rgba(255,200,120,' + la + ')'; ca.fillRect(shoreL[k] - 1, A.hz + 3 + Math.sin(tt * 2 + k) * 1.5, 2.4 * S, 8 * S); }
+        for (k = 0; k < 22; k++) { var yy = A.hz + 3 + k * 4.6 * S, w = M[2] * (0.8 + k * 0.1) * (0.55 + 0.45 * Math.sin(tt * 1.4 + k * 1.9)), xx = M[0] + Math.sin(tt * 0.9 + k) * 4; ca.fillStyle = 'rgba(255,236,190,' + Math.max(0, 0.4 - k * 0.016) + ')'; ca.beginPath(); ca.ellipse(xx, yy, Math.max(0.5, w / 2), 1 * S, 0, 0, 7); ca.fill(); }
+        for (k = 0; k < shoreL.length; k += 2) { var la = 0.25 + 0.15 * Math.sin(tt * 1.3 + k); ca.fillStyle = 'rgba(255,200,120,' + la * 0.7 + ')'; ca.beginPath(); ca.ellipse(shoreL[k], A.hz + 9 * S + Math.sin(tt * 2 + k) * 1.5, 1.5 * S, (5 + hash(k) * 6) * S, 0, 0, 7); ca.fill(); }
         ca.restore(); }
       else { for (k = 0; k < 26; k++) { var gx = W * hash(k * 3.3), gy = A.hz + 6 + (H * 0.8 - A.hz) * hash(k * 7.1), ga = Math.max(0, Math.sin(tt * (0.8 + hash(k) * 0.8) + k * 2.1)); if (ga > 0.3) { ca.fillStyle = 'rgba(255,255,255,' + (ga - 0.3) * 1.2 + ')'; ca.beginPath(); ca.ellipse(gx, gy, 5 * S * ga, 1 * S, 0, 0, 7); ca.fill(); } } }
       if (blaze > 0) { ca.save(); ca.globalAlpha = blaze; ca.fillStyle = 'rgba(255,150,80,0.22)'; ca.fillRect(-60, A.hz, W + 120, H); ca.globalCompositeOperation = 'lighter';
-        for (k = 0; k < 18; k++) { var yy2 = A.hz + 3 + k * 5 * S, w2 = (40 + k * 6) * S * (0.5 + 0.5 * Math.sin(tt * 1.6 + k * 1.7)); ca.fillStyle = 'rgba(255,190,110,' + Math.max(0, 0.5 - k * 0.022) + ')'; ca.fillRect(sunX - w2 / 2 + Math.sin(tt + k) * 4, yy2, w2, 1.8 * S); } ca.restore(); }
+        for (k = 0; k < 18; k++) { var yy2 = A.hz + 3 + k * 5 * S, w2 = (40 + k * 6) * S * (0.5 + 0.5 * Math.sin(tt * 1.6 + k * 1.7)); ca.fillStyle = 'rgba(255,190,110,' + Math.max(0, 0.5 - k * 0.022) + ')'; ca.beginPath(); ca.ellipse(sunX + Math.sin(tt + k) * 4, yy2, Math.max(0.5, w2 / 2), 1.2 * S, 0, 0, 7); ca.fill(); } ca.restore(); }
       boats.forEach(function (b) { var bob = Math.sin(tt * 1.6 + b.ph) * 0.8 * b.s, x = b.x, y = b.y + bob, s = b.s, dir = b.v > 0 ? 1 : -1;
         for (var pass = 0; pass < 2; pass++) { ca.save(); if (pass === 0) { ca.globalAlpha = 0.25; ca.translate(0, y * 2 + 2 * s); ca.scale(1, -1); } ca.translate(x, y); ca.scale(dir, 1); ca.rotate(Math.sin(tt * 1.2 + b.ph) * 0.03);
           ca.fillStyle = dk ? '#3A3A58' : '#FFFFFF'; ca.beginPath(); ca.moveTo(-16 * s, -4 * s); ca.lineTo(17 * s, -4 * s); ca.lineTo(12 * s, 2 * s); ca.lineTo(-13 * s, 2 * s); ca.closePath(); ca.fill();
@@ -26026,19 +26015,15 @@ ENGINES.brazil = function (A, v, dk) {
           cb.strokeStyle = dk ? 'rgba(200,210,255,' + fa * 0.5 + ')' : 'rgba(255,255,255,' + Math.min(1, fa * 1.2) + ')'; cb.lineWidth = 1.6 * S; cb.beginPath();
           for (j2 = 0; j2 < SHp.length; j2++) { var ly = SHp[j2][1] + run * (0.7 + 0.3 * Math.sin(SHp[j2][0] * 0.021 + k * 1.7)) + Math.sin(SHp[j2][0] * 0.3 + tt) * 0.8; if (j2) cb.lineTo(SHp[j2][0], ly); else cb.moveTo(SHp[j2][0], ly); } cb.stroke(); } }
       cb.restore();
-      A.umb.forEach(function (u) { cb.save(); occP.forEach(function (o) { if (o.y > u[1]) cb.clip(o, 'evenodd'); }); umbrella(cb, u, tt); cb.restore(); });
+      umbs.forEach(function (u) { cb.save(); occP.forEach(function (o) { if (o.y > u.y) cb.clip(o, 'evenodd'); }); cb.translate(u.x, u.y); cb.rotate(u.tilt + (Math.sin(tt * 1.1 + u.ph) * 0.016 + Math.sin(tt * 2.7 + u.ph * 2) * 0.007) * wind); stamp(cb, u.spr); cb.restore(); });
       flagDraw(cb, tt, wind);
-      if (dk) { var K = A.kiosk, ks = K[2]; cb.save(); cb.globalCompositeOperation = 'lighter'; brazil_dot(cb, lampG, K[0], K[1] - 30 * ks, 70 * ks, 0.35 + 0.05 * flick(tt, 2));
-        for (k = 0; k < 9; k++) { var bx2 = K[0] - 34 * ks + k * 8.5 * ks, by2 = K[1] - 47 * ks + Math.sin(Math.PI * k / 8) * 3 * ks, ba = 0.7 + 0.3 * Math.sin(tt * 2.4 + k * 1.7); cb.fillStyle = ['rgba(255,214,120,', 'rgba(140,255,170,', 'rgba(255,150,170,'][k % 3] + ba + ')'; cb.beginPath(); cb.arc(bx2, by2, 1.6 * ks, 0, 7); cb.fill(); brazil_dot(cb, lampG, bx2, by2, 7 * ks, ba * 0.4); }
+      if (dk) { var K = A.kiosk, ks = K[2]; cb.save(); cb.globalCompositeOperation = 'lighter'; brazil_dot(cb, lampG, K[0], K[1] - 32 * ks, 62 * ks, 0.34 + 0.05 * flick(tt, 2));
+        for (k = 0; k < 9; k++) { var bx2 = K[0] - 34 * ks + k * 8.5 * ks, by2 = K[1] - 43.4 * ks + Math.sin(Math.PI * k / 8) * 3.4 * ks, ba = 0.7 + 0.3 * Math.sin(tt * 2.4 + k * 1.7); cb.fillStyle = ['rgba(255,214,120,', 'rgba(140,255,170,', 'rgba(255,150,170,'][k % 3] + ba + ')'; cb.beginPath(); cb.arc(bx2, by2, 1.6 * ks, 0, 7); cb.fill(); brazil_dot(cb, lampG, bx2, by2, 7 * ks, ba * 0.4); }
         cb.restore(); }
-      palms.forEach(function (p, n) { p.fr.forEach(function (fr2) { var a = (Math.sin(tt * 0.9 + fr2.ph) * 0.035 + Math.sin(tt * 1.9 + fr2.ph * 1.7) * 0.014) * f.a * wind + Math.sin(tt * 0.5 + n) * 0.02;
-          cb.save(); rot(cb, [p.x, p.y], a); cb.fillStyle = fr2.back ? C.dleaf : C.leaf; cb.fill(fr2.p); cb.restore(); });
-        if (p.nuts) { cb.fillStyle = dk ? '#3A3A2A' : '#7A8A3A'; cb.fill(p.nuts); } });
-      jungle.forEach(function (lf) { var a = (Math.sin(tt * 0.7 + lf.ph) * lf.amp + Math.sin(tt * 1.6 + lf.ph * 2) * lf.amp * 0.3) * f.a;
-        cb.save(); rot(cb, lf.pv, a); cb.fillStyle = lf.dark ? C.dleaf : C.leaf; cb.fill(lf.p); cb.strokeStyle = C.vein; cb.lineWidth = 1.1; cb.stroke(lf.v); cb.restore(); });
-      cb.save(); rot(cb, hel.pv, Math.sin(tt * 0.8 + 1) * 0.03 * f.a); cb.fillStyle = C.leaf; cb.fill(hel.stem); cb.fillStyle = dk ? '#A8303A' : '#E8302E'; cb.fill(hel.red); cb.fillStyle = dk ? '#C8A040' : '#FFD23A'; cb.fill(hel.yel); cb.restore();
-      cb.fillStyle = C.wood; cb.fill(branch);
-      toucan(cb, tt);
+      palms.forEach(function (p, n) { var nuts = false; p.fr.forEach(function (fr2) { if (!fr2.back && !nuts) { nuts = true; brazil_run(cb, p.nuts); } var a = (Math.sin(tt * 0.9 + fr2.ph) * 0.03 + Math.sin(tt * 1.9 + fr2.ph * 1.7) * 0.012) * f.a * wind + Math.sin(tt * 0.5 + n) * 0.016; cb.save(); cb.translate(p.x, p.y); cb.rotate(a); stamp(cb, fr2.spr); cb.restore(); }); });
+      jungle.forEach(function (lf) { var a = (Math.sin(tt * 0.7 + lf.ph) * lf.amp + Math.sin(tt * 1.6 + lf.ph * 2) * lf.amp * 0.3) * f.a; cb.save(); cb.translate(lf.x, lf.y); cb.rotate(a); stamp(cb, lf.spr); cb.restore(); });
+      cb.save(); cb.translate(hel.x, hel.y); cb.rotate(Math.sin(tt * 0.8 + 1) * 0.022 * f.a); stamp(cb, hel.spr); cb.restore();
+      toucan(cb, tt, true); stamp(cb, branch); toucan(cb, tt);
       conf.forEach(function (p) { if (t < p.t0) return; cb.save(); cb.translate(p.x, p.y); cb.rotate(p.r); cb.scale(Math.cos(p.r * 2.3), 1); cb.fillStyle = p.c; if (p.round) { cb.beginPath(); cb.arc(0, 0, p.w * 0.5, 0, 7); cb.fill(); } else cb.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); cb.restore(); });
     },
     finish: function (t) { T0 = t;
