@@ -349,6 +349,22 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       ok(page.errs.length === 0, "no console errors (speaking): " + page.errs.join(" | "));
       await ctx.close();
     }
+
+    // On a phone, a deck or note with a long name: its chip is cut short, and the sheet keeps to the screen's width
+    {
+      const seed = F.SEED();
+      seed.decks.find(d => d.id === "d1").name = "PHYS 101 Chapter 4 and 5 Mechanics and Motion Review Deck";
+      seed.notes.find(x => x.id === "n1").text = "Motion definitions and the equations of constant acceleration for the midterm\n" + seed.notes.find(x => x.id === "n1").text;
+      const {ctx, page} = await mk(browser, 390, 844, {ai: true, seed});
+      ctx.aiReply = REPLY;
+      await openTopic(page, "t1"); await page.waitForSelector("#tbA2", {timeout: 8000});
+      const inView = sel => page.evaluate(s => { const es = [...document.querySelectorAll(s)]; return es.length > 0 && es.every(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 1; }); }, sel);
+      ok(await page.locator(".tb-mchip").count() === 2 && await inView(".tb-mchip") && await inView(".tb-mchip .tb-mx"), "long names (390): each chip fits the screen, with its × to take it off");
+      ok(await inView(".tb-hero") && await inView(".tb-scope-btn") && await inView(".tb-qc-b") && await inView(".tb-a") && await inView(".tb-q"), "long names (390): the topic, What's on the exam?, the question counts and the answer boxes all fit the screen");
+      await page.screenshot({path: path.join(OUT, "long-names-390.png")});
+      ok(page.errs.length === 0, "no console errors (long names): " + page.errs.join(" | "));
+      await ctx.close();
+    }
     console.log(`\nteach-back.e2e: ${n} checks passed`);
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

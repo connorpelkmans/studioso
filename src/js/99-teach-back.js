@@ -604,7 +604,7 @@ function draw(){
   if (!R && TB.self) { selfDraw(body, foot, top); return; }
   if (!R) {
     body.innerHTML = `${top}
-      ${TB.sorting && !has ? "" : has && !TB.mis ? `<div class="tb-mat"><button type="button" class="link-btn tb-scope-btn" data-tb="scope">What's on the exam?</button><span class="tb-lbl">Checked against</span>${ls.map(l => `<span class="tb-mchip">${l.k === "deck" ? `Deck: <b>${esc(l.title)}</b> (${esc(plural(l.cards.length, "card"))}${l.auto ? ", studied lately" : ""})` : l.k === "quiz" ? `Quiz: <b>${esc(l.title)}</b> (taken lately)` : `${l.k === "note" ? "Note" : "File"}: <b>${esc(l.title)}</b>`}<button type="button" class="tb-mx" data-tb="drop" data-k="${esc(l.k + ":" + l.id)}" aria-label="${esc(`${l.title} isn't about ${t.name}: take it off`)}" title="Not about ${esc(t.name)}">×</button></span>`).join("")}<button type="button" class="link-btn" data-tb="link">Change</button></div>`
+      ${TB.sorting && !has ? "" : has && !TB.mis ? `<div class="tb-mat"><button type="button" class="link-btn tb-scope-btn" data-tb="scope">What's on the exam?</button><span class="tb-lbl">Checked against</span>${ls.map(l => `<span class="tb-mchip"><span class="tb-mt">${l.k === "deck" ? `Deck: <b>${esc(l.title)}</b> (${esc(plural(l.cards.length, "card"))}${l.auto ? ", studied lately" : ""})` : l.k === "quiz" ? `Quiz: <b>${esc(l.title)}</b> (taken lately)` : `${l.k === "note" ? "Note" : "File"}: <b>${esc(l.title)}</b>`}</span><button type="button" class="tb-mx" data-tb="drop" data-k="${esc(l.k + ":" + l.id)}" aria-label="${esc(`${l.title} isn't about ${t.name}: take it off`)}" title="Not about ${esc(t.name)}">×</button></span>`).join("")}<button type="button" class="link-btn" data-tb="link">Change</button></div>`
         : TB.mis ? `<div class="tb-none tb-mis" role="alert"><p style="margin:0"><b>Your material for ${esc(t.name)} looks like it's about ${esc(TB.mis.about || "a different topic")}.</b> Questions and a check from it wouldn't show how well you know ${esc(t.name)}, so nothing was counted.</p>
           <div class="tb-row"><button type="button" class="btn small primary" data-tb="link">Fix Material</button>${window.SBCARDS && SBCARDS.make ? `<button type="button" class="btn small" data-tb="mk">Make Cards for ${esc(t.name)}</button>` : ""}</div>
           ${selfMode() ? "" : `<label class="mi-check"><input type="checkbox" data-tb="general"${TB.general ? " checked" : ""}> Check against general knowledge instead <span class="mini">(not your course's material)</span></label>`}</div>`
@@ -863,7 +863,7 @@ css.textContent = `
 .tb-k{font-style:normal;font-weight:700;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
 .tb-k.wrong{color:var(--danger,#C0392B)}
 .tb-yours p{white-space:pre-wrap;margin:6px 0 0;overflow-wrap:anywhere}
-.tb-sheet #tbBody{display:grid;gap:14px}
+.tb-sheet #tbBody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .tb-hero{display:grid;gap:4px;padding:14px 16px;border-radius:16px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 14%,var(--surface)),var(--surface) 75%);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line))}
 .tb-steps{list-style:none;margin:0 0 6px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
 .tb-steps li{display:inline-flex;align-items:center;gap:6px;font:700 .75rem var(--display);color:var(--muted);padding:3px 10px 3px 3px;border-radius:999px;background:var(--field)}
@@ -879,9 +879,11 @@ css.textContent = `
 .tb-conf.c-strong{background:color-mix(in srgb,var(--leaf,#1E9E74) 18%,var(--surface));color:color-mix(in srgb,var(--leaf,#1E9E74) 70%,var(--ink))}
 .tb-mat{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.82rem}
 .tb-lbl{font:700 .68rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
-.tb-mchip{padding:3px 9px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a long deck or note name is cut short inside its chip (the × stays in reach), and never widens the sheet past a phone's screen */
+.tb-mchip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--muted);max-width:100%;min-width:0}
+.tb-mt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-mchip b{color:var(--ink);font-weight:600}
-.tb-mx{border:0;background:none;color:var(--muted);font:inherit;font-size:1.05rem;line-height:1;padding:0 0 0 6px;min-width:24px;min-height:24px;cursor:pointer;vertical-align:middle}
+.tb-mx{flex:none;border:0;background:none;color:var(--muted);font:inherit;font-size:1.05rem;line-height:1;padding:0 0 0 6px;min-width:24px;min-height:24px;cursor:pointer;vertical-align:middle}
 .tb-mx:hover,.tb-mx:focus-visible{color:var(--ink)}
 .tb-mis{border-color:color-mix(in srgb,var(--warn,#b86e00) 45%,var(--line))}
 .tb-write{display:grid;gap:4px}
