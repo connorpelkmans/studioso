@@ -26,7 +26,10 @@ const full = fs.readFileSync(path.join(__dirname, "..", T.LIB), "utf8").split("\
 const libStart = full.findIndex(l => /^var SCN20_LIB = \(function/.test(l));
 const WHOLE = full.slice(libStart).join("\n") + "\n;globalThis.__L = SCN20_LIB;";
 const run = (code, log, seed) => { const c = sandbox(log, seed); vm.runInContext(code, c); return c.__L; };
-const scene = (L, id, dk, w, h, desk) => { L.setAnim(null); return JSON.stringify(L.buildSceneAt(id, dk, w, h, desk)); };
+// the drawing kit numbers its gradients and clips with one running counter (q_id), so they differ between the library and a part:
+// number them again by where each first appears, which still tells a wrong or missing reference apart
+const canon = t => { const seen = new Map(); return t.replace(/\bq[0-9a-z]*z\d+\b/g, k => { if (!seen.has(k)) seen.set(k, "q#" + seen.size); return seen.get(k); }); };
+const scene = (L, id, dk, w, h, desk) => { L.setAnim(null); return canon(JSON.stringify(L.buildSceneAt(id, dk, w, h, desk))); };
 
 const L0 = T.splitLib(), al = T.aliases(), ids = L0.ids;
 ok(ids.length >= 90, `the library has ${ids.length} scenes`);

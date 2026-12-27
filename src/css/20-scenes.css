@@ -68,8 +68,8 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 /* finish: cityofgold */
 /* its own loops: flames lick, macaws beat their wings and cross the sky (away to the right, back in from the left to where they were), a morpho flits */
 .fz-cg-lick{transform-origin:50% 100%;animation:fz-cg-lick 1.7s ease-in-out infinite}@keyframes fz-cg-lick{0%,100%{transform:scale(1,1) skewX(0)}20%{transform:scale(.95,1.1) skewX(4deg)}45%{transform:scale(1.05,.92) skewX(-3deg)}70%{transform:scale(.97,1.06) skewX(-5deg)}}
-.fz-cg-wing{transform-origin:62% 100%;animation:fz-cg-wing .9s ease-in-out infinite}@keyframes fz-cg-wing{0%,100%{transform:scaleY(1)}50%{transform:scaleY(-.42) skewX(-8deg)}}
-.fz-cg-flit{transform-origin:50% 50%;animation:fz-cg-flit .7s ease-in-out infinite alternate}@keyframes fz-cg-flit{from{transform:scaleX(1)}to{transform:scaleX(.42)}}
+.fz-cg-wing{transform-origin:62% 100%;animation:fz-cg-wing 2.3s ease-in-out infinite}@keyframes fz-cg-wing{0%,100%{transform:scaleY(1)}42%{transform:scaleY(-.42) skewX(-8deg)}54%{transform:scaleY(-.36) skewX(-7deg)}}
+.fz-cg-flit{transform-origin:50% 50%;animation:fz-cg-flit 1s ease-in-out infinite alternate}@keyframes fz-cg-flit{from{transform:scaleX(1)}to{transform:scaleX(.42)}}
 .fz-cg-fly{animation:fz-cg-fly 40s linear infinite}@keyframes fz-cg-fly{0%{transform:translate(0,0)}25%{transform:translate(calc(var(--w) * .5),-22px)}49.99%{transform:translate(var(--w),-6px)}50%{transform:translate(var(--e),14px)}75%{transform:translate(calc(var(--e) * .5),-12px)}100%{transform:translate(0,0)}}
 /* the light that runs out along the roads: each stretch comes on at --t and all of it goes out together */
 .fz-fin .fz-cg-lit{animation:fz-cg-lit calc(6.9s - var(--t)) ease-in-out var(--t) both}@keyframes fz-cg-lit{0%{opacity:0}9%{opacity:1}72%{opacity:.92}100%{opacity:0}}
@@ -97,7 +97,7 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 .fz-fin .fz-atl-in{animation:fz-atl-in 1.5s cubic-bezier(.5,0,.8,.5) var(--t,0s) both}@keyframes fz-atl-in{0%{opacity:0;transform:translate(var(--x),var(--y))}35%{opacity:1}92%{opacity:1}100%{opacity:0;transform:translate(0,0)}}
 .fz-fin .fz-atl-gather{transform-origin:50% 50%;animation:fz-atl-gather 7.6s ease-in-out both}@keyframes fz-atl-gather{0%{opacity:0;transform:scale(1.1)}15%{opacity:.75;transform:scale(.55)}21%{opacity:1;transform:scale(1.35)}34%{opacity:.7;transform:scale(1)}80%{opacity:.55;transform:scale(1.05)}100%{opacity:0;transform:scale(1)}}
 .fz-fin .fz-atl-tips{animation:fz-atl-tips var(--l,3s) ease-in-out var(--t,0s) both}@keyframes fz-atl-tips{0%,100%{opacity:0}22%{opacity:1}45%{opacity:.65}66%{opacity:.95}}
-.fz-fin .fz-atl-whale{animation:fz-atl-whale var(--l,6s) linear var(--t,0s) both}@keyframes fz-atl-whale{0%{opacity:0;transform:translate(var(--a),14px)}16%{opacity:.95}50%{transform:translate(calc((var(--a) + var(--z)) / 2),-6px)}82%{opacity:.95}100%{opacity:0;transform:translate(var(--z),10px)}}
+.fz-fin .fz-atl-whale{animation:fz-atl-whale var(--l,6s) linear var(--t,0s) both}@keyframes fz-atl-whale{0%{opacity:1;transform:translate(var(--a),14px)}50%{opacity:1;transform:translate(calc((var(--a) + var(--z)) / 2),-6px)}100%{opacity:1;transform:translate(var(--z),10px)}}
 /* what this scene alone does in its loop: parts that turn about a point of their own, things that cross it, fish tails, the
    manta's wings, bubbles, the light from above and the skin of the water */
 .fz-pv{transform-box:view-box;transform-origin:0 0}

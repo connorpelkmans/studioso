@@ -480,7 +480,7 @@ module.exports = (dk, o = {}) => {
   // ---------- far swimmers ----------
   b += cross(1100, 196, -1, 150, `<g transform="scale(-1 1) rotate(-10)">${AN("s-bob", manta(), "--b:-8px;animation-duration:9s")}</g>`);
   // ---------- the finish: the whale, behind everything near ----------
-  b += at(0, 300, `<g class="sa s-f-on s-atl-whale" opacity="0" style="--a:60px;--z:1140px;--t:1.4s;--l:6.5s">${whale(1)}</g>`);
+  b += at(0, 300, `<g class="sa s-f-on s-atl-whale" opacity="0" style="--a:-250px;--z:1570px;--t:.8s;--l:11s">${PV("s-sway", 0, 0, whale(1), "--a:1.6deg;animation-duration:5.6s")}</g>`);
   // ---------- the rock the palace stands on ----------
   const PX = 640, PY = 512;
   b += at(PX, PY, rocky());
@@ -519,7 +519,7 @@ b += statue(PX - 168, PY + 120, 1) + statue(PX + 168, PY + 120, -1);
   b += farcade(-140, 60, 520, 536, 62, 54, 6, T2, 4) + P("M-150 620V514C-90 506 0 512 80 540V620ZM540 620V492C470 484 380 500 300 560V620Z", u("h2"));
   b += `<rect x="-130" y="508" width="650" height="110" fill="${u("plain")}"/>`;
   b += cross(330, 150, -1, 120, `<g transform="scale(-1 1) rotate(-12)">${AN("s-bob", at(0, 0, manta(), 0, .6), "--b:-6px;animation-duration:9s")}</g>`);
-  b += at(0, 208, `<g class="sa s-f-on s-atl-whale" opacity="0" style="--a:-70px;--z:460px;--t:1.4s;--l:6.5s">${whale(.58)}</g>`);
+  b += at(0, 208, `<g class="sa s-f-on s-atl-whale" opacity="0" style="--a:-150px;--z:560px;--t:.8s;--l:11s">${PV("s-sway", 0, 0, whale(.58), "--a:1.6deg;animation-duration:5.6s")}</g>`);
   // ---------- the rock, the palace, its statues ----------
   b += at(PX, PY, rocky(.72), 0, S);
   b += at(PX, PY, palace({half: 238, towers: [[-206, 176, 48, {win: [-24, -72, -120], s: 3}], [206, 92, 48, {broken: 1, win: [-24], s: 8}]], stair: {n: 15, w0: 156, dw: 12, h: 12}, clusters: [[-232, -2, .7, 1], [232, -2, .66, -1]], fish: fishIn}), 0, S);
@@ -546,5 +546,5 @@ b += statue(PX - 168, PY + 120, 1) + statue(PX + 168, PY + 120, -1);
   b += horse(350, 578, .58);
   b += bubbles([[22, 640, 5, 380], [368, 610, 5, 400], [262, 300, 3, 180], [292, 640, 3, 240], [-60, 640, 4, 420], [450, 600, 4, 420]], 21) + motes(26) + finBub([[30, 640, 5], [370, 620, 5], [200, 600, 3]], 360) + finTop(PX, PY - 466 * S, 760, .72);
   }
-  return pack(slim(`<svg viewBox="${tall ? "0 0 390 844" : `0 0 ${W} ${H}`}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" data-fin="8" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Atlantis: a sunken Greek palace of white marble with a gold-ribbed dome and a glowing crystal, a stair and a paved avenue leading to it, a coral reef on either side, a sea turtle, a manta and fish"><defs>${defs}</defs>${b}</svg>`), id);
+  return pack(slim(`<svg viewBox="${tall ? "0 0 390 844" : `0 0 ${W} ${H}`}" width="100%" height="100%" preserveAspectRatio="xMidYMid slice" data-fin="12" stroke-linejoin="round" stroke-linecap="round" role="img" aria-label="Atlantis: a sunken Greek palace of white marble with a gold-ribbed dome and a glowing crystal, a stair and a paved avenue leading to it, a coral reef on either side, a sea turtle, a manta and fish"><defs>${defs}</defs>${b}</svg>`), id);
 };
