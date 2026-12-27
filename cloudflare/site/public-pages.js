@@ -103,10 +103,10 @@ export const plainText = s => mathSplit(s).map(t => t.m ? mathPlain(t.s) : t.s).
 export const richText = s => mathSplit(s).map(t => t.m ? `<span class="pm${t.d ? " pm-d" : ""}" data-tex="${esc(t.s)}">${esc(mathPlain(t.s))}</span>` : esc(t.s)).join("");
 
 /* reading from Supabase (published items only) */
-export async function rpc(env, fn, args){
+export async function rpc(env, fn, args, query){
   const base = String(env.SUPABASE_URL || "").replace(/\/+$/, ""), key = env.SUPABASE_ANON_KEY || "";
   if (!base || !key) throw Object.assign(new Error("not configured"), {status: 503});
-  const r = await (env.__fetch || fetch)(`${base}/rest/v1/rpc/${fn}`, {method: "POST", headers: {apikey: key, "content-type": "application/json", accept: "application/json"}, body: JSON.stringify(args || {})});
+  const r = await (env.__fetch || fetch)(`${base}/rest/v1/rpc/${fn}${query || ""}`, {method: "POST", headers: {apikey: key, "content-type": "application/json", accept: "application/json"}, body: JSON.stringify(args || {})});
   if (!r.ok) throw Object.assign(new Error("supabase " + r.status), {status: r.status === 404 ? 503 : 502});
   return r.json();
 }
@@ -381,9 +381,24 @@ async function itemPage(env, section, slug, code, origin){
   return {html: page({title, description, canonical, body, ld, ogType: "article", section}), ttl: 900};
 }
 
+/* Supabase answers with at most 1,000 rows a call, whatever was asked for (Settings > API > Max rows), so a full page means there may be
+   more: ask again from where it stopped. get(offset) gives a page; key(row) drops one that moved between two pages; max: the most to list. */
+const PAGE_ROWS = 1000;
+async function allRows(get, key, max){
+  const out = new Map();
+  for (let at = 0; at < max;) {
+    const rows = await get(at);
+    rows.forEach(r => { if (!out.has(key(r))) out.set(key(r), r); });
+    at += rows.length;
+    if (rows.length < PAGE_ROWS) break;
+  }
+  return [...out.values()];
+}
 async function sitemap(env, origin){
-  const [decks, quizzes, dc, qc] = await Promise.all([rpc(env, "public_sitemap", {p_kind: "deck", p_limit: 40000, p_offset: 0}), rpc(env, "public_sitemap", {p_kind: "quiz", p_limit: 9000, p_offset: 0}),
-    rpc(env, "public_courses", {p_kind: "deck", p_limit: 2000}), rpc(env, "public_courses", {p_kind: "quiz", p_limit: 2000})]);
+  const items = (kind, max) => allRows(at => rpc(env, "public_sitemap", {p_kind: kind, p_limit: max - at, p_offset: at}), r => r.code, max);
+  // (public_courses has no offset of its own: the next page is asked for on the address)
+  const courses = kind => allRows(at => rpc(env, "public_courses", {p_kind: kind, p_limit: 2000}, at ? `?offset=${at}` : ""), r => r.course_key, 2000);
+  const [decks, quizzes, dc, qc] = await Promise.all([items("deck", 40000), items("quiz", 9000), courses("deck"), courses("quiz")]);
   const u = (loc, mod) => `<url><loc>${esc(origin + loc)}</loc>${mod ? `<lastmod>${esc(isoDate(mod))}</lastmod>` : ""}</url>`;
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[u("/flashcards"), u("/quizzes"),
     ...dc.map(c => u(`/flashcards/course/${courseSlug(c.course_key)}`)), ...qc.map(c => u(`/quizzes/course/${courseSlug(c.course_key)}`)),
