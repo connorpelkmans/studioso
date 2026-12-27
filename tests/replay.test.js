@@ -241,6 +241,14 @@ t("live captions (no full stops) are cut into parts of about 12 words, each at i
   assert(us.every((u, k) => !k || u.t > us[k - 1].t) && us[us.length - 1].t > 100000 && us[0].t === 0, us.map(u => u.t).join(","));
   assert.strictEqual(us.map(u => u.s).join(" "), text);
 });
+t("a typed line gets the moment it was typed, and none when the recording has stopped", () => {
+  const i = src.indexOf("function trackLines"), j = src.indexOf("\n  }", i) + 4;
+  const T = new Function(src.slice(i, j) + "; return trackLines;")();
+  const one = T([], "first", 5000); assert.deepStrictEqual(one, [{s: "first", t: 5000}]);
+  const later = T(one, "first\nadded in review", null); assert.deepStrictEqual(later.map(l => l.t), [5000, null]);
+  assert.deepStrictEqual(T(later, "first\nadded in review", 90000).map(l => l.t), [5000, null]);
+  assert.deepStrictEqual(T([{s: "", t: null}], "typed on the empty line", 7000).map(l => l.t), [7000]);
+});
 t("a 3-hour lecture with 120 slides is quick", () => {
   const big = []; for (let k = 0; k < 1200; k++) big.push({t: k * 9000, s: SAY[k % 12].concat(["filler"])[0] + " part " + k + "."});
   const bt = big.map(p => p.s).join(" "), BX = R.index(R.units(bt, R.anchorsFor(bt, big), 1200 * 9000)), t0 = Date.now();

@@ -127,6 +127,7 @@ var SBLNOTES = null;
      with no recording, for this course id or "": its note is made the first time it has something written on it)} */
   function open(o){
     o = o || {}; PG.api = o.api || null; PG.noteId = o.noteId || ""; PG.newIn = !PG.api && !PG.noteId && o.newIn != null ? String(o.newIn) : null; PG.on = true; PG.my++;
+    PG.page = {api: PG.api, noteId: PG.noteId};   // the page that's open, for a photo still uploading when it's left (addPhoto)
     const n = PG.noteId && state.notes[PG.noteId], html = clean(o.html != null ? o.html : n ? n.doc : "");
     const title = o.title || (n ? String(n.text || "").split("\n")[0] : "Notes");
     openSheet(`<div class="sheet ln-sheet">
@@ -137,7 +138,7 @@ var SBLNOTES = null;
     </div>`);
     const doc = $d("#lnDoc"); if (!doc) return;
     try { document.execCommand("styleWithCSS", false, true); document.execCommand("defaultParagraphSeparator", false, "p"); } catch (e) {}
-    paintTimes(); loadPics();
+    figTools(doc); paintTimes(); loadPics();
     doc.addEventListener("input", onInput);
     doc.addEventListener("keydown", onKey);
     doc.addEventListener("click", onClick);
@@ -227,13 +228,21 @@ var SBLNOTES = null;
     if (el) { el.removeAttribute("data-k"); const at = el.matches("table") ? el.querySelector("th, td") : el.matches(".ln-callout") ? el : null; if (at) caretIn(at); }
     changed();
   }
-  const sketchHtml = () => `<figure class="ln-sketch on" contenteditable="false"><svg viewBox="0 0 800 360" preserveAspectRatio="none"></svg><figcaption contenteditable="true"></figcaption><button type="button" class="ln-fig-x" aria-label="Remove">×</button></figure>`;
+  const FIG_X = '<button type="button" class="ln-fig-x" aria-label="Remove">×</button>';
+  const sketchHtml = () => `<figure class="ln-sketch on" contenteditable="false"><svg viewBox="0 0 800 360" preserveAspectRatio="none"></svg><figcaption contenteditable="true"></figcaption>${FIG_X}</figure>`;
   function drawBar(){
     const tb = (k, icon, label) => `<button type="button" class="icon-btn" data-act="ln-pen" data-id="${k}" aria-pressed="${PG.tool === k}" title="${label}" aria-label="${label}">${ico(icon)}</button>`;
     return `<div class="ln-dbar" role="toolbar" aria-label="Drawing tools">${tb("pen", IC.pen, "Pen")}${tb("marker", IC.marker, "Highlighter")}${tb("line", IC.line, "Line")}${tb("arrow", IC.arrow, "Arrow")}${tb("box", IC.box, "Box")}${tb("oval", IC.oval, "Circle")}${tb("erase", IC.erase, "Eraser")}
       <span class="ln-dsep"></span>${PENS.map(([c, l]) => `<button type="button" class="ln-dcol" data-act="ln-pencol" data-id="${c}" style="--c:${c}" aria-pressed="${PG.pen === c}" aria-label="${l}"></button>`).join("")}</div>`;
   }
   function paintDrawBars(){ dlg.querySelectorAll("figure.ln-sketch").forEach(f => { let b = f.querySelector(".ln-dbar"); if (!b) { f.insertAdjacentHTML("afterbegin", drawBar()); } else b.outerHTML = drawBar(); }); }
+  // drawings and photos on a page opened again: their tools, Remove and caption aren't kept with the page, so they're put back
+  function figTools(doc){
+    doc.querySelectorAll("figure.ln-sketch, figure.ln-photo").forEach(f => {
+      f.setAttribute("contenteditable", "false"); const c = f.querySelector("figcaption"); if (c) c.setAttribute("contenteditable", "true");
+      if (!f.querySelector(".ln-fig-x")) f.insertAdjacentHTML("beforeend", FIG_X); });
+    paintDrawBars();
+  }
   // drawing in a drawing box: pen and highlighter strokes, lines, arrows, boxes and circles, and the eraser
   let DR = null;
   function drawDown(e){
@@ -271,23 +280,33 @@ var SBLNOTES = null;
   async function addPhoto(file){
     if (!/^image\//.test(file.type || "")) { toast("That isn't a photo."); return; }
     let blob = file;
-    try { const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), cv = document.createElement("canvas"); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); cv.getContext("2d").drawImage(bm, 0, 0, cv.width, cv.height); blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.82)) || file; } catch (e) {}
-    const A = PG.api, cid = A && A.cid ? A.cid() : PG.newIn != null && !PG.noteId ? PG.newIn : (state.notes[PG.noteId] || {}).courseId || "";
+    try { const bm = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(bm.width, bm.height)), cv = document.createElement("canvas"); cv.width = Math.round(bm.width * k); cv.height = Math.round(bm.height * k); const x = cv.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, cv.width, cv.height); x.drawImage(bm, 0, 0, cv.width, cv.height); /* (white first: a see-through picture would turn black as a JPEG) */ blob = await new Promise(r => cv.toBlob(r, "image/jpeg", 0.82)) || file; } catch (e) {}
+    const page = PG.page, A = PG.api, cid = A && A.cid ? A.cid() : PG.newIn != null && !PG.noteId ? PG.newIn : (state.notes[PG.noteId] || {}).courseId || "";
     let made = [];
     try { made = await uploadFiles([new File([blob], `Board photo ${new Date().toLocaleTimeString([], {hour: "numeric", minute: "2-digit"})}.jpg`, {type: "image/jpeg"})], {courseId: cid, folderId: "notes", cloud: true}) || []; } catch (e) {}
     const f = made[0];
     if (!f) { toast("The photo couldn't be kept. Sign in to keep photos with your notes."); return; }
     URLS.set(f.id, URL.createObjectURL(blob));
-    insertBlock(`<figure class="ln-photo" contenteditable="false"><img data-file="${esc(f.id)}" alt=""><figcaption contenteditable="true"></figcaption><button type="button" class="ln-fig-x" aria-label="Remove">×</button></figure>`);
-    loadPics();
+    const fig = tools => `<figure class="ln-photo" contenteditable="false"><img data-file="${esc(f.id)}" alt="">${tools ? `<figcaption contenteditable="true"></figcaption>${FIG_X}` : "<figcaption></figcaption>"}</figure>`;
+    // it goes where the cursor is while its own page is open. A page that was left while the photo uploaded gets it at the end
+    const now = PG.on && dlg.open && $d("#lnDoc") ? PG.page : null, noteOf = p => p.noteId || (p.api && p.api.rec && p.api.rec.noteId) || "";
+    const same = now && (now === page || (now.api && page.api ? now.api.rec === page.api.rec : !!noteOf(now) && noteOf(now) === noteOf(page)));
+    if (same) { insertBlock(fig(true)); loadPics(); return; }
+    if (PG.page === page) { clearTimeout(PG.saveT); save(); }   // what was typed just before it closed goes in first
+    const n = state.notes[page.noteId];
+    if (page.api ? page.api.add(fig()) : n) {
+      if (!page.api) applyChanges([{kind: "note", id: n.id, after: Object.assign(clone(n), {doc: String(n.doc || "") + fig(), updated: Date.now()})}], "");
+      toast("Your photo was added at the end of your notes.");
+    } else toast("Your photo is in Files. You left the notes before it was added to them.");
   }
   async function loadPics(){
     const doc = $d("#lnDoc"); if (!doc) return;
     for (const img of doc.querySelectorAll("img[data-file]")) {
       if (img.getAttribute("src")) continue;
       const id = img.dataset.file; let u = URLS.get(id);
-      if (!u) { const f = state.files[id], r = f && f.revs && f.revs[f.revs.length - 1]; if (!r) continue;
-        try { const b = await assetBytes(r.assetId); u = URL.createObjectURL(new Blob([b], {type: r.type || "image/jpeg"})); URLS.set(id, u); } catch (e) { continue; } }
+      // (kept in Studyboard, or in Google Drive or OneDrive when uploads go there)
+      if (!u) { const f = state.files[id]; if (!f || !((f.revs || []).length || f.cloud)) continue;
+        try { const b = await fileBytes(f); u = URL.createObjectURL(new Blob([b], {type: fileTypeOf(f) || "image/jpeg"})); URLS.set(id, u); } catch (e) { continue; } }
       img.src = u;
     }
   }
@@ -310,7 +329,7 @@ var SBLNOTES = null;
     if (PG.api) PG.api.saveDoc(S);
     else if (!PG.noteId && PG.newIn != null) {
       if (!S.lines.some(l => l.s.trim()) || !window.SBREPLAY || !SBREPLAY.pageNote) return;
-      const n = SBREPLAY.pageNote(PG.newIn, S); PG.noteId = n.id; PG.newIn = null;
+      const n = SBREPLAY.pageNote(PG.newIn, S); PG.noteId = PG.page.noteId = n.id; PG.newIn = null;
       applyChanges([{kind: "note", id: n.id, after: n}], savedMsg(n.courseId));
     }
     else if (PG.noteId && state.notes[PG.noteId]) {
