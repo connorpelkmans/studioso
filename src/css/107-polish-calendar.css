@@ -118,3 +118,20 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .cal .cal-ev .smc-tm{color:inherit;font-weight:800;opacity:.8}
   .due-month .dots:empty{display:none}
 }
+
+/* 23. Phone: the Schedule and Due Dates have the same top row (arrows, title, one button on the right, all in the same places). The
+   Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
+   neither says so, which also keeps the hours at the same height from day to day */
+.sch-none{display:none}
+@media (max-width:700px){
+  .sch-dn > :is(span,b),.sch-dn:not(:has(> .sch-sd)){display:none!important}
+  .sch-head{min-height:43.4px;align-content:center}
+  .sch-none{display:block;padding:0 4px}
+}
+@media (max-width:639px){
+  .ph-sch .sch-range{margin:0;font:700 clamp(.86rem,4.1vw,1rem)/1.15 var(--display);letter-spacing:-.01em}
+  .ph-sch .sch-nav > .ph-more{margin-left:4px}
+  .ph-sch .ph-more > summary,.due-head .sch-nav > .btn{min-width:98px;min-height:40px;justify-content:center;text-align:center}
+  .due-head .sch-nav > .btn{margin-left:4px;flex:none}
+  #view > .due-head ~ .cf-row{margin-top:12px!important;margin-bottom:12px!important}
+}
