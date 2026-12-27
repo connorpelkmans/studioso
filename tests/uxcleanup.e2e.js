@@ -170,14 +170,15 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await c4.clock.install({time: new Date(day(0) + "T12:00:00")});
       const p4 = await c4.newPage(); await p4.goto(base); await p4.waitForSelector("#view", {state: "attached"}); await p4.waitForFunction(() => window.SBPINPICK);
       await p4.evaluate(() => { const T = window.SBPINPICK; window.ui = T.ui; window.render = T.render; ui.tab = "board"; ui.bview = "plan"; ui.focusOpen = true; render(); });
-      await p4.waitForSelector(".pn-warn .pn-main");
-      const w0 = await p4.textContent(".pn-warn .pn-main");
-      ok(/^About .* short for what.s due .* at 3h a day/.test(w0.replace(/^!/, "").trim()), "at the usual 3h the warning says so, with its time window: " + w0.slice(0, 90));
+      // the pill beside Time Today is the one figure for it (92-cushion.js)
+      const pillTxt = () => p4.locator(".cush-pill:visible").first().textContent();
+      await p4.waitForSelector(".cush-pill");
+      const w0 = await pillTxt();
+      ok(/^\d+h( \d+m)? short by \S+/.test(w0.trim()), "at the usual 3h the pill says how short, with its time window: " + w0);
       for (let i = 0; i < 4; i++) await p4.click('[data-act="today-h"][data-id="0.5"]');
-      const w1 = await p4.textContent(".pn-warn .pn-main");
-      ok(/with 5h today and 3h a day after/.test(w1) && w1 !== w0, "raising today's time changes the warning: " + w1.slice(0, 110));
-      const short = t => (t.match(/about (\d+h?\s?\d*m?) short/i) || [])[1];
-      ok(short(w1) !== short(w0), "and so does how short you are (" + short(w0) + " then " + short(w1) + ")");
+      const w1 = await pillTxt();
+      const short = t => (t.match(/(\d+h?\s?\d*m?) short/i) || [])[1];
+      ok(short(w1) && short(w1) !== short(w0), "raising today's time changes how short you are (" + short(w0) + " then " + short(w1) + ")");
       await c4.close();
     }
   } finally { await browser.close(); server.close(); }

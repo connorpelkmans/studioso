@@ -407,6 +407,9 @@ function boardOrder(a, b){
   if (ao !== bo) return ao < bo ? -1 : 1;
   return sortTasks(a, b);
 }
+// The time a card or row shows with a due date: 11:59 PM only means "by the end of that day", so it's left out (the task's own sheet and
+// its form show it)
+const dueClock = t => t.time && t.time !== "23:59" ? fmtTime(t.time) : "";
 function relDue(t){
   if (!t.due) return t.dueBad ? "No due date — check the date" : "No due date";
   const n = dayDiff(todayISO(), t.due);
@@ -416,8 +419,13 @@ function relDue(t){
   else if (n < 0 && t.status !== "done") s = n === -1 ? "1 day late" : n < -365 ? "Over a year late" : `${-n} days late`;
   else if (n > 1 && n < 7) s = "Due " + parse(t.due).toLocaleDateString(undefined, {weekday:"long"});
   else s = "Due " + fmtDate(t.due);
-  if (t.time) s += ", " + fmtTime(t.time);
+  const at = dueClock(t); if (at) s += ", " + at;
   return s;
+}
+// A row's short due date ("Due Sat", "Due tomorrow", "3 days late"); its tooltip has the whole one
+function dueShort(t){
+  const n = t.due ? dayDiff(todayISO(), t.due) : 0;
+  return !t.due ? "No due date" : n < 0 && t.status !== "done" || n === 0 || n === 1 ? relDue(Object.assign({}, t, {time: ""})) : "Due " + (n > 1 && n < 7 ? parse(t.due).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(t.due));
 }
 function dueDate(t){ const d = parse(t.due); if (t.time) { const [h, m] = t.time.split(":").map(Number); d.setHours(h, m); } else d.setHours(23, 59); return d; }
 function soonBadge(t){
@@ -473,7 +481,9 @@ function shiftOffer(rootId){
     applyChanges(ids.map(id => ({kind:"task", id, after: Object.assign(clone(state.tasks[id]), plan[id])})), `Shifted ${ids.length} dependent task${ids.length === 1 ? "" : "s"}`);
   }};
 }
-const prioBadge = p => `<span class="prio ${esc(p || "med")}">${esc(PRIO[p] || "Medium")}</span>`;
+// High and Urgent are your own marks, so they're a plain outlined chip with a flag: the coloured chip is At risk, the app's warning
+const FLAG_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h12.5l-3 4.5 3 4.5H5"/></svg>';
+const prioBadge = p => `<span class="prio ${esc(p || "med")}">${p === "high" || p === "urgent" ? FLAG_IC : ""}${esc(PRIO[p] || "Medium")}</span>`;
 const fmtH = h => (Math.round(h * 10) / 10) + "h";
 function nextOrder(status){
   const same = tasksArr().filter(x => x.status === status && typeof x.order === "number");

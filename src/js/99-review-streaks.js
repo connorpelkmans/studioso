@@ -294,7 +294,7 @@ function reviewCardHtml(){
   const when = whenWord(period);
   return `<section class="wkr-card" role="region" aria-label="${esc(tr("review.card.aria", "Weekly review"))}">
     <div class="wkr-t"><b>${esc(period.kind === "mon" ? tr("review.card.titleLast", "Last Week in Review") : tr("review.card.title", "Your Week in Review"))}</b><span class="wkr-s">${esc(cardSummary(st, period))}</span></div>
-    <div class="wkr-acts"><button type="button" class="btn small primary" data-act="wkr-open">${esc(tr("review.card.open", "See My Week"))}</button><button type="button" class="btn small" data-act="wkr-later" aria-label="${esc(tr("review.card.laterAria", "Not now, hide the review for today"))}">${esc(tr("review.card.later", "Not Now"))}</button><button type="button" class="btn small" data-act="wkr-skip" aria-label="${esc(tr("review.card.skipAria", "Skip the review for {when}", {when}))}">${esc(tr("review.card.skip", "Skip This Week"))}</button></div>
+    <div class="wkr-acts"><button type="button" class="btn small" data-act="wkr-open">${esc(tr("review.card.open", "See My Week"))}</button><button type="button" class="btn small" data-act="wkr-later" aria-label="${esc(tr("review.card.laterAria", "Not now, hide the review for today"))}">${esc(tr("review.card.later", "Not Now"))}</button><button type="button" class="btn small" data-act="wkr-skip" aria-label="${esc(tr("review.card.skipAria", "Skip the review for {when}", {when}))}">${esc(tr("review.card.skip", "Skip This Week"))}</button></div>
   </section>`;
 }
 

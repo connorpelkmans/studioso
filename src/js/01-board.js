@@ -7,11 +7,12 @@ function card(t){
   const nf = filesOfTask(t.id).length;
   const late = t.status !== "done" && t.due && t.due < todayISO();
   const p = progress(t);
+  // The details keep one order on every card: due date, type, hours, then High and At risk, then what's attached
   return `<div class="card ${c ? "has-tab" : ""} ${t.status === "done" ? "is-done" : ""}" role="button" tabindex="0" data-act="edit-task" data-id="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
     ${c ? `<div class="card-course"><span class="cc-ic" aria-hidden="true">${courseRingHtml(c)}</span>${esc(courseLabel(c))}</div>` : ""}
     <div class="card-title"><button type="button" class="check card-check" data-act="toggle" data-id="${esc(t.id)}" aria-label="${t.status === "done" ? "Mark not done" : "Mark complete"}: ${esc(t.title)}" aria-pressed="${t.status === "done"}">${CHECK}</button><span>${esc(t.title)}</span><span class="card-grip" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span></div>
     ${Number(t.pages) >= 1 && !MILESTONE(t.type) ? `<div class="card-sub card-pages">${esc([t.reading, pagesText(t)].filter(Boolean).join(" · "))}</div>` : (t.reading && t.type === "Reading") || (t.location && (MILESTONE(t.type) || t.type === "Lab")) ? `<div class="card-sub">${esc(t.type === "Reading" ? t.reading : t.location)}</div>` : ""}
-    <div class="card-foot">${t.priority && t.priority !== "med" ? prioBadge(t.priority) : ""}${(() => { if (!t.due) return ""; if (late) return `<span class="soon late">${esc(relDue(t))}</span>`; const sb = soonBadge(t); return sb ? sb + (t.time && !/Due in \d+h/.test(sb) ? `<span>${esc(fmtTime(t.time))}</span>` : "") : ""; })()}${statusBadges(t)}<span>${esc(t.type || "Task")}</span>${MILESTONE(t.type) && t.status !== "done" && !remoteOf(t).v ? `<button type="button" class="rx-q" data-act="edit-task" data-edit="1" data-id="${esc(t.id)}" title="Not sure if this can be taken from home. Open it to say where it is taken." aria-label="Not sure where ${esc(t.title)} is taken. Open it to set that">?</button>` : ""}${t.due && !late && !soonBadge(t) ? `<span>${esc(relDue(t).replace(/^Due /, ""))}</span>` : ""}${isNum(t.hours) && !MILESTONE(t.type) ? `<span>${fmtHM(Number(t.hours))}</span>` : ""}${t.seriesId ? `<span title="Repeats">${REPEAT}</span>` : ""}${nf ? `<span title="${nf} attached file${nf === 1 ? "" : "s"}">${CLIP}${nf}</span>` : ""}${(nn => nn ? `<span class="note-count" title="${nn} sticky note${nn === 1 ? "" : "s"}">${NOTE_ICON}${nn}</span>` : "")(notesOfTask(t.id).length)}${t.pomos ? `<span class="pomo-count" title="${t.pomos} focus session${t.pomos === 1 ? "" : "s"}, ${fmtMins(t.focusMin)}">${TOMATO}${t.pomos}</span>` : ""}${window.SBWRITE ? SBWRITE.chip(t) : ""}${lmsGoBtn(t)}</div>
+    <div class="card-foot">${(() => { if (!t.due) return ""; if (late) return `<span class="soon late">${esc(relDue(t))}</span>`; const sb = soonBadge(t); return sb ? sb + (dueClock(t) && !/Due in \d+h/.test(sb) ? `<span>${esc(dueClock(t))}</span>` : "") : `<span>${esc(relDue(t).replace(/^Due /, ""))}</span>`; })()}<span>${esc(t.type || "Task")}</span>${MILESTONE(t.type) && t.status !== "done" && !remoteOf(t).v ? `<button type="button" class="rx-q" data-act="edit-task" data-edit="1" data-id="${esc(t.id)}" title="Not sure if this can be taken from home. Open it to say where it is taken." aria-label="Not sure where ${esc(t.title)} is taken. Open it to set that">?</button>` : ""}${isNum(t.hours) && !MILESTONE(t.type) ? `<span>${fmtHM(Number(t.hours))}</span>` : ""}${t.priority && t.priority !== "med" ? prioBadge(t.priority) : ""}${statusBadges(t)}${t.seriesId ? `<span title="Repeats">${REPEAT}</span>` : ""}${nf ? `<span title="${nf} attached file${nf === 1 ? "" : "s"}">${CLIP}${nf}</span>` : ""}${(nn => nn ? `<span class="note-count" title="${nn} sticky note${nn === 1 ? "" : "s"}">${NOTE_ICON}${nn}</span>` : "")(notesOfTask(t.id).length)}${t.pomos ? `<span class="pomo-count" title="${t.pomos} focus session${t.pomos === 1 ? "" : "s"}, ${fmtMins(t.focusMin)}">${TOMATO}${t.pomos}</span>` : ""}${window.SBWRITE ? SBWRITE.chip(t) : ""}${lmsGoBtn(t)}</div>
     ${t.breakdownOf && window.SBBREAK ? `<div class="card-sub">${SBBREAK.rowMeta(t)}</div>` : ""}
     ${p.prep ? (t.status !== "done" ? `<div class="prog"><span class="track"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span>${Math.round(p.frac * 100)}% prepared</div>` : "") : p.total ? `<div class="prog"><span class="track"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span>${p.done}/${p.total}</div>` : (t.status !== "done" && p.frac > 0 ? `<div class="prog"><span class="track"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span>${Math.round(p.frac * 100)}%</div>` : "")}
   </div>`;
@@ -20,13 +21,13 @@ function backupNudge(){
   if (inPreview() || !tasksArr().length) return "";
   // a brand-new planner isn't nagged in its first 3 days: the welcome setup and Getting Started offer backups already
   try { const at = window.SBOB && SBOB.setupAt ? SBOB.setupAt() : 0; if (at && Date.now() - at < 3 * 864e5) return ""; } catch (e) {}
-  if (FSB.status === "paused") return `<div class="nudge"><span>Automatic backups to “${esc(FSB.where)}” are paused until you allow access again.</span><button class="btn small primary" data-act="fsb-resume">Resume Backups</button></div>`;
+  if (FSB.status === "paused") return `<div class="nudge"><span>Automatic backups to “${esc(FSB.where)}” are paused until you allow access again.</span><button class="btn small" data-act="fsb-resume">Resume Backups</button></div>`;
   if (FSB.status === "on") return "";
   const last = Number(localStorage.getItem("studioso:lastExport") || 0), later = Number(localStorage.getItem("studioso:nudge") || 0);
   const week = 7 * 864e5;
   if (Date.now() - last < week || Date.now() - later < 5 * 864e5) return "";
   const days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
-  return `<div class="nudge"><span>${last ? `Last backup: ${days} days ago.` : "No backup saved to this device yet."}</span><button class="btn small primary" data-act="export">Download Backup</button><button class="btn small" data-act="nudge-later">Later</button></div>`;
+  return `<div class="nudge"><span>${last ? `Last backup: ${days} days ago.` : "No backup saved to this device yet."}</span><button class="btn small" data-act="export">Download Backup</button><button class="btn small" data-act="nudge-later">Later</button></div>`;
 }
 const COL_MAX = 5;
 // Group project tasks assigned to me, shown on the Task Board in the column for their status
@@ -47,7 +48,7 @@ function groupBoardCard(r){
   return `<div class="card has-tab gcard ${r.status === "done" ? "is-done" : ""}" role="button" tabindex="0" data-act="grp-pt-open" data-g="${esc(r.gid)}" data-l="${esc(r.listId)}" data-id="${esc(r.id)}" data-gt="${esc(r.id)}" style="--c:#C9702B">
     <div class="card-course"><span class="cc-ic" aria-hidden="true">${GROUP_CARD_ICON()}</span>${esc(r.groupName || "Group project")}</div>
     <div class="card-title">${esc(r.title)}</div>
-    <div class="card-foot">${prio}${r.due ? (late ? `<span class="soon late">${esc(relDue(p))}</span>` : sb) : ""}<span>Group Task</span>${r.due && !late && !sb ? `<span>${esc(relDue(p).replace(/^Due /, ""))}</span>` : ""}</div></div>`;
+    <div class="card-foot">${r.due ? (late ? `<span class="soon late">${esc(relDue(p))}</span>` : sb || `<span>${esc(relDue(p).replace(/^Due /, ""))}</span>`) : ""}<span>Group Task</span>${prio}</div></div>`;
 }
 // Has this column been rearranged by hand
 const boardManual = k => !!((state.settings && state.settings.boardManual) || {})[k];
@@ -130,7 +131,9 @@ function viewBoard(){
 
 // Wide enough for All Courses to sit on the tab line next to Group By (narrower, it keeps its own row)
 const boardWide = () => !!(window.matchMedia && matchMedia("(min-width:760px)").matches);
-{ let was = null; addEventListener("resize", () => { const w = boardWide(); if (was !== null && w !== was && typeof ui !== "undefined" && ui.tab === "board") scheduleRender(); was = w; }); }
+// A phone's Today's Plan opens with Do This Next (focusHtml), so it's on the first screen
+const planPhone = () => !!(window.matchMedia && matchMedia("(max-width:639px)").matches);
+{ let was = null; addEventListener("resize", () => { const w = boardWide() + "|" + planPhone(); if (was !== null && w !== was && typeof ui !== "undefined" && ui.tab === "board") scheduleRender(); was = w; }); }
 /* Focus engine: what to work on today */
 const TYPE_DEFAULTS = {Assignment:{w:5, h:3}, Project:{w:15, h:10}, Lab:{w:5, h:4}, Reading:{w:1, h:1.5}, Exam:{w:20, h:8}, Quiz:{w:3, h:2}, Study:{w:2, h:1}, Other:{w:2, h:1.5}};
 const DIFF_M = {easy:0.7, med:1, hard:1.5};
@@ -921,7 +924,7 @@ function computeFocusNow(){
     if (x.dead) r.push([100, `Past due, and late work isn't accepted. It isn't in today's plan: talk to your instructor if you still want to hand it in`]);
     else if (x.past && x.dl === 0 && t.time) r.push([100, `Was due at ${fmtTime(t.time)} today${x.late === "free" ? ", and late work is accepted" : ""}`]);
     else if (x.past) r.push([100, luD ? `Overdue. Late submissions close ${fmtDate(luD)}${luT && luT !== "23:59" ? " at " + fmtTime(luT) : ""}` : `Overdue by ${-x.dl} day${x.dl === -1 ? "" : "s"}`]);
-    else if (!t.dueFor && !t.xs) r.push([x.dl <= 1 ? 90 : 60 - x.dl, x.dl === 0 ? (t.time ? `Due at ${fmtTime(t.time)} today` : "Due today") : x.dl === 1 ? "Due tomorrow" : `Due in ${x.dl} days`]);
+    else if (!t.dueFor && !t.xs) r.push([x.dl <= 1 ? 90 : 60 - x.dl, x.dl === 0 ? (dueClock(t) ? `Due at ${dueClock(t)} today` : "Due today") : x.dl === 1 ? "Due tomorrow" : `Due in ${x.dl} days`]);
     if (x.past && !x.dead && x.late !== "free" && x.R > 0) r.push([97, penTxt]);
     if (x.rival === "exam") { if (x.tierKeep) r.push([96, "Not everything due now fits in today's time, and studying tonight saves more marks"]); }
     else if (x.rival === "work") r.push([96, "It won't fit in the time before it's due tomorrow, so it needs time tonight"]);
@@ -930,7 +933,7 @@ function computeFocusNow(){
     if (x.tierSkip) r.push([96, x.lostTo ? `Not everything fits in today's time, and ${x.lostTo.t.xs ? x.lostTo.t.title.replace(/^Study for /, "studying for ") + (x.lostTo.dl === 1 ? " tomorrow" : ` (${x.lostTo.dl} days away)`) : x.lostTo.t.title} saves more marks` : x.R > th + 0.01 ? "It can't be finished today, so what can be finished today comes first" : "Not everything due now fits in today's time, and the others save more marks"]);
     if (x.lightEve) {}
     else if (x.behind >= 0.5 && !x.past && !x.tier) r.push([95, `About ${fmtHM(x.behind)} short of time before this is due, counting everything due first`]);
-    else if (x.own >= 1 && !x.past) r.push([93, x.dl === 0 && t.time ? `It needs more time than is left before ${fmtTime(t.time)}, so start now` : "It needs more time than you have left before it's due, so start now"]);
+    else if (x.own >= 1 && !x.past) r.push([93, x.dl === 0 && dueClock(t) ? `It needs more time than is left before ${dueClock(t)}, so start now` : "It needs more time than you have left before it's due, so start now"]);
     else if (x.rho >= 0.75 && !x.past && x.dl <= 14 && !x.tier) r.push([70, "Little spare time before it's due"]);
     if (x.drop) r.push([94, `You're short of time before ${fmtDate(drop.by)}, and this gives the fewest marks for the time, so it comes after the rest`]);
     if (x.own >= 0.5 && x.own < 1 && x.dl > 7) r.push([66, "Big enough that it needs steady time every day until it's due"]);
@@ -1103,15 +1106,16 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
 }
 // Scroll the rail so what is happening now (or next) starts at the left edge
 // Late in the day the cards still to come can be narrower than the strip, leaving empty space on the right once the strip is
-// scrolled to now: they're widened to fill it, each by its share of the time (on phones; on computers the strip fills itself)
+// scrolled to now: they're widened to fill it, each by its share of the time. On computers the strip fills itself while the whole day
+// fits; once it doesn't, it's filled the same way, or it could only scroll part of the way and opened on half a card
 function dtlFill(r){
-  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; delete c.dataset.fill; } });
-  if (!t || r.closest(".dtl-over") || matchMedia("(min-width:900px)").matches) return;
+  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; c.style.flex = ""; delete c.dataset.fill; } });
+  if (!t || r.closest(".dtl-over") || (matchMedia("(min-width:900px)").matches && r.scrollWidth <= r.clientWidth + 1)) return;
   const rest = cs.slice(cs.indexOf(t)); if (!rest.length) return;
   const last = rest[rest.length - 1], used = last.offsetLeft + last.offsetWidth - t.offsetLeft, spare = r.clientWidth - 16 - used;
   if (spare < 8) return;
   const ws = rest.map(c => c.offsetWidth), mins = rest.map(c => Math.max(1, Number(c.style.getPropertyValue("--m")) || 60)), tot = mins.reduce((a, b) => a + b, 0);
-  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.dataset.fill = "1"; });
+  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.style.flex = "none"; c.dataset.fill = "1"; });
 }
 hook("render", () => { document.querySelectorAll(".dtl-rail").forEach(r => { dtlFill(r); const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); if (!r.dataset.edges) { r.dataset.edges = "1"; r.addEventListener("scroll", () => dtlEdges(r), {passive: true}); } }); });
 // The rail fades softly at an edge that has more cards past it, so the card cut off there reads as "scroll for more"
@@ -1139,9 +1143,10 @@ function planWhyData(rs){
 function planRow(x, i, showScore, noRank){
   const t = x.t, c = courseOf(t.courseId);
   // a short reason shows on the row; a long one would be cut off, so the row says "Why" and the reasons open below
-  const rs = x.reasons || [], li = planLead(rs), lead0 = rs[li] || "", short = lead0.length <= 30, lead = short ? lead0 : rs.length ? "Why" : "", rest = short ? rs.filter((r, k) => k !== li) : rs;
+  // (in Full Ranking the row ends in its due date, so "Due tomorrow" isn't also given as a reason)
+  const rs = (x.reasons || []).filter(r => !showScore || !/^(Due (today|tomorrow|in \d+ days)|Overdue by \d+ days?)$/.test(r)), li = planLead(rs), lead0 = rs[li] || "", short = lead0.length <= 30, lead = short ? lead0 : rs.length ? "Why" : "", rest = short ? rs.filter((r, k) => k !== li) : rs;
   const key = (showScore ? (noRank ? "w" : "r") : "t") + "-" + t.id, open = !!(ui.planWhy && ui.planWhy[key]);
-  const side = showScore ? `<span class="score" title="Focus score" aria-label="Focus score ${Math.round(x.score)}">${Math.round(x.score)}</span>`
+  const side = showScore ? `<span class="alloc rk-due${t.due && t.due < todayISO() ? " late" : ""}" title="${esc(relDue(t))}">${esc(dueShort(t))}</span>`
     : x.alloc > 0 ? `<span class="alloc" title="Time Today's Plan suggests for this today">${fmtHM(x.alloc)}<small class="alloc-l"> today</small></span>` : `<span class="alloc idle">Later</span>`;
   return `<li class="plan-row${open ? " why-open" : ""}" style="--c:${esc(colorOf(t.courseId))}">
     ${t.gt || t.xs ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
@@ -1202,22 +1207,30 @@ function ribbonHtml(week, pick, late){
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide", CRUNCH_LS = "studyboard:crunchHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
 const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197", finals: "\u2605"})[k] || "i";
+// The busy days ahead, in words: "Tomorrow and Tuesday (Work)" (Heads Up and the Time Cushion sheet both say it)
+function busyDaysTxt(b){
+  const name = d => dayDiff(todayISO(), d.d) === 1 ? "Tomorrow" : parse(d.d).toLocaleDateString(undefined, {weekday: "long"});
+  // days with the same reason say it once: "Monday and Wednesday (Shift at campus library)"
+  const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
+  const same = b.days.length > 1 && b.days[0].what && b.days.every(d => d.what === b.days[0].what);
+  return {list: same ? and(b.days.map(name)) + ` (${b.days[0].what})` : and(b.days.map(d => name(d) + (d.what ? ` (${d.what})` : ""))), many: b.days.length > 1};
+}
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today. Not Today hides it until tomorrow, or until another deadline is the short one
   const cid = F.crunch && F.crunch.t ? String(F.crunch.t.id) : "";
   if (crunchMain && cid && (() => { try { return localStorage.getItem(CRUNCH_LS) === today + "|" + cid; } catch (e) { return false; } })()) crunchMain = null;
   const b = F.busyAhead;
-  const busy = b && (() => { try { return localStorage.getItem(BUSY_LS) !== today; } catch (e) { return true; } })() ? (() => {
-    const name = d => dayDiff(today, d.d) === 1 ? "Tomorrow" : parse(d.d).toLocaleDateString(undefined, {weekday: "long"});
-    // days with the same reason say it once: "Monday and Wednesday (Shift at campus library)"
-    const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
-    const same = b.days.length > 1 && b.days[0].what && b.days.every(d => d.what === b.days[0].what);
-    const list = same ? and(b.days.map(name)) + ` (${b.days[0].what})` : and(b.days.map(d => name(d) + (d.what ? ` (${d.what})` : "")));
-    return {list: esc(list), many: b.days.length > 1, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide"${crunchMain && cid ? ` data-id="${esc(cid)}"` : ""}>Not Today</button>`};
+  // The Time Cushion pill beside Time Today is the one shortage figure on the page (92-cushion.js), and its sheet makes room for it
+  // (Make Today 8h, and what gives the fewest marks). While it says how short you are, this row doesn't say it a second way.
+  const pillSays = !!(crunchMain && window.SBCUSH && SBCUSH.short && SBCUSH.short(F));
+  const busy = b && !pillSays && (() => { try { return localStorage.getItem(BUSY_LS) !== today; } catch (e) { return true; } })() ? (() => {
+    const w = busyDaysTxt(b);
+    return {list: esc(w.list), many: w.many, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide"${crunchMain && cid ? ` data-id="${esc(cid)}"` : ""}>Not Today</button>`};
   })() : null;
   // Short of time and busy days ahead both ask for more time today: one row, one button
-  if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
+  if (pillSays) {}
+  else if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
   else if (crunchMain) rows.push({k: "warn", main: crunchMain.head + " " + crunchMain.tip, acts: cid ? `<button class="btn small" data-act="crunch-hide" data-id="${esc(cid)}">Not Today</button>` : ""});
   else if (busy) rows.push({k: "busy", main: `<b>Busy days ahead.</b> ${busy.list} ${busy.many ? "leave" : "leaves"} little study time, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts});
   // How ready you feel against your results, for the nearest exam with a clear gap (hidden for the day with Got It)
@@ -1279,6 +1292,8 @@ hook("act", (act, el, id) => {
 });
 function planNotesHtml(F, inView, crunchMain){
   const rows = planNotes(F, inView, crunchMain); if (!rows.length) return "";
+  // One solid button in Today's Plan, Do This Next's: each row's own main button (some come from other files) is outlined here
+  rows.forEach(r => { if (r.acts) r.acts = r.acts.replace(/class="btn small primary"/g, 'class="btn small"'); });
   return `<section class="plan-notes" aria-label="Heads up"><h3 class="pn-h">Heads Up</h3><ul>${rows.map(r => `<li class="pn pn-${r.k}${r.cls ? " " + r.cls : ""}"><span class="pn-ic" aria-hidden="true">${pnIcon(r.k)}</span><span class="pn-main">${r.main}</span>${r.acts ? `<span class="pn-acts">${r.acts}</span>` : ""}</li>`).join("")}</ul></section>`;
 }
 // Short of time: which tasks give the fewest marks for the time
@@ -1314,12 +1329,12 @@ function focusHtml(){
   const sum = [];
   if (todayList.length) sum.push(`<b>${fmtHM(todayList.reduce((s, x) => s + x.alloc, 0))}</b> planned across ${todayList.length} task${todayList.length === 1 ? "" : "s"}`);
   if (overdue) sum.push(`<span class="late"><b>${overdue}</b> overdue</span>`);
-  const pastHtml = pastFixed.length && (!pick || pick === "late") ? `<div class="plan-past" role="region" aria-label="Past exams and quizzes"><ul>${pastFixed.slice(0, 3).map(x => { const t = x.t, c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="pp-q">Did you take <button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}<span class="pp-qm">?</span></button><span class="mini">${x.dl === -1 ? "Yesterday" : esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}</span></span><span class="pp-acts"><button class="btn small primary" data-act="toggle" data-mark="1" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="move-date" data-id="${esc(t.id)}">Move Date</button></span></li>`; }).join("")}</ul>${pastFixed.length > 3 ? `<p class="mini">${pastFixed.length - 3} more past ${pastFixed.length - 3 === 1 ? "exam or quiz is" : "exams or quizzes are"} on the <button type="button" class="link-btn" data-act="bview" data-id="board">Task Board</button>.</p>` : ""}</div>` : "";
+  const pastHtml = pastFixed.length && (!pick || pick === "late") ? `<div class="plan-past" role="region" aria-label="Past exams and quizzes"><ul>${pastFixed.slice(0, 3).map(x => { const t = x.t, c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="pp-q">Did you take <button class="link-btn" data-act="edit-task" data-id="${esc(t.id)}">${esc(t.title)}<span class="pp-qm">?</span></button><span class="mini">${x.dl === -1 ? "Yesterday" : esc(fmtDate(t.due))}${c ? " · " + esc(courseLabel(c)) : ""}</span></span><span class="pp-acts"><button class="btn small" data-act="toggle" data-mark="1" data-id="${esc(t.id)}">Mark Done</button><button class="btn small" data-act="move-date" data-id="${esc(t.id)}">Move Date</button></span></li>`; }).join("")}</ul>${pastFixed.length > 3 ? `<p class="mini">${pastFixed.length - 3} more past ${pastFixed.length - 3 === 1 ? "exam or quiz is" : "exams or quizzes are"} on the <button type="button" class="link-btn" data-act="bview" data-id="board">Task Board</button>.</p>` : ""}</div>` : "";
   // After a term ends: one calm card in place of weeks-old work (CO4), with the way to wrap the term up
   const overN = (F.over || []).filter(t => inFilter(t) && matchesQ(t)).length, endC = F.overEnded || [];
   const termHtml = overN && !pick ? `<div class="plan-term" role="region" aria-label="Term over"><span class="pt-q"><b>${F.overAll ? "Looks like your term ended." : esc(endC.length === 1 ? `${courseLabel(endC[0])} has ended.` : `${endC.length} of your courses have ended.`)}</b><span class="mini">${overN} past-due item${overN === 1 ? "" : "s"} from ${F.overAll ? "it" : endC.length === 1 ? "it" : "them"} ${overN === 1 ? "is" : "are"} left out of your plan. ${F.overAll ? "Wrap it up to archive the old work and save the term's grades." : "They're still on the Task Board."}</span></span><span class="pp-acts">${F.overAll ? `<button class="btn small primary" data-act="new-term">Wrap Up This Term</button>` : ""}${endC[0] ? `<button class="btn small" data-act="cls-dates" data-cid="${esc(endC[0].id)}">Change Term Dates</button>` : ""}</span></div>` : "";
   const fixedEv = Object.values(F.info).filter(x => x.fixed && inView(x) && x.t.status !== "done" && x.dl >= 0 && x.dl <= 7).sort((a, b) => dueDate(a.t) - dueDate(b.t)).slice(0, 3);
-  const fixedHtml = fixedEv.length ? `<div class="plan-fixed" role="region" aria-label="Exams and quizzes on the calendar"><h3 class="plan-sub">On the Calendar</h3><ul>${fixedEv.map(x => { const t = x.t, e = remoteOf(t), c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><button class="plan-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="task-title">${esc(t.title)}</span>${c ? `<span class="pf-course">${esc(courseLabel(c))}</span>` : ""}</button><span class="pf-when">${x.dl === 0 ? "Today" : x.dl === 1 ? "Tomorrow" : esc(fmtShort(t.due))}${t.time ? " " + esc(fmtTime(t.time)) : ""}</span><span class="rx-chip${e.v ? "" : " unk"}" title="${esc(e.v === "no" ? "Taken in person, so it is not suggested as something to do now." : "Not confirmed as take-home, so it is not suggested as something to do now. Open it to say where it is taken.")}">${e.v === "no" ? "In Person" : "Not Sure"}</span></li>`; }).join("")}</ul></div>` : "";
+  const fixedHtml = fixedEv.length ? `<div class="plan-fixed" role="region" aria-label="Exams and quizzes on the calendar"><h3 class="plan-sub">On the Calendar</h3><ul>${fixedEv.map(x => { const t = x.t, e = remoteOf(t), c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><button class="plan-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="task-title">${esc(t.title)}</span>${c ? `<span class="pf-course">${esc(courseLabel(c))}</span>` : ""}</button><span class="pf-when">${x.dl === 0 ? "Today" : x.dl === 1 ? "Tomorrow" : esc(fmtShort(t.due))}${dueClock(t) ? " " + esc(dueClock(t)) : ""}</span><span class="rx-chip${e.v ? "" : " unk"}" title="${esc(e.v === "no" ? "Taken in person, so it is not suggested as something to do now." : "Not confirmed as take-home, so it is not suggested as something to do now. Open it to say where it is taken.")}">${e.v === "no" ? "In Person" : "Not Sure"}</span></li>`; }).join("")}</ul></div>` : "";
   if (queued) sum.push(`${queued} more lined up for the coming days`);
   const dropT = dropTxt(F);
   // a day off plans no study time on purpose: no "short of time" warning and no Time Today control that day
@@ -1353,20 +1368,24 @@ function focusHtml(){
   const hoursTitle = F.doneToday >= 0.25 ? `${fmtMins(F.doneToday * 60)} done so far, ${fmtHM(F.th)} left` : planH && Math.abs(planH - F.thSet) >= 0.25 ? `${fmtHM(planH)} of tasks planned` : "";
   const planTile = offToday ? "" : `<div class="pt-stat pt-hours" role="group" aria-label="Study time today"><div class="pt-adj"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></div><span>Planned Today</span>${freeMin != null ? `<span class="pt-free">${esc(fmtHM(freeMin / 60) || "0m")} free left</span>` : ""}</div>`;
   const ptStats = todayList.length || overdue || queued ? `<div class="pt-stats">${planTile}${ribbonHtml(week, pick, {n: overdue, title: ((lateRows[0] || pastFixed[0]) || {t: {}}).t.title || ""})}</div>` : "";
-  return `<section class="focus plan" aria-label="Today's Plan">
-    ${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
+  // The class on now and the day's other cards come first, then the day strip and Do This Next. On a phone those cards pushed Do This
+  // Next off the first screen, so there it goes first and they follow the day strip.
+  const cards = `${ui.focusOpen && window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}
     ${ui.focusOpen && window.SBLOOK && SBLOOK.todayHtml ? SBLOOK.todayHtml() : ""}
-    ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}
+    ${ui.focusOpen && window.SBTEACH && SBTEACH.offerHtml ? SBTEACH.offerHtml() : ""}`;
+  const next = ui.focusOpen ? nextUpHtml(F, hero) + skipped + spare : "", nextFirst = !!(heroId || spare) && planPhone();
+  return `<section class="focus plan${nextFirst ? " next-first" : ""}" aria-label="Today's Plan">
+    ${nextFirst ? next : cards}
     <div class="focus-head"><div class="fh-txt"><h2><span>Today's Plan</span></h2>${ptStats}<div class="focus-sum${ptStats ? " pt-sr" : ""}">${sum.join(", ") || (fixedEv.length ? "No assignments due yet, just what's on the calendar below." : F.overAll && overN ? "Nothing left to plan this term." : laterSum || (allDone ? "All done. Everything on your list is ticked off." : "Nothing due yet. Add tasks with due dates to get a plan."))}</div>${F.gapWhy && F.gapWhy.length && !offToday ? ((F.gapWhy.chips || []).length === F.gapWhy.length ? `<span class="pt-sr">${F.gapWhy.map(esc).join(" ")}</span>` : `<p class="plan-gap">${F.gapWhy.map(esc).join(" ").replace(/your end of day|Your study day ended at [^.]+/, m => `<button type="button" class="link-btn" data-act="sch-settings" title="Change when your study day ends">${m}</button>`)}</p>`) : ""}</div>
       ${(hoursBar => { PLAN_HOURS = hoursBar; return `<div class="fh-ctl${ptStats ? " fh-chip has-stats" : ""}${autoChipHtml() ? "" : " fh-only-hours"}">${hoursBar}${autoChipHtml()}</div>`; })(offToday ? "" : `<div class="hours-ctl" role="group" aria-label="Study time available today"><span class="mini">Time Today</span><span class="hc-row"><button class="icon-btn sm" data-act="today-h" data-id="-0.5" aria-label="Less time today">−</button>${hcValue(F, hoursTitle)}<button class="icon-btn sm" data-act="today-h" data-id="0.5" aria-label="More time today">+</button></span></div>`)}</div>
-    ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextUpHtml(F, hero)}${skipped}${spare}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
+    ${ui.focusOpen ? `${window.SBAUTOPILOT ? SBAUTOPILOT.lineHtml() : ""}${window.SBPRO ? SBPRO.todayHtml() : ""}${dayTimelineHtml(F, todayList, heroId)}${nextFirst ? cards : next}${planNotesHtml(F, inView, warn)}${termHtml}${pastHtml}${availStripHtml(F)}
       ${show.length ? `${listLabel ? `<h3 class="plan-sub" id="planListLbl">${listLabel}</h3>` : ""}<ol class="plan-list"${listLabel ? ' aria-labelledby="planListLbl"' : ""}>${show.map((x, i) => planRow(x, i)).join("")}</ol>${ui.planAllToday && rowsAll.length > 5 ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="true">${esc(tr("plan.fewerRows", "Show fewer"))}</button>` : ""}${hiddenToday.length ? `<button type="button" class="pf-link plan-rows" data-act="plan-rows" aria-expanded="false">${esc(trn("plan.moreRows", hiddenToday.length, "{n} more task today, {time} | {n} more tasks today, {time}", {time: fmtHM(hiddenToday.reduce((t, x) => t + x.alloc, 0))}))}</button>` : ""}` : pickDay ? `<p class="focus-sum" style="margin-top:10px">Nothing due that day.</p>` : heroId || spare || pick || offToday || termHtml || laterSum || allDone ? "" : `<p class="focus-sum" style="margin-top:10px">Nothing to work on right now.</p>`}${pick ? `<button type="button" class="pf-link plan-rows" data-act="plan-tile" data-id="">Back to Today's Plan</button>` : ""}
       ${fixedHtml}
       ${extraHtml}
       ${window.SBDAYWRAP && !pick ? SBDAYWRAP.rowHtml(F) : ""}
-      <div class="plan-foot"><div class="pf-toggles">${more ? foot("more", `Full Ranking${nBlk ? `, Waiting (${nBlk})` : ""}${nLater ? `, Coming Up (${nLater})` : ""}`, moreOpen) : ""}${foot("how", "How This Is Ranked", howOpen)}</div>${window.SBAUTOPILOT ? SBAUTOPILOT.offBtn() : ""}</div>
+      <div class="plan-foot"><div class="pf-toggles">${more ? foot("more", `Full Ranking${nBlk ? `, Waiting <i class="pe-dot">${nBlk}</i>` : ""}${nLater ? `${nBlk ? "" : ","} Coming Up <i class="pe-dot">${nLater}</i>` : ""}`, moreOpen) : ""}${foot("how", "How This Is Ranked", howOpen)}</div>${window.SBAUTOPILOT ? SBAUTOPILOT.offBtn() : ""}</div>
       ${more ? `<div class="plan-more" id="plan-more" role="region" aria-label="Full Ranking"${moreOpen ? "" : " hidden"}>
-        <p class="plan-cap">Everything open, in ranked order. The number on the right is each task's focus score.</p>
+        <p class="plan-cap">Everything open, in the order to do it, with when each one is due. A row's reasons say why it's there.</p>
         <ol class="plan-list">${ranked.map((x, i) => planRow(x, i, true)).join("")}</ol>
         ${nBlk ? `<h3 class="fsec">Waiting on Another Task</h3><ul class="plan-list">${F.blocked.filter(inView).map((x, i) => planRow(x, i, true, true)).join("")}</ul>` : ""}
         ${nLater ? `<h3 class="fsec">Not Started Yet</h3><ul class="plan-list">${F.later.filter(inView).map((x, i) => planRow(x, i, true, true)).join("")}</ul>` : ""}

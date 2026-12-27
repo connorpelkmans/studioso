@@ -90,6 +90,8 @@ const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const COLOR = {spare: "#1E9E74", tight: "#D9A21B", short: "#D3352A"};
 
 const cur = () => { try { const F = computeFocus(); return F && F.cushion; } catch (e) { return null; } };
+// Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
+const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
   return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-open" aria-haspopup="dialog" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span>${esc(pillText(c))}</span></button>`;
 }
@@ -127,12 +129,19 @@ function body(c){
     return `<li class="cush-row${tight ? " is-tight cush-" + c.state : ""}${g.mins < 0 ? " is-short" : ""}"><div class="cush-when"><b>${esc(dayName(g.due, g.dl))}${tight ? ` <span class="cush-tag">${esc(tr("cush.tightest", "Tightest"))}</span>` : ""}</b><span class="mini">${esc(what)}</span></div>
       <dl class="cush-nums"><div><dt>${esc(g.dl === 0 ? tr("cush.workToday", "Due by today") : tr("cush.workBy", "Due by {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.needM))}</dd></div><div><dt>${esc(g.dl === 0 ? tr("cush.timeToday", "Time left today") : tr("cush.timeBy", "Time until {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.haveM))}</dd></div><div class="cush-c"><dt>${esc(tr("cush.cushion", "Cushion"))}</dt><dd>${esc(rowCush(g.mins))}</dd></div></dl></li>`;
   }).join("");
-  const fixes = c.fixes.map(f => {
+  // busy days ahead: the plan's own suggestion for today comes first, in place of all the time today has room for
+  let F = null; try { F = computeFocus(); } catch (e) {}
+  const busy = c.mins < 0 && F && F.busyAhead, bm = busy ? Math.round(busy.add * 60) : 0;
+  const busyLi = !busy ? "" : (w => `<li><span>${esc((bm >= -c.mins ? trn("cush.fixBusyAll", busy.days.length, "{days} is busy, so {time} more today covers it.|{days} are busy, so {time} more today covers it.", {days: w.list, time: fm(bm)}) : trn("cush.fixBusy", busy.days.length, "{days} is busy, so {time} more today covers part of it.|{days} are busy, so {time} more today covers part of it.", {days: w.list, time: fm(bm)})))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${bm}">${esc(tr("cush.make", "Make Today {time}", {time: fmtHM(busy.to)}))}</button></li>`)(busyDaysTxt(busy));
+  // which work gives the fewest marks for the time (what Heads Up says when the pill isn't there to open this)
+  const drop = c.mins < 0 && F ? dropTxt(F) : "";
+  const fixes = busyLi + c.fixes.map(f => {
+    if (f.kind === "today" && busy) return "";
     if (f.kind === "today") return `<li><span>${esc(f.all ? tr("cush.fixToday", "{time} more study time today covers it.", {time: fm(f.mins)}) : tr("cush.fixTodaySome", "Today has room for {time} more study time, which covers part of it.", {time: fm(f.mins)}))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${f.mins}">${esc(tr("cush.add", "Add {time} Today", {time: fm(f.mins)}))}</button></li>`;
     if (f.kind === "dayoff") return `<li><span>${esc(tr("cush.fixOff", "{day} is a day off. Studying then adds about {time}.", {day: fmtDate(f.date), time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-off" data-id="${esc(f.date)}">${esc(tr("cush.study", "Study {day}", {day: parse(f.date).toLocaleDateString(undefined, {weekday: "long"})}))}</button></li>`;
     if (f.kind === "earlier") return `<li><span>${esc(tr("cush.fixEarlier", "“{title}” is about {time} of work. Starting big work earlier spreads it over more days.", {title: f.title, time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-earlier" data-id="${esc(f.due)}">${esc(tr("cush.earlier", "Start Earlier"))}</button></li>`;
     return "";
-  }).join("");
+  }).join("") + (drop ? `<li><span>${drop}</span></li>` : "");
   const notes = [];
   if (c.noEst) notes.push(`<p class="cush-note">${esc(trn("cush.noEst", c.noEst, "{n} task has no time estimate, so a typical time is counted for it.|{n} tasks have no time estimate, so a typical time is counted for them."))} <button type="button" class="link-btn" data-act="est-open">${esc(tr("cush.checkEst", "Check Estimates"))}</button></p>`);
   if (c.overdueM >= 5) notes.push(`<p class="cush-note">${esc(tr("cush.overdue", "Includes {time} of overdue work.", {time: fm(c.overdueM)}))}</p>`);
@@ -181,6 +190,6 @@ hook("act", (a, el) => {
   return true;
 });
 
-return {calc: CUSH.calc, fromPlan, pillText, open, now: cur};
+return {calc: CUSH.calc, fromPlan, pillText, open, now: cur, short};
 })();
 window.SBCUSH = SBCUSH;

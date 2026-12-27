@@ -443,7 +443,7 @@ function nuScore(F){
     let m = x.alloc > 0 ? 1 : 0.8;
     const sessionH = Math.min(x.alloc > 0 ? x.alloc : x.R, focusLen * 2 / 60);
     if (submit) { m *= 0.5; why.push("Nothing left to do but check it over and hand it in"); }
-    if (x.dl === 0 && t.time && t.time > hm) { m *= 1.25; why.push(`Due at ${fmtTime(t.time)} today`); }
+    if (x.dl === 0 && t.time && t.time > hm) { m *= 1.25; why.push(dueClock(t) ? `Due at ${dueClock(t)} today` : "Due today"); }
     if (recent(t)) { m *= 1.15; why.push("You were just working on this, so it's quick to pick back up"); }
     if ((pk ? pk.hours.includes(hr) : hr < 12) && diffOf(t) === "hard") { m *= 1.1; why.push(pk ? tr("acc.peakHard", "Hard, and this is when you usually do your best work") : "Hard, so it's best done now while you're fresh"); }
     if (hr >= 21) { if (diffOf(t) === "hard" && x.dl > 1 && !(pk && pk.hours.includes(hr))) m *= 0.8; if ((x.R > 0 ? x.R : sessionH) <= 0.75) { m *= 1.1; why.push("Short enough to finish tonight"); } }

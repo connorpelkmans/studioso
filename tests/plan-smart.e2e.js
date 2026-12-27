@@ -130,15 +130,21 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const {ctx, page} = await open([mk("e", "Care plan", "Assignment", 3, 12, {weight: 20})], {events});
       let p = await page.plan();
       ok(p.busyAhead && p.busyAhead.add >= 0.5, `busy days: more study time is suggested (${p.busyAhead && p.busyAhead.add}h)`);
-      const card = page.locator(".plan-notes .pn-busy");
-      ok(await card.count() === 1 && /Tomorrow \(Clinical placement\)/.test(await card.innerText()), "busy days: the card names tomorrow's placement");
+      // short of time as well: the pill beside Time Today is the one figure for it, and its sheet has the busy days and the button
+      ok(await page.locator(".plan-notes :is(.pn-warn,.pn-busy)").count() === 0 && await page.locator(".cush-pill:visible").count() === 1, "busy days, short of time: the pill says it, with no second row in Heads Up");
+      await page.locator(".cush-pill:visible").click(); await page.waitForTimeout(200);
+      const card = page.locator("dialog[open] .cush-fix li").first();
+      ok(/Tomorrow \(Clinical placement\) is busy/.test(await card.innerText()), "busy days: the pill's sheet names tomorrow's placement");
       const to = p.busyAhead.to;
-      await card.locator('[data-act="today-set"]').click(); await page.waitForTimeout(200);
+      ok(/^Make Today \d/.test((await card.locator('[data-act="cush-add"]').innerText()).trim()), "busy days: and offers Make Today " + to + "h");
+      await card.locator('[data-act="cush-add"]').click(); await page.waitForTimeout(200);
       p = await page.plan();
       ok(Math.abs(p.thSet - to) < 0.01, `busy days: one tap sets today to ${to}h`);
-      ok(await page.locator(".plan-notes .pn-busy").count() === 0, "busy days: then the card goes away");
+      ok(!/is busy/.test(await page.locator("dialog[open] .cush-fix").innerText().catch(() => "")), "busy days: then the sheet stops asking for it");
       await done(ctx, page);
-      const o = await open([mk("e", "Care plan", "Assignment", 3, 12, {weight: 20})], {events});
+      // busy days without a shortage (hard work the plan starts early): Heads Up has the row
+      const o = await open([mk("e", "Care plan", "Assignment", 3, 9.2, {weight: 20, difficulty: "hard"})], {events});
+      ok(await o.page.locator(".plan-notes .pn-busy").count() === 1 && /Tomorrow \(Clinical placement\)/.test(await o.page.locator(".plan-notes .pn-busy").innerText()), "busy days, not short: Heads Up names tomorrow's placement");
       await o.page.locator('.plan-notes .pn-busy [data-act="busy-hide"]').click(); await o.page.waitForTimeout(150);
       ok(await o.page.locator(".plan-notes .pn-busy").count() === 0, "busy days: Not Today hides it");
       await done(o.ctx, o.page);
@@ -151,8 +157,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const p = await page.plan();
       ok(p.drop && p.drop.ids[0] === "c", "short of time: the 1% reading log gives the fewest marks for the time");
       ok(p.ranked[p.ranked.length - 1].id === "c" && row(p, "c").drop, "short of time: it is ranked last");
-      const w = await page.locator(".plan-notes .pn-warn").innerText();
-      ok(/Fewest marks for the time: Reading log/.test(w), "short of time: the warning names it");
+      await page.locator(".cush-pill:visible").click(); await page.waitForTimeout(200);
+      const w = await page.locator("dialog[open] .cush-fix").innerText();
+      ok(/Fewest marks for the time: Reading log/.test(w), "short of time: the pill's sheet names it");
       await done(ctx, page);
     }
   } finally { await browser.close(); server.close(); }
