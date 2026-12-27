@@ -223,6 +223,25 @@ function listHtml(section, rows){
 const pager = (section, base, pageNo, more) => (pageNo > 1 || more) ? `<nav class="pub-pager" aria-label="Pages">${pageNo > 1 ? `<a class="btn" rel="prev" href="${esc(base + (pageNo === 2 ? "" : (base.includes("?") ? "&" : "?") + "page=" + (pageNo - 1)))}">Previous</a>` : "<span></span>"}<span>Page ${pageNo}</span>${more ? `<a class="btn" rel="next" href="${esc(base + (base.includes("?") ? "&" : "?") + "page=" + (pageNo + 1))}">Next</a>` : "<span></span>"}</nav>` : "";
 const cta = section => `<aside class="pub-cta"><div><b>Make your own ${section === "quizzes" ? "practice quizzes" : "flashcards"}, free</b><span>${section === "quizzes" ? "Studyboard turns your notes and slides into practice quizzes and plans your study time before each exam." : "Studyboard plans your semester and brings each card back just before you'd forget it."} Works in any browser, no download needed.</span></div><a class="btn primary" href="/">Open Studyboard</a></aside>`;
 
+/* What students call their school when they search ("UBC CPSC 110"): it goes at the front of a page's title, because search results
+   cut long titles off. A school that isn't here keeps its title without one. */
+const SCHOOL_SHORT = {"University of British Columbia": "UBC", "University of Washington": "UW", "University of Toronto": "U of T", "University of Ottawa": "uOttawa", "British Columbia Institute of Technology": "BCIT",
+  "Queen's University": "Queen's", "McGill University": "McGill", "University of Western Ontario": "Western", "McMaster University": "McMaster", "University of Waterloo": "Waterloo", "The University of Texas at Austin": "UT Austin",
+  "University of Alberta": "UAlberta", "University of Michigan - Ann Arbor": "UMich", "University of Illinois Urbana-Champaign": "UIUC", "Texas A&M University - College Station": "Texas A&M", "University of California, Los Angeles": "UCLA",
+  "University of Central Florida": "UCF", "University of Florida": "UF", "Pennsylvania State University": "Penn State", "Simon Fraser University": "SFU", "Arizona State University": "ASU", "Michigan State University": "MSU",
+  "New York University": "NYU", "Ohio State University - Columbus": "Ohio State", "University of Wisconsin - Madison": "UW-Madison", "University of Calgary": "UCalgary", "University of Southern California": "USC", "Rutgers University": "Rutgers",
+  "Purdue University": "Purdue", "University of Manitoba": "UManitoba", "University of North Carolina at Chapel Hill": "UNC", "Dalhousie University": "Dalhousie", "University of Arizona": "UArizona", "Georgia State University": "Georgia State",
+  "University of South Florida": "USF", "Virginia Tech": "Virginia Tech", "University of Georgia": "UGA", "Concordia University": "Concordia", "University of Colorado at Boulder": "CU Boulder", "University of Minnesota": "UMN",
+  "Carleton University": "Carleton", "Indiana University - Bloomington": "IU", "North Carolina State University": "NC State", "San Diego State University": "SDSU", "University of Saskatchewan": "USask",
+  "Florida International University": "FIU", "University of Maryland, College Park": "UMD", "California State University, Northridge": "CSUN", "York University": "York", "University of California, Berkeley": "UC Berkeley"};
+export const schoolShort = name => Object.prototype.hasOwnProperty.call(SCHOOL_SHORT, name || "") ? SCHOOL_SHORT[name] : "";
+// "UBC CPSC 110 Review: Recursion", or "Cell Biology Basics (Waterloo BIOL 201)" when the name doesn't already say the course
+export function titleName(name, label, school){
+  const sh = schoolShort(school), lc = name.toLowerCase(), said = !!sh && lc.includes(sh.toLowerCase());
+  if (label && !lc.includes(label.toLowerCase())) return `${name} (${sh && !said ? sh + " " : ""}${label})`;
+  return sh && !said ? `${sh} ${name}` : name;
+}
+
 /* the pages */
 async function indexPage(env, section, url, origin){
   const K = KINDS[section], q = (url.searchParams.get("q") || "").trim().slice(0, 120), courseIn = url.searchParams.get("course") || "", f = filtersOf(url);
@@ -259,10 +278,13 @@ async function coursePage(env, section, slug, url, origin){
   const more = rows.length > PER_PAGE, list = rows.slice(0, PER_PAGE), label = (list[0] && list[0].course_label && courseKey(list[0].course_label) === key) ? list[0].course_label : courseLabelOf(key);
   const other = section === "quizzes" ? "flashcards" : "quizzes";
   const cr = [[K.noun, `/${section}`], [label, `/${section}/course/${courseSlug(key)}`]];
-  const title = `${label} ${K.noun}${section === "flashcards" ? " and Study Sets" : " and Practice Questions"} | ${SITE}`;
-  const description = `${plural(list.length + (more ? 1 : 0), K.one, K.many).replace(/^\d+ /, m => more ? "Over " + (list.length) + " " : m)} for ${label}, made by students: ${clip(list.slice(0, 4).map(r => r.name).join(", "), 120)}.`;
+  // the same code is a different course at each school, so the page says whose courses it has
+  const schools = [...new Set(list.map(r => r.school_name).filter(x => x && !/^high school/i.test(x)))].slice(0, 3), shorts = schools.map(schoolShort).filter(Boolean);
+  const at = schools.length ? " at " + (schools.length > 1 ? schools.slice(0, -1).join(", ") + " and " + schools[schools.length - 1] : schools[0]) : "";
+  const title = `${shorts.length === 1 && schools.length === 1 ? shorts[0] + " " : ""}${label} ${K.noun}${section === "flashcards" ? " and Study Sets" : " and Practice Questions"}${shorts.length > 1 ? ": " + shorts.join(", ") : ""} | ${SITE}`;
+  const description = `${plural(list.length + (more ? 1 : 0), K.one, K.many).replace(/^\d+ /, m => more ? "Over " + (list.length) + " " : m)} for ${label}${at}: ${clip(list.slice(0, 4).map(r => r.name).join(", "), 120)}.`;
   const body = `${crumbs(cr)}<div class="pub-hero"><h1>${esc(label)} ${esc(K.noun)}</h1>
-    <p class="lede">${esc(K.many[0].toUpperCase() + K.many.slice(1))} for ${esc(label)} shared by students. Study them here or add them to Studyboard.</p>
+    <p class="lede">${esc(K.many[0].toUpperCase() + K.many.slice(1))} for ${esc(label)}${esc(at)}. Study them here or add them to Studyboard.</p>
     ${searchForm(section, "", key)}</div>
     <section class="pub-sec"><h2>${esc(plural(list.length, K.one, K.many))}${more ? "+" : ""}</h2>${listHtml(section, list)}${pager(section, `/${section}/course/${courseSlug(key)}`, pageNo, more)}</section>
     <p class="pub-also">Also see <a href="/${other}/course/${esc(courseSlug(key))}">${esc(label)} ${other}</a>.</p>
@@ -308,7 +330,7 @@ async function itemPage(env, section, slug, code, origin){
   if (K.kind === "deck") {
     // picture cards never show on a public page (public_page leaves them out and counts them: picsHeld); they come with the set when it's added
     const cards = (Array.isArray(d.cards) ? d.cards : []).filter(c => c && !c.img && (c.front || c.back)).slice(0, 2000), pics = Math.max(0, Math.round(Number(d.picsHeld) || 0));
-    title = `${row.name}${label && !row.name.toLowerCase().includes(label.toLowerCase()) ? " (" + label + ")" : ""} Flashcards | ${SITE}`;
+    title = `${titleName(row.name, label, school)} Flashcards | ${SITE}`;
     description = clip(`Study ${row.name}${label ? " for " + label : ""}${school ? " at " + school : ""} with ${cards.length} flashcards: ${cards.slice(0, 5).map(c => plainText(c.front)).join(", ")}.`, 158);
     const L = deckLook({course_label: label, course_key: key, name: row.name, look: d.look});
     const chips = [`<b>${esc(String(cards.length))}</b> ${esc(cards.length === 1 ? K.unit : K.unit + "s")}`, school && esc(school), row.sharer_name && "by " + esc(row.sharer_name), row.updated_at && "Updated " + esc(monthYear(row.updated_at))].filter(Boolean);
@@ -327,7 +349,7 @@ async function itemPage(env, section, slug, code, origin){
       hasPart: cards.slice(0, 500).map(c => ({"@type": "Question", eduQuestionType: "Flashcard", text: clip(plainText(c.front), 600), acceptedAnswer: {"@type": "Answer", text: clip(plainText(c.back), 1200)}}))}];
   } else {
     const qz = d.quiz && typeof d.quiz === "object" ? d.quiz : {}, qs = (Array.isArray(qz.questions) ? qz.questions : []).filter(q => q && q.stem).slice(0, 300);
-    title = `${row.name}${label && !row.name.toLowerCase().includes(label.toLowerCase()) ? " (" + label + ")" : ""}: Practice Quiz | ${SITE}`;
+    title = `${titleName(row.name, label, school)}: Practice Quiz | ${SITE}`;
     description = clip(`Practice quiz with ${qs.length} questions${label ? " for " + label : ""}${school ? " at " + school : ""}: ${qs.slice(0, 2).map(q => plainText(q.stem)).join(" ")}`, 158);
     // the same coloured course band and icon as a flashcard page
     const L = deckLook({course_label: label, course_key: key, name: row.name, look: d.look});
@@ -361,7 +383,7 @@ async function itemPage(env, section, slug, code, origin){
 
 async function sitemap(env, origin){
   const [decks, quizzes, dc, qc] = await Promise.all([rpc(env, "public_sitemap", {p_kind: "deck", p_limit: 40000, p_offset: 0}), rpc(env, "public_sitemap", {p_kind: "quiz", p_limit: 9000, p_offset: 0}),
-    rpc(env, "public_courses", {p_kind: "deck", p_limit: 500}), rpc(env, "public_courses", {p_kind: "quiz", p_limit: 500})]);
+    rpc(env, "public_courses", {p_kind: "deck", p_limit: 2000}), rpc(env, "public_courses", {p_kind: "quiz", p_limit: 2000})]);
   const u = (loc, mod) => `<url><loc>${esc(origin + loc)}</loc>${mod ? `<lastmod>${esc(isoDate(mod))}</lastmod>` : ""}</url>`;
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[u("/flashcards"), u("/quizzes"),
     ...dc.map(c => u(`/flashcards/course/${courseSlug(c.course_key)}`)), ...qc.map(c => u(`/quizzes/course/${courseSlug(c.course_key)}`)),
