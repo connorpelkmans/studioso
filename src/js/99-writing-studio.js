@@ -3239,10 +3239,9 @@ function reviewHtml(){
   // check stands and its linked doc; then its title, when it's due and how far along it is
   const card = t => {
     const w = wsOf(t), c = courseOf(t.courseId), ck = w.chk && w.draft && w.chk.h === w.draft.h ? w.chk : null, open = `data-act="ws-open" data-id="${esc(t.id)}"`;
-    const line = hasData(t) ? [plural(w.src.length, "source"), plural(w.q.length, "quote"), !w.draft ? "no draft yet" : !ck ? "not checked yet" : ck.err ? `last check: ${ck.err} to fix` : "last check: all good"].join(" · ") : "";
-    // a paper not started yet has only its due date: how it stands shows once there's work on it. On the free plan the free paper
-    // is said once, above the list, so each card doesn't look free; Pro shows on the others once it's used
-    const badge = pro && lockedFor(t.id) ? (freeLeft() > 0 ? null : ["pro", "Pro"]) : !hasData(t) ? null : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
+    const line = hasData(t) ? [plural(w.src.length, "source"), plural(w.q.length, "quote"), !w.draft ? "no draft yet" : !ck ? "not checked yet" : ck.err ? `last check: ${ck.err} to fix` : "last check: all good"].join(" · ") : "Not started in Writing Studio";
+    // the free plan: this term's free paper shows as it does on Pro; others say "1 Free" while it's unused, else Pro
+    const badge = pro && lockedFor(t.id) ? (freeLeft() > 0 ? ["good", "1 Free"] : ["pro", "Pro"]) : !hasData(t) ? ["new", "Not Started"] : !w.draft ? ["none", "No Draft Yet"] : !ck ? ["wait", "Not Checked"] : ck.err ? ["bad", `${ck.err} to Fix`] : ck.warn ? ["warn", `${ck.warn} to Look At`] : ["good", "All Good ✓"];
     const PP = w.draft ? paperParts(w.draft.t) : null;
     const snip = PP ? esc(cut(PP.body, 340)).replace(/\([^()]{2,70}?(?:1[5-9]\d\d|20\d\d|n\.d\.)[a-z]?(?:,[^()]{0,20})?\)/g, m => `<mark>${m}</mark>`) : "";
     const ldIc = w.ld ? (w.ld.p === "google" ? APP_LOGO.gdocs(18) : APP_LOGO.word(18)) : "";
@@ -3250,16 +3249,15 @@ function reviewHtml(){
     // the assignment's title heads the page, in the app's own type so it reads as the card's name, not the paper's text
     const page = `<span class="wsr-page" aria-hidden="true"><span class="wsr-ptitle"><span class="wsr-ph wsr-t">${esc(cut(t.title, 160))}</span></span>${snip ? `<span class="wsr-pt">${snip}</span>` : `<span class="wsr-pl"></span>`}</span>`;
     return `<li class="wsr-card" data-rv="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
-      <button type="button" class="wsr-peekb" ${open} tabindex="-1" aria-hidden="true"><span class="wsr-back" aria-hidden="true"></span>${page}<span class="cm-cchip wsr-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>${badge ? `<span class="wsr-badge k-${badge[0]}">${badge[1]}</span>` : ""}${ldIc ? `<span class="wsr-ld" title="${esc(w.ld.name || "Linked doc")}">${ldIc}</span>` : ""}</button>
-      <button type="button" class="icon-btn wsr-more${badge ? " is-low" : ""}" data-act="ws-more" data-id="${esc(t.id)}" aria-haspopup="menu" aria-label="More for ${esc(t.title)}" title="More">${RV_DOTS}</button>
+      <button type="button" class="wsr-peekb" ${open} tabindex="-1" aria-hidden="true"><span class="wsr-back" aria-hidden="true"></span>${page}<span class="cm-cchip wsr-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span><span class="wsr-badge k-${badge[0]}">${badge[1]}</span>${ldIc ? `<span class="wsr-ld" title="${esc(w.ld.name || "Linked doc")}">${ldIc}</span>` : ""}</button>
+      <button type="button" class="icon-btn wsr-more is-low" data-act="ws-more" data-id="${esc(t.id)}" aria-haspopup="menu" aria-label="More for ${esc(t.title)}" title="More">${RV_DOTS}</button>
       <div class="wsr-foot wsr-foot-bar">
-      <div class="wsr-row"><span class="wsr-sub"><span class="mini">${esc(t.due ? (t.status === "done" ? "Done" : relDue(t)) : "No due date")}</span>${line ? `<span class="mini wsr-l${ck && ck.err ? " bad" : ""}">${esc(line)}</span>` : ""}</span>
+      <div class="wsr-row"><span class="wsr-sub"><span class="mini">${esc(t.due ? (t.status === "done" ? "Done" : relDue(t)) : "No due date")}</span><span class="mini wsr-l${ck && ck.err ? " bad" : ""}">${esc(line)}</span></span>
       <button type="button" class="btn small primary" ${open} aria-label="Open ${esc(t.title)} in Writing Studio">Open</button></div></div></li>`;
   };
   const started = ord(list.filter(hasData)), next = ord(list.filter(t => !hasData(t)));
-  const fr = pro && list.length ? freeLeft() : 0, freeLine = fr > 0 ? `<p class="wsr-free"><span class="free-tag">${fr} free paper${fr === 1 ? "" : "s"} this term</span></p>` : "";
   return `<div class="view-head"><h2>Writing Studio</h2><button class="btn small" data-act="ws-lib"><span class="ws-my">My </span>Library${pro}</button><button class="btn small" data-act="ws-zot">${ZICON} Zotero${pro}</button></div>
-    ${typeof chipsHtml === "function" ? chipsHtml() : ""}${freeLine}
+    ${typeof chipsHtml === "function" ? chipsHtml() : ""}
     ${list.length ? `${started.length ? `<ul class="wsr-list" data-rv-kind="writing">${started.map(card).join("")}</ul>` : ""}<div class="wsr-h">${next.length ? `<h3 class="plan-sub">Coming Up</h3>` : ""}<button type="button" class="btn small" data-act="ws-add-paper">Add a Paper</button></div>${next.length ? `<ul class="wsr-list" data-rv-kind="writing">${next.map(card).join("")}</ul>` : ""}${list.length < 3 ? `<p class="hint-line">Essays, reports and projects due in the next 45 days show up here. Add a Paper puts any other task in the list.</p>` : ""}`
       : `<div class="empty sb-es" style="margin-top:14px">${typeof emptyArt === "function" ? emptyArt("papers") : ""}<strong>No Papers Yet</strong>Essays, reports and projects due in the next 45 days show up here, ready for their sources, quotes and a citation check.${addable().length ? `<div class="wsr-e"><button type="button" class="btn small primary" data-act="ws-add-paper">Add a Paper</button></div>` : ""}</div>`}`;
 }

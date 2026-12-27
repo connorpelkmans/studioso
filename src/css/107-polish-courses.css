@@ -82,9 +82,6 @@
   .rv-deck .rv-go{grid-area:go;margin:0;min-height:40px;align-self:end}
 }
 
-/* 37. Writing Studio: the free paper is said once, above the papers */
-.wsr-free{margin:12px 0 0;line-height:1}
-
 /* 39. One look for free uses and one for Pro, wherever they show: both are pills, a free use in plain sentence case ("1 free this
    month"), PRO in its capitals, and each has a quieter version for dark mode so it doesn't pull the eye */
 :root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
