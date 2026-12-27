@@ -242,6 +242,26 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   const cards = await page.$$eval(".wsr-card .wsr-t", x => x.map(e => e.textContent));
   ok(cards.includes("Research paper: urban heat") && cards.includes("Policy brief") && cards.includes("Reflection essay"), "Review's Writing view lists the papers: " + cards.join(", "));
   ok(/\d+ sources · \d+ quotes · last check/.test(await page.textContent(".wsr-list")), "with their counts and last check");
+  // only real papers list by themselves; any other task can be added, and any paper hidden
+  {
+    const now = () => page.$$eval(".wsr-card .wsr-t", x => x.map(e => e.textContent)), pick = async t => { await page.click('#view [data-act="ws-add-paper"]'); await page.waitForSelector("#dlg[open] .wsa-sheet"); await page.click(`#dlg[open] [data-act="ws-pick"][aria-label="Add ${t}"]`); await page.click('#dlg[open] .sheet-foot [data-act="close"]'); await page.waitForTimeout(250); };
+    await page.evaluate(() => { const s = window.__sbProStudy.state(), base = s.tasks.t4, d = new Date(Date.now() + 5 * 864e5), day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      [["n1", "Research Participation (SONA credits)", "Assignment"], ["n2", "Assignment 5: Optimization", "Assignment"], ["n3", "Peer Review Workshop", "Assignment"], ["n4", "Lab Report: Reflexes", "Lab"], ["n5", "Term Project", "Project"], ["n6", "Read Chapter 8", "Reading"]].forEach(([id, title, type]) => { s.tasks[id] = Object.assign({}, base, {id, title, type, due: day, status: "todo", ws: null}); }); });
+    await act(page, "cf-view", "writing"); await page.waitForTimeout(300);
+    let l = await now();
+    ok(l.includes("Lab Report: Reflexes") && l.includes("Term Project") && !l.some(x => /SONA|Optimization|Peer Review|Chapter 8/.test(x)), "a report and a project list by themselves; study credits, a maths assignment, a workshop and a reading don't: " + l.join(", "));
+    await pick("Assignment 5: Optimization"); await pick("Read Chapter 8"); l = await now();
+    ok(l.includes("Assignment 5: Optimization") && l.includes("Read Chapter 8"), "Add a Paper puts any task in the list");
+    const hide = async t => { await page.click(`.wsr-card [data-act="ws-more"][aria-label="More for ${t}"]`); await page.click('[role="menu"] >> text=Hide From This List'); await page.waitForTimeout(250); };
+    await hide("Term Project"); await hide("Policy brief"); l = await now();
+    ok(!l.includes("Term Project") && !l.includes("Policy brief"), "any paper can be hidden from it, one with work on it too");
+    await page.click(".toast button:has-text('Undo')"); await page.waitForTimeout(250); l = await now();
+    ok(l.includes("Policy brief") && !l.includes("Term Project"), "Undo brings it back");
+    await pick("Term Project"); l = await now();
+    ok(l.includes("Term Project") && await page.evaluate(() => { const p = window.__sbProStudy.state().settings.wsPick; return p.n5 === undefined && p.n2 === 1; }), "a hidden one can be added again from the same place");
+    await page.evaluate(() => { const s = window.__sbProStudy.state(); ["n1", "n2", "n3", "n4", "n5", "n6"].forEach(k => delete s.tasks[k]); delete s.settings.wsPick; });
+    await act(page, "cf-view", "writing"); await page.waitForTimeout(300);
+  }
   await page.click(`#view [data-act="ws-lib"]`); await page.waitForSelector("#dlg[open] .ws-hub .ws-ref");
   ok(await page.locator("#dlg[open] .ws-hub .ws-ref").count() >= 5 && /In Research paper: urban heat/.test(await page.textContent("#dlg[open] .ws-hub")), "My Library, without picking a paper");
   await page.selectOption("[data-wh-to]", "t4"); await page.click("[data-wh-add] >> nth=0"); await page.waitForTimeout(300);
@@ -306,7 +326,8 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   const fctx = await mkCtx(); await fctx.addInitScript(() => { try { localStorage.setItem("studyboard:paywall-test", "1"); } catch (e) {} });
   const fp = await open(fctx);
   await fp.click('nav.tabs [data-tab="courses"]'); await fp.waitForTimeout(300); await act(fp, "cf-view", "writing"); await fp.waitForSelector(".wsr-card");
-  ok(/^1 Free$/i.test((await fp.textContent(".wsr-card .wsr-badge")).trim()) && !/PRO/.test(await fp.textContent(".wsr-card .btn")), "free accounts see 1 Free in the card's corner while this term's paper is unused (not on Open)");
+  ok((await fp.locator("#view .wsr-free").count()) === 1 && /^1 free paper this term$/.test((await fp.textContent("#view .wsr-free")).trim()) && (await fp.locator(".wsr-card .wsr-badge:has-text('Free')").count()) === 0 && !/PRO/.test(await fp.textContent(".wsr-card .btn")), "free accounts see the term's free paper once, above the list (not on every card or on Open)");
+  ok(!/Not started/i.test(await fp.textContent("#view .wsr-list >> nth=-1")), "a paper not started yet shows only its due date");
   await fp.click(".wsr-card .btn >> nth=0"); await fp.waitForSelector("#askDlg[open]");
   ok(/one (free )?paper a term/.test(await fp.textContent("#askDlg")), "which offers this term's free paper first");
   await fp.click("#askDlg #askAlt"); await fp.waitForSelector("#dlg[open] .plan-sheet");

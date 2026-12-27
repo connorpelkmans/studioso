@@ -102,6 +102,7 @@ var SBPRO = null;
   // From the Grades tab: Your Patterns, on the Grades page, when it's there; otherwise Coach in the Weekly Review
   function openCoachGrades(){
     const el = document.querySelector("section.gp .gi-hab");
+    if (el && window.SBGRADES && SBGRADES.pageTab) SBGRADES.pageTab("history"); // the tab Your Patterns is in
     if (el) { try { el.scrollIntoView({block: "start", behavior: "smooth"}); } catch (e) { el.scrollIntoView(); } el.setAttribute("tabindex", "-1"); el.focus({preventScroll: true}); return; }
     openInsights();
   }
@@ -1411,11 +1412,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const mx = Math.max(1, ...ahead.map(x => x.n)), wk = typeof weakSpots === "function" ? weakSpots([d.id]).cards.slice(0, 5) : [];
     const dayLbl = (x, i) => i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}) : "Today";
     const lis = window.SBLISTEN && SBLISTEN.can() && (st.due || st.fresh) ? `<button type="button" class="btn" data-act="ls-open" data-id="${esc(d.id)}">${SBLISTEN.icon}Listen${lk ? " " + PRO_BADGE : ""}</button>` : "";
+    // how much is known, due and new, and the Study button, are in the header just above (viewDeck)
     return `<section class="dk-prog" aria-label="Progress">
       <div class="dk-pm">${line}
-        <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
-        ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
         <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+        ${lis ? `<div class="dk-go">${lis}</div>` : ""}
       </div>
       <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(cardName(x.c))}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button><button type="button" class="link-btn dk-more" data-act="fc-weak" data-id="${esc(d.id)}">Make a Quiz on ${wk.length === 1 ? "It" : "These"}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
@@ -2304,7 +2305,6 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
 .dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .dk-fc{margin:0;font-size:1rem;line-height:1.4}
-.dk-pk{margin:0;font-size:.95rem}.dk-pk b{font:800 1.35rem var(--display)}
 .dk-go{display:flex;flex-wrap:wrap;gap:8px}
 .dk-go .btn{display:inline-flex;align-items:center;gap:6px}
 .dk-wk{display:grid;gap:6px}
@@ -2536,7 +2536,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const cells = [
       S.avg != null ? cell("Term average", S.fmtP(S.avg), `${S.marked} course${S.marked === 1 ? "" : "s"} with marks`) : "",
       S.max && S.n && S.gpaNow != null ? cell("Term GPA", S.fmtG(S.gpaNow), `out of ${S.max === 4.3 ? "4.3" : "4.0"}, from grades now`) : "",
-      S.max && S.n && S.gpaProj != null && S.fmtG(S.gpaProj) !== S.fmtG(S.gpaNow) ? cell("Projected GPA", S.fmtG(S.gpaProj), "if the rest goes as your marks so far") : "",
+      S.max && S.n && S.fc && (S.fc.lo != null || S.fmtG(S.fc.mid) !== S.fmtG(S.gpaNow)) ? cell("GPA forecast", S.fmtG(S.fc.mid), S.fc.lo != null ? `likely ${S.fmtG(S.fc.lo)} to ${S.fmtG(S.fc.hi)}` : "if the rest goes as your marks so far") : "",
       S.pastGpa != null && S.max ? cell("Past terms", S.fmtG(S.pastGpa), "GPA") : ""].filter(Boolean);
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }

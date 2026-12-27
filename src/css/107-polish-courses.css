@@ -1,1 +1,103 @@
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 25. A course card's "Due Fri" took the course's own colour, so on a red course it looked like "1 late". It's a neutral pill now;
+   today and tomorrow stay amber, late work stays red. */
+#view .c2-card .g2-pill:not(.late,.due){background:color-mix(in srgb,var(--ink) 8%,var(--surface));color:color-mix(in srgb,var(--ink) 78%,var(--surface))}
+
+/* 26. Grade So Far on a course page: the bar is the grade, with a small tick where the goal is and its name over it. */
+.c2-gbar{position:relative;margin-top:10px}
+.c2-gbar .track{height:8px;border-radius:99px}
+.c2-side .c2-card2 .c2-gbar .track i{border-radius:99px}
+#view .c2-card2 .c2-gtick{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
+.c2-gtick span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;white-space:nowrap;font:700 .72rem/1.2 var(--body);color:var(--muted)}
+.c2-gtick span.end{left:auto;right:0;transform:none}
+
+/* 27. Grades: a small key over the course list for the two marks on each bar. It starts where the bars start. */
+.gp-hero .gp-key{display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 16px 0 338px;font-size:.78rem;color:var(--muted)}
+.gp-key span{display:inline-flex;align-items:center;gap:7px}
+.gp-key i{flex:none;height:14px}
+.gp-key .gp-pass{width:2px;border-radius:2px;background:var(--ink);opacity:.75}
+.gp-key .gp-goal{box-sizing:border-box;width:8px;border:2px solid var(--ink);border-radius:4px;background:var(--surface)}
+@media (max-width:799px){.gp-hero .gp-key{padding-inline:78px 16px}}
+@media (max-width:600px){.gp-hero .gp-key{padding-inline:74px 16px}}
+
+/* 29. A course's Coming Up list: the date sits where Waiting for a Mark has its Add Mark button. */
+.gr-when{flex:none;font-weight:600;font-size:.88rem;color:var(--muted);white-space:nowrap}
+
+/* 30. Grades: Waiting for a Mark sits right under the course list, and the rest of the page is in three tabs. */
+.gp-tabs{margin-top:12px;background:color-mix(in srgb,var(--ink) 7%,var(--surface));box-shadow:inset 0 0 0 1px var(--line)}
+.gp-tabs[hidden],.gp-tabs .gi-tab[hidden],.gp-pan[hidden]{display:none}
+.gp-pan{display:block;margin-top:2px}
+:root[data-theme="dark"] .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}}
+.gp-pan > :first-child,.gp-pan > .gi-page:first-child{margin-top:0}
+
+/* 32. A course page's header: with only its class times to say (who teaches it is in Teaching Team), that card is as tall as they are,
+   centred beside the name, not a mostly empty box. Weekly Study Time's heading keeps the space the other side cards have. */
+@media (min-width:720px){@container c2h (min-width:900px){
+  #view .c2-head:not(.c2-sub) .c2-facts:has(li:only-child){align-self:center;min-width:0;padding:16px 22px}
+}}
+.c2-pace .c2-bh{margin-bottom:10px}
+
+/* 33. The ruled index card: text sits on its lines. The lines are a line of text apart (--rl, wider on a big card) and stop above the
+   hint; 99-fc-fit.js moves the text onto them. On a deck's cover the ruling goes where the name is: the red line above it, each line
+   of it on a blue one (rvRule in 01-flashcards.js sets --r0 and --rl). */
+.flip.cs-index{--rl:28px}
+@media (min-width:720px){.flip.cs-index{--rl:38px}}
+.flip.cs-index .face,.rv-fan.cs-index .face.rv-f{background-image:linear-gradient(to bottom,transparent var(--r0,38px),rgba(214,57,44,var(--red,.55)) var(--r0,38px) calc(var(--r0,38px) + 2px),transparent calc(var(--r0,38px) + 2px)),repeating-linear-gradient(to bottom,transparent 0 calc(var(--rl,28px) - 1px),rgba(57,136,254,.18) calc(var(--rl,28px) - 1px) var(--rl,28px));background-size:100% 100%,100% var(--rh,calc(100% - var(--r0,38px) - 2px));background-position:0 0,0 calc(var(--r0,38px) + 2px)}
+.rv-fan.cs-index .face.rv-f{--red:.4}
+.flip.cs-index .face-text{line-height:var(--rl)}
+
+/* 34. A deck tile's bar says what it is ("51% known"), across the tile over the counts and buttons, and is the accent colour at every
+   level (a low one was red, as if something was wrong). */
+.rv-known{display:flex;align-items:center;gap:10px}
+.rv-known .mastery{flex:1 1 auto;min-width:0;height:6px}
+.rv-known .mini{flex:none;font-size:.78rem;line-height:1.2;color:var(--muted)}
+.rv-foot.rv-foot-bar{gap:8px;padding-top:11px}
+.rv-foot-bar .rv-row{align-items:center}
+
+/* 35. Phones: a deck is a row about as tall as a course card, not a 180px tile. Its cards become a small cover on the left, the name
+   and course sit beside it, and Share and Archive are in a "…" menu. */
+.rv-nm,.rv-dots{display:none}
+@media (max-width:480px){
+  .rv-deck{flex-direction:row;align-items:stretch}
+  .rv-deck .rv-peek{flex:none;width:92px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
+  .rv-deck .rv-peek :is(.rv-title,.rv-count,.rv-chip){display:none}
+  .rv-deck .rv-fan .face.rv-f{width:64px;top:40%;border-radius:4px;padding:0}
+  .rv-deck .rv-fan:is(.cs-chalk,.cs-polaroid) .face.rv-f{border-width:3px}
+  .rv-deck .rv-fan.cs-polaroid .face.rv-f{border-bottom-width:9px}
+  .rv-deck .rv-fan.cs-index .face.rv-f{--r0:9px;--rl:7px}
+  .rv-deck .rv-fan .rv-f2{width:60px;transform:translate(5px,13px) rotate(5deg)}
+  .rv-deck .rv-fan .rv-f3{width:60px;transform:translate(-5px,14px) rotate(-7deg)}
+  .rv-deck .rv-foot.rv-foot-bar{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go" "known go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center}
+  .rv-deck :is(.rv-row,.rv-cacts){display:contents}
+  .rv-deck :is([data-act="fc-share"],[data-act="fc-archive"]){display:none}
+  .rv-deck .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
+  .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .rv-nm-c{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rv-nm-c i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+  .rv-deck .rv-dots{grid-area:more;display:inline-grid;align-self:start;justify-self:end;width:44px;height:40px;margin:-6px -6px -4px 0;border:0;background:none;box-shadow:none}
+  .rv-deck .rv-sub{grid-area:sub;align-self:end}
+  .rv-deck .rv-known{grid-area:known;align-self:start}
+  .rv-deck .rv-go{grid-area:go;margin:0;min-height:40px;align-self:end}
+}
+
+/* 37. Writing Studio: the free paper is said once, above the papers */
+.wsr-free{margin:12px 0 0;line-height:1}
+
+/* 39. One look for free uses and one for Pro, wherever they show: both are pills, a free use in plain sentence case ("1 free this
+   month"), PRO in its capitals, and each has a quieter version for dark mode so it doesn't pull the eye */
+:root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
+:root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
+html :is(.free-tag,.free-badge,.tb-free-tag,.wb-pro.wb-free){font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
+html :is(.free-tag,.free-badge,.tb-free-tag){font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
+html :is(.pro-badge,.wb-pro:not(.wb-free),.wsr-badge.k-pro,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag,.scr-kick.scr-kick-pro){background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
+/* Print's tag on a phone sits on its button's corner, so it's the short one ("1 free"), smaller */
+@media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
+.pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}
+/* where a button has room for it, PRO is a pill after the button's name, as a free use is; on a phone, and on icon buttons, toolbars
+   and swatches, it stays the small tag on the corner */
+@media (min-width:641px){
+  html .btn:not(:is(.pdr-sheet,.np-bar,.wb-selbar,.tv-tools,.menu-list) *) > .pro-badge.pro-badge{position:static;font-size:.6rem;line-height:1.35;padding:1px 6px}
+}
