@@ -2953,7 +2953,8 @@ function italy_scooter(o, dk) {
   o.strokeStyle = '#3A3A44'; o.lineWidth = 1.4; o.beginPath(); o.moveTo(7, -16); o.lineTo(6, -21); o.lineTo(2.6, -22); o.stroke();
   o.fillStyle = dk ? '#FFF2B0' : '#FFF8E0'; o.beginPath(); o.arc(9.6, -16, 1.8, 0, 7); o.fill();
   o.fillStyle = '#FFFFFF'; o.globalAlpha = 0.5; o.fillRect(-11, -11.5, 6, 1.2); o.globalAlpha = 1; }
-function italy_lemonAt(c, x, y, r, rot, dk) { c.save(); c.translate(x, y); c.rotate(rot); var g = c.createRadialGradient(-r * 0.4, -r * 0.4, r * 0.1, 0, 0, r * 1.3); g.addColorStop(0, dk ? '#F6E08A' : '#FFF29A'); g.addColorStop(1, dk ? '#C8A030' : '#F2BC1A'); c.fillStyle = g;
+var italy_shine = {};
+function italy_lemonAt(c, x, y, r, rot, dk) { var g = italy_shine[+!!dk]; if (!g) { g = italy_shine[+!!dk] = italy_ctx().createRadialGradient(-0.4, -0.4, 0.1, 0, 0, 1.3); g.addColorStop(0, dk ? '#F6E08A' : '#FFF29A'); g.addColorStop(1, dk ? '#C8A030' : '#F2BC1A'); } c.save(); c.translate(x, y); c.rotate(rot); c.scale(r, r); r = 1; c.fillStyle = g;
   c.beginPath(); c.moveTo(-r * 1.45, 0); c.quadraticCurveTo(-r * 1.1, -r * 0.95, 0, -r * 0.95); c.quadraticCurveTo(r * 1.1, -r * 0.95, r * 1.45, 0); c.quadraticCurveTo(r * 1.1, r * 0.95, 0, r * 0.95); c.quadraticCurveTo(-r * 1.1, r * 0.95, -r * 1.45, 0); c.fill(); c.restore(); }
 function italy_blossom(c, x, y, s, rot, a) { c.save(); c.globalAlpha = a; c.translate(x, y); c.rotate(rot); c.fillStyle = '#FFFFFF'; for (var q = 0; q < 5; q++) { c.rotate(Math.PI * 0.4); c.beginPath(); c.ellipse(s * 0.85, 0, s * 0.7, s * 0.5, 0, 0, 7); c.fill(); } c.fillStyle = '#F6D04A'; c.beginPath(); c.arc(0, 0, s * 0.38, 0, 7); c.fill(); c.restore(); }
 // a flat glint on the water, pointed at both ends
@@ -2965,7 +2966,7 @@ ENGINES.italy = function (A, v, dk) {
   var boats = [], BS = [];
   for (i = 0; i < 4; i++) BS.push(italy_sprite(60, 34, 2.5, function (o) { o.translate(0, 8); italy_gozzo(o, stripes[i], dk); }));
   A.boats.forEach(function (q, k) { boats.push({x: q[0], y: q[1], s: q[2], ph: hash(k + 3) * 6.28, spr: BS[k % 4], flip: k % 2}); });
-  var SB = italy_sprite(60, 80, hiK(1) * (ph ? 0.75 : 1) * S, function (o) { o.translate(0, 26); italy_sailboat(o, dk); }), SC = italy_sprite(34, 28, 3, function (o) { o.translate(0, 10); italy_scooter(o, dk); });
+  var SB = italy_sprite(60, 80, hiK(1) * (ph ? 0.75 : 1) * S, function (o) { o.translate(0, 26); italy_sailboat(o, dk); }), SC = italy_sprite(34, 28, hiK(1) * 1.6, function (o) { o.translate(0, 10); italy_scooter(o, dk); });
   var gulls = []; for (i = 0; i < (dk ? 1 : (ph ? 3 : 5)); i++) gulls.push({x: hash(i + 11) * W, y: H * (0.08 + hash(i + 12) * 0.3), v: (14 + hash(i + 13) * 12) * (hash(i + 14) < 0.5 ? 1 : -1), s: (ph ? 0.8 : 1) * (0.8 + hash(i + 15) * 0.5) * S, ph: hash(i + 16) * 6.28});
   var glints = []; for (i = 0; i < (ph ? 40 : 70); i++) { var gy = hz + 6 + hash(i + 70) * (H - hz - 10), gx = hash(i + 71) * W; if (A.isSea(gx - 8, gy) && A.isSea(gx + 8, gy)) glints.push({x: gx, y: gy, ph: hash(i + 72) * 6.28, s: 0.6 + (gy - hz) / (H - hz)}); }
   var lights = [], sh0 = A.shore; if (dk) for (i = 0; i < (ph ? 18 : 32); i++) { var lp = sh0[Math.floor(hash(i + 90) * sh0.length)], ly = lp[1] + (6 + hash(i + 91) * (H - lp[1])) ; if (A.isSea(lp[0], ly)) lights.push({x: lp[0], y: ly, w: (8 + hash(i + 92) * 18) * S, ph: hash(i + 93) * 6.28}); }
