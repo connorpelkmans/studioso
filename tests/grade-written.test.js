@@ -11,5 +11,7 @@ const NUM = [["20","20 dollars per unit",1],["$20","20 dollars per unit",1],["20
 let n = 0;
 for (const [g, e, w] of NUM) { n++; assert.strictEqual(!!gw(g, e).correct, !!w, `"${g}" against "${e}" should be ${w ? "right" : "wrong"}`); }
 for (const [g, e, w] of T) { n++; assert.strictEqual(!!gw(g, e).correct, !!w, `"${g}" against "${e}" should be ${w ? "right" : "wrong"}`); }
+// a slash inside math is a fraction, not two answers; plain words either side of a slash are; answers in any script, or only emoji
+for (const [g, e, w] of [["x","1/x",0],["1/x","1/x",1],["2","x/2",0],["sin","sin/cos",0],["big","big/large",1],["large","big / large",1],["water","H2O / water",1],["вода","вода",1],["земля","вода",0],["水","水",1],["火","水",0],["🙂","🙂",1],["🙁","🙂",0]]) { n++; assert.strictEqual(!!gw(g, e).correct, !!w, `"${g}" against "${e}" should be ${w ? "right" : "wrong"}`); }
 assert.strictEqual(gw("mitocondria", "mitochondria").close, true); assert.strictEqual(gw("Mitochondria", "mitochondria").close, undefined); n += 2;
 console.log(`grade-written: ${n} checks passed`);

@@ -62,7 +62,7 @@ function qaBarHtml(){
       <input type="time" data-qa="time" data-i="${i}" value="${esc(x.time)}" aria-label="Due time">
       <span class="qa-meta">${x.repeat && x.due && x.type !== "Exam" ? `<span class="qa-rep" title="Repeats">${REPEAT} ${esc(SBCAPTURE.repeatText(x.repeat, x.due, x.courseId))}</span>` : ""}${!MILESTONE(x.type) && Number(x.pages) >= 1 ? `<span title="At your reading pace">${esc(pagesText({pages: x.pages, hours: x.est ? null : x.hours, courseId: x.courseId, type: x.type}))}</span>` : !MILESTONE(x.type) && isNum(x.hours) ? `<span title="${x.est ? "Estimated" : "Hours"}">~${fmtHM(Number(x.hours))}</span>` : ""}${x.weight ? `<span>${x.weight}%</span>` : ""}${x.priority !== "med" ? `<span>${PRIO[x.priority]}</span>` : ""}</span>
       <button type="button" class="x-btn" data-act="qa-rm" data-i="${i}" aria-label="Remove">${CLOSE}</button>
-      <span class="qa-past mini" ${qaPast(x.due) ? "" : "hidden"}>This date is in the past. Pick a new one, or add it anyway.</span>${x.ampm && x.time ? `<span class="qa-past qa-ampm mini">No AM or PM was given. Check the time.</span>` : ""}${(x.flags || []).includes("week") && x.due ? `<span class="qa-past qa-wk mini">No day was given, so it's set to the Monday. Check the date.</span>` : ""}</li>`;
+      <span class="qa-past mini" ${qaPast(x.due) ? "" : "hidden"}>This date is in the past. Pick a new one, or add it anyway.</span>${x.ampm && x.time ? `<span class="qa-past qa-ampm mini">No AM or PM was given. Check the time.</span>` : ""}${(x.flags || []).includes("week") && x.due ? `<span class="qa-past qa-wk mini">No day was given, so it's set to the Monday. Check the date.</span>` : ""}${(x.flags || []).includes("until") && x.repeat ? `<span class="qa-past qa-until mini">The end date you typed has already passed, so it repeats ${esc(SBCAPTURE.repeatText(x.repeat, x.due, x.courseId).replace(/^Every\b/, "every"))} instead. Change it in the task if that's wrong.</span>` : ""}</li>`;
   return `<form class="qa-bar" id="qaForm" autocomplete="off">
       <span class="qa-ic" aria-hidden="true">${aiReady() ? AI_ICON : "+"}</span>
       <input type="text" id="qaIn" value="${esc(ui.qaText || "")}" ${(ex => phPh("Add a task by typing, e.g. " + (ex || "bio quiz fri 2pm worth 5%"), "e.g. " + (ex ? ex.split(" ").slice(0, 2).join(" ") : "bio quiz fri")))(window.SBAREA && SBAREA.example())} aria-label="Add a task by typing a sentence" maxlength="400" data-noenter>
@@ -100,6 +100,19 @@ document.addEventListener("keydown", e => {
   const t = e.target; if (t !== document.body && !(t.closest && t.closest(".qa-wrap"))) return;
   e.preventDefault(); ui.qa = null; render(); setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);
 });
+// New repeat copies that land on a day where the same course already has open work sharing a word of the title
+// ("japanese workbook every wednesday" and the syllabus's "Workbook Lesson 13"): [{id, like}]
+function qaRepeatClash(made){
+  const words = s => (String(s || "").toLowerCase().match(/[\p{L}\p{N}]{4,}/gu) || []).filter(w => !/^(every|week|weekly|daily|each|homework|assignment|read|reading|study|class)$/.test(w));
+  const mine = new Set(made.map(t => t.id)), out = [];
+  made.forEach(t => {
+    if (!t || !t.seriesId || !t.courseId || !t.due) return;
+    const w = words(t.title); if (!w.length) return;
+    const hit = tasksArr().find(x => !mine.has(x.id) && x.status !== "done" && x.courseId === t.courseId && x.due === t.due && words(x.title).some(y => w.includes(y)));
+    if (hit) out.push({id: t.id, like: `“${hit.title}”`});
+  });
+  return out.length >= 2 ? out : [];
+}
 function qaAdd(){
   const q = ui.qa; if (!q) return;
   let rule = null;
@@ -122,9 +135,15 @@ function qaAdd(){
   const changes = [].concat(...groups);
   ui.qa = null; ui.qaText = "";
   const one = groups.length === 1 ? changes[0].after : null, ex1 = one && !rule && MILESTONE(one.type) && one.due > todayISO() ? one : null;
-  const label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  // A repeat for work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday): say so, and offer to
+  // keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(changes.map(c => c.after)) : [];
+  let label = one && rule ? SBCAPTURE.seriesLabel(one, rule, changes.length) : one ? `Added ${one.title}` : `Added ${changes.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
   if (changes.length) sbHaptic("tap");
-  if (changes.length) applyChanges(changes, label, one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : undefined); else render();
+  const acts = one ? [ex1 && window.SBPREP ? {label: "Plan My Prep", fn: () => SBPREP.open(ex1.id)} : null, dup.length ? null : {label: "Edit", fn: () => { if (state.tasks[one.id]) taskForm(state.tasks[one.id]); }}] : [];
+  if (dup.length) acts.push({label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }});
+  if (changes.length) applyChanges(changes, label, acts.length ? acts : undefined); else render();
   const ask = rule ? null : changes.map(c => c.after).find(t => MILESTONE(t.type) && t.due && t.due >= todayISO() && state.tasks[t.id] && !remoteOf(state.tasks[t.id]).v);
   if (ask) { remoteAsk(ask.id); return; }
   setTimeout(() => { const i = $("#qaIn"); if (i) i.focus(); }, 30);

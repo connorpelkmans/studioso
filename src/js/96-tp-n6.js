@@ -135,14 +135,18 @@
   TP_DATA.push({
     theme: "marinebio",
     pack: {name: "Tide Log", items: {
-      marinebio_otter: `${lg("n6-mb-ot", "#A87452", "#7A4E32")}
-        <path d="M4 44Q32 36 60 44" fill="none" stroke="#8FD0E0" stroke-width="3" stroke-linecap="round"/>
-        <ellipse cx="30" cy="40" rx="22" ry="11" fill="url(#n6-mb-ot)" ${SO}/><ellipse cx="32" cy="37" rx="14" ry="6" fill="#D8B08A"/>
-        <circle cx="50" cy="28" r="11" fill="#9A6A48" ${SO}/><ellipse cx="52" cy="31" rx="7" ry="5.6" fill="#EAD2B8"/>
-        <circle cx="44" cy="19" r="3" fill="#9A6A48" ${S15}/><circle cx="56" cy="18.6" r="3" fill="#9A6A48" ${S15}/>
-        <ellipse cx="52.6" cy="30" rx="2" ry="1.4" fill="${O}"/>${happy(47, 26, 1.8)}${happy(57, 26, 1.8)}
-        <path d="M27 30A6 6 0 0 1 39 30Z" fill="#FFE4D0" ${S15}/><path d="M33 25V30M30 26L31 30M36 26L35 30" stroke="#E8B49A" stroke-width=".9"/>
-        <ellipse cx="27" cy="31" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/><ellipse cx="39" cy="31" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/>${spark(10, 14, 4, "#FFFFFF")}`,
+      marinebio_otter: `${lg("n6-mb-ot", "#B07C58", "#7A4E32")}
+        <ellipse cx="11" cy="33" rx="4" ry="5" fill="#7A4E32" ${S15} transform="rotate(-30 11 33)"/><ellipse cx="16" cy="31" rx="3.6" ry="4.6" fill="#7A4E32" ${S15} transform="rotate(-15 16 31)"/>
+        <ellipse cx="29" cy="40" rx="20" ry="10" fill="url(#n6-mb-ot)" ${SO}/><ellipse cx="31" cy="37.5" rx="13" ry="5.6" fill="#E2C09C"/>
+        <circle cx="48" cy="31" r="11.5" fill="#9A6A48" ${SO}/><circle cx="40.5" cy="22.5" r="3" fill="#9A6A48" ${S15}/><circle cx="55.5" cy="22.5" r="3" fill="#9A6A48" ${S15}/>
+        <ellipse cx="48" cy="34" rx="8" ry="6.2" fill="#F2DEC6"/>
+        ${happy(43.5, 29, 1.9)}${happy(52.5, 29, 1.9)}<ellipse cx="48" cy="32.6" rx="2.2" ry="1.5" fill="${O}"/><path d="M46 35.5q2 1.6 4 0" fill="none" stroke="${O}" stroke-width="1.5" stroke-linecap="round"/>
+        <path d="M41 34.5l-4-.6M41 36.5l-4 .8M55 34.5l4-.6M55 36.5l4 .8" stroke="#7A4E32" stroke-width="1" stroke-linecap="round"/>
+        ${blush(42.5, 53.5, 35, 2, 1.3)}
+        <path d="M24 33A6.4 6.4 0 0 1 36.8 33Z" fill="#FFD9C4" ${S15}/><path d="M30.4 27.2V33M27.4 28.4L28.6 33M33.4 28.4L32.2 33" stroke="#E8A88E" stroke-width="1"/>
+        <ellipse cx="24.5" cy="34" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/><ellipse cx="36.5" cy="34" rx="3.6" ry="2.6" fill="#7A4E32" ${S15}/>
+        <path d="M3 47Q10 43 17 47T31 47T45 47T61 47Q61 56 50 57H14Q3 56 3 47Z" fill="#8FD0E0" ${SO}/><path d="M10 51Q16 49 22 51M38 52Q44 50 50 52" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".8"/>
+        ${spark(8, 13, 4, "#FFFFFF")}`,
       marinebio_kelp: `${lg("n6-mb-kp", "#E0C454", "#9A7E2A")}
         <path d="M30 60Q26 40 32 20Q36 10 30 4" fill="none" stroke="${O}" stroke-width="5.4" stroke-linecap="round"/><path d="M30 60Q26 40 32 20Q36 10 30 4" fill="none" stroke="#9A7E2A" stroke-width="2.6" stroke-linecap="round"/>
         <path d="M30 50C18 50 10 42 10 34C20 34 28 40 30 50Z" fill="url(#n6-mb-kp)" ${S2}/><path d="M31 38C44 38 52 30 54 20C42 20 34 28 31 38Z" fill="url(#n6-mb-kp)" ${S2}/><path d="M32 22C24 20 18 14 18 8C26 8 32 14 32 22Z" fill="url(#n6-mb-kp)" ${S2}/>

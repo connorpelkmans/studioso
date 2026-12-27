@@ -52,7 +52,7 @@ struct SBWProvider: TimelineProvider {
 enum SBWMode {
     case setup            // nothing saved yet
     case focus(SBWFocus)
-    case exam(SBWExam)
+    case exam(SBWExam)    // an exam within 3 days, and nothing to do next (otherwise it shares the widget with Do This Next)
     case overdue
     case day
     case allDone
@@ -128,7 +128,9 @@ struct SBWModel {
     var mode: SBWMode {
         guard data != nil else { return .setup }
         if let f = focus { return .focus(f) }
-        if let e = exam { return .exam(e) }
+        // The exam only takes the whole widget when there's no next task: it used to whenever it was within 3 days, which hid Do
+        // This Next just when it mattered. (After midnight, before the app opens, the next task can be the exam itself.)
+        if let e = exam, next == nil || (!fresh && next?.id == e.id) { return .exam(e) }
         if open.isEmpty { return !tasks.isEmpty ? .allDone : dayOff ? .dayOff : .nothing }
         if open.contains(where: { $0.late == true }) { return .overdue }
         return .day
@@ -303,7 +305,7 @@ private struct SBWFocusButton: View {
         Link(destination: SBWLink.focus(next.id)) {
             HStack(spacing: 6) {
                 Image(systemName: "play.fill").font(.system(size: 11, weight: .bold))
-                Text("Start a \(next.mins ?? 25)m Focus").font(.system(size: 13, weight: .semibold)).lineLimit(1)
+                Text("Start a \(next.mins ?? 25)m Focus").font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
             }
             .padding(.horizontal, 12).padding(.vertical, 8)
             .background(Capsule().fill(accent))
@@ -354,15 +356,20 @@ private struct SBWSmall: View {
             if let n = m.next {
                 VStack(alignment: .leading, spacing: 6) {
                     SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""), color: SBWColor.orange)
-                    Text(n.title).font(.system(size: 17, weight: .bold)).lineLimit(3).privacySensitive()
-                    if let c = n.course, !c.isEmpty {
+                    Text(n.title).font(.system(size: 17, weight: .bold)).lineLimit(m.exam == nil ? 3 : 2).privacySensitive()
+                    if m.exam == nil, let c = n.course, !c.isEmpty {
                         Text(c).font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3)
                             .background(Capsule().fill(SBWColor.hex(n.color, .gray).opacity(0.18)))
                             .foregroundStyle(SBWColor.hex(n.color, .gray))
                     }
                     Spacer(minLength: 0)
                     let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
-                    if !line.isEmpty { Text(line).font(.caption).foregroundStyle(line == "Overdue" ? SBWColor.red : Color.secondary) }
+                    // (when studying for the exam is the next task, the exam's own line says when it is)
+                    if !line.isEmpty && n.id != m.exam?.id { Text(line).font(.caption).foregroundStyle(line == "Overdue" ? SBWColor.red : Color.secondary).lineLimit(1) }
+                    if let e = m.exam {
+                        Divider()
+                        SBWExamLine(e: e, next: n, accent: m.accent)
+                    }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 SBWFree(m: m, compact: true)
@@ -388,6 +395,25 @@ private struct SBWExamSmall: View {
                 ProgressView(value: Double(r), total: 100).tint(accent)
             }
         }.frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// The exam under (or beside) Do This Next. The days come first, so a long title can't push them off the end
+private struct SBWExamLine: View {
+    let e: SBWExam
+    let next: SBWNext?
+    let accent: Color
+    static func when(_ e: SBWExam) -> String { e.days == 0 ? "today" : e.days == 1 ? "tomorrow" : "in \(e.days ?? 0) days" }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            SBWLabel(text: "Exam " + Self.when(e), color: accent).minimumScaleFactor(0.8)
+            // studying for the exam is the next task: its title is already there
+            if next?.id != e.id {
+                Text(e.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).privacySensitive()
+            } else if let r = e.ready {
+                Text("Ready \(r)%").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+            }
+        }
     }
 }
 
@@ -503,7 +529,41 @@ private struct SBWMedium: View {
         case .dayOff, .nothing:
             SBWFree(m: m, compact: false)
         case .overdue, .day:
-            SBWList(m: m, rows: 3, header: true)
+            if let e = m.exam, let n = m.next { SBWMediumExam(m: m, e: e, n: n) }
+            else { SBWList(m: m, rows: 3, header: true) }
+        }
+    }
+}
+
+// An exam within 3 days: Do This Next with Start Focus, and the exam beside it
+private struct SBWMediumExam: View {
+    let m: SBWModel
+    let e: SBWExam
+    let n: SBWNext
+    var body: some View {
+        let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
+        HStack(spacing: 14) {
+            VStack(alignment: .leading, spacing: 4) {
+                SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""), color: SBWColor.orange)
+                Link(destination: SBWLink.task(n.id)) {
+                    Text(n.title).font(.system(size: 16, weight: .bold)).lineLimit(2).privacySensitive()
+                }
+                Text([n.course ?? "", line].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
+                    .foregroundStyle(line == "Overdue" ? SBWColor.red : Color.secondary).lineLimit(1)
+                Spacer(minLength: 0)
+                SBWFocusButton(next: n, accent: m.accent)
+            }.frame(maxWidth: .infinity, alignment: .leading)
+            Divider()
+            Link(destination: SBWLink.task(e.id)) {
+                VStack(alignment: .leading, spacing: 4) {
+                    SBWExamLine(e: e, next: nil, accent: m.accent)
+                    Spacer(minLength: 0)
+                    if let r = e.ready {
+                        Text("Ready \(r)%").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        ProgressView(value: Double(r), total: 100).tint(m.accent)
+                    }
+                }.frame(width: 112, alignment: .leading)
+            }
         }
     }
 }
@@ -559,6 +619,15 @@ private struct SBWLarge: View {
                 Spacer(minLength: 0)
                 SBWWeekList(m: m, days: 3)
             case .overdue, .day:
+                if let e = m.exam {
+                    Link(destination: SBWLink.task(e.id)) {
+                        HStack(spacing: 8) {
+                            SBWExamLine(e: e, next: nil, accent: m.accent)
+                            Spacer(minLength: 4)
+                            if let r = e.ready { Text("Ready \(r)%").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
+                        }
+                    }
+                }
                 if let n = m.next, m.fresh {
                     VStack(alignment: .leading, spacing: 6) {
                         SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""), color: SBWColor.orange)
@@ -571,13 +640,14 @@ private struct SBWLarge: View {
                     .padding(12)
                     .background(RoundedRectangle(cornerRadius: 14).fill(SBWColor.orange.opacity(0.10)))
                 }
-                SBWList(m: m, rows: 5, header: false)
-                HStack(spacing: 12) {
+                // (the exam at the top takes the room of two rows and the line at the bottom)
+                SBWList(m: m, rows: m.exam == nil ? 5 : 3, header: false)
+                if m.exam == nil { HStack(spacing: 12) {
                     if let c = m.data?.cards, c > 0 { Label("\(c) cards due", systemImage: "rectangle.on.rectangle").font(.caption) }
                     if let e = m.data?.exam, let d = e.due.flatMap({ SBWFormat.daysBetween(m.todayKey, $0) }), d >= 0 {
                         Label("\(e.title) in \(d) \(d == 1 ? "day" : "days")", systemImage: "graduationcap").font(.caption).lineLimit(1).privacySensitive()
                     }
-                }.foregroundStyle(.secondary)
+                }.foregroundStyle(.secondary) }
             }
         }
     }
@@ -742,7 +812,8 @@ struct SBWLockView: View {
                 if let n = m.next {
                     Text("NEXT" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? "")).font(.system(size: 11, weight: .bold))
                     Text(n.title).font(.headline).lineLimit(1).privacySensitive()
-                    Text([SBWFormat.dueLine(n.due, n.time, today: m.todayKey), "\(m.open.count) left"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(1)
+                    if let e = m.exam { Text("Exam " + SBWExamLine.when(e) + (n.id == e.id ? "" : ": " + e.title)).font(.caption).lineLimit(1).privacySensitive() }
+                    else { Text([SBWFormat.dueLine(n.due, n.time, today: m.todayKey), "\(m.open.count) left"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(1) }
                 }
             }
         }

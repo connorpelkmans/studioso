@@ -131,7 +131,8 @@ const FIXG = (() => {
 const M = () => window.SBGRADES && SBGRADES.math;
 const plan = () => (typeof PLAN !== "undefined" && PLAN ? PLAN : null);
 const locked = () => !!(window.SBPRO && SBPRO.locked());
-const left = cid => { try { return plan().runsLeft("fix", cid); } catch (e) { return 0; } };
+// (signed out it's the free allowance: opening it then asks them to sign in, rather than calling the free use spent)
+const left = cid => { try { return plan().shownLeft ? plan().shownLeft("fix", cid) : plan().runsLeft("fix", cid); } catch (e) { return 0; } };
 const r1 = v => Math.round(v * 10) / 10;
 const ptsTxt = v => `${r1(v)} ${r1(v) === 1 ? "pt" : "pts"}`;
 const WHY = "Fix This Grade shows where the points went and plans study sessions to close the gap.";
@@ -175,6 +176,8 @@ async function open(cid){
   const c = courseOf(cid), m = M(); if (!c || !m) return;
   let free = false;
   if (locked()) {
+    // signed out: their free use needs an account, so say that straight away (takeRun asks them to sign in)
+    if (plan().signedOut && plan().signedOut()) { await plan().takeRun("fix", cid); return; }
     const why = finalsSoon() ? FINALS_REASON : WHY, again = usedToday(cid);
     if (!(left(cid) > 0) && !again) { plan().runsGone("fix", why); return; }
     // asked first, so a curious tap doesn't spend the course's month (opened again the same day it's free, so no question then)
@@ -413,7 +416,7 @@ css.textContent = `
 `;
 document.head.appendChild(css);
 
-window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, trackHtml};
+window.SBFIX = {btnHtml, open, fixable, data, FIXG, sessionTasks, finalsSoon, trackHtml, dayInfo};
 /* Today's Plan (Heads Up): a course well below its goal (5 points or more under, with at least 15% of the course marked and 20% still
    to come, so there's something to fix it with) is pointed at Fix This Grade once, the course furthest under first. Only while it can be
    used: Pro, or this month's free use for that course not spent (never an ad). Not Now hides that course for 21 days

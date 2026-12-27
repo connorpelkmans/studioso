@@ -30,7 +30,8 @@
       text: () => "Your marks in each course, and what you need on the rest to hit your target."},
     // Essentials (99-essentials.js): the tabs that wait are under More
     {id: "more", title: "More", tab: "board", only: () => !!(window.SBESS && SBESS.on()), sel: ["nav.tabs .ess-more"],
-      text: () => "Notes, Groups, your companion and the other tools are here, one tap away. They join the menu by themselves when you need them."},
+      // on a phone the companion has its own place in the bottom bar
+      text: () => (matchMedia("(max-width:639px)").matches ? "Notes, Groups and the other tools are here, one tap away." : "Notes, Groups, your companion and the other tools are here, one tap away.") + " They join the menu by themselves when you need them."},
     {id: "shop", title: "Style Shop", panel: "shop", has: ['nav.tabs [data-act="shop"]', '[data-act="shop"]'], sel: ["#dlg .sbh-top", "#dlg .sheet.shop"],
       text: () => "Make Studyboard yours: themes, companions, stickers, flashcard styles and more. Open it any time from Style in the sidebar."},
     {id: "done", title: "You're Ready! 🎉", tab: "board",

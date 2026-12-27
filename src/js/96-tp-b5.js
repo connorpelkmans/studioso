@@ -79,7 +79,7 @@
         <rect x="51" y="14" width="10" height="7" rx="2" fill="#86D0E6" ${SO} transform="rotate(35 56 17.5)"/>
         <g fill="#8FD3F0" ${HW(1.6)}><path d="M58 27q-2 3 0 4.5 2-1.5 0-4.5z"/><path d="M53 31q-2 3 0 4.5 2-1.5 0-4.5z"/><path d="M61 34q-2 3 0 4.5 2-1.5 0-4.5z"/></g>
         <rect x="7" y="24" width="37" height="34" rx="8" fill="url(#gd-wc-g1)" ${SO}/>
-        <path d="M11 42h7l3-7 4 13 4-10 3 4h8" stroke="#fff" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+        ${BLOSSOM(25.5, 42, 12, "#FFFDF6", 1.6)}
         ${SH(14, 29, 4, 2, -20)}`,
       gardening_packet: `<defs>${LG("gd-pk-g1", "#D6F0C0", "#A9D88C")}</defs>
         <rect x="11" y="5" width="42" height="55" rx="4" fill="#FFF5DC"/>
@@ -388,10 +388,10 @@
         ${BLOSSOM(32, 44, 13, "#F5C451", 0, "#FFE9A8")}
         ${SH(16, 11, 3, 1.5, -20)}`,
       lunarnewyear_dumpling: `<defs>${LG("ln-dp-g1", "#FFFFFF", "#F4E4CC")}</defs>
+        <path d="M25 13q-3-3 0-6t0-6M39 13q3-3 0-6t0-6" fill="none" stroke="#C9B49A" stroke-width="2.2" stroke-linecap="round" opacity=".8"/>
+        <g fill="#FFFDF8" ${SO}><circle cx="19.5" cy="23.5" r="4.2"/><circle cx="25.7" cy="20" r="4.4"/><circle cx="32" cy="18.8" r="4.5"/><circle cx="38.3" cy="20" r="4.4"/><circle cx="44.5" cy="23.5" r="4.2"/></g>
         <path d="M5 45c0-16 12-27 27-27s27 11 27 27c0 8-6 12-13 12H18C11 57 5 53 5 45z" fill="url(#ln-dp-g1)" ${SO}/>
         <path d="M12 30q3 3 2 7M52 30q-3 3-2 7M18 24q3 4 2 8M46 24q-3 4-2 8" stroke="#D9C3A0" stroke-width="2.2" fill="none" stroke-linecap="round"/>
-        <path d="M19 22L21 8q11-4 22 0l2 14q-13-5-26 0z" fill="#fff" ${SO}/>
-        <rect x="30.2" y="10" width="3.6" height="9" rx=".8" fill="#E0463C"/><rect x="27.5" y="12.7" width="9" height="3.6" rx=".8" fill="#E0463C"/>
         ${EY(23, 41, 40, 2.8)}${BL(17, 47, 46)}${SM(32, 45, 3)}`,
       lunarnewyear_mandarin: `<defs>${RG("ln-md-g1", "#FFC56B", "#EE7417", .35, .3)}</defs>
         <circle cx="32" cy="37" r="23" fill="url(#ln-md-g1)" ${SO}/>

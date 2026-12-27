@@ -122,7 +122,7 @@ const EXAMSHEET = (() => {
   const idxOf = c => { const im = c.img || {}, n = masksOf(im).length, g = Array.isArray(im.g) ? im.g.map(Number).filter(j => Number.isInteger(j) && j >= 0 && j < n) : []; return g.length ? [...new Set(g)] : [Math.max(0, Number(im.i) || 0)]; };
   function pictures(cards){
     const by = new Map();
-    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
+    (cards || []).forEach(c => { if (!c || !c.img || !c.img.k || c.draft || c.suspended) return; const k = setOf(c); if (!by.has(k)) by.set(k, []); by.get(k).push(c); });
     return [...by.entries()].map(([key, cs]) => {
       const im = cs[0].img, m = masksOf(im), lab = [];
       cs.forEach(c => idxOf(c).forEach(j => { if (lab[j] == null && flat(c.back)) lab[j] = flat(c.back).slice(0, 80); }));
@@ -141,7 +141,7 @@ const EXAMSHEET = (() => {
       const addF = (f, src) => { if (!f) return; const k = exprKey(f.expr); if (!k || fKeys.has(k)) return; fKeys.add(k); S.formulas.push({expr: f.expr, label: f.label, src}); };
       const addD = (d, src) => { if (!d) return; const k = termKey(d.term); if (!k || dKeys.has(k)) return; dKeys.add(k); S.defs.push({term: d.term, def: d.def, src}); };
       (sec.cards || []).forEach(c => {
-        if (!c || c.draft || c.img) return;
+        if (!c || c.draft || c.suspended || c.img) return;
         const src = {k: "card", id: c.id, deckId: c.deckId || ""};
         const fb = formulaIn(c.back), ff = fb ? null : formulaIn(c.front);
         if (fb) addF({expr: fb.expr, label: fb.label || (formulaIn(c.front) ? "" : tidyLabel(c.front))}, src);
@@ -194,9 +194,18 @@ const LASTLOOK = (() => {
     (inp.pool || []).filter(p => p && p.missed && p.q).slice().sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0))
       .forEach(p => put(groupOf(meta.has(p.topicId) ? p.topicId : "", ""), {kind: "missed", id: "p:" + p.id, q: p.q, a: p.a, src: p.src || ""}));
     // 2. Weak Spots: the cards they keep missing (a card linked to two topics goes under the first one listed for it)
-    (inp.cards || []).filter(c => c && !c.draft && !c.img && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
+    const weak = [];
+    (inp.cards || []).filter(c => c && !c.draft && !c.suspended && (!c.img || c.pic) && (Number(c.wrong) || 0) > 0 && meta.has(c.topicId))
       .slice().sort((a, b) => (Number(b.wrong) || 0) - (Number(a.wrong) || 0) || (Number(a.right) || 0) - (Number(b.right) || 0))
-      .forEach(c => { const ck = c.deckId + "|" + c.id; if (cardSeen.has(ck)) return; cardSeen.add(ck); put(c.topicId, {kind: "card", id: "c:" + ck, q: c.front, a: c.back, wrong: Number(c.wrong) || 0, deckId: c.deckId, cardId: c.id}); });
+      .forEach(c => { const ck = c.deckId + "|" + c.id; if (cardSeen.has(ck)) return; cardSeen.add(ck); weak.push(c); });
+    // (a diagram's labels are one line together, where the one missed most would be: a list of "Name the hidden label" says nothing)
+    const pics = new Map();
+    weak.forEach(c => { if (!c.pic) return; const k = c.topicId + "|" + c.deckId + "|" + c.pic.key, l = flat(c.back); if (!pics.has(k)) pics.set(k, []); if (l && !pics.get(k).includes(l)) pics.get(k).push(l); });
+    weak.forEach(c => {
+      if (!c.pic) { put(c.topicId, {kind: "card", id: "c:" + c.deckId + "|" + c.id, q: c.front, a: c.back, wrong: Number(c.wrong) || 0, deckId: c.deckId, cardId: c.id}); return; }
+      const k = c.topicId + "|" + c.deckId + "|" + c.pic.key, ls = pics.get(k); if (!ls || !ls.length) return; pics.delete(k);
+      put(c.topicId, {kind: "picture", id: "i:" + key(c.deckId + " " + c.pic.key), q: `${c.pic.name}: ${ls.length === 1 ? "a label" : ls.length + " labels"} you keep missing`, a: ls.join(", "), n: ls.length, deckId: c.deckId, pic: c.pic.key, can: !!c.pic.can});
+    });
     // 3. formulas and definitions from the linked material
     ((inp.sheet && inp.sheet.sections) || []).forEach(sec => {
       const tid = sec.id && meta.has(sec.id) ? sec.id : groupOf("x:" + key(sec.name), sec.name);
@@ -216,7 +225,7 @@ const LASTLOOK = (() => {
       }
     });
     const groups = order.filter(t => picked.has(t.id)).map(t => ({id: t.id, name: t.name, lvl: t.lvl, items: picked.get(t.id)}));
-    const all = [...cand.values()].reduce((a, l) => a + l.length, 0), kinds = {missed: 0, card: 0, formula: 0, def: 0};
+    const all = [...cand.values()].reduce((a, l) => a + l.length, 0), kinds = {missed: 0, card: 0, picture: 0, formula: 0, def: 0};
     groups.forEach(g => g.items.forEach(x => { kinds[x.kind]++; }));
     return {groups, n, left: all - n, kinds};
   }
@@ -258,7 +267,7 @@ function sectionsFor(ex){
   topicsOf(ex).forEach(t => {
     const sec = {id: t.id || "", name: t.name, cards: [], notes: []};
     (t.links || []).forEach(l => {
-      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
+      if (l.k === "deck") { const d = state.decks[l.id]; if (!d) return; const only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!c.draft && !c.suspended && (!only || only.has(c.id))) { sec.cards.push(Object.assign({}, c, {deckId: d.id})); used.add(d.id + "|" + c.id); } }); }
       else if (l.k === "note") { const n = state.notes[l.id]; if (n && !n.archived) sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
     });
     out.push(sec);
@@ -266,7 +275,7 @@ function sectionsFor(ex){
   try {
     if (window.SBLC && ex.courseId && ex.due) SBLC.gather(ex).groups.forEach(g => {
       const sec = {name: g.name || "From your classes", cards: [], notes: []};
-      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
+      Object.keys(g.decks).forEach(did => { const d = state.decks[did]; if (!d) return; const ids = new Set(g.decks[did]); d.cards.forEach(c => { if (ids.has(c.id) && !c.draft && !c.suspended && !used.has(did + "|" + c.id)) sec.cards.push(Object.assign({}, c, {deckId: did})); }); });
       if (g.noteId && state.notes[g.noteId] && !topicsOf(ex).some(t => (t.links || []).some(l => l.k === "note" && l.id === g.noteId))) { const n = state.notes[g.noteId]; sec.notes.push({id: n.id, title: noteName(n), text: n.text}); }
       if (sec.cards.length || sec.notes.length) out.push(sec);
     });
@@ -282,7 +291,7 @@ function levels(ex){
 function linkedCards(ex){
   const out = [], specific = [], whole = [];
   topicsOf(ex).forEach(t => (t.links || []).forEach(l => { if (l.k === "deck" && state.decks[l.id]) (l.cardIds && l.cardIds.length ? specific : whole).push({t, l}); }));
-  specific.concat(whole).forEach(({t, l}) => { const d = state.decks[l.id], only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; d.cards.forEach(c => { if (!only || only.has(c.id)) out.push(Object.assign({}, c, {deckId: d.id, topicId: t.id})); }); });
+  specific.concat(whole).forEach(({t, l}) => { const d = state.decks[l.id], only = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null, pics = d.cards.some(c => c.img) && window.SBPRO && SBPRO.picturesOf ? SBPRO.picturesOf(d) : {}; d.cards.forEach(c => { if (!only || only.has(c.id)) out.push(Object.assign({}, c, {deckId: d.id, topicId: t.id, pic: pics[c.id]})); }); });
   return out;
 }
 function modelOf(ex){
@@ -303,9 +312,10 @@ const lsAll = () => { try { const o = JSON.parse(localStorage.getItem(LS) || "{}
 function marksOf(exId){ const r = lsAll()[exId]; return r && r.day === todayISO() ? {got: r.got || [], shaky: r.shaky || [], seen: r.seen || []} : {got: [], shaky: [], seen: []}; }
 function saveMarks(exId, st){ const o = lsAll(); Object.keys(o).forEach(k => { if (!o[k] || o[k].day !== todayISO()) delete o[k]; }); o[exId] = {day: todayISO(), got: st.got, shaky: st.shaky, seen: st.seen}; try { localStorage.setItem(LS, JSON.stringify(o)); } catch (e) {} }
 
-const KIND = {missed: src => src === "mock" ? "Missed in a Mock Exam" : src === "quick" ? "Missed in a Quick Check" : "A question you missed", card: w => `Card you've missed ${w === 1 ? "once" : w === 2 ? "twice" : w + " times"}`, formula: () => "Formula", def: () => "Definition"};
+const KIND = {missed: src => src === "mock" ? "Missed in a Mock Exam" : src === "quick" ? "Missed in a Quick Check" : src === "teach" ? "Missed in Teach It Back" : "A question you missed", card: w => `Card you've missed ${w === 1 ? "once" : w === 2 ? "twice" : w + " times"}`, picture: () => "Diagram", formula: () => "Formula", def: () => "Definition"};
 const kindLine = x => x.kind === "missed" ? KIND.missed(x.src) : x.kind === "card" ? KIND.card(x.wrong) : KIND[x.kind]();
 const ansHtml = x => x.kind === "formula" ? `<span class="xs-x">${xsMath(x.a)}</span>` : rich(x.a);
+const picBtn = x => x.kind === "picture" && x.can && !locked() ? `<button type="button" class="btn small lk-dp" data-act="pro-dp-open" data-id="${H(x.deckId + "|" + x.pic)}">Practice Diagram</button>` : "";
 const LVN = {weak: "Shaky", none: "Not checked", ok: "OK", strong: "Strong"};
 const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 12s3.5-6.5 9.5-6.5S21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" fill="currentColor" fill-opacity=".12"/><circle cx="12" cy="12" r="3"/></svg>';
 
@@ -338,7 +348,7 @@ function emptyHtml(ex){
   const why = !topicsOf(ex).length ? "This exam has no topics yet. Open its Prep Plan and add the topics it covers."
     : "There isn't enough yet to know what's most likely to cost you marks.";
   return `<div class="lk-empty"><p><b>${H(why)}</b></p><p>Last Look fills itself from your own work for ${H(ex.title)}:</p>
-    <ul><li>cards you get wrong in the decks linked to its topics</li><li>questions you miss in a Quick Check or a Mock Exam</li><li>formulas and definitions in its linked notes and decks, like “F = ma” or “Term: meaning”</li></ul>
+    <ul><li>cards you get wrong in the decks linked to its topics</li><li>questions you miss in a Quick Check, Teach It Back or a Mock Exam</li><li>formulas and definitions in its linked notes and decks, like “F = ma” or “Term: meaning”</li></ul>
     <p class="mini">${linked(ex) ? "Study the linked decks or check a topic, and it fills in." : "Nothing is linked to its topics yet. In its Prep Plan, choose Edit Plan and link the decks and notes for each topic."}</p></div>`;
 }
 function draw(){
@@ -346,11 +356,11 @@ function draw(){
   if (L.mode === "step") { drawStep(ex, body, foot); return; }
   const n = L.M.n, print = window.SBPRO && SBPRO.printBtn ? SBPRO.printBtn("sheet", ex.id) : "";
   if (!n) { body.innerHTML = emptyHtml(ex); foot.innerHTML = `<span class="spacer"></span><button type="button" class="btn primary" data-lk="plan">Open Prep Plan</button>`; return; }
-  const k = L.M.kinds, from = [k.card ? `${k.card} card${k.card === 1 ? "" : "s"} you keep missing` : "", k.missed ? `${k.missed} question${k.missed === 1 ? "" : "s"} you got wrong` : "", k.formula + k.def ? `${k.formula + k.def} formula${k.formula + k.def === 1 ? "" : "s"} and term${k.formula + k.def === 1 ? "" : "s"}` : ""].filter(Boolean);
+  const k = L.M.kinds, from = [k.card ? `${k.card} card${k.card === 1 ? "" : "s"} you keep missing` : "", k.picture ? `${k.picture} diagram${k.picture === 1 ? "" : "s"}` : "", k.missed ? `${k.missed} question${k.missed === 1 ? "" : "s"} you got wrong` : "", k.formula + k.def ? `${k.formula + k.def} formula${k.formula + k.def === 1 ? "" : "s"} and term${k.formula + k.def === 1 ? "" : "s"}` : ""].filter(Boolean);
   const got = L.st.got.length, shaky = L.st.shaky.length;
   let shownN = 0; const FREE_N = 3;
   const item = x => { const hide = !L.open && shownN++ >= FREE_N; const st = L.st.got.includes(x.id) ? "got" : L.st.shaky.includes(x.id) ? "shaky" : "";
-    return `<li class="lk-it${st ? " is-" + st : ""}${hide ? " lk-hid" : ""}"${hide ? ' aria-hidden="true"' : ""}><span class="lk-k">${H(kindLine(x))}${st ? ` · <b>${st === "got" ? "Got it" : "Still shaky"}</b>` : ""}</span><div class="lk-q">${rich(x.q)}</div><div class="lk-a">${ansHtml(x)}</div></li>`; };
+    return `<li class="lk-it${st ? " is-" + st : ""}${hide ? " lk-hid" : ""}"${hide ? ' aria-hidden="true"' : ""}><span class="lk-k">${H(kindLine(x))}${st ? ` · <b>${st === "got" ? "Got it" : "Still shaky"}</b>` : ""}</span><div class="lk-q">${rich(x.q)}</div><div class="lk-a">${ansHtml(x)}</div>${hide ? "" : picBtn(x)}</li>`; };
   const grp = (g, items) => `<section class="lk-grp${g.lvl ? " l-" + g.lvl : ""}"><h3 class="lk-gh"><span>${H(g.name)}</span>${g.lvl ? `<span class="tm-lvl l-${g.lvl}">${H(LVN[g.lvl])}</span>` : ""}<span class="mini">${g.items.length}</span></h3><ol class="lk-list">${items.map(item).join("")}</ol></section>`;
   const OG = orderedGroups();
   // free, not open here: the first FREE_N in the clear, the rest under the shared locked look
@@ -380,7 +390,7 @@ function drawStep(ex, body, foot){
   const x = L.all.find(y => y.id === L.st.queue[0]), g = L.M.groups.find(y => y.id === x.topicId) || {}, pos = L.total - L.st.queue.length + 1;
   body.innerHTML = `<p class="lk-step-top"><span>${pos} of ${L.total}</span><span class="mini">${H(g.name || "")}${g.lvl ? ` · ${H(LVN[g.lvl])}` : ""}</span></p>
     <div class="lk-card${L.shown ? " is-shown" : ""}" tabindex="0" aria-live="polite"><span class="lk-k">${H(kindLine(x))}</span><div class="lk-q">${rich(x.q)}</div>
-      ${L.shown ? `<div class="lk-a">${ansHtml(x)}</div>` : ""}</div>
+      ${L.shown ? `<div class="lk-a">${ansHtml(x)}</div>${picBtn(x)}` : ""}</div>
     ${L.shown ? `<p class="mini lk-hint">Swipe right for Got It, left for Still Shaky.</p>` : ""}`;
   try { mathPending(body); } catch (e) {}
   foot.innerHTML = L.shown ? `<button type="button" class="btn" data-lk="list">List</button><span class="spacer"></span><button type="button" class="btn" data-lk="shaky">Still Shaky</button><button type="button" class="btn primary" data-lk="got">Got It</button>`
@@ -498,6 +508,7 @@ ol.lk-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column
 .lk-k{display:block;font-size:.72rem;font-weight:700;letter-spacing:.03em;text-transform:uppercase;color:var(--muted);margin-bottom:3px}
 .lk-it.is-shaky .lk-k b{color:var(--warn)}
 .lk-q{font-weight:650;line-height:1.4}
+.lk-dp{margin-top:8px}
 .lk-a{margin-top:4px;line-height:1.45;color:var(--ink)}
 .lk-a .xs-x{font-family:"Cambria Math","STIX Two Math",Cambria,"Times New Roman",serif;font-size:1.05em}
 .lk-locked .lk-hid{filter:blur(6px);user-select:none;-webkit-user-select:none;pointer-events:none}

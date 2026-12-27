@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const s = fs.readFileSync(path.join(__dirname, "..", "src", "js", "99-present.js"), "utf8");
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-const X = new Function("addDays", s.slice(s.indexOf("/*REHEARSE-START*/"), s.indexOf("/*REHEARSE-END*/")) + ";return {talkLimit, bookDays};")(addDays);
+const X = new Function("addDays", s.slice(s.indexOf("/*REHEARSE-START*/"), s.indexOf("/*REHEARSE-END*/")) + ";return {talkLimit, bookDays, plainParts, plainPdf, rushed};")(addDays);
 let n = 0; const ok = (c, m) => { n++; assert(c, m); }, eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
 
 // a range: aim for the middle (to the nearest 15 seconds)
@@ -38,5 +38,16 @@ eq(X.bookDays("2026-12-08", "2026-12-08"), [], "due today: nothing to book");
 eq(X.bookDays("2026-12-09", "2026-12-08"), [], "past due: nothing");
 eq(X.bookDays("2026-12-01", ""), [], "no due date: nothing");
 ok(X.bookDays("2026-11-20", "2026-12-08").every(d => d < "2026-12-08" && d >= "2026-11-20"), "never on or after the due day, never before today");
+
+// a talk with no slides: plain pages, made here
+eq(X.plainParts(2), ["Opening", "Point 1", "Point 2", "Closing"], "a page for the opening, each point and the closing");
+eq([X.plainParts(1).length, X.plainParts(99).length, X.plainParts("x").length], [3, 12, 5], "1 to 10 points, 3 when it isn't said");
+{
+  const b = X.plainPdf(["Opening", "Point (1)"]), t = String.fromCharCode(...b), at = Number(/startxref\n(\d+)/.exec(t)[1]);
+  ok(b instanceof Uint8Array && t.startsWith("%PDF-1.4") && /\/Count 2 /.test(t) && t.includes("(Point \\(1\\)) Tj") && t.slice(at, at + 4) === "xref", "an ordinary PDF, one page each");
+  const offs = [...t.slice(at).matchAll(/^(\d{10}) 00000 n /gm)].map(m => Number(m[1])); ok(offs.length === 7 && offs.every((o, i) => t.slice(o).startsWith(`${i + 1} 0 obj`)), "with every part where its table says");
+}
+// a rushed slide
+ok(X.rushed(17000, 30000) && !X.rushed(18000, 30000) && !X.rushed(0, 30000) && !X.rushed(2000, 10000), "rushed: under 60% of its time, not a skipped slide or one planned for a few seconds");
 
 console.log(`rehearse.test.js: ${n} checks passed`);

@@ -1,23 +1,32 @@
 // node tests/sch-month-keep.e2e.js
 // Schedule's Month view stays chosen until the student switches back: across other pages, a reload, and a See Week look at one
 // week from the month. Phone (Options > Month View / Week View) and desktop (Week / Month switch).
-const path = require("path"), assert = require("assert");
+const path = require("path"), assert = require("assert"), http = require("http"), fs = require("fs");
+// Served over http, not opened as a file: Chromium doesn't always keep a file:// page's localStorage across a reload (as class-rename found)
+const ROOT = path.join(__dirname, "..");
+const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".webmanifest": "application/manifest+json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2"};
+const server = http.createServer((req, res) => {
+  const u = new URL(req.url, "http://x"); let p = decodeURIComponent(u.pathname); if (p === "/") p = "/index.html";
+  const f = path.join(ROOT, p); if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); res.end("no"); return; }
+  res.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(res);
+});
 const {chromium, executablePath} = require("./pw");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const SEED = {v: 2, updated: 1, tasks: [], notes: [], files: [], decks: [], events: [], settings: {}, courses: [{id: "c1", name: "Bio", code: "BIO", color: "#36c", meetings: [{kind: "Lecture", days: [1, 3], start: "10:00", end: "11:00"}]}]};
 (async () => {
+  await new Promise(r => server.listen(0, "127.0.0.1", r)); const BASE = "http://127.0.0.1:" + server.address().port + "/index.html";
   const browser = await chromium.launch({executablePath}), errs = [];
   try {
     for (const phone of [true, false]) {
       const W = phone ? "phone" : "desktop";
-      const ctx = await browser.newContext(phone ? {viewport: {width: 402, height: 874}, isMobile: true, hasTouch: true} : {viewport: {width: 1280, height: 860}});
+      const ctx = await browser.newContext(phone ? {viewport: {width: 402, height: 874}, isMobile: true, hasTouch: true, serviceWorkers: "block"} : {viewport: {width: 1280, height: 860}, serviceWorkers: "block"});
       await ctx.addInitScript(seed => { window.__SB_TEST = true; try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("coursework:v2", JSON.stringify(seed)); } } catch (e) {} }, SEED);
       const page = await ctx.newPage(); page.on("pageerror", e => errs.push(e.message));
       const ready = () => page.waitForFunction(() => window.__sbSync && window.__sbSync.ui && document.querySelector("#view"), null, {timeout: 15000}).then(() => page.waitForTimeout(600));
       const go = async t => { await page.evaluate(t => { const S = window.__sbSync; S.ui.tab = t; S.render(); }, t); await page.waitForTimeout(250); };
       const month = () => page.evaluate(() => !!document.querySelector(".sch-month"));
       const pick = async want => { if (phone) await page.evaluate(() => { document.querySelector(".ph-more").open = true; }); await page.click(`[data-act="sch-mode"][data-id="${want}"]`); await page.waitForTimeout(250); };
-      await page.goto("file://" + path.join(__dirname, "..", "index.html")); await ready();
+      await page.goto(BASE); await ready();
       await go("schedule");
       ok(!(await month()), `${W}: the Schedule starts on the week`);
       await pick("month");
@@ -45,10 +54,10 @@ const SEED = {v: 2, updated: 1, tasks: [], notes: [], files: [], decks: [], even
       events: ["Midterm", "Study group", "Work shift", "Dentist", "Career fair"].map((t, i) => ({id: "e" + i, title: t, date: day(i + 1), start: "15:00", end: "16:00"}))});
     // every kind's icon drawing is centred in its 24 x 24 box, and the icon in the middle of its dot
     {
-      const ctx = await browser.newContext({viewport: {width: 402, height: 874}, isMobile: true, hasTouch: true});
+      const ctx = await browser.newContext({viewport: {width: 402, height: 874}, isMobile: true, hasTouch: true, serviceWorkers: "block"});
       await ctx.addInitScript(seed => { window.__SB_TEST = true; try { localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:tour", "done"); localStorage.setItem("studyboard:schmode", "month"); localStorage.setItem("coursework:v2", JSON.stringify(seed)); } catch (e) {} }, ALL);
       const page = await ctx.newPage(); page.on("pageerror", e => errs.push(e.message));
-      await page.goto("file://" + path.join(__dirname, "..", "index.html")); await page.waitForFunction(() => window.__sbSync && window.__sbSync.ui, null, {timeout: 15000}); await page.waitForTimeout(600);
+      await page.goto(BASE); await page.waitForFunction(() => window.__sbSync && window.__sbSync.ui, null, {timeout: 15000}); await page.waitForTimeout(600);
       await page.evaluate(() => { const S = window.__sbSync; S.ui.tab = "schedule"; S.render(); }); await page.waitForTimeout(300);
       const kinds = await page.evaluate(() => {
         const out = [], legend = [...document.querySelectorAll(".smc-legend i svg")];
@@ -65,5 +74,5 @@ const SEED = {v: 2, updated: 1, tasks: [], notes: [], files: [], decks: [], even
     }
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join(" | ") : ""));
     console.log("sch-month-keep.e2e: " + n + " checks passed");
-  } finally { await browser.close(); }
+  } finally { await browser.close(); server.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

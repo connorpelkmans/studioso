@@ -91,9 +91,9 @@ function zip(entries){
 
     // Anki, old schema
     let sum = await pick(files.apkg);
-    ok(sum === "Found 3 decks, 8 cards (5 already learned, history kept).", "Anki preview: " + sum);
+    ok(sum === "Found 3 decks, 9 cards (6 already learned, history kept).", "Anki preview: " + sum);
     const body = await page.textContent("dialog[open] .sheet-body");
-    ok(/2 pictures weren't brought in/.test(body) && /1 sound wasn't brought in/.test(body) && /1 card had nothing but pictures/.test(body), "says what was left out: " + body.replace(/\s+/g, " ").slice(0, 300));
+    ok(/2 pictures weren't brought in/.test(body) && /1 sound wasn't brought in/.test(body) && /1 card had nothing but pictures/.test(body) && /1 card you suspended in Anki comes in suspended/.test(body), "says what was left out: " + body.replace(/\s+/g, " ").slice(0, 300));
     ok(await page.evaluate(() => document.querySelectorAll("dialog[open] [data-ia-on]").length === 3 && document.querySelectorAll("dialog[open] [data-ia-course]").length === 3), "one row per deck, each with a course choice");
     await page.selectOption('dialog[open] [data-ia-course="0"]', "bio");
     await page.click("#iaGo"); await page.waitForTimeout(300);
@@ -107,9 +107,11 @@ function zip(entries){
     ok(fresh && fresh.box === 0 && fresh.due === "" && fresh.seen === 0 && fresh.back === "Powerhouse & energy", "the new card is new");
     ok(bio.cards.some(c => c.front === "The capital of _____ is Paris." && c.back.startsWith("France")), "the cloze note became fill-in-the-blank cards");
     ok(sp.cards.find(c => c.front === "hola").fs.s === 30.5, "Anki's FSRS memory state came along");
-    ok(new Set(st.decks.flatMap(d => d.cards.map(c => c.id))).size === 8, "every card has its own id");
+    ok(new Set(st.decks.flatMap(d => d.cards.map(c => c.id))).size === 9, "every card has its own id");
+    const sus = st.decks.flatMap(d => d.cards).find(c => c.front === "Suspended Q");
+    ok(sus && sus.suspended === true && sus.seen > 0, "the card suspended in Anki is suspended here, with its history");
     let t = await toastTxt();
-    ok(/Imported 3 decks \(8 cards\)/.test(t) && /Undo/.test(t), "one message with Undo: " + t);
+    ok(/Imported 3 decks \(9 cards\)/.test(t) && /Undo/.test(t), "one message with Undo: " + t);
     await page.click("#toastUndo"); await page.waitForTimeout(300);
     ok((await S()).decks.length === 0, "one Undo takes the whole import back out");
     ok(!served.some(p => /fzstd/.test(p)), "the zstd decoder isn't loaded for an old-style file");
@@ -117,7 +119,7 @@ function zip(entries){
     // Anki, newer schema
     await clickAct("ia-open"); await page.waitForSelector("dialog[open] .ia-sheet");
     sum = await pick(files.apkg21b);
-    ok(sum === "Found 3 decks, 8 cards (5 already learned, history kept).", "anki21b preview: " + sum);
+    ok(sum === "Found 3 decks, 9 cards (6 already learned, history kept).", "anki21b preview: " + sum);
     ok(served.some(p => p === "/vendor/fzstd-0.1.1.umd.js"), "the vendored decoder was loaded only now");
     await page.click("#iaGo"); await page.waitForTimeout(300);
     st = await S();

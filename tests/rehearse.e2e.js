@@ -90,12 +90,12 @@ const closeAll = page => page.evaluate(() => { document.querySelectorAll("dialog
       await closeAll(page); await page.waitForTimeout(300);
       // from a booked session's row: a counted run ticks it off
       await F.act(page, "pr-rehearse", ss[1].id); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(400);
-      await run(page, 21000, true);   // over 20 seconds: long enough for a pace and filler rate
+      await run(page, 24000, true);   // over 20 seconds of talk (fillRate needs more than 20s), with room for a slow start on a CI runner
       ok(await page.evaluate(id => window.__sbSync.state.tasks[id].status, ss[1].id) === "done" && await page.evaluate(id => window.__sbSync.state.tasks[id].status, ss[0].id) === "todo", "a counted run from a booked session ticks that session off");
       ok(/limit/.test(await txt(page, ".pr-rtop, .pr-rv-hero, .pr-review")), "results speak of the limit");
       // another run: what changed since the last one
       await page.click('[data-act="pr-again"]'); await page.waitForSelector("#prStage .pr-play"); await page.waitForTimeout(400);
-      await run(page, 22000, true);
+      await run(page, 25000, true);
       const since = await txt(page, ".pr-since");
       ok(/Since your last run/i.test(since) && /Time \d+:\d\d → \d+:\d\d/.test(since) && /Fillers [\d.]+ a minute → [\d.]+ a minute/.test(since) && /Pace/.test(since), "results show the change since the last run: " + since);
       ok(/a minute/.test(await txt(page, ".pr-stats")), "filler words read as a rate");

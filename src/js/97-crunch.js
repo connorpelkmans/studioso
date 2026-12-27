@@ -46,6 +46,8 @@ const CRUNCH = (() => {
     return "other";
   }
   const isMajor = c => (PROF[c] || PROF.other).major;
+  // A big deadline: an exam, paper or project, or anything worth 15% or more of its course
+  const isBig = (t, c) => (PROF[c] || PROF.other).major >= 1 || (num(t.weight) && Number(t.weight) >= 15);
   const plural = (c, n) => `${n} ${n === 1 ? (PROF[c] || PROF.other).one : (PROF[c] || PROF.other).many}`;
   const ORDER = ["exam", "quiz", "paper", "project", "lab", "assignment", "reading", "other", "study"];
   // "3 exams + 1 paper"
@@ -106,13 +108,17 @@ const CRUNCH = (() => {
   function build(input){
     const today = input.today, maxWeeks = input.maxWeeks || 20, minWeeks = input.minWeeks || 6;
     const dh = num(input.dailyHours) ? Math.max(0.5, Number(input.dailyHours)) : 3, busy = input.busy || {};
-    const cs = num(input.capScale) ? Math.max(0.75, Math.min(1.25, Number(input.capScale))) : 1;
+    // learned: the hours a day you've actually been studying (after two weeks of finished work). It's blended half and half with the
+    // hours you said, within 75% to 150% of them, and then it replaces the smaller capScale nudge, which comes from the same data
+    const learned = num(input.learned) && Number(input.learned) > 0 ? Number(input.learned) : null;
+    const dhEff = learned ? Math.max(dh * 0.75, Math.min(dh * 1.5, 0.5 * dh + 0.5 * learned)) : dh;
+    const cs = learned ? 1 : num(input.capScale) ? Math.max(0.75, Math.min(1.25, Number(input.capScale))) : 1;
     const wks = Array.isArray(input.wkScale) && input.wkScale.length === 7 ? input.wkScale.map(v => num(v) ? Math.max(0.8, Math.min(1.2, Number(v))) : 1) : null;
     const open = (input.tasks || []).filter(t => t && t.status !== "done" && isDay(t.due) && !t.dead);
     const g0 = monday(today), limit = add(g0, maxWeeks * 7 - 1);
     const counted = open.filter(t => diff(limit, t.due) <= 14);
     let lastDue = today; counted.forEach(t => { if (t.due > lastDue) lastDue = t.due; });
-    const res = {today, start: g0, end: g0, days: [], weeks: [], empty: !open.length, tasks: open.length, noEstimate: 0, dailyHours: dh, capScale: cs, levels: LEVELS};
+    const res = {today, start: g0, end: g0, days: [], weeks: [], empty: !open.length, tasks: open.length, noEstimate: 0, dailyHours: dh, dailyEff: r2(dhEff), learned: learned ? r2(learned) : null, capScale: cs, levels: LEVELS, overload: null};
     open.forEach(t => { if (t.est === false && !(classOf(t) === "study")) res.noEstimate++; });
     if (!counted.length) { res.empty = !open.length; return res; }
     let gridEnd = add(monday(lastDue > limit ? limit : lastDue), 6);
@@ -134,14 +140,15 @@ const CRUNCH = (() => {
         D.demand += tot;
         const it = D.items[t.id] || (D.items[t.id] = {id: t.id, title: t.title || "Untitled", cls: c, kind: o.kind, hours: 0, stress: 0, total: 0, due: t.due, synced: !!t.synced, est: t.est !== false, status: t.status});
         it.hours += o.hours; it.stress += o.stress; it.total += tot;
-        if (o.kind === "due" || o.kind === "overdue") { it.kind = o.kind; D.due.push({id: t.id, title: t.title || "Untitled", cls: c, overdue: o.kind === "overdue"}); D.counts[c] = (D.counts[c] || 0) + 1; }
+        if (o.kind === "due" || o.kind === "overdue") { it.kind = o.kind; D.due.push({id: t.id, title: t.title || "Untitled", cls: c, overdue: o.kind === "overdue", big: isBig(t, c)}); D.counts[c] = (D.counts[c] || 0) + 1; }
       });
     });
     res.days.forEach(D => {
-      D.cap0 = r2(dh * cs * (wks ? wks[pd(D.date).getDay()] : 1));
-      D.capacity = Math.max(0.5, D.cap0 * busyFactor(D.busy));
-      // free time from your availability (work, shifts, protected time) can only lower it, like Today's Plan
-      if (input.cap && num(input.cap[D.date])) D.capacity = Math.max(0.25, Math.min(D.capacity, Number(input.cap[D.date])));
+      D.cap0 = r2(dhEff * cs * (wks ? wks[pd(D.date).getDay()] : 1));
+      // free time from your availability (work, shifts, classes, protected time) caps it. It already leaves out the busy hours, so
+      // the rough busy-day discount only applies on days it doesn't cover
+      if (input.cap && num(input.cap[D.date])) D.capacity = Math.max(0.25, Math.min(D.cap0, Number(input.cap[D.date])));
+      else D.capacity = Math.max(0.5, D.cap0 * busyFactor(D.busy));
       D.demand = r2(D.demand);
       D.ratio = D.past ? 0 : r2(D.demand / D.capacity);
       D.levelIdx = D.past ? 0 : levelOf(D.ratio);
@@ -152,20 +159,31 @@ const CRUNCH = (() => {
     for (let w = g0; w <= gridEnd; w = add(w, 7)) {
       const days = res.days.filter(D => D.date >= w && D.date <= add(w, 6)), live = days.filter(D => !D.past);
       const W = {start: w, end: add(w, 6), days: days.map(D => D.date), counts: {}, items: {}, past: !live.length};
-      let dem = 0, cap = 0, peak = 0, peakDay = "";
+      let dem = 0, cap = 0, peak = 0, peakDay = "", nBig = 0;
       live.forEach(D => {
         dem += D.demand; cap += D.capacity;
         if (D.ratio > peak) { peak = D.ratio; peakDay = D.date; }
         Object.keys(D.counts).forEach(c => { W.counts[c] = (W.counts[c] || 0) + D.counts[c]; });
+        D.due.forEach(x => { if (x.big) nBig++; });
         Object.values(D.items).forEach(x => { const it = W.items[x.id] || (W.items[x.id] = Object.assign({}, x, {total: 0, hours: 0, stress: 0})); it.total += x.total; it.hours += x.hours; it.stress += x.stress; if (x.kind !== "prep") it.kind = x.kind; });
       });
       const mean = cap ? dem / cap : 0;
       W.demand = r2(dem); W.capacity = r2(cap); W.peak = r2(peak); W.peakDay = peakDay;
-      W.score = r2(live.length ? 0.5 * peak + 0.5 * mean : 0);
+      // The week's level comes from its total hours against its study time. The hardest day adds a little (a week with one
+      // packed day is harder than the same hours spread out), but a week whose hours fit tops out at Busy: that's one hard day,
+      // not a hard week, and the week says which day it is.
+      W.mean = r2(mean);
+      W.score = r2(live.length ? mean + 0.1 * Math.max(0, Math.min(peak, 4) - 1.5) : 0);
       let lv = levelOf(W.score);
+      W.hardDay = "";
+      if (!W.past && mean <= 1 && lv > 2) lv = 2;
+      if (!W.past && peak >= CUTS[3] && mean <= 1) { W.hardDay = peakDay; if (lv < 2) lv = 2; }
+      if (!W.past && nBig && lv < 1) lv = 1;   // a week with an exam or other big deadline is never Calm
       W.hoursLevel = W.past ? 0 : lv;   // the level from the hours alone, before big deadlines raise it (the week sheet says why)
-      W.major = Object.keys(W.counts).reduce((s, c) => s + isMajor(c) * W.counts[c], 0);
-      if (W.major >= 4) lv = Math.max(lv, 4); else if (W.major >= 3) lv = Math.max(lv, 3);
+      // Several big deadlines in one week raise it only when its hours are already high: 3 or more make a Busy week Heavy,
+      // 4 or more make a Heavy week a Crunch
+      W.major = nBig;
+      if (lv >= 3 && nBig >= 4) lv = 4; else if (lv >= 2 && nBig >= 3) lv = Math.max(lv, 3);
       W.levelIdx = W.past ? 0 : lv; W.level = LEVELS[W.levelIdx];
       W.top = Object.values(W.items).sort((a, b) => b.total - a.total).slice(0, 6).map(x => ({id: x.id, title: x.title, cls: x.cls, kind: x.kind, hours: r2(x.hours), stress: r2(x.stress), total: r2(x.total), due: x.due, synced: x.synced, est: x.est}));
       W.prepCounts = {};
@@ -177,6 +195,20 @@ const CRUNCH = (() => {
       const prepP = phrase(W.prepCounts), dueP = Object.keys(big).length ? phrase(big) : prepP ? "" : phrase(W.counts);
       W.headline = dueP && prepP ? `${dueP} due, plus prep for ${prepP}` : dueP || (prepP ? `prep for ${prepP}` : "");
       res.weeks.push(W);
+    }
+    // Over your study time most weeks: say that once, and rank the weeks against your usual week instead of calling them all a
+    // crunch. "Most": at least 4 of the next 8 weeks with work in them, and 60% or more of those at Heavy or worse on hours alone.
+    const ahead = res.weeks.filter(W => !W.past && W.demand >= 0.25).slice(0, 8), over = ahead.filter(W => W.hoursLevel >= 3);
+    if (ahead.length >= 4 && over.length / ahead.length >= 0.6) {
+      const ms = ahead.map(W => W.mean).sort((a, b) => a - b), usual = ms[Math.floor(ms.length / 2)];
+      res.overload = {weeks: over.length, of: ahead.length, usual: r2(usual)};
+      res.weeks.forEach(W => {
+        if (W.past) return;
+        W.ownLevel = W.levelIdx;
+        let lv = levelOf(W.score / usual * CUTS[1]);   // your usual week reads as Busy
+        if (lv >= 3 && W.major >= 4) lv = 4; else if (lv >= 2 && W.major >= 3) lv = Math.max(lv, 3);
+        W.levelIdx = Math.min(W.levelIdx, lv); W.level = LEVELS[W.levelIdx];
+      });
     }
     return res;
   }
@@ -312,6 +344,8 @@ const store = {
 .cr-call .cr-ct{flex:1 1 220px;min-width:0}
 .cr-call b{font-family:var(--display)}
 .cr-note{margin:0;padding:8px 12px;border-radius:10px;background:var(--soft);color:var(--muted);font-size:.88rem}
+.cr-over{color:var(--ink);border-left:4px solid var(--cr3);margin:10px 0}
+.cr-learn{margin-top:10px}
 .cr-pill{display:inline-block;padding:2px 9px;border-radius:999px;font:700 .78rem var(--display);color:var(--ink);border:1px solid var(--line);vertical-align:middle;white-space:nowrap}
 .cr-pill.lv0{background:var(--cr0)}.cr-pill.lv1{background:var(--cr1)}.cr-pill.lv2{background:var(--cr2)}
 .cr-pill.lv3{background:var(--cr3);color:var(--cr-t3)}.cr-pill.lv4{background:var(--cr4);color:var(--cr-t4)}
@@ -405,7 +439,7 @@ function inputNow(){
   const tasks = Object.values(info).filter(x => x.t && !x.t.xs && x.t.status !== "done" && x.t.due).map(x => {
     const t = x.t, study = info[XS_ID + t.id];
     const due = x.past && !x.dead && x.late === "free" && x.eff ? iso(new Date(x.eff)) : t.due;
-    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: t.start || "", status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor || !!t.gt || x.fixed, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead: !!x.dead,
       eveCap: x.fixed && study ? LIGHT_EVE : undefined};
   });
@@ -416,7 +450,11 @@ function inputNow(){
   const A = typeof SBACC !== "undefined" ? SBACC : null;
   const cs = A ? A.capScale() : 1, wk = [0, 1, 2, 3, 4, 5, 6].map(i => A ? A.wkScale(addDays(today, i)) : 1).map((v, i) => ({d: parse(addDays(today, i)).getDay(), v})).sort((p, q) => p.d - q.d).map(x => x.v);
   cap = offCaps(today, cap);
-  return {today, tasks, busy, cap, off: offSet(today), dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+  return {today, tasks, busy, cap, off: offSet(today), dailyHours: dailyHours() || 3, learned: learnedDaily(), capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+}
+// The hours a day you've actually been studying, once there's two weeks of finished work with times to go on (Smart Planning)
+function learnedDaily(){
+  try { const A = typeof SBACC !== "undefined" ? SBACC : null; if (!A || !A.on || !A.on()) return null; const v = A.memo().vel; return v && v.ok && v.perDay > 0 ? v.perDay : null; } catch (e) { return null; }
 }
 // Days off have no study time, and no work is planned on them
 function offSet(today){ const o = {}; Object.keys((state.settings && state.settings.daysOff) || {}).forEach(d => { if (d >= today && state.settings.daysOff[d]) o[d] = 1; }); return o; }
@@ -433,7 +471,7 @@ function inputLegacy(){
   const tasks = tasksArr().filter(t => t.status !== "done" && t.due && !(overF && overF(t))).map(t => {
     const lp = lateOf(t), lu = lateUntilOf(t);
     const dead = dayDiff(today, t.due) < 0 && (lp === "none" || (lu && lu < stamp));
-    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: t.start || "", status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead};
   });
   let busy = {}; const keep = BUSY_CACHE;
@@ -441,7 +479,7 @@ function inputLegacy(){
   BUSY_CACHE = keep;
   const A = typeof SBACC !== "undefined" ? SBACC : null;
   const cs = A ? A.capScale() : 1, wk = [0, 1, 2, 3, 4, 5, 6].map(i => A ? A.wkScale(addDays(today, i)) : 1).map((v, i) => ({d: parse(addDays(today, i)).getDay(), v})).sort((p, q) => p.d - q.d).map(x => x.v);
-  return {today, tasks, busy, cap: offCaps(today, null), off: offSet(today), dailyHours: dailyHours() || 3, capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
+  return {today, tasks, busy, cap: offCaps(today, null), off: offSet(today), dailyHours: dailyHours() || 3, learned: learnedDaily(), capScale: cs, wkScale: wk.some(v => v !== 1) ? wk : null, maxWeeks: 20, minWeeks: 6};
 }
 function modelNow(){
   const k = [state.updated || 0, todayISO(), new Date().getHours(), dailyHours(), tasksArr().length, AUTO_ON ? 1 : 0, typeof SBACC !== "undefined" && SBACC ? SBACC.sig() : ""].join("|");
@@ -457,6 +495,11 @@ const rangeLabel = (a, b) => { const x = parse(a), y = parse(b); return x.getMon
 const awayText = (today, ws) => { const n = C.weeksAway(today, ws); return n === 0 ? "this week" : n === 1 ? "next week" : `in ${n} weeks`; };
 const dayWord = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"}).replace(",", "");
 const ratioText = r => `${(Math.round(r * 10) / 10).toFixed(1)}×`;
+// Over your study time most weeks: said once, above the weeks, with the two ways out
+const overNote = m => m.overload ? `<p class="cr-note cr-over" role="note"><b>You're over your study time most weeks:</b> ${m.overload.weeks} of the next ${m.overload.of}, at about ${ratioText(m.overload.usual)} your study time in a usual week. Raise your daily study hours or drop something. Until then, weeks are ranked against your usual week, so only the ones well above it show as Heavy or Crunch. <button type="button" class="link-btn" data-act="cr-hours">Change Study Hours</button></p>` : "";
+// The study time it uses, when it learned it from what you've really been doing
+const learnNote = m => m.learned && Math.abs(m.dailyEff - m.dailyHours) >= 0.25 ? `<p class="cr-note cr-learn">Study time here is about ${fmtHM(m.dailyEff)} a day: halfway between the ${fmtHM(m.dailyHours)} you set and the ${fmtHM(m.learned)} a day you've actually been studying lately.</p>` : "";
+const hardDayTxt = W => W.hardDay ? ` · one hard day: ${parse(W.hardDay).toLocaleDateString(undefined, {weekday: "short"})}` : "";
 function dayLabel(D){
   // (the date is already in the page's language; the words after it go through the text catalog)
   if (D.past) return `${dayWord(D.date)}: ${SBI18N.text("past")}`;
@@ -564,13 +607,13 @@ function crunchR2(m, today, call, est, grid, help){
   const maxD = Math.max(1, ...live.slice(1, 7).map(W => W.demand));
   const coming = live.slice(1, 6).map(W => { const by = byCourse(W); return `<li><button type="button" class="cr2-wk" data-act="cr-week" data-id="${W.start}"><b>${esc(rangeLabel(W.start, W.end))}</b>
       <span class="cr2-mini" aria-hidden="true"><span style="width:${(W.demand / maxD * 100).toFixed(0)}%">${used.map(k => (by[k] || 0) > 0.05 ? `<i style="flex:${by[k].toFixed(2)};background:${esc(col(k))}"></i>` : "").join("")}</span></span>
-      <span class="cr2-wt"><b class="lv${W.levelIdx}">${LV_WORD[W.levelIdx]}</b> · ${W.demand >= 0.25 ? fmtHM(W.demand) : "nothing planned yet"}${W.headline ? " · " + esc(W.headline) : ""}</span></button>
+      <span class="cr2-wt"><b class="lv${W.levelIdx}">${LV_WORD[W.levelIdx]}</b> · ${W.demand >= 0.25 ? fmtHM(W.demand) : "nothing planned yet"}${W.headline ? " · " + esc(W.headline) : ""}${esc(hardDayTxt(W))}</span></button>
       ${W.levelIdx >= 3 ? `<button type="button" class="btn small" data-act="cr-week" data-id="${W.start}">See This Week</button>` : ""}</li>`; }).join("");
   const toggle = `<div class="segb cr2-range" role="group" aria-label="Weeks shown"><button type="button" data-act="cr-all" aria-pressed="${!ui.crAll}"${ui.crAll ? "" : " disabled"}>Next 6 Weeks</button><button type="button" data-act="cr-all" aria-pressed="${!!ui.crAll}"${ui.crAll ? " disabled" : ""}>Whole Term</button></div>`;
-  return `<section class="cr cr2" aria-label="Crunch Forecast"><div class="view-head cr-head">${toggle}</div>
+  return `<section class="cr cr2" aria-label="Crunch Forecast"><div class="view-head cr-head">${toggle}</div>${overNote(m)}
     <div class="cr2-top">${thisWeek}${chart}</div>
     ${coming ? `<section class="c2-card2 cr2-coming"><h3 class="fsec">Coming Weeks<span class="spacer"></span><span class="mini">${/* a mouse clicks the week; "tap" read wrong on a computer */ matchMedia("(pointer:coarse)").matches ? "tap" : "click"} a week for details</span></h3><ul>${coming}</ul></section>` : ""}
-    ${est}
+    ${est}${learnNote(m)}
     <details class="cr2-days"${ui.crDays ? " open" : ""}><summary>Day by Day</summary>${grid}</details>${help}</section>`;
 }
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("cr2-days")) ui.crDays = d.open; }, true);
@@ -608,8 +651,10 @@ function previewHtml(ws, moves){
   const bw = before.weeks.find(w => w.start === ws), aw = after.weeks.find(w => w.start === ws);
   const i0 = Math.max(0, before.weeks.findIndex(w => w.start === ws) - 2), near = before.weeks.slice(i0, i0 + 6).filter(w => !w.past);
   const ws2 = (model) => near.map(w => model.weeks.find(x => x.start === w.start)).filter(Boolean).map(w => weekBlock(w)).join("");
-  return `<div class="cr-pv" aria-live="polite"><div><span class="lab">Week of ${esc(fmtShort(ws))}, now: ${LV_WORD[bw.levelIdx]} (${ratioText(bw.score)}), busiest day ${ratioText(bw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(before, bw.days)}</div></div>
-    <div><span class="lab">After pulling ${moves.length === 1 ? "it" : "these"} forward: ${LV_WORD[aw.levelIdx]} (${ratioText(aw.score)}), busiest day ${ratioText(aw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(after, aw.days)}</div></div>
+  // the week's load as the rest of the sheet shows it (work over the time there is), not the model's raw score
+  const loadOf = w => w && w.capacity > 0 ? w.demand / w.capacity : (w ? w.score : 0);
+  return `<div class="cr-pv" aria-live="polite"><div><span class="lab">Week of ${esc(fmtShort(ws))}, now: ${LV_WORD[bw.levelIdx]} (${ratioText(loadOf(bw))}), busiest day ${ratioText(bw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(before, bw.days)}</div></div>
+    <div><span class="lab">After pulling ${moves.length === 1 ? "it" : "these"} forward: ${LV_WORD[aw.levelIdx]} (${ratioText(loadOf(aw))}), busiest day ${ratioText(aw.peak)}</span><div class="cr-strip" style="margin-top:4px">${stripOf(after, aw.days)}</div></div>
     <div><span class="lab">Nearby weeks, now</span><div class="cr-strip wks" style="--n:${near.length};margin-top:4px">${ws2(before)}</div></div>
     <div><span class="lab">Nearby weeks, after</span><div class="cr-strip wks" style="--n:${near.length};margin-top:4px">${ws2(after)}</div></div></div>`;
 }
@@ -675,10 +720,16 @@ function showSheet(){
   const dayEx = offDay ? `<p class="mini" style="margin:0">${D.due.length ? "No study time is planned on this day off. What's due still is, so it's listed below." : "No study time is planned on this day off. Work for what's coming up goes to the days around it."} <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : isDay ? `<p class="mini" style="margin:0">${dayIsOff(D.date) ? "" : D.capacity < (D.cap0 != null ? D.cap0 : dailyHours()) - 0.05 ? `Classes or events leave about ${fmtHM(D.capacity)} of study time. ` : ""}Load ${fmtHM(D.demand)} against ${fmtHM(D.capacity)} of study time. <button type="button" class="link-btn" data-act="cr-week" data-id="${ws}">See the Whole Week</button></p>` : `<p class="mini" style="margin:0">${W.demand > 0 ? `About ${fmtHM(W.demand)} of work and deadline pressure against` : "No work or deadline pressure, with"} ${fmtHM(W.capacity)} of study time.${W.peakDay ? ` The busiest day is ${esc(dayWord(W.peakDay))} at ${ratioText(W.peak)}.` : ""}</p>`;
   // the level can come from big deadlines rather than hours (W.major in build): say so, so "Heavy" next to "fits" makes sense
   const whyHtml = (() => {
-    if (isDay || W.past || !(W.levelIdx > W.hoursLevel)) return "";
-    const big = {}; Object.keys(W.counts).forEach(c => { if ((C.PROF[c] || {}).major) big[c] = W.counts[c]; });
-    const what = C.phrase(big), n = Object.keys(big).reduce((s, c) => s + big[c], 0);
-    return `<p class="cr3-why">${LV_WORD[W.levelIdx]} because ${esc(what)} ${n === 1 ? "lands" : "land"} this week${W.demand <= W.capacity + 0.25 ? ", even though the hours fit" : `, more than the hours alone (${LV_WORD[W.hoursLevel]}) suggest`}.</p>`;
+    if (isDay || W.past) return "";
+    const out = [];
+    if (W.levelIdx > W.hoursLevel) {
+      const big = {}; Object.keys(W.counts).forEach(c => { if ((C.PROF[c] || {}).major) big[c] = W.counts[c]; });
+      const k = Object.keys(big).reduce((s, c) => s + big[c], 0), n = W.major || k, what = k === n ? C.phrase(big) : `${n} big deadlines`;
+      out.push(`${LV_WORD[W.levelIdx]} because ${what} ${n === 1 ? "lands" : "land"} this week, on top of the hours (${LV_WORD[W.hoursLevel]} on their own).`);
+    }
+    if (W.hardDay) out.push(`The hours fit this week, but ${dayWord(W.hardDay)} is one hard day, at ${ratioText(W.peak)} your study time. Moving a little of it to a lighter day helps most.`);
+    if (W.ownLevel != null && W.ownLevel > W.levelIdx) out.push(`${LV_WORD[W.ownLevel]} on its hours alone, but you're over your study time most weeks, so it's ranked against your usual week.`);
+    return out.map(x => `<p class="cr3-why">${esc(x)}</p>`).join("");
   })();
   const LV_COL = ["#4C9BE8", "#3FA866", "#D9A21B", "#E8833A", "#D3352A"], dem = isDay ? D.demand : W.demand, cap = isDay ? D.capacity : W.capacity;
   // the line under the title stays short (it ran to "…" on a busy week): how many things are due; the full list is under
@@ -704,19 +755,26 @@ function openWeek(ws, o){
   showSheet(); return true;
 }
 function openDay(d){ SH = {kind: "day", key: d, pv: null, focus: false}; showSheet(); }
-dlg.addEventListener("close", () => { SH = null; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".cr-sheet")) return; SH = null; });   // (another sheet's close: sheetGone, 01-render)
 
 /* Moving work */
 function changeFor(mv){
   const t = state.tasks[mv.id]; if (!t) return null;
   const n = clone(t);
-  if (mv.mode === "start") n.start = mv.to; else { n.due = mv.to; if (n.start && n.start > n.due) n.start = n.due; }
+  // Pulling work forward on a task with no start date of its own: it's open in Today's Plan already, and a start date would hide
+  // it until then (later, not sooner). The forecast keeps the new date as workFrom instead; a start date the student set moves
+  if (mv.mode === "start") { if (/^\d{4}-\d{2}-\d{2}$/.test(t.start || "") && t.start > todayISO()) n.start = mv.to; else n.workFrom = mv.to; } else { n.due = mv.to; if (n.start && n.start > n.due) n.start = n.due; }
   return {kind: "task", id: t.id, after: n};
 }
-function applyMoves(moves){
+function applyMoves(moves, ws){
   const ch = moves.map(changeFor).filter(Boolean); if (!ch.length) return;
   const one = moves.length === 1 ? moves[0] : null, t = one && state.tasks[one.id];
-  const label = one ? (one.mode === "start" ? `“${t.title}” now starts ${fmtShort(one.to)}` : `Moved “${t.title}” to ${fmtShort(one.to)}`) : `Pulled ${ch.length} tasks forward`;
+  let label = one ? (one.mode === "start" ? `“${t.title}” now starts ${fmtShort(one.to)}` : `Moved “${t.title}” to ${fmtShort(one.to)}`) : `Pulled ${ch.length} tasks forward`;
+  // what it did to the week: lighter, or still as heavy (then say so, so it isn't pulled forward again and again)
+  try {
+    const inp = inputCur(), a = ws && C.build(inp).weeks.find(w => w.start === ws), b = ws && C.build(Object.assign({}, inp, {tasks: C.applyMoves(inp.tasks, moves)})).weeks.find(w => w.start === ws);
+    if (a && b) label += b.levelIdx < a.levelIdx ? `. That week is now ${LV_WORD[b.levelIdx]}, down from ${LV_WORD[a.levelIdx]}` : b.levelIdx >= 3 ? `. That week is still ${LV_WORD[b.levelIdx]}: most of it can't move earlier` : "";
+  } catch (e) {}
   if (dlg.open) dlg.close();
   applyChanges(ch, label);
   crunchHush(3);
@@ -737,8 +795,13 @@ hook("act", (act, el) => {
       return true;
     }
     case "cr-cancel": if (SH) { SH.pv = null; showSheet(); } return true;
-    case "cr-move": { const mv = C.moveFor(inputCur(), el.dataset.ws, id); if (!mv) { toast("No earlier date helps here"); return true; } applyMoves([mv]); return true; }
-    case "cr-apply": { const moves = SH && SH.pv && SH.pv.length ? SH.pv : C.suggest(inputCur(), {weekStart: el.dataset.ws, max: 3}).moves; applyMoves(moves); return true; }
+    case "cr-move": { const mv = C.moveFor(inputCur(), el.dataset.ws, id); if (!mv) { toast("No earlier date helps here"); return true; } applyMoves([mv], el.dataset.ws); return true; }
+    case "cr-apply": { const moves = SH && SH.pv && SH.pv.length ? SH.pv : C.suggest(inputCur(), {weekStart: el.dataset.ws, max: 3}).moves; applyMoves(moves, el.dataset.ws); return true; }
+    case "cr-hours": {   // Settings, on its Study section, with Study Hours per Day focused
+      if (dlg.open) dlg.close(); menuSheet();
+      setTimeout(() => { const c = document.querySelector('dialog[open] .us-cat[data-us="study"]'); if (c) c.click(); const i = document.querySelector("#dailyIn"); if (i) { try { i.scrollIntoView({block: "center"}); } catch (e) {} i.focus(); } }, 80);
+      return true;
+    }
     case "cr-open": {
       const ws = id || ""; if (dlg.open) dlg.close();
       ui.tab = "crunch"; render(); window.scrollTo(0, 0);

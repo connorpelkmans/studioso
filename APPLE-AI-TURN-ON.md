@@ -23,7 +23,8 @@ its own. If anything looks wrong later, step 7's switches send every job back to
    `com.studyboardapp.studyboard` > Capabilities (or the Capability Requests tab) > **Private Cloud Compute** (or similar: Apple's
    email calls it "Access to models on Private Cloud Compute") > Save. Then in Xcode,
    App target > Signing & Capabilities > **+ Capability > Private Cloud Compute** (with automatic signing, Xcode makes a new profile
-   with it). The build fails to sign until this is done, because the entitlement is now in the app's entitlements.
+   with it). `ios:stage` can't add this for you: without it the app still builds and uploads, but never uses Apple's cloud model.
+   `npm run ios:stage` and `npm run ios:upload` both say when it's missing; `node scripts/ios-apple-cloud.js` checks it on its own.
 4. **Build for TestFlight** with Xcode 27: `npm run ios:stage`, then archive and upload as usual (`npm run ios:upload`).
 5. **Test on a real iPhone** (15 Pro or newer, iOS 27, Apple Intelligence on), signed in as a paid Pro account. Until step 7 nothing
    changes, so turn `apple_pro` on (step 7) while you test, then off again until step 6 is done.

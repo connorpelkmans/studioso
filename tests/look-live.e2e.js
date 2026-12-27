@@ -103,14 +103,25 @@ const server = http.createServer((req, res) => {
     const np = await nc.newPage(); np.on("pageerror", e => errors.push(String(e && e.message || e)));
     await np.goto(base); await np.waitForTimeout(2500);
     const open = id => np.evaluate(id => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const s = document.createElement("button"); s.dataset.act = "shop"; document.body.appendChild(s); s.click(); s.remove(); const b = document.createElement("button"); b.dataset.act = "sbh-try"; b.dataset.kind = "skin"; b.dataset.id = id; document.body.appendChild(b); b.click(); b.remove(); }, id);
+    // the recordings are H.264 MP4s (High profile, level 3.1). Chrome, Edge and Safari play them; Playwright's own Chromium (the browser
+    // in CI) has no H.264, like some Linux builds of Chromium, and there the video fails to load, is taken away, and the still stays
+    const h264 = await np.evaluate(() => !!document.createElement("video").canPlayType('video/mp4; codecs="avc1.64001F"'));
+    await np.evaluate(() => { window.__vSeen = 0; new MutationObserver(m => m.forEach(r => r.addedNodes.forEach(x => { if (x.nodeName === "VIDEO") window.__vSeen++; }))).observe(document.body, {childList: true, subtree: true}); });
     await open("ocean");
-    await np.waitForSelector(".sbh-stage video.sc-loop.on", {timeout: 15000});
-    const v1 = await np.evaluate(() => { const v = document.querySelector(".sbh-stage video.sc-loop"); return {src: v.getAttribute("src"), t: v.currentTime, muted: v.muted, loop: v.loop, live: !!document.querySelector(".sbh-stage .sc-live")}; });
-    await np.waitForTimeout(800);
-    const t2 = await np.evaluate(() => document.querySelector(".sbh-stage video.sc-loop").currentTime);
-    ok(/^stills\/loop\/ocean-[ld]\.mp4$/.test(v1.src) && v1.muted && v1.loop && !v1.live && t2 > v1.t, "without the theme's pack, its recorded loop plays (muted, looping): " + JSON.stringify(v1));
-    await np.evaluate(() => { window.__v = document.querySelector(".sbh-stage video.sc-loop"); const b = document.createElement("button"); b.dataset.act = "sbh-slot"; b.dataset.id = "card"; document.body.appendChild(b); b.click(); b.remove(); }); await np.waitForTimeout(400);
-    ok(await np.evaluate(() => document.querySelector(".sbh-stage video.sc-loop") === window.__v && !window.__v.paused), "a pick redrawing the preview keeps the same video playing");
+    if (h264) {
+      await np.waitForSelector(".sbh-stage video.sc-loop.on", {timeout: 15000});
+      const v1 = await np.evaluate(() => { const v = document.querySelector(".sbh-stage video.sc-loop"); return {src: v.getAttribute("src"), t: v.currentTime, muted: v.muted, loop: v.loop, live: !!document.querySelector(".sbh-stage .sc-live")}; });
+      await np.waitForTimeout(800);
+      const t2 = await np.evaluate(() => document.querySelector(".sbh-stage video.sc-loop").currentTime);
+      ok(/^stills\/loop\/ocean-[ld]\.mp4$/.test(v1.src) && v1.muted && v1.loop && !v1.live && t2 > v1.t, "without the theme's pack, its recorded loop plays (muted, looping): " + JSON.stringify(v1));
+      await np.evaluate(() => { window.__v = document.querySelector(".sbh-stage video.sc-loop"); const b = document.createElement("button"); b.dataset.act = "sbh-slot"; b.dataset.id = "card"; document.body.appendChild(b); b.click(); b.remove(); }); await np.waitForTimeout(400);
+      ok(await np.evaluate(() => document.querySelector(".sbh-stage video.sc-loop") === window.__v && !window.__v.paused), "a pick redrawing the preview keeps the same video playing");
+    } else {
+      console.log("# this browser can't play H.264, so the recorded loop can't play here: checking that the still stays instead");
+      await np.waitForFunction(() => window.__vSeen > 0 && !!document.querySelector(".sbh-stage .sp-art") && !document.querySelector(".sbh-stage video"), null, {timeout: 15000});
+      await np.waitForTimeout(400);
+      ok(await np.evaluate(() => !document.querySelector(".sbh-stage video") && !document.querySelector(".sbh-stage .sc-live") && !!document.querySelector(".sbh-stage .sp-art img")), "without the theme's pack, in a browser that can't play the recording it's tried, taken away, and the still stays");
+    }
     // with animations off, the still alone
     await np.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "sbh-go"; b.dataset.id = "home"; document.body.appendChild(b); b.click(); b.remove(); });
     await np.evaluate(() => { window.__sbSync.state.settings.style = Object.assign({}, window.__sbSync.state.settings.style, {motion: false}); });

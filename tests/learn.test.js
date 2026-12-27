@@ -27,6 +27,7 @@ const right = (g, e) => L.check(g, e).ok;
 ok(right("Mitochondria", "mitochondria") && right("  MITOCHONDRIA ", "Mitochondria"), "case and spaces don't count");
 ok(right("cafe", "Café") && right("Eriksson", "Erikssön"), "accents don't count");
 ok(L.check("mitocondria", "Mitochondria").ok && L.check("mitocondria", "Mitochondria").close, "one letter off on a long word is right, marked close");
+ok(right("しゅう", "シュウ") && right("ダイ", "だい") && right("ｼｭｳ", "しゅう") && !right("だい", "シュウ"), "kana typed in the other script, or half width, is right");
 ok(right("holds th dna", "Holds the DNA") && right("HOLDS TH DNA", "Holds the DNA"), "a typo in a little word is still a small typo");
 ok(!right("mitoxxxxdria", "Mitochondria"), "more than a small typo is a miss");
 ok(!right("cat", "car") && !right("ab", "ac"), "short answers must be exact");
@@ -141,4 +142,8 @@ L.sync(R, fewer);
 ok(!R.items[q.id] && !R.order.includes(q.id) && !R.cur && R.items.z && R.order[R.order.length - 1] === "z" && !R.round.queue.includes(q.id), "the deck changed: a deleted card leaves the session, a new card joins as New");
 ok(L.counts(R).total === 11, "counts follow the deck");
 
+// a flipped sign or operator isn't a typo; hyphens in words still are forgiven; emoji answers compare as they are
+ok(!right("x+2y", "x-2y") && !right("2x-3", "2x+3") && !right("a*b", "a/b") && right("2x+3", "2x + 3"), "a different operator is a different answer");
+ok(right("self esteem", "self-esteem"), "a hyphen left out of a word is still right");
+ok(right("🙂", "🙂") && !right("🙁", "🙂") && !right("", "🙂"), "emoji answers compare as they are");
 console.log(`learn.test: ${n} checks passed`);

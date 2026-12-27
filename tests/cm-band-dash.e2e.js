@@ -66,17 +66,17 @@ function SEED(PACK){
     await ctx.addInitScript(seed => { window.__SB_TEST = true; window.__SB_ADULT = true; localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); }, SEED(PACK));
     const page = await open(ctx);
     await act(page, "cm-open", "c2", {kind: "course", map: "m1"}); await page.waitForSelector(".cm-edge.ln-dashed"); await page.waitForTimeout(300);
-    const r = await page.evaluate(() => [...document.querySelectorAll(".cm-edge.pk-e")].map(g => ({cls: g.getAttribute("class"), band: g.querySelector(".cm-line").getAttribute("style") || "",
+    const r = await page.evaluate(() => [...document.querySelectorAll(".cm-edge.pk-e")].map(g => ({cls: g.getAttribute("class"), band: getComputedStyle(g.querySelector(".cm-line")).strokeDasharray,   // as drawn, so the map's own rule for a dashed line counts too
       strokes: [...g.querySelectorAll('path[fill="none"]')].map(p => p.getAttribute("stroke-dasharray") || "")})));
     await ctx.close(); return {r, errs: page.errs};
   };
   const film = await run("film"), D = film.r.filter(x => /ln-(dashed|dotted)/.test(x.cls));
   ok(D.length === 3, "three dashed or dotted lines in the Film & Media style");
-  ok(D.every(x => !/stroke-dasharray/.test(x.band)), "its band stays whole on every one, thick or thin");
+  ok(D.every(x => x.band === "none"), "its band stays whole on every one, thick or thin");
   ok(D.every(x => x.strokes.length === 2 && x.strokes.every(s => s && s !== "2.5 3.5")), "its sprocket holes are what show Dashed or Dotted");
   ok(film.r.filter(x => /ln-solid/.test(x.cls)).every(x => x.strokes.every(s => s === "2.5 3.5")), "a solid line keeps its sprocket holes as drawn");
   const wood = await run("galaxy");
-  ok(wood.r.filter(x => /ln-(dashed|dotted)/.test(x.cls)).every(x => /stroke-dasharray/.test(x.band)), "a style with no strokes of its own still dashes its line");
+  ok(wood.r.filter(x => /ln-(dashed|dotted)/.test(x.cls)).every(x => x.band !== "none"), "a style with no strokes of its own still dashes its line");
   ok(!film.errs.length && !wood.errs.length, "no page errors: " + film.errs.concat(wood.errs).join(" | "));
   console.log(`cm-band-dash.e2e: ${n} passed`);
   await browser.close(); server.close();

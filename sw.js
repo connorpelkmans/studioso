@@ -33,9 +33,18 @@ const LIB_HOSTS = ["cdn.jsdelivr.net"];
 const PART = /bundle\/[^"'?\s]+\?v=[0-9a-f]+/g;
 const partsOf = html => [...new Set(String(html).match(PART) || [])].map(p => "./" + p);
 const isPart = url => url.origin === location.origin && /\?v=[0-9a-f]+$/.test(url.search) && /\/bundle\/[^/]+$/.test(url.pathname);
+// A school's filter or a Wi-Fi sign-in page can answer for the site with a web page of its own (and say all is well): one kept as the
+// app's code would leave Studyboard blank from then on, so only real code is kept
+const isCode = async r => r.ok && !/html/i.test(r.headers.get("content-type") || "") && !/^\s*</.test(await r.clone().text().then(t => t.slice(0, 200)));
+async function savePart(c, u){
+  if (await c.match(u)) return;
+  const r = await fetch(u); if (!(await isCode(r))) throw new Error("sw: " + u + " " + r.status);
+  await c.put(u, r);
+}
 async function savePage(c, res){
   const html = await res.text(), want = partsOf(html);
-  await Promise.all(want.map(async u => { if (await c.match(u)) return; const r = await fetch(u); if (!r.ok) throw new Error("sw: " + u + " " + r.status); await c.put(u, r); }));
+  if (!want.length) throw new Error("sw: not the app's page");
+  await Promise.all(want.map(u => savePart(c, u)));
   const old = await c.match("./index.html"), was = old ? partsOf(await old.text()) : [], keep = new Set(want.concat(was).map(u => new URL(u, location.href).href));
   await c.put("./index.html", new Response(html, {status: res.status, statusText: res.statusText, headers: res.headers}));
   for (const k of await c.keys()) { const u = new URL(k.url); if (isPart(u) && !keep.has(u.href)) await c.delete(k); }
@@ -51,9 +60,12 @@ const unredirect = async r => r && r.redirected ? new Response(await r.blob(), {
 self.addEventListener("install", e => {
   e.waitUntil((async () => {
     const c = await caches.open(CACHE);
-    await Promise.all(CORE.map(async u => { const r = await fetch(u, {cache: "reload"}); if (!r.ok) throw new Error("sw: " + u + " " + r.status); await c.put(u, await unredirect(r)); }));
-    const page = await c.match("./index.html");
-    if (page) await c.addAll(partsOf(await page.text()));
+    // the new page is saved last, once all it needs is here: the version already on this device goes on opening offline until then
+    const pages = await Promise.all(CORE.map(async u => { const r = await fetch(u, {cache: "reload"}); if (!r.ok) throw new Error("sw: " + u + " " + r.status); return [u, await unredirect(r)]; }));
+    const want = await Promise.all(pages.map(async ([u, r]) => partsOf(await r.clone().text())));
+    if (want.some(w => !w.length)) throw new Error("sw: not the app's page");
+    await Promise.all([...new Set([].concat(...want))].map(u => savePart(c, u)));
+    for (const [u, r] of pages) await c.put(u, r);
     await Promise.all(OPTIONAL.map(u => c.add(u).catch(() => {})));
     await self.skipWaiting();
   })());
@@ -96,7 +108,7 @@ self.addEventListener("fetch", e => {
       const c = await caches.open(CACHE), hit = await c.match(req);
       if (hit) return hit;
       const r = await fetch(req);
-      if (r.ok && r.type === "basic") e.waitUntil(c.put(req, r.clone()));
+      if (r.ok && r.type === "basic") { const k = r.clone(); e.waitUntil((async () => { if (await isCode(k)) await c.put(req, k); })().catch(() => {})); }
       return r;
     })());
     return;

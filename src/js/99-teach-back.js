@@ -20,7 +20,20 @@ const CONF = {weak: "Shaky", ok: "OK", strong: "Strong"};
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 const clip = (s, n) => { s = String(s == null ? "" : s).replace(/\s+/g, " ").trim(); return s.length > n ? s.slice(0, n - 1).replace(/\s\S*$/, "") + "…" : s; };
 const SRC = () => (DESK ? null : window.SpeechRecognition || window.webkitSpeechRecognition || null);
-const DRAFT = new Map(), DRAFT_A = new Map(), LAST = new Map();
+const LAST = new Map();
+/* What's typed and not checked yet, by exam and topic, with the questions it answers: kept on this device for 30 days, so closing
+   the tab halfway doesn't lose it. Gone once it's checked. (DMEM: where this browser won't store it, kept until the page closes) */
+const DKEY = "studyboard:tbDraft"; let DMEM = null;
+const drafts = () => { let o = DMEM; if (!o) try { o = JSON.parse(localStorage.getItem(DKEY) || "{}") || {}; } catch (e) { o = {}; } return Object.fromEntries(Object.entries(o).filter(x => x[1] && Date.now() - x[1].at < 30 * 864e5)); };
+function draftPut(k, d){ const a = drafts(); delete a[k]; if (d) a[k] = d; Object.keys(a).sort((x, y) => a[y].at - a[x].at).slice(12).forEach(x => delete a[x]); try { localStorage.setItem(DKEY, JSON.stringify(a)); DMEM = null; } catch (e) { DMEM = a; } }
+// what's on the exam was changed, so the questions are written again (an answer stays with its question where that one comes back)
+window.addEventListener("pagehide", () => { try { keepDraft(); } catch (e) {} });
+const draftMoved = k => { const d = drafts()[k]; if (d && d.qs) draftPut(k, Object.assign(d, {moved: true})); };
+function keepDraft(){
+  const me = TB; if (!me || me.res) return; clearTimeout(me.dt);
+  const typed = me.qs ? me.ans.some(a => String(a || "").trim()) : !!me.text.trim();
+  draftPut(me.exId + "|" + me.topicId, typed ? {at: Date.now(), text: me.text, ans: me.ans.slice(), qs: me.qs} : null);
+}
 const qsDrop = k => { const a = qsAll(); delete a[k]; try { localStorage.setItem(QKEY, JSON.stringify(a)); } catch (e) {} };
 let TB = null;
 
@@ -31,7 +44,7 @@ const noteName = n => { try { return SBPREP.EXAMPREP.headingsOf(n.text)[0] || St
 function liveLinks(t){
   const out = [];
   (t.links || []).forEach(l => {
-    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && (!ids || ids.has(c.id)))}); }
+    if (l.k === "deck" && state.decks[l.id]) { const d = state.decks[l.id], ids = l.cardIds && l.cardIds.length ? new Set(l.cardIds) : null; out.push({k: "deck", id: d.id, title: d.name, cards: d.cards.filter(c => !c.draft && !c.suspended && (!ids || ids.has(c.id)))}); }
     else if (l.k === "note" && state.notes[l.id] && !state.notes[l.id].archived) out.push({k: "note", id: l.id, title: noteName(state.notes[l.id])});
     else if (l.k === "file" && state.files[l.id]) out.push({k: "file", id: l.id, title: state.files[l.id].name});
   });
@@ -46,7 +59,7 @@ function studiedDecks(ex){
   const to = ex.due < todayISO() ? ex.due : todayISO(), from = addDays(ex.due, -STUDY_DAYS), cid = ex.courseId || "";
   const off = new Set(ex.scope && Array.isArray(ex.scope.off) ? ex.scope.off : []);
   return Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived && !off.has("deck:" + d.id)).map(d => {
-    const cards = (d.cards || []).filter(c => !c.draft && c.last && c.last >= from && c.last <= to);
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended && c.last && c.last >= from && c.last <= to);
     // Studyboard quizzes taken in those two weeks: their questions, the most-missed first
     const quizzes = (d.aiQuizzes || []).filter(q => (q.results || []).some(r => { const day = dayOf(r && r.at); return day && day >= from && day <= to; }) && (q.questions || []).length)
       .map(q => ({q, questions: q.questions.filter(x => x && x.stem).slice().sort((a, b) => (b.miss || 0) - (a.miss || 0))}));
@@ -93,7 +106,7 @@ function examLinks(t, ex){
   let on = []; try { on = evidence(ex).on; } catch (e) { on = []; }
   on.forEach(i => {
     if (have.has(i.k + ":" + i.id) || off.has(i.k + ":" + i.id) || taken.has(i.k + ":" + i.id)) return;
-    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
+    if (i.k === "deck") { const d = state.decks[i.id]; if (!d) return; const all = (d.cards || []).filter(c => !c.draft && !c.suspended), cs = free(d.id, about({front: d.name}) ? all : all.filter(about)); if (cs.length) { extra.push({k: "deck", id: d.id, title: d.name, cards: cs.slice(0, 60), onExam: true}); have.add("deck:" + d.id); } }
     else if ((i.k === "note" || i.k === "file") && about({front: i.title})) { extra.push({k: i.k, id: i.id, title: i.title, onExam: true}); have.add(i.k + ":" + i.id); }
   });
   return own.concat(extra);
@@ -185,17 +198,19 @@ async function check(){
   readIn();
   const words = (me.qs ? me.ans.join(" ") : me.text).trim().split(/\s+/).filter(Boolean).length;
   if (words < 12) { me.msg = me.qs ? "Say a bit more: a sentence or two for each question, as if teaching a friend." : "Say a bit more: a few sentences, as if teaching a friend who missed the class."; draw(); return; }
-  if (!aiReady("teach")) { DRAFT.set(key(), me.text); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
+  if (!aiReady("teach")) { keepDraft(); const back = [me.exId, me.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
   // going back to change answers before marking them doesn't take the free check twice
   const paid = selfMode() && me.paid;
-  if (spent(me.exId) && !paid) { DRAFT.set(key(), me.text); upsell(me.exId); return; }
-  // the free plan's free check is taken on the server before the AI starts; a failed one is given back only by the AI Worker
-  let took = false;
-  if (locked(me.exId) && !paid) { if (me.busy) return; DRAFT.set(key(), me.text); me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) { draw(); return; } took = true; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); }
+  if (spent(me.exId) && !paid) { keepDraft(); upsell(me.exId); return; }
+  // the free plan's free check: on this device's AI (the student marks their own answers) it's taken before they start marking;
+  // with any other AI it's taken once the AI has checked it (below), so a failed or cancelled check costs nothing
+  const takeFree = async () => { if (!locked(me.exId) || paid) return true; me.busy = true; const ok = await PLAN.takeRun("teach", me.exId); me.busy = false; if (!ok) return false; me.paid = true; dlg.addEventListener("close", () => { try { render(); } catch (e) {} }, {once: true}); return true; };
+  if (me.busy) return; keepDraft();
   micStop();
   // the AI on this device: the student checks themselves against their material (selfMode)
   if (selfMode()) {
     if (!me.qs) { me.msg = `Add cards or notes to ${t.name} to check yourself against them.`; draw(); return; }
+    if (!(await takeFree())) { draw(); return; }
     me.self = {marks: me.qs.map((q, i) => (me.self && me.self.marks[i]) || "")}; me.msg = ""; draw();
     const f = me.el && me.el.querySelector(".tb-self .tb-mk"); if (f && f.focus) f.focus(); return;
   }
@@ -220,14 +235,18 @@ async function check(){
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n${items.length ? `<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?(sources|explanation)>/gi, " ")}\n</sources>\n\n` : ""}<explanation>\n${me.text.trim().slice(0, long).replace(/<\/?(sources|explanation)>/gi, " ")}\n</explanation>`}]});
     if (me.dropped) return;
     const got = parse(r && r.data, items, M);
-    // material about another topic: no score, nothing recorded, and the sheet says how to fix it
-    if (!me.general && got.fit === "no") { me.mis = {about: got.about}; done(); return; }
+    // material about another topic: no score, nothing recorded, and the sheet says how to fix it (and no free check is used)
+    // (not over and over, though: PLAN.freeFail counts the third in a row as the free check)
+    if (!me.general && got.fit === "no") { if (locked(me.exId) && !me.paid && PLAN.freeFail) { await PLAN.freeFail("teach", me.exId, {tool: "teach"}); if (me.dropped) return; } me.mis = {about: String(got.about || "").slice(0, 200)}; done(); return; }
+    // the check worked: the free plan's free check is taken now (if it can't be, takeRun says why and the result isn't shown)
+    if (!(await takeFree())) { done(); return; }
+    if (me.dropped) return;
     me.res = Object.assign(got, {general: me.general, at: Date.now(), text: me.text, ans: me.ans.slice(), unread, pro: aiCfg("teach").provider === "studyboard"});
-    LAST.set(kk, me.res); DRAFT.set(kk, me.text);
+    LAST.set(kk, me.res); draftPut(kk, null);
     try { record(me); } catch (e) {}
     try { finishSession(me); } catch (e) {}
   } catch (e) {
-    // (a failed job's free use is given back by the AI Worker, not from here: PLAN.refundRun)
+    // (nothing to give back: the free check is taken only once the AI has checked it)
     if (me.dropped) return;
     me.msg = e && e.code === "cancelled" ? "" : (e && e.message) || "The AI couldn't check that right now. Try again.";
   }
@@ -247,7 +266,7 @@ function selfDone(){
     right: got.map(x => ({point: x.q, src: src(x.ref)})),
     missed: items.filter(x => x.mark !== "got").map(x => ({point: x.q, kind: x.mark === "part" ? "part" : "missed", src: src(x.ref), front: x.q, back: x.ref && x.ref.body ? x.ref.body : ""}))};
   me.self = null;
-  LAST.set(me.exId + "|" + me.topicId, me.res); DRAFT.set(me.exId + "|" + me.topicId, me.text);
+  LAST.set(me.exId + "|" + me.topicId, me.res); draftPut(me.exId + "|" + me.topicId, null);
   try { record(me); } catch (e) {}
   try { finishSession(me); } catch (e) {}
   draw();
@@ -271,7 +290,7 @@ function scopeItems(ex){
   const recent = new Set(studiedDecks(Object.assign({}, ex, {scope: null})).map(x => x.d.id));
   const why = d => d && W.prev && d < W.prev.due ? `from before ${W.prev.title}` : d ? `from before ${fmtDay(W.from)}` : "";
   Object.values(state.decks || {}).filter(d => (d.courseId || "") === cid && !d.archived).forEach(d => {
-    const cards = (d.cards || []).filter(c => !c.draft); if (!cards.length) return;
+    const cards = (d.cards || []).filter(c => !c.draft && !c.suspended); if (!cards.length) return;
     const made = dayOf(d.created), lasts = cards.map(c => c.last).filter(Boolean), dated = !!made || lasts.length > 0, inside = inW(made) || lasts.some(inW);
     const lately = recent.has(d.id);
     out.push({k: "deck", id: d.id, title: d.name, meta: plural(cards.length, "card") + (lately ? " · studied in the last 2 weeks" : ""), on: lately || inside || !dated, why: lately || inside || !dated ? "" : why(lasts.sort().pop() || made), lately});
@@ -290,7 +309,13 @@ function evidence(ex){
   const strong = !!((sc && sc.guide) || String(ex.notes || "").trim().length > 20 || (ex.checklist || []).length);
   return {strong, medium: mine.length > 0 || studiedDecks(ex).length > 0, on: mine, items, W, sure: !!sc};
 }
-function scopeSheet(exId, then, paste){
+// asked before a first check: skipped for today (Skip for Now), and not asked on the day the plan was made, when its topics were just chosen
+const SKIP_LS = "studyboard:tbScope";
+const skips = () => { try { const o = JSON.parse(localStorage.getItem(SKIP_LS) || "{}"); return o && o.d === todayISO() && Array.isArray(o.ids) ? o.ids : []; } catch (e) { return []; } };
+const skipped = ex => { const at = ex.prep && Number(ex.prep.createdAt); return (!!at && iso(new Date(at)) === todayISO()) || skips().includes(ex.id); };
+const skipToday = id => { try { localStorage.setItem(SKIP_LS, JSON.stringify({d: todayISO(), ids: skips().concat(id)})); } catch (e) {} };
+// first: it's in the way of a check the student asked for, so it can be skipped, and the check goes on
+function scopeSheet(exId, then, paste, first){
   const ex = state.tasks[exId]; if (!ex) return;
   const {W, items} = scopeItems(ex), sc = ex.scope || {}, off = new Set(sc.off || []), on = new Set(sc.on || []), c = typeof courseOf === "function" ? courseOf(ex.courseId) : null;
   const since = W.prev ? `since ${esc(W.prev.title)} (${esc(fmtDay(W.prev.due))})` : W.cum ? "this term" : W.from ? `since ${esc(fmtDay(W.from))}` : "this term";
@@ -305,7 +330,7 @@ function scopeSheet(exId, then, paste){
     ${items.length ? `<ul class="tb-sc-list">${items.map(i => `<li><label><input type="checkbox" data-sc="${esc(i.k + ":" + i.id)}"${ticked(i) ? " checked" : ""}><span class="tb-sc-k">${IC[i.k]}</span><span class="tb-sc-t"><b>${esc(i.title)}</b><span class="mini">${esc(i.meta)}${i.why ? " · " + esc(i.why) : ""}</span></span></label></li>`).join("")}</ul>` : ""}
     <details class="tb-sc-guide"${paste || sc.guide || !items.length ? " open" : ""}><summary>Paste Study Guide</summary>
       <label class="f"><span class="mini">The study guide or review sheet from your teacher: the surest way to know what's on the exam.</span><textarea id="tbGuide" rows="6" maxlength="8000" placeholder="Paste the topics, chapters or review questions…">${esc(sc.guide || "")}</textarea></label></details>
-  </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
+  </div><div class="sheet-foot">${first ? `<button type="button" class="btn" id="tbSkip">Skip for Now</button>` : `<button type="button" class="btn" data-act="close">Not Now</button>`}<span class="spacer"></span><button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
     const box = dlg.querySelector(".tb-scope"), cur = state.tasks[exId]; if (!box || !cur) return;
     const offL = [], onL = [];
     box.querySelectorAll("[data-sc]").forEach(i => { const it = items.find(x => x.k + ":" + x.id === i.dataset.sc); if (!it) return; if (!i.checked) { if (it.on) offL.push(i.dataset.sc); } else if (!it.on) onL.push(i.dataset.sc); });
@@ -316,6 +341,7 @@ function scopeSheet(exId, then, paste){
     if (adds.length && window.SBPREP && SBPREP.addToPlan) SBPREP.addToPlan(exId, adds);
     if (then) setTimeout(then, 0);
   });
+  const sk = dlg.querySelector("#tbSkip"); if (sk) sk.addEventListener("click", () => { skipToday(exId); dlg.close(); setTimeout(then, 0); });
   const form = dlg.querySelector(".tb-scope"), ta = form && form.querySelector("#tbGuide"), slot = form && form.querySelector("#tbSugT");
   if (ta && slot) { let tm = 0; const paint = () => { const off = new Set([...slot.querySelectorAll("[data-st]")].filter(i => !i.checked).map(i => i.dataset.st)), names = guideTopics(ta.value, plan);
       slot.innerHTML = names.length ? `<p class="mini tb-sc-new">From your study guide, not in your plan yet:</p><ul class="tb-sc-list">${names.map(n => `<li><label><input type="checkbox" data-st="${esc(n)}"${off.has(n) ? "" : " checked"}><span class="tb-sc-k">Topic</span><span class="tb-sc-t"><b>${esc(n)}</b><span class="mini">adds it to your Prep Plan</span></span></label></li>`).join("")}</ul>` : ""; };
@@ -421,7 +447,7 @@ async function makeQs(me){
 }
 // the answers, read from the sheet into TB (one box, or one per question), and put together for the check
 // write (or fetch the saved) questions for the open sheet, then redraw
-function kickQs(after){ if (!TB || TB.res || TB.qs) return; const me = TB, pr = makeQs(me); if (me.qBusy || me.qs) draw(); pr.then(() => { if (TB === me) { draw(); if (after) after(); } }); }
+function kickQs(after){ if (!TB || TB.res || TB.qs) return; const me = TB, pr = makeQs(me); if (me.qBusy || me.qs) draw(); pr.then(() => { if (me.old && me.qs) { const o = me.old; me.old = null; me.ans = me.qs.map((q, i) => { const k = o.qs.findIndex(x => x.q === q.q); return me.ans[i] || (k >= 0 ? o.ans[k] : "") || ""; }); compose(me); } if (TB === me) { draw(); if (after) after(); } }); }
 function compose(me){ me.text = me.qs ? me.qs.map((q, i) => `Question ${i + 1}: ${q.q}\nAnswer: ${String(me.ans[i] || "").trim() || "(no answer)"}`).join("\n\n") : me.text; }
 function readIn(){
   if (!TB || TB.res || !TB.el) return;
@@ -435,10 +461,16 @@ function readIn(){
 function record(me){
   const ex = state.tasks[me.exId], t = ex && findTopic(ex, me.topicId), R = me.res; if (!t || !R) return;
   const tot = R.right.length + R.missed.length; if (!tot) return;
-  const ne = clone(ex), nt = findTopic(ne, me.topicId), was = t.conf || "ok";
+  const ne = clone(ex), nt = findTopic(ne, me.topicId);
   ne.tbChecks = Object.assign({}, ne.tbChecks || {}, {[t.id]: {at: Date.now(), right: R.right.length, total: tot, conf: R.conf, general: !!R.general, self: !!R.self}});
   nt.conf = R.conf; if (Array.isArray(ne.planTopics)) ne.planTopics = ne.prep.topics.map(x => ({name: x.name, conf: x.conf}));
-  me.was = was;
+  // the level the topic map showed before this check
+  try { me.was = SBPREP.mapOf(ex).V.find(v => v.t.id === t.id).lvl; } catch (e) { me.was = ""; }
+  // the points missed join the exam's practice pool: Quick Check asks them again, Last Look lists them. This check replaces the topic's last one
+  if (window.SBPREP && SBPREP.poolPut) {
+    ne.pool = (ne.pool || []).filter(x => !(x && x.src === "teach" && x.topicId === t.id));
+    SBPREP.poolPut(ne, R.missed.filter(m => m.front && m.back).map(m => ({q: m.front.replace(/^In your own words: /, ""), a: m.back, topicId: t.id, src: "teach", type: "short", missed: true})));
+  }
   applyChanges([{kind: "task", id: ex.id, after: normTask(ne)}], `${t.name}: ${CONF[R.conf]} on your ${ex.title} topics`);
 }
 function setConf(v){
@@ -653,7 +685,7 @@ function selfResult(body, foot, top, ex, t, R){
 function mapHtml(ex, t, R){
   const SP = window.SBPREP; if (!SP || !SP.mapOf) return "";
   const M = SP.mapOf(ex), me = M.V.find(v => v.t.id === t.id), lvl = me ? me.lvl : R.conf, nx = M.V.filter(v => v.t.id !== t.id).sort(SP.byNeed).find(v => v.lvl !== "strong");
-  const was = TB && TB.was && TB.was !== R.conf ? ` (was ${CONF[TB.was]})` : "";
+  const was = TB && CONF[TB.was] && TB.was !== lvl ? ` (was ${CONF[TB.was]})` : "";
   return `<section class="tb-sug tb-map${spent(ex.id) ? " tb-more" : ""}" aria-label="Your ${esc(ex.title)} topics">
     <div class="tb-map-top"><span class="mini">${esc(t.name)} on your ${esc(ex.title)} topics</span><b><span class="tb-conf c-${esc(lvl === "none" ? "ok" : lvl)}">${esc(SP.LV[lvl] || "OK")}</span>${esc(was)}</b>${R.reason ? `<span class="mini">${esc(R.reason)}</span>` : ""}</div>
     ${M.total > 1 ? `${SP.mapBar(M, "tb-map-bar")}<p class="mini tb-map-l">${esc(SP.mapLine(M))}</p>` : ""}
@@ -678,7 +710,7 @@ function setQn(n, sure){
   if (n > qnMax(me.exId)) { upsell(me.exId); return; }
   if (n === me.qn && !me.qnAsk) return;
   if (!sure && me.ans.some(a => String(a || "").trim())) { me.qnAsk = n; draw(); return; }
-  me.qn = n; me.qnAsk = 0; qnSet(n); me.qs = null; me.ans = []; me.text = ""; DRAFT_A.delete(key());
+  me.qn = n; me.qnAsk = 0; qnSet(n); me.qs = null; me.ans = []; me.text = ""; keepDraft();
   draw(); kickQs();
 }
 function dropSource(k){
@@ -695,16 +727,16 @@ function onClick(e){
   const a = b.dataset.tb; readIn();
   switch (a) {
     case "check": check(); return;
-    case "scope": { readIn(); DRAFT.set(key(), TB.text); DRAFT_A.set(key(), TB.ans.slice()); const a = [TB.exId, TB.topicId]; micStop(); scopeSheet(a[0], () => { qsDrop(a[0] + "|" + a[1]); open(a[0], a[1]); }); return; }
+    case "scope": { readIn(); keepDraft(); const a = [TB.exId, TB.topicId]; micStop(); scopeSheet(a[0], () => { draftMoved(a[0] + "|" + a[1]); qsDrop(a[0] + "|" + a[1]); open(a[0], a[1]); }); return; }
     case "mic": mic(); return;
-    case "setup": { DRAFT.set(key(), TB.text); micStop(); const back = [TB.exId, TB.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
-    case "link": { DRAFT.set(key(), TB.text); const id = TB.exId; micStop(); SBPREP.open(id, {edit: true}); return; }
+    case "setup": { keepDraft(); micStop(); const back = [TB.exId, TB.topicId]; aiSetupSheet(true, {back: () => open(back[0], back[1])}); return; }
+    case "link": { keepDraft(); const id = TB.exId; micStop(); SBPREP.open(id, {edit: true}); return; }
     case "drop": dropSource(b.dataset.k); return;
     case "qn": setQn(Number(b.dataset.n), !!b.dataset.sure); return;
     case "qn-keep": TB.qnAsk = 0; draw(); return;
-    case "mk": { DRAFT.set(key(), TB.text); const ex = state.tasks[TB.exId]; micStop(); const a = [TB.exId, TB.topicId]; if (dlg.open) dlg.close(); setTimeout(() => SBCARDS.make({courseId: (ex && ex.courseId) || "", examId: a[0], topicId: a[1]}), 0); return; }
-    case "guide": { DRAFT.set(key(), TB.text); const a = [TB.exId, TB.topicId]; micStop(); scopeSheet(a[0], () => { qsDrop(a[0] + "|" + a[1]); open(a[0], a[1]); }, true); return; }
-    case "back": { DRAFT.set(key(), TB.text); const id = TB.exId; micStop(); SBPREP.open(id); return; }
+    case "mk": { keepDraft(); const ex = state.tasks[TB.exId]; micStop(); const a = [TB.exId, TB.topicId]; if (dlg.open) dlg.close(); setTimeout(() => SBCARDS.make({courseId: (ex && ex.courseId) || "", examId: a[0], topicId: a[1]}), 0); return; }
+    case "guide": { keepDraft(); const a = [TB.exId, TB.topicId]; micStop(); scopeSheet(a[0], () => { draftMoved(a[0] + "|" + a[1]); qsDrop(a[0] + "|" + a[1]); open(a[0], a[1]); }, true); return; }
+    case "back": { keepDraft(); const id = TB.exId; micStop(); SBPREP.open(id); return; }
     case "pro": upsell(TB.exId); return;
     case "again": if (spent(TB.exId)) { upsell(TB.exId); return; } TB.ans = (TB.res && TB.res.ans) || TB.ans; TB.text = (TB.res && TB.res.text) || TB.text; TB.res = null; TB.self = null; TB.made = 0; TB.msg = ""; TB.mis = null; LAST.delete(key()); draw(); { const fo = () => { const t = $("#tbA0") || $("#tbText"); if (t) t.focus(); }; fo(); kickQs(fo); } return;
     case "conf": setConf(b.dataset.v); return;
@@ -727,12 +759,13 @@ function open(exId, topicId, name, sess){
   const seen = LAST.get(exId + "|" + t.id);
   if (spent(exId) && !(seen && Date.now() - seen.at < 3 * 3600000)) { if (dlg.open) dlg.close(); upsell(exId); return; }
   // the first time: what's on this exam, confirmed in one tap
-  if (!ex.scope && !seen && scopeItems(ex).items.length) { scopeSheet(exId, () => open(exId, t.id, name, sess)); return; }
+  if (!ex.scope && !seen && !skipped(ex) && scopeItems(ex).items.length) { scopeSheet(exId, () => open(exId, t.id, name, sess), false, true); return; }
   micStop();
   const kk = "teach:" + exId + "|" + t.id;
   if (sheetResume(kk)) return;
   TB = {exId, topicId: t.id, sess: sess || "", k: kk, text: "", ans: [], qs: null, qBusy: false, sorting: false, mis: null, qn: qnGet(exId), qnAsk: 0, fi: 0, general: false, busy: false, res: null, self: null, paid: false, msg: "", made: 0, sr: null, el: null, ac: null, dropped: false};
-  TB.text = DRAFT.get(key()) || ""; TB.ans = (DRAFT_A.get(key()) || []).slice();
+  const dr = drafts()[key()] || null, own = !!dr && !dr.qs; // (own: an explanation in one box, typed before there were questions. It stays that way)
+  if (dr) { TB.text = dr.text || ""; if (dr.moved) TB.old = {qs: dr.qs, ans: dr.ans || []}; else { TB.ans = (dr.ans || []).slice(); if (dr.qs) { TB.qs = dr.qs; if (QNS.includes(dr.qs.length)) TB.qn = dr.qs.length; } } }
   const last = LAST.get(key()); if (last && Date.now() - last.at < 3 * 3600000) { TB.res = last; TB.general = last.general; }
   openSheet(`<form class="sheet ai-sheet tb-sheet">${head("Teach It Back")}<div class="sheet-body" id="tbBody"></div><div class="sheet-foot" id="tbFoot"></div></form>`);
   const form = dlg.querySelector(".tb-sheet");
@@ -740,9 +773,9 @@ function open(exId, topicId, name, sess){
   form.addEventListener("change", e => { if (e.target.dataset && e.target.dataset.tb === "general" && TB) { TB.general = e.target.checked; draw(); } });
   form.addEventListener("focusin", e => { if (e.target.classList && e.target.classList.contains("tb-a") && TB) TB.fi = Number(e.target.dataset.i) || 0; });
   form.addEventListener("input", e => { if (e.target.classList && e.target.classList.contains("tb-a") && TB) { TB.ans[Number(e.target.dataset.i)] = e.target.value; compose(TB); }
-    if ((e.target.id === "tbText" || (e.target.classList && e.target.classList.contains("tb-a"))) && TB) { if (e.target.id === "tbText") TB.text = e.target.value; if (TB.msg && !TB.busy) { TB.msg = ""; const s = form.querySelector("#tbStatus"); if (s) s.textContent = ""; } } });
+    if ((e.target.id === "tbText" || (e.target.classList && e.target.classList.contains("tb-a"))) && TB) { if (e.target.id === "tbText") TB.text = e.target.value; if (TB.msg && !TB.busy) { TB.msg = ""; const s = form.querySelector("#tbStatus"); if (s) s.textContent = ""; } clearTimeout(TB.dt); TB.dt = setTimeout(() => { if (TB === mine) keepDraft(); }, 600); } });
   const mine = TB; mine.el = form;
-  const arm = () => dlg.addEventListener("close", () => { if (TB === mine) { micStop(); if (!TB.res) { DRAFT.set(key(), TB.text); DRAFT_A.set(key(), TB.ans.slice()); } TB = null; } }, {once: true});
+  const arm = () => sheetGone(form, () => { if (TB === mine) { micStop(); keepDraft(); TB = null; } });
   arm();
   // typed text is kept as a draft anyway; a check still running is set aside with the sheet
   sheetKeep(kk, {name: "Teach It Back", dirty: () => false, busy: () => mine.busy, drop: () => { mine.dropped = true; if (mine.ac) { try { mine.ac.abort(); } catch (e) {} } },
@@ -752,7 +785,7 @@ function open(exId, topicId, name, sess){
   // the course's material is sorted into the exam's topics by meaning first (only when the topics or material changed; the sheet
   // says so if it takes a moment), then the questions: from the cache at once, else written now
   let settled = false;
-  const go = () => { if (settled) return; settled = true; if (TB !== mine) return; const was = mine.sorting; mine.sorting = false; if (was) draw(); kickQs(focus); };
+  const go = () => { if (settled) return; settled = true; if (TB !== mine) return; const was = mine.sorting; mine.sorting = false; if (was) draw(); if (!own) kickQs(focus); };
   const sorting = window.SBPREP && SBPREP.sortMaterial && !TB.res ? SBPREP.sortMaterial(exId).catch(() => false) : Promise.resolve(false);
   sorting.then(go, go);
   setTimeout(() => { if (!settled && TB === mine) { mine.sorting = true; draw(); } }, 150);

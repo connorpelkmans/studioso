@@ -167,7 +167,6 @@ var SBINK = null;
       remove(ids){ ids.forEach(id => { added.delete(id); removed.add(id); }); later(); }
     };
   }
-  const liveText = id => { const t = $("#noteText"); return t && noteEditing === id ? t.value : null; };
 
   /* A session: the reader's pages, or a note's drawing page */
   let CUR = null;
@@ -192,8 +191,7 @@ var SBINK = null;
     endSession();
     const store = makeStore(() => inkOf(state.notes[id]), list => {
       const cur = state.notes[id]; if (!cur) return;
-      const after = clone(cur); if (list.length) after.ink = list; else delete after.ink;
-      const t = liveText(id); if (t != null) after.text = t;
+      const after = noteTyped(cur); if (list.length) after.ink = list; else delete after.ink;
       applyChanges([{kind: "note", id, after}], null);
     });
     CUR = {kind: "note", nid: id, store, undo: [], redo: [], active: true, surfaces: new Map(), lim: LIM.note, on: () => store.list(), meta: () => ({}), mine: () => store.list()};

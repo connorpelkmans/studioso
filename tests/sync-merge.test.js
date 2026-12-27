@@ -239,6 +239,12 @@ t("settings: availability blocks (settings.avail) merge by id, not as one blob",
   assert.deepStrictEqual(a.blocks.map(x => x.id).sort(), ["mine", "theirs", "w1", "w2"]); assert.deepStrictEqual(a.blocks.find(x => x.id === "w1").days, [4]); assert.strictEqual(a.cfg.buf, 15);
 });
 
+t("task: a missed session's first day (planDue) merges like any field, and the other device's edits stay", () => {
+  const b = task({prepFor: "ex", due: "2026-11-02"}), moved = task({prepFor: "ex", due: "2026-11-06", planDue: "2026-11-02"}), renamed = task({prepFor: "ex", due: "2026-11-02", title: "Renamed"});
+  const r = SM.mergeItem("task", b, moved, renamed, {now: T0}).merged; assert.deepStrictEqual([r.planDue, r.due, r.title], ["2026-11-02", "2026-11-06", "Renamed"]);
+  assert.strictEqual(SM.mergeItem("task", moved, b, moved, {now: T0}).merged.planDue, undefined, "taken off by Undo on one device: gone on both");
+});
+
 /* -- schema differences / unknown fields / compatibility */
 t("schema: fields only one version knows are kept (unknown keys are never dropped)", () => {
   const r = SM.mergeItem("task", task(), task({future: {a: 1}}), task({otherNew: "x", status: "doing"}), {now: T0}); assert.deepStrictEqual(r.merged.future, {a: 1}); assert.strictEqual(r.merged.otherNew, "x"); assert.strictEqual(r.merged.status, "doing");

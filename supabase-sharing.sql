@@ -94,7 +94,7 @@ create index if not exists share_terms_agreements_user on public.share_terms_agr
 alter table public.share_terms_agreements enable row level security;   -- no policies: read and written only through the functions below
 
 create or replace function public.sbs_terms_version() returns text
-language sql immutable as $$ select '2026-10-27'::text $$;
+language sql immutable set search_path = '' as $$ select '2026-10-27'::text $$;
 
 create or replace function public.sbs_terms_ok(p_user uuid) returns boolean
 language sql stable security definer set search_path = public as $$

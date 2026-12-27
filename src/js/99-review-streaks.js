@@ -84,7 +84,8 @@ const RS = (() => {
     const slipped = live.filter(t => open(t) && isDay(t.due) && t.due < today && !t.prepFor && !t.breakdownOf && !isMil(t))
       .map(t => ({id: t.id, title: t.title, courseId: t.courseId || "", due: t.due, older: t.due < a}))
       .sort((x, y) => (x.older - y.older) || (x.due < y.due ? -1 : x.due > y.due ? 1 : 0) || String(x.title).localeCompare(String(y.title)));
-    const moved = live.filter(t => open(t) && (Array.isArray(t.history) ? t.history : []).some(h => DUE_RX.test(String((h && h.text) || "")) && inR(Number(h.at) > 0 ? dayOf(h.at) : ""))).length;
+    // real due dates only: a study session or a step moved by Autopilot (or by hand) has no due date of its own to move
+    const moved = live.filter(t => open(t) && !t.prepFor && !t.breakdownOf && t.type !== "Study" && (Array.isArray(t.history) ? t.history : []).some(h => DUE_RX.test(String((h && h.text) || "")) && inR(Number(h.at) > 0 ? dayOf(h.at) : ""))).length;
     const hz = o.horizon || 21, until = add(today, hz);
     const exams = live.filter(t => open(t) && isMil(t) && isDay(t.due) && t.due >= today && t.due <= until).sort((x, y) => (x.due < y.due ? -1 : x.due > y.due ? 1 : 0) || String(x.title).localeCompare(String(y.title)))
       .map(t => ({id: t.id, title: t.title, type: t.type, courseId: t.courseId || "", due: t.due}));
@@ -455,7 +456,7 @@ function openReview(manual){
   drawReview(false);
   try { scheduleRender(); } catch (e) {}
 }
-dlg.addEventListener("close", () => { RV = null; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".wkr-sheet")) return; RV = null; });   // (another sheet's close: sheetGone, 01-render)
 
 /* ================= Gentle study streak ================= */
 /* The answer to "Try It" / "No Thanks" is also kept on this device */
@@ -631,7 +632,7 @@ function openStreak(){
     <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("review.close", "Close"))}</button></div></div>`);
   drawStreak();
 }
-dlg.addEventListener("close", () => { SG = false; });
+dlg.addEventListener("close", () => { if (dlg.open && dlg.querySelector(".fgs-sheet")) return; SG = false; });
 function turnOn(){
   lsw(FGS_CHOICE, "on");
   setStg("gentle", {on: true, intro: true, since: todayISO()});

@@ -8,7 +8,8 @@ const {chromium, executablePath} = require("./pw");
 const F = require("./exam-study-fixture");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const RECAP = "Key points\n- Momentum is mass times velocity.\n- In a closed system momentum is conserved, so the total before a collision equals the total after.\n\nImpulse is the change in momentum. It equals the average force times the time it acts, which is why airbags work by making the stop take longer.\n\nElastic collisions keep kinetic energy too; inelastic ones lose some to heat and sound.";
-const seed = () => { const s = F.SEED(); s.files = [{id: "f9", name: "PHYS 101 Lecture 5", folderId: "lectures", courseId: "c1", created: F.NOW.getTime() - 864e5, size: 10, type: "text/plain", tr: {text: RECAP}, lec: {src: "paste", sum: RECAP}}]; return s; };
+// (the cards were studied yesterday: Listen only counts cards studied before toward readiness)
+const seed = () => { const s = F.SEED(); s.decks[0].cards.forEach(c => { if (!c.draft) Object.assign(c, {seen: 1, right: 1, box: 1, last: F.plus(-1), due: F.plus(0)}); }); s.files = [{id: "f9", name: "PHYS 101 Lecture 5", folderId: "lectures", courseId: "c1", created: F.NOW.getTime() - 864e5, size: 10, type: "text/plain", tr: {text: RECAP}, lec: {src: "paste", sum: RECAP}}]; return s; };
 // the device's voice, stubbed: each utterance ends after a moment; window.__said keeps what was read
 const STUB = () => {
   window.__said = [];

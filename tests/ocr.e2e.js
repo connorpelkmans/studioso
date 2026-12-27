@@ -5,6 +5,7 @@
 const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http");
 const ROOT = path.join(__dirname, ".."), SHOTS = path.join(ROOT, "tests-out");
+fs.mkdirSync(SHOTS, {recursive: true});   // a fresh checkout (CI) has no tests-out/
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".gz": "application/gzip", ".wasm": "application/wasm"};
 // The website's security headers, from _headers: the site-wide policy, and the text reader's own
 const H = fs.readFileSync(path.join(ROOT, "_headers"), "utf8");

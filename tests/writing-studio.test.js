@@ -275,7 +275,13 @@ const L3 = CMAP.layout(g, {"note:n2": [500, -300]});
 ok(L3["note:n2"][0] === 500 && L3["note:n2"][1] === -300, "a node you moved stays where you put it");
 // quiz
 const Q = CMAP.quizPick(g, 42);
-ok(Q.ids.length >= 5 && Q.ids.length <= 12 && !Q.ids.includes("root") && Q.bank.length === Q.ids.length, "Fill In the Map picks up to 12 labelled nodes");
+ok(Q.ids.length === 2 && Q.ids.every(id => /^(topic|idea):/.test(id)) && Q.bank.length === Q.ids.length, "Fill In the Map asks for topics and ideas, never a file's or a deck's name: " + Q.ids);
+{
+  const g2 = CMAP.graph(Object.assign(SRC(), {user: {add: Array.from({length: 14}, (_, i) => ({id: "a" + i, label: i ? "Idea " + i : "Krebs cycle"})), links: Array.from({length: 14}, (_, i) => ({a: "topic:x1:t1", b: "idea:a" + i}))}})), q2 = CMAP.quizPick(g2, 7);
+  ok(q2.ids.length === 12, "at most 12 blanks");
+  const tw = CMAP.quizPick(CMAP.graph(Object.assign(SRC(), {user: {add: [{id: "k", label: "krebs cycle"}], links: [{a: "topic:x1:t1", b: "idea:k"}]}})), 3);
+  ok(tw.ids.includes("idea:k") && tw.same["note:n1"] === "idea:k" && !tw.same["note:n2"], "a note with a blank's name is hidden with it: " + JSON.stringify(tw.same));
+}
 ok(Q.ids.slice(0, 2).every(id => /^topic:/.test(id)), "topics first");
 // AI suggestions are checked
 const S = CMAP.parseSuggest({links: [{a: "note:n2", b: "deck:d2", label: "feeds", why: "x"}, {a: "note:n2", b: "nope", label: "x"}, {a: "deck:d2", b: "note:n2", label: "dup"}], concepts: [{name: "ATP", near: ["note:n1", "ghost"], label: "makes"}, {name: "Nothing", near: ["ghost"]}]}, g.nodes.map(x => x.id));

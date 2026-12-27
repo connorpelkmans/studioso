@@ -1,10 +1,11 @@
 // node tests/study-rewards.e2e.js: 01-study-rewards.js in the real app. Mochi's Hint (letters without AI, a nudge with AI that
-// never gives the answer away), why a card is back, the "in a row" chip, the daily goal and its sheet, the end of a session
+// never gives the answer away), why a card is back, the the daily goal and its sheet, the end of a session
 // (known ring, newly mastered, best run, goal, Mochi's next accessory), and AI quiz questions missed becoming cards, with Undo.
 // No hearts, lockouts or anything bought anywhere.
 const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http");
 const ROOT = path.join(__dirname, ".."), SHOTS = path.join(ROOT, "tests-out");
+fs.mkdirSync(SHOTS, {recursive: true});   // a fresh checkout (CI) has no tests-out/
 const MIME = {".html": "text/html", ".js": "text/javascript", ".mjs": "text/javascript", ".json": "application/json", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".png": "image/png", ".webp": "image/webp"};
 const server = http.createServer((req, res) => {
   let f; try { f = path.join(ROOT, decodeURIComponent(new URL(req.url, "http://x").pathname)); } catch (e) { res.writeHead(400); res.end(); return; }
@@ -69,7 +70,7 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
     if (w < 600) await p.screenshot({path: path.join(SHOTS, "rewards-hint-phone.png")}); else await p.screenshot({path: path.join(SHOTS, "rewards-hint-desk.png")});
     await p.click('[data-act="fc-flip"]'); await p.waitForSelector(".rate-btn");
     ok(await p.locator(".fc-buddy-after").count() === 1 && /Explain This/.test(await text(p, ".fc-buddy-after")), tag + "after the answer, Explain sits before the rating buttons");
-    // rate every card Good: the run chip, then the end of the session
+    // rate every card Good (no run chip), then the end of the session
     let sawRun = false;
     for (let k = 0; k < 12; k++) {
       if (!(await p.$(".flip"))) break;
@@ -77,7 +78,7 @@ const SEED = {v: 2, updated: 1, tasks: [{id: "t1", title: "Bio Exam", courseId: 
       await p.click('.rate-btn.good'); await p.waitForTimeout(60);
       if (/in a row/.test(await text(p, ".fc-chips"))) sawRun = true;
     }
-    ok(sawRun, tag + "a run of known cards shows the 'in a row' chip");
+    ok(!sawRun, tag + "no 'in a row' chip while studying");
     await p.waitForSelector(".done-card.sd");
     const done = (await text(p, ".done-card.sd")).replace(/\s+/g, " ");
     await p.waitForTimeout(500);   // (the goal's toast, confetti and sound come 350 ms after the rating that reached it)

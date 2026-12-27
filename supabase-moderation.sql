@@ -47,6 +47,8 @@ begin
 end $$;
 drop trigger if exists sbg_report_guard on public.group_reports;
 create trigger sbg_report_guard before insert on public.group_reports for each row execute function public.sbg_report_guard();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.sbg_report_guard() from public, anon, authenticated;
 
 alter table public.group_reports enable row level security;
 drop policy if exists "report member insert" on public.group_reports;

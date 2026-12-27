@@ -75,13 +75,15 @@
         <path d="M30 20C26 8 34 2 40 4C42 12 36 18 30 20Z" fill="#5EB86A" ${S2}/><path d="M38 18C40 10 48 8 52 12C49 18 43 20 38 18Z" fill="#7ACC7A" ${S2}/>
         <path d="M22 30Q23 40 24 50" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".8"/>
         ${EYES(28, 37, 38, 1.9)}${smile(32.5, 42, 1.8, 1.5)}`,
-      morocco_babouche: `${lg("wm-mo-bb", "#FFE27A", "#E8A81E")}
-        <path d="M6 44C6 36 16 32 28 34L40 36Q46 37 42 44Q36 52 20 52Q6 52 6 44Z" fill="url(#wm-mo-bb)" ${SO}/>
-        <path d="M26 34Q34 30 42 34Q44 40 40 43" fill="#F6C845" ${S2}/>
-        <path d="M22 46Q30 47 36 43" fill="none" stroke="#C88A1A" stroke-width="1.6" stroke-dasharray="1.5 2.5"/>
-        <path d="M22 28C22 20 32 16 44 18L56 20Q62 21 58 28Q52 36 36 36Q22 36 22 28Z" fill="url(#wm-mo-bb)" ${SO}/>
-        <path d="M42 18Q50 14 58 18Q60 24 56 27" fill="#F6C845" ${S2}/><path d="${star(50, 22, 3.4, 1.8, 8)}" fill="#2C5FA8"/>
-        ${spark(10, 20, 3.2, "#F2C45A")}${spark(52, 50, 2.8, "#2C5FA8")}`,
+      morocco_babouche: `${lg("wm-mo-bb", "#FFE27A", "#E8A81E")}${lg("wm-mo-bb2", "#F27A6A", "#C0403C")}
+        <g transform="translate(-4 -14)"><path d="M8 46Q8 51 15 51H47Q57 50 61 40Q54 45 46 45H8Z" fill="#9A3430" ${S2}/><path d="M8 45Q10 39 23 39L23 45Z" fill="#7A2A2C" ${S2}/><path d="M23 45Q23 31 36 31Q49 32 61 40Q54 45 46 45Z" fill="url(#wm-mo-bb2)" ${S2}/></g>
+        <path d="M4 52Q4 58 12 58H48Q59 57 63 45Q55 51 46 51H4Z" fill="#C88A1A" ${SO}/>
+        <path d="M4 51Q6 44 21 44L21 51Z" fill="#B8781A" ${SO}/>
+        <path d="M21 51Q21 35 36 35Q50 36 63 45Q55 51 46 51Z" fill="url(#wm-mo-bb)" ${SO}/>
+        <path d="M25 48Q27 40 36 39.5Q46 40 56 46" fill="none" stroke="#C88A1A" stroke-width="1.5" stroke-dasharray="1.6 2.4" stroke-linecap="round"/>
+        <path d="${star(38, 44, 4, 2.1, 8)}" fill="#2C5FA8"/><circle cx="38" cy="44" r="1.1" fill="#FFE27A"/>
+        <path d="M28 39Q31 37 35 37" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" opacity=".6"/>
+        ${spark(8, 14, 3.2, "#F2C45A")}${spark(55, 15, 2.8, "#2C5FA8")}`,
       morocco_badge: `${lg("wm-mo-bd", "#2C5FA8", "#1E3A6E")}
         <path d="M6 56V26Q6 8 32 5Q58 8 58 26V56Z" fill="url(#wm-mo-bd)" ${SO}/>
         <path d="M11 52V27Q11 13 32 10Q53 13 53 27V52" fill="none" stroke="#F2C45A" stroke-width="1.4" stroke-dasharray="1 3" stroke-linecap="round"/>

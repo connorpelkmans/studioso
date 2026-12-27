@@ -38,4 +38,17 @@ ok(X.noteText(X.clean({question: "q", answer: "a".repeat(9000), steps: [{title: 
   eq([F("x = [[8/2]]"), F("$[[12.5*3]]"), F("[[0.0850/0.300]]")], ["x = 4", "$37.50", "0.283333"], "no bar: as before");
   eq(F("[[6.022e23*2]]"), "1.2044 × 10^24", "e-notation is a power of ten (it was read as the letter e: 752.996686)");
 }
+// a worked question kept on its task, to read again later: whole when it's short, small when it's long, the last 5
+{
+  const back = X.unpack(X.pack(r, 1000));
+  ok(X.ok(back) && back.question === r.question && back.idea === r.idea && back.answer === r.answer && back.steps.length === 2 && back.steps[1].work === r.steps[1].work && back.steps[1].why === r.steps[1].why && back.similar.answer === r.similar.answer, "a kept question reads the same again");
+  const long = X.clean({question: "Why? ".repeat(300), idea: "Think. ".repeat(200), steps: Array.from({length: 8}, (_, i) => ({title: "Step " + i, work: "Working and more working. ".repeat(80), why: "Because it is so. ".repeat(60)})), answer: "The answer. ".repeat(200), check: "c ".repeat(400), mistake: "m ".repeat(400), similar: {question: "q ".repeat(500), hint: "h ".repeat(400), answer: "a ".repeat(500)}});
+  const p = X.pack(long, 2000), size = JSON.stringify(p).length;
+  ok(size <= 3600 && X.ok(X.unpack(p)) && p.st.length === 8, "a long one is cut down but keeps every step and its answer: " + size + " characters");
+  ok(!((X.cut("The slope is $\\frac{a+b+c+d+e}{f}$ exactly", 24).match(/\$/g) || []).length % 2), "a formula is never cut in half: " + X.cut("The slope is $\\frac{a+b+c+d+e}{f}$ exactly", 24));
+  let l = []; for (let i = 1; i <= 7; i++) l = X.keep(l, X.pack(Object.assign({}, r, {question: "Q" + i}), i));
+  eq(l.map(x => x.q), ["Q3", "Q4", "Q5", "Q6", "Q7"], "the last 5 are kept");
+  l = X.keep(l, X.pack(Object.assign({}, r, {question: "Q4"}), 9)); eq([l.length, l[4].q, l[4].at], [5, "Q4", 9], "the same question worked again takes its own place");
+  eq([X.kept(null), X.kept([null, {q: "x"}, 3])], [[], []], "anything else there is left out");
+}
 console.log(`solve.test: ${n} checks passed`);

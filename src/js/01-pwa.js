@@ -175,7 +175,9 @@ $("#importFile").addEventListener("change", async e => {
     let fs = has("files") ? Object.values(d.files) : Object.values(state.files);
     if (!cs.length && !ts.length && !ns.length && !fs.length && !ds.length && !es.length) throw new Error("empty");
     const nFiles = entries ? entries.filter(x => x.name.startsWith("files/")).length : 0;
-    confirmSheet("Replace Your Data?", `This backup has ${plural0(cs.length, "course")}, ${plural0(ts.length, "task")}, ${plural0(ns.length, "note")}, ${plural0(ds.length, "flashcard deck")} and ${plural0(es.length, "event")}${nFiles ? `, plus ${nFiles} stored file${nFiles === 1 ? "" : "s"}` : ""}. It will replace everything currently here. You can undo right after.`, "Replace", async () => {
+    const sIn = isObj(raw.settings) ? raw.settings : {}, sHere = state.settings || {}, some = v => !!v && typeof v === "object" && Object.keys(v).length > 0;
+    const left = [["chats", "Assistant chats"], ["scrap", "scrapbook pages"], ["garden", "the focus garden"], ["sc", "Studyboard Credits"]].filter(([k]) => some(sIn[k]) && !some(sHere[k])).map(x => x[1]);
+    confirmSheet("Replace Your Data?", `This backup has ${plural0(cs.length, "course")}, ${plural0(ts.length, "task")}, ${plural0(ns.length, "note")}, ${plural0(ds.length, "flashcard deck")} and ${plural0(es.length, "event")}${nFiles ? `, plus ${nFiles} stored file${nFiles === 1 ? "" : "s"}` : ""}. It will replace everything currently here. You can undo right after.${left.length ? ` Not brought back from a file: ${left.join(", ")}.` : ""}`, "Replace", async () => {
       ui.courseId = null; ui.filter = "all";
       backupBefore("Before importing a backup");
       let msg = "Backup imported";
@@ -184,7 +186,9 @@ $("#importFile").addEventListener("change", async e => {
         fs = r.files;
         msg = `Backup imported with ${r.moved} file${r.moved === 1 ? "" : "s"}${r.skipped ? `, ${r.skipped} couldn't be restored${sbActive() || inPreview() ? "" : " (sign in first)"}` : ""}`;
       }
-      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg);
+      // Undo puts the settings back too (folders, days off, grade settings), not only the items
+      const was = clone(state.settings || {});
+      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg, null, {onUndo: () => { state.settings = was; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender(); }});
       if (d.settings && d.settings.avail !== undefined) { try { availRestore(d.settings.avail); } catch(e) {} }
       if (raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)) restoreSettingsFrom(d.settings, "file");
       if (has("trash")) trashMerge(Object.values(d.trash));

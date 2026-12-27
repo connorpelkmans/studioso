@@ -134,7 +134,7 @@ const aiStarterLineHtml = tool => { const l = aiStarterLine(tool); return l ? `<
    that it just went to 25% or less */
 function aiStarterDone(o, task, before){
   const s = aiStarter(); if (!s || o.tool === "everyday") return;
-  stMemSet(m => { const k = o.tool + ":" + task; m.made[k] = (m.made[k] || 0) + 1; });
+  if (!o.check) stMemSet(m => { const k = o.tool + ":" + task; m.made[k] = (m.made[k] || 0) + 1; });
   const mem = stMem();
   if (!mem.seen.first) { stMemSet(m => { m.seen.first = Date.now(); }); setTimeout(() => { try { toast(`You have AI for Pro tools for your first ${STARTER_MONTHS} months. See how much is left in AI Features.`, null, {label: "See", fn: aiStarterSeeAi}); } catch (e) {} }, 700); return; }
   const b = aiStarterBucket(o.tool), key = b === "shared" ? "weekLeft" : b + "Left", was = Number((before || {})[key]), now = Number(s[key]);

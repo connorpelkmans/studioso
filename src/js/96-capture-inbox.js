@@ -175,7 +175,9 @@ async function capProcess(rows, d){
     ack: async ids => { const {error} = await sb.rpc("capture_ack", {p_ids: ids}); if (error) throw error; },
     ingest: window.SBCAPTURE && typeof window.SBCAPTURE.ingest === "function" ? drafts => {
       const sources = drafts.map(x => x.source);
-      return Promise.resolve(window.SBCAPTURE.ingest(drafts, {source: sources.length && sources.every(s => s === sources[0]) ? sources[0] : "voice", who: capWho(sources), onStored: refs => { seenAdd(refs); sb.rpc("capture_ack", {p_ids: refs}).then(() => {}, () => {}); }}));
+      return Promise.resolve(window.SBCAPTURE.ingest(drafts, {source: sources.length && sources.every(s => s === sources[0]) ? sources[0] : "voice", who: capWho(sources), onStored: refs => { seenAdd(refs); sb.rpc("capture_ack", {p_ids: refs}).then(() => {}, () => {}); }}))
+        // marked as received only once the tasks are really in this device's saved copy
+        .then(async r => { if (r && r.tasks && r.tasks.length) { await sleep(50); if (!(await verifySaved(r.tasks))) { await sleep(1500); if (!(await verifySaved(r.tasks))) return {stored: []}; } } return r; });
     } : null,
     onTest: rows => { if (onTestRows) onTestRows(rows); else toast("Your test capture arrived"); },
     email: window.SBPRO && typeof window.SBPRO.emailIngest === "function" ? rows => window.SBPRO.emailIngest(rows) : null

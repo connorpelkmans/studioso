@@ -78,6 +78,42 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await act(page, "pomo-reset"); await page.waitForTimeout(300);
     fa = await page.evaluate(() => window.__fa);
     ok(fa[fa.length - 1][0] === "end" && !(await page.evaluate(() => document.documentElement.classList.contains("sb-island"))), "resetting ends it and the header is back to normal");
+    // which session it is, for the card's "Focus 2 of 4"
+    const last = () => page.evaluate(() => window.__fa[window.__fa.length - 1]);
+    const stored = () => page.evaluate(() => JSON.parse(localStorage.getItem("studioso:pomo")));
+    const alarmOpen = () => page.evaluate(() => document.getElementById("alarmDlg").open);
+    await act(page, "pomo-skip"); await page.waitForTimeout(200);   // (the steps above left it on a break)
+    await act(page, "pomo-start"); await page.waitForTimeout(300);
+    let c0 = (await stored()).cycle, sh = (await last())[1];
+    ok(sh.session === c0 % 4 + 1 && sh.sessions === 4 && sh.plan[0].session === 0 && sh.plan[1].session === sh.session, `the card is told which session this is, and the same one after a skipped break: ${sh.session} of ${sh.sessions}`);
+    // the time runs out with the app asleep, and Start Break is pressed on the card 40 s later: both are only heard of now
+    const runOut = (ago, q) => page.evaluate(({ago, q}) => {
+      window.__lockQ = q.map(x => Object.assign({}, x, {t: Date.now() - x.ago}));
+      const was = JSON.parse(localStorage.getItem("studioso:pomo")), now = JSON.stringify(Object.assign(was, {endAt: Date.now() - ago}));
+      localStorage.setItem("studioso:pomo", now); window.dispatchEvent(new StorageEvent("storage", {key: "studioso:pomo", newValue: now}));
+    }, {ago, q});
+    const mins0 = (await stored()).minutes, n0 = await page.evaluate(() => window.__fa.length);
+    await runOut(60000, [{a: "skip", ago: 20000, done: true}]); await page.waitForTimeout(500);
+    p = await stored(); sh = (await last())[1];
+    ok(p.running && p.mode === "short" && Math.abs(p.endAt - Date.now() - 280000) < 5000, "Start Break on the card after the time ran out: the break is running, since it was pressed");
+    ok(p.cycle === c0 + 1 && p.minutes === mins0 + 25, `and the focus session counts in full (${p.minutes - mins0} min)`);
+    ok(!(await alarmOpen()) && (await page.evaluate(n => window.__fa.slice(n).every(x => x[0] === "show"), n0)) && sh.mode === "short" && sh.session === 0, "with no alarm sheet, and the card never taken down on the way");
+    await runOut(60000, [{a: "skip", ago: 10000, done: true}]); await page.waitForTimeout(500);
+    p = await stored(); sh = (await last())[1];
+    ok(p.running && p.mode === "focus" && Math.abs(p.endAt - Date.now() - 1490000) < 5000 && p.cycle === c0 + 1 && sh.session === (c0 + 1) % 4 + 1, "Start Focus after a break ran out: the next session is running, numbered one on: " + sh.session);
+    // the app got to the end first (its own alarm sheet is up), then hears of the press: a break has started by itself...
+    const press = async () => { await page.evaluate(() => { window.__lockQ = [{a: "skip", t: Date.now() - 100, done: true}]; window.__lockFire(); }); await page.waitForTimeout(500); };
+    await runOut(1000, []); await page.waitForTimeout(500);
+    const own = await stored();
+    ok(own.running && own.mode === "short" && await alarmOpen(), "(the app finished the session itself, and started the break)");
+    await press(); p = await stored();
+    ok(p.running && p.mode === "short" && p.endAt === own.endAt && p.cycle === c0 + 2 && !(await alarmOpen()), "Start Break heard after that: the break goes on (it isn't skipped), the session isn't counted twice, and the sheet closes");
+    // ...and after a break the next session is waiting to be started
+    await runOut(1000, []); await page.waitForTimeout(500);
+    ok(!(await stored()).running && await alarmOpen(), "(the app finished the break itself, and waits)");
+    await press(); p = await stored();
+    ok(p.running && p.mode === "focus" && p.cycle === c0 + 2 && !(await alarmOpen()), "Start Focus heard after that: the session starts, and the sheet closes");
+    await act(page, "pomo-reset"); await page.waitForTimeout(300);
     await ctx.close();
 
     const w = await open(false);

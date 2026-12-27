@@ -30,12 +30,12 @@
         ${blush(21.5, 42.5, 49.6, 2.4, 1.5)}<circle cx="24" cy="46" r="2.2" fill="${O}"/><circle cx="40" cy="46" r="2.2" fill="${O}"/><circle cx="24.8" cy="45.2" r=".8" fill="#fff"/><circle cx="40.8" cy="45.2" r=".8" fill="#fff"/>
         ${spark(55, 12, 4, "#FFD86B")}${spark(8, 20, 3, "#8EC9F0")}`,
       greece_windmill: `${lg("gr-tp-wm", "#FFFFFF", "#DCE6F2")}
-        <path d="M22 61L24.6 30H39.4L42 61Z" fill="url(#gr-tp-wm)" ${SO}/>
-        <path d="M21 31Q32 16 43 31Z" fill="#C8963E" ${SO}/>
-        ${[0, 1, 2, 3, 4, 5].map(i => `<g transform="rotate(${i * 60 + 15} 32 26)"><path d="M32 26V4" stroke="${O}" stroke-width="1.6"/>${i % 2 ? "" : `<path d="M32.6 7L40 9L32.6 22Z" fill="#FFFBF0" ${SOw(1.4)}/>`}</g>`).join("")}
-        <circle cx="32" cy="26" r="3" fill="#8A6A3A" ${SOw(1.6)}/>
-        <path d="M29 61V54Q29 51 32 51Q35 51 35 54V61Z" fill="#2F6DB8" ${SOw(1.6)}/><rect x="30" y="38" width="4" height="5" rx="1" fill="#2F6DB8"/>
-        ${spark(52, 50, 3.4, "#FFD86B")}`,
+        <path d="M20 61L22.5 33H41.5L44 61Z" fill="url(#gr-tp-wm)" ${SO}/>
+        <path d="M28.6 61V54Q28.6 50.6 32 50.6Q35.4 50.6 35.4 54V61Z" fill="#2F6DB8" ${SOw(1.6)}/><rect x="24.5" y="40" width="4" height="5" rx="1" fill="#2F6DB8"/>
+        <path d="M20.5 34Q32 13 43.5 34Z" fill="#B9853A" ${SO}/><path d="M26 30Q30 22 33 20" fill="none" stroke="#E2B46A" stroke-width="1.8" stroke-linecap="round"/>
+        ${[0, 1, 2, 3, 4, 5].map(i => `<g transform="rotate(${i * 60 + 15} 38 24)"><path d="M38 24V5" stroke="#6A4A2A" stroke-width="2.2" stroke-linecap="round"/><path d="M39.2 6.5Q46 8 48 10L39.2 19Z" fill="#F7EEDC" ${SOw(1.5)}/></g>`).join("")}
+        <circle cx="38" cy="24" r="3.2" fill="#6A4A2A" ${SOw(1.6)}/>
+        ${spark(10, 52, 3.4, "#FFD86B")}`,
       greece_kiki: `${rg("gr-tp-ct", "#FFFFFF", "#F2E4D4", .4, .35)}
         <path d="M12 28L13 6L28 18Z" fill="#FFFDF8" ${SO}/><path d="M15.6 21.6L16 12L22.4 18Z" fill="#FFB6C6"/>
         <path d="M52 28L51 6L36 18Z" fill="#EFA460" ${SO}/><path d="M48.4 21.6L48 12L41.6 18Z" fill="#FFB6C6"/>

@@ -282,8 +282,10 @@ const seed = o => { const s = F.SEED(); o = o || {};
       ok(await page.locator(".offer-card, .ap-pain, .pmo-up, [data-act=ftg-pro], [data-act=ws-pro]").count() === 0, `${tag}: Pro: none of the offer moments`);
       await P(page, () => window.StudyboardPlan.openSheet("")); await page.waitForSelector("dialog[open] .plan-sheet"); await settle(page, 400);
       ok((await prim(page)).length === 1, `${tag}: Pro: the sheet has one primary button`);
-      const term = await P(page, () => { const s = document.querySelector("dialog[open] .pro-term"); return s ? {t: s.innerText.replace(/\s+/g, " "), rows: [...s.querySelectorAll(".pp-prod")].map(r => ({n: r.querySelector("b").textContent, b: [...r.querySelectorAll("button")].map(b => b.textContent.trim())}))} : null; });
-      ok(term && /Your Pro This Term/.test(term.t) && term.rows.length === 4 && term.rows.every(r => r.b.length === 1), `${tag}: Pro: Your Pro This Term, the four products with what they did and a shortcut into each: ` + JSON.stringify(term));
+      const term = await P(page, () => { const s = document.querySelector("dialog[open] .pro-term"); return s ? {t: s.innerText.replace(/\s+/g, " "), rows: [...s.querySelectorAll(".pp-prod")].map(r => ({n: r.querySelector("b").textContent, b: [...r.querySelectorAll("button")].filter(b => !b.closest(".pt-fold")).map(b => b.textContent.trim()), tools: r.querySelectorAll('.pt-fold:not([open]) [data-act="pro-tool"]').length}))} : null; });
+      // the four products, each with one shortcut and its tools folded under it, then the rest of Pro (tools only)
+      const four = term ? term.rows.slice(0, 4) : [], rest = term ? term.rows.slice(4) : [];
+      ok(term && /Your Pro This Term/.test(term.t) && four.length === 4 && four.every(r => r.b.length === 1 && r.tools > 0) && rest.length === 1 && rest[0].n === "Also in Your Pro" && !rest[0].b.length && rest[0].tools > 0, `${tag}: Pro: Your Pro This Term, the four products with what they did, a shortcut into each and its tools: ` + JSON.stringify(term));
       ok(await page.locator("dialog[open] .plan-prices, dialog[open] .pro-products:not(.pro-term-list)").count() === 0 && await F.dlgScroll(page), `${tag}: Pro: no prices or product pitch, and it fits`);
       await shot(page, `your-pro-this-term-pro-${tag}`);
       const full = await P(page, () => (document.querySelector("dialog[open] .sheet-body") || document.querySelector("dialog[open] .plan-sheet")).scrollHeight + 400);

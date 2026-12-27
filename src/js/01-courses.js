@@ -63,15 +63,15 @@ function viewBars(){
   });
 
   const zoom = [["week","Days"],["month","Weeks"],["term","Term"]].map(([k, l]) => `<button data-act="tl-zoom" data-id="${k}" aria-pressed="${ui.tlZoom === k}">${l}</button>`).join("");
-  const head = `<div class="tl-controls tl-tools">${coursePickHtml()}<div class="segb" role="group" aria-label="Zoom">${zoom}</div>${tlModeSeg()}<button class="btn small" data-act="tl-today">Today</button>${proBtns("timeline")}</div>`;
-  if (!ts.length) return head + searchNote() + `<div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
-  return head + searchNote() + `<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
+  const head = dueTopHtml(), bar = `<div class="sch-bar"><button class="btn small" data-act="tl-today">Today</button>${tlModeSeg()}<div class="segb tl-zoom" role="group" aria-label="Zoom">${zoom}</div></div>`;
+  if (!ts.length) return head + searchNote() + `<div class="tl-box">${bar}</div><div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
+  return head + searchNote() + `<div class="tl-box">${bar}<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
       <div class="tl" style="width:${LW + W}px" data-lw="${LW}">
         <div class="tl-bg" style="left:${LW}px;width:${W}px">${bg}</div><div class="tl-bg tl-bg-top" style="left:${LW}px;width:${W}px"><i class="today-line" style="left:${x(today) + dw/2 - 1}px"></i></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${months}</div></div>
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${dayh}</div></div>
         ${rows}
-      </div></div>
+      </div></div></div>
     <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${ts.some(t => (t.dependsOn || []).some(id => ts.some(o => o.id === id))) ? `<span><i class="dep-key"></i>Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
     <p class="hint-line tip-everyday">Drag to change a due date${noDue ? ` · <button type="button" class="link-btn" data-act="undated-open">${noDue} with no date</button>` : ""}</p>`;
 }
@@ -143,14 +143,17 @@ function viewCalendar(){
   }
   const dayTasks = (byDay[ui.calDay] || []).slice().sort(sortTasks), dayEvs = evBy[ui.calDay] || [];
   const dayLabel = parse(ui.calDay).toLocaleDateString(undefined, {weekday:"long", month:"long", day:"numeric"}), noDueAny = !dayTasks.length && !allTasks().some(t => t.due);
-  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : `<div class="tl-controls tl-tools">${coursePickHtml()}${tlModeSeg()}${proBtns("timeline")}</div>`}${searchNote()}
+  // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
+  const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
+  const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}${bar ? "" : `
     <div class="cal-head">
       <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}</h2>
-      <button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>
+      <h2>${monthTxt}</h2>
+      ${todayBtn}
       <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>
-    <div class="cal" role="group" aria-label="${esc(m.toLocaleDateString(undefined, {month:"long", year:"numeric"}))}. Arrow keys move between days, Page Up and Page Down between months.">${dows.join("")}${cells}</div>
+    </div>`}
+    <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
       // No due dates anywhere yet: the welcome, minus its picture (the empty month above already shows what fills in) and minus a day heading, so its buttons stay in view
@@ -627,6 +630,21 @@ function viewCourseDetail(c){
     ${links ? c2Box("links", "Links", "", `<dl class="facts">${links}</dl>`) : ""}
     </aside></div>`;
 }
+// A course page's two columns: when the right one runs well past the left, its last cards go under both, side by side across the page
+// (they were a long narrow stack beside empty space). Measured once, as the page is drawn.
+hook("render", tab => {
+  if (tab !== "courses" || !ui.courseId || innerWidth < 900) return;
+  const cols = document.querySelector("#view .c2-cols"), main = cols && cols.querySelector(".c2-main"), side = cols && cols.querySelector(".c2-side"); if (!main || !side) return;
+  const cards = [...side.children].filter(e => e.offsetHeight), top = side.getBoundingClientRect().top;
+  const end = Math.max(0, ...[...main.children].map(e => e.getBoundingClientRect().bottom - top)), at = cards.map(e => e.getBoundingClientRect().bottom - top);
+  // the first one stays, and any that end by the left column's end (or reach only a little past it)
+  let n = cards.findIndex((e, i) => i && at[i] > end + 60); if (n < 1 || at[at.length - 1] - end < 220) return;
+  const rest = document.createElement("div"); rest.className = "c2-rest";
+  const L = document.createElement("div"), R = document.createElement("div"); rest.append(L, R);
+  const hs = cards.map((e, i) => at[i] - (i ? at[i - 1] : 0)); let l = 0, r = 0;
+  cards.slice(n).forEach((e, i) => { if (l <= r) { L.append(e); l += hs[n + i]; } else { R.append(e); r += hs[n + i]; } });
+  cols.append(rest);
+});
 // The course header's facts, in the room right of the name: who teaches it, when it meets and where (each with a small icon).
 // The teaching team is the course's own instructor; a synced school site's staff replaces it (95-lms.js, through courseTeamLine).
 const CH_IC = {
@@ -645,7 +663,7 @@ function courseTeamLine(people){
   const helper = p => CH_HELPER.test(String(p.role || "")) || [...String(p.name).matchAll(/\(([^)]*)\)|^\s*([^:]{1,24}):|\s[-–—]\s*([^-–—]+)$/g)].some(m => CH_HELPER.test(m[1] || m[2] || m[3] || ""));
   const ps = (people || []).filter(p => p && String(p.name || "").trim() && !helper(p));
   if (!ps.length) return "<!--team-head--><!--/team-head-->";
-  const names = ps.map(p => String(p.name).trim()), text = names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+  const names = ps.map(p => String(p.name).trim()), text = names.length === 1 ? names[0] : names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
   return `<!--team-head-->${chRow("team", text, names.join(", "), names.length === 1 ? "one" : "")}<!--/team-head-->`;
 }
 function courseHeadFacts(c){
@@ -678,11 +696,11 @@ function coursePaceHtml(c){
   let rows = "", notes = [];
   if (read) {
     const P = window.SBACC && SBACC.paceFor ? SBACC.paceFor(c.id) : {mpp: own || PACE_DEFAULT, n: 0, set: own};
-    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></label>`;
+    rows += `<label class="c2-pace-row" for="cPace"><span class="c2-pace-l">Reading pace:</span><span class="c2-pace-v"><input type="number" id="cPace" data-pace="${esc(c.id)}" min="0.5" max="20" step="any" inputmode="decimal" value="${esc(fmtPace(P.mpp))}" aria-describedby="cPaceNote"><span>min a page</span></span></label>`;
     notes.push(P.n ? `Learned from ${P.n} finished reading${P.n === 1 ? "" : "s"}${own ? " since you set it" : ""}.` : own ? "Reading pace is your setting; your focus time on readings fine-tunes it." : "Reading pace learns from your focus time on finished readings.");
   }
   if (work) {
-    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></label>`;
+    rows += `<label class="c2-pace-row" for="cWeek"><span class="c2-pace-l">Out of class:</span><span class="c2-pace-v"><input type="number" id="cWeek" data-week="${esc(c.id)}" min="0" max="60" step="any" inputmode="decimal" value="${wk ? esc(String(wk)) : ""}" placeholder="${esc(said)}" aria-describedby="cPaceNote"><span>hours a week</span></span></label>`;
     const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
     notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
   }
@@ -807,6 +825,7 @@ function newTermSheet(){
       <fieldset><legend>Also Archive</legend>
         <label class="mi-check"><input type="checkbox" name="decks" checked> Flashcard Decks for These Courses</label>
         <label class="mi-check"><input type="checkbox" name="notes" checked> Sticky Notes for These Courses</label>
+        ${(n => n ? `<label class="mi-check"><input type="checkbox" name="looseNotes"> Sticky Notes With No Course <span class="mini">${n} note${n === 1 ? "" : "s"}</span></label>` : "")(notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).length)}
       </fieldset>
       ${window.SBGRADES && SBGRADES.snapCount && SBGRADES.snapCount(cs.map(c => c.id)) ? `<label class="mi-check nt-hist"><input type="checkbox" name="hist" checked><span>Save Final Grades to Past Terms<span class="mini">Keeps them for your cumulative GPA on the Grades page</span></span></label>` : ""}
       <label class="mi-check"><input type="checkbox" name="keep" checked> Keep Unfinished Work Due After Today${nAhead ? ` <span class="mini">${nAhead} task${nAhead === 1 ? "" : "s"}</span>` : ""}</label>
@@ -824,6 +843,8 @@ function newTermSheet(){
     allTasks().filter(t => !t.archivedTerm && !(keep && ahead(t)) && (ids.has(t.courseId) || (fd.get("loose") && !courseOf(t.courseId) && !(state.courses[t.courseId] || {}).archived))).forEach(t => { nT++; ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: label, archivedAt: now})}); });
     if (fd.get("decks")) decksArr().filter(d => ids.has(d.courseId)).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: label})}));
     if (fd.get("notes")) notesArr().filter(n => !n.archived && ids.has(n.courseId)).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: true, archivedAt: now})}));
+    // the term's loose notes (lecture jottings, an exam's cheat sheet), when asked: a whiteboard and another board's notes stay
+    if (fd.get("looseNotes")) notesArr().filter(n => !n.archived && !n.wb && !n.courseId && !n.board).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: true, archivedAt: now})}));
     ui.filter = "all"; ui.courseId = null; ui.deckId = null;
     applyChanges(ch, `Archived ${label}: ${ids.size} course${ids.size === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}`, {label: "Add New Courses", fn: () => { ui.tab = "courses"; render(); courseForm(null); }});
   });
@@ -844,6 +865,8 @@ function restoreCourse(id){
   const ch = [{kind: "course", id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}];
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
   Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
+  // the notes archived with it (at the same moment); one you archived yourself before that stays archived
+  Object.values(state.notes || {}).filter(n => n.courseId === id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})}));
   applyChanges(ch, `Restored ${c.name}`);
 }
 /* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
@@ -1022,7 +1045,8 @@ const AVAIL = (() => {
     (ext || []).forEach(x => {
       if (x.allDay || !x.start) { if (CLINICAL.test((x.label || "") + " " + (x.title || ""))) add(480, 960, "class", x.title || x.label || "Placement"); return; }
       if (!isT(x.start)) return;
-      const s = toMin(x.start), e = isT(x.end) ? toMin(x.end) : s;
+      // (the first night of an overnight event ends at "24:00": busy until midnight, its tail is the next day's piece)
+      const s = toMin(x.start), e = x.end === "24:00" ? 1440 : isT(x.end) ? toMin(x.end) : s;
       if (e > s) add(s, e, "class", x.title || x.label || "Class");
       // A calendar event (synced or your own) has no travel time of its own, so it gets your usual travel time, unless it's online
       if (e > s && x.travel && cfg.defBuf) { add(s - cfg.defBuf, s, "travel", "Travel to " + (x.title || "event")); add(e, e + cfg.defBuf, "travel", "Travel from " + (x.title || "event")); }
@@ -1280,7 +1304,13 @@ function availCommit(next, label){
 // Older device backups only carried a few keys, so only those are taken from them.
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const CSS_COLOR = /^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i;
+// (day -> a number)
+const DAY_NUMS = (v, hi) => isObj(v) && Object.fromEntries(Object.entries(v).filter(([d, n]) => /^\d{4}-\d{2}-\d{2}$/.test(d) && Number(n) > 0).slice(-1500).map(([d, n]) => [d, Math.min(hi, Number(n))]));
 const FILE_SETTINGS = {
+  // Your study history and days off
+  focusDays: v => DAY_NUMS(v, 1440), daysOff: v => isObj(v) && Object.fromEntries(Object.keys(v).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && v[d]).slice(-1500).map(d => [d, true])),
+  fcDays: v => Array.isArray(v) ? v.filter(isDate).slice(-1500) : DAY_NUMS(v, 1e5),
+  focusLog: v => Array.isArray(v) && v.filter(x => isObj(x) && isDate(x.d)).slice(-4000).map(x => { const o = {}; Object.keys(x).slice(0, 12).forEach(k => { const y = x[k]; if (/^\w{1,12}$/.test(k) && (typeof y === "boolean" || (typeof y === "number" && isFinite(y)) || (typeof y === "string" && /^[\w:.+ -]{0,80}$/.test(y)))) o[k] = y; }); return o; }),
   // Checked where they are used (see the settings review), so taken as they are when the type is right
   style: isObj, comp: isObj, gtWork: isObj, pomo: isObj, grades: isObj, reminders: isObj, gentle: isObj, review: isObj, tips: isObj, examMode: isObj, autoFeat: isObj, bd: isObj, accuracy: isObj, school: isObj,
   boardManual: v => typeof v === "boolean" || isObj(v),

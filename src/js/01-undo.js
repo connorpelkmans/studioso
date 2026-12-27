@@ -19,14 +19,18 @@ function undoLast(){
 // What undoing one item puts back. before: the item before the step, applied: right after it, cur: now.
 // Only what the step changed goes back, and only where it hasn't been changed again since. skip leaves the item as it is;
 // kept says a later change was left in place
+// Fields the app keeps up to date by itself (its history, and whether an exam is taken from home, set a moment after any change)
+// aren't the student's edits: they never stop an Undo (an imported exam came back out only in the first 700ms)
+const UNDO_AUTO = new Set(["history", "remote", "remoteSrc", "remoteWhy", "remoteAt", "remoteSig"]);
+const undoOwn = o => { if (!o || typeof o !== "object") return o; const r = {}; Object.keys(o).forEach(k => { if (!UNDO_AUTO.has(k)) r[k] = o[k]; }); return r; };
 function undoMerge(before, applied, cur, eq){
-  if (eq(cur, applied)) return {val: before, kept: false};
+  if (eq(cur, applied) || (applied && cur && eq(undoOwn(cur), undoOwn(applied)))) return {val: before, kept: false};
   // made or deleted by the step, then changed, deleted or brought back again: left as it is
   if (!before || !applied || !cur) return {skip: true, kept: true};
   const val = Object.assign({}, cur);
   let kept = false, changed = false;
   new Set(Object.keys(before).concat(Object.keys(applied))).forEach(k => {
-    if (k === "history" || eq(before[k], applied[k])) return;
+    if (UNDO_AUTO.has(k) || eq(before[k], applied[k])) return;
     if (!eq(cur[k], applied[k])) { kept = true; return; }
     if (before[k] === undefined) delete val[k]; else val[k] = before[k];
     changed = true;
@@ -54,6 +58,14 @@ function historyDiff(a, b){
   if (da !== db) out.push("Dependencies changed");
   return out;
 }
+// What a form saves. The item can change while its form is open (another device, a school sync): then only what was changed in
+// the form goes onto it. opened: the item when the form opened (null for a new one); live: the item now
+function formOnto(kind, opened, data, live){
+  const plain = () => Object.assign(clone(live), data);
+  if (!opened || SyncMerge.eq(norm(kind, clone(opened)), norm(kind, clone(live)))) return plain();
+  try { return SyncMerge.mergeItem(kind, norm(kind, clone(opened)), norm(kind, Object.assign(clone(opened), data)), norm(kind, clone(live)), {mineAt: Date.now()}).merged || plain(); }
+  catch(e) { console.warn("form", e); return plain(); }
+}
 function setItem(kind, id, obj, record){
   const m = mapOf(kind);
   if (obj === null) delete m[id];
@@ -66,7 +78,9 @@ function setItem(kind, id, obj, record){
     }
     m[id] = n;
   }
+  lateMark(kind, id);
   queueWrite(kind, id, obj === null ? null : m[id]);
+  if (kind === "note" && id === noteEditing) noteBoxSync();
 }
 // Work done here after an account signed out and erased its copy (claimDevice asks whether to add it to the next account that signs in)
 const OUT_WORK = "studyboard:signedOutWork";

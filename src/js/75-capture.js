@@ -233,6 +233,8 @@ const CAP = (() => {
       }
       // a level said right after the word picks between levels: "calc 2" or "calc ii" is Calculus II, not Calculus I
       if (s >= 2 && s < 4.5) { const i = at(used), nx = i >= 0 ? words[i + used.length] : "", lv = levelOf(nm.split(/[^a-z0-9]+/).filter(Boolean).pop()); if (lv && levelOf(nx) === lv) { s += 0.3; used = used.concat(nx); } }
+      // its number typed after a nickname ("psych 1010 quiz") is part of the course, not the title
+      if (s >= 2 && num) { const i = at(used), nx = i >= 0 ? words[i + used.length] : ""; if (nx === num && !used.includes(num)) { s = Math.max(s, 4); used = used.concat(nx); } }
       if (s >= 2) scored.push({course: c, score: s, used});
     });
     if (!scored.length) return null;
@@ -343,7 +345,7 @@ const CAP = (() => {
       else {
         const r = readWhen(w, today);
         // a day already gone is a slip, not next year: it's left for the check
-        if (r.due && r.due >= today) rule.until = r.due; else rule.flags.push("date");
+        if (r.due && r.due >= today) rule.until = r.due; else rule.flags.push("date", "until");
       }
       s = s.replace(um[0], " ");
     } else {
@@ -380,7 +382,9 @@ const CAP = (() => {
   /* one sentence -> one draft */
   // "email prof ...", "call the registrar": a quick message, not an assignment
   const MSG_RE = /^\s*(?:e-?mail|text|call|message)\b/i;
-  const TYPE_WORDS = [[MSG_RE, "Other"], [/\b(study|studying|revise|revising|cram|cramming|prep(?:are|aring)?\s+for)\b|\breview(?:ing)?\s+(?:for\s+)?(?:the\s+|my\s+)?(?:midterm|final|exam|test|quiz)/i, "Study"], [/\b(midterm|final exam|finals?|exam|test)\b/i, "Exam"], [/\bquiz(?:zes)?\b/i, "Quiz"], [/\blab\b/i, "Lab"], [/\b(project|presentation)\b/i, "Project"],
+  const TYPE_WORDS = [[MSG_RE, "Other"], [/\b(study|studying|revise|revising|cram|cramming|prep(?:are|aring)?\s+for)\b|\breview(?:ing)?\s+(?:for\s+)?(?:the\s+|my\s+)?(?:midterm|final|exam|test|quiz)/i, "Study"], [/\b(?:midterm|final|exam|test|quiz)\s+(?:prep|review|practice)\b|\bpractice\s+(?:tests?|exams?|midterms?|finals?)\b/i, "Study"],
+    // a "final paper" or "midterm project" is work to do, not a sitting, and "test corrections" is homework
+    [/\b(?:final exam|(?:midterm|finals?)(?!\s+(?:paper|essay|project|report|presentation|draft|portfolio|assignment|lab)\b)|exam|test(?!\s+corrections?\b))\b/i, "Exam"], [/\b(?:test|exam|quiz)\s+corrections?\b/i, "Assignment"], [/\bquiz(?:zes)?\b/i, "Quiz"], [/\blab\b/i, "Lab"], [/\b(project|presentation)\b/i, "Project"],
     [/\b(read|reading|chapters?|ch\.?\s*\d)/i, "Reading"], [/\b(hw|homework|assignment|essay|paper|report|problem set|pset|worksheet|discussion post)\b/i, "Assignment"], [/\b(study|review)\b/i, "Study"]];
   const guessType = s => { const h = TYPE_WORDS.find(([re]) => re.test(s)); return h ? h[1] : ""; };
   // Words left in the title that still look like a date or a second task
@@ -400,14 +404,18 @@ const CAP = (() => {
     const um = s.match(/\bhttps?:\/\/[^\s<>"']+/i);
     if (um) { const l = safeLink(um[0]); if (l) { d.link = l; const li = lmsInfo(l); if (li) d.platform = li.platform; } s = s.replace(um[0], " "); }
     // a repeat and a page count come out first, so their words and numbers are never read as a date ("every monday", "pp. 45-80").
-    // An exam never repeats (as in the New Task form), and pages only count for a reading (an essay's "5 pages" is how much to write)
+    // A one-off exam never repeats (as in the New Task form), and pages only count for a reading (an essay's "5 pages" is how much to write)
     const ty0 = guessType(s);
-    if (ty0 !== "Exam") { const rp = readRepeat(s.trim(), today); if (rp) { d.repeat = rp.rule; s = " " + rp.rest + " "; } }
+    // A test that comes back every week ("vocab test every friday") is a quiz and repeats like one. A midterm or final still doesn't
+    // repeat, but its repeat words don't stay in the title ("Midterm Every")
+    let weeklyTest = false;
+    { const rp = readRepeat(s.trim(), today);
+      if (rp) { const sitting = ty0 === "Exam"; weeklyTest = sitting && /\btests?\b/i.test(s) && !/\b(?:midterm|finals?|exam)\b/i.test(s); if (!sitting || weeklyTest) d.repeat = rp.rule; s = " " + rp.rest + " "; } }
     if (!ty0 || ty0 === "Reading") { const pg = readPages(s.trim()); if (pg) { d.pages = pg.pages; if (pg.reading) d.reading = pg.reading; s = " " + pg.rest + " "; } }
     const w = readWhen(s.trim(), today, {termStart: ctx.termStart});
     d.due = w.due; d.time = w.time; d.hours = w.hours; d.weight = w.weight; d.priority = w.priority; w.flags.forEach(f => d.flags.push(f));
     s = " " + w.rest + " ";
-    const ty = guessType(s); if (ty) { d.type = ty; d.typeGuess = true; }
+    const ty = weeklyTest ? "Quiz" : guessType(s); if (ty) { d.type = ty; d.typeGuess = true; }
     else if (d.pages) { d.type = "Reading"; d.typeGuess = true; }
     if (MSG_RE.test(s) && d.hours == null) d.hours = 0.25;
     // the first one is the first day the rule falls on, from the date given or today (today included)
@@ -441,6 +449,10 @@ const CAP = (() => {
     // typed all in lowercase: a title's capitals ("lab report" is Lab Report; "Intro to Psych" stays as typed)
     if (title && title === title.toLowerCase() && title.split(/\s+/).length <= 6) title = title.replace(/\b([a-z])([a-z']*)/g, (m, c, r, i) => i > 0 && /^(a|an|the|of|on|in|to|for|and|or|at|by|vs|with)$/.test(m) ? m : c.toUpperCase() + r);
     d.title = title ? cap1(title) : "";
+    // the course name was the only other word ("read pp. 112-160 torts"): the pages say which reading it is
+    if (d.reading && /^(read|reading|study|review|skim|readings?)$/i.test(d.title)) d.title = `${d.title} ${d.reading}`;
+    // ...or only the course was said with them ("pages 12 to 40 torts"): it's a reading of those pages
+    else if (d.reading && d.courseId) { const c = (ctx.courses || []).find(x => x.id === d.courseId), k = String(d.title).toLowerCase(); if (!d.title || (c && [c.nick, c.name, c.code].some(w => w && String(w).toLowerCase() === k))) d.title = `Read ${d.reading}`; }
     if (LEFTOVER.test(d.title)) d.flags.push("words");
     if (/[;\n]|\balso\b|\bthen\b|\band\b.*\b(due|by|on)\b/i.test(raw)) d.flags.push("multi");
     if (raw.length > 140) d.flags.push("long");
@@ -748,10 +760,15 @@ function commit(drafts, o){
   const parts = drafts.filter(d => d && String(d.title || "").trim()).map(series), made = [].concat(...parts.map(p => p.tasks));
   if (!made.length) return [];
   const t0 = made[0], single = parts.length === 1, rule = single ? parts[0].rule : null;
-  const label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
-  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label,
-    single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
-      {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined);
+  // a repeat over work that's already in the app (the syllabus put "Workbook Lesson 13" on each Wednesday) says so, and offers
+  // to keep only the days that had nothing like it
+  const dup = rule ? qaRepeatClash(made) : [];
+  let label = rule ? seriesLabel(t0, rule, made.length) : single ? `Added: ${t0.title}${dueLabel(t0.due, t0.time)}` : `Added ${made.length} tasks`;
+  if (dup.length) label += `. ${dup.length} of them fall on days that already have ${dup[0].like}`;
+  const acts = single && !o.inline ? [MILESTONE(t0.type) && t0.due > todayISO() && window.SBPREP && !rule ? {label: "Plan My Prep", fn: () => SBPREP.open(t0.id)} : null,
+    dup.length ? {label: `Remove ${dup.length} Repeat${dup.length === 1 ? "" : "s"}`, fn: () => { const ids = dup.map(x => x.id).filter(id => state.tasks[id]); if (ids.length) applyChanges(ids.map(id => ({kind: "task", id, after: null})), `Removed ${ids.length} repeat${ids.length === 1 ? "" : "s"} already covered`); }}
+      : {label: "Edit", fn: () => { if (state.tasks[t0.id]) taskForm(state.tasks[t0.id]); }}] : undefined;
+  const inv = applyChanges(made.map(t => ({kind: "task", id: t.id, after: t})), o.inline ? "" : label, acts);
   last = {inv, ids: made.map(t => t.id), label};
   if (single && !rule && !o.inline && MILESTONE(t0.type) && t0.due >= todayISO()) setTimeout(() => { if (!dlg.open && !(el && el.open)) remoteAsk(t0.id); }, 120);
   return made;
@@ -822,7 +839,7 @@ const rowHtml = (d, i) => `<li class="qc-row ${d.checked === false ? "is-off" : 
     <input type="date" data-f="due" value="${esc(d.due)}" aria-label="Due date" class="${d.due ? "" : "cap-miss"}" ${d.due ? "" : 'aria-invalid="true" title="No due date yet"'}>
     <input type="time" data-f="time" value="${esc(d.time)}" aria-label="Due time">
     <button type="button" class="x-btn" data-cap="rm" data-i="${i}" aria-label="Remove ${esc(d.title || "this task")}">${CLOSE}</button>
-    ${d.flags && d.flags.includes("invented") ? `<p class="mini cap-warn">The photo shows no matching date, so none was filled in.</p>` : d.flags && d.flags.includes("past") ? `<p class="mini cap-warn">This date has already passed. Check it.</p>` : d.flags && d.flags.includes("ampm") ? `<p class="mini cap-warn">No AM or PM was given. Check the time.</p>` : d.flags && d.flags.includes("week") && d.due ? `<p class="mini cap-warn">No day was given, so it's set to the Monday. Check the date.</p>` : ""}
+    ${d.flags && d.flags.includes("invented") ? `<p class="mini cap-warn">The photo shows no matching date, so none was filled in.</p>` : d.flags && d.flags.includes("past") ? `<p class="mini cap-warn">This date has already passed. Check it.</p>` : d.flags && d.flags.includes("until") ? `<p class="mini cap-warn">The repeat's end date has already passed, so it wasn't used. Check when it should stop.</p>` : d.flags && d.flags.includes("ampm") ? `<p class="mini cap-warn">No AM or PM was given. Check the time.</p>` : d.flags && d.flags.includes("week") && d.due ? `<p class="mini cap-warn">No day was given, so it's set to the Monday. Check the date.</p>` : ""}
   </li>`;
 const thumbsHtml = () => CS.photos.length ? `<div class="cap-thumbs">${CS.photos.map(p => `<img src="${esc(p.url)}" alt="Your photo, to check the tasks against" class="cap-thumb">`).join("")}</div>` : "";
 const confirmCount = () => CS.drafts.filter(d => d.checked !== false && String(d.title || "").trim()).length;
@@ -1078,10 +1095,11 @@ const qDel = ids => qRun("readwrite", st => { ids.forEach(id => st.delete(id)); 
 async function queueNudge(){
   if (navigator.onLine === false || !aiReady() || !prefs().ai) return;
   let l = []; try { l = await qList(); } catch (e) { return; }
-  if (!l.length || anyDialogOpen()) return;
+  if (CAPTURE_OFF || !l.length || anyDialogOpen()) return;
   toast(`${l.length} saved photo${l.length === 1 ? " is" : "s are"} ready to read`, null, {label: "Read now", fn: () => readQueued()});
 }
 async function readQueued(){
+  if (CAPTURE_OFF) return;   // (its sheet can't open, and the photos would be let go unread: they wait until it's back)
   let l = []; try { l = (await qList()).sort((a, b) => a.at - b.at).slice(0, 4); } catch (e) {} if (!l.length) return;
   openCapture({keepText: true}); cleanupThumbs(); CS.view = "busy"; CS.busy = "Reading your saved photos…"; CS.hint = l[0].hint || ""; CS.keep = prefs().keep; CS.classify = l.some(x => x.source === "screenshot"); draw();
   l.forEach(x => CS.photos.push({blob: x.blob, url: URL.createObjectURL(x.blob), source: x.source}));
@@ -1100,7 +1118,8 @@ function present(drafts, o){
   if (!dd.drafts.length) { if (dd.dups) toast("That's already on your board"); return {added: 0, confirm: false, dups: dd.dups, ids: []}; }
   // a task spoken to Siri was already confirmed out loud, so it goes straight on the board, date or not
   const spoken = o.direct && dd.drafts.every(d => d.title && !d.flags.includes("needsTitle"));
-  const auto = prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
+  // with Quick Capture switched off its sheet can't open to ask, so the task is added straight away (with Undo): it never just goes missing
+  const auto = CAPTURE_OFF || prefs().auto && o.trusted && (spoken || dd.drafts.every(d => d.confident));
   if (auto) { const made = commit(dd.drafts); return {added: made.length, confirm: false, dups: dd.dups, ids: made.map(t => t.id)}; }
   dd.drafts.forEach(d => { d.checked = true; });
   ensureDom();
@@ -1108,17 +1127,41 @@ function present(drafts, o){
   else { openCapture({keepText: true}); cleanupThumbs(); CS.drafts = dd.drafts; CS.view = "confirm"; CS.external = !!o.external; CS.msg = o.note || ""; draw(); }
   return {added: 0, confirm: true, dups: dd.dups, ids: []};
 }
-/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept */
+// One captured text (with its date and course, when the voice assistant sent them) read into drafts. Whatever was said becomes a
+// task, even when nothing in it could be read as a title
+function textDrafts(x, src){
+  const text = CAP.clean(x.text, 2000, true); if (!text) return [];
+  const r = CAP.fromText(text, ctx(), {source: src}), said = CAP.clean(text, 200);
+  if (!r.drafts.length) { const d = CAP.sanitizeDraft({title: "Captured task", source: src}, ctx()); if (d) { d.title = said; r.drafts.push(d); } }
+  r.drafts.forEach(d => { if (!String(d.title || "").trim()) { d.title = said; d.flags = (d.flags || []).filter(f => f !== "needsTitle"); } });
+  if (r.drafts.length === 1) {
+    const d = r.drafts[0], dueRaw = String(x.due || "").trim();
+    // Siri sends "2026-11-07" or "2026-11-07T17:00"
+    const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
+    if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
+    else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
+    if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
+    d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
+  }
+  return r.drafts;
+}
+/* Public: SBCAPTURE.ingest(x, {source}) -> Promise<truthy when kept. A list answers {stored: [the ids kept], tasks: [the ids of the tasks made]}:
+   only what's in stored may be marked as received */
 async function ingest(x, o){
   o = o || {};
   try {
     if (Array.isArray(x)) {
-      const c = ctx(), out = [];
-      x.slice(0, 20).forEach(it => { const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) return; const d = CAP.sanitizeDraft(it, c); if (d) { d.source = o.source || "inbox"; out.push(d); } });
-      if (!out.length) return true;
+      const c = ctx(), out = [], stored = [];
+      x.forEach(it => {
+        const id = it && it.id != null ? String(it.id) : ""; if (id && seen().includes(id)) { stored.push(it.id); return; }
+        const src = o.source || "inbox", one = it && String(it.title || "").trim() ? CAP.sanitizeDraft(it, c) : null, ds = one ? [one] : it ? textDrafts(it, src) : [];
+        if (!ds.length) return;
+        ds.forEach(d => { d.source = src; out.push(d); }); if (id) stored.push(it.id);
+      });
+      if (!out.length) return {stored, tasks: []};
       const r = present(out, {trusted: o.trusted !== false, direct: o.source === "siri", note: o.note || "From your capture inbox."});
-      out.forEach(d => { if (d.extId) markSeen(d.extId); });
-      return true;
+      stored.forEach(id => markSeen(String(id)));
+      return {stored, tasks: r.ids || []};
     }
     if (!x || typeof x !== "object") return false;
     const id = x.id != null ? String(x.id) : "";
@@ -1129,22 +1172,12 @@ async function ingest(x, o){
       const blob = await (await fetch(x.image)).blob();
       const n = await qAdd({blob, hint: CAP.clean(x.text, 300), source: src});
       if (id) markSeen(id);
-      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
+      setTimeout(() => { if (navigator.onLine !== false && aiReady() && prefs().ai) readQueuedOnce(); else if (CAPTURE_OFF) toast("Photo kept on this device. Reading tasks from photos is switched off right now."); else toast(`Photo saved. Open Quick Capture to read it${n > 1 ? " (" + n + " waiting)" : ""}.`); }, 200);
       return true;
     }
     if (videoShare({title: x.title, text: x.text, url: x.url})) { if (id) markSeen(id); return true; }
-    const text = CAP.clean(x.text, 2000, true); if (!text) return false;
-    const r = CAP.fromText(text, ctx(), {source: src});
-    if (r.drafts.length === 1) {
-      const d = r.drafts[0], dueRaw = String(x.due || "").trim();
-      // Siri sends "2026-11-07" or "2026-11-07T17:00"
-      const m = /^(\d{4}-\d{2}-\d{2})(?:[T ]([01]\d|2[0-3]):([0-5]\d))?/.exec(dueRaw);
-      if (m && CAP.validISO(m[1])) { d.due = m[1]; if (m[2]) d.time = m[2] + ":" + m[3]; }
-      else if (dueRaw && !d.due) { const w = CAP.parseLine(d.title + " " + CAP.clean(dueRaw, 64), ctx()); if (w && w.due) { d.due = w.due; d.time = w.time || d.time; } }
-      if (x.course) { const m = CAP.matchCourse(CAP.clean(x.course, 80), ctx().courses); if (m && m.course) d.courseId = m.course.id; }
-      d.flags = d.flags.filter(f => !(f === "past" && d.due >= todayISO())); CAP.score(d);
-    }
-    present(r.drafts, {trusted, direct: src === "siri"});
+    const drafts = textDrafts(x, src); if (!drafts.length) return false;
+    present(drafts, {trusted, direct: src === "siri"});
     if (id) markSeen(id);
     return true;
   } catch (e) { console.warn("capture ingest failed"); return false; }
@@ -1160,7 +1193,7 @@ async function pullInbox(){
     const list = Array.isArray(r) ? r : r && Array.isArray(r.drafts) ? r.drafts : [];
     if (!list.length) return 0;
     const ok = await ingest(list, {source: "inbox", trusted: true});
-    if (ok && r && typeof r.ack === "function") { try { await r.ack(list.map(d => d && d.id).filter(v => v != null)); } catch (e) {} }
+    if (ok && r && typeof r.ack === "function") { try { const got = ok.stored || []; if (got.length) await r.ack(got); } catch (e) {} }
     lsWrite("studyboard:cap:inboxAt", Date.now());
     return list.length;
   } catch (e) { return 0; }
@@ -1321,7 +1354,7 @@ function boot(){
   window.addEventListener("online", () => { queueNudge(); pullInbox(); });
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pullInbox(); });
 }
-const api = {ingest, registerInbox, pullInbox, handleUrl, settingsExtra, open: openCapture, photo: () => { ensureDom(); camInput.click(); }, photoFiles, fast, commit, repeatText, seriesLabel, parse: (t, c) => CAP.fromText(t, c || ctx()), line: t => { const c = ctx(); return CAP.bareTime(CAP.parseLine(t, c), c); }, preview: t => previewLine(t),
+const api = {ingest, registerInbox, pullInbox, handleUrl, settingsExtra, open: openCapture, photo: () => { ensureDom(); camInput.click(); }, photoFiles, fast, commit, repeatText, seriesLabel, parse: (t, c) => CAP.fromText(t, c || ctx()), line: (t, day) => { const c = ctx(); if (day && day !== c.today) { c.today = day; c.nowMin = 0; } /* read as said on another day: "Friday" is the one after it */ return CAP.bareTime(CAP.parseLine(t, c), c); }, preview: t => previewLine(t),
   prefs, core: CAP, queueCount: async () => { try { return (await qList()).length; } catch (e) { return 0; } }};
 window.SBCAPTURE = api;
 hook("boot", boot);

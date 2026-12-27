@@ -215,16 +215,22 @@ var SBCLS = null;
     return td.find(x => now >= tMin(x.start) - 15 && now <= tMin(x.end || x.start) + 90) || td.filter(x => tMin(x.start) - 15 <= now).pop() || live.filter(x => x.date < today).pop() || td[0] || null;
   }
   // "Your Final (Dec 16) covers 9 classes. 2 have no notes yet."
-  function examLine(c){
+  // The course's next exam, the classes it covers, and those so far with nothing captured or written
+  function examBare(c){
     try {
-      if (!window.SBLC) return "";
+      if (!window.SBLC) return null;
       const today = todayISO(), id = window.SBPREP && SBPREP.examFor ? SBPREP.examFor(c.id, today) : "";
       let ex = id && state.tasks[id];
       if (!ex || ex.status === "done" || ex.due < today) ex = allTasks().filter(t => MILESTONE(t.type) && t.courseId === c.id && t.status !== "done" && isDate(t.due) && t.due >= today).sort((a, b) => a.due < b.due ? -1 : 1)[0];
-      if (!ex) return "";
+      if (!ex) return null;
       const cov = SBLC.coverageOf(ex), xs = classesOf(c).filter(x => !x.skipped && x.kind !== "Office Hours" && x.date < cov.to && (!cov.from || x.date >= cov.from) && x.date < ex.due);
-      if (!xs.length) return "";
-      const bare = xs.filter(x => x.date <= today && !itemsOf(c.id, x.key).n).length;
+      return {ex, xs, bare: new Set(xs.filter(x => x.date <= today && !itemsOf(c.id, x.key).n).map(x => x.key))};
+    } catch (e) { return null; }
+  }
+  function examLine(c, E){
+    try {
+      if (!E || !E.xs.length) return "";
+      const today = todayISO(), {ex, xs} = E, bare = E.bare.size;
       return `Your ${ex.title} (${fmtShort(ex.due)}) covers ${xs.length} class${xs.length === 1 ? "" : "es"}.${bare ? ` ${bare} ${bare === 1 ? "has" : "have"} no notes yet.` : xs.some(x => x.date <= today) ? " Every one so far has notes." : ""}`;
     } catch (e) { return ""; }
   }
@@ -256,7 +262,7 @@ var SBCLS = null;
     const kinds = kindsOf(all), want = ui.clsKind && ui.clsKind[c.id], pick = want && kinds.includes(want) ? want : "";
     const list = all.filter(x => !pick || x.kind === pick);
     const termLine = `${day(T.from, {month: "short", day: "numeric"})} – ${day(T.until, {month: "short", day: "numeric", year: "numeric"})}`;
-    const line = examLine(c);
+    const E = examBare(c), line = examLine(c, E);
     const top = `<div class="cls-top">${c2Head("classes", "Classes", all.filter(x => !x.skipped).length || "")}</div>
       ${line ? `<p class="cls-sum">${esc(line)}</p>` : ""}${all.length ? captureRow(c) : ""}
       <p class="mini cls-term">${T.set ? "" : "About "}${esc(termLine)} <button type="button" class="link-btn" data-act="cls-dates" data-cid="${esc(c.id)}">${T.set ? "Change" : "Set Term Dates"}</button></p>`;
@@ -269,7 +275,7 @@ var SBCLS = null;
       const I = itemsOf(c.id, x.key), past = x.date < today, isToday = x.date === today, isNext = nextUp === x;
       return `<li><button type="button" class="cls-row${isToday ? " is-today" : ""}${past ? " is-past" : ""}${x.skipped ? " is-skip" : ""}${I.n ? " has" : ""}" data-act="cls-open" data-cid="${esc(c.id)}" data-key="${esc(x.key)}">
         <span class="cls-date"><b>${parse(x.date).getDate()}</b><span>${esc(day(x.date, {weekday: "short"}))}</span></span>
-        <span class="cls-main"><b>${esc(x.title)}${isToday ? ` <span class="cls-pill">Today</span>` : isNext ? ` <span class="cls-pill k-next">Next</span>` : ""}</b><span class="mini">${x.skipped ? "No class this week" : esc([x.name, `${fmtTime(x.start)}–${fmtTime(x.end)}`, x.where, x.moved ? "Moved" : ""].filter(Boolean).join(" · "))}</span>${chainChips(I)}</span>
+        <span class="cls-main"><b>${esc(x.title)}${isToday ? ` <span class="cls-pill">Today</span>` : isNext ? ` <span class="cls-pill k-next">Next</span>` : ""}</b><span class="mini">${x.skipped ? "No class this week" : esc([x.name, `${fmtTime(x.start)}–${fmtTime(x.end)}`, x.where, x.moved ? "Moved" : ""].filter(Boolean).join(" · "))}</span>${chainChips(I)}${E && E.bare.has(x.key) ? `<span class="cls-chips"><span class="cls-chip k-none">No notes</span></span>` : ""}</span>
         <span class="cls-has">${badges(I)}</span></button></li>`;
     };
     const head = (w, xs) => { const wn = Math.floor(dayDiff(wk0, w) / 7) + 1, got = xs.filter(x => itemsOf(c.id, x.key).recs.length).length;
@@ -513,6 +519,12 @@ var SBCLS = null;
       const after = Object.assign(clone(f), {cls: key}), att = heard(f) ? joinFiles(f, key) : null; if (att) after.lec = Object.assign({}, after.lec || {}, {att});
       applyChanges([{kind: "file", id, after}], ""); }, 0);
   });
+  // An uploaded recording saved with its class chosen: the class's key (or none) and files, on the entry before it's saved
+  function claim(f, key){
+    PEND = null; if (!key) return f;
+    f.cls = key; const att = heard(f) ? joinFiles(f, key) : null; if (att) f.lec = Object.assign({}, f.lec || {}, {att});
+    return f;
+  }
   // the recorder (or whatever opened instead) closed with no recording going on or saved, or the file picker was cancelled:
   // the next recording isn't this class's
   dlg.addEventListener("close", () => { if (!PEND || !PEND.arm) return; const p = PEND; setTimeout(() => { if (PEND === p && !document.getElementById("lecPill") && !(dlg.open && dlg.querySelector(".lec-body"))) PEND = null; }, 60); });
@@ -679,5 +691,5 @@ var SBCLS = null;
   document.addEventListener("submit", e => { const f = e.target; if (!f || !f.matches || !f.matches("form[data-cls-rename]")) return; e.preventDefault(); if (OPEN) nameSave(OPEN.cid, OPEN.key, f.querySelector("input").value); });
   // Escape in the name box cancels the rename, not the whole class page
   document.addEventListener("keydown", e => { if (e.key !== "Escape" || !e.target || e.target.id !== "clsNameIn" || !OPEN) return; e.preventDefault(); e.stopPropagation(); OPEN.edit = false; redraw(); const b = dlg.querySelector('[data-act="cls-name"]'); if (b) b.focus(); }, true);
-  SBCLS = window.SBCLS = {dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf, pending: () => PEND && Date.now() - PEND.at < 6 * 36e5 ? {cid: PEND.cid, key: PEND.key} : null};
+  SBCLS = window.SBCLS = {claim, dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf, pending: () => PEND && Date.now() - PEND.at < 6 * 36e5 ? {cid: PEND.cid, key: PEND.key} : null};
 })();

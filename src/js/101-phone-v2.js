@@ -187,8 +187,9 @@
         e.preventDefault(); e.stopPropagation(); csClose();
         if (sel.value !== o.value) { sel.value = o.value; csDot(sel); sel.dispatchEvent(new Event("input", {bubbles: true})); sel.dispatchEvent(new Event("change", {bubbles: true})); }
         // back to the dropdown only for a pick made with the keyboard: on iPad and iPhone, focusing a dropdown during a tap opens the
-        // system's own picker on top, a second course selector
-        if (Date.now() - csKeyAt < 600) try { sel.focus({preventScroll: true}); } catch (err) {}
+        // system's own picker on top, a second course selector. A key pressed in the last moment isn't enough on its own (a tap
+        // right after a keyboard pick counted as one): the click must also come from a key, which gives it no click count
+        if (e.detail === 0 && Date.now() - csKeyAt < 600) try { sel.focus({preventScroll: true}); } catch (err) {}
       });
       menu.appendChild(b);
     });
@@ -372,7 +373,9 @@
             copy.appendChild(c); slot.appendChild(copy);
             const lb = live.querySelector(".cp-breathe .cp-rig"), cb = c.querySelector(".cp-breathe .cp-rig");
             const la = lb && lb.getAnimations()[0], ca = cb && cb.getAnimations()[0];
-            if (la && ca) try { ca.currentTime = la.currentTime; } catch (e) {}
+            // share the live hover's start time rather than copying its current time: the copy's animation is still waiting for
+            // its first frame here (after a redraw that can be several frames), and a copied time would stand still until then
+            if (la && ca) try { if (la.startTime != null) ca.startTime = la.startTime; else ca.currentTime = la.currentTime; } catch (e) {}
             head._sync = () => { const a1 = lb && lb.getAnimations()[0], a2 = cb && cb.getAnimations()[0]; if (a1 && a2) try { a1.currentTime = a2.currentTime; } catch (e) {} };
           } else { copy.innerHTML = face.innerHTML; slot.appendChild(copy); }
         }
@@ -383,11 +386,14 @@
         // the copy and the live companion (the same size, in the same spot) swap in a single frame once it has landed: never two
         const done = () => { ring.style.opacity = ""; ring.style.transition = ""; };
         a.finished.then(done, done);
-        head._copy = copy;
+        head._copy = copy; head._ringA = a;
       }
     }
-    const ms = on ? MORPH : UNFOLD;
-    head._t = setTimeout(() => { head.style.height = ""; if (head._sync) { head._sync(); head._sync = null; } r.classList.remove("cpt-morph", "cpt-unfold"); if (head._copy) { head._copy.remove(); head._copy = null; } follow(false); }, ms + 20);
+    const ms = on ? MORPH : UNFOLD, ringA = on ? null : head._ringA, gen = head._gen = (head._gen || 0) + 1; head._ringA = null;
+    const settle = () => { if (head._gen !== gen) return; head.style.height = ""; if (head._sync) { head._sync(); head._sync = null; } r.classList.remove("cpt-morph", "cpt-unfold"); if (head._copy) { head._copy.remove(); head._copy = null; } follow(false); };
+    // the swap back to the live companion waits for the circle to land: its animation only starts on the next frame, which
+    // after a redraw (or on a slow phone) can be a good while after this, and swapping early shows a smaller copy pop to full size
+    head._t = setTimeout(() => { if (ringA && ringA.playState === "running") ringA.finished.then(settle, settle); else settle(); }, ms + 20);
     follow(pin);
   }
   document.addEventListener("focusin", e => { if (e.target && e.target.id === "cptIn" && isPhone()) { clearTimeout(typeT); typing(true); } });

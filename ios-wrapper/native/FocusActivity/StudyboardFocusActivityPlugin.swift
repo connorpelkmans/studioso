@@ -115,7 +115,8 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
         (raw ?? []).prefix(8).compactMap { v in
             guard let o = v as? JSObject, let m = o["mode"] as? String, modes.contains(m) else { return nil }
             let t = (o["total"] as? Int) ?? Int((o["total"] as? Double) ?? 1500)
-            return StudyboardFocusAttributes.Step(mode: m, label: clip(o["label"] as? String, 24), total: max(60, min(6 * 3600, t)))
+            return StudyboardFocusAttributes.Step(mode: m, label: clip(o["label"] as? String, 24), total: max(60, min(6 * 3600, t)),
+                                                  session: (o["session"] as? Int).flatMap { (1...12).contains($0) ? $0 : nil })
         }
     }
 
@@ -150,9 +151,14 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
         }
         let accentIn = call.getString("accent") ?? ""
         let accent = accentIn.range(of: "^#[0-9A-Fa-f]{6}$", options: .regularExpression) != nil ? accentIn : "#E5533D"
-        let state = StudyboardFocusAttributes.ContentState(mode: mode, label: Self.clip(call.getString("label"), 24), task: Self.clip(call.getString("task"), 80),
+        var state = StudyboardFocusAttributes.ContentState(mode: mode, label: Self.clip(call.getString("label"), 24), task: Self.clip(call.getString("task"), 80),
                                                            startedAt: startedAt, endsAt: endsAt, pausedLeft: pausedLeft, total: total,
                                                            plan: Self.plan(call.getArray("plan")))
+        // sent on a break too (with no session), so skipping on to the next focus session can still say "of 4"
+        if let of = call.getInt("sessions"), (1...12).contains(of) {
+            state.sessions = of
+            if let n = call.getInt("session"), (1...of).contains(n) { state.session = n }
+        }
         let content = ActivityContent(state: state, staleDate: running ? endsAt : nil)
         Task {
             if let current = Activity<StudyboardFocusAttributes>.activities.first {

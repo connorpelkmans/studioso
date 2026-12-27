@@ -31,3 +31,6 @@
 @media (max-width:560px){
   .grp-check > .btn:only-of-type{grid-column:1/-1}
 }
+/* Phones and tablets: a group's cards keep their border and lose the faint soft shadow. Every tab switch paints all of them afresh,
+   and those blurs were half the wait on an iPad (measured in WebKit). */
+@media (pointer:coarse){#grpDetail :is(#grpHead,.grp-pane > *,.grp-pane .c2-card2,.grp-pane section,.grp-pane .grp-sec){box-shadow:none!important}}

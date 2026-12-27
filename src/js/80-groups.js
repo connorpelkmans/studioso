@@ -1704,9 +1704,10 @@
   function calEvent(g, it, prev){
     const d = it.data || {}, s0 = new Date(d.start); if (isNaN(s0)) return null;
     const e0 = new Date(s0.getTime() + sessMins(it) * 60000), hm = x => `${String(x.getHours()).padStart(2, "0")}:${String(x.getMinutes()).padStart(2, "0")}`;
+    const line = `${isProj(g) ? "Meeting" : "Study session"} with ${g.name}.${d.notes ? " " + str(d.notes, 300) : ""}`;
     return normEvent(Object.assign({id: uid()}, prev, {title: str(it.title, 120), courseId: (prev && prev.courseId) || matchCourse(g.course) || "", date: iso(s0), start: hm(s0), end: iso(e0) === iso(s0) ? hm(e0) : "23:59", allDay: false,
-      where: str(d.where, 120), notes: `${isProj(g) ? "Meeting" : "Study session"} with ${g.name}.${d.notes ? " " + str(d.notes, 300) : ""}`,
-      repeat: d.repeat && d.repeat.weekly ? {days: [s0.getDay()], every: 1, until: isDate(d.repeat.until) ? d.repeat.until : ""} : null, groupRef: {g: g.id, i: it.id, v: it.updated_at || "", n: g.name}}));
+      where: str(d.where, 120), notes: line,
+      repeat: d.repeat && d.repeat.weekly ? {days: [s0.getDay()], every: 1, until: isDate(d.repeat.until) ? d.repeat.until : ""} : null, groupRef: {g: g.id, i: it.id, v: it.updated_at || "", n: g.name, s: line}}));
   }
   function calAdd(g, it, label){
     if (calCopy(it.id)) return false;
@@ -1726,9 +1727,13 @@
       const it = its.find(x => x.id === e.groupRef.i && x.kind === "event");
       if (!it) { ch.push({kind: "event", id: e.id, after: null}); return; }
       if (String(it.updated_at || "") === String(e.groupRef.v || "")) return;
-      const n = calEvent(g, it, e); if (n) ch.push({kind: "event", id: e.id, after: n});
+      // (what you typed in the notes of your copy stays: only the group's own line changes)
+      const n = calEvent(g, it, e); if (n) { const had = String(e.notes || ""), s0 = String((e.groupRef || {}).s || ""); if (s0 ? had !== s0 : had.includes("\n")) { const own = (s0 && had.includes(s0) ? had.replace(s0, "") : s0 ? had : had.split("\n").slice(1).join("\n")).trim(); if (own && !n.notes.includes(own)) n.notes += "\n" + own; } ch.push({kind: "event", id: e.id, after: n}); }
     });
-    if (ch.length) applyChanges(ch, null);
+    // (one the group removed can be found in Recently Deleted)
+    const gone = ch.filter(c => !c.after), rest = ch.filter(c => c.after);
+    if (rest.length) applyChanges(rest, null);
+    if (gone.length) applyChanges(gone, "");
   }
   // The start times of a session between two moments
   function sessTimes(it, from, to){

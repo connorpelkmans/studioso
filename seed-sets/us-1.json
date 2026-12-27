@@ -108,7 +108,7 @@
    },
    {
     "front": "Outline translation at the ribosome.",
-    "back": "tRNA anticodons pair with mRNA codons. Initiation begins at AUG (methionine). The ribosome moves through the A, P and E sites, forming peptide bonds. A stop codon (UAA, UAG, UGA) is bound by a release factor, freeing the polypeptide."
+    "back": "tRNA anticodons pair with mRNA codons. Initiation begins at AUG (methionine). The ribosome moves along the mRNA 5' to 3' while tRNAs pass through its A, P and E sites, and it catalyzes peptide bond formation. A stop codon (UAA, UAG, UGA) is bound by a release factor, freeing the polypeptide."
    },
    {
     "front": "Key properties of the genetic code",
@@ -253,7 +253,7 @@
    },
    {
     "front": "List the common strong acids.",
-    "back": "HCl, HBr, HI, HNO3, H2SO4 (first proton), HClO4 and HClO3. They ionize essentially completely in water, so [H3O+] equals the acid concentration."
+    "back": "HCl, HBr, HI, HNO₃, H₂SO₄ (first proton), HClO₄ and HClO₃. They ionize essentially completely in water, so for the monoprotic ones [H₃O⁺] equals the acid concentration. For H₂SO₄, [H₃O⁺] is somewhat higher than the acid concentration because HSO₄⁻ is a weak acid that also partly ionizes."
    },
    {
     "front": "What makes one oxoacid stronger than another? Rank HClO, HClO2, HClO3, HClO4.",

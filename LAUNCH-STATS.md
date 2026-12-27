@@ -13,6 +13,23 @@ All of this lives in `supabase-launch.sql` (the database) and `src/js/99-launch.
    ```
 4. Sign in on the website's **Account** page with that email, then open **studyboardapp.com/website/stats/**. The page isn't linked anywhere and search engines are told to skip it, and the database refuses anyone not on the list.
 
+5. For the figures under *More figures* below, run `supabase-stats-more.sql` once, after `supabase-launch.sql`. It has its own table and nightly job and changes nothing the other file made. **Its history starts the day you run it** and can't be filled in later, so run it early. Until then those cards say so and the rest of the page works.
+
+## The tabs
+
+| Tab | The question it answers |
+|---|---|
+| Overview | How is today, and is this period better than the last one? |
+| New Accounts | Where do people come from, and where do they drop off? |
+| Coming Back | Do they stay? |
+| Usage | What do they use? |
+| Plans | Who pays, and what happens after the free weeks? |
+| Feedback | What do they say? |
+| Health | Is it fast, and is a version crashing? |
+| All Numbers | Every day's totals in one table |
+
+The open tab is in the address (`stats/#plans`), so you can bookmark one. Over 3 months, the charts show weeks: the week's total, or for people the average day. Over a month, the new accounts table groups by week.
+
 ## What the stats page shows
 
 | Number | Where it comes from |
@@ -48,6 +65,24 @@ All of this lives in `supabase-launch.sql` (the database) and `src/js/99-launch.
 | Feedback and Bug Reports | `bug_reports`, counted by category, with how many are still `new` | What's waiting for you |
 | Review Prompts Shown, School Sync | The daily report: `review_asked`, `school_sync` | How often the store rating prompt appears; how many open School Sync |
 | Crash Reports by Version | `client_errors` (supabase-error-reports.sql, already collected; now shown) with the version counts | Whether a release is worse than the last one |
+
+### More figures (`supabase-stats-more.sql`)
+
+| Section | Where it comes from | What it's for |
+|---|---|---|
+| This Period | The saved daily totals, against the same number of days before (only when both periods are complete), and the next round number of accounts at this pace | Growing or not, at a glance |
+| How Far They Get | The period's new accounts: confirmed their email, added something, set up in 24 hours, saved something a week and a month later, paying | Finding the step that loses the most people |
+| Where New Devices Came From | The daily usage report: `from_<place>` on a brand-new device's first day (see below) | Which posts and sites bring students who come back |
+| How They Sign In | `auth.identities`, counted | Which sign-in to look after first |
+| When Accounts Were Last Active | Each account's last save: this week, 1 to 4 weeks, 1 to 3 months, longer, never | Churn, and how many a "welcome back" could reach |
+| Days of the Week | The saved daily totals | When to post, release or do maintenance |
+| Connected Features, School Systems | Accounts with a second device, School Sync, calendar sync, Quick Capture, a friend, something shared; which *kind* of school system (never which school) | What keeps people, and which sync to fix first |
+| Paying Accounts, by Plan | `studyboard_entitlements`: length, store, Plus, set to end, used to pay, gifted | Which plan sells, and cancellations before they happen |
+| After the Free Weeks | Accounts whose free weeks ended in the period: paying, gifted, still active, gone quiet | Whether the free weeks work. "Still active" on the free plan are the ones to win over |
+
+The database only knows how things are now, so `studyboard_more_save` keeps one total per figure per night in `studyboard_stats_snap` (kept 800 days, to compare one school year with the last). The + and − on the page come from it.
+
+**Tag the links you post.** Put `?src=` and a word on any link to the app or website, such as `studyboardapp.com/?src=reel_exam` (2 to 18 letters, digits, `-` or `_`), and it shows by name. Without one, the kind of site is used (TikTok, Instagram, a search engine…; anything not on the list in `cameFrom` is "Another site"). It's noted once, on a new device's first day, inside the anonymous usage report, so it's only counted when that device comes back within 3 days, and not from the store apps. Don't put anyone's name in a tag.
 
 The daily usage report (`studyboard_usage_report`) holds the day, the list of parts used (names like `tab_flashcards`, `focus`, `exam_prep`; no counts and no times), the language, the two totals and the opening-speed range. No account id, device id or IP address is sent or kept; it's on by default, off with Do Not Track or Global Privacy Control, and switched in Settings. Like the check-in, a report can't be checked, so a number can read high if someone sends reports on purpose; a day takes at most 150 different names of a kind, the rest count as "other".
 
@@ -124,6 +159,7 @@ When you release, add an entry for the new version at the top of `NOTES` in `src
 
 ## Tested
 
+- `tests/stats-tabs.e2e.js`: the stats page's tabs and figures, with a year of made-up totals, with almost none, and before `supabase-stats-more.sql` is run. `tests/stats-more-sql.test.js`: that file on a real PostgreSQL.
 - `tests/launch.e2e.js`: the check-in, the update switch, invite links, Invite Friends, What's New and the usage report (sent once, the next day, with no id; off in Settings and with Global Privacy Control), on desktop and phone.
 - The SQL was run on PostgreSQL 16 with these checks:
   - invites are claimed and refused correctly;

@@ -54,6 +54,9 @@ const TB = (() => {
     const nm = {course: "course", task: "task", note: "note", deck: "deck", file: "file", event: "event", card: "card", quiz: "quiz", cmap: "concept map"};
     return KINDS.filter(k => c[k] && nm[k]).map(k => plural(c[k], nm[k])).join(", ");
   };
+  // a task's due date tells apart the copies of a repeating task ("Vocab Quiz", due Dec 4, Dec 11…)
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+  const dueText = t => { const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String((t && t.due) || "")); return m ? `Due ${MONTHS[Number(m[2]) - 1]} ${Number(m[3])}, ${m[1]}` : ""; };
   function makeEntries(deleted, now, newId, opts){
     opts = opts || {};
     const out = [], used = new Set(), mk = (kind, label, items, detail) => {
@@ -72,7 +75,7 @@ const TB = (() => {
     if (rest.length > BULK_AFTER) mk("bulk", opts.bulkLabel || `${plural(rest.length, "item")} deleted together`, rest, countsText(rest));
     else rest.forEach(d => {
       if (isSub(d.kind)) return;
-      mk(d.kind, labelFor(d.kind, d.data), [d], d.kind === "deck" ? plural((d.data.cards || []).length, "card") : d.kind === "file" ? plural((d.data.revs || []).length, "version") : "");
+      mk(d.kind, labelFor(d.kind, d.data), [d], d.kind === "deck" ? plural((d.data.cards || []).length, "card") : d.kind === "file" ? plural((d.data.revs || []).length, "version") : d.kind === "task" ? dueText(d.data) : "");
     });
     const subs = rest.length > BULK_AFTER ? [] : rest.filter(d => isSub(d.kind));
     const byDeck = new Map(); subs.forEach(s => { const k = s.kind + ":" + (s.parent && s.parent.id); (byDeck.get(k) || byDeck.set(k, []).get(k)).push(s); });
@@ -162,6 +165,11 @@ const TB = (() => {
   // meeting and repeat days are stored as getDay() numbers (0 = Sunday); people reading the CSV want "Mon/Wed"
   const dayNames = days => (days || []).map(d => ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"][d] || d).join("/");
   const pctOf = t => t && t.mark && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Math.round(Number(t.mark.got) / Number(t.mark.outOf) * 1000) / 10 : "";
+  // a mark's curved score (as the Grades page counts it, 90-grades.js GCURVE): "" when it has no curve
+  const curvedOf = t => { const m = t && t.mark, cv = m && m.curve; if (!cv || pctOf(t) === "" || m.pf || m.ex || !(Number(cv.v) >= 0)) return "";
+    const g = Number(m.got), out = Number(m.outOf), v = Number(cv.v), x = cv.k === "to" ? v : cv.k === "add" ? g + v : cv.k === "top" && v > 0 && v >= g ? g / v * out : g;
+    return Math.round(Math.min(out * 1.5, Math.max(g, x)) * 1e4) / 1e4; };
+  const curveWords = cv => !cv ? "" : cv.k === "add" ? `${cv.n} points added to the final grade` : cv.k === "cut" ? `letter cutoffs ${cv.n} points lower` : cv.k === "mean" ? `class average curved to ${cv.to}% (estimate, not counted)` : "";
   const cname = (courses, id) => { const c = courses[id]; return c ? (c.code ? c.code + " " : "") + (c.name || "") : ""; };
   function toCsvFiles(data, want){
     const courses = {}; (data.courses || []).forEach(c => { courses[c.id] = c; });
@@ -173,13 +181,19 @@ const TB = (() => {
       (data.notes || []).map(n => [labelFor("note", n), cname(courses, n.courseId), n.text, isoDay(n.updated), isoDay(n.created), !!n.archived]));
     if (w("grades")) {
       const gt = (data.tasks || []).filter(t => t.mark && pctOf(t) !== "");
-      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "date"], gt.map(t => [cname(courses, t.courseId), t.title, t.type, nz(t.weight), t.mark.got, t.mark.outOf, pctOf(t), t.due]));
+      // the Grades page's view of the live data: a weight given by a category or shared out, and the current grade it shows
+      let V = null; try { V = window.SBGRADES && SBGRADES.exportView && want && want.live ? SBGRADES.exportView() : null; } catch (e) { V = null; }
+      // score and percent are the mark as entered; a curved mark also has its curved score and percent (the one the grade counts)
+      f["grades.csv"] = csv(["course", "assessment", "type", "weight_percent", "score", "out_of", "percent", "curved_score", "curved_percent", "date"], gt.map(t => { const cg = curvedOf(t);
+        return [cname(courses, t.courseId), t.title, t.type, nz(t.weight) !== "" ? t.weight : V && V.w[t.id] != null ? V.w[t.id] : "", t.mark.got, t.mark.outOf, pctOf(t), cg, cg === "" ? "" : Math.round(cg / Number(t.mark.outOf) * 1000) / 10, t.due]; }));
       const by = {}; gt.forEach(t => { (by[t.courseId || ""] = by[t.courseId || ""] || []).push(t); });
-      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "goal_percent"], Object.keys(by).map(cid => {
+      // current_percent is the grade the Grades page shows (with any curve); raw_current_percent leaves the curves out
+      f["grades-summary.csv"] = csv(["course", "graded_items", "graded_weight_percent", "current_percent", "raw_current_percent", "curve", "goal_percent"], Object.keys(by).map(cid => {
         const l = by[cid], wt = l.filter(t => Number(t.weight) > 0 && t.xc !== true), tw = wt.reduce((s, t) => s + Number(t.weight), 0);
         const cur = wt.length ? wt.reduce((s, t) => s + pctOf(t) * Number(t.weight), 0) / tw : l.reduce((s, t) => s + pctOf(t), 0) / l.length;
         const g = courses[cid] && courses[cid].grading;
-        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", Math.round(cur * 10) / 10, g ? nz(g.goal) : ""];
+        const live = V && V.cur[cid] != null ? V.cur[cid] : null, raw = V && V.raw && V.raw[cid] != null ? V.raw[cid] : Math.round(cur * 10) / 10;
+        return [cname(courses, cid), l.length, tw ? Math.round(tw * 10) / 10 : "", live != null ? live : Math.round(cur * 10) / 10, raw, curveWords(g && g.curve), g ? nz(g.goal) : ""];
       }));
     }
     if (w("decks")) {
@@ -288,6 +302,9 @@ function normTask(t){
   }
   // a reading's page count (its time comes from the pages and the course's reading pace when it has no hours of its own)
   if (t.pages !== undefined) { const n = Math.round(Number(t.pages)); if (n >= 1 && n <= 5000) t.pages = n; else delete t.pages; }
+  // a reading whose title names its pages ("Read Casebook pp. 135-165" or "Reading 1 (40 pages)", from a syllabus) keeps them as its page count, so the
+  // course's reading pace learns from it like a reading typed with its pages
+  if (t.pages === undefined && t.type === "Reading" && !(Number(t.hours) > 0)) { const m = /\bp{1,2}\.?\s*(\d{1,4})\s*[-–—]\s*(\d{1,4})\b/i.exec(String(t.title || "")); if (m) { const a = +m[1], b = +m[2]; if (b >= a && b - a < 2000) t.pages = b - a + 1; } else { const n = /\b(\d{1,4})\s*(?:pages|pgs?|pp)\b/i.exec(String(t.title || "")); if (n && +n[1] >= 1) t.pages = +n[1]; } }
   if (t.latePen != null) { const v = Number(t.latePen); if (t.late === "penalty" && isFinite(v) && v > 0) t.latePen = Math.min(100, v); else delete t.latePen; }
   if (t.pins != null) t.pins = normPins(t.pins);
   if (t.pins && !t.pins.length) delete t.pins;
@@ -301,6 +318,8 @@ function normTask(t){
   if (!STATUS_LABEL[t.status]) t.status = "todo";
   if (!PRIO[t.priority]) t.priority = "med";
   if (!Array.isArray(t.checklist)) t.checklist = [];
+  else if (t.checklist.some(x => x == null)) t.checklist = t.checklist.filter(x => x != null);
+  if (typeof t.time !== "string") t.time = "";
   // a due date that isn't a real day is kept aside (dueBad) and the task shows "No due date — check the date" until it gets a new one
   if (isDate(t.due) && !realDate(t.due)) { t.dueBad = t.due; t.due = ""; }
   if (!isDate(t.due)) t.due = "";
@@ -310,6 +329,8 @@ function normTask(t){
   // extra credit (its weight is what it can add on top of 100%): only with a weight
   if (t.xc === true && Number(t.weight) > 0) t.xc = true; else delete t.xc;
   if (t.prep != null) t.prep = normPrep(t.prep);
+  // the day a prep session was first planned for, kept when it's missed and moved, so the forecast's pace still counts the miss
+  if (t.planDue !== undefined && !(t.prepFor && realDate(t.planDue))) delete t.planDue;
   if (t.docs != null) { t.docs = DOCLINK.norm(t.docs); if (!t.docs.length) delete t.docs; }
   ["breakdownOf", "step", "bdKind"].forEach(k => { if (typeof t[k] !== "string" || !t[k]) delete t[k]; });
   if (!isDate(t.bdDue)) delete t.bdDue;
@@ -528,7 +549,7 @@ function normEvent(e){
 const norm = (kind, o) => kind === "task" ? normTask(o) : kind === "file" ? normFile(o) : kind === "note" ? normNote(o) : kind === "deck" ? normDeck(o) : kind === "event" ? normEvent(o) : kind === "trash" ? TB.normEntry(o) : o;
 function fromArrays(o){
   const s = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:Object.assign({capacity:15}, (o && o.settings) || {}), updated:(o && o.updated) || 0};
-  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; s.courses[c.id] = k; } });
+  ((o && Array.isArray(o.courses)) ? o.courses : []).forEach(c => { if (c && c.id) { const k = scrubFields(clone(c), ["name", "code"]); if (!/^(#[0-9a-f]{3,8}|(rgb|hsl)a?\([\d\s.,%\/-]{1,60}\)|[a-z]{3,20})$/i.test(String(k.color || "").trim())) k.color = "#8A94A6"; if (typeof k.name !== "string" || !k.name.trim()) k.name = "Untitled Course"; if (k.meetings != null) k.meetings = (Array.isArray(k.meetings) ? k.meetings : []).filter(m => m && typeof m === "object" && typeof m.start === "string").map(m => Object.assign(m, typeof m.end === "string" ? {} : {end: m.start}, typeof m.kind === "string" ? {} : {kind: "Lecture"})); s.courses[c.id] = k; } });
   ((o && Array.isArray(o.tasks)) ? o.tasks : []).forEach(t => { if (t && t.id) s.tasks[t.id] = normTask(clone(t)); });
   ((o && Array.isArray(o.files)) ? o.files : []).forEach(f => { if (f && f.id) s.files[f.id] = normFile(clone(f)); });
   ((o && Array.isArray(o.notes)) ? o.notes : []).forEach(n => { if (n && n.id) s.notes[n.id] = normNote(clone(n)); });
@@ -552,13 +573,53 @@ const LS2_IDB = "coursework:v2:idb", SPILL_KEY = "device:v2", SPILL_AT = 3e6;
 const spillMarked = () => { try { return !!localStorage.getItem(LS2_IDB); } catch(e) { return false; } };
 const spillOk = () => typeof indexedDB !== "undefined" && !inPreview();
 let spilled = spillMarked(), spillRaw = null, spillMoving = false, spillNext = null, spillT = 0, spillQ = null, spillChain = Promise.resolve();
+/* IndexedDB can't finish a write while the page is closing, so what changed since its last finished one is also kept in
+   localStorage, which can (one small record per tab). The next launch adds it back (lateApply) */
+const SPILL_LATE = "coursework:v2:late:", lateKey = SPILL_LATE + Math.random().toString(36).slice(2, 10);
+const late = new Map(); let lateN = 0, lateOld = [];
+const lateMark = (kind, id) => { if (!demoDrawing) late.set(kind + ":" + id, ++lateN); };
+function lateWrite(){
+  if (deviceWiping || demoDrawing || !late.size) return;
+  const put = big => {
+    const items = {};
+    late.forEach((n, key) => { const i = key.indexOf(":"), m = state[KIND_MAP[key.slice(0, i)]], v = m && m[key.slice(i + 1)] || null; if (key !== "settings:" && !(big && v && JSON.stringify(v).length > big)) items[key] = v; });
+    localStorage.setItem(lateKey, JSON.stringify(Object.assign({at: Date.now(), items}, late.has("settings:") ? {settings: state.settings} : {})));
+  };
+  // (an item too big for it is left out, so the rest still fits)
+  try { put(0); } catch(e) { try { put(1e5); } catch(e2) {} }
+}
+function lateDone(upTo){
+  late.forEach((n, key) => { if (n <= upTo) late.delete(key); });
+  try { lateOld.splice(0).forEach(k => localStorage.removeItem(k)); if (!late.size) localStorage.removeItem(lateKey); } catch(e) {}
+}
+function lateApply(){
+  if (spillBlocked) return;
+  let keys = []; try { keys = Object.keys(localStorage).filter(k => k.startsWith(SPILL_LATE) && k !== lateKey); } catch(e) {}
+  const recs = keys.map(k => { try { return [k, JSON.parse(localStorage.getItem(k))]; } catch(e) { return [k, null]; } }).sort((a, b) => ((a[1] || {}).at || 0) - ((b[1] || {}).at || 0));
+  recs.forEach(([, r]) => {
+    if (!r || typeof r !== "object") return;
+    Object.entries(r.items || {}).forEach(([key, v]) => {
+      const i = key.indexOf(":"), kind = key.slice(0, i), id = key.slice(i + 1), m = state[KIND_MAP[kind]], cur = m && m[id];
+      if (!m || kind === "trash") return;
+      // another tab saved a newer version of it since
+      if (cur && Number(cur.updated) > (v ? Number(v.updated) || 0 : r.at)) return;
+      if (v) m[id] = norm(kind, v); else delete m[id];
+      lateMark(kind, id);
+    });
+    if (r.settings && typeof r.settings === "object" && r.at > (Number(state.updated) || 0)) { state.settings = r.settings; lateMark("settings", ""); }
+  });
+  if (!keys.length) return;
+  lateOld = keys; saveLocal();
+}
 function spillWrite(json){
-  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} });
+  const upTo = lateN;
+  const p = spillChain.then(() => SBC.putStrict("rows", SPILL_KEY, json)).then(() => { try { localStorage.setItem(LS2_IDB, String(Date.now())); } catch(e) {} lateDone(upTo); });
   spillChain = p.catch(() => {});
   return p;
 }
 function spillMove(json){
   spillNext = json;
+  lateMark("settings", ""); lateWrite();
   if (spillMoving) return;
   spillMoving = true;
   spillWrite(json).then(() => {
@@ -571,6 +632,7 @@ function spillMove(json){
 function spillQueue(json){
   if (spillBlocked) return;
   spillQ = json; clearTimeout(spillT);
+  lateMark("settings", ""); lateWrite();
   spillT = setTimeout(spillFlush, 300);
 }
 // Writes what's waiting now (also when the page is hidden or closed)
@@ -612,7 +674,7 @@ async function spillRetry(asked){
   if (!raw) { spillBlocked = false; return; }
   // Nothing was made meanwhile: the saved copy just appears. Otherwise a reload loads it cleanly
   const made = ["tasks", "courses", "notes", "decks", "files", "events"].some(k => Object.keys(state[k] || {}).length);
-  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); scheduleRender(); toast("Your saved data is open again."); }
+  if (!made && !(typeof cloud !== "undefined" && cloud.on)) { spillBlocked = false; adoptOtherTab(raw); lateApply(); scheduleRender(); toast("Your saved data is open again."); }
   else toast("Your saved data can be opened now. Reload to see it. Changes made since Studyboard started weren't saved on this device.", null, {label: "Reload", fn: () => location.reload()}, {error: true});
 }
 window.addEventListener("pagehide", () => { try { spillFlush(); } catch(e) {} });
@@ -640,7 +702,7 @@ function saveLocalNow(){
   if (!spilled && spillMarked()) spilled = true;
   if (spilled) { spillQueue(json); return; }
   if (spillMoving || json.length > SPILL_AT && spillOk()) { spillMove(json); return; }
-  try { localStorage.setItem(LS2, json); }
+  try { localStorage.setItem(LS2, json); lateDone(lateN); }
   catch(e){
     if (spillOk()) { spillMove(json); return; }
     saveWarn(e);
@@ -655,7 +717,7 @@ function adoptOtherTab(raw){
   try {
     const keepTrash = state.trash, editing = typeof noteEditing !== "undefined" && noteEditing, mine = editing && state.notes[editing];
     state = fromArrays(JSON.parse(raw)); state.trash = keepTrash || state.trash || {};
-    if (editing) { if (mine) state.notes[editing] = mine; return; }
+    if (editing) { if (mine && !state.notes[editing]) state.notes[editing] = mine; noteBoxSync(); }
     scheduleRender();
   } catch(x) {}
 }
@@ -683,10 +745,35 @@ function keepUnreadable(key, raw){
 }
 // Desktop app: the copy in the Studyboard folder (read by deskBoot)
 let deskFolderCopy = null;
+/* Two computers can share that folder (it's in OneDrive), so a newer copy there can be the other computer's, without what was
+   last done on this one. Nothing here is dropped for it: what only this computer has is added, an item both have is merged, and
+   what the other computer deleted (it's in its Recently Deleted) stays deleted */
+function deskMerge(own, f){
+  try {
+    const gone = new Set(); (Array.isArray(f.trash) ? f.trash : []).forEach(e => ((e && e.items) || []).forEach(i => { if (i && i.id) gone.add(i.kind + ":" + i.id); }));
+    const strip = o => { const r = Object.assign({}, o); delete r.updated; return r; };
+    let kept = 0;
+    [["course", "courses"], ["task", "tasks"], ["file", "files"], ["note", "notes"], ["deck", "decks"], ["event", "events"]].forEach(([kind, k]) => {
+      const list = Array.isArray(f[k]) ? f[k] : (f[k] = []), at = new Map(list.map((x, i) => [x && x.id, i]));
+      (Array.isArray(own[k]) ? own[k] : []).forEach(x => {
+        if (!x || !x.id) return;
+        const i = at.get(x.id);
+        if (i === undefined) { if (!gone.has(kind + ":" + x.id)) { list.push(x); kept++; } return; }
+        if (SyncMerge.eq(strip(x), strip(list[i]))) return;
+        kept++;
+        try { const m = SyncMerge.mergeItem(kind, null, norm(kind, clone(x)), norm(kind, clone(list[i])), {mineAt: Number(x.updated) || Number(own.updated) || 0, theirsAt: Number(list[i].updated) || Number(f.updated) || 0, skew: 0, now: Date.now()}).merged; if (m) list[i] = m; }
+        catch(e) { if (Number(x.updated) > Number(list[i].updated)) list[i] = x; }
+      });
+    });
+    // this computer's copy as it was, in Backups, in case the merge isn't what you want
+    if (kept) { f.updated = Date.now(); const st = Object.assign({}, own.settings || {}, {all: true}); delete st.ai; saveDeviceBackup({at: Date.now(), courses: own.courses || [], tasks: own.tasks || [], files: own.files || [], notes: own.notes || [], decks: own.decks || [], events: own.events || [], keep: st, note: "Before adding changes from your Studyboard folder"}, true).catch(e => console.warn("backup", e)); }
+  } catch(e) { console.warn("folder copy", e); }
+  return f;
+}
 function deskNewer(own){
   const f = deskFolderCopy;
   if (!f || (own && !(Number(f.updated) > Number(own.updated || 0)))) return null;
-  const out = clone(f); delete out.app; delete out.savedAt; delete out.trash;
+  const out = own ? deskMerge(own, clone(f)) : clone(f); delete out.app; delete out.savedAt; delete out.trash; delete out.owner;
   const ms = (own && own.settings) || {}; out.settings = Object.assign({}, out.settings || {});
   if (ms.ai) out.settings.ai = ms.ai;
   try { LMS_FEED_IDS.forEach(id => { if (ms[id] && typeof ms[id] === "object" && "feed" in ms[id]) out.settings[id] = Object.assign({}, out.settings[id], {feed: ms[id].feed}); }); } catch(e) {}

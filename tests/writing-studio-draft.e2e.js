@@ -116,7 +116,9 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   await page.click('#dlg[open] [data-ws-tab="doc"]'); await page.waitForSelector("#dlg[open] .ws-offer");
   ok(/Use Essay draft\.txt\?/.test(await page.textContent("#dlg[open] .ws-offer")), "the draft attached to the assignment is offered");
   ok(/Research\s*0 of 3 sources/.test(await page.textContent("#dlg[open] .ws-stg-line")), "where the paper is: " + (await page.textContent("#dlg[open] .ws-stg-line")).replace(/\s+/g, " ").trim());
-  await page.click("#dlg[open] .ws-offer [data-ws-dsel]"); await page.waitForSelector("#dlg[open] .ws-found");
+  // what it found shows for only about half a second, until it's all added by itself: noted as it appears, as a wait that starts after the click can miss it
+  await page.evaluate(() => { new MutationObserver((m, o) => { if (document.querySelector("#dlg[open] .ws-found")) { window.__sawFound = true; o.disconnect(); } }).observe(document.querySelector("#dlg"), {childList: true, subtree: true}); });
+  await page.click("#dlg[open] .ws-offer [data-ws-dsel]"); if (process.env.SB_LATE) await page.waitForTimeout(1500); await page.waitForFunction(() => window.__sawFound === true);
   let t1 = await task(page, "t1");
   ok(t1.ws.draft && t1.ws.draft.from === "Essay draft.txt" && t1.ws.draft.fid === "fd" && /Others disagree/.test(t1.ws.draft.t) && t1.ws.chk && t1.ws.chk.h === t1.ws.draft.h, "Use It keeps the draft on the paper and checks it");
   // the draft's list: its four entries go onto Sources by themselves (a DOI and an ISBN looked up, the rest read from the list)

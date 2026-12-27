@@ -311,7 +311,7 @@ function openFor(id){
   openSheet(sheetHtml());
   const mine = S, tok = S.tok;
   mine.el = dlg.querySelector(".nc-sheet");
-  const arm = () => dlg.addEventListener("close", () => { if (S && S.tok === tok) { const r = S.range; S = null; setTimeout(() => refocusNote(r), 0); } }, {once: true});
+  const arm = () => sheetGone(mine.el, () => { if (S && S.tok === tok) { const r = S.range; S = null; setTimeout(() => refocusNote(r), 0); } });
   arm();
   sheetKeep(key, {name: "Make Flashcards", dirty: () => mine.aiCards || mine.cards.some(c => c.touched || c.tog), busy: () => mine.busy,
     drop: () => { mine.dropped = true; try { if (mine.ac) mine.ac.abort(); } catch (e) { } }, resume: () => { S = mine; arm(); paint(); }});

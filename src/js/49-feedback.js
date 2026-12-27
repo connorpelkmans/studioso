@@ -13,6 +13,7 @@
 
   function diagnostics(){
     const d = {version: APP_VERSION, build: BUILD_ID, tab: ui.tab, at: new Date().toISOString()};
+    if (window.SB_IOS_VERSION) d.iosVersion = String(window.SB_IOS_VERSION);
     try { d.ua = String(navigator.userAgent || "").slice(0, 220); } catch (e) {}
     try { d.platform = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || ""; } catch (e) {}
     try { d.screen = `${innerWidth}x${innerHeight} @${devicePixelRatio || 1}x`; d.lang = navigator.language; } catch (e) {}

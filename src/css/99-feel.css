@@ -64,10 +64,10 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 
 /* In-between window sizes (wider than a phone, narrower than the sidebar layout, where the tab bar floats at the bottom).
    Nothing here applies at phone or full sizes. */
-/* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs they take the
+/* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs (boardRowFit, 01-calendar.js) they take the
    line under them, at the right, instead of sitting on top of the second tab */
-@media (min-width:640px) and (max-width:799px){
-  #view > .bview-row:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+@media (min-width:640px){
+  #view > .bview-row.pg-below:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 }
 /* The strip of page that showed under and around the floating tab bar is softened, so half-seen rows don't read as controls */
 @media (min-width:640px) and (max-width:979px){

@@ -43,6 +43,8 @@ end $$;
 drop trigger if exists lean_items_deleted on public.items;
 create trigger lean_items_deleted after delete on public.items
   for each row execute function public.studyboard_log_delete();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.studyboard_log_delete() from public, anon, authenticated;
 
 -- When something with the same id is added again
 create or replace function public.studyboard_undelete() returns trigger
@@ -56,6 +58,8 @@ end $$;
 drop trigger if exists lean_items_undelete on public.items;
 create trigger lean_items_undelete after insert on public.items
   for each row execute function public.studyboard_undelete();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.studyboard_undelete() from public, anon, authenticated;
 
 -- Deletion records older than 45 days are removed
 create or replace function public.studyboard_purge_deletions() returns void

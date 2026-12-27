@@ -190,9 +190,9 @@ button.vcall-past:hover{background:var(--soft)}
 .vcall-bar .vcall-people{margin:0;flex-wrap:nowrap;gap:0}
 .vcall-bar .vcall-person + .vcall-person{margin-left:-6px}
 /* it sits where notices go, and notices (the toast), the Study Together pill and the + button move up above it */
-body:has(#callBar) .room-pill{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
-body:has(#callBar) .fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
-body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .room-pill{bottom:calc(146px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .fab{bottom:calc(140px + env(safe-area-inset-bottom,0px))}
+body:is(.f-call,#_) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 @media (max-width:639px){
   /* the call controls in an even grid (Leave sits in the last cell instead of alone on its own row) */
   .vcall-ctrls{display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -201,13 +201,13 @@ body:has(#callBar) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
   .vcall-ctrls .vcall-btn > span{text-wrap:balance;line-height:1.2}
   .vcall-ctrls .vcall-btn.vcall-leave{margin-left:0}
   .vcall-bar{bottom:var(--sb-snack-b,calc(84px + env(safe-area-inset-bottom,0px)))}
-  body:has(#callBar) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
-  body:has(#callBar) .room-pill{bottom:calc(var(--sb-snack-b,84px) + 62px)}
+  body:is(.f-call,#_) #toast.toast{bottom:calc(var(--sb-snack-b,84px) + 62px)}
+  body:is(.f-call,#_) .room-pill{bottom:calc(var(--sb-snack-b,84px) + 62px)}
 }
 @media (min-width:980px){
   .vcall-bar{bottom:18px;left:calc(50% + 118px)}
-  body:has(#callBar) .fab{bottom:84px}
-  body:has(#callBar) .toast{bottom:90px}
+  body:is(.f-call,#_) .fab{bottom:84px}
+  body:is(.f-call,#_) .toast{bottom:90px}
 }
 @media (prefers-reduced-motion:reduce){.vcall-dot{animation:none}}
 

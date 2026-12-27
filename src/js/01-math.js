@@ -141,7 +141,11 @@ function mathPending(root){ fitBatch(() => (root || document).querySelectorAll("
 // Plain text to a fragment with math and formatting, or null when there's nothing to draw
 function richFrag(s){
   const parts = mathSplit(s);
-  if (parts.length === 1 && !parts[0].m) return fmtFrag(s, 0);
+  if (parts.length === 1 && !parts[0].m) {
+    if (parts[0].s === s) return fmtFrag(s, 0);
+    // only escapes ("costs \$5"): the text without its backslashes, kept from being read as math again
+    const raw = document.createElement("span"); raw.className = "rt-raw"; raw.appendChild(fmtFrag(parts[0].s, 0) || document.createTextNode(parts[0].s)); return raw;
+  }
   const frag = document.createDocumentFragment();
   parts.forEach(p => {
     if (p.m) frag.appendChild(mathEl(p.s, p.d, s.slice(p.a, p.b)));

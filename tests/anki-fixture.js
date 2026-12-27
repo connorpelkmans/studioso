@@ -78,6 +78,8 @@ else:
     card(17, 5, 2001, 0, 0, 0, 4)
     note(6, 1001, "Suspended Q", "A")
     card(18, 6, 2003, 0, 2, -1, day(2026, 11, 1), ivl=30, factor=1900, reps=8, lapses=3)
+    note(8, 1001, "Buried Q", "B")
+    card(20, 8, 2003, 0, 2, -2, day(2026, 11, 2), ivl=10, factor=2500, reps=3, lapses=0)
     note(7, 1001, "Filtered", "In a filtered deck")
     card(19, 7, 2004, 0, 2, 2, -100000, ivl=9, factor=2500, reps=3, lapses=0, odue=day(2026, 10, 30), odid=2002)
     for i in range(filler):

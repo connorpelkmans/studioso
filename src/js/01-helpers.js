@@ -196,7 +196,7 @@ function examEvidence(ex){
   if (XE_CACHE.k !== k) XE_CACHE = {k, m: {}};
   const aiIds = xrAiDecks(ex), ck = ex.id + "|" + (ex.readyDecks || []).join(",") + "|" + JSON.stringify(ex.readyCards || "") + "|" + (ex.notes || "").length + "|" + ex.title + "|" + ex.courseId + "|" + (aiIds || []).join(",");
   if (ex.id && XE_CACHE.m[ck]) return XE_CACHE.m[ck];
-  const live = c => !c.draft, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
+  const live = c => !c.draft && !c.suspended, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
   const all = alive.filter(d => !isQuizHolder(d)), course = all.filter(d => ex.courseId && d.courseId === ex.courseId);
   // Quizzes not made from flashcards (from slides, notes, a file or your own questions) live on their own, by course
   const holders = alive.filter(d => isQuizHolder(d)), courseQz = holders.filter(d => ex.courseId && d.courseId === ex.courseId).flatMap(d => (d.aiQuizzes || []).map(qz => Object.assign({deck: d}, qz)));
@@ -374,7 +374,10 @@ function progress(t){
     const frac = t.status === "done" ? 1 : xr && xr.measured != null ? xr.pct / 100 : Math.max((Number(t.pct) || 0) / 100, sess);
     return {total, done, frac, prep: true, plan: ps.length, ai, xr};
   }
-  return {total, done, frac: total ? done / total : (t.status === "done" ? 1 : (Number(t.pct) || 0) / 100)};
+  // a paper with a draft in Writing Studio: its words set pct (99-writing-studio.js), and steps added later (a Rubric Check's, say) never
+  // take that back, so the larger of the two counts. Without a draft the checklist alone says how far along it is
+  const own = (Number(t.pct) || 0) / 100, draft = total > 0 && t.status !== "done" && !!(t.ws && t.ws.draft && t.ws.draft.t) && own > done / total;
+  return {total, done, frac: draft ? own : total ? done / total : (t.status === "done" ? 1 : own), draft};
 }
 function hoursLeft(t){
   if (!isNum(t.hours) || t.status === "done" || MILESTONE(t.type)) return 0;
@@ -604,7 +607,7 @@ function toastShowIn(host, fade){
     if (fade) { try { if (!(window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches)) t.animate([{opacity: 0}, {opacity: 1}], {duration: 180, easing: "ease-out"}); } catch (e) {} }
   }
 }
-const toastMeasure = () => { try { document.documentElement.style.setProperty("--toast-h", TOAST_EL.offsetHeight + "px"); } catch (e) {} };
+const toastMeasure = () => { try { const h = TOAST_EL.offsetHeight + "px", st = document.documentElement.style; if (st.getPropertyValue("--toast-h") !== h) st.setProperty("--toast-h", h); } catch (e) {} };
 /* A pop-up closing puts a toast that's up in it back where it can be seen (the pop-up under it, or the page) before the screen is
    next drawn. It used to vanish with the sheet until the close event came a moment later, then pop back up somewhere else.
    Esc and form buttons close a sheet without close(), so this watches the open attribute itself. (A sheet opening over a toast

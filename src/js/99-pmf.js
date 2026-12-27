@@ -7,7 +7,7 @@
    days. The stats page shows the totals. See LAUNCH-STATS.md. */
 (() => {
   const KEY = "studyboard:pmf", MIN_AGE = 14 * 864e5, MIN_DAYS = 3, SNOOZE = 7 * 864e5;
-  const ls = {json: () => { try { return JSON.parse(localStorage.getItem(KEY) || "null") || {}; } catch (e) { return {}; } },
+  const ls = {json: () => { try { const v = JSON.parse(localStorage.getItem(KEY) || "null"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } },
     set: v => { try { localStorage.setItem(KEY, JSON.stringify(v)); } catch (e) {} }};
   const today = () => { try { return todayISO(); } catch (e) { return new Date().toISOString().slice(0, 10); } };
   const user = () => { try { return typeof sb !== "undefined" && sb && typeof sbUser !== "undefined" && sbUser && !sbUser.is_anonymous ? sbUser : null; } catch (e) { return null; } };

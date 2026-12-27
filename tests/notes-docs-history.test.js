@@ -19,7 +19,7 @@ for (let i = 0; i < 40; i++) l = H.nhAdd(l, "v" + i, 10 + i);
 ok(l.length === H.NH_CAP.per && l[l.length - 1].text === "v39" && l[0].text === "v20", "per-note count cap keeps the newest");
 let big = []; for (let i = 0; i < 20; i++) big = H.nhAdd(big, String(i).repeat(1) + "x".repeat(7999), i);
 ok(big.reduce((a, x) => a + x.text.length, 0) <= H.NH_CAP.perChars && big[big.length - 1].at === 19, "per-note size cap");
-ok(H.nhAdd([], "y".repeat(20000), 1)[0].text.length === H.NH_CAP.text, "one text is clipped to the note limit");
+ok(H.nhAdd([], "y".repeat(H.NH_CAP.text + 1000), 1)[0].text.length === H.NH_CAP.text, "one text is clipped to the note limit");
 const all = {a: [{at: 1, text: "x".repeat(200000)}, {at: 5, text: "y"}], b: [{at: 2, text: "z".repeat(200000)}], gone: [{at: 0, text: "q"}]};
 const tr = H.nhTrimAll(all, id => id !== "gone", 300000);
 ok(!tr.gone && !tr.a.some(x => x.at === 1) && tr.b.length === 1, "unknown notes and the oldest snapshots go first: " + JSON.stringify(Object.keys(tr)));

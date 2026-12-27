@@ -111,8 +111,9 @@ async function streaks(){
   await page.evaluate(d => { const st = window.__sbBreakdown.state(); st.settings = Object.assign({}, st.settings, {streak: {cur: 9, best: 9, last: d}}); SBSTREAK.enable(); }, today());
   await page.waitForTimeout(4200);
   const ward = await page.evaluate(() => { const b = document.createElement("div"); b.innerHTML = SBCOMP.wardrobe(); return b.textContent.replace(/\s+/g, " "); });
-  // (props are bought with study credits now, "Hero Cape 300 Rare": no streak count shows, and never the hidden fire streak's 9)
-  ok(/Hero Cape\s*\d+\s*Rare/.test(ward) && !/\b9 of \d+ day streak|\b9 day streak/.test(ward), "with the gentle streak on, prop progress uses it, not the hidden fire streak of 9: " + (ward.match(/Hero Cape.{0,160}/) || [""])[0]);
+  // (props are bought with study credits now, "Hero Cape 200 Uncommon": no streak count shows, and never the hidden fire streak's 9.
+  // The Hero Cape is an uncommon prop in 98-companion.js's ACC list)
+  ok(/Hero Cape\s*\d+\s*Uncommon/.test(ward) && !/\b9 of \d+ day streak|\b9 day streak/.test(ward), "with the gentle streak on, prop progress uses it, not the hidden fire streak of 9: " + (ward.match(/Hero Cape.{0,160}/) || [""])[0]);
   await done(page, "streaks");
 }
 

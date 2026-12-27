@@ -150,7 +150,13 @@ const SEED_B = () => ({v: 2, updated: 1, settings: {}, tasks: [], decks: [], fil
     ok(DB.group_maps.length === 1 && DB.group_maps[0].group_id === "g1" && DB.group_maps[0].name === "Cell Respiration" && DB.group_maps[0].course === "BIO 101", "it makes the group's map");
     const sent = JSON.stringify(DB.group_map_ops);
     ok(DB.group_map_ops.length >= 1 && /Glycolysis/.test(sent) && /My private lecture notes/.test(sent), "and sends what's on it (the note's box as a plain idea with its name)");
-    ok(!/note:|deck:|n1|SECRET|42|Secret card|mat/.test(sent.replace(/"map_id":"[^"]*"/g, "")), "nothing private leaves: no ids of his notes or decks, no note text, no card, no material list");
+    // every text and field name sent, looked at one by one (numbers like a box's x of 420 aren't "42", and an op's own id isn't his note's)
+    const privy = []; (function walk(v, k){
+      if (k === "mat") privy.push("field mat");
+      if (typeof v === "string") { if (k !== "map_id" && (/note:|deck:|file:|exam:|SECRET|Secret card|\b42\b/.test(v) || /^(n1|d1|k1)$/.test(v))) privy.push(k + ": " + v.slice(0, 80)); }
+      else if (v && typeof v === "object") for (const [kk, x] of Object.entries(v)) walk(x, Array.isArray(v) ? k : kk);
+    })(DB.group_map_ops);
+    ok(!privy.length, "nothing private leaves: no ids of his notes or decks, no note text, no card, no material list" + (privy.length ? ": " + JSON.stringify(privy) : ""));
     const AL = await liveMap(A.page);
     ok(AL && AL.cid === "c1" && AL.m.g.bid === "map1" && AL.m.g.gn === "Bio Squad" && (await mapsIn(A.page, "c1")).some(m => m.id === "m1" && !m.g && m.add.length === 3), "the live copy sits beside his own map, which stays as it was");
     ok(await A.page.locator('.cm-node[data-n="note:n1"]').count() === 0 && /Live with Bio Squad/.test(await A.page.locator(".cm-glive").getAttribute("aria-label")) && await A.page.locator(".cm-glive.on").count() === 1, "the live copy is open: no link to his note, and the chip says Live with Bio Squad");

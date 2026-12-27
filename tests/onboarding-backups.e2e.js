@@ -58,7 +58,10 @@ const spinAway = async pg => { await pg.waitForSelector(".scr-wh .wh-go", {timeo
     ok(!extras.includes("backups"), "the day-2 extras don't ask about backups: " + extras.join(", "));
     await page.click('.sheet.ob .ob-go'); await page.waitForTimeout(300);
     ok(await page.locator(".ob-bk-b").count() === 0, "two days in, backups still aren't asked about");
-    for (const t of ["Essay draft due friday", "Bio quiz monday"]) { await page.fill("#qaIn", t); await page.press("#qaIn", "Enter"); await page.waitForTimeout(400); if (await page.evaluate(() => document.querySelector("#dlg").open)) { await page.keyboard.press("Escape"); await page.waitForTimeout(200); } }
+    // due two weeks or more out, whatever day the test runs: a deadline within 48 hours brings the reminders card first
+    // ("Get a Heads-Up Before It's Due"), which takes the backups card's place on the Board (40-onboarding.js)
+    const inDays = d => { const x = new Date(Date.now() + d * 864e5); return x.toLocaleDateString("en-US", {month: "short", day: "numeric"}); };
+    for (const t of [`Essay draft due ${inDays(14)}`, `Bio quiz ${inDays(17)}`]) { await page.fill("#qaIn", t); await page.press("#qaIn", "Enter"); await page.waitForTimeout(400); if (await page.evaluate(() => document.querySelector("#dlg").open)) { await page.keyboard.press("Escape"); await page.waitForTimeout(200); } }
     await setAt(page, 5); await board(page);
     ok(await page.locator(".ob-bk-b").count() === 0, "five days in, backups still wait");
     await setAt(page, 8); await board(page);

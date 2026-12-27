@@ -24,11 +24,18 @@ const EXPLAIN = "Kinematics is about how things move. Velocity is how fast somet
     const mark = () => page.evaluate(() => { document.querySelector("#dlg .sheet").__kept = 1; });
     const marked = () => page.evaluate(() => { const s = document.querySelector("#dlg[open] .sheet"); return !!(s && s.__kept); });
     const away = async () => { await page.keyboard.press("Escape"); await page.waitForTimeout(250); };
-    const openTopic = async tid => { await F.act(page, "exam-plan", "ex1"); await page.waitForSelector(`#ppBody [data-act="tb-open"][data-topic="${tid}"]`); await page.click(`#ppBody [data-act="tb-open"][data-topic="${tid}"]`); await page.waitForTimeout(300); };
+    // the first Teach It Back on an exam asks what's on it (99-teach-back.js, scopeSheet; tested in teach-back.e2e.js): Looks Right
+    const openTopic = async tid => { await F.act(page, "exam-plan", "ex1"); await page.waitForSelector(`#ppBody [data-act="tb-open"][data-topic="${tid}"]`); await page.click(`#ppBody [data-act="tb-open"][data-topic="${tid}"]`);
+      await page.waitForSelector("#dlg[open] .tb-scope, #dlg[open] .tb-sheet");
+      if (await page.locator("#dlg[open] .tb-scope").count()) { await page.click(".tb-scope [data-submit]"); await page.waitForSelector("#dlg[open] .tb-sheet"); }
+      await page.waitForTimeout(300); };
+    // Teach It Back first writes questions from your material and the answers go in their boxes (#tbA0...); without questions it's
+    // the one Explain box (#tbText), as in teach-back.e2e.js. Wait for the questions to be written, then use whichever is there
+    const box = async () => { await page.waitForFunction(() => !document.querySelector("#dlg[open] .tb-qwait"), null, {timeout: 15000}); return (await page.locator("#dlg[open] #tbA0").count()) ? "#tbA0" : "#tbText"; };
 
     /* Teach It Back: a check still running is set aside */
     await openTopic("t1");
-    await page.fill("#tbText", EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForTimeout(300);
+    await page.fill(await box(), EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForTimeout(300);
     ok(/Checking against your material/.test(await page.textContent("#tbStatus")), "teach back: the check starts");
     await mark(); await away();
     ok(!(await isOpen()) && /Teach It Back is still working/.test(await toastText()), "teach back: Escape sets it aside and says it's still working: " + await toastText());
@@ -45,9 +52,9 @@ const EXPLAIN = "Kinematics is about how things move. Velocity is how fast somet
     await away();
 
     /* Teach It Back: an untouched (not checking) sheet keeps its text as a draft, as before, but isn't held */
-    await openTopic("t2"); await mark(); await page.fill("#tbText", "Forces make things accelerate."); await away();
+    await openTopic("t2"); await mark(); await page.fill(await box(), "Forces make things accelerate."); await away();
     await openTopic("t2");
-    ok(!(await marked()) && await page.inputValue("#tbText") === "Forces make things accelerate.", "teach back: typed text comes back from its draft, in a fresh sheet");
+    ok(!(await marked()) && await page.inputValue(await box()) === "Forces make things accelerate.", "teach back: typed text comes back from its draft, in a fresh sheet");
     await away();
 
     /* The Prep Plan while editing: topics you add survive a tap outside until Cancel */

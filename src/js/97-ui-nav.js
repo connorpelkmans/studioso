@@ -45,7 +45,10 @@
   // Fit in the same frame as the change, so the menu never shows a squeezed or scrolling state
   if (window.ResizeObserver) { const ro = new ResizeObserver(() => fit()); ro.observe(nav); [...nav.children].forEach(c => ro.observe(c)); }
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
-  hook("render", () => fit());
+  // (a redraw of the page leaves the menu alone unless something in it changed: fitting it again measured the page on every tap of a
+  // tab. Its size changing is watched above.)
+  let fitKey = "";
+  hook("render", () => { const k = nav.textContent + "|" + document.documentElement.className + "|" + [...nav.querySelectorAll("button")].map(b => b.className + (b.hidden ? "-" : "")).join(); if (k === fitKey) return; fitKey = k; fit(); });
   hook("boot", soon);
   window.SBUI = Object.assign(window.SBUI || {}, {navFit: () => (fit(), Number(nav.dataset.fit || 0))});
 })();

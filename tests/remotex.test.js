@@ -218,6 +218,10 @@ t("normTask drops unknown / invalid values and adds nothing to normal tasks", ()
   const a = norm({type: "Assignment"}); assert(!("remote" in a) && !("remoteSrc" in a));
   const b = norm({type: "Exam", remote: "maybe", remoteSrc: "user", remoteWhy: "x"}); assert(!("remote" in b) && !("remoteSrc" in b) && !("remoteWhy" in b));
 });
+t("normTask keeps a missed prep session's first day (planDue), and drops it anywhere else", () => {
+  assert.strictEqual(norm({type: "Study", prepFor: "ex", planDue: "2026-10-02"}).planDue, "2026-10-02");
+  assert(!("planDue" in norm({type: "Study", prepFor: "ex", planDue: "soon"})) && !("planDue" in norm({type: "Study", planDue: "2026-10-02"})) && !("planDue" in norm({type: "Study", prepFor: "ex"})));
+});
 const SM = vm.runInNewContext(block("/* SYNC-MERGE-START", "/* SYNC-MERGE-END */") + "\nSyncMerge;", {Date, JSON, Math, Map, Set, Uint16Array, Object, Array, String, Number, Promise});
 const base = {id: "x", title: "Midterm", type: "Exam", due: "2026-10-06", status: "todo", notes: "n", history: []};
 t("sync: the student's own answer wins over a rule or AI answer made on the other device", () => {

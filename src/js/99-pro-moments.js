@@ -219,9 +219,16 @@ function readyHtml(){
   return `<section class="sem-card-b pmo-card pmo-ready" aria-labelledby="pmR" style="--c:${esc(colorOf(f.courseId))}"><div class="sem-cb-t"><b id="pmR">${esc(f.name)} ${busy ? "is almost ready" : `is ready${st.line ? ": " + esc(st.line) : ""}`}</b><span>${busy ? `<span class="ai-spin" aria-hidden="true"></span> ${esc(busy)} ` : ""}${esc(lines.join(" "))}</span></div>
     <div class="sem-cb-b pmo-acts"><button type="button" class="btn primary" data-act="pm-ready" data-id="${esc(f.id)}">Review Notes</button>${pull}<button type="button" class="link-btn" data-act="pm-ready-no" data-id="${esc(f.id)}">Not Now</button></div></section>`;
 }
+// A recording that was never saved (the app closed during it, or before Save): one line until it's finished, above any class card
+function unsavedHtml(){
+  const L = window.SBLEC && SBLEC.unsaved ? SBLEC.unsaved() : []; if (!L.length) return "";
+  const d = L[0], c = courseOf(d.cid), min = Math.round((d.dur || 0) / 60000);
+  return `<section class="sem-card-b pmo-card pmo-unsaved" aria-labelledby="pmU" style="--c:${esc(colorOf(d.cid))}"><div class="sem-cb-t"><b id="pmU">Unsaved recording${c ? ` from ${esc(courseLabel(c))}` : ""}${min > 0 ? `, ${min} min` : ""}</b><span>It's only on this device until you save it.${L.length > 1 ? ` ${L.length - 1} more after this one.` : ""}</span></div>
+    <div class="sem-cb-b pmo-acts"><button type="button" class="btn" data-act="lec-draft-open" data-id="${esc(d.id)}">Finish</button></div></section>`;
+}
 // first in Today's Plan (SBPRO.recapHtml opens the plan's section): the class on now, else a class captured today that's ready.
 // It's time-bound (the class is on now), so it comes before the plan's other cards
-const classCard = () => { try { return cardHtml() || readyHtml(); } catch (e) { console.warn("class card", e); return ""; } };
+const classCard = () => { try { return unsavedHtml() + (cardHtml() || readyHtml()); } catch (e) { console.warn("class card", e); return ""; } };
 if (window.SBPRO) { const prev = SBPRO.recapHtml; SBPRO.recapHtml = () => { let a = ""; try { a = prev ? prev() : ""; } catch (e) {} return classCard() + a; }; }
 
 hook("render", tab => {

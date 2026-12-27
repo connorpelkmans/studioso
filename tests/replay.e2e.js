@@ -54,6 +54,13 @@ function SEED(){
     const ctx = await browser.newContext({viewport: {width: 1200, height: 900}, permissions: ["microphone"], serviceWorkers: "block"});
     await ctx.addInitScript(seed => {
       window.__SB_TEST = true;
+      // live captions while recording, without Chrome's speech service (as the other recording tests do): the headless browser
+      // CI runs freezes the page when SpeechRecognition.available() asks it about on-device captions
+      class FakeSR { constructor(){ this.lang = ""; this.continuous = false; this.interimResults = false; }
+        start(){ this.on = true; } stop(){ if (this.on) { this.on = false; setTimeout(() => this.onend && this.onend(), 0); } } abort(){ this.stop(); }
+        addEventListener(){} removeEventListener(){}
+        static available(){ return Promise.resolve("unavailable"); } }
+      window.SpeechRecognition = window.webkitSpeechRecognition = FakeSR;
       try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); } } catch (e) {}
       // the recording, already on this device: a quiet 60-second tone
       const wav = () => { const rate = 8000, len = rate * 60, buf = new ArrayBuffer(44 + len * 2), v = new DataView(buf), w = (o, t) => { for (let i = 0; i < t.length; i++) v.setUint8(o + i, t.charCodeAt(i)); };

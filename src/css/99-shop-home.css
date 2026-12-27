@@ -60,6 +60,13 @@
 .sbh-row-h > .mini{grid-area:s;margin:0}
 .sbh-row-h .link-btn{grid-area:a;margin:0;font-weight:800;white-space:nowrap}
 .sbh-grid{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(128px,1fr);gap:12px;overflow-x:auto;padding:2px 2px 6px;scrollbar-width:thin}
+/* iPads lost every picture in these rows (the names showed, the pictures didn't): in Safari a sideways scroller inside a scrolling sheet
+   is a layer of its own, and the positioned picture boxes in it were left to a layer outside. isolate keeps them in the row's; and where all
+   six tiles fit, the row doesn't scroll at all */
+.sbh-grid,.sheet-body.sbh-body{isolation:isolate}
+@media (min-width:700px) and (max-width:999px){.sbh-row[data-row] > .sbh-grid:not(.sbh-wrap){grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(3,minmax(0,1fr));overflow:visible}
+  .sbh-row[data-row] > .sbh-grid:not(.sbh-wrap) .sbh-pic{height:140px}}
+@media (min-width:1000px){.sbh-row[data-row] > .sbh-grid:not(.sbh-wrap){grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(6,minmax(0,1fr));overflow:visible}}
 .sbh-grid.sbh-wrap{grid-auto-flow:row;grid-auto-columns:auto;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));overflow:visible}
 .sbh-tile{display:flex;flex-direction:column;gap:8px;min-width:0;padding:8px 8px 10px;border:1px solid var(--line);border-radius:16px;background:var(--surface);color:var(--ink);font:inherit;text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(14,42,86,.05);transition:border-color var(--mo-2) var(--mo-ease),transform var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease)}
 @media (hover:hover){.sbh-tile:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)}}
@@ -308,6 +315,7 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
   .skin-prev .sp-spine i{width:7px;height:5px;border-radius:2px}
   .skin-prev .sp-main{flex:1}
   .skin-prev .sp-art,.sheet.shop .skin-prev .sp-art,.sbh-stage .skin-prev .sp-art{inset:-1px -1px 11px -1px!important}
+  .skin-prev .sp-spine ~ .sp-main .sp-mode,.skin-prev .sp-spine ~ .sp-mode{bottom:15px}
   .sbh-stage{aspect-ratio:4/3}
   .sbh-stage-in,.sbh-stage-in .skin-prev{height:240px}
 }

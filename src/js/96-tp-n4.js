@@ -134,10 +134,10 @@
         <path d="M18 28Q22 24 27 23" fill="none" stroke="#FFF6DE" stroke-width="2.4" stroke-linecap="round"/>
         ${[[20, 36], [42, 32], [30, 30], [46, 38]].map(([x, y], i) => `<rect x="${x}" y="${y}" width="3" height="1.4" rx=".7" fill="${["#FF4A9A", "#2EC07A", "#3A8AE8", "#FFC62A"][i]}" transform="rotate(${i * 40} ${x} ${y})"/>`).join("")}
         ${EYES(27, 37, 36, 2)}${blush(23, 41, 40, 2, 1.3)}${smile(32, 39.6, 2)}`,
-      holi_garland: `<path d="M4 10Q32 40 60 10" fill="none" stroke="${O}" stroke-width="1.6"/>
-        ${[[8, 14], [15, 21], [23, 26], [32, 28], [41, 26], [49, 21], [56, 14]].map(([x, y], i) => mari(x, y, 8.4, i % 2 ? "#F48A1C" : "#FFB01E", i % 2 ? "#FFC62A" : "#FFE07A")).join("")}
-        ${tube("M32 34V44", "#3E8E52", 1.6)}${mari(32, 46, 9)}${mari(32, 58, 7, "#FFB01E", "#FFE07A")}
-        <path d="M27 36Q20 38 18 44Q24 43 27 38ZM37 36Q44 38 46 44Q40 43 37 38Z" fill="#5EA850" ${SOw(1.4)}/>`,
+      holi_garland: `<path d="M5 8Q32 38 59 8" fill="none" stroke="${O}" stroke-width="1.6"/>
+        ${[[10.5, 12.5], [21, 21], [32, 24.5], [43, 21], [53.5, 12.5]].map(([x, y], i) => mari(x, y, 8.6, i % 2 ? "#F48A1C" : "#FFB01E", i % 2 ? "#FFC62A" : "#FFE07A")).join("")}
+        ${tube("M32 31V42", "#3E8E52", 1.6)}${mari(32, 44, 8.2)}${mari(32, 55.5, 6.6, "#FFB01E", "#FFE07A")}
+        <path d="M27 35Q20 37 18 43Q24 42 27 37ZM37 35Q44 37 46 43Q40 42 37 37Z" fill="#5EA850" ${SOw(1.4)}/>`,
       holi_dholak: `${lg("n4-ho-dh", "#E0844A", "#A04A22")}
         <path d="M10 22Q32 14 54 22V44Q32 52 10 44Z" fill="url(#n4-ho-dh)" ${SO}/>
         <ellipse cx="10" cy="33" rx="5" ry="11" fill="#FFF2DA" ${S2}/><ellipse cx="54" cy="33" rx="5" ry="11" fill="#FFF2DA" ${S2}/>

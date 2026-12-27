@@ -224,7 +224,7 @@
     if (!inPreview()) {
       add("Create Flashcards with AI", "Make cards and practice questions from your slides or notes", tabAct("flashcards", "fc-ai"), "study set quiz generate");
       add("Photo to Note", "Turn a photo of the board or a slide into a note", tabAct("notes", "note-photo"), "camera picture");
-      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework photo snap camera math answer steps stuck question explain");
+      add("Stuck?", "Stuck on a homework question? Photograph or type it and get it worked step by step", act("solve-open"), "homework help photo snap camera math answer steps stuck question explain solve solver problem");
       add("Mock Exam", "Sit a timed, exam-length paper from your own notes, marked by topic", act("mock-open"), "mock exam practice paper past midterm final timed test simulate");
       add("Set Up AI", typeof aiGemAllowed === "function" && aiGemAllowed() ? "Add your free Google Gemini key, or another AI" : "Turn on the free AI on your computer, or Studyboard AI Pro", act("ai-setup"), "gemini key api settings ai");
     }
@@ -251,6 +251,8 @@
     [["board", "Board"], ["timeline", "Due Dates"], ["schedule", "Schedule"], ["crunch", "Crunch Forecast"], ["flashcards", "Review"], ["notes", "Notes"], ["files", "Files"], ["courses", "Courses"]]
       .forEach(([t, n]) => add(`Go to ${n}`, "Open the " + n + " page", () => { go(t); if (t === "flashcards") { ui.fc = null; ui.deckId = null; } render(); window.scrollTo(0, 0); }, "page open" + (t === "crunch" ? " workload heatmap heavy busy week exams crunch forecast" : "")));
     const seen = new Set(A.map(a => a.title));
+    // Every Pro tool by name, with what a student would call it (SBPRO.tools, 99-pro.js); ones already listed above keep their row
+    if (!inPreview() && window.SBPRO && SBPRO.tools) SBPRO.tools().forEach(t => { if (seen.has(t.name) || t.known) return; seen.add(t.name); add(t.name, t.line, t.go, t.kw); });
     $$("nav.tabs [data-tab]").forEach(b => { const t = b.dataset.tab, n = (b.textContent || "").trim(); if (n && !seen.has(`Go to ${n}`) && VIEWS[t]) { seen.add(`Go to ${n}`); add(`Go to ${n}`, "Open the " + n + " page", () => { go(t); render(); window.scrollTo(0, 0); }, "page"); } });
     try {
       const box = document.createElement("div"); box.innerHTML = fire("menu").filter(x => typeof x === "string").join("");
@@ -798,7 +800,8 @@
     return true;
   }
   function snippet(text, hs, len = 160){
-    text = scrubText(String(text || ""), true).replace(/\s+/g, " ").trim(); if (!text) return "";
+    // (Markdown heading marks from a Word file or a note's "# Title" aren't words to show)
+    text = scrubText(String(text || ""), true).replace(/(^|\s)#{1,6}[ \t]+(?=[\p{L}\p{N}])/gu, "$1").replace(/\s+/g, " ").trim(); if (!text) return "";
     const ms = [];
     if (hs && hs.size) {
       const re = /[\p{L}\p{N}]+/gu, s = text.length > 30000 ? text.slice(0, 30000) : text; let m;
@@ -1337,7 +1340,7 @@ Return JSON only.`;
     if (d.type === "chunk") { const f = state.files[d.fid]; if (!f) return citeOf(x); return `[[${ln(f.name)}${d.label === "Page" && d.page ? "#p" + d.page : ""}]]${d.label && d.label !== "Page" && d.page ? `, ${d.label.toLowerCase()} ${d.page}` : ""}`; }
     if (d.type === "file" || d.type === "lecture") { const f = state.files[d.type === "file" ? d.id : d.fid]; return f ? `[[${ln(f.name)}]]` : citeOf(x); }
     if (["card", "question", "quiz", "deck"].includes(d.type)) { const dk = state.decks[d.type === "deck" ? d.id : d.pid]; return dk ? `[[${ln(dk.name)}]]${d.type === "deck" ? "" : ": " + String(d.title).replace(/\s+/g, " ").slice(0, 80)}` : citeOf(x); }
-    if (d.type === "note") { const nt = state.notes[d.id], t = nt ? String(nt.text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) : ""; return t ? `[[${ln(t.slice(0, 120))}]]` : citeOf(x); }
+    if (d.type === "note") { const nt = state.notes[d.id], t = nt ? String(nt.text || "").split("\n").map(l => l.replace(/\[\[|\]\]/g, "").replace(/^\s*#{1,6}[ \t]+/, "").trim()).find(l => /[\p{L}\p{N}]/u.test(l)) : ""; return t ? `[[${ln(t.slice(0, 120))}]]` : citeOf(x); }
     if (d.type === "task") { const t = state.tasks[d.id]; return t && t.title ? `[[${ln(t.title)}]]` : citeOf(x); }
     if (d.type === "board") { const b = state.notes[d.id], t = b ? String(b.text || "").split("\n")[0].trim() : ""; return t ? `[[${ln(t)}]]` : citeOf(x); }
     return citeOf(x);
@@ -1358,16 +1361,20 @@ Return JSON only.`;
     if (window.SBQUICK && T.answer && T.answer.state === "done") { const cid = studyCid(T), text = studyText(T); close(); SBQUICK.open("", "", {text, title: T.q, courseId: cid}); return; }
     if (proLocked() && quizLeft() <= 0) { close(); if (typeof PLAN !== "undefined" && PLAN) PLAN.runsGone("quiz", "Quick Check asks one question at a time from your material, checked and explained."); return; }
     if (!aiReady()) { close(); aiSetupSheet(true); return; }
-    // the free plan's free session is taken on the server before the AI starts (said once the questions are ready, and on the Finished screen); a failed one is given back only by the AI Worker
+    // the free plan's free session is taken once the questions are written (said then, and on the Finished screen): an AI error
+    // or no questions costs nothing
+    const WHYQ = "Quick Check asks one question at a time from your material, checked and explained.";
     let took = false;
-    if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: "Quick Check asks one question at a time from your material, checked and explained."}))) { close(); return; } took = true; }
     const tu = S.tutor = {ti: turnIx(T), state: "loading", qs: [], i: 0, ans: [], free: took}; draw();
     const c = courseOf(studyCid(T)), text = studyText(T);
     try {
       const r = await aiMakeStudySet({sources: [textSource(T, text)], style: TUTOR_STYLE, difficulty: "mixed", cards: false, quiz: true, quizCount: "5", courseName: c ? c.name : ""});
       if (S.tutor !== tu) return;
       const qs = r.questions.filter(q => ["single", "truefalse", "short"].includes(q.type)).slice(0, 5);
+      // no questions costs nothing, but not over and over (PLAN.freeFail: the third in a row counts as the free one)
+      if (!qs.length && proLocked() && typeof PLAN !== "undefined" && PLAN && PLAN.freeFail) { await PLAN.freeFail("quiz", null, {why: WHYQ}); if (S.tutor !== tu) return; }
       if (!qs.length) throw aiErr("empty", "Couldn't write questions from this material. Try asking about something your notes cover in more detail.");
+      if (proLocked()) { if (typeof PLAN === "undefined" || !PLAN || !(await PLAN.takeRun("quiz", null, {quiet: true, why: WHYQ}))) { if (S.tutor === tu) close(); return; } if (S.tutor !== tu) return; took = tu.free = true; }
       Object.assign(tu, {state: "ready", qs});
       if (took) PLAN.freeUsed("quiz");
       try { if (window.SBGS) SBGS.mark("p_quiz"); } catch(e) {}
@@ -1486,6 +1493,8 @@ Return JSON only.`;
   function openNote(id){
     const n = state.notes[id]; if (!n) return;
     if (n.archived) { archiveSheet(); return; }
+    // a note on another note board opens on its own board
+    try { const b = noteBoardOf(n); ui.noteBoard = b; localStorage.setItem(NB_KEY, b); } catch (e) {}
     go("notes"); render(); window.scrollTo(0, 0);
     const el = $(`.note[data-note="${CSS.escape(id)}"]`), sc = $("#nbScroll");
     if (el && sc) {
@@ -2083,7 +2092,9 @@ Return JSON only.`;
     return rec.status === "ok" ? rec : null;
   }
   window.SBFILETEXT = async (fid, max) => {
-    const f = state.files[fid], r = f && srcRev(f); if (!r) return "";
+    // a recorded lecture's words are its transcript, already here: its audio has no text to read
+    const f = state.files[fid], lt = lecText(f); if (lt) return lt.slice(0, max || 6000);
+    const r = f && srcRev(f); if (!r) return "";
     const key = r.assetId;
     if (!fileReads.has(key)) { const p = fileTextRec(fid).catch(() => null); fileReads.set(key, p); p.then(rec => { if (!rec) fileReads.delete(key); }); }
     const rec = await fileReads.get(key);

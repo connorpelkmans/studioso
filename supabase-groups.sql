@@ -244,6 +244,8 @@ drop trigger if exists sbg_items_stamp on public.group_items;
 create trigger sbg_items_stamp before insert or update on public.group_items for each row execute function public.sbg_stamp();
 drop trigger if exists sbg_messages_stamp on public.group_messages;
 create trigger sbg_messages_stamp before insert on public.group_messages for each row execute function public.sbg_stamp();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.sbg_stamp() from public, anon, authenticated;
 
 create or replace function public.sbg_profile_sync() returns trigger
 language plpgsql security definer set search_path = public as $$
@@ -257,6 +259,8 @@ begin
 end $$;
 drop trigger if exists sbg_profile_sync on public.study_profiles;
 create trigger sbg_profile_sync before insert or update on public.study_profiles for each row execute function public.sbg_profile_sync();
+-- a trigger function: only ever run by its trigger, never called through the API
+revoke execute on function public.sbg_profile_sync() from public, anon, authenticated;
 
 -- Functions the app calls
 create or replace function public.share_deck(p_deck_id text, p_name text, p_data jsonb, p_count int) returns text

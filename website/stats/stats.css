@@ -58,3 +58,19 @@
 .st-table.st-wrap td{white-space:normal;text-align:left;min-width:120px;max-width:420px}
 .st-table td.st-wrap{white-space:normal;text-align:left;min-width:16em}
 .st-gap{margin-top:14px}
+/* Tabs: under the top bar while scrolling; sideways scroll on a phone */
+.st-tabs{position:sticky;top:65px;z-index:10;display:flex;gap:4px;margin:0 0 6px;padding:8px 0;overflow-x:auto;scrollbar-width:none;background:var(--paper);border-bottom:1px solid var(--line)}
+.st-tabs::-webkit-scrollbar{display:none}
+.st-tabs button{flex:none;font:600 15px/1.2 var(--body);color:var(--muted);background:none;border:0;border-radius:10px;padding:11px 14px;cursor:pointer}
+.st-tabs button:hover{color:var(--ink);background:var(--soft)}
+.st-tabs button[aria-selected="true"]{color:var(--btn-ink);background:var(--btn)}
+.st-tabs button:focus-visible{outline-offset:-3px}
+.st-tabs button[aria-selected="true"]:focus-visible{outline-color:var(--btn-ink)}
+.st-panel:focus{outline:none}
+.st-panel:focus-visible{outline:3px solid var(--accent-2);outline-offset:6px}
+.st-panel>.st-h:first-child{margin-top:18px}
+.st-fine{margin:10px 0 0;font-size:12.5px;color:var(--muted)}
+.st-facts{list-style:none;margin:12px 0 0;padding:10px 0 0;border-top:1px solid var(--line);font-size:13.5px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+.st-facts b{color:var(--ink);font-variant-numeric:tabular-nums}
+.st-hb .st-hf[data-w="0.0"]{min-width:0}
+@media (max-width:520px){.st-tabs button{font-size:14px;padding:11px 10px}}

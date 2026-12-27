@@ -10,7 +10,7 @@ const DOCLINK = (() => {
     gform: ["Google Form", "F", "google"], gdrive: ["Google Drive File", "G", "google"],
     word: ["Word Document", "W", "microsoft"], excel: ["Excel Workbook", "X", "microsoft"], ppt: ["PowerPoint", "P", "microsoft"],
     onenote: ["OneNote Page", "N", "microsoft"], m365: ["Microsoft 365 File", "M", "microsoft"],
-    canva: ["Canva Design", "C", "canva"], web: ["Web Page", "", "web"]
+    canva: ["Canva Design", "C", "canva"], github: ["GitHub Repository", "GH", "github"], figma: ["Figma File", "F", "figma"], web: ["Web Page", "", "web"]
   };
   const EXT = {doc: "word", docx: "word", dotx: "word", rtf: "word", xls: "excel", xlsx: "excel", xlsm: "excel", csv: "excel", ppt: "ppt", pptx: "ppt", potx: "ppt", one: "onenote", onetoc2: "onenote"};
   const MS_LETTER = {w: "word", x: "excel", p: "ppt", o: "onenote"};
@@ -47,13 +47,17 @@ const DOCLINK = (() => {
     if (h === "forms.gle") return "gform";
     if (h === "drive.google.com") return "gdrive";
     if (h === "canva.com" || h.endsWith(".canva.com") || h === "canva.link") return "canva";
+    if (h === "github.com" || h === "www.github.com" || h === "gist.github.com") return "github";
+    if (h === "figma.com" || h.endsWith(".figma.com")) return "figma";
     if (MS_HOST.test(h)) {
       if (/onenote/i.test(h) || /\/onenote\b|onenote\.aspx/i.test(p)) return "onenote";
       const letter = /^\/:([wxpo]):\//i.exec(p) || (h === "1drv.ms" ? /^\/([wxpo])\//i.exec(p) : null);
       if (letter) return MS_LETTER[letter[1].toLowerCase()];
       const app = (u.searchParams.get("app") || "").toLowerCase();
       if (/^word$/.test(app)) return "word"; if (/^excel$/.test(app)) return "excel"; if (/^powerpoint$/.test(app)) return "ppt"; if (/^onenote$/.test(app)) return "onenote";
-      const e = extOf(nameIn(u)) || extOf(dec(p));
+      // a OneDrive personal link names its kind in ithint ("file,docx")
+      const ih = /(?:^|,)\s*(docx?|xlsx?|pptx?|one)\b/i.exec(u.searchParams.get("ithint") || "");
+      const e = [extOf(nameIn(u)), extOf(dec(p)), ih ? ih[1].toLowerCase() : ""].find(x => EXT[x]) || "";
       if (EXT[e]) return EXT[e];
       if (/^\/(word|excel|powerpoint)\b/i.test(p)) return {word: "word", excel: "excel", powerpoint: "ppt"}[p.split("/")[1].toLowerCase()];
       return "m365";
@@ -167,7 +171,7 @@ const SBDOCS = (() => {
 .dl-badge{flex:none;display:inline-flex;align-items:center;justify-content:center;width:20px;height:20px;border-radius:5px;font-size:.72rem;font-weight:800;line-height:1;color:#fff;background:#5f6368}
 .dl-gdoc{background:#1a65d6}.dl-gsheet{background:#137333}.dl-gslides{background:#a35200}.dl-gform{background:#6a3fb0}.dl-gdrive{background:#5f6368}
 .dl-word{background:#185abd}.dl-excel{background:#107c41}.dl-ppt{background:#b7361a}.dl-onenote{background:#7719aa}.dl-m365{background:#3b4a5c}
-.dl-canva{background:#087983}.dl-web{background:#5f6368}
+.dl-canva{background:#087983}.dl-github{background:#24292f}.dl-figma{background:#7b3fe4}.dl-web{background:#5f6368}
 .dl-badge.dl-ms{background:none;border-radius:0}
 .dl-ms img{display:block;width:100%;height:100%}
 .dl-gd svg{display:block;width:100%;height:auto}
@@ -180,7 +184,7 @@ const SBDOCS = (() => {
 .card-foot .dl-go{margin-left:auto;min-width:24px;min-height:24px}
 .card-foot .dl-go+.lms-go{margin-left:0}
 @media (pointer:coarse){.dl-go{min-width:44px;min-height:44px}}
-@media (max-width:639px){.card-foot .dl-go,.plan-side .dl-go{display:none}}
+@media (max-width:639px){.card-foot .dl-go{display:none}}
 `;
   document.head.appendChild(css);
   return {formHtml, wire, rowBtn, chips, pick, badge};

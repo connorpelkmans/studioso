@@ -134,6 +134,8 @@ const BREAKDOWN = (() => {
     if (!t || t.prepFor || t.breakdownOf || t.status === "done" || t.breakdownParent) return false;
     if (!BIG_TYPES[t.type]) return false;
     const h = t.hours == null || t.hours === "" ? NaN : Number(t.hours), cue = BIG_RX.test(String(t.title || ""));
+    // no estimate yet: a Project (from a syllabus, usually weeks of work) is worth offering; other work needs its hours
+    if (isNaN(h)) return t.type === "Project";
     if (!(h >= 3)) return false;
     return t.type === "Lab" ? cue : true;
   }
@@ -478,8 +480,11 @@ function milestoneTask(parent, m, i, n, order, id){
   const notes = (m.done ? `Done when: ${m.done}\n` : "") + `Part of “${parent.title}”.`;
   return newTask({id: id || uid(), title: String(m.title).slice(0, 120), type: m.kind === "reading" ? "Reading" : "Project", courseId: parent.courseId || "", start: m.due, due: m.due, hours: m.hours,
     priority: parent.priority || "med", difficulty: parent.difficulty || "med", link: parent.link || "", order, breakdownOf: parent.id, step: `${i + 1}/${n}`,
-    checklist: (m.steps || []).slice(0, 3).map(x => ({id: uid(), text: String(x).slice(0, 120), done: false})), notes});
+    checklist: (m.steps || []).slice(0, 3).map(x => ({id: uid(), text: String(x).slice(0, 120), done: false})), notes, docs: docsOfParent(parent)});
 }
+// the project's linked documents (the repo, the design doc, the shared draft) go with each milestone, so Today's Plan rows, which
+// list milestones rather than the project, still open them
+const docsOfParent = p => Array.isArray(p && p.docs) ? clone(p.docs) : undefined;
 const markParent = (parent, total, kind) => Object.assign(clone(parent), {breakdownParent: true, bdDue: parent.due, bdKind: kind || "", bdHours: Math.round(total * 4) / 4});
 // Used by the syllabus review
 function expandNew(task){
@@ -829,7 +834,7 @@ function show(S){
   if (!S.kind) S.kind = BD.detectKind(S.title, S.text);
   openSheet(sheetHtml(S));
   S.root = dlg.querySelector(".bd-sheet");
-  const arm = () => dlg.addEventListener("close", () => { if (CUR === S) CUR = null; }, {once: true});
+  const arm = () => sheetGone(S.root, () => { if (CUR === S) CUR = null; });
   arm();
   // tapping away keeps a plan you've worked on (or one AI is still writing); Cancel or Create clears it
   S.root.addEventListener("input", () => { S.touched = true; }); S.root.addEventListener("change", () => { S.touched = true; });
@@ -1025,7 +1030,12 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   switch (act) {
-    case "bd-open": openFor(id); return true;
+    case "bd-open": {
+      // pressed in the task's edit form: assignment text pasted into Notes there is saved first, so the plan reads it and it isn't lost
+      const ta = el.closest && el.closest("form") && el.closest("form").querySelector('textarea[name="notes"]'), t = state.tasks[id];
+      if (ta && t && ta.value.trim() !== String(t.notes || "").trim()) applyChanges([{kind: "task", id, after: Object.assign(clone(t), {notes: ta.value.slice(0, 5000)})}], null);
+      openFor(id); return true;
+    }
     case "bd-no": { bdNoSet(id); const p = el.closest(".bd-panel"); if (p) p.outerHTML = bdLink(id); toast("Got it. You can still break it down from the task."); scheduleRender(); return true; }
     case "bd-catchup": if (dlg.open) dlg.close(); openFor(id, {catchup: true}); return true;
     case "bd-new": { const f = dlg.querySelector("form.sheet"), g = n => f && f.elements[n] ? f.elements[n].value : ""; const pre = {title: g("title"), courseId: g("courseId"), due: g("due")}; if (dlg.open) dlg.close(); openNew(pre); return true; }

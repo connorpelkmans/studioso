@@ -146,8 +146,13 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 
     // 5. The sync status on a phone is a button that opens a status sheet
     await H(P.page, () => { const s = document.getElementById("sync"); s.textContent = "Not saved"; s.dataset.state = "warn"; });
-    const sb = await H(P.page, () => { const s = document.getElementById("sync"), r = s.getBoundingClientRect(); return {tag: s.tagName, w: r.width, h: r.height}; });
-    ok(sb.tag === "BUTTON" && sb.w >= 40 && sb.h >= 40, "a sync problem shows as a button with a full-size tap target: " + JSON.stringify(sb));
+    // Since 59e1d0d (Phone top bar: the sync dot takes a 20px box instead of 40px plus gaps) the button's own box is 20px wide and an
+    // invisible ::after strip over the gaps beside it makes up the tap area, so measure where a tap actually lands: every point
+    // of a 40x40 square around the dot must hit the button (not a neighbour, not the bar)
+    const sb = await H(P.page, () => { const s = document.getElementById("sync"), r = s.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, miss = [];
+      for (const dx of [-19.5, -15, -10, -5, 0, 5, 10, 15, 19.5]) for (const dy of [-19.5, -10, 0, 10, 19.5]) { const e = document.elementFromPoint(cx + dx, cy + dy); if (!(e && e.closest("#sync"))) miss.push(dx + "," + dy + ":" + (e ? e.tagName + "." + e.className : "none")); }
+      return {tag: s.tagName, w: r.width, h: r.height, miss}; });
+    ok(sb.tag === "BUTTON" && sb.h >= 40 && sb.miss.length === 0, "a sync problem shows as a button with a full-size (40x40) tap target: " + JSON.stringify(sb));
     await P.page.click("#sync"); await P.page.waitForSelector("#dlg[open] .sync-sheet");
     ok(/Try Again/.test(await P.page.textContent("#dlg .sync-sheet")), "it opens Sync Status with Try Again");
     ok(P.errs.length === 0, "no page errors on a phone: " + P.errs.join(" | "));

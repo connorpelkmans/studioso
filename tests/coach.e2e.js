@@ -118,6 +118,38 @@ async function twoShots(page, name, sel){
       ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
       await ctx.close();
     }
+    /* Pro: a move only books time that is free, names what to study, and leads with the course in most trouble */
+    {
+      const {ctx, page} = await open(false, 1280, 900, null, s => {
+        // every afternoon next week from 1 to 6 is taken
+        s.events = [{id: "evb", title: "Work", kind: "event", rrule: "", date: "2026-12-14", days: [], start: "13:00", end: "18:00"}].concat(["2026-12-15", "2026-12-16", "2026-12-17"].map((d, i) => ({id: "evb" + i, title: "Work", kind: "event", date: d, days: [], start: "13:00", end: "18:00"})));
+        // PSYC dips one point with no study time at all: ordinary marking, so BIOL (86% to 78%) still leads
+        const w = s.settings.focusLog; s.settings.focusLog = w.filter(x => !(x.c === "c3" && x.d >= "2026-12-07"));
+        s.tasks.find(t => t.id === "ps1").status = "todo"; s.tasks.find(t => t.id === "p2").mark.got = 79;
+        // BIOL has a deck with cards kept missing
+        s.decks.push({id: "dbio", name: "Cell Signalling", courseId: "c1", created: 1, quizzes: [], cards: Array.from({length: 6}, (_, i) => ({id: "bk" + i, front: "Term " + i, back: "Meaning " + i, box: 1, due: "2026-12-12", seen: 4, right: 1, wrong: 3}))});
+      });
+      await act(page, "wkr-open"); await page.waitForTimeout(500);
+      const first = await page.evaluate(() => { const b = document.querySelector('#wkrCoach [data-act="coach-apply"]'); return b ? b.dataset.id : ""; });
+      ok(first === "course:c1", "the course whose grade fell most comes first, not the one with the least study time and a 1 point dip: " + first);
+      await page.click('#wkrCoach [data-act="coach-apply"][data-id="course:c1"]'); await page.waitForTimeout(500);
+      let s = await saved(page);
+      const add = s.tasks.filter(t => t.coach === "course" && t.courseId === "c1" && t.due > "2026-12-13");
+      ok(add.length === 2 && add.every(t => t.title === "Study BIOL 1200: Cell Signalling" && (t.studyDecks || []).includes("dbio")), "the added sessions name the deck to study: " + add.map(t => t.title).join(" | "));
+      const hrs = await page.evaluate(() => { const b = document.querySelector('#wkrCoach [data-act="coach-apply"][data-id="hours:cs1"]'); return b ? b.textContent.trim() : ""; });
+      if (hrs) { await page.click('#wkrCoach [data-act="coach-apply"][data-id="hours:cs1"]'); await page.waitForTimeout(400); s = await saved(page); }
+      const pin = (s.tasks.find(t => t.id === "cs1").pins || []).find(x => x.date === "2026-12-14");
+      ok(!pin || pin.e <= 780 || pin.s >= 1080, "a session never moves on top of something in the calendar: " + JSON.stringify(pin || "not moved"));
+      // Plan My Prep, then closing the plan without making it, leaves the move there to do
+      const prep = await page.locator('#wkrCoach [data-act="coach-apply"][data-id^="prep:"]').count();
+      ok(prep === 1, "Plan My Prep is offered for the midterm with no plan");
+      await page.click('#wkrCoach [data-act="coach-apply"][data-id^="prep:"]'); await page.waitForTimeout(900);
+      await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await page.waitForTimeout(300);
+      await act(page, "wkr-open"); await page.waitForTimeout(500);
+      ok(await page.locator('#wkrCoach [data-act="coach-apply"][data-id^="prep:"]').count() === 1, "a Prep Plan opened but not made isn't counted as done: the move is still there");
+      ok(!page.errs.length, "no page errors: " + page.errs.join(" | "));
+      await ctx.close();
+    }
     /* Free */
     {
       const {ctx, page} = await open(true, 390, 844);

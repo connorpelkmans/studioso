@@ -12,4 +12,7 @@
 [data-theme="dark"] .cs-demo.cs-tp-italy .face{box-shadow:0 6px 16px rgba(0,0,0,.4),inset 0 0 0 1.5px #3D7BCB}
 .cs-demo.cs-tp-italy .face-label{top:5px;left:28px}
 .cs-demo.cs-tp-italy .face-text{padding:0 4px}
+/* on a Review deck's cover (.rv-fan) the tiled lemon frame, 19px thick on a study card, is thinner, as in the Style Shop's preview.
+   It lives here, not in 99-rv-cards.css, so app.css carries no Theme Collection styles (they load lazily from bundle/tp.css) */
+.rv-fan.cs-tp-italy .face{--itt:8px;--itc:30px}
 /* end of module 96-tp-italy.css */

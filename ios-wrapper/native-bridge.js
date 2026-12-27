@@ -515,7 +515,8 @@
           return FA.show({mode: mode, label: str(st.label, 24), task: str(st.task, 80), running: !!st.running,
             endsAt: Number(st.endsAt) || 0, left: Math.round(Number(st.left) || 0), total: Math.round(Number(st.total) || 1500),
             accent: /^#[0-9a-f]{6}$/i.test(String(st.accent || "")) ? st.accent : "",
-            plan: (Array.isArray(st.plan) ? st.plan : []).slice(0, 8).map(function (x) { return {mode: ["focus", "short", "long"].indexOf(x && x.mode) >= 0 ? x.mode : "focus", label: str(x && x.label, 24), total: Math.round(Number(x && x.total) || 1500)}; })});
+            plan: (Array.isArray(st.plan) ? st.plan : []).slice(0, 8).map(function (x) { return {mode: ["focus", "short", "long"].indexOf(x && x.mode) >= 0 ? x.mode : "focus", label: str(x && x.label, 24), total: Math.round(Number(x && x.total) || 1500), session: Math.round(Number(x && x.session) || 0)}; }),
+            session: Math.round(Number(st.session) || 0), sessions: Math.round(Number(st.sessions) || 0)});
         }).then(function (r) { return !!(r && r.shown); }, function () { return false; });
       },
       end: function () { return Promise.resolve().then(function () { return FA.end(); }).then(function () {}, function () {}); },
@@ -526,6 +527,8 @@
         return Promise.resolve().then(function () { return FA.take(); }).then(function (r) {
           return (r && Array.isArray(r.actions) ? r.actions : []).filter(function (x) { return x && ["pause", "play", "skip", "reset", "start"].indexOf(x.a) >= 0 && Number(x.t) > 0; })
             .map(function (x) { var o = {a: x.a, t: Number(x.t)}; if (Number(x.left) >= 0) o.left = Number(x.left); if (Number(x.end) > 0) o.end = Number(x.end);
+              // Skip pressed once the time had run out (the card's Start Break / Start Focus)
+              if (x.a === "skip" && x.done) o.done = true;
               // a start from Siri: the task it named and the minutes it said
               if (x.a === "start") { if (typeof x.task === "string" && /^[\w:.-]{1,80}$/.test(x.task)) o.task = x.task; if (Number(x.mins) >= 5 && Number(x.mins) <= 180) o.mins = Math.round(Number(x.mins)); }
               return o; });

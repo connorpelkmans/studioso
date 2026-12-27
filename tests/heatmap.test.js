@@ -68,6 +68,10 @@ eq(HM.add("2028-02-28", 1), "2028-02-29", "leap day");
   eq(V["2026-11-19"].cards, 1, "a card's last review day counts");
   ok(!V["2026-11-18"], "draft cards don't count");
   eq(V["2026-11-25"].min, 4, "8 cards are 4 study minutes");
+  // a course heatmap has no fcDays: each deck's per-day review counts keep days a card was reviewed before its last review
+  const W = HM.series({today: TODAY, courseId: "c1", cards: [{last: "2026-11-21"}], deckRv: [{"2026-11-19": 12, "2026-11-21": 3}, {"2026-11-21": 4}, null]});
+  eq(W["2026-11-19"] && W["2026-11-19"].cards, 12, "a deck's reviews on an earlier day count");
+  eq(W["2026-11-21"].cards, 7, "reviews in every deck on one day add up");
   const V2 = HM.series({today: TODAY, fcDays: ["2026-11-21", "2026-11-22"]});
   ok(V2["2026-11-21"].cards === 1 && V2["2026-11-21"].study, "a listed day had at least one card");
   // a mix of both (the two writers of fcDays overlapping) is still read without making days up

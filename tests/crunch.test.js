@@ -40,7 +40,9 @@ const day = (m, d) => m.days.find(x => x.date === d);
   ok(w.level === "crunch", "3 exams + paper is crunch: " + w.score + " " + w.level);
   ok(/3 exams \+ 1 paper/.test(w.reasons), "reasons: " + w.reasons);
   ok(C.diff("2026-10-05", w.start) >= 28, "more than 4 weeks ahead");
-  ok(C.heaviest(m).start === "2026-11-09" && C.nextCrunch(m, "2026-10-05", {min: 4, maxDays: 60}).start === "2026-11-09" && C.nextCrunch(m, "2026-10-05", {maxDays: 60}).start === "2026-11-02", "heaviest / nextCrunch");
+  ok(C.heaviest(m).start === "2026-11-09" && C.nextCrunch(m, "2026-10-05", {min: 4, maxDays: 60}).start === "2026-11-09" && C.nextCrunch(m, "2026-10-05", {maxDays: 60}).start === "2026-11-09" && C.nextCrunch(m, "2026-10-05", {min: 2, maxDays: 60}).start === "2026-11-02", "heaviest / nextCrunch");
+  const wBefore = wk(m, "2026-11-02");
+  ok(wBefore.level === "busy" && wBefore.hardDay === "2026-11-08", "the week before: its hours fit, so Busy with one hard day (the eve of the first exam): " + wBefore.level + " " + wBefore.hardDay);
   ok(C.companionPick(m, "2026-09-28") === null && C.companionPick(m, "2026-10-05").start === "2026-11-09", "6 weeks ahead is too early for the companion");
   ok(C.companionPick(m, "2026-10-19").start === "2026-11-09", "companion picks it 3 weeks ahead");
   ok(C.companionPick(m, "2026-11-02") === null, "but not within 2 weeks");
@@ -54,11 +56,52 @@ const day = (m, d) => m.days.find(x => x.date === d);
   ok(day(m, "2026-11-11").top.some(x => x.id === "chem" && x.kind === "due"), "day top contributors");
 }
 
-// four majors in a week can't be anything but crunch even with big capacity
+// big deadlines raise a week only when its hours are high too: 4 make a Heavy week a Crunch, 3 make a Busy week Heavy
 {
   const tasks = [T("a", "Exam", "2026-11-10", {rem: 1}), T("b", "Exam", "2026-11-11", {rem: 1}), T("c", "Project", "2026-11-12", {rem: 1}), T("d", "Assignment", "2026-11-13", {title: "Essay", rem: 1})];
-  ok(wk(build(tasks, {dailyHours: 12}), "2026-11-09").level === "crunch", "four big deadlines floor");
-  ok(wk(build(tasks.slice(0, 3), {dailyHours: 12}), "2026-11-09").levelIdx >= 3, "three big deadlines floor at heavy");
+  ok(wk(build(tasks, {dailyHours: 12}), "2026-11-09").levelIdx <= 1, "four big deadlines with plenty of time don't raise the week: " + wk(build(tasks, {dailyHours: 12}), "2026-11-09").level);
+  const heavy = tasks.map(t => Object.assign({}, t, {rem: 6}));
+  const h4 = wk(build(heavy, {dailyHours: 2.2}), "2026-11-09");
+  ok(h4.hoursLevel >= 3 && h4.level === "crunch" && h4.major === 4, "four big deadlines make a heavy week a crunch: " + h4.hoursLevel + " " + h4.level);
+  const h3 = wk(build(heavy.slice(0, 3), {dailyHours: 1.8}), "2026-11-09");
+  ok(h3.hoursLevel === 2 && h3.levelIdx === 3, "three big deadlines make a busy week heavy: " + h3.hoursLevel + " " + h3.level + " " + h3.score);
+  // a quiz worth 15% or more counts as a big deadline, a small one doesn't
+  const q = (w) => [T("e1", "Exam", "2026-11-10", {rem: 6}), T("e2", "Exam", "2026-11-11", {rem: 6}), T("q", "Quiz", "2026-11-12", {rem: 6, weight: w})];
+  ok(wk(build(q(20)), "2026-11-09").major === 3 && wk(build(q(5)), "2026-11-09").major === 2, "a quiz worth 15%+ is a big deadline");
+}
+
+// one hard day isn't a hard week: a week whose hours fit tops out at Busy, and names the day
+{
+  // an assignment due Wednesday, with only an hour free on Tuesday and Wednesday
+  const m = build([T("x", "Assignment", "2026-11-11", {rem: 8})], {dailyHours: 3, cap: {"2026-11-10": 1, "2026-11-11": 1}});
+  const w = wk(m, "2026-11-09");
+  ok(w.demand <= w.capacity && w.peak >= 2 && w.levelIdx === 2 && w.hardDay === "2026-11-10", "one hard day: busy, with its day: " + [w.demand, w.capacity, w.peak, w.level, w.hardDay].join(" "));
+  const spread = wk(build([T("x", "Assignment", "2026-11-11", {rem: 8})], {dailyHours: 3}), "2026-11-09");
+  ok(!spread.hardDay && spread.levelIdx <= 1, "the same week spread out has no hard day: " + spread.level);
+}
+
+// over your study time most weeks: said once, and weeks ranked against your usual week
+{
+  const tasks = []; for (let k = 0; k < 8; k++) { const d = C.add("2026-10-08", k * 7); tasks.push(T("p" + k, "Assignment", d, {rem: 30 + (k === 5 ? 30 : 0), start: C.add(d, -6)})); }
+  const m = build(tasks, {dailyHours: 2});
+  ok(m.overload && m.overload.weeks >= 4 && m.overload.usual > 1.3, "overload found: " + JSON.stringify(m.overload));
+  const live = m.weeks.filter(w => !w.past && w.demand > 0.25);
+  ok(!live.some(w => w.levelIdx >= 4) && live.filter(w => w.levelIdx === 2).length >= 4 && live.filter(w => w.levelIdx === 3).length <= 3, "no week shouts Crunch; usual weeks read Busy, only the ones well above them Heavy: " + live.map(w => w.level).join(","));
+  ok(live.some(w => w.ownLevel >= 3 && w.levelIdx <= 2), "a usual overloaded week reads Busy, and keeps its own level for the sheet");
+  ok(!build(tasks.slice(0, 2), {dailyHours: 2}).overload, "two heavy weeks aren't 'most weeks'");
+}
+
+// learned study time: blended half and half with the hours you set, within 75%..150%
+{
+  const t = [T("p", "Paper", "2026-11-12", {rem: 6})];
+  ok(build(t, {dailyHours: 3, learned: 5}).dailyEff === 4 && day(build(t, {dailyHours: 3, learned: 5}), "2026-11-10").capacity === 4, "learned 5h with 3h set: 4h a day");
+  ok(build(t, {dailyHours: 4, learned: 1}).dailyEff === 3, "learned 1h with 4h set: no lower than 75%");
+  ok(build(t, {dailyHours: 2, learned: 9}).dailyEff === 3, "learned 9h with 2h set: no higher than 150%");
+  ok(build(t, {dailyHours: 3, learned: 5, capScale: 1.2}).capScale === 1 && build(t, {dailyHours: 3, capScale: 1.2}).capScale === 1.2, "learned replaces the capScale nudge");
+  // availability already leaves out busy hours: no busy-day discount on top of it
+  const b = build(t, {dailyHours: 3, busy: {"2026-11-10": 7}, cap: {"2026-11-10": 5}});
+  ok(day(b, "2026-11-10").capacity === 3, "availability known: its free time caps the day, no extra busy discount");
+  ok(day(build(t, {dailyHours: 3, busy: {"2026-11-10": 7}}), "2026-11-10").capacity < 3, "no availability: busy days still count less");
 }
 
 // done tasks excluded; doing counts a little less stress

@@ -794,6 +794,7 @@ How to use it: tick each box once every bullet under it behaves as written. Test
   - Manifest shortcuts. Windows Widgets Board. Today view `?widget=today`.
 - [ ] **iOS app**
   - APNs reminders and actions. Focus Live Activity and Watch Smart Stack.
+  - Focus card and expanded Dynamic Island: the ring moves with the app closed, the type is Lexend, Reset shows only while paused. Let the time run out with the phone locked, press Start 5 Min Break, then open the app: the break is running and the session is counted.
   - Widgets: Today in all sizes, ticking tasks, Lock Screen hides names, StandBy, cleared on sign-out.
   - Siri phrases. Share Extension. Apple Intelligence. Screen Time blocking.
   - Safari extension and background school sync. Downloads via the share sheet. Universal links.

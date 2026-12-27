@@ -77,8 +77,8 @@
         ${spark(54, 14, 3.4, "#FFE27A")}${spark(10, 44, 2.6, "#FFFFFF")}`,
       venice_badge: `${lg("ve-bd", "#357A74", "#22504C")}
         <rect x="3" y="14" width="58" height="36" rx="16" fill="url(#ve-bd)" ${SOw(2.5)}/>
-        ${gondola(46, 42, 22, "#F6DA9E")}
-        ${T("BRAVO!", 25, 37, 11, "#FFFFFF", 36)}
+        ${T("BRAVO!", 32, 33.5, 11, "#FFFFFF", 38)}
+        ${gondola(32, 41, 26, "#F6DA9E")}
         ${spark(9, 10, 3.4, "#FFE27A")}${spark(56, 56, 3, "#F2A8C0")}`
     }},
     pins: [

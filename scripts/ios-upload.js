@@ -60,5 +60,8 @@ const ws = path.join(app, "App.xcworkspace"), useWs = fs.existsSync(ws) && fs.ex
 if (useWs) console.log("Building from App.xcworkspace (CocoaPods)");
 run([useWs ? "-workspace" : "-project", useWs ? ws : proj, "-scheme", "App", "-configuration", "Release", "-destination", "generic/platform=iOS", "-archivePath", archive,
      "-allowProvisioningUpdates", `DEVELOPMENT_TEAM=${team}`, `CURRENT_PROJECT_VERSION=${build}`, `MARKETING_VERSION=${version}`, "archive", "-quiet"], "Archiving (a few minutes)");
+// Whether the signed app may use Apple's cloud model (a build without the entitlement uploads fine and just never uses it)
+const appleCloud = require("./ios-apple-cloud").checkArchive(archive);
 run(["-exportArchive", "-archivePath", archive, "-exportOptionsPlist", opts, "-exportPath", path.join(work, "export"), "-allowProvisioningUpdates"], "Uploading to App Store Connect");
 console.log("\n✓ Uploaded version " + version + " (build " + build + "). It appears in App Store Connect > your app > TestFlight in 10 to 30 minutes.");
+if (appleCloud === "missing") console.log("⚠ Apple's cloud model is off in this build (how to turn it on is above).");

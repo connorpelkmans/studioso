@@ -147,7 +147,8 @@
         <path d="M27 43l-1 9M37 43l1 9" stroke="${O}" stroke-width="2" stroke-linecap="round"/>
         ${basket(23, 51, 18, 9)}
         <path d="M32 46S5 33 5 17A12 12 0 0 1 32 12A12 12 0 0 1 59 17C59 33 32 46 32 46z" fill="url(#bl-hb-g)" ${SO}/>
-        <path d="M9 24H20L24 16L29 32L34 12L38 26L41 22H55" fill="none" stroke="#fff" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M32 12.5V45M19 6.5Q13 26 31 45M45 6.5Q51 26 33 45" fill="none" stroke="#B84A3C" stroke-width="1.8" stroke-linecap="round" opacity=".45"/>
+        <path d="M7.5 25Q32 31 56.5 25" fill="none" stroke="#FFE7A8" stroke-width="3.4" stroke-linecap="round"/>
         ${SHINE(15, 13, 4, 2.4)}`,
       balloons_flyhigh: `${lg("bl-fh-b", "#6CC4C4", "#2F8F90")}
         <path d="M6 9Q32 19 58 9" fill="none" stroke="${O}" stroke-width="1.8" stroke-linecap="round"/>
@@ -192,7 +193,7 @@
         <circle cx="20" cy="26" r="7.5" fill="url(#ko-fr-b)" ${SO}/><circle cx="44" cy="26" r="7.5" fill="url(#ko-fr-b)" ${SO}/>
         <circle cx="20" cy="26" r="4.6" fill="#fff"/><circle cx="44" cy="26" r="4.6" fill="#fff"/>
         <circle cx="21" cy="26.5" r="2.6" fill="${O}"/><circle cx="43" cy="26.5" r="2.6" fill="${O}"/><circle cx="21.8" cy="25.5" r=".9" fill="#fff"/><circle cx="43.8" cy="25.5" r=".9" fill="#fff"/>
-        <path d="M24 11H40L38 21H26z" fill="#fff" ${S2}/><path d="M32 13.8c-1.2-1.8-3.8-.8-3 1.2l3 2.8 3-2.8c.8-2-1.8-3-3-1.2z" fill="#FF7A9A"/>
+        <g ${S2}><path d="M32 24.5q-10-.5-11.5-9 7.5-.5 11.5 9z" fill="#FF9DBF"/><path d="M32 24.5q10-.5 11.5-9-7.5-.5-11.5 9z" fill="#FF9DBF"/><path d="M32 9.5q-6 7 0 15 6-8 0-15z" fill="#FFC3D8"/></g>
         ${BLUSH(19, 45, 40)}<path d="M25 40q7 6 14 0" fill="none" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/>
         <ellipse cx="22" cy="51" rx="5" ry="2.8" fill="#9BDB7E" ${S2}/><ellipse cx="42" cy="51" rx="5" ry="2.8" fill="#9BDB7E" ${S2}/>`,
       koi_lotus: `${lg("ko-lt-p", "#FBC6D8", "#E0708F")}${lg("ko-lt-c", "#FFE2EC", "#F4A6C0")}${lg("ko-lt-l", "#7CC47A", "#3F8F4E")}

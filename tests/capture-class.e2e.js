@@ -111,10 +111,28 @@ const addSlides = async (page, text) => {
       ok(/Add Photos of This Class/.test(await page.textContent("#dlg")), "Add Photos opens the photo reader for this class");
       await page.evaluate(() => document.querySelector("#dlg").close()); await page.waitForTimeout(200);
       await openClasses(page);
-      await addSlides(page, TR);
+      // pasted notes alone: free and unlimited, kept as the class's notes (no AI summary, no free class used)
+      await page.click('.cls-cap [data-act="lec-slides"]'); await page.waitForSelector("#lecAddText");
+      ok(/pasted notes are saved free/.test(await page.textContent(".lec-add")), "free: the sheet says pasted notes are free and a slides file uses a free class");
+      await page.fill("#lecAddText", TR); await page.click("#lecAddGo");
+      await page.waitForFunction(() => Object.values(window.__sbProStudy.state().files).some(f => f.folderId === "lectures"), null, {timeout: 15000});
+      await page.waitForTimeout(800);
+      const P0 = (await lectures(page))[0];
+      ok(P0.tr && P0.tr.text.includes("Wave speed") && !P0.lec.taste && !P0.lec.sum, "free: pasted notes are saved as the class's notes, without the AI summary");
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("lecture")) === 2, "and they use none of the 2 free classes this month");
+      await openClasses(page);
+      await addSlides(page, "Second class: " + TR);
+      await page.waitForFunction(() => Object.values(window.__sbProStudy.state().files).filter(f => f.folderId === "lectures").length === 2, null, {timeout: 15000});
+      ok(await page.evaluate(() => StudyboardPlan.runsLeft("lecture")) === 2, "pasting notes again is still free");
+      // a slides file (with notes): read into the summary, and it uses a free class as a recording does
+      await openClasses(page);
+      await page.click('.cls-cap [data-act="lec-slides"]'); await page.waitForSelector("#lecAddText");
+      await page.setInputFiles('.lec-add input[type=file]', {name: "waves.txt", mimeType: "text/plain", buffer: Buffer.from(TR)});
+      await page.fill("#lecAddText", TR); // the file's own text isn't read in this test, so notes go with it
+      await page.click("#lecAddGo");
       await page.waitForFunction(() => Object.values(window.__sbProStudy.state().files).some(f => f.folderId === "lectures" && f.lec && f.lec.note), null, {timeout: 15000});
-      const L = (await lectures(page))[0];
-      ok(L.lec.taste === true && L.lec.note, "free: the free captured class is marked as such, and its chain runs too");
+      const L = (await lectures(page)).find(f => f.lec.src === "slides");
+      ok(L && L.lec.taste === true && L.lec.note, "free: a slides file makes a free captured class, marked as such, and its chain runs too");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("lecture")) === 1, "and it used one of the 2 free captured classes this month");
       ok(!page.errs.length, "no console errors (free): " + page.errs.join(" | "));
       await ctx.close();

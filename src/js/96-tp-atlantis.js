@@ -21,14 +21,15 @@
     theme: "atlantis",
     pack: {name: "Sunken Treasures", items: {
       atl_palace: `${lg("atl-tp-dm", "#7FE6EE", "#1F8FA6")}${lg("atl-tp-mb", "#FFFFFF", "#D2E4EA")}
-        <path d="M32 12V5.6" stroke="${O}" stroke-width="2.2" stroke-linecap="round"/><circle cx="32" cy="5" r="2.8" fill="#F2C14E" ${SOw(1.6)}/>
+        <path d="M32 .8L35.8 5.4L34.4 12.4H29.6L28.2 5.4Z" fill="#A6F5EE" ${SOw(1.6)}/><path d="M32 2.4L34.4 5.8L33.4 11.4H32Z" fill="#4FCFD0"/>
         <path d="M13 36C13 20 21 12 32 12C43 12 51 20 51 36Z" fill="url(#atl-tp-dm)" ${SO}/>
-        <path d="M22 35C22 24 26 16 32 13M42 35C42 24 38 16 32 13" fill="none" stroke="#156A80" stroke-width="1.2" opacity=".5"/>
+        <path d="M20.6 35C20.6 24 25 16 31 13.4M43.4 35C43.4 24 39 16 33 13.4" fill="none" stroke="#F2C14E" stroke-width="1.8"/>
         <rect x="7" y="35" width="50" height="6" rx="1.6" fill="#F2C14E" ${S2}/>
         <rect x="9" y="41" width="46" height="17" fill="url(#atl-tp-mb)" ${S2}/>
         <path d="M14.5 43V56M21 43V56M43 43V56M49.5 43V56" stroke="#9FBFC8" stroke-width="3" stroke-linecap="round"/>
         <path d="M27 58V50A5 5 0 0 1 37 50V58Z" fill="#14506A" ${SOw(1.6)}/>
         <rect x="5" y="57" width="54" height="4" rx="1.4" fill="#D2E4EA" ${S2}/>
+        <path d="M54 58V52M54 55Q50.6 53.4 50.8 49.6M54 54Q57.6 52.4 57.6 48.4" fill="none" stroke="${O}" stroke-width="5" stroke-linecap="round"/><path d="M54 58V52M54 55Q50.6 53.4 50.8 49.6M54 54Q57.6 52.4 57.6 48.4" fill="none" stroke="#FF8A7E" stroke-width="2.4" stroke-linecap="round"/>
         ${EYES(27, 37, 27, 2.2)}${blush(23, 41, 31, 2, 1.3)}${smile(32, 30.4, 1.9, 1.6)}
         ${bub(8, 22, 3.2)}${bub(56, 14, 2.4)}${bub(58, 26, 1.8)}`,
       atl_turtle: `${lg("atl-tp-sh", "#5CC49E", "#1E6E5A")}${lg("atl-tp-sk", "#B4EED0", "#7CC9A8")}
@@ -58,7 +59,7 @@
         ${tube("M30 22C20 28 20 40 30 44C38 47 38 56 31 57C26 57.6 25 53 28.4 51.6", "url(#atl-tp-hs)", 10, 13.6)}
         <path d="M30 22C20 28 20 40 30 44C38 47 38 56 31 57C26 57.6 25 53 28.4 51.6" fill="none" stroke="#FFE8B0" stroke-width="2.6" stroke-linecap="round" opacity=".55" transform="translate(-1.6 -1)"/>
         <path d="M20 30Q12 32 14 40Q18 38 21.6 38Z" fill="#7FD6E0" ${SOw(1.8)}/>
-        <path d="M23.4 34.6H31.6M22.8 39H31M25 43.4H32.6" stroke="#C8662A" stroke-width="1.3" stroke-linecap="round" opacity=".75"/>
+        <path d="M23 25.6Q27 27.4 30 30.6M20.6 30Q25 31 28.4 33.4M20.2 35.4Q24.6 35.2 28.6 36.2M22 40.6Q25.6 39 29.6 39M26.6 45Q28.6 42.4 31.4 41M32.4 47.4Q33.6 45.4 36 44.6M30.6 51.6Q34.6 51.6 38.4 50.4" fill="none" stroke="#C8662A" stroke-width="1.2" stroke-linecap="round" opacity=".7"/>
         <path d="M24 18C24 10 30 6 36 8C41 9.6 42 13 41 16L45 16.2Q48.6 16.8 48.4 19.4Q48 21.6 45 21.4L40 22.4C38 25 34 27 30 26C26 25 24 22 24 18Z" fill="url(#atl-tp-hs)" ${SO}/>
         <path d="M27 9L25 3.6L30 6.6L32 2.6L34 7" fill="#7FD6E0" ${SOw(1.6)}/>
         <circle cx="34" cy="15" r="2.4" fill="${O}"/><circle cx="34.9" cy="14" r=".9" fill="#fff"/>

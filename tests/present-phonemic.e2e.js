@@ -68,7 +68,10 @@ const RELAY = () => {
     window.SpeechRecognition = window.webkitSpeechRecognition = class { start(){ const me = this; me.iv = setInterval(() => { window.__phN = (window.__phN || 0) + 1; const txt = window.__phN % 2 ? "teens sleep about seven hours" : "but they need nine hours of sleep"; me.onresult && me.onresult({resultIndex: 0, results: [Object.assign({0: {transcript: txt}}, {isFinal: true})]}); }, 1200); } stop(){ clearInterval(this.iv); const me = this; setTimeout(() => me.onend && me.onend(), 10); } };
   });
   await P.goto(link.replace(/^https?:\/\/[^/]+/, "http://127.0.0.1:" + port));
-  await P.waitForSelector("#mic:not([hidden]) #micb:not([hidden])", {timeout: 15000});
+  await P.waitForSelector("#mic:not([hidden]) #micb:not([hidden])", {timeout: 15000}).catch(async e => {
+    // (fails now and then on a CI runner's first try, never here: say what each side showed, to find out why)
+    const ph = await P.evaluate(() => document.body.innerText.replace(/\s+/g, " ").slice(0, 300)).catch(() => "?"), lp = await L.evaluate(() => ((document.querySelector("#prRemote") || {}).innerText || "").replace(/\s+/g, " ").slice(0, 300)).catch(() => "?");
+    console.log("# phone showed: " + ph + "\n# laptop's remote panel: " + lp); throw e; });
   ok(/Use this phone as the mic/.test(await P.textContent("#mic")), "the phone offers to be the mic");
   await P.click("#micb"); await P.waitForTimeout(1200);
   ok(/Mic ready/.test(await P.textContent("#mic")), "its mic turns on, ready for the run: " + (await P.textContent("#mic")).replace(/\s+/g, " "));

@@ -213,7 +213,10 @@ const PLANNER = () => ({v: 2, updated: 1, settings: {capacity: 15, dailyHours: 3
       const head = await txt(page, ".c2-head");
       ok((head.match(/BIO 101/g) || []).length === 1, `${W}px: the course code shows once in the header`);
       ok(/Complete/.test(await txt(page, ".c2-main")) && await page.locator('.c2-main [data-act="cd-old"]').count() === 1 && /Show Older \(2\)/.test(await txt(page, '.c2-main [data-act="cd-old"]')), `${W}px: Complete has Show Older for finished work older than two weeks`);
-      ok(/3 of 5 done/.test(head), `${W}px: the header counts every task: ` + head.replace(/\s+/g, " ").slice(0, 160));
+      // the header no longer carries an "N of M done" tag (6d7b5d3, Course header: no "N of M done" or "grade so far" tags under
+      // the name; progress lives in the task lists below), so the count that has to include the older finished work is Complete's
+      const doneN = await page.evaluate(() => { const h = [...document.querySelectorAll(".c2-main h2.c2-bh")].find(x => x.querySelector(".t").textContent.trim() === "Complete"); return h && h.querySelector(".n") ? h.querySelector(".n").textContent.trim() : null; });
+      ok(doneN === "3" && !/\bof 5 done\b/.test(head), `${W}px: Complete counts every finished task, the two older ones under Show Older too (${doneN}), and the header has no done tag`);
       if (W === 390) { const b = await page.locator('.c2-main [data-act="cd-old"]').boundingBox(); ok(b.height >= 40, "Show Older is a 40px target on a phone"); }
       await page.click('.c2-main [data-act="cd-old"]'); await page.waitForTimeout(200);
       ok(/Quiz 1/.test(await txt(page, ".c2-main")) && /Hide Older/.test(await txt(page, '.c2-main [data-act="cd-old"]')), `${W}px: Show Older lists the graded work too`);

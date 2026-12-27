@@ -74,7 +74,9 @@ const typeAdd = async (p, text) => { await p.fill("#qaIn", text); await p.click(
       ok(await p.isVisible(".qa-preview") && await p.isVisible(".qa-item .qa-past"), "8: a past date shows a hint in the preview");
       await p.fill('.qa-item input[data-qa="due"]', "2026-11-02"); await p.dispatchEvent('.qa-item input[data-qa="due"]', "change");
       ok(!(await p.isVisible(".qa-item .qa-past")), "8: picking a future date clears the hint");
-      await p.focus('.qa-item input[data-qa="title"]'); await p.keyboard.press("Escape"); await wait(200);
+      await p.focus('.qa-item input[data-qa="title"]'); await p.keyboard.press("Escape");
+      // the add bar gets focus back on a short timer after the redraw (01-quick-add.js): wait for it rather than a fixed 200ms
+      await p.waitForFunction(() => !document.querySelector(".qa-preview") && document.activeElement && document.activeElement.id === "qaIn", null, {timeout: 3000}).catch(() => {});
       ok(!(await p.locator(".qa-preview").count()) && await p.evaluate(() => document.activeElement && document.activeElement.id === "qaIn"), "8: Escape cancels the preview and goes back to the add bar");
 
       // 5, 20: new task sheet
@@ -197,8 +199,8 @@ const typeAdd = async (p, text) => { await p.fill("#qaIn", text); await p.click(
       ok(!(await p.locator("#dlg .bd-panel.offer").count()), "14: the dismissal is remembered for that task");
       await p.keyboard.press("Escape"); await wait(200);
 
-      // 15: the add button keeps its "Add Task" label, and content clears it
-      ok(await p.evaluate(() => /Add Task/.test(document.querySelector("#fab").textContent) && document.querySelector("#fab span").getBoundingClientRect().width > 20), "15: the floating button says Add Task");
+      // 15: the add button is a round "+" whose "Add Task" stays for screen readers (103-phone-design.css), and content clears it
+      ok(await p.getByRole("button", {name: "Add Task", exact: true}).and(p.locator("#fab")).count() === 1 && await p.evaluate(() => { const r = document.querySelector("#fab").getBoundingClientRect(); return r.width >= 44 && Math.abs(r.width - r.height) < 1; }), "15: the floating button is named Add Task");
       ok(await p.evaluate(() => { const f = document.querySelector("#fab").getBoundingClientRect(), w = parseFloat(getComputedStyle(document.querySelector(".wrap")).paddingBottom); return w >= innerHeight - f.top + 8; }), "15: the page leaves room under the content for the floating button");
 
       // 7, 13, 25: Calendar
