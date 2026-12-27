@@ -1025,14 +1025,14 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
   /* In the Focus timer */
   function pomoHtml(){
     const cur = current(), lk = P.locked();
-    const chip = r => `<button type="button" class="rt-chip${cur && cur.id === r.id ? " on" : ""}" data-act="pro-rt" data-id="${esc(r.id)}" aria-pressed="${!!(cur && cur.id === r.id)}"><b>${esc(r.name)}${usable(r) && !(tagPro() && !(r.free || custom().findIndex(x => x.id === r.id) < FREE_OWN)) ? "" : " " + PRO_BADGE}</b><span>${r.focus} min focus</span><span>${r.short} min break, ${r.every} rounds</span></button>`;
+    const chip = r => `<button type="button" class="rt-chip${cur && cur.id === r.id ? " on" : ""}" data-act="pro-rt" data-id="${esc(r.id)}" aria-pressed="${!!(cur && cur.id === r.id)}"><b>${esc(r.name)}${usable(r) && !(tagPro() && !(r.free || custom().findIndex(x => x.id === r.id) < FREE_OWN)) ? "" : " " + PRO_BADGE}</b><span>${r.focus} / ${r.short} × ${r.every}</span></button>`;
     let blk = "";
     if (BK.available) {
       const cfg = blockCfg(), active = BK.until > Date.now();
       blk = `<div class="pr-block"><span class="pr-bt"><b>Block Distracting Sites${lk || tagPro() ? " " + PRO_BADGE : ""}</b><span class="mini">${active ? `Blocked until ${esc(hhmm(BK.until))}. ` : BK.until ? "A block from an earlier session is still on. " : ""}${esc(cfg.sites.slice(0, 2).join(", "))}${cfg.sites.length > 2 ? ` +${cfg.sites.length - 2}` : ""} while you focus. <button type="button" class="link-btn" data-act="pro-blk-sites">Edit</button>${BK.until ? ` · <button type="button" class="link-btn" data-act="pro-blk-clear">Unblock Now</button>` : ""}</span></span>
         <button type="button" class="pro-sw" role="switch" aria-checked="${cfg.on && !lk}" data-act="pro-blk-on" aria-label="Block distracting sites during focus sessions"><i></i></button></div>`;
     }
-    return `<div class="pr-wrap"><div class="pr-lbl">Routine</div><div class="pr-chips segb" role="group" aria-label="Focus routines">${all().map(chip).join("")}<button type="button" class="rt-chip pr-new" data-act="pro-rt-new" aria-label="New Routine from the current settings" title="Save the timer's current settings as a routine"><b><span class="pr-plus" aria-hidden="true">+</span>New Routine${canAdd() && !(tagPro() && custom().length >= FREE_OWN) ? "" : " " + PRO_BADGE}</b></button></div>${blk}</div>`;
+    return `<div class="pr-wrap"><div class="pr-lbl">Routine</div><div class="pr-chips segb" role="group" aria-label="Focus routines">${all().map(chip).join("")}<button type="button" class="rt-chip pr-new" data-act="pro-rt-new" aria-label="New routine from the current settings" title="New routine"><b><span class="pr-plus" aria-hidden="true">+</span>${canAdd() && !(tagPro() && custom().length >= FREE_OWN) ? "" : " " + PRO_BADGE}</b></button></div>${blk}</div>`;
   }
   // Routines open from the Focus timer: closing the sheet (after Add, Remove or Close) goes back to the timer, so the setup isn't lost
   let rtBack = false;
@@ -1156,8 +1156,8 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-chips .rt-chip.on span{color:inherit;opacity:.8}
 .pr-chips .rt-chip.pr-new{border-style:dashed}
 .pr-chips .pr-plus{font-size:1.3rem;line-height:1;font-weight:600}
-/* every width: two columns, so each routine's times fit in words (48); New Routine takes the last place */
-.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(2,minmax(0,1fr));border-radius:16px}
+/* every width: the routines wrap onto a second row rather than squeezing or scrolling out of sight; "+" stays small */
+.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));border-radius:16px}
 .pr-chips.segb > .rt-chip{border-radius:12px!important}
 .pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}

@@ -1,7 +1,7 @@
 // node tests/pomo-routines-phone.e2e.js
-// The Focus timer's routine picker on a phone looks as it does on a computer: two columns in a rounded (not pill) track, each
-// routine's times in words, New Routine (with its name) in the last place. Nothing scrolls or is cut, on small phones, with extra
-// large text or with routines of your own.
+// The Focus timer's routine picker on a phone looks as it does on a computer: one row in a rounded (not pill) track, the +
+// a narrow button at the end, every name and time shown whole. With more routines of your own than fit, they wrap onto more rows (nothing scrolls or is cut)
+// instead of wrapping into a tall blob.
 const assert = require("assert"), path = require("path");
 const {chromium, executablePath} = require("./pw");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
@@ -22,14 +22,13 @@ const seed = routines => ({v: 2, updated: 1, settings: routines ? {routines} : {
       await page.waitForSelector("#pomoDlg .pr-chips"); await page.waitForTimeout(500);
       const g = await page.evaluate(() => {
         const t = document.querySelector("#pomoDlg .pr-chips"), kids = [...t.children], tops = kids.map(k => Math.round(k.getBoundingClientRect().top));
-        const clipped = [...t.querySelectorAll(".rt-chip b, .rt-chip > span")].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent);
-        const words = [...t.querySelectorAll(".rt-chip:not(.pr-new)")].map(e => [...e.querySelectorAll(":scope > span")].map(x => x.textContent).join(", "));
-        return {n: kids.length, rows: new Set(tops).size, words, add: t.lastElementChild.matches(".pr-new") ? t.lastElementChild.innerText.replace(/\s+/g, " ").trim() : "", radius: getComputedStyle(t).borderRadius, scrolls: t.scrollWidth > t.clientWidth + 1, sw: t.scrollWidth, cw: t.clientWidth, clipped};
+        const clipped = [...t.querySelectorAll(".rt-chip:not(.pr-new) b, .rt-chip:not(.pr-new) > span")].filter(e => e.scrollWidth > e.clientWidth + 1).map(e => e.textContent);
+        const plus = t.querySelector(".pr-new").getBoundingClientRect();
+        return {n: kids.length, rows: new Set(tops).size, radius: getComputedStyle(t).borderRadius, plusW: Math.round(plus.width), scrolls: t.scrollWidth > t.clientWidth + 1, sw: t.scrollWidth, cw: t.clientWidth, clipped};
       });
-      ok(g.rows === Math.ceil(g.n / 2), `${label}: all ${g.n} chips sit two to a row (${g.rows})`);
-      ok(g.words[0] === "25 min focus, 5 min break, 4 rounds" && g.words.every(x => /^\d+ min focus, \d+ min break, \d+ rounds$/.test(x)), `${label}: times are in words: ${g.words.join(" | ")}`);
+      ok(routines ? g.rows <= 3 : g.rows === 1, `${label}: all ${g.n} chips sit on ${routines ? "a few rows" : "one row"} (${g.rows})`);
       ok(g.radius === "16px", `${label}: the track is a rounded rectangle like on a computer (${g.radius})`);
-      ok(/^\+ ?New Routine/.test(g.add), `${label}: New Routine is last, with its name (${g.add})`);
+      ok(g.plusW === 44, `${label}: + is a narrow button at the end (${g.plusW}px)`);
       ok(!g.scrolls && !g.clipped.length, `${label}: nothing scrolls (sw ${g.sw}/${g.cw}) and every name and time shows whole${g.clipped.length ? " (cut: " + g.clipped.join(", ") + ")" : ""}`);
       await ctx.close();
     }

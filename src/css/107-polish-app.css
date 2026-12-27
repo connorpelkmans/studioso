@@ -73,11 +73,6 @@
 .tf-quick .chip{min-height:34px;padding:5px 12px;font-size:.86rem}
 @media (pointer:coarse){.tf-quick .chip{min-height:44px}}
 
-/* 48. Write focus routines in words: "New Routine" beside its +, and a track that is a rounded box now it has rows */
-#pomoDlg .pr-chips.segb{border-radius:16px}
-.pr-chips.segb > .rt-chip.pr-new b{gap:7px;white-space:nowrap}
-.pr-chips.segb > .rt-chip.pr-new .pr-plus{font-size:1.25rem;color:inherit}
-
 /* 49. Give Settings rows one icon style: a line icon in the category's colour in the row's first column, on the title's line
    (the icon sits in the title, so its top is the title's; its side is the row's edge), and every title starts at the same place */
 .us-pane .menu-list:is(.us-group,.us-top) > .us-r{position:relative;padding-inline-start:52px!important}
