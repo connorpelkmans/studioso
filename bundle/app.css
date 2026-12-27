@@ -2585,7 +2585,7 @@ dialog:has(.sheet.shop){width:min(960px,calc(100% - 24px))}
 .shop-tile>.btn{justify-self:start}
 .shop-name{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 .pro-badge{font:800 .62rem var(--display);letter-spacing:.08em;background:linear-gradient(135deg,#FFB443,#FF5C8A);color:#fff!important;border-radius:6px;padding:2px 6px}
-/* A free count beside a feature's name ("1 free this term"): one look everywhere, the small green tag Print has, sized like PRO */
+/* A free count beside a feature's name ("1 Free This Term"): one look everywhere, the small green tag Print has, sized like PRO */
 .free-tag{display:inline-block;font:800 .6rem/1.3 var(--display)!important;letter-spacing:.06em;text-transform:uppercase;background:#DDF3E4!important;color:#1F6B3A!important;border-radius:6px;padding:1px 6px!important;white-space:nowrap;vertical-align:middle;opacity:1}
 .free-tag b,.free-tag span{color:inherit;font:inherit}
 /* Beta: a feature still being improved (blue pill, white bold BETA, light ring) */
@@ -4509,6 +4509,9 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .kb-card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:0 12px 6px;display:grid;gap:2px;min-width:0;box-shadow:var(--shadow);overflow:hidden;transition:border-color var(--mo-2) var(--mo-ease)}
 .kb-card:hover{border-color:color-mix(in srgb,var(--kc) 55%,var(--line))}
 .kb-card.is-late{border-color:color-mix(in srgb,var(--late) 50%,var(--line))}
+.kb-band{display:flex;align-items:center;gap:6px;margin:0 -12px;padding:4px 10px;min-height:26px;color:#fff;font:800 .72rem/1.2 var(--display);letter-spacing:.04em;background:linear-gradient(120deg,color-mix(in srgb,var(--kc) 88%,#000),color-mix(in srgb,var(--kc) 70%,var(--surface)))}
+.kb-band span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.kb-band .grp-av{width:18px;height:18px;font-size:.5rem;box-shadow:0 0 0 1.5px rgba(255,255,255,.85)}
 .mc-me{display:flex;align-items:center;gap:10px;padding:8px 10px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
 .mc-me .mc-t{flex:1;display:grid;gap:1px;min-width:0}
 .mc-dot{width:22px;height:22px;border-radius:50%;background:var(--mc);flex:none;box-shadow:0 0 0 3px color-mix(in srgb,var(--mc) 25%,transparent)}
@@ -4524,6 +4527,7 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .mc-sw:hover:not(:disabled){transform:scale(1.06)}
 .mc-sw.on{box-shadow:0 0 0 3px var(--mc)}
 .mc-sw:disabled{opacity:.45;cursor:not-allowed}
+.kb-free{width:14px;height:14px;border-radius:50%;border:1.5px dashed rgba(255,255,255,.85);flex:none}
 .kb-card .pt-title{padding-top:8px}
 .kb-main{display:flex;align-items:flex-start;gap:2px;margin-left:-10px;min-width:0}
 .kb-main .pt-title{flex:1;min-width:0}
@@ -4532,6 +4536,7 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 /* To Do card: one tap to In Progress */
 .kb-start{min-height:34px;color:var(--accent)}
 .kb-card .pt-meta:empty{display:none}
+.kb-col.k-done .kb-band{opacity:.6}
 .kb-card.is-saving{opacity:.65}
 .kb-card{cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 /* Dragging a card: the same look as the Task Board's (00-base.css .ghost, .placeholder, .col.over): the card leaves a dashed gap
@@ -5272,6 +5277,24 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .plan .fh-ctl .hours-ctl.cush-in > .cush-pill{grid-row:1 / span 2;justify-self:start}
 .plan .fh-ctl .hours-ctl.cush-in > .hc-row{grid-column:2;grid-row:1}
 .plan .fh-ctl .hours-ctl.cush-in > .mini{position:static!important;width:auto;height:auto;overflow:visible;clip:auto;grid-column:2;grid-row:2;justify-self:center;margin:-4px 0 0!important;font-size:.7rem;line-height:1.2}
+
+/* The pill's dropdown: the figures behind it and ways to make room. In the page's own coordinates, so it scrolls with the pill */
+.cush-ar{width:12px;height:12px;flex:none;margin-inline:-1px -3px;transition:transform var(--mo-2) var(--mo-ease)}
+.cush-pill[aria-expanded="true"] .cush-ar{transform:rotate(180deg)}
+.cush-pill[aria-expanded="true"]{background:color-mix(in srgb,var(--cc) 18%,var(--surface));border-color:color-mix(in srgb,var(--cc) 60%,var(--line))}
+.cush-dd{position:absolute;inset:auto;margin:0;box-sizing:border-box;z-index:60;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(var(--surface),var(--surface)),var(--paper);color:var(--ink);font:400 .9rem/1.4 var(--body);text-align:start;white-space:normal;box-shadow:0 16px 40px rgb(15 20 40/.2)}
+.cush-dd-t{display:grid;gap:1px;margin:0;font-size:.8rem;color:var(--muted)}
+.cush-dd-t b{font:700 1rem/1.3 var(--display);color:var(--ink);overflow-wrap:anywhere}
+.cush-dd-n{margin:10px 0 0;padding:4px 12px;border-radius:12px;background:color-mix(in srgb,var(--cc) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--cc) 25%,var(--line))}
+.cush-dd-n > div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.cush-dd-n > div + div{border-top:1px solid color-mix(in srgb,var(--cc) 18%,var(--line))}
+.cush-dd-n dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cush-dd-n .cush-c :is(dt,dd){font-weight:800;color:var(--cc)}
+.cush-dd-w{margin:10px 0 0;font-size:.86rem;color:var(--muted)}
+.cush-dd-w b{color:var(--ink)}
+.cush-dd .cush-fix{margin-top:12px;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.cush-dd .cush-fix li > span{flex-basis:180px}
+.cush-dd-all{margin-top:10px;min-height:32px}
 /* ===== module: 95-lms.css ===== */
 /* Brightspace */
 .bs-sheet .sheet-body{display:grid;gap:10px}
@@ -11633,14 +11656,14 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 
 /* Desktop: a task's sheet footer in two even rows, the same for every task: its tools (Focus, Writing Studio, Stuck? ...) share the
    first row, Mark Done and Edit split the second. (Fitting the tools beside Mark Done and Edit wrapped raggedly whenever they were
-   a little too wide, like Focus and Writing Studio with its "1 free this term") */
+   a little too wide, like Focus and Writing Studio with its "1 Free This Term") */
 @media (min-width:481px){
   .sheet-foot.tv-foot{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
   .tv-foot .tv-row{width:100%;margin-left:0}
   .tv-foot .tv-row > .btn{flex:1 1 0}
   .tv-foot .tv-tools > .btn{flex:1 1 auto;padding-left:12px;padding-right:12px}
 }
-/* The tools always stay one row (two rows at most in all, with Mark Done and Edit): a button's note ("1 free this term", "2 free ·
+/* The tools always stay one row (two rows at most in all, with Mark Done and Edit): a button's note ("1 Free This Term", "2 free ·
    next ones Mon", a Writing Studio step) goes on a small second line under its name, instead of making the button so wide the row
    wrapped to a third line */
 .tv-foot .tv-tools{flex-wrap:nowrap}
@@ -12210,14 +12233,17 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 #dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not([aria-pressed],[aria-checked],[aria-current="true"]):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,:is(.acc-say-go,.ai-tier-chev,.ann-go,.bd-row-go,.bs-go,.cards-go,.cbk-go,.ci-ai-go,.cls-go,.cp-ask-go,.cp-buy-go,.cr2-go,.dk-go,.dl-go,.ess-exam-go,.ess-go,.f-go,.fi-go,.fm-go,.focus-go,.fs-go,.g-go,.gr-chev,.gs-chev,.gs-go,.gx-find-go,.gx-lq-go,.gx-rb-go,.gx-split-go,.ia-go,.lc-go,.lcap-go,.lec-bk-go,.lec-go,.lk-go,.lms-go,.lp-go,.lr-go,.lrn-go,.lt-go,.ml-go,.np-go,.ob-go,.offer-go,.pde-cmp-go,.pde-dl-go,.pde-hist-go,.pde-link-go,.pde-ocr-go,.pde-st-go,.pde-ti-go,.pde-toc-go,.pdr-go,.pdr-task-go,.pf-chev,.plan-go,.pm-go,.pomo-go,.pp-chev,.pr-card-go,.pr-go,.pr-reh-go,.prc-go,.prg-share-go,.pro-pr-go,.qc-go,.rm-chev,.room-go,.rv-go,.sb-welc-go,.sbc-go,.sbh-go,.scr-go,.snd-chev,.ss-chev,.ss-go,.tb-go,.tb-more-go,.tb-offer-go,.ui-chev,.us-chev,.wb-blank-go,.wb-chev,.wb-go,.wh-go,.ws-chip-go,.ws-is-go,.wu-chev,.prv-go),> svg:last-child))::after{content:"";flex:none;width:8px;height:8px;margin-inline:auto 6px;border:solid color-mix(in srgb,var(--muted) 80%,transparent);border-width:2px 2px 0 0;transform:rotate(45deg)}
 #dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn):not(:disabled):not(:has(input,select,.segb,.seg,.sw,.btn,a,.link-btn,:is(.acc-say-go,.ai-tier-chev,.ann-go,.bd-row-go,.bs-go,.cards-go,.cbk-go,.ci-ai-go,.cls-go,.cp-ask-go,.cp-buy-go,.cr2-go,.dk-go,.dl-go,.ess-exam-go,.ess-go,.f-go,.fi-go,.fm-go,.focus-go,.fs-go,.g-go,.gr-chev,.gs-chev,.gs-go,.gx-find-go,.gx-lq-go,.gx-rb-go,.gx-split-go,.ia-go,.lc-go,.lcap-go,.lec-bk-go,.lec-go,.lk-go,.lms-go,.lp-go,.lr-go,.lrn-go,.lt-go,.ml-go,.np-go,.ob-go,.offer-go,.pde-cmp-go,.pde-dl-go,.pde-hist-go,.pde-link-go,.pde-ocr-go,.pde-st-go,.pde-ti-go,.pde-toc-go,.pdr-go,.pdr-task-go,.pf-chev,.plan-go,.pm-go,.pomo-go,.pp-chev,.pr-card-go,.pr-go,.pr-reh-go,.prc-go,.prg-share-go,.pro-pr-go,.qc-go,.rm-chev,.room-go,.rv-go,.sb-welc-go,.sbc-go,.sbh-go,.scr-go,.snd-chev,.ss-chev,.ss-go,.tb-go,.tb-more-go,.tb-offer-go,.ui-chev,.us-chev,.wb-blank-go,.wb-chev,.wb-go,.wh-go,.ws-chip-go,.ws-is-go,.wu-chev,.prv-go),> svg:last-child)):is(:hover,:focus-visible)::after{border-color:var(--accent)}
 #dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span:not(.dl-badge):not([class*="ic"]):only-of-type,#dlg .menu-list:not(.ml-go):not(.us-pane .menu-list) > button:not(.btn) > span.fm-t{flex:1 1 auto;min-width:0}
-/* Focus timer on phones: the routine picker looks as it does on a computer: two columns in a rounded track with a thin border,
-   the chosen routine raised on it (its name and times in the accent), the others' names in ink over lighter times */
+/* Focus timer on phones: the routine picker looks as it does on a computer: one row (more routines scroll sideways, the
+   + stays a narrow button at the end), a rounded track with a thin border, the chosen
+   routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
 @media (max-width:639px){
-  #pomoDlg .pr-chips.segb{background:var(--sw-track)!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
-  #pomoDlg .pr-chips.segb > .rt-chip{border-radius:12px!important;min-height:48px;padding:6px 4px!important}
+  #pomoDlg .pr-chips.segb{display:flex!important;flex-wrap:wrap;background:var(--sw-track)!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pr-chips.segb > .rt-chip{flex:1 0 auto;border-radius:12px!important;min-height:48px;padding:6px 4px!important}
+  #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new){min-width:min(4.2rem,22vw)}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new) b{display:block;font-size:min(.86rem,3.6vw)}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new) > span{font-size:min(.72rem,3.1vw)}
   #pomoDlg .pr-chips.segb > .rt-chip b,#pomoDlg .pr-chips.segb > .rt-chip > span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+  #pomoDlg .pr-chips.segb > .rt-chip.pr-new{flex:0 0 44px;min-width:44px}
   #pomoDlg .pr-chips.segb > .rt-chip::before{display:none!important}
   #pomoDlg .pr-chips.segb > .rt-chip.on{background:var(--sw-on)!important;color:var(--sw-ink)!important;box-shadow:var(--sw-up)!important}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.on):not(.pr-new){color:var(--ink)!important}
@@ -12361,8 +12387,8 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 html :is(.btn, button, summary):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
 html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
 
-/* Print's free note: "1 free this term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
-   one row, a small "1 free" tag on the corner like the PRO tag, so the three fit side by side */
+/* Print's free note: "1 Free This Term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
+   one row, a small "1 Free" tag on the corner like the PRO tag, so the three fit side by side */
 .pr-free-tag .pr-ft-s{display:none}
 @media (max-width:480px){
   #view .view-head .pr-btn:has(> .pr-free-tag){position:relative;overflow:visible}
@@ -15908,22 +15934,6 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
 }
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
 
-/* 3. Do This Next on the first phone screen: the rough-week notice is one line there. Its button says what it's for, so the sentence
-   beside it is for screen readers only (a crunch joined into the notice keeps its name and dates) */
-@media (max-width:639px){
-  #view > .rw-banner{position:relative;flex-wrap:wrap;align-items:center;gap:4px 8px;padding:5px 8px 5px 10px}
-  #view > .rw-banner > .rw-ic{width:28px;height:28px;margin:0}
-  #view > .rw-banner > .rw-ic svg{width:18px;height:18px}
-  #view > .rw-banner:not(.rw-crunch) > .rw-txt,#view > .rw-crunch .rw-say,#view > .rw-crunch .cc-t > .mini{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-  #view > .rw-banner.rw-crunch > .rw-txt{flex:1 1 0;min-width:0}
-  #view > .rw-crunch .cc-t{margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:.86rem}
-  #view > .rw-banner.rw-crunch > .rw-acts{flex:1 1 100%;justify-content:flex-start}
-  #view > .rw-banner > .rw-acts{flex:1 1 0;justify-content:space-between;align-self:center;padding-left:0;gap:0 4px}
-  #view > .rw-banner > .rw-acts > .btn{min-height:40px;padding-inline:12px;font-size:.84rem}
-  #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:6px}
-  .plan.next-first > .next-up{margin-top:8px}
-}
-
 /* 4. Day strip: the last free card keeps room for "Day ends" and its time (a short last stretch cut them off) */
 .dtl-c.fr:has(> .dtl-eod){min-width:126px}
 .dtl-c.fr > .dtl-eod{overflow:visible}
@@ -15937,12 +15947,17 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
 }
 
 /* 6. Notices at the top of the Board: the usual 12px between the rough-week notice, the Notices button and the notices it opens, and
-   before the add bar. On phones Not This Week sits beside Make a Plan (item 3's one line), also when the notice names a crunch: its
-   title keeps the dates, without "(the next 7 days)" */
+   before the add bar. On phones Not This Week sits beside Make a Plan: the pair starts at the notice's edge, where both fit on one line.
+   When the notice names a crunch, its title keeps the dates, without "(the next 7 days)" */
 #view > .bn-more{display:flex;width:max-content;margin:0 0 12px}
 #view > :not([hidden]) + .bn-more{margin-top:12px}
 #view > :is(.wkr-card,.rw-banner,.crunch-card,.nudge,.gi-dg,.fgs-intro):not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
-@media (max-width:639px){#view > .rw-crunch .cc-away{display:none}}
+@media (max-width:639px){
+  #view > .rw-crunch .cc-away{display:none}
+  #view > .rw-banner > .rw-acts{padding-left:0;justify-content:space-between;gap:6px 4px}
+  #view > .rw-banner > .rw-acts > .btn{padding-inline:12px;font-size:.84rem}
+  #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:6px}
+}
 
 /* 7. Heads Up on phones: each row's buttons start where its text starts, so they form one column down the box (they were centred, at a
    different place in every row) */
@@ -15956,13 +15971,10 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
 .plan-foot .pf-link > .pe-dot{background:color-mix(in srgb,var(--muted) 16%,transparent);color:var(--muted);margin-left:2px}
 @media (max-width:600px){.plan .plan-foot .pf-link.pf-link > .pe-dot{display:inline-grid;vertical-align:middle;text-decoration:none}}
 
-/* 11. High and Urgent are a plain outlined chip with a flag (Urgent's is filled in), so they don't look like At risk, which keeps its colour */
+/* 11. High and Urgent are a plain outlined chip with a flag (Urgent's is filled in), so they don't look like At Risk, which keeps its colour */
 .prio:is(.high,.urgent){display:inline-flex;align-items:center;gap:4px;background:transparent;color:var(--ink);border:1px solid color-mix(in srgb,var(--ink) 32%,var(--surface));padding:0 7px 0 5px}
 .prio:is(.high,.urgent) svg{width:11px;height:11px;flex:none}
 .prio.urgent svg path{fill:currentColor}
-
-/* 9. A tablet's Board: with no clear spot on the page the companion takes the Companion tab's place in the tab bar (98-companion.js, barSpot) */
-@media (min-width:640px){body.cp-docked nav.tabs .in [data-tab="companion"] svg{visibility:hidden}}
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
 
 /* 14. Short events. A one-hour block has room for a title, a time and a place, one line each: a name that ran to a second line was
@@ -15971,64 +15983,6 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
    (Cut by the letter, not by a clamp, which drops the whole second word) */
 .sch-b.sch-short > b{min-height:1.24em}
 @container (max-height:56px){.sch-b.sch-short > b:has(~ span ~ span){display:block!important;white-space:nowrap;text-overflow:ellipsis}}
-
-/* 15. Class blocks show their whole time. "Lecture · 8:30–9:20": the kind gives way before the time does. In a narrow block (an iPad's
-   week, or two classes at once) the icon and the kind are dropped so the course code fits, and when even that is too wide the code goes
-   on two lines ("MATH / 1500") instead of being cut to "MA…" */
-.sch-sub{display:flex;min-width:0}
-.sch-b.sch-tiny > .sch-bd > .sch-sub{display:flex!important}
-.sch-sub i{font-style:normal}
-.sch-k{flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-.sch-w{flex:none}
-.sch-dot{white-space:pre}
-/* a half-hour block is one row, the course then the time: just the start when there isn't room for more */
-@container (max-width:240px){.sch-b.sch-tiny :is(.sch-k,.sch-dot,.sch-e){display:none}}
-@container (max-width:118px){
-  .sch-b > .sch-band .cc-ic,.sch-b.sch-tiny > .sch-band .cc-ic{display:none!important}
-  .sch-k,.sch-dot{display:none}
-  .sch-b > .sch-band,.sch-b.sch-tiny > .sch-band{padding-inline:6px!important}
-  .sch-b > .sch-band b{letter-spacing:0}
-  .sch-b > .sch-bd,.sch-b:has(> .sch-band) > .sch-bd{padding-inline:6px!important}
-  .sch-b.sch-tiny:has(> .sch-band) > .sch-bd{display:none!important}
-  .sch-b.sch-tiny > .sch-band{flex:1 1 auto!important}
-}
-@container (max-width:76px){
-  .sch-b > .sch-band,.sch-b.sch-tiny > .sch-band{padding-inline:3px!important}
-  .sch-b > .sch-bd,.sch-b:has(> .sch-band) > .sch-bd{padding-inline:3px!important}
-  .sch-b > .sch-band b,.sch-b.sch-slim > .sch-band b,.sch-b.sch-tiny > .sch-band b{font-size:.64rem!important;line-height:1.1!important;white-space:normal;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
-  .sch-sub{font-size:.66rem!important}
-}
-/* (an event's title is on its own, with no band: a smaller size keeps its longer words whole) */
-@container (max-width:66px){.sch-b > b{font-size:.7rem!important}}
-/* two at once on a tablet: just the start, unless there's height for the end under it */
-@container (max-width:46px){
-  .sch-w{flex:0 1 auto;white-space:normal}
-  .sch-b > .sch-band b,.sch-b.sch-slim > .sch-band b,.sch-b.sch-tiny > .sch-band b,.sch-b > b{font-size:.6rem!important}
-}
-@container (max-width:46px) and (max-height:60px){.sch-e{display:none}}
-@media (min-width:701px){.sch-b:not(:has(> .sch-band)){padding-right:4px!important}.sch-b.sch-half:not(:has(> .sch-band)){padding-inline:5px 2px!important}}
-
-/* 16. The "now" line. It's drawn behind the day's blocks, with its dot in front at the column's edge. The class you're in gets its own
-   piece of the line, under its words: each line of text sits on the block's own colour, so the line stops short of the room's name
-   and carries on after it. The course band covers it */
-.sch-now{pointer-events:none}
-.sch-now-l{z-index:auto}.sch-now-l::before{display:none!important}
-.sch-now-d{background:none}
-.sch-in{position:absolute;left:0;right:0;height:2px;background:var(--late);pointer-events:none}
-.sch-b:has(> .sch-band) > .sch-in{margin-top:-1px}
-.sch-b.is-now{--tb:color-mix(in srgb,var(--c) 16%,var(--surface))}
-.sch-b.is-now:hover{--tb:color-mix(in srgb,var(--c) 24%,var(--surface))}
-.sch-b.is-now.k-event,.sch-b.is-now.k-other{--tb:color-mix(in srgb,var(--c) 12%,var(--surface))}
-.sch-b.is-now.sch-exam{--tb:color-mix(in srgb,var(--late) 10%,var(--surface))}
-.sch-b.is-now.k-officehours{--tb:color-mix(in srgb,var(--c) 6%,var(--surface))}
-.sch-b.is-now.skipped,.sch-b.is-now:has(> .sch-band):not(.k-event,.k-other,.k-lab){--tb:var(--surface)}
-.sch-b.is-now.k-lab:has(> .sch-band){--tb:color-mix(in srgb,var(--c) 8%,var(--surface))}
-.sch-b.is-now:has(> .sch-band):not(.k-event,.k-other):hover{--tb:color-mix(in srgb,var(--c) 6%,var(--surface))}
-.sch-b.is-now > .sch-band,.sch-b.is-now > .sch-bd,.sch-b.is-now > :is(b,span:not(.sch-band,.sch-bd)){position:relative}
-/* (--surface can be a little see-through, over a background picture: the block and its words are both backed by the page's colour, so the
-   line doesn't show through and the two match) */
-.sch-b.is-now:not(.skipped,.k-lab),.sch-b.is-now > :is(b,span:not(.sch-band,.sch-bd)),.sch-b.is-now > .sch-bd > span{background:linear-gradient(var(--tb),var(--tb)),var(--paper,var(--bg))!important}
-.sch-b.is-now > :is(b,span:not(.sch-band,.sch-bd)),.sch-b.is-now > .sch-bd > span{justify-self:start;padding:1px 4px 0;margin:-1px -4px 0;max-width:calc(100% + 8px)}
 
 /* 17. The legend matches the blocks. A discussion or tutorial has a pale head with the course's name in its colour (a lecture's head is
    solid), and each swatch is a small copy of its block: a head over a plain body for a class, stripes for a lab, dashes for office hours,
@@ -16053,21 +16007,6 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
 .sch-legend .sch-exam::before{background:color-mix(in srgb,var(--late) 14%,var(--surface));border-left:4px solid var(--late)}
 .sch-legend .k-av::before{background:color-mix(in srgb,var(--c) 20%,var(--surface));border:0;border-left:4px solid var(--c)}
 
-/* 18. Today looks the same on every calendar and list: its number in a blue pill. (--accent-ink is the text colour each theme sets for its
-   own accent: white by day, dark on the lighter blue at night.) A day picker fills the picked day's whole tile instead, so today's
-   pill still shows when another day is picked, and sits inside the tile when today is the picked one */
-#view :is(.sch-head.is-today .sch-dn b,.sch-pills .is-today b,.day.is-today .num,.tl-d.is-today b,.cls-row.is-today .cls-date b),
-.av-cal-g .is-today b{background:var(--accent)!important;color:var(--accent-ink)!important;border-radius:999px!important}
-.tl-d.is-today{color:var(--accent)}
-.sch-pills button.is-today b,.av-cal-g .is-today b{min-width:1.9em;padding:1px 6px;text-align:center}
-.sch-pills button.is-today b{margin-block:-1px}
-.av-cal-g .is-today b{display:inline-block}
-@media (max-width:899px){#view .day.is-today .num{min-width:24px;padding:0 6px;text-align:center}}
-.cls-row.is-today,.lf-tile.is-today{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
-.cls-row.is-today .cls-date{background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
-.cls-row.is-today .cls-date b{min-width:30px;padding:3px 5px;text-align:center}
-.cls-row.is-today .cls-pill{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
-
 /* 21. The Depends On key is a short copy of the arrow the chart draws, dashed and red where the chart's is */
 svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:visible}
 .dep-key path{fill:none;stroke:var(--ink);stroke-opacity:.55;stroke-width:1.6}
@@ -16075,17 +16014,8 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 .dep-key.bad path{stroke:var(--late);stroke-opacity:.9;stroke-dasharray:4 3}
 .dep-key.bad path.head{fill:var(--late);fill-opacity:.9;stroke:none}
 
-/* 22. An event in the Due Dates month looks as it does in the Schedule's month (.ci-row): icon, time, name, with the tasks' spacing. With no
-   tasks above it, it starts where a task would. On a narrower screen, where tasks are only dots, events stay as short lines of text */
-@media (max-width:899px){.cal-ev > .ci{display:none}}
-@media (min-width:900px){
-  .cal .ci-row.cal-ev{padding:3px 6px 3px 4px}
-  .cal .cal-ev .smc-tm{color:inherit;font-weight:800;opacity:.8}
-  .due-month .dots:empty{display:none}
-}
-
-/* 23. Phone: the Schedule and Due Dates have the same top row (arrows, title, one button on the right, all in the same places). The
-   Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
+/* 23. Phone: the Schedule and Due Dates have the same row of arrows, title and one button on the right, at the same sizes (Due
+   Dates' is under its course filter and Print). The Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
    neither says so, which also keeps the hours at the same height from day to day */
 .sch-none{display:none}
 @media (max-width:700px){
@@ -16098,7 +16028,7 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .ph-sch .sch-nav > .ph-more{margin-left:4px}
   .ph-sch .ph-more > summary,.due-head .sch-nav > .btn{min-width:98px;min-height:40px;justify-content:center;text-align:center}
   .due-head .sch-nav > .btn{margin-left:4px;flex:none}
-  #view > .due-head ~ .cf-row{margin-top:12px!important;margin-bottom:12px!important}
+  #view > .cf-row + .due-head{margin:0 0 12px!important}
 }
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
 
@@ -16114,14 +16044,15 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 .c2-gtick span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;white-space:nowrap;font:700 .72rem/1.2 var(--body);color:var(--muted)}
 .c2-gtick span.end{left:auto;right:0;transform:none}
 
-/* 27. Grades: a small key over the course list for the two marks on each bar. It starts where the bars start. */
-.gp-hero .gp-key{display:flex;flex-wrap:wrap;gap:4px 16px;padding:12px 16px 0 338px;font-size:.78rem;color:var(--muted)}
+/* 27. Grades: the course list has a heading line, and the key for the two marks on each bar is at the end of it. */
+.gp-hero .gp-lh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin:0 16px;padding:14px 0 10px;border-bottom:1px solid var(--line)}
+.gp-lh h3{margin:0;font:700 1rem/1.3 var(--display);color:var(--ink)}
+.gp-lh + .gp-list{padding-top:2px!important}
+.gp-key{display:flex;gap:4px 16px;font-size:.8rem;color:var(--muted)}
 .gp-key span{display:inline-flex;align-items:center;gap:7px}
 .gp-key i{flex:none;height:14px}
 .gp-key .gp-pass{width:2px;border-radius:2px;background:var(--ink);opacity:.75}
 .gp-key .gp-goal{box-sizing:border-box;width:8px;border:2px solid var(--ink);border-radius:4px;background:var(--surface)}
-@media (max-width:799px){.gp-hero .gp-key{padding-inline:78px 16px}}
-@media (max-width:600px){.gp-hero .gp-key{padding-inline:74px 16px}}
 
 /* 29. A course's Coming Up list: the date sits where Waiting for a Mark has its Add Mark button. */
 .gr-when{flex:none;font-weight:600;font-size:.88rem;color:var(--muted);white-space:nowrap}
@@ -16134,11 +16065,7 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}}
 .gp-pan > :first-child,.gp-pan > .gi-page:first-child{margin-top:0}
 
-/* 32. A course page's header: with only its class times to say (who teaches it is in Teaching Team), that card is as tall as they are,
-   centred beside the name, not a mostly empty box. Weekly Study Time's heading keeps the space the other side cards have. */
-@media (min-width:720px){@container c2h (min-width:900px){
-  #view .c2-head:not(.c2-sub) .c2-facts:has(li:only-child){align-self:center;min-width:0;padding:16px 22px}
-}}
+/* 32. A course page's side column: Weekly Study Time has a heading like the other cards, with the same space under it */
 .c2-pace .c2-bh{margin-bottom:10px}
 
 /* 33. The ruled index card: text sits on its lines. The lines are a line of text apart (--rl, wider on a big card) and stop above the
@@ -16158,75 +16085,98 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 .rv-foot.rv-foot-bar{gap:8px;padding-top:11px}
 .rv-foot-bar .rv-row{align-items:center}
 
-/* 35. Phones: a deck is a row about as tall as a course card, not a 180px tile. Its cards become a small cover on the left, the name
-   and course sit beside it, and Share and Archive are in a "…" menu. */
+/* 35. Phones: every list on Review (decks, quizzes, maps, presentations, papers) is rows about as tall as a course card, not 180px
+   tiles. The cover becomes a small one on the left, the name and course sit beside it, and the smaller buttons are in a "…" menu. A
+   presentation shared with a group keeps its tile: who has practiced needs the room. */
 .rv-nm,.rv-dots{display:none}
 @media (max-width:480px){
-  .rv-deck{flex-direction:row;align-items:stretch}
-  .rv-deck .rv-peek{flex:none;width:92px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
-  .rv-deck .rv-peek :is(.rv-title,.rv-count,.rv-chip){display:none}
+  :is(.rv-deck,.rv-quiz,.rv-pres:not(.prg-gcard),.cm-mapcard,.wsr-card){flex-direction:row;align-items:stretch}
+  :is(.rv-deck,.rv-quiz,.rv-pres:not(.prg-gcard)) > .rv-peek,.cm-mapcard > .cm-peekb,.wsr-card > .wsr-peekb{flex:none;width:92px;min-height:96px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
+  .rv-foot-bar:has(> .rv-known){grid-template-areas:"nm nm more" "sub go go" "known go go"}
+  .rv-foot-bar:has(> .rv-nm) :is(.rv-row,.rv-cacts),.cm-cfoot-bar :is(.cm-crow,.cm-cacts),.wsr-foot-bar > .wsr-row{display:contents}
+  :is(.rv-foot-bar,.cm-cfoot-bar):has(> .rv-nm) .icon-btn:not(.rv-dots){display:none}
+  .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
+  .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .rv-nm-c{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rv-nm-c i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+  .rv-dots{grid-area:more;display:inline-grid;align-self:start;justify-self:end;width:44px;height:40px;margin:-6px -6px -4px 0;border:0;background:none;box-shadow:none}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-sub,.cm-csub,.wsr-sub){grid-area:sub}
+  .rv-deck .rv-sub{align-self:end}
+  .rv-deck .rv-known{grid-area:known;align-self:start}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-go,.cm-openb,.wsr-open){grid-area:go;margin:0;min-height:40px;align-self:end}
+  /* the covers, small: no words on them (they're beside it), just what kind of thing it is */
+  :is(.rv-deck,.rv-quiz,.rv-pres:not(.prg-gcard)) > .rv-peek > :is(.rv-count,.rv-chip),.rv-deck .rv-peek .rv-title,.cm-peekb > :is(.cm-cchip,.cm-exam),.wsr-peekb > :is(.wsr-chip,.wsr-badge){display:none}
   .rv-deck .rv-fan .face.rv-f{width:64px;top:40%;border-radius:4px;padding:0}
   .rv-deck .rv-fan:is(.cs-chalk,.cs-polaroid) .face.rv-f{border-width:3px}
   .rv-deck .rv-fan.cs-polaroid .face.rv-f{border-bottom-width:9px}
   .rv-deck .rv-fan.cs-index .face.rv-f{--r0:9px;--rl:7px}
   .rv-deck .rv-fan .rv-f2{width:60px;transform:translate(5px,13px) rotate(5deg)}
   .rv-deck .rv-fan .rv-f3{width:60px;transform:translate(-5px,14px) rotate(-7deg)}
-  .rv-deck .rv-foot.rv-foot-bar{display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go" "known go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center}
-  .rv-deck :is(.rv-row,.rv-cacts){display:contents}
-  .rv-deck :is([data-act="fc-share"],[data-act="fc-archive"]){display:none}
-  .rv-deck .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
-  .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
-  .rv-nm-c{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  .rv-nm-c i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
-  .rv-deck .rv-dots{grid-area:more;display:inline-grid;align-self:start;justify-self:end;width:44px;height:40px;margin:-6px -6px -4px 0;border:0;background:none;box-shadow:none}
-  .rv-deck .rv-sub{grid-area:sub;align-self:end}
-  .rv-deck .rv-known{grid-area:known;align-self:start}
-  .rv-deck .rv-go{grid-area:go;margin:0;min-height:40px;align-self:end}
+  /* a quiz: the clipboard, with three answer bubbles */
+  .rv-quiz .rv-board{width:56px;top:20px;left:44%}
+  .rv-quiz .rv-clamp{top:-5px;height:10px}
+  .rv-quiz .rv-sheet{inset:6px 5px 0;padding:10px 6px 0;gap:7px}
+  .rv-quiz .rv-sheet > :is(.rv-qt,.rv-qn,.rv-q){display:none}
+  .rv-quiz .rv-opt{gap:4px;font-size:0}
+  .rv-quiz .rv-opt i{width:7px;height:7px}
+  .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
+  .rv-quiz .rv-stamp{right:7px;bottom:8px}
+  /* a map: more of its shape, without the words */
+  .cm-mapcard .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
+  .cm-mapcard .cm-peek :is(line,path){vector-effect:non-scaling-stroke}
+  .cm-mapcard .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
+  .cm-mapcard .cm-peek text{display:none}
+  .cm-mapcard .cm-peekb > .cm-pkname{margin-top:0}
+  .cm-mapcard .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
+  /* a presentation: its screen */
+  .rv-pres:not(.prg-gcard) .pr-scr{width:62px;bottom:auto;top:22px}
+  .rv-pres:not(.prg-gcard) .pr-rod{height:5px}
+  .rv-pres:not(.prg-gcard) .pr-pane{padding:5px 7px;gap:4px;align-items:flex-start}
+  .rv-pres:not(.prg-gcard) .pr-pane b{display:none}
+  .rv-pres:not(.prg-gcard) .pr-pane i{display:block;height:3px}
+  .rv-pres:not(.prg-gcard) .pr-tl{display:none}
+  .rv-pres:not(.prg-gcard) .rv-stamp{width:36px;height:36px;right:7px;bottom:8px;border-width:2px;font-size:.62rem}
+  .rv-pres:not(.prg-gcard) .rv-stamp.new{font-size:.5rem}
+  /* a paper: its page, with lines for its text; how its check stands is beside its course */
+  .wsr-peekb .wsr-page,.wsr-peekb .wsr-back{width:52px;top:18px}
+  .wsr-peekb .wsr-page{padding:12px 8px 0}
+  .wsr-peekb .wsr-page > :is(.wsr-ptitle,.wsr-pt){display:none}
+  .wsr-peekb .wsr-page::before{content:"";flex:1;background:repeating-linear-gradient(180deg,#D3D7DF 0 3px,transparent 3px 8px)}
+  .wsr-peekb .wsr-page::after{width:11px;height:11px}
+  .wsr-peekb .wsr-pl{display:none}
+  .wsr-ld{right:8px;bottom:8px;width:24px;height:24px}
+  .rv-nm-c .wsr-badge{position:static;display:inline-block;margin-inline-start:3px;padding:1px 7px;font-size:.66rem;line-height:1.35;box-shadow:none;vertical-align:1px}
+  .rv-nm-c .wsr-badge:is(.k-new,.k-none){background:var(--soft)}
+  .wsr-card > .wsr-more,.wsr-card > .wsr-more.is-low{top:3px;right:4px;width:44px;height:40px;background:none}
+  .wsr-card:has(.rv-nm .k-new) .wsr-l{display:none}
 }
+@media (min-width:481px){.wsr-foot-bar .wsr-badge{display:none}}
 
-/* 37. Writing Studio: the free paper is said once, above the papers */
-.wsr-free{margin:12px 0 0;line-height:1}
-
-/* 39. One look for free uses and one for Pro, wherever they show: both are pills, a free use in plain sentence case ("1 free this
-   month"), PRO in its capitals, and each has a quieter version for dark mode so it doesn't pull the eye */
+/* 39. One look for free uses and one for Pro, wherever they show: both are pills in Title Case ("1 Free This Month", "Pro"), and each
+   has a quieter version for dark mode so it doesn't pull the eye */
 :root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
 :root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
 html :is(.free-tag,.free-badge,.tb-free-tag,.wb-pro.wb-free){font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
 html :is(.free-tag,.free-badge,.tb-free-tag){font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
 html :is(.pro-badge,.wb-pro:not(.wb-free),.wsr-badge.k-pro,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag,.scr-kick.scr-kick-pro){background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
-/* Print's tag on a phone sits on its button's corner, so it's the short one ("1 free"), smaller */
+html :is(.pro-badge,.wb-pro,.wsr-badge,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag){letter-spacing:.01em!important;text-transform:none!important}
+/* Print's tag on a phone sits on its button's corner, so it's the short one ("1 Free"), smaller */
 @media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
 .pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}
-/* where a button has room for it, PRO is a pill after the button's name, as a free use is; on a phone, and on icon buttons, toolbars
+/* where a button has room for it, Pro is a pill after the button's name, as a free use is; on a phone, and on icon buttons, toolbars
    and swatches, it stays the small tag on the corner */
 @media (min-width:641px){
   html .btn:not(:is(.pdr-sheet,.np-bar,.wb-selbar,.tv-tools,.menu-list) *) > .pro-badge.pro-badge{position:static;font-size:.6rem;line-height:1.35;padding:1px 6px}
 }
 /* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
 
-/* 40. Group task cards: the member is a small picture and a name on a plain card, so red only ever means overdue */
-.kb-card{padding-top:4px}
-.kb-card .pt-meta{gap:6px 10px;margin-top:3px}
-.kb-card .pt-who{gap:7px;font-size:.86rem}
-.kb-card .pt-who .grp-av{width:24px;height:24px}
-/* a face is told by its picture, so its ring is a plain line here, not the member's colour (which may be red) */
-.kb-card .pt-who .grp-av.is-comp{box-shadow:0 0 0 1px var(--line)}
-.kb-card.is-late{border-color:color-mix(in srgb,var(--late) 62%,var(--line))}
-.kb-col.k-done .kb-card .pt-who{opacity:.7}
-
 /* 41. An empty group section can carry its own Add button, so the hint no longer points at an unlabelled + across the screen */
 .grp-start{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px}
 .grp-start p{margin:0}
 .grp-start .btn{color:var(--ink)}
 #grpPT .grp-start{margin-bottom:12px}
-
-/* 42. Phone Groups: a plain page title with Friends and Profile beside it, not a one-tab switch */
-@media (max-width:639.98px){
-  #view > .view-head[data-grp-list]{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:4px 0 12px;min-height:44px}
-  #view > .view-head[data-grp-list] > h2{flex:1 1 auto;min-width:0;margin:0}
-  #view > .view-head[data-grp-list] > .btn{flex:none;margin:0}
-}
 
 /* 44. One look for "selected". The page tabs stay solid; every smaller switch is a soft track with the chosen option raised on it
    in white (a step lighter than the track in the dark) and its words in the accent. It was navy, pale blue, white or an outline,
@@ -16277,11 +16227,6 @@ html :is(.pro-badge,.wb-pro:not(.wb-free),.wsr-badge.k-pro,.gx-chip,.tb-qc-lock,
 .tf-quick{display:flex;flex-wrap:wrap;gap:6px;margin-top:-4px}
 .tf-quick .chip{min-height:34px;padding:5px 12px;font-size:.86rem}
 @media (pointer:coarse){.tf-quick .chip{min-height:44px}}
-
-/* 48. Write focus routines in words: "New Routine" beside its +, and a track that is a rounded box now it has rows */
-#pomoDlg .pr-chips.segb{border-radius:16px}
-.pr-chips.segb > .rt-chip.pr-new b{gap:7px;white-space:nowrap}
-.pr-chips.segb > .rt-chip.pr-new .pr-plus{font-size:1.25rem;color:inherit}
 
 /* 49. Give Settings rows one icon style: a line icon in the category's colour in the row's first column, on the title's line
    (the icon sits in the title, so its top is the title's; its side is the row's edge), and every title starts at the same place */

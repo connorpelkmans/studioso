@@ -506,7 +506,7 @@ function streakStripHtml(hideIntro){
   if (g.intro || hideIntro || Object.keys(state.tasks || {}).length < 3) return "";
   return `<section class="fgs-intro" role="region" aria-label="${esc(tr("streak.intro.aria", "Optional gentle streak"))}">
     <div class="fgs-it"><b>${esc(tr("streak.intro.h", "A streak that forgives"))}</b><span>${esc(tr("streak.intro.p", "Optional. Counts days you study. Rest days never break it."))}</span></div>
-    <div class="wkr-acts"><button type="button" class="btn small primary" data-act="fgs-on">${esc(tr("streak.intro.on", "Try It"))}</button><button type="button" class="btn small" data-act="fgs-open">${esc(tr("streak.intro.more", "Learn More"))}</button><button type="button" class="btn small" data-act="fgs-no">${esc(tr("streak.intro.no", "No Thanks"))}</button></div></section>`;
+    <div class="wkr-acts"><button type="button" class="btn small" data-act="fgs-on">${esc(tr("streak.intro.on", "Try It"))}</button><button type="button" class="btn small" data-act="fgs-open">${esc(tr("streak.intro.more", "Learn More"))}</button><button type="button" class="btn small" data-act="fgs-no">${esc(tr("streak.intro.no", "No Thanks"))}</button></div></section>`;
 }
 
 /* Seeing what happened today */

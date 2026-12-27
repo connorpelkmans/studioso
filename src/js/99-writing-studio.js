@@ -1426,8 +1426,8 @@ const readOnly = id => !!(id && lockedFor(id) && (freeOver(id) || hasData(state.
 const RO_WHY_ENDED = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
 const RO_WHY_MADE = "This paper's Writing Studio work was made with Studyboard Pro. You can still read it and export it; more work on it comes with Pro.";
 const roWhy = id => freeOver(id) ? RO_WHY_ENDED : RO_WHY_MADE;
-// what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
-const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
+// what a free account sees on the paper's button: nothing once it's this paper's, "1 Free This Term" while there's one, else PRO
+const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">Pro</span>';
 // A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
 // again), the biggest first; null when there's none or weights aren't known
 function biggerPaper(t){
@@ -3234,7 +3234,7 @@ function reviewHtml(){
   // in the order you've dragged them into (01-flashcards.js SBRV), within each list; the whole order is kept for a drag to save
   const ord = arr => window.SBRV ? SBRV.order("writing", arr, t => t.id) : arr;
   rvFull = ord(listAll.filter(hasData)).concat(ord(listAll.filter(t => !hasData(t)))).map(t => t.id);
-  const pro = window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">PRO</span>' : "";
+  const pro = window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">Pro</span>' : "";
   // a card like Concept Maps': a peek at the paper itself (its draft's opening words on a page, citations marked), its course, how its
   // check stands and its linked doc; then its title, when it's due and how far along it is
   const card = t => {
@@ -3251,9 +3251,9 @@ function reviewHtml(){
     return `<li class="wsr-card" data-rv="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
       <button type="button" class="wsr-peekb" ${open} tabindex="-1" aria-hidden="true"><span class="wsr-back" aria-hidden="true"></span>${page}<span class="cm-cchip wsr-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span><span class="wsr-badge k-${badge[0]}">${badge[1]}</span>${ldIc ? `<span class="wsr-ld" title="${esc(w.ld.name || "Linked doc")}">${ldIc}</span>` : ""}</button>
       <button type="button" class="icon-btn wsr-more is-low" data-act="ws-more" data-id="${esc(t.id)}" aria-haspopup="menu" aria-label="More for ${esc(t.title)}" title="More">${RV_DOTS}</button>
-      <div class="wsr-foot wsr-foot-bar">
+      <div class="wsr-foot wsr-foot-bar">${rvLine(open, esc(c ? courseLabel(c) : "General"), `<span class="wsr-badge k-${badge[0]}${badge[1] === "1 Free" ? " free-tag" : ""}">${badge[1]}</span>`, esc(t.title))}
       <div class="wsr-row"><span class="wsr-sub"><span class="mini">${esc(t.due ? (t.status === "done" ? "Done" : relDue(t)) : "No due date")}</span><span class="mini wsr-l${ck && ck.err ? " bad" : ""}">${esc(line)}</span></span>
-      <button type="button" class="btn small primary" ${open} aria-label="Open ${esc(t.title)} in Writing Studio">Open</button></div></div></li>`;
+      <button type="button" class="btn small primary wsr-open" ${open} aria-label="Open ${esc(t.title)} in Writing Studio">Open</button></div></div></li>`;
   };
   const started = ord(list.filter(hasData)), next = ord(list.filter(t => !hasData(t)));
   return `<div class="view-head"><h2>Writing Studio</h2><button class="btn small" data-act="ws-lib"><span class="ws-my">My </span>Library${pro}</button><button class="btn small" data-act="ws-zot">${ZICON} Zotero${pro}</button></div>

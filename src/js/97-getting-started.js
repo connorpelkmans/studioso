@@ -161,7 +161,7 @@
       </div>
       <ul class="gs-list" id="gsProList"${open ? "" : " hidden"}>${PL.map((it, k) => rowHtml(it, pst[k], k === pnext)).join("")}</ul>
     </section>`;
-    const proHtml = PL.length && pnext >= 0 ? `<div class="gs-pro"><h3 class="gs-unl-h" id="gsProH"><span class="pro-badge">PRO</span> While Pro is free, until ${esc(untilStr())}</h3><ul class="gs-list" aria-labelledby="gsProH">${foldRows(PL, pst, pnext, "the Pro things to try")}</ul></div>` : "";
+    const proHtml = PL.length && pnext >= 0 ? `<div class="gs-pro"><h3 class="gs-unl-h" id="gsProH"><span class="pro-badge">Pro</span> While Pro is free, until ${esc(untilStr())}</h3><ul class="gs-list" aria-labelledby="gsProH">${foldRows(PL, pst, pnext, "the Pro things to try")}</ul></div>` : "";
     if (all) return `<section class="gs-card gs-all" aria-labelledby="gsT"><div class="gs-head"><span class="gs-party" aria-hidden="true">🎉</span><div class="gs-ht"><b id="gsT">You're All Set Up</b><span class="mini">You've tried the main parts of Studyboard. Nice work.</span></div>
       <button type="button" class="btn small primary" data-act="gs-fin">Done</button></div></section>`;
     const next = st.indexOf(false);

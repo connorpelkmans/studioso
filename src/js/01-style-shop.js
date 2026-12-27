@@ -1782,7 +1782,7 @@ function applySkin(){
 function shopUnlock(kind, id){ toast("This item is part of Studyboard Pro."); }
 
 /* The shop */
-const PRO_BADGE = `<span class="pro-badge">PRO</span>`, FREE_BADGE = `<span class="free-badge">Free</span>`;
+const PRO_BADGE = `<span class="pro-badge">Pro</span>`, FREE_BADGE = `<span class="free-badge">Free</span>`;
 // a Founder or Early Supporter theme: not Pro, not Free, but who it's for
 const EX_BADGE = ex => `<span class="ex-badge">${ex === "founder" ? "Founders" : "Founders & Early Supporters"}</span>`;
 // PRO tags also show on the free weeks of Pro, so people see what they'd lose when those end (PLAN.trialTags)

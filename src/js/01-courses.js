@@ -150,9 +150,10 @@ function viewCalendar(){
   // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
   const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
   const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
-  // on a phone, the same row as the Schedule's above its own: arrows, the month, then a button on the right (Today, where that has Options)
+  // on a phone, the same row as the Schedule's, under the course filter and Print: arrows, the month, then a button on the right (Today,
+  // where that has Options)
   const phHead = `<div class="view-head sch-top due-head"><div class="sch-nav"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}</div></div>`;
-  return `${tlPhone() ? phHead + chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) + phHead : dueTopHtml()}${searchNote()}
     <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
@@ -648,17 +649,32 @@ hook("render", tab => {
   cards.slice(n).forEach((e, i) => { if (l <= r) { L.append(e); l += hs[n + i]; } else { R.append(e); r += hs[n + i]; } });
   cols.append(rest);
 });
-// The course header's facts, in the room right of the name: when it meets and where (each with a small icon). Who teaches it is in
-// Teaching Team in the side column, with their office hours, so the header doesn't say it too
+// The course header's facts, in the room right of the name: who teaches it, when it meets and where (each with a small icon).
+// The teaching team is the course's own instructor; a synced school site's staff replaces it (95-lms.js, through courseTeamLine).
 const CH_IC = {
   when: '<rect x="3.5" y="5" width="17" height="15" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
-  where: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>'};
-const CH_LBL = {when: "Meets", where: "Room"};
-const chRow = (k, text) => `<li class="ch-${k}"><i class="ch-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[k]}</svg></i><span class="ch-t"><small>${CH_LBL[k]}</small><span title="${esc(text)}">${esc(text)}</span></span></li>`;
+  where: '<path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/>',
+  one: '<circle cx="12" cy="8" r="3.6"/><path d="M5 20c.7-3.8 3.4-6 7-6s6.3 2.2 7 6"/>',
+  team: '<circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c.6-3.2 2.8-5 5.5-5s4.9 1.8 5.5 5"/><circle cx="17" cy="9.5" r="2.4"/><path d="M16 14.6c2.4-.2 4.1 1.4 4.6 4.4"/>'};
+const CH_LBL = {when: "Meets", where: "Room", team: "Instructors", one: "Instructor"};
+// ic: which icon and label to use when it differs from the row's class (one instructor keeps the ch-team row, with a single person)
+const chRow = (k, text, title, ic) => `<li class="ch-${k}"><i class="ch-ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${CH_IC[ic || k]}</svg></i><span class="ch-t"><small>${CH_LBL[ic || k]}</small><span title="${esc(title || text)}">${esc(text)}</span></span></li>`;
+// Not a main instructor: teaching assistants, lab and tutorial staff, graders (they stay in the Teaching Team box on the page)
+const CH_HELPER = /\b(?:t\.?a\.?s?|g\.?t\.?a|teaching assistants?|assistants?|lab\w*|tutor\w*|tutorial|demonstrators?|graders?|markers?|la|ia)\b/i;
+// people: [{name, role}] -> only the main instructors: "Dr. Raman" (Instructor) / "Dr. Raman, J. Lee" or "Dr. Raman +2" (Instructors), everyone on hover
+function courseTeamLine(people){
+  // a role or a note in the name ("J. Lee (TA)", "TA: J. Lee", "J. Lee - Lab") marks a helper
+  const helper = p => CH_HELPER.test(String(p.role || "")) || [...String(p.name).matchAll(/\(([^)]*)\)|^\s*([^:]{1,24}):|\s[-–—]\s*([^-–—]+)$/g)].some(m => CH_HELPER.test(m[1] || m[2] || m[3] || ""));
+  const ps = (people || []).filter(p => p && String(p.name || "").trim() && !helper(p));
+  if (!ps.length) return "<!--team-head--><!--/team-head-->";
+  const names = ps.map(p => String(p.name).trim()), text = names.length === 1 ? names[0] : names.length <= 2 && names.join(", ").length <= 40 ? names.join(", ") : `${names[0]} +${names.length - 1}`;
+  return `<!--team-head-->${chRow("team", text, names.join(", "), names.length === 1 ? "one" : "")}<!--/team-head-->`;
+}
 function courseHeadFacts(c){
-  const when = courseTimesText(c), rows = (when ? chRow("when", when) : "") + (c.room ? chRow("where", c.room) : "");
-  // ch-short: a name that fits on one line (about 26 characters) sits centred beside them (103-phone-design.css)
-  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times and room">${rows}</ul>`;
+  const when = courseTimesText(c), team = String(c.instructor || "").split(/\s*(?:;|\/|&|\band\b)\s*/).filter(Boolean).map(n => ({name: n, role: "Instructor"}));
+  const rows = courseTeamLine(team) + (when ? chRow("when", when) : "") + (c.room ? chRow("where", c.room) : "");
+  // ch-short: a name that fits on one line (about 26 characters) leaves the card less height, so its facts pair up across (103-phone-design.css)
+  return `<ul class="c2-facts${String(c.name || "").length <= 26 ? " ch-short" : ""}" aria-label="Class times, room and instructors">${rows}</ul>`;
 }
 // Teaching Team on a course page
 function courseTeamHtml(c, staff){

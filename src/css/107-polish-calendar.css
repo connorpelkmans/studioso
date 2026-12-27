@@ -37,8 +37,8 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 .dep-key.bad path{stroke:var(--late);stroke-opacity:.9;stroke-dasharray:4 3}
 .dep-key.bad path.head{fill:var(--late);fill-opacity:.9;stroke:none}
 
-/* 23. Phone: the Schedule and Due Dates have the same top row (arrows, title, one button on the right, all in the same places). The
-   Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
+/* 23. Phone: the Schedule and Due Dates have the same row of arrows, title and one button on the right, at the same sizes (Due
+   Dates' is under its course filter and Print). The Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
    neither says so, which also keeps the hours at the same height from day to day */
 .sch-none{display:none}
 @media (max-width:700px){
@@ -51,5 +51,5 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .ph-sch .sch-nav > .ph-more{margin-left:4px}
   .ph-sch .ph-more > summary,.due-head .sch-nav > .btn{min-width:98px;min-height:40px;justify-content:center;text-align:center}
   .due-head .sch-nav > .btn{margin-left:4px;flex:none}
-  #view > .due-head ~ .cf-row{margin-top:12px!important;margin-bottom:12px!important}
+  #view > .cf-row + .due-head{margin:0 0 12px!important}
 }

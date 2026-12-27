@@ -110,7 +110,7 @@ var SBWELCOME = null;
     const confetti = Array.from({length: 18}, (_, i) => { const a = i / 18 * Math.PI * 2, r = 70 + (i * 17) % 40;
       return `<i class="wp-cf" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r * .8)}px;--r:${i * 40}deg;background:${["#FFB443", "#FF5C8A", "#FFD36E", "#FF8A5C", "#FF9CC0"][i % 5]}${i % 3 ? "" : ";border-radius:50%"}"></i>`; }).join("");
     open(`<div class="wp wp-pr"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wpProG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A2E"/><stop offset="1" stop-color="#FF4F7E"/></linearGradient></defs></svg>
-      <div class="wp-badgebox" aria-hidden="true">${confetti}<i class="wp-pring"></i><div class="wp-pbadge">PRO</div></div>
+      <div class="wp-badgebox" aria-hidden="true">${confetti}<i class="wp-pring"></i><div class="wp-pbadge">Pro</div></div>
       <h2 class="wp-h wp-pro wp-in" id="qodT" ${rv(1.2)}>Welcome to Studyboard Pro</h2>
       <p class="wp-p wp-in" ${rv(1.4)}>${given ? "You've been given Pro. Here's what matters most:" : "Thanks for joining! Everything is unlocked. Here's what matters most:"}</p>
       <div class="wp-rows">${perks.map(([, ic, t, sub], i) => `<div class="wp-row wp-in" ${rv(1.6 + i * .12, "translateY(8px)")}><span>${ic}</span><span><b>${esc(t)}</b><span>${esc(sub)}</span></span></div>`).join("")}</div>

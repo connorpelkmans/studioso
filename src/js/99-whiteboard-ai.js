@@ -144,7 +144,7 @@
   hook("wb-selbar", ({bar, ids}) => {
     if (!ids || !ids.size || [...ids].some(k => k[0] !== "s")) return;
     const b = document.createElement("button"); b.type = "button"; b.dataset.wb = "ink-text"; b.className = "wb-inktext" + (reading ? " busy" : "");
-    b.title = "Turn this writing into text"; b.setAttribute("aria-label", "Turn this writing into text"); b.innerHTML = reading ? '<span class="spinner"></span>' : A_IC + (inkLocked() ? '<span class="wb-pro">PRO</span>' : "");
+    b.title = "Turn this writing into text"; b.setAttribute("aria-label", "Turn this writing into text"); b.innerHTML = reading ? '<span class="spinner"></span>' : A_IC + (inkLocked() ? '<span class="wb-pro">Pro</span>' : "");
     if (inkLocked()) b.title = b.title + " (Studyboard Pro)";
     bar.insertBefore(b, bar.querySelector('[data-wb="sel-copy"]'));
   });

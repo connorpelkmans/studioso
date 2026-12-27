@@ -1728,6 +1728,8 @@
   hook("render", () => pageTab());
   hook("act", (act, el, id) => { if (act !== "gp-tab") return false; pageTab(id); return true; });
   window.SBGRADES.pageTab = pageTab;
+  // the next 7 days in hours, for the shortage tag's dropdown (92-cushion.js): {need: work, have: study time}
+  window.SBGRADES.weekLoad = () => { try { const p = rwPlan(); return {need: p.need, have: p.w.avail}; } catch (e) { return null; } };
   function gradesPage(){
     const all = grades(), s = gset();
     const waiting = waitingOf(all);
@@ -1739,7 +1741,7 @@
     const hero = `<div class="gp-hero-band">
         <span class="g2-ring gp-cap" aria-hidden="true">${GP_CAP}</span>
         <div class="gp-hero-t"><span class="g2-kick">${S.weighted ? "Credit-Weighted Average" : "Average Across Courses"}</span>${avg != null ? `<span class="gp-avg">${fmtP(avg)}</span><span class="gp-hero-sub">${withMarks.length} course${withMarks.length === 1 ? "" : "s"}<span class="gp-l"> with marks</span> · ${atRisk ? `${atRisk} need${atRisk === 1 ? "s" : ""} attention` : `all on track<span class="gp-l"> to pass</span>`}</span>` : `<span class="gp-avg gr-none">No Marks Yet</span>`}</div>
-        ${atRisk || waiting.length || toCome > 0 ? `<div class="gp-sum">${stat(atRisk, "Need attention", atRisk, "At risk")}${stat(waiting.length, "Waiting for a mark", false, "Awaiting mark")}${stat(Math.max(0, toCome), "Marks still to come", false, "Still to come")}</div>` : ""}</div>`;
+        ${atRisk || waiting.length || toCome > 0 ? `<div class="gp-sum">${stat(atRisk, "Need Attention", atRisk, "At Risk")}${stat(waiting.length, "Waiting for a Mark", false, "Awaiting Mark")}${stat(Math.max(0, toCome), "Marks Still to Come", false, "Still to Come")}</div>` : ""}</div>`;
     const tn = topNeed(all);
     const detailOf = gr => {
       const c = gr.c, g = gr.g;
@@ -1785,8 +1787,8 @@
         <button class="icon-btn gp-tog" data-act="gp-toggle" data-id="${esc(c.id)}" aria-expanded="${!!(ui.gpOpen && ui.gpOpen[c.id])}" aria-controls="gpd-${esc(c.id)}" aria-label="Marks and What Do I Need for ${esc(c.name)}" title="Marks and What Do I Need?"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <button class="icon-btn" data-act="g-course-set" data-id="${esc(c.id)}" aria-label="Grade settings for ${esc(c.name)}" title="Grade Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>${detailOf(gr)}</li>`;
     }).join("");
-    // what the two marks on every bar are, said once above the first one (each bar's own label already says it to a screen reader)
-    const key = all.length ? `<div class="gp-key" aria-hidden="true"><span><i class="gp-pass"></i>Pass Mark</span>${all.some(gr => gr.g.goal != null) ? `<span><i class="gp-goal"></i>Your Goal</span>` : ""}</div>` : "";
+    // the list's heading, with what the two marks on every bar are at its end (each bar's own label already says it to a screen reader)
+    const key = all.length ? `<div class="gp-lh"><h3>By Course</h3><div class="gp-key" aria-hidden="true"><span><i class="gp-pass"></i>Pass Mark</span>${all.some(gr => gr.g.goal != null) ? `<span><i class="gp-goal"></i>Your Goal</span>` : ""}</div></div>` : "";
     const wait = waiting.length ? `<h3 class="fsec">Waiting for a Mark</h3><ul class="gs-wait">${waiting.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="gs-name">${esc(t.title)}<span class="mini">${c ? esc(courseLabel(c)) + ", " : ""}worth ${esc(fmtW(wOf(t)))}, ${waitAgo(t)}</span></span><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></li>`; }).join("")}</ul>` : "";
     return `<section class="gp" aria-label="Grades"><div class="view-head"><h2>Grades</h2>${proBtns("grades")}<button type="button" class="btn small pro-tab-btn" data-act="gp-opts" title="Default pass mark, GPA scale and other grade settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></button></div>
       <div class="gp-hero">${hero}${gpaStrip(S, all)}${key}<ul class="gp-list">${rows}</ul></div>${wait}${pageTabs({now: low + comingUpHtml(all) + aiHtml(all), forecast: "", history: droppedHtml() + pastHtml() + histHtml(S, all)})}
@@ -2610,7 +2612,7 @@
     const p = rwPlan();
     if (!overloaded(p)) return "";
     const over = p.need > p.w.avail + 1;
-    // No hours here: how short you are is said once, by the pill beside Time Today (92-cushion.js). The plan it opens has the figures
+    // No hours here: how short you are is said once, by the pill beside Time Today (92-cushion.js), whose dropdown has these figures
     const msg = over ? "This looks like a heavy week." : `You have <b>${p.overdue}</b> overdue tasks. That's a lot.`;
     return `<div class="rw-banner"${over ? ' data-over="1"' : ""} role="region" aria-label="Rough week">
       <span class="rw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15a5 5 0 0 1 5-5 6 6 0 0 1 11.5 1.5A3.5 3.5 0 0 1 19 18H7a4 4 0 0 1-4-3z"/></svg></span>

@@ -746,7 +746,7 @@ function forecastHtml(ex){
     const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(`<div class="pp-fc-big">${day.map(fig).join("")}</div>`, {taskId: ex.id, feature: "forecast", why: FC_WHY, say: `Your forecast for ${fmtDate(ex.due)} is ready: where you'll be on the day at your pace, and if you finish the plan.`}) : "";
     // (the PRO badge is the locked look's own, so the header carries none; while this term's free exam is unused it says so)
     const can = !!(P0 && P0.canUnlock && P0.canUnlock(ex.id));
-    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b>${can ? ` <span class="mini free-tag">Free on 1 exam a term</span>` : ""}<span class="mini">${esc(when)}</span></div>
+    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b>${can ? ` <span class="mini free-tag">Free on 1 Exam a Term</span>` : ""}<span class="mini">${esc(when)}</span></div>
     ${now ? `<p class="pp-fc-today" aria-label="${esc(now.aria)}">Ready today: <b>${now.v}%</b></p>` : ""}${look}</div>`;
   }
   const day = F.pace != null ? F.pace : F.full;

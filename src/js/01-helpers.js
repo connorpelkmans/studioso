@@ -453,7 +453,7 @@ function statusBadges(t){
   let h = "";
   const b = blockers(t);
   if (b.length && t.status !== "done") h += `<span class="pill wait" title="Waiting on ${esc(b.map(x => x.title).join(", "))}">Waiting on ${esc(b[0].title)}${b.length > 1 ? " +" + (b.length - 1) : ""}</span>`;
-  if (atRisk(t)) h += `<span class="pill risk">At risk</span>`;
+  if (atRisk(t)) h += `<span class="pill risk">At Risk</span>`;
   return h;
 }
 function shiftPlan(rootId){
@@ -478,7 +478,7 @@ function shiftOffer(rootId){
     applyChanges(ids.map(id => ({kind:"task", id, after: Object.assign(clone(state.tasks[id]), plan[id])})), `Shifted ${ids.length} dependent task${ids.length === 1 ? "" : "s"}`);
   }};
 }
-// High and Urgent are your own marks, so they're a plain outlined chip with a flag: the coloured chip is At risk, the app's warning
+// High and Urgent are your own marks, so they're a plain outlined chip with a flag: the coloured chip is At Risk, the app's warning
 const FLAG_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h12.5l-3 4.5 3 4.5H5"/></svg>';
 const prioBadge = p => `<span class="prio ${esc(p || "med")}">${p === "high" || p === "urgent" ? FLAG_IC : ""}${esc(PRIO[p] || "Medium")}</span>`;
 const fmtH = h => (Math.round(h * 10) / 10) + "h";

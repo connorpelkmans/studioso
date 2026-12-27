@@ -62,7 +62,7 @@ const SEED = () => ({v: 2, updated: 1, decks: [], tasks: [], notes: [],
     await act("pdr-open", "f1"); await page.waitForSelector('.pdr-page[data-p="1"] .pdr-cv', {timeout: 15000}); await page.waitForTimeout(400);
     ok(await page.evaluate(() => !!document.querySelector('.pdr-sheet[data-free]') && ['[data-act="pde-ask"]', '[data-act="pde-st"]', '[data-act="pdr-cm-mode"]'].every(s => { const b = document.querySelector(".pdr-sheet " + s); return b && b.querySelector(".pro-badge"); })), "free: Ask, Study and Comment are there with the Pro tag");
     ok(await page.locator('.pdr-sheet .pdr-modes [data-act="pdr-mode"]').count() === 1 && await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').count() === 1, "free: one reading mode, and Edit PDF");
-    ok(/1 free this term/.test(await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').innerText()), "free: Edit is there, with 1 free PDF to edit this term");
+    ok(/1 Free This Term/.test(await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').innerText()), "free: Edit is there, with 1 free PDF to edit this term");
     ok(await page.locator('.pdr-page[data-p="1"] [data-h="h1"]').count() > 0, "free: the highlight already made is shown on the page");
     ok(((await dlgText()).match(/free this term/g) || []).length === 1, "free: the free edit is mentioned once");
     await page.click('[data-act="pdr-side"]'); await page.waitForTimeout(250);

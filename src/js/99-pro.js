@@ -650,7 +650,7 @@ var SBPRO = null;
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
-    // Print is on its tab for everyone: free users see what it costs them ("1 free this term"), Pro users just print (printBtn below)
+    // Print is on its tab for everyone: free users see what it costs them ("1 Free This Term"), Pro users just print (printBtn below)
     const print = kind => FEATURES.some(x => x.id === "print") && SBPRO.printBtn ? SBPRO.printBtn(kind) : "";
     // Coach (was Insights): from Courses it opens the Weekly Review's moves, from Grades the Your Patterns section. Free users see
     // it tagged PRO and get the first move in full; Term Recap is free (the rest of these stay Pro only)
@@ -2648,7 +2648,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
-    // the note in two lengths: "1 free this term" beside the name, and "1 free" as a corner tag where the row is short of room (phones)
+    // the note in two lengths: "1 Free This Term" beside the name, and "1 Free" as a corner tag where the row is short of room (phones)
     const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag"><span class="pr-ft-l">${esc(PLAN.freeLabel("print", {n: left}))}</span><span class="pr-ft-s">${esc(PLAN.freeLabel("print", {n: left, as: "short"}))}</span></span>` : PRO_BADGE;
     return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
@@ -9196,7 +9196,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
           ${free ? `<p class="mini">Free: read a few times a day. With Pro it's read every 20 minutes, and all your calendars come in. <button type="button" class="link-btn" data-act="csy-pro">See Pro</button></p>` : ""}
           <div class="cs-row"><button type="button" class="btn small" data-act="csy-link-read" data-id="${esc(l.id)}"${busy ? " disabled" : ""}>${busy ? "Reading…" : "Read Now"}</button><button type="button" class="link-btn" data-act="csy-link-off" data-id="${esc(l.id)}">Unlink</button></div></div>`;
       }).join("");
-      const form = L.length && !LN.open ? `<div class="cs-row"><button type="button" class="btn small" data-act="csy-link-more">Link Another Calendar${free ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button></div>`
+      const form = L.length && !LN.open ? `<div class="cs-row"><button type="button" class="btn small" data-act="csy-link-more">Link Another Calendar${free ? ` <span class="pro-badge cs-pro">Pro</span>` : ""}</button></div>`
         : `<div class="cl-add"><p class="mini" style="margin:0"><b>Where's the calendar?</b></p>
           <div class="cl-apps" role="group" aria-label="Where's the calendar?">${Object.keys(CL_TABS).map(a => `<button type="button" class="cl-app" data-act="csy-link-app" data-id="${a}" aria-pressed="${a === app}">${CL_TABS[a]}</button>`).join("")}</div>
           ${CL_STEPS[app]}
@@ -9229,7 +9229,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   const provName = p => p === "link" ? (links().length > 1 ? "linked calendars" : "linked calendar") : NAMES[p];
   const ago = s => { if (!s) return "not yet"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
-  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
+  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">Pro</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
   // The benefit first, and once connected, what it found this week
   function foundHtml(){

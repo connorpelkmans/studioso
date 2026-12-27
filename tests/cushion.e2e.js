@@ -83,8 +83,42 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
         }
         await shot("short", p);
 
-        // the sheet
+        // a click on the pill drops down what's behind its figure
         await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(600);
+        const dd = await page.evaluate(() => {
+          const d = document.getElementById("cushDd"), p = [...document.querySelectorAll(".cush-pill")].find(e => e.getClientRects().length); if (!d || !p) return null;
+          const r = d.getBoundingClientRect(), q = p.getBoundingClientRect(), nav = document.querySelector("nav.tabs").getBoundingClientRect(), bg = getComputedStyle(d);
+          return {exp: p.getAttribute("aria-expanded"), dialog: !!document.querySelector("dialog[open]"), left: r.left, right: r.right, under: Math.round(r.top - q.bottom), pillTop: q.top, low: r.bottom - (nav.top > innerHeight / 2 ? nav.top : innerHeight),
+            text: d.textContent.replace(/\s+/g, " "), nums: [...d.querySelectorAll(".cush-dd-n dd")].map(x => x.textContent), fixes: [...d.querySelectorAll(".cush-fix [data-act]")].map(x => x.dataset.act), solid: /var|gradient/.test(bg.backgroundImage) || !/\/ 0?\.|rgba\(/.test(bg.backgroundColor), sx: d.scrollWidth - d.clientWidth};
+        });
+        ok(dd && dd.exp === "true" && !dd.dialog && dd.under >= 0 && dd.under <= 12 && dd.left >= 0 && dd.right <= w && dd.sx <= 0, `${w}px dropdown: opens under the pill and fits the screen: ` + JSON.stringify(dd));
+        ok(dd && (dd.low <= 0 || dd.pillTop < 160), `${w}px dropdown: opened low on the screen, the page moves up to show it: ` + JSON.stringify([dd.low, dd.pillTop]));
+        ok(dd && dd.solid, `${w}px dropdown: nothing under it shows through`);
+        if (SHOT) await page.screenshot({path: path.join(SHOT, `cushion-drop-${tag}.png`)});
+        if (!dark) {
+          ok(/Tightest Deadline/.test(dd.text) && /Work Due by Mon/.test(dd.text) && /Study Time Until Then/.test(dd.text) && dd.nums.length === 3, `${w}px dropdown: the work, the time and what's left: ` + dd.text);
+          ok(dd.fixes.includes("cush-add") && dd.fixes.includes("cush-earlier"), `${w}px dropdown: the ways to make room are in it: ` + dd.fixes);
+          // Escape and a click anywhere else close it
+          await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+          ok(await page.evaluate(() => !document.getElementById("cushDd") && document.activeElement.classList.contains("cush-pill") && document.activeElement.getAttribute("aria-expanded") === "false"), `${w}px dropdown: Escape closes it, back on the pill`);
+          await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(300);
+          await page.evaluate(() => document.querySelector("section.plan").click()); await page.waitForTimeout(150);
+          ok(await page.evaluate(() => !document.getElementById("cushDd")), `${w}px dropdown: a click outside closes it`);
+          // it stays open through a fix, with the new figures; a second click on the pill closes it
+          await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(300);
+          const m0 = (await cush()).mins;
+          await page.locator('.cush-dd [data-act="cush-add"]').click(); await page.waitForTimeout(500);
+          const n2 = await page.evaluate(() => [...document.querySelectorAll(".cush-dd .cush-dd-n dd")].map(x => x.textContent));
+          ok((await cush()).mins > m0 && n2.length === 3 && n2[1] !== dd.nums[1], `${w}px dropdown: adding time today updates it: ` + JSON.stringify([dd.nums, n2]));
+          await page.locator("#toastUndo").click(); await page.waitForTimeout(500);
+          ok((await cush()).mins === m0, `${w}px dropdown: Undo puts it back`);
+          if (await page.locator(".cush-dd").count()) { await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(150); }
+          ok(await page.locator(".cush-dd").count() === 0, `${w}px dropdown: a second click on the pill closes it`);
+          await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(300);
+        }
+
+        // See Every Deadline opens the sheet
+        await page.locator(".cush-dd-all").click(); await page.waitForTimeout(600);
         const sh = await page.evaluate(() => {
           const s = document.querySelector("dialog[open] .cush-sheet"); if (!s) return null;
           const b = s.querySelector(".sheet-body"), rows = [...s.querySelectorAll(".cush-row")];
@@ -120,7 +154,7 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           await page.keyboard.press("Escape"); await page.waitForTimeout(300);
           // Start Earlier opens the Crunch preview for that week
           await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(400);
-          await page.locator('dialog[open] [data-act="cush-earlier"]').click(); await page.waitForTimeout(700);
+          await page.locator('.cush-dd [data-act="cush-earlier"]').click(); await page.waitForTimeout(700);
           ok(await page.evaluate(() => !!document.querySelector("dialog[open] .cr-sheet")), `${w}px: Start Earlier opens the Crunch preview`);
           await page.keyboard.press("Escape"); await page.waitForTimeout(300);
         }
@@ -144,9 +178,9 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           ok(off.mins < on.mins && off.mins === on.mins - 360 && p, `${w}px days off: two days off take 6h off the cushion (${on.mins} → ${off.mins})`);
           ok(off.state === "short" && off.fixes.includes("dayoff"), `${w}px days off: short, and studying on a day off is offered: ` + JSON.stringify(off));
           await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(400);
-          const offBtn = await page.evaluate(() => { const b = document.querySelector('dialog[open] [data-act="cush-off"]'); return b && b.textContent; });
+          const offBtn = await page.evaluate(() => { const b = document.querySelector('.cush-dd [data-act="cush-off"]'); return b && b.textContent; });
           ok(/^Study Friday$/.test(offBtn || ""), `${w}px: "Study Friday" button: ` + offBtn);
-          await page.locator('dialog[open] [data-act="cush-off"]').click(); await page.waitForTimeout(500);
+          await page.locator('.cush-dd [data-act="cush-off"]').click(); await page.waitForTimeout(500);
           ok(await page.evaluate(d => !(window.__sbSync.state.settings.daysOff || {})[d], D(1)) && (await cush()).mins > off.mins, `${w}px Study Friday: Friday is a study day again and the cushion grows`);
           await page.locator("#toastUndo").click(); await page.waitForTimeout(400);
           ok(await page.evaluate(d => !!(window.__sbSync.state.settings.daysOff || {})[d], D(1)) && (await cush()).mins === off.mins, `${w}px Undo: the day off is back`);

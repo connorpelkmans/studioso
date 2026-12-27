@@ -88,7 +88,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await goCourse(page, "c1", "grades");
       const btn = page.locator('.gr-card [data-act="fix-grade"][data-id="c1"]');
       ok(await btn.count() === 1, "a course under its goal shows Fix This Grade on its Grades tab");
-      ok(!/PRO|free/i.test(await btn.textContent()), "in the free weeks it has no PRO badge and no count");
+      ok(!/\bPro\b|free/i.test(await btn.textContent()), "in the free weeks it has no PRO badge and no count");
       await goCourse(page, "c2", "grades");
       ok(await page.locator('[data-act="fix-grade"]').count() === 0, "a course above its goal doesn't");
       await goCourse(page, "c1", "grades");
@@ -155,7 +155,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       const ctx = await mkCtx(), page = await open(ctx);
       await goCourse(page, "c1", "grades");
       const btn = page.locator('.gr-card [data-act="fix-grade"][data-id="c1"]');
-      ok(/1 free this month/.test(await btn.textContent()), "free plan: the button says 1 free this month");
+      ok(/1 Free This Month/.test(await btn.textContent()), "free plan: the button says 1 Free This Month");
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("fix", "c1") === 1 && StudyboardPlan.runsLeft("fix", "c2") === 1), "one free use for each course");
       // asked first, so a curious tap doesn't spend the month
       await btn.click(); await page.waitForSelector("#askDlg[open]");
@@ -175,7 +175,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await closeDlg(page);
       // the next day, the same month
       await page.evaluate(() => localStorage.removeItem("studyboard:fixDay")); await goCourse(page, "c1", "grades");
-      ok(/PRO/.test(await btn.textContent()) && /free Fix This Grade for PHYS101 this month is used/.test(await page.textContent(".fx-row")), "used: a PRO badge and a plain line beside it");
+      ok(/\bPro\b/.test(await btn.textContent()) && /free Fix This Grade for PHYS101 this month is used/.test(await page.textContent(".fx-row")), "used: a PRO badge and a plain line beside it");
       await btn.click(); await page.waitForTimeout(400);
       ok(await page.locator("dialog[open] .fx-sheet").count() === 0 && await proOpen(page) === 1, "tapping it opens the Pro sheet instead");
       ok(/this month's free Fix This Grade for this course/.test(await page.textContent("dialog[open] .plan-reason")) && /Jan 1/.test(await page.textContent("dialog[open] .plan-reason")), "it says when the next one comes: " + (await page.textContent("dialog[open] .plan-reason")).trim());

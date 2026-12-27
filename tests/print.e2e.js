@@ -73,7 +73,7 @@ const tabPrint = page => page.evaluate(() => [...document.querySelectorAll('#vie
       const {ctx, page} = await F.mk(browser, 390, 844, {seed: seed(), free: true});
       for (const [t, kind] of [["schedule", "week"], ["timeline", "term"], ["grades", "grades"]]) {
         await go(page, t); const b = await tabPrint(page);
-        ok(b.length === 1 && b[0].id === kind && b[0].text === "Print 1 free this term", `free: ${t} shows Print with "1 free this term": ` + JSON.stringify(b));
+        ok(b.length === 1 && b[0].id === kind && b[0].text === "Print 1 Free This Term", `free: ${t} shows Print with "1 Free This Term": ` + JSON.stringify(b));
       }
       ok(await F.noHScroll(page), "390px: Grades with Print doesn't scroll sideways");
       await F.act(page, "prep-plan", "ex1"); await page.waitForSelector("#dlg .pp-sec-print");
@@ -90,7 +90,7 @@ const tabPrint = page => page.evaluate(() => [...document.querySelectorAll('#vie
       await page.evaluate(() => document.body.classList.remove("sb-printing"));
       await go(page, "grades");
       const spent = await tabPrint(page);
-      ok(spent.length === 1 && spent[0].badge && !/free/.test(spent[0].text), "free, spent: Grades' Print stays, tagged PRO: " + JSON.stringify(spent));
+      ok(spent.length === 1 && spent[0].badge && !/free/i.test(spent[0].text), "free, spent: Grades' Print stays, tagged PRO: " + JSON.stringify(spent));
       ok(page.errs.length === 0, "no errors (free): " + page.errs.join(" | "));
       await ctx.close();
     }

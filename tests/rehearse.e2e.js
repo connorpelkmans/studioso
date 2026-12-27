@@ -141,8 +141,8 @@ const closeAll = page => page.evaluate(() => { document.querySelectorAll("dialog
       await page.setInputFiles("#prFile", FX + "/present-deck.pptx"); await page.waitForSelector(".pr-picked", {timeout: 15000});
       await page.click('[data-act="pr-create"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(600);
       const rd = await page.evaluate(() => { const r = document.querySelector("#prReady"), b = r.querySelector('[data-act="pr-remote"]'), c = r.querySelector(".pr-card"); const br = b.getBoundingClientRect(), cr = c.getBoundingClientRect();
-        return {free: (r.innerText.match(/free/g) || []).length, pro: /PRO/.test(r.querySelector(".pr-tog:has(#prRecOn) b").textContent), remote: !!b.offsetParent && br.width > 0 && br.top >= cr.top - 1 && br.left >= cr.left - 1 && br.right <= cr.right + 1, remoteTxt: b.textContent.trim()}; });
-      ok(rd.free === 0 && rd.pro && rd.remote && !/free|PRO/.test(rd.remoteTxt), `free (${tag}): this term's free talk used: Record Me is PRO, and Use Your Phone as the Remote is there, free: ` + JSON.stringify(rd));
+        return {free: (r.innerText.match(/free/gi) || []).length, pro: /\bPro\b/.test(r.querySelector(".pr-tog:has(#prRecOn) b").textContent), remote: !!b.offsetParent && br.width > 0 && br.top >= cr.top - 1 && br.left >= cr.left - 1 && br.right <= cr.right + 1, remoteTxt: b.textContent.trim()}; });
+      ok(rd.free === 0 && rd.pro && rd.remote && !/free|\bPro\b/i.test(rd.remoteTxt), `free (${tag}): this term's free talk used: Record Me is PRO, and Use Your Phone as the Remote is there, free: ` + JSON.stringify(rd));
       ok(await F.noHScroll(page), `free (${tag}): the Ready card fits`);
       await shot(page, `13-free-${tag}-ready`);
       // a run of a talk that isn't the free one: the shared locked look over what a recorded run shows, with one button

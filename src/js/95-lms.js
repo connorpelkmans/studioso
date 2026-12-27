@@ -3323,8 +3323,12 @@ body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(s
     if ((ui.courseTab === "grades" || ui.courseTab === "lectures") && ui.courseTabFor === c.id) return html;
     let cards = "", staff = "";
     ALL().forEach(L => { try { cards += L.courseCard(c); staff += L.staffHtml(c); } catch(e) { console.warn(L.P.id + ": card", e); } });
-    if (staff) html = html.replace(/<!--team-->[\s\S]*?<!--\/team-->/, () => courseTeamHtml(c, staff));
-    if (!cards) return html;
+    let html2 = staff ? html.replace(/<!--team-->[\s\S]*?<!--\/team-->/, () => courseTeamHtml(c, staff)) : html;
+    // the header's teaching team line names the school site's staff too
+    if (staff) { const ppl = [...staff.matchAll(/<b>([^<]*)<\/b><span class="mini">([^<]*)<\/span>/g)].map(m => ({name: m[1].replace(/&amp;/g, "&").replace(/&#39;/g, "'").replace(/&quot;/g, '"'), role: m[2]}));
+      if (ppl.length) html2 = html2.replace(/<!--team-head-->[\s\S]*?<!--\/team-head-->/, () => courseTeamLine(ppl)); }
+    if (!cards) return html2;
+    html = html2;
     // at the end of the main column, under the course's own work
     const k = html.indexOf(`<aside class="c2-side">`), d = k >= 0 ? html.lastIndexOf("</div>", k) : -1;
     return d >= 0 ? html.slice(0, d) + cards + html.slice(d) : html + cards;

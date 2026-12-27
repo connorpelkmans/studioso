@@ -12,8 +12,8 @@
   const picLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("wbpic") : 0; } catch (e) { return 0; } };
   const picShut = () => locked() && !(picLeft() > 0);
   const picGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("wbpic", WHY); else upsell(); };
-  // the free count, in the one format (PLAN.freeLabel): "2 free this term"; short: "2 free", for the tool's little tag
-  const freeTerm = (n, short) => { try { return PLAN.freeLabel("wbpic", {n, as: short ? "short" : "badge"}); } catch (e) { return `${n} free`; } };
+  // the free count, in the one format (PLAN.freeLabel): "2 Free This Term"; short: "2 Free", for the tool's little tag
+  const freeTerm = (n, short) => { try { return PLAN.freeLabel("wbpic", {n, as: short ? "short" : "badge"}); } catch (e) { return `${n} Free`; } };
   // takes one free picture from the server (on the free plan only) before it's stored; a picture that then can't be stored gives it back
   const picTake = async () => !locked() || (typeof PLAN !== "undefined" && PLAN && PLAN.takeRun ? await PLAN.takeRun("wbpic", null, {quiet: true, why: WHY}) : false);
   const picBack = () => { if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("wbpic"); };
@@ -137,7 +137,7 @@
 
   /* Adding pictures */
   hook("wb-tools", () => { const lk = locked(), left = lk ? picLeft() : 0, free = lk && left > 0;
-    return `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Studyboard Pro)" : ""}" title="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Pro)" : ""}">${PIC}${free ? `<span class="wb-pro wb-free">${esc(freeTerm(left, true))}</span>` : lk ? '<span class="wb-pro">PRO</span>' : ""}</button>`; });
+    return `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Studyboard Pro)" : ""}" title="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Pro)" : ""}">${PIC}${free ? `<span class="wb-pro wb-free">${esc(freeTerm(left, true))}</span>` : lk ? '<span class="wb-pro">Pro</span>' : ""}</button>`; });
   const count = () => ((W.board() || {}).items || []).filter(it => it.k === "i").length;
   function shrink(file){
     return new Promise(res => {

@@ -326,7 +326,7 @@ const OL = {"ISBN:9780374275631": {title: "Thinking, Fast and Slow", authors: [{
   const fctx = await mkCtx(); await fctx.addInitScript(() => { try { localStorage.setItem("studyboard:paywall-test", "1"); } catch (e) {} });
   const fp = await open(fctx);
   await fp.click('nav.tabs [data-tab="courses"]'); await fp.waitForTimeout(300); await act(fp, "cf-view", "writing"); await fp.waitForSelector(".wsr-card");
-  ok(/^1 Free$/i.test((await fp.textContent(".wsr-card .wsr-badge")).trim()) && !/PRO/.test(await fp.textContent(".wsr-card .btn")), "free accounts see 1 Free in the card's corner while this term's paper is unused (not on Open)");
+  ok(/^1 Free$/i.test((await fp.textContent(".wsr-card .wsr-badge")).trim()) && !/\bPro\b/.test(await fp.textContent(".wsr-card .btn")), "free accounts see 1 Free in the card's corner while this term's paper is unused (not on Open)");
   await fp.click(".wsr-card .btn >> nth=0"); await fp.waitForSelector("#askDlg[open]");
   ok(/one (free )?paper a term/.test(await fp.textContent("#askDlg")), "which offers this term's free paper first");
   await fp.click("#askDlg #askAlt"); await fp.waitForSelector("#dlg[open] .plan-sheet");
