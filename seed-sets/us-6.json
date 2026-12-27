@@ -48,7 +48,7 @@
    },
    {
     "front": "Dopamine vs serotonin: main associations",
-    "back": "Dopamine: reward, motivation and movement (low levels in Parkinson's disease). Serotonin: mood, sleep and appetite (low levels linked to depression)."
+    "back": "Dopamine: reward, motivation and movement (low levels in Parkinson's disease). Serotonin: mood, sleep and appetite (targeted by SSRI antidepressants, though the idea that depression is simply caused by low serotonin is not well supported)."
    },
    {
     "front": "Functions of the four cerebral lobes",
@@ -1124,7 +1124,7 @@
    },
    {
     "front": "Inheritance and the super keyword",
-    "back": "A subclass extends a superclass and inherits its non-private members. super(...) calls the superclass constructor and must be the first statement; super.method() calls the parent's version."
+    "back": "A subclass extends a superclass and inherits its non-private members. super(...) calls the superclass constructor and, before Java 25, must be the first statement in the constructor (Java 25 and later allow some statements before it, as long as they do not read or call methods on the object being created); super.method() calls the parent's version."
    },
    {
     "front": "Overloading vs overriding",
