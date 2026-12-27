@@ -407,6 +407,9 @@ function boardOrder(a, b){
   if (ao !== bo) return ao < bo ? -1 : 1;
   return sortTasks(a, b);
 }
+// The time a card or row shows with a due date: 11:59 PM only means "by the end of that day", so it's left out (the task's own sheet and
+// its form show it)
+const dueClock = t => t.time && t.time !== "23:59" ? fmtTime(t.time) : "";
 function relDue(t){
   if (!t.due) return t.dueBad ? "No due date — check the date" : "No due date";
   const n = dayDiff(todayISO(), t.due);
@@ -416,7 +419,7 @@ function relDue(t){
   else if (n < 0 && t.status !== "done") s = n === -1 ? "1 day late" : n < -365 ? "Over a year late" : `${-n} days late`;
   else if (n > 1 && n < 7) s = "Due " + parse(t.due).toLocaleDateString(undefined, {weekday:"long"});
   else s = "Due " + fmtDate(t.due);
-  if (t.time) s += ", " + fmtTime(t.time);
+  const at = dueClock(t); if (at) s += ", " + at;
   return s;
 }
 // A row's short due date ("Due Sat", "Due tomorrow", "3 days late"); its tooltip has the whole one
