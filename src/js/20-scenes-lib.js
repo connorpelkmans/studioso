@@ -7072,202 +7072,287 @@ function m2_tube(pts, w) { var L = [], R = [], n = pts.length; for (var i = 0; i
 function m2_hole(x0, y0, x1, y1) { return 'M' + PT(x0, y0) + ' L' + PT(x0, y1) + ' L' + PT(x1, y1) + ' L' + PT(x1, y0) + ' Z '; }
 function m2_ringD(x, y, R, r) { return circ(x, y, R) + 'M' + PT(x - r, y) + ' a' + n1(r) + ' ' + n1(r) + ' 0 1 1 ' + n1(2 * r) + ' 0 a' + n1(r) + ' ' + n1(r) + ' 0 1 1 ' + n1(-2 * r) + ' 0 '; }
 // Gear geometry around 0,0 at rotation 0
-function m2_gearGeo(N, p) {
-  var T = Math.PI * 2 / N, r = N * p / (Math.PI * 2), ro = r + p * 0.3, ri = r - p * 0.34, body = [], k;
-  for (k = 0; k < N; k++) { var a = k * T; [[a - 0.27 * T, ri], [a - 0.13 * T, ro], [a + 0.13 * T, ro], [a + 0.27 * T, ri], [a + 0.5 * T, ri - 0.4]].forEach(function (q) { body.push([q[1] * Math.cos(q[0]), q[1] * Math.sin(q[0])]); }); }
-  var rr = ri - Math.max(8, p * 0.55), rh = Math.max(7, r * 0.25), holes = [];
-  if (N >= 24) { var nh = 5, sw = Math.max(5, r * 0.12); for (k = 0; k < nh; k++) { var a0 = k * Math.PI * 2 / nh, a1 = (k + 1) * Math.PI * 2 / nh, ri2 = rh + 6, dO = sw / rr, dI = sw / ri2, h = [], j; for (j = 0; j <= 8; j++) { var u = a0 + dO + (a1 - a0 - 2 * dO) * j / 8; h.push([rr * Math.cos(u), rr * Math.sin(u)]); } for (j = 8; j >= 0; j--) { var w = a0 + dI + (a1 - a0 - 2 * dI) * j / 8; h.push([ri2 * Math.cos(w), ri2 * Math.sin(w)]); } holes.push(h); } }
-  else { var nc = N >= 14 ? 5 : 4; for (k = 0; k < nc; k++) { var b = k * Math.PI * 2 / nc + 0.5, rm = (rh + rr) / 2 + 1, rc = Math.max(2.5, (rr - rh) * 0.3), c = []; for (var q = 0; q < 16; q++) c.push([rm * Math.cos(b) + rc * Math.cos(q / 16 * 6.283), rm * Math.sin(b) + rc * Math.sin(q / 16 * 6.283)]); holes.push(c); } }
-  var bolt = []; for (k = 0; k < 6; k++) { var bb = k * Math.PI / 3; bolt.push([rh * 0.5 * Math.cos(bb), rh * 0.5 * Math.sin(bb)]); }
-  return {r: r, ro: ro, ri: ri, rh: rh, body: body, holes: holes, bolt: bolt};
-}
 function m2_xf(pts, x, y, a) { var c = Math.cos(a), s = Math.sin(a); return pts.map(function (p) { return [x + p[0] * c - p[1] * s, y + p[0] * s + p[1] * c]; }); }
 // A pinned blueprint sheet
-function m2_blueprint(x, y, w, h, deg, kind, rnd) {
-  var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
-  function T(px, py) { return [x + px * c - py * s, y + px * s + py * c]; }
-  function TL(pts) { return pts.map(function (p) { return T(p[0], p[1]); }); }
-  var o = {paper: poly(TL([[0, 0], [w, 0], [w, h], [0, h]])), shadow: poly(TL([[0, 0], [w, 0], [w, h], [0, h]]).map(function (p) { return [p[0] + 5, p[1] + 7]; })), grid: '', lines: '', pins: [T(10, 10), T(w - 10, 10)], quad: TL([[0, 0], [w, 0], [w, h], [0, h]])};
-  for (var gx = 12; gx < w - 4; gx += 14) o.grid += poly(TL([[gx - 0.4, 6], [gx + 0.4, 6], [gx + 0.4, h - 6], [gx - 0.4, h - 6]]));
-  for (var gy = 12; gy < h - 4; gy += 14) o.grid += poly(TL([[6, gy - 0.4], [w - 6, gy - 0.4], [w - 6, gy + 0.4], [6, gy + 0.4]]));
-  o.lines += poly(TL([[6, 6], [w - 6, 6], [w - 6, h - 6], [6, h - 6]]));
-  var tb = TL([[w * 0.62, h - 26], [w - 6, h - 26], [w - 6, h - 6], [w * 0.62, h - 6]]); o.lines += poly(tb) + pline(TL([[w * 0.62, h - 16], [w - 6, h - 16]])) + pline(TL([[w * 0.66, h - 21], [w * 0.86, h - 21]])) + pline(TL([[w * 0.66, h - 11], [w * 0.8, h - 11]]));
-  if (kind === 'gear') {
-    var cx = w * 0.46, cy = h * 0.44, N = 14, p = Math.min(w, h) * 0.6 * Math.PI / N, g = m2_gearGeo(N, p);
-    o.lines += poly(TL(g.body.map(function (q) { return [cx + q[0], cy + q[1]]; })));
-    o.lines += pline(TL(m2_arc(cx, cy, g.rh, g.rh, 0, 360, 18))) + pline(TL(m2_arc(cx, cy, g.ri - 6, g.ri - 6, 0, 360, 30)));
-    o.lines += pline(TL([[cx - g.ro - 10, cy], [cx + g.ro + 10, cy]])) + pline(TL([[cx, cy - g.ro - 10], [cx, cy + g.ro + 10]]));
-    var dy = cy + g.ro + 16; o.lines += pline(TL([[cx - g.ro, dy], [cx + g.ro, dy]])) + pline(TL([[cx - g.ro + 6, dy - 4], [cx - g.ro, dy], [cx - g.ro + 6, dy + 4]])) + pline(TL([[cx + g.ro - 6, dy - 4], [cx + g.ro, dy], [cx + g.ro - 6, dy + 4]]));
-    o.lines += pline(TL([[cx + g.ro + 16, cy - g.ro * 0.4], [cx + g.ro + 16, cy + g.ro * 0.4]]));
-  } else {
-    var bx0 = w * 0.08, bx1 = w * 0.92, yd = h * 0.56, th = h * 0.2, n = 6, pw = (bx1 - bx0) / n, tr = [[bx0, yd], [bx1, yd]], k;
-    o.lines += pline(TL(tr)) + pline(TL([[bx0 + pw, yd - th], [bx1 - pw, yd - th]]));
-    for (k = 0; k < n; k++) { var xa = bx0 + k * pw, xb = xa + pw; if (k === 0) o.lines += pline(TL([[xa, yd], [xb, yd - th]])); else if (k === n - 1) o.lines += pline(TL([[xa, yd - th], [xb, yd]])); else o.lines += pline(TL([[xa, yd - th], [xa, yd]])) + pline(TL(k % 2 ? [[xa, yd], [xb, yd - th]] : [[xa, yd - th], [xb, yd]])); }
-    o.lines += pline(TL([[bx1 - pw, yd - th], [bx1 - pw, yd]]));
-    o.lines += poly(TL([[w * 0.47, yd], [w * 0.53, yd], [w * 0.55, h * 0.8], [w * 0.45, h * 0.8]]));
-    o.lines += pline(TL(m2_arc(w * 0.5, h * 0.8, w * 0.3, h * 0.1, 180, 360, 16)));
-    o.lines += pline(TL([[bx0, h * 0.2], [bx1, h * 0.2]])) + pline(TL([[bx0 + 6, h * 0.2 - 4], [bx0, h * 0.2], [bx0 + 6, h * 0.2 + 4]])) + pline(TL([[bx1 - 6, h * 0.2 - 4], [bx1, h * 0.2], [bx1 - 6, h * 0.2 + 4]]));
-  }
-  return o;
+// one set of drawing calls for the picture (L) or for a canvas (cv), so the parts that move look the same in both
+function engineering_pen(L, cv) {
+  if (!cv) return {
+    p: function (d, c, o, eo) { q_p(L, d, c, (o != null ? 'opacity="' + o + '"' : '') + (eo ? ' fill-rule="evenodd"' : '')); },
+    k: function (d, c, w, o, ds) { q_k(L, d, c, Math.round(w * 100) / 100, (o != null ? 'opacity="' + o + '"' : '') + (ds ? ' stroke-dasharray="' + ds.join(' ') + '"' : '')); },
+    g: function (x, y, a, fn, s, sy) { q_g(L, 'transform="translate(' + PT(x, y) + ')' + (a ? ' rotate(' + n1(a * 180 / Math.PI) + ')' : '') + (s != null ? ' scale(' + Math.round(s * 1000) / 1000 + (sy != null ? ' ' + Math.round(sy * 1000) / 1000 : '') + ')' : '') + '"', fn); },
+    lin: function (x1, y1, x2, y2, st) { return q_lin(L, x1, y1, x2, y2, st); }, rad: function (x, y, r, st) { return q_rad(L, x, y, r, st); }};
+  function stops(g, st) { st.forEach(function (s) { g.addColorStop(s[0], s[2] != null ? rgba(s[1], s[2]) : s[1]); }); return g; }
+  return {
+    p: function (d, c, o, eo) { var a = cv.globalAlpha; if (o != null) cv.globalAlpha = a * o; cv.fillStyle = c; cv.fill(new Path2D(d), eo ? 'evenodd' : 'nonzero'); cv.globalAlpha = a; },
+    k: function (d, c, w, o, ds) { var a = cv.globalAlpha; if (o != null) cv.globalAlpha = a * o; cv.lineCap = cv.lineJoin = 'round'; cv.strokeStyle = c; cv.lineWidth = w; if (ds) cv.setLineDash(ds); cv.stroke(new Path2D(d)); if (ds) cv.setLineDash([]); cv.globalAlpha = a; },
+    g: function (x, y, a, fn, s, sy) { cv.save(); cv.translate(x, y); if (a) cv.rotate(a); if (s != null) cv.scale(s, sy != null ? sy : s); fn(); cv.restore(); },
+    lin: function (x1, y1, x2, y2, st) { return stops(cv.createLinearGradient(x1, y1, x2, y2), st); }, rad: function (x, y, r, st) { return stops(cv.createRadialGradient(x, y, 0, x, y, r), st); }};
 }
+// the paint box; each colour is [main, light, shade, deep]
+function engineering_C(dk) {
+  return dk ? {T: ['#3F8C98', '#6BB6C0', '#2B6874', '#1A434E'], B: ['#D6A034', '#F3CC70', '#A3741E', '#66460F'], K: ['#C46A44', '#E49A74', '#95482B', '#5C2C1C'], R: ['#D2544C', '#EC877E', '#993836', '#5E2427'], V: ['#7A66C8', '#A797E4', '#56469A', '#35295F'], M: ['#8FA4B2', '#C3D2DB', '#647987', '#364653'], W: ['#9A6E44', '#BF9162', '#6D4A2A', '#432C1A'], ink: '#1B1519', sh: 'rgba(0,8,10,0.4)', cream: '#E6D8BC', hot: '#FFB25A'}
+    : {T: ['#5DB6C6', '#9ADAE3', '#3D8EA0', '#286475'], B: ['#F6B93C', '#FFDF8E', '#D38F1F', '#94600F'], K: ['#EF8A5A', '#FDBB97', '#CB673A', '#8C4224'], R: ['#F2625A', '#FF9B92', '#C9463F', '#8A2D2C'], V: ['#9886E6', '#C3B8F7', '#7462C5', '#4B3D90'], M: ['#C3D1DA', '#EFF5F8', '#8FA2AF', '#586B79'], W: ['#E2B076', '#F5D2A3', '#BC854A', '#84572D'], ink: '#43303C', sh: 'rgba(24,84,78,0.2)', cream: '#FFF4DC', hot: '#FF9A4A'};
+}
+// a gear of N teeth, p = distance from tooth to tooth along the pitch circle (gears with the same p mesh)
+function engineering_geo(N, p) {
+  var T = Math.PI * 2 / N, r = N * p / (Math.PI * 2), ro = r + p * 0.3, ri = r - p * 0.36, b = [], h = '', k, q, rr = ri - Math.max(7, p * 0.45), rh = Math.max(8, r * 0.24);
+  for (k = 0; k < N; k++) [[-0.33, ri], [-0.235, r], [-0.13, ro], [0.13, ro], [0.235, r], [0.33, ri]].forEach(function (z) { var a = (k + z[0]) * T; b.push([z[1] * Math.cos(a), z[1] * Math.sin(a)]); });
+  if (N >= 24) for (k = 0; k < 5; k++) { var a0 = k * Math.PI * 0.4, a1 = a0 + Math.PI * 0.4, r2 = rh + 7, w = r * 0.075, o = m2_arc(0, 0, rr, rr, (a0 + w / rr) * 57.2958, (a1 - w / rr) * 57.2958, 9), n = m2_arc(0, 0, r2, r2, (a1 - w * 1.25 / r2) * 57.2958, (a0 + w * 1.25 / r2) * 57.2958, 4); h += poly(o.concat(n)); }
+  else if (N > 10) { var nc = N >= 14 ? 5 : 4, rm = (rh + rr) / 2 + 1.5, rc = Math.max(3, (rr - rh) * 0.32); for (k = 0; k < nc; k++) { q = k * Math.PI * 2 / nc + 0.5; h += circ(rm * Math.cos(q), rm * Math.sin(q), rc); } }
+  return {N: N, r: r, ro: ro, ri: ri, rr: rr, rh: rh, d: poly(b), h: h};
+}
+function engineering_gear(P, G, c, C) {
+  P.p(G.d + G.h, c[0], null, 1); P.p(circ(0, 0, G.ri - 1) + G.h, P.rad(0, 0, G.ri, [[0, c[2], 0.55], [0.4, c[2], 0.12], [G.rr / G.ri * 0.94, c[2], 0.3], [G.rr / G.ri, c[1], 0.45], [0.97, c[1], 0.1], [1, c[2], 0.4]]), null, 1);
+  P.k(G.d, c[3], 1.1, 0.75); if (G.h) P.k(G.h, c[3], 1.4, 0.8); P.k(circ(0, 0, G.ri - 1.5), c[2], 1);
+  P.p(circ(0, 0, G.rh), c[0]); P.k(circ(0, 0, G.rh), c[3], 1.2, 0.8); P.k(circ(0, 0, G.rh * 0.8), c[1], 1.2, 0.8);
+  // the shaft in its bore, with the key that locks the gear to it
+  var b = G.rh * 0.52; P.p(rect(-b * 0.22, -b * 1.34, b * 0.44, b * 0.6), C.M[3]); P.p(circ(0, 0, b), C.M[2]); P.p(circ(0, 0, b * 0.8), C.M[0]); P.k(circ(0, 0, b), C.ink, 1.1); P.k(seg(-b * 0.42, 0, b * 0.42, 0), C.M[3], b * 0.2);
+}
+// light that stays still while the gear turns
+function engineering_shine(P, G, c) { var r = (G.ri + G.rr) / 2, w = (G.ri - G.rr) * 0.34; P.k(pline(m2_arc(0, 0, r, r, 200, 262, 12)), c[1], w, 0.75); P.k(pline(m2_arc(0, 0, r, r, 272, 280, 3)), c[1], w, 0.6); P.k(pline(m2_arc(0, 0, r, r, 30, 80, 10)), c[3], w, 0.22); P.k(pline(m2_arc(0, 0, G.rh * 0.8, G.rh * 0.8, 195, 265, 6)), '#FFFFFF', 1.6, 0.55); }
+// a railway truss: sloped end posts, verticals and diagonals that lean to the middle; n panels of w, h high, the deck at y
+function engineering_truss(P, x, y, w, h, n, c, t) {
+  var d = seg(x, y, x + w, y - h) + seg(x + w, y - h, x + (n - 1) * w, y - h) + seg(x + (n - 1) * w, y - h, x + n * w, y), e = '', g = circ(x, y, t * 1.1) + circ(x + n * w, y, t * 1.1), i;
+  for (i = 1; i < n; i++) { e += seg(x + i * w, y, x + i * w, y - h); g += circ(x + i * w, y, t * 0.9) + circ(x + i * w, y - h, t * 1.05); if (i < n / 2) e += seg(x + i * w, y - h, x + (i + 1) * w, y); if (i > n / 2) e += seg(x + i * w, y - h, x + (i - 1) * w, y); }
+  P.k(e, c, t * 0.72); P.k(d, c, t * 1.25); P.p(g, c);
+}
+// a small passenger train, front to the right, wheels on y = 0
+function engineering_train(P, l, h, n, dk) {
+  var b = dk ? '#4B4368' : '#FFF3DE', s = dk ? '#7C3F4A' : '#E0654F', r = dk ? '#2C2748' : '#8C98A8', g = dk ? '#FFD88E' : '#6FA3C0', i, j, x, w = '', z = '';
+  for (i = 0; i < n; i++) { x = i * (l + 2.4); var f = i === n - 1; P.p(f ? 'M' + PT(x, -2) + 'V' + n1(-h) + 'H' + n1(x + l * 0.7) + 'Q' + PT(x + l * 0.96, -h) + ' ' + PT(x + l, -2) + 'Z' : rect(x, -h, l, h - 2), b); P.p(rect(x, -h * 0.36, l * (f ? 0.985 : 1), h * 0.16), s); P.p(rect(x + 1, -h - 1.2, l * (f ? 0.66 : 1) - 2, 2.2), r);
+    for (j = 0; j < (f ? 3 : 5); j++) w += rect(x + l * 0.07 + j * l * 0.182, -h * 0.84, l * 0.13, h * 0.32); if (f) w += poly([[x + l * 0.72, -h * 0.84], [x + l * 0.84, -h * 0.84], [x + l * 0.915, -h * 0.5], [x + l * 0.72, -h * 0.5]]); z += circ(x + l * 0.18, -1, 2) + circ(x + l * 0.82, -1, 2); if (i) P.p(rect(x - 2.6, -h * 0.7, 2.8, h * 0.5), r); }
+  P.p(w, g); P.p(z, dk ? '#1A1730' : '#4A5260');
+}
+// things the machine makes: 0 a box, 1 a hex nut, 2 a bolt standing on its head; they stand on y = 0
+function engineering_part(P, k, C) {
+  if (k === 0) { P.p(rect(-11, -19, 22, 19), C.W[0]); P.p(rect(-11, -19, 22, 4), C.W[1]); P.p(rect(-3, -19, 6, 19), C.B[1], 0.8); P.k(rect(-11, -19, 22, 19), C.W[3], 1.1, 0.8); }
+  else if (k === 1) { var h = [], i; for (i = 0; i < 6; i++) h.push([12 * Math.cos(i * Math.PI / 3), -10.4 + 12 * Math.sin(i * Math.PI / 3)]); P.p(poly(h) + circ(0, -10.4, 5.4), C.B[0], null, 1); P.k(circ(0, -10.4, 9), C.B[1], 1.4, 0.8); P.k(poly(h), C.B[3], 1.1, 0.8); P.k(circ(0, -10.4, 5.4), C.B[3], 1.4, 0.8); }
+  else { P.p(rect(-4.4, -25, 8.8, 19), C.M[0]); P.p(rect(-4.4, -25, 3, 19), C.M[1]); var t = ''; for (i = 0; i < 6; i++) t += seg(-4.4, -23 + i * 2.7, 4.4, -24 + i * 2.7); P.k(t, C.M[3], 0.9, 0.8); P.k(rect(-4.4, -25, 8.8, 19), C.M[3], 0.9); P.p(rrect(-9.5, -7.5, 19, 7.5, 1.4), C.M[2]); P.p(rect(-4.6, -7.5, 9.2, 7.5), C.M[0]); P.k(rrect(-9.5, -7.5, 19, 7.5, 1.4), C.M[3], 1); }
+}
+// moving parts of the steam engine at crank angle a: piston rod, crosshead, flywheel, crank and connecting rod
+function engineering_rig(P, a, C) {
+  var X = 78, Y = -54, R = 37, c = 13, l = 46, px = X + c * Math.cos(a), py = Y + c * Math.sin(a), xc = px - Math.sqrt(l * l - (py - Y) * (py - Y));
+  P.p(rect(11, Y - 2, xc - 11, 4), C.M[1]); P.k(seg(11, Y + 2, xc, Y + 2), C.M[3], 0.9);
+  P.g(X, Y, a, function () { P.p(circ(0, 0, R) + circ(0, 0, R - 7), C.R[0], null, 1); var s = '', i; for (i = 0; i < 6; i++) { var q = i * Math.PI / 3; s += seg(8 * Math.cos(q), 8 * Math.sin(q), (R - 6) * Math.cos(q), (R - 6) * Math.sin(q)); } P.k(s, C.R[3], 5.4); P.k(s, C.R[0], 3.6); });
+  P.k(circ(X, Y, R), C.M[3], 2.6); P.k(circ(X, Y, R - 1), C.M[1], 1.5); P.k(circ(X, Y, R - 7), C.R[3], 1.2); P.k(pline(m2_arc(X, Y, R - 4, R - 4, 195, 265, 10)), C.R[1], 2, 0.9); P.p(circ(X, Y, 10), C.R[2]);
+  P.g(X, Y, a, function () { P.p('M-6 -6.5L13 -5A5 5 0 0 1 13 5L-6 6.5A6.6 6.6 0 0 1 -6 -6.5Z', C.M[2]); P.k('M-6 -6.5L13 -5A5 5 0 0 1 13 5L-6 6.5A6.6 6.6 0 0 1 -6 -6.5Z', C.M[3], 1); P.p(circ(0, 0, 4.4), C.B[0]); });
+  P.k(seg(xc, Y, px, py), C.M[3], 6.4); P.k(seg(xc, Y, px, py), C.M[0], 4.4); P.k(seg(xc, Y - 1, px, py - 1), C.M[1], 1.2);
+  P.p(rrect(xc - 6, Y - 7, 12, 14, 2), C.B[0]); P.k(rrect(xc - 6, Y - 7, 12, 14, 2), C.B[3], 1); P.p(circ(xc, Y, 2.4) + circ(px, py, 3.4), C.B[2]); P.k(circ(px, py, 3.4), C.B[3], 1);
+}
+// a clockwork tin robot, 92 high, feet on y = 0; w = walk phase, k = turn of its key, l = where the light in its visor is (-1..1)
+function engineering_bot(P, w, k, l, C) {
+  var a = Math.max(0, Math.sin(w)) * 4, b = Math.max(0, -Math.sin(w)) * 4, s = Math.sin(w) * 0.42;
+  P.g(-23, -46, 0, function () { P.p(rect(-4, -1.6, 9, 3.2), C.B[2]); P.p(ell(-5, -6, 5, 5.4) + ell(-5, 6, 5, 5.4), C.B[0]); P.k(ell(-5, -6, 5, 5.4) + ell(-5, 6, 5, 5.4), C.B[3], 1); P.p(ell(-5, -6, 2, 2.4) + ell(-5, 6, 2, 2.4), C.B[3]); }, 1, Math.cos(k));
+  function arm(x, z) { P.g(x, -52, z, function () { P.k(seg(0, 0, 0, 14), C.T[3], 7.4); P.k(seg(0, 0, 0, 14), C.T[0], 5.6); P.k(seg(-2, 5, 2, 5) + seg(-2, 9, 2, 9), C.T[3], 1, 0.7); P.k('M-3.6 22A4.4 4.4 0 1 1 3.6 22', C.R[2], 2.8); }); }
+  arm(-20, s);
+  [[-15, a], [4, b]].forEach(function (q) { P.p(rect(q[0], -25 - q[1], 11, 21), C.T[0]); P.p(rect(q[0], -25 - q[1], 3.4, 21), C.T[1]); P.k(rect(q[0], -25 - q[1], 11, 21), C.T[3], 1); P.k(seg(q[0], -14 - q[1], q[0] + 11, -14 - q[1]), C.T[3], 1, 0.7); P.p('M' + PT(q[0] - 3, -q[1]) + 'v-3q0 -4 4 -4h10q4 0 4 4v3Z', C.R[2]); P.k('M' + PT(q[0] - 3, -q[1]) + 'v-3q0 -4 4 -4h10q4 0 4 4v3Z', C.R[3], 1); });
+  P.p(rrect(-21, -58, 42, 35, 4), P.lin(-21, 0, 21, 0, [[0, C.R[0]], [0.2, C.R[1]], [0.36, C.R[0]], [1, C.R[2]]])); P.k(rrect(-21, -58, 42, 35, 4), C.R[3], 1.2); P.p(rect(-21, -30, 42, 3.4), C.B[0]); P.p(circ(-17.5, -54.5, 1.1) + circ(17.5, -54.5, 1.1) + circ(-17.5, -26, 1.1) + circ(17.5, -26, 1.1), C.R[3]);
+  P.p(circ(3, -43.5, 9), C.B[0]); P.p(circ(3, -43.5, 7), C.cream); P.k(circ(3, -43.5, 9), C.B[3], 1); var t = ''; for (var i = 0; i < 7; i++) { var q = (150 + i * 40) * Math.PI / 180; t += seg(3 + 5 * Math.cos(q), -43.5 + 5 * Math.sin(q), 3 + 6.4 * Math.cos(q), -43.5 + 6.4 * Math.sin(q)); } var n = 2.6 + Math.sin(k) * 1.1 + 1.6; P.k(t, C.ink, 0.9); P.k(seg(3, -43.5, 3 + 5 * Math.cos(n), -43.5 + 5 * Math.sin(n)), C.R[2], 1.3); P.p(rrect(-16, -50, 5, 13, 1), C.T[3]); P.p(rect(-15, -49, 3, 3), '#7BE0A0'); P.p(rect(-15, -44.6, 3, 3), C.B[1]); P.p(rect(-15, -40.2, 3, 3), C.R[1]);
+  arm(20, -s); P.p(rect(-6, -63, 12, 6), C.M[3]);
+  P.k(seg(0, -84, 0, -91), C.M[3], 1.8); P.p(circ(0, -92.6, 2.8), C.B[0]); P.k(circ(0, -92.6, 2.8), C.B[3], 0.9);
+  P.p('M-16 -62V-76Q-16 -85 -7 -85H7Q16 -85 16 -76V-62Z', P.lin(-16, 0, 16, 0, [[0, C.M[2]], [0.24, C.M[1]], [0.45, C.M[0]], [1, C.M[2]]])); P.k('M-16 -62V-76Q-16 -85 -7 -85H7Q16 -85 16 -76V-62Z', C.M[3], 1.2); P.p(rrect(-19, -76, 4, 8, 1.5) + rrect(15, -76, 4, 8, 1.5), C.R[2]);
+  P.p(rrect(-12, -77.5, 24, 6.4, 3.2), C.ink); P.p(circ(l * 7.6, -74.3, 5.2), P.rad(l * 7.6, -74.3, 5.2, [[0, C.hot, 0.75], [1, C.hot, 0]])); P.p(rrect(l * 7.6 - 2.6, -75.8, 5.2, 3, 1.5), '#FFE3B0'); P.k(seg(-9, -67.5, 9, -67.5) + seg(-9, -65, 9, -65), C.M[3], 1);
+}
+// the carved bird of the clock, beak to the right, o = how far the beak is open
+function engineering_bird(P, o, f, C) {
+  var b = '#6E8FA8', d = '#48667E', l = '#E9DCC0'; P.p('M-7 1L-19 4L-18 -2L-8 -5Z', d); P.p('M-9 -1C-9 -9 -2 -11 2 -13C3 -19 12 -19 13 -12C13 -3 8 5 -1 5C-6 5 -9 3 -9 -1Z', b); P.p('M-3 4.6C5 4 11 -2 11.6 -8C7 -6 0 -4 -3 4.6Z', l); P.k('M1 2.4L3 0.6M4.4 0.6L6.4 -1.6', d, 1); P.g(-1, -5, -0.2 - f * 0.9, function () { P.p('M1 -2C-3 -5 -12 -3 -15 2C-9 4 -1 4 1 -2Z', d); }); P.p(poly([[12.4, -14], [19, -13 - o * 3], [12.8, -11.8]]) + poly([[12.6, -12.4], [18, -11 + o * 3], [12, -10]]), C.B[2]); P.p(circ(8.6, -13.4, 1.3), C.ink);
+}
+// marbles of the marble run
+var ENGINEERING_MC = [['#F2625A', '#FFB0AA', '#B23A36'], ['#F6B93C', '#FFE7A6', '#B97B14'], ['#7A6AD8', '#C6BCF8', '#4E3F9C'], ['#48B07A', '#A8E3C2', '#2A7A50'], ['#4AA3D8', '#B0DCF5', '#2A6F9C']];
+function engineering_marble(P, x, y, r, c) { P.p(circ(x, y, r), P.rad(x - r * 0.3, y - r * 0.35, r * 1.3, [[0, c[1]], [0.35, c[0]], [1, c[2]]])); P.p(circ(x - r * 0.34, y - r * 0.38, r * 0.24), '#FFFFFF', 0.85); }
 SCENES.engineering = function (W, H, dk, rnd) {
-  var ph = H > W, far = Lay(1.4), refl = Lay(0), mid = Lay(0.35), near = Lay(0), Z = ph ? 1 : Math.min(1, W / 1100), S = ph ? 0.8 : Z;
-  var C = dk ? {wall1: '#1F3B3D', wall2: '#1B3537', seam: 'rgba(0,8,8,0.4)', frame: '#7A3A34', sill: '#8E4A3C', paper: '#2D4B72', bpl: 'rgba(214,232,255,0.72)', bpg: 'rgba(214,232,255,0.12)', peg: '#6A4E36', pegh: '#2E2016',
-      shadow: 'rgba(0,6,8,0.45)', steel: '#3F8C98', red: '#D2544C', brass: '#D6A034', copper: '#C46A44', dark: '#1C1418', shade: 'rgba(0,0,0,0.32)', light: 'rgba(255,220,170,0.2)', det: 'rgba(0,0,0,0.55)',
-      top: '#A0702E', front: '#7E4036', accent: '#7A66C8', hole: '#163234', hill: '#262E52', bank: '#171D33', river: '#1E2747', pier: '#2A2C40', bridge: '#2A1C34', deck: '#24182E', glint: 'rgba(255,214,150,0.35)', rail: '#C6704A', robot: '#E0645A'}
-    : {wall1: '#BFE6DD', wall2: '#B1DED3', seam: 'rgba(40,120,105,0.2)', frame: '#E57A5E', sill: '#F49C7C', paper: '#4C7CB0', bpl: 'rgba(255,255,255,0.9)', bpg: 'rgba(255,255,255,0.16)', peg: '#FBE0AE', pegh: '#DDA866',
-      shadow: 'rgba(30,90,80,0.2)', steel: '#5DB6C6', red: '#F2625A', brass: '#F6B93C', copper: '#EF8A5A', dark: '#4A3440', shade: 'rgba(70,40,60,0.16)', light: 'rgba(255,255,255,0.48)', det: 'rgba(60,40,50,0.55)',
-      top: '#F7C25A', front: '#EA8468', accent: '#9886E6', hole: '#9FD6CB', hill: '#B7D4EA', bank: '#8FC88A', river: '#8FC6E0', pier: '#E4C9A4', bridge: '#E2604E', deck: '#B54A42', glint: 'rgba(255,255,255,0.7)', rail: '#2F7F86', robot: '#F2625A'};
-  var win = ph ? {x0: W * 0.08, y0: H * 0.035, x1: W * 0.92, y1: H * 0.265} : {x0: W * 0.665, y0: H * 0.07, x1: W * 0.955, y1: H * 0.47}, fr = ph ? 10 : 14 * Z;
-  var gx0 = win.x0 + fr, gy0 = win.y0 + fr, gx1 = win.x1 - fr, gy1 = win.y1 - fr, gw = gx1 - gx0, gh = gy1 - gy0, mw = ph ? 8 : 10;
-  var my = gy0 + gh * (ph ? 0.5 : 0.44), mx = (gx0 + gx1) / 2;
-  var panes = [[gx0, gy0, mx - mw / 2, my - mw / 2], [mx + mw / 2, gy0, gx1, my - mw / 2], [gx0, my + mw / 2, mx - mw / 2, gy1], [mx + mw / 2, my + mw / 2, gx1, gy1]];
-  var p0 = Math.round(win.y0 / H * 100), p1 = Math.round(win.y1 / H * 100);
-  var sky = dk ? 'linear-gradient(180deg,#121933 0%,#1A2244 ' + p0 + '%,#2E3462 ' + Math.round((p0 + p1) / 2) + '%,#4A4470 ' + p1 + '%,#4A4470 100%)' : 'linear-gradient(180deg,#8FC0E2 0%,#9CC8E6 ' + p0 + '%,#CFE5F1 ' + Math.round((p0 + p1) / 2) + '%,#F4E6D0 ' + p1 + '%,#F4E6D0 100%)';
-  // outside (soft focus)
-  var sx = gx0 + gw * 0.78, sy = gy0 + gh * 0.2;
-  if (dk) { add(far, 'a', circ(sx, sy, 40), 'rgba(240,230,200,0.18)'); add(far, 'h', circ(sx, sy, ph ? 11 : 15), '#F4EBD6'); var st = ''; spread(gx0, gy0, gw, gh * 0.45, 26, 26, rnd, 1).forEach(function (c) { if (c.q < 0.5 && Math.hypot(c.x - sx, c.y - sy) > 24) st += circ(c.x, c.y, 0.6 + c.r * 0.8); }); add(far, 'b', st, 'rgba(255,246,220,0.85)'); }
-  else { add(far, 'a', circ(sx, sy, 46), 'rgba(255,246,220,0.7)'); add(far, 'h', circ(sx, sy, 18), 'rgba(255,250,235,0.95)'); var cl = ''; [[0.25, 0.16], [0.55, 0.3], [0.9, 0.42]].forEach(function (q) { var cx = gx0 + gw * q[0], cy = gy0 + gh * q[1], s = gw * (ph ? 0.08 : 0.07); cl += ell(cx, cy, s * 1.4, s * 0.38) + ell(cx - s * 0.4, cy - s * 0.24, s * 0.6, s * 0.4) + ell(cx + s * 0.35, cy - s * 0.32, s * 0.68, s * 0.5); }); add(far, 'b', cl, 'rgba(255,255,255,0.92)'); }
-  var yb = gy0 + gh * 0.5, hills = ridge(W, yb - gh * 0.06, [[gh * 0.05, gw * 0.18, 0.7], [gh * 0.025, gw * 0.07, 2]], 8);
-  add(far, 'c', below(hills, yb + 4), C.hill);
-  var bank = ridge(W, yb, [[3, 14, 0.5], [2, 6, 1.3]], 3); add(far, 'd', below(bank, yb + 8), C.bank);
-  add(far, 'e', rect(-40, yb + 6, W + 80, H), C.river);
-  var yd = gy0 + gh * 0.7, th = gh * 0.2, bpw = ph ? 34 : 40, span = bpw * 5, x = gx0 - span * 0.35, truss = '', deck = '', piers = '', lamps = [];
-  while (x < gx1 + span) { var xa = x, n = 5; for (var k = 0; k < n; k++) { var a = xa + k * bpw, b = a + bpw; if (k === 0) truss += seg(a, yd, b, yd - th); else if (k === n - 1) truss += seg(a, yd - th, b, yd); else truss += seg(a, yd - th, a, yd) + seg(a, yd - th, b, yd - th) + (k % 2 ? seg(a, yd, b, yd - th) : seg(a, yd - th, b, yd)); } truss += seg(xa + bpw * 4, yd - th, xa + bpw * 4, yd) + seg(xa, yd, xa + span, yd); lamps.push([xa + bpw * 2.5, yd - 2]); piers += poly([[xa - 6, yd + 3], [xa + 6, yd + 3], [xa + 8, gy1 + 30], [xa - 8, gy1 + 30]]); x += span; }
-  deck += rect(-40, yd - 1, W + 80, ph ? 5 : 6);
-  add(far, 'f', piers, C.pier); add(far, 'g', deck, C.deck); stk(far, 's', truss, C.bridge, ph ? 2.2 : 2.8);
-  var rf = ''; for (var ry = yd + 12; ry < gy1 + 10; ry += 7 + rnd() * 6) { var rx = gx0 + rnd() * gw; rf += seg(rx, ry, rx + 10 + rnd() * 30, ry); }
-  if (dk) lamps.forEach(function (l) { rf += seg(l[0] - 6, yd + 16, l[0] + 6, yd + 16) + seg(l[0] - 4, yd + 26, l[0] + 4, yd + 26); });
-  if (!ANIM) stk(far, 't', rf, dk ? 'rgba(255,210,140,0.35)' : 'rgba(255,255,255,0.6)', 1.4);
-  // the wall (with the window cut out), planks, window frame and sill
-  var wallD = rect(-40, -40, W + 80, H + 80) + m2_hole(win.x0 + 2, win.y0 + 2, win.x1 - 2, win.y1 - 2);
-  add(refl, 'a', wallD, C.wall1);
-  var pl = '', seams = []; for (var px = -20 + rnd() * 20; px < W + 20;) { var pw = (ph ? 46 : 70 * Z) + rnd() * 26 * Z, alt = Math.floor(px / 7) % 2;
-    var parts = px + pw < win.x0 || px > win.x1 ? [[0, H + 40]] : [[-40, win.y0 + 4], [win.y1 - 4, H + 40]];
-    parts.forEach(function (r) { if (rnd() < 0.5) pl += rect(px, r[0], pw, r[1] - r[0]); seams.push([px, r[0], px, r[1]]); });
-    px += pw; }
-  add(refl, 'b', pl, C.wall2);
-  add(refl, 'c', rect(win.x0, win.y0, win.x1 - win.x0, win.y1 - win.y0) + m2_hole(gx0, gy0, gx1, gy1) + rect(mx - mw / 2, gy0, mw, gh) + rect(gx0, my - mw / 2, gw, mw), C.frame);
-  add(refl, 'd', rrect(win.x0 - 12, win.y1 - 2, win.x1 - win.x0 + 24, ph ? 12 : 16, 3), C.sill);
-  // blueprints
-  var bps = ph ? [[W * 0.05, H * 0.335, W * 0.42, H * 0.17, -3, 'gear'], [W * 0.52, H * 0.318, W * 0.24, H * 0.12, 2.5, 'bridge']] : [[W * 0.08, H * 0.06, W * 0.2, H * 0.3, -3, 'gear'], [W * 0.31, H * 0.09, W * 0.2, H * 0.21, 2, 'bridge']];
-  var paper = '', grid = '', lines = '', shadow = '', pins = '', pinH = '';
-  var bpQ = [];
-  bps.forEach(function (b) { var o = m2_blueprint(b[0], b[1], b[2], b[3], b[4], b[5], rnd); bpQ.push({p: o.quad}); paper += o.paper; grid += o.grid; lines += o.lines; shadow += o.shadow; o.pins.forEach(function (p) { pins += circ(p[0], p[1], 5); pinH += circ(p[0] - 1.5, p[1] - 1.5, 1.6); shadow += ell(p[0] + 3, p[1] + 4, 5, 4); }); });
-  add(refl, 'e', paper, C.paper); add(refl, 'h', grid, C.bpg); stk(refl, 't', lines, C.bpl, ph ? 1.2 : 1.5);
-  var wOcc = [{x: win.x0, y: win.y0, w: win.x1 - win.x0, h: win.y1 - win.y0}, {x: win.x0 - 12, y: win.y1 - 2, w: win.x1 - win.x0 + 24, h: ph ? 12 : 16}].concat(bpQ);
-  // pegboard
-  var by = H * (ph ? 0.87 : 0.855), pb = ph ? {x0: W * 0.43, y0: H * 0.495, x1: W * 0.975, y1: H * 0.705} : {x0: W * 0.45, y0: H * 0.515, x1: W * 0.765, y1: by - 4};
-  shadow += rrect(pb.x0 + 5, pb.y0 + 7, pb.x1 - pb.x0, pb.y1 - pb.y0, 6);
-  add(refl, 'f', rrect(pb.x0, pb.y0, pb.x1 - pb.x0, pb.y1 - pb.y0, 6), C.peg);
-  wOcc.push({x: pb.x0, y: pb.y0, w: pb.x1 - pb.x0, h: pb.y1 - pb.y0}); stk(refl, 's', seams.map(function (q) { return m1_segOut(q[0], q[1], q[2], q[3], wOcc); }).join(''), C.seam, 1.5);
-  var holes = '', hs = ph ? 15 : 18 * Z; for (var hy = pb.y0 + hs * 0.7; hy < pb.y1 - 6; hy += hs) for (var hx = pb.x0 + hs * 0.7; hx < pb.x1 - 6; hx += hs) holes += circ(hx, hy, ph ? 1.8 : 2.2); add(refl, 'g', holes, C.pegh);
-  // tools on the pegboard (each hangs from pegs)
-  var steel = '', red = '', yel = '', wood = '', dark = '', shd = '', lit = '', det = '', tsh = '';
-  var bw = pb.x1 - pb.x0, bh = pb.y1 - pb.y0, ts = ph ? 0.78 : Z;
-  function peg(x, y) { dark += circ(x, y, 3 * ts); lit += circ(x - 0.8, y - 0.8, 1); }
-  function wrench(x, y, L) { var r1 = L * 0.1, r2 = L * 0.11, w = L * 0.08, hy2 = y + L - r2; steel += circ(x, y + r1, r1) + rrect(x - w / 2, y + r1, w, L - r1 - r2 * 1.2, w / 2);
-    steel += poly(m2_arc(x, hy2, r2, r2 * 1.05, 118, 422, 20).concat([[x + r2 * 0.34, hy2 + r2 * 1.0], [x + r2 * 0.26, hy2 + r2 * 0.25], [x - r2 * 0.26, hy2 + r2 * 0.25], [x - r2 * 0.34, hy2 + r2 * 1.0]]));
-    dark += circ(x, y + r1, r1 * 0.45); tsh += circ(x + 4, y + r1 + 5, r1) + rect(x - w / 2 + 4, y + r1 + 5, w, L - r1 - r2) + circ(x + 4, hy2 + 5, r2); lit += rect(x - w * 0.3, y + r1 * 2.2, w * 0.24, L * 0.5); peg(x, y + r1); }
-  function hammer(x, y, L) { var hw = L * 0.42, hh = L * 0.13; wood += rrect(x - L * 0.05, y + hh * 0.6, L * 0.1, L * 0.92, L * 0.04); steel += rrect(x - hw * 0.4, y, hw * 0.9, hh, 3) + poly([[x + hw * 0.48, y + 1], [x + hw * 0.7, y + hh * 0.3], [x + hw * 0.62, y + hh * 0.55], [x + hw * 0.48, y + hh * 0.75]]); tsh += rect(x - L * 0.05 + 4, y + hh + 5, L * 0.1, L * 0.86) + rect(x - hw * 0.4 + 4, y + 5, hw * 0.9, hh); lit += rect(x - hw * 0.36, y + 2, hw * 0.8, 2); peg(x - L * 0.1, y + hh + 4); peg(x + L * 0.1, y + hh + 4); }
-  function driver(x, y, L, col) { var hw = L * 0.13, hl = L * 0.36; var hd = rrect(x - hw / 2, y, hw, hl, hw * 0.45); if (col) red += hd; else yel += hd; steel += rect(x - hw * 0.32, y + hl - 2, hw * 0.64, L * 0.06) + rect(x - L * 0.022, y + hl, L * 0.044, L * 0.6) + poly([[x - L * 0.022, y + hl + L * 0.6], [x + L * 0.022, y + hl + L * 0.6], [x, y + hl + L * 0.66]]); det += seg(x - hw * 0.18, y + hl * 0.2, x - hw * 0.18, y + hl * 0.8) + seg(x + hw * 0.18, y + hl * 0.2, x + hw * 0.18, y + hl * 0.8); tsh += rrect(x - hw / 2 + 4, y + 5, hw, hl, hw * 0.45) + rect(x + 4, y + hl + 5, L * 0.04, L * 0.6); lit += rect(x - hw * 0.34, y + hl * 0.15, hw * 0.16, hl * 0.6); peg(x - hw * 0.62, y + hl + 3); peg(x + hw * 0.62, y + hl + 3); }
-  function pliers(x, y, L) { var jaw = poly([[x - L * 0.05, y + L * 0.3], [x - L * 0.06, y + L * 0.05], [x, y], [x + L * 0.06, y + L * 0.05], [x + L * 0.05, y + L * 0.3]]); steel += jaw; red += poly([[x - L * 0.06, y + L * 0.32], [x - L * 0.02, y + L * 0.34], [x - L * 0.12, y + L], [x - L * 0.19, y + L * 0.98]]) + poly([[x + L * 0.06, y + L * 0.32], [x + L * 0.02, y + L * 0.34], [x + L * 0.12, y + L], [x + L * 0.19, y + L * 0.98]]); dark += circ(x, y + L * 0.3, L * 0.035); tsh += poly([[x - L * 0.06 + 4, y + 5], [x + L * 0.06 + 4, y + 5], [x + L * 0.2 + 4, y + L + 5], [x - L * 0.2 + 4, y + L + 5]]); peg(x, y + L * 0.12); }
-  function tape(x, y, r) { yel += rrect(x - r, y - r, r * 2, r * 2, r * 0.45); steel += circ(x, y, r * 0.42) + rect(x + r * 0.6, y + r * 0.7, r * 0.5, r * 0.32); dark += circ(x, y, r * 0.14); det += seg(x - r * 0.75, y + r * 0.62, x + r * 0.4, y + r * 0.62); tsh += rrect(x - r + 4, y - r + 5, r * 2, r * 2, r * 0.45); lit += rect(x - r * 0.8, y - r * 0.8, r * 0.7, r * 0.18); peg(x, y - r - 2); }
-  if (ph) { wrench(pb.x0 + bw * 0.14, pb.y0 + bh * 0.08, bh * 0.62); hammer(pb.x0 + bw * 0.38, pb.y0 + bh * 0.07, bh * 0.62); driver(pb.x0 + bw * 0.58, pb.y0 + bh * 0.08, bh * 0.56, 1); driver(pb.x0 + bw * 0.69, pb.y0 + bh * 0.08, bh * 0.5, 0); tape(pb.x0 + bw * 0.86, pb.y0 + bh * 0.22, bw * 0.08); pliers(pb.x0 + bw * 0.86, pb.y0 + bh * 0.42, bh * 0.36); }
-  else { wrench(pb.x0 + bw * 0.1, pb.y0 + bh * 0.07, bh * 0.66); wrench(pb.x0 + bw * 0.19, pb.y0 + bh * 0.07, bh * 0.5); hammer(pb.x0 + bw * 0.36, pb.y0 + bh * 0.08, bh * 0.66); driver(pb.x0 + bw * 0.53, pb.y0 + bh * 0.08, bh * 0.6, 1); driver(pb.x0 + bw * 0.61, pb.y0 + bh * 0.08, bh * 0.52, 0); driver(pb.x0 + bw * 0.68, pb.y0 + bh * 0.08, bh * 0.46, 1); pliers(pb.x0 + bw * 0.8, pb.y0 + bh * 0.06, bh * 0.5); tape(pb.x0 + bw * 0.91, pb.y0 + bh * 0.2, bw * 0.05); tape(pb.x0 + bw * 0.91, pb.y0 + bh * 0.52, bw * 0.04); }
-  // gears on the wall
-  var P = ph ? 20 : 23 * Z, G = [];
-  function gear(N, x, y, col) { var g = {N: N, x: x, y: y, col: col, geo: m2_gearGeo(N, P), ph: 0, w: 0}; G.push(g); return g; }
-  function child(par, N, ang, col) { var g0 = m2_gearGeo(N, P), d = par.geo.r + g0.r, th2 = ang * Math.PI / 180, g = gear(N, par.x + d * Math.cos(th2), par.y + d * Math.sin(th2), col); var si = (th2 - par.ph) * par.N / (Math.PI * 2); g.ph = th2 + Math.PI - (0.5 - si) * Math.PI * 2 / N; g.w = -par.w * par.N / N; return g; }
-  var g1;
-  if (ph) { g1 = gear(22, W * 0.17, H * 0.775, 'brass'); g1.ph = 0.1; g1.w = 0.12; var g2 = child(g1, 12, -58, 'copper'); child(g2, 9, -128, 'steel'); }
-  else { g1 = gear(28, W * 0.2, H * 0.735, 'brass'); g1.ph = 0.2; g1.w = 0.1; var h2 = child(g1, 16, -52, 'copper'); child(h2, 11, -112, 'steel'); child(g1, 20, 196, 'copper'); var g6 = gear(24, W + 6, H * 0.655, 'steel'); g6.w = -0.09; child(g6, 12, 212, 'brass'); }
-  var gcol = {brass: C.brass, copper: C.copper, steel: C.steel}, gB = {brass: '', copper: '', steel: ''}, gH = '', gHub = '', gBolt = '';
-  G.forEach(function (g) { var o = g.geo; shadow += circ(g.x + 6, g.y + 9, o.ro - 2);
-    if (!ANIM) { gB[g.col] += poly(m2_xf(o.body, g.x, g.y, g.ph)); o.holes.forEach(function (h) { gH += poly(m2_xf(h, g.x, g.y, g.ph)); }); gBolt += poly(m2_xf(o.bolt, g.x, g.y, g.ph)); lit += m2_ringD(g.x, g.y, o.rh, o.rh * 0.7); } });
-  // steam engine, lamp and bench things
-  var ex = W * (ph ? 0.27 : 0.86), s = ph ? 0.7 : Z, fy = by - 54 * s, fx = ex + 62 * s, rfw = 38 * s, cyl = {x0: ex - 40 * s, x1: ex - 6 * s};
-  var nSteel = '', nCopper = '', nBrass = '', nAcc = '', nShade = '', nLight = '', nDet = '', nLit = '';
-  nSteel += rect(ex - 132 * s, by - 10 * s, 238 * s, 10 * s);
-  nCopper += rrect(ex - 128 * s, by - 80 * s, 78 * s, 66 * s, 22 * s);
-  nBrass += rect(ex - 110 * s, by - 80 * s, 7 * s, 66 * s) + rect(ex - 76 * s, by - 80 * s, 7 * s, 66 * s);
-  nShade += rrect(ex - 128 * s, by - 44 * s, 78 * s, 30 * s, 14 * s); nLight += rrect(ex - 122 * s, by - 74 * s, 66 * s, 7 * s, 3 * s);
-  nSteel += rect(ex - 116 * s, by - 120 * s, 12 * s, 44 * s); nBrass += rrect(ex - 120 * s, by - 126 * s, 20 * s, 8 * s, 2 * s); nSteel += rect(ex - 54 * s, by - 50 * s, 16 * s, 6 * s);
-  nSteel += rect(ex - 34 * s, by - 46 * s, 22 * s, 36 * s) + rrect(cyl.x0, fy - 12 * s, cyl.x1 - cyl.x0, 24 * s, 4 * s); nBrass += rect(cyl.x0 - 3 * s, fy - 14 * s, 5 * s, 28 * s) + rect(cyl.x1 - 2 * s, fy - 14 * s, 5 * s, 28 * s); nLight += rect(cyl.x0 + 3 * s, fy - 9 * s, cyl.x1 - cyl.x0 - 6 * s, 3 * s);
-  nSteel += rect(ex - 4 * s, fy + 5 * s, 42 * s, 4 * s) + poly([[fx - 22 * s, by - 10 * s], [fx - 4 * s, fy], [fx + 4 * s, fy], [fx + 22 * s, by - 10 * s], [fx + 14 * s, by - 10 * s], [fx, fy + 12 * s], [fx - 14 * s, by - 10 * s]]);
-  var eng = {fx: fx, fy: fy, rf: rfw, rc: 14 * s, rod: 48 * s, cylX: cyl.x1, s: s, chim: [ex - 110 * s, by - 128 * s], exh: [cyl.x0 - 6 * s, fy]};
-  if (!ANIM) { var a0 = 0.6, cp = [fx + eng.rc * Math.cos(a0), fy + eng.rc * Math.sin(a0)], xc = cp[0] - Math.sqrt(eng.rod * eng.rod - Math.pow(cp[1] - fy, 2));
-    nSteel += m2_ringD(fx, fy, rfw, rfw - 6 * s); for (var sp = 0; sp < 6; sp++) { var aa = sp * Math.PI / 3; nSteel += poly(m2_xf([[0, -2.2 * s], [rfw - 4 * s, -2.2 * s], [rfw - 4 * s, 2.2 * s], [0, 2.2 * s]], fx, fy, aa)); } nBrass += circ(fx, fy, 7 * s) + circ(cp[0], cp[1], 3.5 * s);
-    nSteel += rect(cyl.x1, fy - 2 * s, xc - cyl.x1, 4 * s) + poly(m2_xf([[0, -2.5 * s], [eng.rod, -2.5 * s], [eng.rod, 2.5 * s], [0, 2.5 * s]], xc, fy, Math.atan2(cp[1] - fy, cp[0] - xc))); nBrass += rect(xc - 5 * s, fy - 6 * s, 10 * s, 12 * s); }
-  s = S; var dir = ph ? -1 : 1, lx = W * (ph ? 0.93 : 0.335), e1 = [lx + dir * 16 * s, by - 132 * s], e2 = [lx + dir * 84 * s, by - 168 * s], la = (ph ? 122 : 58) * Math.PI / 180, ldx = Math.cos(la), ldy = Math.sin(la);
-  function bar(a, b, w) { var dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy); return poly(m2_xf([[0, -w / 2], [l, -w / 2], [l, w / 2], [0, w / 2]], a[0], a[1], Math.atan2(dy, dx))); }
-  // the lamp clamps onto the bench edge: stem down past the top, a jaw under the lip and a screw (was a bare stub poking through the top)
-  nSteel += rrect(lx - 16 * s, by - 14 * s, 32 * s, 14 * s, 3 * s) + rect(lx - 4 * s, by - 6 * s, 8 * s, 29 * s) + rrect(lx - 13 * s, by + 19 * s, 26 * s, 5 * s, 2 * s) + bar([lx, by - 12 * s], e1, 5 * s) + bar(e1, e2, 5 * s);
-  nBrass += rect(lx - 1.6 * s, by + 24 * s, 3.2 * s, 4 * s) + rrect(lx - 7 * s, by + 27 * s, 14 * s, 3 * s, 1.5 * s);
-  nBrass += circ(e1[0], e1[1], 5 * s) + circ(e2[0], e2[1], 5 * s) + circ(lx, by - 12 * s, 5 * s);
-  var sl = 46 * s, ow = 34 * s, iw = 9 * s, nx = -ldy, ny = ldx, sb = [e2[0] + ldx * 6 * s, e2[1] + ldy * 6 * s], se = [sb[0] + ldx * sl, sb[1] + ldy * sl];
-  nAcc += poly([[sb[0] + nx * iw, sb[1] + ny * iw], [se[0] + nx * ow, se[1] + ny * ow], [se[0] - nx * ow, se[1] - ny * ow], [sb[0] - nx * iw, sb[1] - ny * iw]]) + circ(sb[0], sb[1], iw + 2 * s);
-  var opening = rotEll(se[0], se[1], ow, ow * 0.34, la * 180 / Math.PI + 90);
-  nShade += poly([[sb[0] + nx * iw * 0.3, sb[1] + ny * iw * 0.3], [se[0] + nx * ow * 0.2, se[1] + ny * ow * 0.2], [se[0] - nx * ow, se[1] - ny * ow], [sb[0] - nx * iw, sb[1] - ny * iw]]);
-  var lamp = {x: se[0], y: se[1], dx: ldx, dy: ldy, ow: ow, open: opening, by: by};
-  var cv = ph ? {x0: W * 0.5, x1: W * 0.79} : {x0: W * 0.46, x1: W * 0.735}, cvy = by - 24 * s, mugX = (cv.x0 + cv.x1) / 2;
-  nSteel += rect(cv.x0 + 8 * s + 10, cvy + 10 * s, 5 * s, by - cvy - 10 * s) + rect(cv.x1 - 15, cvy + 10 * s, 5 * s, by - cvy - 10 * s) + rrect(cv.x0 + 8 * s, cvy, cv.x1 - cv.x0 - 8 * s, 12 * s, 6 * s); /* the belt starts at the machine's face */
-  nShade += rrect(cv.x0 + 8 * s + 2, cvy + 2, cv.x1 - cv.x0 - 8 * s - 4, 8 * s, 4 * s); // the rollers are under the belt, so they don't show through it
-  nCopper += poly([[cv.x0 - 22 * s, cvy - 30 * s], [cv.x0 + 12 * s, cvy - 30 * s], [cv.x0 + 8 * s, cvy - 14 * s], [cv.x0 + 8 * s, by], [cv.x0 - 18 * s, by], [cv.x0 - 18 * s, cvy - 14 * s]]); nLight += rect(cv.x0 - 15 * s, cvy - 26 * s, 4 * s, by - cvy + 22 * s); nDet += rect(cv.x0 + 4 * s, cvy - 22 * s, 4 * s, 22 * s); // the box machine stands on the desk; boxes come out of its slot
-  nBrass += poly([[cv.x1 - 4 * s, cvy - 4 * s], [cv.x1 + 30 * s, cvy - 4 * s], [cv.x1 + 26 * s, by], [cv.x1, by]]); nDet += seg(cv.x1, cvy + 6 * s, cv.x1 + 28 * s, cvy + 6 * s) + seg(cv.x1 + 1, cvy + 16 * s, cv.x1 + 27 * s, cvy + 16 * s);
-  if (!ANIM) { nCopper += rrect(cv.x0 + 40 * s, cvy - 18 * s, 18 * s, 18 * s, 2) + rrect(cv.x0 + 120 * s, cvy - 14 * s, 14 * s, 14 * s, 2); nBrass += rrect(cv.x0 + 78 * s, cvy - 16 * s, 16 * s, 16 * s, 2); }
-  var rbY = ph ? win.y1 - 3 : by, rbX0 = ph ? W * 0.14 : W * 0.04, rbX1 = ph ? W * 0.44 : W * 0.29, rbS = (ph ? 30 : 54) * S;
-  if (!ANIM) { var rx = (rbX0 + rbX1) / 2; nAcc += rrect(rx - rbS * 0.4, rbY - rbS * 1.0, rbS * 0.8, rbS * 0.6, 4); nSteel += rrect(rx - rbS * 0.32, rbY - rbS * 1.5, rbS * 0.64, rbS * 0.46, 5) + rect(rx - rbS * 0.3, rbY - rbS * 0.42, rbS * 0.2, rbS * 0.42) + rect(rx + rbS * 0.1, rbY - rbS * 0.42, rbS * 0.2, rbS * 0.42); nDet += circ(rx - rbS * 0.12, rbY - rbS * 1.28, 2) + circ(rx + rbS * 0.12, rbY - rbS * 1.28, 2); }
-  add(near, 'a', rect(-40, by, W + 80, 16 * s), C.top); add(near, 'b', rect(-40, by + 16 * s, W + 80, H), C.front);
-  nShade += rect(-40, by + 16 * s, W + 80, 5 * s); nLight += rect(-40, by, W + 80, 2.5 * s);
-  // the bench things cast soft shadows on the wall behind them, down and to the right like the gears' and the pegboard's (the bench hides
-  // the part below its top); flat discs straddling the bench edge looked like dark smudges half on the wall and half on the bench's front
-  // (every part winds clockwise, so where the parts overlap they merge instead of cutting holes)
-  var ox = 6, oy = 8, es = ph ? 0.7 : Z, wsh = '', cwc = function (x, y, r) { return rrect(x - r, y - r, 2 * r, 2 * r, r); },
-    cwp = function (q) { var A2 = 0; for (var j = 0; j < q.length; j++) { var u = q[j], w2 = q[(j + 1) % q.length]; A2 += u[0] * w2[1] - w2[0] * u[1]; } return poly(A2 < 0 ? q.slice().reverse() : q); };
-  wsh += rrect(lx - 16 * s + ox, by - 14 * s + oy, 32 * s, 14 * s, 3 * s) + bar([lx + ox, by - 12 * s + oy], [e1[0] + ox, e1[1] + oy], 5 * s) + bar([e1[0] + ox, e1[1] + oy], [e2[0] + ox, e2[1] + oy], 5 * s) + cwc(e1[0] + ox, e1[1] + oy, 5 * s) + cwc(e2[0] + ox, e2[1] + oy, 5 * s) + cwc(lx + ox, by - 12 * s + oy, 5 * s);
-  wsh += cwp([[sb[0] + nx * iw + ox, sb[1] + ny * iw + oy], [se[0] + nx * ow + ox, se[1] + ny * ow + oy], [se[0] - nx * ow + ox, se[1] - ny * ow + oy], [sb[0] - nx * iw + ox, sb[1] - ny * iw + oy]]) + cwc(sb[0] + ox, sb[1] + oy, iw + 2 * s);
-  wsh += rect(cv.x0 + 8 * s + 10 + ox, cvy + 10 * s + oy, 5 * s, by - cvy) + rect(cv.x1 - 15 + ox, cvy + 10 * s + oy, 5 * s, by - cvy) + rrect(cv.x0 + 8 * s + ox, cvy + oy, cv.x1 - cv.x0 - 8 * s, 12 * s, 6 * s);
-  wsh += cwp([[cv.x0 - 22 * s + ox, cvy - 30 * s + oy], [cv.x0 + 12 * s + ox, cvy - 30 * s + oy], [cv.x0 + 8 * s + ox, cvy - 14 * s + oy], [cv.x0 + 8 * s + ox, by + oy], [cv.x0 - 18 * s + ox, by + oy], [cv.x0 - 18 * s + ox, cvy - 14 * s + oy]]) + cwp([[cv.x1 - 4 * s + ox, cvy - 4 * s + oy], [cv.x1 + 30 * s + ox, cvy - 4 * s + oy], [cv.x1 + 26 * s + ox, by + oy], [cv.x1 + ox, by + oy]]);
-  wsh += rect(ex - 132 * es + ox, by - 10 * es + oy, 238 * es, 10 * es) + rrect(ex - 128 * es + ox, by - 80 * es + oy, 78 * es, 66 * es, 22 * es) + rect(ex - 116 * es + ox, by - 120 * es + oy, 12 * es, 44 * es) + rrect(ex - 120 * es + ox, by - 126 * es + oy, 20 * es, 8 * es, 2 * es)
-    + rect(ex - 34 * es + ox, by - 46 * es + oy, 22 * es, 36 * es) + rrect(cyl.x0 + ox, fy - 12 * es + oy, cyl.x1 - cyl.x0, 24 * es, 4 * es) + rect(ex - 4 * es + ox, fy + 5 * es + oy, 42 * es, 4 * es)
-    + cwp([[fx - 22 * es + ox, by - 10 * es + oy], [fx - 4 * es + ox, fy + oy], [fx + 4 * es + ox, fy + oy], [fx + 22 * es + ox, by - 10 * es + oy], [fx + 14 * es + ox, by - 10 * es + oy], [fx + ox, fy + 12 * es + oy], [fx - 14 * es + ox, by - 10 * es + oy]]) + cwc(fx + ox, fy + oy, rfw) + circ(fx + ox, fy + oy, rfw - 6 * es) + cwc(fx + ox, fy + oy, 7 * es);
-  var dw = ph ? 120 : 200 * Z, dh = ph ? 44 : 54 * Z, dY = by + 30 * s; for (var dx0 = ph ? 28 : 110; dx0 + dw < W - 10; dx0 += dw + (ph ? 24 : 60 * Z)) { nDet += rrect(dx0, dY, dw, dh, 4); nShade += rect(dx0, dY + dh - 6, dw, 6); nBrass += rrect(dx0 + dw / 2 - 14 * s, dY + dh * 0.4, 28 * s, 6 * s, 3 * s); }
-  add(near, 'c', nSteel, C.steel); add(near, 'd', nCopper, C.copper); add(near, 'e', nBrass, C.brass); add(near, 'f', nAcc, C.accent); add(near, 'g', nShade + (dk ? '' : opening), C.shade); add(near, 'h', nLight, C.light);
-  stk(near, 's', nDet, C.det, 1.4);
-  if (dk && !ANIM) { add(near, 'h', opening + circ(se[0], se[1], 14), 'rgba(255,214,150,0.55)'); }
-  var bunt = ph ? [[W * 0.06, H * 0.028, W * 0.94, H * 0.026, 8]] : [[-10, H * 0.014, W * 0.62, H * 0.02, 16], [W * 0.64, H * 0.016, W + 10, H * 0.014, 12]], flagC = ['', '', '', ''], strings = '', bulbs = [];
-  if (!ph) bunt.forEach(function (bt) { strings += 'M' + PT(bt[0], bt[1]) + ' Q' + PT((bt[0] + bt[2]) / 2, (bt[1] + bt[3]) / 2 + bt[4] * 2) + ' ' + PT(bt[2], bt[3]) + ' '; var n = Math.floor((bt[2] - bt[0]) / (34 * Z)); for (var q = 1; q < n; q++) { var u = q / n, p = m2_sag(bt[0], bt[1], bt[2], bt[3], bt[4], u); if (q % 2) flagC[(q >> 1) % 4] += poly([[p[0] - 11 * Z, p[1]], [p[0] + 11 * Z, p[1]], [p[0], p[1] + 22 * Z]]); else bulbs.push(p); } });
-  else { var bt0 = bunt[0]; strings += 'M' + PT(bt0[0], bt0[1]) + ' Q' + PT((bt0[0] + bt0[2]) / 2, bt0[1] + bt0[4] * 2) + ' ' + PT(bt0[2], bt0[3]) + ' '; for (var q2 = 1; q2 < 14; q2++) bulbs.push(m2_sag(bt0[0], bt0[1], bt0[2], bt0[3], bt0[4], q2 / 14)); }
-  if (!ANIM || !dk) bulbs.forEach(function (p, i) { flagC[i % 4] += circ(p[0], p[1] + 4, 3.2); });
-  var ck = ph ? {x: W * 0.87, y: H * 0.31, s: 0.62} : {x: W * 0.585, y: H * 0.075, s: 1}, cs = ck.s * Z * (ph ? 1 / Z : 1), cw = 84 * cs, chh = 92 * cs, rfh = 44 * cs;
-  shadow += rect(ck.x - cw / 2 + 4, ck.y + rfh + 6, cw, chh);
-  wood += rect(ck.x - cw / 2, ck.y + rfh, cw, chh); red += poly([[ck.x - cw * 0.66, ck.y + rfh + 8 * cs], [ck.x, ck.y], [ck.x + cw * 0.66, ck.y + rfh + 8 * cs], [ck.x + cw * 0.5, ck.y + rfh + 8 * cs], [ck.x, ck.y + 14 * cs], [ck.x - cw * 0.5, ck.y + rfh + 8 * cs]]);
-  red += poly([[ck.x - cw * 0.5, ck.y + rfh + 8 * cs], [ck.x, ck.y + 14 * cs], [ck.x + cw * 0.5, ck.y + rfh + 8 * cs]]);
-  lit += circ(ck.x, ck.y + rfh + chh * 0.55, 23 * cs) + circ(ck.x, ck.y + rfh + chh * 0.55, 23 * cs); dark += rrect(ck.x - 9 * cs, ck.y + rfh - 2 * cs, 18 * cs, 20 * cs, 4 * cs);
-  var pend = {x: ck.x, y: ck.y + rfh + chh, L: 64 * cs};
-  det += seg(ck.x - 18 * cs, pend.y, ck.x - 18 * cs, pend.y + 76 * cs) + seg(ck.x + 18 * cs, pend.y, ck.x + 18 * cs, pend.y + 60 * cs); yel += ell(ck.x - 18 * cs, pend.y + 84 * cs, 6 * cs, 11 * cs) + ell(ck.x + 18 * cs, pend.y + 68 * cs, 6 * cs, 11 * cs);
-  for (var tk = 0; tk < 12; tk++) { var ta = tk * Math.PI / 6; det += seg(ck.x + Math.cos(ta) * 16 * cs, ck.y + rfh + chh * 0.55 + Math.sin(ta) * 16 * cs, ck.x + Math.cos(ta) * 20 * cs, ck.y + rfh + chh * 0.55 + Math.sin(ta) * 20 * cs); }
-  if (!ANIM) { det += seg(pend.x, pend.y, pend.x, pend.y + pend.L); yel += circ(pend.x, pend.y + pend.L, 9 * cs); det += seg(ck.x, ck.y + rfh + chh * 0.55, ck.x + 9 * cs, ck.y + rfh + chh * 0.55 - 8 * cs) + seg(ck.x, ck.y + rfh + chh * 0.55, ck.x - 2 * cs, ck.y + rfh + chh * 0.55 - 14 * cs); }
-  var run = null, rails = '';
-  if (!ph) { var rx0 = W * 0.41, rx1 = W * 0.615, ry0 = H * 0.335, rdy = H * 0.042; run = {pts: [[rx1 + 18, ry0 - 10], [rx1, ry0 - 2], [rx0, ry0 + rdy * 0.6], [rx0 - 6, ry0 + rdy * 0.6 + 6], [rx0 + 8, ry0 + rdy * 1.1], [rx1, ry0 + rdy * 1.8], [rx1 + 6, ry0 + rdy * 1.8 + 6], [rx1 - 8, ry0 + rdy * 2.3], [rx0, ry0 + rdy * 3.0], [rx0 - 18, ry0 + rdy * 3.2], [rx0 - 18, ry0 + rdy * 3.6]], pipe: [[rx0 - 18, ry0 + rdy * 3.6], [rx0 - 18, ry0 + rdy * 3.9], [rx1 + 18, ry0 + rdy * 3.9], [rx1 + 18, ry0 - 10]], bell: [rx0 - 26, ry0 + rdy * 2.55], wheel: [rx0 + 30, ry0 + rdy * 0.6 - 18]};
-    rails += pline([[rx1 + 6, ry0 + 4], [rx0, ry0 + rdy * 0.6 + 6]]) + pline([[rx0 + 6, ry0 + rdy * 1.1 + 6], [rx1, ry0 + rdy * 1.8 + 6]]) + pline([[rx1 - 6, ry0 + rdy * 2.3 + 6], [rx0, ry0 + rdy * 3.0 + 6]]);
-    // support struts run from one rail to the next (they used to stop short and dangle in mid-air)
-    var RL = [[rx1 + 6, ry0 + 4, rx0, ry0 + rdy * 0.6 + 6], [rx0 + 6, ry0 + rdy * 1.1 + 6, rx1, ry0 + rdy * 1.8 + 6], [rx1 - 6, ry0 + rdy * 2.3 + 6, rx0, ry0 + rdy * 3.0 + 6], [rx0 - 18, ry0 + rdy * 3.9 - 6, rx1 + 18, ry0 + rdy * 3.9 - 6]];
-    function railY(r, x) { return r[1] + (r[3] - r[1]) * (x - r[0]) / (r[2] - r[0]); }
-    [[rx0 + 20, 0, 1], [rx1 - 30, 0, 1], [rx1 - 30, 1, 2], [rx0 + 30, 2, 3]].forEach(function (q) { det += seg(q[0], railY(RL[q[1]], q[0]) + 2, q[0], railY(RL[q[2]], q[0]) - 2); });
-    steel += m2_tube(run.pipe, 12); lit += m2_tube([[rx0 - 18, ry0 + rdy * 3.9 - 3], [rx1 + 15, ry0 + rdy * 3.9 - 3]], 2.5);
-    yel += 'M' + PT(run.bell[0] - 13, run.bell[1] + 12) + ' Q' + PT(run.bell[0] - 12, run.bell[1] - 10) + ' ' + PT(run.bell[0], run.bell[1] - 12) + ' Q' + PT(run.bell[0] + 12, run.bell[1] - 10) + ' ' + PT(run.bell[0] + 13, run.bell[1] + 12) + ' Z ' + circ(run.bell[0], run.bell[1] + 14, 3.5); det += seg(run.bell[0], run.bell[1] - 12, run.bell[0], run.bell[1] - 26);
-    if (!ANIM) red += circ(rx1 - 40, ry0 + 2 - 6, 6); }
-  add(mid, 'a', shadow + tsh, C.shadow); add(mid, 'b', steel + gB.steel + flagC[0], C.steel); add(mid, 'c', red + pins + flagC[1], C.red); add(mid, 'd', yel + gB.brass + flagC[2], C.brass); add(mid, 'e', wood + gB.copper + flagC[3], C.copper); add(mid, 'f', dark + gBolt, C.dark); add(mid, 'g', gH, C.hole); add(mid, 'h', lit + pinH, C.light); add(mid, 'i', wsh, C.shadow); /* the bench things' shadows fall over whatever hangs on the wall behind them */ stk(mid, 's', det + strings, C.det, 1.2);
-  var beam = [[gx0, gy1], [gx1, gy1], [gx1 - W * 0.3, by], [gx0 - W * 0.3, by]]; if (ph) beam = [[gx0 + gw * 0.1, gy1], [gx1, gy1], [gx1 - W * 0.4, by], [gx0 - W * 0.1, by]];
-  stk(mid, 't', rails, C.rail, 4.6);
-  if (ANIM) {
-    ANIM.life = {bulbs: bulbs, ck: ck, cs: cs, cw: cw, chh: chh, rfh: rfh, pend: pend, run: run, rb: {y: rbY, x0: rbX0, x1: rbX1, s: rbS}, cv: {x0: cv.x0, x1: cv.x1, y: cvy, s: s}, sill: {y: win.y1 - 3, x0: win.x0 + 20, x1: win.x1 - 20}};
-    ANIM.gears = G.map(function (g) { return {x: g.x, y: g.y, N: g.N, P: P, col: gcol[g.col], ph: g.ph, w: g.w}; });
-    ANIM.panes = panes; ANIM.win = {gx0: gx0, gy0: gy0, gx1: gx1, gy1: gy1}; ANIM.bridge = {yd: yd, th: th, truss: truss, lamps: lamps, rf: rf, bpw: bpw}; ANIM.eng = eng; ANIM.lamp = lamp; ANIM.beam = beam; ANIM.col = C; ANIM.by = by; ANIM.ph = ph;
+  var ph = H > W, far = Lay(0.5), mid = Lay(0), near = Lay(0), u = ph ? 0.74 : Math.min(1.1, W / 1280, H / 800), C = engineering_C(dk), qr = SR(4111), i, j, k, x, y, F = engineering_pen(far), M = engineering_pen(mid), B = engineering_pen(near);
+  function N(l, d) { return dk ? d : l; }
+  function sh(P, d, a, b) { P.g((a == null ? 5 : a) * u, (b == null ? 8 : b) * u, 0, function () { P.p(d, C.sh); }); }
+  var by = H * (ph ? 0.87 : 0.855), T = C.T, BR = C.B, K = C.K, R = C.R, V = C.V, ME = C.M, WD = C.W, INK = C.ink;
+  var sky = N('linear-gradient(180deg,#8FC0E2 0%,#CFE5F1 45%,#F4E6D0 100%)', 'linear-gradient(180deg,#121933 0%,#2E3462 45%,#4A4470 100%)');
+  // ---- outside the window: a river, a town on the far bank and a railway bridge
+  var fr = (ph ? 13 : 15) * u, wn = ph ? [W * 0.08, H * 0.045, W * 0.92, H * 0.265] : [W * 0.665, H * 0.088, W * 0.955, H * 0.47], gx0 = wn[0] + fr, gy0 = wn[1] + fr, gx1 = wn[2] - fr, gy1 = wn[3] - fr, gw = gx1 - gx0, gh = gy1 - gy0, mw = 9 * u, mx = (gx0 + gx1) / 2, my = gy0 + gh * 0.42;
+  var hz = gy0 + gh * 0.56, yd = gy0 + gh * 0.67, bw = 31 * u, th = gh * 0.2, span = bw * 6, bx = gx0 + gw * (ph ? 0.36 : 0.3) - span, brs = [];
+  q_clip(far, rect(gx0 - 5, gy0 - 5, gw + 10, gh + 10), function () {
+    F.p(rect(gx0 - 6, gy0 - 6, gw + 12, gh + 12), F.lin(0, gy0, 0, hz, dk ? [[0, '#141B3E'], [0.6, '#2B3468'], [1, '#54507E']] : [[0, '#7FB9E2'], [0.6, '#BFE0F0'], [1, '#FBEBD2']]));
+    var sx = gx0 + gw * 0.77, sy = gy0 + gh * 0.2; if (dk) { var s1 = ''; for (i = 0; i < 44; i++) { var a = gx0 + qr() * gw, b = gy0 + qr() * gh * 0.46; if (Math.hypot(a - sx, b - sy) > 26 * u) s1 += circ(a, b, 0.5 + qr() * qr() * 1.1); } F.p(s1, '#EEF0FF', 0.85); q_moon(far, sx, sy, 13 * u, {f: '#F8EFD8', s: '#D8C9A8', g: '#BFC6F0'}, 0.32); q_cloud(far, gx0 + gw * 0.3, gy0 + gh * 0.3, gw * 0.26, qr, {hi: '#3C4680', mid: '#343D74', low: '#2C3467'}); }
+    else { q_glow(far, sx, sy, gh * 0.6, '#FFF2C2', 0.95); F.p(circ(sx, sy, 15 * u), '#FFFCEE'); q_cloud(far, gx0 + gw * 0.27, gy0 + gh * 0.27, gw * 0.3, qr, {hi: '#FFFFFF', mid: '#F2F8FC', low: '#C9DDEB'}); q_cloud(far, gx0 + gw * 0.66, gy0 + gh * 0.42, gw * 0.18, qr, {hi: '#FFFFFF', mid: '#F2F8FC', low: '#CFE1EC'}); q_k(far, 'M' + PT(gx0 + gw * 0.44, gy0 + gh * 0.17) + 'q4 -5 8 0q4 -5 8 0M' + PT(gx0 + gw * 0.51, gy0 + gh * 0.24) + 'q3 -4 6 0q3 -4 6 0', '#5E7F98', 1.3); }
+    F.p(below(ridge(W, hz - gh * 0.1, [[gh * 0.05, gw * 0.13, 0.7], [gh * 0.022, gw * 0.05, 2]], 7), hz + 4), N('#A9CBE2', '#272F5C')); F.p(below(ridge(W, hz - gh * 0.045, [[gh * 0.03, gw * 0.08, 2.4], [gh * 0.012, gw * 0.03, 1]], 6), hz + 4), N('#8DBFB4', '#1F2850'));
+    // the town: houses with roofs, a church, a gasometer and a chimney, trees between them
+    var hs = '', rf = '', lt = '', tr = ''; for (x = gx0 - 4; x < gx1 + 6;) { var hw = (9 + qr() * 11) * u, hh = (8 + qr() * 12) * u; if (qr() < 0.68) { hs += rect(x, hz - hh, hw, hh + 2); rf += poly([[x - 1.5, hz - hh], [x + hw / 2, hz - hh - 6 * u], [x + hw + 1.5, hz - hh]]); for (j = 0; j < 3; j++) if (qr() < N(0.5, 0.75)) lt += rect(x + 2 * u + qr() * (hw - 6 * u), hz - hh + 2.5 * u + qr() * (hh - 7 * u), 2 * u, 2.6 * u); } else tr += circ(x + hw / 2, hz - 5 * u, 6 * u) + circ(x + hw * 0.1, hz - 3 * u, 4.4 * u) + circ(x + hw * 0.9, hz - 3 * u, 4.6 * u); x += hw + qr() * 3 * u; }
+    F.p(tr, N('#6BA886', '#18244A')); F.p(hs, N('#F0DDC8', '#2C3260')); x = gx0 + gw * 0.62; F.p(rect(x, hz - 18 * u, 8 * u, 19 * u), N('#E6CDB6', '#2F3564')); F.p(rf + poly([[x - 1.5, hz - 18 * u], [x + 4 * u, hz - 31 * u], [x + 9.5 * u, hz - 18 * u]]), N('#D07F66', '#3E3260')); F.p(lt, N('#8FA9B8', '#FFD48A')); F.p(rect(gx0 - 6, hz - 1.5 * u, gw + 12, 4 * u), N('#7D9C88', '#161F42'));
+    F.p(rect(gx0 - 6, hz + 1.5 * u, gw + 12, gh), F.lin(0, hz, 0, gy1, dk ? [[0, '#39407A'], [0.3, '#252D60'], [1, '#1A2150']] : [[0, '#BFE3EE'], [0.35, '#86C4DE'], [1, '#5FA9CC']]));
+    if (dk) { var mr = ''; for (i = 0; i < 9; i++) mr += rect(sx - (3 + qr() * 9) * u, hz + (6 + i * 9) * u, (6 + qr() * 16) * u, 1.6 * u); F.p(mr, '#EADFC4', 0.4); }
+    // stone piers with a pointed foot, the far truss, the deck and the near truss
+    for (x = bx - span; x < gx1 + span; x += span) brs.push(x);
+    brs.forEach(function (b) { F.p(poly([[b - 7 * u, yd + 7 * u], [b + 7 * u, yd + 7 * u], [b + 10 * u, gy1 + 9], [b - 10 * u, gy1 + 9]]), F.lin(b - 10 * u, 0, b + 10 * u, 0, [[0, N('#F0DCC0', '#4A4B70')], [0.5, N('#DFC6A6', '#3A3B5E')], [1, N('#BD9F7E', '#2A2B4A')]])); F.p(rrect(b - 11 * u, yd + 6 * u, 22 * u, 5 * u, 1), N('#F6E6CE', '#54557A')); var cs = ''; for (y = yd + 18 * u, k = 0; y < gy1 + 6; y += 7 * u, k++) cs += seg(b - 8 * u, y, b + 8 * u, y) + seg(b + (k % 2 ? 3 : -3) * u, y, b + (k % 2 ? 3 : -3) * u, y + 7 * u); F.k(cs, N('#A98B6C', '#23243F'), 0.8, 0.6); F.p(rect(b - 13 * u, gy1 - 10 * u, 26 * u, 22 * u), N('#C6A987', '#33345A')); F.k(seg(b - 20 * u, gy1 - 3 * u, b - 13 * u, gy1 - 3 * u) + seg(b + 13 * u, gy1 - 4 * u, b + 22 * u, gy1 - 4 * u), '#FFFFFF', 1.2, N(0.7, 0.25)); });
+    brs.forEach(function (b) { engineering_truss(F, b + 5 * u, yd - 3 * u, bw, th, 6, N('#EDA08E', '#3A2B50'), 2 * u); });
+    F.p(rect(gx0 - 6, yd - 1 * u, gw + 12, 3.2 * u), N('#8A5A56', '#1E1834')); F.p(rect(gx0 - 6, yd + 2 * u, gw + 12, 5 * u), N('#C8503F', '#4A2A42')); F.p(rect(gx0 - 6, yd + 5.4 * u, gw + 12, 1.8 * u), N('#96382E', '#2C1A30'));
+    if (!ANIM) F.g(bx + span * 0.62, yd - 1 * u, 0, function () { engineering_train(F, 44, 21, 3, dk); }, u);
+    brs.forEach(function (b) { engineering_truss(F, b, yd, bw, th, 6, N('#E0604C', '#6A3A50'), 2.7 * u); });
+  });
+  var wv = ''; for (y = yd + 22 * u; y < gy1 - 4; y += (6 + qr() * 5) * u) { x = gx0 + 6 + qr() * (gw - 60 * u); wv += seg(x, y, x + (12 + qr() * 30) * u, y); } if (!ANIM) q_clip(far, rect(gx0, gy0, gw, gh), function () { F.k(wv, N('#FFFFFF', '#FFD592'), 1.3 * u, N(0.6, 0.32)); });
+  // ---- the wall: tongue-and-groove boards, with a hole for the window
+  var hole = 'M' + PT(gx0, gy0) + 'V' + n1(gy1) + 'H' + n1(gx1) + 'V' + n1(gy0) + 'Z';
+  q_clip(mid, rect(-40, -40, W + 80, H + 80) + hole, function () {
+    M.p(rect(-40, -40, W + 80, H + 80), M.lin(0, 0, 0, by, dk ? [[0, '#17322F'], [0.35, '#234244'], [1, '#1D3A3D']] : [[0, '#A9DACE'], [0.2, '#BFE6DD'], [1, '#B4DFD5']])); var p1 = '', p2 = '', s1 = '', s2 = ''; for (x = -40; x < W + 40;) { var pw = (56 + qr() * 26) * u, q = qr(); if (q < 0.34) p1 += rect(x, -40, pw, H + 80); else if (q > 0.7) p2 += rect(x, -40, pw, H + 80); s1 += seg(x, -40, x, H); s2 += seg(x + 1.8 * u, -40, x + 1.8 * u, H); x += pw; }
+    M.p(p1, N('#CDEDE5', '#2A4B4C'), 0.6); M.p(p2, N('#A3D6CA', '#19302F'), 0.5); M.k(s1, N('#83BFB2', '#0F2324'), 1.7 * u, 0.8); M.k(s2, N('#E2F6F1', '#345859'), 1 * u, 0.7);
+    if (!dk) { q_glow(mid, ph ? W * 0.5 : W * 0.7, wn[3] + 40 * u, W * (ph ? 0.6 : 0.34), '#FFF8DE', 0.5, 0.7); }
+  });
+  // ---- window frame, bars, glass, sill
+  sh(M, rect(wn[0], wn[1], wn[2] - wn[0], wn[3] - wn[1]) + hole, 5, 7);
+  var fc = N('#E57A5E', '#8A453B'), fl = N('#F7A58B', '#A85E50'), fd = N('#B9543C', '#5A2A28'); M.p(rect(wn[0], wn[1], wn[2] - wn[0], wn[3] - wn[1]) + hole, M.lin(wn[0], wn[1], wn[2], wn[3], [[0, fl], [0.3, fc], [1, fc]])); M.k(rect(wn[0], wn[1], wn[2] - wn[0], wn[3] - wn[1]), fd, 1.4 * u); M.k(seg(wn[0], wn[1], gx0, gy0) + seg(wn[2], wn[1], gx1, gy0) + seg(wn[0], wn[3], gx0, gy1) + seg(wn[2], wn[3], gx1, gy1), fd, 1.1 * u, 0.7);
+  M.p(rect(mx - mw / 2, gy0, mw, gh) + rect(gx0, my - mw / 2, gw, mw), fc); M.p(rect(mx - mw / 2, gy0, 2.4 * u, gh) + rect(gx0, my - mw / 2, gw, 2.2 * u), fl); M.p(rect(mx + mw / 2 - 2 * u, gy0, 2 * u, gh) + rect(gx0, my + mw / 2 - 2 * u, gw, 2 * u), fd, 0.7); M.k(rect(gx0, gy0, gw, gh), fd, 2 * u);
+  M.p(rrect(mx - 7 * u, my + 14 * u, 14 * u, 5 * u, 2 * u) + rrect(mx - 2 * u, my + 14 * u, 4 * u, 17 * u, 2 * u), BR[0]); M.k(rrect(mx - 2 * u, my + 14 * u, 4 * u, 17 * u, 2 * u), BR[3], 0.9 * u);
+  var panes = [[gx0, gy0, mx - mw / 2, my - mw / 2], [mx + mw / 2, gy0, gx1, my - mw / 2], [gx0, my + mw / 2, mx - mw / 2, gy1], [mx + mw / 2, my + mw / 2, gx1, gy1]], gl = ''; [0, 3].forEach(function (z) { var p = panes[z], w = p[2] - p[0], h = p[3] - p[1]; gl += poly([[p[0] + w * 0.12, p[3] - 3], [p[0] + w * 0.42, p[1] + 3], [p[0] + w * 0.56, p[1] + 3], [p[0] + w * 0.26, p[3] - 3]]) + poly([[p[0] + w * 0.34, p[3] - 3], [p[0] + w * 0.64, p[1] + 3], [p[0] + w * 0.68, p[1] + 3], [p[0] + w * 0.38, p[3] - 3]]); }); if (!ANIM) M.p(gl, '#FFFFFF', N(0.2, 0.05));
+  var sl = wn[3] - 2 * u, sd = 13 * u; sh(M, rect(wn[0] - 14 * u, sl, wn[2] - wn[0] + 28 * u, sd), 4, 7); M.p(rrect(wn[0] - 15 * u, sl, wn[2] - wn[0] + 30 * u, sd, 2.5 * u), fc); M.p(rrect(wn[0] - 15 * u, sl, wn[2] - wn[0] + 30 * u, 5 * u, 2 * u), fl); M.k(rrect(wn[0] - 15 * u, sl, wn[2] - wn[0] + 30 * u, sd, 2.5 * u), fd, 1.2 * u);
+  // ---- the moulding under the ceiling, with hooks for the bunting
+  var cb = 13 * u, sw = ph ? [[-0.04, 0.5, 9], [0.5, 1.04, 9]] : [[-0.03, 0.17, 13], [0.17, 0.395, 17], [0.395, 0.622, 17], [0.622, 0.83, 13], [0.83, 1.03, 14]], bulbs = [], fcol = [T, R, BR, K, V], fi = 0;
+  M.p(rect(-40, cb, W + 80, 7 * u), C.sh); M.p(rect(-40, -40, W + 80, 40 + cb), N('#8FCFC1', '#2F5654')); M.p(rect(-40, cb - 4 * u, W + 80, 4 * u), N('#73B8A9', '#1D3C3B')); M.p(rect(-40, cb - 5.4 * u, W + 80, 1.6 * u), N('#C6EDE4', '#4E7C78'));
+  sw.forEach(function (s) { var x0 = s[0] * W, x1 = s[1] * W, n = Math.max(4, Math.round((x1 - x0) / (29 * u))), y0 = cb - 2 * u, sg = s[2] * u, q, p, d = 'M' + PT(x0, y0) + 'Q' + PT((x0 + x1) / 2, y0 + sg * 2) + ' ' + PT(x1, y0), fw = (ph ? 9 : 10.5) * u, fh = (ph ? 17 : 23) * u, fl2 = [], sd2 = '';
+    for (q = 1; q < n; q++) { p = m2_sag(x0, y0, x1, y0, sg, q / n); if (p[0] < -20 || p[0] > W + 20) continue; if (q % 2) { var tl = (qr() - 0.5) * 5 * u, a = [p[0] - fw, m2_sag(x0, y0, x1, y0, sg, (q - fw / (x1 - x0) * n) / n)[1]], b = [p[0] + fw, m2_sag(x0, y0, x1, y0, sg, (q + fw / (x1 - x0) * n) / n)[1]]; fl2.push([a, b, [p[0] + tl, p[1] + fh]]); sd2 += poly([a, b, [p[0] + tl, p[1] + fh]]); } else bulbs.push([p[0], p[1]]); }
+    sh(M, sd2, 3, 5); fl2.forEach(function (t) { var c = fcol[fi++ % 5]; M.p('M' + PT(t[0][0], t[0][1]) + 'L' + PT(t[1][0], t[1][1]) + 'Q' + PT(t[1][0] - 3 * u, (t[1][1] + t[2][1]) / 2) + ' ' + PT(t[2][0], t[2][1]) + 'Q' + PT(t[0][0] + 2.4 * u, (t[0][1] + t[2][1]) / 2) + ' ' + PT(t[0][0], t[0][1]) + 'Z', c[0]); M.p(poly([[(t[0][0] + t[1][0]) / 2 + 2 * u, (t[0][1] + t[1][1]) / 2], t[1], [t[1][0] - 2.6 * u, (t[1][1] + t[2][1]) / 2], t[2]]), c[2], 0.5); M.k(seg(t[0][0], t[0][1] + 0.6 * u, t[1][0], t[1][1] + 0.6 * u), c[1], 2.6 * u); });
+    M.k(d, N('#5E6E74', '#0E1A1C'), 1.3 * u); [x0, x1].forEach(function (z) { M.k('M' + PT(z, y0 - 5 * u) + 'v' + n1(4 * u) + 'a' + n1(2 * u) + ' ' + n1(2 * u) + ' 0 1 0 ' + n1(2.6 * u) + ' ' + n1(1.6 * u), BR[2], 1.7 * u); }); });
+  if (dk) bulbs.forEach(function (b, i) { q_glow(mid, b[0], b[1] + 6 * u, 17 * u, ['#FFC878', '#FFB08A', '#FFE0A0'][i % 3], 0.5); });
+  var bd = '', bc = ''; bulbs.forEach(function (b) { bd += circ(b[0], b[1] + 6.4 * u, 3.3 * u); bc += rect(b[0] - 1.7 * u, b[1] + 0.4 * u, 3.4 * u, 3.6 * u); }); M.p(bd, N('#FFF0C4', '#FFE3A8')); M.k(bd, N('#C99A3C', '#C98A3C'), 0.8 * u, 0.8); M.p(bc, INK);
+  // ---- blueprints
+  function sheet(x, y, w, h, deg, s, fn) {
+    var ln = N('#F2F8FF', '#CFE2FA'); M.g(x, y, deg * Math.PI / 180, function () {
+      M.p(poly([[5, 9], [w + 5, 9], [w + 8, h + 4], [w * 0.5, h + 9], [9, h + 10]]), C.sh); M.p('M0 0H' + n1(w) + 'V' + n1(h) + 'Q' + PT(w * 0.6, h + 3) + ' 0 ' + n1(h) + 'Z', M.lin(0, 0, w, h, [[0, N('#5C8CC0', '#38597F')], [0.45, N('#4576AC', '#2B4A6E')], [1, N('#3A6799', '#233E60')]])); var g = '', i; for (i = 12 * s; i < w - 5; i += 12 * s) g += seg(i, 6 * s, i, h - 6 * s); for (i = 12 * s; i < h - 5; i += 12 * s) g += seg(6 * s, i, w - 6 * s, i); M.k(g, ln, 0.7, 0.13); M.k(rect(6 * s, 6 * s, w - 12 * s, h - 12 * s), ln, 1.3 * s, 0.85);
+      M.k('M' + PT(w * 0.62, h - 6 * s) + 'v' + n1(-21 * s) + 'H' + n1(w - 6 * s) + 'M' + PT(w * 0.62, h - 16.5 * s) + 'H' + n1(w - 6 * s) + 'M' + PT(w * 0.86, h - 27 * s) + 'V' + n1(h - 6 * s), ln, 0.9 * s, 0.8); M.k(seg(w * 0.65, h - 21.6 * s, w * 0.81, h - 21.6 * s) + seg(w * 0.65, h - 11 * s, w * 0.75, h - 11 * s) + seg(w * 0.885, h - 21.6 * s, w * 0.935, h - 21.6 * s) + seg(w * 0.885, h - 11 * s, w * 0.92, h - 11 * s), ln, 1.7 * s, 0.6);
+      fn(ln); [[9, 9], [w - 9, 8], [w - 8, h - 9], [9, h - 8]].forEach(function (p, i) { if (i > 1) return; M.p(circ(p[0] + 2.4 * u, p[1] + 3.4 * u, 4.6 * u), 'rgba(10,24,50,0.35)'); M.p(circ(p[0], p[1], 4.8 * u), R[0]); M.p(circ(p[0], p[1], 2.8 * u), R[2]); M.p(circ(p[0] - 0.6 * u, p[1] - 0.8 * u, 2.5 * u), R[1]); });
+    });
   }
-  return {sky: sky, far: far, refl: refl, mid: mid, near: near};
+  function dim(a, b, c, d, s) { var l = Math.hypot(c - a, d - b), x = (c - a) / l, y = (d - b) / l, q = 5 * s; return seg(a, b, c, d) + 'M' + PT(a + x * q - y * q * 0.4, b + y * q + x * q * 0.4) + 'L' + PT(a, b) + 'L' + PT(a + x * q + y * q * 0.4, b + y * q - x * q * 0.4) + 'M' + PT(c - x * q - y * q * 0.4, d - y * q + x * q * 0.4) + 'L' + PT(c, d) + 'L' + PT(c - x * q + y * q * 0.4, d - y * q - x * q * 0.4); }
+  var b1 = ph ? [W * 0.05, H * 0.34, W * 0.41, H * 0.152] : [W * 0.075, H * 0.108, 262 * u, 206 * u], b2 = ph ? [W * 0.515, H * 0.326, W * 0.265, H * 0.13] : [W * 0.31, H * 0.1, 262 * u, 164 * u];
+  // sheet 1: a spur gear from the front, and cut through its middle (hatched)
+  sheet(b1[0], b1[1], b1[2], b1[3], -2.6, b1[2] / 262, function (ln) { var w = b1[2], h = b1[3], s = w / 262, cx = w * 0.35, cy = h * 0.45, n = 18, ro = Math.min(w * 0.25, h * 0.335), p = ro * 2 * Math.PI / (n + 1.88), G = engineering_geo(n, p), pc = '', i, sx = w * 0.77, a = 13 * s, bo = G.ro * 0.15, hb = G.ro * 0.27; M.g(cx, cy, 0, function () { M.p(G.d, ln, 0.07); M.k(G.d, ln, 1.4 * s); M.k(circ(0, 0, G.ro * 0.27) + circ(0, 0, bo) + rect(-bo * 0.3, -bo * 1.5, bo * 0.6, bo * 0.62), ln, 1.2 * s); for (i = 0; i < 5; i++) pc += circ(G.ro * 0.52 * Math.cos(i * 1.2566 - 1.57), G.ro * 0.52 * Math.sin(i * 1.2566 - 1.57), G.ro * 0.12); M.k(pc, ln, 1.1 * s); M.k(circ(0, 0, G.r) + circ(0, 0, G.ro * 0.52), ln, 0.8 * s, 0.75, [7 * s, 2.5 * s, 1.5 * s, 2.5 * s]); M.k(seg(-G.ro - 9 * s, 0, G.ro + 9 * s, 0) + seg(0, -G.ro - 9 * s, 0, G.ro + 9 * s), ln, 0.8 * s, 0.75, [9 * s, 3 * s, 2 * s, 3 * s]); });
+    function hat(x0, y0, x1, y1) { var d = '', q; for (q = x0 - (y1 - y0); q < x1; q += 4.2 * s) { var t0 = Math.max(0, x0 - q), t1 = Math.min(y1 - y0, x1 - q); if (t1 > t0) d += seg(q + t0, y1 - t0, q + t1, y1 - t1); } return d; }
+    var q = [[sx - a, cy - G.ro, sx + a, cy - G.ro * 0.74], [sx - a, cy + G.ro * 0.74, sx + a, cy + G.ro], [sx - a * 0.4, cy - G.ro * 0.74, sx + a * 0.4, cy - hb], [sx - a * 0.4, cy + hb, sx + a * 0.4, cy + G.ro * 0.74], [sx - a, cy - hb, sx + a, cy - bo], [sx - a, cy + bo, sx + a, cy + hb]], o = '', z = ''; q.forEach(function (r) { o += rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); z += hat(r[0], r[1], r[2], r[3]); }); M.k(z, ln, 0.7 * s, 0.7); M.k(o + seg(sx - a, cy - bo, sx - a, cy + bo) + seg(sx + a, cy - bo, sx + a, cy + bo), ln, 1.3 * s); M.k(seg(sx - a - 7 * s, cy, sx + a + 7 * s, cy), ln, 0.8 * s, 0.75, [6 * s, 2.5 * s, 1.5 * s, 2.5 * s]);
+    var dy = cy + G.ro + 15 * s; M.k(dim(cx - G.ro, dy, cx + G.ro, dy, s) + seg(cx - G.ro, cy + 5 * s, cx - G.ro, dy + 4 * s) + seg(cx + G.ro, cy + 5 * s, cx + G.ro, dy + 4 * s) + dim(sx + a + 13 * s, cy - G.ro, sx + a + 13 * s, cy + G.ro, s) + seg(sx + a + 3 * s, cy - G.ro, sx + a + 17 * s, cy - G.ro) + seg(sx + a + 3 * s, cy + G.ro, sx + a + 17 * s, cy + G.ro), ln, 0.8 * s, 0.8); });
+  // sheet 2: a truss on a fixed and a rolling support, its loads, and the bending moment under it
+  sheet(b2[0], b2[1], b2[2], b2[3], 1.8, b2[2] / 262, function (ln) { var w = b2[2], h = b2[3], s = w / 262, x0 = w * 0.11, x1 = w * 0.89, y = h * 0.44, q = (x1 - x0) / 6, t = h * 0.2, i, d = '', m = '', e, my2 = h * 0.655, mh = h * 0.15; engineering_truss(M, x0, y, q, t, 6, ln, 1.5 * s);
+    M.k(poly([[x0, y + 2 * s], [x0 - 6 * s, y + 12 * s], [x0 + 6 * s, y + 12 * s]]) + seg(x0 - 10 * s, y + 12 * s, x0 + 10 * s, y + 12 * s) + circ(x1, y + 7 * s, 4.6 * s) + seg(x1 - 10 * s, y + 12 * s, x1 + 10 * s, y + 12 * s), ln, 1.1 * s); for (i = -2; i < 3; i++) d += seg(x0 + i * 4 * s, y + 12 * s, x0 + (i * 4 - 3) * s, y + 16 * s) + seg(x1 + i * 4 * s, y + 12 * s, x1 + (i * 4 - 3) * s, y + 16 * s); for (i = 1; i < 6; i++) d += 'M' + PT(x0 + i * q, y + 4 * s) + 'v' + n1(14 * s) + 'm' + PT(-2.6 * s, -5 * s) + 'l' + PT(2.6 * s, 5 * s) + 'l' + PT(2.6 * s, -5 * s); M.k(d, ln, 1 * s, 0.85); M.k(dim(x0, h * 0.13, x1, h * 0.13, s) + seg(x0, h * 0.1, x0, y - 4 * s) + seg(x1, h * 0.1, x1, y - 4 * s), ln, 0.8 * s, 0.75);
+    var pr = []; for (i = 0; i <= 24; i++) { e = i / 24; pr.push([lerp(x0, x1, e), my2 + mh * 4 * e * (1 - e)]); if (i % 2 && i > 1 && i < 23) m += seg(pr[i][0], my2, pr[i][0], pr[i][1]); } M.k(m, ln, 0.7 * s, 0.6); M.k(pline(pr) + seg(x0 - 4 * s, my2, x1 + 4 * s, my2), ln, 1.3 * s); });
+  // ---- a Black Forest clock: chains with pine cone weights, a pendulum with a carved leaf
+  var ck = ph ? [W * 0.878, H * 0.315, 0.55] : [W * 0.588, H * 0.082, u]; M.g(ck[0], ck[1], 0, function () {
+    M.p(poly([[5, 8], [66, 60], [52, 68], [50, 146], [-34, 146], [-36, 66], [-54, 66]]), C.sh);
+    var ch = 'M-27 138V204M27 138V188'; M.k(ch, BR[3], 2.6); M.k(ch, BR[0], 1.6, null, [2.4, 2]); [[-27, 204], [27, 188]].forEach(function (c) { M.g(c[0], c[1], 0, function () { M.p('M0 0C7 3 9 12 6 20C4 26 2 28 0 29C-2 28 -4 26 -6 20C-9 12 -7 3 0 0Z', M.lin(-8, 0, 8, 0, [[0, WD[0]], [0.4, WD[1]], [1, WD[2]]])); M.k('M-6 7L4 16M-7.4 13L2 23M-2 4L7 13M6 7L-4 16M7.4 13L-2 23M2 4L-7 13', WD[3], 1, 0.75); M.k('M0 0C7 3 9 12 6 20C4 26 2 28 0 29C-2 28 -4 26 -6 20C-9 12 -7 3 0 0Z', WD[3], 1.1); }); });
+    M.p(poly([[-42, 52], [0, 14], [42, 52], [42, 132], [-42, 132]]), M.lin(-42, 0, 42, 0, [[0, K[1]], [0.16, K[0]], [0.8, K[0]], [1, K[2]]])); M.k(seg(-26, 42, -26, 130) + seg(-9, 26, -9, 130) + seg(9, 26, 9, 130) + seg(26, 42, 26, 130), K[2], 1.1, 0.7); M.p('M-46 126H46V134Q40 142 34 134Q28 144 20 135Q12 146 0 136Q-12 146 -20 135Q-28 144 -34 134Q-40 142 -46 134Z', K[2]); M.p(rect(-46, 125, 92, 4), K[1]); M.k('M-46 126H46V134Q40 142 34 134Q28 144 20 135Q12 146 0 136Q-12 146 -20 135Q-28 144 -34 134Q-40 142 -46 134Z', K[3], 1.1);
+    // carved oak leaves on both sides of the dial
+    [-1, 1].forEach(function (z) { M.g(0, 0, 0, function () { M.p(leaf(33, 122, 26, 7, -112) + leaf(36, 122, 22, 6, -62) + leaf(35, 96, 24, 7, -98), WD[2]); M.k(seg(33, 122, 25, 102) + seg(36, 122, 44, 107) + seg(35, 96, 32, 76), WD[3], 1, 0.8); M.p(circ(35, 120, 2.6), R[0]); }, z, 1); });
+    M.p('M0 -4L-64 50L-56 61L0 14Z', R[0]); M.p('M0 -4L64 50L56 61L0 14Z', R[2]); var s1 = '', s2 = ''; for (i = 1; i < 8; i++) { x = i * 8; y = -4 + x * 0.844; s1 += 'M' + PT(-x, y) + 'q-1 7 7 ' + n1(11.5); s2 += 'M' + PT(x, y) + 'q1 7 -7 ' + n1(11.5); } M.k(s1, R[2], 1.2); M.k(s2, R[3], 1.2, 0.8); M.k('M-64 50L0 -4L64 50', R[1], 2.4); M.k('M-56 61L0 14L56 61', R[3], 1.6); M.p(circ(0, 3, 4.4), BR[0]); M.k(circ(0, 3, 4.4), BR[3], 1);
+    M.p(rrect(-12, 34, 24, 27, 4), WD[3]); M.p(rrect(-9, 37, 18, 22, 3), INK); M.p(rrect(-13, 59, 26, 4, 1.5), WD[1]); if (!ANIM) { M.p(rrect(-9, 37, 18, 22, 3), WD[0]); M.k(seg(0, 37, 0, 59), WD[3], 1.1); M.p(circ(-2.4, 49, 1.1) + circ(2.4, 49, 1.1), BR[0]); }
+    M.p(circ(0, 93, 26), BR[2]); M.p(circ(0, 93, 25), BR[0]); M.p(circ(0, 93, 21.5), C.cream); M.k(circ(0, 93, 26), BR[3], 1.1); M.k(circ(0, 93, 21.5), BR[3], 1); var tk = ''; for (i = 0; i < 12; i++) { var q = i * Math.PI / 6; tk += seg(Math.cos(q) * (i % 3 ? 17.6 : 15), 93 + Math.sin(q) * (i % 3 ? 17.6 : 15), Math.cos(q) * 19.4, 93 + Math.sin(q) * 19.4); } M.k(tk, INK, 1.7);
+    if (!ANIM) { M.k(seg(0, 138, 0, 192), WD[3], 2.6); M.k(seg(-0.4, 138, -0.4, 192), WD[1], 1.2); M.p(circ(0, 195, 9.5), M.rad(-3, 192, 11, [[0, BR[1]], [0.6, BR[0]], [1, BR[2]]])); M.k(circ(0, 195, 9.5), BR[3], 1.1); M.k(seg(0, 93, 8.5, 86) + seg(0, 93, -10, 81), INK, 2.2); M.p(circ(0, 93, 2), INK); }
+  }, ck[2]);
+  // ---- gears: one train of wheels that really mesh (same tooth size), all turning on shafts in the wall
+  var PI2 = Math.PI * 2, GP = (ph ? 19.5 : 23 * u), G = [], c1, g1, g2, g3;
+  function gear(N, x, y, c) { var g = {N: N, x: x, y: y, c: c, geo: engineering_geo(N, GP), ph: 0, w: 0}; G.push(g); return g; }
+  function child(p, N, a, c) { var r = engineering_geo(N, GP).r, d = p.geo.r + r, t = a * Math.PI / 180, g = gear(N, p.x + d * Math.cos(t), p.y + d * Math.sin(t), c), s = (t - p.ph) * p.N / PI2; g.ph = t + Math.PI - (0.5 - s) * PI2 / N; g.w = -p.w * p.N / N; return g; }
+  if (ph) { g1 = gear(22, W * 0.175, by - 82, 'B'); g1.ph = 0.1; g1.w = 0.12; g2 = child(g1, 12, -60, 'K'); child(g2, 9, -128, 'T'); }
+  else { g1 = gear(28, Math.min(W * 0.2, 262 * u), by - 124 * u, 'B'); g1.ph = 0.2; g1.w = 0.1; g2 = child(g1, 16, -50, 'K'); child(g2, 11, -112, 'T'); child(g1, 20, 193, 'R'); g3 = gear(24, W - 2 * u, by - 166 * u, 'T'); g3.w = -0.09; child(g3, 12, 214, 'V'); }
+  if (!ANIM) { G.forEach(function (g) { M.g(g.x + 7 * u, g.y + 11 * u, g.ph, function () { M.p(g.geo.d + g.geo.h, C.sh, null, 1); }); }); G.forEach(function (g) { var c = C[g.c]; M.g(g.x + 1.4 * u, g.y + 2.8 * u, g.ph, function () { M.p(g.geo.d + g.geo.h, c[3], null, 1); }); M.g(g.x, g.y, g.ph, function () { engineering_gear(M, g.geo, c, C); }); M.g(g.x, g.y, 0, function () { engineering_shine(M, g.geo, c); }); }); }
+  // ---- marble run: four rails on a board; a lift tube brings the marbles back up
+  var run = null; if (!ph) (function () {
+    var s = u, x = W * 0.332, y = H * 0.336, w = 268, h = 130, xl = 36, xr = w - 44, xt = w - 20; M.g(x, y, 0, function () {
+      M.p(rrect(6, 9, w, h, 8), C.sh); M.p(rrect(0, 0, w, h, 8), M.lin(0, 0, 0, h, [[0, WD[1]], [1, WD[0]]])); M.k('M12 22Q90 14 150 24T256 18M10 66Q70 58 120 70T214 62M12 118Q100 110 160 122M14 46Q60 52 110 44', WD[2], 1.1, 0.45); M.k(rrect(0, 0, w, h, 8), WD[3], 1.5); M.k(rrect(3, 3, w - 6, h - 6, 6), WD[1], 1.4, 0.8); [[9, 9], [w - 9, 9], [9, h - 9], [w - 9, h - 9]].forEach(function (p) { M.p(circ(p[0], p[1], 3), ME[0]); M.k(circ(p[0], p[1], 3), ME[3], 0.9); M.k(seg(p[0] - 1.7, p[1] - 1, p[0] + 1.7, p[1] + 1), ME[3], 0.9); });
+      var RL = [[xr + 14, 24, xl + 14, 37], [xl - 4, 50, xr - 12, 63], [xr + 4, 76, xl + 18, 89], [xl - 6, 104, xt - 6, 118]], d = ''; RL.forEach(function (r) { d += seg(r[0], r[1], r[2], r[3]); }); M.g(3, 5, 0, function () { M.k(d, C.sh, 6); }); M.k(d, T[3], 6.4); M.k(d, T[0], 4.6); M.g(0, -1.4, 0, function () { M.k(d, T[1], 1.3, 0.9); });
+      // small stops at the turns, screws that hold the rails
+      M.k('M' + PT(xl - 9, 26) + 'v22M' + PT(xr + 11, 52) + 'v22M' + PT(xl - 11, 78) + 'v24', V[3], 5); M.k('M' + PT(xl - 9, 26) + 'v22M' + PT(xr + 11, 52) + 'v22M' + PT(xl - 11, 78) + 'v24', V[0], 3.4); var sc = ''; RL.forEach(function (r) { [0.14, 0.86].forEach(function (f) { sc += circ(lerp(r[0], r[2], f), lerp(r[1], r[3], f) + 0.4, 1.5); }); }); M.p(sc, T[3]);
+      // the lift: a clear tube with a turning screw inside, a small motor at its foot
+      M.p(rrect(xt - 9, 8, 18, h - 14, 8), N('#DDF1F2', '#28474C'), 0.75); var hx = ''; for (i = 0; i < 9; i++) hx += 'M' + PT(xt - 7, 24 + i * 11) + 'Q' + PT(xt, 21 + i * 11) + ' ' + PT(xt + 7, 17 + i * 11); M.k(hx, ME[2], 1.7, 0.8); M.k(rrect(xt - 9, 8, 18, h - 14, 8), T[3], 1.4); M.k(seg(xt - 5.6, 16, xt - 5.6, h - 18), '#FFFFFF', 1.8, N(0.8, 0.3)); M.p(rrect(xt - 12, 40, 24, 5, 2) + rrect(xt - 12, 84, 24, 5, 2), BR[0]); M.k(rrect(xt - 12, 40, 24, 5, 2) + rrect(xt - 12, 84, 24, 5, 2), BR[3], 0.9);
+    }, s);
+    function q(a, b) { return [x + a * s, y + b * s]; } run = {p: [q(xt, 112), q(xt, 17), q(xr + 12, 17), q(xl + 14, 30.4), q(xl + 2, 33), q(xl - 1, 43), q(xr - 12, 56.4), q(xr, 58), q(xr + 3, 69), q(xl + 18, 82.4), q(xl + 5, 86), q(xl - 2, 97), q(xt - 6, 111.4)], bell: q(17, 72), r: 6 * s, s: s};
+    if (!ANIM) { [[2, 3, 0.35, 0], [5, 6, 0.55, 1], [8, 9, 0.3, 2], [0, 1, 0.5, 3], [11, 12, 0.7, 4]].forEach(function (m) { engineering_marble(M, lerp(run.p[m[0]][0], run.p[m[1]][0], m[2]), lerp(run.p[m[0]][1], run.p[m[1]][1], m[2]), run.r, ENGINEERING_MC[m[3]]); }); M.g(run.bell[0], run.bell[1], 0, function () { M.k('M0 0V7', BR[3], 2); M.p('M-11 24C-8 20 -9 7 0 6C9 7 8 20 11 24Z', M.lin(-11, 0, 11, 0, [[0, BR[1]], [0.4, BR[0]], [1, BR[2]]])); M.k('M-11 24C-8 20 -9 7 0 6C9 7 8 20 11 24Z', BR[3], 1.1); M.p(circ(0, 26, 2.8), BR[3]); }, s); }
+  })();
+  // ---- pegboard with tools on hooks
+  var pb = ph ? [W * 0.435, H * 0.497, W * 0.54, H * 0.205] : [W * 0.45, H * 0.515, W * 0.315, by - H * 0.515 - 6 * u], ts = ph ? 0.7 : u, pw2 = pb[2] / ts, ph2 = pb[3] / ts; M.g(pb[0], pb[1], 0, function () {
+    M.p(rrect(6, 10, pw2, ph2, 5), C.sh); M.p(rrect(0, 0, pw2, ph2, 5), WD[2]); M.p(rrect(1.5, 1.5, pw2 - 3, 6, 3) + rect(1.5, 5, 5, ph2 - 8), WD[1], 0.8); M.k(rrect(0, 0, pw2, ph2, 5), WD[3], 1.4); M.p(rect(8, 8, pw2 - 16, ph2 - 16), M.lin(0, 0, pw2 * 0.4, ph2, [[0, N('#FBE6BE', '#5E452F')], [1, N('#F0D09A', '#46321F')]])); M.p(rect(8, 8, pw2 - 16, 5) + rect(8, 13, 4, ph2 - 21), N('#C99A5E', '#2A1C10'), 0.35);
+    var hd = '', x, y; for (y = 20; y < ph2 - 10; y += 15) for (x = 20; x < pw2 - 10; x += 15) hd += 'M' + PT(x, y) + 'h0'; M.k(hd, N('#C08F55', '#20140A'), 3.6); M.k('M' + PT(4, 4) + 'h0M' + PT(pw2 - 4, 4) + 'h0M' + PT(4, ph2 - 4) + 'h0M' + PT(pw2 - 4, ph2 - 4) + 'h0', ME[0], 4);
+    function hook(x, y) { M.p(circ(x + 1.4, y + 2.4, 2.8), C.sh); M.k('M' + PT(x, y - 5) + 'V' + n1(y), ME[3], 3.2); M.k('M' + PT(x, y - 5) + 'V' + n1(y), ME[0], 1.8); M.p(circ(x, y, 2.7), ME[2]); M.k(circ(x, y, 2.7), ME[3], 0.9); }
+    function tool(x, y, a, sil, fn) { M.g(x + 4, y + 6, a, function () { M.p(sil, N('rgba(120,70,20,0.28)', 'rgba(0,0,0,0.4)')); }); M.g(x, y, a, fn); }
+    // combination spanner: ring at the top, open jaws turned 15 degrees at the bottom
+    function wrench(x, y, L) { var r1 = L * 0.088, r2 = L * 0.1, w1 = L * 0.032, w2 = L * 0.042, yy = L - r2 * 1.4, jaw = m2_xf(m2_arc(0, 0, r2, r2 * 1.06, 122, 418, 18).concat([[r2 * 0.44, r2 * 1.12], [r2 * 0.44, r2 * 0.02], [0, -r2 * 0.22], [-r2 * 0.44, r2 * 0.02], [-r2 * 0.44, r2 * 1.12]]), 0, yy, 0.26), bar = poly([[-w1, r1 * 0.7], [w1, r1 * 0.7], [w2, yy - r2 * 0.7], [-w2, yy - r2 * 0.7]]), hx = []; for (var i = 0; i < 24; i++) { var q = i * Math.PI / 12, rr = r1 * (i % 2 ? 0.54 : 0.64); hx.push([rr * Math.cos(q), rr * Math.sin(q)]); }
+      tool(x, y + r1 * 0.55, 0, circ(0, 0, r1) + bar + poly(jaw), function () { var g = M.lin(-r2, 0, r2, 0, [[0, ME[1]], [0.4, ME[0]], [1, ME[2]]]); M.p(poly(jaw), g); M.k(poly(jaw), ME[3], 1.1); M.p(bar, g); M.k(seg(-w1, r1 * 0.9, -w2, yy - r2 * 0.8) + seg(w1, r1 * 0.9, w2, yy - r2 * 0.8), ME[3], 1.1); M.k(seg(0, L * 0.17, 0, L * 0.7), ME[2], w1 * 0.9, 0.7); M.p(circ(0, 0, r1), ME[0]); M.k(circ(0, 0, r1), ME[3], 1.1); M.k(pline(m2_arc(0, 0, r1 * 0.82, r1 * 0.82, 190, 280, 7)), ME[1], 1.4); M.p(poly(hx), N('#E8C68E', '#3A2818')); M.k(poly(hx), ME[3], 1); }); hook(x, y); }
+    // claw hammer: face, neck, eye with the wooden handle through it, split claw
+    function hammer(x, y, L) { var h = 'M-34 1H-27Q-25 1 -24 3L-14 5Q-10 0 -7 -2H9C20 -2 36 4 44 20L41 22C34 13 22 13 9 18L-7 19Q-10 17 -14 15L-24 17Q-25 19 -27 19H-34Q-36 19 -36 16V4Q-36 1 -34 1Z', s = 'M-6 -5H6L7 40C8 80 5 100 9 130L10 ' + n1(L - 6) + 'Q10 ' + n1(L) + ' 4 ' + n1(L) + 'H-4Q-10 ' + n1(L) + ' -10 ' + n1(L - 6) + 'L-9 130C-5 100 -8 80 -7 40Z';
+      tool(x, y, 0, h + s, function () { M.p(s, M.lin(-10, 0, 10, 0, [[0, K[1]], [0.4, K[0]], [1, K[2]]])); M.k(s, K[3], 1.2); M.k('M-2 30C-4 70 0 90 -2 ' + n1(L * 0.6) + 'M3 40C1 70 4 84 3 ' + n1(L * 0.56), K[2], 1, 0.7); M.p('M-9.6 ' + n1(L * 0.66) + 'H9.6L10 ' + n1(L - 6) + 'Q10 ' + n1(L) + ' 4 ' + n1(L) + 'H-4Q-10 ' + n1(L) + ' -10 ' + n1(L - 6) + 'Z', T[2]); var g = ''; for (var i = 0; i < 5; i++) g += seg(-7, L * 0.72 + i * 7, 7, L * 0.72 + i * 7); M.k(g, T[3], 1.8); M.p(h, M.lin(0, -2, 0, 21, [[0, ME[1]], [0.35, ME[0]], [1, ME[2]]])); M.k(h, ME[3], 1.2); M.k('M-27.6 2V18', ME[3], 1, 0.7); M.k('M40 17C33 9 22 5 12 5', ME[3], 1.3, 0.8); M.p(rect(-4.4, -4.6, 8.8, 3), K[2]); }); hook(x - 17, y + 21); hook(x + 14, y + 21); }
+    // screwdrivers in a wooden rack: handle above, blade below
+    function rack(x, y, a) { var w = a.length * 23 + 6; a.forEach(function (d, i) { var cx = x + 14.5 + i * 23, c = d[0], l = d[1], t = d[2]; M.p(rect(cx + 2, y + 9, t, l), N('rgba(120,70,20,0.28)', 'rgba(0,0,0,0.4)')); M.p(rect(cx - t / 2, y + 5, t, l) + (d[3] ? poly([[cx - t / 2, y + 5 + l], [cx + t / 2, y + 5 + l], [cx + 0.6, y + 12 + l], [cx - 0.6, y + 12 + l]]) : poly([[cx - t / 2, y + 5 + l - 8], [cx + t / 2, y + 5 + l - 8], [cx + t * 0.85, y + 5 + l - 2], [cx + t * 0.7, y + 9 + l], [cx - t * 0.7, y + 9 + l], [cx - t * 0.85, y + 5 + l - 2]])), M.lin(cx - t, 0, cx + t, 0, [[0, ME[1]], [0.5, ME[0]], [1, ME[2]]])); M.k(seg(cx + t / 2, y + 8, cx + t / 2, y + l - 4), ME[3], 0.9); });
+      M.p(rrect(x + 3, y + 5, w, 11, 2), N('rgba(120,70,20,0.28)', 'rgba(0,0,0,0.4)')); a.forEach(function (d, i) { var cx = x + 14.5 + i * 23, c = d[0], hd = 'M' + PT(cx - 4, y + 2) + 'V' + n1(y - 5) + 'Q' + PT(cx - 8, y - 9) + ' ' + PT(cx - 8, y - 16) + 'V' + n1(y - 34) + 'Q' + PT(cx - 8, y - 42) + ' ' + PT(cx, y - 42) + 'Q' + PT(cx + 8, y - 42) + ' ' + PT(cx + 8, y - 34) + 'V' + n1(y - 16) + 'Q' + PT(cx + 8, y - 9) + ' ' + PT(cx + 4, y - 5) + 'V' + n1(y + 2) + 'Z'; M.p(hd, M.lin(cx - 8, 0, cx + 8, 0, [[0, c[1]], [0.35, c[0]], [1, c[2]]])); M.k(hd, c[3], 1.1); M.k(seg(cx - 3.4, y - 35, cx - 3.4, y - 13) + seg(cx + 0.8, y - 36, cx + 0.8, y - 12) + seg(cx + 4.6, y - 35, cx + 4.6, y - 13), c[3], 1.3, 0.55); });
+      M.p(rrect(x, y, w, 10, 2), WD[1]); M.p(rect(x + 1, y + 6, w - 2, 3.4), WD[0]); M.k(rrect(x, y, w, 10, 2), WD[3], 1.1); }
+    // combination pliers, open over a hook
+    function pliers(x, y) { var l = 'M-1 -26C-8 -24 -11 -10 -9 0C-6 8 4 8 6 14C12 36 12 60 17 84Q20 90 25 86C26 60 22 30 12 6L5 -2L1 -5Z'; tool(x, y, 0, l + 'M1 -26C8 -24 11 -10 9 0C6 8 -4 8 -6 14C-12 36 -12 60 -17 84Q-20 90 -25 86C-26 60 -22 30 -12 6L-5 -2L-1 -5Z', function () { [1, -1].forEach(function (z) { M.g(0, 0, 0, function () { M.p('M-1 -26C-8 -24 -11 -10 -9 0C-6 8 4 8 6 14L13 10L5 -2L1 -5Z', M.lin(-10, 0, 10, 0, [[0, ME[1]], [1, ME[2]]])); M.k('M-1 -26C-8 -24 -11 -10 -9 0C-6 8 4 8 6 14M13 10L5 -2', ME[3], 1.1); M.p('M5.6 11C12 36 12 60 17 84Q20 90 25 86C26 60 22 30 13.4 8Z', R[0]); M.k('M9.4 16C16 40 16 60 20.6 82', R[1], 2.2, 0.8); M.k('M5.6 11C12 36 12 60 17 84Q20 90 25 86C26 60 22 30 13.4 8Z', R[3], 1.1); }, z, 1); }); M.k('M-2.4 -21H2.4M-2.8 -17.6H2.8M-3 -14.2H3M-3 -10.8H3', ME[3], 1); M.p(circ(0, 1, 5), ME[0]); M.k(circ(0, 1, 5), ME[3], 1.1); M.k(seg(-2.4, -0.4, 2.4, 2.4), ME[3], 1.3); }); hook(x, y + 15); }
+    // dial caliper: two pairs of jaws, a beam with a scale, a dial on the slide
+    function caliper(x, y, L) { var s = 'M-5 -4H5V' + n1(L) + 'H-5ZM-5 -4L-32 -2L-34 2L-14 7L-5 8Z'; tool(x, y, 0, s + 'M-8 30H9V68H-8ZM-7 26L-33 12L-35 9L-31 8L-7 18Z', function () { M.p('M-2 ' + n1(L - 4) + 'h4v14h-4Z', ME[2]); M.k('M-2 ' + n1(L - 4) + 'h4v14h-4Z', ME[3], 0.9); M.p('M5 -4H-5L-33 -3L-35 3L-12 7L-5 9V' + n1(L) + 'H5V4L14 2L15 -1Z', M.lin(-6, 0, 6, 0, [[0, ME[1]], [1, ME[0]]])); M.k('M5 -4H-5L-33 -3L-35 3L-12 7L-5 9V' + n1(L) + 'H5V4L14 2L15 -1Z', ME[3], 1.1); var t = '', i; for (i = 0; i < (L - 30) / 3; i++) t += seg(4.4, 28 + i * 3, i % 5 ? 1.8 : -0.6, 28 + i * 3); M.k(t, ME[3], 0.8); M.p('M-7 40V20L-33 6L-35 4.4L-34 9L-12 24L-8 32V58H9V22L15 6L9 12H-7Z', ME[0]); M.k('M-7 20L-33 6L-34 9L-12 24L-8 32V58H9V22L15 6L9 12H-7Z', ME[3], 1.1); M.p(circ(1, 40, 13), ME[2]); M.p(circ(1, 40, 10.6), C.cream); M.k(circ(1, 40, 13), ME[3], 1.1); t = ''; for (i = 0; i < 12; i++) t += seg(1 + 7.8 * Math.cos(i * 0.5236), 40 + 7.8 * Math.sin(i * 0.5236), 1 + 9.6 * Math.cos(i * 0.5236), 40 + 9.6 * Math.sin(i * 0.5236)); M.k(t, INK, 0.9); M.k(seg(1, 40, 6, 34), R[2], 1.4); M.p(circ(1, 40, 1.4), INK); M.p(circ(12, 54, 3.4), BR[0]); M.k(circ(12, 54, 3.4), BR[3], 0.9); }); hook(x + 10, y + 8); }
+    // tape measure with its hook out, and an engineer's square
+    function tape(x, y) { var b = 'M-18 -8Q-18 -20 -6 -20H8Q20 -20 20 -8V17H-14Q-18 17 -18 13Z'; tool(x, y + 20, 0, b, function () { M.p(rect(18, 12, 13, 3), BR[1]); M.k('M18 12H31V18', ME[3], 1.6); M.p(b, M.lin(0, -20, 0, 17, [[0, BR[1]], [0.3, BR[0]], [1, BR[2]]])); M.k(b, BR[3], 1.2); M.p(circ(1, -2, 11), INK); M.p(circ(1, -2, 9.4), ME[0]); M.k(seg(-5, -4, 7, -4) + seg(-5, 0, 5, 0), ME[3], 1.8); M.p(rrect(-3, -24, 10, 6, 1.5), ME[2]); M.k(rrect(-3, -24, 10, 6, 1.5), ME[3], 0.9); }); hook(x + 2, y - 3); }
+    function square(x, y) { tool(x, y, 0, 'M-5 -5H7V56H-5ZM-5 44H60V56H-5Z', function () { M.p('M-4 -6H7V50H-4Z', M.lin(-4, 0, 7, 0, [[0, ME[1]], [1, ME[0]]])); var t = '', i; for (i = 0; i < 14; i++) t += seg(7, 40 - i * 3, i % 5 ? 4.6 : 2.4, 40 - i * 3); M.k(t, ME[3], 0.8); M.k('M-4 -6H7V50H-4Z', ME[3], 1.1); M.p(rrect(-8, 43, 62, 13, 2), M.lin(0, 43, 0, 56, [[0, T[1]], [0.4, T[0]], [1, T[2]]])); M.k(rrect(-8, 43, 62, 13, 2), T[3], 1.2); M.p(circ(2, 49.5, 2) + circ(14, 49.5, 2) + circ(26, 49.5, 2), BR[0]); }); hook(x + 1, y); }
+    if (ph) { wrench(29, 26, 136); wrench(58, 26, 112); hammer(112, 24, 142); rack(164, 62, [[R, 62, 5, 0], [BR, 54, 4, 1], [T, 46, 4.6, 0]]); pliers(268, 50); tape(212, 158); square(34, 172); }
+    else { wrench(32, 28, 126); wrench(62, 28, 110); wrench(90, 28, 95); hammer(150, 26, 158); rack(208, 66, [[R, 74, 5.4, 0], [BR, 62, 4.4, 1], [T, 50, 5, 0]]); pliers(314, 50); caliper(378, 26, 118); tape(300, 152); square(206, 156); if (pw2 > 480) { rack(420, 66, [[V, 70, 5.4, 0], [K, 58, 4.4, 1], [BR, 48, 5, 0]]); wrench(522, 28, 118); } }
+  }, ts);
+  if (dk) q_glow(mid, ph ? W * 0.7 : W * 0.452, by - (ph ? 70 : 92) * u, (ph ? 190 : 280) * u, '#FFC57A', 0.42, 0.82);
+  // ---- the bench: top, edge, drawers
+  var fy = by + 26 * u, tb = by - 5 * u, FC = N('#EA8468', '#7E4036'), FL = N('#F6A287', '#9A5448'), FD = N('#C05F46', '#562822'); M.p(rect(-40, tb - 12 * u, W + 80, 14 * u), M.lin(0, tb - 12 * u, 0, tb, [[0, N('#1E5A52', '#000808'), 0], [1, N('#1E5A52', '#000808'), 0.22]]));
+  B.p(rect(-40, fy - 2, W + 80, H), B.lin(0, fy, 0, H, [[0, FC], [1, N('#D9704F', '#6A332C')]])); B.p(rect(-40, tb, W + 80, 23 * u), B.lin(0, tb, 0, tb + 23 * u, [[0, N('#F2B75A', '#94682C')], [1, N('#FCD58A', '#BE8A40')]])); var gr = ''; for (i = 0; i < W / (60 * u); i++) { x = qr() * W; y = tb + (3 + qr() * 16) * u; gr += 'M' + PT(x, y) + 'q' + PT(30 * u, (qr() - 0.5) * 4 * u) + ' ' + PT((60 + qr() * 70) * u, 0); } B.k(gr, N('#D9963A', '#6E4A1C'), 1 * u, 0.5);
+  B.p(rect(-40, tb + 22 * u, W + 80, 10 * u), N('#D9963A', '#7A5424')); B.p(rect(-40, tb + 22 * u, W + 80, 2 * u), N('#FFE6AE', '#DCAA5C')); B.p(rect(-40, tb + 32 * u, W + 80, 8 * u), B.lin(0, tb + 32 * u, 0, tb + 40 * u, [[0, FD, 0.9], [1, FD, 0]]));
+  var dy = fy + 17 * u, dh = (ph ? 62 : 56) * u, dws = ph ? [150, 104, 150, 104] : [206, 128, 128, 206, 162, 206, 128, 206, 162, 206], dx = (ph ? 14 : 30) * u; dws.forEach(function (w0, z) { var w = w0 * u; if (dx > W + 10) return; var op = z === (ph ? 2 : 3) ? 7 * u : 0, x0 = dx, y0 = dy; dx += w + 20 * u; B.p(rrect(x0 - 3 * u, y0 - 3 * u, w + 6 * u, dh + 6 * u, 4 * u), FD); if (op) { B.p(rect(x0, y0, w, 15 * u), INK, 0.85); // one drawer stands open: rolled drawings and a rule look out
+        [[20 * u / w, V], [52 * u / w, T]].forEach(function (r) { B.p(rrect(x0 + w * r[0], y0 - 1 * u, 26 * u, 14 * u, 5 * u), N('#EAF2FA', '#A9BBD0')); B.k(ell(x0 + w * r[0] + 5 * u, y0 + 6 * u, 3 * u, 5 * u), N('#7FA2C8', '#56708E'), 1.4 * u); B.p(rect(x0 + w * r[0] + 14 * u, y0 - 1 * u, 4 * u, 14 * u), r[1][0]); }); B.p(rect(x0 + w * 0.46, y0 + 2 * u, w * 0.44, 7 * u), BR[1]); var rt = ''; for (i = 0; i < 16; i++) rt += seg(x0 + w * (0.475 + i * 0.027), y0 + 2 * u, x0 + w * (0.475 + i * 0.027), y0 + (i % 5 ? 4.4 : 6) * u); B.k(rt, BR[3], 0.8 * u); }
+    var y1 = y0 + op * 1.4, h1 = dh - op * 0.6, g = op ? 3 * u : 0; if (op) B.p(rrect(x0 - g, y1 + 4 * u, w + g * 2, h1 + 5 * u, 4 * u), C.sh); B.p(rrect(x0 - g, y1, w + g * 2, h1, 3 * u), B.lin(0, y1, 0, y1 + h1, [[0, FL], [0.16, FC], [1, N('#E07A5C', '#733930')]])); B.k(rrect(x0 - g, y1, w + g * 2, h1, 3 * u), FD, 1.3 * u); B.k(rrect(x0 + 6 * u, y1 + 6 * u, w - 12 * u, h1 - 12 * u, 2 * u), FD, 1 * u, 0.5);
+    var cx = x0 + w / 2, cy = y1 + h1 * 0.6; B.p(rrect(cx - 17 * u, y1 + 10 * u, 34 * u, 12 * u, 1.5 * u), BR[2]); B.p(rect(cx - 14.4 * u, y1 + 12.4 * u, 28.8 * u, 7.2 * u), C.cream); B.k(seg(cx - 10 * u, y1 + 16 * u, cx + (z % 3 ? 4 : 8) * u, y1 + 16 * u), ME[3], 1.5 * u, 0.8); B.p('M' + PT(cx - 19 * u, cy + 1 * u) + 'q0 ' + n1(-9 * u) + ' ' + PT(9 * u, -9 * u) + 'h' + n1(20 * u) + 'q' + PT(9 * u, 0) + ' ' + PT(9 * u, 9 * u) + 'q' + PT(-19 * u, 9 * u) + ' ' + PT(-38 * u, 0) + 'Z', B.lin(0, cy - 8 * u, 0, cy + 6 * u, [[0, BR[1]], [0.5, BR[0]], [1, BR[2]]])); B.k('M' + PT(cx - 19 * u, cy + 1 * u) + 'q0 ' + n1(-9 * u) + ' ' + PT(9 * u, -9 * u) + 'h' + n1(20 * u) + 'q' + PT(9 * u, 0) + ' ' + PT(9 * u, 9 * u) + 'q' + PT(-19 * u, 9 * u) + ' ' + PT(-38 * u, 0) + 'Z', BR[3], 1.1 * u); });
+  function foot(x, w, o) { B.p(ell(x + 5 * u, by + 5 * u, w * 1.08, 4.4 * u), N('#7A4A10', '#1C0E02'), o || 0.3); }
+  // ---- a potted plant on the window sill
+  B.g(ph ? W * 0.82 : wn[2] - 46 * u, sl + 3 * u, 0, function () { B.p(ell(3, 0, 19, 3), INK, 0.25); var g = N('#4FA37C', '#2E6A54'), gd = N('#33805E', '#1E4A3C'), l = ''; [[-150, 22], [-128, 30], [-104, 36], [-82, 39], [-60, 34], [-36, 28], [-22, 20]].forEach(function (q, i) { var a = q[0], c = i % 2 ? g : gd; B.p(leaf(0, -22, q[1], 5.6, a), c); var t = a * Math.PI / 180; B.k(seg(0, -22, q[1] * 0.8 * Math.cos(t), -22 + q[1] * 0.8 * Math.sin(t)), N('#A6DDBE', '#5F9C82'), 0.9, 0.8); }); B.p('M-14 -20H14L10.5 0H-10.5Z', B.lin(-14, 0, 14, 0, [[0, V[1]], [0.35, V[0]], [1, V[2]]])); B.k('M-14 -20H14L10.5 0H-10.5Z', V[3], 1.1); B.p(rrect(-16, -25, 32, 7, 2), V[0]); B.p(rrect(-16, -25, 32, 2.6, 1.3), V[1]); B.k(rrect(-16, -25, 32, 7, 2), V[3], 1.1); }, u);
+  // ---- desk lamp on a heavy round foot, springs along its arms
+  var ld = ph ? -1 : 1, lx = W * (ph ? 0.925 : 0.342), lk = ph ? 0.72 : u, lamp; foot(lx, 27 * lk); (function () {
+    var y0 = by + 4 * u, e0 = [0, -13], e1 = [-22, -122], e2 = [62, -176], la = 60 * Math.PI / 180, dxx = Math.cos(la), dyy = Math.sin(la); function arm(P) { P.k(seg(e0[0] - 3, e0[1], e1[0] - 3, e1[1]) + seg(e0[0] + 4, e0[1], e1[0] + 4, e1[1]) + seg(e1[0], e1[1] - 3, e2[0], e2[1] - 3) + seg(e1[0], e1[1] + 4, e2[0], e2[1] + 4), T[3], 4); }
+    function shade(P) { P.p('M-9 -4C-9 -12 9 -12 9 -4C14 4 30 18 33 44H-33C-30 18 -14 4 -9 -4Z', C.sh); }
+    M.g(lx + 9 * u, y0 + 9 * u - 8 * u, 0, function () { M.k(seg(e0[0], e0[1], e1[0], e1[1]) + seg(e1[0], e1[1], e2[0], e2[1]), C.sh, 9); M.g(e2[0], e2[1], la - Math.PI / 2, function () { shade(M); }); }, lk * ld, lk);
+    B.g(lx, y0, 0, function () {
+      B.p('M-25 0Q-26 -7 -14 -9Q0 -12 14 -9Q26 -7 25 0Z', B.lin(-25, 0, 25, 0, [[0, T[1]], [0.3, T[0]], [1, T[2]]])); B.k('M-25 0Q-26 -7 -14 -9Q0 -12 14 -9Q26 -7 25 0Z', T[3], 1.2); B.p(rrect(-7, -18, 14, 9, 2), ME[2]); B.k(rrect(-7, -18, 14, 9, 2), ME[3], 1);
+      arm(B); B.k(seg(e0[0] - 3, e0[1], e1[0] - 3, e1[1]) + seg(e0[0] + 4, e0[1], e1[0] + 4, e1[1]) + seg(e1[0], e1[1] - 3, e2[0], e2[1] - 3) + seg(e1[0], e1[1] + 4, e2[0], e2[1] + 4), T[0], 2.6); var sp = '', i, a = [-2, -26], b = [-13, -78], L = 13; for (i = 0; i <= L; i++) sp += (i ? 'L' : 'M') + PT(lerp(a[0], b[0], i / L) + (i % 2 ? 4 : -4), lerp(a[1], b[1], i / L)); a = [-10, -130]; b = [30, -156]; for (i = 0; i <= 10; i++) sp += (i ? 'L' : 'M') + PT(lerp(a[0], b[0], i / 10) + (i % 2 ? 1.6 : -1.6), lerp(a[1], b[1], i / 10) + (i % 2 ? 3.6 : -3.6)); B.k(sp, ME[2], 1.3); [e0, e1, e2].forEach(function (p) { B.p(circ(p[0], p[1], 6), BR[0]); B.k(circ(p[0], p[1], 6), BR[3], 1.1); B.p(circ(p[0], p[1], 2), BR[3]); });
+      B.g(e2[0], e2[1], la - Math.PI / 2, function () { if (dk) B.p(circ(0, 50, 74), B.rad(0, 50, 74, [[0, '#FFDFA0', 0.5], [0.3, '#FFCF86', 0.22], [0.62, '#FFC476', 0.07], [1, '#FFC476', 0]])); B.p(ell(0, 44, 33, 8), N('#FFF3CF', '#FFE9B8')); B.p(circ(0, 45, 10), N('#FFFDF2', '#FFFBE8')); var s = 'M-9 -4C-9 -12 9 -12 9 -4C14 4 30 18 33 44C24 38 -24 38 -33 44C-30 18 -14 4 -9 -4Z'; B.p(s, B.lin(-33, 0, 33, 0, [[0, V[2]], [0.3, V[0]], [0.55, V[1]], [0.75, V[0]], [1, V[2]]])); B.k(s, V[3], 1.3); B.k('M-32 42C-24 36 24 36 32 42', V[1], 1.6, 0.9); B.p(rrect(-7, -17, 14, 9, 3), V[2]); B.k(rrect(-7, -17, 14, 9, 3), V[3], 1.1); });
+    }, lk * ld, lk);
+  })();
+  // ---- a mug with pencils
+  if (!ph) { x = W * 0.408; foot(x, 17 * u); B.g(x, by + 5 * u, 0, function () { [[-7, -62, -0.12, BR], [1, -68, 0.03, R], [7, -58, 0.16, V]].forEach(function (q) { B.g(q[0], -20, q[2], function () { var h = q[1] + 20; B.p(rect(-2.6, h, 5.2, -h), q[3][0]); B.p(rect(-2.6, h, 1.8, -h), q[3][1]); B.p(poly([[-2.6, h], [0, h - 9], [2.6, h]]), WD[1]); B.p(poly([[-0.9, h - 6], [0, h - 9], [0.9, h - 6]]), INK); B.k(rect(-2.6, h, 5.2, -h), q[3][3], 0.9, 0.8); }); }); B.k('M12 -25C24 -26 24 -8 12 -9', K[3], 5.4); B.k('M12 -25C24 -26 24 -8 12 -9', K[0], 3.4); B.p('M-14 -34H14L13 -2Q13 0 10 0H-10Q-13 0 -13 -2Z', B.lin(-14, 0, 14, 0, [[0, K[1]], [0.35, K[0]], [1, K[2]]])); B.p(rect(-13.6, -24, 27.2, 5), C.cream, 0.85); B.k('M-14 -34H14L13 -2Q13 0 10 0H-10Q-13 0 -13 -2Z', K[3], 1.2); }, u); }
+  // ---- a little packing machine: parts go in at the top, ride out on the belt and drop into the tub
+  var cs = ph ? 0.68 : u, cv = {x0: W * (ph ? 0.575 : 0.482), x1: W * (ph ? 0.775 : 0.712), y: by + 4 * u - 30 * cs, s: cs}, gy = by + 4 * u; foot(cv.x0 - 22 * cs, 27 * cs); foot((cv.x0 + cv.x1) / 2, (cv.x1 - cv.x0) * 0.48, 0.2); foot(cv.x1 + 20 * cs, 21 * cs);
+  M.g(cv.x0 + 7 * u, gy + 2 * u, 0, function () { M.p('M-50 -84H4V0H-50ZM-54 -114H8L-6 -84H-40Z', C.sh); }, cs);
+  // belt: legs, side frame, rollers, belt
+  (function () { var L = (cv.x1 - cv.x0) / cs; B.g(cv.x0, gy, 0, function () { [16, L - 16].forEach(function (z) { B.p(rect(z - 3, -20, 6, 20), ME[2]); B.p(rrect(z - 8, -3, 16, 3, 1), ME[3]); B.p(rect(z - 3, -20, 2, 18), ME[1], 0.7); }); B.p(rrect(L * 0.42, -19, 30, 13, 3), R[0]); B.k(rrect(L * 0.42, -19, 30, 13, 3) + seg(L * 0.42 + 8, -17, L * 0.42 + 8, -8) + seg(L * 0.42 + 13, -17, L * 0.42 + 13, -8) + seg(L * 0.42 + 18, -17, L * 0.42 + 18, -8), R[3], 1.1); B.p(rrect(-6, -30, L + 6, 14, 7), N('#5B6470', '#232A33')); B.p(rrect(-2, -27, L - 1, 8, 4), T[0]); B.p(rrect(-2, -27, L - 1, 2.6, 1.3), T[1]); B.k(rrect(-2, -27, L - 1, 8, 4), T[3], 1); var r = ''; for (var i = 0; i < Math.floor(L / 16); i++) r += circ(9 + i * 16, -23, 2.6); B.p(r, ME[1]); B.k(r, ME[3], 1); }, cs); })();
+  if (!ANIM) (ph ? [[0.3, 0], [0.68, 1]] : [[0.2, 1], [0.48, 0], [0.76, 2]]).forEach(function (q) { B.g(lerp(cv.x0, cv.x1, q[0]), cv.y, 0, function () { engineering_part(B, q[1], C); }, cs); });
+  B.g(cv.x0, gy, 0, function () { // funnel with nuts and bolts, body with a gauge, a lamp and rubber strips over the way out
+    B.g(-34, -104, 0.3, function () { engineering_part(B, 1, C); }, 0.72); B.g(-12, -103, -0.4, function () { engineering_part(B, 1, C); }, 0.66); B.g(-23, -106, 0.9, function () { engineering_part(B, 2, C); }, 0.7); B.g(-40, -104, -0.7, function () { engineering_part(B, 2, C); }, 0.6); B.g(-3, -105, 0.5, function () { engineering_part(B, 2, C); }, 0.56);
+    B.p('M-54 -112H8L-6 -82H-40Z', B.lin(-54, 0, 8, 0, [[0, ME[1]], [0.4, ME[0]], [1, ME[2]]])); B.k('M-54 -112H8L-6 -82H-40Z', ME[3], 1.2); B.p(rrect(-57, -115, 68, 5, 2), ME[1]); B.k(rrect(-57, -115, 68, 5, 2), ME[3], 1.1);
+    B.p(rrect(-50, -84, 54, 84, 5), B.lin(-50, 0, 4, 0, [[0, K[1]], [0.2, K[0]], [0.8, K[0]], [1, K[2]]])); B.k(rrect(-50, -84, 54, 84, 5), K[3], 1.3); B.p(rect(-50, -14, 54, 6), K[2]); B.k(rrect(-44, -78, 32, 60, 3), K[2], 1.2, 0.8); B.p(circ(-28, -58, 13), BR[0]); B.p(circ(-28, -58, 10.6), C.cream); B.k(circ(-28, -58, 13), BR[3], 1.1); var t = ''; for (i = 0; i < 9; i++) { var q = (150 + i * 30) * Math.PI / 180; t += seg(-28 + 7.6 * Math.cos(q), -58 + 7.6 * Math.sin(q), -28 + 9.6 * Math.cos(q), -58 + 9.6 * Math.sin(q)); } B.k(t, INK, 1); B.k(pline(m2_arc(-28, -58, 8.6, 8.6, 350, 390, 4)), R[0], 1.8); B.k(seg(-28, -58, -24, -64.6), R[2], 1.6); B.p(circ(-28, -58, 1.7), INK);
+    B.p(circ(-38, -34, 3.4), R[2]); B.p(circ(-28, -34, 3.4), BR[2]); B.p(circ(-18, -34, 3.4), N('#3FA36E', '#5BD890')); B.k(circ(-38, -34, 3.4) + circ(-28, -34, 3.4) + circ(-18, -34, 3.4), K[3], 1); B.k(seg(-40, -24, -16, -24) + seg(-40, -21, -16, -21), K[3], 1.2, 0.8);
+    B.p(rrect(-8, -58, 13, 32, 2), INK); B.k('M-6 -56V-29M-3 -56V-30M0 -56V-29M3 -56V-30', N('#7D6A78', '#4A3E46'), 1.8); B.p(rect(-10, -61, 16, 4), K[3]);
+  }, cs);
+  B.g(cv.x1, gy, 0, function () { // the tub, with what is in it
+    B.g(10, -27, 0.2, function () { engineering_part(B, 1, C); }, 0.7); B.g(30, -26, -0.5, function () { engineering_part(B, 1, C); }, 0.66); B.g(21, -28, 1.1, function () { engineering_part(B, 2, C); }, 0.74); B.p('M-1 -32H42L38 -2Q38 0 35 0H5Q2 0 2 -2Z', B.lin(0, 0, 42, 0, [[0, BR[1]], [0.3, BR[0]], [1, BR[2]]])); B.k('M4 -21H37.4M5 -11H36.4', BR[2], 2, 0.8); B.k('M-1 -32H42L38 -2Q38 0 35 0H5Q2 0 2 -2Z', BR[3], 1.2); B.p(rrect(-3, -35, 47, 5, 2), BR[1]); B.k(rrect(-3, -35, 47, 5, 2), BR[3], 1.1);
+  }, cs);
+  // ---- steam engine: boiler over a burner, cylinder, crank and flywheel on one bed
+  var es = ph ? 0.66 : u, ex = ph ? 96 : W * 0.872, ey = by + 5 * u; foot(ex - 4 * es, 134 * es, 0.32); M.g(ex + 8 * u, ey + 2 * u, 0, function () { M.p('M-134 -78Q-134 -88 -124 -88H-54Q-42 -88 -42 -76V0H-134ZM-127 -140H-111V-80H-127ZM-32 -66H12V0H-32Z' + circ(78, -54, 38), C.sh); }, es);
+  B.g(ex, ey, 0, function () {
+    B.p(rrect(-140, -14, 270, 14, 2.5), B.lin(0, -14, 0, 0, [[0, WD[1]], [0.3, WD[0]], [1, WD[2]]])); B.k(rrect(-140, -14, 270, 14, 2.5), WD[3], 1.2); B.k('M-132 -6H-40M-20 -5H60M76 -7H124', WD[3], 0.9, 0.5); B.p(rrect(-134, -19, 258, 6, 1.5), ME[0]); B.p(rect(-133, -19, 256, 2), ME[1]); B.k(rrect(-134, -19, 258, 6, 1.5), ME[3], 1.1); [-128, -40, 24, 118].forEach(function (z) { B.p(rrect(z - 3, -22, 6, 4, 1), ME[2]); });
+    // burner with its glow, saddles
+    if (dk) B.p(ell(-88, -24, 52, 24), B.rad(-88, -24, 52, [[0, C.hot, 0.55], [1, C.hot, 0]])); B.p(rrect(-116, -36, 58, 18, 2), ME[3]); B.p(rect(-111, -32, 48, 10), '#5A1F14'); B.p('M-110 -22q3 -10 6 -3q3 -11 7 -1q4 -10 7 0q3 -9 7 0q3 -11 7 0q3 -8 7 0q3 -7 6 4Z', C.hot); B.p('M-107 -22q3 -5 5 0q4 -6 7 0q4 -5 7 0q4 -5 7 0q4 -6 7 0Z', '#FFE08A'); B.k('M-101 -32V-22M-91 -32V-22M-81 -32V-22M-71 -32V-22', ME[3], 1.6);
+    B.p('M-130 -19L-126 -40H-116L-116 -19ZM-60 -19V-40H-50L-46 -19Z', ME[2]); B.k('M-130 -19L-126 -40H-116L-116 -19ZM-60 -19V-40H-50L-46 -19Z', ME[3], 1.1);
+    // chimney, dome with safety valve, whistle, gauge: behind the boiler's round top
+    B.p('M-127 -84L-125 -132H-113L-111 -84Z', B.lin(-127, 0, -111, 0, [[0, ME[0]], [0.3, ME[1]], [1, ME[3]]])); B.k('M-127 -84L-125 -132H-113L-111 -84Z', ME[3], 1.2); B.p('M-129 -142H-109L-112 -131H-126Z', BR[0]); B.k('M-129 -142H-109L-112 -131H-126Z', BR[3], 1.1); B.p(rrect(-130, -144, 22, 4, 2), BR[1]); B.k(rrect(-130, -144, 22, 4, 2), BR[3], 0.9);
+    B.p('M-101 -84V-95Q-101 -103 -93 -103Q-85 -103 -85 -95V-84Z', B.lin(-101, 0, -85, 0, [[0, BR[1]], [0.4, BR[0]], [1, BR[2]]])); B.k('M-101 -84V-95Q-101 -103 -93 -103Q-85 -103 -85 -95V-84Z', BR[3], 1.1); B.p(rect(-94.6, -109, 3.2, 7), ME[2]); B.k('M-93 -109H-76', ME[3], 2); B.p(circ(-76, -107, 2.8), ME[2]); B.p(rect(-73.4, -98, 3, 14), BR[2]); B.p(rrect(-75, -106, 6.2, 10, 2), BR[0]); B.k(rrect(-75, -106, 6.2, 10, 2) + seg(-75, -99.4, -69, -99.4), BR[3], 0.9);
+    B.p(rect(-57.4, -94, 3, 10), BR[2]); B.p(circ(-56, -102, 11), BR[0]); B.p(circ(-56, -102, 8.8), C.cream); B.k(circ(-56, -102, 11), BR[3], 1.1); var t = ''; for (i = 0; i < 7; i++) { var q = (150 + i * 40) * Math.PI / 180; t += seg(-56 + 6 * Math.cos(q), -102 + 6 * Math.sin(q), -56 + 8 * Math.cos(q), -102 + 8 * Math.sin(q)); } B.k(t, INK, 0.9); B.k(seg(-56, -102, -53, -107), R[2], 1.4);
+    // steam pipe from the boiler to the valve chest
+    B.k('M-46 -80C-36 -96 -10 -94 -10 -72', K[3], 6.4); B.k('M-46 -80C-36 -96 -10 -94 -10 -72', K[0], 4.4); B.k('M-46 -82C-36 -97 -11 -95 -11 -74', K[1], 1.3);
+    B.p('M-138 -74Q-138 -88 -126 -88H-52Q-40 -88 -40 -74V-48Q-40 -34 -52 -34H-126Q-138 -34 -138 -48Z', B.lin(0, -88, 0, -34, [[0, K[2]], [0.16, K[1]], [0.3, K[1]], [0.5, K[0]], [0.85, K[2]], [1, K[3]]])); B.k('M-138 -74Q-138 -88 -126 -88H-52Q-40 -88 -40 -74V-48Q-40 -34 -52 -34H-126Q-138 -34 -138 -48Z', K[3], 1.3); [-122, -92, -62].forEach(function (z) { B.p(rect(z, -88, 6, 54), B.lin(0, -88, 0, -34, [[0, BR[2]], [0.2, BR[1]], [0.5, BR[0]], [1, BR[3]]])); B.k(seg(z, -88, z, -34) + seg(z + 6, -88, z + 6, -34), BR[3], 0.8); }); var rv = ''; for (i = 0; i < 6; i++) rv += circ(-133, -80 + i * 7.6, 1) + circ(-46, -80 + i * 7.6, 1); B.p(rv, K[3]);
+    B.p(rrect(-81, -76, 7, 28, 3), BR[2]); B.p(rrect(-79.4, -73, 3.8, 22, 1.8), N('#E6F6FA', '#B7D8DE')); B.p(rect(-79.4, -62, 3.8, 11), '#4FA6D0');
+    // cylinder on its stand, valve chest, slide bars, bearing of the flywheel
+    B.p('M-30 -19L-24 -44H4L10 -19Z', T[2]); B.k('M-30 -19L-24 -44H4L10 -19Z', T[3], 1.2); B.p(rrect(-25, -76, 32, 12, 2), T[0]); B.k(rrect(-25, -76, 32, 12, 2), T[3], 1.2); B.p(rrect(-33, -68, 44, 28, 4), B.lin(0, -68, 0, -40, [[0, T[1]], [0.35, T[0]], [1, T[2]]])); B.k(rrect(-33, -68, 44, 28, 4), T[3], 1.2); B.k('M-24 -68V-40M-16 -68V-40M-8 -68V-40M0 -68V-40', T[3], 1, 0.5); [[-37, 5], [8, 5]].forEach(function (z) { B.p(rrect(z[0], -71, z[1], 34, 1.5), BR[0]); B.k(rrect(z[0], -71, z[1], 34, 1.5), BR[3], 1.1); });
+    B.k('M13 -63H52M13 -45H52', ME[3], 3.8); B.k('M13 -63.4H52M13 -45.4H52', ME[0], 2.2); B.p('M49 -66H54V-19H49Z', ME[2]); B.k('M49 -66H54V-19H49Z', ME[3], 1); B.p('M60 -19L74 -60H82L96 -19H86L78 -46L70 -19Z', T[0]); B.k('M60 -19L74 -60H82L96 -19H86L78 -46L70 -19Z', T[3], 1.2);
+    if (!ANIM) engineering_rig(B, 0.7, C);
+  }, es);
+  // the robot walks on the bench (on the phone: along the sill)
+  var bot = ph ? {y: sl + 3 * u, x0: W * 0.17, x1: W * 0.6, s: 0.4} : {y: by + 5 * u, x0: 46 * u, x1: Math.min(W * 0.27, 352 * u), s: u * 0.95}; if (!ANIM) { x = lerp(bot.x0, bot.x1, ph ? 0.3 : 0.42); if (!ph) foot(x, 22 * u); B.g(x, bot.y, 0, function () { engineering_bot(B, 0.9, 0.5, 0.3, C); }, bot.s); }
+  if (ANIM) { ANIM.u = u; ANIM.ph = ph; ANIM.by = by; ANIM.gears = G; ANIM.panes = panes; ANIM.view = {x0: gx0, x1: gx1, y1: gy1, yd: yd, bw: bw, th: th, brs: brs, wv: wv, gl: gl, c: N('#E0604C', '#6A3A50')}; ANIM.ck = ck; ANIM.run = run; ANIM.cv = cv; ANIM.eng = [ex, ey, es]; ANIM.bot = bot; ANIM.bulbs = bulbs; }
+  return {sky: sky, far: far, mid: mid, near: near};
 };
 
 // 3. Sunny Classroom
@@ -20018,58 +20103,6 @@ function m2_at(P, s) { var L = P.L, p = P.p; s = Math.max(0, Math.min(L[L.length
 UIC.compsci = {L: ['#2F8A72', '#1D5E4D', 'rgba(255,255,255,0.84)', '#12302A', '#4D6B63', '#1B7F66', '#1B7F66', '#25967A', '#FFFFFF'], D: ['#123544', '#081B24', 'rgba(10,30,40,0.78)', '#E3F6F3', '#9CC2BC', '#5FE6D2', '#5FE6D2', '#9AF0E2', '#062027']};
 
 // Gear Works: gears turn slowly and mesh, a little steam engine ticks over
-var m2_E_engineering = function (A, v, dk) {
-  var W = v.bw, H = v.bh, C = A.col, th = 0, ang = 0, mom = -99, puffs = [], nextPuff = 1.5, motes = [], trainT0 = 3, trainX = -999;
-  var gears = A.gears.map(function (g) { var o = m2_gearGeo(g.N, g.P), hp = new Path2D(); o.holes.forEach(function (h) { hp.addPath(new Path2D(poly(h))); }); return {g: g, o: o, body: new Path2D(poly(o.body)), holes: hp, bolt: new Path2D(poly(o.bolt))}; });
-  var clip = new Path2D(); A.panes.forEach(function (r) { clip.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); });
-  var Bw = A.bridge, Wn = A.win, E = A.eng, Lm = A.lamp, ph = A.ph;
-  var puffS = m2_spr(dk ? 'rgba(235,225,215,0.5)' : 'rgba(255,255,255,0.85)', 20), glowS = m2_spr('rgba(255,190,110,0.5)', 60), lampS = m2_spr('rgba(255,214,150,0.9)', 16), bulbS = m2_spr('rgba(255,200,120,0.45)', 40), moteS = m2_spr(dk ? 'rgba(255,220,170,0.7)' : 'rgba(255,250,230,0.9)', 3);
-  var k2 = 2, tw = Wn.gx1 - Wn.gx0 + 80, tcv = document.createElement('canvas'); tcv.width = Math.ceil(tw * k2); tcv.height = Math.ceil((Bw.th + 20) * k2);
-  (function () { var g = tcv.getContext('2d'); g.scale(k2, k2); g.translate(-(Wn.gx0 - 40), -(Bw.yd - Bw.th - 10)); g.filter = 'blur(1.2px)'; g.strokeStyle = C.bridge; g.lineWidth = ph ? 2.2 : 2.8; g.lineCap = 'round'; g.stroke(new Path2D(Bw.truss)); })();
-  var cars = ph ? 3 : 4, cl = Bw.bpw * 1.15, chh = Bw.th * 0.48, trCv = document.createElement('canvas'); trCv.width = Math.ceil((cars * (cl + 4) + 20) * k2); trCv.height = Math.ceil((chh + 14) * k2);
-  (function () { var g = trCv.getContext('2d'); g.scale(k2, k2); g.filter = 'blur(0.8px)'; var body = dk ? '#3A3550' : '#D96C4C', roof = dk ? '#2A2640' : '#B5543A', win = dk ? '#FFD58A' : '#F6EBD8';
-    for (var i = 0; i < cars; i++) { var x = 6 + i * (cl + 4), y = 5; g.fillStyle = body; g.beginPath(); if (i === cars - 1) { g.moveTo(x, y + chh); g.lineTo(x, y + 3); g.quadraticCurveTo(x, y, x + 4, y); g.lineTo(x + cl - chh * 0.5, y); g.quadraticCurveTo(x + cl, y + chh * 0.2, x + cl, y + chh); } else { g.rect(x, y, cl, chh); } g.fill(); g.fillStyle = roof; g.fillRect(x, y, cl - (i === cars - 1 ? chh * 0.5 : 0), chh * 0.16);
-      g.fillStyle = win; for (var w = 0; w < (i === cars - 1 ? 2 : 3); w++) g.fillRect(x + 4 + w * (cl - 8) / 3, y + chh * 0.32, (cl - 8) / 3 - 3, chh * 0.3); } })();
-  function trainW() { return cars * (cl + 4) + 12; }
-  for (var i = 0; i < (ph ? 10 : 18); i++) motes.push({u: Math.random(), v: Math.random(), s: 0.5 + Math.random(), ph: Math.random() * 6.28});
-  var beamCv = null;
-  function makeBeam() { var k = 0.5, c = document.createElement('canvas'); c.width = Math.ceil(W * k); c.height = Math.ceil(H * k); var g = c.getContext('2d'); g.scale(k, k); g.filter = 'blur(10px)'; var gr = g.createLinearGradient(0, Wn.gy1, 0, A.by); gr.addColorStop(0, 'rgba(255,248,225,0.3)'); gr.addColorStop(1, 'rgba(255,248,225,0)'); g.fillStyle = gr; g.fill(new Path2D(poly(A.beam))); return c; }
-  return {
-    step: function (dt, t, f) {
-      var T = t - mom, boost = m2_env(T, 0, 1.4, 3.6, 5.8);
-      th += dt * f.s * (1 + 7 * boost); ang += dt * f.s * (1.1 + 9 * boost);
-      nextPuff -= dt * f.s * (1 + 6 * boost); if (nextPuff <= 0) { nextPuff = boost > 0.2 ? 0.7 : 4 + Math.random() * 3; puffs.push({x: E.chim[0], y: E.chim[1], t0: t, big: boost > 0.2 ? 1 : 0, dx: 10 + Math.random() * 18}); if (boost > 0.3) puffs.push({x: E.exh[0], y: E.exh[1], t0: t, big: 0.6, dx: -10 - Math.random() * 6}); }
-      puffs = puffs.filter(function (p) { return t - p.t0 < 3.2; });
-      if (t > trainT0) { trainX = Wn.gx0 - trainW() - 20 + (t - trainT0) * (ph ? 66 : 90) * f.s; if (trainX > Wn.gx1 + 30) { trainT0 = t + 9 + Math.random() * 9; trainX = -999; } }
-    },
-    draw: function (ca, cb, t, f) {
-      var i;
-      ca.save(); ca.clip(clip);
-      ca.lineCap = 'round'; ca.lineWidth = 1.4; ca.strokeStyle = dk ? 'rgba(255,210,140,0.35)' : 'rgba(255,255,255,0.6)';
-      ca.globalAlpha = 0.6 + 0.4 * Math.sin(t * 0.9 * f.s); ca.save(); ca.translate(Math.sin(t * 0.3 * f.s) * 6, 0); ca.stroke(A.rfP || (A.rfP = new Path2D(Bw.rf))); ca.restore(); ca.globalAlpha = 1;
-      if (trainX > -900) { ca.drawImage(trCv, trainX, Bw.yd - chh - 6, trCv.width / k2, trCv.height / k2); ca.drawImage(tcv, Wn.gx0 - 40, Bw.yd - Bw.th - 10, tcv.width / k2, tcv.height / k2); }
-      if (dk) Bw.lamps.forEach(function (l, j) { ca.globalAlpha = 0.6 + 0.4 * Math.sin(t * 1.3 * f.s + j * 2); m2_stamp(ca, lampS, l[0], l[1] - Bw.th * 0.15, 10); }); ca.globalAlpha = 1;
-      if (!dk) { ca.fillStyle = 'rgba(255,255,255,0.35)'; ca.strokeStyle = 'rgba(255,255,255,0.35)'; ca.lineWidth = 3; ca.beginPath(); var gw = Wn.gx1 - Wn.gx0, gh = Wn.gy1 - Wn.gy0; ca.moveTo(Wn.gx0 + gw * 0.08, Wn.gy0 + gh * 0.42); ca.lineTo(Wn.gx0 + gw * 0.24, Wn.gy0 + gh * 0.1); ca.moveTo(Wn.gx0 + gw * 0.62, Wn.gy0 + gh * 0.96); ca.lineTo(Wn.gx0 + gw * 0.8, Wn.gy0 + gh * 0.62); ca.stroke(); }
-      ca.restore();
-      gears.forEach(function (G) { var g = G.g, a = g.ph + g.w * th; ca.save(); ca.translate(g.x, g.y); ca.rotate(a); ca.fillStyle = g.col; ca.fill(G.body); ca.fillStyle = C.hole; ca.fill(G.holes); ca.fillStyle = C.dark; ca.fill(G.bolt); ca.restore();
-        ca.strokeStyle = C.shade; ca.lineWidth = 2; ca.beginPath(); ca.arc(g.x, g.y, G.o.ri - 3, 0, 7); ca.stroke(); ca.strokeStyle = C.light; ca.lineWidth = 2; ca.beginPath(); ca.arc(g.x, g.y, G.o.rh * 0.85, 3.5, 5.6); ca.stroke(); ca.beginPath(); ca.arc(g.x, g.y, G.o.ro - 3, 3.6, 4.8); ca.stroke(); });
-      if (!dk) { if (!beamCv) beamCv = makeBeam(); ca.globalAlpha = 0.85 + 0.15 * Math.sin(t * 0.4); ca.drawImage(beamCv, 0, 0, W, H); ca.globalAlpha = 1; }
-      else { ca.globalAlpha = 0.85 + 0.08 * Math.sin(t * 2.1) ; m2_stamp(ca, glowS, Lm.x + Lm.dx * 70, Lm.y + Lm.dy * 70, 190); ca.globalAlpha = 1; }
-      var b = A.beam; motes.forEach(function (m, j) { var u = (m.u + t * 0.012 * m.s * f.s) % 1, vv = (m.v + Math.sin(t * 0.3 + m.ph) * 0.03 + 1) % 1, top = [b[0][0] + (b[1][0] - b[0][0]) * u, b[0][1]], bot = [b[3][0] + (b[2][0] - b[3][0]) * u, b[3][1]];
-        if (dk) { top = [Lm.x + (u - 0.5) * 120, Lm.y + 20]; bot = [Lm.x + Lm.dx * 160 + (u - 0.5) * 220, A.by - 10]; } var x = top[0] + (bot[0] - top[0]) * vv, y = top[1] + (bot[1] - top[1]) * vv; cb.globalAlpha = 0.5 + 0.5 * Math.sin(t * 0.8 + m.ph); m2_stamp(cb, moteS, x, y, 2.2 * m.s); }); cb.globalAlpha = 1;
-      var cs = E.s, cp = [E.fx + E.rc * Math.cos(ang), E.fy + E.rc * Math.sin(ang)], xc = cp[0] - Math.sqrt(E.rod * E.rod - Math.pow(cp[1] - E.fy, 2));
-      cb.fillStyle = C.steel; cb.fillRect(E.cylX, E.fy - 2 * cs, xc - E.cylX, 4 * cs);
-      cb.save(); cb.translate(E.fx, E.fy); cb.rotate(ang); cb.beginPath(); cb.arc(0, 0, E.rf, 0, 7); cb.arc(0, 0, E.rf - 6 * cs, 0, 7, true); cb.fill(); for (i = 0; i < 6; i++) { cb.save(); cb.rotate(i * Math.PI / 3); cb.fillRect(0, -2.2 * cs, E.rf - 4 * cs, 4.4 * cs); cb.restore(); } cb.restore();
-      cb.strokeStyle = C.light; cb.lineWidth = 2; cb.beginPath(); cb.arc(E.fx, E.fy, E.rf - 2 * cs, 3.6, 4.9); cb.stroke();
-      cb.fillStyle = C.brass; cb.beginPath(); cb.arc(E.fx, E.fy, 7 * cs, 0, 7); cb.fill();
-      cb.save(); cb.translate(xc, E.fy); cb.rotate(Math.atan2(cp[1] - E.fy, cp[0] - xc)); cb.fillStyle = C.steel; cb.fillRect(0, -2.5 * cs, E.rod, 5 * cs); cb.restore();
-      cb.fillStyle = C.brass; cb.fillRect(xc - 5 * cs, E.fy - 6 * cs, 10 * cs, 12 * cs); cb.beginPath(); cb.arc(cp[0], cp[1], 3.5 * cs, 0, 7); cb.fill();
-      puffs.forEach(function (p) { var k = (t - p.t0) / 3.2, e = 1 - Math.pow(1 - k, 2), r = (10 + e * (p.big ? 46 : 26)) * cs, x = p.x + p.dx * e * 3 + Math.sin(k * 5 + p.t0) * 5, y = p.y - e * (p.big ? 150 : 80) * cs; cb.globalAlpha = Math.min(1, k * 8) * (1 - k) * (p.big ? 0.6 : 0.6); m2_stamp(cb, puffS, x, y, r); m2_stamp(cb, puffS, x - r * 0.45, y + r * 0.2, r * 0.7); m2_stamp(cb, puffS, x + r * 0.45, y + r * 0.15, r * 0.75); }); cb.globalAlpha = 1;
-      if (dk) { cb.save(); cb.globalCompositeOperation = 'lighter'; cb.globalAlpha = 0.9; m2_stamp(cb, bulbS, Lm.x, Lm.y, 44); cb.restore(); cb.fillStyle = 'rgba(255,224,170,0.9)'; cb.fill(Lm.openP || (Lm.openP = new Path2D(Lm.open))); }
-    },
-    finish: function (t) { mom = t; nextPuff = 0; }
-  };
-};
 
 UIC.engineering = {L: ['#3E5F86', '#26405F', 'rgba(255,253,250,0.84)', '#2A2018', '#6E5E50', '#AE5A24', '#AE5A24', '#C9782E', '#FFFFFF'], D: ['#1E2A3C', '#0E1420', 'rgba(30,24,20,0.8)', '#F6EEE6', '#BEAE9E', '#F2A65A', '#F2A65A', '#F6C08A', '#2A1606']};
 
@@ -20227,83 +20260,61 @@ ENGINES.compsci = function (A, v, dk) {
 };
 
 // - Gear Works life
-function m2_tinbot(c, x, y, s, t, dir, hop, happy, col, shc) {
-  var st = Math.sin(t * 7), lift = Math.max(0, st) * s * 0.06, lift2 = Math.max(0, -st) * s * 0.06;
-  // its shadow falls on the wall behind, down and to the right like the gears' (the bench top hides the part below its feet);
-  // one path filled once, so the see-through shadow doesn't darken where the parts overlap
-  c.save(); c.beginPath(); c.rect(x - s * 2, y - s * 3, s * 4, s * 3); c.clip(); c.fillStyle = shc || 'rgba(30,90,80,0.2)'; c.translate(x + 6, y - hop + 8); c.scale(dir, 1); c.beginPath();
-  var sw0 = Math.sin(t * 7) * 0.5, box = function (x0, y0, w0, h0, r0) { if (c.roundRect) c.roundRect(x0, y0, w0, h0, r0); else c.rect(x0, y0, w0, h0); }, arm = function (x0, sgn) { var ex = x0 + sgn * Math.sin(sw0) * s * 0.25, ey = -s * 0.8 + Math.cos(sw0) * s * 0.25, ux = ex - x0, uy = ey + s * 0.8, l = Math.hypot(ux, uy) || 1, nx = -uy / l * s * 0.04, ny = ux / l * s * 0.04, q = [[x0 + nx, -s * 0.8 + ny], [ex + nx, ey + ny], [ex - nx, ey - ny], [x0 - nx, -s * 0.8 - ny]];
-      if ((q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[1][1] - q[0][1]) * (q[2][0] - q[0][0]) < 0) q.reverse(); c.moveTo(q[0][0], q[0][1]); for (var j = 1; j < 4; j++) c.lineTo(q[j][0], q[j][1]); c.closePath(); };
-  box(-s * 0.3, -s * 0.42 - lift, s * 0.2, s * 0.42, s * 0.05); box(s * 0.1, -s * 0.42 - lift2, s * 0.2, s * 0.42, s * 0.05); box(-s * 0.4, -s * 1.02, s * 0.8, s * 0.62, s * 0.1); box(-s * 0.34, -s * 1.5, s * 0.68, s * 0.5, s * 0.14); box(-s * 0.02, -s * 1.72, s * 0.04, s * 0.24, 0); arm(s * 0.36, 1); arm(-s * 0.36, -1);
-  c.fill('nonzero'); c.restore();
-  y -= hop;
-  c.save(); c.translate(x, y); c.scale(dir, 1);
-  c.fillStyle = '#5DB6C6'; m2_rr(c, -s * 0.3, -s * 0.42 - lift, s * 0.2, s * 0.42, s * 0.05); c.fill(); m2_rr(c, s * 0.1, -s * 0.42 - lift2, s * 0.2, s * 0.42, s * 0.05); c.fill();
-  c.fillStyle = '#3A2E40'; m2_rr(c, -s * 0.34, -s * 0.06 - lift, s * 0.28, s * 0.08, s * 0.03); c.fill(); m2_rr(c, s * 0.06, -s * 0.06 - lift2, s * 0.28, s * 0.08, s * 0.03); c.fill();
-  c.save(); c.translate(-s * 0.46, -s * 0.72); c.scale(Math.cos(t * 4), 1); c.fillStyle = '#F6B93C'; m2_oval(c, 0, -s * 0.1, s * 0.07, s * 0.1); m2_oval(c, 0, s * 0.1, s * 0.07, s * 0.1); c.restore(); c.fillStyle = '#F6B93C'; c.fillRect(-s * 0.46, -s * 0.75, s * 0.08, s * 0.06);
-  var sw = Math.sin(t * 7) * 0.5; c.strokeStyle = '#5DB6C6'; c.lineWidth = s * 0.08; c.lineCap = 'round'; c.beginPath(); c.moveTo(s * 0.36, -s * 0.8); c.lineTo(s * 0.36 + Math.sin(sw) * s * 0.25, -s * 0.8 + Math.cos(sw) * s * 0.25); c.moveTo(-s * 0.36, -s * 0.8); c.lineTo(-s * 0.36 - Math.sin(sw) * s * 0.25, -s * 0.8 + Math.cos(sw) * s * 0.25); c.stroke();
-  c.fillStyle = col; m2_rr(c, -s * 0.4, -s * 1.02, s * 0.8, s * 0.62, s * 0.1); c.fill(); c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(-s * 0.32, -s * 0.96, s * 0.1, s * 0.5);
-  c.fillStyle = '#F6B93C'; m2_dot(c, 0, -s * 0.72, s * 0.11); c.fillStyle = '#3A2E40'; c.save(); c.translate(0, -s * 0.72); c.rotate(t * 2); c.fillRect(-s * 0.015, -s * 0.09, s * 0.03, s * 0.09); c.restore();
-  c.fillStyle = '#C9D6E0'; m2_rr(c, -s * 0.34, -s * 1.5, s * 0.68, s * 0.5, s * 0.14); c.fill();
-  c.strokeStyle = '#8A96A4'; c.lineWidth = s * 0.04; c.beginPath(); c.moveTo(0, -s * 1.5); c.lineTo(0, -s * 1.66); c.stroke(); c.fillStyle = Math.sin(t * 3) > 0 ? '#F2625A' : '#F6B93C'; m2_dot(c, 0, -s * 1.68, s * 0.06);
-  m2_face(c, s * 0.04, -s * 1.27, s * 0.3, '#3A2E40', m2_blinkAt(t, 2.1), happy);
-  c.restore();
-}
-function m2_bird(c, x, y, s, t, dir, flap, col) {
-  c.save(); c.translate(x, y); c.scale(dir, 1);
-  c.fillStyle = col; c.beginPath(); c.moveTo(-s * 0.6, -s * 0.55); c.lineTo(-s * 1.15, -s * 0.85); c.lineTo(-s * 1.05, -s * 0.45); c.fill();
-  m2_oval(c, 0, -s * 0.5, s * 0.7, s * 0.5); m2_dot(c, s * 0.48, -s * 0.95, s * 0.36);
-  c.fillStyle = '#FFF1DC'; m2_oval(c, s * 0.15, -s * 0.3, s * 0.4, s * 0.26);
-  c.fillStyle = 'rgba(0,0,0,0.18)'; c.save(); c.translate(-s * 0.1, -s * 0.6); c.rotate(-0.3 - flap * 1.2); m2_oval(c, -s * 0.2, 0, s * 0.42, s * 0.2); c.restore();
-  c.fillStyle = '#F6B93C'; c.beginPath(); c.moveTo(s * 0.8, -s * 1.0); c.lineTo(s * 1.08, -s * 0.92); c.lineTo(s * 0.8, -s * 0.84); c.fill();
-  c.fillStyle = '#2A1E24'; m2_dot(c, s * 0.6, -s * 1.02, s * 0.07); c.fillStyle = 'rgba(255,120,150,0.5)'; m2_oval(c, s * 0.58, -s * 0.84, s * 0.1, s * 0.06);
-  c.strokeStyle = '#E58A3A'; c.lineWidth = s * 0.06; c.beginPath(); c.moveTo(-s * 0.1, -s * 0.05); c.lineTo(-s * 0.12, 0); c.moveTo(s * 0.12, -s * 0.05); c.lineTo(s * 0.1, 0); c.stroke();
-  c.restore();
-}
-function m2_L_engineering(A, v, dk) {
-  var W = v.bw, H = v.bh, Lf = A.life, C = A.col, mom = -99, bot = {x: (Lf.rb.x0 + Lf.rb.x1) / 2, dir: 1, wait: 0}, items = [], nextItem = 0, cuckoo = -99, nextCuckoo = 14, marble = 0, ring = -99, wheelA = 0;
-  var spar = {x: Lf.sill.x0 + (Lf.sill.x1 - Lf.sill.x0) * 0.7, dir: -1, hop: 0, next: 1.5, away: -1, fly: null}, sparks = [], conf = [];
-  var g0 = A.gears[0], g0o = m2_gearGeo(g0.N, g0.P), glowS = m2_spr('rgba(255,200,120,0.75)', 10);
-  var R = Lf.run, runP = null; if (R) runP = {p: R.pts.concat(R.pipe.slice(1)), L: null}; if (runP) runP.L = m2_len(runP.p); var runLen = runP ? runP.L[runP.L.length - 1] : 0, railLen = runP ? m2_len(R.pts)[R.pts.length - 1] : 0, bellS = runP ? m2_len(R.pts.slice(0, 10))[9] : 0;
-  for (var i = 0; i < 3; i++) items.push({u: i / 3, k: 1 + i});
+function engineering_life(A, v, dk) {
+  var u = A.u, C = engineering_C(dk), V = A.view, th = 0, ang = 0, mom = -99, i, pens = [], G, trainT = 4, trainX = null, puffs = [], nextPuff = 1, fly = [], flyN = 0, cuckoo = -99, nextCuckoo = 16, ring = -99, bot = {x: lerp(A.bot.x0, A.bot.x1, 0.4), d: 1, w: 0, k: 0, wait: 0}, items = [{u: 0.12, k: 1}, {u: 0.4, k: 0}, {u: 0.68, k: 2}], cv = A.cv, cs = cv.s, gy = A.by + 4 * u, E = A.eng;
+  function pen(c) { for (var j = 0; j < pens.length; j++) if (pens[j][0] === c) return pens[j][1]; var p = engineering_pen(null, c); pens.push([c, p]); return p; }
+  function spr(x0, y0, w, h, k, fn) { var o = m1_off(w, h, k); o.o.translate(-x0, -y0); fn(engineering_pen(null, o.o)); return {c: o.cv, x: x0, y: y0, w: w, h: h}; }
+  function put(c, s, x, y, a, z) { c.save(); c.translate(x, y); if (a) c.rotate(a); if (z) c.scale(z, z); c.drawImage(s.c, s.x, s.y, s.w, s.h); c.restore(); }
+  // every wheel is drawn once and then only turned: its top, its dark side (also its shadow on the wall), the light that stays put
+  G = A.gears.map(function (g) { var r = g.geo.ro + 3, c = C[g.c]; return {g: g, top: spr(-r, -r, 2 * r, 2 * r, 2, function (P) { engineering_gear(P, g.geo, c, C); }), back: spr(-r, -r, 2 * r, 2 * r, 1.5, function (P) { P.p(g.geo.d + g.geo.h, c[3], null, 1); }), sh: spr(-r, -r, 2 * r, 2 * r, 1, function (P) { P.p(g.geo.d + g.geo.h, C.sh, null, 1); }), li: spr(-r, -r, 2 * r, 2 * r, 1.5, function (P) { engineering_shine(P, g.geo, c); })}; });
+  var clip = new Path2D(); A.panes.forEach(function (r) { clip.rect(r[0], r[1], r[2] - r[0], r[3] - r[1]); });
+  var train = spr(-4, -26, 200, 30, 2 * u, function (P) { engineering_train(P, 44, 21, 4, dk); }), tl = 188 * u, truss = spr(V.x0 - 4, V.yd - V.th - 8, V.x1 - V.x0 + 8, V.th + 14, 2, function (P) { V.brs.forEach(function (b) { engineering_truss(P, b, V.yd, V.bw, V.th, 6, V.c, 2.7 * u); }); P.p(rect(V.x0 - 6, V.yd + 2 * u, V.x1 - V.x0 + 12, 4 * u), dk ? '#4A2A42' : '#C8503F'); });
+  var part = [0, 1, 2].map(function (k) { return spr(-14, -28, 28, 30, 2.4 * cs, function (P) { engineering_part(P, k, C); }); }), balls = A.run ? ENGINEERING_MC.map(function (c) { return spr(-7, -7, 14, 14, 3 * A.run.s, function (P) { engineering_marble(P, 0, 0, 6, c); }); }) : [];
+  var puffS = m2_spr(dk ? 'rgba(214,220,232,0.5)' : 'rgba(255,255,255,0.9)', 24), glowS = m2_spr('rgba(255,206,130,0.7)', 12), wave = new Path2D(V.wv), glass = new Path2D(V.gl), R = A.run ? {p: A.run.p, L: m2_len(A.run.p)} : null, rl = R ? R.L[R.L.length - 1] : 0, mar = 0, bellAt = R ? R.L[10] : 0;
+  function puff(x, y, t, big, dx) { puffs.push({x: x, y: y, t: t, b: big, d: dx, p: Math.random() * 6}); }
   return {
     step: function (dt, t, f) {
-      var M = t - mom, boost = m2_env(M, 0, 0.6, 3.6, 5.4), sp = f.s * (1 + boost * 2.5);
-      if (bot.wait > 0) bot.wait -= dt; else { bot.x += bot.dir * 16 * Lf.rb.s / 40 * sp * dt; if (bot.x > Lf.rb.x1) { bot.x = Lf.rb.x1; bot.dir = -1; bot.wait = 1.2; } if (bot.x < Lf.rb.x0) { bot.x = Lf.rb.x0; bot.dir = 1; bot.wait = 1.2; } }
-      items.forEach(function (it) { it.u += dt * 0.05 * sp; if (it.u > 1) { it.u -= 1; it.k = 1 + Math.floor(Math.random() * 3); } });
-      nextCuckoo -= dt * f.s; if (nextCuckoo <= 0) { cuckoo = t; nextCuckoo = 22 + Math.random() * 22; }
-      if (runP) { var prev = marble; var onRail = marble < railLen; marble += dt * (onRail ? 110 + 120 * Math.min(1, marble / Math.max(1, railLen)) : 520) * sp; if (prev < bellS && marble >= bellS) { ring = t; for (var j = 0; j < 6; j++) sparks.push({x: R.bell[0], y: R.bell[1], vx: (Math.random() - 0.7) * 90, vy: -40 - Math.random() * 80, t0: t}); } if (marble > runLen) marble -= runLen; var mp = m2_at(runP, marble); if (Math.hypot(mp[0] - R.wheel[0], mp[1] - R.wheel[1] - 18) < 30) wheelA += dt * 14; else wheelA += dt * 0.3; }
-      m2_confStep(conf, dt, t); sparks.forEach(function (s2) { s2.vy += 160 * dt; s2.x += s2.vx * dt; s2.y += s2.vy * dt; }); sparks = sparks.filter(function (s2) { return t - s2.t0 < 1.2; });
+      var T = t - mom, bo = m2_env(T, 0, 1, 4, 6), sp = f.s, j; th += dt * sp * (1 + 6 * bo); ang += dt * sp * (1.5 + 8 * bo);
+      nextPuff -= dt * sp * (1 + 5 * bo); if (nextPuff <= 0) { nextPuff = 1.5 + Math.random() * 0.9; puff(E[0] - 119 * E[2], E[1] - 145 * E[2], t, bo > 0.2 ? 1 : 0, 8 + Math.random() * 14); if (bo > 0.3) puff(E[0] - 72 * E[2], E[1] - 107 * E[2], t, 0.5, -6 + Math.random() * 12); }
+      puffs = puffs.filter(function (p) { return t - p.t < 3.4; });
+      if (trainX == null) { trainT -= dt * sp; if (trainT <= 0) trainX = V.x0 - tl - 10; } else { trainX += dt * sp * (58 + 60 * bo) * u; if (trainX > V.x1 + 10) { trainX = null; trainT = 9 + Math.random() * 9; } }
+      items.forEach(function (q) { q.u += dt * sp * 0.055 * (1 + 2 * bo); if (q.u > 1) { q.u -= 1; q.k = Math.floor(Math.random() * 3); } });
+      nextCuckoo -= dt * sp; if (nextCuckoo <= 0) { cuckoo = t; nextCuckoo = 26 + Math.random() * 20; }
+      if (R) { var a = mar; mar += dt * sp * 74 * u * (1 + 1.6 * bo); for (j = 0; j < 5; j++) { var s0 = (a + j * rl / 5) % rl, s1 = (mar + j * rl / 5) % rl; if (s0 < bellAt && s1 >= bellAt) ring = t; } }
+      if (bot.wait > 0) { bot.wait -= dt * sp; if (bot.wait <= 0) bot.d = -bot.d; } else { var st = dt * sp * (1 + 1.4 * bo); bot.x += bot.d * st * 30 * A.bot.s; bot.w += st * 7; if ((bot.d > 0 && bot.x > A.bot.x1) || (bot.d < 0 && bot.x < A.bot.x0)) bot.wait = 1.1; } bot.k += dt * sp * (2.4 + 6 * bo);
+      // the finish: the machine runs over and throws nuts, bolts and boxes out of its funnel; they hop once on the bench and fall off its front edge
+      while (flyN > 0 && T > (26 - flyN) * 0.13) { flyN--; fly.push({x: cv.x0 + (-36 + Math.random() * 26) * cs, y: gy - 112 * cs, vx: (Math.random() - 0.5) * 330 * cs, vy: -(300 + Math.random() * 230) * cs, a: Math.random() * 6, va: (Math.random() - 0.5) * 9, k: flyN % 5 === 0 ? 0 : 1 + flyN % 2, n: 0, z: 0.8 + Math.random() * 0.3}); }
+      fly.forEach(function (p) { p.vy += 560 * cs * dt; p.x += p.vx * dt; p.y += p.vy * dt; p.a += p.va * dt; if (!p.n && p.vy > 0 && p.y > A.by + 1 * u) { p.n = 1; p.y = A.by + 1 * u; p.vy *= -0.36; p.vx *= 0.7; p.va *= 0.6; } }); fly = fly.filter(function (p) { return p.y < v.bh + 40; });
     },
     draw: function (ca, cb, t, f) {
-      var M = t - mom, happy = M >= 0 && M < 5.5, i;
-      ca.fillStyle = dk ? '#E8C98A' : '#FFF1D2'; m2_dot(ca, g0.x, g0.y, g0o.rh * 1.25); ca.fillStyle = 'rgba(0,0,0,0.08)'; m2_dot(ca, g0.x + 2, g0.y + 3, g0o.rh * 1.1);  ca.fillStyle = dk ? '#E8C98A' : '#FFF1D2'; m2_dot(ca, g0.x, g0.y, g0o.rh * 1.18);
-      m2_face(ca, g0.x, g0.y + g0o.rh * 0.1, g0o.rh * 1.0, '#3A2A30', m2_blinkAt(t, 0.7), happy, 'rgba(255,110,120,0.6)');
-      var ck = Lf.ck, cs = Lf.cs, fx = ck.x, fy = ck.y + Lf.rfh + Lf.chh * 0.55, now = new Date(), mn = now.getMinutes() + now.getSeconds() / 60, hr = now.getHours() % 12 + mn / 60;
-      ca.strokeStyle = '#3A2A30'; ca.lineCap = 'round'; [[hr / 12, 10, 2.4], [mn / 60, 15, 1.8]].forEach(function (h) { var a = h[0] * Math.PI * 2 - Math.PI / 2; ca.lineWidth = h[2] * cs; ca.beginPath(); ca.moveTo(fx, fy); ca.lineTo(fx + Math.cos(a) * h[1] * cs, fy + Math.sin(a) * h[1] * cs); ca.stroke(); });
-      var P = Lf.pend, pa = Math.sin(t * 2.6) * 0.22; ca.strokeStyle = '#4A3440'; ca.lineWidth = 2 * cs; ca.beginPath(); ca.moveTo(P.x, P.y); ca.lineTo(P.x + Math.sin(pa) * P.L, P.y + Math.cos(pa) * P.L); ca.stroke(); ca.fillStyle = C.brass; m2_dot(ca, P.x + Math.sin(pa) * P.L, P.y + Math.cos(pa) * P.L, 10 * cs); ca.fillStyle = 'rgba(255,255,255,0.4)'; m2_dot(ca, P.x + Math.sin(pa) * P.L - 3 * cs, P.y + Math.cos(pa) * P.L - 3 * cs, 3 * cs);
-      var cu = Math.max(m2_env(t - cuckoo, 0, 0.35, 1.8, 2.3), happy ? Math.abs(Math.sin(M * 3)) : 0);
-      if (cu > 0.01) { var dy0 = ck.y + Lf.rfh - 2 * cs; ca.fillStyle = '#FFF1DC'; ca.fillRect(fx - 9 * cs, dy0, 18 * cs, 20 * cs); ca.strokeStyle = '#4A3440'; ca.lineWidth = 1.5 * cs; ca.beginPath(); ca.moveTo(fx, dy0 + 12 * cs); ca.lineTo(fx + 10 * cs * cu, dy0 + 12 * cs - 2 * cs); ca.stroke(); m2_bird(ca, fx + 18 * cs * cu, dy0 + 20 * cs, 16 * cs, t, 1, Math.sin(t * 20) * cu, '#F2C24A'); }
-      m2_confDraw(cb, conf, t);
-      if (runP) { var mp = m2_at(runP, marble); if (marble < railLen + 4) { ca.fillStyle = 'rgba(0,0,0,0.15)'; m2_dot(ca, mp[0] + 2, mp[1] + 3, 6); ca.fillStyle = '#F2625A'; m2_dot(ca, mp[0], mp[1] - 1, 6.5); ca.fillStyle = 'rgba(255,255,255,0.7)'; m2_dot(ca, mp[0] - 2, mp[1] - 3, 2); }
-        var rk = t - ring, bw = rk < 1.2 ? Math.sin(rk * 18) * 0.35 * (1 - rk / 1.2) : 0; ca.save(); ca.translate(R.bell[0], R.bell[1] - 12); ca.rotate(bw); ca.fillStyle = C.brass; ca.beginPath(); ca.moveTo(-13, 24); ca.quadraticCurveTo(-12, 2, 0, 0); ca.quadraticCurveTo(12, 2, 13, 24); ca.fill(); ca.fillStyle = 'rgba(255,255,255,0.4)'; ca.fillRect(-7, 6, 3, 12); ca.fillStyle = '#A06A1E'; m2_dot(ca, 0, 26, 3.5); ca.restore();
-        if (rk < 1) { ca.strokeStyle = 'rgba(242,98,90,' + (1 - rk) + ')'; ca.lineWidth = 2; for (var q = 1; q <= 3; q++) { ca.beginPath(); ca.arc(R.bell[0], R.bell[1], 14 + q * 7 + rk * 10, Math.PI * 0.85, Math.PI * 1.25); ca.stroke(); } }
-        ca.save(); ca.translate(R.wheel[0], R.wheel[1]); ca.strokeStyle = '#4A3440'; ca.lineWidth = 1.5; ca.beginPath(); ca.moveTo(0, 0); ca.lineTo(0, 20); ca.stroke(); ca.rotate(wheelA); ['#F2625A', '#F6B93C', '#5DB6C6', '#9886E6'].forEach(function (col, k) { ca.fillStyle = col; ca.beginPath(); ca.moveTo(0, 0); ca.lineTo(13, -4); ca.lineTo(10, 7); ca.closePath(); ca.fill(); ca.rotate(Math.PI / 2); }); ca.restore(); ca.fillStyle = '#4A3440'; m2_dot(ca, R.wheel[0], R.wheel[1], 2.5); }
-      sparks.forEach(function (s2) { var k = (t - s2.t0) / 1.2; ca.globalAlpha = 1 - k; m2_pix(ca, s2.x, s2.y, 'star', 2, '#F6B93C'); }); ca.globalAlpha = 1;
-      if (dk) { cb.save(); cb.globalCompositeOperation = 'lighter'; Lf.bulbs.forEach(function (b, j) { cb.globalAlpha = 0.6 + 0.4 * Math.sin(t * 1.7 + j * 1.3); m2_stamp(cb, glowS, b[0], b[1] + 4, 12); }); cb.restore(); cb.globalAlpha = 1; Lf.bulbs.forEach(function (b, j) { cb.fillStyle = ['#FFE2A0', '#FFC8D8', '#C8F0FF', '#FFF0B8'][j % 4]; m2_dot(cb, b[0], b[1] + 4, 3); }); }
-      var cv = Lf.cv, cs2 = cv.s, len = cv.x1 - cv.x0 - 30 * cs2; cb.save(); cb.beginPath(); cb.rect(cv.x0 + 8 * cs2 + 3, cv.y - 10, cv.x1 - cv.x0 - 8 * cs2 - 9, 40 * cs2); cb.clip(); /* lines only on the belt, never inside the machine */ cb.strokeStyle = 'rgba(255,255,255,0.35)'; cb.lineWidth = 1.5; cb.beginPath(); for (var bx = cv.x0 + 6 + ((t * 0.05 * len) % (14 * cs2)); bx < cv.x1 - 6; bx += 14 * cs2) { cb.moveTo(bx, cv.y + 2); cb.lineTo(bx - 4, cv.y + 9 * cs2); } cb.stroke(); cb.restore();
-      // boxes slide out of the machine on the left, ride the belt, then tip into the bin on the right and are gone
-      var mX = cv.x0 + 8 * cs2, bX = cv.x1 - 4 * cs2, bY = cv.y - 4 * cs2; cb.save(); cb.beginPath(); cb.rect(mX, -H, bX - mX, 3 * H); cb.rect(bX, -H, W, H + bY); cb.clip();
-      items.forEach(function (it) { var xs = mX - 18 * cs2, xe = cv.x1 + 13 * cs2, x, y = cv.y, kk;
-        if (it.u < 0.85) x = lerp(xs, cv.x1 + 2 * cs2, it.u / 0.85); else { kk = (it.u - 0.85) / 0.15; x = lerp(cv.x1 + 2 * cs2, xe, kk); y = cv.y + kk * kk * 46 * cs2; }
-        if (it.k === 0) { m2_duckToy(cb, x, y, 19 * cs2); } else { var bs = (19 + it.k * 3) * cs2; cb.fillStyle = ['#F6B93C', '#EF8A5A', '#9886E6', '#5DB6C6'][it.k]; cb.fillRect(x - bs / 2, y - bs, bs, bs); cb.fillStyle = 'rgba(255,255,255,0.35)'; cb.fillRect(x - bs / 2, y - bs, bs, bs * 0.22); cb.fillStyle = 'rgba(0,0,0,0.15)'; cb.fillRect(x - 1.5, y - bs, 3, bs); } }); cb.restore();
-      var hop = happy ? Math.abs(Math.sin(M * 6)) * 12 * m2_env(M, 0, 0.3, 4.4, 5.4) : 0; m2_tinbot(cb, bot.x, Lf.rb.y, Lf.rb.s, bot.wait > 0 ? 0 : t, bot.dir, hop, happy, C.robot, C.shadow);
+      var P = pen(ca), Q = pen(cb), T = t - mom, bo = m2_env(T, 0, 0.6, 4, 5.6), j;
+      // outside: light on the water, now and then a train between the two sides of the bridge, the shine of the glass
+      ca.save(); ca.clip(clip); ca.save(); ca.translate(Math.sin(t * 0.5) * 5 * u, 0); ca.globalAlpha = (dk ? 0.32 : 0.6) * (0.75 + 0.25 * Math.sin(t * 0.9)); ca.lineCap = 'round'; ca.lineWidth = 1.3 * u; ca.strokeStyle = dk ? '#FFD592' : '#FFFFFF'; ca.stroke(wave); ca.restore();
+      if (trainX != null) { put(ca, train, trainX, V.yd - 1 * u, 0, u); put(ca, truss, 0, 0); } ca.globalAlpha = dk ? 0.05 : 0.2; ca.fillStyle = '#FFFFFF'; ca.fill(glass); ca.restore();
+      G.forEach(function (o) { put(ca, o.sh, o.g.x + 7 * u, o.g.y + 11 * u, o.g.ph + o.g.w * th); }); G.forEach(function (o) { var a = o.g.ph + o.g.w * th; put(ca, o.back, o.g.x + 1.4 * u, o.g.y + 2.8 * u, a); put(ca, o.top, o.g.x, o.g.y, a); put(ca, o.li, o.g.x, o.g.y, 0); });
+      // the clock keeps real time; its doors open for the bird
+      var ck = A.ck, d = new Date(), mn = d.getMinutes() + d.getSeconds() / 60, hr = d.getHours() % 12 + mn / 60, cu = Math.max(m2_env(t - cuckoo, 0, 0.35, 2.2, 2.7), bo), pa = Math.sin(t * 5) * 0.13;
+      P.g(ck[0], ck[1], 0, function () {
+        P.g(0, 138, pa, function () { P.k(seg(0, 0, 0, 54), C.W[3], 2.6); P.k(seg(-0.4, 0, -0.4, 54), C.W[1], 1.2); P.p(circ(0, 57, 9.5), P.rad(-3, 54, 11, [[0, C.B[1]], [0.6, C.B[0]], [1, C.B[2]]])); P.k(circ(0, 57, 9.5), C.B[3], 1.1); });
+        [[hr / 12, 11, 2.4], [mn / 60, 15.5, 1.8]].forEach(function (h) { P.g(0, 93, h[0] * 6.28318, function () { P.k(seg(0, 0, 0, -h[1]), C.ink, h[2]); }); }); P.p(circ(0, 93, 2), C.ink);
+        [-1, 1].forEach(function (z) { P.g(z * 9, 37, 0, function () { P.p(rect(0, 0, 9, 22), C.W[0]); P.k(rect(0, 0, 9, 22), C.W[3], 1); P.p(circ(6.8, 12, 1.1), C.B[0]); }, -z * Math.max(0.12, 1 - cu), 1); });
+        if (cu > 0.05) { var cl = Math.sin((t - cuckoo) * 9); P.g(2 * cu, 56 + 1.5 * cu, 0, function () { P.p(rect(-9, 3, 16, 2.4), C.W[3]); engineering_bird(P, Math.max(0, cl), Math.max(0, cl) * 0.6, C); }, 0.5 + 0.55 * cu); }
+      }, ck[2]);
+      // marbles roll down, strike the bell and ride up again in the tube
+      if (R) { for (j = 0; j < 5; j++) { var m = m2_at(R, (mar + j * rl / 5) % rl); put(ca, balls[j], m[0], m[1], 0, u); } P.k(seg(R.p[0][0] - 5.6 * u, R.p[1][1] + 2 * u, R.p[0][0] - 5.6 * u, R.p[0][1]), '#FFFFFF', 1.8 * u, dk ? 0.3 : 0.7); var rk = t - ring, sw = rk < 1.4 ? Math.sin(rk * 17) * 0.34 * (1 - rk / 1.4) : 0; P.g(A.run.bell[0], A.run.bell[1], sw, function () { var b = 'M-11 24C-8 20 -9 7 0 6C9 7 8 20 11 24Z'; P.k('M0 0V7', C.B[3], 2); P.p(circ(sw * -9, 26, 2.8), C.B[3]); P.p(b, P.lin(-11, 0, 11, 0, [[0, C.B[1]], [0.4, C.B[0]], [1, C.B[2]]])); P.k(b, C.B[3], 1.1); }, u); }
+      if (dk) A.bulbs.forEach(function (b, i) { ca.globalAlpha = (0.35 + 0.35 * Math.sin(t * 1.4 + i * 1.9)) + 0.3 * bo; m2_stamp(ca, glowS, b[0], b[1] + 6.4 * u, 13 * u); }); ca.globalAlpha = 1;
+      // on the bench: the engine's moving parts, its steam, the belt, the robot
+      Q.g(E[0], E[1], 0, function () { engineering_rig(Q, ang, C); }, E[2]);
+      items.forEach(function (q) { var x, y = cv.y, a = 0, k, s0 = cv.x0 - 14 * cs, s1 = cv.x1 + 1 * cs; if (q.u < 0.88) x = lerp(s0, s1, q.u / 0.88); else { k = (q.u - 0.88) / 0.12; x = s1 + k * 20 * cs; y += k * k * 40 * cs; a = k * 1.1; } cb.save(); cb.beginPath(); cb.rect(cv.x0 + 5.6 * cs, 0, cv.x1 - cv.x0 - 7 * cs, v.bh); cb.rect(cv.x1 - 2 * cs, 0, 200 * u, gy - 35 * cs); cb.clip(); put(cb, part[q.k], x, y, a, cs); cb.restore(); });
+      if (bo > 0.02) { Q.p(circ(cv.x0 - 18 * cs, gy - 34 * cs, 3.4 * cs), '#7CF0AE', bo); cb.globalAlpha = bo * 0.7; m2_stamp(cb, glowS, cv.x0 - 18 * cs, gy - 34 * cs, 10 * cs); cb.globalAlpha = 1; }
+      Q.p(ell(bot.x + 4 * u, A.bot.y, 24 * A.bot.s, 3.4 * A.bot.s), dk ? '#1C0E02' : '#7A4A10', 0.28); Q.g(bot.x, A.bot.y, 0, function () { engineering_bot(Q, bot.wait > 0 ? 0 : bot.w, bot.k, Math.sin(t * 1.7), C); }, bot.d * A.bot.s, A.bot.s);
+      puffs.forEach(function (p) { var k = (t - p.t) / 3.4, e = 1 - (1 - k) * (1 - k), r = (7 + e * (p.b >= 1 ? 44 : 25)) * E[2], x = p.x + p.d * e * 2.4 * E[2] + Math.sin(k * 5 + p.p) * 4 * u, y = p.y - e * (p.b >= 1 ? 150 : p.b ? 120 : 84) * E[2]; cb.globalAlpha = Math.min(1, k * 9) * (1 - k) * 0.75; m2_stamp(cb, puffS, x, y, r); m2_stamp(cb, puffS, x - r * 0.5, y + r * 0.25, r * 0.7); m2_stamp(cb, puffS, x + r * 0.46, y + r * 0.1, r * 0.76); }); cb.globalAlpha = 1;
+      fly.forEach(function (p) { cb.save(); cb.translate(p.x, p.y - 9 * cs); cb.rotate(p.a); cb.scale(cs * p.z, cs * p.z); cb.drawImage(part[p.k].c, -14, -18, 28, 30); cb.restore(); });
     },
-    finish: function (t) { mom = t; cuckoo = t; var cc = ['#F2625A', '#F6B93C', '#5DB6C6', '#9886E6', '#7FD8A8', '#FF9AC2']; m2_confBurst(conf, Lf.ck.x, Lf.ck.y + Lf.rfh, 40, cc, t + 0.3, 2.6, 300); m2_confBurst(conf, A.eng.chim[0], A.eng.chim[1], 30, cc, t + 1.0, 1.6, 340); }
+    finish: function (t) { mom = t; cuckoo = t; flyN = 26; nextPuff = 0; if (trainX == null) trainT = 0; }
   };
 }
-function m2_duckToy(c, x, y, s) { c.fillStyle = '#FFD84A'; m2_oval(c, x, y - s * 0.45, s * 0.8, s * 0.45); m2_dot(c, x + s * 0.35, y - s * 1.0, s * 0.36); c.fillStyle = '#FF9A3C'; c.beginPath(); c.moveTo(x + s * 0.65, y - s * 1.02); c.quadraticCurveTo(x + s * 1.05, y - s * 0.95, x + s * 0.65, y - s * 0.84); c.fill(); c.fillStyle = '#3A2A20'; m2_dot(c, x + s * 0.45, y - s * 1.08, s * 0.06); }
-ENGINES.engineering = function (A, v, dk) { return m2_calm(m2_both(m2_E_engineering(A, v, dk), m2_L_engineering(A, v, dk))); };
+ENGINES.engineering = function (A, v, dk) { return m2_calm(engineering_life(A, v, dk)); };
 
 // - Sunny Classroom life
 function m2_plane(c, x, y, s, a, col) { c.save(); c.translate(x, y); c.rotate(a); c.fillStyle = 'rgba(0,0,0,0.12)'; c.beginPath(); c.moveTo(s * 1.1, 8); c.lineTo(-s, -s * 0.5 + 8); c.lineTo(-s * 0.5, 8); c.lineTo(-s, s * 0.5 + 8); c.fill(); c.fillStyle = col; c.beginPath(); c.moveTo(s * 1.1, 0); c.lineTo(-s, -s * 0.55); c.lineTo(-s * 0.45, 0); c.lineTo(-s, s * 0.55); c.closePath(); c.fill(); c.fillStyle = 'rgba(0,0,0,0.12)'; c.beginPath(); c.moveTo(s * 1.1, 0); c.lineTo(-s * 0.45, 0); c.lineTo(-s, s * 0.55); c.fill(); c.restore(); }
