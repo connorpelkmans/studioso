@@ -222,6 +222,7 @@
   function shareRef(kind, ref){
     const g = G(); if (!g) return;
     if (kind === "deck") { const d = state.decks[ref]; if (d) g.deckShareSheet(d); return; }
+    if (kind === "note") noteDraftCommit();   // what's being typed in its editor is shared too
     if (!srcOf(kind, ref)) { toast(kind === "note" ? "Write something in the note first" : kind === "board" ? "Draw something on the board first" : "That quiz isn't here any more"); return; }
     if (!signedIn()) { signInSheet(kind === "note" ? "Share Note" : kind === "board" ? "Share Whiteboard" : "Share Quiz", "Sign in to make a link anyone can open. A free account is all it takes."); return; }
     g.rememberWebUrl();

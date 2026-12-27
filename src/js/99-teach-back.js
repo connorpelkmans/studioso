@@ -280,8 +280,10 @@ function selfDone(){
 const dayOf = ms => Number(ms) > 1e12 ? iso(new Date(Number(ms))) : "";
 const fmtDay = d => new Date(d + "T00:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
 function windowOf(ex){
-  const cum = /\b(final|cumulative|comprehensive)\b/i.test(`${ex.title || ""} ${ex.notes || ""}`);
-  const prev = cum ? null : tasksArr().filter(x => x.id !== ex.id && !x.prepFor && (x.courseId || "") === (ex.courseId || "") && MILESTONE(x.type) && x.due && ex.due && x.due < ex.due).sort((a, b) => b.due.localeCompare(a.due))[0] || null;
+  const cum = isCumulative(ex);
+  // (all the tasks, not tasksArr: an exam done more than two weeks ago is still the one before this. A weekly quiz isn't, unless this is a quiz
+  // itself: the same rule as examEvidence in 01-helpers.js)
+  const prev = cum ? null : Object.values(state.tasks || {}).filter(x => x.id !== ex.id && !x.prepFor && !x.archivedTerm && (x.courseId || "") === (ex.courseId || "") && MILESTONE(x.type) && (x.type === "Exam" || ex.type === "Quiz" || weightOf(x) >= 10) && x.due && ex.due && x.due < ex.due).sort((a, b) => b.due.localeCompare(a.due))[0] || null;
   let from = prev ? prev.due : ""; if (!from) { try { const r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; from = (r && r.from) || ""; } catch (e) {} }
   return {from, to: ex.due || "9999-12-31", prev, cum};
 }
@@ -295,11 +297,13 @@ function scopeItems(ex){
     const lately = recent.has(d.id);
     out.push({k: "deck", id: d.id, title: d.name, meta: plural(cards.length, "card") + (lately ? " · studied in the last 2 weeks" : ""), on: lately || inside || !dated, why: lately || inside || !dated ? "" : why(lasts.sort().pop() || made), lately});
   });
-  Object.values(state.notes || {}).filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40).forEach(n => out.push({k: "note", id: n.id, title: noteName(n), meta: "note", on: false, why: ""}));
+  Object.values(state.notes || {}).filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40).forEach(n => out.push({k: "note", id: n.id, title: noteName(n), meta: "note", on: false, why: "", made: dayOf(n.updated || n.created)}));
   Object.values(state.files || {}).filter(f => (f.courseId || "") === cid).forEach(f => { const made = dayOf(f.updated || f.created); out.push({k: "file", id: f.id, title: f.name, meta: "file", on: false, why: !made || inW(made) ? "" : why(made), made}); });
-  // decks first (ticked ones on top), then notes and files, newest first, so the deck cap never hides them
-  const decks = out.filter(i => i.k === "deck").sort((a, b) => (b.on - a.on) || ((b.lately || 0) - (a.lately || 0))).slice(0, 12);
-  const rest = out.filter(i => i.k !== "deck").sort((a, b) => String(b.made || "").localeCompare(String(a.made || ""))).slice(0, 12);
+  // decks first (ticked ones on top), then notes and files, newest first, so the deck cap never hides them; what the student ticked
+  // before comes first in each, since only what's listed here counts
+  const keep = new Set((ex.scope && ex.scope.on) || []), kept = i => keep.has(i.k + ":" + i.id) ? 1 : 0;
+  const decks = out.filter(i => i.k === "deck").sort((a, b) => (kept(b) - kept(a)) || (b.on - a.on) || ((b.lately || 0) - (a.lately || 0))).slice(0, 12);
+  const rest = out.filter(i => i.k !== "deck").sort((a, b) => (kept(b) - kept(a)) || String(b.made || "").localeCompare(String(a.made || ""))).slice(0, 12);
   return {W, items: decks.concat(rest)};
 }
 // how sure Studyboard is of what's on the exam: strong (a study guide, the exam's notes or checklist), medium (material in the window)
@@ -352,7 +356,7 @@ function scopeSheet(exId, then, paste, first){
 function guideTopics(text, plan){
   const EP = window.SBPREP && SBPREP.EXAMPREP; if (!EP) return [];
   const have = new Set((plan || []).map(t => EP.keyOf(t.name))), planToks = (plan || []).map(t => EP.keyOf(t.name).split(" ").filter(Boolean)), out = [], seen = new Set();
-  const put = n => { n = EP.cleanName(String(n || "").replace(/\([^)]*\)/g, " ").replace(/^[\s\-*•\d.)]+/, "").replace(/[.!?:]+$/, "").replace(/\s+/g, " ").trim()); if (n.length < 3 || n.length > 60 || n.split(" ").length > 7) return; const k = EP.keyOf(n); if (!k || have.has(k) || seen.has(k) || planToks.some(T => T.length && T.every(x => k.split(" ").includes(x)))) return; seen.add(k); out.push(n.charAt(0).toUpperCase() + n.slice(1)); };
+  const put = n => { n = EP.cleanName(String(n || "").replace(/\([^)]*\)/g, " ").replace(/^[\s\-*•]+/, "").replace(/^\(?(?:\d{1,2}(?:\.\d{1,2})+[.)]*(?=\s)|\d{1,2}(?:[.)]+|\s+[-–:](?=\s)))\s*(?=\D)/, "").replace(/[.!?:]+$/, "").replace(/\s+/g, " ").trim()); if (n.length < 3 || n.length > 60 || n.split(" ").length > 7) return; const k = EP.keyOf(n); if (!k || have.has(k) || seen.has(k) || planToks.some(T => T.length && T.every(x => k.split(" ").includes(x)))) return; seen.add(k); out.push(n.charAt(0).toUpperCase() + n.slice(1)); };
   String(text || "").slice(0, 8000).split(/\n|•|;/).forEach(line => {
     let l = line.trim(); if (!l) return;
     const m = l.match(/^[^:]{0,40}\b(covers?|topics?|includes?|on it|chapters?|units?|know|review)\b[^:]*:\s*(.*)$/i); if (m) l = m[2];
@@ -399,15 +403,27 @@ function passage(text, q){
   return hit >= Math.min(2, W.size) ? clip(best.replace(/^#+\s*/gm, ""), 600) : "";
 }
 const fromCards = (P, N) => P.cards.slice(0, N || 3).map(({c, deck}) => ({q: /\?\s*$/.test(c.front) ? c.front : `In your own words: ${clip(c.front, 140)}`, label: `From ${c.quiz ? "quiz" : "card"}: ${clip(c.front, 60)}`, ref: cardRef(c, deck)}));
-/* A question as the student sees it: no source ids ("according to S2", "(S1)"), no LaTeX ($\\Delta H$ is ΔH) */
+/* A question as the student sees it: no source ids ("according to S2", "(S1)"), no LaTeX ($\\Delta H$ is ΔH, $10^{-3}$ is 10⁻³), prices left alone.
+   own: the S words in the student's own material ("S1 and S2" are heart sounds and spinal nerves too), which stay in the question */
 const TEX = {text: "", mathrm: "", rm: "", Delta: "Δ", delta: "δ", Sigma: "Σ", sum: "Σ", rightarrow: "→", to: "→", leftrightarrow: "⇌", rightleftharpoons: "⇌", times: "×", cdot: "·", circ: "°", degree: "°", pm: "±", approx: "≈", le: "≤", ge: "≥", neq: "≠", lambda: "λ", mu: "μ", pi: "π", theta: "θ", alpha: "α", beta: "β", gamma: "γ"};
 const SID = "S\\d+(?:\\s*(?:,|and|&)\\s*S\\d+)*";
-const tidyQ = q => String(q || "")
+const SUP = {"0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "−": "⁻", n: "ⁿ"}, SUB = "₀₁₂₃₄₅₆₇₈₉", around = x => /^[\w.]+$/.test(x.trim()) ? x.trim() : `(${x.trim()})`;
+const texPlain = x => x.replace(/\\([A-Za-z]+)/g, (a, w) => TEX[w] != null ? TEX[w] : /^(?:[dt]?frac|sqrt)$/.test(w) ? a : w)
+  .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (m, a, b) => around(a) + "/" + around(b)).replace(/\\sqrt\s*\{([^{}]*)\}/g, (m, a) => "√" + around(a)).replace(/\\([A-Za-z]+)/g, "$1")
+  .replace(/\s*\^\s*(?:\{\s*([-+−]?[\dn]+|\d+[-+−])\s*\}|(\d|n\b))/g, (m, a, b) => [...(a || b)].map(c => SUP[c]).join(""))
+  .replace(/\s*_\s*(?:\{\s*(\d+)\s*\}|(\d))/g, (m, a, b) => [...(a || b)].map(c => SUB[c]).join(""))
+  .replace(/\s*\^\s*\{([^{}]{2,})\}/g, "^($1)")
+  .replace(/[{}]/g, "").replace(/\s*_\s*|\s*\^\s*(?!\()/g, "").replace(/([ΔδΣλμπθαβγ]) (?=[A-Z])/g, "$1");
+// Every S word in the material: "S1", "S2"
+const sWords = t => new Set((String(t || "").match(/\bS\d+\b/g) || []));
+const tidyQ = (q, own) => String(q || "")
   // LaTeX written straight into JSON: "\text" and "\times" arrive as a tab and "ext" or "imes"
   .replace(/\text\{([^}]*)\}/g, "$1").replace(/\text/g, "").replace(/\times/g, "×").replace(/\theta/g, "θ").replace(/\t/g, " ")
-  .replace(/\$([^$]{1,80})\$/g, (m, x) => x.replace(/\\([A-Za-z]+)/g, (a, w) => TEX[w] != null ? TEX[w] : w).replace(/[{}]/g, "").replace(/\s*([_^])\s*/g, "").replace(/([ΔδΣλμπθαβγ]) (?=[A-Z])/g, "$1"))
-  .replace(new RegExp(`\\s*\\((?:from |see )?${SID}\\)`, "gi"), "")
-  .replace(new RegExp(`,?\\s*\\b(?:according to|based on|as mentioned in|as shown in|referencing|using an example from|examples? from|per|from|in|see)\\s+(?:the\\s+)?(?:${SID}(?:\\s+and\\s+${SID})?|sources?)(?='s|\\b)(?:'s example)?`, "gi"), "")
+  // "$5 and butter costs $10" is two prices: maths has no space inside its dollar signs, and no digit right after them
+  .replace(/\$([^\s$]|[^\s$][^$]{0,78}[^\s$]| [^$]{1,78} )\$(?!\s?\d)/g, (m, x) => texPlain(x.trim()))
+  .replace(new RegExp(`,?\\s*\\b(?:according to|based on|as mentioned in|as shown in|referencing|using an example from|examples? from)\\s+(?:the\\s+)?(?:${SID}(?:\\s+and\\s+${SID})?|sources?)(?='s|\\b)(?:'s example)?`, "gi"), "")
+  .replace(new RegExp(`\\s*\\((?:from |see )?${SID}\\)|,?\\s*\\b(?:per|from|in|see)\\s+(?:the\\s+)?${SID}(?:\\s+and\\s+${SID})?(?='s|\\b)(?:'s example)?`, "gi"), m => own && (m.match(/S\d+/gi) || []).some(w => own.has(w.toUpperCase())) ? m : "")
+  .replace(/,\s*(?:per|from|in|see)\s+(?:the\s+)?sources?\b(?:'s example)?/gi, "")
   .replace(/,?\s*using the source'?s example/gi, "")
   .replace(/\s+([?.,])/g, "$1").replace(/,\?/g, "?").replace(/\s{2,}/g, " ").trim();
 // two questions asking the same thing: most of their words are the same
@@ -431,8 +447,8 @@ async function makeQs(me){
     const c = typeof courseOf === "function" ? courseOf(ex.courseId) : null;
     const r = await aiCall({task: "tutor", tool: "teach", maxTokens: Math.max(1200, 300 + N * 140), temperature: 0.4, timeout: N > 10 ? 120000 : 60000, schema: qnDevice() ? noFit(QSCHEMA) : QSCHEMA, system: qnDevice() ? qsysFor(N).replace(QFIT_SYS, "") : qsysFor(N),
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?sources>/gi, " ")}\n</sources>`}]});
-    const seen = [], qs = (r && r.data && Array.isArray(r.data.questions) ? r.data.questions : []).map(x => {
-      const q = tidyQ(AINS.clean(x && x.q, 200)), ref = (String(x && x.source || "").match(/s\d+/i) || [""])[0].toLowerCase(), src = items.find(i => i.ref.toLowerCase() === ref);
+    const mine = sWords(items.map(i => i.text).join(" ")), seen = [], qs = (r && r.data && Array.isArray(r.data.questions) ? r.data.questions : []).map(x => {
+      const q = tidyQ(AINS.clean(x && x.q, 200), mine), ref = (String(x && x.source || "").match(/s\d+/i) || [""])[0].toLowerCase(), src = items.find(i => i.ref.toLowerCase() === ref);
       if (q.length < 8 || seen.some(w => sameQ(w, q))) return null; seen.push(q); return {q, label: src ? src.label : "", ref: src ? src.see(q) : null};
     }).filter(Boolean).slice(0, N);
     // "about another topic": believed when no questions came back or it says what the material is about instead. A small

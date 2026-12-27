@@ -16,12 +16,14 @@
 
   /* Terms */
   function termName(startISO){
-    const d = parse(addDays(startISO, 30)), m = d.getMonth();
+    // (a month and a day in: May 1 is the start of Summer, not of what's left of Spring)
+    const d = parse(addDays(startISO, 31)), m = d.getMonth();
     return `${m <= 4 ? "Spring" : m <= 7 ? "Summer" : "Fall"} ${d.getFullYear()}`;
   }
   function academicStart(today){
-    const d = parse(today), y = d.getFullYear(), m = d.getMonth();
-    return m >= 8 ? `${y}-09-01` : m >= 4 ? `${y}-05-01` : `${y}-01-01`;
+    const d = parse(today), y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+    // from mid August it's the fall term someone is setting up, and early May is still spring's finals (the same in 99-pro.js termRange)
+    return m >= 8 ? `${y}-09-01` : m === 7 && day >= 15 ? `${y}-08-15` : m > 4 || (m === 4 && day > 15) ? `${y}-05-01` : `${y}-01-01`;
   }
   // First run: from the last "Start a New Term", else the earliest of this term's tasks
   function guessStart(){

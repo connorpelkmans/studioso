@@ -66,13 +66,14 @@ var SBPRO = null;
 
   /* Terms */
   function termName(startISO){
-    const d = parse(addDays(startISO, 30)), m = d.getMonth();
+    // (a month and a day in: May 1 is the start of Summer, not of what's left of Spring)
+    const d = parse(addDays(startISO, 31)), m = d.getMonth();
     return `${m <= 4 ? "Spring" : m <= 7 ? "Summer" : "Fall"} ${d.getFullYear()}`;
   }
   function termRange(){
     const sc = S().scrap, today = todayISO();
     let from = sc && sc.cur && isDate(sc.cur.s) ? sc.cur.s : "";
-    if (!from || from > today) { const d = parse(today), m = d.getMonth(), y = d.getFullYear(); from = m >= 8 ? `${y}-09-01` : m >= 4 ? `${y}-05-01` : `${y}-01-01`; }
+    if (!from || from > today) { const d = parse(today), m = d.getMonth(), y = d.getFullYear(), day = d.getDate(); from = m >= 8 ? `${y}-09-01` : m === 7 && day >= 15 ? `${y}-08-15` : m > 4 || (m === 4 && day > 15) ? `${y}-05-01` : `${y}-01-01`; }
     return {from, to: today};
   }
   const weekStart = d => { const x = parse(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };

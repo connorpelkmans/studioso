@@ -114,6 +114,12 @@ const RBC = new Function(between("/*RUBRIC-START*/", "/*RUBRIC-END*/") + ";retur
 const rubric = "ENG 102 Argumentative Essay Rubric (100 points)\n- Clear, arguable thesis in the introduction (20 points)\n- Uses at least 4 scholarly sources, cited in MLA (20 pts)\n- Addresses a counterargument (15 points)\n- Organization and transitions (15 points)\n- Grammar and mechanics (10 points)\nTotal: 100";
 const cr = RBC.criteria(rubric, lines);
 ok(cr.length === 5 && cr[0].t === "Clear, arguable thesis in the introduction" && cr[0].pts === 20 && cr[1].pts === 20 && cr[4].pts === 10, "criteria and points come from the rubric: " + JSON.stringify(cr));
+{ // one-word names with their points, and percentages without bullets
+  const c = t => RBC.criteria(t, lines).map(x => x.t + " " + x.pts).join(", ");
+  ok(c("- Thesis (20 points)\n- Style (15 points)\n- Voice (15 points)\n- Evidence (50 points)") === "Thesis 20, Style 15, Voice 15, Evidence 50", "short criteria are kept: " + c("- Style (15 points)"));
+  ok(c("Thesis (20%)\nEvidence and analysis (50%)\nOrganization (30%)") === "Thesis 20, Evidence and analysis 50, Organization 30" && c("Thesis: 20%\nEvidence 50%\n30% Organization").split(", ").length === 3, "a rubric in percentages: " + c("Thesis: 20%\nEvidence 50%\n30% Organization"));
+  ok(!lines("This paper is worth 20% of your final grade.\nLate work loses 10% per day.\nStyle\n- Tone").length, "a percentage in a sentence isn't a criterion, and neither is a bare short word");
+  ok(lines("- Introduction states the problem (10 points)\n- At least 5 peer-reviewed sources\n- Slides are 10 minutes or less").length === 3, "a group's checklist reads instructions as before"); }
 ok(RBC.eligible({type: "Assignment", status: "todo", title: "Essay"}) && RBC.eligible({type: "Other", status: "todo", title: "Final paper"}) && !RBC.eligible({type: "Exam", status: "todo", title: "Midterm"}) && !RBC.eligible({type: "Lab", status: "done", title: "Lab"}), "only assignment-like tasks that aren't done");
 ok(/- Thesis \(20 points\): States a position/.test(RBC.lmsText({cr: [{t: "Thesis", pts: 20, d: "States a position"}]})), "a school-site rubric becomes text");
 const draft = "Cities are getting hotter every summer. In this essay I argue that urban green space is the cheapest way to cool a city. Parks in Phoenix are four degrees cooler than the blocks around them (Smith 2021). Trees also shade sidewalks. ".repeat(3);

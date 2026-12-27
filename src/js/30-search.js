@@ -15,9 +15,11 @@
   const now = () => (window.performance ? performance.now() : Date.now());
 
   /* Text helpers */
-  const fold = s => String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
-  const TOKRE = /[a-z0-9]+/g;
-  const toks = s => (fold(s).match(TOKRE) || []).filter(t => t.length <= 40);
+  const fold = s => String(s == null ? "" : s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[øæœßłđı]/g, c => FOLD1[c]);
+  const FOLD1 = {"ø": "o", "æ": "ae", "œ": "oe", "ß": "ss", "ł": "l", "đ": "d", "ı": "i"};
+  // words in any alphabet; Chinese, Japanese and Thai are written without spaces, so their runs are read as single characters and pairs
+  const TOKRE = /[\p{L}\p{N}][\p{L}\p{N}\p{M}]*/gu, NOSPACE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u;
+  const toks = s => { const l = fold(s).match(TOKRE) || []; return (NOSPACE.test(s) ? l.flatMap(t => NOSPACE.test(t) ? [...t].flatMap((c, i, a) => i + 1 < a.length ? [c, c + a[i + 1]] : [c]) : [t]) : l).filter(t => t.length <= 40); };
   const STOP = new Set("a an the and or of in on at to for from by with about into over is are was were be been am it its this that these those my me i we you your our what whats which where when who whom how why did do does done can could should would will just any some there here than then also as not no please".split(" "));
   const FILLER = new Set("slide slides page pages file files thing things something stuff find show remember remembered said says talked mentioned mention one ones".split(" "));
   // A small synonym list for keyword search
@@ -822,7 +824,7 @@
     return (a > 0 ? "…" : "") + html + (b < text.length ? "…" : "");
   }
   const hlTitle = (t, hs) => snippet(t, hs, 400);
-  const looksLikeQuestion = q => /\?\s*$/.test(q) || toks(q).length >= 4;
+  const looksLikeQuestion = q => /\?\s*$/.test(q) || (fold(q).match(TOKRE) || []).length >= 4;
   function find(q){
     ensureItems();
     const P = prepQuery(q, false);
@@ -949,7 +951,7 @@
     const rv = rest.length ? await embed(rest.map(t => ({text: t})), false) : [];
     return qv.concat(rv).map(v => v.f);
   }
-  window.SBSEARCH = {retrieve, embedTexts};
+  window.SBSEARCH = {retrieve, embedTexts, examKind};
   const docKey = d => d.type === "chunk" ? "c:" + d.assetId + ":" + d.page + ":" + d.part : d.type + ":" + d.id;
   function citeOf(x){
     const d = x.doc;
@@ -1020,7 +1022,7 @@
       else if (ct.length) {
         const letters = ct.filter(x => /^[a-z]+$/.test(x)), nums = ct.filter(x => /\d/.test(x));
         if (letters.some(x => pre(x)) && (!nums.length || nums.some(x => qs.has(x)))) s += 2.5;
-        else if (letters.some(x => x.length >= 3 && pre(x))) s += 1.6;
+        else if (letters.some(x => x.length >= 3 && qt.some(w => SBTRUTH.codeWord(w, x, c.name)))) s += 1.6;
       }
       toks(c.name || "").filter(x => x.length >= 4 && !GENERIC_NAME.has(x)).forEach(x => { if (qs.has(x)) s += 1; else if (pre(x)) s += 0.8; });
       const nm = " " + toks(c.name || "").join(" ");
@@ -1045,6 +1047,20 @@
   }
   const askItems = ts => ts.slice(0, 6).map(t => ({id: t.id, title: t.title}));
   const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`;
+  // Is this about their planner, or about course content that happens to use one of its words ("due process", "a t test", "post-op care",
+  // "the late effects of radiation")? The planner: they say I or my, name a time or a course, or every other word is a planner word or in
+  // the name of something in it
+  const PLAN_W = new Set(("due deadline deadlines next upcoming coming soon soonest first last earliest exam exams midterm midterms mid final finals test tests examination examinations quiz quizzes quizes assignment assignments homework task tasks todo todos list " +
+    "essay essays paper papers project projects lab labs reading readings report reports presentation presentations class classes lecture lectures course courses clinical clinicals schedule calendar event events meeting meetings shift office hours room building professor prof instructor teacher " +
+    "date dates day days week weeks month months hour minutes time long left remaining until till before after between away overdue late behind missed past grade grades mark marks score scores gpa average standing standings passing failing percent worth weight count many much number total " +
+    "announcement announcements announced news posted post latest recent new newest free busy deck decks flashcard flashcards card cards note notes hand turn submit submitted have has get got need needs work anything everything nothing something plate plan planner tell give " +
+    "up all every each both weekend weekends weeks two three four five six couple few show see view check look using planned studying finished complete completed done rest far sunday monday tuesday wednesday thursday friday saturday most least biggest hardest easiest big stuff thing things happening doing meet meets start starts end ends priority priorities urgent important outstanding open unfinished incomplete workload january february march april may june july august september october november december jan feb mar apr jun jul aug sep sept oct nov dec mon tue tues wed thu thur thurs fri sat sun morning afternoon evening night semester term year s").split(" "));
+  function aboutPlanner(D, q){
+    const t = SBTRUTH.noNumeral(q);
+    if (/\b(my|mine|i|i['’]?m|i['’]?ve|me|we|our)\b/i.test(t) || /\b(this week|next week|today|tonight|tomorrow|tmrw|overdue|deadlines?)\b/i.test(t) || coursesInQ(D, q).length) return true;
+    const left = toks(t).filter(x => !STOP.has(x) && !PLAN_W.has(x) && !/^\d+(st|nd|rd|th)?$/.test(x)); if (!left.length) return true;
+    return D.tasks.concat(Object.values(state.events || {}), coursesArr().map(c => ({title: c.instructor || ""}))).some(x => { const w = toks(x && x.title); return left.every(y => w.includes(y)); });
+  }
   /* The exact answer for a question, or null when it needs reading */
   // scope: the course picked under Ask About, used when the question doesn't name a course itself
   function exactAnswer(D, q, scope){
@@ -1076,7 +1092,7 @@
         const past = examsOf(D, kinds).filter(x => only(x.t) && (x.passed || x.done)).pop();
         return {kind: "exam", items: past ? askItems([past.t]) : [], text: `You have no upcoming ${noun}${forC} in your planner.${past ? ` The most recent was ${past.t.title}${courseTag(D, past.t) ? " (" + courseTag(D, past.t) + ")" : ""} on ${longDate(past.t.due)}${past.done ? ", marked as taken" : ""}.` : ""}`};
       }
-      if (listAll) return {kind: "exam", items: askItems(up.map(x => x.t)), text: `You have ${plural(up.length, noun)} coming up${forC}:\n` + up.slice(0, 12).map(x => "• " + examLine(D, x)).join("\n") + (up.length > 12 ? `\n…and ${up.length - 12} more.` : "")};
+      if (listAll) return {kind: "exam", items: askItems(up.map(x => x.t)), text: `You have ${up.length === 1 ? "1 " + noun : `${up.length} ${kinds.length === 2 ? "exams and quizzes" : noun === "quiz" ? "quizzes" : "exams"}`} coming up${forC}:\n` + up.slice(0, 12).map(x => "• " + examLine(D, x)).join("\n") + (up.length > 12 ? `\n…and ${up.length - 12} more.` : "")};
       const n = up[0], nx = up[1];
       return {kind: "exam", items: askItems(up.slice(0, 2).map(x => x.t)), text: `Your next ${noun} is ${examLine(D, n, true)}.${nx ? ` After that: ${examLine(D, nx)}.` : ""}`};
     }
@@ -1098,7 +1114,13 @@
     if (/\b(due|deadlines?|to ?do|homework|assignments?|tasks?|coming up|on my plate|hand in|submit)\b/.test(ql) && /\b(what|which|any|do i|list|how many|anything|show|have|due)\b/.test(ql) && !/\b(classes|class|lectures?|clinical)\b/.test(ql)) {
       const dq = dayInQ(D, ql);
       let from = D.today, to = addDays(D.today, 7), label = "in the next 7 days";
-      if (dq) { from = to = dq.date; label = dq.name === "today" || dq.name === "tomorrow" ? dq.name : "on " + dq.name; }
+      // what's already finished isn't due; a date or a window named another way ("October 30", "this month", "the next two weeks") is read
+      // where the companion reads it, and one that can't be read is never answered with the next 7 days
+      if (/\b(finished|completed|submitted|handed in|turned in|did i|have i done)\b/.test(ql) && !/\b(not|left|still|yet|to be)\b|n't\b/.test(ql)) return null;
+      const asked = SBTRUTH.norm(q), rg = !/\b(this week|next week|next \d+ days)\b/.test(ql) ? SBTRUTH.range(asked, D.today) : null;
+      if (rg && rg.label !== "overdue" && !/\b(coming up|upcoming|soon)\b/.test(ql) && (!dq || (/^on /.test(rg.label) && /\d/.test(asked)))) { from = rg.from; to = rg.to; label = rg.label; }
+      else if (!dq && /\b(months?|weekends?|weeks|semester|term|quarter|jan(uary)?|feb(ruary)?|mar(ch)?|apr(il)?|june?|july?|aug(ust)?|sept?(ember)?|oct(ober)?|nov(ember)?|dec(ember)?|\d{1,2}(st|nd|rd|th))\b/.test(ql) && !/\b(this|next) week\b/.test(ql)) return null;
+      else if (dq) { from = to = dq.date; label = dq.name === "today" || dq.name === "tomorrow" ? dq.name : "on " + dq.name; }
       else if (/\bthis week\b/.test(ql)) { to = addDays(mondayOf(D.today), 6); label = "this week (through Sunday)"; }
       else if (/\bnext week\b/.test(ql)) { from = addDays(mondayOf(D.today), 7); to = addDays(from, 6); label = "next week"; }
       else if (/\b(tonight)\b/.test(ql)) { to = from; label = "today"; }
@@ -1212,6 +1234,13 @@ Return JSON only.`;
     const i = turnIx(T), prev = (i > 0 ? S.thread.slice(0, i) : []).filter(t => t.answer && t.answer.state === "done").slice(-3);
     return prev.length ? `CONVERSATION SO FAR (earlier in this chat)\n${prev.map(t => `Student: ${t.q}\nAnswer: ${String(t.answer.text).replace(/\s?\[\d{1,2}\]/g, "")}`).join("\n\n")}\n\n` : "";
   }
+  // The answer worked out from the planner, without the AI, or null: grades, what's due, what's next are never left to the AI to guess
+  // (98-truth.js has the rest of them), and a question about course content only gets sums and the app's own guide here
+  function plannerAnswer(q, scope){
+    let det = null, mine = true; try { const D = askData(); mine = aboutPlanner(D, q); if (mine) det = exactAnswer(D, q, scope); } catch(e) { console.warn(e); }
+    if (!det && window.SBTRUTH) { try { const f = SBTRUTH.facts(q, {content: !mine}); if (f && f.answer) det = {text: f.answer, items: []}; } catch(e) { console.warn(e); } }
+    return det;
+  }
   async function runAsk(){
     const q = S.q.trim(); if (!q) return;
     S.seq++;
@@ -1225,9 +1254,7 @@ Return JSON only.`;
     else if (S.thread.length && S.thread[S.thread.length - 1].q === q) S.thread.pop();
     S.threadCourse = S.course;
     const prev = S.thread[S.thread.length - 1] || null;
-    let det = null; try { det = exactAnswer(askData(), q, S.course); } catch(e) { console.warn(e); }
-    // grades, what's due, what's next: worked out from the planner itself (98-truth.js), never left to the AI to guess
-    if (!det && window.SBTRUTH) { try { const f = SBTRUTH.facts(q); if (f && f.answer) det = {text: f.answer, items: []}; } catch(e) { console.warn(e); } }
+    const det = plannerAnswer(q, S.course);
     const detAns = det ? {state: "done", text: det.text, found: true, used: [], items: det.items || [], det: true, model: ""} : null;
     const A = {q, course: S.course, state: "search", rows: [], note: "", answer: detAns, det: detAns};
     S.thread.push(A); if (S.thread.length > 6) S.thread.shift();
@@ -2144,7 +2171,7 @@ Return JSON only.`;
     runAsk().then(() => { const A = S.ask; if (!A) return; if (A.answer && A.answer.state === "done") { if (A.answer.found !== false && (A.rows || []).length) startTutor(A); } else S.autoQuiz = A; }).catch(() => {});
   };
   setTimeout(warmFiles, 15000);
-  try { if (localStorage.getItem("studyboard:search:debug")) window.__sxDebug = {S, FT, IX, SEM, semList, semRun, exact: (q, scope) => exactAnswer(askData(), q, scope)}; } catch(e) {}
+  try { if (localStorage.getItem("studyboard:search:debug")) window.__sxDebug = {S, FT, IX, SEM, semList, semRun, exact: (q, scope) => exactAnswer(askData(), q, scope), planner: plannerAnswer}; } catch(e) {}
   window.addEventListener("online", () => { if (S.used) { queueFiles(); semKick(3000); } if (S.open && S.mode === "ask") draw(); });
   window.addEventListener("offline", () => { if (S.open && S.mode === "ask") draw(); });
 })();

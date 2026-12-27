@@ -236,7 +236,7 @@ document.addEventListener("click", e => {
     case "note-undo": noteUndoRedo(-1); break;
     case "note-redo": noteUndoRedo(1); break;
     case "note-versions": noteVersionsSheet(id); break;
-    case "note-export": if (noteEditing && !id) saveNoteText(); noteExportSheet(id || ""); break;
+    case "note-export": if (noteEditing) { if (id) noteDraftCommit(); else saveNoteText(); } noteExportSheet(id || ""); break;
     case "note-color": { const n = state.notes[id]; if (!n) break; try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(noteTyped(n), {color: el.dataset.color})}], ""); break; }
     case "note-archive": noteToArchive(id); break;
     case "note-trash": noteToTrash(id); break;

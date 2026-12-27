@@ -182,7 +182,8 @@ function xrNums(txt){
 const xrNumHit = (nums, txt) => { const t = xrNums(txt); return Object.keys(t).some(k => nums[k] && [...t[k]].some(n => nums[k].has(n))); };
 // When a card was made: card ids start with the time they were created
 const cardBorn = c => { const n = parseInt(String(c.id || "").slice(0, 8), 36); return n > 1.4e12 && n < Date.now() + 864e5 ? n : 0; };
-const isCumulative = ex => /\b(final|cumulative|comprehensive)\b/i.test((ex.title || "") + " " + (ex.notes || ""));
+// ("Not cumulative", "non-cumulative", "isn't comprehensive" says it isn't, even on a final)
+const isCumulative = ex => { const s = (ex.title || "") + " " + (ex.notes || ""); return !/\b(?:not|non|never|isn['’]?t|won['’]?t)[\s-]*(?:(?:going to )?be\s+)?(?:a\s+|fully\s+)?(?:cumulative|comprehensive)\b/i.test(s) && /\b(final|cumulative|comprehensive)\b/i.test(s); };
 let XE_CACHE = {k: "", m: {}};
 // The words of a practice quiz (its title, what it was made from, and its questions), to match it to an exam's topics
 const quizText = qz => [qz.title, ...(qz.sources || []), ...(qz.questions || []).map(q => Object.values(q || {}).filter(v => typeof v === "string").join(" "))].join(" ");

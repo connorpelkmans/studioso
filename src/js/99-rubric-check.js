@@ -267,7 +267,7 @@ function open(id, o){
   const lk = !canFree(id);
   if (R.tid !== id || R.embed) keepTyped();
   if (!given && !lk && sheetResume(KEY(id))) return;
-  if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, wsKey: ""}); R.embed = null; R.fromWS = false; }
+  if (R.tid !== id || R.embed) { if (R.tid && R.tid !== id) sheetDrop(KEY(R.tid)); if (R.tid !== id) Object.assign(R, {tid: id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, wsKey: "", busy: false, ac: null}); R.embed = null; R.fromWS = false; }
   if (!R.res) load(t);
   if (given && given.draft.trim()) { R.draft = given.draft; R.draftSrc = String(given.src || "") || "The text you sent here."; }
   else if (!R.draft.trim() || R.draftSrc === WS_SRC || /^Your recorded talk/.test(R.draftSrc)) { const d = wsDraft(id); if (d.trim()) { R.draft = d; R.draftSrc = WS_SRC; } else {
@@ -406,7 +406,7 @@ hook("unlocked", id => { if (R.tid === id && R.view === "locked") { R.view = "fo
 /* Writing Studio's Rubric tab: the same check, drawn in Writing Studio (its draft is the paper on My Doc); redraw draws Writing Studio */
 function tab(t, draftText, redraw){
   if (R.tid !== t.id || !R.embed) keepTyped();
-  if (R.tid !== t.id) { if (R.tid && !R.embed) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: t.id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, auto: false, view: "form", err: "", saved: 0, wsKey: ""}); }
+  if (R.tid !== t.id) { if (R.tid && !R.embed) sheetDrop(KEY(R.tid)); Object.assign(R, {tid: t.id, rubric: "", rubSrc: "", draft: "", draftSrc: "", res: null, run: null, cut: null, auto: false, view: "form", err: "", saved: 0, wsKey: "", busy: false, ac: null}); }
   // a check saved on the paper is there again after the app was closed
   if (!R.res && !R.busy && lastRun(t)) { load(t); if (R.view === "form" && !R.err) R.view = "result"; }
   if (!R.embed) { R.auto = false; if (sheetKept(KEY(t.id))) sheetDrop(KEY(t.id)); }
@@ -475,6 +475,8 @@ async function run(id){
   const cr = crits(), draft = RBC.clip(R.draft, 60000), c = courseOf(t.courseId);
   // a length the assignment asks for doesn't count the reference list (as in Writing Studio)
   draft.body = bodyLen(R.draft);
+  // what was sent: another paper can be opened here, or this one typed in, before the answer comes, and the result is about this
+  const sent = {draft: R.draft.trim(), rubric: R.rubric.trim(), src: R.rubSrc};
   const ac = typeof AbortController === "function" ? new AbortController() : null;
   R.ac = ac; R.busy = true; R.err = ""; draw();
   try {
@@ -491,16 +493,17 @@ async function run(id){
     // kept on the task (the last 5), so it is there after the app is closed and the next check can say what changed; a rubric the
     // student pasted or picked is kept with it, so it is asked for once
     const now = state.tasks[id];
-    const runRec = RBC.pack(out, {at: Date.now(), h: RBC.hash(R.draft.trim()), words: draft.total, cut: draft.cut ? Math.max(2, draft.kept) : 0, unchecked: cr.filter((c0, i) => !out.rows.some(r => r.n === i + 1))});
+    const runRec = RBC.pack(out, {at: Date.now(), h: RBC.hash(sent.draft), words: draft.total, cut: draft.cut ? Math.max(2, draft.kept) : 0, unchecked: cr.filter((c0, i) => !out.rows.some(r => r.n === i + 1))});
     if (now) {
       const after = Object.assign(clone(now), {rubricRuns: RBC.keep(now.rubricRuns, runRec)});
-      if (!/^(From (the rubric your school site|this task's notes|the rubric in this task's notes|the attached file)|The rubric you added)/.test(R.rubSrc) && R.rubric.trim() !== String(now.rubricText || "").trim()) after.rubricText = R.rubric.trim().slice(0, 12000);
+      if (!/^(From (the rubric your school site|this task's notes|the rubric in this task's notes|the attached file)|The rubric you added)/.test(sent.src) && sent.rubric !== String(now.rubricText || "").trim()) after.rubricText = sent.rubric.slice(0, 12000);
       applyChanges([{kind: "task", id, after}], null);
     }
-    Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0, show: -1});
+    // (with another paper open here by now, it waits on its own task)
+    if (R.tid === id) Object.assign(R, {res: out, run: runRec, cut: draft, view: "result", saved: 0, show: -1});
   } catch (e) {
     // (nothing to give back: the free check is taken only once the AI has checked the draft)
-    if ((ac && ac.signal.aborted) || (e && e.code === "cancelled")) return;
+    if ((ac && ac.signal.aborted) || (e && e.code === "cancelled") || R.tid !== id) return;
     R.err = (e && e.message) || "Couldn't check your draft right now. Try again.";
     if (e && e.code === "nokey") R.view = "nokey";
   } finally { if (R.ac === ac) { R.busy = false; R.ac = null; } }

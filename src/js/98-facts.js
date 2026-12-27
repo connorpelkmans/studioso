@@ -182,12 +182,15 @@ window.SBFACTS = (() => {
   }
 
   /* ----- exams, counts, workload ----- */
-  const isExam = t => /exam|midterm|final|test/i.test((t.type || "") + " " + (t.title || ""));
+  // an exam as Search has it (30-search.js examKind): not a study session for one ("Midterm Exam: Cells (Learn)"), nor a title with the
+  // letters in it ("Example Problems", "Contest Entry") or a final paper; a quiz called a test counts when they ask about tests
+  const examKind = t => window.SBSEARCH && SBSEARCH.examKind ? SBSEARCH.examKind(t) : t && !t.prepFor && t.type === "Exam" ? "exam" : "";
+  const isExam = t => { const k = examKind(t); return k === "exam" || (k === "quiz" && /\b(exam|midterm|final|test)s?\b/i.test(t.title || "")); };
   function exams(s, today){
     if (!/\b(exam|exams|midterm|midterms|final|finals|test|tests|quiz|quizzes)\b/.test(s)) return null;
     if (!/\b(next|upcoming|coming up|first|soonest|any|how (many|long)|days (until|till|left)|until|till|when|what)\b/.test(s) || /\b(study|prepare|prep|tips|help me|grade|mark|score|got|get on)\b/.test(s)) return null;
     const c = courseIn(s), quiz = /\bquiz/.test(s) && !/\bexam|test|midterm|final/.test(s);
-    let list = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= today && (quiz ? /quiz/i.test(t.type + " " + t.title) : isExam(t)) && (!c || t.courseId === c.id)).sort((a, b) => a.due.localeCompare(b.due));
+    let list = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= today && (quiz ? !t.prepFor && t.type !== "Study" && /quiz/i.test(t.type + " " + t.title) : isExam(t)) && (!c || t.courseId === c.id)).sort((a, b) => a.due.localeCompare(b.due));
     // one they name: "my A&P final", "the psych midterm"
     const kindW = (s.match(/\b(midterm|final)\b/) || [])[1];
     if (kindW) { const k = list.filter(t => new RegExp(kindW, "i").test(t.title + " " + t.type)); if (k.length) list = k; }
@@ -215,6 +218,11 @@ window.SBFACTS = (() => {
       const T = window.SBTRUTH; let r = null; try { r = T && T.range ? T.range(s, today) : null; } catch (e) {}
       const c = courseIn(s), inC = t => !c || t.courseId === c.id;
       if (r) return null;   // a window ("this week", "overdue"): 98-truth.js lists them
+      // "how many assignments have I finished": the finished ones, never the ones still open
+      if (/\b(finished|completed|submitted|turned in|handed in|done|did i)\b/.test(s) && !/\b(left|remaining|still|not|yet|to be|to do|get|need)\b|n't\b/.test(s)) {
+        const done = (() => { try { return allTasks(); } catch (e) { return tasksArr(); } })().filter(t => t.status === "done" && !t.prepFor && inC(t));
+        return {answer: `You've marked ${pl(done.length, "task")} done${c ? " in " + label(c) : ""}.`, show: []};
+      }
       const left = open.filter(inC), late = left.filter(t => t.due && t.due < today);
       return {answer: `You have ${pl(left.length, "open task")}${c ? " in " + label(c) : ""}${late.length ? `, ${late.length} of them overdue` : ""}.${left.length ? ` Soonest: ${left.filter(t => t.due && t.due >= today).sort((a, b) => a.due.localeCompare(b.due)).slice(0, 3).map(t => `${t.title} (${dayName(t.due, today)})`).join(", ") || "none with a due date"}.` : ""}`, show: []};
     }
@@ -286,13 +294,14 @@ window.SBFACTS = (() => {
   const daysTo = (d, today) => Math.round((new Date(d + "T12:00:00") - new Date(today + "T12:00:00")) / 864e5);
   const inDays = n => n === 0 ? "today" : n === 1 ? "tomorrow" : n < 0 ? `${-n} day${n === -1 ? "" : "s"} ago` : `in ${n} days`;
   // a task the question names, by its title words, numbers included ("lab 5" is Lab 5: Special Senses, never Lab 4)
-  function taskIn(s, pool){
+  function taskIn(s, pool, only){
     const W = x => (low(x).match(/[a-z0-9&]+/g) || []).filter(w => /^\d+$/.test(w) || (w.length > 2 && !/^(the|and|for|with|due|when|what|is|are|my|was|did|get|got|on|in|of|to|how|long|many|days|until|till|left|have|this|week|next|due|date|time|does|do|it|be|by)$/.test(w)));
     const q = W(s), qn = q.filter(w => /^\d+$/.test(w)); if (!q.length) return null;
     let best = null, bs = 0;
     // (finished work drops out of tasksArr after a while, archived; it's still what "did i finish" and "what did i get" are about)
     const all = () => { try { return allTasks(); } catch (e) { return tasksArr(); } };
     (pool || openTasks().concat(all().filter(t => t.status === "done"))).forEach(t => {
+      if (only && !only(t)) return;
       const tw = W(t.title), head = W(String(t.title).split(":")[0]); if (!tw.length) return;
       const tn = tw.filter(w => /^\d+$/.test(w));
       if (qn.length && tn.length && !qn.some(n => tn.includes(n))) return;   // "lab 4" is never Lab 5
@@ -378,9 +387,9 @@ window.SBFACTS = (() => {
       return {answer: `You have ${pl(ds.length, "deck")} with ${pl(n, "card")} in all:\n${ds.map(d => `- ${d.name}: ${pl((d.cards || []).length, "card")}`).join("\n")}`, show: []};
     }
     // "how long do i have until the essay is due", "how many days until lab 5 is due", "is the psych journal due this week"
-    { const t = /\b(how (long|many days|much time)|days (until|till|left)|is .{2,60} due|when'?s .{2,60} due|when is .{2,60} due)\b/.test(s) && (!/\b(exams?|midterms?|finals?|quiz(zes)?|tests?)\b/.test(s) || /\bhow (much time|long|many days)\b|\bdays (until|till|left)\b/.test(s)) ? taskIn(s) : null;
+    { const t = /\b(how (long|many days|much time)|days (until|till|left)|is .{2,60} due|when'?s .{2,60} due|when is .{2,60} due)\b/.test(s) && (!/\b(exams?|midterms?|finals?|quiz(zes)?|tests?)\b/.test(s) || /\bhow (much time|long|many days)\b|\bdays (until|till|left)\b/.test(s)) ? taskIn(s, null, t => !t.prepFor) || taskIn(s) : null;
       if (t && t.due) {
-        const n = daysTo(t.due, today), co = state.courses[t.courseId], when = `${dayName(t.due, today)}${t.time ? " at " + tm(t.time) : ""}`, isEx = /exam|midterm|final|test|quiz/i.test((t.type || "") + " " + t.title);
+        const n = daysTo(t.due, today), co = state.courses[t.courseId], when = `${dayName(t.due, today)}${t.time ? " at " + tm(t.time) : ""}`, isEx = !!examKind(t);
         if (t.status === "done") return {answer: `${t.title} is already done (it was due ${when}).`, show: [{kind: "task", id: t.id}]};
         if (/^\s*is\b/.test(s)) { const T = window.SBTRUTH; let r = null; try { r = T && T.range ? T.range(s, today) : null; } catch (e) {}
           if (r && r.label !== "overdue") return {answer: t.due >= r.from && t.due <= r.to ? `Yes: ${t.title}${co ? ` (${label(co)})` : ""} is due ${when}.` : `No: ${t.title} is due ${when}${n < 0 ? ", and it's overdue" : ""}.`, show: [{kind: "task", id: t.id}]}; }
@@ -388,7 +397,7 @@ window.SBFACTS = (() => {
       } }
     // "what's due soonest", "what's due first", "when is my next assignment due"
     if (/\bwhat'?s due (soonest|first|next)\b|\bwhat is due (soonest|first|next)\b|\bwhen is my next (assignment|task|thing|deadline)( due)?\b|\bnext (assignment|task) due\b/.test(s)) {
-      const kind = /\bassignment\b/.test(s) ? t => !/exam|midterm|final|test|quiz/i.test((t.type || "") + " " + t.title) : () => true;
+      const kind = /\bassignment\b/.test(s) ? t => !t.prepFor && !examKind(t) && !(t.type === "Study" && /\b(exam|midterm|final|test|quiz)/i.test(t.title || "")) : () => true;
       const L1 = openTasks().filter(t => t.due && t.due >= today && kind(t) && (!c || t.courseId === c.id)).sort((a, b) => (a.due + (a.time || "")).localeCompare(b.due + (b.time || ""))), late = openTasks().filter(t => t.due && t.due < today && (!c || t.courseId === c.id));
       if (!L1.length) return {answer: `Nothing${c ? " for " + label(c) : ""} is coming up.${late.length ? ` Overdue: ${late.map(t => t.title).join(", ")}.` : ""}`, show: []};
       const n = L1[0], co = state.courses[n.courseId];
@@ -410,7 +419,7 @@ window.SBFACTS = (() => {
     // "what exams do i have coming up", "any exams this week" (none this week: when the next one is), "when are my finals"
     if (/\b(exams?|tests?|midterms?|finals?)\b/.test(s) && !/\b(study|prepare|prep|grade|mark|score|got|need)\b|\bhow (much time|long|many days)\b/.test(s)) {
       const fin = /\bfinals?\b/.test(s) ? /final/i : /\bmidterms?\b/.test(s) ? /midterm/i : null;
-      const ex = openTasks().filter(t => t.due && t.due >= today && /exam|midterm|final|test/i.test((t.type || "") + " " + t.title) && (!fin || fin.test(t.title + " " + (t.type || ""))) && (!c || t.courseId === c.id)).sort((a, b) => a.due.localeCompare(b.due));
+      const ex = openTasks().filter(t => t.due && t.due >= today && isExam(t) && (!fin || fin.test(t.title + " " + (t.type || ""))) && (!c || t.courseId === c.id)).sort((a, b) => a.due.localeCompare(b.due));
       const what = fin ? (/final/.test(String(fin)) ? "final" : "midterm") : "exam", whats = what + "s";
       const lines = ex.map(t => `- ${t.title}${state.courses[t.courseId] ? ", " + label(state.courses[t.courseId]) : ""}: ${dayName(t.due, today)}${t.time ? " at " + tm(t.time) : ""} (${inDays(daysTo(t.due, today))})`);
       if (/\b(coming up|upcoming|do i have|what (exams|tests|finals|midterms))\b/.test(s) && !/\b(this|next) week\b|\btoday|tomorrow\b/.test(s)) return {answer: ex.length ? `${pl(ex.length, what)} coming up${c ? " in " + label(c) : ""}:\n${lines.join("\n")}` : `I don't see any ${whats} on your planner${c ? " for " + label(c) : ""}. If you know the dates, ask me to add them.`, show: []};
@@ -499,5 +508,5 @@ window.SBFACTS = (() => {
     for (const f of classFirst ? [extra, classes, itemMark, teacher, eventNamed, grades, exams, agenda, counts, courseList, cards, dueAll] : [extra, itemMark, teacher, eventNamed, grades, exams, agenda, classes, counts, courseList, cards, dueAll]) { try { const r = f(s, today); if (r) return r; } catch (e) { console.warn("facts", f.name, e); } }
     return null;
   }
-  return {answer, gradeRows, mark: s => itemMark(low(s).replace(/[?!.]+$/, ""))};
+  return {answer, isExam, gradeRows, mark: s => itemMark(low(s).replace(/[?!.]+$/, ""))};
 })();
