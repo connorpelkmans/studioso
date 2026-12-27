@@ -6,7 +6,7 @@ function stubInit(opts){
   const DB = {
     study_groups: [{id: "g1", name: "Bio Squad", course: "BIOL 201", owner_id: "u1", invite_code: "ABC-DEF", created_at: "2026-01-01", weekly_goal: 0, kind: opts.kind || "study", project_due: null}],
     group_members: [{group_id: "g1", user_id: "u1", role: "owner", display_name: "Connor", joined_at: "2026-01-01"}, {group_id: "g1", user_id: "u2", role: "member", display_name: "Sam", joined_at: "2026-01-02"}, {group_id: "g1", user_id: "u3", role: "member", display_name: "Jo", joined_at: "2026-01-03"}],
-    group_items: [], group_messages: [], study_profiles: [{user_id: opts.me, display_name: opts.me === "u1" ? "Connor" : "Sam"}], shared_decks: [], group_blocks: [],
+    group_items: [], group_messages: [], study_profiles: opts.noName ? [] : [{user_id: opts.me, display_name: opts.me === "u1" ? "Connor" : "Sam"}], shared_decks: [], group_blocks: [],
     group_quiz_scores: [], group_rsvps: [], group_stats: [], group_checkins: [], group_reactions: [],
     group_task_lists: [], group_tasks: []
   };
@@ -19,9 +19,9 @@ function stubInit(opts){
     const t = (i, title, who, due, extra) => Object.assign({id: i, list_id: "L1", group_id: "g1", title, notes: "", status: "todo", assignee_id: who, due_at: due, priority: null, position: DB.group_tasks.length + 1, created_by: "u2", created_at: "2026-02-01T00:00:0" + DB.group_tasks.length + "Z", updated_by: "u2", updated_at: "2026-02-01T00:00:00Z", completed_at: null, completed_by: null, deleted: false}, extra || {});
     DB.group_tasks.push(t("s1", "Write the methods section", "u1", day(2)), t("s2", "Collect survey data", "u1", day(-1)), t("s3", "Design the poster layout", "u2", day(5)), t("s4", "Proofread", null, null), t("s5", "Book printing", "u3", day(-2), {created_by: "u3"}));
   }
-  window.__DB = DB; window.__calls = []; window.__chans = []; window.__fail = null; window.__offline = false;
+  window.__DB = DB; window.__calls = []; window.__chans = []; window.__sent = []; window.__fail = null; window.__offline = false;
   const tableMissing = t => (opts.missing || []).includes(t);
-  const wait = (v, ms) => new Promise(r => setTimeout(() => r(v), ms == null ? 25 : ms));
+  const wait = (v, ms) => new Promise(r => setTimeout(() => r(v), ms == null ? window.__slow || 25 : ms));   // __slow: a slow connection, in ms
   const net = () => ({error: {message: "Failed to fetch"}});
   const mk = t => {
     const st = {f: [], op: "select", payload: null, one: false, order: null};
@@ -34,6 +34,7 @@ function stubInit(opts){
       if (st.op === "delete") { DB[t] = rows.filter(r => !hit.includes(r)); return wait({data: null}); }
       let out = hit.slice(); if (st.order) out.sort((a, b) => (String(a[st.order[0]]) > String(b[st.order[0]]) ? 1 : -1) * (st.order[1] ? 1 : -1));
       if (st.one) return wait({data: out[0] || null});
+      if (st.range) out = out.slice(st.range[0], st.range[1] + 1); else if (st.limit) out = out.slice(0, st.limit);
       return wait({data: out});
     };
     const api = {select() { return api; }, eq(c, v) { st.f.push(r => r[c] === v); return api; }, neq(c, v) { st.f.push(r => r[c] !== v); return api; }, in(c, v) { st.f.push(r => v.includes(r[c])); return api; },
@@ -41,7 +42,7 @@ function stubInit(opts){
       or(expr) { const ts = String(expr).split(",").map(x => { const i = x.indexOf("."), j = x.indexOf(".", i + 1); return [x.slice(0, i), x.slice(i + 1, j), x.slice(j + 1)]; });
         const t1 = ([c, op, v], r) => op === "eq" ? String(r[c]) === v : op === "neq" ? String(r[c]) !== v : op === "gte" ? String(r[c] || "") >= v : op === "is" ? (v === "null" ? r[c] == null : String(r[c]) === v) : false;
         st.f.push(r => ts.some(t => t1(t, r))); return api; },
-      order(c, o) { st.order = [c, !(o && o.ascending === false)]; return api; }, limit() { return api; },
+      order(c, o) { st.order = [c, !(o && o.ascending === false)]; return api; }, limit(n) { st.limit = n; return api; }, range(a, b) { st.range = [a, b]; return api; },
       maybeSingle() { st.one = true; return run(); }, single() { st.one = true; return run(); },
       insert(rows) { st.op = "insert"; st.payload = rows; return api; }, update(p) { st.op = "update"; st.payload = p; return api; }, delete() { st.op = "delete"; return api; },
       upsert(r) { st.op = "insert"; st.payload = r; return api; }, then(res, rej) { return run().then(res, rej); }};
@@ -65,6 +66,8 @@ function stubInit(opts){
       Object.assign(t, p); if (p.status === "done") { t.completed_at = nowIso(); t.completed_by = me.id; } else if ("status" in p) { t.completed_at = null; t.completed_by = null; } t.updated_by = me.id; t.updated_at = nowIso(); return {data: t}; },
     move_group_task(a) { return {data: null}; },
     set_rsvp(a) { const it = DB.group_items.find(x => x.id === a.p_item); DB.group_rsvps = DB.group_rsvps.filter(r => !(r.item_id === a.p_item && r.user_id === me.id)); if (it && a.p_status) DB.group_rsvps.push({item_id: a.p_item, group_id: it.group_id, user_id: me.id, status: a.p_status}); return {data: null}; },
+    // pro: true, a member made it a Pro group
+    group_pro_status(a) { return {data: opts.pro ? (a.p_groups || []).map(g => ({group_id: g, active: true, by_user: "u2", by_owner: false})) : null}; },
     delete_group_task(a) { const t = DB.group_tasks.find(x => x.id === a.p_task); if (!t) return E("That task isn't in one of your groups"); if (!(t.created_by === me.id || ownerOf(t.group_id))) return E("Only the group owner or whoever added the task can remove it"); t.deleted = true; return {data: null}; }
   };
   const client = {
@@ -73,14 +76,18 @@ function stubInit(opts){
       window.__calls.push(["rpc", name, a]);
       if (window.__offline) return wait(net());
       if (window.__fail && (window.__fail === name || window.__fail === "*")) { const m = window.__failMsg || "Something went wrong"; window.__fail = null; return wait(E(m)); }
+      // __failAt = {name: 3}: the third call from now is refused, once
+      if (window.__failAt && window.__failAt[name] && --window.__failAt[name] === 0) return wait(E(window.__failMsg || "Something went wrong"));
       if (tableMissing("group_tasks") && /task/.test(name)) return wait({error: {code: "PGRST202", message: "Could not find the function public." + name + " in the schema cache"}});
       return wait(rpc[name] ? rpc[name](a) : {data: null});
     },
-    channel: name => { const c = {name, h: [], on(type, cfg, cb) { c.h.push({cfg, cb}); return c; }, subscribe() { return c; }}; window.__chans.push(c); return c; },
+    channel: name => { const c = {name, h: [], on(type, cfg, cb) { c.h.push({cfg, cb}); return c; }, subscribe() { return c; }, send(m) { window.__sent.push(Object.assign({ch: name}, m)); }}; window.__chans.push(c); return c; },
     removeChannel(c) { c.gone = true; }
   };
   window.__sbGroupsStub = {user: me, client};
-  try { localStorage.setItem("sb:grpName:" + me.id, me.id === "u1" ? "Connor" : "Sam"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); } catch(e) {}
+  try { if (!opts.noName) localStorage.setItem("sb:grpName:" + me.id, me.id === "u1" ? "Connor" : "Sam"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); } catch(e) {}
+  // what another device broadcasts on a channel (Live Quiz)
+  window.__cast = (event, payload) => { window.__chans.filter(c => !c.gone).forEach(c => c.h.forEach(h => { if (h.cfg.event === event) h.cb({event, payload}); })); };
   window.__fire = (table, ev) => { window.__chans.filter(c => !c.gone).forEach(c => c.h.forEach(h => { if (h.cfg.table === table) h.cb({eventType: ev || "UPDATE", new: {}, old: {}}); })); };
 }
 module.exports = {stubInit};

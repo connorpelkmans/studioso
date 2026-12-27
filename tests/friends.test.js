@@ -46,6 +46,11 @@ eq(F.split(null), {incoming: [], friends: [], sent: []}, "nothing loaded");
 const now = Date.parse("2026-11-26T12:00:00Z");
 eq([F.ago("2026-11-26T08:00:00Z", now), F.ago("2026-11-25T08:00:00Z", now), F.ago("2026-11-20T12:00:00Z", now), F.ago("2026-10-10T12:00:00Z", now), F.ago("2026-06-01T12:00:00Z", now), F.ago("", now)],
   ["today", "yesterday", "6 days ago", "a month ago", "5 months ago", ""], "how long ago");
+{
+  // by the calendar where you are: last night is yesterday, however few hours ago
+  const at = (d, h) => new Date(2026, 10, d, h).toISOString(), t = new Date(2026, 10, 26, 10).getTime();
+  eq([F.ago(at(25, 20), t), F.ago(at(26, 0), t), F.ago(at(24, 23), t)], ["yesterday", "today", "2 days ago"], "8 PM yesterday is yesterday at 10 AM");
+}
 
 // The friend-link card on Groups
 const base = {live: true, loaded: true, hidden: false, friends: 0, incoming: 0, sent: 0};
@@ -56,7 +61,7 @@ ok(!F.showCard(Object.assign({}, base, {hidden: true})) && !F.showCard(Object.as
 // The app and the server agree
 const app = html.slice(html.indexOf("/* ===== module: 81-friends.js"), html.indexOf("window.SBFRIENDS"));
 const called = [...app.matchAll(/rpc\("([a-z_]+)"/g)].map(m => m[1]);
-eq(called.sort(), ["answer_friend", "friend_link_preview", "my_friend_code", "my_friends", "remove_friend", "request_friend", "request_friend_by_code"], "the functions the app calls");
+eq(called.sort(), ["answer_friend", "friend_link_preview", "my_blocked", "my_friend_code", "my_friends", "remove_friend", "request_friend", "request_friend_by_code"], "the functions the app calls");
 const granted = (sql.match(/grant execute on function ([\s\S]*?) to authenticated;/) || [])[1] || "";
 called.forEach(f => {
   ok(new RegExp("create or replace function public\\." + f + "\\(").test(sql), f + " is in supabase-friends.sql");

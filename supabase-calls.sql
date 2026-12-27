@@ -453,13 +453,19 @@ begin
   return true;
 end $$;
 
--- Delete everything you said in a call's notes (the recap is marked for making again)
+-- Delete everything you said in a call's notes. The recap is marked for making again, and your words quoted with its tasks go now.
 create or replace function public.call_delete_my_lines(p_call uuid) returns integer
 language plpgsql volatile security definer set search_path = public as $$
 declare n integer;
 begin
   with gone as (delete from public.call_segments where call_id = p_call and user_id = auth.uid() returning 1) select count(*) into n from gone;
-  if n > 0 then update public.call_recaps set stale = true where call_id = p_call; end if;
+  if n > 0 then
+    update public.call_recaps r set stale = true, recap = case when jsonb_typeof(r.recap -> 'actionItems') = 'array' then
+        jsonb_set(r.recap, '{actionItems}', coalesce((select jsonb_agg(case when t.x ->> 'speaker' = auth.uid()::text then t.x || '{"evidence": ""}'::jsonb else t.x end order by t.i)
+          from jsonb_array_elements(r.recap -> 'actionItems') with ordinality t(x, i)), '[]'::jsonb))
+      else r.recap end
+    where r.call_id = p_call;
+  end if;
   return n;
 end $$;
 
@@ -735,15 +741,17 @@ $$;
 
 -- Saving a recap again (during a call the task list is made again as people talk) keeps what people did with the last one, by each
 -- item's key: the task it became and its answer, a "Not a Task", and every item the new list leaves out (a task heard once stays,
--- until someone adds it or says Not a Task; the AI doesn't always list it again). In one step,
+-- until someone adds it or says Not a Task; the AI doesn't always list it again). But after someone deleted their lines (stale), an
+-- old item stays only while its words are still there (the person who said it has lines, and its quote wasn't taken
+-- out), or when it's already a task (without their words). In one step,
 -- with the row locked, so an Add Tasks at the same moment isn't lost.
 create or replace function public.call_recap_save(p_call uuid, p_recap jsonb, p_by uuid) returns boolean
 language plpgsql volatile security definer set search_path = public as $$
-declare c public.group_calls; old jsonb; items jsonb := '[]'::jsonb; it jsonb; o jsonb; keys text[] := '{}';
+declare c public.group_calls; old jsonb; gone boolean; items jsonb := '[]'::jsonb; it jsonb; o jsonb; keys text[] := '{}';
 begin
   select * into c from public.group_calls where id = p_call;
   if not found then return false; end if;
-  select r.recap into old from public.call_recaps r where r.call_id = p_call for update;
+  select r.recap, r.stale into old, gone from public.call_recaps r where r.call_id = p_call for update;
   for it in select x from jsonb_array_elements(coalesce(p_recap -> 'actionItems', '[]'::jsonb)) x loop
     o := null;
     if old is not null and it ? 'key' then
@@ -758,8 +766,11 @@ begin
     keys := keys || coalesce(it ->> 'key', '');
   end loop;
   if old is not null then
-    items := items || coalesce((select jsonb_agg(x) from jsonb_array_elements(coalesce(old -> 'actionItems', '[]'::jsonb)) x
-      where coalesce(x ->> 'key', '') <> '' and not (coalesce(x ->> 'key', '') = any(keys))), '[]'::jsonb);
+    items := items || coalesce((select jsonb_agg(case when y.said then y.x else y.x || '{"evidence": ""}'::jsonb end) from (
+        select x, not gone or (coalesce(x ->> 'evidence', '') <> '' and exists (select 1 from public.call_segments s where s.call_id = p_call and s.user_id::text = x ->> 'speaker')) said
+        from jsonb_array_elements(coalesce(old -> 'actionItems', '[]'::jsonb)) x
+        where coalesce(x ->> 'key', '') <> '' and not (coalesce(x ->> 'key', '') = any(keys))) y
+      where y.said or y.x ? 'taskId'), '[]'::jsonb);
   end if;
   p_recap := jsonb_set(p_recap, '{actionItems}', items);
   insert into public.call_recaps (call_id, group_id, started_at, ended_at, people, recap, made_by, stale)

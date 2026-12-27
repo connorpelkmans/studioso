@@ -62,7 +62,7 @@
   // "today", "yesterday", "3 days ago", "2 weeks ago", else the date
   function rel(d){
     const t = Date.parse(d); if (isNaN(t)) return "";
-    const n = Math.floor((Date.now() - t) / 864e5);
+    const n = Math.round((parse(todayISO()) - parse(iso(new Date(t)))) / 864e5);   // days on the calendar: last night is yesterday
     return n <= 0 ? "today" : n === 1 ? "yesterday" : n < 14 ? `${n} days ago` : n < 60 ? `${Math.floor(n / 7)} weeks ago` : fmtShort(iso(new Date(t)));
   }
   const ago = ms => { const m = Math.floor((Date.now() - ms) / 6e4); return m < 1 ? "just now" : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.floor(m / 60)} h ago` : `${Math.floor(m / 1440)} d ago`; };

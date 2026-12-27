@@ -80,7 +80,7 @@ const CALLS = (() => {
     return l ? l.id : "";
   }
   // What a task added from a call carries in its notes: where it came from, in the words that were said
-  const taskNote = (row, started, speaker) => `From the call on ${day(started)}${speaker ? `, ${speaker}` : ""} at ${at(row.atMs)}: “${String(row.evidence).slice(0, 200)}”`;
+  const taskNote = (row, started, speaker) => `From the call on ${day(started)}${speaker ? `, ${speaker}` : ""} at ${at(row.atMs)}${row.evidence ? `: “${String(row.evidence).slice(0, 200)}”` : ""}`;
   // The recap, as one group message (messages are at most 2000 characters)
   function chatText(recap, started, nTasks){
     const parts = [`📝 Notes from the call on ${day(started)}`];
@@ -133,11 +133,13 @@ const CALLS = (() => {
       return {id: q.id, kind: q.kind, stem: q.stem, options: opts, correct: opts.indexOf(q.answer), answer: q.answer};
     });
   }
-  // What you missed in a finished quiz: the questions you got wrong or didn't answer
+  // How many of a quiz's questions were asked: ended early, the rest never were (at: the last one shown)
+  const quizAsked = st => { const all = st && (st.total || (st.questions || []).length) || 0; return st && Number.isInteger(st.at) ? Math.min(all, st.at + 1) : all; };
+  // What you missed in a finished quiz: the questions you got wrong or didn't answer, of the ones that were asked
   function quizMissed(st){
     if (!st || st.phase !== "done" || !Array.isArray(st.questions)) return [];
-    const mine = new Map((st.mine || []).map(a => [a.q, a]));
-    return st.questions.map((q, i) => Object.assign({i}, q)).filter(q => { const a = mine.get(q.i); return !a || a.correct === false; });
+    const mine = new Map((st.mine || []).map(a => [a.q, a])), asked = quizAsked(Object.assign({}, st, {total: st.questions.length}));
+    return st.questions.map((q, i) => Object.assign({i}, q)).filter(q => { const a = mine.get(q.i); return q.i < asked && (!a || a.correct === false); });
   }
   /* Quiet calls: while you're quiet, your mic sends (almost) nothing, and no word is cut off.
      Opus codes your mic every 20 ms as always; the app picks which of those frames go out (an RTCRtpScriptTransform on your mic's
@@ -261,7 +263,7 @@ const CALLS = (() => {
       return run >= o.reads;
     };
   }
-  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, QUIET, voice, gate, quietGate, HOWL, howl, langOf, taskCue};
+  return {at, day, len, consent, cutNow, voiced, focus, taskRows, taskNote, chatText, waiting, driver, liveDue, heard, pickList, quizPool, quizBuild, quizMissed, quizAsked, QUIET, voice, gate, quietGate, HOWL, howl, langOf, taskCue};
 })();
 /*CALLS-END*/
 
@@ -326,6 +328,8 @@ const CALLS = (() => {
     item: id => q(cli().from("group_items").select("id,kind,title,user_id,ref_id").eq("id", id).maybeSingle()),
     post: (gid, body) => q(cli().from("group_messages").insert({group_id: gid, body}).select().single())
   };
+  // Your time zone, so "tomorrow" said in an evening call is worked out from your day (the Worker's clock is in UTC)
+  const tzQ = () => "&tz=" + new Date().getTimezoneOffset();
   // The Worker's call routes
   async function wk(path, callId, body, extra){
     const tok = await token();
@@ -414,13 +418,19 @@ const CALLS = (() => {
       ch.on("broadcast", {event: "nudge"}, () => { if (C.ch === ch) loadSoon(gid); });
       ch.on("broadcast", {event: "cap"}, m => { if (C.ch === ch) addCap(m && m.payload); });
       ch.on("broadcast", {event: "quiz"}, () => { if (C.ch === ch && C.cur) loadQuiz(C.cur.id); });
-      ch.subscribe && ch.subscribe();
+      // connected, or connected again after a drop: a call may have started or ended while nobody was telling this device
+      ch.subscribe && ch.subscribe(st => { if (st === "SUBSCRIBED" && C.ch === ch) peek(gid); });
       C.ch = ch; C.chGid = gid;
     } catch(e) { C.ch = null; C.chGid = null; }
   }
   function disconnect(){ if (C.ch) { try { cli() && cli().removeChannel(C.ch); } catch(e) {} } C.ch = null; C.chGid = null; }
   function send(event, payload){ try { if (C.ch && C.ch.send) C.ch.send({type: "broadcast", event, payload: payload || {}}); } catch(e) {} }
   const nudge = () => send("nudge", {by: myId()});
+  // One small question first, so opening a group with no call going on doesn't read everything twice
+  async function peek(gid){
+    if (!online() || !gid) return;
+    try { const call = await api.live(gid); if (call || C.calls[gid]) loadGroup(gid, true); } catch(e) {}
+  }
   let loadT = 0;
   function loadSoon(gid){ clearTimeout(loadT); loadT = setTimeout(() => loadGroup(gid, true), 250); }
 
@@ -505,7 +515,7 @@ const CALLS = (() => {
   }
   // One SFU session for you in this call. Every change to it waits for the one before (the SFU wants them one at a time).
   function transport(call, peer){
-    let chain = Promise.resolve(), session = null, trackName = "", closed = false;
+    let chain = Promise.resolve(), session = null, trackName = "", closed = false, ready = false;   // ready: your mic is published
     const mids = new Map();   // mid -> user id (the mics you listen to)
     const byUser = new Map(); // user id -> {sid, mid}
     const failed = new Map(); // user id -> when to try again
@@ -533,13 +543,14 @@ const CALLS = (() => {
           if (!r.sessionDescription || !(await peer.setRemote(r.sessionDescription))) throw new Error("answer");
         })();
         chain = pub.catch(() => {});
-        try { await pub; }
+        try { await pub; ready = true; }
         catch(e) { throw e && e.code ? e : Object.assign(new Error("Couldn't connect your microphone to the call. Try joining again."), {code: "publish"}); }
         return api;
       },
       // listen to everyone in the call you aren't listening to yet; stop listening to anyone who left
+      // (not while the browser still asks for the mic: there's no connection yet, and joinCall does this once there is)
       pullAll: () => one(async () => {
-        if (!session) return;
+        if (!session || !ready) return;
         const j = await wk("peers", call.id, {});
         const peers = (j.peers || []).filter(p => p.user !== myId());
         const want = new Map(peers.map(p => [p.user, p]));
@@ -581,7 +592,8 @@ const CALLS = (() => {
       rec.onstop = () => {
         const ms = Date.now() - startedAt, blob = new Blob(chunks, {type: (type || "audio/webm").split(";")[0]}), wasLoud = loud;
         if (!stopped) begin();
-        if (CALLS.voiced(wasLoud, ms) && blob.size > 600) sendPart(call, blob, startedAt, ms);
+        const sent = CALLS.voiced(wasLoud, ms) && blob.size > 600 ? sendPart(call, blob, startedAt, ms) : null;
+        if (stopped && C.cur && C.cur.partCut) C.cur.partCut(sent);
       };
       rec.start();
     }
@@ -629,6 +641,11 @@ const CALLS = (() => {
   }
 
   /* ---------- Joining and leaving ---------- */
+  // This tab is in the call, for as long as it holds this lock: Studyboard opened in a second tab sees that (boot, below) and
+  // doesn't take you out of it
+  function holdCall(id){ freeCall(); try { if (navigator.locks) navigator.locks.request("sbcall:" + id, () => new Promise(res => { if (C.lockId === id) C.unlock = res; else res(); })).catch(() => {}); C.lockId = id; } catch(e) {} }
+  function freeCall(){ C.lockId = ""; if (C.unlock) { C.unlock(); C.unlock = null; } }
+  const heldCall = id => { try { return navigator.locks ? navigator.locks.query().then(q => (q.held || []).some(l => l.name === "sbcall:" + id), () => false) : Promise.resolve(false); } catch(e) { return Promise.resolve(false); } };
   let T = null, P = null, R = null;
   async function joinCall(gid, startNew, btn){
     if (C.busy || !online()) return;
@@ -637,6 +654,8 @@ const CALLS = (() => {
     C.busy = true; if (btn) btn.disabled = true; draw();
     let cur = null;
     try {
+      // still leaving the last one: that finishes first, so it can't take you out of this one
+      if (C.out) await C.out.done;
       const existing = C.calls[gid];
       if (!startNew && existing) {
         const n = await api.blocked(existing.id).catch(() => 0);
@@ -655,7 +674,7 @@ const CALLS = (() => {
       T = transport(call, P);
       await T.start(groupName(gid) || "Group Call");
       stillJoining();
-      ls("sb:call:" + myId(), JSON.stringify({id: call.id, gid}));
+      ls("sb:call:" + myId(), JSON.stringify({id: call.id, gid})); holdCall(call.id);
       nudge();
       await loadGroup(gid, true);
       stillJoining();
@@ -673,7 +692,7 @@ const CALLS = (() => {
       // the server has you in the call by now: take you out again, so nobody waits for someone who isn't there
       const m = C.cur;
       await cleanup();
-      if (m) { api.leave(m.id, rxTake()).catch(() => {}); nudge(); loadSoon(gid); }
+      if (m) api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); loadSoon(gid); offCall(m); });
       const err = cErr(e);
       if (err.setup) C.setup = true;
       // calls were just paused (kept free): the page shows it, and until when
@@ -687,7 +706,8 @@ const CALLS = (() => {
     if (e.type === "action") { if (e.action === "mute") setMute(true); else if (e.action === "unmute") setMute(false); else if (e.action === "leave") leaveCall(); }
     else if (e.type === "chunk" && C.cur && C.cur.recording && typeof e.b64 === "string") {
       try { const bin = atob(e.b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
-        sendPart(C.calls[C.cur.gid], new Blob([u], {type: String(e.mime || "audio/mp4")}), Number(e.at) || Date.now(), Number(e.ms) || 20000); } catch(x) {}
+        const sent = sendPart(C.calls[C.cur.gid], new Blob([u], {type: String(e.mime || "audio/mp4")}), Number(e.at) || Date.now(), Number(e.ms) || 20000);
+        if (C.cur.partCut) C.cur.partCut(sent); } catch(x) {}
     }
     else if (e.type === "state" && (e.state === "failed")) dropped("The call's connection dropped.");
     else if (e.type === "interrupted") setMute(true, true);
@@ -700,19 +720,35 @@ const CALLS = (() => {
     T = null; P = null;
     const m = C.cur; C.cur = null; C.caps = []; C.speaking = new Set(); C.focusMuted = false;
     ls("sb:call:" + myId(), null);
-    if (m && m.gid !== C.pageGid) disconnect();
+    freeCall();
     try { fire("call", {type: "leave"}); } catch(e) {}
     return m;
+  }
+  // Off the call's channel, once everyone has been told you left (the group on screen keeps its own)
+  function offCall(m){ if (C.cur || !m || m.gid === C.pageGid) return; if (C.pageGid) connect(C.pageGid); else disconnect(); }
+  // What you were saying when you pressed Leave still goes in the notes: that part ends here, before the mic closes, and you leave
+  // the call on the server once it's sent. Gives {sent: the upload}.
+  async function lastPart(m){
+    if (!m.recording || m.muted || !P) return null;
+    const cut = new Promise(res => { m.partCut = sent => res({sent}); setTimeout(() => res(null), 1000); });
+    // (a phone hands its last part over when it's muted)
+    try { if (P.kind === "native") await P.mute(true); else if (R) R.stop(); else return null; } catch(e) {}
+    return cut;
   }
   async function leaveCall(quiet){
     const m = C.cur; if (!m || m.leaving) return;
     m.leaving = true;
-    const call = C.calls[m.gid];
-    await cleanup();
-    try { await api.leave(m.id, rxTake()); } catch(e) {}
-    send("nudge", {by: myId()});
+    const call = C.calls[m.gid], part = await lastPart(m);
+    let left; const out = C.out = {gid: m.gid, done: new Promise(res => { left = res; })};
+    try {
+      await cleanup(); draw();
+      if (part && part.sent) await Promise.race([part.sent, new Promise(res => setTimeout(res, 4000))]);
+      try { await api.leave(m.id, rxTake()); } catch(e) {}
+      nudge();
+    } finally { if (C.out === out) C.out = null; left(); }
     if (!quiet) toast("You left the call.");
     await loadGroup(m.gid, true);
+    offCall(m);
     // the last one out makes the notes, when there are some
     const ended = !C.calls[m.gid] || C.calls[m.gid].id !== m.id;
     if (ended && call && call.notes_at) makeRecap(m.gid, m.id, true);
@@ -723,12 +759,12 @@ const CALLS = (() => {
   function dropped(msg){
     const m = C.cur; if (!m) return;
     cleanup().then(() => {
-      api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); loadSoon(m.gid); });
+      api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); loadSoon(m.gid); offCall(m); });
       toast(msg, null, {label: "Rejoin", fn: () => { if (C.pageGid !== m.gid) { ui.tab = "groups"; ui.grp = m.gid; render(); window.scrollTo(0, 0); } joinCall(m.gid, false); }});
       draw();
     });
   }
-  function hangUp(msg, keep){ const m = C.cur; cleanup().then(() => { if (msg) toast(msg); if (m && !keep) api.leave(m.id, rxTake()).catch(() => {}); draw(); }); }
+  function hangUp(msg, keep){ const m = C.cur; cleanup().then(() => { if (msg) toast(msg); if (m && !keep) api.leave(m.id, rxTake()).catch(() => {}).then(() => { nudge(); offCall(m); }); else offCall(m); draw(); }); }
   async function setMute(on, quiet){
     const m = C.cur; if (!m || !P) return;
     const was = m.muted;
@@ -955,7 +991,7 @@ const CALLS = (() => {
       if (t.linked) return `<li class="vcall-heard-i is-added" data-key="${esc(t.key)}"><span class="vcall-done" aria-hidden="true">✓</span><div class="vcall-tbody"><b>${esc(t.title)}</b>
         <span class="mini">${t.assignee ? `Added for ${esc(t.assignee === myId() ? "you" : nameOf(gid, t.assignee))}${t.answer === "accepted" ? " · accepted" : t.answer === "not_mine" ? " · not theirs, so it's open" : ""}` : "Added · open for anyone to take"}</span></div></li>`;
       return `<li class="vcall-heard-i" data-key="${esc(t.key)}"><div class="vcall-tbody"><b>${esc(t.title)}</b>
-        <q>${esc(t.evidence)}</q><span class="mini vcall-when">${esc(speaker)} at ${esc(CALLS.at(t.atMs))}${t.due ? ` · due ${esc(fmtShort(t.due))}` : ""}${t.matches ? " · already a project task: updates it" : ""}</span>
+        ${t.evidence ? `<q>${esc(t.evidence)}</q>` : ""}<span class="mini vcall-when">${esc(speaker)} at ${esc(CALLS.at(t.atMs))}${t.due ? ` · due ${esc(fmtShort(t.due))}` : ""}${t.matches ? " · already a project task: updates it" : ""}</span>
         ${t.assignee ? "" : `<span class="mini vcall-open">Nobody was named. Choose who, or add it open.</span>`}
         <div class="vcall-heard-b">${who(t)}<button type="button" class="btn small primary" data-act="call-heard-add" data-id="${esc(t.key)}">Add to Project</button><button type="button" class="link-btn" data-act="call-heard-no" data-id="${esc(t.key)}">Not a Task</button></div></div></li>`;
     };
@@ -974,7 +1010,7 @@ const CALLS = (() => {
     const keysOf = () => { const r = (C.recaps[m.gid] || []).find(x => x.call_id === m.id); return new Set(CALLS.heard(r && r.recap, members(m.gid)).map(t => t.key)); };
     const before = force ? keysOf() : null;
     try {
-      await wk("recap", m.id, {}, force ? "" : "&live=1"); const fresh = await api.recap(m.id);
+      await wk("recap", m.id, {}, (force ? "" : "&live=1") + tzQ()); const fresh = await api.recap(m.id);
       if (fresh) { C.recaps[m.gid] = [fresh].concat((C.recaps[m.gid] || []).filter(x => x.call_id !== m.id)); nudge(); }
       if (force) { const n = [...keysOf()].filter(k => !before.has(k)).length;
         toast(n ? `Found ${n} new task${n === 1 ? "" : "s"}.` : "No new tasks yet. Words reach the notes a few seconds after they're said."); }
@@ -1011,7 +1047,7 @@ const CALLS = (() => {
     const who = sel ? sel.value : t.assignee;
     if (btn) { btn.disabled = true; btn.textContent = "Adding…"; }
     const n = await addTasks(gid, r, [Object.assign({}, t, {assignee: who})], true);
-    if (n) { delete C.pick[call.id + "|" + key]; toast(who ? `Added to the project for ${who === myId() ? "you" : nameOf(gid, who)}. They're asked to accept it.` : "Added to the project, open for anyone to take."); }
+    if (n) { delete C.pick[call.id + "|" + key]; toast(who === myId() ? "Added to the project for you." : who ? `Added to the project for ${nameOf(gid, who)}. They're asked to accept it.` : "Added to the project, open for anyone to take."); }
     else if (btn) { btn.disabled = false; btn.textContent = "Add to Project"; }
   }
   async function heardNo(gid, key){
@@ -1105,7 +1141,7 @@ const CALLS = (() => {
     const top = `<div class="vcall-qtop"><span class="vcall-qic">${QUIZ}</span><b>Quiz Together</b><span class="mini">${esc(st.title || "Group quiz")}${st.phase === "done" ? "" : ` · Question ${st.at + 1} of ${st.total}`}</span><span class="spacer"></span>
       ${st.phase !== "done" && (st.startedBy === me || canHost(gid)) ? `<button type="button" class="link-btn" data-act="call-quiz-step" data-id="end">End Quiz</button>` : ""}</div>`;
     if (st.phase === "done") {
-      const total = st.total || 0, missed = CALLS.quizMissed(st).length;
+      const total = CALLS.quizAsked(st), missed = CALLS.quizMissed(st).length;
       const rows = (st.scores || []).map((r, i) => `<li class="vcall-qrow${r.user === me ? " is-me" : ""}"><span class="vcall-qrank">${i + 1}</span>${face(gid, r.user, r.name, 28)}<b>${esc(r.user === me ? "You" : r.name || nameOf(gid, r.user))}</b><span class="spacer"></span><span class="vcall-qscore">${r.right} of ${total}</span></li>`).join("");
       return `<div class="vcall-quiz is-done" id="vcallQuiz">${top}
         ${rows ? `<ol class="vcall-qboard">${rows}</ol>` : `<p class="mini">Nobody answered this one.</p>`}
@@ -1315,7 +1351,7 @@ const CALLS = (() => {
   async function makeRecap(gid, callId, quiet){
     if (!quiet) loadingSheet("Making the notes…");
     try {
-      const j = await wk("recap", callId, {});
+      const j = await wk("recap", callId, {}, tzQ());
       C.recaps[gid] = [{call_id: callId, group_id: gid, started_at: (C.noted[gid] || []).concat(C.calls[gid] ? [C.calls[gid]] : []).find(c => c.id === callId)?.started_at || new Date().toISOString(), recap: j.recap, stale: false}]
         .concat((C.recaps[gid] || []).filter(r => r.call_id !== callId));
       draw();
@@ -1337,7 +1373,7 @@ const CALLS = (() => {
         <div class="vcall-tbody"><input type="text" name="t${t.i}" value="${esc(t.title)}" maxlength="200" aria-label="Task" ${t.linked ? "disabled" : ""}>
           <div class="vcall-tmeta"><select name="a${t.i}" aria-label="Who" ${t.linked ? "disabled" : ""}>${opts(t.assignee)}</select><input type="date" name="d${t.i}" value="${esc(t.due)}" aria-label="Due" ${t.linked ? "disabled" : ""}>
           ${t.linked ? `<span class="mini vcall-ans">${t.answer === "accepted" ? "Added · accepted" : t.answer === "not_mine" ? "Added · not theirs, so unassigned" : t.assignee ? "Added · waiting for them to accept" : "Added"}</span>` : t.matches ? `<span class="mini">Already a group task: updates it</span>` : ""}</div>
-          <q>${esc(t.evidence)}</q><span class="mini vcall-when">${esc(nameOf(gid, (rc.actionItems[t.i] || {}).speaker || ""))} at ${esc(CALLS.at(t.atMs))}</span></div></li>`).join("")}</ul></section>` : "";
+          ${t.evidence ? `<q>${esc(t.evidence)}</q>` : ""}<span class="mini vcall-when">${esc(nameOf(gid, (rc.actionItems[t.i] || {}).speaker || ""))} at ${esc(CALLS.at(t.atMs))}</span></div></li>`).join("")}</ul></section>` : "";
     const todo = rows.filter(t => !t.linked).length;
     openSheet(`<form class="sheet vcall-recap">${head("Notes From the Call")}<div class="sheet-body">
       <p class="mini vcall-rmeta">${esc(CALLS.day(r.started_at))}${r.ended_at ? " · " + esc(CALLS.len(r.started_at, r.ended_at)) : ""}${(r.people || []).length ? " · " + esc(r.people.map(p => p.name).join(", ")) : ""}${r.stale ? ` · <b>Someone deleted their lines since.</b> <button type="button" class="link-btn" data-act="call-make" data-id="${esc(callId)}">Make Again</button>` : ""}</p>
@@ -1368,20 +1404,23 @@ const CALLS = (() => {
     const b = quiet ? null : $("#vcallAdd"); if (b) { b.disabled = true; b.textContent = "Adding…"; }
     try {
       const list = pick.some(t => !t.matches) ? await targetList(gid) : null;
-      let n = 0;
-      for (const t of pick) {
+      // One that's refused (someone else's task, say) doesn't stop the rest
+      let n = 0, why = "";
+      for (const t of pick) try {
         const speaker = nameOf(gid, ((r.recap.actionItems || [])[t.i] || {}).speaker || "");
         let task;
         if (t.matches) task = await api.updTask(t.matches, Object.assign({}, t.assignee ? {assignee_id: t.assignee} : {}, t.due ? {due_at: t.due} : {}));
         else task = await api.addTask(list.id, t.title, t.assignee, t.due, CALLS.taskNote(t, r.started_at, speaker));
         const id = (task && task.id) || t.matches;
         if (id) { if (t.key) await api.link(r.call_id, t.key, id).catch(() => {}); n++; }
-      }
+      } catch(e) { why = cErr(e).message; }
+      if (!n && why) throw new Error(why);
       const fresh = await api.recap(r.call_id).catch(() => null);
       if (fresh) C.recaps[gid] = [fresh].concat((C.recaps[gid] || []).filter(x => x.call_id !== r.call_id));
       nudge(); draw();
       if (quiet) return n;
-      toast(`Added ${n} task${n === 1 ? "" : "s"} to ${isProject(gid) ? `the project${list ? ` (${list.title})` : ""}` : "the group's tasks"}. Everyone with a task is asked to accept it.`);
+      toast(`Added ${n} task${n === 1 ? "" : "s"} to ${isProject(gid) ? `the project${list ? ` (${list.title})` : ""}` : "the group's tasks"}. Everyone with a task is asked to accept it.${n < pick.length && why ? ` ${pick.length - n === 1 ? "One" : pick.length - n} couldn't be added: ${why}` : ""}`);
+      // drawn again from the group's own copy, so what was added is ticked off and can't be added twice
       recapSheet(gid, r.call_id);
       return n;
     } catch(e) { toast(cErr(e).message); if (b) { b.disabled = false; b.textContent = "Add Tasks"; } return 0; }
@@ -1399,7 +1438,7 @@ const CALLS = (() => {
     try { const g = (window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.groups ? SBGROUPS.share.groups() : []).find(x => x.id === gid); const c = g && SBGROUPS.share.matchCourse ? SBGROUPS.share.matchCourse(g.course || g.name) : null; cid = c ? (c.id || c) : ""; } catch(e) {}
     if (typeof cid !== "string") cid = "";
     const text = `Study call: ${groupName(gid)} (${CALLS.day(r.started_at)})\n\n${r.recap.studyNotes}`.slice(0, 20000);
-    const n = typeof addNoteText === "function" ? addNoteText(text, cid, "blue", {lecAt: new Date(r.started_at).toISOString().slice(0, 10)}) : null;
+    const n = typeof addNoteText === "function" ? addNoteText(text, cid, "blue", {lecAt: iso(new Date(r.started_at))}) : null;
     if (dlg.open) dlg.close();
     if (!n) { toast("Couldn't save the note."); return; }
     toast("Saved as a note in your Notes.", null, window.SBLC ? {label: "Make Cards", fn: () => SBLC.makeCards(n.id)} : null);
@@ -1474,19 +1513,22 @@ const CALLS = (() => {
   hook("render", tab => {
     checkUser();
     const gid = tab === "groups" && ui.grp && online() && $("#grpDetail") ? ui.grp : null;
-    C.pageGid = gid;
+    // coming back to a group reads it again: nothing told this page about its calls while you were elsewhere
+    const back = gid !== C.pageGid; C.pageGid = gid;
     if (gid) {
-      if (!C.loaded[gid] && !C.loading[gid]) loadGroup(gid);
-      connect(C.cur ? C.cur.gid : gid);
+      if ((!C.loaded[gid] || back) && !C.loading[gid]) loadGroup(gid);
+      connect(C.cur ? C.cur.gid : C.out ? C.out.gid : gid);
       draw();
-    } else if (!C.cur) disconnect();
+    } else if (!C.cur && !C.out) disconnect();
     updateBar();
   });
   // A call you were in when the page closed: say so (the audio can't carry on through a reload)
   hook("boot", () => {
-    setTimeout(() => { try { const s = JSON.parse(ls("sb:call:" + myId()) || "null"); if (s && s.id && !C.cur && online()) { ls("sb:call:" + myId(), null); api.leave(s.id).catch(() => {});
+    setTimeout(async () => { try { const s = JSON.parse(ls("sb:call:" + myId()) || "null"); if (s && s.id && !C.cur && online() && !(await heldCall(s.id)) && !C.cur) { ls("sb:call:" + myId(), null); api.leave(s.id).catch(() => {});
       toast("You left your group call when Studyboard closed.", null, {label: "Rejoin", fn: () => { ui.tab = "groups"; ui.grp = s.gid; render(); setTimeout(() => joinCall(s.gid, false), 600); }}); } } catch(e) {} }, 2500);
   });
+  // back from another tab or app: the live channel may have slept
+  document.addEventListener("visibilitychange", () => { if (!document.hidden && C.pageGid && C.loaded[C.pageGid]) peek(C.pageGid); });
   window.addEventListener("pagehide", () => { const m = C.cur; if (m) { try { api.leave(m.id, rxTake()); } catch(e) {} } });
 
   window.SBCALLS = {CALLS,

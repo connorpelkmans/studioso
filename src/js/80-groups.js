@@ -25,6 +25,8 @@
   const q = async p => { let r; try { r = await p; } catch(e) { throw gErr(e); } if (r && r.error) throw gErr(r.error); return r ? r.data : null; };
   const first = r => (Array.isArray(r) ? r[0] : r) || null;
 
+  // How many messages a group opens with, and how many more each Show Older Messages brings
+  const MSG_STEP = 150;
   // The whole data layer
   const api = {
     profile: () => q(cli().from("study_profiles").select("display_name").eq("user_id", myId()).maybeSingle()),
@@ -37,7 +39,15 @@
     members: ids => q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at").in("group_id", ids).order("joined_at")),
     stamps: ids => q(cli().from("group_items").select("id,group_id,kind,user_id,ref_id,updated_at").in("group_id", ids)),
     items: gid => q(cli().from("group_items").select("*").eq("group_id", gid).order("created_at", {ascending: false})),
-    messages: gid => q(cli().from("group_messages").select("*").eq("group_id", gid).order("created_at", {ascending: false}).limit(150)),
+    // The newest n. The server gives at most 1,000 rows at a time, so a longer history is read in parts
+    messages: async (gid, n) => {
+      const part = () => cli().from("group_messages").select("*").eq("group_id", gid).order("created_at", {ascending: false});
+      const rows = await q(part().limit(Math.min(n || MSG_STEP, 1000))) || [];
+      while (rows.length < (n || 0) && rows.length % 1000 === 0 && rows.length) { const more = await q(part().range(rows.length, Math.min(n, rows.length + 1000) - 1)) || []; if (!more.length) break; rows.push(...more); }
+      return rows;
+    },
+    // Pinned ones on their own, so they stay at the top however old they are
+    pins: gid => q(cli().from("group_messages").select("*").eq("group_id", gid).eq("pinned", true).order("created_at", {ascending: false}).limit(50)),
     group: gid => q(cli().from("study_groups").select("*").eq("id", gid).maybeSingle()),
     // A group's icon is one small shared item (a hidden "link" row titled __icon__)
     icons: ids => q(cli().from("group_items").select("id,group_id,data").eq("kind", "link").eq("title", "__icon__").in("group_id", ids)),
@@ -343,7 +353,8 @@
   const S = {groups: null, members: {}, items: {}, msgs: {}, busy: false, err: "", setup: false, loadingG: {}, errG: {},
     name: undefined, shares: null, sharesBusy: false, unsub: null, subGid: null, drafts: {}, changed: {}, pushQ: new Set(), pushT: 0, linkChecked: {}, linkNew: {},
     ext: {}, lb: {}, rep: {}, repT: 0, extT: 0, unsubX: null, subX: null, pick: "", blocked: new Set(), blocksFor: "",
-    pt: {}, peer: {}, miss: {}, ptPend: new Map(), ptT: 0, unsubT: null, subT: null, mine: {}, mineFor: "", mineAt: 0, mineBusy: false, mineOff: false, tab: {}};
+    pt: {}, peer: {}, miss: {}, ptPend: new Map(), ptT: 0, unsubT: null, subT: null, mine: {}, mineFor: "", mineAt: 0, mineBusy: false, mineOff: false, tab: {},
+    pins: {}, msgN: {}, msgMore: {}};
   const str = (x, n) => String(x == null ? "" : x).slice(0, n);
   const hashOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + "s")}`;
@@ -730,20 +741,21 @@
     const w = String(u.email || "").split("@")[0].split(/[._\-+0-9]+/).filter(Boolean)[0] || "";
     return w ? w[0].toUpperCase() + w.slice(1).toLowerCase() : "";
   }
-  async function ensureName(then){
+  // not: called when no name came of it (it couldn't be looked up, or the sheet was closed), so a button waiting on this works again
+  async function ensureName(then, not){
     if (!S.name) { try { S.name = localStorage.getItem(NAMEK()) || S.name; } catch(e) {} }
     if (S.name) return then();
     // offline the change waits on this device and the server puts the name on it when it's sent
     if (offNow()) return then();
     try { const r = await api.profile(); S.name = (r && r.display_name) || null; }
-    catch(e) { toast(e.message); return; }
+    catch(e) { toast(e.message); if (not) not(); return; }
     if (S.name) { try { localStorage.setItem(NAMEK(), S.name); } catch(e) {} return then(); }
-    nameSheet(true, then);
+    nameSheet(true, then, not);
   }
   // The sheet you were in (Create Group, Join, Share…) is set aside while the name is asked, and put back after
   // With no task to go back to, this is the Profile sheet: the display name and (where usernames work) the @username,
   // each with where it's shown, so both names are changed in one place
-  function nameSheet(firstTime, then){
+  function nameSheet(firstTime, then, not){
     const U = !firstTime && !then && window.SBUNAME && SBUNAME.live && SBUNAME.live() ? SBUNAME : null, uCur = U ? U.cached() : "";
     const tt = $("#toast"), prev = then && dlg.open ? [...dlg.childNodes].filter(n => n !== tt) : null;
     // a sheet that keeps its work (sheetKeep) is set aside by openSheet itself, so it comes back the same way
@@ -769,14 +781,18 @@
         if (un && un !== uCur) { try { await U.save(un); } catch(e) { busyBtn(btn, false); const m = $("#unMsg"); if (m) { m.textContent = e.message; m.className = "mini un-msg bad"; } return; } }
         S.name = name; try { localStorage.setItem(NAMEK(), name); } catch(e) {}
         (S.groups || []).forEach(g => (S.members[g.id] || []).forEach(m => { if (m.user_id === myId()) m.display_name = name; }));
+        settled = true;
         if (dlg.open && dlg.contains(form)) { if (prev) putBack(); else dlg.close(); }
         if (then) then(); else { toast(un && un !== uCur ? `Saved. You're ${name}, @${un} on published pages` : `Groups will see you as ${name}`); scheduleRender(); }
       })();
       return false;
     });
+    // Closed without a name (the close event of a sheet that was open before this one is let go)
+    let settled = false; const mineF = dlg.querySelector("form");
+    if (not) { const gone = () => { if (!settled && dlg.open && dlg.contains(mineF)) return; dlg.removeEventListener("close", gone); if (!settled) not(); settled = true; }; dlg.addEventListener("close", gone); }
     if (U) { const ui0 = $("#unIn"), um = $("#unMsg"); if (ui0 && um) U.wireCheck(ui0, um); }
     const back = $("#grpNameBack");
-    if (back) back.addEventListener("click", () => { putBack(); prev.forEach(n => { if (n.querySelectorAll) n.querySelectorAll("button.busy").forEach(b => busyBtn(b, false)); }); });
+    if (back) back.addEventListener("click", () => { settled = true; putBack(); prev.forEach(n => { if (n.querySelectorAll) n.querySelectorAll("button.busy").forEach(b => busyBtn(b, false)); }); });
   }
 
   /* Loading group data */
@@ -789,7 +805,7 @@
       const ms = ids.length ? await api.members(ids) || [] : [];
       const members = {}; ids.forEach(id => { members[id] = []; }); ms.forEach(m => { (members[m.group_id] = members[m.group_id] || []).push(m); });
       try { const rows = ids.length ? await api.icons(ids) || [] : []; S.icons = {}; rows.forEach(x => { if (x.data && STICKERS[x.data.icon]) S.icons[x.group_id] = {id: x.id, key: x.data.icon}; }); } catch(e) {}
-      S.groups = gs; S.members = members; S.err = ""; S.setup = false; S.offline = 0; S.seenAt = Date.now();
+      S.groups = gs; S.newsGroups = gs; S.members = members; S.err = ""; S.setup = false; S.offline = 0; S.seenAt = Date.now();
       outAll().forEach(o => { const g = gs.find(x => x.id === o.gid); if (g) o.gname = g.name; }); outSave();
       if (outAll().some(o => !o.err)) setTimeout(outFlush, 0);
       if (S.name === undefined) { try { const r = await api.profile(); S.name = (r && r.display_name) || null; if (S.name) localStorage.setItem(NAMEK(), S.name); } catch(e) {} }
@@ -900,13 +916,16 @@
     outSave(); outLine();
   }
   // What waits is put back on what was last loaded (a reload brings back the server's copy)
+  // A message by its id, also a pinned one from before the messages that are loaded
+  const msgFind = (gid, id) => (S.msgs[gid] || []).find(m => m.id === id) || (S.pins[gid] || []).find(m => m.id === id);
+  const msgDrop = (gid, id) => { S.msgs[gid] = (S.msgs[gid] || []).filter(m => m.id !== id); S.pins[gid] = (S.pins[gid] || []).filter(m => m.id !== id); };
   function outApply(gid){
     const ops = outOf(gid).filter(o => !o.err); if (!ops.length) return;
     const ms = S.msgs[gid], x = S.ext[gid] && S.ext[gid].ok ? S.ext[gid] : null, p = ptX(gid), me2 = myId(), iso = new Date().toISOString();
     ops.forEach(o => {
       if (o.k === "post" && ms && !ms.some(m => m.id === o.tmp)) ms.unshift({id: o.tmp, group_id: gid, user_id: me2, author_name: S.name || "You", body: o.body, created_at: new Date(o.at).toISOString(), _out: true});
-      else if (o.k === "unpost" && ms) S.msgs[gid] = S.msgs[gid].filter(m => m.id !== o.msg);
-      else if (o.k === "pin" && ms) { const m = ms.find(m => m.id === o.msg); if (m) m.pinned = o.on; }
+      else if (o.k === "unpost" && ms) msgDrop(gid, o.msg);
+      else if (o.k === "pin" && ms) { const m = msgFind(gid, o.msg); if (m) m.pinned = o.on; }
       else if (o.k === "react" && x) { const i = x.reactions.findIndex(r => r.message_id === o.msg && r.user_id === me2 && r.kind === o.kind); if (o.on && i < 0) x.reactions.push({message_id: o.msg, user_id: me2, kind: o.kind}); else if (!o.on && i >= 0) x.reactions.splice(i, 1); }
       else if (o.k === "rsvp" && x) { x.rsvps = x.rsvps.filter(r => !(r.item_id === o.item && r.user_id === me2)); if (o.status) x.rsvps.push({item_id: o.item, group_id: gid, user_id: me2, status: o.status}); }
       else if (o.k === "checkin" && x) { const c = x.checkins.find(c => c.user_id === me2 && c.day === o.day); if (c) Object.assign(c, {plan: o.plan, done: o.done}); else x.checkins.push({group_id: gid, user_id: me2, day: o.day, plan: o.plan, done: o.done, updated_at: iso}); }
@@ -1011,11 +1030,13 @@
     if (S.loadingG[gid]) { S.againG = S.againG || {}; S.againG[gid] = true; return; }   // read again once this load ends (a message sent mid-load)
     S.loadingG[gid] = true;
     try {
-      const [g, items, msgs, ms] = await Promise.all([api.group(gid), api.items(gid), api.messages(gid), api.members([gid]), loadBlocks()]);
-      if (!g) { S.groups = (S.groups || []).filter(x => x.id !== gid); if (ui.grp === gid) { ui.grp = null; toast("You're not in that group anymore."); } unsubscribe(); }
+      const n0 = S.msgN[gid] || MSG_STEP;
+      const [g, items, msgs, ms, pins] = await Promise.all([api.group(gid), api.items(gid), api.messages(gid, n0), api.members([gid]), api.pins(gid).catch(() => []), loadBlocks()]);
+      if (!g) { dropGroup(gid); if (ui.grp === gid) { ui.grp = null; toast("You're not in that group anymore."); } unsubscribe(); }
       else {
         const k = (S.groups || []).findIndex(x => x.id === gid); if (k >= 0) S.groups[k] = g; else S.groups = (S.groups || []).concat(g);
         S.items[gid] = (items || []).filter(x => !S.blocked.has(x.user_id)); S.msgs[gid] = (msgs || []).filter(x => !S.blocked.has(x.user_id)); S.members[gid] = ms || [];
+        S.pins[gid] = pins || []; S.msgMore[gid] = (msgs || []).length >= n0;
         indexItems(gid, S.items[gid]); delete S.errG[gid]; calSync(gid); outApply(gid);
         const n = (S.items[gid] || []).filter(it => { const c = it.kind === "task" ? copyOfTask(it.id) : copyOfItem(it.id), ref = c && (c.groupRef || c.sharedFrom); return ref && it.user_id !== myId() && ts(it.updated_at) > ts(ref.v) + 1000; }).length;
         if (n) S.changed[gid] = n; else delete S.changed[gid];
@@ -1038,7 +1059,7 @@
       if (table === "joined") { if (S.lastLoadG && Date.now() - (S.lastLoadG[gid] || 0) > 3000) { clearTimeout(refreshT); refreshT = setTimeout(() => loadGroup(gid), 350); } return; }   // (re)connected: catch up on what came while it was down
       if (anyDelete) {
         const old = (p && p.old) || {};
-        const hit = table === "group_members" ? old.group_id === gid : (table === "group_items" ? S.items[gid] || [] : S.msgs[gid] || []).some(x => x.id === old.id);
+        const hit = table === "group_members" ? old.group_id === gid : table === "group_items" ? (S.items[gid] || []).some(x => x.id === old.id) : !!msgFind(gid, old.id);
         if (!hit) return;
       }
       clearTimeout(refreshT); refreshT = setTimeout(() => loadGroup(gid), 350);
@@ -1064,9 +1085,9 @@
   function updateNavBadge(){
     const b = $('nav.tabs [data-tab="groups"]'); if (!b) return;
     // (friend requests waiting for you count too: 81-friends.js)
-    const n = Object.values(S.changed).reduce((a, x) => a + x, 0) + newsTotal() + (globalThis.SBFRIENDS && SBFRIENDS.waiting ? SBFRIENDS.waiting() : 0);
+    const n = newsGroups().reduce((a, g) => a + (S.changed[g.id] || 0), 0) + newsTotal() + (globalThis.SBFRIENDS && SBFRIENDS.waiting ? SBFRIENDS.waiting() : 0);
     let dot = $(".grp-dot", b);
-    if (!n) { if (dot) dot.remove(); return; }
+    if (!n) { if (dot) { dot.remove(); b.removeAttribute("aria-label"); } return; }
     if (!dot) { dot = document.createElement("span"); dot.className = "grp-dot"; b.appendChild(dot); }
     dot.textContent = n > 9 ? "9+" : String(n);
     b.setAttribute("aria-label", `Groups, ${n} update${n === 1 ? "" : "s"}`);
@@ -1086,7 +1107,10 @@
   // Which section each kind of shared thing lives in
   const KIND_TAB = {study: {deck: "study", quiz: "study", qa: "study", answer: "study", task: "study", event: "sessions", battle: "challenge"},
     project: {link: "files", gfile: "files", event: "meetings", minutes: "meetings"}};
-  const newsTotal = () => Object.values(S.news).reduce((a, m) => a + Object.values(m).reduce((x, y) => x + y, 0), 0);
+  // Only the groups you're in now: one you left or deleted no longer counts
+  const newsTotal = () => newsGroups().reduce((a, g) => a + Object.values(S.news[g.id] || {}).reduce((x, y) => x + y, 0), 0);
+  // A group you're no longer in: off your list, and off the list the counts start from
+  const dropGroup = gid => { S.groups = (S.groups || []).filter(x => x.id !== gid); S.newsGroups = (S.newsGroups || []).filter(x => x.id !== gid); updateNavBadge(); };
   function newsCount(gid){
     const g = newsGroup(gid), raw = S.newsRaw[gid]; if (!g || !raw) { delete S.news[gid]; return; }
     const tabs = new Set(tabsOf(g).map(x => x[0])), s = seenOf(gid), me = myId(), out = {}, mx = {};
@@ -1492,8 +1516,10 @@
     const ex = its.filter(x => x.kind === "task" && forGroupCourse(g, x.data, true)).map(x => ({it: x, f: taskFields(x.data)})).filter(x => MILESTONE(x.f.type) && x.f.due && x.f.due >= today)
       .sort((a, b) => a.f.due.localeCompare(b.f.due) || (a.f.time || "").localeCompare(b.f.time || ""))[0];
     if (ex) { const n = dayDiff(today, ex.f.due); chips.push(`<span class="grp-chip${n <= 3 ? " soon" : ""}"><small>Next ${esc(ex.f.type.toLowerCase())}</small><b>${esc(ex.f.title)}</b><em>${n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days away`} · ${esc(fmtShort(ex.f.due))}</em></span>`); }
-    const ev = its.filter(x => x.kind === "event" && x.data && ts(x.data.start) > Date.now() - 36e5).sort((a, b) => ts(a.data.start) - ts(b.data.start))[0];
-    if (ev) chips.push(`<span class="grp-chip"><small>${isProj(g) ? "Next meeting" : "Next study session"}</small><b>${esc(ev.title)}</b><em>${esc(gWhen(ev.data.start))}</em></span>`);
+    // (a weekly one counts by its next time, not the first one it was made for)
+    const at = x => { const t = ts(x.data.start), rp = x.data.repeat; return rp && rp.weekly ? GXP.nextWeekly(t, rp.until || "", Date.now() + 36e5) || 0 : t; };
+    const nx = its.filter(x => x.kind === "event" && x.data).map(x => ({ev: x, at: at(x)})).filter(x => x.at > Date.now() - 36e5).sort((a, b) => a.at - b.at)[0], ev = nx && nx.ev;
+    if (ev) chips.push(`<span class="grp-chip"><small>${isProj(g) ? "Next meeting" : "Next study session"}</small><b>${esc(ev.title)}</b><em>${esc(gWhen(new Date(nx.at).toISOString()))}</em></span>`);
     return chips.length ? `<div class="grp-chips">${chips.join("")}</div>` : "";
   }
 
@@ -1581,7 +1607,7 @@
           if (add.length) await api.addItems(add);
           if (dlg.open) dlg.close(); toast(`Shared ${plural(picks.length, "quiz", "quizzes")} with ${g.name}`); loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -1765,6 +1791,8 @@
         try {
           const data = {v: 1, type: "event", start: start.toISOString(), mins: sessMins({data: {mins: fd.get("mins")}}), where: str(fd.get("where"), 120).trim(), notes: str(fd.get("notes"), 500).trim()};
           if (fd.get("weekly")) { const until = String(fd.get("until") || ""); data.repeat = {weekly: true, until: isDate(until) && until >= date ? until : ""}; }
+          // Every Week isn't offered without Pro: a session that already repeats keeps doing so
+          else if (ed && ed.repeat && !gxOn(g)) data.repeat = ed.repeat;
           if (it) {
             const row = await api.updateItem(it.id, {title, data}); Object.assign(it, row || {title, data});
             if (dlg.open) dlg.close(); toast("Saved the changes"); calSync(g.id); patch(g.id); return;
@@ -1776,7 +1804,7 @@
           api.rsvp(rows && rows[0] ? rows[0].id : "", "yes").then(() => loadExtras(g.id)).catch(() => {});
           loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -1824,7 +1852,7 @@
     try {
       if (cur && (same || !key)) { await api.removeItem(cur.id); S.items[g.id] = S.items[g.id].filter(x => x.id !== cur.id); }
       else if (cur) { const row = await api.updateItem(cur.id, {title: name, data}); Object.assign(cur, row || {}); }
-      else await new Promise(res => ensureName(async () => { try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "role", ref_id: myId(), title: name, data}])); } catch(e) { toast(e.message); } res(); }));
+      else await new Promise(res => ensureName(async () => { try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "role", ref_id: myId(), title: name, data}])); } catch(e) { toast(e.message); } res(); }, res));
     } catch(e) { toast(e.message); }
     patch(g.id);
   }
@@ -1920,7 +1948,7 @@
       ensureName(async () => {
         try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "link", ref_id: "", title, data: {v: 1, url, note}}])); if (dlg.open) dlg.close(); toast(`Added ${title}`); patch(g.id); }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -1969,7 +1997,7 @@
           if (dlg.open && dlg.contains(mForm)) dlg.close(); else sheetDrop(KK);
           toast(made ? `Saved. ${plural(made, "action item")} added to Tasks.` : "Saved the meeting notes"); patch(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
     const mForm = dlg.querySelector("form.sheet"), mJob = {busy: false, edited: false, key: KK};
@@ -2075,13 +2103,14 @@
         <p class="status-msg" id="gpStatus2" style="margin:0" aria-live="polite"></p>`;
       $(".sheet-foot").innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="gpAdd">Add Tasks</button>`;
       $("#gpAdd").addEventListener("click", async () => {
-        const pick = list.filter((t, i) => { const cb = $(`[data-gp="${i}"]`); return cb && cb.checked; }), add = $("#gpAdd"), st = $("#gpStatus2");
+        const pick = list.map((t, i) => ({t, cb: $(`[data-gp="${i}"]`)})).filter(p => p.cb && p.cb.checked), add = $("#gpAdd"), st = $("#gpStatus2");
         if (!pick.length) { st.textContent = "Tick at least one task."; return; }
         add.disabled = true; st.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Adding…`;
         let n = 0;
         try {
           const lst = await ptDefaultList(g); if (!lst) throw new Error("Couldn't start the task list. Try again.");
-          for (const t of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; }
+          // (each one added is unticked, so pressing Add again after a problem adds only the rest)
+          for (const {t, cb} of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; cb.checked = false; cb.disabled = true; }
           await loadPT(g.id); if (dlg.open && dlg.contains(form)) dlg.close(); else sheetDrop(KK);
           toast(`Added ${plural(n, "task")}`);
 
@@ -2102,13 +2131,14 @@
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${steps.length ? `<button type="button" class="btn primary" id="bpAdd">Add Tasks</button>` : `<button type="button" class="btn primary" data-act="grp-pt-plan-ai">Set Up AI</button>`}</div></form>`);
     const add = $("#bpAdd"); if (!add) return;
     add.addEventListener("click", async () => {
-      const pick = steps.filter((t, i) => { const cb = $(`[data-bp="${i}"]`); return cb && cb.checked; }), st = $("#bpStatus");
+      const pick = steps.map((t, i) => ({t, cb: $(`[data-bp="${i}"]`)})).filter(p => p.cb && p.cb.checked), st = $("#bpStatus");
       if (!pick.length) { st.textContent = "Tick at least one task."; return; }
       add.disabled = true; st.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Adding…`;
       let n = 0;
       try {
         const lst = await ptDefaultList(g); if (!lst) throw new Error("Couldn't start the task list. Try again.");
-        for (const t of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; }
+        // (each one added is unticked, so pressing Add again after a problem adds only the rest)
+          for (const {t, cb} of pick) { if (!GTL.canAddTask(x.tasks, lst.id)) { toast(`A project holds up to ${GTL.LIM.tasks} tasks.`); break; } await api.ptAdd(lst.id, t.title, null, t.due || null, "", null); n++; cb.checked = false; cb.disabled = true; }
         await loadPT(g.id); if (dlg.open) dlg.close();
         toast(`Added ${plural(n, "task")}`);
       } catch(e) { st.textContent = e.message; add.disabled = false; if (n) loadPT(g.id); }
@@ -2158,7 +2188,7 @@
       ensureName(async () => {
         try { addRows(g.id, await api.addItems([{group_id: g.id, kind: "qa", ref_id: "", title, data: {v: 1, body: str(fd.get("body"), GK.LIM.detail).trim(), solved: false, best: ""}}])); if (dlg.open) dlg.close(); toast("Question posted"); patch(g.id); }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -2313,7 +2343,7 @@
         else { await setMatchTime(it.group_id, it.id, null); toast("Your time was removed from the board"); }
         drawMatchPanel(); if (ui.tab === "groups" && ui.grp === it.group_id) patch(it.group_id);
       } catch(e) { busyBtn(el, false); toast(/kind_check|battle/i.test(e.message) ? srvSetup("Posting Match times", "groups.sql") : e.message); }
-    });
+    }, () => busyBtn(el, false));
     return true;
   });
   hook("act", (act, el, id) => {
@@ -2350,7 +2380,7 @@
     ensureName(async () => {
       try { addRows(q.group_id, await api.addItems([{group_id: q.group_id, kind: "answer", ref_id: qid, title: str(body, 300), data: {v: 1, body}}])); if (ta) ta.value = ""; drawThread(); patch(q.group_id); }
       catch(err) { toast(err.message); busyBtn(btn, false); }
-    });
+    }, () => busyBtn(btn, false));
   });
 
   /* Project Tasks (groups.sql 1.13) */
@@ -2514,6 +2544,9 @@
     S.mineBusy = true; const id = myId(); mineRows();
     try {
       const gs = await api.groups() || [], names = {}; gs.forEach(g => { names[g.id] = g.name; });
+      // A group opened earlier but not on screen now isn't listened to, so its tasks are read again here (loadPT also
+      // says when one was just given to you)
+      await Promise.all(gs.filter(g => ptX(g.id) && S.subT !== g.id).map(g => loadPT(g.id)));
       const rows = gs.length ? await api.ptMine() || [] : [], gids = [...new Set(rows.map(r => r.group_id))];
       const lists = gids.length ? await api.ptListsIn(gids) || [] : [];
       if (myId() !== id) return;
@@ -2612,15 +2645,15 @@
     S.unsubT = api.listenTasks(gid, () => { clearTimeout(S.ptT); S.ptT = setTimeout(() => loadPT(gid), 400); });
   }
 
-  /* Changing things */
+  /* Changing things (each says true once it's saved or waiting to be sent, and false when it couldn't be done) */
   function ptMutate(gid, id, patch){
-    const x = ptX(gid), i = x ? x.tasks.findIndex(t => t.id === id) : -1; if (i < 0) return Promise.resolve();
+    const x = ptX(gid), i = x ? x.tasks.findIndex(t => t.id === id) : -1; if (i < 0) return Promise.resolve(false);
     const snap = x.tasks[i], was = snap.status;
     x.tasks[i] = Object.assign(GTL.applyPatch(snap, patch, myId(), new Date().toISOString()), snap._out ? {_out: true} : {});
     const wait = () => { const base = {}; Object.keys(patch).forEach(k => { base[k] = snap[k] == null ? null : snap[k]; });
       outAdd({k: "ptUpd", gid, task: id, patch: Object.assign({}, patch), base, title: snap.title}); deriveMineFor(gid); ptRefresh(gid);
       if (patch.status === "done" && was !== "done") toast(`Done: ${str(snap.title, 50)}. ${OUT_PEND}.`); };
-    if (offNow() || outWaits(id)) { wait(); return Promise.resolve(); }
+    if (offNow() || outWaits(id)) { wait(); return Promise.resolve(true); }
     ptPendAdd(id); deriveMineFor(gid); ptRefresh(gid);
     return api.ptUpd(id, patch).then(row => {
       ptPendDone(id);
@@ -2628,13 +2661,15 @@
       if (j >= 0 && row && !S.ptPend.has(id)) x.tasks[j] = row;
       deriveMineFor(gid); ptRefresh(gid);
       if (patch.status === "done" && was !== "done") ptCelebrate(gid, id, was);
+      return true;
     }).catch(e => {
       ptPendDone(id);
-      if (netErr(e)) { goOffline(); wait(); if (ui.tab === "groups") render(); return; }
+      if (netErr(e)) { goOffline(); wait(); if (ui.tab === "groups") render(); return true; }
       const j = x.tasks.findIndex(t => t.id === id);
       if (j >= 0) x.tasks[j] = snap;
       deriveMineFor(gid); ptRefresh(gid); toast(e.message);
-      if (!/permission|isn't there|only the/i.test(e.message)) return; loadPT(gid);
+      if (/permission|isn't there|only the/i.test(e.message)) loadPT(gid);
+      return false;
     });
   }
   function ptCelebrate(gid, id, was){
@@ -2793,6 +2828,7 @@
         if (dlg.open) dlg.close();
         confirmSheet("Delete This Task?", `${t.title} is removed for the whole group.`, "Delete", async () => {
           const xx = ptX(t.group_id); if (!xx) return; const i = xx.tasks.findIndex(k => k.id === id), snap = xx.tasks[i];
+          if (i < 0) { loadPT(t.group_id); return; }   // someone else deleted it while this was asking
           xx.tasks.splice(i, 1); deriveMineFor(t.group_id); ptRefresh(t.group_id);
           if (offNow() || outWaits(id)) { outAdd({k: "ptDel", gid: t.group_id, task: id, title: t.title}); ptRefresh(t.group_id); toast(isTmp(id) ? "Task deleted" : `Task deleted. ${OUT_PEND}.`); return; }
           try { await api.ptDel(id); toast("Task deleted"); } catch(e) { if (netErr(e)) { goOffline(); outAdd({k: "ptDel", gid: t.group_id, task: id, title: t.title}); if (ui.tab === "groups") render(); return; } xx.tasks.splice(Math.min(i, xx.tasks.length), 0, snap); deriveMineFor(t.group_id); ptRefresh(t.group_id); toast(e.message); } });
@@ -2979,6 +3015,13 @@
     try { await api.block(id); } catch(e) { if (!(e && (e.setup || /duplicate|23505/i.test(String(e.message))))) { } }
     if (ui.grp) patch(ui.grp);
   }
+  // blocked or unblocked in Friends: what groups hide follows
+  function setBlocked(id, on){
+    if (S.blocksFor !== myId()) S.blocked = new Set(localBlocks());   // (groups haven't loaded yet: loadBlocks reads the rest then)
+    if (on) S.blocked.add(id); else S.blocked.delete(id);
+    saveBlocks();
+    if (ui.grp) loadGroup(ui.grp);
+  }
   async function unblockUser(id){
     S.blocked.delete(id); saveBlocks();
     try { await api.unblock(id); } catch(e) {}
@@ -3031,10 +3074,13 @@
 
   /* Messages: reactions and pins */
   function pinsHtml(g){
-    const list = (S.msgs[g.id] || []).filter(m => m.pinned && !S.blocked.has(m.user_id));
+    const all = S.msgs[g.id] || [], have = new Set(all.map(m => m.id));
+    const list = all.concat((S.pins[g.id] || []).filter(m => !have.has(m.id))).filter(m => m.pinned && !S.blocked.has(m.user_id));
     if (!list.length) return `<div id="grpPins"></div>`;
     return `<ul class="grp-pins" id="grpPins" aria-label="Pinned messages">${list.map(m => `<li>${I_PIN}<div><span class="mini">Pinned · ${esc(m.user_id === myId() ? "You" : m.author_name || "Member")}</span><p>${esc(str(m.body, 300))}</p></div>${canPin(g, m) ? `<button class="link-btn" data-act="grp-pin" data-id="${esc(m.id)}">Unpin</button>` : ""}</li>`).join("")}</ul>`;
   }
+  // The messages before the ones shown, a part at a time (Pro groups keep their whole history)
+  const olderHtml = g => `<div id="grpMsgMore" style="margin-top:10px;text-align:center"${S.msgMore[g.id] ? "" : " hidden"}><button type="button" class="btn small" data-act="grp-msg-older" data-id="${esc(g.id)}">Show Older Messages</button></div>`;
   function msgsHtml(g){
     const owner = isOwner(g), ext = extOf(g.id), all = S.msgs[g.id], list = all && all.filter(m => !S.blocked.has(m.user_id));
     if (!list) return loadingLine(g.id);
@@ -3072,6 +3118,7 @@
       ${pinsHtml(g)}
       <form class="grp-post" id="grpPost" data-gid="${esc(g.id)}"><textarea id="grpMsgIn" rows="2" maxlength="2000" aria-label="Write a message to the group"${keys ? ` aria-describedby="grpPostHint"` : ""} placeholder="Write to the group…">${esc(S.drafts[g.id] || "")}</textarea><button type="submit" class="btn primary small">Post</button>${keys ? `<span class="mini grp-post-hint" id="grpPostHint">Press ${/Mac|iPhone|iPad|iPod/.test(navigator.platform || navigator.userAgent || "") ? "⌘" : "Ctrl"}+Enter to post</span>` : ""}</form>
       <ul class="grp-msgs" id="grpMsgList" aria-live="polite">${msgsHtml(g)}</ul>
+      ${olderHtml(g)}
       ${days ? `<p class="mini" style="margin:8px 0 0">Messages are kept ${days} days in Free groups. ${freeGrpAct(g, kind, "Pro keeps your group's message history for good.", "to keep them all.")}</p>` : ""}</section>`;
   }
   // Pick a colour
@@ -3127,7 +3174,7 @@
       <ul class="grp-members">${ms.map(m => {
         const st = ext ? streakOf(ext, m.user_id) : 0, bd = ext ? badgesFor(g, m.user_id) : [], me2 = m.user_id === myId();
         if (!me2 && S.blocked.has(m.user_id)) return `<li class="blocked">${av(m.display_name, m.user_id)}<span class="nm">${esc(m.display_name || "Member")} <span class="pill">Blocked</span></span><button class="btn small" data-act="grp-unblock" data-id="${esc(m.user_id)}">Unblock</button>${owner ? `<button class="x-btn" data-act="grp-member-del" data-id="${esc(m.user_id)}" aria-label="Remove ${esc(m.display_name)} from the group">${CLOSE}</button>` : ""}</li>`;
-        return `<li>${av(m.display_name, m.user_id)}<span class="nm">${esc(m.display_name || "Member")}${m.badge ? gxBadgeIcon(m) : ""}${bd.some(b => b[0] === "champ") ? CHAMP_CROWN : ""}${me2 ? ` <span class="mini">(You)</span>` : ""}${bd.some(b => b[0] !== "champ") || gxBadgeLabel(m) ? `<span class="grp-badges">${gxBadgeLabel(m)}${bd.filter(b => b[0] !== "champ").map(b => `<span class="grp-badge ${b[0]}" title="${esc(b[2])}">${esc(b[1])}</span>`).join("")}</span>` : ""}${st >= 2 && !bd.some(b => b[0] === "streak") ? `<span class="mini">${st}-day streak</span>` : ""}</span>${isProj(g) && roleOf(g.id, m.user_id) ? `<span class="pill gk-role">${esc(GK.roleLabel(roleOf(g.id, m.user_id)))}</span>` : ""}${m.role === "owner" ? `<span class="pill">Owner</span>` : ""}${me2 ? "" : `<details class="grp-more g2-mm"><summary class="g2-dots" aria-label="More for ${esc(m.display_name || "this member")}">⋯</summary><div class="grp-menu"><button class="btn" data-act="grp-report" data-kind="member" data-id="${esc(m.user_id)}">Report or Block</button>${owner ? `<button class="btn" data-act="grp-member-del" data-id="${esc(m.user_id)}">Remove from Group</button>` : ""}</div></details>`}</li>`; }).join("")}</ul>
+        return `<li>${av(m.display_name, m.user_id)}<span class="nm">${esc(m.display_name || "Member")}${m.badge ? gxBadgeIcon(m) : ""}${bd.some(b => b[0] === "champ") ? CHAMP_CROWN : ""}${me2 ? ` <span class="mini">(You)</span>` : ""}${bd.some(b => b[0] !== "champ") || gxBadgeLabel(m) ? `<span class="grp-badges">${gxBadgeLabel(m)}${bd.filter(b => b[0] !== "champ").map(b => `<span class="grp-badge ${b[0]}" title="${esc(b[2])}">${esc(b[1])}</span>`).join("")}</span>` : ""}${st >= 2 && !bd.some(b => b[0] === "streak") ? `<span class="mini">${st}-day streak</span>` : ""}</span>${isProj(g) && roleName(g.id, m.user_id) ? `<span class="pill gk-role">${esc(roleName(g.id, m.user_id))}</span>` : ""}${m.role === "owner" ? `<span class="pill">Owner</span>` : ""}${me2 ? "" : `<details class="grp-more g2-mm"><summary class="g2-dots" aria-label="More for ${esc(m.display_name || "this member")}">⋯</summary><div class="grp-menu"><button class="btn" data-act="grp-report" data-kind="member" data-id="${esc(m.user_id)}">Report or Block</button>${owner ? `<button class="btn" data-act="grp-member-del" data-id="${esc(m.user_id)}">Remove from Group</button>` : ""}</div></details>`}</li>`; }).join("")}</ul>
       ${(k => k ? `<p class="mini" style="margin:8px 0 0">Free groups hold up to ${freeGrpLim("groupMembers")} members (${ms.length} now). ${freeGrpAct(g, k, "Pro groups hold up to 100 members.", "for up to 100.")}</p>` : "")(freeGrpKind(g))}</section>`;
   }
   // The header (with the section tabs) is redrawn only when it would look different. A fresh copy used to land with its
@@ -3151,6 +3198,7 @@
     if (isProj(g)) { swapEl("grpOverview", overviewHtml(g)); swapEl("grpFiles", linksHtml(g)); swapEl("grpMinutes", minutesHtml(g)); }
     else { swapEl("grpChallenge", challengeHtml(g)); swapEl("grpBattle", battleHtml(g)); swapEl("grpDecks", decksHtml(g)); swapEl("grpQuizzes", quizzesHtml(g)); swapEl("grpWeak", weakHtml(g)); swapEl("grpQA", qaHtml(g)); swapEl("grpCheckin", checkinHtml(g)); }
     swapEl("grpOut", outHtml(gid)); swapEl("grpSessions", sessionsHtml(g)); swapEl("grpTasks", tasksHtml(g)); swapPT(g); swapEl("grpMembers", membersHtml(g)); swapEl("grpPins", pinsHtml(g)); drawThread();
+    { const mo = $("#grpMsgMore"); if (mo) mo.hidden = !S.msgMore[gid]; }
     const ml = $("#grpMsgList"); if (ml) { const h = msgsHtml(g), k = drawKey(h); if (!(ml._mk === k && ml._mo === ml.innerHTML)) { ml.innerHTML = h; ml._mk = k; ml._mo = null; requestAnimationFrame(() => requestAnimationFrame(() => { if (ml._mk === k) ml._mo = ml.innerHTML; })); } }   // unchanged messages stay put (as replaceKeep)
     const eb = $(".grp-err", root); if (eb && !S.errG[gid]) eb.remove();
     refreshFab();
@@ -3161,7 +3209,8 @@
     const id = online() ? myId() : "";
     if (S.uid === id) return;
     unsubscribe();
-    Object.assign(S, {uid: id, groups: null, members: {}, items: {}, msgs: {}, err: "", setup: false, errG: {}, name: undefined, shares: null, drafts: {}, changed: {}, linkChecked: {}, linkNew: {}, ext: {}, lb: {}, rep: {}, pick: "", blocked: new Set(), blocksFor: "", pt: {}, peer: {}, miss: {}, ptPend: new Map(), mine: {}, mineFor: "", mineAt: 0, mineOff: false});
+    Object.assign(S, {uid: id, groups: null, members: {}, items: {}, msgs: {}, err: "", setup: false, errG: {}, name: undefined, shares: null, drafts: {}, changed: {}, linkChecked: {}, linkNew: {}, ext: {}, lb: {}, rep: {}, pick: "", blocked: new Set(), blocksFor: "", pt: {}, peer: {}, miss: {}, ptPend: new Map(), mine: {}, mineFor: "", mineAt: 0, mineOff: false,
+      news: {}, newsRaw: {}, newsMax: {}, newsGroups: null, icons: {}, binned: null, pins: {}, msgN: {}, msgMore: {}});
     ui.grp = null; checked = false; updateNavBadge();
   }
   // The app tour's example (see tourDemo)
@@ -3366,7 +3415,7 @@
       ensureName(async () => {
         try { const gid = await api.join(code); S.groups = null; toast(`You joined ${pv.name}`); if (dlg.open) dlg.close(); openGroup(gid || pv.id); await loadGroups(); askColorSoon(gid || pv.id); }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -3460,7 +3509,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
         if (gcolor && gcolor !== String(g.color || "").toUpperCase()) patchG.color = gcolor;
         const shown = new Set(fd.getAll("feat").map(String)), hidden = GFEAT[proj ? "project" : "study"].map(x => x[0]).filter(k => !shown.has(k))
           .concat(GXFEAT[proj ? "project" : "study"].map(x => x[0]).filter(k => typeof gxOn === "function" && gxOn(g) ? !shown.has(k) : hiddenOf(g).has(k)));
-        if (hidden.join() !== [...hiddenOf(g)].filter(k => GFEAT[proj ? "project" : "study"].some(x => x[0] === k)).join()) patchG.hidden_features = hidden;
+        const known = GFEAT[proj ? "project" : "study"].concat(GXFEAT[proj ? "project" : "study"]).map(x => x[0]);
+        if (hidden.slice().sort().join() !== [...hiddenOf(g)].filter(k => known.includes(k)).sort().join()) patchG.hidden_features = hidden;
         if (proj) { if (due !== (g.project_due || "")) patchG.project_due = due || null; }
         else if (goal !== (Number(g.weekly_goal) || 0)) patchG.weekly_goal = goal;
         (async () => { try {
@@ -3492,7 +3542,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
           askColorSoon(gid); toast(`${name} is ready. Invite your ${kind === "project" ? "team" : "classmates"}.${note}`, null, {label: "Invite", fn: () => inviteSheet(groupOf(gid))});
         }
         catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
     {
@@ -3555,11 +3605,11 @@ ${kindPreview("study")}${kindPreview("project")}`;
     }
     if (!edit) return;
     $("#grpNewCode").addEventListener("click", async e => {
-      busyBtn(e.currentTarget, true);
-      try { g.invite_code = await api.newCode(g.id); toast(`New invite code: ${g.invite_code}`); newGroupSheet(g); } catch(err) { busyBtn(e.currentTarget, false); toast(err.message); }
+      const b = e.currentTarget; busyBtn(b, true);   // (currentTarget is empty again after the wait)
+      try { g.invite_code = await api.newCode(g.id); toast(`New invite code: ${g.invite_code}`); newGroupSheet(g); } catch(err) { busyBtn(b, false); toast(err.message); }
     });
     $("#grpDel").addEventListener("click", () => confirmSheet(`Delete ${g.name}?`, "This removes the group, its message board and everything shared in it for all members. Copies people added to their own boards and flashcards stay. You can restore it for 30 days under Recently Deleted Groups.", "Delete Group", async () => {
-      try { await api.deleteGroup(g.id); S.groups = (S.groups || []).filter(x => x.id !== g.id); ui.grp = null; unsubscribe(); render(); toast(`Deleted ${g.name}. You can restore it for 30 days.`); loadGroups(true); } catch(e) { toast(e.message); }
+      try { await api.deleteGroup(g.id); dropGroup(g.id); ui.grp = null; unsubscribe(); render(); toast(`Deleted ${g.name}. You can restore it for 30 days.`); loadGroups(true); } catch(e) { toast(e.message); }
     }));
   }
   function inviteSheet(g){
@@ -3601,7 +3651,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
           if (ex) await api.updateItem(ex.id, {title: str(d.name, 300), data: p}); else await api.addItems([{group_id: g.id, kind: "deck", ref_id: d.id, title: str(d.name, 300) || "Deck", data: p}]);
           if (dlg.open) dlg.close(); toast(ex ? `Updated ${d.name} in ${g.name}` : `Shared ${d.name} with ${g.name}`); loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
   }
@@ -3635,7 +3685,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
           if (rows && S.items[g.id]) { S.items[g.id] = rows.concat(S.items[g.id]); indexItems(g.id, S.items[g.id]); patch(g.id); }
           loadGroup(g.id);
         } catch(e) { busyBtn(b, false); toast(e.message); }
-      });
+      }, () => busyBtn(b, false));
       return false;
     });
     const upd = () => { const n = $$("#grpTL input:checked").length; $("#grpTGo").textContent = n ? `Share ${plural(n, "Deadline")}` : "Share"; };
@@ -3729,9 +3779,9 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "grp-more-feats": { const gg = groupOf(id); if (!gg || !isOwner(gg)) return true; newGroupSheet(gg); setTimeout(() => { const f = dlg.querySelector(".grp-feats"); if (f) f.scrollIntoView({block: "start", behavior: "smooth"}); }, 60); return true; }
       case "grp-invite": inviteSheet(groupOf(id) || g); return true;
       case "grp-leave": if (g) confirmSheet(`Leave ${g.name}?`, `You'll stop seeing its decks, quizzes, sessions and messages. Anything you added to your own board or flashcards stays. ${isHub(g) ? "You can join again from the course's page." : "You can rejoin with the invite code."}`, "Leave Group", async () => {
-        try { await api.removeMember(g.id, myId()); S.groups = (S.groups || []).filter(x => x.id !== g.id); ui.grp = null; unsubscribe(); render(); toast(`You left ${g.name}`); } catch(e) { toast(e.message); } }); return true;
+        try { await api.removeMember(g.id, myId()); dropGroup(g.id); ui.grp = null; unsubscribe(); render(); toast(`You left ${g.name}`); } catch(e) { toast(e.message); } }); return true;
       case "grp-member-del": { const m = g && (S.members[g.id] || []).find(x => x.user_id === id); if (!m) return true;
-        confirmSheet(`Remove ${m.display_name || "This Member"}?`, `They'll stop seeing ${g.name}. What they shared stays unless you remove it. They could rejoin with the invite code, so make a new code in Edit Group if needed.`, "Remove", async () => {
+        confirmSheet(`Remove ${m.display_name || "This Member"}?`, `They'll stop seeing ${g.name}. What they shared stays unless you remove it. They can't rejoin, even with the invite code.`, "Remove", async () => {
           try { await api.removeMember(g.id, id); S.members[g.id] = (S.members[g.id] || []).filter(x => x.user_id !== id); patch(g.id); toast(`Removed ${m.display_name || "member"}`); } catch(e) { toast(e.message); } }); return true; }
       case "grp-deck-share": { const d = state.decks[id]; if (d) deckShareSheet(d); return true; }
       case "grp-file-deck": { const d = state.decks[id]; if (d) deckFileSheet(d); return true; }
@@ -3769,10 +3819,10 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "grp-unblock": unblockUser(id); return true;
       case "grp-color": { const gg = groupOf(id); if (gg) colorSheet(gg, false); return true; }
       case "grp-msg-del": { const m = g && (S.msgs[g.id] || []).find(x => x.id === id); if (!m) return true;
-        if (m._out) { outAdd({k: "unpost", gid: g.id, msg: m.id}); S.msgs[g.id] = (S.msgs[g.id] || []).filter(x => x.id !== m.id); patch(g.id); toast("Message not sent"); return true; }
+        if (m._out) { outAdd({k: "unpost", gid: g.id, msg: m.id}); msgDrop(g.id, m.id); patch(g.id); toast("Message not sent"); return true; }
         confirmSheet("Delete Message?", "It's removed for everyone in the group.", "Delete", async () => {
-          if (offNow()) { outAdd({k: "unpost", gid: g.id, msg: m.id}); S.msgs[g.id] = (S.msgs[g.id] || []).filter(x => x.id !== m.id); patch(g.id); return; }
-          try { await api.unpost(m.id); S.msgs[g.id] = (S.msgs[g.id] || []).filter(x => x.id !== m.id); patch(g.id); } catch(e) { toast(e.message); } });
+          if (offNow()) { outAdd({k: "unpost", gid: g.id, msg: m.id}); msgDrop(g.id, m.id); patch(g.id); return; }
+          try { await api.unpost(m.id); msgDrop(g.id, m.id); patch(g.id); } catch(e) { toast(e.message); } });
         return true; }
       case "grp-share-quiz": if (g) shareQuizSheet(g); return true;
       case "fc-share": case "qz-share": {
@@ -3808,9 +3858,9 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "grp-tab": showTab(g, el.dataset.t); return true;
       case "grp-lb": if (g) { S.lb[g.id] = el.dataset.m === "quiz" ? "quiz" : "focus"; patch(g.id); } return true;
       case "grp-check-done": { const x = g && extOf(g.id), mine = x && x.checkins.find(c => c.user_id === myId() && c.day === todayISO()); if (!mine) return true;
-        mine.done = !mine.done; patch(g.id);
-        outSend({k: "checkin", gid: g.id, day: mine.day, plan: mine.plan, done: mine.done}, () => api.checkin(g.id, mine.day, mine.plan, mine.done), e => { toast(e.message); loadExtras(g.id); })
-          .then(ok => { if (mine.done) toast(ok ? "Nice work. Marked as done." : `Marked as done. ${OUT_PEND}.`); patch(g.id); });
+        const done = !mine.done; let failed = false; mine.done = done; patch(g.id);
+        outSend({k: "checkin", gid: g.id, day: mine.day, plan: mine.plan, done}, () => api.checkin(g.id, mine.day, mine.plan, done), e => { failed = true; mine.done = !done; toast(e.message); loadExtras(g.id); })
+          .then(ok => { if (done && !failed) toast(ok ? "Nice work. Marked as done." : `Marked as done. ${OUT_PEND}.`); patch(g.id); });
         return true; }
       case "grp-react-open": S.pick = S.pick === id ? "" : id; if (g) patch(g.id); return true;
       case "grp-react": { const x = g && extOf(g.id); if (!x) return true; const kind = el.dataset.k;
@@ -3819,9 +3869,13 @@ ${kindPreview("study")}${kindPreview("project")}`;
         S.pick = ""; patch(g.id);
         outSend({k: "react", gid: g.id, msg: id, kind, on: i < 0}, () => api.react(id, kind), e => { toast(e.message); loadExtras(g.id); }).then(() => patch(g.id));
         return true; }
-      case "grp-pin": { const m = g && (S.msgs[g.id] || []).find(x => x.id === id); if (!m) return true;
+      case "grp-pin": { const m = g && msgFind(g.id, id); if (!m) return true;
         const on = !m.pinned; m.pinned = on; patch(g.id);
         outSend({k: "pin", gid: g.id, msg: id, on}, () => api.pin(id, on), e => { m.pinned = !on; toast(e.message); patch(g.id); });
+        return true; }
+      case "grp-msg-older": { if (!g) return true;
+        busyBtn(el, true); S.msgN[g.id] = (S.msgN[g.id] || MSG_STEP) + MSG_STEP;
+        loadGroup(g.id).then(() => { busyBtn(el, false); if (document.activeElement === document.body && el.isConnected) el.focus({preventScroll: true}); });
         return true; }
       case "grp-upgrade": if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet(el.dataset.r || ""); return true;
       case "grp-link-update": { const d = state.decks[id]; if (!d || !d.sharedFrom || !d.sharedFrom.code) return true;
@@ -3848,7 +3902,9 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const btn = $("button[type=submit]", e.target); busyBtn(btn, true);
     ensureName(async () => {
       S.posting = true;
-      const clear = () => { S.drafts[gid] = ""; const t2 = $("#grpMsgIn"); if (t2) t2.value = ""; };
+      // Only the words that were sent are taken out, and only from this group's box: what you typed while it was sending stays
+      const rest = v => { const t = String(v || "").trimStart(); return t.startsWith(body) ? t.slice(body.length).trimStart() : String(v || ""); };
+      const clear = () => { S.drafts[gid] = rest(S.drafts[gid]); const f = $("#grpPost"), t2 = $("#grpMsgIn"); if (f && t2 && f.dataset.gid === gid) t2.value = rest(t2.value); };
       // offline it waits on this device and shows in the list as sending
       const wait = () => { outAdd({k: "post", gid, tmp: "tmp-m" + uid(), body: body.slice(0, 2000)}); clear(); outApply(gid); patch(gid); };
       if (offNow()) wait();
@@ -3860,7 +3916,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       } catch(err) { if (netErr(err)) { goOffline(); wait(); if (ui.tab === "groups") render(); } else toast(err.message); }
       S.posting = false;
       busyBtn($("#grpPost button[type=submit]"), false);
-    });
+    }, () => busyBtn(btn, false));
   });
   // Daily check-in
   document.addEventListener("submit", e => {
@@ -3877,7 +3933,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
         patch(gid);
       }
       busyBtn($("#grpCheck button[type=submit]"), false);
-    });
+    }, () => busyBtn(btn, false));
   });
   document.addEventListener("input", e => { if (e.target && e.target.id === "grpMsgIn" && ui.grp) S.drafts[ui.grp] = e.target.value; });
   document.addEventListener("keydown", e => {
@@ -3981,13 +4037,26 @@ ${kindPreview("study")}${kindPreview("project")}`;
   const PEND = "sb:grpPending";
   let watchT = 0, checked = false, outTicks = 0, askedIn = "";
   function takePending(){ try { const p = JSON.parse(localStorage.getItem(PEND) || "null"); if (p && Date.now() - p.at < 864e5) return p; localStorage.removeItem(PEND); } catch(e) {} return null; }
+  // A signed-in account answers the birthday question first (96-usernames.js): an invite that opened at the same moment took
+  // its place on screen. The link stays pending meanwhile, so it opens right after; refused, it isn't tried again on this page
+  let linkWait = false, linkNo = "";
+  function whenReady(fn){
+    if (!online() || !(window.SBUNAME && SBUNAME.ageReady)) { fn(); return; }
+    const id = myId(); if (linkWait || linkNo === id) return;
+    linkWait = true;
+    SBUNAME.ageReady().catch(() => true).then(ok => {
+      linkWait = false;
+      if (!ok) linkNo = id;
+      else if (!dlg.open && takePending()) fn();   // (else the next look opens it)
+    });
+  }
   function tick(){
     const p = takePending();
     const pub = p && window.SBSHARE && SBSHARE.can() && (p.kind === "share" || (p.kind === "deck" && !online()));
-    if (pub) { if (!dlg.open) { try { localStorage.removeItem(PEND); } catch(e) {} SBSHARE.open(p.code); } }
+    if (pub) { if (!dlg.open) whenReady(() => { try { localStorage.removeItem(PEND); } catch(e) {} SBSHARE.open(p.code); }); }
     else if (p) {
       if (online()) {
-        if (!dlg.open) { try { localStorage.removeItem(PEND); } catch(e) {} if (p.kind === "group") openGroupCode(p.code, p.from); else openDeckCode(p.code); }
+        if (!dlg.open) whenReady(() => { try { localStorage.removeItem(PEND); } catch(e) {} if (p.kind === "group") openGroupCode(p.code, p.from); else openDeckCode(p.code); });
       } else {
         const local = (!sbConfig() && sbLocalOnly()) || inPreview();
         // Signed out: ask once, after sign-in has had a moment to finish, and keep the invite so it opens once you're in
@@ -4007,7 +4076,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
         try {
           const gs = await api.groups() || []; if (!gs.length) return;
           const n = markChanges(await api.stamps(gs.map(g => g.id)) || []);
-          updateNavBadge(); S.newsGroups = gs; newsFetch(true);
+          S.newsGroups = gs; updateNavBadge(); newsFetch(true);
           if (n && ui.tab !== "groups") toast(`${plural(n, "shared item")} changed in your study groups`, null, {label: "View", fn: () => openGroup(Object.keys(S.changed).length === 1 ? Object.keys(S.changed)[0] : null)});
         } catch(e) {}
       })();
@@ -4049,7 +4118,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     };
     function split(tasks, members, roles, room, rnd){
       const load = {}, out = {}; members.forEach(m => { load[m] = 0; out[m] = []; });
-      const cap = m => Math.max(0.5, Number(room && room[m]) || 1);
+      // (someone who shared no free time at all gets the smallest share; someone who hasn't shared counts as average)
+      const cap = m => { const v = room ? room[m] : null; return v == null ? 1 : Math.max(0.25, Number(v) || 0); };
       const r = rnd || (() => 0.5);
       tasks.slice().sort((a, b) => String(a.due || "9999").localeCompare(String(b.due || "9999"))).forEach(t => {
         let best = null, bs = Infinity;
@@ -4082,17 +4152,20 @@ ${kindPreview("study")}${kindPreview("project")}`;
     }
     function nextWeekly(start, until, now){
       if (!(start > 0)) return null;
-      const WK = 7 * DAYMS; let t = start;
-      if (t < now - 2 * 3600000) t += Math.ceil((now - 2 * 3600000 - t) / WK) * WK;
+      // Counted in days on the calendar, so 5 PM stays 5 PM when the clocks change
+      const from = now - 2 * 3600000, at = k => { const d = new Date(start); d.setDate(d.getDate() + 7 * k); return d.getTime(); };
+      let k = Math.max(0, Math.floor((from - start) / (7 * DAYMS))); while (at(k) < from) k++;
+      const t = at(k);
       if (until && new Date(t) > new Date(until + "T23:59:59")) return null;
       return t;
     }
-    function contrib(tasks, members, minutes){
+    // The day something was finished where you are (the server keeps the time in UTC, which is already tomorrow in the evening)
+    const dayOf = s => { const d = new Date(s), z = n => String(n).padStart(2, "0"); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`; };
+    function contrib(tasks, members){
       return members.map(m => {
         const mine = tasks.filter(t => !t.deleted && t.assignee_id === m.user_id), done = mine.filter(t => t.status === "done");
-        const onTime = done.filter(t => !t.due_at || !t.completed_at || String(t.completed_at).slice(0, 10) <= String(t.due_at).slice(0, 10)).length;
-        const met = (minutes || []).filter(x => Array.isArray(x.attended) ? x.attended.includes(m.user_id) : false).length;
-        return {id: m.user_id, name: m.display_name || "Member", assigned: mine.length, done: done.length, onTime, meetings: met, titles: done.map(t => t.title)};
+        const onTime = done.filter(t => !t.due_at || !t.completed_at || dayOf(t.completed_at) <= String(t.due_at).slice(0, 10)).length;
+        return {id: m.user_id, name: m.display_name || "Member", assigned: mine.length, done: done.length, onTime, titles: done.map(t => t.title)};
       });
     }
     return {busyHex, freeAt, bestTimes, split, rubricLines, shareTopics, nextWeekly, contrib, SLOT, SLOTS, ROLE_WORDS};
@@ -4262,17 +4335,20 @@ ${kindPreview("study")}${kindPreview("project")}`;
   // How you share
   const shareMode = gid => { try { const v = localStorage.getItem(shareKey(gid)); return v === "1" || v === "auto" ? "auto" : v === "manual" ? "manual" : ""; } catch(e) { return ""; } };
   const sharing = gid => shareMode(gid) === "auto";
+  const hourAt = (d, h) => new Date(d).setHours(h, 0, 0, 0);
   // My busy half-hours for 14 days
   function myBusy(){
     const start = parse(todayISO()).getTime(), from = todayISO(), to = addDays(from, 13), busy = [];
     try { schOccurrences(from, to).forEach(o => { if (o.skipped || o.allDay || !o.start || !o.end) return; const a = new Date(`${o.date}T${o.start}`).getTime(), b = new Date(`${o.date}T${o.end}`).getTime(); if (b > a) busy.push([a, b]); }); } catch(e) {}
     const end = parse(addDays(from, 14)).getTime();
     Object.keys(S.ext).forEach(gid => { const x = extOf(gid); if (!x) return; x.rsvps.forEach(r => { const it = r.user_id === myId() && r.status === "yes" ? itemOf(r.item_id) : null; if (it && it.kind === "event" && !calCopy(it.id)) sessTimes(it, start, end).forEach(b => busy.push(b)); }); });
-    for (let i = 0; i < 14; i++) { const d0 = start + i * 864e5, day = new Date(d0); const at = (h, m) => new Date(day.getFullYear(), day.getMonth(), day.getDate(), h, m).getTime(); busy.push([d0, at(7, 0)]); busy.push([at(23, 0), d0 + 864e5]); }
+    // (each day by the calendar, not 24 hours after the last: a day the clocks change is 23 or 25 hours long)
+    const d0 = new Date(start), at = (i, h) => new Date(d0.getFullYear(), d0.getMonth(), d0.getDate() + i, h).getTime();
+    for (let i = 0; i < 14; i++) { busy.push([at(i, 0), at(i, 7)]); busy.push([at(i, 23), at(i + 1, 0)]); }
     return {from: start, hex: GXP.busyHex(start, busy)};
   }
   async function gxShareAvail(gid, quiet, picked){
-    const g = groupOf(gid); if (!g || !gxOn(g)) return;
+    const g = groupOf(gid); if (!g) return;   // (Find a Time is free in every group)
     const mine = picked || myBusy(), it = myItem(gid, "avail"), data = {v: 1, from: mine.from, hex: mine.hex};
     try {
       if (it) { const row = await api.updateItem(it.id, {title: "free", data}); Object.assign(it, row || {data}); }
@@ -4283,7 +4359,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
   // Kept fresh: once you've chosen to share
   function gxAvailRefresh(gid){
-    const g = groupOf(gid); if (!g || !gxOn(g) || !isProj(g) || !sharing(gid)) return;
+    const g = groupOf(gid); if (!g || !featOn(g, "findtime") || !sharing(gid)) return;
     const a = availOf(gid, myId()); if (a && Date.now() - ts(a.at) < 12 * 3600000 && a.from === parse(todayISO()).getTime()) return;
     gxShareAvail(gid, true);
   }
@@ -4296,7 +4372,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const enough = have >= 2;
     const best = enough ? GXP.bestTimes(avs, days, FT.mins, Date.now(), 3) : [];
     const hours = Array.from({length: 14}, (_, i) => 8 + i);
-    const cell = (d, h) => { const a = d.start + h * 3600000; let f = 0; avs.forEach(av => { if (GXP.freeAt(av, a, a + 3600000)) f++; }); return f; };
+    const cell = (d, h) => { const a = hourAt(d.start, h); let f = 0; avs.forEach(av => { if (GXP.freeAt(av, a, a + 3600000)) f++; }); return f; };
     const grid = avs.length ? `<div class="ft-grid" role="img" aria-label="How many people are free, by day and time"><span></span>${days.map(d => ftDay(d.start)).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map(d => { const f = cell(d, h); return `<span class="ft-c" style="--a:${Math.round(f / Math.max(1, avs.length) * 100)}%" title="${f} of ${avs.length} free"></span>`; }).join("")}`).join("")}</div>` : "";
     openSheet(`<div class="sheet pro-sheet">${head("Find a Time")}<div class="sheet-body">
       ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share Your Free Times</b><span class="mini">${tapWord()} the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
@@ -4312,11 +4388,11 @@ ${kindPreview("study")}${kindPreview("project")}`;
   function gxPickFree(g){
     const today = parse(todayISO()).getTime(), days = Array.from({length: 7}, (_, i) => new Date(new Date(today).setDate(new Date(today).getDate() + i)).getTime());
     const hours = Array.from({length: 14}, (_, i) => 8 + i);
-    const fromPlan = () => { const mine = myBusy(), on = new Set(); days.forEach((d, di) => hours.forEach(h => { const a = d + h * 3600000; if (a >= Date.now() - 3600000 && GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); })); return on; };
+    const fromPlan = () => { const mine = myBusy(), on = new Set(); days.forEach((d, di) => hours.forEach(h => { const a = hourAt(d, h); if (a >= Date.now() - 3600000 && GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); })); return on; };
     let filled = false;
     if (!PF || PF.gid !== g.id) {
       const mine = availOf(g.id, myId()), on = new Set();
-      if (mine) days.forEach((d, di) => hours.forEach(h => { const a = d + h * 3600000; if (GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); }));
+      if (mine) days.forEach((d, di) => hours.forEach(h => { const a = hourAt(d, h); if (GXP.freeAt(mine, a, a + 3600000)) on.add(di + ":" + h); }));
       PF = {gid: g.id, on: mine ? on : fromPlan()}; filled = !mine;
     }
     const draw = () => {
@@ -4327,7 +4403,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     openSheet(`<div class="sheet pro-sheet">${head("Your Free Times")}<div class="sheet-body">
       <p style="margin:0">${filled ? "We filled in your free hours from your planner. " : ""}${tapWord()} or drag across hours to change them. Only free or busy is shared with the group, never what's in your plan.</p>
       <div class="pr-row"><span class="mini" id="pfN" style="flex:1"></span><button type="button" class="btn small" id="pfAuto">Fill In Automatically</button><button type="button" class="btn small" id="pfClear">Clear</button></div>
-      <div class="ft-grid pf-grid" id="pfGrid" role="group" aria-label="Your free hours"><span></span>${days.map(ftDay).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map((d, di) => { const past = d + (h + 1) * 3600000 <= Date.now(); return `<button type="button" class="pf-c" data-pf="${di}:${h}" aria-pressed="false" aria-label="${esc(new Date(d + h * 3600000).toLocaleString(undefined, {weekday: "long", hour: "numeric"}))}"${past ? " disabled" : ""}></button>`; }).join("")}`).join("")}</div>
+      <div class="ft-grid pf-grid" id="pfGrid" role="group" aria-label="Your free hours"><span></span>${days.map(ftDay).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map((d, di) => { const past = hourAt(d, h + 1) <= Date.now(); return `<button type="button" class="pf-c" data-pf="${di}:${h}" aria-pressed="false" aria-label="${esc(new Date(hourAt(d, h)).toLocaleString(undefined, {weekday: "long", hour: "numeric"}))}"${past ? " disabled" : ""}></button>`; }).join("")}`).join("")}</div>
       <p class="mini" style="margin:0">Fill In Automatically uses your classes, events and work blocks. ${shareMode(g.id) === "auto" ? "Right now your free times come from your planner automatically." : ""}</p>
     </div><div class="sheet-foot"><button type="button" class="btn" id="pfKeepAuto">Share Automatically Instead</button><span class="spacer"></span><button type="button" class="btn" id="pfBack">Back</button><button type="button" class="btn primary" id="pfSave">Share</button></div></div>`);
     draw();
@@ -4386,9 +4462,14 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const g = SP2 && groupOf(SP2.gid); if (!g) return;
     if (dlg.open) dlg.close();
     const all = Object.entries(SP2.plan).flatMap(([who, ids]) => ids.map(id => [id, who]));
-    for (const [id, who] of all) await ptMutate(g.id, id, {assignee_id: who});
-    toast(`Assigned ${all.length} task${all.length === 1 ? "" : "s"}`);
-    try { await api.post(g.id, `I split up the ${all.length} unassigned task${all.length === 1 ? "" : "s"} with Split the Work. Check Tasks for yours.`); } catch(e) {}
+    let n = 0, tried = 0;
+    for (const [id, who] of all) {
+      const x = ptX(g.id), t = x && x.tasks.find(k => k.id === id); if (!t || t.assignee_id) continue;   // gone, or someone took it meanwhile
+      tried++; if (await ptMutate(g.id, id, {assignee_id: who})) n++;
+    }
+    if (!n) { if (!tried) toast("Those tasks already have someone on them."); return; }   // (why one couldn't be assigned was just shown)
+    toast(n < tried ? `Assigned ${n} of ${tried} tasks. The rest couldn't be changed.` : `Assigned ${n} task${n === 1 ? "" : "s"}`);
+    try { await api.post(g.id, `I split up ${n === 1 ? "an unassigned task" : `${n} unassigned tasks`} with Split the Work. Check Tasks for yours.`); } catch(e) {}
   }
 
   /* Rubric Checklist */
@@ -4413,13 +4494,17 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
   async function gxRubricGo(){
     const g = RB && groupOf(RB.gid); if (!g) return;
-    const keep = RB.lines.filter((l, i) => { const c = dlg.querySelector(`[data-rb-i="${i}"]`); return !c || c.checked; });
+    const keep = RB.lines.map((l, i) => ({l, c: dlg.querySelector(`[data-rb-i="${i}"]`)})).filter(k => !k.c || k.c.checked);
     if (!keep.length) return;
     const go = $("#gxRbGo"); if (go) busyBtn(go, true);
     try {
-      const list = await api.ptNewList(g.id, "Rubric", g.course || ""); const x = ptX(g.id); if (x && list && !x.lists.some(l => l.id === list.id)) x.lists.push(list);
+      // (pressed again after some couldn't be added: the same list, and only the ones left)
+      const list = RB.list || (RB.list = await api.ptNewList(g.id, "Rubric", g.course || "")); const x = ptX(g.id); if (x && list && !x.lists.some(l => l.id === list.id)) x.lists.push(list);
       const due = teamDue(g) || (GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "");
-      for (const l of keep) await ptAddTask(g.id, list.id, "Check: " + l, "", due);
+      for (const k of keep) {
+        if (!await ptAddTask(g.id, list.id, "Check: " + k.l, "", due)) { if (go) busyBtn(go, false); return; }   // ptAddTask said why
+        if (k.c) { k.c.checked = false; k.c.disabled = true; }
+      }
       if (dlg.open) dlg.close(); toast(`Added ${keep.length} checklist task${keep.length === 1 ? "" : "s"}`);
     } catch(e) { if (go) busyBtn(go, false); toast(e.message); }
   }
@@ -4458,8 +4543,10 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const due = teamDue(g) || (GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "");
     try {
       const list = await ptDefaultList(g); if (!list) throw new Error("Couldn't start the task list. Try again.");
-      for (const k of t.tasks) await ptAddTask(g.id, list.id, k.title, "", due && k.off != null ? addDays(due, -Math.max(0, k.off)) : "");
-      toast(`Added ${t.tasks.length} tasks from ${t.name}`);
+      let n = 0;
+      for (const k of t.tasks) { if (!await ptAddTask(g.id, list.id, k.title, "", due && k.off != null ? addDays(due, -Math.max(0, k.off)) : "")) break; n++; }
+      if (n === t.tasks.length) toast(`Added ${n} tasks from ${t.name}`);
+      else if (n) toast(`Added ${n} of ${t.tasks.length} tasks from ${t.name}. The rest couldn't be added.`);   // (with none, ptAddTask said why)
     } catch(e) { toast(e.message); }
   }
 
@@ -4467,11 +4554,11 @@ ${kindPreview("study")}${kindPreview("project")}`;
   function gxReport(g){
     const x = ptX(g.id); if (!x) { toast("Tasks aren't ready yet. Try again in a moment."); return; }
     const act = new Set(x.lists.filter(l => !l.archived).map(l => l.id)), tasks = x.tasks.filter(t => act.has(t.list_id));
-    const ms = S.members[g.id] || [], mins = kindItems(g.id, "minutes").map(it => it.data || {});
-    const rows = GXP.contrib(tasks, ms, mins), real = GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "";
+    const ms = S.members[g.id] || [];
+    const rows = GXP.contrib(tasks, ms), real = GTL.isDay(g.project_due) ? String(g.project_due).slice(0, 10) : "";
     const meetings = kindItems(g.id, "minutes").length;
     const html = `<div class="pp-page"><div class="pp-head"><div><h1>Contribution Report</h1><p>${esc(g.name)}${g.course ? " · " + esc(g.course) : ""}</p></div><div class="pp-box">${real ? `Due ${esc(fmtShort(real))}<br>` : ""}${tasks.filter(t => !t.deleted).length} tasks · ${meetings} meeting note${meetings === 1 ? "" : "s"}</div></div>
-      <section class="pp-gc"><table><thead><tr><th>Member</th><th>Role</th><th>Tasks done</th><th>On time</th>${meetings ? "<th>Meetings</th>" : ""}</tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(roleName(g.id, r.id) || "")}</td><td>${r.done} of ${r.assigned}</td><td>${r.onTime}</td>${meetings ? `<td>${r.meetings}</td>` : ""}</tr>`).join("")}</tbody></table></section>
+      <section class="pp-gc"><table><thead><tr><th>Member</th><th>Role</th><th>Tasks done</th><th>On time</th></tr></thead><tbody>${rows.map(r => `<tr><td><b>${esc(r.name)}</b></td><td>${esc(roleName(g.id, r.id) || "")}</td><td>${r.done} of ${r.assigned}</td><td>${r.onTime}</td></tr>`).join("")}</tbody></table></section>
       <h2>What Each Person Finished</h2><div class="pp-plan">${rows.map(r => `<div class="pp-pd"><b>${esc(r.name)}</b><span>${esc(r.titles.slice(0, 14).join(" · ") || "Nothing marked done yet")}</span></div>`).join("")}</div>
       <div class="pp-foot"><span>Made by Studyboard from the group's own tasks and meeting notes. Every member can see this report.</span><span>${esc(new Date().toLocaleDateString(undefined, {month: "long", day: "numeric", year: "numeric"}))}</span></div></div>`;
     if (!(window.SBPRO && SBPRO.printRaw)) { toast("Printing isn't available here."); return; }
@@ -4557,7 +4644,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
 
   /* Live Quiz (study groups) */
-  const LQ = {gid: "", ch: null, ok: false, host: false, item: null, i: 0, reveal: false, answers: {}, mine: null, live: null, seen: 0};
+  const LQ = {gid: "", ch: null, ok: false, host: false, item: null, i: 0, reveal: false, answers: {}, mine: null, live: null, seen: ""};
   /* SECURITY: any group member can broadcast on the channel */
   const lqInt = (v, lo, hi) => { const x = Math.floor(Number(v)); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : lo; };
   const lqClean = p => {
@@ -4574,7 +4661,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     lqDisconnect();
     LQ.gid = g.id;
     const ch = c.channel("sbquiz:" + g.id, {config: {private: true, broadcast: {self: false, ack: false}}});
-    ch.on("broadcast", {event: "state"}, m => { const p = lqClean(m && m.payload); if (!p || LQ.host) return; LQ.live = Object.assign(p, {at: Date.now()}); if (p.i !== LQ.seen) { LQ.mine = null; LQ.seen = p.i; } lqDraw(); });
+    ch.on("broadcast", {event: "state"}, m => { const p = lqClean(m && m.payload); if (!p || LQ.host) return; LQ.live = Object.assign(p, {at: Date.now()}); const key = p.item + ":" + p.i; if (key !== LQ.seen) { LQ.mine = null; LQ.seen = key; } lqDraw(); });
+    ch.on("broadcast", {event: "end"}, () => { if (LQ.host) return; Object.assign(LQ, {live: null, mine: null, seen: ""}); lqDraw(); });
     ch.on("broadcast", {event: "ans"}, m => { const p = m && m.payload; if (!LQ.host || !p || p.i !== LQ.i || typeof p.u !== "string") return; LQ.answers[p.u] = Number(p.c); lqSend(); lqDraw(); });
     ch.on("broadcast", {event: "hello"}, () => { if (LQ.host) lqSend(); });
     try { ch.subscribe(st => { if (st === "SUBSCRIBED") { LQ.ok = true; try { ch.send({type: "broadcast", event: "hello", payload: {}}); } catch(e) {} } else if (st === "CHANNEL_ERROR" || st === "TIMED_OUT") LQ.ok = false; lqDraw(); }); } catch(e) {}
@@ -4587,6 +4675,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const counts = q.options.map((o, k) => Object.values(LQ.answers).filter(v => v === k).length);
     try { LQ.ch.send({type: "broadcast", event: "state", payload: {item: LQ.item.id, title: LQ.item.title, i: LQ.i, n: qs.length, stem: str(q.stem, 400), options: q.options.map(o => str(o, 200)), reveal: LQ.reveal, correct: LQ.reveal ? q.correct : null, counts: LQ.reveal ? counts : null, answered: Object.keys(LQ.answers).length, host: S.name || ""}}); } catch(e) {}
   }
+  // The host is done: everyone else's question closes too
+  function lqEnd(){ if (LQ.ch) { try { LQ.ch.send({type: "broadcast", event: "end", payload: {}}); } catch(e) {} } Object.assign(LQ, {host: false, item: null}); lqDraw(); }
   setInterval(() => { if (LQ.host) lqSend(); }, 8000);
   function lqHtml(g){
     if (isProj(g)) return "";
@@ -4598,7 +4688,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       body = `<div class="lq-card"><span class="mini">You're hosting · Question ${LQ.i + 1} of ${qs.length} · ${Object.keys(LQ.answers).length} answered</span><b class="lq-stem">${esc(q.stem)}</b><ol class="lq-opts">${q.options.map((o, k) => `<li class="${LQ.reveal && (q.correct || []).includes(k) ? "right" : ""}">${esc(o)}${LQ.reveal ? ` <span class="mini">${Object.values(LQ.answers).filter(v => v === k).length}</span>` : ""}</li>`).join("")}</ol>
         <div class="row-actions"><button type="button" class="btn primary" data-act="gx-lq-next">${LQ.reveal ? (LQ.i < qs.length - 1 ? "Next Question" : "Finish") : "Show the Answer"}</button><button type="button" class="btn" data-act="gx-lq-stop">End Quiz</button></div></div>`;
     } else if (live) {
-      body = `<div class="lq-card"><span class="mini">${esc(live.host || "A member")} is running a live quiz · Question ${live.i + 1} of ${live.n}</span><b class="lq-stem">${esc(live.stem)}</b><div class="lq-opts btns">${(live.options || []).map((o, k) => `<button type="button" class="pr-kind${LQ.mine === k ? " on" : ""}${live.reveal && (live.correct || []).includes(k) ? " right" : live.reveal && LQ.mine === k ? " wrong" : ""}" data-act="gx-lq-ans" data-id="${k}"${live.reveal ? " disabled" : ""}><b>${esc(o)}</b>${live.reveal && live.counts ? `<span>${live.counts[k]} chose this</span>` : ""}</button>`).join("")}</div>${live.reveal ? `<p class="mini" style="margin:0">${LQ.mine == null ? "The answer is shown." : (live.correct || []).includes(LQ.mine) ? "You got it." : "Not this time. It's added to your review."}</p>` : ""}</div>`;
+      body = `<div class="lq-card"><span class="mini">${esc(live.host || "A member")} is running a live quiz · Question ${live.i + 1} of ${live.n}</span><b class="lq-stem">${esc(live.stem)}</b><div class="lq-opts btns">${(live.options || []).map((o, k) => `<button type="button" class="pr-kind${LQ.mine === k ? " on" : ""}${live.reveal && (live.correct || []).includes(k) ? " right" : live.reveal && LQ.mine === k ? " wrong" : ""}" data-act="gx-lq-ans" data-id="${k}"${live.reveal ? " disabled" : ""}><b>${esc(o)}</b>${live.reveal && live.counts ? `<span>${live.counts[k]} chose this</span>` : ""}</button>`).join("")}</div>${live.reveal ? `<p class="mini" style="margin:0">${LQ.mine == null ? "The answer is shown." : (live.correct || []).includes(LQ.mine) ? "You got it." : "Not this time."}</p>` : ""}</div>`;
     } else body = quizzes.length ? `<p class="grp-none">Quiz each other live: one person hosts, everyone answers on their own device.</p>` : `<p class="grp-none">Share a quiz with the group first, then run it live here.</p>`;
     return `<section class="grp-sec" id="gxLive">${secHead(gi('<circle cx="12" cy="12" r="9"/><path d="M10 8.5l5 3.5-5 3.5z"/>'), "Live Quiz", null, !LQ.host && quizzes.length ? `<button class="btn small" data-act="gx-lq-start" data-id="${esc(g.id)}" aria-label="Host a Live Quiz">Host a Quiz</button>` : "")}${LQ.gid === g.id && !LQ.ok && LQ.ch ? `<p class="mini">Connecting…</p>` : ""}${body}</section>`;
   }
@@ -4683,8 +4773,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
       case "gx-tp-done": { const gg = groupOf(ui.grp); if (gg) gxTopicDone(gg, id, el.dataset.t); return true; }
       case "gx-lq-start": if (g && need()) lqStartSheet(g); return true;
       case "gx-lq-go": { const it = itemOf(id), gg = it && groupOf(it.group_id); if (!gg) return true; if (dlg.open) dlg.close(); lqConnect(gg); Object.assign(LQ, {host: true, item: it, i: 0, reveal: false, answers: {}}); lqSend(); lqDraw(); return true; }
-      case "gx-lq-next": { if (!LQ.host || !LQ.item) return true; const qs = quizQs(LQ.item); if (!LQ.reveal) LQ.reveal = true; else if (LQ.i < qs.length - 1) { LQ.i++; LQ.reveal = false; LQ.answers = {}; } else { LQ.host = false; LQ.item = null; toast("Live quiz finished"); } lqSend(); lqDraw(); return true; }
-      case "gx-lq-stop": LQ.host = false; LQ.item = null; lqDraw(); return true;
+      case "gx-lq-next": { if (!LQ.host || !LQ.item) return true; const qs = quizQs(LQ.item); if (!LQ.reveal) LQ.reveal = true; else if (LQ.i < qs.length - 1) { LQ.i++; LQ.reveal = false; LQ.answers = {}; } else { lqEnd(); toast("Live quiz finished"); return true; } lqSend(); lqDraw(); return true; }
+      case "gx-lq-stop": lqEnd(); return true;
       case "gx-lq-ans": { if (!LQ.live || LQ.live.reveal || !LQ.ch) return true; LQ.mine = Number(id); try { LQ.ch.send({type: "broadcast", event: "ans", payload: {i: LQ.live.i, c: LQ.mine, u: myId()}}); } catch(e) {} lqDraw(); return true; }
       case "gx-rv-ok": { const t = ptTaskOf(id); if (t) ptMutate(t.group_id, id, {status: "done"}); return true; }
       case "gx-rv-back": { const t = ptTaskOf(id); if (t) ptMutate(t.group_id, id, {status: "doing"}); return true; }
@@ -4769,7 +4859,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // visitor sees what was shared first, then the welcome and setup
     sharePending: () => { const p = takePending(); return !!p && (p.kind === "deck" || p.kind === "share") && !!window.SBSHARE && SBSHARE.can(); }};
   // For 97-sharing.js (public links and the Course Library)
-  window.SBGROUPS.share = {localQuiz, reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
+  window.SBGROUPS.share = {setBlocked, localQuiz, reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
     // the Assign Pro sheet for a group (from its call card)
     proSheet: gid => { const g = groupOf(gid); if (g) gxProSheet(g); },
