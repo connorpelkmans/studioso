@@ -25,8 +25,11 @@ function schOccurrences(from, to){
 function schOccurrencesNow(from, to, sc){
   const out = [], lo = addDays(from, -7), hi = addDays(to, 7), inRange = d => d >= from && d <= to;
   const SS = window.SBSCHOOL;
-  coursesArr().forEach(c => { const cd = c.classDates || {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : ""; courseMeetings(c).forEach(m => {
-    for (let d = lo; d <= hi; d = addDays(d, 1)) {
+  // The days, outside those a week either side, whose class or event was moved into this range (one made up two weeks later)
+  const farDays = mv => [...new Set(Object.keys(mv || {}).filter(k => { const v = mv[k], d = k.slice(0, 10); return v && isDate(v.date) && inRange(v.date) && isDate(d) && (d < lo || d > hi); }).map(k => k.slice(0, 10)))];
+  const near = []; for (let d = lo; d <= hi; d = addDays(d, 1)) near.push(d);
+  coursesArr().forEach(c => { const cd = c.classDates || {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : "", far = farDays(c.meetMoves); courseMeetings(c).forEach(m => {
+    for (const d of far.length ? near.concat(far) : near) {
       // no class before the First Class or after the Last Class you set in Term Dates (finals week and the break stay clear)
       if ((cFrom && d < cFrom) || (cUntil && d > cUntil)) continue;
       // no class on a day off; a rotating class time meets on its cycle days
@@ -60,12 +63,12 @@ function schOccurrencesNow(from, to, sc){
       else push(ev.date);
       return;
     }
+    const isOn = d => !(ev.repeat.until && d > ev.repeat.until) && ev.repeat.days.includes(parse(d).getDay()) && !(ev.repeat.every > 1 && wkDiff(d, ev.date) % ev.repeat.every);
     for (let d = lo > ev.date ? lo : ev.date; d <= hi; d = addDays(d, 1)) {
       if (ev.repeat.until && d > ev.repeat.until) break;
-      if (!ev.repeat.days.includes(parse(d).getDay())) continue;
-      if (ev.repeat.every > 1 && wkDiff(d, ev.date) % ev.repeat.every) continue;
-      push(d);
+      if (isOn(d)) push(d);
     }
+    farDays(ev.moved).forEach(d => { if (d >= ev.date && isOn(d)) push(d); });
   });
   return out;
 }
@@ -91,7 +94,9 @@ function evInSeries(ev){
 }
 function findOcc(type, id, key){
   const d = type === "meet" ? key.split("|")[0] : key;
-  return schOccurrences(addDays(d, -8), addDays(d, 8)).find(o => o.type === type && o.id === id && o.key === key) || null;
+  // where it was moved to, when that's further away
+  const it = type === "meet" ? state.courses[id] : type === "event" ? state.events[id] : null, mv = ((it && (type === "meet" ? it.meetMoves : it.moved)) || {})[key], m = mv && isDate(mv.date) ? mv.date : d;
+  return schOccurrences(addDays(m < d ? m : d, -8), addDays(m > d ? m : d, 8)).find(o => o.type === type && o.id === id && o.key === key) || null;
 }
 /* A class or event on the Schedule, shown in full */
 function occView(type, id, key){
@@ -333,8 +338,9 @@ function icsParse(text){
   const lines = String(text).replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/);
   const items = [], stack = []; let cur = null;
   for (const raw of lines) {
-    const i = raw.indexOf(":"); if (i < 0) continue;
-    const left = raw.slice(0, i), val = raw.slice(i + 1), parts = left.split(";"), N = parts[0].toUpperCase();
+    // the value starts at the first colon that isn't inside quotes (TZID="(UTC-05:00) Eastern Time (US & Canada)")
+    const q = /^(?:[^":]|"[^"]*")*(?=:)/.exec(raw), i = q ? q[0].length : raw.indexOf(":"); if (i < 0) continue;
+    const left = raw.slice(0, i), val = raw.slice(i + 1), parts = left.match(/(?:[^;"]|"[^"]*"|")+/g) || [""], N = parts[0].toUpperCase();
     if (N === "BEGIN") { const v = val.trim().toUpperCase(); stack.push(v); if (v === "VEVENT" || v === "VTODO") cur = {type: v, props: {}}; continue; }
     if (N === "END") { const v = stack.pop(); if (cur && v === cur.type) { items.push(cur); cur = null; } continue; }
     if (!cur || stack[stack.length - 1] !== cur.type) continue;
@@ -369,8 +375,13 @@ const ICS_WIN_TZ = {"Dateline Standard Time": "Etc/GMT+12", "UTC-11": "Etc/GMT+1
   "Korea Standard Time": "Asia/Seoul", "Cen. Australia Standard Time": "Australia/Adelaide", "AUS Central Standard Time": "Australia/Darwin", "E. Australia Standard Time": "Australia/Brisbane", "AUS Eastern Standard Time": "Australia/Sydney",
   "West Pacific Standard Time": "Pacific/Port_Moresby", "Tasmania Standard Time": "Australia/Hobart", "New Zealand Standard Time": "Pacific/Auckland", "Fiji Standard Time": "Pacific/Fiji", "Tonga Standard Time": "Pacific/Tongatapu", "Samoa Standard Time": "Pacific/Apia",
   "Hong Kong Standard Time": "Asia/Hong_Kong", "Philippine Standard Time": "Asia/Manila", "North Asia Standard Time": "Asia/Krasnoyarsk", "Ekaterinburg Standard Time": "Asia/Yekaterinburg", "Kaliningrad Standard Time": "Europe/Kaliningrad"};
+// and some files carry the name Outlook shows: "(UTC-05:00) Eastern Time (US & Canada)"
+const ICS_SHOWN_TZ = {"hawaii": "Pacific/Honolulu", "alaska": "America/Anchorage", "pacific time": "America/Los_Angeles", "arizona": "America/Phoenix", "mountain time": "America/Denver", "central time": "America/Chicago", "saskatchewan": "America/Regina",
+  "eastern time": "America/New_York", "indiana": "America/Indiana/Indianapolis", "atlantic time": "America/Halifax", "newfoundland": "America/St_Johns", "dublin, edinburgh": "Europe/London", "amsterdam, berlin": "Europe/Berlin", "brussels, copenhagen": "Europe/Paris",
+  "chennai, kolkata": "Asia/Kolkata", "beijing, chongqing": "Asia/Shanghai", "kuala lumpur, singapore": "Asia/Singapore", "canberra, melbourne": "Australia/Sydney", "brisbane": "Australia/Brisbane", "adelaide": "Australia/Adelaide", "perth": "Australia/Perth", "auckland, wellington": "Pacific/Auckland"};
 function icsZone(tz){
   let z = String(tz || "").trim().replace(/^"|"$/g, "");
+  const shown = /^\((?:UTC|GMT)[^)]*\)\s*(.+)$/i.exec(z), sk = shown && Object.keys(ICS_SHOWN_TZ).find(k => shown[1].toLowerCase().startsWith(k)); if (sk) return ICS_SHOWN_TZ[sk];
   if (ICS_WIN_TZ[z]) return ICS_WIN_TZ[z];
   const w = Object.keys(ICS_WIN_TZ).find(k => k.toLowerCase() === z.toLowerCase()); if (w) return ICS_WIN_TZ[w];
   const m = z.match(/(?:^|\/)((?:Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z0-9_+\-]+(?:\/[A-Za-z0-9_+\-]+)?)$/);

@@ -138,12 +138,14 @@
     if (lines.length > 1 && lines.every(x => /=/.test(x))) s = lines.join("; ");
     s = String(s || "").replace(/[​ ]/g, " ");
     s = s.replace(/[×✕⨯·⋅∙]/g, "*").replace(/[÷∶]/g, "/").replace(/[−–—‒﹣]/g, "-").replace(/[＝]/g, "=").replace(/[（]/g, "(").replace(/[）]/g, ")");
+    // a mixed number is a sum: 2½ is (2+1/2), not 2 × 1/2
+    s = s.replace(/(?<![\d.])(\d+)\s?([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (m, n, f) => "(" + n + "+" + VULG[f].slice(1));
     s = s.replace(/π/g, " pi ").replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g, c => VULG[c]);
     s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ˣⁿ⁽⁾]+/g, m => "^(" + [...m].map(c => SUPS[c]).join("") + ")");
     if (/°/.test(s)) { deg = true; s = s.replace(/°/g, ""); }
     // √x, √(x), ∛x
     s = s.replace(/([√∛])\s*(\((?:[^()]|\([^()]*\))*\)|[\d.]+|[A-Za-z])/g, (m, r, a) => (r === "√" ? "sqrt" : "cbrt") + (a[0] === "(" ? a : "(" + a + ")"));
-    s = s.replace(/\*\*/g, "^").replace(/\s+/g, " ").trim().replace(/[.?:]+$/, "").trim();
+    s = s.replace(/\*\*/g, "^").replace(/\s+/g, " ").trim().replace(/[.?:]+$/, "").trim().replace(/\s*=$/, "");   // (a worksheet's "7 × 8 =")
     return {s, deg};
   }
   // Is this just math (not a sentence with numbers in it)?
@@ -167,9 +169,14 @@
     let s = String(tex || "").replace(/\\(left|right|displaystyle|textstyle|,|;|!|quad|qquad)\b|\\[,;! ]/g, " ").replace(/\$/g, "").replace(/&/g, "");
     let out = "", i = 0;
     while (i < s.length) {
-      if (s.startsWith("\\frac", i) || s.startsWith("\\dfrac", i) || s.startsWith("\\tfrac", i)) { i = s.indexOf("frac", i) + 4; while (s[i] === " ") i++; const [a, j] = group(s, i); let k = j; while (s[k] === " ") k++; const [b, l] = group(s, k); const A = texToCalc(a), B = texToCalc(b); if (!A || !B) return ""; const w = x => /^\s*(?:[\d.]+|[A-Za-z])\s*$/.test(x) ? x.trim() : `(${x})`; out += `(${w(A)}/${w(B)})`; i = l; continue; }
+      if (s.startsWith("\\frac", i) || s.startsWith("\\dfrac", i) || s.startsWith("\\tfrac", i)) { i = s.indexOf("frac", i) + 4; while (s[i] === " ") i++; const [a, j] = group(s, i); let k = j; while (s[k] === " ") k++; const [b, l] = group(s, k); const A = texToCalc(a), B = texToCalc(b); if (!A || !B) return ""; const w = x => /^\s*(?:[\d.]+|[A-Za-z])\s*$/.test(x) ? x.trim() : `(${x})`;
+        // a whole number right before a plain fraction is a mixed number: 2½, not 2 × ½
+        const mix = /^\s*\d+\s*$/.test(A) && /^\s*\d+\s*$/.test(B) && Number(A) < Number(B) ? /(?:^|[^\d.A-Za-z)^(]|\()(\d+)\s*$/.exec(out) : null;
+        if (mix) { out = out.slice(0, out.length - /\d+\s*$/.exec(out)[0].length) + `(${mix[1]}+${w(A)}/${w(B)})`; i = l; continue; }
+        out += `(${w(A)}/${w(B)})`; i = l; continue; }
       if (s.startsWith("\\sqrt", i)) { i += 5; while (s[i] === " ") i++; let n = ""; if (s[i] === "[") { const e = s.indexOf("]", i); n = texToCalc(s.slice(i + 1, e)); i = e + 1; } const [a, j] = group(s, i); const A = texToCalc(a); if (!A) return ""; out += n ? `root(${n}, ${A})` : `sqrt(${A})`; i = j; continue; }
-      if (s[i] === "^") { i++; while (s[i] === " ") i++; const [a, j] = group(s, i); const A = texToCalc(a); if (!A) return ""; out += `^(${A})`; i = j; continue; }
+      if (s[i] === "^") { if (/(?:sin|cos|tan|sinh|cosh|tanh|ln|log|exp)\s*$/.test(out)) return "";   // sin²x: the AI reads it
+        i++; while (s[i] === " ") i++; const [a, j] = group(s, i); const A = texToCalc(a); if (!A) return ""; out += `^(${A})`; i = j; continue; }
       if (s[i] === "_") return "";   // subscripts (log bases, indices): left to the AI
       if (s[i] === "{") { const [a, j] = group(s, i); const A = texToCalc(a); if (!A && a.trim()) return ""; out += `(${A})`; i = j; continue; }
       if (s[i] === "\\") {
@@ -181,7 +188,9 @@
       out += s[i]; i++;
     }
     // sin x → sin(x), sin 2x → sin(2x)
-    out = out.replace(/\b(sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log|exp)\s+(?!\()([\d.]*[A-Za-z]?(?:\^\([^()]*\))?)/g, (m, f, a) => a ? `${f}(${a})` : m);
+    out = out.replace(/\b(sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log|exp)\s+(?!\()([\d.]*\s*pi\b|(?:sqrt|cbrt)\([^()]*\)|[\d.]*(?!pi|sqrt|cbrt|root|sin|cos|tan|ln|log|exp)[A-Za-z]?(?:\^\([^()]*\))?)/g, (m, f, a) => a.trim() ? `${f}(${a.trim()})` : m);
+    // a function with an argument this can't bracket on its own is left to the AI
+    if (/\b(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log|exp)\b(?!\s*\()/.test(out)) return "";
     return tidy(out).s;
   }
   /*SNIP-END*/
@@ -211,7 +220,8 @@ If there's no math in it, set found to false.`;
       if (calc.length === tex.length && calc.length <= 4 && SBCALC.put(calc.join("; "))) { done(); return; }
     }
     // 2. plain math as text
-    const t = tidy(text);
+    // (1,250 as printed; only here, as a comma in the AI's answer separates a function's arguments)
+    const t = tidy(text.replace(/(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])/g, m => m.replace(/,/g, "")));
     if (!tex.length && justMath(t.s) && SBCALC.put(t.s, t.deg ? "deg" : "")) { done(); return; }
     // 3. the AI
     const pic = await pictureOf(r);

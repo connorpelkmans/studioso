@@ -825,8 +825,9 @@ function endDrag(ok){
   const changes = [];
   let order;
   const gNeighbour = (seq[i - 1] && seq[i - 1].dataset.gt) || (seq[i + 1] && seq[i + 1].dataset.gt);
-  if (gNeighbour || (prev && !num(prev)) || (next && !num(next)) || (num(prev) && num(next) && Math.abs(next.order - prev.order) < 1e-6)) {
-    const colTasks = tasksArr().filter(x => x.status === status && x.id !== t.id).sort(boardOrder);
+  // (a column still in due-date order: the numbers are from when each task was made, so the order on screen is written down first)
+  if (gNeighbour || (t.status === status && !boardManual(status)) || (prev && !num(prev)) || (next && !num(next)) || (num(prev) && num(next) && Math.abs(next.order - prev.order) < 1e-6)) {
+    const colTasks = tasksArr().filter(x => x.status === status && x.id !== t.id).sort(boardManual(status) ? boardOrder : autoBoardOrder(status));
     const ids = seq.map(n => n === d.ph ? t.id : n.dataset.id);
     const rest = colTasks.filter(x => !ids.includes(x.id)).map(x => x.id).concat(groupBoardRows(status).filter(r => !ids.includes(r.id)).map(r => r.id)), gOrd = {};
     [...ids, ...rest].forEach((tid, k) => {
@@ -841,10 +842,12 @@ function endDrag(ok){
   else order = 10;
   const n = Object.assign(clone(t), {status, order});
   if (t.status === status) setBoardManual(status, true);
-  if (status === "done" && t.status !== "done") { n.doneAt = Date.now(); n.pct = 100; }
+  if (status === "done" && t.status !== "done") { n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }   // (an exam's percent is how ready you feel, as in toggleTask)
   if (status !== "done") n.doneAt = null;
   if (!MILESTONE(t.type) && status !== t.status) { if (status === "todo") n.pct = 0; else if (status === "doing" && n.pct >= 100) n.pct = 90; }
-  const movedCourse = laneCourse !== null && laneCourse !== (t.courseId || "");
+  // (a task of an archived or dropped course is shown under No Course: moving it inside that lane keeps its course)
+  const laneFrom = d.el.closest && d.el.closest(".col") && d.el.closest(".col").hasAttribute("data-course") ? d.el.closest(".col").dataset.course : coursesArr().some(c => c.id === t.courseId) ? t.courseId : "";
+  const movedCourse = laneCourse !== null && laneCourse !== laneFrom && laneCourse !== (t.courseId || "");
   if (movedCourse) n.courseId = laneCourse;
   changes.push({kind:"task", id: t.id, after: n});
   const cName = movedCourse ? (courseOf(laneCourse) ? courseLabel(courseOf(laneCourse)) : "No Course") : "";

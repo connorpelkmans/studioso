@@ -164,8 +164,9 @@ function viewCalendar(){
 }
 
 /* Courses */
-// School sites name courses like "0 - Context of Nursing 1 - 44861": the card shows just the name
-const cardName = n => { const t = String(n || "").replace(/^\s*\d{1,3}\s*[-–:]\s*/, "").replace(/\s*[-–]\s*\d{4,}\s*$/, "").trim(); return t || n; };
+// School sites name courses like "0 - Context of Nursing 1 - 44861": the card shows just the name. "3-D Design" and a range of
+// years ("US History 1865-1945") are the name.
+const cardName = n => { const t = String(n || "").replace(/^\s*\d{1,3}(?:\s+[-–]\s*|\s*[-–]\s+|\s*:\s*)/, "").replace(/(\d*)\s*[-–]\s*(\d{4,})\s*$/, (m, a, b) => a.length === 4 && b.length === 4 ? m : a).trim(); return t || n; };
 function viewCourses(){
   if (ui.courseId) {
     const c = courseOf(ui.courseId);
@@ -798,7 +799,7 @@ function viewArchive(){
   const termHtml = termList.map((g, i) => {
     const cs = Object.values(g.courses), nT = cs.reduce((n, x) => n + x.tasks.length, 0) + g.loose.length;
     return `<details class="arch-term" ${i === 0 || ui.q ? "open" : ""}><summary><span class="arch-term-name">${esc(g.name)}</span><span class="mini">${cs.length} course${cs.length === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}${decksByTerm[g.name] ? `, ${decksByTerm[g.name]} flashcard deck${decksByTerm[g.name] === 1 ? "" : "s"}` : ""}${g.at ? ` · archived ${esc(new Date(g.at).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}))}` : ""}</span></summary>
-      ${cs.map(x => `<div class="arch-course" style="--c:${esc(x.c.color)}"><div class="arch-course-head"><span class="sd"></span><strong>${esc(x.c.name)}</strong>${x.c.code ? `<span class="mini">${esc(x.c.code)}</span>` : ""}<span class="spacer"></span>${x.c.archived ? `<button class="btn small" data-act="arch-course-restore" data-id="${esc(x.c.id)}">Restore Course</button>` : `<span class="mini">Course is active again</span>`}</div>
+      ${cs.map(x => `<div class="arch-course" style="--c:${esc(x.c.color)}"><div class="arch-course-head"><span class="sd"></span><strong>${esc(x.c.name)}</strong>${x.c.code ? `<span class="mini">${esc(x.c.code)}</span>` : ""}<span class="spacer"></span>${x.c.archived || awayWith(x.c).length ? `<button class="btn small" data-act="arch-course-restore" data-id="${esc(x.c.id)}">Restore Course</button>` : `<span class="mini">Course is active again</span>`}</div>
         ${x.tasks.length ? `<ul class="arch-list">${x.tasks.sort(sortTasks).map(archRow).join("")}</ul>` : `<p class="mini" style="margin:6px 0 0">No tasks.</p>`}</div>`).join("")}
       ${g.loose.length ? `<div class="arch-course" style="--c:#8A94A6"><div class="arch-course-head"><span class="sd"></span><strong>No Course</strong></div><ul class="arch-list">${g.loose.sort(sortTasks).map(archRow).join("")}</ul></div>` : ""}
     </details>`;
@@ -859,6 +860,12 @@ function newTermSheet(){
     applyChanges(ch, `Archived ${label}: ${ids.size} course${ids.size === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}`, {label: "Add New Courses", fn: () => { ui.tab = "courses"; render(); courseForm(null); }});
   });
 }
+// What was put away with a course and isn't back yet: its decks (one you archived yourself, "Archived", stays) and the notes
+// archived at the same moment (one you archived yourself before that stays too)
+function awayWith(c){
+  return Object.values(state.decks || {}).filter(d => d.courseId === c.id && d.archived && d.archived !== "Archived").map(d => ({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}))
+    .concat(Object.values(state.notes || {}).filter(n => n.courseId === c.id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).map(n => ({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})})));
+}
 function restoreTask(id, st){
   const t = state.tasks[id]; if (!t) return;
   const n = clone(t);
@@ -867,16 +874,15 @@ function restoreTask(id, st){
   n.order = nextOrder(st);
   const ch = [{kind: "task", id, after: n}];
   const c = state.courses[t.courseId];
-  if (c && c.archived) ch.push({kind: "course", id: c.id, after: Object.assign(clone(c), {archived: null, archivedAt: null})});
+  // the course is active again, so its decks and notes come back with it
+  if (c && c.archived) ch.push({kind: "course", id: c.id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}, ...awayWith(c));
   applyChanges(ch, `${t.title} moved to ${STATUS_LABEL[st]}${c && c.archived ? `, and ${courseLabel(c)} is active again` : ""}`);
 }
 function restoreCourse(id){
   const c = state.courses[id]; if (!c) return;
   const ch = [{kind: "course", id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}];
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
-  Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
-  // the notes archived with it (at the same moment); one you archived yourself before that stays archived
-  Object.values(state.notes || {}).filter(n => n.courseId === id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})}));
+  ch.push(...awayWith(c));
   applyChanges(ch, `Restored ${c.name}`);
 }
 /* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
@@ -1457,10 +1463,12 @@ function availPlan(av, ranked, th0, needToday, day, today, now, lead){
   // Blocks the student pinned for today (dragged, or Move To…) keep their time, and the rest is planned around them.
   // A pin that now overlaps something fixed (a class added since) moves to the nearest free time.
   const pinsBy = {}, pinDate = av.sd ? av.sd.date : today, xsHosts = new Set(ranked.filter(x => x.t.xs).map(x => x.t.xs.id));
+  // Two pushed aside by the same event don't land on each other, or on a pin that stayed put.
+  const pinHit = v => res.busy.some(m => m.kind !== "done" && m.s < v.e && m.e > v.s), taken = [];
+  ranked.forEach(x => { const p = planPinsFor(x, pinDate, nowMin, xsHosts); if (!p) return; pinsBy[x.t.id] = p; p.iv.forEach(v => { if (!pinHit(v)) taken.push({s: v.s, e: v.e}); }); });
   ranked.forEach(x => {
-    const p = planPinsFor(x, pinDate, nowMin, xsHosts); if (!p) return;
-    p.iv = p.iv.map(v => res.busy.some(m => m.kind !== "done" && m.s < v.e && m.e > v.s) ? AVAIL.snap(v.s, v.e - v.s, res.busy, Math.max(res.lo, res.ws), res.we) : v).filter(Boolean);
-    pinsBy[x.t.id] = p;
+    const p = pinsBy[x.t.id]; if (!p) return;
+    p.iv = p.iv.map(v => { if (!pinHit(v)) return v; const w = AVAIL.snap(v.s, v.e - v.s, res.busy.concat(taken), Math.max(res.lo, res.ws), res.we); if (w) taken.push({s: w.s, e: w.e}); return w; }).filter(Boolean);
   });
   const live = ranked.filter(x => (x.alloc > 0 || pinsBy[x.t.id]) && !isEnough(x));
   const enoughH = ranked.filter(x => x.alloc > 0 && isEnough(x)).reduce((t, x) => t + x.alloc, 0);

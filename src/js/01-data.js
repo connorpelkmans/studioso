@@ -289,6 +289,8 @@ function normTask(t){
   if (t.aiDecks != null && !(t.aiDecks && Array.isArray(t.aiDecks.ids) && typeof t.aiDecks.sig === "string")) delete t.aiDecks;
   else if (t.aiDecks) t.aiDecks.ids = t.aiDecks.ids.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30);
   if (t.readyDecks != null) { if (Array.isArray(t.readyDecks)) t.readyDecks = t.readyDecks.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30); else delete t.readyDecks; }
+  // decks Automatic leaves out (unticked in Counts Toward)
+  if (t.readySkip != null) { if (Array.isArray(t.readySkip)) t.readySkip = t.readySkip.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30); if (!Array.isArray(t.readySkip) || !t.readySkip.length) delete t.readySkip; }
   // the cards picked from a picked deck (deck id → card ids); a deck with no entry counts in full
   if (t.readyCards != null) {
     if (t.readyCards && typeof t.readyCards === "object" && !Array.isArray(t.readyCards)) {

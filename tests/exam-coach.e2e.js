@@ -151,7 +151,7 @@ const next = async page => { await page.click('[data-qc="next"]'); await page.wa
       ok(!/clock is still running/.test(await txt(page, "#toast")), "said once, not after every other sheet closed");
       c = await card(); ok(/clock is running: about 1[45] min left/.test(c) && /Go Back to It/.test(c), "running: " + c);
       // the time runs out with the app closed
-      await page.evaluate(() => { const k = "studyboard:mock:run", r = JSON.parse(localStorage.getItem(k)); r.start -= 26 * 3600e3; localStorage.setItem(k, JSON.stringify(r)); });
+      await page.evaluate(() => { const k = "studyboard:mock:run", r = JSON.parse(localStorage.getItem(k)); Object.values(r).forEach(x => { x.start -= 26 * 3600e3; }); localStorage.setItem(k, JSON.stringify(r)); });
       await reload(page);
       c = await card(); ok(/The time ran out on your paper\. Your answers are kept/.test(c) && /See How You Did/.test(c), "a day later the answers are still there: " + c);
       await go(); await page.waitForSelector(".mock-done");

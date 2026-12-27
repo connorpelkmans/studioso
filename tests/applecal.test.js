@@ -22,7 +22,8 @@ ok(new Date(t.sMs).toISOString() === "2026-11-02T22:00:00.000Z" && t.e === "T" +
 ok(A.acSpan({allDay: false, date: "2026-10-16", start: "23:45"}).eMs - A.acSpan({allDay: false, date: "2026-10-16", start: "23:45"}).sMs === 30 * 6e4, "no end: half an hour");
 ok(A.acSpan({allDay: false, date: "2026-10-16", start: "22:00", end: "01:00"}).e === "T" + Date.parse("2026-10-17T05:00:00Z"), "an end before the start is the next morning");
 eq(A.acWall({s: "D2026-10-14", e: "D2026-10-17"}), {allDay: true, date: "2026-10-14", endDate: "2026-10-16"}, "back to Studyboard: the last day");
-eq(A.acWall({s: "T" + Date.parse("2026-10-16T21:00:00Z"), e: "T" + Date.parse("2026-10-17T05:00:00Z")}), {allDay: false, date: "2026-10-16", start: "17:00", end: "23:59"}, "past midnight ends the day");
+eq(A.acWall({s: "T" + Date.parse("2026-10-16T21:00:00Z"), e: "T" + Date.parse("2026-10-17T05:00:00Z")}), {allDay: false, date: "2026-10-16", start: "17:00", end: "01:00"}, "a night shift keeps its end the next morning");
+eq(A.acWall({s: "T" + Date.parse("2026-10-16T21:00:00Z"), e: "T" + Date.parse("2026-10-18T05:00:00Z")}).end, "23:59", "one that runs into another day ends the day");
 ok(/^[0-9a-f]{20}$/.test(A.acHex("x", 20)) && A.acHex("x", 20) === A.acHex("x", 20) && A.acHex("x", 20) !== A.acHex("y", 20), "short hex hashes, stable");
 
 /* A stand-in for the Studyboard calendar: what StudyboardCalendar.swift's write and events do */

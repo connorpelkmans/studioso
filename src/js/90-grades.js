@@ -173,7 +173,10 @@
       groups(items, R).forEach(x => {
         const m = x.its.filter(it => it.pct != null).sort((a, b) => a.pct - b.pct);
         m.slice(0, Math.max(0, Math.min(x.d.n, m.length - 1))).forEach(it => out.add(it.id));
-        x.its.forEach(it => { f[it.id] = x.its.length / (x.its.length - x.d.n); });
+        // once they're all marked, the kept ones carry exactly what the dropped ones weighed, as the final grade has it
+        const sum = a => a.reduce((s, it) => s + it.w, 0), kept = sum(m.filter(it => !out.has(it.id)));
+        const k = m.length === x.its.length && kept > 0 ? sum(m) / kept : x.its.length / (x.its.length - x.d.n);
+        x.its.forEach(it => { f[it.id] = k; });
       });
       let w = 0, e = 0; const ews = {};
       items.forEach(it => { if (it.pct == null || out.has(it.id)) return; const ew = it.w * (f[it.id] || 1); ews[it.id] = ew; w += ew; e += ew * it.pct; });
@@ -636,11 +639,13 @@
       </div>
       <div class="sheet-foot">${t.mark ? `<button type="button" class="btn danger" id="gmDel">Remove Mark</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Mark</button></div></form>`, () => {
       const v = read();
+      // the mark's boxes left as they were (a weight typed, or Save tapped after a look): the mark itself is kept
+      const same = !!v && !v.ex && !!t.mark && $("#gmIn").value.trim() === baseInput(t.mark).trim() && $("#gmPen").value.trim() === pen0;
       if (v === undefined) { const cvBad = readCv() === undefined; toast(penIn($("#gmPen").value) === undefined ? "Enter the late penalty like 10% or 2" : cvBad ? "Enter the curve as a number, like 71 or 8" : "Enter the mark like 43/50, 86% or B+"); $(penIn($("#gmPen").value) === undefined ? "#gmPen" : cvBad ? "#gmCvV" : "#gmIn").focus(); return false; }
       if (readW() === undefined) { toast("Enter what it's worth as a percent, like 5, or leave it blank"); $("#gmW").focus(); return false; }
       // over 100% is allowed (bonus marks), but asked about once, so a typo like 70/50 isn't saved without a second look
       if (overHundred(v) && okOver !== $("#gmIn").value.trim()) { okOver = $("#gmIn").value.trim(); out(); toast("That's over 100%. Tap Save again if it includes bonus marks."); return false; }
-      save(v, readW()); return false;
+      save(v, readW(), same); return false;
     });
     let okOver = "";
     // the weight typed in What's It Worth?: a number from 0 to 100 (0 or blank: none), undefined when it can't be read
@@ -655,8 +660,10 @@
       if (v && !v.pf && (cv || (cs && GCURVE.normMark(cs.curve)))) v = Object.assign({}, v, {curve: cv || GCURVE.normMark(cs.curve)});
       return v;
     };
-    const save = (v, w) => {
+    const save = (v, w, same) => {
       const cur = state.tasks[id]; if (!cur) return;
+      // rewriting it from its text would round it and drop where it came from, and a school site's mark would stop getting regrades
+      if (same && cur.mark) { const m = Object.assign({}, cur.mark); if (v.curve) m.curve = v.curve; else delete m.curve; v = m; }
       if (!v && !cur.mark && !(w > 0)) { dlg.close(); if (back) setTimeout(back, 40); return; }
       const n = clone(cur); n.mark = v;
       if (w > 0 && !hasWeight(cur)) n.weight = Math.round(w * 100) / 100;
@@ -1413,26 +1420,31 @@
     const ptsRows = f => marked.map(gr => ({v: GRULES.points(letterOf(f(gr), gr.g.scale), max), cr: isNum(gr.c.credits) ? Number(gr.c.credits) : def})).filter(r => r.v != null);
     const nowRows = max ? ptsRows(nowOf) : [], projRows = max ? ptsRows(finalOf) : [];
     const past = T.map(t => termGpa(t, def, max)), pastRows = [].concat(...past.map(p => p.rows));
-    return {max, def, anyCr, T, past, marked,
+    // the past terms next to this one: a course saved with Save This Term that's still in your courses counts once, as this term's
+    const live = new Set(marked.map(gr => gr.c.id));
+    const pastX = [].concat(...T.map(t => termGpa(t.manual ? t : Object.assign({}, t, {courses: (t.courses || []).filter(x => !(x.cid && live.has(x.cid)))}), def, max).rows));
+    return {max, def, anyCr, T, past, pastX, projRows, marked,
       weighted: marked.some(gr => isNum(gr.c.credits)), noCr: all.filter(gr => gr.ts.length && !isNum(gr.c.credits)),
       avg: GRULES.avg(marked.map(gr => ({v: gr.current, cr: gr.c.credits})), def),
       n: nowRows.length, gpaNow: GRULES.avg(nowRows, def), gpaProj: GRULES.avg(projRows, def),
-      pastGpa: pastRows.length ? GRULES.avg(pastRows, def) : null, cum: pastRows.length ? GRULES.avg(pastRows.concat(projRows), def) : null};
+      pastGpa: pastRows.length ? GRULES.avg(pastRows, def) : null, cum: pastRows.length ? GRULES.avg(pastX.concat(projRows), def) : null};
   }
   // A term record from courses' grades now: finals, or projected finals where marks are still to come
   function termRecord(name, ids){
     const courses = ids.map(id => state.courses[id]).filter(Boolean).map(c => {
       // a dropped course is kept as W (withdrawn): no GPA points, so it's left out of the GPA
-      if (c.dropped) return {name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: null, letter: "W", est: false, dropped: String(c.dropped)};
+      if (c.dropped) return {cid: c.id, name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: null, letter: "W", est: false, dropped: String(c.dropped)};
       const gr = courseGrade(c), p = finalOf(gr); if (p == null) return null;
-      return {name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: r1(p), letter: letterOf(p, gr.g.scale), est: !gr.final};
+      return {cid: c.id, name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: r1(p), letter: letterOf(p, gr.g.scale), est: !gr.final};
     }).filter(Boolean);
     return courses.length ? {id: uid(), name: String(name || "").trim().slice(0, 40) || "Past Term", at: Date.now(), courses} : null;
   }
   // Saving a term with the same name as a saved one replaces it
   function saveTerm(rec){
     const all = Array.isArray(gset().terms) ? gset().terms.slice() : [];
-    const k = all.findIndex(t => t && (t.id === rec.id || (!t.manual && !rec.manual && String(t.name).toLowerCase() === String(rec.name).toLowerCase())));
+    // its own entry first: renaming a term to another one's name must not write over that other term
+    let k = all.findIndex(t => t && t.id === rec.id);
+    if (k < 0) k = all.findIndex(t => t && !t.manual && !rec.manual && String(t.name).toLowerCase() === String(rec.name).toLowerCase());
     if (k >= 0) all[k] = Object.assign({}, rec, {id: all[k].id}); else all.push(rec);
     saveG({terms: all.slice(-60)}); scheduleRender();
   }
@@ -1457,9 +1469,10 @@
   function gpaForecast(S, all){
     if (S.gpaProj == null) return null;
     let f = null; try { f = window.SBGFC ? SBGFC.gpaFc(all) : null; } catch (e) { f = null; }
-    const mid = f ? f.p50 : S.gpaProj, past = [].concat(...S.past.map(p => p.rows)), def = S.def;
-    const crs = S.marked.reduce((n, gr) => n + (isNum(gr.c.credits) ? Number(gr.c.credits) : def), 0);
-    return {mid, lo: f ? f.p10 : null, hi: f ? f.p90 : null, cum: past.length ? GRULES.avg(past.concat([{v: mid, cr: crs}]), def) : null};
+    const mid = f ? f.p50 : S.gpaProj, past = S.pastX, def = S.def;
+    // this term weighs what its courses with GPA points weigh: a Pass/Fail course's credits aren't in a GPA
+    const crs = S.projRows.reduce((n, r) => n + (r.cr > 0 ? r.cr : 0), 0);
+    return {mid, lo: f ? f.p10 : null, hi: f ? f.p90 : null, cum: S.pastGpa != null ? GRULES.avg(past.concat([{v: mid, cr: crs}]), def) : null};
   }
   function gpaStrip(S, all){
     if (!S.marked.length && S.pastGpa == null) return "";
@@ -2237,17 +2250,19 @@
       const isDef = JSON.stringify(scale) === JSON.stringify(G_SCALE);
       const all = !!fd.get("all");
       if (all) saveG({scale: isDef ? null : scale});
+      // no scale of its own when it's the one every course follows (not when it's the standard one: another may be set for them all)
+      const own = all || JSON.stringify(scale) === JSON.stringify((okScale(gset().scale) ? gset().scale : G_SCALE).slice().sort((a, b) => b[1] - a[1])) ? null : scale;
       const n = clone(state.courses[id]), was = (state.courses[id].grading || {});
       const mine = r1(pass) !== r1(g.pass) || was.passSrc === "user";
       if (fd.get("passAll")) {
         saveG({pass: r1(pass), passSrc: "user"});
         const chs = coursesArr().filter(x => x.id !== id).map(x => { const o = clone(x); o.grading = Object.assign({}, o.grading || {}, {pass: null, passSrc: "user", passFrom: ""}); return {kind: "course", id: x.id, after: o}; });
-        n.grading = Object.assign({pass: null, passSrc: "user", passFrom: "", goal: goalS ? r1(Number(goalS)) : null, scale: all || isDef ? null : scale, rules}, keep);
+        n.grading = Object.assign({pass: null, passSrc: "user", passFrom: "", goal: goalS ? r1(Number(goalS)) : null, scale: own, rules}, keep);
         n.credits = crS ? Number(crS) : null;
         applyChanges(chs.concat([{kind: "course", id, after: n}]), `Pass mark set to ${fmtP(pass)} for all your courses`);
         return;
       }
-      n.grading = Object.assign({pass: r1(pass) === r1(gset().pass) && !mine ? null : r1(pass), goal: goalS ? r1(Number(goalS)) : null, scale: all || isDef ? null : scale},
+      n.grading = Object.assign({pass: r1(pass) === r1(gset().pass) && !mine ? null : r1(pass), goal: goalS ? r1(Number(goalS)) : null, scale: own},
         mine ? {passSrc: "user", passFrom: ""} : {passSrc: was.passSrc || "", passFrom: was.passFrom || ""}, {rules}, keep);
       n.credits = crS ? Number(crS) : null;
       applyChanges([{kind: "course", id, after: n}], "Grade settings saved");
@@ -2432,7 +2447,8 @@
     const box = $("#gsPasteBox"), pb = $("#gsPasteBtn");
     pb.addEventListener("click", () => { box.hidden = !box.hidden; pb.setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) $("#gsPaste").focus(); });
     $("#gsPasteGo").addEventListener("click", () => { const t = $("#gsPaste").value; if (!t.trim()) { say(tr("gr.sc.empty", "Paste the grade scale first.")); $("#gsPaste").focus(); return; } run({text: t}); });
-    dlg.addEventListener("paste", e => {
+    // on this sheet's own form: the dialog is shared, so a listener on it would read a picture pasted in any later sheet
+    (rows.closest("form") || rows).addEventListener("paste", e => {
       const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(x => x.kind === "file" && /^image\//.test(x.type)); if (!it) return;
       const f = it.getAsFile(); if (f) { e.preventDefault(); run({file: f}); }
     });

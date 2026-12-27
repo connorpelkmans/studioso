@@ -149,12 +149,30 @@ const IA = (() => {
     s = s.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
     return tex.length ? s.replace(/\u0002(\d+)\u0003/g, (m, i) => tex[+i] || "") : s;
   }
-  const CLOZE = /\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/g;
   const hasCloze = s => /\{\{c\d+::/.test(s);
+  // The text as words and blanks, a blank holding its own words and blanks (Anki lets one sit inside another)
+  function clozeTree(text){
+    const open = /\{\{c(\d+)::/y, st = [{kids: []}], add = x => { const k = st[st.length - 1].kids; if (typeof x === "string" && typeof k[k.length - 1] === "string") k[k.length - 1] += x; else k.push(x); };
+    for (let i = 0; i < text.length;) {
+      open.lastIndex = i; const m = open.exec(text);
+      if (m) { st.push({n: Number(m[1]), src: m[0], kids: []}); i += m[0].length; }
+      else if (st.length > 1 && text.startsWith("}}", i)) { const c = st.pop(); add(c); i += 2; }
+      else add(text[i++]);
+    }
+    while (st.length > 1) { const c = st.pop(); add(c.src); c.kids.forEach(add); }   // one that's never closed is plain text
+    return st[0].kids;
+  }
+  // a blank's words, and its hint after the first ::
+  function clozeParts(c){
+    const k = c.kids.findIndex(x => typeof x === "string" && x.includes("::")); if (k < 0) return {a: c.kids, hint: []};
+    const at = c.kids[k].indexOf("::"); return {a: c.kids.slice(0, k).concat(c.kids[k].slice(0, at)), hint: [c.kids[k].slice(at + 2)].concat(c.kids.slice(k + 1))};
+  }
+  const clozeFlat = kids => kids.map(x => typeof x === "string" ? x : clozeFlat(clozeParts(x).a)).join("");
   // One cloze card the way Studyboard writes fill-in-the-blank cards
   function clozeCard(text, n){
     const ans = [];
-    const front = text.replace(CLOZE, (m, k, a, hint) => { if (Number(k) !== n) return a; ans.push(a); return hint ? `_____ (${hint})` : "_____"; });
+    const show = kids => kids.map(x => { if (typeof x === "string") return x; const p = clozeParts(x); if (x.n !== n) return show(p.a); ans.push(clozeFlat(p.a)); const h = clozeFlat(p.hint); return h ? `_____ (${h})` : "_____"; }).join("");
+    const front = show(clozeTree(text));
     return ans.length ? {front, back: ans.join(", ")} : null;
   }
   // NotetypeConfig (protobuf, newer Anki): kind is field 1 (1 = cloze), original_stock_kind field 9 (6 = image occlusion)
@@ -446,14 +464,19 @@ const IA = (() => {
     else if ((m = /(?:t|\s|^|at\s)([01]?\d|2[0-3]):([0-5]\d)\b/.exec(s))) time = pad2(Number(m[1])) + ":" + m[2];
     const out = d => d ? {date: d, time} : null;
     if ((m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s))) return out(okDate(+m[1], +m[2], +m[3]));
-    if ((m = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/.exec(s))) return out(okDate(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1], +m[2]));
+    if ((m = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/.exec(s))) {
+      // month first, unless that can't be a month (25/12/2026)
+      const [mo, d] = +m[1] > 12 && +m[2] <= 12 ? [+m[2], +m[1]] : [+m[1], +m[2]];
+      return out(okDate(m[3].length === 2 ? 2000 + +m[3] : +m[3], mo, d));
+    }
     const withYear = (mo, d, y) => { if (y) return okDate(y, mo, d); let x = okDate(ty, mo, d); if (x && x < today) x = okDate(ty + 1, mo, d); return x; };
     if ((m = new RegExp("\\b" + MON + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4}))?").exec(s))) return out(withYear(MONTHS.indexOf(m[1]) + 1, +m[2], m[3] ? +m[3] : 0));
     if ((m = new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+" + MON + "(?:,?\\s+(\\d{4}))?").exec(s))) return out(withYear(MONTHS.indexOf(m[2]) + 1, +m[1], m[3] ? +m[3] : 0));
     if (/\b(today|tod|every ?day|daily|every weekday|every workday)\b/.test(s)) return out(today);
     if (/\b(tomorrow|tom)\b/.test(s)) return out(addDaysISO(today, 1));
-    if ((m = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/.exec(s))) {
-      const want = DAYS.indexOf(m[1]), now = new Date(ty, tm - 1, td).getDay();
+    // the day's name, not a word that starts like one ("every month")
+    if ((m = /\b(sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?)s?\b/.exec(s))) {
+      const want = DAYS.indexOf(m[1].slice(0, 3)), now = new Date(ty, tm - 1, td).getDay();
       return out(addDaysISO(today, (want - now + 7) % 7));
     }
     return null;
@@ -464,7 +487,8 @@ const IA = (() => {
   // markdown in a task's title
   const mdInline = s => String(s || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$1 ($2)").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=$|[\s).,!?:;])/g, "$1$2").replace(/~~(.+?)~~/g, "$1").replace(/`([^`]+)`/g, "$1");
-  const TD_PRIO = {4: "urgent", 3: "high", 2: "med", 1: "med"};
+  // in the CSV 1 is p1, the highest, and 4 is a task with no flag (Todoist's API counts the other way)
+  const TD_PRIO = {1: "urgent", 2: "high", 3: "med", 4: "med"};
   function todoist(text, fileName, today){
     const rows = parseCSV(text); if (!rows.length) return null;
     const H = rows[0].map(h => h.trim().toUpperCase()), at = k => H.indexOf(k);

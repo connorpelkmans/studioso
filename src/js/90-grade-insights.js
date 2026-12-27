@@ -204,7 +204,8 @@
       const late = M.filter(x => x.late === true), on = M.filter(x => x.late === false);
       const cost = late.reduce((s, x) => s + (Number(x.penPts) || 0), 0);
       if (late.length >= 2 && cost > 0.05) out.push({key: "late", n: late.length, cost, w: 3 + cost * 2});
-      cmp("lateMark", on, late);
+      const rawM = x => Object.assign({}, x, {pct: isN(x.raw) ? x.raw : x.pct});
+      cmp("lateMark", on.map(rawM), late.map(rawM));
       const rd = M.filter(x => isN(x.ready));
       if (rd.length >= 3) {
         const bias = mean(rd.map(x => Number(x.ready) - Number(x.pct))), err = mean(rd.map(x => Math.abs(Number(x.ready) - Number(x.pct))));

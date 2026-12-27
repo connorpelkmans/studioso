@@ -1160,6 +1160,8 @@ function normTask(t){
   if (t.aiDecks != null && !(t.aiDecks && Array.isArray(t.aiDecks.ids) && typeof t.aiDecks.sig === "string")) delete t.aiDecks;
   else if (t.aiDecks) t.aiDecks.ids = t.aiDecks.ids.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30);
   if (t.readyDecks != null) { if (Array.isArray(t.readyDecks)) t.readyDecks = t.readyDecks.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30); else delete t.readyDecks; }
+  // decks Automatic leaves out (unticked in Counts Toward)
+  if (t.readySkip != null) { if (Array.isArray(t.readySkip)) t.readySkip = t.readySkip.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30); if (!Array.isArray(t.readySkip) || !t.readySkip.length) delete t.readySkip; }
   // the cards picked from a picked deck (deck id → card ids); a deck with no entry counts in full
   if (t.readyCards != null) {
     if (t.readyCards && typeof t.readyCards === "object" && !Array.isArray(t.readyCards)) {
@@ -10913,7 +10915,8 @@ function askTimeTaken(id){
     const b = e.target.closest("[data-ta]"); if (!b) return;
     bar.hidden = true; clearTimeout(bar._t);
     const m = Number(b.dataset.ta), x = state.tasks[bar.dataset.id]; if (!(m > 0) || !x) return;
-    applyChanges([{kind: "task", id: x.id, after: addWork(clone(x), m, "log")}], `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
+    // the same as Log Time, so it counts toward the day's study time too (92-accuracy.js logTime)
+    SBACC.logTime(x.id, m, "log", `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
   };
   bar._t = setTimeout(() => { bar.hidden = true; }, 12000);
   // any tap elsewhere puts it away, so it never sits over the work under it
@@ -11271,7 +11274,7 @@ function weakSpots(deckIds){
   const cards = [], qs = [];
   deckIds.forEach(id => {
     const d = state.decks[id]; if (!d) return;
-    d.cards.forEach(c => { if (c.seen > 0 && c.wrong > 0 && (c.wrong >= c.right || c.box <= 1)) cards.push({d, c, s: c.wrong * 2 - c.right + (c.box <= 1 ? 1 : 0)}); });
+    d.cards.forEach(c => { if (!c.draft && !c.suspended && c.seen > 0 && c.wrong > 0 && (c.wrong >= c.right || c.box <= 1)) cards.push({d, c, s: c.wrong * 2 - c.right + (c.box <= 1 ? 1 : 0)}); });
     (d.aiQuizzes || []).forEach(qz => qz.questions.forEach(q => { if ((q.miss || 0) > 0 && (q.miss || 0) >= (q.tries || 0) - (q.miss || 0)) qs.push({d, qz, q, s: q.miss * 2 - ((q.tries || 0) - q.miss)}); }));
   });
   cards.sort((a, b) => b.s - a.s); qs.sort((a, b) => b.s - a.s);
@@ -15488,12 +15491,14 @@ const xrAiDecks = ex => { const a = ex.aiDecks; return a && Array.isArray(a.ids)
 function examEvidence(ex){
   const k = todayISO() + "|" + (state.updated || 0);
   if (XE_CACHE.k !== k) XE_CACHE = {k, m: {}};
-  const aiIds = xrAiDecks(ex), ck = ex.id + "|" + (ex.readyDecks || []).join(",") + "|" + JSON.stringify(ex.readyCards || "") + "|" + (ex.notes || "").length + "|" + ex.title + "|" + ex.courseId + "|" + (aiIds || []).join(",");
+  const aiIds = xrAiDecks(ex), ck = ex.id + "|" + (ex.readyDecks || []).join(",") + "|" + JSON.stringify(ex.readyCards || "") + "|" + (ex.notes || "").length + "|" + ex.title + "|" + ex.courseId + "|" + (aiIds || []).join(",") + "|" + (ex.readySkip || []).join(",");
   if (ex.id && XE_CACHE.m[ck]) return XE_CACHE.m[ck];
   const live = c => !c.draft && !c.suspended, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
-  const all = alive.filter(d => !isQuizHolder(d)), course = all.filter(d => ex.courseId && d.courseId === ex.courseId);
+  // (a deck unticked in Counts Toward isn't picked automatically)
+  const skip = new Set(ex.readySkip || []), auto = alive.filter(d => !skip.has(d.id));
+  const all = auto.filter(d => !isQuizHolder(d)), course = all.filter(d => ex.courseId && d.courseId === ex.courseId);
   // Quizzes not made from flashcards (from slides, notes, a file or your own questions) live on their own, by course
-  const holders = alive.filter(d => isQuizHolder(d)), courseQz = holders.filter(d => ex.courseId && d.courseId === ex.courseId).flatMap(d => (d.aiQuizzes || []).map(qz => Object.assign({deck: d}, qz)));
+  const holders = auto.filter(d => isQuizHolder(d)), courseQz = holders.filter(d => ex.courseId && d.courseId === ex.courseId).flatMap(d => (d.aiQuizzes || []).map(qz => Object.assign({deck: d}, qz)));
   // a flashcard deck's quiz history covers its own quizzes (made from its cards or saved in it)
   const deckRes = ds => ds.flatMap(d => (d.quizzes || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0));
   let out = null;
@@ -15507,7 +15512,7 @@ function examEvidence(ex){
   }
   // Automatic AI's reading of the exam's topics against what each deck holds
   if (!out && aiIds) {
-    const pick = aiIds.map(id => alive.find(d => d.id === id)).filter(Boolean), ds = pick.filter(d => !isQuizHolder(d)), qs = pick.filter(d => isQuizHolder(d)).flatMap(d => d.aiQuizzes || []);
+    const pick = aiIds.map(id => auto.find(d => d.id === id)).filter(Boolean), ds = pick.filter(d => !isQuizHolder(d)), qs = pick.filter(d => isQuizHolder(d)).flatMap(d => d.aiQuizzes || []);
     if (pick.length) out = {how: "ai", decks: ds, cards: ds.flatMap(d => d.cards.filter(live)), quiz: deckRes(ds).concat(quizResults(qs)), quizN: qs.length};
   }
   // An exam with no course: its own words are matched against every deck and quiz (a course's decks are the pool otherwise)
@@ -17167,10 +17172,14 @@ function computeFocusNow(){
   const day = [th], cum = [0];
   let AD = null; if (av && av.active) { try { AD = availDays(addDays(today, 1), addDays(today, horizon)); } catch(e) {} }
   for (let i = 1; i <= horizon; i++) { const d = addDays(today, i); day.push(dayIsOff(d) ? 0 : Math.min(dh * (accOf() ? accOf().wkScale(d) : 1) * busyFactor(B.m[d] || 0), AD && AD[d] != null ? AD[d] : Infinity)); }
-  for (let i = 1; i <= horizon; i++) cum.push(cum[i - 1] + day[i - 1]);
+  // Just after midnight, before a late end, day[0] is only the rest of the evening's study day: today's own hours are still to come
+  const tailRes = sd.tail && av && av.active ? availFreeDay(today, null) : null;
+  const tailDay = sd.tail && !dayIsOff(today) ? Math.min(dh * (accOf() ? accOf().wkScale(today) : 1) * busyFactor(B.m[today] || 0), tailRes ? tailRes.total / 60 : Infinity) : 0;
+  for (let i = 1; i <= horizon; i++) cum.push(cum[i - 1] + day[i - 1] + (i === 1 ? tailDay : 0));
   const stamp = nowStamp(), nowMs = now.getTime(), nowMin = now.getHours() * 60 + now.getMinutes();
   // Free hours from now until a time later today, from today's free windows when there are some
-  const freeBefore = av && av.res && av.res.windows ? ms => { const d = new Date(ms), e = d.getHours() * 60 + d.getMinutes(); return Math.min(th, av.res.windows.reduce((s, w) => s + Math.max(0, Math.min(w.e, e) - Math.max(w.s, nowMin)), 0) / 60); } : null;
+  const freeBefore = sd.tail ? (tailRes ? ms => { const d = new Date(ms), e = d.getHours() * 60 + d.getMinutes(); return Math.min(th + tailDay, th + tailRes.windows.reduce((s, w) => s + Math.max(0, Math.min(w.e, e) - w.s), 0) / 60); } : null)
+    : av && av.res && av.res.windows ? ms => { const d = new Date(ms), e = d.getHours() * 60 + d.getMinutes(); return Math.min(th, av.res.windows.reduce((s, w) => s + Math.max(0, Math.min(w.e, e) - Math.max(w.s, nowMin)), 0) / 60); } : null;
   // When each task really has to be in. Past its due time: when late work closes, or now when every late day costs marks.
   // Work that is past due with no late work accepted (or the late window closed) is closed: it gets no time.
   const when = t => {
@@ -17193,7 +17202,7 @@ function computeFocusNow(){
     const R = fx ? 0 : planLeft(t, dayDiff(today, t.due));
     if (!w.dead) { load += R; if (!t.xs) loadW += R; }
     const freeLate = w.past && !w.dead && w.lp === "free";
-    const A = w.past ? (freeLate ? Math.max(0, (w.eff - nowMs) / 864e5) * dh : 0) : capacityUntil(t, today, dh, th, cum, day, now, freeBefore);
+    const A = w.past ? (freeLate ? Math.max(0, (w.eff - nowMs) / 864e5) * dh : 0) : capacityUntil(t, today, dh, th + tailDay, cum, day, now, freeBefore);
     const dl = dayDiff(today, t.due), edl = w.past && !w.dead ? Math.max(0, dayDiff(today, iso(new Date(w.eff)))) : Math.max(0, dl);
     info[t.id] = {t, R, L: load, A, rho: load / Math.max(A, 0.25), behind: Math.max(0, load - A), behindW: Math.max(0, loadW - A), rhoW: loadW / Math.max(A, 0.25), dl, edl, late: w.lp, lateUntil: w.lu, dead: w.dead, past: w.past, eff: w.eff, dueMs: w.dueMs, fixed: fx};
   });
@@ -17321,7 +17330,7 @@ function computeFocusNow(){
     if (days < 2 || x.closesToday || !(x.late === "penalty" || x.late === "unknown") || !(pen > 0)) return;
     x.stake = Math.min(x.W * (x.late === "unknown" ? 0.5 : 1), x.stake * days);
   });
-  const after7 = cum[Math.min(8, cum.length - 1)] - day[0], perDay = Math.max(0.25, after7 / 7);
+  const after7 = cum[Math.min(8, cum.length - 1)] - day[0] - tailDay, perDay = Math.max(0.25, after7 / 7);
   const fitR = tier.reduce((s, x) => s + (x.R <= cap4 ? x.R : 0), 0), partH = Math.floor(Math.max(0.25, cap4 - fitR) * 4 + 1e-9) / 4;
   const loadWeek = Object.values(info).reduce((s, y) => s + (!y.dead && !y.fixed && y.R > 0 && (y.past || y.dl <= 7) ? y.R : 0), 0);
   const part = x => {
@@ -18172,8 +18181,9 @@ function viewCalendar(){
 }
 
 /* Courses */
-// School sites name courses like "0 - Context of Nursing 1 - 44861": the card shows just the name
-const cardName = n => { const t = String(n || "").replace(/^\s*\d{1,3}\s*[-–:]\s*/, "").replace(/\s*[-–]\s*\d{4,}\s*$/, "").trim(); return t || n; };
+// School sites name courses like "0 - Context of Nursing 1 - 44861": the card shows just the name. "3-D Design" and a range of
+// years ("US History 1865-1945") are the name.
+const cardName = n => { const t = String(n || "").replace(/^\s*\d{1,3}(?:\s+[-–]\s*|\s*[-–]\s+|\s*:\s*)/, "").replace(/(\d*)\s*[-–]\s*(\d{4,})\s*$/, (m, a, b) => a.length === 4 && b.length === 4 ? m : a).trim(); return t || n; };
 function viewCourses(){
   if (ui.courseId) {
     const c = courseOf(ui.courseId);
@@ -18806,7 +18816,7 @@ function viewArchive(){
   const termHtml = termList.map((g, i) => {
     const cs = Object.values(g.courses), nT = cs.reduce((n, x) => n + x.tasks.length, 0) + g.loose.length;
     return `<details class="arch-term" ${i === 0 || ui.q ? "open" : ""}><summary><span class="arch-term-name">${esc(g.name)}</span><span class="mini">${cs.length} course${cs.length === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}${decksByTerm[g.name] ? `, ${decksByTerm[g.name]} flashcard deck${decksByTerm[g.name] === 1 ? "" : "s"}` : ""}${g.at ? ` · archived ${esc(new Date(g.at).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}))}` : ""}</span></summary>
-      ${cs.map(x => `<div class="arch-course" style="--c:${esc(x.c.color)}"><div class="arch-course-head"><span class="sd"></span><strong>${esc(x.c.name)}</strong>${x.c.code ? `<span class="mini">${esc(x.c.code)}</span>` : ""}<span class="spacer"></span>${x.c.archived ? `<button class="btn small" data-act="arch-course-restore" data-id="${esc(x.c.id)}">Restore Course</button>` : `<span class="mini">Course is active again</span>`}</div>
+      ${cs.map(x => `<div class="arch-course" style="--c:${esc(x.c.color)}"><div class="arch-course-head"><span class="sd"></span><strong>${esc(x.c.name)}</strong>${x.c.code ? `<span class="mini">${esc(x.c.code)}</span>` : ""}<span class="spacer"></span>${x.c.archived || awayWith(x.c).length ? `<button class="btn small" data-act="arch-course-restore" data-id="${esc(x.c.id)}">Restore Course</button>` : `<span class="mini">Course is active again</span>`}</div>
         ${x.tasks.length ? `<ul class="arch-list">${x.tasks.sort(sortTasks).map(archRow).join("")}</ul>` : `<p class="mini" style="margin:6px 0 0">No tasks.</p>`}</div>`).join("")}
       ${g.loose.length ? `<div class="arch-course" style="--c:#8A94A6"><div class="arch-course-head"><span class="sd"></span><strong>No Course</strong></div><ul class="arch-list">${g.loose.sort(sortTasks).map(archRow).join("")}</ul></div>` : ""}
     </details>`;
@@ -18867,6 +18877,12 @@ function newTermSheet(){
     applyChanges(ch, `Archived ${label}: ${ids.size} course${ids.size === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}`, {label: "Add New Courses", fn: () => { ui.tab = "courses"; render(); courseForm(null); }});
   });
 }
+// What was put away with a course and isn't back yet: its decks (one you archived yourself, "Archived", stays) and the notes
+// archived at the same moment (one you archived yourself before that stays too)
+function awayWith(c){
+  return Object.values(state.decks || {}).filter(d => d.courseId === c.id && d.archived && d.archived !== "Archived").map(d => ({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}))
+    .concat(Object.values(state.notes || {}).filter(n => n.courseId === c.id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).map(n => ({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})})));
+}
 function restoreTask(id, st){
   const t = state.tasks[id]; if (!t) return;
   const n = clone(t);
@@ -18875,16 +18891,15 @@ function restoreTask(id, st){
   n.order = nextOrder(st);
   const ch = [{kind: "task", id, after: n}];
   const c = state.courses[t.courseId];
-  if (c && c.archived) ch.push({kind: "course", id: c.id, after: Object.assign(clone(c), {archived: null, archivedAt: null})});
+  // the course is active again, so its decks and notes come back with it
+  if (c && c.archived) ch.push({kind: "course", id: c.id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}, ...awayWith(c));
   applyChanges(ch, `${t.title} moved to ${STATUS_LABEL[st]}${c && c.archived ? `, and ${courseLabel(c)} is active again` : ""}`);
 }
 function restoreCourse(id){
   const c = state.courses[id]; if (!c) return;
   const ch = [{kind: "course", id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}];
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
-  Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
-  // the notes archived with it (at the same moment); one you archived yourself before that stays archived
-  Object.values(state.notes || {}).filter(n => n.courseId === id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})}));
+  ch.push(...awayWith(c));
   applyChanges(ch, `Restored ${c.name}`);
 }
 /* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
@@ -19465,10 +19480,12 @@ function availPlan(av, ranked, th0, needToday, day, today, now, lead){
   // Blocks the student pinned for today (dragged, or Move To…) keep their time, and the rest is planned around them.
   // A pin that now overlaps something fixed (a class added since) moves to the nearest free time.
   const pinsBy = {}, pinDate = av.sd ? av.sd.date : today, xsHosts = new Set(ranked.filter(x => x.t.xs).map(x => x.t.xs.id));
+  // Two pushed aside by the same event don't land on each other, or on a pin that stayed put.
+  const pinHit = v => res.busy.some(m => m.kind !== "done" && m.s < v.e && m.e > v.s), taken = [];
+  ranked.forEach(x => { const p = planPinsFor(x, pinDate, nowMin, xsHosts); if (!p) return; pinsBy[x.t.id] = p; p.iv.forEach(v => { if (!pinHit(v)) taken.push({s: v.s, e: v.e}); }); });
   ranked.forEach(x => {
-    const p = planPinsFor(x, pinDate, nowMin, xsHosts); if (!p) return;
-    p.iv = p.iv.map(v => res.busy.some(m => m.kind !== "done" && m.s < v.e && m.e > v.s) ? AVAIL.snap(v.s, v.e - v.s, res.busy, Math.max(res.lo, res.ws), res.we) : v).filter(Boolean);
-    pinsBy[x.t.id] = p;
+    const p = pinsBy[x.t.id]; if (!p) return;
+    p.iv = p.iv.map(v => { if (!pinHit(v)) return v; const w = AVAIL.snap(v.s, v.e - v.s, res.busy.concat(taken), Math.max(res.lo, res.ws), res.we); if (w) taken.push({s: w.s, e: w.e}); return w; }).filter(Boolean);
   });
   const live = ranked.filter(x => (x.alloc > 0 || pinsBy[x.t.id]) && !isEnough(x));
   const enoughH = ranked.filter(x => x.alloc > 0 && isEnough(x)).reduce((t, x) => t + x.alloc, 0);
@@ -19807,20 +19824,35 @@ const PLAN_MOVE = (() => {
     return true;
   }
   const overlaps = (p, s, e) => p.e > p.s && p.s < e && p.e > s;
+  // The pins behind the block drawn at s0..e0: the ones there, else (a class or event added since pushed the block off its pin, see
+  // availPlan) the ones that something fixed now covers
+  function pinsUnder(id, l, date, s0, e0){
+    const on = l.filter(p => p.date === date && overlaps(p, s0, e0)); if (on.length) return on;
+    const c = ctx(id), sl = ((c.F && c.F.avail && c.F.avail.slots) || []).find(x => x.id === id && x.pin && x.s === s0); if (!sl) return [];
+    const fx = c.fixed.filter(f => f.kind !== "pin");
+    return l.filter(p => p.date === date && fx.some(f => overlaps(p, f.s, f.e)));
+  }
   // Pin block [s0, e0) of item id at s..e today (replacing the pins it had there, and a "moved off today" pin)
   function moveTo(id, s0, e0, s, e, label){
     const date = ctx(id).date;
-    return savePins(id, l => l.filter(p => p.date !== date || !(overlaps(p, s0, e0) || (p.s === 0 && p.e === 0))).concat([{date, s, e}]), label);
+    return savePins(id, l => { const old = pinsUnder(id, l, date, s0, e0); return l.filter(p => p.date !== date || !(old.includes(p) || (p.s === 0 && p.e === 0))).concat([{date, s, e}]); }, label);
   }
   // Let Studyboard Pick: the block's pin goes and the planner places it again
   function unpin(id, s0, e0){
     const date = ctx(id).date, t = titleOf(id);
-    return savePins(id, l => l.filter(p => p.date !== date || !overlaps(p, s0, e0)), `Studyboard will pick the time for ${t}`);
+    return savePins(id, l => { const old = pinsUnder(id, l, date, s0, e0); return l.filter(p => !old.includes(p)); }, `Studyboard will pick the time for ${t}`);
   }
   // Tomorrow: nothing for it today, and a pinned block tomorrow at the free time nearest the same time of day (when one fits)
   function tomorrow(id, len, s0){
     const date = ctx(id).date, nd = addDays(date, 1), t = titleOf(id);
-    let w = null; try { const r = availFreeDay(nd, null); if (!r.none) w = AVAIL.snap(s0 == null ? r.ws : s0, len, r.busy, r.ws, r.we); } catch (e) {}
+    const x = itemOf(id), host = x && planPinHost(x.t);
+    let w = null;
+    try {
+      const r = availFreeDay(nd, null), busy = (r.busy || []).slice();
+      // other tasks' blocks already pinned there keep their time
+      tasksArr().forEach(o => { if (o.status !== "done" && !(host && o.id === host.id)) (o.pins || []).forEach(p => { if (p.date === nd && p.e > p.s) busy.push({s: p.s, e: p.e}); }); });
+      if (!r.none) w = AVAIL.snap(s0 == null ? r.ws : s0, len, busy, r.ws, r.we);
+    } catch (e) {}
     const add = [{date, s: 0, e: 0}].concat(w ? [{date: nd, s: w.s, e: w.s + len}] : []);
     return savePins(id, l => l.filter(p => p.date !== date && !(w && p.date === nd && overlaps(p, w.s, w.s + len))).concat(add),
       w ? `Moved ${t} to tomorrow, ${availRange(w.s, w.s + len)}` : `Moved ${t} to tomorrow`);
@@ -20043,8 +20075,11 @@ function schOccurrences(from, to){
 function schOccurrencesNow(from, to, sc){
   const out = [], lo = addDays(from, -7), hi = addDays(to, 7), inRange = d => d >= from && d <= to;
   const SS = window.SBSCHOOL;
-  coursesArr().forEach(c => { const cd = c.classDates || {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : ""; courseMeetings(c).forEach(m => {
-    for (let d = lo; d <= hi; d = addDays(d, 1)) {
+  // The days, outside those a week either side, whose class or event was moved into this range (one made up two weeks later)
+  const farDays = mv => [...new Set(Object.keys(mv || {}).filter(k => { const v = mv[k], d = k.slice(0, 10); return v && isDate(v.date) && inRange(v.date) && isDate(d) && (d < lo || d > hi); }).map(k => k.slice(0, 10)))];
+  const near = []; for (let d = lo; d <= hi; d = addDays(d, 1)) near.push(d);
+  coursesArr().forEach(c => { const cd = c.classDates || {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : "", far = farDays(c.meetMoves); courseMeetings(c).forEach(m => {
+    for (const d of far.length ? near.concat(far) : near) {
       // no class before the First Class or after the Last Class you set in Term Dates (finals week and the break stay clear)
       if ((cFrom && d < cFrom) || (cUntil && d > cUntil)) continue;
       // no class on a day off; a rotating class time meets on its cycle days
@@ -20078,12 +20113,12 @@ function schOccurrencesNow(from, to, sc){
       else push(ev.date);
       return;
     }
+    const isOn = d => !(ev.repeat.until && d > ev.repeat.until) && ev.repeat.days.includes(parse(d).getDay()) && !(ev.repeat.every > 1 && wkDiff(d, ev.date) % ev.repeat.every);
     for (let d = lo > ev.date ? lo : ev.date; d <= hi; d = addDays(d, 1)) {
       if (ev.repeat.until && d > ev.repeat.until) break;
-      if (!ev.repeat.days.includes(parse(d).getDay())) continue;
-      if (ev.repeat.every > 1 && wkDiff(d, ev.date) % ev.repeat.every) continue;
-      push(d);
+      if (isOn(d)) push(d);
     }
+    farDays(ev.moved).forEach(d => { if (d >= ev.date && isOn(d)) push(d); });
   });
   return out;
 }
@@ -20109,7 +20144,9 @@ function evInSeries(ev){
 }
 function findOcc(type, id, key){
   const d = type === "meet" ? key.split("|")[0] : key;
-  return schOccurrences(addDays(d, -8), addDays(d, 8)).find(o => o.type === type && o.id === id && o.key === key) || null;
+  // where it was moved to, when that's further away
+  const it = type === "meet" ? state.courses[id] : type === "event" ? state.events[id] : null, mv = ((it && (type === "meet" ? it.meetMoves : it.moved)) || {})[key], m = mv && isDate(mv.date) ? mv.date : d;
+  return schOccurrences(addDays(m < d ? m : d, -8), addDays(m > d ? m : d, 8)).find(o => o.type === type && o.id === id && o.key === key) || null;
 }
 /* A class or event on the Schedule, shown in full */
 function occView(type, id, key){
@@ -20351,8 +20388,9 @@ function icsParse(text){
   const lines = String(text).replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/);
   const items = [], stack = []; let cur = null;
   for (const raw of lines) {
-    const i = raw.indexOf(":"); if (i < 0) continue;
-    const left = raw.slice(0, i), val = raw.slice(i + 1), parts = left.split(";"), N = parts[0].toUpperCase();
+    // the value starts at the first colon that isn't inside quotes (TZID="(UTC-05:00) Eastern Time (US & Canada)")
+    const q = /^(?:[^":]|"[^"]*")*(?=:)/.exec(raw), i = q ? q[0].length : raw.indexOf(":"); if (i < 0) continue;
+    const left = raw.slice(0, i), val = raw.slice(i + 1), parts = left.match(/(?:[^;"]|"[^"]*"|")+/g) || [""], N = parts[0].toUpperCase();
     if (N === "BEGIN") { const v = val.trim().toUpperCase(); stack.push(v); if (v === "VEVENT" || v === "VTODO") cur = {type: v, props: {}}; continue; }
     if (N === "END") { const v = stack.pop(); if (cur && v === cur.type) { items.push(cur); cur = null; } continue; }
     if (!cur || stack[stack.length - 1] !== cur.type) continue;
@@ -20387,8 +20425,13 @@ const ICS_WIN_TZ = {"Dateline Standard Time": "Etc/GMT+12", "UTC-11": "Etc/GMT+1
   "Korea Standard Time": "Asia/Seoul", "Cen. Australia Standard Time": "Australia/Adelaide", "AUS Central Standard Time": "Australia/Darwin", "E. Australia Standard Time": "Australia/Brisbane", "AUS Eastern Standard Time": "Australia/Sydney",
   "West Pacific Standard Time": "Pacific/Port_Moresby", "Tasmania Standard Time": "Australia/Hobart", "New Zealand Standard Time": "Pacific/Auckland", "Fiji Standard Time": "Pacific/Fiji", "Tonga Standard Time": "Pacific/Tongatapu", "Samoa Standard Time": "Pacific/Apia",
   "Hong Kong Standard Time": "Asia/Hong_Kong", "Philippine Standard Time": "Asia/Manila", "North Asia Standard Time": "Asia/Krasnoyarsk", "Ekaterinburg Standard Time": "Asia/Yekaterinburg", "Kaliningrad Standard Time": "Europe/Kaliningrad"};
+// and some files carry the name Outlook shows: "(UTC-05:00) Eastern Time (US & Canada)"
+const ICS_SHOWN_TZ = {"hawaii": "Pacific/Honolulu", "alaska": "America/Anchorage", "pacific time": "America/Los_Angeles", "arizona": "America/Phoenix", "mountain time": "America/Denver", "central time": "America/Chicago", "saskatchewan": "America/Regina",
+  "eastern time": "America/New_York", "indiana": "America/Indiana/Indianapolis", "atlantic time": "America/Halifax", "newfoundland": "America/St_Johns", "dublin, edinburgh": "Europe/London", "amsterdam, berlin": "Europe/Berlin", "brussels, copenhagen": "Europe/Paris",
+  "chennai, kolkata": "Asia/Kolkata", "beijing, chongqing": "Asia/Shanghai", "kuala lumpur, singapore": "Asia/Singapore", "canberra, melbourne": "Australia/Sydney", "brisbane": "Australia/Brisbane", "adelaide": "Australia/Adelaide", "perth": "Australia/Perth", "auckland, wellington": "Pacific/Auckland"};
 function icsZone(tz){
   let z = String(tz || "").trim().replace(/^"|"$/g, "");
+  const shown = /^\((?:UTC|GMT)[^)]*\)\s*(.+)$/i.exec(z), sk = shown && Object.keys(ICS_SHOWN_TZ).find(k => shown[1].toLowerCase().startsWith(k)); if (sk) return ICS_SHOWN_TZ[sk];
   if (ICS_WIN_TZ[z]) return ICS_WIN_TZ[z];
   const w = Object.keys(ICS_WIN_TZ).find(k => k.toLowerCase() === z.toLowerCase()); if (w) return ICS_WIN_TZ[w];
   const m = z.match(/(?:^|\/)((?:Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z0-9_+\-]+(?:\/[A-Za-z0-9_+\-]+)?)$/);
@@ -26169,14 +26212,14 @@ const SBDAYWRAP = (() => {
     const r = W && W.blocks[i]; if (!r) return;
     r.v = r.v === v ? "" : v;
     const li = dlg.querySelector(`.wu-pl[data-b="${i}"]`); if (li) li.querySelectorAll(".wu-mv").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === r.v)));
-    W.items.forEach((o, k) => { if (o.host === r.h) { const it = dlg.querySelector(`.wu-it[data-i="${k}"]`); if (it) it.hidden = r.v === "done"; } });
+    W.items.forEach((o, k) => { if (o.host === r.h) { const it = dlg.querySelector(`.wu-it[data-i="${k}"]`); if (it) it.hidden = r.v === "done" && !r.xs; } });
   }
-  // Free time tomorrow, and what's pinned there already, for the new blocks
-  function tomorrowSlots(lens){
+  // Free time on a day to come, and what's pinned there already, for the new blocks
+  function daySlots(day, lens){
     try {
-      const r = availFreeDay(W.nd, null); if (r.none) return {};
+      const r = availFreeDay(day, null); if (r.none) return {};
       const busy = (r.busy || []).filter(m => m.kind !== "done").map(m => ({s: m.s, e: m.e}));
-      tasksArr().forEach(t => (t.pins || []).forEach(p => { if (p.date === W.nd && p.e > p.s && !lens.some(o => o.id === t.id)) busy.push({s: p.s, e: p.e}); }));
+      tasksArr().forEach(t => (t.pins || []).forEach(p => { if (p.date === day && p.e > p.s && t.status !== "done" && !lens.some(o => o.id === t.id)) busy.push({s: p.s, e: p.e}); }));
       const brk = (availState().cfg || {}).breakMin || 10;
       // from the time the student usually starts, not the first free minute: a block at 7:30 for someone who studies at 8 pm
       // has passed (and shows as missed) before they open the app
@@ -26184,22 +26227,20 @@ const SBDAYWRAP = (() => {
       const lo = usual != null && usual > r.ws && usual + need <= r.we ? usual : r.ws;
       const out = WRAPUP.layDay(lens, busy, lo, r.we, brk, AVAIL.snap);
       return Object.keys(out).length || lo === r.ws ? out : WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
-    } catch (e) { console.warn("wrap up tomorrow", e); return {}; }
-  }
-  function daySlot(day, len){
-    try { const r = availFreeDay(day, null); if (r.none) return null; const w = AVAIL.snap(r.ws, len, r.busy, r.ws, r.we); return w ? {date: day, s: w.s, e: w.s + len} : null; } catch (e) { return null; }
+    } catch (e) { console.warn("wrap up day", e); return {}; }
   }
   function finish(){
     if (!W) return;
     const w = W, noteEl = dlg.querySelector("#wuNote"), note = noteEl ? noteEl.value.trim().slice(0, 200) : "";
     dlg.querySelectorAll("[data-wu-day]").forEach(inp => { const o = w.items[+inp.dataset.wuDay]; if (o && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) o.day = inp.value < w.nd ? w.nd : inp.value; });
     const pickEl = dlg.querySelector('input[name="wuFirst"]:checked');
-    // The answers for today's planned blocks: Done ticks the task off, Did Some adds the planned time as time worked
+    // The answers for today's planned blocks: Done ticks the task off, Did Some adds the planned time as time worked (so does Done on
+    // an exam's "Study for" block: the studying is done, not the exam)
     const work = {}, gone = new Set(), logged = [], said = (w.blocks || []).filter(r => r.v);
     said.forEach(r => {
       const t = state.tasks[r.h]; if (!t || t.status === "done") return;
-      if (r.v === "done") { const n = clone(t); n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
-      else if (r.v === "some") { work[r.h] = addWork(clone(t), r.min, "log", w.date); logged.push(r.min); }
+      if (r.v === "done" && !r.xs) { const n = clone(work[r.h] || t); n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
+      else if (r.v === "some" || r.v === "done") { work[r.h] = addWork(clone(work[r.h] || t), r.min, "log", w.date); logged.push(r.min); }
     });
     const first = pickEl && !gone.has(pickEl.value) ? pickEl.value : "";
     const by = {}; w.items.forEach(o => { by[o.host] = o; });
@@ -26207,14 +26248,17 @@ const SBDAYWRAP = (() => {
     const lens = [];
     if (first) { const f = w.first.find(o => o.host === first); lens.push({id: first, len: f ? f.len : 30}); }
     w.items.forEach(o => { if (o.move === "tomorrow" && o.host !== first) lens.push({id: o.host, len: o.len}); });
-    const slots = tomorrowSlots(lens);
+    // and each item moved to a day picked: that day's blocks are laid out together too, so two never share a time
+    const days = {[w.nd]: lens};
+    w.items.forEach(o => { if (o.move === "day" && o.host !== first) { const d = o.day || w.nd; (days[d] = days[d] || []).push({id: o.host, len: o.len}); } });
+    const slots = {}; Object.keys(days).forEach(d => { const l = daySlots(d, days[d]); Object.keys(l).forEach(id => { slots[id] = Object.assign({date: d}, l[id]); }); });
     const changes = [];
     const hosts = new Set(w.items.filter(o => o.move).map(o => o.host)); if (first) hosts.add(first);
     hosts.forEach(id => {
       const t = work[id] || state.tasks[id]; if (!t || gone.has(id)) return;
       const o = by[id] || {move: ""}, isF = id === first;
       const kind = isF && (o.move === "day" || !o.move) ? "tomorrow" : o.move;
-      const slot = kind === "tomorrow" ? (slots[id] ? Object.assign({date: w.nd}, slots[id]) : null) : kind === "day" ? daySlot(o.day || w.nd, o.len) : null;
+      const slot = kind === "tomorrow" || kind === "day" ? slots[id] || null : null;
       const n = WRAPUP.moveTask(t, {kind: o.move, first: isF, date: w.date, nd: w.nd, day: o.day, slot});
       changes.push({kind: "task", id, after: n});
     });
@@ -26712,7 +26756,7 @@ function reviewHeroHtml(){
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && cardDueOn(c) && cardDueOn(c) > todayISO() && (!mm || cardDueOn(c) < mm) ? cardDueOn(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -27330,7 +27374,7 @@ function lev(a, b){
 const GW_NUM = {zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, once: 1, twice: 2, half: 0.5};
 const GW_NEG = /^(not|no|never|none|neither|nor|cannot|without|non|isnt|arent|doesnt|dont|didnt|wont|cant|wasnt|werent|shouldnt|couldnt|wouldnt|hasnt|havent)$/;
 const GW_PRE = ["hyper", "hypo", "inter", "intra", "intro", "extra", "retro", "micro", "macro", "endo", "exo", "ecto", "anti", "post", "over", "under", "poly", "mono", "homo", "hetero", "super", "infra", "ultra", "ante", "pro", "pre", "sub", "sym", "syn", "para", "ana", "cata", "iso", "non", "dis", "mis", "in", "im", "ir", "il", "un", "de", "ex", "en", "em", "re", "ab", "ad", "af", "ef", "bi", "di", "tri", "a", "e"];
-const GW_OPP = [["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"], ["increasing", "decreasing"], ["inner", "outer"], ["upper", "lower"], ["higher", "lower"], ["more", "less"], ["most", "least"], ["major", "minor"], ["maximum", "minimum"], ["before", "after"], ["above", "below"], ["left", "right"], ["north", "south"], ["east", "west"], ["positive", "negative"], ["anion", "cation"], ["anode", "cathode"], ["mitosis", "meiosis"], ["affect", "effect"], ["oxidation", "reduction"], ["oxidized", "reduced"], ["acid", "base"], ["rise", "fall"], ["rises", "falls"], ["gain", "loss"], ["gains", "loses"], ["supply", "demand"], ["buyer", "seller"], ["import", "export"], ["imports", "exports"], ["open", "closed"], ["true", "false"], ["with", "without"], ["always", "never"], ["all", "none"], ["male", "female"], ["systolic", "diastolic"], ["arteries", "veins"], ["artery", "vein"], ["dominant", "recessive"], ["genotype", "phenotype"], ["prokaryote", "eukaryote"], ["prokaryotic", "eukaryotic"], ["sensory", "motor"], ["dorsal", "ventral"], ["anterior", "posterior"], ["proximal", "distal"], ["medial", "lateral"], ["longitude", "latitude"], ["x", "y"], ["numerator", "denominator"], ["sine", "cosine"], ["concave", "convex"], ["series", "parallel"], ["kinetic", "potential"], ["fission", "fusion"], ["absorb", "adsorb"], ["absorption", "adsorption"], ["explicit", "implicit"], ["short", "long"], ["shortterm", "longterm"], ["win", "lose"], ["won", "lost"], ["accept", "reject"], ["accepts", "rejects"], ["legal", "illegal"], ["maximize", "minimize"], ["fast", "slow"], ["faster", "slower"], ["hot", "cold"], ["warm", "cool"], ["high", "low"], ["large", "small"], ["larger", "smaller"], ["greater", "fewer"], ["strong", "weak"], ["early", "late"], ["earlier", "later"], ["old", "new"], ["start", "end"], ["begin", "end"], ["input", "output"], ["internal", "external"], ["direct", "indirect"], ["directly", "inversely"]];
+const GW_OPP = [["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"], ["increasing", "decreasing"], ["inner", "outer"], ["upper", "lower"], ["higher", "lower"], ["more", "less"], ["most", "least"], ["major", "minor"], ["maximum", "minimum"], ["million", "billion"], ["million", "trillion"], ["billion", "trillion"], ["before", "after"], ["above", "below"], ["left", "right"], ["north", "south"], ["east", "west"], ["positive", "negative"], ["anion", "cation"], ["anode", "cathode"], ["mitosis", "meiosis"], ["affect", "effect"], ["oxidation", "reduction"], ["oxidized", "reduced"], ["acid", "base"], ["ilium", "ileum"], ["superior", "inferior"], ["raises", "lowers"], ["raise", "lower"], ["abduct", "adduct"], ["perineal", "peroneal"], ["rise", "fall"], ["rises", "falls"], ["gain", "loss"], ["gains", "loses"], ["supply", "demand"], ["buyer", "seller"], ["import", "export"], ["imports", "exports"], ["open", "closed"], ["true", "false"], ["with", "without"], ["always", "never"], ["all", "none"], ["male", "female"], ["systolic", "diastolic"], ["arteries", "veins"], ["artery", "vein"], ["dominant", "recessive"], ["genotype", "phenotype"], ["prokaryote", "eukaryote"], ["prokaryotic", "eukaryotic"], ["sensory", "motor"], ["dorsal", "ventral"], ["anterior", "posterior"], ["proximal", "distal"], ["medial", "lateral"], ["longitude", "latitude"], ["x", "y"], ["numerator", "denominator"], ["sine", "cosine"], ["concave", "convex"], ["series", "parallel"], ["kinetic", "potential"], ["fission", "fusion"], ["absorb", "adsorb"], ["absorption", "adsorption"], ["explicit", "implicit"], ["short", "long"], ["shortterm", "longterm"], ["win", "lose"], ["won", "lost"], ["accept", "reject"], ["accepts", "rejects"], ["legal", "illegal"], ["maximize", "minimize"], ["fast", "slow"], ["faster", "slower"], ["hot", "cold"], ["warm", "cool"], ["high", "low"], ["large", "small"], ["larger", "smaller"], ["greater", "fewer"], ["strong", "weak"], ["early", "late"], ["earlier", "later"], ["old", "new"], ["start", "end"], ["begin", "end"], ["input", "output"], ["internal", "external"], ["direct", "indirect"], ["directly", "inversely"]];
 const gwOppOf = (() => { const m = new Map(); GW_OPP.forEach(([x, y]) => { (m.get(x) || m.set(x, new Set()).get(x)).add(y); (m.get(y) || m.set(y, new Set()).get(y)).add(x); }); return m; })();
 const gwWords = s => s.replace(/n t\b/g, "nt").split(" ").filter(Boolean).map(w => GW_NUM[w] != null && w !== "second" && w !== "half" ? String(GW_NUM[w]) : w);
 const gwNums = ws => ws.map(w => GW_NUM[w] != null ? String(GW_NUM[w]) : /\d/.test(w) ? w.replace(/(\d)(st|nd|rd|th)$/, "$1").replace(/^0+(?=\d)/, "").replace(/\.$/, "") : null).filter(x => x != null).sort().join("|");
@@ -27370,6 +27414,16 @@ const GN_UNITS = (() => {
   put("m", 1e-2, "cm"); put("m", 1e-3, "mm"); put("m", 1e3, "km"); put("m", 1e-6, "μm", "um", "micron", "microns");
   put("s", 1, "s", "sec", "secs", "second", "seconds"); put("s", 1e-3, "ms"); put("s", 60, "min", "mins", "minute", "minutes"); put("s", 3600, "h", "hr", "hrs", "hour", "hours");
   put("J", 1, "j", "joule", "joules"); put("J", 1e3, "kj"); put("J", 1.602176634e-19, "ev"); put("Hz", 1, "hz", "s-1", "s^-1", "1/s", "per second"); put("Hz", 1e3, "khz"); put("Hz", 1e6, "mhz");
+  put("s", 86400, "day", "days"); put("s", 604800, "wk", "wks", "week", "weeks"); put("mo", 1, "mo", "mos", "month", "months"); put("mo", 12, "yr", "yrs", "year", "years");
+  put("m", 0.0254, "in", "inch", "inches"); put("m", 0.3048, "ft", "foot", "feet"); put("m", 0.9144, "yd", "yds", "yard", "yards"); put("m", 1609.344, "mi", "mile", "miles");
+  put("kg", 1e-6, "mg"); put("kg", 1e-9, "mcg", "μg", "ug"); put("kg", 1e-12, "ng"); put("kg", 0.45359237, "lb", "lbs", "pound", "pounds"); put("kg", 0.028349523, "oz", "ounce", "ounces");
+  put("L", 1, "liter", "liters", "litre", "litres"); put("L", 1e-3, "ml", "cc"); put("L", 1e-1, "dl"); put("L", 1e-6, "μl", "ul");
+  put("kcal", 1, "kcal", "kcals", "cal", "cals", "calorie", "calories", "kilocalorie", "kilocalories"); put("mol", 1e-3, "mmol");
+  put("°C", 1, "°c", "celsius", "degrees c", "degree celsius", "degrees celsius"); put("°F", 1, "°f", "fahrenheit", "degrees f", "degree fahrenheit", "degrees fahrenheit");
+  put("bc", 1, "bc", "bce"); put("ad", 1, "ad", "ce");
+  // the names written out: kilometers, micrograms, milliliters
+  [["m", 1, "meter", "metre"], ["kg", 1e-3, "gram"], ["s", 1, "second"], ["L", 1, "liter", "litre"], ["J", 1, "joule"], ["N", 1, "newton"], ["mol", 1, "mole"], ["Hz", 1, "hertz"]].forEach(([dim, f, ...ns]) =>
+    [["kilo", 1e3], ["mega", 1e6], ["deci", 1e-1], ["centi", 1e-2], ["milli", 1e-3], ["micro", 1e-6], ["nano", 1e-9], ["pico", 1e-12]].forEach(([p, x]) => ns.forEach(n => { if (!u[p + n]) put(dim, f * x, p + n, p + n + "s"); })));
   put("kg", 1, "kg"); put("kg", 1e-3, "g", "gram", "grams"); put("m/s", 1, "m/s", "ms-1", "m s-1", "m s^-1", "m·s-1"); put("N", 1, "n", "newton", "newtons"); put("mol", 1, "mol", "moles");
   return u;
 })();
@@ -27423,7 +27477,7 @@ function gnRead(text){
   let s = String(text == null ? "" : text).trim(); if (!s || s.length > 80) return null;
   // a note in brackets after it ("1/2 (the number of firms halves)") and "f'(2) =" / "c =" before it
   s = s.replace(/\s*\((?=[^)]*[a-z]{4})(?![^)]*\b(?:sqrt|sin|cos|tan|ln|log|exp)\b)[^)]*\)\s*$/i, "").replace(/^.*=\s*/, "").trim();
-  s = s.replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => "^" + [...m].map(c => GN_SUP[c]).join("")).replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/(\d),(?=\d{3}\b)/g, "$1");
+  s = s.replace(/\u00b5/g, "\u03bc").replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => "^" + [...m].map(c => GN_SUP[c]).join("")).replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/(\d),(?=\d{3}\b)/g, "$1");
   let pct = false, money = false;
   if (/^[$€£]/.test(s)) { money = true; s = s.slice(1).trim(); }
   if (/%$/.test(s)) { pct = true; s = s.slice(0, -1).trim(); }
@@ -27448,9 +27502,27 @@ function gnRead(text){
   const v0 = at([0.37, 1.9]); if (!vars.length && !isFinite(v0)) return null;
   return {vars, at, step, whole, pct, money, unit, u};
 }
+// Two units that aren't both in the table: the same one written another way ("mm Hg" and "mmHg", "wks" and "weeks", a typo, or one
+// that only says more, "months" and "months old"), or two different things
+function gnSameUnit(a, b){
+  const flat = s => s.replace(/\s+/g, "").replace(/s$/, ""), x = flat(a), y = flat(b); if (x === y || gwWordOk(a, b)) return true;
+  const wa = a.split(/[\s/]+/), wb = b.split(/[\s/]+/), [few, many] = wa.length <= wb.length ? [wa, wb] : [wb, wa]; if (few.length < many.length && few.every(w => many.includes(w))) return true;
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x]; if (s.length > 4 || l.length < 5 || s[0] !== l[0]) return false;
+  let i = 0; for (const c of l) if (c === s[i]) i++; return i === s.length;
+}
+// A range ("1914-1918", "10 to 12 weeks"): its two ends and its unit, or null. It isn't a subtraction, so any range just as wide isn't it
+function gnRange(text){
+  const m = /^\s*([$€£]?\d[\d.,]*)\s*(?:[-–—−]|to)\s*([$€£]?\d[\d.,]*)(?!\s*[\d\-–—−])\s*([^=]*)$/i.exec(String(text == null ? "" : text)); if (!m) return null;
+  const n = x => Number(x.replace(/[$€£,]/g, "")), yr = /^\d{4}$/.test(m[1]) && /^\d\d$/.test(m[2]) ? m[1].slice(0, 2) + m[2] : m[2];
+  return n(yr) > n(m[1]) ? {ends: [m[1], yr], unit: m[3].trim()} : null;
+}
 function gradeNumeric(given, expected){
+  const rk = gnRange(expected);
+  if (rk) { const rg = gnRange(given); if (!rg) return null; const both = rk.unit && rg.unit, w = (o, i) => both ? o.ends[i] + " " + o.unit : o.ends[i], v = [0, 1].map(i => gradeNumeric(w(rg, i), w(rk, i))); return v.includes(false) ? false : v.includes(null) ? null : true; }
   const k = gnRead(expected); if (!k) return null;
   const g = gnRead(given); if (!g) return null;
+  // two units that can't be converted and aren't the same one: left to the words, which then differ ("9 AM" for "9 PM")
+  if (k.unit && g.unit && !(k.u && g.u) && !gnSameUnit(g.unit, k.unit)) return null;
   if (k.vars.join() !== g.vars.join()) return k.vars.length || g.vars.length ? false : null;
   // units: both known, the same kind: convert; both known, different kinds: wrong; otherwise let them go
   let f = 1; if (k.u && g.u) { if (k.u.dim !== g.u.dim) return false; f = g.u.f / k.u.f; }
@@ -27465,10 +27537,27 @@ function gwAlts(expected){
   const e = String(expected || ""), bare = e.split(/\s*;\s*/).every(p => p.split("/").length < 2 || (!/[\d^()+=*<>]|\b(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|lim)\b/i.test(p) && p.split(/\s*\/\s*/).every(w => /^[\p{L}][\p{L}\p{M}' \-]*[\p{L}]$/u.test(w))));
   return [e].concat(e.split(bare ? /\s*[\/;]\s*/ : /\s+\/\s+|\s*;\s*/));
 }
+// Signs that carry the meaning and that normAns drops: x < 5 isn't x > 5, and ↓ heart rate isn't ↑ heart rate. (An arrow's own > isn't one.)
+const gwSigns = s => String(s || "").replace(/<?[-–—=]+>(?=\s|[A-Za-z(])/g, m => m === "=>" ? "≥" : " ").replace(/<=|=</g, "≤").replace(/>=/g, "≥").replace(/!=/g, "≠").match(/[<>≤≥≠↑↓∪∩∧∨]/g) || [];
+function gwSignsDiffer(given, expected){
+  const a = gwSigns(given), b = gwSigns(expected); if (!a.length || !b.length || a.join("") === b.join("")) return false;
+  return a.slice().sort().join("") !== b.slice().sort().join("") || normAns(given) === normAns(expected);
+}
+// Close in spelling but not in meaning: an opposite, a "not" one side doesn't have, or another number, unit or sign (Learn asks before it
+// lets a near match through)
+function gwOpposed(given, expected){
+  if (gradeNumeric(given, expected) === false || gwSignsDiffer(given, expected)) return true;
+  const k = gnRead(expected), g = gnRead(given); if (k && g && k.unit && g.unit && !(k.u && g.u) && !gnSameUnit(g.unit, k.unit)) return true;
+  const gw = gwWords(normAns(given)), ew = gwWords(normAns(expected));
+  return gwNeg(gw) !== gwNeg(ew) || gwContradicts(gw, ew);
+}
 function gradeWritten(given, expected){
+  // an arrow typed on a keyboard ("->") is the card's own arrow
+  const arrow = s => String(s == null ? "" : s).replace(/<?[-–—=]+>(?=\s|[A-Za-z(])|[→⟶⇒⇌↔]/g, m => m === "=>" ? m : " → "); given = arrow(given); expected = arrow(expected);
+  if (gwSignsDiffer(given, expected)) return {correct: false};
   const g = normAns(given);
-  // only symbols or emoji (nothing left once normalized): the same symbols count
-  if (!g) { const raw = String(given || "").trim(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim()}; }
+  // only symbols or emoji (nothing left once normalized), or just the letter A: the same ones count
+  if (!g) { const raw = String(given || "").trim().toLowerCase(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim().toLowerCase()}; }
   // a number marked as a number (and a key like "2/3" isn't split into "2" or "3" below)
   const nv = gradeNumeric(given, expected); if (nv != null) return {correct: nv};
   const alts = gwAlts(expected).map(normAns).filter(Boolean);
@@ -27566,7 +27655,7 @@ async function quizFromCardsAi(decks, n, types, dir, title){
   const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft && !c.suspended) cards.push({d, c}); }); });
   const count = n === "all" ? Math.min(40, cards.length) : Number(n) || 10, first = state.decks[decks[0]], course = courseOf(first.courseId);
   // the cards' content only: with the deck's name and "Front:/Back:" around it, the AI quizzed on the deck and the cards themselves
-  const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim()).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
+  const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim() && !c.draft && !c.suspended).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
   const ask = dir === "rev" ? "Ask from the backs of the cards; the answers are on the fronts." : dir === "mix" ? "Mix questions asked from the fronts and from the backs." : "Ask from the fronts of the cards; the answers are on the backs.";
   const style = `A quiz on these flashcards. Use only these question types: ${types.map(t => QZ_TYPES[t]).join(", ")}. ${ask} Every question tests one card or a link between cards, using only what the cards say. Ask about the subject itself: never about the deck, the flashcards, their fronts or backs, or which card says what.`;
   if (go) { go.disabled = true; go.classList.add("busy"); }
@@ -28087,8 +28176,10 @@ const HINT_SCHEMA = {type: "OBJECT", properties: {
 const hintWords = answer => String(answer || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
 // a hint that says the answer, or any of its key words (or their start, as in "mitochondri…"), is no hint
 function hintLeaks(hint, answer){
-  const h = " " + String(hint || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ";
-  return hintWords(answer).some(w => { const stem = w.length > 6 ? w.slice(0, Math.max(5, w.length - 3)) : w; return h.includes(" " + stem); });
+  const h = " " + String(hint || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ", ws = hintWords(answer);
+  // a short answer (ATP, DNA, 42) has no key words that long, so it's looked for whole
+  if (!ws.length) { const a = String(answer || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); return !!a && h.includes(" " + a + " "); }
+  return ws.some(w => { const stem = w.length > 6 ? w.slice(0, Math.max(5, w.length - 3)) : w; return h.includes(" " + stem); });
 }
 // a sentence from the material with the answer's words blanked out, when enough of it is left to be useful
 function maskedClue(text, answer){
@@ -32850,8 +32941,9 @@ function endDrag(ok){
   const changes = [];
   let order;
   const gNeighbour = (seq[i - 1] && seq[i - 1].dataset.gt) || (seq[i + 1] && seq[i + 1].dataset.gt);
-  if (gNeighbour || (prev && !num(prev)) || (next && !num(next)) || (num(prev) && num(next) && Math.abs(next.order - prev.order) < 1e-6)) {
-    const colTasks = tasksArr().filter(x => x.status === status && x.id !== t.id).sort(boardOrder);
+  // (a column still in due-date order: the numbers are from when each task was made, so the order on screen is written down first)
+  if (gNeighbour || (t.status === status && !boardManual(status)) || (prev && !num(prev)) || (next && !num(next)) || (num(prev) && num(next) && Math.abs(next.order - prev.order) < 1e-6)) {
+    const colTasks = tasksArr().filter(x => x.status === status && x.id !== t.id).sort(boardManual(status) ? boardOrder : autoBoardOrder(status));
     const ids = seq.map(n => n === d.ph ? t.id : n.dataset.id);
     const rest = colTasks.filter(x => !ids.includes(x.id)).map(x => x.id).concat(groupBoardRows(status).filter(r => !ids.includes(r.id)).map(r => r.id)), gOrd = {};
     [...ids, ...rest].forEach((tid, k) => {
@@ -32866,10 +32958,12 @@ function endDrag(ok){
   else order = 10;
   const n = Object.assign(clone(t), {status, order});
   if (t.status === status) setBoardManual(status, true);
-  if (status === "done" && t.status !== "done") { n.doneAt = Date.now(); n.pct = 100; }
+  if (status === "done" && t.status !== "done") { n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }   // (an exam's percent is how ready you feel, as in toggleTask)
   if (status !== "done") n.doneAt = null;
   if (!MILESTONE(t.type) && status !== t.status) { if (status === "todo") n.pct = 0; else if (status === "doing" && n.pct >= 100) n.pct = 90; }
-  const movedCourse = laneCourse !== null && laneCourse !== (t.courseId || "");
+  // (a task of an archived or dropped course is shown under No Course: moving it inside that lane keeps its course)
+  const laneFrom = d.el.closest && d.el.closest(".col") && d.el.closest(".col").hasAttribute("data-course") ? d.el.closest(".col").dataset.course : coursesArr().some(c => c.id === t.courseId) ? t.courseId : "";
+  const movedCourse = laneCourse !== null && laneCourse !== laneFrom && laneCourse !== (t.courseId || "");
   if (movedCourse) n.courseId = laneCourse;
   changes.push({kind:"task", id: t.id, after: n});
   const cName = movedCourse ? (courseOf(laneCourse) ? courseLabel(courseOf(laneCourse)) : "No Course") : "";
@@ -33966,9 +34060,9 @@ window.__sbPlanObj = () => PLAN;
     const endAt = ts(e.trial_until);
     if (endAt > now() && endAt - now() <= 864e5 && !mine.lastDay) {
       save("lastDay"); if (!mine.start) save("start"); reviewQuiet(3);
-      const deal = welcomeDeal();
-      if (mine.exam) setTimeout(() => toast(`Your free Pro ends tomorrow, after ${mine.exam.name || "your exam"}. Everything you made stays, and the planner stays free. Good luck!`, null, {label: "See Plans", fn: () => proSheet("Your free Pro ends tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
-      else setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      const deal = welcomeDeal(), day = iso(new Date(endAt)) === todayISO() ? "today" : "tomorrow";   // (they end at the time of day they began)
+      if (mine.exam) setTimeout(() => toast(`Your free Pro ends ${day}, after ${mine.exam.name || "your exam"}. Everything you made stays, and the planner stays free. Good luck!`, null, {label: "See Plans", fn: () => proSheet(`Your free Pro ends ${day}. Keep Pro with any plan below, or carry on with Free.`)}), 1500);
+      else setTimeout(() => toast(deal ? `Your two free weeks of Pro end ${day}, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end ${day}. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
     } else if (endAt > now() && mine.start && !mine.lock3 && endAt - now() <= 4 * 864e5 && endAt - now() > 49 * 3600e3 && welcomeDeal() && welcomeDeal().chargeOn && now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) > 864e5 && (!window.SBPACE || SBPACE.take("offer:welcome"))) {
       // the welcome price, once more while it can still be locked in with nothing to pay yet (the checkout needs 48 hours)
       save("lock3"); const deal = welcomeDeal(), days = Math.floor((endAt - now()) / 864e5);
@@ -43409,10 +43503,12 @@ const SBICS = (() => {
       L.push("END:" + kind);
     };
     const a = transitions(tz, y0).map(info), b = transitions(tz, y0 + 1).map(info);
-    if (!a.length && !b.length) {
+    // one rule for good only when every year in the file keeps it (Vancouver stops changing its clocks in 2026)
+    const all = [a, b]; for (let y = y0 + 2; y <= y1; y++) all.push(transitions(tz, y).map(info));
+    if (all.every(t => !t.length)) {
       const o = offset(tz, Date.UTC(y0, 6, 1));
       comp(o, o, "19700101T000000", [], Date.UTC(y0, 6, 1));
-    } else if (a.length === 2 && b.length === 2 && a[0].key === b[0].key && a[1].key === b[1].key) {
+    } else if (all.every(t => t.length === 2 && t[0].key === a[0].key && t[1].key === a[1].key)) {
       a.forEach(t => {
         let d1970 = t.nth > 0 ? 1 + ((t.wd - new Date(Date.UTC(1970, t.month - 1, 1)).getUTCDay() + 7) % 7) + (t.nth - 1) * 7 : 0;
         if (t.nth < 0) { const last = new Date(Date.UTC(1970, t.month, 0)); d1970 = last.getUTCDate() - ((last.getUTCDay() - t.wd + 7) % 7); }
@@ -43605,11 +43701,16 @@ const SBICS = (() => {
     if (o.classes) {
       // (kept within a couple of years of today: the per-day loops below would otherwise run for as long as the dates say)
       const farEnd = addD(today, 800), farStart = addD(today, -800);
-      const until0 = o.classesUntil || addD(today, 112), until = until0 > farEnd ? farEnd : until0;
+      const until0 = o.classesUntil || addD(today, 112), untilAll = until0 > farEnd ? farEnd : until0;
       Object.values(courses).forEach(c => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
-        const start0 = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28)), start = start0 < farStart ? farStart : start0;
+        // The course's own First Class and Last Class (Term Dates) bound it, as on the Schedule. A course that starts after the dates
+        // chosen here (a live link left on from last term) goes by its own.
+        const cd = c.classDates && typeof c.classDates === "object" ? c.classDates : {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : "";
+        const later = (cFrom || created) > untilAll, ends = later ? cUntil || addD(today, 112) : cUntil && cUntil < untilAll ? cUntil : untilAll, until = ends > farEnd ? farEnd : ends;
+        const start0 = later ? cFrom || created : o.classesFrom || (created && created > addD(untilAll, -240) ? created : addD(today, -28)), start1 = cFrom > start0 ? cFrom : start0, start = start1 < farStart ? farStart : start1;
+        if (start > until) return;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet
           if (m.cyc.length) {
@@ -43703,7 +43804,7 @@ const SBICS = (() => {
           add(e.allDay ? "RECURRENCE-ID;VALUE=DATE" : "RECURRENCE-ID" + tzp, at(d));
           add("SUMMARY", esc(e.title));
           if (e.allDay) allDay(nd, addD(nd, 1));
-          else { const s = isTime(v.start) ? v.start : e.start; timed(nd, s, isTime(v.end) && v.end > s ? v.end : minT(Math.min(1439, tMin(s) + tMin(e.end) - tMin(e.start)))); }
+          else { const s = isTime(v.start) ? v.start : e.start; timed(nd, s, isTime(v.end) && v.end !== s ? v.end : isTime(e.end) && e.end !== s ? e.end : minT(Math.min(1439, tMin(s) + 60))); }
           common();
         });
       });
@@ -43767,7 +43868,9 @@ function csGuessUntil(){
   return guess > addDays(today, 200) ? addDays(today, 200) : guess;
 }
 function csOpts(){
-  const saved = (state.settings && state.settings.calSync) || {};
+  const saved = Object.assign({}, state.settings && state.settings.calSync);
+  // class dates from a term that's over are worked out afresh
+  if (isDate(saved.classesUntil) && saved.classesUntil < todayISO()) { delete saved.classesFrom; delete saved.classesUntil; }
   return Object.assign({hideCourses: [], classes: true, events: true, imported: true, done: false, study: true, remind: "app", classesFrom: mondayOf(todayISO()), classesUntil: csGuessUntil()}, saved);
 }
 function csFeedOpts(o, prev){
@@ -51545,7 +51648,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // visitor sees what was shared first, then the welcome and setup
     sharePending: () => { const p = takePending(); return !!p && (p.kind === "deck" || p.kind === "share") && !!window.SBSHARE && SBSHARE.can(); }};
   // For 97-sharing.js (public links and the Course Library)
-  window.SBGROUPS.share = {reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
+  window.SBGROUPS.share = {localQuiz, reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
     // the Assign Pro sheet for a group (from its call card)
     proSheet: gid => { const g = groupOf(gid); if (g) gxProSheet(g); },
@@ -52602,7 +52705,15 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     $("#shTake").addEventListener("click", () => {
       dlg.close();
       const run = nd => { if (nd && nd.aiQuizzes && nd.aiQuizzes[0]) startAiQuiz(nd.id, nd.aiQuizzes[0].id); };
-      if (have && have.aiQuizzes && have.aiQuizzes[0]) { run(have); return; }
+      if (have && have.aiQuizzes && have.aiQuizzes[0]) {
+        // changed since you took it: the new questions go into your copy, with your results kept (as a group's quiz does)
+        if (new Date(row.updated_at) - new Date((have.sharedFrom || {}).v || 0) > 1000) {
+          const nd = clone(have), nq = g.localQuiz(qz), cur = nd.aiQuizzes[0]; nq.id = cur.id; nq.results = cur.results || [];
+          nd.aiQuizzes[0] = nq; nd.sharedFrom = Object.assign({}, nd.sharedFrom, {v: row.updated_at}); saveDeck(nd, null);
+          run(state.decks[nd.id] || nd); return;
+        }
+        run(have); return;
+      }
       g.addDeckCopy({name: title, cards: [], quizzes: [qz]}, {code: row.code, by: row.sharer_name, v: row.updated_at, q: 1, pub: 1}, g.matchCourse(cq.course), run, true);
       saved(row.code);
     });
@@ -53368,7 +53479,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       groups(items, R).forEach(x => {
         const m = x.its.filter(it => it.pct != null).sort((a, b) => a.pct - b.pct);
         m.slice(0, Math.max(0, Math.min(x.d.n, m.length - 1))).forEach(it => out.add(it.id));
-        x.its.forEach(it => { f[it.id] = x.its.length / (x.its.length - x.d.n); });
+        // once they're all marked, the kept ones carry exactly what the dropped ones weighed, as the final grade has it
+        const sum = a => a.reduce((s, it) => s + it.w, 0), kept = sum(m.filter(it => !out.has(it.id)));
+        const k = m.length === x.its.length && kept > 0 ? sum(m) / kept : x.its.length / (x.its.length - x.d.n);
+        x.its.forEach(it => { f[it.id] = k; });
       });
       let w = 0, e = 0; const ews = {};
       items.forEach(it => { if (it.pct == null || out.has(it.id)) return; const ew = it.w * (f[it.id] || 1); ews[it.id] = ew; w += ew; e += ew * it.pct; });
@@ -53831,11 +53945,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       </div>
       <div class="sheet-foot">${t.mark ? `<button type="button" class="btn danger" id="gmDel">Remove Mark</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Save Mark</button></div></form>`, () => {
       const v = read();
+      // the mark's boxes left as they were (a weight typed, or Save tapped after a look): the mark itself is kept
+      const same = !!v && !v.ex && !!t.mark && $("#gmIn").value.trim() === baseInput(t.mark).trim() && $("#gmPen").value.trim() === pen0;
       if (v === undefined) { const cvBad = readCv() === undefined; toast(penIn($("#gmPen").value) === undefined ? "Enter the late penalty like 10% or 2" : cvBad ? "Enter the curve as a number, like 71 or 8" : "Enter the mark like 43/50, 86% or B+"); $(penIn($("#gmPen").value) === undefined ? "#gmPen" : cvBad ? "#gmCvV" : "#gmIn").focus(); return false; }
       if (readW() === undefined) { toast("Enter what it's worth as a percent, like 5, or leave it blank"); $("#gmW").focus(); return false; }
       // over 100% is allowed (bonus marks), but asked about once, so a typo like 70/50 isn't saved without a second look
       if (overHundred(v) && okOver !== $("#gmIn").value.trim()) { okOver = $("#gmIn").value.trim(); out(); toast("That's over 100%. Tap Save again if it includes bonus marks."); return false; }
-      save(v, readW()); return false;
+      save(v, readW(), same); return false;
     });
     let okOver = "";
     // the weight typed in What's It Worth?: a number from 0 to 100 (0 or blank: none), undefined when it can't be read
@@ -53850,8 +53966,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       if (v && !v.pf && (cv || (cs && GCURVE.normMark(cs.curve)))) v = Object.assign({}, v, {curve: cv || GCURVE.normMark(cs.curve)});
       return v;
     };
-    const save = (v, w) => {
+    const save = (v, w, same) => {
       const cur = state.tasks[id]; if (!cur) return;
+      // rewriting it from its text would round it and drop where it came from, and a school site's mark would stop getting regrades
+      if (same && cur.mark) { const m = Object.assign({}, cur.mark); if (v.curve) m.curve = v.curve; else delete m.curve; v = m; }
       if (!v && !cur.mark && !(w > 0)) { dlg.close(); if (back) setTimeout(back, 40); return; }
       const n = clone(cur); n.mark = v;
       if (w > 0 && !hasWeight(cur)) n.weight = Math.round(w * 100) / 100;
@@ -54608,26 +54726,31 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const ptsRows = f => marked.map(gr => ({v: GRULES.points(letterOf(f(gr), gr.g.scale), max), cr: isNum(gr.c.credits) ? Number(gr.c.credits) : def})).filter(r => r.v != null);
     const nowRows = max ? ptsRows(nowOf) : [], projRows = max ? ptsRows(finalOf) : [];
     const past = T.map(t => termGpa(t, def, max)), pastRows = [].concat(...past.map(p => p.rows));
-    return {max, def, anyCr, T, past, marked,
+    // the past terms next to this one: a course saved with Save This Term that's still in your courses counts once, as this term's
+    const live = new Set(marked.map(gr => gr.c.id));
+    const pastX = [].concat(...T.map(t => termGpa(t.manual ? t : Object.assign({}, t, {courses: (t.courses || []).filter(x => !(x.cid && live.has(x.cid)))}), def, max).rows));
+    return {max, def, anyCr, T, past, pastX, projRows, marked,
       weighted: marked.some(gr => isNum(gr.c.credits)), noCr: all.filter(gr => gr.ts.length && !isNum(gr.c.credits)),
       avg: GRULES.avg(marked.map(gr => ({v: gr.current, cr: gr.c.credits})), def),
       n: nowRows.length, gpaNow: GRULES.avg(nowRows, def), gpaProj: GRULES.avg(projRows, def),
-      pastGpa: pastRows.length ? GRULES.avg(pastRows, def) : null, cum: pastRows.length ? GRULES.avg(pastRows.concat(projRows), def) : null};
+      pastGpa: pastRows.length ? GRULES.avg(pastRows, def) : null, cum: pastRows.length ? GRULES.avg(pastX.concat(projRows), def) : null};
   }
   // A term record from courses' grades now: finals, or projected finals where marks are still to come
   function termRecord(name, ids){
     const courses = ids.map(id => state.courses[id]).filter(Boolean).map(c => {
       // a dropped course is kept as W (withdrawn): no GPA points, so it's left out of the GPA
-      if (c.dropped) return {name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: null, letter: "W", est: false, dropped: String(c.dropped)};
+      if (c.dropped) return {cid: c.id, name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: null, letter: "W", est: false, dropped: String(c.dropped)};
       const gr = courseGrade(c), p = finalOf(gr); if (p == null) return null;
-      return {name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: r1(p), letter: letterOf(p, gr.g.scale), est: !gr.final};
+      return {cid: c.id, name: c.name || courseLabel(c), code: c.code || "", credits: isNum(c.credits) ? Number(c.credits) : null, pct: r1(p), letter: letterOf(p, gr.g.scale), est: !gr.final};
     }).filter(Boolean);
     return courses.length ? {id: uid(), name: String(name || "").trim().slice(0, 40) || "Past Term", at: Date.now(), courses} : null;
   }
   // Saving a term with the same name as a saved one replaces it
   function saveTerm(rec){
     const all = Array.isArray(gset().terms) ? gset().terms.slice() : [];
-    const k = all.findIndex(t => t && (t.id === rec.id || (!t.manual && !rec.manual && String(t.name).toLowerCase() === String(rec.name).toLowerCase())));
+    // its own entry first: renaming a term to another one's name must not write over that other term
+    let k = all.findIndex(t => t && t.id === rec.id);
+    if (k < 0) k = all.findIndex(t => t && !t.manual && !rec.manual && String(t.name).toLowerCase() === String(rec.name).toLowerCase());
     if (k >= 0) all[k] = Object.assign({}, rec, {id: all[k].id}); else all.push(rec);
     saveG({terms: all.slice(-60)}); scheduleRender();
   }
@@ -54652,9 +54775,10 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   function gpaForecast(S, all){
     if (S.gpaProj == null) return null;
     let f = null; try { f = window.SBGFC ? SBGFC.gpaFc(all) : null; } catch (e) { f = null; }
-    const mid = f ? f.p50 : S.gpaProj, past = [].concat(...S.past.map(p => p.rows)), def = S.def;
-    const crs = S.marked.reduce((n, gr) => n + (isNum(gr.c.credits) ? Number(gr.c.credits) : def), 0);
-    return {mid, lo: f ? f.p10 : null, hi: f ? f.p90 : null, cum: past.length ? GRULES.avg(past.concat([{v: mid, cr: crs}]), def) : null};
+    const mid = f ? f.p50 : S.gpaProj, past = S.pastX, def = S.def;
+    // this term weighs what its courses with GPA points weigh: a Pass/Fail course's credits aren't in a GPA
+    const crs = S.projRows.reduce((n, r) => n + (r.cr > 0 ? r.cr : 0), 0);
+    return {mid, lo: f ? f.p10 : null, hi: f ? f.p90 : null, cum: S.pastGpa != null ? GRULES.avg(past.concat([{v: mid, cr: crs}]), def) : null};
   }
   function gpaStrip(S, all){
     if (!S.marked.length && S.pastGpa == null) return "";
@@ -55432,17 +55556,19 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const isDef = JSON.stringify(scale) === JSON.stringify(G_SCALE);
       const all = !!fd.get("all");
       if (all) saveG({scale: isDef ? null : scale});
+      // no scale of its own when it's the one every course follows (not when it's the standard one: another may be set for them all)
+      const own = all || JSON.stringify(scale) === JSON.stringify((okScale(gset().scale) ? gset().scale : G_SCALE).slice().sort((a, b) => b[1] - a[1])) ? null : scale;
       const n = clone(state.courses[id]), was = (state.courses[id].grading || {});
       const mine = r1(pass) !== r1(g.pass) || was.passSrc === "user";
       if (fd.get("passAll")) {
         saveG({pass: r1(pass), passSrc: "user"});
         const chs = coursesArr().filter(x => x.id !== id).map(x => { const o = clone(x); o.grading = Object.assign({}, o.grading || {}, {pass: null, passSrc: "user", passFrom: ""}); return {kind: "course", id: x.id, after: o}; });
-        n.grading = Object.assign({pass: null, passSrc: "user", passFrom: "", goal: goalS ? r1(Number(goalS)) : null, scale: all || isDef ? null : scale, rules}, keep);
+        n.grading = Object.assign({pass: null, passSrc: "user", passFrom: "", goal: goalS ? r1(Number(goalS)) : null, scale: own, rules}, keep);
         n.credits = crS ? Number(crS) : null;
         applyChanges(chs.concat([{kind: "course", id, after: n}]), `Pass mark set to ${fmtP(pass)} for all your courses`);
         return;
       }
-      n.grading = Object.assign({pass: r1(pass) === r1(gset().pass) && !mine ? null : r1(pass), goal: goalS ? r1(Number(goalS)) : null, scale: all || isDef ? null : scale},
+      n.grading = Object.assign({pass: r1(pass) === r1(gset().pass) && !mine ? null : r1(pass), goal: goalS ? r1(Number(goalS)) : null, scale: own},
         mine ? {passSrc: "user", passFrom: ""} : {passSrc: was.passSrc || "", passFrom: was.passFrom || ""}, {rules}, keep);
       n.credits = crS ? Number(crS) : null;
       applyChanges([{kind: "course", id, after: n}], "Grade settings saved");
@@ -55627,7 +55753,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const box = $("#gsPasteBox"), pb = $("#gsPasteBtn");
     pb.addEventListener("click", () => { box.hidden = !box.hidden; pb.setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) $("#gsPaste").focus(); });
     $("#gsPasteGo").addEventListener("click", () => { const t = $("#gsPaste").value; if (!t.trim()) { say(tr("gr.sc.empty", "Paste the grade scale first.")); $("#gsPaste").focus(); return; } run({text: t}); });
-    dlg.addEventListener("paste", e => {
+    // on this sheet's own form: the dialog is shared, so a listener on it would read a picture pasted in any later sheet
+    (rows.closest("form") || rows).addEventListener("paste", e => {
       const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(x => x.kind === "file" && /^image\//.test(x.type)); if (!it) return;
       const f = it.getAsFile(); if (f) { e.preventDefault(); run({file: f}); }
     });
@@ -56152,7 +56279,8 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   function dataFor(c){
     const m = math(); if (!m || !c) return null;
     const gr = m.courseGrade(c);
-    const items = gr.marked.map(t => ({id: t.id, title: t.title, key: t.due || (t.doneAt ? iso(new Date(t.doneAt)) : ""), seq: Number(t.created) || 0}));
+    // extra credit counts too, or the last point isn't the course's grade
+    const items = gr.marked.concat((gr.xc || []).filter(t => m.markPct(t) != null)).map(t => ({id: t.id, title: t.title, key: t.due || (t.doneAt ? iso(new Date(t.doneAt)) : ""), seq: Number(t.created) || 0}));
     const pts = GTREND.points(items, ids => m.courseGrade(c, ids).current);
     return {c, gr, g: gr.g, pts, sum: GTREND.summary(pts), goal: gr.g.goal, letter: p => m.letterOf(p, gr.g.scale)};
   }
@@ -56438,7 +56566,8 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
       const late = M.filter(x => x.late === true), on = M.filter(x => x.late === false);
       const cost = late.reduce((s, x) => s + (Number(x.penPts) || 0), 0);
       if (late.length >= 2 && cost > 0.05) out.push({key: "late", n: late.length, cost, w: 3 + cost * 2});
-      cmp("lateMark", on, late);
+      const rawM = x => Object.assign({}, x, {pct: isN(x.raw) ? x.raw : x.pct});
+      cmp("lateMark", on.map(rawM), late.map(rawM));
       const rd = M.filter(x => isN(x.ready));
       if (rd.length >= 3) {
         const bias = mean(rd.map(x => Number(x.ready) - Number(x.pct))), err = mean(rd.map(x => Math.abs(Number(x.ready) - Number(x.pct))));
@@ -56836,11 +56965,12 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
       // cumulative with this plan, when past terms are saved
       let cum = "";
       if (S.pastGpa != null) {
-        const pastCr = [].concat(...S.T.filter(t => !t.manual).map(t => (t.courses || []).map(x => isNum(x.credits) ? Number(x.credits) : S.def))).reduce((s, v) => s + v, 0) + S.T.filter(t => t.manual).reduce((s, t) => s + (Number(t.credits) || 0), 0);
-        const termCr = ins.reduce((s, x) => s + x.cr, 0), cumG = (S.pastGpa * pastCr + res.gpa * termCr) / (pastCr + termCr);
+        // the past credits that count in a GPA: not a Pass/Fail or withdrawn course's, and not this term's own courses again
+        const pastR = S.pastX.filter(r => r.cr > 0), pastCr = pastR.reduce((s, r) => s + r.cr, 0), pastPts = pastR.reduce((s, r) => s + r.v * r.cr, 0);
+        const termCr = ins.reduce((s, x) => s + x.cr, 0), cumG = (pastPts + res.gpa * termCr) / (pastCr + termCr);
         cum = `<p class="mini">${esc(tr("gp.plan.cum", "With your past terms, this plan puts your cumulative GPA at {g}.", {g: m.fmtG(cumG)}))}</p>`;
         const ct = PLAN_UI.cum, fc = PLAN_UI.fut;
-        const need = ct != null && fc ? G().cumNeed({pastPts: S.pastGpa * pastCr, pastCr, termGpa: res.gpa, termCr, target: ct, futureCr: fc}) : null;
+        const need = ct != null && fc ? G().cumNeed({pastPts, pastCr, termGpa: res.gpa, termCr, target: ct, futureCr: fc}) : null;
         cum += `<details class="gi-cum"${ct != null ? " open" : ""}><summary>${esc(tr("gp.plan.ahead", "Planning further ahead?"))}</summary><div class="gi-plan-row"><label>${esc(tr("gp.plan.cumT", "Cumulative goal"))} <input id="giCumT" type="number" min="0" max="${max}" step="0.05" inputmode="decimal" value="${ct != null ? esc(String(ct)) : ""}" data-noenter></label><label>${esc(tr("gp.plan.fut", "Credits still to take"))} <input id="giCumF" type="number" min="1" max="400" step="1" inputmode="numeric" value="${fc ? esc(String(fc)) : ""}" data-noenter></label></div>${need != null ? `<p class="gi-plan-out">${esc(need > max ? tr("gp.plan.cumNo", "That would take more than a {max} on everything after this term, so it's out of reach. A lower goal still counts.", {max: m.fmtG(max)}) : need <= 0 ? tr("gp.plan.cumYes", "You'd already be there after this term.") : tr("gp.plan.cumNeed", "You'd need about a {g} average over your next {c} credits.", {g: m.fmtG(need), c: fc}))}</p>` : ""}</details>`;
       }
       body = `<p class="gi-plan-out">${esc(say)}</p><ul class="gi-plan-list">${rows}</ul>${cum}
@@ -56994,13 +57124,17 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     if (!t.doneAt || !t.due) return null;
     return Number(t.doneAt) > new Date(t.due + "T" + (t.time || "23:59")).getTime() + 6e4;
   }
+  // a course's marked work with its marked extra credit, which its grade counts too
+  const marksIn = gr => gr.marked.concat((gr.xc || []).filter(t => M().markPct(t) != null));
   function marksOf(all){
     const m = M(), out = [];
     all.forEach(gr => gr.marked.forEach(t => {
       if (t.prepFor || gr.dropped.has(t.id)) return;
       const pct = gr.pm.get(t.id), sd = startDay(t), mins = typeof workEntries === "function" ? workEntries(t).reduce((s, e) => s + e.min, 0) : Number(t.focusMin) || 0;
       const rs = (t.readySnap && isNum(t.readySnap.measured)) ? t.readySnap.measured : t.wrap && isNum(t.wrap.measured) ? t.wrap.measured : null;
-      out.push({id: t.id, t, gr, pct, type: t.type || "Other", lead: sd && t.due && !MILESTONE(t.type) ? dayDiff(sd, t.due) : null, min: MILESTONE(t.type) ? 0 : mins,
+      // the mark before a late penalty came off, for comparing the work itself
+      const raw = t.mark && isNum(t.mark.before) && Number(t.mark.outOf) > 0 ? Number(t.mark.before) / Number(t.mark.outOf) * 100 : pct;
+      out.push({id: t.id, t, gr, pct, raw, type: t.type || "Other", lead: sd && t.due && !MILESTONE(t.type) ? dayDiff(sd, t.due) : null, min: MILESTONE(t.type) ? 0 : mins,
         late: MILESTONE(t.type) ? null : lateOfT(t), penPts: X().shareOf(gr, t) * X().penPct(t) / 100, ready: MILESTONE(t.type) ? rs : null, night: MILESTONE(t.type) ? null : nightOf(t)});
     }));
     return out;
@@ -57069,7 +57203,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     if (TL.st === state && TL.at === state.updated && TL.v) return TL.v;
     const m = M(), log = syncLog(), S = m.termStats(all);
     const live = all.filter(gr => gr.marked.length && !gr.unw);
-    const dated = live.map(gr => ({gr, its: gr.marked.map(t => ({t, d: t.due || dayOf(markAt(t, log))}))}));
+    const dated = live.map(gr => ({gr, its: marksIn(gr).map(t => ({t, d: t.due || dayOf(markAt(t, log))}))}));
     const first = dated.flatMap(x => x.its.map(i => i.d)).filter(Boolean).sort()[0];
     let v = null;
     if (first) {
@@ -57125,8 +57259,8 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   function digest(all){
     const m = M(), log = syncLog(), since = Date.now() - 7 * 864e5, out = {marks: [], moved: [], next: null};
     all.forEach(gr => {
-      const fresh = gr.marked.filter(t => markAt(t, log) >= since); if (!fresh.length) return;
-      const allIds = new Set(gr.marked.map(t => t.id)), now = m.courseGrade(gr.c, allIds).current;
+      const all = marksIn(gr), fresh = all.filter(t => markAt(t, log) >= since); if (!fresh.length) return;
+      const allIds = new Set(all.map(t => t.id)), now = m.courseGrade(gr.c, allIds).current;
       fresh.forEach(t => { const w = new Set(allIds); w.delete(t.id); const b = w.size ? m.courseGrade(gr.c, w).current : null; out.marks.push({t, gr, pct: gr.pm.get(t.id), d: b != null && now != null ? now - b : null}); });
       const w = new Set([...allIds].filter(id => !fresh.some(t => t.id === id))), b = w.size ? m.courseGrade(gr.c, w).current : null;
       if (b != null && now != null) out.moved.push({gr, d: now - b, now});
@@ -57211,7 +57345,9 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   function recapSlides(T){
     const m = M(); if (!m) return [];
     const all = m.grades(), S = m.termStats(all), out = [];
-    const fc = m.gpaForecast(S, all), g = fc ? fc.mid : S.gpaNow, prev = S.T.length ? S.past[0].gpa : null;
+    const fc = m.gpaForecast(S, all), g = fc ? fc.mid : S.gpaNow;
+    // the term before: not this one, once it's been saved with Save This Term
+    const cur = new Set(all.map(gr => gr.c.id)), li = S.T.findIndex(t => !(t.courses || []).some(x => x.cid && cur.has(x.cid))), prev = li >= 0 ? S.past[li].gpa : null;
     if (S.max && g != null) out.push({id: "gpa", k: tr("rc.gpa", "Term GPA"), big: m.fmtG(g), line: prev != null ? (g >= prev + 0.05 ? tr("rc.gpaUp", "Up from {p} last term. That's real progress.", {p: m.fmtG(prev)}) : g <= prev - 0.05 ? tr("rc.gpaDn", "{p} last term. One term doesn't define you, and you know more now than you did.", {p: m.fmtG(prev)}) : tr("rc.gpaSame", "Right in line with last term's {p}.", {p: m.fmtG(prev)})) : tr("rc.gpaFirst", "Out of {max}, across {n} courses.", {max: m.fmtG(S.max), n: S.n})});
     const best = all.flatMap(gr => gr.marked.map(t => ({t, gr, p: gr.pm.get(t.id), w: m.wOf(t)}))).filter(x => x.p != null && x.w >= 3).sort((a, b) => b.p - a.p || b.w - a.w)[0];
     if (best) out.push({id: "best", k: tr("rc.best", "Best Mark"), big: P(best.p), line: tr("rc.bestL", "On {title} in {c}.", {title: best.t.title, c: courseLabel(best.gr.c)})});
@@ -83083,7 +83219,7 @@ window.SBCARDS = (() => {
     list.forEach(c => { const id = uid(); ids.push(id); nd.cards.push({id, front: c.front, back: c.back, box: 0, due: "", seen: 0, right: 0, wrong: 0}); });
     nd.updated = Date.now(); saveDeck(nd, list.length === 1 ? `Card added to ${deck.name}` : `${list.length} cards added to ${deck.name}`); return ids;
   }
-  const dupOf = (deck, front) => { const f = low(front).replace(/^(what|who) (is|are|does|do)\s+(the\s+|an?\s+)?|[?.!]/g, "").trim(); return f.length >= 3 ? (deck.cards || []).find(c => low(c.front).includes(f) || (f.split(/\s+/).length === 1 && low(c.front + " " + c.back).match(new RegExp(`\\b${f}\\b`)))) : null; };
+  const dupOf = (deck, front) => { const f = low(front).replace(/^(what|who) (is|are|does|do)\s+(the\s+|an?\s+)?|[?.!]/g, "").trim(); return f.length >= 3 ? (deck.cards || []).find(c => low(c.front).includes(f) || (f.split(/\s+/).length === 1 && new RegExp(`(?<!\\w)${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`).test(low(c.front + " " + c.back)))) : null; };
   const deckList = () => decks().map(d => d.name).join(", ");
 
   // the message about a card: a result, or null when it isn't one. last: the card or deck the chat was just about
@@ -83108,10 +83244,19 @@ window.SBCARDS = (() => {
     if (L.ask && !/^\s*(no|nah|never ?mind|cancel|skip|stop)\b/.test(s) && !(!CARD.test(s) && /^\s*(?:please\s+|(?:can|could|would) you\s+)?(?:create|make|start|add|delete|remove|move|set|open|go|take|show|what|how|when|why|who|is|are|do|does|did|mark|change|rename|should|can|could|will|would|where|let'?s|lets|thanks|thank|ok|okay|lol|haha)\b/.test(s) && !/^\s*(?:use|put it in)\b/.test(s)) && !(!CARD.test(s) && /\?\s*$/.test(s) && !/\//.test(s))) {
       const dk = L.ask === "deck" ? (deckIn(q) || (/\b(the )?(first|1st)\b/.test(s) ? decks()[0] : /\b(the )?(second|2nd)\b/.test(s) ? decks()[1] : null)) : lastDeck;
       if (L.ask === "deck" && !dk) { const mn = clean(q.replace(/^(use|in|put it in|the)\s+/i, "")); return sayIt(`You don't have a deck called "${mn}". Your decks: ${deckList()}.`, Object.assign({}, L)); }
-      const pend = L.pending || qa(q.replace(new RegExp(`^\\s*(?:${dk ? dk.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "xx"}|[a-z ]{2,20}?)\\s*[.:,]\\s*`, "i"), "")) || (L.ask === "deck" ? qa(q) : null);
+      // yes or no to "Add another one anyway?" (a card typed out instead is a new one, and goes on below)
+      const yes = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|add it|do it|anyway)\b/.test(s), typed = L.ask === "dup" ? qa(q) : null;
+      const write = async (to, topic) => { const c = await backFor(topic, to); if (!c.back) return sayIt(`What should the ${topic} card say on the back?`, {deck: to.id, ask: "say"}); const id = save(to, [c])[0]; return sayIt(`Added to ${to.name}: "${c.front}" / "${c.back}". Say "undo" to take it back.`, {deck: to.id, card: id}); };
+      if (L.ask === "dup" && !typed) {
+        if (yes && lastDeck && L.pending) { const id = save(lastDeck, [L.pending])[0]; return sayIt(`Added it anyway: "${L.pending.front}" / "${L.pending.back}".`, {deck: lastDeck.id, card: id}); }
+        if (yes && lastDeck && L.topic) return write(lastDeck, L.topic);
+        return sayIt(`Okay, I left ${lastDeck ? lastDeck.name : "the deck"} as it is.`, {deck: L.deck});
+      }
+      // "Should I put it in Psych Terms instead?"
+      if (L.ask === "say" && L.topic && yes && lastDeck) return write(lastDeck, L.topic);
+      const pend = typed || L.pending || qa(q.replace(new RegExp(`^\\s*(?:${dk ? dk.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "xx"}|[a-z ]{2,20}?)\\s*[.:,]\\s*`, "i"), "")) || (L.ask === "deck" ? qa(q) : null);
       if (pend && dk) { const dup = dupOf(dk, pend.front); if (dup && !o.force) return sayIt(`${dk.name} already has a card on that: "${dup.front}" / "${dup.back}". Add another one anyway?`, {deck: dk.id, ask: "dup", pending: pend});
         const id = save(dk, [pend])[0]; return sayIt(`Added to ${dk.name}: "${pend.front}" / "${pend.back}". Say "undo" to take it back.`, {deck: dk.id, card: id}); }
-      if (L.ask === "dup") { if (/^\s*(yes|yeah|yep|sure|ok|okay|add it|do it|anyway)\b/.test(s) && L.pending && lastDeck) { const id = save(lastDeck, [L.pending])[0]; return sayIt(`Added it anyway: "${L.pending.front}" / "${L.pending.back}".`, {deck: lastDeck.id, card: id}); } return sayIt(`Okay, I left ${lastDeck ? lastDeck.name : "the deck"} as it is.`, {deck: L.deck}); }
       if (dk && (L.ask === "deck" || L.ask === "say")) {
         const tp = /^\s*(you (pick|choose|decide)|idk|dunno|anything|whatever|surprise me)\b/.test(s) ? "__pick" : clean(q.replace(new RegExp(`\\b${dk.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"), "").replace(/^\s*(?:use|in|put it in|the|a card (?:about|on))\s+/i, ""));
         if (L.ask === "deck" && !tp.replace(/[^a-z]/gi, "")) return sayIt(`What should the ${dk.name} card say? For example: What is diastole? / The ventricles relax and fill.`, {deck: dk.id, ask: "say"});
@@ -83153,8 +83298,8 @@ window.SBCARDS = (() => {
     if (tp && !/^(it|that|this|one|another|a card|card)$/i.test(tp)) {
       // a topic another deck is about ("add sublimation card to heart"): asked first
       const other = decks().find(d => d.id !== dk.id && (d.cards || []).some(c => new RegExp(`\\b${low(tp).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low(c.front + " " + c.back))));
-      if (other && !dupOf(dk, tp)) return sayIt(`${cap(tp)} sounds like it belongs in ${other.name}, not ${dk.name}. Should I put it in ${other.name} instead?`, {deck: other.id, ask: "say", pending: null});
-      const dup = dupOf(dk, tp); if (dup) return sayIt(`${dk.name} already has a card on ${tp}: "${dup.front}" / "${dup.back}". Add another one anyway?`, {deck: dk.id, ask: "dup", pending: null});
+      if (other && !dupOf(dk, tp)) return sayIt(`${cap(tp)} sounds like it belongs in ${other.name}, not ${dk.name}. Should I put it in ${other.name} instead?`, {deck: other.id, ask: "say", topic: tp, pending: null});
+      const dup = dupOf(dk, tp); if (dup) return sayIt(`${dk.name} already has a card on ${tp}: "${dup.front}" / "${dup.back}". Add another one anyway?`, {deck: dk.id, ask: "dup", topic: tp, pending: null});
       const c = await backFor(tp, dk); if (!c.back) return sayIt(`What should the ${tp} card say on the back?`, {deck: dk.id, ask: "say"});
       const id = save(dk, [c])[0]; return sayIt(`Added to ${dk.name}: "${c.front}" / "${c.back}". Say "undo" to take it back.`, {deck: dk.id, card: id});
     }
@@ -93584,12 +93729,30 @@ const IA = (() => {
     s = s.split("\n").map(l => l.replace(/[ \t]+/g, " ").trim()).join("\n").replace(/\n{3,}/g, "\n\n").trim();
     return tex.length ? s.replace(/\u0002(\d+)\u0003/g, (m, i) => tex[+i] || "") : s;
   }
-  const CLOZE = /\{\{c(\d+)::([\s\S]*?)(?:::([\s\S]*?))?\}\}/g;
   const hasCloze = s => /\{\{c\d+::/.test(s);
+  // The text as words and blanks, a blank holding its own words and blanks (Anki lets one sit inside another)
+  function clozeTree(text){
+    const open = /\{\{c(\d+)::/y, st = [{kids: []}], add = x => { const k = st[st.length - 1].kids; if (typeof x === "string" && typeof k[k.length - 1] === "string") k[k.length - 1] += x; else k.push(x); };
+    for (let i = 0; i < text.length;) {
+      open.lastIndex = i; const m = open.exec(text);
+      if (m) { st.push({n: Number(m[1]), src: m[0], kids: []}); i += m[0].length; }
+      else if (st.length > 1 && text.startsWith("}}", i)) { const c = st.pop(); add(c); i += 2; }
+      else add(text[i++]);
+    }
+    while (st.length > 1) { const c = st.pop(); add(c.src); c.kids.forEach(add); }   // one that's never closed is plain text
+    return st[0].kids;
+  }
+  // a blank's words, and its hint after the first ::
+  function clozeParts(c){
+    const k = c.kids.findIndex(x => typeof x === "string" && x.includes("::")); if (k < 0) return {a: c.kids, hint: []};
+    const at = c.kids[k].indexOf("::"); return {a: c.kids.slice(0, k).concat(c.kids[k].slice(0, at)), hint: [c.kids[k].slice(at + 2)].concat(c.kids.slice(k + 1))};
+  }
+  const clozeFlat = kids => kids.map(x => typeof x === "string" ? x : clozeFlat(clozeParts(x).a)).join("");
   // One cloze card the way Studyboard writes fill-in-the-blank cards
   function clozeCard(text, n){
     const ans = [];
-    const front = text.replace(CLOZE, (m, k, a, hint) => { if (Number(k) !== n) return a; ans.push(a); return hint ? `_____ (${hint})` : "_____"; });
+    const show = kids => kids.map(x => { if (typeof x === "string") return x; const p = clozeParts(x); if (x.n !== n) return show(p.a); ans.push(clozeFlat(p.a)); const h = clozeFlat(p.hint); return h ? `_____ (${h})` : "_____"; }).join("");
+    const front = show(clozeTree(text));
     return ans.length ? {front, back: ans.join(", ")} : null;
   }
   // NotetypeConfig (protobuf, newer Anki): kind is field 1 (1 = cloze), original_stock_kind field 9 (6 = image occlusion)
@@ -93881,14 +94044,19 @@ const IA = (() => {
     else if ((m = /(?:t|\s|^|at\s)([01]?\d|2[0-3]):([0-5]\d)\b/.exec(s))) time = pad2(Number(m[1])) + ":" + m[2];
     const out = d => d ? {date: d, time} : null;
     if ((m = /(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})/.exec(s))) return out(okDate(+m[1], +m[2], +m[3]));
-    if ((m = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/.exec(s))) return out(okDate(m[3].length === 2 ? 2000 + +m[3] : +m[3], +m[1], +m[2]));
+    if ((m = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/.exec(s))) {
+      // month first, unless that can't be a month (25/12/2026)
+      const [mo, d] = +m[1] > 12 && +m[2] <= 12 ? [+m[2], +m[1]] : [+m[1], +m[2]];
+      return out(okDate(m[3].length === 2 ? 2000 + +m[3] : +m[3], mo, d));
+    }
     const withYear = (mo, d, y) => { if (y) return okDate(y, mo, d); let x = okDate(ty, mo, d); if (x && x < today) x = okDate(ty + 1, mo, d); return x; };
     if ((m = new RegExp("\\b" + MON + "\\s+(\\d{1,2})(?:st|nd|rd|th)?\\b(?:,?\\s+(\\d{4}))?").exec(s))) return out(withYear(MONTHS.indexOf(m[1]) + 1, +m[2], m[3] ? +m[3] : 0));
     if ((m = new RegExp("\\b(\\d{1,2})(?:st|nd|rd|th)?\\s+" + MON + "(?:,?\\s+(\\d{4}))?").exec(s))) return out(withYear(MONTHS.indexOf(m[2]) + 1, +m[1], m[3] ? +m[3] : 0));
     if (/\b(today|tod|every ?day|daily|every weekday|every workday)\b/.test(s)) return out(today);
     if (/\b(tomorrow|tom)\b/.test(s)) return out(addDaysISO(today, 1));
-    if ((m = /\b(sun|mon|tue|wed|thu|fri|sat)[a-z]*\b/.exec(s))) {
-      const want = DAYS.indexOf(m[1]), now = new Date(ty, tm - 1, td).getDay();
+    // the day's name, not a word that starts like one ("every month")
+    if ((m = /\b(sun(?:day)?|mon(?:day)?|tue(?:s(?:day)?)?|wed(?:s|nesday)?|thu(?:rs?(?:day)?)?|fri(?:day)?|sat(?:urday)?)s?\b/.exec(s))) {
+      const want = DAYS.indexOf(m[1].slice(0, 3)), now = new Date(ty, tm - 1, td).getDay();
       return out(addDaysISO(today, (want - now + 7) % 7));
     }
     return null;
@@ -93899,7 +94067,8 @@ const IA = (() => {
   // markdown in a task's title
   const mdInline = s => String(s || "").replace(/!\[[^\]]*\]\([^)]*\)/g, "").replace(/\[([^\]]+)\]\((https?:[^)\s]+)\)/g, "$1 ($2)").replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
     .replace(/(\*\*|__)(.+?)\1/g, "$2").replace(/(^|[\s(])[*_]([^*_\n]+)[*_](?=$|[\s).,!?:;])/g, "$1$2").replace(/~~(.+?)~~/g, "$1").replace(/`([^`]+)`/g, "$1");
-  const TD_PRIO = {4: "urgent", 3: "high", 2: "med", 1: "med"};
+  // in the CSV 1 is p1, the highest, and 4 is a task with no flag (Todoist's API counts the other way)
+  const TD_PRIO = {1: "urgent", 2: "high", 3: "med", 4: "med"};
   function todoist(text, fileName, today){
     const rows = parseCSV(text); if (!rows.length) return null;
     const H = rows[0].map(h => h.trim().toUpperCase()), at = k => H.indexOf(k);
@@ -94867,6 +95036,8 @@ let MEMO = {k: "", m: null, input: null};
    time with no late work, or its late window shut), late work with no penalty waiting until its window, group project tasks,
    undated steps that a dated task waits on, and an in-person exam's study time ("Study for"), which it spreads over the
    exam's lead-up with the night before kept light. Your availability caps each day's capacity, as it does in Today's Plan. */
+// When work on a task starts: its start date while that's ahead, else the later day Move Earlier gave it (workFrom)
+const crunchStart = (t, today) => (t.start && t.start > today ? t.start : t.workFrom) || t.start || "";
 function inputNow(){
   const today = todayISO();
   let F = null; try { F = typeof FOCUS !== "undefined" && FOCUS && FOCUS.today === today ? FOCUS : computeFocus(); } catch (e) { F = null; }
@@ -94875,7 +95046,7 @@ function inputNow(){
   const tasks = Object.values(info).filter(x => x.t && !x.t.xs && x.t.status !== "done" && x.t.due).map(x => {
     const t = x.t, study = info[XS_ID + t.id];
     const due = x.past && !x.dead && x.late === "free" && x.eff ? iso(new Date(x.eff)) : t.due;
-    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: crunchStart(t, today), status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor || !!t.gt || x.fixed, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead: !!x.dead,
       eveCap: x.fixed && study ? LIGHT_EVE : undefined};
   });
@@ -94907,7 +95078,7 @@ function inputLegacy(){
   const tasks = tasksArr().filter(t => t.status !== "done" && t.due && !(overF && overF(t))).map(t => {
     const lp = lateOf(t), lu = lateUntilOf(t);
     const dead = dayDiff(today, t.due) < 0 && (lp === "none" || (lu && lu < stamp));
-    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: crunchStart(t, today), status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead};
   });
   let busy = {}; const keep = BUSY_CACHE;
@@ -96775,7 +96946,9 @@ function removeWork(id, eid){
   n.focusMin = Math.max(0, (Number(n.focusMin) || 0) - Number(e.m));
   let gone = false; n.history = (n.history || []).filter(h => { if (!gone && h.at === e.at && h.text === `Logged time: ${e.m}m`) { gone = true; return false; } return true; });
   try { SBSTATS.takeFocus(e.m, e.d); } catch (x) {}
-  applyChanges([{kind: "task", id, after: n}], tr("tw.removed", "Removed {t} from {title}", {t: fmtMins(e.m), title: short(t.title, 28)}));
+  // Undo puts it back on the day's study time too, once its entry is really back
+  const onUndo = () => { const c = state.tasks[id]; if (c && (c.workLog || []).some(x => x && x.id === eid)) SBSTATS.addFocus(e.m, "log", false, e.d); };
+  applyChanges([{kind: "task", id, after: n}], tr("tw.removed", "Removed {t} from {title}", {t: fmtMins(e.m), title: short(t.title, 28)}), undefined, {onUndo});
   LEARN = null;
   return true;
 }
@@ -97219,6 +97392,9 @@ SBLEDGER = (() => {
     } catch (e) { return 0; }
   }
   const rangeOf = b => availRange(b.s, b.e);
+  // An exam's "Study for" block is kept under the exam (blocksOf), but it isn't the exam: Done means the studying was done
+  const isStudy = b => b.id === XS_ID + b.h;
+  const nameOf = (b, t) => (isStudy(b) ? "Study for " : "") + t.title;
   const timerOn = id => { try { return pomo.taskId === id && (pomo.running || pomo.left > 0); } catch (e) { return false; } };
 
   /* -- Does the answer matter? "Did Some" on this block against the plan as it stands (01-board.js planIf) */
@@ -97261,7 +97437,7 @@ SBLEDGER = (() => {
   function chipHtml(c){
     const b = find(c.date, c.k), t = b && state.tasks[b.h]; if (!b || !t) return "";
     const today = c.date === studyDay().date;
-    return `<span class="acc-q">Did you get to&nbsp;<span class="acc-t">“${esc(cut(t.title, 30))}”</span>?<span class="acc-sub">Planned ${esc(rangeOf(b))}${today ? "" : " on " + esc(fmtDate(c.date))}</span></span>`
+    return `<span class="acc-q">Did you get to&nbsp;<span class="acc-t">“${esc(cut(nameOf(b, t), 30))}”</span>?<span class="acc-sub">Planned ${esc(rangeOf(b))}${today ? "" : " on " + esc(fmtDate(c.date))}</span></span>`
       + `<span class="acc-opts led-opts"><button type="button" class="acc-opt" data-act="led-ans" data-v="done">Done</button><button type="button" class="acc-opt" data-act="led-ans" data-v="some"><span class="acc-l">Did Some</span><span class="acc-tm">${esc(fmtMins(LEDGER.credit(b)))}</span></button><button type="button" class="acc-opt" data-act="led-ans" data-v="no">Not Yet</button></span>`
       + `<button type="button" class="acc-x" data-act="acc-dismiss" aria-label="Dismiss">${X}</button>`;
   }
@@ -97272,13 +97448,13 @@ SBLEDGER = (() => {
     const t = state.tasks[b.h], A = acc();
     if (A && A.chip() && A.chip().kind === "block") A.hideChip();
     if (!t) { setBlock(date, k, {o: "gone"}); return false; }
-    if (v === "done") {
+    if (v === "done" && !isStudy(b)) {
       setBlock(date, k, {o: "done", how: "said"});
       if (t.status !== "done") toggleTask(t.id, document.body);
-    } else if (v === "some") {
+    } else if (v === "some" || v === "done") {
       const m = LEDGER.credit(b);
-      setBlock(date, k, {o: "some", m});
-      if (A) { selfLog = true; try { A.logTime(t.id, m, "log", `Logged ${fmtMins(m)} on ${cut(t.title, 28)}, planned ${rangeOf(b)}`, Math.min(Date.now(), atMs(date, b.e)), date); } finally { selfLog = false; } }
+      setBlock(date, k, v === "done" ? {o: "done", how: "said", m} : {o: "some", m});
+      if (A) { selfLog = true; try { A.logTime(t.id, m, "log", `Logged ${fmtMins(m)} on ${cut(nameOf(b, t), 28)}, planned ${rangeOf(b)}`, Math.min(Date.now(), atMs(date, b.e)), date); } finally { selfLog = false; } }
     } else if (v === "no") {
       setBlock(date, k, {o: "no"});
       if (!(o && o.quiet)) toast(LEDGER.stuck(slipsOf(t.id)) ? `Okay. ${cut(t.title, 28)} keeps slipping, so Do This Next has another way to start it.` : `Okay. ${cut(t.title, 28)} stays in your plan.`);
@@ -97305,7 +97481,7 @@ SBLEDGER = (() => {
     const b = x.b, t = x.t, open = LEDGER.unanswered(b) && t.status !== "done" && sdPassed(b);
     const label = b.o === "worked" ? (b.m > 0 ? `${fmtMins(b.m)} tracked` : "Worked on") : !b.o && !sdPassed(b) ? "Just ended" : LABEL[b.o || ""];
     const attrs = open ? `data-act="led-ask" data-day="${esc(o.date)}" data-k="${esc(LEDGER.keyOf(b))}"` : gtOpenAttrs(t);
-    return `<button type="button" class="dtl-c past pb pb-${LEDGER.WORK[b.o] ? "yes" : b.o === "no" || b.o === "none" ? "no" : "ask"}" ${attrs} data-s="${b.s}" data-e="${b.e}" style="--c:${esc(colorOf(t.courseId))};--cb:${esc(courseSolid(colorOf(t.courseId)))};--m:${b.e - b.s}"${o.at} aria-label="${esc(t.title)}, planned ${esc(o.when)}: ${esc(label)}"><span class="dtl-t">${dtlWhen(o.when)}</span><b class="dtl-n">${esc(t.title)}</b><span class="dtl-m"><span class="pb-st">${esc(label)}</span></span></button>`;
+    return `<button type="button" class="dtl-c past pb pb-${LEDGER.WORK[b.o] ? "yes" : b.o === "no" || b.o === "none" ? "no" : "ask"}" ${attrs} data-s="${b.s}" data-e="${b.e}" style="--c:${esc(colorOf(t.courseId))};--cb:${esc(courseSolid(colorOf(t.courseId)))};--m:${b.e - b.s}"${o.at} aria-label="${esc(nameOf(b, t))}, planned ${esc(o.when)}: ${esc(label)}"><span class="dtl-t">${dtlWhen(o.when)}</span><b class="dtl-n">${esc(nameOf(b, t))}</b><span class="dtl-m"><span class="pb-st">${esc(label)}</span></span></button>`;
   }
   const sdPassed = b => LEDGER.passed(b, studyDay().now);
 
@@ -97355,9 +97531,9 @@ SBLEDGER = (() => {
     dayOf(date).b.forEach(b => {
       const t = state.tasks[b.h];
       if (!t || t.status === "done" || !LEDGER.unanswered(b) || (date === sd.date && !sd.past && b.e > sd.now) || timerOn(b.h)) return;
-      const r = by.get(b.h) || {h: b.h, title: t.title, courseId: t.courseId || "", keys: [], ranges: [], min: 0, v: ""};
+      const xs = isStudy(b), rk = xs ? b.id : b.h, r = by.get(rk) || {h: b.h, xs, title: nameOf(b, t), courseId: t.courseId || "", keys: [], ranges: [], min: 0, v: ""};
       r.keys.push(LEDGER.keyOf(b)); r.ranges.push(rangeOf(b)); r.min += LEDGER.credit(b); if (LEDGER.guess(b)) r.v = "some";
-      by.set(b.h, r);
+      by.set(rk, r);
     });
     return [...by.values()].map(r => Object.assign(r, {min: Math.min(180, r.min)}));
   }
@@ -97375,8 +97551,8 @@ SBLEDGER = (() => {
     if (!on() || demo()) return [];
     const sd = studyDay(new Date(now)), date = sd.date;
     return LEDGER.checkins(dayOf(date), {date, ok: b => { const t = state.tasks[b.h]; return !!t && t.status !== "done" && t.remind !== "off" && !timerOn(b.h); }}).map(c => {
-      const t = state.tasks[c.h];
-      return {id: c.id, at: atMs(date, c.atMin), title: `Did you get to ${cut(t.title, 60)}?`, body: `Planned ${availRange(c.s, c.e)}. Tap to say how it went.`, taskId: c.h, kind: "checkin"};
+      const t = state.tasks[c.h], b = find(date, c.h + "@" + c.s) || c;
+      return {id: c.id, at: atMs(date, c.atMin), title: `Did you get to ${cut(nameOf(b, t), 60)}?`, body: `Planned ${availRange(c.s, c.e)}. Tap to say how it went.`, taskId: c.h, kind: "checkin"};
     });
   }
   const isCheckin = rid => !!LEDGER.parseId(rid);
@@ -97688,7 +97864,8 @@ const EXAMPREP = (() => {
 
     let lightDay = null, restDay = false;
     if (inp.rest && days.length >= 4 && days[days.length - 1].date === last) { days.pop(); restDay = true; }
-    if (inp.light !== false && days.length >= 3) lightDay = days[days.length - 1];
+    // only the day before the exam (or before the rest day): "stop early and get a good night's sleep" four days out is a study day lost
+    if (inp.light !== false && days.length >= 3 && days[days.length - 1].date === (restDay ? add(last, -1) : last)) lightDay = days[days.length - 1];
     const reg = days.filter(d => d !== lightDay);
     // (with one study day left, every topic has to fit on it: as many as hold a 20-minute session each)
     const maxT = reg.length === 1 ? Math.max(MAX_TOPICS, Math.floor(reg[0].cap / (MIN_SESSION * 2))) : intensity <= 60 ? 2 : MAX_TOPICS;
@@ -97707,9 +97884,9 @@ const EXAMPREP = (() => {
     const T0 = (inp.topics || []).filter(t => t && String(t.name || "").trim()).map((t, i) => {
       const id = t.id || "t" + i, mine = doneL.filter(x => x.topicId === id);
       return {id, name: String(t.name).trim(), conf: SHAKY[t.conf] != null ? t.conf : "ok", w: num(t.weight) && Number(t.weight) > 0 ? Number(t.weight) : null, pri: t.pri === "high" ? 1.3 : t.pri === "low" ? 0.75 : 1, links: Array.isArray(t.links) ? t.links : [], i,
-        learned: !!t.done || mine.some(x => x.kind === "learn"), doneMin: mine.reduce((s, x) => s + (Number(x.min) || 0), 0), lastDone: mine.map(x => x.date).sort().pop() || ""};
+        learned: !!t.done || mine.some(x => x.kind === "learn"), revs: mine.filter(x => ["cards", "recall", "questions", "teach"].includes(x.kind)).length, doneMin: mine.reduce((s, x) => s + (Number(x.min) || 0), 0), lastDone: mine.map(x => x.date).sort().pop() || ""};
     });
-    if (!T0.length) T0.push({id: "t0", name: inp.examTitle || "the exam", conf: "ok", w: null, pri: 1, links: [], i: 0, learned: false, doneMin: 0, lastDone: ""});
+    if (!T0.length) T0.push({id: "t0", name: inp.examTitle || "the exam", conf: "ok", w: null, pri: 1, links: [], i: 0, learned: false, revs: 0, doneMin: 0, lastDone: ""});
     const known = T0.filter(t => t.w); const meanW = known.length ? known.reduce((s, t) => s + t.w, 0) / known.length : 1;
     T0.forEach(t => {
       // no weight given: how heavily the material seems to test it (found by AI) counts instead
@@ -97737,7 +97914,10 @@ const EXAMPREP = (() => {
     if (inp.paper !== false && diff(today, due) >= 6) {
       if (!pastDone) paper = book(5, 1, null) || book(5, 2, null);
       if (inp.mock2 && pastDone < 2) paper2 = book(2, 0, paper && paper.day) || book(2, 1, paper && paper.day);
-    } else if ((favorQ ? reg.length >= 3 : reg.length >= 5 && T0.length >= 2) && inp.paper !== false) {
+    } else if (inp.paper !== false && !pastDone && inp.hadPast) {
+      // the plan had a timed run that was missed: it's booked again, as close as the exam now is
+      paper = book(3, 1, null) || book(2, 1, null);
+    } else if ((favorQ ? reg.length >= 3 : reg.length >= 5 && T0.length >= 2) && inp.paper !== false && !pastDone) {
       const cand = reg.filter(d => diff(d.date, due) >= 3 && diff(d.date, due) <= 5).sort((a, b) => (a.heavy - b.heavy) || (b.cap - a.cap) || (a.date < b.date ? 1 : -1))[0];
       const min = cand ? Math.min(cand.cap, clamp(r5(0.75 * intensity), 45, 90)) : 0;
       if (cand && min >= 40) { paper = {day: cand, min}; cand.used += min; cand.items.push({kind: "past", min, topics: [], text: textFor("past", null, {style}), mat: null}); }
@@ -97768,12 +97948,13 @@ const EXAMPREP = (() => {
       const restM = t.min - learnMin - recapMin;
       const revMax = r5(40 * Math.min(stretch, 1.75));
       // (a stretched plan adds a review when the time won't fit in the usual ones, as long as the days can hold it)
-      let nRev = REVIEWS[t.conf];
+      // (reviews already done count: a re-plan adds the ones still to come, not all of them again)
+      let nRev = Math.max(0, REVIEWS[t.conf] - t.revs);
       if (stretch > 1 && restM > nRev * revMax) nRev = Math.min(nRev + 2, Math.ceil(restM / revMax), Math.max(nRev, reg.length - 2), GAPS.length);
       while (nRev > 0 && (restM / nRev < 10 || nRev > Math.floor(restM / 10))) nRev--;
       const revMin = nRev ? clamp(r5(restM / nRev), 10, revMax) : 0;
       const seq = t.conf === "strong" ? [quiz || favorQ ? "questions" : deck ? "cards" : "recall"] : [deck ? "cards" : "recall", "questions", favorQ ? "questions" : "teach"];
-      t.touches = {learn: learnMin, recap: recapMin, reviews: Array.from({length: nRev}, (_, k) => ({kind: seq[k % seq.length], min: revMin}))};
+      t.touches = {learn: learnMin, recap: recapMin, reviews: Array.from({length: nRev}, (_, k) => ({kind: seq[(k + t.revs) % seq.length], min: revMin}))};
     });
 
     const fit = (d, t, min, floor) => {
@@ -97841,7 +98022,8 @@ const EXAMPREP = (() => {
       let miss = r5(t.min - placed);
       for (const {d, it} of mine.reverse()) {
         if (miss < 5) break;
-        const add = Math.min(miss, Math.floor((d.cap - d.used) / 5) * 5); if (add <= 0) continue;
+        // (a last look stays short once the topic's reviews are done: an hour of "skim your summary" helps nobody)
+        const add = Math.min(miss, Math.floor((d.cap - d.used) / 5) * 5, it.kind === "recap" && t.revs >= REVIEWS[t.conf] ? 20 - it.min : miss); if (add <= 0) continue;
         it.min += add; d.used += add; miss -= add;
       }
     });
@@ -98068,9 +98250,12 @@ function planSize(ex, P){
   return {need, got, k: need && got ? Math.min(1, got / (need * 0.8)) : 1};
 }
 function inputFor(ex, P, topics, due){
-  const today = todayISO(), done = sessionsOf(ex.id).filter(t => t.status === "done").map(t => ({topicId: t.topicId, kind: t.kind, min: minOf(t), date: t.due}));
-  return {today, due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
-    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, need: needMinFor(ex, P, done), early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo: dayInfoFn(ex, today, due),
+  const today = todayISO(), all = sessionsOf(ex.id), done = all.filter(t => t.status === "done").map(t => ({topicId: t.topicId, kind: t.kind, min: minOf(t), date: t.due}));
+  // what's been done today already comes off today's share of the daily minutes
+  const info = dayInfoFn(ex, today, due), did = done.filter(x => x.date === today).reduce((s, x) => s + (Number(x.min) || 0), 0), most = Number(P.intensity) || intensityDefault();
+  const dayInfo = d => { const o = info(d); return d === today && did > 0 ? Object.assign({}, o, {cap: Math.max(0, Math.min(o.cap == null ? most : o.cap, most - did))}) : o; };
+  return {today, hadPast: all.some(t => t.kind === "past"), due, topics: topics.map(t => ({id: t.id, name: t.name, conf: t.conf, weight: t.weight, pri: t.pri || "", done: t.done, links: liveLinks(t.links)})), intensity: P.intensity, style: P.style,
+    days: P.days, rest: P.rest, light: P.light, start: P.start || "", done, examTitle: ex.title, need: needMinFor(ex, P, done), early: !!(P.lesson && P.lesson.early), favor: P.lesson && P.lesson.questions ? "questions" : "", mock2: mockTwice(ex), dayInfo,
     place: (w, items) => { try { return AVAIL.place(w, items, {cfg: availCfg()}); } catch (e) { return EXAMPREP.simplePlace(w, items); } }};
 }
 // doneOf (optional): whether to count a session as done, for the exam-day forecast's "what if" (default: whether it is done)
@@ -98950,7 +99135,8 @@ function planTopic(examId, topicId){
   const from = addDays(today, 1) <= last ? addDays(today, 1) : today, days = [];
   for (let d = from; d <= last; d = addDays(d, 1)) days.push(d);
   const study = days.find(d => free(d) >= min) || days.slice().sort((a, b) => free(b) - free(a) || a.localeCompare(b))[0];
-  let check = addDays(study, 2) <= last ? addDays(study, 2) : last > study ? last : "";
+  // the re-check: two days later, or the next day after that which isn't a day off (else the last one before the exam)
+  const later = days.filter(d => d > study && !(info(d) || {}).blocked), check = later.find(d => d >= addDays(study, 2)) || later[later.length - 1] || "";
   const mk = (kind, date) => taskFields(ex, {kind, date, min: kind === "cards" || kind === "learn" || kind === "recall" ? min : 20, topic: t.name, topicIds: [t.id], text: EXAMPREP.textFor(kind, lt, {style: P.style}), mat: EXAMPREP.matOf(kind, lt)}, lt, P.topics);
   let order = nextOrder("todo"); const changes = [];
   [[studyKind, study], [checkKind, check]].forEach(([k, d]) => { if (!d) return; const n = newTask(Object.assign({}, mk(k, d), {order, status: "todo"})); order += 10; changes.push({kind: "task", id: n.id, after: n}); });
@@ -99924,6 +100110,9 @@ function linkChange(examId, deckId, cardId, on){
   else if (on) { if (!has) { m.decks.push(deckId); m.cards[deckId] = [cardId]; } else if (m.cards[deckId] && !m.cards[deckId].includes(cardId)) { m.cards[deckId] = m.cards[deckId].concat(cardId); if (m.cards[deckId].length >= live.length) delete m.cards[deckId]; } }
   else if (has) { const cur = m.cards[deckId] || live; m.cards[deckId] = cur.filter(x => x !== cardId); if (!m.cards[deckId].length) { delete m.cards[deckId]; m.decks = m.decks.filter(x => x !== deckId); } }
   const n = clone(t); if (m.decks.length) n.readyDecks = m.decks.slice(0, 30); else delete n.readyDecks;
+  // the last deck taken off: with none picked the exam is on Automatic, which would pick this one again, so it's told not to
+  const skip = (t.readySkip || []).filter(x => x !== deckId); if (!m.decks.length && !m.decks.includes(deckId)) skip.push(deckId);
+  if (skip.length && !m.decks.length) n.readySkip = skip.slice(-30); else delete n.readySkip;
   const rc = {}; Object.keys(m.cards).forEach(k => { if (m.decks.includes(k)) rc[k] = m.cards[k]; }); if (m.decks.length && Object.keys(rc).length) n.readyCards = rc; else delete n.readyCards;
   return {kind: "task", id: examId, after: n};
 }
@@ -99972,6 +100161,7 @@ function decksSheet(id){
     const rc = {}; ids.forEach(did => { const d = state.decks[did]; if (!d || isQuizHolder(d)) return; const live = d.cards.filter(x => !x.draft && !x.suspended).map(x => x.id), on = fd.getAll("c:" + did).map(String).filter(x => live.includes(x));
       if (dlg.querySelector(`[data-xrc="${CSS.escape(did)}"]`) && on.length < live.length) rc[did] = on; });
     const n = clone(cur); if (ids.length) n.readyDecks = ids; else delete n.readyDecks;
+    delete n.readySkip;
     if (ids.length && Object.keys(rc).length) n.readyCards = rc; else delete n.readyCards;
     dlg.close(); applyChanges([{kind: "task", id, after: n}], ids.length ? `Readiness for ${cur.title} now uses ${ids.length} deck${ids.length === 1 ? "" : "s"}` : "Readiness is automatic again");
     return false;
@@ -101340,11 +101530,13 @@ function stripHtml(S){
   return `<div class="bd-strip${nDays > 24 ? " long" : ""}" role="img" aria-label="Timeline from ${esc(fmtShort(from))} to ${esc(fmtShort(due))}, due date last. Milestone dates, ${esc(sum)}. Darker days are busier.">${cells.join("")}</div>
     <div class="bd-strip-l mini" aria-hidden="true"><span>${esc(fmtShort(from))}</span><span>Darker days are busier. ${showN ? "Numbers are milestones" : "Outlined days are milestones"}; the last cell is the due date.</span><span>${esc(fmtShort(due))}</span></div>`;
 }
+// The last day a milestone can be on: the due date, or today for work that's already past due (a catch-up plan can't be before today)
+const lastDay = S => S.due > todayISO() ? S.due : todayISO();
 // A fresh plan does what Move to Lighter Day would: a milestone on a heavy or crunch day steps to a lighter day nearby, keeping the order
 function autoLighter(S){
   try {
     flagHeavy(S);
-    const open = S.ms.filter(x => !x.locked), lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : S.due;
+    const open = S.ms.filter(x => !x.locked), lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : lastDay(S);
     open.forEach((m, k) => {
       if (!m.heavy) return;
       const prev = open[k - 1], next = open[k + 1], per = {};
@@ -101362,7 +101554,7 @@ function lighterFor(S, m){
   const open = S.ms.filter(x => !x.locked), k = open.indexOf(m), prev = open[k - 1], next = open[k + 1];
   const per = {}; open.forEach(x => { if (x !== m) per[x.due] = (per[x.due] || 0) + (Number(x.hours) || 0) / (S.ctx.cap || 3); });
   const load = Object.assign({}, S.ctx.load); Object.keys(per).forEach(d => { load[d] = (load[d] || 0) + per[d]; });
-  const lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : S.due;
+  const lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : lastDay(S);
   return BD.lighterDay({date: m.due, hours: Number(m.hours) || 1, lo: prev ? BD.addD(prev.due, 1) : (S.start > todayISO() ? S.start : todayISO()), hi: next ? BD.addD(next.due, -1) : lastOk, load, free: S.ctx.free, days: S.weekdays ? [1, 2, 3, 4, 5] : null, range: 3});
 }
 function flagHeavy(S){
@@ -101381,7 +101573,7 @@ function draw(){
     const k = open.indexOf(m);
     // the button only shows when there is a lighter day to move to (in finals weeks every day can be full)
     const warn = m.heavy ? `<p class="bd-w" role="status"><span>${m.level >= 4 ? "Crunch day" : "Heavy day"}: ${esc(fmtShort(m.due))} already looks full.${lighterFor(S, m) ? "" : " The days around it are just as full."}</span>${lighterFor(S, m) ? ` <button type="button" class="btn small" data-a="lighter" data-i="${i}">Move to Lighter Day</button>` : ""}</p>` : "";
-    const past = m.due < today && !S.allowPast ? `<p class="bd-w" role="status">This date is in the past.</p>` : m.due > S.due ? `<p class="bd-w" role="status">This is after the due date.</p>` : "";
+    const past = m.due < today && !S.allowPast ? `<p class="bd-w" role="status">This date is in the past.</p>` : m.due > lastDay(S) ? `<p class="bd-w" role="status">This is after the due date.</p>` : "";
     const uns = m.unsupported && m.unsupported.length ? `<p class="mini bd-u">The AI's wording mentioned ${esc(m.unsupported.slice(0, 2).join(", "))}, which isn't in your text, so it was left out.</p>` : "";
     return `<li class="bd-m" data-i="${i}"><span class="bd-n">${k + 1}</span><div class="bd-f">
       <input type="text" data-f="title" value="${esc(m.title)}" maxlength="120" aria-label="Milestone ${k + 1} title" data-noenter>
@@ -101555,7 +101747,7 @@ function commit(S){
   if (!open.length) return;
   if (open.some(m => !String(m.title).trim())) { toast("Give every milestone a title"); return; }
   if (open.some(m => !BD.isDate(m.due))) { toast("Every milestone needs a date"); return; }
-  if (open.some(m => m.due > S.due)) { toast("A milestone is after the due date. Move it earlier."); return; }
+  if (open.some(m => m.due > lastDay(S))) { toast("A milestone is after the due date. Move it earlier."); return; }
   if (!S.allowPast && open.some(m => m.due < today)) { toast("A milestone is in the past. Pick today or later."); return; }
   const changes = [];
   let parent;
@@ -101691,7 +101883,7 @@ function wireNew(S){
     $("#bdIn").classList.add("bd-in-done"); $("#bdPlan").hidden = false; $("#bdGo").hidden = false;
     const summ = document.createElement("div"); summ.className = "bd-sum"; summ.innerHTML = `<b>${esc(title)}</b><span class="mini">Due ${esc(fmtDate(due))}</span> <button type="button" class="link-btn" id="bdEditIn">Edit Details</button>`;
     $("#bdIn").before(summ); $("#bdIn").hidden = true;
-    summ.querySelector("#bdEditIn").addEventListener("click", () => { $("#bdIn").hidden = false; summ.remove(); $("#bdPlan").hidden = true; $("#bdGo").hidden = true; });
+    summ.querySelector("#bdEditIn").addEventListener("click", () => { $("#bdIn").hidden = false; $("#bdIn").classList.remove("bd-in-done"); summ.remove(); $("#bdPlan").hidden = true; $("#bdGo").hidden = true; });
     rebuild();
     const hh2 = $("#bdHours"); if (hh2) hh2.value = S.hoursEff;
     if (S.text.length >= 60 && aiOkNow()) runAi(S, false);
@@ -102115,8 +102307,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
-    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
-    const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
+    // any dash is a dash and 1,000 is 1000; case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
+    const marks = s => norm(s).normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
       .replace(/[^\p{L}\p{N}%.\-+*\/^=<>×÷ ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, m => /^\s-$/.test(m) ? m : " ")
       .replace(/\s*([+*\/^=<>×÷])\s*/g, "$1").replace(/(?<=\S)\s+-\s+(?=\S)/g, "-").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -102242,7 +102434,8 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
       return {from, to: it.lv, mastered: from < MASTERED && it.lv >= MASTERED};
     }
     // given: {pick: index} for multiple choice, {text} typed, {skip: true} for "Don't know". Returns the feedback.
-    function answer(S, byId, given){
+    // opposed(given, expected): the app's check for an answer that's close in spelling but means something else
+    function answer(S, byId, given, opposed){
       const q = S.cur; if (!q || S.fb) return null;
       const card = byId[q.id]; if (!card) return null;
       given = given || {};
@@ -102250,7 +102443,11 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
       if (q.type === "free") ok = true;
       else if (given.skip) ok = false;
       else if (q.type === "mc") ok = Number(given.pick) === q.right;
-      else { const r = check(given.text, card.back); ok = r.ok; close = r.close; }
+      else {
+        const r = check(given.text, card.back); ok = r.ok; close = r.close;
+        // a typo away can be the opposite (hypertension for hypotension, a dropped "not", mg for mcg): the same test the quizzes use
+        if (close && opposed && opposed(given.text, card.back)) ok = close = false;
+      }
       const before = Object.assign({}, S.items[q.id]), queue = S.round.queue.slice(), back = Object.assign({}, S.round.back);
       const st = step(S, q.id, ok);
       S.round.queue.shift();
@@ -102428,7 +102625,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
     if (!R || R.S.fb || !R.S.cur) return;
     const d = state.decks[R.deckId]; if (!d) return;
     if (R.t0) { R.S.ms += Math.min(CAP_MS, Date.now() - R.t0); R.t0 = 0; }
-    const fb = LEARN.answer(R.S, byIdOf(d), given); if (!fb) return;
+    const fb = LEARN.answer(R.S, byIdOf(d), given, gwOpposed); if (!fb) return;
     if (fb.mastered) mastered(fb.id);
     save();
     sbHaptic(fb.ok ? "tap" : "error");
@@ -105381,13 +105578,15 @@ const startFor = n => {
 function editRow(el){
   const li = el.closest(".sem-r"), t = li && state.tasks[li.dataset.id]; if (!t) return;
   const n = clone(t), f = el.dataset.sf, v = el.value;
+  // a start date you set yourself stays; only one worked out from the due date moves with it
+  const auto = !t.start || !t.due || t.start === startFor(t) || MILESTONE(t.type);
   if (f === "title") { if (!v.trim()) { el.value = t.title; return; } n.title = v.trim().slice(0, 200); }
   else if (f === "type") {
     n.type = TYPES.includes(v) ? v : n.type;
     if (MILESTONE(n.type)) { n.hours = null; n.priority = "high"; }
-    n.start = startFor(n);
+    if (auto || MILESTONE(n.type)) n.start = startFor(n);
   }
-  else if (f === "due") { n.due = isDate(v) ? v : ""; n.start = startFor(n); }
+  else if (f === "due") { n.due = isDate(v) ? v : ""; if (auto || (n.due && t.start > n.due)) n.start = startFor(n); }
   else if (f === "courseId") n.courseId = v;
   applyChanges([{kind: "task", id: n.id, after: normTask(n)}], "");
   const L = found(), sum = $("#semSum"); if (sum) sum.textContent = summaryLine(L);
@@ -114449,8 +114648,9 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   function acSpan(w){
     if (w.allDay) { const end = acAdd(acDay(w.endDate) && w.endDate > w.date ? w.endDate : w.date, 1); return {s: "D" + w.date, e: "D" + end}; }
     const sMs = acLocal(w.date, w.start);
-    let eMs = w.end ? acLocal(w.date, w.end) : sMs + 30 * 6e4;
-    if (eMs <= sMs) eMs = w.end ? acLocal(acAdd(w.date, 1), w.end) : sMs + 30 * 6e4;
+    const end = w.end && w.end !== w.start ? w.end : "";   // (due at 11:59 PM, it has no room to end later: half an hour, not a day)
+    let eMs = end ? acLocal(w.date, end) : sMs + 30 * 6e4;
+    if (eMs <= sMs) eMs = end ? acLocal(acAdd(w.date, 1), end) : sMs + 30 * 6e4;
     return {s: "T" + sMs, e: "T" + eMs, sMs, eMs};
   }
   const acHash = w => { const sp = acSpan(w); return acHex(JSON.stringify([w.title, w.where || "", w.note || "", !!w.busy, sp.s, sp.e]), 16); };
@@ -114458,7 +114658,8 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   function acWall(x){
     if (x.s[0] === "D") { const d = x.s.slice(1), e = x.e[0] === "D" ? acAdd(x.e.slice(1), -1) : d; return e > d ? {allDay: true, date: d, endDate: e} : {allDay: true, date: d}; }
     const a = acWallOf(+x.s.slice(1)), b = acWallOf(+x.e.slice(1));
-    return {allDay: false, date: a.date, start: a.time, end: b.date === a.date ? b.time : "23:59"};
+    // (a night shift keeps its end: one before the start is the next morning, as in acSpan)
+    return {allDay: false, date: a.date, start: a.time, end: b.date === a.date || (+x.e.slice(1) - +x.s.slice(1) < 864e5 && b.time < a.time) ? b.time : "23:59"};
   }
   const acSpanDate = s => s && s[0] === "D" ? s.slice(1) : s && s[0] === "T" ? acWallOf(+s.slice(1)).date : "";
   const AC_KEY = /^[tme]:[A-Za-z0-9_.:|-]{1,190}$/;
@@ -114473,7 +114674,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
     const id = "can" + acHex("apple|new|" + (x.ext || x.id), 20), title = String(x.title || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Event", where = String(x.where || "").replace(/\s+/g, " ").trim().slice(0, 120);
     const ev = {id, title, where, date: sp.date, allDay: sp.allDay};
     if (sp.allDay) { if (sp.endDate && sp.endDate <= acAdd(sp.date, 30)) ev.endDate = sp.endDate; }
-    else { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); ev.start = sp.start; ev.end = sp.end && m(sp.end) > m(sp.start) ? sp.end : (v => `${acP2(Math.floor(v / 60))}:${acP2(v % 60)}`)(Math.min(1439, m(sp.start) + 60)); }
+    else { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); ev.start = sp.start; ev.end = sp.end && sp.end !== sp.start ? sp.end : (v => `${acP2(Math.floor(v / 60))}:${acP2(v % 60)}`)(Math.min(1439, m(sp.start) + 60)); }
     const w = {k: "e:" + id + ":" + sp.date, title, date: sp.date, endDate: ev.endDate, allDay: ev.allDay, start: ev.start, end: ev.end, busy: !ev.allDay, where, note: ""};
     return {ev, k: w.k, row: {id: x.id, h: AC_ADOPTED + acHash(w), s: x.s, e: x.e}};
   }
@@ -114854,7 +115055,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
         batch.set("task:" + t.id, t); moved.push({title: t.title, when: `${fmtShort(ch.date)}${t.time ? ", " + fmtTime(t.time) : ""}`});
       } else if (ref.kind === "meet") {
         const c = get("course", ref.id); if (!c) return;
-        c.meetMoves = Object.assign({}, c.meetMoves || {}, {[ref.key]: {date: ch.date, start: ch.start || "", end: ch.end || ""}});
+        c.meetMoves = Object.assign({}, c.meetMoves || {},  {[ref.key]: {date: ch.date, start: ch.start || "", end: ch.start && ch.end && ch.end <= ch.start ? "23:59" : ch.end || ""}});
         batch.set("course:" + c.id, c); moved.push({title: courseLabel(c), when: `${fmtShort(ch.date)}${ch.start ? ", " + fmtTime(ch.start) : ""} (this week)`});
       } else {
         const e = get("event", ref.id); if (!e) return;
@@ -133776,7 +133977,19 @@ var SBCALCSKIN = null;
       return j;
     }
   }
+  const PWR = {"²": 2, "³": 3, "⁻¹": -1};
+  // a % followed by + or − is a percent of the 1 before it ("50% + 10" is 10.5), which math.js would read as a remainder unless it's in brackets
+  function pctGroup(s){
+    for (let k = 0; (k = s.indexOf("%", k)) >= 0; k++) {
+      if (!/[+-]/.test(s[k + 1] || "")) continue;
+      let d = 0, a = k; for (; a > 0; a--) { const c = s[a - 1]; if (c === ")") d++; else if ((c === "(" || c === ",") && d === 0) break; else if (c === "(") d--; }
+      s = s.slice(0, a) + "(" + s.slice(a, k + 1) + ")" + s.slice(k + 1); k += 2;
+    }
+    return s;
+  }
   function toMath(tokens){
+    // x² x³ x⁻¹ pressed one after another each act on what's before them, left to right (math.js's own ^ goes right to left)
+    const run = []; tokens.forEach(t => { const p = run[run.length - 1], e = PWR[t.d]; if (e && p && (p.pw || PWR[p.d])) { const pw = e * (p.pw || PWR[p.d]); run[run.length - 1] = {d: "", pw, m: `^(${pw})`}; } else run.push(t); }); tokens = run;
     // an unknown next to a letter, number or bracket multiplies (xy, x2, x(1+x)), which math.js would read as a name or a call
     let s = tokens.map((t, k) => (k && tokens[k - 1].v && /^[\w(.]/.test(t.m) ? "*" : "") + t.m).join("");
     // ×10ˣ: 2ᴇ-3 is one number, 2×10⁻³
@@ -133784,7 +133997,7 @@ var SBCALCSKIN = null;
     // π next to a number or bracket multiplies (π2, π(2), 2π3), as math.js would otherwise read pi(2) as a call
     s = s.replace(/pi(?=[\d.(A-Za-z_])/g, "pi*");
     // % before a number is percent of it ("50%200" is 100), not math.js's remainder (which would give 50)
-    s = s.replace(/%(?=[\d.(A-Za-z_])/g, "%*");
+    s = pctGroup(s.replace(/%(?=[\d.(A-Za-z_])/g, "%*").replace(/(\d+\.?\d*|\.\d+)%(?=\^)/g, "($1%)"));
     for (let n = 0, k; n < 40 && (k = s.search(/[⒞⒫⒭]/)) >= 0; n++) {
       let a = -1; for (let p = 0; p < k && a < 0; p++) if ((p === 0 || !/[\w.]/.test(s[p - 1])) && opndEnd(s, p) === k) a = p;
       const b = opndEnd(s, k + 1); if (a < 0 || b < 0) throw new Error("Syntax");
@@ -133850,29 +134063,34 @@ var SBCALCSKIN = null;
   const tidy = r => { r = Number(r.toPrecision(12)); const k = Math.round(r); return Math.abs(r - k) < 1e-9 * Math.max(1, Math.abs(r)) ? k : r; };
   const say = m => Object.assign(new Error(m), {say: m});
   // Every real root of f: sign changes and touching zeros over a wide range (one turn for trig equations)
-  function roots(f, period){
-    const xs = [];
+  function roots(f, period, zero){
+    const xs = [], BIG = 1.0001e7;
     if (period) for (let i = 0; i <= 3600; i++) xs.push(period * i / 3600);
-    else { xs.push(0); for (let k = -9; k <= 7; k += 1 / 240) { const a = Math.pow(10, k); xs.push(a, -a); } xs.sort((a, b) => a - b); }
+    else { xs.push(0); for (let k = -9; k <= 15; k += 1 / 240) { const a = Math.pow(10, k); xs.push(a, -a); } xs.sort((a, b) => a - b); }
     const F = x => { try { const y = f(x); return typeof y === "number" && isFinite(y) ? y : NaN; } catch (e) { return NaN; } };
     const ys = xs.map(F), out = [];
-    const ok = r => { const y = F(r); return !Number.isNaN(y) && Math.abs(y) <= 1e-7 * Math.max(1, Math.abs(r)); };
+    // past ten million, rounding alone can make two sides look equal (√(x²+1) = x): a root there has to cross zero, with the same slope close up and further out
+    const slope = (r, h) => (F(r * (1 + h)) - F(r * (1 - h))) / (2 * h * r);
+    const real = r => { if (Math.abs(r) <= BIG) return true; const a = F(r * 1.001), b = F(r * 0.999); if (!(a * b < 0)) return false; const s = [1e-4, 1e-3, 1e-2].map(h => slope(r, h)); return s.every(v => isFinite(v) && Math.abs(v / s[0] - 1) < 0.05); };
+    const ok = r => { const y = F(r); return !Number.isNaN(y) && Math.abs(y) <= 1e-7 * Math.max(1, Math.abs(r)) && real(r); };
     for (let i = 0; i < xs.length; i++) {
       const y = ys[i]; if (Number.isNaN(y)) continue;
-      if (y === 0) { out.push(xs[i]); continue; }
+      if (y === 0) { if (real(xs[i])) out.push(xs[i]); continue; }
       const y2 = ys[i + 1];
       if (i + 1 < xs.length && !Number.isNaN(y2) && y2 !== 0 && (y < 0) !== (y2 < 0)) {
         let a = xs[i], b = xs[i + 1], fa = y;
         for (let k = 0; k < 200; k++) { const m = (a + b) / 2; if (m === a || m === b) break; const fm = F(m); if (Number.isNaN(fm)) break; if (fm === 0) { a = b = m; break; } if ((fm < 0) === (fa < 0)) { a = m; fa = fm; } else b = m; }
         const r = (a + b) / 2; if (ok(r)) out.push(r);
-      } else if (i > 0 && i + 1 < xs.length && !Number.isNaN(ys[i - 1]) && !Number.isNaN(y2) && Math.abs(y) <= Math.abs(ys[i - 1]) && Math.abs(y) <= Math.abs(y2) && (y < 0) === (y2 < 0) && (y < 0) === (ys[i - 1] < 0)) {
+      } else if (i > 0 && i + 1 < xs.length && Math.abs(xs[i]) <= BIG && !Number.isNaN(ys[i - 1]) && !Number.isNaN(y2) && Math.abs(y) <= Math.abs(ys[i - 1]) && Math.abs(y) <= Math.abs(y2) && (y < 0) === (y2 < 0) && (y < 0) === (ys[i - 1] < 0)) {
         // a zero the curve only touches, like (x−2)² = 0
         let a = xs[i - 1], b = xs[i + 1]; const g = x => Math.abs(F(x)), R = (Math.sqrt(5) - 1) / 2;
         for (let k = 0; k < 200 && b - a > 1e-15 * Math.max(1, Math.abs(a)); k++) { const c = b - R * (b - a), d = a + R * (b - a); if (g(c) < g(d)) b = d; else a = c; }
-        const r = (a + b) / 2; if (Math.abs(F(r)) <= 1e-9 * Math.max(1, Math.abs(r))) out.push(r);
+        const r = (a + b) / 2, y0 = Math.abs(F(r)); if (y0 <= 1e-9 * Math.max(1, Math.abs(r)) && y0 <= 1e-6 * Math.min(Math.abs(ys[i - 1]), Math.abs(y2))) out.push(r);   // (far nearer zero than its neighbours, not just small)
       }
     }
-    const uniq = []; out.map(tidy).sort((a, b) => a - b).forEach(r => { if (!uniq.length || Math.abs(r - uniq[uniq.length - 1]) > 1e-7 * Math.max(1, Math.abs(r))) uniq.push(r); });
+    // an answer smaller than 10⁻⁹ is kept (a charge, a mass), unless 0 fits as well and it's only rounding
+    const small = r => Math.abs(r) < 1e-9 && r !== 0 && !(zero && zero());
+    const uniq = []; out.map(r => small(r) ? Number(r.toPrecision(12)) : tidy(r)).sort((a, b) => a - b).forEach(r => { if (!uniq.length || Math.abs(r - uniq[uniq.length - 1]) > 1e-7 * (small(r) ? Math.abs(r) : Math.max(1, Math.abs(r)))) uniq.push(r); });
     return period ? uniq.filter(r => r >= 0 && r < period - 1e-9 * period) : uniq;
   }
   // Newton's method for a system, from several starting points; each distinct answer is kept
@@ -133881,18 +134099,21 @@ var SBCALCSKIN = null;
     for (let k = 0; k < 24; k++) starts.push(Array.from({length: n}, (_, j) => Math.sin(k * 12.9898 + j * 78.233) * 10 * (1 + k % 4)));
     const solveLin = (A, b) => { const m = A.map((r, i) => r.concat([b[i]])); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r; if (Math.abs(m[p][c]) < 1e-14) return null; [m[c], m[p]] = [m[p], m[c]]; for (let r = 0; r < n; r++) if (r !== c) { const f = m[r][c] / m[c][c]; for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k]; } } return m.map((r, i) => r[n] / r[i]); };
     for (const s0 of starts) {
-      let x = s0.slice(), good = false;
+      let x = s0.slice(), good = null, best = Infinity;
       for (let it = 0; it < 80; it++) {
         let fx; try { fx = F(x); } catch (e) { break; } if (fx.some(v => !isFinite(v))) break;
-        if (Math.max(...fx.map(Math.abs)) < 1e-11) { good = true; break; }
+        // close enough; a step or two more while it's still getting closer, so answers as small as 10⁻¹⁹ aren't left at 0
+        const e = Math.max(...fx.map(Math.abs)); if (good && e > best / 2) break;
+        if (e < 1e-11) { good = x; best = e; if (e === 0) break; } else if (good) break;
         const J = []; for (let j = 0; j < n; j++) { const h = 1e-7 * Math.max(1, Math.abs(x[j])), x2 = x.slice(); x2[j] += h; let f2; try { f2 = F(x2); } catch (e) { f2 = null; } if (!f2) break; f2.forEach((v, i) => { (J[i] = J[i] || [])[j] = (v - fx[i]) / h; }); }
         if (J.length !== n) break;
         const dx = solveLin(J, fx.map(v => -v)); if (!dx) break;
         x = x.map((v, j) => v + dx[j]);
       }
       if (!good) continue;
-      const r = x.map(tidy);
-      if (!sols.some(s => s.every((v, j) => Math.abs(v - r[j]) <= 1e-7 * Math.max(1, Math.abs(v))))) sols.push(r);
+      // a very small answer is kept, unless it's rounding next to the others
+      const big = Math.max(...good.map(Math.abs)), r = good.map(v => Math.abs(v) < 1e-9 && Math.abs(v) > 1e-13 * big ? Number(v.toPrecision(12)) : tidy(v)), near = Math.min(1, big || 1);
+      if (!sols.some(s => s.every((v, j) => Math.abs(v - r[j]) <= 1e-7 * Math.max(near, Math.abs(v))))) sols.push(r);
       if (sols.length >= 4) break;
     }
     return sols;
@@ -133923,7 +134144,9 @@ var SBCALCSKIN = null;
     if (vars.length === 1 && parts.length === 1) {
       const v = vars[0], sc = new Map(base), trig = nodes[0].some(n => trigOn(n, v));
       const period = trig ? (C.angle === "deg" ? 360 : C.angle === "gra" ? 400 : 2 * Math.PI) : 0;
-      const rs = roots(x => { sc.set(v, x); return diff(code[0], sc); }, period);
+      // whether 0 fits, to rounding: the two sides at 0 differ by no more than their own last digits
+      const zero = () => { try { sc.set(v, 0); const a = num(code[0][0].evaluate(sc)), b = code[0][1] ? num(code[0][1].evaluate(sc)) : 0; return Math.abs(a - b) <= 1e-14 * Math.max(Math.abs(a), Math.abs(b)); } catch (e) { return false; } };
+      const rs = roots(x => { sc.set(v, x); return diff(code[0], sc); }, period, zero);
       if (!rs.length) throw say("No real solution");
       const shown = rs.slice(0, 8).map(fmtN).join(", ") + (rs.length > 8 ? ", …" : "");
       const range = trig ? (C.angle === "deg" ? " (0–360°)" : C.angle === "gra" ? " (0–400ᵍ)" : " (0–2π)") : "";
@@ -134368,12 +134591,14 @@ var SBCALCSKIN = null;
     if (lines.length > 1 && lines.every(x => /=/.test(x))) s = lines.join("; ");
     s = String(s || "").replace(/[​ ]/g, " ");
     s = s.replace(/[×✕⨯·⋅∙]/g, "*").replace(/[÷∶]/g, "/").replace(/[−–—‒﹣]/g, "-").replace(/[＝]/g, "=").replace(/[（]/g, "(").replace(/[）]/g, ")");
+    // a mixed number is a sum: 2½ is (2+1/2), not 2 × 1/2
+    s = s.replace(/(?<![\d.])(\d+)\s?([½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞])/g, (m, n, f) => "(" + n + "+" + VULG[f].slice(1));
     s = s.replace(/π/g, " pi ").replace(/[½⅓⅔¼¾⅕⅖⅗⅘⅙⅚⅛⅜⅝⅞]/g, c => VULG[c]);
     s = s.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺ˣⁿ⁽⁾]+/g, m => "^(" + [...m].map(c => SUPS[c]).join("") + ")");
     if (/°/.test(s)) { deg = true; s = s.replace(/°/g, ""); }
     // √x, √(x), ∛x
     s = s.replace(/([√∛])\s*(\((?:[^()]|\([^()]*\))*\)|[\d.]+|[A-Za-z])/g, (m, r, a) => (r === "√" ? "sqrt" : "cbrt") + (a[0] === "(" ? a : "(" + a + ")"));
-    s = s.replace(/\*\*/g, "^").replace(/\s+/g, " ").trim().replace(/[.?:]+$/, "").trim();
+    s = s.replace(/\*\*/g, "^").replace(/\s+/g, " ").trim().replace(/[.?:]+$/, "").trim().replace(/\s*=$/, "");   // (a worksheet's "7 × 8 =")
     return {s, deg};
   }
   // Is this just math (not a sentence with numbers in it)?
@@ -134397,9 +134622,14 @@ var SBCALCSKIN = null;
     let s = String(tex || "").replace(/\\(left|right|displaystyle|textstyle|,|;|!|quad|qquad)\b|\\[,;! ]/g, " ").replace(/\$/g, "").replace(/&/g, "");
     let out = "", i = 0;
     while (i < s.length) {
-      if (s.startsWith("\\frac", i) || s.startsWith("\\dfrac", i) || s.startsWith("\\tfrac", i)) { i = s.indexOf("frac", i) + 4; while (s[i] === " ") i++; const [a, j] = group(s, i); let k = j; while (s[k] === " ") k++; const [b, l] = group(s, k); const A = texToCalc(a), B = texToCalc(b); if (!A || !B) return ""; const w = x => /^\s*(?:[\d.]+|[A-Za-z])\s*$/.test(x) ? x.trim() : `(${x})`; out += `(${w(A)}/${w(B)})`; i = l; continue; }
+      if (s.startsWith("\\frac", i) || s.startsWith("\\dfrac", i) || s.startsWith("\\tfrac", i)) { i = s.indexOf("frac", i) + 4; while (s[i] === " ") i++; const [a, j] = group(s, i); let k = j; while (s[k] === " ") k++; const [b, l] = group(s, k); const A = texToCalc(a), B = texToCalc(b); if (!A || !B) return ""; const w = x => /^\s*(?:[\d.]+|[A-Za-z])\s*$/.test(x) ? x.trim() : `(${x})`;
+        // a whole number right before a plain fraction is a mixed number: 2½, not 2 × ½
+        const mix = /^\s*\d+\s*$/.test(A) && /^\s*\d+\s*$/.test(B) && Number(A) < Number(B) ? /(?:^|[^\d.A-Za-z)^(]|\()(\d+)\s*$/.exec(out) : null;
+        if (mix) { out = out.slice(0, out.length - /\d+\s*$/.exec(out)[0].length) + `(${mix[1]}+${w(A)}/${w(B)})`; i = l; continue; }
+        out += `(${w(A)}/${w(B)})`; i = l; continue; }
       if (s.startsWith("\\sqrt", i)) { i += 5; while (s[i] === " ") i++; let n = ""; if (s[i] === "[") { const e = s.indexOf("]", i); n = texToCalc(s.slice(i + 1, e)); i = e + 1; } const [a, j] = group(s, i); const A = texToCalc(a); if (!A) return ""; out += n ? `root(${n}, ${A})` : `sqrt(${A})`; i = j; continue; }
-      if (s[i] === "^") { i++; while (s[i] === " ") i++; const [a, j] = group(s, i); const A = texToCalc(a); if (!A) return ""; out += `^(${A})`; i = j; continue; }
+      if (s[i] === "^") { if (/(?:sin|cos|tan|sinh|cosh|tanh|ln|log|exp)\s*$/.test(out)) return "";   // sin²x: the AI reads it
+        i++; while (s[i] === " ") i++; const [a, j] = group(s, i); const A = texToCalc(a); if (!A) return ""; out += `^(${A})`; i = j; continue; }
       if (s[i] === "_") return "";   // subscripts (log bases, indices): left to the AI
       if (s[i] === "{") { const [a, j] = group(s, i); const A = texToCalc(a); if (!A && a.trim()) return ""; out += `(${A})`; i = j; continue; }
       if (s[i] === "\\") {
@@ -134411,7 +134641,9 @@ var SBCALCSKIN = null;
       out += s[i]; i++;
     }
     // sin x → sin(x), sin 2x → sin(2x)
-    out = out.replace(/\b(sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log|exp)\s+(?!\()([\d.]*[A-Za-z]?(?:\^\([^()]*\))?)/g, (m, f, a) => a ? `${f}(${a})` : m);
+    out = out.replace(/\b(sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log|exp)\s+(?!\()([\d.]*\s*pi\b|(?:sqrt|cbrt)\([^()]*\)|[\d.]*(?!pi|sqrt|cbrt|root|sin|cos|tan|ln|log|exp)[A-Za-z]?(?:\^\([^()]*\))?)/g, (m, f, a) => a.trim() ? `${f}(${a.trim()})` : m);
+    // a function with an argument this can't bracket on its own is left to the AI
+    if (/\b(?:sin|cos|tan|asin|acos|atan|sinh|cosh|tanh|ln|log|exp)\b(?!\s*\()/.test(out)) return "";
     return tidy(out).s;
   }
   /*SNIP-END*/
@@ -134441,7 +134673,8 @@ If there's no math in it, set found to false.`;
       if (calc.length === tex.length && calc.length <= 4 && SBCALC.put(calc.join("; "))) { done(); return; }
     }
     // 2. plain math as text
-    const t = tidy(text);
+    // (1,250 as printed; only here, as a comma in the AI's answer separates a function's arguments)
+    const t = tidy(text.replace(/(?<![\d.,])\d{1,3}(?:,\d{3})+(?![\d,])/g, m => m.replace(/,/g, "")));
     if (!tex.length && justMath(t.s) && SBCALC.put(t.s, t.deg ? "deg" : "")) { done(); return; }
     // 3. the AI
     const pic = await pictureOf(r);
@@ -137941,8 +138174,10 @@ const MOCK = (() => {
   // the real exam's question count and minutes, as the student typed them
   function realOf(text){
     const t = String(text || "").toLowerCase();
-    const q = /(\d{1,3})\s*(?:questions?|qs\b|items?|mcqs?|multiple[- ]choice)/.exec(t), h = /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h\b)/.exec(t), m = /(\d{1,3})\s*(?:minutes?|mins?|m\b)/.exec(t);
-    const mins = (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
+    const q = /(\d{1,3})\s*(?:questions?|qs\b|items?|mcqs?|multiple[- ]choice)/.exec(t), h = /(\d+(?:\.\d+)?)(\s+1\/2|\s*½)?\s*(?:hours?|hrs?|h)(?![a-z])/.exec(t), m = /(\d{1,3})\s*(?:minutes?|mins?|m)(?![a-z])/.exec(t);
+    // "1h30" and "1 hr 30": the minutes with no word after them
+    const r = h && !m ? /^\s*(?:and\s+)?(\d{1,2})(?!\s*(?:q|mc|items|multiple|\d|\.\d))(?![\d.])/.exec(t.slice(h.index + h[0].length)) : null;
+    const mins = (h ? (Number(h[1]) + (h[2] ? 0.5 : 0)) * 60 : 0) + (m ? Number(m[1]) : r ? Number(r[1]) : 0);
     return {asked: q ? Number(q[1]) : null, minutes: mins >= 5 && mins <= 300 ? Math.round(mins) : null};
   }
   // the time for a paper of n questions: the real exam's time, or its share when the real exam has more questions (a paper of 20
@@ -138323,11 +138558,14 @@ async function review(qs, o){
 
 let RUN = null;       // the paper being sat: {exId, deckId, quizId, qs, ans, start, minutes, timer, done, res}
 const RUN_LS = "studyboard:mock:run";
-const runSave = () => { try { if (RUN && !RUN.done) localStorage.setItem(RUN_LS, JSON.stringify({exId: RUN.exId, deckId: RUN.deckId, quizId: RUN.quizId, ans: RUN.ans, start: RUN.start, minutes: RUN.minutes})); else localStorage.removeItem(RUN_LS); } catch (e) {} };
+// one paper for each exam (exam id → paper), so starting another exam's leaves this one's answers alone. (An app from before kept a single one.)
+const runAll = () => { try { const r = JSON.parse(localStorage.getItem(RUN_LS) || "null"); return !r || typeof r !== "object" ? {} : r.exId ? {[r.exId]: r} : r; } catch (e) { return {}; } };
+const runPut = (exId, r) => { try { const o = runAll(); if (r) o[exId] = r; else delete o[exId]; if (Object.keys(o).length) localStorage.setItem(RUN_LS, JSON.stringify(o)); else localStorage.removeItem(RUN_LS); } catch (e) {} };
+const runSave = () => { if (RUN) runPut(RUN.exId, RUN.done ? null : {exId: RUN.exId, deckId: RUN.deckId, quizId: RUN.quizId, ans: RUN.ans, start: RUN.start, minutes: RUN.minutes}); };
 const gave = a => Array.isArray(a) ? a.length > 0 : !!String(a || "").trim();
 // the paper being sat, or one whose time ran out while the app was closed: its answers are kept until they're marked (r.over). With
 // nothing answered there's nothing to mark, so that paper counts as not sat yet
-const runLoad = exId => { try { const r = JSON.parse(localStorage.getItem(RUN_LS) || "null"); if (!r || (exId && r.exId !== exId)) return null; const d = state.decks[r.deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === r.quizId), late = Date.now() - r.start - r.minutes * 60000; if (!qz || late > 60 * 864e5 || (late > 0 && !Object.values(r.ans || {}).some(gave))) { localStorage.removeItem(RUN_LS); return null; } return Object.assign(r, {qs: qz.questions, over: late > 0, ms: -late}); } catch (e) { return null; } };
+const runLoad = exId => { try { const r = runAll()[exId]; if (!r) return null; const d = state.decks[r.deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === r.quizId), late = Date.now() - r.start - r.minutes * 60000; if (!qz || late > 60 * 864e5 || (late > 0 && !Object.values(r.ans || {}).some(gave))) { runPut(exId, null); return null; } return Object.assign(r, {qs: qz.questions, over: late > 0, ms: -late}); } catch (e) { return null; } };
 /* Where this exam's mock stands: "running" (its clock runs with the app closed too), "over" (the time ran out before it was handed
    in: the answers are there to mark), "ready" (the newest paper is written and not sat yet), else null */
 function standing(ex){
@@ -153772,15 +154010,16 @@ const AUTOPILOT = (() => {
     const c = changesFor(mv); if (!c || !c.changes.length) { toast("That move no longer fits your plan."); return false; }
     // what was true when it was applied, for "It reports back"
     const base = {min: mv.min != null ? mv.min : undefined, mark: mv.cid ? lastMark(mv.cid) : null, days: c.days, part: mv.part || "", n: c.ids.length};
-    const undo = applyChanges(c.changes, c.label);
+    // however it's undone (the notice, Ctrl+Z or this sheet), Coach forgets it too: it can be applied again and isn't reported on
+    const forget = () => { setCfg({applied: applied().filter(r => !(r.key === key && r.wk === wk))}); if (UNDO && UNDO.key === key && UNDO.wk === wk) UNDO = null; };
+    applyChanges(c.changes, c.label, null, {onUndo: forget}); const step = applyChanges.last;
     record(mv, wk, c.ids, {base, label: c.label, mode: mv.k === "planned" && mv.ids && mv.ids.length ? "move" : "add"});
-    UNDO = {key, wk, undo, label: c.label};
+    UNDO = {key, wk, step, label: c.label};
     return true;
   }
   function undoLast(){
     const u = UNDO; if (!u) return;
-    applyChanges(u.undo, null); UNDO = null;
-    setCfg({applied: applied().filter(r => !(r.key === u.key && r.wk === u.wk))});
+    UNDO = null; u.step.undo();
     toast("Put back the way it was.");
   }
 

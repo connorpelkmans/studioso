@@ -151,7 +151,19 @@
       return j;
     }
   }
+  const PWR = {"²": 2, "³": 3, "⁻¹": -1};
+  // a % followed by + or − is a percent of the 1 before it ("50% + 10" is 10.5), which math.js would read as a remainder unless it's in brackets
+  function pctGroup(s){
+    for (let k = 0; (k = s.indexOf("%", k)) >= 0; k++) {
+      if (!/[+-]/.test(s[k + 1] || "")) continue;
+      let d = 0, a = k; for (; a > 0; a--) { const c = s[a - 1]; if (c === ")") d++; else if ((c === "(" || c === ",") && d === 0) break; else if (c === "(") d--; }
+      s = s.slice(0, a) + "(" + s.slice(a, k + 1) + ")" + s.slice(k + 1); k += 2;
+    }
+    return s;
+  }
   function toMath(tokens){
+    // x² x³ x⁻¹ pressed one after another each act on what's before them, left to right (math.js's own ^ goes right to left)
+    const run = []; tokens.forEach(t => { const p = run[run.length - 1], e = PWR[t.d]; if (e && p && (p.pw || PWR[p.d])) { const pw = e * (p.pw || PWR[p.d]); run[run.length - 1] = {d: "", pw, m: `^(${pw})`}; } else run.push(t); }); tokens = run;
     // an unknown next to a letter, number or bracket multiplies (xy, x2, x(1+x)), which math.js would read as a name or a call
     let s = tokens.map((t, k) => (k && tokens[k - 1].v && /^[\w(.]/.test(t.m) ? "*" : "") + t.m).join("");
     // ×10ˣ: 2ᴇ-3 is one number, 2×10⁻³
@@ -159,7 +171,7 @@
     // π next to a number or bracket multiplies (π2, π(2), 2π3), as math.js would otherwise read pi(2) as a call
     s = s.replace(/pi(?=[\d.(A-Za-z_])/g, "pi*");
     // % before a number is percent of it ("50%200" is 100), not math.js's remainder (which would give 50)
-    s = s.replace(/%(?=[\d.(A-Za-z_])/g, "%*");
+    s = pctGroup(s.replace(/%(?=[\d.(A-Za-z_])/g, "%*").replace(/(\d+\.?\d*|\.\d+)%(?=\^)/g, "($1%)"));
     for (let n = 0, k; n < 40 && (k = s.search(/[⒞⒫⒭]/)) >= 0; n++) {
       let a = -1; for (let p = 0; p < k && a < 0; p++) if ((p === 0 || !/[\w.]/.test(s[p - 1])) && opndEnd(s, p) === k) a = p;
       const b = opndEnd(s, k + 1); if (a < 0 || b < 0) throw new Error("Syntax");
@@ -225,29 +237,34 @@
   const tidy = r => { r = Number(r.toPrecision(12)); const k = Math.round(r); return Math.abs(r - k) < 1e-9 * Math.max(1, Math.abs(r)) ? k : r; };
   const say = m => Object.assign(new Error(m), {say: m});
   // Every real root of f: sign changes and touching zeros over a wide range (one turn for trig equations)
-  function roots(f, period){
-    const xs = [];
+  function roots(f, period, zero){
+    const xs = [], BIG = 1.0001e7;
     if (period) for (let i = 0; i <= 3600; i++) xs.push(period * i / 3600);
-    else { xs.push(0); for (let k = -9; k <= 7; k += 1 / 240) { const a = Math.pow(10, k); xs.push(a, -a); } xs.sort((a, b) => a - b); }
+    else { xs.push(0); for (let k = -9; k <= 15; k += 1 / 240) { const a = Math.pow(10, k); xs.push(a, -a); } xs.sort((a, b) => a - b); }
     const F = x => { try { const y = f(x); return typeof y === "number" && isFinite(y) ? y : NaN; } catch (e) { return NaN; } };
     const ys = xs.map(F), out = [];
-    const ok = r => { const y = F(r); return !Number.isNaN(y) && Math.abs(y) <= 1e-7 * Math.max(1, Math.abs(r)); };
+    // past ten million, rounding alone can make two sides look equal (√(x²+1) = x): a root there has to cross zero, with the same slope close up and further out
+    const slope = (r, h) => (F(r * (1 + h)) - F(r * (1 - h))) / (2 * h * r);
+    const real = r => { if (Math.abs(r) <= BIG) return true; const a = F(r * 1.001), b = F(r * 0.999); if (!(a * b < 0)) return false; const s = [1e-4, 1e-3, 1e-2].map(h => slope(r, h)); return s.every(v => isFinite(v) && Math.abs(v / s[0] - 1) < 0.05); };
+    const ok = r => { const y = F(r); return !Number.isNaN(y) && Math.abs(y) <= 1e-7 * Math.max(1, Math.abs(r)) && real(r); };
     for (let i = 0; i < xs.length; i++) {
       const y = ys[i]; if (Number.isNaN(y)) continue;
-      if (y === 0) { out.push(xs[i]); continue; }
+      if (y === 0) { if (real(xs[i])) out.push(xs[i]); continue; }
       const y2 = ys[i + 1];
       if (i + 1 < xs.length && !Number.isNaN(y2) && y2 !== 0 && (y < 0) !== (y2 < 0)) {
         let a = xs[i], b = xs[i + 1], fa = y;
         for (let k = 0; k < 200; k++) { const m = (a + b) / 2; if (m === a || m === b) break; const fm = F(m); if (Number.isNaN(fm)) break; if (fm === 0) { a = b = m; break; } if ((fm < 0) === (fa < 0)) { a = m; fa = fm; } else b = m; }
         const r = (a + b) / 2; if (ok(r)) out.push(r);
-      } else if (i > 0 && i + 1 < xs.length && !Number.isNaN(ys[i - 1]) && !Number.isNaN(y2) && Math.abs(y) <= Math.abs(ys[i - 1]) && Math.abs(y) <= Math.abs(y2) && (y < 0) === (y2 < 0) && (y < 0) === (ys[i - 1] < 0)) {
+      } else if (i > 0 && i + 1 < xs.length && Math.abs(xs[i]) <= BIG && !Number.isNaN(ys[i - 1]) && !Number.isNaN(y2) && Math.abs(y) <= Math.abs(ys[i - 1]) && Math.abs(y) <= Math.abs(y2) && (y < 0) === (y2 < 0) && (y < 0) === (ys[i - 1] < 0)) {
         // a zero the curve only touches, like (x−2)² = 0
         let a = xs[i - 1], b = xs[i + 1]; const g = x => Math.abs(F(x)), R = (Math.sqrt(5) - 1) / 2;
         for (let k = 0; k < 200 && b - a > 1e-15 * Math.max(1, Math.abs(a)); k++) { const c = b - R * (b - a), d = a + R * (b - a); if (g(c) < g(d)) b = d; else a = c; }
-        const r = (a + b) / 2; if (Math.abs(F(r)) <= 1e-9 * Math.max(1, Math.abs(r))) out.push(r);
+        const r = (a + b) / 2, y0 = Math.abs(F(r)); if (y0 <= 1e-9 * Math.max(1, Math.abs(r)) && y0 <= 1e-6 * Math.min(Math.abs(ys[i - 1]), Math.abs(y2))) out.push(r);   // (far nearer zero than its neighbours, not just small)
       }
     }
-    const uniq = []; out.map(tidy).sort((a, b) => a - b).forEach(r => { if (!uniq.length || Math.abs(r - uniq[uniq.length - 1]) > 1e-7 * Math.max(1, Math.abs(r))) uniq.push(r); });
+    // an answer smaller than 10⁻⁹ is kept (a charge, a mass), unless 0 fits as well and it's only rounding
+    const small = r => Math.abs(r) < 1e-9 && r !== 0 && !(zero && zero());
+    const uniq = []; out.map(r => small(r) ? Number(r.toPrecision(12)) : tidy(r)).sort((a, b) => a - b).forEach(r => { if (!uniq.length || Math.abs(r - uniq[uniq.length - 1]) > 1e-7 * (small(r) ? Math.abs(r) : Math.max(1, Math.abs(r)))) uniq.push(r); });
     return period ? uniq.filter(r => r >= 0 && r < period - 1e-9 * period) : uniq;
   }
   // Newton's method for a system, from several starting points; each distinct answer is kept
@@ -256,18 +273,21 @@
     for (let k = 0; k < 24; k++) starts.push(Array.from({length: n}, (_, j) => Math.sin(k * 12.9898 + j * 78.233) * 10 * (1 + k % 4)));
     const solveLin = (A, b) => { const m = A.map((r, i) => r.concat([b[i]])); for (let c = 0; c < n; c++) { let p = c; for (let r = c + 1; r < n; r++) if (Math.abs(m[r][c]) > Math.abs(m[p][c])) p = r; if (Math.abs(m[p][c]) < 1e-14) return null; [m[c], m[p]] = [m[p], m[c]]; for (let r = 0; r < n; r++) if (r !== c) { const f = m[r][c] / m[c][c]; for (let k = c; k <= n; k++) m[r][k] -= f * m[c][k]; } } return m.map((r, i) => r[n] / r[i]); };
     for (const s0 of starts) {
-      let x = s0.slice(), good = false;
+      let x = s0.slice(), good = null, best = Infinity;
       for (let it = 0; it < 80; it++) {
         let fx; try { fx = F(x); } catch (e) { break; } if (fx.some(v => !isFinite(v))) break;
-        if (Math.max(...fx.map(Math.abs)) < 1e-11) { good = true; break; }
+        // close enough; a step or two more while it's still getting closer, so answers as small as 10⁻¹⁹ aren't left at 0
+        const e = Math.max(...fx.map(Math.abs)); if (good && e > best / 2) break;
+        if (e < 1e-11) { good = x; best = e; if (e === 0) break; } else if (good) break;
         const J = []; for (let j = 0; j < n; j++) { const h = 1e-7 * Math.max(1, Math.abs(x[j])), x2 = x.slice(); x2[j] += h; let f2; try { f2 = F(x2); } catch (e) { f2 = null; } if (!f2) break; f2.forEach((v, i) => { (J[i] = J[i] || [])[j] = (v - fx[i]) / h; }); }
         if (J.length !== n) break;
         const dx = solveLin(J, fx.map(v => -v)); if (!dx) break;
         x = x.map((v, j) => v + dx[j]);
       }
       if (!good) continue;
-      const r = x.map(tidy);
-      if (!sols.some(s => s.every((v, j) => Math.abs(v - r[j]) <= 1e-7 * Math.max(1, Math.abs(v))))) sols.push(r);
+      // a very small answer is kept, unless it's rounding next to the others
+      const big = Math.max(...good.map(Math.abs)), r = good.map(v => Math.abs(v) < 1e-9 && Math.abs(v) > 1e-13 * big ? Number(v.toPrecision(12)) : tidy(v)), near = Math.min(1, big || 1);
+      if (!sols.some(s => s.every((v, j) => Math.abs(v - r[j]) <= 1e-7 * Math.max(near, Math.abs(v))))) sols.push(r);
       if (sols.length >= 4) break;
     }
     return sols;
@@ -298,7 +318,9 @@
     if (vars.length === 1 && parts.length === 1) {
       const v = vars[0], sc = new Map(base), trig = nodes[0].some(n => trigOn(n, v));
       const period = trig ? (C.angle === "deg" ? 360 : C.angle === "gra" ? 400 : 2 * Math.PI) : 0;
-      const rs = roots(x => { sc.set(v, x); return diff(code[0], sc); }, period);
+      // whether 0 fits, to rounding: the two sides at 0 differ by no more than their own last digits
+      const zero = () => { try { sc.set(v, 0); const a = num(code[0][0].evaluate(sc)), b = code[0][1] ? num(code[0][1].evaluate(sc)) : 0; return Math.abs(a - b) <= 1e-14 * Math.max(Math.abs(a), Math.abs(b)); } catch (e) { return false; } };
+      const rs = roots(x => { sc.set(v, x); return diff(code[0], sc); }, period, zero);
       if (!rs.length) throw say("No real solution");
       const shown = rs.slice(0, 8).map(fmtN).join(", ") + (rs.length > 8 ? ", …" : "");
       const range = trig ? (C.angle === "deg" ? " (0–360°)" : C.angle === "gra" ? " (0–400ᵍ)" : " (0–2π)") : "";

@@ -283,6 +283,9 @@ SBLEDGER = (() => {
     } catch (e) { return 0; }
   }
   const rangeOf = b => availRange(b.s, b.e);
+  // An exam's "Study for" block is kept under the exam (blocksOf), but it isn't the exam: Done means the studying was done
+  const isStudy = b => b.id === XS_ID + b.h;
+  const nameOf = (b, t) => (isStudy(b) ? "Study for " : "") + t.title;
   const timerOn = id => { try { return pomo.taskId === id && (pomo.running || pomo.left > 0); } catch (e) { return false; } };
 
   /* -- Does the answer matter? "Did Some" on this block against the plan as it stands (01-board.js planIf) */
@@ -325,7 +328,7 @@ SBLEDGER = (() => {
   function chipHtml(c){
     const b = find(c.date, c.k), t = b && state.tasks[b.h]; if (!b || !t) return "";
     const today = c.date === studyDay().date;
-    return `<span class="acc-q">Did you get to&nbsp;<span class="acc-t">“${esc(cut(t.title, 30))}”</span>?<span class="acc-sub">Planned ${esc(rangeOf(b))}${today ? "" : " on " + esc(fmtDate(c.date))}</span></span>`
+    return `<span class="acc-q">Did you get to&nbsp;<span class="acc-t">“${esc(cut(nameOf(b, t), 30))}”</span>?<span class="acc-sub">Planned ${esc(rangeOf(b))}${today ? "" : " on " + esc(fmtDate(c.date))}</span></span>`
       + `<span class="acc-opts led-opts"><button type="button" class="acc-opt" data-act="led-ans" data-v="done">Done</button><button type="button" class="acc-opt" data-act="led-ans" data-v="some"><span class="acc-l">Did Some</span><span class="acc-tm">${esc(fmtMins(LEDGER.credit(b)))}</span></button><button type="button" class="acc-opt" data-act="led-ans" data-v="no">Not Yet</button></span>`
       + `<button type="button" class="acc-x" data-act="acc-dismiss" aria-label="Dismiss">${X}</button>`;
   }
@@ -336,13 +339,13 @@ SBLEDGER = (() => {
     const t = state.tasks[b.h], A = acc();
     if (A && A.chip() && A.chip().kind === "block") A.hideChip();
     if (!t) { setBlock(date, k, {o: "gone"}); return false; }
-    if (v === "done") {
+    if (v === "done" && !isStudy(b)) {
       setBlock(date, k, {o: "done", how: "said"});
       if (t.status !== "done") toggleTask(t.id, document.body);
-    } else if (v === "some") {
+    } else if (v === "some" || v === "done") {
       const m = LEDGER.credit(b);
-      setBlock(date, k, {o: "some", m});
-      if (A) { selfLog = true; try { A.logTime(t.id, m, "log", `Logged ${fmtMins(m)} on ${cut(t.title, 28)}, planned ${rangeOf(b)}`, Math.min(Date.now(), atMs(date, b.e)), date); } finally { selfLog = false; } }
+      setBlock(date, k, v === "done" ? {o: "done", how: "said", m} : {o: "some", m});
+      if (A) { selfLog = true; try { A.logTime(t.id, m, "log", `Logged ${fmtMins(m)} on ${cut(nameOf(b, t), 28)}, planned ${rangeOf(b)}`, Math.min(Date.now(), atMs(date, b.e)), date); } finally { selfLog = false; } }
     } else if (v === "no") {
       setBlock(date, k, {o: "no"});
       if (!(o && o.quiet)) toast(LEDGER.stuck(slipsOf(t.id)) ? `Okay. ${cut(t.title, 28)} keeps slipping, so Do This Next has another way to start it.` : `Okay. ${cut(t.title, 28)} stays in your plan.`);
@@ -369,7 +372,7 @@ SBLEDGER = (() => {
     const b = x.b, t = x.t, open = LEDGER.unanswered(b) && t.status !== "done" && sdPassed(b);
     const label = b.o === "worked" ? (b.m > 0 ? `${fmtMins(b.m)} tracked` : "Worked on") : !b.o && !sdPassed(b) ? "Just ended" : LABEL[b.o || ""];
     const attrs = open ? `data-act="led-ask" data-day="${esc(o.date)}" data-k="${esc(LEDGER.keyOf(b))}"` : gtOpenAttrs(t);
-    return `<button type="button" class="dtl-c past pb pb-${LEDGER.WORK[b.o] ? "yes" : b.o === "no" || b.o === "none" ? "no" : "ask"}" ${attrs} data-s="${b.s}" data-e="${b.e}" style="--c:${esc(colorOf(t.courseId))};--cb:${esc(courseSolid(colorOf(t.courseId)))};--m:${b.e - b.s}"${o.at} aria-label="${esc(t.title)}, planned ${esc(o.when)}: ${esc(label)}"><span class="dtl-t">${dtlWhen(o.when)}</span><b class="dtl-n">${esc(t.title)}</b><span class="dtl-m"><span class="pb-st">${esc(label)}</span></span></button>`;
+    return `<button type="button" class="dtl-c past pb pb-${LEDGER.WORK[b.o] ? "yes" : b.o === "no" || b.o === "none" ? "no" : "ask"}" ${attrs} data-s="${b.s}" data-e="${b.e}" style="--c:${esc(colorOf(t.courseId))};--cb:${esc(courseSolid(colorOf(t.courseId)))};--m:${b.e - b.s}"${o.at} aria-label="${esc(nameOf(b, t))}, planned ${esc(o.when)}: ${esc(label)}"><span class="dtl-t">${dtlWhen(o.when)}</span><b class="dtl-n">${esc(nameOf(b, t))}</b><span class="dtl-m"><span class="pb-st">${esc(label)}</span></span></button>`;
   }
   const sdPassed = b => LEDGER.passed(b, studyDay().now);
 
@@ -419,9 +422,9 @@ SBLEDGER = (() => {
     dayOf(date).b.forEach(b => {
       const t = state.tasks[b.h];
       if (!t || t.status === "done" || !LEDGER.unanswered(b) || (date === sd.date && !sd.past && b.e > sd.now) || timerOn(b.h)) return;
-      const r = by.get(b.h) || {h: b.h, title: t.title, courseId: t.courseId || "", keys: [], ranges: [], min: 0, v: ""};
+      const xs = isStudy(b), rk = xs ? b.id : b.h, r = by.get(rk) || {h: b.h, xs, title: nameOf(b, t), courseId: t.courseId || "", keys: [], ranges: [], min: 0, v: ""};
       r.keys.push(LEDGER.keyOf(b)); r.ranges.push(rangeOf(b)); r.min += LEDGER.credit(b); if (LEDGER.guess(b)) r.v = "some";
-      by.set(b.h, r);
+      by.set(rk, r);
     });
     return [...by.values()].map(r => Object.assign(r, {min: Math.min(180, r.min)}));
   }
@@ -439,8 +442,8 @@ SBLEDGER = (() => {
     if (!on() || demo()) return [];
     const sd = studyDay(new Date(now)), date = sd.date;
     return LEDGER.checkins(dayOf(date), {date, ok: b => { const t = state.tasks[b.h]; return !!t && t.status !== "done" && t.remind !== "off" && !timerOn(b.h); }}).map(c => {
-      const t = state.tasks[c.h];
-      return {id: c.id, at: atMs(date, c.atMin), title: `Did you get to ${cut(t.title, 60)}?`, body: `Planned ${availRange(c.s, c.e)}. Tap to say how it went.`, taskId: c.h, kind: "checkin"};
+      const t = state.tasks[c.h], b = find(date, c.h + "@" + c.s) || c;
+      return {id: c.id, at: atMs(date, c.atMin), title: `Did you get to ${cut(nameOf(b, t), 60)}?`, body: `Planned ${availRange(c.s, c.e)}. Tap to say how it went.`, taskId: c.h, kind: "checkin"};
     });
   }
   const isCheckin = rid => !!LEDGER.parseId(rid);

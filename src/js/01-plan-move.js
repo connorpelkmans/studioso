@@ -41,20 +41,35 @@ const PLAN_MOVE = (() => {
     return true;
   }
   const overlaps = (p, s, e) => p.e > p.s && p.s < e && p.e > s;
+  // The pins behind the block drawn at s0..e0: the ones there, else (a class or event added since pushed the block off its pin, see
+  // availPlan) the ones that something fixed now covers
+  function pinsUnder(id, l, date, s0, e0){
+    const on = l.filter(p => p.date === date && overlaps(p, s0, e0)); if (on.length) return on;
+    const c = ctx(id), sl = ((c.F && c.F.avail && c.F.avail.slots) || []).find(x => x.id === id && x.pin && x.s === s0); if (!sl) return [];
+    const fx = c.fixed.filter(f => f.kind !== "pin");
+    return l.filter(p => p.date === date && fx.some(f => overlaps(p, f.s, f.e)));
+  }
   // Pin block [s0, e0) of item id at s..e today (replacing the pins it had there, and a "moved off today" pin)
   function moveTo(id, s0, e0, s, e, label){
     const date = ctx(id).date;
-    return savePins(id, l => l.filter(p => p.date !== date || !(overlaps(p, s0, e0) || (p.s === 0 && p.e === 0))).concat([{date, s, e}]), label);
+    return savePins(id, l => { const old = pinsUnder(id, l, date, s0, e0); return l.filter(p => p.date !== date || !(old.includes(p) || (p.s === 0 && p.e === 0))).concat([{date, s, e}]); }, label);
   }
   // Let Studyboard Pick: the block's pin goes and the planner places it again
   function unpin(id, s0, e0){
     const date = ctx(id).date, t = titleOf(id);
-    return savePins(id, l => l.filter(p => p.date !== date || !overlaps(p, s0, e0)), `Studyboard will pick the time for ${t}`);
+    return savePins(id, l => { const old = pinsUnder(id, l, date, s0, e0); return l.filter(p => !old.includes(p)); }, `Studyboard will pick the time for ${t}`);
   }
   // Tomorrow: nothing for it today, and a pinned block tomorrow at the free time nearest the same time of day (when one fits)
   function tomorrow(id, len, s0){
     const date = ctx(id).date, nd = addDays(date, 1), t = titleOf(id);
-    let w = null; try { const r = availFreeDay(nd, null); if (!r.none) w = AVAIL.snap(s0 == null ? r.ws : s0, len, r.busy, r.ws, r.we); } catch (e) {}
+    const x = itemOf(id), host = x && planPinHost(x.t);
+    let w = null;
+    try {
+      const r = availFreeDay(nd, null), busy = (r.busy || []).slice();
+      // other tasks' blocks already pinned there keep their time
+      tasksArr().forEach(o => { if (o.status !== "done" && !(host && o.id === host.id)) (o.pins || []).forEach(p => { if (p.date === nd && p.e > p.s) busy.push({s: p.s, e: p.e}); }); });
+      if (!r.none) w = AVAIL.snap(s0 == null ? r.ws : s0, len, busy, r.ws, r.we);
+    } catch (e) {}
     const add = [{date, s: 0, e: 0}].concat(w ? [{date: nd, s: w.s, e: w.s + len}] : []);
     return savePins(id, l => l.filter(p => p.date !== date && !(w && p.date === nd && overlaps(p, w.s, w.s + len))).concat(add),
       w ? `Moved ${t} to tomorrow, ${availRange(w.s, w.s + len)}` : `Moved ${t} to tomorrow`);

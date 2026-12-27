@@ -8480,8 +8480,9 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   function acSpan(w){
     if (w.allDay) { const end = acAdd(acDay(w.endDate) && w.endDate > w.date ? w.endDate : w.date, 1); return {s: "D" + w.date, e: "D" + end}; }
     const sMs = acLocal(w.date, w.start);
-    let eMs = w.end ? acLocal(w.date, w.end) : sMs + 30 * 6e4;
-    if (eMs <= sMs) eMs = w.end ? acLocal(acAdd(w.date, 1), w.end) : sMs + 30 * 6e4;
+    const end = w.end && w.end !== w.start ? w.end : "";   // (due at 11:59 PM, it has no room to end later: half an hour, not a day)
+    let eMs = end ? acLocal(w.date, end) : sMs + 30 * 6e4;
+    if (eMs <= sMs) eMs = end ? acLocal(acAdd(w.date, 1), end) : sMs + 30 * 6e4;
     return {s: "T" + sMs, e: "T" + eMs, sMs, eMs};
   }
   const acHash = w => { const sp = acSpan(w); return acHex(JSON.stringify([w.title, w.where || "", w.note || "", !!w.busy, sp.s, sp.e]), 16); };
@@ -8489,7 +8490,8 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   function acWall(x){
     if (x.s[0] === "D") { const d = x.s.slice(1), e = x.e[0] === "D" ? acAdd(x.e.slice(1), -1) : d; return e > d ? {allDay: true, date: d, endDate: e} : {allDay: true, date: d}; }
     const a = acWallOf(+x.s.slice(1)), b = acWallOf(+x.e.slice(1));
-    return {allDay: false, date: a.date, start: a.time, end: b.date === a.date ? b.time : "23:59"};
+    // (a night shift keeps its end: one before the start is the next morning, as in acSpan)
+    return {allDay: false, date: a.date, start: a.time, end: b.date === a.date || (+x.e.slice(1) - +x.s.slice(1) < 864e5 && b.time < a.time) ? b.time : "23:59"};
   }
   const acSpanDate = s => s && s[0] === "D" ? s.slice(1) : s && s[0] === "T" ? acWallOf(+s.slice(1)).date : "";
   const AC_KEY = /^[tme]:[A-Za-z0-9_.:|-]{1,190}$/;
@@ -8504,7 +8506,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
     const id = "can" + acHex("apple|new|" + (x.ext || x.id), 20), title = String(x.title || "").replace(/\s+/g, " ").trim().slice(0, 120) || "Event", where = String(x.where || "").replace(/\s+/g, " ").trim().slice(0, 120);
     const ev = {id, title, where, date: sp.date, allDay: sp.allDay};
     if (sp.allDay) { if (sp.endDate && sp.endDate <= acAdd(sp.date, 30)) ev.endDate = sp.endDate; }
-    else { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); ev.start = sp.start; ev.end = sp.end && m(sp.end) > m(sp.start) ? sp.end : (v => `${acP2(Math.floor(v / 60))}:${acP2(v % 60)}`)(Math.min(1439, m(sp.start) + 60)); }
+    else { const m = t => +t.slice(0, 2) * 60 + +t.slice(3, 5); ev.start = sp.start; ev.end = sp.end && sp.end !== sp.start ? sp.end : (v => `${acP2(Math.floor(v / 60))}:${acP2(v % 60)}`)(Math.min(1439, m(sp.start) + 60)); }
     const w = {k: "e:" + id + ":" + sp.date, title, date: sp.date, endDate: ev.endDate, allDay: ev.allDay, start: ev.start, end: ev.end, busy: !ev.allDay, where, note: ""};
     return {ev, k: w.k, row: {id: x.id, h: AC_ADOPTED + acHash(w), s: x.s, e: x.e}};
   }
@@ -8885,7 +8887,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
         batch.set("task:" + t.id, t); moved.push({title: t.title, when: `${fmtShort(ch.date)}${t.time ? ", " + fmtTime(t.time) : ""}`});
       } else if (ref.kind === "meet") {
         const c = get("course", ref.id); if (!c) return;
-        c.meetMoves = Object.assign({}, c.meetMoves || {}, {[ref.key]: {date: ch.date, start: ch.start || "", end: ch.end || ""}});
+        c.meetMoves = Object.assign({}, c.meetMoves || {},  {[ref.key]: {date: ch.date, start: ch.start || "", end: ch.start && ch.end && ch.end <= ch.start ? "23:59" : ch.end || ""}});
         batch.set("course:" + c.id, c); moved.push({title: courseLabel(c), when: `${fmtShort(ch.date)}${ch.start ? ", " + fmtTime(ch.start) : ""} (this week)`});
       } else {
         const e = get("event", ref.id); if (!e) return;
