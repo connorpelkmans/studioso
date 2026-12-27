@@ -87,3 +87,18 @@
 .sch-legend .k-event::before{background:color-mix(in srgb,var(--accent) 16%,var(--surface));border-left:4px solid var(--accent)}
 .sch-legend .sch-exam::before{background:color-mix(in srgb,var(--late) 14%,var(--surface));border-left:4px solid var(--late)}
 .sch-legend .k-av::before{background:color-mix(in srgb,var(--c) 20%,var(--surface));border:0;border-left:4px solid var(--c)}
+
+/* 18. Today looks the same on every calendar and list: its number in a blue pill. (--accent-ink is the text colour each theme sets for its
+   own accent: white by day, dark on the lighter blue at night.) A day picker fills the picked day's whole tile instead, so today's
+   pill still shows when another day is picked, and sits inside the tile when today is the picked one */
+#view :is(.sch-head.is-today .sch-dn b,.sch-pills .is-today b,.day.is-today .num,.tl-d.is-today b,.cls-row.is-today .cls-date b),
+.av-cal-g .is-today b{background:var(--accent)!important;color:var(--accent-ink)!important;border-radius:999px!important}
+.tl-d.is-today{color:var(--accent)}
+.sch-pills button.is-today b,.av-cal-g .is-today b{min-width:1.9em;padding:1px 6px;text-align:center}
+.sch-pills button.is-today b{margin-block:-1px}
+.av-cal-g .is-today b{display:inline-block}
+@media (max-width:899px){#view .day.is-today .num{min-width:24px;padding:0 6px;text-align:center}}
+.cls-row.is-today,.lf-tile.is-today{border-color:color-mix(in srgb,var(--accent) 60%,var(--line));box-shadow:0 0 0 1px color-mix(in srgb,var(--accent) 30%,transparent)}
+.cls-row.is-today .cls-date{background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
+.cls-row.is-today .cls-date b{min-width:30px;padding:3px 5px;text-align:center}
+.cls-row.is-today .cls-pill{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
