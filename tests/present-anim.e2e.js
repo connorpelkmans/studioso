@@ -127,13 +127,24 @@ const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) process
   st = await stage(); ok(st.i === 1 && st.k === 0, "after its last page, the next slide");
   ok(/Skip · adds 1:30/.test(await p.textContent("#prVChip")) && await p.locator('#prVChip a[href*="youtube.com"]').count() === 1, "the link's chip opens it or skips it");
   await p.screenshot({path: OUT + "-pdf.png"});
-  await p.keyboard.press("Escape"); await p.waitForTimeout(300);
-  await p.click('#prStage [data-act="pr-end"]').catch(() => {}); await p.waitForTimeout(1200); await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+  // a clicker's double press at the end: one run is saved, not two
+  await p.click('#prVChip [data-act="pr-vskip"]'); await p.waitForTimeout(1200); await p.evaluate(() => { const d = () => window.dispatchEvent(new KeyboardEvent("keydown", {key: "PageDown", bubbles: true})); d(); d(); setTimeout(d, 15); });
+  await p.waitForFunction(() => !window.SBPRESENT.px.stage(), null, {timeout: 15000}).catch(() => {}); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => { const x = window.SBPRESENT.list().find(q => q.name === "Sleep PDF"); return x.runs.length; }) === 1, "pressing twice at the end saves the run once");
+  await p.keyboard.press("Escape"); await p.waitForTimeout(400);
+  // Replace Slides with the next version: its build-up pages and videos come along too
+  const swap = (name, file) => p.evaluate(async ([name, u8]) => { const x = window.SBPRESENT.list().find(q => q.name === name); await window.SBPRESENT.replaceSlides(x, new Uint8Array(u8), "new" + (u8[0] === 0x25 ? ".pdf" : ".pptx")); return {slides: x.slides, pages: x.pages, vids: Object.fromEntries(Object.entries(x.vids || {}).map(([k, v]) => [k, v.map(y => y.kind + ":" + y.dur)]))}; }, [name, [...fs.readFileSync(file)]]);
+  let sw = await swap("Sleep PDF", pdfPath);
+  ok(sw.slides === 2 && String(sw.pages) === "3,1" && JSON.stringify(sw.vids) === '{"1":["link:90"]}', "Replace Slides keeps build-up pages together, and the length you typed for the video: " + JSON.stringify(sw));
+  sw = await swap("Sleep Talk", FX + "/present-anim.pptx");
+  ok(sw.slides === 6 && /"2":\["file:3"\]/.test(JSON.stringify(sw.vids)) && /"4":\["manual:120"\]/.test(JSON.stringify(sw.vids)), "and a PowerPoint's own videos, with the one added by hand: " + JSON.stringify(sw));
   // the build-up pages can be shown one by one again
   await p.evaluate(() => { const x = window.SBPRESENT.list().find(q => q.name === "Sleep PDF"); window.SBPRESENT.open(x.id); }); await p.waitForSelector("#prStage .pr-play", {timeout: 15000}); await p.waitForTimeout(400);
   await p.click('[data-act="pr-plan"]'); await p.waitForSelector('[data-act="pr-pages"]'); await p.click('[data-act="pr-pages"]'); await p.waitForTimeout(800);
   ok(await p.locator(".pr-th").count() === 4 && await p.evaluate(() => window.SBPRESENT.list().find(q => q.name === "Sleep PDF").slides) === 4, "Show Every Page makes each page a slide again");
   ok(await p.evaluate(() => Object.keys(window.SBPRESENT.list().find(q => q.name === "Sleep PDF").vids).join()) === "3", "the video moves with its page (slide 4)");
+  sw = await swap("Sleep PDF", pdfPath);
+  ok(sw.slides === 4 && !sw.pages && JSON.stringify(sw.vids) === '{"3":["link:90"]}' && await p.evaluate(() => !!window.SBPRESENT.list().find(q => q.name === "Sleep PDF").pagesAuto), "pages shown one by one stay that way in the next version, and can be put together again: " + JSON.stringify(sw));
   // sharing a PowerPoint with a group leaves its videos out (they'd use the sharer's storage); the slides still open
   const slim = await p.evaluate(async () => { const x = window.SBPRESENT.list().find(q => q.name === "Sleep Talk"), b = await window.SBPRESENT.px.get("deck:" + x.id), G = window.SBPRESENT._groups;
     const m = await G.mediaBytes(b), sl = await G.slimPptx(b), r = await window.SBOFFICE.render(sl, "x.pptx"); return {full: b.byteLength, media: m, slim: sl.byteLength, pages: r.pages.length, hasVid: /ppt\/media\/media1\.webm/.test(new TextDecoder("latin1").decode(sl))}; });
