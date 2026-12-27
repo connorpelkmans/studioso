@@ -65,6 +65,18 @@ const PAIRS = [["fnink", ["fn1", "fn2"], "function keys"], ["fnink", ["md1", "md
   }
   ok(!failures.length, "every label in every theme is readable:\n  " + failures.join("\n  "));
   console.log(`ok - every label in ${ids.length} themes is at least 4.5:1, also on the patterns`);
+  // the drawn calculators (99-calculator-art*.js): every part of every drawing is there and is a sound picture
+  const art = await page.evaluate(() => { const bad = [], ids = Object.keys(window.SBCALCART.ART), need = ["rim", "frame", "frieze", "nm", "op", "fn", "dl", "sh", "eq", "foot"], known = window.SBCALCSKIN.ids().concat("cityofgold", "dragonpeak", "atlantis");   // (the founder and early access themes are listed only for people who have them)
+    for (const id of ids) { let a; try { a = window.SBCALCART.ART[id](); } catch (e) { bad.push(`${id}: ${e.message}`); continue; }
+      if (!known.includes(id)) bad.push(`${id}: no such theme`);
+      for (const k of need) if (!a[k]) bad.push(`${id}: no ${k}`);
+      for (const [k, u] of Object.entries(a)) { const x = decodeURIComponent(String(u).replace(/^url\(["']?data:image\/svg\+xml[^,]*,/, "").replace(/["']?\)$/, ""));
+        if (!window.SBCALCART.PARTS.includes(k)) bad.push(`${id}: ${k} is no part`);
+        if (/NaN|undefined|Infinity/.test(x)) bad.push(`${id}: a broken number in ${k}`);
+        const d = new DOMParser().parseFromString(x, "image/svg+xml"); if (d.querySelector("parsererror") || d.documentElement.nodeName !== "svg") bad.push(`${id}: ${k} is not a sound picture`); } }
+    return {bad, n: ids.length}; });
+  ok(!art.bad.length, "every drawing is sound:\n  " + art.bad.join("\n  ")); ok(art.n >= 72, `every illustrated theme has a drawn calculator (${art.n})`);
+  console.log(`ok - ${art.n} drawn calculators`);
   ok(!errs.length, "no page errors: " + errs.join(" | "));
   await browser.close(); server.close();
   console.log(`calculator-themes.e2e.js: ${n} checks passed`);

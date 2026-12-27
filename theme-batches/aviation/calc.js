@@ -1,0 +1,4 @@
+  DESIGN.aviation = {body: "#3a5f63", fn: "#223c40", md: "#2c4c50", nm: "#f3ead2", op: "#f0b264", dl: "#c4491c", eq: "#1b2b2e", sh: "#f2b45c", lcd: "#101617", lcdink: "#ffb650", glow: "none", frame: "#16272a", alt: "#f5cf94", brand: "#f3ead2", brand2: "#f2b45c"};
+  M.airliner = s => (t, a) => `<path transform='scale(${s})' d='M0-12C1.4-11 1.8-8.6 1.8-6.4V-2.8L12 3V5.4L1.8 2.6V7.4L5 10V11.8L0 10.4-5 11.8V10L-1.8 7.4V2.6L-12 5.4V3L-1.8-2.8V-6.4C-1.8-8.6-1.4-11 0-12Z' ${F(t, a)}/>`;
+  M.dial = r => (t, a) => `<g fill='none' ${ST(t, a)} stroke-width='1.5' stroke-linecap='round'><circle r='${r}'/>${ring(8, q => `<path transform='rotate(${q})' d='M0-${(r * .82).toFixed(1)}V-${(r * .62).toFixed(1)}'/>`)}<path d='M0 0L${(r * .36).toFixed(1)}-${(r * .42).toFixed(1)}' stroke-width='2'/></g>`;
+  MOTIFS.aviation = [34, [[M.airliner(1), 2], [M.dial(10), 2], [M.dot(1.4), 2]]];
