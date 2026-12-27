@@ -3353,8 +3353,9 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const im = new Image(); im.src = src; await im.decode();
       const c = document.createElement("canvas"); c.width = c.height = px; const x = c.getContext("2d", r.gray ? {willReadFrequently: true} : undefined); x.drawImage(im, 0, 0, px, px);
       if (r.gray) { const d = x.getImageData(0, 0, px, px), a = d.data; for (let i = 0; i < a.length; i += 4) a[i] = a[i + 1] = a[i + 2] = a[i] * .2126 + a[i + 1] * .7152 + a[i + 2] * .0722; x.putImageData(d, 0, 0); }
-      const b = await new Promise(ok => c.toBlob(ok, "image/png")); if (!b) throw 0;
-      r.url = URL.createObjectURL(b);
+      // encoded at once: toBlob waits for a quiet moment, 0.2 s or more each on a busy device, and there are nearly 500 of these
+      const png = atob(c.toDataURL("image/png").split(",")[1]), a = new Uint8Array(png.length); for (let i = 0; i < a.length; i++) a[i] = png.charCodeAt(i);
+      r.url = URL.createObjectURL(new Blob([a], {type: "image/png"}));
     } catch (e) { r.fail = true; } finally { URL.revokeObjectURL(src); }
   }
   async function icPump(){
@@ -3365,8 +3366,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         const H = innerHeight, near = wait.filter(i => { const p = i.closest(".cp-acc-panel"); return !p || !p.hidden; });
         // what's on screen, then the rest of its tab, a few a frame; the other tabs only when nothing else is going on
         const seen = near.filter(i => { const b = i.getBoundingClientRect(); return b.bottom > -200 && b.top < H + 400; });
-        const go = (seen.length ? seen : near.length ? near : wait).slice(0, near.length ? 8 : 4);
-        if (!near.length) await new Promise(ok => (window.requestIdleCallback || (f => setTimeout(f, 80)))(ok, {timeout: 3000}));
+        const go = (seen.length ? seen : near.length ? near : wait).slice(0, 8);
+        if (!near.length) await new Promise(ok => (window.requestIdleCallback || (f => setTimeout(f, 80)))(ok, {timeout: 300}));
         const ns = [...new Set(go.map(i => +i.dataset.ic))];
         for (const n of ns) { const r = IC_KEYS[n]; if (r && !r.url && !r.fail) await icMake(r); }
         document.querySelectorAll("img.cp-ic:not([src])").forEach(i => { const r = IC_KEYS[+i.dataset.ic]; if (!r) i.remove(); else if (r.url) i.src = r.url; else if (r.fail) i.outerHTML = r.svg; });
