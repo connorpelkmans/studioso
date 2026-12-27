@@ -396,6 +396,8 @@ var SBCALCSKIN = null;
   }
   const VARS = ["b1", "b2", "b3", "edge", "brand", "brand2", "solar1", "solar2", "solarbg", "lcd1", "lcd2", "lcdink", "lcdframe", "lcdglow", "fn1", "fn2", "fnink", "fnsh", "md1", "md2",
     "nm1", "nm2", "nmink", "nmsh", "op1", "op2", "opink", "opsh", "dl1", "dl2", "dlink", "dlsh", "eq1", "eq2", "eqink", "eqsh", "sh1", "sh2", "shink", "alt", "xbg", "xink", "keyline", "deco"];
+  // the drawn face a key wears
+  const partOf = b => (c => c.contains("k-num") ? "nm" : c.contains("k-op") ? "op" : c.contains("k-eq") ? "eq" : c.contains("k-shift") ? "sh" : c.contains("k-del") || c.contains("k-ac") ? "dl" : "fn")(b.parentElement.classList);
   function apply(el){
     if (!el) return;
     const id = themeId(), v = varsFor(id);
@@ -406,7 +408,7 @@ var SBCALCSKIN = null;
     el.dataset.cxskin = id;
     Object.keys(v).forEach(k => { if (VARS.includes(k)) el.style.setProperty("--" + k, v[k]); });
     // single keys in their own colour
-    if (v.keys) Object.entries(v.keys).forEach(([k, [c1, c2, ink, sh]]) => { const b = el.querySelector(`[data-cx="${k}"]`); if (b) b.setAttribute("style", `background:linear-gradient(180deg,${c1},${c2});color:${ink};box-shadow:0 2px 0 ${sh},0 3px 5px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.5)`); });
+    if (v.keys) Object.entries(v.keys).forEach(([k, [c1, c2, ink, sh]]) => { const b = el.querySelector(`[data-cx="${k}"]`); if (b) b.setAttribute("style", `background:var(--a-${partOf(b)},none) center/100% 100% no-repeat,linear-gradient(180deg,${c1},${c2});color:${ink};box-shadow:0 2px 0 ${sh},0 3px 5px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.5)`); });
     const p = id === "arcade" ? "none" : pattern(id, v);
     el.style.setProperty("--deco", p);
     const art = ART[id] && (AC[id] = AC[id] || ART[id]());
