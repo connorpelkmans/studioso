@@ -101,6 +101,8 @@ async function stripeGet(d: Deps, path: string): Promise<any | null> {
   const key = d.env("STRIPE_SECRET_KEY");
   if (!key) return null;
   const r = await d.fetch(`https://api.stripe.com/v1/${path}`, { headers: { Authorization: `Bearer ${key}` } });
+  // Busy or down isn't an answer: this makes the webhook answer 500, so Stripe sends the event again later
+  if (r.status === 429 || r.status >= 500) throw new Error(`stripe ${path.split(/[/?]/)[0]} ${r.status}`);
   return r.ok ? await r.json() : null;
 }
 
@@ -136,16 +138,39 @@ function subTerm(d: Deps, sub: any, db: Record<string, string> = {}): Term | und
   return termOf(d, subPrices(sub), recurringDays(item?.price?.recurring || item?.plan) || (start && end > start ? (end - start) / DAY_S : 0), db);
 }
 const subPrices = (sub: any): string[] => ((sub?.items?.data || []) as any[]).map(i => idOf(i?.price || i?.plan));
+// The invoice lines that say what was bought. A change of plan (Plus to Pro, yearly to monthly) also gives back the unused time
+// on the old plan as a line with a negative amount: that one names the plan being left. When several are charged (a change
+// billed with the next renewal), the ones that run longest are the plan from now on.
+const charged = (inv: any): any[] => {
+  const all = (inv?.lines?.data || []) as any[], plus = all.filter(l => !(Number(l?.amount) < 0)), use = plus.length ? plus : all;
+  const last = Math.max(0, ...use.map(l => Number(l?.period?.end || 0)));
+  return use.filter(l => Number(l?.period?.end || 0) === last);
+};
 // Invoice lines name the price as line.price
-const linePrices = (inv: any): string[] => ((inv?.lines?.data || []) as any[]).map(l => idOf(l?.pricing?.price_details?.price || l?.price || l?.plan));
+const linePrices = (inv: any): string[] => charged(inv).map(l => idOf(l?.pricing?.price_details?.price || l?.price || l?.plan));
 
 // What a subscription object means for Pro
-function subscriptionState(sub: any, d: Deps, db: Record<string, string> = {}): Pick<Apply, "state" | "pro_until" | "trial_until" | "will_renew" | "ai"> | null {
+type SubState = Pick<Apply, "state" | "pro_until" | "trial_until" | "will_renew" | "ai">;
+// Is a past_due subscription behind on its renewal? Stripe starts the new period first and charges for it after, so then the time
+// paid for ended where the new period starts. A failed charge for a change of plan in the middle of a period is past_due too, but
+// that period was paid. Only the invoice says which it is: when it can't be read (the restricted key needs Read on Invoices),
+// the answer is no and nothing is taken away.
+async function renewalUnpaid(d: Deps, sub: any): Promise<boolean> {
+  const id = idOf(sub?.latest_invoice);
+  if (sub?.status !== "past_due" || !id) return false;
+  const inv = await stripeGet(d, `invoices/${encodeURIComponent(id)}`);
+  if (!inv?.status) { d.log("billing-webhook: couldn't read the invoice of a late payment (does STRIPE_SECRET_KEY have Read on Invoices?)"); return false; }
+  // (draft: the next period has started too while the last payment is still owed; void: you let them off)
+  return inv.billing_reason === "subscription_cycle" && inv.status !== "paid" && inv.status !== "void";
+}
+async function subscriptionState(sub: any, d: Deps, db: Record<string, string> = {}): Promise<SubState | null> {
   const status = String(sub?.status || "");
   if (status === "trialing" || status === "active" || status === "past_due") {
     if (!priceAllowed(d, subPrices(sub), db)) return null;
-    // past_due keeps Pro until the paid period (plus a few days) runs out
-    const end = periodEnd(sub) * 1000;
+    // past_due keeps Pro until the paid period, plus GRACE_MS (3 days), runs out. Stripe may go on trying the card for weeks after
+    // that; the first payment that goes through turns Pro back on (invoice.paid).
+    const start = Number(sub?.current_period_start || sub?.items?.data?.[0]?.current_period_start || 0);
+    const end = (start && await renewalUnpaid(d, sub) ? start : periodEnd(sub)) * 1000;
     // Paused until September (create-portal-session, flow: "pause"): the next charge was moved to September 1 and nothing is
     // charged before it. Pro and Studyboard AI Pro last only to the end of the time already paid for, so the summer isn't free Pro.
     const resume = Number(sub?.metadata?.sb_pause_resume || 0), paidTo = Number(sub?.metadata?.sb_pause_paid_until || 0);
@@ -163,6 +188,18 @@ function subscriptionState(sub: any, d: Deps, db: Record<string, string> = {}): 
   }
   if (status === "canceled" || status === "unpaid" || status === "incomplete_expired" || status === "paused") return { state: "ended" };
   return null;
+}
+// The Pro this customer still has from their subscriptions at Stripe now (the one that lasts longest), leaving out one that just
+// ended. null: none, or Stripe wouldn't say.
+async function stillPaying(d: Deps, db: Record<string, string>, customer: string, except = ""): Promise<SubState | null> {
+  const list = await stripeGet(d, `subscriptions?customer=${encodeURIComponent(customer)}&status=all&limit=20`);
+  let best: SubState | null = null;
+  for (const s of (Array.isArray(list?.data) ? list.data : []) as any[]) {
+    if (idOf(s) === except || idOf(s?.customer) !== customer) continue;
+    const st = await subscriptionState(s, d, db), t = st?.state === "active" ? Date.parse(String(st.pro_until)) : 0;
+    if (st && t > d.now() && (!best || t > Date.parse(String(best.pro_until)))) best = st;
+  }
+  return best;
 }
 
 // EU website sales reached from the iPhone app's website option are reported to Apple (supabase-apple-external.sql decides
@@ -238,7 +275,7 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
       if (!customer) return json({ ignored: "no customer" });
       const sub = o.subscription ? await stripeGet(d, `subscriptions/${encodeURIComponent(idOf(o.subscription))}`) : null;
       if (sub && idOf(sub.customer) !== customer) return json({ ignored: "customer mismatch" });
-      const st = sub ? subscriptionState(sub, d, db) : { state: "active" as const, pro_until: iso(d.now() + 35 * 86400_000), trial_until: null, will_renew: true, ai: o.metadata?.plan !== "plus" };
+      const st = sub ? await subscriptionState(sub, d, db) : { state: "active" as const, pro_until: iso(d.now() + 35 * 86400_000), trial_until: null, will_renew: true, ai: o.metadata?.plan !== "plus" };
       if (!st || st.state !== "active") return json({ ignored: "subscription not active" });
       // Money was taken now (a checkout trial is not a payment)
       const paid = o.payment_status === "paid" && Number(o.amount_total) > 0 && (!sub || sub.status === "active");
@@ -249,8 +286,10 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
     case "customer.subscription.deleted": {
       const customer = idOf(o.customer);
       if (!customer) return json({ ignored: "no customer" });
-      const st = ev.type === "customer.subscription.deleted" ? { state: "ended" as const } : subscriptionState(o, d, db);
+      let st: SubState | null = ev.type === "customer.subscription.deleted" ? { state: "ended" } : await subscriptionState(o, d, db);
       if (!st) return json({ ignored: "not active yet" });
+      // Paid for twice (a parent's link and their own checkout) and one of them ended: the other still pays for Pro
+      if (st.state === "ended") st = await stillPaying(d, db, customer, idOf(o)) || st;
       const uid = validUid(o.metadata?.uid);
       return done({ ...base, ...st, customer, external_id: customer, ...(uid ? { uid_hint: uid, trust_hint: true } : {}) });
     }
@@ -258,10 +297,9 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
       const customer = idOf(o.customer);
       const subId = idOf(o.subscription || o.parent?.subscription_details?.subscription);
       if (!customer || !subId) return json({ ignored: "not a subscription invoice" });
-      const end = Math.max(0, ...((o.lines?.data || []) as any[]).map(l => Number(l?.period?.end || 0))) * 1000;
+      const lines = charged(o), end = Math.max(0, ...lines.map(l => Number(l?.period?.end || 0))) * 1000;
       if (!end) return json({ ignored: "no period on invoice" });
       if (!priceAllowed(d, linePrices(o), db)) return json({ ignored: "price not allowed" });
-      const lines = (o.lines?.data || []) as any[];
       const start = Math.min(...lines.map(l => Number(l?.period?.start || 0)).filter(Boolean)) || 0;
       const paid = Number(o.amount_paid) > 0;
       // The $0 invoice for a pause's free stretch (to September 1) adds no Pro time
@@ -292,7 +330,12 @@ async function handleStripe(req: Request, d: Deps, raw: string): Promise<Respons
       }
       const customer = idOf(charge?.customer);
       if (!customer) { d.log("billing-webhook: dispute without a known customer (is STRIPE_SECRET_KEY set?)", ev.id); return json({ ignored: "customer unknown" }); }
-      return done({ ...base, state: ev.type === "charge.dispute.created" ? "revoke" : "unrevoke", customer });
+      if (ev.type === "charge.dispute.created") return done({ ...base, state: "revoke", customer });
+      // Won: "unrevoke" only lifts the block. The dispute also ended the plan, and Stripe sends nothing more until the next renewal
+      // (up to a year away), so the plan they still pay for is put back now, as its own event (a retry repeats neither).
+      const back = await stillPaying(d, db, customer);
+      const out = await apply(d, { ...base, state: "unrevoke", customer });
+      return back ? done({ ...base, event_id: `${ev.id}:restore`, ...back, customer, external_id: customer }) : json({ ok: out });
     }
     default:
       return json({ ignored: ev.type });

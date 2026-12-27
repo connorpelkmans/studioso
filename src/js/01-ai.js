@@ -608,7 +608,8 @@ function aiModelOpts(keys, sel, extra){
 }
 function aiSaveCfg(patch){
   const c = aiCfg(), raw = (state.settings && state.settings.ai) || {};
-  const next = {provider: patch.provider || c.provider, model: patch.model || c.model, keys: Object.assign({}, raw.keys || {}, patch.keys || {})};
+  // (everything else that's saved stays: Automatic AI on or off, its model, and the paid model it was allowed to use)
+  const next = Object.assign({}, raw, {provider: patch.provider || c.provider, model: patch.model || c.model, keys: Object.assign({}, raw.keys || {}, patch.keys || {})}); delete next.key; delete next.ownKey;
   if (next.provider === "studyboard" || next.provider === "device") { next.provider = raw.provider || "gemini"; next.model = raw.model || "auto"; }
   const own = patch.ownKey !== undefined ? patch.ownKey : raw.ownKey; if (own) next.ownKey = true;
   if (patch.provider && !patch.model) next.model = patch.provider === "gemini" ? "auto" : AI_PROVIDERS[patch.provider].models[0][0];
@@ -1394,17 +1395,22 @@ async function unzipText(buf, want){
   Object.keys(raw).forEach(k => { out[k] = dec.decode(raw[k]); });
   return out;
 }
-const paraText = (xml, pTag, tTag) => xml.split(new RegExp(`</${pTag}>`)).map(p => (p.match(new RegExp(`<${tTag}(?: [^>]*)?>([^<]*)</${tTag}>`, "g")) || []).map(t => xmlDecode(t.replace(/<[^>]+>/g, ""))).join("")).map(s => s.trim()).filter(Boolean);
-async function pptxText(buf){
-  const files = await unzipText(buf, n => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(n));
+// Each paragraph's text. A tab, a line break and Word's non-breaking hyphen are elements of their own between the pieces of text: left out,
+// "Oct 20<tab>25%" would read "Oct 2025%". (A tab stop in a paragraph's settings, <w:tab w:val=...>, isn't one.)
+const paraText = (xml, pTag, tTag) => xml.split(new RegExp(`</${pTag}>`)).map(p => (p.match(new RegExp(`<${tTag}(?: [^>]*)?>[^<]*</${tTag}>|<w:tab\\s*/>|<w:ptab [^>]*/>|<w:noBreakHyphen\\s*/>|<(?:w:br|w:cr|a:br)(?: [^>]*)?/?>`, "g")) || [])
+  .map(t => /^<w:p?tab/.test(t) ? "\t" : /^<w:noBreak/.test(t) ? "-" : /^<(?:w:br|w:cr|a:br)/.test(t) ? "\n" : xmlDecode(t.replace(/<[^>]+>/g, ""))).join("")).map(s => s.trim()).filter(Boolean);
+// A deck's slides (in order) and each one's speaker notes. Notes are numbered on their own (slide 3's can be notesSlide1.xml when it's the
+// first slide with any), so a slide's links say which are its own.
+async function pptxSlides(buf){
+  const files = await unzipText(buf, n => /^ppt\/(?:(?:slides\/slide|notesSlides\/notesSlide)\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels)$/.test(n));
   const num = n => Number((n.match(/(\d+)\.xml$/) || [0, 0])[1]);
-  const slides = Object.keys(files).filter(n => n.startsWith("ppt/slides/")).sort((a, b) => num(a) - num(b));
-  return slides.map(n => {
-    const body = paraText(files[n], "a:p", "a:t").join("\n");
-    const notes = files["ppt/notesSlides/notesSlide" + num(n) + ".xml"];
-    const nt = notes ? paraText(notes, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : "";
-    return `Slide ${num(n)}:\n${body}${nt ? `\nSpeaker notes: ${nt}` : ""}`;
-  }).join("\n\n");
+  return Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b)).map(n => {
+    const rel = /notesSlides\/notesSlide\d+\.xml/.exec(files[`ppt/slides/_rels/slide${num(n)}.xml.rels`] || ""), nt = rel && files["ppt/" + rel[0]];
+    return {n: num(n), xml: files[n], notes: nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""};
+  });
+}
+async function pptxText(buf){
+  return (await pptxSlides(buf)).map(s => `Slide ${s.n}:\n${paraText(s.xml, "a:p", "a:t").join("\n")}${s.notes ? `\nSpeaker notes: ${s.notes}` : ""}`).join("\n\n");
 }
 async function docxText(buf){
   const files = await unzipText(buf, n => n === "word/document.xml"), xml = files["word/document.xml"];
@@ -1415,7 +1421,8 @@ async function docxText(buf){
   return paras.map(p => {
     const t = paraText(p, "w:p", "w:t").join(" ").trim(); if (!t) return "";
     const st = (/<w:pStyle w:val="([^"]+)"/.exec(p) || [])[1] || "", m = /^Heading([1-6])$/i.exec(st);
-    return /^Title$/i.test(st) ? "# " + t : m ? "#".repeat(Math.min(6, Number(m[1]) + 1)) + " " + t : t;
+    const line = t.replace(/\s*\n\s*/g, " ");   // a heading is one line
+    return /^Title$/i.test(st) ? "# " + line : m ? "#".repeat(Math.min(6, Number(m[1]) + 1)) + " " + line : t;
   }).filter(Boolean).join("\n");
 }
 const AI_IMG = {png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", heic: "image/heic", heif: "image/heif"};
@@ -1606,6 +1613,9 @@ function aiCleanQuestions(list, tidy){
   const out = [];
   (Array.isArray(list) ? list : []).forEach(q => {
     const type = ["single", "multiple", "order", "truefalse", "short"].includes(q.type) ? q.type : "single";
+    // written as ["False", "True"]: turned round to the order below, with its right answer and notes
+    if (type === "truefalse" && Array.isArray(q.options) && q.options.length === 2 && /^\s*f(?:alse)?\W*$/i.test(String(q.options[0]))) q = Object.assign({}, q, {options: [q.options[1], q.options[0]], correct: (Array.isArray(q.correct) ? q.correct : []).map(i => 1 - Number(i))},
+      Array.isArray(q.optionNotes) && q.optionNotes.length === 2 ? {optionNotes: [q.optionNotes[1], q.optionNotes[0]]} : {});
     // the app shows "Select all that apply" over such a question, so the stem doesn't say it again
     const stem = type === "multiple" ? (tidy(q.stem).replace(/^\s*\(?select all that apply[.:)]*\s*/i, "").replace(/\s*\(?\bselect all that apply[.)]*\s*$/i, "").trim() || tidy(q.stem)) : tidy(q.stem); if (!stem) return;
     let options = (Array.isArray(q.options) ? q.options : []).map(o => tidy(o)).filter(Boolean);
@@ -1956,7 +1966,9 @@ async function aiQuizBySection(o){
     if (dev && DEV_STEPS.solve && keep.length) { step("checking the answers…"); const c = await aiDevCheckQuiz(x.section, keep, o.signal); keep = c.questions; wrong = c.dropped; }
     if (o.onStatus) o.onStatus(`Writing the quiz: ${++done} of ${n} parts done`);
     if (o.onQuestions && keep.length) try { o.onQuestions(keep); } catch (e) {}
-    return {questions: (r.data.questions || []).filter(q => keep.some(k => k.stem === aiTidyText(q.stem))), title: r.data.title, truncated: r.truncated, wrong};
+    // the questions as the AI wrote them, for the ones kept (matched by the cleaned question: cleaning takes "Select all that apply" off it)
+    const kept = new Set(keep.map(k => k.stem));
+    return {questions: (r.data.questions || []).filter(q => { const c = aiCleanQuestions([q])[0]; return !!c && kept.has(c.stem); }), title: r.data.title, truncated: r.truncated, wrong};
   }, o.signal);
   const ok = res.filter(x => x && !x.error);
   if (!ok.length) throw (res.find(x => x && x.error) || {}).error || aiErr("empty", "Couldn't write a quiz from that. Try again.");

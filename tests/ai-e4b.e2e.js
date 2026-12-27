@@ -216,6 +216,33 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     ok(st.e4b === "ready" && st.kind === "litert" && got.all7 && ranges - r9 === 1 && /^1:/.test(got.mark || ""), `the wrong part was found, removed and downloaded again (${ranges - r9} part), then it was used: ` + JSON.stringify({st, got}));
     ok(!P.p.errs.length, "no page errors: " + P.p.errs.join(" | "));
     await c9.close(); }
+  // 10. A start that fails: for this visit when it's anything but graphics memory (offline after an update, say), and its files can
+  //     always be removed; a worker that never loads, or Stop, doesn't leave the question waiting
+  { const c10 = await b.newContext({viewport: {width: 1100, height: 850}, serviceWorkers: "block"});
+    const P = await open({fits: true, returning: true, ready: true}, c10), p = P.p;
+    const ask = (how, stopAt) => p.evaluate(async ([how, stopAt]) => {
+      window.__SB_E4B_STUB.model = new Blob(["model"]);   // (all its files are here)
+      window.__SB_E4B_STUB.worker = () => { const w = {onmessage: null, onerror: null, terminate(){}, postMessage(m){ if (m.t !== "load") return; setTimeout(() => { if (how === "script") w.onerror({message: "failed to load worker.js"}); else if (how !== "silent") w.onmessage({data: {t: "error", id: 0, message: how}}); }, 20); }}; return w; };
+      const ac = new AbortController(); if (stopAt) setTimeout(() => ac.abort(), stopAt);
+      const r = await Promise.race([window.__sbDevAI.call({system: "", parts: [{text: "hi"}], schema: {type: "OBJECT", properties: {answer: {type: "STRING"}}}, signal: ac.signal}).then(() => "answered", e => e.code), new Promise(r => setTimeout(() => r("still waiting"), 6000))]);
+      return {r, flag: localStorage.getItem("studyboard:e4bFail") || ""}; }, [how, stopAt]);
+    const fresh = async () => { await p.reload(); await p.waitForFunction(() => window.SBCOMPTAB && window.__sbDevAI, null, {timeout: 30000}); await p.waitForFunction(() => window.__sbDevAI.state.e4b, null, {timeout: 8000}).catch(() => {}); await p.waitForTimeout(500); };
+    let x = await ask("silent", 300); ok(x.r === "aborted" && (await state(p)).kind === "litert", "Stop works while it's still starting: " + JSON.stringify(x));
+    await fresh();
+    for (const how of ["TypeError: Failed to fetch", "script"]) {
+      x = await ask(how); let st = await state(p); const row = await aiRow(p);
+      ok(x.r === "device-failed" && !x.flag && st.kind !== "litert", `a failed start (${how}) says so and isn't remembered: ` + JSON.stringify([x, st]));
+      ok(/didn't start this time/.test(row) && /Try Again/.test(row) && /Remove It/.test(row), "AI Features says it's tried again next time, with Remove");
+      await fresh(); st = await state(p); ok(st.kind === "litert" && st.e4b === "ready", "and it is, the next time Studyboard opens: " + JSON.stringify(st)); }
+    // "1" was written for any failed start before: it no longer keeps the AI off
+    await p.evaluate(() => localStorage.setItem("studyboard:e4bFail", "1")); await fresh(); ok((await state(p)).kind === "litert", "one that was turned off for good by an earlier version comes back");
+    x = await ask("Failed to allocate memory for buffer"); ok(x.r === "device-failed" && x.flag === "big", "one that doesn't fit is remembered: " + JSON.stringify(x));
+    await p.evaluate(async u => { const c = await caches.open("studyboard-ai-e4b"); await c.put(new Request(u + "?studyboard-part=0"), new Response("x")); }, base + "/model.litertlm");
+    await fresh(); { const st = await state(p), row = await aiRow(p); ok(st.kind !== "litert" && st.e4b === "big" && /didn't fit/.test(row) && /Remove It/.test(row), "it isn't used the next time, and its files can still be removed: " + JSON.stringify(st)); }
+    await p.click('#e4bLive [data-e4b="again"]'); await p.waitForTimeout(500); ok((await state(p)).kind === "litert", "Try Again uses it again");
+    await p.click('#e4bLive [data-e4b="remove"]'); await p.waitForTimeout(800); ok(!(await p.evaluate(async () => (await caches.keys()).includes("studyboard-ai-e4b"))), "Remove It removes its files");
+    ok(!p.errs.length, "no page errors: " + p.errs.join(" | "));
+    await c10.close(); }
   // 6. The service worker keeps the downloaded models on an update (it used to delete every cache but its own)
   const sw = fs.readFileSync(path.join(ROOT, "sw.js"), "utf8");
   ok(/caches\.delete\(k\)/.test(sw) && /\^\(studyboard\|studioso\)-v\\d\+\$/.test(sw), "an app update clears only the app's own old caches, never a downloaded model");

@@ -144,6 +144,23 @@ Content-Type: text/plain; charset=us-ascii
   const big = crlf(`From: p@s.e\nSubject: Big one\nContent-Type: multipart/mixed; boundary=z\n\n--z\nContent-Type: text/plain\n\nRead chapter 9 by Monday.\n--z\nContent-Type: application/octet-stream\nContent-Transfer-Encoding: base64\n\n`) + "QUJD".repeat(1500000);
   r = await W.deliver(msg(big), env, answer(200));
   ok(r.action === "ok" && sent.body.text === "Read chapter 9 by Monday.", "a message bigger than 3 MB is read up to 3 MB, and the text still arrives");
+  // An HTML message isn't dropped for a plain part beside it
+  const HT = "<p>Hi class,</p><p>Essay 2 is now due <b>Friday Nov 20</b>.</p>", want = /Essay 2 is now due Friday Nov 20\./;
+  const mixed = second => crlf(`From: prof@school.edu\nSubject: Essay 2 moved\nContent-Type: multipart/mixed; boundary=z\n\n--z\nContent-Type: text/html; charset=utf-8\n\n${HT}\n--z\n${second}\n--z--\n`);
+  const text = async m => { sent = null; const x = await W.deliver(msg(m), env, answer(200)); return x.action === "ok" ? sent.body.text : x.action; };
+  let tx = await text(mixed(`Content-Type: text/plain; name="notes.txt"\nContent-Disposition: attachment; filename="notes.txt"\n\nRubric version 3`));
+  ok(want.test(tx) && /Rubric version 3$/.test(tx), "an HTML email with a .txt file: the message, then the file's text");
+  tx = await text(mixed(`Content-Type: text/plain; charset=us-ascii\n\n____\nclass-list mailing list`));
+  ok(want.test(tx) && /class-list mailing list$/.test(tx), "an HTML email through a mailing list that adds a plain footer");
+  const alt = (plain, html, sub = "Essay 2 moved") => crlf(`From: prof@school.edu\nSubject: ${sub}\nContent-Type: multipart/alternative; boundary=z\n\n--z\nContent-Type: text/plain\n\n${plain}\n--z\n${html}\n--z--\n`), H1 = "Content-Type: text/html\n\n" + HT;
+  ok(want.test(await text(alt("  ", H1))) && want.test(await text(alt("", H1, ""))), "a blank plain version: the HTML is read, with or without a subject");
+  tx = await text(alt("Essay 2 is now due Friday Nov 20. (plain)", H1));
+  ok(tx === "Essay 2 is now due Friday Nov 20. (plain)", "both versions there: the plain one, once");
+  tx = await text(alt("Essay 2 (plain)", `Content-Type: multipart/related; boundary=y\n\n--y\n${H1}\n--y\nContent-Type: image/png\nContent-Transfer-Encoding: base64\n\nQUJD\n--y--`));
+  ok(tx === "Essay 2 (plain)", "HTML with pictures beside a plain version: the plain one, once");
+  tx = await text(crlf(`From: a@b.c\nSubject: Two\nContent-Type: multipart/mixed; boundary=z\n\n--z\nContent-Type: text/plain\n\nFirst.\n--z\nContent-Type: text/plain\n\nSecond.\n--z--\n`));
+  ok(tx === "First.\n\nSecond.", "two plain parts: both, in order");
+
   const rr = await W.readRaw(new Response("x".repeat(100)).body, 10);
   ok(rr.bytes.length === 10 && rr.cut, "readRaw stops at the limit");
   const m1 = msg(MAIL); const realFetch = global.fetch; global.fetch = answer(404);

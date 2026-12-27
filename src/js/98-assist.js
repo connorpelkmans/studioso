@@ -242,6 +242,13 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     name: "Name", code: "Code", instructor: "Instructor", room: "Room", date: "Date", from: "Starts", to: "Ends", where: "Where", weekday: "Day", skip: "Cancel", front: "Front", back: "Back", stem: "Question", answer: "Answer",
     explanation: "Explanation", options: "Choices", correct: "Correct answer", text: "Text", delete: "Delete"};
   const STATUS = {todo: "To Do", doing: "In Progress", done: "Done"}, PRI = {low: "Low", med: "Medium", high: "High", urgent: "Urgent"};
+  // An event's next time (for a repeating one, that day's own key), or null
+  function nextOcc(id){
+    const ev = state.events[id]; if (!ev) return null;
+    if (!ev.repeat) return {date: ev.date, start: ev.start, end: ev.end, repeats: false};
+    const today = todayISO(), o = schOccurrences(today, addDays(today, 70)).filter(x => x.type === "event" && x.id === id && !x.skipped && x.ovn !== "tail").sort((a, b) => a.date.localeCompare(b.date))[0];
+    return o ? {key: o.key, date: o.date, start: o.start, end: o.end, repeats: true} : null;
+  }
   // One change, checked and described (before → after); null when it isn't something that can be done
   function check(c, refs){
     if (!c || typeof c !== "object") return null;
@@ -278,12 +285,15 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
       if (t.kind === "course" && field === "color") { if (!/^#[0-9a-f]{6}$/i.test(raw)) return null; return S(state.courses[t.id].color || "none", raw.toUpperCase()); }
       if (t.kind === "course") { if (!raw && field === "name") return null; return S(clip(state.courses[t.id][field], 60) || "none", clip(raw, 60)); }
       if (t.kind === "class" || t.kind === "event") {
+        // (an event found by search has no day of its own: the next one it's on)
+        if (t.kind === "event" && !t.date) { const o = nextOcc(t.id); if (o) Object.assign(t, o); }
         if (field === "skip") return yes(raw) ? S(`${nice(t.date)}, ${tm(t.start)}`, "Cancelled that day") : null;
         if (field === "delete") return t.kind === "event" && yes(raw) ? S("", "Delete it") : null;
         if (t.kind === "class" && !scope) out.scope = field === "date" ? "once" : "all";
         if (t.kind === "event" && !t.repeats) out.scope = "all";
-        if (t.kind === "event" && t.repeats && !scope) out.scope = "all";
-        if (field === "date") { if (!ISO.test(raw)) return null; if (t.kind === "class") out.scope = "once"; return S(nice(t.date), nice(raw)); }
+        // a repeating event's day moves that one only, unless every week's is asked for (to another weekday)
+        if (t.kind === "event" && t.repeats && !scope) out.scope = field === "date" ? "once" : "all";
+        if (field === "date") { if (!ISO.test(raw)) return null; if (t.kind === "class" || (t.repeats && parse(raw).getDay() === parse(t.key || t.date).getDay())) out.scope = "once"; return S(nice(t.date), nice(raw)); }
         if (field === "from" || field === "to") { const v = hm(raw); if (!v) return null; out.value = v; return S(tm(field === "from" ? t.start : t.end), tm(v)); }
         if (field === "weekday") { const i = DAYS.findIndex(d => d.toLowerCase() === raw.slice(0, 3).toLowerCase()); if (i < 0 || t.kind !== "class") return null; out.value = i; out.scope = "all"; return S(DAYS[parse(t.date).getDay()] + " every week", DAYS[i] + " every week"); }
         if (field === "where") { if (t.kind === "class" && out.scope === "once") return null; const cur = t.kind === "class" ? ((courseMeetings(state.courses[t.id]).find(m => m.id === t.mid) || {}).where || "") : state.events[t.id].where; return S(cur || "none", clip(raw, 60) || "none"); }
@@ -447,6 +457,7 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
         const n = get("task", t.id); if (!n) continue;
         if (c.field === "mark") { if (v) n.mark = Object.assign({}, n.mark || {}, v); else delete n.mark; continue; }
         const map = {startDate: "start", course: "courseId"}; n[map[c.field] || c.field] = v;
+        if (c.field === "due" && n.start && n.start > n.due) n.start = n.due;   // (never starts after it's due, as everywhere else)
         if (c.field === "status") { if (v === "done" && !n.doneAt) n.doneAt = Date.now(); if (v !== "done") n.doneAt = null; }
       } else if (t.kind === "course") { if (c.field === "delete") { dead.add("course:" + t.id); continue; } const n = get("course", t.id); if (n) n[c.field] = v; }
       else if (t.kind === "class") {
@@ -466,18 +477,36 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
       } else if (t.kind === "event") {
         if (c.field === "delete") { dead.add("event:" + t.id); continue; }
         const n = get("event", t.id); if (!n) continue;
+        // a new start time keeps how long it lasts (as a class does), unless a new end comes with it; past midnight is the next morning
+        const endAt = (s0, e0) => !s0 || !e0 || list.some(x => x !== c && x.t === t && x.field === "to") ? e0 : minToT((tToMin(v) + (tToMin(e0) - tToMin(s0) + 1440) % 1440) % 1440);
         if (c.scope === "once" && t.repeats || c.field === "skip") {
           n.moved = Object.assign({}, n.moved || {});
           if (c.field === "skip") n.moved[t.key] = {skip: true};
-          else if (c.field === "date" || c.field === "from" || c.field === "to") { const mv = Object.assign({date: t.date, start: t.start, end: t.end}, n.moved[t.key] && !n.moved[t.key].skip ? n.moved[t.key] : {}); if (c.field === "date") mv.date = v; if (c.field === "from") mv.start = v; if (c.field === "to") mv.end = v; n.moved[t.key] = mv; }
+          else if (c.field === "date" || c.field === "from" || c.field === "to") { const mv = Object.assign({date: t.date, start: n.start, end: n.end}, n.moved[t.key] && !n.moved[t.key].skip ? n.moved[t.key] : {}); if (c.field === "date") mv.date = v; if (c.field === "from") { mv.end = endAt(mv.start, mv.end); mv.start = v; } if (c.field === "to") mv.end = v; n.moved[t.key] = mv; }
           else n[c.field] = v;
-        } else { const map = {from: "start", to: "end"}; n[map[c.field] || c.field] = v; }
+        } else if (c.field === "date" && n.repeat) {
+          // every week's moved to another weekday: the days, the first and last day, and the ones skipped or moved go with it
+          const wk = d => (parse(d).getDay() + 6) % 7, k0 = t.key || t.date, by = wk(v) - wk(k0), to = d => d ? addDays(d, by) : d;
+          n.date = to(n.date); n.exdates = (n.exdates || []).map(to); n.moved = Object.fromEntries(Object.entries(n.moved || {}).map(([k, m]) => [to(k), m]));
+          n.repeat = Object.assign({}, n.repeat, {days: n.repeat.days.map(d => (d + by + 7) % 7).sort(), until: to(n.repeat.until)});
+        } else {
+          if (c.field === "date" && n.endDate) n.endDate = addDays(n.endDate, dayDiff(n.date, v));   // (one over several days keeps its length)
+          if (c.field === "from") { n.end = endAt(n.start, n.end); n.allDay = false; }
+          const map = {from: "start", to: "end"}; n[map[c.field] || c.field] = v; }
       } else if (t.kind === "deck") { if (c.field === "delete") { dead.add("deck:" + t.id); continue; } const n = get("deck", t.id); if (n) n.name = v; }
       else if (t.kind === "quiz" || t.kind === "card" || t.kind === "question") {
         const n = get("deck", t.deck); if (!n) continue;
         if (t.kind === "card") { if (c.field === "delete") n.cards = n.cards.filter(x => x.id !== t.id); else { const k = n.cards.find(x => x.id === t.id); if (k) k[c.field] = v; } }
         else if (t.kind === "quiz") { const z = (n.aiQuizzes || []).find(x => x.id === t.id); if (z) z.title = v; }
-        else { const z = (n.aiQuizzes || []).find(x => x.id === t.quiz); if (!z) continue; if (c.field === "delete") z.questions = z.questions.filter(x => x.id !== t.id); else { const k = z.questions.find(x => x.id === t.id); if (k) k[c.field === "explanation" ? "rationale" : c.field] = v; } }
+        else { const z = (n.aiQuizzes || []).find(x => x.id === t.quiz); if (!z) continue; if (c.field === "delete") z.questions = z.questions.filter(x => x.id !== t.id); else { const k = z.questions.find(x => x.id === t.id); if (k) {
+          // new choices: the right ones stay right, wherever they are now (the same number of choices: one reworded keeps its place). None of
+          // the right ones left: the choices stay as they were, so the question can always be answered
+          const txt = x => String(x).trim().toLowerCase();
+          if (c.field === "options") { const right = (k.correct || []).map(i => { const at = v.findIndex(o => txt(o) === txt(k.options[i])); return at >= 0 ? at : v.length === k.options.length ? i : -1; }).filter(i => i >= 0);
+            if ((k.correct || []).length && !right.length) continue; k.correct = right; }
+          // (a right answer picked together with new choices: that choice, wherever it is now)
+          if (c.field === "correct") { const was = ((state.decks[t.deck].aiQuizzes || []).find(x => x.id === t.quiz) || {questions: []}).questions.find(x => x.id === t.id), at = v.map(i => k.options.findIndex(o => txt(o) === txt(was && was.options[i]))); if (at.every(i => i >= 0)) k.correct = at; continue; }
+          k[c.field === "explanation" ? "rationale" : c.field] = v; } } }
       } else if (t.kind === "note") { if (c.field === "delete") { dead.add("note:" + t.id); continue; } const n = get("note", t.id); if (n) { n.text = v; n.updated = Date.now(); } }
       else if (t.kind === "board") { const n = get("note", t.id); if (n) { const lines = String(n.text || "").split("\n"); lines[0] = v; n.text = lines.join("\n"); n.updated = Date.now(); } }
       else if (t.kind === "file") { if (c.field === "delete") { dead.add("file:" + t.id); continue; } const n = get("file", t.id); if (n) { n[c.field === "course" ? "courseId" : "name"] = v; n.updated = Date.now(); } }
@@ -641,7 +670,7 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
   const TSTOP = new Set("a an the my me i im i'm am is are on for to of and with task tasks timer focus minute minutes min mins hour hours start new set run working work doing do please can you could study session pomodoro now just".split(" "));
   function taskFor(q){
     const s = String(q || "").toLowerCase(), words = s.replace(/[^a-z0-9' ]+/g, " ").split(/\s+/).filter(w => w && !TSTOP.has(w) && !/^\d+$/.test(w));
-    const open = Object.values(state.tasks || {}).filter(t => t && t.status !== "done" && !t.archived);
+    const open = Object.values(state.tasks || {}).filter(t => t && t.status !== "done" && !t.archived && !otherNumber(t.title, s));
     if (!open.length) return null;
     let best = null, bs = 0;
     for (const t of open) {
@@ -719,20 +748,32 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
   // (what students call schoolwork: "a bio worksheet", "a problem set", "the discussion post", "my presentation", "a care plan")
   const ADD_WHAT = /\b(task|to-?do|reminder|assignment|homework|hw|exam|quiz|test|midterm|final|reading|readings|essay|paper|project|lab|study|remind me|worksheet|sheet|problem set|pset|practice (?:questions|problems|test|exam)|questions|discussion (?:post|board)|post|presentation|report|draft|outline|reflection|journal|module|chapter|ch\s?\d+|care plan|case study|review|revision|summary|annotated bibliography|bibliography|portfolio|poster|proposal|lit(?:erature)? review|research|interview|simulation|clinical|skills? check|competency|nclex|ati|hesi|prep)\b/i;
   // "add a task to email Dr. Lee tomorrow at 3pm" -> {title: "Email Dr. Lee", due, time}
+  // "SAT prep", "study for the SAT": the exam, not Saturday ("due SAT" is the day)
+  const satExam = q => /(?<!\b(?:due|by|on|this|next) )\bsat (?:prep|practi[cs]e|tests?|exams?|maths?|reading|writing|scores?|registration|tutoring|vocab(?:ulary)?|words|essay)\b/i.test(q) || (/(?<!\b(?:due|by|on|this|next) )\bSAT\b/.test(q.replace(/\b(?:DUE|BY|ON|THIS|NEXT)\b/g, x => x.toLowerCase())) && /[a-z]/.test(q));
+  const MONTH = "(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)";
   function localTask(q){
     const today = todayISO(), WD = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"], MO = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
     let t = " " + String(q || "").replace(/\s+/g, " ").trim() + " ", due = "", time = "", m;
     const cut = re => { const x = t.match(re); if (x) t = t.replace(x[0], " "); return x; };
-    if ((m = cut(/\s(?:at|by|@)\s*(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\W)/i))) { let h = Number(m[1]) % 12; if (/^p/i.test(m[3])) h += 12; time = String(h).padStart(2, "0") + ":" + (m[2] || "00"); }
+    const SAT = satExam(t); if (SAT) t = t.replace(/\bSAT\b/.test(t) ? /\bSAT\b/ : /\bsat\b/i, "\u0001");
+    if ((m = cut(/\s(?:(?:at|by|@)\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\W)/i))) { let h = Number(m[1]) % 12; if (/^p/i.test(m[3])) h += 12; time = String(h).padStart(2, "0") + ":" + (m[2] || "00"); }
     if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(today|tonight)(?=\W)/i))) due = today;
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(tomorrow)(?=\W)/i))) due = addDays(today, 1);
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?next week(?=\W)/i))) due = addDays(today, 7);
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(?:(this|next)\s+)?(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?(?=\W)/i))) {
       const w = WD.findIndex(x => x.startsWith(m[2].toLowerCase().slice(0, 3))), d0 = new Date(today + "T12:00:00").getDay(); let k = (w - d0 + 7) % 7; if (k === 0) k = 7; due = addDays(today, k); }
-    else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\.?\s+(\d{1,2})(?:st|nd|rd|th)?(?=\W)/i))) {
+    // "nov 20", "november 20th", then "20 november", "20th of may" (a whole month name: "novel 2" isn't November 2)
+    else if ((m = cut(new RegExp(`\\s(?:due\\s+|by\\s+|on\\s+|for\\s+)?${MONTH}\\.?\\s+(\\d{1,2})(?:st|nd|rd|th)?(?=\\W)`, "i")))
+      || ((m = cut(new RegExp(`\\s(?:due\\s+|by\\s+|on\\s+|for\\s+)?(?:the\\s+)?(\\d{1,2})(?:(?:st|nd|rd|th)(?:\\s+of)?)?\\s+${MONTH}(?=\\W)(?!\\s+(?:be|need|have|not|take|require)\\b)`, "i"))) && (m = [m[0], m[2], m[1]]))) {
       const mo = MO.indexOf(m[1].toLowerCase().slice(0, 3)) + 1; let y = Number(today.slice(0, 4)), s2 = `${y}-${String(mo).padStart(2, "0")}-${String(m[2]).padStart(2, "0")}`; if (s2 < today) s2 = `${y + 1}${s2.slice(4)}`; if (ISO.test(s2)) due = s2; }
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(\d{1,2})\/(\d{1,2})(?=\W)/))) { let y = Number(today.slice(0, 4)), s2 = `${y}-${String(m[1]).padStart(2, "0")}-${String(m[2]).padStart(2, "0")}`; if (s2 < today) s2 = `${y + 1}${s2.slice(4)}`; if (ISO.test(s2)) due = s2; }
-    t = t.replace(/^\s*(please\s+)?((can|could|would) you\s+)?(please\s+)?(add|create|make|put|schedule|set up)(\s+me)?(\s+(an|a|the|my)\b)?(\s+new)?(\s+(task|to-?do|reminder|item))?(\s+(to|called|named|for|that says|saying|:))?\s*/i, " ")
+    // "due the 25th", "by the 3rd", "essay on the 25th": that day of this month, or of the next one that has it ("the 19th century" isn't a date)
+    else if ((m = cut(/\s(?:due|by)\s+(?:on\s+|by\s+)?(?:the\s+)?(\d{1,2})(?:st|nd|rd|th)(?=\W)(?!\s+(?:century|cent|chapters?|amendment|edition|draft|period)\b)/i) || cut(/\s(?:on\s+|for\s+)?the\s+(\d{1,2})(?:st|nd|rd|th)(?=\s*(?:$|[.,;!?)]|(?:at|please|instead|and)\b))/i))) {
+      const day = Number(m[1]); let y = Number(today.slice(0, 4)), mo = Number(today.slice(5, 7)); if (day < Number(today.slice(8))) mo++;
+      if (day >= 1 && day <= 31) { for (;; mo++) { if (mo > 12) { mo = 1; y++; } if (new Date(y, mo, 0).getDate() >= day) break; } due = `${y}-${String(mo).padStart(2, "0")}-${String(day).padStart(2, "0")}`; } }
+    if (SAT) t = t.replace("\u0001", "SAT");
+    // (whole words only: "add meet with Sam" isn't "add me", "add topic proposal" isn't "add to")
+    t = t.replace(/^\s*(please\s+)?((can|could|would) you\s+)?(please\s+)?(add|create|make|put|schedule|set up)\b(\s+me\b)?(\s+(an|a|the|my)\b)?(\s+new\b)?(\s+(task|to-?do|reminder|item)\b)?(\s+(to|called|named|for|that says|saying)\b|\s*:)?\s*/i, " ")
       .replace(/^\s*remind me to\s*/i, " ").replace(/\s+(to|on|in)\s+my\s+(list|planner|tasks|to-?do list)\b/i, " ").replace(/\s+(please|thanks|thank you)\s*$/i, " ")
       .replace(/\s+(due|by|on|at|for)\s*$/i, " ").replace(/\s+/g, " ").trim().replace(/[.?!,;:]+$/, "");
     if (t.length < 2) return null;
@@ -742,8 +783,53 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
   /* A change to a task, read from the words: "move my history essay to next monday", "mark care plan 2 as done", "push the lab
      report back 2 days", "delete buy scrubs", "rename X to Y", "make the midterm high priority". A change to confirm; no model. */
   const EDIT_Q = /^\s*(please\s+)?((can|could|would) you\s+)?(please\s+)?(move|reschedule|push|postpone|delay|change|mark|set|check off|complete|finish|delete|remove|cancel|rename|make|bump|shift)\b|\b(i (finished|completed|did|turned in|submitted|handed in)|is (done|finished|complete))\b/i;
-  function quickEdit(q){
-    const s = String(q || "").toLowerCase().replace(/\s+/g, " ").trim(), today = todayISO();
+  const words = x => String(x || "").toLowerCase().replace(/[’']s\b/g, "").replace(/[^a-z0-9&' ]+/g, " ").split(" ").filter(Boolean), sameWord = (x, w) => x === w || (w.length > 3 && x.startsWith(w.replace(/s$/, "")));
+  // the words give this one another number ("quiz 4" said, and this is Quiz 3): it isn't the one meant
+  const otherNumber = (title, q) => { const tw = words(title), qw = words(q);
+    return tw.some((x, i) => /^[a-z]/.test(x) && /^\d+$/.test(tw[i + 1] || "") && (ns => ns.length > 0 && !ns.includes(tw[i + 1]))(qw.map((w, j) => sameWord(x, w) && /^\d+$/.test(qw[j + 1] || "") && !/^(days?|weeks?|hours?|hrs?|h|min(ute)?s?|am|pm)$/.test(qw[j + 2] || "") ? qw[j + 1] : "").filter(Boolean))); };
+  // the request with the thing's own name taken out of it (each word of the name once)
+  function unnamed(q, name){
+    let s = " " + String(q || "").toLowerCase().replace(/[’']s\b/g, "").replace(/[^a-z0-9&'.,;:!? ]+/g, " ").replace(/([.,;:!?])/g, " $1 ").replace(/\s+/g, " ") + " "; const n = words(name), full = " " + n.join(" ") + " ";
+    if (n.length && s.includes(full)) return s.replace(full, " \u0001 ");
+    n.filter(x => !/^(the|a|an|of|and|or|to|for|in|on|from|my)$/.test(x)).forEach(x => { const w = s.split(" ").find(w => w && sameWord(x, w)); if (w) s = s.replace(" " + w + " ", " \u0001 "); });
+    return s;
+  }
+  /* "Remove the due date from my history essay", "cancel the reminder for my lab report", "history essay: take off the notes": a part of it is
+     to go, never the thing itself. The part in their words, or "" when the thing is what they want gone. (kind: a note is "the note", a file
+     "the file", so those words name it, not a part of it.) */
+  const PART = "(?:due (?:dates?|days?|times?)|deadlines?|dates?|times?|priority|reminders?|alerts?|alarms?|notifications?|notes?|comments?|description|details|instructions|(?:time )?estimates?|weights?|weighting|tags?|labels?|colou?rs?|locations?|rooms?|links?|urls?|check ?lists?|(?:sub ?)?tasks?(?= (?:from|off|on|in|inside|under)\\b)|sub ?tasks?|steps?|items?|files?|attachments?|pictures?|photos?|images?|(?:course|class)(?= (?:from|off|on|for)\\b))";
+  const DROP = "(?:delete|remove|cancel|clear|erase|wipe|drop|scratch|trash|toss|ditch|get rid of|take (?:off|out|away)|take)", LITTLE = /^(?:the|my|a|an|this|that|its|of|for|me|please|whole|entire|old|just|both|all|now)$/;
+  function partAsked(q, name, kind){
+    const s = unnamed(q, name), part = new RegExp(`\\b${PART}\\b`), own = {note: /^notes?$/, board: /^notes?$/, file: /^(?:files?|attachments?|pictures?|photos?|images?)$/, course: /^(?:course|class)$/}[kind];
+    const find = x => { for (const m of x.matchAll(new RegExp(part.source, "g"))) if (!own || !own.test(m[0])) return m[0]; return ""; };
+    for (const c of s.split(/ [.,;:!?] | (?:and|but|because|since|so|cuz|cause) /)) {
+      const m = new RegExp(`\\b${DROP}\\b(.*)$`).exec(c); if (!m) continue;
+      const hit = find(m[1]); if (hit) return hit;
+      // "remove the intro section from my history essay": something in it
+      const f = /^(.*?) (?:from|off|out)(?: of)? .*\u0001/.exec(m[1]); if (f && !f[1].includes("\u0001")) { const x = f[1].split(" ").filter(w => w && !LITTLE.test(w)); if (x.length) return x.join(" "); }
+      // "the history essay's due date is wrong, remove it": it could be either
+      if (/ (?:it|that|this|them|those) /.test(m[1] + " ") && !c.includes("\u0001") && find(s)) return find(s);
+      if (/ (?:just|only) /.test(s) && find(s)) return find(s);   // "delete the history essay, just the due date"
+    }
+    return "";
+  }
+  const partReply = (label, part) => `It sounds like you want to take the ${part} off ${label}, not delete it, so I didn't change anything. Open it to do that, or say "delete ${label}" if you want all of it gone.`;
+  // deleting straight away: only when every word is the task's name, or says nothing more about what to delete
+  const PLAIN = new Set("please can could would you delete remove cancel the my a an that this it its whole entire old task tasks assignment homework hw todo one called named for me now thanks thank ok okay is are was due by on at in today tonight tomorrow this next last week monday tuesday wednesday thursday friday saturday sunday mon tue tues wed thu thur thurs fri sat sun jan feb mar apr may jun jul aug sep sept oct nov dec january february march april june july august september october november december am pm".split(" "));
+  function deleteSure(q, t){
+    const s = String(q).toLowerCase(), c = t.courseId && state.courses[t.courseId], cw = c ? words(`${c.name} ${c.code}`) : [];
+    if (!/^\s*(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:delete|remove|cancel)\b/.test(s)) return false;
+    const x = unnamed(s.replace(/\b(?:and (?:the|its) (?:grade|mark|score)|everything)\b/, " ").replace(/\b(?:from|off|on|in) (?:my |the )?(?:to-?\s?do |task )?(?:list|planner|calendar|board|studyboard|app|schedule|tasks)\b/, " "), t.title);
+    const said = x.split(" ").filter(w => w && !/^[.,;:!?\u0001]$/.test(w)), rest = said.filter((w, i) => !PLAIN.has(w) && !cw.includes(w) && !/^\d+(?:st|nd|rd|th|am|pm)$/.test(w)
+      // (a number is a date or a time: "bio quiz 4" isn't the Bio Quiz)
+      && !(/^\d+$/.test(w) && (new RegExp(`^${MONTH}$`).test(said[i - 1] || "") || new RegExp(`^${MONTH}$`).test(said[i + 1] || "") || /^(am|pm)$/.test(said[i + 1] || "") || said[i - 1] === "at")));
+    // (only a word like "notes" or "reminder" of its name was said: that could be a part of another one)
+    const hit = words(t.title).filter(w => words(s).some(y => sameWord(w, y)));
+    return !rest.length && (hit.length === words(t.title).length || !hit.every(w => new RegExp(`^${PART}$`).test(w) || LITTLE.test(w)));
+  }
+  // the task a change names: the open (or, for "undo done", any) task whose title shares the most words with the request, or null
+  function editTarget(q){
+    const s = String(q || "").toLowerCase().replace(/\s+/g, " ").trim();
     if (!EDIT_Q.test(s)) return null;
     const named = (typeof noteBoards === "function" && noteBoards().some(b => b.name && new RegExp("\\b" + b.name.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "\\b").test(s) && /\bboard\b/.test(s))) || coursesArr().some(c => (c.name && s.includes(c.name.toLowerCase())) || (c.code && s.includes(c.code.toLowerCase()))) || Object.values(state.events || {}).some(e => e.title && s.includes(e.title.toLowerCase())) || Object.values(state.decks || {}).some(d => d.name && s.includes(d.name.toLowerCase()));
     if (named && !Object.values(state.tasks || {}).some(t => t.title && s.includes(t.title.toLowerCase()))) return null;
@@ -751,10 +837,16 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     const STOPW = new Set("a an the my me i to as for on by of it is be and move reschedule push postpone delay change mark set check off complete finish finished completed delete remove cancel rename make bump shift done back due date next this week day days monday tuesday wednesday thursday friday saturday sunday today tomorrow priority high low urgent medium task please can could would you in progress did turned submitted handed".split(" "));
     const qw = s.replace(/[^a-z0-9&' ]+/g, " ").split(" ").filter(w => w && !STOPW.has(w) && !/^\d+$/.test(w));
     let best = null, bs = 0;
-    Object.values(state.tasks || {}).filter(t => t && !t.archived).forEach(t => { const tw = String(t.title || "").toLowerCase().replace(/[^a-z0-9&' ]+/g, " ").split(" ").filter(Boolean); let sc = 0; qw.forEach(w => { if (tw.some(x => x === w || (w.length > 3 && x.startsWith(w.replace(/s$/, ""))))) sc += 1; }); if (sc && t.status === "done" && !/\bnot done|undo|reopen|unmark\b/.test(s)) sc -= 0.5; if (sc > bs || (sc === bs && best && (t.due || "9") < (best.due || "9"))) { best = t; bs = sc; } });
-    if (!best || bs < 1) return null;
+    Object.values(state.tasks || {}).filter(t => t && !t.archived && !otherNumber(t.title, s)).forEach(t => { const tw = String(t.title || "").toLowerCase().replace(/[^a-z0-9&' ]+/g, " ").split(" ").filter(Boolean); let sc = 0; qw.forEach(w => { if (tw.some(x => x === w || (w.length > 3 && x.startsWith(w.replace(/s$/, ""))))) sc += 1; }); if (sc && t.status === "done" && !/\bnot done|undo|reopen|unmark\b/.test(s)) sc -= 0.5; if (sc > bs || (sc === bs && best && (t.due || "9") < (best.due || "9"))) { best = t; bs = sc; } });
+    return best && bs >= 1 ? best : null;
+  }
+  function quickEdit(q){
+    const best = editTarget(q); if (!best) return null;
+    const s = String(q || "").toLowerCase().replace(/\s+/g, " ").trim(), bare = unnamed(s, best.title);
     const refs = new Map([["T1", {kind: "task", id: best.id}]]), one = (field, value) => { const c = check({ref: "T1", field, value}, refs); return c ? [c] : null; };
-    if (/\b(delete|remove|cancel)\b/.test(s)) return one("delete", "yes");
+    // taking something off it, or not sure what is to go: never deleted from the words alone (the AI step works it out, or asks)
+    if (/\b(delete|remove|cancel)\b/.test(bare)) return !partAsked(q, best.title, "task") && deleteSure(q, best) ? one("delete", "yes") : null;
+
     let m, pri = null;
     if ((m = String(q).match(/\brename\b.*?\bto\s+["“']?(.+?)["”']?\s*$/i))) return one("title", m[1].trim().replace(/^\w/, ch => ch.toUpperCase()));
     if (/\b(not done|undo|reopen|unmark|back to (to ?do|not done))\b/.test(s)) return one("status", "todo");
@@ -765,11 +857,15 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     const both = out => out ? (pri || []).concat(out) : pri;
     if (pri && !/\b(move|reschedule|push|postpone|delay|bump|shift|due)\b/.test(s)) return pri;
     // a new due date: "to next monday", "to friday", "to dec 3"; or "back 2 days", "by a week"
-    if ((m = s.match(/\b(?:back|forward|out|by)\s+(?:by\s+)?(a|one|two|three|four|five|\d+)\s+(day|days|week|weeks)\b/)) && best.due) {
-      const n = ({a: 1, one: 1, two: 2, three: 3, four: 4, five: 5}[m[1]] || Number(m[1])) * (/week/.test(m[2]) ? 7 : 1), sign = /\bforward|earlier|sooner\b/.test(s) ? -1 : 1;
+    // (forward, up and earlier are sooner; a word of the task's own name, "Follow Up Email", says nothing about which way)
+    if ((m = s.match(/\b(?:back|forward|out|up|by)\s+(?:by\s+)?(a|one|two|three|four|five|\d+)\s+(day|days|week|weeks)\b/)) && best.due) {
+      const n = ({a: 1, one: 1, two: 2, three: 3, four: 4, five: 5}[m[1]] || Number(m[1])) * (/week/.test(m[2]) ? 7 : 1), sign = /\b(forward|earlier|sooner|up)\b/.test(bare) ? -1 : 1;
       return both(one("due", addDays(best.due, sign * n)));
     }
-    const lt = localTask(" date " + s.replace(/^.*?\b(to|until|till|for|on)\b/, " ").replace(/\b(and|,)\s*(make|set|mark)\b.*$/, " ") + " ");
+    // the day after the last "to" that has one ("move the bio quiz on monday to wednesday" is Wednesday; "intro to psych" has none); with no "to", after "for" or "on"
+    const s1 = s.replace(/\b(and|,)\s*(make|set|mark)\b.*$/, " "), tos = [...s1.matchAll(/\b(?:to|until|till)\b/g)].reverse(), dayIn = x => { const r = localTask(" date due " + x + " "); return r && r.due ? r : null; };
+    let lt = null; for (const x of tos) if ((lt = dayIn(s1.slice(x.index + x[0].length)))) break;
+    if (!tos.length) lt = dayIn(s1.replace(/^.*?\b(for|on)\b/, " "));
     if (lt && lt.due) { const out = one("due", lt.due); if (out && lt.time) { const tc = check({ref: "T1", field: "time", value: lt.time}, refs); if (tc) out.push(tc); } return both(out); }
     return pri;
   }
@@ -828,7 +924,8 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
      listed with a button to each. Any AI, and no AI at all: a small model shouldn't be the one looking. */
   const NOTES_FIND = /\b(find|show|which|where|search|look up|look for|pull up|open|get|any|do i have|did i (write|take|make))\b[^?]*\bnotes?\b|^\s*(what|list)\s+(all\s+)?(of\s+)?(my\s+)?notes\b|\bnotes? (on|about|for|from|that (mention|mentions|talk about|talks about|cover|covers|say|says))\b/i;
   async function findNotes(q){
-    if (!NOTES_FIND.test(q) || /\b(make|create|write|add|save|put|new)\b[^?]*\bnote\b/i.test(q) && !/\b(find|show|which|search|look)\b/i.test(q)) return null;
+    // ("remove the notes from my lab report" asks for something to go, not to be found)
+    if (!NOTES_FIND.test(q) || /^\s*(?:please\s+)?(?:(?:can|could|would) you\s+)?(?:please\s+)?(?:delete|remove|cancel|clear|erase)\b/i.test(q) || /\b(make|create|write|add|save|put|new)\b[^?]*\bnote\b/i.test(q) && !/\b(find|show|which|search|look)\b/i.test(q)) return null;
     // a question about what the notes say ("what does my note say the ego uses", "is my WWI note accurate", "did my notes say who
     // Peplau was", "is that example from my notes"): answered from them, not a list of notes
     if (/^\s*(what|whats|what's|is|are|was|were|does|do|did|why|how|who|when|explain|summari[sz]e|list|according|can you (explain|summari[sz]e|tell))\b/i.test(q) && !/^\s*(do i have|did i (write|take|make|save)|is there|are there|what notes|which notes|what (?:are )?(?:all )?(?:of )?my notes|list (?:all )?(?:of )?(?:my )?notes|where('?s| is| are| do| did)?\b)/i.test(q)) return null;
@@ -906,6 +1003,9 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
         setTimeout(() => { try { SBCOMPTAB.open(q); } catch (e) {} }, 300);
         return {answer: "On it: I'm making that in the chat.", show: [], changes: [], local: true};
       }
+      // "remove the due date from my history essay": taking something off a task never deletes the task
+      { const cut = !APPQ_HOW.test(q) ? editTarget(q) : null, w = String(q).toLowerCase(), off = !cut || !/\b(delete|remove|cancel)\b/.test(unnamed(w, cut.title)) ? "" : /\b(grades?|marks?|scores?|results?|percent|points)\b/.test(w) && !/\b(the (task|assignment|whole thing)|and the grade|everything)\b/.test(w) ? "mark" : partAsked(q, cut.title, "task");
+        if (off) return {answer: off === "mark" ? `I can't take a mark off from the chat yet, so I didn't change anything (${clip(cut.title, 60)} and its mark are as they were). Open the task and clear its mark, or tell me the right mark and I'll save that instead.` : partReply(clip(cut.title, 60), off), show: [{kind: "task", id: cut.id, label: labelOf({kind: "task", id: cut.id})}], changes: [], local: true}; }
       // a change to a task they have ("make the midterm high priority", "move X to monday") before a new one
       const editFirst = /\b(priority|urgent|important|move|reschedule|push|postpone|delay|rename|mark|delete|remove|cancel|finished|completed|done)\b/i.test(q);
       const qe0 = editFirst && !APPQ_HOW.test(q) ? quickEdit(q) : null;
@@ -915,11 +1015,9 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
       if (qc) { const b0 = build([qc]); if (b0.length) { applyChanges(b0, `Added "${clip(qc.label, 40)}"`); return {answer: `Added ${qc.label}${qc.to ? `, ${qc.to}` : ""}. Say "undo" to take it back.`, show: qc.made && state.tasks[qc.made] ? [{kind: "task", id: qc.made, label: labelOf({kind: "task", id: qc.made})}] : [], changes: [], local: true}; } return {answer: "Here's the new task. Check it, then tap Add Task.", show: [], changes: [qc], local: true}; }
       const qe = qe0 || (!APPQ_HOW.test(q) ? quickEdit(q) : null);
       if (qe && qe.length && qe.every(c => c.from && c.from === c.to)) return {answer: `${qe[0].label} is already ${qe[0].to.toLowerCase()}.`, show: [{kind: "task", id: qe[0].t.id, label: qe[0].label}], changes: [], local: true};
-      // checks before anything is changed: taking a mark off never deletes the task; a rename of "it" whose task their words don't name
-      // ("for psych, call it Psych Pals" renamed Psych Midterm) is asked about
+      // a check before anything is changed: a rename of "it" whose task their words don't name ("for psych, call it Psych Pals" renamed
+      // Psych Midterm) is asked about
       if (qe && qe.length) { const w = String(q).toLowerCase(), named = l => { const ws = (String(l || "").toLowerCase().match(/[a-z0-9&]{4,}/g) || []); return !!ws.length && ws.filter(x => w.replace(/\b(?:to|as)\b.*$/, "").includes(x)).length >= Math.ceil(ws.length * 2 / 3); };
-        if (qe.some(c => c.field === "delete") && /\b(grades?|marks?|scores?|results?|percent|points)\b/.test(w) && !/\b(the (task|assignment|whole thing)|and the grade|everything)\b/.test(w))
-          return {answer: `I can't take a mark off from the chat yet, so I didn't change anything (${qe.find(c => c.field === "delete").label} and its mark are as they were). Open the task and clear its mark, or tell me the right mark and I'll save that instead.`, show: [], changes: [], local: true};
         if (qe.some(c => c.field === "title") && /\b(it|that|this|them)\b/.test(w) && !qe.filter(c => c.field === "title").every(c => named(c.label)))
           return {answer: "Which one should I rename? Say its name, for example: rename Care Plan 2 to ...", show: [], changes: [], local: true}; }
       if (qe && qe.length && !o.propose) { const b1 = build(qe); if (b1.length) { applyChanges(b1, qe.length === 1 ? (qe[0].field === "delete" ? `Deleted ${qe[0].label}` : `${qe[0].label}: ${qe[0].what.toLowerCase()} changed`) : `Made ${qe.length} changes`);
@@ -1064,5 +1162,5 @@ If you're not sure a feature exists, say where in Settings to look rather than i
 
   // Test handle (only when a test page sets window.__SB_TEST)
   if (window.__SB_TEST) window.__sbApp = {get state(){ return state; }, get ui(){ return ui; }, render: () => render(), get dlg(){ return dlg; }, undoLast: () => undoLast(), toast: (...a) => toast(...a)};
-  window.SBASSIST = {relDate, isRequest, check, build, localTask, startTimer, control, quickEdit, findNotes, taskFor, addNow, quickTask, timerMins, CLAIMS, ask, act, jump, propose, catalog, resolve, current, screenText, describeBoards, pack, here, wants, GUIDE, appQ, RULES, SHOW_CHANGE, labelOf, exists};
+  window.SBASSIST = {relDate, isRequest, nextOcc, satExam, partAsked, partReply, otherNumber, check, build, localTask, startTimer, control, quickEdit, findNotes, taskFor, addNow, quickTask, timerMins, CLAIMS, ask, act, jump, propose, catalog, resolve, current, screenText, describeBoards, pack, here, wants, GUIDE, appQ, RULES, SHOW_CHANGE, labelOf, exists};
 })();
