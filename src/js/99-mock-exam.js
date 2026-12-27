@@ -467,7 +467,7 @@ function open(exId, o){
       ${typeof aiStarterLineHtml === "function" ? aiStarterLineHtml("exam") : ""}
       <p class="status-msg" id="mkStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="mkGo">${AI_ICON} Write My Mock Exam</button></div></form>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="mkGo">${AI_ICON} Write My Mock Exam</button></div></form>`);
   const form = dlg.querySelector("form.mock-setup"), $ = q => form.querySelector(q);
   form.addEventListener("submit", e => e.preventDefault());
   sheetKeep("mock", {name: "Mock Exam", dirty: () => S.busy || !!S.past, busy: () => S.busy, drop: () => { S.dropped = true; if (S.ac) { try { S.ac.abort(); } catch (e) {} } }});
@@ -579,7 +579,7 @@ function ready(o){
       <ul class="mock-rules"><li>Put your notes away and find somewhere quiet.</li><li>No answers or hints until you hand it in.</li><li>The clock keeps running if you leave, as it would in the exam.</li></ul>
       ${notes.map(x => `<p class="mini" style="margin:0">${esc(x)}</p>`).join("")}
       ${o.later ? (lockedHere(o.exId) && left() <= 0 ? "" : `<p style="margin:0"><button type="button" class="link-btn" id="mkFresh">Write a New Paper Instead</button></p>`) : `<p class="mini" style="margin:0">Not now? It stays in your Prep Plan until you sit it.</p>`}</div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="mkStart">Start the Clock</button></div></div>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="mkStart">Start the Clock</button></div></div>`);
   const nw = dlg.querySelector("#mkFresh"); if (nw) nw.addEventListener("click", () => open(o.exId, {fresh: true}));
   const b = dlg.querySelector("#mkStart"); if (b) b.addEventListener("click", () => sit({exId: o.exId, deckId: o.deckId, quizId: o.quizId, qs: o.qs, ans: {}, start: Date.now(), minutes: o.minutes}));
 }

@@ -401,7 +401,7 @@
         <label class="f"><span class="lh">Type DELETE to confirm</span><input type="text" name="confirm" id="delConfirm" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noenter></label>
         <p class="status-msg" id="delMsg" style="margin:0" aria-live="polite" role="status"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="delGo" data-submit disabled style="background:var(--late);border-color:var(--late);color:#fff">Delete My Account</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="delGo" data-submit disabled style="background:var(--late);border-color:var(--late);color:#fff">Delete My Account</button></div>
     </form>`, fd => {
       if (String(fd.get("confirm") || "").trim().toUpperCase() !== "DELETE") return false;
       const wipe = !!fd.get("wipe"), pw = String(fd.get("password") || ""), say = t => { const m = $("#delMsg"); if (m) m.textContent = t; }, go = $("#delGo");
@@ -473,7 +473,7 @@
              <label class="f" id="secCodeRow" hidden><span class="lh">Code from the email <span class="hint">We emailed you a security code</span></span><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>`}
         <p class="status-msg" id="secMsg" style="margin:0" aria-live="polite" role="status"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>${isMail ? "Send Confirmation" : "Save Password"}</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isMail ? "Send Confirmation" : "Save Password"}</button></div>
     </form>`, fd => {
       const say = t => { const m = $("#secMsg"); if (m) m.textContent = t; };
       const cur = String(fd.get("current") || "");

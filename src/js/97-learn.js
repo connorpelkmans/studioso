@@ -287,7 +287,7 @@
         : `<ol class="lr-how"><li><span><b>Pick</b> the answer from four.</span></li><li><span><b>Type</b> it from memory the next time.</span></li><li><span><b>Misses</b> come back until you know every card.</span></li></ol>`}
       <label class="lr-count"><input type="checkbox" id="lrCount"${(S ? S.count : !!(state.settings && state.settings.learnCount)) ? " checked" : ""}><span><b>Count toward review</b><span class="mini">Cards you master here also move along your review schedule. Left off, your reviews stay as they are.</span></span></label>
       ${note ? `<p class="mini lr-note">${esc(note)}</p>` : ""}`,
-      `${S ? `<button type="button" class="btn" data-act="lrn-over" data-id="${esc(id)}">Start Over</button>` : `<button type="button" class="btn" data-act="close">Cancel</button>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="lrn-go" data-id="${esc(id)}" autofocus>${S ? "Continue" : "Start"}</button>`));
+      `${S ? `<button type="button" class="btn" data-act="lrn-over" data-id="${esc(id)}">Start Over</button><span class="spacer"></span>` : `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`}<button type="button" class="btn primary" data-act="lrn-go" data-id="${esc(id)}" autofocus>${S ? "Continue" : "Start"}</button>`));
   }
   function go(id, fresh){
     const d = state.decks[id]; if (!d) return;

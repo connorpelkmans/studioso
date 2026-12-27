@@ -648,7 +648,7 @@ function importSheet(courseId, file){
       <p class="status-msg" id="impStatus" style="margin:0" aria-live="polite"></p>
       <div id="impResult"></div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="impAdd" hidden>Add</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="impAdd" hidden>Add</button></div>
   </form>`);
   // queries stay inside this sheet, so a read that finishes while it's set aside fills in the right one
   const root = dlg.querySelector(".sheet"), $ = q => root.querySelector(q);

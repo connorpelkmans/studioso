@@ -2042,7 +2042,7 @@
       <label class="f"><span class="lh">What Is the Project About? ${REQ}</span><textarea id="gpIdea" rows="5" maxlength="1500" autofocus placeholder="e.g. A 10 minute presentation on how coral reefs are affected by warming oceans, with slides, a handout and a short demo."></textarea></label>
       <p class="mini" style="margin:0">${esc(who)} reads this and suggests a list of tasks${hasDue ? `, spaced out before the due date (${esc(fmtShort(g.project_due))})` : ""}. You choose which ones to add.</p>
       <p class="status-msg" id="gpStatus" style="margin:0" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="gpGo">${AI_ICON} Suggest Tasks</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="gpGo">${AI_ICON} Suggest Tasks</button></div></form>`);
     const form = dlg.querySelector("form.ai-sheet"), $ = q => form.querySelector(q), job = {busy: false, dropped: false, ac: null, list: null};
     sheetKeep(KK, {name: "Start From a Plan", dirty: () => !!job.list || !!($("#gpIdea") && $("#gpIdea").value.trim()), busy: () => job.busy,
       drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
@@ -2074,7 +2074,7 @@
       $("#gpBody").innerHTML = `<p class="mini" style="margin:0">${esc(who)} suggests these tasks. Untick any you don't want.</p>
         <fieldset><legend>Suggested Tasks</legend>${list.map((t, i) => `<label class="mi-check"><input type="checkbox" data-gp="${i}" checked> ${esc(t.title)}${t.due ? ` <span class="mini">${esc(fmtShort(t.due))}</span>` : ""}</label>`).join("")}</fieldset>
         <p class="status-msg" id="gpStatus2" style="margin:0" aria-live="polite"></p>`;
-      $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="gpAdd">Add Tasks</button>`;
+      $(".sheet-foot").innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="gpAdd">Add Tasks</button>`;
       $("#gpAdd").addEventListener("click", async () => {
         const pick = list.filter((t, i) => { const cb = $(`[data-gp="${i}"]`); return cb && cb.checked; }), add = $("#gpAdd"), st = $("#gpStatus2");
         if (!pick.length) { st.textContent = "Tick at least one task."; return; }
@@ -2100,7 +2100,7 @@
       ${steps.length ? `<fieldset><legend>A Ready-Made Plan</legend><p class="mini" style="margin:0 0 6px">The usual steps of a group project${dated ? `, spaced out before the due date (${esc(fmtShort(g.project_due))})` : ""}. Untick any you don't want.</p>
         ${steps.map((t, i) => `<label class="mi-check"><input type="checkbox" data-bp="${i}" checked> ${esc(t.title)}${t.due ? ` <span class="mini">${esc(fmtShort(t.due))}</span>` : ""}</label>`).join("")}</fieldset>` : ""}
       <p class="status-msg" id="bpStatus" style="margin:0" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${steps.length ? `<button type="button" class="btn primary" id="bpAdd">Add Tasks</button>` : `<button type="button" class="btn primary" data-act="grp-pt-plan-ai">Set Up AI</button>`}</div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${steps.length ? `<button type="button" class="btn primary" id="bpAdd">Add Tasks</button>` : `<button type="button" class="btn primary" data-act="grp-pt-plan-ai">Set Up AI</button>`}</div></form>`);
     const add = $("#bpAdd"); if (!add) return;
     add.addEventListener("click", async () => {
       const pick = steps.filter((t, i) => { const cb = $(`[data-bp="${i}"]`); return cb && cb.checked; }), st = $("#bpStatus");
@@ -4478,7 +4478,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     openSheet(`<div class="sheet pro-sheet gx-rep-sheet">${head("Contribution Report")}<div class="sheet-body">
       <p class="mini" style="margin:0">A preview of the report. Every member can see it.</p>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale letter">${html}</div></div></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Close</button><span class="spacer"></span><button type="button" class="btn" id="gxRepSave">Download PDF</button><button type="button" class="btn primary" id="gxRepPrint">Print</button></div></div>`);
+      <div class="sheet-foot"><button type="button" class="btn" id="gxRepSave">Download PDF</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" id="gxRepPrint">Print</button></div></div>`);
     $("#gxRepSave").addEventListener("click", () => SBPRO.printRaw(html, null, false, {mode: "save", name}));
     $("#gxRepPrint").addEventListener("click", () => SBPRO.printRaw(html, null, false, {mode: "print", name}));
   }

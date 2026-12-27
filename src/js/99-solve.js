@@ -153,7 +153,7 @@ function open(o){
       ${pastHtml(o.taskId)}
       <p class="status-msg" id="slvStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="slvGo">${AI_ICON} Solve It</button></div></form>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="slvGo">${AI_ICON} Solve It</button></div></form>`);
   const form = dlg.querySelector("form.slv-sheet"), $ = q => form.querySelector(q);
   form.addEventListener("submit", e => e.preventDefault());
   const phoneDraw = () => { const p = $("#slvPhoneP"); if (p) p.innerHTML = S.phone ? PHONE_CAM.panel(S.phone, "data-slv", "Take a photo of the question there and it shows up here.") : ""; const b = $("#slvPhone"); if (b) b.setAttribute("aria-pressed", S.phone ? "true" : "false"); };

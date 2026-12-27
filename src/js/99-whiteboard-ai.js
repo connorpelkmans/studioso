@@ -38,7 +38,7 @@
         ${aiModelBar()}
         <p class="status-msg" id="wbaStatus" style="margin:0" aria-live="polite"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="wbaGo">${AI_ICON} Read the Board</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="wbaGo">${AI_ICON} Read the Board</button></div></form>`);
     const root = dlg.querySelector(".wb-ai-sheet"), $ = q => root.querySelector(q), job = {busy: false, dropped: false, ac: null, read: false, key: KK};
     sheetKeep(KK, {name: "Notes and Cards", dirty: () => job.read, busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
     let src = null;
@@ -97,7 +97,7 @@
     // exam's prep, so a study session on it opens the note and readiness counts it), with plain Save Note beside it
     const foot = () => {
       const T = topicOf($("#wbaCourse2").value, $("#wbaText").value);
-      $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${T ? `<button type="button" class="btn" id="wbaSave">Save Note</button><button type="button" class="btn primary" id="wbaTopic" title="Saved as a note and linked to ${esc(T.name)} in your ${esc(T.exam.title)} prep">Save to ${esc(T.name)}${cards ? " and Make Cards" : ""}</button>` : `<button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`}`;
+      $(".sheet-foot").innerHTML = `${T ? `<button type="button" class="btn" id="wbaSave">Save Note</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${T ? `<button type="button" class="btn primary" id="wbaTopic" title="Saved as a note and linked to ${esc(T.name)} in your ${esc(T.exam.title)} prep">Save to ${esc(T.name)}${cards ? " and Make Cards" : ""}</button>` : `<button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`}`;
       $("#wbaSave").addEventListener("click", () => save(null));
       const tb = $("#wbaTopic"); if (tb) tb.addEventListener("click", () => save(T));
     };
