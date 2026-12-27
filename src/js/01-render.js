@@ -120,8 +120,8 @@ function renderNow(){
   const sc = $(".tl-scroll");
   if (sc) {
     if (ui.tlJump || ui.tlScroll == null) {
-      const lw = Number(($(".tl", sc) || {dataset: {}}).dataset.lw || 0), dw = Number(sc.dataset.dw || 22);
-      const target = Math.max(0, Number(sc.dataset.today || 0) + dw / 2 - (sc.clientWidth - lw) / 2);
+      // opens on what's coming: today near the left, after three past days (8px more, so the names column's shadow doesn't cover the first)
+      const dw = Number(sc.dataset.dw || 22), target = Math.max(0, Number(sc.dataset.today || 0) - 3 * dw - 8);
       if (ui.tlJump === "smooth") { const from = ui.tlScroll || 0; sc.scrollLeft = from; sc.scrollTo({left: target, behavior: "smooth"}); flashToday(); } else sc.scrollLeft = target;
       ui.tlJump = false;
     }
