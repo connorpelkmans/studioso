@@ -64,7 +64,7 @@ const SEED = () => ({v: 2, updated: 1, decks: [], tasks: [], notes: [],
     ok(await page.locator('.pdr-sheet .pdr-modes [data-act="pdr-mode"]').count() === 1 && await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').count() === 1, "free: one reading mode, and Edit PDF");
     ok(/1 Free This Term/.test(await page.locator('.pdr-sheet .pdr-modes [data-act="pde-mode"]').innerText()), "free: Edit is there, with 1 free PDF to edit this term");
     ok(await page.locator('.pdr-page[data-p="1"] [data-h="h1"]').count() > 0, "free: the highlight already made is shown on the page");
-    ok(((await dlgText()).match(/free this term/g) || []).length === 1, "free: the free edit is mentioned once");
+    ok(((await dlgText()).match(/free this term/gi) || []).length === 1, "free: the free edit is mentioned once");
     await page.click('[data-act="pdr-side"]'); await page.waitForTimeout(250);
     ok(/Mitochondria/.test(await page.textContent("#pdrSide")) && await page.locator('#pdrSide [data-act="pdr-hl-card"]:visible').count() === 0, "free: the Highlights list shows what was highlighted, without Card");
     // highlighting a new passage: select text on the page, then pick a colour

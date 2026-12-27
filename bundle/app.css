@@ -15957,6 +15957,12 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
   #view > .rw-banner > .rw-acts{padding-left:0;justify-content:space-between;gap:6px 4px}
   #view > .rw-banner > .rw-acts > .btn{padding-inline:12px;font-size:.84rem}
   #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:6px}
+  #view > .rw-banner > .rw-txt{flex:1 1 0;min-width:0}
+}
+@media (max-width:379px){
+  #view > .rw-banner > .rw-acts{gap:6px 0}
+  #view > .rw-banner > .rw-acts > .btn{padding-inline:10px;font-size:.8rem}
+  #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:4px}
 }
 
 /* 7. Heads Up on phones: each row's buttons start where its text starts, so they form one column down the box (they were centred, at a
@@ -16086,15 +16092,15 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 .rv-foot-bar .rv-row{align-items:center}
 
 /* 35. Phones: every list on Review (decks, quizzes, maps, presentations, papers) is rows about as tall as a course card, not 180px
-   tiles. The cover becomes a small one on the left, the name and course sit beside it, and the smaller buttons are in a "…" menu. A
-   presentation shared with a group keeps its tile: who has practiced needs the room. */
+   tiles. The cover becomes a small one on the left, the name and course sit beside it, and the smaller buttons are in a "…" menu. The
+   cards inside a study group (no data-rv) keep their tiles: who's on them needs the room. */
 .rv-nm,.rv-dots{display:none}
 @media (max-width:480px){
-  :is(.rv-deck,.rv-quiz,.rv-pres:not(.prg-gcard),.cm-mapcard,.wsr-card){flex-direction:row;align-items:stretch}
-  :is(.rv-deck,.rv-quiz,.rv-pres:not(.prg-gcard)) > .rv-peek,.cm-mapcard > .cm-peekb,.wsr-card > .wsr-peekb{flex:none;width:92px;min-height:96px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv],.cm-mapcard[data-rv],.wsr-card){flex-direction:row;align-items:stretch}
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek,.cm-mapcard[data-rv] > .cm-peekb,.wsr-card > .wsr-peekb{flex:none;width:92px;min-height:96px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
   :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
   .rv-foot-bar:has(> .rv-known){grid-template-areas:"nm nm more" "sub go go" "known go go"}
-  .rv-foot-bar:has(> .rv-nm) :is(.rv-row,.rv-cacts),.cm-cfoot-bar :is(.cm-crow,.cm-cacts),.wsr-foot-bar > .wsr-row{display:contents}
+  .rv-foot-bar:has(> .rv-nm) :is(.rv-row,.rv-cacts),.cm-cfoot-bar:has(> .rv-nm) :is(.cm-crow,.cm-cacts),.wsr-foot-bar > .wsr-row{display:contents}
   :is(.rv-foot-bar,.cm-cfoot-bar):has(> .rv-nm) .icon-btn:not(.rv-dots){display:none}
   .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
   .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
@@ -16106,7 +16112,7 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .rv-deck .rv-known{grid-area:known;align-self:start}
   :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-go,.cm-openb,.wsr-open){grid-area:go;margin:0;min-height:40px;align-self:end}
   /* the covers, small: no words on them (they're beside it), just what kind of thing it is */
-  :is(.rv-deck,.rv-quiz,.rv-pres:not(.prg-gcard)) > .rv-peek > :is(.rv-count,.rv-chip),.rv-deck .rv-peek .rv-title,.cm-peekb > :is(.cm-cchip,.cm-exam),.wsr-peekb > :is(.wsr-chip,.wsr-badge){display:none}
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > :is(.rv-count,.rv-chip),.rv-deck .rv-peek .rv-title,.cm-mapcard[data-rv] > .cm-peekb > :is(.cm-cchip,.cm-exam),.wsr-peekb > :is(.wsr-chip,.wsr-badge){display:none}
   .rv-deck .rv-fan .face.rv-f{width:64px;top:40%;border-radius:4px;padding:0}
   .rv-deck .rv-fan:is(.cs-chalk,.cs-polaroid) .face.rv-f{border-width:3px}
   .rv-deck .rv-fan.cs-polaroid .face.rv-f{border-bottom-width:9px}
@@ -16123,21 +16129,21 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
   .rv-quiz .rv-stamp{right:7px;bottom:8px}
   /* a map: more of its shape, without the words */
-  .cm-mapcard .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
-  .cm-mapcard .cm-peek :is(line,path){vector-effect:non-scaling-stroke}
-  .cm-mapcard .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
-  .cm-mapcard .cm-peek text{display:none}
-  .cm-mapcard .cm-peekb > .cm-pkname{margin-top:0}
-  .cm-mapcard .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
+  .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
+  .cm-mapcard[data-rv] .cm-peek :is(line,path){vector-effect:non-scaling-stroke}
+  .cm-mapcard[data-rv] .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
+  .cm-mapcard[data-rv] .cm-peek text{display:none}
+  .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
+  .cm-mapcard[data-rv] .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
   /* a presentation: its screen */
-  .rv-pres:not(.prg-gcard) .pr-scr{width:62px;bottom:auto;top:22px}
-  .rv-pres:not(.prg-gcard) .pr-rod{height:5px}
-  .rv-pres:not(.prg-gcard) .pr-pane{padding:5px 7px;gap:4px;align-items:flex-start}
-  .rv-pres:not(.prg-gcard) .pr-pane b{display:none}
-  .rv-pres:not(.prg-gcard) .pr-pane i{display:block;height:3px}
-  .rv-pres:not(.prg-gcard) .pr-tl{display:none}
-  .rv-pres:not(.prg-gcard) .rv-stamp{width:36px;height:36px;right:7px;bottom:8px;border-width:2px;font-size:.62rem}
-  .rv-pres:not(.prg-gcard) .rv-stamp.new{font-size:.5rem}
+  .rv-pres[data-rv] .pr-scr{width:62px;bottom:auto;top:22px}
+  .rv-pres[data-rv] .pr-rod{height:5px}
+  .rv-pres[data-rv] .pr-pane{padding:5px 7px;gap:4px;align-items:flex-start}
+  .rv-pres[data-rv] .pr-pane b{display:none}
+  .rv-pres[data-rv] .pr-pane i{display:block;height:3px}
+  .rv-pres[data-rv] .pr-tl{display:none}
+  .rv-pres[data-rv] .rv-stamp{width:36px;height:36px;right:7px;bottom:8px;border-width:2px;font-size:.62rem}
+  .rv-pres[data-rv] .rv-stamp.new{font-size:.5rem}
   /* a paper: its page, with lines for its text; how its check stands is beside its course */
   .wsr-peekb .wsr-page,.wsr-peekb .wsr-back{width:52px;top:18px}
   .wsr-peekb .wsr-page{padding:12px 8px 0}

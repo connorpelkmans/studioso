@@ -129,7 +129,7 @@ const SEED = () => ({v: 2, updated: 1, notes: [], settings: {},
         const sp = [...document.querySelectorAll(".pdr-tv-p span[data-i]")].find(s => s.textContent.length > 20);
         const lbl = sel => [...document.querySelectorAll(sel)].map(b => b.textContent.replace(/\bPro\b/g, "").trim());
         return {fs: parseFloat(getComputedStyle(sp).fontSize), docW: document.documentElement.scrollWidth, pagesW: document.querySelector("#pdrPages").scrollWidth, boxW: document.querySelector("#pdrPages").clientWidth,
-          modes: lbl(".pdr-modes > button"), ai: lbl(".pdr-ai .ai-btn"), free: (document.querySelector(".pdr-sheet").textContent.match(/free this term/g) || []).length};
+          modes: lbl(".pdr-modes > button"), ai: lbl(".pdr-ai .ai-btn"), free: (document.querySelector(".pdr-sheet").textContent.match(/free this term/gi) || []).length};
       });
       ok(L.fs >= 14 && L.docW <= 390 && L.pagesW <= L.boxW + 1, `${free ? "free" : "Pro"} phone: the reading opens in Text View with ${L.fs}px body text and nothing off to the side`);
       ok(L.modes[0] === "Read" && /^Edit PDF/.test(L.modes[1]) && L.ai.join() === "Ask,Study", `${free ? "free" : "Pro"} phone: the mode, Ask and Study controls have words: ` + JSON.stringify(L));

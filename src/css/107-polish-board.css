@@ -23,6 +23,12 @@
   #view > .rw-banner > .rw-acts{padding-left:0;justify-content:space-between;gap:6px 4px}
   #view > .rw-banner > .rw-acts > .btn{padding-inline:12px;font-size:.84rem}
   #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:6px}
+  #view > .rw-banner > .rw-txt{flex:1 1 0;min-width:0}
+}
+@media (max-width:379px){
+  #view > .rw-banner > .rw-acts{gap:6px 0}
+  #view > .rw-banner > .rw-acts > .btn{padding-inline:10px;font-size:.8rem}
+  #view > .rw-banner > .rw-acts > [data-act=rw-hide]{padding-inline:4px}
 }
 
 /* 7. Heads Up on phones: each row's buttons start where its text starts, so they form one column down the box (they were centred, at a
