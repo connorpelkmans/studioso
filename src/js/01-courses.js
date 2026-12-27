@@ -479,7 +479,7 @@ function ciPng(c, col){
 }
 hook("act", (act, el) => {
   if (act === "course-deck") { ui.tab = "flashcards"; rvSet("cards"); ui.fc = null; ui.deckId = el.dataset.id; ui.courseId = null; render(); window.scrollTo(0, 0); return true; }
-  if (act === "course-deck-new") { const f = ui.filter; ui.filter = el.dataset.id; try { deckSheet(null); } finally { ui.filter = f; } return true; }
+  if (act === "course-deck-new") { deckSheet(null, el.dataset.id); return true; }
   if (act === "course-note" || act === "course-notes") {
     const n = act === "course-note" && state.notes[el.dataset.id], cid = n ? n.courseId : el.dataset.id;
     const b = n ? noteBoardOf(n) : (noteBoards().find(x => x.courseId === cid) || {}).id || "";

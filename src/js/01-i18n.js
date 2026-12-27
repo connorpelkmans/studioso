@@ -235,6 +235,10 @@ const SBI18N = (() => {
     // formatter for every toLocale…String call (about 19 ms a redraw, far more on a slow phone). Same output: the browser's
     // own defaults are filled in the same way (a date alone gets year, month and day; a time alone hour, minute and second).
     const DTF0 = Intl.DateTimeFormat, FMT = new Map();
+    // A kept formatter stays in the time zone it was made in, so they're made again once the device has moved to another one
+    // (two dates half a year apart: some zones differ only in summer)
+    let zone = "";
+    const Z1 = new Date(2026, 0, 1), Z2 = new Date(2026, 6, 1), zoneCheck = () => { const z = Z1.getTimezoneOffset() + "|" + Z2.getTimezoneOffset(); if (z !== zone) { zone = z; FMT.clear(); } };
     const DATE_F = ["weekday", "year", "month", "day"], TIME_F = ["dayPeriod", "hour", "minute", "second", "fractionalSecondDigits"];
     const withDefaults = (kind, o) => {
       o = o == null ? {} : Object.assign({}, o);
@@ -249,6 +253,7 @@ const SBI18N = (() => {
       try {
         if (this instanceof Date && !isNaN(this.getTime()) && (o === undefined || (o !== null && typeof o === "object"))) {
           const key = kind + "|" + (Array.isArray(loc) ? loc.join(",") : String(loc)) + "|" + (o == null ? "" : JSON.stringify(o));
+          zoneCheck();
           let fm = FMT.get(key);
           if (fm === undefined) { const oo = withDefaults(kind, o); fm = oo ? new DTF0(loc, oo) : null; if (FMT.size > 300) FMT.clear(); FMT.set(key, fm); }
           if (fm) return fm.format(this);

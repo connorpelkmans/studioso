@@ -569,6 +569,10 @@ const SBI18N = (() => {
     // formatter for every toLocale…String call (about 19 ms a redraw, far more on a slow phone). Same output: the browser's
     // own defaults are filled in the same way (a date alone gets year, month and day; a time alone hour, minute and second).
     const DTF0 = Intl.DateTimeFormat, FMT = new Map();
+    // A kept formatter stays in the time zone it was made in, so they're made again once the device has moved to another one
+    // (two dates half a year apart: some zones differ only in summer)
+    let zone = "";
+    const Z1 = new Date(2026, 0, 1), Z2 = new Date(2026, 6, 1), zoneCheck = () => { const z = Z1.getTimezoneOffset() + "|" + Z2.getTimezoneOffset(); if (z !== zone) { zone = z; FMT.clear(); } };
     const DATE_F = ["weekday", "year", "month", "day"], TIME_F = ["dayPeriod", "hour", "minute", "second", "fractionalSecondDigits"];
     const withDefaults = (kind, o) => {
       o = o == null ? {} : Object.assign({}, o);
@@ -583,6 +587,7 @@ const SBI18N = (() => {
       try {
         if (this instanceof Date && !isNaN(this.getTime()) && (o === undefined || (o !== null && typeof o === "object"))) {
           const key = kind + "|" + (Array.isArray(loc) ? loc.join(",") : String(loc)) + "|" + (o == null ? "" : JSON.stringify(o));
+          zoneCheck();
           let fm = FMT.get(key);
           if (fm === undefined) { const oo = withDefaults(kind, o); fm = oo ? new DTF0(loc, oo) : null; if (FMT.size > 300) FMT.clear(); FMT.set(key, fm); }
           if (fm) return fm.format(this);
@@ -980,7 +985,8 @@ const TB = (() => {
       if (have.has("course:" + cid)) { d.courseId = nid("course", cid); return; }
       if (ctx.exists("course", cid)) return;
       const be = ctx.binCourse(cid);
-      if (be && !seen.has(be.id)) {
+      if (be && seen.has(be.id)) return;   // the course is already on its way back, for something restored just before this
+      if (be) {
         seen.add(be.id);
         const p = restorePlan(be, ctx, seen);
         p.changes.forEach(c => changes.push(c)); p.notes.forEach(n => notes.push(n)); p.entries.forEach(x => entries.push(x));
@@ -1141,9 +1147,10 @@ const ui = {tab:"board", courseId:null, q:"", focusOpen:true, showOldDone:false,
   tlMode: (() => { try { return localStorage.getItem("studyboard:tlmode") === "calendar" ? "calendar" : "bars"; } catch(e) { return "bars"; } })(),
   tlZoom: (() => { try { const v = localStorage.getItem("studyboard:tlzoom"); return v === "week" || v === "term" ? v : "month"; } catch(e) { return "month"; } })(), tlScroll:null, tlJump:true, calMonth:null, calDay:null,
   groupBy: (() => { try { return localStorage.getItem("coursework:group") || "none"; } catch(e) { return "none"; } })(), fCourse:"all", fFolder:"", fSort:"date"};
-// The course filter belongs to the section it was picked in: Board, the plan, Flashcards and the rest each keep their own
+// The course filter belongs to the section it was picked in: Board, the plan, Flashcards and the rest each keep their own.
+// A course that's since been deleted, archived or dropped counts as All Courses (it isn't among the choices, so nothing would show)
 { const per = {}, key = () => (typeof isPlanTab === "function" && isPlanTab(ui.tab)) ? "plan" : ui.tab;
-  Object.defineProperty(ui, "filter", {enumerable: true, configurable: true, get(){ return per[key()] || "all"; }, set(v){ per[key()] = v || "all"; }}); }
+  Object.defineProperty(ui, "filter", {enumerable: true, configurable: true, get(){ const f = per[key()], c = f && f !== "all" ? state.courses[f] : null; return c && !c.archived && !c.dropped ? f : "all"; }, set(v){ per[key()] = v || "all"; }}); }
 const caps = {downloads:null, assets:null};
 
 function normTask(t){
@@ -2031,7 +2038,9 @@ const SyncMerge = (() => {
     if (kind === "note" && c.texts) { [["this device", mine], ["other device", theirs]].forEach(([from, x]) => { if (x && x.text !== merged.text) histPush(merged, x.text, from, now); }); }
     if (Array.isArray(merged.history)) merged.history = merged.history.slice(-CAP.history);
     if (Array.isArray(merged.hist)) merged.hist = merged.hist.sort((x, y) => (x.at || 0) - (y.at || 0)).slice(-CAP.hist);
-    const marked = TEXT_KEYS[kind] ? TEXT_KEYS[kind].some(k => hasMarks(merged[k])) : false;
+    // (anywhere in it: a flashcard's text is inside its deck)
+    const anyMarks = v => typeof v === "string" ? hasMarks(v) : Array.isArray(v) ? v.some(anyMarks) : isObj(v) ? Object.keys(v).some(k => k !== "hist" && k !== "syncLog" && anyMarks(v[k])) : false;
+    const marked = TEXT_KEYS[kind] ? anyMarks(merged) : false;
     if (c.tconf || marked) merged.conflict = {at: now, n: Math.max(1, c.tconf), theirsAt: ms(o.theirsAt) || now};
     else if (merged.conflict) delete merged.conflict;
     if (c.losers.length && kind !== "meta" && kind !== "backup") {
@@ -2910,6 +2919,8 @@ async function claimDevice0(uid){
           setTimeout(() => { try { toast(`${plural0(drop.length, "item")} you'd deleted in your account ${drop.length === 1 ? "was" : "were"} left out, so ${drop.length === 1 ? "it stays" : "they stay"} deleted.`); } catch(e) {} }, 1500);
         }
         kinds.forEach(k => Object.values(state[k] || {}).forEach(o => { if (o && o.id) outboxAdd(KIND_OF[k], o.id, o); }));
+        // Recently Deleted comes along too (too-big entries stay on this device, as always)
+        Object.values(state.trash || {}).forEach(e => { if (e && e.id && !e.local) outboxAdd("trash", e.id, e); });
       }
     }
   }
@@ -3115,7 +3126,7 @@ async function sbBackend(client, userId){
   };
   const pullDelta = async () => {
     const since = new Date(Date.parse(saved.cursor) - SB_OVERLAP).toISOString();
-    const got = new Map(), rows = [], dels = [], changed = new Set(); let cursor = saved.cursor, n = 0;
+    const got = new Map(), had = new Map(revs), rows = [], dels = [], changed = new Set(); let cursor = saved.cursor, n = 0;
     for (let from = 0; ;) {
       const {data, error} = await client.from(T).select(COLS).neq("kind", "backup").gt("updated_at", since).order("updated_at").range(from, from + 999);
       if (error) throw sbErr(error);
@@ -3135,7 +3146,9 @@ async function sbBackend(client, userId){
       if (!cache[r.kind]) return;
       const k = bkey(r.kind, r.id);
       got.set(r.kind + "|" + r.id, r.updated_at);
-      if (r.rev != null && r.rev < (revs.get(k) || 0)) return;   // saved again since this page was fetched
+      // saved again since this page was fetched: keep that. (A lower number that was already lower before the check began is a row
+      // that was deleted and brought back somewhere else: it starts again at 1, and it is the newest there is)
+      if (r.rev != null && r.rev < (revs.get(k) || 0) && revs.get(k) !== had.get(k)) return;
       if (r.rev != null) revs.set(k, r.rev);
       if (JSON.stringify(cache[r.kind].get(r.id)) !== JSON.stringify(r.data)) { cache[r.kind].set(r.id, r.data); changed.add(r.kind); noteForeign(r.kind, r.id, r.data); }
     });
@@ -3467,7 +3480,8 @@ function sbSetupSheet(){
     try { if (cloud.on) await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch(e) {}
     const n = Object.keys(outboxGet()).length;
     confirmSheet(n ? "Not everything is saved yet" : "Switch to a Studyboard account?", n ? `${n} recent change${n === 1 ? "" : "s"} haven't reached your server yet and will be lost if you switch now. Stay online for a minute and try again, or use Export in Settings first.` : "You'll be signed out of your own server on this device. Your data there isn't touched.", n ? "Switch Anyway" : "Switch", async () => {
-    sbLeave(); try { if (sb) await sb.auth.signOut(); } catch(e) {}
+    sbLeave(); await sbBeforeOut();
+    try { if (sb) await sb.auth.signOut(); } catch(e) {}
     try { localStorage.removeItem(SB_CFG); } catch(e) {}
     aiWipeLocal(true);
     await wipeDeviceData();
@@ -3870,7 +3884,19 @@ const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "st
   // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
   // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
   "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe", "studyboard:pdeCards",
-  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue"];
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue",
+  // this device's notifications, and the reminders it has shown or snoozed
+  "studyboard:push", "studyboard:remFired", "studyboard:remSnooze"];
+// What has to happen while the sign-in still lasts, the same for every way of signing out: the parts of the app that hold something
+// of this account's are told, and notifications to this device are turned off, or its reminders would keep coming here for whoever
+// uses it next. A slow or failed request doesn't hold the sign-out up
+async function sbBeforeOut(){
+  // (listeners clear what they keep outside this page; wait(promise) is for what has to finish while still signed in)
+  const ends = [];
+  try { window.dispatchEvent(new CustomEvent("sb:signing-out", {detail: {wait: p => ends.push(p)}})); } catch(e) {}
+  try { if (window.SBPUSH) ends.push(SBPUSH.off()); } catch(e) {}
+  try { await Promise.race([Promise.allSettled(ends), new Promise(r => setTimeout(r, 3000))]); } catch(e) {}
+}
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -3878,7 +3904,7 @@ async function wipeDeviceData(){
   try { Object.keys(localStorage).filter(k => k.startsWith("studyboard:ext:") || k.startsWith(SPILL_LATE)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
   try { if (SBC.db) { const d = await SBC.db; d.close(); SBC.db = null; } } catch(e) {}
   try { if (window.caches) for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (/\/widgets\/today-data\.json/.test(r.url)) await c.delete(r); } } catch(e) {}
-  try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
+  try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard", "moodle"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
   try { localStorage.removeItem("studyboard:cvmail"); await Promise.race([DEVSECRET.wipe(["canvas-mail"]), new Promise(r => setTimeout(r, 1500))]); window.dispatchEvent(new Event("sb:secrets-wiped")); } catch(e) {}
   try {
     const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs",
@@ -3911,9 +3937,7 @@ async function sbSignOut(){
   const onlyNote = only.length ? ` These are only on this device and will be erased: ${only.join(", ")}. Save or finish them first if you need them.` : "";
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
   confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
-    // (listeners clear what they keep outside this page; wait(promise) is for what has to finish while still signed in)
-    const ends = []; sbLeave(); try { window.dispatchEvent(new CustomEvent("sb:signing-out", {detail: {wait: p => ends.push(p)}})); } catch(e) {}
-    try { await Promise.race([Promise.all(ends), new Promise(r => setTimeout(r, 3000))]); } catch(e) {}
+    sbLeave(); await sbBeforeOut();
     try { await sb.auth.signOut(); } catch(e) {}
     aiWipeLocal(true);
     await wipeDeviceData();
@@ -18534,7 +18558,7 @@ function ciPng(c, col){
 }
 hook("act", (act, el) => {
   if (act === "course-deck") { ui.tab = "flashcards"; rvSet("cards"); ui.fc = null; ui.deckId = el.dataset.id; ui.courseId = null; render(); window.scrollTo(0, 0); return true; }
-  if (act === "course-deck-new") { const f = ui.filter; ui.filter = el.dataset.id; try { deckSheet(null); } finally { ui.filter = f; } return true; }
+  if (act === "course-deck-new") { deckSheet(null, el.dataset.id); return true; }
   if (act === "course-note" || act === "course-notes") {
     const n = act === "course-note" && state.notes[el.dataset.id], cid = n ? n.courseId : el.dataset.id;
     const b = n ? noteBoardOf(n) : (noteBoards().find(x => x.courseId === cid) || {}).id || "";
@@ -22769,7 +22793,8 @@ function repeatCopiesAt(base, dates){
   if (base.courseId) dates = dates.filter(d => !schoolOffOn(d));
   const off = dayDiff(base.start || base.due, base.due);
   return dates.map((d, i) => {
-    const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages"].forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
+    const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages", "xc", "remind", "remindAlso", "nag"]
+      .concat(base.remoteSrc === "user" ? ["remote", "remoteSrc", "remoteWhy", "remoteAt", "remoteSig"] : []).forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
     const x = newTask(Object.assign(keep, {due: d, start: addDays(d, -off), status: "todo", checklist: (base.checklist || []).map(i => ({id: uid(), text: i.text, done: false}))}));
     x.order += i + 1;
     return {kind: "task", id: x.id, after: x};
@@ -23250,9 +23275,16 @@ const SPEAK = {alpha: "alpha", beta: "beta", gamma: "gamma", delta: "delta", Del
 function mathSpeech(s){
   return mathSplit(s).map(p => {
     if (!p.m) return p.s.replace(/\*\*|~~|==|`/g, "");
-    let t = p.s.replace(/\\ce\{([^{}]*)\}/g, "$1").replace(/->/g, " gives ").replace(/<=>/g, " in equilibrium with ");
-    for (let k = 0; k < 3; k++) t = t.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, " $1 over $2 ").replace(/\\sqrt\{([^{}]*)\}/g, " the square root of $1 ");
-    t = t.replace(/\^\{?2\}?/g, " squared ").replace(/\^\{?3\}?/g, " cubed ").replace(/\^\{([^{}]*)\}/g, " to the power $1 ").replace(/\^(\w)/g, " to the power $1 ").replace(/_\{([^{}]*)\}/g, " sub $1 ").replace(/_(\w)/g, " sub $1 ");
+    let t = p.s;
+    // Chemistry: \ce{SO4^{2-}} is "SO4 2 minus" (the braces inside are matched, and a charge is never "squared")
+    for (let i = t.indexOf("\\ce{"), guard = 0; i >= 0 && guard < 50; i = t.indexOf("\\ce{"), guard++) {
+      const j = braceEnd(t, i + 3); if (j < 0) break;
+      t = t.slice(0, i) + t.slice(i + 4, j).replace(/\^\{?([0-9]*)([+-])\}?/g, (m, n, c) => ` ${n} ${c === "+" ? "plus" : "minus"} `) + t.slice(j + 1);
+    }
+    t = t.replace(/<=>/g, " in equilibrium with ").replace(/->/g, " gives ");
+    const pow = x => x === "2" ? " squared " : x === "3" ? " cubed " : ` to the power ${x} `;
+    // (powers and subscripts inside a fraction or root first, then the fraction, a few levels deep)
+    for (let k = 0; k < 4; k++) t = t.replace(/\^\{([^{}]*)\}|\^(\w)/g, (m, a, b) => pow((a != null ? a : b).trim())).replace(/_\{([^{}]*)\}|_(\w)/g, (m, a, b) => ` sub ${a != null ? a : b} `).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, " $1 over $2 ").replace(/\\sqrt\{([^{}]*)\}/g, " the square root of $1 ");
     t = t.replace(/\\([A-Za-z]+)/g, (m, w) => SPEAK[w] != null ? " " + SPEAK[w] + " " : " " + w + " ").replace(/[{}\\&]/g, " ").replace(/=/g, " equals ").replace(/\+/g, " plus ").replace(/(\s)-(\s)/g, " minus ");
     return t.replace(/\s+/g, " ").trim();
   }).join("").replace(/\s+/g, " ");
@@ -23276,10 +23308,8 @@ function mathPlain(s){
       const c = t.slice(i + 4, j).replace(/\^\{?([0-9]*[+-])\}?/g, (q, x) => raise(x, SUPS) || q).replace(/([A-Za-z)\]])(\d+)/g, (q, a, d) => a + raise(d, SUBS)).replace(/<=>/g, "⇌").replace(/->/g, "→");
       t = t.slice(0, i) + c + t.slice(j + 1);
     }
-    for (let k = 0; k < 3; k++) t = t.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => `${a.length > 1 ? "(" + a + ")" : a}/${b.length > 1 ? "(" + b + ")" : b}`).replace(/\\sqrt\{([^{}]*)\}/g, (m, a) => "√" + (a.length > 1 ? "(" + a + ")" : a));
+    for (let k = 0; k < 4; k++) t = t.replace(/\^\{([^{}]*)\}|\^([^\s{(])/g, (m, a, b) => raise(a != null ? a : b, SUPS) || "^" + (a != null ? "(" + a + ")" : b)).replace(/_\{([^{}]*)\}|_([^\s{(])/g, (m, a, b) => raise(a != null ? a : b, SUBS) || "_" + (a != null ? "(" + a + ")" : b)).replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, (m, a, b) => `${a.length > 1 ? "(" + a + ")" : a}/${b.length > 1 ? "(" + b + ")" : b}`).replace(/\\sqrt\{([^{}]*)\}/g, (m, a) => "√" + (a.length > 1 ? "(" + a + ")" : a));
     t = t.replace(/\\(?:text|mathrm|mathbf|mathit|operatorname)\{([^{}]*)\}/g, "$1").replace(/\\[,;!: ]/g, " ");
-    t = t.replace(/\^\{([^{}]*)\}|\^(\S)/g, (m, a, b) => raise(a != null ? a : b, SUPS) || "^" + (a != null ? "(" + a + ")" : b));
-    t = t.replace(/_\{([^{}]*)\}|_(\S)/g, (m, a, b) => raise(a != null ? a : b, SUBS) || "_" + (a != null ? "(" + a + ")" : b));
     return t.replace(/\\([A-Za-z]+)/g, (m, w) => PLAIN[w] != null ? PLAIN[w] : w).replace(/[{}]/g, "").replace(/\s+/g, " ").trim();
   }).join("");
 }
@@ -27072,9 +27102,9 @@ function viewDeck(d){
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
     ${suspBar}${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
 }
-function deckSheet(d){
+function deckSheet(d, courseId){
   const isNew = !d;
-  d = d ? clone(d) : {name: "", courseId: ui.filter !== "all" ? ui.filter : ""};
+  d = d ? clone(d) : {name: "", courseId: courseId || (ui.filter !== "all" ? ui.filter : "")};
   openSheet(`<form class="sheet">${bandHead(isNew ? "New Deck" : "Edit Deck", SH_IC.card, "var(--accent-band,var(--accent))", "", isNew ? "" : esc(d.name))}
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Deck Name ${REQ}</span><input type="text" name="name" required maxlength="120" value="${esc(d.name)}" autofocus placeholder="e.g. Population ecology"></label>
@@ -29681,7 +29711,7 @@ function unzipStored(buf){
   return out;
 }
 async function assetBytes(id){
-  if (DESK) { const hit = deskRevOf(id); if (hit) { for (const rel of deskCandidates(hit.f, hit.i)) { const b = await DESK.read(rel); if (b) return b; } } }
+  if (DESK) { const hit = deskRevOf(id), rel = hit ? await deskFind(hit.f, hit.i) : "", b = rel ? await DESK.read(rel) : null; if (b) return b; }
   if (/^local:/.test(id)) throw new Error("This file is only on the computer it was added from");
   if (!inPreview() && FCACHE.ok(id)) { const hit = await FCACHE.get(id); if (hit) { FCACHE.hits++; return new Uint8Array(await hit.arrayBuffer()); } }
   if (inPreview()) { const r = await fetch("/_blob/" + id); if (!r.ok) throw new Error("fetch " + r.status); return new Uint8Array(await r.arrayBuffer()); }
@@ -29864,7 +29894,7 @@ async function runFolderBackup(quiet){
     await writeText(daily, `studyboard-${todayISO()}.json`, json);
     const names = []; for await (const [n, h] of daily.entries()) if (h.kind === "file" && /^(studioso|studyboard)-\d{4}-\d{2}-\d{2}\.json$/.test(n)) names.push(n);
     names.sort(); for (const n of names.slice(0, Math.max(0, names.length - 90))) { try { await daily.removeEntry(n); } catch(e) {} }
-    const done = (() => { try { return JSON.parse(localStorage.getItem("studioso:fsFiles") || "{}"); } catch(e) { return {}; } })();
+    const done = deskDone(), put = {};
     const filesDir = await FSB.dir.getDirectoryHandle("Files", {create: true});
     let copied = 0;
     for (const f of Object.values(state.files)) {
@@ -29888,11 +29918,11 @@ async function runFolderBackup(quiet){
             to = fname.replace(/(\.[^.]+)?$/, ` (${k})$1`);
           }
           const fh = await d2.getFileHandle(to, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
-          done[r.assetId] = 1; copied++;
+          done[r.assetId] = put[r.assetId] = d2.rel ? d2.rel + "/" + to : 1; copied++;
         } catch(e) { }
       }
     }
-    try { localStorage.setItem("studioso:fsFiles", JSON.stringify(done)); } catch(e) {}
+    try { localStorage.setItem("studioso:fsFiles", JSON.stringify(Object.assign(deskDone(), put))); } catch(e) {}
     FSB.last = Date.now();
     try { localStorage.setItem("studioso:fsLast", String(FSB.last)); localStorage.setItem("studioso:lastExport", String(FSB.last)); } catch(e) {}
     if (copied >= 25) scheduleFolderBackup(15000);
@@ -29948,13 +29978,15 @@ function deskDir(rel, name){
   };
   return {kind: "directory", name: name || "Studyboard", rel,
     getDirectoryHandle: async (n, o) => { const r = join(n); if (o && o.create) await DESK.mkdir(r); else if (!(await DESK.exists(r))) throw Object.assign(new Error("Not found"), {name: "NotFoundError"}); return deskDir(r, n); },
-    getFileHandle: async n => ({name: n, kind: "file", createWritable: async () => { const parts = []; return {write: async d => { parts.push(d); }, close: async () => { await DESK.write(join(n), await bytesOf(parts), /^Files(\/|$)/.test(join(n)) ? {untrusted: true} : undefined); }}; }}),
+    getFileHandle: async n => ({name: n, kind: "file", createWritable: async () => { const parts = []; return {write: async d => { parts.push(d); }, close: async () => { await DESK.write(join(n), await bytesOf(parts), /^Files(\/|$)/.test(join(n)) ? {untrusted: true} : undefined); }}; },
+      getFile: async () => { const b = await DESK.read(join(n)); if (!b) throw Object.assign(new Error("Not found"), {name: "NotFoundError"}); return new Blob([b]); }}),
     entries: async function* () { for (const e of await DESK.list(rel)) yield [e.name, {kind: e.dir ? "directory" : "file", name: e.name}]; },
     removeEntry: async n => DESK.remove(join(n)),
     queryPermission: async () => "granted", requestPermission: async () => "granted"};
 }
 const deskDone = () => { try { return JSON.parse(localStorage.getItem("studioso:fsFiles") || "{}"); } catch(e) { return {}; } };
-function deskMarkDone(id){ const d = deskDone(); d[id] = 1; try { localStorage.setItem("studioso:fsFiles", JSON.stringify(d)); } catch(e) {} }
+// (rel: where its copy was put, so a file is found by that and not only by its name)
+function deskMarkDone(id, rel){ const d = deskDone(); d[id] = rel || 1; try { localStorage.setItem("studioso:fsFiles", JSON.stringify(d)); } catch(e) {} }
 // A class's own folder inside Lecture Notes ("2026-10-05 Lecture 7"), for a file linked to a class (from 99-class-sessions.js)
 const clsDirOf = (cid, fid, key) => { if (fid !== "notes" || !key || !window.SBCLS || !SBCLS.dirOf) return ""; try { return safeName(SBCLS.dirOf(cid, key)); } catch(e) { return ""; } };
 function deskMirrorRel(f, i, courseId, folderId){
@@ -29969,7 +30001,22 @@ function deskRevOf(id){
   for (const f of Object.values(state.files)) { const i = (f.revs || []).findIndex(r => r.assetId === id); if (i >= 0) return {f, i}; }
   return null;
 }
-const deskCandidates = (f, i) => [f.revs[i].localRel, deskMirrorRel(f, i)].filter(Boolean);
+// Where this version of a file is in the Studyboard folder, or "". The place noted when it was saved here comes first; then the one it
+// was added at (maybe on another computer) and the one its name gives. Two files can share a name in one folder ("Syllabus.pdf"
+// twice), so those two can hold the other file: then the one there is this one only if its size fits
+async function deskFind(f, i){
+  const r = f.revs[i], noted = deskDone()[r.assetId];
+  if (typeof noted === "string" && await DESK.exists(noted)) return noted;
+  for (const rel of [r.localRel, deskMirrorRel(f, i)]) {
+    if (!rel || !(await DESK.exists(rel))) continue;
+    const low = rel.toLowerCase(), same = Object.values(state.files).flatMap(o => (o.revs || []).filter((x, j) => x.assetId !== r.assetId && (String(x.localRel || "").toLowerCase() === low || deskMirrorRel(o, j).toLowerCase() === low)));
+    if (!same.length) return rel;
+    const n = ((await DESK.read(rel)) || "").length;
+    // (a file edited in place has a size of its own: it stays with the one that was added there)
+    if (n === r.size || ((rel === r.localRel || !r.size) && !same.some(x => x.size === n))) return rel;
+  }
+  return "";
+}
 async function deskUniqueRel(rel){
   if (!(await DESK.exists(rel))) return rel;
   for (let k = 2; k < 500; k++) { const r = rel.replace(/(\.[^./]+)?$/, ` (${k})$1`); if (!(await DESK.exists(r))) return r; }
@@ -29983,7 +30030,7 @@ const deskAssets = {
     await DESK.write(rel, bytes, o.untrusted || o.origin ? {untrusted: true, origin: o.origin || ""} : undefined);
     let id = "local:" + uid();
     if (sbActive() && cloud.on && navigator.onLine !== false) { try { id = (await sbAssets.upload(file, {type})).id; } catch(e) {} }
-    deskMarkDone(id);
+    deskMarkDone(id, rel);
     return {id, url: "#", sizeBytes: file.size, contentType: type, localRel: rel};
   },
   // Local copies are never removed, only the online copy
@@ -30008,7 +30055,7 @@ async function deskPromote(){
         const bytes = await DESK.read(r.localRel); if (!bytes) continue;
         try {
           const up = await sbAssets.upload(new File([bytes], r.name || f.name, {type: r.type || "application/octet-stream"}), {type: r.type || "application/octet-stream"});
-          deskMarkDone(up.id); r.assetId = up.id; changed = true; n++;
+          deskMarkDone(up.id, r.localRel); r.assetId = up.id; changed = true; n++;
         } catch (e) { failed.push({name: f.name, why: String((e && e.message) || e || "")}); }
       }
       if (changed) applyChanges([{kind: "file", id: f.id, after: nf}], "");
@@ -30025,12 +30072,14 @@ async function deskPromote(){
 async function deskOpenAsset(id){
   const hit = deskRevOf(id);
   if (hit) {
-    for (const rel of deskCandidates(hit.f, hit.i)) if (await DESK.exists(rel)) { const err = await DESK.openFile(rel); if (err) toast("Couldn't open the file: " + err); return; }
+    const at = await deskFind(hit.f, hit.i);
+    if (at) { const err = await DESK.openFile(at); if (err) toast("Couldn't open the file: " + err); return; }
     if (/^local:/.test(id)) { toast("That file isn't in the Studyboard folder any more"); return; }
     try {
       toast("Downloading…");
-      const bytes = await assetBytes(id), rel = deskMirrorRel(hit.f, hit.i);
-      await DESK.write(rel, bytes, {untrusted: true}); deskMarkDone(id);
+      // (never over a file that's already there: with that name taken, this one gets a number)
+      const bytes = await assetBytes(id), rel = await deskUniqueRel(deskMirrorRel(hit.f, hit.i));
+      await DESK.write(rel, bytes, {untrusted: true}); deskMarkDone(id, rel);
       const err = await DESK.openFile(rel); if (err) toast("Couldn't open the file: " + err);
     } catch(e) { toast(navigator.onLine === false ? "You're offline and this file hasn't been saved to this computer yet" : "Couldn't download the file. Try again."); }
   }
@@ -30048,9 +30097,10 @@ async function deskBoot(){
   if (DESK.platform === "darwin") { document.body.classList.add("mac"); document.documentElement.classList.add("mac"); }
   if (DESK.onFullscreen) DESK.onFullscreen(on => { document.body.classList.toggle("fs", on); deskTint(); const b = dlg.open && dlg.querySelector('[data-act="sbw-fs"]'); if (b) b.textContent = on ? "Exit Full Screen" : "Full Screen"; });
   window.addEventListener("focus", async () => { try { const w = await DESK.dataDir(); if (w && FSB.where && w !== FSB.where) { FSB.where = w; scheduleRender(); } } catch(e) {} });
-  let has = false; try { has = !!localStorage.getItem(LS2) || spillMarked(); } catch(e) {}
+  // (out: someone signed out here, which clears this device. The copy in the folder is theirs, so it isn't loaded back in)
+  let has = false, out = false; try { has = !!localStorage.getItem(LS2) || spillMarked(); out = localStorage.getItem(OWNER) === NO_OWNER; } catch(e) {}
   if (has) { try { const b = await DESK.read("studyboard-latest.json"); if (b) { const f = JSON.parse(new TextDecoder().decode(b)); if (f && f.app === "studyboard" && Array.isArray(f.tasks)) deskFolderCopy = f; } } catch(e) {} }
-  if (!has) { try { const b = (await DESK.read("studyboard-latest.json")) || (await DESK.read("studioso-latest.json")); if (b) { const t = new TextDecoder().decode(b), f = JSON.parse(t);
+  if (!has && !out) { try { const b = (await DESK.read("studyboard-latest.json")) || (await DESK.read("studioso-latest.json")); if (b) { const t = new TextDecoder().decode(b), f = JSON.parse(t);
     // a big planner doesn't fit in localStorage: it goes to IndexedDB, where saveLocal keeps big copies
     let put = false;
     if (t.length <= SPILL_AT) { try { localStorage.setItem(LS2, t); put = true; } catch(e) {} }
@@ -44812,6 +44862,7 @@ const RM_CORE = (() => {
     }
     lsSet(LS_PUSH, null);
   }
+  window.SBPUSH = {off: pushOff};   // signing out turns it off (sbBeforeOut in 01-accounts.js)
   // Keep this device's subscription saved (browsers sometimes renew it)
   let pushChecked = false;
   async function pushCheck(){
@@ -45036,12 +45087,12 @@ const RM_CORE = (() => {
     if (btn) btn.addEventListener("click", arm, true);
     form.addEventListener("keydown", e => { if (e.key === "Enter" && e.target.tagName === "INPUT") arm(); }, true);
   }
-  // The form's save builds its own task object
+  // The form's save builds its own task object (and, when it repeats, the copies of it)
   const origApply = applyChanges;
   applyChanges = function (changes, label, extra, opts) {
     const A = armed;
     if (A && Array.isArray(changes)) changes = changes.map(ch => {
-      if (ch.kind !== "task" || !ch.after || !(A.isNew ? !state.tasks[ch.id] : ch.id === A.id)) return ch;
+      if (ch.kind !== "task" || !ch.after || !(ch.id === A.id || (!state.tasks[ch.id] && (A.isNew || ch.after.seriesId)))) return ch;
       const after = Object.assign({}, ch.after);
       if (A.val) after.remind = A.val; else delete after.remind;
       if (A.also && A.also.length && A.val !== "off") after.remindAlso = A.also; else delete after.remindAlso;
@@ -51894,7 +51945,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // Signing out quietly, after unsent changes are given a few seconds to reach the account
   async function leave(){
     try { if (typeof flushOutbox === "function") await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-    try { sbLeave(); } catch (e) {}
+    try { sbLeave(); await sbBeforeOut(); } catch (e) {}
     try { await sb.auth.signOut(); } catch (e) {}
     try { await wipeDeviceData(); } catch (e) {}
     location.reload();
@@ -79185,30 +79236,33 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   async function openThread(id){
     if (!via()) return;
     E.open = id; E.thread = null; E.tLoading = true; E.draft = ""; E.aiDraft = false; E.ask = ""; E.err = ""; render();
-    try { const r = await mailCall({op: "get", id}); if (r && r.ok) { E.thread = r; const it = (E.list || []).find(x => x.id === id); if (it) it.unread = false; } else E.err = errText(r); } catch (e) { E.err = errText(null); }
-    E.tLoading = false; if (ui.tab === "emails") render();
+    let r = null; try { r = await mailCall({op: "get", id}); } catch (e) {}
+    const it = r && r.ok ? (E.list || []).find(x => x.id === id) : null; if (it) it.unread = false;
+    // (another email was opened, or this one closed, while it loaded: this answer isn't for what's on screen now)
+    if (E.open === id) { if (r && r.ok) E.thread = r; else E.err = errText(r); E.tLoading = false; }
+    if (ui.tab === "emails") render();
   }
   const threadText = () => (E.thread ? E.thread.messages.slice(-8).map(m => `${m.mine ? "Me" : m.from} (${whenLong(m.at)}): ${m.body}`).join("\n\n") : "");
   async function draft(){
     if (!E.thread || E.drafting) return;
     if (!aiReady()) { aiSetupSheet(true); return; }
     const ta = $("#emDraft"), ask = $("#emAsk"); if (ta) E.draft = ta.value; if (ask) E.ask = ask.value;
-    E.drafting = true; render();
+    const id = E.open; E.drafting = true; render();
     try {
       const r = await aiCall({task: "rewrite", fast: true, maxTokens: 1500, temperature: 0.5,
         schema: {type: "OBJECT", properties: {reply: {type: "STRING", description: "The reply text only, no subject line"}}, required: ["reply"]},
         system: "You write replies for a college student to a message in their school's inbox (from an instructor, TA or classmate). Be polite, clear and brief, in the student's own voice (first person, natural, no flowery language). Answer what was asked. Don't invent facts, dates, grades or promises the student didn't state: if you need a detail from them, put a short [bracketed placeholder]. No subject line, no emojis. End with a simple sign-off only if it suits a message. Return JSON only.",
         parts: [{text: `Subject: ${E.thread.subject}\nCourse: ${E.thread.course || "unknown"}\n\nThe conversation so far:\n${threadText()}\n\n${E.draft ? "The student's draft so far (improve it):\n" + E.draft + "\n\n" : ""}${E.ask ? "What the student wants to say: " + E.ask : "Write a suitable reply to the last message."}`}]});
-      const t = String((r.data || {}).reply || "").trim(); if (t) { E.draft = t; E.aiDraft = true; } else toast("I couldn't write a reply. Try telling me what to say.");
+      const t = String((r.data || {}).reply || "").trim(); if (E.open !== id) { /* written for an email that isn't open anymore */ } else if (t) { E.draft = t; E.aiDraft = true; } else toast("I couldn't write a reply. Try telling me what to say.");
     } catch (e) { toast((e && e.message) || "I couldn't write a reply just now."); }
     E.drafting = false; if (ui.tab === "emails") render();
   }
   async function send(){
-    const ta = $("#emDraft"); if (!via() || !E.open || E.sending) return;
+    const ta = $("#emDraft"), id = E.open; if (!via() || !id || E.sending) return;
     E.draft = ta ? ta.value : E.draft; const body = E.draft.trim(); if (!body) { toast("Write a reply first."); return; }
     if (via().kind !== "desk" && !(await askBox({title: "Send This Reply?", text: `It goes to ${(E.thread && E.thread.names.filter(n => n).join(", ")) || "them"} through your school's inbox.`, yes: "Send Reply"}))) return;
     E.sending = true; render();
-    try { const r = await mailCall({op: "send", id: E.open, body}); if (r && r.ok) { E.draft = ""; E.aiDraft = false; E.ask = ""; toast("Reply sent"); E.sending = false; await openThread(E.open); return; } if (!(r && r.error === "cancelled")) toast(errText(r)); } catch (e) { toast(errText(null)); }
+    try { const r = await mailCall({op: "send", id, body}); if (r && r.ok) { toast("Reply sent"); E.sending = false; if (E.open === id) await openThread(id); else if (ui.tab === "emails") render(); return; } if (!(r && r.error === "cancelled")) toast(errText(r)); } catch (e) { toast(errText(null)); }
     E.sending = false; if (ui.tab === "emails") render();
   }
   function note(){ return `<p class="mini em-note">Reads and answers your Canvas inbox. Brightspace and Blackboard don't let apps read their messages, so those inboxes stay on your school's site.</p>`; }

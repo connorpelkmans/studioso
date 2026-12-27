@@ -17,7 +17,10 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done"); } } catch (e) {}
     window.__sent = [];
     window.studiosoDesktop = {platform: "win32", version: "test", store: "direct", lms: {mail: async (id, host, spec) => {
-      if (spec.op === "list") return {ok: true, items: [{id: "11", subject: "Lab 3 question", preview: "Can you resend the rubric?", at: new Date().toISOString(), count: 2, unread: true, course: "BIO101", names: ["Dr. Reyes"]}]};
+      if (spec.op === "list") return {ok: true, items: [{id: "11", subject: "Lab 3 question", preview: "Can you resend the rubric?", at: new Date().toISOString(), count: 2, unread: true, course: "BIO101", names: ["Dr. Reyes"]},
+        {id: "22", subject: "Group project", preview: "Friday?", at: new Date().toISOString(), count: 1, unread: true, course: "BIO101", names: ["Sam Lee"]}]};
+      const slow = window.__slow || {}; if (slow[spec.op + spec.id]) await new Promise(r => setTimeout(r, slow[spec.op + spec.id]));
+      if (spec.op === "get" && spec.id === "22") return {ok: true, subject: "Group project", course: "BIO101", names: ["Sam Lee"], messages: [{id: "2", from: "Sam Lee", mine: false, at: new Date().toISOString(), body: "Are we meeting on Friday?", files: 0}]};
       if (spec.op === "get") return {ok: true, subject: "Lab 3 question", course: "BIO101", names: ["Dr. Reyes"], messages: [{id: "1", from: "Dr. Reyes", mine: false, at: new Date().toISOString(), body: "Can you resend the rubric?", files: 0}]};
       if (spec.op === "send") { window.__sent.push(spec); return {ok: true}; }
       return {error: "bad"}; }}};
@@ -43,6 +46,17 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   await page.fill("#emDraft", "Sure, sending it now."); await page.click('[data-act="em-send"]');
   await page.waitForFunction(() => window.__sent.length === 1);
   ok(await page.evaluate(() => __sent[0].body === "Sure, sending it now." && __sent[0].id === "11"), "the reply was sent through the bridge");
+  // a slow conversation answers after another one was opened, and a reply is still going out when you move on
+  const go = id => page.evaluate(i => document.querySelector(`.em-item[data-id="${i}"]`).click(), id), back = () => page.click('[data-act="em-back"]'), seen2 = () => page.textContent("#view");
+  await page.waitForTimeout(400); await back(); await page.waitForSelector(".em-item");
+  await page.evaluate(() => { window.__slow = {get11: 1200, send22: 1200}; });
+  await go("11"); await back(); await go("22"); await page.waitForSelector("#emDraft"); await page.waitForTimeout(1500);
+  ok(/Are we meeting on Friday/.test(await seen2()) && !/resend the rubric/.test(await seen2()), "a slow answer for another conversation doesn't take this one's place");
+  await page.fill("#emDraft", "Yes, 3 pm."); await page.click('[data-act="em-send"]'); await back(); await page.waitForSelector(".em-item");
+  await page.evaluate(() => { window.__slow = {}; }); await go("11"); await page.waitForSelector("#emDraft"); await page.fill("#emDraft", "Typing to Dr. Reyes");
+  await page.waitForFunction(() => window.__sent.length === 2); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => __sent[1].id === "22" && __sent[1].body === "Yes, 3 pm."), "the reply went to the conversation it was written in");
+  ok(/resend the rubric/.test(await seen2()) && await page.inputValue("#emDraft") === "Typing to Dr. Reyes", "and what's being typed in the next one stays");
   ok(errs.length === 0, "no page errors: " + errs.join("; "));
   const web = await browser.newContext({viewport: {width: 1280, height: 800}});
   await web.addInitScript(seed => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(Object.assign({}, seed, {settings: {capacity: 15, canvas: {mode: "feed", feed: "https://school.instructure.com/feeds/calendars/user_x.ics"}}}))); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:sb", '"local"');

@@ -66,6 +66,15 @@ let checks = 0; const ok = (c, m) => { checks++; assert(c, m); };
     ok(await page.evaluate(() => document.querySelector('dialog[open] [data-also="15m"]').hidden && !document.querySelector('dialog[open] [data-also="1w"]').hidden), "without a due time, only day choices show");
     await page.keyboard.press("Escape"); await page.waitForTimeout(300);
 
+    // Repeated from its form: the copies are reminded the way it is
+    await act("edit-task", {id: "t1", edit: "1"}); await page.waitForSelector("dialog[open] #rmPick", {state: "attached"});
+    await page.evaluate(until => { document.querySelectorAll("dialog[open] details").forEach(d => { d.open = true; });
+      const set = (q, v, ev) => { const x = document.querySelector("dialog[open] " + q); x.value = v; x.dispatchEvent(new Event(ev, {bubbles: true})); };
+      set("#rmPick", "2d", "change"); set("select[name=repeat]", "7", "change"); set("input[name=until]", until, "input"); document.querySelector("dialog[open] [data-submit]").click(); }, day(25));
+    await page.waitForTimeout(500);
+    const series = Object.values((await st()).tasks);
+    ok(series.length >= 3 && series.every(x => x.remind === "2d" && JSON.stringify(x.remindAlso) === JSON.stringify(["1w", "15m"]) && x.nag === false), "every copy has its reminders: " + JSON.stringify(series.map(x => [x.due, x.remind, x.remindAlso, x.nag])));
+
     // Snooze choices
     await page.evaluate(() => window.studyboardReminders.snoozeSheet({id: "r:t:t1:1d:x", title: "Essay draft", body: "", taskId: "t1"}));
     await page.waitForSelector("dialog[open] [data-snz]");

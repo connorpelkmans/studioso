@@ -35,30 +35,33 @@
   async function openThread(id){
     if (!via()) return;
     E.open = id; E.thread = null; E.tLoading = true; E.draft = ""; E.aiDraft = false; E.ask = ""; E.err = ""; render();
-    try { const r = await mailCall({op: "get", id}); if (r && r.ok) { E.thread = r; const it = (E.list || []).find(x => x.id === id); if (it) it.unread = false; } else E.err = errText(r); } catch (e) { E.err = errText(null); }
-    E.tLoading = false; if (ui.tab === "emails") render();
+    let r = null; try { r = await mailCall({op: "get", id}); } catch (e) {}
+    const it = r && r.ok ? (E.list || []).find(x => x.id === id) : null; if (it) it.unread = false;
+    // (another email was opened, or this one closed, while it loaded: this answer isn't for what's on screen now)
+    if (E.open === id) { if (r && r.ok) E.thread = r; else E.err = errText(r); E.tLoading = false; }
+    if (ui.tab === "emails") render();
   }
   const threadText = () => (E.thread ? E.thread.messages.slice(-8).map(m => `${m.mine ? "Me" : m.from} (${whenLong(m.at)}): ${m.body}`).join("\n\n") : "");
   async function draft(){
     if (!E.thread || E.drafting) return;
     if (!aiReady()) { aiSetupSheet(true); return; }
     const ta = $("#emDraft"), ask = $("#emAsk"); if (ta) E.draft = ta.value; if (ask) E.ask = ask.value;
-    E.drafting = true; render();
+    const id = E.open; E.drafting = true; render();
     try {
       const r = await aiCall({task: "rewrite", fast: true, maxTokens: 1500, temperature: 0.5,
         schema: {type: "OBJECT", properties: {reply: {type: "STRING", description: "The reply text only, no subject line"}}, required: ["reply"]},
         system: "You write replies for a college student to a message in their school's inbox (from an instructor, TA or classmate). Be polite, clear and brief, in the student's own voice (first person, natural, no flowery language). Answer what was asked. Don't invent facts, dates, grades or promises the student didn't state: if you need a detail from them, put a short [bracketed placeholder]. No subject line, no emojis. End with a simple sign-off only if it suits a message. Return JSON only.",
         parts: [{text: `Subject: ${E.thread.subject}\nCourse: ${E.thread.course || "unknown"}\n\nThe conversation so far:\n${threadText()}\n\n${E.draft ? "The student's draft so far (improve it):\n" + E.draft + "\n\n" : ""}${E.ask ? "What the student wants to say: " + E.ask : "Write a suitable reply to the last message."}`}]});
-      const t = String((r.data || {}).reply || "").trim(); if (t) { E.draft = t; E.aiDraft = true; } else toast("I couldn't write a reply. Try telling me what to say.");
+      const t = String((r.data || {}).reply || "").trim(); if (E.open !== id) { /* written for an email that isn't open anymore */ } else if (t) { E.draft = t; E.aiDraft = true; } else toast("I couldn't write a reply. Try telling me what to say.");
     } catch (e) { toast((e && e.message) || "I couldn't write a reply just now."); }
     E.drafting = false; if (ui.tab === "emails") render();
   }
   async function send(){
-    const ta = $("#emDraft"); if (!via() || !E.open || E.sending) return;
+    const ta = $("#emDraft"), id = E.open; if (!via() || !id || E.sending) return;
     E.draft = ta ? ta.value : E.draft; const body = E.draft.trim(); if (!body) { toast("Write a reply first."); return; }
     if (via().kind !== "desk" && !(await askBox({title: "Send This Reply?", text: `It goes to ${(E.thread && E.thread.names.filter(n => n).join(", ")) || "them"} through your school's inbox.`, yes: "Send Reply"}))) return;
     E.sending = true; render();
-    try { const r = await mailCall({op: "send", id: E.open, body}); if (r && r.ok) { E.draft = ""; E.aiDraft = false; E.ask = ""; toast("Reply sent"); E.sending = false; await openThread(E.open); return; } if (!(r && r.error === "cancelled")) toast(errText(r)); } catch (e) { toast(errText(null)); }
+    try { const r = await mailCall({op: "send", id, body}); if (r && r.ok) { toast("Reply sent"); E.sending = false; if (E.open === id) await openThread(id); else if (ui.tab === "emails") render(); return; } if (!(r && r.error === "cancelled")) toast(errText(r)); } catch (e) { toast(errText(null)); }
     E.sending = false; if (ui.tab === "emails") render();
   }
   function note(){ return `<p class="mini em-note">Reads and answers your Canvas inbox. Brightspace and Blackboard don't let apps read their messages, so those inboxes stay on your school's site.</p>`; }
