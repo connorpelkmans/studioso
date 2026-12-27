@@ -167,20 +167,24 @@
     if (cap < room && files.length > cap) toast(`You have ${cap} free ${cap === 1 ? "picture" : "pictures"} left this term, so the first ${cap === 1 ? "one goes" : cap + " go"} on the board.`);
     const n = state.notes[b.id], cam = W.cam(), st = W.stage().querySelector(".wb-frame"), fw = st.clientWidth, fh = st.clientHeight;
     const cx = at ? at[0] : (fw / 2 - cam.x) / cam.z, cy = at ? at[1] : (fh / 2 - cam.y) / cam.z;
+    // (each picture takes a moment: another board can be open by the time it's ready)
+    const here = () => { const o = W.board(); return !!o && o.id === b.id; }, shut = () => toast("That board isn't open any more, so the rest of the pictures weren't added.");
     const ids = [];
     let k = 0;
     let free = 0;
     for (const file of files.slice(0, cap)) {
       const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); continue; }
+      if (!here()) { shut(); break; }
       const name = String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp";
       if (!(await picTake())) break;
       const f = await store(s, name, n); if (!f) { picBack(); continue; }
+      if (!here()) { picBack(); shut(); break; }
       const vw = fw / cam.z, vh = fh / cam.z, w = Math.min(vw * 0.38, vh * 0.5 * s.w / s.h), h = w * s.h / s.w, id = uid();
       W.set("i", id, {id, k: "i", x: Math.round(cx - w / 2 + k * 30), y: Math.round(cy - h / 2 + k * 30), w: Math.round(w), h: Math.round(h), f: f.id, at: Date.now()});
       ids.push("i" + id); k++;
       if (locked()) free++;
     }
-    if (ids.length) { W.setTool("select"); W.select(ids); }
+    if (ids.length && here()) { W.setTool("select"); W.select(ids); }
     picSay(free);
   }
   // Saves a shrunk picture as a file in the board's course. Adding it can be undone on the board itself, so the upload's own
@@ -198,7 +202,7 @@
     const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); return; }
     if (!(await picTake())) return;
     const f = await store(s, String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp", state.notes[b.id]); if (!f) { picBack(); return; }
-    const cur = W.getI(id); if (!cur) return;
+    const cur = (W.board() || {}).id === b.id && W.getI(id); if (!cur) { picBack(); toast("That picture isn't open any more, so it wasn't replaced."); return; }
     const o = Object.assign({}, cur, {f: f.id, h: Math.round(cur.w * s.h / s.w), at: Date.now()}); ["r", "o", "tint", "er", "src"].forEach(k => delete o[k]);
     if (locked()) { W.change(set => set("i", id, o)); W.setTool("select"); W.select(["i" + id]); picSay(1); return; }
     W.change(set => set("i", id, o)); W.select(["i" + id]);
@@ -542,6 +546,8 @@
     sid = sid || styleId();
     if (locked()) { upsell(); return; }
     const it = W.getI(id); if (!it || it.k !== "i" || BUSY.has(id)) return;
+    // the redrawing takes a while: by then another board can be open, or the picture gone
+    const bid = (W.board() || {}).id, still = () => { const cur = (W.board() || {}).id === bid && W.getI(id); if (!cur) toast("That picture isn't open any more, so it wasn't redrawn."); return cur || null; };
     const orig = origOf(it);
     const im = await imageOf(orig); if (!im) { toast("That picture isn't available on this device yet."); return; }
     BUSY.add(id); W.refreshItems();
@@ -549,13 +555,14 @@
     try { const ai = await aiRedraw(im, sid); if (ai && ai.img) out = clearWhite(ai.img); else why = (ai && ai.why) || why; } catch (e) { out = null; }
     if (!out) { used = "here"; let seg = null; try { seg = await aiSubject(im); } catch (e) { seg = null; } out = clearWhite(sketch(im, sid, seg)); }
     try {
-      const blob = await canvasBlob(out, "image/png");
+      const blob = await canvasBlob(out, "image/png"); if (!still()) return;
       const b = W.board(), n = b && state.notes[b.id], f0 = fileOf(it);
       const name = String((f0 && f0.name) || "Picture").replace(/(\s+\(marker\))?\.[a-z0-9]+$/i, "") + " (marker).png";
       const made = blob ? await IO.upload([new File([blob], name, {type: "image/png"})], {courseId: (n && n.courseId) || "", folderId: "notes", noUndo: true}) : [];
       if (!made || !made.length) { toast("Couldn't save the redrawn picture. Try again."); return; }
       const f = made[0], r = curRev(f); if (r && r.assetId) URLS.set(r.assetId, URL.createObjectURL(blob));
-      const cur = W.getI(id) || it, ow = out.width, oh = out.height, w = cur.w, h = Math.round(w * oh / ow);
+      const cur = still(); if (!cur) return;
+      const ow = out.width, oh = out.height, w = cur.w, h = Math.round(w * oh / ow);
       W.set("i", id, Object.assign({}, cur, {f: f.id, r: 1, o: orig.f || cur.o, h, at: Date.now()}));
       W.select(["i" + id]);
       toast(used === "ai" ? "Redrawn: " + styleOf(sid)[1] : sid === "marker" ? FELL[why] || FELL.noimage : `Drawn on this device: ${styleOf(sid)[1]}`, () => W.undo());

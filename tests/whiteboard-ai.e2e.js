@@ -20,8 +20,8 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
   const mk = async ai => {
     const ctx = await browser.newContext({viewport: {width: 1280, height: 900}, serviceWorkers: "block"});
     ctx.ai = [];
-    await ctx.route(/generativelanguage\.googleapis\.com/, route => {
-      const body = route.request().postData() || ""; ctx.ai.push(body);
+    await ctx.route(/generativelanguage\.googleapis\.com/, async route => {
+      const body = route.request().postData() || ""; ctx.ai.push(body); if (ctx.hold) await ctx.hold;
       const reply = /You read handwriting drawn on a whiteboard/.test(body) ? {found: true, text: "Mitosis"} : /picture of a student's whiteboard/.test(body) ? {title: "Cell Division", notes: NOTES} : /lecture study notes into flashcards/.test(body) ? {cards: CARDS} : {};
       route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(reply)}]}, finishReason: "STOP"}]})});
     });
@@ -84,6 +84,19 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       ok(ctx.ai.some(x => /You read handwriting/.test(x) && /image\/png/.test(x)) && b2.strokes.length === 0 && b2.items.some(i => i.k === "t" && i.s === "Mitosis"), "the AI reads the writing and it becomes typed text in its place");
       await page.evaluate(() => SBWB.undo()); await page.waitForTimeout(80);
       ok((await page.evaluate(() => SBWB.board())).strokes.length === sids.length, "Undo brings the handwriting back");
+      // while it's being read, something else is picked, or the writing goes: only the writing that was read is ever replaced
+      const read = async meanwhile => {
+        await page.evaluate(id => { SBWB.select([]); SBWB.select([id]); }, sids[0]); await page.waitForTimeout(80);
+        ctx.hold = new Promise(r => { ctx.go = r; }); await page.click('.wb-selbar [data-wb="ink-text"]'); await page.waitForTimeout(200);
+        await page.evaluate(meanwhile, sids); ctx.go(); ctx.hold = null;
+        await page.waitForFunction(() => SBWB.board().items.some(i => i.s === "Mitosis") || /any more/.test(document.querySelector("#toast").textContent), null, {timeout: 15000}); await page.waitForTimeout(100);
+        return page.evaluate(() => ({s: SBWB.board().strokes.map(x => "s" + x.id), t: SBWB.board().items.filter(i => i.s === "Mitosis").length, toast: document.querySelector("#toast").textContent}));
+      };
+      let rd = await read(ids => SBWB.select([ids[1]]));
+      ok(rd.s.join() === sids[1] && rd.t === 1, "picking something else while it reads doesn't delete that: " + JSON.stringify(rd));
+      await page.evaluate(() => SBWB.undo()); await page.waitForTimeout(80);
+      rd = await read(ids => SBWB.change(set => set("s", ids[0].slice(1), null)));
+      ok(rd.s.join() === sids[1] && rd.t === 0 && /isn't there any more/.test(rd.toast), "and if the writing was erased meanwhile, nothing changes and it says so: " + JSON.stringify(rd));
       await ctx.close();
     }
     {

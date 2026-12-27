@@ -161,7 +161,7 @@
         parts: [{inline_data: {mime_type: "image/png", data}}, {text: "What is written here?"}]});
       const d = (r && r.data) || {}, text = String(d.text || "").trim();
       if (!d.found || !text) { toast("Couldn't find any letters in that. Try writing a bit bigger, or select just the writing."); return; }
-      W.inkToText(text.slice(0, 2000), info);
+      if (!W.inkToText(text.slice(0, 2000), info)) { toast("That writing isn't there any more, so nothing was changed."); return; }
       toast("Turned into text", () => W.undo());
     } catch (e) { toast((e && e.message) || "Couldn't read that. Try again."); }
     finally { reading = false; const b2 = document.querySelector('.wb-selbar [data-wb="ink-text"]'); if (b2) { b2.classList.remove("busy"); b2.innerHTML = A_IC; } }

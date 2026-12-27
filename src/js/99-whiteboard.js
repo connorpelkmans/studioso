@@ -694,6 +694,8 @@ var SBWB = null;
     ta.setAttribute("aria-label", "Text on the whiteboard"); ta.rows = 1;
     ta.value = it.s || ""; Object.assign(ta.style, {left: it.x + "px", top: it.y + "px", fontSize: it.f + "px", color: penHex(it.c), fontFamily: famOf(it.ff)});
     front.appendChild(ta); ED = {it, ta, isNew, sy: scrollY}; itemsDraw(); fitTa(); trayDraw();
+    // focus at once, so letters typed straight away aren't lost (the timer below places the cursor, and takes the focus back after the tap that opened this)
+    try { ta.focus({preventScroll: true}); } catch (e) {}
     keepTaVisible(true);   // rise now, together with the keyboard, so iOS has nothing to scroll into view
     ta.maxLength = 2000;
     ta.addEventListener("input", () => { fitTa(); keepTaVisible(); });
@@ -710,9 +712,10 @@ var SBWB = null;
     const s = ta.value.replace(/\s+$/, "").slice(0, 2000); ta.remove();
     opBegin();
     if (!s.trim()) { if (getI(it.id)) set("i", it.id, null); }
-    else if (s !== it.s || !getI(it.id)) set("i", it.id, Object.assign({}, it, {s, at: Date.now()}));
+    else { const was = getI(it.id); if (!was || s !== was.s || it.f !== was.f || it.ff !== was.ff || it.c !== was.c) set("i", it.id, Object.assign({}, it, {s, at: Date.now()})); }
     opEnd(); itemsDraw(true); trayDraw();
-    if (s.trim() && T.tool === "text" && getI(it.id)) select(new Set(["i" + it.id]));
+    // the text stays selected, so a size, writing style or color picked next goes to it
+    if (s.trim() && (T.tool === "text" || T.tool === "select") && getI(it.id)) select(new Set(["i" + it.id]));
     setTimeout(liftCheck, 350);   // typing somewhere else next keeps the lift; otherwise it settles once the keyboard goes
   }
   const hitItem = (p, kind) => { const r = 6 / cam.z, l = items(); for (let i = l.length - 1; i >= 0; i--) { const it = l[i]; if (kind && it.k !== kind) continue; const b = itemBB(it); if (p[0] >= b[0] - r && p[0] <= b[2] + r && p[1] >= b[1] - r && p[1] <= b[3] + r) return it; } return null; };
@@ -738,6 +741,12 @@ var SBWB = null;
     items().forEach(it => { if (bbHit(itemBB(it), b)) ids.add("i" + it.id); });
     select(ids);
   }
+  // A selection stays on the board: ink past the edge would be squashed flat onto it, and text or pictures out there couldn't be reached.
+  // (one that was already over an edge can stay as far over as it was)
+  function selKeep(){
+    const b = selBox(); if (!b) return; const m = selM(), hold = (lo, hi, was0, was1, size) => { const a = Math.min(0, size - (hi - lo), was0), z = Math.max(0, size - (hi - lo), was1 - (hi - lo)); return clamp(lo, a, z) - lo; };
+    SEL.dx += hold(b[0], b[2], (b[0] - m.e) / m.k, (b[2] - m.e) / m.k, BW); SEL.dy += hold(b[1], b[3], (b[1] - m.f) / m.k, (b[3] - m.f) / m.k, BH);
+  }
   function selCommit(){
     if (!SEL) return; const m = selM(); if (m.k === 1 && !SEL.dx && !SEL.dy) { SEL.drag = false; return; }
     const tp = p => [p[0] * m.k + m.e, p[1] * m.k + m.f];
@@ -749,11 +758,13 @@ var SBWB = null;
   }
   function selDelete(){ if (!SEL) return; opBegin(); SEL.ids.forEach(k => set(k[0], k.slice(1), null)); SEL = null; opEnd(); selbarDraw(); }
   function selCopy(){
-    if (!SEL) return; const ids = new Set(), off = 40;
-    const tp = p => [p[0] + off, p[1] + off];
+    if (!SEL) return; const ids = new Set(), b = selBox();
+    // a little down and to the right, or up and to the left where that would go past the board's edge
+    const step = (lo, hi, size) => hi + 40 <= size ? 40 : lo - 40 >= 0 ? -40 : 0, ox = b ? step(b[0], b[2], BW) : 40, oy = b ? step(b[1], b[3], BH) : 40;
+    const tp = p => [p[0] + ox, p[1] + oy];
     opBegin();
-    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; const n = Object.assign({}, s, {id: uid(), d: enc(geo(s).pts.map(tp)), at: Date.now()}, s.x ? {x: s.x.map(e => [e[0] + off, e[1] + off, e[2], e[3]])} : {}); set("s", n.id, n); ids.add("s" + n.id); });
-    items().forEach(it => { if (!SEL.ids.has("i" + it.id)) return; const n = Object.assign({}, it, {id: uid(), x: it.x + off, y: it.y + off, at: Date.now()}); set("i", n.id, n); ids.add("i" + n.id); });
+    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; const n = Object.assign({}, s, {id: uid(), d: enc(geo(s).pts.map(tp)), at: Date.now()}, s.x ? {x: s.x.map(e => [e[0] + ox, e[1] + oy, e[2], e[3]])} : {}); set("s", n.id, n); ids.add("s" + n.id); });
+    items().forEach(it => { if (!SEL.ids.has("i" + it.id)) return; const n = Object.assign({}, it, {id: uid(), x: it.x + ox, y: it.y + oy, at: Date.now()}); set("i", n.id, n); ids.add("i" + n.id); });
     opEnd(); select(ids);
   }
   // c: a marker colour, or "orig" (a picture drawn in marker goes back to its own colours)
@@ -772,7 +783,7 @@ var SBWB = null;
     if (!SEL) { selbar.hidden = true; return; }
     const one = SEL.ids.size === 1 ? [...SEL.ids][0] : "", it = one[0] === "i" ? getI(one.slice(1)) : null;
     const sel = [...SEL.ids], pics = sel.filter(k => k[0] === "i").map(k => getI(k.slice(1))).filter(x => x && x.k === "i");
-    const colorable = sel.some(k => k[0] === "s") || sel.some(k => { const x = k[0] === "i" && getI(k.slice(1)); return x && (x.k === "t" || x.r); });
+    const colorable = sel.some(k => k[0] === "s" && (getS(k.slice(1)) || {}).t === "pen") || sel.some(k => { const x = k[0] === "i" && getI(k.slice(1)); return x && (x.k === "t" || x.r); });
     const drawn = pics.some(x => x.r), cur = it && it.k === "i" ? (it.tint || "orig") : it && it.k === "t" ? it.c : "";
     const dots = !colorable ? "" : (drawn ? `<button type="button" class="wb-dot wb-dot-orig" data-wb="sel-color" data-id="orig" aria-label="Original colors" title="Original Colors" aria-pressed="${cur === "orig"}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="M20.5 16l-5-5-8.5 8.5"/></svg></button>` : "")
       + PEN.map(p => `<button type="button" class="wb-dot" data-wb="sel-color" data-id="${p[0]}" style="--mk:${p[2]}" aria-label="${drawn ? "All in " : "Make it "}${esc(p[1].toLowerCase())}" title="${esc(p[1])}" aria-pressed="${cur === p[0]}"></button>`).join("")
@@ -966,8 +977,12 @@ var SBWB = null;
     if (D.kind === "erase") { const step = EW[T.ew] / 4 / cam.z, a = D.last, n = Math.max(1, Math.ceil(Math.hypot(w[0] - a[0], w[1] - a[1]) / step)); for (let i = 1; i <= n; i++) eraseAt([a[0] + (w[0] - a[0]) * i / n, a[1] + (w[1] - a[1]) * i / n]); D.last = w; return; }
     if (D.kind === "shape") { D.b = w; D.even = e.shiftKey; dirty(true); return; }
     if (D.kind === "marq") { D.b = w; dirty(true); return; }
-    if (D.kind === "move") { if (!SEL.drag && Math.hypot(s[0] - D.s[0], s[1] - D.s[1]) < 3) return; SEL.drag = true; SEL.dx = w[0] - D.a[0]; SEL.dy = w[1] - D.a[1]; itemsDraw(); dirty(); return; }
-    if (D.kind === "scale") { const b = D.b; SEL.drag = true; SEL.k = clamp(Math.max((w[0] - b[0]) / Math.max(1, b[2] - b[0]), (w[1] - b[1]) / Math.max(1, b[3] - b[1])), 0.1, 12); itemsDraw(); dirty(); }
+    if (D.kind === "move") { if (!SEL.drag && Math.hypot(s[0] - D.s[0], s[1] - D.s[1]) < 3) return; SEL.drag = true; SEL.dx = w[0] - D.a[0]; SEL.dy = w[1] - D.a[1]; selKeep(); itemsDraw(); dirty(); return; }
+    if (D.kind === "scale") {
+      // no bigger than the board has room for (see selKeep)
+      const b = D.b, bw = Math.max(1, b[2] - b[0]), bh = Math.max(1, b[3] - b[1]), top = Math.max(1, Math.min(12, (BW - b[0]) / bw, (BH - b[1]) / bh));
+      SEL.drag = true; SEL.k = clamp(Math.max((w[0] - b[0]) / bw, (w[1] - b[1]) / bh), 0.1, top); itemsDraw(); dirty();
+    }
   }
   function finish(e, s){
     const d = D; D = null; clearTimeout(d.snapT); clearTimeout(d.grabT); frame.classList.remove("panning");
@@ -1514,15 +1529,20 @@ var SBWB = null;
       const c = document.createElement("canvas"); c.width = Math.max(32, Math.round(w0 * k)); c.height = Math.max(32, Math.round(h0 * k));
       const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.setTransform(k, 0, 0, k, (pad - bb[0]) * k, (pad - bb[1]) * k); x.lineCap = x.lineJoin = "round";
       const cnt = {}; ss.forEach(s => { strokePaint(x, Object.assign({}, s, {w: Math.max(s.w, 30 / k)}), s.t === "hl" ? hlHex(s.c) : penHex(s.c, true)); if (s.t !== "hl") cnt[s.c] = (cnt[s.c] || 0) + 1; });
-      return {canvas: c, bb, c: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "ink"};
+      return {canvas: c, board: B.id, ids: ss.map(s => "s" + s.id), c: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "ink"};
     },
+    // the writing that was read (info, from selInk) becomes text; null when it isn't there any more. What's selected by now can be something else
     inkToText: (text, info) => {
-      if (!SEL || !info) return null;
-      const lines = String(text).split("\n"), bh = info.bb[3] - info.bb[1];
+      if (!B || !info || B.id !== info.board) return null;
+      const gone = info.ids.filter(k => getS(k.slice(1))); if (!gone.length) return null;
+      let bb = null; gone.forEach(k => { bb = bbJoin(bb, geo(getS(k.slice(1))).bb); });
+      const lines = String(text).split("\n"), bh = bb[3] - bb[1];
       const f = clamp(Math.round(bh / Math.max(1, lines.length) / 1.15), 14, 400);
-      const it = {id: uid(), k: "t", x: Math.round(info.bb[0]), y: Math.round(info.bb[1]), s: String(text), c: PEN.some(q => q[0] === info.c) || hexOf(info.c) ? info.c : "ink", f, ff: T.font, at: Date.now()};
-      opBegin(); SEL.ids.forEach(k => set(k[0], k.slice(1), null)); set("i", it.id, it); opEnd();
-      select(new Set(["i" + it.id])); return it.id;
+      const it = {id: uid(), k: "t", x: Math.round(bb[0]), y: Math.round(bb[1]), s: String(text), c: PEN.some(q => q[0] === info.c) || hexOf(info.c) ? info.c : "ink", f, ff: T.font, at: Date.now()};
+      const other = SEL ? [...SEL.ids].filter(k => !gone.includes(k)) : [];
+      opBegin(); gone.forEach(k => set("s", k.slice(1), null)); set("i", it.id, it); opEnd();
+      if (!other.length) select(new Set(["i" + it.id])); else if (other.length < SEL.ids.size) select(new Set(other));
+      return it.id;
     }, refreshItems: () => itemsDraw(true), tray: () => trayDraw(), setTool, tool: () => T.tool, size: {w: BW, h: BH},
     stage: () => STAGE, itemBB, getI, tplName, TPL};
 
