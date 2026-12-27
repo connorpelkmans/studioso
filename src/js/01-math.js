@@ -71,7 +71,8 @@ function mathSplit(s){
 }
 const hasMath = s => mathSplit(s).some(t => t.m);
 // Light formatting inside a plain run. A mark only counts at a word's edge, so 2*3*4, a==b and snake_case stay as they are
-const FMT_RE = /(^|[\s([{"'“‘—–/-])(\*\*|~~|==|\*|`)(?=\S)([^\n]*?[^\s\\])\2(?=$|[\s)\]}.,;:!?"'”’—–/-])/g;
+// (\uE000 stands for a formula: richFrag, unmarked)
+const FMT_RE = /(^|[\s([{"'“‘—–/\uE000-])(\*\*|~~|==|\*|`)(?=\S)([^\n]*?[^\s\\])\2(?=$|[\s)\]}.,;:!?"'”’—–/\uE000-])/g;
 const FMT_TAG = {"**": "strong", "*": "em", "~~": "s", "==": "mark", "`": "code"};
 function fmtFrag(s, depth){
   const frag = document.createDocumentFragment(); let last = 0, m, any = false;
@@ -146,12 +147,26 @@ function richFrag(s){
     // only escapes ("costs \$5"): the text without its backslashes, kept from being read as math again
     const raw = document.createElement("span"); raw.className = "rt-raw"; raw.appendChild(fmtFrag(parts[0].s, 0) || document.createTextNode(parts[0].s)); return raw;
   }
-  const frag = document.createDocumentFragment();
-  parts.forEach(p => {
-    if (p.m) frag.appendChild(mathEl(p.s, p.d, s.slice(p.a, p.b)));
-    else frag.appendChild(fmtFrag(p.s, 0) || document.createTextNode(p.s));
+  // The whole text is formatted with one stand-in character for each formula, so bold around "Area: $\pi r^2$" finds both its ends; then
+  // the formulas go in where the stand-ins are, in order
+  const MX = parts.filter(p => p.m), flat = parts.map(p => p.m ? "\uE000" : p.s.replace(/\uE000/g, "")).join("");
+  let frag = fmtFrag(flat, 0); if (!frag) { frag = document.createDocumentFragment(); frag.appendChild(document.createTextNode(flat)); }
+  const tw = document.createTreeWalker(frag, NodeFilter.SHOW_TEXT), list = []; while (tw.nextNode()) list.push(tw.currentNode);
+  let k = 0;
+  list.forEach(n => {
+    if (n.data.indexOf("\uE000") < 0) return;
+    const f = document.createDocumentFragment();
+    n.data.split("\uE000").forEach((t, i) => { if (i) { const p = MX[k++]; f.appendChild(mathEl(p.s, p.d, s.slice(p.a, p.b))); } if (t) f.appendChild(document.createTextNode(t)); });
+    n.replaceWith(f);
   });
   return frag;
+}
+// Text without its formatting marks, taken off only where they're formatting ("if a == b" keeps its ==),
+// and gives the same parts as mathSplit
+function unmarked(s){
+  const parts = mathSplit(s), MX = parts.filter(p => p.m), re = new RegExp(FMT_RE.source, "g");
+  let t = parts.map(p => p.m ? "\uE000" : p.s.replace(/\uE000/g, "")).join(""), was; do { was = t; t = t.replace(re, "$1$3"); } while (t !== was);
+  return t.split("\uE000").flatMap((x, i) => (i ? [MX[i - 1]] : []).concat(x ? [{s: x}] : []));
 }
 const RT_SKIP = "textarea,input,select,script,style,code,pre,.katex,.mth,[contenteditable],.rt-raw";
 const RT_HINT = /[$\\*~=`]/;
@@ -211,8 +226,8 @@ rtSoon();
 const SPEAK = {alpha: "alpha", beta: "beta", gamma: "gamma", delta: "delta", Delta: "delta", theta: "theta", lambda: "lambda", mu: "mu", pi: "pi", sigma: "sigma", Sigma: "sum", omega: "omega", Omega: "omega", phi: "phi", rho: "rho", epsilon: "epsilon",
   times: "times", cdot: "times", div: "divided by", pm: "plus or minus", le: "at most", leq: "at most", ge: "at least", geq: "at least", ne: "is not", neq: "is not", approx: "is about", infty: "infinity", to: "to", rightarrow: "gives", int: "the integral of", sum: "the sum of", sqrt: "the square root of", partial: "partial"};
 function mathSpeech(s){
-  return mathSplit(s).map(p => {
-    if (!p.m) return p.s.replace(/\*\*|~~|==|`/g, "");
+  return unmarked(s).map(p => {
+    if (!p.m) return p.s;
     let t = p.s.replace(/\\ce\{([^{}]*)\}/g, "$1").replace(/->/g, " gives ").replace(/<=>/g, " in equilibrium with ");
     for (let k = 0; k < 3; k++) t = t.replace(/\\[dt]?frac\{([^{}]*)\}\{([^{}]*)\}/g, " $1 over $2 ").replace(/\\sqrt\{([^{}]*)\}/g, " the square root of $1 ");
     t = t.replace(/\^\{?2\}?/g, " squared ").replace(/\^\{?3\}?/g, " cubed ").replace(/\^\{([^{}]*)\}/g, " to the power $1 ").replace(/\^(\w)/g, " to the power $1 ").replace(/_\{([^{}]*)\}/g, " sub $1 ").replace(/_(\w)/g, " sub $1 ");
@@ -230,8 +245,8 @@ const PLAIN = {alpha: "α", beta: "β", gamma: "γ", delta: "δ", epsilon: "ε",
   neg: "¬", land: "∧", lor: "∨", therefore: "∴", angle: "∠", perp: "⊥", parallel: "∥", triangle: "△", circ: "°", degree: "°", ldots: "…", cdots: "⋯", sin: "sin", cos: "cos", tan: "tan", log: "log", ln: "ln", lim: "lim", exp: "exp", left: "", right: "", quad: " ", qquad: "  "};
 const raise = (s, map) => [...s].every(c => map[c]) ? [...s].map(c => map[c]).join("") : null;
 function mathPlain(s){
-  return mathSplit(s).map(p => {
-    if (!p.m) return p.s.replace(/\*\*|~~|==|`/g, "");
+  return unmarked(s).map(p => {
+    if (!p.m) return p.s;
     let t = p.s;
     // Chemistry: \ce{SO4^{2-}} is SO₄²⁻ (the braces inside are matched, so nested ones work)
     for (let i = t.indexOf("\\ce{"), guard = 0; i >= 0 && guard < 50; i = t.indexOf("\\ce{"), guard++) {

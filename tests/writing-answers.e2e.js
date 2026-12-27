@@ -85,6 +85,18 @@ const PAPER = x => `This is the paper about ${x}. ` + "It argues one thing and t
     const runs = await page.evaluate(() => { const s = __sbSync.state.tasks, h = SBRUBRIC.RBC.hash; return [(s.t9.rubricRuns || []).length, (s.t2.rubricRuns || []).length, s.t9.rubricRuns && s.t9.rubricRuns[0].h === h(SBWRITE.draftOf("t9").trim())]; });
     ok(JSON.stringify(runs) === "[1,0,true]", "the result is kept with the paper it checked, and matches its text: " + JSON.stringify(runs)); await shut();
 
+    // an outline with no sources yet can be exported, and a character Word doesn't allow in a file is left out
+    await page.evaluate(() => { const t = __sbSync.state.tasks.t1; __sbMath.applyChanges([{kind: "task", id: "t1", after: Object.assign(JSON.parse(JSON.stringify(t)), {ws: {src: [], q: [], out: [{id: "o1", t: "Introduction", n: "Line one\u000Bline two"}]}})}], null); });
+    await ws("t1", "outline"); await page.waitForSelector("[data-ws-export]"); await page.click("[data-ws-export]"); await page.waitForSelector(".ws-xp [data-ws-x=docx]", {timeout: 5000});
+    const [ox] = await Promise.all([page.waitForEvent("download", {timeout: 15000}), page.click(".ws-xp [data-ws-x=docx]")]), od = fs.readFileSync(await ox.path()).toString("latin1"), xml = od.slice(od.indexOf("<w:document"), od.indexOf("</w:document>"));
+    ok(/Introduction/.test(xml) && /Line one line two/.test(xml) && !/[\u0000-\u0008\u000B\u000C]/.test(xml), "an outline alone exports to Word, with nothing in it Word can't open"); await shut();
+
+    // formatting that goes around a formula, and marks that aren't formatting
+    const M = await page.evaluate(() => { const h = s => { const d = document.createElement("div"), f = __sbMath.richFrag(s); d.appendChild(f || document.createTextNode(s)); d.querySelectorAll(".mth").forEach(e => { e.outerHTML = "[" + e.dataset.tex + "]"; }); return d.innerHTML; }; return [h("**Area: $\\pi r^2$**"), h("$x$**bold**"), h("a $x$ b"), __sbMath.mathPlain("if a == b then **x**"), __sbMath.mathPlain("**Area: $x^2$** and *y*"), __sbMath.mathSpeech("**$x^2$** `c`")]; });
+    ok(JSON.stringify(M) === JSON.stringify(["<strong>Area: [\\pi r^2]</strong>", "[x]<strong>bold</strong>", "a [x] b", "if a == b then x", "Area: x² and y", "x squared c"]), "bold around a formula, and == left alone: " + JSON.stringify(M));
+    // "the 31st" in a month without one
+    const R31 = await page.evaluate(() => [["what is due on the 31st", "2026-11-05"], ["what is due on the 30th", "2026-11-05"], ["what is due on the 3rd", "2026-11-05"], ["what is due on the 30th", "2027-02-10"], ["the 45th president", "2026-11-05"]].map(([q, d]) => (SBTRUTH.range(q, d) || {}).from || "")); ok(JSON.stringify(R31) === JSON.stringify(["2026-12-31", "2026-11-30", "2026-12-03", "2027-03-30", ""]), "the 31st is the next month that has one: " + JSON.stringify(R31));
+
     // what's just been typed in a note goes in its Word file
     await page.click('nav.tabs button[data-tab="notes"]'); await page.click('.note[data-note="n1"]'); await page.click("#noteText"); await page.keyboard.press("Control+End"); await page.keyboard.type("\nTyped a moment ago");
     await page.click(".note-moredd summary"); await page.click('[data-act="note-export"][data-id="n1"]'); await page.waitForTimeout(300);

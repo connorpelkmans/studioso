@@ -2710,7 +2710,8 @@ async function docModel(t){
   if (w.src.length) { out.push({h: CITE.headingOf(st, styleFmt(st)), refs: true}); B.entries.forEach(e => { out.push({ref: e.runs, hang: B.hang}); const a = (w.src.find(x => x.id === e.id) || {}).ann; if (a) a.split(/\n+/).forEach(l => { if (l.trim()) out.push({ann: [[l.trim(), {}]]}); }); }); }
   return out;
 }
-const xmlEsc = s => String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+// (control characters, a line break pasted from Word among them, aren't allowed in a Word file: it won't open with one in)
+const xmlEsc = s => String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, " ").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 function docx(model){
   const NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main", RNS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships", H = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n';
   const rpr = f => { const x = (f.i ? "<w:i/>" : "") + (f.b ? "<w:b/>" : "") + (f.sc ? "<w:smallCaps/>" : "") + (f.sup ? '<w:vertAlign w:val="superscript"/>' : f.sub ? '<w:vertAlign w:val="subscript"/>' : ""); return x ? `<w:rPr>${x}</w:rPr>` : ""; };
@@ -2806,7 +2807,7 @@ async function zsync(t){
       (json || []).forEach(x => { if (x.csljson) fresh[lib + ":" + x.key] = zItem(x, lib); });
     }
     const w2 = wsOf(state.tasks[t.id]); let n = 0;
-    w2.src = w2.src.map(s => { const f = s.zkey && fresh[(s.zlib || "user") + ":" + s.zkey]; if (!f) return s; n++; return Object.assign(f, {id: s.id, fid: s.fid}, s.ann ? {ann: s.ann} : {}); });
+    w2.src = w2.src.map(s => { const f = s.zkey && fresh[(s.zlib || "user") + ":" + s.zkey]; if (!f) return s; n++; return Object.assign(f, {id: s.id, fid: s.fid}, s.ann ? {ann: s.ann} : {}, s.caseAsIs ? {caseAsIs: true} : {}); });
     save(state.tasks[t.id], w2, `Updated ${n} source${n === 1 ? "" : "s"} from Zotero`); W.okMsg = `Updated ${n} source${n === 1 ? "" : "s"} from Zotero.`;
   } catch (e) { W.err = e.message; }
   W.busy = ""; if (shown()) draw();

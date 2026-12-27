@@ -283,7 +283,7 @@ const CMAP = (() => {
       if ((m = /^(.+?)\s+-+\s*([^->][^>]*?)\s*-+>\s*(.+)$/.exec(line))) { structured++; const a = use(m[1]), b = use(m[3]); if (a && b) links.push({a, b, label: nm(m[2]), arrow: "end"}); return; }
       if ((m = /^(.+?)\s*(-+>|=>|→)\s*(.+?)(?:\s*[:(]\s*([^)]*?)\)?)?$/.exec(line))) { structured++; const a = use(m[1]), b = use(m[3]); if (a && b) links.push({a, b, label: nm(m[4]), arrow: "end"}); return; }
       if ((m = /^(.+?)\s+-{2,}\s+(.+?)(?:\s*[:(]\s*([^)]*?)\)?)?$/.exec(line))) { structured++; const a = use(m[1]), b = use(m[2]); if (a && b) links.push({a, b, label: nm(m[3]), arrow: "none"}); return; }
-      if ((m = /^([^:]{1,60}):\s*(.+,.+)$/.exec(line))) { structured++; const a = use(m[1]); m[2].split(/\s*,\s*|\s+and\s+/).forEach(x => { const b = use(x); if (a && b && a !== b) links.push({a, b, label: "", arrow: "none"}); }); return; }
+      if ((m = /^([^:]{1,60}):\s*(.+,.+)$/.exec(line))) { structured++; const a = use(m[1]); m[2].split(/\s*,\s*(?:and\s+)?|\s+and\s+/).forEach(x => { const b = use(x); if (a && b && a !== b) links.push({a, b, label: "", arrow: "none"}); }); return; }
       if (line.split(/\s+/).length <= 6 && !/[.!?]\s/.test(line)) { use(line); structured++; return; }
       plain++;
     });
@@ -389,7 +389,11 @@ const CMAP = (() => {
       if (!/^[\w-]{6,20}$/.test(id)) return null; const t = secs(q("t") || q("start"));
       return out("youtube", `https://www.youtube-nocookie.com/embed/${id}?rel=0${t ? "&start=" + t : ""}`, {id, th: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`});
     }
-    if (h === "vimeo.com" || h === "player.vimeo.com") { m = /\/(?:video\/)?(\d{5,12})/.exec(p); return m ? out("vimeo", `https://player.vimeo.com/video/${m[1]}`, {id: m[1]}) : null; }
+    if (h === "vimeo.com" || h === "player.vimeo.com") {
+      // an unlisted video's link carries a code after its number, and the player needs it too (?h=)
+      m = /\/(?:video\/)?(\d{5,12})(?:\/([0-9a-f]{6,20})(?![0-9a-z]))?/i.exec(p); const hs = m && (m[2] || q("h"));
+      return m ? out("vimeo", `https://player.vimeo.com/video/${m[1]}${/^[0-9a-f]{6,20}$/i.test(hs || "") ? "?h=" + hs : ""}`, {id: m[1]}) : null;
+    }
     if (h === "loom.com" && (m = /^\/(?:share|embed)\/([0-9a-f]{20,40})/.exec(p))) return out("loom", `https://www.loom.com/embed/${m[1]}`, {id: m[1]});
     // published to the web (File, Share, Publish to web): anyone can see it, no sign-in
     if (h === "docs.google.com" && (m = /^\/(document|presentation|spreadsheets)\/d\/e\/([\w-]{20,})/.exec(p))) {
