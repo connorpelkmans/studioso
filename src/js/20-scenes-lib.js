@@ -768,77 +768,140 @@ function b2_cup(x, y, s, tilt) { var o = [[-0.5, -0.55], [-0.47, -1.05], [-0.25,
 // Butterfly with wings raised (perched) or spread (flying)
 function b2_bfly(x, y, s, open, ang) { ang = ang || 0; var sp = open ? 1 : 0.45, w = '', b = ''; [-1, 1].forEach(function (sg) { var p1 = rotp([[sg * 0.5 * s * (0.4 + sp * 0.6), -0.55 * s]], x, y, ang)[0], p2 = rotp([[sg * 0.36 * s * (0.4 + sp * 0.6), -0.05 * s]], x, y, ang)[0]; w += rotEll(p1[0], p1[1], 0.55 * s * (0.5 + sp * 0.5), 0.36 * s, ang + sg * (open ? -30 : -70)) + rotEll(p2[0], p2[1], 0.36 * s * (0.5 + sp * 0.5), 0.26 * s, ang + sg * (open ? 30 : -40)); }); b = rotEll(x, y - 0.3 * s, 0.07 * s, 0.42 * s, ang); var t = rotp([[0, -0.7 * s], [-0.25 * s, -1.15 * s], [0.25 * s, -1.15 * s]], x, y, ang); return {w: w, b: b, ant: seg(t[0][0], t[0][1], t[1][0], t[1][1]) + seg(t[0][0], t[0][1], t[2][0], t[2][1])}; }
 
-// Winter's foreground pine: b2_pine's tiers and snow caps, lifted a little off the ground, with the trunk as its own
-// shape (b2_pine folds a tiny trunk stub into the tier outline, so it took the needles' blue-green)
-function wi_pine(x, y, h, w, n) { var tk = h * 0.045, p = b2_pine(x, y - tk, h - tk, w, n || 4), top = y - h, bot = y - tk - (h - tk) * 0.02, th = (bot - top) / (n || 4), Lp = [[x, top]], Rp = [], tw = Math.max(1.5, w * 0.075), i;
-  for (i = 1; i <= (n || 4); i++) { var b = top + th * i, hw = w / 2 * (0.3 + 0.7 * i / (n || 4)); Lp.push([x - hw, b]); Rp.unshift([x + hw, b]); if (i < (n || 4)) { Lp.push([x - hw * 0.4, b - th * 0.22]); Rp.unshift([x + hw * 0.4, b - th * 0.22]); } }
-  return {d: poly(Lp.concat(Rp).reverse()), snow: p.snow, trunk: poly([[x - tw * 1.15, y + 3], [x - tw, bot - th * 0.3], [x + tw, bot - th * 0.3], [x + tw * 1.15, y + 3]])}; }
+// a fir bowed down with snow: under each cushion of snow a fringe of dark needles shows. c: {dk, g (needles), sn (snow), sd (snow in shade), sx (deep shade), tr (trunk)}; s: the side the light comes from
+function winter_cushion(x, yt, yb, wl, wr, n, rnd, dr) { var p = [], i, d; for (i = 0; i <= n; i++) { var u = i / n * 2 - 1 + (i && i < n ? (rnd() - 0.5) * 0.6 / n : 0), w = u < 0 ? wl : wr; p.push([x + u * w, yb + (1 - u * u) * (yb - yt) * 0.16 - Math.abs(u) * 1]); }
+  d = 'M' + PT(x - wl * 0.07, yt) + 'Q' + PT(x - wl * 0.42, lerp(yt, p[0][1], 0.6)) + ' ' + PT(p[0][0], p[0][1] - (yb - yt) * 0.05) + 'Q' + PT(p[0][0] - 1.5, p[0][1] + (yb - yt) * 0.07) + ' ' + PT(p[0][0] + wl * 0.05, p[0][1] + (yb - yt) * 0.03); for (i = 1; i <= n; i++) { var q = p[i - 1], r = p[i], k = dr * (0.5 + rnd() * 0.9), e = i === n; d += 'C' + PT(lerp(q[0], r[0], 0.12), q[1] + k) + ' ' + PT(lerp(q[0], r[0], 0.88), r[1] + k) + ' ' + PT(r[0] - (e ? wr * 0.05 : 0), r[1] + (e ? (yb - yt) * 0.03 : 0)); }
+  return d + 'Q' + PT(p[n][0] + 1.5, p[n][1] + (yb - yt) * 0.07) + ' ' + PT(p[n][0], p[n][1] - (yb - yt) * 0.05) + 'Q' + PT(x + wr * 0.42, lerp(yt, p[n][1], 0.6)) + ' ' + PT(x + wr * 0.07, yt) + 'Q' + PT(x, yt - (yb - yt) * 0.09) + ' ' + PT(x - wl * 0.07, yt) + 'Z '; }
+function winter_fir(L, x, y, h, w, rnd, c, s) { var n = Math.max(4, Math.min(9, Math.round(3.4 + h / 62))), i, st = [], sum = 0, tw = h * 0.022 + 0.8, H1 = h * 0.9; for (i = 0; i < n; i++) { var g = 0.62 + i / n * 0.7 + rnd() * 0.16; sum += g; st.push([g, sum]); }
+  q_p(L, poly([[x - tw * 1.3, y + 1], [x - tw, y - h * 0.16], [x + tw, y - h * 0.16], [x + tw * 1.4, y + 1]]), c.tr);
+  for (i = n - 1; i >= 0; i--) { var t = st[i][1] / sum, yb = y - h + H1 * t, th = H1 * st[i][0] / sum * 1.5, l = w / 2 * (0.1 + 0.9 * Math.pow(t, 0.85)), wl = l * (0.86 + rnd() * 0.22), wr = l * (0.86 + rnd() * 0.22), m = Math.max(2, Math.round(1.6 + t * (h > 150 ? 4.4 : 2.4)));
+    q_p(L, forest_tier(x, yb - th, yb + th * 0.03, wl, wr, m * 2 + 1, -1, 1, th * 0.14, th * 0.12, rnd), s < 0 ? c.g : c.g); q_p(L, forest_tier(x, yb - th, yb + th * 0.03, wl, wr, m + 1, s < 0 ? 0.05 : -1, s < 0 ? 1 : -0.05, th * 0.14, th * 0.12, rnd), c.dk);
+    q_p(L, winter_cushion(x, yb - th * 1.04, yb - th * 0.24, wl * 0.98, wr * 0.98, m, rnd, th * 0.15), c.sd);
+    if (h > 90) q_p(L, winter_cushion(x + s * l * 0.1, yb - th * 1.03, yb - th * 0.36, s < 0 ? wl * 0.86 : wr * 0.62, s < 0 ? wr * 0.62 : wl * 0.86, m, rnd, th * 0.13), c.sn); else q_p(L, winter_cushion(x + s * l * 0.12, yb - th * 1.03, yb - th * 0.4, l * 0.72, l * 0.72, 2, rnd, th * 0.12), c.sn); } }
+// a bare tree: limbs that fork and thin out, with snow lying along the ones that lean
+function winter_bare(L, x, y, h, rnd, c, lean) { var g = [[], [], [], [], [], []], sn = [], i; function grow(x0, y0, a, len, z) { var x1 = x0 + Math.cos(a) * len, y1 = y0 + Math.sin(a) * len, bx = (x0 + x1) / 2 + (rnd() - 0.5) * len * 0.16 * (z ? 1 : 0), by = (y0 + y1) / 2 + (rnd() - 0.5) * len * 0.1 * (z ? 1 : 0); g[z].push('M' + PT(x0, y0) + 'Q' + PT(bx, by) + ' ' + PT(x1, y1)); if (Math.abs(Math.cos(a)) > 0.42 && z < 5) { var o = Math.max(0.8, h * [0.03, 0.02, 0.013, 0.008, 0.005, 0.003][z] * 0.5); sn.push([z, 'M' + PT(lerp(x0, x1, 0.1), lerp(y0, y1, 0.1) - o) + 'Q' + PT(bx, by - o) + ' ' + PT(lerp(x0, x1, 0.94), lerp(y0, y1, 0.94) - o)]); }
+    if (z >= 5) return; var k = z < 2 ? 3 : 2; for (var j = 0; j < k; j++) { var sp = (j - (k - 1) / 2) * (k === 3 ? 0.62 : 0.86) + (rnd() - 0.5) * 0.4, a2 = a + sp; a2 = Math.max(-3.05, Math.min(-0.09, a2)); grow(x1, y1, a2, len * (0.6 + rnd() * 0.2), z + 1); } }
+  var a0 = -1.57 + (lean || 0), ux = Math.cos(a0), uy = Math.sin(a0), wb = h * 0.036, wt = h * 0.0155; grow(x + ux * h * 0.1, y + uy * h * 0.1, a0, h * 0.26, 0); g[0] = [];
+  // the trunk: one shape, wide at the roots, running straight into the first fork
+  q_p(L, 'M' + PT(x - wb, y + 1) + 'Q' + PT(x - h * 0.02 + ux * h * 0.04, y - h * 0.035) + ' ' + PT(x + ux * h * 0.12 - wt * 1.15, y + uy * h * 0.12) + 'L' + PT(x + ux * h * 0.368 - wt * 0.8, y + uy * h * 0.368) + 'L' + PT(x + ux * h * 0.368 + wt * 0.8, y + uy * h * 0.368) + 'L' + PT(x + ux * h * 0.12 + wt * 1.15, y + uy * h * 0.12) + 'Q' + PT(x + h * 0.021 + ux * h * 0.04, y - h * 0.035) + ' ' + PT(x + wb * 1.05, y + 1) + 'Z', c.bark);
+  [5, 4, 3, 2, 1, 0].forEach(function (z) { q_k(L, g[z].join(''), c.bark, n1(Math.max(0.7, h * [0.03, 0.018, 0.0115, 0.007, 0.0045, 0.003][z]))); }); [4, 3, 2, 1].forEach(function (z) { q_k(L, sn.filter(function (q) { return q[0] === z; }).map(function (q) { return q[1]; }).join(''), c.sn, n1(Math.max(0.9, h * [0.012, 0.0105, 0.008, 0.006, 0.0045][z]))); }); }
+// far, rounded mountains under snow: each has a lit and a shaded side that meet along a wandering ridge
+function winter_hill(L, pts, base, c, sun, rnd) { var top = q_smooth(pts), hill = top + 'L' + PT(pts[pts.length - 1][0], base) + 'L' + PT(pts[0][0], base) + 'Z', sh = '', cr = '', i, k; q_p(L, hill, q_lin(L, 0, base - 170, 0, base, [[0, c[0]], [1, c[2]]]));
+  for (i = 1; i < pts.length - 1; i++) { var a = pts[i - 1], b = pts[i], e = pts[i + 1]; if (!(b[1] < a[1] && b[1] < e[1])) continue; var h = base - b[1], s = b[0] < sun ? -1 : 1, ed = s < 0 ? a : e, r = [[b[0], b[1] - 2]], x = b[0], w = Math.abs(ed[0] - b[0]);
+    for (k = 1; k < 8; k++) { x += (k % 2 ? -s * (0.03 + rnd() * 0.06) : s * (0.09 + rnd() * 0.09)) * h; r.push([x, b[1] + h * k / 7.4]); }
+    sh += poly(r.concat([[r[7][0], base], [ed[0] - s * w * 0.5, base], [ed[0] - s * w * 0.4, ed[1] + (base - ed[1]) * 0.62], [ed[0] - s * w * 0.24, ed[1] + (base - ed[1]) * 0.46], [ed[0] - s * w * 0.17, ed[1] + (base - ed[1]) * 0.2], [ed[0], ed[1] - 1], [ed[0], b[1] - 20], [b[0], b[1] - 20]]));
+    // small spurs: slivers of light in the shade and of shade in the light
+    for (k = 0; k < 3; k++) { var yy = b[1] + h * (0.2 + k * 0.17), x1 = b[0] + s * w * (0.3 + k * 0.16 + rnd() * 0.08), hh = h * (0.2 + rnd() * 0.16); cr += poly([[x1, yy], [x1 + s * w * 0.03, yy + hh * 0.4], [x1 + s * w * 0.12, yy + hh], [x1 - s * w * 0.02, yy + hh * 0.7], [x1 - s * w * 0.03, yy + hh * 0.3]]); } }
+  q_clip(L, hill, function () { q_p(L, sh, q_lin(L, 0, base - 170, 0, base, [[0, c[1]], [0.45, c[1]], [1, c[2]]])); q_p(L, cr, c[0], 'opacity="0.5"'); }); }
 SCENES.winter = function (W, H, dk, rnd) {
-  var ph = H > W, hz = H * (ph ? 0.55 : 0.5), far = Lay(10), refl = Lay(1.6), mid = Lay(0.9), near = Lay(0);
-  var sky = dk ? 'linear-gradient(180deg,#0A1122 0%,#15234A ' + b2_pct(hz / H * 0.6) + '%,#34487A ' + b2_pct(hz / H) + '%,#34487A 100%)' : 'linear-gradient(180deg,#A6C3E6 0%,#D4E3F3 ' + b2_pct(hz / H * 0.65) + '%,#F5F0EE ' + b2_pct(hz / H) + '%,#F5F0EE 100%)';
-  var mx = W * (ph ? 0.72 : 0.76), my = ph ? hz - 80 : hz * 0.34;
-  if (dk) { add(far, 'a', circ(mx, my, 80), 'rgba(190,210,255,0.35)'); add(refl, 'b', circ(mx, my, 22), '#EEF2FA'); spread(0, 0, W, hz * 0.8, 46, 46, rnd, 1).forEach(function (c) { if (c.q < 0.5) add(refl, 'a', circ(c.x, c.y, 0.6 + c.r * 1.0), 'rgba(255,255,255,0.8)'); }); }
-  else { add(far, 'a', circ(mx, my, 95), 'rgba(255,248,232,0.95)'); spread(0, 30, W, hz * 0.55, 380, 150, rnd, 0.8).forEach(function (c) { add(far, 'b', b2_cloud(c.x, c.y, 0.9 + c.r * 0.5), 'rgba(255,255,255,0.75)'); }); }
-  var back = ridge(W, hz - H * (ph ? 0.1 : 0.2), [[H * (ph ? 0.06 : 0.12), 130, 0.9], [H * 0.03, 47, 2.0]], 6, true);
-  var snowline = hz - H * (ph ? 0.06 : 0.12);
-  var snow = back.map(function (p) { return [p[0], Math.max(p[1], Math.min(p[1] + H * 0.07, snowline) + Math.sin(p[0] / 9) * 3)]; });
-  add(refl, 'c', below(back, hz + 40), dk ? '#18244A' : '#B4C7DE');
-  add(refl, 'd', poly(back.concat(snow.slice().reverse())), dk ? '#8595BD' : '#F4F8FC');
-  add(far, 'c', ell(W / 2, hz - 10, W * 0.8, 40), dk ? 'rgba(120,140,200,0.3)' : 'rgba(255,255,255,0.85)');
-  var w1 = [[8, 160, 0.4], [4, 70, 1.2]], w2 = [[14, 210, 2.0], [7, 90, 0.3]], b2b = hz + (H - hz) * (ph ? 0.3 : 0.32);
-  add(mid, 'a', below(b2_ridge(W, hz, w1, 10), H + 10), dk ? '#3A4B7A' : '#E6EEF7');
-  var tr = '', ts = '';
-  for (var x = -10; x < W + 10; x += (ph ? 7 : 9) + rnd() * 8) { if (Math.sin(x / 110 + 1.3) + Math.sin(x / 47) * 0.5 < -0.55) continue; var h = (ph ? 12 : 16) + rnd() * (ph ? 16 : 22), p = b2_pine(x, b2_y(hz, w1, x) + 5, h, h * 0.5, 3); tr += p.d; ts += p.snow; }
-  add(mid, 'b', tr, dk ? '#1C2A4E' : '#6E8FA3'); add(mid, 'c', ts, dk ? '#7688B4' : 'rgba(250,252,255,0.9)');
-  add(mid, 'd', below(b2_ridge(W, b2b, w2, 10), H + 10), dk ? '#465A8E' : '#F3F7FB');
-  var pdx = W * (ph ? 0.36 : 0.42), pdy = b2b + (H - b2b) * (ph ? 0.4 : 0.36); add(mid, 'e', ell(pdx, pdy, W * (ph ? 0.34 : 0.2), ph ? 26 : 34), dk ? '#6E86BE' : '#CFE1F2');
-  stk(mid, 't', seg(pdx - 60, pdy - 6, pdx - 10, pdy - 6) + seg(pdx + 10, pdy + 6, pdx + 70, pdy + 6) + seg(pdx - 30, pdy + 14, pdx + 5, pdy + 14), dk ? 'rgba(220,230,255,0.45)' : 'rgba(255,255,255,0.9)', 2);
-  var groups = ph ? [[0.08, 3], [0.9, 4]] : [[0.5, 3], [0.9, 4], [0.97, 2]], pt = '', psn = '';
-  groups.forEach(function (g) { for (var i = 0; i < g[1]; i++) { var x = W * g[0] + (i - g[1] / 2) * (ph ? 16 : 22) + rnd() * 8, h = (ph ? 40 : 55) + rnd() * (ph ? 30 : 45), p = b2_pine(x, b2_y(b2b, w2, x) + 6, h, h * 0.5, 4); pt += p.d; psn += p.snow; } });
-  var s = ph ? 0.95 : 1.15, cx = W * (ph ? 0.6 : 0.73), cy = b2_y(b2b, w2, cx) + 14 * s;
-  var walls = rect(cx - 42 * s, cy - 36 * s, 84 * s, 36 * s) + rect(cx + 18 * s, cy - 76 * s, 11 * s, 30 * s);
-  var roof = poly([[cx - 54 * s, cy - 34 * s], [cx, cy - 72 * s], [cx + 54 * s, cy - 34 * s], [cx + 50 * s, cy - 30 * s], [cx - 50 * s, cy - 30 * s]]) + ell(cx + 23.5 * s, cy - 76 * s, 8 * s, 3.5 * s);
-  var under = poly([[cx - 48 * s, cy - 31 * s], [cx + 48 * s, cy - 31 * s], [cx + 44 * s, cy - 27 * s], [cx - 44 * s, cy - 27 * s]]) + rrect(cx - 8 * s, cy - 24 * s, 16 * s, 24 * s, 2);
-  var fence = '', rails = '', rl = [];
-  var fcap = '', rl2 = [];
-  for (var fx = cx + 60 * s; fx < W + 20; fx += 26 * s) { var fy = b2_y(b2b, w2, fx) + 22 * s; fence += rrect(fx - 2.5 * s, fy - 22 * s, 5 * s, 24 * s, 2); fcap += b2_ellA(fx, fy - 22.6 * s, 3.6 * s, 2.3 * s); }
-  for (fx = cx + 58 * s; fx < W + 30; fx += 13 * s) { rl.push([fx, b2_y(b2b, w2, fx) + 8 * s]); rl2.push([fx, b2_y(b2b, w2, fx) + 17 * s]); }
-  // a top and a lower rail, like a real post-and-rail fence
-  fence += b2_band(rl, ph ? 2.4 : 2.8) + b2_circA(rl[0][0], rl[0][1], (ph ? 2.4 : 2.8) / 2) + b2_band(rl2, ph ? 2.2 : 2.5) + b2_circA(rl2[0][0], rl2[0][1], (ph ? 2.2 : 2.5) / 2);
-  add(mid, 'f', pt, dk ? '#1A2848' : '#4E7288'); add(mid, 'g', psn, dk ? '#8697C2' : '#FBFDFF');
-  
-  add(near, 'd', roof + fcap, dk ? '#B6C2DE' : '#FBFDFF');
-  var snx = ph ? W * 0.27 : pdx + W * 0.2, sny = pdy + (ph ? 34 : 44), ss = ph ? 2.2 : 2.6;
-  var SM = b2_snowman(near, snx, sny, ss, dk, !!ANIM);
-  if (ANIM) ANIM.snowman = {x: snx, y: sny, ss: ss, c: SM.coal, red: SM.red, hi: SM.hi, twig: SM.twig, win: [[cx - 32 * s, cy - 24 * s, 16 * s, 13 * s], [cx + 16 * s, cy - 24 * s, 16 * s, 13 * s]]};
-  add(near, 'c', walls, dk ? '#7A3638' : '#B8483C');
-  add(near, 'e', rrect(cx - 32 * s, cy - 24 * s, 16 * s, 13 * s, 2) + rrect(cx + 16 * s, cy - 24 * s, 16 * s, 13 * s, 2), dk ? '#FFC870' : '#F2A85E');
-  add(near, 'f', under + fence, dk ? '#2A1C22' : '#5E3A2C');
-  stk(near, 's', rails + seg(cx - 24 * s, cy - 24 * s, cx - 24 * s, cy - 11 * s) + seg(cx + 24 * s, cy - 24 * s, cx + 24 * s, cy - 11 * s), dk ? '#2A1C22' : '#5E3A2C', ph ? 2.4 : 2.8);
-  if (dk) { add(far, 'd', circ(cx, cy - 18 * s, 70), 'rgba(255,190,100,0.45)'); add(far, 'e', ell(cx, cy + 10 * s, 110, 26), 'rgba(255,200,120,0.3)'); }
-  var sx0 = cx + 23.5 * s, sy0 = cy - 82 * s, sm = 'M' + PT(sx0, sy0) + ' C' + PT(sx0 - 10, sy0 - 25) + ' ' + PT(sx0 + 22, sy0 - 40) + ' ' + PT(sx0 + 10, sy0 - 65) + ' S' + PT(sx0 + 40, sy0 - 100) + ' ' + PT(sx0 + 34, sy0 - 125) + ' ';
+  var ph = H > W, hz = H * (ph ? 0.55 : 0.5), far = Lay(0), refl = Lay(0), mid = Lay(0), near = Lay(0), G = Lay(0), R = SR(3307), i, x, y;
+  var sky = dk ? 'linear-gradient(180deg,#0A1124 0%,#15234A ' + b2_pct(hz / H * 0.6) + '%,#3C4F84 ' + b2_pct(hz / H) + '%,#3C4F84 100%)' : 'linear-gradient(180deg,#93B8E2 0%,#C9DDF1 ' + b2_pct(hz / H * 0.55) + '%,#FBEDE2 ' + b2_pct(hz / H * 0.95) + '%,#FBEDE2 100%)';
+  var mx = W * (ph ? 0.72 : 0.76), my = ph ? hz - H * 0.17 : hz * 0.36;
+  if (dk) { var st = ['', '']; for (i = 0; i < (ph ? 70 : 150); i++) { x = R() * W; y = Math.pow(R(), 1.2) * hz * 0.78; if (Math.hypot(x - mx, y - my) < 44) continue; st[i % 4 ? 0 : 1] += circ(x, y, 0.45 + R() * (i % 4 ? 0.45 : 0.75)); } q_p(far, st[0], '#D6E2FF', 'opacity="0.55"'); q_p(far, st[1], '#FFFFFF', 'opacity="0.85"'); q_moon(far, mx, my, ph ? 22 : 26, {f: '#F3F6FF', s: '#BECCE8', g: '#A9C0F4'}, 0.45); }
+  else { q_glow(far, mx, my, ph ? 190 : 300, '#FFF6DE', 0.95); q_p(far, circ(mx, my, ph ? 24 : 29), q_rad(far, mx, my, ph ? 24 : 29, [[0, '#FFFFFF'], [0.82, '#FFFDF2'], [1, '#FFF6DC', 0.2]]));
+    (ph ? [[0.24, 0.13, 150], [0.72, 0.2, 110], [0.2, 0.31, 90]] : [[0.13, 0.2, 230], [0.3, 0.1, 120], [0.5, 0.17, 190], [0.96, 0.27, 170]]).forEach(function (c) { autumn_cloud(far, W * c[0], H * c[1], c[2], R); }); }
+  // ---- two ranges of rounded, snowy mountains, no two tops alike ----
+  var qh = H * (ph ? 0.12 : 0.2), A1 = ph ? [[-60, 0.3], [30, 0.62], [92, 0.4], [170, 0.86], [236, 0.5], [300, 0.7], [372, 0.44], [450, 0.6]] : [[-0.05, 0.42], [0.05, 0.72], [0.13, 0.5], [0.25, 0.95], [0.35, 0.56], [0.44, 0.78], [0.53, 0.44], [0.64, 0.62], [0.74, 0.36], [0.87, 0.8], [0.96, 0.52], [1.05, 0.7]];
+  var A2 = ph ? [[-60, 0.34], [60, 0.2], [130, 0.42], [210, 0.24], [290, 0.46], [350, 0.26], [450, 0.42]] : [[-0.05, 0.3], [0.04, 0.24], [0.14, 0.42], [0.23, 0.22], [0.36, 0.34], [0.47, 0.2], [0.58, 0.4], [0.7, 0.2], [0.8, 0.36], [0.9, 0.24], [1.05, 0.46]];
+  function mp(a) { return a.map(function (p) { return [ph ? p[0] : p[0] * W, hz - qh * p[1] * 1.05]; }); }
+  winter_hill(far, mp(A1), hz + 14, dk ? ['#4D6296', '#304278', '#47598E'] : ['#E9F0F9', '#B9CCE6', '#F2E9E8'], mx, R); q_p(far, rect(-40, hz - qh * 0.5, W + 80, qh * 0.5 + 10), q_lin(far, 0, hz - qh * 0.5, 0, hz, [[0, dk ? '#4A5D94' : '#FBEFE8', 0], [1, dk ? '#4A5D94' : '#FBEFE8', dk ? 0.5 : 0.7]]));
+  winter_hill(far, mp(A2), hz + 14, dk ? ['#54699E', '#3A4C82', '#4B5E94'] : ['#EEF4FB', '#C3D4EA', '#EAF0F8'], mx, R);
+  // ---- snowfields: three swells, each lit along its crest ----
+  var w1 = [[8, 160, 0.4], [4, 70, 1.2]], w2 = [[14, 210, 2.0], [7, 90, 0.3]], b2b = hz + (H - hz) * (ph ? 0.3 : 0.32), w3 = [[12, 180, 1.0], [6, 60, 2.5]], b3 = H - H * (ph ? 0.1 : 0.12);
+  var SN = dk ? {t1: '#4A5D92', b1: '#3A4B7C', t2: '#6277AE', b2: '#43568C', t3: '#7A8FC4', b3: '#566A9F', sh: '#24325C'} : {t1: '#F6F9FD', b1: '#DCE8F5', t2: '#FFFFFF', b2: '#DFEAF6', t3: '#FFFFFF', b3: '#E6EEF8', sh: '#8FA9CF'};
+  q_p(refl, below(b2_ridge(W, hz, w1, 12), H + 40), q_lin(refl, 0, hz - 10, 0, b2b + 20, [[0, SN.t1], [1, SN.b1]]));
+  // far firs along the first swell, in clumps, dusted with snow
+  var ff = '', fs = '', fb = ''; for (x = -10; x < W + 12; x += (ph ? 6 : 7) + R() * 8) { if (Math.sin(x / 110 + 1.3) + Math.sin(x / 47) * 0.6 + (R() - 0.5) * 0.4 < -0.35) continue; var h0 = (ph ? 12 : 17) + R() * (ph ? 15 : 24), yy = b2_y(hz, w1, x) + 3 + R() * 6, k; fb += ell(x + h0 * 0.1, yy + 0.5, h0 * 0.3, h0 * 0.05 + 0.6); ff += forest_far(x, yy, h0, h0 * 0.42, R, 0).d; for (k = 0; k < 4; k++) { var ty = yy - h0 * (0.93 - k * 0.22), tw = h0 * (0.05 + k * 0.045); fs += 'M' + PT(x - tw, ty + h0 * 0.1) + 'Q' + PT(x - tw * 0.3, ty + h0 * 0.03) + ' ' + PT(x, ty - h0 * 0.04) + 'Q' + PT(x + tw * 0.4, ty + h0 * 0.03) + ' ' + PT(x + tw * 0.8, ty + h0 * 0.08) + 'Q' + PT(x, ty + h0 * 0.07) + ' ' + PT(x - tw, ty + h0 * 0.1) + 'z'; } }
+  q_p(refl, fb, SN.sh, 'opacity="0.35"'); q_p(refl, ff, dk ? '#22315A' : '#6E8FA2'); q_p(refl, fs, dk ? '#94A7D4' : '#F7FAFE');
+  // ---- the second swell with the frozen pond ----
+  q_p(mid, below(b2_ridge(W, b2b, w2, 12), H + 40), q_lin(mid, 0, b2b - 18, 0, b3 + 20, [[0, SN.t2], [0.3, SN.t2], [1, SN.b2]]));
+  function dune(L, x0, y0, w, h, o) { q_p(L, 'M' + PT(x0 - w / 2, y0) + 'Q' + PT(x0 - w * 0.12, y0 - h) + ' ' + PT(x0 + w / 2, y0 - h * 0.1) + 'Q' + PT(x0 + w * 0.05, y0 - h * 0.35) + ' ' + PT(x0 - w / 2, y0) + 'Z', SN.sh, 'opacity="' + o + '"'); }
+  for (i = 0; i < (ph ? 7 : 16); i++) { x = R() * W; dune(mid, x, b2_y(b2b, w2, x) + 16 + R() * (b3 - b2b - 20), 70 + R() * 130, 5 + R() * 6, dk ? 0.22 : 0.16); }
+  var pdx = W * (ph ? 0.4 : 0.4), pdy = b2b + (H - b2b) * (ph ? 0.42 : 0.38), prx = W * (ph ? 0.33 : 0.19), pry = ph ? 27 : 36;
+  function pond(k) { return q_smooth([[-1, 0.02], [-0.82, -0.52], [-0.42, -0.9], [0.06, -0.86], [0.4, -1.02], [0.78, -0.62], [1, -0.04], [0.86, 0.5], [0.46, 0.82], [0.08, 0.86], [-0.34, 1.0], [-0.8, 0.6]].map(function (p) { return [pdx + p[0] * prx * k, pdy + p[1] * pry * k]; }), true); }
+  q_p(mid, pond(1.07), SN.sh, 'opacity="' + (dk ? 0.5 : 0.3) + '" transform="translate(0 -2)"'); q_p(mid, pond(1.05), dk ? '#8DA1D2' : '#FFFFFF', 'transform="translate(0 3)"');
+  q_p(mid, pond(1), q_lin(mid, 0, pdy - pry, 0, pdy + pry, dk ? [[0, '#5570AE'], [0.5, '#6E8CC8'], [1, '#86A3DA']] : [[0, '#A9CBE6'], [0.5, '#C3DDF0'], [1, '#D9EBF7']]));
+  q_clip(mid, pond(1), function () { q_p(mid, pond(1), dk ? '#3A5290' : '#8FB6D8', 'opacity="0.35" transform="translate(0 -' + n1(pry * 1.62) + ')"'); q_glow(mid, pdx + prx * 0.35, pdy + pry * 0.1, prx * 0.7, '#FFFFFF', dk ? 0.3 : 0.7, 0.22);
+    // skate tracks: loops and long glides
+    var sk = ''; [[-0.7, 0.1, 0.5, -0.5, 0.75, 0.2], [-0.62, 0.3, 0.1, -0.35, 0.8, -0.25], [-0.5, -0.4, 0.05, 0.5, 0.7, 0.35]].forEach(function (q) { sk += 'M' + PT(pdx + q[0] * prx, pdy + q[1] * pry) + 'Q' + PT(pdx + q[2] * prx, pdy + q[3] * pry) + ' ' + PT(pdx + q[4] * prx, pdy + q[5] * pry); }); sk += ell(pdx - prx * 0.28, pdy + pry * 0.1, prx * 0.2, pry * 0.34) + ell(pdx + prx * 0.16, pdy + pry * 0.16, prx * 0.17, pry * 0.3); q_k(mid, sk, '#FFFFFF', 1.1, 'opacity="' + (dk ? 0.4 : 0.8) + '"');
+    var ck = 'M' + PT(pdx + prx * 0.98, pdy - pry * 0.3) + 'l' + PT(-prx * 0.16, pry * 0.12) + ' ' + PT(-prx * 0.08, -pry * 0.12) + ' ' + PT(-prx * 0.14, pry * 0.16) + 'm' + PT(prx * 0.14, -pry * 0.16) + 'l' + PT(-prx * 0.03, -pry * 0.2) + 'M' + PT(pdx - prx * 0.95, pdy + pry * 0.2) + 'l' + PT(prx * 0.12, pry * 0.06) + ' ' + PT(prx * 0.05, pry * 0.14) + ' ' + PT(prx * 0.12, pry * 0.04); q_k(mid, ck, dk ? '#C6D6F6' : '#8DB4D4', 0.9, 'opacity="0.7"');
+    q_p(mid, ell(pdx - prx * 0.7, pdy + pry * 0.86, prx * 0.3, pry * 0.24) + ell(pdx + prx * 0.55, pdy - pry * 0.9, prx * 0.26, pry * 0.2), dk ? '#8DA1D2' : '#FFFFFF', 'opacity="0.75"'); });
+  // ---- what stands on the snow, from far to near ----
+  var items = [], FC = dk ? {dk: '#101C38', g: '#1B2D50', sn: '#B4C4E8', sd: '#7488BA', tr: '#2A2230'} : {dk: '#264F58', g: '#37696C', sn: '#FFFFFF', sd: '#C4D5EA', tr: '#6A4A3A'}, BC = dk ? {bark: '#241C2A', sn: '#A9BBE2'} : {bark: '#5D4A48', sn: '#FFFFFF'};
+  function put(y0, fn) { items.push([y0, fn]); } function lit(x0) { return x0 < mx ? 1 : -1; }
+  function shade(L, x0, y0, rx, ry, o) { q_p(L, ell(x0, y0, rx, ry), SN.sh, 'opacity="' + (o || (dk ? 0.6 : 0.38)) + '"'); }
+  function fir(x0, y0, h, w) { put(y0, function (L) { shade(L, x0 - lit(x0) * h * 0.1, y0 + 1, w * 0.52, h * 0.022 + 1.5); winter_fir(L, x0, y0, h, w || h * 0.5, SR(Math.round(x0 * 3 + h)), FC, lit(x0)); q_p(L, 'M' + PT(x0 - h * 0.08, y0 + 2) + 'Q' + PT(x0 - h * 0.03, y0 - h * 0.022) + ' ' + PT(x0, y0 - h * 0.012) + 'Q' + PT(x0 + h * 0.04, y0 - h * 0.022) + ' ' + PT(x0 + h * 0.09, y0 + 2) + 'Q' + PT(x0, y0 + h * 0.012 + 2) + ' ' + PT(x0 - h * 0.08, y0 + 2) + 'Z', dk ? '#8398CB' : '#FFFFFF'); }); }
+  (ph ? [[0.05, 58, 3], [0.13, 74, 6], [0.93, 82, 3], [0.99, 60, 6], [0.3, 40, 2]] : [[0.455, 62, 3], [0.478, 88, 7], [0.505, 70, 4], [0.905, 78, 2], [0.935, 104, 6], [0.965, 82, 3], [0.215, 58, 2], [0.232, 80, 6]]).forEach(function (q) { x = W * q[0]; fir(x, b2_y(b2b, w2, x) + q[2], q[1]); });
+  // ---- the farmhouse: red boards, deep snow on the roof, a porch, a brick chimney ----
+  var s = ph ? 1.02 : 1.42, cx = W * (ph ? 0.66 : 0.79), cy = b2_y(b2b, w2, cx) + 15 * s, C = dk ? {wall: '#7E3438', wallD: '#612628', wallL: '#97464A', trim: '#B9B2C4', trimD: '#7E7890', roof: '#4A3440', dark: '#241822', door: '#33505A', doorL: '#4C6E78', brick: '#6E3B36', brickD: '#4C2826', sn: '#C6D3EF', sd: '#8597C8', glass: '#FFD27C', glassL: '#FFEBB4', st: '#5A5C78', wood: '#5E4038', woodL: '#8A6250'} : {wall: '#BC4A3C', wallD: '#9A382E', wallL: '#D2665A', trim: '#FBF6EE', trimD: '#D5CBC2', roof: '#7A5248', dark: '#4A302A', door: '#3E6E74', doorL: '#5E9298', brick: '#A85A48', brickD: '#7E3F33', sn: '#FFFFFF', sd: '#C6D6EB', glass: '#FFE2A6', glassL: '#FFF6DC', st: '#9AA0AC', wood: '#7E5642', woodL: '#B68463'};
+  var wins = [[cx - 38 * s, cy - 30 * s, 17 * s, 16 * s], [cx + 21 * s, cy - 30 * s, 17 * s, 16 * s]];
+  function U(u) { return n1(cx + u * s); } function V(v2) { return n1(cy + v2 * s); } function UP(a) { return poly(a.map(function (p) { return [cx + p[0] * s, cy + p[1] * s]; })); } function UR(u, v2, w, h) { return rect(cx + u * s, cy + v2 * s, w * s, h * s); }
+  // a shovelled path from the porch steps round to the pond
+  var pthA = ph ? [[cx - 6 * s, cy + 3 * s], [cx - 15 * s, cy + 24 * s], [cx - 12 * s, cy + 46 * s], [pdx + prx * 0.52, pdy - pry * 1.08]] : [[cx - 6 * s, cy + 3 * s], [cx - 22 * s, cy + 22 * s], [cx - 68 * s, cy + 40 * s], [pdx + prx * 1.04, pdy + pry * 0.16]], pthB = ph ? [[pdx + prx * 0.8, pdy - pry * 0.76], [cx + 9 * s, cy + 46 * s], [cx + 3 * s, cy + 24 * s], [cx + 7 * s, cy + 3 * s]] : [[pdx + prx * 1.02, pdy + pry * 0.52], [cx - 58 * s, cy + 52 * s], [cx - 4 * s, cy + 30 * s], [cx + 7 * s, cy + 3 * s]];
+  q_p(mid, q_smooth(pthA) + 'L' + q_smooth(pthB).slice(1) + 'Z', SN.sh, 'opacity="' + (dk ? 0.42 : 0.3) + '"'); q_k(mid, q_smooth(pthA), dk ? '#A9BBE4' : '#FFFFFF', 3, 'transform="translate(0 -1.6)"'); q_k(mid, q_smooth(pthB), dk ? '#8DA1D2' : '#FFFFFF', 3, 'transform="translate(0 1.6)"');
+  if (dk) put(cy - 1, function (L) { q_glow(L, cx, cy + 14 * s, 110 * s, '#FFB868', 0.42, 0.3); q_glow(L, cx, cy - 20 * s, 90 * s, '#FFC27A', 0.3); });
+  put(cy, function (L) { shade(L, cx + 5 * s, cy + 1.5 * s, 58 * s, 4.6 * s);
+    // chimney behind the ridge
+    q_p(L, UR(24, -92, 12, 26), C.brick); q_p(L, UR(31, -92, 5, 26), C.brickD); var bk = ''; for (i = 0; i < 5; i++) bk += seg(U(24), V(-88 + i * 4), U(36), V(-88 + i * 4)) + seg(U(27 + (i % 2) * 4), V(-88 + i * 4), U(27 + (i % 2) * 4), V(-84 + i * 4)); q_k(L, bk, C.brickD, 0.7, 'opacity="0.7"'); q_p(L, UR(22.6, -94, 14.8, 3), C.brickD);
+    q_p(L, 'M' + U(22) + ' ' + V(-94) + 'Q' + U(22) + ' ' + V(-98.6) + ' ' + U(27) + ' ' + V(-98.4) + 'Q' + U(31) + ' ' + V(-100) + ' ' + U(34) + ' ' + V(-98) + 'Q' + U(38.6) + ' ' + V(-98) + ' ' + U(38) + ' ' + V(-94) + 'Z', C.sn);
+    // walls
+    q_p(L, UR(-46, -40, 92, 40), C.wall); var bd = ''; for (i = 1; i < 9; i++) bd += seg(U(-46), V(-40 + i * 4.3), U(46), V(-40 + i * 4.3)); q_k(L, bd, C.wallD, 0.8); q_p(L, UR(-46, -40, 92, 6), C.wallD, 'opacity="0.6"'); q_p(L, UR(-46, -3.4, 92, 3.4), C.st); q_p(L, UR(-47, -39, 3.4, 39) + UR(43.6, -39, 3.4, 39), C.trim);
+    // windows
+    wins.forEach(function (r) { var b = 1.9 * s; q_p(L, rect(r[0] - b, r[1] - b, r[2] + 2 * b, r[3] + 2 * b), C.trim); q_p(L, rect(r[0], r[1], r[2], r[3]), C.glass); q_p(L, 'M' + PT(r[0], r[1]) + 'L' + PT(r[0] + r[2] * 0.34, r[1]) + 'Q' + PT(r[0] + r[2] * 0.26, r[1] + r[3] * 0.5) + ' ' + PT(r[0], r[1] + r[3] * 0.72) + 'Z M' + PT(r[0] + r[2], r[1]) + 'L' + PT(r[0] + r[2] * 0.66, r[1]) + 'Q' + PT(r[0] + r[2] * 0.74, r[1] + r[3] * 0.5) + ' ' + PT(r[0] + r[2], r[1] + r[3] * 0.72) + 'Z', C.glassL); q_k(L, seg(r[0] + r[2] / 2, r[1], r[0] + r[2] / 2, r[1] + r[3]) + seg(r[0], r[1] + r[3] * 0.48, r[0] + r[2], r[1] + r[3] * 0.48), C.trim, 1.1 * s); q_p(L, rrect(r[0] - b * 1.6, r[1] + r[3] + b * 0.5, r[2] + b * 3.2, 1.8 * s, 1), C.trimD); q_p(L, 'M' + PT(r[0] - b * 1.4, r[1] + r[3] + b * 0.6) + 'Q' + PT(r[0] + r[2] * 0.3, r[1] + r[3] - 1.6 * s) + ' ' + PT(r[0] + r[2] * 0.6, r[1] + r[3] - 0.4 * s) + 'Q' + PT(r[0] + r[2] * 0.9, r[1] + r[3] - 1.4 * s) + ' ' + PT(r[0] + r[2] + b * 1.4, r[1] + r[3] + b * 0.6) + 'Z', C.sn); });
+    // door, lamp, steps
+    q_p(L, UR(-9.4, -29.6, 18.8, 26.6), C.trim); q_p(L, UR(-7.4, -27.6, 14.8, 24.6), C.door); q_p(L, UR(-4.6, -24.6, 9.2, 7.4), C.glass); q_k(L, seg(U(0), V(-24.6), U(0), V(-17.2)), C.trim, 0.9 * s); q_k(L, UR(-4.6, -14.4, 9.2, 8.6), C.doorL, 0.8 * s); q_p(L, circ(U(5.4), V(-14), 0.9 * s), dk ? '#E8C478' : '#E9C46A');
+    // roof: the eave board, then the snow with its soft lower edge
+    q_p(L, UP([[-53, -37], [53, -37], [54, -41], [-54, -41]]), C.dark); q_p(L, UP([[-54, -40], [-45, -73], [45, -73], [54, -40]]), C.roof);
+    q_p(L, 'M' + U(-56) + ' ' + V(-39.4) + 'Q' + U(-57.5) + ' ' + V(-43) + ' ' + U(-55) + ' ' + V(-47) + 'L' + U(-47.5) + ' ' + V(-74) + 'Q' + U(-46) + ' ' + V(-79) + ' ' + U(-40) + ' ' + V(-78.4) + 'Q' + U(-18) + ' ' + V(-80.6) + ' ' + U(2) + ' ' + V(-79) + 'Q' + U(22) + ' ' + V(-80.4) + ' ' + U(41) + ' ' + V(-78.4) + 'Q' + U(46.4) + ' ' + V(-78.6) + ' ' + U(47.6) + ' ' + V(-74) + 'L' + U(55) + ' ' + V(-47) + 'Q' + U(57.5) + ' ' + V(-42.4) + ' ' + U(56) + ' ' + V(-39.4) + 'Q' + U(49) + ' ' + V(-36.6) + ' ' + U(42) + ' ' + V(-39.4) + 'Q' + U(34) + ' ' + V(-36) + ' ' + U(26) + ' ' + V(-39.4) + 'Q' + U(14) + ' ' + V(-37.4) + ' ' + U(4) + ' ' + V(-39.6) + 'Q' + U(-10) + ' ' + V(-36.8) + ' ' + U(-22) + ' ' + V(-39.6) + 'Q' + U(-32) + ' ' + V(-36.4) + ' ' + U(-41) + ' ' + V(-39.4) + 'Q' + U(-49) + ' ' + V(-36.6) + ' ' + U(-56) + ' ' + V(-39.4) + 'Z', C.sd);
+    q_p(L, 'M' + U(-55.4) + ' ' + V(-43.6) + 'L' + U(-47.4) + ' ' + V(-74) + 'Q' + U(-46) + ' ' + V(-79) + ' ' + U(-40) + ' ' + V(-78.4) + 'Q' + U(-18) + ' ' + V(-80.6) + ' ' + U(2) + ' ' + V(-79) + 'Q' + U(22) + ' ' + V(-80.4) + ' ' + U(41) + ' ' + V(-78.4) + 'Q' + U(45) + ' ' + V(-78.6) + ' ' + U(46) + ' ' + V(-75) + 'L' + U(51.6) + ' ' + V(-46.6) + 'Q' + U(40) + ' ' + V(-43) + ' ' + U(28) + ' ' + V(-44.4) + 'Q' + U(12) + ' ' + V(-41.4) + ' ' + U(-6) + ' ' + V(-44) + 'Q' + U(-24) + ' ' + V(-41) + ' ' + U(-38) + ' ' + V(-43.6) + 'Q' + U(-48) + ' ' + V(-41.6) + ' ' + U(-55.4) + ' ' + V(-43.6) + 'Z', C.sn);
+    var ic = ''; [[-50, 5], [-46.6, 8], [-43.6, 4], [-31, 6], [-27.6, 3.4], [27, 5], [31, 8.4], [34.4, 4], [47, 6.4], [50, 4]].forEach(function (q) { ic += UP([[q[0] - 0.9, -39], [q[0] + 0.9, -39], [q[0] + 0.1, -39 + q[1]]]); }); q_p(L, ic, dk ? '#AFC4EE' : '#DCEBF8');
+    // porch: two posts, a small gable, its own snow, a floor and two steps
+    q_p(L, UR(-16, -3, 32, 3.4), C.woodL); q_p(L, UR(-16, -0.4, 32, 1.4), C.wood); q_p(L, UR(-11, 1, 22, 3), C.woodL); q_p(L, UR(-11, 3.2, 22, 1.3), C.wood); q_p(L, UR(-15, -33, 2.8, 30) + UR(12.2, -33, 2.8, 30), C.trim); q_p(L, UR(-12.9, -33, 0.8, 30) + UR(14.3, -33, 0.8, 30), C.trimD);
+    q_p(L, UP([[-18, -33], [0, -48], [18, -33]]), C.wall); q_p(L, UP([[-18, -33], [18, -33], [18, -30.6], [-18, -30.6]]), C.trim); q_p(L, UP([[-21, -31.6], [0, -50.4], [21, -31.6], [21, -34.6], [0, -53.4], [-21, -34.6]]), C.trim);
+    q_p(L, 'M' + U(-22.6) + ' ' + V(-33.6) + 'Q' + U(-24) + ' ' + V(-37) + ' ' + U(-20.6) + ' ' + V(-39.4) + 'L' + U(-3) + ' ' + V(-55.8) + 'Q' + U(0) + ' ' + V(-58.6) + ' ' + U(3) + ' ' + V(-55.8) + 'L' + U(20.6) + ' ' + V(-39.4) + 'Q' + U(24) + ' ' + V(-37) + ' ' + U(22.6) + ' ' + V(-33.6) + 'Q' + U(19) + ' ' + V(-32.6) + ' ' + U(17) + ' ' + V(-36) + 'L' + U(0) + ' ' + V(-51.6) + 'L' + U(-17) + ' ' + V(-36) + 'Q' + U(-19) + ' ' + V(-32.6) + ' ' + U(-22.6) + ' ' + V(-33.6) + 'Z', C.sn); q_p(L, 'M' + U(0) + ' ' + V(-51.6) + 'L' + U(0) + ' ' + V(-54.4) + 'L' + U(18) + ' ' + V(-37.6) + 'Q' + U(22) + ' ' + V(-35.4) + ' ' + U(22.6) + ' ' + V(-33.6) + 'Q' + U(19) + ' ' + V(-32.6) + ' ' + U(17) + ' ' + V(-36) + 'Z', C.sd);
+    q_p(L, UR(-1.6, -30.6, 3.2, 1.2), C.dark); q_p(L, UR(-1.3, -29.4, 2.6, 3.4), C.glassL);
+    // firewood stacked by the wall, and drifts against the house
+    var wd = '', we = '', wc = ''; [[0, 0], [1, 0], [2, 0], [3, 0], [0.5, 1], [1.5, 1], [2.5, 1], [1, 2], [2, 2]].forEach(function (q) { var xx = U(-43 + q[0] * 5.4), y1 = V(-2.4 - q[1] * 4.6); wd += circ(xx, y1, 2.7 * s); we += circ(xx, y1, 1.9 * s); wc += circ(xx, y1, 0.7 * s); }); q_p(L, wd, C.wood); q_p(L, we, C.woodL); q_p(L, wc, C.wood); q_p(L, 'M' + U(-41) + ' ' + V(-13) + 'Q' + U(-38) + ' ' + V(-17) + ' ' + U(-34.6) + ' ' + V(-16.4) + 'Q' + U(-31) + ' ' + V(-17) + ' ' + U(-29) + ' ' + V(-13) + 'Q' + U(-35) + ' ' + V(-14.4) + ' ' + U(-41) + ' ' + V(-13) + 'Z', C.sn);
+    q_p(L, 'M' + U(-52) + ' ' + V(3) + 'Q' + U(-44) + ' ' + V(-3.6) + ' ' + U(-34) + ' ' + V(-1.4) + 'Q' + U(-24) + ' ' + V(-0.6) + ' ' + U(-16) + ' ' + V(3) + 'Z M' + U(15) + ' ' + V(3) + 'Q' + U(24) + ' ' + V(-3.4) + ' ' + U(35) + ' ' + V(-2) + 'Q' + U(46) + ' ' + V(-4.4) + ' ' + U(54) + ' ' + V(3) + 'Z', dk ? '#A3B5E0' : '#FFFFFF'); });
+  // ---- a post-and-rail fence running off from the house, snow on every post ----
+  function fence(x0, x1, dy, fh) { var n = Math.max(1, Math.round((x1 - x0) / (fh * 1.45))), a, r = '', rs = '', p = '', pl = '', ps = '', sh = ''; for (a = 0; a <= n; a++) { var xa = lerp(x0, x1, a / n), ya = b2_y(b2b, w2, xa) + dy, w = fh * 0.085; if (a < n) { var xb = lerp(x0, x1, (a + 1) / n), yb = b2_y(b2b, w2, xb) + dy, sg = a % 2 ? 1 : -1; [0.36, 0.7].forEach(function (u, z) { var o1 = fh * u + sg, o2 = fh * u - sg; r += poly([[xa, ya - o1 - w * 0.62], [xb, yb - o2 - w * 0.62], [xb, yb - o2 + w * 0.62], [xa, ya - o1 + w * 0.62]]); rs += 'M' + PT(lerp(xa, xb, 0.09), lerp(ya - o1, yb - o2, 0.09) - w * 0.5) + 'Q' + PT(lerp(xa, xb, 0.3), lerp(ya - o1, yb - o2, 0.3) - w * (z ? 2 : 1.7)) + ' ' + PT(lerp(xa, xb, 0.6), lerp(ya - o1, yb - o2, 0.6) - w * 1.3) + 'Q' + PT(lerp(xa, xb, 0.8), lerp(ya - o1, yb - o2, 0.8) - w * 1.6) + ' ' + PT(lerp(xa, xb, 0.93), lerp(ya - o1, yb - o2, 0.93) - w * 0.5) + 'Z'; }); }
+      sh += ell(xa + 1, ya + 0.5, w * 2.2, w * 0.7); p += rect(xa - w, ya - fh, w * 2, fh + 1); pl += rect(xa - w, ya - fh, w * 0.8, fh + 1); ps += (!ph && x0 < 0 && a === n ? '' : 'M' + PT(xa - w * 1.5, ya - fh + 0.6) + 'Q' + PT(xa - w * 1.4, ya - fh - w * 2.2) + ' ' + PT(xa, ya - fh - w * 2.3) + 'Q' + PT(xa + w * 1.4, ya - fh - w * 2.2) + ' ' + PT(xa + w * 1.5, ya - fh + 0.6) + 'Z') + 'M' + PT(xa - w * 2.4, ya + 1.6) + 'Q' + PT(xa, ya - w * 1.6) + ' ' + PT(xa + w * 2.4, ya + 1.6) + 'Z'; }
+    put(b2_y(b2b, w2, (x0 + x1) / 2) + dy, function (L) { q_p(L, sh, SN.sh, 'opacity="0.4"'); q_p(L, r, C.wood); q_p(L, rs, C.sn); q_p(L, p, C.wood); q_p(L, pl, C.woodL); q_p(L, ps, C.sn); }); }
+  fence(cx + 62 * s, W + 26, 22 * s, 19 * s); if (!ph) fence(-24, W * 0.2, 30, 26);
+  // ---- the bare tree, with a cardinal on it ----
+  if (ph) put(b2_y(b2b, w2, W * 0.13) + 22, function (L) { x = W * 0.13; y = b2_y(b2b, w2, x) + 22; shade(L, x + 8, y + 1, 26, 3); winter_bare(L, x, y, 150, SR(41), BC, 0.05); });
+  else put(b2_y(b2b, w2, W * 0.15) + 46, function (L) { x = W * 0.15; y = b2_y(b2b, w2, x) + 46; shade(L, x + 14, y + 1, 48, 5); winter_bare(L, x, y, 268, SR(41), BC, 0.04); });
+  // ---- a wooden sled by the pond ----
+  function sled(L, x0, y0, u) { shade(L, x0 + 2 * u, y0 + 1.4 * u, 34 * u, 3 * u); var rn = 'M' + PT(x0 - 30 * u, y0) + 'L' + PT(x0 + 22 * u, y0) + 'Q' + PT(x0 + 36 * u, y0) + ' ' + PT(x0 + 35 * u, y0 - 11 * u) + 'Q' + PT(x0 + 33.6 * u, y0 - 17 * u) + ' ' + PT(x0 + 27 * u, y0 - 15 * u); q_k(L, rn, dk ? '#8A3A3C' : '#C2473B', 2.6 * u, 'transform="translate(' + n1(3 * u) + ' ' + n1(-3.6 * u) + ')"'); q_k(L, seg(x0 - 20 * u, y0, x0 - 20 * u, y0 - 11 * u) + seg(x0 + 14 * u, y0, x0 + 14 * u, y0 - 11 * u), C.wood, 2.4 * u); q_p(L, poly([[x0 - 31 * u, y0 - 10.4 * u], [x0 + 24 * u, y0 - 10.4 * u], [x0 + 28 * u, y0 - 15.4 * u], [x0 - 26 * u, y0 - 15.4 * u]]), C.woodL); q_k(L, seg(x0 - 29.4 * u, y0 - 12 * u, x0 + 25.3 * u, y0 - 12 * u) + seg(x0 - 27.8 * u, y0 - 13.7 * u, x0 + 26.7 * u, y0 - 13.7 * u), C.wood, 0.9 * u); q_p(L, poly([[x0 - 31 * u, y0 - 10.4 * u], [x0 + 24 * u, y0 - 10.4 * u], [x0 + 24 * u, y0 - 8.4 * u], [x0 - 31 * u, y0 - 8.4 * u]]), C.wood); q_k(L, rn, dk ? '#A64A48' : '#DE5B4B', 2.8 * u);
+    q_k(L, 'M' + PT(x0 + 29 * u, y0 - 15 * u) + 'Q' + PT(x0 + 46 * u, y0 - 8 * u) + ' ' + PT(x0 + 50 * u, y0 + 0.6 * u) + 'q' + PT(6 * u, 3 * u) + ' ' + PT(11 * u, 0), dk ? '#C2B49A' : '#B8976A', 1.3 * u); q_p(L, 'M' + PT(x0 - 27 * u, y0 - 14.4 * u) + 'Q' + PT(x0 - 18 * u, y0 - 19 * u) + ' ' + PT(x0 - 8 * u, y0 - 16.6 * u) + 'Q' + PT(x0 + 2 * u, y0 - 18 * u) + ' ' + PT(x0 + 8 * u, y0 - 14.2 * u) + 'Q' + PT(x0 - 10 * u, y0 - 12.6 * u) + ' ' + PT(x0 - 27 * u, y0 - 14.4 * u) + 'Z', C.sn); }
+  var slx = W * (ph ? 0.66 : 0.235), sly = ph ? pdy + pry + 22 : pdy + pry + 12; put(sly, function (L) { sled(L, slx, sly, ph ? 0.8 : 1.1); });
+  // ---- the snowman on the bank ----
+  var snx = ph ? W * 0.26 : W * 0.622, sny = Math.min(pdy + (ph ? 42 : 48), b2_y(b3, w3, snx) - 12), ss = ph ? 2.05 : 2.5, SM;
+  put(sny, function (L) { var Sl = Lay(0); SM = b2_snowman(Sl, snx, sny, ss, dk, !!ANIM); L.raw += q_take(Sl); });
+  // ---- the front drift, its own firs, dry grass and prints ----
+  put(b3 + 6, function (L) { var rg = b2_ridge(W, b3, w3, 12); q_p(L, below(rg.map(function (p) { return [p[0], p[1] - 3]; }), H + 10), SN.sh, 'opacity="0.18"'); q_p(L, below(rg, H + 10), q_lin(L, 0, b3 - 16, 0, H, [[0, SN.t3], [0.35, SN.t3], [1, SN.b3]])); for (i = 0; i < (ph ? 4 : 11); i++) { x = R() * W; dune(L, x, b2_y(b3, w3, x) + 20 + R() * (H - b3 - 10), 80 + R() * 150, 6 + R() * 6, dk ? 0.24 : 0.18); }
+    // a hare's track across the drift: two long hind prints ahead, two small fore prints behind
+    var tr = ''; for (i = 0; i < (ph ? 7 : 15); i++) { var tx = W * (ph ? 0.3 : 0.2) + i * (ph ? 24 : 40), ty = b2_y(b3, w3, tx) + (ph ? 32 : 34) + Math.sin(i * 0.7) * 5; tr += rotEll(tx + 7, ty - 1.8, 3.2, 1.1, -6) + rotEll(tx + 7.6, ty + 2, 3.2, 1.1, -6) + ell(tx, ty - 0.6, 1.4, 0.8) + ell(tx - 4, ty + 0.4, 1.4, 0.8); } q_p(L, tr, SN.sh, 'opacity="0.5"'); });
+  function grass(x0, y0, h) { put(y0, function (L) { var d = '', r = SR(Math.round(x0 * 9)), e = ''; for (var j = 0; j < 8; j++) { var b = (r() - 0.5) * h * 0.9, g = h * (0.6 + r() * 0.5); d += 'M' + PT(x0 + (j - 3.5) * 1.7, y0) + 'q' + PT(b * 0.1, -g * 0.7) + ' ' + PT(b, -g); if (j % 2) e += rotEll(x0 + (j - 3.5) * 1.7 + b, y0 - g - 2, 1.2, 3.6, b * 1.6); } q_k(L, d, dk ? '#6E6272' : '#B79A72', 1.3); q_p(L, e, dk ? '#857890' : '#CDB28A'); q_p(L, 'M' + PT(x0 - 14, y0 + 2) + 'Q' + PT(x0 - 6, y0 - 4) + ' ' + PT(x0 + 1, y0 - 1.6) + 'Q' + PT(x0 + 8, y0 - 4) + ' ' + PT(x0 + 15, y0 + 2) + 'Q' + PT(x0, y0 + 5) + ' ' + PT(x0 - 14, y0 + 2) + 'Z', dk ? '#7A8FC4' : '#FFFFFF'); }); }
+  (ph ? [[0.52, 16, 20], [0.8, 26, 22]] : [[0.105, 24, 30], [0.33, 18, 24], [0.485, 40, 28], [0.7, 20, 26], [0.8, 34, 30]]).forEach(function (q) { x = W * q[0]; grass(x, b2_y(b3, w3, x) + q[1], q[2]); });
+  (ph ? [[-14, H - 34, 268, 138], [W + 12, H - 24, 232, 124]] : [[10, H - 26, 352, 176], [W - 122, H - 32, 262, 134], [W - 22, H - 6, 446, 220]]).forEach(function (b) { fir(b[0], b[1], b[2], b[3]); });
+  // a cardinal on the left fence, or on the sled
+  function cardinal(L, x0, y0, u) { var c = dk ? ['#8E2F35', '#B4474A', '#641F28'] : ['#C8322F', '#E4564A', '#962326']; q_p(L, 'M' + PT(x0 - 5 * u, y0 - 6 * u) + 'L' + PT(x0 - 15 * u, y0 + 6 * u) + 'L' + PT(x0 - 11.6 * u, y0 + 7 * u) + 'L' + PT(x0 - 2 * u, y0 - 2 * u) + 'Z', c[2]); q_k(L, seg(x0 + 0.4 * u, y0 - 1.6 * u, x0 + 0.6 * u, y0 + 0.4 * u) + seg(x0 + 2.6 * u, y0 - 1.6 * u, x0 + 2.8 * u, y0 + 0.4 * u), dk ? '#6A4A40' : '#8A5A44', 0.8 * u);
+    q_p(L, q_smooth([[-6, -5], [-5, -10], [-1, -14], [1.4, -18], [2, -21.6], [5, -18.4], [7.4, -16], [7.6, -13], [6.4, -9.4], [5, -4], [1.6, -1], [-2.4, -1.6]].map(function (p) { return [x0 + p[0] * u, y0 + p[1] * u]; }), true), c[0]); q_p(L, q_smooth([[5.6, -10], [5, -5], [2, -1.8], [0.6, -3.4], [2.6, -8]].map(function (p) { return [x0 + p[0] * u, y0 + p[1] * u]; }), true), c[1]); q_p(L, q_smooth([[-5.6, -6], [-3.4, -11], [0.4, -10], [0.2, -6], [-4, -2.4], [-7, 0]].map(function (p) { return [x0 + p[0] * u, y0 + p[1] * u]; }), true), c[2]); q_p(L, q_smooth([[7.6, -15.6], [5.6, -15.8], [5.2, -12.6], [7, -11.6]].map(function (p) { return [x0 + p[0] * u, y0 + p[1] * u]; }), true), '#2A1E22'); q_p(L, poly([[x0 + 7 * u, y0 - 15.4 * u], [x0 + 10.6 * u, y0 - 13.4 * u], [x0 + 7 * u, y0 - 12.2 * u]]), dk ? '#C88A4A' : '#F2A14E'); q_p(L, circ(x0 + 5 * u, y0 - 16 * u, 0.75 * u), '#1C1418'); }
+  if (!ph) { var bx0 = W * 0.2, by0 = b2_y(b2b, w2, bx0) + 30 - 26 - 0.6; put(b2_y(b2b, w2, bx0) + 60, function (L) { cardinal(L, bx0, by0, 1.15); }); }
+  items.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (o) { o[1](G); });
+  near.raw = q_take(G);
+  if (ANIM) ANIM.snowman = {x: snx, y: sny, ss: ss, c: SM.coal, red: SM.red, hi: SM.hi, twig: SM.twig, win: wins};
+  var sx0 = cx + 30 * s, sy0 = cy - 97 * s;
   if (ANIM) ANIM.smoke = {x: sx0, y: sy0, c: dk ? '#C8D4F0' : '#96A8C0', a: dk ? 0.35 : 0.45};
-  else stk(mid, 's', sm, dk ? 'rgba(200,212,240,0.35)' : 'rgba(150,168,192,0.45)', 7);
-  var w3 = [[12, 180, 1.0], [6, 60, 2.5]], b3 = H - H * (ph ? 0.1 : 0.12);
-  add(near, 'a', below(b2_ridge(W, b3, w3, 10), H + 10), dk ? '#566A9E' : '#FCFDFF');
-  
-  var big = ph ? [[-8, H - 50, 250], [W + 6, H - 40, 210]] : [[18, H - 30, 330], [W - 26, H - 10, 420], [W - 110, H - 30, 250]], bp = '', bs = '', bt = '', bp2 = '', bs2 = '', bt2 = '';
-  // the big corner pine (desktop) stands in front of the smaller one beside it: the small one draws first (b, g, h) a shade
-  // hazier, so the big one's outline reads against it, and the front pines draw after it in their own slots (A-C), so
-  // neither tree's snow bands run across the other. Trunks are brown and sit under the tiers.
-  big.forEach(function (b, i) { var p = wi_pine(b[0], b[1], b[2], b[2] * 0.48, 5); if (!ph && i === 2) { bt += p.trunk; bp += p.d; bs += p.snow; } else { bt2 += p.trunk; bp2 += p.d; bs2 += p.snow; } });
-  near.A = E(); near.B = E(); near.C = E();
-  add(near, 'b', bt, dk ? '#3A2C30' : '#7A5644'); add(near, 'g', bp, dk ? '#1C2A4C' : '#4F7386'); add(near, 'h', bs, dk ? '#7A8CB8' : '#F2F6FA');
-  add(near, 'A', bt2, dk ? '#3E2C2C' : '#6E4A36'); add(near, 'B', bp2, dk ? '#14203C' : '#3E6275'); add(near, 'C', bs2, dk ? '#7E90BC' : '#FBFDFF');
-  if (ANIM) { ANIM.flakes = []; ANIM.dots = []; ANIM.soft = []; ANIM.dk = dk; stk(near, 't', '', dk ? 'rgba(235,242,255,0.85)' : 'rgba(110,150,210,0.7)', dk ? 1.1 : 1.6); }
-  if (dk) {
-    spread(0, 0, W, H, 24, 24, rnd, 1).forEach(function (c) { if (c.q < 0.6) { if (ANIM) ANIM.dots.push({x: c.x, y: c.y, r: 0.8 + c.r * 1.5}); else add(mid, 'h', circ(c.x, c.y, 0.8 + c.r * 1.5), 'rgba(240,245,255,0.85)'); } });
-    spread(0, 0, W, H, 110, 110, rnd, 1).forEach(function (c) { if (c.q < 0.6) { if (ANIM) ANIM.soft.push({x: c.x, y: c.y, r: 4 + c.r * 4}); else add(far, 'f', circ(c.x, c.y, 4 + c.r * 4), 'rgba(220,230,255,0.45)'); } });
-    spread(0, 0, W, H, 150, 150, rnd, 1).forEach(function (c) { if (c.q < 0.35) { if (ANIM) ANIM.flakes.push({x: c.x, y: c.y, r: 4 + c.r * 3, a: c.k}); else stk(near, 't', b2_flake(c.x, c.y, 4 + c.r * 3, c.k), 'rgba(235,242,255,0.85)', 1.1); } });
-  } else {
-    spread(0, 0, W, H * 0.95, ph ? 110 : 150, ph ? 120 : 130, rnd, 1).forEach(function (c) { if (c.q < 0.6) { if (ANIM) ANIM.flakes.push({x: c.x, y: c.y, r: 7 + c.r * 11, a: c.k}); else stk(near, 't', b2_flake(c.x, c.y, 7 + c.r * 11, c.k), 'rgba(110,150,210,0.7)', 1.6); } });
-    spread(0, 0, W, H, 60, 60, rnd, 1).forEach(function (c) { if (c.q < 0.5) { if (ANIM) ANIM.dots.push({x: c.x, y: c.y, r: 1 + c.r * 1.4}); else add(mid, 'h', circ(c.x, c.y, 1 + c.r * 1.4), 'rgba(150,180,220,0.55)'); } });
-  }
+  else for (i = 0; i < 12; i++) { var u = i / 11; q_glow(mid, sx0 + Math.sin(u * 4.2) * 7 * u + u * u * 34, sy0 - u * 120, 9 + u * 22, dk ? '#C8D4F0' : '#A9B8CC', (1 - u) * 0.5); }
+  // ---- falling snow: mostly plain flakes, a few you can see the shape of ----
+  var dots = [], soft = [], flakes = [];
+  spread(0, 0, W, H, dk ? 26 : 34, dk ? 26 : 34, rnd, 1).forEach(function (c) { if (c.q < 0.55) dots.push({x: c.x, y: c.y, r: 0.8 + c.r * c.r * 1.9}); });
+  spread(0, 0, W, H, 120, 120, rnd, 1).forEach(function (c) { if (c.q < 0.6) soft.push({x: c.x, y: c.y, r: 2.2 + c.r * 2.4}); });
+  spread(0, 0, W, H, 170, 170, rnd, 1).forEach(function (c) { if (c.q < 0.4) flakes.push({x: c.x, y: c.y, r: 4 + c.r * 3.4, a: c.k}); });
+  if (ANIM) { ANIM.flakes = flakes; ANIM.dots = dots; ANIM.soft = soft; ANIM.dk = dk; }
+  else { var d0 = '', d1 = '', d2 = ''; dots.forEach(function (p, j) { if (j % 3 || dk) d0 += circ(p.x, p.y, p.r); else d1 += circ(p.x, p.y, p.r); }); flakes.forEach(function (p) { d2 += b2_flake(p.x, p.y, p.r, p.a); }); q_p(near, d0, '#FFFFFF', 'opacity="0.85"'); q_p(near, d1, '#9DB9DE', 'opacity="0.6"'); q_k(near, d2, dk ? '#EBF2FF' : '#8FAEDB', 1.1, 'opacity="0.85"'); soft.forEach(function (p) { q_glow(near, p.x, p.y, p.r * 2, '#FFFFFF', dk ? 0.5 : 0.8); }); }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
@@ -16257,14 +16320,15 @@ function b2_drawFly(c, x, y, s, ang, o, k, wc, bc) {
 // Winter: blowing snow, curling chimney smoke; finish = the snowman tips his hat and waves
 ENGINES.winter = function (A, v, dk) {
   var W = v.bw, H = v.bh, sm = A.snowman, S = A.smoke, ss = sm.ss, flakes = [], dots = [], soft = [], gS = null, gW = null, show = -1, queued = 0;
-  var fcol = dk ? 'rgba(235,242,255,0.85)' : 'rgba(110,150,210,0.7)', flw = dk ? 1.1 : 1.6, dcol = dk ? 'rgba(240,245,255,0.85)' : 'rgba(150,180,220,0.55)';
+  var fcol = dk ? 'rgba(235,242,255,0.85)' : 'rgba(120,156,212,0.75)', flw = 1.1, dcol = dk ? 'rgba(240,245,255,0.85)' : 'rgba(255,255,255,0.9)', dcol2 = dk ? 'rgba(200,214,245,0.7)' : 'rgba(150,180,220,0.6)', gSm = null;
   function flakeSprite(r) { var S = Math.ceil(r * 2 + flw * 2 + 4) * 2, cv = b2_canvas(S, S), c = cv.getContext('2d'); c.translate(S / 2, S / 2); c.scale(2, 2); c.strokeStyle = fcol; c.lineWidth = flw; c.lineCap = 'round'; c.stroke(new Path2D(b2_flake(0, 0, r, 0))); return cv; }
-  var spr = {};
+  function dotSprite(c0) { var cv = b2_canvas(24, 24), c = cv.getContext('2d'); c.fillStyle = c0; c.beginPath(); c.arc(12, 12, 11.5, 0, 6.3); c.fill(); return cv; }
+  var spr = {}, dotA = dotSprite(dcol), dotB = dotSprite(dcol2);
   A.flakes.forEach(function (f, i) { var key = Math.round(f.r * 2) / 2; if (!spr[key]) spr[key] = flakeSprite(key); flakes.push({x: f.x, y: f.y, r: f.r, a: f.a * 6.28, p: spr[key], vy: 9 + f.r * 0.9, spin: (hash(i) - 0.5) * 0.7, ph: hash(i + 5) * 6.28, d: 0.7 + hash(i + 2) * 0.5}); });
   A.dots.forEach(function (f, i) { dots.push({x: f.x, y: f.y, r: f.r, vy: 12 + f.r * 7, ph: hash(i + 11) * 6.28, d: 0.6 + f.r * 0.25}); });
   A.soft.forEach(function (f, i) { soft.push({x: f.x, y: f.y, r: f.r, vy: 16 + f.r * 2, ph: hash(i + 31) * 6.28, d: 1.2}); });
   var HP = b2_snowHat(0, 0, ss), hat = new Path2D(HP.hat), band = new Path2D(HP.band), hatHi = new Path2D(HP.hi), arm = new Path2D(b2_snowArm(0, 0, ss, 1));
-  var wind = 0;
+  var wind = 0, third = Math.round(dots.length * 0.68);
   var TIP = -54.5;
   function pose(u) {
     var armA = 0, lift = 0, tilt = 0;
@@ -16286,19 +16350,15 @@ ENGINES.winter = function (A, v, dk) {
     },
     draw: function (ca, cb, t, f) {
       if (!gS) { gS = b2_soft(ca, dk ? '220,230,255' : '255,255,255'); gW = b2_soft(cb, '255,200,120'); }
-      var bend = wind / 45, px = S.x, py = S.y, u, x, y;
-      ca.lineCap = 'round'; ca.strokeStyle = S.c;
-      for (var j = 1; j <= 12; j++) {
-        u = j / 12; x = S.x + Math.sin(u * 4.2 - t * 0.9) * 7 * u + Math.sin(u * 2.1 - t * 0.43 + 1) * 5 * u + bend * Math.pow(u, 1.6) * 60; y = S.y - u * 135 + bend * Math.pow(u, 2) * 25;
-        ca.globalAlpha = S.a * Math.pow(1 - u, 0.7) * 0.55; ca.lineWidth = 9 + u * 10; ca.beginPath(); ca.moveTo(px, py); ca.lineTo(x, y); ca.stroke();
-        ca.globalAlpha = S.a * Math.pow(1 - u, 0.7); ca.lineWidth = 5 + u * 5; ca.stroke(); px = x; py = y;
-      }
+      // smoke: soft puffs that leave the chimney small and thick, then widen, thin out and lean with the wind
+      if (!gSm) gSm = b2_soft(ca, dk ? '200,212,240' : '168,182,204');
+      var bend = wind / 45, x, y; for (var j = 0; j < 15; j++) { var u = (j / 15 + t * 0.045) % 1; x = S.x + Math.sin(u * 4.6 - t * 0.35 + j * 0.4) * 9 * u + bend * Math.pow(u, 1.5) * 62 + u * 10; y = S.y + 4 - u * 138 + bend * u * u * 22; b2_dot(ca, gSm, x, y, 7 + u * 25, Math.min(1, u * 9) * Math.pow(1 - u, 1.3) * S.a * 1.7); }
       ca.globalAlpha = 1;
       var P = show >= 0 ? pose(t - show) : [0, 0, 0, 0];
       cb.save(); cb.translate(sm.x + 10 * ss, sm.y - 69 * ss); cb.rotate(P[2] * Math.PI / 180); cb.translate(-10 * ss, 0); cb.fillStyle = sm.c; cb.fill(hat); cb.fillStyle = sm.red; cb.fill(band); cb.fillStyle = sm.hi; cb.globalAlpha = 0.18; cb.fill(hatHi); cb.globalAlpha = 1; cb.restore();
       cb.fillStyle = sm.twig; cb.save(); cb.translate(sm.x + 11 * ss, sm.y - 44 * ss); cb.rotate(P[0] * Math.PI / 180); cb.fill(arm); cb.restore();
-      soft.forEach(function (p) { b2_dot(cb, gS, p.x, p.y, p.r * 2.2, dk ? 0.5 : 0.8); }); cb.globalAlpha = 1;
-      cb.fillStyle = dcol; dots.forEach(function (p) { var q = p.r * 0.886; if (p.r > 1.4) { var e = p.r, w = p.r * 0.62; cb.fillRect(p.x - e, p.y - w, e * 2, w * 2); cb.fillRect(p.x - w, p.y - e, w * 2, e - w); cb.fillRect(p.x - w, p.y + w, w * 2, e - w); } else cb.fillRect(p.x - q, p.y - q, q * 2, q * 2); });
+      soft.forEach(function (p) { b2_dot(cb, gS, p.x, p.y, p.r * 2.2, dk ? 0.55 : 0.8); }); cb.globalAlpha = 1;
+      dots.forEach(function (p, i) { cb.drawImage(i < third ? dotA : dotB, p.x - p.r, p.y - p.r, p.r * 2, p.r * 2); });
 
       var wk = (dk ? 0.35 + 0.15 * flick(t * 0.5, 1) : 0) + P[3] * (dk ? 0.6 : 0.45);
       if (wk > 0.01) { cb.save(); cb.globalCompositeOperation = 'lighter'; sm.win.forEach(function (w) { b2_dot(cb, gW, w[0] + w[2] / 2, w[1] + w[3] / 2, w[2] * 1.6, wk * 0.7); }); cb.restore(); cb.globalAlpha = 1; }
