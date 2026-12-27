@@ -388,7 +388,7 @@ document.addEventListener("keydown", e => {
   const d = parse(b.dataset.id), k = e.key;
   if (k === "ArrowLeft" || k === "ArrowRight") d.setDate(d.getDate() + (k === "ArrowLeft" ? -1 : 1));
   else if (k === "ArrowUp" || k === "ArrowDown") d.setDate(d.getDate() + (k === "ArrowUp" ? -7 : 7));
-  else if (k === "Home" || k === "End") { const wd = (d.getDay() + 6) % 7; d.setDate(d.getDate() + (k === "Home" ? -wd : 6 - wd)); }
+  else if (k === "Home" || k === "End") d.setDate(d.getDate() + (k === "Home" ? -d.getDay() : 6 - d.getDay()));
   else if (k === "PageUp" || k === "PageDown") { const day = d.getDate(); d.setDate(1); d.setMonth(d.getMonth() + (k === "PageUp" ? -1 : 1)); d.setDate(Math.min(day, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate())); }
   else return;
   e.preventDefault();

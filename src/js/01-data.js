@@ -12,9 +12,6 @@ const realDate = s => isDate(s) && s >= "1900" && s < "2201" && iso(parse(s)) ==
 const fmtShort = s => parse(s).toLocaleDateString(undefined, {month:"short", day:"numeric"});
 const fmtDate = s => parse(s).toLocaleDateString(undefined, {weekday:"short", month:"short", day:"numeric"});
 const mondayOf = s => { const d = parse(s); const wd = (d.getDay() + 6) % 7; return addDays(s, -wd); };
-// A month calendar's first square and how many weeks it takes. Weeks start on Monday on every calendar, as they do in the Schedule's week,
-// Crunch and the printed Term Calendar, so a day keeps its column when you switch views
-const monthGrid = m => { const y = m.getFullYear(), mo = m.getMonth(), lead = (new Date(y, mo, 1).getDay() + 6) % 7; return {start: new Date(y, mo, 1 - lead), weeks: Math.ceil((lead + new Date(y, mo + 1, 0).getDate()) / 7)}; };
 function fmtTime(t){ const [h,m] = t.split(":").map(Number); const d = new Date(2001, 0, 15, h, m, 0); return d.toLocaleTimeString(undefined, {hour:"numeric", minute:"2-digit"}); }
 
 /*TRASH-START*/
