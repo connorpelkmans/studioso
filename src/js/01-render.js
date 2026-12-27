@@ -1394,9 +1394,10 @@ async function restoreSheet(){
     const b = list[Number(btn.dataset.i)];
     confirmSheet("Restore This Backup?", `Everything here is replaced with the backup from ${new Date(b.at).toLocaleString(undefined, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}. What's here now is saved as a device backup first, and you can undo right after.`, "Restore", () => {
     backupBefore("Before restoring a backup");
-    applyChanges(replaceAllChanges(b.courses || [], b.tasks || [], Array.isArray(b.files) ? b.files : null, Array.isArray(b.notes) ? b.notes : null, Array.isArray(b.decks) ? b.decks : null, Array.isArray(b.events) ? b.events : null), "Backup restored");
-    if (b.avail !== undefined) { try { availRestore(b.avail); } catch(e) {} }
-    restoreSettingsFrom(b.keep);
+    applyReplaceAll(replaceAllChanges(b.courses || [], b.tasks || [], Array.isArray(b.files) ? b.files : null, Array.isArray(b.notes) ? b.notes : null, Array.isArray(b.decks) ? b.decks : null, Array.isArray(b.events) ? b.events : null), "Backup restored", () => {
+      if (b.avail !== undefined) { try { availRestore(b.avail); } catch(e) {} }
+      restoreSettingsFrom(b.keep);
+    });
     });
   }));
 }

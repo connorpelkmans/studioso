@@ -298,8 +298,7 @@ document.addEventListener("click", e => {
       confirmSheet("Clear All Data?", `This removes ${plural0(Object.keys(state.courses).length, "course")}, ${plural0(Object.keys(state.tasks).length, "task")}, ${plural0(Object.keys(state.notes).length, "note")}, ${plural0(Object.keys(state.decks || {}).length, "flashcard deck")}, ${plural0(Object.keys(state.files).length, "file")} and ${plural0(Object.keys(state.events || {}).length, "event")}. All of it goes to Recently Deleted for ${TB.KEEP_DAYS} days, you can undo right after, and weekly backups stay available.`, "Clear Everything", () => {
         ui.courseId = null; ui.filter = "all";
         backupBefore("Before clearing all data");
-        applyChanges(replaceAllChanges([], [], [], [], [], []), "All data cleared");
-        try { availRestore(null); } catch(e) {}
+        applyReplaceAll(replaceAllChanges([], [], [], [], [], []), "All data cleared", () => availRestore(null));
       });
       break;
   }

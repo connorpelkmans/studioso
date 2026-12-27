@@ -77,14 +77,34 @@ const CAP = (() => {
     const take = (re, fn) => { const m = s.match(re); if (m) { const r = fn(m); if (r !== false) { s = s.replace(m[0], " "); return true; } } return false; };
     take(/\b(?:worth\s*)?(\d{1,3}(?:\.\d+)?)\s*%(?:\s*of\s*(?:the\s*|my\s*)?(?:final\s*)?grade)?/i, m => { out.weight = Number(m[1]); });
     // durations: "4 hrs", "4 hrs long", "for 2 hours", "a 3-hour", "takes about 1.5 hours of work", "an hour", "half an hour", "90 min"
-    const LONG = "(?:\\s*(?:long|of\\s+(?:work|studying|reading)|total|to\\s+do|to\\s+finish))?";
-    take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:a\\s+)?(\\d{1,2}(?:\\.\\d+)?)\\s*-?\\s*(?:h|hr|hrs|hours?)\\b${LONG}`, "i"), m => { out.hours = Number(m[1]); }) ||
-      take(new RegExp(`\\b(?:takes?\\s*|about\\s*|around\\s*|for\\s*)*(half\\s+an?|an?|one|two|three|four|five|six)\\s*-?\\s*(?:and\\s+a\\s+half\\s+)?hours?\\b${LONG}`, "i"), m => {
+    const LONG = "(?:\\s*(?:long|of\\s+work|of|total|to\\s+do|to\\s+finish)(?![a-z]))?";
+    // "1 hour 30 min", "1h30", then "an hour and a half", "2 and a half hours"; the plain "2 hours" after them
+    take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:(\\d{1,2})\\s*(?:h|hr|hrs|hours?)\\s*(?:and\\s+)?(\\d{1,2})\\s*(?:m|min|mins|minutes)|([1-6])h([0-5]\\d))\\b${LONG}`, "i"), m => {
+      const h = Number(m[1] || m[3]), min = Number(m[2] || m[4]); if (min > 59) return false;
+      out.hours = Math.round((h + min / 60) * 4) / 4;
+    }) ||
+      take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:(\\d{1,2}|an?|one|two|three|four|five|six)\\s+hours?\\s+and\\s+a\\s+half|(\\d{1,2}|one|two|three|four|five|six)\\s+and\\s+a\\s+half\\s+hours?)\\b${LONG}`, "i"), m => {
+        const w = String(m[1] || m[2]).toLowerCase(), n = Number(w) || NUMW[w] || 0; if (!n) return false; out.hours = n + 0.5;
+      }) ||
+      take(new RegExp(`\\b(?:it\\s+)?(?:takes?\\s*|about\\s*|around\\s*|roughly\\s*|for\\s*|~\\s*)*(?:a\\s+)?(\\d{1,2}(?:\\.\\d+)?)\\s*-?\\s*(?:h|hr|hrs|hours?)\\b${LONG}`, "i"), m => { out.hours = Number(m[1]); }) ||
+      take(new RegExp(`\\b(?:takes?\\s*|about\\s*|around\\s*|for\\s*)*(half\\s+an?|an?|one|two|three|four|five|six)\\s*-?\\s*hours?\\b${LONG}`, "i"), m => {
         const w = m[1].toLowerCase().replace(/\s+/g, " "), n = w.startsWith("half") ? 0.5 : (NUMW[w] || 0); if (!n) return false;
-        out.hours = n + (/and\s+a\s+half/i.test(m[0]) ? 0.5 : 0);
+        out.hours = n;
       }) ||
       take(new RegExp(`\\b(?:takes?\\s*|about\\s*|around\\s*|for\\s*)*(\\d{2,3})\\s*-?\\s*(?:m|min|mins|minutes)\\b${LONG}`, "i"), m => { out.hours = Math.round(Number(m[1]) / 60 * 4) / 4; });
     take(/\b(urgent|asap)\b/i, () => { out.priority = "urgent"; }) || take(/\b(important|high priority)\b/i, () => { out.priority = "high"; });
+    // "2-3:30pm", "9am-11am", "from 2pm to 3:30pm", "1:00-3:50": it's set for the start. A start with no am or pm takes the end's
+    // (11-12:30pm starts in the morning)
+    s = s.replace(/(\S+\s+)?((?:\bfrom\s+|\bat\s+|@\s*)?)\b(?<![#.:\/-])(\d{1,2})(:[0-5]\d)?(?:\s*(a\.?m\.?|p\.?m\.?))?(\s*(?:-|–|—|\bto\b|\buntil\b|\btill?\b)\s*)(\d{1,2})(:[0-5]\d)?(?:\s*(a\.?m\.?|p\.?m\.?)(?![a-z])|(?![\d:\/%.]))/i, (all, pre, at, h, hm, hap, sep, e, em, eap) => {
+      const a = Number(h), b = Number(e), dash = /[-–—]/.test(sep), spaced = /^\s|\s$/.test(sep), max = eap ? 12 : 23;
+      // with no am or pm, the minutes show it's a time; and 11:59 is a deadline, not when something ends
+      if (a > max || b > max || (eap && (!a || !b)) || em === ":59" || (!eap && !em && (!hm || spaced))) return all;
+      // "hw 2-5pm", "exam 1 - 2pm", "cs 10 - 2pm": the first number belongs to the word before it
+      if (dash && !at && !hm && !hap && (spaced ? !new RegExp(`(?:^|\\s|\\d|\\/)(?:${WDRE}|\\d+(?:st|nd|rd|th)?|today|tonight|tomorrow|tmrw)[.,]?\\s+$`, "i").test(pre || " ")
+        : /^(?:hw|homework|assignment|pset|set|project|essay|paper|ch\.?|chap\.?|chapters?|unit|module|week|wk|part|section|lesson|problems?|questions?)\s+$/i.test(pre || ""))) return all;
+      const early = (a % 12) * 60 + Number((hm || ":0").slice(1)) < (b % 12) * 60 + Number((em || ":0").slice(1)), pm = /p/i.test(eap || "");
+      return (pre || "") + h + (hm || ":00") + (hap || (eap ? (early === pm ? "pm" : "am") : ""));
+    });
     take(/\b(?:at\s*|@\s*|by\s*)?(\d{1,2})(?::([0-5]\d))?\s*(a\.?m\.?|p\.?m\.?)(?![a-z])/i, m => {
       let h = Number(m[1]); if (h < 1 || h > 12) { out.flags.push("time"); return false; }
       h %= 12; if (/p/i.test(m[3])) h += 12; out.time = pad2(h) + ":" + (m[2] || "00");
@@ -122,7 +142,13 @@ const CAP = (() => {
     take(/\b(\d{1,2}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(days?|weeks?|wks?)\s+from\s+(?:now|today)\b/i, m => {
       const n = NUMW[m[1].toLowerCase()] || Number(m[1]); if (!n) return false; out.due = addDays(today, /^w/i.test(m[2]) ? n * 7 : n);
     }) ||
-    take(/\b(today|tonight)\b/i, m => { out.due = today; if (/tonight/i.test(m[1]) && !out.time) out.time = "23:59"; }) ||
+    take(/\b(today|tonight)\b/i, m => { 
+      out.due = today; if (!/tonight/i.test(m[1])) return;
+      // "tonight at 8" is 8 PM, and midnight is the end of today
+      const h = Number(out.time.slice(0, 2)), k = out.flags.indexOf("ampm");
+      if (!out.time) out.time = "23:59";
+      else if (k >= 0) { out.flags.splice(k, 1); if (h === 12) out.time = "23:59"; else if (h < 12) out.time = pad2(h + 12) + out.time.slice(2); }
+    }) ||
     take(/\b(?:the\s+)?day\s+after\s+(?:tomorrow|tmrw|tmr)\b/i, () => { out.due = addDays(today, 2); }) ||
     take(/\b(tomorrow|tmrw|tmr|tmw)\b/i, () => { out.due = addDays(today, 1); }) ||
     take(/\bin\s+(\d{1,2}|a|an|one|two|three|four|five|six|seven|eight|nine|ten)\s+(days?|weeks?|wks?)\b/i, m => {
@@ -153,7 +179,8 @@ const CAP = (() => {
       const d = withDay(a - 1, b, y, m[1]); if (!d) { out.flags.push("date"); return false; } out.due = d;
     }) ||
     // "due the 15th", "friday the 30th": the next 15th, this month or next (with a weekday, the next one that falls on it)
-    take(new RegExp(`\\b(?:on\\s+)?(?:(${WDRE})\\.?,?\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b`, "i"), m => {
+    // ("the 3rd problem set" is which one, not a day: the phrase has to end there, go on with a time or "at", "by", or follow "due", "by", "on")
+    take(new RegExp(`\\b(?:on\\s+)?(?:(${WDRE})\\.?,?\\s+)?the\\s+(\\d{1,2})(?:st|nd|rd|th)\\b(?:(?=\\s*(?:$|[,.;:!?)@]|\\d|(?:at|by|for|in|and|from|before|until|to|worth|every|noon|midnight|morning|afternoon|evening|night)\\b))|(?<=\\b(?:on|due|by|before|until|till?|starting|${WDRE})\\.?,?\\s+the\\s+\\w+)(?!\\s+(?:weeks?|half|period|chap(?:ter)?|ch|unit|module|section|part|draft|book|act|page|problem|question|edition|lecture|group)\\b))`, "i"), m => {
       const n = Number(m[2]), k = wdOf(m[1]); let [y, mo] = parts(today), d = "";
       for (let i = 0; i < 14 && !d; i++) { const c = isoOf(y, mo, n); if (validISO(c) && c >= today && (k < 0 || dow(c) === k)) d = c; mo = mo % 12 + 1; if (mo === 1) y++; }
       if (!d && k >= 0) { [y, mo] = parts(today); const c = isoOf(y, mo, n); d = validISO(c) && c >= today ? c : ""; if (!d) { mo = mo % 12 + 1; if (mo === 1) y++; const c2 = isoOf(y, mo, n); d = validISO(c2) ? c2 : ""; } if (d) out.flags.push("date"); }
@@ -333,6 +360,11 @@ const CAP = (() => {
     take(/(?:^|\s)(?:on\s+)?(mwf|tth|tuth|mtwrf|mtwthf|m\/w\/f|m\/w|t\/th|tu\/th|tu\/thu|tue\/thu)(?=\s|$|[,.;])/i, m => ({every: "7", days: CODES[m[1].toLowerCase()].slice()})) ||
     take(/(?:^|\s)(?:on\s+)?(MW|WF|TR)(?=\s|$|[,.;])/, m => ({every: "7", days: CODES_UP[m[1]].slice()}));
     if (!rule) return null;
+    // "weekly quizzes on fridays", "hw every week due fridays": the days come later in the sentence
+    if (!rule.days.length && Number(rule.every) >= 7) {
+      const dm = s.match(new RegExp(`\\b(?:(?:due|on)\\s+)*((?:sun|mon|tues|wednes|thurs|fri|satur)days(?:\\s*(?:,|\\/|&|\\+|\\band\\b)?\\s*${WD1})*)\\b`, "i"));
+      if (dm) { rule.days = seqDays(dm[1]); s = s.replace(dm[0], " "); }
+    }
     rule.days = sortDays(rule.days);
     // how long: "until dec 12", "till 1/15", "through the end of the month", "for 4 weeks"
     rule.until = ""; rule.flags = [];
@@ -411,7 +443,7 @@ const CAP = (() => {
     let weeklyTest = false;
     { const rp = readRepeat(s.trim(), today);
       if (rp) { const sitting = ty0 === "Exam"; weeklyTest = sitting && /\btests?\b/i.test(s) && !/\b(?:midterm|finals?|exam)\b/i.test(s); if (!sitting || weeklyTest) d.repeat = rp.rule; s = " " + rp.rest + " "; } }
-    if (!ty0 || ty0 === "Reading") { const pg = readPages(s.trim()); if (pg) { d.pages = pg.pages; if (pg.reading) d.reading = pg.reading; s = " " + pg.rest + " "; } }
+    if (ty0 === "Reading" || (!ty0 && !/\b(?:write|writing|response|reflection|journal|summary|memo|draft)\b/i.test(s))) { const pg = readPages(s.trim()); if (pg) { d.pages = pg.pages; if (pg.reading) d.reading = pg.reading; s = " " + pg.rest + " "; } }
     const w = readWhen(s.trim(), today, {termStart: ctx.termStart});
     d.due = w.due; d.time = w.time; d.hours = w.hours; d.weight = w.weight; d.priority = w.priority; w.flags.forEach(f => d.flags.push(f));
     s = " " + w.rest + " ";
@@ -528,13 +560,15 @@ const CAP = (() => {
   /* checking drafts from anywhere (inbox, links) */
   const normTitle = t => String(t || "").toLowerCase().replace(/&/g, " and ").replace(/[^a-z0-9 ]+/g, " ").split(/\s+/).filter(w => w && !["the", "a", "an", "of", "for", "to", "due", "by"].includes(w)).join(" ");
   const dupKey = (t, due) => normTitle(t) + "|" + (due || "");
+  // What's already there is left out: the same title and day, in the same course (the course is taken out of a title, so "bio quiz friday" and
+  // "chem quiz friday" are both "Quiz"). One that names no course matches any. A finished task with no date doesn't count: "buy milk" comes round again
   function dedupe(drafts, existing){
-    const seen = new Set((existing || []).map(t => dupKey(t.title, t.due))), noDue = new Set((existing || []).filter(t => !t.due).map(t => normTitle(t.title)));
+    const by = new Map(), put = t => { const k = dupKey(t.title, t.due); if (!by.has(k)) by.set(k, []); by.get(k).push(t.courseId); };
+    (existing || []).forEach(t => { if (t.due || !t.done) put(t); });
     const out = []; let dups = 0;
     (drafts || []).forEach(d => {
-      const k = dupKey(d.title, d.due);
-      if (seen.has(k) || (!d.due && noDue.has(normTitle(d.title)))) { dups++; return; }
-      seen.add(k); out.push(d);
+      if ((by.get(dupKey(d.title, d.due)) || []).some(c => !d.courseId || c === undefined || c === d.courseId)) { dups++; return; }
+      put(d); out.push(d);
     });
     return {drafts: out, dups};
   }
@@ -716,7 +750,7 @@ const prefs = () => { const p = lsRead(PREF_LS, {}) || {}; return {auto: p.auto 
 const setPref = (k, v) => lsWrite(PREF_LS, Object.assign(lsRead(PREF_LS, {}) || {}, {[k]: !!v}));
 const isNative = () => { try { const C = window.Capacitor; return !!(DESK || window.studyboardNative || window.StudyboardNative || (C && (typeof C.isNativePlatform === "function" ? C.isNativePlatform() : true))); } catch (e) { return false; } };
 const ctx = () => ({today: todayISO(), nowMin: (n => n.getHours() * 60 + n.getMinutes())(new Date()), courses: coursesArr().map(c => ({id: c.id, code: c.code || "", name: c.name || "", aliases: [].concat(c.aliases || c.alias || []).map(String)})),
-  existing: allTasks().map(t => ({title: t.title, due: t.due || ""}))});
+  existing: allTasks().map(t => ({title: t.title, due: t.due || "", courseId: t.courseId || "", done: t.status === "done"}))});
 const limiter = CAP.rateLimiter(10, 60000);
 const dueLabel = (due, time) => {
   if (!due) return "";

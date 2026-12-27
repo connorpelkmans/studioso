@@ -70,15 +70,17 @@ const RM_CORE = (() => {
     // Shifts, work and placements the student entered in Availability ([{s, e}] in ms): a reminder that would go off during one
     // waits until it ends, or comes 5 minutes before it starts when the end is too late for the deadline
     const busy = (inp.busy || []).filter(b => b && b.e > b.s);
-    const offBusy = (ms, deadline) => {
+    const offBusy = (ms, deadline, n) => {
       for (let k = 0; k < 4; k++) {
         const b = busy.find(x => ms >= x.s && ms < x.e); if (!b) return ms;
         if (!deadline || b.e <= deadline - 5 * 60000) { ms = b.e; continue; }
-        return b.s - 5 * 60000 > now ? b.s - 5 * 60000 : ms;
+        return b.s - 5 * 60000 > n ? b.s - 5 * 60000 : ms;
       }
       return ms;
     };
-    const add = (r, deadline) => { let ms = place(r.at, c, deadline, now); if (ms != null && busy.length) ms = place(offBusy(ms, deadline), c, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
+    // where a reminder goes: out of quiet hours and shifts (n: the moment it's asked at; -Infinity for where it went, past or not)
+    const spot = (at0, deadline, n) => { const ms = place(at0, c, deadline, n); return ms != null && busy.length ? place(offBusy(ms, deadline, n), c, deadline, n) : ms; };
+    const add = (r, deadline) => { const ms = spot(r.at, deadline, now); if (!ok(ms)) return; r.at = ms; if (deadline && ms > deadline) return; out.push(r); };
     // a check-in or Tight on Time reminder about a task is pointless once the task is due
     const dueOf = {}; (inp.tasks || []).forEach(t => { if (t && t.id && isD(t.due)) dueOf[t.id] = t.time && isT(t.time) ? at(t.due, t.time) : at(t.due, "23:59"); });
     const beforeDue = s => !s.taskId || dueOf[s.taskId] == null || s.at <= dueOf[s.taskId];
@@ -93,11 +95,10 @@ const RM_CORE = (() => {
     };
     (inp.tasks || []).forEach(t => {
       if (!t || !t.id || !isD(t.due) || t.status === "done" || t.type === "Study") return;
-      const timed = !!(t.time && isT(t.time)), dl = dueMs(t), mk = (code, ms) => add({id: `r:t:${t.id}:${code}:${Math.round(ms / 60000).toString(36)}`, at: ms, title: t.title || "Task", body: "", taskId: t.id, kind: "task", _t: t}, dl);
+      const timed = !!(t.time && isT(t.time)), dl = dueMs(t), times = [], mk = (code, ms) => { const s = spot(ms, dl, -Infinity); if (s != null && s <= dl) times.push(s); add({id: `r:t:${t.id}:${code}:${Math.round(ms / 60000).toString(36)}`, at: ms, title: t.title || "Task", body: "", taskId: t.id, kind: "task", _t: t}, dl); };
       const o = t.remind;
       if (o === "off") return;
       const one = k => { if (k in OVR_DAY) mk(k, at(addD(t.due, -OVR_DAY[k]), c.dayTime)); else if (timed) mk(k, dl - OVR_MIN[k] * 60000); else mk(k, at(t.due, c.morningTime)); };
-      const from = out.length;
       if (o && (o in OVR_MIN || o in OVR_DAY)) one(o);
       else if (c.tasks) {
         if (c.dayBefore) mk("1d", at(addD(t.due, -1), c.dayTime));
@@ -109,8 +110,11 @@ const RM_CORE = (() => {
       // time / the morning of the due day), again every few minutes until it's done. Never in quiet hours, never a day past due.
       const nagOn = t.nag === true || (t.nag !== false && c.nag);
       if (!nagOn) return;
-      const mine = out.slice(from).filter(r => r.taskId === t.id).map(r => r.at);
-      const anchor = mine.length ? Math.max(...mine) : (timed ? dl - HOUR : at(t.due, c.morningTime));
+      // Counted from the last reminder even once it has gone by, so the repeats stay put when this list is worked out again. (With all of
+      // them gone by, such as for a task added late: from the hour before it's due)
+      const base = timed ? dl - HOUR : at(t.due, c.morningTime);
+      let anchor = times.length ? Math.max(...times) : base;
+      if (anchor + c.nagTimes * c.nagEvery * 60000 < now - GRACE) anchor = Math.max(anchor, base);
       for (let k = 1; k <= c.nagTimes; k++) {
         const ms = anchor + k * c.nagEvery * 60000;
         if (ms > dl + DAY) break;
@@ -120,10 +124,11 @@ const RM_CORE = (() => {
     });
     (inp.occ || []).forEach(o => {
       if (!o || !isD(o.date) || !isT(o.start)) return;
-      const startMs = at(o.date, o.start);
-      if (o.study) { if (c.nudges) add({id: `r:n:${o.id}`, at: startMs - 10 * 60000, title: "Study Session Soon", body: `${o.title} at ${fT(o.start)}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "nudge"}, startMs); return; }
+      // (its time is in the id: moved to later the same day, it's a new reminder, not the one already shown)
+      const startMs = at(o.date, o.start), when = Math.round(startMs / 60000).toString(36);
+      if (o.study) { if (c.nudges) add({id: `r:n:${o.id}:${when}`, at: startMs - 10 * 60000, title: "Study Session Soon", body: `${o.title} at ${fT(o.start)}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "nudge"}, startMs); return; }
       if (!c.events || (o.meeting && !c.classes)) return;
-      add({id: `r:e:${o.id}`, at: startMs - c.eventLead * 60000, title: o.title || "Event", body: `${c.eventLead ? "Starts" : "Starting now,"} at ${fT(o.start)}${o.label ? " · " + o.label : ""}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "event"}, startMs);
+      add({id: `r:e:${o.id}:${when}`, at: startMs - c.eventLead * 60000, title: o.title || "Event", body: `${c.eventLead ? "Starts" : "Starting now,"} at ${fT(o.start)}${o.label ? " · " + o.label : ""}${o.where ? " · " + o.where : ""}`, taskId: "", kind: "event"}, startMs);
     });
     if (c.nudges) (inp.tasks || []).forEach(t => {
       if (!t || t.type !== "Study" || t.status === "done" || t.remind === "off") return;
@@ -133,7 +138,7 @@ const RM_CORE = (() => {
       const timed = !!(t.time && isT(t.time)), len = Number(t.hours) > 0 ? ` · about ${hm(Math.round(Number(t.hours) * 60))}` : "";
       days.forEach(day => {
         const soon = timed && day === last, ms = soon ? at(day, t.time) - 10 * 60000 : at(day, c.nudgeTime);
-        add({id: `r:n:${t.id}:${day}`, at: ms, title: soon ? "Study Session Soon" : "Study Session Today", body: `${t.title}${len}${t.course ? " · " + t.course : ""}`, taskId: t.id, kind: "nudge"}, isD(t.due) ? dueMs(t) : null);
+        add({id: `r:n:${t.id}:${day}${soon ? ":" + Math.round(ms / 60000).toString(36) : ""}`, at: ms, title: soon ? "Study Session Soon" : "Study Session Today", body: `${t.title}${len}${t.course ? " · " + t.course : ""}`, taskId: t.id, kind: "nudge"}, isD(t.due) ? dueMs(t) : null);
       });
     });
     const open = (inp.tasks || []).filter(t => t && isD(t.due) && t.status !== "done");
@@ -236,7 +241,8 @@ const RM_CORE = (() => {
     if (c.cards) { try { cards = decksArr().flatMap(d => (d.cards || []).map(x => ({due: x.due, seen: x.seen}))); } catch (e) {} }
     let top = "";
     if (c.morning) { try { const F = FOCUS || computeFocus(); const x = F && F.ranked && F.ranked.find(r => r.t && !MILESTONE(r.t.type)); top = x && x.t ? x.t.title : ""; } catch (e) {} }
-    const snoozes = lsGet(LS_SNOOZE, []).filter(s => s && s.at > now - 36e5);
+    // (not for a task finished or deleted since it was snoozed)
+    const snoozes = lsGet(LS_SNOOZE, []).filter(s => s && s.at > now - 36e5 && (!s.taskId || (state.tasks[s.taskId] ? state.tasks[s.taskId].status !== "done" : isGt(s.taskId) || String(s.taskId).indexOf(XS_ID) === 0)));
     let smart = [];
     if (c.smart && SBSMART) { try { smart = SBSMART.list(c, now); } catch (e) { console.warn("reminders: smart", e); } }
     let checkins = [];
@@ -420,6 +426,20 @@ const RM_CORE = (() => {
       const {error} = await sb.rpc("studyboard_reminders_mark_sent", {ids: mine});
       if (error) await sb.from("reminder_queue").update({sent_at: new Date().toISOString()}).eq("user_id", sbUser.id).in("id", mine).is("sent_at", null);
     } catch (e) {}
+  }
+
+  // Finished or deleted tasks: their snoozed reminders don't come by push either (the usual ones leave the queue with the list, a
+  // snoozed one stays, whichever device it was snoozed on). One brought back gets its snooze back, under a new id
+  async function snoozeOver(changes, before){
+    const over = [], again = new Set();
+    changes.forEach((c, i) => {
+      if (c.kind !== "task") return;
+      const was = before && before[i] && before[i].after, open = x => !!x && x.status !== "done";
+      if (open(was) && !open(c.after)) over.push(c.id); else if (!open(was) && open(c.after)) again.add(c.id);
+    });
+    if (again.size) { const l = lsGet(LS_SNOOZE, []); if (l.some(s => s && again.has(s.taskId))) lsSet(LS_SNOOZE, l.map(s => s && again.has(s.taskId) ? Object.assign({}, s, {id: s.id + "b"}) : s)); }
+    if (!over.length || !cloudOk() || !rmCfg().push || Q.missing) return;
+    try { await sb.from("reminder_queue").update({sent_at: new Date().toISOString()}).eq("user_id", sbUser.id).in("task_id", over.slice(0, 200)).like("id", "s:%").is("sent_at", null); } catch (e) {}
   }
 
   /* Web Push on this device */
@@ -745,7 +765,7 @@ const RM_CORE = (() => {
     return `<button data-act="rm-open"><span>Reminders and Notifications<span class="sub">${esc(on.length ? `${where}. Reminding you about ${on.join(", ")}.` : "All reminders are off.")}</span></span></button>`;
   });
   hook("reminders-setup", () => { setupSheet(); return true; });
-  hook("changed", () => refreshSoon());
+  hook("changed", (changes, before) => { snoozeOver(changes || [], before); refreshSoon(); });
   let wasCloud = false;
   hook("render", () => {
     refreshSoon();
