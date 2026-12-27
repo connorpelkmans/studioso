@@ -1082,10 +1082,7 @@
     "” really take?": "” en realidad?",
     "” take?": "”?",
     "↶ Undo": "↶ Deshacer",
-    "↷ Redo": "↷ Rehacer",
-    "✨ Background Animations": "✨ Animaciones de fondo",
-    "🎉 Completion Animations": "🎉 Animaciones al completar",
-    "💬 Daily Quote": "💬 Frase del día"
+    "↷ Redo": "↷ Rehacer"
   },
   "@pat": {
     "(the next {n} days)": "(los próximos {n} días)",

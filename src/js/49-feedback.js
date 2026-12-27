@@ -176,7 +176,7 @@
   }, true);
 
   window.SBFEEDBACK = {open, flush, diagnostics, reportAI, pending: () => readQ().length};
-  hook("menu", () => `<button data-act="bug-open" data-group="app"><span>Report a Bug or Send Feedback<span class="sub">Something broken, confusing or missing? Tell us, with an optional screenshot${readQ().length ? ` (${readQ().length} waiting to send)` : ""}</span></span></button>`);
+  hook("menu", () => `<button data-act="bug-open" data-group="app"><span>Report a Bug or Send Feedback<span class="sub">Something broken, confusing or missing? Tell us, with an optional screenshot${readQ().length ? ` (${readQ().length} waiting to send)` : ""}.</span></span></button>`);
   hook("act", act => {
     if (act !== "bug-open") return false;
     if (dlg.open) dlg.close();

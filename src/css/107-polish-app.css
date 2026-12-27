@@ -79,3 +79,20 @@
 #pomoDlg .pr-chips.segb{border-radius:16px}
 .pr-chips.segb > .rt-chip.pr-new b{gap:7px;white-space:nowrap}
 .pr-chips.segb > .rt-chip.pr-new .pr-plus{font-size:1.25rem;color:inherit}
+
+/* 49. Give Settings rows one icon style: a line icon in the category's colour in the row's first column, on the title's line
+   (the icon sits in the title, so its top is the title's; its side is the row's edge), and every title starts at the same place */
+.us-pane .menu-list:is(.us-group,.us-top) > .us-r{position:relative;padding-inline-start:52px!important}
+.us-ri{position:absolute;inset-inline-start:16px;width:22px;height:22px;margin-top:calc((1lh - 22px) / 2);color:var(--uc,var(--accent))}
+.us-ri svg{display:block;width:100%;height:100%;stroke-width:1.8}
+.us-danger-g .us-r{--uc:var(--late,#C0392B)}
+:root[data-theme="dark"] .us-ri{color:color-mix(in srgb,var(--uc,var(--accent)) 55%,#fff)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .us-ri{color:color-mix(in srgb,var(--uc,var(--accent)) 55%,#fff)}}
+@media (max-width:600px){
+  /* (a row with a button and a switch, such as Wrap Up Today, had both above its title: title, then its line and the switch, then the button) */
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > span:first-child > .us-ttl{grid-row:1}
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > span:first-child > .sub{grid-row:2}
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .anim-tog{grid-row:2}
+  .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .btn.small{grid-row:3}
+  .us-pane .us-r:has(> select:last-child) > span:first-child{min-width:9.5rem!important}
+}
