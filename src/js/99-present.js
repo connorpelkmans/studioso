@@ -732,9 +732,9 @@
         ${fire("pr-card-badge", p).filter(Boolean).join("")}
         <span class="rv-stamp pr-stamp${best == null ? " new" : good ? " good" : ""}" aria-hidden="true">${stamp}</span>
       </button>
-      <div class="rv-foot rv-foot-bar">
+      <div class="rv-foot rv-foot-bar">${rvLine(`data-act="pr-open" data-id="${esc(p.id)}"`, esc(c ? courseLabel(c) : "General"), `${p.slides} slide${p.slides === 1 ? "" : "s"}`, nm)}${rvDots(nm)}
         <div class="rv-row"><span class="mini rv-sub">${meta}${runs.length ? ` · ${runs.length} run${runs.length === 1 ? "" : "s"}` : ""}</span>
-        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
+        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" data-menu="Delete" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" data-menu="History" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
     </article>`;
   }
   // the card's strip: one piece per slide, as long as its target; coloured by how the last full run went on it

@@ -839,7 +839,7 @@ const CALLS = (() => {
   function planLine(gid){
     const i = C.info[gid]; if (!i || !paywallOn()) return "";
     if (i.pro) { const p = proOf(gid);
-      return `<p class="vcall-plan is-pro"><span class="pro-badge">PRO</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
+      return `<p class="vcall-plan is-pro"><span class="pro-badge">Pro</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
     const left = Math.max(0, (i.free_note_calls | 0) - (i.note_calls_used | 0));
     return `<p class="vcall-plan"><span>Calls are free and unlimited. ${left} of ${esc(i.free_note_calls)} calls with notes left this month.</span> ${proBtn(gid, "Pro groups take notes in every call.")}</p>`;
   }

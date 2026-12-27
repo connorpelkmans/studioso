@@ -46,16 +46,18 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(await page.locator(".rv-deck .mastery[aria-label$='% known']").count() === 1, "and a % known bar (the one mastery figure)");
       const pre = Number((await page.getAttribute(".rv-deck .mastery", "aria-label")).match(/\d+/)[0]);
       ok(pre > 0 && pre < 60, "a deck with cards you keep missing is not ready: " + pre + "%");
-      const ab = await page.locator(".rv-deck .rv-cacts button").evaluateAll(b => b.map(x => x.innerText.trim() || x.getAttribute("aria-label") || ""));
+      // a phone's deck row keeps Share and Archive in its "…" menu
+      const phone = W === 390, fromMenu = async what => { await page.click(".rv-deck .rv-dots"); await page.locator(".feel-menu [role=menuitem]", {hasText: what}).click(); };
+      const ab = await page.locator(".rv-deck .rv-cacts button").evaluateAll(b => b.map(x => x.textContent.trim() || x.getAttribute("aria-label") || ""));
       ok(ab.join("|") === "Share Cells|Archive Cells|Study", "Share, Archive and Study sit together at the bottom (card style is in Edit Deck, quizzes have their own tab): " + ab.join("|"));
-      await page.click('.rv-deck [data-act="fc-share"]'); await page.waitForTimeout(600);
+      if (phone) await fromMenu("Share"); else await page.click('.rv-deck [data-act="fc-share"]'); await page.waitForTimeout(600);
       const shareSaid = await page.evaluate(() => [(document.querySelector("#toast") || {}).textContent || "", document.querySelector("#dlg").open ? document.querySelector("#dlg").innerText.slice(0, 120) : ""].join(" / "));
       ok(/Share Cells/.test(shareSaid) && /file/i.test(shareSaid), "Share on a deck opens its Share sheet (signed out here: share as a file): " + shareSaid);
       await page.evaluate(() => { const d = document.querySelector("#dlg"); if (d.open) d.close(); });
       const r1 = await page.locator(".rv-deck .rv-arch").boundingBox(), r0 = await page.locator(".rv-deck .rv-cacts [data-act=fc-study]").boundingBox();
-      ok(r1.x < r0.x && Math.abs((r1.y + r1.height / 2) - (r0.y + r0.height / 2)) < 6, "Archive sits in that row, just before Study");
+      if (phone) ok(!r1 && !!r0, "on a phone only Study is out; Archive is in the menu"); else ok(r1.x < r0.x && Math.abs((r1.y + r1.height / 2) - (r0.y + r0.height / 2)) < 6, "Archive sits in that row, just before Study");
       await page.screenshot({path: "/tmp/ux-decks-" + W + ".png"});
-      await page.click(".rv-deck .rv-arch"); await page.waitForTimeout(250);
+      if (phone) await fromMenu("Archive"); else await page.click(".rv-deck .rv-arch"); await page.waitForTimeout(250);
       ok(await page.locator(".rv-deck").count() === 0 && await page.locator(':is(.view-head,.pg-head,.pg-rwrap) [data-act="fc-arch-open"], .cf-acts [data-act="fc-arch-open"]').count() === 1, "Archive moves the deck to Archived Decks (button at the top)");
       await page.click(':is(.view-head,.pg-head,.pg-rwrap) [data-act="fc-arch-open"]:visible, .cf-acts [data-act="fc-arch-open"]:visible'); await page.click('#dlg [data-act="fc-unarchive"]'); await page.waitForTimeout(250);
       ok(await page.locator(".rv-deck").count() === 1 && await page.locator('.fc-arch-btn span:not([aria-hidden])').count() === 0, "Restore brings it back");
@@ -95,7 +97,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.click('.rv-quiz .rv-peek[data-act="qz-open"]'); await page.waitForSelector(".qzd-q");
       ok(await page.locator(".qzd-q").count() >= 2 && /Cell Quiz/.test(await page.textContent(".deck-head h2")), "tapping a quiz shows its questions: " + await page.locator(".qzd-q").count());
       await page.click('[data-act="qz-back"]'); await page.waitForSelector(".rv-quiz");
-      await page.click('.rv-quiz [data-act="qz-archive"]'); await page.waitForTimeout(250);
+      // on phones Archive is in the card's "…" menu
+      if (W < 600) { await page.click(".rv-quiz .rv-dots"); await page.locator(".feel-menu [role=menuitem]", {hasText: "Archive"}).click(); } else await page.click('.rv-quiz [data-act="qz-archive"]');
+      await page.waitForTimeout(250);
       ok(await page.locator(".rv-quiz").count() === 0 && /1/.test(await page.textContent('[data-act="qz-arch-open"]')), "Archive puts the quiz away, counted on the Archived button");
       await page.click('[data-act="qz-arch-open"]'); await page.click('#dlg [data-act="qz-unarchive"]'); await page.waitForTimeout(250);
       await page.evaluate(() => { const d = document.querySelector("#dlg"); if (d.open) d.close(); }); await page.waitForTimeout(150);
@@ -168,14 +172,15 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await c4.clock.install({time: new Date(day(0) + "T12:00:00")});
       const p4 = await c4.newPage(); await p4.goto(base); await p4.waitForSelector("#view", {state: "attached"}); await p4.waitForFunction(() => window.SBPINPICK);
       await p4.evaluate(() => { const T = window.SBPINPICK; window.ui = T.ui; window.render = T.render; ui.tab = "board"; ui.bview = "plan"; ui.focusOpen = true; render(); });
-      await p4.waitForSelector(".pn-warn .pn-main");
-      const w0 = await p4.textContent(".pn-warn .pn-main");
-      ok(/^About .* short for what.s due .* at 3h a day/.test(w0.replace(/^!/, "").trim()), "at the usual 3h the warning says so, with its time window: " + w0.slice(0, 90));
+      // the pill beside Time Today is the one figure for it (92-cushion.js)
+      const pillTxt = () => p4.locator(".cush-pill:visible").first().textContent();
+      await p4.waitForSelector(".cush-pill");
+      const w0 = await pillTxt();
+      ok(/^\d+h( \d+m)? short by \S+/.test(w0.trim()), "at the usual 3h the pill says how short, with its time window: " + w0);
       for (let i = 0; i < 4; i++) await p4.click('[data-act="today-h"][data-id="0.5"]');
-      const w1 = await p4.textContent(".pn-warn .pn-main");
-      ok(/with 5h today and 3h a day after/.test(w1) && w1 !== w0, "raising today's time changes the warning: " + w1.slice(0, 110));
-      const short = t => (t.match(/about (\d+h?\s?\d*m?) short/i) || [])[1];
-      ok(short(w1) !== short(w0), "and so does how short you are (" + short(w0) + " then " + short(w1) + ")");
+      const w1 = await pillTxt();
+      const short = t => (t.match(/(\d+h?\s?\d*m?) short/i) || [])[1];
+      ok(short(w1) && short(w1) !== short(w0), "raising today's time changes how short you are (" + short(w0) + " then " + short(w1) + ")");
       await c4.close();
     }
   } finally { await browser.close(); server.close(); }

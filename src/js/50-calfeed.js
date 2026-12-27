@@ -772,7 +772,7 @@ function csFilePane(){
    school, work or other calendar, is linked both ways by two links (the "link" tab, 99-pro.js): its own link brings its events
    in, and Studyboard's live link sends the work out. A calendar file is one link below. */
 function csChoosePane(){
-  const A = window.SBPRO && SBPRO.calAround ? SBPRO.calAround.state() : null, pro = !A || A.locked ? ` <span class="pro-badge cs-pro">PRO</span>` : "";
+  const A = window.SBPRO && SBPRO.calAround ? SBPRO.calAround.state() : null, pro = !A || A.locked ? ` <span class="pro-badge cs-pro">Pro</span>` : "";
   const st = p => A && A.provs && A.provs.includes(p) ? `<span class="cs-on">Connected</span>` : "";
   const lk = app => A && A.linkApps && (app === "other" ? A.linkApps.some(a => a !== "icloud") : A.linkApps.includes(app)) ? `<span class="cs-on">Linked</span>` : "";
   const pick = (attrs, name, sub, extra) => `<button type="button" class="cs-pick" ${attrs}><span class="cs-pick-t"><b>${name}</b>${extra || ""}</span><span class="mini">${sub}</span></button>`;

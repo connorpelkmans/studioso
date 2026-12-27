@@ -147,7 +147,7 @@
       </ul>
       ${on ? `<p class="mini" style="margin:0">${n ? `${n} of your open assignment${n === 1 ? " has" : "s have"} class times now.` : "No assignment has 5 classmates' times yet. It fills in as more classmates finish."}</p>` : ""}</div>
       <div class="sheet-foot">${on ? `<button type="button" class="btn danger" id="ctOff">Turn Off</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`
-        : `<button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="ctOn">Turn On</button>`}</div></div>`);
+        : `<span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="ctOn">Turn On</button>`}</div></div>`);
     const b = $(on ? "#ctOff" : "#ctOn"); if (b) b.addEventListener("click", () => setShare(!on, b));
   }
   async function setShare(v, b){

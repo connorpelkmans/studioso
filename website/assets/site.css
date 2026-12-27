@@ -171,8 +171,10 @@ details.which p{margin:6px 0 0;max-width:36em}
 .hero .shot{transform:rotate(.6deg)}
 @media (max-width:920px){.hero .shot{transform:none}}
 /* Wide screens: the preview gets the bigger column, and runs into the page margin when there is one */
-@media (min-width:1200px){.hero{overflow-x:clip}.hero .wrap{max-width:1240px;grid-template-columns:minmax(0,.84fr) minmax(0,1.26fr)}.hero .shot{transform:translateY(-44px) rotate(.6deg)}}
-@media (min-width:1400px){.hero .wrap{max-width:1320px;grid-template-columns:minmax(0,.76fr) minmax(0,1.28fr)}.hero .shot{width:calc(100% + min(90px,(100vw - 1320px) / 2))}}
+/* The home page's header is as wide as the section under it, so the logo starts where the headline does and the buttons end level with
+   it on the right. The app picture hangs from the top of that section, so a shorter headline doesn't pull it up under the header */
+@media (min-width:1200px){.hero{overflow-x:clip}.hero .wrap,body:has(.hero) header.top .wrap{max-width:1240px}.hero .wrap{grid-template-columns:minmax(0,.84fr) minmax(0,1.26fr)}.hero .shot{align-self:start;margin-top:24px}}
+@media (min-width:1400px){.hero .wrap,body:has(.hero) header.top .wrap{max-width:1320px}.hero .wrap{grid-template-columns:minmax(0,.76fr) minmax(0,1.28fr)}.hero .shot{width:calc(100% + min(90px,(100vw - 1320px) / 2))}}
 .cap{margin:10px 2px 0;color:var(--muted);font-size:.95rem}
 
 /* ===== Sections ===== */

@@ -4821,7 +4821,7 @@ function pdrAsk(pages, q, prev, max){
       setTimeout(() => { const el = dlg.querySelector(".pde-e.editing"); if (el && el.scrollIntoView) el.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"}); }, 120);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
-    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 free this term"), said only here
+    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 Free This Term"), said only here
     readerBtn: (lite, note) => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit PDF${note ? `<span class="mini pde-free">${esc(note)}</span>` : lite ? PRO_BADGE : ""}<b class="pdr-badge" hidden></b></button>`,
     // the free plan's PDF to edit this term (see freeEdit)
     freeEdit,

@@ -391,12 +391,12 @@
 
   /* Putting the sections in place after each redraw (the same way the grade trend does) */
   const SECTIONS = {course: [], page: [], row: []};
-  // where: "course" (a course's Grades card), "page" (the Grades page, under the course list), "row" (each course row on the Grades page)
+  // where: "course" (a course's Grades card), "page" (the Grades page, in the tab its {tab} names: now, forecast or history), "row" (each course row on the Grades page)
   const addSection = (where, fn) => SECTIONS[where].push(fn);
   addSection("course", (gr, card) => {
     // letter cutoff close by, under the three numbers at the top
     const e = edgeOf(gr), top = card.querySelector(".gr-top");
-    if (e && top && !card.querySelector(".gi-edge")) top.insertAdjacentHTML("afterend", `<p class="gi-edge gi-edge-${e.dir}" role="note"><span class="pill">${esc(edgeText(e))}</span> ${esc(edgeLong(gr, e))}</p>`);
+    if (e && top && !card.querySelector(".gi-edge")) top.insertAdjacentHTML("afterend", `<p class="gi-edge gi-edge-${e.dir}" role="note"><span>${esc(edgeLong(gr, e)).replace(esc(edgeText(e)), "<b>$&</b>")}</span></p>`); /* said once: the short form is the bold part of the sentence */
     const html = lostHtml(gr) + compareHtml(gr); if (!html || card.querySelector(".gi-lost,.gi-cmp")) return;
     const gb = card.querySelector(".gr-sub.gb"), wi = card.querySelector(".gr-wi"), marked = [...card.querySelectorAll(".gr-sub")].find(x => !x.classList.contains("gt-sec") && /Marked/.test((x.querySelector("h4") || {}).textContent || ""));
     if (gb) gb.insertAdjacentHTML("afterend", html); else if (wi) wi.insertAdjacentHTML("beforebegin", html); else if (marked) marked.insertAdjacentHTML("beforebegin", html); else card.insertAdjacentHTML("beforeend", html);
@@ -414,7 +414,7 @@
     const lt = lateTotal(all); if (lt.n < 1 || lt.pts < 0.05) return "";
     // Your Patterns says it when there's a pattern to it
     try { if (window.SBGINS.habitsOf && SBGINS.habitsOf(all).list.some(h => h.key === "late")) return ""; } catch (e) {}
-    return {order: 90, html: `<p class="gi-late-note mini" role="note"><b>${esc(tr("gi.late.k", "Late penalties this term:"))}</b> ${esc(trn("gi.late.v", lt.n, "{pts} of course grade lost on {n} item.|{pts} of course grade lost across {n} items.", {pts: pts(lt.pts)}))}</p>`};
+    return {order: 90, tab: "history", html: `<p class="gi-late-note mini" role="note"><b>${esc(tr("gi.late.k", "Late penalties this term:"))}</b> ${esc(trn("gi.late.v", lt.n, "{pts} of course grade lost on {n} item.|{pts} of course grade lost across {n} items.", {pts: pts(lt.pts)}))}</p>`};
   });
   hook("render", tab => {
     if (tab !== "courses") return;
@@ -438,9 +438,14 @@
       });
       const parts = [];
       SECTIONS.page.forEach(fn => { try { const r = fn(all); if (r && r.html) parts.push(r); } catch (e) { console.warn("grade insights: page", e); } });
-      const html = parts.sort((a, b) => a.order - b.order).map(p => p.html).join("");
-      const at = page.querySelector(".gp-need") || page.querySelector(".gp-hero");
-      if (at) at.insertAdjacentHTML("afterend", `<div class="gi-page">${html}</div>`);
+      // each goes in its tab (90-grades.js, pageTabs): over what's there, but under What Do I Need?
+      parts.sort((a, b) => a.order - b.order);
+      ["now", "forecast", "history"].forEach(k => {
+        const pan = page.querySelector("#gppan-" + k), html = parts.filter(p => (p.tab || "history") === k).map(p => p.html).join(""); if (!pan || !html) return;
+        const need = pan.querySelector(".gp-need"), box = `<div class="gi-page">${html}</div>`;
+        if (need) need.insertAdjacentHTML("afterend", box); else pan.insertAdjacentHTML("afterbegin", box);
+      });
+      if (window.SBGRADES && SBGRADES.pageTab) SBGRADES.pageTab();
     } catch (e) { console.warn("grade insights", e); }
   });
 

@@ -354,7 +354,7 @@ async function projectGroup(browser, w){
     ok(/Write the outline/.test(behind) && /overdue/.test(behind) && /Jo/.test(behind) && await page.locator("#grpOverview .gk-behind li").count() === 1, tag + " What's Behind lists the late task and Jo: " + behind); }
   await page.screenshot({path: path.join(shots, `gk-project-${w}-overview.png`), fullPage: true});
   await tab(page, "files"); ok(/Keep everything in one place|Keep the shared doc/.test(await txt(page, "#grpFiles")), tag + " files empty state");
-  ok(/Tap Add File/.test(await txt(page, "#grpFiles")), tag + " files says a file or a link can be added");
+  ok(/Upload a file or add a link/.test(await txt(page, "#grpFiles")) && await page.locator('#grpFiles .grp-none [data-act="grp-file-new"]').textContent() === "Add File", tag + " files says a file or a link can be added, with an Add File button right there");
   await page.click('[data-act="grp-file-new"]:visible'); await sheet(page, '[data-act="grp-file-pick"]');
   ok(!!(await page.$('dialog [data-act="grp-file-pick"]')) && !!(await page.$('dialog [data-act="grp-link-new"]')), tag + " Add File offers Upload a File and Add a Link");
   await page.click('dialog [data-act="grp-link-new"]'); await sheet(page, 'input[name="url"]');

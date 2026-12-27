@@ -63,7 +63,7 @@ var SBEST = (() => {
     S = {all: !!all, pick: {}, sug: {}, busy: false, msg: ""};
     list(true).forEach(t => { S.sug[t.id] = suggest(t); });
     openSheet(`<div class="sheet est-sheet">${head("Estimate Times")}<div class="sheet-body est-body"></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-act="est-save" disabled>Save</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-act="est-save" disabled>Save</button></div></div>`);
     draw();
   }
   function save(){

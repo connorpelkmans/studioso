@@ -125,7 +125,7 @@ async function guestAndDevices(browser, other){
     // a second talk is locked
     await setup(page, "pr2", FX + "/present-deck.pdf");
     const p2 = await presOf(page, "pr2");
-    ok(await page.evaluate(id => !window.SBPRESENT.free.canClaim(id) && !window.SBPRESENT.free.isFree(id), p2) && /PRO/.test(await txt(page, "#prReady .pr-tog:has(#prRecOn) b")), `${tag}: a second talk can't be the free one: Record Me is PRO`);
+    ok(await page.evaluate(id => !window.SBPRESENT.free.canClaim(id) && !window.SBPRESENT.free.isFree(id), p2) && /\bPro\b/.test(await txt(page, "#prReady .pr-tog:has(#prRecOn) b")), `${tag}: a second talk can't be the free one: Record Me is PRO`);
     await run(page, 6000);
     ok(await page.locator(".pr-rv-peek").count() === 1 && (await page.evaluate(() => window.SBPRESENT.free.claims())).length === 1, `${tag}: its results are behind the locked look, and it claimed nothing`);
     await closeStage(page); await page.waitForTimeout(300);
@@ -249,7 +249,7 @@ const presOf = (page, tid) =>page.evaluate(tid => (window.SBPRESENT.list().find(
       // ---------- a second talk ----------
       const note2 = await setup(page, "pr2", FX + "/present-deck.pdf");
       ok(/Timing, the slide plan and booking rehearsals are free/.test(note2), `${tag}: the second talk's setup says what stays free: ${note2}`);
-      ok(/PRO/.test(await txt(page, "#prReady .pr-tog:has(#prRecOn) b")) && await page.locator('#prReady [data-act="pr-plan"]').count() === 1 && /Book 2 Rehearsals/.test(await txt(page, "#prReady .pr-book")), `${tag}: Record Me is PRO; the plan and booking stay`);
+      ok(/\bPro\b/.test(await txt(page, "#prReady .pr-tog:has(#prRecOn) b")) && await page.locator('#prReady [data-act="pr-plan"]').count() === 1 && /Book 2 Rehearsals/.test(await txt(page, "#prReady .pr-book")), `${tag}: Record Me is PRO; the plan and booking stay`);
       await shot(page, `rehearse-second-talk-ready-${tag}`);
       await run(page, 6000);
       await page.click('#prStage [data-act="pr-again"]'); await page.waitForSelector("#prStage .pr-play"); await page.waitForTimeout(400);

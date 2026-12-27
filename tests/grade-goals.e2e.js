@@ -76,7 +76,7 @@ const SEED = () => ({v: 2, updated: 1, settings: {grades: {prompt: false}}, cour
     ok(await gf.count() === 1 && await gf.locator("input").inputValue() === "", "after Not Now, the empty Target Grade field shows");
     await gf.locator("input").fill("88"); await gf.locator("input").press("Tab"); await page.waitForTimeout(300);
     ok((await stored(page)).find(c => c.id === "c2").grading.goal === 88, "typing a target saves it");
-    ok(/Statistics|STA101/.test(await page.locator(".gr-card").textContent()) && /pts to goal|pts under goal/.test(await page.locator(".gr-card").textContent()), "the grade card shows the distance to it");
+    ok(/Statistics|STA101/.test(await page.locator(".gr-card").textContent()) && /pts? (under it now|above goal)|better than your average/.test(await page.locator(".gr-card .gr-target").textContent()), "the distance to it is said once, beside Target Grade");
     P = await plan(page);
     ok(r("s4").reasons.some(x => /STA101 is [\d.]+ pts under your 88% target/.test(x)), "Today's Plan picks the new target up straight away");
     await page.click("#toastUndo"); await page.waitForTimeout(400);

@@ -113,7 +113,7 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   // the task sheet: the stage line and Check Against Rubric
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .tv");
   ok((await txt(page, "#dlg[open] .ws-tsk-l")) === "Draft: 176 of 1,200 words", "the task sheet has the stage in one line");
-  ok(await page.locator('#dlg[open] .tv-tools [data-act="rb-check"]').count() === 1 && !/PRO|free/.test(await page.textContent('#dlg[open] [data-act="rb-check"]')), "and Check Against Rubric (a rubric is in its notes)");
+  ok(await page.locator('#dlg[open] .tv-tools [data-act="rb-check"]').count() === 1 && !/Pro\b|free/i.test(await page.textContent('#dlg[open] [data-act="rb-check"]')), "and Check Against Rubric (a rubric is in its notes)");
   await act(page, "edit-task", "t2"); await page.waitForTimeout(300);
   ok(await page.locator('#dlg[open] [data-act="rb-check"]').count() === 0, "no rubric found: no Check Against Rubric button");
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .ws-tsk-l");
@@ -188,7 +188,7 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   /* Free: the same button and the same check, with its free-use line */
   ({ctx, page} = await mk({free: true}, {width: 390, height: 844}));
   await act(page, "edit-task", "t3"); await page.waitForSelector("#dlg[open] .tv");
-  ok(/Check Against Rubric\s*1 free this month/.test(await page.textContent('#dlg[open] [data-act="rb-check"]')) && await fits(page), "free: Check Against Rubric on the task sheet, with 1 free this month, fitting at 390px");
+  ok(/Check Against Rubric\s*1 Free This Month/.test(await page.textContent('#dlg[open] [data-act="rb-check"]')) && await fits(page), "free: Check Against Rubric on the task sheet, with 1 Free This Month, fitting at 390px");
   await act(page, "rb-check", "t1"); await page.waitForSelector("#dlg[open] .rbx-sheet .rbx-score");
   ok(/around 59 of 100/.test(await page.textContent("#dlg[open] .rbx-score")), "free: a saved check opens again");
   await runRubric(page);

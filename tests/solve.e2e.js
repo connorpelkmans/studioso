@@ -27,7 +27,7 @@ const txt = (page, q) => page.evaluate(q => { const e = document.querySelector(q
       const {ctx, page} = await F.mk(browser, 390, 844, {free: true, ai: true});
       // its front doors: the companion's chat and search
       await page.evaluate(() => SBCOMPTAB.open()); await page.waitForTimeout(400);
-      ok(/Stuck\? Solve a Question From a Photo/.test(await txt(page, ".cpt-solve")) && /2 free/.test(await txt(page, ".cpt-solve")), "the companion's chat offers Stuck? Solve a Question From a Photo, with what's free: " + await txt(page, ".cpt-solve"));
+      ok(/Stuck\? Solve a Question From a Photo/.test(await txt(page, ".cpt-solve")) && /2 Free/.test(await txt(page, ".cpt-solve")), "the companion's chat offers Stuck? Solve a Question From a Photo, with what's free: " + await txt(page, ".cpt-solve"));
       const lay = await page.evaluate(() => { const b = document.querySelector(".cpt-solve"), t = b.querySelector(".cpt-solve-t").getBoundingClientRect(), m = b.querySelector(".mini").getBoundingClientRect(), r = b.getBoundingClientRect(), p = b.parentElement.getBoundingClientRect();
         return {below: m.top >= t.bottom - 1 && Math.abs(m.left - t.left) < 2, inside: t.bottom <= r.bottom && m.bottom <= r.bottom + 1 && t.top >= r.top, fits: r.left >= p.left - 1 && r.right <= p.right + 1, radius: getComputedStyle(b).borderRadius}; });
       ok(lay.below && lay.inside && lay.fits && lay.radius === "16px", "390px: the photo button is a rounded card, its name over what's free, all inside it: " + JSON.stringify(lay));

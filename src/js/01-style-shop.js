@@ -1783,7 +1783,7 @@ function applySkin(){
 function shopUnlock(kind, id){ toast("This item is part of Studyboard Pro."); }
 
 /* The shop */
-const PRO_BADGE = `<span class="pro-badge">PRO</span>`, FREE_BADGE = `<span class="free-badge">Free</span>`;
+const PRO_BADGE = `<span class="pro-badge">Pro</span>`, FREE_BADGE = `<span class="free-badge">Free</span>`;
 // a Founder or Early Supporter theme: not Pro, not Free, but who it's for
 const EX_BADGE = ex => `<span class="ex-badge">${ex === "founder" ? "Founders" : "Founders & Early Supporters"}</span>`;
 // PRO tags also show on the free weeks of Pro, so people see what they'd lose when those end (PLAN.trialTags)
@@ -1808,9 +1808,9 @@ function kitFollow(kind, list, cur, auto){
   return `<div class="kit-row"><span>This theme's own ${kind === "note" ? "note shape" : "pin"}: <b>${esc(def ? def.name : "")}</b></span>${auto !== false ? `<span class="mini">In use${auto === true ? ", changes with your theme" : ""}</span>` : `<button type="button" class="btn small" data-act="kit-follow" data-kind="${kind}" title="Changes with each theme you pick">Always Match Theme</button>`}</div>`;
 }
 function animRows(){
-  const c = styleCfg(), row = (key, icon, title, sub) => `<div class="cap-row"><span style="flex:1;font-weight:600">${icon} ${title}<span class="sub">${sub}</span></span><label class="anim-tog"><input type="checkbox" data-act="anim-toggle" data-key="${key}" ${c[key] !== false ? "checked" : ""}> On</label></div>`;
-  return row("motion", "✨", "Background Animations", "Moving artwork and little scene details in artwork themes.") + row("celebrate", "🎉", "Completion Animations", "Confetti, fireworks or the theme's own animation when you finish a task.")
-    + (!DAILY_QUOTE_ON ? "" : row("quotes", "💬", "Daily Quote", "A short motivational quote the first time you open Studyboard each day.")
+  const c = styleCfg(), row = (key, title, sub) => `<div class="cap-row" data-us-key="anim-${key}"><span style="flex:1;font-weight:600">${title}<span class="sub">${sub}</span></span><label class="anim-tog"><input type="checkbox" data-act="anim-toggle" data-key="${key}" ${c[key] !== false ? "checked" : ""}> On</label></div>`;
+  return row("motion", "Background Animations", "Moving artwork and little scene details in artwork themes.") + row("celebrate", "Completion Animations", "Confetti, fireworks or the theme's own animation when you finish a task.")
+    + (!DAILY_QUOTE_ON ? "" : row("quotes", "Daily Quote", "A short motivational quote the first time you open Studyboard each day.")
     + `<button data-act="daily-quote"><span>${STREAK_HIDDEN ? "Today's Quote" : "Today's Quote and Streak"}<span class="sub">${esc(STREAK_HIDDEN ? "See today's quote again" : streakLine())}</span></span></button>`);
 }
 // The shop is put together in steps by several files: its content is out of the layout until the last one has hidden what's further

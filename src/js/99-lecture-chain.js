@@ -539,7 +539,7 @@ function check(deckId, o){
       <label class="f"><span class="lh">Front</span><textarea data-lc-f rows="2" maxlength="300" data-noenter aria-label="Front of card ${i + 1}">${esc(c.front)}</textarea></label>
       <label class="f"><span class="lh">Back</span><textarea data-lc-b rows="2" maxlength="700" data-noenter aria-label="Back of card ${i + 1}">${esc(c.back)}</textarea></label>
       ${s ? `<span class="mini lc-src">From ${esc(s)}</span>` : ""}</li>`; }).join("")}</ol></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit id="lcKeepGo">Keep ${plural(list.length, "Card")}</button></div></form>`, (fd, form) => {
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" data-submit id="lcKeepGo">Keep ${plural(list.length, "Card")}</button></div></form>`, (fd, form) => {
     const cur = state.decks[deckId]; if (!cur) return;
     const nd = clone(cur), rows = [...form.querySelectorAll(".lc-card")];
     let kept = 0, out = 0;

@@ -100,7 +100,7 @@ module.exports = {
       (st.trace = st.trace || []).push({d: S.d, state: c.state, mins: c.mins, by: c.by, truthLoadH: Math.round(tl * 10) / 10});
       if ((c.state === "short" || c.state === "tight") && st.fixedOn !== U.week(S.d)) {
         st.fixedOn = U.week(S.d);
-        if (pill) await S.click(".cush-pill", WF, "Time Cushion pill"); else await S.act("cush-open");
+        if (pill) { await S.click(".cush-pill", WF, "Time Cushion pill"); await S.sleep(200); await S.click(".cush-dd-all", WF, "See Every Deadline"); } else await S.act("cush-open");
         await S.sleep(400);
         const ds = await S.dialogs(), sheet = ds.find(x => /Cushion/i.test(x.head));
         if (!sheet) S.finding(WF, "bug", 2, "the Time Cushion sheet didn't open", JSON.stringify(ds).slice(0, 200));
