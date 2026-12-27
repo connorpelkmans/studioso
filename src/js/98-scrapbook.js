@@ -309,7 +309,9 @@
     old.e = todayISO(); old.lab = label; old.g["term-end"] = nowMin(); old.sum = summaryOf(sc, label); old.sum.st = Object.keys(old.g).length;
     if (label && label.length <= 40) { old.n0 = old.n; old.n = label; }
     old.closedAt = Date.now();
-    sc.past = [old].concat(sc.past || []).slice(0, 10);
+    // the page keeps the term's counts for now, so undoing Start a New Term puts them back too (only the newest page needs them)
+    old.keep = {db: sc.db || {}, hi: sc.hi || {}, f: sc.f || {}};
+    sc.past = [old].concat((sc.past || []).map(({keep, ...p}) => p)).slice(0, 10);
     sc.cur = newPage(todayISO());
     sc.db = {}; sc.hi = {}; sc.f = {};
     saveSc(sc);
@@ -323,6 +325,7 @@
     if (!p.lab || !p.closedAt || Date.now() - p.closedAt > 15 * 60e3) return;
     if (allCourses().some(c => c.archived === p.lab) || allTasks().some(t => t.archivedTerm === p.lab)) return;
     edit(s => { const back = s.past.shift(); delete back.e; delete back.lab; delete back.closedAt; delete back.sum; delete back.g["term-end"]; if (back.n0) { back.n = back.n0; delete back.n0; }
+      if (back.keep) { s.db = back.keep.db || {}; s.hi = back.keep.hi || {}; s.f = back.keep.f || {}; delete back.keep; }
       const keepDecor = s.cur.d; back.g = Object.assign({}, back.g); s.cur = back; void keepDecor; });
     V.page = null;
     if (ui.tab === "scrapbook") scheduleRender();

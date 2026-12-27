@@ -97,6 +97,25 @@ const sameOutside = (a, b, from, to) => b.startsWith(a.slice(0, from)) && b.ends
   ok(d === "One (Smith, 2021). Two (Lee & Ng, 2019). Three (World Health Organization, 2023).\n\nReferences\nLee, K., & Ng, M. (2019). Urban trees.\nSmith, J. (2021). Parks and heat.\nWorld Health Organization. (2023). Heat and health.", "the whole draft, fixed: " + JSON.stringify(d));
   ok(!chk(d).issues.some(i => (i.edits || []).length), "and then there's nothing more to apply"); }
 
+/* Fix never deletes a reference it can't match: an essay's own "Sources" section, names that start with a small letter, entries run together */
+{ const kolk = CITE.clean({id: "k", type: "book", title: "The body keeps the score", author: [{family: "van der Kolk", given: "B"}], issued: {"date-parts": [[2014]]}}), sm = src[0], S = [sm, kolk];
+  const R = {a: refs.a, k: "van der Kolk, B. (2014). The body keeps the score."}, C = {a: "Smith, J. 2021. Parks and Heat.", k: "Kolk, B. van der. 2014. The Body Keeps the Score."};
+  const run = (d, items, o) => { for (let round = 0; round < 6; round++) { const e = CITE.check(d, items, Object.assign({}, APA, o)).issues.flatMap(i => i.edits || []); if (!e.length) break; d = CITE.applyEdits(d, e).text; } return d; };
+  const essay = "Heat is rising (Smith, 2021).\n\nSources\nThis section looks at where heat comes from. Asphalt stores it all day (Smith, 2021).\n\nEffects\nRivers cool the air for people.\n\nReferences\nAdams, A. (2001). Quiet rivers. Knopf.\nSmith, John. (2021). Parks and heat.";
+  ok(run(essay, [sm], {refs: R}) === essay.replace("Smith, John. (2021)", "Smith, J. (2021)"), "a section of the essay called Sources is not the list: only Smith's entry changes");
+  ok(CITE.refSection("Text.\n\nWorks Cited\nLee, Kim. Urban Trees. Knopf, 2019.\n\nWorks Consulted\nSmith, Jo. Parks and Heat. Sage, 2021.").name === "Works Cited", "a list in two parts starts at the first");
+  ok(CITE.refSection("Text (Smith, 2021).\n\nReferences\n").name === "References", "a heading with nothing under it yet is still the list");
+  const d = "Parks (Smith, 2021). Stress (van der Kolk, 2014).\n\nReferences\nGordon, L. (1999). Night trains. Penguin.\nhooks, b. (2000). All about love. Morrow.\nSmith, John. (2021). Parks and heat.\nvan der Kolk, B. (2014). The body keeps the score.";
+  ok(CITE.refEntriesAt(d).length === 4, "van der Kolk and hooks start entries of their own");
+  ok(run(d, S, {refs: R}) === d.replace("Smith, John.", "Smith, J."), "fixing Smith's entry leaves its neighbours: " + JSON.stringify(run(d, S, {refs: R})));
+  const chi = "Parks (Smith 2021). Stress (van der Kolk 2014).\n\nReferences\nKolk, B. van der. 2014. The Body Keeps the Score.\nSmith, J. 2021. Parks and Heat.", CH = {style: "chicago-author-date", label: "Chicago", refs: C};
+  ok(run(chi, S, CH) === chi, "Chicago files van der Kolk under K: it's in the list, so it isn't added again");
+  ok(!CITE.refAdd(chi, S, C, {}).edits.length, "and Add to References leaves it alone too");
+  const glued = "Parks (Smith, 2021).\n\nReferences\nSmith, John. (2021). Parks and heat. Adams, A. (2001). Quiet rivers. Knopf.", g = CITE.check(glued, [sm], Object.assign({}, APA, {refs: R})).issues.find(i => /fix the entry for Smith/.test(i.t));
+  ok(g && !g.edits.length && /Another entry/.test(g.d) && g.should, "two entries on one line: shown with the right entry, and left for the student to split");
+  const wrapped = "Parks (Smith, 2021).\n\nReferences\nSmith, J. (2021). Parks and heat in the cities of\nEurope and Asia. Sage.\nZadeh, L. (1999). Fuzzy sets\nand systems. Knopf.";
+  ok(CITE.refEntriesAt(wrapped).length === 2, "an entry wrapped over two lines is still one"); }
+
 /* Add to References (from the Sources tab) */
 { const d = "Parks (Smith, 2021).\n\nReferences\nSmith, J. (2021). Parks and heat.";
   const a = CITE.refAdd(d, src, refs);

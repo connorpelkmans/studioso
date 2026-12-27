@@ -334,6 +334,8 @@ document.addEventListener("dblclick", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.classList && e.target.classList.contains("note-task")) {
+    // what's typed so far is saved on its own first, so Undo here takes back only the task
+    if (noteEditing === e.target.dataset.id) noteDraftCommit();
     const n = state.notes[e.target.dataset.id];
     const tk = state.tasks[e.target.value];
     if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId})}], tk ? `Note attached to ${tk.title}` : "Note detached");

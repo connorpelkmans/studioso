@@ -75,4 +75,25 @@ ok(ga.nodes.find(x => x.id === "idea:b").at.f === "nope", "a link to a file that
   ok(E("idea:a").line === "solid" && E("idea:a").w === 3, "an old thick line becomes solid and thick");
   ok(E("idea:b").line === "dashed" && E("idea:b").w === 4 && E("idea:b").col === "#D6336C", "a line keeps its pattern, thickness and colour");
   ok(E("idea:c").w === 0 && E("idea:c").col === "", "a thickness or colour that isn't one is ignored"); }
+/* A described map: names keep their own numbers, a new main idea is an idea, and nothing floats loose */
+{ const names = t => CMAP.parseDescribed(t).concepts;
+  [["World War 2 -> 1945", ["World War 2", "1945"]], ["pH -> 7.4", ["pH", "7.4"]], ["1793 Reign of Terror", ["1793 Reign of Terror"]], ["3D printing", ["3D printing"]], ["2nd Law of Thermodynamics", ["2nd Law of Thermodynamics"]],
+    ["5-HT", ["5-HT"]], ["Freezing point -> -5 °C", ["Freezing point", "-5 °C"]], ["1) Mitosis\n2) Meiosis\n3.Cytokinesis", ["Mitosis", "Meiosis", "Cytokinesis"]], ["- Prophase\n• Metaphase\n* 1789", ["Prophase", "Metaphase", "1789"]]]
+    .forEach(([t, want]) => ok(JSON.stringify(names(t)) === JSON.stringify(want), `${JSON.stringify(t)} names ${JSON.stringify(want)}: ${JSON.stringify(names(t))}`));
+  const labels = r => r.add.map(x => x.label), on = [{id: "root", label: "Cell Biology"}, {id: "idea:a", label: "Nucleus"}];
+  let r = CMAP.fromSpec({center: "Glycolysis", concepts: ["Pyruvate"], links: [{from: "Glycolysis", to: "Pyruvate", label: "makes"}]}, "", on);
+  ok(labels(r).join() === "Pyruvate,Glycolysis" && !r.links.some(l => l.a === "root" || l.b === "root"), "a new main idea added to a map is a box of its own, not the map's middle");
+  r = CMAP.fromSpec({center: "Cell Biology", concepts: ["Golgi"], links: [{from: "Cell Biology", to: "Golgi"}]}, "", on);
+  ok(labels(r).join() === "Golgi" && r.links[0].a === "root", "the map's own name is still its middle");
+  r = CMAP.fromSpec({concepts: ["Revolution", "Napoleon", "Debt"], links: [{from: "Revolution", to: "Napoleon"}, {from: "Debt", to: "Revolution"}]}, "HIST 101 Map");
+  const rev = "idea:" + r.add.find(x => x.label === "Revolution").id;
+  ok(r.links.length === 3 && r.links[2].a === "root" && r.links[2].b === rev, "ideas joined only to each other: the busiest one joins the centre");
+  r = CMAP.fromSpec({center: "Cell", concepts: ["Nucleus"], links: [{from: "Cell", to: "Nucleus"}]}, "Cell");
+  ok(r.links.length === 1, "a map whose centre has a line gets no extra one"); }
+/* The same connection described again keeps its words, colour and thickness */
+{ const was = [{a: "idea:g", b: "idea:p", label: "makes", col: "#E03131", w: 3}, {a: "idea:p", b: "idea:k", label: "", w: 2}];
+  const r = CMAP.joinLinks(was, [{a: "idea:p", b: "idea:g", label: ""}, {a: "idea:p", b: "idea:k", label: "goes to"}, {a: "root", b: "idea:g", label: ""}, {a: "idea:k", b: "root", label: "in"}], [{key: CMAP.ek("root", "idea:g"), label: "", a: "root", b: "idea:g"}]);
+  ok(r.length === 3 && r[0] === was[0], "described again without words: left as it is, and a line already drawn isn't added again");
+  ok(r[1].label === "goes to" && r[1].w === 2, "words go on a line that had none, which keeps its thickness");
+  ok(r[2].a === "idea:k" && r[2].label === "in", "a new connection is added"); }
 console.log(`concept-map-study: ${n} checks passed`);

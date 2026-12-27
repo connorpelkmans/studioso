@@ -3028,6 +3028,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!list.length) { toast("Choose a photo (JPG, PNG, GIF or WebP)."); return; }
     if (list.length > room) toast(`Only ${room} more photo${room === 1 ? "" : "s"} fit on this note.`);
     const made = await IO.upload(list.slice(0, room), {courseId: n.courseId || "", folderId: "notes"});
+    // what's typed so far is saved on its own first, so Undo takes back only the photo
+    if (made.length && noteEditing === id) noteDraftCommit();
     const cur = state.notes[id]; if (!made.length || !cur) return;
     const after = Object.assign(noteTyped(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
@@ -3038,6 +3040,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     document.body.appendChild(inp); inp.click();
   }
   function removePhoto(id, fid){
+    if (noteEditing === id) noteDraftCommit();
     const n = state.notes[id]; if (!n) return;
     const after = Object.assign(noteTyped(n), {photos: (n.photos || []).filter(x => x !== fid)});
     if (!after.photos.length) delete after.photos;

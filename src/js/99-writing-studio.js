@@ -432,15 +432,37 @@ const CITE = (() => {
   const famPat = f => [...String(f).normalize("NFD").replace(/\p{M}/gu, "")].map(ch => /['’‘ʼ`]/.test(ch) ? "['’‘ʼ`]" : ACC[ch.toLowerCase()] ? `[${ch.toLowerCase()}${ACC[ch.toLowerCase()]}]\\p{M}*` : reEsc(ch)).join("");
   const famRe = f => new RegExp("(^|[^\\p{L}])" + famPat(f) + "($|[^\\p{L}])", "iu");
   const keyName = s => familyOf((s.author || s.editor || [])[0]) || sq(s.title).split(" ").slice(0, 2).join(" ");
+  // the name as a reference list may file it: Chicago writes "Kolk, Bessel van der", so the small words before the name are left off
+  const bareName = f => String(f || "").replace(/^(?:(?:van|von|de|del|della|der|den|da|di|du|la|le|ten|ter|dos|das)\s+)+(?=\p{L})/iu, ""), listName = s => bareName(keyName(s));
   const HEADS = {"apa": "References", "modern-language-association": "Works Cited", "chicago-author-date": "References", "chicago-notes-bibliography": "Bibliography", "ieee": "References", "harvard-cite-them-right": "Reference list", "american-medical-association": "References", "american-sociological-association": "References"};
   const headingOf = (style, kind) => HEADS[style] || (kind === "note" ? "Bibliography" : "References");
+  // The list's heading is the last one with reference entries under it: an essay's own section called "Sources" is part of the essay. When the
+  // list is in two parts (Works Cited, then Works Consulted), it starts at the first of them.
   function refSection(draft){
-    const m = /(^|\n)[ \t]*(references|works cited|bibliography|reference list|sources cited|works consulted|literature cited|sources)[ \t]*:?[ \t]*(\n|$)/i.exec(draft);
-    return m ? {name: m[2], at: m.index + m[1].length, body: draft.slice(m.index + m[0].length)} : bareList(draft);
+    const re = /(^|\n)[ \t]*(references|works cited|bibliography|reference list|sources cited|works consulted|literature cited|sources)[ \t]*:?[ \t]*(?=\n|$)/gi, all = []; let m;
+    while ((m = re.exec(draft))) { const end = m.index + m[0].length; all.push({name: m[2], at: m.index + m[1].length, from: Math.min(draft.length, end + 1)}); }
+    if (!all.length) return bareList(draft);
+    const under = i => draft.slice(all[i].from, i + 1 < all.length ? all[i + 1].at : draft.length).split("\n").map(sq).filter(Boolean);
+    let i = all.length - 1; while (i >= 0 && !under(i).some(entryLike)) i--;
+    if (i < 0) i = all.length - 1; else while (i > 0 && entryLike(under(i - 1)[0] || "")) i--;
+    return {name: all[i].name, at: all[i].at, body: draft.slice(all[i].from)};
   }
   // A list with no heading: the draft ends in reference entries ("Singer, P. (1972). Famine, Affluence, and Morality. …"), each starting with
   // a surname and an initial or first name and holding a year, a link on its own line going with the entry above it. name "" says it has no heading.
-  const ENTRY = /^\s*(?:\[\d{1,3}\]\s*|\d{1,3}[.)]\s+)?(?:(?:van|von|de|du|da|di|la|le|der|den)\s+)?[\p{Lu}][\p{L}'’-]+(?:[ -][\p{Lu}][\p{L}'’-]+)?,\s+(?:[\p{Lu}]\.|[\p{Lu}][\p{L}'’-]+[.,])/u;
+  // (a surname can start with a small letter: van der Kolk, de Beauvoir, hooks)
+  const PARTS = "(?:(?:van|von|de|del|della|der|den|da|di|du|la|le|ten|ter|al|el|bin|ibn|dos|das)[\\s-]+)";
+  const LOWNAME = new RegExp(`^\\s*(?:${PARTS}+\\p{Lu}|\\p{Ll}[\\p{L}'’-]+(?: \\p{Ll}[\\p{L}'’-]+)?,\\s+\\p{L}\\.)`, "u");
+  const ENTRY = new RegExp(`^\\s*(?:\\[\\d{1,3}\\]\\s*|\\d{1,3}[.)]\\s+)?${PARTS}*[\\p{Lu}][\\p{L}'’-]+(?:[ -][\\p{Lu}][\\p{L}'’-]+)?,\\s+(?:[\\p{Lu}]\\.|[\\p{Lu}][\\p{L}'’-]+[.,])`, "u");
+  // a group as the author: "World Health Organization. (2023). …"
+  const GROUPENT = /^[\p{Lu}][\p{L}\d'’&-]*(?:,?\s(?:[\p{Lu}\d][\p{L}\d'’&-]*|of|for|and|the|on|in|to|&|de|la)){0,14}[.,]?\s+\(?(?:(?:1[5-9]|20)\d\d|n\.\s?d\.)/u;
+  // Does this line read like the start of a reference entry (not a sentence of the essay that cites one)?
+  const entryLike = l => l.length >= 15 && (YEAR.test(l) || /\b10\.\d{4,9}\/|https?:\/\/|\bISBN/i.test(l) || ENTRY.test(l)) && (ENTRY.test(l) || LOWNAME.test(l) || /^\s*(?:\[\d{1,3}\]|\d{1,3}[.)]\s)/.test(l) || /^["“‘']/.test(l) || GROUPENT.test(l));
+  // Two entries run together (no line break or space the check could tell them apart by): a year, then another name and its year. Such a text is
+  // shown to the student and never replaced by one source's entry, which would delete the other.
+  const TWOENT = new RegExp(`(?:(?:1[5-9]|20)\\d\\d|n\\.\\s?d\\.)[\\s\\S]*?[^\\s,](?<!\\b(?:In|by|with))\\s+${PARTS}*[\\p{L}][\\p{L}'’-]+,\\s+(?:\\p{Lu}\\.|\\p{Lu}\\p{Ll}[\\p{L}'’-]*\\.)[\\s\\S]{0,240}?(?:(?:1[5-9]|20)\\d\\d|n\\.\\s?d\\.)`, "u");
+  // the entry above has its year and the line is a name and a year of its own: a new entry, even when the one above lacks its last full stop
+  const nextEntry = (cur, l) => YEAR.test(cur) && YEAR.test(l) && (ENTRY.test(l) || LOWNAME.test(l) || (GROUPENT.test(l) && /^[^()]*\((?:(?:1[5-9]|20)\d\d|n\.)/.test(l)));
+  const twoEntries = t => String(t || "").split("\n").slice(1).some(l => entryLike(sq(l))) || TWOENT.test(t) || (String(t).match(/\((?:(?:1[5-9]|20)\d\d[a-z]?|n\.\s?d\.)(?:,[^)]*)?\)\.\s/g) || []).length > 1;
   function bareList(draft){
     const lines = draft.split("\n"); let i = lines.length - 1, first = -1, n = 0;
     while (i >= 0 && !lines[i].trim()) i--;
@@ -622,7 +644,7 @@ const CITE = (() => {
     return sources.find(s => !taken.has(s.id) && doi && (s.DOI || "").toLowerCase() === doi) || sources.find(s => {
       if (taken.has(s.id)) return false;
       const tt = loose(s.title).split(" ").slice(0, 6).join(" "), a = (s.author || [])[0];
-      return tt.length >= 10 && L.includes(" " + tt + " ") && (!a || famRe(familyOf(a)).test(t));
+      return tt.length >= 10 && L.includes(" " + tt + " ") && (!a || famRe(bareName(familyOf(a))).test(t));
     }) || null;
   }
   function refDiff(E0, X0, s){
@@ -925,7 +947,7 @@ const CITE = (() => {
     else {
       if (ref.bare) push("err", `Your ${wantL} has no heading`, `In ${label}, the list starts with a heading, ${want}, on its own line above the entries.`, "", ref.at, Math.min(80, ref.body.indexOf("\n") > 0 ? ref.body.indexOf("\n") : ref.body.length), {key: "heading", edits: [{at: ref.at, len: 0, from: "", to: want + "\n", k: "!"}]});
       else if (ref.name.toLowerCase() !== want.toLowerCase() && HEADS[style]) { const ha = draft.indexOf(ref.name, ref.at); push("err", `In ${label}, the list is called ${want}`, `Yours is called “${sq(ref.name)}”: rename the heading.`, "", ref.at, ref.name.length, {key: "heading", edits: [editAt(draft, ha, ref.name.length, ref.name, want)].filter(Boolean)}); }
-      const miss = sources.filter(s => cited.has(s.id) && !famRe(keyName(s)).test(ref.body) && ![...nearOf.values()].some(v => v.s === s && famRe(v.nm).test(ref.body)));
+      const miss = sources.filter(s => cited.has(s.id) && !famRe(listName(s)).test(ref.body) && ![...nearOf.values()].some(v => v.s === s && famRe(v.nm).test(ref.body)));
       miss.forEach(s => { const X = o.refs && o.refs[s.id], ins = X ? refInsert(draft, ref, ents, P.num ? X : unnum(X)) : null; push("err", `Cited but not in your ${wantL}: ${s.title || keyName(s)}`, "Add its entry to the list.", "", (firstAt[s.id] || [])[0], (firstAt[s.id] || [])[1], {key: "miss:" + s.id, edits: ins ? [ins] : []}); });
       // only when nothing cited is missing: a citation that isn't in the sources is cited too
       if (!miss.length && citedN) push("ok", !unknownN ? `Every cited source is in your ${wantL}` : citedN === 1 ? `Your cited Writing Studio source is in your ${wantL}` : `All ${citedN} cited Writing Studio sources are in your ${wantL}`);
@@ -952,8 +974,8 @@ const CITE = (() => {
           const s = e.sid && sources.find(x => x.id === e.sid), X = s && o.refs[s.id]; if (!X) return;
           compared++; const why = refDiff(e.t, X, s); if (!why.length) return;
           // the right entry in its place (a numbered list keeps the entry's own number)
-          const was = draft.slice(e.at, e.at + e.len), pre = (/^\s*(\[\d{1,3}\]\s*|\d{1,3}[.)]\s+)/.exec(was) || [""])[0];
-          if (++bad <= 10) push("err", `${want}: fix the entry for ${who(s)}`, why.join(". ") + ".", "", e.at, e.len, {key: "ref:" + s.id, should: unnum(X), sid: s.id, edits: [editAt(draft, e.at, e.len, was, pre + unnum(X))].filter(Boolean)});
+          const was = draft.slice(e.at, e.at + e.len), pre = (/^\s*(\[\d{1,3}\]\s*|\d{1,3}[.)]\s+)/.exec(was) || [""])[0], two = twoEntries(was);
+          if (++bad <= 10) push("err", `${want}: fix the entry for ${who(s)}`, why.join(". ") + "." + (two ? " Another entry seems to run on from this one: put each on its own line, then check again." : ""), "", e.at, e.len, {key: "ref:" + s.id, should: unnum(X), sid: s.id, edits: two ? [] : [editAt(draft, e.at, e.len, was, pre + unnum(X))].filter(Boolean)});
         });
         if (bad > 10) push("err", `${bad - 10} more ${want} entries need fixing`, "Fix the ones above, then check again.", "", null, null, {key: "ref:more"});
         if (compared && !bad) push("ok", `Your ${want} entries are in ${P.n} format`);
@@ -1016,7 +1038,7 @@ const CITE = (() => {
   /* Add to References: the chosen sources' entries in the draft's list (made if there isn't one), skipping the ones already in it */
   function refAdd(draftIn, sourcesIn, refs, o){
     o = o || {}; const draft = String(draftIn || "").replace(/\r\n?/g, "\n"), sources = (sourcesIn || []).map(clean), ref = refSection(draft), ents = ref ? refEntriesAt(draft) : [];
-    const has = s => ref && famRe(keyName(s)).test(ref.body) && (!s.title || loose(ref.body).includes(loose(s.title).split(" ").slice(0, 4).join(" ")));
+    const has = s => ref && famRe(listName(s)).test(ref.body) && (!s.title || loose(ref.body).includes(loose(s.title).split(" ").slice(0, 4).join(" ")));
     const order = Object.keys(refs || {}), todo = sources.filter(s => refs && refs[s.id] && !has(s)).sort((x, y) => order.indexOf(x.id) - order.indexOf(y.id)), already = sources.filter(s => has(s)).map(s => s.id), entry = s => o.num ? refs[s.id] : unnum(refs[s.id]);
     if (!todo.length) return {edits: [], added: [], already};
     if (!ref) return {edits: [refAppend(draft, o.head || "References", todo.map(entry))], added: todo.map(s => s.id), already, made: true};
@@ -1060,7 +1082,7 @@ const CITE = (() => {
       const lo = off; off += l.length + 1;
       if (!l.trim()) { if (blank || anyNum) flush(); return; }
       // without numbers or blank lines between them, an entry starts on a line with a capital after one that ended (a full stop, a bracket, a link or a number)
-      const starts = anyNum ? numbered(l) : blank ? false : (/^\s*[\p{Lu}“"‘'[]/u.test(l) && !/^\s*(https?:|doi|www\.)/i.test(l) && /([.)]|\/\S*|\d)\s*$/.test(cur.trim() || "."));
+      const starts = anyNum ? numbered(l) : blank ? false : ((/^\s*[\p{Lu}“"‘'[]/u.test(l) || LOWNAME.test(l)) && !/^\s*(https?:|doi|www\.)/i.test(l) && (/([.)]|\/\S*|\d)\s*$/.test(cur.trim() || ".") || nextEntry(cur, sq(l))));
       if (starts && cur.trim()) flush();
       if (st < 0) st = lo + (l.length - l.replace(/^\s+/, "").length);
       en = lo + l.replace(/\s+$/, "").length;
@@ -1070,12 +1092,11 @@ const CITE = (() => {
     return out.filter(e => e.t.length >= 15 && (YEAR.test(e.t) || /\b10\.\d{4,9}\/|https?:\/\/|\bISBN/i.test(e.t))).slice(0, 80);
   }
   const refEntries = d => refEntriesAt(d).map(e => e.t);
-  // The draft without its reference list, for a length asked for in words (a required length never counts the list). The last such heading that
-  // has entries under it: an essay's own section called "Sources" stays in, and so does an appendix after the list
+  // The draft without its reference list, for a length asked for in words (a required length never counts the list). An essay's own
+  // section called "Sources" stays in (refSection), and so does an appendix after the list
   function bodyOf(draftIn){
-    const draft = String(draftIn || "").replace(/\r\n?/g, "\n"); let ref = refSection(draft); if (!ref) return draft;
-    let at = ref.at;
-    for (let r = ref; !r.bare && (r = refSection(r.body)) && !r.bare;) { at = draft.length - ref.body.length + r.at; ref = r; }
+    const draft = String(draftIn || "").replace(/\r\n?/g, "\n"); const ref = refSection(draft); if (!ref) return draft;
+    const at = ref.at;
     if (!ref.bare && !refEntriesAt(draft.slice(at)).length) return draft;
     const stop = /\n[ \t]*(appendix|appendices)\b[^\n]{0,60}(\n|$)/i.exec(ref.body);
     return draft.slice(0, at) + (stop ? ref.body.slice(stop.index) : "");
@@ -2029,7 +2050,7 @@ const ZICON = '<svg class="ws-zic" viewBox="0 0 24 24" width="14" height="14" ar
 function editHtml(t, w){
   const st = styleOf(t, w), base = W.edit === "new" ? CITE.clean({type: "article-journal"}) : w.src.find(x => x.id === W.edit);
   if (!base) { W.edit = null; return sourcesHtml(t, w); }
-  const s = W.form ? Object.assign({}, base, W.form) : base, fields = (CITE.TYPES[s.type] || CITE.TYPES.document)[1], dp = CITE.dateParts(s.issued);
+  const s = W.form || base, fields = (CITE.TYPES[s.type] || CITE.TYPES.document)[1], dp = CITE.dateParts(s.issued);
   const fld = (k, l, v, ph, cls) => `<label class="f ${cls || ""}"><span class="lh">${esc(l)}</span><input type="text" data-wf="${k}" value="${esc(v || "")}" placeholder="${esc(ph || "")}" data-noenter></label>`;
   const area = (k, l) => `<label class="f ws-wide"><span class="lh">${l} <span class="hint">one per line: Family, Given (or an organisation's name)</span></span><textarea data-wf="${k}" rows="${k === "author" ? 3 : 2}" data-noenter placeholder="${k === "author" ? "Smith, Jordan A.&#10;World Health Organization" : ""}">${esc(CITE.namesText(s[k]))}</textarea></label>`;
   const wide = new Set(["container-title", "event-title", "URL", "collection-title", "publisher"]);
@@ -2049,7 +2070,7 @@ function editHtml(t, w){
 function formRec(){
   const g = k => { const el = W.el.querySelector(`[data-wf="${k}"]`); return el ? el.value : undefined; };
   const t = state.tasks[W.tid], w = wsOf(t), base = W.edit === "new" ? {} : (w.src.find(x => x.id === W.edit) || {});
-  const o = Object.assign({}, base, W.form || {});
+  const o = Object.assign({}, W.form || base);
   const ty = g("type"); if (ty) o.type = ty;
   Object.keys(CITE.LABEL).concat(["title"]).forEach(k => { if (k === "editor" || k === "translator" || k === "accessed") return; const v = g(k); if (v !== undefined) { if (v.trim()) o[k] = v.trim(); else delete o[k]; } });
   ["author", "editor", "translator"].forEach(k => { const v = g(k); if (v !== undefined) { const l = CITE.names(v); if (l.length) o[k] = l; else delete o[k]; } });
@@ -2506,10 +2527,18 @@ function boxNote(){ const h = W.el && W.el.querySelector("[data-ws-wc]"); if (h)
 const secnFlush = () => { boxSave(); if (W.el) W.el.querySelectorAll("[data-ws-secn]").forEach(el => { try { secnSave(el); } catch (e) { console.warn(e); } }); };
 addEventListener("pagehide", secnFlush);
 document.addEventListener("visibilitychange", () => { if (document.hidden) secnFlush(); });
+// the source or quote form that's open ("" when none is), and its boxes: [name, box, ticked, what's typed]
+const formAt = () => W.hub || W.view ? "" : W.tab === "sources" && W.edit ? "s:" + W.edit : W.tab === "quotes" && (W.qedit || W.qform) ? "q:" + (W.qedit || "new") : "";
+const formVals = () => [...W.el.querySelectorAll("[data-wf],[data-wcase],[data-wf-ann],[data-wq-t],[data-wq-n],[data-wq-s],[data-wq-p]")].map(el => [el.dataset.wf || [...Object.keys(el.dataset)].find(k => /^w/.test(k)), el, !!el.checked, el.value]);
 function draw(fresh){
   secnFlush();
-  const a = document.activeElement, id = a && a.dataset && W.el && W.el.contains(a) ? (a.dataset.wsSecn ? `[data-ws-secn="${CSS.escape(a.dataset.wsSecn)}"]` : a.dataset.wsDraft != null ? "[data-ws-draft]" : "") : "", at = id ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
+  const a = document.activeElement, id = a && a.dataset && W.el && W.el.contains(a) ? (a.dataset.wsSecn ? `[data-ws-secn="${CSS.escape(a.dataset.wsSecn)}"]` : a.dataset.wf ? `[data-wf="${CSS.escape(a.dataset.wf)}"]` : a.dataset.wsDraft != null ? "[data-ws-draft]" : "") : "", at = id ? [a.selectionStart, a.selectionEnd, a.scrollTop] : null;
+  // a source or quote being filled in keeps what's typed when the rest is drawn again (another style picked, a tablet turned)
+  const was = !fresh && shown() && !W.hub && W.formAt ? formVals() : null, at0 = W.formAt;
+  if (was && W.edit && !W.view && at0 === formAt()) W.form = formRec();
   draw0(fresh);
+  W.formAt = formAt();
+  if (was && at0 === W.formAt) formVals().forEach(([k, el]) => { const o = was.find(x => x[0] === k); if (!o) return; if (el.type === "checkbox") el.checked = o[2]; else if (k !== "type" && (el.tagName !== "SELECT" || [...el.options].some(x => x.value === o[3]))) el.value = o[3]; });
   const b = id && W.el && W.el.querySelector(id);
   if (b && document.activeElement !== b) try { b.focus({preventScroll: true}); b.setSelectionRange(at[0], at[1]); b.scrollTop = at[2]; } catch (e) {}
 }

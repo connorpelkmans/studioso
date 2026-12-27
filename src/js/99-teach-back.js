@@ -513,7 +513,8 @@ function mic(){
   if (TB.sr) { micStop(); draw(); return; }
   const R = SRC(); if (!R) return;
   readIn();
-  const box = TB.qs ? TB.el.querySelector("#tbA" + (TB.fi || 0)) : $("#tbText"), slot = TB.qs ? (TB.fi || 0) : -1;
+  // the box is looked for each time words arrive: the sheet is drawn again once listening starts, with a new box
+  const slot = TB.qs ? (TB.fi || 0) : -1, boxNow = () => TB.el && TB.el.querySelector(slot >= 0 ? "#tbA" + slot : "#tbText");
   const getT = () => slot >= 0 ? String(TB.ans[slot] || "") : TB.text, setT = v => { if (slot >= 0) { TB.ans[slot] = v; compose(TB); } else TB.text = v; };
   let r; try { r = new R(); } catch (e) { TB.msg = "Speaking isn't available here. Type your explanation instead."; draw(); return; }
   r.continuous = true; r.interimResults = true; r.lang = navigator.language || "en-US";
@@ -524,7 +525,7 @@ function mic(){
     for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) done += (done ? " " : "") + x[0].transcript.trim(); else interim += x[0].transcript; }
     if (!TB) return;
     setT([base, done].filter(Boolean).join(base && done ? " " : ""));
-    if (box) box.value = getT() + (interim ? " " + interim : "");
+    const box = boxNow(); if (box) box.value = getT() + (interim ? " " + interim : "");
   };
   r.onerror = e => { if (!TB) return; if (e && (e.error === "not-allowed" || e.error === "service-not-allowed")) TB.msg = "Microphone access is off for Studyboard. Type instead, or allow the microphone and try again."; else if (e && e.error === "network") TB.msg = "Speech to text needs an internet connection here. Type instead."; };
   r.onend = () => { if (TB && TB.sr === r) TB.sr = null; if (TB && !TB.busy) draw(); };
