@@ -84,3 +84,20 @@
 
 /* 37. Writing Studio: the free paper is said once, above the papers */
 .wsr-free{margin:12px 0 0;line-height:1}
+
+/* 39. One look for free uses and one for Pro, wherever they show: both are pills, a free use in plain sentence case ("1 free this
+   month"), PRO in its capitals, and each has a quieter version for dark mode so it doesn't pull the eye */
+:root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
+:root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
+html :is(.free-tag,.free-badge,.tb-free-tag,.wb-pro.wb-free){font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
+html :is(.free-tag,.free-badge,.tb-free-tag){font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
+html :is(.pro-badge,.wb-pro:not(.wb-free),.wsr-badge.k-pro,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag,.scr-kick.scr-kick-pro){background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
+/* Print's tag on a phone sits on its button's corner, so it's the short one ("1 free"), smaller */
+@media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
+.pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}
+/* where a button has room for it, PRO is a pill after the button's name, as a free use is; on a phone, and on icon buttons, toolbars
+   and swatches, it stays the small tag on the corner */
+@media (min-width:641px){
+  html .btn:not(:is(.pdr-sheet,.np-bar,.wb-selbar,.tv-tools,.menu-list) *) > .pro-badge.pro-badge{position:static;font-size:.6rem;line-height:1.35;padding:1px 6px}
+}
