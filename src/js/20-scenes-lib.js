@@ -11677,10 +11677,6 @@ function japan_bloom(x, y, rx, ry, n, seed, S) { var d = japan_e(x, y + ry * 0.0
     d += japan_c(cx, cy, r); pts.push([cx, cy, r]); if (cy < y + ry * 0.2 && hash(seed + i * 2.9) < 0.75) hi += japan_c(cx - r * 0.3, cy - r * 0.32, r * 0.5);
     for (var k = 0; k < 3; k++) { var b = hash(seed + i * 11 + k) * 6.28, rr = r * (0.5 + hash(seed + i + k * 13) * 0.45); dots.push([cx + Math.cos(b) * rr, cy + Math.sin(b) * rr]); } }
   return {d: d, hi: hi, dots: dots, pts: pts}; }
-// fills a convex shape with close vertical strokes
-function japan_hatch(p) { var x0 = Infinity, x1 = -Infinity, out = '', i, x; p.forEach(function (q) { x0 = Math.min(x0, q[0]); x1 = Math.max(x1, q[0]); });
-  for (x = Math.ceil(x0 * 2) / 2 + 0.25; x < x1; x += 0.8) { var lo = Infinity, hi = -Infinity; for (i = 0; i < p.length; i++) { var a = p[i], b = p[(i + 1) % p.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) { var yy = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); lo = Math.min(lo, yy); hi = Math.max(hi, yy); } }
-    if (hi > lo + 0.3) out += seg(x, lo, x, hi); } return out; }
 // a sloped Japanese roof seen side-on
 function japan_roof(x, y, w, h, curl) { var p = [], k, c = curl == null ? 0.2 : curl;
   for (k = 0; k <= 8; k++) { var u = k / 8; p.push([x - w / 2 + u * w * 0.22, y - h * (Math.pow(u, 0.65)) * 0.92 - (1 - u) * h * c]); }
@@ -11697,22 +11693,60 @@ function japan_pgRoof(x, y, w, rw, s) { var p = [], k, u;
   for (k = 0; k <= 10; k++) { u = k / 10; p.push([x - w * 0.36 - u * (rw / 2 - w * 0.36), y - 9 * s - 13 * s * Math.pow(1 - u, 1.5)]); }
   return japan_pg(p); }
 
+// a cherry tree in full bloom: its trunk stands on (x, gy), the crown is centred on (cx, cy) and reaches rx, ry. small: fewer parts
+function japan_sakura(L, x, gy, cx, cy, rx, ry, rnd, C, small, sh) { var w = Math.max(1.6, ry * 0.13), fk = cy + ry * 0.66, ln = (cx - x) / Math.max(1, gy - fk) * w * 2.2, dp = '', md = '', lt = '', d1 = '', d2 = '', i, n = small ? 7 : 9;
+  var cl = [[-0.6, 0.12, 0.38, 0.44], [0.6, 0.08, 0.4, 0.46], [-0.28, -0.34, 0.42, 0.5], [0.3, -0.38, 0.4, 0.46], [0.02, 0.16, 0.44, 0.42], [-0.86, 0.38, 0.22, 0.27], [0.88, 0.33, 0.2, 0.25], [0.04, -0.66, 0.27, 0.28]].map(function (q) { return [cx + (q[0] + (rnd() - 0.5) * 0.12) * rx, cy + (q[1] + (rnd() - 0.5) * 0.12) * ry, q[2] * rx * (0.9 + rnd() * 0.22), q[3] * ry * (0.9 + rnd() * 0.22)]; });
+  if (x > 3) q_p(L, ell(x + rx * 0.12, gy + 1, rx * (sh || 0.62), Math.max(1.6, ry * 0.09)), C.shadow);
+  q_p(L, 'M' + PT(x - w * 1.9, gy + 1.5) + 'Q' + PT(x - w * 0.8, gy - w * 0.6) + ' ' + PT(x - w * 0.75 + ln, gy - w * 2.6) + 'L' + PT(x + w * 0.85 + ln, gy - w * 2.6) + 'Q' + PT(x + w * 0.9, gy - w * 0.5) + ' ' + PT(x + w * 2.1, gy + 1.5) + 'Z ' + japan_limb(x, gy - w * 0.4, cx, fk - ry * 0.1, w * 1.9, w * 1.2, w * 0.7) + japan_limb(cx, fk, cx - rx * 0.56, cy + ry * 0.16, w * 1.1, w * 0.4, ry * 0.07) + japan_limb(cx - w * 0.2, fk, cx + rx * 0.5, cy + ry * 0.08, w * 1.1, w * 0.4, -ry * 0.08) + japan_limb(cx, fk, cx + rx * 0.06, cy - ry * 0.3, w * 0.9, w * 0.4, ry * 0.04), C.trunk);
+  q_k(L, 'M' + PT(x - w * 0.55, gy - w * 0.6) + 'Q' + PT((x + cx) / 2 - w * 0.7, (gy + fk) / 2) + ' ' + PT(cx - w * 0.3, fk), C.trunkL, n1(w * 0.45));
+  cl.forEach(function (q) { dp += q_blob(q[0], q[1], q[2], q[3], rnd, n); md += q_blob(q[0] - q[2] * 0.08, q[1] - q[3] * 0.17, q[2] * 0.86, q[3] * 0.78, rnd, n); });
+  cl.forEach(function (q, j) { if (j === 4 && !small) return; lt += q_blob(q[0] - q[2] * 0.24, q[1] - q[3] * 0.38, q[2] * 0.52, q[3] * 0.42, rnd, n - 2); for (i = 0; i < (small ? 4 : 11); i++) { var a = rnd() * 6.28, r = Math.sqrt(rnd()), e = 'M' + PT(q[0] + Math.cos(a) * q[2] * r * 0.94, q[1] + Math.sin(a) * q[3] * r * 0.94) + 'h.1'; if (Math.sin(a) * r > 0.2 || rnd() < 0.3) d2 += e; else d1 += e; } });
+  q_p(L, dp, C.b0); q_k(L, japan_limbs(cx, fk, cy, rx, ry), C.trunk, n1(Math.max(0.7, w * 0.3)), 'opacity="0.55"'); q_p(L, md, C.b1); q_p(L, lt, C.b2); q_k(L, d2, C.b0, n1(Math.max(1, ry * 0.045)), 'opacity="0.8"'); q_k(L, d1, C.b3, n1(Math.max(1, ry * 0.055))); }
+// twigs that show through the lower side of a crown
+function japan_limbs(cx, fk, cy, rx, ry) { return 'M' + PT(cx, fk) + 'Q' + PT(cx - rx * 0.24, cy + ry * 0.5) + ' ' + PT(cx - rx * 0.62, cy + ry * 0.36) + 'M' + PT(cx, fk) + 'Q' + PT(cx + rx * 0.24, cy + ry * 0.5) + ' ' + PT(cx + rx * 0.64, cy + ry * 0.3); }
+// a clipped garden bush resting on (x, y). fl: a colour for its flowers
+function japan_bush(L, x, y, r, rnd, C, fl) { var d = '', m = '', l = '', f = '', i, parts = [[0, 0, 1, 1], [-0.95, 0.24, 0.62, 0.7], [0.92, 0.3, 0.6, 0.64]]; q_p(L, ell(x + r * 0.2, y, r * 1.75, r * 0.2), C.shadow);
+  parts.forEach(function (q, j) { var cx = x + q[0] * r, ry = r * 0.62 * q[3], cy = y - ry * 0.96, rx = r * 0.98 * q[2]; if (j === 2 && r < 9) return; d += q_blob(cx, cy, rx, ry, rnd, 9); m += q_blob(cx - rx * 0.1, cy - ry * 0.18, rx * 0.84, ry * 0.76, rnd, 9); l += q_blob(cx - rx * 0.26, cy - ry * 0.42, rx * 0.5, ry * 0.4, rnd, 7); for (i = 0; i < r * 0.7; i++) { var a = rnd() * 6.28, k = Math.sqrt(rnd()) * 0.92; f += 'M' + PT(cx + Math.cos(a) * rx * k, cy + Math.sin(a) * ry * k) + 'h.1'; } });
+  q_p(L, d, C.u0); q_p(L, m, C.u1); q_p(L, l, C.u2); q_k(L, f, fl || C.u2, n1(fl ? Math.max(1.4, r * 0.15) : Math.max(1, r * 0.08)), fl ? '' : 'opacity="0.7"'); if (fl) { f = ''; for (i = 0; i < r * 0.7; i++) { a = rnd() * 6.28; k = Math.sqrt(rnd()) * 0.9; f += 'M' + PT(x + Math.cos(a) * r * k, y - r * 0.6 + Math.sin(a) * r * 0.55 * k) + 'h.1'; } q_k(L, f, C.b2, n1(Math.max(1.2, r * 0.11))); } }
+// a cedar with drooping, uneven tiers
+function japan_sugi(L, x, y, h, rnd, C) { var n = 8, l = [], r = [], lt = '', i, k = h / n; for (i = 0; i < n; i++) { var t = i / n, y0 = y - h * 0.05 - t * h * 0.88, w = h * 0.2 * Math.pow(1 - t, 0.75) * (0.8 + rnd() * 0.35), v = h * 0.2 * Math.pow(1 - t, 0.75) * (0.8 + rnd() * 0.35); l.push([x - w, y0 + k * 0.16], [x - w * 0.46, y0 - k * 0.42]); r.unshift([x + v * 0.46, y0 - k * 0.42], [x + v, y0 + k * 0.2]); lt += 'M' + PT(x - w * 0.94, y0 + k * 0.1) + 'Q' + PT(x - w * 0.44, y0 - k * 0.36) + ' ' + PT(x - w * 0.02, y0 - k * 1.1) + 'Q' + PT(x - w * 0.16, y0 - k * 0.14) + ' ' + PT(x - w * 0.94, y0 + k * 0.1) + 'Z '; }
+  q_p(L, poly(l.concat([[x, y - h]], r)), C.f1); q_p(L, lt, C.f2); }
+// a carved stone lantern standing on (x, y)
+function japan_ishi(L, x, y, s, C, dk) { function P(a, b) { return PT(x + a * s, y + b * s); } function g(a) { return 'M' + a.map(function (q) { return P(q[0], q[1]); }).join('L') + 'Z '; }
+  q_p(L, ell(x + 3 * s, y, 14 * s, 2.6 * s), C.shadow); q_p(L, g([[-10, 0.6], [10, 0.6], [9, -3.4], [-9, -3.4]]) + g([[-6.6, -3.4], [6.6, -3.4], [4.6, -6.6], [-4.6, -6.6]]) + g([[-3.3, -6], [3.3, -6], [2.7, -20], [-2.7, -20]]) + rect(x - 3.9 * s, y - 14 * s, 7.8 * s, 1.8 * s) + g([[-3.4, -20], [-8, -24], [-8, -26.4], [8, -26.4], [8, -24], [3.4, -20]]) + g([[-5.4, -26.4], [5.4, -26.4], [5.8, -37.6], [-5.8, -37.6]]) + 'M' + P(-14.4, -40.6) + 'Q' + P(-7, -37.6) + ' ' + P(0, -37.2) + 'Q' + P(7, -37.6) + ' ' + P(14.4, -40.6) + 'Q' + P(12, -42.4) + ' ' + P(9, -43) + 'Q' + P(4.6, -45) + ' ' + P(3, -48.6) + 'L' + P(-3, -48.6) + 'Q' + P(-4.6, -45) + ' ' + P(-9, -43) + 'Q' + P(-12, -42.4) + ' ' + P(-14.4, -40.6) + 'Z M' + P(-2.4, -48.4) + 'Q' + P(-3.4, -52.6) + ' ' + P(0, -55) + 'Q' + P(3.4, -52.6) + ' ' + P(2.4, -48.4) + 'Z', C.s1);
+  q_p(L, g([[3, 0.6], [10, 0.6], [9, -3.4], [3, -3.4]]) + g([[1.4, -3.4], [6.6, -3.4], [4.6, -6.6], [1.4, -6.6]]) + g([[0.8, -6], [3.3, -6], [2.7, -20], [0.8, -20]]) + g([[1, -20], [3.4, -20], [8, -24], [8, -26.4], [2, -26.4]]) + g([[3.2, -26.4], [5.4, -26.4], [5.8, -37.6], [3.2, -37.6]]) + 'M' + P(0, -37.2) + 'Q' + P(7, -37.6) + ' ' + P(14.4, -40.6) + 'L' + P(12, -42) + 'Q' + P(6, -39.8) + ' ' + P(0, -39.6) + 'Z M' + P(2, -48.6) + 'L' + P(3, -48.6) + 'Q' + P(4.6, -45) + ' ' + P(9, -43) + 'L' + P(5, -42.6) + 'Z M' + P(0.6, -48.4) + 'L' + P(2.4, -48.4) + 'Q' + P(3.4, -52.6) + ' ' + P(0, -55) + 'Q' + P(1.6, -51) + ' ' + P(0.6, -48.4) + 'Z', C.s0);
+  q_k(L, 'M' + P(-9, -42.4) + 'Q' + P(-4.4, -44.4) + ' ' + P(-2.8, -48) + 'M' + P(-7.4, -25.8) + 'L' + P(3, -25.8) + 'M' + P(-8.6, -2.8) + 'L' + P(4, -2.8), C.s2, n1(Math.max(0.6, s * 0.9))); q_p(L, g([[-2.9, -28], [2.9, -28], [2.9, -35.4], [-2.9, -35.4]]), dk ? '#FFD084' : '#4A4440'); q_k(L, 'M' + P(0, -28) + 'L' + P(0, -35.4) + 'M' + P(-2.9, -31.7) + 'L' + P(2.9, -31.7), dk ? '#8A5A3A' : C.s0, n1(Math.max(0.4, s * 0.55))); q_k(L, 'M' + P(-9.4, 0) + 'Q' + P(-6, -1.8) + ' ' + P(-2.6, 0) + 'M' + P(-10, -41.4) + 'L' + P(-6, -40.2), C.u2, n1(Math.max(0.6, s)), 'opacity="0.8"'); }
+// a blossoming branch, len long, pointing right and a little down from (0, 0): path data for the scene (still picture) and for the motion
+function japan_branch(len, seed, S, lite) { var on = function (u) { return [len * u, len * (0.2 * u - 0.06 * Math.sin(Math.PI * u))]; }, W = '', LT = '', fl = ['', '', ''], ce = '', lf = '', bd = '', st = '', wood = [], i, k;
+  function limb(p, w0, w1) { var a = [], b = [], c = [], n = p.length - 1, sp = japan_spline(p, lite ? 3 : 5), m = sp.length; wood.push(sp); sp.forEach(function (q, j) { var r = sp[Math.min(m - 1, j + 1)], o = sp[Math.max(0, j - 1)], dx = r[0] - o[0], dy = r[1] - o[1], l = Math.hypot(dx, dy) || 1, u = j / (m - 1), w = (w0 + (w1 - w0) * u) / 2 * (0.9 + hash(seed + j * 1.9 + n) * 0.24); a.push([q[0] - dy / l * w, q[1] + dx / l * w]); b.unshift([q[0] + dy / l * w, q[1] - dx / l * w]); c.push([q[0] + dy / l * w * 0.5, q[1] - dx / l * w * 0.5]); }); W += q_smooth(a) + 'L' + q_smooth(b).slice(1) + 'Z '; if (w0 > 5 * S) LT += pline(c.slice(0, Math.floor(m * 0.8))); }
+  var M = [0, 0.12, 0.26, 0.4, 0.55, 0.7, 0.85, 1].map(function (u, j) { var p = on(u); return [p[0], p[1] + (hash(seed + j) - 0.5) * 5 * S]; });
+  limb(M, 17 * S, 2.4 * S); limb([on(0.33), [len * 0.42, len * 0.13], [len * 0.52, len * 0.24], [len * 0.63, len * 0.31]], 7 * S, 1.6 * S); limb([on(0.58), [len * 0.68, len * 0.05], [len * 0.77, len * 0.035], [len * 0.88, len * 0.05]], 5 * S, 1.4 * S); limb([on(0.19), [len * 0.23, len * 0.12], [len * 0.3, len * 0.21], [len * 0.33, len * 0.26]], 5 * S, 1.4 * S); limb([on(0.74), [len * 0.8, len * 0.17], [len * 0.84, len * 0.25]], 4 * S, 1.3 * S); limb([[len * 0.5, len * 0.21], [len * 0.49, len * 0.27], [len * 0.45, len * 0.31]], 3 * S, 1.2 * S);
+  [[0, 0.6, 5], [0, 0.78, 6], [0, 0.91, 7], [0, 1, 8], [1, 0.4, 6], [1, 0.72, 7], [1, 1, 9], [2, 0.45, 6], [2, 0.75, 6], [2, 1, 8], [3, 0.55, 5], [3, 1, 8], [4, 0.5, 5], [4, 1, 7], [5, 1, 6], [0, 0.24, 4]].forEach(function (q, n) { var wp = wood[q[0]][Math.round(q[1] * (wood[q[0]].length - 1))], cx = wp[0], cy = wp[1] + 3 * S; var nf = lite ? q[2] - 2 : q[2]; for (k = 0; k < nf; k++) { var a = hash(seed + n * 9 + k * 1.7) * 6.28, d = Math.sqrt(hash(seed + n * 5 + k * 3.3)) * 17 * S, x = cx + Math.cos(a) * d, y = cy + Math.sin(a) * d * 0.75, r = (lite ? 7 : 6) * S + hash(seed + k + n * 2.3) * 3.6 * S, a0 = hash(seed + n + k * 4.1) * 6.28, sq = 0.72 + hash(seed + n * 3 + k) * 0.28;
+      if (k === nf - 1) { bd += ell(x, y + r * 0.7, r * 0.3, r * 0.42); st += seg(cx, cy, x, y + r * 0.4); continue; }
+      if (lite) { for (i = 0; i < 5; i++) { b = a0 + i * 1.2566; fl[(k + n) % 3] += 'M' + PT(x, y) + 'Q' + PT(x + Math.cos(b - 0.75) * r * 1.2, y + Math.sin(b - 0.75) * r * 1.2 * sq) + ' ' + PT(x + Math.cos(b) * r * 0.94, y + Math.sin(b) * r * 0.94 * sq) + 'Q' + PT(x + Math.cos(b + 0.75) * r * 1.2, y + Math.sin(b + 0.75) * r * 1.2 * sq) + ' ' + PT(x, y); } ce += 'M' + PT(x, y) + 'h.1'; continue; }
+      for (i = 0; i < 5; i++) { var b = a0 + i * 1.2566, f = function (g, h2) { return PT(x + Math.cos(b + g) * r * h2, y + Math.sin(b + g) * r * h2 * sq); }; fl[(k + n) % 3] += 'M' + PT(x, y) + 'C' + f(-0.62, 0.5) + ' ' + f(-0.5, 1.06) + ' ' + f(-0.14, 1.04) + 'L' + f(0, 0.86) + 'L' + f(0.14, 1.04) + 'C' + f(0.5, 1.06) + ' ' + f(0.62, 0.5) + ' ' + PT(x, y) + 'Z '; }
+      ce += circ(x, y, r * 0.19); for (i = 0; i < 5; i++) st += seg(x + Math.cos(a0 + 0.6 + i * 1.2566) * r * 0.2, y + Math.sin(a0 + 0.6 + i * 1.2566) * r * 0.2 * sq, x + Math.cos(a0 + 0.6 + i * 1.2566) * r * 0.42, y + Math.sin(a0 + 0.6 + i * 1.2566) * r * 0.42 * sq); }
+    for (k = 0; k < (lite ? 1 : 2); k++) { var la = hash(seed + n * 7 + k) * 6.28; lf += leaf(cx + Math.cos(la) * 9 * S, cy + Math.sin(la) * 7 * S, 11 * S, 3 * S, la * 57.3); } });
+  return {wood: W, light: LT, fl: fl, ce: ce, lf: lf, bd: bd, st: st}; }
+
 // Japan
 var japan_C = {
-  L: {glow: 'rgba(255,246,242,0.35)', range: '#AFC6E2', haze: 'rgba(250,244,248,0.45)', fuji: '#7C99C6', fshade: '#6884B4', snow: '#FBFDFF', sshade: '#D3DFF2', gully: 'rgba(60,86,140,0.28)', mist: 'rgba(255,250,252,0.5)',
+  L: {glow: 'rgba(255,246,242,0.35)', range: '#AFC6E2', haze: 'rgba(250,244,248,0.45)', fuji: '#7C99C6', fshade: '#6884B4', snow: '#FBFDFF', sshade: '#BCCCE8', gully: 'rgba(60,86,140,0.28)', mist: 'rgba(255,250,252,0.5)',
     hill1: '#97B9AE', hill2: '#76A08C', ground: '#9CC584', forest: '#4F8A5C', wall: '#F7F0E2', roof: '#4C5670', water: '#9ECDE2', pink: '#F5B3C6', red: '#DA4630', dark: '#4A3430', shine: 'rgba(255,255,255,0.8)', gold: '#E6B23A',
-    grass: '#A6CF82', shrub: '#5D9658', trunk: '#6E4838', bloom: '#F6B0C5', bhi: '#FBCBDA', stone: '#CFC8BC', torii: '#E2482E', ink: '#3A3034', step: 'rgba(110,96,84,0.45)', blade: '#7DB060', star: 'rgba(255,255,255,0)'},
+    grass: '#A6CF82', shrub: '#5D9658', trunk: '#6E4838', bloom: '#F6B0C5', bhi: '#FBCBDA', stone: '#CFC8BC', torii: '#E2482E', ink: '#3A3034', step: 'rgba(110,96,84,0.45)', blade: '#7DB060', star: 'rgba(255,255,255,0)',
+    b0: '#E38DAB', b1: '#F4AFC4', b2: '#FACDDA', b3: '#FFECF1', shadow: 'rgba(34,66,40,0.24)', f0: '#3C7150', f1: '#4A855A', f2: '#64A06C', f3: '#80B57C', g0: '#B9DC90', g1: '#92C173', u0: '#437A4B', u1: '#5E9A56', u2: '#86BA6A', trunkL: '#94695A', s0: '#A29A8F', s1: '#CFC8BC', s2: '#ECE7DD', tD: '#B0321F', tL: '#F4775A', az: '#E9709C', bank: '#7FA765', bankD: '#86785E', w0: '#B4DAE8', w1: '#86BFDB', fl: ['#F7B4C8', '#FFD3E0', '#F29CB8'], fc: '#D0507A', lf: '#93B765', path: '#DCCFB4', pathE: '#BBAE8E'},
   D: {glow: 'rgba(170,160,240,0.3)', range: '#3A3D72', haze: 'rgba(120,100,170,0.35)', fuji: '#3A4278', fshade: '#2F3566', snow: '#CDD3F0', sshade: '#9EA6D4', gully: 'rgba(14,16,48,0.35)', mist: 'rgba(150,130,210,0.11)',
     hill1: '#2C3462', hill2: '#232A52', ground: '#28384E', forest: '#1A283A', wall: '#7E7FA2', roof: '#1C2036', water: '#2A3468', pink: '#C98AB0', red: '#A8343C', dark: '#16142A', shine: 'rgba(200,210,255,0.3)', gold: '#D9A848',
-    grass: '#2B4152', shrub: '#1C3040', trunk: '#2A1E2C', bloom: '#B97CA4', bhi: '#CC94B8', stone: '#5C5C7E', torii: '#B4383A', ink: '#120E1E', step: 'rgba(10,8,30,0.45)', blade: '#3A5866', star: 'rgba(255,246,226,0.85)'}
+    grass: '#2B4152', shrub: '#1C3040', trunk: '#2A1E2C', bloom: '#B97CA4', bhi: '#CC94B8', stone: '#5C5C7E', torii: '#B4383A', ink: '#120E1E', step: 'rgba(10,8,30,0.45)', blade: '#3A5866', star: 'rgba(255,246,226,0.85)',
+    b0: '#7F5079', b1: '#AC749D', b2: '#C994B8', b3: '#E6BFD8', shadow: 'rgba(4,6,20,0.36)', f0: '#121D2D', f1: '#1B2B3C', f2: '#27394C', f3: '#31485A', g0: '#334B5B', g1: '#223446', u0: '#15263A', u1: '#203948', u2: '#2F4E5B', trunkL: '#4C3646', s0: '#444462', s1: '#606082', s2: '#8080A2', tD: '#7C2530', tL: '#D2574C', az: '#A65A88', bank: '#20303F', bankD: '#1C2434', w0: '#3A4680', w1: '#232C60', fl: ['#D896BA', '#E8B0CC', '#C47EA8'], fc: '#8A3A60', lf: '#5A6A40', path: '#6C6A84', pathE: '#4C4A66'}
 };
 SCENES.japan = function (W, H, dk, rnd) {
-  var ph = H > W, far = Lay(14), bg = Lay(1.2), mid = Lay(0), near = Lay(0), C = japan_C[dk ? 'D' : 'L'], i, j, k, x, y;
+  var ph = H > W, far = Lay(14), bg = Lay(0.5), mid = Lay(0), near = Lay(0), C = japan_C[dk ? 'D' : 'L'], i, j, k, x, y;
   var S = ph ? Math.min(1, W / 390) * 0.78 : Math.max(0.6, Math.min(1.15, H / 800));
   var sky = dk ? 'linear-gradient(180deg,#141A3A 0%,#2A2D5A 45%,#5A4570 78%,#3A3560 100%)' : 'linear-gradient(180deg,#BFDDF2 0%,#EAF3F8 46%,#FBE6EA 76%,#F6DCE2 100%)';
-  var moon = [W * (ph ? 0.84 : 0.87), H * (ph ? 0.2 : 0.19), (ph ? 22 : 34) * (ph ? 1 : S)];
+  var moon = [W * (ph ? 0.83 : 0.87), H * (ph ? 0.085 : 0.19), (ph ? 20 : 34) * (ph ? 1 : S)], sr = SR(4711); // above the mountain, never in front of it
   // far: a soft glow, the far ranges and the haze
-  add(far, 'a', japan_e(dk ? moon[0] : W * 0.6, dk ? moon[1] : H * 0.12, W * (ph ? 0.5 : 0.26), H * 0.16), C.glow);
+  if (dk) q_glow(far, moon[0], moon[1], H * (ph ? 0.3 : 0.5), '#A49AF0', 0.4);
   var rg = ridge(W, H * (ph ? 0.5 : 0.48), [[H * 0.05, 140, 0.4], [H * 0.02, 50, 1.9]], 8, true);
   add(far, 'b', below(rg, H + 40), C.range);
   add(far, 'c', japan_e(W * 0.5, H * (ph ? 0.55 : 0.56), W * 0.9, H * 0.06), C.haze);
@@ -11727,48 +11761,51 @@ SCENES.japan = function (W, H, dk, rnd) {
   add(bg, 'b', japan_pg(sh), C.fshade);
   var ys = ftop + hf * 0.3, xl = japan_xAt(FU.slice(0, 61), ys), xr = japan_xAt(FU.slice(60), ys), xa = xl - bw * 0.07, xb = xr + bw * 0.07, top = [], bot = [];
   FU.forEach(function (p) { if (p[0] >= xa && p[0] <= xb) top.push(p); });
-  var NT = ph ? 60 : 110; for (i = NT; i >= 0; i--) { x = xa + (xb - xa) * i / NT; var oy = japan_yAt(FU, x), taper = Math.min(1, Math.min(x - xa, xb - x) / (bw * 0.12)), xu = (x - fx) / bw * 40, fing = hf * (0.012 + 0.11 * Math.pow(Math.max(0, Math.sin(xu * 0.9 + 1.3)), 2) * (0.55 + 0.45 * Math.sin(xu * 0.31 + 0.6)) + 0.045 * Math.pow(Math.max(0, Math.sin(xu * 2.1 + 2)), 3));
-    bot.push([x, Math.max(oy + 1, ys) + fing * taper]); }
-  var snowPts = top.concat(bot), snow = japan_pg(snowPts);
-  add(bg, 'c', snow, C.snow);
-  var ssh = '', snowBot = function (xx) { return japan_yAt(bot.slice().reverse(), xx); };
-  var onSnow = function (pts) { var out = []; for (var q = 0; q < pts.length; q++) { var a = pts[q], b = pts[(q + 1) % pts.length]; for (var m = 0; m < 12; m++) { var xx = a[0] + (b[0] - a[0]) * m / 12, yy = a[1] + (b[1] - a[1]) * m / 12, lo = japan_yAt(FU, xx) + 1.5, hi = xx > xa && xx < xb ? snowBot(xx) - 1.5 : lo; out.push([xx, Math.max(lo, Math.min(Math.max(lo, hi), yy))]); } } return japan_pg(out); };
-  [[0.03, 0.1, 0.022], [0.06, 0.22, 0.03], [0.1, 0.34, 0.03], [0.13, 0.44, 0.024], [-0.05, -0.16, 0.014], [-0.1, -0.3, 0.016]].forEach(function (q) {
-    var x0 = fx + q[0] * bw, x1 = fx + q[1] * bw, y0 = japan_yAt(FU, x0) + 3, y1 = snowBot(x1) - 4; if (y1 > y0 + 8) ssh += onSnow([[x0 - q[2] * bw * 0.3, y0], [x0 + q[2] * bw * 0.3, y0], [x1 + q[2] * bw, y1], [x1 - q[2] * bw * 0.4, y1 - hf * 0.03]]); });
-  var rsx = []; top.forEach(function (p) { if (p[0] > fx + bw * 0.03) rsx.push(p); });
-  if (rsx.length > 2) { var rpo = rsx.concat([[rsx[rsx.length - 1][0] - 2, snowBot(rsx[rsx.length - 1][0] - 2) - 2]]); for (i = 10; i >= 0; i--) { x = fx + bw * 0.03 + (rsx[rsx.length - 1][0] - fx - bw * 0.03) * i / 10; rpo.push([x + bw * 0.03 * Math.sin(i), Math.min(snowBot(x) - 2, japan_yAt(FU, x) + (snowBot(x) - japan_yAt(FU, x)) * 0.55)]); } ssh += onSnow(rpo); }
-  add(bg, 'd', ssh, C.sshade);
-  var gul = ''; [-0.32, -0.22, -0.14, -0.06, 0.04, 0.12, 0.2, 0.28, 0.36].forEach(function (q, n) { var x0 = fx + q * bw * 0.55, y0 = snowBot(x0) - 2, x1 = x0 + q * bw * 0.45, y1 = y0 + hf * (0.2 + 0.08 * hash(n + 3)); if (x0 > xa && x0 < xb && y0 > japan_yAt(FU, x0) + 4 && y1 > japan_yAt(FU, x1) + hf * 0.04) gul += 'M' + PT(x0, y0) + ' Q' + PT((x0 + x1) / 2 + q * 14, (y0 + y1) / 2) + ' ' + PT(x1, y1) + ' '; });
-  stk(bg, 's', gul, C.gully, ph ? 1.2 : 1.8);
-  var mist = ''; [[0.3, 0.455, 0.2], [0.62, 0.47, 0.26], [0.9, 0.44, 0.16], [0.48, 0.5, 0.3], [0.08, 0.49, 0.2], [0.78, 0.515, 0.22]].forEach(function (q, n) { var mx = W * q[0], my = H * q[1] + (ph ? H * 0.02 : 0); mist += japan_e(mx, my, W * q[2], H * 0.011) + japan_e(mx - W * q[2] * 0.3, my - H * 0.008, W * q[2] * 0.45, H * 0.012); }); add(bg, 'e', mist, C.mist);
+  // the snow line: long and short tongues of snow in the gullies, at uneven distances
+  var tg = [], NT = ph ? 90 : 150; for (i = 0; i < 17; i++) tg.push([(i + 0.25 + hash(i * 3.7 + 1) * 0.6) / 17, 0.03 + Math.pow(hash(i * 5.3 + 2), 1.8) * 0.2, 0.022 + hash(i * 2.9) * 0.03]);
+  for (i = NT; i >= 0; i--) { x = xa + (xb - xa) * i / NT; var oy = japan_yAt(FU, x), taper = Math.min(1, Math.min(x - xa, xb - x) / (bw * 0.12)), un = i / NT, fing = 0.012 + 0.006 * Math.sin(un * 90); tg.forEach(function (g) { fing = Math.max(fing, g[1] * Math.pow(Math.max(0, 1 - Math.pow((un - g[0]) / g[2], 2)), 1.8)); });
+    bot.push([x, Math.max(oy + 1, ys + hf * 0.02 * Math.sin(un * 7)) + hf * fing * taper]); }
+  var snowPts = top.concat(bot), snow = japan_pg(snowPts), fujiP = japan_pg(FU.concat([[FU[FU.length - 1][0], fbase], [FU[0][0], fbase]]));
+  q_flat(bg); var snowBot = function (xx) { return japan_yAt(bot.slice().reverse(), xx); };
+  q_clip(bg, fujiP, function () { q_p(bg, rect(fx - bw * 1.3, ftop, bw * 2.6, fbase - ftop), q_lin(bg, 0, ftop + hf * 0.3, 0, ftop + hf, dk ? [[0, '#141A48', 0.34], [0.6, '#4A4C8C', 0.1], [1, '#6A64A8', 0.4]] : [[0, '#45639C', 0.34], [0.6, '#A9BFE0', 0.08], [1, '#D5E1F1', 0.55]]));
+    // ribs and gullies fanning out below the snow, lit on the left
+    var g0 = '', g1 = ''; for (i = 0; i < 26; i++) { var q = -1 + (i + sr() * 0.8) / 13, x0 = fx + q * bw * 0.4, y0 = Math.max(snowBot(x0) - 4, japan_yAt(FU, x0) + 6), l = hf * (0.1 + sr() * 0.26), x1 = x0 + q * bw * 0.2 * (l / hf / 0.24), w = bw * (0.006 + sr() * 0.011), y1 = y0 + l, md = [(x0 + x1) / 2 - q * bw * 0.012, (y0 + y1) / 2]; g0 += 'M' + PT(x0 + w * 0.7, y0) + 'Q' + PT(md[0] - w * 0.7, md[1] - l * 0.06) + ' ' + PT(x1, y1) + 'Q' + PT(md[0] + w, md[1]) + ' ' + PT(x0 + w * 0.7, y0) + 'Z '; if (i % 3) g1 += 'M' + PT(x0 + w * 0.7, y0) + 'Q' + PT(md[0] + w, md[1]) + ' ' + PT(x1, y1) + 'Q' + PT(md[0] + w * 2.4, md[1] - l * 0.1) + ' ' + PT(x0 + w * 0.7, y0) + 'Z '; }
+    q_p(bg, g0, dk ? '#1C2252' : '#4F6CA4', 'opacity="0.42"'); q_p(bg, g1, dk ? '#6A70B0' : '#B4C8E6', 'opacity="0.32"'); });
+  q_p(bg, snow, C.snow); q_clip(bg, snow, function () { var e = [[fx + bw * 0.035, ftop - 4]], z = ''; for (i = 1; i <= 7; i++) e.push([fx + bw * (0.035 + i * 0.022 + (i % 2 ? 0.03 : -0.012) + hash(i * 1.9) * 0.02), ftop + hf * i * 0.075]); q_p(bg, q_smooth(e) + 'L' + PT(xb + 20, ftop + hf * 0.6) + 'L' + PT(xb + 20, ftop - 4) + 'Z', C.sshade);
+    for (i = 0; i < 15; i++) { var q = -0.98 + i * 0.14 + sr() * 0.07, y0 = ftop + hf * (0.03 + Math.pow(Math.abs(q), 1.4) * 0.16 + sr() * 0.06), x0 = fx + q * bw * 0.13 + bw * 0.01, l = hf * (0.12 + sr() * 0.2), x1 = x0 + q * bw * 0.3 * l / hf / 0.3, w = bw * (0.008 + sr() * 0.012); z += 'M' + PT(x0, y0) + 'Q' + PT((x0 + x1) / 2 - w * 0.5 - q * bw * 0.01, (y0 + y0 + l) / 2) + ' ' + PT(x1, y0 + l) + 'Q' + PT((x0 + x1) / 2 + w * 0.6 - q * bw * 0.01, (y0 + y0 + l) / 2) + ' ' + PT(x0, y0) + 'Z '; }
+    q_p(bg, z, dk ? '#8A94C8' : '#A9BEE0', 'opacity="0.6"'); });
+  // morning mist round its foot: long flat banks with soft tops
+  [[0.3, 0.455, 0.2], [0.64, 0.468, 0.25], [0.93, 0.44, 0.15], [0.47, 0.5, 0.28], [0.07, 0.487, 0.17], [0.8, 0.512, 0.2]].forEach(function (q, n) { var mx = W * q[0], my = H * q[1] + (ph ? H * 0.02 : 0), mw = W * q[2], mh = H * (0.012 + hash(n * 3.1) * 0.008), p = [[mx - mw, my]]; for (i = 1; i < 9; i++) p.push([mx - mw + mw * 2 * (i + (hash(n * 7 + i) - 0.5) * 0.5) / 9, my - mh * Math.sin(Math.PI * i / 9) * (0.5 + hash(n * 11 + i) * 1.1)]); p.push([mx + mw, my]); p.push([mx + mw * 0.4, my + mh * 0.5], [mx - mw * 0.5, my + mh * 0.45]); q_p(bg, q_smooth(p, true), q_lin(bg, 0, my - mh * 1.4, 0, my + mh * 0.5, dk ? [[0, '#A79BE0', 0.3], [1, '#A79BE0', 0.04]] : [[0, '#FFFDFE', 0.86], [1, '#FFFDFE', 0.12]])); });
   var fh1 = ridge(W, H * (ph ? 0.53 : 0.52), [[H * 0.025, 110, 1.2], [H * 0.012, 37, 0.3]], 6, false), fh2 = [];
-  add(bg, 'f', below(fh1, H + 40), C.hill1);
-  for (x = -60; x <= W + 60; x += ph ? 9 : 12) { var bump = (ph ? 6 : 9) * (0.6 + 0.6 * Math.abs(Math.sin(x * 0.13 + 1.7))); fh2.push([x, H * (ph ? 0.575 : 0.565) + Math.sin(x / 140 + 2.1) * H * 0.015 - bump]); }
-  add(bg, 'g', below(fh2, H + 40), C.hill2);
-  if (dk) { var stars = ''; spread(0, 0, W, H * 0.46, 44, 40, rnd, 1).forEach(function (c) { if (c.q < 0.45 && Math.hypot(c.x - moon[0], c.y - moon[1]) > moon[2] * 2.4 && c.y < japan_yAt(FU, c.x) - 6) stars += seg(c.x, c.y, c.x + 0.1, c.y); }); stk(bg, 't', stars, C.star, 1.6 + rnd()); }
-  if (dk && !ANIM) add(bg, 'h', japan_c(moon[0], moon[1], moon[2]), '#FFF4D6');
+  q_p(bg, below(fh1, H + 40), q_lin(bg, 0, H * 0.48, 0, H * 0.6, dk ? [[0, '#343D70'], [1, C.hill1]] : [[0, '#A9C8BC'], [1, '#8DB3A4']]));
+  for (x = -60; x <= W + 60; x += ph ? 9 : 12) { var bump = (ph ? 6 : 9) * (0.5 + 0.7 * Math.abs(Math.sin(x * 0.13 + 1.7)) + 0.3 * hash(x * 1.3)); fh2.push([x, H * (ph ? 0.575 : 0.565) + Math.sin(x / 140 + 2.1) * H * 0.015 - bump]); }
+  q_p(bg, below(fh2, H + 40), C.hill2);
+  if (dk) { var stars = ''; spread(0, 0, W, H * 0.46, 44, 40, rnd, 1).forEach(function (c) { if (c.q < 0.45 && Math.hypot(c.x - moon[0], c.y - moon[1]) > moon[2] * 2.4 && c.y < japan_yAt(FU, c.x) - 6) stars += seg(c.x, c.y, c.x + 0.1, c.y); }); q_k(bg, stars, C.star, 1.5, 'opacity="0.8"'); stars = ''; for (i = 0; i < 16; i++) { x = W * sr(); y = H * 0.4 * sr(); if (Math.hypot(x - moon[0], y - moon[1]) > moon[2] * 3 && y < japan_yAt(FU, x) - 8) stars += seg(x, y, x + 0.1, y); } q_k(bg, stars, '#FFF8E8', 2.5); }
+  if (dk && !ANIM) q_moon(bg, moon[0], moon[1], moon[2], {f: '#FFF6DC', s: '#F0DBA8'});
   var horizon = fh2.map(function (p) { return [p[0], p[1]]; });
 
   // mid: the pagoda hill, the town and the river
-  var ground = '', forest = '', wall = '', roofs = '', water = '', pink = '', red = '', dark = '', shine = '', gold = '';
-  ground += rect(-40, H * (ph ? 0.58 : 0.575), W + 80, H);
+  var bfor = '', forest = '', wall = '', roofs = '', pink = '', red = '', dark = '', gold = '';
   var px = W * (ph ? 0.2 : 0.165), pyb = H * (ph ? 0.66 : 0.645), ps = ph ? H * 0.32 / 245 : H * 0.44 / 245;
   var HL = [], hx1 = W * (ph ? 0.62 : 0.5);
   for (x = -60; x <= hx1; x += ph ? 7 : 10) { var tt = Math.max(0, Math.min(1, x / hx1)), base = H * ((ph ? 0.42 : 0.36) + (ph ? 0.2 : 0.25) * tt * tt * (3 - 2 * tt)), bb = (ph ? 7 : 11) * (0.5 + 0.7 * Math.abs(Math.sin(x * 0.11 + 0.4))) * (1 - tt * 0.5); HL.push([x, base - bb]); }
   HL.push([hx1 + 30, H * (ph ? 0.64 : 0.62)]);
   forest += japan_pg(HL.concat([[hx1 + 30, H * (ph ? 0.7 : 0.68)], [-60, H * (ph ? 0.8 : 0.78)]]));
-  [0.03, 0.09, 0.29, 0.36].forEach(function (q, n) { var cx = W * q * (ph ? 1.3 : 1), cy = japan_yAt(HL, cx) + 6, ch = (ph ? 34 : 54) * (0.8 + hash(n + 4) * 0.4); // tall cedars on the hill: they were single flat triangles; now each has stacked, drooping tiers of boughs like a sugi
-    var tl = [], tr = [], nt = 6; for (var t = 0; t < nt; t++) { var y0 = cy - ch * 0.08 - t * ch * 0.86 / nt, y1 = y0 - ch * 0.86 / nt, w0 = ch * (0.27 - t * 0.036), w1 = w0 * 0.42;
-      tl.push([cx - w0, y0 + ch * 0.03], [cx - w1, y1 + ch * 0.05]); tr.unshift([cx + w1, y1 + ch * 0.05], [cx + w0, y0 + ch * 0.03]); }
-    forest += japan_pg([[cx - ch * 0.05, cy]].concat(tl, [[cx, cy - ch]], tr, [[cx + ch * 0.05, cy]])); });
-  horizon = horizon.map(function (p) { var hy = p[0] <= hx1 ? japan_yAt(HL, p[0]) - (ph ? 36 : 56) * 0.2 : p[1]; return [p[0], Math.min(p[1], hy)]; });
+  var G = Lay(0), gy0 = H * (ph ? 0.58 : 0.575), sugi = [], footY = function (x) { return lerp(H * (ph ? 0.8 : 0.78), H * (ph ? 0.7 : 0.68), (x + 60) / (hx1 + 90)); }, topY = function (x) { return x > hx1 - 6 ? lerp(H * (ph ? 0.64 : 0.62), footY(x), Math.min(1, (x - hx1 + 6) / 40)) : japan_yAt(HL, x); };
+  q_p(G, rect(-40, gy0, W + 80, H), q_lin(G, 0, gy0, 0, H, dk ? [[0, '#25344C'], [0.5, C.ground], [1, '#2C4050']] : [[0, '#94BC84'], [0.5, C.ground], [1, '#A6CE88']]));
+  // cedars stand up out of the forest along the crest, in twos and threes
+  (ph ? [[0.02, 1], [0.075, 0.72], [0.135, 0.9], [0.375, 0.84], [0.42, 0.62], [0.5, 0.7]] : [[0.012, 0.86], [0.034, 1.12], [0.058, 0.7], [0.094, 0.98], [0.114, 0.68], [0.283, 1.04], [0.303, 0.72], [0.33, 0.82], [0.363, 0.98], [0.378, 0.62], [0.42, 0.66]]).forEach(function (q, n) { var cx = W * q[0], cy = topY(cx) + 9 * S, ch = (ph ? 40 : 58) * q[1]; sugi.push([cx, cy, ch]); japan_sugi(G, cx, cy, ch, sr, {f1: C.f1, f2: C.f2}); forest += japan_pg([[cx - ch * 0.2, cy], [cx, cy - ch], [cx + ch * 0.2, cy]]); });
+  // the forest: rows of rounded crowns down the slope, each lit from the left
+  var hp = HL.slice(0, -1).concat([[hx1 + 12, H * (ph ? 0.655 : 0.64)], [hx1 + 36, H * (ph ? 0.7 : 0.68)]]); q_p(G, japan_pg(hp.concat([[-60, H * (ph ? 0.8 : 0.78)]])), q_lin(G, 0, H * 0.36, 0, H * 0.72, [[0, C.f1], [1, C.f0]]));
+  var big = ANIM ? 1 : 1.3; for (j = 0; j < (ANIM ? 9 : 7); j++) { var c1 = '', c2 = '', c3 = ''; for (x = -30 + (j % 2) * 9 * S; x < hx1 + 30; x += (17 + sr() * 13) * S * big) { var ty = topY(x), fy = footY(x), cy2 = ty + 3 * S + j * (ph ? 15 : 19) * S * big * (0.9 + sr() * 0.3), cr = (8 + sr() * 6) * S * (0.8 + j * 0.05) * big; if (cy2 + cr > fy - 1 * S) continue; c1 += circ(x + cr * 0.12, cy2 + cr * 0.12, cr); c2 += ell(x - cr * 0.12, cy2 - cr * 0.16, cr * 0.82, cr * 0.76); c3 += ell(x - cr * 0.34, cy2 - cr * 0.42, cr * 0.4, cr * 0.3); } q_p(G, c1, C.f0, j ? '' : 'opacity="0.55"'); q_p(G, c2, C.f1); q_p(G, c3, j % 3 === 1 ? C.f3 : C.f2, 'opacity="0.7"'); }
+  for (k = 0; k < 5; k++) { var ex = hx1 - 8 * S + k * 10 * S, ey = topY(ex) + 8 * S, er2 = (12 - k * 1.4) * S; q_p(G, q_blob(ex, ey, er2, er2, sr, 8), C.f0); q_p(G, q_blob(ex - er2 * 0.16, ey - er2 * 0.2, er2 * 0.74, er2 * 0.68, sr, 7), C.f1); }
+  // brush along the foot of the hill, where it meets the fields
+  for (x = W * (ph ? 0.3 : 0.22); x < hx1 + 34; x += (13 + sr() * 12) * S) { var r0 = (6 + sr() * 5) * S, fy = footY(x); q_p(G, ell(x + r0 * 0.6, fy + 2 * S, r0 * 1.7, r0 * 0.3), C.shadow); q_p(G, q_blob(x, fy - r0 * 0.5, r0 * 1.2, r0 * 0.75, sr, 7), C.f0); q_p(G, q_blob(x - r0 * 0.2, fy - r0 * 0.75, r0 * 0.85, r0 * 0.46, sr, 6), C.f2); }
+  // the sky ends at this line (the crest with its cedars): the Moon and the clouds stay above it
+  horizon = []; for (x = -60; x <= W + 60; x += 4) { var hy = japan_yAt(fh2, x); if (x <= hx1) hy = Math.min(hy, japan_yAt(HL, x) - 5 * S); sugi.forEach(function (q) { var dx = Math.abs(x - q[0]) / (q[2] * 0.21); if (dx < 1) hy = Math.min(hy, q[1] - q[2] * (1 - dx) - 1); }); horizon.push([x, hy]); }
   var hillT = [];
-  var japan_tree3d = function (b, cx, cy, rx, ry) { var gy = cy + ry * 1.25;
-    dark += japan_limb(cx - rx * 0.06, gy, cx + rx * 0.02, cy + ry * 0.62, 5 * S, 3.4 * S, 1.5 * S);
-    forest += japan_e(cx, gy, rx * 0.55, 2.6 * S);
-    b.pts.forEach(function (q, n) { if (q[1] < cy + ry * 0.15 && q[0] < cx + rx * 0.5 && hash(q[0] * 0.37 + n) < 0.8) { var hc = []; for (var m = 0; m < 14; m++) { var an = m / 14 * Math.PI * 2; hc.push([q[0] - q[2] * 0.28 + Math.cos(an) * q[2] * 0.55, q[1] - q[2] * 0.3 + Math.sin(an) * q[2] * 0.55]); } shine += japan_hatch(hc); } }); };
-  [[-0.02, 0.47, 0.06], [0.07, 0.5, 0.05], [0.3, 0.56, 0.05], [0.4, 0.6, 0.045], [0.24, 0.52, 0.035]].forEach(function (q, n) { var b = japan_bloom(W * q[0] * (ph ? 1.4 : 1), H * q[1] + (ph ? H * 0.03 : 0), W * q[2] * (ph ? 1.5 : 1), H * q[2] * 0.7, 20, n * 17 + 3, S); pink += b.d; japan_tree3d(b, W * q[0] * (ph ? 1.4 : 1), H * q[1] + (ph ? H * 0.03 : 0), W * q[2] * (ph ? 1.5 : 1), H * q[2] * 0.7); hillT.push([W * q[0] * (ph ? 1.4 : 1), H * q[1] + (ph ? H * 0.03 : 0), W * q[2] * (ph ? 1.5 : 1) * 1.1]); });
-  var midOcc = forest + pink;
+  [[-0.02, 0.47, 0.06], [0.07, 0.5, 0.05], [0.24, 0.52, 0.035], [0.3, 0.56, 0.05], [0.4, 0.6, 0.045]].forEach(function (q, n) { var hx = W * q[0] * (ph ? 1.4 : 1), hy2 = H * q[1] + (ph ? H * 0.03 : 0), hr = W * q[2] * (ph ? 1.5 : 1), h2 = H * q[2] * 0.72; japan_sakura(G, hx - hr * 0.08, hy2 + h2 * 1.5, hx, hy2, hr, h2, sr, C, true); hillT.push([hx, hy2, hr * 1.1, h2]); });
+  var midOcc = forest + hillT.map(function (q) { return ell(q[0], q[1], q[2], q[3]); }).join('');
   var y0 = pyb, pagoda = {x: px, s: ps, roofs: []};
   if (ANIM) y0 -= (6 + 27 + 4 * 21 + 5 * 23.6) * ps;
   else { dark += rect(px - 42 * ps, y0 - 6 * ps, 84 * ps, 6 * ps);
@@ -11792,15 +11829,19 @@ SCENES.japan = function (W, H, dk, rnd) {
   var ptop = y0 - 64 * ps;
   var U = japan_spline(ph ? [[W + 40, H * 0.715], [W * 0.78, H * 0.745], [W * 0.55, H * 0.8], [W * 0.34, H * 0.88], [W * 0.2, H + 40]] : [[W + 40, H * 0.7], [W * 0.84, H * 0.722], [W * 0.68, H * 0.757], [W * 0.52, H * 0.805], [W * 0.4, H * 0.875], [W * 0.32, H + 40]], 8);
   var D = japan_spline(ph ? [[W + 40, H * 0.775], [W * 0.88, H * 0.83], [W * 0.78, H * 0.9], [W * 0.74, H + 40]] : [[W + 40, H * 0.752], [W * 0.86, H * 0.777], [W * 0.74, H * 0.825], [W * 0.68, H * 0.9], [W * 0.66, H + 40]], 8);
-  var riverPts = U.concat(D.slice().reverse()); water += japan_pg(riverPts);
-  spread(W * 0.2, H * 0.7, W * 0.8, H * 0.3, ph ? 40 : 60, 14, rnd, 1).forEach(function (c) { var l = (ph ? 10 : 16) + c.r * (ph ? 16 : 30), uy = japan_yAt(U.slice().reverse(), c.x); var dx2 = japan_xAt(D, c.y); if (c.q < 0.6 && c.y > uy + 5 && c.x + l < dx2 - 4 && c.x > japan_xAt(U, c.y) + 4) shine += seg(c.x, c.y, c.x + l, c.y); });
+  var riverPts = U.concat(D.slice().reverse()), wtop = H * (ph ? 0.715 : 0.7);
+  // the river: a worn bank, shallows along it, long ripples
+  q_k(G, pline(U), C.bank, n1(9 * S)); q_k(G, pline(D), C.bank, n1(8 * S)); q_k(G, pline(U), C.bankD, n1(4.6 * S)); q_k(G, pline(D), C.bankD, n1(3.6 * S));
+  q_clip(G, japan_pg(riverPts), function () { q_p(G, japan_pg(riverPts), q_lin(G, 0, wtop, 0, H, [[0, C.w0], [0.45, C.water], [1, C.w1]])); q_k(G, pline(U), C.w0, n1(16 * S), 'opacity="0.55"'); q_k(G, pline(D), C.w0, n1(13 * S), 'opacity="0.55"'); q_k(G, pline(U), '#FFFFFF', n1(6.4 * S), 'opacity="' + (dk ? 0.12 : 0.4) + '"'); });
+  var rip = '', ripD = ''; spread(W * 0.2, H * 0.7, W * 0.8, H * 0.3, ph ? 34 : 50, 12, rnd, 1).forEach(function (c) { var dn = (c.y - wtop) / (H - wtop), l = ((ph ? 9 : 14) + c.r * (ph ? 20 : 38)) * (0.6 + dn * 0.6), w = (0.7 + dn * 1.1 + c.k * 0.5) * (ph ? 0.8 : 1), uy = japan_yAt(U.slice().reverse(), c.x), dx2 = japan_xAt(D, c.y); if (c.q > 0.66 || c.y < uy + 7 || c.x + l > dx2 - 5 || c.x < japan_xAt(U, c.y) + 6) return;
+    var e = 'M' + PT(c.x, c.y) + 'Q' + PT(c.x + l * 0.3, c.y - w * 1.6) + ' ' + PT(c.x + l * 0.62, c.y - w * 0.3) + 'Q' + PT(c.x + l * 0.84, c.y + w * 0.5) + ' ' + PT(c.x + l, c.y) + 'Q' + PT(c.x + l * 0.7, c.y + w * 1.7) + ' ' + PT(c.x + l * 0.4, c.y + w * 0.7) + 'Q' + PT(c.x + l * 0.2, c.y + w * 0.1) + ' ' + PT(c.x, c.y) + 'Z '; if (c.k < 0.62) rip += e; else ripD += e; }); q_p(G, ripD, dk ? '#1A2250' : '#6FAECB', 'opacity="0.5"'); q_p(G, rip, dk ? '#A9B4E6' : '#FFFFFF', 'opacity="' + (dk ? 0.35 : 0.85) + '"');
   var wins = [], tcirc = hillT.slice(), rows = ph ? [0.6, 0.632, 0.666, 0.7] : [0.592, 0.622, 0.654, 0.688, 0.722], tx0 = ph ? W * 0.48 : W * 0.41;
   var Urev = U.slice().reverse();
   if (!ANIM) rows.forEach(function (ry, r) { var sc = S * (0.5 + r * (ph ? 0.15 : 0.13)), yb = H * ry, xx = tx0 + (r % 2) * 18 * sc - r * W * 0.02, n = 0;
     while (xx < W + 40) { var hw = (34 + hash(r * 40 + n) * 26) * sc, hh = (18 + hash(r * 40 + n + 0.5) * 8) * sc, two = hash(r * 40 + n + 0.7) < 0.32, kura = hash(r * 40 + n + 0.9) < 0.12, gap = (6 + hash(r * 9 + n) * 16) * sc;
       if (yb < japan_yAt(Urev, xx + hw / 2) - 4 && yb < japan_yAt(Urev, xx - 4) - 2 && !(xx < hx1 && yb < japan_yAt(HL, xx + hw / 2) + 8)) {
         var hgt = two ? hh * 1.7 : hh, cx = xx + hw / 2;
-        if (hash(r * 40 + n + 0.3) < 0.18) { forest += japan_c(cx, yb - hh * 0.9, hh * 0.85) + japan_c(cx - hh * 0.6, yb - hh * 0.5, hh * 0.6) + japan_c(cx + hh * 0.6, yb - hh * 0.5, hh * 0.6); tcirc.push([cx, yb - hh * 0.8, hh * 1.4]); }
+        if (hash(r * 40 + n + 0.3) < 0.18) { bfor += japan_c(cx, yb - hh * 0.9, hh * 0.85) + japan_c(cx - hh * 0.6, yb - hh * 0.5, hh * 0.6) + japan_c(cx + hh * 0.6, yb - hh * 0.5, hh * 0.6); tcirc.push([cx, yb - hh * 0.8, hh * 1.4]); }
         else if (hash(r * 40 + n + 0.4) < 0.14) { var bl = japan_bloom(cx, yb - hh * 0.9, hh * 1.1, hh * 0.75, 6, r * 50 + n, S * 0.6); pink += bl.d; dark += rect(cx - 1.5 * sc, yb - hh * 0.5, 3 * sc, hh * 0.5); tcirc.push([cx, yb - hh * 0.9, hh * 1.5]); }
         else {
           wall += rect(xx, yb - hgt, hw, hgt);
@@ -11816,14 +11857,14 @@ SCENES.japan = function (W, H, dk, rnd) {
   wins = wins.filter(function (w) { return !tcirc.some(function (c) { return Math.hypot(w[0] + w[2] / 2 - c[0], w[1] + w[3] / 2 - c[1]) < c[2]; }); });
   wins.forEach(function (w) { dark += rect(w[0], w[1], w[2], w[3]); });
   var bankY = function (xx) { return japan_yAt(Urev, xx); };
-  if (!ANIM) for (x = W * (ph ? 0.3 : 0.34); x < W * (ph ? 0.5 : 0.56); x += (ph ? 20 : 30) * S) { var by2 = bankY(x) - 4 * S, tr = (9 + hash(x) * 7) * S; if (by2 < H * 0.95) { forest += japan_c(x, by2 - tr * 0.9, tr) + japan_c(x - tr * 0.7, by2 - tr * 0.5, tr * 0.7) + japan_c(x + tr * 0.7, by2 - tr * 0.5, tr * 0.7); if (hash(x + 1) < 0.35) { var bl2 = japan_bloom(x + tr * 0.4, by2 - tr * 1.3, tr * 0.9, tr * 0.7, 6, x, S * 0.6); pink += bl2.d; } } }
+  if (!ANIM) for (x = W * (ph ? 0.3 : 0.34); x < W * (ph ? 0.5 : 0.56); x += (ph ? 20 : 30) * S) { var by2 = bankY(x) - 4 * S, tr = (9 + hash(x) * 7) * S; if (by2 < H * 0.95) { bfor += japan_c(x, by2 - tr * 0.9, tr) + japan_c(x - tr * 0.7, by2 - tr * 0.5, tr * 0.7) + japan_c(x + tr * 0.7, by2 - tr * 0.5, tr * 0.7); if (hash(x + 1) < 0.35) { var bl2 = japan_bloom(x + tr * 0.4, by2 - tr * 1.3, tr * 0.9, tr * 0.7, 6, x, S * 0.6); pink += bl2.d; } } }
   var Dr = D.slice(), Ds = D.slice().sort(function (a, b) { return a[0] - b[0]; });
   var rbank = function (y2, dx) { return japan_xAt(Dr, y2) + dx * S; };
-  [[0.8, 26, 11], [0.845, 34, 13], [0.9, 30, 10]].forEach(function (q, n) { var sx = rbank(H * q[0], q[1]), sy = H * q[0], r = q[2] * S; if (sx < W + 20) { forest += japan_c(sx, sy - r * 0.7, r) + japan_c(sx - r * 0.85, sy - r * 0.35, r * 0.72) + japan_c(sx + r * 0.9, sy - r * 0.4, r * 0.78); tcirc.push([sx, sy, r * 2]); } });
-  var thx = W * (ph ? 0.43 : ANIM ? 0.425 : 0.47), thy = bankY(thx) - 14 * S;
+  var thx = W * (ph ? 0.475 : ANIM ? 0.425 : 0.47), thy = bankY(thx) - (ANIM ? 24 : 14) * S;
   if (thy > H * 0.7 && !ANIM) { wall += rect(thx - 22 * S, thy - 16 * S, 44 * S, 16 * S); roofs += japan_roof(thx, thy - 16 * S, 58 * S, 14 * S, 0.3); dark += rect(thx - 16 * S, thy - 12 * S, 8 * S, 8 * S) + rect(thx + 6 * S, thy - 12 * S, 10 * S, 12 * S); wins.push([thx - 16 * S, thy - 12 * S, 8 * S, 8 * S, 0.1]); }
   var kpx = W * (ph ? 0.58 : 0.455), kpy = H * (ph ? 0.66 : 0.664), kph = (ph ? 84 : 120) * S;
   var bdy = H * (ph ? 0.79 : 0.786), bx0 = japan_xAt(U, bdy) - (ph ? 18 : 30) * S, bx1 = japan_xAt(D, bdy) + (ph ? 18 : 30) * S, bm = (bx0 + bx1) / 2, bL = bx1 - bx0, ah = bL * 0.16, bth = 6 * S;
+  var RP = japan_spline([[bx1 - 6 * S, bdy + 1 * S], [bx1 + 22 * S, bdy + (ph ? 9 : 8) * S], [lerp(bx1, W, 0.52), bdy + 20 * S], [W + 44, bdy + (ph ? 30 : 34) * S]], 6), rp1 = [], rp2 = []; RP.forEach(function (p, n) { var w = (5.5 + n / RP.length * 5) * S; rp1.push([p[0], p[1] - w * 0.55]); rp2.unshift([p[0] - w * 0.3, p[1] + w * 0.75]); }); q_p(G, q_smooth(rp1) + 'L' + q_smooth(rp2).slice(1) + 'Z ', C.pathE); q_p(G, q_smooth(rp1.map(function (p) { return [p[0], p[1] + 1.2 * S]; })) + 'L' + q_smooth(rp2.map(function (p) { return [p[0], p[1] - 1.6 * S]; })).slice(1) + 'Z ', C.path);
   var arc = function (u) { return bdy - ah * (1 - Math.pow(2 * u - 1, 2)); }, deck = [], under = [], rail = [];
   if (!ANIM) {
   for (i = 0; i <= 30; i++) { uu = i / 30; dark += rect(bx0 + 6 * S + (bL - 12 * S) * uu - bL / 60 - 0.5, arc(uu) - 20 * S, bL / 30 + 1, 1.8 * S); }
@@ -11837,8 +11878,8 @@ SCENES.japan = function (W, H, dk, rnd) {
   for (i = 1; i < 30; i++) { uu = i / 30; if (arc(uu) + bth + 5 * S < bdy + 4 * S) dark += rect(bx0 + bL * uu - bL / 60 - 0.5, arc(uu) + bth, bL / 30 + 1, 3 * S); }
   dark += rect(bx0 - 6 * S, bdy - 2 * S, 12 * S, 10 * S) + rect(bx1 - 6 * S, bdy - 2 * S, 12 * S, 10 * S); }
   if (!ANIM) { dark += rect(kpx - 1.4 * S, kpy - kph, 2.8 * S, kph); [[0, '#3A3A48'], [1, '#D8402E'], [2, '#3A78C8']].forEach(function (q) { var cy = kpy - kph + (10 + q[0] * 15) * S; red += japan_pg([[kpx, cy - 4 * S], [kpx + 30 * S, cy - 3 * S], [kpx + 38 * S, cy - 6 * S], [kpx + 34 * S, cy], [kpx + 38 * S, cy + 6 * S], [kpx + 30 * S, cy + 3 * S], [kpx, cy + 4 * S]]); }); }
-  add(mid, 'a', ground, C.ground); add(mid, 'b', forest, C.forest); add(mid, 'c', wall, C.wall); add(mid, 'd', roofs, C.roof); add(mid, 'e', water, C.water); add(mid, 'f', pink, C.pink); add(mid, 'g', red, C.red); add(mid, 'h', dark, C.dark);
-  stk(mid, 's', shine, C.shine, ph ? 1 : 1.3); stk(mid, 't', gold, C.gold, Math.max(1.2, 1.6 * ps));
+  if (!ANIM) add(mid, 'b', bfor, C.forest); add(mid, 'c', wall, C.wall); add(mid, 'd', roofs, C.roof); add(mid, 'f', pink, C.pink); add(mid, 'g', red, C.red); add(mid, 'h', dark, C.dark);
+  stk(mid, 't', gold, C.gold, Math.max(1.2, 1.6 * ps)); q_under(mid, G);
 
   // near: the slope in front with its cherry trees, the stair path, torii and lanterns
   var NH = japan_spline(ph ? [[-40, H * 0.63], [W * 0.14, H * 0.655], [W * 0.27, H * 0.73], [W * 0.36, H * 0.83], [W * 0.42, H * 0.93], [W * 0.44, H + 40]] : [[-40, H * 0.61], [W * 0.08, H * 0.625], [W * 0.17, H * 0.665], [W * 0.25, H * 0.74], [W * 0.31, H * 0.83], [W * 0.355, H * 0.92], [W * 0.37, H + 40]], 8);
@@ -11846,88 +11887,68 @@ SCENES.japan = function (W, H, dk, rnd) {
     for (k = 0; k < nm; k++) { var ex = na[0] + (nb[0] - na[0]) * k / nm, ey = na[1] + (nb[1] - na[1]) * k / nm, fade = Math.max(0, Math.min(1, (ey - H * 0.64) / (H * 0.04))), bmp = fade * (3 + 6 * Math.abs(Math.sin(al / (9 * S) + hash(Math.floor(al / (28 * S))) * 3))) * S;
       NHe.push([ex + (nb[1] - na[1]) / nl * bmp, ey - (nb[0] - na[0]) / nl * bmp]); al += nl / nm; } }
   NHe.push(NH[NH.length - 1]);
-  var grass = japan_pg(NHe.concat([[-40, H + 40]])), shrub = '', trunk = '', bloom = '', bhi = '', stone = '', torii = '', ink = '', step = '', blade = '', trees = [], petalsOn = [], bushes = [];
+  var grass = japan_pg(NHe.concat([[-40, H + 40]])), items = [], trees = [];
   var RB = japan_spline(ph ? [[W * 0.7, H + 40], [W * 0.74, H * 0.95], [W * 0.86, H * 0.925], [W + 40, H * 0.91]] : [[W * 0.66, H + 40], [W * 0.69, H * 0.955], [W * 0.79, H * 0.93], [W * 0.92, H * 0.925], [W + 40, H * 0.915]], 6);
-  grass += japan_pg(RB.concat([[W + 40, H + 40]]));
-  [[0.7, 0.955, 1.1], [0.74, 0.945, 0.7], [0.83, 0.93, 0.9], [0.95, 0.925, 0.6]].forEach(function (q) { var rx = W * q[0] + (ph ? W * 0.04 : 0), ryy = japan_yAt(RB, rx) + 4, s2 = 12 * S * q[2]; stone += japan_pg([[rx - s2 * 1.5, ryy + s2 * 0.3], [rx - s2, ryy - s2 * 0.6], [rx + s2 * 0.2, ryy - s2 * 0.9], [rx + s2 * 1.3, ryy - s2 * 0.4], [rx + s2 * 1.6, ryy + s2 * 0.3]]); });
-  [[0.88, 1], [0.97, 0.8]].forEach(function (q) { var rx = W * q[0], ryy = japan_yAt(RB, rx) + 2; for (k = 0; k < 7; k++) { var a = -1.2 + k * 0.4, L = (22 + hash(k + q[0] * 9) * 18) * S * q[1]; blade += 'M' + PT(rx + k * 2 * S, ryy) + ' Q' + PT(rx + k * 2 * S + Math.cos(a) * L * 0.2, ryy - L * 0.6) + ' ' + PT(rx + k * 2 * S + Math.sin(a) * L * 0.5, ryy - L) + ' '; } });
-  var TR = ph ? [[0.02, 0.6, 0.16, 0.07], [0.27, 0.66, 0.13, 0.06], [0.13, 0.63, 0.1, 0.05], [-0.04, 0.72, 0.12, 0.06]] : [[0.015, 0.575, 0.075, 0.075], [0.105, 0.605, 0.065, 0.06], [0.235, 0.63, 0.06, 0.06], [0.165, 0.645, 0.05, 0.045], [-0.03, 0.66, 0.06, 0.06]];
-  TR.forEach(function (q, n) { var cx = W * q[0], cy = H * q[1], rx = W * q[2], ry = H * q[3], gy = Math.max(japan_yAt(NH, cx) + H * 0.04, cy + ry * 1.3);
- shrub += japan_e(cx - rx * 0.05, gy + 1 * S, 14 * S, 3 * S);
-    trunk += japan_limb(cx - rx * 0.05, gy, cx + rx * 0.1, cy + ry * 0.2, 12 * S, 6 * S, 6 * S) + japan_limb(cx + rx * 0.05, cy + ry * 0.45, cx + rx * 0.55, cy + ry * 0.05, 5 * S, 2 * S, -4 * S) + japan_limb(cx, cy + ry * 0.5, cx - rx * 0.5, cy + ry * 0.1, 5 * S, 2 * S, 4 * S);
-    var b = japan_bloom(cx, cy, rx, ry, ph ? 26 : 40, n * 23 + 101, S); bloom += b.d; bhi += b.hi; trees.push([cx, cy, rx, ry]); b.dots.forEach(function (d) { if (hash(d[0] + d[1]) < 0.25) bhi += japan_c(d[0], d[1], 1.6 * S); }); });
-  [[0.05, 0.69, 26], [0.2, 0.75, 20], [0.3, 0.87, 18], [0.09, 0.82, 30]].forEach(function (q) { var sx = W * q[0] * (ph ? 1.2 : 1), sy = Math.max(H * q[1], japan_yAt(NH, sx) + 16 * S), r = q[2] * S; bushes.push([sx - r * 1.7, sy - r * 1.05, sx + r * 1.7, sy + r]); shrub += japan_c(sx, sy, r) + japan_c(sx - r * 0.9, sy + r * 0.3, r * 0.75) + japan_c(sx + r * 0.9, sy + r * 0.3, r * 0.75) + rect(sx - r * 1.6, sy + r * 0.3, r * 3.2, r * 0.7); });
+  var TR = ph ? [[0.02, 0.6, 0.16, 0.07], [0.31, 0.655, 0.13, 0.06], [0.13, 0.63, 0.1, 0.05], [-0.04, 0.72, 0.12, 0.06]] : [[0.015, 0.575, 0.075, 0.075], [0.105, 0.605, 0.065, 0.06], [0.25, 0.625, 0.06, 0.06], [0.165, 0.645, 0.05, 0.045], [-0.03, 0.66, 0.06, 0.06]];
   var st0 = [W * (ph ? 0.25 : 0.2), H * (ph ? 0.715 : 0.69)], st1 = [W * (ph ? 0.33 : 0.275), H + 20], sw0 = (ph ? 10 : 14) * S, sw1 = (ph ? 34 : 50) * S;
-  var stL = [], stR = []; for (i = 0; i <= 20; i++) { var su = i / 20, scx = st0[0] + (st1[0] - st0[0]) * su + Math.sin(su * Math.PI) * W * 0.02, scy = st0[1] + (st1[1] - st0[1]) * su, sww = sw0 + (sw1 - sw0) * su; stL.push([scx - sww, scy]); stR.unshift([scx + sww, scy]); }
-  stone += japan_pg(stL.concat(stR));
-  var sAt = function (su) { var scx = st0[0] + (st1[0] - st0[0]) * su + Math.sin(su * Math.PI) * W * 0.02; return [scx, st0[1] + (st1[1] - st0[1]) * su, sw0 + (sw1 - sw0) * su]; };
-  var tp = sAt(0.55), tw = tp[2] * 1.9, th = tw * 1.05, tgx = tp[0], tgy = tp[1];
-  var tshade = '', rp = function (x, y, w, h) { return [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]; }, tPolys = [];
-  [-1, 1].forEach(function (sd) { var bx = tgx + sd * tw * 0.5, tx = bx - sd * tw * 0.035, b2 = 3.6 * S, t2 = 2.6 * S;
-    tPolys.push([[bx - b2 - 1.2 * S, tgy], [tx - t2, tgy - th], [tx + t2, tgy - th], [bx + b2 + 1.2 * S, tgy]]);
-    torii += japan_pg([[bx - b2, tgy], [tx - t2, tgy - th], [tx + t2, tgy - th], [bx + b2, tgy]]);
-    tshade += japan_hatch([[bx + b2 * 0.15, tgy], [tx + t2 * 0.15, tgy - th], [tx + t2, tgy - th], [bx + b2, tgy]]);
-    tshade += japan_hatch([[bx + b2 * 0.2, tgy + 0.5 * S], [bx + b2 + tw * 0.28, tgy - 1.5 * S], [bx + b2 + tw * 0.3, tgy + 1.2 * S], [bx + b2 * 0.6, tgy + 2.6 * S]]);
-    ink += japan_pg([[bx - b2 - 1.2 * S, tgy], [bx - b2 - 0.6 * S, tgy - 7 * S], [bx + b2 + 0.6 * S, tgy - 7 * S], [bx + b2 + 1.2 * S, tgy]]); });
-  torii += rect(tgx - tw * 0.68, tgy - th * 0.78, tw * 1.36, 5 * S) + rect(tgx - tw * 0.6, tgy - th * 0.97, tw * 1.2, 5 * S) + rect(tgx - 2 * S, tgy - th * 0.97, 4 * S, th * 0.2);
-  tshade += japan_hatch([[tgx - tw * 0.68, tgy - th * 0.78 + 3 * S], [tgx + tw * 0.68, tgy - th * 0.78 + 3 * S], [tgx + tw * 0.68, tgy - th * 0.78 + 5 * S], [tgx - tw * 0.68, tgy - th * 0.78 + 5 * S]]);
-  tshade += japan_hatch([[tgx + tw * 0.66, tgy - th * 0.78], [tgx + tw * 0.68, tgy - th * 0.78], [tgx + tw * 0.68, tgy - th * 0.78 + 3 * S], [tgx + tw * 0.66, tgy - th * 0.78 + 3 * S]]);
-  tshade += japan_hatch([[tgx - tw * 0.6, tgy - th * 0.97 + 2.6 * S], [tgx + tw * 0.6, tgy - th * 0.97 + 2.6 * S], [tgx + tw * 0.6, tgy - th * 0.97 + 5 * S], [tgx - tw * 0.6, tgy - th * 0.97 + 5 * S]]);
-  tshade += japan_hatch([[tgx + 0.4 * S, tgy - th * 0.97 + 5 * S], [tgx + 2 * S, tgy - th * 0.97 + 5 * S], [tgx + 2 * S, tgy - th * 0.78], [tgx + 0.4 * S, tgy - th * 0.78]]);
-  ink += japan_pg([[tgx - tw * 0.86, tgy - th * 1.12], [tgx, tgy - th * 1.03], [tgx + tw * 0.86, tgy - th * 1.12], [tgx + tw * 0.74, tgy - th * 0.99], [tgx - tw * 0.74, tgy - th * 0.99]]);
-  tPolys.push(rp(tgx - tw * 0.68, tgy - th * 0.78, tw * 1.36, 5 * S), rp(tgx - tw * 0.6, tgy - th * 0.97, tw * 1.2, 5 * S), rp(tgx - 2 * S, tgy - th * 0.97, 4 * S, th * 0.2),
-    [[tgx - tw * 0.86, tgy - th * 1.12], [tgx, tgy - th * 1.03], [tgx + tw * 0.86, tgy - th * 1.12], [tgx + tw * 0.74, tgy - th * 0.99], [tgx - tw * 0.74, tgy - th * 0.99]]);
-  var toriiGaps = function (x, y0, y1) { var cov = [];
-    tPolys.forEach(function (pp) { var lo = Infinity, hi = -Infinity; for (var m = 0; m < pp.length; m++) { var a = pp[m], b = pp[(m + 1) % pp.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) { var yy = a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0]); lo = Math.min(lo, yy); hi = Math.max(hi, yy); } } if (hi > lo) cov.push([lo, hi]); });
-    cov.sort(function (a, b) { return a[0] - b[0]; }); var out = [], cur = y0; cov.forEach(function (c) { if (c[0] > cur) out.push([cur, Math.min(c[0], y1)]); cur = Math.max(cur, c[1]); }); if (cur < y1) out.push([cur, y1]); return out.filter(function (g) { return g[1] > g[0] + 0.3; }); };
+  var sAt = function (su) { var scx = st0[0] + (st1[0] - st0[0]) * su + Math.sin(su * Math.PI) * W * 0.02; return [scx, st0[1] + (st1[1] - st0[1]) * su, sw0 + (sw1 - sw0) * su]; }; // su under 0: on up under the trees to the pagoda
+  var onPath = function (x, y, m) { var u = (y - st0[1]) / (st1[1] - st0[1]); if (u < -0.12) return false; var q = sAt(Math.max(-0.12, Math.min(1, u))); return Math.abs(x - q[0]) < q[2] + (m == null ? 6 : m) * S; };
+  // grass: lit along the crest, a little deeper in front
+  q_p(near, japan_pg(RB.concat([[W + 40, H + 40]])), q_lin(near, 0, H * 0.91, 0, H, [[0, C.grass], [1, C.g1]])); q_p(near, grass, q_lin(near, W * 0.05, H * 0.6, W * 0.12, H, [[0, C.g0], [0.35, C.grass], [1, C.g1]]));
+  var pat = '', pat2 = ''; for (i = 0; i < 16; i++) { x = sr() * W * 0.34; y = H * (0.7 + sr() * 0.29); if (x + 60 * S > japan_xAt(NH, y) || onPath(x, y, 60)) continue; var e = ell(x, y, (24 + sr() * 44) * S, (2.4 + sr() * 3.4) * S); if (i % 2) pat += e; else pat2 += e; } q_p(near, pat, C.g0, 'opacity="0.4"'); q_p(near, pat2, C.g1, 'opacity="0.45"');
+  // tufts and fallen petals; petals lie thickest under the trees
+  var tuft = '', tuft2 = '', pet = '', pet2 = '', onR = function (x, y) { return x > japan_xAt(D, y) + 14 * S; }, onL = function (x, y) { return y > japan_yAt(NH, x) + 6 && x < japan_xAt(NH, y) + 3 * S && !onPath(x, y); };
+  spread(0, H * 0.66, W, H * 0.34, 25, 17, rnd, 1).forEach(function (c) { if (c.q > (ANIM ? 0.42 : 0.25) || !(onL(c.x, c.y) || (c.y > H * 0.82 && onR(c.x, c.y)))) return; var d = q_tuft(c.x, c.y, (6 + (c.y / H - 0.66) * 26 + c.r * 3) * S, rnd, 3); if (c.k < 0.6) tuft += d; else tuft2 += d; }); q_p(near, tuft, C.blade, 'opacity="0.9"'); q_p(near, tuft2, C.g0);
+  spread(0, H * 0.62, W, H * 0.38, 16, 12, rnd, 1).forEach(function (c) { var l = onL(c.x, c.y), r = c.y > H * 0.8 && onR(c.x, c.y), k = 0.16; if (!l && !r) return; TR.forEach(function (q) { if (Math.abs(c.x - W * q[0]) < W * q[2] * 1.2 && c.y < H * (q[1] + 0.16)) k = 0.6; }); if (r && c.x > W * 0.9 && c.y > H * 0.86 && c.y < H * 0.93) k = 0.55; if (c.q > k) return; var d = 'M' + PT(c.x, c.y) + 'l' + PT((c.r - 0.5) * 2.2, (c.k - 0.5)); if (c.k < 0.6) pet += d; else pet2 += d; }); q_k(near, pet, C.b2, n1(2 * S)); q_k(near, pet2, C.b1, n1(2 * S));
+  // the stone path climbs from the front of the picture, through the gate, to the pagoda
+  var stL = [], stR = [], cu = []; for (i = -3; i <= 20; i++) { var p0 = sAt(i / 20); if (i < 0) p0[2] = sw0 * (1 + i * 0.05); stL.push([p0[0] - p0[2], p0[1]]); stR.unshift([p0[0] + p0[2], p0[1]]); }
+  var kb = function (m) { return stL.map(function (p, i) { return [p[0] - m * (0.3 + i / 24) * S, p[1]]; }); }, kbR = function (m) { return stR.map(function (p, i) { return [p[0] + m * (0.3 + (23 - i) / 24) * S, p[1]]; }); };
+  q_p(near, japan_pg(kb(5.4).concat(kbR(5.4))), C.g1, 'opacity="0.8"'); q_p(near, japan_pg(kb(3.4).concat(kbR(3.4))), C.s0); q_p(near, japan_pg(stL.concat(stR)), q_lin(near, 0, H * 0.68, 0, H, [[0, C.s1], [1, C.s2]]));
+  var rs1 = '', rs2 = '', rs3 = '', jn = '', su = -0.14; while (su < 1) { var a0 = sAt(su), dy = (3.2 + Math.max(0, su) * 13) * S, a1 = sAt(su + dy / (st1[1] - st0[1])), rh = dy * 0.3; if (su < 0) { a0[2] = a1[2] = sw0; } // each step: a worn tread, a dark riser under its edge
+    rs1 += 'M' + PT(a1[0] - a1[2], a1[1] - rh) + 'L' + PT(a1[0] + a1[2], a1[1] - rh) + 'L' + PT(a1[0] + a1[2], a1[1]) + 'L' + PT(a1[0] - a1[2], a1[1]) + 'Z '; rs2 += seg(a1[0] - a1[2] + 1, a1[1] - rh - 0.4 * S, a1[0] + a1[2] - 1, a1[1] - rh - 0.4 * S); var nj = su > 0.3 ? 3 : 2; for (k = 1; k < nj + 1; k++) { var f = (k - 0.5 + sr() * 0.5) / (nj + 0.5) * 2 - 1; jn += seg(a0[0] + f * a0[2], a0[1] + 0.6 * S, a1[0] + f * a1[2], a1[1] - rh); } if (sr() < 0.6) { f = sr() * 1.7 - 0.85; rs3 += ell(a1[0] + f * a1[2], (a0[1] + a1[1] - rh) / 2, a1[2] * (0.08 + sr() * 0.1), dy * 0.13); } su += dy / (st1[1] - st0[1]); }
+  q_p(near, rs3, C.s1, 'opacity="0.8"'); q_k(near, jn, C.s0, n1(0.8 * S), 'opacity="0.6"'); q_p(near, rs1, C.s0); q_k(near, rs2, dk ? '#9A9ABC' : '#FBF8F2', n1(0.9 * S), 'opacity="0.8"');
+  // everything that stands on the slope goes in by its foot: farther things first
+  var put = function (y, fn) { items.push({y: y, f: fn, n: items.length}); };
+  // bushes, stones and irises on the near bank
+  [[0.835, 26, 11, 0], [0.87, 20, 8, 1], [0.93, 24, 12, 0]].forEach(function (q) { var sx = rbank(H * q[0], q[1]); if (sx < W + 20) { put(H * q[0], function () { japan_bush(near, sx, H * q[0], q[2] * S, sr, C, q[3] ? C.az : 0); }); } });
+  var iris = function (x, y, n, s) { put(y, function () { var st = '', pt = '', p2 = ''; for (var i = 0; i < n; i++) { var bx = x + (i - n / 2 + sr()) * s * 3, h = s * (8 + sr() * 5), tx = bx + (sr() - 0.5) * s * 4; st += 'M' + PT(bx, y + sr() * s) + 'Q' + PT(bx, y - h * 0.5) + ' ' + PT(tx, y - h) + 'M' + PT(bx + s, y) + 'q' + PT((sr() - 0.5) * s * 2, -h * 0.4) + ' ' + PT((sr() - 0.5) * s * 6, -h * (0.7 + sr() * 0.5)); if (i % 3 !== 2) { pt += 'M' + PT(tx, y - h) + 'q' + PT(-s * 2.4, -s * 0.4) + ' ' + PT(-s * 2.2, s * 1.4) + 'q' + PT(s * 1.6, 0) + ' ' + PT(s * 2.2, -s * 1.4) + 'q' + PT(s * 0.8, s * 1.6) + ' ' + PT(s * 2.3, s * 1.2) + 'q' + PT(-s * 0.1, -s * 1.6) + ' ' + PT(-s * 2.3, -s * 1.2) + 'Z '; p2 += 'M' + PT(tx, y - h) + 'q' + PT(-s * 1.1, -s * 1.6) + ' ' + PT(0, -s * 2.4) + 'q' + PT(s * 1.1, s * 0.9) + ' ' + PT(0, s * 2.4) + 'Z '; } } q_k(near, st, C.u1, n1(Math.max(0.8, s * 0.55))); q_p(near, pt, dk ? '#6A5AA8' : '#8A6CC8'); q_p(near, p2, dk ? '#8A7AC4' : '#AF98E0'); }); };
+  iris(rbank(H * 0.965, 8), H * 0.968, 7, 1.7 * S); iris(rbank(H * 0.9, 6), H * 0.902, 4, 1.4 * S);
+  TR.forEach(function (q, n) { var cx = W * q[0], cy = H * q[1], rx = W * q[2], ry = H * q[3], gy = Math.max(japan_yAt(NH, cx) + H * (ph && n === 1 ? 0.004 : 0.04), cy + ry * 1.5), tx = cx - rx * 0.05; trees.push([cx, cy, rx, ry]); if (onPath(tx, gy, 9)) { var pq = sAt((gy - st0[1]) / (st1[1] - st0[1])); tx = pq[0] + (cx > pq[0] ? 1 : -1) * (pq[2] + (ph ? 14 : 24) * S); } put(gy, function () { japan_sakura(near, tx, gy, cx, cy, rx * 1.06, ry * 1.12, rnd, C, false, ph && n === 1 ? 0.27 : 0); }); });
+  (ph ? [[0.06, 0.765, 15, 1], [0.13, 0.785, 10, 0], [0.4, 0.79, 11, 0], [0.05, 0.9, 17, 0], [0.13, 0.915, 10, 1]] : [[0.05, 0.735, 21, 1], [0.082, 0.75, 13, 0], [0.183, 0.765, 14, 0], [0.31, 0.905, 15, 1], [0.076, 0.87, 25, 0], [0.12, 0.89, 15, 1], [0.014, 0.965, 17, 0]]).forEach(function (q) { var bx = W * q[0], by = H * q[1], br = q[2] * S * (ph ? 1.1 : 1); if (by < japan_yAt(NH, bx) + 14 * S || onPath(bx, by, q[2] * 1.3)) return; put(by, function () { japan_bush(near, bx, by, br, rnd, C, q[3] ? C.az : 0); }); });
+  // mossy rocks beside the bushes and on the near bank
+  (ph ? [[0.2, 0.965, 22, 10]] : [[0.158, 0.9, 26, 12], [0.142, 0.908, 15, 7], [0.04, 0.975, 20, 9]]).forEach(function (q) { put(H * q[1], function () { q_rock(near, W * q[0], H * q[1], q[2] * S, q[3] * S, rnd, [C.s0, C.s1, C.s2], C.shadow); q_k(near, 'M' + PT(W * q[0] - q[2] * S * 0.34, H * q[1] - q[3] * S * 0.6) + 'q' + PT(q[2] * S * 0.2, -q[3] * S * 0.3) + ' ' + PT(q[2] * S * 0.5, -q[3] * S * 0.24), C.u2, n1(2 * S), 'opacity="0.7"'); }); });
+  [[0.7, 0.955, 1.1], [0.735, 0.95, 0.7], [0.83, 0.935, 0.9], [0.95, 0.93, 0.6]].forEach(function (q) { var rx = W * q[0] + (ph ? W * 0.05 : 0), ryy = japan_yAt(RB, rx) + 6 * S; put(ryy, function () { q_rock(near, rx, ryy, 34 * S * q[2], 15 * S * q[2], rnd, [C.s0, C.s1, C.s2], C.shadow); }); });
+  // plume grass on the bank
+  [[0.88, 1], [0.985, 0.8]].forEach(function (q) { var rx = W * q[0], ryy = japan_yAt(RB, rx) + 4 * S; put(ryy + 1, function () { var d = '', p2 = ''; for (k = 0; k < 11; k++) { var a = -0.9 + k * 0.17 + sr() * 0.1, L = (20 + sr() * 20) * S * q[1], bx = rx + (k - 5) * 1.3 * S, tx = bx + Math.sin(a) * L * 0.75, ty = ryy - L * (0.75 + Math.cos(a) * 0.25); d += 'M' + PT(bx - 0.9 * S, ryy) + 'Q' + PT(bx + Math.sin(a) * L * 0.16 - 0.6 * S, ryy - L * 0.6) + ' ' + PT(tx, ty) + 'Q' + PT(bx + Math.sin(a) * L * 0.16 + 1 * S, ryy - L * 0.55) + ' ' + PT(bx + 0.9 * S, ryy) + 'Z '; } q_p(near, d, C.u1); q_p(near, ell(rx, ryy, 11 * S * q[1], 1.6 * S), C.shadow); }); });
+  // the gate: two leaning posts, a tie beam, and a curved lintel under a black cap
+  var tp = sAt(0.55), tw = tp[2] * 1.9, th = tw * 1.05, tgx = tp[0], tgy = tp[1], tPolys = [], bow = function (hw, y0, up, n) { var o = []; for (var i = 0; i <= n; i++) { var u = i / n * 2 - 1; o.push([tgx + u * hw, y0 - up * Math.pow(Math.abs(u), 2.4)]); } return o; }, bandP = function (hw, y0, h0, up, hw2) { return bow(hw, y0, up, 14).concat(bow(hw2 || hw * 0.965, y0 + h0, up * 0.86, 14).reverse()); };
+  var posts = [-1, 1].map(function (sd) { var bx = tgx + sd * tw * 0.5, tx = bx - sd * tw * 0.045, b2 = 3.7 * S, t2 = 2.9 * S; return [[bx - b2, tgy + 1], [tx - t2, tgy - th * 1.02], [tx + t2, tgy - th * 1.02], [bx + b2, tgy + 1]]; });
+  var shoe = [-1, 1].map(function (sd) { var bx = tgx + sd * tw * 0.5; return [[bx - 5 * S, tgy + 2 * S], [bx - 4.4 * S, tgy - 7 * S], [bx + 4.4 * S, tgy - 7 * S], [bx + 5 * S, tgy + 2 * S]]; });
+  var nuki = [[tgx - tw * 0.64, tgy - th * 0.8], [tgx + tw * 0.64, tgy - th * 0.8], [tgx + tw * 0.64, tgy - th * 0.8 + 5 * S], [tgx - tw * 0.64, tgy - th * 0.8 + 5 * S]], plq = [[tgx - 3.2 * S, tgy - th * 1.0], [tgx + 3.2 * S, tgy - th * 1.0], [tgx + 3.2 * S, tgy - th * 0.79], [tgx - 3.2 * S, tgy - th * 0.79]], shi = bandP(tw * 0.76, tgy - th * 1.045, 5.4 * S, 5 * S), kas = bandP(tw * 0.88, tgy - th * 1.045 - 5.4 * S, 5.6 * S, 7.5 * S, tw * 0.81);
+  tPolys.push(posts[0], posts[1], shoe[0], shoe[1], nuki, plq, shi, kas);
+  put(tgy + 1, function () { [-1, 1].forEach(function (sd) { var bx = tgx + sd * tw * 0.5; q_p(near, poly([[bx - 2 * S, tgy + 2 * S], [bx + 4 * S, tgy + 2 * S], [bx + tw * 0.36, tgy - 2.4 * S], [bx + tw * 0.3, tgy - 3.4 * S]]), C.shadow); });
+    posts.forEach(function (p) { q_p(near, poly(p), q_lin(near, p[0][0], 0, p[3][0], 0, [[0, C.tL], [0.35, C.torii], [1, C.tD]])); }); q_p(near, poly(nuki), C.torii); q_p(near, rect(nuki[0][0], nuki[2][1] - 1.7 * S, nuki[1][0] - nuki[0][0], 1.7 * S), C.tD); q_k(near, seg(nuki[0][0], nuki[0][1] + 0.5 * S, nuki[1][0], nuki[0][1] + 0.5 * S), C.tL, n1(0.9 * S)); posts.forEach(function (p) { var cx = (p[0][0] + p[3][0] + p[1][0] + p[2][0]) / 4; q_p(near, rect(cx - 4.6 * S, nuki[0][1] - 1.6 * S, 9.2 * S, 1.8 * S), C.tD); });
+    q_p(near, poly(plq), C.ink); q_p(near, rect(plq[0][0] + 1 * S, plq[0][1] + 2 * S, 4.4 * S, plq[2][1] - plq[0][1] - 4 * S), C.gold); q_p(near, poly(shi), q_lin(near, 0, shi[7][1], 0, shi[7][1] + 5.6 * S, [[0, C.tL], [0.4, C.torii], [1, C.tD]])); q_p(near, poly(kas), C.ink); q_k(near, pline(kas.slice(0, 15).map(function (p) { return [p[0], p[1] + 1 * S]; })), dk ? '#4A4664' : '#6E6470', n1(1.1 * S)); shoe.forEach(function (p) { q_p(near, poly(p), C.ink); q_k(near, seg(p[1][0] + 1.4 * S, p[1][1] + 1 * S, p[0][0] + 1.4 * S, p[0][1] - 1 * S), dk ? '#4A4664' : '#6E6470', n1(1 * S)); }); });
   var lanterns = [];
-  [[0.88, -1, 1], [0.88, 1, 1], [0.3, -1, 0.7], [0.3, 1, 0.7]].forEach(function (q) { var p = sAt(q[0]), lx = p[0] + q[1] * (p[2] + 16 * S * q[2]), ly = p[1] + 4 * S, s2 = S * q[2] * (ph ? 0.8 : 1);
-    stone += rect(lx - 9 * s2, ly - 5 * s2, 18 * s2, 5 * s2) + rect(lx - 3 * s2, ly - 24 * s2, 6 * s2, 19 * s2) + rect(lx - 8 * s2, ly - 28 * s2, 16 * s2, 4 * s2) + rect(lx - 6 * s2, ly - 40 * s2, 12 * s2, 12 * s2) + japan_pg([[lx - 13 * s2, ly - 40 * s2], [lx - 3 * s2, ly - 47 * s2], [lx + 3 * s2, ly - 47 * s2], [lx + 13 * s2, ly - 40 * s2]]) + japan_c(lx, ly - 49 * s2, 2.6 * s2);
-    ink += rect(lx - 3 * s2, ly - 37 * s2, 6 * s2, 6 * s2); lanterns.push([lx, ly - 34 * s2, s2, q[0] < 0.55]); });
+  [[0.88, -1, 1], [0.88, 1, 1], [0.3, -1, 0.7], [0.3, 1, 0.7]].forEach(function (q) { var p = sAt(q[0]), s2 = S * q[2] * (ph ? 0.8 : 1), lx = p[0] + q[1] * (p[2] + 17 * S * q[2]), ly = p[1] + 4 * S; put(ly, function () { japan_ishi(near, lx, ly, s2, C, dk); }); lanterns.push([lx, ly - 31.7 * s2, s2, q[0] < 0.55]); });
   var paper = [];
-  [0.14, 0.42, 0.72].forEach(function (q, n) { [-1, 1].forEach(function (sd) { var p = sAt(q), lx = p[0] + sd * (p[2] + 6 * S), ly = p[1] + 2 * S, hgt = (ph ? 34 : 46) * S * (0.7 + q * 0.5), back = q < 0.55, ax = sd < 0 ? lx - 1 * S : lx - 9 * S;
-    if (!back) ink += rect(lx - 1.2 * S, ly - hgt, 2.4 * S, hgt) + rect(ax, ly - hgt, 10 * S, 2 * S);
-    else { for (k = 0; k < 6; k++) { var px0 = lx - 1.2 * S + k * 0.4 * S; toriiGaps(px0 + 0.2 * S, ly - hgt, ly).forEach(function (g) { ink += rect(px0, g[0], 0.4 * S + 0.3, g[1] - g[0]); }); }
-      for (k = 0; k < 20; k++) { var ax0 = ax + k * 0.5 * S; toriiGaps(ax0 + 0.25 * S, ly - hgt, ly - hgt + 2 * S).forEach(function (g) { ink += rect(ax0, g[0], 0.5 * S + 0.3, g[1] - g[0]); }); } }
-    paper.push([lx - sd * 7 * S, ly - hgt + 2 * S, S * (0.7 + q * 0.5), n * 2 + (sd > 0 ? 1 : 0), back]); }); });
-  var hides = function (x, y) { if (trees.some(function (t) { var dx = (x - t[0]) / (t[2] * 1.15), dy = (y - t[1]) / (t[3] * 1.3); return dx * dx + dy * dy < 1; })) return true;
-    if (y > tgy - th * 1.15 && y < tgy + 1 && (Math.abs(x - (tgx - tw * 0.5)) < 4 * S || Math.abs(x - (tgx + tw * 0.5)) < 4 * S)) return true;
-    if (y > tgy - th * 1.13 && y < tgy - th * 0.97 + 5 * S + 1) return true; if (y > tgy - th * 0.78 - 1 && y < tgy - th * 0.78 + 5 * S + 1 && Math.abs(x - tgx) < tw * 0.7) return true;
-    return false; };
-  var runs = function (pts) { var out = '', cur = []; pts.forEach(function (q) { if (hides(q[0], q[1])) { if (cur.length > 1) out += pline(cur); cur = []; } else cur.push(q); }); if (cur.length > 1) out += pline(cur); return out; };
-  for (su = 0.02; su < 1; su += 0.012 + su * 0.05) { var sp = sAt(su), sq = []; for (k = 0; k <= 24; k++) sq.push([sp[0] - sp[2] + 1 + (2 * sp[2] - 2) * k / 24, sp[1]]); step += runs(sq); }
-  var dense = function (pts) { var out = []; for (var q = 0; q < pts.length - 1; q++) for (var m = 0; m < 6; m++) out.push([pts[q][0] + (pts[q + 1][0] - pts[q][0]) * m / 6, pts[q][1] + (pts[q + 1][1] - pts[q][1]) * m / 6]); out.push(pts[pts.length - 1]); return out; };
-  step += runs(dense(stL)) + runs(dense(stR.slice().reverse()));
-  var onPath = function (x, y) { var u = (y - st0[1]) / (st1[1] - st0[1]); if (u < -0.05) return false; var q = sAt(Math.max(0, Math.min(1, u))); return Math.abs(x - q[0]) < q[2] + 6 * S; };
-  var nearThing = function (x, y) { return lanterns.some(function (l) { return Math.abs(x - l[0]) < 16 * l[2] && y > l[1] - 20 * l[2] && y < l[1] + 40 * l[2]; }) || paper.some(function (q) { return Math.abs(x - q[0]) < 12 * S && y > q[1] - 4 && y < q[1] + 70 * S; }) || hides(x, y - 5) || bushes.some(function (b) { return x > b[0] && x < b[2] && y > b[1] && y < b[3] + 2 * S; }); };
-  for (y = H * 0.665, j = 0; y < H * 0.99; y += (26 + hash(j * 1.7) * 24) * S, j++) { var ex2 = japan_xAt(NH, y) + 3 * S, er = (7 + hash(j * 2.3) * 7) * S;
-    if (hash(j * 3.1 + 0.5) < 0.85 && !nearThing(ex2, y)) { bushes.push([ex2 - er * 1.75, y - er * 1.5, ex2 + er * 1.7, y + er * 0.35]); shrub += japan_c(ex2, y - er * 0.5, er) + japan_c(ex2 - er * 0.9, y - er * 0.1, er * 0.72) + japan_c(ex2 + er * 0.95, y - er * 0.05, er * 0.68) + rect(ex2 - er * 1.6, y - er * 0.1, er * 3.2, er * 0.4);
-      if (hash(j * 5.9) < 0.45) for (k = 0; k < 6; k++) bhi += japan_c(ex2 + (hash(j * 7 + k) - 0.5) * er * 2.4, y - er * 0.2 - hash(j * 9 + k) * er * 1.1, 1.5 * S); } }
-  spread(0, H * 0.62, W * 0.4, H * 0.38, 14, 12, rnd, 1).forEach(function (c) { if (c.q < 0.4 && c.y > japan_yAt(NH, c.x) + 6 && !nearThing(c.x, c.y + 5)) bhi += japan_e(c.x, c.y, 1.8 * S, 1.1 * S); });
-  spread(0, H * 0.7, W * 0.42, H * 0.3, 20, 18, rnd, 1).forEach(function (c) { if (c.q < 0.35 && c.y > japan_yAt(NH, c.x) + 10 && !onPath(c.x, c.y) && !nearThing(c.x, c.y)) blade += 'M' + PT(c.x - 2, c.y) + ' Q' + PT(c.x - 1, c.y - 5) + ' ' + PT(c.x - 3, c.y - 9) + ' M' + PT(c.x + 1, c.y) + ' Q' + PT(c.x + 2, c.y - 6) + ' ' + PT(c.x + 4, c.y - 8) + ' '; });
-  for (y = H * 0.66; y < H; y += 9 * S) { var ex3 = japan_xAt(NH, y) + (hash(y) - 0.3) * 8 * S; if (hash(y * 1.3) < 0.55 && !nearThing(ex3, y)) { var bl2 = (6 + hash(y * 2.1) * 6) * S; blade += 'M' + PT(ex3 - 2 * S, y) + ' Q' + PT(ex3 - 2 * S, y - bl2 * 0.6) + ' ' + PT(ex3 - 4 * S, y - bl2) + ' M' + PT(ex3, y) + ' Q' + PT(ex3 + 1 * S, y - bl2 * 0.7) + ' ' + PT(ex3 + 3 * S, y - bl2 * 1.1) + ' '; } }
-  spread(W * 0.15, H * 0.64, W * 0.35, H * 0.36, 11, 10, rnd, 1).forEach(function (c) { var dd = c.x - japan_xAt(NH, c.y); if (dd > 0 && c.q < 0.5 * Math.exp(-dd / (30 * S)) && c.y < japan_yAt(Urev, c.x) - 4) bhi += japan_e(c.x, c.y, 1.8 * S, 1.1 * S); });
-  var rbT = [W * (ph ? 0.95 : 0.968), H * (ph ? 0.785 : 0.79), W * (ph ? 0.09 : 0.052), H * 0.055], rgy = H * 0.885;
-  trunk += japan_limb(rbT[0] - rbT[2] * 0.15, rgy, rbT[0] + rbT[2] * 0.05, rbT[1] + rbT[3] * 0.3, 9 * S, 5 * S, 5 * S) + japan_limb(rbT[0], rbT[1] + rbT[3] * 0.7, rbT[0] - rbT[2] * 0.55, rbT[1] + rbT[3] * 0.1, 4 * S, 2 * S, 4 * S) + japan_limb(rbT[0] + rbT[2] * 0.03, rbT[1] + rbT[3] * 0.55, rbT[0] + rbT[2] * 0.5, rbT[1] + rbT[3] * 0.05, 4 * S, 2 * S, -3 * S);
-  shrub += japan_e(rbT[0] - rbT[2] * 0.1, rgy + 1 * S, rbT[2] * 0.7, 3 * S);
-  var rbB = japan_bloom(rbT[0], rbT[1], rbT[2], rbT[3], ph ? 22 : 30, 913, S); bloom += rbB.d; bhi += rbB.hi; rbB.dots.forEach(function (d) { if (hash(d[0] + d[1]) < 0.25) bhi += japan_c(d[0], d[1], 1.6 * S); }); trees.push(rbT);
-  [[ph ? 0.8 : 0.83, 0.885, 9], [ph ? 0.99 : 0.995, 0.9, 12]].forEach(function (q, n) { var sx = W * q[0], sy = H * q[1], r = q[2] * S; if (sx > japan_xAt(D, sy) + 16 * S) { shrub += japan_c(sx, sy - r * 0.6, r) + japan_c(sx - r * 0.85, sy - r * 0.2, r * 0.72) + japan_c(sx + r * 0.9, sy - r * 0.25, r * 0.74);
-    bloom += japan_c(sx - r * 0.2, sy - r * 0.85, r * 0.6) + japan_c(sx + r * 0.5, sy - r * 0.5, r * 0.5) + japan_c(sx - r * 0.85, sy - r * 0.35, r * 0.45); for (k = 0; k < 5; k++) bhi += japan_c(sx + (hash(n * 7 + k) - 0.5) * r * 2, sy - r * 0.3 - hash(n * 9 + k) * r * 0.9, 1.4 * S); } });
-  var fpx = Math.max(W * (ph ? 0.8 : 0.868), japan_xAt(D, H * 0.83) + 44 * S), fpy = H * 0.84, fph = (ph ? 64 : 88) * S, fw = (ph ? 30 : 42) * S, fhh = fw * 0.66, flag = [], flagBox = null;
-  if (fpx < W - fw - 4 * S && fpx + fw < rbT[0] - rbT[2] * 0.9) { ink += rect(fpx - 1.3 * S, fpy - fph, 2.6 * S, fph) + rect(fpx - 4 * S, fpy - 2 * S, 8 * S, 3 * S) + japan_c(fpx, fpy - fph - 1.5 * S, 2.4 * S);
-    for (k = 0; k <= 12; k++) flag.push([fpx + 1.3 * S + fw * k / 12, fpy - fph + 2 * S + Math.sin(k / 12 * Math.PI * 1.6) * 2.4 * S * k / 12]);
-    var fbot = flag.map(function (q) { return [q[0], q[1] + fhh]; }).reverse(), cloth = japan_pg(flag.concat(fbot));
-    if (ANIM) ANIM.flag = [fpx + 1.3 * S, fpy - fph + 2 * S, fw, fhh];
-    else { if (dk) stone += cloth; else bhi += cloth; torii += japan_c(fpx + 1.3 * S + fw * 0.5, fpy - fph + 2 * S + fhh / 2 + Math.sin(0.8 * Math.PI) * 2.4 * S * 0.5, fhh * 0.3); } flagBox = [fpx - 6 * S, fpy - fph - 6 * S, fpx + fw + 4 * S, fpy + 4 * S]; }
-  spread(W * 0.6, H * 0.79, W * 0.4, H * 0.21, 26, 16, rnd, 1).forEach(function (c) { if (c.x < japan_xAt(D, c.y) + 10 * S || hides(c.x, c.y - 6) || (flagBox && c.x > flagBox[0] && c.x < flagBox[2] && c.y > flagBox[1] && c.y < flagBox[3])) return;
-    if (c.q < 0.32) blade += 'M' + PT(c.x - 2, c.y) + ' Q' + PT(c.x - 1, c.y - 5) + ' ' + PT(c.x - 3, c.y - 9) + ' M' + PT(c.x + 1, c.y) + ' Q' + PT(c.x + 2, c.y - 6) + ' ' + PT(c.x + 4, c.y - 8) + ' ';
-    else if (c.q < 0.6) bhi += japan_e(c.x, c.y, 1.8 * S, 1.1 * S); });
+  [0.14, 0.42, 0.72].forEach(function (q, n) { [-1, 1].forEach(function (sd) { var p = sAt(q), k2 = 0.7 + q * 0.5, lx = p[0] + sd * (p[2] + 7 * S), ly = p[1] + 2 * S, hgt = (ph ? 34 : 46) * S * k2, hx2 = lx - sd * 7 * S;
+    put(ly, function () { var w = 1.25 * S * k2; q_p(near, ell(lx + 3 * S, ly, 6 * S * k2, 1.3 * S), C.shadow); q_p(near, poly([[lx - w * 1.3, ly], [lx - w, ly - hgt - 2 * S], [lx + w, ly - hgt - 2 * S], [lx + w * 1.3, ly]]), C.ink); q_p(near, rect(Math.min(lx + sd * 2 * S, hx2 - sd * 3 * S), ly - hgt - 0.6 * S, Math.abs(lx + sd * 2 * S - hx2 + sd * 3 * S), 2 * S * k2), C.ink); q_p(near, poly([[lx - 3 * S * k2, ly - hgt - 1.6 * S], [lx, ly - hgt - 4.4 * S], [lx + 3 * S * k2, ly - hgt - 1.6 * S]]), C.ink); q_k(near, seg(lx - w * 0.4, ly - 1, lx - w * 0.4, ly - hgt), dk ? '#3C3650' : '#62545C', n1(0.6 * S)); });
+    paper.push([hx2, ly - hgt + 1.4 * S, S * k2, n * 2 + (sd > 0 ? 1 : 0), q < 0.55]); }); });
+  // bushes along the edge of the slope
+  for (y = H * 0.665, j = 0; y < H * 0.99; y += (30 + hash(j * 1.7) * 34) * S, j++) (function (y, j) { var ex2 = japan_xAt(NH, y) + 1 * S, er = (8 + hash(j * 2.3) * 7) * S; if (hash(j * 3.1 + 0.5) < 0.85 && !onPath(ex2, y, 22)) put(y, function () { japan_bush(near, ex2, y, er, rnd, C, hash(j * 5.9) < 0.4 ? C.az : 0); }); })(y, j);
+  // the far meadow: its cherry tree, flowers and the flag
+  var rbT = [W * (ph ? 0.95 : 0.968), H * (ph ? 0.785 : 0.79), W * (ph ? 0.09 : 0.056), H * 0.058], rgy = H * 0.888; put(rgy, function () { japan_sakura(near, rbT[0] - rbT[2] * 0.12, rgy, rbT[0], rbT[1], rbT[2], rbT[3], rnd, C); });
+  [[ph ? 0.8 : 0.825, 0.893, 10], [ph ? 0.99 : 1.0, 0.908, 12]].forEach(function (q) { var sx = W * q[0], sy = H * q[1]; if (sx > japan_xAt(D, sy) + 16 * S) put(sy, function () { japan_bush(near, sx, sy, q[2] * S, rnd, C, C.az); }); });
+  var fpx = Math.max(W * (ph ? 0.8 : 0.868), japan_xAt(D, H * 0.83) + 44 * S), fpy = H * 0.852, fph = (ph ? 68 : 96) * S, fw = (ph ? 30 : 42) * S, fhh = fw * 0.66;
+  if (fpx < W - fw - 4 * S && fpx + fw < rbT[0] - rbT[2] * 0.9) { put(fpy, function () { q_p(near, ell(fpx + 4 * S, fpy, 10 * S, 1.8 * S), C.shadow); q_p(near, rect(fpx - 1.2 * S, fpy - fph, 2.4 * S, fph), C.s0); q_p(near, rect(fpx - 1.2 * S, fpy - fph, 1.1 * S, fph), C.s2); q_p(near, poly([[fpx - 5 * S, fpy + 1 * S], [fpx - 4 * S, fpy - 3 * S], [fpx + 4 * S, fpy - 3 * S], [fpx + 5 * S, fpy + 1 * S]]), C.s0); q_p(near, circ(fpx, fpy - fph - 1.6 * S, 2.4 * S), C.gold); 
+    if (!ANIM) { var top = [], bt2 = []; for (k = 0; k <= 12; k++) { var fy = fpy - fph + 2 * S + Math.sin(k / 12 * Math.PI * 1.6) * 2.4 * S * k / 12; top.push([fpx + 1.3 * S + fw * k / 12, fy]); bt2.unshift([fpx + 1.3 * S + fw * k / 12, fy + fhh]); } q_p(near, poly(top.concat(bt2)), dk ? '#E4E2EE' : '#FFFFFF', 'stroke="' + (dk ? '#5A5878' : '#C9C2C2') + '" stroke-width="0.7"'); q_p(near, circ(fpx + 1.3 * S + fw * 0.5, fpy - fph + 2 * S + fhh / 2 + Math.sin(0.8 * Math.PI) * 1.2 * S, fhh * 0.3), dk ? '#D23A3A' : '#D8402E'); } });
+    if (ANIM) ANIM.flag = [fpx + 1.3 * S, fpy - fph + 2 * S, fw, fhh]; }
+  items.sort(function (a, b) { return a.y - b.y || a.n - b.n; }).forEach(function (o) { o.f(); });
   var BR = {x: -14, y: H * (ph ? 0.115 : 0.02), len: W * (ph ? 0.42 : 0.24), s: S};
-  if (!ANIM) { trunk += japan_limb(BR.x, BR.y, BR.x + BR.len, BR.y + BR.len * 0.18, 16 * S, 3 * S, -BR.len * 0.06) + japan_limb(BR.x + BR.len * 0.4, BR.y + BR.len * 0.1, BR.x + BR.len * 0.62, BR.y + BR.len * 0.3, 6 * S, 2 * S, 6 * S);
-    var bb2 = japan_bloom(BR.x + BR.len * 0.55, BR.y + BR.len * 0.16, BR.len * 0.3, BR.len * 0.1, 22, 777, S); bloom += bb2.d; bhi += bb2.hi;
-    paper.forEach(function (p) { bhi += japan_e(p[0], p[1] + 9 * p[2], 5 * p[2], 7 * p[2]); }); }
-  add(near, 'a', grass, C.grass); add(near, 'b', shrub, C.shrub); add(near, 'c', trunk, C.trunk); add(near, 'd', bloom, C.bloom); add(near, 'e', bhi, C.bhi); add(near, 'f', stone, C.stone); add(near, 'g', torii, C.torii); add(near, 'h', ink, C.ink);
-  stk(near, 's', step + tshade, C.step, 1.2); stk(near, 't', blade, C.blade, 1.2);
+  // the still picture has no moving parts: its blossoming branches and paper lanterns are drawn here
+  if (!ANIM) { paper.forEach(function (p) { var s = p[2], x = p[0], y = p[1] + 13 * s; if (dk) q_glow(near, x, y, 24 * s, '#FFB46A', 0.6); q_k(near, seg(x, p[1], x, y - 7 * s), '#2A2228', n1(s)); q_p(near, ell(x, y, 5.4 * s, 7.4 * s), dk ? '#FFDDA0' : '#FBF3EA'); q_p(near, rect(x - 5.2 * s, y - 1.6 * s, 10.4 * s, 3.2 * s), dk ? '#E0603C' : '#D8402E'); q_p(near, rect(x - 2.6 * s, y - 8.6 * s, 5.2 * s, 2 * s) + rect(x - 2.6 * s, y + 6.8 * s, 5.2 * s, 2 * s), '#2A2228'); });
+    [[BR.x, BR.y, BR.len, 11, 'rotate(6)'], ph ? 0 : [W + 12, -4, BR.len * 0.6, 29, 'scale(-1 1) rotate(24)']].forEach(function (b) { if (!b) return; var B = japan_branch(b[2], b[3], S, true); q_g(near, 'transform="translate(' + n1(b[0]) + ' ' + n1(b[1]) + ') ' + b[4] + '"', function () { q_p(near, B.wood, C.trunk); q_k(near, B.light, C.trunkL, n1(1.6 * S), 'opacity="0.7"'); q_p(near, B.lf, C.lf); B.fl.forEach(function (d, i) { q_p(near, d, C.fl[i]); }); q_p(near, B.bd, C.fl[2]); q_k(near, B.st, C.fc, n1(0.6 * S), 'opacity="0.8"'); q_k(near, B.ce, C.fc, n1(3 * S)); }); }); }
   if (ANIM) { ANIM.moon = moon; ANIM.C = C; ANIM.S = S; ANIM.horizon = horizon; ANIM.ptop = [px - 82 * ps, ptop, px + 96 * ps, pyb]; ANIM.fuji = {x: fx, top: ftop, bw: bw, hf: hf, snow: snowPts, body: FU, base: fbase, ys: ys}; ANIM.hills = {occ: midOcc, rg: rg, fh1: fh1, fh2: fh2, HL: HL, hx1: hx1, gy: H * (ph ? 0.58 : 0.575)};
     ANIM.pagoda = {x: px, y: pyb, s: ps}; ANIM.town = {hillT: hillT, rows: rows, tx0: tx0, Urev: Urev, HL: HL, hx1: hx1, bank: [W * (ph ? 0.3 : 0.34), W * (ph ? 0.5 : 0.56)], tea: [thx, thy], kp: [kpx, kpy], castle: [W * (ph ? 0.8 : 0.85), H * rows[0] + 2 * S]};
     ANIM.wins = wins; ANIM.koi = [kpx, kpy, kph]; ANIM.river = riverPts; ANIM.U = U; ANIM.D = D; ANIM.bridge = [bx0, bx1, bdy, ah, bth]; ANIM.trees = trees; ANIM.paper = paper; ANIM.toriiPolys = tPolys; ANIM.stone = lanterns; ANIM.branch = BR; ANIM.heron = [W * (ph ? 0.52 : 0.47), H * (ph ? 0.875 : 0.885)]; ANIM.NH = NH; }
@@ -23769,8 +23790,6 @@ function japan_dot(c, g, x, y, r, a) { if (a <= 0.003 || r <= 0) return; c.save(
 function japan_sprite(w, h, k, fn) { var cv = document.createElement('canvas'); cv.width = Math.ceil(w * k); cv.height = Math.ceil(h * k); var o = cv.getContext('2d'); o.scale(k, k); o.translate(w / 2, h / 2); o.lineJoin = o.lineCap = 'round'; fn(o); cv.w = w; cv.h = h; return cv; }
 // one sakura petal (a rounded drop with a notch), about 2s long, pointing up
 function japan_petal(c, s) { c.beginPath(); c.moveTo(0, -s * 0.62); c.lineTo(-s * 0.24, -s); c.bezierCurveTo(-s * 0.72, -s * 0.9, -s * 0.72, -s * 0.2, -s * 0.44, s * 0.36); c.quadraticCurveTo(-s * 0.2, s * 0.8, 0, s); c.quadraticCurveTo(s * 0.2, s * 0.8, s * 0.44, s * 0.36); c.bezierCurveTo(s * 0.72, -s * 0.2, s * 0.72, -s * 0.9, s * 0.24, -s); c.closePath(); c.fill(); }
-// a five-petal cherry blossom of radius r
-function japan_flower(c, x, y, r, rot, col, mid) { c.save(); c.translate(x, y); c.rotate(rot); c.fillStyle = col; for (var i = 0; i < 5; i++) { c.save(); c.rotate(i * Math.PI * 2 / 5); c.translate(0, -r * 0.5); japan_petal(c, r * 0.5); c.restore(); } c.fillStyle = mid; c.beginPath(); c.arc(0, 0, r * 0.18, 0, 7); c.fill(); c.restore(); }
 // a red-crowned crane in flight, facing +x, s about a fifth of its length; flap -1
 function japan_crane(c, x, y, s, flap, dk) {
   var white = dk ? '#E8E6F4' : '#FFFFFF', blk = dk ? '#16142A' : '#22202C', grey = dk ? '#B8B6CC' : '#D8DCE6';
@@ -23838,9 +23857,6 @@ function japan_paintPagoda(o, G, dk, hill, lights) {
   var sil = [[44, 0], [44, 6]], Y = 6 * s, a, bh, R, an, yt, Yb, top, st = [];
   for (i = 0; i < 5; i++) { a = (62 - i * 7.4) / 2; bh = i ? 21 : 27; R = a + (i ? 23 : 26); var yy = Y / s; sil.push([a + 3, yy], [a + 2, yy + bh + 4.6], [R + 3, yy + bh + 4.6 + 6.4], [a - 6, yy + bh + 23.6]); st.push(Y); Y += (bh + 23.6) * s; }
   sil.push([6, Y / s], [3, Y / s + 10], [1, Y / s + 64]);
-  o.save(); o.clip(hill); o.fillStyle = dk ? 'rgba(8,8,30,0.22)' : 'rgba(30,50,40,0.18)'; o.beginPath();
-  sil.forEach(function (q, n) { var h = q[1] * s, x = cx + q[0] * s + h * 0.42, y = by - h * 0.78; if (n) o.lineTo(x, y); else o.moveTo(x, y); });
-  sil.slice().reverse().forEach(function (q) { var h = q[1] * s; o.lineTo(cx - q[0] * s * 0.4 + h * 0.42, by - h * 0.78); }); o.closePath(); o.fill(); o.restore();
   var a0 = 44 * s; box(-a0, a0, -6 * s, 6 * s, -a0, a0, K('#CFC6B8'), K('#CFC6B8', 0.3), K('#E4DCCE'));
   o.strokeStyle = K('#9A9284'); o.lineWidth = 0.5 * s; o.beginPath(); for (i = -3; i <= 3; i++) { r1 = P(i * a0 / 3.5, -6 * s, -a0); r2 = P(i * a0 / 3.5, 6 * s, -a0); o.moveTo(r1[0], r1[1]); o.lineTo(r2[0], r2[1]); } o.stroke();
   for (i = 0; i < 3; i++) box(-12 * s, 12 * s, -6 * s, (2 - i * 4) * s, -a0 - (i + 1) * 3 * s, -a0 - i * 3 * s, K('#D8D0C2'), K('#D8D0C2', 0.3), K('#ECE6DA'));
@@ -24050,10 +24066,10 @@ function japan_paintTown(o, T, dk, W, H, S, ph, which, out) {
     var alleyAt = function (n2) { return !!AL[n2]; }, gapAt = function (n2) { return gap0(n2) + (alleyAt(n2) ? 22 * sc : 0); };
     var gapY = H * ((rows[r + 1] || ry + 0.034) - ry), stH = gapY * 0.42, top = [], bot = [];
     var sx0 = W + 40; for (var px0 = xx, pn = 0; px0 < W + 40 && sx0 > W; pn++) { var phw = (34 + hash(r * 40 + pn) * 26) * sc;
-      if (!(r === 0 && px0 + phw > cast[0] - 34 * S && px0 < cast[0] + 44 * S) && yb < japan_yAt(T.Urev, px0 + phw / 2) - 4 && yb < japan_yAt(T.Urev, px0 - 4) - 2 && !(px0 < T.hx1 && yb < japan_yAt(T.HL, px0 + phw / 2) + 8) && !T.hillT.some(function (c) { return Math.abs(px0 + phw / 2 - c[0]) < c[2] * 1.05 + phw * 0.4 && yb < c[1] + c[2] * 0.35; }) && hash(r * 40 + pn + 0.3) >= 0.18 && hash(r * 40 + pn + 0.4) >= 0.14) sx0 = px0 + 2 * sc;
+      if (!(r === 0 && px0 + phw > cast[0] - 34 * S && px0 < cast[0] + 44 * S) && yb < japan_yAt(T.Urev, px0 + phw / 2) - 4 && yb < japan_yAt(T.Urev, px0 - 4) - 2 && !(px0 < T.hx1 && yb < japan_yAt(T.HL, px0 + phw / 2) + 8) && !T.hillT.some(function (c) { return Math.abs(px0 + phw / 2 - c[0]) < c[2] * 1.05 + phw * 0.4 && yb < c[1] + c[2] * 0.35; }) && hash(r * 40 + pn + 0.3) >= 0.18 && hash(r * 40 + pn + 0.4) >= 0.14) sx0 = px0 - 22 * sc;
       px0 += phw + gapAt(pn); }
-    for (var sx = sx0; sx < W + 40; sx += 6) { var bk = japan_yAt(T.Urev, sx) - 3 * sc; if (yb + 1 > bk || (sx < T.hx1 && yb < japan_yAt(T.HL, sx) + 8) || T.hillT.some(function (c) { return Math.abs(sx - c[0]) < c[2] * 1.1 && yb < c[1] + c[2] * 0.6; })) { if (top.length > 1) japan_poly(o, top.concat(bot), K('#D8CCB2')); top = []; bot = []; continue; }
-      top.push([sx, yb - 4 * sc]); bot.unshift([sx, Math.min(yb + stH, bk)]); }
+    for (var sx = sx0; sx < W + 40; sx += sx < sx0 + 30 * sc ? 2 : 6) { var bk = japan_yAt(T.Urev, sx) - 3 * sc; if (yb + 1 > bk || (sx < T.hx1 && yb < japan_yAt(T.HL, sx) + 8) || T.hillT.some(function (c) { return Math.abs(sx - c[0]) < c[2] * 1.1 && yb < c[1] + c[2] * 0.6; })) { if (top.length > 1) japan_poly(o, top.concat(bot), K('#D8CCB2')); top = []; bot = []; continue; }
+      var se = Math.min(1, Math.max(0, (sx - sx0 + 2 * sc) / (26 * sc))), sm = yb + stH * 0.45; se = Math.sqrt(1 - (1 - se) * (1 - se)); top.push([sx, lerp(sm, yb - 4 * sc, se)]); bot.unshift([sx, Math.min(lerp(sm, yb + stH, se), bk)]); }
     if (top.length > 1) japan_poly(o, top.concat(bot), K('#D8CCB2'));
     if (r > 0) { var yP = H * rows[r - 1], stP = (yb - yP) * 0.42, scP = S * (0.5 + (r - 1) * (ph ? 0.15 : 0.13));
       for (var ax = xx, an = 0; ax < W + 40; an++) { var ahw = (34 + hash(r * 40 + an) * 26) * sc, agap = gapAt(an), gx = ax + ahw + agap * 0.58, aw = Math.min(agap * 0.5, 13 * sc);
@@ -24061,7 +24077,7 @@ function japan_paintTown(o, T, dk, W, H, S, ph, which, out) {
           japan_poly(o, [[gx - aw / 2, yb + 1 * sc], [gx + aw / 2, yb + 1 * sc], [gx + aw * 0.4, yP + stP - 1 * scP], [gx - aw * 0.4, yP + stP - 1 * scP]], K('#D8CCB2'));
         ax += ahw + agap; } }
     if (which === 'front' && r === rows.length - 1) {
-      var bxF = T.bridgeX + 4 * S, byF = T.bridgeY, lx0 = bxF - (ph ? 40 : 70) * S, lyT = yb + stH * 0.5, wl = function (u) { return (9 + 9 * u) * S; }, L1 = [], L2 = [];
+      var bxF = T.bridgeX + 4 * S, byF = T.bridgeY + 3 * S, lx0 = bxF - (ph ? 40 : 70) * S, lyT = yb + stH * 0.5, wl = function (u) { return (9 + 9 * u) * S; }, L1 = [], L2 = [];
       for (var u = 0; u <= 1.001; u += 0.1) { var lx = lx0 + (bxF - lx0) * (u * u * (3 - 2 * u)), ly = lyT + (byF - lyT) * u; L1.push([lx - wl(u) / 2, ly]); L2.unshift([lx + wl(u) / 2, ly]); }
       japan_poly(o, L1.concat(L2), K('#D8CCB2')); }
     if (r === 0) { var cs = S * (ph ? 0.55 : 0.78), wb = []; japan_castle(o, japan_tone(dk, hz + 0.06), sh(hz), cast[0], cast[1], cs, wb); items.push({box: [cast[0] - 32 * cs, cast[1] - 58 * cs, cast[0] + 44 * cs, cast[1]]}); take(wb); }
@@ -24078,7 +24094,7 @@ function japan_paintTown(o, T, dk, W, H, S, ph, which, out) {
       xx += hw + gap; n++; }
   });
   if (which === 'front') { var K0 = japan_tone(dk, 0), bx = T.bank, tea = T.tea;
-    for (var x = bx[0]; x < Math.min(bx[1], T.bridgeX - ((ph ? 40 : 70) + 22) * S); x += (ph ? 20 : 30) * S) { if (Math.abs(x - tea[0] + 22 * S) < 52 * S) continue; var by = japan_yAt(T.Urev, x) - 4 * S, tr = (9 + hash(x) * 7) * S;
+    for (var x = bx[0]; x < Math.min(bx[1], T.bridgeX - ((ph ? 40 : 70) + 22) * S); x += (ph ? 20 : 30) * S) { if (Math.abs(x - tea[0] + 22 * S) < 52 * S) continue; var tr = (9 + hash(x) * 7) * S, by = japan_yAt(T.Urev, x + tr * 1.7) - 5 * S; if (Math.abs(x - tea[0] + 22 * S) < 60 * S && by > tea[1] - 20 * S) continue;
       if (by < H * 0.95) { japan_tree(o, K0, x, by + tr * 0.1, tr, hash(x + 1) < 0.35, sh(0)); items.push({box: [x - tr * 1.3, by - tr * 2, x + tr * 1.3, by]}); } }
     if (tea[1] > H * 0.7) { var wb3 = [], lb3 = [], tb = japan_house(o, K0, sh(0), {x: tea[0] - 60 * S, yb: tea[1] + 10 * S, w: 76 * S, hh: 26 * S, sc: S * 1.45, hip: true, tea: true, seed: 5, roof: '#56607A'}, wb3, lb3, dk);
       items.push({box: tb}); take(wb3, lb3);
@@ -24096,24 +24112,20 @@ ENGINES.japan = function (A, v, dk) {
   var W = v.bw, H = v.bh, ph = !v.desk, S = A.S, C = A.C, M = A.moon, F = A.fuji, T0 = -99, i, gust = 0;
   var hx = japan_ctx();
   var skyClip = new Path2D(), hp = A.horizon; skyClip.moveTo(hp[0][0], -60); hp.forEach(function (p) { skyClip.lineTo(p[0], p[1]); }); skyClip.lineTo(hp[hp.length - 1][0], -60); skyClip.closePath();
-  var pt = A.ptop; skyClip.rect(pt[0], pt[1], pt[2] - pt[0], pt[3] - pt[1]);
   var river = new Path2D(japan_pg(A.river)), snow = new Path2D(japan_pg(F.snow)), fuji = new Path2D(japan_pg(F.body.concat([[F.body[F.body.length - 1][0], F.base], [F.body[0][0], F.base]])));
   var glowM = japan_rg(dk ? 'rgba(255,236,200,0.5)' : 'rgba(255,255,255,0.4)', [0.3, 0.22]), winG = japan_rg('rgba(255,196,110,0.55)', [0.35, 0.3]), lanG = japan_rg(dk ? 'rgba(255,170,90,0.75)' : 'rgba(255,200,140,0.4)', [0.3, 0.3]);
   var moonSpr = japan_sprite(M[2] * 2.2, M[2] * 2.2, 2, function (o) { var r = M[2], g = o.createRadialGradient(-r * 0.3, -r * 0.3, r * 0.1, 0, 0, r); g.addColorStop(0, '#FFFFF6'); g.addColorStop(0.75, '#FFF2D0'); g.addColorStop(1, '#F4DCA4'); o.fillStyle = g; o.beginPath(); o.arc(0, 0, r, 0, 7); o.fill();
     o.fillStyle = 'rgba(214,190,140,0.3)'; [[-0.3, -0.2, 0.2], [0.28, 0.22, 0.16], [0.05, -0.45, 0.1], [-0.15, 0.42, 0.12]].forEach(function (q) { o.beginPath(); o.arc(q[0] * r, q[1] * r, q[2] * r, 0, 7); o.fill(); }); });
-  var CLD = japan_sprite(240, 56, 1.5, function (o) { o.fillStyle = dk ? 'rgba(150,146,200,0.75)' : 'rgba(255,255,255,0.9)'; [[-80, 8, 44, 10], [-26, 0, 54, 16], [34, 4, 50, 13], [88, 10, 28, 7], [0, 12, 100, 8]].forEach(function (q) { o.beginPath(); o.ellipse(q[0], q[1], q[2], q[3], 0, 0, 7); o.fill(); });
-    o.fillStyle = dk ? 'rgba(220,200,240,0.3)' : 'rgba(255,236,242,0.7)'; o.beginPath(); o.ellipse(-20, -8, 44, 5, 0, 0, 7); o.fill(); });
+  var CLDS = [[[-84, 8, 11], [-66, 2, 16], [-44, -4, 19], [-18, -9, 23], [8, -4, 20], [32, 3, 17], [52, 7, 14], [74, 9, 11], [92, 12, 7]], [[-94, 12, 7], [-76, 8, 11], [-54, 5, 13], [-34, 0, 17], [-8, -3, 20], [20, -10, 24], [48, -2, 19], [70, 6, 13], [86, 10, 9]]].map(function (p) { return japan_sprite(260, 74, 1.6, function (o) {
+      var body = new Path2D('M-118,20Q-92,12 -64,3L56,3Q92,13 116,20Q80,24 0,23.4Q-84,24 -118,20Z'), top = new Path2D(); p.forEach(function (q) { body.moveTo(q[0] + q[2], q[1]); body.arc(q[0], q[1], q[2], 0, 7); top.moveTo(q[0] + q[2] * 0.7, q[1] - q[2] * 0.2); top.arc(q[0] - q[2] * 0.12, q[1] - q[2] * 0.16, q[2] * 0.78, 0, 7); });
+      o.beginPath(); o.rect(-130, -37, 260, 60.4); o.clip(); var g = o.createLinearGradient(0, -24, 0, 24); g.addColorStop(0, dk ? '#8780BC' : '#FFFFFF'); g.addColorStop(0.5, dk ? '#69649F' : '#F1F2F9'); g.addColorStop(1, dk ? '#464382' : '#CBD8EC'); o.fillStyle = g; o.fill(body);
+      g = o.createLinearGradient(0, -30, 0, 13); g.addColorStop(0, dk ? 'rgba(178,170,222,0.75)' : 'rgba(255,255,255,1)'); g.addColorStop(0.55, dk ? 'rgba(168,160,214,0.35)' : 'rgba(255,255,255,0.85)'); g.addColorStop(1, dk ? 'rgba(168,160,214,0)' : 'rgba(255,255,255,0)'); o.fillStyle = g; o.fill(top); }); });
   var clouds = [0, 1, 2].map(function (k) { return {x: F.x - F.bw * 0.8 + hash(k + 3) * F.bw * 1.8, y: F.top + F.hf * (0.32 + k * 0.1), s: (ph ? 0.6 : 1) * (0.75 + hash(k + 7) * 0.5), v: (5 + hash(k + 5) * 6) * (ph ? 0.6 : 1)}; });
   var BR = A.branch, flowerCols = dk ? ['#D896BA', '#E8B0CC', '#C47EA8'] : ['#F7B4C8', '#FFD0DE', '#F29CB8'];
   function branchSprite(len, seed) { var sc = 2;
     return japan_sprite(len * 2.3, len * 1.0, sc, function (o) { o.translate(-len * 1.15, -len * 0.3);
-      o.fillStyle = C.trunk; o.strokeStyle = C.trunk; o.lineCap = 'round';
-      var limb = function (x0, y0, x1, y1, w0, w1, b) { var n = 12; for (var k = 0; k < n; k++) { var u = k / n, u2 = (k + 1) / n, bx = Math.sin(Math.PI * u) * b, bx2 = Math.sin(Math.PI * u2) * b; o.lineWidth = w0 + (w1 - w0) * u; o.beginPath(); o.moveTo(x0 + (x1 - x0) * u, y0 + (y1 - y0) * u + bx); o.lineTo(x0 + (x1 - x0) * u2, y0 + (y1 - y0) * u2 + bx2); o.stroke(); } };
-      limb(0, 0, len, len * 0.2, 16 * S, 3 * S, -len * 0.06); var on = function (u) { return len * (0.2 * u - 0.06 * Math.sin(Math.PI * u)); };
-      limb(len * 0.35, on(0.35), len * 0.6, len * 0.32, 7 * S, 2 * S, len * 0.03); limb(len * 0.6, on(0.6), len * 0.85, len * 0.05, 5 * S, 1.6 * S, -len * 0.02); limb(len * 0.2, on(0.2), len * 0.32, len * 0.24, 5 * S, 1.6 * S, 4 * S);
-      var spots = [[0.5, 0.17], [0.62, 0.3], [0.75, 0.2], [0.9, 0.2], [0.82, 0.07], [0.38, 0.12], [0.28, 0.2], [0.55, 0.08], [0.98, 0.21], [0.68, 0.12]];
-      spots.forEach(function (q, n) { var cx = len * q[0], cy = len * q[1]; for (var k = 0; k < 9; k++) { var a = hash(seed + n * 9 + k) * 6.28, d = hash(seed + n * 5 + k * 3) * 16 * S; japan_flower(o, cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7, (6 + hash(seed + k + n) * 4) * S, a, flowerCols[k % 3], dk ? '#8A3A60' : '#D0507A'); } });
- for (var k = 0; k < 14; k++) { var sp = spots[k % spots.length], la = hash(seed + k * 7) * 6.28, ld = (8 + hash(seed + k * 3) * 8) * S; o.fillStyle = dk ? '#5A6A40' : '#8AB860'; o.save(); o.translate(len * sp[0] + Math.cos(la) * ld, len * sp[1] + Math.sin(la) * ld * 0.7); o.rotate(la); o.beginPath(); o.ellipse(4 * S, 0, 4 * S, 1.8 * S, 0, 0, 7); o.fill(); o.restore(); }
+      var B = japan_branch(len, seed, S); o.fillStyle = C.trunk; o.fill(new Path2D(B.wood)); o.lineCap = 'round'; o.strokeStyle = C.trunkL; o.globalAlpha = 0.7; o.lineWidth = 1.6 * S; o.stroke(new Path2D(B.light)); o.globalAlpha = 1; o.fillStyle = C.lf; o.fill(new Path2D(B.lf));
+      B.fl.forEach(function (d, i) { o.fillStyle = C.fl[i]; o.fill(new Path2D(d)); }); o.fillStyle = C.fl[2]; o.fill(new Path2D(B.bd)); o.globalAlpha = 0.8; o.strokeStyle = C.fc; o.lineWidth = 0.6 * S; o.stroke(new Path2D(B.st)); o.globalAlpha = 1; o.fillStyle = C.fc; o.fill(new Path2D(B.ce));
     }); }
   var branches = [{x: BR.x, y: BR.y, len: BR.len, ang: 0.1, ph: 0, spr: branchSprite(BR.len, 11)}];
   if (!ph) branches.push({x: W + 12, y: -4, len: BR.len * 0.6, ang: Math.PI - 0.5, ph: 2, flip: true, spr: branchSprite(BR.len * 0.6, 29)});
@@ -24167,7 +24179,7 @@ ENGINES.japan = function (A, v, dk) {
     o.save(); o.clip(skyClip, 'evenodd'); o.clip(above1); o.clip(fuji); var gf = o.createLinearGradient(F.x - F.bw * 0.7, 0, F.x + F.bw * 0.8, 0);
     gf.addColorStop(0, dk ? 'rgba(190,190,255,0.08)' : 'rgba(255,255,255,0.14)'); gf.addColorStop(0.45, 'rgba(255,255,255,0)'); gf.addColorStop(0.6, 'rgba(20,30,80,0)'); gf.addColorStop(1, dk ? 'rgba(4,4,24,0.22)' : 'rgba(30,40,100,0.16)');
     o.fillStyle = gf; o.fillRect(-60, 0, W + 120, H); o.restore();
-    o.save(); o.clip(skyClip, 'evenodd'); o.clip(notF, 'evenodd'); o.clip(above1); sideFaces(HS.rg, H * 0.12, dk ? 'rgba(8,8,36,0.3)' : 'rgba(60,80,150,0.2)', dk ? 'rgba(150,150,220,0.1)' : 'rgba(255,255,255,0.22)'); o.restore();
+
     o.save(); o.clip(skyClip, 'evenodd'); o.clip(below1); var gh = o.createLinearGradient(0, H * 0.48, 0, HS.gy); gh.addColorStop(0, dk ? 'rgba(140,150,220,0.08)' : 'rgba(255,255,240,0.16)'); gh.addColorStop(1, dk ? 'rgba(4,6,24,0.16)' : 'rgba(30,70,60,0.12)'); o.fillStyle = gh; o.fillRect(-60, 0, W + 120, H);
     var rr = japan_rs(77); for (var x = -40; x < W + 40; x += (ph ? 9 : 13) * S) { var y0 = japan_yAt(f1, x) + 5 * S, y1 = japan_yAt(f2, x) + 6 * S; if (y1 < y0 + 4 * S) continue; var y = y0 + rr() * (y1 - y0), r = (3 + rr() * 2.4) * S * (0.7 + 0.5 * (y - y0) / Math.max(1, y1 - y0));
       o.fillStyle = dk ? 'rgba(6,8,28,0.18)' : 'rgba(30,70,60,0.18)'; o.beginPath(); o.ellipse(x + r * 0.35, y + r * 0.2, r * 1.2, r * 0.85, 0, 0, 7); o.ellipse(x - r * 0.9, y + r * 0.45, r * 0.8, r * 0.6, 0, 0, 7); o.fill();
@@ -24241,7 +24253,7 @@ ENGINES.japan = function (A, v, dk) {
         ca.save(); ca.globalCompositeOperation = 'lighter'; japan_dot(ca, glowM, M[0], my, M[2] * 4, 0.55 + 0.05 * Math.sin(tt * 0.6)); ca.restore();
         ca.drawImage(moonSpr, M[0] - moonSpr.w / 2, my - moonSpr.h / 2, moonSpr.w, moonSpr.h); }
       if (glowK > 0) { ca.save(); ca.clip(aboveHills); ca.globalAlpha = glowK * (dk ? 0.42 : 0.55); var gg = ca.createLinearGradient(0, F.top, 0, F.ys + F.hf * 0.16); gg.addColorStop(0, 'rgba(255,120,150,0.75)'); gg.addColorStop(0.5, 'rgba(255,150,170,0.5)'); gg.addColorStop(1, 'rgba(255,190,200,0.15)'); ca.fillStyle = gg; ca.fill(snow); ca.globalAlpha = glowK * (dk ? 0.14 : 0.18); ca.fillStyle = '#F08AA6'; ca.fill(fuji); ca.restore(); }
-      clouds.forEach(function (c) { ca.drawImage(CLD, c.x - 120 * c.s, c.y - 28 * c.s, 240 * c.s, 56 * c.s); });
+      clouds.forEach(function (c, i) { ca.drawImage(CLDS[i % 2], c.x - 130 * c.s, c.y - 37 * c.s, 260 * c.s, 74 * c.s); });
       ca.restore();
       cranes.forEach(function (c) { var y = c.y + Math.sin(c.x * 0.01 + c.ph) * 10 * S, fl = Math.sin(tt * 4.2 + c.ph); japan_crane(ca, c.x, y, c.s, fl, dk); });
       deco(ca, pagSpr); if (dk) pagLights.forEach(function (l) { ca.save(); ca.globalCompositeOperation = 'lighter'; japan_dot(ca, lanG, l[0], l[1], l[2], 0.45 + 0.1 * flick(tt, 3)); ca.restore(); });
