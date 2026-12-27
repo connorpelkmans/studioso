@@ -4805,7 +4805,7 @@ html :is(.tl-controls.f-title,.pview-tabs + .tl-controls:has(> .segb)) > h2{flex
 #view .cf-row + *{margin-top:12px}
 @media (max-width:639px){#view .pview-tabs + .view-head + :is(.course-list,.empty),#view .pview-tabs.ph-solo + :is(.empty,.grp-list,.cr,.gp){margin-top:12px}}
 /* Crunch's title sits at the top of its row (the range toggle beside it is taller) */
-@media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:-12px}
+@media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:0}
 .pview-tabs + .cr > .cr-head + *{margin-top:4px}}
 @media (max-width:600px){.pview-tabs + .cr > .cr-head + *{margin-top:4px}}
 .pview-tabs + .cr,.cr{gap:12px}
@@ -10819,12 +10819,19 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 /* Header buttons in the colour band stay clickable all the way down: the title block below overlaps them */
 .g2-band .row-actions,.g2-band .row-actions > *{position:relative;z-index:4}
 
-/* Crunch: the Next 6 Weeks / Whole Term switch sits beside the view tabs; the content starts the same distance below the tabs as Due Dates */
+/* Crunch: the Next 6 Weeks / Whole Term switch sits beside the view tabs, its bottom edge level with theirs (the tabs have 16px below
+   them), and the content starts that same 16px below the tabs, as on Due Dates and Schedule */
 @media (min-width:760px){
   #view > .pview-tabs + .cr{position:relative}
-  #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;top:-59px;margin:0!important;padding:0;min-height:0}
+  #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;bottom:calc(100% + 16px);margin:0!important;padding:0;min-height:0}
   #view > .pview-tabs + .cr > .cr-head > .cr2-range{margin:0!important}
-  #view > .pview-tabs + .cr > .cr2-top{margin-top:5px}
+  #view > .pview-tabs + .cr > .cr-head + *{margin-top:0}
+  #view > .pview-tabs + .cr > .cr-over + .cr2-top{margin-top:4px}
+}
+/* large text just after the side menu appears: there isn't room for both on one line, so the switch takes its own row */
+@media (min-width:980px) and (max-width:1099px){
+  html:is([data-ts="l"],[data-ts="xl"]) #view > .pview-tabs + .cr > .cr-head{position:static}
+  html:is([data-ts="l"],[data-ts="xl"]) #view > .pview-tabs + .cr > .cr-head + *{margin-top:4px}
 }
 
 /* Write Your Own Quiz */
