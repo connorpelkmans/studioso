@@ -688,7 +688,7 @@
    },
    {
     "front": "How does the ear code pitch and loudness?",
-    "back": "Frequency corresponds to pitch and amplitude to loudness. Sound vibrations move fluid in the cochlea, bending hair cells on the basilar membrane, which transduce the motion into neural signals."
+    "back": "Sound vibrations move fluid in the cochlea, bending hair cells on the basilar membrane, which transduce the motion into neural signals. Pitch (frequency) is coded by which place on the basilar membrane vibrates most (place theory, best for high pitches) and by the timing of neural firing (frequency theory, best for low pitches). Loudness (amplitude) is coded by how fast neurons fire and how many are active."
    },
    {
     "front": "What is the gate control theory of pain?",
