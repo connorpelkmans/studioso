@@ -119,7 +119,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await newDeck(page);
       const recLbl = () => page.textContent("#prReady .pr-tog:has(#prRecOn) b");
       // before this term's free presentation is claimed, every Rehearse tool is open on a talk, and nothing is counted yet
-      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/\bPro\b|free/i.test(await recLbl()), "free plan, nothing claimed yet: Record Me is on, with no badge");
+      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/Pro\b|free/i.test(await recLbl()), "free plan, nothing claimed yet: Record Me is on, with no badge");
       // the free presentation is told once on the Ready card, not on the Phone Remote
       ok(!/free/.test(await page.textContent('#prReady [data-act="pr-remote"]')) && (await page.textContent("#prReady")).match(/free presentation this term/g).length === 1, "the free presentation is said once on the Ready card: " + await page.textContent("#prReady .pr-free-note"));
       ok(await page.locator("dialog[open]").count() === 0 && await runs(page, "present") === 0, "nothing opens by itself, and nothing is counted before a run");
@@ -131,13 +131,13 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       const r1 = await page.evaluate(() => window.SBPRESENT.list()[0].runs[0]);
       ok(r1 && r1.free === true && (r1.tr || []).length > 0, "the run is marked free, with its transcript");
       ok(await page.locator(".pr-rv-peek").count() === 0 && /wpm|—/.test(await page.textContent(".pr-stats")) && /Filler words/.test(await page.textContent(".pr-stats")), "its pace and filler words show");
-      ok(!/\bPro\b/.test(await page.textContent(".pr-coach-btn")), "and Coach Feedback is open for it");
+      ok(!/Pro\b/.test(await page.textContent(".pr-coach-btn")), "and Coach Feedback is open for it");
       await page.click(".pr-coach-btn"); await page.waitForTimeout(300);
       ok(await proOpen(page) === 0, "tapping Coach Feedback on the free talk doesn't open the Pro sheet");
       await closeDlg(page);
       // unlimited runs on the free talk
       await page.click('#prStage [data-act="pr-again"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 15000}); await page.waitForTimeout(400);
-      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/\bPro\b/.test(await recLbl()), "the next run of the free talk: Record Me still on, no badge");
+      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/Pro\b/.test(await recLbl()), "the next run of the free talk: Record Me still on, no badge");
       ok(/Your free presentation this term: every Rehearse tool/.test(await page.textContent("#prReady .pr-free-note")), "the Ready card says it's the free presentation");
       await page.click('#prReady [data-act="pr-remote"]'); await page.waitForTimeout(300);
       ok(await proOpen(page) === 0, "the Phone Remote never needs Pro");
@@ -202,7 +202,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
     {
       const page = await open({pro: true});
       await newDeck(page);
-      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/free|\bPro\b/i.test(await page.textContent("#prReady .pr-tog:has(#prRecOn) b")), "Pro / the free weeks: Record Me is on, with no free count or badge");
+      ok(await page.evaluate(() => document.querySelector("#prRecOn").checked) && !/free|Pro\b/i.test(await page.textContent("#prReady .pr-tog:has(#prRecOn) b")), "Pro / the free weeks: Record Me is on, with no free count or badge");
       await runThrough(page);
       ok(await runs(page, "present") === 0 && !(await page.evaluate(() => { const r = window.SBPRESENT.list()[0].runs[0]; return r.trial || r.free; })) && await page.evaluate(() => window.SBPRESENT.free.claims().length) === 0, "Pro / the free weeks: nothing counted, no claim, no free mark");
       ok(!page.errs.length, "no page errors (present, Pro): " + page.errs.join(" | "));
@@ -274,7 +274,7 @@ const NOW = new Date(2026, 11, 8, 9, 0);
       await twoWay(page);
       const noTrial = await page.locator('#csPane [data-act="csy-trial"]').count() === 0 && !/Free Trial/.test(await page.textContent("#csPane"));
       await page.click('#csPane [data-cs-tab="choose"]'); await page.waitForTimeout(200);
-      ok(noTrial && !/\bPro\b/.test(await page.textContent("#csPane .cs-choose")), "Pro / the free weeks: no badge in the chooser, no free month, no trial note");
+      ok(noTrial && !/Pro\b/.test(await page.textContent("#csPane .cs-choose")), "Pro / the free weeks: no badge in the chooser, no free month, no trial note");
       ok(await page.evaluate(() => window.__srv.rpc.length) === 0, "and the free month isn't asked about");
       await page.ctx.close();
     }

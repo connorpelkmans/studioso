@@ -140,7 +140,7 @@ function fixesHtml(c){
 /* The dropdown under the tag: the figures behind it, then the ways to make room. It stays open through a fix, with the new numbers, and
    closes with the tag, Escape or a click anywhere else. It's a popover where the browser has them, so nothing around it clips it */
 const DD_POP = typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
-let ddOpen = false;
+let ddOpen = false, ddWatch = null;
 function ddHtml(c){
   const T = c.groups[c.tight], what = T.titles.length > 1 ? tr("cush.andMore", "{title} and {n} more", {title: T.titles[0], n: T.titles.length - 1}) : T.titles[0];
   const week = c.mins < 0 && window.SBGRADES && SBGRADES.weekLoad ? SBGRADES.weekLoad() : null, fixes = fixesHtml(c);
@@ -176,9 +176,12 @@ function ddShow(c){
   document.querySelectorAll(".cush-pill").forEach(e => e.setAttribute("aria-expanded", "true"));
   const d = document.getElementById("cushDd"); if (DD_POP) { try { d.showPopover(); } catch (e) {} }
   ddPlace();
+  // the rest of the page may still be settling (other notices are added or tucked away after this): stay under the tag as it moves
+  requestAnimationFrame(() => { if (ddOpen) ddPlace(); });
+  if (!ddWatch && typeof ResizeObserver === "function") { ddWatch = new ResizeObserver(() => { if (ddOpen) ddPlace(); }); ddWatch.observe(document.getElementById("view")); }
 }
 function ddClose(focus){
-  ddOpen = false;
+  ddOpen = false; if (ddWatch) { ddWatch.disconnect(); ddWatch = null; }
   const d = document.getElementById("cushDd"); if (d) d.remove();
   document.querySelectorAll(".cush-pill").forEach(e => e.setAttribute("aria-expanded", "false"));
   const p = focus && ddPill(); if (p) p.focus();

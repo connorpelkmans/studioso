@@ -321,7 +321,7 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
   ok(await lp.evaluate(() => StudyboardPlan.runsLeft("writing")) === 0, "Use It Here opens the whole Studio on this paper");
   ok(await lp.evaluate(() => SBWRITE.freeNote()) === null, "once it's used, Today's Plan stops offering it");
   await act(lp, "edit-task", "t1"); await lp.waitForSelector('#dlg[open] [data-act="ws-open"]');
-  ok(!/\bPro\b|free this term/i.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "the paper's button has no badge any more");
+  ok(!/Pro\b|free this term/i.test(await lp.textContent('#dlg[open] [data-act="ws-open"]')), "the paper's button has no badge any more");
   await lp.click('#dlg[open] [data-act="ws-open"]'); await lp.waitForSelector("#dlg[open] .ws-tabs", {timeout: 8000});
   ok(await lp.locator("#askDlg[open]").count() === 0, "and it opens again without asking, as often as they like");
   // a second paper this term: Pro

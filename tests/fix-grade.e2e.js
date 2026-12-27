@@ -88,7 +88,7 @@ const SEED = o => ({v: 2, updated: 1, settings: Object.assign({grades: {prompt: 
       await goCourse(page, "c1", "grades");
       const btn = page.locator('.gr-card [data-act="fix-grade"][data-id="c1"]');
       ok(await btn.count() === 1, "a course under its goal shows Fix This Grade on its Grades tab");
-      ok(!/\bPro\b|free/i.test(await btn.textContent()), "in the free weeks it has no PRO badge and no count");
+      ok(!/Pro\b|free/i.test(await btn.textContent()), "in the free weeks it has no PRO badge and no count");
       await goCourse(page, "c2", "grades");
       ok(await page.locator('[data-act="fix-grade"]').count() === 0, "a course above its goal doesn't");
       await goCourse(page, "c1", "grades");

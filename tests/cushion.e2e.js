@@ -110,6 +110,11 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           await page.locator('.cush-dd [data-act="cush-add"]').click(); await page.waitForTimeout(500);
           const n2 = await page.evaluate(() => [...document.querySelectorAll(".cush-dd .cush-dd-n dd")].map(x => x.textContent));
           ok((await cush()).mins > m0 && n2.length === 3 && n2[1] !== dd.nums[1], `${w}px dropdown: adding time today updates it: ` + JSON.stringify([dd.nums, n2]));
+          const gap = () => page.evaluate(() => { const d = document.getElementById("cushDd"), p = [...document.querySelectorAll(".cush-pill")].find(e => e.getClientRects().length); return d && p ? Math.round(d.getBoundingClientRect().top - p.getBoundingClientRect().bottom) : null; });
+          await page.evaluate(() => window.__sbSync.render()); await page.waitForTimeout(250);
+          const g1 = await gap(); await page.evaluate(() => { const x = document.createElement("div"); x.id = "tmpPush"; x.style.height = "90px"; document.getElementById("view").prepend(x); }); await page.waitForTimeout(200);
+          const g2 = await gap(); await page.evaluate(() => document.getElementById("tmpPush").remove()); await page.waitForTimeout(200);
+          ok([g1, g2, await gap()].every(g => g >= 0 && g <= 12), `${w}px dropdown: it stays under the pill when the page redraws or moves: ` + JSON.stringify([g1, g2]));
           await page.locator("#toastUndo").click(); await page.waitForTimeout(500);
           ok((await cush()).mins === m0, `${w}px dropdown: Undo puts it back`);
           if (await page.locator(".cush-dd").count()) { await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(150); }

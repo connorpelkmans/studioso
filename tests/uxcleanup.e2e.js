@@ -97,7 +97,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       await page.click('.rv-quiz .rv-peek[data-act="qz-open"]'); await page.waitForSelector(".qzd-q");
       ok(await page.locator(".qzd-q").count() >= 2 && /Cell Quiz/.test(await page.textContent(".deck-head h2")), "tapping a quiz shows its questions: " + await page.locator(".qzd-q").count());
       await page.click('[data-act="qz-back"]'); await page.waitForSelector(".rv-quiz");
-      await page.click('.rv-quiz [data-act="qz-archive"]'); await page.waitForTimeout(250);
+      // on phones Archive is in the card's "…" menu
+      if (W < 600) { await page.click(".rv-quiz .rv-dots"); await page.locator(".feel-menu [role=menuitem]", {hasText: "Archive"}).click(); } else await page.click('.rv-quiz [data-act="qz-archive"]');
+      await page.waitForTimeout(250);
       ok(await page.locator(".rv-quiz").count() === 0 && /1/.test(await page.textContent('[data-act="qz-arch-open"]')), "Archive puts the quiz away, counted on the Archived button");
       await page.click('[data-act="qz-arch-open"]'); await page.click('#dlg [data-act="qz-unarchive"]'); await page.waitForTimeout(250);
       await page.evaluate(() => { const d = document.querySelector("#dlg"); if (d.open) d.close(); }); await page.waitForTimeout(150);

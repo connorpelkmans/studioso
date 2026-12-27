@@ -113,7 +113,7 @@ const REPLY = {summary: "The thesis is clear and the essay is well organized, bu
   // the task sheet: the stage line and Check Against Rubric
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .tv");
   ok((await txt(page, "#dlg[open] .ws-tsk-l")) === "Draft: 176 of 1,200 words", "the task sheet has the stage in one line");
-  ok(await page.locator('#dlg[open] .tv-tools [data-act="rb-check"]').count() === 1 && !/\bPro\b|free/i.test(await page.textContent('#dlg[open] [data-act="rb-check"]')), "and Check Against Rubric (a rubric is in its notes)");
+  ok(await page.locator('#dlg[open] .tv-tools [data-act="rb-check"]').count() === 1 && !/Pro\b|free/i.test(await page.textContent('#dlg[open] [data-act="rb-check"]')), "and Check Against Rubric (a rubric is in its notes)");
   await act(page, "edit-task", "t2"); await page.waitForTimeout(300);
   ok(await page.locator('#dlg[open] [data-act="rb-check"]').count() === 0, "no rubric found: no Check Against Rubric button");
   await act(page, "edit-task", "t1"); await page.waitForSelector("#dlg[open] .ws-tsk-l");

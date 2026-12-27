@@ -127,7 +127,7 @@ const SEED = () => ({v: 2, updated: 1, notes: [], settings: {},
       await act("pdr-task", "t1"); await page.waitForSelector(".pdr-tv span[data-i]", {timeout: 20000}); await page.waitForTimeout(400);
       const L = await page.evaluate(() => {
         const sp = [...document.querySelectorAll(".pdr-tv-p span[data-i]")].find(s => s.textContent.length > 20);
-        const lbl = sel => [...document.querySelectorAll(sel)].map(b => b.textContent.replace(/\bPro\b/g, "").trim());
+        const lbl = sel => [...document.querySelectorAll(sel)].map(b => b.textContent.replace(/Pro$/, "").trim());
         return {fs: parseFloat(getComputedStyle(sp).fontSize), docW: document.documentElement.scrollWidth, pagesW: document.querySelector("#pdrPages").scrollWidth, boxW: document.querySelector("#pdrPages").clientWidth,
           modes: lbl(".pdr-modes > button"), ai: lbl(".pdr-ai .ai-btn"), free: (document.querySelector(".pdr-sheet").textContent.match(/free this term/gi) || []).length};
       });
