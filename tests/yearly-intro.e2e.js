@@ -181,7 +181,8 @@ const cfgWith = prices => ({rows: {paywall: true, prices: Object.assign({monthly
       // the last day: the price is still on, but the charge can't wait (under the checkout's 48 hours), so nothing says it does
       {
         const {ctx, page} = await welcome(ON, 0.8, {start: Date.now() - 13 * 864e5});
-        await page.waitForFunction(() => /end tomorrow, and so does your welcome price/.test(document.body.innerText), null, {timeout: 15000});
+        const ends = new Date(Date.now() + 0.8 * 864e5).toDateString() === new Date().toDateString() ? "today" : "tomorrow";
+        await page.waitForFunction(d => document.body.innerText.includes(`end ${d}, and so does your welcome price`), ends, {timeout: 15000});
         await page.evaluate(() => StudyboardPlan.openSheet("")); await page.waitForSelector(".plan-sheet .plan-prices");
         const t = await page.evaluate(() => ({tile: document.querySelector('.plan-price[data-id="yearly"]').innerText.replace(/\s+/g, " "), fine: document.querySelector(".plan-fine").textContent}));
         ok(/Welcome Price/.test(t.tile) && /\$39\.99 \/ first year/.test(t.tile) && !/Nothing to pay/.test(t.tile) && !/nothing is charged/.test(t.fine), "on the last day: the last-day note names the welcome price, and nothing promises a later charge: " + t.tile);
