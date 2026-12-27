@@ -19,9 +19,9 @@
 .pr-stamp.good{border-color:var(--leaf,#2E9E5B);color:color-mix(in srgb,var(--leaf,#2E9E5B) 85%,var(--ink))}
 .pr-stamp{font-size:.74rem}
 @media (prefers-reduced-motion:reduce){.pr-peek .pr-sh{transition:none}.rv-pres:hover .pr-sh.s1{transform:translateY(11px)}.rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}.rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}}
-html[data-motion="static"] .rv-pres:hover .pr-sh.s1{transform:translateY(11px)}
-html[data-motion="static"] .rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}
-html[data-motion="static"] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}
+html[data-mo-static] .rv-pres:hover .pr-sh.s1{transform:translateY(11px)}
+html[data-mo-static] .rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}
+html[data-mo-static] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}
 
 /* ---------- the setup sheet ---------- */
 .pr-sheet{width:min(620px,100%)}
@@ -531,7 +531,7 @@ button.pr-stat{cursor:pointer}
 .rv-pres .rv-stamp{transition:transform var(--mo-4) cubic-bezier(.2,.8,.2,1)}
 .rv-pres:hover .rv-stamp{transform:scale(1.06)}
 @media (prefers-reduced-motion:reduce){.rv-pres .pr-scr,.rv-pres .rv-stamp{transition:none}.rv-pres:hover .pr-scr,.rv-pres:hover .rv-stamp{transform:none}}
-html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv-pres:hover .rv-stamp{transform:none}
+html[data-mo-static] .rv-pres:hover .pr-scr,html[data-mo-static] .rv-pres:hover .rv-stamp{transform:none}
 /* ---- light stage (generated) ---- */
 /* The practice stage in light mode (pr-day, set from the app's theme in 99-present.js): every dark surface and light text of the
    stage swapped for the app's own light colours. Slides, and the chips and buttons laid over a slide or video, keep their look.
@@ -539,7 +539,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day{color-scheme:light}
 .pr-stage.pr-day .pr-card .pr-step,.pr-stage.pr-day .pr-th.on .pr-th-t{color:var(--ink)}
 .pr-stage.pr-day .pr-frame{box-shadow:0 18px 44px rgba(20,30,50,.18)}
-.pr-stage.pr-day :is(.pr-plan-btn,.pr-plan .btn,.pr-card .btn){color:var(--ink)}
+.pr-stage.pr-day .pr-plan-btn:not(._),.pr-stage.pr-day .pr-plan .btn,.pr-stage.pr-day .pr-card .btn{color:var(--ink)}
 /* (the coloured Plan button stays coloured: placed after the generated rules for buttons) */
 .pr-stage.pr-day{background:var(--bg,#F3F6FB);color:var(--ink)}
 .pr-stage.pr-day .pr-clock span{color:var(--muted)}

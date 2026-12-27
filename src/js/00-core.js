@@ -36,8 +36,14 @@ if (!window.requestIdleCallback) {
    element on the page: six to eight times on each change of tab, and again at every blink of the companion. Don't bring one back: add a
    line here and use body:is(.f-name,#_) (the part after the comma matches nothing; it keeps the rule as strong as an id was). */
 (() => {
-  const D = document, H = D.documentElement, id = x => D.getElementById(x), cls = n => D.getElementsByClassName(n);
-  const accs = cls("acc-chip"), sess = cls("sess-head"), live = cls("ai-live-bar"), pde = cls("pde-panel");
+  const D = document, H = D.documentElement, id = x => D.getElementById(x);
+  // The few elements some flags look for, found again only when something was added, taken out or given one of these classes:
+  // looking through the whole page on every small change (each frame of an animation) was felt with a full board on a slow computer
+  let accs = [], sess = [], live = [], pde = [], had = new Set(), stale = true;
+  const SEEK = [["acc-chip", a => { accs = a; }], ["sess-head", a => { sess = a; }], ["ai-live-bar", a => { live = a; }], ["pde-panel", a => { pde = a; }]], SEEK_Q = SEEK.map(x => "." + x[0]).join(",");
+  const seek = () => { stale = false; const all = [...D.querySelectorAll(SEEK_Q)]; had = new Set(all); SEEK.forEach(([n, put]) => put(all.filter(e => e.classList.contains(n)))); };
+  const elIn = l => { for (const n of l) if (n.nodeType === 1) return true; return false; };
+  const seen = list => { for (const m of list) { if (stale) return; if (m.type === "childList" ? elIn(m.addedNodes) || elIn(m.removedNodes) : m.attributeName === "class" && (had.has(m.target) || SEEK.some(x => m.target.classList.contains(x[0])))) stale = true; } };
   const toast = () => { const t = id("toast"); return t && t.classList.contains("show") ? t : null; };
   const FLAGS = [
     ["f-toast", 3, () => !!toast()], ["f-toast-pg", 1, () => { const t = toast(); return !!t && t.parentNode === D.body; }],
@@ -52,7 +58,9 @@ if (!window.requestIdleCallback) {
   ];
   const set = (el, n, on) => { if (el && el.classList.contains(n) !== on) el.classList.toggle(n, on); };
   const holds = (v, n) => { for (const c of v.children) if (c.classList.contains(n)) return true; return false; };
-  const look = () => {
+  const look = list => {
+    if (Array.isArray(list)) seen(list); else stale = true;
+    if (stale) seek();
     FLAGS.forEach(([n, at, f]) => { const on = f(); if (at & 1) set(H, n, on); if (at & 2) set(D.body, n, on); });
     const v = id("view"); if (v) { set(v, "f-flip", holds(v, "flip-cs")); set(v, "f-qcard", holds(v, "q-card")); }   // (#view:has(> ...) before)
   };

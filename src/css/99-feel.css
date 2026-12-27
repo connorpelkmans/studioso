@@ -9,8 +9,8 @@
    (:where keeps these at no weight, so any button with motion of its own keeps it.) */
 :where(html:not([data-motion="static"])) :where(.btn,.icon-btn,.fab,.pomo-btn){transition:transform var(--mo-1) var(--mo-ease),background-color var(--mo-2) var(--mo-ease),border-color var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
 @media (hover:hover){
-  html:not([data-motion="static"]) :is(.btn,.icon-btn,.fab,.pomo-btn):not([disabled]):not([data-sortable] > [data-sort-id] > button):active{transform:scale(.97)}
-  html[data-motion="static"] :is(.btn,.icon-btn,.fab,.pomo-btn):not([disabled]):active{filter:brightness(.94)}
+  html:not([data-motion="static"]) .btn:not([disabled]):not([data-sortable] > [data-sort-id] > button):active,html:not([data-motion="static"]) .icon-btn:not([disabled]):not([data-sortable] > [data-sort-id] > button):active,html:not([data-motion="static"]) .fab:not([disabled]):not([data-sortable] > [data-sort-id] > button):active,html:not([data-motion="static"]) .pomo-btn:not([disabled]):not([data-sortable] > [data-sort-id] > button):active{transform:scale(.97)}
+  html[data-mo-static] .btn:not([disabled]):active,html[data-mo-static] .icon-btn:not([disabled]):active,html[data-mo-static] .fab:not([disabled]):active,html[data-mo-static] .pomo-btn:not([disabled]):active{filter:brightness(.94)}
 }
 
 /* The app's own controls aren't text to select: dragging across the menu or a row of buttons (or Select All) no longer
@@ -36,7 +36,7 @@ html:not([data-motion="static"]) .feel-menu{animation:sm-pop var(--mo-2) var(--m
 
 /* Phones: a task row follows the finger sideways; what the swipe will do shows in the space it leaves */
 @media (max-width:639px){
-  #view :is(li.plan-row,li.task){touch-action:pan-y}
+  #view li.plan-row,#view li.task{touch-action:pan-y}
   dialog .sheet-head{touch-action:none}
 }
 .feel-swiping{position:relative;z-index:1;will-change:transform}
@@ -56,7 +56,7 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 
 /* Phones: the smallest text (the tab bar's labels, the date under the name) is never under 11 points */
 @media (max-width:639px){
-  #todayLabel :is(.wd,.md,.nd-sd){font-size:max(11px,1em)}
+  #todayLabel .wd,#todayLabel .md,#todayLabel .nd-sd{font-size:max(11px,1em)}
 }
 @media (min-width:390px) and (max-width:639px){
   html nav.tabs .in button{font-size:max(11px,.62rem)!important}
@@ -67,7 +67,7 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 /* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs (boardRowFit, 01-calendar.js) they take the
    line under them, at the right, instead of sitting on top of the second tab */
 @media (min-width:640px){
-  #view > .bview-row.pg-below:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+  #view > .bview-row.pg-below:has(> .pg-tabs) > .bv-hours,#view > .bview-row.pg-below:has(> .pg-tabs) > .board-ctl{position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 }
 /* The strip of page that showed under and around the floating tab bar is softened, so half-seen rows don't read as controls */
 @media (min-width:640px) and (max-width:979px){

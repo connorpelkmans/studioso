@@ -325,6 +325,15 @@ const SFX = (() => {
       if (lastAt[key] && now - lastAt[key] < gap) return false; lastAt[key] = now;
       if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const P = nat(); if (P) return natPlay(P, name, opts || {});
+      // The very first sound starts the sound system, which can take a slow computer a tenth of a second: what was just clicked is
+      // drawn first (Chrome and Edge; Safari only lets a sound start in the click itself)
+      if (!AC && LATER) { requestAnimationFrame(() => setTimeout(() => { try { playOn(name, opts); } catch (e) {} }, 0)); return true; }
+      return playOn(name, opts);
+    } catch (e) { return false; }
+  }
+  const LATER = (() => { try { return !!(navigator.userAgentData && navigator.userAgentData.brands.some(b => b.brand === "Chromium")); } catch (e) { return false; } })();
+  function playOn(name, opts){
+    try {
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
       // the sound system still starting (its first sound, or after it was put to sleep): played once it runs, if that's soon

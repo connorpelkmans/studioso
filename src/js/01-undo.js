@@ -78,6 +78,7 @@ function setItem(kind, id, obj, record){
     }
     m[id] = n;
   }
+  memoClear();
   lateMark(kind, id);
   queueWrite(kind, id, obj === null ? null : m[id]);
   if (kind === "note" && id === noteEditing) noteBoxSync();

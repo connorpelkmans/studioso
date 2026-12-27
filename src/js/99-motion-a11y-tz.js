@@ -58,6 +58,8 @@
   function emit(force){
     const lv = level(), sig = [lv, live(), frameMs(), dprScale(), effPref(), gov].join("|");
     root.dataset.motion = lv;
+    // (each as an attribute of its own: a rule for html[data-mo-static] is passed over at once by every element while it isn't set)
+    root.toggleAttribute("data-mo-static", lv === "static"); root.toggleAttribute("data-mo-calm", lv === "calm");
     if (sig === lastSig && !force) return;
     lastSig = sig;
     document.querySelectorAll("[data-anim-status]").forEach(el => { el.textContent = statusText(); });
@@ -147,7 +149,8 @@
     const weekday = s => new Date(dn(s) * 864e5).getUTCDay();
     const mondayOf = s => addDays(s, -((weekday(s) + 6) % 7));
     const fmts = {};
-    const valid = tz => { try { return typeof tz === "string" && tz.length < 64 && !!new Intl.DateTimeFormat("en-US", {timeZone: tz}); } catch (e) { return false; } };
+    // (asked for on every school-day lookup; making a formatter each time is slow, and the answer for a zone doesn't change)
+    const known = {}, valid = tz => { if (typeof tz !== "string" || tz.length >= 64) return false; if (Object.prototype.hasOwnProperty.call(known, tz)) return known[tz]; let ok = false; try { ok = !!new Intl.DateTimeFormat("en-US", {timeZone: tz}); } catch (e) {} return known[tz] = ok; };
     const partsIn = (tz, ms) => { const f = fmts[tz] || (fmts[tz] = new Intl.DateTimeFormat("en-US", {timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"})); const o = {}; f.formatToParts(new Date(ms)).forEach(x => { o[x.type] = x.value; }); return o; };
     const wallIn = (ms, tz) => { if (!valid(tz) || !isFinite(ms)) return null; const o = partsIn(tz, ms); return {date: o.year + "-" + o.month + "-" + o.day, time: p2(+o.hour % 24) + ":" + o.minute}; };
     const wallOfIso = (s, tz) => { if (isDate(s)) return {date: s, time: ""}; const ms = Date.parse(s); return isNaN(ms) ? null : wallIn(ms, tz); };

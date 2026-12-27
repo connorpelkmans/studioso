@@ -94,10 +94,10 @@
   .rv-hero>.rv-cacts{grid-area:a;justify-self:end;gap:8px}
 }
 @media (prefers-reduced-motion:reduce){.rv-card,.rv-fan .face.rv-f,.rv-board,.rv-stamp{transition:none}.rv-card:hover{translate:none}.rv-deck:hover .rv-f1{transform:translateY(11px)}.rv-deck:hover .rv-f2{transform:translate(12px,15px) rotate(4deg)}.rv-deck:hover .rv-f3{transform:translate(-14px,17px) rotate(-6deg)}.rv-quiz:hover .rv-board{transform:none;rotate:-3deg}.rv-quiz:hover .rv-stamp{transform:none}}
-html[data-motion="static"] .rv-card,html[data-motion="static"] .rv-fan .face.rv-f,html[data-motion="static"] .rv-board,html[data-motion="static"] .rv-stamp{transition:none}
-html[data-motion="static"] .rv-card:hover{translate:none}
-html[data-motion="static"] .rv-deck:hover .rv-f1{transform:translateY(11px)}
-html[data-motion="static"] .rv-deck:hover .rv-f2{transform:translate(12px,15px) rotate(4deg)}
-html[data-motion="static"] .rv-deck:hover .rv-f3{transform:translate(-14px,17px) rotate(-6deg)}
-html[data-motion="static"] .rv-quiz:hover .rv-board{transform:none;rotate:-3deg}
-html[data-motion="static"] .rv-quiz:hover .rv-stamp{transform:none}
+html[data-mo-static] .rv-card,html[data-mo-static] .rv-fan .face.rv-f,html[data-mo-static] .rv-board,html[data-mo-static] .rv-stamp{transition:none}
+html[data-mo-static] .rv-card:hover{translate:none}
+html[data-mo-static] .rv-deck:hover .rv-f1{transform:translateY(11px)}
+html[data-mo-static] .rv-deck:hover .rv-f2{transform:translate(12px,15px) rotate(4deg)}
+html[data-mo-static] .rv-deck:hover .rv-f3{transform:translate(-14px,17px) rotate(-6deg)}
+html[data-mo-static] .rv-quiz:hover .rv-board{transform:none;rotate:-3deg}
+html[data-mo-static] .rv-quiz:hover .rv-stamp{transform:none}

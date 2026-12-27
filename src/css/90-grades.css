@@ -76,21 +76,21 @@ html :is(.tl-controls.f-title,.pview-tabs + .tl-controls:has(> .segb)) > h2{flex
 .pview-tabs + .view-head > .btn,.pview-tabs + .gp > .view-head > .btn{margin-block:-20px}
 /* on phones the title is hidden (.ph-dup), so there is nothing to centre on */
 @media (max-width:639px){.pview-tabs + .view-head:has(> h2.ph-dup) > .btn,.pview-tabs + .gp > .view-head:has(> h2.ph-dup) > .btn{margin-block:0}}
-.pview-tabs + .view-head + :is(.course-list,.empty){margin-top:16px}
+.pview-tabs + .view-head + .course-list,.pview-tabs + .view-head + .empty{margin-top:16px}
 /* the gap between rows of course cards matches the gap between the tabs and the first card */
 @media (min-width:640px){#view .course-list{row-gap:16px}}
 .pview-tabs + .gp > .view-head + *{margin-top:4px}
 /* Timeline, Schedule and Crunch too */
 .pview-tabs + .view-head,.pview-tabs + .tl-controls{row-gap:16px}
 /* Every tab's page starts at the same height on a computer */
-@media (min-width:640px){#view > :is(.tl-controls,.view-head):first-child{margin-top:0}}
+@media (min-width:640px){#view > .tl-controls:first-child,#view > .view-head:first-child{margin-top:0}}
 /* One rhythm on every page */
-#view :is(.view-head,.tl-controls):has(+ .cf-chips){margin-bottom:12px}
+#view .view-head:has(+ .cf-chips),#view .tl-controls:has(+ .cf-chips){margin-bottom:12px}
 #view .cf-chips{margin-top:0;margin-bottom:0}
 #view .cf-chips + *{margin-top:10px}
 #view .mini + .cf-chips{margin-top:6px}
 #view .cf-row + *{margin-top:12px}
-@media (max-width:639px){#view .pview-tabs + .view-head + :is(.course-list,.empty),#view .pview-tabs.ph-solo + :is(.empty,.grp-list,.cr,.gp){margin-top:12px}}
+@media (max-width:639px){#view .pview-tabs + .view-head + .course-list,#view .pview-tabs + .view-head + .empty,#view .pview-tabs.ph-solo + .empty,#view .pview-tabs.ph-solo + .grp-list,#view .pview-tabs.ph-solo + .cr,#view .pview-tabs.ph-solo + .gp{margin-top:12px}}
 /* Crunch's title sits at the top of its row (the range toggle beside it is taller) */
 @media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:-12px}
 .pview-tabs + .cr > .cr-head + *{margin-top:4px}}

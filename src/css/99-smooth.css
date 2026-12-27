@@ -45,7 +45,7 @@ html:not([data-motion="static"]) .sb-dd,html:not([data-motion="static"]) .cs-men
 html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .22s var(--sm-ease) backwards}
 /* Buttons answer a tap right away */
 /* …but not a button that fills a reorderable card (a group card): shrinking it alone pulls the content in from the card's rounded edge, so the corners look square while the press waits to lift */
-@media (hover:none){html:not([data-motion="static"]) :is(button,.btn):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
+@media (hover:none){html:not([data-motion="static"]) :where(button):not(._):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active,html:not([data-motion="static"]) .btn:not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
 /* a deck, quiz or presentation card's picture is a button that fills the top of the card: shrinking it alone showed its square
    corners inside the card's rounded frame, so the whole card gives a little instead */
 @media (hover:none){html:not([data-motion="static"]) .rv-card:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease,transform var(--mo-1) ease}}
@@ -59,13 +59,13 @@ html.sc-on #view :is(h2,h3,h4,.fsec,.fsec .n,.grp-sec > h3,.hint,.hint-line,.emp
 html.sc-on #view :is(.fsec svg){filter:drop-shadow(0 0 3px var(--paper))}
 
 /* Selecting a tab or a choice: no tap flash, the highlight fades in and the icon lifts a touch */
-html:not([data-motion="static"]) :is(button,.btn,[role=button],[role=tab],summary){-webkit-tap-highlight-color:transparent}
+html:not([data-motion="static"]) :where(button):not(._),html:not([data-motion="static"]) .btn,html:not([data-motion="static"]) [role=button],html:not([data-motion="static"]) [role=tab],html:not([data-motion="static"]) :where(summary):not(._){-webkit-tap-highlight-color:transparent}
 html:not([data-motion="static"]) nav.tabs .in button{transition:background-color var(--mo-4) var(--sm-ease),color var(--mo-3) ease,box-shadow var(--mo-4) var(--sm-ease),transform var(--mo-2) var(--sm-ease)!important}
 html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform var(--mo-4) var(--sm-ease),color var(--mo-3) ease}
 html:not([data-motion="static"]) nav.tabs .in button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 @media (hover:none){html:not([data-motion="static"]) nav.tabs .in button:active svg{opacity:.55}}
 html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform var(--mo-4) var(--sm-ease),color var(--mo-3) ease,opacity var(--mo-1) ease}
-html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=tab],button[aria-pressed],button[aria-selected]){transition:background-color var(--mo-3) var(--sm-ease),color var(--mo-3) ease,border-color var(--mo-3) ease,box-shadow var(--mo-3) var(--sm-ease)}
+html:not([data-motion="static"]) .segb button,html:not([data-motion="static"]) .chip:not(_),html:not([data-motion="static"]) .ui-chip:not(_),html:not([data-motion="static"]) .cf-pick:not(_),html:not([data-motion="static"]) [role=tab]:not(_),html:not([data-motion="static"]) button[aria-pressed],html:not([data-motion="static"]) button[aria-selected]{transition:background-color var(--mo-3) var(--sm-ease),color var(--mo-3) ease,border-color var(--mo-3) ease,box-shadow var(--mo-3) var(--sm-ease)}
 
 /* Text-only buttons: the label sits a hair lower so it looks centred in the pill */
 .btn:not(.small):not(:has(svg)):not(.icon-btn){padding-top:11px;padding-bottom:9px}
@@ -90,8 +90,8 @@ html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=
 }
 /* The main button on a coloured page band (a deck's or a course's header): the primary-button glow layer painted it solid white
    under white text in dark mode. It's a white pill with dark text in every mode, so it stays the one that stands out. */
-html #view :is(.g2-head .g2-band .btn.primary, .c2-head .g2-band .btn.primary){color:color-mix(in srgb,var(--c,var(--accent)) 52%,#000)!important;border-color:#fff}
-html #view :is(.g2-head .g2-band .btn.primary, .c2-head .g2-band .btn.primary)::before{background:#fff;opacity:1}
+html #view .g2-head .g2-band .btn.primary,html #view .c2-head .g2-band .btn.primary{color:color-mix(in srgb,var(--c,var(--accent)) 52%,#000)!important;border-color:#fff}
+html #view .g2-head .g2-band .btn.primary::before,html #view .c2-head .g2-band .btn.primary::before{background:#fff;opacity:1}
 
 /* At rest, every card in Review (decks, quizzes, concept maps, Writing), every course card and every study group's card has the same faint glow in its own
    colour, with an edge tinted to match: concept map and Writing cards have it in their own styles, the rest get it here */

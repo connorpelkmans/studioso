@@ -329,7 +329,7 @@
   const isXc = t => !!t && t.xc === true && hasWeight(t);
   const wOf = t => EFFW.has(t.id) ? EFFW.get(t.id).w : hasWeight(t) ? Number(t.weight) : null;
   function pointsShares(c){
-    const all = allTasks().filter(t => t.courseId === c.id && !t.prepFor && !isXc(t));
+    const all = tasksBy("courseId", c.id).filter(t => !t.prepFor && !isXc(t));
     if (all.some(t => hasWeight(t) && !weightGuessed(t))) return null;
     const pts = all.filter(t => ptsOf(t) > 0 && !bonusItem(t) && !excused(t));
     if (!pts.length || !(all.some(weightGuessed) || pts.length >= 3)) return null;
@@ -399,7 +399,7 @@
       const e = EFFW.get(t.id); if (!e || e.how !== "cat") return null;
       const k = cats.find(x => x.cat === e.cat);
       if (!k || k.by === "pts" || e.cat === "Final") return {w: e.w, est: false};
-      const its = allTasks().filter(x => x.courseId === c.id && !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
+      const its = tasksBy("courseId", c.id).filter(x => !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
       // Work that comes from the school site is the site's own list (and weights): it's exact, never an estimate
       if (lmsOf(t) || its.some(x => lmsOf(x))) return {w: e.w, est: false};
       const n = its.length, exp = expectedCount(its, termDates(c), todayISO(), Number(k.w) || 0);
@@ -427,10 +427,13 @@
   }
   // Items with no weight of their own in a course weighted item by item: said once, above the marks, with how they're counted
   const restNote = gr => `<div class="w-est-note gr-rest-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>${gr.rest === 1 ? "1 item has" : gr.rest + " items have"} no weight of ${gr.rest === 1 ? "its" : "their"} own.</b> Your other weights add up to ${fmtW(100 - gr.restW)}, so ${gr.rest === 1 ? "it counts for" : "they share"} the ${fmtW(gr.restW)} left${gr.rest === 1 ? "" : `, ${fmtW(gr.restW / gr.rest)} each`}. Tap an item to type in its real weight.</span></div>`;
-  function courseGrade(c, asOf, pretend){
+  // The parts of a course's grade that are the same for every day and pretend mark it's worked out for: its rules, its items and
+  // what each one counts for (EFFW). While a page is drawn they're found once per course (the grade trend asks for the grade
+  // after each mark in turn)
+  function gradeBase(c){
     const g = gradingOf(c), R = rulesOf(c), cats = catsOf(c);
-    const all0 = allTasks().filter(t => t.courseId === c.id && !t.prepFor), xcs = all0.filter(t => isXc(t) && !excused(t)), mine = all0.filter(t => !isXc(t));
-    allTasks().forEach(t => { if (t.courseId === c.id) EFFW.delete(t.id); });
+    const all = tasksBy("courseId", c.id), all0 = all.filter(t => !t.prepFor), xcs = all0.filter(t => isXc(t) && !excused(t)), mine = all0.filter(t => !isXc(t));
+    all.forEach(t => EFFW.delete(t.id));
     const share = cats.length ? null : pointsShares(c);
     if (share) share.forEach((w, id) => EFFW.set(id, {w, how: "pts"}));
     if (cats.length) catShares(cats, mine).forEach((v, id) => EFFW.set(id, v));
@@ -443,7 +446,27 @@
     // share left to give, so those marks stay listed but not counted until they have a weight.
     const rest = restOf(mine, share, cats, unw);
     rest.its.forEach(t => EFFW.set(t.id, {w: rest.w / rest.its.length, how: "rest", of: rest.w}));
-    const ts = mine.filter(t => !excused(t) && wOf(t) != null);
+    const eff = all.map(t => [t.id, EFFW.get(t.id)]);
+    return {key: {}, eff, g, R, cats, xcs, mine, share, unw, rest, ts: mine.filter(t => !excused(t) && wOf(t) != null)};
+  }
+  // (what each item counts for is put back if the course was worked out with other rules in between)
+  const EFF_AT = new Map();
+  function baseOf(c){
+    const b = memoFor("gradeBase", c, () => { const x = gradeBase(c); EFF_AT.set(c.id, x.key); return x; });
+    if (EFF_AT.get(c.id) !== b.key) { EFF_AT.set(c.id, b.key); b.eff.forEach(([id, e]) => { if (e) EFFW.set(id, e); else EFFW.delete(id); }); }
+    return b;
+  }
+  // (the grade itself, as asked for most, is kept too: each caller gets its own copy, as some add to it)
+  const GR_LISTS = ["xc", "dropped", "items", "ts", "loose", "marked", "open", "missed", "exc", "cats", "late3"];
+  function courseGrade(c, asOf, pretend){
+    const b = baseOf(c);
+    if (asOf || pretend) return gradeOf(c, b, asOf, pretend);
+    const o = Object.assign({}, memoFor("grade", c, () => gradeOf(c, b)));
+    GR_LISTS.forEach(k => { if (Array.isArray(o[k])) o[k] = o[k].slice(); });
+    return o;
+  }
+  function gradeOf(c, b, asOf, pretend){
+    const {g, R, cats, xcs, mine, share, unw, rest} = b, ts = b.ts.slice();
     // excused work with its own weight: the course is graded out of what's left
     const wExc = share || unw.length ? 0 : mine.filter(t => excused(t) && hasWeight(t) && !(cats.length && catKey(t, cats))).reduce((s, t) => s + Number(t.weight), 0);
     // pretend marks (What If) go on unmarked work, or over a mark you have

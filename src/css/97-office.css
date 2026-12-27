@@ -24,7 +24,7 @@
 .ofc-page .ofc-hd0{font-size:37.33px;font-family:'Calibri Light',Calibri,Carlito,Arial,sans-serif;padding-bottom:4px}
 .ofc-page .ofc-hd1{font-size:21.33px;font-weight:700;padding-top:16px}
 .ofc-page .ofc-hd2{font-size:17.33px;font-weight:700;padding-top:8px}
-.ofc-page :is(.ofc-hd3,.ofc-hd4,.ofc-hd5,.ofc-hd6){font-weight:700;padding-top:6px}
+.ofc-page .ofc-hd3,.ofc-page .ofc-hd4,.ofc-page .ofc-hd5,.ofc-page .ofc-hd6{font-weight:700;padding-top:6px}
 /* PowerPoint */
 /* Stand-ins for Office theme fonts a device may not have (Tw Cen MT is on Windows with Office, not on iPads or Chromebooks):
    Arial drawn a little smaller, so each line holds about the words it holds in PowerPoint */
@@ -45,7 +45,7 @@
 .ofc-pptx img.ofc-img{display:block;max-width:none}
 /* Excel and CSV */
 .ofc-page table.ofc-xt{border-collapse:collapse;border-spacing:0;table-layout:fixed;font:400 14.67px/1.2 Calibri,Carlito,'Segoe UI',Arial,sans-serif;color:#000;background:#fff}
-.ofc-page .ofc-xt :is(td,th){border:1px solid #e1e1e1;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:clip;vertical-align:bottom;text-align:start;font-weight:400}
+.ofc-page .ofc-xt td,.ofc-page .ofc-xt th{border:1px solid #e1e1e1;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:clip;vertical-align:bottom;text-align:start;font-weight:400}
 .ofc-page .ofc-xt th{background:#f3f3f3;border-color:#d0d0d0;color:#5f6368;font:400 12px/1.2 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;text-align:center;vertical-align:middle;position:static}
 .ofc-page .ofc-xt th.ofc-xc{background:#e8e8e8}
 .ofc-page .ofc-xt.ofc-nogrid td{border-color:transparent}

@@ -539,12 +539,12 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
   :root:not([data-theme="light"]){--ic-disc:#F6F8FA}
   :root:not([data-theme="light"]) .gk-hero-prog .score-bar{background:color-mix(in srgb,var(--gk,var(--accent)) 22%,rgba(255,255,255,.12))}
   :root:not([data-theme="light"]) .g2-ring{background:var(--ic-disc)!important}
-  :root:not([data-theme="light"]) :is(.tl-gic,.fn-ring,.occv-ic,.sr-ic){background:var(--ic-disc)}
+  :root:not([data-theme="light"]) .tl-gic,:root:not([data-theme="light"]) .fn-ring,:root:not([data-theme="light"]) .occv-ic,:root:not([data-theme="light"]) .sr-ic{background:var(--ic-disc)}
 }
 :root[data-theme="dark"]{--ic-disc:#F6F8FA}
 :root[data-theme="dark"] .gk-hero-prog .score-bar{background:color-mix(in srgb,var(--gk,var(--accent)) 22%,rgba(255,255,255,.12))}
 :root[data-theme="dark"] .g2-ring{background:var(--ic-disc)!important}
-:root[data-theme="dark"] :is(.tl-gic,.fn-ring,.occv-ic,.sr-ic){background:var(--ic-disc)}
+:root[data-theme="dark"] .tl-gic,:root[data-theme="dark"] .fn-ring,:root[data-theme="dark"] .occv-ic,:root[data-theme="dark"] .sr-ic{background:var(--ic-disc)}
 /* Report or Block in a small "..." menu on shared rows and messages; a quiet link in the share viewer */
 .grp-rep{flex:none}
 .grp-list:has(details.grp-rep[open]),.grp-msgs:has(details.grp-rep[open]),.grp-list li:has(details.grp-rep[open]){overflow:visible}
@@ -583,4 +583,4 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .grp-sec .fsec:has(> .fsec-t){flex-wrap:nowrap}
 .grp-sec .fsec-t{flex:0 1 auto;min-width:0;line-height:1.3}
 .grp-sec .fsec-t .n{white-space:nowrap}
-.grp-sec .fsec:has(> .fsec-t) > :is(.btn,.link-btn,label){flex:none;white-space:nowrap}
+.grp-sec .fsec:has(> .fsec-t) > .btn,.grp-sec .fsec:has(> .fsec-t) > .link-btn,.grp-sec .fsec:has(> .fsec-t) > :where(label):not(._){flex:none;white-space:nowrap}

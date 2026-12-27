@@ -203,7 +203,7 @@ function aiBusySheet(title, msg, key){
 }
 
 /* Exam study plans */
-const planSessions = examId => allTasks().filter(t => t.prepFor === examId);
+const planSessions = examId => tasksBy("prepFor", examId);
 const cloudAiOk = f => !(f && f.cloud && !f.revs.length) || !!(window.SBCLOUD && SBCLOUD.aiOk && SBCLOUD.aiOk(f.cloud.p));
 const readableFile = f => !!f && (f.kind === "file" && f.revs.length || f.kind === "cloud") && /\.(pdf|pptx|docx|xlsx|csv|txt|md|png|jpe?g|webp)$/i.test(fileNameOf(f)) && cloudAiOk(f);
 // The bytes of a stored file, or of one kept in Google Drive or OneDrive

@@ -70,9 +70,17 @@ function render(){
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
   // Grades needs a course: with none (all removed, or opened from elsewhere) the Courses page shows, so its tab is the one marked
   if (ui.tab === "courses" && !ui.courseId && ui.courseTab === "grades" && typeof coursesArr === "function" && !coursesArr().length) ui.courseTab = "";
-  if (!tourDemo || demoDrawing) return renderNow();
+  if (!tourDemo || demoDrawing) return memoDuring(renderNow);
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
-  try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
+  try { return memoDuring(renderNow); } finally { state = real; demoDrawing = false; FOCUS = null; }
+}
+// A redraw that nothing in your planner asked for (another tab was picked): Today's Plan isn't worked out again when it was within
+// the minute, unless something it reads that isn't saved with your tasks (study time logged, Time Today) has changed since
+let keptSig = "";
+const planSig = () => { try { const t = todayISO(); return [dailyHours(), todayHours(), typeof SBSTATS !== "undefined" ? SBSTATS.focusMinutes(t, t) : ""].join("|"); } catch (e) { return "" + Date.now(); } };
+function renderKept(){
+  const sig = planSig(); if (sig !== keptSig) { keptSig = sig; focusStale(); }
+  const was = renderGo; renderGo = true; try { return render(); } finally { renderGo = was; }
 }
 function renderNow(){
   if (renderBlocked) { renderQueued = false; setTimeout(scheduleRender, 120); return; }

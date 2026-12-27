@@ -105,8 +105,34 @@ const autoArchived = t => t.status === "done" && Date.now() - doneTime(t) > ARCH
 // work is out of the board, plans and reminders, like archived work
 const courseDropped = id => { const c = id && state.courses[id]; return !!(c && c.dropped); };
 const isArchived = t => !!t.archivedTerm || autoArchived(t) || courseDropped(t.courseId);
-const allTasks = () => Object.values(state.tasks);
-const tasksArr = () => allTasks().filter(t => !isArchived(t));
+/* While a page is drawn or Today's Plan is worked out, your planner doesn't change, so what many parts of that work ask for (every
+   task, an exam's study sessions, a course's grade) is found once and used again: with a full term's tasks, looking each of them up
+   again for every card made a tab take most of a second on a Chromebook. Kept only until the page is drawn, never between redraws,
+   and a change in the middle of it (setItem, saveLocal, another copy of your data) starts it over. */
+let MEMO = null, MEMO_ST = null, MEMO_TS = null;
+const memoClear = () => { if (MEMO) MEMO.clear(); };
+function memoDuring(fn){
+  if (MEMO) return fn();
+  MEMO = new Map(); MEMO_ST = state; MEMO_TS = state.tasks;
+  try { return fn(); } finally { MEMO = MEMO_ST = MEMO_TS = null; }
+}
+function memo(k, make){
+  if (!MEMO) return make();
+  if (MEMO_ST !== state || MEMO_TS !== state.tasks) { MEMO.clear(); MEMO_ST = state; MEMO_TS = state.tasks; }
+  if (MEMO.has(k)) return MEMO.get(k);
+  const v = make(); if (MEMO) MEMO.set(k, v); return v;
+}
+// The same for something worked out from an object itself (a course, or a copy of one with something changed in it)
+const memoFor = (k, obj, make) => { const m = memo(k, () => new Map()); if (!m.has(obj)) m.set(obj, make()); return m.get(obj); };
+// (always a list of the caller's own: some sort or add to it)
+const allTasks = () => MEMO ? memo("all", () => Object.values(state.tasks)).slice() : Object.values(state.tasks);
+const tasksArr = () => MEMO ? memo("live", () => allTasks().filter(t => !isArchived(t))).slice() : allTasks().filter(t => !isArchived(t));
+// The tasks whose prepFor, breakdownOf or courseId is this id
+function tasksBy(key, id){
+  if (!MEMO) return allTasks().filter(t => t[key] === id);
+  const m = memo("by:" + key, () => { const o = new Map(); allTasks().forEach(t => { const l = o.get(t[key]); if (l) l.push(t); else o.set(t[key], [t]); }); return o; }), l = m.get(id);
+  return l ? l.slice() : [];
+}
 // Courses keep the order you dragged them into (order), then the order they were added
 const courseOrd = c => typeof c.order === "number" ? c.order : 1e15 + (c.created || 0);
 // c.gen: the hidden "General" record that holds concept maps with no course; it is never listed as a course
@@ -222,20 +248,28 @@ function examEvidence(ex){
     // the exam's own words: its title, its notes, and announcements in its course that name it
     const name = String(ex.title || "").toLowerCase().replace(/\s+/g, " ").trim();
     let ann = ""; try { if (window.SBANN && name.length >= 4) ann = SBANN.items().filter(n => n.cid === ex.courseId && (n.title + " " + n.text).toLowerCase().includes(name)).map(n => n.title + " " + n.text).join(" "); } catch (e) {}
-    const src = [ex.title, ex.notes, ann].join(" "), nums = xrNums(src), cards = pool.flatMap(d => d.cards.filter(live).map(c => ({c, d})));
+    const src = [ex.title, ex.notes, ann].join(" "), nums = xrNums(src);
+    // the course's cards and quizzes with their words, and how many of them each word is in: the same for each of its exams, so
+    // read once while a page is drawn
+    const {cards, docs, freq} = memo("evidence|" + (noCourse ? "" : ex.courseId), () => {
+      const cs = pool.flatMap(d => d.cards.filter(live).map(c => { const t = c.front + " " + c.back; return {c, d, t, w: xrWords(t)}; })), q = poolQz.map(quizText), f = {};
+      const count = ws => new Set(ws).forEach(w => { f[w] = (f[w] || 0) + 1; });
+      cs.forEach(x => count(x.w)); q.forEach(t => count(xrWords(t)));
+      return {cards: cs, docs: cs.length + q.length, freq: f};
+    });
     // words that name topics: not shared by most of the course's cards and quizzes (those say nothing about this exam)
-    const docs = cards.map(({c}) => c.front + " " + c.back).concat(poolQz.map(quizText)), freq = {};
-    docs.forEach(t => new Set(xrWords(t)).forEach(w => { freq[w] = (freq[w] || 0) + 1; }));
-    const terms = new Set(xrWords(src).filter(w => (freq[w] || 0) <= Math.max(1, docs.length * 0.5)));
-    const textHit = t => xrNumHit(nums, t) || xrWords(t).some(w => terms.has(w));
-    if (terms.size || Object.keys(nums).length) {
+    const terms = new Set(xrWords(src).filter(w => (freq[w] || 0) <= Math.max(1, docs * 0.5)));
+    const anyNum = Object.keys(nums).length > 0, textHit = (t, ws) => (anyNum && xrNumHit(nums, t)) || (ws || xrWords(t)).some(w => terms.has(w));
+    if (terms.size || anyNum) {
       const deckHit = d => xrNumHit(nums, d.name) || xrWords(d.name).some(w => terms.has(w));
-      const hit = cards.filter(({c, d}) => deckHit(d) || textHit(c.front + " " + c.back));
+      const dHit = new Map(), inDeck = d => { if (!dHit.has(d)) dHit.set(d, deckHit(d)); return dHit.get(d); };
+      const hit = cards.filter(x => inDeck(x.d) || textHit(x.t, x.w));
       const qHit = poolQz.filter(qz => deckHit(qz.deck) || textHit(quizText(qz)));
       // with no course, every deck is in the pool, so a match needn't be a tenth of them, and any matching quiz counts
       const cardsOk = hit.length >= 5 && (noCourse || hit.length >= cards.length * 0.1) && hit.length < cards.length * 0.95, quizOk = qHit.length > 0 && (noCourse || qHit.length < courseQz.length);
       if (cardsOk || ((!cards.length || noCourse) && quizOk)) {
-        const ds = pool.filter(d => hit.filter(h => h.d === d).length >= d.cards.filter(live).length * 0.5);
+        const nHit = new Map(); hit.forEach(h => nHit.set(h.d, (nHit.get(h.d) || 0) + 1));
+        const ds = pool.filter(d => (nHit.get(d) || 0) >= d.cards.filter(live).length * 0.5);
         const runs = a => { const v = [...a].sort((x, y) => x - y), o = []; v.forEach(n => { const l = o[o.length - 1]; if (l && n === l[1] + 1) l[1] = n; else o.push([n, n]); }); return o.map(([x, y]) => x === y ? String(x) : x + "–" + y).join(", "); };
         // "chapters 4-6", "unit 2" for the sheet that explains what Automatic picked
         const label = Object.keys(nums).map(kk => ({ch: "chapter", unit: "unit", module: "module", week: "week", lecture: "lecture", lesson: "lesson"}[kk] || kk) + (nums[kk].size > 1 ? "s " : " ") + runs(nums[kk]));
@@ -271,7 +305,7 @@ function examReadiness(t){
   const parts = {}, ws = [];
   let n = 0, nQ = 0, evAt = 0;
   // A prep plan's readiness already weighs its sessions, linked flashcards and quiz scores
-  const ps = t.id ? allTasks().filter(x => x.prepFor === t.id) : [];
+  const ps = t.id ? tasksBy("prepFor", t.id) : [];
   const plan = ps.length && t.prep && window.SBPREP ? SBPREP.pct(t) : null;
   if (plan != null) { parts.plan = plan; n += XR_FULL; }
   else {
@@ -363,10 +397,10 @@ function examStudyDays(ex){
 // Studied for it on 3 or more days, starting 5 or more days before
 const examSpread = ex => { const ds = examStudyDays(ex); return ds.length >= 3 && ds[0] <= addDays(ex.due, -5); };
 function progress(t){
-  if (t.breakdownParent) { const k = allTasks().filter(x => x.breakdownOf === t.id); if (k.length) { const d = k.filter(x => x.status === "done").length; return {total: k.length, done: d, frac: t.status === "done" ? 1 : d / k.length, ms: true}; } }
+  if (t.breakdownParent) { const k = tasksBy("breakdownOf", t.id); if (k.length) { const d = k.filter(x => x.status === "done").length; return {total: k.length, done: d, frac: t.status === "done" ? 1 : d / k.length, ms: true}; } }
   const total = (t.checklist || []).length, done = (t.checklist || []).filter(i => i.done).length;
   if (MILESTONE(t.type)) {
-    const ps = t.status === "done" ? [] : allTasks().filter(x => x.prepFor === t.id);
+    const ps = t.status === "done" ? [] : tasksBy("prepFor", t.id);
     const pm = ps.reduce((s, x) => s + (Number(x.hours) || 0), 0), dm = ps.filter(x => x.status === "done").reduce((s, x) => s + (Number(x.hours) || 0), 0);
     const ai = autoPlanOn() && t.status !== "done" && t.aiPrep && autoFresh(t.aiPrep, 4) ? t.aiPrep : null;
     const xr = examReadiness(t), sess = pm ? dm / pm : 0;
@@ -443,7 +477,7 @@ function atRisk(t){
   if (MILESTONE(t.type)) return d >= 0 && d <= 3 && progress(t).frac < 0.5;
   return d >= 0 && d <= 2 && progress(t).frac < 0.5 && (t.status === "todo" || hoursLeft(t) > 2);
 }
-const filesOfTask = id => Object.values(state.files).filter(f => f.taskIds.includes(id));
+const filesOfTask = id => MEMO ? (memo("filesByTask", () => { const m = new Map(); Object.values(state.files).forEach(f => new Set(f.taskIds).forEach(t => { const l = m.get(t); if (l) l.push(f); else m.set(t, [f]); })); return m; }).get(id) || []).slice() : Object.values(state.files).filter(f => f.taskIds.includes(id));
 function statusBadges(t){
   let h = "";
   const b = blockers(t);
