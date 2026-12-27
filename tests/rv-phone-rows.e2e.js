@@ -54,6 +54,13 @@ const ACTS = {qz: ["qz-share", "qz-archive"], cm: ["cm-ren", "cm-del"], pr: ["pr
       ok(m.length > 0, `${width}px ${v}: ${m.length} shown`);
       for (const x of m) ok(x.row && x.shown && x.h <= max && x.lines <= 2 && x.clear && x.main === 1 && x.mainIn && x.dotsBig && !x.small.length, `${width}px ${v}: ${x.name} is a compact row: ` + JSON.stringify(x));
       ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${width}px ${v}: nothing runs off the side`);
+      // a quiz's clipboard and a presentation's screen: whole, in the middle of their box, with no score or "New" stamp on them
+      if (v === "quizzes" || v === "present") {
+        await p.locator(sel).first().hover(); await p.waitForTimeout(500); // a tapped card keeps its hover: the icon stays put
+        const c = await p.evaluate(sel => [...document.querySelectorAll(sel)].map(card => { const k = card.querySelector(".rv-peek").getBoundingClientRect(), icon = card.querySelector(".rv-board, .pr-scr"), R = [icon, ...icon.querySelectorAll("*")].filter(e => e.getClientRects().length).map(e => e.getBoundingClientRect());
+          const l = Math.min(...R.map(r => r.left)) - k.left, r = k.right - Math.max(...R.map(r => r.right)), t = Math.min(...R.map(r => r.top)) - k.top, b = k.bottom - Math.max(...R.map(r => r.bottom)); return {l, r, t, b, stamp: card.querySelector(".rv-stamp").getClientRects().length}; }), sel);
+        ok(c.length && c.every(x => Math.min(x.l, x.r, x.t, x.b) > 3 && Math.abs(x.l - x.r) <= 2 && Math.abs(x.t - x.b) <= 2 && !x.stamp), `${width}px ${v}: the icon is whole and centered in its box, with no stamp: ` + JSON.stringify(c.map(x => [x.l, x.r, x.t, x.b].map(Math.round).join("/"))));
+      }
       if (menu) {
         await p.locator(sel + " .rv-dots").first().click(); await p.waitForTimeout(200);
         ok((await p.locator(".feel-menu [role=menuitem]").allInnerTexts()).join() === menu, `${width}px ${v}: … offers ${menu}`);
@@ -82,6 +89,7 @@ const ACTS = {qz: ["qz-share", "qz-archive"], cm: ["cm-ren", "cm-del"], pr: ["pr
     const p = await open(1280, false);
     for (const [v, sel, acts] of KINDS) {
       await p.view(v); const m = await read(p, sel, acts);
+      if (v === "quizzes" || v === "present") ok(await p.evaluate(sel => [...document.querySelectorAll(sel + " .rv-stamp")].every(e => e.getClientRects().length), sel), `1280px ${v}: the stamp stays on the big cover`);
       ok(m.length && m.every(x => !x.shown && !x.row && x.small.length === acts.length && (v === "writing" || !x.dots)), `1280px ${v}: still cards, with their buttons on them: ` + JSON.stringify(m.map(x => [x.shown, x.row, x.small, x.dots])));
     }
     ok(!p.errs.length, "1280px: no page errors: " + p.errs.join(" | ")); await p.done();

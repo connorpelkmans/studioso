@@ -81,15 +81,21 @@
   .rv-deck .rv-fan.cs-index .face.rv-f{--r0:9px;--rl:7px}
   .rv-deck .rv-fan .rv-f2{width:60px;transform:translate(5px,13px) rotate(5deg)}
   .rv-deck .rv-fan .rv-f3{width:60px;transform:translate(-5px,14px) rotate(-7deg)}
-  /* a quiz: the clipboard, with three answer bubbles */
-  .rv-quiz .rv-board{width:56px;top:20px;left:44%}
+  /* a quiz's clipboard and a presentation's screen are whole and in the middle of their box, with no stamp on them: the line beside
+     them already says "Best 90%" or "not practiced yet" */
+  .rv-quiz > .rv-clip,.rv-pres[data-rv] > .pr-peek{display:grid;place-items:center}
+  :is(.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-stamp{display:none}
+  /* a tapped card keeps its hover on a phone, which left these lifted off the middle */
+  .rv-card.rv-quiz:hover .rv-board{transform:none;rotate:-3deg}
+  .rv-card.rv-pres[data-rv]:hover .pr-scr{transform:none}
+  /* a quiz: the clipboard, with three answer bubbles (its clamp stands 5px above the board, so the board sits that much lower) */
+  .rv-quiz .rv-board{position:relative;left:auto;top:auto;translate:none;width:56px;height:72px;margin-top:5px;border-radius:7px;box-shadow:0 4px 10px rgb(0 0 0/.16)}
   .rv-quiz .rv-clamp{top:-5px;height:10px}
-  .rv-quiz .rv-sheet{inset:6px 5px 0;padding:10px 6px 0;gap:7px}
+  .rv-quiz .rv-sheet{inset:6px 5px 5px;padding:11px 6px 0;gap:7px;border-radius:3px}
   .rv-quiz .rv-sheet > :is(.rv-qt,.rv-qn,.rv-q){display:none}
   .rv-quiz .rv-opt{gap:4px;font-size:0}
   .rv-quiz .rv-opt i{width:7px;height:7px}
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
-  .rv-quiz .rv-stamp{right:7px;bottom:8px}
   /* a map: more of its shape, without the words */
   .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
   .cm-mapcard[data-rv] .cm-peek :is(line,path){vector-effect:non-scaling-stroke}
@@ -98,14 +104,15 @@
   .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
   .cm-mapcard[data-rv] .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
   /* a presentation: its screen */
-  .rv-pres[data-rv] .pr-scr{width:62px;bottom:auto;top:22px}
+  .rv-pres[data-rv] .pr-scr{position:relative;inset:auto;margin:0;width:62px}
   .rv-pres[data-rv] .pr-rod{height:5px}
   .rv-pres[data-rv] .pr-pane{padding:5px 7px;gap:4px;align-items:flex-start}
   .rv-pres[data-rv] .pr-pane b{display:none}
   .rv-pres[data-rv] .pr-pane i{display:block;height:3px}
   .rv-pres[data-rv] .pr-tl{display:none}
-  .rv-pres[data-rv] .rv-stamp{width:36px;height:36px;right:7px;bottom:8px;border-width:2px;font-size:.62rem}
-  .rv-pres[data-rv] .rv-stamp.new{font-size:.5rem}
+  /* shared with a group: the mark sits in the corner, clear of the screen */
+  .rv-pres[data-rv] .prg-cbadge{left:6px;bottom:6px;width:22px;height:22px}
+  .rv-pres[data-rv] .prg-cbadge svg{width:13px;height:13px}
   /* a paper: its page, with lines for its text; how its check stands is beside its course */
   .wsr-peekb .wsr-page,.wsr-peekb .wsr-back{width:52px;top:18px}
   .wsr-peekb .wsr-page{padding:12px 8px 0}
