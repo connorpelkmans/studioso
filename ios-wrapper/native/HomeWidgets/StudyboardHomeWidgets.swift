@@ -55,7 +55,7 @@ enum SBWMode {
     case exam(SBWExam)    // an exam within 3 days, and nothing to do next (otherwise it shares the widget with Do This Next)
     case overdue
     case day
-    case allDone
+    case allDone          // everything in the list here is done (left says how much more there is in the app)
     case dayOff
     case nothing          // nothing planned today
 }
@@ -85,11 +85,16 @@ struct SBWModel {
         let day = todayKey
         return (weekDay?.items ?? []).map { i in
             SBWTask(id: i.id, title: i.title, course: i.course, color: i.color, meta: SBWFormat.dueLine(day, i.time, today: day),
-                    done: false, late: false, due: day, time: i.time, exam: i.exam)
+                    done: i.done ?? false, late: false, due: day, time: i.time, exam: i.exam)
         }
     }
     var open: [SBWTask] { tasks.filter { $0.done != true } }
-    var doneCount: Int { tasks.count - open.count }
+    // what's on the day but not in the list here (the app sends the first 12, or 4 for a day ahead), and how much of that is done
+    var more: Int { max(0, (fresh ? data?.more : weekDay?.more) ?? 0) }
+    var moreDone: Int { fresh ? min(more, max(0, data?.moreDone ?? 0)) : 0 }
+    var total: Int { tasks.count + more }
+    var left: Int { open.count + more - moreDone }
+    var doneCount: Int { total - left }
     // The block of today's plan on now (or, in a gap, the next one): what Do This Next shows as the day goes
     var planned: SBWSlot? {
         guard fresh, let plan = data?.plan else { return nil }
@@ -123,7 +128,13 @@ struct SBWModel {
         return (x.days ?? 99) <= 3 ? x : nil
     }
     // the days after today, for the week view
-    var week: [SBWDay] { (data?.days ?? []).filter { $0.date > todayKey } }
+    var week: [SBWDay] {
+        (data?.days ?? []).filter { $0.date > todayKey }.map { day in
+            var d = day
+            d.items = day.items.filter { $0.done != true }
+            return d
+        }
+    }
 
     var mode: SBWMode {
         guard data != nil else { return .setup }
@@ -436,8 +447,8 @@ private struct SBWAllDone: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             Image(systemName: "checkmark.circle.fill").font(.system(size: compact ? 26 : 30)).foregroundStyle(SBWColor.green).widgetAccentable()
-            SBWLabel(text: "\(m.doneCount) of \(m.tasks.count) done", color: SBWColor.green)
-            Text("Today's plan is done!").font(.system(size: compact ? 16 : 18, weight: .bold)).lineLimit(2)
+            SBWLabel(text: "\(m.doneCount) of \(m.total) done", color: SBWColor.green)
+            Text(m.left == 0 ? "Today's plan is done!" : "\(m.left) more to do today").font(.system(size: compact ? 16 : 18, weight: .bold)).lineLimit(2)
             Spacer(minLength: 0)
             if let u = m.upcoming {
                 Text("\(SBWFormat.weekday(u.0.date, short: false)): \(u.1.title)").font(.caption).foregroundStyle(.secondary).lineLimit(2).privacySensitive()
@@ -582,7 +593,7 @@ private struct SBWList: View {
                     if !late.isEmpty { SBWLabel(text: "\(late.count) overdue", color: m.late) }
                     else { SBWLabel(text: m.fresh ? "Today's plan" : "Due today") }
                     Spacer()
-                    SBWLabel(text: late.isEmpty ? "\(m.doneCount) of \(m.tasks.count) done" : "\(m.open.count - late.count) more today")
+                    SBWLabel(text: late.isEmpty ? "\(m.doneCount) of \(m.total) done" : "\(m.left - late.count) more today")
                 }.padding(.bottom, 6)
             }
             ForEach(shown) { t in
@@ -607,7 +618,7 @@ private struct SBWLarge: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(m.fresh ? (m.data?.dateLabel ?? "Today") : SBWFormat.weekday(m.todayKey, short: false)).font(.system(size: 17, weight: .bold)).lineLimit(1)
                 Spacer()
-                if !m.tasks.isEmpty { SBWLabel(text: "\(m.doneCount) of \(m.tasks.count) done") }
+                if !m.tasks.isEmpty { SBWLabel(text: "\(m.doneCount) of \(m.total) done") }
             }
             switch m.mode {
             case .focus, .exam:
@@ -766,10 +777,10 @@ struct SBWLockView: View {
                 } else if m.tasks.isEmpty {
                     Image(systemName: m.dayOff ? "sun.max" : "graduationcap").font(.title2)
                 } else {
-                    Gauge(value: Double(m.doneCount), in: 0...Double(max(1, m.tasks.count))) {
+                    Gauge(value: Double(m.doneCount), in: 0...Double(max(1, m.total))) {
                         Image(systemName: "checkmark")
                     } currentValueLabel: {
-                        Text("\(m.doneCount)/\(m.tasks.count)")
+                        Text("\(m.doneCount)/\(m.total)")
                     }
                     .gaugeStyle(.accessoryCircularCapacity)
                 }
@@ -787,7 +798,7 @@ struct SBWLockView: View {
         if case .focus(let f) = m.mode { return f.mode == "focus" ? "Focusing" : "On a break" }
         if let e = m.exam, let d = e.days { return d == 0 ? "\(e.title) today" : "\(e.title) in \(d) \(d == 1 ? "day" : "days")" }
         if m.tasks.isEmpty { return m.dayOff ? "Day Off" : "Nothing planned today" }
-        return m.open.isEmpty ? "Today's plan is done" : "\(m.open.count) \(m.open.count == 1 ? "task" : "tasks") left today"
+        return m.left == 0 ? "Today's plan is done" : "\(m.left) \(m.left == 1 ? "task" : "tasks") left today"
     }
 
     @ViewBuilder private func rectangular(_ m: SBWModel) -> some View {
@@ -805,15 +816,15 @@ struct SBWLockView: View {
                 Text("Studyboard").font(.headline)
                 Text("Open the app to see your day").font(.caption).lineLimit(2)
             case .allDone, .dayOff, .nothing:
-                Text(m.tasks.isEmpty ? (m.dayOff ? "DAY OFF" : "TODAY") : "ALL DONE").font(.system(size: 11, weight: .bold))
-                Text(m.tasks.isEmpty ? "Nothing planned" : "Today's plan is done").font(.headline).lineLimit(1)
+                Text(m.tasks.isEmpty ? (m.dayOff ? "DAY OFF" : "TODAY") : m.left == 0 ? "ALL DONE" : "TODAY").font(.system(size: 11, weight: .bold))
+                Text(m.tasks.isEmpty ? "Nothing planned" : m.left == 0 ? "Today's plan is done" : "\(m.left) more to do").font(.headline).lineLimit(1)
                 if let u = m.upcoming { Text("\(SBWFormat.weekday(u.0.date)): \(u.1.title)").font(.caption).lineLimit(1).privacySensitive() }
             case .overdue, .day:
                 if let n = m.next {
                     Text("NEXT" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? "")).font(.system(size: 11, weight: .bold))
                     Text(n.title).font(.headline).lineLimit(1).privacySensitive()
                     if let e = m.exam { Text("Exam " + SBWExamLine.when(e) + (n.id == e.id ? "" : ": " + e.title)).font(.caption).lineLimit(1).privacySensitive() }
-                    else { Text([SBWFormat.dueLine(n.due, n.time, today: m.todayKey), "\(m.open.count) left"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(1) }
+                    else { Text([SBWFormat.dueLine(n.due, n.time, today: m.todayKey), "\(m.left) left"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(1) }
                 }
             }
         }

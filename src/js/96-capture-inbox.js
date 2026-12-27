@@ -110,10 +110,10 @@ async function capProcess(rows, d){
   // in the Keychain. Revoking it (here or on another device) turns that off on this device until it's turned back on in Settings.
   const AUTO_OFF = "studyboard:siriAddOff", AUTO_LABEL = "Siri on this iPhone";
   const autoApp = () => !!(window.SBSIRI && SBSIRI.available());
-  let autoBusy = false;
+  let autoBusy = false, gone = false;
   async function nativeAuto(){
     const nb = nativeBridge();
-    if (autoBusy || !autoApp() || !nb || typeof nb.saveCaptureToken !== "function" || ls(NATIVE_KEY) || ls(AUTO_OFF) === "1" || !ready()) return;
+    if (autoBusy || gone || !autoApp() || !nb || typeof nb.saveCaptureToken !== "function" || ls(NATIVE_KEY) || ls(AUTO_OFF) === "1" || !ready()) return;
     // a Keychain that refused the token is tried again at most every 6 hours, so tokens don't pile up
     const failedAt = Number(ls(NATIVE_FAIL) || 0); if (failedAt && Date.now() - failedAt < 6 * 3600e3) return;
     autoBusy = true;
@@ -140,13 +140,13 @@ async function capProcess(rows, d){
     }
     try { const {data, error} = await sb.rpc("capture_list_tokens"); if (!error && Array.isArray(data) && !data.some(x => x.id === id && !x.revoked_at)) { nativeClear(); ls(AUTO_OFF, "1"); } } catch (e) {}
   }
-  // Signing out: the device's own token is revoked too (the session is still good at this moment), so signing in again doesn't pile up tokens
-  document.addEventListener("click", e => {
-    const b = e.target.closest && e.target.closest('[data-act="sb-signout"]'); if (!b) return;
-    const id = ls(NATIVE_KEY);
-    if (id && autoApp() && ready()) { try { sb.rpc("capture_revoke_token", {p_id: id}).then(() => {}, () => {}); } catch (x) {} }
+  // Signing out, once it's confirmed: the device's own token is revoked too (the sign-out waits for it: it needs the session), so
+  // signing in again doesn't pile up tokens
+  window.addEventListener("sb:signing-out", e => {
+    const id = ls(NATIVE_KEY); gone = true;
+    if (id && autoApp() && ready()) { try { const p = sb.rpc("capture_revoke_token", {p_id: id}).then(() => {}, () => {}); if (e.detail && e.detail.wait) e.detail.wait(p); } catch (x) {} }
     nativeClear();
-  }, true);
+  });
   const endpoint = () => { const c = sbConfig(); return c && c.url ? c.url.replace(/\/+$/, "") + "/functions/v1/capture-task" : ""; };
   const ready = () => !inPreview() && typeof sbActive === "function" && sbActive() && !sbStarting;
 

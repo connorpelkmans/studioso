@@ -157,6 +157,9 @@ object CallEngine {
     fun setMuted(on: Boolean) {
         muted = on
         micTrack?.setEnabled(!on)
+        // an app that took the sound for good (a video, say) never hands it back by itself: unmuting asks for it, or call notes would
+        // stay off for the rest of the call. (Refused during a phone call: they stay off until it's over)
+        if (!on && interrupted && askFocus()) focusChanged(AudioManager.AUDIOFOCUS_GAIN)
         if (on || interrupted) notes?.stop() else if (notesOn) notes?.start()
         val s = CallNotification.state
         if (s.muted != on) app?.let { CallNotification.update(it, s.copy(muted = on)) }
@@ -249,6 +252,18 @@ object CallEngine {
         }
     }
     private var legacyFocus: AudioManager.OnAudioFocusChangeListener? = null
+
+    /** Asks for the phone's sound again, the way startAudio did: true when the call has it. */
+    @Suppress("DEPRECATION")
+    private fun askFocus(): Boolean {
+        val am = app?.getSystemService(AudioManager::class.java) ?: return false
+        val req = focus
+        val old = legacyFocus
+        val got = if (Build.VERSION.SDK_INT >= 26 && req != null) am.requestAudioFocus(req)
+            else if (old != null) am.requestAudioFocus(old, AudioManager.STREAM_VOICE_CALL, AudioManager.AUDIOFOCUS_GAIN)
+            else AudioManager.AUDIOFOCUS_REQUEST_FAILED
+        return got == AudioManager.AUDIOFOCUS_REQUEST_GRANTED
+    }
 
     private fun focusChanged(change: Int) {
         if (!isOpen) return

@@ -38,7 +38,7 @@
     return {
       v: 1, day: todayISO(), dateLabel: new Date().toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"}),
       next: n ? {id: planTaskId(n.x.t), title: n.label || n.x.t.title, course: c(n.x.t) ? courseLabel(c(n.x.t)) : "", color: colorOf(n.x.t.courseId), why: n.why[0] || "", mins: n.mins} : null,
-      tasks: list.slice(0, LIST_MAX).map(item), more: Math.max(0, list.length - LIST_MAX),
+      tasks: list.slice(0, LIST_MAX).map(item), more: Math.max(0, list.length - LIST_MAX), moreDone: list.slice(LIST_MAX).filter(o => o.t.status === "done").length,
       cards: allDueCount(), streak: {cur: s.cur, today: s.last === todayISO()}, theme: themeVars()
     };
   }
@@ -139,20 +139,21 @@
       next: d.next ? {id: cut(d.next.id, 80), title: cut(d.next.title, 90), course: cut(d.next.course, 24), color: hex(d.next.color, "#8A94A6"), why: cut(d.next.why, 60), mins: Math.round(Math.max(5, Math.min(180, Number(d.next.mins) || 25))),
         due: (byId(d.next.id) || {}).due || "", time: (byId(d.next.id) || {}).time || ""} : null,
       // (whole numbers: the widget reads these as Int, and a fraction would make it refuse the whole day)
-      tasks, more: Math.max(0, Math.round(Number(d.more) || 0)), cards: Math.max(0, Math.round(Number(d.cards) || 0)), dayOff: !!dayIsOff(today), exam, focus, days, cushion,
+      tasks, more: Math.max(0, Math.round(Number(d.more) || 0)), moreDone: Math.max(0, Math.round(Number(d.moreDone) || 0)), cards: Math.max(0, Math.round(Number(d.cards) || 0)), dayOff: !!dayIsOff(today), exam, focus, days, cushion,
       theme: {accent: hex(th.accent, "#2C55D6"), accentInk: hex(th.accentInk, "#FFFFFF"), late: hex(th.late, "#C8352E")}, plan: planSlots()};
   }
-  let phoneSent = "";
+  let phoneSent = "", phoneGone = false;
   function pushPhone(d){
-    const N = phoneNative(); if (!N) return;
+    const N = phoneNative(); if (!N || phoneGone) return;
     let j; try { j = phoneData(d); } catch (e) { console.warn("phone widget data", e); return; }
     const sig = JSON.stringify(Object.assign({}, j, {at: 0}));
     if (sig === phoneSent) return;
     phoneSent = sig;
     Promise.resolve().then(() => N.save(j)).catch(() => {});
   }
-  // Signing out: nothing of the student's stays on the Home Screen (the next save after sign-in fills it again)
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="sb-signout"]'), N = phoneNative(); if (b && N && N.clear) { phoneSent = ""; N.clear(); } }, true);
+  // Signing out, once it's confirmed (Cancel leaves the widgets as they are): nothing of the student's stays on the Home Screen, and
+  // nothing is sent again before the page reloads (the next save after sign-in fills it again)
+  window.addEventListener("sb:signing-out", () => { const N = phoneNative(); if (N && N.clear) { phoneGone = true; N.clear(); } });
   // Tasks checked off on a widget while the app was closed or in the background: done here (with the time they were ticked), then
   // acknowledged so the widget's queue empties. A task that is already done, or gone, is just acknowledged.
   let draining = false;
