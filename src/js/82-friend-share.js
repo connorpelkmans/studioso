@@ -85,7 +85,7 @@
     const friends = (Array.isArray(rows) ? rows : []).filter(r => r && r.status === "accepted");
     if (!friends.length) {
       openSheet(`<div class="sheet fs-sheet">${head("Send to Friends")}<div class="sheet-body"><p style="margin:0">Add a friend first. Then you can send them decks, quizzes, concept maps and class recordings without a code.</p></div>
-        <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="fsAdd">Add a Friend</button></div></div>`);
+        <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="fsAdd">Add a Friend</button></div></div>`);
       const b = $("#fsAdd"); if (b) b.addEventListener("click", () => { dlg.close(); if (window.SBFRIENDS && SBFRIENDS.open) SBFRIENDS.open(); });
       return;
     }
@@ -97,7 +97,7 @@
       <ul class="fs-list">${friends.map(r => `<li><label class="fs-pick">${av(r)}<span class="fs-who"><b>${esc(r.display_name || "Friend")}</b>${r.username ? `<span class="mini">@${esc(r.username)}</span>` : ""}</span><input type="checkbox" name="to" value="${esc(r.user_id)}"${friends.length === 1 ? " checked" : ""}></label></li>`).join("")}</ul>
       ${g && g.rightsBox ? g.rightsBox(kind === "lecture" ? "rec" : undefined) : ""}
       <p class="mini" id="fsMsg" role="status" style="margin:0"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit id="fsGo">Send</button></div></form>`, fd => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit id="fsGo">Send</button></div></form>`, fd => {
       const to = fd.getAll("to").map(String).filter(Boolean);
       if (!to.length) { $("#fsMsg").textContent = "Pick at least one friend."; return false; }
       if (g && g.rightsOk && !g.rightsOk()) return false;
@@ -138,7 +138,7 @@
     const where = r.kind === "map" ? "your concept maps" : r.kind === "quiz" ? "your quizzes" : r.kind === "lecture" ? "your recorded classes, with its recording, transcript and slides" : "your flashcards";
     openSheet(`<div class="sheet fs-sheet fs-in">${head(FS.line(r))}<div class="sheet-body">
       <div class="fs-card">${pic}<div class="fs-who"><b>${esc(r.title)}</b><span class="mini">${esc(r.info || FS.WHAT[r.kind])}${r.from_username ? ` · from @${esc(r.from_username)}` : ""}</span></div></div>
-      <p class="mini" style="margin:0">Add puts your own copy in ${where}. Tap Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.</p></div>
+      <p class="mini" style="margin:0">Add puts your own copy in ${where}. Choose Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.</p></div>
       <div class="sheet-foot"><button type="button" class="btn" id="fsNo">No Thanks</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" id="fsYes">Add</button></div></div>`);
     const done = () => { if (rest && rest.length) setTimeout(() => offer(rest), 350); };
     const go = add => async e => {
@@ -180,7 +180,7 @@
     const g = G(), pic = r => { try { return g && g.avatar ? g.avatar("", r.from_user, r.from_name, r.from_face || "") : ""; } catch (e) { return ""; } };
     const list = S.rows.map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : r.kind === "lecture" ? "Class recording" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
     openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body">
-      ${list ? `<p class="mini" style="margin:0">Tap one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz, concept map or class recording, it shows up here until you add it.</p>`}</div>
+      ${list ? `<p class="mini" style="margin:0">Choose one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz, concept map or class recording, it shows up here until you add it.</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
     dlg.querySelectorAll(".fs-open").forEach(b => b.addEventListener("click", () => { const r = S.rows.find(x => x.id === b.dataset.id); if (r) { S.seen.add(r.id); sheet(r, []); } }));
   }

@@ -102,6 +102,7 @@ var SBPRO = null;
   // From the Grades tab: Your Patterns, on the Grades page, when it's there; otherwise Coach in the Weekly Review
   function openCoachGrades(){
     const el = document.querySelector("section.gp .gi-hab");
+    if (el && window.SBGRADES && SBGRADES.pageTab) SBGRADES.pageTab("history"); // the tab Your Patterns is in
     if (el) { try { el.scrollIntoView({block: "start", behavior: "smooth"}); } catch (e) { el.scrollIntoView(); } el.setAttribute("tabindex", "-1"); el.focus({preventScroll: true}); return; }
     openInsights();
   }
@@ -649,7 +650,7 @@ var SBPRO = null;
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
-    // Print is on its tab for everyone: free users see what it costs them ("1 free this term"), Pro users just print (printBtn below)
+    // Print is on its tab for everyone: free users see what it costs them ("1 Free This Term"), Pro users just print (printBtn below)
     const print = kind => FEATURES.some(x => x.id === "print") && SBPRO.printBtn ? SBPRO.printBtn(kind) : "";
     // Coach (was Insights): from Courses it opens the Weekly Review's moves, from Grades the Your Patterns section. Free users see
     // it tagged PRO and get the first move in full; Term Recap is free (the rest of these stay Pro only)
@@ -1411,11 +1412,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const mx = Math.max(1, ...ahead.map(x => x.n)), wk = typeof weakSpots === "function" ? weakSpots([d.id]).cards.slice(0, 5) : [];
     const dayLbl = (x, i) => i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}) : "Today";
     const lis = window.SBLISTEN && SBLISTEN.can() && (st.due || st.fresh) ? `<button type="button" class="btn" data-act="ls-open" data-id="${esc(d.id)}">${SBLISTEN.icon}Listen${lk ? " " + PRO_BADGE : ""}</button>` : "";
+    // how much is known, due and new, and the Study button, are in the header just above (viewDeck)
     return `<section class="dk-prog" aria-label="Progress">
       <div class="dk-pm">${line}
-        <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
-        ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
         <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+        ${lis ? `<div class="dk-go">${lis}</div>` : ""}
       </div>
       <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(cardName(x.c))}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button><button type="button" class="link-btn dk-more" data-act="fc-weak" data-id="${esc(d.id)}">Make a Quiz on ${wk.length === 1 ? "It" : "These"}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
@@ -2304,7 +2305,6 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
 .dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .dk-fc{margin:0;font-size:1rem;line-height:1.4}
-.dk-pk{margin:0;font-size:.95rem}.dk-pk b{font:800 1.35rem var(--display)}
 .dk-go{display:flex;flex-wrap:wrap;gap:8px}
 .dk-go .btn{display:inline-flex;align-items:center;gap:6px}
 .dk-wk{display:grid;gap:6px}
@@ -2536,7 +2536,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const cells = [
       S.avg != null ? cell("Term average", S.fmtP(S.avg), `${S.marked} course${S.marked === 1 ? "" : "s"} with marks`) : "",
       S.max && S.n && S.gpaNow != null ? cell("Term GPA", S.fmtG(S.gpaNow), `out of ${S.max === 4.3 ? "4.3" : "4.0"}, from grades now`) : "",
-      S.max && S.n && S.gpaProj != null && S.fmtG(S.gpaProj) !== S.fmtG(S.gpaNow) ? cell("Projected GPA", S.fmtG(S.gpaProj), "if the rest goes as your marks so far") : "",
+      S.max && S.n && S.fc && (S.fc.lo != null || S.fmtG(S.fc.mid) !== S.fmtG(S.gpaNow)) ? cell("GPA forecast", S.fmtG(S.fc.mid), S.fc.lo != null ? `likely ${S.fmtG(S.fc.lo)} to ${S.fmtG(S.fc.hi)}` : "if the rest goes as your marks so far") : "",
       S.pastGpa != null && S.max ? cell("Past terms", S.fmtG(S.pastGpa), "GPA") : ""].filter(Boolean);
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
@@ -2648,7 +2648,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
-    // the note in two lengths: "1 free this term" beside the name, and "1 free" as a corner tag where the row is short of room (phones)
+    // the note in two lengths: "1 Free This Term" beside the name, and "1 Free" as a corner tag where the row is short of room (phones)
     const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag"><span class="pr-ft-l">${esc(PLAN.freeLabel("print", {n: left}))}</span><span class="pr-ft-s">${esc(PLAN.freeLabel("print", {n: left, as: "short"}))}</span></span>` : PRO_BADGE;
     return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
@@ -7451,7 +7451,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       <div class="row-actions"><button type="button" class="btn" id="lecAddFile">${PAPER_SVG}Choose a File</button><span class="mini" id="lecAddName" aria-live="polite"></span></div>
       <label class="f"><span class="lh">Or paste your notes</span><textarea id="lecAddText" rows="8" maxlength="200000" placeholder="Paste the slides' text or your notes from class"></textarea></label>
       <p class="status-msg" id="lecAddMsg" style="margin:0" aria-live="polite"></p>
-      </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="lecAddGo">Save Class</button></div></form>`);
+      </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="lecAddGo">Save Class</button></div></form>`);
     let file = null;
     const pick = document.createElement("input"); pick.type = "file"; pick.accept = ".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.rtf,.odt,.odp,.key"; pick.className = "sr"; pick.tabIndex = -1;
     dlg.querySelector(".lec-add").appendChild(pick);
@@ -9196,7 +9196,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
           ${free ? `<p class="mini">Free: read a few times a day. With Pro it's read every 20 minutes, and all your calendars come in. <button type="button" class="link-btn" data-act="csy-pro">See Pro</button></p>` : ""}
           <div class="cs-row"><button type="button" class="btn small" data-act="csy-link-read" data-id="${esc(l.id)}"${busy ? " disabled" : ""}>${busy ? "Reading…" : "Read Now"}</button><button type="button" class="link-btn" data-act="csy-link-off" data-id="${esc(l.id)}">Unlink</button></div></div>`;
       }).join("");
-      const form = L.length && !LN.open ? `<div class="cs-row"><button type="button" class="btn small" data-act="csy-link-more">Link Another Calendar${free ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button></div>`
+      const form = L.length && !LN.open ? `<div class="cs-row"><button type="button" class="btn small" data-act="csy-link-more">Link Another Calendar${free ? ` <span class="pro-badge cs-pro">Pro</span>` : ""}</button></div>`
         : `<div class="cl-add"><p class="mini" style="margin:0"><b>Where's the calendar?</b></p>
           <div class="cl-apps" role="group" aria-label="Where's the calendar?">${Object.keys(CL_TABS).map(a => `<button type="button" class="cl-app" data-act="csy-link-app" data-id="${a}" aria-pressed="${a === app}">${CL_TABS[a]}</button>`).join("")}</div>
           ${CL_STEPS[app]}
@@ -9229,7 +9229,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   const provName = p => p === "link" ? (links().length > 1 ? "linked calendars" : "linked calendar") : NAMES[p];
   const ago = s => { if (!s) return "not yet"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
-  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
+  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">Pro</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
   // The benefit first, and once connected, what it found this week
   function foundHtml(){

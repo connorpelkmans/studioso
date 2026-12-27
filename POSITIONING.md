@@ -16,7 +16,8 @@ engineering and the other sciences. Their schools use Canvas or Brightspace (Bla
 
 **Your Canvas deadlines and grades, turned into a plan for tonight.**
 
-Shorter forms: "Your deadlines and grades, turned into a plan for tonight." (app manifest) and
+Shorter forms: "Turn deadlines into a plan for tonight." (the website's headline; the line under it names Canvas and grades),
+"Your deadlines and grades, turned into a plan for tonight." (app manifest) and
 "Deadlines & grades into a plan" (App Store subtitle, 30 characters).
 
 ## Three layers

@@ -3471,7 +3471,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       <div class="cp-buy-wallet" role="status"><span>Your credits</span><b>${coinHtml(18)}${bal.toLocaleString()}</b>${chip}</div>
       ${sale && !enough ? `<p class="mini" style="margin:0">Earn the rest by studying: a 25-minute focus session is 12 credits, 20 flashcards 20, a passed 10-question quiz 13 to 20, and an exam you've taken 40.</p>` : ""}
       ${!sale || !enough ? `<details class="cp-buy-how"><summary>How to Earn Credits</summary>${SC() ? SC().howHtml() : ""}</details>` : ""}
-    </div><div class="sheet-foot"><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button><span class="spacer"></span>${sale && enough ? `<button type="button" class="btn primary cp-buy-go" data-act="comp-buy" data-acc="${a.id}">Buy for ${coinHtml(18)}${a.price.toLocaleString()}</button>` : ""}</div></div>`);
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button>${sale && enough ? `<button type="button" class="btn primary cp-buy-go" data-act="comp-buy" data-acc="${a.id}">Buy for ${coinHtml(18)}${a.price.toLocaleString()}</button>` : ""}</div></div>`);
     if (!dlg.open) try { dlg.showModal(); } catch (e) {}
   }
   function buyNow(a, btn){
@@ -3522,7 +3522,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       <div class="cp-buy-price cp-set-price">${PRO_BADGE}<span><b>Free with Studyboard Pro</b><span>Every Signature Set, while you're subscribed${sell ? `, or keep this one for good for ${cost} Studyboard Bucks` : ""}</span></span></div>
       ${wallet}
       ${col ? `<button type="button" class="sbc-upsell cp-set-col" data-act="sbc-item" data-kind="skin" data-id="${esc(col)}"><span class="sbc-upsell-t"><b>Or get the whole ${esc(colName)} Collection</b><span>The theme, its companions, this set, stickers and more, for ${bucksBill()}${b.priceOf("skin", col)}</span></span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ""}
-    </div><div class="sheet-foot"><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button><span class="spacer"></span>${go}<button type="button" class="btn primary" data-act="plan-open" data-reason="Every Signature Set for your companion comes with Pro.">Get Pro</button></div></div>`);
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button>${go}<button type="button" class="btn primary" data-act="plan-open" data-reason="Every Signature Set for your companion comes with Pro.">Get Pro</button></div></div>`);
     if (!dlg.open) try { dlg.showModal(); } catch (e) {}
   }
   // Puts a set on (or, when it's all on already, takes it off)
@@ -3673,7 +3673,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   });
   hook("menu", () => {
     const c = current(); if (!c) return "";
-    return `<button data-act="comp-open" data-group="appearance"><span>Study Companion<span class="sub">${isOn() ? `${esc(nameOf(c))} the ${esc(c.kind || "companion")} lives in your theme` : "Turned off. A little friend who studies with you."}</span></span></button>` + (phone() ? "" : `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Companion Stays Put<span class="sub">The companion stays in one spot beside the menu instead of moving around.</span></span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="still" ${cfg().still === true ? "checked" : ""}> On</label></div>`);
+    return `<button data-act="comp-open" data-group="appearance"><span>Study Companion<span class="sub">${isOn() ? `${esc(nameOf(c))}${(k => k.toLowerCase().includes(nameOf(c).toLowerCase()) ? "" : ` the ${esc(k)}`)(c.kind || "companion")} lives in your theme` : "Turned off. A little friend who studies with you."}</span></span></button>` + (phone() ? "" : `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Companion Stays Put<span class="sub">The companion stays in one spot beside the menu instead of moving around.</span></span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="still" ${cfg().still === true ? "checked" : ""}> On</label></div>`);
   });
 
   /* Style Shop: a Companions tab */

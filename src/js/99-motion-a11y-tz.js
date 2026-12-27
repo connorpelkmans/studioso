@@ -520,14 +520,18 @@
     if (!ws || !t || ws > addDays(todayISO(), 7)) return;
     const txt = rw.querySelector(".rw-txt"), acts = rw.querySelector(".rw-acts"), hide = rw.querySelector('[data-act="rw-hide"]');
     if (!txt || !acts || !hide) return;
-    // The banner's hours cover the next 7 days, so the merged header names that range too, not the forecast's Mon-Sun week
+    // The banner is about the next 7 days, so the merged header names that range too, not the forecast's Mon-Sun week
+    // (and it already says the week is heavy, so the banner's own words don't say it again)
     const b = t.querySelector("b"), today = todayISO();
-    if (b && /next 7 days/.test(txt.textContent)) {
+    if (rw.dataset.over) txt.textContent = "A few things can probably move.";
+    if (b && rw.dataset.over) {
       b.textContent = b.textContent.replace(/:.*$/, `: ${fmtShort(today)} to ${fmtShort(addDays(today, 6))}`);
-      const away = b.nextSibling; if (away && away.nodeType === 3) away.textContent = " (the next 7 days)";
+      const away = b.nextSibling; if (away && away.nodeType === 3) { const sp = document.createElement("span"); sp.className = "cc-away"; sp.textContent = " (the next 7 days)"; away.replaceWith(sp); }
     }
     txt.prepend(t);
     acts.insertBefore(go, hide);
+    // The title already names the crunch: the short button leaves room for all three on one line of a phone
+    const mk = acts.querySelector('[data-act="rw-open"]'); if (mk) mk.textContent = "Make a Plan";
     hide.dataset.crWeek = ws;
     rw.classList.add("rw-crunch"); if (cr.classList.contains("lv4")) rw.classList.add("lv4");
     rw.setAttribute("aria-label", cr.getAttribute("aria-label") || "Heavy week ahead");

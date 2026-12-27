@@ -109,14 +109,16 @@ function stub(o){
       ok(await page.evaluate(() => { const el = document.getElementById("accChip"); return !el || el.hidden; }), "asked once per kind: not again for the next lab report");
       await done(ctx, page);
     }
-    { // 0. Hours Needed in the task view: one range for the whole task that adds up with what's focused and what's left
+    { // 0. The time in the task view: what's left leads, and behind Details one range for the whole task adds up with what's focused and left
       const hist = [0.8, 0.85, 0.9, 0.82, 0.88].map((r, i) => mk("h" + i, "Essay " + i, "Assignment", -10 - i, {hours: 3, focusMin: Math.round(180 * r), status: "done", doneAt: Date.now() - (10 + i) * DAY}));
       const {ctx, page} = await open({tasks: hist.concat([mk("a", "Lab Report 4", "Assignment", 3, {hours: 4, focusMin: 98})])});
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "edit-task"; b.dataset.id = "a"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
       await page.waitForSelector("dialog[open]"); await page.waitForTimeout(200);
-      const v = (await page.locator("dialog[open]").innerText()).replace(/\s+/g, " ");
-      const m = v.match(/(\d+h(?: \d+m)?|\d+m) to (\d+h(?: \d+m)?|\d+m) Hours Needed · you set 4h · 1h 38m focused so far · (\d+h(?: \d+m)?|\d+m) to (\d+h(?: \d+m)?|\d+m) left/);
-      ok(!!m, "the whole task is a range, beside the 4h typed, the time focused and the range left: " + (v.match(/[^·]{0,24}Hours Needed[^\n]{0,90}left/) || [v.slice(0, 200)])[0]);
+      const row = page.locator("dialog[open] .occv-rows li", {has: page.locator(".tv-tm")}), txt = async () => (await row.innerText()).replace(/\s+/g, " ").trim();
+      const v0 = await txt(); ok(/^About (\d+h(?: \d+m)?|\d+m) left 1h 38m focused so far Details$/.test(v0), "the time left leads, with the time focused under it and the rest closed: " + v0);
+      await row.locator("summary").click(); await page.waitForTimeout(150);
+      const v = await txt(), T = "(\\d+h(?: \\d+m)?|\\d+m)", m0 = v.match(new RegExp(`Likely Left ${T} to ${T} Whole Task ${T} to ${T} You Set 4h`)), m = m0 && [0, m0[3], m0[4], m0[1], m0[2]];
+      ok(!!m && /Focused So Far 1h 38m/.test(v), "Details: the whole task is a range, beside the 4h typed, the time focused and the range left: " + v);
       const H = x => { const a = x.match(/(\d+)h/), b = x.match(/(\d+)m/); return (a ? +a[1] : 0) + (b ? +b[1] / 60 : 0); };
       ok(Math.abs(H(m[1]) - (98 / 60 + H(m[3]))) <= 0.25 && Math.abs(H(m[2]) - (98 / 60 + H(m[4]))) <= 0.25, "and it adds up: focused + left = the whole, at each end (to rounding)");
       await shot(page, "hours-needed-range", "dialog[open]");

@@ -66,7 +66,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(r > 1.6 && r < 2.4, "pace and estimate count half each: about 2h left, not 1h: " + r.toFixed(2));
       await act(page, "edit-task", "q"); await page.waitForSelector("dialog[open]");
       const v = (await page.locator("dialog[open]").innerText()).replace(/\s+/g, " ");
-      ok(/focused so far · (about \d|\d+h( \d+m)? to )[^·]* left/.test(v), "the task view shows what's left once work has started: " + (v.match(/focused so far[^·]*·[^·]*/) || [""])[0]);
+      ok(/About \d+[hm][^.]{0,8} left 3h focused so far/.test(v), "the task view leads with what's left once work has started: " + (v.match(/About [^.]{0,40}focused so far/) || [""])[0]);
       await done(ctx, page);
     }
     { // 4. The check-in: past 80% of the plan, it asks; the answer sets what's left, and it doesn't ask again right away

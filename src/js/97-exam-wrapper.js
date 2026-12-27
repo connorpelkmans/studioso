@@ -88,7 +88,7 @@ function open(id, back){
       <label class="f"><span class="lh">Next Time I'll… <span class="hint">optional, shown before your next exam</span></span><input type="text" name="next" maxlength="200" value="${esc(w.next || "")}" placeholder="e.g. start practice questions a week earlier" data-noenter></label>
       <label class="mi-check"><input type="checkbox" id="ewrAsk"${askOn() ? " checked" : ""}> Ask me after each exam or quiz</label>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" id="ewrSkip">Skip</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save Reflection</button></div></form>`, (fd) => {
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" id="ewrSkip">Skip</button><button type="button" class="btn primary" data-submit>Save Reflection</button></div></form>`, (fd) => {
     const cur = state.tasks[id]; if (!cur) return;
     const n = clone(cur);
     n.wrap = {at: Date.now(), methods: fd.getAll("m").map(String).filter(k => METHODS.some(x => x[0] === k)), start: String(fd.get("st") || ""), next: String(fd.get("next") || "").trim().slice(0, 200), felt: s.felt, measured: s.measured, mark};

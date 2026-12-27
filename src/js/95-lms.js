@@ -380,7 +380,7 @@ function cleanFile(r) {
       <div class="sheet-body"><p style="margin:0">${exams ? "These look like the same exam, listed twice." : list.some(d => d.byDate) ? "Each of these is a calendar copy of an assignment: it's due the same day as the only assignment in that course." : "These look like the same item, listed twice."} Merge them into one: it keeps the ${esc(list.length === 1 ? FNAME[lmsKeyOf(list[0].keep)] : "school site")} item (so it ticks off when it's submitted and gets its grade) and takes the notes and room from the other.</p>
         <ul class="mg-list">${list.map((d, i) => `<li class="mg-row"><div class="mg-main"><b>${esc(d.keep.title)}</b><span class="mini">${esc(desc(d.keep))}</span><span class="mg-and">and</span><b>${esc(d.other.title)}</b><span class="mini">${esc(desc(d.other))}</span></div>
           <span class="seg mg-seg" role="group" aria-label="Same exam?"><button type="button" class="btn small" data-mg="${i}" data-v="yes" aria-pressed="true">Merge</button><button type="button" class="btn small" data-mg="${i}" data-v="no" aria-pressed="false">Keep Apart</button></span></li>`).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Ask Me Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Ask Me Later</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
       state.settings.sameItem = Object.assign({}, state.settings.sameItem || {});
       list.forEach((d, i) => { state.settings.sameItem[d.pair] = pick[i]; });
       const keys = Object.keys(state.settings.sameItem); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete state.settings.sameItem[k]);
@@ -420,7 +420,7 @@ function cleanFile(r) {
     const L = FIELDS.map(f => t[f]).find(Boolean) || {};
     openSheet(`<div class="sheet">${head(t.title)}
       <div class="sheet-body">${stPills(L.st, t.status === "done")}${L.fb ? fbHtml(L.fb) : `<p class="mini" style="margin:0">No feedback from your school site yet.</p>`}${rubHtml(L.rub, L.fb, true)}</div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Close</button><span class="spacer"></span><button type="button" class="btn primary" data-act="lms-fb-edit" data-id="${esc(t.id)}">Edit Task</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" data-act="lms-fb-edit" data-id="${esc(t.id)}">Edit Task</button></div></div>`);
   }
   hook("act", (act, el) => {
     if (act === "lms-fb") {
@@ -1625,7 +1625,7 @@ function cleanFile(r) {
     openSheet(`<form class="sheet">${head("Same Item?")}
       <div class="sheet-body"><p style="margin:0">${esc(P.name)} lists ${list.length === 1 ? "these two" : "each of these pairs"} separately, but ${list.length === 1 ? "they look" : "they look"} like the same thing. Merge ${list.length === 1 ? "them" : "the ones that are"} so the task ticks off when the assignment is submitted and gets its grade and feedback. Nothing you wrote is lost.</p>
         <ul class="mg-list">${list.map(row).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Ask Me Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Ask Me Later</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
       const m = Object.assign({}, cfg().merges || {}); list.forEach((a, i) => { m[a.pair] = pick[i]; });
       const keys = Object.keys(m); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete m[k]);
       save({merges: m});
@@ -1657,7 +1657,7 @@ function cleanFile(r) {
     openSheet(`<form class="sheet">${head("Wrong Course?")}
       <div class="sheet-body"><p style="margin:0">${list.length === 1 ? "This task looks like it's" : "These tasks look like they're"} in the wrong course. Move ${list.length === 1 ? "it" : "them"} so ${list.length === 1 ? "it gets its" : "they get their"} grade and feedback from the right ${esc(P.name)} course. Your notes and progress stay with the task.</p>
         <ul class="mg-list">${list.map(row).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Ask Me Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Ask Me Later</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
       const m = Object.assign({}, cfg().wrongCourse || {}), ch = [], back = [], twins = [];
       list.forEach((w, i) => {
         m[w.pair] = pick[i];
@@ -3041,7 +3041,7 @@ body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(s
     const name = L ? L.P.name : "your school site (Canvas, Brightspace, Blackboard or Moodle)";
     openSheet(`<div class="sheet xw-sheet">${head("Connect Your School Site")}<div class="sheet-body">
       <p style="margin:0">Studyboard School Sync is installed. Three quick steps:</p>${extSteps(name, site)}</div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Got It</button><span class="spacer"></span>${site ? `<a class="btn primary" href="https://${esc(site)}/" target="_blank" rel="noopener noreferrer" data-xw-open>Open ${esc(L.P.name)}</a>` : ""}</div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Got It</button>${site ? `<a class="btn primary" href="https://${esc(site)}/" target="_blank" rel="noopener noreferrer" data-xw-open>Open ${esc(L.P.name)}</a>` : ""}</div></div>`);
     const a = dlg.querySelector("[data-xw-open]"); if (a) a.addEventListener("click", () => setTimeout(() => { if (dlg.open) dlg.close(); }, 50));
   }
   // (?schoolsync=1: the extension opened Studyboard just after it was installed. Taken out of the address straight away)

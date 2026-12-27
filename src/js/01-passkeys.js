@@ -93,7 +93,7 @@ const SBPK = window.SBPK = (() => {
         <p class="mini" style="margin:0">It's saved by your device or password manager, never sent to Studyboard. Your password keeps working too.</p>
         <p class="status-msg" id="pkMsg" style="margin:0" aria-live="polite"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="pkSave">Save a Passkey</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="pkSave">Save a Passkey</button></div></div>`);
     const b = $("#pkSave");
     if (b) b.addEventListener("click", async () => {
       b.disabled = true; const m = $("#pkMsg"); if (m) m.textContent = "Follow your device's prompt…";
@@ -129,7 +129,7 @@ const SBPK = window.SBPK = (() => {
         ${err ? `<p class="status-msg" style="margin:0">${esc(err)}</p>` : have.length ? `<ul class="sb-pk-list" aria-label="Your passkeys">${rows}</ul>` : `<p class="mini" style="margin:0">You haven't saved a passkey yet.</p>`}
         <p class="status-msg" id="pkMsg" style="margin:0" aria-live="polite">${esc(note || "")}</p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Done</button><span class="spacer"></span><button type="button" class="btn primary" id="pkAdd">Add a Passkey</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="button" class="btn primary" id="pkAdd">Add a Passkey</button></div></div>`);
     const m = $("#pkMsg"), say = t => { if (m) m.textContent = t; };
     const a = $("#pkAdd");
     if (a) a.addEventListener("click", async () => { a.disabled = true; say("Follow your device's prompt…"); const ok = await add(say); a.disabled = false; if (ok) manageSheet("Passkey saved."); });

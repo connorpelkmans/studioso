@@ -179,7 +179,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       const tool = page.locator('.wb-tray [data-wb="pic"]');
       const used = () => page.evaluate(() => ((state.settings.freeRuns || {}).wbpic || {}).n || 0);
       ok(await page.locator(".wb-imgs .wb-img img").count() === 1, "free: a picture already on the board still shows");
-      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "2 free" && /2 free this term/.test(await tool.getAttribute("aria-label")) && /2 free this term/.test((await tool.getAttribute("title")) || (await tool.getAttribute("data-tipfull"))), "free: the Picture tool says 2 free this term (no PRO badge)");
+      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "2 Free" && /2 Free This Term/.test(await tool.getAttribute("aria-label")) && /2 Free This Term/.test((await tool.getAttribute("title")) || (await tool.getAttribute("data-tipfull"))), "free: the Picture tool says 2 free this term (no PRO badge)");
       ok(await page.locator("dialog[open]").count() === 0, "free: nothing opens by itself");
       // the picker opening (and closing without a picture) costs nothing
       const [fc0] = await Promise.all([page.waitForEvent("filechooser"), tool.click()]);
@@ -189,7 +189,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       const [fc1] = await Promise.all([page.waitForEvent("filechooser"), page.click('.wb-tray [data-wb="pic"]')]);
       await fc1.setFiles({name: "one.png", mimeType: "image/png", buffer: png}); await page.waitForTimeout(700);
       ok(await page.locator(".wb-imgs .wb-img img").count() === 2 && await used() === 1, "free: a picture is added, and counted once it's on the board");
-      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "1 free", "free: the tool now says 1 free");
+      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "1 Free", "free: the tool now says 1 Free");
       // two at once with one left: only the first goes on
       await page.evaluate(async () => { await SBWB.pictures.add([await window.__pic(), await window.__pic()]); }); await page.waitForTimeout(500);
       ok(await page.locator(".wb-imgs .wb-img img").count() === 3 && await used() === 2, "free: with one left, only one more goes on");

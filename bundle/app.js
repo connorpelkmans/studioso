@@ -484,6 +484,8 @@ const SBI18N = (() => {
     if (!TX || !s) return null;
     if (userSet().has(s)) return null;
     const hit = TX[s]; if (hit != null) return hit;
+    // a sentence shown without its final period (the lines in Settings, 97-ui.js) is the same sentence
+    const full = TX[s + "."]; if (full != null) return full.replace(/\.$/, "");
     if (!depth) budget = 600;
     if ((depth || 0) > 12 || !/[A-Za-z]/.test(s)) return null;
     next: for (const p of PATS) {
@@ -2782,7 +2784,7 @@ const SBGUEST = window.SBGUEST = (() => {
     openSheet(`<div class="sheet">${head("Save Your Planner")}<div class="sheet-body">
       <p style="margin:0">${esc(lead || "Your planner is only on this device right now.")} A free Studyboard account keeps it safe online, even if you clear your browser or lose this device, and puts it on your phone and laptop too.</p>
       <p class="mini" style="margin:0">Everything you've made here comes with you into the new account.</p>
-    </div><div class="sheet-foot"><button type="button" class="btn" data-guest="later">Not Now</button><span class="spacer"></span><button type="button" class="btn" data-guest="signin">I Have an Account</button><button type="button" class="btn primary" data-guest="signup">Create a Free Account</button></div></div>`);
+    </div><div class="sheet-foot"><button type="button" class="btn" data-guest="signin">I Have an Account</button><span class="spacer"></span><button type="button" class="btn" data-guest="later">Not Now</button><button type="button" class="btn primary" data-guest="signup">Create a Free Account</button></div></div>`);
     dlg.querySelectorAll("[data-guest]").forEach(b => b.addEventListener("click", () => {
       const v = b.dataset.guest; dlg.close(); set("asked", Date.now());
       if (v !== "later") setTimeout(() => signUp(v), 120);
@@ -4010,7 +4012,7 @@ const SBPK = window.SBPK = (() => {
         <p class="mini" style="margin:0">It's saved by your device or password manager, never sent to Studyboard. Your password keeps working too.</p>
         <p class="status-msg" id="pkMsg" style="margin:0" aria-live="polite"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="pkSave">Save a Passkey</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="pkSave">Save a Passkey</button></div></div>`);
     const b = $("#pkSave");
     if (b) b.addEventListener("click", async () => {
       b.disabled = true; const m = $("#pkMsg"); if (m) m.textContent = "Follow your device's prompt…";
@@ -4046,7 +4048,7 @@ const SBPK = window.SBPK = (() => {
         ${err ? `<p class="status-msg" style="margin:0">${esc(err)}</p>` : have.length ? `<ul class="sb-pk-list" aria-label="Your passkeys">${rows}</ul>` : `<p class="mini" style="margin:0">You haven't saved a passkey yet.</p>`}
         <p class="status-msg" id="pkMsg" style="margin:0" aria-live="polite">${esc(note || "")}</p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Done</button><span class="spacer"></span><button type="button" class="btn primary" id="pkAdd">Add a Passkey</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button><button type="button" class="btn primary" id="pkAdd">Add a Passkey</button></div></div>`);
     const m = $("#pkMsg"), say = t => { if (m) m.textContent = t; };
     const a = $("#pkAdd");
     if (a) a.addEventListener("click", async () => { a.disabled = true; say("Follow your device's prompt…"); const ok = await add(say); a.disabled = false; if (ok) manageSheet("Passkey saved."); });
@@ -6758,7 +6760,7 @@ function aiNotes16Sheet(){
       <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes high-quality ones from your notes, slides and readings, on any device.</span></div>
       <p class="mini" style="margin:0">Studyboard AI Free still helps with your planner and quick questions, and you can always make a deck yourself or quiz yourself from one you have.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes higher-quality flashcards and quizzes from your notes.">See Pro</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes higher-quality flashcards and quizzes from your notes.">See Pro</button></div>
   </form>`);
 }
 async function aiMakeStudySet(opts, onStatus){
@@ -6908,7 +6910,7 @@ function aiStudySheet(deckId, mode, ctx){
       <p class="mini" style="margin:0">${aiCfg().provider === "gemini" ? "On Gemini's free tier, Google may use what you upload to improve its products, so leave out private or sensitive information. " : ""}AI can make mistakes: ${mode === "quiz" ? "your quiz opens as it's written" : "new cards arrive as drafts for you to approve"}, so you can check, edit or delete anything.</p>
       <p class="status-msg" id="aiStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="aiGo">${AI_ICON} ${mode === "quiz" ? "Make Quiz" : "Make Cards"}</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="aiGo">${AI_ICON} ${mode === "quiz" ? "Make Quiz" : "Make Cards"}</button></div>
   </form>`);
   const sheetEl = dlg.querySelector(".ai-sheet"), inS = q => sheetEl.querySelector(q);
   // the AI on this computer loads (and reads its card instructions) while the student adds their material
@@ -7207,7 +7209,7 @@ function aiReviewSheet(r, ctx){
           ${q.rationale ? `<details><summary>Rationale</summary><p>${esc(q.rationale)}</p></details>` : ""}</li>`).join("")}</ol>` : ""}
       ${cs.length ? `<h3 class="fsec">Case Studies<span class="n" id="arCsN">${cs.length}</span></h3><ul class="ar-cases" id="arCases">${cs.map((c, i) => `<li><div class="ar-q-head"><b>${esc(c.title)}</b><span class="mini">${c.questions.length} questions</span><span class="spacer"></span><button type="button" class="x-btn" data-rmcs="${i}" aria-label="Remove case">${CLOSE}</button></div><p class="mini" style="margin:4px 0 0">${esc(c.scenario)}</p></li>`).join("")}</ul>` : ""}
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn" id="arBack">Start Over</button><span class="spacer"></span><button type="button" class="btn primary" id="arSave">Save</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" id="arBack">Start Over</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="arSave">Save</button></div>
   </form>`);
   const rmC = new Set(), rmQ = new Set(), rmCs = new Set();
   const csl = $("#arCases"); if (csl) csl.addEventListener("click", e => { const b = e.target.closest("[data-rmcs]"); if (b) { rmCs.add(Number(b.dataset.rmcs)); b.closest("li").remove(); $("#arCsN").textContent = cs.length - rmCs.size; } });
@@ -7641,7 +7643,7 @@ function aiTiersCard(o){
   };
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
   return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">Free AI and Studyboard AI Pro</p>
-    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}${aiRatingTag(t.id)}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">Pro</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}${aiRatingTag(t.id)}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}</div>`;
 }
@@ -9634,7 +9636,7 @@ function aiReadyFirst(then){
       </ul>
       <p class="mini" style="margin:0">${where} once, in the background (${size}, best on Wi-Fi), while you keep setting things up. You can change this any time in Settings, AI Features.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-ready="no">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" data-ready="yes">Get It Ready</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-ready="no">Not Now</button><button type="button" class="btn primary" data-ready="yes">Get It Ready</button></div>
   </form>`);
   const go = yes => { devLs.set(AI_READY_ASKED, yes ? "1" : "no"); if (yes) aiReadyStart(w); else if (w.kind === "e4b") devLs.set(E4B_ON, ""); try { dlg.close(); } catch (e) {} setTimeout(() => { try { then && then(); } catch (e) { console.warn(e); } }, 60); };
   // (the download starts inside the tap itself: Chrome only starts its model's download from a tap)
@@ -11290,7 +11292,7 @@ function weakSheet(deckIds){
       ${aiReady() ? `<fieldset><legend>New Questions on These Concepts</legend><p class="mini" style="margin:0 0 8px">AI writes fresh questions on the same ideas from new angles, so you learn the concept, not one question.</p>${seg("wkN", [["8", "8"], ["12", "12"], ["20", "20"]], "12")}</fieldset>${aiModelBar()}` : `<p class="mini" style="margin:0">Turn on AI Features in Settings to get new questions written on these concepts.</p>`}
       <p class="status-msg" id="wkStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${w.cards.length ? `<button type="button" class="btn" id="wkStudy">Study These Cards</button>` : ""}${aiReady() ? `<button type="button" class="btn primary" id="wkGo">${AI_ICON} Make a Quiz</button>` : ""}</div>
+    <div class="sheet-foot">${w.cards.length ? `<button type="button" class="btn" id="wkStudy">Study These Cards</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${aiReady() ? `<button type="button" class="btn primary" id="wkGo">${AI_ICON} Make a Quiz</button>` : ""}</div>
   </form>`);
   const sheetEl = dlg.querySelector(".ai-sheet");
   sheetKeep(KK, {name: "Weak spots quiz", dirty: () => false, busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
@@ -11370,7 +11372,7 @@ function caseStyleSheet(deckId){
   const d = state.decks[deckId]; if (!d) return;
   if (!aiReady()) { aiSetupSheet(true); return; }
   if (sheetResume("case:" + deckId)) return;
-  openSheet(`<form class="sheet">${head("Case Study from Cards")}<div class="sheet-body"><label class="f">Case study style${caseStyleSelect("csStyle", (courseOf(d.courseId) || {}).name || "")}</label><p class="mini" style="margin:0">“Match My Course” picks the case format that fits your course and field.</p></div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="csGo">${AI_ICON} Write It</button></div></form>`);
+  openSheet(`<form class="sheet">${head("Case Study from Cards")}<div class="sheet-body"><label class="f">Case study style${caseStyleSelect("csStyle", (courseOf(d.courseId) || {}).name || "")}</label><p class="mini" style="margin:0">“Match My Course” picks the case format that fits your course and field.</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="csGo">${AI_ICON} Write It</button></div></form>`);
   $("#csGo").addEventListener("click", () => caseFromDeck(deckId, $("#csStyle").value));
 }
 async function caseFromDeck(deckId, caseStyle){
@@ -11548,7 +11550,7 @@ function photoNoteSheet(file, o){
       <details class="pnote-adv"><summary>Advanced</summary>${aiModelBar()}</details>
       <p class="status-msg" id="pnStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close" id="pnCancel">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnGo">${AI_ICON} ${o ? "Read Photos" : "Make Note"}</button></div></form>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close" id="pnCancel">Cancel</button><button type="button" class="btn primary" id="pnGo">${AI_ICON} ${o ? "Read Photos" : "Make Note"}</button></div></form>`);
   // queries stay inside this sheet, so a note that's read while it's set aside lands in the right one
   const form = dlg.querySelector("form.ai-sheet"), $ = q => form.querySelector(q);
   // the phone: its session ends when the sheet closes, is set aside, or starts reading the photos
@@ -11645,7 +11647,7 @@ function photoNoteSheet(file, o){
       <label class="f">Course<select id="pnCourse2">${courseSelectHtml(R.courseId)}</select></label>
       ${R.dates.length ? `<fieldset><legend>Dates Found in the Photos</legend><div id="pnDates">${dateRows(R, R.courseId)}</div></fieldset>` : ""}
       ${caps.assets ? `<label class="mi-check"><input type="checkbox" id="pnKeep" checked> Also save the photos in the course's Lecture Notes folder</label>` : ""}`;
-    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnSave"></button>`;
+    $(".sheet-foot").innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="pnSave"></button>`;
     const saveBtn = () => { $("#pnSave").textContent = (o ? "Save Class" : "Save Note") + (R.dates.some(x => x.on) ? " and Tasks" : ""); }; saveBtn();
     if ($("#pnDates")) $("#pnDates").addEventListener("change", e => { const x = R.dates[Number(e.target.dataset.pd)]; if (x) { x.on = e.target.checked; saveBtn(); } });
     $("#pnText").addEventListener("input", e => { R.text = e.target.value; });
@@ -14828,7 +14830,7 @@ function applySkin(){
 function shopUnlock(kind, id){ toast("This item is part of Studyboard Pro."); }
 
 /* The shop */
-const PRO_BADGE = `<span class="pro-badge">PRO</span>`, FREE_BADGE = `<span class="free-badge">Free</span>`;
+const PRO_BADGE = `<span class="pro-badge">Pro</span>`, FREE_BADGE = `<span class="free-badge">Free</span>`;
 // a Founder or Early Supporter theme: not Pro, not Free, but who it's for
 const EX_BADGE = ex => `<span class="ex-badge">${ex === "founder" ? "Founders" : "Founders & Early Supporters"}</span>`;
 // PRO tags also show on the free weeks of Pro, so people see what they'd lose when those end (PLAN.trialTags)
@@ -14853,9 +14855,9 @@ function kitFollow(kind, list, cur, auto){
   return `<div class="kit-row"><span>This theme's own ${kind === "note" ? "note shape" : "pin"}: <b>${esc(def ? def.name : "")}</b></span>${auto !== false ? `<span class="mini">In use${auto === true ? ", changes with your theme" : ""}</span>` : `<button type="button" class="btn small" data-act="kit-follow" data-kind="${kind}" title="Changes with each theme you pick">Always Match Theme</button>`}</div>`;
 }
 function animRows(){
-  const c = styleCfg(), row = (key, icon, title, sub) => `<div class="cap-row"><span style="flex:1;font-weight:600">${icon} ${title}<span class="sub">${sub}</span></span><label class="anim-tog"><input type="checkbox" data-act="anim-toggle" data-key="${key}" ${c[key] !== false ? "checked" : ""}> On</label></div>`;
-  return row("motion", "✨", "Background Animations", "Moving artwork and little scene details in artwork themes.") + row("celebrate", "🎉", "Completion Animations", "Confetti, fireworks or the theme's own animation when you finish a task.")
-    + (!DAILY_QUOTE_ON ? "" : row("quotes", "💬", "Daily Quote", "A short motivational quote the first time you open Studyboard each day.")
+  const c = styleCfg(), row = (key, title, sub) => `<div class="cap-row" data-us-key="anim-${key}"><span style="flex:1;font-weight:600">${title}<span class="sub">${sub}</span></span><label class="anim-tog"><input type="checkbox" data-act="anim-toggle" data-key="${key}" ${c[key] !== false ? "checked" : ""}> On</label></div>`;
+  return row("motion", "Background Animations", "Moving artwork and little scene details in artwork themes.") + row("celebrate", "Completion Animations", "Confetti, fireworks or the theme's own animation when you finish a task.")
+    + (!DAILY_QUOTE_ON ? "" : row("quotes", "Daily Quote", "A short motivational quote the first time you open Studyboard each day.")
     + `<button data-act="daily-quote"><span>${STREAK_HIDDEN ? "Today's Quote" : "Today's Quote and Streak"}<span class="sub">${esc(STREAK_HIDDEN ? "See today's quote again" : streakLine())}</span></span></button>`);
 }
 // The shop is put together in steps by several files: its content is out of the layout until the last one has hidden what's further
@@ -15711,6 +15713,11 @@ function relDue(t){
   if (t.time) s += ", " + fmtTime(t.time);
   return s;
 }
+// A row's short due date ("Due Sat", "Due tomorrow", "3 days late"); its tooltip has the whole one
+function dueShort(t){
+  const n = t.due ? dayDiff(todayISO(), t.due) : 0;
+  return !t.due ? "No due date" : n < 0 && t.status !== "done" || n === 0 || n === 1 ? relDue(Object.assign({}, t, {time: ""})) : "Due " + (n > 1 && n < 7 ? parse(t.due).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(t.due));
+}
 function dueDate(t){ const d = parse(t.due); if (t.time) { const [h, m] = t.time.split(":").map(Number); d.setHours(h, m); } else d.setHours(23, 59); return d; }
 function soonBadge(t){
   if (t.status === "done" || !t.due) return "";
@@ -15740,7 +15747,7 @@ function statusBadges(t){
   let h = "";
   const b = blockers(t);
   if (b.length && t.status !== "done") h += `<span class="pill wait" title="Waiting on ${esc(b.map(x => x.title).join(", "))}">Waiting on ${esc(b[0].title)}${b.length > 1 ? " +" + (b.length - 1) : ""}</span>`;
-  if (atRisk(t)) h += `<span class="pill risk">At risk</span>`;
+  if (atRisk(t)) h += `<span class="pill risk">At Risk</span>`;
   return h;
 }
 function shiftPlan(rootId){
@@ -15765,7 +15772,9 @@ function shiftOffer(rootId){
     applyChanges(ids.map(id => ({kind:"task", id, after: Object.assign(clone(state.tasks[id]), plan[id])})), `Shifted ${ids.length} dependent task${ids.length === 1 ? "" : "s"}`);
   }};
 }
-const prioBadge = p => `<span class="prio ${esc(p || "med")}">${esc(PRIO[p] || "Medium")}</span>`;
+// High and Urgent are your own marks, so they're a plain outlined chip with a flag: the coloured chip is At Risk, the app's warning
+const FLAG_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h12.5l-3 4.5 3 4.5H5"/></svg>';
+const prioBadge = p => `<span class="prio ${esc(p || "med")}">${p === "high" || p === "urgent" ? FLAG_IC : ""}${esc(PRIO[p] || "Medium")}</span>`;
 const fmtH = h => (Math.round(h * 10) / 10) + "h";
 function nextOrder(status){
   const same = tasksArr().filter(x => x.status === status && typeof x.order === "number");
@@ -16591,11 +16600,12 @@ function card(t){
   const nf = filesOfTask(t.id).length;
   const late = t.status !== "done" && t.due && t.due < todayISO();
   const p = progress(t);
+  // The details keep one order on every card: due date, type, hours, then High and At Risk, then what's attached
   return `<div class="card ${c ? "has-tab" : ""} ${t.status === "done" ? "is-done" : ""}" role="button" tabindex="0" data-act="edit-task" data-id="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
     ${c ? `<div class="card-course"><span class="cc-ic" aria-hidden="true">${courseRingHtml(c)}</span>${esc(courseLabel(c))}</div>` : ""}
     <div class="card-title"><button type="button" class="check card-check" data-act="toggle" data-id="${esc(t.id)}" aria-label="${t.status === "done" ? "Mark not done" : "Mark complete"}: ${esc(t.title)}" aria-pressed="${t.status === "done"}">${CHECK}</button><span>${esc(t.title)}</span><span class="card-grip" aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></span></div>
     ${Number(t.pages) >= 1 && !MILESTONE(t.type) ? `<div class="card-sub card-pages">${esc([t.reading, pagesText(t)].filter(Boolean).join(" · "))}</div>` : (t.reading && t.type === "Reading") || (t.location && (MILESTONE(t.type) || t.type === "Lab")) ? `<div class="card-sub">${esc(t.type === "Reading" ? t.reading : t.location)}</div>` : ""}
-    <div class="card-foot">${t.priority && t.priority !== "med" ? prioBadge(t.priority) : ""}${(() => { if (!t.due) return ""; if (late) return `<span class="soon late">${esc(relDue(t))}</span>`; const sb = soonBadge(t); return sb ? sb + (t.time && !/Due in \d+h/.test(sb) ? `<span>${esc(fmtTime(t.time))}</span>` : "") : ""; })()}${statusBadges(t)}<span>${esc(t.type || "Task")}</span>${MILESTONE(t.type) && t.status !== "done" && !remoteOf(t).v ? `<button type="button" class="rx-q" data-act="edit-task" data-edit="1" data-id="${esc(t.id)}" title="Not sure if this can be taken from home. Open it to say where it is taken." aria-label="Not sure where ${esc(t.title)} is taken. Open it to set that">?</button>` : ""}${t.due && !late && !soonBadge(t) ? `<span>${esc(relDue(t).replace(/^Due /, ""))}</span>` : ""}${isNum(t.hours) && !MILESTONE(t.type) ? `<span>${fmtHM(Number(t.hours))}</span>` : ""}${t.seriesId ? `<span title="Repeats">${REPEAT}</span>` : ""}${nf ? `<span title="${nf} attached file${nf === 1 ? "" : "s"}">${CLIP}${nf}</span>` : ""}${(nn => nn ? `<span class="note-count" title="${nn} sticky note${nn === 1 ? "" : "s"}">${NOTE_ICON}${nn}</span>` : "")(notesOfTask(t.id).length)}${t.pomos ? `<span class="pomo-count" title="${t.pomos} focus session${t.pomos === 1 ? "" : "s"}, ${fmtMins(t.focusMin)}">${TOMATO}${t.pomos}</span>` : ""}${window.SBWRITE ? SBWRITE.chip(t) : ""}${lmsGoBtn(t)}</div>
+    <div class="card-foot">${(() => { if (!t.due) return ""; if (late) return `<span class="soon late">${esc(relDue(t))}</span>`; const sb = soonBadge(t); return sb ? sb + (t.time && !/Due in \d+h/.test(sb) ? `<span>${esc(fmtTime(t.time))}</span>` : "") : `<span>${esc(relDue(t).replace(/^Due /, ""))}</span>`; })()}<span>${esc(t.type || "Task")}</span>${MILESTONE(t.type) && t.status !== "done" && !remoteOf(t).v ? `<button type="button" class="rx-q" data-act="edit-task" data-edit="1" data-id="${esc(t.id)}" title="Not sure if this can be taken from home. Open it to say where it is taken." aria-label="Not sure where ${esc(t.title)} is taken. Open it to set that">?</button>` : ""}${isNum(t.hours) && !MILESTONE(t.type) ? `<span>${fmtHM(Number(t.hours))}</span>` : ""}${t.priority && t.priority !== "med" ? prioBadge(t.priority) : ""}${statusBadges(t)}${t.seriesId ? `<span title="Repeats">${REPEAT}</span>` : ""}${nf ? `<span title="${nf} attached file${nf === 1 ? "" : "s"}">${CLIP}${nf}</span>` : ""}${(nn => nn ? `<span class="note-count" title="${nn} sticky note${nn === 1 ? "" : "s"}">${NOTE_ICON}${nn}</span>` : "")(notesOfTask(t.id).length)}${t.pomos ? `<span class="pomo-count" title="${t.pomos} focus session${t.pomos === 1 ? "" : "s"}, ${fmtMins(t.focusMin)}">${TOMATO}${t.pomos}</span>` : ""}${window.SBWRITE ? SBWRITE.chip(t) : ""}${lmsGoBtn(t)}</div>
     ${t.breakdownOf && window.SBBREAK ? `<div class="card-sub">${SBBREAK.rowMeta(t)}</div>` : ""}
     ${p.prep ? (t.status !== "done" ? `<div class="prog"><span class="track"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span>${Math.round(p.frac * 100)}% prepared</div>` : "") : p.total ? `<div class="prog"><span class="track"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span>${p.done}/${p.total}</div>` : (t.status !== "done" && p.frac > 0 ? `<div class="prog"><span class="track"><i style="width:${(p.frac * 100).toFixed(0)}%"></i></span>${Math.round(p.frac * 100)}%</div>` : "")}
   </div>`;
@@ -16604,13 +16614,13 @@ function backupNudge(){
   if (inPreview() || !tasksArr().length) return "";
   // a brand-new planner isn't nagged in its first 3 days: the welcome setup and Getting Started offer backups already
   try { const at = window.SBOB && SBOB.setupAt ? SBOB.setupAt() : 0; if (at && Date.now() - at < 3 * 864e5) return ""; } catch (e) {}
-  if (FSB.status === "paused") return `<div class="nudge"><span>Automatic backups to “${esc(FSB.where)}” are paused until you allow access again.</span><button class="btn small primary" data-act="fsb-resume">Resume Backups</button></div>`;
+  if (FSB.status === "paused") return `<div class="nudge"><span>Automatic backups to “${esc(FSB.where)}” are paused until you allow access again.</span><button class="btn small" data-act="fsb-resume">Resume Backups</button></div>`;
   if (FSB.status === "on") return "";
   const last = Number(localStorage.getItem("studioso:lastExport") || 0), later = Number(localStorage.getItem("studioso:nudge") || 0);
   const week = 7 * 864e5;
   if (Date.now() - last < week || Date.now() - later < 5 * 864e5) return "";
   const days = last ? Math.floor((Date.now() - last) / 864e5) : 0;
-  return `<div class="nudge"><span>${last ? `Last backup: ${days} days ago.` : "No backup saved to this device yet."}</span><button class="btn small primary" data-act="export">Download Backup</button><button class="btn small" data-act="nudge-later">Later</button></div>`;
+  return `<div class="nudge"><span>${last ? `Last backup: ${days} days ago.` : "No backup saved to this device yet."}</span><button class="btn small" data-act="export">Download Backup</button><button class="btn small" data-act="nudge-later">Later</button></div>`;
 }
 const COL_MAX = 5;
 // Group project tasks assigned to me, shown on the Task Board in the column for their status
@@ -16631,7 +16641,7 @@ function groupBoardCard(r){
   return `<div class="card has-tab gcard ${r.status === "done" ? "is-done" : ""}" role="button" tabindex="0" data-act="grp-pt-open" data-g="${esc(r.gid)}" data-l="${esc(r.listId)}" data-id="${esc(r.id)}" data-gt="${esc(r.id)}" style="--c:#C9702B">
     <div class="card-course"><span class="cc-ic" aria-hidden="true">${GROUP_CARD_ICON()}</span>${esc(r.groupName || "Group project")}</div>
     <div class="card-title">${esc(r.title)}</div>
-    <div class="card-foot">${prio}${r.due ? (late ? `<span class="soon late">${esc(relDue(p))}</span>` : sb) : ""}<span>Group Task</span>${r.due && !late && !sb ? `<span>${esc(relDue(p).replace(/^Due /, ""))}</span>` : ""}</div></div>`;
+    <div class="card-foot">${r.due ? (late ? `<span class="soon late">${esc(relDue(p))}</span>` : sb || `<span>${esc(relDue(p).replace(/^Due /, ""))}</span>`) : ""}<span>Group Task</span>${prio}</div></div>`;
 }
 // Has this column been rearranged by hand
 const boardManual = k => !!((state.settings && state.settings.boardManual) || {})[k];
@@ -17687,15 +17697,16 @@ const eodLink = label => `<button type="button" class="link-btn dtl-eod" data-ac
 }
 // Scroll the rail so what is happening now (or next) starts at the left edge
 // Late in the day the cards still to come can be narrower than the strip, leaving empty space on the right once the strip is
-// scrolled to now: they're widened to fill it, each by its share of the time (on phones; on computers the strip fills itself)
+// scrolled to now: they're widened to fill it, each by its share of the time. On computers the strip fills itself while the whole day
+// fits; once it doesn't, it's filled the same way, or it could only scroll part of the way and opened on half a card
 function dtlFill(r){
-  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; delete c.dataset.fill; } });
-  if (!t || r.closest(".dtl-over") || matchMedia("(min-width:900px)").matches) return;
+  const cs = [...r.children], t = r.querySelector("[data-anchor]"); cs.forEach(c => { if (c.dataset.fill) { c.style.width = ""; c.style.maxWidth = ""; c.style.flex = ""; delete c.dataset.fill; } });
+  if (!t || r.closest(".dtl-over") || (matchMedia("(min-width:900px)").matches && r.scrollWidth <= r.clientWidth + 1)) return;
   const rest = cs.slice(cs.indexOf(t)); if (!rest.length) return;
   const last = rest[rest.length - 1], used = last.offsetLeft + last.offsetWidth - t.offsetLeft, spare = r.clientWidth - 16 - used;
   if (spare < 8) return;
   const ws = rest.map(c => c.offsetWidth), mins = rest.map(c => Math.max(1, Number(c.style.getPropertyValue("--m")) || 60)), tot = mins.reduce((a, b) => a + b, 0);
-  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.dataset.fill = "1"; });
+  rest.forEach((c, i) => { c.style.width = (ws[i] + spare * mins[i] / tot) + "px"; c.style.maxWidth = "none"; c.style.flex = "none"; c.dataset.fill = "1"; });
 }
 hook("render", () => { document.querySelectorAll(".dtl-rail").forEach(r => { dtlFill(r); const t = r.querySelector("[data-anchor]"); if (t) r.scrollLeft = Math.max(0, t.offsetLeft - r.offsetLeft - 8); dtlEdges(r); if (!r.dataset.edges) { r.dataset.edges = "1"; r.addEventListener("scroll", () => dtlEdges(r), {passive: true}); } }); });
 // The rail fades softly at an edge that has more cards past it, so the card cut off there reads as "scroll for more"
@@ -17723,9 +17734,10 @@ function planWhyData(rs){
 function planRow(x, i, showScore, noRank){
   const t = x.t, c = courseOf(t.courseId);
   // a short reason shows on the row; a long one would be cut off, so the row says "Why" and the reasons open below
-  const rs = x.reasons || [], li = planLead(rs), lead0 = rs[li] || "", short = lead0.length <= 30, lead = short ? lead0 : rs.length ? "Why" : "", rest = short ? rs.filter((r, k) => k !== li) : rs;
+  // (in Full Ranking the row ends in its due date, so "Due tomorrow" isn't also given as a reason)
+  const rs = (x.reasons || []).filter(r => !showScore || !/^(Due (today|tomorrow|in \d+ days)|Overdue by \d+ days?)$/.test(r)), li = planLead(rs), lead0 = rs[li] || "", short = lead0.length <= 30, lead = short ? lead0 : rs.length ? "Why" : "", rest = short ? rs.filter((r, k) => k !== li) : rs;
   const key = (showScore ? (noRank ? "w" : "r") : "t") + "-" + t.id, open = !!(ui.planWhy && ui.planWhy[key]);
-  const side = showScore ? `<span class="score" title="Focus score" aria-label="Focus score ${Math.round(x.score)}">${Math.round(x.score)}</span>`
+  const side = showScore ? `<span class="alloc rk-due${t.due && t.due < todayISO() ? " late" : ""}" title="${esc(relDue(t))}">${esc(dueShort(t))}</span>`
     : x.alloc > 0 ? `<span class="alloc" title="Time Today's Plan suggests for this today">${fmtHM(x.alloc)}<small class="alloc-l"> today</small></span>` : `<span class="alloc idle">Later</span>`;
   return `<li class="plan-row${open ? " why-open" : ""}" style="--c:${esc(colorOf(t.courseId))}">
     ${t.gt || t.xs ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
@@ -17786,22 +17798,30 @@ function ribbonHtml(week, pick, late){
 const CLOSED_LS = "studyboard:closedSeen", BUSY_LS = "studyboard:busyHide", GAPHIDE_LS = "studyboard:gapHide", CRUNCH_LS = "studyboard:crunchHide";
 const lsObj = k => { try { return JSON.parse(localStorage.getItem(k) || "{}") || {}; } catch (e) { return {}; } };
 const pnIcon = k => ({warn: "!", late: "!", busy: "\u2191", ready: "%", wrap: "\u2713", ws: "\u270E", owl: "\u263E", ftg: "\u2197", finals: "\u2605"})[k] || "i";
+// The busy days ahead, in words: "Tomorrow and Tuesday (Work)" (Heads Up and the Time Cushion sheet both say it)
+function busyDaysTxt(b){
+  const name = d => dayDiff(todayISO(), d.d) === 1 ? "Tomorrow" : parse(d.d).toLocaleDateString(undefined, {weekday: "long"});
+  // days with the same reason say it once: "Monday and Wednesday (Shift at campus library)"
+  const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
+  const same = b.days.length > 1 && b.days[0].what && b.days.every(d => d.what === b.days[0].what);
+  return {list: same ? and(b.days.map(name)) + ` (${b.days[0].what})` : and(b.days.map(d => name(d) + (d.what ? ` (${d.what})` : ""))), many: b.days.length > 1};
+}
 function planNotes(F, inView, crunchMain){
   const rows = [], today = todayISO();
   // Short of time comes first: it changes what to do today. Not Today hides it until tomorrow, or until another deadline is the short one
   const cid = F.crunch && F.crunch.t ? String(F.crunch.t.id) : "";
   if (crunchMain && cid && (() => { try { return localStorage.getItem(CRUNCH_LS) === today + "|" + cid; } catch (e) { return false; } })()) crunchMain = null;
   const b = F.busyAhead;
-  const busy = b && (() => { try { return localStorage.getItem(BUSY_LS) !== today; } catch (e) { return true; } })() ? (() => {
-    const name = d => dayDiff(today, d.d) === 1 ? "Tomorrow" : parse(d.d).toLocaleDateString(undefined, {weekday: "long"});
-    // days with the same reason say it once: "Monday and Wednesday (Shift at campus library)"
-    const and = l => l.length > 1 ? l.slice(0, -1).join(", ") + " and " + l[l.length - 1] : l[0];
-    const same = b.days.length > 1 && b.days[0].what && b.days.every(d => d.what === b.days[0].what);
-    const list = same ? and(b.days.map(name)) + ` (${b.days[0].what})` : and(b.days.map(d => name(d) + (d.what ? ` (${d.what})` : "")));
-    return {list: esc(list), many: b.days.length > 1, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide"${crunchMain && cid ? ` data-id="${esc(cid)}"` : ""}>Not Today</button>`};
+  // The Time Cushion pill beside Time Today is the one shortage figure on the page (92-cushion.js), and its dropdown makes room for it
+  // (Make Today 8h, and what gives the fewest marks). While it says how short you are, this row doesn't say it a second way.
+  const pillSays = !!(crunchMain && window.SBCUSH && SBCUSH.short && SBCUSH.short(F));
+  const busy = b && !pillSays && (() => { try { return localStorage.getItem(BUSY_LS) !== today; } catch (e) { return true; } })() ? (() => {
+    const w = busyDaysTxt(b);
+    return {list: esc(w.list), many: w.many, acts: `<button class="btn small primary" data-act="today-set" data-id="${b.to}">Make Today ${fmtHM(b.to)}</button><button class="btn small" data-act="busy-hide"${crunchMain && cid ? ` data-id="${esc(cid)}"` : ""}>Not Today</button>`};
   })() : null;
   // Short of time and busy days ahead both ask for more time today: one row, one button
-  if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
+  if (pillSays) {}
+  else if (crunchMain && busy) rows.push({k: "warn", main: `${crunchMain.head} ${busy.list} ${busy.many ? "are" : "is"} busy too, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts, cls: "pn-busy"});
   else if (crunchMain) rows.push({k: "warn", main: crunchMain.head + " " + crunchMain.tip, acts: cid ? `<button class="btn small" data-act="crunch-hide" data-id="${esc(cid)}">Not Today</button>` : ""});
   else if (busy) rows.push({k: "busy", main: `<b>Busy days ahead.</b> ${busy.list} ${busy.many ? "leave" : "leaves"} little study time, so add <b>${fmtHM(b.add)}</b> today.`, acts: busy.acts});
   // How ready you feel against your results, for the nearest exam with a clear gap (hidden for the day with Got It)
@@ -17863,6 +17883,8 @@ hook("act", (act, el, id) => {
 });
 function planNotesHtml(F, inView, crunchMain){
   const rows = planNotes(F, inView, crunchMain); if (!rows.length) return "";
+  // Heads Up suggests, so its buttons are all outlined: each row's own main button (some come from other files) loses its blue here
+  rows.forEach(r => { if (r.acts) r.acts = r.acts.replace(/class="btn small primary"/g, 'class="btn small"'); });
   return `<section class="plan-notes" aria-label="Heads up"><h3 class="pn-h">Heads Up</h3><ul>${rows.map(r => `<li class="pn pn-${r.k}${r.cls ? " " + r.cls : ""}"><span class="pn-ic" aria-hidden="true">${pnIcon(r.k)}</span><span class="pn-main">${r.main}</span>${r.acts ? `<span class="pn-acts">${r.acts}</span>` : ""}</li>`).join("")}</ul></section>`;
 }
 // Short of time: which tasks give the fewest marks for the time
@@ -17948,9 +17970,9 @@ function focusHtml(){
       ${fixedHtml}
       ${extraHtml}
       ${window.SBDAYWRAP && !pick ? SBDAYWRAP.rowHtml(F) : ""}
-      <div class="plan-foot"><div class="pf-toggles">${more ? foot("more", `Full Ranking${nBlk ? `, Waiting (${nBlk})` : ""}${nLater ? `, Coming Up (${nLater})` : ""}`, moreOpen) : ""}${foot("how", "How This Is Ranked", howOpen)}</div>${window.SBAUTOPILOT ? SBAUTOPILOT.offBtn() : ""}</div>
+      <div class="plan-foot"><div class="pf-toggles">${more ? foot("more", `Full Ranking${nBlk ? `, Waiting <i class="pe-dot">${nBlk}</i>` : ""}${nLater ? `${nBlk ? "" : ","} Coming Up <i class="pe-dot">${nLater}</i>` : ""}`, moreOpen) : ""}${foot("how", "How This Is Ranked", howOpen)}</div>${window.SBAUTOPILOT ? SBAUTOPILOT.offBtn() : ""}</div>
       ${more ? `<div class="plan-more" id="plan-more" role="region" aria-label="Full Ranking"${moreOpen ? "" : " hidden"}>
-        <p class="plan-cap">Everything open, in ranked order. The number on the right is each task's focus score.</p>
+        <p class="plan-cap">Everything open, in the order to do it, with when each one is due. A row's reasons say why it's there.</p>
         <ol class="plan-list">${ranked.map((x, i) => planRow(x, i, true)).join("")}</ol>
         ${nBlk ? `<h3 class="fsec">Waiting on Another Task</h3><ul class="plan-list">${F.blocked.filter(inView).map((x, i) => planRow(x, i, true, true)).join("")}</ul>` : ""}
         ${nLater ? `<h3 class="fsec">Not Started Yet</h3><ul class="plan-list">${F.later.filter(inView).map((x, i) => planRow(x, i, true, true)).join("")}</ul>` : ""}
@@ -18034,7 +18056,8 @@ function viewBars(){
   groups.filter(g => g.list.length).forEach(g => {
     const col = g.c ? g.c.color : "#8A94A6";
     rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname" style="left:${LW + 10}px">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
-    g.list.slice().sort((a, b) => (startOf(a) < startOf(b) ? -1 : startOf(a) > startOf(b) ? 1 : sortTasks(a, b))).forEach(t => {
+    // by due date, then time: the markers sit on the due dates, so they step down and to the right
+    g.list.slice().sort(sortTasks).forEach(t => {
       const s = startOf(t);
       const late = t.due < today;
       const range = s === t.due ? fmtShort(t.due) : `${fmtShort(s)} to ${fmtShort(t.due)}`;
@@ -18051,6 +18074,9 @@ function viewBars(){
   const zoom = [["week","Days"],["month","Weeks"],["term","Term"]].map(([k, l]) => `<button data-act="tl-zoom" data-id="${k}" aria-pressed="${ui.tlZoom === k}">${l}</button>`).join("");
   const head = dueTopHtml(), bar = `<div class="sch-bar"><button class="btn small" data-act="tl-today">Today</button>${tlModeSeg()}<div class="segb tl-zoom" role="group" aria-label="Zoom">${zoom}</div></div>`;
   if (!ts.length) return head + searchNote() + `<div class="tl-box">${bar}</div><div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
+  // the key's arrow is drawn like the chart's own lines (drawDeps): grey, dashed red where a task starts too early, or one of each
+  const deps = ts.flatMap(t => (t.dependsOn || []).map(id => ts.find(o => o.id === id)).filter(Boolean).map(pt => depClash(t, pt)));
+  const depKey = [false, true].filter(b => deps.includes(b)).map(b => `<svg class="dep-key${b ? " bad" : ""}" viewBox="0 0 32 12" width="32" height="12" aria-hidden="true">${b ? "<title>Starts before the task it depends on is due</title>" : ""}<path d="M1 6H24"/><path class="head" d="M21 1L31 6L21 11z"/></svg>`).join("");
   return head + searchNote() + `<div class="tl-box">${bar}<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
       <div class="tl" style="width:${LW + W}px" data-lw="${LW}">
         <div class="tl-bg" style="left:${LW}px;width:${W}px">${bg}</div><div class="tl-bg tl-bg-top" style="left:${LW}px;width:${W}px"><i class="today-line" style="left:${x(today) + dw/2 - 1}px"></i></div>
@@ -18058,7 +18084,7 @@ function viewBars(){
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${dayh}</div></div>
         ${rows}
       </div></div></div>
-    <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${ts.some(t => (t.dependsOn || []).some(id => ts.some(o => o.id === id))) ? `<span><i class="dep-key"></i>Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
+    <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${depKey ? `<span>${depKey}Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
     <p class="hint-line tip-everyday">Drag to change a due date${noDue ? ` · <button type="button" class="link-btn" data-act="undated-open">${noDue} with no date</button>` : ""}</p>`;
 }
 // Open tasks with no due date: the Timeline and Today's Plan can't place them, so they're listed here, each with a way to date it
@@ -18132,13 +18158,10 @@ function viewCalendar(){
   // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
   const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
   const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
-  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}${bar ? "" : `
-    <div class="cal-head">
-      <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>${monthTxt}</h2>
-      ${todayBtn}
-      <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>`}
+  // on a phone, the same row as the Schedule's, under the course filter and Print: arrows, the month, then a button on the right (Today,
+  // where that has Options)
+  const phHead = `<div class="view-head sch-top due-head"><div class="sch-nav"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}</div></div>`;
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) + phHead : dueTopHtml()}${searchNote()}
     <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
@@ -18194,7 +18217,9 @@ function courseNextHtml(open, today){
   // late work is counted once, by the pill in the card's footer (courseStatusPill), so the line says nothing is coming up
   // today and tomorrow say so: "Final Exam · Dec 15" on Dec 15 read like a date to work out
   const when = next && (next.due === today ? "Today" : next.due === addDays(today, 1) ? "Tomorrow" : fmtShort(next.due));
-  return next ? `<div class="next">Next: <b>${esc(next.title)}</b> · ${esc(when)}</div>` : `<div class="next">Nothing coming up</div>`;
+  // the footer's pill already says "Due Fri" (nothing late, due within a week), so the date isn't written here as well
+  const said = !late && dayDiff(today, next.due) <= 6;
+  return next ? `<div class="next">Next: <b>${esc(next.title)}</b>${said ? "" : ` · ${esc(when)}`}</div>` : `<div class="next">Nothing coming up</div>`;
 }
 // 30 study-topic icons a course can wear in its ring (Edit Course > Icon)
 const COURSE_ICONS = {
@@ -18562,6 +18587,7 @@ const C2_ICONS = {
   done: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
   goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   shared: '<rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>',
+  time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   grade: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 21l5-3 5 3-1.5-7"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
   files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -18664,11 +18690,17 @@ function courseTeamHtml(c, staff){
   if (!rows && !c.office) return "<!--team--><!--/team-->";
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
+// The bar under it is the grade itself, with a tick at the goal (it used to be the share marked, so 82% sat over a bar under half full).
+// The goal is named over its tick when there's room beside the grade, and always in the tooltip
+function courseGradeBar(gn){
+  const at = v => Math.max(0, Math.min(100, Number(v))).toFixed(1), g = gn.goal, say = `Grade ${gn.fmt(gn.pct)}${g != null ? `, goal ${gn.fmt(g)}` : ""}`;
+  return `<div class="prog c2-gbar" role="img" aria-label="${esc(say)}" title="${esc(say)}"><span class="track"><i style="width:${at(gn.pct)}%"></i></span>${g != null ? `<i class="c2-gtick" style="left:${at(g)}%">${g >= 62 ? `<span${g > 93 ? ' class="end"' : ""}>Goal ${esc(gn.fmt(g))}</span>` : ""}</i>` : ""}</div>`;
+}
 // The side card on a course's page
 function courseGradeSide(c){
   const gn = window.SBGRADES && SBGRADES.now(c); if (!gn) return "";
   return `<section class="c2-card2 c2-box">${c2Head("grade", "Grade So Far", gn.unw ? "unweighted" : `${esc(gn.fmt(gn.marked))} marked`)}
-    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
+    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div>${courseGradeBar(gn)}` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
 // Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes
@@ -18690,7 +18722,7 @@ function coursePaceHtml(c){
     const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
     notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
   }
-  return `<section class="c2-card2 c2-box c2-pace" aria-label="Time for this course">${rows}
+  return `<section class="c2-card2 c2-box c2-pace">${c2Head("time", work ? "Weekly Study Time" : "Reading Pace", "")}${rows}
     <p class="mini" id="cPaceNote">${esc(notes.join(" "))}${w.quote && !wk ? ` <button type="button" class="link-btn" data-act="wl-clear" data-id="${esc(c.id)}">Not right?</button>` : ""}</p></section>`;
 }
 // A new pace is the course's own from now on (earlier readings stop counting; later ones keep fine-tuning it). Undo puts the old one back
@@ -19990,6 +20022,8 @@ const eventsArr = () => Object.values(state.events || {});
 const minToT = m => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
 const tToMin = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + (m || 0); };
 const EV_LABEL_CLASS = {Lecture: "k-lecture", Lab: "k-lab", Discussion: "k-discussion", Tutorial: "k-discussion", "Office Hours": "k-officehours"};
+// Class times that are a discussion or tutorial, whatever the school calls them: they share a look on the week, a row in its legend and an icon on the month
+const DISC_KIND = /discuss|tutorial|seminar|recitation|workshop/i;
 const wkDiff = (a, b) => Math.round((parse(mondayOf(a)) - parse(mondayOf(b))) / 6048e5);
 // Every class meeting and event that lands between from and to (inclusive).
 // The classes and events depend only on the courses, the events and the school's days off, and every change to one of those
@@ -20016,7 +20050,7 @@ function schOccurrencesNow(from, to, sc){
       // no class on a day off; a rotating class time meets on its cycle days
       if (SS ? !SS.meets(sc, m, d) : !(m.days || []).includes(parse(d).getDay())) continue;
       const key = `${d}|${m.start}|${m.kind}`, mv = (c.meetMoves || {})[key];
-      const o = {type: "meet", id: c.id, key, c, m, orig: d, date: d, start: m.start, end: m.end, moved: false, skipped: false, color: c.color, title: courseLabel(c), label: m.kind, where: m.where || "", cls: "k-" + m.kind.replace(/\s/g, "").toLowerCase()};
+      const o = {type: "meet", id: c.id, key, c, m, orig: d, date: d, start: m.start, end: m.end, moved: false, skipped: false, color: c.color, title: courseLabel(c), label: m.kind, where: m.where || "", cls: "k-" + m.kind.replace(/\s/g, "").toLowerCase() + (DISC_KIND.test(m.kind) ? " k-discussion" : "")};
       if (mv) { if (mv.skip) o.skipped = true; else Object.assign(o, {date: mv.date || d, start: mv.start || m.start, end: mv.end || m.end, moved: true}); }
       if (inRange(o.date)) out.push(o);
     }
@@ -21122,7 +21156,7 @@ function evKind(o){
   if (o.type === "meet" || lab) {
     if (/office/.test(lab)) return "office";
     if (/lab|practical|clinical/.test(lab)) return "lab";
-    if (/discuss|tutorial|seminar|recitation|workshop/.test(lab)) return "disc";
+    if (DISC_KIND.test(lab)) return "disc";
     if (/exam|quiz|test|midterm/.test(lab)) return "exam";
     if (o.type === "meet" || /lecture|class/.test(lab)) return "lecture";
   }
@@ -21293,7 +21327,7 @@ function viewSchedule(){
       .concat(dueList.map(t => `<button class="sch-chip" style="--c:${esc(colorOf(t.courseId))}" data-act="edit-task" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)}${t.time ? ` <span>${esc(fmtTime(t.time))}</span>` : ""}</button>`));
     const sd = schoolDayText(d.iso), offD = sd && window.SBSCHOOL && SBSCHOOL.off(schoolCfg(), d.iso);
     return `<div class="sch-head ${d.iso === today ? "is-today" : ""} ${d.i === sel ? "sel" : ""}"><div class="sch-dn"><span>${esc(parse(d.iso).toLocaleDateString(undefined, {weekday: "short"}))}</span><b>${parse(d.iso).getDate()}</b>${sd ? `<em class="sch-sd${offD ? " off" : ""}" title="${esc(sd)}">${esc(sd)}</em>` : ""}</div>
-    <div class="sch-due">${chips.slice(0, 3).join("")}${chips.length > 3 ? `<button type="button" class="mini sch-more" data-act="sch-dueday" data-id="${d.iso}" title="See everything due ${esc(fmtShort(d.iso))}">+${chips.length - 3} more</button>` : ""}</div></div>`;
+    <div class="sch-due">${chips.length || sd ? "" : `<span class="mini sch-none">Nothing due</span>`}${chips.slice(0, 3).join("")}${chips.length > 3 ? `<button type="button" class="mini sch-more" data-act="sch-dueday" data-id="${d.iso}" title="See everything due ${esc(fmtShort(d.iso))}">+${chips.length - 3} more</button>` : ""}</div></div>`;
   }).join("");
   let gutter = ""; for (let h = h0; h < h1; h++) { const d = new Date(); d.setHours(h, 0, 0, 0); gutter += `<span style="top:${(h - h0) * PPH}px">${esc(d.toLocaleTimeString(undefined, {hour: "numeric"}))}</span>`; }
   const offOf = iso => { try { return window.SBSCHOOL ? SBSCHOOL.off(schoolCfg(), iso) : null; } catch (e) { return null; } };
@@ -21493,13 +21527,13 @@ function cfSwitchHtml(){
 }
 
 /* ===== module: 01-render.js: the app's core, render and dialogs ===== */
-// A task footer tool's free note in two lengths: the note ("1 free this term", "2 free · more Mon") and a short one
-// for a phone ("1 free/term", "2 free"), so it fits under the name instead of trailing off
+// A task footer tool's free note in two lengths: the note ("1 Free This Term", "2 Free · More Mon") and a short one
+// for a phone ("1 Free/Term", "2 Free"), so it fits under the name instead of trailing off
 const tvShortTags = html => String(html).replace(/(<span[^>]*\bfree-tag\b[^>]*>)([^<]+)(<\/span>)/g, (all, a, t, b) => {
-  const m = /^\s*(\d+) free\b/.exec(t); if (!m) return all;
-  const sh = `${m[1]} free${/this term/.test(t) ? "/term" : /this month/.test(t) ? "/mo" : ""}`;
+  const m = /^\s*(\d+) free\b/i.exec(t); if (!m) return all;
+  const sh = `${m[1]} Free${/this term/i.test(t) ? "/Term" : /this month/i.test(t) ? "/Mo" : ""}`;
   // the wide one says just the day more come ("2 free · more Mon"), not the whole date
-  const lg = t.replace(/·\s*next (?:one|ones)\s+([A-Z][a-z]{2})[^<]*/, "· more $1");
+  const lg = t.replace(/·\s*next (?:one|ones)\s+([A-Z][a-z]{2})[^<]*/i, "· More $1");
   return sh === t.trim() ? all : `${a}<span class="ft-l">${lg}</span><span class="ft-s">${sh}</span>${b}`;
 });
 /* Render */
@@ -21614,8 +21648,8 @@ function renderNow(){
   const sc = $(".tl-scroll");
   if (sc) {
     if (ui.tlJump || ui.tlScroll == null) {
-      const lw = Number(($(".tl", sc) || {dataset: {}}).dataset.lw || 0), dw = Number(sc.dataset.dw || 22);
-      const target = Math.max(0, Number(sc.dataset.today || 0) + dw / 2 - (sc.clientWidth - lw) / 2);
+      // opens on what's coming: today near the left, after three past days (8px more, so the names column's shadow doesn't cover the first)
+      const dw = Number(sc.dataset.dw || 22), target = Math.max(0, Number(sc.dataset.today || 0) - 3 * dw - 8);
       if (ui.tlJump === "smooth") { const from = ui.tlScroll || 0; sc.scrollLeft = from; sc.scrollTo({left: target, behavior: "smooth"}); flashToday(); } else sc.scrollLeft = target;
       ui.tlJump = false;
     }
@@ -21845,6 +21879,8 @@ function flashToday(){
   const l = $(".tl-bg .today-line"), d = $(".tl-d.is-today");
   [l, d].forEach(x => { if (!x) return; x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash"); });
 }
+// A task that starts on or before the day the one it depends on is due: its line is dashed and red
+const depClash = (t, pt) => !!t.due && !!pt.due && startOf(t) <= pt.due;
 function drawDeps(){
   const tl = $(".tl"); if (!tl) return;
   const base = tl.getBoundingClientRect();
@@ -21857,7 +21893,7 @@ function drawDeps(){
   tasksArr().forEach(t => (t.dependsOn || []).forEach(pid => {
     const a = pos(pid), b = pos(t.id), pt = state.tasks[pid];
     if (!a || !b || !pt) return;
-    const bad = t.due && pt.due && startOf(t) <= pt.due;
+    const bad = depClash(t, pt);
     const x1 = a.r, y1 = a.y, x2 = b.l, y2 = b.y, mx = Math.max(x1 + 8, Math.min(x2 - 8, x1 + 14));
     const d = x2 - 8 > x1 ? `M${x1} ${y1} H${mx} V${y2} H${x2 - 2}` : `M${x1} ${y1} h8 V${(y1 + y2) / 2} H${x2 - 12} V${y2} H${x2 - 2}`;
     paths += `<path d="${d}" class="${bad ? "bad" : ""}" marker-end="url(#${bad ? "arrBad" : "arr"})"/>`;
@@ -22092,7 +22128,7 @@ function taskView(t0){
     const c = courseOf(t.courseId), cfg = cfgOf(t.type), ms = MILESTONE(t.type), done = t.status === "done", today = todayISO();
     const items = t.checklist || [], p = progress(t), fromCl = !ms && items.length > 0, drag = !fromCl && !p.ms;
     const val = drag ? Math.max(0, Math.min(100, Math.round(Number(t.pct) || 0))) : Math.round(p.frac * 100);
-    const rows = [];
+    const rows = [], tmOpen = !!dlg.querySelector(".tv .tv-tm[open]");
     if (t.due) {
       const n = dayDiff(today, t.due);
       rows.push([I.cal, esc(parse(t.due).toLocaleDateString(undefined, {weekday: "long", month: "long", day: "numeric"})) + (t.time && cfg.time ? ", " + esc(fmtTime(t.time)) : ""),
@@ -22101,17 +22137,17 @@ function taskView(t0){
     // Start Date is the day of the first focus session on this task; before any, there's no start date to show
     const st = !cfg.single && workEntries(t).filter(e => e.kind === "focus").map(e => e.d).sort()[0];
     if (st) rows.push([I.start, esc(fmtDate(st)), esc(cfg.start || "Start Date")]);
-    // once work has started, what's left (a range, from your pace, check-ins and how tasks like this usually go)
-    const leftTxt = !done && !ms && (Number(t.focusMin) > 0 || progress(t).frac > 0) && remainingOf(t) > 0 ? ` · ${esc(leftRange(t))} left` : "";
     // a reading with pages: "30 pages · about 1h 30m", at the course's reading pace
     if (Number(t.pages) >= 1 && !ms) rows.push([I.book, esc(pagesText(t)), isNum(t.hours) && Number(t.hours) > 0 ? "Pages · the time you set" : `Pages · at ${esc(fmtPace(readPace(t.courseId)))} min a page`]);
-    // Hours Needed: the whole task as a range that adds up with what's left (time focused + the range left), with the hours you typed
-    // beside it when your pace has moved the estimate off them
-    if (cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1)) {
-      const T = !done && Number(t.hours) > 0 ? totalRange(t) : null, typed = fmtHM(Number(t.hours)), head = T ? T.text : typed;
-      rows.push([I.clock, esc(head), esc(cfg.hours) + (T && head !== `about ${typed}` ? ` · you set ${esc(typed)}` : "") + (t.focusMin ? ` · ${esc(fmtMins(t.focusMin))} focused so far` : "") + leftTxt]);
+    // The time left leads, as one figure. What it comes from is behind Details: the time focused, the range left (from your pace,
+    // check-ins and how tasks like this usually go), the whole task (which adds up with those two) and the hours you typed
+    const typed = cfg.hours && isNum(t.hours) && !ms && !(Number(t.pages) >= 1) ? fmtHM(Number(t.hours)) : "", foc = t.focusMin ? fmtMins(t.focusMin) : "";
+    if (!done && !ms && (typed && Number(t.hours) > 0 || Number(t.focusMin) > 0 || Number(t.pages) >= 1 && p.frac > 0) && remainingOf(t) > 0) {
+      const more = [foc && ["Focused So Far", foc + (t.pomos ? ` in ${t.pomos} session${t.pomos === 1 ? "" : "s"}` : "")], ["Likely Left", leftRange(t)], ["Whole Task", totalRange(t).text], typed && ["You Set", typed]].filter(Boolean);
+      rows.push([I.clock, `About ${esc(fmtHM(q15(leftInfo(t).h)))} left`, `<details class="tv-tm"${tmOpen ? " open" : ""}><summary><span>${foc ? `${esc(foc)} focused so far` : typed ? `You set ${esc(typed)}` : "Hours Needed"}</span><span class="tv-tm-m">Details</span></summary><dl>${more.map(([k, v]) => `<div><dt>${k}</dt><dd>${esc(v)}</dd></div>`).join("")}</dl></details>`]);
     }
-    else if (t.focusMin) rows.push([I.clock, esc(fmtMins(t.focusMin)) + " focused", `${t.pomos || 0} focus session${t.pomos === 1 ? "" : "s"}` + leftTxt]);
+    else if (typed) rows.push([I.clock, esc(typed), esc(cfg.hours) + (foc ? ` · ${esc(foc)} focused` : "")]);
+    else if (foc) rows.push([I.clock, esc(foc) + " focused", `${t.pomos || 0} focus session${t.pomos === 1 ? "" : "s"}`]);
     if (cfg.reading && t.reading) rows.push([I.book, esc(t.reading), esc(cfg.reading)]);
     if (cfg.location && t.location) rows.push([I.pin, esc(t.location), esc(cfg.location)]);
     if (cfg.team && t.team) rows.push([I.person, esc(t.team), esc(cfg.team)]);
@@ -22142,8 +22178,9 @@ function taskView(t0){
       <div class="tv-bar" id="tvBar" ${drag ? `title="${ms ? "Drag to say how ready you feel" : "Drag to update your progress"}" role="slider" tabindex="0" aria-label="${esc(cfg.prog || "Progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${val}" aria-valuetext="${val}%"` : `role="progressbar" aria-label="${esc(cfg.prog || "Progress")}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${val}"`} style="--v:${val}%"><i class="tv-fill"></i>${drag ? `<span class="tv-knob" aria-hidden="true"></span>` : ""}</div>
       ${hint ? `<p class="mini tv-hint">${esc(hint)}</p>` : ""}</div>`;
     const cl = items.length ? `<div class="tv-cl"><h3>${esc(cfg.checklist || "Checklist")} <span class="mini">${items.filter(i => i.done).length}/${items.length}</span></h3><ul>${items.map((i, k) => `<li class="${i.done ? "done" : ""}"><label><input type="checkbox" data-tv-cl="${k}" ${i.done ? "checked" : ""}><span>${esc(i.text)}</span></label></li>`).join("")}</ul></div>` : "";
-    const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
-    // a task with its reading attached opens it from here: the sheet's one primary button (Edit steps back)
+    // (an exam still ahead leads with its prep, not Mark Done)
+    const prepBtn = ms && t.due > today && !done ? (ps => `<button type="button" class="btn primary" data-act="exam-plan" data-id="${esc(id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(id)) : "";
+    // a task with its reading attached opens it from here: the sheet's one primary button (Mark Done, which leads otherwise, steps back)
     const readGo = (window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "sheet") : "") || (window.SBPRESENT && SBPRESENT.sheetBtn ? SBPRESENT.sheetBtn(t) : "");
     const keep = document.activeElement && document.activeElement.id === "tvBar" && dlg.contains(document.activeElement), sc = dlg.querySelector(".occv-body"), top = sc ? sc.scrollTop : 0;
     openSheet(`<div class="sheet occv tv" style="--c:${esc(colorOf(t.courseId))}">
@@ -22158,7 +22195,7 @@ function taskView(t0){
         ${cl}
         ${prog}
       </div>
-      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button><button type="button" class="btn${readGo && !done ? "" : " primary"}" id="tvEdit">Edit</button></div></div>`)(tvShortTags(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`))}
+      ${(tools => `<div class="sheet-foot tv-foot">${tools ? `<div class="tv-row tv-tools">${tools}</div>` : ""}<div class="tv-row"><button type="button" class="btn" id="tvEdit">Edit</button><button type="button" class="btn${readGo || prepBtn || done ? "" : " primary"}" id="tvDone">${done ? "Mark Not Done" : "Mark Done"}</button></div></div>`)(tvShortTags(`${!done && canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(id)}">${TOMATO}Focus</button>` : ""}${prepBtn}${window.SBWRITE ? SBWRITE.taskBtn(t) : ""}${window.SBRUBRIC && SBRUBRIC.taskBtn ? SBRUBRIC.taskBtn(t) : ""}${window.SBSOLVE && SBSOLVE.taskBtn ? SBSOLVE.taskBtn(t) : ""}`))}
     </div>`);
     const sc2 = dlg.querySelector(".occv-body"); if (sc2) sc2.scrollTop = top;
     $("#tvEdit").addEventListener("click", () => { const x = state.tasks[id]; if (x) taskForm(x); });
@@ -22228,6 +22265,7 @@ function taskForm(t, preset = {}){
         <label class="f"><span><span class="lbl" id="dueLbl">Due Date</span> <span class="req" id="dueReq" aria-hidden="true" hidden>*</span></span><input type="date" name="due" value="${esc(t.due)}"></label>
         <label class="f" data-fld="time"><span class="lbl">Due Time</span><input type="time" name="time" value="${esc(t.time)}"></label>
       </div>
+      ${isNew || !t.due ? `<div class="tf-quick" id="tfQuick" role="group" aria-label="Quick dates"></div>` : ""}
       <p class="tf-sec" aria-hidden="true">Planning and Grade</p>
       <div class="two">
         <label class="f" data-fld="start"><span class="lbl">Start Date</span><input type="date" name="start" value="${esc(isNew ? t.start : (t.start || startOf(t) || ""))}"></label>
@@ -22286,7 +22324,7 @@ function taskForm(t, preset = {}){
       ${!isNew && t.history.length ? `<details class="hist"><summary>History (${t.history.length})</summary><ul>${t.history.slice().reverse().map(h => `<li><span>${esc(h.text)}</span><time>${esc(new Date(h.at).toLocaleString(undefined, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"}))}</time></li>`).join("")}</ul></details>` : ""}
       ${isNew && window.SBBREAK ? SBBREAK.formHtml(null, true) : ""}
     </div>
-    <div class="sheet-foot tf-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-task" data-id="${esc(t.id)}">Delete</button>${canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(t.id)}">${TOMATO}Focus</button>` : ""}${MILESTONE(t.type) && t.due > todayISO() && t.status !== "done" ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(t.id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(t.id)) : ""}${t.type === "Study" && (t.studyDecks || []).some(id => state.decks[id]) ? `<button type="button" class="btn" data-act="${t.studyKind === "practice" ? "fc-practice-plan" : "fc-study-plan"}" data-id="${esc(t.id)}">${t.studyKind === "practice" ? "Practice Quiz" : "Study Cards"}</button>` : ""}`}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${isNew ? `<button type="button" class="btn" id="tfPlanPrep" hidden>Add &amp; Plan Prep</button>` : ""}<button type="button" class="btn primary" data-submit>${isNew ? "Add Task" : "Save Task"}</button></div>
+    <div class="sheet-foot tf-foot">${isNew ? "" : `<button type="button" class="btn danger" data-act="delete-task" data-id="${esc(t.id)}">Delete</button>${canDoNow(t) ? `<button type="button" class="btn focus-btn" data-act="pomo-task" data-id="${esc(t.id)}">${TOMATO}Focus</button>` : ""}${MILESTONE(t.type) && t.due > todayISO() && t.status !== "done" ? (ps => `<button type="button" class="btn" data-act="exam-plan" data-id="${esc(t.id)}">${ps.length ? `Prep Plan (${ps.filter(x => x.status === "done").length}/${ps.length})` : "Plan My Prep"}</button>`)(planSessions(t.id)) : ""}${t.type === "Study" && (t.studyDecks || []).some(id => state.decks[id]) ? `<button type="button" class="btn" data-act="${t.studyKind === "practice" ? "fc-practice-plan" : "fc-study-plan"}" data-id="${esc(t.id)}">${t.studyKind === "practice" ? "Practice Quiz" : "Study Cards"}</button>` : ""}`}${isNew ? `<button type="button" class="btn" id="tfPlanPrep" hidden>Add &amp; Plan Prep</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isNew ? "Add Task" : "Save Task"}</button></div>
   </form>`, fd => {
     const title = String(fd.get("title") || "").trim();
     if (!title) return false;
@@ -22459,6 +22497,23 @@ function taskForm(t, preset = {}){
       };
       un.addEventListener("input", () => { touched = !!un.value; drawRepeat(); });
       [rs, dueIn, cSel].forEach(x => x.addEventListener("change", drawRepeat));
+    }
+  }
+  // One-click dates under Due Date: today, tomorrow, the chosen course's next class and next Monday (each date once)
+  {
+    const box = $("#tfQuick"), dueIn = dlg.querySelector("input[name=due]"), cSel = dlg.querySelector("select[name=courseId]");
+    if (box) {
+      const draw = () => {
+        const today = todayISO(), tmr = addDays(today, 1), mon = addDays(today, ((8 - parse(today).getDay()) % 7) || 7), next = nextClassDay(cSel.value);
+        const day = dayDiff(today, next || today) < 7 ? parse(next || today).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(next), opts = [[today, "Today"], [tmr, next === tmr ? "Tomorrow, Next Class" : "Tomorrow"]];
+        if (next && next !== tmr) opts.push([next, `Next Class, ${day}`]);
+        if (mon !== tmr && mon !== next) opts.push([mon, "Next Monday"]);
+        box.innerHTML = opts.map(([d, l]) => `<button type="button" class="chip" data-tfq="${d}" aria-pressed="${dueIn.value === d}" title="${esc(fmtDate(d))}">${esc(l)}</button>`).join("");
+      };
+      const mark = () => box.querySelectorAll("[data-tfq]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.tfq === dueIn.value)));
+      box.addEventListener("click", e => { const b = e.target.closest("[data-tfq]"); if (!b) return; dueIn.value = dueIn.value === b.dataset.tfq ? "" : b.dataset.tfq; ["input", "change"].forEach(k => dueIn.dispatchEvent(new Event(k, {bubbles: true}))); });
+      dueIn.addEventListener("input", mark); dueIn.addEventListener("change", mark); cSel.addEventListener("change", draw);
+      draw();
     }
   }
   { const ppB = $("#tfPlanPrep"); if (ppB) { const sync = () => { ppB.hidden = !MILESTONE(curType()); }; $("#tfType").addEventListener("change", sync); sync(); ppB.addEventListener("click", () => { planAfter = true; try { dlg.querySelector("[data-submit]").click(); } finally { planAfter = false; } }); } }
@@ -22648,7 +22703,7 @@ function deleteTask(id){
   if (prep.length) { dlg.close(); applyChanges([t].concat(prep).map(x => ({kind:"task", id:x.id, after:null})), `Deleted ${t.title} and ${prep.length} prep session${prep.length === 1 ? "" : "s"}`); return; }
   if (!later.length) { dlg.close(); applyChanges([{kind:"task", id, after:null}], `Deleted ${t.title}`); return; }
   openSheet(`<form class="sheet">${head("Delete Repeating Task")}<div class="sheet-body"><p style="margin:0">${esc(t.title)} repeats. Delete just this one, or this one and the ${later.length} after it?</p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="delOne">Just This One</button><button type="button" class="btn primary" id="delAll" style="background:var(--late);border-color:var(--late);color:var(--on-late,#fff)">This and Later</button></div></form>`);
+    <div class="sheet-foot"><button type="button" class="btn" id="delOne">Just This One</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="delAll" style="background:var(--late);border-color:var(--late);color:var(--on-late,#fff)">This and Later</button></div></form>`);
   $("#delOne").addEventListener("click", () => { dlg.close(); applyChanges([{kind:"task", id, after:null}], `Deleted ${t.title}`); });
   $("#delAll").addEventListener("click", () => { dlg.close(); applyChanges([t, ...later].map(x => ({kind:"task", id:x.id, after:null})), `Deleted ${later.length + 1} tasks`); });
 }
@@ -22679,7 +22734,7 @@ function courseForm(c){
       </div>
       <fieldset><legend>Color</legend><div class="swatches cc-sw">${COURSE_COLORS.map((x, i) => `<label title="${esc(COURSE_COLOR_NAMES[i] || "")}"><input type="radio" name="color" value="${x}" ${x.toLowerCase() === String(c.color || "").toLowerCase() ? "checked" : ""} aria-label="${esc(COURSE_COLOR_NAMES[i] || "Color " + (i + 1))}"><span style="--c:${x}"></span></label>`).join("")}${(cv => `<label class="cc-custom" title="Any color"><input type="radio" name="color" id="ccRadio" value="${esc(cv)}" ${COURSE_COLORS.some(x => x.toLowerCase() === String(c.color || "").toLowerCase()) ? "" : "checked"} aria-label="Custom color"><span style="--c:${esc(cv)}"></span><input type="color" id="ccPick" value="${esc(cv)}" aria-label="Pick any color" tabindex="-1"></label>`)(/^#[0-9a-f]{6}$/i.test(c.color || "") ? c.color : "#7C3AED")}</div></fieldset>
       <fieldset class="ci-fs"><legend>Icon <span class="hint">shown in the course's circle</span></legend><div class="ci-grid" id="ciGrid" style="--c:${esc(c.color)}" data-picked="${COURSE_ICONS[c.icon] || customIcon(c.icon) ? "1" : ""}">
-        ${Object.keys(COURSE_ICONS).map(k => `<label title="${esc(COURSE_ICONS[k][0])}"><input type="radio" name="icon" value="${k}" ${courseIconKey(c) === k ? "checked" : ""} aria-label="${esc(COURSE_ICONS[k][0])}"><span>${courseIconSvg(k)}</span></label>`).join("")}${customIcons().map(x => `<label title="${esc(x.name)} (made with AI)"><input type="radio" name="icon" value="x:${esc(x.id)}" ${courseIconKey(c) === "x:" + x.id ? "checked" : ""} aria-label="${esc(x.name)}"><span>${courseIconSvg("x:" + x.id)}</span></label>`).join("")}<button type="button" class="ci-ai-btn" data-act="ci-ai" title="Describe an icon and get one that matches your description, in this style">${AI_ICON}<span>Create</span>${typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && (!PLAN.isPro() || tagPro()) && !(typeof aiStarterRoom === "function" && aiStarterRoom("icon")) ? `<i class="pro-badge">PRO</i>` : ""}</button></div>
+        ${Object.keys(COURSE_ICONS).map(k => `<label title="${esc(COURSE_ICONS[k][0])}"><input type="radio" name="icon" value="${k}" ${courseIconKey(c) === k ? "checked" : ""} aria-label="${esc(COURSE_ICONS[k][0])}"><span>${courseIconSvg(k)}</span></label>`).join("")}${customIcons().map(x => `<label title="${esc(x.name)} (made with AI)"><input type="radio" name="icon" value="x:${esc(x.id)}" ${courseIconKey(c) === "x:" + x.id ? "checked" : ""} aria-label="${esc(x.name)}"><span>${courseIconSvg("x:" + x.id)}</span></label>`).join("")}<button type="button" class="ci-ai-btn" data-act="ci-ai" title="Describe an icon and get one that matches your description, in this style">${AI_ICON}<span>Create</span>${typeof PLAN !== "undefined" && PLAN && PLAN.paywall() && (!PLAN.isPro() || tagPro()) && !(typeof aiStarterRoom === "function" && aiStarterRoom("icon")) ? `<i class="pro-badge">Pro</i>` : ""}</button></div>
         <div class="ci-ai" id="ciAi" hidden><label class="f"><span class="lh">Describe the Icon<span class="beta-pill" title="Beta: still being improved">Beta</span> <span class="hint">e.g. "a stethoscope with a heart" or "a hockey stick and puck"</span></span><input type="text" id="ciAiQ" maxlength="120" autocomplete="off"></label>
           <div class="ci-ai-row"><button type="button" class="btn primary small ai-btn" data-act="ci-ai-go">${AI_ICON} Find Icons</button><span class="ci-ai-prev" id="ciAiPrev" aria-live="polite"></span><button type="button" class="btn small" data-act="ci-ai-use" id="ciAiUse" hidden>Use This Icon</button></div></div></fieldset>
       <label class="f"><span class="lh">Links <span class="hint">one per line, optionally "Label | url"</span></span><textarea name="links" placeholder="Syllabus | https://…&#10;Canvas | https://…">${esc(linksText)}</textarea></label>
@@ -24051,7 +24106,7 @@ function importSheet(courseId, file){
       <p class="status-msg" id="impStatus" style="margin:0" aria-live="polite"></p>
       <div id="impResult"></div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="impAdd" hidden>Add</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="impAdd" hidden>Add</button></div>
   </form>`);
   // queries stay inside this sheet, so a read that finishes while it's set aside fills in the right one
   const root = dlg.querySelector(".sheet"), $ = q => root.querySelector(q);
@@ -25066,14 +25121,14 @@ function noteHtml(n){
          <details class="note-moredd"${noteMoreOpen === n.id ? " open" : ""}><summary class="btn small">More<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></summary><div class="note-row2"><select class="note-shape" data-id="${esc(n.id)}" aria-label="Note shape" title="Shape"><option value="">${esc((NOTE_SHAPES.find(x => x.id === styleCfg().note) || NOTE_SHAPES[0]).name)} (Default)</option>${NOTE_SHAPES.filter(x => x.id !== (NOTE_SHAPES.find(y => y.id === styleCfg().note) || NOTE_SHAPES[0]).id).map(x => `<option value="${x.id}" ${n.shape === x.id ? "selected" : ""} ${owns("note", x.id) ? "" : "disabled"}>${esc(x.name)}${x.tier === "pro" ? " ✦" : ""}</option>`).join("")}</select><select class="note-pin" data-id="${esc(n.id)}" aria-label="Pin" title="Pin">${pinOptionsHtml(n)}</select></div><div class="note-xbtns" role="group" aria-label="More for this note"><button type="button" class="btn small" data-act="note-versions" data-id="${esc(n.id)}" title="Restore an earlier version of this note">Earlier Versions</button><button type="button" class="btn small" data-act="note-export" data-id="${esc(n.id)}" title="Make a Word or Google Doc from this note">Export</button>${window.SBSHARE ? `<button type="button" class="btn small" data-act="share-link" data-kind="note" data-ref="${esc(n.id)}" title="Make a link anyone can open">Share Link</button>` : ""}</div></details>
          <div class="note-btns">${window.SBONENOTE ? SBONENOTE.noteBtn(n) : ""}<button type="button" class="nb" data-act="note-archive" data-id="${esc(n.id)}" title="Archive" aria-label="Archive note">${ARCHIVE}</button><button type="button" class="nb" data-act="note-trash" data-id="${esc(n.id)}" title="Delete" aria-label="Delete note">${TRASH}</button><span class="nb-sep" aria-hidden="true"></span><button type="button" class="nb" data-act="note-undo" title="Undo your last change (Ctrl+Z also works)" aria-label="Undo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button><button type="button" class="nb" data-act="note-redo" title="Redo" aria-label="Redo change"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 14l5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button><button type="button" class="btn small" data-act="note-done">Done</button></div>
        </div>`
-    : `<div class="note-body">${n.text.trim() ? noteHeads(window.SBPRO && SBPRO.noteText ? SBPRO.noteText(n) : esc(n.text)) : `<span class="note-empty">Empty note. Tap to write.</span>`}</div>`;
+    : `<div class="note-body">${n.text.trim() ? noteHeads(window.SBPRO && SBPRO.noteText ? SBPRO.noteText(n) : esc(n.text)) : `<span class="note-empty">Empty note. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} to write.</span>`}</div>`;
   return `<div class="note ns-${noteShapeOf(n)} ${editing ? "editing" : ""} ${dim ? "dim" : ""}${noteDark(n.color) ? " note-dark" : ""}" data-note="${esc(n.id)}" tabindex="${editing ? -1 : 0}" role="group" aria-roledescription="note" aria-label="${editing ? "Note options. Press Enter to type in the note, Escape to close it." : esc(noteLabelText(n)) + ". Press Enter for its options."}"
     style="left:${n.x}px;top:${n.y}px;z-index:${editing ? 9000 : n.z};width:${w}px;--nc:${noteColor(n.color)};--rot:${editing ? 0 : n.rot}deg">
     ${pinHtml(notePinOf(n))}
     ${editing ? "" : `<span class="note-rot" data-rot="${esc(n.id)}" title="Drag to rotate" aria-hidden="true">${ROT_ICON}</span>`}
     ${noteStickersHtml(n, editing)}
     ${c ? `<span class="note-tag" style="--c:${esc(c.color)};--ci:${esc(noteTagInk(c.color, noteColor(n.color)))}">${esc(courseLabel(c))}</span>` : ""}
-    ${n.conflict ? `<button type="button" class="note-conflict" data-act="note-resolve" data-id="${esc(n.id)}">Edited on two devices. Tap to review.</button>` : ""}
+    ${n.conflict ? `<button type="button" class="note-conflict" data-act="note-resolve" data-id="${esc(n.id)}">Edited on two devices. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} to review.</button>` : ""}
     ${tk ? `<button type="button" class="note-task-tag" data-act="edit-task" data-id="${esc(tk.id)}" title="Open ${esc(tk.title)}">${CLIP}<span class="ntt-t">${esc(tk.title)}</span></button>` : ""}
     ${body}
     ${!editing && n.photos && window.SBPRO && SBPRO.notePhotos ? SBPRO.notePhotos(n) : ""}
@@ -25438,7 +25493,7 @@ function viewNoteBoard(){
         </div></div>
       </div>
     </div>${envelopeHtml()}</div>
-    <p class="hint-line tip-everyday nb-hint"><span class="nbh-l">Drag to move · drop on a tab, the archive or the trash · tap to edit</span><span class="nbh-s">Drag a note to move it. Tap one to edit.</span></p>`;
+    <p class="hint-line tip-everyday nb-hint"><span class="nbh-l">Drag to move · drop on a tab, the archive or the trash · ${/* a mouse clicks a note */ matchMedia("(pointer:coarse)").matches ? "tap" : "click"} to edit</span><span class="nbh-s">Drag a note to move it. ${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} one to edit.</span></p>`;
 }
 /*NOTESPOT-START*/
 // The first spot in view, row by row, where a w by h note overlaps none of the others
@@ -26469,6 +26524,20 @@ hook("render", () => {
   const txt = n > 99 ? "99+" : String(n); if (dot.textContent !== txt) dot.textContent = txt;
   b.setAttribute("aria-label", `${tr("nav.flashcards", "Review")}, ${n} card${n === 1 ? "" : "s"} due`);
 });
+const RV_DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+/* On a phone every Review list (decks, quizzes, maps, presentations, papers) is compact rows, not tiles (107-polish-courses.css, "35"): a
+   small cover, then this line and name beside it (open: the attributes that open the card), and a "…" for the card's smaller buttons */
+const rvLine = (open, course, more, name) => `<div class="rv-nm" ${open} aria-hidden="true"><span class="rv-nm-c">${course}${!more ? "" : more[0] === "<" ? " " + more : `<i> · ${more}</i>`}</span><b>${name}</b></div>`;
+const rvDots = name => `<button type="button" class="icon-btn rv-ib rv-dots" data-act="rv-more" aria-haspopup="menu" aria-label="More for ${name}" title="More">${RV_DOTS}</button>`;
+// its menu: Open, then each small button the row leaves out; picking one presses that button
+hook("act", (act, el) => {
+  if (act !== "rv-more") return;
+  const card = el.closest("[data-rv]"), r = el.getBoundingClientRect(); if (!card || !window.SBFEEL) return true;
+  const press = q => () => { const b = card.isConnected && card.querySelector(q); if (b) b.click(); };
+  const small = [...card.querySelectorAll(".icon-btn[data-act]:not(.rv-dots):not(:disabled)")];
+  SBFEEL.menu(r.right - 190, r.bottom + 4, [{label: "Open", run: press(".rv-peek, .cm-peekb")}].concat(small.map(b => ({label: b.dataset.menu || b.title || b.getAttribute("aria-label"), run: press(`[data-act="${b.dataset.act}"]`)}))), {label: ((card.querySelector(".rv-nm b") || {}).textContent) || "", keys: el.matches(":focus-visible")});
+  return true;
+});
 const RV_SHARE = '<svg viewBox="1.5 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const dueWords = n => `${n.due} due${n.fresh ? ` + ${n.fresh} new` : ""}`;
 const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && cardDue(c))).map(d => d.id);
@@ -26576,16 +26645,17 @@ function viewQuizzes(){
     // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
     // each score keeps its word: a narrow card wrapped "Best 0% · last" above a lone "0%"
     const meta = best != null ? `Best\u00a0${best}% · Last\u00a0${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
+    const qCount = qz.kind === "case" ? "Case Study" : `${n} question${n === 1 ? "" : "s"}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
         <span class="rv-board" aria-hidden="true"><i class="rv-clamp"></i>${qzSheet(qz)}</span>
         <span class="rv-stamp${best == null ? " new" : ""}" aria-hidden="true">${best == null ? "New" : best + "%"}</span>
-        <span class="rv-count">${qz.kind === "case" ? "Case Study" : `${n} question${n === 1 ? "" : "s"}`}</span>
+        <span class="rv-count">${qCount}</span>
       </button>
-      <div class="rv-foot rv-foot-bar">
+      <div class="rv-foot rv-foot-bar">${rvLine(`data-act="qz-open" data-id="${key}"`, esc(c ? courseLabel(c) : "General"), qCount, nm)}${rvDots(nm)}
       <div class="rv-row"><span class="mini rv-sub" title="${meta}">${meta}</span>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" data-menu="Share" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" data-menu="Archive" title="Put this quiz away" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
   return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${/* nothing to restore yet: skip the archive and trash icons, like Flashcards */ !all.length && !quizzesAll(true).length && !trashBtn("quiz") ? "" : qzArchBtn() + (trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
     ${all.length ? chipsHtml() : ""}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="qz-grid rv-grid">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length ? "" : emptyArt("quizzes")}<strong>${all.length ? "No Quizzes Match" : "No Quizzes Yet"}</strong>${all.length ? "Try another course or search." : (inPreview() ? "Make a quiz from one of your flashcard decks." : "Upload your slides, notes or readings and " + esc(aiWho("AI")) + " writes a practice quiz. Or make one from a flashcard deck, or write your own.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px">${inPreview() || all.length ? "" : `<button class="btn primary ai-btn" data-act="qz-ai">${AI_ICON} From Slides or Notes</button>`}<button class="btn${inPreview() ? " primary" : ""}" data-act="qz-from-deck">From a Deck</button><button class="btn" data-act="qz-write">Write Your Own</button></div></div>`}
@@ -26676,7 +26746,7 @@ function viewFlashcards(){
   if (ui.rvView === "present" && window.SBPRESENT) return reviewSwitchHtml() + SBPRESENT.listHtml();
   const ds = decksShown().filter(d => ui.filter === "all" || d.courseId === ui.filter).filter(d => fcMatches(d, ui.q));
   const tiles = ds.map(d => {
-    const st = deckStats(d), c = courseOf(d.courseId), tone = st.ready >= 70 ? "hi" : st.ready >= 35 ? "mid" : "lo";
+    const st = deckStats(d), c = courseOf(d.courseId);
     const cs = cardStyleOf(d), nm = esc(d.name);
     return `<article class="rv-card rv-deck" data-rv="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-fan cs-${esc(cs)}" data-act="fc-open" data-id="${esc(d.id)}" aria-label="Open ${nm}">
@@ -26686,9 +26756,10 @@ function viewFlashcards(){
         <span class="rv-count">${st.total} card${st.total === 1 ? "" : "s"}</span>
       </button>
       <div class="rv-foot rv-foot-bar">
-        <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span>
-        <span class="mastery ${tone}" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span></div>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
+        ${rvLine(`data-act="fc-open" data-id="${esc(d.id)}"`, esc(c ? courseLabel(c) : "General"), `${st.total} card${st.total === 1 ? "" : "s"}`, nm)}${rvDots(nm)}
+        ${st.total ? `<div class="rv-known"><span class="mastery" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span><span class="mini" aria-hidden="true">${st.known}% known</span></div>` : ""}
+        <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span></div>
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" data-menu="Share" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" data-menu="Archive" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
     </article>`;
   }).join("");
   return reviewSwitchHtml() + `<div class="view-head" data-fc-list><h2>Flashcards</h2>
@@ -26898,8 +26969,6 @@ function archivedDecksSheet(){
 }
 function viewDeck(d){
   const st = deckStats(d), c = courseOf(d.courseId);
-  // the progress panel's Study N Due is the page's one primary when cards are due; otherwise the header's Study is
-  const panelGo = !!(window.SBPRO && SBPRO.deckPanel) && st.due > 0;
   const q = ui.q.trim().toLowerCase();
   // Suspended (N): the cards set aside, shown on their own until Show All
   const onlySusp = !!(ui.fcSusp === d.id && st.susp);
@@ -26912,7 +26981,7 @@ function viewDeck(d){
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
     <div class="deck-head g2-head dk2" data-fc-deck="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">Flashcards</span></span>
-        <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
+        <div class="row-actions"><button class="btn primary" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>${/* the page's one Study button, and it says how many are due */ st.due ? `Study ${st.due} Due` : "Study"}</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
           <div class="deck-stats ds-strip">${dStat(st.total, st.total === 1 ? "card" : "cards")}${dStat(st.due, "due", st.due ? "due" : "")}${dStat(st.fresh, "new")}${dStat(`${st.known}%`, "known", "ds-known" + (st.known >= 70 ? " ok" : ""), ` title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews." style="--k:${Math.max(0, Math.min(100, st.known))}%"`)}${st.last ? dStat(`${st.last.score}/${st.last.total}`, "last quiz") : ""}</div></div></div>
@@ -27878,39 +27947,56 @@ hook("act", (act, el) => {
 function rvTitlesFit(scope){
   const root = scope || document.getElementById("view"); if (!root) return;
   const cards = root.matches && root.matches(".rv-deck") ? [root] : root.querySelectorAll(".rv-deck");
-  for (const card of cards) {
-    const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
-    const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
-    const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) continue;   // not laid out right now: leave it as it is
-    const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
-    if (t.dataset.fit === key) continue;
-    t.dataset.fit = key;
-    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
-    const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
-    const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
-    const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
-    // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
-    const at = (size, lines) => {
-      t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
-      const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
-      if (r.height > bottom - l + 0.5) return {placed: false};
-      const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
-      if (shift) t.style.translate = `0 ${shift}px`;
-      return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
-    };
-    const best = at(max, lines0);
-    if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); continue; }   // fits as it is
-    // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
-    let fit = 0, fitLines = lines0;
-    for (let lines = lines0; lines <= lines0 + 3; lines++) {
-      const f = at(min, lines); if (!f.placed || !f.whole) continue;
-      let lo = min, hi = max;
-      for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
-      if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
-    }
-    if (fit) { at(Math.floor(fit * 4) / 4, fitLines); continue; }
-    let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
+  for (const card of cards) if (rvTitleFit(card)) rvRule(card);
+}
+// Where a text's first baseline is, below the top of its first line, from its font's own measurements (kept for each font)
+const fcBase = (cv => el => {
+  const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || 0, f = `${cs.fontStyle} ${cs.fontWeight} 100px ${cs.fontFamily}`, px = parseFloat(cs.fontSize) || 16;
+  if (!cv.by[f]) { cv.x = cv.x || document.createElement("canvas").getContext("2d"); cv.x.font = f; const m = cv.x.measureText("Hg"); cv.by[f] = {a: m.fontBoundingBoxAscent / 100, d: m.fontBoundingBoxDescent / 100}; }
+  const {a, d} = cv.by[f]; return (lh - (a + d) * px) / 2 + a * px;
+})({by: {}, x: null});
+// An index-card cover is ruled to its name: the red line just above it, each line of it on a blue one (99-fc-fit.js does a study card,
+// where the name moves to the lines instead)
+function rvRule(card){
+  const fan = card.querySelector(".rv-fan.cs-index"), face = fan && fan.querySelector(".rv-f1"), t = face && face.querySelector(".rv-title"); if (!t) return;
+  const rl = parseFloat(getComputedStyle(t).lineHeight), top = t.getBoundingClientRect().top - face.getBoundingClientRect().top - face.clientTop;
+  if (!(rl > 0)) return;
+  fan.style.setProperty("--rl", rl.toFixed(2) + "px"); fan.style.setProperty("--r0", Math.max(2, top + fcBase(t) + 1 - rl).toFixed(2) + "px");
+}
+// Returns true when it fitted the name (again)
+function rvTitleFit(card){
+  const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) return false;
+  const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
+  const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) return false;   // not laid out right now: leave it as it is
+  const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
+  if (t.dataset.fit === key) return false;
+  t.dataset.fit = key;
+  t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+  const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
+  const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
+  const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+  // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
+  const at = (size, lines) => {
+    t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
+    const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
+    if (r.height > bottom - l + 0.5) return {placed: false};
+    const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
+    if (shift) t.style.translate = `0 ${shift}px`;
+    return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
+  };
+  const best = at(max, lines0);
+  if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); return true; }   // fits as it is
+  // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
+  let fit = 0, fitLines = lines0;
+  for (let lines = lines0; lines <= lines0 + 3; lines++) {
+    const f = at(min, lines); if (!f.placed || !f.whole) continue;
+    let lo = min, hi = max;
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
+    if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
   }
+  if (fit) { at(Math.floor(fit * 4) / 4, fitLines); return true; }
+  let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
+  return true;
 }
 // The review hero's exam link: when the line wraps at the "·" before it, the dot would hang at a line's end (or start one), so it hides
 function rvExamDot(){
@@ -31962,12 +32048,15 @@ function toggleTask(id, el, extra){
   else { const b = document.getElementById("timeAsk"); if (b && b.dataset.id === id) b.hidden = true; }
   if (n.status === "done") { const cleared = todayCleared(); sbHaptic(cleared ? "success" : "tap"); if (cleared) fire("good-moment", "plan"); }
 }
+// The course's next class after today ("" with no class times in the next four weeks)
+function nextClassDay(courseId){
+  const today = todayISO();
+  try { const o = !courseId ? null : schOccurrences(addDays(today, 1), addDays(today, 28)).filter(o => o.type === "meet" && o.id === courseId && !o.skipped && o.m.kind !== "Office Hours").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)[0]; return o ? o.date : ""; } catch (e) { return ""; }
+}
 // "Did you take X?" → Move Date: a small picker (tomorrow, the course's next class, or any date) instead of the whole edit sheet
 function moveDateSheet(id){
   const t = state.tasks[id]; if (!t) return;
-  const today = todayISO(), tmr = addDays(today, 1);
-  let next = "";
-  try { const o = schOccurrences(tmr, addDays(today, 28)).filter(o => o.type === "meet" && o.id === t.courseId && !o.skipped && o.m.kind !== "Office Hours").sort((a, b) => a.date < b.date ? -1 : a.date > b.date ? 1 : 0)[0]; next = o ? o.date : ""; } catch (e) {}
+  const today = todayISO(), tmr = addDays(today, 1), next = nextClassDay(t.courseId);
   const day = d => parse(d).toLocaleDateString(undefined, {weekday: "long", month: "short", day: "numeric"});
   const opt = (d, label, note) => `<button type="button" data-md="${d}"><span class="fm-t"><b>${label}</b><span class="sub">${note ? esc(parse(d).toLocaleDateString(undefined, {weekday: "short", month: "short", day: "numeric"})) + " · " + esc(note) : esc(day(d))}</span></span></button>`;
   // the quick picks: tomorrow, the next class, the coming weekend and next Monday, each date once and in order
@@ -33232,7 +33321,7 @@ window.__sbPlanObj = () => PLAN;
   }
   /* The counts live on the server (supabase-free-runs.sql): a signed-in free account's free runs are taken there with takeRun,
      before the work starts, under the server's clock, and can't be changed from the app. SRV holds what the server last said, to
-     show "1 free" labels. Signed out there are none (sign in to use them: they go with the account). With no connection a free
+     show "1 Free" labels. Signed out there are none (sign in to use them: they go with the account). With no connection a free
      run can't be taken. Tests (runsLocal) count in the settings instead, the way the server does. */
   // the signed-in account and its Supabase client (tests can stand in a server: window.__sbRunsTest, test builds only)
   let RT = null;
@@ -33397,16 +33486,17 @@ window.__sbPlanObj = () => PLAN;
     return "";
   }
   const signInFor = kind => { toast(`Sign in to use your free ${runWords(kind, 1)}. Free uses go with your account.`, null, {label: "Sign In", fn: () => { try { sbAsk(); } catch (e) {} }}); };
-  /* How a free count reads, everywhere: on a button, in a sheet's note, and in the toast after one is used. One format:
-       "1 free"                          nothing to say about when more come (a free use for good, or one for each paper)
-       "1 free · next one Mon, Nov 23"   it comes back on a date (every two weeks)
-       "1 free this term" / "this month" the term or the calendar month is the unit
-     A kind shared by everything it's used on says so (a Rubric Check: "shared by all papers").
-     o.n: the count (else runsLeft(kind, o.id)); o.as: "badge" (the default, as above), "short" (just "2 free", for a tag too
+  /* How a free count reads, everywhere: on a button, in a sheet's note, and in the toast after one is used. One format, a tag in
+     Title Case like the buttons it sits on, and a sentence as a sentence:
+       "1 Free"                          nothing to say about when more come (a free use for good, or one for each paper)
+       "1 Free · Next One Mon, Nov 23"   it comes back on a date (every two weeks)
+       "1 Free This Term" / "This Month" the term or the calendar month is the unit
+     A kind shared by everything it's used on says so (a Rubric Check: "Shared by All Papers").
+     o.n: the count (else runsLeft(kind, o.id)); o.as: "badge" (the default, as above), "short" (just "2 Free", for a tag too
      small for more, with the badge in its label), "line" (a sentence for a sheet: "2 free photo
      notes left. More on Tue, Dec 1."), "used" (the toast after one is used: the line, or with none left "That was your free Rubric
      Check. The next one comes Tue, Dec 1."). "" on Pro and the free weeks (nothing is counted). */
-  const RUN_SHARED = {rubric: "shared by all papers"};
+  const RUN_SHARED = {rubric: "shared by all papers"}, RUN_SHARED_TAG = {rubric: "Shared by All Papers"};
   // Signed out on the free plan (no account, so no free uses yet: taking one asks them to sign in)
   const signedOut = () => paywall() && !isPro() && !U() && !runsLocal() && !(RT && RT.guest);
   // What to show as left: runsLeft, except that signed out it's the plan's allowance, not 0. A free use they haven't had isn't
@@ -33422,10 +33512,10 @@ window.__sbPlanObj = () => PLAN;
     const n = o.n != null ? Number(o.n) : shownLeft(kind, o.id); if (!Number.isFinite(n)) return "";
     const per = rule.per, back = runsBack(kind), dated = (per === "month" || typeof per === "number") && !!back;
     const shared = RUN_SHARED[kind] || "", w = k => runWords(kind, k);
-    if (o.as === "short") return `${n} free`;
+    if (o.as === "short") return `${n} Free`;
     if (!o.as || o.as === "badge") {
-      const when = per === "term" ? " this term" : per === "month" ? " this month" : dated ? ` · next ${n === 1 ? "one" : "ones"} ${back.replace(/ /g, "\u00a0")}` : "";
-      return `${n} free${when}${shared ? (dated && per !== "month" ? " · " : ", ") + shared : ""}`;
+      const when = per === "term" ? " This Term" : per === "month" ? " This Month" : dated ? ` · Next ${n === 1 ? "One" : "Ones"} ${back.replace(/ /g, "\u00a0")}` : "";
+      return `${n} Free${when}${shared ? (dated && per !== "month" ? " · " : ", ") + RUN_SHARED_TAG[kind] : ""}`;
     }
     const tail = per === "term" ? " this term." : dated ? `. More on ${back}.` : ".";
     const whose = perThing(rule) ? ` for this ${rule.thing || (per === "item" ? "paper" : "course")}` : shared ? `, ${shared}` : "";
@@ -33713,7 +33803,7 @@ window.__sbPlanObj = () => PLAN;
       <p style="margin:0">Got a Studyboard code? Type it here and Pro's themes and features turn on for your account.</p>
       <label class="f">Code<input type="text" id="promoCode" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SB-XXXX-XXXX-XXXX" required></label>
       <p class="mini" id="promoMsg" aria-live="polite" style="margin:0">Storage stays at the free amount. One-month codes also unlock unlimited devices and Pro groups.</p>
-    </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" id="promoGo">Redeem</button></div></form>`);
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" id="promoGo">Redeem</button></div></form>`);
     const f = $("#promoForm"), inp = $("#promoCode"), msg = $("#promoMsg"), go = $("#promoGo");
     setTimeout(() => inp.focus(), 50);
     f.addEventListener("submit", async e => {
@@ -39406,9 +39496,10 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
   }
 
   /* Everything that isn't a file's contents */
-  const GROUPS = [["tasks", "Tasks"], ["writing", "Writing Studio"], ["courses", "Courses"], ["cards", "Flashcards"], ["notes", "Notes"], ["schedule", "Events and Classes"], ["files", "Files"], ["study", "Study Sets and Quizzes"], ["actions", "Actions"]];
+  // (in the order results are shown: the student's own work first, the app's features last)
+  const GROUPS = [["ask", "Ask"], ["tasks", "Tasks"], ["courses", "Courses"], ["schedule", "Events and Classes"], ["notes", "Notes"], ["writing", "Writing Studio"], ["files", "Files"], ["cards", "Flashcards"], ["study", "Study Sets and Quizzes"], ["actions", "Actions"]];
   const GLABEL = Object.fromEntries(GROUPS);
-  const CHIP = {all: "All", tasks: "Tasks", courses: "Courses", cards: "Flashcards", notes: "Notes", schedule: "Schedule", files: "Files", study: "Study Sets", actions: "Actions"};
+  const CHIP = {all: "All", tasks: "Tasks", courses: "Courses", schedule: "Schedule", notes: "Notes", files: "Files", cards: "Flashcards", study: "Study Sets", actions: "Actions"};
   const cName = id => { const c = courseOf(id); return c ? `${c.code || ""} ${c.name || ""}` : ""; };
   const lecText = f => f && f.folderId === "lectures" && f.tr ? String((f.lec && f.lec.org) || f.tr.text || "").trim() : "";
   function actionsList(){
@@ -40051,8 +40142,9 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     });
     // a course is known by its code as much as its name: "biol" or "PSYC 1010" puts the course itself first, ahead of everything
     // tagged with it (the code is in every one of those, so on its own it weighed little and the course came 11th)
+    let byCode = false;
     { const qk = fq.replace(/\s+/g, ""), top = hits.reduce((m, h) => Math.max(m, h.s), 0);
-      if (qk.length > 1) hits.forEach(h => { const k = h.doc.code && fold(h.doc.code).replace(/\s+/g, ""); if (k && k.startsWith(qk)) h.s = Math.max(h.s, top * (k === qk ? 1.1 : 1.05)); }); }
+      if (qk.length > 1) hits.forEach(h => { const k = h.doc.code && fold(h.doc.code).replace(/\s+/g, ""); if (k && k.startsWith(qk)) { byCode = true; h.s = Math.max(h.s, top * (k === qk ? 1.1 : 1.05)); } }); }
     hits = hits.filter(h => pass(h.doc));
     ch = ch.filter(h => pass(h.doc) && state.files[h.doc.fid]);
     const rows = [];
@@ -40069,20 +40161,27 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     const groups = new Map();
     rows.forEach(r => { const g = r.doc.g; if (!groups.has(g)) groups.set(g, []); groups.get(g).push(r); });
     groups.forEach(list => list.sort((a, b) => b.s - a.s));
-    const out = [...groups].map(([g, list]) => ({g, list, best: list[0].s}));
+    const out = [...groups].map(([g, list]) => ({g, list}));
     if (S.type === "all" || S.type === "actions") {
       let ag = out.find(x => x.g === "actions");
-      if (!ag && !S.course) { ag = {g: "actions", list: [], best: 0}; out.push(ag); }
+      if (!ag && !S.course) { ag = {g: "actions", list: []}; out.push(ag); }
       if (ag) {
         const extra = [{doc: {g: "actions", type: "filter", id: "filter-board", title: `Filter the Board for “${q.trim()}”`, text: "Show only the Board cards that match"}, s: 0}];
         if (["files", "notes", "flashcards"].includes(ui.tab)) extra.push({doc: {g: "actions", type: "filter", id: "filter-page", tab: ui.tab, title: `Filter This Page for “${q.trim()}”`, text: "Keep the " + ui.tab + " page filtered by this"}, s: 0});
         const askRow = {doc: {g: "actions", type: "ask", id: "ask", title: `Ask: “${q.trim()}”`, text: semOn() ? "Find things by meaning, with a short answer" : aiReady() ? "Find related things and get a short answer" : "Find related things, even with different words"}, s: 0};
-        if (looksLikeQuestion(q)) { ag.list.unshift(askRow); ag.best = Math.max(ag.best, 99); } else extra.push(askRow);
+        // a question leads with Ask, on its own above the results
+        if (looksLikeQuestion(q)) { if (S.type === "all") out.push({g: "ask", list: [askRow]}); else ag.list.unshift(askRow); } else extra.push(askRow);
         ag.list.push(...extra);
       }
     }
+    // The groups keep one order whatever matched best: "exam" gave a French flashcard, then the app's own features, with ten exams
+    // below them. Two exceptions: a course's code ("biol") puts the course itself above its tasks, and an action asked for by name
+    // ("dark mode", "settings") comes first when nothing of the student's own has those words in its title
     const ord = Object.fromEntries(GROUPS.map(([g], i) => [g, i]));
-    out.sort((a, b) => (b.best - a.best) || (ord[a.g] - ord[b.g]));
+    if (byCode && out.some(x => x.g === "courses")) ord.courses = ord.tasks - 0.5;
+    const named = x => x.list.some(h => h.s > 0 && fold(h.doc.title || "").includes(fq));
+    if (fq.length > 2 && out.some(x => x.g === "actions" && named(x)) && !out.some(x => x.g !== "actions" && named(x))) ord.actions = ord.tasks - 1;
+    out.sort((a, b) => ord[a.g] - ord[b.g]);
     return {P, groups: out.filter(x => x.list.length)};
   }
   // Passages for Ask With AI
@@ -40950,7 +41049,7 @@ Return JSON only.`;
     const ok = an.found && T.rows.length > 0, gen = T.general && T.general.state === "done";
     if (!ok && !gen) return "";
     const saved = T.saved && state.notes[T.saved], tp = ok ? topicOfTurn(T) : null;
-    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${tp && !T.toTopic ? `<button type="button" class="btn small" data-sx="save-topic" data-turn="${ti}">Save to ${esc(tp.name.length > 28 ? tp.name.slice(0, 27).replace(/\s\S*$/, "") + "…" : tp.name)}</button>` : ""}${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Cards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quick Check${proLocked() && quizLeft() > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: quizLeft()}))}</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">PRO</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
+    let h = `<div class="sx-study" role="group" aria-label="Study this answer">${tp && !T.toTopic ? `<button type="button" class="btn small" data-sx="save-topic" data-turn="${ti}">Save to ${esc(tp.name.length > 28 ? tp.name.slice(0, 27).replace(/\s\S*$/, "") + "…" : tp.name)}</button>` : ""}${ok ? `<button type="button" class="btn small ai-btn" data-sx="mk-cards" data-turn="${ti}">${AI_ICON} Make Cards</button><button type="button" class="btn small ai-btn" data-sx="quiz" data-turn="${ti}">${AI_ICON} Quick Check${proLocked() && quizLeft() > 0 ? ` <span class="mini free-tag">${esc(PLAN.freeLabel("quiz", {n: quizLeft()}))}</span>` : proLocked() || tagPro() ? ` <i class="pro-badge">Pro</i>` : ""}</button>` : ""}${saved ? `<button type="button" class="btn small" data-sx="open-note" data-turn="${ti}">Open Note</button>${window.SBONENOTE ? SBONENOTE.saveBtn(T.saved) : ""}` : `<button type="button" class="btn small" data-sx="save-note" data-turn="${ti}">Save as Note</button>`}</div>`;
     if (T.study && T.study.busy) h += `<p class="sx-hint">${dots} ${esc(T.study.msg)}</p>`;
     else if (T.study && T.study.err) h += `<p class="sx-hint sx-err">${esc(T.study.err)}</p>`;
     if (saved) h += `<p class="sx-hint" role="status">Saved to your Notes, with a link to each source.</p>`;
@@ -41848,7 +41947,7 @@ document.head.appendChild(AREA_CSS);
     const account = typeof sbUser !== "undefined" && !!sbUser && !(window.SBGUEST && SBGUEST.is());
     const li = (t, sub) => `<li class="ok"><span class="ob-ck" aria-hidden="true">${IC.check}</span><span><b>${t}</b>${sub ? ` <span class="mini">${sub}</span>` : ""}</span></li>`;
     return `${hero('<span class="ob-gift-ic">🎁</span>', "pro")}
-      <h2 class="ob-h" id="obH" tabindex="-1">${gift ? "Your First Two Weeks of Pro Are On Us" : "Two Free Weeks of Pro"} <span class="pro-badge ob-pro-tag">PRO</span></h2>
+      <h2 class="ob-h" id="obH" tabindex="-1">${gift ? "Your First Two Weeks of Pro Are On Us" : "Two Free Weeks of Pro"} <span class="pro-badge ob-pro-tag">Pro</span></h2>
       <p class="ob-lead">${gift ? `Try every Pro feature and look until <b>${esc(gift.date)}</b>.` : "Every new Studyboard account gets two weeks to try every Pro feature and look."} No card needed, and nothing you make goes away when the two weeks end.</p>
       <ul class="ob-sum ob-pro">
         ${li("Every Premium Theme and Companion", "plus sticker packs, card styles and 46 Theme Collections")}
@@ -42503,7 +42602,7 @@ document.head.appendChild(AREA_CSS);
         <details class="bug-diag"><summary>What gets sent with it</summary><p class="mini" style="margin:6px 0">Only this technical info, plus a random ID from this device so reports can be grouped and rate-limited. Never your tasks, notes or files:</p><pre class="mini" id="bugDiag" style="white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto;margin:0"></pre></details>
         <p class="mini" id="bugMsgOut" role="status" style="margin:0"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Send Report</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Send Report</button></div>
     </form>`, () => { submit(); return false; });
     const diag = diagnostics();
     if (ai) diag.ai = ai.feature || "unknown";
@@ -42566,7 +42665,7 @@ document.head.appendChild(AREA_CSS);
   }, true);
 
   window.SBFEEDBACK = {open, flush, diagnostics, reportAI, pending: () => readQ().length};
-  hook("menu", () => `<button data-act="bug-open" data-group="app"><span>Report a Bug or Send Feedback<span class="sub">Something broken, confusing or missing? Tell us, with an optional screenshot${readQ().length ? ` (${readQ().length} waiting to send)` : ""}</span></span></button>`);
+  hook("menu", () => `<button data-act="bug-open" data-group="app"><span>Report a Bug or Send Feedback<span class="sub">Something broken, confusing or missing? Tell us, with an optional screenshot${readQ().length ? ` (${readQ().length} waiting to send)` : ""}.</span></span></button>`);
   hook("act", act => {
     if (act !== "bug-open") return false;
     if (dlg.open) dlg.close();
@@ -43921,7 +44020,7 @@ function csFilePane(){
    school, work or other calendar, is linked both ways by two links (the "link" tab, 99-pro.js): its own link brings its events
    in, and Studyboard's live link sends the work out. A calendar file is one link below. */
 function csChoosePane(){
-  const A = window.SBPRO && SBPRO.calAround ? SBPRO.calAround.state() : null, pro = !A || A.locked ? ` <span class="pro-badge cs-pro">PRO</span>` : "";
+  const A = window.SBPRO && SBPRO.calAround ? SBPRO.calAround.state() : null, pro = !A || A.locked ? ` <span class="pro-badge cs-pro">Pro</span>` : "";
   const st = p => A && A.provs && A.provs.includes(p) ? `<span class="cs-on">Connected</span>` : "";
   const lk = app => A && A.linkApps && (app === "other" ? A.linkApps.some(a => a !== "icloud") : A.linkApps.includes(app)) ? `<span class="cs-on">Linked</span>` : "";
   const pick = (attrs, name, sub, extra) => `<button type="button" class="cs-pick" ${attrs}><span class="cs-pick-t"><b>${name}</b>${extra || ""}</span><span class="mini">${sub}</span></button>`;
@@ -44749,7 +44848,7 @@ const RM_CORE = (() => {
     if (!row) return;
     const cur = t && t.remind ? String(t.remind) : "";
     const also = new Set(t ? RM_CORE.alsoOf(t) : []), c0 = rmCfg(), nagOn = t && typeof t.nag === "boolean" ? t.nag : c0.nag;
-    row.insertAdjacentHTML("afterend", `<label class="f rm-pick"><span class="lh"><span class="lbl">Reminder</span> <span class="hint" id="rmPickHint"></span></span><select name="sbRemind" id="rmPick">${OVR.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+    (form.querySelector(".tf-quick") || row).insertAdjacentHTML("afterend", `<label class="f rm-pick"><span class="lh"><span class="lbl">Reminder</span> <span class="hint" id="rmPickHint"></span></span><select name="sbRemind" id="rmPick">${OVR.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       <details class="f rm-more"${also.size || nagOn ? " open" : ""}><summary class="rm-sum">More Reminders <span class="hint" id="rmSum"></span></summary><div class="rm-in"><span class="lh"><span class="lbl">Also Remind Me</span></span><div class="rm-chips" role="group" aria-label="Also remind me">${ALSO.map(([v, l]) => `<button type="button" class="chip rm-chip" data-also="${v}" aria-pressed="${also.has(v)}">${esc(l)}</button>`).join("")}</div>
         <label class="mi-check rm-nag"><input type="checkbox" id="rmNag" ${nagOn ? "checked" : ""}> Keep reminding me until it's done</label></div></details>`);
     const pick = $("#rmPick", form), timeIn = form.querySelector('input[name="time"]'), typeSel = form.querySelector("#tfType");
@@ -44762,8 +44861,14 @@ const RM_CORE = (() => {
       const sum = $("#rmSum", form); if (sum) { const n = $$('[data-also][aria-pressed="true"]:not([hidden])', form).length, nag = $("#rmNag", form); sum.textContent = [n ? n + (n === 1 ? " extra reminder" : " extra reminders") : "", nag && nag.checked ? "repeats until done" : ""].filter(Boolean).join(" · "); }
       if (pick.selectedOptions[0] && pick.selectedOptions[0].disabled) pick.value = "0";
       const def = [];
-      if (c.tasks) { if (c.dayBefore) def.push(`1 day before at ${fmtTime(c.dayTime)}`); if (c.hoursBefore && timed) def.push(`${c.hours < 1 ? c.hours * 60 + " min" : c.hours + "h"} before`); if (c.exams && typeSel && MILESTONE(typeSel.value)) def.push("3 days before"); }
-      $("#rmPickHint", form).textContent = pick.value === "" ? (def.length ? "Default: " + def.join(", ") : "Default reminders are off") : pick.value === "off" ? "" : (c.quiet ? "Moves out of quiet hours" : "");
+      if (c.tasks) {
+        const days = [c.dayBefore && "1", c.exams && typeSel && MILESTONE(typeSel.value) && "3"].filter(Boolean);
+        if (days.length) def.push(`${days.join(" and ")} day${days.join() === "1" ? "" : "s"} before, ${fmtTime(c.dayTime)}`);
+        if (c.hoursBefore && timed) def.push(`${c.hours < 1 ? c.hours * 60 + " min" : c.hours + "h"} before`);
+      }
+      // what the default is, in the box itself (it used to say Default twice: in a hint and in the box)
+      pick.options[0].textContent = `Default (${def.length ? def.join("; ") : "off"})`;
+      $("#rmPickHint", form).textContent = pick.value && pick.value !== "off" && c.quiet ? "Moves out of quiet hours" : "";
     };
     if (timeIn) timeIn.addEventListener("input", upd);
     if (typeSel) typeSel.addEventListener("change", () => setTimeout(upd, 0));
@@ -47011,6 +47116,8 @@ hook("boot", boot);
   const str = (x, n) => String(x == null ? "" : x).slice(0, n);
   const hashOf = s => { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const plural = (n, w, ws) => `${n} ${n === 1 ? w : (ws || w + "s")}`;
+  // Hints say what the hand does: a mouse clicks, a finger taps
+  const tapWord = () => matchMedia("(pointer:coarse)").matches ? "Tap" : "Click";
   const ts = x => new Date(x || 0).getTime() || 0;
   const initials = n => { const w = String(n || "?").trim().split(/\s+/).filter(Boolean); return ((w[0] || "?")[0] + (w.length > 1 ? w[w.length - 1][0] : "")).toUpperCase(); };
   const hueOf = s => COLORS[parseInt(hashOf(String(s || "x")), 36) % COLORS.length];
@@ -47998,9 +48105,8 @@ hook("boot", boot);
   hook("render", tab => {
     if (tab !== "groups" || !ui.grp) return;
     setTimeout(stickTabs, 0);
-    // what the header was drawn from, so a live update that changes nothing in it leaves it alone (swapHead). Not on a
-    // computer, where the first update has always redrawn it (a full draw folds its buttons into More, an update doesn't)
-    const h = $("#grpHead"), g = groupOf(ui.grp); if (h && g && matchMedia("(max-width:600px)").matches) h._html = drawKey(headHtml(g));
+    // what the header was drawn from, so a live update that changes nothing in it leaves it alone (swapHead)
+    const h = $("#grpHead"), g = groupOf(ui.grp); if (h && g) h._html = drawKey(headHtml(g));
   });
   window.addEventListener("resize", () => { if (ui.tab === "groups" && ui.grp) stickTabs(); });
   function headHtml(g){
@@ -48224,7 +48330,7 @@ hook("boot", boot);
   function shareQuizSheet(g, pre){
     const list = [];
     decksArr().forEach(d => (d.aiQuizzes || []).forEach(qz => { if (qz.questions && qz.questions.length) list.push({d, qz}); }));
-    if (!list.length) { toast("You have no quizzes yet. Open a flashcard deck and tap Make a Quiz."); return; }
+    if (!list.length) { toast("You have no quizzes yet. Open a flashcard deck and " + tapWord().toLowerCase() + " Make a Quiz."); return; }
     const mineIn = new Map((S.items[g.id] || []).filter(x => x.kind === "quiz" && x.user_id === myId()).map(x => [x.ref_id, x]));
     openSheet(`<form class="sheet">${head("Share a Quiz")}<div class="sheet-body">
       <p style="margin:0">Members take it right in their own app, and everyone's best score shows on the quiz. They get your questions, not your results.</p>
@@ -48512,7 +48618,7 @@ hook("boot", boot);
     const hero = `<div class="gk-hero k-${cd.k}"><div class="gk-hero-main"><span class="gk-eyebrow">Project deadline</span><b class="gk-big">${esc(cd.label)}</b><span class="mini">${dueLine}</span></div>
       <div class="gk-hero-prog">${ov ? `<div class="score-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${ov.progress.pct}" aria-label="Project progress"><i style="width:${ov.progress.pct}%"></i></div><span class="mini"><b>${ov.progress.pct}%</b> · ${ov.progress.done} of ${ov.progress.total} tasks done</span>` : `<span class="mini">${wait}</span>`}</div></div>`;
     const roles = `<div class="gk-roles" role="group" aria-label="Your role">${GK.ROLES.map(([k, l]) => `<button type="button" class="pt-f${mine === k ? " on" : ""}" data-act="grp-role-set" data-r="${k}" aria-pressed="${mine === k}">${esc(l)}</button>`).join("")}</div>`;
-    const myCard = `<div class="gk-card"><h4>${I_CUBE}My Part</h4><p class="mini">${mine ? `You're the <b>${esc(roleName(g.id, me))}</b>. Tap it again to clear it.` : "Pick what you're covering so the team knows who to ask."}</p>${roles}
+    const myCard = `<div class="gk-card"><h4>${I_CUBE}My Part</h4><p class="mini">${mine ? `You're the <b>${esc(roleName(g.id, me))}</b>. ${tapWord()} it again to clear it.` : "Pick what you're covering so the team knows who to ask."}</p>${roles}
       <form class="gk-role-custom" id="gkRoleForm" data-gid="${esc(g.id)}" autocomplete="off"><input type="text" name="role" maxlength="30" placeholder="Or type your own role" aria-label="Your own role title" value="${mine === "custom" ? esc(roleName(g.id, me)) : ""}"><button type="submit" class="btn small">${mine === "custom" ? "Change" : "Set Role"}</button>${mine === "custom" ? `<button type="button" class="btn small" data-act="grp-role-set" data-r="">Clear</button>` : ""}</form></div>`;
     const behind = !ov ? `<p class="mini">${wait}</p>` : !ov.progress.total ? `<p class="grp-none">No tasks yet. <button class="link-btn" data-act="grp-pt-plan">Start From a Plan</button> or add your own in <button class="link-btn" data-act="grp-tab" data-t="tasks">Tasks</button>.</p>`
       : (lateTasks.length ? `<ul class="gk-behind">${lateTasks.slice(0, 6).map(t => { const who = t.assignee_id && ms.some(m => m.user_id === t.assignee_id) ? t.assignee_id : ""; return `<li>${who ? av(mName(g.id, who), who) : ""}<span class="gk-behind-t"><button type="button" class="pt-title" data-act="grp-pt-edit" data-id="${esc(t.id)}">${esc(t.title)}</button><span class="mini"><span class="late">${esc(ptDueTxt(t.due_at))}</span> · ${who ? esc(who === me ? "You" : mName(g.id, who)) : "Unassigned"}</span></span></li>`; }).join("")}</ul>${lateTasks.length > 6 ? `<button class="link-btn" data-act="grp-tab" data-t="tasks">${lateTasks.length - 6} more in Tasks</button>` : ""}` : `<p class="gk-ok">${I_CHECK} Nothing is overdue. The team is on track.</p>`)
@@ -48528,8 +48634,10 @@ hook("boot", boot);
     const its = kindItems(g.id, "link").map(it => ({it, url: webLink((it.data || {}).url), file: fileOf(it)})).filter(x => x.url || x.file);
     const rows = its.map(({it, url, file}) => `<li class="grp-item"><div class="grp-item-main"><b>${esc(it.title)}</b><span class="mini">${file ? `${esc(fileSize(file.size))} file` : esc(GK.hostOf(url))} · Added by ${by(g, it)} ${esc(ago(it.created_at, 1))}</span>${(it.data || {}).note ? `<span class="mini">${esc(str(it.data.note, 200))}</span>` : ""}</div>
       <div class="grp-item-btns">${file ? `<a class="btn small primary" href="${esc(file.url)}" download="${esc(file.name)}">Download</a>` : `<a class="btn small primary" href="${esc(url)}" target="_blank" rel="noopener noreferrer">Open</a><button class="btn small" data-act="grp-link-copy" data-id="${esc(it.id)}">Copy</button>`}${it.user_id === myId() ? "" : repBtn(it)}${canRemove(g, it) ? rmBtn(it) : ""}</div></li>`).join("");
-    return `<section class="grp-sec" id="grpFiles">${secHead(I_LINK, "Files and Links", its.length)}
-      ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<p class="grp-none">Keep the shared doc, data and sources in one place. Tap Add File at the bottom right to upload a file or add a link.</p>`)}
+    // Add File in words: inside the empty card at first, then up in the heading like the other sections
+    const addBtn = `<button type="button" class="btn small" data-act="grp-file-new" data-id="${esc(g.id)}">Add File</button>`;
+    return `<section class="grp-sec" id="grpFiles">${secHead(I_LINK, "Files and Links", its.length, its.length ? addBtn : "")}
+      ${loadingLine(g.id) || (its.length ? `<ul class="grp-list">${rows}</ul>` : `<div class="grp-none grp-start"><p>Keep the shared doc, data and sources in one place. Upload a file or add a link.</p>${addBtn}</div>`)}
       <p class="mini">Links open in a new tab. For files that change a lot, share a link so everyone always sees the latest version. Only share files you made or have permission to share.</p></section>`;
   }
   // An uploaded file is kept inside the shared item itself (small files only)
@@ -48702,7 +48810,7 @@ hook("boot", boot);
       <label class="f"><span class="lh">What Is the Project About? ${REQ}</span><textarea id="gpIdea" rows="5" maxlength="1500" autofocus placeholder="e.g. A 10 minute presentation on how coral reefs are affected by warming oceans, with slides, a handout and a short demo."></textarea></label>
       <p class="mini" style="margin:0">${esc(who)} reads this and suggests a list of tasks${hasDue ? `, spaced out before the due date (${esc(fmtShort(g.project_due))})` : ""}. You choose which ones to add.</p>
       <p class="status-msg" id="gpStatus" style="margin:0" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="gpGo">${AI_ICON} Suggest Tasks</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="gpGo">${AI_ICON} Suggest Tasks</button></div></form>`);
     const form = dlg.querySelector("form.ai-sheet"), $ = q => form.querySelector(q), job = {busy: false, dropped: false, ac: null, list: null};
     sheetKeep(KK, {name: "Start From a Plan", dirty: () => !!job.list || !!($("#gpIdea") && $("#gpIdea").value.trim()), busy: () => job.busy,
       drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
@@ -48734,7 +48842,7 @@ hook("boot", boot);
       $("#gpBody").innerHTML = `<p class="mini" style="margin:0">${esc(who)} suggests these tasks. Untick any you don't want.</p>
         <fieldset><legend>Suggested Tasks</legend>${list.map((t, i) => `<label class="mi-check"><input type="checkbox" data-gp="${i}" checked> ${esc(t.title)}${t.due ? ` <span class="mini">${esc(fmtShort(t.due))}</span>` : ""}</label>`).join("")}</fieldset>
         <p class="status-msg" id="gpStatus2" style="margin:0" aria-live="polite"></p>`;
-      $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="gpAdd">Add Tasks</button>`;
+      $(".sheet-foot").innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="gpAdd">Add Tasks</button>`;
       $("#gpAdd").addEventListener("click", async () => {
         const pick = list.filter((t, i) => { const cb = $(`[data-gp="${i}"]`); return cb && cb.checked; }), add = $("#gpAdd"), st = $("#gpStatus2");
         if (!pick.length) { st.textContent = "Tick at least one task."; return; }
@@ -48760,7 +48868,7 @@ hook("boot", boot);
       ${steps.length ? `<fieldset><legend>A Ready-Made Plan</legend><p class="mini" style="margin:0 0 6px">The usual steps of a group project${dated ? `, spaced out before the due date (${esc(fmtShort(g.project_due))})` : ""}. Untick any you don't want.</p>
         ${steps.map((t, i) => `<label class="mi-check"><input type="checkbox" data-bp="${i}" checked> ${esc(t.title)}${t.due ? ` <span class="mini">${esc(fmtShort(t.due))}</span>` : ""}</label>`).join("")}</fieldset>` : ""}
       <p class="status-msg" id="bpStatus" style="margin:0" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${steps.length ? `<button type="button" class="btn primary" id="bpAdd">Add Tasks</button>` : `<button type="button" class="btn primary" data-act="grp-pt-plan-ai">Set Up AI</button>`}</div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${steps.length ? `<button type="button" class="btn primary" id="bpAdd">Add Tasks</button>` : `<button type="button" class="btn primary" data-act="grp-pt-plan-ai">Set Up AI</button>`}</div></form>`);
     const add = $("#bpAdd"); if (!add) return;
     add.addEventListener("click", async () => {
       const pick = steps.filter((t, i) => { const cb = $(`[data-bp="${i}"]`); return cb && cb.checked; }), st = $("#bpStatus");
@@ -49099,7 +49207,7 @@ hook("boot", boot);
     const me = myId(), today = todayISO(), ms = (S.members[g.id] || []).filter(m => m.user_id === me || !S.blocked.has(m.user_id));
     const tasks = x.tasks.filter(t => activeIds.has(t.list_id) && !t.deleted), pr = GTL.progress(tasks), wl = ms.length > 1 ? GTL.workload(tasks, ms, today) : null;
     const wlHtml = wl && wl.uneven ? `<p class="mini pt-uneven">${esc(wl.uneven.hi)} has ${wl.uneven.gap} more open tasks than ${esc(wl.uneven.lo)}. Worth a quick look at the split.</p>` : "";
-    const empty = `<p class="grp-none">Split up the work: tap Add Task at the bottom right to add the first one, or describe the project and let ${esc(aiWho("AI"))} suggest tasks.</p>`;
+    const empty = `<div class="grp-none grp-start"><p>Split up the work: add the first task, or start from a plan and let ${esc(aiWho("AI"))} suggest tasks.</p><button type="button" class="btn small" data-act="grp-pt-new">Add Task</button></div>`;
     const bf = PT_BFILTERS.some(f => f[0] === x.bf) ? x.bf : "all", pick = f => f === "mine" ? tasks.filter(t => t.assignee_id === me) : f === "unassigned" ? tasks.filter(t => !t.assignee_id && t.status !== "done") : tasks;
     const filters = tasks.length ? `<div class="pt-filters" role="group" aria-label="Show tasks">${PT_BFILTERS.map(([k, l]) => `<button type="button" class="pt-f${bf === k ? " on" : ""}" data-act="grp-pt-bfilter" data-f="${k}" aria-pressed="${bf === k}">${l}${k === "all" ? "" : ` <small>${pick(k).filter(t => t.status !== "done").length}</small>`}</button>`).join("")}</div>` : "";
     // Start From a Plan sits in the header, at the right like every other section's button, not on a row of its own under it
@@ -49749,10 +49857,10 @@ hook("boot", boot);
       <p style="margin:0">Everywhere in ${esc(g.name)}, your picture, messages, scores and topics${isProj(g) ? ", and your tasks on the board," : ""} show in this color, so everyone can tell who's who at a glance. Each color belongs to one person.</p>
       <div class="mc-grid" role="group" aria-label="Colors">${MEMBER_COLORS.map(c => { const who = taken.get(c), on = mine === c;
         return `<button type="button" class="mc-sw${on ? " on" : ""}" data-mc="${c}" style="--mc:${c}"${who ? ` disabled title="${esc(who)} has this color"` : ""} aria-pressed="${on}" aria-label="${MC_NAMES[c]}${who ? `, ${esc(who)}'s color` : on ? ", your color" : ""}"${who ? "" : ` title="${MC_NAMES[c]}"`}>${who ? esc(initials(who)) : on ? "✓" : ""}</button>`; }).join("")}</div>
-      ${pro ? `<div class="mc-any"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">PRO</span></span>
+      ${pro ? `<div class="mc-any"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">Pro</span></span>
           <div class="mc-any-row"><input type="color" id="mcAny" value="${esc((mine || "#3E63DD").toLowerCase())}" aria-label="Pick any color"><input type="text" id="mcHex" value="${esc(mine || "#3E63DD")}" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Color code, like #3E63DD"><span class="grp-av mc-prev" id="mcPrev" style="--c:${esc(mine || "#3E63DD")}" aria-hidden="true">${esc(initials(me.display_name || "Me"))}</span><button type="button" class="btn small primary" id="mcUse">Use This Color</button></div>
           <p class="mini mc-msg" id="mcMsg" role="status">${custom ? "You're using your own color." : "Pick any shade. Colors very close to someone else's can't be used."}</p></div>`
-        : `<div class="mc-any is-locked" aria-disabled="true"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">PRO</span></span><p class="mini" style="margin:0">Pick any shade you like with Studyboard Pro (or in a Pro group).</p>
+        : `<div class="mc-any is-locked" aria-disabled="true"><span class="mc-any-h"><b>Any Color</b><span class="pro-badge">Pro</span></span><p class="mini" style="margin:0">Pick any shade you like with Studyboard Pro (or in a Pro group).</p>
           <div class="mc-peek" aria-hidden="true"><span class="mc-peek-pick"><span class="mc-peek-sv"><i></i></span><span class="mc-peek-hue"><i></i></span></span><span class="mc-peek-hex">#7C4DFF</span><span class="grp-av mc-prev" style="--c:#7C4DFF;color:#fff">${esc(initials(me.display_name || "Me"))}</span></div></div>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${first ? "Later" : "Close"}</button></div></div>`);
     const any = dlg.querySelector("#mcAny"), hex = dlg.querySelector("#mcHex"), prev = dlg.querySelector("#mcPrev"), use = dlg.querySelector("#mcUse"), msg = dlg.querySelector("#mcMsg");
@@ -49946,7 +50054,7 @@ hook("boot", boot);
   function deckFileSheet(d){
     const nq = (d.aiQuizzes || []).length;
     openSheet(`<form class="sheet">${head("Share " + d.name)}<div class="sheet-body">
-      <p style="margin:0">Save this deck as a file and send it by email, a chat app or a USB stick. Anyone with Studyboard can tap <b>Import a Deck File</b> on the Flashcards page to add their own copy.</p>
+      <p style="margin:0">Save this deck as a file and send it by email, a chat app or a USB stick. Anyone with Studyboard can choose <b>Import a Deck File</b> on the Flashcards page to add their own copy.</p>
       ${nq ? `<label class="mi-check"><input type="checkbox" id="grpFileQ" checked> Include my ${plural(nq, "practice quiz", "practice quizzes")}</label>` : ""}${picNote(d)}${rightsBox()}
       ${online() || inPreview() ? "" : `<p class="mini" style="margin:0">When you're signed in to Studyboard, you can also share with a link or a short code, and use study groups. ${(!sbConfig() && !SB_HOSTED) ? "" : `<button type="button" class="link-btn" data-act="sb-signin">Sign In</button>`}</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Share as File</button></div></form>`, () => { if (!rightsOk()) return false; exportDeckFile(d, !!($("#grpFileQ") || {}).checked); });
@@ -50103,8 +50211,8 @@ ${kindPreview("study")}${kindPreview("project")}`;
       ${edit ? "" : `<label class="f" data-only="project" hidden><span class="lh">First Task List <span class="hint">optional</span></span><input type="text" name="list" maxlength="80" placeholder="e.g. Poster, Slides or Report"></label>`}
       ${edit ? `<fieldset class="grp-feats"><legend>Features</legend><p class="mini" style="margin:0 0 6px">Turn off what your ${proj ? "team" : "group"} doesn't use, so everyone only sees what you need. Nothing is deleted: turn it back on any time.</p>
         ${GFEAT[proj ? "project" : "study"].map(([k, l]) => `<label class="grp-feat"><input type="checkbox" name="feat" value="${k}" ${featOn(g, k) ? "checked" : ""}><span>${esc(l)}</span></label>`).join("")}
-        ${(gxIsOn => GXFEAT[proj ? "project" : "study"].map(([k, l]) => `<label class="grp-feat is-pro${gxIsOn ? "" : " is-locked"}"${gxIsOn ? "" : ` aria-disabled="true"`}><input type="checkbox" name="feat" value="${k}" ${gxIsOn && featOn(g, k) ? "checked" : ""}${gxIsOn ? "" : " disabled"}><span>${esc(l)}</span><span class="pro-badge">PRO</span></label>`).join(""))(typeof gxOn === "function" && gxOn(g))}
-        ${typeof gxOn === "function" && gxOn(g) ? "" : `<p class="mini" style="margin:6px 0 0">Features marked PRO come with a Pro group. A member with Studyboard Pro can make this a Pro group.</p>`}</fieldset>` : ""}
+        ${(gxIsOn => GXFEAT[proj ? "project" : "study"].map(([k, l]) => `<label class="grp-feat is-pro${gxIsOn ? "" : " is-locked"}"${gxIsOn ? "" : ` aria-disabled="true"`}><input type="checkbox" name="feat" value="${k}" ${gxIsOn && featOn(g, k) ? "checked" : ""}${gxIsOn ? "" : " disabled"}><span>${esc(l)}</span><span class="pro-badge">Pro</span></label>`).join(""))(typeof gxOn === "function" && gxOn(g))}
+        ${typeof gxOn === "function" && gxOn(g) ? "" : `<p class="mini" style="margin:6px 0 0">Features marked Pro come with a Pro group. A member with Studyboard Pro can make this a Pro group.</p>`}</fieldset>` : ""}
       ${edit ? `<div class="cap-row"><span style="flex:1;font-weight:600">Save as Template<span class="sub">Start your next ${proj ? "project" : "group"} with this setup${proj ? " and its tasks" : ""}. It shows up in New Group.</span></span><button type="button" class="btn small" data-act="gx-tpl-save" data-id="${esc(g.id)}">Save Template</button></div>` : ""}
       ${edit ? `<div class="cap-row"><span style="flex:1;font-weight:600">Invite Code<span class="sub">${esc(g.invite_code)}. Make a new one if the old code got passed around. The old link stops working.</span></span><button type="button" class="btn small" id="grpNewCode">New Code</button></div>` : ""}</div>
       <div class="sheet-foot">${edit ? `<button type="button" class="btn danger" id="grpDel">Delete ${proj ? "Project" : "Group"}</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit id="grpSave">${edit ? "Save" : "Create Group"}</button></div></form>`, fd => {
@@ -50838,19 +50946,20 @@ ${kindPreview("study")}${kindPreview("project")}`;
   const headBase = headHtml;
   // Assign Pro / Unassign Pro (with a PRO badge) goes in the header's More menu (raMore)
   function gxAssignBtn(g){
-    if (!PAYWALL() || !meGroupPro() || S.gproErr) return "";
+    // (one failed check of the group's plan keeps the button as it was: it used to drop out and come back at the next check)
+    if (!PAYWALL() || !meGroupPro() || S.gproErr === "setup") return "";
     const st = S.gpro[g.id]; if (!st) return "";
     if (st.by && st.by === myId()) return `<button class="btn gx-assign" data-act="gx-pro-off" data-id="${esc(g.id)}">Unassign Pro ${PRO_BADGE}</button>`;
     if (st.active || gxMine() >= GX_MAX) return "";
     return `<button class="btn gx-assign" data-act="gx-pro-sheet" data-id="${esc(g.id)}">Assign Pro ${PRO_BADGE}</button>`;
   }
   headHtml = g => { let h = headBase(g); const b = gxAssignBtn(g); if (b) h = h.replace(/(<button class="btn primary" data-act="grp-invite"[^>]*>[^<]*<\/button>)/, "$1" + b);
-    return gxOn(g) && PAYWALL() ? h.replace('<div class="g2-meta">', '<div class="g2-meta"><span class="gx-chip">PRO GROUP</span>') : h; };
+    return gxOn(g) && PAYWALL() ? h.replace('<div class="g2-meta">', '<div class="g2-meta"><span class="gx-chip">Pro Group</span>') : h; };
   function gxProBox(g){
     if (!PAYWALL()) return "";
     const st = S.gpro[g.id] || {}, by = st.by, me = myId();
     if (S.gproErr === "setup") return isOwner(g) ? `<div class="grp-note">Pro groups need the latest <b>supabase-plans.sql</b>. ${esc(srvSetup("This", "supabase-plans.sql"))}</div>` : "";
-    if (gxOn(g)) return `<div class="gx-box on"><span class="pro-badge">PRO GROUP</span><span class="gx-bt">${esc(by === me ? "You assigned Pro to this group." : st.byOwner ? "Pro thanks to the group owner." : by ? `Pro thanks to ${mName(g.id, by)}.` : "A Pro group.")} Everyone here gets the group extras.</span></div>`;
+    if (gxOn(g)) return `<div class="gx-box on"><span class="pro-badge">Pro Group</span><span class="gx-bt">${esc(by === me ? "You assigned Pro to this group." : st.byOwner ? "Pro thanks to the group owner." : by ? `Pro thanks to ${mName(g.id, by)}.` : "A Pro group.")} Everyone here gets the group extras.</span></div>`;
     if (meGroupPro()) return gxMine() >= GX_MAX ? `<div class="gx-box"><span class="gx-bt"><b>All 5 Pro Groups Used</b><span class="mini">You've assigned Pro to ${GX_MAX} groups. Unassign one of them to assign Pro here.</span></span></div>`
       : `<div class="gx-box"><span class="gx-bt"><b>Assign Pro to This Group</b><span class="mini">Everyone here gets Split the Work, Team Deadline, Live Quiz and more, and room for up to 100 members. You've used ${gxMine()} of your ${GX_MAX}.</span></span><button type="button" class="btn small gx-assign" data-act="gx-pro-sheet">Assign Pro</button></div>`;
     return `<div class="gx-box"><span class="gx-bt"><span class="mini">A member with Studyboard Pro can make this a Pro group, with extras for everyone in it.</span></span><button type="button" class="btn small" data-act="grp-upgrade" data-r="${esc(gxWhy)}">About Pro</button></div>`;
@@ -50959,7 +51068,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     const cell = (d, h) => { const a = d.start + h * 3600000; let f = 0; avs.forEach(av => { if (GXP.freeAt(av, a, a + 3600000)) f++; }); return f; };
     const grid = avs.length ? `<div class="ft-grid" role="img" aria-label="How many people are free, by day and time"><span></span>${days.map(d => ftDay(d.start)).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map(d => { const f = cell(d, h); return `<span class="ft-c" style="--a:${Math.round(f / Math.max(1, avs.length) * 100)}%" title="${f} of ${avs.length} free"></span>`; }).join("")}`).join("")}</div>` : "";
     openSheet(`<div class="sheet pro-sheet">${head("Find a Time")}<div class="sheet-body">
-      ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share Your Free Times</b><span class="mini">Tap the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
+      ${iShare ? `<div class="pr-row"><span class="mini" style="flex:1">${shareMode(g.id) === "auto" ? "Your free times come from your planner." : "You picked your free times."}</span><button type="button" class="btn small" data-act="gx-ft-mine" data-id="${esc(g.id)}">Edit My Free Times</button></div>` : `<div class="gx-box"><span class="gx-bt"><b>Share Your Free Times</b><span class="mini">${tapWord()} the hours you're free this week. Only free or busy is shared, never what's in your plan.</span></span><button type="button" class="btn small primary" data-act="gx-ft-mine" data-id="${esc(g.id)}">Pick My Free Times</button></div>`}
       <div class="pr-row"><span class="pr-lbl">How Long</span><div class="segb" role="group" aria-label="How long">${[[30, "30 min"], [60, "1 hour"], [120, "2 hours"]].map(([m, l]) => `<button type="button" data-act="gx-ft-len" data-id="${m}" aria-pressed="${FT.mins === m}">${l}</button>`).join("")}</div></div>
       <p class="mini" style="margin:0">${have} of ${ms.length} members shared their free times.${have < ms.length ? " The rest show up once they open Find a Time and share." : ""}${enough ? "" : ` You can add a ${isProj(g) ? "meeting" : "study session"} once at least 2 members have shared.`}</p>
       ${grid}
@@ -50985,7 +51094,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
       const n = $("#pfN"); if (n) n.textContent = PF.on.size === 1 ? "1 hour picked" : `${PF.on.size} hours picked`;
     };
     openSheet(`<div class="sheet pro-sheet">${head("Your Free Times")}<div class="sheet-body">
-      <p style="margin:0">${filled ? "We filled in your free hours from your planner. " : ""}Tap or drag across hours to change them. Only free or busy is shared with the group, never what's in your plan.</p>
+      <p style="margin:0">${filled ? "We filled in your free hours from your planner. " : ""}${tapWord()} or drag across hours to change them. Only free or busy is shared with the group, never what's in your plan.</p>
       <div class="pr-row"><span class="mini" id="pfN" style="flex:1"></span><button type="button" class="btn small" id="pfAuto">Fill In Automatically</button><button type="button" class="btn small" id="pfClear">Clear</button></div>
       <div class="ft-grid pf-grid" id="pfGrid" role="group" aria-label="Your free hours"><span></span>${days.map(ftDay).join("")}${hours.map(h => `<span class="ft-h">${esc(new Date(2001, 0, 1, h).toLocaleTimeString(undefined, {hour: "numeric"}))}</span>${days.map((d, di) => { const past = d + (h + 1) * 3600000 <= Date.now(); return `<button type="button" class="pf-c" data-pf="${di}:${h}" aria-pressed="false" aria-label="${esc(new Date(d + h * 3600000).toLocaleString(undefined, {weekday: "long", hour: "numeric"}))}"${past ? " disabled" : ""}></button>`; }).join("")}`).join("")}</div>
       <p class="mini" style="margin:0">Fill In Automatically uses your classes, events and work blocks. ${shareMode(g.id) === "auto" ? "Right now your free times come from your planner automatically." : ""}</p>
@@ -51004,7 +51113,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     $("#pfBack").addEventListener("click", () => gxFindTime(g));
     $("#pfKeepAuto").addEventListener("click", () => { PF = null; gxShareAvail(g.id).then(() => gxFindTime(g)); });
     $("#pfSave").addEventListener("click", () => {
-      if (!PF.on.size) { toast("Tap at least one hour you're free."); return; }
+      if (!PF.on.size) { toast(tapWord() + " at least one hour you're free."); return; }
       const busy = [], start = today, end = today + 14 * 864e5;
       for (let t = start; t < end; t += 3600000) { const di = Math.round((new Date(t).setHours(0, 0, 0, 0) - today) / 864e5), h = new Date(t).getHours(); if (!(di < 7 && PF.on.has(di + ":" + h))) busy.push([t, t + 3600000]); }
       gxShareAvail(g.id, false, {from: start, hex: GXP.busyHex(start, busy)}).then(() => { PF = null; gxFindTime(g); });
@@ -51139,7 +51248,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     openSheet(`<div class="sheet pro-sheet gx-rep-sheet">${head("Contribution Report")}<div class="sheet-body">
       <p class="mini" style="margin:0">A preview of the report. Every member can see it.</p>
       <div class="pr-prev" aria-label="Preview"><div class="pr-scale letter">${html}</div></div></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Close</button><span class="spacer"></span><button type="button" class="btn" id="gxRepSave">Download PDF</button><button type="button" class="btn primary" id="gxRepPrint">Print</button></div></div>`);
+      <div class="sheet-foot"><button type="button" class="btn" id="gxRepSave">Download PDF</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" id="gxRepPrint">Print</button></div></div>`);
     $("#gxRepSave").addEventListener("click", () => SBPRO.printRaw(html, null, false, {mode: "save", name}));
     $("#gxRepPrint").addEventListener("click", () => SBPRO.printRaw(html, null, false, {mode: "print", name}));
   }
@@ -52176,7 +52285,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const friends = (Array.isArray(rows) ? rows : []).filter(r => r && r.status === "accepted");
     if (!friends.length) {
       openSheet(`<div class="sheet fs-sheet">${head("Send to Friends")}<div class="sheet-body"><p style="margin:0">Add a friend first. Then you can send them decks, quizzes, concept maps and class recordings without a code.</p></div>
-        <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="fsAdd">Add a Friend</button></div></div>`);
+        <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="fsAdd">Add a Friend</button></div></div>`);
       const b = $("#fsAdd"); if (b) b.addEventListener("click", () => { dlg.close(); if (window.SBFRIENDS && SBFRIENDS.open) SBFRIENDS.open(); });
       return;
     }
@@ -52188,7 +52297,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       <ul class="fs-list">${friends.map(r => `<li><label class="fs-pick">${av(r)}<span class="fs-who"><b>${esc(r.display_name || "Friend")}</b>${r.username ? `<span class="mini">@${esc(r.username)}</span>` : ""}</span><input type="checkbox" name="to" value="${esc(r.user_id)}"${friends.length === 1 ? " checked" : ""}></label></li>`).join("")}</ul>
       ${g && g.rightsBox ? g.rightsBox(kind === "lecture" ? "rec" : undefined) : ""}
       <p class="mini" id="fsMsg" role="status" style="margin:0"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit id="fsGo">Send</button></div></form>`, fd => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit id="fsGo">Send</button></div></form>`, fd => {
       const to = fd.getAll("to").map(String).filter(Boolean);
       if (!to.length) { $("#fsMsg").textContent = "Pick at least one friend."; return false; }
       if (g && g.rightsOk && !g.rightsOk()) return false;
@@ -52229,7 +52338,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const where = r.kind === "map" ? "your concept maps" : r.kind === "quiz" ? "your quizzes" : r.kind === "lecture" ? "your recorded classes, with its recording, transcript and slides" : "your flashcards";
     openSheet(`<div class="sheet fs-sheet fs-in">${head(FS.line(r))}<div class="sheet-body">
       <div class="fs-card">${pic}<div class="fs-who"><b>${esc(r.title)}</b><span class="mini">${esc(r.info || FS.WHAT[r.kind])}${r.from_username ? ` · from @${esc(r.from_username)}` : ""}</span></div></div>
-      <p class="mini" style="margin:0">Add puts your own copy in ${where}. Tap Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.</p></div>
+      <p class="mini" style="margin:0">Add puts your own copy in ${where}. Choose Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.</p></div>
       <div class="sheet-foot"><button type="button" class="btn" id="fsNo">No Thanks</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" id="fsYes">Add</button></div></div>`);
     const done = () => { if (rest && rest.length) setTimeout(() => offer(rest), 350); };
     const go = add => async e => {
@@ -52271,7 +52380,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const g = G(), pic = r => { try { return g && g.avatar ? g.avatar("", r.from_user, r.from_name, r.from_face || "") : ""; } catch (e) { return ""; } };
     const list = S.rows.map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : r.kind === "lecture" ? "Class recording" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
     openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body">
-      ${list ? `<p class="mini" style="margin:0">Tap one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz, concept map or class recording, it shows up here until you add it.</p>`}</div>
+      ${list ? `<p class="mini" style="margin:0">Choose one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz, concept map or class recording, it shows up here until you add it.</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
     dlg.querySelectorAll(".fs-open").forEach(b => b.addEventListener("click", () => { const r = S.rows.find(x => x.id === b.dataset.id); if (r) { S.seen.add(r.id); sheet(r, []); } }));
   }
@@ -54013,6 +54122,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const P = v => (v = r1(v)) + (v === 1 ? " pt" : " pts");
     return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${P(goal - gr.minFinal)} under goal`) : gap >= 0 ? `${P(gap)} above goal` : `${P(-gap)} to goal`};
   }
+  // Under the Pass Mark: how far you are from it. (The letter beside it read like your own grade, and the points to your goal belong beside
+  // Target Grade, which already says them.)
+  function passGap(gr){
+    if (gr.current == null) return "";
+    const d = r1(nowOf(gr) - gr.g.pass), n = r1(Math.abs(d));
+    return `<span class="mini">${d === 0 ? "You're right on it" : `You're ${n} ${n === 1 ? "pt" : "pts"} ${d > 0 ? "above" : "below"} it`}</span>`;
+  }
   // The unmarked graded item with the most weight
   function biggestSwing(gr){
     const open = (gr.open || []).filter(t => wOf(t) > 0);
@@ -54225,16 +54341,18 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     return hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est" title="${esc(WEIGHT_GUESS_TIP)}">worth ~${fmtW(Number(t.weight))} (estimated)</span>` : `worth ${fmtW(Number(t.weight))}`) : "not counted yet";
   }
   // missed: work counted as 0 because it can't be handed in any more (it gets an "I Still Handed It In" button)
-  function gradeRows(list, swingId, dropped, missed){
+  // soon: work that's still coming up, so its date stands where Add Mark would (its Edit form still takes a mark)
+  function gradeRows(list, swingId, dropped, missed, soon){
     return list.slice().sort(sortTasks).map(t => {
       const p = markPct(t), ex = excused(t), mz = !!(missed && missed.includes(t));
       const fbk = window.SBLMS_HASFB && SBLMS_HASFB(t);
       const open = !!(fbk && ui.grOpen && ui.grOpen[t.id]), L = fbk ? FIELDS_OF(t) : null, what = L && (L.feedback || L.rubric) ? "Feedback" : "Class Results";
       const nw = p != null && wOf(t) == null && !bonusItem(t) && !ex, bon = p != null && wOf(t) == null && bonusItem(t);
-      return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
+      return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due && !soon ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
         ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) || GCURVE.got(t.mark) != null ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
           : ex ? `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Change excused for ${esc(t.title)}">Excused</button>`
           : mz ? `<span class="gr-mz-acts"><button class="btn small" data-act="g-handed" data-id="${esc(t.id)}">I Still Handed It In</button><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></span>`
+          : soon ? `<span class="gr-when">${t.due ? `<span class="sr">Due </span>${esc(fmtShort(t.due))}` : "No date"}</span>`
           : `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Add Mark for ${esc(t.title)}">Add Mark</button>`}${fbk ? `<div class="gr-drop" data-drop="${esc(t.id)}"${open ? "" : " hidden"}>${open && window.SBLMS_FBBODY ? SBLMS_FBBODY(t) : ""}</div>` : ""}</li>`;
     }).join("");
   }
@@ -54324,7 +54442,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   }); };
   window.SBGRADES.waiting = () => waitingOf(grades()).map(t => ({title: t.title, course: courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", weight: wOf(t), ago: waitAgo(t)}));
   window.SBGRADES.goalHtml = c => { try { const gr = courseGrade(c); return gr.ts.length && !gr.g.pf && !gr.unw ? goalField(c, gr) : ""; } catch (e) { return ""; } };
-  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
+  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, goal: gr.g.pf ? null : gr.g.goal, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
   // The Grades tab of one course
   function gradeCard(c){
     const gr = courseGrade(c), g = gr.g, L = p => letterOf(p, g.scale);
@@ -54339,16 +54457,18 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       <div class="gr-headrow"><h3>Where You Stand</h3><span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Unweighted Average</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span>` : ""}<span class="mini">of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}, each counted the same</span></div>
-        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span></div>
+        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}</span>${passGap(gr)}</div>
       </div>
       ${ptsNote(gr)}
       ${breakdownHtml(gr)}
       <div class="gr-sub"><h4>Marked <span class="n">${gr.ts.length + exc.length}</span></h4><ul class="gr-work">${gradeRows(gr.ts)}${excRows}</ul></div>
     </section>`;
     if (!gr.ts.length) return `<section class="gr-card gr-empty" aria-label="Grades"><p style="margin:0">Add a <b>Grade Weight</b> to assignments, quizzes and exams (in Advanced Settings on each task) to track your grade and see what you need on the rest. Pass mark: <b>${fmtP(g.pass)}</b>.</p><div class="gr-acts">${settingsBtn}</div></section>`;
-    // extra credit is listed with the rest, under Marked or Still to Mark, with its own pill
+    // extra credit is listed with the rest, under Marked, Waiting for a Mark or Coming Up, with its own pill
     const marked = gr.ts.concat(gr.xc).filter(t => markPct(t) != null), unmarked = gr.ts.concat(gr.xc).filter(t => markPct(t) == null && !excused(t));
-    const need = needLines(gr), sw = biggestSwing(gr), gg = goalGap(gr);
+    const need = needLines(gr), sw = biggestSwing(gr);
+    // what's handed in or past its due time waits for its mark; the rest is still coming up
+    const waitL = unmarked.filter(t => t.status === "done" || (gr.missed || []).includes(t) || (isDate(t.due) && dueDate(t) < new Date())), soonL = unmarked.filter(t => !waitL.includes(t));
     // Projected Final is shown only when it says something the current grade doesn't (they're usually the same)
     const projSame = gr.projected == null || gr.current == null || fmtP(gr.projected) === fmtP(gr.current);
     if (sw) need.push(`<b>Biggest Swing:</b> ${esc(sw.t.title)} is worth ${fmtW(sw.share)} of the course. Every 10 points on it moves your final grade by ${r1(sw.per10)}.`);
@@ -54359,7 +54479,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
-        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span><span class="mini">${g.goal != null && gg ? `<b class="${gg.gap >= 0 ? "gr-ok" : ""}">${esc(gg.text)}</b>` : ""}</span></div>
+        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}</span>${passGap(gr)}</div>
       </div>
       ${ptsNote(gr)}
       ${g.pf ? "" : goalAsk(gr) || goalField(c, gr)}
@@ -54369,7 +54489,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       ${breakdownHtml(gr)}
       ${whatIfHtml(gr)}
       <div class="gr-sub"><h4>Marked <span class="n">${marked.length + loose.length + exc.length}</span></h4>${marked.length + loose.length + exc.length ? `<ul class="gr-work">${gradeRows(marked, null, gr.dropped)}${gradeRows(loose)}${excRows}</ul>${looseNote}${exc.length && gr.wExc > 0 ? `<p class="mini" style="margin:6px 0 0">Excused work isn't counted: your grade is out of the other ${fmtW(gr.D)} of the course, so each item left counts a little more.</p>` : exc.length ? `<p class="mini" style="margin:6px 0 0">Excused work isn't counted toward your grade.</p>` : ""}` : `<p class="mini" style="margin:0">Nothing marked yet.</p>`}</div>
-      <div class="gr-sub"><h4>Still to Mark <span class="n">${unmarked.length}</span></h4>${unmarked.length ? `<ul class="gr-work">${gradeRows(unmarked, sw && sw.t.id, null, gr.missed)}</ul>` : `<p class="mini" style="margin:0">Every graded item has a mark. Weights add up to ${fmtW(gr.wAll)}.</p>`}</div>
+      ${waitL.length || !soonL.length ? `<div class="gr-sub"><h4>Waiting for a Mark <span class="n">${waitL.length}</span></h4>${waitL.length ? `<ul class="gr-work">${gradeRows(waitL, sw && sw.t.id, null, gr.missed)}</ul>` : `<p class="mini" style="margin:0">Every graded item has a mark. Weights add up to ${fmtW(gr.wAll)}.</p>`}</div>` : ""}
+      ${soonL.length ? `<div class="gr-sub"><h4>Coming Up <span class="n">${soonL.length}</span></h4><ul class="gr-work">${gradeRows(soonL, sw && sw.t.id, null, null, true)}</ul></div>` : ""}
     </section>`;
   }
   // One target grade per course (grading.goal), set from the course page, the Grades tab or Grade Settings: one check and one message for all
@@ -54515,34 +54636,45 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && (!!c.dropped || courseGrade(c).current != null); }).length;
   // the term at a glance (the Progress Report's summary row in 99-pro.js): the same figures as the Grades tab's GPA strip
-  window.SBGRADES.summary = () => { try { const S = termStats(grades()); return {avg: S.avg, marked: S.marked.length, max: S.max, n: S.n, gpaNow: S.gpaNow, gpaProj: S.gpaProj, pastGpa: S.pastGpa, fmtG, fmtP}; } catch (e) { return null; } };
+  window.SBGRADES.summary = () => { try { const S = termStats(grades()); return {avg: S.avg, marked: S.marked.length, max: S.max, n: S.n, gpaNow: S.gpaNow, gpaProj: S.gpaProj, fc: gpaForecast(S, grades()), pastGpa: S.pastGpa, fmtG, fmtP}; } catch (e) { return null; } };
   window.SBGRADES.snapTerm = (name, ids) => { const r = termRecord(name, ids); if (r) saveTerm(r); return !!r; };
 
-  function gpaStrip(S){
+  /* The one GPA forecast, the same number wherever the app shows one: {mid, lo, hi, cum}. It's the forecast's likeliest GPA
+     (90-grade-forecast.js), which goes by how each course's marks run for each type of work. S.gpaProj, every open item at the
+     course's average so far, lands on a different number and has no range, so it only stands in when there's nothing to forecast. */
+  function gpaForecast(S, all){
+    if (S.gpaProj == null) return null;
+    let f = null; try { f = window.SBGFC ? SBGFC.gpaFc(all) : null; } catch (e) { f = null; }
+    const mid = f ? f.p50 : S.gpaProj, past = [].concat(...S.past.map(p => p.rows)), def = S.def;
+    const crs = S.marked.reduce((n, gr) => n + (isNum(gr.c.credits) ? Number(gr.c.credits) : def), 0);
+    return {mid, lo: f ? f.p10 : null, hi: f ? f.p90 : null, cum: past.length ? GRULES.avg(past.concat([{v: mid, cr: crs}]), def) : null};
+  }
+  function gpaStrip(S, all){
     if (!S.marked.length && S.pastGpa == null) return "";
     const of = S.max === 4.3 ? "4.3" : "4.0";
-    // on phones the line under the number is left out (it stays the tile's tooltip) and the scale sits beside the number
-    const tile = (k, v, sub) => `<div class="gp-g"${sub ? ` title="${esc(sub)}"` : ""}><span class="gr-k">${k}</span><span class="gr-v">${v}<span class="gp-of"> / ${of}</span></span>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`;
-    // Projected only shows when it differs: keeping up your average lands on the grade you have, so it moves only when
-    // missed work counts as 0 or a drop rule changes what counts. The reason goes under it.
-    const same = fmtG(S.gpaNow) === fmtG(S.gpaProj);
+    // on phones the line under the number is left out (it stays the tile's tooltip) and the scale (or the range) sits beside the number
+    const tile = (k, v, sub, by) => `<div class="gp-g"${sub ? ` title="${esc(sub)}"` : ""}><span class="gr-k">${k}</span><span class="gr-v">${v}<span class="gp-of"> ${by || "/ " + of}</span></span>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`;
+    // With no range to show (nothing to forecast from yet), the forecast is your average kept up: it lands on the grade you have,
+    // so it only shows when missed work counted as 0 or a drop rule moves it, with the reason under it.
+    const fc = gpaForecast(S, all) || {}, range = fc.lo != null && fmtG(fc.lo) !== fmtG(fc.hi), same = !range && fmtG(S.gpaNow) === fmtG(fc.mid);
     const why = () => {
       const moved = S.marked.filter(gr => !gr.done && gr.current != null && letterOf(nowOf(gr), gr.g.scale) !== letterOf(finalOf(gr), gr.g.scale));
       const nz = moved.reduce((n, gr) => n + (gr.missed || []).length, 0), dr = moved.some(gr => gr.ruled);
       return `if you keep this up${nz ? `, counting ${nz} missed item${nz === 1 ? "" : "s"} as 0` : ""}${dr ? `${nz ? " and" : ","} with your drop rules` : ""}`;
     };
-    const tiles = (S.n ? (same ? tile("Term GPA", fmtG(S.gpaNow), `out of ${of}, from your grades now, and on track to stay there`) : tile("Term GPA", fmtG(S.gpaNow), `out of ${of}, from your grades now`) + tile("Projected Term GPA", fmtG(S.gpaProj), why())) : "")
-      + (S.cum != null && S.max ? tile("Cumulative GPA", fmtG(S.cum), `with this term · past terms ${fmtG(S.pastGpa)}`) : "");
+    const tiles = (S.n ? (same ? tile("GPA Now", fmtG(S.gpaNow), `out of ${of}, from your grades now, and on track to stay there`) : tile("GPA Now", fmtG(S.gpaNow), `out of ${of}, from your grades now`)
+        + (range ? tile("GPA Forecast", fmtG(fc.mid), `likely between ${fmtG(fc.lo)} and ${fmtG(fc.hi)}`, `${fmtG(fc.lo)}–${fmtG(fc.hi)}`) : tile("GPA Forecast", fmtG(fc.mid), why()))) : "")
+      + (S.cum != null && S.max ? tile("Cumulative GPA", fmtG(fc.cum != null ? fc.cum : S.cum), `with this term · past terms ${fmtG(S.pastGpa)}`) : "");
     const k = S.noCr.length;
     const note = !k ? "" : S.anyCr ? `${k} course${k === 1 ? " has" : "s have"} no credits yet, so ${k === 1 ? "it counts" : "they count"} as ${fmtCr(S.def)} credit${S.def === 1 ? "" : "s"}.` : "Add each course's credits to weight your average and GPA by course size.";
     return `<div class="gp-gpa">${tiles}<div class="gp-gpa-foot">${note ? `<span class="mini">${note}</span>` : ""}<span class="spacer"></span><button type="button" class="btn small" data-act="gp-credits">${k ? "Add Credits" : "Credits"}</button></div></div>`;
   }
-  function histHtml(S){
+  function histHtml(S, all){
     const T = S.T, show = !!S.max;
     const rows = T.map((t, i) => { const p = S.past[i], est = (t.courses || []).some(x => x.est);
       return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credit${p.credits === 1 ? "" : "s"}` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
     return `<section class="gp-hist" aria-labelledby="gpHistH"><div class="gp-sec-h"><h3 class="fsec" id="gpHistH">Past Terms</h3><span class="spacer"></span><button type="button" class="btn small" data-act="gp-term-save">Save This Term</button><button type="button" class="btn small" data-act="gp-term-add">Add an Earlier Record</button></div>
-      ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's projected grades: <b>${fmtG(S.cum)}</b>` : ""}.</p>` : ""}`
+      ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's forecast: <b>${fmtG(((all && gpaForecast(S, all)) || {}).cum || S.cum)}</b>` : ""}.</p>` : ""}`
         : `<p class="mini" style="margin:0">Save each term to track your cumulative GPA.</p>`}</section>`;
   }
   function creditsSheet(){
@@ -54627,7 +54759,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   };
   function aiContext(){
     const all = grades(), S = termStats(all), L = [`Today is ${todayISO()}.`];
-    if (S.max && S.n) L.push(`Term GPA from grades now: ${fmtG(S.gpaNow)}; projected: ${fmtG(S.gpaProj)} (out of ${S.max}).`);
+    if (S.max && S.n) L.push(`Term GPA from grades now: ${fmtG(S.gpaNow)}; forecast: ${fmtG((gpaForecast(S, all) || {}).mid)} (out of ${S.max}).`);
     if (S.max && S.pastGpa != null) L.push(`Cumulative GPA from past terms: ${fmtG(S.pastGpa)}.`);
     if (S.avg != null) L.push(`${S.weighted ? "Credit-weighted average" : "Average"} across courses with marks: ${fmtP(S.avg)}.`);
     all.filter(gr => gr.ts.length).forEach(gr => {
@@ -54656,7 +54788,8 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const J = [];
     if (S.max && S.n && S.gpaNow != null) {
       J.push(`Term GPA ${fmtG(S.gpaNow)} out of ${S.max} is ${gpaBand(S.gpaNow, S.max)}.`);
-      if (S.gpaProj != null && Math.abs(S.gpaProj - S.gpaNow) >= 0.05) J.push(`The projected GPA (${fmtG(S.gpaProj)}) is ${S.gpaProj > S.gpaNow ? "higher" : "lower"} than now: ${S.gpaProj > S.gpaNow ? "on track to improve" : "on track to drop unless upcoming work goes better"}.`);
+      const fg = (gpaForecast(S, all) || {}).mid;
+      if (fg != null && Math.abs(fg - S.gpaNow) >= 0.05) J.push(`The GPA forecast (${fmtG(fg)}) is ${fg > S.gpaNow ? "higher" : "lower"} than now: ${fg > S.gpaNow ? "on track to improve" : "on track to drop unless upcoming work goes better"}.`);
     }
     if (S.max && S.pastGpa != null && S.gpaNow != null) J.push(`This term (${fmtG(S.gpaNow)}) is ${Math.abs(S.gpaNow - S.pastGpa) < 0.1 ? "about the same as" : S.gpaNow > S.pastGpa ? "better than" : "worse than"} past terms (${fmtG(S.pastGpa)}).`);
     const live = all.filter(gr => gr.ts.length && gr.current != null && !zeroed(gr));
@@ -54766,6 +54899,25 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("gp-past")) ui.gpPastOpen = d.open; }, true);
   // Every course side by side, then the marks still to enter, then options Grades B
   const GP_CAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>';
+  /* The Grades page under the course list and Waiting for a Mark: Now (what to do), Forecast (where the term is heading) and History (how
+     it got here, and past terms). It was one long page. Grade Insights (90-grade-insights.js) puts its sections in the same three; a tab
+     with nothing in it is left out. The tab is remembered while the app is open. */
+  const GP_TABS = [["now", "Now"], ["forecast", "Forecast"], ["history", "History"]];
+  const pageTabs = parts => `<div class="gi-tabs gp-tabs" role="tablist" aria-label="More About Your Grades">${GP_TABS.map(([k, l]) => `<button type="button" role="tab" id="gptab-${k}" class="gi-tab" data-act="gp-tab" data-id="${k}" aria-controls="gppan-${k}">${l}</button>`).join("")}</div>${GP_TABS.map(([k]) => `<div class="gi-pan gp-pan" id="gppan-${k}" role="tabpanel" aria-labelledby="gptab-${k}">${parts[k]}</div>`).join("")}`;
+  function pageTab(k, focus){
+    if (k) ui.gpTab = k;
+    const bar = document.querySelector(".gp-tabs"); if (!bar) return;
+    const have = GP_TABS.map(t => t[0]).filter(id => { const p = document.getElementById("gppan-" + id); return p && p.children.length; });
+    const on = have.includes(ui.gpTab) ? ui.gpTab : have[0];
+    bar.hidden = have.length < 2;
+    bar.querySelectorAll(".gi-tab").forEach(b => { const me = b.dataset.id === on; b.hidden = !have.includes(b.dataset.id); b.setAttribute("aria-selected", String(me)); b.tabIndex = me ? 0 : -1; if (me && focus) b.focus(); });
+    GP_TABS.forEach(([id]) => { const p = document.getElementById("gppan-" + id); if (p) p.hidden = id !== on; });
+  }
+  hook("render", () => pageTab());
+  hook("act", (act, el, id) => { if (act !== "gp-tab") return false; pageTab(id); return true; });
+  window.SBGRADES.pageTab = pageTab;
+  // the next 7 days in hours, for the shortage tag's dropdown (92-cushion.js): {need: work, have: study time}
+  window.SBGRADES.weekLoad = () => { try { const p = rwPlan(); return {need: p.need, have: p.w.avail}; } catch (e) { return null; } };
   function gradesPage(){
     const all = grades(), s = gset();
     const waiting = waitingOf(all);
@@ -54777,7 +54929,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const hero = `<div class="gp-hero-band">
         <span class="g2-ring gp-cap" aria-hidden="true">${GP_CAP}</span>
         <div class="gp-hero-t"><span class="g2-kick">${S.weighted ? "Credit-Weighted Average" : "Average Across Courses"}</span>${avg != null ? `<span class="gp-avg">${fmtP(avg)}</span><span class="gp-hero-sub">${withMarks.length} course${withMarks.length === 1 ? "" : "s"}<span class="gp-l"> with marks</span> · ${atRisk ? `${atRisk} need${atRisk === 1 ? "s" : ""} attention` : `all on track<span class="gp-l"> to pass</span>`}</span>` : `<span class="gp-avg gr-none">No Marks Yet</span>`}</div>
-        ${atRisk || waiting.length || toCome > 0 ? `<div class="gp-sum">${stat(atRisk, "Need attention", atRisk, "At risk")}${stat(waiting.length, "Waiting for a mark", false, "Awaiting mark")}${stat(Math.max(0, toCome), "Marks still to come", false, "Still to come")}</div>` : ""}</div>`;
+        ${atRisk || waiting.length || toCome > 0 ? `<div class="gp-sum">${stat(atRisk, "Need Attention", atRisk, "At Risk")}${stat(waiting.length, "Waiting for a Mark", false, "Awaiting Mark")}${stat(Math.max(0, toCome), "Marks Still to Come", false, "Still to Come")}</div>` : ""}</div>`;
     const tn = topNeed(all);
     const detailOf = gr => {
       const c = gr.c, g = gr.g;
@@ -54823,9 +54975,11 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         <button class="icon-btn gp-tog" data-act="gp-toggle" data-id="${esc(c.id)}" aria-expanded="${!!(ui.gpOpen && ui.gpOpen[c.id])}" aria-controls="gpd-${esc(c.id)}" aria-label="Marks and What Do I Need for ${esc(c.name)}" title="Marks and What Do I Need?"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <button class="icon-btn" data-act="g-course-set" data-id="${esc(c.id)}" aria-label="Grade settings for ${esc(c.name)}" title="Grade Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>${detailOf(gr)}</li>`;
     }).join("");
+    // the list's heading, with what the two marks on every bar are at its end (each bar's own label already says it to a screen reader)
+    const key = all.length ? `<div class="gp-lh"><h3>By Course</h3><div class="gp-key" aria-hidden="true"><span><i class="gp-pass"></i>Pass Mark</span>${all.some(gr => gr.g.goal != null) ? `<span><i class="gp-goal"></i>Your Goal</span>` : ""}</div></div>` : "";
     const wait = waiting.length ? `<h3 class="fsec">Waiting for a Mark</h3><ul class="gs-wait">${waiting.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="gs-name">${esc(t.title)}<span class="mini">${c ? esc(courseLabel(c)) + ", " : ""}worth ${esc(fmtW(wOf(t)))}, ${waitAgo(t)}</span></span><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></li>`; }).join("")}</ul>` : "";
     return `<section class="gp" aria-label="Grades"><div class="view-head"><h2>Grades</h2>${proBtns("grades")}<button type="button" class="btn small pro-tab-btn" data-act="gp-opts" title="Default pass mark, GPA scale and other grade settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></button></div>
-      <div class="gp-hero">${hero}${gpaStrip(S)}<ul class="gp-list">${rows}</ul></div>${low}${wait}${comingUpHtml(all)}${aiHtml(all)}${droppedHtml()}${pastHtml()}${histHtml(S)}
+      <div class="gp-hero">${hero}${gpaStrip(S, all)}${key}<ul class="gp-list">${rows}</ul></div>${wait}${pageTabs({now: low + comingUpHtml(all) + aiHtml(all), forecast: "", history: droppedHtml() + pastHtml() + histHtml(S, all)})}
       </section>`;
   }
   document.addEventListener("change", e => { const t = e.target; if (t && t.classList && t.classList.contains("gp-calc-c")) { ui.gpCalc = {cid: t.value}; render(); } });
@@ -55181,7 +55335,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       ${rows.length ? `<ul class="xc-list">${rows.map(row).join("")}</ul>` : `<p class="mini" style="margin:0">Nothing in ${esc(courseLabel(c))} has its own weight. Its weights come from the categories in Grade Settings.</p>`}
       ${cats.length ? `<p class="mini" style="margin:0">Categories in Grade Settings add ${fmtW(catW)}. <button type="button" class="link-btn" data-act="g-course-set" data-id="${esc(cid)}">Change Them</button></p>` : ""}
       <p class="xc-sum" id="xcSum" role="status" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
       const changes = [];
       let bad = false;
       dlg.querySelectorAll(".xc-row").forEach(li => {
@@ -55646,11 +55800,12 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     const p = rwPlan();
     if (!overloaded(p)) return "";
     const over = p.need > p.w.avail + 1;
-    const msg = over ? `The next 7 days hold about <b>${fmtHM(p.need)}</b> of work, and you have about <b>${fmtHM(p.w.avail)}</b> of study time.` : `You have <b>${p.overdue}</b> overdue tasks.`;
-    return `<div class="rw-banner" role="region" aria-label="Rough week">
+    // No hours here: how short you are is said once, by the pill beside Time Today (92-cushion.js), whose dropdown has these figures
+    const msg = over ? "This looks like a heavy week." : `You have <b>${p.overdue}</b> overdue tasks. That's a lot.`;
+    return `<div class="rw-banner"${over ? ' data-over="1"' : ""} role="region" aria-label="Rough week">
       <span class="rw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15a5 5 0 0 1 5-5 6 6 0 0 1 11.5 1.5A3.5 3.5 0 0 1 19 18H7a4 4 0 0 1-4-3z"/></svg></span>
-      <span class="rw-txt">${msg} That's a lot. A few things can probably move.</span>
-      <span class="rw-acts"><button class="btn small primary" data-act="rw-open">Rough Week? Make a Plan</button><button class="btn small" data-act="rw-hide">Not This Week</button></span></div>`;
+      <span class="rw-txt">${msg} A few things can probably move.</span>
+      <span class="rw-acts"><button class="btn small" data-act="rw-open">Rough Week? Make a Plan</button><button class="btn small" data-act="rw-hide">Not This Week</button></span></div>`;
   }
 
   let RW = null;
@@ -55682,7 +55837,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
         <div id="rwAfter"></div>
         ${aiBit}
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="rwApply">Apply Plan</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="rwApply">Apply Plan</button></div></div>`);
     const draw = () => { const el = $("#rwAfter"); if (el) el.innerHTML = rwAfterHtml(RW); const b = $("#rwApply"); if (b) b.disabled = !rwChanges(RW).length; };
     dlg.querySelectorAll("[data-rw]").forEach(cb => cb.addEventListener("change", () => { RW.sugg[Number(cb.dataset.rw)].on = cb.checked; draw(); }));
     const ext = $("#rwExt"); if (ext) ext.addEventListener("change", () => { RW.ext = ext.checked; draw(); });
@@ -55807,7 +55962,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
   }
   window.SBGRADES.stakesHtml = t => { try { return stakesHtml(t); } catch (e) { console.warn("grades: stakes", e); return ""; } };
   // The rest of the grade math, for the insights modules (90-grade-insights.js and the ones after it)
-  Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
+  Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, gpaForecast, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
     inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1, goalShort});
   // An "Add Mark" toast button for an exam or quiz just marked done; the later "Got a Mark Back?" prompt is skipped for it
   window.SBGRADES.offerMark = id => { const t = state.tasks[id]; if (!t || t.mark || t.prepFor) return undefined; setAsked(id); return {label: "Add Mark", fn: () => markSheet(id)}; };
@@ -56463,12 +56618,12 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
 
   /* Putting the sections in place after each redraw (the same way the grade trend does) */
   const SECTIONS = {course: [], page: [], row: []};
-  // where: "course" (a course's Grades card), "page" (the Grades page, under the course list), "row" (each course row on the Grades page)
+  // where: "course" (a course's Grades card), "page" (the Grades page, in the tab its {tab} names: now, forecast or history), "row" (each course row on the Grades page)
   const addSection = (where, fn) => SECTIONS[where].push(fn);
   addSection("course", (gr, card) => {
     // letter cutoff close by, under the three numbers at the top
     const e = edgeOf(gr), top = card.querySelector(".gr-top");
-    if (e && top && !card.querySelector(".gi-edge")) top.insertAdjacentHTML("afterend", `<p class="gi-edge gi-edge-${e.dir}" role="note"><span class="pill">${esc(edgeText(e))}</span> ${esc(edgeLong(gr, e))}</p>`);
+    if (e && top && !card.querySelector(".gi-edge")) top.insertAdjacentHTML("afterend", `<p class="gi-edge gi-edge-${e.dir}" role="note"><span>${esc(edgeLong(gr, e)).replace(esc(edgeText(e)), "<b>$&</b>")}</span></p>`); /* said once: the short form is the bold part of the sentence */
     const html = lostHtml(gr) + compareHtml(gr); if (!html || card.querySelector(".gi-lost,.gi-cmp")) return;
     const gb = card.querySelector(".gr-sub.gb"), wi = card.querySelector(".gr-wi"), marked = [...card.querySelectorAll(".gr-sub")].find(x => !x.classList.contains("gt-sec") && /Marked/.test((x.querySelector("h4") || {}).textContent || ""));
     if (gb) gb.insertAdjacentHTML("afterend", html); else if (wi) wi.insertAdjacentHTML("beforebegin", html); else if (marked) marked.insertAdjacentHTML("beforebegin", html); else card.insertAdjacentHTML("beforeend", html);
@@ -56486,7 +56641,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     const lt = lateTotal(all); if (lt.n < 1 || lt.pts < 0.05) return "";
     // Your Patterns says it when there's a pattern to it
     try { if (window.SBGINS.habitsOf && SBGINS.habitsOf(all).list.some(h => h.key === "late")) return ""; } catch (e) {}
-    return {order: 90, html: `<p class="gi-late-note mini" role="note"><b>${esc(tr("gi.late.k", "Late penalties this term:"))}</b> ${esc(trn("gi.late.v", lt.n, "{pts} of course grade lost on {n} item.|{pts} of course grade lost across {n} items.", {pts: pts(lt.pts)}))}</p>`};
+    return {order: 90, tab: "history", html: `<p class="gi-late-note mini" role="note"><b>${esc(tr("gi.late.k", "Late penalties this term:"))}</b> ${esc(trn("gi.late.v", lt.n, "{pts} of course grade lost on {n} item.|{pts} of course grade lost across {n} items.", {pts: pts(lt.pts)}))}</p>`};
   });
   hook("render", tab => {
     if (tab !== "courses") return;
@@ -56510,9 +56665,14 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
       });
       const parts = [];
       SECTIONS.page.forEach(fn => { try { const r = fn(all); if (r && r.html) parts.push(r); } catch (e) { console.warn("grade insights: page", e); } });
-      const html = parts.sort((a, b) => a.order - b.order).map(p => p.html).join("");
-      const at = page.querySelector(".gp-need") || page.querySelector(".gp-hero");
-      if (at) at.insertAdjacentHTML("afterend", `<div class="gi-page">${html}</div>`);
+      // each goes in its tab (90-grades.js, pageTabs): over what's there, but under What Do I Need?
+      parts.sort((a, b) => a.order - b.order);
+      ["now", "forecast", "history"].forEach(k => {
+        const pan = page.querySelector("#gppan-" + k), html = parts.filter(p => (p.tab || "history") === k).map(p => p.html).join(""); if (!pan || !html) return;
+        const need = pan.querySelector(".gp-need"), box = `<div class="gi-page">${html}</div>`;
+        if (need) need.insertAdjacentHTML("afterend", box); else pan.insertAdjacentHTML("afterbegin", box);
+      });
+      if (window.SBGRADES && SBGRADES.pageTab) SBGRADES.pageTab();
     } catch (e) { console.warn("grade insights", e); }
   });
 
@@ -56595,8 +56755,17 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     if (at) at.insertAdjacentHTML("afterend", html);
   });
 
-  /* The term's GPA forecast: each course's runs in step, letters to points, by credits */
+  /* The term's GPA forecast: each course's runs in step, letters to points, by credits. Kept like the courses' are: the GPA tiles,
+     the section below and Target GPA all show it. */
   function gpaFc(all){
+    if (!all.length) return null;
+    fcOf(all.find(gr => gr.current != null && !gr.unw && !gr.g.pf && !gr.done) || all[0]); // clears what's kept when something changed
+    const key = all.map(gr => gr.c.id).join();
+    if (FC.st === state && FC.at === state.updated && FC.gpa && FC.gpa.key === key) return FC.gpa.v;
+    const v = gpaFc0(all); if (FC.st === state && FC.at === state.updated) FC.gpa = {key, v};
+    return v;
+  }
+  function gpaFc0(all){
     const m = M(), max = m.gpaMax(); if (!max) return null;
     const S = m.termStats(all), parts = [];
     all.forEach(gr => {
@@ -56636,10 +56805,10 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   function planHtml(all){
     const m = M(), max = m.gpaMax(); if (!max) return "";
     const ins = planInputs(all); if (!ins.length) return "";
-    const S = m.termStats(all);
-    const tgt = PLAN_UI.target != null ? PLAN_UI.target : Math.min(max, Math.ceil(((S.gpaProj || S.gpaNow || 3) + 0.05) * 10) / 10);
+    const S = m.termStats(all), fg = (m.gpaForecast(S, all) || {}).mid;
+    const tgt = PLAN_UI.target != null ? PLAN_UI.target : Math.min(max, Math.ceil(((fg || S.gpaNow || 3) + 0.05) * 10) / 10);
     const res = G().gpaPlan(ins, tgt, PLAN_UI.locks);
-    const head = `<h3>${esc(tr("gp.plan.title", "Target GPA"))}<span class="spacer"></span><span class="mini">${esc(tr("gp.plan.now", "projected now {g}", {g: m.fmtG(S.gpaProj != null ? S.gpaProj : S.gpaNow)}))}</span></h3>`;
+    const head = `<h3>${esc(tr("gp.plan.title", "Target GPA"))}<span class="spacer"></span><span class="mini">${esc(tr("gp.plan.now", "forecast {g}", {g: m.fmtG(fg != null ? fg : S.gpaNow)}))}</span></h3>`;
     const inp = `<div class="gi-plan-row"><label for="giPlanT">${esc(tr("gp.plan.q", "What term GPA are you aiming for?"))}</label><input id="giPlanT" type="number" min="0" max="${max}" step="0.05" inputmode="decimal" value="${esc(String(tgt))}" data-noenter></div>`;
     let body;
     if (!res.ok) {
@@ -56738,7 +56907,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     const m = M(), gf = gpaFc(all);
     const rows = all.map(gr => ({gr, f: fcOf(gr)})).filter(x => x.f && x.f.top);
     if (!gf && !rows.length) return "";
-    const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "Term GPA likely {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
+    const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "GPA Forecast {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "likely between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
     /* One row per course: the likely range drawn on a scale every course shares, so the bars compare at a glance */
     const lo0 = rows.length ? Math.max(0, Math.min(60, Math.floor(Math.min(...rows.map(x => x.f.p10)) / 10) * 10)) : 0;
     const pos = v => Math.max(0, Math.min(100, (v - lo0) / (100 - lo0) * 100)).toFixed(1) + "%";
@@ -56746,16 +56915,16 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
       const said = tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)});
       return `<li style="--c:${esc(gr.c.color || "var(--accent)")}"><span class="sr">${esc(said)}</span><span class="gi-fc-c" aria-hidden="true">${esc(courseLabel(gr.c))}</span><span class="gi-fc-trk" aria-hidden="true"><i class="gi-fc-band" style="left:${pos(f.p10)};right:calc(100% - ${pos(f.p90)})"></i><i class="gi-fc-mid" style="left:${pos(f.p50)}"></i></span><span class="gi-fc-l" aria-hidden="true">${esc(f.top.letter)}</span><span class="gi-fc-r mini" aria-hidden="true">${esc(m.fmtP(f.p10))}–${esc(m.fmtP(f.p90))}</span></li>`;
     }).join("");
-    return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "Each course's forecast, from your marks so far. Open a course for its letter chances and what would change them."))}</p></section>`;
+    return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "From your usual marks on each type of work, with missed work counted as 0. Open a course for its letter chances and what would change them."))}</p></section>`;
   }
-  X().addSection("page", all => ({order: 10, html: termFcHtml(all)}));
-  X().addSection("page", all => ({order: 20, html: roiHtml(all)}));
-  X().addSection("page", all => ({order: 30, html: planHtml(all)}));
+  X().addSection("page", all => ({order: 10, tab: "forecast", html: termFcHtml(all)}));
+  X().addSection("page", all => ({order: 20, tab: "now", html: roiHtml(all)}));
+  X().addSection("page", all => ({order: 30, tab: "forecast", html: planHtml(all)}));
 
   X().judge((all) => {
     const m = M(), out = [];
     all.forEach(gr => { const f = fcOf(gr); if (f && f.top) out.push(`${courseLabel(gr.c)} forecast: most likely ${f.top.letter} (${r1(f.p10)}% to ${r1(f.p90)}%), from the student's marks so far; a likely range, not a promise.`); });
-    const gf = gpaFc(all); if (gf) out.push(`Term GPA forecast: most likely ${m.fmtG(gf.p50)} (${m.fmtG(gf.p10)} to ${m.fmtG(gf.p90)}).`);
+    const gf = gpaFc(all); if (gf) out.push(`GPA forecast: most likely ${m.fmtG(gf.p50)} (${m.fmtG(gf.p10)} to ${m.fmtG(gf.p90)}).`);
     const top = roiItems(all)[0]; if (top) out.push(`Best use of the next hour for grades: ${top.t.title} in ${courseLabel(top.gr.c)} (about ${r1(top.perHour)} course points per hour if it goes better than usual).`);
     return out;
   });
@@ -56983,7 +57152,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     const count = D.marks.length ? trn("dg.count", D.marks.length, "{n} new mark|{n} new marks") : "";
     return `<section class="gi-card gi-dg" aria-labelledby="giDgH"><div class="gi-dg-head"><h3 id="giDgH">${esc(tr("dg.head0", "This Week in Grades"))}</h3><span class="mini">${esc(range)}${count ? " · " + esc(count) : ""}</span></div>
       ${marks}${tl}${tip}
-      ${onBoard ? `<div class="gi-dg-acts"><button type="button" class="btn small primary" data-act="dg-open">${esc(tr("dg.open", "Open Grades"))}</button><button type="button" class="btn small" data-act="dg-hide">${esc(tr("dg.hide", "Done for This Week"))}</button></div>` : ""}</section>`;
+      ${onBoard ? `<div class="gi-dg-acts"><button type="button" class="btn small" data-act="dg-open">${esc(tr("dg.open", "Open Grades"))}</button><button type="button" class="btn small" data-act="dg-hide">${esc(tr("dg.hide", "Done for This Week"))}</button></div>` : ""}</section>`;
   }
   const dgHidden = () => { try { return localStorage.getItem(DG_KEY) === mondayOf(todayISO()); } catch (e) { return false; } };
   // On Today: over the weekend and on Monday, once a week, when marks came in
@@ -57000,13 +57169,13 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   };
   hook("act", act => {
     if (act === "dg-hide") { try { localStorage.setItem(DG_KEY, mondayOf(todayISO())); } catch (e) {} render(); return true; }
-    if (act === "dg-open") { ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true; }
+    if (act === "dg-open") { ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; ui.gpTab = "now"; render(); window.scrollTo(0, 0); return true; }
     return false;
   });
 
-  X().addSection("page", all => ({order: 5, html: digestHtml(all, false)}));
-  X().addSection("page", all => ({order: 40, html: timelineHtml(all)}));
-  X().addSection("page", all => ({order: 50, html: habitsHtml(all)}));
+  X().addSection("page", all => ({order: 5, tab: "now", html: digestHtml(all, false)}));
+  X().addSection("page", all => ({order: 40, tab: "history", html: timelineHtml(all)}));
+  X().addSection("page", all => ({order: 50, tab: "history", html: habitsHtml(all)}));
 
   /* 11. What to Shore Up (topics and mastery, from what's already there): where a course has lost the most points, the topics
      of its next exam's prep plan you rated weakest, and its flashcard decks by how ready you are. No new tagging needed. */
@@ -57035,7 +57204,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   function recapSlides(T){
     const m = M(); if (!m) return [];
     const all = m.grades(), S = m.termStats(all), out = [];
-    const g = S.gpaProj != null ? S.gpaProj : S.gpaNow, prev = S.T.length ? S.past[0].gpa : null;
+    const fc = m.gpaForecast(S, all), g = fc ? fc.mid : S.gpaNow, prev = S.T.length ? S.past[0].gpa : null;
     if (S.max && g != null) out.push({id: "gpa", k: tr("rc.gpa", "Term GPA"), big: m.fmtG(g), line: prev != null ? (g >= prev + 0.05 ? tr("rc.gpaUp", "Up from {p} last term. That's real progress.", {p: m.fmtG(prev)}) : g <= prev - 0.05 ? tr("rc.gpaDn", "{p} last term. One term doesn't define you, and you know more now than you did.", {p: m.fmtG(prev)}) : tr("rc.gpaSame", "Right in line with last term's {p}.", {p: m.fmtG(prev)})) : tr("rc.gpaFirst", "Out of {max}, across {n} courses.", {max: m.fmtG(S.max), n: S.n})});
     const best = all.flatMap(gr => gr.marked.map(t => ({t, gr, p: gr.pm.get(t.id), w: m.wOf(t)}))).filter(x => x.p != null && x.w >= 3).sort((a, b) => b.p - a.p || b.w - a.w)[0];
     if (best) out.push({id: "best", k: tr("rc.best", "Best Mark"), big: P(best.p), line: tr("rc.bestL", "On {title} in {c}.", {title: best.t.title, c: courseLabel(best.gr.c)})});
@@ -57063,7 +57232,7 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
     const kids = [...card.children];
     const subs = kids.filter(el => el.classList.contains("gr-sub"));
     const groups = {
-      marks: subs.filter(el => /^(Marked|Still to Mark)\b/.test(h4Of(el))),
+      marks: subs.filter(el => /^(Marked|Waiting for a Mark|Coming Up)\b/.test(h4Of(el))),
       breakdown: subs.filter(el => el.matches(".gb, .gi-lost, .gi-cmp")),
       outlook: subs.filter(el => el.matches(".gi-fc, .gt-sec, .gi-su")),
       whatif: subs.filter(el => el.matches(".gr-wi"))};
@@ -57087,16 +57256,16 @@ if (typeof window !== "undefined" && window.__SB_TEST) window.SBCREDSHOT = SBCRE
   });
   function gtabGo(k, focus){
     ui.grTab = k;
-    document.querySelectorAll(".gi-tabs .gi-tab").forEach(b => { const on = b.dataset.id === k; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-    document.querySelectorAll(".gi-pan").forEach(p => { p.hidden = p.id !== "gpan-" + k; });
+    document.querySelectorAll(".gr-card .gi-tab").forEach(b => { const on = b.dataset.id === k; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    document.querySelectorAll(".gr-card .gi-pan").forEach(p => { p.hidden = p.id !== "gpan-" + k; });
   }
   hook("act", (act, el, id) => { if (act !== "gi-gtab") return false; gtabGo(id); return true; });
   // arrow keys move between tabs, as tabs do
   document.addEventListener("keydown", e => {
     const t = e.target; if (!t || !t.classList || !t.classList.contains("gi-tab") || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    const all = [...t.parentNode.querySelectorAll(".gi-tab")], i = all.indexOf(t);
+    const all = [...t.parentNode.querySelectorAll(".gi-tab:not([hidden])")], i = all.indexOf(t);
     const j = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length;
-    e.preventDefault(); gtabGo(all[j].dataset.id, true);
+    e.preventDefault(); (t.dataset.act === "gp-tab" ? SBGRADES.pageTab : gtabGo)(all[j].dataset.id, true); // the Grades page's own three tabs use the same keys
   });
   // something that points at a mark (search, the companion) opens the Marks tab
   window.SBGTAB = gtabGo;
@@ -57168,7 +57337,7 @@ var SBEST = (() => {
     S = {all: !!all, pick: {}, sug: {}, busy: false, msg: ""};
     list(true).forEach(t => { S.sug[t.id] = suggest(t); });
     openSheet(`<div class="sheet est-sheet">${head("Estimate Times")}<div class="sheet-body est-body"></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-act="est-save" disabled>Save</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-act="est-save" disabled>Save</button></div></div>`);
     draw();
   }
   function save(){
@@ -57305,7 +57474,8 @@ window.SBEST = SBEST;
 /* ===== module: 92-cushion.js ===== */
 /* Time Cushion: one number for "ahead or behind". Today's Plan already works out, for every deadline, the study time you have
    until then (A, scaled by planning accuracy) and all the work due by then (L). The cushion is A - L at the tightest deadline
-   in the next 14 days. A pill next to Time Today shows it; tapping it opens a sheet with every deadline and a fix or two. */
+   in the next 14 days. A pill next to Time Today shows it; tapping it drops down the figures behind it and
+   ways to make room, with a link to a sheet that has every deadline. */
 var SBCUSH = (() => {
 /*CUSH-START*/
 const CUSH = (() => {
@@ -57394,14 +57564,16 @@ const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const COLOR = {spare: "#1E9E74", tight: "#D9A21B", short: "#D3352A"};
 
 const cur = () => { try { const F = computeFocus(); return F && F.cushion; } catch (e) { return null; } };
+// Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
+const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
-  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-open" aria-haspopup="dialog" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span>${esc(pillText(c))}</span></button>`;
+  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 // Next to each Time Today control on the page (the plan's header, the bar above it, the Planned Today tile)
 hook("render", tab => {
-  if (tab !== "board") return;
+  if (tab !== "board") { if (ddOpen) ddClose(); return; }
   document.querySelectorAll(".cush-pill").forEach(e => e.remove());
-  const c = cur(); if (!c || c.state === "none" || c.offToday) return;
+  const c = cur(); if (!c || c.state === "none" || c.offToday) { if (ddOpen) ddClose(); return; }
   const html = pillHtml(c);
   document.querySelectorAll(".bv-hours > .hours-ctl").forEach(h => h.insertAdjacentHTML("beforebegin", html));
   // on a phone it goes in the Time Today row, beside the time
@@ -57418,7 +57590,78 @@ hook("render", tab => {
     if (tight()) { h.classList.add("cush-in"); if (tight()) { h.classList.remove("cush-in"); p.classList.add("cush-below"); h.after(p); } }
   });
   document.querySelectorAll(".plan .pt-hours").forEach(h => h.insertAdjacentHTML("beforeend", html));
+  if (ddOpen) ddShow(c);
 });
+
+/* Ways to make room: in the tag's dropdown and in the sheet */
+function fixesHtml(c){
+  // busy days ahead: the plan's own suggestion for today comes first, in place of all the time today has room for
+  let F = null; try { F = computeFocus(); } catch (e) {}
+  const busy = c.mins < 0 && F && F.busyAhead, bm = busy ? Math.round(busy.add * 60) : 0;
+  const busyLi = !busy ? "" : (w => `<li><span>${esc((bm >= -c.mins ? trn("cush.fixBusyAll", busy.days.length, "{days} is busy, so {time} more today covers it.|{days} are busy, so {time} more today covers it.", {days: w.list, time: fm(bm)}) : trn("cush.fixBusy", busy.days.length, "{days} is busy, so {time} more today covers part of it.|{days} are busy, so {time} more today covers part of it.", {days: w.list, time: fm(bm)})))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${bm}">${esc(tr("cush.make", "Make Today {time}", {time: fmtHM(busy.to)}))}</button></li>`)(busyDaysTxt(busy));
+  // which work gives the fewest marks for the time (what Heads Up says when the pill isn't there to open this)
+  const drop = c.mins < 0 && F ? dropTxt(F) : "";
+  return busyLi + c.fixes.map(f => {
+    if (f.kind === "today" && busy) return "";
+    if (f.kind === "today") return `<li><span>${esc(f.all ? tr("cush.fixToday", "{time} more study time today covers it.", {time: fm(f.mins)}) : tr("cush.fixTodaySome", "Today has room for {time} more study time, which covers part of it.", {time: fm(f.mins)}))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${f.mins}">${esc(tr("cush.add", "Add {time} Today", {time: fm(f.mins)}))}</button></li>`;
+    if (f.kind === "dayoff") return `<li><span>${esc(tr("cush.fixOff", "{day} is a day off. Studying then adds about {time}.", {day: fmtDate(f.date), time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-off" data-id="${esc(f.date)}">${esc(tr("cush.study", "Study {day}", {day: parse(f.date).toLocaleDateString(undefined, {weekday: "long"})}))}</button></li>`;
+    if (f.kind === "earlier") return `<li><span>${esc(tr("cush.fixEarlier", "“{title}” is about {time} of work. Starting big work earlier spreads it over more days.", {title: f.title, time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-earlier" data-id="${esc(f.due)}">${esc(tr("cush.earlier", "Start Earlier"))}</button></li>`;
+    return "";
+  }).join("") + (drop ? `<li><span>${drop}</span></li>` : "");
+}
+
+/* The dropdown under the tag: the figures behind it, then the ways to make room. It stays open through a fix, with the new numbers, and
+   closes with the tag, Escape or a click anywhere else. It's a popover where the browser has them, so nothing around it clips it */
+const DD_POP = typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
+let ddOpen = false, ddWatch = null;
+function ddHtml(c){
+  const T = c.groups[c.tight], what = T.titles.length > 1 ? tr("cush.andMore", "{title} and {n} more", {title: T.titles[0], n: T.titles.length - 1}) : T.titles[0];
+  const week = c.mins < 0 && window.SBGRADES && SBGRADES.weekLoad ? SBGRADES.weekLoad() : null, fixes = fixesHtml(c);
+  return `<div class="cush-dd cush-${c.state}" id="cushDd" role="region" aria-label="${esc(tr("cush.ddLbl", "Time cushion details"))}"${DD_POP ? ' popover="manual"' : ""}>
+    <p class="cush-dd-t">${esc(tr("cush.ddFor", "Tightest Deadline"))}<b>${esc(what)}</b><span>${esc(T.dl === 0 ? tr("cush.ddToday", "Due today") : tr("cush.ddDue", "Due {day}", {day: T.dl === 1 ? tr("cush.ddTom", "tomorrow") : fmtDate(T.due)}))}</span></p>
+    <dl class="cush-dd-n"><div><dt>${esc(T.dl === 0 ? tr("cush.ddWorkToday", "Work Due by Today") : tr("cush.ddWork", "Work Due by {day}", {day: shortDay(T.due, T.dl)}))}</dt><dd>${esc(fm(T.needM))}</dd></div><div><dt>${esc(tr("cush.ddTime", "Study Time Until Then"))}</dt><dd>${esc(fm(T.haveM))}</dd></div><div class="cush-c"><dt>${esc(c.mins < 0 ? tr("cush.ddShort", "Short") : tr("cush.ddSpare", "To Spare"))}</dt><dd>${esc(fm(c.mins))}</dd></div></dl>
+    ${week && week.need > week.have + 1 ? `<p class="cush-dd-w">${tr("cush.ddWeek", "Counting a start on later work, the next 7 days hold about {need} of work, and you have about {have} of study time.", {need: `<b>${esc(fmtHM(week.need))}</b>`, have: `<b>${esc(fmtHM(week.have))}</b>`})}</p>` : ""}
+    ${fixes ? `<div class="cush-fix"><h3>${esc(tr("cush.fixH", "Ways to Make Room"))}</h3><ul>${fixes}</ul></div>` : ""}
+    <button type="button" class="link-btn cush-dd-all" data-act="cush-open" aria-haspopup="dialog">${esc(tr("cush.ddAll", "See Every Deadline"))}</button></div>`;
+}
+const ddPill = () => [...document.querySelectorAll(".cush-pill")].find(e => e.getClientRects().length);
+function ddPlace(){
+  const d = document.getElementById("cushDd"), p = ddPill(); if (!d) return;
+  if (!p) { ddClose(); return; }
+  const r = p.getBoundingClientRect(), W = document.documentElement.clientWidth, w = Math.min(400, W - 24);
+  d.style.width = w + "px";
+  d.style.left = Math.round(Math.max(12, Math.min(r.left, W - w - 12)) + window.scrollX) + "px";
+  d.style.top = Math.round(r.bottom + 8 + window.scrollY) + "px";
+}
+// opened low on the screen (usual on a phone), the page moves up until all of it shows, or its tag is near the top
+function ddReveal(){
+  const d = document.getElementById("cushDd"), p = ddPill(); if (!d || !p) return;
+  const nav = document.querySelector("nav.tabs"), n = nav && nav.getBoundingClientRect(), H = n && n.height && n.top > innerHeight / 2 ? n.top : innerHeight;
+  const top = document.querySelector("header.top"), hb = top && getComputedStyle(top).position !== "static" ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
+  const by = Math.min(d.getBoundingClientRect().bottom + 10 - H, p.getBoundingClientRect().top - hb - 12);
+  if (by > 0) window.scrollBy({top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
+function ddShow(c){
+  const old = document.getElementById("cushDd"); if (old) old.remove();
+  const p = ddOpen && ddPill(); if (!p) return;
+  // after the row the tag is in, so Tab goes from that row into it
+  if (DD_POP) (p.closest(".bv-hours, .fh-ctl, .pt-hours") || p).insertAdjacentHTML("afterend", ddHtml(c)); else document.body.insertAdjacentHTML("beforeend", ddHtml(c));
+  document.querySelectorAll(".cush-pill").forEach(e => e.setAttribute("aria-expanded", "true"));
+  const d = document.getElementById("cushDd"); if (DD_POP) { try { d.showPopover(); } catch (e) {} }
+  ddPlace();
+  // the rest of the page may still be settling (other notices are added or tucked away after this): stay under the tag as it moves
+  requestAnimationFrame(() => { if (ddOpen) ddPlace(); });
+  if (!ddWatch && typeof ResizeObserver === "function") { ddWatch = new ResizeObserver(() => { if (ddOpen) ddPlace(); }); ddWatch.observe(document.getElementById("view")); }
+}
+function ddClose(focus){
+  ddOpen = false; if (ddWatch) { ddWatch.disconnect(); ddWatch = null; }
+  const d = document.getElementById("cushDd"); if (d) d.remove();
+  document.querySelectorAll(".cush-pill").forEach(e => e.setAttribute("aria-expanded", "false"));
+  const p = focus && ddPill(); if (p) p.focus();
+}
+document.addEventListener("click", e => { if (ddOpen && e.target && e.target.closest && !e.target.closest(".cush-pill, .cush-dd, #toast, dialog")) ddClose(); }, true);
+document.addEventListener("keydown", e => { if (ddOpen && e.key === "Escape" && !document.querySelector("dialog[open]")) { e.preventDefault(); e.stopPropagation(); ddClose(true); } }, true);
+window.addEventListener("resize", () => { if (ddOpen) ddPlace(); });
 
 /* The sheet */
 function body(c){
@@ -57431,13 +57674,7 @@ function body(c){
     return `<li class="cush-row${tight ? " is-tight cush-" + c.state : ""}${g.mins < 0 ? " is-short" : ""}"><div class="cush-when"><b>${esc(dayName(g.due, g.dl))}${tight ? ` <span class="cush-tag">${esc(tr("cush.tightest", "Tightest"))}</span>` : ""}</b><span class="mini">${esc(what)}</span></div>
       <dl class="cush-nums"><div><dt>${esc(g.dl === 0 ? tr("cush.workToday", "Due by today") : tr("cush.workBy", "Due by {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.needM))}</dd></div><div><dt>${esc(g.dl === 0 ? tr("cush.timeToday", "Time left today") : tr("cush.timeBy", "Time until {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.haveM))}</dd></div><div class="cush-c"><dt>${esc(tr("cush.cushion", "Cushion"))}</dt><dd>${esc(rowCush(g.mins))}</dd></div></dl></li>`;
   }).join("");
-  const fixes = c.fixes.map(f => {
-    if (f.kind === "today") return `<li><span>${esc(f.all ? tr("cush.fixToday", "{time} more study time today covers it.", {time: fm(f.mins)}) : tr("cush.fixTodaySome", "Today has room for {time} more study time, which covers part of it.", {time: fm(f.mins)}))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${f.mins}">${esc(tr("cush.add", "Add {time} Today", {time: fm(f.mins)}))}</button></li>`;
-    if (f.kind === "dayoff") return `<li><span>${esc(tr("cush.fixOff", "{day} is a day off. Studying then adds about {time}.", {day: fmtDate(f.date), time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-off" data-id="${esc(f.date)}">${esc(tr("cush.study", "Study {day}", {day: parse(f.date).toLocaleDateString(undefined, {weekday: "long"})}))}</button></li>`;
-    if (f.kind === "earlier") return `<li><span>${esc(tr("cush.fixEarlier", "“{title}” is about {time} of work. Starting big work earlier spreads it over more days.", {title: f.title, time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-earlier" data-id="${esc(f.due)}">${esc(tr("cush.earlier", "Start Earlier"))}</button></li>`;
-    return "";
-  }).join("");
-  const notes = [];
+  const fixes = fixesHtml(c), notes = [];
   if (c.noEst) notes.push(`<p class="cush-note">${esc(trn("cush.noEst", c.noEst, "{n} task has no time estimate, so a typical time is counted for it.|{n} tasks have no time estimate, so a typical time is counted for them."))} <button type="button" class="link-btn" data-act="est-open">${esc(tr("cush.checkEst", "Check Estimates"))}</button></p>`);
   if (c.overdueM >= 5) notes.push(`<p class="cush-note">${esc(tr("cush.overdue", "Includes {time} of overdue work.", {time: fm(c.overdueM)}))}</p>`);
   // planning accuracy: the study time and the work are both scaled by how long your work really takes, once there's history
@@ -57465,7 +57702,8 @@ function redraw(){
 hook("act", (a, el) => {
   if (!a || a.slice(0, 5) !== "cush-") return false;
   const id = el && el.dataset ? el.dataset.id : "";
-  if (a === "cush-open") open();
+  if (a === "cush-dd") { if (ddOpen) ddClose(); else { const c = cur(); if (c && c.state !== "none") { ddOpen = true; ddShow(c); ddReveal(); } } }
+  else if (a === "cush-open") { ddClose(); open(); }
   else if (a === "cush-add") {
     const prev = todayHours(), add = Math.max(0, Number(id) || 0) / 60;
     setTodayHours(Math.min(16, prev + add)); focusStale(); redraw();
@@ -57479,13 +57717,14 @@ hook("act", (a, el) => {
   }
   else if (a === "cush-earlier") {
     if (dlg.open) dlg.close();
+    ddClose();
     const ws = addDays(id, -((parse(id).getDay() + 6) % 7));
     setTimeout(() => { try { if (!(window.SBCRUNCH && SBCRUNCH.openWeek(ws, {focus: true, stay: true}))) toast(tr("cush.noCrunch", "Nothing can usefully move earlier right now")); } catch (e) { console.warn(e); } }, 30);
   }
   return true;
 });
 
-return {calc: CUSH.calc, fromPlan, pillText, open, now: cur};
+return {calc: CUSH.calc, fromPlan, pillText, open, now: cur, short};
 })();
 window.SBCUSH = SBCUSH;
 /* ===== module: 95-lms.js ===== */
@@ -57870,7 +58109,7 @@ function cleanFile(r) {
       <div class="sheet-body"><p style="margin:0">${exams ? "These look like the same exam, listed twice." : list.some(d => d.byDate) ? "Each of these is a calendar copy of an assignment: it's due the same day as the only assignment in that course." : "These look like the same item, listed twice."} Merge them into one: it keeps the ${esc(list.length === 1 ? FNAME[lmsKeyOf(list[0].keep)] : "school site")} item (so it ticks off when it's submitted and gets its grade) and takes the notes and room from the other.</p>
         <ul class="mg-list">${list.map((d, i) => `<li class="mg-row"><div class="mg-main"><b>${esc(d.keep.title)}</b><span class="mini">${esc(desc(d.keep))}</span><span class="mg-and">and</span><b>${esc(d.other.title)}</b><span class="mini">${esc(desc(d.other))}</span></div>
           <span class="seg mg-seg" role="group" aria-label="Same exam?"><button type="button" class="btn small" data-mg="${i}" data-v="yes" aria-pressed="true">Merge</button><button type="button" class="btn small" data-mg="${i}" data-v="no" aria-pressed="false">Keep Apart</button></span></li>`).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Ask Me Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Ask Me Later</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
       state.settings.sameItem = Object.assign({}, state.settings.sameItem || {});
       list.forEach((d, i) => { state.settings.sameItem[d.pair] = pick[i]; });
       const keys = Object.keys(state.settings.sameItem); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete state.settings.sameItem[k]);
@@ -57910,7 +58149,7 @@ function cleanFile(r) {
     const L = FIELDS.map(f => t[f]).find(Boolean) || {};
     openSheet(`<div class="sheet">${head(t.title)}
       <div class="sheet-body">${stPills(L.st, t.status === "done")}${L.fb ? fbHtml(L.fb) : `<p class="mini" style="margin:0">No feedback from your school site yet.</p>`}${rubHtml(L.rub, L.fb, true)}</div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Close</button><span class="spacer"></span><button type="button" class="btn primary" data-act="lms-fb-edit" data-id="${esc(t.id)}">Edit Task</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button><button type="button" class="btn primary" data-act="lms-fb-edit" data-id="${esc(t.id)}">Edit Task</button></div></div>`);
   }
   hook("act", (act, el) => {
     if (act === "lms-fb") {
@@ -59115,7 +59354,7 @@ function cleanFile(r) {
     openSheet(`<form class="sheet">${head("Same Item?")}
       <div class="sheet-body"><p style="margin:0">${esc(P.name)} lists ${list.length === 1 ? "these two" : "each of these pairs"} separately, but ${list.length === 1 ? "they look" : "they look"} like the same thing. Merge ${list.length === 1 ? "them" : "the ones that are"} so the task ticks off when the assignment is submitted and gets its grade and feedback. Nothing you wrote is lost.</p>
         <ul class="mg-list">${list.map(row).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Ask Me Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Ask Me Later</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
       const m = Object.assign({}, cfg().merges || {}); list.forEach((a, i) => { m[a.pair] = pick[i]; });
       const keys = Object.keys(m); if (keys.length > 300) keys.slice(0, keys.length - 300).forEach(k => delete m[k]);
       save({merges: m});
@@ -59147,7 +59386,7 @@ function cleanFile(r) {
     openSheet(`<form class="sheet">${head("Wrong Course?")}
       <div class="sheet-body"><p style="margin:0">${list.length === 1 ? "This task looks like it's" : "These tasks look like they're"} in the wrong course. Move ${list.length === 1 ? "it" : "them"} so ${list.length === 1 ? "it gets its" : "they get their"} grade and feedback from the right ${esc(P.name)} course. Your notes and progress stay with the task.</p>
         <ul class="mg-list">${list.map(row).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Ask Me Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Ask Me Later</button><button type="button" class="btn primary" data-submit>Save</button></div></form>`, () => {
       const m = Object.assign({}, cfg().wrongCourse || {}), ch = [], back = [], twins = [];
       list.forEach((w, i) => {
         m[w.pair] = pick[i];
@@ -60531,7 +60770,7 @@ body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(s
     const name = L ? L.P.name : "your school site (Canvas, Brightspace, Blackboard or Moodle)";
     openSheet(`<div class="sheet xw-sheet">${head("Connect Your School Site")}<div class="sheet-body">
       <p style="margin:0">Studyboard School Sync is installed. Three quick steps:</p>${extSteps(name, site)}</div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Got It</button><span class="spacer"></span>${site ? `<a class="btn primary" href="https://${esc(site)}/" target="_blank" rel="noopener noreferrer" data-xw-open>Open ${esc(L.P.name)}</a>` : ""}</div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Got It</button>${site ? `<a class="btn primary" href="https://${esc(site)}/" target="_blank" rel="noopener noreferrer" data-xw-open>Open ${esc(L.P.name)}</a>` : ""}</div></div>`);
     const a = dlg.querySelector("[data-xw-open]"); if (a) a.addEventListener("click", () => setTimeout(() => { if (dlg.open) dlg.close(); }, 50));
   }
   // (?schoolsync=1: the extension opened Studyboard just after it was installed. Taken out of the address straight away)
@@ -69482,35 +69721,35 @@ var TP_DATA = [];
   const safe = (fn, d) => { try { return fn(); } catch (e) { return d; } };
   const CATS = [
     {k: "account", t: "Account",
-      lead: "Your sign-in, sync and Studyboard Pro.",
+      lead: "Your sign-in, sync and Studyboard Pro",
       sum: () => safe(() => inPreview() ? "Saved to your Claude account" : sbUser ? `Signed in as ${sbUser.email || "you"}` : sbConfig() ? "Not signed in yet" : "Saved on this device only", "Sign in and sync")},
     {k: "appearance", t: "Appearance",
-      lead: "Your theme, your companion and how Studyboard moves.",
+      lead: "Your theme, your companion and how Studyboard moves",
       sum: () => safe(() => { const s = SKINS.find(x => x.id === styleCfg().skin) || SKINS[0], p = themePref(); return `${s.name}, ${p === "system" ? "matches your device" : p === "dark" ? "dark" : "light"}`; }, "Theme, dark mode and animations")},
     {k: "access", t: "Accessibility",
-      lead: "Text size, a readable font, contrast, motion, language and spelling.",
+      lead: "Text size, a readable font, contrast, motion, language and spelling",
       sum: () => "Text size, contrast and language"},
     {k: "study", t: "Study Plan",
-      lead: "How Today's Plan fits your work into your week.",
+      lead: "How Today's Plan fits your work into your week",
       sum: () => safe(() => `${dailyHours()} h a day`, "Study hours and planning")},
     {k: "autopilot", t: "Autopilot",
-      lead: "Missed sessions moved, a warning when time is tight, and study planned around your calendar.",
+      lead: "Missed sessions moved, a warning when time is tight, and study planned around your calendar",
       // (without Pro its switches all read Off, so the summary says so instead of promising what it isn't doing)
       sum: () => safe(() => { const v = state.settings && state.settings.autopilot; return window.SBPRO && SBPRO.locked() ? "Off. Comes with Studyboard Pro" : v && v.mode === "off" ? "Moving missed sessions is off" : "Moves missed sessions, warns when time is tight"; }, "Missed sessions, tight deadlines, calendar")},
     {k: "ai", t: "AI and Tools",
-      lead: "AI helpers, search and the calculator.",
+      lead: "AI helpers, search and the calculator",
       sum: () => safe(() => `AI ${aiReady() ? "on" : "off"}`, "AI, search and tools")},
     {k: "school", t: "School and Calendar",
-      lead: "Bring in your school's deadlines, sync your calendar and study with classmates.",
+      lead: "Bring in your school's deadlines, sync your calendar and study with classmates",
       sum: () => "School sites, syllabi, calendar and groups"},
     {k: "capture", t: "Notifications and Widgets",
-      lead: "Reminders, widgets, quick ways to add tasks, and installing the app.",
+      lead: "Reminders, widgets, quick ways to add tasks, and installing the app",
       sum: () => "Reminders, widgets and quick capture"},
     {k: "data", t: "Data and Backups",
-      lead: "Keep a copy of your work safe, bring work in, print it, and start fresh each term.",
+      lead: "Keep a copy of your work safe, bring work in, print it, and start fresh each term",
       sum: () => "Backups, import, export and cleanup"},
     {k: "app", t: "Help and About",
-      lead: "Getting started, feedback, and the small print.",
+      lead: "Getting started, feedback, and the small print",
       sum: () => "Tour, shortcuts, feedback and legal"}
   ];
   const CAT = Object.fromEntries(CATS.map(c => [c.k, c]));
@@ -69537,30 +69776,115 @@ var TP_DATA = [];
     "rm-open": "alerts push notify", "sbw-open": "widget tray startup desktop", "ob-replay": "tour help welcome start", "tour-open": "tour help guide orientation walkthrough tutorial", "bug-open": "bug report feedback problem issue idea support contact", "pwa-install": "home screen app",
     "fsb-choose": "google drive onedrive folder backup", folder: "google drive onedrive folder backup", "backup-now": "save backup copy device", "restore": "undo backup", "export": "download backup zip files", "export-json": "download backup data only json", "import": "upload backup", "ia-open": "anki apkg colpkg quizlet knowt todoist notion csv another app switch", "export-full": "files zip",
     "new-term": "semester archive", "trash-open": "recently deleted trash bin restore undo recover deleted", "export-data": "export csv json zip spreadsheet excel portability download my data gdpr", "clear-all": "delete reset erase"};
-  // An emoji before each row's title, by the row's key (rows that bring their own emoji or icon keep theirs)
-  const EMO = {"sb-signin": "🔑", "sb-connect": "☁️", "sb-signout": "🚪", "un-edit": "🙂", "acct-email": "✉️", "acct-pass": "🔒", "pk-manage": "🔐", "sb-issues": "🔀", "sbc-packs": "🪙", "plan-restore": "♻️", "acct-delete": "🗑️",
-    "ess-toggle": "👀", "theme-set": "🌗", shop: "🛍️", "scene-moment": "🌅", "comp-open": "🌱", "comp-set": "📌", "anim-mode": "🎞️", "daily-quote": "📖",
-    "text-size": "🔠", "a11y-contrast": "👓", "lang-set": "🌐", "spell-set": "🔤",
-    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "led-toggle": "🧭", "fc-timing": "🃏", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧", "ap-mode": "✈️", "ap-pro": "✈️", sfx: "🔊", sfxVol: "🔉", alarmVol: "⏰", "fx-sounds": "🎵",
-    "ai-setup": "✨", "aivault-open": "🔐", "sx-settings": "🔍", "bd-new-course": "🧩", "calc-open": "🧮", "pro-pr-open": "🖨️",
-    "sem-open": "🏫", "lms-open": "🔗", "import-syllabus": "📄", "school-open": "🍎", "cal-export": "🔄", "cal-sync": "🔄", "grp-page": "👥", "room-notices": "📣",
-    "rm-open": "🔔", "tz-shift": "🌍", "cap-try": "⚡", "sbw-open": "🧱", "pwa-install": "📲", install: "📲", "desk-version": "💻",
-    "cbk-go": "☁️", "cbk-now": "☁️", "cbk-stop": "☁️", "fsb-choose": "📁", "fsb-resume": "📁", "fsb-stop": "📁", "desk-open": "📁", "desk-choose": "📁", folder: "📁", "backup-now": "💾", "storage-protect": "🛡️", restore: "⏪",
-    export: "📤", "export-json": "📤", "export-full": "🗜️", import: "📥", "ia-open": "🔁", "export-data": "📊", "new-term": "🆕", "archive-open": "🗄️", "trash-open": "🗑️", "clear-all": "⚠️",
-    "ob-replay": "👋", "tour-open": "🗺️", "tips-set": "💡", "kbd-help": "⌨️", "invite-friends": "🎁", haptics: "📳", "usage-toggle": "📋", "bug-open": "🐞", "errrep-toggle": "📡", "legal-about": "ℹ️", "legal-privacy": "🔏", "legal-terms": "📜"};
-  const PICTO = /^\s*(\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
-  function addEmoji(r){
-    if (r.classList.contains("plan-row") || r.querySelector(".us-emo, .plan-row-ic")) return;
-    const e = rowKey(r).map(k => EMO[k]).find(Boolean); if (!e) return;
+  // A line icon at the start of every row, by the row's key: drawn like the categories' own icons, in the category's colour, all in
+  // one column so every title starts at the same place (rows had an emoji, a glowing orb or nothing before)
+  const O = `<circle cx="12" cy="12" r="8.5"/>`, CAL = `<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>`, SPK = `<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/>`, BACKRND = `<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5"/>`, TRAY = `<path d="M4.5 14v5A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-5"/>`;
+  const RIC = {
+    key: `<circle cx="8" cy="15.5" r="4"/><path d="M11 12.5l8-8M16 7.5l3 3"/>`,
+    out: `<path d="M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M17 8l4 4-4 4M21 12H10"/>`,
+    mail: `<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5 12 13l8.5-5.5"/>`,
+    lock: `<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>`,
+    finger: `<path d="M5 14v-3a7 7 0 0 1 14 0v2M8.5 19.5C8.1 17.5 8 15.5 8 11.5a4 4 0 0 1 8 0c0 3-.1 5.5-.8 8M12 11.5c0 4 0 6-.5 9"/>`,
+    cloud: `<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7 18.5z"/>`,
+    swap: `<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>`,
+    coin: O + `<path d="M14.6 9.6c-.4-1-1.4-1.6-2.6-1.6-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.6M12 6.5V8M12 16v1.5"/>`,
+    back: BACKRND, past: BACKRND + `<path d="M12 8v4.5l3 1.5"/>`,
+    trash: `<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.5h6.4a1.5 1.5 0 0 0 1.5-1.5l.8-12M10 11v5.5M14 11v5.5"/>`,
+    star: `<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>`,
+    eye: `<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>`,
+    half: O + `<path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>`,
+    bag: `<path d="M5 8h14l1 12.5H4z"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/>`,
+    sunrise: `<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 4v4M4.5 9.5l2 2M19.5 9.5l-2 2"/>`,
+    sprout: `<path d="M12 21v-9M12 12c0-3.5-2.5-6-7-6 0 4.5 2.5 6 7 6zM12 14c0-3 2.2-5.2 7-5.2 0 4-2.5 5.2-7 5.2z"/>`,
+    pin: `<path d="M9 3.5h6l-1 6 3.5 3.5h-11L10 9.5zM12 13v7.5"/>`,
+    play: O + `<path d="M10 8.5l5.5 3.5-5.5 3.5z"/>`, pause: O + `<path d="M10 9v6M14 9v6"/>`,
+    picture: `<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M4 16.5l4.5-4.5 4 4 2.5-2.5 5 5"/><circle cx="15.5" cy="8.8" r="1.3"/>`,
+    party: `<path d="M4 20l4.5-11 6.5 6.5z"/><path d="M14 8c0-2 1-3.5 3-3.5M16.5 11.5c1.5-1 3-.8 4 .2M11.5 4v.1M20.5 7.5v.1M19 16v.1"/>`,
+    vol: SPK, sound: SPK + `<path d="M18 6.5a8 8 0 0 1 0 11"/>`,
+    alarm: `<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M4 5.5l2.5-2M20 5.5l-2.5-2"/>`,
+    music: `<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>`,
+    buzz: `<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>`,
+    quote: `<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z"/>`,
+    size: `<path d="M3 18 8 6l5 12M4.8 14h6.4M14.5 18l3.2-8 3.3 8M15.6 15.5h4.2"/>`,
+    font: `<path d="M6 19l6-14 6 14M8.2 14h7.6"/>`,
+    glasses: `<circle cx="7" cy="14.5" r="3.5"/><circle cx="17" cy="14.5" r="3.5"/><path d="M10.5 14.2c.8-.7 2.2-.7 3 0M3.5 13.5l2-6.5M20.5 13.5l-2-6.5"/>`,
+    globe: O + `<path d="M3.5 12h17M12 3.5c2.5 2.3 3.6 5.2 3.6 8.5s-1.1 6.2-3.6 8.5c-2.5-2.3-3.6-5.2-3.6-8.5S9.5 5.8 12 3.5z"/>`,
+    spell: `<path d="M4 13 7.5 4 11 13M5.2 10h4.6M14.5 8.5V4h2.7a2.2 2.2 0 0 1 0 4.5zM11.5 17l3 3 6-6.5"/>`,
+    clock: O + `<path d="M12 7v5l3.3 2"/>`, cal: CAL, calok: CAL + `<path d="M9 15l2 2 4-4"/>`,
+    compass: O + `<path d="M15.5 8.5l-2 5-5 2 2-5z"/>`,
+    trend: `<path d="M4 19.5h16M5 15l4.5-4.5 3.5 3L20 6.5M15.5 6.5H20V11"/>`,
+    exam: `<path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10.5l1.5 1.5 3-3M9 16h6"/>`,
+    moon: `<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>`,
+    ahead: `<path d="M4 12h11M11 7.5l4.5 4.5-4.5 4.5M20 5v14"/>`,
+    glass: `<path d="M6.5 3.5h11M6.5 20.5h11M8 3.5c0 5 4 5 4 8.5s-4 3.5-4 8.5M16 3.5c0 5-4 5-4 8.5s4 3.5 4 8.5"/>`,
+    bars: `<path d="M5 20v-6M12 20V5M19 20v-9"/>`,
+    list: `<rect x="4.5" y="4" width="15" height="16.5" rx="2"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/>`,
+    cards: `<rect x="7.5" y="7.5" width="13" height="12" rx="2"/><path d="M4 15.5V6a2 2 0 0 1 2-2h10.5"/>`,
+    flame: `<path d="M12 3c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.2 1-3.7 2.2-4.8.2 1.5 1 2.3 1.8 2.5C10.2 8.5 10.5 5.5 12 3z"/>`,
+    book: `<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5zM8.5 3v18M12 8h3.5"/>`,
+    phones: `<path d="M4 16v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14.5" width="4" height="6" rx="1.5"/><rect x="16.5" y="14.5" width="4" height="6" rx="1.5"/>`,
+    search: `<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>`,
+    steps: `<path d="M6 4v13.5A1.5 1.5 0 0 0 7.5 19H11M6 8.5h5M14.5 8.5H20M14.5 19H20"/>`,
+    calc: `<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.1M12 12h.1M15.5 12h.1M8.5 16.5h.1M12 16.5h.1M15.5 16.5h.1"/>`,
+    print: `<path d="M7 8V3.5h10V8M7 17H4.5v-7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7H17M7 14h10v6.5H7z"/>`,
+    building: `<path d="M3.5 20.5h17M5.5 20.5V10L12 5.5l6.5 4.5v10.5M10 20.5v-5h4v5M12 2.5v3"/>`,
+    link: `<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>`,
+    doc: `<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12.5h6M9 16.5h6"/>`,
+    sync: `<path d="M20 11a8 8 0 0 0-14.2-5L4 8M4 3v5h5M4 13a8 8 0 0 0 14.2 5L20 16M20 21v-5h-5"/>`,
+    people: `<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.8 5"/>`,
+    horn: `<path d="M4 10v4h3l8 4V6l-8 4zM18.5 9.5a3.5 3.5 0 0 1 0 5M8 14.5l1 5h2.5l-.8-3.5"/>`,
+    bolt: `<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>`,
+    tiles: `<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>`,
+    phone: `<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9.5 11.5 12 14l2.5-2.5"/>`,
+    laptop: `<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19"/>`,
+    folder: `<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>`,
+    save: `<path d="M5 4h11l4 4v12H4V5a1 1 0 0 1 1-1zM8 4v5h7V4M8 20v-6h8v6"/>`,
+    shield: `<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15 10"/>`,
+    up: `<path d="M12 15V4M8 8l4-4 4 4"/>` + TRAY, down: `<path d="M12 4v11M8 11l4 4 4-4"/>` + TRAY,
+    box: `<path d="M3.5 4.5h17v4h-17zM5 8.5V20h14V8.5M10 12.5h4"/>`,
+    table: `<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/>`,
+    plus: O + `<path d="M12 8v8M8 12h8"/>`, info: O + `<path d="M12 11v5.5M12 7.5v.1"/>`,
+    warn: `<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.1"/>`,
+    map: `<path d="M9 4 3.5 6.5V20L9 17.5l6 2.5 5.5-2.5V4L15 6.5zM9 4v13.5M15 6.5V20"/>`,
+    bulb: `<path d="M9 17.5c0-2-3-3.5-3-7.5a6 6 0 0 1 12 0c0 4-3 5.5-3 7.5zM9.5 20.5h5"/>`,
+    keys: `<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.1M10 10h.1M14 10h.1M17.5 10h.1M8 14h8"/>`,
+    gift: `<path d="M5 11.5v9h14v-9M3.5 7.5h17v4h-17zM12 7.5v13M12 7.5C9 7.5 7.5 6 8 4.5s3.5-.5 4 3c.5-3.5 3.5-4.5 4-3s-1 3-4 3z"/>`,
+    bug: `<path d="M8 10a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 10v9M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2.5M19 19l-3-2.5M9.5 6.5 8 4.5M14.5 6.5l1.5-2"/>`,
+    signal: `<path d="M12 14v6.5M8.5 9.5a5 5 0 0 0 0 7M15.5 9.5a5 5 0 0 1 0 7M5.5 6.5a9.5 9.5 0 0 0 0 13M18.5 6.5a9.5 9.5 0 0 1 0 13"/>`
+  };
+  const RIC_OF = {"sb-signin": "key", "sb-connect": "cloud", "sb-signout": "out", "acct-email": "mail", "acct-pass": "lock", "pk-manage": "finger", "sb-issues": "swap", "plan-open": "star", "sbc-packs": "coin", "plan-restore": "back", "acct-delete": "trash",
+    "ess-toggle": "eye", "theme-set": "half", shop: "bag", "scene-moment": "sunrise", "comp-open": "sprout", "comp-set": "pin", "anim-motion": "picture", "anim-celebrate": "party", "anim-quotes": "quote", "anim-mode": "play", "daily-quote": "quote", haptics: "buzz", sfx: "sound", sfxVol: "vol", alarmVol: "alarm", "fx-sounds": "music",
+    "text-size": "size", "a11y-font": "font", "a11y-contrast": "glasses", "a11y-motion": "pause", "lang-set": "globe", "spell-set": "spell",
+    "area-open": "cap", dailyIn: "clock", capIn: "cal", "avail-open": "calok", "led-toggle": "compass", "acc-toggle": "trend", "exm-toggle": "exam", "wrap-toggle": "moon", "ap-move": "ahead", "ap-tight": "glass", "ap-cal": "cal", "g-grades": "bars", "wkr-open": "list", "fc-timing": "cards", "fgs-open": "flame", "sbk-open": "book", "snd-settings": "phones",
+    "ai-setup": "ai", "aivault-open": "lock", "sx-settings": "search", "bd-new-course": "steps", "calc-open": "calc", "pro-pr-open": "print",
+    "sem-open": "building", "lms-open": "link", "import-syllabus": "doc", "school-open": "cal", "cal-export": "sync", "cal-sync": "sync", "grp-page": "people", "room-notices": "horn",
+    "rm-open": "bell", "tz-shift": "globe", "cap-try": "bolt", "sbw-open": "tiles", "pwa-install": "phone", install: "phone", "desk-version": "laptop",
+    "cbk-go": "cloud", "cbk-now": "cloud", "cbk-stop": "cloud", "fsb-choose": "folder", "fsb-resume": "folder", "fsb-stop": "folder", "desk-open": "folder", "desk-choose": "folder", folder: "folder", "backup-now": "save", "storage-protect": "shield", restore: "past",
+    export: "up", "export-json": "up", "export-full": "box", import: "down", "ia-open": "swap", "export-data": "table", "new-term": "plus", "archive-open": "box", "trash-open": "trash", "clear-all": "warn",
+    "ob-replay": "back", "tour-open": "map", "tips-set": "bulb", "kbd-help": "keys", "invite-friends": "gift", "usage-toggle": "bars", "bug-open": "bug", "errrep-toggle": "signal", "legal-about": "info", "legal-privacy": "shield", "legal-terms": "doc"};
+  const PICTO = /^\s*(?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator})\uFE0F?)+\s*/u;
+  function addIcon(r, cat){
+    if (r.querySelector(".us-ri") || r.dataset.usTop) return;
+    const own = r.querySelector(":scope > .plan-row-ic, :scope > span:first-child > .ai-ic:first-child"); if (own) own.remove();
+    const k = RIC_OF[rowKey(r).find(x => RIC_OF[x])], ic = RIC[k] ? svg(RIC[k]) : ICONS[{cap: "school", ai: "ai", bell: "capture"}[k] || cat];
     // the title: the first element that starts with its own words (before its .sub line)
     const t = [r].concat([...r.querySelectorAll("span, b, strong, label")]).find(x => !x.classList.contains("sub") && x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim());
-    if (!t || PICTO.test(t.firstChild.data)) return;
-    // the emoji and the title's words go in one box, so rows that stack the title and its line keep the emoji on the title's line
+    if (!t || !ic) return;
+    t.firstChild.data = t.firstChild.data.replace(PICTO, "");
+    // the icon and the title's words go in one box, so the icon stands on the title's line in rows that stack the title and its line
+    // (it's placed in the row's own first column: 107-polish-app.css)
     const box = document.createElement("span"); box.className = "us-ttl";
-    box.innerHTML = `<span class="us-emo" aria-hidden="true">${e}</span>`;
-    t.insertBefore(box, t.firstChild); box.appendChild(box.nextSibling);
+    box.innerHTML = `<span class="us-ri" aria-hidden="true">${ic}</span>`;
+    t.insertBefore(box, t.firstChild); box.appendChild(box.nextSibling); r.classList.add("us-r");
     // a PRO (or similar) badge right after the title stays on the title's line
     while (box.nextSibling && (box.nextSibling.nodeType === 3 ? !box.nextSibling.data.trim() : box.nextSibling.nodeType === 1 && !box.nextSibling.classList.contains("sub") && /badge|pro|tag|pill/i.test(box.nextSibling.className))) box.appendChild(box.nextSibling);
+  }
+  // One rule for the line under a title: a single sentence or phrase has no period at its end, two or more keep theirs
+  function tidyLine(el){
+    const all = el.textContent.trim(); if (!/[^.]\.$/.test(all) || /[.!?]\s+\S/.test(all)) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let last = null;
+    for (let n; (n = w.nextNode());) if (n.data.trim()) last = n;
+    if (last) last.data = last.data.replace(/\.\s*$/, "");
   }
   const KEY_CAT = {};
   Object.entries(ORDER).forEach(([c, ks]) => ks.forEach(k => { KEY_CAT[k] = c; }));
@@ -69663,7 +69987,7 @@ var TP_DATA = [];
     if (!list || body.querySelector(".us")) return;
     const note = body.querySelector(":scope > p.summary-sub");
     const buckets = Object.fromEntries(CATS.map(c => [c.k, []]));
-    [...list.children].forEach((r, i) => { const c = catOf(r); r.dataset.usCat = c; buckets[c].push({r, i, n: rankOf(r, c)}); try { addEmoji(r); } catch (e) {} });
+    [...list.children].forEach((r, i) => { const c = catOf(r); r.dataset.usCat = c; buckets[c].push({r, i, n: rankOf(r, c)}); try { addIcon(r, c); r.querySelectorAll(".sub").forEach(tidyLine); } catch (e) {} });
     const cats = CATS.filter(c => buckets[c.k].length);
     sheet.classList.add("us-sheet");
     const wrap = document.createElement("div");
@@ -70329,7 +70653,7 @@ var SBSC = (() => {
     const still = calm(), prizes = wheelPrizes(), o = document.createElement("div");
     o.className = "scr-rw scr-wh" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrWhT");
     if (o.showPopover) o.setAttribute("popover", "manual");
-    const list = prizes.slice().sort((a, b) => a.p - b.p), x2 = proNow(), X2 = `<span class="wh-x2">(x2) <span class="pro-badge">PRO</span></span>`;
+    const list = prizes.slice().sort((a, b) => a.p - b.p), x2 = proNow(), X2 = `<span class="wh-x2">(x2) <span class="pro-badge">Pro</span></span>`;
     o.innerHTML = `<div class="scr-dim"></div><div class="scr-card wh-card">
       <div class="scr-head">${sp.welcome ? `<span class="scr-kick">Welcome to Studyboard!</span><h2 id="scrWhT">${WELCOME} credits and a free spin to start you off</h2><p class="mini wh-sub">The credits are already yours, to spend on accessories for your companion.</p>` : sp.pro ? `<span class="scr-kick scr-kick-pro">Weekly Pro Spin</span><h2 id="scrWhT">Your free spin this week</h2>` : `<span class="scr-kick">Great Exam Grade!</span><h2 id="scrWhT">${sp.pct}% on ${esc(sp.title || "your work")}</h2><p class="mini wh-sub">Spin the prize wheel. ${spinsLeftThisWeek() ? "" : "That's this week's last spin."}</p>`}</div>
       <div class="wh-stage"><span class="wh-ptr" aria-hidden="true"></span><div class="wh-clip"><div class="wh-rot">${wheelSvg(prizes)}</div></div></div>
@@ -77940,7 +78264,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       <div class="cp-buy-wallet" role="status"><span>Your credits</span><b>${coinHtml(18)}${bal.toLocaleString()}</b>${chip}</div>
       ${sale && !enough ? `<p class="mini" style="margin:0">Earn the rest by studying: a 25-minute focus session is 12 credits, 20 flashcards 20, a passed 10-question quiz 13 to 20, and an exam you've taken 40.</p>` : ""}
       ${!sale || !enough ? `<details class="cp-buy-how"><summary>How to Earn Credits</summary>${SC() ? SC().howHtml() : ""}</details>` : ""}
-    </div><div class="sheet-foot"><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button><span class="spacer"></span>${sale && enough ? `<button type="button" class="btn primary cp-buy-go" data-act="comp-buy" data-acc="${a.id}">Buy for ${coinHtml(18)}${a.price.toLocaleString()}</button>` : ""}</div></div>`);
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button>${sale && enough ? `<button type="button" class="btn primary cp-buy-go" data-act="comp-buy" data-acc="${a.id}">Buy for ${coinHtml(18)}${a.price.toLocaleString()}</button>` : ""}</div></div>`);
     if (!dlg.open) try { dlg.showModal(); } catch (e) {}
   }
   function buyNow(a, btn){
@@ -77991,7 +78315,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       <div class="cp-buy-price cp-set-price">${PRO_BADGE}<span><b>Free with Studyboard Pro</b><span>Every Signature Set, while you're subscribed${sell ? `, or keep this one for good for ${cost} Studyboard Bucks` : ""}</span></span></div>
       ${wallet}
       ${col ? `<button type="button" class="sbc-upsell cp-set-col" data-act="sbc-item" data-kind="skin" data-id="${esc(col)}"><span class="sbc-upsell-t"><b>Or get the whole ${esc(colName)} Collection</b><span>The theme, its companions, this set, stickers and more, for ${bucksBill()}${b.priceOf("skin", col)}</span></span><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>` : ""}
-    </div><div class="sheet-foot"><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button><span class="spacer"></span>${go}<button type="button" class="btn primary" data-act="plan-open" data-reason="Every Signature Set for your companion comes with Pro.">Get Pro</button></div></div>`);
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="comp-buy-back">${buyBack ? "Back" : "Not Now"}</button>${go}<button type="button" class="btn primary" data-act="plan-open" data-reason="Every Signature Set for your companion comes with Pro.">Get Pro</button></div></div>`);
     if (!dlg.open) try { dlg.showModal(); } catch (e) {}
   }
   // Puts a set on (or, when it's all on already, takes it off)
@@ -78142,7 +78466,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   });
   hook("menu", () => {
     const c = current(); if (!c) return "";
-    return `<button data-act="comp-open" data-group="appearance"><span>Study Companion<span class="sub">${isOn() ? `${esc(nameOf(c))} the ${esc(c.kind || "companion")} lives in your theme` : "Turned off. A little friend who studies with you."}</span></span></button>` + (phone() ? "" : `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Companion Stays Put<span class="sub">The companion stays in one spot beside the menu instead of moving around.</span></span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="still" ${cfg().still === true ? "checked" : ""}> On</label></div>`);
+    return `<button data-act="comp-open" data-group="appearance"><span>Study Companion<span class="sub">${isOn() ? `${esc(nameOf(c))}${(k => k.toLowerCase().includes(nameOf(c).toLowerCase()) ? "" : ` the ${esc(k)}`)(c.kind || "companion")} lives in your theme` : "Turned off. A little friend who studies with you."}</span></span></button>` + (phone() ? "" : `<div class="cap-row sb-wide" data-group="appearance"><span style="flex:1;font-weight:600;min-width:12rem">Companion Stays Put<span class="sub">The companion stays in one spot beside the menu instead of moving around.</span></span><label class="anim-tog"><input type="checkbox" data-act="comp-set" data-key="still" ${cfg().still === true ? "checked" : ""}> On</label></div>`);
   });
 
   /* Style Shop: a Companions tab */
@@ -87511,7 +87835,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
         ${wallet}
         ${th ? `<button type="button" class="sbc-upsell" data-act="sbc-item" data-kind="skin" data-id="${esc(th)}"><span class="sbc-upsell-t"><b>Get the whole ${esc(themeName(th))} Collection</b><span>The theme, its companions, stickers, pins and this style, for ${bucks(priceOf("skin", th))}</span></span>${CHEV}</button>` : ""}
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Not Now"}</button><span class="spacer"></span>${go}${PLAN.isPro() ? "" : `<button type="button" class="btn sbc-getpro" data-act="plan-open" title="Every collection while you're subscribed">Get Pro</button>`}</div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Not Now"}</button>${go}${PLAN.isPro() ? "" : `<button type="button" class="btn sbc-getpro" data-act="plan-open" title="Every collection while you're subscribed">Get Pro</button>`}</div></div>`);
   }
   const money = (cents, cur) => { try { return new Intl.NumberFormat(undefined, {style: "currency", currency: String(cur || "usd").toUpperCase()}).format(cents / 100); } catch (e) { return "$" + (cents / 100).toFixed(2); } };
   function packsSheet(){
@@ -87545,7 +87869,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
         ${signedIn() ? `<p class="sbc-bal sbc-bal-big" role="status">${COIN}<span>You have <b>${balance().toLocaleString()}</b> ${plural(balance())}</span></p>` : ""}
         ${body}
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Close"}</button><span class="spacer"></span>${signedIn() ? "" : `<button type="button" class="btn primary" data-act="sbc-signin">Sign In</button>`}</div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="sbc-back">${backToShop ? "Back to Shop" : "Close"}</button>${signedIn() ? "" : `<button type="button" class="btn primary" data-act="sbc-signin">Sign In</button>`}</div></div>`);
     fitFlags(); requestAnimationFrame(fitFlags);
     // in the App Store app, each pack's price as the App Store charges it, in the person's currency
     if (packs && nativeBucks()) {
@@ -90028,7 +90352,7 @@ const CALLS = (() => {
   function planLine(gid){
     const i = C.info[gid]; if (!i || !paywallOn()) return "";
     if (i.pro) { const p = proOf(gid);
-      return `<p class="vcall-plan is-pro"><span class="pro-badge">PRO</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
+      return `<p class="vcall-plan is-pro"><span class="pro-badge">Pro</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
     const left = Math.max(0, (i.free_note_calls | 0) - (i.note_calls_used | 0));
     return `<p class="vcall-plan"><span>Calls are free and unlimited. ${left} of ${esc(i.free_note_calls)} calls with notes left this month.</span> ${proBtn(gid, "Pro groups take notes in every call.")}</p>`;
   }
@@ -92632,7 +92956,7 @@ var SOUNDS_HOOK = hook;
         <li><b>Same age group only.</b> People 13 to 17 only see others 13 to 17, and adults only see adults.</li>
         <li><b>Off anytime</b> in Settings. Your courses are removed right away.</li>
       </ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="cmOnGo">Turn On</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="cmOnGo">Turn On</button></div></div>`);
     const b = $("#cmOnGo"); if (b) b.addEventListener("click", () => turnOn(b));
   }
   async function turnOn(b){
@@ -92672,7 +92996,7 @@ var SOUNDS_HOOK = hook;
   async function whoSheet(ref){
     const r = (S.rows || []).find(x => x.ref === ref); if (!r) return;
     openSheet(`<div class="sheet mates-sheet">${head(r.label ? `${r.label} Classmates` : "Classmates")}<div class="sheet-body" id="cmWho"><p class="status-msg"><span class="ai-spin" aria-hidden="true"></span> Loading…</p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Close</button><span class="spacer"></span>${r.in_hub ? `<button type="button" class="btn primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>` : `<button type="button" class="btn primary" data-act="mates-hub-join" data-ref="${esc(ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`}</div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${r.in_hub ? `<button type="button" class="btn primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>` : `<button type="button" class="btn primary" data-act="mates-hub-join" data-ref="${esc(ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`}</div></div>`);
     let list = [];
     try { list = (await call("classmates_list", {p_ref: ref})) || []; } catch (e) { const el = $("#cmWho"); if (el) el.innerHTML = `<p role="alert" style="margin:0">${esc(e.message)}</p>`; return; }
     const el = $("#cmWho"); if (!el) return;
@@ -92861,7 +93185,7 @@ var SOUNDS_HOOK = hook;
       </ul>
       ${on ? `<p class="mini" style="margin:0">${n ? `${n} of your open assignment${n === 1 ? " has" : "s have"} class times now.` : "No assignment has 5 classmates' times yet. It fills in as more classmates finish."}</p>` : ""}</div>
       <div class="sheet-foot">${on ? `<button type="button" class="btn danger" id="ctOff">Turn Off</button><span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`
-        : `<button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="ctOn">Turn On</button>`}</div></div>`);
+        : `<span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="ctOn">Turn On</button>`}</div></div>`);
     const b = $(on ? "#ctOff" : "#ctOn"); if (b) b.addEventListener("click", () => setShare(!on, b));
   }
   async function setShare(v, b){
@@ -94699,8 +95023,9 @@ function crunchR2(m, today, call, est, grid, help){
       <p class="mini cr2-over">${over > 0.25 ? `<b>${fmtHM(over)} over</b> your study time` : `${fmtHM(Math.max(0, -over)) || "No"} time to spare`}</p>
       <ul class="cr2-courses">${order.filter(k => (twBy[k] || 0) > 0.05).sort((a, b) => twBy[b] - twBy[a]).map(k => `<li style="--c:${esc(col(k))}"><span>${esc(lab(k))}</span><span class="cr2-cb"><i style="width:${(twBy[k] / Math.max(...Object.values(twBy)) * 100).toFixed(0)}%"></i></span><b>${fmtHM(twBy[k])}</b></li>`).join("")}</ul>
       <button type="button" class="btn primary cr2-go" data-act="cr-week" data-id="${tw.start}">See What's Driving It</button></section>`;
+  // the 34px under each bar holds its dates, so heights are shares of what's above that, as the grid lines are (a share of the whole drew 81h at 90h)
   const bars = data.map(({W, by}) => `<button type="button" class="cr2-col${W.start === tw.start ? " is-now" : ""}" data-act="cr-week" data-id="${W.start}" aria-label="${esc(`Week of ${fmtShort(W.start)}: ${fmtHM(W.demand) || "0h"} of work, ${LV_WORD[W.levelIdx]}. Open week details`)}">
-      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:${pct(W.demand)}%"><b class="cr2-h">${W.demand >= 0.25 ? `<span class="cr2-hl">${fmtHM(W.demand)}</span><span class="cr2-hs" aria-hidden="true">${Math.max(1, Math.round(W.demand))}h</span>` : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
+      ${W.capacity > 0 ? `<i class="cr2-capm" style="bottom:calc(34px + (100% - 34px) * ${(Math.min(W.capacity, top) / top).toFixed(4)})" title="Study time ${fmtHM(W.capacity)}"></i>` : ""}<span class="cr2-stack${W.demand > W.capacity + 0.25 ? " is-over" : ""}" style="height:calc((100% - 34px) * ${(W.demand / top).toFixed(4)})"><b class="cr2-h">${W.demand >= 0.25 ? `<span class="cr2-hl">${fmtHM(W.demand)}</span><span class="cr2-hs" aria-hidden="true">${Math.max(1, Math.round(W.demand))}h</span>` : ""}</b>${used.map(k => (by[k] || 0) > 0.05 ? `<i style="height:${(by[k] / Math.max(W.demand, 0.01) * 100).toFixed(2)}%;background:${esc(col(k))}"></i>` : "").join("")}</span>
       <span class="cr2-x">${esc(fmtShort(W.start))}${W.start === tw.start ? `<em>This Week</em>` : ""}</span></button>`).join("");
   const ticks = []; for (let v = 0; v <= top + 0.01; v += step) ticks.push(v);
   const chart = `<section class="cr2-chart" aria-label="Hours of work by week">
@@ -97844,7 +98169,7 @@ function forecastHtml(ex){
     const look = window.SBPRO && SBPRO.lockedLook ? SBPRO.lockedLook(`<div class="pp-fc-big">${day.map(fig).join("")}</div>`, {taskId: ex.id, feature: "forecast", why: FC_WHY, say: `Your forecast for ${fmtDate(ex.due)} is ready: where you'll be on the day at your pace, and if you finish the plan.`}) : "";
     // (the PRO badge is the locked look's own, so the header carries none; while this term's free exam is unused it says so)
     const can = !!(P0 && P0.canUnlock && P0.canUnlock(ex.id));
-    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b>${can ? ` <span class="mini free-tag">Free on 1 exam a term</span>` : ""}<span class="mini">${esc(when)}</span></div>
+    return `<div class="pp-fc pp-fc-lock"><div class="pp-fc-h"><b>Exam Day Forecast</b>${can ? ` <span class="mini free-tag">Free on 1 Exam a Term</span>` : ""}<span class="mini">${esc(when)}</span></div>
     ${now ? `<p class="pp-fc-today" aria-label="${esc(now.aria)}">Ready today: <b>${now.v}%</b></p>` : ""}${look}</div>`;
   }
   const day = F.pace != null ? F.pace : F.full;
@@ -98206,7 +98531,7 @@ function drawPlan(){
     ${bits.join("")}
     <p class="status-msg" id="ppStatus" style="margin:0" aria-live="polite"></p>`;
   const n = out && !out.err ? out.sessions.length : 0;
-  foot.innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${have.length && !S.replan ? `<button type="button" class="btn" data-pp="view">Back to Plan</button>` : ""}<button type="button" class="btn primary" id="ppCreate" data-pp="create" ${n ? "" : "disabled"}>${have.length ? `Re-plan ${n} Session${n === 1 ? "" : "s"}` : `Create Plan (${n} Session${n === 1 ? "" : "s"})`}</button>`;
+  foot.innerHTML = `${have.length && !S.replan ? `<button type="button" class="btn" data-pp="view">Back to Plan</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="ppCreate" data-pp="create" ${n ? "" : "disabled"}>${have.length ? `Re-plan ${n} Session${n === 1 ? "" : "s"}` : `Create Plan (${n} Session${n === 1 ? "" : "s"})`}</button>`;
   const t = $("#ppTitle"); if (t) t.textContent = have.length ? "Re-Plan Exam Prep" : "Exam Prep";
 }
 /* What the last reflection changed, one line each, each with its own Undo */
@@ -99484,7 +99809,7 @@ function open(id, back){
       <label class="f"><span class="lh">Next Time I'll… <span class="hint">optional, shown before your next exam</span></span><input type="text" name="next" maxlength="200" value="${esc(w.next || "")}" placeholder="e.g. start practice questions a week earlier" data-noenter></label>
       <label class="mi-check"><input type="checkbox" id="ewrAsk"${askOn() ? " checked" : ""}> Ask me after each exam or quiz</label>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" id="ewrSkip">Skip</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save Reflection</button></div></form>`, (fd) => {
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" id="ewrSkip">Skip</button><button type="button" class="btn primary" data-submit>Save Reflection</button></div></form>`, (fd) => {
     const cur = state.tasks[id]; if (!cur) return;
     const n = clone(cur);
     n.wrap = {at: Date.now(), methods: fd.getAll("m").map(String).filter(k => METHODS.some(x => x[0] === k)), start: String(fd.get("st") || ""), next: String(fd.get("next") || "").trim().slice(0, 200), felt: s.felt, measured: s.measured, mark};
@@ -100039,7 +100364,7 @@ function sheetHtml(){
         <label class="f" id="ncNameWrap" ${S.deck === "new" ? "" : "hidden"}><span class="lh">${esc(tr("nc.deck.name", "New Deck Name"))}</span><input type="text" id="ncName" maxlength="120" value="${esc(S.name)}"></label>
       </div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><span class="spacer"></span><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
 }
 function cardHtml(c, i){
   const kinds = KIND(), rows = s => Math.max(2, Math.min(6, Math.ceil(String(s).length / 40))), num = i + 1;
@@ -100370,12 +100695,23 @@ function raFitTablet(ra){
   for (const b of order) { if (line()) break; b.setAttribute("role", "menuitem"); menu.appendChild(b); }
   if (!menu.children.length) box.remove();
 }
+// A group's header on a computer: its buttons stay out while they fit on the label's line, and fold into More when they don't. A full
+// draw and a live update both ask this, so the row looks the same after either: a full draw used to fold Edit away and the next live
+// update put it back, and Invite jumped sideways each time
+const raGrp = ra => !RA_MQ.matches && !!ra.closest(".grp-head");
+function raFits(ra){
+  const k = ra.previousElementSibling, r = ra.getBoundingClientRect(), b = ra.firstElementChild;
+  if (!b || !r.width) return true;
+  return r.height <= b.getBoundingClientRect().height * 1.6 && (!k || r.top < k.getBoundingClientRect().bottom - 1);
+}
 function raMore(onlyGx){
   document.querySelectorAll(".g2-band > .row-actions:not([data-ra])").forEach(ra => {
+    const grp = raGrp(ra);
+    if (grp && !ra.querySelector(":scope > .gx-assign") && raFits(ra)) return;
     if (!onlyGx && RA_TAB_MQ.matches && ra.closest(".c2-head") && !ra.querySelector(":scope > .gx-assign")) { raFitTablet(ra); return; }
     const deck = !RA_MQ.matches && !!ra.closest(".deck-head");
     const gxp = !deck && ra.querySelector(":scope > .gx-assign");
-    if (onlyGx && !ra.querySelector(":scope > .gx-assign")) return;
+    if (onlyGx && !grp && !ra.querySelector(":scope > .gx-assign")) return;
     if (!RA_MQ.matches && !deck && !gxp) return;
     const btns = [...ra.children].filter(b => b.matches("button.btn, a.btn"));
     const wraps = btns.length >= 2 && ra.getBoundingClientRect().height > btns[0].getBoundingClientRect().height * 1.6;
@@ -100394,8 +100730,15 @@ function raMore(onlyGx){
     const menu = box.querySelector(".ra-menu");
     btns.filter(b => !keep.includes(b)).forEach(b => { b.setAttribute("role", "menuitem"); menu.appendChild(b); });
     ra.appendChild(box);
+    if (grp) ra._all = btns;
   });
 }
+// The window changed width: a group's header folds or unfolds to suit at once, not at whichever redraw comes next
+window.addEventListener("resize", () => {
+  const ra = document.querySelector(".grp-head > .g2-band > .row-actions"); if (!ra || !raGrp(ra)) return;
+  if (ra._all) { const box = ra.querySelector(":scope > .ra-more"); ra._all.forEach(b => { b.removeAttribute("role"); ra.appendChild(b); }); if (box) box.remove(); ra._all = null; delete ra.dataset.ra; }
+  raMore(true);
+});
 // a header redrawn on its own folds at once, before it is painted, just as the watcher below would a frame later (80-groups.js swapHead)
 window.raFoldNow = () => raMore(!RA_MQ.matches);
 // Tidied right after the redraw
@@ -101140,7 +101483,7 @@ function sheetHtml(S){
         <p id="bdTotal" class="mini bd-total" aria-live="polite"></p>
       </div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="bdGo" ${isNew ? "hidden" : ""}>Create Milestones</button></div></form>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="bdGo" ${isNew ? "hidden" : ""}>Create Milestones</button></div></form>`;
 }
 function wire(S){
   const root = dlg.querySelector(".bd-sheet");
@@ -101416,7 +101759,7 @@ function deleteHook(id){
   const kids = kidsOfTask(id); if (!kids.length) return false;
   const openK = kids.filter(k => k.status !== "done");
   openSheet(`<form class="sheet">${head("Delete Assignment")}<div class="sheet-body"><p style="margin:0">“${esc(t.title)}” has ${kids.length} milestone${kids.length === 1 ? "" : "s"} (${openK.length} not done). Delete just the assignment, or its milestones too?</p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="bdDelOne">Keep Milestones</button><button type="button" class="btn primary danger" id="bdDelAll">Delete All ${kids.length + 1}</button></div></form>`);
+    <div class="sheet-foot"><button type="button" class="btn" id="bdDelOne">Keep Milestones</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary danger" id="bdDelAll">Delete All ${kids.length + 1}</button></div></form>`);
   $("#bdDelOne").addEventListener("click", () => { dlg.close(); applyChanges([{kind: "task", id, after: null}].concat(kids.map(k => ({kind: "task", id: k.id, after: Object.assign(clone(k), {breakdownOf: ""})}))), `Deleted ${t.title}`); });
   $("#bdDelAll").addEventListener("click", () => { dlg.close(); applyChanges([t].concat(kids).map(x => ({kind: "task", id: x.id, after: null})), `Deleted ${kids.length + 1} tasks`); });
   return true;
@@ -102025,7 +102368,7 @@ window.SBBREAK = {open: openFor, openNew, formHtml, offerHtml, rowBtn, rowMeta, 
         : `<ol class="lr-how"><li><span><b>Pick</b> the answer from four.</span></li><li><span><b>Type</b> it from memory the next time.</span></li><li><span><b>Misses</b> come back until you know every card.</span></li></ol>`}
       <label class="lr-count"><input type="checkbox" id="lrCount"${(S ? S.count : !!(state.settings && state.settings.learnCount)) ? " checked" : ""}><span><b>Count toward review</b><span class="mini">Cards you master here also move along your review schedule. Left off, your reviews stay as they are.</span></span></label>
       ${note ? `<p class="mini lr-note">${esc(note)}</p>` : ""}`,
-      `${S ? `<button type="button" class="btn" data-act="lrn-over" data-id="${esc(id)}">Start Over</button>` : `<button type="button" class="btn" data-act="close">Cancel</button>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="lrn-go" data-id="${esc(id)}" autofocus>${S ? "Continue" : "Start"}</button>`));
+      `${S ? `<button type="button" class="btn" data-act="lrn-over" data-id="${esc(id)}">Start Over</button><span class="spacer"></span>` : `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`}<button type="button" class="btn primary" data-act="lrn-go" data-id="${esc(id)}" autofocus>${S ? "Continue" : "Start"}</button>`));
   }
   function go(id, fresh){
     const d = state.decks[id]; if (!d) return;
@@ -102525,7 +102868,7 @@ const QADD = (() => {
         <p class="status-msg" id="qaMsg" aria-live="polite" style="margin:8px 0 0"></p>
         <ul class="qa-list" id="qaList"></ul>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="qaSave" disabled>Add Files</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="qaSave" disabled>Add Files</button></div>
     </form>`);
     QA.el = dlg.querySelector(".qa-sheet");
     sheetKeep(QKEY, {name: "Quick Add Files", dirty: () => QA.items.some(x => !x.bad), busy: () => !!QA.busy || QA.items.some(x => x.state === "reading"),
@@ -102644,7 +102987,7 @@ const QADD = (() => {
     openSheet(`<form class="sheet">${head("Learning Objectives for " + courseLabel(c))}
       <div class="sheet-body"><p class="mini" style="margin:0 0 8px">${from ? `Found in ${esc(clip(from, 120))}. ` : ""}Untick any that aren't right, and fix the wording if you like. AI can make mistakes; check against the file.</p>
         <ul class="obj-list">${list.map((t, i) => `<li class="obj-ed"><input type="checkbox" data-rv="${i}" checked aria-label="Add this objective"><input type="text" data-rt="${i}" maxlength="240" value="${esc(t)}" aria-label="Objective" data-noenter></li>`).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="rvAdd">Add Objectives</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="rvAdd">Add Objectives</button></div></form>`);
     document.getElementById("rvAdd").addEventListener("click", () => {
       const picked = [...dlg.querySelectorAll("[data-rv]")].filter(i => i.checked).map(i => (dlg.querySelector(`[data-rt="${i.dataset.rv}"]`).value || "").trim()).filter(Boolean);
       const cur = courseOf(cid); if (!cur) return;
@@ -102660,7 +103003,7 @@ const QADD = (() => {
       <div class="sheet-body"><p class="mini" style="margin:0 0 8px">Tick the box when you've mastered an objective. Press Enter in a box to add another.</p>
         <ul class="obj-list" id="oeList">${objsOf(c).map(rowH).join("")}</ul>
         <button type="button" class="btn small" id="oeAdd" style="margin-top:10px">Add Another</button></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="oeSave">Save</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="oeSave">Save</button></div></form>`);
     const ul = document.getElementById("oeList");
     const addRow = () => { const o = {id: "new" + uid(), text: "", done: false}; ul.insertAdjacentHTML("beforeend", rowH(o)); const i = ul.lastElementChild.querySelector("[data-ot]"); i.focus(); };
     document.getElementById("oeAdd").addEventListener("click", addRow);
@@ -102718,7 +103061,7 @@ const QADD = (() => {
         <p class="mini" style="margin:6px 0 0">Cards go in a deck called ${esc(courseLabel(c))} Objectives and are checked against your files. Any that don't match are marked.</p>
         ${aiModelBar()}
         <p class="status-msg" id="ocMsg" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="ocGo">${AI_ICON} Make Cards</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="ocGo">${AI_ICON} Make Cards</button></div></form>`);
     const sheetEl = dlg.querySelector(".ai-sheet");
     sheetKeep(KK, {name: "Flashcards for Objectives", dirty: () => false, busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
     document.getElementById("ocGo").addEventListener("click", async ev => {
@@ -103103,7 +103446,7 @@ function reviewCardHtml(){
   const when = whenWord(period);
   return `<section class="wkr-card" role="region" aria-label="${esc(tr("review.card.aria", "Weekly review"))}">
     <div class="wkr-t"><b>${esc(period.kind === "mon" ? tr("review.card.titleLast", "Last Week in Review") : tr("review.card.title", "Your Week in Review"))}</b><span class="wkr-s">${esc(cardSummary(st, period))}</span></div>
-    <div class="wkr-acts"><button type="button" class="btn small primary" data-act="wkr-open">${esc(tr("review.card.open", "See My Week"))}</button><button type="button" class="btn small" data-act="wkr-later" aria-label="${esc(tr("review.card.laterAria", "Not now, hide the review for today"))}">${esc(tr("review.card.later", "Not Now"))}</button><button type="button" class="btn small" data-act="wkr-skip" aria-label="${esc(tr("review.card.skipAria", "Skip the review for {when}", {when}))}">${esc(tr("review.card.skip", "Skip This Week"))}</button></div>
+    <div class="wkr-acts"><button type="button" class="btn small" data-act="wkr-open">${esc(tr("review.card.open", "See My Week"))}</button><button type="button" class="btn small" data-act="wkr-later" aria-label="${esc(tr("review.card.laterAria", "Not now, hide the review for today"))}">${esc(tr("review.card.later", "Not Now"))}</button><button type="button" class="btn small" data-act="wkr-skip" aria-label="${esc(tr("review.card.skipAria", "Skip the review for {when}", {when}))}">${esc(tr("review.card.skip", "Skip This Week"))}</button></div>
   </section>`;
 }
 
@@ -103315,7 +103658,7 @@ function streakStripHtml(hideIntro){
   if (g.intro || hideIntro || Object.keys(state.tasks || {}).length < 3) return "";
   return `<section class="fgs-intro" role="region" aria-label="${esc(tr("streak.intro.aria", "Optional gentle streak"))}">
     <div class="fgs-it"><b>${esc(tr("streak.intro.h", "A streak that forgives"))}</b><span>${esc(tr("streak.intro.p", "Optional. Counts days you study. Rest days never break it."))}</span></div>
-    <div class="wkr-acts"><button type="button" class="btn small primary" data-act="fgs-on">${esc(tr("streak.intro.on", "Try It"))}</button><button type="button" class="btn small" data-act="fgs-open">${esc(tr("streak.intro.more", "Learn More"))}</button><button type="button" class="btn small" data-act="fgs-no">${esc(tr("streak.intro.no", "No Thanks"))}</button></div></section>`;
+    <div class="wkr-acts"><button type="button" class="btn small" data-act="fgs-on">${esc(tr("streak.intro.on", "Try It"))}</button><button type="button" class="btn small" data-act="fgs-open">${esc(tr("streak.intro.more", "Learn More"))}</button><button type="button" class="btn small" data-act="fgs-no">${esc(tr("streak.intro.no", "No Thanks"))}</button></div></section>`;
 }
 
 /* Seeing what happened today */
@@ -103953,7 +104296,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
         <label class="f"><span class="lh">Type DELETE to confirm</span><input type="text" name="confirm" id="delConfirm" autocomplete="off" autocapitalize="characters" spellcheck="false" data-noenter></label>
         <p class="status-msg" id="delMsg" style="margin:0" aria-live="polite" role="status"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="delGo" data-submit disabled style="background:var(--late);border-color:var(--late);color:#fff">Delete My Account</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="delGo" data-submit disabled style="background:var(--late);border-color:var(--late);color:#fff">Delete My Account</button></div>
     </form>`, fd => {
       if (String(fd.get("confirm") || "").trim().toUpperCase() !== "DELETE") return false;
       const wipe = !!fd.get("wipe"), pw = String(fd.get("password") || ""), say = t => { const m = $("#delMsg"); if (m) m.textContent = t; }, go = $("#delGo");
@@ -104025,7 +104368,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
              <label class="f" id="secCodeRow" hidden><span class="lh">Code from the email <span class="hint">We emailed you a security code</span></span><input type="text" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="10"></label>`}
         <p class="status-msg" id="secMsg" style="margin:0" aria-live="polite" role="status"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>${isMail ? "Send Confirmation" : "Save Password"}</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>${isMail ? "Send Confirmation" : "Save Password"}</button></div>
     </form>`, fd => {
       const say = t => { const m = $("#secMsg"); if (m) m.textContent = t; };
       const cur = String(fd.get("current") || "");
@@ -104739,7 +105082,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
       <label class="f"><span>What would make it better for you? <span class="mini">(optional)</span></span><textarea name="missing" rows="2" maxlength="500"></textarea></label>
       <label class="pmf-call"><input type="checkbox" name="call"><span>I'm happy to do a 15-minute call about how I use Studyboard. You can email me at the address on my account.</span></label>
       <p class="mini">One question, asked once. Your answer helps decide what gets built next.</p>
-      </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Send</button></div></form>`, fd => {
+      </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="submit" class="btn primary" data-submit>Send</button></div></form>`, fd => {
       const answer = String(fd.get("answer") || ""); if (!ANSWERS.some(a => a[0] === answer)) return false;
       send({answer, benefit: String(fd.get("benefit") || "").trim(), missing: String(fd.get("missing") || "").trim(), call: fd.get("call") === "on"});
       return true;
@@ -105565,7 +105908,7 @@ window.SBSEM = {
       </div>
       <ul class="gs-list" id="gsProList"${open ? "" : " hidden"}>${PL.map((it, k) => rowHtml(it, pst[k], k === pnext)).join("")}</ul>
     </section>`;
-    const proHtml = PL.length && pnext >= 0 ? `<div class="gs-pro"><h3 class="gs-unl-h" id="gsProH"><span class="pro-badge">PRO</span> While Pro is free, until ${esc(untilStr())}</h3><ul class="gs-list" aria-labelledby="gsProH">${foldRows(PL, pst, pnext, "the Pro things to try")}</ul></div>` : "";
+    const proHtml = PL.length && pnext >= 0 ? `<div class="gs-pro"><h3 class="gs-unl-h" id="gsProH"><span class="pro-badge">Pro</span> While Pro is free, until ${esc(untilStr())}</h3><ul class="gs-list" aria-labelledby="gsProH">${foldRows(PL, pst, pnext, "the Pro things to try")}</ul></div>` : "";
     if (all) return `<section class="gs-card gs-all" aria-labelledby="gsT"><div class="gs-head"><span class="gs-party" aria-hidden="true">🎉</span><div class="gs-ht"><b id="gsT">You're All Set Up</b><span class="mini">You've tried the main parts of Studyboard. Nice work.</span></div>
       <button type="button" class="btn small primary" data-act="gs-fin">Done</button></div></section>`;
     const next = st.indexOf(false);
@@ -105720,6 +106063,7 @@ var SBPRO = null;
   // From the Grades tab: Your Patterns, on the Grades page, when it's there; otherwise Coach in the Weekly Review
   function openCoachGrades(){
     const el = document.querySelector("section.gp .gi-hab");
+    if (el && window.SBGRADES && SBGRADES.pageTab) SBGRADES.pageTab("history"); // the tab Your Patterns is in
     if (el) { try { el.scrollIntoView({block: "start", behavior: "smooth"}); } catch (e) { el.scrollIntoView(); } el.setAttribute("tabindex", "-1"); el.focus({preventScroll: true}); return; }
     openInsights();
   }
@@ -106267,7 +106611,7 @@ var SBPRO = null;
     const b = (act, id, label, icon, tip, tag) => `<button type="button" class="btn small pro-tab-btn" data-act="${act}"${id ? ` data-id="${id}"` : ""} title="${esc(tip)}" aria-label="${esc(label)}">${ico(icon)}<span>${esc(label)}</span>${tag ? PRO_BADGE : ""}</button>`;
     const f = id => (FEATURES.find(x => x.id === id) || {}).icon || "";
     const recap = !!(recapTerm() || (S().recapLast && S().recapLast.from));
-    // Print is on its tab for everyone: free users see what it costs them ("1 free this term"), Pro users just print (printBtn below)
+    // Print is on its tab for everyone: free users see what it costs them ("1 Free This Term"), Pro users just print (printBtn below)
     const print = kind => FEATURES.some(x => x.id === "print") && SBPRO.printBtn ? SBPRO.printBtn(kind) : "";
     // Coach (was Insights): from Courses it opens the Weekly Review's moves, from Grades the Your Patterns section. Free users see
     // it tagged PRO and get the first move in full; Term Recap is free (the rest of these stay Pro only)
@@ -107029,11 +107373,11 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
     const mx = Math.max(1, ...ahead.map(x => x.n)), wk = typeof weakSpots === "function" ? weakSpots([d.id]).cards.slice(0, 5) : [];
     const dayLbl = (x, i) => i ? parse(x.day).toLocaleDateString(undefined, {weekday: "short"}) : "Today";
     const lis = window.SBLISTEN && SBLISTEN.can() && (st.due || st.fresh) ? `<button type="button" class="btn" data-act="ls-open" data-id="${esc(d.id)}">${SBLISTEN.icon}Listen${lk ? " " + PRO_BADGE : ""}</button>` : "";
+    // how much is known, due and new, and the Study button, are in the header just above (viewDeck)
     return `<section class="dk-prog" aria-label="Progress">
       <div class="dk-pm">${line}
-        <p class="dk-pk"><b>${st.known}%</b> known<span class="mini"> · ${st.due ? pl(st.due, "card") + " due today" : "nothing due today"}${st.fresh ? ` · ${st.fresh} new` : ""}</span></p>
-        ${st.due ? `<div class="dk-go"><button type="button" class="btn primary" data-act="fc-study" data-id="${esc(d.id)}">Study ${st.due} Due</button>${lis}</div>` : lis ? `<div class="dk-go">${lis}</div>` : ""}
         <div class="dk-wk"><h4>Next 7 Days</h4><div class="fh-chart dk-ahead" role="img" aria-label="${esc(ahead.map((x, i) => `${dayLbl(x, i)}: ${x.n}`).join(", "))}">${ahead.map((x, i) => `<span class="fh-col"><span class="fh-stack">${x.n ? `<em style="--h:${(x.n / mx * 100).toFixed(1)}%">${x.n}</em>` : ""}<i style="height:${(x.n / mx * 100).toFixed(1)}%;background:${i ? "color-mix(in srgb,var(--leaf) 45%,var(--soft))" : "var(--leaf)"}"></i></span><span class="fh-x">${esc(i ? dayLbl(x, i).slice(0, 3) : "Today")}</span></span>`).join("")}</div></div>
+        ${lis ? `<div class="dk-go">${lis}</div>` : ""}
       </div>
       <div class="dk-ws"><h4>Weak Spots</h4>${wk.length ? `<ul class="dk-wl">${wk.map(x => `<li><button type="button" class="dk-wc" data-act="fc-card" data-id="${esc(x.c.id)}"><span>${esc(cardName(x.c))}</span><span class="mini">Missed ${pl(x.c.wrong, "time")}</span></button></li>`).join("")}</ul><button type="button" class="btn small" data-act="pro-dk-weak" data-id="${esc(d.id)}">${/* "Study These 1" read like a typo: the count goes in the words */ wk.length === 1 ? "Study This Card" : `Study These ${wk.length} Cards`}</button><button type="button" class="link-btn dk-more" data-act="fc-weak" data-id="${esc(d.id)}">Make a Quiz on ${wk.length === 1 ? "It" : "These"}</button>`
         : `<p class="mini">${live.some(c => c.seen > 0) ? "Nothing you keep missing. Cards you get wrong often show up here." : "Study the deck, and cards you keep missing show up here."}</p>`}
@@ -107922,7 +108266,6 @@ button.fh-row:hover .fh-st b{text-decoration:underline}
 .dk-pm,.dk-ws{display:grid;gap:10px;align-content:start;min-width:0}
 .dk-prog h4{margin:0;font:700 .78rem var(--display);letter-spacing:.05em;text-transform:uppercase;color:var(--muted)}
 .dk-fc{margin:0;font-size:1rem;line-height:1.4}
-.dk-pk{margin:0;font-size:.95rem}.dk-pk b{font:800 1.35rem var(--display)}
 .dk-go{display:flex;flex-wrap:wrap;gap:8px}
 .dk-go .btn{display:inline-flex;align-items:center;gap:6px}
 .dk-wk{display:grid;gap:6px}
@@ -108154,7 +108497,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const cells = [
       S.avg != null ? cell("Term average", S.fmtP(S.avg), `${S.marked} course${S.marked === 1 ? "" : "s"} with marks`) : "",
       S.max && S.n && S.gpaNow != null ? cell("Term GPA", S.fmtG(S.gpaNow), `out of ${S.max === 4.3 ? "4.3" : "4.0"}, from grades now`) : "",
-      S.max && S.n && S.gpaProj != null && S.fmtG(S.gpaProj) !== S.fmtG(S.gpaNow) ? cell("Projected GPA", S.fmtG(S.gpaProj), "if the rest goes as your marks so far") : "",
+      S.max && S.n && S.fc && (S.fc.lo != null || S.fmtG(S.fc.mid) !== S.fmtG(S.gpaNow)) ? cell("GPA forecast", S.fmtG(S.fc.mid), S.fc.lo != null ? `likely ${S.fmtG(S.fc.lo)} to ${S.fmtG(S.fc.hi)}` : "if the rest goes as your marks so far") : "",
       S.pastGpa != null && S.max ? cell("Past terms", S.fmtG(S.pastGpa), "GPA") : ""].filter(Boolean);
     return cells.length ? `<div class="pp-gsum">${cells.join("")}</div>` : "";
   }
@@ -108266,7 +108609,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function printBtn(kind, exam){
     if (inPreview()) return "";
     const left = P.locked() ? printLeft() : Infinity;
-    // the note in two lengths: "1 free this term" beside the name, and "1 free" as a corner tag where the row is short of room (phones)
+    // the note in two lengths: "1 Free This Term" beside the name, and "1 Free" as a corner tag where the row is short of room (phones)
     const tag = !P.locked() ? "" : left > 0 ? `<span class="mini free-tag pr-free-tag"><span class="pr-ft-l">${esc(PLAN.freeLabel("print", {n: left}))}</span><span class="pr-ft-s">${esc(PLAN.freeLabel("print", {n: left, as: "short"}))}</span></span>` : PRO_BADGE;
     return `<button type="button" class="btn small pro-tab-btn pr-btn" data-act="pro-pr-open" data-id="${esc(kind)}"${exam ? ` data-exam="${esc(exam)}"` : ""} title="${esc(TIPS[kind] || "Print, or save as a PDF")}"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${PRINT_ICON}</svg><span>Print</span>${tag ? " " + tag : ""}</button>`;
   }
@@ -113069,7 +113412,7 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
       <div class="row-actions"><button type="button" class="btn" id="lecAddFile">${PAPER_SVG}Choose a File</button><span class="mini" id="lecAddName" aria-live="polite"></span></div>
       <label class="f"><span class="lh">Or paste your notes</span><textarea id="lecAddText" rows="8" maxlength="200000" placeholder="Paste the slides' text or your notes from class"></textarea></label>
       <p class="status-msg" id="lecAddMsg" style="margin:0" aria-live="polite"></p>
-      </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="lecAddGo">Save Class</button></div></form>`);
+      </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="lecAddGo">Save Class</button></div></form>`);
     let file = null;
     const pick = document.createElement("input"); pick.type = "file"; pick.accept = ".pdf,.ppt,.pptx,.doc,.docx,.txt,.md,.rtf,.odt,.odp,.key"; pick.className = "sr"; pick.tabIndex = -1;
     dlg.querySelector(".lec-add").appendChild(pick);
@@ -114814,7 +115157,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
           ${free ? `<p class="mini">Free: read a few times a day. With Pro it's read every 20 minutes, and all your calendars come in. <button type="button" class="link-btn" data-act="csy-pro">See Pro</button></p>` : ""}
           <div class="cs-row"><button type="button" class="btn small" data-act="csy-link-read" data-id="${esc(l.id)}"${busy ? " disabled" : ""}>${busy ? "Reading…" : "Read Now"}</button><button type="button" class="link-btn" data-act="csy-link-off" data-id="${esc(l.id)}">Unlink</button></div></div>`;
       }).join("");
-      const form = L.length && !LN.open ? `<div class="cs-row"><button type="button" class="btn small" data-act="csy-link-more">Link Another Calendar${free ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button></div>`
+      const form = L.length && !LN.open ? `<div class="cs-row"><button type="button" class="btn small" data-act="csy-link-more">Link Another Calendar${free ? ` <span class="pro-badge cs-pro">Pro</span>` : ""}</button></div>`
         : `<div class="cl-add"><p class="mini" style="margin:0"><b>Where's the calendar?</b></p>
           <div class="cl-apps" role="group" aria-label="Where's the calendar?">${Object.keys(CL_TABS).map(a => `<button type="button" class="cl-app" data-act="csy-link-app" data-id="${a}" aria-pressed="${a === app}">${CL_TABS[a]}</button>`).join("")}</div>
           ${CL_STEPS[app]}
@@ -114847,7 +115190,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
   const provName = p => p === "link" ? (links().length > 1 ? "linked calendars" : "linked calendar") : NAMES[p];
   const ago = s => { if (!s) return "not yet"; const m = Math.round((Date.now() - Date.parse(s)) / 60000); return m < 1 ? "just now" : m < 60 ? m + " min ago" : m < 1440 ? Math.round(m / 60) + " h ago" : Math.round(m / 1440) + " d ago"; };
   // shown to everyone: on the free plan it carries a small PRO badge, and its pane explains what Pro adds
-  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">PRO</span>` : ""}</button>`; }
+  function tabHtml(){ return `<button type="button" data-cs-tab="two" aria-pressed="false">Two-Way${shut() ? ` <span class="pro-badge cs-pro">Pro</span>` : ""}</button>`; }
   const reads = p => { const r = cache().reads || {}; return r[p] !== false; };
   // The benefit first, and once connected, what it found this week
   function foundHtml(){
@@ -116692,7 +117035,7 @@ var SBWELCOME = null;
     const confetti = Array.from({length: 18}, (_, i) => { const a = i / 18 * Math.PI * 2, r = 70 + (i * 17) % 40;
       return `<i class="wp-cf" style="--x:${Math.round(Math.cos(a) * r)}px;--y:${Math.round(Math.sin(a) * r * .8)}px;--r:${i * 40}deg;background:${["#FFB443", "#FF5C8A", "#FFD36E", "#FF8A5C", "#FF9CC0"][i % 5]}${i % 3 ? "" : ";border-radius:50%"}"></i>`; }).join("");
     open(`<div class="wp wp-pr"><svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><linearGradient id="wpProG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#FF9A2E"/><stop offset="1" stop-color="#FF4F7E"/></linearGradient></defs></svg>
-      <div class="wp-badgebox" aria-hidden="true">${confetti}<i class="wp-pring"></i><div class="wp-pbadge">PRO</div></div>
+      <div class="wp-badgebox" aria-hidden="true">${confetti}<i class="wp-pring"></i><div class="wp-pbadge">Pro</div></div>
       <h2 class="wp-h wp-pro wp-in" id="qodT" ${rv(1.2)}>Welcome to Studyboard Pro</h2>
       <p class="wp-p wp-in" ${rv(1.4)}>${given ? "You've been given Pro. Here's what matters most:" : "Thanks for joining! Everything is unlocked. Here's what matters most:"}</p>
       <div class="wp-rows">${perks.map(([, ic, t, sub], i) => `<div class="wp-row wp-in" ${rv(1.6 + i * .12, "translateY(8px)")}><span>${ic}</span><span><b>${esc(t)}</b><span>${esc(sub)}</span></span></div>`).join("")}</div>
@@ -122915,7 +123258,7 @@ function pdrAsk(pages, q, prev, max){
       setTimeout(() => { const el = dlg.querySelector(".pde-e.editing"); if (el && el.scrollIntoView) el.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"}); }, 120);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
-    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 free this term"), said only here
+    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 Free This Term"), said only here
     readerBtn: (lite, note) => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit PDF${note ? `<span class="mini pde-free">${esc(note)}</span>` : lite ? PRO_BADGE : ""}<b class="pdr-badge" hidden></b></button>`,
     // the free plan's PDF to edit this term (see freeEdit)
     freeEdit,
@@ -124295,7 +124638,7 @@ const PEER_REVIEW_ON = false;
     const friends = (Array.isArray(rows) ? rows : []).filter(r => r && r.status === "accepted");
     if (!friends.length) {
       openSheet(`<div class="sheet prv-sheet">${head("Ask for Feedback")}<div class="sheet-body"><p style="margin:0">Add a friend first. Then you can send them your paper or slides to mark up.</p></div>
-        <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="prAddF">Add a Friend</button></div></div>`);
+        <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="prAddF">Add a Friend</button></div></div>`);
       $("#prAddF").addEventListener("click", () => { dlg.close(); if (window.SBFRIENDS && SBFRIENDS.open) SBFRIENDS.open(); });
       return;
     }
@@ -124320,7 +124663,7 @@ const PEER_REVIEW_ON = false;
       <label class="prv-tog"><input type="checkbox" name="open"><span><b>Reviewers see each other's marks</b><span class="mini">Off: each friend gives their own first take. You always see everyone's.</span></span></label>
       <label class="prv-tog"><input type="checkbox" name="mine" required><span><b>This is my own work, or I have the right to share it</b><span class="mini">The files go only to the friends you pick, for this review.</span></span></label>
       <p class="mini" id="prMsg" role="status" style="margin:0"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit id="prGo">${ico(IC.send)}Send</button></div></form>`, fd => { send(fd, main, F, friends); return false; });
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit id="prGo">${ico(IC.send)}Send</button></div></form>`, fd => { send(fd, main, F, friends); return false; });
     const paintFocus = () => { const box = $("#prFocus"); if (box) box.innerHTML = F.focus.map((f, i) => `<span class="prv-chip on">${esc(f)}<button type="button" data-i="${i}" aria-label="Remove ${esc(f)}">×</button></span>`).join("") || `<span class="mini">None: they'll just mark it up.</span>`; };
     const paintExtras = () => { const box = $("#prExtras"); if (box) box.innerHTML = F.extras.map((id, i) => `<span class="prv-chip">${esc((state.files[id] || {}).name || "File")}<button type="button" data-x="${i}" aria-label="Remove">×</button></span>`).join(""); };
     paintFocus(); paintExtras();
@@ -124765,7 +125108,7 @@ const PEER_REVIEW_ON = false;
     const src = Object.values(state.files).find(f => f.name === (r.files[0] || {}).name), cid = src ? src.courseId || "" : "", due = r.due || "";
     openSheet(`<form class="sheet prv-sheet">${head("Make To-Dos")}<div class="sheet-body"><p class="mini" style="margin:0">Each open comment becomes a to-do${cid && courseOf(cid) ? ` in ${esc(courseLabel(courseOf(cid)))}` : ""}. Untick any you'll skip.</p>
       <ul class="prv-todo">${list.map((t, i) => `<li><label><input type="checkbox" name="t" value="${i}" checked><span>${esc(t.title)}<span class="mini">${esc(t.notes)}</span></span></label></li>`).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Add To-Dos</button></div></form>`, fd => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Add To-Dos</button></div></form>`, fd => {
       const pick = fd.getAll("t").map(Number).map(i => list[i]).filter(Boolean); if (!pick.length) return;
       const changes = pick.map(t => { const x = newTask({title: t.title, type: "Assignment", courseId: cid, due: due && due >= todayISO() ? due : "", notes: t.notes}); return {kind: "task", id: x.id, after: x}; });
       applyChanges(changes, `Added ${plural(changes.length, "to-do")} from the review`);
@@ -125934,7 +126277,7 @@ var SBWB = null;
     let opts = "";
     if (t === "pen" || t === "shape" || t === "text") {
       const any = !!hexOf(T.pen), lk = proLocked();
-      opts = markers(PEN, T.pen, "pen").replace(/<\/div>$/, `<button type="button" class="wb-mk wb-mk-any${any ? " on" : ""}" data-wb="pen-any" style="--mk:${any ? hexOf(T.pen) : T.custom}" aria-label="Any color${lk ? " (Studyboard Pro)" : ""}" title="Any Color${lk ? " (Pro)" : ""}" aria-pressed="${any}"><span class="wb-cap"></span><span class="wb-body"><span class="wb-dot-in"></span></span>${lk ? '<span class="wb-pro">PRO</span>' : ""}</button></div>`);
+      opts = markers(PEN, T.pen, "pen").replace(/<\/div>$/, `<button type="button" class="wb-mk wb-mk-any${any ? " on" : ""}" data-wb="pen-any" style="--mk:${any ? hexOf(T.pen) : T.custom}" aria-label="Any color${lk ? " (Studyboard Pro)" : ""}" title="Any Color${lk ? " (Pro)" : ""}" aria-pressed="${any}"><span class="wb-cap"></span><span class="wb-body"><span class="wb-dot-in"></span></span>${lk ? '<span class="wb-pro">Pro</span>' : ""}</button></div>`);
     }
     if (t === "hl") opts = markers(HLC, T.hl, "hl");
     if (t === "pen") opts += sizes(PW, PWN, T.pw, "pw", 20);
@@ -126667,8 +127010,8 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   const picLeft = () => { try { return typeof PLAN !== "undefined" && PLAN && PLAN.runsLeft ? PLAN.runsLeft("wbpic") : 0; } catch (e) { return 0; } };
   const picShut = () => locked() && !(picLeft() > 0);
   const picGone = () => { if (typeof PLAN !== "undefined" && PLAN && PLAN.runsGone) PLAN.runsGone("wbpic", WHY); else upsell(); };
-  // the free count, in the one format (PLAN.freeLabel): "2 free this term"; short: "2 free", for the tool's little tag
-  const freeTerm = (n, short) => { try { return PLAN.freeLabel("wbpic", {n, as: short ? "short" : "badge"}); } catch (e) { return `${n} free`; } };
+  // the free count, in the one format (PLAN.freeLabel): "2 Free This Term"; short: "2 Free", for the tool's little tag
+  const freeTerm = (n, short) => { try { return PLAN.freeLabel("wbpic", {n, as: short ? "short" : "badge"}); } catch (e) { return `${n} Free`; } };
   // takes one free picture from the server (on the free plan only) before it's stored; a picture that then can't be stored gives it back
   const picTake = async () => !locked() || (typeof PLAN !== "undefined" && PLAN && PLAN.takeRun ? await PLAN.takeRun("wbpic", null, {quiet: true, why: WHY}) : false);
   const picBack = () => { if (locked() && typeof PLAN !== "undefined" && PLAN && PLAN.refundRun) PLAN.refundRun("wbpic"); };
@@ -126792,7 +127135,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
 
   /* Adding pictures */
   hook("wb-tools", () => { const lk = locked(), left = lk ? picLeft() : 0, free = lk && left > 0;
-    return `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Studyboard Pro)" : ""}" title="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Pro)" : ""}">${PIC}${free ? `<span class="wb-pro wb-free">${esc(freeTerm(left, true))}</span>` : lk ? '<span class="wb-pro">PRO</span>' : ""}</button>`; });
+    return `<button type="button" class="wb-tool wb-pic" data-wb="pic" aria-label="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Studyboard Pro)" : ""}" title="Add a Picture${free ? ` (${freeTerm(left)})` : lk ? " (Pro)" : ""}">${PIC}${free ? `<span class="wb-pro wb-free">${esc(freeTerm(left, true))}</span>` : lk ? '<span class="wb-pro">Pro</span>' : ""}</button>`; });
   const count = () => ((W.board() || {}).items || []).filter(it => it.k === "i").length;
   function shrink(file){
     return new Promise(res => {
@@ -127307,7 +127650,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
         ${aiModelBar()}
         <p class="status-msg" id="wbaStatus" style="margin:0" aria-live="polite"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="wbaGo">${AI_ICON} Read the Board</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="wbaGo">${AI_ICON} Read the Board</button></div></form>`);
     const root = dlg.querySelector(".wb-ai-sheet"), $ = q => root.querySelector(q), job = {busy: false, dropped: false, ac: null, read: false, key: KK};
     sheetKeep(KK, {name: "Notes and Cards", dirty: () => job.read, busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
     let src = null;
@@ -127366,7 +127709,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     // exam's prep, so a study session on it opens the note and readiness counts it), with plain Save Note beside it
     const foot = () => {
       const T = topicOf($("#wbaCourse2").value, $("#wbaText").value);
-      $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${T ? `<button type="button" class="btn" id="wbaSave">Save Note</button><button type="button" class="btn primary" id="wbaTopic" title="Saved as a note and linked to ${esc(T.name)} in your ${esc(T.exam.title)} prep">Save to ${esc(T.name)}${cards ? " and Make Cards" : ""}</button>` : `<button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`}`;
+      $(".sheet-foot").innerHTML = `${T ? `<button type="button" class="btn" id="wbaSave">Save Note</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${T ? `<button type="button" class="btn primary" id="wbaTopic" title="Saved as a note and linked to ${esc(T.name)} in your ${esc(T.exam.title)} prep">Save to ${esc(T.name)}${cards ? " and Make Cards" : ""}</button>` : `<button type="button" class="btn primary" id="wbaSave">${cards ? "Save Note and Make Cards" : "Save Note"}</button>`}`;
       $("#wbaSave").addEventListener("click", () => save(null));
       const tb = $("#wbaTopic"); if (tb) tb.addEventListener("click", () => save(T));
     };
@@ -127413,7 +127756,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   hook("wb-selbar", ({bar, ids}) => {
     if (!ids || !ids.size || [...ids].some(k => k[0] !== "s")) return;
     const b = document.createElement("button"); b.type = "button"; b.dataset.wb = "ink-text"; b.className = "wb-inktext" + (reading ? " busy" : "");
-    b.title = "Turn this writing into text"; b.setAttribute("aria-label", "Turn this writing into text"); b.innerHTML = reading ? '<span class="spinner"></span>' : A_IC + (inkLocked() ? '<span class="wb-pro">PRO</span>' : "");
+    b.title = "Turn this writing into text"; b.setAttribute("aria-label", "Turn this writing into text"); b.innerHTML = reading ? '<span class="spinner"></span>' : A_IC + (inkLocked() ? '<span class="wb-pro">Pro</span>' : "");
     if (inkLocked()) b.title = b.title + " (Studyboard Pro)";
     bar.insertBefore(b, bar.querySelector('[data-wb="sel-copy"]'));
   });
@@ -128553,7 +128896,7 @@ function check(deckId, o){
       <label class="f"><span class="lh">Front</span><textarea data-lc-f rows="2" maxlength="300" data-noenter aria-label="Front of card ${i + 1}">${esc(c.front)}</textarea></label>
       <label class="f"><span class="lh">Back</span><textarea data-lc-b rows="2" maxlength="700" data-noenter aria-label="Back of card ${i + 1}">${esc(c.back)}</textarea></label>
       ${s ? `<span class="mini lc-src">From ${esc(s)}</span>` : ""}</li>`; }).join("")}</ol></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Later</button><span class="spacer"></span><button type="button" class="btn primary" data-submit id="lcKeepGo">Keep ${plural(list.length, "Card")}</button></div></form>`, (fd, form) => {
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" data-submit id="lcKeepGo">Keep ${plural(list.length, "Card")}</button></div></form>`, (fd, form) => {
     const cur = state.decks[deckId]; if (!cur) return;
     const nd = clone(cur), rows = [...form.querySelectorAll(".lc-card")];
     let kept = 0, out = 0;
@@ -129169,7 +129512,7 @@ var SBCLS = null;
       <p class="mini" style="margin:0 0 10px">When ${esc(courseLabel(c))}'s classes run. Every class between these dates gets its own page in Classes.</p>
       <div class="two"><label class="f">First Class<input type="date" name="from" value="${esc(T.from)}" required></label><label class="f">Last Class<input type="date" name="until" value="${esc(T.until)}" required></label></div>
       ${coursesArr().length > 1 ? `<label class="mi-check" style="margin-top:6px"><input type="checkbox" name="all" checked> Use these dates for all my courses</label>` : ""}
-      </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button class="btn primary" data-submit>Save</button></div></form>`, fd => {
+      </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button class="btn primary" data-submit>Save</button></div></form>`, fd => {
       const from = String(fd.get("from") || ""), until = String(fd.get("until") || "");
       if (!isDate(from) || !isDate(until) || until < from) { toast("The last class needs to be on or after the first."); return false; }
       const cur = state.courses[cid]; if (!cur) return;
@@ -130435,7 +130778,7 @@ var SBREPLAY = null;
       ${X && X.est && durOf(f) ? `<p class="mini rp-est">This lecture was saved before times were kept, so its times are estimated from the transcript's length.</p>` : ""}`;
   }
   // A replay button on each row of Slides and Notes
-  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="${a.k === "note" ? "Replay the lecture with this note" : "Go over these slides with the lecture"}">${IC.play(14)}${a.k === "note" ? "Replay" : "Review"}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button>` : "";
+  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="${a.k === "note" ? "Replay the lecture with this note" : "Go over these slides with the lecture"}">${IC.play(14)}${a.k === "note" ? "Replay" : "Review"}${lockedFor(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button>` : "";
   // Notes and files that belong with the lecture without being added to it (typed while recording, its class page, its study notes)
   const extraItems = f => items(f).filter(x => x.why !== "att");
   const chip = (fid, t, how, label) => t == null ? `<span class="rp-chip none" aria-hidden="true">–:––</span>`
@@ -130503,7 +130846,7 @@ var SBREPLAY = null;
       if (k === "file" && !r.none) return slideRow(f, x, r, i);
       return `<li class="rp-line${r.t == null ? " untimed" : ""}${k === "file" ? " page" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>${chip(fid, r.t, r.how, label.slice(0, 60))}<span class="rp-txt">${k === "file" ? `<b>${esc(r.label)}</b> ` : ""}${esc(k === "note" ? r.shown || r.s : r.s.replace(/\s+/g, " ").trim().slice(0, 220))}${also(fid, r)}</span></li>`;
     };
-    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button></div>
+    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button></div>
       ${fix ? `<p class="mini rp-fixhint">Play the recording to the moment you want, then tap a ${k === "note" ? "line" : "page"} to set it there.</p>` : ""}
       <ol class="rp-lines${k === "file" && !fix && rows[0] && !rows[0].none ? " rp-slides" : ""}" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
     ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : canRead(x) ? `<button type="button" class="btn" data-act="rp-annot" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">Open Slides</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
@@ -130641,7 +130984,7 @@ var SBREPLAY = null;
   function cardHtml(d, c){
     const f = cardLecture(c); if (!f || !d) return "";
     const t = c.from && Number.isFinite(c.from.t) ? c.from.t : TC.get(c.id);
-    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
+    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${lockedFor(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
   }
   async function hearCard(deckId, cardId){
     const d = state.decks[deckId], c = d && (d.cards || []).find(x => x.id === cardId), f = cardLecture(c); if (!f) return;
@@ -130664,7 +131007,7 @@ var SBREPLAY = null;
     const all = lecturesFor(fid); if (!all.length) return "";
     // on the free plan, only the lectures made with a free capture; the others offer Pro
     const L = all.filter(f => !lockedFor(f));
-    if (!L.length) return `<div class="rp-rbar locked" role="group" aria-label="Lecture audio with the slides"><button type="button" class="btn small" data-act="rp-rb-pro">${IC.play(14)}Hear the Lecture With These Slides <span class="pro-badge">PRO</span></button><span class="rp-rb-st mini">${esc(all[0].name)}</span></div>`;
+    if (!L.length) return `<div class="rp-rbar locked" role="group" aria-label="Lecture audio with the slides"><button type="button" class="btn small" data-act="rp-rb-pro">${IC.play(14)}Hear the Lecture With These Slides <span class="pro-badge">Pro</span></button><span class="rp-rb-st mini">${esc(all[0].name)}</span></div>`;
     Object.assign(RB, {fid, lid: L.some(f => f.id === RB.lid) ? RB.lid : L[0].id, page: 0});
     const f = state.files[RB.lid], my = RB.my;
     setTimeout(() => { if (RB.my === my) loadMap(); }, 0);
@@ -134986,8 +135329,8 @@ const found = t => !!t && (LMS_F.some(f => t[f] && t[f].rub && RBC.lmsText(t[f].
   || RBC.looks(String(t.notes || ""), lines) || !!inlineRubric(t.notes));
 // The last saved check of this task, and the one before it
 const lastRun = t => { const r = RBC.runsOf(t); return r.length ? r[r.length - 1] : null; };
-// (the button's own tag stays short: "1 free this month"; the full rule is its tooltip)
-const badge = id => lockedFor(id) && left(id) > 0 ? ` <span class="mini rb-free free-tag" title="${esc(PLAN.freeLabel("rubric", {id}))}">${esc(PLAN.freeLabel("rubric", {id}).replace(/,.*$/, ""))}</span>` : lockedFor(id) || tagPro() ? ' <span class="pro-badge">PRO</span>' : "";
+// (the button's own tag stays short: "1 Free This Month"; the full rule is its tooltip)
+const badge = id => lockedFor(id) && left(id) > 0 ? ` <span class="mini rb-free free-tag" title="${esc(PLAN.freeLabel("rubric", {id}))}">${esc(PLAN.freeLabel("rubric", {id}).replace(/,.*$/, ""))}</span>` : lockedFor(id) || tagPro() ? ' <span class="pro-badge">Pro</span>' : "";
 // "Check Against Rubric" in a task's sheet, the same for the free plan and Pro: whenever a rubric is found for the task (or it was checked before)
 function taskBtn(t){
   if (!t || inPreview() || !window.SBPRO || t.prepFor || MILESTONE(t.type) || !(found(t) || lastRun(t)) || (t.status === "done" && !lastRun(t))) return "";
@@ -135680,7 +136023,7 @@ function sheet(cid, o){
   S.cid = cid; S.free = !!(o && o.free); S.d = data(cid);
   const n = S.d.sessions.length;
   openSheet(`<div class="sheet fx-sheet">${bandHead("Fix This Grade", ICON, colorOf(cid), esc(courseLabel(c)))}<div class="sheet-body">${body(S.d)}</div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span>${S.d.tg.items.length ? `<button type="button" class="btn primary" data-fx-add>${n ? `Add ${n} ${n === 1 ? "Session" : "Sessions"} and Track` : "Track These Targets"}</button>` : ""}</div></div>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button>${S.d.tg.items.length ? `<button type="button" class="btn primary" data-fx-add>${n ? `Add ${n} ${n === 1 ? "Session" : "Sessions"} and Track` : "Track These Targets"}</button>` : ""}</div></div>`);
   const el = dlg.querySelector(".fx-sheet"); if (!el) return;
   const a = el.querySelector("[data-fx-add]"); if (a) a.addEventListener("click", () => add(cid));
   const p = el.querySelector("[data-fx-pro]"); if (p) p.addEventListener("click", () => plan().openSheet(`${WHY} Unlimited, for every course, with Studyboard Pro.`));
@@ -136206,7 +136549,7 @@ function scopeSheet(exId, then, paste, first){
     ${items.length ? `<ul class="tb-sc-list">${items.map(i => `<li><label><input type="checkbox" data-sc="${esc(i.k + ":" + i.id)}"${ticked(i) ? " checked" : ""}><span class="tb-sc-k">${IC[i.k]}</span><span class="tb-sc-t"><b>${esc(i.title)}</b><span class="mini">${esc(i.meta)}${i.why ? " · " + esc(i.why) : ""}</span></span></label></li>`).join("")}</ul>` : ""}
     <details class="tb-sc-guide"${paste || sc.guide || !items.length ? " open" : ""}><summary>Paste Study Guide</summary>
       <label class="f"><span class="mini">The study guide or review sheet from your teacher: the surest way to know what's on the exam.</span><textarea id="tbGuide" rows="6" maxlength="8000" placeholder="Paste the topics, chapters or review questions…">${esc(sc.guide || "")}</textarea></label></details>
-  </div><div class="sheet-foot">${first ? `<button type="button" class="btn" id="tbSkip">Skip for Now</button>` : `<button type="button" class="btn" data-act="close">Not Now</button>`}<span class="spacer"></span><button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
+  </div><div class="sheet-foot"><span class="spacer"></span>${first ? `<button type="button" class="btn" id="tbSkip">Skip for Now</button>` : `<button type="button" class="btn" data-act="close">Not Now</button>`}<button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
     const box = dlg.querySelector(".tb-scope"), cur = state.tasks[exId]; if (!box || !cur) return;
     const offL = [], onL = [];
     box.querySelectorAll("[data-sc]").forEach(i => { const it = items.find(x => x.k + ":" + x.id === i.dataset.sc); if (!it) return; if (!i.checked) { if (it.on) offL.push(i.dataset.sc); } else if (!it.on) onL.push(i.dataset.sc); });
@@ -136472,7 +136815,7 @@ function draw(){
   const confChip = v => `<span class="tb-conf c-${esc(v || "ok")}">${esc(CONF[v] || "OK")}</span>`;
   // the top of every step: what you're explaining, for which exam, how sure you said you are, and which step this is
   const top = `<div class="tb-hero" style="--c:${esc(typeof colorOf === "function" ? colorOf(ex.courseId) : "var(--accent)")}">
-      ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free check for this exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R || TB.self ? "done" : "on"}"${R || TB.self ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R || TB.self ? "on" : ""}"${R || TB.self ? ' aria-current="step"' : ""}><i>2</i> ${selfMode() || (R && R.self) ? "Check Yourself" : "See How You Did"}</li></ol>
+      ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free Check for This Exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R || TB.self ? "done" : "on"}"${R || TB.self ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R || TB.self ? "on" : ""}"${R || TB.self ? ' aria-current="step"' : ""}><i>2</i> ${selfMode() || (R && R.self) ? "Check Yourself" : "See How You Did"}</li></ol>
       <p class="tb-topic"><b>${esc(t.name)}</b></p>
       <p class="tb-meta">${c ? `<span class="tb-course">${esc(courseLabel(c))}</span>` : ""}<span>${esc(ex.title)}</span><span class="tb-dot" aria-hidden="true">·</span><span>${(() => { const v = window.SBPREP && SBPREP.verdicts ? SBPREP.verdicts(ex).find(x => x.t.id === t.id) : null, l = v ? v.lvl : "none"; return `On your topics: <span class="tb-conf c-${esc(l === "none" ? "none" : l)}">${esc(window.SBPREP ? SBPREP.LV[l] : "Not checked")}</span>`; })()}</span></p>
     </div>`;
@@ -136577,7 +136920,7 @@ function qnPicker(){
     <button type="button" class="btn small primary" data-tb="qn" data-n="${me.qnAsk}" data-sure="1">Write ${me.qnAsk}</button><button type="button" class="btn small" data-tb="qn-keep">Keep These</button></div>`;
   const max = qnMax(me.exId);
   return `<div class="tb-qc" role="group" aria-label="Number of questions"><span class="tb-qc-l">Questions</span>${QNS.map(n => n > max
-    ? `<button type="button" class="tb-qc-b tb-qc-pro" data-tb="pro" aria-label="${n} questions, with Pro">${n}<span class="tb-qc-lock" aria-hidden="true">PRO</span></button>`
+    ? `<button type="button" class="tb-qc-b tb-qc-pro" data-tb="pro" aria-label="${n} questions, with Pro">${n}<span class="tb-qc-lock" aria-hidden="true">Pro</span></button>`
     : `<button type="button" class="tb-qc-b" data-tb="qn" data-n="${n}" aria-pressed="${n === me.qn}"${me.busy || me.qBusy ? " disabled" : ""}>${n}</button>`).join("")}
     ${max < 30 ? `<span class="mini tb-qc-note">${qnDevice() && !locked(me.exId) ? `Up to ${max} with the AI on this device. Past that its questions start to repeat, so longer sets come with Pro.` : `Up to ${max} on your free AI. More questions use more of it, so they come with Pro.`}</span>` : ""}</div>`;
 }
@@ -137363,7 +137706,7 @@ function open(o){
       ${pastHtml(o.taskId)}
       <p class="status-msg" id="slvStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="slvGo">${AI_ICON} Solve It</button></div></form>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="slvGo">${AI_ICON} Solve It</button></div></form>`);
   const form = dlg.querySelector("form.slv-sheet"), $ = q => form.querySelector(q);
   form.addEventListener("submit", e => e.preventDefault());
   const phoneDraw = () => { const p = $("#slvPhoneP"); if (p) p.innerHTML = S.phone ? PHONE_CAM.panel(S.phone, "data-slv", "Take a photo of the question there and it shows up here.") : ""; const b = $("#slvPhone"); if (b) b.setAttribute("aria-pressed", S.phone ? "true" : "false"); };
@@ -138032,7 +138375,7 @@ function open(exId, o){
       ${typeof aiStarterLineHtml === "function" ? aiStarterLineHtml("exam") : ""}
       <p class="status-msg" id="mkStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="mkGo">${AI_ICON} Write My Mock Exam</button></div></form>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="mkGo">${AI_ICON} Write My Mock Exam</button></div></form>`);
   const form = dlg.querySelector("form.mock-setup"), $ = q => form.querySelector(q);
   form.addEventListener("submit", e => e.preventDefault());
   sheetKeep("mock", {name: "Mock Exam", dirty: () => S.busy || !!S.past, busy: () => S.busy, drop: () => { S.dropped = true; if (S.ac) { try { S.ac.abort(); } catch (e) {} } }});
@@ -138144,7 +138487,7 @@ function ready(o){
       <ul class="mock-rules"><li>Put your notes away and find somewhere quiet.</li><li>No answers or hints until you hand it in.</li><li>The clock keeps running if you leave, as it would in the exam.</li></ul>
       ${notes.map(x => `<p class="mini" style="margin:0">${esc(x)}</p>`).join("")}
       ${o.later ? (lockedHere(o.exId) && left() <= 0 ? "" : `<p style="margin:0"><button type="button" class="link-btn" id="mkFresh">Write a New Paper Instead</button></p>`) : `<p class="mini" style="margin:0">Not now? It stays in your Prep Plan until you sit it.</p>`}</div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="mkStart">Start the Clock</button></div></div>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="mkStart">Start the Clock</button></div></div>`);
   const nw = dlg.querySelector("#mkFresh"); if (nw) nw.addEventListener("click", () => open(o.exId, {fresh: true}));
   const b = dlg.querySelector("#mkStart"); if (b) b.addEventListener("click", () => sit({exId: o.exId, deckId: o.deckId, quizId: o.quizId, qs: o.qs, ans: {}, start: Date.now(), minutes: o.minutes}));
 }
@@ -138424,7 +138767,7 @@ const css = document.createElement("style");
 css.textContent = `
 .pp-mock{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:10px 0 0;padding:10px 12px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface))}
 .pp-mock-t{flex:1;min-width:12em;line-height:1.35}.pp-mock-t .mini:not(.free-tag){display:block}
-/* the "1 free this term" tag is a .mini too, but it stays a small tag beside the title instead of a full-width green band */
+/* the "1 Free This Term" tag is a .mini too, but it stays a small tag beside the title instead of a full-width green band */
 .pp-mock-t .free-tag{margin-left:4px;vertical-align:2px}
 .mock-setup fieldset{min-width:0}
 .mock-n{display:flex}.mock-n button{flex:1;min-width:0}
@@ -138506,7 +138849,7 @@ document.head.appendChild(css);
    What keeps them from being pushy:
    - They are discovery, not ads: each stops for good once the feature has been used, or after it has been seen on 7 days
      (the lecture card after 3 classes), or when the student says Not Now (the card) twice. They never return after that.
-   - Each opens the feature itself, never with a price. Free use left shows as "1 free" in the button's label for screen readers and
+   - Each opens the feature itself, never with a price. Free use left shows as "1 Free" in the button's label for screen readers and
      its tooltip. With the free use spent, Mock Exam's button stays, tagged PRO, and opens the locked look (its free one on the
      term's free exam, PLAN.unlocked, needs no count). The class card with this month's free classes used is one of the free plan's
      five Pro moments ("up:class", 99-pro-pace.js): paced, with Record With Pro in place of Record This Class.
@@ -138586,8 +138929,8 @@ function quiet(){
 const examOpen = id => { try { return !!(plan() && plan().unlocked && plan().unlocked(id)); } catch (e) { return false; } };
 // may this feature be offered: on Pro or the free weeks, or with free use of it left
 const offerable = kind => !locked() || freeLeft(kind) > 0;
-// the free count, in the one format every free count uses (PLAN.freeLabel): ", 1 free · next one Mon, Nov 23"
-const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().freeLabel(kind, {n: freeLeft(kind)}) : `${freeLeft(kind)} free`; } catch (e) { return ""; } };
+// the free count, in the one format every free count uses (PLAN.freeLabel): ", 1 Free · Next One Mon, Nov 23"
+const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().freeLabel(kind, {n: freeLeft(kind)}) : `${freeLeft(kind)} Free`; } catch (e) { return ""; } };
 const freeTag = kind => locked() ? `, ${freeWords(kind)}` : "";
 
 /* the buttons on Today's Plan rows: at most one Mock Exam and one Solve on a render */
@@ -140487,8 +140830,8 @@ const readOnly = id => !!(id && lockedFor(id) && (freeOver(id) || hasData(state.
 const RO_WHY_ENDED = "The free plan's Writing Studio on this paper ended the day after it was due. You can still read it and export it; more work on it comes with Studyboard Pro.";
 const RO_WHY_MADE = "This paper's Writing Studio work was made with Studyboard Pro. You can still read it and export it; more work on it comes with Pro.";
 const roWhy = id => freeOver(id) ? RO_WHY_ENDED : RO_WHY_MADE;
-// what a free account sees on the paper's button: nothing once it's this paper's, "1 free this term" while there's one, else PRO
-const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">PRO</span>';
+// what a free account sees on the paper's button: nothing once it's this paper's, "1 Free This Term" while there's one, else PRO
+const badgeFor = id => !lockedFor(id) ? "" : freeLeft() > 0 ? ` <span class="mini rb-free free-tag">${esc(wsPlan().freeLabel("writing"))}</span>` : ' <span class="pro-badge">Pro</span>';
 // A paper still to come this term worth clearly more than this one (5 points of the course grade more, and at least half as much
 // again), the biggest first; null when there's none or weights aren't known
 function biggerPaper(t){
@@ -140530,7 +140873,8 @@ const WRITING = /\b(essay|paper|report|presentation|thesis|dissertation|draft|wr
 const hasData = t => !!(t && t.ws && typeof t.ws === "object" && ((Array.isArray(t.ws.src) && t.ws.src.length) || (Array.isArray(t.ws.q) && t.ws.q.length) || (t.ws.draft && t.ws.draft.t)));
 // a problem set, worksheet or homework is an Assignment with nothing to write a paper for, unless its title says there's writing
 const NOT_WRITING = /\b(homework|hw\s*\d*|problem\s*sets?|psets?|p-?sets?|worksheets?|exercises?|problems?|quiz(z?es)?|practice)\b/i;
-const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (!(window.SBPRESENT && SBPRESENT.isTalk && SBPRESENT.isTalk(t)) && (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || "")))))));
+// (a task you put in Writing Studio's list yourself, with Add a Paper, counts whatever its type)
+const eligible = t => !!t && !t.prepFor && !t.breakdownOf && (hasData(t) || (pickOf(t.id) === 1 && t.status !== "done") || (!(window.SBPRESENT && SBPRESENT.isTalk && SBPRESENT.isTalk(t)) && (t.status !== "done" && ((["Assignment", "Project", "Lab"].includes(t.type) && !(NOT_WRITING.test(String(t.title || "")) && !WRITING.test(String(t.title || "")))) || (t.type === "Other" && WRITING.test(String(t.title || "")))))));
 // The draft kept on the paper (t.ws.draft): its text (capped), where it came from and when; and the last check (t.ws.chk): when, on which version of
 // the draft, and what it found (the issues' titles, so the next check can say what changed)
 const MAX_SRC = 150, MAX_Q = 300, MAX_SEC = 30, MAX_DRAFT = 60000;
@@ -140755,7 +141099,9 @@ function stageLine(t){
 // a row in a task's sheet: "Draft: 820 of 1,500 words", a way into Writing Studio on that stage
 function sheetRow(t){
   const L = stageLine(t); if (!L) return null;
-  return [ICON.replace(/width="16" height="16"/, 'width="18" height="18"'), `<button type="button" class="link-btn ws-tsk-l" data-act="ws-stage" data-id="${esc(t.id)}" data-ws-to="${L.tab}">${esc(L.line)}</button>`, L.key === "done" ? "Writing Studio" : `Writing Studio · stage ${L.n} of 5`];
+  // (a stage with nothing in it yet says what to do: "Draft: not started" over "stage 3 of 5" read as two different answers)
+  const blank = !!L.go && /: (not started|no outline yet|no sources yet)$/.test(L.line);
+  return [ICON.replace(/width="16" height="16"/, 'width="18" height="18"'), `<button type="button" class="link-btn ws-tsk-l" data-act="ws-stage" data-id="${esc(t.id)}" data-ws-to="${L.tab}">${esc(blank ? L.go : L.line)}</button>`, L.key === "done" ? "Writing Studio" : `Writing Studio · Stage ${L.n} of 5`];
 }
 // on a big paper's row in Today's Plan (the time the plan gives it is a session of its current stage) and a paper with work in Writing Studio
 function planLine(t, x){
@@ -141509,9 +141855,9 @@ function footHtml(t, w){
   if (W.view === "import") return cancel + (W.imp && W.imp.items ? `<button type="button" class="btn primary" data-wi-add>Add Selected</button>` : `<button type="button" class="btn primary" data-wi-read>Read</button>`);
   if (W.view === "library") return cancel + `<button type="button" class="btn primary" data-wl-add>Add Selected</button>`;
   if (W.view) return cancel;
-  if (W.tab === "sources" && W.edit) return `<button type="button" class="btn" data-ws-cancel>Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-ws-esave>Save Source</button>`;
+  if (W.tab === "sources" && W.edit) return `<span class="spacer"></span><button type="button" class="btn" data-ws-cancel>Cancel</button><button type="button" class="btn primary" data-ws-esave>Save Source</button>`;
   if (W.tab === "sources") return back + (w.src.length ? `<button type="button" class="btn" data-ws-bibcopy>Copy List</button>${w.draft ? `<button type="button" class="btn" data-ws-refadd title="Put every source in your draft's ${esc(listOf(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w)))))} (made if there isn't one)">Update My ${esc(CITE.headingOf(styleOf(t, w), styleFmt(styleOf(t, w))))}</button>` : ""}<button type="button" class="btn primary" data-ws-export>Export…</button>` : `<button type="button" class="btn primary" data-act="close">Done</button>`);
-  if (W.tab === "quotes" && W.hlPick) return `<button type="button" class="btn" data-ws-hlcancel>Cancel</button><span class="spacer"></span>${W.hlPick.length ? `<button type="button" class="btn primary" data-ws-hladd ${W.busy ? "disabled" : ""}>${W.busy === "hl" ? "Adding…" : "Add Quotes"}</button>` : ""}`;
+  if (W.tab === "quotes" && W.hlPick) return `<span class="spacer"></span><button type="button" class="btn" data-ws-hlcancel>Cancel</button>${W.hlPick.length ? `<button type="button" class="btn primary" data-ws-hladd ${W.busy ? "disabled" : ""}>${W.busy === "hl" ? "Adding…" : "Add Quotes"}</button>` : ""}`;
   if (W.tab === "outline") return back + (w.out.length || w.q.length ? `<button type="button" class="btn primary" data-ws-export>Export…</button>` : "");
   if (W.tab === "rubric") return W.rbFoot || back;
   if (W.tab === "submit") return back + (t.status === "done" ? `<button type="button" class="btn primary" data-act="close">Done</button>` : `<button type="button" class="btn primary" data-ws-markdone>Mark Done</button>`);
@@ -142235,18 +142581,64 @@ function paperParts(raw){
   const title = ti >= 0 ? head[ti].t : "", rest = head.filter((h, k) => k !== ti);
   return {head: rest, title, body: lines.slice(i).filter(Boolean).join(" "), page: ti === 0 && rest.length > 0};
 }
+// What the Writing view lists by itself: something to hand in as writing. The title names a kind of paper (an essay, a report, a
+// draft, a reflection...), or it's a project that isn't something to build, present or solve. A lab, a problem set, study credits
+// or a peer review workshop isn't a paper; Add a Paper puts any of them in the list, and any paper can be hidden from it.
+const PAPER = /\b(essays?|papers?|reports?|thes[ie]s|dissertations?|drafts?|write[- ]?ups?|reflections?|reflective|proposals?|portfolios?|articles?|memos?|briefs?|speech(es)?|critiques?|manuscripts?|annotated|bibliograph(y|ies)|op-?ed|case\s+stud(y|ies)|(literature|lit\.?|book|film|article|critical|systematic|policy)\s+reviews?|(literary|rhetorical|critical)\s+analys[ie]s|argumentative|persuasive|expository)\b/i;
+const NOT_PAPER = /\b(participation|workshops?|sign[- ]?ups?|(past|practice|exam|question|mock|sample|specimen)\s+papers?|paper\s+(airplanes?|chromatography|mach[eé]|cut|craft|plates?))\b/i;
+const NOT_WRITTEN = /\b(presentations?|slides?|posters?|videos?|podcasts?|websites?|apps?|code|coding|programming|builds?|models?|prototypes?|demos?|performances?|exhibits?)\b/i;
+const isPaper = t => { const s = String(t.title || ""); return !NOT_PAPER.test(s) && (PAPER.test(s) || (t.type === "Project" && !NOT_WRITTEN.test(s) && !NOT_WRITING.test(s))); };
+// your own choices for that list (settings.wsPick, so they sync): 1 added, 0 hidden, by task. A deleted task's goes with the next change
+const pickOf = id => { const v = ((state.settings || {}).wsPick || {})[id]; return v === 1 || v === 0 ? v : null; };
+function setPick(id, v){
+  const o = {}; Object.entries((state.settings || {}).wsPick || {}).forEach(([k, x]) => { if (state.tasks[k]) o[k] = x; });
+  if (v === null) delete o[id]; else o[id] = v;
+  state.settings.wsPick = o; saveSettings(); render();
+}
+// a paper with work on it stays (until two weeks past due once it's done), a real paper shows when it's due in the next 45 days, and
+// one you added shows until it's done
+function inList(t, p = pickOf(t.id)){
+  const today = todayISO();
+  if (p === 0 || !eligible(t)) return false;
+  if (hasData(t)) return t.status !== "done" || !!(t.due && t.due >= addDays(today, -14));
+  if (t.status === "done") return false;
+  return p === 1 || !!(t.due && t.due >= today && t.due <= addDays(today, 45) && isPaper(t));
+}
+// Add a Paper: every open task that isn't in the list (ones you hid too), soonest first with exams and quizzes last; Add puts it there
+const addable = () => {
+  const f = ui.filter && ui.filter !== "all" ? ui.filter : "", late = t => /^(Exam|Quiz|Study)$/.test(t.type) ? 1 : 0;
+  return allTasks().filter(t => t.status !== "done" && !t.prepFor && !t.breakdownOf && (!f || t.courseId === f) && !inList(t))
+    .sort((a, b) => late(a) - late(b) || String(a.due || "9").localeCompare(String(b.due || "9")));
+};
+function addSheet(){
+  const ts = addable();
+  const row = t => { const c = courseOf(t.courseId), when = t.due ? relDue(t) : "No due date";
+    return `<li data-t="${esc((t.title + " " + (c ? courseLabel(c) : "")).toLowerCase())}"><span class="da-name"><b>${esc(t.title)}</b><span class="mini">${esc(c ? courseLabel(c) : "General")} · ${esc(when)}</span></span><span class="da-btns"><button type="button" class="btn small" data-act="ws-pick" data-id="${esc(t.id)}" aria-label="Add ${esc(t.title)}">Add</button></span></li>`; };
+  openSheet(`<div class="sheet wsa-sheet">${head("Add a Paper")}<div class="sheet-body">
+    ${ts.length ? `<p class="mini" style="margin:0 0 10px">Any task can be written in Writing Studio. The ones you add stay in the list until they're done.</p>
+    ${ts.length > 8 ? `<input type="search" class="wsa-q" placeholder="Search Your Tasks" aria-label="Search your tasks" autocomplete="off">` : ""}
+    <div class="deck-archived"><ul>${ts.map(row).join("")}</ul></div><p class="mini wsa-none" role="status" hidden>No tasks match.</p>`
+      : `<div class="empty"><strong>Nothing to Add</strong>Every task you have open is in the list already.</div>`}
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Done</button></div></div>`);
+  const q = dlg.querySelector(".wsa-q"); if (!q) return;
+  q.addEventListener("input", () => {
+    const v = q.value.trim().toLowerCase(); let n = 0;
+    dlg.querySelectorAll(".wsa-sheet li").forEach(li => { const on = !v || li.dataset.t.includes(v); li.hidden = !on; if (on) n++; });
+    dlg.querySelector(".wsa-none").hidden = n > 0; dlg.querySelector(".wsa-sheet .deck-archived").hidden = !n;
+  });
+}
 // The Writing view in Review: papers with Writing Studio, and essays and reports coming up
 let rvFull = [];
 if (window.SBRV) SBRV.reg("writing", {full: () => rvFull, name: id => (state.tasks[id] || {}).title || "the paper"});
 function reviewHtml(){
-  const today = todayISO(), f = typeof ui !== "undefined" && ui.filter && ui.filter !== "all" ? ui.filter : "";
-  const listAll = allTasks().filter(t => eligible(t) && (hasData(t) ? t.status !== "done" || (t.due && t.due >= addDays(today, -14)) : t.status !== "done" && t.due && t.due >= today && t.due <= addDays(today, 45)))
+  const f = typeof ui !== "undefined" && ui.filter && ui.filter !== "all" ? ui.filter : "";
+  const listAll = allTasks().filter(t => inList(t))
     .sort((a, b) => (hasData(b) - hasData(a)) || String(a.due || "9").localeCompare(String(b.due || "9"))).slice(0, 40);
   const list = listAll.filter(t => !f || t.courseId === f);
   // in the order you've dragged them into (01-flashcards.js SBRV), within each list; the whole order is kept for a drag to save
   const ord = arr => window.SBRV ? SBRV.order("writing", arr, t => t.id) : arr;
   rvFull = ord(listAll.filter(hasData)).concat(ord(listAll.filter(t => !hasData(t)))).map(t => t.id);
-  const pro = window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">PRO</span>' : "";
+  const pro = window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">Pro</span>' : "";
   // a card like Concept Maps': a peek at the paper itself (its draft's opening words on a page, citations marked), its course, how its
   // check stands and its linked doc; then its title, when it's due and how far along it is
   const card = t => {
@@ -142262,15 +142654,16 @@ function reviewHtml(){
     const page = `<span class="wsr-page" aria-hidden="true"><span class="wsr-ptitle"><span class="wsr-ph wsr-t">${esc(cut(t.title, 160))}</span></span>${snip ? `<span class="wsr-pt">${snip}</span>` : `<span class="wsr-pl"></span>`}</span>`;
     return `<li class="wsr-card" data-rv="${esc(t.id)}" style="--c:${esc(colorOf(t.courseId))}">
       <button type="button" class="wsr-peekb" ${open} tabindex="-1" aria-hidden="true"><span class="wsr-back" aria-hidden="true"></span>${page}<span class="cm-cchip wsr-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span><span class="wsr-badge k-${badge[0]}">${badge[1]}</span>${ldIc ? `<span class="wsr-ld" title="${esc(w.ld.name || "Linked doc")}">${ldIc}</span>` : ""}</button>
-      <div class="wsr-foot wsr-foot-bar">
+      <button type="button" class="icon-btn wsr-more is-low" data-act="ws-more" data-id="${esc(t.id)}" aria-haspopup="menu" aria-label="More for ${esc(t.title)}" title="More">${RV_DOTS}</button>
+      <div class="wsr-foot wsr-foot-bar">${rvLine(open, esc(c ? courseLabel(c) : "General"), `<span class="wsr-badge k-${badge[0]}${badge[1] === "1 Free" ? " free-tag" : ""}">${badge[1]}</span>`, esc(t.title))}
       <div class="wsr-row"><span class="wsr-sub"><span class="mini">${esc(t.due ? (t.status === "done" ? "Done" : relDue(t)) : "No due date")}</span><span class="mini wsr-l${ck && ck.err ? " bad" : ""}">${esc(line)}</span></span>
-      <button type="button" class="btn small primary" ${open} aria-label="Open ${esc(t.title)} in Writing Studio">Open</button></div></div></li>`;
+      <button type="button" class="btn small primary wsr-open" ${open} aria-label="Open ${esc(t.title)} in Writing Studio">Open</button></div></div></li>`;
   };
   const started = ord(list.filter(hasData)), next = ord(list.filter(t => !hasData(t)));
   return `<div class="view-head"><h2>Writing Studio</h2><button class="btn small" data-act="ws-lib"><span class="ws-my">My </span>Library${pro}</button><button class="btn small" data-act="ws-zot">${ZICON} Zotero${pro}</button></div>
     ${typeof chipsHtml === "function" ? chipsHtml() : ""}
-    ${list.length ? `${started.length ? `<ul class="wsr-list" data-rv-kind="writing">${started.map(card).join("")}</ul>` : ""}${next.length ? `<h3 class="plan-sub">Coming Up</h3><ul class="wsr-list" data-rv-kind="writing">${next.map(card).join("")}</ul>` : ""}${list.length < 3 ? `<p class="hint-line">Essays, reports and projects due in the next 45 days show up here, ready for their sources, quotes and a citation check.</p>` : ""}`
-      : `<div class="empty sb-es" style="margin-top:14px">${typeof emptyArt === "function" ? emptyArt("papers") : ""}<strong>No Papers Yet</strong>Essays, reports and projects with a due date show up here, ready for their sources, quotes and a citation check.</div>`}`;
+    ${list.length ? `${started.length ? `<ul class="wsr-list" data-rv-kind="writing">${started.map(card).join("")}</ul>` : ""}<div class="wsr-h">${next.length ? `<h3 class="plan-sub">Coming Up</h3>` : ""}<button type="button" class="btn small" data-act="ws-add-paper">Add a Paper</button></div>${next.length ? `<ul class="wsr-list" data-rv-kind="writing">${next.map(card).join("")}</ul>` : ""}${list.length < 3 ? `<p class="hint-line">Essays, reports and projects due in the next 45 days show up here. Add a Paper puts any other task in the list.</p>` : ""}`
+      : `<div class="empty sb-es" style="margin-top:14px">${typeof emptyArt === "function" ? emptyArt("papers") : ""}<strong>No Papers Yet</strong>Essays, reports and projects due in the next 45 days show up here, ready for their sources, quotes and a citation check.${addable().length ? `<div class="wsr-e"><button type="button" class="btn small primary" data-act="ws-add-paper">Add a Paper</button></div>` : ""}</div>`}`;
 }
 // Today's Plan: from 3 days before the due date, a saved draft that hasn't been checked since it changed gets one gentle row (the
 // soonest paper first). Early enough to find a missing source; on the due date itself it's a last look.
@@ -142684,6 +143077,20 @@ hook("changed", changes => {
 });
 hook("act", (act, el, id) => {
   if (act === "ws-lib" || act === "ws-zot") { if (dlg.open) dlg.close(); openHub(act === "ws-zot" ? "zotero" : "library"); return true; }
+  if (act === "ws-add-paper") { addSheet(); return true; }
+  // Add keeps the picker open for another one; its row goes, and focus moves to the next row's button
+  if (act === "ws-pick") {
+    const t = state.tasks[id], li = el.closest("li"), to = li && (li.nextElementSibling || li.previousElementSibling); if (!t) return true;
+    // one you'd hidden that lists by itself just stops being hidden
+    setPick(id, inList(t, null) ? null : 1);
+    if (li) { const all = li.parentNode; li.remove(); if (all.children.length) { const b = to && to.querySelector("button"); if (b) b.focus(); } else addSheet(); }
+    toast(`Added ${t.title}`); return true;
+  }
+  if (act === "ws-more") {
+    const t = state.tasks[id], r = el.getBoundingClientRect(); if (!t || !window.SBFEEL) return true;
+    SBFEEL.menu(r.right - 190, r.bottom + 4, [{label: "Open", run: () => open(id)}, {label: "Hide From This List", run: () => { const was = pickOf(id); setPick(id, 0); toast(`Hid ${t.title}${hasData(t) ? ". Its work is kept" : ""}`, () => { setPick(id, was); toast("Undone"); }); }}], {label: t.title, keys: el.matches(":focus-visible")});
+    return true;
+  }
   if (act === "ws-pro") { try { if (typeof PLAN !== "undefined" && PLAN) PLAN.openSheet("The Writing Studio on every paper, with Studyboard Pro."); } catch (e) {} return true; }
   if (act === "ws-free-hide") { try { if (window.SBPACE) SBPACE.no(freeLeft() > 0 ? "ws" : "up:ws"); } catch (e) {} try { const o = JSON.parse(localStorage.getItem(FREE_HIDE) || "{}") || {}; o[id] = todayISO(); localStorage.setItem(FREE_HIDE, JSON.stringify(o)); } catch (e) {} scheduleRender(); return true; }
   // (ws-stage: the stage line in a task's sheet, the same way in)
@@ -143012,6 +143419,10 @@ svg.ws-zic{display:block;flex:none}
 .wsr-page .wsr-ph.wsr-t{font:800 .92rem/1.18 var(--display,var(--font,system-ui));text-align:start;color:#1E2230;padding:0;-webkit-line-clamp:3;overflow-wrap:anywhere;word-break:normal;text-align:center}
 .wsr-main{border:0;background:none;font:inherit;color:inherit;text-align:left;padding:0;cursor:pointer;display:grid;gap:2px;margin-top:auto}
 @media (prefers-reduced-motion:reduce){.wsr-page{transition:none}.wsr-card:hover .wsr-page{translate:none}}
+.wsr-more{position:absolute;z-index:2;right:8px;top:8px;width:30px;height:30px;border-radius:999px;border:0;box-shadow:none;background:color-mix(in srgb,var(--surface) 82%,transparent);color:var(--muted)}
+.wsr-more.is-low{top:36px}.wsr-more::after{content:"";position:absolute;inset:-7px}
+.wsr-h{display:flex;align-items:center;gap:10px;margin-top:14px}.wsr-h .plan-sub{margin:0}.wsr-h .btn{margin-inline-start:auto}.wsr-h > .btn:first-child{margin-inline-start:0}.wsr-e{margin-top:12px}
+.wsa-q{width:100%;margin:0 0 10px}.wsa-sheet li[hidden]{display:none}
 .wsr-t{font-weight:700;font-size:1rem;line-height:1.25;word-break:break-word;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wsr-l.bad{color:#B42318}
 @media (max-width:560px){.ws-stages{padding:5px 10px}.ws-stg-line{font-size:.8rem}}
@@ -145195,7 +145606,7 @@ function legend(know){
 function tools(){
   const T = M.el.querySelector(".cm-tools"); if (!T) return;
   if (M.quiz) { T.innerHTML = `<b class="cm-qt">Fill In the Map</b><span class="mini">${M.quiz.done.size} of ${M.quiz.ids.length} placed${M.quiz.miss ? ` · ${M.quiz.miss} wrong tr${M.quiz.miss === 1 ? "y" : "ies"}` : ""}</span><span class="spacer"></span><button type="button" class="btn small" data-cm="quiz-again">Start Over</button><button type="button" class="btn small" data-cm="quiz-end">Back to the Map</button>`; return; }
-  const loose = M.g.loose.length, hidden = userOf(M.own).hide.length, pro = window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">PRO</span>' : "";
+  const loose = M.g.loose.length, hidden = userOf(M.own).hide.length, pro = window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">Pro</span>' : "";
   const K = M.know ? know() : null, weak = K ? Object.keys(K.lv).filter(id => K.lv[id] === "weak" && (K.stats[id] || {}).cards && K.stats[id].cards.length).length : 0;
   const item = (cm, label, extra) => `<button type="button" role="menuitem" class="cm-mi" data-cm="${cm}" ${extra || ""}>${label}</button>`;
   T.innerHTML = menu("add", `${mi('<path d="M12 5v14M5 12h14"/>')}<span class="cm-ml">Add</span>`, "Add to the map",
@@ -145227,7 +145638,7 @@ function anySw(key, cur, label){
   const own = /^#[0-9a-f]{6}$/i.test(cur || ""), cv = own ? cur : "#7C5CFF";
   const known = (key === "fill" ? FILLS : key === "text" ? INKS : COLORS.concat(["#1E293B"])).some(v => v.toLowerCase() === String(cur || "").toLowerCase());
   return typeof anyColorLocked === "function" && anyColorLocked()
-    ? `<button type="button" class="cm-col cm-col-any locked" data-cm="anypro" title="Any Colour (Pro)" aria-label="Any ${label} colour, part of Studyboard Pro"><i class="pro-badge">PRO</i></button>`
+    ? `<button type="button" class="cm-col cm-col-any locked" data-cm="anypro" title="Any Colour (Pro)" aria-label="Any ${label} colour, part of Studyboard Pro"><i class="pro-badge">Pro</i></button>`
     : `<label class="cm-col cm-col-any${own && !known ? " on" : ""}" style="--sw:${esc(cv)}" title="Any Colour"><input type="color" data-cm-any="${key}" value="${esc(cv)}" aria-label="Pick any ${label} colour"></label>`;
 }
 function styleHtml(n){
@@ -145260,7 +145671,7 @@ function looksPanel(){
   const P = M.el.querySelector(".cm-panel"); if (!P || !window.CMPACK) return;
   const cur = (metaOf(M.own).pack || defPack()) === "plain" ? "" : metaOf(M.own).pack || defPack(), locked = !!(window.SBPRO && SBPRO.locked()), sk = skinNow(), mine = themePack(sk);
   const plain = `<svg viewBox="0 0 168 96" aria-hidden="true"><rect width="168" height="96" fill="var(--surface)"/><g fill="var(--muted)" opacity=".35">${Array.from({length: 28}, (_, i) => `<circle cx="${8 + (i % 7) * 25}" cy="${10 + Math.floor(i / 7) * 25}" r="1"/>`).join("")}</g><path d="M77 48L101 24M77 48L101 72" stroke="var(--muted)" stroke-width="1.6"/><rect x="15" y="35" width="62" height="26" rx="9" fill="color-mix(in srgb,var(--accent) 22%,var(--surface))" stroke="var(--accent)" stroke-width="1.6"/><rect x="101" y="13" width="54" height="22" rx="8" fill="color-mix(in srgb,var(--accent) 12%,var(--surface))" stroke="color-mix(in srgb,var(--accent) 60%,var(--line))" stroke-width="1.4"/><rect x="101" y="61" width="54" height="22" rx="8" fill="color-mix(in srgb,var(--accent) 12%,var(--surface))" stroke="color-mix(in srgb,var(--accent) 60%,var(--line))" stroke-width="1.4"/></svg>`;
-  const tile = (id, name, pic, sub) => `<button type="button" class="cm-look${cur === id ? " on" : ""}" data-cm="look" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(sub || name)}">${pic}<span class="cm-lookn">${esc(name)}${id && locked && !lookFree(id) ? ' <i class="pro-badge">PRO</i>' : ""}</span></button>`;
+  const tile = (id, name, pic, sub) => `<button type="button" class="cm-look${cur === id ? " on" : ""}" data-cm="look" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(sub || name)}">${pic}<span class="cm-lookn">${esc(name)}${id && locked && !lookFree(id) ? ' <i class="pro-badge">Pro</i>' : ""}</span></button>`;
   const grid = ids => `<div class="cm-lookg">${ids.map(id => { const k = CMPACK.P[id]; return tile(id, k.name, CMPACK.preview(k, FONT_STACK), k.desc); }).join("")}</div>`;
   P.innerHTML = `<div class="cm-looks"><div class="cm-row cm-ttl"><b>Map Style</b><span class="mini">A look for the whole map: its background, boxes and lines.</span><span class="spacer"></span><button type="button" class="btn small" data-cm="looks-x">Done</button></div>
     <div class="cm-lookg">${tile("", "Plain", plain, "Studyboard's own look")}${tile("theme", `Match My Theme`, CMPACK.preview(mine, FONT_STACK), `The default: follows your theme (now ${skinName(sk)})`)}</div>
@@ -145284,7 +145695,7 @@ function panel(){
     P.innerHTML = `<p style="margin:0"><b>Suggested by AI.</b> Tick the ones that are right for your course.</p>
       ${S.links.length || S.ideas.length ? `<ul class="cm-sugs">${S.links.map((l, i) => `<li><label><input type="checkbox" data-cm-sl="${i}" checked><span><b>${esc(name(l.a))}</b> — ${esc(l.label || "relates to")} — <b>${esc(name(l.b))}</b>${l.why ? `<span class="mini">${esc(l.why)}</span>` : ""}</span></label></li>`).join("")}
         ${S.ideas.map((c, i) => `<li><label><input type="checkbox" data-cm-si="${i}" checked><span>New idea: <b>${esc(c.name)}</b>, linked to ${c.near.map(id => `<b>${esc(name(id))}</b>`).join(", ")}${c.why ? `<span class="mini">${esc(c.why)}</span>` : ""}</span></label></li>`).join("")}</ul>` : `<p class="mini">No new connections stood out. Link more notes with [[ ]] or add exam topics, then try again.</p>`}
-      <div class="cm-row"><button type="button" class="btn small" data-cm="sug-x">Cancel</button><span class="spacer"></span>${S.links.length || S.ideas.length ? `<button type="button" class="btn small primary" data-cm="sug-add">Add to the Map</button>` : ""}</div>`;
+      <div class="cm-row"><span class="spacer"></span><button type="button" class="btn small" data-cm="sug-x">Cancel</button>${S.links.length || S.ideas.length ? `<button type="button" class="btn small primary" data-cm="sug-add">Add to the Map</button>` : ""}</div>`;
     return;
   }
   if (M.selE) {
@@ -145306,7 +145717,7 @@ function panel(){
     const res = ks && ks.right + ks.wrong ? `${ks.pct}% right (${ks.right} of ${ks.right + ks.wrong})` : ks && ks.cards.length ? "not studied yet" : "";
     P.innerHTML = `<div class="cm-row cm-ttl"><span class="cm-dot" style="background:${n.color && !M.know ? n.color : nodeColor(n, M.know ? K.lv : null)}"></span><b class="cm-sname">${esc(n.label || (n.emb ? embInfo(n.emb).tt || embName(n.emb) : ""))}</b><span class="mini">${esc(k)}${kn && CONF[kn] ? " · " + CONF[kn][0] : ""}${res ? " · " + res : ""}${(n.ev || []).length ? ` · ${n.ev.length} attached` : ""} · ${n.deg} connection${n.deg === 1 ? "" : "s"}</span><button type="button" class="icon-btn cm-pclose" data-cm="desel" aria-label="Done" title="Done">${CLOSE}</button></div>
       ${M.connect ? `<p class="mini" style="margin:0">Now tap the node to connect <b>${esc(n.label)}</b> to. <button type="button" class="link-btn" data-cm="con-x">Cancel</button></p>` : `<div class="cm-row cm-acts">${n.at ? `<button type="button" class="btn small primary cm-gob" data-cm="goat">${n.at.t != null ? mi('<path d="M8 5v14l11-7z"/>') + " Play from " : mi('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>') + " Go to "}${esc(atLabel(n.at))}</button>` : ""}${n.emb ? `<button type="button" class="btn small primary" data-cm="play">${EMB_VIDEO.has(n.emb.p) ? "Play" : "View"}</button>` : ""}${opens ? `<button type="button" class="btn small primary" data-cm="open">Open</button>` : ""}${ks && ks.cards.length ? `<button type="button" class="btn small${kn === "weak" ? " primary" : ""}" data-cm="study">Review ${ks.cards.length} Card${ks.cards.length === 1 ? "" : "s"}</button>` : ""}<button type="button" class="btn small" data-cm="connect" aria-label="Connect To…">Connect<span class="cm-ml">&nbsp;To…</span></button><button type="button" class="btn small" data-cm="rename">Rename</button><button type="button" class="btn small${M.styleOpen ? " on" : ""}" data-cm="style" aria-expanded="${!!M.styleOpen}">${mi('<circle cx="13.5" cy="6.5" r="1.5"/><circle cx="17.5" cy="10.5" r="1.5"/><circle cx="8.5" cy="7.5" r="1.5"/><path d="M12 22a10 10 0 1 1 10-10c0 2.5-2 3-3.5 3H16a2 2 0 0 0-1.5 3.3A2 2 0 0 1 12 22z"/>')}<span class="cm-ml">Style</span></button>${n.kind === "idea" ? menu("attach", `${mi('<path d="M21 11l-8.5 8.5a5 5 0 0 1-7-7L14 4a3.5 3.5 0 0 1 5 5l-8.5 8.5a2 2 0 0 1-3-3L15 7"/>')}<span class="cm-ml">Attach</span>`, "Attach a page, lecture, picture or video",
-        `<button type="button" role="menuitem" class="cm-mi" data-cm="evp">${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} Flashcards and Questions${(n.ev || []).length ? ` (${n.ev.length})` : ""}${isLocked() ? ' <i class="pro-badge">PRO</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="atpdf">${mi('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>')} ${n.at && n.at.p ? "Change PDF Page" : "PDF Page"}${isLocked() ? ' <i class="pro-badge">PRO</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="atlec">${mi('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')} ${n.at && n.at.t != null ? "Change Lecture Moment" : "Lecture Moment"}${isLocked() ? ' <i class="pro-badge">PRO</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="picon">${mi('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>')} ${n.img ? "Change Picture" : "Picture"}${isLocked() ? ' <i class="pro-badge">PRO</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="emb">${mi('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>')} ${n.emb ? "Change Video or Embed" : "Video or Embed"}${isLocked() ? ' <i class="pro-badge">PRO</i>' : ""}</button>${n.at || n.img || n.emb ? '<span class="cm-msep">Remove</span>' : ""}${n.at ? `<button type="button" role="menuitem" class="cm-mi" data-cm="atoff">${n.at.t != null ? "Lecture Moment" : "PDF Page"}</button>` : ""}${n.img ? `<button type="button" role="menuitem" class="cm-mi" data-cm="picoff">Picture</button>` : ""}${n.emb ? `<button type="button" role="menuitem" class="cm-mi" data-cm="emboff">Video or Embed</button>` : ""}`) : ""}${n.root ? "" : `<button type="button" class="icon-btn cm-delb" data-cm="${n.kind === "idea" ? "del" : "hide"}" aria-label="${n.kind === "idea" ? "Delete" : "Hide"}" title="${n.kind === "idea" ? "Delete" : "Hide"}">${n.kind === "idea" ? mi('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>') : mi('<path d="M3 3l18 18M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.6M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/>')}</button>`}</div>
+        `<button type="button" role="menuitem" class="cm-mi" data-cm="evp">${mi('<rect x="3" y="6" width="14" height="12" rx="2"/><path d="M7 3h12a2 2 0 0 1 2 2v10"/>')} Flashcards and Questions${(n.ev || []).length ? ` (${n.ev.length})` : ""}${isLocked() ? ' <i class="pro-badge">Pro</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="atpdf">${mi('<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/>')} ${n.at && n.at.p ? "Change PDF Page" : "PDF Page"}${isLocked() ? ' <i class="pro-badge">Pro</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="atlec">${mi('<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>')} ${n.at && n.at.t != null ? "Change Lecture Moment" : "Lecture Moment"}${isLocked() ? ' <i class="pro-badge">Pro</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="picon">${mi('<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-8 8"/>')} ${n.img ? "Change Picture" : "Picture"}${isLocked() ? ' <i class="pro-badge">Pro</i>' : ""}</button><button type="button" role="menuitem" class="cm-mi" data-cm="emb">${mi('<rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9.5v5l4.5-2.5z"/>')} ${n.emb ? "Change Video or Embed" : "Video or Embed"}${isLocked() ? ' <i class="pro-badge">Pro</i>' : ""}</button>${n.at || n.img || n.emb ? '<span class="cm-msep">Remove</span>' : ""}${n.at ? `<button type="button" role="menuitem" class="cm-mi" data-cm="atoff">${n.at.t != null ? "Lecture Moment" : "PDF Page"}</button>` : ""}${n.img ? `<button type="button" role="menuitem" class="cm-mi" data-cm="picoff">Picture</button>` : ""}${n.emb ? `<button type="button" role="menuitem" class="cm-mi" data-cm="emboff">Video or Embed</button>` : ""}`) : ""}${n.root ? "" : `<button type="button" class="icon-btn cm-delb" data-cm="${n.kind === "idea" ? "del" : "hide"}" aria-label="${n.kind === "idea" ? "Delete" : "Hide"}" title="${n.kind === "idea" ? "Delete" : "Hide"}">${n.kind === "idea" ? mi('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>') : mi('<path d="M3 3l18 18M10.6 6.2A9.9 9.9 0 0 1 12 6c5 0 9 6 9 6a17 17 0 0 1-3 3.6M6.6 6.6C4.3 8.1 3 12 3 12s4 6 9 6a9 9 0 0 0 4.4-1.2"/>')}</button>`}</div>
       ${M.styleOpen ? styleHtml(n) : ""}`}`;
     return;
   }
@@ -145771,7 +146182,7 @@ function newMapSheet(cid, o){
         ${opt("blank", "A Blank Page", "Just your own ideas and connections.")}
         ${opt("auto", "My Course Material", "Exam topics, notes, decks and files you've linked draw themselves in.")}
         ${opt("describe", `${AI_ICON} Describe It`, "Write the ideas and how they connect, in your own words. Studyboard AI Pro draws the map.")}
-        ${opt("scan", `${AI_ICON} Scan a Drawing${window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">PRO</span>' : ""}`, "Take a photo of a map you drew by hand. Studyboard AI Pro redraws it here, ready to edit.")}
+        ${opt("scan", `${AI_ICON} Scan a Drawing${window.SBPRO && SBPRO.locked() ? ' <span class="pro-badge">Pro</span>' : ""}`, "Take a photo of a map you drew by hand. Studyboard AI Pro redraws it here, ready to edit.")}
         ${opt("tpl", "A Template", "A ready-made layout to fill in: hub, timeline, cause and effect and more.")}
       </fieldset>
       <div class="cm-more cm-matbox" data-for="auto" ${start === "auto" ? "" : "hidden"}></div>
@@ -145792,7 +146203,7 @@ function newMapSheet(cid, o){
       <div class="cm-more" data-for="tpl" ${start === "tpl" ? "" : "hidden"}><div class="cm-tpls" role="radiogroup" aria-label="Templates">${CMAP.TEMPLATES.map((t, i) => `<label class="cm-tpl"><input type="radio" name="cmTpl" value="${t.id}" ${(o.tpl || "hub") === t.id ? "checked" : ""}>${tplThumb(t)}<b>${esc(t.name)}</b><span class="mini">${esc(t.desc)}</span></label>`).join("")}</div></div>
       <p class="mini cm-err" role="alert" data-cm-err hidden></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Create Map</button></div></form>`, () => { createFromSheet(); return false; });
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Create Map</button></div></form>`, () => { createFromSheet(); return false; });
   const root = dlg.querySelector(".cm-new-sheet"), nm = root.querySelector("#cmName");
   const sync = () => { const v = (root.querySelector('[name="cmStart"]:checked') || {}).value; root.querySelectorAll(".cm-more").forEach(m => { m.hidden = m.dataset.for !== v; }); const sb = root.querySelector("[data-submit]"); sb.textContent = v === "describe" ? "Draw My Map" : v === "scan" ? "Scan My Drawing" : "Create Map"; };
   // the scanned picture: chosen, dropped or pasted, shown back so the student knows it's the right one
@@ -145926,7 +146337,7 @@ function renameSheet(cid, mid){
   openSheet(`<form class="sheet">${bandHead("Edit Map", ICON.replace('width="16" height="16"', ""), c.color || "#2F6FE4")}<div class="sheet-body"><label class="f"><span class="lh">Name</span><input type="text" id="cmName" maxlength="80" required value="${esc(rootName(m, m.name))}" autocomplete="off"></label>
     <label class="f"><span class="lh">Course</span><select id="cmCourse">${cs.map(x => `<option value="${esc(x.id)}" ${x.id === c.id ? "selected" : ""}>${esc(isGen(x) ? "General (No Course)" : courseLabel(x))}</option>`).join("")}</select></label>
     <p class="mini" id="cmEditErr" role="alert" style="margin:0;color:var(--danger,#C2412D)"></p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
     const name = String(dlg.querySelector("#cmName").value || "").trim().slice(0, 80); if (!name) return false;
     const to = dlg.querySelector("#cmCourse").value || c.id;
     const renamed = x => { const y = Object.assign({}, x, {name, at: Date.now()}); if (y.names && y.names.root != null) { y.names = Object.assign({}, y.names); delete y.names.root; } return y; };
@@ -146036,9 +146447,9 @@ function listHtml(){
     const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 17}" height="${w || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     return `${head}<article class="cm-mapcard" data-rv="${esc(rvKey(x))}" style="--c:${esc(colorOf(x.cid))}">
       <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
-      <div class="cm-cfoot cm-cfoot-bar">
+      <div class="cm-cfoot cm-cfoot-bar">${rvLine(open, esc(cl(x)), x.exam ? "Exam" : x.rec && x.rec.g ? "Group" : "", esc(x.name))}${x.exam ? "" : rvDots(esc(x.name))}
       <div class="cm-crow"><span class="mini cm-csub">${meta}</span>
-      <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
+      <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" data-menu="Edit" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" data-menu="Delete" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
     </article>`;
   }).join("");
   // Sort is a small button like Flashcards' and Quizzes' (its menu is the device's own list); New Map is the floating + button
@@ -147460,9 +147871,9 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
         ${fire("pr-card-badge", p).filter(Boolean).join("")}
         <span class="rv-stamp pr-stamp${best == null ? " new" : good ? " good" : ""}" aria-hidden="true">${stamp}</span>
       </button>
-      <div class="rv-foot rv-foot-bar">
+      <div class="rv-foot rv-foot-bar">${rvLine(`data-act="pr-open" data-id="${esc(p.id)}"`, esc(c ? courseLabel(c) : "General"), `${p.slides} slide${p.slides === 1 ? "" : "s"}`, nm)}${rvDots(nm)}
         <div class="rv-row"><span class="mini rv-sub">${meta}${runs.length ? ` · ${runs.length} run${runs.length === 1 ? "" : "s"}` : ""}</span>
-        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
+        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" data-menu="Delete" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" data-menu="History" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
     </article>`;
   }
   // the card's strip: one piece per slide, as long as its target; coloured by how the last full run went on it
@@ -151398,7 +151809,7 @@ function swipe(root){
 
 /* where it lives: the Prep Plan (a row from 2 days before the exam; a quiet link before then), the Final recap sessions' Start
    (SBPREP.launchOf), and a card at the top of Today's Plan on the exam's day */
-const tag = exId => locked() && !openFor(exId) ? (canFree(exId) ? ` <span class="mini free-tag">Free on 1 exam</span>` : " " + (typeof PRO_BADGE === "string" ? PRO_BADGE : "")) : "";
+const tag = exId => locked() && !openFor(exId) ? (canFree(exId) ? ` <span class="mini free-tag">Free on 1 Exam</span>` : " " + (typeof PRO_BADGE === "string" ? PRO_BADGE : "")) : "";
 function planHtml(ex){
   if (!ex || ex.status === "done" || !ex.due || !topicsOf(ex).length) return "";
   const days = dayDiff(todayISO(), ex.due); if (days < 0 || days > 2) return "";
@@ -151922,7 +152333,7 @@ const LINKCARDS = (() => {
   /* In the Make Cards sheet (its Link tab) */
   function html(){
     if (inPreview()) return "";
-    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : ""}</summary>
+    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">Pro</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : ""}</summary>
       <div class="cl-in"><label class="f"><span class="lh">Link</span><input type="url" id="aiLink" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=… or an article's address" data-noenter></label>
       <p class="mini cl-hint" id="aiLinkHint" aria-live="polite">${esc(HINT0)}</p>
       <div class="cl-yt" id="aiYtWay" hidden>
@@ -151974,7 +152385,7 @@ const LINKCARDS = (() => {
     setTimeout(fill, 60);
     return true;
   }
-  const badge = () => inPreview() ? "" : blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : "";
+  const badge = () => inPreview() ? "" : blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">Pro</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : "";
   const claims = root => { const i = (root || document).querySelector("#aiLink"); return !!(i && i.value.trim()); };
   document.addEventListener("toggle", e => {
     const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !blocked()) return;
@@ -152436,13 +152847,20 @@ document.head.appendChild(css);
 /* ===== module: 99-fc-fit.js ===== */
 /* Flashcard text fits its card: a long front or back steps its font size down until it fits between the face's label and hint
    (and inside the face), down to a floor; only past that floor does it scroll. Runs on every flashcard face (study, review,
-   the flashcard style gallery), not on the small one-line demos in the Style Shop. */
+   the flashcard style gallery), not on the small one-line demos in the Style Shop.
+   On the ruled index card each line of text also sits on a line: the lines are a text line apart (--rl), a longer text brings them
+   closer as it shrinks, the text moves up or down to the nearest one, and the ruling stops above the hint. */
 (() => {
   const MIN = 12, SEL = ".flip .face-text";
+  const R0 = 39; // a ruled card's lines are at 39px + n x --rl, under the red line (107-polish-courses.css)
+  const ruled = el => el.closest(".flip.cs-index") ? el.closest(".face") : null;
+  const rlOf = face => parseFloat(getComputedStyle(face).getPropertyValue("--rl")) || 28;
+  const linesOf = (face, rl) => Math.max(1, Math.floor((face.clientHeight - R0 - 31) / rl));
   const skip = el => !!el.closest(".cs-demo, .rv-f");
   function fits(el){
     if (el.scrollHeight > el.clientHeight + 1 || el.scrollWidth > el.clientWidth + 1) return false;
     const face = el.closest(".face"); if (!face) return true;
+    if (ruled(el)) { const rl = rlOf(face); if (el.offsetHeight > linesOf(face, rl) * rl + 1) return false; }
     const r = el.getBoundingClientRect(), f = face.getBoundingClientRect();
     if (r.top < f.top - .5 || r.bottom > f.bottom + .5) return false;
     const lab = face.querySelector(":scope > .face-label"), hint = face.querySelector(":scope > .face-hint");
@@ -152450,21 +152868,36 @@ document.head.appendChild(css);
     if (hint && hint.offsetParent && hint.textContent.trim() && hint.getBoundingClientRect().top < r.bottom - 1) return false;
     return true;
   }
+  // a size for the text; on a ruled card the lines follow it
+  function size(el, px){
+    el.style.fontSize = px ? px + "px" : "";
+    const face = ruled(el); if (!face) return;
+    if (px) face.style.setProperty("--rl", Math.max(17, Math.round(px * 1.35)) + "px"); else face.style.removeProperty("--rl");
+  }
+  // the text moves to the nearest place where its lines sit on the card's (left alone when something in it isn't a plain line)
+  function onLines(el){
+    const face = ruled(el); if (!face) return;
+    const rl = rlOf(face), n = linesOf(face, rl), k = el.offsetHeight / rl; face.style.setProperty("--rh", n * rl + "px");
+    if (Math.abs(k - Math.round(k)) > .06 || el.scrollHeight > el.clientHeight + 1) return;
+    const at = (el.offsetTop + fcBase(el) + 2 - R0) / rl, to = Math.max(1, Math.min(n - Math.round(k) + 1, Math.round(at)));
+    el.style.translate = `0 ${((to - at) * rl).toFixed(1)}px`;
+  }
   function fit(el){
     if (skip(el) || !el.isConnected) return;
     const key = el.textContent + "|" + el.clientWidth + "|" + (el.closest(".face") || el).clientHeight;
     if (el.dataset.fitKey === key) return;
-    el.style.fontSize = "";
+    size(el, 0); el.style.translate = "";
     const base = parseFloat(getComputedStyle(el).fontSize) || 16;
     if (!fits(el)) {
       // the largest size from base down to MIN that fits, found by halving
       let lo = MIN, hi = base;
-      el.style.fontSize = lo + "px";
+      size(el, lo);
       if (fits(el)) {
-        while (hi - lo > .5) { const mid = (lo + hi) / 2; el.style.fontSize = mid + "px"; if (fits(el)) lo = mid; else hi = mid; }
-        el.style.fontSize = Math.floor(lo * 2) / 2 + "px";
+        while (hi - lo > .5) { const mid = (lo + hi) / 2; size(el, mid); if (fits(el)) lo = mid; else hi = mid; }
+        size(el, Math.floor(lo * 2) / 2);
       }
     }
+    onLines(el);
     el.dataset.fitKey = el.textContent + "|" + el.clientWidth + "|" + (el.closest(".face") || el).clientHeight;
   }
   let queued = false;
@@ -153942,7 +154375,8 @@ const AUTOPILOT = (() => {
         row.appendChild(box); v.classList.remove("ph-btns"); v.classList.add("ph-moved");
       });
       const nav = view.querySelector(":scope > .view-head .sch-nav");
-      if (nav && isPhone() && !nav.querySelector(".ph-more")) {
+      if (nav && isPhone() && nav.closest(".due-head")) nav.closest(".due-head").classList.add("ph-sch");   // (Due Dates: the same row, its one button left out in the open)
+      else if (nav && isPhone() && !nav.querySelector(".ph-more")) {
         const btns = [...nav.children].filter(c => c.matches(".btn"));
         if (btns.length) {
           const n = btns.reduce((k, b) => k + (Number((b.querySelector(".sch-ntc-n") || {}).textContent) || 0), 0);
@@ -155411,14 +155845,18 @@ const AUTOPILOT = (() => {
     if (!ws || !t || ws > addDays(todayISO(), 7)) return;
     const txt = rw.querySelector(".rw-txt"), acts = rw.querySelector(".rw-acts"), hide = rw.querySelector('[data-act="rw-hide"]');
     if (!txt || !acts || !hide) return;
-    // The banner's hours cover the next 7 days, so the merged header names that range too, not the forecast's Mon-Sun week
+    // The banner is about the next 7 days, so the merged header names that range too, not the forecast's Mon-Sun week
+    // (and it already says the week is heavy, so the banner's own words don't say it again)
     const b = t.querySelector("b"), today = todayISO();
-    if (b && /next 7 days/.test(txt.textContent)) {
+    if (rw.dataset.over) txt.textContent = "A few things can probably move.";
+    if (b && rw.dataset.over) {
       b.textContent = b.textContent.replace(/:.*$/, `: ${fmtShort(today)} to ${fmtShort(addDays(today, 6))}`);
-      const away = b.nextSibling; if (away && away.nodeType === 3) away.textContent = " (the next 7 days)";
+      const away = b.nextSibling; if (away && away.nodeType === 3) { const sp = document.createElement("span"); sp.className = "cc-away"; sp.textContent = " (the next 7 days)"; away.replaceWith(sp); }
     }
     txt.prepend(t);
     acts.insertBefore(go, hide);
+    // The title already names the crunch: the short button leaves room for all three on one line of a phone
+    const mk = acts.querySelector('[data-act="rw-open"]'); if (mk) mk.textContent = "Make a Plan";
     hide.dataset.crWeek = ws;
     rw.classList.add("rw-crunch"); if (cr.classList.contains("lv4")) rw.classList.add("lv4");
     rw.setAttribute("aria-label", cr.getAttribute("aria-label") || "Heavy week ahead");
@@ -156275,7 +156713,7 @@ if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDu
         <p class="fi-lead">${esc(f.lead)}</p>
         <ul class="fi-pts">${f.points.map(p => `<li><span class="fi-tick" aria-hidden="true">${svg('<path d="M5 12.5l4.2 4.2L19 7"/>')}</span><span>${esc(p)}</span></li>`).join("")}</ul>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-fi="later">Maybe Later</button><span class="spacer"></span><button type="button" class="btn primary fi-go" data-fi="go">Try It</button></div></div>`;
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-fi="later">Maybe Later</button><button type="button" class="btn primary fi-go" data-fi="go">Try It</button></div></div>`;
   }
   function show(f){
     const i = FEATURES.indexOf(f), s = seen(); s[f.id] = {at: Date.now()}; ls(K_SEEN, JSON.stringify(s));

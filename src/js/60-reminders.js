@@ -684,7 +684,7 @@ const RM_CORE = (() => {
     if (!row) return;
     const cur = t && t.remind ? String(t.remind) : "";
     const also = new Set(t ? RM_CORE.alsoOf(t) : []), c0 = rmCfg(), nagOn = t && typeof t.nag === "boolean" ? t.nag : c0.nag;
-    row.insertAdjacentHTML("afterend", `<label class="f rm-pick"><span class="lh"><span class="lbl">Reminder</span> <span class="hint" id="rmPickHint"></span></span><select name="sbRemind" id="rmPick">${OVR.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
+    (form.querySelector(".tf-quick") || row).insertAdjacentHTML("afterend", `<label class="f rm-pick"><span class="lh"><span class="lbl">Reminder</span> <span class="hint" id="rmPickHint"></span></span><select name="sbRemind" id="rmPick">${OVR.map(([v, l]) => `<option value="${v}" ${v === cur ? "selected" : ""}>${esc(l)}</option>`).join("")}</select></label>
       <details class="f rm-more"${also.size || nagOn ? " open" : ""}><summary class="rm-sum">More Reminders <span class="hint" id="rmSum"></span></summary><div class="rm-in"><span class="lh"><span class="lbl">Also Remind Me</span></span><div class="rm-chips" role="group" aria-label="Also remind me">${ALSO.map(([v, l]) => `<button type="button" class="chip rm-chip" data-also="${v}" aria-pressed="${also.has(v)}">${esc(l)}</button>`).join("")}</div>
         <label class="mi-check rm-nag"><input type="checkbox" id="rmNag" ${nagOn ? "checked" : ""}> Keep reminding me until it's done</label></div></details>`);
     const pick = $("#rmPick", form), timeIn = form.querySelector('input[name="time"]'), typeSel = form.querySelector("#tfType");
@@ -697,8 +697,14 @@ const RM_CORE = (() => {
       const sum = $("#rmSum", form); if (sum) { const n = $$('[data-also][aria-pressed="true"]:not([hidden])', form).length, nag = $("#rmNag", form); sum.textContent = [n ? n + (n === 1 ? " extra reminder" : " extra reminders") : "", nag && nag.checked ? "repeats until done" : ""].filter(Boolean).join(" · "); }
       if (pick.selectedOptions[0] && pick.selectedOptions[0].disabled) pick.value = "0";
       const def = [];
-      if (c.tasks) { if (c.dayBefore) def.push(`1 day before at ${fmtTime(c.dayTime)}`); if (c.hoursBefore && timed) def.push(`${c.hours < 1 ? c.hours * 60 + " min" : c.hours + "h"} before`); if (c.exams && typeSel && MILESTONE(typeSel.value)) def.push("3 days before"); }
-      $("#rmPickHint", form).textContent = pick.value === "" ? (def.length ? "Default: " + def.join(", ") : "Default reminders are off") : pick.value === "off" ? "" : (c.quiet ? "Moves out of quiet hours" : "");
+      if (c.tasks) {
+        const days = [c.dayBefore && "1", c.exams && typeSel && MILESTONE(typeSel.value) && "3"].filter(Boolean);
+        if (days.length) def.push(`${days.join(" and ")} day${days.join() === "1" ? "" : "s"} before, ${fmtTime(c.dayTime)}`);
+        if (c.hoursBefore && timed) def.push(`${c.hours < 1 ? c.hours * 60 + " min" : c.hours + "h"} before`);
+      }
+      // what the default is, in the box itself (it used to say Default twice: in a hint and in the box)
+      pick.options[0].textContent = `Default (${def.length ? def.join("; ") : "off"})`;
+      $("#rmPickHint", form).textContent = pick.value && pick.value !== "off" && c.quiet ? "Moves out of quiet hours" : "";
     };
     if (timeIn) timeIn.addEventListener("input", upd);
     if (typeSel) typeSel.addEventListener("change", () => setTimeout(upd, 0));

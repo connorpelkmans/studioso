@@ -85,7 +85,11 @@
   "106-polish-courses.css",
   "106-polish-review.css",
   "106-polish-social.css",
-  "106-polish-settings.css"
+  "106-polish-settings.css",
+  "107-polish-board.css",
+  "107-polish-calendar.css",
+  "107-polish-courses.css",
+  "107-polish-app.css"
  ],
  "js": [
   "00-core.js",

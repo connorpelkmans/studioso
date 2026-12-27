@@ -126,6 +126,8 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     await page.click("#pdrSideBtn");
 
     /* Links and contents */
+    // the links are drawn a moment after the page is, so give a slow machine time before counting them
+    await page.waitForFunction(() => document.querySelectorAll(".pde-links .pde-link").length >= 2, null, {timeout: 15000}).catch(() => {});
     ok(await page.locator(".pde-links .pde-link").count() >= 2, "the PDF's links can be clicked");
     ok(await page.locator('.pde-links a.pde-link[href="https://example.edu/lab4"][target="_blank"][rel~="noopener"]').count() === 1, "a web link opens in a new tab, safely");
     await page.locator('.pde-links button.pde-link').first().click(); await page.waitForTimeout(800);

@@ -165,7 +165,7 @@ function seedWith(o = {}){
       ok(await page.evaluate(() => StudyboardPlan.runsLeft("forecast") === 0), "the term's free forecast exam is used");
       await F.act(page, "exam-plan", "ex1"); await page.waitForTimeout(400);
       ok(await page.locator("#ppBody .pp-fc-lock").count() === 0 && /Exam Day Forecast/.test(await txt(page, "#ppBody")), "on this exam: its Exam Day Forecast is open too");
-      ok(!/Free on 1 exam/.test(await txt(page, "#ppBody .lk-go")) && await page.locator("#ppBody .lk-go .pro-badge").count() === 0, "the button loses its tag on this exam");
+      ok(!/Free on 1 Exam/.test(await txt(page, "#ppBody .lk-go")) && await page.locator("#ppBody .lk-go .pro-badge").count() === 0, "the button loses its tag on this exam");
       ok(page.errs.length === 0, "no console errors (free): " + page.errs.join(" | "));
       await page.context().close();
     }

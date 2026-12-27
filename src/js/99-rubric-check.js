@@ -193,8 +193,8 @@ const found = t => !!t && (LMS_F.some(f => t[f] && t[f].rub && RBC.lmsText(t[f].
   || RBC.looks(String(t.notes || ""), lines) || !!inlineRubric(t.notes));
 // The last saved check of this task, and the one before it
 const lastRun = t => { const r = RBC.runsOf(t); return r.length ? r[r.length - 1] : null; };
-// (the button's own tag stays short: "1 free this month"; the full rule is its tooltip)
-const badge = id => lockedFor(id) && left(id) > 0 ? ` <span class="mini rb-free free-tag" title="${esc(PLAN.freeLabel("rubric", {id}))}">${esc(PLAN.freeLabel("rubric", {id}).replace(/,.*$/, ""))}</span>` : lockedFor(id) || tagPro() ? ' <span class="pro-badge">PRO</span>' : "";
+// (the button's own tag stays short: "1 Free This Month"; the full rule is its tooltip)
+const badge = id => lockedFor(id) && left(id) > 0 ? ` <span class="mini rb-free free-tag" title="${esc(PLAN.freeLabel("rubric", {id}))}">${esc(PLAN.freeLabel("rubric", {id}).replace(/,.*$/, ""))}</span>` : lockedFor(id) || tagPro() ? ' <span class="pro-badge">Pro</span>' : "";
 // "Check Against Rubric" in a task's sheet, the same for the free plan and Pro: whenever a rubric is found for the task (or it was checked before)
 function taskBtn(t){
   if (!t || inPreview() || !window.SBPRO || t.prepFor || MILESTONE(t.type) || !(found(t) || lastRun(t)) || (t.status === "done" && !lastRun(t))) return "";

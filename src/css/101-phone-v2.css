@@ -568,8 +568,7 @@ dialog:has(> .sheet > .g2-sheet-head){background:transparent}
    top while the section scrolls (the header itself sticks with only its tab row showing: --grp-stick, 80-groups.js stickTabs) */
 @media (max-width:639px){
   .g2-head .grp-tabs{display:flex;flex-wrap:nowrap;gap:6px;padding:0 12px 10px;margin-top:10px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;scroll-padding-inline:12px}
-  .g2-head .grp-tabs button{flex:none;display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;font-size:.88rem;white-space:nowrap;background:color-mix(in srgb,var(--ink) 5%,transparent)!important;border-radius:999px}
-  .g2-head .grp-tabs button.on{background:color-mix(in srgb,var(--c) 18%,var(--surface))!important}
+  .g2-head .grp-tabs button{flex:none;display:flex;align-items:center;justify-content:center;min-height:40px;padding:8px 14px;font-size:.88rem;white-space:nowrap;border-radius:999px}
   #grpHead.g2-head{position:sticky;top:var(--grp-stick,auto);z-index:4;background:linear-gradient(var(--surface),var(--surface)),var(--bg)}
   .g2-head .g2-band{padding:10px 12px 30px}
   .g2-head .g2-ring{width:58px;height:58px}
@@ -691,12 +690,19 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 /* Header buttons in the colour band stay clickable all the way down: the title block below overlaps them */
 .g2-band .row-actions,.g2-band .row-actions > *{position:relative;z-index:4}
 
-/* Crunch: the Next 6 Weeks / Whole Term switch sits beside the view tabs; the content starts the same distance below the tabs as Due Dates */
+/* Crunch: the Next 6 Weeks / Whole Term switch sits beside the view tabs, its bottom edge level with theirs (the tabs have 16px below
+   them), and the content starts that same 16px below the tabs, as on Due Dates and Schedule */
 @media (min-width:760px){
   #view > .pview-tabs + .cr{position:relative}
-  #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;top:-59px;margin:0!important;padding:0;min-height:0}
+  #view > .pview-tabs + .cr > .cr-head{position:absolute;inset-inline-end:0;bottom:calc(100% + 16px);margin:0!important;padding:0;min-height:0}
   #view > .pview-tabs + .cr > .cr-head > .cr2-range{margin:0!important}
-  #view > .pview-tabs + .cr > .cr2-top{margin-top:5px}
+  #view > .pview-tabs + .cr > .cr-head + *{margin-top:0}
+  #view > .pview-tabs + .cr > .cr-over + .cr2-top{margin-top:4px}
+}
+/* large text just after the side menu appears: there isn't room for both on one line, so the switch takes its own row */
+@media (min-width:980px) and (max-width:1099px){
+  html:is([data-ts="l"],[data-ts="xl"]) #view > .pview-tabs + .cr > .cr-head{position:static}
+  html:is([data-ts="l"],[data-ts="xl"]) #view > .pview-tabs + .cr > .cr-head + *{margin-top:4px}
 }
 
 /* Write Your Own Quiz */
