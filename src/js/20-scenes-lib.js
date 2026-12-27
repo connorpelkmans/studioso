@@ -1231,51 +1231,6 @@ function b3_bean(x, y, r, ang) {
   for (var i = 0; i <= 6; i++) { var t = i / 6 - 0.5; cr.push([t * r * 1.5, Math.sin(t * Math.PI * 2) * r * 0.14]); }
   return {body: body, line: pline(rotp(cr, x, y, ang))};
 }
-// A wrapped candy: a round body with stripes that follow its curve, crinkled twisted ends,
-// a shaded underside and a gloss; each part is a fixed-winding fill so parts can share a slot
-function b3_candy(x, y, s, ang) {
-  var ry = s * 0.72, i, t;
-  function R(pts) { return b2_polyA(rotp(pts, x, y, ang)); }
-  var body = []; for (i = 0; i < 28; i++) { t = i / 28 * Math.PI * 2; body.push([s * Math.cos(t), ry * Math.sin(t)]); }
-  // crinkled fan ends: pinched at the body, zigzag outer edge, pleat lines from the pinch
-  var ends = '', pleat = '', knot = '';
-  [1, -1].forEach(function (sg) {
-    var fan = [[sg * s * 0.86, -s * 0.17]], n = 7;
-    for (i = 0; i <= n; i++) { var v = -1 + 2 * i / n, out = (i % 2 ? 1.42 : 1.62) - Math.abs(v) * 0.08; fan.push([sg * s * out, v * s * 0.64]); }
-    fan.push([sg * s * 0.86, s * 0.17]); ends += R(fan);
-    for (i = 1; i < n; i += 2) { var v2 = -1 + 2 * i / n; pleat += pline(rotp([[sg * s * 0.9, v2 * s * 0.1], [sg * s * 1.38, v2 * s * 0.6]], x, y, ang)); }
-    knot += R([[sg * s * 0.78, -s * 0.22], [sg * s * 0.95, -s * 0.16], [sg * s * 0.95, s * 0.16], [sg * s * 0.78, s * 0.22]]);
-  });
-  // stripes as bands between two meridians of the round body
-  var stripe = '';
-  [[-0.62, -0.32], [0.08, 0.38]].forEach(function (m) { var L = [], Rr = [];
-    for (i = 0; i <= 12; i++) { var yy = -1 + 2 * i / 12, k = Math.sqrt(Math.max(0, 1 - yy * yy)); L.push([s * Math.sin(m[0]) * k + yy * s * 0.12, yy * ry * 0.98]); Rr.unshift([s * Math.sin(m[1]) * k + yy * s * 0.12, yy * ry * 0.98]); }
-    stripe += R(L.concat(Rr)); });
-  var shade = [], gl = [];
-  for (i = 0; i <= 16; i++) { t = 0.06 * Math.PI + i / 16 * 0.88 * Math.PI; shade.push([s * Math.cos(t), ry * Math.sin(t)]); }
-  for (i = 16; i >= 0; i--) { t = 0.06 * Math.PI + i / 16 * 0.88 * Math.PI; shade.push([s * 0.9 * Math.cos(t), ry * (0.42 * Math.sin(t) + 0.3)]); }
-  for (i = 0; i <= 10; i++) { t = 1.08 * Math.PI + i / 10 * 0.5 * Math.PI; gl.push([s * 0.78 * Math.cos(t), ry * 0.74 * Math.sin(t)]); }
-  for (i = 10; i >= 0; i--) { t = 1.08 * Math.PI + i / 10 * 0.5 * Math.PI; gl.push([s * 0.62 * Math.cos(t), ry * 0.52 * Math.sin(t)]); }
-  var dot = rotp([[s * 0.2, -ry * 0.58]], x, y, ang)[0];
-  return {body: R(body), ends: ends, knot: knot, stripe: stripe, pleat: pleat, shade: R(shade), hi: R(gl) + b2_ellA(dot[0], dot[1], s * 0.07, s * 0.06)};
-}
-// Lollipop swirl: n curling bands from the centre to the rim (fills, for a lighter colour over the disc)
-function b3_swirl(x, y, r, n, rot) {
-  var d = '', turn = Math.PI * 1.7, w = Math.PI / n, N = 18;
-  for (var k = 0; k < n; k++) { var a0 = rot + k * 2 * Math.PI / n, pts = [], i;
-    for (i = 0; i <= N; i++) { var t = i / N; pts.push([x + Math.cos(a0 + t * turn) * r * t, y + Math.sin(a0 + t * turn) * r * t]); }
-    for (i = 1; i < 5; i++) { var aa = a0 + turn + w * i / 5; pts.push([x + Math.cos(aa) * r, y + Math.sin(aa) * r]); }
-    for (i = N; i >= 1; i--) { t = i / N; pts.push([x + Math.cos(a0 + w + t * turn) * r * t, y + Math.sin(a0 + w + t * turn) * r * t]); }
-    d += b2_polyA(pts); }
-  return d;
-}
-// Lollipop shading (lower right) and a gloss arc (upper left)
-function b3_popShade(x, y, r) { return b2_cres(x, y, r, x - r * 0.2, y - r * 0.24, r * 1.02); }
-function b3_popGloss(x, y, r) { var pts = [], i, t; for (i = 0; i <= 10; i++) { t = 1.05 * Math.PI + i / 10 * 0.42 * Math.PI; pts.push([x + Math.cos(t) * r * 0.8, y + Math.sin(t) * r * 0.8]); } for (i = 10; i >= 0; i--) { t = 1.05 * Math.PI + i / 10 * 0.42 * Math.PI; pts.push([x + Math.cos(t) * r * 0.64, y + Math.sin(t) * r * 0.64]); } return b2_polyA(pts) + b2_ellA(x - r * 0.12, y - r * 0.74, r * 0.07, r * 0.07); }
-// A ribbon bow tied under a lollipop at (x, y)
-function b3_bow(x, y, r) { function P(u, v) { return [x + u * r, y + v * r]; }
-  return {ribbon: b2_polyA([P(0, 0), P(-0.5, -0.3), P(-0.6, 0.06), P(-0.42, 0.2)]) + b2_polyA([P(0, 0), P(0.42, 0.2), P(0.6, 0.06), P(0.5, -0.3)]) + b2_polyA([P(-0.04, 0.04), P(-0.3, 0.62), P(-0.18, 0.66), P(0.02, 0.1)]) + b2_polyA([P(0.04, 0.04), P(0.24, 0.6), P(0.36, 0.56), P(0.08, 0.02)]),
-    knot: b2_ellA(x, y + r * 0.02, r * 0.1, r * 0.09)}; }
 function b3_spiral(x, y, r, turns, rot) { var pts = []; for (var i = 0; i <= turns * 22; i++) { var t = i / (turns * 22), a = rot + t * turns * Math.PI * 2; pts.push([x + Math.cos(a) * r * t, y + Math.sin(a) * r * t]); } return pline(pts); }
 // Scalloped ice-cream ridge
 function b3_scoops(W, base, r, rnd) {
@@ -1677,63 +1632,169 @@ SCENES.mint = function (W, H, dk, rnd) {
 };
 
 // 3. Candy Land
+// Candy Land: every sweet has its own drawing. A sweet's colour is [light, body, shade]
+function candy_cols(dk) { var c = {pink: ['#FFBEDC', '#F780B8', '#D54E8E'], mint: ['#BDF2E5', '#79D7C5', '#3FA592'], lemon: ['#FFEDAE', '#FFCF62', '#DF992C'], lilac: ['#DFCCFF', '#B590F3', '#825DCA'], coral: ['#FFCDBB', '#FF9E86', '#DB6756'], sky: ['#CBE9FF', '#8FC8F6', '#4F8ECB'], cream: ['#FFFEFA', '#FFF4E4', '#E3CDB6'], choc: ['#A9775A', '#7D4F3A', '#533022'], ginger: ['#E0A871', '#C6854E', '#935830']}, k; if (dk) for (k in c) c[k] = [mix(c[k][0], '#5A2C78', 0.2), mix(c[k][1], '#3A1A58', 0.22), mix(c[k][2], '#240F42', 0.4)]; if (dk) c.lemon = ['#F8E0A4', '#E6B654', '#A0703A']; return c; }
+// curling bands from the middle of a lollipop to its rim. fr: how much of the turn is band
+function candy_swirl(x, y, r, n, rot, turn, fr) { var d = '', w = Math.PI * 2 / n * (fr || 0.5), N = Math.max(2, Math.round(turn * (r < 16 ? 0.7 : 1))), k, i, h = 1 / N / 3;
+  function P(a, t, s) { var c = Math.cos(a + t * turn), z = Math.sin(a + t * turn); return PT(x + r * (c * t + s * (c - t * turn * z)), y + r * (z * t + s * (z + t * turn * c))); }
+  for (k = 0; k < n; k++) { var a = rot + k * 2 * Math.PI / n; d += 'M' + PT(x, y); for (i = 0; i < N; i++) d += 'C' + P(a, i / N, h) + ' ' + P(a, (i + 1) / N, -h) + ' ' + P(a, (i + 1) / N, 0); d += 'A' + n1(r) + ' ' + n1(r) + ' 0 0 1 ' + P(a + w, 1, 0); for (i = N; i > 0; i--) d += 'C' + P(a + w, i / N, -h) + ' ' + P(a + w, (i - 1) / N, h) + ' ' + P(a + w, (i - 1) / N, 0); d += 'Z '; } return d; }
+// two shines on a round sweet (stroke these)
+function candy_shine(x, y, r) { function p(a) { return PT(x + Math.cos(a) * r * 0.77, y + Math.sin(a) * r * 0.77); } return 'M' + p(3.35) + 'A' + n1(r * 0.77) + ' ' + n1(r * 0.77) + ' 0 0 1 ' + p(4.25) + 'M' + p(4.52) + 'A' + n1(r * 0.77) + ' ' + n1(r * 0.77) + ' 0 0 1 ' + p(4.6); }
+function candy_shade(L, x, y, r, dk) { return q_rad(L, x - r * 0.3, y - r * 0.36, r * 1.42, [[0, '#5A1450', 0], [0.6, '#5A1450', 0], [1, dk ? '#12041E' : '#5A1450', dk ? 0.55 : 0.34]]); }
+// a satin bow tied round a stick
+function candy_bow(L, x, y, s, c) { function P(u, v) { return PT(x + u * s, y + v * s); }
+  q_p(L, 'M' + P(-0.02, 0.05) + 'Q' + P(-0.2, 0.42) + ' ' + P(-0.44, 0.86) + 'L' + P(-0.24, 0.8) + 'L' + P(-0.12, 0.96) + 'Q' + P(0.02, 0.5) + ' ' + P(0.08, 0.05) + 'Z M' + P(0, 0.05) + 'Q' + P(0.16, 0.36) + ' ' + P(0.2, 0.74) + 'L' + P(0.34, 0.62) + 'L' + P(0.5, 0.7) + 'Q' + P(0.34, 0.3) + ' ' + P(0.1, 0.02) + 'Z', c[2]);
+  q_p(L, 'M' + P(0, 0) + 'C' + P(-0.3, -0.42) + ' ' + P(-0.86, -0.5) + ' ' + P(-0.84, -0.08) + 'C' + P(-0.84, 0.3) + ' ' + P(-0.3, 0.26) + ' ' + P(0, 0.04) + 'Z M' + P(0, 0) + 'C' + P(0.28, -0.36) + ' ' + P(0.78, -0.52) + ' ' + P(0.82, -0.14) + 'C' + P(0.82, 0.24) + ' ' + P(0.34, 0.24) + ' ' + P(0, 0.04) + 'Z', c[1]);
+  q_p(L, 'M' + P(-0.12, 0) + 'C' + P(-0.34, -0.2) + ' ' + P(-0.66, -0.26) + ' ' + P(-0.66, -0.06) + 'C' + P(-0.64, 0.12) + ' ' + P(-0.34, 0.1) + ' ' + P(-0.12, 0.04) + 'Z M' + P(0.14, 0) + 'C' + P(0.32, -0.18) + ' ' + P(0.62, -0.28) + ' ' + P(0.64, -0.1) + 'C' + P(0.62, 0.08) + ' ' + P(0.34, 0.1) + ' ' + P(0.14, 0.04) + 'Z', c[2], 'opacity="0.6"');
+  q_k(L, 'M' + P(-0.2, -0.24) + 'Q' + P(-0.5, -0.44) + ' ' + P(-0.72, -0.28) + 'M' + P(0.2, -0.24) + 'Q' + P(0.48, -0.42) + ' ' + P(0.68, -0.3), c[0], n1(Math.max(0.6, s * 0.06)));
+  q_p(L, rrect(x - s * 0.14, y - s * 0.15, s * 0.28, s * 0.32, s * 0.1), c[1]); q_k(L, 'M' + P(-0.05, -0.08) + 'L' + P(-0.05, 0.1), c[0], n1(Math.max(0.5, s * 0.05))); }
+// a lollipop: head at (x, y), stick stuck in the ground at base. o: {n, turn, rot, bow, spin (the engine draws the turning part), sh (its shadow), stick}
+function candy_pop(L, x, y, r, base, c, o) { var w = Math.max(1.4, r * 0.15), dk = o.dk, lx = o.lean || 0;
+  q_p(L, ell(x + lx + w * 1.6, base + w * 0.1, w * 3.6, Math.max(1, w * 0.6)), o.sh);
+  q_p(L, poly([[x - w / 2, y + r * 0.8], [x + w / 2, y + r * 0.8], [x + w / 2 + lx, base], [x - w / 2 + lx, base]]), q_lin(L, x - w / 2, 0, x + w / 2, 0, dk ? [[0, '#EADDF6'], [0.5, '#C9B5DE'], [1, '#8E78AE']] : [[0, '#FFFFFF'], [0.55, '#FBF3FA'], [1, '#D5C0DC']]));
+  q_p(L, poly([[x - w / 2, y + r * 0.9], [x + w / 2, y + r * 0.9], [x + w / 2, y + r * 1.22], [x - w / 2, y + r * 1.08]]), '#3E1450', 'opacity="0.2"');
+  q_p(L, circ(x, y, r), q_rad(L, x - r * 0.35, y - r * 0.4, r * 1.5, [[0, c[0]], [0.45, c[1]], [1, c[2]]])); q_k(L, circ(x, y, r * 0.965), c[2], n1(Math.max(0.5, r * 0.04)), 'opacity="0.55"');
+  if (!o.spin) { if (r > 15) q_p(L, candy_swirl(x, y, r * 0.93, o.n || 5, (o.rot || 0) + 0.09, o.turn || 4.6, 0.52), c[2], 'opacity="0.4"'); q_p(L, candy_swirl(x, y, r * 0.93, o.n || 5, o.rot || 0, o.turn || 4.6, 0.46), dk ? '#F4E4F6' : '#FFFFFF', 'opacity="' + (dk ? 0.82 : 0.93) + '"'); q_p(L, circ(x, y, r), candy_shade(L, x, y, r, dk)); q_k(L, candy_shine(x, y, r), '#FFFFFF', n1(Math.max(0.7, r * 0.1)), 'opacity="' + (dk ? 0.5 : 0.8) + '"'); }
+  if (o.bow) candy_bow(L, x + lx * 0.05, y + r * 1.2, r * 0.62, o.bow); }
+// a sugared gumdrop standing on (x, y), r wide each way
+function candy_drop(L, x, y, r, rnd, c, sh, dk) { var h = r * (1.16 + rnd() * 0.22), k = 0.58 + rnd() * 0.08, d = 'M' + PT(x - r, y - r * 0.12) + 'C' + PT(x - r * 0.97, y - h * 0.62) + ' ' + PT(x - r * k, y - h) + ' ' + PT(x - r * 0.03, y - h) + 'C' + PT(x + r * k, y - h) + ' ' + PT(x + r * 0.96, y - h * 0.6) + ' ' + PT(x + r, y - r * 0.12) + 'C' + PT(x + r * 1.02, y + r * 0.16) + ' ' + PT(x - r * 1.02, y + r * 0.16) + ' ' + PT(x - r, y - r * 0.12) + 'Z ', s = '', g = '', i, n = Math.round(r < 9 ? 6 : Math.min(44, 6 + r * 1.2));
+  q_p(L, ell(x + r * 0.3, y + r * 0.03, r * 1.2, r * 0.2), sh); q_p(L, d, q_lin(L, x - r * 0.7, y - h, x + r * 0.7, y, [[0, c[0]], [0.42, c[1]], [1, c[2]]]));
+  q_p(L, ell(x + r * 0.26, y - h * 0.24, r * 0.72, h * 0.24), q_rad(L, x + r * 0.26, y - h * 0.24, r * 0.72, [[0, c[0], 0.6], [0.5, c[0], 0.3], [1, c[0], 0]], n1(h * 0.24 / (r * 0.72) * 10) / 10));
+  for (i = 0; i < n; i++) { var u = rnd() * 2 - 1, v = Math.pow(rnd(), 0.8), hw = Math.sqrt(Math.max(0, 1 - Math.pow(v, 2.2))) * 0.93, z = Math.max(0.35, r * (0.022 + rnd() * 0.026)), px = x + u * hw * r, py = y - v * h * 0.95 + r * 0.02, a = z * (rnd() - 0.5), q = 'M' + PT(px - z, py - z) + 'l' + PT(z * 2, a) + 'l' + PT(-z * 0.3, z * 1.7) + 'l' + PT(-z * 1.5, a) + 'Z'; if (rnd() < 0.72) s += q; else g += q; }
+  q_p(L, g, c[2], 'opacity="0.5"'); q_p(L, s, '#FFFFFF', 'opacity="' + (dk ? 0.62 : 0.9) + '"'); }
+// a sweet in a twisted wrapper lying on (x, y). kind 0: stripes, 1: round mint swirl, 2: toffee with a printed band
+function candy_wrap(L, x, y, s, ang, rnd, c, kind, sh, dk) { var ry = s * (kind === 1 ? 0.92 : 0.7), rx = kind === 1 ? s * 0.92 : s, cy = y - ry * 0.86, i, wh = dk ? '#F4E4F6' : '#FFFFFF';
+  q_p(L, ell(x + s * 0.16, y + s * 0.02, s * 1.5, s * 0.2), sh);
+  q_g(L, 'transform="translate(' + n1(x) + ' ' + n1(cy) + ') rotate(' + n1(ang) + ')"', function () {
+    [-1, 1].forEach(function (m) { var n = 6, p = [], pl = '', lt = '', x0 = m * rx * 0.9; for (i = 0; i <= n; i++) { var v = -1 + 2 * i / n; p.push([m * (rx + s * (0.66 - Math.abs(v) * 0.12 + (rnd() - 0.5) * 0.08)), v * s * 0.6 + s * 0.05]); if (i < n) p.push([m * (rx + s * (0.5 - Math.abs(v + 1 / n) * 0.1)), (v + 1 / n) * s * 0.6 + s * 0.05]); }
+      var fan = 'M' + PT(x0, -s * 0.16) + 'Q' + PT(m * (rx + s * 0.16), -s * 0.2) + ' ' + PT(p[0][0], p[0][1]) + p.slice(1).map(function (q) { return 'L' + PT(q[0], q[1]); }).join('') + 'Q' + PT(m * (rx + s * 0.16), s * 0.24) + ' ' + PT(x0, s * 0.18) + 'Z';
+      q_p(L, fan, q_lin(L, x0, 0, m * (rx + s * 0.66), 0, [[0, c[2]], [0.35, c[1]], [1, c[0]]]));
+      for (i = 1; i < p.length - 1; i++) { var e = 'M' + PT(m * (rx + s * 0.06), p[i][1] * 0.2) + 'L' + PT(p[i][0] * 0.99, p[i][1] * 0.97); if (i % 2) pl += e; else if (i % 4 === 2) lt += e; } q_k(L, pl, c[2], n1(Math.max(0.5, s * 0.035)), 'opacity="0.6"'); q_k(L, lt, wh, n1(Math.max(0.5, s * 0.05)), 'opacity="0.75"'); });
+    var body = ell(0, 0, rx, ry); q_p(L, body, q_rad(L, -rx * 0.35, -ry * 0.5, rx * 1.5, [[0, c[0]], [0.45, c[1]], [1, c[2]]]));
+    q_clip(L, body, function () { var b = ''; if (kind === 1) q_p(L, candy_swirl(0, 0, rx * 1.02, 7, 0.4, 1.5, 0.5), wh, 'opacity="0.92"');
+      else if (kind === 2) { q_p(L, rect(-rx * 0.5, -ry * 1.1, rx, ry * 2.2), wh, 'opacity="0.9"'); q_p(L, rect(-rx * 0.4, -ry * 1.1, rx * 0.07, ry * 2.2) + rect(rx * 0.33, -ry * 1.1, rx * 0.07, ry * 2.2), c[1]); q_p(L, ell(0, 0, rx * 0.2, ry * 0.36), c[1]); }
+      else { [[-0.98, -0.66], [-0.34, 0.02], [0.3, 0.62], [0.86, 1.1]].forEach(function (z) { b += 'M' + PT(z[0] * rx - s * 0.1, -ry) + 'Q' + PT((z[0] - 0.12) * rx, 0) + ' ' + PT(z[0] * rx + s * 0.14, ry) + 'L' + PT(z[1] * rx + s * 0.14, ry) + 'Q' + PT((z[1] - 0.12) * rx, 0) + ' ' + PT(z[1] * rx - s * 0.1, -ry) + 'Z '; }); q_p(L, b, wh, 'opacity="0.92"'); }
+      q_p(L, body, candy_shade(L, 0, 0, rx, dk)); q_k(L, 'M' + PT(-rx * 0.97, -ry * 0.3) + 'Q' + PT(-rx * 0.8, 0) + ' ' + PT(-rx * 0.96, ry * 0.34) + 'M' + PT(rx * 0.97, -ry * 0.3) + 'Q' + PT(rx * 0.8, 0) + ' ' + PT(rx * 0.96, ry * 0.34), c[2], n1(Math.max(0.6, s * 0.05)), 'opacity="0.7"'); });
+    q_k(L, 'M' + PT(-rx * 0.66, -ry * 0.36) + 'Q' + PT(-rx * 0.5, -ry * 0.7) + ' ' + PT(-rx * 0.08, -ry * 0.76), '#FFFFFF', n1(Math.max(0.8, s * 0.1)), 'opacity="' + (dk ? 0.5 : 0.85) + '"'); }); }
+// a candy cane stuck in the ground at (x, y), hook to the side of dir. o.lamp: a boiled-sugar lamp hangs from the hook
+function candy_cane(L, x, y, h, dir, c, o) { var w = h * (o.w || 0.09), R = h * (o.R || 0.15), p = [], i, a, n = 16, len = [0], A = [], B = [], dk = o.dk, body = dk ? '#EADDF2' : '#FFFDFC', lean = (o.lean || 0) * h, T = 0;
+  for (i = 0; i <= 12; i++) p.push([x + lean * i / 12, y - (h - R) * i / 12]); for (i = 1; i <= n; i++) { a = Math.PI * i / n; p.push([x + lean + dir * (R - R * Math.cos(a)), y - (h - R) - R * Math.sin(a)]); } p.push([x + lean + dir * R * 2.02, y - (h - R) + h * 0.05]); p.push([x + lean + dir * R * 2, y - (h - R) + h * 0.1]);
+  for (i = 1; i < p.length; i++) len.push(len[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
+  function at(s, off) { s = Math.min(s, T + w * 0.55); for (var j = 1; j < p.length - 1 && len[j] < s; j++); var q = (s - len[j - 1]) / (len[j] - len[j - 1]), dx = p[j][0] - p[j - 1][0], dy = p[j][1] - p[j - 1][1], l = Math.hypot(dx, dy); return [p[j - 1][0] + dx * q - dy / l * off, p[j - 1][1] + dy * q + dx / l * off]; }
+  T = len[len.length - 1]; var N = 22, e = at(T, 0); for (i = 0; i <= N; i++) { A.push(at(T * i / N, -w / 2)); B.unshift(at(T * i / N, w / 2)); }
+  var out = pline(A) + 'A' + n1(w / 2) + ' ' + n1(w / 2) + ' 0 0 1 ' + pline(B).slice(1) + 'Z ', st = '', th = '', s = w * 0.2, sk = w * 0.8 * dir, z;
+  if (o.lamp && dk) q_glow(L, e[0], e[1] + w * 0.4 + h * 0.14, h * 0.5, '#FFD98A', 0.6);
+  q_p(L, ell(x + w * 1.1, y + w * 0.06, w * 2.1, w * 0.42), o.sh); q_p(L, out, body);
+  function bar(s0, bw) { var l = [], r = []; for (z = 0; z <= 2; z++) { l.push(at(Math.max(0, s0 + bw * z / 2), -w * 0.56)); r.unshift(at(Math.max(0, s0 + sk + bw * z / 2), w * 0.56)); } return poly(l.concat(r)); }
+  q_clip(L, out, function () { for (s = -w; s < T + w; s += w * 1.75) { st += bar(s, w * 0.72); th += bar(s + w * 1.12, w * 0.18); } q_p(L, st, c[1]); q_p(L, th, c[1], 'opacity="0.75"');
+    var sd = [], sd2 = []; for (i = 0; i <= N; i++) { sd.push(at(T * i / N, w * 0.16)); sd2.unshift(at(T * i / N, w * 0.56)); } sd.push(at(T + w * 0.5, w * 0.16)); sd2.unshift(at(T + w * 0.5, w * 0.56)); q_p(L, poly(sd.concat(sd2)), dk ? '#150628' : '#7A2A70', 'opacity="' + (dk ? 0.36 : 0.2) + '"'); });
+  var hl = []; for (i = 1; i < N; i++) hl.push(at(T * i / N, -w * 0.22)); q_k(L, pline(hl), '#FFFFFF', n1(Math.max(0.6, w * 0.14)), 'opacity="' + (dk ? 0.4 : 0.85) + '"');
+  if (o.lamp) { var lx = e[0], ly = e[1] + w * 0.4, q = h * 0.075; q_k(L, 'M' + PT(lx, ly) + 'L' + PT(lx, ly + q * 0.9), dk ? '#C9B5DE' : '#A98AB4', n1(Math.max(0.8, q * 0.14)));
+    q_p(L, 'M' + PT(lx - q * 0.7, ly + q * 1.12) + 'Q' + PT(lx, ly + q * 0.4) + ' ' + PT(lx + q * 0.7, ly + q * 1.12) + 'Z', o.cap); q_p(L, circ(lx, ly + q * 1.95, q), dk ? q_rad(L, lx - q * 0.2, ly + q * 1.7, q * 1.3, [[0, '#FFFBE2'], [0.55, '#FFE59A'], [1, '#F2A94E']]) : q_rad(L, lx - q * 0.4, ly + q * 1.5, q * 1.6, [[0, '#FFF7D8'], [0.5, '#FFE28E'], [1, '#EFB04A']])); q_k(L, 'M' + PT(lx - q * 0.62, ly + q * 1.75) + 'Q' + PT(lx - q * 0.5, ly + q * 1.35) + ' ' + PT(lx - q * 0.14, ly + q * 1.24), '#FFFFFF', n1(Math.max(0.6, q * 0.2)), 'opacity="0.85"'); } }
+// cotton candy spun on a paper cone, planted like a tree at (x, y)
+function candy_floss(L, x, y, h, rnd, c, cone, sh, dk) { var w = h * 0.68, cy = y - h * 0.64, i, dkB = '', md = '', lt = '', str = '', st2 = '', tw = h * 0.075, bt = h * 0.022, cn = '';
+  q_p(L, ell(x + h * 0.05, y + h * 0.004, h * 0.17, h * 0.022), sh); var tr = poly([[x - tw, cy + h * 0.16], [x + tw, cy + h * 0.16], [x + bt, y], [x - bt, y]]); q_p(L, tr, q_lin(L, x - tw, 0, x + tw, 0, [[0, cone[0]], [0.5, cone[1]], [1, cone[2]]]));
+  q_clip(L, tr, function () { for (i = 0; i < 6; i++) { var yy = cy + h * (0.2 + i * 0.09); cn += poly([[x - tw * 1.2, yy], [x + tw * 1.2, yy - h * 0.05], [x + tw * 1.2, yy - h * 0.015], [x - tw * 1.2, yy + h * 0.035]]); } q_p(L, cn, c[1], 'opacity="0.8"'); q_p(L, ell(x, cy + h * 0.2, tw * 1.6, h * 0.05), '#3E1450', 'opacity="0.2"'); });
+  var cl = [[0, -0.15, 0.3, 0.2], [-0.3, 0.03, 0.24, 0.17], [0.31, 0.01, 0.23, 0.18], [-0.14, 0.12, 0.27, 0.13], [0.17, 0.13, 0.25, 0.12], [-0.2, -0.13, 0.23, 0.17], [0.21, -0.14, 0.22, 0.17], [0.02, 0.0, 0.24, 0.16]].map(function (q) { return [x + (q[0] + (rnd() - 0.5) * 0.07) * w, cy + (q[1] + (rnd() - 0.5) * 0.05) * h, q[2] * w * (0.92 + rnd() * 0.18), q[3] * h * (0.92 + rnd() * 0.18)]; });
+  cl.forEach(function (q) { dkB += q_blob(q[0] + w * 0.02, q[1] + h * 0.012, q[2], q[3], rnd, h > 74 ? 8 : 6); md += q_blob(q[0] - q[2] * 0.1, q[1] - q[3] * 0.14, q[2] * 0.84, q[3] * 0.8, rnd, h > 74 ? 8 : 6); }); cl.forEach(function (q, j) { if (j !== 4) lt += q_blob(q[0] - q[2] * 0.26, q[1] - q[3] * 0.34, q[2] * 0.5, q[3] * 0.44, rnd, 7); });
+  if (h > 74) cl.forEach(function (q) { for (i = 0; i < 3; i++) { var a = 3.5 + rnd() * 1.1, rr = 0.42 + i * 0.22, sp = 0.6 + rnd() * 0.6, X0 = q[0] + Math.cos(a) * q[2] * rr, Y0 = q[1] + Math.sin(a) * q[3] * rr, X1 = q[0] + Math.cos(a + sp) * q[2] * rr, Y1 = q[1] + Math.sin(a + sp) * q[3] * rr, e = 'M' + PT(X0, Y0) + 'Q' + PT(q[0] + Math.cos(a + sp / 2) * q[2] * rr * 1.2, q[1] + Math.sin(a + sp / 2) * q[3] * rr * 1.2) + ' ' + PT(X1, Y1); if (i % 2) str += e; else st2 += e; } });
+  q_p(L, dkB, mix(c[1], c[2], 0.4)); q_p(L, md, c[1]); q_p(L, lt, c[0]); q_k(L, st2, c[2], n1(Math.max(0.5, h * 0.006)), 'opacity="0.45"'); q_k(L, str, '#FFFFFF', n1(Math.max(0.5, h * 0.007)), 'opacity="' + (dk ? 0.3 : 0.6) + '"'); }
+// a far mountain with icing run down from its top. c: [light, body, shade], ice: [light, shade], foot: the colour it fades to
+function candy_peak(L, x, base, w, h, c, ice, foot, rnd, top) { var y = base - h, a = 0.42 + rnd() * 0.12, b = 0.4 + rnd() * 0.12, i, d = 'M' + PT(x - w, base) + 'C' + PT(x - w * a, base - h * 0.12) + ' ' + PT(x - w * 0.36, y + h * 0.16) + ' ' + PT(x - w * 0.13, y + h * 0.035) + 'Q' + PT(x - w * 0.02, y - h * 0.035) + ' ' + PT(x + w * 0.1, y + h * 0.04) + 'C' + PT(x + w * 0.34, y + h * 0.2) + ' ' + PT(x + w * b, base - h * 0.14) + ' ' + PT(x + w * 1.05, base) + 'Z ';
+  var sd = q_smooth([[x + w * 0.02, y - h * 0.05], [x + w * 0.1, y + h * 0.2], [x + w * 0.02, y + h * 0.42], [x + w * 0.16, y + h * 0.66], [x + w * 0.12, base + 2]]) + 'L' + PT(x + w * 1.2, base + 2) + 'L' + PT(x + w * 1.2, y - h * 0.1) + 'Z ';
+  q_p(L, d, q_lin(L, 0, y, 0, base, [[0, c[0]], [0.5, c[1]], [1, foot]])); q_clip(L, d, function () { q_p(L, sd, q_lin(L, 0, y, 0, base, [[0, c[2]], [0.55, c[2]], [1, foot]]), 'opacity="0.8"');
+    // the icing: long and short runs side by side, with round ends
+    var p = 'M' + PT(x - w, y - h * 0.1) + 'L' + PT(x - w * 0.52, y + h * 0.4), u = -0.52, n = 9, st = 1.04 / n, prev = 0.4; for (i = 0; i < n; i++) { var ed = Math.abs(u + st / 2) * 0.62, lo = ed + 0.1 + rnd() * (i % 2 ? 0.1 : 0.3), hi = ed + 0.03 + rnd() * 0.05, x0 = x + u * w, x1 = x + (u + st * 0.62) * w, x2 = x + (u + st) * w; p += 'L' + PT(x0, y + h * lo) + 'C' + PT(x0, y + h * (lo + 0.07)) + ' ' + PT(x1, y + h * (lo + 0.07)) + ' ' + PT(x1, y + h * lo) + 'L' + PT(x1, y + h * hi) + 'Q' + PT((x1 + x2) / 2, y + h * (hi - 0.045)) + ' ' + PT(x2, y + h * hi); u += st; } p += 'L' + PT(x + w, y - h * 0.1) + 'Z ';
+    q_p(L, p, ice[0]); q_clip(L, p, function () { q_p(L, sd, ice[1]); }); });
+  if (top) { q_p(L, circ(x + w * 0.0, y - h * 0.075, w * 0.1), top[1]); q_p(L, 'M' + PT(x + w * 0.02, y - h * 0.15) + 'Q' + PT(x + w * 0.05, y - h * 0.27) + ' ' + PT(x + w * 0.16, y - h * 0.31), 'none', 'stroke="' + top[2] + '" stroke-width="' + n1(w * 0.02) + '" stroke-linecap="round"'); q_p(L, circ(x - w * 0.035, y - h * 0.1, w * 0.025), '#FFFFFF', 'opacity="0.7"'); } }
+// a pulled cotton-candy cloud. c: [light, body, shade]
+function candy_cloud(L, x, y, w, rnd, c, op) { var h = w * 0.2, i, bd = '', hi = '', wsp = '', n = 6; for (i = 0; i < n; i++) { var t = i / (n - 1), b = Math.sin(Math.PI * (0.14 + t * 0.7)), rx = w * (0.13 + b * 0.09) * (0.85 + rnd() * 0.3), ry = h * (0.34 + b * 0.6) * (0.8 + rnd() * 0.4), cx = x + (t - 0.5) * w * 0.8, cy = y - ry * 0.72; bd += q_blob(cx, cy, rx, ry, rnd, 8); hi += q_blob(cx - rx * 0.14, cy - ry * 0.26, rx * 0.74, ry * 0.62, rnd, 7); if (i % 2) wsp += 'M' + PT(cx - rx * 0.6, cy + ry * 0.1) + 'Q' + PT(cx - rx * 0.1, cy - ry * 0.7) + ' ' + PT(cx + rx * 0.6, cy - ry * 0.1); }
+  q_g(L, 'opacity="' + op + '"', function () { q_p(L, bd + rrect(x - w * 0.52, y - h * 0.34, w * 1.04, h * 0.4, h * 0.2), q_lin(L, 0, y - h * 1.1, 0, y + h * 0.06, [[0, c[1]], [0.55, c[1]], [1, c[2]]])); q_p(L, hi, c[0], 'opacity="0.85"'); q_k(L, wsp, '#FFFFFF', n1(Math.max(0.7, w * 0.008)), 'opacity="' + (op < 0.9 ? 0.16 : 0.4) + '"'); }); }
+// the gingerbread house at the end of the path: its door stands on (x, y). s: scale (about 100 units wide)
+function candy_house(L, x, y, s, rnd, C, dk, sh) { function P(a, b) { return PT(x + (a + 27) * s, y + b * s); } function pg(a) { return 'M' + a.map(function (q) { return P(q[0], q[1]); }).join('L') + 'Z '; } function X(a) { return x + (a + 27) * s; } function Y(b) { return y + b * s; }
+  var G = C.ginger, ice = dk ? '#E4D6F0' : '#FFFFFF', iceS = dk ? '#A78FC4' : '#E3CFE8', lit = dk ? '#FFE29A' : '#FFF2C4', i, sp = '', a;
+  q_p(L, ell(X(12), Y(1), 66 * s, 6 * s), sh);
+  // chimney: a rolled wafer
+  q_p(L, pg([[14, -60], [14, -84], [26, -84], [26, -58]]), G[2]); q_p(L, pg([[14, -60], [14, -84], [19, -84], [19, -60]]), G[1]); q_k(L, 'M' + P(14, -78) + 'L' + P(26, -76) + 'M' + P(14, -71) + 'L' + P(26, -69), C.choc[1], n1(1.3 * s)); q_p(L, 'M' + P(12.4, -83) + 'Q' + P(12, -88.5) + ' ' + P(20, -88.5) + 'Q' + P(28.5, -88.5) + ' ' + P(27.6, -83) + 'Q' + P(26, -78.5) + ' ' + P(24.4, -82) + 'Q' + P(22.4, -76) + ' ' + P(20.4, -82) + 'Q' + P(17, -80) + ' ' + P(16.4, -82.4) + 'Q' + P(13.6, -79) + ' ' + P(12.4, -83) + 'Z', ice);
+  // long wall and the front with its gable
+  q_p(L, pg([[-4, -38], [50, -38], [50, -4], [-4, 0]]), q_lin(L, X(-4), 0, X(50), 0, [[0, G[1]], [1, G[2]]])); q_p(L, pg([[-50, 0], [-50, -34], [-27, -70], [-4, -34], [-4, 0]]), q_lin(L, X(-50), Y(-60), X(-4), Y(0), [[0, G[0]], [1, G[1]]]));
+  for (i = 0; i < 34; i++) { a = rnd(); var bx = -48 + rnd() * 96, by = -2 - rnd() * 30; if (Math.abs(bx + 4) > 2 && (bx < -4 || by < -6)) sp += circ(X(bx), Y(by), (0.35 + a * 0.4) * s); } q_p(L, sp, G[2], 'opacity="0.55"');
+  // side window with wafer shutters
+  if (dk) q_glow(L, X(24), Y(-20), 26 * s, '#FFC766', 0.55); q_p(L, pg([[8, -29], [14.5, -29], [14.5, -11.4], [8, -11]]) + pg([[33.5, -29], [40, -29], [40, -10.4], [33.5, -10.7]]), C.pink[1]); q_k(L, 'M' + P(9.4, -24) + 'L' + P(13.4, -24) + 'M' + P(9.4, -19.6) + 'L' + P(13.4, -19.6) + 'M' + P(9.4, -15.4) + 'L' + P(13.4, -15.4) + 'M' + P(34.6, -24) + 'L' + P(38.8, -24) + 'M' + P(34.6, -19.6) + 'L' + P(38.8, -19.6) + 'M' + P(34.6, -15.4) + 'L' + P(38.8, -15.4), C.pink[2], n1(0.9 * s));
+  q_p(L, pg([[15.5, -29.6], [32.5, -29.6], [32.5, -10.8], [15.5, -11.4]]), lit); q_k(L, 'M' + P(24, -29.4) + 'L' + P(24, -11.2) + 'M' + P(15.6, -20.6) + 'L' + P(32.4, -20.4) + 'M' + P(15.5, -29.6) + 'L' + P(32.5, -29.6) + 'L' + P(32.5, -10.8) + 'L' + P(15.5, -11.4) + 'Z', ice, n1(1.7 * s)); q_k(L, 'M' + P(14, -10.6) + 'L' + P(34, -10), ice, n1(3 * s));
+  // icing along the ground and up the corner
+  q_p(L, 'M' + P(-51, 1) + 'L' + P(-51, -3) + 'Q' + P(-47, -6.4) + ' ' + P(-44, -3.6) + 'Q' + P(-41, -5.6) + ' ' + P(-37.5, -3) + 'L' + P(-37.5, 1) + 'Z M' + P(-16.6, 1) + 'L' + P(-16.6, -3) + 'Q' + P(-13, -6.6) + ' ' + P(-9.6, -3.8) + 'Q' + P(-6, -6) + ' ' + P(-3.4, -3.8) + 'Q' + P(1, -7) + ' ' + P(6, -4.6) + 'Q' + P(12, -7.6) + ' ' + P(17, -5) + 'Q' + P(23, -8.4) + ' ' + P(29, -5.6) + 'Q' + P(35, -8) + ' ' + P(40, -6) + 'Q' + P(46, -9) + ' ' + P(51, -6.6) + 'L' + P(51, -3) + 'L' + P(-4, 1.4) + 'Z', ice);
+  // round-topped chocolate door, the window over it
+  if (dk) q_glow(L, X(-27), Y(-46), 20 * s, '#FFC766', 0.6); q_p(L, 'M' + P(-37.6, 0.6) + 'L' + P(-37.6, -17) + 'Q' + P(-37.4, -28) + ' ' + P(-27, -28.4) + 'Q' + P(-16.6, -28) + ' ' + P(-16.4, -17) + 'L' + P(-16.4, 0.6) + 'Z', ice); q_p(L, 'M' + P(-35.2, 0.6) + 'L' + P(-35.2, -16.6) + 'Q' + P(-35, -25.8) + ' ' + P(-27, -26) + 'Q' + P(-19, -25.8) + ' ' + P(-18.8, -16.6) + 'L' + P(-18.8, 0.6) + 'Z', C.choc[1]);
+  q_p(L, 'M' + P(-33.4, -11.8) + 'L' + P(-33.4, -16.4) + 'Q' + P(-33.2, -23.6) + ' ' + P(-28, -24) + 'L' + P(-28, -11.8) + 'Z M' + P(-26, -11.8) + 'L' + P(-26, -24) + 'Q' + P(-20.8, -23.6) + ' ' + P(-20.6, -16.4) + 'L' + P(-20.6, -11.8) + 'Z ' + pg([[-33.4, -9.8], [-28, -9.8], [-28, -1.6], [-33.4, -1.6]]) + pg([[-26, -9.8], [-20.6, -9.8], [-20.6, -1.6], [-26, -1.6]]), C.choc[0]); q_p(L, circ(X(-21.4), Y(-11), 1.5 * s), C.lemon[1]);
+  q_p(L, circ(X(-27), Y(-44), 7.6 * s), ice); q_p(L, circ(X(-27), Y(-44), 5.4 * s), lit); q_k(L, 'M' + P(-27, -49.6) + 'L' + P(-27, -38.4) + 'M' + P(-32.6, -44) + 'L' + P(-21.4, -44), ice, n1(1.5 * s));
+  // roof: rows of candy tiles, icing over the ridge and dripping at the eaves
+  var roof = pg([[-27, -73], [32, -71], [57, -35], [0, -33]]); q_p(L, roof, q_lin(L, X(0), Y(-72), X(10), Y(-32), [[0, C.pink[0]], [1, C.pink[1]]])); q_clip(L, roof, function () { var r, j, t1 = '', t2 = ''; for (r = 0; r < 6; r++) { var ry = -67 + r * 6.6, off = r % 2 ? 3.6 : 0; for (j = -1; j < 10; j++) { var tx = -30 + (ry + 73) * 0.66 + off + j * 7.2, sc = 'M' + P(tx, ry) + 'Q' + P(tx + 0.4, ry + 5.4) + ' ' + P(tx + 3.6, ry + 5.6) + 'Q' + P(tx + 6.8, ry + 5.4) + ' ' + P(tx + 7.2, ry); t1 += sc; if ((r * 7 + j * 5) % 4 === 0) t2 += sc + 'Z '; } } q_p(L, t2, C.pink[0], 'opacity="0.8"'); q_k(L, t1, C.pink[2], n1(0.9 * s), 'opacity="0.6"'); });
+  q_p(L, 'M' + P(-28, -75.4) + 'Q' + P(0, -77) + ' ' + P(32.6, -74) + 'Q' + P(36, -72) + ' ' + P(37.4, -67) + 'Q' + P(34.6, -62.4) + ' ' + P(32, -67) + 'Q' + P(28.6, -61) + ' ' + P(25.4, -66.6) + 'Q' + P(21, -64) + ' ' + P(18, -67) + 'Q' + P(14.6, -58.4) + ' ' + P(10.6, -66.6) + 'Q' + P(5, -63) + ' ' + P(1.4, -67.4) + 'Q' + P(-3, -61) + ' ' + P(-7, -67) + 'Q' + P(-13, -63.6) + ' ' + P(-17, -67.6) + 'Q' + P(-23, -64) + ' ' + P(-28, -75.4) + 'Z', ice);
+  q_p(L, 'M' + P(-1, -36) + 'L' + P(56, -37.6) + 'Q' + P(60, -35) + ' ' + P(57, -31.6) + 'Q' + P(54, -27) + ' ' + P(51.6, -32) + 'Q' + P(48, -29.4) + ' ' + P(45, -31.6) + 'Q' + P(41.6, -23.6) + ' ' + P(38, -31.4) + 'Q' + P(33, -28.4) + ' ' + P(29.4, -31) + 'Q' + P(25, -26.6) + ' ' + P(21.4, -31) + 'Q' + P(16, -28) + ' ' + P(13, -30.6) + 'Q' + P(9.6, -23.4) + ' ' + P(6, -30.4) + 'Q' + P(2.6, -28) + ' ' + P(-1, -31) + 'Z', ice);
+  q_k(L, 'M' + P(-54, -31) + 'L' + P(-27, -73) + 'L' + P(-1, -33.6), iceS, n1(6.4 * s)); q_k(L, 'M' + P(-54, -31.6) + 'L' + P(-27, -74) + 'L' + P(-1, -34.4), ice, n1(5 * s)); var bt = [[], [], []], q; for (i = 0; i < 6; i++) { q = (i + 0.6 + rnd() * 0.25) / 6.4; bt[i % 3].push(circ(X(lerp(-53, -27, q)), Y(lerp(-33, -73, q)), 1.5 * s)); bt[(i + 1) % 3].push(circ(X(lerp(-2, -27, q)), Y(lerp(-35.4, -73, q)), 1.5 * s)); } q_p(L, bt[0].join(''), C.pink[1]); q_p(L, bt[1].join(''), C.mint[1]); q_p(L, bt[2].join(''), C.lemon[1]);
+  [['lemon', -18, 3.5], ['mint', -6.6, 3.1], ['coral', 5, 3.7], ['lilac', 31, 3.3]].forEach(function (g) { candy_drop(L, X(g[1]), Y(-75 + (g[1] + 27) * 0.03), g[2] * s, rnd, C[g[0]], 'none', dk); });
+  q_p(L, 'M' + P(-37, 1.4) + 'Q' + P(-27, -1.4) + ' ' + P(-17, 1.4) + 'L' + P(-15, 4.4) + 'Q' + P(-27, 6.6) + ' ' + P(-39, 4.4) + 'Z', C.cream[2]); q_p(L, 'M' + P(-37, 1) + 'Q' + P(-27, -1.6) + ' ' + P(-17, 1) + 'L' + P(-15, 3) + 'Q' + P(-27, 5) + ' ' + P(-39, 3) + 'Z', C.cream[1]); }
 SCENES.candy = function (W, H, dk, rnd) {
-  var ph = H > W, u = ph ? 0.75 : 1, hz = H * (ph ? 0.5 : 0.42);
-  var far = Lay(10), refl = Lay(1.4), mid = Lay(0.7), near = Lay(0);
-  var sky = dk ? 'linear-gradient(180deg,#120B22 0%,#271645 ' + b3_pc(hz * 0.6, H) + '%,#63306E ' + b3_pc(hz, H) + '%,#241535 100%)' : 'linear-gradient(180deg,#DCCBFA 0%,#F2E4FF ' + b3_pc(hz * 0.6, H) + '%,#FFE4F0 ' + b3_pc(hz, H) + '%,#F7D3EA 100%)';
-  var mx = W * (ph ? 0.74 : 0.72), my = ph ? hz - H * 0.06 : hz * 0.4, stars = [], clouds = [];
-  if (dk) { add(far, 'a', circ(mx, my, 80), 'rgba(255,210,240,0.3)'); add(near, 'h', circ(mx, my, ph ? 20 : 22), 'rgba(255,240,250,0.92)'); stars = spread(0, 0, W, hz * 0.85, 44, 44, rnd, 1); }
-  else add(far, 'a', circ(mx, my, 120), 'rgba(255,248,230,0.95)');
-  spread(0, 10, W, hz * 0.75, ph ? 220 : 320, 150, rnd, 0.8).forEach(function (c) { var s = (0.7 + c.r * 0.6) * u; if (Math.hypot(c.x - mx, c.y - my) < 170 * u) return; clouds.push([c.x, c.y + 4 * s, 82 * s, 34 * s]); add(far, c.q < 0.5 ? 'b' : 'c', circ(c.x, c.y, 34 * s) + circ(c.x - 40 * s, c.y + 10 * s, 26 * s) + circ(c.x + 42 * s, c.y + 8 * s, 28 * s) + ell(c.x, c.y + 20 * s, 80 * s, 16 * s), c.q < 0.5 ? (dk ? 'rgba(220,120,190,0.3)' : 'rgba(255,196,226,0.95)') : (dk ? 'rgba(150,120,230,0.3)' : 'rgba(214,196,255,0.95)')); });
-  stars.forEach(function (c) { if (c.q < 0.5 && b3_clearSky(c.x, c.y, clouds, mx, my, 34)) add(near, 'h', circ(c.x, c.y, 0.6 + c.r)); });
+  var ph = H > W, u = ph ? 0.75 : 1, hz = H * (ph ? 0.5 : 0.42), C = candy_cols(dk), sh = dk ? 'rgba(12,4,28,0.42)' : 'rgba(98,60,120,0.2)', i, t;
+  var far = Lay(0), refl = Lay(0), mid = Lay(0), near = Lay(0), cols = ['pink', 'mint', 'lemon', 'lilac', 'coral', 'sky'];
+  var sky = dk ? 'linear-gradient(180deg,#150D2C 0%,#2B1950 ' + b3_pc(hz * 0.6, H) + '%,#6B3678 ' + b3_pc(hz, H) + '%,#241535 100%)' : 'linear-gradient(180deg,#D6C6FA 0%,#EFDFFF ' + b3_pc(hz * 0.55, H) + '%,#FFE6EE ' + b3_pc(hz, H) + '%,#F7D3EA 100%)';
+  var mx = W * (ph ? 0.76 : 0.72), my = ph ? hz * 0.36 : hz * 0.36, mr = ph ? 23 : 32;
+  // the sky: Sun or Moon with a soft light, stars, clouds of cotton candy
+  if (dk) { var s1 = '', s2 = ''; spread(0, 0, W, hz * 0.86, 40, 40, rnd, 1).forEach(function (c) { if (c.q > 0.55 || Math.hypot(c.x - mx, c.y - my) < mr * 2.4) return; if (c.k < 0.82) s1 += circ(c.x, c.y, 0.5 + c.r * 0.5); else s2 += circ(c.x, c.y, 1.1 + c.r * 0.5); }); q_p(far, s1, '#F0E2FF', 'opacity="0.65"'); q_p(far, s2, '#FFF6E8', 'opacity="0.95"'); q_moon(far, mx, my, mr * 0.82, {f: '#FFF6F0', s: '#E6CFE4', g: '#E7B4F0'}, 0.42); }
+  else { q_glow(far, mx, my, mr * 8, '#FFF3C4', 0.95); q_p(far, circ(mx, my, mr), q_rad(far, mx - mr * 0.3, my - mr * 0.3, mr * 1.4, [[0, '#FFFBE6'], [0.75, '#FFF3C2'], [1, '#FFEAA6']])); }
+  var cc = dk ? [['#8D5CA0', '#6E458C', '#4A2F70'], ['#7464B4', '#574A98', '#3C3274']] : [['#FFE4F1', '#FFCBE3', '#F0AFD4'], ['#F1E7FF', '#DDCBFC', '#C3ABEE']];
+  (ph ? [[0.2, 0.13, 120, 0], [0.86, 0.3, 104, 1], [0.1, 0.66, 84, 1], [0.62, 0.78, 70, 0]] : [[0.13, 0.24, 186, 0], [0.4, 0.15, 132, 1], [0.545, 0.56, 118, 0], [0.89, 0.62, 170, 1], [0.27, 0.66, 104, 1], [0.985, 0.17, 150, 0]]).forEach(function (c) { candy_cloud(far, W * c[0], hz * c[1], c[2] * (ph ? 1 : Math.max(1, W / 1280)), rnd, cc[c[3]], dk ? 0.8 : 0.95); });
+  // iced mountains behind the hills, pale with distance
+  var foot = dk ? '#4A2F72' : '#FBE3F0', mc = dk ? [['#6E5794', '#5A4684', '#43326C'], ['#8A5C94', '#6E4A80', '#523868'], ['#5F62A0', '#4C4E8C', '#393A72']] : [['#FBE0E6', '#F7CFDD', '#E3B4D2'], ['#FFD3E6', '#F9BEDA', '#E3A0CB'], ['#E6DAFB', '#D8C6F6', '#BFA8E6']], ic = dk ? ['#A894C8', '#7C68A4'] : ['#FFFDFC', '#F1E4F6'];
+  (ph ? [[0.2, 88, 84, 0], [0.0, 104, 128, 2], [0.7, 78, 66, 2], [0.93, 104, 116, 1, 1]] : [[0.29, 132, 74, 0], [0.165, 152, 124, 1], [0.04, 178, 172, 2], [0.75, 118, 62, 2], [0.855, 150, 112, 0], [0.975, 176, 156, 1, 1]]).forEach(function (m) { candy_peak(far, W * m[0], hz + 16 * u, m[1], m[2] + 14, mc[m[3]], ic, foot, rnd, m[4] ? [0, dk ? '#A83E62' : '#E8527E', dk ? '#5E7A5A' : '#7DB06A'] : 0); });
   var h1 = ridge(W, hz, [[16, 170, 0.4], [7, 64, 1.2]], 10), h2 = ridge(W, hz + H * 0.08, [[14, 150, 2.2], [6, 58, 0.3]], 10), h3 = ridge(W, hz + H * (ph ? 0.2 : 0.22), [[12, 200, 1.1], [5, 70, 2.3]], 10);
-  add(refl, 'a', below(h1, H + 10), dk ? '#3A2A62' : '#DCC6F7');
-  var gd = ''; h1.forEach(function (p, i) { if (i % 3 === 0 && rnd() < 0.6) { var r = (5 + rnd() * 5) * u; gd += 'M' + PT(p[0] - r, p[1] + 3) + ' a' + n1(r) + ' ' + n1(r * 1.1) + ' 0 0 1 ' + n1(2 * r) + ' 0 Z '; } });
-  add(refl, 'b', gd, dk ? '#4E3A7A' : '#C8AEF0');
-  add(refl, 'c', below(h2, H + 10), dk ? '#4A2D66' : '#F6CDE6');
-  add(mid, 'a', below(h3, H + 10), dk ? '#2C2150' : '#D8F2E6');
-  var px = function (t) { return W * (ph ? 0.5 : 0.6) + (ph ? 70 : 170) * Math.sin(t * 4.2 + 0.4) * (1 - t * 0.6); }, py = function (t) { return lerp(H + 10, pEnd, Math.pow(t, 0.75)); }, pw = function (t) { return lerp(ph ? 110 : 180, 1, Math.pow(t, 0.6)); };
-  var pEnd = h2[Math.max(0, Math.min(h2.length - 1, Math.round((px(1) + 60) / 10)))][1] + 2;
-  var lp = [], rp = [], stones = '', t;
-  for (t = 0; t <= 1.001; t += 0.02) { lp.push([px(t) - pw(t), py(t)]); rp.unshift([px(t) + pw(t), py(t)]); }
-  add(mid, 'b', poly(lp.concat(rp)), dk ? '#6A4A78' : '#FFF1D2');
-  var sts = ['', '', ''];
+  function yOn(p, x) { var f = (x + 60) / 10, j = Math.max(0, Math.min(p.length - 2, Math.floor(f))); return lerp(p[j][1], p[j + 1][1], Math.max(0, Math.min(1, f - j))); }
+  function hill(L, p, c0, c1, y1, rim) { q_p(L, below(p, H + 40), q_lin(L, 0, y1 - H * 0.02, 0, y1 + H * 0.3, [[0, c0], [1, c1]])); q_k(L, pline(p.map(function (q) { return [q[0], q[1] + 1.4]; })), rim, 2.4, 'opacity="0.7"'); }
+  // frosting: long knife marks that follow the hill
+  function frost(L, p, d0, d1, n, dark, light) { var a = '', b = ''; for (var i = 0; i < n; i++) { var x = (i + rnd()) / n * (W + 80) - 40, dy = d0 + rnd() * (d1 - d0), l = (40 + rnd() * 90) * u, y0 = yOn(p, x) + dy, y1 = yOn(p, x + l / 2) + dy, y2 = yOn(p, x + l) + dy, w = (2 + rnd() * 3.4) * u, e = 'M' + PT(x, y0) + 'Q' + PT(x + l * 0.5, y1 - w * 1.6) + ' ' + PT(x + l, y2) + 'Q' + PT(x + l * 0.5, y1 + w * 0.6) + ' ' + PT(x, y0) + 'Z '; if (rnd() < 0.5) a += e; else b += e; } q_p(L, a, dark, 'opacity="0.55"'); q_p(L, b, light, 'opacity="0.55"'); }
+  // the path from the front of the picture to the door of the gingerbread house
+  var pEnd = 0, px = function (t) { return W * (ph ? 0.5 : 0.6) + (ph ? 70 : 170) * Math.sin(t * 4.2 + 0.4) * (1 - t * 0.6); }, py = function (t) { return lerp(H + 10, pEnd, Math.pow(t, 0.75)); }, pw = function (t) { return lerp(ph ? 110 : 180, ph ? 6.4 : 8.6, Math.pow(t, 0.6)); };
+  pEnd = yOn(h2, px(1)) + (ph ? 15 : 20); function tAt(y) { return y >= H + 10 ? 0 : Math.pow(Math.min(1, (H + 10 - y) / (H + 10 - pEnd)), 1 / 0.75); }
+  function offPath(x, y, m) { if (y < pEnd - 4) return true; var t = tAt(y); return Math.abs(x - px(t)) > pw(t) + m; }
+  var hs = ph ? 0.8 : 1.06, hx = px(1), hy = pEnd - 3;
+  function clearOf(x, m) { return x < hx - 26 * hs - m || x > hx + 86 * hs + m; }
+  // far hill: rows of tiny lollipops, cotton candy and gumdrop bushes
+  hill(refl, h1, dk ? '#4A387C' : '#E4D2FB', dk ? '#33245A' : '#CDB4F1', hz, dk ? '#7A63AE' : '#F8EEFF'); frost(refl, h1, 8, H * 0.09, Math.round(W / 34), dk ? '#33245A' : '#CBB2F0', dk ? '#6450A0' : '#F3E8FF');
+  var x = -10 + rnd() * 30, pick = 0; while (x < W + 20) { var yb = yOn(h1, x) + (2 + rnd() * 10) * u, z = rnd(), kC = C[cols[Math.floor(rnd() * 6)]], sz; if (clearOf(x, 6)) { if (z < 0.42) { sz = (9 + rnd() * 5) * u; candy_pop(refl, x, yb - sz * (2.3 + rnd()), sz, yb, kC, {dk: dk, sh: sh, rot: rnd() * 6, n: 4}); } else if (z < 0.66) candy_floss(refl, x, yb, (44 + rnd() * 22) * u, rnd, rnd() < 0.5 ? C.pink : C.sky, C.cream, sh, dk); else { candy_drop(refl, x, yb, (7 + rnd() * 5) * u, rnd, kC, sh, dk); candy_drop(refl, x + (11 + rnd() * 5) * u, yb + 2 * u, (5 + rnd() * 3) * u, rnd, C[cols[pick++ % 6]], sh, dk); } } x += (ph ? 34 : 46) + rnd() * (ph ? 34 : 58); }
+  // pink hill: frosted, with sprinkles, and the house
+  hill(refl, h2, dk ? '#6A3F84' : '#FBDDEC', dk ? '#43265E' : '#F3BEDB', hz + H * 0.08, dk ? '#9A66AE' : '#FFF4FA'); frost(refl, h2, 10, H * 0.15, Math.round(W / 26), dk ? '#4C2C68' : '#F0B7D6', dk ? '#8655A0' : '#FFF0F7');
+  var spk = {}; for (i = 0; i < W / (ph ? 3.4 : 5.2); i++) { var sx = rnd() * W, dy = rnd(), sy = yOn(h2, sx) + 8 + dy * dy * H * 0.13; if (sy > yOn(h3, sx) - 3 || !offPath(sx, sy, 6) || (sx > hx - 34 * hs && sx < hx + 90 * hs && sy < hy + 9)) continue; var l = (2.2 + dy * 1.6) * u, an = (rnd() - 0.5) * 2.4, ck = cols[Math.floor(rnd() * 6)]; spk[ck] = (spk[ck] || '') + seg(sx - Math.cos(an) * l, sy - Math.sin(an) * l * 0.55, sx + Math.cos(an) * l, sy + Math.sin(an) * l * 0.55); } for (i in spk) q_k(refl, spk[i], C[i][i === 'pink' ? 2 : 1], n1(1.7 * u), 'opacity="0.9"');
+  candy_house(refl, hx, hy, hs, rnd, C, dk, sh); if (dk) q_glow(refl, hx, hy + 8, 46 * hs, '#FFC766', 0.32, 0.3);
+  x = 18 * u; while (x < W + 10) { var y2 = yOn(h2, x) + (10 + rnd() * 26) * u, zz = rnd(); if (clearOf(x, 22) && offPath(x, y2, 24)) { sz = (17 + rnd() * 9) * u; if (zz < 0.5) candy_pop(refl, x, y2 - sz * (2.5 + rnd() * 0.8), sz, y2, C[cols[pick++ % 5]], {dk: dk, sh: sh, rot: rnd() * 6, n: 5, bow: rnd() < 0.4 ? C[cols[(pick + 2) % 6]] : 0}); else if (zz < 0.78) candy_cane(refl, x, y2, (62 + rnd() * 24) * u, rnd() < 0.5 ? 1 : -1, C[rnd() < 0.6 ? 'pink' : 'mint'], {dk: dk, sh: sh}); else candy_floss(refl, x, y2, (82 + rnd() * 20) * u, rnd, C[rnd() < 0.5 ? 'sky' : 'pink'], C.cream, sh, dk); } x += (ph ? 62 : 92) + rnd() * (ph ? 40 : 86); }
+  // mint meadow with its grass
+  hill(mid, h3, dk ? '#33527E' : '#DDF7EB', dk ? '#1E2C54' : '#B4E6D2', hz + H * 0.21, dk ? '#5C86AE' : '#F6FFFB');
+  function blades(x, y, h, n) { var d = ''; for (var i = 0; i < n; i++) { var b = (rnd() - 0.5) * h * 0.9, k = h * (0.55 + rnd() * 0.45), w = h * 0.06 + 0.5; d += 'M' + PT(x + (i - n / 2 + rnd()) * h * 0.2 - w, y) + 'q' + PT(b * 0.2 + w * 0.4, -k * 0.6) + ' ' + PT(b + w, -k) + 'q' + PT(w * 0.8 - b * 0.8, k * 0.45) + ' ' + PT(w - b, k) + 'Z'; } return d; }
+  var g1 = '', g2 = ''; spread(0, hz + H * 0.2, W, H * 0.8 - hz + 20, ph ? 30 : 42, 20, rnd, 1).forEach(function (c) { var top = yOn(h3, c.x); if (c.y < top + 7 || c.q > (W > 1500 ? 0.4 : 0.5) || !offPath(c.x, c.y, 5)) return; var k = (c.y - top) / (H - top), hh = (4 + k * 12 + c.r * 4) * (ph ? 0.85 : 1); if (c.k < 0.5) g1 += blades(c.x, c.y, hh, 3); else g2 += blades(c.x, c.y, hh, 3); }); q_p(mid, g1, dk ? '#456C96' : '#8FD3BB', 'opacity="0.85"'); q_p(mid, g2, dk ? '#152244' : '#EFFFF8', 'opacity="' + (dk ? 0.7 : 0.9) + '"');
+  // the path: sugar cookie with a baked edge, crumbs, round sweets set in it
+  var lp = [], rp = []; for (t = 0; t <= 1.001; t += 0.025) { lp.push([px(t) - pw(t), py(t)]); rp.unshift([px(t) + pw(t), py(t)]); } var body = q_smooth(lp) + 'L' + q_smooth(rp).slice(1) + 'Z ', lpS = lp.map(function (p, i) { return [p[0] - 5 * u * (1 - i / 40), p[1] + 2.5 * u * (1 - i / 40)]; }), rpS = rp.map(function (p, i) { return [p[0] + 5 * u * (i / 40), p[1] + 2.5 * u * (i / 40)]; });
+  q_p(mid, q_smooth(lpS) + 'L' + q_smooth(rpS).slice(1) + 'Z ', dk ? '#182448' : '#8CCDB5', 'opacity="0.7"'); q_p(mid, body, dk ? '#5E4470' : '#E9C48E'); var ins = lp.map(function (p, i) { return [p[0] + pw(i * 0.025) * 0.045, p[1]]; }), ins2 = rp.map(function (p, i) { return [p[0] - pw((40 - i) * 0.025) * 0.045, p[1]]; }); q_p(mid, q_smooth(ins) + 'L' + q_smooth(ins2).slice(1) + 'Z ', q_lin(mid, 0, pEnd, 0, H, dk ? [[0, '#8E6E96'], [1, '#6E5080']] : [[0, '#FFF3DA'], [1, '#FCE4BC']]));
+  var cr = '', cl = ''; for (i = 0; i < (ph ? 90 : 170); i++) { t = Math.pow(rnd(), 1.5) * 0.9; var q = rnd() * 1.76 - 0.88, k = pw(t) / 180, cx = px(t) + q * pw(t), cy = py(t); if (i % 3) cr += ell(cx, cy, 1 + (0.8 + rnd() * 2.2) * k, 0.6 + (0.5 + rnd()) * k); else cl += ell(cx, cy, 1 + (1 + rnd() * 3) * k, 0.6 + (0.5 + rnd()) * k); } q_p(mid, cr, dk ? '#4C3560' : '#E2BD88', 'opacity="0.7"'); q_p(mid, cl, dk ? '#A488AC' : '#FFFBF0', 'opacity="0.7"');
   if (ANIM) { ANIM.stones = []; ANIM.u = u; ANIM.ph = ph; ANIM.hz = hz; }
-  var si = 0; for (t = 0.03; t < 0.93; si++) { var w = pw(t), y = py(t), sc = w / (ph ? 110 : 180); if (ANIM) ANIM.stones.push({x: px(t), y: y, rx: 30 * sc * (ph ? 1.2 : 1.3), ry: 11 * sc * (ph ? 1.2 : 1.3)}); sts[si % 3] += ell(px(t), y, 30 * sc * (ph ? 1.2 : 1.3), 11 * sc * (ph ? 1.2 : 1.3)); t += 0.055 * (1 - t * 0.55) * (ph ? 1.2 : 1); }
-  add(mid, 'c', sts[0], dk ? '#B0588E' : '#F7A8CC'); add(mid, 'd', sts[1], dk ? '#4E9E98' : '#9FE0D4'); add(mid, 'e', sts[2], dk ? '#B89A4E' : '#FFE08A');
-  var lol = [], lp2 = ph ? 70 : 100;
-  [[h2, 0.55, 'refl'], [h3, 0.85, 'mid']].forEach(function (row, ri) { var pts = row[0]; for (var x = -20 + rnd() * lp2; x < W + 20; x += lp2 * (ri ? 1.9 : 1.1) * (0.8 + rnd() * 0.5)) { var yb = pts[Math.max(0, Math.min(pts.length - 1, Math.round((x + 60) / 10)))][1] + 4, sz = (ri ? 26 : 15) * u * (0.8 + rnd() * 0.4); if (Math.abs(x - px((yb > py(1) ? Math.pow((H + 10 - yb) / (H + 10 - py(1)), 1 / 0.75) : 1))) < pw(0.5) * 0.6 && ri) continue; lol.push({x: x, y: yb, s: sz, c: Math.floor(rnd() * 3), L: ri}); } });
-  var spotsC = ph ? [[0.12, 0.66, 1], [0.86, 0.62, 0.9], [0.2, 0.9, 1.3], [0.8, 0.86, 1.2], [0.5, 0.97, 1.1], [0.66, 0.54, 0.6]] : [[0.36, 0.78, 1.1], [0.86, 0.66, 1], [0.34, 0.95, 1.4], [0.92, 0.92, 1.3], [0.62, 0.9, 1.0], [0.78, 0.54, 0.6], [0.48, 0.56, 0.55], [0.07, 0.86, 1.2], [0.2, 0.7, 0.8]];
-  lol = lol.filter(function (l) { return !spotsC.some(function (sp) { var cs0 = 28 * u * sp[2], sx = W * sp[0], sy = H * sp[1]; return Math.abs(l.x - sx) < cs0 * 1.7 + l.s && sy > l.y - l.s * 4.2 - cs0 && sy < l.y + cs0 * 0.8; }); });
-  var sticks = ['', ''], disc = [['', '', ''], ['', '', '']], sw = ['', ''], shd = ['', ''], gls = ['', ''], stS = ['', ''], bowR = '', bowK = '';
-  var PC = {sw: dk ? 'rgba(255,236,248,0.72)' : 'rgba(255,255,255,0.82)', sh: dk ? 'rgba(20,0,30,0.3)' : 'rgba(120,40,110,0.16)', gl: dk ? 'rgba(255,245,255,0.5)' : 'rgba(255,255,255,0.75)', st: dk ? 'rgba(80,60,100,0.45)' : 'rgba(170,140,190,0.35)', rib: dk ? '#4E9E98' : '#6ECFC2', knot: dk ? '#3A7E7A' : '#4FB3A6', pleat: dk ? 'rgba(30,0,40,0.35)' : 'rgba(120,50,110,0.28)'};
-  lol.forEach(function (l, li) { var h = l.s * 3.2, cx = l.x, cy = l.y - h; sticks[l.L] += rect(cx - l.s * 0.07, cy, l.s * 0.14, h); stS[l.L] += b2_polyA([[cx + l.s * 0.01, cy + l.s * 0.9], [cx + l.s * 0.07, cy + l.s * 0.9], [cx + l.s * 0.07, cy + h], [cx + l.s * 0.01, cy + h]]); disc[l.L][l.c] += circ(cx, cy, l.s);
-    sw[l.L] += b3_swirl(cx, cy, l.s * 0.95, 3, l.c * 2 + li); shd[l.L] += b3_popShade(cx, cy, l.s); gls[l.L] += b3_popGloss(cx, cy, l.s);
-    if (l.L && li % 3 === 0) { var bw = b3_bow(cx, cy + l.s * 1.12, l.s * 0.7); bowR += bw.ribbon; bowK += bw.knot; } if (dk) add(far, 'd', circ(cx, cy, l.s * 2.2), 'rgba(255,150,220,0.28)'); });
-  var dcol = dk ? ['#D06AA8', '#5CB8B0', '#D8B45A'] : ['#F58EC0', '#7FD6CB', '#FFCF6B'];
-  if (ANIM) ANIM.gum = dk ? ['#9A4A8A', '#6A58B0', '#3F8C88'] : ['#F5A3C7', '#C6B2F7', '#9EDFD2'];
-  add(refl, 'd', sticks[0], dk ? '#D8C8E6' : '#FFFFFF'); add(refl, 'e', disc[0][0], dcol[0]); add(refl, 'f', disc[0][1], dcol[1]); add(refl, 'g', disc[0][2], dcol[2]); add(refl, 'i', sw[0], PC.sw); add(refl, 'j', shd[0], PC.sh); add(refl, 'k', gls[0], PC.gl);
-  add(mid, 'f', sticks[1], dk ? '#D8C8E6' : '#FFFFFF'); add(mid, 'g', disc[1][0] + disc[1][2], dcol[0]); add(mid, 'h', disc[1][1], dcol[1]); add(mid, 'i', stS[1], PC.st); add(mid, 'j', sw[1], PC.sw); add(mid, 'k', shd[1], PC.sh); add(mid, 'l', gls[1], PC.gl);
-  var gum = ['', '', ''], sug = '';
-  spread(0, hz + H * 0.24, W, H * 0.8 - hz, ph ? 90 : 120, 80, rnd, 1).forEach(function (c) { if (c.q > 0.5) return; var tt = 0, best = 1e9; for (var q = 0; q <= 1; q += 0.02) { var d = Math.abs(py(q) - c.y); if (d < best) { best = d; tt = q; } } if (Math.abs(c.x - px(tt)) < pw(tt) * 1.3) return; var r = (9 + c.r * 7) * u * (0.6 + (c.y - hz) / (H - hz)); gum[Math.floor(c.k * 3)] += 'M' + PT(c.x - r, c.y) + ' a' + n1(r) + ' ' + n1(r * 1.15) + ' 0 0 1 ' + n1(2 * r) + ' 0 Z '; sug += circ(c.x - r * 0.3, c.y - r * 0.7, r * 0.12) + circ(c.x + r * 0.25, c.y - r * 0.45, r * 0.1); });
-  add(near, 'a', gum[0], dk ? '#9A4A8A' : '#F5A3C7'); add(near, 'b', gum[1], dk ? '#6A58B0' : '#C6B2F7'); add(near, 'c', gum[2], dk ? '#3F8C88' : '#9EDFD2');
-  var cs = ['', '', ''], stp = '', hi = '', csh = '', pl = '', nsw = '', nst = '', bowNR = '', bowNK = '', spots = spotsC;
-  var cShadow = '';
-  spots.forEach(function (sp, i) { var cd = b3_candy(W * sp[0], H * sp[1], 28 * u * sp[2], (rnd() - 0.5) * 50), s0 = 28 * u * sp[2]; cShadow += ell(W * sp[0] + s0 * 0.12, H * sp[1] + s0 * 0.7, s0 * 1.45, s0 * 0.24); if (ANIM) (ANIM.spots = ANIM.spots || []).push({x: W * sp[0], y: H * sp[1], s: 28 * u * sp[2]}); cs[i % 3] += cd.body + cd.ends; stp += cd.stripe; hi += cd.hi; csh += cd.shade + cd.knot; pl += cd.pleat; if (dk) add(far, 'e', circ(W * sp[0], H * sp[1], 50 * sp[2] * u), 'rgba(200,140,255,0.3)'); });
-  var big = ph ? [[W + 20, H * 0.6, 58], [-24, H * 0.74, 50]] : [[W - 40, H * 0.5, 80], [W * 0.43, H * 0.66, 50]], bst = '', bsw = '';
-  big.forEach(function (b, i) { var r = b[2] * u; bst += rrect(b[0] - r * 0.08, b[1] + r * 0.97, r * 0.16, H, r * 0.08); nst += b2_polyA([[b[0] + r * 0.01, b[1] + r * 0.97], [b[0] + r * 0.08, b[1] + r * 0.97], [b[0] + r * 0.08, H + 10], [b[0] + r * 0.01, H + 10]]); cs[(i + 1) % 3] += circ(b[0], b[1], r);
-    var bw = b3_bow(b[0], b[1] + r * 1.1, r * 0.62); bowNR += bw.ribbon; bowNK += bw.knot;
-    if (ANIM) (ANIM.pops = ANIM.pops || []).push({x: b[0], y: b[1], r: r, i: i, sh: b3_popShade(0, 0, r), gl: b3_popGloss(0, 0, r)}); else { nsw += b3_swirl(b[0], b[1], r * 0.96, 4, i * 0.7); csh += b3_popShade(b[0], b[1], r); hi += b3_popGloss(b[0], b[1], r); } if (dk) add(far, 'f', circ(b[0], b[1], r * 2), 'rgba(255,140,210,0.3)'); });
-  // the wrapped candies rest on the meadow: a soft contact shadow under each (they used to hover with nothing under them)
-  add(mid, 'o', cShadow, dk ? 'rgba(10,0,20,0.32)' : 'rgba(120,70,130,0.16)');
-  add(near, 'd', cs[0], dk ? '#A070E0' : '#B58CF5'); add(near, 'e', cs[1], dk ? '#E0609E' : '#F37DB5'); add(near, 'f', cs[2], dk ? '#E6B84E' : '#F9C74F');
-  if (ANIM) ANIM.popC = PC;
-  add(near, 'g', bst, dk ? '#F2E4F4' : '#FFFFFF');
-  // candy and lollipop details: stripes and swirls, shading, gloss, stick shade, ribbon bows
-  add(near, 'i', stp + nsw, PC.sw); add(near, 'j', csh, PC.sh); add(near, 'k', hi, PC.gl); add(near, 'l', nst, PC.st);
-  add(near, 'm', bowNR, PC.rib); add(near, 'n', bowNK, PC.knot); add(mid, 'm', bowR, PC.rib); add(mid, 'n', bowK, PC.knot);
-  stk(near, 's', pl, PC.pleat, 1.3 * u);
-  return b3_out({sky: sky, far: far, refl: refl, mid: mid, near: near});
+  var sts = [], si = 0; for (t = 0.03; t < 0.95; si++) { k = pw(t) / (ph ? 110 : 180); var rx = 36 * k * (ph ? 1.05 : 1.12) * Math.min(1, H / 760), jx = (rnd() - 0.5) * pw(t) * 0.16; sts.unshift({x: px(t) + jx, y: py(t), rx: rx, ry: rx * 0.37, c: [0, 1, 2, 3, 0, 2, 4, 1, 3, 2][si % 10]}); if (ANIM) ANIM.stones.push({x: px(t) + jx, y: py(t), rx: rx, ry: rx * 0.37}); t += Math.max(0.055 * (1 - t * 0.55) * (ph ? 1.2 : 1), rx * 0.96 / ((H + 10 - pEnd) * 0.75 * Math.pow(t, -0.25))) * (0.96 + rnd() * 0.1); }
+  sts.forEach(function (s, i) { var c = C[cols[s.c]], th = s.rx * 0.13; q_p(mid, ell(s.x + s.rx * 0.08, s.y + th * 1.5, s.rx * 1.08, s.ry * 1.05), dk ? '#2A1640' : '#B98A5C', 'opacity="0.4"'); q_p(mid, ell(s.x, s.y + th, s.rx, s.ry), c[2]); q_p(mid, ell(s.x, s.y, s.rx, s.ry), q_lin(mid, s.x - s.rx, s.y - s.ry, s.x + s.rx, s.y + s.ry, [[0, c[0]], [0.5, c[1]], [1, c[1]]])); if (s.rx < 6.5) return;
+    q_g(mid, 'transform="translate(' + n1(s.x) + ' ' + n1(s.y) + ') scale(1 0.37)"', function () { if (s.c === 0 || s.c === 3) q_p(mid, candy_swirl(0, 0, s.rx * 0.9, s.rx < 16 ? 5 : 7, i, 1.7, 0.5), dk ? '#F0E0F4' : '#FFFFFF', 'opacity="0.88"'); else if (s.c === 2) { var w = ''; for (var j = 0; j < 8; j++) { var a = i + j * 0.785; w += poly([[Math.cos(a) * s.rx * 0.14, Math.sin(a) * s.rx * 0.14], [Math.cos(a - 0.3) * s.rx * 0.74, Math.sin(a - 0.3) * s.rx * 0.74], [Math.cos(a) * s.rx * 0.8, Math.sin(a) * s.rx * 0.8], [Math.cos(a + 0.3) * s.rx * 0.74, Math.sin(a + 0.3) * s.rx * 0.74]]); } q_p(mid, circ(0, 0, s.rx * 0.87), dk ? '#F0E0C8' : '#FFFBEA'); q_p(mid, w, c[1]); } else q_k(mid, circ(0, 0, s.rx * 0.68) + circ(0, 0, s.rx * 0.34), dk ? '#F0E0F4' : '#FFFFFF', n1(s.rx * 0.1), 'opacity="0.8"'); });
+    q_k(mid, 'M' + PT(s.x - s.rx * 0.74, s.y - s.ry * 0.3) + 'Q' + PT(s.x - s.rx * 0.5, s.y - s.ry * 0.84) + ' ' + PT(s.x - s.rx * 0.02, s.y - s.ry * 0.86), '#FFFFFF', n1(Math.max(0.6, s.rx * 0.07)), 'opacity="' + (dk ? 0.5 : 0.95) + '"'); });
+  // sugar pearls and small sweets strewn along its edges
+  var eb = {}, es = '', eh = ''; [-1, 1].forEach(function (m) { for (t = 0.01; t < 0.93; ) { k = pw(t) / (ph ? 110 : 180); var r = (2.6 + rnd() * rnd() * 7) * (0.25 + k) * (ph ? 0.8 : 1), ex = px(t) + m * (pw(t) + r * (0.2 + rnd() * 0.9)), ey = py(t) + rnd() * 3, ck = rnd() < 0.3 ? 'cream' : cols[Math.floor(rnd() * 6)]; if (rnd() < 0.5) { es += ell(ex + r * 0.4, ey + r * 0.62, r * 1.2, r * 0.42); eb[ck] = (eb[ck] || '') + circ(ex, ey, r); eh += circ(ex - r * 0.34, ey - r * 0.36, r * 0.24); } t += (0.014 + rnd() * 0.028) * (0.5 + t * 0.9); } }); q_p(mid, es, sh); for (i in eb) q_p(mid, eb[i], q_lin(mid, 0, 0, 0, 1, [[0, C[i][1]], [1, C[i][1]]])); q_p(mid, eh, '#FFFFFF', 'opacity="' + (dk ? 0.55 : 0.9) + '"');
+  // piped sugar flowers on short stems, in little groups
+  function flowers(L, x, y, n, s) { var st = '', pt = '', p2 = '', ce = ''; for (var i = 0; i < n; i++) { var fx = x + (i - n / 2 + rnd() * 0.6) * s * 2.4, fy = y - s * (2.4 + rnd() * 2.6), j, a0 = rnd() * 6; st += 'M' + PT(fx + (rnd() - 0.5) * s, y + rnd() * s * 0.8) + 'Q' + PT(fx + (rnd() - 0.5) * s, (fy + y) / 2) + ' ' + PT(fx, fy); for (j = 0; j < 5; j++) { var a = a0 + j * 1.257, e = circ(fx + Math.cos(a) * s * 0.62, fy + Math.sin(a) * s * 0.56, s * 0.48); if (i % 2) pt += e; else p2 += e; } ce += circ(fx, fy, s * 0.36); } q_k(L, st, dk ? '#4C7E90' : '#62B79C', n1(Math.max(0.8, s * 0.22))); q_p(L, pt, C.pink[0]); q_p(L, p2, dk ? '#DCCBEE' : '#FFFFFF'); q_p(L, ce, C.lemon[1]); }
+  // what stands on the meadow, back to front. [kind, x (under 0: from the right edge), y, size, colour, more]
+  var K = ph ? [['F', 48, 0.735, 118, 'pink'], ['C', 104, 0.742, 74, 'mint', 1], ['G', 22, 0.75, 13, 'lilac'], ['L', -84, 0.732, 104, 'pink', -1], ['w', -124, 0.752, 10, 'lemon', 0, 8], ['f', 124, 0.79, 3, 3.2], ['B', 36, 0.905, 33, 'lemon', 0.725], ['w', 104, 0.842, 14, 'lilac', 1, -8], ['G', 74, 0.915, 14, 'coral'], ['G', 12, 0.925, 17, 'mint'], ['B', -42, 0.86, 43, 'pink', 0.64], ['G', -14, 0.868, 18, 'lilac'], ['G', -74, 0.872, 13, 'lemon'], ['f', -28, 0.905, 4, 3.6], ['W', -40, 0.965, 20, 'sky', 0, -12], ['W', 58, 0.98, 22, 'pink', 0, 10]]
+    : [['F', 0.215, 0.725, 158, 'pink'], ['C', 0.262, 0.74, 104, 'mint', 1], ['G', 0.178, 0.735, 17, 'lemon'], ['w', 0.335, 0.72, 15, 'lilac', 0, -8], ['f', 0.4, 0.75, 4, 3.6], ['L', 0.497, 0.752, 146, 'pink', 1], ['G', 0.476, 0.765, 13, 'coral'], ['F', -148, 0.715, 146, 'sky'], ['C', -226, 0.7, 92, 'pink', -1], ['w', -262, 0.725, 17, 'coral', 1, 10], ['C', 0.018, 0.83, 112, 'pink', 1], ['w', 0.405, 0.885, 26, 'lilac', 0, 10], ['G', 0.36, 0.895, 17, 'mint'], ['f', 0.3, 0.86, 5, 4.6], ['B', 0.088, 0.93, 58, 'lemon', 0.62], ['G', 0.142, 0.945, 25, 'pink'], ['G', 0.168, 0.968, 16, 'lilac'], ['G', 0.034, 0.975, 34, 'mint'], ['w', 0.245, 0.965, 33, 'coral', 2, -10], ['f', -236, 0.86, 4, 4.8], ['B', -74, 0.94, 82, 'pink', 0.5], ['G', -138, 0.955, 27, 'lemon'], ['G', -24, 0.965, 36, 'lilac'], ['w', -204, 0.955, 31, 'mint', 0, 12], ['G', -168, 0.985, 15, 'coral']];
+  K.sort(function (a, b) { return a[2] - b[2]; }); var pn = 0;
+  K.forEach(function (o) { var k = o[0], x = o[1] < 0 ? W + o[1] : o[1] < 1 ? o[1] * W : o[1], y = o[2] * H, L = o[2] < 0.8 ? mid : near, c = C[o[4]], sz = k === 'w' || k === 'W' ? o[3] * 1.9 : k === 'G' ? o[3] * 1.2 : k === 'f' ? 22 : 16;
+    // nothing stands on the path, and the lamp hangs beside it
+    if (k === 'L' && o[5] > 0) { t = tAt(y - o[3] * 0.6); x = Math.min(x, px(t) - pw(t) - o[3] * 0.44); } if (!offPath(x, y, sz)) { t = tAt(y); x = px(t) + (x < px(t) ? -1 : 1) * (pw(t) + sz + 2); }
+    if (k === 'F') candy_floss(L, x, y, o[3], rnd, c, C.cream, sh, dk); else if (k === 'C') candy_cane(L, x, y, o[3], o[5], c, {dk: dk, sh: sh, lean: 0.03 * o[5]}); else if (k === 'L') { if (dk) q_glow(L, x + o[5] * o[3] * 0.3, y + 4, o[3] * 0.62, '#FFD98A', 0.3, 0.3); candy_cane(L, x, y, o[3], o[5], c, {dk: dk, sh: sh, lamp: 1, cap: C.mint[2]}); } else if (k === 'G') candy_drop(L, x, y, o[3], rnd, c, sh, dk); else if (k === 'f') flowers(L, x, y, o[3], o[4]); else if (k === 'w' || k === 'W') candy_wrap(L, x, y, o[3], o[6], rnd, c, o[5], sh, dk);
+    else { var r = o[3], cy = o[5] * H; candy_pop(L, x, cy, r, y, c, {dk: dk, sh: sh, n: 6, turn: 4.9, rot: pn * 0.7, spin: !!ANIM, bow: o[4] === 'pink' ? C.mint : C.pink}); if (ANIM) (ANIM.pops = ANIM.pops || []).push({x: x, y: cy, r: r, i: pn, c: c[2]}); pn++; } });
+  if (ANIM) ANIM.gum = ['pink', 'lilac', 'mint', 'coral'].map(function (k) { return C[k]; });
+  return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
 // 5. Bake Shop: a warm bakery with striped walls
@@ -16241,25 +16302,28 @@ ENGINES.mint = function (A, v, dk) {
 // 3. Candy Land
 ENGINES.candy = function (A, v, dk) {
   var W = v.bw, H = v.bh, u = A.u, spr = [], hops = [], glow = [];
-  var cols = dk ? ['#E07AB8', '#7AD0C8', '#E6C46A', '#B08CF0', '#F2E4F4'] : ['#F58EC0', '#7FD6CB', '#FFCF6B', '#B58CF5', '#FFFFFF'];
-  var ns = Math.round(Math.max(14, Math.min(40, W * H / 30000)));
-  function newS(p, first) { p.x = Math.random() * W; p.y = first ? Math.random() * H : -10; p.v = 14 + Math.random() * 12; p.c = cols[Math.floor(Math.random() * cols.length)]; p.a = Math.random() * 6.28; p.w = (Math.random() - 0.5) * 1.6; p.ph = Math.random() * 6.28; p.x0 = p.x; return p; }
+  var cols = dk ? ['#C86AA6', '#6ABDB6', '#D6B45E', '#9C7CDA', '#D8C8E2'] : ['#F58EC0', '#7FD6CB', '#FFCF6B', '#B58CF5', '#FFFFFF'];
+  var ns = Math.round(Math.max(12, Math.min(32, W * H / 36000)));
+  function newS(p, first) { p.x = Math.random() * W; p.y = first ? Math.random() * H : -10; p.v = 14 + Math.random() * 12; p.c = cols[Math.floor(Math.random() * cols.length)]; p.a = Math.random() * 6.28; p.w = (Math.random() - 0.5) * 1.6; p.ph = Math.random() * 6.28; p.x0 = p.x; p.z = 0.6 + Math.random() * 0.4; return p; }
   for (var i = 0; i < ns; i++) spr.push(newS({}, true));
-  var sp = new Path2D(rrect(-4.5 * u, -1.4 * u, 9 * u, 2.8 * u, 1.4 * u));
-  var PC = A.popC, pops = (A.pops || []).map(function (p) { return {x: p.x, y: p.y, path: new Path2D(b3_swirl(0, 0, p.r * 0.96, 4, p.i * 0.7)), sh: new Path2D(p.sh), gl: new Path2D(p.gl), dir: p.i ? -1 : 1}; });
+  var sp = new Path2D(rrect(-4 * u, -1.3 * u, 8 * u, 2.6 * u, 1.3 * u));
+  // the big lollipops: the swirl turns, the shade and the shine stay put
+  var pops = (A.pops || []).map(function (p) { return {x: p.x, y: p.y, r: p.r, c: p.c, path: new Path2D(candy_swirl(0, 0, p.r * 0.93, 6, p.i * 0.7, 4.9, 0.46)), sh: new Path2D(candy_swirl(0, 0, p.r * 0.93, 6, p.i * 0.7 + 0.09, 4.9, 0.52)), gl: new Path2D(candy_shine(0, 0, p.r)), dir: p.i ? -1 : 1}; });
   var stones = A.stones.slice().reverse(), path = [];
   for (i = Math.floor(stones.length * 0.4); i < stones.length; i++) path.push(i);
   if (path[path.length - 1] !== stones.length - 1) path.push(stones.length - 1);
-  var gum = new Path2D('M-1 0 a1 1.15 0 0 1 2 0 Z'), sugar = new Path2D(circ(-0.3, -0.7, 0.12) + circ(0.25, -0.45, 0.1) + circ(0.05, -0.95, 0.09) + circ(-0.55, -0.3, 0.09));
+  var gum = new Path2D('M-1 -0.12C-0.97 -0.76 -0.6 -1.24 -0.03 -1.24C0.6 -1.24 0.96 -0.74 1 -0.12C1.02 0.16 -1.02 0.16 -1 -0.12Z'), sugar = new Path2D(), sr = SR(7);
+  for (i = 0; i < 34; i++) { var sv = Math.pow(sr(), 0.8), su = (sr() * 2 - 1) * Math.sqrt(1 - Math.pow(sv, 2.2)) * 0.92, sz = 0.026 + sr() * 0.026; sugar.rect(su - sz, 0.02 - sv * 1.17, sz * 2, sz * 1.8); }
   var HOP = 0.34;
   function hopPos(g, k) {
     var n = path.length, fk = (k - 0.35) / HOP;
-    if (k < 0.35) { var s0 = stones[path[0]]; return {x: s0.x, y: s0.y, r: 11 * u + s0.rx * 0.55, lift: 0, grow: b3_ease(k / 0.35), land: -1}; }
+    if (k < 0) return {x: stones[path[0]].x, y: stones[path[0]].y, r: 0, lift: 0, grow: 0, land: -1};
+    if (k < 0.35) { var s0 = stones[path[0]]; return {x: s0.x, y: s0.y, r: 9 * u + s0.rx * 0.5, lift: 0, grow: b3_ease(k / 0.35), land: -1}; }
     var i = Math.floor(fk), q = fk - i;
     var a = stones[path[Math.min(i, n - 1)]], b = i + 1 < n ? stones[path[i + 1]] : {x: a.x + (a.x - stones[path[n - 2]].x), y: H + a.rx * 3, rx: a.rx * 1.4};
     if (i >= n) return null;
-    var r = 11 * u + lerp(a.rx, b.rx, q) * 0.55;
-    return {x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q), r: r, lift: Math.sin(q * Math.PI) * r * 2.8, grow: 1, q: q, land: i};
+    var r = 9 * u + lerp(a.rx, b.rx, q) * 0.5;
+    return {x: lerp(a.x, b.x, q), y: lerp(a.y, b.y, q), r: r, lift: Math.sin(q * Math.PI) * r * 2.6, grow: 1, q: q, land: i};
   }
   return {
     step: function (dt, t, f) {
@@ -16269,18 +16333,19 @@ ENGINES.candy = function (A, v, dk) {
       glow.forEach(function (gl) { gl.k += dt; }); glow = glow.filter(function (gl) { return gl.k < 1.2; });
     },
     draw: function (ca, cb, t, f) {
-
-      glow.forEach(function (gl) { var a = Math.sin(Math.min(1, gl.k / 1.2) * Math.PI) * (dk ? 0.6 : 0.8), s = gl.s; ca.fillStyle = dk ? 'rgba(255,220,250,' + a + ')' : 'rgba(255,255,255,' + a + ')'; ca.beginPath(); ca.ellipse(s.x, s.y, s.rx * 1.25, s.ry * 1.35, 0, 0, 7); ca.fill(); });
-      hops.forEach(function (g) { var P = hopPos(g, g.k); if (!P) return; var r = P.r * P.grow, sq = 0, ca0 = ca;
-        (A.spots || []).forEach(function (s) { if (Math.abs(P.x - s.x) < s.s * 1.7 + r && P.y - P.lift - r * 1.2 < s.y + s.s * 0.8 && P.y > s.y - s.s) { if (P.y > s.y + s.s * 0.72) ca = cb; } });
+      // a stone lights up where a gumdrop has just landed on it
+      glow.forEach(function (gl) { var a = Math.sin(Math.min(1, gl.k / 1.2) * Math.PI) * (dk ? 0.45 : 0.6), s = gl.s; ca.fillStyle = dk ? 'rgba(255,220,250,' + a + ')' : 'rgba(255,255,255,' + a + ')'; ca.beginPath(); ca.ellipse(s.x, s.y, s.rx, s.ry, 0, 0, 7); ca.fill(); });
+      hops.slice().sort(function (a, b) { return a.k - b.k; }).forEach(function (g) { var P = hopPos(g, g.k); if (!P || P.grow <= 0) return; var r = P.r * P.grow, sq = 0;
         if (P.q !== undefined) sq = P.q < 0.12 ? (0.12 - P.q) / 0.12 : (P.q > 0.9 ? (P.q - 0.9) / 0.1 : 0);
         if (P.grow < 1) sq = 0;
-        ca.fillStyle = dk ? 'rgba(10,0,20,0.3)' : 'rgba(150,80,140,0.18)'; ca.beginPath(); ca.ellipse(P.x, P.y, r * (1.05 - P.lift / (P.r * 6)), r * 0.3, 0, 0, 7); ca.fill();
+        ca.fillStyle = dk ? 'rgba(10,0,20,0.36)' : 'rgba(120,70,110,0.24)'; ca.beginPath(); ca.ellipse(P.x + r * 0.15, P.y, r * (1.1 - P.lift / (P.r * 6)), r * 0.26, 0, 0, 7); ca.fill();
         ca.save(); ca.translate(P.x, P.y - P.lift); ca.scale(r * (1 + 0.22 * sq), r * (1 - 0.25 * sq + 0.08 * (P.lift > 0 ? Math.min(1, P.lift / r) : 0)));
-        ca.fillStyle = g.c; ca.fill(gum); ca.fillStyle = 'rgba(255,255,255,0.75)'; ca.fill(sugar); ca.restore(); ca = ca0; });
-      spr.forEach(function (p) { var low = (v.desk && p.x < W * 0.45 && p.y < H * 0.47) ? 0.4 : 0.9; cb.globalAlpha = low; cb.save(); cb.translate(p.x, p.y); cb.rotate(p.a); cb.fillStyle = p.c; cb.fill(sp); cb.restore(); });
+        var gr = ca.createLinearGradient(-0.7, -1.2, 0.7, 0); gr.addColorStop(0, g.c[0]); gr.addColorStop(0.45, g.c[1]); gr.addColorStop(1, g.c[2]); ca.fillStyle = gr; ca.fill(gum); ca.fillStyle = dk ? 'rgba(255,255,255,0.65)' : 'rgba(255,255,255,0.9)'; ca.fill(sugar); ca.restore(); });
+      pops.forEach(function (p) { cb.save(); cb.translate(p.x, p.y); cb.save(); cb.rotate(t * 0.35 * f.s * p.dir); cb.fillStyle = p.c; cb.globalAlpha = 0.4; cb.fill(p.sh); cb.fillStyle = dk ? '#F4E4F6' : '#FFFFFF'; cb.globalAlpha = dk ? 0.82 : 0.93; cb.fill(p.path); cb.restore();
+        var g = cb.createRadialGradient(-p.r * 0.3, -p.r * 0.36, 0, -p.r * 0.3, -p.r * 0.36, p.r * 1.42), k = dk ? '18,4,30' : '90,20,80'; g.addColorStop(0, 'rgba(' + k + ',0)'); g.addColorStop(0.6, 'rgba(' + k + ',0)'); g.addColorStop(1, 'rgba(' + k + ',' + (dk ? 0.55 : 0.34) + ')'); cb.fillStyle = g; cb.beginPath(); cb.arc(0, 0, p.r, 0, 7); cb.fill();
+        cb.strokeStyle = 'rgba(255,255,255,' + (dk ? 0.5 : 0.8) + ')'; cb.lineWidth = p.r * 0.1; cb.lineCap = 'round'; cb.stroke(p.gl); cb.restore(); });
+      spr.forEach(function (p) { var low = (v.desk && p.x < W * 0.45 && p.y < H * 0.47) ? 0.4 : 0.85; cb.globalAlpha = low * p.z; cb.save(); cb.translate(p.x, p.y); cb.rotate(p.a); cb.fillStyle = p.c; cb.fill(sp); cb.restore(); });
       cb.globalAlpha = 1;
-      pops.forEach(function (p) { cb.save(); cb.translate(p.x, p.y); cb.save(); cb.rotate(t * 0.35 * f.s * p.dir); cb.fillStyle = PC.sw; cb.fill(p.path); cb.restore(); cb.fillStyle = PC.sh; cb.fill(p.sh); cb.fillStyle = PC.gl; cb.fill(p.gl); cb.restore(); });
     },
     finish: function () { if (hops.length >= 3) return; hops.push({k: hops.length ? -0.5 * hops.length : 0, c: A.gum[Math.floor(Math.random() * A.gum.length)]}); }
   };
