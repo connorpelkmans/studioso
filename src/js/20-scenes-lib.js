@@ -2378,7 +2378,7 @@ function bokeh_soft(L, p, w0, w1, b, c, a) { var N = 8, j, t = p[p.length - 1], 
 SCENES.bokeh = function (W, H, dk, rnd) {
   var ph = H > W, far = Lay(0), refl = Lay(ph ? 5 : 7), mid = Lay(0), near = Lay(0), r = SR(90210), U = ph ? 0.72 : 1, i;
   var sky = dk ? 'linear-gradient(180deg,#100F29 0%,#1C1A44 26%,#35285F 46%,#4E335F 56%,#33264F 66%,#1C1838 82%,#121026 100%)' : 'linear-gradient(180deg,#A9B1E3 0%,#BAB9E7 26%,#D8C2E2 44%,#F3CFCB 56%,#D3B9DB 66%,#ADA5D7 82%,#9793CA 100%)';
-  var cols = dk ? ['#FFB648', '#FF8F66', '#FF6FA6', '#FFE3B4', '#7F8CFF', '#B583FF'] : ['#FFECBC', '#FFDCC4', '#FFCFE2', '#FFFAF0', '#E2E8FF', '#F2E4FF'];
+  var cols = dk ? ['#FFB648', '#FF8F66', '#FF6FA6', '#FFE3B4', '#7F8CFF', '#B583FF'] : ['#FFDC86', '#FFBE9C', '#FF9FC8', '#FFF0CC', '#9FD2FA', '#D9B4FF'];
   // what stands behind, so far out of focus that only fields of color are left of it
   function fog(x, y, rx, c, a, ky) { q_glow(far, W * x, H * y, W * rx, c, a, ky); }
   (ph ? (dk ? [[0, 0.04, 0.95, '#0B0A1E', 0.9, 1.1], [1.05, 0.1, 0.8, '#0E0B26', 0.85, 1.3], [0.62, 0.55, 0.95, '#E07A6A', 0.5, 0.42], [0.66, 0.55, 0.45, '#FFB27A', 0.42, 0.4], [0.1, 0.52, 0.6, '#A04E9A', 0.4, 0.6], [0.3, 0.3, 0.8, '#3E3A8E', 0.45, 0.7], [0.1, 0.78, 0.9, '#120F28', 0.7, 0.6], [0.95, 0.8, 0.8, '#3D2A66', 0.5, 0.5], [0.12, 0.07, 0.55, '#C8743C', 0.3, 0.9], [0.98, 0.14, 0.45, '#A04A96', 0.32, 1.1]] : [[0, 0.03, 0.95, '#8C8ACB', 0.8, 1.1], [1.05, 0.1, 0.8, '#9A8ECD', 0.75, 1.3], [0.62, 0.55, 0.95, '#FCD3BC', 0.95, 0.42], [0.66, 0.56, 0.42, '#FFE6CC', 0.8, 0.4], [0.1, 0.5, 0.6, '#F3BBD2', 0.55, 0.6], [0.3, 0.3, 0.8, '#B9B8EC', 0.5, 0.7], [0.1, 0.78, 0.9, '#9E97D0', 0.6, 0.6], [0.95, 0.8, 0.8, '#C6A9D8', 0.5, 0.5]])
