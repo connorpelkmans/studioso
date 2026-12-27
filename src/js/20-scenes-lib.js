@@ -1652,10 +1652,10 @@ function cafe_house(L, x, w, top, base, s, o, T, dk, r) { var x1 = x + w, shop =
 }
 SCENES.cafe = function (W, H, dk, rnd) {
   var ph = H > W, u = ph ? 0.8 : 1, ct = H * (ph ? 0.73 : 0.75), cs = 24 * u, cu = ph ? 0.95 : 1.3, still = !ANIM && !ph && H < 700, Q = cafe_oval, qr = SR(5521), i, x, y;
-  var far = Lay(0), refl = Lay(0), mid = Lay(0), near = Lay(0);
+  var far = Lay(ph ? 1.5 : 2.1), refl = Lay(0), mid = Lay(0), near = Lay(0);
   var sky = dk ? 'linear-gradient(180deg,#2A1D16 0%,#33241B 60%,#2A1D15 100%)' : 'linear-gradient(180deg,#E9DAC3 0%,#F4EADB 55%,#EBDDC8 100%)';
   var TI = cafe_tone(dk ? [0.62, 0.54, 0.5] : null), TL = cafe_tone(dk ? [0.8, 0.7, 0.6] : null), TN = cafe_tone([0.34, 0.36, 0.56]), TV = dk ? TN : function (c) { return mix(c, '#EEF3F2', 0.2); };
-  var wx0 = ph ? 12 : W * 0.03, wx1 = ph ? W - 12 : W * 0.975, wy0 = H * (ph ? 0.29 : 0.05), wy1 = ct, ww = wx1 - wx0, wh = wy1 - wy0, s = ph ? 0.82 : still ? 0.8 : 1, base = wy1 - 42 * u, wc = rect(wx0, wy0, ww, wh);
+  var wx0 = ph ? 12 : W * 0.03, wx1 = ph ? W - 12 : W * 0.975, wy0 = H * (ph ? 0.29 : 0.05), wy1 = ct, ww = wx1 - wx0, wh = wy1 - wy0, s = ph ? 0.82 : still ? 0.8 : 1, base = wy1 - 42 * u, wc = rect(wx0 - 9, wy0 - 9, ww + 18, wh + 9);
   // ---- the street outside ----
   q_clip(far, wc, function () {
     q_p(far, wc, q_lin(far, 0, wy0, 0, wy1, dk ? [[0, '#151C40'], [0.5, '#2A3164'], [1, '#4A4478']] : [[0, '#A8D3EA'], [0.45, '#D8ECF3'], [1, '#FBF1DF']]));
@@ -1668,7 +1668,7 @@ SCENES.cafe = function (W, H, dk, rnd) {
     for (i = 0; i < ord.length && (sum < ww * 0.97 || i < 2); i++) sum += HS[ord[i]].k * s; fit = Math.max(0.86, Math.min(1.3, (ww + 14) / sum)); hx = wx0 - 7; var hsc = ph ? 1 : Math.min(1.12, wh / 560), nH = i;
     for (i = 0; i < nH; i++) { var h = HS[ord[i]]; cafe_house(far, hx, h.k * s * fit, base - h.h * s * hsc, base, s, h, TV, dk, qr); hx += h.k * s * fit; }
     // light haze over the row, so it stays behind the room
-    if (!dk) q_p(far, rect(wx0, wy0, ww, wh), q_lin(far, 0, base - 260 * s, 0, base, [[0, '#FFF6E6', 0.02], [1, '#FFF6E6', 0.2]]));
+    if (!dk) q_p(far, wc, q_lin(far, 0, base - 260 * s, 0, base, [[0, '#FFF6E6', 0.02], [1, '#FFF6E6', 0.2]]));
     // pavement, kerb and road
     q_p(far, rect(wx0 - 2, base, ww + 4, 12 * u), TV('#D9CDBE')); var pv = ''; for (x = wx0 + 10; x < wx1; x += 34 * u) pv += poly([[x, base], [x + 1.2, base], [x - 5, base + 12 * u], [x - 6.2, base + 12 * u]]); q_p(far, pv, TV('#B9AB9C')); q_p(far, rect(wx0 - 2, base + 12 * u, ww + 4, 4 * u), TV('#F1E8DC')); q_p(far, rect(wx0 - 2, base + 16 * u, ww + 4, 40), TV('#8E8B94')); q_p(far, rect(wx0 - 2, base + 16 * u, ww + 4, 3 * u), 'rgba(30,25,45,0.22)');
     if (dk) for (i = 0; i < (ph ? 2 : 6); i++) q_p(far, Q(wx0 + ww * (i + 0.5) / (ph ? 2 : 6), base + 9 * u, 70 * u, 7 * u), '#FFC478', 'opacity="0.2"');
