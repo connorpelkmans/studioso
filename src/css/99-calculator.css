@@ -285,7 +285,7 @@
 .cx-grip:focus-visible{outline:2px solid var(--brand2,#f0a33a);outline-offset:1px}
 @media (max-width:639px){ .cx-grip{display:none} }
 /* Drawn calculators (data-cxart; ART in 99-calculator-skins.js): the art comes in as --a-<part>. Everything drawn stays off the
-   lettering: the edge and the foot are in the margins, the frieze has a strip of its own, the cuts in the keys keep to their rims. */
+   lettering: the edge and the foot are in the margins, the frieze (only the three Founder and Early Supporter themes have one: data-cxart=strip) has a strip of its own, the cuts in the keys keep to their rims. */
 /* The rim and the frame are rings: the tiles of a border image can leave a hairline along their inner edge at some zoom levels, so all inside is cut away */
 .cx[data-cxart] .cx-body{border-radius:30px;padding-bottom:28px;border-color:transparent}
 .cx[data-cxart] .cx-body::before{content:"";position:absolute;inset:-1px;border:12px solid transparent;border-image:var(--a-rim,none) 30/30px round;border-radius:30px;pointer-events:none;clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,13px 29px,29px 13px,calc(100% - 29px) 13px,calc(100% - 13px) 29px,calc(100% - 13px) calc(100% - 29px),calc(100% - 29px) calc(100% - 13px),29px calc(100% - 13px),13px calc(100% - 29px),13px 29px)}
@@ -294,9 +294,10 @@
 .cx[data-cxart] .cx-brand{letter-spacing:.11em}
 .cx[data-cxart][data-cxskin=japan] .cx-brand{white-space:nowrap}
 .cx[data-cxart][data-cxskin=japan] .cx-brand::after{margin-left:6px}
-.cx[data-cxart] .cx-lcd{margin-bottom:38px;padding:4px 9px 6px;border:8px solid transparent;background:var(--a-lcd,none) 0 100%/auto 58% no-repeat padding-box,linear-gradient(180deg,var(--lcd1),var(--lcd2)) padding-box;box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 2px 6px rgba(0,0,0,.35)}
+.cx[data-cxart] .cx-lcd{margin-bottom:14px;padding:4px 9px 6px;border:8px solid transparent;background:var(--a-lcd,none) 0 100%/auto 58% no-repeat padding-box,linear-gradient(180deg,var(--lcd1),var(--lcd2)) padding-box;box-shadow:0 2px 4px rgba(0,0,0,.3),inset 0 2px 6px rgba(0,0,0,.35)}
 .cx[data-cxart] .cx-lcd::before{content:"";position:absolute;inset:-8px;border:8px solid transparent;border-image:var(--a-frame,none) 20/20px round;pointer-events:none;clip-path:polygon(evenodd,0 0,100% 0,100% 100%,0 100%,0 0,9px 19px,19px 9px,calc(100% - 19px) 9px,calc(100% - 9px) 19px,calc(100% - 9px) calc(100% - 19px),calc(100% - 19px) calc(100% - 9px),19px calc(100% - 9px),9px calc(100% - 19px),9px 19px)}
-.cx[data-cxart] .cx-lcd::after{content:"";position:absolute;left:-8px;right:-8px;top:calc(100% + 12px);aspect-ratio:314/30;background:var(--a-frieze,none) center/100% 100% no-repeat;pointer-events:none}
+.cx[data-cxart=strip] .cx-lcd{margin-bottom:38px}
+.cx[data-cxart=strip] .cx-lcd::after{content:"";position:absolute;left:-8px;right:-8px;top:calc(100% + 12px);aspect-ratio:314/30;background:var(--a-frieze,none) center/100% 100% no-repeat;pointer-events:none}
 .cx[data-cxart] .cx-f .cx-k:not(.k-shift) button{background:var(--a-fn,none) center/100% 100% no-repeat,linear-gradient(180deg,var(--fn1),var(--fn2))}
 .cx[data-cxart] .cx-f .k-mode button,.cx[data-cxart] .cx-f .k-nav button{background:var(--a-fn,none) center/100% 100% no-repeat,linear-gradient(180deg,var(--md1),var(--md2))}
 .cx[data-cxart] .cx-n .k-num button{background:var(--a-nm,none) center/100% 100% no-repeat,linear-gradient(180deg,var(--nm1),var(--nm2))}
@@ -306,4 +307,4 @@
 .cx[data-cxart] .cx-n .k-eq button{background:var(--a-eq,none) center/100% 100% no-repeat,linear-gradient(180deg,var(--eq1),var(--eq2))}
 .cx[data-cxart] .cx-grip{right:calc(14px * var(--cx-k,1));bottom:calc(12px * var(--cx-k,1));width:16px;height:16px;opacity:.85}
 @media (min-width:640px){.cx[data-cxart] .cx-body{padding-bottom:max(28px,calc(12px + 17px / var(--cx-k,1)))}}
-@media (max-width:639px) and (max-height:700px){.cx[data-cxart] .cx-lcd{margin-bottom:14px}.cx[data-cxart] .cx-lcd::after{display:none}.cx[data-cxart] .cx-body{padding-bottom:16px}.cx[data-cxart] .cx-body::after{display:none}}
+@media (max-width:639px) and (max-height:700px){.cx[data-cxart] .cx-lcd{margin-bottom:14px}.cx[data-cxart=strip] .cx-lcd::after{display:none}.cx[data-cxart] .cx-body{padding-bottom:16px}.cx[data-cxart] .cx-body::after{display:none}}

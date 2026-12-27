@@ -118,7 +118,7 @@ function sceneBody(id, L = splitLib()){
   if (!L.ids.includes(id)) throw new Error("theme-packs: no scene " + id);
   const want = new Set(), q = [];
   const add = i => { if (i == null || want.has(i)) return; want.add(i); q.push(i); };
-  const core = ["k", "ANIM", "SCENES", "ENGINES", "UIC", "PAL", "setAnim", "buildScene", "buildSceneAt"].map(n => L.decl.get(n));
+  const core = ["k", "ANIM", "SCENES", "ENGINES", "UIC", "PAL", "setAnim", "PXS", "setScale", "hiK", "buildScene", "buildSceneAt"].map(n => L.decl.get(n));
   core.forEach(add);
   const themes = new Set([id]);
   const addTheme = t => { themes.add(t); L.st.forEach(s => { if ((s.table && s.key === t) || (s.expr && s.themes.has(t))) add(s.i); }); };
@@ -137,7 +137,7 @@ function sceneBody(id, L = splitLib()){
     if (s.decl[0] === "UIC" || s.decl[0] === "PAL") return tableOnly(s, keep);
     return s.text;
   });
-  return parts.join("\n") + "\nreturn {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, UIC: UIC};";
+  return parts.join("\n") + "\nreturn {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};";
 }
 // The aliases: theme ids that draw another theme's scene (SCENE_ALIAS in src/js/20-scenes.js)
 function aliases(){
@@ -266,7 +266,7 @@ function showcaseLib(){
     + "const SCN20 = (function () {\nvar libs = [" + parts.join(",\n") + "];\n"
     + "var SCENES = {}, ENGINES = {}, UIC = {}, owner = {};\n"
     + "libs.forEach(function (l, i) { var id = " + JSON.stringify(SHOWCASE) + "[i]; SCENES[id] = l.SCENES[id]; if (l.ENGINES[id]) ENGINES[id] = l.ENGINES[id]; if (l.UIC[id]) UIC[id] = l.UIC[id]; owner[id] = l; });\n"
-    + "return {SCENES: SCENES, ENGINES: ENGINES, UIC: UIC, setAnim: function (a) { libs.forEach(function (l) { l.setAnim(a); }); },\n"
+    + "return {SCENES: SCENES, ENGINES: ENGINES, UIC: UIC, setAnim: function (a) { libs.forEach(function (l) { l.setAnim(a); }); }, setScale: function (s) { libs.forEach(function (l) { l.setScale(s); }); },\n"
     + "  buildScene: function (t) { return owner[t].buildScene.apply(null, arguments); }, buildSceneAt: function (t) { return owner[t].buildSceneAt.apply(null, arguments); }};\n})();\n";
 }
 // website/assets/companions-data.js: only the companions the home page shows (data-comp="..." in website/index.html), and the free ones

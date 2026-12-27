@@ -89,7 +89,7 @@
   /* ---- end of completion animations ---- */
 
   MAJ_THEMES.push({
-    skin: {id: "mushrooms", name: "Mushroom Hollow", group: "ideas", desc: "A mossy glade full of toadstools, ferns and drifting spores.",
+    skin: {id: "mushrooms", name: "Mushroom Hollow", group: "newscenes", desc: "A mossy glade full of toadstools, ferns and drifting spores.",
       light: ["#F4F1E6", "rgba(184,67,47,.10)", "#FFFFFF", "#2A2418", "#6E6450", "#E3DCC8", "#EEE8D6", "#FBF9F2", "#B8432F", "#D2643C", "#FFFFFF", "#5A4430", "#4A3C28", "#E8DCC0", "#FFE7A0"],
       dark: ["#121A2E", "rgba(111,224,236,.08)", "#1A2440", "#ECF4FA", "#A6B6CC", "#2C3A58", "#222E4A", "#151E36", "#6FE0EC", "#9CC4FF", "#0E1A2A", "#2E5A78", "#0E1424", "#CFE6F0", "#2A5A68"],
       glow: ["linear-gradient(180deg,#CFE3C5,#EEF3DE 60%,#F2E6D8)", "linear-gradient(180deg,#141A2E,#22304A 60%,#3A3058)"],
@@ -99,7 +99,7 @@
     tag: "A mossy glade of breathing toadstools, uncurling ferns and a fairy ring that plays like a xylophone"
   });
   MAJ_THEMES.push({
-    skin: {id: "sunflowers", name: "Sunflower Field", group: "ideas", desc: "Rows of tall sunflowers rolling toward a red barn.",
+    skin: {id: "sunflowers", name: "Sunflower Field", group: "newscenes", desc: "Rows of tall sunflowers rolling toward a red barn.",
       light: ["#FBF7E8", "rgba(194,86,26,.10)", "#FFFFFF", "#2A2410", "#6A6248", "#EAE2C2", "#F3EDD4", "#FDFBF2", "#C2561A", "#E08A1A", "#FFFFFF", "#4A5A22", "#33531C", "#E2EBC8", "#FFE27A"],
       dark: ["#161838", "rgba(246,200,74,.08)", "#1E2148", "#F6F2E4", "#BAB4CC", "#30335E", "#262A54", "#191C40", "#F6C84A", "#FFE08A", "#1E1A0A", "#6A5A2A", "#10122C", "#E6E0C8", "#5A4A1A"],
       glow: ["linear-gradient(180deg,#9ED0F0,#D6ECF8 60%,#F8E7A6)", "linear-gradient(180deg,#1B2246,#2F2F5E 60%,#4C3E5A)"],
@@ -109,7 +109,7 @@
     tag: "Sunflowers that follow the sun across the sky toward a red barn, with bees, hay bales and a dirt road"
   });
   MAJ_THEMES.push({
-    skin: {id: "nighttrain", name: "Night Train", group: "ideas", desc: "A cozy train compartment with velvet seats facing each other, hills and towns sliding past the window.",
+    skin: {id: "nighttrain", name: "Night Train", group: "newscenes", desc: "A cozy train compartment with velvet seats facing each other, hills and towns sliding past the window.",
       light: ["#F8F2E8", "rgba(184,72,76,.10)", "#FFFFFF", "#2E2018", "#6E5E50", "#E8DCCB", "#F1E8DA", "#FCF9F4", "#B8484C", "#D06A4A", "#FFFFFF", "#5A3A2A", "#55331F", "#EAD8C4", "#FFE2A8"],
       dark: ["#1C1628", "rgba(255,194,122,.08)", "#261E34", "#F4EEF8", "#BDB0CC", "#3A2E48", "#30263E", "#211A2E", "#FFC27A", "#FFD9A0", "#2A1A0A", "#6A4A3A", "#140F1C", "#E6DCEC", "#5A3E22"],
       glow: ["linear-gradient(180deg,#B9D7EA,#EAF2EE 60%,#E7D2B8)", "linear-gradient(180deg,#141C33,#25304E 60%,#5B4A6A)"],
@@ -119,7 +119,7 @@
     tag: "A train compartment with velvet seats, luggage on the brass rack, a swaying table lamp and the countryside rushing past the window"
   });
   MAJ_THEMES.push({
-    skin: {id: "ramen", name: "Ramen Shop", group: "ideas", desc: "A late-night ramen counter with noren curtains and rain on the window.",
+    skin: {id: "ramen", name: "Ramen Shop", group: "newscenes", desc: "A late-night ramen counter with noren curtains and rain on the window.",
       light: ["#FBF3EA", "rgba(200,52,58,.10)", "#FFFFFF", "#2E1E16", "#6E5A4E", "#EDDCCC", "#F4E8DC", "#FDF9F4", "#C8343A", "#E0603A", "#FFFFFF", "#6A2A22", "#5E241C", "#F0D6C8", "#FFE2A0"],
       dark: ["#1E1620", "rgba(255,138,122,.08)", "#2A1E28", "#F8EEF0", "#C8B0B8", "#3E2C38", "#342630", "#241A24", "#FF8A7A", "#FFB08A", "#2A0E0A", "#6A3A3A", "#160F16", "#ECDCE0", "#5E2E22"],
       glow: ["linear-gradient(180deg,#F1DCC3,#F8EBDA 60%,#E7C9A8)", "linear-gradient(180deg,#1E1A2A,#3B2734 60%,#7A3E3A)"],

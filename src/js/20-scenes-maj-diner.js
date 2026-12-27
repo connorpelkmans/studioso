@@ -9,7 +9,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "diner", name: "Rock 'n' Roll Diner", group: "ideas", desc: "A 1950s diner with a glowing jukebox, teal stools and milkshakes on a checkerboard floor.",
+    skin: {id: "diner", name: "Rock 'n' Roll Diner", group: "newscenes", desc: "A 1950s diner with a glowing jukebox, teal stools and milkshakes on a checkerboard floor.",
       light: ["#F2FAF7", "rgba(214,63,122,.09)", "#FFFFFF", "#2A1E24", "#5E5860", "#D6E8E2", "#E6F2EE", "#FAFDFC", "#D63F7A", "#F07AA6", "#FFFFFF", "#8E2350", "#2A2A32", "#CDEDE4", "#FFE08A"],
       dark: ["#121A1E", "rgba(255,95,160,.08)", "#1A2428", "#F6F0F3", "#B6B0BA", "#2C3A3E", "#223034", "#162024", "#FF6FA8", "#FF9AC4", "#1A0E18", "#8A3A5A", "#0E1418", "#D6ECE8", "#6A4A22"],
       glow: ["linear-gradient(180deg,#F7EEDF,#F5A8C4 55%,#6ACFC9)", "linear-gradient(180deg,#14152A,#3E2034 55%,#1C5654)"],
