@@ -345,61 +345,75 @@ SCENES.sunset = function (W, H, dk, rnd) {
 };
 
 // 4. Galaxy: a soft Milky Way band across the sky, a ringed planet
-function b1_arc(cx, cy, rx, ry, deg, front) { var a = deg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a); return 'M' + PT(cx - rx * c, cy - rx * s) + ' A' + n1(rx) + ' ' + n1(ry) + ' ' + deg + ' 0 ' + (front ? 0 : 1) + ' ' + PT(cx + rx * c, cy + rx * s) + ' '; }
 // is (x, y) within pad of the ringed planet's outer ring ellipse (tilted -16 degrees)
 function b1_inRing(x, y, cx, cy, R, pad) { var t = -16 * Math.PI / 180, dx = x - cx, dy = y - cy, ex = dx * Math.cos(t) + dy * Math.sin(t), ey = -dx * Math.sin(t) + dy * Math.cos(t), a = R * 2.21 + pad, b = R * 0.63 + pad; return ex * ex / (a * a) + ey * ey / (b * b) < 1; }
+// one crater on a ball (cx, cy, PR), squashed toward the ball's edge: lit far wall, shaded near wall, floor. Light comes from the upper left
+function galaxy_crater(o, x, y, r, cx, cy, PR) { var dx = x - cx, dy = y - cy, d = Math.hypot(dx, dy), k = Math.max(0.16, Math.sqrt(Math.max(0, 1 - d * d / PR / PR))), an = Math.atan2(dy, dx) * 57.2958 + 90, e = r * 0.055; o.rim += galaxy_ell(x, y, r * 1.16, r * k * 1.16, an); o.lit += galaxy_ell(x + e, y + e * k, r, r * k, an); o.sh += galaxy_ell(x - e, y - e * k, r * 0.94, r * k * 0.93, an); o.fl += galaxy_ell(x + e * 1.4, y + (e * 1.4 + r * 0.06) * k, r * 0.72, r * k * 0.66, an); }
+function galaxy_ell(x, y, a, b, an) { var c = Math.cos(an / 57.2958) * a, s = Math.sin(an / 57.2958) * a, t = 'A' + n1(a) + ' ' + n1(b) + ' ' + n1(an) + ' 1 0 '; return 'M' + PT(x - c, y - s) + t + PT(x + c, y + s) + t + PT(x - c, y - s) + 'Z'; }
+// stars as round dots of a few sizes (a very short stroke with a round end stays round at any size)
+function galaxy_dots() { var o = {}; return {p: function (c, x, y, r) { var w = [0.5, 0.8, 1.15, 1.6].reduce(function (b, v) { return Math.abs(v - r) < Math.abs(b - r) ? v : b; }), k = c + '|' + w; o[k] = (o[k] || '') + 'M' + n1(x) + ' ' + n1(y) + 'h.01'; }, out: function (L, op) { Object.keys(o).forEach(function (k) { var q = k.split('|'); q_k(L, o[k], q[0], q[1] * 2, 'opacity="' + op(+q[1]) + '"'); }); }}; }
+// half of a flat ring from a0 to a1 times R (front: the near half), drawn round 0,0
+function galaxy_half(R, a0, a1, q, front) { var s = front ? 0 : 1, o = R * a1, i = R * a0; return 'M' + PT(-o, 0) + 'A' + n1(o) + ' ' + n1(o * q) + ' 0 0 ' + s + ' ' + PT(o, 0) + 'L' + PT(i, 0) + 'A' + n1(i) + ' ' + n1(i * q) + ' 0 0 ' + (1 - s) + ' ' + PT(-i, 0) + 'Z '; }
+var GALAXY_RINGS = [[1.3, 1.44, 3, 0.45], [1.47, 1.6, 1, 0.8], [1.6, 1.72, 0, 0.95], [1.72, 1.79, 2, 0.9], [1.79, 1.94, 0, 0.95], [1.94, 1.98, 1, 0.6], [2.05, 2.13, 2, 0.75], [2.13, 2.21, 1, 0.55]];
 SCENES.galaxy = function (W, H, dk, rnd) {
-  var ph = H > W, far = Lay(26), refl = Lay(10), mid = Lay(0.8), near = Lay(0);
+  var ph = H > W, far = Lay(ph ? 13 : 18), refl = Lay(ph ? 6 : 8.5), mid = Lay(0), near = Lay(0), r = SR(1977), i, k, x, y, p;
   var sky = dk ? 'radial-gradient(130% 100% at 65% 55%,#1E1552 0%,#110C36 50%,#0B0820 100%)' : 'radial-gradient(130% 100% at 65% 55%,#FFFFFF 0%,#F1EDFD 45%,#E1D9F8 100%)';
-  var A = ph ? [-40, H * 0.9] : [-40, H * 0.98], B = ph ? [W + 40, H * 0.3] : [W + 40, H * 0.02], dx = B[0] - A[0], dy = B[1] - A[1], dl = Math.hypot(dx, dy), u = [dx / dl, dy / dl], v = [-u[1], u[0]], bw = ph ? 120 : 150;
-  function onB(t, o) { return [A[0] + dx * t + v[0] * o, A[1] + dy * t + v[1] * o]; }
-  var cols = dk ? ['rgba(130,90,255,0.45)', 'rgba(230,110,200,0.32)', 'rgba(90,150,255,0.35)'] : ['rgba(160,135,255,0.42)', 'rgba(250,170,215,0.45)', 'rgba(150,200,255,0.45)'];
-  for (var i = 0; i < 14; i++) { var t = i / 13, p = onB(t, (rnd() - 0.5) * bw * 0.9), k = i % 3; add(far, 'abc'[k], ell(p[0], p[1], bw * (0.9 + rnd() * 0.9), bw * (0.5 + rnd() * 0.5)), cols[k]); }
-  spread(0, 0, W, H, 380, 380, rnd, 1).forEach(function (c) { if (c.q < 0.45) add(far, 'd', circ(c.x, c.y, 60 + c.r * 70), dk ? 'rgba(110,80,220,0.2)' : 'rgba(200,185,255,0.35)'); });
-  var dust = '', dust2 = '', core = '';
-  for (i = 0; i < (ph ? 380 : 620); i++) { var o = (rnd() + rnd() + rnd() - 1.5) * bw * 0.9, q = onB(rnd(), o); if (Math.abs(o) < bw * 0.35 && rnd() < 0.5) dust2 += circ(q[0], q[1], 0.6 + rnd() * 1.1); else dust += circ(q[0], q[1], 0.5 + rnd() * 0.9); }
-  for (i = 0; i < 18; i++) { var q2 = onB(i / 17 + (rnd() - 0.5) * 0.05, (rnd() - 0.5) * bw * 0.4); core += ell(q2[0], q2[1], 50 + rnd() * 40, 14 + rnd() * 12); }
-  add(refl, 'a', core, dk ? 'rgba(200,180,255,0.1)' : 'rgba(255,255,255,0.22)');
-  add(mid, 'a', dust, dk ? 'rgba(220,210,255,0.6)' : 'rgba(120,95,220,0.35)'); add(mid, 'b', dust2, dk ? 'rgba(255,240,250,0.85)' : 'rgba(150,110,240,0.55)');
-  var m = ph ? [W * 0.24, H * 0.75, 20] : [W * 0.93, H * 0.16, 26];
-  var st = '', st2 = '', sp1 = '', sp2 = '', glow = '';
-  var RINGD1 = '#C9A0E5', RINGD2 = '#8C75D5';
-  var rx0 = W * (ph ? 0.64 : 0.76), ry0 = H * (ph ? 0.6 : 0.5), R = ph ? 46 : 64, tilt = -16;
-  spread(0, 0, W, H, 46, 46, rnd, 1).forEach(function (c) { if (c.q < 0.5) st += circ(c.x, c.y, 0.7 + c.r * 1.2); else if (c.q < 0.56) st2 += circ(c.x, c.y, 1.6 + c.r); });
-  spread(0, 0, W, H, ph ? 110 : 150, ph ? 120 : 150, rnd, 1).forEach(function (c) { if (c.q < 0.4) { var r = 4 + c.r * 6; if (Math.hypot(c.x - m[0], c.y - m[1]) < m[2] + r + 6 || b1_inRing(c.x, c.y, rx0, ry0, R, r + 4)) return; if (ANIM) (ANIM.sparks = ANIM.sparks || []).push({x: c.x, y: c.y, r: r, pink: c.k >= 0.6}); else if (c.k < 0.6) sp1 += b1_star4(c.x, c.y, r); else sp2 += b1_star4(c.x, c.y, r); glow += circ(c.x, c.y, r * 1.6); } });
-  add(mid, 'c', st, dk ? 'rgba(255,255,255,0.8)' : 'rgba(107,78,230,0.35)'); add(mid, 'd', st2, dk ? '#FFE9B8' : 'rgba(214,120,190,0.5)');
-  add(far, 'e', glow, dk ? 'rgba(190,170,255,0.55)' : 'rgba(170,140,255,0.4)');
-  add(near, 'a', sp1, dk ? '#F4F0FF' : '#8C74F0'); add(near, 'b', sp2, dk ? '#FFD9F0' : '#E28AC6');
-  var cx0 = W * (ph ? 0.08 : 0.58), cy0 = ph ? H * 0.46 : H * 0.07, cs = ph ? 250 : 320, dip = [[0, 0.3], [0.18, 0.26], [0.33, 0.34], [0.47, 0.41], [0.53, 0.62], [0.76, 0.66], [0.8, 0.45], [0.47, 0.41]].map(function (p) { return [cx0 + p[0] * cs, cy0 + p[1] * cs * 0.7]; }), cd = '';
-  var cl = ''; for (i = 0; i < dip.length - 1; i++) { var e0 = dip[i], e1 = dip[i + 1], ll = Math.hypot(e1[0] - e0[0], e1[1] - e0[1]), nx = -(e1[1] - e0[1]) / ll * 0.6, ny = (e1[0] - e0[0]) / ll * 0.6; cl += poly([[e0[0] + nx, e0[1] + ny], [e1[0] + nx, e1[1] + ny], [e1[0] - nx, e1[1] - ny], [e0[0] - nx, e0[1] - ny]]); }
-  if (ANIM) { ANIM.dip = dip; ANIM.cs = cs; } else { add(mid, 'f', cl, dk ? 'rgba(200,190,255,0.4)' : 'rgba(107,78,230,0.3)');
-  dip.forEach(function (p) { cd += circ(p[0], p[1], 2.4); }); add(mid, 'e', cd, dk ? '#FFFFFF' : '#7A5EEA'); }
-  var PR = ph ? 430 : 720, pcx = ph ? W * 0.12 : W * 0.24, pcy = ph ? H + PR - 120 : H + PR - 150;
-  add(far, 'f', circ(pcx, pcy, PR + 36), dk ? 'rgba(157,134,255,0.6)' : 'rgba(157,134,255,0.45)');
-  add(near, 'c', circ(pcx, pcy, PR), dk ? '#221A58' : '#C9BCF5');
-  var pb = ''; for (i = 1; i < 6; i++) { var yb = pcy - PR + i * (ph ? 22 : 28), hw = Math.sqrt(Math.max(0, PR * PR - (yb - pcy) * (yb - pcy))); pb += ell(pcx, yb, hw * 0.98, (ph ? 5 : 7) + i); }
-  add(near, 'd', pb, dk ? 'rgba(120,100,220,0.25)' : 'rgba(255,255,255,0.35)');
-  stk(near, 't', 'M' + PT(pcx - PR * 0.98, pcy - PR * 0.2) + ' A' + PR + ' ' + PR + ' 0 0 1 ' + PT(pcx + PR * 0.98, pcy - PR * 0.2) + ' ', dk ? 'rgba(190,175,255,0.8)' : 'rgba(255,255,255,0.85)', 3);
-  add(far, 'g', circ(rx0, ry0, R * 2.1), dk ? 'rgba(200,140,255,0.4)' : 'rgba(255,200,230,0.5)');
-  stk(mid, 's', b1_arc(rx0, ry0, R * 2.1, R * 0.52, tilt, false), dk ? RINGD1 : '#D59DE8', R * 0.22);
-  stk(mid, 't', b1_arc(rx0, ry0, R * 1.62, R * 0.38, tilt, false), dk ? RINGD2 : '#C1B1FA', R * 0.14);
-  add(near, 'e', circ(rx0, ry0, R), dk ? '#7A5AD8' : '#F2B6C8');
-  var bands = ''; [-0.55, -0.15, 0.3, 0.62].forEach(function (f, j) { var yy = f * R, hw = Math.sqrt(R * R - yy * yy) * 0.97; bands += rotEll(rx0 - yy * Math.sin(tilt * Math.PI / 180), ry0 + yy * Math.cos(tilt * Math.PI / 180), hw, R * (0.07 + j * 0.02), tilt); });
-  var shd = []; for (i = 0; i <= 20; i++) { var aa = -Math.PI / 2 + i / 20 * Math.PI; shd.push([rx0 + R * Math.cos(aa), ry0 + R * Math.sin(aa)]); } for (i = 20; i >= 0; i--) { var ab = -Math.PI / 2 + i / 20 * Math.PI; shd.push([rx0 + R * 0.45 * Math.cos(ab), ry0 + R * Math.sin(ab)]); }
-  add(near, 'f', bands, dk ? 'rgba(255,190,240,0.3)' : 'rgba(255,240,230,0.55)');
-  add(near, 'g', poly(rotp(shd.map(function (p) { return [p[0] - rx0, p[1] - ry0]; }), rx0, ry0, 25)), dk ? 'rgba(10,6,40,0.4)' : 'rgba(120,70,150,0.2)');
-  stk(near, 's', b1_arc(rx0, ry0, R * 2.1, R * 0.52, tilt, true), dk ? RINGD1 : '#D59DE8', R * 0.22);
-  var ib = [], ob = [], ta = tilt * Math.PI / 180, ca = Math.cos(ta), sa = Math.sin(ta), hwb = R * 0.07;
-  for (i = 0; i <= 40; i++) { var th = Math.PI * i / 40, ex = Math.cos(th), ey = Math.sin(th);
-    ib.push([rx0 + (R * 1.62 - hwb) * ex * ca - (R * 0.38 - hwb) * ey * sa, ry0 + (R * 1.62 - hwb) * ex * sa + (R * 0.38 - hwb) * ey * ca]);
-    ob.unshift([rx0 + (R * 1.62 + hwb) * ex * ca - (R * 0.38 + hwb) * ey * sa, ry0 + (R * 1.62 + hwb) * ex * sa + (R * 0.38 + hwb) * ey * ca]); }
-  add(near, 'h', poly(ib.concat(ob)) + circ(ib[0][0] / 2 + ob[40][0] / 2, ib[0][1] / 2 + ob[40][1] / 2, hwb) + circ(ib[40][0] / 2 + ob[0][0] / 2, ib[40][1] / 2 + ob[0][1] / 2, hwb), dk ? RINGD2 : '#C1B1FA');
-  add(far, 'h', circ(m[0], m[1], m[2] * 2.2), dk ? 'rgba(180,220,255,0.35)' : 'rgba(170,210,255,0.5)');
-  add(mid, 'h', circ(m[0], m[1], m[2]), dk ? '#A9C4F2' : '#BFD6F7');
-  var ss = ph ? [W * 0.9, H * 0.46] : [W * 0.6, H * 0.36], sl = ph ? 110 : 170;
+  var A = ph ? [-60, H * 0.88] : [-60, H * 0.92], B = ph ? [W + 60, H * 0.2] : [W + 60, H * 0.02], dx = B[0] - A[0], dy = B[1] - A[1], dl = Math.hypot(dx, dy), u = [dx / dl, dy / dl], v = [-u[1], u[0]], bw = ph ? 105 : 150, deg = Math.atan2(dy, dx) * 57.2958;
+  function wob(t) { return (Math.sin(t * 7 + 0.6) * 0.22 + Math.sin(t * 15 + 2) * 0.1) * bw; }
+  function onB(t, o) { return [A[0] + dx * t + v[0] * (o + wob(t)), A[1] + dy * t + v[1] * (o + wob(t))]; }
+  // the Milky Way: soft washes of color with no edges, then finer clouds, dark dust lanes down the middle and bright knots
+  var wash = dk ? ['#7A4CFF', '#E05CB8', '#4A86F0', '#A05CF0'] : ['#B9A2FF', '#FFB0D6', '#9CCBFF', '#D6B4FF'];
+  for (i = 0; i < 17; i++) { p = onB(i / 16, (r() - 0.5) * bw * 1.1); k = (i * 3 + (i % 5)) % 4; q_glow(far, p[0], p[1], bw * (1.3 + r() * 0.9), wash[k], dk ? 0.5 : 0.62, 0.62 + r() * 0.3); }
+  q_glow(far, W * (ph ? 0.72 : 0.7), H * (ph ? 0.42 : 0.3), W * (ph ? 0.6 : 0.34), dk ? '#FF9AD0' : '#FFD2E2', dk ? 0.3 : 0.6, 0.6); q_glow(far, W * 0.1, H * (ph ? 0.12 : 0.24), W * 0.3, dk ? '#4C3AB8' : '#D9CCFF', dk ? 0.4 : 0.5); q_glow(far, W * 0.92, H * 0.86, W * 0.34, dk ? '#2E3A9C' : '#C9DCFF', dk ? 0.5 : 0.6);
+  function puffs(n, w, a0, a1, c, o, e) { var d = '', j, g; for (var i = 0; i < n; i++) { var t = (i + r()) / n, q = onB(t, (r() - 0.5) * w + (e || 0)), s = lerp(a0, a1, r() * r()); for (j = 0; j < 3; j++) { g = [(r() - 0.5) * s * 2.2, (r() - 0.5) * s * 0.7]; d += q_blob(q[0] + u[0] * g[0] + v[0] * g[1], q[1] + u[1] * g[0] + v[1] * g[1], s * (0.8 + r() * 0.5), s * (0.42 + r() * 0.3), r, 8); } } q_p(refl, d, c, 'opacity="' + o + '"'); }
+  puffs(ph ? 22 : 30, bw * 1.5, 26, 80, dk ? '#8A66F0' : '#C9B4FF', dk ? 0.16 : 0.26); puffs(ph ? 18 : 26, bw * 0.95, 20, 62, dk ? '#E884D0' : '#FFC2E0', dk ? 0.13 : 0.3, -bw * 0.16); puffs(ph ? 16 : 24, bw * 0.9, 18, 54, dk ? '#7CB4FF' : '#BBDCFF', dk ? 0.13 : 0.32, bw * 0.2); puffs(ph ? 20 : 30, bw * 0.5, 10, 32, dk ? '#F6DCFF' : '#FFFFFF', dk ? 0.15 : 0.45);
+  // dust lanes: a broken dark river with side branches
+  var ln = '', bx; for (i = 0; i < 44; i++) { var t = i / 43, gap = Math.sin(t * 19) + Math.sin(t * 8 + 1); if (gap < -1.2) continue; p = onB(t, Math.sin(t * 23) * bw * 0.1); var s0 = (8 + 15 * Math.abs(Math.sin(t * 11 + 1))) * (ph ? 0.7 : 1) * Math.min(1, 0.25 + (gap + 1.2) * 1.1); ln += q_blob(p[0], p[1], s0 * 2, s0 * 0.72, r, 9); if (i % 4 === 1) for (k = 1; k < 5; k++) { bx = onB(t + k * 0.011, (i % 8 === 1 ? -1 : 1) * k * bw * 0.075); ln += q_blob(bx[0], bx[1], s0 * (1.3 - k * 0.22), s0 * (0.62 - k * 0.1), r, 7); } } q_p(refl, ln, dk ? '#120A36' : '#A98CE0', 'opacity="' + (dk ? 0.62 : 0.3) + '"');
+  // where the planets, moon and constellation are, so stars keep out of the way
+  var m = ph ? [W * 0.2, H * 0.665, 22] : [W * 0.925, H * 0.165, 33], rx0 = W * (ph ? 0.64 : 0.76), ry0 = H * (ph ? 0.545 : 0.5), R = ph ? 47 : 66, tilt = -16, PR = ph ? 430 : 720, pcx = ph ? W * 0.12 : W * 0.24, pcy = ph ? H + PR - 128 : H + PR - 158;
+  function busy(x, y, e) { return Math.hypot(x - m[0], y - m[1]) < m[2] + e || b1_inRing(x, y, rx0, ry0, R, e) || Math.hypot(x - pcx, y - pcy) < PR + e; }
+  var sc = dk ? ['#E9E4FF', '#FFE6BC', '#BCD6FF', '#FFC9E4'] : ['#8C76E4', '#DE86B8', '#6C98E4', '#B07CE0'], S = galaxy_dots(), S2 = galaxy_dots();
+  for (i = 0; i < (ph ? 430 : 760); i++) { var o = (r() + r() + r() - 1.5) * bw * 0.86; p = onB(r(), o); if (busy(p[0], p[1], 3)) continue; S.p(sc[r() < 0.6 ? 0 : 1 + Math.floor(r() * 3)], p[0], p[1], r() < 0.2 ? 0.8 + r() * 0.6 : 0.4 + r() * 0.35); }
+  S.out(mid, function (w) { return w > 0.9 ? 0.95 : 0.62; });
+  spread(0, 0, W, H, 40, 40, r, 1).forEach(function (c) { if (c.q > 0.6 || busy(c.x, c.y, 4)) return; S2.p(sc[c.k < 0.55 ? 0 : c.k < 0.75 ? 1 : c.k < 0.9 ? 2 : 3], c.x, c.y, 0.5 + c.r * c.r * 1.1); }); S2.out(mid, function () { return dk ? 0.85 : 0.7; });
+  var gx = W * (ph ? 0.79 : 0.17), gy = H * (ph ? 0.1 : 0.29), gr = ph ? 38 : 66;
+  // brighter stars with their own soft light (the engine lets them breathe)
+  var br = []; spread(0, 0, W, H, ph ? 105 : 140, ph ? 120 : 140, r, 1).forEach(function (c) { if (c.q > 0.42 || busy(c.x, c.y, 16) || Math.hypot(c.x - gx, c.y - gy) < gr + 14) return; br.push({x: c.x, y: c.y, r: 1.3 + c.r * 1.2, c: Math.floor(c.k * 4) % 4}); }); if (ANIM) { ANIM.sparks = br; ANIM.sc = sc; } else br.forEach(function (s) { q_glow(mid, s.x, s.y, s.r * 7, sc[s.c], dk ? 0.6 : 0.45); q_p(mid, circ(s.x, s.y, s.r), dk ? '#FFFFFF' : sc[s.c]); });
+  // a far spiral galaxy: a bright core and two winding arms of stars, tilted away from us
+  q_g(mid, 'transform="translate(' + n1(gx) + ' ' + n1(gy) + ') rotate(-24) scale(1 0.42)"', function () { q_glow(mid, 0, 0, gr * 1.25, dk ? '#9A86FF' : '#BCA6FF', dk ? 0.42 : 0.6); var arm = '', w2 = ''; for (k = 0; k < 2; k++) { var up = [], lo = []; for (i = 0; i <= 26; i++) { var q = i / 26, th = k * Math.PI + q * 5.4, rr = gr * (0.12 + q * 0.86), w = gr * (0.1 + 0.07 * Math.sin(q * 3.1)) * (1 - q * 0.6); up.push([Math.cos(th) * (rr + w), Math.sin(th) * (rr + w)]); lo.unshift([Math.cos(th) * (rr - w), Math.sin(th) * (rr - w)]); } arm += q_smooth(up) + 'L' + q_smooth(lo).slice(1) + 'Z '; }
+    q_p(mid, arm, dk ? '#B9A4FF' : '#A98EF4', 'opacity="' + (dk ? 0.3 : 0.4) + '"'); for (i = 0; i < 130; i++) { var q3 = Math.pow(r(), 0.8), th3 = (i % 2) * Math.PI + q3 * 5.4 + (r() - 0.5) * 0.5, r3 = gr * (0.12 + q3 * 0.86) + (r() - 0.5) * gr * 0.12, z = 0.4 + r() * 0.7; w2 += ell(Math.cos(th3) * r3, Math.sin(th3) * r3, z, z * 2); } q_p(mid, w2, dk ? '#F0E8FF' : '#7C5EDC', 'opacity="0.85"'); q_glow(mid, 0, 0, gr * 0.42, dk ? '#FFF2DC' : '#FFFFFF', 1); });
+  // the Plough
+  var cx0 = W * (ph ? 0.07 : 0.56), cy0 = ph ? H * 0.2 : H * 0.07, cs = ph ? 230 : 320, dip = [[0, 0.3], [0.18, 0.26], [0.33, 0.34], [0.47, 0.41], [0.53, 0.62], [0.76, 0.66], [0.8, 0.45], [0.47, 0.41]].map(function (p) { return [cx0 + p[0] * cs, cy0 + p[1] * cs * 0.7]; });
+  if (ANIM) { ANIM.dip = dip; ANIM.cs = cs; } else { q_k(mid, pline(dip), dk ? '#C8BEFF' : '#6B4EE6', 1.1, 'opacity="' + (dk ? 0.45 : 0.35) + '"'); dip.slice(0, 7).forEach(function (p) { q_glow(mid, p[0], p[1], 10, dk ? '#FFF0D0' : '#C9A8FF', 0.8); q_p(mid, circ(p[0], p[1], 2.4), dk ? '#FFFFFF' : '#7A5EEA'); }); }
+  // the moon
+  var mc = dk ? ['#DCE8FF', '#A9C0EC', '#6F86C4', '#8CA4DA', '#C4D6F8', '#5E74B4'] : ['#FFFFFF', '#CFE0F8', '#A4BCE6', '#B9CFF0', '#F4F9FF', '#93ADDC']; q_glow(mid, m[0], m[1], m[2] * 3.6, dk ? '#A8C8FF' : '#B4D2FF', dk ? 0.5 : 0.75); q_clip(mid, circ(m[0], m[1], m[2]), function () { q_p(mid, circ(m[0], m[1], m[2]), q_rad(mid, m[0] - m[2] * 0.4, m[1] - m[2] * 0.42, m[2] * 1.7, [[0, mc[0]], [0.45, mc[1]], [1, mc[2]]])); var d = ''; [[-0.3, -0.3, 0.34, 0.24], [0.02, -0.02, 0.26, 0.2], [0.34, -0.42, 0.22, 0.18], [-0.48, 0.22, 0.2, 0.26]].forEach(function (g) { d += q_blob(m[0] + g[0] * m[2], m[1] + g[1] * m[2], g[2] * m[2], g[3] * m[2], r, 9); }); q_p(mid, d, mc[3], 'opacity="0.75"'); var c = {rim: '', lit: '', sh: '', fl: ''}; [[0.3, 0.3, 0.17], [-0.12, 0.52, 0.12], [0.55, -0.06, 0.1], [-0.6, -0.12, 0.08], [0.08, -0.62, 0.1], [0.12, 0.7, 0.07], [0.5, 0.5, 0.08], [-0.3, 0.1, 0.07]].forEach(function (g) { galaxy_crater(c, m[0] + g[0] * m[2], m[1] + g[1] * m[2], g[2] * m[2], m[0], m[1], m[2]); }); q_p(mid, c.lit, mc[4]); q_p(mid, c.sh, mc[5]); q_p(mid, c.fl, mc[3]);
+    q_p(mid, circ(m[0], m[1], m[2] * 1.02), q_rad(mid, m[0] - m[2] * 0.5, m[1] - m[2] * 0.4, m[2] * 1.62, [[0, '#1A1450', 0], [0.62, '#1A1450', 0], [1, dk ? '#1A1450' : '#5A60B0', dk ? 0.75 : 0.42]])); });
+  // the ringed planet: far half of the rings, the globe with its cloud belts, near half of the rings
+  var rc = dk ? ['#D9B4EE', '#A98CE0', '#F2D6F6', '#7A62C4'] : ['#DDA8EA', '#BFA4F2', '#F6CFEA', '#A894EA'], Q = 0.27, tr = 'transform="translate(' + n1(rx0) + ' ' + n1(ry0) + ') rotate(' + tilt + ')"', all = '';
+  q_glow(mid, rx0, ry0, R * 3, dk ? '#C884F4' : '#FFC4E0', dk ? 0.4 : 0.6);
+  q_g(mid, tr, function () { GALAXY_RINGS.forEach(function (g) { var d = galaxy_half(R, g[0], g[1], Q, 0); all += d; q_p(mid, d, rc[g[2]], 'opacity="' + g[3] + '"'); }); q_clip(mid, all, function () { q_p(mid, rect(-R * 2.3, -R, R * 4.6, R), q_lin(mid, 0, -R * 0.62, 0, 0, [[0, dk ? '#160E40' : '#7C5EB8', dk ? 0.5 : 0.3], [1, dk ? '#160E40' : '#7C5EB8', 0.1]])); [1, 0.93].forEach(function (g) { q_p(mid, ell(R * 0.62, -R * 0.12, R * 0.92 * g, R * 0.86 * g), dk ? '#0E0830' : '#6A4CA0', 'opacity="' + (dk ? 0.45 : 0.24) + '"'); }); }); });
+  q_g(near, tr, function () { var gc = dk ? ['#A97CF0', '#7C54D4', '#C79AF6', '#8A60E0', '#E4B6F4', '#6E48C6', '#B486F0', '#5E3CB0'] : ['#FBC4D0', '#F0A2B8', '#FFDFD8', '#F4B0C2', '#FFF0E2', '#E890B0', '#F9BECC', '#DC84AC'];
+    q_clip(near, circ(0, 0, R), function () { q_p(near, circ(0, 0, R + 1), gc[0]); var la = [-90, -58, -44, -30, -22, -8, 2, 13, 21, 34, 46, 62, 90], c = Math.sqrt(1 - Q * Q); for (var b = 0; b < la.length - 1; b++) { var a0 = la[b] * Math.PI / 180, a1 = la[b + 1] * Math.PI / 180, L = function (a) { var e = [], rr = R * Math.cos(a), yy = R * Math.sin(a) * c; for (var j = 0; j <= 14; j++) { var th = Math.PI * j / 14; e.push([-Math.cos(th) * rr * 1.02, yy + Math.sin(th) * rr * Q + Math.sin(j * 1.9 + a * 9) * R * 0.012]); } return e; }; q_p(near, q_smooth(L(a0)) + 'L' + q_smooth(L(a1).reverse()).slice(1) + 'Z', gc[[5, 1, 0, 3, 2, 4, 1, 2, 0, 3, 1, 7][b]]); }
+      // a storm and a few curls in the belts
+      q_p(near, ell(-R * 0.26, R * 0.56, R * 0.17, R * 0.09), gc[4]); q_p(near, ell(-R * 0.26, R * 0.565, R * 0.11, R * 0.05), gc[5]); var cu = ''; [[0.3, -0.2, 0.2], [-0.42, -0.34, 0.17], [0.1, 0.36, 0.22], [0.5, 0.18, 0.14], [-0.5, 0.2, 0.16]].forEach(function (g) { cu += 'M' + PT(g[0] * R - g[2] * R, g[1] * R) + 'q' + PT(g[2] * R * 0.7, -R * 0.05) + ' ' + PT(g[2] * R * 1.3, R * 0.01) + 't' + PT(g[2] * R * 0.7, -R * 0.01); }); q_k(near, cu, gc[4], n1(R * 0.022), 'opacity="0.7"');
+      // the rings' shadow across the globe, then the shade of its night side
+      q_p(near, 'M' + PT(-R * 1.1, -R * 0.12) + 'Q' + PT(0, R * 0.3) + ' ' + PT(R * 1.1, -R * 0.12) + 'L' + PT(R * 1.1, R * 0.02) + 'Q' + PT(0, R * 0.46) + ' ' + PT(-R * 1.1, R * 0.02) + 'Z', dk ? '#2A1470' : '#8E3E72', 'opacity="' + (dk ? 0.36 : 0.22) + '"');
+      q_p(near, circ(0, 0, R + 1), q_rad(near, -R * 0.52, -R * 0.36, R * 1.62, [[0, '#FFFFFF', dk ? 0.2 : 0.4], [0.3, '#FFFFFF', 0], [0.55, dk ? '#0C0634' : '#7A3478', 0], [1, dk ? '#0C0634' : '#7A3478', dk ? 0.86 : 0.55]])); });
+    GALAXY_RINGS.forEach(function (g) { q_p(near, galaxy_half(R, g[0], g[1], Q, 1), rc[g[2]], 'opacity="' + g[3] + '"'); }); q_k(near, 'M' + PT(-R * 1.94, 0) + 'A' + n1(R * 1.94) + ' ' + n1(R * 1.94 * Q) + ' 0 0 0 ' + PT(R * 1.94, 0), '#FFFFFF', n1(R * 0.014), 'opacity="0.5"'); });
+  // the near world in the corner: air glowing along its edge, plains and craters seen flatter toward the horizon
+  var pc = dk ? ['#8E78E8', '#4E3CA4', '#2A1D6A', '#170F42', '#3A2A88', '#9C88F0', '#1C1250', '#2C2070'] : ['#FFFFFF', '#DCD0FA', '#BBA8EE', '#9C88DC', '#B4A2EA', '#FAF6FF', '#957FD6', '#B09CE8'];
+  q_p(mid, circ(pcx, pcy, PR * 1.14), q_rad(mid, pcx, pcy, PR * 1.14, [[0.872, dk ? '#9C86FF' : '#A48CFF', dk ? 0.85 : 0.75], [0.9, dk ? '#8A6CF6' : '#B49EFF', dk ? 0.42 : 0.42], [0.945, dk ? '#7A5CF0' : '#C4B2FF', 0.14], [1, '#8A6CF6', 0]]));
+  q_clip(near, circ(pcx, pcy, PR), function () { q_p(near, rect(-10, pcy - PR - 5, W + 20, H), q_rad(near, pcx - PR * 0.12, pcy + PR * 0.02, PR * 1.02, [[0.7, pc[3]], [0.86, pc[2]], [0.95, pc[1]], [1, pc[0]]]));
+    var pl = '', pd = '', c = {rim: '', lit: '', sh: '', fl: ''}, big = [], tries = 0; function squash(x, y) { return Math.max(0.16, Math.sqrt(Math.max(0, 1 - (Math.hypot(x - pcx, y - pcy) / PR) * (Math.hypot(x - pcx, y - pcy) / PR)))); }
+    for (i = 0; i < (ph ? 7 : 12); i++) { x = r() * Math.min(W, pcx + PR * 0.66); y = pcy - Math.sqrt(Math.max(0, PR * PR - (x - pcx) * (x - pcx))); y += 14 + r() * (H - y); var an = Math.atan2(y - pcy, x - pcx) * 57.2958 + 90, w = (40 + r() * 90) * (ph ? 0.7 : 1), kk = squash(x, y), bl = (function () { var e = [], n = 11; for (var j = 0; j < n; j++) { var a = j / n * 6.283, z = 0.72 + r() * 0.5; e.push([Math.cos(a) * w * z, Math.sin(a) * w * kk * 0.72 * z]); } return q_smooth(e, true); })(); q_g(near, 'transform="translate(' + n1(x) + ' ' + n1(y) + ') rotate(' + n1(an) + ')"', function () { q_p(near, bl, pc[i % 3 ? 4 : 7], 'opacity="0.45"'); q_g(near, 'transform="translate(' + n1(w * 0.08) + ' ' + n1(w * kk * 0.08) + ') scale(0.7)"', function () { q_p(near, bl, pc[7], 'opacity="0.32"'); }); }); }
+    while (big.length < (ph ? 34 : 66) && tries++ < 900) { x = r() * Math.min(W, pcx + PR * 0.72); var ye = pcy - Math.sqrt(Math.max(0, PR * PR - (x - pcx) * (x - pcx))); if (ye > H) continue; y = ye + 3 + r() * (H + 10 - ye); var cr = (big.length < 3 ? 30 + r() * 16 : big.length < 12 ? 11 + r() * 12 : 2.4 + r() * 6) * (ph ? 0.72 : 1); if (y - ye < cr * 0.5) continue; if (big.some(function (g) { return Math.hypot(g[0] - x, (g[1] - y) * 1.5) < g[2] + cr + 3; })) continue; big.push([x, y, cr]); galaxy_crater(c, x, y, cr, pcx, pcy, PR); }
+    q_p(near, c.rim, pc[5], 'opacity="0.22"'); q_p(near, c.lit, pc[5], 'opacity="' + (dk ? 0.62 : 0.9) + '"'); q_p(near, c.sh, pc[6], 'opacity="0.9"'); q_p(near, c.fl, pc[7]);
+    // the side turned from the light falls into shade
+    q_p(near, rect(-10, pcy - PR - 5, W + 20, H), q_lin(near, pcx - PR * 0.2, pcy - PR, pcx + PR * 0.74, pcy - PR * 0.5, [[0, dk ? '#0A0626' : '#6A52B8', 0], [0.45, dk ? '#0A0626' : '#6A52B8', dk ? 0.16 : 0.08], [1, dk ? '#0A0626' : '#6A52B8', dk ? 0.72 : 0.42]])); });
+  q_k(near, 'M' + PT(pcx - PR * 0.98, pcy - PR * 0.2) + ' A' + PR + ' ' + PR + ' 0 0 1 ' + PT(pcx + PR * 0.98, pcy - PR * 0.2), q_lin(near, pcx - PR * 0.4, 0, pcx + PR * 0.7, 0, [[0, dk ? '#E4DAFF' : '#FFFFFF', 0.95], [0.5, dk ? '#C4B2FF' : '#FFFFFF', 0.85], [1, dk ? '#8A70F0' : '#FFFFFF', 0.25]]), 2.4);
+  var ss = ph ? [W * 0.9, H * 0.4] : [W * 0.6, H * 0.36], sl = ph ? 110 : 170;
   if (ANIM) { ANIM.ring = [rx0, ry0, R]; ANIM.planet = [pcx, pcy, PR]; ANIM.moon = m; ANIM.ss = [ss[0], ss[1], sl]; }
-  else { add(mid, 'g', poly([[ss[0], ss[1] - 2.2], [ss[0] + sl * 0.88, ss[1] - sl * 0.47], [ss[0], ss[1] + 2.2]]), dk ? 'rgba(255,245,230,0.75)' : 'rgba(140,110,240,0.6)');
-  add(mid, 'e', circ(ss[0], ss[1], 3.2), dk ? '#FFFFFF' : '#7A5EEA'); }
+  else { q_p(mid, poly([[ss[0], ss[1] - 2], [ss[0] + sl * 0.88, ss[1] - sl * 0.47], [ss[0], ss[1] + 2]]), q_lin(mid, ss[0], ss[1], ss[0] + sl * 0.88, ss[1] - sl * 0.47, [[0, dk ? '#FFF5E6' : '#8C6EF0', 0.9], [1, dk ? '#FFF5E6' : '#8C6EF0', 0]])); q_glow(mid, ss[0], ss[1], 11, dk ? '#FFF6E6' : '#A58CFF', 0.9); q_p(mid, circ(ss[0], ss[1], 2.6), dk ? '#FFFFFF' : '#7A5EEA'); }
   return {sky: sky, far: far, refl: refl, mid: mid, near: near};
 };
 
@@ -15913,9 +15927,9 @@ ENGINES.sunset = function (A, v, dk) {
 // 4. Galaxy
 ENGINES.galaxy = function (A, v, dk) {
   var W = v.bw, H = v.bh, ph = !v.desk, i;
-  var star = new Path2D(b1_star4(0, 0, 10)), cS1 = dk ? '#F4F0FF' : '#8C74F0', cS2 = dk ? '#FFD9F0' : '#E28AC6';
-  var sparks = (A.sparks || []).map(function (s, j) { return {x: s.x, y: s.y, r: s.r, pink: s.pink, w: 0.5 + hash(j + 0.4) * 0.7, ph: hash(j + 2.7) * 6.28}; });
-  var mo = A.moon || [-1e4, -1e4, 0], rg = A.ring, tw = []; for (i = 0; i < (ph ? 18 : 34); i++) { var tx = hash(i + 11.1) * W, ty = hash(i + 12.7) * H; if (Math.hypot(tx - mo[0], ty - mo[1]) < mo[2] + 10 || (rg && b1_inRing(tx, ty, rg[0], rg[1], rg[2], 8))) continue; tw.push({x: tx, y: ty, w: 0.4 + hash(i + 13.3) * 0.6, ph: hash(i + 14.9) * 6.28, r: 2 + hash(i + 15.2) * 2.5}); }
+  var SC = A.sc, gSp = null;
+  var sparks = (A.sparks || []).map(function (s, j) { return {x: s.x, y: s.y, r: s.r, c: s.c, w: 0.5 + hash(j + 0.4) * 0.7, ph: hash(j + 2.7) * 6.28}; });
+  var mo = A.moon || [-1e4, -1e4, 0], rg = A.ring, pw = A.planet, tw = []; for (i = 0; i < (ph ? 18 : 34); i++) { var tx = hash(i + 11.1) * W, ty = hash(i + 12.7) * H; if (Math.hypot(tx - mo[0], ty - mo[1]) < mo[2] + 10 || (rg && b1_inRing(tx, ty, rg[0], rg[1], rg[2], 8)) || (pw && Math.hypot(tx - pw[0], ty - pw[1]) < pw[2] + 8)) continue; tw.push({x: tx, y: ty, w: 0.4 + hash(i + 13.3) * 0.6, ph: hash(i + 14.9) * 6.28, r: 1 + hash(i + 15.2) * 0.8}); }
   var dip = A.dip, cs = A.cs, NDP = dip.length, cLine = dk ? 'rgba(200,190,255,0.4)' : 'rgba(107,78,230,0.3)', cDot = dk ? '#FFFFFF' : '#7A5EEA', cLit = dk ? '#FFE9B8' : '#B05AE0';
   var piv = [dip[0][0] + 0.64 * cs, dip[0][1] + (0.53 - 0.3) * cs * 0.7], flare = new Float32Array(NDP), gStar = null, gHead = null, gTail = null;
   var lipIdx = 6, SL = A.ss ? A.ss[2] : 170;
@@ -15953,17 +15967,20 @@ ENGINES.galaxy = function (A, v, dk) {
       ca.save(); if (rg && (shoot.length || dust.length)) { if (!ringClip) { ringClip = new Path2D(); ringClip.rect(-10, -10, W + 20, H + 20); ringClip.addPath(new Path2D(rotEll(rg[0], rg[1], rg[2] * 2.21 + 2, rg[2] * 0.63 + 2, -16))); } ca.clip(ringClip, 'evenodd'); }
       shoot.forEach(function (S) { var a = t - S.t0, k = a / S.life, x = S.x + Math.cos(S.ang) * S.v * a, y = S.y + Math.sin(S.ang) * S.v * a, L = S.L * Math.min(1, k * 3) * (1 - 0.5 * k), al = Math.min(1, k * 8) * (1 - b1_ss((k - 0.72) / 0.28));
         ca.save(); ca.globalAlpha = al; ca.translate(x, y); ca.rotate(S.ang + Math.PI); ca.save(); ca.scale(L, 1); ca.fillStyle = gTail; ca.beginPath(); ca.moveTo(0, -2.2); ca.lineTo(1, 0); ca.lineTo(0, 2.2); ca.closePath(); ca.fill(); ca.restore(); b1_dot(ca, gHead, 0, 0, 9); ca.fillStyle = dk ? '#FFFFFF' : '#7A5EEA'; ca.beginPath(); ca.arc(0, 0, 2.6, 0, 7); ca.fill(); ca.restore(); });
-      dust.forEach(function (d) { var a = t - d.t0, al = Math.min(1, a * 4) * (1 - b1_ss((a - 1.5) / 1.3)), tw1 = 0.6 + 0.4 * Math.sin(t * 9 + d.ph); ca.globalAlpha = al * tw1; ca.save(); ca.translate(d.x, d.y); ca.rotate(d.ph + a); var s = d.r / 10 * (d.r > 3 ? 1.9 : 1); ca.scale(s, s); if (dk) b1_dot(ca, gStar, 0, 0, 22); ca.fillStyle = d.c; if (d.r > 3) ca.fill(star); else { ca.beginPath(); ca.arc(0, 0, 8, 0, 7); ca.fill(); } ca.restore(); });
+      dust.forEach(function (d) { var a = t - d.t0, al = Math.min(1, a * 4) * (1 - b1_ss((a - 1.5) / 1.3)), tw1 = 0.6 + 0.4 * Math.sin(t * 9 + d.ph); ca.globalAlpha = al * tw1; b1_dot(ca, gStar, d.x, d.y, d.r * (dk ? 4 : 2.6)); ca.fillStyle = d.c; ca.beginPath(); ca.arc(d.x, d.y, d.r * 0.62, 0, 7); ca.fill(); });
       ca.globalAlpha = 1; ca.restore();
-      sparks.forEach(function (s) { var k = 0.5 + 0.5 * Math.sin(t * s.w + s.ph), sc = s.r / 10 * (0.72 + 0.4 * k); ca.save(); ca.globalAlpha = 0.65 + 0.35 * k; ca.translate(s.x, s.y); ca.rotate(Math.sin(t * 0.2 + s.ph) * 0.15); ca.scale(sc, sc); ca.fillStyle = s.pink ? cS2 : cS1; ca.fill(star); ca.restore(); });
-      ca.fillStyle = dk ? '#FFFFFF' : '#9A82F2';
-      tw.forEach(function (s) { var a = Math.pow(Math.max(0, Math.sin(t * s.w + s.ph)), 6); if (a < 0.04) return; ca.save(); ca.globalAlpha = a * (dk ? 0.9 : 0.6); ca.translate(s.x, s.y); var sc = s.r / 10 * (0.6 + 0.4 * a); ca.scale(sc, sc); ca.fill(star); ca.restore(); });
+      // bright stars breathe: a round core in its own soft light
+      if (!gSp) gSp = SC.map(function (c) { return b1_glow(ca, c, dk ? 0.75 : 0.6); });
+      sparks.forEach(function (s) { var k = 0.5 + 0.5 * Math.sin(t * s.w + s.ph); ca.globalAlpha = 0.55 + 0.45 * k; b1_dot(ca, gSp[s.c], s.x, s.y, s.r * (dk ? 6 + 3 * k : 4.4 + 2 * k)); ca.globalAlpha = 0.75 + 0.25 * k; ca.fillStyle = dk ? '#FFFFFF' : SC[s.c]; ca.beginPath(); ca.arc(s.x, s.y, s.r, 0, 7); ca.fill(); });
+      tw.forEach(function (s) { var a = Math.pow(Math.max(0, Math.sin(t * s.w + s.ph)), 6); if (a < 0.04) return; ca.globalAlpha = a * (dk ? 0.9 : 0.6); b1_dot(ca, gSp[0], s.x, s.y, s.r * 5); ca.fillStyle = dk ? '#FFFFFF' : '#9A82F2'; ca.beginPath(); ca.arc(s.x, s.y, s.r, 0, 7); ca.fill(); });
       ca.globalAlpha = 1;
     },
     finish: function (t) { if (act) queue = Math.min(queue + 1, 2); else start(t); }
   };
   return api;
 };
+
+// 5. Northern Lights
 
 // 5. Northern Lights
 ENGINES.arctic = function (A, v, dk) {
