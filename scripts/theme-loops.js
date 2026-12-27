@@ -3,7 +3,7 @@
 // A short looping video of each animated Pro theme, light and dark (stills/loop/<theme>-l.mp4, -d.mp4): the Style Shop's Build Your
 // Look preview plays it for a theme whose pack this account can't have, so everyone sees the theme move before buying it. Made from
 // the packs themselves by the app's own drawing code (SBSCENE.live, stepped frame by frame, 20-scenes.js), in a browser like
-// theme-stills.js. The scene runs 2 s first (so what drifts in is there), then 5 s are kept and the last second is faded into the
+// theme-stills.js. The scene runs 2 s first (so what drifts in is there), then 5 s are kept and the last second (0.4 s where things travel) is faded into the
 // first, so the 4 s loop has no seam. H.264 (every browser plays it, decoded by the graphics chip), no sound. Needs ffmpeg and
 // Python with Pillow. Run it after changing a scene's animation, and commit stills/loop/.
 "use strict";
@@ -15,6 +15,8 @@ const ENT = require("../tests/ent-token-fixture"), PS = require("../tests/pack-s
 require("./app-files").build();
 const OUT = path.join(root, "stills", "loop");
 const W = 960, H = 600, FPS = 24, LOOP = 4, FADE = 1, WARM = 2;
+// scenes where things travel (fish, balloons, sails, a train's view): a long dissolve shows them twice, so theirs is short
+const QUICK = new Set(["biology", "autumn", "easter", "egypt", "gaming", "jelly", "july4", "koi", "marinebio", "nighttrain", "spring", "stpatricks", "sunset", "valentines", "volcano"]);
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".css": "text/css", ".png": "image/png", ".svg": "image/svg+xml", ".webp": "image/webp", ".woff2": "font/woff2"};
 
 // the last FADE seconds laid over the first, fading in: frame N-1 runs on into frame 0 as the scene itself would
@@ -73,12 +75,12 @@ for i in range(n):
           SBSCENE.liveStop(); SBSCENE.live(b, id, !!dk, {manual: true});
           for (let i = 0; i < warm * FPS; i++) SBSCENE.liveStep(1 / FPS);
         }, [id, dk, W, H, WARM, FPS]);
-        const n = (LOOP + FADE) * FPS;
+        const fade = QUICK.has(id) ? FADE * 0.4 : FADE, n = Math.round((LOOP + fade) * FPS);
         for (let i = 0; i < n; i++) {
           if (i) await page.evaluate(FPS => SBSCENE.liveStep(1 / FPS), FPS);
           await page.screenshot({path: path.join(dir, `f${String(i).padStart(4, "0")}.png`), clip: {x: 0, y: 0, width: W, height: H}});
         }
-        execFileSync("python3", ["-I", blend, dir, String(LOOP * FPS), String(FADE * FPS)]);
+        execFileSync("python3", ["-I", blend, dir, String(LOOP * FPS), String(n - LOOP * FPS)]);
         execFileSync("ffmpeg", ["-v", "error", "-y", "-framerate", String(FPS), "-i", path.join(dir, "o", "o%04d.png"), "-c:v", "libx264", "-preset", "slow", "-crf", "30", "-pix_fmt", "yuv420p", "-movflags", "+faststart", "-an", file]);
         fs.rmSync(dir, {recursive: true, force: true});
         made++;
