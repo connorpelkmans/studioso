@@ -1340,12 +1340,6 @@ function planViewSet(t){
   try { localStorage.setItem("studyboard:planview", t); } catch(e) {}
 }
 /* Page header: a title, then the page's tabs underneath */
-// The title is the page's name in the menu (Review, Calendar), and the tabs name the view. It used to repeat the picked tab.
-// Read from the menu itself, so it's always the same word in the same language, without the count badge drawn in the button.
-function pageName(){
-  const b = document.querySelector('nav.tabs .in [aria-current="page"]');
-  return b ? [...b.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && n.matches("span:not([class])"))).map(n => n.textContent).join(" ").replace(/\s+/g, " ").trim() : "";
-}
 function pageHeadHtml(title, right){
   return `<header class="pg-head"><div class="pg-tt"><h2 class="pg-title">${esc(title)}</h2></div>${right ? `<div class="pg-right">${right}</div>` : ""}</header>`;
 }
@@ -1363,11 +1357,11 @@ function pageHeadUp(v){
   // left in their plain, squeezed look)
   (tabs.matches(".bview-row") ? tabs.querySelector(".bview-tabs") || tabs : tabs).classList.add("pg-tabs");
   let title = "", head = null;
-  if (tabs.matches(".bview-row")) { const s = tabs.querySelector("[aria-selected=true]"); title = s ? pageName() || s.textContent.trim() : ""; }
+  if (tabs.matches(".bview-row")) { const s = tabs.querySelector("[aria-selected=true]"); title = s ? s.textContent.trim() : ""; }
   else {
     head = [...v.querySelectorAll(":scope > .view-head, :scope > .tl-controls, :scope > section > .view-head")].find(h => h.querySelector(":scope > h2") && (tabs.compareDocumentPosition(h) & Node.DOCUMENT_POSITION_FOLLOWING));
     if (!head) return;
-    title = pageName() || head.querySelector(":scope > h2").textContent.trim();
+    title = head.querySelector(":scope > h2").textContent.trim();
   }
   if (!title) return;
   const box = document.createElement("div"); box.innerHTML = pageHeadHtml(title, "");
@@ -1500,7 +1494,8 @@ const dueTopHtml = () => `<div class="view-head sch-top sch-desk"><div class="sc
 const tlModeSeg = () => tlPhone() ? "" : `<div class="segb sch-mode" role="group" aria-label="View"><button data-act="tl-mode" data-id="bars" aria-pressed="${ui.tlMode === "bars"}">Timeline</button><button data-act="tl-mode" data-id="calendar" aria-pressed="${ui.tlMode === "calendar"}">Month</button></div>`;
 function planHeadHtml(){
   const t = ui.tab;
-  return pageHeadHtml(pageName() || (t === "schedule" ? "Schedule" : t === "crunch" ? "Crunch Forecast" : "Due Dates"), "");
+  const title = t === "schedule" ? "Schedule" : t === "crunch" ? "Crunch Forecast" : "Due Dates";
+  return pageHeadHtml(title, "");
 }
 function planSwitchHtml(){
   const t = ui.tab;

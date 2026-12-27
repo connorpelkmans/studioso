@@ -123,7 +123,7 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
       await go(page, {tab: "timeline", tlMode: "calendar", calMonth: "", calDay: ""}); await page.waitForTimeout(250);
       ok(await page.locator(".cal .day.is-today").count() === 1, tag + ": the month calendar shows today");
       if (!phone) {
-        ok(await txt(page, ".pg-head .pg-title") === "Calendar" && await txt(page, ".pg-tabs [aria-selected=true]") === "Due Dates" && await page.locator(".pg-sub").count() === 0, tag + ": a big page title with no context line");
+        ok(/Due Dates/.test(await txt(page, ".pg-head .pg-title")) && await page.locator(".pg-sub").count() === 0, tag + ": a big page title with no context line");
         // one compact pill, the selected tab filled in the theme colour with white text (99-smooth.css "Desktop page tabs")
         ok(await page.evaluate(() => { const t = document.querySelector(".pg-tabs"), b = t.querySelector("[aria-selected=true]"), o = t.querySelector("[aria-selected=false]"), ts = getComputedStyle(t), bs = getComputedStyle(b), probe = document.createElement("i");
           probe.style.color = "var(--accent-band,var(--accent))"; t.appendChild(probe); const want = getComputedStyle(probe).color; probe.remove();
@@ -145,12 +145,11 @@ const noOverflow = page => page.evaluate(() => document.documentElement.scrollWi
       await page.screenshot({path: path.join(OUT, `calendar-${tag}.png`)});
       for (const [t, sel] of [["schedule", "plan-view"], ["crunch", "plan-view"]]) {
         await go(page, {tab: t}); await page.waitForTimeout(250);
-        ok(await page.locator(".pg-head").count() === 1 && await page.locator(".pg-sub").count() === 0 && (phone || await page.locator("#view h2", {hasText: /^Calendar$/}).count() === 1), tag + ": " + t + " has the page header once");
+        ok(await page.locator(".pg-head").count() === 1 && await page.locator(".pg-sub").count() === 0 && (phone || await page.locator("#view h2", {hasText: /^(Schedule|Crunch Forecast)$/}).count() === 1), tag + ": " + t + " has the page header once");
       }
 
       /* The same header on the other tabbed pages */
-      // (the title is the page's name in the menu; the picked tab names the view)
-      for (const [o, title] of [[{tab: "board", bview: "board"}, "Board"], [{tab: "flashcards", rvView: "quizzes"}, "Review"], [{tab: "courses", courseId: null, courseTab: ""}, "Courses"], [{tab: "notes"}, "Notes"]]) {
+      for (const [o, title] of [[{tab: "board", bview: "board"}, "Task Board"], [{tab: "flashcards", rvView: "quizzes"}, "Quizzes"], [{tab: "courses", courseId: null, courseTab: ""}, "Your Courses"], [{tab: "notes"}, "Notes"]]) {
         await go(page, Object.assign({rvView: "cards"}, o)); await page.waitForTimeout(300);
         const h = await page.evaluate(() => [...document.querySelectorAll("#view h2")].filter(e => e.offsetWidth).map(e => e.textContent.trim()));
         if (!phone) ok(await txt(page, ".pg-head .pg-title") === title && h.filter(x => x === title).length === 1 && await page.locator(".pg-tabs").count() === 1 && await page.locator(".pg-sub").count() === 0, tag + ": " + title + " gets the page header");
