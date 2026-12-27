@@ -147,7 +147,7 @@ const SEED = {v: 2, updated: 1, notes: [], decks: [{id: "d1", name: "Heart", cou
     ok(await shifts("2026-12-01") >= 6, "eight weeks later the calendar hasn't changed, and the next six weeks are there");
     await page.evaluate(() => { window.__asked = []; return window.__sbProStudy.calsync.linkSync({quiet: true}); }); ok((await page.evaluate(() => window.__asked)).every(x => x), "read again the same day, it only asks whether it changed");
     await act("pro-pr-open", "week"); await page.waitForSelector(".pr-body"); await page.waitForTimeout(300);
-    const wk = await page.evaluate(() => [...document.querySelectorAll(".pr-body select")].map(s => s.selectedOptions[0] && s.selectedOptions[0].text).join()); ok(/Nov 30 to Dec 6/.test(wk), "Print opens on this week, not the one printed last: " + wk);
+    const wk = await page.evaluate(() => document.querySelector(".pr-prev").innerText.replace(/\s+/g, " ").slice(0, 60)); ok(/Nov 30 to Dec 6/.test(wk), "Print has this week on the page, not the one printed last: " + wk);
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log(`pro-keep-work.e2e.js: ${n} checks passed`);
   } finally { await browser.close(); server.close(); }
