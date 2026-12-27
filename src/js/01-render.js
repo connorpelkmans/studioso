@@ -351,6 +351,8 @@ function flashToday(){
   const l = $(".tl-bg .today-line"), d = $(".tl-d.is-today");
   [l, d].forEach(x => { if (!x) return; x.classList.remove("flash"); void x.offsetWidth; x.classList.add("flash"); });
 }
+// A task that starts on or before the day the one it depends on is due: its line is dashed and red
+const depClash = (t, pt) => !!t.due && !!pt.due && startOf(t) <= pt.due;
 function drawDeps(){
   const tl = $(".tl"); if (!tl) return;
   const base = tl.getBoundingClientRect();
@@ -363,7 +365,7 @@ function drawDeps(){
   tasksArr().forEach(t => (t.dependsOn || []).forEach(pid => {
     const a = pos(pid), b = pos(t.id), pt = state.tasks[pid];
     if (!a || !b || !pt) return;
-    const bad = t.due && pt.due && startOf(t) <= pt.due;
+    const bad = depClash(t, pt);
     const x1 = a.r, y1 = a.y, x2 = b.l, y2 = b.y, mx = Math.max(x1 + 8, Math.min(x2 - 8, x1 + 14));
     const d = x2 - 8 > x1 ? `M${x1} ${y1} H${mx} V${y2} H${x2 - 2}` : `M${x1} ${y1} h8 V${(y1 + y2) / 2} H${x2 - 12} V${y2} H${x2 - 2}`;
     paths += `<path d="${d}" class="${bad ? "bad" : ""}" marker-end="url(#${bad ? "arrBad" : "arr"})"/>`;

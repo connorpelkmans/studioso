@@ -102,3 +102,10 @@
 .cls-row.is-today .cls-date{background:color-mix(in srgb,var(--accent) 10%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
 .cls-row.is-today .cls-date b{min-width:30px;padding:3px 5px;text-align:center}
 .cls-row.is-today .cls-pill{background:color-mix(in srgb,var(--accent) 14%,var(--surface));color:color-mix(in srgb,var(--accent) 75%,var(--ink))}
+
+/* 21. The Depends On key is a short copy of the arrow the chart draws, dashed and red where the chart's is */
+svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:visible}
+.dep-key path{fill:none;stroke:var(--ink);stroke-opacity:.55;stroke-width:1.6}
+.dep-key path.head{fill:var(--ink);fill-opacity:.55;stroke:none}
+.dep-key.bad path{stroke:var(--late);stroke-opacity:.9;stroke-dasharray:4 3}
+.dep-key.bad path.head{fill:var(--late);fill-opacity:.9;stroke:none}
