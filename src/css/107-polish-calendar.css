@@ -110,15 +110,6 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 .dep-key.bad path{stroke:var(--late);stroke-opacity:.9;stroke-dasharray:4 3}
 .dep-key.bad path.head{fill:var(--late);fill-opacity:.9;stroke:none}
 
-/* 22. An event in the Due Dates month looks as it does in the Schedule's month (.ci-row): icon, time, name, with the tasks' spacing. With no
-   tasks above it, it starts where a task would. On a narrower screen, where tasks are only dots, events stay as short lines of text */
-@media (max-width:899px){.cal-ev > .ci{display:none}}
-@media (min-width:900px){
-  .cal .ci-row.cal-ev{padding:3px 6px 3px 4px}
-  .cal .cal-ev .smc-tm{color:inherit;font-weight:800;opacity:.8}
-  .due-month .dots:empty{display:none}
-}
-
 /* 23. Phone: the Schedule and Due Dates have the same top row (arrows, title, one button on the right, all in the same places). The
    Schedule's one day has no date heading under the day picker that already shows it: just what's due, or a holiday's name. A day with
    neither says so, which also keeps the hours at the same height from day to day */
