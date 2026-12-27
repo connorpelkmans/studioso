@@ -8887,7 +8887,7 @@ dialog:has(.pdr-sheet.pdr-full){width:100%;max-width:100%;height:100%;max-height
         batch.set("task:" + t.id, t); moved.push({title: t.title, when: `${fmtShort(ch.date)}${t.time ? ", " + fmtTime(t.time) : ""}`});
       } else if (ref.kind === "meet") {
         const c = get("course", ref.id); if (!c) return;
-        c.meetMoves = Object.assign({}, c.meetMoves || {},  {[ref.key]: {date: ch.date, start: ch.start || "", end: ch.start && ch.end && ch.end <= ch.start ? "23:59" : ch.end || ""}});
+        c.meetMoves = Object.assign({}, c.meetMoves || {}, {[ref.key]: {date: ch.date, start: ch.start || "", end: ch.start && ch.end && ch.end <= ch.start ? "23:59" : ch.end || ""}});
         batch.set("course:" + c.id, c); moved.push({title: courseLabel(c), when: `${fmtShort(ch.date)}${ch.start ? ", " + fmtTime(ch.start) : ""} (this week)`});
       } else {
         const e = get("event", ref.id); if (!e) return;

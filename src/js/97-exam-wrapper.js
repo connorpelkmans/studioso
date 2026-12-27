@@ -196,7 +196,7 @@ function linkChange(examId, deckId, cardId, on){
   else if (has) { const cur = m.cards[deckId] || live; m.cards[deckId] = cur.filter(x => x !== cardId); if (!m.cards[deckId].length) { delete m.cards[deckId]; m.decks = m.decks.filter(x => x !== deckId); } }
   const n = clone(t); if (m.decks.length) n.readyDecks = m.decks.slice(0, 30); else delete n.readyDecks;
   // the last deck taken off: with none picked the exam is on Automatic, which would pick this one again, so it's told not to
-  const skip = (t.readySkip || []).filter(x => x !== deckId); if (!m.decks.length && !m.decks.includes(deckId)) skip.push(deckId);
+  const skip = (t.readySkip || []).filter(x => x !== deckId); if (!m.decks.length) skip.push(deckId);
   if (skip.length && !m.decks.length) n.readySkip = skip.slice(-30); else delete n.readySkip;
   const rc = {}; Object.keys(m.cards).forEach(k => { if (m.decks.includes(k)) rc[k] = m.cards[k]; }); if (m.decks.length && Object.keys(rc).length) n.readyCards = rc; else delete n.readyCards;
   return {kind: "task", id: examId, after: n};
