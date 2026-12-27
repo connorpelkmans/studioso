@@ -41,7 +41,7 @@
 :is(.cd-tabs,.gi-tabs,.sst-tabs,.cp-acc-tabs){background:var(--sw-track)}
 /* (these had no track of their own: a row of outlined or tinted pills) */
 :is(.pt-filters,.pt-view,.cpt3-tabs,.sx-types,.ann-tabs,.g2-head .grp-tabs){display:flex;flex-wrap:nowrap;gap:2px;width:max-content;max-width:100%;box-sizing:border-box;padding:3px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px;background:var(--sw-track);overflow-x:auto;scrollbar-width:none}
-:is(.pt-filters,.pt-view) > .pt-f,.sx-types > .chip,.ann-tabs > .ann-tab{flex:none;min-height:36px;border:0;background:none;box-shadow:none;color:color-mix(in srgb,var(--muted) 60%,var(--ink));white-space:nowrap}
+:is(.pt-filters,.pt-view) > .pt-f,.sx-types > .chip,.ann-tabs > .ann-tab{flex:none;border:0;background:none;box-shadow:none;color:color-mix(in srgb,var(--muted) 60%,var(--ink));white-space:nowrap}
 :is(.pt-filters,.pt-view) > .pt-f.on,.sx-types > .chip[aria-pressed="true"],.ann-tabs > .ann-tab[aria-selected="true"],.g2-head .grp-tabs > button.on{background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
 .pt-filters{margin-bottom:12px}
 .cpt3-tabs{margin-inline:auto}
@@ -50,10 +50,8 @@
 /* search: the line under the row belongs to the list now, so it isn't part of the track */
 .sx > .sx-types{margin:2px 14px 10px;max-width:calc(100% - 28px)}
 .sx-types + .sx-body{border-top:1px solid var(--line)}
-@media (min-width:601px){.sx-types > .chip{min-height:32px}}
-@media (max-width:600px){.sx-types > .chip{min-height:40px}}
 .g2-head .grp-tabs{margin:14px 16px 12px;max-width:calc(100% - 32px)}
-.g2-head .grp-tabs > button{min-height:38px}
+.g2-head .grp-tabs > button{min-height:40px}
 @media (max-width:639px){.g2-head .grp-tabs{margin-inline:12px;max-width:calc(100% - 24px);padding:3px}}
 
 /* 45. Lead with Mark Done on the task sheet: the time left, with what it comes from behind Details */
