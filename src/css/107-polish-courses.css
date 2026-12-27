@@ -31,3 +31,10 @@
 :root[data-theme="dark"] .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}}
 .gp-pan > :first-child,.gp-pan > .gi-page:first-child{margin-top:0}
+
+/* 32. A course page's header: with only its class times to say (who teaches it is in Teaching Team), that card is as tall as they are,
+   centred beside the name, not a mostly empty box. Weekly Study Time's heading keeps the space the other side cards have. */
+@media (min-width:720px){@container c2h (min-width:900px){
+  #view .c2-head:not(.c2-sub) .c2-facts:has(li:only-child){align-self:center;min-width:0;padding:16px 22px}
+}}
+.c2-pace .c2-bh{margin-bottom:10px}
