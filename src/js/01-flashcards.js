@@ -1644,39 +1644,56 @@ hook("act", (act, el) => {
 function rvTitlesFit(scope){
   const root = scope || document.getElementById("view"); if (!root) return;
   const cards = root.matches && root.matches(".rv-deck") ? [root] : root.querySelectorAll(".rv-deck");
-  for (const card of cards) {
-    const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
-    const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
-    const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) continue;   // not laid out right now: leave it as it is
-    const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
-    if (t.dataset.fit === key) continue;
-    t.dataset.fit = key;
-    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
-    const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
-    const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
-    const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
-    // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
-    const at = (size, lines) => {
-      t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
-      const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
-      if (r.height > bottom - l + 0.5) return {placed: false};
-      const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
-      if (shift) t.style.translate = `0 ${shift}px`;
-      return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
-    };
-    const best = at(max, lines0);
-    if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); continue; }   // fits as it is
-    // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
-    let fit = 0, fitLines = lines0;
-    for (let lines = lines0; lines <= lines0 + 3; lines++) {
-      const f = at(min, lines); if (!f.placed || !f.whole) continue;
-      let lo = min, hi = max;
-      for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
-      if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
-    }
-    if (fit) { at(Math.floor(fit * 4) / 4, fitLines); continue; }
-    let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
+  for (const card of cards) if (rvTitleFit(card)) rvRule(card);
+}
+// Where a text's first baseline is, below the top of its first line, from its font's own measurements (kept for each font)
+const fcBase = (cv => el => {
+  const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || 0, f = `${cs.fontStyle} ${cs.fontWeight} 100px ${cs.fontFamily}`, px = parseFloat(cs.fontSize) || 16;
+  if (!cv.by[f]) { cv.x = cv.x || document.createElement("canvas").getContext("2d"); cv.x.font = f; const m = cv.x.measureText("Hg"); cv.by[f] = {a: m.fontBoundingBoxAscent / 100, d: m.fontBoundingBoxDescent / 100}; }
+  const {a, d} = cv.by[f]; return (lh - (a + d) * px) / 2 + a * px;
+})({by: {}, x: null});
+// An index-card cover is ruled to its name: the red line just above it, each line of it on a blue one (99-fc-fit.js does a study card,
+// where the name moves to the lines instead)
+function rvRule(card){
+  const fan = card.querySelector(".rv-fan.cs-index"), face = fan && fan.querySelector(".rv-f1"), t = face && face.querySelector(".rv-title"); if (!t) return;
+  const rl = parseFloat(getComputedStyle(t).lineHeight), top = t.getBoundingClientRect().top - face.getBoundingClientRect().top - face.clientTop;
+  if (!(rl > 0)) return;
+  fan.style.setProperty("--rl", rl.toFixed(2) + "px"); fan.style.setProperty("--r0", Math.max(2, top + fcBase(t) + 1 - rl).toFixed(2) + "px");
+}
+// Returns true when it fitted the name (again)
+function rvTitleFit(card){
+  const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) return false;
+  const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
+  const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) return false;   // not laid out right now: leave it as it is
+  const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
+  if (t.dataset.fit === key) return false;
+  t.dataset.fit = key;
+  t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+  const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
+  const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
+  const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+  // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
+  const at = (size, lines) => {
+    t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
+    const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
+    if (r.height > bottom - l + 0.5) return {placed: false};
+    const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
+    if (shift) t.style.translate = `0 ${shift}px`;
+    return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
+  };
+  const best = at(max, lines0);
+  if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); return true; }   // fits as it is
+  // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
+  let fit = 0, fitLines = lines0;
+  for (let lines = lines0; lines <= lines0 + 3; lines++) {
+    const f = at(min, lines); if (!f.placed || !f.whole) continue;
+    let lo = min, hi = max;
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
+    if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
   }
+  if (fit) { at(Math.floor(fit * 4) / 4, fitLines); return true; }
+  let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
+  return true;
 }
 // The review hero's exam link: when the line wraps at the "·" before it, the dot would hang at a line's end (or start one), so it hides
 function rvExamDot(){

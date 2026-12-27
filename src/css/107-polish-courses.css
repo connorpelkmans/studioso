@@ -38,3 +38,12 @@
   #view .c2-head:not(.c2-sub) .c2-facts:has(li:only-child){align-self:center;min-width:0;padding:16px 22px}
 }}
 .c2-pace .c2-bh{margin-bottom:10px}
+
+/* 33. The ruled index card: text sits on its lines. The lines are a line of text apart (--rl, wider on a big card) and stop above the
+   hint; 99-fc-fit.js moves the text onto them. On a deck's cover the ruling goes where the name is: the red line above it, each line
+   of it on a blue one (rvRule in 01-flashcards.js sets --r0 and --rl). */
+.flip.cs-index{--rl:28px}
+@media (min-width:720px){.flip.cs-index{--rl:38px}}
+.flip.cs-index .face,.rv-fan.cs-index .face.rv-f{background-image:linear-gradient(to bottom,transparent var(--r0,38px),rgba(214,57,44,var(--red,.55)) var(--r0,38px) calc(var(--r0,38px) + 2px),transparent calc(var(--r0,38px) + 2px)),repeating-linear-gradient(to bottom,transparent 0 calc(var(--rl,28px) - 1px),rgba(57,136,254,.18) calc(var(--rl,28px) - 1px) var(--rl,28px));background-size:100% 100%,100% var(--rh,calc(100% - var(--r0,38px) - 2px));background-position:0 0,0 calc(var(--r0,38px) + 2px)}
+.rv-fan.cs-index .face.rv-f{--red:.4}
+.flip.cs-index .face-text{line-height:var(--rl)}
