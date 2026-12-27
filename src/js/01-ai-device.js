@@ -664,7 +664,10 @@ function e4bDownload(){
     try {
       if (D) {
         // the app downloads it itself; this only follows along
-        D.onProgress && D.onProgress(i => { if (i && i.size) say(Math.min(1, i.have / i.size)); if (i && i.done) e4bReadyNow(true); });
+        D.onProgress && D.onProgress(i => {
+          // (no room left on the disk: the app stopped, and the row says so with Try Again)
+          if (i && i.full && devLs.get(E4B_ON) === "1") { if (DEVAI.e4b !== "full") { DEVAI.e4b = "full"; e4bPaint(); try { scheduleRender(); } catch (e) {} } return; }
+          if (i && i.size) say(Math.min(1, i.have / i.size)); if (i && i.done) e4bReadyNow(true); });
         await D.start({url: E4B.url, size: E4B.size, sha256: E4B.sha256});
         return;
       }
