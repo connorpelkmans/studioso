@@ -16,13 +16,6 @@
 .grp-start .btn{color:var(--ink)}
 #grpPT .grp-start{margin-bottom:12px}
 
-/* 42. Phone Groups: a plain page title with Friends and Profile beside it, not a one-tab switch */
-@media (max-width:639.98px){
-  #view > .view-head[data-grp-list]{display:flex;flex-wrap:nowrap;align-items:center;gap:8px;margin:4px 0 12px;min-height:44px}
-  #view > .view-head[data-grp-list] > h2{flex:1 1 auto;min-width:0;margin:0}
-  #view > .view-head[data-grp-list] > .btn{flex:none;margin:0}
-}
-
 /* 44. One look for "selected". The page tabs stay solid; every smaller switch is a soft track with the chosen option raised on it
    in white (a step lighter than the track in the dark) and its words in the accent. It was navy, pale blue, white or an outline,
    depending on the control. (Phones keep their own track sizes: 103-phone-design.css draws the pill there with these colours.) */
