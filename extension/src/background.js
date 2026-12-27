@@ -10,6 +10,8 @@ const GAP = 5 * 60000, OPEN_FRESH = 10 * 60000, APP_GAP = 2 * 60000, BACKOFF_MAX
 function mayRun(why, st) {
   if (why === "button" || why === "added") return true;
   const now = Date.now(), last = st.at || 0;
+  // signed out last time: opening the school site or Studyboard is how someone comes back from signing in, so it tries again soon
+  if (st.state === "login" && why !== "timer") return now - last >= 15000;
   if (why === "app") return now - last >= APP_GAP;
   if (now - last < GAP) return false;
   if (why === "open") return !(st.state === "ok" && now - (st.lastOk || 0) < OPEN_FRESH);
@@ -18,6 +20,8 @@ function mayRun(why, st) {
 }
 const RUN_MS = 170000;
 const busy = {};
+// how many times what was read has been forgotten (signing out of Studyboard): a read that began before is not kept
+let forgets = 0;
 
 const get = keys => chrome.storage.local.get(keys);
 const set = obj => chrome.storage.local.set(obj);
@@ -80,10 +84,17 @@ const count = h => {
   return { courses: cs.length, items, grades };
 };
 
+// One change to the saved list at a time: each reads all of it, changes one school and saves all of it, so two schools finishing
+// together would otherwise put back each other's old status (one stayed at "Syncing now")
+let turn = Promise.resolve();
+const inTurn = f => { const p = turn.then(f); turn = p.catch(() => {}); return p; };
 async function setStatus(id, patch) {
-  const s = await get("status"), all = s.status || {};
-  all[id] = Object.assign({}, all[id] || {}, patch);
-  await set({ status: all });
+  await inTurn(async () => {
+    const s = await get(["schools", "status"]), all = s.status || {};
+    if (!(s.schools || {})[id]) return;   // removed while it was being read
+    all[id] = Object.assign({}, all[id] || {}, patch);
+    await set({ status: all });
+  });
   await badge();
 }
 async function badge() {
@@ -98,12 +109,19 @@ async function badge() {
 // One school site, start to finish
 function syncOne(id, why) {
   if (busy[id]) return busy[id];
-  busy[id] = (async () => {
+  const began = forgets;
+  const p = (async () => {
     const { schools, status } = await load(), s = schools[id];
     if (!s) return { error: "not-connected" };
     if (!mayRun(why, status[id] || {})) return { skipped: true };
     if (!(await granted(s.origin))) { await setStatus(id, { state: "permission", at: Date.now() }); return { error: "permission" }; }
     const prev = status[id] || {};
+    // Still wanted? Not once this school was removed or another took its place, or the person signed out of Studyboard, meanwhile
+    const wanted = async () => { const now = (await get("schools")).schools || {}; return forgets === began && !!now[id] && now[id].origin === s.origin; };
+    const dropped = async () => {
+      if (!busy[id] || busy[id] === p) await setStatus(id, { state: prev.state === "syncing" ? "" : prev.state || "" });
+      return { error: "changed" };
+    };
     await setStatus(id, { state: "syncing", since: Date.now() });
     const awake = setInterval(() => { chrome.runtime.getPlatformInfo().catch(() => {}); }, 20000);
     let h = null, err = "";
@@ -114,20 +132,28 @@ function syncOne(id, why) {
         if (tab) { try { h = await runInTab(tab.id, id); } catch (e) { err = errText(e); } }
       }
     } finally { clearInterval(awake); }
+    if (!(await wanted())) return dropped();
     const c = h ? SBX.clean(h, s.origin) : { error: err || "no-result" };
     if (c.ok) {
       const at = Date.now();
       await set({ ["result:" + id]: { v: 1, id, origin: s.origin, at, h: c } });
+      // (and if that happened while it was being saved, it goes again)
+      if (!(await wanted())) {
+        const k = "result:" + id, now = (await get(k))[k];
+        if (now && now.at === at && now.origin === s.origin) await chrome.storage.local.remove(k);
+        return dropped();
+      }
       await setStatus(id, Object.assign({ state: "ok", at, lastOk: at, error: "", fails: 0, why: why || "", name: (c.me && c.me.name) || "" }, count(c)));
       handOrigin(s.origin).catch(() => {});
-      resultToApp(id, s.origin, at, c).catch(() => {});
+      resultToApp(id, s.origin, at, c, wanted).catch(() => {});
       return { ok: true };
     }
     await setStatus(id, { state: c.needLogin ? "login" : "error", at: Date.now(), error: c.needLogin ? "" : String(c.error || err || "error").slice(0, 160), lastOk: prev.lastOk || 0, fails: Math.min(20, (prev.fails || 0) + 1) });
     return { error: c.needLogin ? "login" : c.error || "error" };
   })().catch(async e => { await setStatus(id, { state: "error", at: Date.now(), error: errText(e) }); return { error: errText(e) }; })
-    .finally(() => { busy[id] = null; });
-  return busy[id];
+    .finally(() => { if (busy[id] === p) busy[id] = null; });
+  busy[id] = p;
+  return p;
 }
 async function syncAll(why) {
   const { schools, settings } = await load();
@@ -160,6 +186,7 @@ async function addSchool(origin0, platform, replace) {
   st.schools[id] = { id, origin, added: Date.now() };
   await set({ schools: st.schools, pending: null });
   if (old && old.origin !== origin) {
+    busy[id] = null;   // a read of the old school still going isn't waited for (and isn't kept)
     await chrome.storage.local.remove("result:" + id);
     if (!Object.values(st.schools).some(x => x.origin === old.origin)) chrome.permissions.remove({ origins: [old.origin + "/*"] }).catch(() => {});
   }
@@ -169,16 +196,21 @@ async function addSchool(origin0, platform, replace) {
 }
 // The person signed out of Studyboard
 async function forgetReads() {
+  forgets++; Object.keys(busy).forEach(id => { busy[id] = null; });   // reads still going are not kept, and the next one starts afresh
   const all = await chrome.storage.local.get(null);
   const keys = Object.keys(all).filter(k => k.startsWith("result:"));
   if (keys.length) await chrome.storage.local.remove(keys);
   return { ok: true };
 }
 async function removeSchool(id) {
-  const st = await load(), s = st.schools[id];
+  const s = (await load()).schools[id];
   if (!s) return { ok: true };
-  delete st.schools[id]; delete st.status[id];
-  await set({ schools: st.schools, status: st.status });
+  busy[id] = null;
+  const st = await inTurn(async () => {
+    const now = await load(); delete now.schools[id]; delete now.status[id];
+    await set({ schools: now.schools, status: now.status });
+    return now;
+  });
   await chrome.storage.local.remove("result:" + id);
   if (!Object.values(st.schools).some(x => x.origin === s.origin)) { try { await within(chrome.permissions.remove({ origins: [s.origin + "/*"] }), 3000); } catch (e) {} }
   await badge();
@@ -316,12 +348,12 @@ async function handToApp(w, tabId) {
 }
 // What was read from a site the app asked about goes to the app too: it uses it while its own sign-in has run out
 // (only the copy in the iPhone app; never more than about 5 MB in one message)
-async function resultToApp(id, origin, at, h) {
+async function resultToApp(id, origin, at, h, wanted) {
   if (!TO_APP) return false;
   const w = (await appWants()).find(x => x.origin === origin && x.id === id);
   if (!w) return false;
   let size = 0; try { size = JSON.stringify(h).length; } catch (e) { return false; }
-  if (size > 5000000) return false;
+  if (size > 5000000 || (wanted && !(await wanted()))) return false;
   const r = await toApp({ v: 1, op: "result", id, origin, at, h });
   return !!(r && r.ok === true);
 }
