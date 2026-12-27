@@ -737,6 +737,46 @@ const SC = [
       `\n      newer edit wins: ${edited}${phWhy(b2)}  ${phShow(s2)}\n      deletion sticks: ${deleted}${phWhy(b3)}  ${phShow(s3)}`,
       ok: kept && own && edited && deleted, noLoss: kept && own && edited, wiped: !kept};
   }],
+  // (a restored item is a new row on the server, so its number starts again at 1: lower than the one this device last saw)
+  ["14 deleted while B watched, restored and edited while B slept", async (b, srv) => {
+    const {A, B} = await fresh(b, srv, s => { s.seed("task", "t1", taskRow("t1"), HOUR, 5); s.seed("task", "t2", taskRow("t2", {title: "Lab"}), HOUR, 5); });
+    await A.settle(); await B.settle();
+    const bin = async id => { await A.eval(i => window.__sbSync.applyChanges([{kind: "task", id: i, after: null}], "Deleted it"), id); await A.settle(); };
+    const back = async () => { await A.eval(() => { const S = window.__sbSync; S.trashRestore(S.trashVisible().map(e => e.id)); }); await A.settle(); };
+    await bin("t1"); await pause(B, 600); const gone = (await B.state("task", "t1")) === null;
+    B.goOffline(); await bin("t2"); await back(); await A.set("task", "t2", {due: "2026-11-05"}); await A.settle();
+    await coming(B); await B.pull(); await B.settle();
+    const b1 = await B.state("task", "t1"), b2 = await B.state("task", "t2"), sv = srv.get("task", "t2");
+    return {out: `B saw the deletion: ${gone}; back on B: ${!!b1}; t2 due ${(b2 || {}).due} on B, ${sv && sv.due} on the server`, ok: gone && !!b1 && !!b2 && b2.due === "2026-11-05" && sv.due === "2026-11-05", noLoss: !!b1 && !!b2 && b2.due === "2026-11-05"};
+  }],
+  ["14b an edit saved while B is still fetching isn't undone by the older page", async (b, srv) => {
+    const {A, B} = await fresh(b, srv, s => s.seed("task", "t1", taskRow("t1"), HOUR, 5));
+    await A.settle(); await B.settle();
+    const r = srv.rows.get("task|t1"), now = new Date().toISOString();   // changed elsewhere, and B hasn't heard yet
+    srv.rows.set("task|t1", Object.assign({}, r, {data: Object.assign({}, r.data, {title: "Essay two"}), rev: 6, updated_at: now, edited_at: now}));
+    const h = B.holdWhen((op, a) => op === "q" && a.table === "items" && a.chain.some(c => c.m === "select") && !a.chain.some(c => /^(upsert|insert|update|delete)$/.test(c.m)));
+    const pulling = B.pull(); await h.seen;
+    await B.set("task", "t1", {notes: "Typed on B"}); await pause(B, 2500);
+    h.release(); await pulling; await B.settle();
+    const x = await B.state("task", "t1"), sv = srv.get("task", "t1");
+    return {out: `B: ${x.title} / ${x.notes}; server: ${sv.title} / ${sv.notes}`, ok: [x, sv].every(v => v.title === "Essay two" && v.notes === "Typed on B"), noLoss: x.notes === "Typed on B" && sv.notes === "Typed on B"};
+  }],
+  ["15 without an account: Recently Deleted comes along when signing in", async (b, srv) => {
+    srv.reset(); Object.keys(srv.devs).forEach(k => delete srv.devs[k]);
+    srv.seed("meta", "planner", {schema: 2, settings: {capacity: 15}}, HOUR); srv.seed("task", "acc", taskRow("acc", {title: "In the account"}), HOUR, 3);
+    const G = await device(b, srv, "G"); await G.settle();
+    // this device again, as one that never signed in: a task, and another in Recently Deleted
+    await G.page.addInitScript(([t1, t2]) => { if (sessionStorage.getItem("g")) return; sessionStorage.setItem("g", "1");
+      localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [], tasks: [t1], files: [], notes: [], decks: [], events: [], settings: {capacity: 15}, updated: Date.now()}));
+      localStorage.setItem("studioso:trash", JSON.stringify([{id: "e1", deletedAt: Date.now() - 36e5, label: "Lost essay", items: [{kind: "task", id: "g2", data: t2}]}]));
+      localStorage.removeItem("studioso:owner"); }, [taskRow("g1", {title: "Guest task"}), taskRow("g2", {title: "Lost essay"})]);
+    await G.eval(async () => { localStorage.clear(); await new Promise(r => { const q = indexedDB.deleteDatabase("studyboard-sync"); q.onsuccess = q.onerror = q.onblocked = () => r(); }); });
+    await G.page.reload(); await G.connected(); await G.settle(); await pause(G, 1500);
+    const bin = await G.eval(() => window.__sbSync.trashList().map(e => e.items[0].data.title)), up = !!srv.get("trash", "e1");
+    await G.eval(() => { const S = window.__sbSync; S.trashRestore(S.trashVisible().map(e => e.id)); }); await G.settle();
+    return {out: `in the bin: ${bin}; in the account's: ${up}; guest task ${!!srv.get("task", "g1")}, account's ${!!(await G.state("task", "acc"))}; restored ${!!srv.get("task", "g2")}`,
+      ok: bin.length === 1 && up && !!srv.get("task", "g1") && !!srv.get("task", "g2"), noLoss: bin.length === 1 && !!srv.get("task", "g1")};
+  }],
 ];
 
 (async () => {

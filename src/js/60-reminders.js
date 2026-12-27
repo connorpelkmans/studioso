@@ -499,6 +499,7 @@ const RM_CORE = (() => {
     }
     lsSet(LS_PUSH, null);
   }
+  window.SBPUSH = {off: pushOff};   // signing out turns it off (sbBeforeOut in 01-accounts.js)
   // Keep this device's subscription saved (browsers sometimes renew it)
   let pushChecked = false;
   async function pushCheck(){

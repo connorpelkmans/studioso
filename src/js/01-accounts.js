@@ -372,6 +372,8 @@ async function claimDevice0(uid){
           setTimeout(() => { try { toast(`${plural0(drop.length, "item")} you'd deleted in your account ${drop.length === 1 ? "was" : "were"} left out, so ${drop.length === 1 ? "it stays" : "they stay"} deleted.`); } catch(e) {} }, 1500);
         }
         kinds.forEach(k => Object.values(state[k] || {}).forEach(o => { if (o && o.id) outboxAdd(KIND_OF[k], o.id, o); }));
+        // Recently Deleted comes along too (too-big entries stay on this device, as always)
+        Object.values(state.trash || {}).forEach(e => { if (e && e.id && !e.local) outboxAdd("trash", e.id, e); });
       }
     }
   }
@@ -577,7 +579,7 @@ async function sbBackend(client, userId){
   };
   const pullDelta = async () => {
     const since = new Date(Date.parse(saved.cursor) - SB_OVERLAP).toISOString();
-    const got = new Map(), rows = [], dels = [], changed = new Set(); let cursor = saved.cursor, n = 0;
+    const got = new Map(), had = new Map(revs), rows = [], dels = [], changed = new Set(); let cursor = saved.cursor, n = 0;
     for (let from = 0; ;) {
       const {data, error} = await client.from(T).select(COLS).neq("kind", "backup").gt("updated_at", since).order("updated_at").range(from, from + 999);
       if (error) throw sbErr(error);
@@ -597,7 +599,9 @@ async function sbBackend(client, userId){
       if (!cache[r.kind]) return;
       const k = bkey(r.kind, r.id);
       got.set(r.kind + "|" + r.id, r.updated_at);
-      if (r.rev != null && r.rev < (revs.get(k) || 0)) return;   // saved again since this page was fetched
+      // saved again since this page was fetched: keep that. (A lower number that was already lower before the check began is a row
+      // that was deleted and brought back somewhere else: it starts again at 1, and it is the newest there is)
+      if (r.rev != null && r.rev < (revs.get(k) || 0) && revs.get(k) !== had.get(k)) return;
       if (r.rev != null) revs.set(k, r.rev);
       if (JSON.stringify(cache[r.kind].get(r.id)) !== JSON.stringify(r.data)) { cache[r.kind].set(r.id, r.data); changed.add(r.kind); noteForeign(r.kind, r.id, r.data); }
     });
@@ -929,7 +933,8 @@ function sbSetupSheet(){
     try { if (cloud.on) await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch(e) {}
     const n = Object.keys(outboxGet()).length;
     confirmSheet(n ? "Not everything is saved yet" : "Switch to a Studyboard account?", n ? `${n} recent change${n === 1 ? "" : "s"} haven't reached your server yet and will be lost if you switch now. Stay online for a minute and try again, or use Export in Settings first.` : "You'll be signed out of your own server on this device. Your data there isn't touched.", n ? "Switch Anyway" : "Switch", async () => {
-    sbLeave(); try { if (sb) await sb.auth.signOut(); } catch(e) {}
+    sbLeave(); await sbBeforeOut();
+    try { if (sb) await sb.auth.signOut(); } catch(e) {}
     try { localStorage.removeItem(SB_CFG); } catch(e) {}
     aiWipeLocal(true);
     await wipeDeviceData();
@@ -1332,7 +1337,16 @@ const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "st
   // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
   // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
   "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe", "studyboard:pdeCards",
-  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue"];
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue",
+  // this device's notifications, and the reminders it has shown or snoozed
+  "studyboard:push", "studyboard:remFired", "studyboard:remSnooze"];
+// What has to happen while the sign-in still lasts, the same for every way of signing out: the parts of the app that hold something
+// of this account's are told, and notifications to this device are turned off, or its reminders would keep coming here for whoever
+// uses it next. A slow or failed request doesn't hold the sign-out up
+async function sbBeforeOut(){
+  try { window.dispatchEvent(new Event("sb:signing-out")); } catch(e) {}
+  try { if (window.SBPUSH) await Promise.race([SBPUSH.off(), new Promise(r => setTimeout(r, 3000))]); } catch(e) {}
+}
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -1340,7 +1354,7 @@ async function wipeDeviceData(){
   try { Object.keys(localStorage).filter(k => k.startsWith("studyboard:ext:") || k.startsWith(SPILL_LATE)).forEach(k => localStorage.removeItem(k)); } catch(e) {}
   try { if (SBC.db) { const d = await SBC.db; d.close(); SBC.db = null; } } catch(e) {}
   try { if (window.caches) for (const k of await caches.keys()) { const c = await caches.open(k); for (const r of await c.keys()) if (/\/widgets\/today-data\.json/.test(r.url)) await c.delete(r); } } catch(e) {}
-  try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
+  try { if (lmsBridge()) await Promise.race([Promise.all(["brightspace", "canvas", "blackboard", "moodle"].map(id => Promise.resolve(lmsBridge().signOut(id)).catch(() => {}))), new Promise(r => setTimeout(r, 1500))]); } catch(e) {}
   try { localStorage.removeItem("studyboard:cvmail"); await Promise.race([DEVSECRET.wipe(["canvas-mail"]), new Promise(r => setTimeout(r, 1500))]); window.dispatchEvent(new Event("sb:secrets-wiped")); } catch(e) {}
   try {
     const names = ["studyboard-sync", "studyboard-search", "studyboard-photos", "studioso-fs", "studyboard-files", "studyboard-packs",
@@ -1373,7 +1387,7 @@ async function sbSignOut(){
   const onlyNote = only.length ? ` These are only on this device and will be erased: ${only.join(", ")}. Save or finish them first if you need them.` : "";
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
   confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
-    sbLeave(); try { window.dispatchEvent(new Event("sb:signing-out")); } catch(e) {}
+    sbLeave(); await sbBeforeOut();
     try { await sb.auth.signOut(); } catch(e) {}
     aiWipeLocal(true);
     await wipeDeviceData();
