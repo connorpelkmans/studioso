@@ -31,6 +31,22 @@ const run = (code, log, seed) => { const c = sandbox(log, seed); vm.runInContext
 const canon = t => { const seen = new Map(); return t.replace(/\bq[0-9a-z]*z\d+/g, k => { if (!seen.has(k)) seen.set(k, "q#" + seen.size); return seen.get(k); }); };
 const scene = (L, id, dk, w, h, desk) => { L.setAnim(null); return canon(JSON.stringify(L.buildSceneAt(id, dk, w, h, desk))); };
 
+// The Shop's pictures and the previews load a scene as an image file, where a browser is strict: an attribute written twice on one
+// tag, a tag that isn't closed or a bare & and the whole picture is missing (in the page itself it still shows). Returns the first such fault
+const fault = s => { const open = [], re = /<(\/?)([a-zA-Z][\w:-]*)((?:\s+[\w:-]+\s*=\s*(?:"[^"<]*"|'[^'<]*'))*)\s*(\/?)>/g; let m, end = 0;
+  while ((m = re.exec(s))) {
+    const at = s.slice(end, m.index); if (at.includes("<")) return "not a well-formed tag: " + at.slice(at.indexOf("<"), at.indexOf("<") + 120); end = re.lastIndex;
+    if (m[1]) { if (open.pop() !== m[2]) return `</${m[2]}> closes nothing`; continue; }
+    const names = [...m[3].matchAll(/([\w:-]+)\s*=\s*(?:"[^"]*"|'[^']*')/g)].map(x => x[1]), twice = names.find((x, i) => names.indexOf(x) !== i);
+    if (twice) return `${twice} twice on ${m[0].slice(0, 160)}`;
+    if (!m[4]) open.push(m[2]);
+  }
+  if (s.slice(end).includes("<")) return "not a well-formed tag: " + s.slice(end).slice(0, 120);
+  if (/&(?!#?\w+;)/.test(s)) return "a bare &";
+  return open.length ? `<${open[0]}> isn't closed` : ""; };
+let marked = 0;
+const faults = (L, id, dk, w, h, desk) => { L.setAnim(null); const v = L.buildSceneAt(id, dk, w, h, desk); const raw = ["far", "refl", "mid", "near"].map(k => v[k] && v[k].raw).filter(Boolean); marked += raw.length; return raw.map(fault).filter(Boolean).join("; "); };
+
 const L0 = T.splitLib(), al = T.aliases(), ids = L0.ids;
 ok(ids.length >= 90, `the library has ${ids.length} scenes`);
 const whole = run(WHOLE, [], 1);
@@ -41,6 +57,9 @@ for (const id of ids) {
   ok(Object.keys(part.SCENES).includes(id), id + ": its part has its scene");
   for (const [dk, w, h, desk] of [[false, 1200, 760, true], [true, 1200, 760, true], [false, 390, 760, false], [true, 640, 400, true]])
     ok(scene(part, id, dk, w, h, desk) === scene(whole, id, dk, w, h, desk), `${id}: the same scene (${dk ? "dark" : "light"}, ${w}x${h})`);
+  for (const [dk, w, h, desk] of [[false, 960, 600, true], [true, 960, 600, true], [false, 390, 844, false], [true, 390, 844, false]]) {
+    const f = faults(whole, id, dk, w, h, desk); ok(!f, `${id}: can be loaded as an image (${dk ? "dark" : "light"}, ${w}x${h}): ${f}`);
+  }
   if (whole.ENGINES[id]) {
     ok(typeof part.ENGINES[id] === "function", id + ": its part has its engine");
     // each run in its own sandbox with the same random numbers; the engine's calls for a few frames and a finish moment
@@ -67,5 +86,6 @@ function sandboxCtx(log, name){
     set(t, k, v){ log.push(name + "." + String(k) + "=" + (typeof v === "number" ? Math.round(v * 100) / 100 : typeof v === "string" ? v : typeof v)); return true; }
   });
 }
+ok(marked > 200, `the markup of ${marked} layers was read`);
 ok(Object.entries(al).every(([a, t]) => ids.includes(t)), "every alias draws a scene that exists");
 console.log(`theme-packs-split: ${n} checks passed (${ids.length} scenes; the parts add up to ${(bytes / 1048576).toFixed(1)} MB)`);
