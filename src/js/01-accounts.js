@@ -1337,7 +1337,7 @@ const WIPE_KEYS = () => [LS2, LS2_IDB, LS1, LSB, OUTBOX, LS_TRASH, OUT_WORK, "st
   // what else the person signing out typed, drew or was told here, kept outside the main data: the next person to sign in on
   // this device must not find it (chats, drafts, saved signatures and their name, recent searches, a quiz under way)
   "studyboard:comp:chats", "studyboard:comp:chat", "studyboard:comp:idea", "studyboard:comp:lastline", "studyboard:pdeSigs", "studyboard:pdeMe", "studyboard:pdeCards",
-  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue",
+  "studyboard:noteDraft", "studyboard:taskDraft", "studyboard:qaDraft", "studyboard:search:recent", "studyboard:noteHist", "studyboard:mock:run", "studyboard:quiz:run", "studyboard:tbDraft", "studyboard:tbScope", "studyboard:cmQueue", "studyboard:wbQueue",
   // this device's notifications, and the reminders it has shown or snoozed
   "studyboard:push", "studyboard:remFired", "studyboard:remSnooze"];
 // What has to happen while the sign-in still lasts, the same for every way of signing out: the parts of the app that hold something

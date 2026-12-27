@@ -8,7 +8,9 @@
   const me = () => G().myId();
   const q = async p => { const r = await p; if (r && r.error) throw r.error; return r ? r.data : null; };
   const cut = (s, n) => String(s == null ? "" : s).slice(0, n);
-  const K_SEQ = "studyboard:wbSeq", TAG = uid();
+  const K_SEQ = "studyboard:wbSeq", K_Q = "studyboard:wbQueue", TAG = uid();
+  // the server says this board isn't yours to draw on any more (you left the group, or were removed)
+  const denied = e => !!e && (e.code === "42501" || /row-level security|permission denied|isn't in one of your groups/i.test(String(e.message || "")));
   const live = n => (n && n.wb && n.wb.g) || null;
 
   /* Pictures travel as small images inside the board */
@@ -108,12 +110,31 @@
     return out;
   }
   let L = null;
+  /* What the group doesn't have yet, for each board: Q[bid] = {gid, k: {"s<id>" or "i<id>": 1, or 0 when it was taken off}}. It's kept
+     on the device, so what you drew with no connection still goes out after Studyboard was closed. Only which strokes and items: what
+     they are now is in NEW (changed since Studyboard opened) or on your copy, so pictures aren't stored twice. */
+  const Q = (() => { try { const v = JSON.parse(localStorage.getItem(K_Q) || "{}"); return v && typeof v === "object" ? v : {}; } catch (e) { return {}; } })();
+  const qSave = () => { try { localStorage.setItem(K_Q, JSON.stringify(Q)); } catch (e) {} };
+  const NEW = new Map(), TIMERS = {}, BUSY = new Set(), FULL = new Set();   // FULL: boards whose history reached its size limit this session
+  const waiting = (bid, k) => !!(Q[bid] && Q[bid].k && k in Q[bid].k);
+  function wait(bid, gid, t, id, v){
+    const k = t + id, x = Q[bid] = Q[bid] && Q[bid].k ? Q[bid] : {gid, k: {}}, is = v ? 1 : 0;
+    if (!NEW.has(bid)) NEW.set(bid, new Map()); NEW.get(bid).set(k, {v: v || null});
+    if (x.gid !== gid || x.k[k] !== is) { x.gid = gid; x.k[k] = is; qSave(); }
+  }
+  function waitNone(bid){ clearTimeout(TIMERS[bid]); NEW.delete(bid); if (Q[bid]) { delete Q[bid]; qSave(); } }
+  const sendSoon = (bid, ms) => { clearTimeout(TIMERS[bid]); TIMERS[bid] = setTimeout(() => send(bid), ms); };
   async function catchUp(nid, Lx, from){
     const g = live(state.notes[nid]); if (!g || !online()) return;
     const rows = await fetchOps(g.bid, from != null ? Math.min(from, seqGet(g.bid)) : seqGet(g.bid));
-    let ch = [];
-    rows.forEach(r => { if (r.tag === TAG || (Lx && (Lx.sent.has(r.id) || Lx.seen.has(r.id)))) return; if (Lx) Lx.seen.add(r.id); ch = ch.concat(clean(r.ch)); });
-    applyNote(nid, ch);
+    // The newest change to each stroke or item counts. When that one is yours, or is on your board already, what came before it is
+    // skipped; the same when yours is still on its way, since it comes after all of these.
+    const last = new Map();
+    rows.forEach(r => {
+      const have = !!Lx && (r.tag === TAG || Lx.sent.has(r.id) || Lx.seen.has(r.id)); if (Lx) Lx.seen.add(r.id);
+      clean(r.ch).forEach(c => { const k = c.t + c.id, was = last.get(k); if (was && !was.c.v) last.delete(k); last.set(k, {c, have}); });
+    });
+    applyNote(nid, [...last.values()].filter(x => !x.have && !waiting(g.bid, x.c.t + x.c.id)).map(x => x.c));
     if (rows.length) seqSet(g.bid, rows[rows.length - 1].id);
   }
   // While the connection may be down (the live channel dropped, the device went offline or the tab was hidden), strokes
@@ -129,63 +150,103 @@
   document.addEventListener("visibilitychange", () => { if (document.hidden) mark(L); else resume(L); });
   function stop(){
     if (!L) return; const x = L; L = null;
-    if (x.q.length) send(x);
+    if (Q[x.bid]) send(x.bid);
     try { if (x.ch) cli().removeChannel(x.ch); } catch (e) {}
     chip();
+  }
+  // The group's board is gone for you (you left, the group was deleted, or the board was taken off it): yours stays, as your own board
+  function detach(bid, why){
+    const n = mineOf(bid); waitNone(bid); if (L && L.bid === bid) stop();
+    if (!n) return;
+    const after = clone(n), g = after.wb.g; after.wb = Object.assign({}, after.wb); delete after.wb.g;
+    applyChanges([{kind: "note", id: n.id, after}], null);
+    toast(why(g.gn || "that group", W.boardName(n)));
+    render();
+  }
+  // Still in the group, and still shared there? (checked each time the board opens)
+  function still(x){
+    q(cli().from("group_boards").select("id,deleted").eq("id", x.bid).maybeSingle()).then(row => {
+      if (L !== x || (row && !row.deleted)) return;
+      detach(x.bid, (gn, nm) => row ? `“${nm}” was taken off ${gn}. Your copy stays, as your own board.` : `“${nm}” isn't shared with you any more (you left ${gn}, or it was deleted). Your copy stays, as your own board.`);
+    }).catch(() => {});
   }
   function listen(nid){
     const n = state.notes[nid], g = live(n);
     if (L && L.nid === nid) return;
     stop(); if (!g || !online()) return;
-    const x = L = {nid, bid: g.bid, gid: g.gid, ch: null, q: [], timer: 0, sent: new Set(), seen: new Set(), on: false};
+    const x = L = {nid, bid: g.bid, gid: g.gid, ch: null, sent: new Set(), seen: new Set(), on: false};
     const c = cli();
     if (c && typeof c.channel === "function") {
       try {
         const ch = c.channel("sbwb-" + g.bid + "-" + uid());
         ch.on("postgres_changes", {event: "INSERT", schema: "public", table: "group_board_ops", filter: "board_id=eq." + g.bid}, p => {
           const r = p && p.new; if (!r || L !== x || r.tag === TAG || x.sent.has(r.id) || x.seen.has(r.id)) return;
-          x.seen.add(r.id); applyNote(x.nid, clean(r.ch)); seqSet(x.bid, r.id);
+          x.seen.add(r.id); applyNote(x.nid, clean(r.ch).filter(c => !waiting(x.bid, c.t + c.id))); seqSet(x.bid, r.id);   // (yours is on its way and comes after it)
         });
         // a channel that comes back (after sleep or a dropped connection) catches up on what it missed meanwhile
         ch.subscribe(st => { x.on = st === "SUBSCRIBED" || st === undefined; chip(); if (!x.on) mark(x); else if (x.subbed) resume(x); else x.subbed = true; });
         x.ch = ch;
       } catch (e) {}
     }
-    catchUp(nid, x).catch(() => {});
+    still(x);
+    mark(x); resume(x);
+    if (Q[g.bid]) send(g.bid);
     addMe(g.bid, g.gid); access(g.bid);
     chip();
   }
   let errShown = 0;
-  async function send(x){
-    clearTimeout(x.timer); x.timer = 0;
-    const last = new Map(); x.q.splice(0).forEach(c => last.set(c.t + c.id, c));
-    let list = [...last.values()];
-    list = await Promise.all(list.map(async c => {
-      if (!(c.t === "i" && c.v && c.v.k === "i")) return c;
-      const src = await picData(c.v); return src ? {t: c.t, id: c.id, v: Object.assign({}, c.v, {src, f: undefined})} : null;
+  // One send at a time for a board, so a picture still going out can't arrive after you've taken it off again
+  async function send(bid){
+    clearTimeout(TIMERS[bid]);
+    if (!Q[bid] || !online()) return;
+    if (BUSY.has(bid)) { sendSoon(bid, 300); return; }
+    BUSY.add(bid);
+    try { await sendNow(bid); } finally { BUSY.delete(bid); }
+  }
+  async function sendNow(bid){
+    const n = mineOf(bid), x = Q[bid]; if (!n || !x || !x.k) return;
+    const mem = NEW.get(bid) || new Map(), S = new Map((n.wbInk || []).map(s => [s.id, s])), I = new Map((n.wbItems || []).map(i => [i.id, i]));
+    // [key, what NEW had for it, the change]. (One that's on neither isn't taken as removed: it's left as the group has it.)
+    const now = Object.keys(x.k).map(k => {
+      const t = k[0], id = k.slice(1), m = mem.get(k), v = m ? m.v : x.k[k] ? (t === "s" ? S : I).get(id) : null;
+      return [k, m, v === undefined ? undefined : {t, id, v}];
+    });
+    const done = part => { const q0 = Q[bid]; if (!q0) return; const cur = NEW.get(bid);
+      part.forEach(([k, m]) => { if ((cur && cur.get(k)) !== m) return; delete q0.k[k]; if (cur) cur.delete(k); });   // (unless it changed again meanwhile)
+      if (!Object.keys(q0.k).length) { delete Q[bid]; NEW.delete(bid); } qSave(); };
+    const all = await Promise.all(now.map(async ([k, m, c]) => {
+      if (!c || !(c.t === "i" && c.v && c.v.k === "i")) return [k, m, c];
+      const src = await picData(c.v); return [k, m, src ? {t: c.t, id: c.id, v: Object.assign({}, c.v, {src, f: undefined})} : undefined];
     }));
-    list = JSON.parse(JSON.stringify(list.filter(Boolean)));
+    done(all.filter(e => !e[2]));
+    const list = all.filter(e => e[2]);
     for (let i = 0; i < list.length;) {
-      let n = Math.min(150, list.length - i), part = list.slice(i, i + n);
-      while (n > 1 && JSON.stringify(part).length > 500000) { n = Math.ceil(n / 2); part = list.slice(i, i + n); }
+      let k = Math.min(150, list.length - i), part = list.slice(i, i + k); const ch = p => JSON.parse(JSON.stringify(p.map(e => e[2])));
+      while (k > 1 && JSON.stringify(ch(part)).length > 500000) { k = Math.ceil(k / 2); part = list.slice(i, i + k); }
       try {
-        const rows = await q(cli().from("group_board_ops").insert({board_id: x.bid, group_id: x.gid, ch: part, tag: TAG}).select("id"));
-        (Array.isArray(rows) ? rows : rows ? [rows] : []).forEach(r => { x.sent.add(r.id); seqSet(x.bid, r.id); });
+        const rows = await q(cli().from("group_board_ops").insert({board_id: bid, group_id: x.gid, ch: ch(part), tag: TAG}).select("id"));
+        // (with the board closed, what others did meanwhile isn't on your copy yet: where you were up to stays as it is)
+        if (L && L.bid === bid) (Array.isArray(rows) ? rows : rows ? [rows] : []).forEach(r => { L.sent.add(r.id); seqSet(bid, r.id); });
+        done(part);
       } catch (e) {
+        if (denied(e)) { detach(bid, (gn, nm) => `You're no longer in ${gn}, so “${nm}” is now just your own board.`); return; }
         // the board's history is full (sbg_item_cap): stop sending, say so once; what you drew stays on your copy
-        if (/SB_(ITEM|OWNER)_FULL/.test(String(e && e.message))) { x.full = true; x.q = []; toast(String(e.message).replace(/^SB_[A-Z_]+:\s*/, "")); return; }
-        x.q.unshift(...list.slice(i)); x.timer = setTimeout(() => send(x), 4000);
+        if (/SB_(ITEM|OWNER)_FULL/.test(String(e && e.message))) { FULL.add(bid); waitNone(bid); toast(String(e.message).replace(/^SB_[A-Z_]+:\s*/, "")); return; }
+        sendSoon(bid, 4000);
         if (Date.now() - errShown > 60000) { errShown = Date.now(); toast("The group board isn't getting your changes right now. They'll be sent when you're back online."); }
         return;
       }
-      i += n;
+      i += k;
     }
-    previewSoon(x.nid);
+    if (Q[bid]) sendSoon(bid, 250);
+    previewSoon(n.id);
   }
+  const flushAll = () => Object.keys(Q).forEach(bid => send(bid));
+  window.addEventListener("online", flushAll);
+  setTimeout(flushAll, 4000);
   W.onLive((t, id, v) => {
-    const x = L; if (!x || W.curId() !== x.nid) return;
-    if (x.full) return;
-    x.q.push({t, id, v}); clearTimeout(x.timer); x.timer = setTimeout(() => send(x), 250);
+    const g = live(state.notes[W.curId()]); if (!g || FULL.has(g.bid)) return;
+    wait(g.bid, g.gid, t, id, v); sendSoon(g.bid, 250);
   });
 
   /* Share With a Study Group */
@@ -223,11 +284,9 @@
     const after = clone(cur); after.wb = Object.assign({}, after.wb, {g: {gid, bid: row.id, seq: 0, gn: cut(gname, 80)}});
     applyChanges([{kind: "note", id: nid, after}], "");
     listen(nid);
-    if (L && L.nid === nid) {
-      (after.wbInk || []).forEach(s => L.q.push({t: "s", id: s.id, v: s}));
-      (after.wbItems || []).forEach(it => L.q.push({t: "i", id: it.id, v: it}));
-      if (L.q.length) await send(L);
-    }
+    (after.wbInk || []).forEach(s => wait(row.id, gid, "s", s.id, s));
+    (after.wbItems || []).forEach(it => wait(row.id, gid, "i", it.id, it));
+    await send(row.id);
     await addMe(row.id, gid); previewSoon(nid, true); GB.delete(gid);
     toast(`Shared with ${gname}. Everyone in the group can add it from the group's Shared tab.`);
     render();
@@ -237,8 +296,10 @@
     const have = Object.values(state.notes || {}).find(n => live(n) && n.wb.g.bid === row.id); if (have) return have.id;
     const now = Date.now(), n = normNote({id: uid(), text: cut(row.name, 60) || "Group Whiteboard", wb: {v: 1, tpl: row.tpl, g: {gid: row.group_id, bid: row.id, seq: 0, gn: cut(gname || "your study group", 80)}}, courseId: "", board: "", created: now, updated: now});
     const gone = goneList(); if (gone.includes(row.id)) { state.settings = Object.assign({}, state.settings, {wbGone: gone.filter(x => x !== row.id)}); saveSettings(); }
+    waitNone(row.id);
     applyChanges([{kind: "note", id: n.id, after: n}], "");
-    try { seqSet(row.id, 0); await catchUp(n.id, null); } catch (e) {}
+    // from its first change on: a new copy has nothing yet, even when you had (and deleted) one before
+    try { await catchUp(n.id, null, 0); } catch (e) {}
     await addMe(row.id, row.group_id);
     return n.id;
   }
@@ -340,7 +401,7 @@
   // Deleting your copy of a group board
   hook("changed", (changes, inverse) => {
     changes.forEach((c, i) => { const was = inverse && inverse[i] && inverse[i].after; if (c.kind === "note" && c.after === null && live(was)) {
-      addGone(was.wb.g.bid); ADDED.delete(was.wb.g.bid);
+      addGone(was.wb.g.bid); ADDED.delete(was.wb.g.bid); waitNone(was.wb.g.bid);
       if (online()) q(cli().from("group_board_people").delete().eq("board_id", was.wb.g.bid).eq("user_id", me())).catch(() => {}); } });
   });
 
@@ -404,7 +465,7 @@
     }
     return false;
   });
-  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L), picData, access: bid => access(bid, true),
+  Object.assign(W, {shareSrc, shareView, share: {discover: gid => loadGroup(gid, true), live: () => L, send: () => L && send(L.bid), picData, access: bid => access(bid, true),
     // for a group call's Show a Board: the group's boards, a board's picture, and opening one (adding your copy first)
     rows: gid => { const c = GB.get(gid); return c && c.rows ? c.rows : null; }, pic: r => okPv(pvOf(r)) ? `<img src="${esc(pvOf(r))}" alt="">` : "", open: (bid, gid) => openFromGroup(bid, gid, false)}});
 

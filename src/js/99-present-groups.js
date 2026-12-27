@@ -110,6 +110,8 @@
     SH = {pid, gid: "", members: [], picked: new Set(), busy: "", err: "", file: true, size: 0, vsize: 0};
     try { const b = await X.get("deck:" + p.id); SH.size = b ? b.byteLength : 0; if (b && p.kind === "pptx") SH.vsize = await mediaBytes(b); } catch (e) {}
     openSheet(`<div class="sheet">${head("Share With a Group")}<div class="sheet-body"><p class="mini" role="status">Loading your groups…</p></div></div>`);
+    // closed: nothing still loading opens it again (while it's sharing, what went wrong still shows)
+    const S0 = SH; dlg.addEventListener("close", () => { if (SH === S0 && !S0.busy) SH = null; }, {once: true});
     try { C.groups = (await q(cli().from("study_groups").select("id,name,kind"))) || []; } catch (e) { SH.err = "Couldn't load your groups. Check your connection."; }
     if (!SH || SH.pid !== pid) return;
     SH.gid = (gid0 && C.groups.find(g => g.id === gid0) ? gid0 : "") || (C.groups.find(g => g.kind === "project") || C.groups[0] || {}).id || "";
@@ -117,7 +119,9 @@
   }
   async function pickGroup(gid){
     const S = SH; if (!S) return; S.gid = gid; S.members = [];
-    if (gid) { try { await G().loadMembers(gid); } catch (e) {} S.members = (G().members(gid) || []).slice(0, 30); S.picked = new Set(S.members.slice(0, 6).map(m => m.id)); }
+    if (gid) { try { await G().loadMembers(gid); } catch (e) {}
+      if (SH !== S || S.gid !== gid) return;   // another group was picked meanwhile, or the sheet was closed
+      S.members = (G().members(gid) || []).slice(0, 30); S.picked = new Set(S.members.slice(0, 6).map(m => m.id)); }
     drawShare();
   }
   function drawShare(){
@@ -162,6 +166,7 @@
       }
     } catch (e) { const m = String((e && e.message) || e); note = /SB_STORAGE_LIMIT/.test(m) ? "Your file storage is full, so the slides weren't shared: each member adds their own copy." : /SB_TOO_BIG/.test(m) ? "The slides are over 50 MB, so each member adds their own copy." : /SB_GROUP_PRO/.test(m) ? "Sharing slides with this group needs the newest supabase-plans.sql on the server, so each member adds their own copy." : /SB_GROUP_STORAGE/.test(m) ? "The group's uploads are full (2 GB), so each member adds their own copy of the slides." : "The slides couldn't be uploaded, so each member adds their own copy."; }
     const sp = chosen.slice(0, 6).map((m, k) => ({id: m.id, name: str(m.name || (m.id === me() ? "You" : "Member"), 40), c: okColor(m.color) || SP_COLORS[k % 6]}));
+    const was = {share: p.share || null, group: p.group};   // a group it's shared with already keeps it if this doesn't work
     p.group = {on: true, sp, by: null}; X.splitEvenly(p);
     const secret = b64u(crypto.getRandomValues(new Uint8Array(18)));
     p.share = {gid: S.gid, gname: gname(S.gid), iid: "", own: true, path, secret, ver: ""};
@@ -169,7 +174,7 @@
       const row = await q(cli().from("group_items").insert({group_id: S.gid, kind: "pres", ref_id: p.id, title: str(p.name, 300) || "Presentation", data: itemData(p)}).select().single());
       p.share.iid = row.id; p.share.ver = String(row.updated_at || ""); C.items.unshift(row);
     } catch (e) {
-      p.share = null; S.busy = "";
+      p.share = was.share; p.group = was.group; S.busy = "";
       S.err = /check constraint|kind_check/i.test(String(e && e.message)) ? "Group presentations need the newest supabase-groups.sql on the server." : String((e && e.message) || "Couldn't share it. Try again.").replace(/^SB_[A-Z_]+:\s*/, "").slice(0, 200);
       drawShare(); return;
     }
@@ -184,12 +189,12 @@
     return out;
   }
   // the owner's plan changes reach the group (a moment after the last one)
-  let upT = 0;
+  const upT = {};   // by presentation, so changing another one doesn't stop this one's going out
   // anyone else's plan changes (who presents which slide, the target) reach the group too, through sbg_pres_plan (only the plan
   // changes: the slides, notes and name stay the sharer's)
   hook("pr-plan-changed", p => {
     if (!p || !p.share || !p.share.iid || !online()) return;
-    clearTimeout(upT); upT = setTimeout(async () => {
+    clearTimeout(upT[p.id]); upT[p.id] = setTimeout(async () => {
       try {
         if (p.share.own) { const row = await q(cli().from("group_items").update({title: str(p.name, 300) || "Presentation", data: itemData(p)}).eq("id", p.share.iid).select().single()); if (row) { p.share.ver = String(row.updated_at || ""); const k = C.items.findIndex(i => i.id === row.id); if (k >= 0) C.items[k] = row; X.save(); } return; }
         const d = itemData(p), it0 = C.items.find(i => i.id === p.share.iid), cur = it0 && it0.data;
@@ -226,7 +231,12 @@
   }
 
   /* ---------- adding a group's presentation ---------- */
-  async function addFromGroup(iid, then){
+  const ADDING = new Map();   // being added now: a second tap waits for the same copy
+  function addFromGroup(iid, then){
+    if (ADDING.has(iid)) return ADDING.get(iid);
+    const a = addNow(iid, then).finally(() => ADDING.delete(iid)); ADDING.set(iid, a); return a;
+  }
+  async function addNow(iid, then){
     const it = pres().find(i => i.id === iid); if (!it) { toast("That presentation isn't in your groups any more."); return null; }
     const have = localOf(iid); if (have) { if (then) then(have); return have; }
     const d = it.data, matchC = G() && G().matchCourse ? G().matchCourse(d.course) : "";
@@ -259,7 +269,8 @@
   }
   hook("pr-finish", async (p, run) => {
     if (!p || !p.share || !p.share.iid || !online()) return;
-    const m = mine(p, run), data = {v: 1, t: Math.round(m.t), b: Math.round(m.b), n: m.n, total: run.total, target: run.target, full: !run.sec, live: !!run.live, at: run.at};
+    const m = mine(p, run); if (!m.n) return;   // practicing only someone else's slides leaves your own result as it is
+    const data = {v: 1, t: Math.round(m.t), b: Math.round(m.b), n: m.n, total: run.total, target: run.target, full: !run.sec, live: !!run.live, at: run.at};
     try {
       const old = runsOf(p.share.iid).find(i => i.user_id === me());
       const row = old ? await q(cli().from("group_items").update({data, title: str(p.name, 300) || "Presentation"}).eq("id", old.id).select().single())

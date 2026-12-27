@@ -80,6 +80,12 @@ eq(qq.map(q => q.id).sort(), ["q1", "q2"], "a quiz gives its one-answer question
 ok(qq.every(q => q.options[q.correct] === q.answer) && qq.find(q => q.id === "q2").options.join() === "True,False", "the right answer follows its place when the answers are shuffled; True stays before False");
 eq(CALLS.quizMissed({phase: "done", questions: [{stem: "a"}, {stem: "b"}, {stem: "c"}], mine: [{q: 0, correct: true}, {q: 1, correct: false}]}).map(q => q.i), [1, 2], "missed: the ones you got wrong or didn't answer");
 eq(CALLS.quizMissed({phase: "reveal", questions: [{stem: "a"}], mine: []}), [], "... only once the quiz is over");
+{
+  const early = {phase: "done", at: 1, total: 4, questions: [{stem: "a"}, {stem: "b"}, {stem: "c"}, {stem: "d"}], mine: [{q: 0, correct: true}]};
+  eq(CALLS.quizMissed(early).map(q => q.i), [1], "a quiz ended early: the questions nobody was asked aren't ones you missed");
+  eq([CALLS.quizAsked(early), CALLS.quizAsked({phase: "done", total: 4, at: 3}), CALLS.quizAsked({phase: "done", total: 4})], [2, 4, 4], "... and the scores are out of the questions that were asked");
+}
+eq(CALLS.taskNote({atMs: 61000, evidence: ""}, "2026-12-15T18:00:00Z", "Ann").includes("\u201c"), false, "a task whose words were deleted since says where it's from without an empty quote");
 /* quiet calls: the voice detector and the gate */
 {
   const Q = CALLS.QUIET, run = (v, dbs) => dbs.map(v);

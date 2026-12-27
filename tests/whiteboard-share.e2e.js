@@ -32,6 +32,9 @@ function fake(opts){
       if (st.op === "delete") { const keep = (DB[t] || []).filter(r => !st.f.every(f => f(r))); const n0 = (DB[t] || []).length; DB[t] = keep; return {data: null, error: null, count: n0 - keep.length}; }
       if (st.op === "upsert") { const r = Object.assign({user_id: opts.me, added_at: new Date().toISOString()}, st.rows); if (!(DB[t] || []).some(x => x.board_id === r.board_id && x.user_id === r.user_id)) DB[t].push(r); return {data: null, error: null}; }
       if (st.op === "insert") {
+        // no connection; not in the group any more; an upload that takes as long as it's big
+        if (t === "group_board_ops") { if (window.__down) throw new Error("Failed to fetch"); if (window.__out) return {data: null, error: {code: "42501", message: 'new row violates row-level security policy for table "group_board_ops"'}};
+          if (window.__slowOps) await new Promise(r => setTimeout(r, JSON.stringify(st.rows).length / 300)); }
         const rows = (Array.isArray(st.rows) ? st.rows : [st.rows]).map(r => { const o = Object.assign({}, r); if (t === "group_board_ops") { o.id = ++opId; o.user_id = opts.me; } if (t === "group_boards") { o.id = o.id || "b" + (DB.group_boards.length + 1); o.deleted = false; o.created_by = opts.me; } return o; });
         DB[t].push(...rows); return {data: st.one ? rows[0] : rows, error: null};
       }
@@ -52,6 +55,7 @@ function fake(opts){
   window.__SB_TEST = true;
   try {
     localStorage.setItem("sb:grpName:" + opts.me, "Connor"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
+    if (opts.queue && !localStorage.getItem("studyboard:wbQueue")) localStorage.setItem("studyboard:wbQueue", JSON.stringify(opts.queue));
     if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(opts.seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:notesView", "wb"); }
   } catch (e) {}
 }
@@ -215,6 +219,50 @@ function fake(opts){
       const ids = await page.evaluate(() => (__sbSync.state.notes.wbL.wbItems || []).map(i => i.id).sort());
       ok(JSON.stringify(ids) === JSON.stringify(["mine", "t1", "theirs"]), "on opening the app, pictures other members sent to a live board stay: " + ids.join(", "));
       ok(!page.errs.length, "no page errors (old pictures): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    {
+      // What you change on a group board always gets there, in order, even when Studyboard was closed before it could go
+      const note = extra => Object.assign({id: "wbL", text: "Group Board", wb: {v: 1, tpl: "blank", g: {gid: "g1", bid: "b5", seq: 0, gn: "Bio Squad"}}, courseId: "", created: 1, updated: 1,
+        wbInk: [{id: "k1", t: "pen", c: "red", w: 70, d: "gHgHgBgB", at: 1}], wbItems: [{id: "t1", k: "t", x: 50, y: 300, s: "Label", at: 1}]}, extra);
+      const board = {id: "b5", group_id: "g1", name: "Group Board", tpl: "blank", deleted: false, created_by: "u1"}, all = page => page.evaluate(() => __DB.group_board_ops.flatMap(o => o.ch.map(c => c.t + c.id + (c.v ? "" : " off"))));
+      const start = o => boot(Object.assign({me: "u2", seed: Object.assign({}, SEED, {notes: [note()]}), groups: [{id: "g1", name: "Bio Squad"}], boards: [board]}, o));
+      const toastOf = page => page.evaluate(() => (document.getElementById("toastMsg") || {}).textContent || "");
+      let {ctx, page} = await start();
+      await page.evaluate(() => { window.__slowOps = true; SBWB.set("i", "big", {id: "big", k: "i", x: 1, y: 1, w: 50, h: 50, src: "data:image/png;base64," + "A".repeat(300000), at: 2}); });
+      await page.waitForTimeout(450); await page.evaluate(() => SBWB.set("i", "big", null)); await page.waitForTimeout(2600);
+      ok(JSON.stringify(await all(page)) === JSON.stringify(["ibig", "ibig off"]), "a picture taken off while it's still going out: that comes after it, so it's gone for everyone: " + await all(page));
+      await page.evaluate(() => { window.__slowOps = false; window.__down = true; SBWB.set("i", "t1", {id: "t1", k: "t", x: 60, y: 310, s: "Label, changed offline", at: 5}); SBWB.set("s", "k1", null); SBWB.set("s", "k2", {id: "k2", t: "pen", c: "blue", w: 70, d: "gHgHgBgB", at: 5}); });
+      await page.waitForTimeout(500);
+      ok(/They'll be sent when you're back online/.test(await toastOf(page)), "with no connection it says your changes will be sent later");
+      await page.evaluate(() => { SBWB.flush(); const S = window.__sbSync; S.ui.tab = "tasks"; S.render(); }); await page.waitForTimeout(700);
+      await page.reload(); await page.waitForFunction(() => window.SBWB && SBWB.share); await page.waitForTimeout(5200);
+      ok(JSON.stringify((await all(page)).sort()) === JSON.stringify(["it1", "sk1 off", "sk2"]) && await page.evaluate(() => __DB.group_board_ops.some(o => o.ch.some(c => c.v && c.v.s === "Label, changed offline")) && !SBWB.share.live() && (localStorage.getItem("studyboard:wbQueue") || "{}") === "{}"),
+        "Studyboard closed and opened again: they're sent, without opening the board, and only once: " + await all(page) + await page.evaluate(() => " / open: " + !!SBWB.share.live() + ", waiting: " + localStorage.getItem("studyboard:wbQueue")));
+      ok(!page.errs.length, "no page errors (offline board): " + page.errs.join(" | ")); await ctx.close();
+      // someone changed the same text while yours was waiting: yours comes after it, and your own copy agrees with everyone else's
+      const theirs = {id: 700, board_id: "b5", group_id: "g1", user_id: "u1", tag: "x", ch: [{t: "i", id: "t1", v: {id: "t1", k: "t", x: 1, y: 1, s: "Theirs", at: 3}}, {t: "i", id: "t2", v: {id: "t2", k: "t", x: 9, y: 9, s: "Also theirs", at: 3}}]};
+      ({ctx, page} = await start({ops: [theirs], queue: {b5: {gid: "g1", k: {it1: 1}}}}));
+      await page.waitForTimeout(700);
+      ok(await page.evaluate(() => { const s = Object.fromEntries(SBWB.board().items.map(i => [i.id, i.s])), last = __DB.group_board_ops[__DB.group_board_ops.length - 1].ch[0]; return s.t1 === "Label" && s.t2 === "Also theirs" && last.id === "t1" && last.v.s === "Label"; }), "a change that was waiting isn't replaced by an older one from someone else");
+      await ctx.close();
+      // you're out of the group: the board becomes your own and stops trying
+      ({ctx, page} = await start());
+      await page.evaluate(() => { window.__out = true; SBWB.set("i", "t3", {id: "t3", k: "t", x: 5, y: 5, s: "Hi", at: 6}); }); await page.waitForTimeout(700);
+      ok(/You're no longer in Bio Squad, so “Group Board” is now just your own board/.test(await toastOf(page)) && await page.locator(".wb-livechip").count() === 0 && await page.evaluate(() => !__sbSync.state.notes.wbL.wb.g && !SBWB.share.live() && SBWB.board().items.some(i => i.id === "t3") && (localStorage.getItem("studyboard:wbQueue") || "{}") === "{}"),
+        "after you leave the group, its board is your own, with what you drew: " + await toastOf(page));
+      ok(!page.errs.length, "no page errors (left the group): " + page.errs.join(" | ")); await ctx.close();
+      ({ctx, page} = await start({boards: [Object.assign({}, board, {deleted: true})]}));
+      ok(/was taken off Bio Squad\. Your copy stays, as your own board/.test(await toastOf(page)) && await page.evaluate(() => !__sbSync.state.notes.wbL.wb.g && SBWB.board().strokes.length === 1), "a board taken off the group: your copy stays, as your own");
+      await ctx.close();
+      // your own copy deleted, then added again from the group: everything on it comes back, yours too
+      ({ctx, page} = await start({ops: [Object.assign({}, theirs, {ch: theirs.ch.slice(1)})]}));
+      await page.evaluate(() => SBWB.set("i", "t4", {id: "t4", k: "t", x: 5, y: 5, s: "Mine", at: 6})); await page.waitForTimeout(500);
+      await act(page, "wb-opts"); await page.click('dialog[open] [data-wbo="del"]'); await page.click("dialog[open] [data-submit]"); await page.waitForTimeout(400);
+      await act(page, "grp-page"); await page.waitForSelector('[data-act="grp-open"][data-id="g1"]'); await page.click('[data-act="grp-open"][data-id="g1"]'); await page.waitForSelector("#grpDetail");
+      await page.click('[data-act="grp-tab"][data-t="boards"]'); await page.waitForSelector(".wbg-card"); await page.click('.wbg-card [data-act="grp-wb-add"]'); await page.waitForTimeout(700);
+      const again = Object.values((await S(page)).notes).find(x => x.wb && x.wb.g && x.wb.g.bid === "b5");
+      ok(again && JSON.stringify((again.wbItems || []).map(i => i.s).sort()) === JSON.stringify(["Also theirs", "Mine"]), "added again after deleting your copy, the board has everything drawn on it: " + JSON.stringify(again && again.wbItems));
       await ctx.close();
     }
     console.log(`whiteboard-share.e2e: ${n} checks passed`);

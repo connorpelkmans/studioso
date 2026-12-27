@@ -28,7 +28,7 @@
     if (r && r.error) { const err = new Error(missing(r.error) ? srvSetup("Sending to friends", "friend-shares.sql") : words(r.error)); err.setup = missing(r.error); throw err; }
     return r ? r.data : null;
   }
-  const S = {uid: "", seen: new Set(), chan: null, busy: false, setup: false, at: 0, rows: []};
+  const S = {uid: "", seen: new Set(), chan: null, busy: false, setup: false, at: 0, rows: [], kept: [], told: new Set()};
   /* What's already been offered is kept on this device (per account), so a send shows once: put off with Later, closed with ✕,
      Esc or a tap outside, it waits in Sent to You instead of popping up again on every reload. A send drops off once it's
      gone from the waiting list (added, declined or past its 30 days) */
@@ -42,6 +42,21 @@
       localStorage.setItem(seenKey(S.uid), JSON.stringify(o));
     } catch (e) {}
   }
+
+  /* What you tapped Add on, kept on this device until your copy is saved: the server hands it over once and then forgets it. If saving
+     was cut short (Studyboard closed, no connection, storage full), it's back in Sent to You, and Add there finishes it. */
+  const keptKey = () => "fsKept:" + S.uid, SAVING = new Set(), MINE = new Set();   // MINE: tapped in this tab
+  let keepQ = Promise.resolve();
+  const keep = fn => { const k = keptKey(), uid = S.uid; keepQ = keepQ.then(async () => {
+    const was = await idbGet(k), l = Array.isArray(was) ? was.filter(x => x && x.r && x.r.id && x.res) : [], next = fn ? fn(l) : l;
+    if (S.uid === uid) S.kept = next;
+    if (fn) await idbSet(k, next);
+  }).catch(() => {}); return Promise.race([keepQ, new Promise(res => setTimeout(res, 1500))]); };
+  const keepAdd = (r, res) => keep(l => l.filter(x => x.r.id !== r.id).concat([{r, res, at: Date.now()}]));
+  const keepDrop = id => keep(l => l.filter(x => x.r.id !== id));
+  // (a friend's recording can be downloaded for 3 days after Add; another tab may still be saving one from the last few minutes)
+  const unsaved = () => (S.kept || []).filter(x => { const age = Date.now() - x.at; return !SAVING.has(x.r.id) && age < (x.r.kind === "lecture" ? 3 : 30) * 864e5 && (MINE.has(x.r.id) || age > 3 * 60000); }).map(x => Object.assign({}, x.r, {half: true}));
+  const waitingAll = () => { const h = unsaved(); return h.concat(S.rows.filter(r => !h.some(x => x.id === r.id))); };
 
   /* What goes */
   function payloadOf(kind, ref){
@@ -116,13 +131,15 @@
   /* Receiving */
   async function check(){
     if (!live() || S.busy || S.setup) return;
-    const id = me().id; if (S.uid !== id) { S.uid = id; S.seen = seenLoad(id); listen(); }
+    const id = me().id; if (S.uid !== id) { S.uid = id; S.kept = []; S.seen = seenLoad(id); listen(); }
     S.busy = true;
     try {
       const rows = await rpc("my_friend_shares");
+      await keep();
       S.rows = Array.isArray(rows) ? rows.filter(r => r && r.id) : []; paintDot();
-      const todo = FS.fresh(rows, S.seen);
+      const todo = FS.fresh(rows, S.seen), half = unsaved().find(r => !S.told.has(r.id));
       if (todo.length) offer(todo);
+      else if (half) { S.told.add(half.id); toast(`“${half.title}” from ${half.from_name || "a friend"} wasn't saved yet`, null, {label: "View", fn: () => sheet(half, [])}); }
     } catch (e) { if (e.setup) S.setup = true; }
     finally { S.busy = false; S.at = Date.now(); }
   }
@@ -138,16 +155,19 @@
     const where = r.kind === "map" ? "your concept maps" : r.kind === "quiz" ? "your quizzes" : r.kind === "lecture" ? "your recorded classes, with its recording, transcript and slides" : "your flashcards";
     openSheet(`<div class="sheet fs-sheet fs-in">${head(FS.line(r))}<div class="sheet-body">
       <div class="fs-card">${pic}<div class="fs-who"><b>${esc(r.title)}</b><span class="mini">${esc(r.info || FS.WHAT[r.kind])}${r.from_username ? ` · from @${esc(r.from_username)}` : ""}</span></div></div>
-      <p class="mini" style="margin:0">Add puts your own copy in ${where}. Choose Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.</p></div>
+      <p class="mini" style="margin:0">${r.half ? "You added this, but it stopped before your copy was saved. Add finishes it. " : ""}Add puts your own copy in ${where}. ${r.half ? "" : `Choose Later and it waits for 30 days in Flashcards › ${narrow() ? "Import" : "Share or Import"} › Sent to You.`}</p></div>
       <div class="sheet-foot"><button type="button" class="btn" id="fsNo">No Thanks</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Later</button><button type="button" class="btn primary" id="fsYes">Add</button></div></div>`);
     const done = () => { if (rest && rest.length) setTimeout(() => offer(rest), 350); };
     const go = add => async e => {
       e.currentTarget.disabled = true;
       try {
-        const res = await rpc("take_friend_share", {p_id: r.id, p_add: add});
-        S.rows = S.rows.filter(x => x.id !== r.id); paintDot();
+        const had = (S.kept || []).find(x => x.r.id === r.id), res = had ? had.res : await rpc("take_friend_share", {p_id: r.id, p_add: add});
+        MINE.add(r.id);
+        if (add && !had && res && res.data) await keepAdd(r, res); else if (!add && had) await keepDrop(r.id);
+        S.rows = S.rows.filter(x => x.id !== r.id);
         if (dlg.open) dlg.close();
-        if (add) take(r, res); else toast("Okay, not added.");
+        if (add) save(r, res); else toast("Okay, not added.");
+        paintDot();
       } catch (err) { if (dlg.open) dlg.close(); toast(err.message, null, null, {error: true}); }
       done();
     };
@@ -159,7 +179,7 @@
   const narrow = () => !!(window.matchMedia && matchMedia("(max-width:639px)").matches);
   const ago = t => { const d = Math.max(0, Date.now() - new Date(t).getTime()), m = Math.round(d / 60000), h = Math.round(d / 3600000), n = Math.round(d / 86400000); return !t || !isFinite(d) ? "" : m < 60 ? (m <= 1 ? "just now" : m + " min ago") : h < 24 ? h + (h === 1 ? " hour ago" : " hours ago") : n === 1 ? "yesterday" : n + " days ago"; };
   function paintDot(){
-    const n = S.rows.length;
+    const n = waitingAll().length;
     document.querySelectorAll('[data-act="grp-share-menu"]').forEach(b => {
       let d = b.querySelector(".fs-dot");
       if (!n) { if (d) d.remove(); return; }
@@ -169,25 +189,33 @@
   }
   function menuOpt(){
     if (!live() || S.setup) return "";
-    const n = S.rows.length;
+    const n = waitingAll().length;
     return `<button type="button" class="sm-opt fs-inbox-opt" data-act="fs-inbox"><b>Sent to You${n ? ` <span class="fs-n">${n}</span>` : ""}</b><span class="mini">${n ? `${FS.plural(n, "thing")} from friends waiting for you` : "Decks, quizzes and maps your friends send you"}</span></button>`;
   }
   async function inbox(){
     openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body"><p class="mini" style="margin:0" role="status">Loading…</p></div></div>`);
-    try { const rows = await rpc("my_friend_shares"); S.rows = Array.isArray(rows) ? rows.filter(r => r && r.id) : []; paintDot(); }
+    try { const rows = await rpc("my_friend_shares"); S.rows = Array.isArray(rows) ? rows.filter(r => r && r.id) : []; await keep(); paintDot(); }
     catch (e) { if (dlg.open && dlg.querySelector(".fs-sheet")) openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body"><p style="margin:0" role="alert">${esc(e.message)}</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`); return; }
     if (!dlg.open || !dlg.querySelector(".fs-sheet")) return;
     const g = G(), pic = r => { try { return g && g.avatar ? g.avatar("", r.from_user, r.from_name, r.from_face || "") : ""; } catch (e) { return ""; } };
-    const list = S.rows.map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : r.kind === "lecture" ? "Class recording" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
+    const list = waitingAll().map(r => `<li><button type="button" class="fs-pick fs-open" data-id="${esc(r.id)}">${pic(r)}<span class="fs-who"><b>${esc(r.title || FS.WHAT[r.kind] || "Shared")}</b><span class="mini">${esc([r.kind === "quiz" ? "Quiz" : r.kind === "map" ? "Concept map" : r.kind === "lecture" ? "Class recording" : "Deck", r.info, "from " + (r.from_name || "a friend"), ago(r.created_at)].filter(Boolean).join(" · "))}</span></span><span class="fs-go" aria-hidden="true">›</span></button></li>`).join("");
     openSheet(`<div class="sheet fs-sheet">${head("Sent to You")}<div class="sheet-body">
       ${list ? `<p class="mini" style="margin:0">Choose one to add it or say no thanks. Each waits for 30 days.</p><ul class="fs-list">${list}</ul>` : `<p style="margin:0">Nothing waiting. When a friend sends you a deck, quiz, concept map or class recording, it shows up here until you add it.</p>`}</div>
       <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button></div></div>`);
-    dlg.querySelectorAll(".fs-open").forEach(b => b.addEventListener("click", () => { const r = S.rows.find(x => x.id === b.dataset.id); if (r) { S.seen.add(r.id); sheet(r, []); } }));
+    dlg.querySelectorAll(".fs-open").forEach(b => b.addEventListener("click", () => { const r = waitingAll().find(x => x.id === b.dataset.id); if (r) { S.seen.add(r.id); sheet(r, []); } }));
   }
-  // Their copy, made yours
+  // Saves it, then lets go of the copy kept on this device (one that couldn't be saved now stays, in Sent to You)
+  async function save(r, res){
+    if (SAVING.has(r.id)) return; SAVING.add(r.id);
+    let done = false; try { done = (await take(r, res)) !== false; } catch (e) { toast((e && e.message) || "That couldn't be added.", null, null, {error: true}); }
+    if (done) await keepDrop(r.id);
+    SAVING.delete(r.id); paintDot();
+  }
+  // Their copy, made yours. Gives false when it isn't saved but could be later.
   function take(r, res){
     const g = G(), data = res && res.data, by = String((res && res.from) || r.from_name || "A friend").slice(0, 60), meta = {by, v: r.created_at, friend: 1};
-    if (!data || !g) { toast("That couldn't be added. Ask them to send it again."); return; }
+    if (!data) { toast("That couldn't be added. Ask them to send it again."); return; }
+    if (!g) { toast("That couldn't be added just now. It's in Sent to You."); return false; }
     if (r.kind === "deck") {
       const p = g.cleanPayload(data); if (!p) { toast("That deck couldn't be read. Ask them to send it again."); return; }
       p.name = String(r.title || p.name).slice(0, 120);
@@ -200,7 +228,7 @@
         nd => { toast(`Added ${r.title} to your quizzes`, null, nd && nd.aiQuizzes && nd.aiQuizzes[0] && typeof startAiQuiz === "function" ? {label: "Take It", fn: () => startAiQuiz(nd.id, nd.aiQuizzes[0].id)} : null); }, true);
       return;
     }
-    if (r.kind === "lecture") { addLecture(r, data, by); return; }
+    if (r.kind === "lecture") return addLecture(r, res, data, by);
     if (r.kind === "map") {
       const rec = window.SBCMAPG && SBCMAPG.friendRec ? SBCMAPG.friendRec(data) : null;
       if (!rec || !window.SBCMAP || !SBCMAP.addMapCopy) { toast("That map couldn't be read. Ask them to send it again."); return; }
@@ -208,13 +236,13 @@
       try {
         const w = SBCMAP.addMapCopy(rec, data.course, `Added ${rec.name} from ${by}`);
         toast(`Added ${rec.name} to ${w.where}`, null, {label: "Open", fn: () => SBCMAP.open("course", w.course, w.map)});
-      } catch (e) { toast(e.message || "Couldn't add the map."); }
+      } catch (e) { toast(e.message || "Couldn't add the map."); return false; }
     }
   }
   // A class: its files are copied into your storage (the server lets you download them for 3 days after Add), then it's saved.
-  // If that fails (offline, storage full), Try Again copies them again.
-  async function addLecture(r, data, by){
-    if (!window.SBLEC || !SBLEC.friendAdd) { toast("That class couldn't be added here."); return; }
+  // If that fails (offline, storage full), Try Again copies them again, and it stays in Sent to You until it's saved.
+  async function addLecture(r, res, data, by){
+    if (!window.SBLEC || !SBLEC.friendAdd) { toast("That class couldn't be added here."); return false; }
     const g = G(), cid = g && g.matchCourse ? g.matchCourse(data && data.course) : "";
     toast("Saving the class recording…");
     try {
@@ -222,7 +250,7 @@
       const assets = stub() ? {upload: async (file, o) => ({id: await putFile(file, file.name, o.type), sizeBytes: file.size})} : null;
       const f = await SBLEC.friendAdd(data, Object.assign({by, cid, download: path => sbDownload(path, cli())}, assets ? {assets} : {}));
       toast(`Added ${f.name} to your classes`, null, {label: "Open", fn: () => SBLEC.open(f.id)}, {done: true});
-    } catch (e) { toast((e && e.message) || "That class couldn't be added.", null, {label: "Try Again", fn: () => addLecture(r, data, by)}, {error: true}); }
+    } catch (e) { toast((e && e.message) || "That class couldn't be added.", null, {label: "Try Again", fn: () => save(r, res)}, {error: true}); return false; }
   }
   // Online: hear about a new one the moment it's sent
   function listen(){
@@ -244,6 +272,6 @@
     return true;
   });
   // the count on Share or Import comes back after the Flashcards page is drawn again
-  hook("render", () => { if (S.rows.length) requestAnimationFrame(paintDot); });
-  window.SBFSHARE = {send, check, inbox, menuOpt, waiting: () => S.rows.length, T: {FS, payloadOf}};
+  hook("render", () => { if (waitingAll().length) requestAnimationFrame(paintDot); });
+  window.SBFSHARE = {send, check, inbox, menuOpt, waiting: () => waitingAll().length, T: {FS, payloadOf}};
 })();

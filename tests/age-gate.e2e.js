@@ -38,7 +38,8 @@ const KID = yearsAgo(11), ADULT = yearsAgo(25);
       if (u.pathname === "/auth/v1/token") return j({access_token: jwt(), refresh_token: "rt2", expires_in: 3600, token_type: "bearer", user: user()});
       if (u.pathname === "/auth/v1/signup") return j({id: "new", email: JSON.parse(body).email, user_metadata: JSON.parse(body).data || {}, identities: [{}]});   // confirm-your-email
       if (u.pathname === "/auth/v1/logout") { S.loggedOut = true; return r.fulfill({status: 204}); }
-      if (u.pathname === "/rest/v1/rpc/my_age") return j(S.age === undefined ? null : S.age);
+      if (u.pathname === "/rest/v1/rpc/my_age") { if (S.slow) await new Promise(z => setTimeout(z, S.slow)); return j(S.age === undefined ? null : S.age); }
+      if (u.pathname === "/rest/v1/rpc/group_preview") { if (S.slow) await new Promise(z => setTimeout(z, S.slow * 1.3)); return j([{id: "g1", name: "Bio Squad", course: "BIOL 1", member_count: 3, kind: "study", is_member: false}]); }
       if (u.pathname === "/rest/v1/rpc/set_birthdate") {
         const d = JSON.parse(body).p_date, b = new Date(d + "T12:00:00"), now = new Date(); let y = now.getFullYear() - b.getFullYear(); if (now < new Date(now.getFullYear(), b.getMonth(), b.getDate())) y--;
         if (y < 13) return j({code: "P0001", message: "SB_UNDER13: Studyboard accounts are for people 13 and older."}, 400);
@@ -56,7 +57,7 @@ const KID = yearsAgo(11), ADULT = yearsAgo(25);
     await ctx.addInitScript(() => { try { localStorage.setItem("studioso:welcomed", "1"); } catch (e) {} });
     if (init) await ctx.addInitScript(init);
     const page = await ctx.newPage(); page.on("pageerror", e => errs.push(e.message));
-    await page.goto(base);
+    await page.goto(base + (S.q || ""));
     return {ctx, page};
   };
   // the app reloads itself after signing in or out (handing the device over): read again once the page is back
@@ -158,6 +159,36 @@ const KID = yearsAgo(11), ADULT = yearsAgo(25);
       ok(!(await page.$("dialog[open] #ageAsk")), "and the question is gone");
       await page.reload(); await page.waitForTimeout(4000);
       ok(!(await page.$("dialog[open] #ageAsk")) && S.calls.filter(c => c === "POST /rest/v1/rpc/set_birthdate").length === 1, "it isn't asked again");
+      await ctx.close();
+    }
+
+    /* 2b. Arriving by an invite link (?group=CODE), then signing in with Google: the invite and the question open at about the
+       same moment. The question is asked first and never lost, whatever the server's speed, and the invite opens after it */
+    for (const slow of [0, 200, 700, 1600]) {
+      const S = {q: "?group=ABCD-2345", slow, user: {id: "bbbbbbbb-0000-0000-0000-0000000001" + String(slow / 100).padStart(2, "0"), email: "invited@example.com", created_at: NEW()}, age: null};
+      const {ctx, page} = await open(S), tag = slow ? `invite, server ${slow} ms: ` : "invite, instant server: ";
+      await page.waitForTimeout(2500); await oauth(page);
+      ok(await birthdayAsked(page), tag + "the birthday is asked");
+      await page.waitForTimeout(3500 + slow);
+      ok(await page.$("dialog[open] #ageAsk") !== null, tag + "and it's still there a while later: " + (await dlgText(page)).slice(0, 40).replace(/\s+/g, " "));
+      ok(!S.calls.some(syncCall), tag + "nothing syncs before the answer");
+      await page.fill("dialog[open] input[name=bday]", ADULT); await page.click("#bdSave");
+      ok(await page.waitForFunction(() => /Bio Squad/.test((document.querySelector("dialog[open]") || {}).innerText || ""), null, {timeout: 10000}).then(() => true, () => false), tag + "then the invite opens");
+      await page.waitForTimeout(1500);
+      ok(S.calls.some(syncCall), tag + "and syncing has started");
+      await ctx.close();
+    }
+    // Any other sheet that takes its place: asked again when that one closes, and the answer still starts syncing
+    {
+      const S = {user: {id: "bbbbbbbb-0000-0000-0000-000000000200", email: "covered@example.com", created_at: NEW()}, age: null};
+      const {ctx, page} = await open(S);
+      await oauth(page); await birthdayAsked(page);
+      await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "menu"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
+      ok(await page.waitForFunction(() => document.querySelector("dialog[open]") && !document.querySelector("#ageAsk"), null, {timeout: 5000}).then(() => true, () => false), "another sheet takes the question's place");
+      await page.evaluate(() => document.querySelector("dialog[open]").close());
+      ok(await birthdayAsked(page) && await signedIn(page), "closing it brings the question back (and doesn't sign out)");
+      await page.fill("dialog[open] input[name=bday]", ADULT); await page.click("#bdSave"); await page.waitForTimeout(3000);
+      ok(S.calls.some(syncCall) && !(await page.$("dialog[open] #ageAsk")), "answered, syncing starts");
       await ctx.close();
     }
 
