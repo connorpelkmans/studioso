@@ -250,6 +250,24 @@ const FAKE = me => {
     await G.load(true); const it = G.items().find(i => i.kind === "pres"); it.data.path = "u1/g/g1/pres-x.pptx"; const b = document.createElement("button"); b.dataset.act = "prg-add"; b.dataset.id = it.id; document.body.appendChild(b); b.click(); b.click();
     for (let k = 0; k < 60 && X.list().length === n0; k++) await new Promise(r => setTimeout(r, 200)); await new Promise(r => setTimeout(r, 1500)); return X.list().length - n0; });
   ok(twice === 1, "Add tapped twice adds one copy: " + twice);
+  ok(await Bp.locator("#prStage .pr-play").count() === 1, "once added, it opens to practice");
+  // from the group's Shared tab: Add opens it, its card says Practice at once, and Practice opens it again
+  DB.items.find(i => i.kind === "pres").data.path = "u1/g/g1/pres-x.pptx";
+  const card = await Bp.evaluate(async () => { const X = window.SBPRESENT, G = X._groups, px = X.px, w = ms => new Promise(r => setTimeout(r, ms)); const until = async f => { for (let k = 0; k < 60 && !f(); k++) await w(100); return !!f(); };
+    const shut = () => { const x = document.querySelector('#prStage [data-act="pr-close"]'); if (x) x.click(); };
+    shut(); X.list().filter(q => q.share).forEach(q => { q.share = null; }); await G.load(true);
+    const it = G.items().find(i => i.kind === "pres"), v = document.createElement("div"); v.className = "prg-gsec"; v.dataset.prg = it.group_id; v.innerHTML = '<div class="prg-gbody">' + G.secBody(it.group_id) + "</div>"; document.body.appendChild(v);
+    const lab = () => (v.querySelector(".rv-go") || {}).textContent, out = {was: lab()};
+    v.querySelector(".rv-go").click(); out.opened = await until(() => document.querySelector("#prStage .pr-play")); out.now = lab(); shut();
+    // the browser cleared the slides from this device: they come from the group again
+    const p = X.list().find(q => q.share && q.share.iid === it.id); await px.del("deck:" + p.id); const other = X.list().find(q => q !== p); if (other) { await X.open(other.id); shut(); }
+    v.querySelector(".rv-go").click(); out.again = await until(() => document.querySelector("#prStage .pr-play")); out.err = (document.querySelector("#prStage .pr-wait") || {}).textContent || ""; out.back = !!(await px.get("deck:" + p.id)); shut();
+    // a group server that never answers doesn't keep it from opening
+    const f = window.__fakeCli.from; window.__fakeCli.from = () => { const o = new Proxy(function(){}, {get: (t, k) => k === "then" ? () => {} : o, apply: () => o}); return o; };
+    v.querySelector(".rv-go").click(); out.slow = await until(() => document.querySelector("#prStage .pr-play")); shut(); window.__fakeCli.from = f; v.remove(); return out; });
+  ok(card.was === "Add" && card.opened && card.now === "Practice", "Add in the group opens it, and its card says Practice at once: " + JSON.stringify(card));
+  ok(card.again && card.back, "slides cleared from this device come from the group again");
+  ok(card.slow, "a slow connection doesn't keep it from opening");
   // the task sheet links to its presentation
   const th = await A.evaluate(() => window.SBPRESENT.taskHtml(window.__sbSync.state.tasks.t1));
   ok(/Teen Sleep Talk/.test(th) && /pr-practice/.test(th) && /shared with Sleep Project/.test(th), "the task sheet links to its presentation");

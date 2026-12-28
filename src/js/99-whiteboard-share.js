@@ -377,7 +377,12 @@
   function fillPanes(){ document.querySelectorAll(".grp-wbs[data-gid]").forEach(el => { const b = el.querySelector(".grp-wbs-body"); if (b) { const h = paneBody(el.dataset.gid); if (b.innerHTML !== h) b.innerHTML = h; } }); }
   hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-wbs" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/></svg>Whiteboards</h3><button type="button" class="btn small" data-act="grp-wb-share" data-id="${esc(g.id)}">Share a Whiteboard</button></div>
     <p class="mini" style="margin:0 0 10px">Boards shared here are live: add one to your Whiteboards to draw on it with everyone.</p><div class="grp-wbs-body">${paneBody(g.id)}</div></section>` : "");
+  const adding = new Set();   // being added now: a second tap doesn't make a second copy
   async function openFromGroup(bid, gid, add){
+    if (adding.has(bid)) return; adding.add(bid);
+    try { await openFromGroup1(bid, gid, add); } catch (e) { toast("Couldn't open that whiteboard. Check your connection and try again."); } finally { adding.delete(bid); }
+  }
+  async function openFromGroup1(bid, gid, add){
     const have = mineOf(bid); if (have) { W.open(have.id); window.scrollTo(0, 0); return; }
     const c = GB.get(gid), row = c && c.rows && c.rows.find(r => r.id === bid); if (!row) return;
     const gname = ((G() && G().groups ? G().groups() : []).find(x => x.id === gid) || {}).name;

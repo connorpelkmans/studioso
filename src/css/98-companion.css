@@ -29,6 +29,10 @@ html.cp-hover{cursor:pointer}
 .cp-front .cp.cp-drag .cp-shadow{translate:0 -2px;scale:.74;opacity:.55;transition:translate var(--mo-2) var(--mo-ease),scale var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
 .cp-front .cp.cp-drag .cp-breathe>.cp-svg>.cp-rig{animation-play-state:paused;transform-origin:50% 50%;scale:1.06;transition:scale var(--mo-2) ease-out}
 .cp-front .cp.cp-plop{transition:opacity var(--mo-3) ease}
+/* Thrown or dropped: its breathing holds still until it has landed, as it does while it's carried. Breathing draws the companion and its glow again on every
+   frame, and on its way down that made it stutter; held still, the browser only moves the picture it already has */
+.cp-front .cp.cp-fly{will-change:transform}
+.cp-front .cp.cp-fly .cp-breathe>.cp-svg>.cp-rig,.cp-front .cp.cp-fly .cp-shadow{animation-play-state:paused}
 html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .cp-move,.cp-breathe{position:absolute;inset:0;display:block;transform-origin:50% 93%}
 .cp-move{will-change:transform}

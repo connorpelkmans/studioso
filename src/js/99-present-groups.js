@@ -204,7 +204,14 @@
       } catch (e) { if (/sbg_pres_plan|function|schema cache/i.test(String(e && e.message))) toast("Only the person who shared this presentation can change its speakers until the server is updated."); }
     }, 1500);
   });
-  hook("pr-open", p => { if (p && p.share && online()) return load(true).catch(() => {}); });
+  // (the newest plan first, but a slow connection never keeps the slides from opening)
+  hook("pr-open", p => { if (p && p.share && online()) return Promise.race([load(true).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); });
+  // its slides aren't on this device any more (the browser cleared them): the group's copy again
+  hook("pr-bytes", async p => {
+    if (!p || !p.share || !online()) return null;
+    const it = pres().find(i => i.id === p.share.iid), path = (it && it.data.path) || p.share.path; if (!path) return null;
+    try { return new Uint8Array(await (await sbDownload(path, cli())).arrayBuffer()); } catch (e) { return null; }
+  });
 
   // a PowerPoint's video and sound files (they can be big); the slides shared without them
   const MEDIA_RX = /^ppt\/media\/[^/]+\.(mp4|m4v|mov|webm|ogv|mpg|mpeg|wmv|avi|mkv|mp3|m4a|wav|wma|aac|ogg)$/i;
@@ -246,7 +253,7 @@
       try {
         const blob = await sbDownload(d.path, cli()), bytes = new Uint8Array(await blob.arrayBuffer());
         const p = await X.createFrom(bytes, d.kind === "pdf" ? "pdf" : "pptx", {name: link.title, courseId: matchC || "", pages: Array.isArray(d.pages) ? d.pages : null}, Array.isArray(d.notes) ? d.notes : null);
-        linkTo(p, it); X.save(); X.rerenderList(); toast(`Added ${p.name}`);
+        linkTo(p, it); X.save(); X.rerenderList(); fillSecs(); toast(`Added ${p.name}`);   // (the group's card says Practice at once, not Add until its next refresh)
         if (then) then(p);
         return p;
       } catch (e) { toast("Couldn't get the group's slides. Add your own copy instead."); }
@@ -544,7 +551,8 @@
       case "prg-share-to": shareSheet(id, el.dataset.g || ""); return true;
       case "prg-share-go": shareGo(); return true;
       case "prg-groups": if (dlg.open) dlg.close(); ui.tab = "groups"; render(); window.scrollTo(0, 0); return true;
-      case "prg-add": addFromGroup(id); return true;
+      // added, it opens: the card said Add for up to 20 seconds more, and pressing it again did nothing
+      case "prg-add": { const tab = ui.tab; addFromGroup(id, p => { if (ui.tab === tab && !dlg.open && !X.stage()) X.stageOpen(p.id); }); return true; }
       case "prg-live": liveStart(id); return true;
       case "prg-join": join(id); return true;
       case "prg-task-new": if (dlg.open) dlg.close(); X.newSheet("", {taskId: id}); return true;

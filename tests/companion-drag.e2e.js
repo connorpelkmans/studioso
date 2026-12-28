@@ -64,6 +64,10 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
       for (let k = 1; k <= 4; k++) { await page.mouse.move(500 + k * 45, 300 - k * 10); await page.waitForTimeout(16); }
       await page.evaluate(() => { window.__up = 1; }); await page.mouse.up();
       const flying = await page.evaluate(() => !!SBCOMP.el().getAnimations().length);
+      // in the air it's only moved, never drawn again: its breathing holds still, and nothing the graphics card can't move is animated
+      const air = await page.evaluate(() => { const b = SBCOMP.el(), a = b.getAnimations().find(x => x.effect.getKeyframes().length > 20), rig = b.querySelector(".cp-breathe>.cp-svg>.cp-rig");
+        return {breath: getComputedStyle(rig).animationPlayState, will: getComputedStyle(b).willChange, props: a ? Object.keys(a.effect.getKeyframes()[1]).filter(k => !/offset|easing|composite/i.test(k)).join() : "none"}; });
+      ok(air.breath === "paused" && air.will === "transform" && air.props === "transform", "flying, its picture is only moved, not drawn again each frame: " + JSON.stringify(air));
       const S = await page.evaluate(() => SBCOMP.safe()), nav2 = await page.evaluate(() => document.querySelector("nav.tabs").getBoundingClientRect().right);
       let out = 0; for (let t = 0; t < 40; t++) { const v = await page.evaluate(() => SBCOMP.bounds().visual); if (v && (v.left < nav2 - 12 || v.right > S.r + 12 || v.top < S.t - 12 || v.bottom > S.b + 12)) out++; await page.waitForTimeout(40); }
       await page.waitForTimeout(1500);
@@ -71,6 +75,7 @@ const seed = () => { localStorage.setItem("studioso:sb", '"local"'); localStorag
       ok(flying, "a fast let-go throws it");
       { const fr = await page.evaluate(() => window.__fr), i = fr.findIndex(f => f[2]), first = i > 0 ? Math.hypot(fr[i][0] - fr[i - 1][0], fr[i][1] - fr[i - 1][1]) : -1;
         ok(first >= 0 && first < 20, `it doesn't jump the moment it's let go (moved ${first.toFixed(1)}px in that frame)`); }
+      ok(await page.evaluate(() => !SBCOMP.el().classList.contains("cp-fly") && getComputedStyle(SBCOMP.el().querySelector(".cp-breathe>.cp-svg>.cp-rig")).animationPlayState === "running"), "landed, it breathes again");
       ok(th.r.x + th.r.width / 2 > 720, `it carries on the way it was thrown (lands at ${Math.round(th.r.x + th.r.width / 2)}, let go at ~680)`);
       ok(Math.abs(th.r.y - floor0) < 3, "and comes down on the floor");
       ok(!out, `it stays on screen and off the side menu the whole way (${out} frames out)`);

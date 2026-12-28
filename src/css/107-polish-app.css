@@ -34,7 +34,8 @@
 .sx > .sx-types{margin:2px 14px 10px;max-width:calc(100% - 28px)}
 .sx-types + .sx-body{border-top:1px solid var(--line)}
 .g2-head .grp-tabs{margin:14px 16px 12px;max-width:calc(100% - 32px)}
-.g2-head .grp-tabs > button{min-height:40px}
+/* (no -1px under it: that sat the old underline on the row's line, and pushed the raised pill 1px low in its track) */
+.g2-head .grp-tabs > button{min-height:40px;margin-bottom:0}
 @media (max-width:639px){.g2-head .grp-tabs{margin-inline:12px;max-width:calc(100% - 24px);padding:3px}}
 
 /* 45. Lead with Mark Done on the task sheet: the time left, with what it comes from behind Details */

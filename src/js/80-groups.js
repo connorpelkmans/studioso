@@ -653,8 +653,10 @@
   const shOf = c => (c.front || "") + "\u0001" + (c.back || "");
   const localCard = c => Object.assign({id: uid(), sid: c.id, front: c.front, back: c.back, sh: shOf(c), box: 0, due: "", seen: 0, right: 0, wrong: 0}, c.img ? {img: c.img} : {});
   const localQuiz = qz => Object.assign(clone(qz), {id: uid(), sid: qz.id, sh: JSON.stringify(qz.questions || null), results: [], sources: ["Shared deck"], created: Date.now()});
+  const picking = new Set();
   function addDeckCopy(p, meta, courseId, then, stay){
-    if (p.pics) { takePics(p).then(q => addDeckCopy(q, meta, courseId, then, stay)); return null; }
+    // (its pictures come first: Add pressed again meanwhile doesn't make a second copy)
+    if (p.pics) { const k = (meta && (meta.i || meta.code)) || ""; if (k && picking.has(k)) return null; picking.add(k); takePics(p).then(q => addDeckCopy(q, meta, courseId, then, stay)).catch(() => toast("Couldn't add that deck. Try again.")).finally(() => picking.delete(k)); return null; }
     const nd = normDeck({id: uid(), created: Date.now(), name: p.name, courseId: courseId || "", cards: p.cards.map(localCard), aiQuizzes: p.quizzes.map(localQuiz), sharedFrom: meta});
     if (!stay) { ui.tab = "flashcards"; ui.fc = null; ui.deckId = nd.id; window.scrollTo(0, 0); }
     saveDeck(nd, `Added ${p.name} to your Flashcards`);
@@ -674,6 +676,7 @@
     return {nd, added, changed, addedQ};
   }
   const mergeMsg = (name, r) => `Updated ${name}: ${[r.added && plural(r.added, "new card"), r.addedQ && plural(r.addedQ, "new quiz", "new quizzes"), r.changed && plural(r.changed, "changed card")].filter(Boolean).join(", ") || "nothing new"}. Your progress is kept.`;
+  const openDeckCopy = d => { ui.tab = "flashcards"; ui.fc = null; ui.deckId = d.id; render(); window.scrollTo(0, 0); };
   const copyOfItem = itemId => decksArr().find(d => d.sharedFrom && d.sharedFrom.i === itemId);
   const copyOfCode = code => decksArr().find(d => d.sharedFrom && d.sharedFrom.code === code);
 
@@ -3795,11 +3798,12 @@ ${kindPreview("study")}${kindPreview("project")}`;
         previewSheet({p, sharer: it.user_id === myId() ? "" : it.author_name, isMine: it.user_id === myId(), item: it, meta: {g: it.group_id, i: it.id, v: it.updated_at, by: it.author_name, n: g ? g.name : ""}}); return true; }
       case "grp-item-add": case "grp-item-study": { const it = itemOf(id), p = it && itemDeck(it); if (!p) return true;
         const ex = copyOfItem(it.id);
+        if (ex && act === "grp-item-add") { openDeckCopy(ex); return true; }   // yours already: it opens
         const go = nd => { if (act === "grp-item-study" && nd.cards.length) { ui.tab = "flashcards"; startStudy([nd.id]); } else if (act === "grp-item-study") { const qz = nd.aiQuizzes[0]; if (qz) startAiQuiz(nd.id, qz.id); } };
         if (ex) { go(ex); return true; }
         addDeckCopy(p, {g: it.group_id, i: it.id, v: it.updated_at, by: it.author_name, n: g ? g.name : ""}, matchCourse(p.course) || matchCourse(g && g.course), go, act === "grp-item-add");
         return true; }
-      case "grp-item-open": { const d = copyOfItem(id); if (d) { ui.tab = "flashcards"; ui.fc = null; ui.deckId = d.id; render(); window.scrollTo(0, 0); } return true; }
+      case "grp-item-open": { const d = copyOfItem(id); if (d) openDeckCopy(d); return true; }
       case "grp-item-update": { const it = itemOf(id), d = copyOfItem(id), p = it && itemDeck(it); if (!d || !p) return true;
         const r = mergeDeck(d, p, {v: it.updated_at, by: it.author_name});
         saveDeck(r.nd, mergeMsg(d.name, r));
@@ -3814,7 +3818,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
         confirmSheet("Remove from Group?", `${it.title} disappears from ${g ? g.name : "the group"} for everyone. Copies people already added stay on their own boards.`, "Remove", async () => {
           try { await api.removeItem(it.id); S.items[it.group_id] = (S.items[it.group_id] || []).filter(x => x.id !== it.id); indexItems(it.group_id, S.items[it.group_id]); patch(it.group_id); toast(`Removed ${it.title}`); } catch(e) { toast(e.message); } });
         return true; }
-      case "grp-task-add": { const it = itemOf(id); if (it && g) { addTaskCopy(it, g); ui.tab = "groups"; } return true; }
+      case "grp-task-add": { const it = itemOf(id); const have = it && copyOfTask(it.id); if (have) { openTask(have); return true; } if (it && g) { addTaskCopy(it, g); ui.tab = "groups"; } return true; }
       case "grp-task-update": { const it = itemOf(id); if (it && g) { updateTaskCopy(it, g); if (S.changed[g.id]) { S.changed[g.id]--; updateNavBadge(); } } return true; }
       case "grp-task-open": openTask(copyOfTask(id)); return true;
       case "grp-report": { const k = el && el.dataset ? el.dataset.kind : ""; if (g && ["message", "item", "member"].includes(k)) reportSheet(g, k, id); return true; }
