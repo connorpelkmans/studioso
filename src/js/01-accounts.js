@@ -9,6 +9,14 @@ const SBJS_SRI = "sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAW
 const SB_BUCKET = "studioso-files";
 const SB_CFG = "studioso:sb";
 let sb = null, sbUser = null, sbStarting = false, sbNextMode = "";
+// The email of a sign-in saved on this device that hasn't been renewed yet: opened with no connection more than an hour after the last
+// time, nobody is signed in until it is, but the account is still theirs ("" when nothing is saved)
+let sbHeld = "";
+async function sbHeldRead(){
+  let raw = null; try { const st = authStorage(); raw = st ? await st.getItem("studioso-auth") : localStorage.getItem("studioso-auth"); } catch(e) { return null; }
+  let u = null; try { const o = JSON.parse(raw); u = o && (o.user || (o.currentSession && o.currentSession.user)); } catch(e) {}
+  sbHeld = raw ? (u && u.email) || "your account" : ""; return raw || "";
+}
 function sbConfig(){
   try { const c = JSON.parse(localStorage.getItem(SB_CFG) || "null"); if (c && c.url && c.key) return c; } catch(e) {}
   if (sbLocalOnly()) return null;
@@ -203,7 +211,9 @@ async function initSupabase(ask){
       if (u && sbLocalOnly()) { try { localStorage.removeItem(SB_CFG); } catch(e) {} }
       // a new user redraws at once, so what depends on who's signed in (the plan and Pro, the sync status) sees them
       if (u && (!sbUser || sbUser.id !== u.id)) { sbUser = u; setTimeout(startSupabaseSync, 0); setTimeout(() => { try { scheduleRender(); } catch(e) {} }, 0); setTimeout(() => { if (typeof aiProRefresh === "function") aiProRefresh().then(j => { if (j) try { scheduleRender(); } catch(e) {} }); }, 1200); }
-      else if (!u && sbUser && event === "SIGNED_OUT") { if (sbLeaving) SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
+      // (a saved sign-in that couldn't be renewed until now, and has ended: it's asked for again)
+      else if (!u && !sbUser && sbHeld && event === "SIGNED_OUT") { sbHeld = ""; scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving && !dlg.open) sbSignInSheet(); }, 200); }
+      else if (!u && sbUser && event === "SIGNED_OUT") { sbHeld = ""; if (sbLeaving) SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
     });
   }
   // the web, back from Studyboard's Microsoft sign-in with its one-time token
@@ -214,13 +224,18 @@ async function initSupabase(ask){
     catch (e) { setTimeout(() => toast(sbOAuthWords(e && e.message, "azure")), 600); }
   }
   let session = null;
+  // (read first: with no connection, renewing an old sign-in is tried for up to half a minute)
+  if (!sbUser && await sbHeldRead() && !sbUser) { try { scheduleRender(); } catch(e) {} }
   try { const r = await sb.auth.getSession(); session = r.data && r.data.session; } catch(e) {}
   if (SB_LINK_ERR && !SB_LINK_ERR.shown) { SB_LINK_ERR.shown = true; try { history.replaceState(null, "", location.pathname); } catch(e) {} setTimeout(sbLinkErrorSheet, 500); }
   if (session) { if (!sbUser) { sbUser = session.user; startSupabaseSync(); setTimeout(() => { if (typeof aiProRefresh === "function") aiProRefresh().then(j => { if (j) try { scheduleRender(); } catch(e) {} }); }, 1200); } }
   else {
     // nobody signed in, and no saved sign-in at all (an expired or offline one doesn't count): the plan forgets the account from last time
-    (async () => { let raw = null; try { const st = authStorage(); raw = st ? await st.getItem("studioso-auth") : localStorage.getItem("studioso-auth"); } catch (e) { raw = "?"; } if (!raw && !sbUser) fire("auth-none"); })();
-    syncLabel(); setTimeout(() => { if (!ask && sbShareFirst()) { sbHelloAfterShare(0); return; } if ((ask || !dlg.open) && !sbUser) sbSignInSheet(sbNextMode || (ask ? undefined : "hello")); sbNextMode = ""; }, ask ? 0 : 400); }
+    if (await sbHeldRead() === "" && !sbUser) fire("auth-none");
+    syncLabel();
+    // a saved sign-in that can't be renewed without a connection isn't asked for again: it renews itself once there is one
+    if (sbHeld && !ask) return;
+    setTimeout(() => { if (!ask && sbShareFirst()) { sbHelloAfterShare(0); return; } if ((ask || !dlg.open) && !sbUser) sbSignInSheet(sbNextMode || (ask ? undefined : "hello")); sbNextMode = ""; }, ask ? 0 : 400); }
 }
 // Opened from a share link: the shared deck, note or quiz shows first, and the welcome sheet once it's closed
 const sbShareFirst = () => { try { return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
@@ -925,7 +940,7 @@ function sbSetupSheet(){
     if (/^sb_secret_/i.test(key)) { toast("That's a secret key. Use the publishable key instead."); return false; }
     if (/^eyJ/.test(key)) { try { const p = JSON.parse(atob(key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); if (p.role === "service_role") { toast("That's a secret key. Use the publishable key instead."); return false; } } catch(e) {} }
     try { localStorage.setItem(SB_CFG, JSON.stringify({url, key})); } catch(e) {}
-    sb = null; sbUser = null;
+    sb = null; sbUser = null; sbHeld = "";
     setTimeout(() => initSupabase(true), 50);
   });
   const lo = $("#sbLocal"); if (lo) lo.addEventListener("click", () => { try { localStorage.setItem(SB_CFG, JSON.stringify("local")); } catch(e) {} dlg.close(); toast("Saving on this device only. You can change this in Settings."); syncLabel(); });

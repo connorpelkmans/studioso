@@ -91,7 +91,7 @@ async function realDevice(browser, base, way, o = {}) {
   await page.goto(base);
   if (way === "age") await page.locator("#dlg[open] #bdLater").waitFor({timeout: 40000}); else await synced(page);
   const press = act => page.evaluate(a => { const b = document.createElement("button"); b.dataset.act = a; document.body.appendChild(b); b.click(); b.remove(); }, act);
-  const d = {ctx, page, S, synced,
+  const d = {ctx, page, S, synced, act: press,
     hourOffline: () => { S.net = "off"; return page.evaluate(k => { const s = JSON.parse(localStorage.getItem(k)); s.expires_at = Math.floor(Date.now() / 1000) - 600; localStorage.setItem(k, JSON.stringify(s)); }, key); },
     saved: (p = page) => p.evaluate(k => localStorage.getItem(k) !== null, key),
     press: async () => {
@@ -136,6 +136,21 @@ async function realDevice(browser, base, way, o = {}) {
     d = await realDevice(browser, base, "normal");
     await d.hourOffline(); await d.page.reload(); await d.page.waitForFunction(() => !!window.__sbSync); await d.page.waitForTimeout(3500);
     ok(await d.saved(), "more than an hour offline, opened again, not signed out: the sign-in is kept");
+    // (the library tries to renew it for up to half a minute, then gives up: nobody is signed in, but it's still their account)
+    const row = async () => {
+      await d.act("menu"); await d.page.locator("#dlg[open] .us-cats button", {hasText: /^\s*Account/}).first().click();
+      const x = await d.page.evaluate(() => { const b = document.querySelector("#dlg [data-act=sb-signout]"), r = {t: b ? b.parentElement.textContent : "", no: !!document.querySelector("#dlg [data-act=sb-signin]")}; document.getElementById("dlg").close(); return r; });
+      return x;
+    };
+    let rw = await row();
+    ok(/Signed in as student@example\.com/.test(rw.t) && !rw.no, "Settings says whose account it is, with Sign Out: " + rw.t);
+    await d.page.waitForTimeout(32000);
+    ok(!await d.page.evaluate(() => document.getElementById("dlg").open), "no sign-in box over the planner, which couldn't work without a connection");
+    rw = await row();
+    ok(/Signed in as student@example\.com/.test(rw.t) && !rw.no, "and Settings still says so once renewing it has been given up");
+    { const ms = await d.out(); ok(ms < FEW && !await d.start("off") && !await d.start("on"), `and Sign Out there signs out for good (${ms} ms)`); await d.ctx.close(); }
+    d = await realDevice(browser, base, "normal");
+    await d.hourOffline(); await d.page.reload(); await d.page.waitForFunction(() => !!window.__sbSync); await d.page.waitForTimeout(1500);
     d.S.net = "on"; await d.page.reload(); await d.synced(d.page);
     ok(await d.saved(), "and it's signed in and syncing once the connection is back");
     await d.hourOffline(); await d.page.evaluate(() => Object.defineProperty(navigator, "onLine", {get: () => false}));

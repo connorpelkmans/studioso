@@ -2564,6 +2564,14 @@ const SBJS_SRI = "sha384-Rj26LVGvoeRVR6+mwQmFfcR3QOBEwT+ZmuCWpuiqeTzJpCs0ER4ITAW
 const SB_BUCKET = "studioso-files";
 const SB_CFG = "studioso:sb";
 let sb = null, sbUser = null, sbStarting = false, sbNextMode = "";
+// The email of a sign-in saved on this device that hasn't been renewed yet: opened with no connection more than an hour after the last
+// time, nobody is signed in until it is, but the account is still theirs ("" when nothing is saved)
+let sbHeld = "";
+async function sbHeldRead(){
+  let raw = null; try { const st = authStorage(); raw = st ? await st.getItem("studioso-auth") : localStorage.getItem("studioso-auth"); } catch(e) { return null; }
+  let u = null; try { const o = JSON.parse(raw); u = o && (o.user || (o.currentSession && o.currentSession.user)); } catch(e) {}
+  sbHeld = raw ? (u && u.email) || "your account" : ""; return raw || "";
+}
 function sbConfig(){
   try { const c = JSON.parse(localStorage.getItem(SB_CFG) || "null"); if (c && c.url && c.key) return c; } catch(e) {}
   if (sbLocalOnly()) return null;
@@ -2758,7 +2766,9 @@ async function initSupabase(ask){
       if (u && sbLocalOnly()) { try { localStorage.removeItem(SB_CFG); } catch(e) {} }
       // a new user redraws at once, so what depends on who's signed in (the plan and Pro, the sync status) sees them
       if (u && (!sbUser || sbUser.id !== u.id)) { sbUser = u; setTimeout(startSupabaseSync, 0); setTimeout(() => { try { scheduleRender(); } catch(e) {} }, 0); setTimeout(() => { if (typeof aiProRefresh === "function") aiProRefresh().then(j => { if (j) try { scheduleRender(); } catch(e) {} }); }, 1200); }
-      else if (!u && sbUser && event === "SIGNED_OUT") { if (sbLeaving) SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
+      // (a saved sign-in that couldn't be renewed until now, and has ended: it's asked for again)
+      else if (!u && !sbUser && sbHeld && event === "SIGNED_OUT") { sbHeld = ""; scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving && !dlg.open) sbSignInSheet(); }, 200); }
+      else if (!u && sbUser && event === "SIGNED_OUT") { sbHeld = ""; if (sbLeaving) SBC.del("rows", sbUser.id); ["brightspace", "canvas", "blackboard", "moodle", "schoology"].forEach(k => SBC.del("rows", "feed:" + k)); if (sbBackend.cur) sbBackend.cur(); sbUser = null; cloud.on = false; caps.assets = DESK ? deskAssets : null; syncLabel(); scheduleRender(); setTimeout(() => { if (!sbUser && !sbLeaving) sbSignInSheet(); }, 200); }
     });
   }
   // the web, back from Studyboard's Microsoft sign-in with its one-time token
@@ -2769,13 +2779,18 @@ async function initSupabase(ask){
     catch (e) { setTimeout(() => toast(sbOAuthWords(e && e.message, "azure")), 600); }
   }
   let session = null;
+  // (read first: with no connection, renewing an old sign-in is tried for up to half a minute)
+  if (!sbUser && await sbHeldRead() && !sbUser) { try { scheduleRender(); } catch(e) {} }
   try { const r = await sb.auth.getSession(); session = r.data && r.data.session; } catch(e) {}
   if (SB_LINK_ERR && !SB_LINK_ERR.shown) { SB_LINK_ERR.shown = true; try { history.replaceState(null, "", location.pathname); } catch(e) {} setTimeout(sbLinkErrorSheet, 500); }
   if (session) { if (!sbUser) { sbUser = session.user; startSupabaseSync(); setTimeout(() => { if (typeof aiProRefresh === "function") aiProRefresh().then(j => { if (j) try { scheduleRender(); } catch(e) {} }); }, 1200); } }
   else {
     // nobody signed in, and no saved sign-in at all (an expired or offline one doesn't count): the plan forgets the account from last time
-    (async () => { let raw = null; try { const st = authStorage(); raw = st ? await st.getItem("studioso-auth") : localStorage.getItem("studioso-auth"); } catch (e) { raw = "?"; } if (!raw && !sbUser) fire("auth-none"); })();
-    syncLabel(); setTimeout(() => { if (!ask && sbShareFirst()) { sbHelloAfterShare(0); return; } if ((ask || !dlg.open) && !sbUser) sbSignInSheet(sbNextMode || (ask ? undefined : "hello")); sbNextMode = ""; }, ask ? 0 : 400); }
+    if (await sbHeldRead() === "" && !sbUser) fire("auth-none");
+    syncLabel();
+    // a saved sign-in that can't be renewed without a connection isn't asked for again: it renews itself once there is one
+    if (sbHeld && !ask) return;
+    setTimeout(() => { if (!ask && sbShareFirst()) { sbHelloAfterShare(0); return; } if ((ask || !dlg.open) && !sbUser) sbSignInSheet(sbNextMode || (ask ? undefined : "hello")); sbNextMode = ""; }, ask ? 0 : 400); }
 }
 // Opened from a share link: the shared deck, note or quiz shows first, and the welcome sheet once it's closed
 const sbShareFirst = () => { try { return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
@@ -2848,7 +2863,7 @@ window.addEventListener("storage", e => {
     if (e.key === LEAVING && e.newValue && !sbLeaving) {
       sbLeaving = true; deviceWiping = true; clearTimeout(spillT); spillQ = null;
       // the tab that signed out normally finishes within seconds; if it was closed first, this one finishes the job
-      setTimeout(async () => { try { if (localStorage.getItem(OWNER) !== NO_OWNER) await wipeDeviceData(); } catch(x) {} location.reload(); }, 20000);
+      setTimeout(async () => { try { if (localStorage.getItem(OWNER) !== NO_OWNER) { await sbForgetSession(); await wipeDeviceData(); } } catch(x) {} location.reload(); }, 20000);
     }
     if (e.key === OWNER && e.newValue === NO_OWNER && e.oldValue !== NO_OWNER) { deviceWiping = true; clearTimeout(spillT); spillQ = null; location.reload(); }
   } catch(x) {}
@@ -3480,7 +3495,7 @@ function sbSetupSheet(){
     if (/^sb_secret_/i.test(key)) { toast("That's a secret key. Use the publishable key instead."); return false; }
     if (/^eyJ/.test(key)) { try { const p = JSON.parse(atob(key.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); if (p.role === "service_role") { toast("That's a secret key. Use the publishable key instead."); return false; } } catch(e) {} }
     try { localStorage.setItem(SB_CFG, JSON.stringify({url, key})); } catch(e) {}
-    sb = null; sbUser = null;
+    sb = null; sbUser = null; sbHeld = "";
     setTimeout(() => initSupabase(true), 50);
   });
   const lo = $("#sbLocal"); if (lo) lo.addEventListener("click", () => { try { localStorage.setItem(SB_CFG, JSON.stringify("local")); } catch(e) {} dlg.close(); toast("Saving on this device only. You can change this in Settings."); syncLabel(); });
@@ -3489,7 +3504,7 @@ function sbSetupSheet(){
     const n = Object.keys(outboxGet()).length;
     confirmSheet(n ? "Not everything is saved yet" : "Switch to a Studyboard account?", n ? `${n} recent change${n === 1 ? "" : "s"} haven't reached your server yet and will be lost if you switch now. Stay online for a minute and try again, or use Export in Settings first.` : "You'll be signed out of your own server on this device. Your data there isn't touched.", n ? "Switch Anyway" : "Switch", async () => {
     sbLeave(); await sbBeforeOut();
-    try { if (sb) await sb.auth.signOut(); } catch(e) {}
+    await sbEndSession();
     try { localStorage.removeItem(SB_CFG); } catch(e) {}
     aiWipeLocal(true);
     await wipeDeviceData();
@@ -3905,6 +3920,20 @@ async function sbBeforeOut(){
   try { if (window.SBPUSH) ends.push(SBPUSH.off()); } catch(e) {}
   try { await Promise.race([Promise.allSettled(ends), new Promise(r => setTimeout(r, 3000))]); } catch(e) {}
 }
+// Ends the sign-in, the same for every way of signing out: on the server when it answers, and on this device whatever the network
+// does. With no connection and a sign-in older than an hour, the library tries to renew it first: it kept trying for 25 seconds, then
+// gave up and left the sign-in saved, so the next start was signed in again
+async function sbEndSession(){
+  try { if (sb) await Promise.race([sb.auth.signOut(), new Promise(r => setTimeout(r, navigator.onLine === false ? 1500 : 5000))]); } catch(e) {}
+  await sbForgetSession();
+}
+// Takes the saved sign-in off this device. Once it's gone the library has nothing to renew, so its own sign-out finishes at once and
+// asks no server: that clears what else it keeps and stops the syncing. A renewal that comes back late isn't saved again
+async function sbForgetSession(){
+  const soon = f => Promise.race([f(), new Promise(r => setTimeout(r, 1500))]);
+  try { await soon(async () => (authStorage() || localStorage).removeItem("studioso-auth")); } catch(e) {}
+  try { if (sb) await soon(() => sb.auth.signOut({scope: "local"})); } catch(e) {}
+}
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -3946,7 +3975,7 @@ async function sbSignOut(){
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
   confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
     sbLeave(); await sbBeforeOut();
-    try { await sb.auth.signOut(); } catch(e) {}
+    await sbEndSession();
     aiWipeLocal(true);
     await wipeDeviceData();
     location.reload();
@@ -23038,6 +23067,7 @@ function accountRows(){
     : `<button data-act="sb-connect"><span>Sync Across Devices<span class="sub">Save your data and files online and use them on all your devices</span></span></button>`;
   return (sbUser
     ? `<div class="cap-row"><span style="flex:1;font-weight:600">Studyboard Account<span class="sub">Signed in as ${esc(sbUser.email || "")}${cloud.on ? "" : ", reconnecting…"}</span></span><button class="btn small" data-act="sb-signout">Sign Out</button></div>${sbDiagHtml()}`
+    : sbHeld ? `<div class="cap-row"><span style="flex:1;font-weight:600">Studyboard Account<span class="sub">Signed in as ${esc(sbHeld)}. Can't reach it right now: your work is saved on this device and syncs once you're back online</span></span><button class="btn small" data-act="sb-signout">Sign Out</button></div>`
     : `<button data-act="sb-signin"><span>Sign In or Create Account<span class="sub">A free Studyboard account keeps your data and files in sync</span></span></button>`)
     + (sbCustom() || !SB_HOSTED ? `<button data-act="sb-connect"><span>Custom Server<span class="sub">${esc((sbConfig().url || "").replace(/^https:\/\//, ""))}</span></span></button>` : "");
 }
@@ -39925,7 +39955,7 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     if (window.SBONENOTE && !inPreview()) add("OneNote", "Bring OneNote sections in as notes, and Save to OneNote", act("on-open"), "onenote microsoft notebook section page notes save import sync");
     add("Import from Another App", "Bring in Anki decks, Quizlet or Knowt sets, Todoist tasks or Notion pages", act("ia-open"), "anki apkg colpkg quizlet knowt todoist notion csv import");
     if (hasStoredFiles()) add("Export Data Only", "Your data without your uploaded files", act("export-json"), "download json small");
-    if (!inPreview()) add(sbConfig() || SB_HOSTED ? (sbUser ? "Studyboard Account" : "Sign In or Create Account") : "Sync Across Devices", "Sync your data and files across devices", act(sbConfig() && !sbUser ? "sb-signin" : sbUser ? "menu" : "sb-connect"), "sync account cloud login sign in");
+    if (!inPreview()) add(sbConfig() || SB_HOSTED ? (sbUser || sbHeld ? "Studyboard Account" : "Sign In or Create Account") : "Sync Across Devices", "Sync your data and files across devices", act(sbUser || sbHeld ? "menu" : sbConfig() ? "sb-signin" : "sb-connect"), "sync account cloud login sign in");
     [["board", "Board"], ["timeline", "Due Dates"], ["schedule", "Schedule"], ["crunch", "Crunch Forecast"], ["flashcards", "Review"], ["notes", "Notes"], ["files", "Files"], ["courses", "Courses"]]
       .forEach(([t, n]) => add(`Go to ${n}`, "Open the " + n + " page", () => { go(t); if (t === "flashcards") { ui.fc = null; ui.deckId = null; } render(); window.scrollTo(0, 0); }, "page open" + (t === "crunch" ? " workload heatmap heavy busy week exams crunch forecast" : "")));
     const seen = new Set(A.map(a => a.title));
@@ -52323,8 +52353,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   // Signing out quietly, after unsent changes are given a few seconds to reach the account
   async function leave(){
     try { if (typeof flushOutbox === "function") await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-    try { sbLeave(); await sbBeforeOut(); } catch (e) {}
-    try { await sb.auth.signOut(); } catch (e) {}
+    try { sbLeave(); await sbBeforeOut(); await sbEndSession(); } catch (e) {}
     try { await wipeDeviceData(); } catch (e) {}
     location.reload();
   }

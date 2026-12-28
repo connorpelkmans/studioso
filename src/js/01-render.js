@@ -1331,6 +1331,7 @@ function accountRows(){
     : `<button data-act="sb-connect"><span>Sync Across Devices<span class="sub">Save your data and files online and use them on all your devices</span></span></button>`;
   return (sbUser
     ? `<div class="cap-row"><span style="flex:1;font-weight:600">Studyboard Account<span class="sub">Signed in as ${esc(sbUser.email || "")}${cloud.on ? "" : ", reconnecting…"}</span></span><button class="btn small" data-act="sb-signout">Sign Out</button></div>${sbDiagHtml()}`
+    : sbHeld ? `<div class="cap-row"><span style="flex:1;font-weight:600">Studyboard Account<span class="sub">Signed in as ${esc(sbHeld)}. Can't reach it right now: your work is saved on this device and syncs once you're back online</span></span><button class="btn small" data-act="sb-signout">Sign Out</button></div>`
     : `<button data-act="sb-signin"><span>Sign In or Create Account<span class="sub">A free Studyboard account keeps your data and files in sync</span></span></button>`)
     + (sbCustom() || !SB_HOSTED ? `<button data-act="sb-connect"><span>Custom Server<span class="sub">${esc((sbConfig().url || "").replace(/^https:\/\//, ""))}</span></span></button>` : "");
 }
