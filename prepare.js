@@ -78,6 +78,18 @@ for (const [a, b] of swaps) {
   for (const [p, t] of files) files.set(p, swap(t));
   if (!hit && !(a instanceof RegExp && a.global)) throw new Error("prepare: couldn't find " + a);
 }
+// Slimmed: no comments or indentation, every line where it was (scripts/slim.js). The crash-report core below is found by its
+// comments, so it's taken from the page as written.
+const wholeAsWritten = parts.length ? AF.inline(html, readPart) : html;
+{
+  const slimJs = [path.join(root, "scripts", "slim.js"), path.join(root, "..", "scripts", "slim.js")].find(f => fs.existsSync(f));
+  if (slimJs) {
+    for (const [p, t] of files) files.set(p, require(slimJs).slim(path.basename(p), t));
+    // (the page names some of these files by what's in them, and its policy names its scripts: both settled before the build id is taken)
+    const cspJs = path.join(path.dirname(slimJs), "csp.js");
+    if (parts.length) { html = AF.stamp(html, readPart); if (fs.existsSync(cspJs)) html = require(cspJs).apply(html); }
+  }
+}
 // Crash reports
 const bid = require("./build-id.js");
 if (!parts.length) html = bid.stamp(html);
@@ -89,7 +101,7 @@ else {
 {
   const whole = parts.length ? AF.inline(html, readPart) : html;
   const pick = re => (re.exec(whole) || [])[1] || "";
-  const core = whole.slice(whole.indexOf("/*ERRREPORT-START*/"), whole.indexOf("/*ERRREPORT-END*/"));
+  const core = wholeAsWritten.slice(wholeAsWritten.indexOf("/*ERRREPORT-START*/"), wholeAsWritten.indexOf("/*ERRREPORT-END*/"));
   if (!core) console.warn("prepare: crash-report core not found in the page; main-process reports are off");
   else fs.writeFileSync(path.join(out, "errreport-core.js"), core + "\nmodule.exports = ERRCORE;\n");
   fs.writeFileSync(path.join(out, "error-config.json"), JSON.stringify({ dsn: pick(/const ERROR_REPORTING = \{\s*dsn: "([^"]*)"/), environment: pick(/environment: "([^"]*)"/), release: pick(/const APP_VERSION = "([^"]+)"/), build: pick(/const BUILD_ID = "([^"]+)"/), minidump: process.env.STUDYBOARD_MINIDUMP_URL || "" }));

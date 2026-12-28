@@ -435,9 +435,16 @@
     sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw,.cpa-flow,.cpa-sweep,.cpa-aura").forEach(t => t.remove());
     return sv;
   }
+  // The measurements are the same every time, so they're kept on this device until the app changes (its bundle's ?v=): measuring all
+  // of them held a school Chromebook up for most of a second, the first time the wardrobe opened in each session
+  const FIT_LS = "studyboard:iconFit", FIT_V = (() => { try { const s = [...document.scripts].map(x => /bundle\/app\.js\?v=([\w-]+)/.exec(x.src)).find(Boolean); return s ? s[1] : ""; } catch (e) { return ""; } })();
+  let iconT = 0;
+  try { const o = FIT_V && JSON.parse(localStorage.getItem(FIT_LS) || "null"); if (o && o.v === FIT_V && o.m && typeof o.m === "object") Object.keys(o.m).forEach(id => { const a = o.m[id]; if (Array.isArray(a) && a.length === 3 && a.every(n => typeof n === "number" && isFinite(n))) ICON_FIT[id] = {k: a[0], x: a[1], y: a[2]}; }); } catch (e) {}
+  const fitKeep = () => { if (!FIT_V) return; clearTimeout(iconT); iconT = setTimeout(() => { try { const m = {}; Object.keys(ICON_FIT).forEach(id => { const f = ICON_FIT[id]; m[id] = [Number(f.k), Number(f.x), Number(f.y)]; }); localStorage.setItem(FIT_LS, JSON.stringify({v: FIT_V, m})); } catch (e) {} }, 1500); };
   function iconFitSet(id, bb){
     if (!(bb.width > 0 && bb.height > 0)) return null;
     const k = Math.min(1.6, ICON_W / bb.width, ICON_H / bb.height);
+    fitKeep();
     return (ICON_FIT[id] = {k: f1(k), x: f1(-(bb.x + bb.width / 2) * k), y: f1(-(bb.y + bb.height / 2) * k)});
   }
   function iconFit(id, inner){
@@ -462,6 +469,16 @@
       document.body.appendChild(box);
       try { for (const [id, sv] of probes) { try { iconFitSet(id, sv.firstChild.getBBox()); } catch (e) {} } } finally { box.remove(); }
     } catch (e) {}
+  }
+  // The shop just opened: what hasn't been measured yet is, a few at a time while nothing else is going on, so its Companions tab
+  // opens at once when it's picked
+  function iconFitAhead(){
+    if (!window.requestIdleCallback || iconFitAhead.on) return; iconFitAhead.on = true;
+    const list = ACC.filter(a => (!a.gift || a.set || isEarned(a)) && !ICON_FIT[a.id]), idle = () => requestIdleCallback(() => {
+      if (!dlg.open || !list.length) { iconFitAhead.on = false; return; }
+      iconFitMany(list.splice(0, 6), tintsNow()); idle();
+    });
+    idle();
   }
   function propIcon(a, tints){
     const svg = propIconRaw(a, tints), m = /^(<svg[^>]*>)([\s\S]*)<\/svg>$/.exec(svg); if (!m) return svg;
@@ -3700,7 +3717,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const t = tab || ui.shopTab || "themes";
     if (t !== "companions") {
       const r = origShop.apply(this, arguments);
-      try { addShopTab(); } catch (e) { console.warn("companion shop", e); }
+      try { addShopTab(); iconFitAhead(); } catch (e) { console.warn("companion shop", e); }
       return r;
     }
     const r = origShop.call(this, "notes");

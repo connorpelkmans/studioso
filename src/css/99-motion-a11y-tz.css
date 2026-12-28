@@ -11,21 +11,21 @@ html[data-ts] body{font-size:1rem}
 .cap-row.sb-wide{flex-wrap:wrap;gap:8px}
 .cap-row.sb-wide .segb{flex-wrap:wrap}
 /* Animations: Off, and Auto when the device asks for less motion */
-html[data-motion="static"] *,html[data-motion="static"] *::before,html[data-motion="static"] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
+html[data-mo-static] *,html[data-mo-static] *::before,html[data-mo-static] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
 /* Loading indicators keep moving with Animations off: they show something is working, they aren't decoration */
-html[data-motion="static"] .ai-spin{animation-duration:1.1s!important;animation-iteration-count:infinite!important}
-html[data-motion="static"] :is(.sx-dots i,.cp-thinking i){animation-duration:1s!important;animation-iteration-count:infinite!important}
-html[data-motion="static"] .cp-dots i{animation-duration:1.2s!important;animation-iteration-count:infinite!important}
-html[data-motion="static"] :is(.sx-dots i,.cp-thinking i):nth-child(2){animation-delay:.15s!important}html[data-motion="static"] :is(.sx-dots i,.cp-thinking i):nth-child(3){animation-delay:.3s!important}
-html[data-motion="static"] .cp-dots i:nth-child(2){animation-delay:.18s!important}html[data-motion="static"] .cp-dots i:nth-child(3){animation-delay:.36s!important}
+html[data-mo-static] .ai-spin{animation-duration:1.1s!important;animation-iteration-count:infinite!important}
+html[data-mo-static] .sx-dots i,html[data-mo-static] .cp-thinking i{animation-duration:1s!important;animation-iteration-count:infinite!important}
+html[data-mo-static] .cp-dots i{animation-duration:1.2s!important;animation-iteration-count:infinite!important}
+html[data-mo-static] .sx-dots i:nth-child(2),html[data-mo-static] .cp-thinking i:nth-child(2){animation-delay:.15s!important}html[data-mo-static] .sx-dots i:nth-child(3),html[data-mo-static] .cp-thinking i:nth-child(3){animation-delay:.3s!important}
+html[data-mo-static] .cp-dots i:nth-child(2){animation-delay:.18s!important}html[data-mo-static] .cp-dots i:nth-child(3){animation-delay:.36s!important}
 /* The same when the device asks for less motion (Reduce Motion, Low Power Mode): the spinner turns gently */
 @media (prefers-reduced-motion:reduce){
   .ai-spin{animation-duration:1.6s!important;animation-iteration-count:infinite!important}
   .sx-dots i,.cp-dots i{animation-duration:1.4s!important;animation-iteration-count:infinite!important}
   .sx-dots i:nth-child(2),.cp-dots i:nth-child(2){animation-delay:.2s!important}.sx-dots i:nth-child(3),.cp-dots i:nth-child(3){animation-delay:.4s!important}
 }
-html[data-motion="calm"] .plan-orb{animation:none}
-html[data-motion="calm"] *,html[data-motion="calm"] *::before,html[data-motion="calm"] *::after{scroll-behavior:auto!important}
+html[data-mo-calm] .plan-orb{animation:none}
+html[data-mo-calm] *,html[data-mo-calm] *::before,html[data-mo-calm] *::after{scroll-behavior:auto!important}
 #sbFlash{position:fixed;inset:0;z-index:2147483000;pointer-events:none;box-shadow:inset 0 0 0 5px var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 /* Time zone notice */
 .tz-note{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:60;max-width:540px;margin:0 auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
@@ -39,17 +39,17 @@ html[data-hc="1"] body{background-image:none!important}
 html[data-hc="1"]{--muted:var(--ink)!important;--line:color-mix(in srgb,var(--ink) 48%,var(--surface))!important}
 html[data-hc="1"] :focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px!important}
 /* Tinted labels become solid ones: the card colour, ink text and a firm outline, whatever the course or status colour */
-html[data-hc="1"] :is(.nu-chip,.nu-tag,.pr-chip,.pt-chip,.fh-chip,.sch-chip,.g2-pill,.rp-pill,.dep-chip,.exm-tag,.sx-tag,.c2-letter,.tl-edge,.tl-dl em,.pill){background:var(--surface)!important;color:var(--ink)!important;border:1.5px solid color-mix(in srgb,var(--ink) 70%,var(--surface))!important;box-shadow:none!important}
-html[data-hc="1"] :is(.nu-chip.late,.g2-pill.late,.tl-dl em){color:var(--late-ink)!important;border-color:currentColor!important}
+html[data-hc="1"] .nu-chip:not(_),html[data-hc="1"] .nu-tag:not(_),html[data-hc="1"] .pr-chip:not(_),html[data-hc="1"] .pt-chip:not(_),html[data-hc="1"] .fh-chip:not(_),html[data-hc="1"] .sch-chip:not(_),html[data-hc="1"] .g2-pill:not(_),html[data-hc="1"] .rp-pill:not(_),html[data-hc="1"] .dep-chip:not(_),html[data-hc="1"] .exm-tag:not(_),html[data-hc="1"] .sx-tag:not(_),html[data-hc="1"] .c2-letter:not(_),html[data-hc="1"] .tl-edge:not(_),html[data-hc="1"] .tl-dl em,html[data-hc="1"] .pill:not(_){background:var(--surface)!important;color:var(--ink)!important;border:1.5px solid color-mix(in srgb,var(--ink) 70%,var(--surface))!important;box-shadow:none!important}
+html[data-hc="1"] .nu-chip.late,html[data-hc="1"] .g2-pill.late,html[data-hc="1"] .tl-dl :where(em):not(._){color:var(--late-ink)!important;border-color:currentColor!important}
 html[data-hc="1"] .note-tag{background:#fff;color:#1a1a1a;border:1.5px solid #1a1a1a;border-left:4px solid var(--c)}
 /* Today's strip: plain cards with ink text; the course colour stays in the outline */
 html[data-hc="1"] .dtl-c.tk{background:var(--surface)}
-html[data-hc="1"] .dtl-c :is(.dtl-t,.dtl-m,.dtl-s){color:var(--ink)!important}
+html[data-hc="1"] .dtl-c .dtl-t,html[data-hc="1"] .dtl-c .dtl-m,html[data-hc="1"] .dtl-c .dtl-s{color:var(--ink)!important}
 html[data-hc="1"] .card,html[data-hc="1"] .task,html[data-hc="1"] header.top,html[data-hc="1"] nav.tabs,html[data-hc="1"] .sheet{background-color:var(--surface)!important;opacity:1}
 /* Text that sits straight on theme artwork gets a soft plate in the page colour */
-html.sc-on :is(.board-sec-head > h2,.board-ctl .mini,.hint-line,.tl-controls > h2,.view-head > h2,.fcrumb,.sec > .t,.sec > .n,.term-bar,.nudge,header.top .today){text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
+html.sc-on .board-sec-head > h2:not(._),html.sc-on .board-ctl .mini:not(_),html.sc-on .hint-line:not(._):not(_),html.sc-on .tl-controls > h2:not(._),html.sc-on .view-head > h2:not(._),html.sc-on .fcrumb:not(._):not(_),html.sc-on .sec > .t:not(_),html.sc-on .sec > .n:not(_),html.sc-on .term-bar:not(._):not(_),html.sc-on .nudge:not(._):not(_),html.sc-on header.top .today{text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
 /* High contrast keeps a solid backing behind text over scenes */
-html[data-hc="1"].sc-on :is(.board-sec-head > h2,.board-ctl .mini,.hint-line,.tl-controls > h2,.view-head > h2,.fcrumb,.sec > .t,.sec > .n,.term-bar,.nudge,header.top .today){background:color-mix(in srgb,var(--paper) 96%,transparent);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:8px;padding-inline:.5rem}
+html[data-hc="1"].sc-on .board-sec-head > h2:not(._),html[data-hc="1"].sc-on .board-ctl .mini:not(_),html[data-hc="1"].sc-on .hint-line:not(._):not(_),html[data-hc="1"].sc-on .tl-controls > h2:not(._),html[data-hc="1"].sc-on .view-head > h2:not(._),html[data-hc="1"].sc-on .fcrumb:not(._):not(_),html[data-hc="1"].sc-on .sec > .t:not(_),html[data-hc="1"].sc-on .sec > .n:not(_),html[data-hc="1"].sc-on .term-bar:not(._):not(_),html[data-hc="1"].sc-on .nudge:not(._):not(_),html[data-hc="1"].sc-on header.top .today{background:color-mix(in srgb,var(--paper) 96%,transparent);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:8px;padding-inline:.5rem}
 /* Big text: the header may wrap instead of overlapping, tap targets grow with the text */
 .top-row{flex-wrap:wrap;row-gap:6px}
 .top-row > div:first-child{min-width:min(100%,8rem)!important}

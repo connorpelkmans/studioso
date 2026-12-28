@@ -594,7 +594,7 @@ const C2_ICONS = {
 const c2Head = (ic, title, n) => `<h2 class="sec c2-bh">${c2Ic(C2_ICONS[ic] || "")}<span class="t">${title}</span>${n === "" || n == null ? "" : `<span class="n">${n}</span>`}</h2>`;
 const c2Box = (ic, title, n, body, cls) => `<section class="c2-card2 c2-box${cls ? " " + cls : ""}">${c2Head(ic, title, n)}${body}</section>`;
 // Every task of a course this term, including finished work the Board has tucked away
-const courseTasks = c => allTasks().filter(t => t.courseId === c.id && !t.archivedTerm);
+const courseTasks = c => tasksBy("courseId", c.id).filter(t => !t.archivedTerm);
 function viewCourseDetail(c){
   // a dropped course's tasks are out of tasksArr, but its own page still lists them
   const ts = (c.dropped ? allTasks().filter(t => !t.archivedTerm && !autoArchived(t)) : tasksArr()).filter(t => t.courseId === c.id && matchesQ(t));

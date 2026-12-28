@@ -5080,7 +5080,7 @@ function pdrAsk(pages, q, prev, max){
 .pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .12s ease,transform .12s ease}
 .pde-bar .btn:active,.pde-bar .icon-btn:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){ .pde-bar.pde-in,.pde-menu.pde-pop,.pde-sub.pde-subin > *,.pde-panel.pde-in{animation:none} .pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:none} .pde-bar .btn:active,.pde-bar .icon-btn:active{transform:none} }
-html[data-motion="static"] :is(.pde-bar.pde-in,.pde-menu.pde-pop,.pde-panel.pde-in),html[data-motion="static"] .pde-sub.pde-subin > *{animation:none}
+html[data-mo-static] .pde-bar.pde-in,html[data-mo-static] .pde-menu.pde-pop,html[data-mo-static] .pde-panel.pde-in,html[data-mo-static] .pde-sub.pde-subin > *{animation:none}
 .pde-fmt{flex-wrap:nowrap}
 .pde-fmt select{min-width:8.5em}
 /* the options row is always there and one line high (it scrolls sideways when it's full), so the pages never jump as tools and picks change */

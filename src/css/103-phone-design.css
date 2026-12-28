@@ -3,9 +3,9 @@
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
 .check.sb-pop{background:var(--c,var(--leaf));border-color:var(--c,var(--leaf));animation:sbPop .18s ease-out}
 .check.sb-pop svg{opacity:1}
-.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity var(--mo-1) ease-out .14s}
+.sb-popped .task-title:not(._),.sb-popped .nu-title .nu-tt,.sb-popped .card-title:not(._),.sb-popped .title:not(._){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity var(--mo-1) ease-out .14s}
 .acc-s{display:none}
-@media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
+@media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped .task-title:not(._),.sb-popped .nu-title .nu-tt,.sb-popped .card-title:not(._),.sb-popped .title:not(._){transition:none}}
 /* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
    It takes the theme's colours: the side menu's colour tinted with the theme's accent, and its buttons in that accent (a fixed yellow
    and, in dark mode, a flat grey used to sit apart from every theme), with a faint, tight edge and glow in that accent so it's noticed (a wider one looked hazy on dark backgrounds) */
@@ -45,7 +45,7 @@
   .acc-chip[data-kind="usual"] .acc-q{white-space:normal}
   .acc-chip[data-kind="which"] .acc-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:4px 10px 0 0;min-width:0;width:100%;box-sizing:border-box}
   .acc-chip[data-kind="which"] .acc-opt{width:100%;min-width:0;box-sizing:border-box;overflow:hidden;min-height:46px;padding:8px 14px;border-radius:14px;justify-content:flex-start;text-align:start;font-weight:600}
-  .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){min-height:44px;justify-content:center}
+  .acc-chip[data-kind="which"] .acc-other,.acc-chip[data-kind="which"] [data-act="acc-other-back"]{min-height:44px;justify-content:center}
   .acc-chip[data-kind="which"] .acc-sel{width:100%;max-width:none}
   .acc-chip[data-kind="took"] .acc-opt{flex:1 1 auto;min-height:44px;padding:4px 10px;border-radius:999px;font-weight:700;white-space:nowrap}
   .acc-chip[data-kind="took"] .acc-opt.link{flex:none;padding:4px 6px}
@@ -77,7 +77,7 @@
   #view .c2-card .c2-foot > .c2-nomarks{display:none}
   #view .c2-card .c2-foot > .g2-pill{flex:none;margin-left:auto;padding:2px 8px;font-size:.72rem}
   #view .c2-card .c2-foot > .g2-pill.late{color:color-mix(in srgb,var(--late) 78%,var(--ink))}
-  #view .c2-card .c2-foot > :is(.mini,.c2-grade){flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #view .c2-card .c2-foot > .mini,#view .c2-card .c2-foot > .c2-grade{flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #view .c2-card .c2-mini{flex:none;display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
   #view .c2-card .c2-mini i{display:block;width:40px;height:5px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--ink) 10%,transparent)}
   #view .c2-card .c2-mini b{display:block;height:100%;border-radius:inherit;background:var(--c)}
@@ -109,7 +109,7 @@
   .us-sheet .us-cat b{font-size:1rem}
   .us-sheet .us-cat .us-cs{font-size:.8rem}
   .us-sheet .us-pane .menu-list{gap:0!important;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(14,42,86,.05)}
-  .us-sheet .us-pane .menu-list > :is(button,.cap-row,label){border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none}
+  .us-sheet .us-pane .menu-list > :where(button):not(._),.us-sheet .us-pane .menu-list > .cap-row,.us-sheet .us-pane .menu-list > :where(label):not(._){border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none}
   .us-sheet .us-pane .menu-list > :is(button,.cap-row,label,div) + *{box-shadow:inset 0 1px 0 var(--line)!important}
   .us-sheet .us-pane .menu-list > :first-child{border-radius:17px 17px 0 0!important}
   .us-sheet .us-pane .menu-list > :last-child{border-radius:0 0 17px 17px!important}
@@ -193,19 +193,19 @@
 /* Lighter toggle buttons */
 .cf-pick .dot-all{display:none}
 @media (max-width:639px){
-  :is(.segb,.seg,.us-subs,.pt-bar):not(.ep-topic .segb){--seg-on:var(--sw-on);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
+  .segb:not(.ep-topic .segb),.seg:not(.ep-topic .segb),.us-subs:not(.ep-topic .segb),.pt-bar:not(.ep-topic .segb){--seg-on:var(--sw-on);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
   :where(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab){min-height:40px}
   :is(.f-row,.board-ctl) .segb > button{min-height:40px!important}
-  :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
+  .segb > :where(button):not(._):not(.ep-topic button),.us-subs > .us-sub-tab:not(.ep-topic button),.pt-bar > .pt-tab:not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
   /* a Settings row's own toggles (System/Light/Dark...) took the row's 4px sides and 1rem type (.menu-list button), so the chosen pill hugged
      its word and the words ran together; back to a toggle's own size, which also leaves the row's label more room */
   .menu-list .segb > button:not(.btn){padding-inline:9px;font-size:.88rem}
-  :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
+  .segb > :where(button):not(._):not(.ep-topic button)::before,.us-subs > .us-sub-tab:not(.ep-topic button)::before,.pt-bar > .pt-tab:not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
   .seg label{padding-block:3px}
   .seg span{display:grid;place-items:center;min-height:34px;padding-block:0;border-radius:9px;background:transparent;color:color-mix(in srgb,var(--muted) 70%,var(--ink));font-weight:700;box-shadow:none}
   .seg input:checked + span{background:var(--seg-on);color:var(--sw-ink);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
-  :is(.segb > button[aria-pressed="true"],.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button){color:var(--sw-ink)!important}
-  :is(.segb > button[aria-pressed="true"],.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button)::before{background:var(--seg-on);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
+  .segb > :where(button)[aria-pressed="true"]:not(._):not(.ep-topic button),.us-subs > .us-sub-tab[aria-selected="true"]:not(.ep-topic button),.pt-bar > .pt-tab[aria-selected="true"]:not(.ep-topic button){color:var(--sw-ink)!important}
+  .segb > :where(button)[aria-pressed="true"]:not(._):not(.ep-topic button)::before,.us-subs > .us-sub-tab[aria-selected="true"]:not(.ep-topic button)::before,.pt-bar > .pt-tab[aria-selected="true"]:not(.ep-topic button)::before{background:var(--seg-on);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
   .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px}
   .cf-pick:not(.on){background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line);min-height:40px;font-size:.88rem}
   .cf-pick .dot-all{display:block;width:9px;height:9px;flex:none;border-radius:50%;background:var(--dots,var(--muted))}
@@ -259,7 +259,7 @@
 /* Course card grade on phones: one line, on the right ("92% A"), no "Grade" word or marked share */
 @media (max-width:639px){
   #view .c2-card .c2-foot > .c2-grade{margin-left:auto!important;flex:none;gap:5px;overflow:visible}
-  #view .c2-card .c2-grade :is(.c2-gl,.mini){display:none}
+  #view .c2-card .c2-grade .c2-gl,#view .c2-card .c2-grade .mini{display:none}
   #view .c2-card .c2-grade .c2-letter{min-width:22px;height:20px;font-size:.72rem}
 }
 @media (max-width:639px){
@@ -324,7 +324,7 @@
 @media (max-width:480px){.tv-tools .ft-l{display:none}.tv-tools .ft-s{display:inline}.tv-tools > .btn > .free-tag:has(> .ft-s){width:auto;min-width:0}}
 /* the icon and name stay a centered pair over a wider note: the note's extra width splits evenly between their two columns, so the
    icon hugs the name from the left and the name hugs it from the right (on a phone the icon is hidden and the name takes both) */
-.tv-tools > .btn:has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child{justify-self:end}
+.tv-tools > .btn:has(> .free-tag, > .ws-step) > :where(svg):not(._):first-child,.tv-tools > .btn:has(> .free-tag, > .ws-step) > .ai-ic:first-child,.tv-tools > .btn:has(> .free-tag, > .ws-step) > .ws-ic:first-child,.tv-tools > .btn:has(> .free-tag, > .ws-step) > :where(img):not(._):first-child{justify-self:end}
 .tv-tools > .btn:has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{justify-self:start}
 @media (max-width:480px){.tv-tools > .btn:not(.focus-btn):has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{grid-column:1 / -1;justify-self:center}}
 /* a note in two lengths is short enough to size its button like a name does */
@@ -390,7 +390,7 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
    between them, so the task's name gets more of the row */
 @media (max-width:639px){
   #view .plan-row > .plan-side{display:grid;grid-template-columns:auto auto;column-gap:10px;row-gap:6px;align-items:center;justify-items:end}
-  #view .plan-row > .plan-side > :is(.alloc,.score){grid-column:1;grid-row:1 / span 2}
+  #view .plan-row > .plan-side > .alloc,#view .plan-row > .plan-side > .score{grid-column:1;grid-row:1 / span 2}
   #view .plan-row > .plan-side > .focus-go:not(.lt-go){grid-column:2;grid-row:1}
   #view .plan-row > .plan-side > .lt-go{grid-column:2;grid-row:2}
   /* anything else on the row (Mock Exam, Teach It Back, materials) goes on its own line underneath, so the side stays narrow and a
@@ -469,13 +469,13 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 /* Do This Next: under the title, one line with the course, a take-home exam's tag and Details (01-next-up.js nuMeta) */
 .next-up .nu-meta{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0}
 /* one line always: Details stays at its end beside Take-home, and on a narrow phone the pills give way (course first) with "…" */
-.next-up .nu-meta > :is(.nu-tag-out,.nu-rx-out){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.next-up .nu-meta > .nu-tag-out,.next-up .nu-meta > .nu-rx-out{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .next-up .nu-meta > .nu-tag-out{flex:0 1 auto}
 .next-up .nu-meta > .nu-rx-out{flex:0 0 auto}
 .next-up .nu-meta > .nu-more{flex:none;white-space:nowrap}
 @media (max-width:400px){.next-up .nu-meta{gap:5px}.next-up .nu-meta > .nu-rx-out svg{display:none}.next-up .nu-meta > .nu-rx-out{padding:0 8px}}
 /* the course and Take-home pills match: one height, one size of text */
-.next-up .nu-meta > :is(.nu-tag-out,.nu-rx-out){box-sizing:border-box;height:22px;margin:0;padding:0 9px 0 8px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font:700 .68rem/1 var(--body);letter-spacing:.03em;white-space:nowrap}
+.next-up .nu-meta > .nu-tag-out,.next-up .nu-meta > .nu-rx-out{box-sizing:border-box;height:22px;margin:0;padding:0 9px 0 8px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font:700 .68rem/1 var(--body);letter-spacing:.03em;white-space:nowrap}
 /* Take-home: a little house and a light outline, so it reads as a note about the exam, not another course */
 .next-up .nu-rx-out{color:var(--muted);background:transparent;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
 .next-up .nu-rx-out svg{flex:none}
@@ -629,12 +629,12 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    "not now" choices as quiet text links. The week-in-review card gets an icon like the others instead of a side bar. */
 #view > .wkr-card{border-left:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.07)}
 #view > .wkr-card::before{content:"";flex:none;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--surface)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12'/%3E%3C/svg%3E") center/20px no-repeat}
-#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + :is(.wkr-card,.rw-banner,.nudge,.gi-dg){margin-top:8px}
-#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]){background:none!important;border-color:transparent!important;box-shadow:none!important;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);padding-inline:8px;min-height:44px}
-#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]):hover{color:var(--ink);text-decoration-color:currentColor}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .wkr-card,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .rw-banner,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .nudge,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .gi-dg{margin-top:8px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-later],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-skip],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=rw-hide],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=nudge-later],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=dg-hide]{background:none!important;border-color:transparent!important;box-shadow:none!important;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);padding-inline:8px;min-height:44px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-later]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-skip]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=rw-hide]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=nudge-later]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=dg-hide]:hover{color:var(--ink);text-decoration-color:currentColor}
 #view > .wkr-card .wkr-acts,#view > .rw-banner .rw-acts{align-items:center;gap:6px 8px}
 @media (max-width:639px){
-  #view > :is(.wkr-card,.rw-banner,.nudge) :is(.wkr-acts,.rw-acts){flex-basis:100%;padding-left:48px}
+  #view > :is(.wkr-card,.rw-banner,.nudge) .wkr-acts,#view > :is(.wkr-card,.rw-banner,.nudge) .rw-acts{flex-basis:100%;padding-left:48px}
   #view > .nudge > .btn{margin-left:0}
 }
 @media (max-width:639px){
@@ -715,7 +715,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 @media (max-width:639px){
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]){row-gap:2px}
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip])::after{content:"";flex:0 0 100%;order:1;height:0}
-  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > :is([data-act=wkr-later],[data-act=wkr-skip]){order:2}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-later],#view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-skip]{order:2}
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-later]{margin-left:-8px}
 }
 /* Do This Next, Details: a long note sat between the tags and split them into a column of one tag per line.
@@ -801,7 +801,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .note.editing > .stk{opacity:0;pointer-events:none;transition:opacity .15s}
 /* Dark mode: paper-style flashcards (Index Card) keep their paper look but step down from pure white, so a page of them
    doesn't glare against the dark background */
-:root[data-theme="dark"] :is(.fc-list,.rv-fan,.flip).cs-index :is(.fc-face,.face){filter:brightness(.86) saturate(.9)}
+:root[data-theme="dark"] :is(.fc-list,.rv-fan,.flip).cs-index .fc-face,:root[data-theme="dark"] :is(.fc-list,.rv-fan,.flip).cs-index .face{filter:brightness(.86) saturate(.9)}
 /* More menus in page headers: each item on one line (Ask About This Course wrapped in the 190px menu) */
 .ra-menu{width:max-content;max-width:min(300px,calc(100vw - 32px))}
 .ra-menu .btn{white-space:nowrap}
@@ -819,7 +819,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .pnote-ic svg{width:24px;height:24px}
 /* Practice a Presentation: a source with nothing to pick (no slide files yet) reads as unavailable, not as one more live choice */
 .pr-srcb:has(select:disabled){background:var(--bg-soft, transparent);border-style:dashed;cursor:default}
-.pr-srcb:has(select:disabled) :is(b,svg){opacity:.5}
+.pr-srcb:has(select:disabled) b,.pr-srcb:has(select:disabled) svg{opacity:.5}
 .pr-srcb:has(select:disabled):hover{border-color:var(--line)}
 /* Group tabs on phones: the row scrolls sideways, and opening a later tab left a cut-off tab at the edge ("ssions").
    The open tab now comes to the middle, and each edge fades while there is more of the row past it */
@@ -860,9 +860,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    stopped dead at the edge, mid-chip, with nothing to say there was more. Each edge fades while more lies past it,
    as on the group tabs (--gt-a / --gt-b above) */
 @media (max-width:600px){
-  :is(.sx-types,.sx-scope){-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
+  .sx-types,.sx-scope{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
   .sx-types{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);-webkit-mask-size:100% 100%,100% 1px;mask-size:100% 100%,100% 1px;-webkit-mask-position:0 0,0 100%;mask-position:0 0,0 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat} /* the divider under the chips stays whole */
-  @supports (animation-timeline:scroll()){:is(.sx-types,.sx-scope){animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
+  @supports (animation-timeline:scroll()){.sx-types,.sx-scope{animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
 }
 
 /* An app's own logo (APP_LOGO): its size, shown as made */
@@ -946,7 +946,7 @@ body:is(.f-sess,#_._) .mo-hold:hover{background:color-mix(in srgb,var(--surface,
 body:is(.f-sess,#_._) .mo-hold[aria-pressed="true"]{color:var(--accent)}
 .mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body:is(.f-dlg,#_._) .mo-hold{display:none!important}
-html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
+html.sb-held #sceneArt,html.sb-held #compLayer,html.sb-held #compFront,html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
 /* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
 .fpane > .flist:first-child{margin-top:0}
 /* The add button on every tab: a round "+" (its words stay for screen readers), a little bigger than before. On a computer it sits
@@ -954,10 +954,12 @@ html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#co
 html .fab{width:60px;height:60px;padding:0!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center;gap:0}
 html .fab span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 html .fab svg{width:28px;height:28px;margin:0;position:static}
+/* (inherits: false, so a change is the page's box alone, not everything in it) */
+@property --fab-room{syntax:"<length>";inherits:false;initial-value:0px}
 @media (min-width:980px){html.fab-gutter #view{margin-inline-end:var(--fab-room,0px)}html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px);width:var(--fab-size,60px);height:var(--fab-size,60px)}}
 /* Flashcards, after the answer: the companion's face already sits beside Explain This, so the button carries no small icon of its own
    (the one AI button without it; everywhere else the icon stays) */
-.fc-buddy .explain-row .ai-btn > :is(svg.ai-ic,.ai-ic,.cp-ai-face){display:none}
+.fc-buddy .explain-row .ai-btn > svg.ai-ic,.fc-buddy .explain-row .ai-btn > .ai-ic:not(_),.fc-buddy .explain-row .ai-btn > .cp-ai-face:not(_){display:none}
 /* Course header: when it meets, where and who teaches it, with small icons, in the room right of the name. The name keeps the room it
    needs (a long one wraps to two lines before this list squeezes it); the list's own lines cut short with … and show in full on hover */
 .c2-head .g2-low{align-items:flex-start}
@@ -1037,7 +1039,7 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 /* Every button with a PRO tag shows it the one way, as a small tag on the button's top-right corner (the Writing Studio's Library
    and Zotero buttons first did this), instead of a pill inside the button beside its name ("Coach  PRO"). Rows in a menu keep
    theirs inline, where a corner tag would sit on the row above */
-html :is(.btn, button, summary):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
+html .btn:has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *),html :where(button):not(._):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *),html :where(summary):not(._):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
 html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
 
 /* Print's free note: "1 Free This Term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share

@@ -121,7 +121,7 @@
 /* A study session reads as one column: the header, progress, card, its buttons and the companion all share the card's width,
    so the eye goes straight down the middle. On phones the card grows into the free space, keeping Show Answer and the
    rating buttons low on the screen, where the thumb is, and the card the same size on both sides so nothing jumps on a flip. */
-#view.f-flip > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
+#view.f-flip > .sess-head,#view.f-flip > .progress,#view.f-flip > .mini,#view.f-flip > .fc-chips,#view.f-flip > .fc-chip,#view.f-flip > .rate,#view.f-flip > .fc-buddy,#view.f-flip > .hint-line{max-width:680px;margin-inline:auto}
 #view.f-flip > .sess-head{width:100%}
 #view.f-flip > .hint-line{text-align:center}
 @media (max-width:639px){

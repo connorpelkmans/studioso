@@ -61,7 +61,7 @@ node build-id.js --check shipped/index.html        # prints the stamped id and w
 node prepare.js                                    # desktop and iOS: stamps app/bundle/app.js (or ios-www/...) for you
 ```
 
-To investigate: check out the release tag (`git checkout v1.13.0`), run `node build-id.js` and confirm the id equals the event's `build` (if it does not, the source differs from what shipped), then `node scripts/app-files.js --where app.js:30412` (or `sed -n '30412p' bundle/app.js`). For desktop and iOS builds, line numbers refer to the staged `app/bundle/app.js` (`prepare.js` changes a few strings in it but no lines): `node build-id.js --check app/index.html`, then look at that file. Keep the staged `index.html` of each store build with the release (or rebuild from the tag with the same dependencies).
+To investigate: check out the release tag (`git checkout v1.13.0`), run `node build-id.js` and confirm the id equals the event's `build` (if it does not, the source differs from what shipped), then `node scripts/app-files.js --where app.js:30412` (or `sed -n '30412p' bundle/app.js`). What ships is a slimmed copy (`scripts/slim.js`, run by `scripts/build-site.js` and `prepare.js`: no comments or indentation), but every line keeps its number, so a line number means the same in the shipped file, in `bundle/app.js` and to `--where`; only the column differs. For desktop and iOS builds, line numbers refer to the staged `app/bundle/app.js` (`prepare.js` changes a few strings in it but no lines): `node build-id.js --check app/index.html`, then look at that file. Keep the staged `index.html` of each store build with the release (or rebuild from the tag with the same dependencies).
 
 ## Optional: self-hosted path (Supabase) instead of Sentry
 

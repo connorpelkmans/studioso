@@ -9,21 +9,21 @@
 /* 44. One look for "selected". The page tabs stay solid; every smaller switch is a soft track with the chosen option raised on it
    in white (a step lighter than the track in the dark) and its words in the accent. It was navy, pale blue, white or an outline,
    depending on the control. (Phones keep their own track sizes: 103-phone-design.css draws the pill there with these colours.) */
-:is(.segb,.seg,.us-subs,.pt-bar,.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg,.pt-filters,.pt-view,.sx-types,.ann-tabs,.g2-head .grp-tabs){
+.segb:not(._),.seg:not(._),.us-subs:not(._),.pt-bar:not(._),.cd-tabs:not(._),.gi-tabs:not(._),.sst-tabs:not(._),.cpt3-tabs:not(._),.cp-acc-tabs:not(._),.wu-seg:not(._),.pt-filters:not(._),.pt-view:not(._),.sx-types:not(._),.ann-tabs:not(._),.g2-head .grp-tabs{
   --sw-track:color-mix(in srgb,var(--ink) 7%,transparent);
   --sw-on:color-mix(in srgb,#fff 15%,var(--surface));
   --sw-ink:color-mix(in srgb,var(--accent) 72%,var(--ink));
   --sw-up:0 1px 3px rgba(14,42,86,.2),0 0 0 .5px rgba(14,42,86,.1)}
 @media (min-width:639.02px){
-  :is(.segb,.seg,.us-subs,.pt-bar):not(.ep-topic .segb,.pr-card .segb){background:var(--sw-track);border-color:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px}
-  :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button,.pr-card button){color:color-mix(in srgb,var(--muted) 60%,var(--ink))}
+  .segb:not(.ep-topic .segb,.pr-card .segb),.seg:not(.ep-topic .segb,.pr-card .segb),.us-subs:not(.ep-topic .segb,.pr-card .segb),.pt-bar:not(.ep-topic .segb,.pr-card .segb){background:var(--sw-track);border-color:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px}
+  .segb > :where(button):not(._):not(.ep-topic button,.pr-card button),.us-subs > .us-sub-tab:not(.ep-topic button,.pr-card button),.pt-bar > .pt-tab:not(.ep-topic button,.pr-card button){color:color-mix(in srgb,var(--muted) 60%,var(--ink))}
   :is(.segb > :is([aria-pressed="true"],[aria-selected="true"],.on),.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button,.pr-card button),
   .seg input:checked + span{background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up);font-weight:650}
 }
-:is(.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg) > :is([aria-pressed="true"],[aria-selected="true"]):is(button){background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
-:is(.cd-tabs,.gi-tabs,.sst-tabs,.cp-acc-tabs){background:var(--sw-track)}
+:is(.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg) > [aria-pressed="true"]:is(button),:is(.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg) > [aria-selected="true"]:is(button){background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
+.cd-tabs,.gi-tabs,.sst-tabs,.cp-acc-tabs{background:var(--sw-track)}
 /* (these had no track of their own: a row of outlined or tinted pills) */
-:is(.pt-filters,.pt-view,.cpt3-tabs,.sx-types,.ann-tabs,.g2-head .grp-tabs){display:flex;flex-wrap:nowrap;gap:2px;width:max-content;max-width:100%;box-sizing:border-box;padding:3px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px;background:var(--sw-track);overflow-x:auto;scrollbar-width:none}
+.pt-filters:not(._),.pt-view:not(._),.cpt3-tabs:not(._),.sx-types:not(._),.ann-tabs:not(._),.g2-head .grp-tabs{display:flex;flex-wrap:nowrap;gap:2px;width:max-content;max-width:100%;box-sizing:border-box;padding:3px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px;background:var(--sw-track);overflow-x:auto;scrollbar-width:none}
 :is(.pt-filters,.pt-view) > .pt-f,.sx-types > .chip,.ann-tabs > .ann-tab{flex:none;border:0;background:none;box-shadow:none;color:color-mix(in srgb,var(--muted) 60%,var(--ink));white-space:nowrap}
 :is(.pt-filters,.pt-view) > .pt-f.on,.sx-types > .chip[aria-pressed="true"],.ann-tabs > .ann-tab[aria-selected="true"],.g2-head .grp-tabs > button.on{background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
 .pt-filters{margin-bottom:12px}

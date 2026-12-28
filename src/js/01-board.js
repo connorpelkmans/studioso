@@ -511,11 +511,11 @@ const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e 
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
    after a tick, the widget feed, Do This Next) gets the same one instead of planning the whole term again. */
 let FOCUS_REV = 0, FOCUS_FOR = null;
-const focusStale = () => { FOCUS_REV++; };
+const focusStale = () => { FOCUS_REV++; memoClear(); };
 function computeFocus(){
   const rev = FOCUS_REV, st = state, min = Math.floor(Date.now() / 6e4), k = FOCUS_FOR;
   if (FOCUS && k && k.F === FOCUS && k.rev === rev && k.st === st && k.min === min) return FOCUS;
-  const F = computeFocusNow();
+  const F = memoDuring(() => computeFocusNow());
   FOCUS_FOR = {F, rev, st, min};
   return F;
 }
@@ -525,12 +525,12 @@ function planIf(id, after){
   const keepF = FOCUS, keepFor = FOCUS_FOR, real = id ? state.tasks[id] : null;
   let top = null; try { top = localStorage.getItem(TOP_LS); } catch (e) {}
   try {
-    if (id) state.tasks[id] = after;
-    const F = id ? computeFocusNow() : computeFocus(), alloc = {};
+    if (id) { state.tasks[id] = after; memoClear(); }
+    const F = id ? memoDuring(() => computeFocusNow()) : computeFocus(), alloc = {};
     F.ranked.forEach(x => { if (x.alloc > 0) alloc[x.t.id] = x.alloc; });
     return {lead: nuLead(F), today: Object.keys(alloc).sort().join("|"), moved: F.ranked.some(x => x.moved > 0.05), alloc};
   } finally {
-    if (id) { state.tasks[id] = real; FOCUS = keepF; FOCUS_FOR = keepFor; try { if (top == null) localStorage.removeItem(TOP_LS); else localStorage.setItem(TOP_LS, top); } catch (e) {} }
+    if (id) { state.tasks[id] = real; memoClear(); FOCUS = keepF; FOCUS_FOR = keepFor; try { if (top == null) localStorage.removeItem(TOP_LS); else localStorage.setItem(TOP_LS, top); } catch (e) {} }
   }
 }
 // Do This Next shouldn't flip between two close calls from one day to the next: that reads as the app changing its mind, and work

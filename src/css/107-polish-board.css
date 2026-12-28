@@ -17,7 +17,7 @@
    When the notice names a crunch, its title keeps the dates, without "(the next 7 days)" */
 #view > .bn-more{display:flex;width:max-content;margin:0 0 12px}
 #view > :not([hidden]) + .bn-more{margin-top:12px}
-#view > :is(.wkr-card,.rw-banner,.crunch-card,.nudge,.gi-dg,.fgs-intro):not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
+#view > .wkr-card:not(.bn-shut):has(+ .qa-wrap),#view > .rw-banner:not(.bn-shut):has(+ .qa-wrap),#view > .crunch-card:not(.bn-shut):has(+ .qa-wrap),#view > .nudge:not(.bn-shut):has(+ .qa-wrap),#view > .gi-dg:not(.bn-shut):has(+ .qa-wrap),#view > .fgs-intro:not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
 @media (max-width:639px){
   #view > .rw-crunch .cc-away{display:none}
   #view > .rw-banner > .rw-acts{padding-left:0;justify-content:space-between;gap:6px 4px}

@@ -3,7 +3,9 @@
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
-const todayISO = () => iso(new Date());
+// (asked for once per card in places, so the text is only made again when the day is another one)
+let TODAY_N = 0, TODAY_S = "";
+const todayISO = () => { const d = new Date(), n = d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); if (n !== TODAY_N) { TODAY_S = iso(d); TODAY_N = n; } return TODAY_S; };
 const dayDiff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
 const isDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);

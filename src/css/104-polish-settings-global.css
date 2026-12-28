@@ -62,9 +62,9 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
 
 /* Keyboard focus on the navy side nav and tab bar: the accent-blue ring was about 1.6:1 against the navy in the light theme, so
    you couldn't see which tab you were on. A light blue ring reads in both themes. */
-nav.tabs :is(button,a):focus-visible{outline-color:#9CC3FF!important}
+nav.tabs button:focus-visible,nav.tabs a:focus-visible{outline-color:#9CC3FF!important}
 /* and on the blue title band of every sheet (Back, Close, Shop / Yours): a white ring with a dark edge, readable on any band colour */
-dialog .sheet-head :is(button,a,[role="tab"]):focus-visible{outline:2px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(8,20,50,.55)!important}
+dialog .sheet-head :where(button):not(._):focus-visible,dialog .sheet-head :where(a):not(._):focus-visible,dialog .sheet-head [role="tab"]:focus-visible{outline:2px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(8,20,50,.55)!important}
 
 /* Style Shop, Build Your Look: a Pro piece's PRO tag sits on its button's corner, half outside, but the piece's card clips what
    spills out, so only a sliver of orange showed ("PR"). Inside these cards it sits just within the corner. */

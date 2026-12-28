@@ -87,7 +87,8 @@ document.addEventListener("click", e => {
     if (want === "courses" && (ui.tab === "files" || ui.tab === "emails")) want = ui.tab;
     if (want === "timeline" && ui.tab !== "timeline") ui.tlJump = true;
     if (want === ui.tab && ui.tab === "courses") courseExit();
-    const go = () => { ui.tab = want; if (ui.tab !== "courses" && ui.courseId) courseExit(); render(); window.scrollTo(0, 0); };
+    // (moving to another page changes nothing in the plan: the one worked out this minute still stands, see renderKept)
+    const go = () => { ui.tab = want; if (ui.tab !== "courses" && ui.courseId) courseExit(); renderKept(); window.scrollTo(0, 0); };
     tabSwap(want !== ui.tab && e.isTrusted, go); return;   // the app's own tab clicks switch at once, in step with what it does next
   }
   // The formatting toolbar and equation editor belong to the note being edited
