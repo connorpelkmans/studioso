@@ -99,12 +99,15 @@ function applyReplaceAll(changes, label, setSettings){
     if (left && !SyncMerge.eq(left, now)) { try { back = SyncMerge.mergeItem("meta", left, was, now, {mineAt: 1, theirsAt: Date.now()}).merged || was; } catch(e) { console.warn("undo settings", e); } }
     state.settings = back; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender();
   };
-  applyChanges(changes, label, null, {onUndo: undo});
+  applyChanges(changes, label, null, {onUndo: undo, exact: true});
   try { setSettings(); } catch(e) { console.warn(e); }
   left = clone(state.settings || {});
 }
 function applyChanges(changes, label, extra, opts){
   if (!changes.length && !(opts && opts.onUndo)) return;   // (onUndo: something else changed, such as the settings a backup brings)
+  // A class that comes from a calendar event takes its notes, files and name along when the event's time changes (99-class-sessions.js).
+  // opts.exact: the items are put back just as given (a backup)
+  if (!(opts && opts.exact) && window.SBCLS && SBCLS.follow) { try { changes = SBCLS.follow(changes); } catch(e) { console.warn("class notes", e); } }
   const inverse = changes.map(c => ({kind:c.kind, id:c.id, after: clone(getItem(c.kind, c.id))}));
   const progressed = label !== null && typeof isProgress === "function" && changes.some(c => c.kind === "task" && c.after && isProgress(getItem("task", c.id), c.after));
   let binned = [];
@@ -130,7 +133,7 @@ function applyChanges(changes, label, extra, opts){
     if (step.done) return 0; step.done = true;
     let kept = 0; const back = [];
     inverse.forEach((v, i) => { const r = applied ? undoMerge(v.after, applied[i], getItem(v.kind, v.id), SyncMerge.eq) : {val: v.after}; if (r.kept) kept++; if (!r.skip) back.push({kind: v.kind, id: v.id, after: r.val}); });
-    if (back.length) applyChanges(back, null);
+    if (back.length) applyChanges(back, null, null, {exact: !!(opts && opts.exact)});
     // opts.onUndo: what the step changed outside these items (the day's study time) goes back too
     if (opts && typeof opts.onUndo === "function") { try { opts.onUndo(); } catch (e) { console.warn(e); } }
     trashDrop(binned); if (!step.quiet) toast(kept ? "Undone. Changes you made after it were kept." : "Undone");
