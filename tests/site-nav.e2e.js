@@ -66,5 +66,15 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ok(Math.abs(m.logo - m.title) < 1 && Math.abs(m.right - m.logo) < 1.5, `home at ${width}px: the logo lines up with the headline and the buttons mirror it (${JSON.stringify(m)})`);
     ok(m.clear >= 20, `home at ${width}px: the app picture stands clear of the top bar (${Math.round(m.clear)}px)`);
   }
+  // every page: the logo, each link and each button in the bar are exactly where they are on the home page
+  for (const width of [1920, 1440, 1280, 1100, 820, 390]) {
+    await c.close(); c = await b.newContext({viewport: {width, height: 900}}); p = await c.newPage(); let first = null; const off = [];
+    for (const u of ["/website/"].concat(pages.filter(x => x !== "/website/"))) {
+      await p.goto(base + u); await p.evaluate(() => document.fonts.ready);
+      const at = await p.evaluate(() => [...document.querySelectorAll("header.top .brand,header.top nav.main a,header.top nav.main button")].map(e => { const r = e.getBoundingClientRect(); return r.width ? [r.left, r.top, r.width].map(v => Math.round(v * 2) / 2).join() : "-"; }).join(" "));
+      if (first === null) first = at; else if (at !== first) off.push(u + ": " + at);
+    }
+    ok(!off.length, `at ${width}px the top bar's logo and buttons are in the same place on every page (${off.join(" | ") || first})`);
+  }
   await c.close(); await b.close(); server.close(); console.log(n + " passed");
 })().catch(e => { console.error(e); process.exit(1); });

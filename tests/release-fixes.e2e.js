@@ -163,6 +163,13 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const before = await page.evaluate(() => __sbPlan().ranked.find(x => x.id === "gt:r1"));
       ok(before && before.R >= 1.5, "the group task is in Today's Plan: " + (before && before.R) + "h left");
       ok(await page.locator('.next-up [data-act="pomo-task"][data-id="gt:r1"]').count() === 1, "its focus button starts focus on it");
+      { // the group's tag: a pill with the group icon, in that group's own colour, on Next Up and on the plan's rows
+        await page.evaluate(() => { const one = SBGROUPTASKS.boardRows()[0]; SBGROUPTASKS.boardRows = () => [Object.assign({color: "#2F9E6E"}, one), Object.assign({}, one, {id: "r2", gid: "g2", title: "Lab slides", groupName: "Chem Lab", color: "#8E5BD0"})]; window.__sbSync.render(); }); await page.waitForTimeout(300);
+        const tags = await page.evaluate(() => [...document.querySelectorAll(".next-up .gt-chip, .plan-row .gt-chip")].filter(e => e.offsetWidth).map(e => { const s = getComputedStyle(e), r = e.getBoundingClientRect(); return {t: e.textContent.trim(), c: s.getPropertyValue("--c").trim(), h: r.height, r: parseFloat(s.borderTopLeftRadius), pad: parseFloat(s.paddingLeft), ic: !!e.querySelector("svg"), bg: s.backgroundColor}; }));
+        ok(tags.length >= 2 && tags.every(x => x.h === 22 && x.r > 11 && x.pad >= 6 && x.ic), "each group tag is a padded pill with the group icon (" + tags.length + ")");
+        ok(tags.every(x => x.c === (x.t === "Chem Lab" ? "#8E5BD0" : "#2F9E6E")) && new Set(tags.map(x => x.bg)).size === 2, "in its own group's colour: " + tags.map(x => x.t + " " + x.c).join(", "));
+        await shot(page, "r7-group-tag", "#view");
+      }
       await page.locator('.next-up [data-act="pomo-task"][data-id="gt:r1"]').click(); await page.waitForTimeout(300);
       await page.clock.runFor(26 * 60 * 1000); await page.waitForTimeout(500);
       const after = await page.evaluate(() => ({w: window.__sbSync.state.settings.gtWork, r: __sbPlan().ranked.find(x => x.id === "gt:r1")}));

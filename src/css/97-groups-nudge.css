@@ -4,7 +4,7 @@ nav.tabs .in .nav-more{display:none}
 @media (max-width:979px){
   nav.tabs .in .nav-more{display:flex;position:relative;min-height:44px}
   nav.tabs .in{grid-template-columns:repeat(6,minmax(0,1fr)) 40px!important}
-  nav.tabs .in .nm-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--late);box-shadow:0 0 0 2px var(--spine,var(--surface))}
+  nav.tabs .in .nm-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--late)}
 }
 @media (max-width:380px){nav.tabs .in button{font-size:.56rem!important}}
 @media (max-width:340px){nav.tabs .in button{font-size:.5rem!important}}

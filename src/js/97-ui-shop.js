@@ -23,6 +23,8 @@
     stickers: [["all", "All"], ["free", "Free"], ["pro", "Pro"], ["collections", "Theme Collections"]]
   };
   const skinGroup = s => ({plain: "free", world: "world", season: "seasons", pro: "scenes", newscenes: "scenes", majors: "majors", hobby: "hobby", holiday: "holidays", founders: "founders"})[(s && s.group) || "plain"] || "scenes";
+  // the shop's categories, in its order, and the one a theme is in (the concept maps' Map Style list uses the same)
+  window.SBUI.themeCats = () => [["free", "Plain Colors"]].concat(GROUPS); window.SBUI.themeCat = skinGroup;
   // Where a theme sits in the Style Shop
   window.SBUI.themeRank = id => { const i = SKINS.findIndex(x => x.id === id); if (i < 0) return 1e6; const g = skinGroup(SKINS[i]), k = g === "free" ? -1 : GROUPS.findIndex(x => x[0] === g); return (k < 0 ? 99 : k + 1) * 1e4 + i; };
   const secKind = (tab, title, tp) => {

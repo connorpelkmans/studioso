@@ -54,7 +54,7 @@ if (!window.requestIdleCallback) {
     ["f-acc", 2, () => { for (const a of accs) if (!a.hidden) return true; return false; }],
     ["f-sess", 2, () => { for (const a of sess) if (a.closest("#view")) return true; return false; }],
     ["f-lsc", 2, () => { const i = id("lmsSyncIco"); return !!i && i.classList.contains("ls-corner"); }],
-    ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
+    ["f-scene", 2, () => !!id("sceneArt")], ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
     ["f-mkap", 2, () => { for (const a of live) if (a.querySelector(".mk-approve-row")) return true; return false; }],
     ["f-pdep", 2, () => { for (const a of pde) if (a.closest("dialog[open]")) return true; return false; }]
   ];
@@ -11300,7 +11300,7 @@ function nextUpHtml(F, pre){
     <div class="nu-row">
       ${t.gt ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
       <div class="nu-body">
-        <button class="nu-title" ${gtOpenAttrs(t)}><span class="nu-tt">${esc(t.title)}</span>${t.gt ? ` <span class="tag gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) ? ` <span class="tag rx-tag nu-rx-in" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-Home</span>` : ""}</button>${nuMeta(c, MILESTONE(t.type) ? `<span class="tag rx-tag nu-rx-out" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-Home</span>` : "")}
+        <button class="nu-title" ${gtOpenAttrs(t)}><span class="nu-tt">${esc(t.title)}</span>${t.gt ? ` <span class="tag gt-chip" style="--c:${esc(t.gt.color)}" title="Group project: ${esc(t.gt.name)}">${GROUP_CARD_ICON()}<span>${esc(t.gt.name)}</span></span>` : ""}${c ? ` <span class="tag nu-ctag">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) ? ` <span class="tag rx-tag nu-rx-in" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-Home</span>` : ""}</button>${nuMeta(c, MILESTONE(t.type) ? `<span class="tag rx-tag nu-rx-out" title="${esc(remoteOf(t).why || "Can be taken from home")}">${NU_HOME}Take-Home</span>` : "")}
         <span class="nu-why">${n.why.map(r => r.length <= 28 ? `<span class="nu-chip${/^Overdue/.test(r) ? " late" : /^Due (today|at)/.test(r) ? " soon" : ""}">${esc(r)}</span>` : `<span class="nu-note">${esc(r)}</span>`).join('<span class="nu-sep" aria-hidden="true"> · </span>')}${(sl => sl && sl.length ? `<span class="nu-chip nu-slot" title="${esc(availSlotText(sl))} in your free time"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>${nuSlotRanges(sl).map(g => esc(availRange(g.s, g.e))).join(" · ")}<span class="pt-sr"> in your free time</span></span>` : "")(F.slotsBy ? F.slotsBy[t.id] : null)}</span>
         ${n.step ? `<span class="nu-step">Next step: ${esc(n.step.text)}</span>` : ""}${(w => w ? `<span class="nu-ws">${w}</span>` : "")(window.SBWRITE ? SBWRITE.chip(t, {stage: true}) : "")}${window.SBSMART && SBSMART.chipHtml ? SBSMART.chipHtml(t) : ""}${window.SBLEDGER ? SBLEDGER.stuckHtml(t0) : ""}
       </div>
@@ -16823,6 +16823,8 @@ function backupNudge(){
 }
 const COL_MAX = 5;
 // Group project tasks assigned to me, shown on the Task Board in the column for their status
+// the group's own colour, as on its card in Groups
+const groupRowColor = r => { let c = ""; try { c = window.SBGROUPS && SBGROUPS.rowColor ? SBGROUPS.rowColor(r) : ""; } catch (e) {} return c || "#C9702B"; };
 const groupBoardRows = status => window.SBGROUPTASKS ? window.SBGROUPTASKS.boardRows(status) : [];
 // a group task's course here (matched by its course code)
 const groupRowCourse = r => { const k = String(r && r.courseCode || "").replace(/\s+/g, "").toLowerCase(); const c = k ? coursesArr().find(x => (x.code || "").replace(/\s+/g, "").toLowerCase() === k) : null; return c ? c.id : ""; };
@@ -16837,7 +16839,7 @@ const GROUP_CARD_ICON = () => GROUP_CARD_ICONS[window.__sbGroupIcon] || GROUP_CA
 function groupBoardCard(r){
   const p = {id: r.id, due: r.due, status: r.status, time: ""}, today = todayISO(), late = r.status !== "done" && r.due && r.due < today, sb = soonBadge(p);
   const prio = r.priority && r.priority !== "med" && r.priority !== "" ? prioBadge(r.priority) : "";
-  return `<div class="card has-tab gcard ${r.status === "done" ? "is-done" : ""}" role="button" tabindex="0" data-act="grp-pt-open" data-g="${esc(r.gid)}" data-l="${esc(r.listId)}" data-id="${esc(r.id)}" data-gt="${esc(r.id)}" style="--c:#C9702B">
+  return `<div class="card has-tab gcard ${r.status === "done" ? "is-done" : ""}" role="button" tabindex="0" data-act="grp-pt-open" data-g="${esc(r.gid)}" data-l="${esc(r.listId)}" data-id="${esc(r.id)}" data-gt="${esc(r.id)}" style="--c:${esc(groupRowColor(r))}">
     <div class="card-course"><span class="cc-ic" aria-hidden="true">${GROUP_CARD_ICON()}</span>${esc(r.groupName || "Group project")}</div>
     <div class="card-title">${esc(r.title)}</div>
     <div class="card-foot">${r.due ? (late ? `<span class="soon late">${esc(relDue(p))}</span>` : sb || `<span>${esc(relDue(p).replace(/^Due /, ""))}</span>`) : ""}<span>Group Task</span>${prio}</div></div>`;
@@ -17278,7 +17280,7 @@ function groupPlanTasks(){
   return rows.filter(r => r && r.status !== "done" && /^\d{4}-\d{2}-\d{2}$/.test(r.due || "")).map(r => {
     const c = r.courseCode ? coursesArr().find(x => (x.code || "").replace(/\s+/g, "").toLowerCase() === String(r.courseCode).replace(/\s+/g, "").toLowerCase()) : null;
     return {id: "gt:" + r.id, title: r.title, due: r.due, time: "", type: "Assignment", status: r.status === "doing" ? "doing" : "todo", priority: r.priority || "med", courseId: c ? c.id : "", hours: Number(r.hours) > 0 ? Number(r.hours) : 1, notes: r.notes || "", checklist: [], taskIds: [],
-      ...(w => w ? {focusMin: Number(w.m) || 0, workLog: Object.entries(w.d || {}).map(([day, m]) => ({id: "gt" + day, d: day, m: Number(m) || 0, k: "focus", at: 0}))} : {})(gtWork()[r.id]), gt: {gid: r.gid, listId: r.listId, id: r.id, name: r.groupName || r.listTitle || "Group project"}};
+      ...(w => w ? {focusMin: Number(w.m) || 0, workLog: Object.entries(w.d || {}).map(([day, m]) => ({id: "gt" + day, d: day, m: Number(m) || 0, k: "focus", at: 0}))} : {})(gtWork()[r.id]), gt: {color: groupRowColor(r), gid: r.gid, listId: r.listId, id: r.id, name: r.groupName || r.listTitle || "Group project"}};
   });
 }
 const gtOpenAttrs = t => t.gt ? `data-act="grp-pt-open" data-g="${esc(t.gt.gid)}" data-l="${esc(t.gt.listId)}" data-id="${esc(t.gt.id)}"` : `data-act="edit-task" data-id="${esc(planTaskId(t))}"`;
@@ -17945,7 +17947,7 @@ function planRow(x, i, showScore, noRank){
     : x.alloc > 0 ? `<span class="alloc" title="Time Today's Plan suggests for this today">${fmtHM(x.alloc)}<small class="alloc-l"> today</small></span>` : `<span class="alloc idle">Later</span>`;
   return `<li class="plan-row${open ? " why-open" : ""}" style="--c:${esc(colorOf(t.courseId))}">
     ${t.gt || t.xs ? `<span class="check gt-dot" aria-hidden="true"></span>` : `<button class="check" data-act="toggle" data-id="${esc(t.id)}" aria-label="Mark complete: ${esc(t.title)}">${CHECK}</button>`}
-    <button class="plan-main" ${gtOpenAttrs(t)}${rs.length ? ` data-why="${esc(JSON.stringify(planWhyData(rs)))}"` : ""}><span class="task-title">${esc(t.title)}</span>${t.gt ? `<span class="pr-chip gt-chip">${esc(t.gt.name)}</span>` : ""}${c ? `<span class="pr-chip">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) && window.SBPREP && SBPREP.chip ? SBPREP.chip(t) : ""}</button>${c ? `<span class="pr-chip pr-chip-out">${esc(courseLabel(c))}</span>` : ""}
+    <button class="plan-main" ${gtOpenAttrs(t)}${rs.length ? ` data-why="${esc(JSON.stringify(planWhyData(rs)))}"` : ""}><span class="task-title">${esc(t.title)}</span>${t.gt ? `<span class="pr-chip gt-chip" style="--c:${esc(t.gt.color)}" title="Group project: ${esc(t.gt.name)}">${GROUP_CARD_ICON()}<span>${esc(t.gt.name)}</span></span>` : ""}${c ? `<span class="pr-chip">${esc(courseLabel(c))}</span>` : ""}${MILESTONE(t.type) && window.SBPREP && SBPREP.chip ? SBPREP.chip(t) : ""}</button>${c ? `<span class="pr-chip pr-chip-out">${esc(courseLabel(c))}</span>` : ""}
     ${lead ? rest.length ? `<button class="pr-why${/^(Overdue|Past due)/.test(lead) ? " late" : ""}" data-act="plan-why" data-id="${esc(key)}" aria-expanded="${open}" aria-controls="pw-${esc(key)}" title="${short ? esc(lead) + ". " : ""}Show all ${rs.length} reasons"><span class="pr-lead">${esc(lead)}</span>${short ? `<span class="pr-n" aria-hidden="true">+${rest.length} more</span>` : `<svg class="pf-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>`}</button>` : `<span class="pr-why${/^(Overdue|Past due)/.test(lead) ? " late" : ""}"><span class="pr-lead">${esc(lead)}</span></span>` : `<span class="pr-why"></span>`}
     <span class="plan-side">${lmsGoBtn(t)}${!showScore ? (window.SBPRO && SBPRO.readBtn ? SBPRO.readBtn(t, "row") : "") || (window.SBPRESENT && SBPRESENT.rowBtn ? SBPRESENT.rowBtn(t) : "") : ""}${window.SBPREP ? SBPREP.matBtn(t) : ""}${!showScore && window.SBMOMENT ? SBMOMENT.rowBtn(t) : ""}${side}${showScore || !canDoNow(t) ? "" : `<button class="focus-go" data-act="pomo-task" ${focusAttrs(t)} aria-label="Start a focus session on ${esc(t.title)}" title="Start a focus session">${TOMATO}</button>`}${showScore || t.gt ? "" : `<button class="focus-go lt-go" data-act="log-time" data-id="${esc(planTaskId(t))}" aria-label="Log time on ${esc(t.title)}" title="Log time you worked on this">${CLOCK_IC}</button>`}</span>
     ${((sl, ws) => !showScore && ((sl && sl.length) || x.moved > 0.05 || ws) ? `<span class="pr-slot">${sl && sl.length ? `<b>${esc(availSlotText(sl))}</b>` : ""}${x.moved > 0.05 ? `${sl && sl.length ? " " : ""}<span class="mini">${esc(fmtHM(x.moved))} moved to a lighter day</span>` : ""}${ws}</span>` : "")(FOCUS && FOCUS.slotsBy ? FOCUS.slotsBy[t.id] : null, !showScore && window.SBWRITE && SBWRITE.planLine ? SBWRITE.planLine(t, x) : "")}
@@ -47889,6 +47891,9 @@ hook("boot", boot);
       api.updateGroup(g.id, {color: col}).then(() => { g.color = col; }).catch(() => {});
     });
   });
+  // a group's colour from a task's row, where the group itself may not be read yet (the plan, the board): the one kept with the row
+  const rowColor = r => { const g = r && (S.groups || []).find(x => x.id === r.gid); return g ? grpColor(g) : r && /^#[0-9A-F]{6}$/i.test(r.color || "") ? r.color : grpColor({id: r && r.gid}); };
+  const tint = (rows, g) => { if (g) rows.forEach(r => { r.color = grpColor(g); }); return rows; };
   const grpColor = g => { const cid = matchCourse(g && g.course); return cid ? colorOf(cid) : g && /^#[0-9A-F]{6}$/i.test(g.color || "") ? g.color : hueOf(g && g.id); };
   async function copyText(text, label){
     try { await navigator.clipboard.writeText(text); toast(label || "Copied"); }
@@ -49925,7 +49930,7 @@ hook("boot", boot);
   function deriveMineFor(gid){
     const x = ptX(gid), g = groupOf(gid); if (!x) return;
     const was = JSON.stringify(S.mine[gid] || []);
-    S.mine[gid] = GTL.deriveMine(x.tasks, x.lists, g ? g.name : "", gid, myId(), true); persistMine(); decorateBoard();
+    S.mine[gid] = tint(GTL.deriveMine(x.tasks, x.lists, g ? g.name : "", gid, myId(), true), g); persistMine(); decorateBoard();
     if (JSON.stringify(S.mine[gid]) !== was) boardRefresh();
   }
   async function loadMine(){
@@ -49942,6 +49947,7 @@ hook("boot", boot);
       const next = {};
       gs.forEach(g => { if (ptX(g.id)) next[g.id] = S.mine[g.id] || []; });
       gids.forEach(gid => { if (!ptX(gid)) next[gid] = GTL.deriveMine(rows.filter(r => r.group_id === gid), lists.filter(l => l.group_id === gid), names[gid], gid, id, true); });
+      gs.forEach(g => tint(next[g.id] || [], g));
       const had = new Set(mineRows().map(r => r.id)), seen = readSeen();
       S.mine = next; persistMine(); S.mineAt = Date.now();
       if (!seen) markSeen(mineRows().map(r => r.id));
@@ -52250,7 +52256,7 @@ html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::aft
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("details.grp-more[open] [data-act]"); if (b) setTimeout(() => { const d = b.closest("details"); if (d) d.open = false; }, 0); }, true);
   document.addEventListener("keydown", e => { if (e.key !== "Escape") return; const d = document.querySelector("details.grp-more[open]"); if (d) { d.open = false; const sm = d.querySelector("summary"); if (sm) sm.focus(); e.stopPropagation(); } }, true);
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches("details.grp-more") && d.open) closeMenus(d); }, true);
-  window.SBGROUPS = {myName: () => myFirst(), navBadge: () => updateNavBadge(),
+  window.SBGROUPS = {myName: () => myFirst(), rowColor, navBadge: () => updateNavBadge(),
     // open a group you just joined some other way (a Course Hub from a course page), reading the group list again
     openFresh: async gid => { if (!gid) return; S.groups = null; openGroup(gid); try { await loadGroups(); } catch (e) {} }, known: () => Array.isArray(S.groups) ? S.groups.length : null, probe: async () => online() ? ((await api.groups()) || []).length : null,
     // a shared deck, note or quiz link is waiting to open: the welcome sheet waits for it (01-accounts.js), so a first-time
@@ -69952,6 +69958,8 @@ var TP_DATA = [];
     stickers: [["all", "All"], ["free", "Free"], ["pro", "Pro"], ["collections", "Theme Collections"]]
   };
   const skinGroup = s => ({plain: "free", world: "world", season: "seasons", pro: "scenes", newscenes: "scenes", majors: "majors", hobby: "hobby", holiday: "holidays", founders: "founders"})[(s && s.group) || "plain"] || "scenes";
+  // the shop's categories, in its order, and the one a theme is in (the concept maps' Map Style list uses the same)
+  window.SBUI.themeCats = () => [["free", "Plain Colors"]].concat(GROUPS); window.SBUI.themeCat = skinGroup;
   // Where a theme sits in the Style Shop
   window.SBUI.themeRank = id => { const i = SKINS.findIndex(x => x.id === id); if (i < 0) return 1e6; const g = skinGroup(SKINS[i]), k = g === "free" ? -1 : GROUPS.findIndex(x => x[0] === g); return (k < 0 ? 99 : k + 1) * 1e4 + i; };
   const secKind = (tab, title, tp) => {
@@ -76451,11 +76459,14 @@ var COMP_NECK_OVER = {
     if (d < 0.5 && (!sc || Math.abs(sc - 1) < 0.01)) return;
     if (glideAnim) try { glideAnim.cancel(); } catch (e) {}
     const me = glideAnim = box.animate([{transform: `translate(${f1(ox)}px,${f1(oy)}px)${sc ? ` scale(${f1(sc)})` : ""}`}, {transform: "translate(0px,0px) scale(1)"}], Object.assign({duration: ms, easing: "cubic-bezier(.22,.8,.3,1)"}, replace ? {} : {composite: "add"}));
-    glideEnd = performance.now() + ms; followBubble();
-    const end = () => { if (glideAnim !== me) return; glideAnim = null; glideEnd = 0; try { clamp("glide-end"); } catch (e) {} const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
+    glideEnd = performance.now() + ms; const flyer = box; flyer.classList.add("cp-fly"); followBubble();
+    const end = () => { if (glideAnim !== me) { flyDone(flyer, me); return; } glideAnim = null; glideEnd = 0; flyDone(flyer, me); try { clamp("glide-end"); } catch (e) {} const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
     me.onfinish = me.oncancel = end;
   }
-  const stopTravel = () => { if (!travelAnim) return; try { travelAnim.cancel(); } catch (e) {} travelAnim = null; if (box) delete box.dataset.travel; };
+  // On its way (a walk, a glide, a throw) it has cp-fly: its breathing holds still, so nothing of it is drawn again and the browser only
+  // slides the picture it has. Off again once nothing moves it any more
+  const flyDone = (el, me) => { if (el && ![travelAnim, glideAnim, throwAnim].some(a => a && a !== me)) el.classList.remove("cp-fly"); };
+  const stopTravel = () => { if (!travelAnim) return; const t = travelAnim; travelAnim = null; try { t.cancel(); } catch (e) {} if (box) { delete box.dataset.travel; flyDone(box); } };
   // Where the box is drawn now (its centre, in style pixels)
   function drawnCentre(){
     const r = box.getBoundingClientRect(), z = zf();
@@ -76916,7 +76927,7 @@ var COMP_NECK_OVER = {
     return best || {left: Math.round(hx), top: Math.round(hy), kind: "edge", score: 999, over: 0};
   }
   // Travel to a new spot in character, picked from a few fun styles
-  let travelAnim = null, followRaf = 0;
+  let travelAnim = null;
   function puff(x, y, big){
     if (!front || still()) return;
     const d = document.createElement("span"); d.className = "cp-dust" + (big ? " big" : ""); const S = safeRect();
@@ -76931,10 +76942,25 @@ var COMP_NECK_OVER = {
     d.style.left = Math.round(fromX) + "px"; d.style.top = Math.round(y) + "px";
     d.style.setProperty("--dir", dir); front.appendChild(d); setTimeout(() => d.remove(), 800);
   }
+  // Its bubble goes along: measured once where it sets off and once where it ends up, then slid between the two for as long as the trip
+  // takes. (It used to be measured and placed again on every frame, which laid the page out each time and made the companion stutter.)
+  let bubbleAnim = null;
   function followBubble(){
-    cancelAnimationFrame(followRaf);
-    const step = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); if (travelAnim || glideAnim) followRaf = requestAnimationFrame(step); };
-    followRaf = requestAnimationFrame(step);
+    if (bubbleAnim) { const o = bubbleAnim; bubbleAnim = null; try { o.cancel(); } catch (e) {} }
+    const b = front && front.querySelector(".cp-bubble.on"), trip = travelAnim || glideAnim || throwAnim; if (!b || !box) return;
+    if (!trip || !b.animate) { placeBubble(b); return; }
+    let left = 0, dur = 0; try { const t = trip.effect.getComputedTiming(); dur = +t.duration || 0; left = dur - (+trip.currentTime || 0); } catch (e) {}
+    placeBubble(b, box.getBoundingClientRect()); const x0 = parseFloat(b.style.left) || 0, y0 = parseFloat(b.style.top) || 0;
+    placeBubble(b); const dx = x0 - (parseFloat(b.style.left) || 0), dy = y0 - (parseFloat(b.style.top) || 0);
+    if (left < 30 || Math.hypot(dx, dy) < 1) return;
+    let easing = "ease-out"; if (left > dur - 40) try { easing = trip.effect.getTiming().easing || easing; } catch (e) {}
+    bubbleAnim = b.animate([{transform: `translate(${f1(dx)}px,${f1(dy)}px)`}, {transform: "translate(0px,0px)"}], {duration: left, easing});
+  }
+  // Where it stands once its trip is over (mid-trip its drawn box is somewhere along the way)
+  function restRect(){
+    if (!travelAnim && !glideAnim && !throwAnim) return box.getBoundingClientRect();
+    const fr = front.getBoundingClientRect(), z = zf(), left = fr.left + box.offsetLeft * z, top = fr.top + box.offsetTop * z, width = box.offsetWidth * z, height = box.offsetHeight * z;
+    return {left, top, width, height, right: left + width, bottom: top + height};
   }
   // Every keyframe of a trip
   function fitFrames(frames, to, px){
@@ -77015,14 +77041,15 @@ var COMP_NECK_OVER = {
     fitFrames(frames, to, px);
     // on its way it flies above everything; it settles under the page's bars (cp-under) only once seated in its circle
     if (front) front.classList.remove("cp-under");
-    const me = travelAnim = box.animate(frames, {duration: dur, easing});
+    const me = travelAnim = box.animate(frames, {duration: dur, easing}), flyer = box;
+    flyer.classList.add("cp-fly");
     box.dataset.travel = style;
     motionWatch(dur);
     busyUntil = Math.max(busyUntil, performance.now() + dur + 200);
     followBubble();
     me.onfinish = me.oncancel = () => {
-      if (travelAnim !== me) return;
-      travelAnim = null; if (!box) return;   // put away while it was still on its way
+      if (travelAnim !== me) { flyDone(flyer, me); return; }
+      travelAnim = null; flyDone(flyer, me); if (!box) return;   // put away while it was still on its way
       delete box.dataset.travel; clamp("anim-end");
       if (front) front.classList.toggle("cp-under", spotKind === "slot");
       const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b);
@@ -77118,7 +77145,9 @@ var COMP_NECK_OVER = {
   // In its ring on the Companion page its layer is pinned to the page
   function anchorFront(on, fx, fy){
     if (!front) return;
-    if (on) { front.style.position = "absolute"; front.style.inset = "auto"; front.style.left = scrollX + (fx || 0) + "px"; front.style.top = scrollY + (fy || 0) + "px"; const de = document.documentElement; front.style.width = de.clientWidth + "px"; front.style.height = de.clientHeight + "px"; }
+    if (on) { // (measured first, then set all at once: reading between the changes laid the page out again each time)
+      const de = document.documentElement, l = scrollX + (fx || 0), t = scrollY + (fy || 0), w = de.clientWidth, h = de.clientHeight;
+      front.style.position = "absolute"; front.style.inset = "auto"; front.style.left = l + "px"; front.style.top = t + "px"; front.style.width = w + "px"; front.style.height = h + "px"; }
     else if (front.style.position) ["position", "inset", "left", "top", "width", "height"].forEach(k => front.style.removeProperty(k));
   }
   // Content scrolling under it
@@ -77254,8 +77283,8 @@ var COMP_NECK_OVER = {
   let bRects = null, bRectsAt = 0;
   const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: winH()}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
   // Where the bubble goes
-  function placeBubble(b){
-    const r = box.getBoundingClientRect(), g = geometry(), S = safeRect(), cx = r.left + r.width / 2;
+  function placeBubble(b, at){
+    const r = at || restRect(), g = geometry(), S = safeRect(), cx = r.left + r.width / 2;
     let PL = 4, PR = 14, PT = 14, PB = 8;
     const maxW = Math.max(120, Math.min(phone() ? 300 : 280, Math.min(S.r, g.sideR - MARGIN) - PR - Math.max(S.l, g.side + MARGIN) - PL - 8));
     if (b.dataset.mw !== String(maxW)) { b.style.maxWidth = maxW + "px"; b.dataset.mw = maxW; }
@@ -77424,7 +77453,7 @@ var COMP_NECK_OVER = {
     if (ask) btns.push(`<button type="button" class="btn small cp-ask-btn" data-cp="ask" aria-label="Ask ${esc(nameOf(cur))} something">Ask</button>`);
     if (btns.length) { b.classList.add("has-idea"); b.insertAdjacentHTML("beforeend", `<span class="cp-b-acts">${btns.join("")}</span>`); }
     placeBubble(b);
-    void b.offsetWidth; b.classList.add("on");
+    void b.offsetWidth; b.classList.add("on"); if (travelAnim || glideAnim) followBubble();
     guardSoon("bubble", 450);
     clearTimeout(bubbleT);
     // long enough to read, a little longer with Ask on it; an idea to act on (Let's Do It / Not Now) waits longer
@@ -77550,7 +77579,7 @@ var COMP_NECK_OVER = {
     clearTimeout(bubbleT);
     b.classList.remove("asking");
     b.innerHTML = `<span class="cp-b-t cp-thinking"><i></i><i></i><i></i></span>`;
-    placeBubble(b); b.classList.add("on");
+    placeBubble(b); b.classList.add("on"); if (travelAnim || glideAnim) followBubble();
     if (act) { hold(4000); act.look(0.5, -0.6); }
     let r = await aiAsk(q, useScreen ? await screenCtx() : null);
     if (!act) return;
@@ -102108,6 +102137,47 @@ window.__sbNotecards = {state: () => state, ui, render, applyChanges, clone, NOT
 window.SBNC = {open: openFor, vetAi: NC.vetAi, markDupes: NC.markDupes};
 })();
 
+/* ===== module: 97-badge-cut.js ===== */
+/* A red count on a tab's icon (Review, Courses, Groups, More, the bell, a course's grade ring) cuts into the icon: the icon is clipped
+   to leave a thin gap in the count's own shape, so whatever is behind shows through it. It was a ring painted in the sidebar's plain
+   colour, which showed as a dark outline on a theme or an open tab. */
+(function(){
+  "use strict";
+  const BADGES = "nav.tabs .fc-navdue,nav.tabs .grp-dot,nav.tabs .nm-dot,.ann-btn > .ann-n,.gp-main > .nm-ringpip";
+  const iconOf = b => { const p = b.parentElement; return p && (p.querySelector(":scope > svg") || p.querySelector("svg")); };
+  const CUT = new Map();   // icon -> the shape it has now
+  const n1 = v => Math.round(v * 10) / 10;
+  function cut(){
+    // measured first, all together, then changed
+    const want = new Map(), gap = innerWidth < 640 ? 1.5 : 2;
+    document.querySelectorAll(BADGES).forEach(b => {
+      const svg = iconOf(b); if (!svg) return;
+      const r = b.getBoundingClientRect(), s = svg.getBoundingClientRect(); if (!r.width || !s.width) return;
+      // in the icon's own pixels (the open tab's icon is drawn a little bigger)
+      const w = parseFloat(getComputedStyle(svg).width) || s.width, k = w / s.width, g = gap * k;
+      const x = (r.left - s.left) * k - g, y = (r.top - s.top) * k - g, W = r.width * k + 2 * g, H = r.height * k + 2 * g, h = s.height * k;
+      if (x >= w || y >= h || x + W <= 0 || y + H <= 0) return;   // beside it
+      const q = n1(Math.min(W, H) / 2), a = `a${q} ${q} 0 0 1 `;
+      want.set(svg, `path(evenodd,"M-20 -20H${n1(w + 20)}V${n1(h + 20)}H-20Z M${n1(x + q)} ${n1(y)}H${n1(x + W - q)}${a}${q} ${q}V${n1(y + H - q)}${a}${-q} ${q}H${n1(x + q)}${a}${-q} ${-q}V${n1(y + q)}${a}${q} ${-q}Z")`);
+    });
+    CUT.forEach((v, svg) => { if (!want.has(svg)) { svg.style.clipPath = ""; CUT.delete(svg); } });
+    want.forEach((v, svg) => { if (CUT.get(svg) !== v) { svg.style.clipPath = v; CUT.set(svg, v); } });
+  }
+  let raf = 0;
+  const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; cut(); }); };
+  hook("render", soon);
+  addEventListener("resize", soon);
+  const nav = document.querySelector("nav.tabs");
+  if (nav) {
+    // (the focus timer's own ticking moves nothing here)
+    new MutationObserver(rs => { if (rs.some(r => { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement; return e && !e.closest(".nav-focus,#navPomo"); })) soon(); })
+      .observe(nav, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-current", "data-fit", "hidden"]});
+    ["transitionend", "animationend"].forEach(t => nav.addEventListener(t, soon));
+    if (window.ResizeObserver) new ResizeObserver(soon).observe(nav);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+  soon();
+})();
 /* ===== module: 97-breakdown.js ===== */
 /* Big Assignment Breakdown */
 (() => {
@@ -145613,8 +145683,9 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 /* ===== module: 99-scene-hold.js ===== */
-// In a flashcard or quiz session: a round pause button in the top corner (left of the school sync circle when that shows) that
-// holds the background scene and the companion still, and plays them again. Only for this visit; leaving the session plays them again.
+// On every page with an animated theme (not the plain color themes, and not with animations turned off): a round pause button in the top
+// corner, left of the school sync circle when that shows, that holds the background scene and the companion still, and plays them again.
+// Only for this visit; changing to a color theme plays them again, as the button leaves with the scene.
 (function sceneHold(){
   const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
   const PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg>';
@@ -145632,8 +145703,8 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   };
   const set = on => { if (!M() || !M().hold) return; M().hold(on); anims(on); sync(); };
   b.addEventListener("click", () => set(!(M().held && M().held())));
-  // the session ended: everything plays again
-  const inSess = () => !!document.querySelector("#view .sess-head");
+  // there's a scene to hold (nothing may stay held with no button to play it again)
+  const useful = () => !!document.getElementById("sceneArt") && document.documentElement.dataset.motion !== "static";
   // where the sync circle goes, it goes: in the header's buttons when those show (phones), else the top corner
   const place = () => {
     const ha = document.querySelector(".head-actions"), inHead = !!ha && ha.getBoundingClientRect().width > 0 && getComputedStyle(ha).display !== "none";
@@ -145641,12 +145712,11 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
     if (inHead) { const sy = document.getElementById("lmsSyncIco"), ref = sy && sy.parentElement === ha ? sy : ha.firstChild; if (b.parentElement !== ha || b.nextSibling !== ref) ha.insertBefore(b, ref); }
     else if (b.parentElement !== document.body) document.body.appendChild(b);
   };
-  const check = () => { if (!inSess() && M() && M().held && M().held()) set(false); if (inSess()) place(); };
+  const check = () => { if (useful()) place(); else if (M() && M().held && M().held()) set(false); };
   const start = () => {
     place(); sync();
-    const v = document.getElementById("view");
-    if (v && window.MutationObserver) new MutationObserver(check).observe(v, {childList: true});
-    window.addEventListener("resize", check);
+    hook("render", check);
+    window.addEventListener("resize", check); window.addEventListener("sb-motion", check);
   };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
@@ -147828,13 +147898,26 @@ function styleHtml(n){
       ${CMAP.styled(CMAP.styleOf(userOf(M.own).styles[n.id])) ? `<button type="button" class="link-btn" data-cm="streset">Reset Style</button>` : ""}</div>
     ${M.pick === "fill" ? sw("fill", FILLS, n.fill || "", "Automatic Fill") : M.pick === "stroke" ? sw("stroke", COLORS.concat(["#1E293B"]), n.stroke || "", "Automatic Outline") : M.pick === "text" ? sw("text", INKS, n.text || "", "Automatic Text Colour") : ""}`;
 }
-// every app theme, grouped as in the theme shop: a theme with its own style shows that, the rest their colours and motif
-const LOOK_GROUPS = [["plain", "Plain Colour Themes"], ["season", "Season Themes"], ["pro", "Scene Themes"], ["hobby", "Hobby Themes"], ["holiday", "Holiday Themes"]];
-function themeGrids(tile){
-  const all = typeof SKINS !== "undefined" ? SKINS : CMPACK.THEMES.map(id => ({id, name: CMPACK.P[id].name, group: "pro"}));
-  const known = new Set(LOOK_GROUPS.map(g => g[0])), groups = LOOK_GROUPS.concat([["", "More Themes"]]);
-  return groups.map(([g, title]) => { const list = all.filter(s => g ? s.group === g || (g === "pro" && s.group === "newscenes") : !known.has(s.group) && s.group !== "newscenes"); if (!list.length) return "";
-    return `<p class="cm-lookh">${title}</p><div class="cm-lookg">${list.map(s => { const own = CMPACK.THEME_OF[s.id], pk = themePack(s.id), id = own || "t-" + s.id; return tile(id, s.name, CMPACK.preview(pk, FONT_STACK), own ? pk.desc : `${s.name}'s colours${pk.tile.svg.includes("<path") ? " and motif" : ""}`); }).join("")}</div>`; }).join("");
+// every style there is, in its category: the subjects, then every app theme where the Style Shop has it (its own list of categories,
+// 97-ui-shop.js, so a new one can't leave themes over). A theme with its own style shows that, the rest their colours and motif
+const lookCats = () => [["subject", "Subjects"]].concat(window.SBUI && SBUI.themeCats ? SBUI.themeCats() : [["scenes", "Themes"]]);
+function lookList(){
+  const all = typeof SKINS !== "undefined" ? SKINS : CMPACK.THEMES.map(id => ({id, name: CMPACK.P[id].name})), cat = s => window.SBUI && SBUI.themeCat ? SBUI.themeCat(s) : "scenes";
+  return CMPACK.SUBJECTS.map(id => { const k = CMPACK.P[id]; return {id, cat: "subject", name: k.name, k, sub: k.desc, more: id}; })
+    .concat(all.map(s => { const own = CMPACK.THEME_OF[s.id], k = themePack(s.id); return {id: own || "t-" + s.id, cat: cat(s), name: s.name, k, sub: own ? k.desc : `${s.name}'s colours${k.tile.svg.includes("<path") ? " and motif" : ""}`, more: s.id + " " + (s.desc || "")}; }));
+}
+const lookFold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’]/g, "");
+// the search and the category chosen, applied to the pictures already there (typing never draws them again)
+function lookSift(P){
+  const words = lookFold(M.lookQ).split(/\s+/).filter(Boolean), f = M.lookF || "all"; let n = 0;
+  P.querySelectorAll(".cm-looksec").forEach(sec => { let shown = 0, named = false;
+    sec.querySelectorAll(".cm-look").forEach(b => { const on = (f === "all" || sec.dataset.cat === f) && words.every(w => b.dataset.s.includes(w)); b.hidden = !on; if (on) { shown++; if (words.length && !named) { const nm = lookFold(b.querySelector(".cm-lookn").textContent); named = words.every(w => nm.includes(w)); } } });
+    // (a category with a style of that very name comes before ones that only match by their description)
+    sec.hidden = !shown; sec.style.order = words.length && !named ? "1" : ""; n += shown; });
+  const top = P.querySelector(".cm-looktop"); if (top) top.hidden = f !== "all" || !!words.length;
+  P.querySelectorAll(".cm-lookf button").forEach(b => { const on = b.dataset.v === f; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  const no = P.querySelector(".cm-lookno"); if (no) { no.hidden = !!n; no.querySelector("span").textContent = M.lookQ ? `No styles match “${M.lookQ.trim()}”${f !== "all" ? " in this category" : ""}.` : "No styles here."; }
+  const say = P.querySelector(".cm-looksay"); if (say) say.textContent = words.length || f !== "all" ? `${n} style${n === 1 ? "" : "s"}` : "";
 }
 // whether a style in the picker is free: Plain, a plain-colour theme's, or Match My Theme while on a plain-colour theme
 const lookFree = id => !id || packOk(id === "theme" ? themePack(skinNow()) : /^t-/.test(id) ? themePack(id.slice(2)) : CMPACK.get(id));
@@ -147843,11 +147926,17 @@ function looksPanel(){
   const P = M.el.querySelector(".cm-panel"); if (!P || !window.CMPACK) return;
   const cur = (metaOf(M.own).pack || defPack()) === "plain" ? "" : metaOf(M.own).pack || defPack(), locked = !!(window.SBPRO && SBPRO.locked()), sk = skinNow(), mine = themePack(sk);
   const plain = `<svg viewBox="0 0 168 96" aria-hidden="true"><rect width="168" height="96" fill="var(--surface)"/><g fill="var(--muted)" opacity=".35">${Array.from({length: 28}, (_, i) => `<circle cx="${8 + (i % 7) * 25}" cy="${10 + Math.floor(i / 7) * 25}" r="1"/>`).join("")}</g><path d="M77 48L101 24M77 48L101 72" stroke="var(--muted)" stroke-width="1.6"/><rect x="15" y="35" width="62" height="26" rx="9" fill="color-mix(in srgb,var(--accent) 22%,var(--surface))" stroke="var(--accent)" stroke-width="1.6"/><rect x="101" y="13" width="54" height="22" rx="8" fill="color-mix(in srgb,var(--accent) 12%,var(--surface))" stroke="color-mix(in srgb,var(--accent) 60%,var(--line))" stroke-width="1.4"/><rect x="101" y="61" width="54" height="22" rx="8" fill="color-mix(in srgb,var(--accent) 12%,var(--surface))" stroke="color-mix(in srgb,var(--accent) 60%,var(--line))" stroke-width="1.4"/></svg>`;
-  const tile = (id, name, pic, sub) => `<button type="button" class="cm-look${cur === id ? " on" : ""}" data-cm="look" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(sub || name)}">${pic}<span class="cm-lookn">${esc(name)}${id && locked && !lookFree(id) ? ' <i class="pro-badge">Pro</i>' : ""}</span></button>`;
-  const grid = ids => `<div class="cm-lookg">${ids.map(id => { const k = CMPACK.P[id]; return tile(id, k.name, CMPACK.preview(k, FONT_STACK), k.desc); }).join("")}</div>`;
+  const tile = (id, name, pic, sub, find) => `<button type="button" class="cm-look${cur === id ? " on" : ""}" data-s="${esc(find || "")}" data-cm="look" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(sub || name)}">${pic}<span class="cm-lookn">${esc(name)}${id && locked && !lookFree(id) ? ' <i class="pro-badge">Pro</i>' : ""}</span></button>`;
+  const list = lookList(), cats = lookCats().filter(c => list.some(x => x.cat === c[0])), old = P.querySelector(".cm-looks"), was = old && P.contains(document.activeElement) && document.activeElement.matches(".cm-lookq") ? document.activeElement.selectionStart : -1, scr = old ? P.scrollTop : -1, chipX = old ? P.querySelector(".cm-lookf").scrollLeft : 0;
+  if (M.lookF && M.lookF !== "all" && !cats.some(c => c[0] === M.lookF)) M.lookF = "all";
   P.innerHTML = `<div class="cm-looks"><div class="cm-row cm-ttl"><b>Map Style</b><span class="mini">A look for the whole map: its background, boxes and lines.</span><span class="spacer"></span><button type="button" class="btn small" data-cm="looks-x">Done</button></div>
-    <div class="cm-lookg">${tile("", "Plain", plain, "Studyboard's own look")}${tile("theme", `Match My Theme`, CMPACK.preview(mine, FONT_STACK), `The default: follows your theme (now ${skinName(sk)})`)}</div>
-    <p class="cm-lookh">Subjects</p>${grid(CMPACK.SUBJECTS)}${themeGrids(tile)}</div>`;
+    <div class="cm-lookbar"><input type="search" class="cm-lookq" placeholder="Search styles" aria-label="Search map styles" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(M.lookQ || "")}"><div class="cm-lookf" role="group" aria-label="Filter map styles">${[["all", "All"]].concat(cats).map(c => `<button type="button" data-cm="look-f" data-v="${c[0]}" aria-pressed="false">${esc(c[1])}</button>`).join("")}</div><span class="sr cm-looksay" role="status"></span></div>
+    <div class="cm-lookg cm-looktop">${tile("", "Plain", plain, "Studyboard's own look")}${tile("theme", `Match My Theme`, CMPACK.preview(mine, FONT_STACK), `The default: follows your theme (now ${skinName(sk)})`)}</div>
+    ${cats.map(([c, title]) => `<div class="cm-looksec" data-cat="${c}"><p class="cm-lookh">${esc(title)}</p><div class="cm-lookg">${list.filter(x => x.cat === c).map(x => tile(x.id, x.name, CMPACK.preview(x.k, FONT_STACK), x.sub, lookFold([x.name, x.more, x.sub, title].join(" ")))).join("")}</div></div>`).join("")}
+    <p class="cm-lookno mini" hidden><span></span> <button type="button" class="link-btn" data-cm="look-f" data-v="clear">Show All</button></p></div>`;
+  const q = P.querySelector(".cm-lookq"); q.addEventListener("input", () => { M.lookQ = q.value; lookSift(P); P.scrollTop = 0; });
+  q.addEventListener("keydown", e => { if (e.key === "Escape" && q.value) { e.preventDefault(); e.stopPropagation(); q.value = M.lookQ = ""; lookSift(P); } });
+  lookSift(P); if (scr >= 0) { P.scrollTop = scr; P.querySelector(".cm-lookf").scrollLeft = chipX; } if (was >= 0) { q.focus({preventScroll: true}); try { q.setSelectionRange(was, was); } catch (e) {} }
   const on = P.querySelector(".cm-look.on"); if (on && on.scrollIntoView && !M.lookScrolled) { M.lookScrolled = true; try { on.scrollIntoView({block: "nearest"}); } catch (e) {} }
 }
 function panel(){
@@ -148138,8 +148227,12 @@ async function onClick(e){
     case "redo": redoMap(); return;
     case "anypro": anyColorPro("map"); return;
     case "mat": matPanel(); return;
-    case "looks": M.looks = !(M.looks && !M.sel && !M.selE && !M.quiz); M.lookScrolled = false; if (M.looks) { M.sel = ""; M.selE = ""; M.styleOpen = false; M.cardsOpen = false; M.made = null; lite(); } tools(); panel(); return;
+    case "looks": M.looks = !(M.looks && !M.sel && !M.selE && !M.quiz); M.lookScrolled = false; M.lookQ = ""; M.lookF = "all"; if (M.looks) { M.sel = ""; M.selE = ""; M.styleOpen = false; M.cardsOpen = false; M.made = null; lite(); } tools(); panel(); return;
     case "looks-x": M.looks = false; tools(); panel(); return;
+    case "look-f": {
+      const P = M.el.querySelector(".cm-panel"), v = b.dataset.v; M.lookF = v === "clear" ? "all" : v; if (v === "clear") { M.lookQ = ""; const q = P.querySelector(".cm-lookq"); if (q) { q.value = ""; q.focus(); } }
+      lookSift(P); P.scrollTop = 0; return;
+    }
     case "look": {
       const v = b.dataset.v || "", pk0 = metaOf(M.own).pack || defPack(), cur = pk0 === "plain" ? "" : pk0; if (v === cur) return;
       if (isLocked() && !lookFree(v)) { if (cmSold(v) && typeof shopUnlock === "function" && window.SBCREDITS && SBCREDITS.enabled() && SBCREDITS.priceOf("cm", v)) shopUnlock("cm", v); else PLAN.openSheet("This map style is part of Studyboard Pro. The plain colour styles (Classic to Indigo) are free."); return; }
@@ -148943,6 +149036,16 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-canvas.cm-pk .cm-node.is-con .pk-o{stroke-dasharray:5 3}
 .cm-canvas.cm-pk .cm-edge.is-sel .cm-line{filter:drop-shadow(0 0 3px var(--accent,#2F6FE4)) drop-shadow(0 0 1px var(--accent,#2F6FE4))!important}
 .cm-looks{display:grid;gap:8px}
+.cm-look[hidden],.cm-looksec[hidden],.cm-lookg[hidden],.cm-lookno[hidden]{display:none}
+.cm-looksec{display:grid;gap:8px}
+.cm-looks > .cm-ttl > .spacer{flex:1 1 auto}
+.cm-lookbar{position:sticky;top:calc(-1*var(--cm-pp,10px));z-index:2;display:grid;gap:8px;padding:6px 0;background:var(--cm-pbg,var(--surface))}
+.cm-lookq{width:100%;min-width:0;box-sizing:border-box;min-height:38px;padding:6px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
+.cm-lookf{display:flex;flex-wrap:wrap;gap:6px}
+.cm-lookf button{flex:none;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.cm-lookf button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+.cm-lookno{margin:4px 0}
+@media (max-width:640px){.cm-looks > .cm-ttl{flex-wrap:nowrap}.cm-looks > .cm-ttl > .mini{display:none}.cm-lookq{min-height:44px;font-size:16px}.cm-lookf{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px}.cm-lookf button{min-height:40px}}
 .cm-lookg{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
 .cm-look{display:flex;flex-direction:column;gap:5px;padding:5px 5px 6px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer;transition:translate .15s,box-shadow .15s,border-color .15s}
 .cm-look svg{display:block;width:100%;height:auto;border-radius:8px}

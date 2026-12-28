@@ -73,3 +73,10 @@
   .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .btn.small{grid-row:3}
   .us-pane .us-r:has(> select:last-child) > span:first-child{min-width:9.5rem!important}
 }
+
+/* A count inside a button sits level with the button's middle. A button's words are set 1px low on purpose (its top padding is 2px more than
+   its bottom), so the count, a circle, is lifted that 1px back; the rest were on the words' line, up to 3px low */
+.btn:has(> :is(.n-badge,.prv-dot,.pdr-badge:not([hidden]))){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn > :is(.n-badge,.prv-dot,.pdr-badge,.sch-ntc-n,.frd-badge){position:relative;top:-1px;flex:none;margin-left:0}
+.pg-tabs button > .nm-pip{position:relative;top:-.8px}
+.fs-inbox-opt .fs-n{vertical-align:1px}
