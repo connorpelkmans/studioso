@@ -4273,7 +4273,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     if (!PAYWALL()) return "";
     const st = S.gpro[g.id] || {}, by = st.by, me = myId();
     if (S.gproErr === "setup") return isOwner(g) ? `<div class="grp-note">Pro groups need the latest <b>supabase-plans.sql</b>. ${esc(srvSetup("This", "supabase-plans.sql"))}</div>` : "";
-    if (gxOn(g)) return `<div class="gx-box on"><span class="pro-badge">Pro Group</span><span class="gx-bt">${esc(by === me ? "You assigned Pro to this group." : st.byOwner ? "Pro thanks to the group owner." : by ? `Pro thanks to ${mName(g.id, by)}.` : "A Pro group.")} Everyone here gets the group extras.</span></div>`;
+    if (gxOn(g)) return `<div class="gx-box on"><span class="gx-chip">Pro Group</span><span class="gx-bt">${esc(by === me ? "You assigned Pro to this group." : st.byOwner ? "Pro thanks to the group owner." : by ? `Pro thanks to ${mName(g.id, by)}.` : "A Pro group.")} Everyone here gets the group extras.</span></div>`;
     if (meGroupPro()) return gxMine() >= GX_MAX ? `<div class="gx-box"><span class="gx-bt"><b>All 5 Pro Groups Used</b><span class="mini">You've assigned Pro to ${GX_MAX} groups. Unassign one of them to assign Pro here.</span></span></div>`
       : `<div class="gx-box"><span class="gx-bt"><b>Assign Pro to This Group</b><span class="mini">Everyone here gets Split the Work, Team Deadline, Live Quiz and more, and room for up to 100 members. You've used ${gxMine()} of your ${GX_MAX}.</span></span><button type="button" class="btn small gx-assign" data-act="gx-pro-sheet">Assign Pro</button></div>`;
     return `<div class="gx-box"><span class="gx-bt"><span class="mini">A member with Studyboard Pro can make this a Pro group, with extras for everyone in it.</span></span><button type="button" class="btn small" data-act="grp-upgrade" data-r="${esc(gxWhy)}">About Pro</button></div>`;
@@ -4798,7 +4798,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
 .btn.gx-assign{background:linear-gradient(135deg,#FFB443,#FF5C8A)!important;color:#fff!important;border-color:transparent!important;font-weight:700}
 .btn.gx-assign::before{display:none!important}
 .btn.gx-assign:hover{filter:brightness(1.06)}
-.gx-chip{background:linear-gradient(135deg,#FFB443,#FF5C8A);color:#fff;border-radius:6px;padding:2px 7px;font:800 .62rem var(--display);letter-spacing:.08em;align-self:center}
+.gx-chip{background:linear-gradient(135deg,#FFB443,#FF5C8A);color:#fff;border-radius:6px;padding:2px 7px;font:800 .62rem var(--display);letter-spacing:.08em;align-self:center;text-transform:uppercase;white-space:nowrap}
 .gx-box{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin:0 0 12px}
 .gx-box.on{background:color-mix(in srgb,#FFB443 10%,var(--surface))}
 #gxPro > .gx-box,#gxPro > .grp-note{margin:0}   /* in a group's tab the sections' own 16px gap spaces it, as between the other sections */
