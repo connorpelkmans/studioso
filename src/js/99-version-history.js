@@ -327,17 +327,26 @@ function preText(s){
   if (s.cards) return `${cardsWord(s.cards.length)}${s.cards.length ? ": " + s.cards.slice(0, 3).map(c => String(c.front || "Picture card").replace(/\s+/g, " ").slice(0, 40)).join(" · ") + (s.cards.length > 3 ? " …" : "") : ""}`;
   return s.text.slice(0, 300);
 }
+let opened = 0;
 async function openFor(kind, id){
   const it = kind === "note" ? state.notes[id] : state.decks[id]; if (!it) return;
+  // (what is read below can arrive after the sheet was opened again for another note or deck: it belongs to this opening only)
+  const mine = ++opened;
   Object.assign(V, {kind, id, items: [], cloud: cloudOn() ? "loading" : "", sel: -1, drop: false});
   const local = (await getList(kind + ":" + id)).map(s => Object.assign({src: "pro"}, s));
+  if (mine !== opened) return;
   const dev = kind === "note" ? (nhAll()[id] || []).map(x => VH.noteSnap(x.text, x.at, x.label)) : [];
   V.items = VH.merge([local, dev], curSig());
   draw();
   if (V.cloud) {
-    try { const got = VH.fromBackups(await backups(), kind, id, now()); V.items = VH.merge([V.items, got], curSig()); V.cloud = got.length ? "done" : "none"; }
-    catch (e) { V.cloud = "error"; }
-    if (V.id === id && dlg.open && dlg.querySelector(".vh-sheet")) draw();
+    let got = null;
+    try { got = VH.fromBackups(await backups(), kind, id, now()); } catch (e) {}
+    if (mine !== opened) return;
+    // the version being previewed stays the one on screen: the backups' versions take their places in the list around it
+    const sel = V.sel >= 0 && V.items[V.sel] ? VH.snapSig(V.items[V.sel]) : null;
+    if (got) { V.items = VH.merge([V.items, got], curSig()); V.cloud = got.length ? "done" : "none"; } else V.cloud = "error";
+    if (sel != null) { V.sel = V.items.findIndex(s => VH.snapSig(s) === sel); if (V.sel < 0) V.drop = false; }
+    if (dlg.open && dlg.querySelector(".vh-sheet")) draw();
   }
 }
 function listHtml(){

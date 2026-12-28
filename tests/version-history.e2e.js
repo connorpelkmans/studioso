@@ -193,6 +193,41 @@ function SEED(){
   ok(page.errs.length === 0, "no console errors (Pro): " + page.errs.join(" | "));
   await ctx.close();
 
+  /* Online backups that answer late (a slow connection) */
+  const sctx = await mkCtx(false), sp = await open(sctx);
+  await setNote(sp, OUTLINE + "\nConclusion: plant first."); await settle(sp);
+  await sp.evaluate(() => { const d = clone(state.decks.d1); d.cards = d.cards.slice(1); applyChanges([{kind: "deck", id: "d1", after: d}], "Deleted"); }); await settle(sp);
+  // the test lets the backups answer when it says so
+  const slowBackups = (p, at, text) => p.evaluate(([at, text]) => { window.__SB_VH_BACKUPS = () => new Promise(r => { window.__vhGo = () => r([{at: window.__vhT + at, where: "cloud", notes: [{id: "n1", text}], decks: []}]); }); }, [at, text]);
+  const vhRows = p => p.$$eval("dialog[open] .vh-list li", x => x.map(e => e.textContent.replace(/\s+/g, " ")));
+  await slowBackups(sp, -2 * 864e5, "The note's copy in an online backup");
+  await act(sp, "note-versions", "n1"); await sp.waitForSelector("dialog[open] .vh-sheet .vh-list li");
+  await sp.evaluate(() => dlg.close());
+  const goNote = await sp.evaluateHandle(() => window.__vhGo);
+  await tab(sp, "flashcards", {deckId: "d1"});
+  await act(sp, "vh-deck", "d1"); await sp.waitForSelector("dialog[open] .vh-sheet .vh-list li");
+  await sp.evaluate(go => { go(); window.__vhGo(); }, goNote);
+  await sp.waitForFunction(() => !/Checking your online backups/.test(document.querySelector("dialog[open] .vh-sheet").textContent));
+  let sr = await vhRows(sp);
+  ok(sr.length === 1 && sr.every(r => / cards?: /.test(r)) && !sr.some(r => /online backup$/.test(r)), "a note's backup versions that arrive after its sheet closed don't land in the deck's list opened next: " + sr.join(" | "));
+  await sp.evaluate(() => dlg.close());
+  // previewing a version while the backups are still being read: a newer one arriving doesn't swap what is on screen
+  await slowBackups(sp, 60000, "A newer copy from another laptop");
+  await act(sp, "note-versions", "n1"); await sp.waitForSelector("dialog[open] .vh-sheet .vh-list li");
+  await sp.click('dialog[open] [data-vh-prev="0"]'); await sp.waitForSelector("dialog[open] .vh-diff");
+  const seen = await sp.evaluate(() => ({title: document.querySelector("dialog[open] .sheet-head h2").textContent, diff: document.querySelector("dialog[open] .vh-diff").textContent}));
+  await sp.evaluate(() => window.__vhGo()); await sp.waitForTimeout(300);
+  const seenAfter = await sp.evaluate(() => ({title: document.querySelector("dialog[open] .sheet-head h2").textContent, diff: document.querySelector("dialog[open] .vh-diff").textContent}));
+  ok(seenAfter.title === seen.title && seenAfter.diff === seen.diff && !/From Online Backup/.test(seen.title), "the version being previewed stays on screen when the online backups arrive: " + seen.title + " then " + seenAfter.title);
+  await sp.click('dialog[open] .sheet-foot [data-vh-res]'); await sp.waitForTimeout(300);
+  ok(await noteText(sp) === OUTLINE, "and Restore This Version restores that one");
+  await act(sp, "note-versions", "n1"); await sp.waitForSelector("dialog[open] .vh-sheet .vh-list li");
+  await sp.evaluate(() => window.__vhGo()); await sp.waitForFunction(() => /From Online Backup/.test(document.querySelector("dialog[open] .vh-sheet").textContent));
+  ok((await vhRows(sp)).some(r => /A newer copy from another laptop/.test(r)), "the backup's version is in the list once it has arrived");
+  await sp.evaluate(() => dlg.close());
+  ok(sp.errs.length === 0, "no console errors (slow backups): " + sp.errs.join(" | "));
+  await sctx.close();
+
   /* Phone width */
   const pctx = await mkCtx(false, {width: 390, height: 844}), pp = await open(pctx);
   await pp.evaluate(() => { const d = clone(state.decks.d1); d.cards = d.cards.slice(2); applyChanges([{kind: "deck", id: "d1", after: d}], "Deleted"); });
