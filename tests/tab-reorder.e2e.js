@@ -20,7 +20,8 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
   const browser = await chromium.launch({executablePath});
   const ctx = await browser.newContext({viewport: {width: 1280, height: 900}});
   await ctx.routeWebSocket(/supabase\.co/, ws => ws.close()); await ctx.route(/supabase\.co|googleapis\.com/, r => r.abort());
-  await ctx.addInitScript(seed => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "1"); } } catch (e) {} }, SEED);
+  await ctx.addInitScript(seed => { try { if (!localStorage.getItem("coursework:v2")) { localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studyboard:tour", "1");
+    localStorage.setItem("studioso:sb", JSON.stringify("local")); } } catch (e) {} }, SEED);
   const page = await ctx.newPage(); page.errs = []; page.on("pageerror", e => page.errs.push(e.message));
   await page.goto(base); await page.waitForFunction(() => window.__sbProStudy && window.SBWB);
   await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const T = window.__sbProStudy; T.ui.tab = "notes"; T.ui.notesView = "wb"; T.render(); });
@@ -39,6 +40,14 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
   ok(JSON.stringify(ords) === "[1,2,0]", "the order is kept with the boards (so it syncs): " + JSON.stringify(ords));
   await page.click("#toastUndo"); await page.waitForTimeout(300);
   ok(await wbTabs() === "wb1,wb2,wb3", "Undo puts them back");
+  // the page redrawn part way through a drag (a sync coming in): the drag goes on, and nothing of it is left behind
+  const mid = async (when, act) => { const a = await page.locator('.wb-boards [data-sort-id="wb3"]').boundingBox(), b = await page.locator('.wb-boards [data-sort-id="wb1"]').boundingBox(), y = a.y + a.height / 2;
+    await page.mouse.move(a.x + a.width / 2, y); await page.mouse.down(); if (when === "pressed") await page.evaluate(act); await page.mouse.move(a.x + a.width / 2 - 12, y, {steps: 3}); if (when === "lifted") await page.evaluate(act);
+    await page.mouse.move(b.x + 5, y, {steps: 8}); await page.mouse.up(); await page.waitForTimeout(250);
+    return [await wbTabs(), await page.evaluate(() => document.querySelectorAll(".sort-ghost,.sort-ph").length + (document.body.classList.contains("sorting") ? 10 : 0) + [...document.querySelectorAll(".wb-boards .nb-tab")].filter(t => getComputedStyle(t).display === "none").length)].join(" "); };
+  for (const when of ["pressed", "lifted"]) { const got = await mid(when, () => window.__sbProStudy.render()); ok(got === "wb3,wb1,wb2 0", `a tab ${when} as the page is redrawn still moves: ${got}`); await page.click("#toastUndo"); await page.waitForTimeout(300); }
+  // and one deleted on another device meanwhile just lets go
+  const gone = await mid("lifted", () => { const T = window.__sbProStudy; T.applyChanges([{kind: "note", id: "wb3", after: null}], null); T.render(); }); ok(gone === "wb1,wb2 0", "a tab whose whiteboard is deleted meanwhile just goes: " + gone);
   // note boards
   await page.evaluate(() => { const T = window.__sbProStudy; T.ui.notesView = "board"; T.render(); });
   await page.waitForSelector('.nb-boards [data-sort-id="b3"]');
