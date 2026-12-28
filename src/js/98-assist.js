@@ -760,6 +760,10 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     const SAT = satExam(t); if (SAT) t = t.replace(/\bSAT\b/.test(t) ? /\bSAT\b/ : /\bsat\b/i, "\u0001");
     if ((m = cut(/\s(?:(?:at|by|@)\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\W)/i))) { let h = Number(m[1]) % 12; if (/^p/i.test(m[3])) h += 12; time = String(h).padStart(2, "0") + ":" + (m[2] || "00"); }
     if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(today|tonight)(?=\W)/i))) due = today;
+    // "the day after tomorrow", "a week from friday": before the plain day words in them, which would be read alone
+    else if (cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(?:the\s+)?day after tomorrow(?=\W)/i)) due = addDays(today, 2);
+    else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(a|one|two)\s+weeks?\s+from\s+(?:(?:this|next)\s+)?(today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?=\W)/i))) {
+      const b = m[2].toLowerCase(), w = WD.indexOf(b), k = b === "today" ? 0 : b === "tomorrow" ? 1 : (w - new Date(today + "T12:00:00").getDay() + 7) % 7 || 7; due = addDays(today, k + (/^two/i.test(m[1]) ? 14 : 7)); }
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(tomorrow)(?=\W)/i))) due = addDays(today, 1);
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?next week(?=\W)/i))) due = addDays(today, 7);
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(?:(this|next)\s+)?(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?(?=\W)/i))) {

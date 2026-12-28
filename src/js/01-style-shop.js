@@ -338,7 +338,9 @@ const GRADE_CHEER = (() => {
     let seen = null; try { seen = read(); } catch (e) {}
     const list = typeof tasksArr === "function" ? tasksArr() : [];
     const now = list.filter(good);
-    if (!seen) { const o = {}; now.forEach(t => { o[t.id] = sigOf(t); }); write(o); return; }
+    // (nothing on the board yet: a new device whose account's work is still on its way, or a backup about to be restored. Noted as
+    // "no grades", every old one was then celebrated as new)
+    if (!seen) { if (!list.length) return; const o = {}; now.forEach(t => { o[t.id] = sigOf(t); }); write(o); return; }
     const fresh = now.filter(t => seen[t.id] !== sigOf(t));
     if (!fresh.length) return;
     if (document.hidden) return;
@@ -1678,13 +1680,15 @@ function cpSetLeft(n){ const c = state.settings && state.settings.collPreview; s
 function cpEnd(auto){
   const c = cpState(), a = c.active; if (!a) return;
   const style = Object.assign({}, (state.settings && state.settings.style) || {}), prev = a.prev && typeof a.prev === "object" ? a.prev : {};
-  if (!cpIsPro()) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
+  // the earlier theme comes back, unless the previewed one was bought meanwhile or another theme was picked since: that choice stays
+  const bought = !!(window.SBCREDITS && SBCREDITS.owns("skin", a.id)), moved = style.skin !== a.id, keep = cpIsPro() || bought || moved;
+  if (!keep) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
   state.settings = Object.assign({}, state.settings, {style, collPreview: Object.assign({}, state.settings.collPreview, {used: c.used, active: null})}); saveSettings();
   // the preview's pack goes with it
   if (cpPack(a.id)) { SBPACKS.endPreview(a.id); SBPACKS.endPreview("sfx"); SBPACKS.hold(a.id, false); }
   try { applySkin(); render(); } catch (e) { console.warn(e); }
   cpBanner();
-  toast(cpIsPro() ? "Preview ended." : auto ? "Your preview ended. Your theme is back." : "Preview ended. Your theme is back.");
+  toast(keep ? "Preview ended." : auto ? "Your preview ended. Your theme is back." : "Preview ended. Your theme is back.");
   try { if (document.querySelector(".sheet.ui-shop")) styleShop(); } catch (e) {}
 }
 function cpTick(){

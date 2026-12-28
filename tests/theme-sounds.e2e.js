@@ -47,6 +47,13 @@ const SEED = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], set
     ok(await p.evaluate(() => !!document.querySelector("canvas.confetti")), "a good grade gets the same fireworks");
     await p.waitForTimeout(2500);
     ok(!(await log()).length, "but makes no sound: " + JSON.stringify(await log()));
+    // an account's old grades arriving on a new device, which opened empty, aren't new ones ("12 new grades of 80% or more. Great work!")
+    { const c2 = await b.newContext({viewport: {width: 1100, height: 800}, serviceWorkers: "block"}); await c2.addInitScript(() => { window.__SB_TEST = true; localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); });
+      const q = await c2.newPage(); await q.goto(p.url()); await q.waitForFunction(() => window.__sbSync, null, {timeout: 30000}); await q.waitForTimeout(2500);
+      await q.evaluate(due => { const S = window.__sbSync; S.applyChanges(Array.from({length: 5}, (_, i) => ({kind: "task", id: "g" + i, after: {id: "g" + i, title: "Quiz " + i, type: "Quiz", due, status: "done", doneAt: Date.now() - 864e5, mark: {got: 18, outOf: 20}}})), null); }, iso);
+      await q.waitForTimeout(1600); ok(await q.evaluate(() => !document.querySelector("canvas.confetti") && !/Great work/.test((document.querySelector("#toast, .toast") || {}).textContent || "")), "old grades arriving on a new device aren't celebrated");
+      await q.evaluate(() => { const S = window.__sbSync, t = S.clone(S.state.tasks.g1); t.mark = {got: 20, outOf: 20}; S.applyChanges([{kind: "task", id: "g1", after: t}], "mark"); });
+      ok(await q.waitForFunction(() => /100% on Quiz 1\. Great work/.test((document.querySelector("#toast, .toast") || {}).textContent || ""), null, {timeout: 6000}).then(() => true, () => false), "a new one there still is"); await c2.close(); }
     // a theme with its own animation: its sound is loaded as soon as it's worn, and plays when a task is done
     await p.evaluate(() => { window.__sbPlanObj().isPro = () => true; SBCOMP.setSkin("ocean"); });
     await p.waitForFunction(() => SBPACKS.ready("ocean"), null, {timeout: 15000}); await p.waitForTimeout(300);

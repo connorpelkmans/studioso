@@ -80,6 +80,11 @@ const PRIMARY = () => {
 async function open(b, w, h, dsf, touch, opts) {
   opts = opts || {};
   const ctx = await b.newContext({viewport: {width: w, height: h}, deviceScaleFactor: dsf, hasTouch: !!touch, isMobile: !!touch, reducedMotion: opts.rm ? "reduce" : "no-preference"});
+  // Today's questions about the plan ("How much of ... is left?", "Did you get to ...?") have been asked already: it's a bar over the
+  // page, in front of the companion (its X takes the tap), and whether one is up depends on the clock and the plan, so it isn't
+  // part of where the companion stands
+  await ctx.addInitScript(([ids, day]) => { try { localStorage.setItem("studyboard:acc:leftDay", JSON.stringify(Object.fromEntries(ids.map(id => [id, day])))); localStorage.setItem("studyboard:ledger:asked", JSON.stringify({day, n: 1})); } catch (e) {} },
+    [seed(opts.tasks || 10).tasks.map(t => t.id), dated(0)]);
   await ctx.addInitScript(([s, init]) => { try { localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); if (!localStorage.getItem("coursework:v2")) localStorage.setItem("coursework:v2", JSON.stringify(s)); if (init) eval(init); } catch (e) {} }, [seed(opts.tasks || 10, opts.settings), opts.init || ""]);
   const p = await ctx.newPage(); p.errs = []; p.on("pageerror", e => p.errs.push(e.message));
   await p.goto(F); await p.waitForTimeout(opts.wait || 2300);

@@ -450,9 +450,17 @@
     W.querySelectorAll("[data-cxs]").forEach(b => b.classList.toggle("is-alt", S.shift));
     W.querySelectorAll('[data-cx="sin"],[data-cx="cos"],[data-cx="tan"]').forEach(b => { b.textContent = b.dataset.cx + (S.hyp ? "h" : ""); });
   }
+  // on a short screen (a small laptop, a phone on its side) it's drawn smaller, only as far as it takes for every key to be on the
+  // screen; the size they chose is kept, and used again where it fits
+  function fit(){
+    if (!W || innerWidth < 640 || !W.offsetHeight) return;
+    const k0 = sizeKept(); if (K !== k0) setK(k0, false);
+    const k = Math.floor((innerHeight - 16) / W.offsetHeight * k0 * 100) / 100; if (k < k0) setK(k, false);
+  }
   function place(){
     if (!W) return;
     if (innerWidth < 640) { W.style.left = W.style.top = ""; return; }
+    fit();
     // opens in the middle of the screen; it can be dragged anywhere while it's open
     const w = W.offsetWidth || 344, h = W.offsetHeight || 600;
     const x = Math.max(8, Math.round((innerWidth - w) / 2)), y = Math.max(8, Math.round((innerHeight - h) / 2));
@@ -530,14 +538,15 @@
       if (d) { e.preventDefault(); e.stopPropagation(); setK(K + d, true); } else if (e.key === "Home") { e.preventDefault(); setK(1, true); }
     });
     setK(K, false);
-    let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (W && !W.hidden && innerWidth < 640) place(); else if (W && !W.hidden) { const r = W.getBoundingClientRect(); if (r.right > innerWidth || r.bottom > innerHeight) place(); } }, 100); });
+    let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (W && !W.hidden && innerWidth < 640) place(); else if (W && !W.hidden) { fit(); const r = W.getBoundingClientRect(); if (r.right > innerWidth || r.bottom > innerHeight) place(); } }, 100); });
     place(); paint();
     loadMath().catch(() => {});
     W.querySelector('[data-cx="eq"]').focus({preventScroll: true});
   }
   /* Size (computers): 60% to 120% of normal, kept on this device */
   const SIZE_LS = "studyboard:calcSize", K_MIN = 0.6, K_MAX = 1.2;
-  let K = (() => { try { const v = Number(localStorage.getItem(SIZE_LS)); return v >= K_MIN && v <= K_MAX ? v : 1; } catch (e) { return 1; } })();
+  function sizeKept(){ try { const v = Number(localStorage.getItem(SIZE_LS)); return v >= K_MIN && v <= K_MAX ? v : 1; } catch (e) { return 1; } }
+  let K = sizeKept();
   function setK(k, keep){
     K = Math.round(Math.max(K_MIN, Math.min(K_MAX, Number(k) || 1)) * 100) / 100;
     if (!W) return;
