@@ -21709,6 +21709,20 @@ function boardRowFit(){
   const cr = c.getBoundingClientRect();
   if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
 }
+// Phones: Grades' and Courses' buttons share one line under the tabs (Coach, Term Recap, Print, Options). Where they're wider than the
+// screen they get their short names, then icons, the same way, so none runs off the edge
+function phoneRowFit(){
+  const v = document.getElementById("view"); if (!v) return;
+  // (the page's own width: the line's box stretches with what's in it)
+  const vs = getComputedStyle(v), vr = v.getBoundingClientRect(), L = vr.left + parseFloat(vs.paddingLeft), R = vr.right - parseFloat(vs.paddingRight);
+  document.querySelectorAll("#view > .gp > .view-head, #view > .view-head").forEach(r => {
+    if (innerWidth >= 640) { if (r.matches(".pgb-short")) rowTight(r, () => false); return; }
+    const btns = [...r.children].filter(c => c.matches(".btn"));
+    if (btns.length < 2 || !btns.some(b => b.matches(".pro-tab-btn"))) return;
+    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }));
+  });
+}
+addEventListener("resize", () => requestAnimationFrame(phoneRowFit));
 // iPad: when the page's buttons are on their own line under the tabs, the course filter (on its own line under them) moves up
 // to the start of theirs, where there's room for it, so it's one line, filter at the left and the buttons at the right
 function pgLead(on){
@@ -21731,7 +21745,7 @@ addEventListener("resize", () => requestAnimationFrame(() => { pgFit(); boardRow
 // runs in an animation frame, so work it left to requestAnimationFrame came one frame late: the buttons flashed over the tabs, then
 // jumped to their own line, on every redraw behind an open sheet.) Checked once more a frame later, for anything filled in since.
 function pageFit(){
-  const fit = () => { try { pgFit(); schPillsFit(); boardRowFit(); } catch (e) { console.warn("page fit", e); } };
+  const fit = () => { try { pgFit(); schPillsFit(); boardRowFit(); phoneRowFit(); } catch (e) { console.warn("page fit", e); } };
   fit(); requestAnimationFrame(fit);
 }
 // Schedule and Due Dates on a computer or iPad: their buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
@@ -76771,7 +76785,9 @@ var COMP_NECK_OVER = {
     const r = el.getBoundingClientRect();
     if (r.width < 20) return null;
     px = Math.max(px, Math.round(Math.min(r.width, r.height) * 1.02));
-    return {left: Math.round(r.left + (r.width - px) / 2), top: Math.round(r.top + (r.height - px) / 2 - seatLift(cur, px) + seatDrop(cur, px)), kind: "slot", px};
+    // (fx, fy: what rounding leaves over, given to its layer, so it's at the very same place in its circle wherever the page is scrolled to)
+    const x = r.left + (r.width - px) / 2, y = r.top + (r.height - px) / 2 - seatLift(cur, px) + seatDrop(cur, px), left = Math.round(x), top = Math.round(y);
+    return {left, top, kind: "slot", px, fx: x - left, fy: y - top};
   }
   // Phones (and short windows): its seat in the bottom tab bar
   function dockSpot(px){
@@ -77043,7 +77059,7 @@ var COMP_NECK_OVER = {
     box.classList.toggle("cp-h-fab", s.kind === "home");
     const sig = [s.left, s.top, s.px].join(",");
     front.classList.toggle("cp-under", s.kind === "slot" && !travelAnim);
-    anchorFront(s.kind === "slot");
+    anchorFront(s.kind === "slot", s.fx, s.fy);
     if (still1) {
       box.style.cssText = `left:${s.left}px;top:${s.top}px;width:${s.px}px;height:${s.px}px`;
       box.dataset.x = s.left; box.dataset.y = s.top; box.dataset.px = s.px; box.dataset.spot = s.kind; homeSig = sig;
@@ -77089,9 +77105,9 @@ var COMP_NECK_OVER = {
     }, ms == null ? 250 : ms);
   };
   // In its ring on the Companion page its layer is pinned to the page
-  function anchorFront(on){
+  function anchorFront(on, fx, fy){
     if (!front) return;
-    if (on) { front.style.position = "absolute"; front.style.inset = "auto"; front.style.left = scrollX + "px"; front.style.top = scrollY + "px"; const de = document.documentElement; front.style.width = de.clientWidth + "px"; front.style.height = de.clientHeight + "px"; }
+    if (on) { front.style.position = "absolute"; front.style.inset = "auto"; front.style.left = scrollX + (fx || 0) + "px"; front.style.top = scrollY + (fy || 0) + "px"; const de = document.documentElement; front.style.width = de.clientWidth + "px"; front.style.height = de.clientHeight + "px"; }
     else if (front.style.position) ["position", "inset", "left", "top", "width", "height"].forEach(k => front.style.removeProperty(k));
   }
   // Content scrolling under it
@@ -77101,9 +77117,13 @@ var COMP_NECK_OVER = {
     const t = e && e.target; if (t && t.nodeType === 1 && t.closest && t.closest("dialog")) return;
     if (spotKind === "slot" && box && !slotRaf) slotRaf = requestAnimationFrame(() => {
       slotRaf = 0;
-      const el = document.querySelector(".cpt-face-slot"); if (!el || travelAnim || glideAnim) return;
-      const px = +box.dataset.px || sizePx(cur), r = el.getBoundingClientRect(), left = Math.round(r.left + (r.width - px) / 2), top = Math.round(r.top + (r.height - px) / 2 - seatLift(cur, px));
-      anchorFront(true); box.style.left = left + "px"; box.style.top = top + "px"; box.dataset.x = left; box.dataset.y = top; homeSig = [left, top, px].join(",");
+      if (travelAnim || glideAnim || !front) return;
+      const s = slotSpot(+box.dataset.px || sizePx(cur)); if (!s) return;
+      // It's pinned to the page, so it scrolls with its circle by itself and isn't touched: placing it again at every step made it
+      // shift about in there (an iPhone scrolls ahead of what the page can measure). Only a circle that moved on the page takes it along
+      const f = front.getBoundingClientRect(), dx = s.left + s.fx - f.left - (parseFloat(box.style.left) || 0), dy = s.top + s.fy - f.top - (parseFloat(box.style.top) || 0);
+      if (front.style.position !== "absolute" || Math.hypot(dx, dy) > 1.5) { anchorFront(true, s.fx, s.fy); box.style.left = s.left + "px"; box.style.top = s.top + "px"; }
+      box.dataset.x = s.left; box.dataset.y = s.top; homeSig = [s.left, s.top, s.px].join(",");
     });
     // The safety checks wait until scrolling stops, so they never cost a frame mid-scroll
     clearTimeout(scrollT); scrollT = setTimeout(() => { placeSoon(200); guardSoon("scroll", 0); }, 160);
