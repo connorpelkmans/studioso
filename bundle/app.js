@@ -13488,7 +13488,9 @@ const GRADE_CHEER = (() => {
     let seen = null; try { seen = read(); } catch (e) {}
     const list = typeof tasksArr === "function" ? tasksArr() : [];
     const now = list.filter(good);
-    if (!seen) { const o = {}; now.forEach(t => { o[t.id] = sigOf(t); }); write(o); return; }
+    // (nothing on the board yet: a new device whose account's work is still on its way, or a backup about to be restored. Noted as
+    // "no grades", every old one was then celebrated as new)
+    if (!seen) { if (!list.length) return; const o = {}; now.forEach(t => { o[t.id] = sigOf(t); }); write(o); return; }
     const fresh = now.filter(t => seen[t.id] !== sigOf(t));
     if (!fresh.length) return;
     if (document.hidden) return;
@@ -14828,13 +14830,15 @@ function cpSetLeft(n){ const c = state.settings && state.settings.collPreview; s
 function cpEnd(auto){
   const c = cpState(), a = c.active; if (!a) return;
   const style = Object.assign({}, (state.settings && state.settings.style) || {}), prev = a.prev && typeof a.prev === "object" ? a.prev : {};
-  if (!cpIsPro()) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
+  // the earlier theme comes back, unless the previewed one was bought meanwhile or another theme was picked since: that choice stays
+  const bought = !!(window.SBCREDITS && SBCREDITS.owns("skin", a.id)), moved = style.skin !== a.id, keep = cpIsPro() || bought || moved;
+  if (!keep) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
   state.settings = Object.assign({}, state.settings, {style, collPreview: Object.assign({}, state.settings.collPreview, {used: c.used, active: null})}); saveSettings();
   // the preview's pack goes with it
   if (cpPack(a.id)) { SBPACKS.endPreview(a.id); SBPACKS.endPreview("sfx"); SBPACKS.hold(a.id, false); }
   try { applySkin(); render(); } catch (e) { console.warn(e); }
   cpBanner();
-  toast(cpIsPro() ? "Preview ended." : auto ? "Your preview ended. Your theme is back." : "Preview ended. Your theme is back.");
+  toast(keep ? "Preview ended." : auto ? "Your preview ended. Your theme is back." : "Preview ended. Your theme is back.");
   try { if (document.querySelector(".sheet.ui-shop")) styleShop(); } catch (e) {}
 }
 function cpTick(){
@@ -42147,7 +42151,7 @@ document.head.appendChild(AREA_CSS);
     const nF = foundHere().length;
     const onL = (() => { try { return Object.values(window.SBLMS || {}).filter(L => L && L.P && typeof L.connected === "function" && L.connected()).map(L => L.P.name); } catch (e) { return []; } })();
     const tally = nF ? `<p class="ob-tally"><span><b>${nF} item${nF === 1 ? "" : "s"} found</b>, ${cs.length} course${cs.length === 1 ? "" : "s"}.</span>${window.SBSEM && SBSEM.review ? `<button type="button" class="link-btn" data-ob="check">Check Them</button>` : ""}</p>` : "";
-    const wait = queue.length ? `<p class="ob-queue mini">${queue.length} more syllabus${queue.length === 1 ? " is" : "i are"} waiting. Next: ${esc(queue[0].name)} <button type="button" class="link-btn" data-ob="q-next">Read It Now</button></p>` : "";
+    const wait = queue.length ? `<p class="ob-queue mini">${queue.length} more syllab${queue.length === 1 ? "us is" : "i are"} waiting. Next: ${esc(queue[0].name)} <button type="button" class="link-btn" data-ob="q-next">Read It Now</button></p>` : "";
     // Canvas and Brightspace lead (most students' schools use one), the one the school uses first when Studyboard knows it
     const known = lmsKnown(), LP = {canvas: ["cv", "Canvas", "Canvas"], brightspace: ["bs", "D2L", "Brightspace"]};
     const order = known === "brightspace" ? ["brightspace", "canvas"] : ["canvas", "brightspace"];
@@ -70874,9 +70878,14 @@ var SBSC = (() => {
   const CARDS_A_DAY = 150;
 
   const sc = () => { const s = state.settings && state.settings.sc; return s && typeof s === "object" ? s : {}; };
+  // The chests and spins whose prize is already counted, by id (ev's "chest:<day>:<id>" and "spin:<day>:<id>")
+  const usedIds = ev => { const out = new Set(); Object.keys(ev || {}).forEach(k => { const m = /^(?:chest|spin):\d{4}-\d{2}-\d{2}:(.+)$/.exec(k); if (m) out.add(m[1]); }); return out; };
   function setSc(patch){
     const cur = sc(), next = Object.assign({}, cur, patch);
     ["hw", "ev", "own", "evOld", "cd", "chd", "wsw", "wpro"].forEach(k => { if (patch[k]) next[k] = Object.assign({}, cur[k], patch[k]); });
+    // a chest or spin with its prize in ev is used up: never waiting again, even when another device's copy brings it back
+    const used = usedIds(next.ev);
+    ["chq", "wsq"].forEach(k => { if (Array.isArray(next[k])) next[k] = next[k].filter(x => x && !used.has(String(x.id))); });
     // events older than 45 days fold into one total per kind, so the list stays small
     const old = addDays(todayISO(), -45), ev = Object.assign({}, next.ev), fold = Object.assign({}, next.evOld);
     Object.keys(ev).forEach(k => { const m = /^(quiz|pres|chest|spin):(\d{4}-\d{2}-\d{2}):/.exec(k); if (m && m[2] < old) { fold[m[1]] = (Number(fold[m[1]]) || 0) + (Number(ev[k]) || 0); delete ev[k]; } });
@@ -71026,7 +71035,7 @@ var SBSC = (() => {
   };
   const CHEST_CHANCE = {cards: 0.025, quiz: 0.04, focus: 0.25, pres: 0.04}, CHESTS_A_DAY = 4;
   const RIM = {common: "#8A93A3", uncommon: "#15803D", rare: "#2563EB", exotic: "#7C3AED", legendary: "#FACC15"};
-  const pending = () => (Array.isArray(sc().chq) ? sc().chq : []).filter(c => c && CHEST[c.t]);
+  const pending = () => { const l = Array.isArray(sc().chq) ? sc().chq : []; if (!l.length) return []; const used = usedIds(sc().ev); return l.filter(c => c && CHEST[c.t] && !used.has(String(c.id))); };
   function rollChest(kind){
     try {
       // tests can make every roll find one (window.__SB_TEST only)
@@ -71044,7 +71053,17 @@ var SBSC = (() => {
       return c;
     } catch (e) { return null; }
   }
-  const takeChests = () => { const l = pending(); if (l.length) setSc({chq: []}); return l; };
+  // Opened: its credits are added and it stops waiting in the same save (setSc), so closing the app at any moment neither loses it
+  // nor pays it twice. It's written under the day it was found, not today, so two devices opening the same one write the same
+  // line, which counts once. Gives back the ones really added now (not one another tab opened meanwhile).
+  function payChests(list){
+    const used = usedIds(sc().ev), now = list.filter(c => !used.has(String(c.id))); if (!now.length) return now;
+    const old = addDays(todayISO(), -45), day = c => { const d = Number(c.at) > 0 ? dayOf(c.at) : ""; return d >= old && d <= todayISO() ? d : todayISO(); };
+    setSc({ev: Object.fromEntries(now.map(c => [`chest:${day(c)}:${c.id}`, c.c]))}); invalidate();
+    // (the quiet count knows about them; the credits screen that follows adds them up itself: rewardNow)
+    if (seenTotal != null) seenTotal += now.reduce((n, c) => n + (Number(c.c) || 0), 0);
+    return now;
+  }
   // the chest, drawn: a wooden chest with metal bands and a rim in its rarity's colour (lid apart, so it can open)
   function chestSvg(t, small){
     const rim = RIM[t] || RIM.common, id = "ch" + Math.random().toString(36).slice(2, 7);
@@ -71109,7 +71128,8 @@ var SBSC = (() => {
     try { if (o.showPopover && !o.matches(":popover-open")) o.showPopover(); } catch (e) {}
     if (host !== document.body) host.addEventListener("close", function moved(){ host.removeEventListener("close", moved); if (o.isConnected && host.contains(o)) mount(o); });
   }
-  function openChests(list, done){
+  // (onOpen: each chest as it's opened)
+  function openChests(list, onOpen, done){
     try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["chest", "coin", "coinLand", "reward"]); } catch (e) {}
     const still = calm(), o = document.createElement("div");
     o.className = "scr-rw scr-ch" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrChT");
@@ -71130,6 +71150,7 @@ var SBSC = (() => {
     const open = () => {
       if (opened) { i++; if (i < list.length) draw(); else close(); return; }
       opened = true; const c = list[i];
+      onOpen([c]);
       o.classList.add("is-open");
       try { if (typeof sbHaptic === "function") sbHaptic(c.t === "common" ? "tap" : "success", {force: true}); } catch (e) {}
       sfx("chest", {rarity: c.t}); setTimeout(() => coinRun(c.c, Math.min(1200, 400 + c.c * 6)), still ? 300 : 700);
@@ -71142,7 +71163,7 @@ var SBSC = (() => {
     };
     const close = () => { o.classList.add("scr-out"); setTimeout(() => { try { if (o.hidePopover && o.matches(":popover-open")) o.hidePopover(); } catch (e) {} o.remove(); done(); }, still ? 0 : 220); };
     o.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-ch]"); if (b) { if (b.classList.contains("scr-ch-stage") && opened) return; open(); } });
-    o.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); while (i < list.length - 1) i++; opened = true; open(); } if (e.key === "Tab") e.preventDefault(); });
+    o.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); onOpen(list.slice(opened ? i + 1 : i)); while (i < list.length - 1) i++; opened = true; open(); } if (e.key === "Tab") e.preventDefault(); });
     draw();
   }
   // chests left from a session that ended without its screen (closed early): opened the next time things are calm
@@ -71172,7 +71193,7 @@ var SBSC = (() => {
   const gradePct = t => t && t.mark && !t.mark.ex && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
   const weekKey = () => mondayOf(todayISO());
   const spinsLeftThisWeek = () => Math.max(0, SPINS_A_WEEK - (Number((sc().wsw || {})[weekKey()]) || 0));
-  const spinQueue = () => (Array.isArray(sc().wsq) ? sc().wsq : []).filter(x => x && x.id);
+  const spinQueue = () => { const l = Array.isArray(sc().wsq) ? sc().wsq : []; if (!l.length) return []; const used = usedIds(sc().ev); return l.filter(x => x && x.id && !used.has(String(x.id))); };
   let gradesReady = false;
   function checkGrades(){
     if (!gradesReady) return;
@@ -71313,6 +71334,8 @@ var SBSC = (() => {
     setTimeout(() => { const b = o.querySelector(".wh-go"); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 80);
     let state0 = "ready", won = null;
     const spin = () => {
+      // spun in another tab while this one was open: it's used up
+      if (!spinQueue().some(x => x.id === sp.id)) { state0 = "done"; close(false); return; }
       state0 = "spinning";
       // (the tap itself: browsers that wait for one start the sound system here, before the whoosh)
       try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(); } catch (e) {}
@@ -71323,9 +71346,10 @@ var SBSC = (() => {
       const rot = o.querySelector(".wh-rot"); rot.style.transition = still ? "none" : "transform 4.4s cubic-bezier(.12,.78,.18,1)";
       rot.style.transform = `rotate(${turns * 360 - land}deg)`;
       const b = o.querySelector(".wh-go"); b.disabled = true; b.textContent = "Spinning…"; if (!still) o.classList.add("spinning");
-      // the prize is the student's as soon as it's decided (closing the app mid-spin can't lose it)
-      if (won.k === "item") grant(won.id); else { setSc({ev: {[`spin:${todayISO()}:${sp.id}`]: won.n}}); invalidate(); }
-      setSc({wsq: spinQueue().filter(x => x.id !== sp.id)});
+      // the prize is the student's as soon as it's decided (closing the app mid-spin can't lose it), and the spin is used up in the
+      // same save: its line in ev (0 credits for an accessory) keeps it from coming back
+      if (won.k === "item") grant(won.id);
+      setSc({ev: {[`spin:${todayISO()}:${sp.id}`]: won.k === "item" ? 0 : won.n}}); invalidate();
       try { if (typeof sbHaptic === "function") sbHaptic("tap"); } catch (e) {}
       // a click each time the pointer passes a slice, read from the wheel's real turn, so the clicks slow down with it
       if (!still) { sfx("whoosh"); const per = 360 / prizes.length; let last = null, until = performance.now() + 4600;
@@ -71434,7 +71458,7 @@ var SBSC = (() => {
       try { if (typeof sbHaptic === "function") sbHaptic("tap", {force: true}); } catch (e) {}
     }, still ? 0 : at);
   }
-  const rq = []; let rOpen = false, rWait = 0;
+  const rq = []; let rOpen = false, chOpen = false, rWait = 0;
   // What the credits are working toward: the cheapest accessory not owned yet (from the Wardrobe)
   const target = () => { try { const n = window.SBCOMP && SBCOMP.nextFor ? SBCOMP.nextFor() : null; return n ? Object.assign({icon: SBCOMP.propIcon ? SBCOMP.propIcon(n.id) : "", rarity: SBCOMP.rarityOf ? SBCOMP.rarityOf(n.id) : ""}, n) : null; } catch (e) { return null; } };
   // spec: {kind, kick, title, lines: [{t, n, s}], compact, sub}
@@ -71444,14 +71468,15 @@ var SBSC = (() => {
     const al = document.getElementById("alarmDlg");
     // (meanwhile the quiet count waits, so it doesn't take this work's credits as arriving from elsewhere)
     if (al && al.open && !screensOff()) { rWait++; al.addEventListener("close", () => setTimeout(() => { rWait--; reward(spec); }, 300), {once: true}); return; }
-    const ch = spec.compact ? [] : takeChests();
+    // (chests on the screen already are being opened there)
+    const ch = spec.compact || chOpen ? [] : pending();
     if (!ch.length) { rewardNow(spec, []); return; }
-    // the coins are added as the chests are opened (or at once, where the screens aren't shown)
-    const credit = () => { setSc({ev: Object.fromEntries(ch.map(c => [`chest:${todayISO()}:${c.id}`, c.c]))}); invalidate(); };
-    if (screensOff() || document.hidden) { credit(); rewardNow(spec, ch); return; }
+    // the coins are added as the chests are opened (or at once, where the screens aren't shown); one not opened yet keeps waiting
+    if (screensOff() || document.hidden) { rewardNow(spec, payChests(ch)); return; }
     // while chests are being opened nothing else counts or shows (the session's own credits belong on the screen that follows)
-    rOpen = true;
-    openChests(ch, () => { rOpen = false; credit(); rewardNow(spec, ch); });
+    rOpen = chOpen = true;
+    const got = [];
+    openChests(ch, l => { got.push(...payChests(l)); }, () => { rOpen = chOpen = false; rewardNow(spec, got); });
   }
   // sound effects (01-sfx.js): quiet when the effects are off or the app is in the background
   const sfx = (n, o) => { try { if (window.SBSFX) SBSFX.play(n, o); } catch (e) {} };
@@ -71460,12 +71485,13 @@ var SBSC = (() => {
   function rewardNow(spec, ch){
     try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     invalidate();
-    const now = totals().earned, before = seenTotal == null ? now - (spec.lines || []).reduce((a, l) => a + (l.n || 0), 0) : seenTotal;
+    // (the chests' credits were added as they were opened: part of what this screen shows)
+    const chestSum = (ch || []).reduce((a, c) => a + (Number(c.c) || 0), 0);
+    const now = totals().earned, before = seenTotal == null ? now - chestSum - (spec.lines || []).reduce((a, l) => a + (l.n || 0), 0) : seenTotal - chestSum;
     let gained = Math.max(0, now - before);
     seenTotal = now; lastBy = Object.assign({}, totals().by);
     keepHigh();
     const chestLines = (ch || []).map(c => ({t: `${CHEST[c.t].name} Chest`, n: c.c, s: "Found while you studied", chest: c.t}));
-    const chestSum = chestLines.reduce((a, l) => a + l.n, 0);
     const lines = (spec.lines || []).filter(l => l && (l.n != null || l.s));
     // A single line shows what really counted: daily limits can make it less; it's never more than the work itself can earn (a
     // "fill" line, focus minutes or cards, takes what was added up to that most)
@@ -76129,7 +76155,8 @@ var COMP_NECK_OVER = {
     // the Add button stands inside the home bar's space on an iPad: the companion may stand as low as it, so the two line up
     let insB = ins.b;
     // (on a page without the button too, by where it last was: it went up and down between a course's Overview and Grades)
-    if (insB && !phone()) insB = Math.min(insB, Math.max(0, lh - fabRect().bottom - 20));
+    // (not on a phone on its side: the tab bar stands there, and the companion keeps clear of it)
+    if (insB && !phone() && !matchMedia("(max-height:600px)").matches) insB = Math.min(insB, Math.max(0, lh - fabRect().bottom - 20));
     l = Math.max(l, ins.l); t = Math.max(t, ins.t); r = Math.min(r, lw - ins.r); b = Math.min(b, lh - insB);
     // the iOS app's keyboard slides over the page without shrinking it: what it covers comes from the app (sbVisibleH)
     if (!phone() && de.classList.contains("kb-native") && typeof window.sbVisibleH === "function") { const vh = window.sbVisibleH(); if (vh > 100 && vh < b) b = vh; }
@@ -79073,7 +79100,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (id && next.includes(id) && act) { act.motion("bounce"); spawnFx("sparkle", 2); }
       return true;
     }
-    if (a === "comp-set") { const st = SET_BY[el.dataset.set]; if (!st) return true;
+    // a Signature Set's tile (the companion's own switches are comp-set too, with a data-key: further down)
+    if (a === "comp-set" && !el.dataset.key) { const st = SET_BY[el.dataset.set]; if (!st) return true;
       if (!setOwned(st)) { buySet(st); return true; }
       const c = current(); wearSet(st, !!c && st.pieces.every(id => wearOf(c).includes(id))); return true; }
     if (a === "comp-buy-c") { compBuy(el.dataset.id); return true; }
@@ -80508,6 +80536,10 @@ Use dates and refs exactly as listed. Don't invent refs that aren't listed.`;
     const SAT = satExam(t); if (SAT) t = t.replace(/\bSAT\b/.test(t) ? /\bSAT\b/ : /\bsat\b/i, "\u0001");
     if ((m = cut(/\s(?:(?:at|by|@)\s*)?(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)(?=\W)/i))) { let h = Number(m[1]) % 12; if (/^p/i.test(m[3])) h += 12; time = String(h).padStart(2, "0") + ":" + (m[2] || "00"); }
     if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(today|tonight)(?=\W)/i))) due = today;
+    // "the day after tomorrow", "a week from friday": before the plain day words in them, which would be read alone
+    else if (cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(?:the\s+)?day after tomorrow(?=\W)/i)) due = addDays(today, 2);
+    else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(a|one|two)\s+weeks?\s+from\s+(?:(?:this|next)\s+)?(today|tomorrow|(?:sun|mon|tues|wednes|thurs|fri|satur)day)(?=\W)/i))) {
+      const b = m[2].toLowerCase(), w = WD.indexOf(b), k = b === "today" ? 0 : b === "tomorrow" ? 1 : (w - new Date(today + "T12:00:00").getDay() + 7) % 7 || 7; due = addDays(today, k + (/^two/i.test(m[1]) ? 14 : 7)); }
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(tomorrow)(?=\W)/i))) due = addDays(today, 1);
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?next week(?=\W)/i))) due = addDays(today, 7);
     else if ((m = cut(/\s(?:due\s+|by\s+|on\s+|for\s+)?(?:(this|next)\s+)?(sun|mon|tues?|wed(?:nes)?|thu(?:rs?)?|fri|sat(?:ur)?)(?:day)?(?=\W)/i))) {
@@ -84567,7 +84599,7 @@ Examples:
     const w = String(q || "").toLowerCase(), TR = window.SBTRUTH;
     const pool = tasksArr().filter(t => anyStatus || t.status !== "done");
     const exM = /\b(?:except|but not|other than|besides|apart from|not including)\s+(?:for\s+)?(?:the\s+|my\s+)?(.+?)\s*[.!]*$/.exec(w);
-    const drop = L => { if (!exM) return L; const xs = exM[1].split(/\s*(?:,|\band\b|&(?!p))\s*/).map(s => taskOf0(s, chat, true)).filter(Boolean); return L.filter(t => !xs.some(x => x.id === t.id)); };
+    const drop = L => { if (!exM) return L; const xs = exM[1].split(/\s*(?:,|\band\b|&(?!p))\s*/).map(s => taskOf0(s, chat, anyStatus) || taskOf0(s, chat, true)).filter(Boolean); return L.filter(t => !xs.some(x => x.id === t.id)); };
     const lastA = ((chat && chat.msgs) || []).filter(x => x.a).slice(-1)[0], txt = lastA ? String(lastA.a.answer || "").toLowerCase() : "";
     const listed = txt ? pool.map(t => ({t, i: txt.indexOf(String(t.title || "").toLowerCase())})).filter(x => x.i >= 0 && x.t.title).sort((a, b) => a.i - b.i).map(x => x.t) : [];
     const NW = {two: 2, three: 3, four: 4, five: 5, "2": 2, "3": 3, "4": 4, "5": 5};
@@ -84683,6 +84715,14 @@ Examples:
       if (t && Number(t[1]) >= 1 && Number(t[1]) <= 12) { let h = Number(t[1]); if (h <= 7) h += 12; time = pad2(h) + ":" + (t[2] || "00"); } }
     return {date, time, end};
   }
+  // "push everything due friday back a week": the day says which tasks, and the move is counted from it (they were "moved" to the same
+  // Friday). Only when that's the one day in the words
+  const DAYW = "(?:today|tonight|tomorrow|tmrw|(?:this |next )?(?:mon|tues?|wed|thu|thurs?|fri|sat|sun)(?:day|nesday|rsday|urday)?|(?:this|next) week(?:end)?|(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\\.? \\d{1,2}(?:st|nd|rd|th)?)";
+  const dueNamed = q => { const re = new RegExp("\\bdue (?:on |by )?" + DAYW + "\\b", "i"), s = String(q || ""); if (!re.test(s)) return false; const rest = s.replace(re, " ");
+    return !new RegExp("\\b" + DAYW + "\\b|\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{1,2}/\\d{1,2}\\b", "i").test(rest) && /(?<!\bin )\b(?:a|an|one|two|three|four|five|six|seven|\d{1,2}) (?:days?|weeks?)\b(?! from)/i.test(rest); };
+  // the day it goes to, when another day names what's moved ("the A&P thing on thursday is now friday", "move everything due friday to
+  // monday"); null when the words don't end in one
+  const goesTo = q => { const m = /\b(?:is now|are now|now|moved to|pushed to|changed to|to|until|till|instead(?:\s+on)?)\s+((?:the\s+|next\s+|this\s+)?(?:today|tonight|tomorrow|tmrw|mon|tues?|wed|thu|thurs|fri|sat|sun|\w+day|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b[^.?!]*)$/i.exec(q), w = m ? whenOf(`move it to ${m[1]}`, {}) : null; return w && (w.date || w.time) ? w : null; };
   // Anything in Studyboard by its name: decks, quizzes, notes, boards, events, courses, files (and tasks), best match first
   function itemsOf(kind){
     const out = [], L = (k, id, name, extra) => out.push(Object.assign({kind: k, id, name: String(name || "")}, extra || {}));
@@ -84756,8 +84796,9 @@ Examples:
         // ("an hour longer", "30 min shorter", "extend it by an hour": the length changes by that; "make it 30 min", "2 hours long",
         // "shorten it to an hour": the length is that)
         const by = /\b(longer|shorter|more|less|extra|extend(?:ed)? (?:it |that )?by|by)\b/.test(lw) && !/\b(?:to|long)\s*$|\bto\s+(?:\d|a\b|an\b|one|two|three|half)/.test(lw);
-        if (a != null && mins) { let end = !by ? a + mins : (b != null ? b : a + 60) + (/\b(shorter|less|shorten)\b/.test(lw) ? -mins : mins);
-          end = Math.max(a + 5, Math.min(23 * 60 + 59, end)); const to = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+        if (a != null && mins) { let end = !by ? a + mins : (b != null ? (b <= a ? b + 1440 : b) : a + 60) + (/\b(shorter|less|shorten)\b/.test(lw) ? -mins : mins);
+          // (one that ends after midnight ends the next morning: 10 PM to 1 AM is 3 hours)
+          end = Math.max(a + 5, Math.min(a + 1435, end)) % 1440; const to = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
           const ch = A.check({ref: "X", field: "to", value: to}, new Map([["X", ref]]));
           if (ch) { applyChanges(A.build([ch]), `Changed the end time`); render(); return say(`${x.name} now ends at ${fmtTime(to)}.`); } } }
       const field = ({task: {notes: "notes", note: "notes", description: "notes"}, event: {where: "where", location: "where", place: "where", room: "where", start: "from", time: "from", end: "to", notes: "notes", date: "date", title: "title", name: "title"}, course: {instructor: "instructor", teacher: "instructor", professor: "instructor", prof: "instructor", room: "room", where: "room", location: "room", place: "room", building: "room", classroom: "room", code: "code", name: "name", title: "name", color: "color", colour: "color"}, note: {text: "text", words: "text"}, deck: {name: "name"}, quiz: {title: "title", name: "title"}, file: {name: "name"}}[x.kind] || {})[f] || f;
@@ -84839,7 +84880,11 @@ Examples:
         const delta = (/^(earlier|sooner|before|up|forward|ahead)$/.test(dir) ? -1 : 1) * k;
         if (k >= 1440 && next) return moveOne(addDays(next.date, Math.round(delta / 1440)), "");
         if (k >= 1440) { const dt = new Date(ev.date + "T12:00:00"); dt.setDate(dt.getDate() + Math.round(delta / 1440)); n.date = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; }   // the local date (noon here is the day before in UTC, in New Zealand's summer)
-        else if (ev.start) { const st = mins(ev.start) + delta; n.start = hhmm(st); if (ev.end) n.end = hhmm(mins(ev.end) + delta); }
+        else if (ev.start) { const st = mins(ev.start) + delta, dd = Math.floor(st / 1440);
+          // past midnight it's on the next day (or the day before)
+          if (dd && next) return moveOne(addDays(next.date, dd), hhmm(st));
+          if (dd) { n.date = addDays(ev.date, dd); if (n.endDate) n.endDate = addDays(n.endDate, dd); }
+          n.start = hhmm(st); if (ev.end) n.end = hhmm(mins(ev.end) + delta); }
         else return say(`${ev.title} doesn't have a time yet. What time should it be?`);
         applyChanges([{kind: "event", id: ev.id, after: normEvent(n)}], `${ev.title} moved`); render();
         const k2 = state.events[ev.id]; return say(`Moved ${ev.title} to ${fmtDate(k2.date)}${k2.start ? ` at ${fmtTime(k2.start)}` : ""}.`); } }
@@ -85006,15 +85051,24 @@ Examples:
     return (((r && r.data) || {}).cards || []).map(c => ({front: String(c.front || "").trim(), back: String(c.back || "").trim()})).filter(c => c.front.length > 3 && c.back.length > 1 && !seen.has(c.front.toLowerCase()) && seen.add(c.front.toLowerCase())).slice(0, n);
   }
   function deckSay(answer, extra){ return Object.assign({answer, sources: [], followUps: [], actions: []}, extra || {}); }
-  function putCards(dk, cards, name, courseId){
+  // (a card with an id is one moved from another deck: it goes as it is, with how well it's known)
+  // o.drop: cards of this deck these ones take the place of; o.also: a change to another deck that belongs to the same step (the deck
+  // the cards were moved out of), so one Undo puts all of it back; o.label: what the step is called
+  function putCards(dk, cards, name, courseId, o){
+    o = o || {};
     const d = dk ? JSON.parse(JSON.stringify(dk)) : normDeck({id: uid(), created: Date.now(), name: String(name || "Study cards").slice(0, 80), courseId: courseId || ""});
-    d.cards = d.cards || []; const have = new Set(d.cards.map(c => String(c.front).toLowerCase()));
-    const add = cards.filter(c => !have.has(c.front.toLowerCase())).map(c => ({id: uid(), front: c.front, back: c.back, box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: !c.mine, src: c.mine ? "your notes" : ""}));
-    d.cards = d.cards.concat(add); d.updated = Date.now(); saveDeck(d, `Added ${add.length} card${add.length === 1 ? "" : "s"} to ${d.name}`);
+    d.cards = (d.cards || []).filter(c => !(o.drop || []).includes(c.id)); const have = new Set(d.cards.map(c => String(c.front).toLowerCase()));
+    const add = cards.filter(c => !have.has(c.front.toLowerCase())).map(c => c.id ? clone(c) : ({id: uid(), front: c.front, back: c.back, box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: !c.mine, src: c.mine ? "your notes" : ""}));
+    if (!add.length && !(o.also || []).length) return {d: dk || d, add}; // (nothing new: nothing changed, and the cards to swap out stay)
+    d.cards = d.cards.concat(add); d.updated = Date.now();
+    applyChanges([{kind: "deck", id: d.id, after: d}].concat(o.also || []), o.label || `Added ${add.length} card${add.length === 1 ? "" : "s"} to ${d.name}`);
     return {d, add};
   }
+  // right after cards were made: more of them ("5 more", "make it 8", "some more"), or the same ones harder or with examples
+  const MORECARDS = /\b(?:make it|make that|do|give me|add|another|actually)\s+(\d{1,2})\b|\b(\d{1,2})\s+more\b|^\s*(?:(?:give me|make|add)\s+)?(more|a few more|some more)\b/;
+  const HARDCARDS = /\b(harder|tougher|more difficult|more detailed|more detail|longer|in more depth|with (an? )?(clinical )?examples?|add (an? )?examples?)\b/;
   async function cardsAct(q, chat, last){
-    const w = String(q || "").toLowerCase().trim(), today = todayISO(), all = decksArr();
+    const w = String(q || "").toLowerCase().trim(), today = todayISO(), all = deckListArr(); // (the decks the app shows: not one that only holds a quiz)
     const dueOf = d => (d.cards || []).filter(c => c.due && c.due <= today).length, newOf = d => (d.cards || []).filter(c => !c.due && !c.seen).length;
     const named = () => { let best = null, bs = 0; all.forEach(d => { const ws = (String(d.name).toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(x => !/^(deck|cards|flashcards|terms|set|nursing|study)$/.test(x)); const s = ws.filter(x => new RegExp(`\\b${x.replace(/&/g, "\\&")}`).test(w)).length; if (s > bs) { bs = s; best = d; } }); return best; };
     // how to, not a deck called "How Do I"
@@ -85056,24 +85110,25 @@ Examples:
     const lc = last && last.a && last.a.cardsMade;
     if (lc && state.decks[lc.deck]) {
       const dk0 = state.decks[lc.deck];
-      const mv = /\b(put|move|add|send|copy|save)\s+(them|those|these|it|the cards|that)\b[^.?!]*?\b(?:to|in|into)\s+(?:my\s+|the\s+)?(.+?)(?:\s+(?:deck|set|flashcards))?\s*[.!]*$/.exec(w) || /\b(?:put|move|add)\s+(?:them|those|these)\s+in\s+(?:a\s+)?new\s+deck\s+(?:called|named)\s+(.+?)\s*[.!]*$/.exec(w);
+      // ("a new deck called X" first: the other pattern matches it too, and named the deck "A New Deck Called X")
+      const mv = /\b(?:put|move|add|send|copy|save)\s+(?:them|those|these|it|the cards|that)\s+(?:to|in|into)\s+(?:a\s+)?new\s+deck\s+(?:called|named)\s+(.+?)\s*[.!]*$/.exec(w) || /\b(put|move|add|send|copy|save)\s+(them|those|these|it|the cards|that)\b[^.?!]*?\b(?:to|in|into)\s+(?:my\s+|the\s+)?(.+?)(?:\s+(?:deck|set|flashcards))?\s*[.!]*$/.exec(w);
       if (mv) { const target = (mv[3] || mv[1] || "").trim(), nd = /\bnew deck\b/.test(w) ? null : deckNamed(target);
         if (nd && nd.id === dk0.id) return deckSay(`They're already in ${dk0.name}.`);
-        const moved = (dk0.cards || []).filter(c => lc.ids.includes(c.id)).map(c => ({front: c.front, back: c.back, mine: c.src === "your notes"}));
-        const r = putCards(nd, moved, nd ? "" : target.replace(/\b\w/g, x => x.toUpperCase()), dk0.courseId);
-        const rest = (dk0.cards || []).filter(c => !lc.ids.includes(c.id));
-        if (!rest.length && lc.made) applyChanges([{kind: "deck", id: dk0.id, after: null}], null); else { const k = JSON.parse(JSON.stringify(dk0)); k.cards = rest; saveDeck(k, null); }
+        const moved = (dk0.cards || []).filter(c => lc.ids.includes(c.id));
+        const rest = (dk0.cards || []).filter(c => !lc.ids.includes(c.id)), k = JSON.parse(JSON.stringify(dk0)); k.cards = rest; k.updated = Date.now();
+        const nn = `${moved.length} card${moved.length === 1 ? "" : "s"}`, to = nd ? nd.name : target.replace(/\b\w/g, x => x.toUpperCase());
+        const r = putCards(nd, moved, nd ? "" : to, dk0.courseId, {also: [{kind: "deck", id: dk0.id, after: !rest.length && lc.made ? null : k}], label: `Moved ${nn} to ${to}`});
         return deckSay(`Moved ${moved.length} card${moved.length === 1 ? "" : "s"} to ${r.d.name}. Say "undo" to take it back.`, {ref: {kind: "deck", id: r.d.id}, cardsMade: {deck: r.d.id, ids: r.add.map(c => c.id), src: lc.src, topic: lc.topic}}); }
-      const nm = /\b(?:make it|make that|do|give me|add|another|actually)\s+(\d{1,2})\b|\b(\d{1,2})\s+more\b|^\s*(more|a few more|some more)\b/.exec(w);
-      const harder = /\b(harder|tougher|more difficult|more detailed|more detail|longer|in more depth|with (an? )?(clinical )?examples?|add (an? )?examples?)\b/.test(w);
+      const nm = MORECARDS.exec(w), harder = HARDCARDS.test(w);
       if (nm || harder) {
-        const want = nm && (nm[1] || nm[2]) ? Number(nm[1] || nm[2]) : 3, extra = nm && nm[1] ? Math.max(0, want - lc.ids.length) : want;
+        const want = nm && (nm[1] || nm[2]) ? Number(nm[1] || nm[2]) : 3;
+        // ("make it 8" is eight in all; "add 5 more", "give me 5 more" and "another 5" are five on top of these)
+        const extra = nm && nm[1] && !/\bmore\b|\b(?:add|another)\s+\d/.test(w) ? Math.max(0, want - lc.ids.length) : want;
         const style = /\bexample/.test(w) ? "add a short clinical example to each back" : harder ? "make them harder: ask about how and why, not just definitions" : "";
         const cards = await aiCards(lc.src || "", lc.topic || dk0.name, harder ? lc.ids.length || 5 : Math.max(1, extra), style + (harder ? "" : `; don't repeat these: ${(dk0.cards || []).map(c => c.front).slice(-12).join(" | ")}`));
         if (!cards.length) return deckSay("I couldn't write those cards just now. Try again in a moment.");
-        let d1 = JSON.parse(JSON.stringify(dk0)); if (harder) d1.cards = (d1.cards || []).filter(c => !lc.ids.includes(c.id));
-        if (harder) { d1.updated = Date.now(); saveDeck(d1, null); }
-        const r = putCards(state.decks[dk0.id], cards, "", dk0.courseId);
+        // (the old cards go only when there are new ones for them, in the same step, so Undo brings them back)
+        const r = putCards(state.decks[dk0.id], cards, "", dk0.courseId, harder ? {drop: lc.ids, label: `Swapped cards in ${dk0.name}`} : null);
         if (!r.add.length) return deckSay(`I couldn't come up with new cards that aren't already in ${r.d.name}. Name a part of the topic to add cards on.`, {ref: {kind: "deck", id: r.d.id}});
         return deckSay(`${harder ? `Swapped in ${r.add.length} ${/\bexample/.test(w) ? "cards with examples" : "harder cards"}` : `Added ${r.add.length} more`} in ${r.d.name}: ${r.add.slice(0, 3).map(c => c.front).join(" · ")}${r.add.length > 3 ? " …" : ""}. Say "undo" to take ${r.add.length === 1 ? "it" : "them"} back.`, {ref: {kind: "deck", id: r.d.id}, cardsMade: {deck: r.d.id, ids: (harder ? [] : lc.ids).concat(r.add.map(c => c.id)), src: lc.src, topic: lc.topic}});
       }
@@ -85116,7 +85171,7 @@ Examples:
     if (!cards.length) return null;
     const head = note ? String(note.text).split("\n")[0].trim().replace(/^#+\s*/, "") : "";
     const name = newName || (target ? "" : (head && head.length <= 40 ? head : topicTitle(topic, q)) || "Study cards");
-    const ex = !target && !newName && name ? (all.find(d => String(d.name).toLowerCase() === name.toLowerCase()) || null) : null;
+    const ex = !target && !newName && name ? (decksArr().find(d => String(d.name).toLowerCase() === name.toLowerCase()) || null) : null;
     const r = putCards(target || ex, cards, name, note ? note.courseId : "");
     if (!r.add.length) return deckSay(`${r.d.name} already has cards on all of those.`, {ref: {kind: "deck", id: r.d.id}});
     return deckSay(`Made ${r.add.length} card${r.add.length === 1 ? "" : "s"} in ${r.d.name}${note ? ` from your note "${head.slice(0, 40)}"` : fromLast ? " from that answer" : ""}: ${r.add.slice(0, 3).map(c => c.front).join(" · ")}${r.add.length > 3 ? " …" : ""}. Say "undo" to take ${r.add.length === 1 ? "it" : "them"} back.`,
@@ -85243,7 +85298,7 @@ Examples:
   // a deck's name without the words around it: "WWI for it", "Heart call it Heart 2 then" (an answer joined to the question) are "WWI", "Heart 2"
   // a deck named after the topic: "causes of WWI" is "Causes WWI" (not "Causes Wwi"), "can u make cards on nationalism" is "Nationalism"
   const topicTitle = (topic, q) => String(topic || "").split(/\s+/).filter(x => x && !/^(u|ur|pls|plz|me|some|cards?|flashcards?)$/i.test(x))
-    .map(x => { const o = (String(q || "").match(new RegExp("\b" + x.replace(/[^a-z0-9&]/gi, "") + "\b", "i")) || [])[0]; return o && o === o.toUpperCase() && /[A-Z]/.test(o) ? o : x.charAt(0).toUpperCase() + x.slice(1); })
+    .map(x => { const o = (String(q || "").match(new RegExp("\\b" + x.replace(/[^a-z0-9&]/gi, "") + "\\b", "i")) || [])[0]; return o && o === o.toUpperCase() && /[A-Z]/.test(o) ? o : x.charAt(0).toUpperCase() + x.slice(1); })
     .join(" ").slice(0, 40);
   const deckNameClean = s => String(s || "").replace(/^.*?\b(?:call(?:ed)? it|name(?:d)? it|call(?:ed)?|named|titled)\s+/i, "").replace(/(?:\s+(?:for (?:it|that|this|them|those)|then|instead|please|pls|thanks|thx|now))+\s*[.!?]*$/i, "").replace(/^["“']|["”']$/g, "").replace(/^(the|my|a|an)\s+/i, "").trim();
   /* A short follow-up to something the companion just wore or a mode it just switched, said as the request it is (E2B round 3: "the
@@ -85281,6 +85336,9 @@ Examples:
     }
     return "";
   }
+  // cards about what they named: its first letters at the start of a word ("projection" finds "projective"), a short one ("id") only as
+  // the whole word, never inside another ("id" took "avoid" and "individual" cards too)
+  const aboutRe = t => { const k = String(t || "").toLowerCase().trim(), e = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return new RegExp("(?:^|[^a-z0-9])" + (k.length <= 4 ? e(k) + "s?(?![a-z0-9])" : e(k.slice(0, 5))), "i"); };
   function deckFollow(q, last){
     const R = last && last.a && (last.a.ref && last.a.ref.kind === "deck" ? last.a.ref.id : last.a.card && last.a.card.deck), dk = R && state.decks[R];
     if (!dk || dk.archived) return null;
@@ -85299,14 +85357,14 @@ Examples:
       return out(`Done: ${dk.name} now has the first ${N} card${N === 1 ? "" : "s"}:\n${d.cards.map(c => `- ${c.front}`).join("\n")}\nSay "undo" to bring the others back.`);
     }
     if ((m = /\b(?:remove|delete|drop|take out|get rid of)\b[^.?!]*\b(?:card|one|ones)\b[^.?!]*\b(?:about|on|for)\s+(?:the\s+)?(.+?)\s*[.!?]*$/.exec(w))) {
-      const k = m[1].slice(0, 5), d = clone(dk), before = d.cards.length; d.cards = d.cards.filter(c => !(String(c.front) + " " + String(c.back)).toLowerCase().includes(k));
+      const k = aboutRe(m[1]), d = clone(dk), before = d.cards.length; d.cards = d.cards.filter(c => !k.test(String(c.front) + " " + String(c.back)));
       if (d.cards.length === before) return out(`I couldn't find a card about ${m[1]} in ${dk.name}.`);
       d.updated = Date.now(); saveDeck(d, `Removed ${before - d.cards.length} from ${dk.name}`); return out(`Removed ${before - d.cards.length} card${before - d.cards.length === 1 ? "" : "s"} about ${m[1]} from ${dk.name}. Say "undo" to put it back.`);
     }
     if ((m = /\b(?:add|make|write|put|include|throw in)\b[^.?!]*\b(?:one|another|a card|card|cards|more)\b[^.?!]*\b(?:about|on|for)\s+(?:the\s+)?(.+?)\s*[.!?]*$/.exec(w))) {
-      const topic = m[1].replace(/\b(too|as well|please|pls)\b/g, "").trim(), k = topic.slice(0, 5);
+      const topic = m[1].replace(/\b(too|as well|please|pls)\b/g, "").trim(), k = aboutRe(topic);
       const TL = /^\s*[-•*]?\s*([A-Z][^:\n]{1,50}?)\s*:\s+(.{6,})$/;
-      const hit = notesArr().filter(n => n && !n.archived && n.text).flatMap(n => String(n.text).split("\n")).map(l => TL.exec(l.trim())).filter(Boolean).find(x => x[1].toLowerCase().includes(k));
+      const hit = notesArr().filter(n => n && !n.archived && n.text).flatMap(n => String(n.text).split("\n")).map(l => TL.exec(l.trim())).filter(Boolean).find(x => k.test(x[1]));
       if (!hit) return null;
       const t = hit[1].trim(), d = clone(dk); d.cards.push({id: uid(), front: t.split(/\s+/).length <= 3 && !/[()]/.test(t) ? `What is ${t}?` : `${t}?`, back: hit[2].trim(), box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: false, src: "your notes"}); d.updated = Date.now();
       saveDeck(d, `Added a card to ${dk.name}`);
@@ -85655,10 +85713,11 @@ Careful, these are easy to mix up:
         if (L && !L.length) return say("I couldn't find any open tasks that match that, so I didn't change anything.");
         if (L && L.length >= 1) {
           const ww = String(q).toLowerCase(), pr = d.priority || (/\burgent\b/.test(ww) ? "urgent" : /\blow\b/.test(ww) ? "low" : /\b(medium|med|normal)\b/.test(ww) ? "med" : /\b(high|important|priority)\b/.test(ww) ? "high" : "");
-          const wh = it === "move_task" ? whenOf(q, d) : null, cc = it === "task_course" ? courseOfName(d.course) : null;
+          const wh = it === "move_task" ? goesTo(q) || whenOf(q, d) : null; if (wh && dueNamed(q)) wh.date = "";
+          const cc = it === "task_course" ? courseOfName(d.course) : null;
           const rel = it === "move_task" && !wh.date ? /\b(?:by\s+|for\s+|back\s+)?(a|an|one|two|three|four|five|six|seven|\d{1,2})\s+(day|days|week|weeks)\b/i.exec(q) : null;
-          if (it === "set_priority" && !pr) return say(`What priority should those ${L.length} have: urgent, high, medium or low?`);
-          if (it === "move_task" && !wh.date && !wh.time && !rel) return say(`When should those ${L.length} be due? For example: move them to Friday.`);
+          if (it === "set_priority" && !pr) return say(`What priority should ${L.length === 1 ? L[0].title : `those ${L.length}`} have: urgent, high, medium or low?`);
+          if (it === "move_task" && !wh.date && !wh.time && !rel) return say(`When should ${L.length === 1 ? L[0].title : `those ${L.length}`} be due? For example: move ${L.length === 1 ? "it" : "them"} to Friday.`);
           if (it === "task_course" && !cc) return say("Which course should they be in?");
           const ch = [];
           L.forEach(t => { const n = clone(t);
@@ -85671,7 +85730,7 @@ Careful, these are easy to mix up:
             ch.push({kind: "task", id: t.id, after: n}); });
           if (!ch.length) return say(it === "mark_done" ? "Those are already done." : "Nothing needed changing.");
           const names = ch.map(c => state.tasks[c.id].title), what = {mark_done: "marked done", mark_not_done: "moved back to To Do", mark_in_progress: "moved to In Progress", set_priority: `set to ${({urgent: "urgent", high: "high", med: "medium", low: "low"})[pr]} priority`, task_course: cc ? `moved to ${courseLabel(cc)}` : "", move_task: wh && wh.date ? `moved to ${fmtDate(wh.date)}` : "moved"}[it];
-          applyChanges(ch, `${ch.length} tasks ${what}`);
+          applyChanges(ch, `${ch.length} task${ch.length === 1 ? "" : "s"} ${what}`);
           return say(`Done: ${names.join(", ")} ${ch.length === 1 ? "was" : "were"} ${what}.`);
         }
       }
@@ -85699,14 +85758,13 @@ Careful, these are easy to mix up:
       else if (it === "mark_in_progress") { setTaskStatus(n, "doing"); label = `${t.title} moved to In Progress`; }
       else if (it === "move_task") {
         // the day it goes to, not the day that names it ("the A&P thing on thursday is now friday", "move the friday quiz to monday")
-        const tail = /\b(?:is now|are now|now|moved to|pushed to|changed to|to|until|till|instead(?:\s+on)?)\s+((?:the\s+|next\s+|this\s+)?(?:today|tonight|tomorrow|tmrw|mon|tues?|wed|thu|thurs|fri|sat|sun|\w+day|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b[^.?!]*)$/i.exec(q);
-        const w0 = tail ? whenOf(`move it to ${tail[1]}`, {}) : null, w = w0 && (w0.date || w0.time) ? w0 : whenOf(q, d);
+        const w = goesTo(q) || whenOf(q, d);
         // "bump it by 2 days", "postpone one day", "push it back a week": counted from when it's due now
         // ("got moved up a day", "push it back a week": counted from its due date even when a date was filled in for it, unless the
         // words name a day of their own; "in 3 days" is from today, so it isn't one of these)
         const REL = /(?<!\bin\s)(?<!\bin\s\s)\b(?:by\s+|for\s+|back\s+|up\s+|forward\s+)?(a|an|one|two|three|four|five|six|seven|\d{1,2})\s+(day|days|week|weeks)\b(?!\s+(?:from now|from today))/i;
         const OWN = /\b(today|tonight|tomorrow|tmrw|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu|thurs|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b|\bin\s+(?:\d{1,2}|a|an|one|two|three)\s+(?:days?|weeks?)\b/i;
-        if (t.due && REL.test(q) && !OWN.test(q) && /\b(up|back|forward|earlier|later|sooner|by|push(?:ed)?|bump(?:ed)?|postpone[d]?|delay(?:ed)?|extend(?:ed)?|moved?)\b/i.test(q)) w.date = "";
+        if (t.due && REL.test(q) && (!OWN.test(q) || dueNamed(q)) && /\b(up|back|forward|earlier|later|sooner|by|push(?:ed)?|bump(?:ed)?|postpone[d]?|delay(?:ed)?|extend(?:ed)?|moved?)\b/i.test(q)) w.date = "";
         if (!w.date && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, m2 = REL.exec(q);
           if (m2) { const n0 = NW[m2[1].toLowerCase()] || Number(m2[1]), days = /week/i.test(m2[2]) ? n0 * 7 : n0, x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -days : days)); w.date = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } }
         if (!w.date && !w.time) return say(`When should ${t.title} be due? For example: move it to Friday.`); if (w.date) { n.due = w.date; if (n.start && n.start > n.due) n.start = n.due; } if (w.time) n.time = w.time; label = `${t.title} moved to ${w.date ? fmtDate(w.date) : ""}${w.time ? (w.date ? " at " : "") + fmtTime(w.time) : ""}`; }
@@ -86332,7 +86390,10 @@ ANSWERING
       const more0 = !fix && !att.length ? /^\s*(?:(?:can|could) you\s+|please\s+)?((?:be )?more detail(?:ed|s)?|go (?:into )?more (?:detail|depth)|in more detail|more depth|elaborate|expand(?: on (?:that|it))?|explain (?:that |it )?(?:more|further|better|again|simpler|more simply)|tell me more|say more|keep going|go on|continue|simpler|more simply|(?:make it |explain it )?simpler|dumb it down|(?:give (?:me )?)?an? (?:example|analogy)|shorter|(?:make it )?shorter|in short|tl;?dr|summari[sz]e (?:that|it)|why\??|how so\??|what do you mean\??)\s*(?:please)?[.!?]*\s*$/i.exec(q) : null;
       // any short message that only asks for the last answer another way ("a more detailed explanation", "give the full long detailed
       // version", "can you make it way simpler", "bullet points please", "shorter"), however it's worded: no topic words of its own
-      const more = more0 || (!fix && !att.length ? styleAsk(q) : null);
+      // (right after cards were made, "some more", "give me 5 more" and "more detailed" are about the cards: they were taken as "explain
+      // that in detail", which got the note about Studyboard AI Pro and no cards)
+      const cardsJust = (((c.msgs || []).filter(x => x.q && x.a && !x.err).slice(-1)[0] || {}).a || {}).cardsMade, lq = q.toLowerCase();
+      const more = !CL && cardsJust && state.decks[cardsJust.deck] && (MORECARDS.test(lq) || HARDCARDS.test(lq)) ? null : more0 || (!fix && !att.length ? styleAsk(q) : null);
       const prevQ0 = fix || more ? (x => x ? (x.ask || x.q) : "")((c.msgs || []).filter(x => x.q && x.a).slice(-1)[0]).replace(/^(Explain in detail|Explain simply|In two or three sentences|Give an example of|Explain step by step):\s*/i, "") : "";
       const qFix = fix && prevQ0 ? `${prevQ0.replace(/[?!.]+\s*$/, "")} (${fix[1]})?` : more && prevQ0 ? `${/simpl|dumb/i.test(more[1]) ? "Explain simply: " : /short|tl|summar|in short/i.test(more[1]) ? "In two or three sentences: " : /example|analogy/i.test(more[1]) ? "Give an example of: " : /step|bullet|list|points/i.test(more[1]) ? "Explain step by step: " : "Explain in detail: "}${prevQ0.replace(/[?!.]+\s*$/, "")}` : "";
       // Follow-ups, read against the last turn (no AI step, so they stay quick; a message that stands on its own is left alone):
@@ -87069,7 +87130,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
   async function runAction(el){
     const chats = rd(), c = chats.find(x => x.id === T.id), m = c && c.msgs.find(x => String(x.at) === el.dataset.m), a = m && m.a && m.a.actions && m.a.actions[Number(el.dataset.i)];
     if (!a || a.done) return;
-    const course = findCourse(a.course), mark = txt => { a.done = txt; wr(chats); draw(); };
+    const course = findCourse(a.course), mark = txt => { a.done = txt;
+      // (saved into the chats as they are now: making cards can take a minute, and what was asked and answered meanwhile was lost)
+      const all = rd(), c1 = all.find(x => x.id === c.id), m1 = c1 && c1.msgs.find(x => String(x.at) === String(m.at)), a1 = m1 && m1.a && m1.a.actions && m1.a.actions[Number(el.dataset.i)];
+      if (a1) { a1.done = txt; if (a.deckId) a1.deckId = a.deckId; wr(all); } draw(); };
     try {
       if (a.type === "open_notes") { ui.tab = "notes"; render(); window.scrollTo(0, 0); return; }
       if (a.type === "note") {
@@ -88850,6 +88914,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   }
   // A checkout that's open in another tab: {pack, credits, url, at, from}. The Credits sheet shows it until the credits arrive.
   let pending = null, added = null;
+  // "300 Bucks added" is said once: closed any way (Done, X, Escape, a tap outside), the sheet sells packs again the next time
+  dlg.addEventListener("close", () => { added = null; });
   async function buyPack(id, btn){
     if (nativeBucks()) return buyStorePack(id, btn);
     if (!planOk() || !PLAN.checkoutCall) return;
@@ -89203,8 +89269,8 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function resultsHtml(q){
     const words = q.toLowerCase().split(/\s+/).filter(Boolean), hit = t => words.every(w => t.includes(w));
     const out = [];
-    [["skin", LIST.skin()], ["sticker", LIST.sticker()], ["card", LIST.card()], ["pin", LIST.pin()], ["note", NOTE_SHAPES]].forEach(([kind, list]) => list.forEach(x => {
-      const text = [x.name, x.desc, x.group, x.theme && (SKINS.find(s => s.id === x.theme) || {}).name, kind === "comp" ? "companion" : kind === "sticker" ? "stickers" : kind === "card" ? "flashcard" : kind].join(" ").toLowerCase();
+    [["skin", LIST.skin()], ["sticker", LIST.sticker()], ["card", LIST.card()], ["pin", LIST.pin()], ["note", NOTE_SHAPES], ["comp", LIST.comp().filter(c => c.theme === "plain" || shown(c))]].forEach(([kind, list]) => list.forEach(x => {
+      const text = [x.name, x.desc, x.group, x.theme && (SKINS.find(s => s.id === x.theme) || {}).name, kind === "comp" ? "companion " + (x.kind || "") : kind === "sticker" ? "stickers" : kind === "card" ? "flashcard" : kind].join(" ").toLowerCase();
       if (hit(text)) out.push([kind, x.id]);
     }));
     setList().forEach(x => { const text = [x.name, x.blurb, x.cat, x.pieces.join(" "), x.skins.map(th => (SKINS.find(s => s.id === th) || {}).name).join(" "), "set signature sets companion outfit accessories"].join(" ").toLowerCase(); if (hit(text)) out.push(["aset", x.id]); });
@@ -89270,12 +89336,17 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (r && r.pins && r.pins.length) LOOK.pin = r.pins[0];
   }
   function startLook(kind, id){
-    if (!LOOK) {
-      const c = cfg(), r = rec(c.skin);
-      LOOK = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
-      if (LOOK.card === "theme") LOOK.card = (r && r.card) || "index";
-      LOOK0 = Object.assign({}, LOOK);   // as it was on the board, so Done only puts on what was changed
-    }
+    // as it is on the board now
+    const c = cfg(), r = rec(c.skin), now = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
+    if (now.card === "theme") now.card = (r && r.card) || "index";
+    // A look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
+    // used from Themes, or a sync), or wearing the look would put the old theme back
+    if (LOOK && LOOK0) {
+      const skin = LOOK.skin;
+      Object.keys(now).forEach(k => { if (LOOK[k] === LOOK0[k]) LOOK[k] = now[k]; });
+      if (LOOK.skin !== skin && !compsOf(LOOK.skin).includes(LOOK.comp)) LOOK.comp = now.comp;
+    } else LOOK = Object.assign({}, now);
+    LOOK0 = now;   // so Done only puts on what was changed
     if (kind === "skin") matchTo(id);
     else if (kind === "comp") { const c = allComps().find(x => x.id === id); if (c && c.theme && c.theme !== "plain" && SKINS.some(s => s.id === c.theme) && c.theme !== LOOK.skin) matchTo(c.theme); LOOK.comp = id; }
     else if (kind === "aset") LOOK.aset = id;
@@ -89578,7 +89649,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 
   hook("act", (act, el) => {
     if (!el || !el.dataset) return false;
-    if (act === "sbh-go") { const id = el.dataset.id; if (id !== VIEW) KEEP[id] = 0; if (id === "look" && !LOOK) startLook("", ""); styleShop(id); return true; }
+    if (act === "sbh-go") { const id = el.dataset.id; if (id !== VIEW) KEEP[id] = 0; if (id === "look" && VIEW !== "look") startLook("", ""); styleShop(id); return true; }
     if (act === "sbh-try") { startLook(el.dataset.kind, el.dataset.id); styleShop("look"); return true; }
     // A sticker pack you have: a look at every sticker in it, over the shop (nothing else is drawn again). One you don't have
     // opens its buy sheet, which shows them too.
@@ -135601,9 +135672,17 @@ var SBCALCSKIN = null;
     W.querySelectorAll("[data-cxs]").forEach(b => b.classList.toggle("is-alt", S.shift));
     W.querySelectorAll('[data-cx="sin"],[data-cx="cos"],[data-cx="tan"]').forEach(b => { b.textContent = b.dataset.cx + (S.hyp ? "h" : ""); });
   }
+  // on a short screen (a small laptop, a phone on its side) it's drawn smaller, only as far as it takes for every key to be on the
+  // screen; the size they chose is kept, and used again where it fits
+  function fit(){
+    if (!W || innerWidth < 640 || !W.offsetHeight) return;
+    const k0 = sizeKept(); if (K !== k0) setK(k0, false);
+    const k = Math.floor((innerHeight - 16) / W.offsetHeight * k0 * 100) / 100; if (k < k0) setK(k, false);
+  }
   function place(){
     if (!W) return;
     if (innerWidth < 640) { W.style.left = W.style.top = ""; return; }
+    fit();
     // opens in the middle of the screen; it can be dragged anywhere while it's open
     const w = W.offsetWidth || 344, h = W.offsetHeight || 600;
     const x = Math.max(8, Math.round((innerWidth - w) / 2)), y = Math.max(8, Math.round((innerHeight - h) / 2));
@@ -135681,14 +135760,15 @@ var SBCALCSKIN = null;
       if (d) { e.preventDefault(); e.stopPropagation(); setK(K + d, true); } else if (e.key === "Home") { e.preventDefault(); setK(1, true); }
     });
     setK(K, false);
-    let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (W && !W.hidden && innerWidth < 640) place(); else if (W && !W.hidden) { const r = W.getBoundingClientRect(); if (r.right > innerWidth || r.bottom > innerHeight) place(); } }, 100); });
+    let rz = 0; addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(() => { if (W && !W.hidden && innerWidth < 640) place(); else if (W && !W.hidden) { fit(); const r = W.getBoundingClientRect(); if (r.right > innerWidth || r.bottom > innerHeight) place(); } }, 100); });
     place(); paint();
     loadMath().catch(() => {});
     W.querySelector('[data-cx="eq"]').focus({preventScroll: true});
   }
   /* Size (computers): 60% to 120% of normal, kept on this device */
   const SIZE_LS = "studyboard:calcSize", K_MIN = 0.6, K_MAX = 1.2;
-  let K = (() => { try { const v = Number(localStorage.getItem(SIZE_LS)); return v >= K_MIN && v <= K_MAX ? v : 1; } catch (e) { return 1; } })();
+  function sizeKept(){ try { const v = Number(localStorage.getItem(SIZE_LS)); return v >= K_MIN && v <= K_MAX ? v : 1; } catch (e) { return 1; } }
+  let K = sizeKept();
   function setK(k, keep){
     K = Math.round(Math.max(K_MIN, Math.min(K_MAX, Number(k) || 1)) * 100) / 100;
     if (!W) return;
