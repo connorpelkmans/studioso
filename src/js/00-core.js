@@ -52,7 +52,7 @@ if (!window.requestIdleCallback) {
     ["f-acc", 2, () => { for (const a of accs) if (!a.hidden) return true; return false; }],
     ["f-sess", 2, () => { for (const a of sess) if (a.closest("#view")) return true; return false; }],
     ["f-lsc", 2, () => { const i = id("lmsSyncIco"); return !!i && i.classList.contains("ls-corner"); }],
-    ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
+    ["f-scene", 2, () => !!id("sceneArt")], ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
     ["f-mkap", 2, () => { for (const a of live) if (a.querySelector(".mk-approve-row")) return true; return false; }],
     ["f-pdep", 2, () => { for (const a of pde) if (a.closest("dialog[open]")) return true; return false; }]
   ];

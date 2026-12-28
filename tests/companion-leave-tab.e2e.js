@@ -28,6 +28,17 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       const s = await page.evaluate(() => window.__s), a = s[0], moved = s.find(x => x[1] !== a[1] || x[2] !== a[2] || x[3] !== a[3]);
       ok(moved && moved[0] < 250, `${vp.name}: it sets off within a moment of clicking away (${moved ? Math.round(moved[0]) : "never"} ms)`);
       ok(await page.evaluate(() => (document.querySelector("[data-spot]") || {dataset: {}}).dataset.spot !== "slot"), `${vp.name}: and ends up in its spot off the Companion page`);
+      // on its way nothing of it is drawn again: its breathing holds still, and its bubble slides along instead of being placed again on every frame
+      const trip = await page.evaluate(async () => {
+        const wait = ms => new Promise(r => setTimeout(r, ms)), el = SBCOMP.el(), rg = SBCOMP.range(), far = parseFloat(el.dataset.x) > (rg.L + rg.R) / 2 ? rg.L : rg.R, rig = () => getComputedStyle(el.querySelector(".cp-breathe>.cp-svg>.cp-rig")).animationPlayState;
+        SBCOMP.say("Off we go!"); await wait(700);
+        const b = document.querySelector(".cp-front .cp-bubble"), c = e => { const r = e.getBoundingClientRect(); return r.left + r.width / 2; }, x0 = c(b), shown = b.classList.contains("on"); let sets = 0;
+        SBCOMP.trip(far, rg.B, "glide"); const mo = new MutationObserver(l => { sets += l.length; }); mo.observe(b, {attributes: true, attributeFilter: ["style"]});
+        await new Promise(r => requestAnimationFrame(() => requestAnimationFrame(r))); const start = Math.abs(c(b) - x0), mid = rig(), fly = el.classList.contains("cp-fly");
+        await wait(300); const during = sets; while (el.dataset.travel) await wait(50); await wait(200); mo.disconnect();
+        const bw = b.getBoundingClientRect(), r = el.getBoundingClientRect(); return {shown, start, mid, fly, during, after: rig(), left: el.classList.contains("cp-fly"), gone: !b.classList.contains("on"), near: bw.left < r.right + 6 && bw.right > r.left - 6}; });
+      ok(trip.fly && trip.mid === "paused" && !trip.left && trip.after === "running", `${vp.name}: on its way its breathing holds still, and goes on once it's there (${JSON.stringify(trip)})`);
+      ok(trip.shown && trip.start < 60 && trip.during < 20 && (trip.gone || trip.near), `${vp.name}: its bubble starts where it was, goes along without being placed again on every frame, and ends beside it`);
       ok(!errs.length, `${vp.name}: no page errors ${errs.join(" | ")}`);
       await ctx.close();
     }

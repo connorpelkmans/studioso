@@ -18,4 +18,4 @@ button.fs-pick.fs-open:focus-visible{outline:2px solid var(--accent);outline-off
 .fs-go{margin-inline-start:auto;color:var(--muted);font-size:1.3rem;line-height:1}
 .fs-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-inline-start:4px;border-radius:9px;background:var(--late);color:#fff;font:700 .72rem/1 var(--display);vertical-align:2px}
 [data-act="grp-share-menu"]{position:relative}
-.fs-dot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--late);color:#fff;font:700 .68rem/18px var(--display);text-align:center;pointer-events:none;box-shadow:0 0 0 2px var(--surface)}
+.fs-dot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--late);color:#fff;font:700 .68rem/18px var(--display);text-align:center;pointer-events:none}
