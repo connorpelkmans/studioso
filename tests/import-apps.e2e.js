@@ -162,12 +162,15 @@ function zip(entries){
         await page.evaluate(id => { const b = document.createElement("button"); b.dataset.act = "fc-study"; b.dataset.id = id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, ana.id);
         await page.waitForTimeout(300);
         // the math card may come first: rate it and go on
-        for (let i = 0; i < 8 && !(await page.locator(".ic-study").count()); i++) { await page.keyboard.press("Space"); await page.waitForTimeout(100); await page.click(".rate-btn.good", {timeout: 1000}).catch(() => {}); await page.waitForTimeout(150); }
+        let rated = 0;
+        for (let i = 0; i < 8 && !(await page.locator(".ic-study").count()); i++) { await page.keyboard.press("Space"); await page.waitForTimeout(100); await page.click(".rate-btn.good", {timeout: 1000}).then(() => rated++, () => {}); await page.waitForTimeout(150); }
         await page.waitForSelector(".ic-study .ci-zoom img", {timeout: 5000}).catch(() => {});
         ok(await page.locator(".ic-study .ci-zoom img").count() === 1 && await page.locator(".ic-study .ci-box.me").count() >= 1, "an imported picture card opens in study, with its picture and its box");
         await page.click(".ic-study button.ci-box.me"); await page.waitForTimeout(200);
         ok(/Check what's under the box/.test(await page.textContent(".ic-study .ci-ans")) && await page.locator(".ic-study .ci-tag").count() === 0, "its back points to the picture instead of a typed label");
         await page.click('[data-act="fc-exit"]').catch(() => {}); await page.waitForTimeout(200);
+        // a rated card earned a credit, and its screen comes a moment later: collect it, or it covers the next import on a quick computer
+        if (rated && await page.waitForSelector(".scr-rw", {timeout: 1500}).catch(() => null)) { await page.click('.scr-rw [data-scr="ok"]'); await page.waitForSelector(".scr-rw", {state: "detached"}); }
       }
     }
 
