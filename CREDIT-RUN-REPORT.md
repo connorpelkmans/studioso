@@ -1,6 +1,6 @@
 # Credit run
 
-Spent $65.36 of $95.00, from the usage the API reported: find $23.71, write $30.57, check $9.64, fix $1.44. The Claude Console has the exact figure.
+Spent $90.42 of $95.00, from the usage the API reported: find $23.71, write $30.57, check $9.64, fix $1.44, hunt $25.06. The Claude Console has the exact figure.
 
 ## New flashcard sets
 
@@ -133,4 +133,47 @@ Spent $65.36 of $95.00, from the usage the API reported: find $23.71, write $30.
 
 ## Bug hunt
 
-Not run.
+All unit tests pass.
+
+### Teach It Back
+
+The session ended early (success). Unfinished edits: scripts/credit-run/state/unfinished-teach-back-1798375613935.patch
+
+Commits:
+
+- c02de45 Teach It Back: a long deck or note name no longer pushes the sheet off a phone's screen
+- 844975d Teach It Back: spoken answers show as you talk and stay after Stop
+- 858009e Teach It Back test: wait for the Turn On AI sheet instead of a fixed 400 ms
+
+### Exam Day Forecast
+
+The session ended early (error_max_budget_usd).
+
+No commits.
+
+### The PDF tools: signing, form filling, comparing, conversions, passwords, merging and splitting
+
+The session ended early (error_max_budget_usd).
+
+No commits.
+
+### Version History, and restoring or undoing without losing a student's work
+
+The session ended early (error_max_budget_usd). Unfinished edits: scripts/credit-run/state/unfinished-version-history-1798445023223.patch
+
+Commits:
+
+- 5cf552a Earlier Versions: Restore in a deck's list no longer deletes the cards added since
+- 459a1c4 Earlier Versions: online backups that answer late no longer put another note's versions in the list or swap the preview
+
+### Term Recap, Print and Listen
+
+The session ended early (error_max_budget_usd).
+
+Commits:
+
+- bc83201 Print: the Term Calendar reaches this month in a term longer than six months
+- 0524424 Term Recap: Hide says where the recap really is, and keeps it there
+- 10de03f Term Recap: a term of late work is no longer called Right on Time
+- d11d5e4 Term Recap: the recap card shows on Today after Start a New Term
+

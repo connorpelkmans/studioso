@@ -154,7 +154,8 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       const {ctx, page} = await mk(browser, 1280, 800);
       await openTopic(page, "t1");
       ok(/Checking uses AI/.test(await dlgText(page)), "without AI it says checking needs AI");
-      await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForTimeout(400);
+      // (AI setup waits up to a second, the first time, for the check of which free AI this computer can run)
+      await say(page, EXPLAIN); await page.click('[data-tb="check"]'); await page.waitForSelector("dialog[open] .ai-on-sheet", {timeout: 5000}).catch(() => {});
       // (AI setup with no AI on is the Turn On AI sheet, its keys behind Advanced)
       ok(await page.locator("dialog[open] .ai-on-sheet").count() === 1 && tbCalls(ctx).length === 0, "Check opens AI setup (Turn On AI) and calls nothing");
       await F.act(page, "close"); await page.waitForTimeout(200);
@@ -326,6 +327,42 @@ const topicConf = async (page, tid) => (await F.exam(page)).prep.topics.find(t =
       ok(await F.noHScroll(page) && await F.dlgScroll(page), "no horizontal scroll (map)");
       await page.screenshot({path: path.join(OUT, "map-1280.png")});
       ok(page.errs.length === 0, "no console errors (map): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+
+    // Speak Instead (a stand-in for the browser's speech to text): the words show in the answer box as they're said, and stay after Stop
+    {
+      const init = [() => { window.__sr = []; window.SpeechRecognition = function(){ const r = this; window.__sr.push(r); r.start = () => {}; r.stop = () => { setTimeout(() => { if (r.onend) r.onend(); }, 0); }; };
+        window.__say = (t, fin) => { const r = window.__sr[window.__sr.length - 1]; r.onresult({resultIndex: 0, results: [Object.assign([{transcript: t}], {isFinal: fin})]}); }; }, null];
+      const {ctx, page} = await mk(browser, 390, 844, {ai: true, init});
+      ctx.aiReply = REPLY;
+      await openTopic(page, "t1"); await page.waitForSelector("#tbA1", {timeout: 8000});
+      await page.fill("#tbA0", "Typed first.");
+      await page.click("#tbA1"); await page.click('[data-tb="mic"]'); await page.waitForTimeout(200);
+      ok(/Stop Listening/.test(await page.locator('[data-tb="mic"]').textContent()), "Speak Instead starts listening");
+      await page.evaluate(() => window.__say("velocity has a direction", false)); await page.waitForTimeout(100);
+      ok(/velocity has a direction/.test(await page.locator("#tbA1").inputValue()), "the words show in the answer box as they're said");
+      await page.evaluate(() => window.__say("velocity has a direction and speed does not", true)); await page.waitForTimeout(100);
+      await page.click('[data-tb="mic"]'); await page.waitForTimeout(300);
+      ok((await page.locator("#tbA1").inputValue()) === "velocity has a direction and speed does not" && (await page.locator("#tbA0").inputValue()) === "Typed first.", "after Stop the spoken answer is still in its box, next to what was typed: " + await page.locator("#tbA1").inputValue());
+      ok(/Speak Instead/.test(await page.locator('[data-tb="mic"]').textContent()) && !(await page.locator("#tbA1").getAttribute("readonly")), "and the box can be typed in again");
+      ok(page.errs.length === 0, "no console errors (speaking): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+
+    // On a phone, a deck or note with a long name: its chip is cut short, and the sheet keeps to the screen's width
+    {
+      const seed = F.SEED();
+      seed.decks.find(d => d.id === "d1").name = "PHYS 101 Chapter 4 and 5 Mechanics and Motion Review Deck";
+      seed.notes.find(x => x.id === "n1").text = "Motion definitions and the equations of constant acceleration for the midterm\n" + seed.notes.find(x => x.id === "n1").text;
+      const {ctx, page} = await mk(browser, 390, 844, {ai: true, seed});
+      ctx.aiReply = REPLY;
+      await openTopic(page, "t1"); await page.waitForSelector("#tbA2", {timeout: 8000});
+      const inView = sel => page.evaluate(s => { const es = [...document.querySelectorAll(s)]; return es.length > 0 && es.every(e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.left >= 0 && r.right <= window.innerWidth + 1; }); }, sel);
+      ok(await page.locator(".tb-mchip").count() === 2 && await inView(".tb-mchip") && await inView(".tb-mchip .tb-mx"), "long names (390): each chip fits the screen, with its × to take it off");
+      ok(await inView(".tb-hero") && await inView(".tb-scope-btn") && await inView(".tb-qc-b") && await inView(".tb-a") && await inView(".tb-q"), "long names (390): the topic, What's on the exam?, the question counts and the answer boxes all fit the screen");
+      await page.screenshot({path: path.join(OUT, "long-names-390.png")});
+      ok(page.errs.length === 0, "no console errors (long names): " + page.errs.join(" | "));
       await ctx.close();
     }
     console.log(`\nteach-back.e2e: ${n} checks passed`);
