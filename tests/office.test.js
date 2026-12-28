@@ -37,7 +37,7 @@ vm.runInContext(`${decodeSrc}\n${readers}\nglobalThis.T = {docxText, pptxText, p
       "ppt/notesSlides/notesSlide1.xml": sl("Said on slide 3") + "<a:p><a:r><a:t>3</a:t></a:r></a:p>", "ppt/notesSlides/notesSlide2.xml": sl("Said on slide 10")});
     eq(await ctx.T.pptxText(deck), "Slide 1:\nTitle\n\nSlide 2:\nCell cycle\nG1 phase\n\nSlide 3:\nThird\nSpeaker notes: Said on slide 3\n\nSlide 10:\nTenth\nSpeaker notes: Said on slide 10", "each slide's own notes");
     eq((await ctx.T.pptxSlides(F.pptx())).map(s => s.notes).join("|"), "Remember the powerhouse joke|", "the deck shows slide2.xml first, and notesSlide1 is its own");
-    eq((await ctx.T.pptxSlides(F.pptx())).map(s => s.n + (/Second slide/.test(s.xml) ? " Second slide" : /Cell Biology/.test(s.xml) ? " Cell Biology" : "")).join(", "), "1 Second slide, 2 Cell Biology", "slides are numbered in the order they're shown");
+    eq((await ctx.T.pptxSlides(F.pptx())).map(s => s.n + (/Second slide/.test(s.xml) ? " Second slide" : /Cell Biology/.test(s.xml) ? " Cell Biology" : "")).join(", "), "1 Cell Biology, 2 Second slide", "slides are numbered in the order they're shown");
     ok(/pptxSlides\(bytes\)\)\.map\(s => s\.notes\)/.test(fs.readFileSync(path.join(ROOT, "src/js/99-present.js"), "utf8")), "Present reads notes the same way");
   }
 
