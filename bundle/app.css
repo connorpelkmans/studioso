@@ -6790,7 +6790,7 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 /* ---------- The prize wheel (98-0study-credits.js) ---------- */
 .wh-card{gap:12px}
 .wh-sub{margin:2px 0 0}
-.wh-stage{position:relative;width:min(320px,80vw);aspect-ratio:1;margin:4px auto 0}
+.wh-stage{position:relative;width:min(320px,80vw,max(270px,100dvh - 330px));aspect-ratio:1;margin:4px auto 0}
 .wh-rot{width:100%;height:100%;will-change:transform}
 .wh-svg{width:100%;height:100%;display:block;filter:drop-shadow(0 8px 18px rgba(0,0,0,.25))}
 .wh-n{font:900 17px var(--display);fill:#7A4A00;paint-order:stroke;stroke:#FFF6D8;stroke-width:3px}
@@ -6804,13 +6804,39 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 .scr-wh.spinning .wh-ptr{animation:wh-tick .12s ease-in-out infinite alternate}
 @keyframes wh-tick{from{transform:translateX(-50%) rotate(-6deg)}to{transform:translateX(-50%) rotate(6deg)}}
 .wh-ptr::after{content:"";position:absolute;left:-8px;top:-30px;width:16px;height:16px;border-radius:50%;background:#fff;box-shadow:0 0 0 4px #E5484D,0 2px 4px rgba(0,0,0,.3)}
-.wh-result{min-height:0;display:grid;justify-items:center;gap:4px}
+/* the prize, in the wheel's place: the wheel shrinks away and the prize pops up in the same square, so the card keeps its size */
+.wh-result{position:absolute;inset:0;z-index:3;display:grid;justify-items:center;align-content:center;gap:8px}
 .wh-result:empty{display:none}
-.wh-result > b{font:900 1.35rem var(--display)}
-.wh-won.r-coins .wh-result{display:flex;align-items:center;justify-content:center;gap:8px}
-.wh-won.r-coins .wh-result b{font-size:2rem;color:#A86A00}
-.wh-prize{width:84px;height:84px;border-radius:22px;display:grid;place-items:center;background:color-mix(in srgb,var(--ch) 18%,var(--surface));box-shadow:0 0 0 3px var(--ch),0 0 30px var(--ch-glow);animation:ch-pop .5s cubic-bezier(.2,1.8,.4,1)}
-.wh-prize-ic{width:60px;height:60px;--cp-wear:var(--accent)}
+.wh-result.ch-coins{--ch:#F5B700;--ch-glow:rgba(255,205,60,.7)}
+.wh-result > *{position:relative}
+.wh-result > b{font:900 1.6rem/1.15 var(--display);margin-top:8px}
+.wh-result.ch-coins > b{font-size:2.1rem;color:#A86A00;font-variant-numeric:tabular-nums}
+.wh-won .wh-clip,.wh-won .wh-ptr{visibility:hidden;opacity:0;pointer-events:none}
+.wh-prize{width:132px;height:132px;border-radius:34px;display:grid;place-items:center;background:color-mix(in srgb,var(--ch) 18%,var(--surface));box-shadow:0 0 0 4px var(--ch),0 0 44px var(--ch-glow)}
+.wh-prize-coin{display:block;width:120px;height:120px}
+.wh-prize-coin img{display:block;width:100%;height:100%;filter:drop-shadow(0 8px 14px rgba(150,90,0,.45))}
+.wh-result > .wh-rays{position:absolute;inset:0;border-radius:50%;background:repeating-conic-gradient(from 0deg,var(--ch-glow) 0deg 9deg,transparent 9deg 24deg);-webkit-mask:radial-gradient(circle,#000 15%,transparent 68%);mask:radial-gradient(circle,#000 15%,transparent 68%);opacity:.4}
+.wh-result > .wh-ring{position:absolute;left:50%;top:42%;width:150px;height:150px;margin:-75px;border-radius:50%;border:5px solid var(--ch);box-sizing:border-box;opacity:0}
+.wh-result > .wh-sparks{position:absolute;left:50%;top:42%;width:0;height:0}
+.wh-sparks i{position:absolute;width:10px;height:10px;margin:-5px;border-radius:50%;background:var(--ch);opacity:0}
+.wh-sparks i:nth-child(3n){background:#FFD36B;width:7px;height:7px}
+@media (prefers-reduced-motion:no-preference){
+  .scr-wh:not(.scr-still).wh-won .wh-clip,.scr-wh:not(.scr-still).wh-won .wh-ptr{animation:wh-away .34s cubic-bezier(.5,0,.8,.4) both}
+  .scr-wh:not(.scr-still) .wh-prize,.scr-wh:not(.scr-still) .wh-prize-coin{animation:wh-pop .7s cubic-bezier(.2,1.1,.4,1) .24s both}
+  .scr-wh:not(.scr-still) .wh-rays{animation:wh-rays .6s ease-out .3s both,ch-spin 18s linear infinite}
+  .scr-wh:not(.scr-still) .wh-ring{animation:wh-ring .7s ease-out .36s}
+  .scr-wh:not(.scr-still) .wh-sparks i{animation:wh-spark .85s cubic-bezier(.15,.8,.4,1) .36s both}
+  .scr-wh:not(.scr-still) .wh-prize ~ *,.scr-wh:not(.scr-still) .wh-prize-coin ~ *{animation:wh-rise .4s cubic-bezier(.2,.9,.3,1) .56s both}
+  .scr-wh:not(.scr-still) .wh-prize ~ .cp-rar{animation-delay:.64s}
+  .scr-wh:not(.scr-still) .wh-prize ~ .mini{animation-delay:.72s}
+}
+@keyframes wh-away{from{visibility:visible;opacity:1}60%{opacity:1}to{visibility:hidden;opacity:0;scale:.35}}
+@keyframes wh-pop{0%{opacity:0;transform:scale(.2) rotate(-14deg)}30%{opacity:1}55%{transform:scale(1.14) rotate(4deg)}78%{transform:scale(.97) rotate(-1deg)}100%{opacity:1;transform:none}}
+@keyframes wh-rays{from{opacity:0;scale:.4}}
+@keyframes wh-ring{0%{opacity:.9;transform:scale(.4)}100%{opacity:0;transform:scale(1.9)}}
+@keyframes wh-spark{0%{opacity:0;transform:rotate(var(--a)) translateY(-40px) scale(.4)}25%{opacity:1}100%{opacity:0;transform:rotate(var(--a)) translateY(calc(-1*var(--r))) scale(.5)}}
+@keyframes wh-rise{from{opacity:0;transform:translateY(12px)}}
+.wh-prize-ic{width:96px;height:96px;--cp-wear:var(--accent)}
 .wh-prize-ic svg{width:100%;height:100%;overflow:visible}
 .wh-odds{text-align:start;border:1px solid var(--line);border-radius:14px;padding:6px 12px}
 .wh-odds > summary{cursor:pointer;font-weight:700;min-height:36px;display:flex;align-items:center}
@@ -6821,9 +6847,9 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 .wh-ic{width:28px;height:28px;flex:none;display:grid;place-items:center;--cp-wear:var(--accent)}
 .wh-ic svg,.wh-ic img{width:28px;height:28px;overflow:visible}
 .wh-won .wh-rot{animation:none}
-.scr-wh .scr-acts{gap:10px}
-:root[data-theme="dark"] .wh-won.r-coins .wh-result b{color:#FFD36B}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wh-won.r-coins .wh-result b{color:#FFD36B}}
+.scr-wh .scr-acts{gap:10px;min-height:52px;align-items:center}
+:root[data-theme="dark"] .wh-result.ch-coins > b{color:#FFD36B}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .wh-result.ch-coins > b{color:#FFD36B}}
 /* the plain gold label (Great Grade!, Credits Earned) in dark mode: light gold on a dark gold */
 :root[data-theme="dark"] .scr-kick{color:#FFE29A;background:rgba(246,195,74,.2)}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .scr-kick{color:#FFE29A;background:rgba(246,195,74,.2)}}
