@@ -27,11 +27,15 @@
   }
 
   function el(tag, cls, parent) { var e = document.createElement(tag); if (cls) e.className = cls; if (parent) parent.appendChild(e); return e; }
-  function layer(Ly, pad, v, k, parent) {
+  // most scenes' art comes as finished drawing (raw), as in the app's layerHtml (src/js/20-scenes.js). Every scene numbers its gradients
+  // and clips from 1, and there are several tiles on the page, so each layer's get a name of their own
+  var rawN = 0;
+  function rawOf(raw, tag) { return raw.replace(/\bid="/g, 'id="' + tag).replace(/url\(#/g, "url(#" + tag).replace(/href="#/g, 'href="#' + tag); }
+  function layer(Ly, pad, v, k, parent, tag) {
     var paths = [];
     "abcdefghijklmnopABCDEFGHIJKLMNOP".split("").forEach(function (key) { if (Ly[key] && Ly[key].d) paths.push({d: Ly[key].d, fill: Ly[key].c}); });
     ["s", "t"].forEach(function (key) { if (Ly[key].d) paths.push({d: Ly[key].d, stroke: Ly[key].c, w: Ly[key].w}); });
-    if (!paths.length) return;
+    if (!paths.length && !Ly.raw) return;
     var svg = document.createElementNS(SVGNS, "svg");
     svg.setAttribute("class", "scn-l"); svg.setAttribute("viewBox", pad ? v.vbPad : v.vb); svg.setAttribute("preserveAspectRatio", "none");
     paths.forEach(function (p) {
@@ -40,6 +44,7 @@
       else path.setAttribute("fill", p.fill);
       svg.appendChild(path);
     });
+    if (Ly.raw) { var g = document.createElementNS(SVGNS, "g"); g.innerHTML = rawOf(Ly.raw, tag); svg.appendChild(g); }
     var st = svg.style;
     if (pad) { st.left = (-40 * k) + "px"; st.top = (-40 * k) + "px"; st.width = (v.pw * k) + "px"; st.height = (v.phh * k) + "px"; }
     else { st.left = "0px"; st.top = "0px"; st.width = (v.bw * k) + "px"; st.height = (v.bh * k) + "px"; }
@@ -71,9 +76,10 @@
     inner.style.left = pad + "px"; inner.style.top = "0px"; inner.style.width = sw + "px"; inner.style.height = sh + "px";
     // the band (sea or sand below the horizon) goes under the scene's layers, as in the app; on top it hid the waves and the beach
     if (v.band && v.band.h) { var b = el("div", "scn-band"); art.insertBefore(b, inner); b.style.top = (v.band.top * k) + "px"; b.style.height = (v.band.h * k) + "px"; b.style.background = v.band.bg; }
-    layer(v.far, true, v, k, inner); layer(v.refl, true, v, k, inner); layer(v.mid, true, v, k, inner);
+    var tag = "t" + (++rawN) + "-";   // (one name for the scene's layers: a layer can use another's)
+    layer(v.far, true, v, k, inner, tag); layer(v.refl, true, v, k, inner, tag); layer(v.mid, true, v, k, inner, tag);
     var cA = eng ? el("canvas", "scn-cv", inner) : null;
-    layer(v.near, false, v, k, inner);
+    layer(v.near, false, v, k, inner, tag);
     var cS = eng && eng.stat ? el("canvas", "scn-cv", inner) : null;
     var cB = eng ? el("canvas", "scn-cv", inner) : null;
     var sc = k * dpr;
