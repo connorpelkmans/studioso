@@ -524,7 +524,7 @@ Examples:
     const w = String(q || "").toLowerCase(), TR = window.SBTRUTH;
     const pool = tasksArr().filter(t => anyStatus || t.status !== "done");
     const exM = /\b(?:except|but not|other than|besides|apart from|not including)\s+(?:for\s+)?(?:the\s+|my\s+)?(.+?)\s*[.!]*$/.exec(w);
-    const drop = L => { if (!exM) return L; const xs = exM[1].split(/\s*(?:,|\band\b|&(?!p))\s*/).map(s => taskOf0(s, chat, true)).filter(Boolean); return L.filter(t => !xs.some(x => x.id === t.id)); };
+    const drop = L => { if (!exM) return L; const xs = exM[1].split(/\s*(?:,|\band\b|&(?!p))\s*/).map(s => taskOf0(s, chat, anyStatus) || taskOf0(s, chat, true)).filter(Boolean); return L.filter(t => !xs.some(x => x.id === t.id)); };
     const lastA = ((chat && chat.msgs) || []).filter(x => x.a).slice(-1)[0], txt = lastA ? String(lastA.a.answer || "").toLowerCase() : "";
     const listed = txt ? pool.map(t => ({t, i: txt.indexOf(String(t.title || "").toLowerCase())})).filter(x => x.i >= 0 && x.t.title).sort((a, b) => a.i - b.i).map(x => x.t) : [];
     const NW = {two: 2, three: 3, four: 4, five: 5, "2": 2, "3": 3, "4": 4, "5": 5};
@@ -640,6 +640,14 @@ Examples:
       if (t && Number(t[1]) >= 1 && Number(t[1]) <= 12) { let h = Number(t[1]); if (h <= 7) h += 12; time = pad2(h) + ":" + (t[2] || "00"); } }
     return {date, time, end};
   }
+  // "push everything due friday back a week": the day says which tasks, and the move is counted from it (they were "moved" to the same
+  // Friday). Only when that's the one day in the words
+  const DAYW = "(?:today|tonight|tomorrow|tmrw|(?:this |next )?(?:mon|tues?|wed|thu|thurs?|fri|sat|sun)(?:day|nesday|rsday|urday)?|(?:this|next) week(?:end)?|(?:jan|feb|mar|apr|may|jun|jul|aug|sept?|oct|nov|dec)[a-z]*\\.? \\d{1,2}(?:st|nd|rd|th)?)";
+  const dueNamed = q => { const re = new RegExp("\\bdue (?:on |by )?" + DAYW + "\\b", "i"), s = String(q || ""); if (!re.test(s)) return false; const rest = s.replace(re, " ");
+    return !new RegExp("\\b" + DAYW + "\\b|\\d{1,2}(?:st|nd|rd|th)\\b|\\b\\d{1,2}/\\d{1,2}\\b", "i").test(rest) && /(?<!\bin )\b(?:a|an|one|two|three|four|five|six|seven|\d{1,2}) (?:days?|weeks?)\b(?! from)/i.test(rest); };
+  // the day it goes to, when another day names what's moved ("the A&P thing on thursday is now friday", "move everything due friday to
+  // monday"); null when the words don't end in one
+  const goesTo = q => { const m = /\b(?:is now|are now|now|moved to|pushed to|changed to|to|until|till|instead(?:\s+on)?)\s+((?:the\s+|next\s+|this\s+)?(?:today|tonight|tomorrow|tmrw|mon|tues?|wed|thu|thurs|fri|sat|sun|\w+day|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b[^.?!]*)$/i.exec(q), w = m ? whenOf(`move it to ${m[1]}`, {}) : null; return w && (w.date || w.time) ? w : null; };
   // Anything in Studyboard by its name: decks, quizzes, notes, boards, events, courses, files (and tasks), best match first
   function itemsOf(kind){
     const out = [], L = (k, id, name, extra) => out.push(Object.assign({kind: k, id, name: String(name || "")}, extra || {}));
@@ -713,8 +721,9 @@ Examples:
         // ("an hour longer", "30 min shorter", "extend it by an hour": the length changes by that; "make it 30 min", "2 hours long",
         // "shorten it to an hour": the length is that)
         const by = /\b(longer|shorter|more|less|extra|extend(?:ed)? (?:it |that )?by|by)\b/.test(lw) && !/\b(?:to|long)\s*$|\bto\s+(?:\d|a\b|an\b|one|two|three|half)/.test(lw);
-        if (a != null && mins) { let end = !by ? a + mins : (b != null ? b : a + 60) + (/\b(shorter|less|shorten)\b/.test(lw) ? -mins : mins);
-          end = Math.max(a + 5, Math.min(23 * 60 + 59, end)); const to = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+        if (a != null && mins) { let end = !by ? a + mins : (b != null ? (b <= a ? b + 1440 : b) : a + 60) + (/\b(shorter|less|shorten)\b/.test(lw) ? -mins : mins);
+          // (one that ends after midnight ends the next morning: 10 PM to 1 AM is 3 hours)
+          end = Math.max(a + 5, Math.min(a + 1435, end)) % 1440; const to = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
           const ch = A.check({ref: "X", field: "to", value: to}, new Map([["X", ref]]));
           if (ch) { applyChanges(A.build([ch]), `Changed the end time`); render(); return say(`${x.name} now ends at ${fmtTime(to)}.`); } } }
       const field = ({task: {notes: "notes", note: "notes", description: "notes"}, event: {where: "where", location: "where", place: "where", room: "where", start: "from", time: "from", end: "to", notes: "notes", date: "date", title: "title", name: "title"}, course: {instructor: "instructor", teacher: "instructor", professor: "instructor", prof: "instructor", room: "room", where: "room", location: "room", place: "room", building: "room", classroom: "room", code: "code", name: "name", title: "name", color: "color", colour: "color"}, note: {text: "text", words: "text"}, deck: {name: "name"}, quiz: {title: "title", name: "title"}, file: {name: "name"}}[x.kind] || {})[f] || f;
@@ -796,7 +805,11 @@ Examples:
         const delta = (/^(earlier|sooner|before|up|forward|ahead)$/.test(dir) ? -1 : 1) * k;
         if (k >= 1440 && next) return moveOne(addDays(next.date, Math.round(delta / 1440)), "");
         if (k >= 1440) { const dt = new Date(ev.date + "T12:00:00"); dt.setDate(dt.getDate() + Math.round(delta / 1440)); n.date = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, "0")}-${String(dt.getDate()).padStart(2, "0")}`; }   // the local date (noon here is the day before in UTC, in New Zealand's summer)
-        else if (ev.start) { const st = mins(ev.start) + delta; n.start = hhmm(st); if (ev.end) n.end = hhmm(mins(ev.end) + delta); }
+        else if (ev.start) { const st = mins(ev.start) + delta, dd = Math.floor(st / 1440);
+          // past midnight it's on the next day (or the day before)
+          if (dd && next) return moveOne(addDays(next.date, dd), hhmm(st));
+          if (dd) { n.date = addDays(ev.date, dd); if (n.endDate) n.endDate = addDays(n.endDate, dd); }
+          n.start = hhmm(st); if (ev.end) n.end = hhmm(mins(ev.end) + delta); }
         else return say(`${ev.title} doesn't have a time yet. What time should it be?`);
         applyChanges([{kind: "event", id: ev.id, after: normEvent(n)}], `${ev.title} moved`); render();
         const k2 = state.events[ev.id]; return say(`Moved ${ev.title} to ${fmtDate(k2.date)}${k2.start ? ` at ${fmtTime(k2.start)}` : ""}.`); } }
@@ -963,15 +976,24 @@ Examples:
     return (((r && r.data) || {}).cards || []).map(c => ({front: String(c.front || "").trim(), back: String(c.back || "").trim()})).filter(c => c.front.length > 3 && c.back.length > 1 && !seen.has(c.front.toLowerCase()) && seen.add(c.front.toLowerCase())).slice(0, n);
   }
   function deckSay(answer, extra){ return Object.assign({answer, sources: [], followUps: [], actions: []}, extra || {}); }
-  function putCards(dk, cards, name, courseId){
+  // (a card with an id is one moved from another deck: it goes as it is, with how well it's known)
+  // o.drop: cards of this deck these ones take the place of; o.also: a change to another deck that belongs to the same step (the deck
+  // the cards were moved out of), so one Undo puts all of it back; o.label: what the step is called
+  function putCards(dk, cards, name, courseId, o){
+    o = o || {};
     const d = dk ? JSON.parse(JSON.stringify(dk)) : normDeck({id: uid(), created: Date.now(), name: String(name || "Study cards").slice(0, 80), courseId: courseId || ""});
-    d.cards = d.cards || []; const have = new Set(d.cards.map(c => String(c.front).toLowerCase()));
-    const add = cards.filter(c => !have.has(c.front.toLowerCase())).map(c => ({id: uid(), front: c.front, back: c.back, box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: !c.mine, src: c.mine ? "your notes" : ""}));
-    d.cards = d.cards.concat(add); d.updated = Date.now(); saveDeck(d, `Added ${add.length} card${add.length === 1 ? "" : "s"} to ${d.name}`);
+    d.cards = (d.cards || []).filter(c => !(o.drop || []).includes(c.id)); const have = new Set(d.cards.map(c => String(c.front).toLowerCase()));
+    const add = cards.filter(c => !have.has(c.front.toLowerCase())).map(c => c.id ? clone(c) : ({id: uid(), front: c.front, back: c.back, box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: !c.mine, src: c.mine ? "your notes" : ""}));
+    if (!add.length && !(o.also || []).length) return {d: dk || d, add}; // (nothing new: nothing changed, and the cards to swap out stay)
+    d.cards = d.cards.concat(add); d.updated = Date.now();
+    applyChanges([{kind: "deck", id: d.id, after: d}].concat(o.also || []), o.label || `Added ${add.length} card${add.length === 1 ? "" : "s"} to ${d.name}`);
     return {d, add};
   }
+  // right after cards were made: more of them ("5 more", "make it 8", "some more"), or the same ones harder or with examples
+  const MORECARDS = /\b(?:make it|make that|do|give me|add|another|actually)\s+(\d{1,2})\b|\b(\d{1,2})\s+more\b|^\s*(?:(?:give me|make|add)\s+)?(more|a few more|some more)\b/;
+  const HARDCARDS = /\b(harder|tougher|more difficult|more detailed|more detail|longer|in more depth|with (an? )?(clinical )?examples?|add (an? )?examples?)\b/;
   async function cardsAct(q, chat, last){
-    const w = String(q || "").toLowerCase().trim(), today = todayISO(), all = decksArr();
+    const w = String(q || "").toLowerCase().trim(), today = todayISO(), all = deckListArr(); // (the decks the app shows: not one that only holds a quiz)
     const dueOf = d => (d.cards || []).filter(c => c.due && c.due <= today).length, newOf = d => (d.cards || []).filter(c => !c.due && !c.seen).length;
     const named = () => { let best = null, bs = 0; all.forEach(d => { const ws = (String(d.name).toLowerCase().match(/[a-z0-9&]{3,}/g) || []).filter(x => !/^(deck|cards|flashcards|terms|set|nursing|study)$/.test(x)); const s = ws.filter(x => new RegExp(`\\b${x.replace(/&/g, "\\&")}`).test(w)).length; if (s > bs) { bs = s; best = d; } }); return best; };
     // how to, not a deck called "How Do I"
@@ -1013,24 +1035,25 @@ Examples:
     const lc = last && last.a && last.a.cardsMade;
     if (lc && state.decks[lc.deck]) {
       const dk0 = state.decks[lc.deck];
-      const mv = /\b(put|move|add|send|copy|save)\s+(them|those|these|it|the cards|that)\b[^.?!]*?\b(?:to|in|into)\s+(?:my\s+|the\s+)?(.+?)(?:\s+(?:deck|set|flashcards))?\s*[.!]*$/.exec(w) || /\b(?:put|move|add)\s+(?:them|those|these)\s+in\s+(?:a\s+)?new\s+deck\s+(?:called|named)\s+(.+?)\s*[.!]*$/.exec(w);
+      // ("a new deck called X" first: the other pattern matches it too, and named the deck "A New Deck Called X")
+      const mv = /\b(?:put|move|add|send|copy|save)\s+(?:them|those|these|it|the cards|that)\s+(?:to|in|into)\s+(?:a\s+)?new\s+deck\s+(?:called|named)\s+(.+?)\s*[.!]*$/.exec(w) || /\b(put|move|add|send|copy|save)\s+(them|those|these|it|the cards|that)\b[^.?!]*?\b(?:to|in|into)\s+(?:my\s+|the\s+)?(.+?)(?:\s+(?:deck|set|flashcards))?\s*[.!]*$/.exec(w);
       if (mv) { const target = (mv[3] || mv[1] || "").trim(), nd = /\bnew deck\b/.test(w) ? null : deckNamed(target);
         if (nd && nd.id === dk0.id) return deckSay(`They're already in ${dk0.name}.`);
-        const moved = (dk0.cards || []).filter(c => lc.ids.includes(c.id)).map(c => ({front: c.front, back: c.back, mine: c.src === "your notes"}));
-        const r = putCards(nd, moved, nd ? "" : target.replace(/\b\w/g, x => x.toUpperCase()), dk0.courseId);
-        const rest = (dk0.cards || []).filter(c => !lc.ids.includes(c.id));
-        if (!rest.length && lc.made) applyChanges([{kind: "deck", id: dk0.id, after: null}], null); else { const k = JSON.parse(JSON.stringify(dk0)); k.cards = rest; saveDeck(k, null); }
+        const moved = (dk0.cards || []).filter(c => lc.ids.includes(c.id));
+        const rest = (dk0.cards || []).filter(c => !lc.ids.includes(c.id)), k = JSON.parse(JSON.stringify(dk0)); k.cards = rest; k.updated = Date.now();
+        const nn = `${moved.length} card${moved.length === 1 ? "" : "s"}`, to = nd ? nd.name : target.replace(/\b\w/g, x => x.toUpperCase());
+        const r = putCards(nd, moved, nd ? "" : to, dk0.courseId, {also: [{kind: "deck", id: dk0.id, after: !rest.length && lc.made ? null : k}], label: `Moved ${nn} to ${to}`});
         return deckSay(`Moved ${moved.length} card${moved.length === 1 ? "" : "s"} to ${r.d.name}. Say "undo" to take it back.`, {ref: {kind: "deck", id: r.d.id}, cardsMade: {deck: r.d.id, ids: r.add.map(c => c.id), src: lc.src, topic: lc.topic}}); }
-      const nm = /\b(?:make it|make that|do|give me|add|another|actually)\s+(\d{1,2})\b|\b(\d{1,2})\s+more\b|^\s*(more|a few more|some more)\b/.exec(w);
-      const harder = /\b(harder|tougher|more difficult|more detailed|more detail|longer|in more depth|with (an? )?(clinical )?examples?|add (an? )?examples?)\b/.test(w);
+      const nm = MORECARDS.exec(w), harder = HARDCARDS.test(w);
       if (nm || harder) {
-        const want = nm && (nm[1] || nm[2]) ? Number(nm[1] || nm[2]) : 3, extra = nm && nm[1] ? Math.max(0, want - lc.ids.length) : want;
+        const want = nm && (nm[1] || nm[2]) ? Number(nm[1] || nm[2]) : 3;
+        // ("make it 8" is eight in all; "add 5 more", "give me 5 more" and "another 5" are five on top of these)
+        const extra = nm && nm[1] && !/\bmore\b|\b(?:add|another)\s+\d/.test(w) ? Math.max(0, want - lc.ids.length) : want;
         const style = /\bexample/.test(w) ? "add a short clinical example to each back" : harder ? "make them harder: ask about how and why, not just definitions" : "";
         const cards = await aiCards(lc.src || "", lc.topic || dk0.name, harder ? lc.ids.length || 5 : Math.max(1, extra), style + (harder ? "" : `; don't repeat these: ${(dk0.cards || []).map(c => c.front).slice(-12).join(" | ")}`));
         if (!cards.length) return deckSay("I couldn't write those cards just now. Try again in a moment.");
-        let d1 = JSON.parse(JSON.stringify(dk0)); if (harder) d1.cards = (d1.cards || []).filter(c => !lc.ids.includes(c.id));
-        if (harder) { d1.updated = Date.now(); saveDeck(d1, null); }
-        const r = putCards(state.decks[dk0.id], cards, "", dk0.courseId);
+        // (the old cards go only when there are new ones for them, in the same step, so Undo brings them back)
+        const r = putCards(state.decks[dk0.id], cards, "", dk0.courseId, harder ? {drop: lc.ids, label: `Swapped cards in ${dk0.name}`} : null);
         if (!r.add.length) return deckSay(`I couldn't come up with new cards that aren't already in ${r.d.name}. Name a part of the topic to add cards on.`, {ref: {kind: "deck", id: r.d.id}});
         return deckSay(`${harder ? `Swapped in ${r.add.length} ${/\bexample/.test(w) ? "cards with examples" : "harder cards"}` : `Added ${r.add.length} more`} in ${r.d.name}: ${r.add.slice(0, 3).map(c => c.front).join(" · ")}${r.add.length > 3 ? " …" : ""}. Say "undo" to take ${r.add.length === 1 ? "it" : "them"} back.`, {ref: {kind: "deck", id: r.d.id}, cardsMade: {deck: r.d.id, ids: (harder ? [] : lc.ids).concat(r.add.map(c => c.id)), src: lc.src, topic: lc.topic}});
       }
@@ -1073,7 +1096,7 @@ Examples:
     if (!cards.length) return null;
     const head = note ? String(note.text).split("\n")[0].trim().replace(/^#+\s*/, "") : "";
     const name = newName || (target ? "" : (head && head.length <= 40 ? head : topicTitle(topic, q)) || "Study cards");
-    const ex = !target && !newName && name ? (all.find(d => String(d.name).toLowerCase() === name.toLowerCase()) || null) : null;
+    const ex = !target && !newName && name ? (decksArr().find(d => String(d.name).toLowerCase() === name.toLowerCase()) || null) : null;
     const r = putCards(target || ex, cards, name, note ? note.courseId : "");
     if (!r.add.length) return deckSay(`${r.d.name} already has cards on all of those.`, {ref: {kind: "deck", id: r.d.id}});
     return deckSay(`Made ${r.add.length} card${r.add.length === 1 ? "" : "s"} in ${r.d.name}${note ? ` from your note "${head.slice(0, 40)}"` : fromLast ? " from that answer" : ""}: ${r.add.slice(0, 3).map(c => c.front).join(" · ")}${r.add.length > 3 ? " …" : ""}. Say "undo" to take ${r.add.length === 1 ? "it" : "them"} back.`,
@@ -1200,7 +1223,7 @@ Examples:
   // a deck's name without the words around it: "WWI for it", "Heart call it Heart 2 then" (an answer joined to the question) are "WWI", "Heart 2"
   // a deck named after the topic: "causes of WWI" is "Causes WWI" (not "Causes Wwi"), "can u make cards on nationalism" is "Nationalism"
   const topicTitle = (topic, q) => String(topic || "").split(/\s+/).filter(x => x && !/^(u|ur|pls|plz|me|some|cards?|flashcards?)$/i.test(x))
-    .map(x => { const o = (String(q || "").match(new RegExp("\b" + x.replace(/[^a-z0-9&]/gi, "") + "\b", "i")) || [])[0]; return o && o === o.toUpperCase() && /[A-Z]/.test(o) ? o : x.charAt(0).toUpperCase() + x.slice(1); })
+    .map(x => { const o = (String(q || "").match(new RegExp("\\b" + x.replace(/[^a-z0-9&]/gi, "") + "\\b", "i")) || [])[0]; return o && o === o.toUpperCase() && /[A-Z]/.test(o) ? o : x.charAt(0).toUpperCase() + x.slice(1); })
     .join(" ").slice(0, 40);
   const deckNameClean = s => String(s || "").replace(/^.*?\b(?:call(?:ed)? it|name(?:d)? it|call(?:ed)?|named|titled)\s+/i, "").replace(/(?:\s+(?:for (?:it|that|this|them|those)|then|instead|please|pls|thanks|thx|now))+\s*[.!?]*$/i, "").replace(/^["“']|["”']$/g, "").replace(/^(the|my|a|an)\s+/i, "").trim();
   /* A short follow-up to something the companion just wore or a mode it just switched, said as the request it is (E2B round 3: "the
@@ -1238,6 +1261,9 @@ Examples:
     }
     return "";
   }
+  // cards about what they named: its first letters at the start of a word ("projection" finds "projective"), a short one ("id") only as
+  // the whole word, never inside another ("id" took "avoid" and "individual" cards too)
+  const aboutRe = t => { const k = String(t || "").toLowerCase().trim(), e = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"); return new RegExp("(?:^|[^a-z0-9])" + (k.length <= 4 ? e(k) + "s?(?![a-z0-9])" : e(k.slice(0, 5))), "i"); };
   function deckFollow(q, last){
     const R = last && last.a && (last.a.ref && last.a.ref.kind === "deck" ? last.a.ref.id : last.a.card && last.a.card.deck), dk = R && state.decks[R];
     if (!dk || dk.archived) return null;
@@ -1256,14 +1282,14 @@ Examples:
       return out(`Done: ${dk.name} now has the first ${N} card${N === 1 ? "" : "s"}:\n${d.cards.map(c => `- ${c.front}`).join("\n")}\nSay "undo" to bring the others back.`);
     }
     if ((m = /\b(?:remove|delete|drop|take out|get rid of)\b[^.?!]*\b(?:card|one|ones)\b[^.?!]*\b(?:about|on|for)\s+(?:the\s+)?(.+?)\s*[.!?]*$/.exec(w))) {
-      const k = m[1].slice(0, 5), d = clone(dk), before = d.cards.length; d.cards = d.cards.filter(c => !(String(c.front) + " " + String(c.back)).toLowerCase().includes(k));
+      const k = aboutRe(m[1]), d = clone(dk), before = d.cards.length; d.cards = d.cards.filter(c => !k.test(String(c.front) + " " + String(c.back)));
       if (d.cards.length === before) return out(`I couldn't find a card about ${m[1]} in ${dk.name}.`);
       d.updated = Date.now(); saveDeck(d, `Removed ${before - d.cards.length} from ${dk.name}`); return out(`Removed ${before - d.cards.length} card${before - d.cards.length === 1 ? "" : "s"} about ${m[1]} from ${dk.name}. Say "undo" to put it back.`);
     }
     if ((m = /\b(?:add|make|write|put|include|throw in)\b[^.?!]*\b(?:one|another|a card|card|cards|more)\b[^.?!]*\b(?:about|on|for)\s+(?:the\s+)?(.+?)\s*[.!?]*$/.exec(w))) {
-      const topic = m[1].replace(/\b(too|as well|please|pls)\b/g, "").trim(), k = topic.slice(0, 5);
+      const topic = m[1].replace(/\b(too|as well|please|pls)\b/g, "").trim(), k = aboutRe(topic);
       const TL = /^\s*[-•*]?\s*([A-Z][^:\n]{1,50}?)\s*:\s+(.{6,})$/;
-      const hit = notesArr().filter(n => n && !n.archived && n.text).flatMap(n => String(n.text).split("\n")).map(l => TL.exec(l.trim())).filter(Boolean).find(x => x[1].toLowerCase().includes(k));
+      const hit = notesArr().filter(n => n && !n.archived && n.text).flatMap(n => String(n.text).split("\n")).map(l => TL.exec(l.trim())).filter(Boolean).find(x => k.test(x[1]));
       if (!hit) return null;
       const t = hit[1].trim(), d = clone(dk); d.cards.push({id: uid(), front: t.split(/\s+/).length <= 3 && !/[()]/.test(t) ? `What is ${t}?` : `${t}?`, back: hit[2].trim(), box: 0, due: "", seen: 0, right: 0, wrong: 0, ai: false, src: "your notes"}); d.updated = Date.now();
       saveDeck(d, `Added a card to ${dk.name}`);
@@ -1612,10 +1638,11 @@ Careful, these are easy to mix up:
         if (L && !L.length) return say("I couldn't find any open tasks that match that, so I didn't change anything.");
         if (L && L.length >= 1) {
           const ww = String(q).toLowerCase(), pr = d.priority || (/\burgent\b/.test(ww) ? "urgent" : /\blow\b/.test(ww) ? "low" : /\b(medium|med|normal)\b/.test(ww) ? "med" : /\b(high|important|priority)\b/.test(ww) ? "high" : "");
-          const wh = it === "move_task" ? whenOf(q, d) : null, cc = it === "task_course" ? courseOfName(d.course) : null;
+          const wh = it === "move_task" ? goesTo(q) || whenOf(q, d) : null; if (wh && dueNamed(q)) wh.date = "";
+          const cc = it === "task_course" ? courseOfName(d.course) : null;
           const rel = it === "move_task" && !wh.date ? /\b(?:by\s+|for\s+|back\s+)?(a|an|one|two|three|four|five|six|seven|\d{1,2})\s+(day|days|week|weeks)\b/i.exec(q) : null;
-          if (it === "set_priority" && !pr) return say(`What priority should those ${L.length} have: urgent, high, medium or low?`);
-          if (it === "move_task" && !wh.date && !wh.time && !rel) return say(`When should those ${L.length} be due? For example: move them to Friday.`);
+          if (it === "set_priority" && !pr) return say(`What priority should ${L.length === 1 ? L[0].title : `those ${L.length}`} have: urgent, high, medium or low?`);
+          if (it === "move_task" && !wh.date && !wh.time && !rel) return say(`When should ${L.length === 1 ? L[0].title : `those ${L.length}`} be due? For example: move ${L.length === 1 ? "it" : "them"} to Friday.`);
           if (it === "task_course" && !cc) return say("Which course should they be in?");
           const ch = [];
           L.forEach(t => { const n = clone(t);
@@ -1628,7 +1655,7 @@ Careful, these are easy to mix up:
             ch.push({kind: "task", id: t.id, after: n}); });
           if (!ch.length) return say(it === "mark_done" ? "Those are already done." : "Nothing needed changing.");
           const names = ch.map(c => state.tasks[c.id].title), what = {mark_done: "marked done", mark_not_done: "moved back to To Do", mark_in_progress: "moved to In Progress", set_priority: `set to ${({urgent: "urgent", high: "high", med: "medium", low: "low"})[pr]} priority`, task_course: cc ? `moved to ${courseLabel(cc)}` : "", move_task: wh && wh.date ? `moved to ${fmtDate(wh.date)}` : "moved"}[it];
-          applyChanges(ch, `${ch.length} tasks ${what}`);
+          applyChanges(ch, `${ch.length} task${ch.length === 1 ? "" : "s"} ${what}`);
           return say(`Done: ${names.join(", ")} ${ch.length === 1 ? "was" : "were"} ${what}.`);
         }
       }
@@ -1656,14 +1683,13 @@ Careful, these are easy to mix up:
       else if (it === "mark_in_progress") { n.status = "doing"; label = `${t.title} moved to In Progress`; }
       else if (it === "move_task") {
         // the day it goes to, not the day that names it ("the A&P thing on thursday is now friday", "move the friday quiz to monday")
-        const tail = /\b(?:is now|are now|now|moved to|pushed to|changed to|to|until|till|instead(?:\s+on)?)\s+((?:the\s+|next\s+|this\s+)?(?:today|tonight|tomorrow|tmrw|mon|tues?|wed|thu|thurs|fri|sat|sun|\w+day|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b[^.?!]*)$/i.exec(q);
-        const w0 = tail ? whenOf(`move it to ${tail[1]}`, {}) : null, w = w0 && (w0.date || w0.time) ? w0 : whenOf(q, d);
+        const w = goesTo(q) || whenOf(q, d);
         // "bump it by 2 days", "postpone one day", "push it back a week": counted from when it's due now
         // ("got moved up a day", "push it back a week": counted from its due date even when a date was filled in for it, unless the
         // words name a day of their own; "in 3 days" is from today, so it isn't one of these)
         const REL = /(?<!\bin\s)(?<!\bin\s\s)\b(?:by\s+|for\s+|back\s+|up\s+|forward\s+)?(a|an|one|two|three|four|five|six|seven|\d{1,2})\s+(day|days|week|weeks)\b(?!\s+(?:from now|from today))/i;
         const OWN = /\b(today|tonight|tomorrow|tmrw|monday|tuesday|wednesday|thursday|friday|saturday|sunday|mon|tues?|wed|thu|thurs|fri|sat|sun|jan|feb|mar|apr|may|jun|jul|aug|sep|sept|oct|nov|dec|\d{1,2}(?:st|nd|rd|th)|\d{1,2}\/\d{1,2})\b|\bin\s+(?:\d{1,2}|a|an|one|two|three)\s+(?:days?|weeks?)\b/i;
-        if (t.due && REL.test(q) && !OWN.test(q) && /\b(up|back|forward|earlier|later|sooner|by|push(?:ed)?|bump(?:ed)?|postpone[d]?|delay(?:ed)?|extend(?:ed)?|moved?)\b/i.test(q)) w.date = "";
+        if (t.due && REL.test(q) && (!OWN.test(q) || dueNamed(q)) && /\b(up|back|forward|earlier|later|sooner|by|push(?:ed)?|bump(?:ed)?|postpone[d]?|delay(?:ed)?|extend(?:ed)?|moved?)\b/i.test(q)) w.date = "";
         if (!w.date && t.due) { const NW = {a: 1, an: 1, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7}, m2 = REL.exec(q);
           if (m2) { const n0 = NW[m2[1].toLowerCase()] || Number(m2[1]), days = /week/i.test(m2[2]) ? n0 * 7 : n0, x = new Date(t.due + "T12:00:00"); x.setDate(x.getDate() + (/\b(earlier|sooner|forward|up)\b/i.test(q) ? -days : days)); w.date = `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; } }
         if (!w.date && !w.time) return say(`When should ${t.title} be due? For example: move it to Friday.`); if (w.date) { n.due = w.date; if (n.start && n.start > n.due) n.start = n.due; } if (w.time) n.time = w.time; label = `${t.title} moved to ${w.date ? fmtDate(w.date) : ""}${w.time ? (w.date ? " at " : "") + fmtTime(w.time) : ""}`; }
@@ -2289,7 +2315,10 @@ ANSWERING
       const more0 = !fix && !att.length ? /^\s*(?:(?:can|could) you\s+|please\s+)?((?:be )?more detail(?:ed|s)?|go (?:into )?more (?:detail|depth)|in more detail|more depth|elaborate|expand(?: on (?:that|it))?|explain (?:that |it )?(?:more|further|better|again|simpler|more simply)|tell me more|say more|keep going|go on|continue|simpler|more simply|(?:make it |explain it )?simpler|dumb it down|(?:give (?:me )?)?an? (?:example|analogy)|shorter|(?:make it )?shorter|in short|tl;?dr|summari[sz]e (?:that|it)|why\??|how so\??|what do you mean\??)\s*(?:please)?[.!?]*\s*$/i.exec(q) : null;
       // any short message that only asks for the last answer another way ("a more detailed explanation", "give the full long detailed
       // version", "can you make it way simpler", "bullet points please", "shorter"), however it's worded: no topic words of its own
-      const more = more0 || (!fix && !att.length ? styleAsk(q) : null);
+      // (right after cards were made, "some more", "give me 5 more" and "more detailed" are about the cards: they were taken as "explain
+      // that in detail", which got the note about Studyboard AI Pro and no cards)
+      const cardsJust = (((c.msgs || []).filter(x => x.q && x.a && !x.err).slice(-1)[0] || {}).a || {}).cardsMade, lq = q.toLowerCase();
+      const more = !CL && cardsJust && state.decks[cardsJust.deck] && (MORECARDS.test(lq) || HARDCARDS.test(lq)) ? null : more0 || (!fix && !att.length ? styleAsk(q) : null);
       const prevQ0 = fix || more ? (x => x ? (x.ask || x.q) : "")((c.msgs || []).filter(x => x.q && x.a).slice(-1)[0]).replace(/^(Explain in detail|Explain simply|In two or three sentences|Give an example of|Explain step by step):\s*/i, "") : "";
       const qFix = fix && prevQ0 ? `${prevQ0.replace(/[?!.]+\s*$/, "")} (${fix[1]})?` : more && prevQ0 ? `${/simpl|dumb/i.test(more[1]) ? "Explain simply: " : /short|tl|summar|in short/i.test(more[1]) ? "In two or three sentences: " : /example|analogy/i.test(more[1]) ? "Give an example of: " : /step|bullet|list|points/i.test(more[1]) ? "Explain step by step: " : "Explain in detail: "}${prevQ0.replace(/[?!.]+\s*$/, "")}` : "";
       // Follow-ups, read against the last turn (no AI step, so they stay quick; a message that stands on its own is left alone):
@@ -3026,7 +3055,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
   async function runAction(el){
     const chats = rd(), c = chats.find(x => x.id === T.id), m = c && c.msgs.find(x => String(x.at) === el.dataset.m), a = m && m.a && m.a.actions && m.a.actions[Number(el.dataset.i)];
     if (!a || a.done) return;
-    const course = findCourse(a.course), mark = txt => { a.done = txt; wr(chats); draw(); };
+    const course = findCourse(a.course), mark = txt => { a.done = txt;
+      // (saved into the chats as they are now: making cards can take a minute, and what was asked and answered meanwhile was lost)
+      const all = rd(), c1 = all.find(x => x.id === c.id), m1 = c1 && c1.msgs.find(x => String(x.at) === String(m.at)), a1 = m1 && m1.a && m1.a.actions && m1.a.actions[Number(el.dataset.i)];
+      if (a1) { a1.done = txt; if (a.deckId) a1.deckId = a.deckId; wr(all); } draw(); };
     try {
       if (a.type === "open_notes") { ui.tab = "notes"; render(); window.scrollTo(0, 0); return; }
       if (a.type === "note") {
