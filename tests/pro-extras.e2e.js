@@ -176,6 +176,20 @@ function SEED(){
     ok(await p2.locator(".pro-recap-card").count() === 0, "after opening it, the card doesn't come back");
     ok(p2.errs.length === 0, "no console errors in the recap: " + p2.errs.join(" | "));
 
+    // Start a New Term, done in the app: every course and task goes to the Archive, and the recap card is still on Today, above the empty plan
+    const seed4 = SEED(); seed4.settings.scrap = {v: 1, cur: {id: "p1", n: "Fall", s: day(-70), g: {}, p: {}, d: [], pp: "cream"}, past: []};
+    const p4 = await open(await mkCtx(seed4));
+    await act(p4, "new-term"); await p4.waitForSelector('#dlg input[name="term"]');
+    await p4.fill('#dlg input[name="term"]', "Fall 2026"); await p4.click("#dlg [data-submit]"); await p4.waitForTimeout(600);
+    await p4.click('nav.tabs [data-tab="board"]').catch(() => {}); await p4.waitForTimeout(300);
+    ok(await p4.evaluate(() => Object.values(JSON.parse(localStorage.getItem("coursework:v2")).tasks).every(t => t.archivedTerm === "Fall 2026")) && await p4.locator(".bpane-plan .bview-empty").count() === 1, "Start a New Term archives the term's tasks, so Today's Plan is empty");
+    ok(await p4.locator(".bpane-plan .pro-recap-card").count() === 1 && /Fall 2026/.test(await p4.textContent(".pro-recap-card .prc-t")), "the term recap card shows on Today after Start a New Term, above the empty plan");
+    await p4.click('.pro-recap-card [data-act="pro-recap-open"]'); await p4.waitForTimeout(400);
+    ok(await p4.locator(".pro-recap .prc-dots i").count() >= 3 && /Fall 2026/.test(await p4.textContent(".pro-recap .prc-slide")), "and it opens the archived term's recap");
+    await p4.keyboard.press("Escape"); await p4.waitForTimeout(300);
+    await noOverflow(p4, "on Today after Start a New Term");
+    ok(p4.errs.length === 0, "no console errors after Start a New Term: " + p4.errs.join(" | "));
+
     // Free plan (enforcement on, not Pro)
     const p3 = await open(await mkCtx(seed2, true));
     // Term Recap is free on every plan: every card, Save as Image ("Made with Studyboard"), and a line to Coach (PRO on free)
