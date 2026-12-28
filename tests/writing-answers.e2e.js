@@ -61,6 +61,11 @@ const PAPER = x => `This is the paper about ${x}. ` + "It argues one thing and t
     const find = async q => { await page.keyboard.press("Control+k"); await page.click('#sxDlg [data-sx="mode"][data-id="find"] >> visible=true'); await page.fill("#sxQ", q); await page.waitForTimeout(500); const t = await page.evaluate(() => document.querySelector("#sxList").innerText); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); return t; };
     ok(/Привет/.test(await find("книга")) && /Existentialism/.test(await find("細胞")) && /Existentialism/.test(await find("soren")) && /Mitosis/.test(await find("gametes")), "search finds Russian, Chinese, \"soren\" for Søren, and English as before");
 
+    // Ctrl+K again the moment Search closed opens it (it still counted as open until the browser's close event, so the press did nothing)
+    const again = await page.evaluate(async () => { const d = document.querySelector("#sxDlg"), key = () => document.body.dispatchEvent(new KeyboardEvent("keydown", {key: "k", ctrlKey: true, bubbles: true, cancelable: true})), wait = () => new Promise(r => setTimeout(r, 150)), out = [];
+      key(); await wait(); out.push(d.open); d.close(); key(); out.push(d.open); await wait(); out.push(d.open); key(); out.push(d.open); await wait(); return out; });
+    ok(JSON.stringify(again) === "[true,true,true,false]", "Search reopens the moment it closed, stays open, and the next Ctrl+K closes it: " + JSON.stringify(again));
+
     // What's on Your Exam?: since the exam before it, a note among 13 files, and topics keep their numbers
     const scope = async x => { await page.evaluate(x => SBTEACH.scopeSheet(x, null), x); await page.waitForTimeout(400); const r = await page.evaluate(() => ({lead: document.querySelector(".tb-sc-lead").textContent, on: [...document.querySelectorAll("#dlg [data-sc]")].map(i => i.dataset.sc + (i.checked ? "+" : ""))})); return r; };
     const shut = async () => { await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await page.waitForTimeout(300); };
