@@ -2,6 +2,7 @@
 // The day the Home Screen and Lock Screen widgets show, and the tasks checked off on them. Shared by the App target (the plugin writes
 // the day the page sends) and the StudyboardWidgets target (the widgets read it, and a check-off writes to it), through the App Group.
 // Targets: App AND StudyboardWidgets.
+import AppIntents
 import Foundation
 
 struct SBWTask: Codable, Hashable, Identifiable {
@@ -197,5 +198,27 @@ enum SBWStore {
             if next == now { return }
             if let raw = try? JSONEncoder().encode(next) { try? raw.write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
         }
+    }
+}
+
+// Start Focus on the small widget, which can't hold a link (iOS 17+). It's in this file because iOS opens the app and runs it there,
+// which needs it in both targets. The app is told the way Siri's Start Focus tells it (StudyboardFocusAttributes.swift, also in both).
+@available(iOS 17.0, *)
+struct SBWStartFocusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start Focus on a Task"
+    static let description = IntentDescription("Opens Studyboard and starts a focus session on the task the widget shows.")
+    static let openAppWhenRun: Bool = true
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: "Task ID") var taskID: String
+
+    init() {}
+    init(taskID: String) { self.taskID = taskID }
+
+    func perform() async throws -> some IntentResult {
+        // a session that's already going (or paused) isn't started over: the app just opens
+        if let m = SBFocusMirror.load(), m.active, m.mode == "focus" { return .result() }
+        await SBFocusLive.queue(["a": "start", "t": Date().timeIntervalSince1970 * 1000, "task": taskID])
+        return .result()
     }
 }
