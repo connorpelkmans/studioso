@@ -202,6 +202,21 @@ function SEED(){
     await p5.keyboard.press("Escape"); await p5.waitForTimeout(200);
     ok(p5.errs.length === 0, "no console errors in a late term's recap: " + p5.errs.join(" | "));
 
+    // Hiding the card: the notice names a place the recap really is (the Courses page), and the term is kept so it stays there
+    const p6 = await open(await mkCtx(seed2));
+    await p6.click('.pro-recap-card [data-act="pro-recap-hide"]'); await p6.waitForTimeout(300);
+    const hid = await p6.evaluate(() => ({says: [...document.querySelectorAll('[class*="toast"]')].map(x => x.textContent).filter(t => /^Hidden\./.test(t)).pop() || "", last: (JSON.parse(localStorage.getItem("coursework:v2")).settings.recapLast || {}).key || ""}));
+    ok(await p6.locator(".pro-recap-card").count() === 0 && /Courses/.test(hid.says) && !/Settings/.test(hid.says), "Hide takes the card off Today and says where the recap is now: " + hid.says);
+    await act(p6, "plan-open"); await p6.waitForTimeout(400);
+    ok(await p6.locator('#dlg .plan-sheet').count() === 1 && await p6.locator('#dlg [data-act="pro-recap-open"]').count() === 0, "(Settings, Studyboard Pro has no way into the recap)");
+    await p6.keyboard.press("Escape"); await p6.waitForTimeout(200);
+    await p6.click('nav.tabs [data-tab="courses"]'); await p6.waitForTimeout(400);
+    ok(await p6.locator('#view [data-act="pro-recap-open"]').count() === 1 && hid.last === "p:p1", "the Courses page has Term Recap, and the hidden term is kept for it: " + hid.last);
+    await p6.click('#view [data-act="pro-recap-open"]'); await p6.waitForTimeout(400);
+    ok(/Fall 2026/.test(await p6.textContent(".pro-recap .prc-slide")), "which opens the hidden recap");
+    await p6.keyboard.press("Escape"); await p6.waitForTimeout(200);
+    ok(p6.errs.length === 0, "no console errors hiding the recap: " + p6.errs.join(" | "));
+
     // Free plan (enforcement on, not Pro)
     const p3 = await open(await mkCtx(seed2, true));
     // Term Recap is free on every plan: every card, Save as Image ("Made with Studyboard"), and a line to Coach (PRO on free)

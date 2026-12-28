@@ -106244,7 +106244,8 @@ var SBPRO = null;
         return true;
       }
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
-      case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
+      // (hidden, it stays behind Term Recap on the Courses and Grades pages: the term is kept as it is when the recap is opened, so the button outlasts the three weeks)
+      case "pro-recap-hide": { const T = recapTerm(); if (T) { markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}}); } scheduleRender(); toast("Hidden. Your recap stays on the Courses page, under Term Recap."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
       case "pro-recap-img": recapImage(); return true;
       case "pro-recap-share": shareRecap(); return true;
