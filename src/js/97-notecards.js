@@ -658,6 +658,9 @@ function decorateDeck(){
     const item = e.target.closest && e.target.closest("[data-sortable] > [data-sort-id]"); if (!item) return;
     if (e.target.closest("input,select,textarea,.icon-btn,[data-act=grp-edit]")) return;
     st = {item, box: item.parentNode, x0: e.clientX, y0: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false};
+    // a finger's touches keep going to the card it pressed, even once a redraw took that card off the page: there they no longer reach
+    // the document, and the browser would scroll and cancel the drag
+    if (st.touch) item.addEventListener("touchmove", still, {passive: false});
     if (st.touch) st.hold = setTimeout(() => { if (st && !st.on) { if (fresh()) begin(); else end(false); } }, 380);
   });
   document.addEventListener("pointermove", e => {
@@ -668,7 +671,8 @@ function decorateDeck(){
     e.preventDefault(); move(e.clientX, e.clientY);
     if (e.clientY < 70) scrollBy(0, -10); else if (e.clientY > innerHeight - 90) scrollBy(0, 10);
   }, {passive: false});
-  document.addEventListener("touchmove", e => { if (st && st.on) e.preventDefault(); }, {passive: false});
+  const still = e => { if (st && st.on) e.preventDefault(); };
+  document.addEventListener("touchmove", still, {passive: false});
   document.addEventListener("pointerup", e => { if (st && e.pointerId === st.id) end(true); });
   document.addEventListener("pointercancel", e => { if (st && e.pointerId === st.id) end(false); });
   document.addEventListener("click", e => { if (Date.now() - noClick < 350 && e.target.closest && e.target.closest("[data-sortable]")) { e.preventDefault(); e.stopPropagation(); } }, true);
