@@ -24,6 +24,7 @@ const SPECIAL = {
   "tests/mascot-bounds.pw.js": {slow: true, timeout: 25 * MIN},
   "tests/sync-two-device.e2e.js": {timeout: 14 * MIN},
   "tests/examprep.e2e.js": {timeout: 8 * MIN},
+  "tests/calls.e2e.js": {timeout: 8 * MIN},
   "tests/calls-quiet.e2e.js": {timeout: 10 * MIN},
   "tests/calls-howl.e2e.js": {timeout: 5 * MIN},
   "tests/theme-packs.e2e.js": {slow: true, timeout: 15 * MIN},
