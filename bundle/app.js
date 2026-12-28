@@ -133165,13 +133165,14 @@ function draw(){
     <div class="sheet-foot">${s ? `<button type="button" class="btn" data-vh-back>Back</button><span class="spacer"></span><button type="button" class="btn primary" data-vh-res="${V.sel}">Restore This Version</button>` : `<span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>`}</div></div>`);
   dlg.querySelectorAll("[data-vh-prev]").forEach(b => b.addEventListener("click", () => { V.sel = +b.dataset.vhPrev; V.drop = false; draw(); }));
   dlg.querySelectorAll("[data-vh-res]").forEach(b => b.addEventListener("click", () => restoreAt(+b.dataset.vhRes)));
-  const bk = dlg.querySelector("[data-vh-back]"); if (bk) bk.addEventListener("click", () => { V.sel = -1; draw(); });
+  const bk = dlg.querySelector("[data-vh-back]"); if (bk) bk.addEventListener("click", () => { V.sel = -1; V.drop = false; draw(); });
   if (!s && window.SBPRO && SBPRO.locked()) proHint();
   const dr = dlg.querySelector("[data-vh-drop]"); if (dr) dr.addEventListener("change", () => { V.drop = dr.checked; });
 }
 function restoreAt(i){
   const s = V.items[i], it = itemOf(); if (!s || !it) return;
-  if (V.kind === "note") restoreNote(V.id, s.text); else restoreDeck(V.id, s, V.drop);
+  // "Also remove" is ticked in one version's preview and counts for that version only
+  if (V.kind === "note") restoreNote(V.id, s.text); else restoreDeck(V.id, s, i === V.sel && V.drop);
 }
 function withForce(fn){ force = "Before restoring"; try { return fn(); } finally { force = ""; } }
 function restoreNote(id, text){

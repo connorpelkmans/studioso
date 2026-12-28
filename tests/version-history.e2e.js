@@ -177,6 +177,24 @@ function SEED(){
   await page.click('dialog[open] .sheet-foot [data-vh-res]'); await page.waitForTimeout(300);
   d1 = await page.evaluate(() => state.decks.d1);
   ok(d1.cards.length === 6 && d1.cards[0].front === "Mitochondria" && d1.cards[0].box === 3 && d1.cards[0].seen === 4, "the oldest version restores k1's wording and the schedule it had then");
+  // "Also remove" ticked in one version's preview, then Back: Restore in the list keeps the cards added since
+  await tick(page, 20);
+  await page.evaluate(() => { const d = clone(state.decks.d1); d.cards.push({id: "a1", front: "Chloroplast", back: "Makes sugar from light", box: 0, due: ""}, {id: "a2", front: "Cell wall", back: "Stiff layer outside a plant cell's membrane", box: 0, due: ""}); applyChanges([{kind: "deck", id: "d1", after: d}], "2 cards added"); });
+  await settle(page);
+  await act(page, "vh-deck", "d1"); await page.waitForSelector("dialog[open] .vh-sheet .vh-list li");
+  await page.click('dialog[open] [data-vh-prev="0"]'); await page.waitForSelector("dialog[open] [data-vh-drop]");
+  await page.check("dialog[open] [data-vh-drop]");
+  await page.click("dialog[open] [data-vh-back]"); await page.waitForSelector("dialog[open] .vh-list li");
+  await page.click('dialog[open] .vh-list [data-vh-res="0"]'); await page.waitForTimeout(300);
+  d1 = await page.evaluate(() => state.decks.d1);
+  ok(d1.cards.some(c => c.id === "a1") && d1.cards.some(c => c.id === "a2"), "Restore in the list keeps the cards added since, even after Also remove was ticked in a preview and left with Back: " + d1.cards.map(c => c.id).join());
+  await act(page, "vh-deck", "d1"); await page.waitForSelector("dialog[open] .vh-sheet .vh-list li");
+  await page.click('dialog[open] [data-vh-prev="0"]'); await page.waitForSelector("dialog[open] [data-vh-drop]");
+  ok(!(await page.isChecked("dialog[open] [data-vh-drop]")), "and Also remove starts unticked in the next preview");
+  await page.check("dialog[open] [data-vh-drop]");
+  await page.click('dialog[open] .sheet-foot [data-vh-res]'); await page.waitForTimeout(300);
+  d1 = await page.evaluate(() => state.decks.d1);
+  ok(!d1.cards.some(c => c.id === "a1" || c.id === "a2") && d1.cards.length === 6, "ticked and restored from that preview, the cards added since are removed: " + d1.cards.map(c => c.id).join());
 
   /* Reload: versions stay */
   await page.reload(); await page.waitForFunction(() => window.__sbProStudy && window.SBVH);
