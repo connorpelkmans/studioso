@@ -4,8 +4,8 @@ const assert = require("assert"), path = require("path");
 const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
-const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns");
-const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens");
+const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind");
+const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens, pdtReadDocx");
 const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
@@ -166,6 +166,30 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   const rf = await E.pdeBake(L, fbytes, [{k: "f", name: "name", v: "Ana López"}, {k: "f", name: "ok", v: true}, {k: "f", name: "missing", v: "x"}]);
   const ff = (await L.PDFDocument.load(rf.bytes)).getForm();
   ok(ff.getTextField("name").getText() === "Ana López" && ff.getCheckBox("ok").isChecked() && rf.report.fields === 2 && rf.report.fieldsSkipped === 1, "form answers are written into the fields; a field that isn't there is counted, not fatal");
+  // Yes and No as two boxes of one field, each with its own value; and choices with a code behind each name
+  const pick = await (async () => {
+    const d = await L.PDFDocument.create(), p = d.addPage([400, 400]), fm = d.getForm(), N = L.PDFName.of, S = L.PDFString.of, cb = fm.createCheckBox("Citizen");
+    cb.addToPage(p, {x: 20, y: 300, width: 14, height: 14}); cb.addToPage(p, {x: 60, y: 300, width: 14, height: 14});
+    const ap = cb.acroField.getWidgets()[1].dict.lookup(N("AP")); for (const k of ["N", "D"]) { const s = ap.lookup(N(k)), y = s && s.get(N("Yes")); if (y) { s.set(N("No"), y); s.delete(N("Yes")); } }
+    const dd = fm.createDropdown("State"), lb = fm.createOptionList("Level"), pl = fm.createDropdown("Plain"); [[dd, 250], [lb, 180], [pl, 140]].forEach(([x, y]) => { x.addOptions(["x"]); x.addToPage(p, {x: 20, y, width: 140, height: 20}); }); pl.setOptions(["Red", "Blue"]);
+    dd.acroField.dict.set(N("Opt"), d.context.obj([[S("CA"), S("California")], [S("NY"), S("New York")]])); lb.acroField.dict.set(N("Opt"), d.context.obj([[S("1"), S("Beginner")], [S("2"), S("Advanced")]]));
+    return d.save({updateFieldAppearances: false}); })();
+  const states = async v => { const r = await E.pdeBake(L, pick, [{k: "f", name: "Citizen", v}]); return (await L.PDFDocument.load(r.bytes)).getForm().getCheckBox("Citizen").acroField.getWidgets().map(w => String(w.getAppearanceState())).join(); };
+  ok(await states("No") === "/Off,/No" && await states("Yes") === "/Yes,/Off" && await states(true) === "/Yes,/Off" && await states(false) === "/Off,/Off", "ticking No in a Yes / No pair with one name saves No, not Yes");
+  const rp = await E.pdeBake(L, pick, [{k: "f", name: "State", v: "NY"}, {k: "f", name: "Level", v: "2"}, {k: "f", name: "Plain", v: "Blue"}]), pf = (await L.PDFDocument.load(rp.bytes)).getForm(), val = n => pf.getField(n).acroField.dict.lookup(L.PDFName.of("V")).decodeText();
+  ok(rp.report.fields === 3 && rp.report.fieldsSkipped === 0 && val("State") === "NY" && val("Level") === "2" && val("Plain") === "Blue" && !pf.getDropdown("State").isEditable(), "a choice with a code behind it is saved as its code, in lists too, and stays a pick from the list");
+  const flatPick = (await textOf((await E.pdeBake(L, pick, [{k: "f", name: "State", v: "NY"}], {flatten: true})).bytes)).map(i => i.s);
+  ok(flatPick.includes("New York") && !flatPick.includes("NY"), "and the page shows its name (New York), not the code");
+  // a new field on a page that's stored turned: where it was drawn, reading the way the page does, with what was typed in it
+  for (const [turn, w, h] of [[0, 120, 20], [90, 20, 120], [270, 20, 120]]) {
+    const d = await L.PDFDocument.create(); d.addPage([300, 200]).setRotation(L.degrees(turn));
+    const r = await E.pdeBake(L, await d.save(), [{id: "q1", k: "q", p: 1, ft: "text", name: "Answer", o: [60, 60], w, h, v: "Hello there"}]), wd = (await L.PDFDocument.load(r.bytes)).getForm().getTextField("Answer").acroField.getWidgets()[0], rc = wd.getRectangle();
+    const said = (await textOf((await E.pdeBake(L, r.bytes, [], {flatten: true})).bytes)).map(i => i.s);
+    ok([rc.x, rc.y, rc.width, rc.height].join() === [60, 60, w, h].join() && wd.getAppearanceCharacteristics().getRotation() === turn && r.report.fieldNames.q1 === "Answer" && dec(L.decodePDFRawStream(wd.dict.lookup(L.PDFName.of("AP")).lookup(L.PDFName.of("N"))).decode()).includes(Buffer.from("Hello there").toString("hex").toUpperCase()) && said.includes("Hello there"), `a field added to a page turned ${turn} is in its place, turned with the page, and shows what was typed in it`);
+  }
+  const kinds = n => E.pdeFillKind(String(n).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.\-]+/g, " ").toLowerCase(), {date: "D", id: "I", name: "N", cls: "C"});
+  ok(["Date", "Today's Date", "signature_date", "DateSigned"].every(n => kinds(n) === "D") && ["Student ID", "studentID", "candidate_number", "ID", "ID Number"].every(n => kinds(n) === "I") && ["Name", "Student Name", "Candidate Name", "Print Name"].every(n => kinds(n) === "N") && ["Class", "Course Name", "Subject"].every(n => kinds(n) === "C"), "Quick Fill knows a form's name, date, ID and class fields");
+  ok(["Date of Birth", "Due Date", "Last Updated", "Phone Number", "Room No", "Question No 3", "Number", "Company Name", "Emergency Contact Name", "Mother's Name", "Course Number", "Mandate", "Username"].every(n => kinds(n) === ""), "and leaves a field it isn't sure of empty");
   const ra = await E.pdeBake(L, b1, [], {annots: [{p: 1, k: "hl", quads: [[72, 715, 200, 715, 72, 700, 200, 700]], c: "#ffd84d", t: "Mitochondria"}, {p: 1, k: "ink", paths: [[[80, 600], [120, 640]]], w: 2, c: "#2457c5"}]});
   const annots = (await L.PDFDocument.load(ra.bytes)).getPages()[0].node.Annots();
   ok(annots && annots.size() === 2 && ra.report.annots === 2, "highlights and handwriting become standard PDF annotations");
@@ -173,6 +197,34 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   const two = await (async () => { const d = await L.PDFDocument.create(); for (let i = 0; i < 3; i++) d.addPage([612, 792]); return d.save(); })();
   const re3 = await L.PDFDocument.load(await E.pdeReorg(L, two, [{s: 0, p: 3, rot: 90}, {blank: [300, 300]}, {s: 1, p: 1}, {s: 0, p: 1}], [b1]));
   ok(re3.getPageCount() === 4 && re3.getPages()[0].getRotation().angle === 90 && re3.getPages()[1].getWidth() === 300, "pages: a new order, turned, a blank page, and a page from another PDF");
+  // a page used twice, and turned: each copy gets its own turn, of this PDF's pages and of an added one's
+  const turns = async (plan, more) => (await L.PDFDocument.load(await E.pdeReorg(L, two, plan, more))).getPages().map(p => p.getRotation().angle).join();
+  ok(await turns([{s: 0, p: 1, rot: 90}, {s: 0, p: 1, rot: 90}]) === "90,90" && await turns([{s: 0, p: 1, rot: 90}, {s: 0, p: 1, rot: 0}]) === "90,0", "a turned page and its duplicate are each turned as asked, not twice");
+  ok(await turns([{s: 0, p: 1}, {s: 1, p: 1, rot: 90}, {s: 1, p: 1}, {s: 1, p: 1, rot: 90}], [b1]) === "0,90,0,90", "a page of an added PDF used more than once is a page of its own each time");
+  // a file whose pages take their size, fonts and turn from a group in the middle of its page tree, with links, bookmarks and a field
+  const ctn = t => { const c = `BT /F1 24 Tf 50 100 Td (${t}) Tj ET`; return `<< /Length ${c.length} >>\nstream\n${c}\nendstream`; };
+  const treeObjs = ["<< /Type /Catalog /Pages 2 0 R /Outlines 13 0 R /Dests << /mid [6 0 R /XYZ 0 100 0] >> /AcroForm << /Fields [12 0 R] /DA (/F1 12 Tf 0 g) >> >>", "<< /Type /Pages /Kids [3 0 R 4 0 R] /Count 3 /MediaBox [0 0 200 200] >>",
+    "<< /Type /Pages /Parent 2 0 R /Kids [5 0 R 6 0 R] /Count 2 /MediaBox [0 0 300 400] /Rotate 90 /Resources << /Font << /F1 10 0 R >> >> >>", "<< /Type /Page /Parent 2 0 R /Resources << /Font << /F1 10 0 R >> >> /Contents 9 0 R /Annots [<< /Type /Annot /Subtype /Link /Rect [0 0 20 20] /Dest [5 0 R /Fit] >>] >>",
+    "<< /Type /Page /Parent 3 0 R /Contents 7 0 R /Annots [11 0 R] >>", "<< /Type /Page /Parent 3 0 R /Contents 8 0 R /Annots [12 0 R] >>", ctn("Nested one"), ctn("Nested two"), ctn("Flat three"), "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /Annot /Subtype /Link /Rect [0 0 50 50] /Dest /mid /P 5 0 R >>", "<< /Type /Annot /Subtype /Widget /FT /Tx /T (deep) /V (SECRET ANSWER) /Rect [40 40 140 60] /P 6 0 R /DA (/F1 12 Tf 0 g) >>",
+    "<< /Type /Outlines /First 14 0 R /Last 15 0 R /Count 2 >>", "<< /Title (One) /Parent 13 0 R /Next 15 0 R /Dest [5 0 R /Fit] >>", "<< /Title (Two) /Parent 13 0 R /Prev 14 0 R /A << /S /GoTo /D [6 0 R /Fit] >> >>"];
+  const tree = (() => { let out = "%PDF-1.4\n"; const at = []; treeObjs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; }); const x = out.length; out += `xref\n0 ${at.length + 1}\n0000000000 65535 f \n${at.map(o => String(o).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${at.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`; return new Uint8Array(enc(out)); })();
+  await textOf(b1);
+  // a PDF as the app's own reader sees it: each page's text, box, turn and links (as page numbers), the bookmarks and the fields
+  const look = async bytes => { const d = await pdfjs.getDocument({data: bytes.slice(), disableFontFace: true, isEvalSupported: false, verbosity: 0}).promise, out = {pages: [], marks: [], fields: [...(await d.getFieldObjects() || new Map()).keys()].join()};
+    const to = async x => { if (typeof x === "string") x = await d.getDestination(x); try { return x ? (await d.getPageIndex(x[0])) + 1 : 0; } catch (e) { return 0; } };
+    for (let i = 1; i <= d.numPages; i++) { const p = await d.getPage(i), links = []; for (const a of await p.getAnnotations()) if (a.subtype === "Link") links.push(await to(a.dest)); out.pages.push([(await p.getTextContent()).items.map(t => t.str).join(""), p.view.join(" "), p.rotate, links.join()].join("|")); }
+    for (const b of await d.getOutline() || []) out.marks.push(b.title + ">" + await to(b.dest)); return out; };
+  const flip = await look(await E.pdeReorg(L, tree, [{s: 0, p: 2}, {s: 0, p: 1, rot: 90}, {s: 0, p: 3}]));
+  ok(flip.pages.join(" / ") === "Nested two|0 0 300 400|90| / Nested one|0 0 300 400|180|1 / Flat three|0 0 200 200|0|2" && flip.marks.join() === "One>2,Two>1" && flip.fields === "deep", "pages that take their size, fonts and turn from a group keep them when they're moved, and links, bookmarks and fields still lead there");
+  const oneOut = await E.pdeReorg(L, tree, [{s: 0, p: 1}, {s: 0, p: 3}]), oneSeen = await look(oneOut);
+  ok(oneSeen.pages.join(" / ") === "Nested one|0 0 300 400|90|0 / Flat three|0 0 200 200|0|1" && oneSeen.marks.join() === "One>1,Two>0" && oneSeen.fields === "" && !/SECRET|Nested two/.test(dec(oneOut)), "a page taken out is gone from the file, with its text and its answers; links to it lead nowhere and the rest still work");
+  const long = await (async () => { const d = await L.PDFDocument.create(); for (let i = 0; i < 40; i++) { const p = d.addPage([300, 400]); for (let k = 0; k < 60; k++) p.drawText("page " + i + " line " + k + " " + Math.random(), {x: 20, y: 6 * k + 10, size: 5}); } return d.save({useObjectStreams: false}); })();
+  ok((await E.pdeReorg(L, long, [{s: 0, p: 7}])).length < long.length / 10, "one page saved from a long PDF is a small file, not the whole PDF with the other pages hidden");
+  // a field shown on two pages stays whole when one of them goes
+  const twoBox = await (async () => { const d = await L.PDFDocument.create(), a = d.addPage([300, 300]), b = d.addPage([300, 300]), fm = d.getForm(), g = fm.createRadioGroup("pick"), t = fm.createTextField("only"); g.addOptionToPage("yes", a, {x: 20, y: 20}); g.addOptionToPage("no", b, {x: 20, y: 20}); g.select("no"); t.addToPage(a, {x: 20, y: 60}); return d.save(); })();
+  const tbf = (await L.PDFDocument.load(await E.pdeReorg(L, twoBox, [{s: 0, p: 2}]))).getForm();
+  ok(tbf.getFields().map(x => x.getName()).join() === "pick" && tbf.getRadioGroup("pick").getSelected() === "no", "a question with boxes on two pages keeps its answer when one page is taken out");
   let none = null; try { await E.pdeReorg(L, two, []); } catch (e) { none = e; } ok(none, "a PDF can't be left with no pages");
   ok(E.pdeSigned(L, await L.PDFDocument.load(fbytes)) === 0, "a PDF without a filled signature field isn't treated as signed");
   const kept2 = norm([{id: "p1", k: "p", p: 1, o: [1, 2], fs: 10, W: 300, lh: 14, al: "j", lines: [{o: [1, 2], w: 300, y0: -2, y1: 9, old: "a"}, {o: [1, -12], w: 5, y0: 4, y1: 2}], t: "x"},
@@ -296,6 +348,29 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
   const bodyB = T.pdtDocxBody([{style: "Heading1", t: "A & B"}, {runs: [{t: "bold", b: true}, {t: " <i>", i: true}]}]);
   ok(bodyB.includes('<w:pStyle w:val="Heading1"/>') && bodyB.includes("A &amp; B") && bodyB.includes("<w:b/>") && bodyB.includes("&lt;i&gt;"), "the Word body is escaped and styled");
   ok(T.pdtTokens([{t: "two words\nnext", b: true}]).map(t => t.br ? "BR" : t.t).join("|") === "two| |words|BR|next", "words for laying out Word and PowerPoint text");
+
+  // pieces that touch are one word (a bold word before a comma), and small letters set lower or higher stay on their line
+  const joinB = its => T.pdtParagraphs([its.map(([str, x, y, w, fs]) => ({str, x, y, w, fs: fs || 11}))]).map(b => b.t).join(" / ");
+  ok(joinB([["The enzyme", 72, 700, 55], ["rubisco", 130, 700, 38], [", found in chloroplasts, fixes CO", 168, 700, 160], ["2", 328, 697, 4, 7], [".", 332, 700, 3]]) === "The enzyme rubisco, found in chloroplasts, fixes CO2.", "PDF to Word: no space before a comma or a subscript");
+  ok(joinB([["E = mc", 72, 700, 35], ["2", 107, 704.5, 4, 7], ["is", 114, 700, 8]]) === "E = mc2 is", "a superscript stays on its line");
+
+  // Word's lists: from a style (List Bullet), two lists made from one (they carry on), and one that starts again
+  {
+    globalThis.DOMParser = require("@xmldom/xmldom").DOMParser;
+    // (a browser's node lists can be gone through with for…of; this parser's can't)
+    { const d = new DOMParser().parseFromString("<a/>", "application/xml"); [d.childNodes, d.getElementsByTagNameNS("*", "a")].forEach(l => { Object.getPrototypeOf(l)[Symbol.iterator] = Array.prototype[Symbol.iterator]; }); }
+    const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"', p = (t, ppr) => `<w:p><w:pPr>${ppr || ""}</w:pPr><w:r><w:t>${t}</w:t></w:r></w:p>`, st = s => `<w:pStyle w:val="${s}"/>`, np = (id, l) => `<w:numPr>${l == null ? "" : `<w:ilvl w:val="${l}"/>`}<w:numId w:val="${id}"/></w:numPr>`;
+    const lvl = (i, fmt, text, sty) => `<w:lvl w:ilvl="${i}"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/>${sty ? st(sty) : ""}<w:lvlText w:val="${text}"/></w:lvl>`;
+    const num = `<w:numbering ${W}><w:abstractNum w:abstractNumId="0">${lvl(0, "bullet", "•", "ListBullet")}</w:abstractNum><w:abstractNum w:abstractNumId="1">${lvl(0, "decimal", "%1.", "ListNumber")}${lvl(1, "lowerLetter", "%2)", "ListNumber2")}</w:abstractNum>`
+      + `<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="3"><w:abstractNumId w:val="1"/></w:num><w:num w:numId="4"><w:abstractNumId w:val="1"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="1"/></w:lvlOverride></w:num></w:numbering>`;
+    const sty = (id, on, ppr) => `<w:style w:type="paragraph" w:styleId="${id}">${on ? `<w:basedOn w:val="${on}"/>` : ""}<w:pPr>${ppr || ""}</w:pPr></w:style>`;
+    const styles = `<w:styles ${W}>${sty("ListBullet", "", np(1))}${sty("ListNumber", "", np(2))}${sty("ListNumber2", "", np(2))}${sty("MyList", "ListBullet")}</w:styles>`;
+    const read = body => T.pdtReadDocx(`<w:document ${W}><w:body>${body}</w:body></w:document>`, {}, num, styles).map(b => (b.list ? b.lvl + ":" + (b.label || "•") + " " : "") + b.runs.map(r => r.t).join("")).join(" | ");
+    let r = read(p("a", st("ListBullet")) + p("b", st("MyList")) + p("one", st("ListNumber")) + p("sub", st("ListNumber2")) + p("two", st("ListNumber")) + p("plain", st("ListNumber") + np(0)));
+    ok(r === "0:• a | 0:• b | 0:1. one | 1:a) sub | 0:2. two | plain", "Word to PDF: lists that come from a paragraph's style keep their bullets, numbers and levels: " + r);
+    r = read(p("one", np(2, 0)) + p("text") + p("two", np(3, 0)) + p("again", np(4, 0)) + p("next", np(4, 0)));
+    ok(r === "0:1. one | text | 0:2. two | 0:1. again | 0:2. next", "two lists made from one carry on, unless one starts again: " + r);
+  }
 
   /* Group review: only the groundwork, switched off */
   ok(RV.REVIEW_ON === false && RV.reviewCan("add", null, "u1", "owner") === false, "group review is off: nothing can be shared");

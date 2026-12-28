@@ -38,7 +38,8 @@ class StudyboardFocusActivityPlugin : Plugin() {
             label = (call.getString("label", "") ?: "").take(24),
             task = (call.getString("task", "") ?: "").take(80),
             running = call.getBoolean("running", false) ?: false,
-            endsAt = (call.getDouble("endsAt") ?: 0.0).toLong(),
+            // (a time in milliseconds arrives as a Long, which getDouble answers with its default)
+            endsAt = (call.data.opt("endsAt") as? Number)?.toLong() ?: 0L,
             left = (call.getDouble("left") ?: 0.0).toInt().coerceAtLeast(0),
             total = (call.getDouble("total") ?: 1500.0).toInt().coerceAtLeast(1),
             accent = (call.getString("accent", "") ?: "").takeIf { Regex("^#[0-9A-Fa-f]{6}$").matches(it) } ?: ""

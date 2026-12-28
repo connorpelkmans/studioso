@@ -187,10 +187,10 @@ $("#importFile").addEventListener("change", async e => {
         msg = `Backup imported with ${r.moved} file${r.moved === 1 ? "" : "s"}${r.skipped ? `, ${r.skipped} couldn't be restored${sbActive() || inPreview() ? "" : " (sign in first)"}` : ""}`;
       }
       // Undo puts the settings back too (folders, days off, grade settings), not only the items
-      const was = clone(state.settings || {});
-      applyChanges(replaceAllChanges(cs, ts, fs, ns, ds, es), msg, null, {onUndo: () => { state.settings = was; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender(); }});
-      if (d.settings && d.settings.avail !== undefined) { try { availRestore(d.settings.avail); } catch(e) {} }
-      if (raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)) restoreSettingsFrom(d.settings, "file");
+      applyReplaceAll(replaceAllChanges(cs, ts, fs, ns, ds, es), msg, () => {
+        if (d.settings && d.settings.avail !== undefined) { try { availRestore(d.settings.avail); } catch(e) {} }
+        if (raw.settings && typeof raw.settings === "object" && !Array.isArray(raw.settings)) restoreSettingsFrom(d.settings, "file");
+      });
       if (has("trash")) trashMerge(Object.values(d.trash));
     });
   } catch(err) { toast(/compressed/.test(String(err && err.message)) ? "That zip wasn't made by Studyboard" : "That file isn't a Studyboard backup"); }

@@ -8,20 +8,21 @@
    window.SBMATH = {solve(q), follow(q, prev), mathy(q)}. */
 (function(){
   const R = v => Math.round(v * 1e10) / 1e10;
-  const F = (v, d) => { if (!isFinite(v)) return String(v); const r = d != null ? Math.round(v * 10 ** d) / 10 ** d : R(v); return r.toLocaleString("en-US", {maximumFractionDigits: d != null ? d : 10}); };
+  const F = (v, d) => { if (!isFinite(v)) return String(v); const r = (d != null ? Math.round(v * 10 ** d) / 10 ** d : R(v)) + 0; return r.toLocaleString("en-US", {maximumFractionDigits: d != null ? d : 10}); };
   const F4 = v => Number.isInteger(R(v)) ? F(v) : F(v, 4).replace(/(\.\d*?)0+$/, "$1").replace(/\.$/, "");
   const gcd = (a, b) => { a = Math.abs(a); b = Math.abs(b); while (b) [a, b] = [b, a % b]; return a; };
   // a close fraction for a decimal (small denominators only): 0.5833333 -> 7/12
   const frac = v => { if (!isFinite(v) || Number.isInteger(R(v))) return null; for (let d = 2; d <= 1000; d++) { const n = Math.round(v * d); if (Math.abs(n / d - v) < 1e-9) { const g = gcd(n, d); return [n / g, d / g]; } } return null; };
   const fracStr = v => { const f = frac(v); return f ? `${f[0]}/${f[1]}` : null; };
-  const nums = s => (String(s).replace(/(\d),(?=\d{3}\b)/g, "$1").match(/-?\d*\.?\d+/g) || []).map(Number);
-  const low = s => String(s || "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"').replace(/(\d),(?=\d{3}\b)/g, "$1").replace(/\?+\s*$/, "").replace(/(\D)!+\s*$/, "$1").replace(/\?+\s*$/, "").replace(/(\D)\.\s*$/, "$1")
+  const ungroup = s => String(s).replace(/(?<![\d,.])\d{1,3}(?:,\d{3})+(?!\d|,\d)/g, x => x.replace(/,/g, ""));
+  const nums = s => (ungroup(s).match(/-?\d*\.?\d+/g) || []).map(Number);
+  const low = s => ungroup(String(s || "").toLowerCase().replace(/[’‘`´]/g, "'").replace(/[“”]/g, '"')).replace(/\?+\s*$/, "").replace(/(\D)!+\s*$/, "$1").replace(/\?+\s*$/, "").replace(/(\D)\.\s*$/, "$1")
     .replace(/(?:\s+|^)(?:again|lol|lmao|haha|pls|please|plz|real quick|rn|thanks|thx|ty|tho|though|exactly)\s*$/g, "").replace(/(?:\s+|^)(?:again|lol|lmao|haha|pls|please|plz|real quick|rn|thanks|thx)\s*$/g, "").replace(/\?+\s*$/, "").trim();
   const LEAD = /^(?:(?:hey|ok|okay|so|um|uh|and|now|then|also|quick question|q|what about|how about)\b[,:]?\s*)*(?:(?:can|could) (?:you|u) (?:tell me |help me |please )?|please |pls |what(?:'s| is| are)|whats|wats|calculate|compute|work out|figure out|find|evaluate|how much is|how much's|tell me|give me|i need)?\s*/;
 
   // + - * / ^ ! and brackets, sqrt(), worked out here (no eval: the app's security policy blocks it, rightly)
   function calc(src){
-    const t = String(src).replace(/\s+/g, ""); let i = 0;
+    if (/[\d.]\s+[\d.]/.test(src)) throw 0; const t = String(src).replace(/\s+/g, ""); let i = 0;
     const num = () => { const m = /^\d+(\.\d+)?|^\.\d+/.exec(t.slice(i)); if (!m) throw 0; i += m[0].length; return Number(m[0]); };
     const fact = n => { if (n < 0 || n > 170 || !Number.isInteger(n)) throw 0; let r = 1; for (let k = 2; k <= n; k++) r *= k; return r; };
     const atom = () => {
@@ -43,6 +44,8 @@
   const WORDN = {zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, thirteen: 13, fourteen: 14, fifteen: 15, sixteen: 16, seventeen: 17, eighteen: 18, nineteen: 19, twenty: 20, thirty: 30, forty: 40, fifty: 50, sixty: 60, seventy: 70, eighty: 80, ninety: 90, hundred: 100};
   function symbols(s){
     let e = " " + s + " ";
+    e = e.replace(/\b(twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety)[\s-]+(one|two|three|four|five|six|seven|eight|nine)\b/g, (x, a, b) => WORDN[a] + WORDN[b]);
+    e = e.replace(/(?:÷|\bdivided\s+by\b|\bover\b|(?<=\d\s*\/\s*\d+\s+)\/)\s*(\d+)\s*\/\s*(\d+)(?![\d.])/g, "/($1/$2)").replace(/(?<![\d./^]\s*)(\d+)\s+(\d+)\s*\/\s*(\d+)(?![\d.])/g, "($1+$2/$3)");
     e = e.replace(/\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred)\b/g, w => WORDN[w]);
     e = e.replace(/\b(?:the\s+)?(?:square\s*root|sqrt|root)\s*(?:of\s*)?(\d*\.?\d+)/g, "sqrt($1)").replace(/\b(?:the\s+)?cube\s*root\s*(?:of\s*)?(\d*\.?\d+)/g, "cbrt($1)")
       .replace(/\bto\s+the\s+(?:power\s+of\s+)?(\d+)(?:st|nd|rd|th)?(?:\s+power)?\b/g, "^$1").replace(/\bto\s+the\s+(second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)(?:\s+power)?\b/g, (x, w) => "^" + ORD[w])
@@ -127,16 +130,17 @@
   }
   function stats(s){
     const m = STATW.exec(s); if (!m) return null;
-    const list = s.replace(/\(\s*\d+\s*,\s*\d+\s*\)/g, " "); const xs = nums(list.slice(m.index));
+    const list = s.replace(/\(\s*\d+\s*,\s*\d+\s*\)/g, " "); let xs = nums(list.slice(m.index)); const run = /\d+(?:,\d+){2,}/.exec(RAWQ); if (xs.length < 2 && run) xs = run[0].split(",").map(Number);
     // a list of numbers (at least 3, or 2 joined by a comma or "and"): "mean of 4, 8, 15", "average of 80 90 and 70"
-    if (xs.length < 2 || !/\d\s*(,|and|\s)\s*-?\d/.test(list) || /\b(my|grade|grades|class|course|mark|marks|score in)\b/.test(s)) return null;
+    if (xs.length < 2 || !run && !/\d\s*(,|and|\s)\s*-?\d/.test(list) || /\b(my|grade|grades|class|course|mark|marks|score in)\b/.test(s)) return null;
     const r = statOf(m[1], xs); if (!r) return null;
     return out(r[0] + ".", {kind: "stats", xs, stat: m[1], value: r[1], steps: r[2]});
   }
 
   // ---------- equations in one letter, up to x² ----------
   function poly(side, v){
-    const t = side.replace(/\s+/g, "").replace(/²/g, "^2").replace(/\*/g, "").replace(/[−–]/g, "-");
+    // ("3*4" is worked out first; "2*x" is "2x")
+    const t = side.replace(/\s+/g, "").replace(/²/g, "^2").replace(/(?<![\d.*/^)])\d*\.?\d+(?:\*\d*\.?\d+)+(?![\d.*/^])/g, x => String(R(x.split("*").reduce((v, y) => v * y, 1)))).replace(/(\d)\*(?=[a-z(])/g, "$1").replace(/[−–]/g, "-");
     if (!new RegExp(`^[-+\\d.${v}^/()]+$`).test(t)) return null;
     const terms = []; let depth = 0, cur = "";
     for (const ch of t) { if ((ch === "+" || ch === "-") && depth === 0 && cur && !/[\^/(]$/.test(cur)) { terms.push(cur); cur = ch; } else { cur += ch; if (ch === "(") depth++; if (ch === ")") depth--; } }
@@ -210,7 +214,7 @@
   };
   const val = (s, re) => { const m = re.exec(s); return m ? Number(m[1]) : null; };
   function geometry(s){
-    const W = s; let shape = null, d = {};
+    const W = s; s = s.replace(/(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)/g, (x, w, a, b) => String(R(Number(w || 0) + a / b))); let shape = null, d = {};
     const r = val(s, /\b(?:radius|r)\s*(?:of|is|=|:)?\s*(\d*\.?\d+)/) ?? val(s, /(\d*\.?\d+)\s*(?:\w+\s+)?radius/), dia = val(s, /\b(?:diameter|d)\s*(?:of|is|=|:)?\s*(\d*\.?\d+)/) ?? val(s, /(\d*\.?\d+)\s*(?:\w+\s+)?diameter/);
     if (/\bhypotenuse\b|\bpythag/.test(s) || /\bright triangle\b/.test(s) || /\blegs?\b/.test(s) && /\btriangle|hypotenuse|legs (?:are|of)\b/.test(s)) {
       const xs = nums(s); const hyp = val(s, /hypotenuse\s*(?:of|is|=)?\s*(\d*\.?\d+)/);
@@ -281,7 +285,9 @@
     if ((m = new RegExp(`^(?:(compound|simple) )?interest (?:on |for )?${N} at ${P}(?: a year| per year| annually| yearly)? for (\\d+) years?(?: compounded (?:annually|yearly))?$`).exec(s))) return interest(Number(m[2]), Number(m[3]) / 100, Number(m[4]), m[1] !== "simple");
     return null;
   }
+  const HM = s => s.replace(/(\d*\.?\d+)\s*(?:hours?|hrs?|h)\s*(?:and\s*)?(\d*\.?\d+)\s*(?:minutes?|mins?|m)\b/g, (x, h, m) => `${R(Number(h) + m / 60)} hours`);
   function rate(s){
+    s = HM(s);
     const sp = /(\d*\.?\d+)\s*(mph|miles per hour|km\/h|kph|kmh|kilometers per hour|kilometres per hour|m\/s|meters per second)/.exec(s);
     const tm = /(\d*\.?\d+)\s*(hours?|hrs?|h|minutes?|mins?)\b/.exec(s);
     const ds = /(\d*\.?\d+)\s*(miles?|mi|km|kilometers?|kilometres?|meters?|metres?)\b(?!\s*(?:per|an|a)\s+hour|\/h)/.exec(s);
@@ -306,6 +312,7 @@
     let m;
     if ((m = /^is (\d+) (?:a )?prime(?: number)?$/.exec(s)) || (m = /^(?:is )?(\d+) (?:a )?prime(?: number)?$/.exec(s))) { const n = Number(m[1]); let f = 0; if (n > 1) for (let k = 2; k * k <= n; k++) if (n % k === 0) { f = k; break; }
       return out(n < 2 ? `No, ${n} isn't prime (primes start at 2).` : f ? `No, ${n} isn't prime: it's ${f} × ${n / f}.` : `Yes, ${n} is prime.`, {kind: "num", value: n}); }
+    if ((m = /^(?:the |all (?:the )?)?factors of (\d+)$/.exec(s)) && Number(m[1]) > 0 && Number(m[1]) <= 1e7) { const n = Number(m[1]), lo = [], hi = []; for (let k = 1; k * k <= n; k++) if (n % k === 0) { lo.push(k); if (k * k !== n) hi.unshift(n / k); } return out(`The factors of ${F(n)} are ${lo.concat(hi).join(", ")}.`, {kind: "num", value: n}); }
     if ((m = /^(?:the )?(?:prime )?factors? of (\d+)$|^(?:prime )?factori[sz]e (\d+)$/.exec(s))) { let n = Number(m[1] || m[2]); const f = []; for (let k = 2; k * k <= n; k++) while (n % k === 0) { f.push(k); n /= k; } if (n > 1) f.push(n);
       return out(`${m[1] || m[2]} = ${f.join(" × ")}`, {kind: "num", value: Number(m[1] || m[2])}); }
     if ((m = /^(?:the )?(gcf|gcd|hcf|greatest common (?:factor|divisor)|highest common factor|lcm|least common multiple|lowest common multiple|lcd|least common denominator) (?:of )?([\d\s,and]+)$/.exec(s))) {
@@ -324,7 +331,7 @@
       return /frac/.test(m[2]) ? (fracStr(v) ? out(`${m[1]} = ${fracStr(v)}`, {kind: "num", value: v}) : null) : out(`${m[1]} = ${F(v * 100)}%`, {kind: "num", value: v}); }
     if ((m = /^round (-?\d*\.?\d+) to (?:the nearest )?(\d+|one|two|three|whole number|tenth|hundredth|thousandth|ten|hundred|thousand)(?: decimal places?| dp| places?)?$/.exec(s))) {
       const v = Number(m[1]), w = m[2], dp = /^\d+$/.test(w) ? Number(w) : {one: 1, two: 2, three: 3, tenth: 1, hundredth: 2, thousandth: 3, "whole number": 0, ten: -1, hundred: -2, thousand: -3}[w];
-      const r = Math.round(v * 10 ** dp) / 10 ** dp; return out(`${m[1]} rounded is ${F(r)}`, {kind: "num", value: r});
+      const r = Math.sign(v) * Number(Math.round(Number(Math.abs(v) + "e" + dp)) + "e" + -dp) + 0; return out(`${m[1]} rounded is ${F(r)}`, {kind: "num", value: r});
     }
     return null;
   }
@@ -332,12 +339,13 @@
   // ---------- plain arithmetic (any wording) ----------
   function arith(s){
     let e = s.replace(LEAD, "").replace(/\s*(=|equals)\s*$/, "").replace(/^(?:the )?(?:answer to|value of|result of)\s+/, "").trim();
-    e = e.replace(/(\d)\s*%\s*of\s*(\d*\.?\d+)/g, "($1/100*$2)").replace(/(\d+\s*\/\s*\d+)\s+of\s+/g, "($1)*").replace(/\bhalf of\s+/g, "0.5*").replace(/\b(?:a )?quarter of\s+/g, "0.25*");
+    if (/^\d{1,2}([/-])\d{1,2}\1(?:19|20)\d\d$|^(?:19|20)\d\d([/-])\d{1,2}\2\d{1,2}$|^(?:1-)?\d{3}-\d{3}-\d{4}$/.test(e)) return null; // a date or a phone number
+    e = e.replace(/(\d*\.?\d+)\s*%\s*of\s*(\d+\s*\/\s*\d+|\d*\.?\d+)/g, "($1/100*($2))").replace(/^(\d*\.?\d+)\s*(?:(\+|plus)|(?:-|−|minus))\s*(\d*\.?\d+)\s*%$/, (x, a, up, p) => `${a}*(1${up ? "+" : "-"}${p}/100)`).replace(/(\d+\s*\/\s*\d+)\s+of\s+/g, "($1)*").replace(/\bhalf of\s+/g, "0.5*").replace(/\b(?:a )?quarter of\s+/g, "0.25*");
     const sym = symbols(e);
-    if (!/^[-+*/^().\d\s!%√πa-z²³]+$/.test(sym) || /[a-z]/.test(sym.replace(/sqrt|cbrt|pi/g, ""))) return null;
+    if (/^[+*/^]/.test(sym) || !/^[-+*/^().\d\s!%√πa-z²³]+$/.test(sym) || /[a-z]/.test(sym.replace(/sqrt|cbrt|pi/g, ""))) return null;
     if (!/\d/.test(sym) || !(/[-+*/^!%²³]|sqrt|cbrt|√/.test(sym.replace(/^-/, "")))) return null;
     let v; try { v = calc(sym); } catch (x) { return null; } if (typeof v !== "number" || !isFinite(v)) return v === Infinity || v === -Infinity ? out("That divides by zero, which isn't defined.", {kind: "num"}) : null;
-    const left = show(e.replace(/\(([\d.]+)\/100\*([\d.]+)\)/g, "$1% of $2").replace(/\((\d+\s*\/\s*\d+)\)\*/g, "$1 of ").replace(/\b0\.5\*/g, "half of ").replace(/\b0\.25\*/g, "a quarter of ")).replace(/\bx\b/g, "×");
+    const left = show(e.replace(/\(([\d.]+)\/100\*\(([^)]*)\)\)/g, "$1% of $2").replace(/^([\d.]+)\*\(1([+-])([\d.]+)\/100\)$/, "$1 $2 $3%").replace(/\((\d+\s*\/\s*\d+)\)\*/g, "$1 of ").replace(/\b0\.5\*/g, "half of ").replace(/\b0\.25\*/g, "a quarter of ")).replace(/\bx\b/g, "×");
     return out(eq(left, v), {kind: "num", expr: sym, value: v, shown: left});
   }
 
@@ -359,34 +367,114 @@
   }
 
   // ---------- nursing dosage ----------
+  /* A dose is only worked out when the wording says which strength is ordered and which is the one on hand, and the units fit.
+     Otherwise it gives no number: it says what's missing, or returns STOP, which hands the question on (no other sum here gets to
+     guess at it). A dose turned upside down (10 mL for 0.5 mL) is worse than no answer. */
+  const STOP = {stop: true};
   const MASS = {mcg: 1e-6, µg: 1e-6, mg: 1e-3, g: 1, gram: 1, grams: 1, units: 1, unit: 1, meq: 1};
+  const DRUG = "mcg|µg|mg|g|grams?|units?|meq", FORM = "tabs?|tablets?|caps?|capsules?|pills?", FORMRE = new RegExp(`\\b(?:${FORM})\\b`);
+  const ASK = (a, kind) => out(a, {kind: kind || "ask", value: null});
+  const gttAns = (ml, min, df) => { const g = ml * df / min; return out(`${F(ml)} mL over ${hm(min / 60).replace(/ \(.*\)/, "")} with a drop factor of ${df} gtt/mL is ${F(g, 1)} gtt/min (round to ${Math.round(g)} gtt/min).`, {kind: "iv", ml, min, value: g, steps: `gtt/min = volume (mL) × drop factor ÷ time (min) = ${F(ml)} × ${df} ÷ ${F(min)} = ${F(g, 2)}.`}); };
+  // which of two strengths is the order: the words nearest each one say ("ordered", "give" / "on hand", "comes in", "tablets are", "per 5 mL")
+  const ORDW = "order(?:ed|s)?|prescri(?:bed?|bes|ption)|give|gives|given|administer(?:ed)?|needs?|wants?|desired|dose|doses|receives?|requires?|to get|takes?|makes?|equals?";
+  const SUPW = "have|has|on hand|available|suppl(?:y|ied|ies)|stock(?:ed)?|comes?|contains?|label(?:ed|led|s)?|holds?|carr(?:y|ies)|sends?|sent|strengths?|concentration|vials?|ampu?les?|bottles?|bags?|syringes?|in the drawer";
+  function roles(s, amts){
+    // ("the stock dose", "available dose": what's on hand, not the order; the same length, so the places don't move)
+    s = s.replace(/\b(stock|available|supplied|on hand)(\s+dos(?:e|age))\b/g, (x, a, b) => a + " ".repeat(b.length));
+    const ORD = new RegExp(`\\b(?:${ORDW})\\b`, "g"), SUP = new RegExp(`\\b(?:${SUPW}|${FORM})\\b`, "g");
+    const last = (t, re) => { let k = -1, m; re.lastIndex = 0; while ((m = re.exec(t))) k = m.index; return k; };
+    const role = amts.map((a, i) => {
+      if (a.per) return "H";
+      // the words before it, back to the last comma, full stop, "and", "if" or the amount before
+      const pre = s.slice(i ? amts[i - 1].end : 0, a.at).split(/[,;?]|\.(?!\d)|\b(?:and|but|if|when|while|with|from|using|the nurse|then)\b/).pop();
+      // the words right after it ("250 mg ordered", "250 mg of amoxicillin is on hand", "125 mg scored tablets")
+      const post = s.slice(a.end, i + 1 < amts.length ? amts[i + 1].at : s.length).split(/[,;?]|\.(?!\d)|\b(?:and|but|if|when|while|with|from|using|for|how|what|do|does|should|would|will|the)\b/)[0];
+      const po = last(pre, ORD), ph = last(pre, SUP), before = po < 0 && ph < 0 ? "" : po > ph ? "D" : "H";
+      const qo = post.search(new RegExp(`\\b(?:${ORDW})\\b`)), qh = post.search(new RegExp(`\\b(?:${SUPW}|${FORM})\\b`)), after = qo < 0 && qh < 0 ? "" : qh < 0 || qo >= 0 && qo < qh ? "D" : "H";
+      if (before && after && before !== after) return FORMRE.test(post) && before === "D" && /\b(?:of|with|from|using)\s*$/.test(s.slice(0, a.at)) ? "H" : "?";
+      return before || after;
+    });
+    // "tablets are 125 mg and 250 mg": the second is the same kind of thing as the first
+    if (role[0] && !role[1] && /^\s*(?:,|and|or|,\s*and|,\s*or|then|,\s*then)?\s*$/.test(s.slice(amts[0].end, amts[1].at))) role[1] = role[0];
+    if (role[1] && !role[0] && /^\s*(?:,|and|or|,\s*and|,\s*or)\s*$/.test(s.slice(amts[0].end, amts[1].at)) && !amts[1].per) role[0] = role[1];
+    // one of them is plainly what's on hand, the other says nothing or both ("Amoxicillin 500 mg, 250 mg/5 mL on hand"): that one is the order
+    if (role[0] === "H" && (!role[1] || role[1] === "?")) role[1] = "D"; else if (role[1] === "H" && (!role[0] || role[0] === "?")) role[0] = "D";
+    // plainly ordered, and the other one is said both ways
+    else if (role[0] === "D" && role[1] === "?") role[1] = "H"; else if (role[1] === "D" && role[0] === "?") role[0] = "H";
+    return role;
+  }
   function dosage(s){
-    let m;
-    // IV rate: 1000 mL over 8 hours
-    if ((m = /(\d*\.?\d+)\s*(?:ml|cc)\b[^.]*?\b(?:over|in|for|across)\s*(\d*\.?\d+)\s*(hours?|hrs?|h|minutes?|mins?)\b/.exec(s))) {
-      const ml = Number(m[1]), min = Number(m[2]) * (/^m/.test(m[3]) ? 1 : 60), rate = ml / min * 60, df = (/(\d+)\s*(?:gtt|drops?)\s*(?:\/|per)\s*ml/.exec(s) || [])[1];
-      if (df) { const g = ml * Number(df) / min; return out(`${F(ml)} mL over ${hm(min / 60).replace(/ \(.*\)/, "")} with a drop factor of ${df} gtt/mL is ${F(g, 1)} gtt/min (round to ${Math.round(g)} gtt/min).`, {kind: "iv", ml, min, value: g, steps: `gtt/min = volume (mL) × drop factor ÷ time (min) = ${F(ml)} × ${df} ÷ ${F(min)} = ${F(g, 2)}.`}); }
-      return out(`${F(ml)} mL over ${hm(min / 60).replace(/ \(.*\)/, "")} runs at ${F(rate, 1)} mL/hr.`, {kind: "iv", ml, min, value: rate, steps: `mL/hr = total volume ÷ hours = ${F(ml)} ÷ ${F(min / 60)} = ${F(rate, 2)} mL/hr.`});
+    let m; s = HM(s).replace(/μg|\bug\b/g, "µg").replace(/\bcc\b/g, "ml").replace(/\b(?:milliliters?|millilitres?|mls)\b/g, "ml");
+    const drugs = [...s.matchAll(new RegExp(`(\\d*\\.?\\d+)\\s*(?:${DRUG})\\b`, "g"))].length, GTT = /\b(?:gtts?|drops?)\b/.test(s);
+    const df = Number((/(\d+)\s*(?:gtts?|drops?)\s*(?:\/|per|an?|in|=)\s*(?:1\s*)?ml\b/.exec(s) || /\bdrop factor\s*(?:of|is|=|:|was)?\s*(?:a\s*)?(\d+)/.exec(s) || /\b(\d+)[- ]?(?:gtts?|drops?)?\s*(?:drop factor|(?:macro|micro)?drip (?:set|tubing)|tubing)/.exec(s) || [])[1]) || 0;
+    const noDf = s.replace(/\d+\s*(?:gtts?|drops?)\s*(?:\/|per|an?|in|=)\s*(?:1\s*)?ml\b/g, " ");
+    // a rate already in mL/hr: with a drop factor it gives gtt/min; it's never a volume to divide by the time again ("125 mL/hr for 8 hours")
+    if ((m = /(\d*\.?\d+)\s*ml\s*(?:\/|per|an?|every|each)\s*(?:h|hr|hour)\b/.exec(noDf))) {
+      if (df && GTT && !drugs && !/\bfor\s+\d|\bover\s+\d/.test(noDf)) { const ml = Number(m[1]), g = ml * df / 60; return out(`${F(ml)} mL/hr with a drop factor of ${df} gtt/mL is ${F(g, 1)} gtt/min (round to ${Math.round(g)} gtt/min).`, {kind: "iv", ml, min: 60, value: g, steps: `gtt/min = mL/hr × drop factor ÷ 60 = ${F(ml)} × ${df} ÷ 60 = ${F(g, 2)}.`}); }
+      return STOP;
+    }
+    // IV rate: 1000 mL over 8 hours. One volume, one time, and at most the drug mixed in it; anything more isn't this sum
+    if ((m = /(\d*\.?\d+)\s*ml\b[^.]*?\b(?:over|in|for|across)\s*(\d*\.?\d+)\s*(hours?|hrs?|h|minutes?|mins?)\b/.exec(noDf))) {
+      const vols = [...noDf.matchAll(/\d*\.?\d+\s*(?:ml|l|liters?|litres?)\b/g)].length, times = [...noDf.matchAll(/\d*\.?\d+\s*(?:hours?|hrs?|h|minutes?|mins?)\b/g)].length;
+      if (vols !== 1 || times !== 1 || drugs > 1 || /\b(?:per|every|each|an?)\s+(?:h|hr|hour|min|minute|kg)\b.*\bfor\b|(?:mcg|µg|mg|g|units?|meq)\s*(?:\/|per)\s*(?:h|hr|hour|min|minute|kg)\b/.test(noDf.replace(/\bhow (?:many|much)\b[^,.]*/g, " "))) return STOP;
+      const ml = Number(m[1]), min = Number(m[2]) * (/^m/.test(m[3]) ? 1 : 60), rate = ml / min * 60; if (!ml || !min) return STOP;
+      if (df && !/\bml\s*(?:\/|per|an?)\s*(?:h|hr|hour)\b/.test(noDf)) return gttAns(ml, min, df);
+      // (how much of the drug an hour isn't the fluid's rate)
+      if (drugs && /\bhow (?:many|much)\s+(?:mcg|µg|mg|g|grams?|units?|meq)\b/.test(s)) return STOP;
+      const need = GTT && !df ? " For gtt/min you also need the drop factor (gtt/mL), which is printed on the tubing's package." : "";
+      return out(`${F(ml)} mL over ${hm(min / 60).replace(/ \(.*\)/, "")} runs at ${F(rate, 1)} mL/hr.${need}`, {kind: "iv", ml, min, value: rate, steps: `mL/hr = total volume ÷ hours = ${F(ml)} ÷ ${F(min / 60)} = ${F(rate, 2)} mL/hr.`});
     }
     // weight-based: 44 lb, 10 mg/kg
-    if ((m = /(\d*\.?\d+)\s*(mcg|mg|g|units?|meq)\s*(?:\/|per)\s*kg(?:\s*(?:\/|per|a)\s*(day|dose|hr|hour|min))?/.exec(s))) {
-      const w = /(\d*\.?\d+)\s*(lb|lbs|pounds?|kg|kgs|kilos?)\b(?!\s*(?:\/|per))/.exec(s.replace(m[0], " ")); if (!w) return null;
+    if ((m = /(\d*\.?\d+)\s*(mcg|µg|mg|g|units?|meq)\s*(?:\/|per)\s*kg(?:\s*(?:\/|per|a)\s*(day|dose|hr|hour|min))?/.exec(s))) {
+      const rest = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length);
+      // a range ("5 to 10 mg/kg"), two of them, or a dose that still has to be turned into mL or tablets: more than this sum
+      if (/\d\s*(?:-|–|to)\s*$/.test(s.slice(0, m.index)) || /(?:\/|per)\s*kg\b/.test(rest) || drugs > 1 || /\bml\b|\bdrops?\b|\bgtt/.test(rest) || FORMRE.test(rest)) return STOP;
+      const w = /(\d*\.?\d+)\s*(lb|lbs|pounds?|kg|kgs|kilos?|kilograms?)\b(?!\s*(?:\/|per))/.exec(rest); if (!w) return !/\bhow (?:much|many)\b|\bdose\b|\bcalculate\b/.test(s) ? null : ASK("I need the patient's weight for that one. What is it, in kg or lb?");
+      if ([...rest.matchAll(/\d*\.?\d+\s*(?:lbs?|pounds?|kgs?|kilos?|kilograms?)\b/g)].length > 1) return STOP;
       const kg = /^(lb|lbs|pound)/.test(w[2]) ? Number(w[1]) / 2.2 : Number(w[1]), dose = kg * Number(m[1]);
-      const nd = (/(?:divided|split)\s*(?:into\s*)?(?:(\d+)\s*doses|(?:every|q)\s*(\d+)\s*h)/.exec(s) || []);
-      const per = nd[1] ? Number(nd[1]) : nd[2] ? 24 / Number(nd[2]) : null;
+      const nd = (/(?:divided|split)\s*(?:into\s*|in\s*)?(?:(\d+)\s*(?:equal\s*)?doses|(?:every|q)\s*(\d+)\s*h)/.exec(s) || []);
+      const per = m[3] && m[3] !== "day" ? null : nd[1] ? Number(nd[1]) : nd[2] ? 24 / Number(nd[2]) : null;
       const steps = `${/^(lb|lbs|pound)/.test(w[2]) ? `Weight in kg: ${F(Number(w[1]))} lb ÷ 2.2 = ${F(kg, 2)} kg. ` : ""}Dose = ${F(m[1])} ${m[2]}/kg × ${F(kg, 2)} kg = ${F(dose, 2)} ${m[2]}${m[3] ? "/" + m[3] : ""}.${per ? ` Divided into ${per} doses: ${F(dose / per, 2)} ${m[2]} each.` : ""}`;
       return out(`The dose is ${F(dose, 2)} ${m[2]}${m[3] ? " per " + m[3] : ""}${per ? `, so ${F(dose / per, 2)} ${m[2]} per dose (${per} doses)` : ""} (${F(kg, 2)} kg × ${F(m[1])} ${m[2]}/kg).`, {kind: "dose", value: dose, steps});
     }
     // desired over have: 250 mg ordered, tablets are 125 mg / order 500 mg, on hand 250 mg per 5 mL
-    if (/\b(how many|how much|give|administer|tabs?|tablets?|caps?|capsules?|ml)\b/.test(s)) {
-      const amts = [...s.matchAll(/(\d*\.?\d+)\s*(mcg|µg|mg|g|grams?|units?|meq)\b(?!\s*\/\s*kg)(?:\s*(?:\/|per|in|each)\s*(\d*\.?\d+)?\s*(ml|cc|tabs?|tablets?|caps?|capsules?))?/g)];
-      if (amts.length === 2 && /\b(order|ordered|prescribed|dose|give|need|want|desired|have|on hand|available|supply|stock|tabs?|tablets?|caps?|capsules?|vial|per|\/)\b/.test(s)) {
-        const D = amts[0], H = amts[1], toG = (n, u) => Number(n) * (MASS[u] || MASS[u.replace(/s$/, "")] || 1);
-        if (/units?|meq/.test(D[2]) !== /units?|meq/.test(H[2])) return null;
-        const q = H[3] ? Number(H[3]) : H[4] ? 1 : 1, liquid = /ml|cc/.test(H[4] || "") || /\bml\b/.test(s.slice(H.index)), form = liquid ? "mL" : /cap/.test(s) ? "capsules" : "tablets";
-        const v = toG(D[1], D[2]) / toG(H[1], H[2]) * q;
-        return out(`Give ${F(v, 2)} ${v === 1 && !liquid ? form.replace(/s$/, "") : form}.`, {kind: "dose", value: v, steps: `Desired ÷ have × quantity: ${F(D[1])} ${D[2]} ÷ ${F(H[1])} ${H[2]} × ${F(q)}${liquid ? " mL" : ""} = ${F(v, 2)} ${form}.${D[2] !== H[2] ? ` (Converted to the same unit first.)` : ""}`});
-      }
+    if (!drugs || !/\b(how many|how much|give|administer|ml|vials?)\b/.test(s) && !FORMRE.test(s)) return null;
+    const amts = [...s.matchAll(new RegExp(`(\\d*\\.?\\d+)\\s*(${DRUG})\\b(?:\\s*(?:\\/|per|in|=|:|\\()\\s*(?:each|every|a|an|one)?\\s*(\\d*\\.?\\d+)?\\s*(ml|${FORM})\\b)?`, "g"))].map(x => ({n: Number(x[1]), u: x[2], q: x[3] ? Number(x[3]) : 0, per: x[4] || "", at: x.index, end: x.index + x[0].length}));
+    if (amts.length < 2) return drugs === 1 && /\b(order|ordered|prescribed|on hand)\b/.test(s) && /\b(how many|how much)\b/.test(s) && FORMRE.test(s) ? ASK("I need both strengths for that one: how much is ordered, and how much is in each tablet or capsule?") : null;
+    // a drug on its way in over time ("1,000 units/hr"), and how many for the day or the whole course: more than one dose
+    if (new RegExp(`\\b(?:${DRUG})\\s*(?:\\/|per|an?)\\s*(?:h|hr|hour|min|minute|day)\\b`).test(s) || /\bdivided\b/.test(s)
+      || /\bhow (?:many|much)\b[^,.;?]*\b(?:(?:per|a|each|every|one) day|daily|in 24|total|altogether|for (?:\d+|a|one|two|three) (?:days?|weeks?|months?)|weeks?|months?|last|dispensed?)\b/.test(s)) return STOP;
+    if (!/\b(order|ordered|orders|prescribed|dose|give|need|needs|want|desired|have|has|on hand|available|supply|supplied|stock|vials?|comes?|contains?|per|administer|mg|mcg|units?)\b|\//.test(s) || !/\b(how many|how much|give|administer|order|ordered|orders|dose|prescribed|on hand)\b/.test(s)) return null;
+    // three strengths, a range ("250-500 mg") or a combined tablet ("5/325 mg")
+    if (amts.length > 2 || amts.some(a => /\d\s*(?:-|–|to|\/)\s*$/.test(s.slice(0, a.at)))) return STOP;
+    const rl = roles(s, amts), D = amts[rl.indexOf("D")], H = amts[rl.indexOf("H")];
+    if (!D || !H) return ASK("I can't tell which strength is ordered and which one you have, and swapping them gives a wrong dose. Say which is which: how much is ordered, and how much is in each tablet or in how many mL.");
+    const kind = u => /^units?$/.test(u) ? "units" : u === "meq" ? "mEq" : "weight";
+    if (kind(D.u) !== kind(H.u)) return ASK(`The order is in ${D.u} and what you have is in ${H.u}, and one can't be turned into the other without the drug's own conversion. Check the label for the strength in ${D.u}.`);
+    // what the strength comes in: so many mL, or a tablet or capsule
+    const near = `${s.slice(Math.max(0, H.at - 40), H.at)} ${s.slice(H.end, H.end + 40)}`, askMl = /\bhow (?:many|much)\s*(?:ml|liquid|solution|syrup)\b/.test(s) || !H.per && /\bml\b/.test(s), askForm = new RegExp(`\\bhow many\\s*(?:${FORM})\\b`).test(s);
+    let q = H.q || (H.per ? 1 : 0), liquid = H.per === "ml";
+    // the volume said first: "each 5 mL contains 250 mg"
+    if (!H.per && (m = /(\d*\.?\d+)?\s*\bml\s*(?:contains?|has|holds?|=|is|of [a-z]+ (?:contains?|has))\s*$/.exec(s.slice(0, H.at)))) { liquid = true; q = m[1] ? Number(m[1]) : 1; }
+    if (askMl && !liquid) return ASK(`How many mL is the ${F(H.n)} ${H.u} in? The label says it like "${F(H.n)} ${H.u} per 5 mL".`);
+    if (liquid && askForm) return STOP;
+    const caps = /\bcap(?:s|sules?)?\b/.test(s), form = liquid ? "mL" : caps ? "capsules" : FORMRE.test(H.per || near) || FORMRE.test(s) ? "tablets" : "";
+    if (!form) return ASK(`What does the ${F(H.n)} ${H.u} come in: one tablet, or so many mL?`);
+    if (!q) q = 1; if (!(H.n > 0) || !(D.n > 0)) return STOP;
+    const toG = a => a.n * MASS[a.u], v = toG(D) / toG(H) * q, V = F(v, v < 1 ? 3 : 2);
+    return out(`Give ${V} ${v === 1 && !liquid ? form.replace(/s$/, "") : form}.`, {kind: "dose", value: v, ord: [D.n, D.u], have: [H.n, H.u, q, liquid ? "ml" : caps ? "capsules" : "tablets"], steps: `Desired ÷ have × quantity: ${F(D.n)} ${D.u} ÷ ${F(H.n)} ${H.u} × ${F(q)}${liquid ? " mL" : ""} = ${V} ${form}.${D.u !== H.u ? ` (Converted to the same unit first.)` : ""}`});
+  }
+  // a new number after a dose or an IV rate: it goes where its own unit and words say, never just into the first place ("what if the order was 375 mg?")
+  function doseFollow(s, prev){
+    let m;
+    if (prev.kind === "dose" && prev.ord && (m = new RegExp(`(\\d*\\.?\\d+)\\s*(${DRUG})?\\b`).exec(s))) {
+      const o = new RegExp(`\\b(?:${ORDW})\\b`).test(s), h = new RegExp(`\\b(?:${SUPW}|${FORM})\\b`).test(s.replace(/\bhow many\s+\w+/g, " ")), u = m[2] || "";
+      if (o === h || (s.match(/\d*\.?\d+/g) || []).length !== 1) return /\b(?:what if|what about|how about)\b|^\s*\d/.test(s) || u ? ASK(`Is ${m[1]}${u ? " " + u : ""} the dose that's ordered, or the strength you have?`) : null;
+      const [n, hu, q, f] = prev.have, D = o ? [m[1], u || prev.ord[1]] : prev.ord, H = h ? [m[1], u || hu] : [n, hu];
+      return dosage(`order ${D[0]} ${D[1]}, on hand ${H[0]} ${H[1]} per ${f === "ml" ? `${q} ml` : f === "capsules" ? "capsule" : "tablet"}, how much do i give`);
+    }
+    if (prev.kind === "iv" && (m = /(\d*\.?\d+)\s*(ml|cc|hours?|hrs?|h|minutes?|mins?)\b/.exec(s)) && (s.match(/\d*\.?\d+/g) || []).length === 1 && !/\b(?:gtt|drops?|drop)\b/.test(s) && !/\b(?:ml|cc)\s*(?:\/|per|an?)\s*(?:h|hr|hour|min)/.test(s)) {
+      const vol = /^(?:ml|cc)$/.test(m[2]); return dosage(`${vol ? m[1] : prev.ml} ml over ${vol ? `${prev.min} minutes` : `${m[1]} ${m[2]}`}`);
     }
     return null;
   }
@@ -394,7 +482,7 @@
   // ---------- logs, factorials, scientific notation, other bases ----------
   function misc(s){
     let m;
-    if ((m = /^(?:the )?log(?:arithm)?(?:\s*base\s*(\d*\.?\d+)|_?(\d+))?\s*(?:of\s*)?\(?(\d*\.?\d+)\)?$/.exec(s))) { const b = Number(m[1] || m[2] || 10), x = Number(m[3]), v = Math.log(x) / Math.log(b);
+    if ((m = /^(?:the )?log(?:arithm)?(?:\s*base\s*(\d*\.?\d+)|_?(\d+))?\s*(?:of\s*)?\(?(\d*\.?\d+)\)?$/.exec(s))) { const b = Number(m[1] || m[2] || 10), x = Number(m[3]); if (!(x > 0) || !(b > 0) || b === 1) return out(x > 0 ? "A log needs a base above 0 that isn't 1." : `log ${m[3]} is undefined: you can only take the log of a number above 0.`, {kind: "num"}); const v = Math.log(x) / Math.log(b);
       return out(`log base ${F(b)} of ${F(x)} = ${F4(v)}`, {kind: "num", value: v, steps: `It asks: ${F(b)} to what power gives ${F(x)}? ${Number.isInteger(R(v)) ? `${F(b)}^${F(v)} = ${F(x)}, so it's ${F(v)}.` : `log(${F(x)}) ÷ log(${F(b)}) = ${F4(v)}.`}`}); }
     if ((m = /^(?:the )?(?:ln|natural log(?:arithm)?)\s*(?:of\s*)?\(?(?:e\s*\^\s*(-?\d*\.?\d+)|(\d*\.?\d+))\)?$/.exec(s))) { const v = m[1] != null ? Number(m[1]) : Math.log(Number(m[2]));
       return out(m[1] != null ? `ln(e^${m[1]}) = ${F(v)}` : `ln ${m[2]} = ${F4(v)}`, {kind: "num", value: v, steps: m[1] != null ? `ln is the log with base e, so ln(e^${m[1]}) just gives back the power: ${m[1]}.` : `ln is the log with base e (about 2.71828).`}); }
@@ -441,7 +529,7 @@
       return out(`${F(k)} would cost $${F(v, 2)} ($${F(p / n, 4).replace(/(\.\d\d\d*?)0+$/, "$1")} each).`, {kind: "money", value: v, steps: `One costs $${F(p, 2)} ÷ ${F(n)} = $${F(p / n, 4)}; ${F(k)} × $${F(p / n, 4)} = $${F(v, 2)}.`});
     }
     // more workers, less time: 3 workers paint a house in 12 days, how long for 4 workers
-    if ((m = /(\d+)\s+([a-z]+)\b[^\d]*?\b(?:in|takes?|take)\s+(\d*\.?\d+)\s+(days?|hours?|weeks?|minutes?)\b[^\d]*?(\d+)\s+(?:\2|[a-z]+)/.exec(s)) && /\bhow long|how many (days|hours|weeks)\b/.test(s)) {
+    if (nums(s).length === 3 && (m = /(\d+)\s+([a-z]+)\b[^\d]*?\b(?:in|takes?|take)\s+(\d*\.?\d+)\s+(days?|hours?|weeks?|minutes?)\b[^\d]*?(\d+)\s+(?:\2|[a-z]+)/.exec(s)) && /\bhow long|how many (days|hours|weeks)\b/.test(s)) {
       const a = Number(m[1]), t = Number(m[3]), b = Number(m[5]); if (!b) return null; const v = a * t / b;
       return out(`${b} ${m[2]} would take ${F4(v)} ${m[4].replace(/s?$/, "s")}.`, {kind: "num", value: v, steps: `The total work is ${a} × ${F(t)} = ${F(a * t)} ${m[2].replace(/s$/, "")}-${m[4].replace(/s$/, "")}s; shared by ${b}: ${F(a * t)} ÷ ${b} = ${F4(v)}.`});
     }
@@ -453,7 +541,7 @@
   }
   function fval(expr, v, x){ try { return calc(expr.replace(/\s+/g, "").replace(/²/g, "^2").replace(new RegExp(`(\\d|\\))${v}`, "g"), "$1*" + v).replace(new RegExp(`${v}\\(`, "g"), v + "*(").replace(new RegExp(v, "g"), `(${x})`)); } catch (e) { return null; } }
   function pterms(src){
-    const t = src.replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/\*/g, "").replace(/[−–]/g, "-"); if (!/^[-+\d.x^/]+$/.test(t)) return null;
+    const t = src.replace(/\s+/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/(\d)\*(?=[a-z])/g, "$1").replace(/[−–]/g, "-"); if (!/^[-+\d.x^/]+$/.test(t)) return null;
     const out0 = []; for (const term of t.match(/[+-]?[^+-]+(?:\^-?\d+)?/g) || []) { const m = /^([+-]?)(\d*\.?\d*)(?:\/(\d+))?(x(?:\^(-?\d+))?)?$/.exec(term); if (!m || (!m[2] && !m[4])) return null;
       let k = m[2] === "" ? 1 : Number(m[2]); if (m[3]) k /= Number(m[3]); if (m[1] === "-") k = -k; out0.push([k, m[4] ? Number(m[5] != null ? m[5] : 1) : 0]); }
     return out0;
@@ -472,7 +560,7 @@
   function system(s){
     const parts = s.replace(/^(?:solve|find|what are|what is|what's)\b\s*(?:for\s+[a-z](?:\s*and\s*[a-z])?\s*)?[:,]?\s*/, "").split(/\s*(?:,|;|\band\b|&)\s*/).filter(p => /=/.test(p)); if (parts.length !== 2) return null;
     const vars = [...new Set(parts.join(" ").match(/[a-z]/g) || [])].sort(); if (vars.length !== 2) return null;
-    const side = t => { const c = [0, 0, 0]; const x = t.replace(/\s+/g, "").replace(/\*/g, ""); if (!new RegExp(`^[-+\\d.${vars.join("")}]+$`).test(x)) return null;
+    const side = t => { const c = [0, 0, 0]; const x = t.replace(/\s+/g, "").replace(/(\d)\*(?=[a-z])/g, "$1"); if (!new RegExp(`^[-+\\d.${vars.join("")}]+$`).test(x)) return null;
       for (const term of x.match(/[+-]?[^+-]+/g) || []) { const m = new RegExp(`^([+-]?)(\\d*\\.?\\d*)([${vars.join("")}])?$`).exec(term); if (!m || (!m[2] && !m[3])) return null; let k = m[2] === "" ? 1 : Number(m[2]); if (m[1] === "-") k = -k; c[m[3] ? vars.indexOf(m[3]) : 2] += k; } return c; };
     const eqs = parts.map(p => { const [l, r] = p.split("="); const a = side(l), b = side(r); return a && b ? [a[0] - b[0], a[1] - b[1], b[2] - a[2]] : null; }); if (eqs.some(e => !e)) return null;
     const [[a1, b1, c1], [a2, b2, c2]] = eqs, D = a1 * b2 - a2 * b1; const [X, Y] = vars;
@@ -496,6 +584,7 @@
     }
     // dice: rolling a 6 twice in a row / at least one 6 in two rolls / sum of 7 with two dice
     if (/\b(roll|rolls|rolling|die|dice)\b/.test(s)) {
+      if (/\b(not|no|never|without|or|at most|more than|less than|fewer|greater|higher|lower|above|below|under|over|between|odd|even|then)\b|\bat least (?!one\b|1\b|once\b)/.test(s)) return null;
       if ((m = /\bsum (?:of )?(\d+)\b/.exec(s)) && /\b(two|2|pair of) dice\b/.test(s)) { const t = Number(m[1]); let k = 0; for (let a = 1; a <= 6; a++) for (let b = 1; b <= 6; b++) if (a + b === t) k++;
         return out(`The chance of rolling a sum of ${t} with two dice is ${k}/36${k ? ` = ${pf(k / 36)}` : ""}.`, {kind: "prob", value: k / 36, steps: `There are 6 × 6 = 36 equally likely outcomes, and ${k} of them add up to ${t}.`}); }
       const face = (/\b(?:a|an|one|the number)?\s*(\d)\b(?!\s*(?:rolls?|times|dice))/.exec(s) || [])[1]; if (!face || face > 6 || face < 1) return null;
@@ -503,10 +592,10 @@
       return dice(s, Number(face), n);
     }
     // arrangements and choices
-    if ((m = /\b(?:arrange|order|line up|seat|permutations? of)\s+(\d+)\b/.exec(s)) && !/\b(choose|pick|select)\b/.test(s)) { const n = Number(m[1]); if (n > 20) return null;
+    if ((m = /\b(?:arrange|order|line up|seat|permutations? of)\s+(\d+)\b(?!\s*(?:\w+\s+)?(?:of|from|out of)\s+(?:\w+\s+)?\d|\s*(?:mg|mcg|µg|g|grams?|ml|cc|l|units?|meq|tabs?|tablets?|caps?|capsules?|doses?|drops?)\b)/.exec(s)) && !/\b(choose|pick|select)\b/.test(s)) { const n = Number(m[1]); if (n > 20) return null;
       return out(`There are ${F(fact(n))} ways (${n}! = ${Array.from({length: n}, (_, i) => n - i).join(" × ")}).`, {kind: "num", value: fact(n), steps: `${n} choices for the first spot, ${n - 1} for the next, and so on: ${n}! = ${F(fact(n))}.`}); }
-    if ((m = /\b(?:choose|pick|select|combinations? of|ways to (?:choose|pick|select))\s+(\d+)\s*(?:\w+\s+)?(?:of|from|out of)\s+(\d+)/.exec(s)) || (m = /\b(\d+)\s*(?:c|choose|ncr)\s*(\d+)\b/.exec(s)) && (m = [m[0], m[2], m[1]])) {
-      const k = Number(m[1]), n = Number(m[2]), ordered = /\border (?:does )?matters?\b|\bpermutations?\b|\bnpr\b|\bin order\b/.test(s) && !/\b(doesn'?t|does not|not) matter/.test(s);
+    if ((m = /\b(?:choose|pick|select|arrange|combinations? of|permutations? of|ways to (?:choose|pick|select))\s+(\d+)\s*(?:\w+\s+)?(?:of|from|out of)\s+(\d+)/.exec(s)) || (m = /\b(\d+)\s*(?:c|choose|ncr)\s*(\d+)\b/.exec(s)) && (m = [m[0], m[2], m[1]])) {
+      const k = Number(m[1]), n = Number(m[2]), ordered = /\border (?:does )?matters?\b|\bpermutations?\b|\barrange\b|\bnpr\b|\bin order\b/.test(s) && !/\b(doesn'?t|does not|not) matter/.test(s);
       const v = ordered ? fact(n) / fact(n - k) : C(n, k);
       return out(ordered ? `There are ${F(v)} ways to pick ${k} of ${n} when order matters (${n}P${k}).` : `There are ${F(v)} ways to choose ${k} of ${n} when order doesn't matter (${n}C${k}).`, {kind: "num", value: v, steps: ordered ? `${n}P${k} = ${n}! ÷ (${n} − ${k})! = ${F(v)}.` : `${n}C${k} = ${n}! ÷ (${k}! × ${n - k}!) = ${F(fact(n))} ÷ (${F(fact(k))} × ${F(fact(n - k))}) = ${F(v)}.`});
     }
@@ -551,6 +640,7 @@
   const LATIN = {Na: "natrium", K: "kalium", Fe: "ferrum", Cu: "cuprum", Ag: "argentum", Au: "aurum", Pb: "plumbum", Sn: "stannum", Hg: "hydrargyrum", Sb: "stibium", W: "wolfram"};
   const CMP = {water: "H2O", "table salt": "NaCl", salt: "NaCl", "sodium chloride": "NaCl", glucose: "C6H12O6", sucrose: "C12H22O11", "carbon dioxide": "CO2", "carbon monoxide": "CO", oxygen: "O2", "oxygen gas": "O2", nitrogen: "N2", hydrogen: "H2", ammonia: "NH3", methane: "CH4", "sulfuric acid": "H2SO4", "hydrochloric acid": "HCl", "nitric acid": "HNO3", "sodium bicarbonate": "NaHCO3", "baking soda": "NaHCO3", "calcium carbonate": "CaCO3", ethanol: "C2H5OH", "sodium hydroxide": "NaOH", "potassium chloride": "KCl", "calcium chloride": "CaCl2", "magnesium sulfate": "MgSO4", "hydrogen peroxide": "H2O2", ozone: "O3", "acetic acid": "CH3COOH", "potassium permanganate": "KMnO4"};
   function atoms(f){
+    const hy = String(f).split(/\s*[·•∙*]\s*|\s+\.\s*/); if (hy.length > 1) { const tot = {}; for (const p of hy) { const k = /^\d+/.exec(p), a = atoms(p.replace(/^\d+/, "")); if (!a) return null; for (const e in a) tot[e] = (tot[e] || 0) + a[e] * (k ? Number(k[0]) : 1); } return tot; }
     const st = [{}]; let i = 0; const t = String(f).replace(/\s+/g, "");
     while (i < t.length) {
       if (t[i] === "(" || t[i] === "[") { st.push({}); i++; continue; }
@@ -560,7 +650,7 @@
     return st.length === 1 && Object.keys(st[0]).length ? st[0] : null;
   }
   const findF = raw => { const lw = low(raw); const nm = Object.keys(CMP).sort((a, b) => b.length - a.length).find(k => new RegExp(`\\b${k}\\b`).test(lw)); if (nm) return [CMP[nm], nm];
-    const m = String(raw).match(/\b(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+\b/g); const f = (m || []).filter(x => atoms(x) && (/\d/.test(x) || x.length > 1 || ELS[x])).sort((a, b) => b.length - a.length)[0]; return f ? [f, null] : null; };
+    const m = String(raw).match(/[A-Z([][A-Za-z0-9()[\]]*(?:(?:\s*[·•∙*]|\s+\.)\s*\d*[A-Z][A-Za-z0-9()]*)?/g); const f = (m || []).filter(x => atoms(x) && (/\d/.test(x) || x.length > 1 || ELS[x])).sort((a, b) => b.length - a.length)[0]; return f ? [f, null] : null; };
   let RAWQ = "";
   function chem(s){
     let m;
@@ -643,7 +733,7 @@
     if (!s || s.length > 200 || !/\d/.test(s) && !NODIG.test(s)) return null;
     RAWQ = String(q);
     if (/\b(due|remind me|deadline|schedule|reschedule|mark (?:it|them|both|as|that)|mark \w+(?: \w+)? (?:done|complete))\b/.test(s)) return null;
-    for (const f of SOLVERS) { let r = null; try { r = f(s) || (s !== full ? f(full) : null); } catch (e) { r = null; } if (r) { r.math.q = String(q); return r; } }
+    for (const f of SOLVERS) { let r = null; try { r = f(s) || (s !== full ? f(full) : null); } catch (e) { r = null; } if (r === STOP) return null; if (r) { r.math.q = String(q); return r; } }
     return null;
   }
 
@@ -677,6 +767,8 @@
     const WHY = /^\s*(?:wait\W*|hm+\W*|but\s+)?(why|how come)\b|\bwhy (?:not|isn'?t|wouldn'?t|is it|did)\b/.test(raw);
     // a bare new number ("what about 20%?", "and 300") changes the last question rather than standing alone
     const bare = /^\s*(?:and|or|what about|how about|what if|now|try|with)\b\s*-?\d*\.?\d+\s*(?:%|percent)?\s*$|^\s*-?\d*\.?\d+\s*(?:%|percent)\s*$/.test(raw.replace(/\?+\s*$/, ""));
+    // after a dose or an IV rate, one new number changes that question; which place it takes is never guessed
+    if (!WHY && (prev.kind === "dose" && prev.ord || prev.kind === "iv") && /^\s*(?:and|or|what about|how about|what if|if|now|with|then|ok|okay|so|try|over|for)\b|^\s*\d/.test(raw)) { const r = doseFollow(raw, prev); if (r && r !== STOP) return ans(r.answer, Object.assign({}, r.math.value == null ? prev : r.math, {q: prev.q})); if (r === STOP) return null; }
     const fresh = WHY || bare ? null : solve(q); if (fresh) return fresh;
     if (WHY && prev.why) return ans(prev.why, prev);
     if (WHY && prev.kind === "rate2") { const sp = prev.legs.map(([d, h]) => d / h), avgS = sp.reduce((x, y) => x + y, 0) / sp.length, same = Math.abs(avgS - prev.value) < 1e-9;
@@ -737,7 +829,7 @@
       const k = (s.match(/fraction|decimal|percent|percentage|%/) || [])[0];
       if (k === "fraction") { const f = fracStr(V); return ans(f ? `${F(V)} = ${f}` : Number.isInteger(R(V)) ? `${F(V)} is a whole number (${F(V)}/1).` : `${F(V)} doesn't make a simple fraction.`, {kind: "num", value: V}); }
       if (k === "decimal") return ans(`${F(V)}`, {kind: "num", value: V});
-      return ans(`${F(V)} = ${F(V * 100)}%`, {kind: "num", value: V * 100, expr: `${V}*100`});
+      return ans(`${F(V)} = ${F(V * 100)}%`, {kind: "num", value: V});
     }
     if (prev.kind === "stats" && /\b(need|get|have)\b/.test(s) && /\b(average|mean|avg)\b/.test(s)) { const T = nums(s.replace(/\b\d+(?:st|nd|rd|th)\b/g, " ")).pop(); if (T != null) { const n = prev.xs.length + 1, sum = prev.xs.reduce((a, b) => a + b, 0), need = T * n - sum;
       return ans(`You'd need ${F(need, 2)} on the next one to average ${F(T)} over ${n}${need > 100 ? " (more than 100, so out of reach without extra credit)" : ""}.`, Object.assign({}, prev, {steps: `An average of ${F(T)} over ${n} means a total of ${F(T)} × ${n} = ${F(T * n)}. You have ${F(sum)} so far, so ${F(T * n)} − ${F(sum)} = ${F(need, 2)}.`})); } }
@@ -774,7 +866,7 @@
     }
     // a new number in the same question: "what about 200?", "and 15% of 120?", "what if legs are 5 and 12", "from 65 back to 50?"
     const xs = nums(s.replace(/^\s*(?:and|what about|how about|what if)\b/, ""));
-    if (prev.q && xs.length && !WHY && !/^\s*[-\d.,\s]+$/.test(raw) && !/\b(that|it|this|the answer|the result|split|share|ways|each|per|between|among|total|need|needed|get|times|plus|minus|add|subtract|double|half)\b/.test(raw) && (/^\s*(?:and|or|what about|how about|what if|now|ok|okay|so|then|with|for|if|try|same|redo|do)\b/.test(raw) || s.split(/\s+/).length <= 4)) {
+    if (prev.q && xs.length && !WHY && !/^\s*[-\d.,\s]+$/.test(raw) && !/\b(that|it|this|the answer|the result|split|share|ways|each|per|between|among|total|need|needed|get|times|plus|minus|add|subtract|double|half|divided?|multipl(?:y|ied)|tax|tip|squared?|cubed?|power|round|over)\b|^\s*[-+*/×÷x]\s*\d/.test(raw) && (/^\s*(?:and|or|what about|how about|what if|now|ok|okay|so|then|with|for|if|try|same|redo|do)\b/.test(raw) || s.split(/\s+/).length <= 4)) {
       const old = nums(low(prev.q));
       if (old.length && xs.length <= old.length) {
         let k = 0; const pq = low(prev.q), np = /%|percent/.test(s), hasP = /\d\s*(?:%|percent)/.test(pq);

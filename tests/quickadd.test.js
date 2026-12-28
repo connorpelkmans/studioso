@@ -30,6 +30,10 @@ eq(Q.courseOfFile("CHM220-lab1.pdf", "", cs).courseId, "c3", "course code in the
 eq(Q.courseOfFile("random.pdf", "hello world", cs).courseId, "", "no clear course stays empty");
 eq(Q.courseOfFile("x.pdf", "BIO101 and MATH152 joint session", cs).courseId, "", "two courses equally likely stays empty");
 eq(Q.courseOfFile("x.pdf", "BIO101", []).courseId, "", "no courses");
+// a code that's the start of another one: BIO 101 and its lab BIO 101L, MATH 1 and MATH 110, CS 10 and CS 101
+{ const two = [{id: "lec", code: "BIO 101", name: "Biology"}, {id: "lab", code: "BIO 101L", name: "Biology Lab"}, {id: "m1", code: "MATH 1", name: "Numbers"}, {id: "m110", code: "MATH 110", name: "Algebra"}, {id: "cs", code: "CS 10", name: "Computing"}];
+  for (const [f, want] of [["BIO 101 Lecture 3.pptx", "lec"], ["bio101_lecture3.pptx", "lec"], ["BIO-101 notes.pdf", "lec"], ["BIO101L Report 3.docx", "lab"], ["BIO 101L Report 3.docx", "lab"], ["MATH110_hw3.pdf", "m110"], ["MATH 1 hw3.pdf", "m1"], ["CS 101 flyer.pdf", ""], ["CS10 flyer.pdf", "cs"], ["Physics101.pdf", ""]])
+    eq(Q.courseOfFile(f, "", two).courseId, want, f + " goes to " + (want || "no course")); }
 const g = Q.guess("hw4.pdf", "Calculus II homework due Friday. Submit. 20 points", cs);
 eq([g.courseId, g.kind], ["c2", "assignment"], "guess puts both together");
 ok(/assignment/i.test(g.why) && /course/i.test(g.why), "and says why: " + g.why);

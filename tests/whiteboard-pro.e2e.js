@@ -206,6 +206,30 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       await ctx.close();
     }
     {
+      // a picture takes a while to save or redraw: another board can be open, or the picture gone, by the time it's ready
+      const seed = Object.assign({}, SEED, {notes: [SEED.notes[0], {id: "wb2", text: "Other", wb: {v: 1, tpl: "blank"}, courseId: "", created: 1, updated: 1}]});
+      const {ctx, page} = await mk(true, seed);
+      const count = () => page.evaluate(() => { SBWB.flush(); return [((state.settings.freeRuns || {}).wbpic || {}).n || 0].concat(["wb1", "wb2"].map(id => (state.notes[id].wbItems || []).filter(i => i.k === "i").length)); });
+      const slow = () => page.evaluate(() => { const IO = SBWB.pictures.IO, up = window.__up || (window.__up = IO.upload); IO.upload = async (l, o) => { await new Promise(r => { window.__go = r; }); IO.upload = up; return up(l, o); }; });
+      await page.evaluate(() => SBWB.open("wb1")); await page.waitForTimeout(200);
+      await slow(); await page.evaluate(() => { window.__p = window.__pic().then(f => SBWB.pictures.add([f])); }); await page.waitForFunction(() => window.__go);
+      await page.evaluate(() => SBWB.open("wb2")); await page.waitForTimeout(150); await page.evaluate(async () => { window.__go(); window.__go = null; await window.__p; }); await page.waitForTimeout(150);
+      const c1 = await count();
+      ok(c1.join() === "0,0,0" && /isn't open any more/.test(await page.locator("#toast").textContent()), "a picture that's ready after another board was opened doesn't land on that one, and its free picture isn't used up: " + c1);
+      await page.evaluate(async () => { SBPRO.locked = () => false; SBWB.open("wb1"); }); await page.waitForTimeout(150);
+      await page.evaluate(async () => { await SBWB.pictures.add([await window.__pic()]); }); await page.waitForTimeout(150);
+      const pid = await page.evaluate(() => SBWB.board().items.find(i => i.k === "i").id);
+      await page.evaluate(() => { SBWB.pictures.IO.ai = async () => { await new Promise(r => { window.__go = r; }); const c = document.createElement("canvas"); c.width = 100; c.height = 80; c.getContext("2d").fillRect(20, 20, 40, 40); return new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = c.toDataURL(); }); }; });
+      const redraw = async meanwhile => { await page.evaluate(id => { window.__p = SBWB.pictures.restyle(id, "marker"); }, pid); await page.waitForFunction(() => window.__go); await page.evaluate(meanwhile, pid); await page.waitForTimeout(150); await page.evaluate(async () => { window.__go(); window.__go = null; await window.__p; }); await page.waitForTimeout(100); return count(); };
+      const c2 = await redraw(() => SBWB.open("wb2"));
+      ok(c2.slice(1).join() === "1,0" && /wasn't redrawn/.test(await page.locator("#toast").textContent()), "a redrawn picture doesn't land on another board: " + c2);
+      await page.evaluate(() => SBWB.open("wb1")); await page.waitForTimeout(150);
+      const c3 = await redraw(id => SBWB.change(set => set("i", id, null)));
+      ok(c3.slice(1).join() === "0,0", "and a picture deleted while it's being redrawn stays deleted: " + c3);
+      ok(!page.errs.length, "no page errors (slow pictures): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    {
       // a board that synced before its pictures' files (or whose file never arrives)
       const seed = Object.assign({}, SEED, {notes: [Object.assign({}, SEED.notes[0], {wbItems: [{id: "p1", k: "i", x: 100, y: 100, w: 1200, h: 800, f: "late", at: 1}, {id: "p2", k: "i", x: 1500, y: 100, w: 1200, h: 800, f: "gone", at: 1}]})]});
       const {ctx, page} = await mk(false, seed);

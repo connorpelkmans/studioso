@@ -4,7 +4,7 @@
 const fs = require("fs"), path = require("path"), assert = require("assert");
 const s = fs.readFileSync(path.join(__dirname, "..", "src", "js", "99-present.js"), "utf8");
 const addDays = (iso, n) => { const d = new Date(iso + "T12:00:00"); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10); };
-const X = new Function("addDays", s.slice(s.indexOf("/*REHEARSE-START*/"), s.indexOf("/*REHEARSE-END*/")) + ";return {talkLimit, bookDays, plainParts, plainPdf, rushed};")(addDays);
+const X = new Function("addDays", s.slice(s.indexOf("/*REHEARSE-START*/"), s.indexOf("/*REHEARSE-END*/")) + ";return {talkLimit, bookDays, plainParts, plainPdf, rushed, heardAt};")(addDays);
 let n = 0; const ok = (c, m) => { n++; assert(c, m); }, eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
 
 // a range: aim for the middle (to the nearest 15 seconds)
@@ -50,4 +50,23 @@ eq([X.plainParts(1).length, X.plainParts(99).length, X.plainParts("x").length], 
 // a rushed slide
 ok(X.rushed(17000, 30000) && !X.rushed(18000, 30000) && !X.rushed(0, 30000) && !X.rushed(2000, 10000), "rushed: under 60% of its time, not a skipped slide or one planned for a few seconds");
 
-console.log(`rehearse.test.js: ${n} checks passed`);
+// where a moment of a run is in its recording: a skipped video's length is on the run's clock but was never recorded
+{
+  const run = {vskip: [[0, 20000, 1500], [2, 5000, 30000]]};   // skipped at 0:01.5 (20 s) and at 0:30 (5 s)
+  eq([0, 1500, 10000, 21500, 25000, 30000, 33000, 40000].map(t => X.heardAt(run, t)), [0, 1500, 1500, 1500, 5000, 10000, 10000, 15000], "after a skip, the recording is that much further back");
+  eq([X.heardAt({vskip: [[0, 20000]]}, 25000), X.heardAt({vskip: null}, 9)], [25000, 9], "runs from before this was kept, and runs without a skip, as they were");
+}
+
+// a PowerPoint's notes go with the slides in the order they're shown (files are numbered in the order slides and notes were made)
+(async () => {
+  const {DOMParser} = require("@xmldom/xmldom"), ai = fs.readFileSync(path.join(__dirname, "..", "src", "js", "01-ai.js"), "utf8"), cut = (t, a, b) => { const i = t.indexOf(a), j = t.indexOf(b, i); assert(i >= 0 && j > i, a); return t.slice(i, j); };
+  const R = 'xmlns:r="r" xmlns:p="p" xmlns:a="a"', rels = l => `<Relationships>${l.map(([id, t]) => `<Relationship Id="${id}" Type="x" Target="${t}"/>`).join("")}</Relationships>`, txt = t => `<a:p><a:r><a:t>${t}</a:t></a:r></a:p>`;
+  const files = {"ppt/presentation.xml": `<p:presentation ${R}><p:sldIdLst><p:sldId id="256" r:id="rId2"/><p:sldId id="258" r:id="rId4"/><p:sldId id="257" r:id="rId3"/></p:sldIdLst></p:presentation>`,
+    "ppt/_rels/presentation.xml.rels": rels([["rId2", "slides/slide1.xml"], ["rId3", "slides/slide2.xml"], ["rId4", "slides/slide3.xml"]]),
+    "ppt/slides/slide1.xml": txt("Intro"), "ppt/slides/slide2.xml": txt("Results"), "ppt/slides/slide3.xml": txt("Method"),
+    "ppt/slides/_rels/slide1.xml.rels": rels([["rId1", "../slideLayouts/slideLayout1.xml"]]), "ppt/slides/_rels/slide3.xml.rels": rels([["rId1", "../slideLayouts/slideLayout1.xml"], ["rId2", "../notesSlides/notesSlide1.xml"]]), "ppt/slides/_rels/slide2.xml.rels": rels([["rId2", "../notesSlides/notesSlide2.xml"]]),
+    "ppt/notesSlides/notesSlide1.xml": txt("How we did it") + txt("2"), "ppt/notesSlides/notesSlide2.xml": txt("What we found")};
+  const pptxNotes = new Function("DOMParser", "unzipText", "xmlDecode", cut(ai, "const paraText =", "async function pptxText") + cut(s, "const xmlDoc =", "// a PowerPoint's clicks, animations") + cut(s, "async function pptxNotes", "const GAPI") + ";return pptxNotes;")(DOMParser, async (b, want) => Object.fromEntries(Object.entries(files).filter(([k]) => want(k))), x => x);
+  eq(await pptxNotes(new Uint8Array(1)), ["", "How we did it", "What we found"], "notes follow a moved slide, and a slide without notes has none");
+  console.log(`rehearse.test.js: ${n} checks passed`);
+})().catch(e => { console.error("FAIL:", e); process.exit(1); });

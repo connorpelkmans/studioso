@@ -47,6 +47,22 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     // Schedule Settings, on its School Schedule tab (or School Days from the menu, where the Schedule's button isn't on screen)
     const openSchool = async p => { if (await p.locator('#view [data-act="sch-settings"]').count()) { await p.click('#view [data-act="sch-settings"]'); await p.waitForSelector("dialog[open] .sst-tabs"); await p.click('dialog[open] [data-act="sst-tab"][data-id="school"]'); } else await p.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "school-open"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }); await p.waitForSelector("dialog[open] .sd-sheet"); };
     const toSchedule = async (page, week) => { await page.evaluate(w => { const S = window.__sbSync; S.ui.tab = "schedule"; S.ui.planView = "schedule"; S.ui.schWeek = w; S.render(); }, week); await page.waitForSelector(".sch-grid"); };
+    { // A snow day added the day after: the cycle stood still that day, so today's day follows (unless you say what today is)
+      const cyc = {off: [], cycle: school.cycle}, saved = p => p.evaluate(() => { const c = window.__sbSync.state.settings.school; return {k: c.cycle.k, ref: c.cycle.ref, off: c.off.length}; });
+      const {ctx, page} = await open({courses, settings: {capacity: 15, dailyHours: 3, school: cyc}, tasks: []}, {day: "2026-10-08"});
+      const snow = async () => { await page.click("#sdAddOpen"); await page.fill("#sdName", "Snow Day"); await page.fill("#sdFrom", "2026-10-07"); await page.click("#sdAdd"); };
+      await act(page, "school-open"); await page.waitForSelector("#sdK");
+      ok(await page.inputValue("#sdK") === "4", "Thursday starts as Day 4");
+      await snow();
+      ok(await page.inputValue("#sdK") === "3", "with Wednesday off, Thursday is Day 3");
+      await page.click("#sdList [data-sd-rm]"); ok(await page.inputValue("#sdK") === "4", "taken off the list again, it's Day 4");
+      await snow(); await page.click("dialog[open] [data-submit]"); await page.waitForTimeout(300);
+      ok(JSON.stringify(await saved(page)) === JSON.stringify({k: 3, ref: "2026-10-08", off: 1}) && /Day 3/.test(await page.textContent("#navDate")), "and that's what's saved: " + JSON.stringify(await saved(page)));
+      await act(page, "school-open"); await page.waitForSelector("#sdK"); await page.selectOption("#sdK", "5"); await page.click("#sdList [data-sd-rm]");
+      ok(await page.inputValue("#sdK") === "5", "a day you picked yourself stays as you picked it");
+      await page.keyboard.press("Escape"); await page.waitForTimeout(150);
+      await done(ctx, page);
+    }
     { // 1. A rotating cycle, with Thanksgiving pausing it
       const {ctx, page} = await open({courses, settings: {capacity: 15, dailyHours: 3, school}, tasks: []});
       ok(/Day 1/.test(await page.textContent("#navDate")), "the sidebar says what today is at school: " + (await page.textContent("#navDate")));

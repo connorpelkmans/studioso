@@ -74,7 +74,8 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
     public func didReceive(response: UNNotificationResponse) {}
 
     private static func soundName(_ s: String?) -> String? {
-        guard let s = s, s.range(of: "^sb-[a-z0-9-]{1,40}\\.wav$", options: .regularExpression) != nil else { return nil }
+        // the page names its sounds "sb2-..." since they were remade (older apps' pages said "sb-...")
+        guard let s = s, s.range(of: "^sb2?-[a-z0-9-]{1,40}\\.wav$", options: .regularExpression) != nil else { return nil }
         return s
     }
     @objc func hasSound(_ call: CAPPluginCall) {
@@ -89,7 +90,7 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
             if let b64 = call.getString("wav"), let data = Data(base64Encoded: b64), data.count < 3_000_000, !FileManager.default.fileExists(atPath: f.path) {
                 try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
                 // older sounds go, so they don't pile up as the sound or volume changes
-                for old in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where old.hasPrefix("sb-") { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old)) }
+                for old in (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? [] where old.hasPrefix("sb-") || old.hasPrefix("sb2-") { try? FileManager.default.removeItem(at: dir.appendingPathComponent(old)) }
                 try? data.write(to: f)
             }
             if FileManager.default.fileExists(atPath: f.path) { UserDefaults.standard.set(n, forKey: StudyboardFocusAlarm.soundKey) }

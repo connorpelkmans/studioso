@@ -312,4 +312,39 @@ ok(CMAP.parseSuggest(null, []).links.length === 0, "a garbled reply is nothing")
   ok(R2.issues.some(x => /asks for at least 1 source/.test(x.t) && x.k === "ok" && !x.needSrc) && !R2.issues.some(x => x.addNew), "enough sources, all known: nothing to add");
 }
 
+
+/* names: "Jr." goes with the name, a comma in an organisation's name doesn't make it a person, and an untouched line keeps its name whole */
+{
+  const one = t => JSON.stringify(CITE.names(t)[0]), king = JSON.stringify({family: "King", given: "Martin Luther", suffix: "Jr."});
+  for (const t of ["Martin Luther King Jr.", "King, Martin Luther, Jr.", "King, Jr., Martin Luther", "King Jr., Martin Luther", "Martin Luther King, Jr."]) ok(one(t) === king, `${t}: ${one(t)}`);
+  ok(one("Smith, John A., III") === JSON.stringify({family: "Smith", given: "John A.", suffix: "III"}) && one("Smith, Jordan A.") === JSON.stringify({family: "Smith", given: "Jordan A."}) && one("Anna van der Berg") === JSON.stringify({family: "van der Berg", given: "Anna"}), "a generation number, and ordinary names as before");
+  ok(one("Adams, Sam") === JSON.stringify({family: "Adams", given: "Sam"}) && one("Garcia,") === JSON.stringify({family: "Garcia"}) && one("Plato") === JSON.stringify({literal: "Plato"}), "plain names as before");
+  const L = [{family: "King", given: "Martin Luther", suffix: "Jr."}, {family: "Gogh", given: "Vincent", "non-dropping-particle": "van"}, {literal: "University of California, Berkeley"}, {literal: "World Health Organization"}], T = CITE.namesText(L);
+  ok(T === "King, Martin Luther, Jr.\nvan Gogh, Vincent\n{University of California, Berkeley}\nWorld Health Organization", "names as text: " + T);
+  ok(JSON.stringify(CITE.names(T, L)) === JSON.stringify(L), "editing another field keeps every name exactly");
+  ok(JSON.stringify(CITE.names(T.replace("Vincent", "Theo"), L)[1]) === JSON.stringify({family: "van Gogh", given: "Theo"}), "a changed line is read again");
+  ok(JSON.stringify(CITE.names(CITE.namesText([L[2]]))) === JSON.stringify([L[2]]), "the organisation with a comma reads back as one");
+  const x = CITE.clean({type: "book", title: "Letters", author: [L[0], L[1]], issued: {"date-parts": [[1964]]}});
+  ok(/author = \{King, Jr\., Martin Luther and van Gogh, Vincent\}/.test(CITE.toBibTeX([x])) && /AU  - King, Martin Luther, Jr\.\r\nAU  - van Gogh, Vincent/.test(CITE.toRIS([x])), "exports keep them: " + CITE.toBibTeX([x]));
+  ok(CITE.parseRIS(CITE.toRIS([x]))[0].author[0].suffix === "Jr." && CITE.parseBibTeX(CITE.toBibTeX([x]))[0].author[0].suffix === "Jr.", "and read back");
+}
+/* sentence case: a capital on its own stays, and the stop after "U.S." doesn't start a sentence */
+ok(CITE.sentenceCase("The Economic Effects of the U.S. Minimum Wage") === "The economic effects of the U.S. minimum wage" && CITE.sentenceCase("Vitamin D Deficiency and Bone Health") === "Vitamin D deficiency and bone health" && CITE.sentenceCase("Group A Streptococcus in Schools: A Review") === "Group A streptococcus in schools: A review", "U.S., Vitamin D, Group A: " + CITE.sentenceCase("The Economic Effects of the U.S. Minimum Wage"));
+ok(CITE.sentenceCase("What Is a City? A Short History") === "What is a city? A short history" && CITE.sentenceCase("Building a House in a Day") === "Building a house in a day", "the word a, and a question mark, as before");
+/* a publisher's link with more after the DOI */
+for (const [u, d] of [["https://onlinelibrary.wiley.com/doi/10.1111/jcpp.12345/full", "10.1111/jcpp.12345"], ["https://journals.plos.org/plosone/article?id=10.1371/journal.pone.0123456&type=printable", "10.1371/journal.pone.0123456"], ["https://www.tandfonline.com/doi/full/10.1080/00220671.2019.1234?needAccess=true", "10.1080/00220671.2019.1234"], ["https://www.biorxiv.org/content/10.1101/2020.01.01.123456v2.full", "10.1101/2020.01.01.123456"], ["https://link.springer.com/article/10.1007/s00125-020-05180-x#Abs1", "10.1007/s00125-020-05180-x"], ["https://doi.org/10.1002/(SICI)1097-4571(199806)49:8<693::AID-ASI4>3.0.CO;2-O".replace(/<.*/, ""), "10.1002/(SICI)1097-4571(199806)49:8"]])
+  ok(CITE.parseId(u).v === d, `${u}: ${CITE.parseId(u).v}`);
+/* a page's own details: an apostrophe in a title, and coded characters */
+{
+  const p = CITE.fromHtml(`<meta property="og:title" content="It's Time to Rethink Sleep"><meta name="author" content="Conor O'Brien"><meta property="og:site_name" content='Women&#8217;s Health'>`, "https://x.org/a");
+  ok(p.title === "It's Time to Rethink Sleep" && p.author[0].family === "O'Brien" && p["container-title"] === "Women’s Health", "quotes in a page's details: " + JSON.stringify(p));
+  ok(CITE.fromHtml('<title>Why We Don&#8217;t Sleep &#8211; A Review &amp; More &#99999999;</title>', "https://x.org").title === "Why We Don’t Sleep – A Review & More &#99999999;", "coded characters");
+}
+/* chapters of one edited book share its ISBN; the full journal name comes before its abbreviation; a quote keeps its own quote marks */
+{
+  const ch = t => CITE.clean({type: "chapter", title: t, ISBN: "978-0-19-929150-2"}), bk = CITE.clean({type: "book", title: "Memory", ISBN: "978-0-19-929150-2"});
+  ok(!CITE.dupOf(ch("Episodic memory"), [ch("Working memory")]) && !!CITE.dupOf(ch("Working memory"), [ch("Working memory")]) && !CITE.dupOf(ch("Working memory"), [bk]) && !!CITE.dupOf(Object.assign({}, bk, {title: "Memory, 2nd printing"}), [bk]), "a second chapter isn't the first one again; a book with the same ISBN is");
+  ok(CITE.parseRIS("TY  - JOUR\nAU  - Lee, A\nTI  - Sleep\nJO  - J Sleep Res\nJF  - Journal of Sleep Research\nER  - ")[0]["container-title"] === "Journal of Sleep Research", "JF, the full name, before JO");
+  for (const [a, b] of [['Parks said she was "tired of giving in"', 'Parks said she was "tired of giving in"'], ['“Freedom,” he wrote, “is earned”', '“Freedom,” he wrote, “is earned”'], ["“the whole quote”", "the whole quote"], ['"the whole quote"', "the whole quote"], ["the students’", "the students’"], ["‘a British quote’", "a British quote"], ['"only the start', "only the start"], ["plain words", "plain words"]]) ok(CITE.unquote(a) === b, `${a}: ${CITE.unquote(a)}`);
+}
 console.log(`writing-studio.test: ${n} passed`);

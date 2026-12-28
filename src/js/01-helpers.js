@@ -182,7 +182,8 @@ function xrNums(txt){
 const xrNumHit = (nums, txt) => { const t = xrNums(txt); return Object.keys(t).some(k => nums[k] && [...t[k]].some(n => nums[k].has(n))); };
 // When a card was made: card ids start with the time they were created
 const cardBorn = c => { const n = parseInt(String(c.id || "").slice(0, 8), 36); return n > 1.4e12 && n < Date.now() + 864e5 ? n : 0; };
-const isCumulative = ex => /\b(final|cumulative|comprehensive)\b/i.test((ex.title || "") + " " + (ex.notes || ""));
+// ("Not cumulative", "non-cumulative", "isn't comprehensive" says it isn't, even on a final)
+const isCumulative = ex => { const s = (ex.title || "") + " " + (ex.notes || ""); return !/\b(?:not|non|never|isn['’]?t|won['’]?t)[\s-]*(?:(?:going to )?be\s+)?(?:a\s+|fully\s+)?(?:cumulative|comprehensive)\b/i.test(s) && /\b(final|cumulative|comprehensive)\b/i.test(s); };
 let XE_CACHE = {k: "", m: {}};
 // The words of a practice quiz (its title, what it was made from, and its questions), to match it to an exam's topics
 const quizText = qz => [qz.title, ...(qz.sources || []), ...(qz.questions || []).map(q => Object.values(q || {}).filter(v => typeof v === "string").join(" "))].join(" ");
@@ -194,12 +195,14 @@ const xrAiDecks = ex => { const a = ex.aiDecks; return a && Array.isArray(a.ids)
 function examEvidence(ex){
   const k = todayISO() + "|" + (state.updated || 0);
   if (XE_CACHE.k !== k) XE_CACHE = {k, m: {}};
-  const aiIds = xrAiDecks(ex), ck = ex.id + "|" + (ex.readyDecks || []).join(",") + "|" + JSON.stringify(ex.readyCards || "") + "|" + (ex.notes || "").length + "|" + ex.title + "|" + ex.courseId + "|" + (aiIds || []).join(",");
+  const aiIds = xrAiDecks(ex), ck = ex.id + "|" + (ex.readyDecks || []).join(",") + "|" + JSON.stringify(ex.readyCards || "") + "|" + (ex.notes || "").length + "|" + ex.title + "|" + ex.courseId + "|" + (aiIds || []).join(",") + "|" + (ex.readySkip || []).join(",");
   if (ex.id && XE_CACHE.m[ck]) return XE_CACHE.m[ck];
   const live = c => !c.draft && !c.suspended, alive = Object.values(state.decks || {}).filter(d => d && !d.archived);
-  const all = alive.filter(d => !isQuizHolder(d)), course = all.filter(d => ex.courseId && d.courseId === ex.courseId);
+  // (a deck unticked in Counts Toward isn't picked automatically)
+  const skip = new Set(ex.readySkip || []), auto = alive.filter(d => !skip.has(d.id));
+  const all = auto.filter(d => !isQuizHolder(d)), course = all.filter(d => ex.courseId && d.courseId === ex.courseId);
   // Quizzes not made from flashcards (from slides, notes, a file or your own questions) live on their own, by course
-  const holders = alive.filter(d => isQuizHolder(d)), courseQz = holders.filter(d => ex.courseId && d.courseId === ex.courseId).flatMap(d => (d.aiQuizzes || []).map(qz => Object.assign({deck: d}, qz)));
+  const holders = auto.filter(d => isQuizHolder(d)), courseQz = holders.filter(d => ex.courseId && d.courseId === ex.courseId).flatMap(d => (d.aiQuizzes || []).map(qz => Object.assign({deck: d}, qz)));
   // a flashcard deck's quiz history covers its own quizzes (made from its cards or saved in it)
   const deckRes = ds => ds.flatMap(d => (d.quizzes || []).filter(r => r && Number(r.total) > 0 && Number(r.at) > 0));
   let out = null;
@@ -213,7 +216,7 @@ function examEvidence(ex){
   }
   // Automatic AI's reading of the exam's topics against what each deck holds
   if (!out && aiIds) {
-    const pick = aiIds.map(id => alive.find(d => d.id === id)).filter(Boolean), ds = pick.filter(d => !isQuizHolder(d)), qs = pick.filter(d => isQuizHolder(d)).flatMap(d => d.aiQuizzes || []);
+    const pick = aiIds.map(id => auto.find(d => d.id === id)).filter(Boolean), ds = pick.filter(d => !isQuizHolder(d)), qs = pick.filter(d => isQuizHolder(d)).flatMap(d => d.aiQuizzes || []);
     if (pick.length) out = {how: "ai", decks: ds, cards: ds.flatMap(d => d.cards.filter(live)), quiz: deckRes(ds).concat(quizResults(qs)), quizN: qs.length};
   }
   // An exam with no course: its own words are matched against every deck and quiz (a course's decks are the pool otherwise)

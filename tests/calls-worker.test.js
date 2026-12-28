@@ -26,7 +26,7 @@ function world(){
     call_sessions: a => Object.keys(W.people).filter(k => k !== a.p_except && W.people[k].session && W.people[k].here && !W.people[k].removed).map(k => ({user_id: k, session: W.people[k].session})),
     call_session_owner: a => { const id = Object.keys(W.people).find(k => W.people[k].session === a.p_session && W.people[k].here && !W.people[k].removed); return id || null; },
     call_add_segment: a => { const p = W.people[a.p_user]; if (!W.notes || !p.included || !p.here) return null; W.segments.push({user: a.p_user, name: p.name, start: a.p_start, end: a.p_end, text: a.p_text}); return W.segments.length; },
-    call_recap_input: () => ({group: {id: GROUP, name: "Bio Squad", course: "BIOL 201", kind: "project"}, members: W.members.map(id => ({id, name: W.people[id].name})),
+    call_recap_input: () => ({call: {id: CALL, startedAt: W.startedAt || "2026-12-15T17:30:00Z"}, group: {id: GROUP, name: "Bio Squad", course: "BIOL 201", kind: "project"}, members: W.members.map(id => ({id, name: W.people[id].name})),
       people: Object.keys(W.people).map(id => ({id, name: W.people[id].name, included: W.people[id].included})), segments: W.segments, tasks: W.tasks, recap: W.recap}),
     call_ask_input: a => { W.asks.push(a); if (!W.members.includes(a.p_user)) return null; if (W.askErr) return {error: W.askErr, limit: 10};
       return {group: {id: GROUP, name: "Bio Squad", kind: "study"}, calls: W.past}; },
@@ -211,6 +211,24 @@ const users = {["tok-" + ANN]: {id: ANN}, ["tok-" + BOB]: {id: BOB}, ["tok-" + C
   ok(/Tuesday, 2026-12-15/.test(sys), "Claude is told today's day and date, to resolve 'by Thursday'");
   ok(msg.includes("[2:00] Ann: I'll do the intro slides by Thursday.") && msg.includes("Make the poster"), "Claude gets the timed transcript and the open tasks");
   ok(msg.includes("id " + ANN), "... and the members' ids");
+  {
+    // "Tomorrow" in an evening call: 7 pm on the 15th in New York (UTC-5) is already the 16th in UTC
+    const at0 = W.startedAt; W.startedAt = "2026-12-16T00:00:00Z";
+    await go("/v1/call/recap?tz=300&call=" + CALL);
+    ok(/Tuesday, 2026-12-15/.test(claudeReqs[claudeReqs.length - 1].system), "Claude is told the call's day where the student is, not the server's");
+    await go("/v1/call/recap?call=" + CALL);
+    ok(/Wednesday, 2026-12-16/.test(claudeReqs[claudeReqs.length - 1].system), "... and an app from before that sends no time zone still gets a recap (the day in UTC)");
+    W.startedAt = at0;
+  }
+  {
+    // Any language: words with accents and words without a-z are found in the transcript too
+    const inp = {members: [{id: ANN, name: "Ann Lee"}], segments: [{user: ANN, start: 0, text: "\u042f \u0441\u0434\u0435\u043b\u0430\u044e \u0441\u043b\u0430\u0439\u0434\u044b."}, {user: ANN, start: 1000, text: "\u6211\u6765\u505a\u5e7b\u706f\u7247\u3002"}, {user: ANN, start: 2000, text: "Yo har\u00e9 la presentaci\u00f3n."}]};
+    const rc = C.cleanRecap({actionItems: [{title: "Slides", evidence: "\u042f \u0441\u0434\u0435\u043b\u0430\u044e \u0441\u043b\u0430\u0439\u0434\u044b"}, {title: "Slides 2", evidence: "\u6211\u6765\u505a"}, {title: "Talk", evidence: "har\u00e9 la presentaci\u00f3n"},
+      {title: "Made up", evidence: "\u041a\u0443\u043f\u0438\u0442\u044c \u0445\u043b\u0435\u0431"}]}, inp, "2026-12-15");
+    eq(rc.actionItems.map(i => i.title), ["Slides", "Slides 2", "Talk"], "tasks said in Russian, Chinese or Spanish are kept; words nobody said still aren't");
+    eq(new Set(rc.actionItems.map(i => i.key)).size, 3, "... each with its own key");
+    eq(C.itemKey("I'll do the caf\u00e9 poster", "x"), C.itemKey("I'll do the caf poster", "x"), "... and an item saved before keeps the key it has");
+  }
   claudeText = "Sorry, I can't.";
   eq((await go("/v1/call/recap?call=" + CALL)).status, 502, "an answer that isn't JSON fails cleanly");
   W.segments = [];

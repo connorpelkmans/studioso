@@ -154,10 +154,12 @@ const SBICS = (() => {
       L.push("END:" + kind);
     };
     const a = transitions(tz, y0).map(info), b = transitions(tz, y0 + 1).map(info);
-    if (!a.length && !b.length) {
+    // one rule for good only when every year in the file keeps it (Vancouver stops changing its clocks in 2026)
+    const all = [a, b]; for (let y = y0 + 2; y <= y1; y++) all.push(transitions(tz, y).map(info));
+    if (all.every(t => !t.length)) {
       const o = offset(tz, Date.UTC(y0, 6, 1));
       comp(o, o, "19700101T000000", [], Date.UTC(y0, 6, 1));
-    } else if (a.length === 2 && b.length === 2 && a[0].key === b[0].key && a[1].key === b[1].key) {
+    } else if (all.every(t => t.length === 2 && t[0].key === a[0].key && t[1].key === a[1].key)) {
       a.forEach(t => {
         let d1970 = t.nth > 0 ? 1 + ((t.wd - new Date(Date.UTC(1970, t.month - 1, 1)).getUTCDay() + 7) % 7) + (t.nth - 1) * 7 : 0;
         if (t.nth < 0) { const last = new Date(Date.UTC(1970, t.month, 0)); d1970 = last.getUTCDate() - ((last.getUTCDay() - t.wd + 7) % 7); }
@@ -350,11 +352,17 @@ const SBICS = (() => {
     if (o.classes) {
       // (kept within a couple of years of today: the per-day loops below would otherwise run for as long as the dates say)
       const farEnd = addD(today, 800), farStart = addD(today, -800);
-      const until0 = o.classesUntil || addD(today, 112), until = until0 > farEnd ? farEnd : until0;
+      const until0 = o.classesUntil || addD(today, 112), untilAll = until0 > farEnd ? farEnd : until0;
       Object.values(courses).forEach(c => {
         if (!c || !c.id || c.archived || c.dropped || hide.has(String(c.id))) return;
         const created = typeof c.created === "number" && isFinite(c.created) ? todayIn(tz, c.created) : "";
-        const start0 = o.classesFrom || (created && created > addD(until, -240) ? created : addD(today, -28)), start = start0 < farStart ? farStart : start0;
+        // The course's own First Class and Last Class (Term Dates) bound it, as on the Schedule. A course that starts after the dates
+        // chosen here (a live link left on from last term) goes by its own, and so does one added before they ended whose work is due well after them.
+        const cd = c.classDates && typeof c.classDates === "object" ? c.classDates : {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : "";
+        const past = today > untilAll && !cUntil && list(data && data.tasks).some(t => t && t.courseId === c.id && isDate(t.due) && t.due > addD(untilAll, 21));
+        const later = past || (cFrom || created) > untilAll, ends = later ? cUntil || addD(today, 112) : cUntil && cUntil < untilAll ? cUntil : untilAll, until = ends > farEnd ? farEnd : ends;
+        const start0 = later ? cFrom || (created > untilAll ? created : addD(untilAll, 1)) : o.classesFrom || (created && created > addD(untilAll, -240) ? created : addD(today, -28)), start1 = cFrom > start0 ? cFrom : start0, start = start1 < farStart ? farStart : start1;
+        if (start > until) return;
         meetingsOf(c).forEach(m => {
           // rotating class times (Day 1-6, A/B days) don't repeat by weekday: one event per day they meet
           if (m.cyc.length) {
@@ -448,7 +456,7 @@ const SBICS = (() => {
           add(e.allDay ? "RECURRENCE-ID;VALUE=DATE" : "RECURRENCE-ID" + tzp, at(d));
           add("SUMMARY", esc(e.title));
           if (e.allDay) allDay(nd, addD(nd, 1));
-          else { const s = isTime(v.start) ? v.start : e.start; timed(nd, s, isTime(v.end) && v.end > s ? v.end : minT(Math.min(1439, tMin(s) + tMin(e.end) - tMin(e.start)))); }
+          else { const s = isTime(v.start) ? v.start : e.start; timed(nd, s, isTime(v.end) && v.end !== s ? v.end : isTime(e.end) && e.end !== s ? e.end : minT(Math.min(1439, tMin(s) + 60))); }
           common();
         });
       });
@@ -512,7 +520,9 @@ function csGuessUntil(){
   return guess > addDays(today, 200) ? addDays(today, 200) : guess;
 }
 function csOpts(){
-  const saved = (state.settings && state.settings.calSync) || {};
+  const saved = Object.assign({}, state.settings && state.settings.calSync);
+  // class dates from a term that's over are worked out afresh
+  if (isDate(saved.classesUntil) && saved.classesUntil < todayISO()) { delete saved.classesFrom; delete saved.classesUntil; }
   return Object.assign({hideCourses: [], classes: true, events: true, imported: true, done: false, study: true, remind: "app", classesFrom: mondayOf(todayISO()), classesUntil: csGuessUntil()}, saved);
 }
 function csFeedOpts(o, prev){

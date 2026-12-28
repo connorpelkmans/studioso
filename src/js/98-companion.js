@@ -688,7 +688,8 @@
     // the Add button stands inside the home bar's space on an iPad: the companion may stand as low as it, so the two line up
     let insB = ins.b;
     // (on a page without the button too, by where it last was: it went up and down between a course's Overview and Grades)
-    if (insB && !phone()) insB = Math.min(insB, Math.max(0, lh - fabRect().bottom - 20));
+    // (not on a phone on its side: the tab bar stands there, and the companion keeps clear of it)
+    if (insB && !phone() && !matchMedia("(max-height:600px)").matches) insB = Math.min(insB, Math.max(0, lh - fabRect().bottom - 20));
     l = Math.max(l, ins.l); t = Math.max(t, ins.t); r = Math.min(r, lw - ins.r); b = Math.min(b, lh - insB);
     // the iOS app's keyboard slides over the page without shrinking it: what it covers comes from the app (sbVisibleH)
     if (!phone() && de.classList.contains("kb-native") && typeof window.sbVisibleH === "function") { const vh = window.sbVisibleH(); if (vh > 100 && vh < b) b = vh; }
@@ -3632,7 +3633,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       if (id && next.includes(id) && act) { act.motion("bounce"); spawnFx("sparkle", 2); }
       return true;
     }
-    if (a === "comp-set") { const st = SET_BY[el.dataset.set]; if (!st) return true;
+    // a Signature Set's tile (the companion's own switches are comp-set too, with a data-key: further down)
+    if (a === "comp-set" && !el.dataset.key) { const st = SET_BY[el.dataset.set]; if (!st) return true;
       if (!setOwned(st)) { buySet(st); return true; }
       const c = current(); wearSet(st, !!c && st.pieces.every(id => wearOf(c).includes(id))); return true; }
     if (a === "comp-buy-c") { compBuy(el.dataset.id); return true; }

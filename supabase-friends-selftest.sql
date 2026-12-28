@@ -103,6 +103,17 @@ select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000f1
 select public.sbf_ok((select count(*) from public.my_friends() where display_name = 'Bob') = 0, '... but Ann gets nothing');
 select public.sbf_ok(public.request_friend('bob_test') = 'sent' and (select count(*) from public.my_friends() where display_name = 'Bob') = 0, 'Ann can''t ask Bob either while he''s blocked');
 
+-- ... and Friends lists who you blocked, so you can unblock them there
+select public.sbf_ok((select count(*) = 1 and bool_and(display_name = 'Bob' and user_id = 'bbbbbbbb-0000-4000-8000-0000000000f2') from public.my_blocked()), 'Ann sees that she blocked Bob');
+select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000f2', true);
+select public.sbf_ok((select count(*) from public.my_blocked()) = 0, 'Bob isn''t told');
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000f1', true);
+savepoint unblock;
+delete from public.group_blocks where blocked_id = 'bbbbbbbb-0000-4000-8000-0000000000f2';
+select public.sbf_ok((select count(*) from public.my_blocked()) = 0 and public.request_friend('bob_test') = 'sent', 'Ann unblocks Bob and asks him again');
+select public.sbf_ok((select count(*) from public.my_friends() where display_name = 'Bob') = 1, '... and this time it''s sent');
+rollback to savepoint unblock;
+
 -- Requests nobody answers go away after 30 days
 reset role;
 update public.friendships set created_at = now() - interval '31 days'

@@ -87,8 +87,8 @@ function siriUpdated(t, u, now, courseOk){
   const title = siriStr(u.title, 200); if (title) n.title = title;
   if (u.clearDue === true) { n.due = ""; n.time = ""; }
   else if (siriDate(u.due)) { n.due = u.due; n.time = siriTime(u.time) || (siriDate(t.due) ? siriTime(t.time) : ""); if (n.start && n.start > n.due) n.start = n.due; }
-  if (u.done === true && n.status !== "done") Object.assign(n, {status: "done", doneAt: now, pct: 100});
-  if (u.done === false && n.status === "done") { n.status = "todo"; delete n.doneAt; }
+  if (u.done === true && n.status !== "done") setTaskStatus(n, "done", now);
+  if (u.done === false && n.status === "done") { setTaskStatus(n, "todo"); delete n.doneAt; }
   if (u.flagged === true && n.priority !== "urgent") n.priority = "high";
   if (u.flagged === false && (n.priority === "high" || n.priority === "urgent")) n.priority = "med";
   if (typeof u.course === "string") { if (u.course === "inbox") n.courseId = ""; else if (courseOk(u.course)) n.courseId = u.course; }
@@ -228,23 +228,23 @@ function siriLibrary(i){
       decks: Object.values(state.decks || {}), lms, courseLabel: c => courseLabel(c), daysLabel: d => daysLabel(d)};
   }
   const libOk = () => { const S = nb(); return S && typeof S.saveLibrary === "function" ? S : null; };
-  let libLast = 0, libSig = "", libBusy = false;
+  let libLast = 0, libSig = "", libBusy = false, gone = false;
   async function pushLib(force){
-    const S = libOk(); if (!S || libBusy) return;
+    const S = libOk(); if (!S || libBusy || gone) return;
     if (!force && Date.now() - libLast < 10 * 60000) return;
     libBusy = true; libLast = Date.now();
     try {
       const lib = siriLibrary(await libInput()), json = JSON.stringify(Object.assign({}, lib, {at: 0}));
       let h = 0x811c9dc5; for (let k = 0; k < json.length; k++) { h ^= json.charCodeAt(k); h = Math.imul(h, 16777619) >>> 0; }
       const sig = json.length + ":" + h;
-      if (sig !== libSig && await S.saveLibrary(lib)) libSig = sig;
+      if (sig !== libSig && !gone && await S.saveLibrary(lib)) libSig = sig;
     } catch (e) { console.warn("siri library", e); }
     finally { libBusy = false; }
   }
   let last = "", t = null;
   function push(){
     clearTimeout(t); t = null;
-    const S = nb(); if (!S) return;
+    const S = nb(); if (!S || gone) return;
     let snap; try { snap = siriSnapshot(input()); } catch (e) { console.warn("siri snapshot", e); return; }
     const sig = JSON.stringify(Object.assign({}, snap, {at: 0}));
     if (sig === last) return;
@@ -259,8 +259,8 @@ function siriLibrary(i){
   hook("render", soon);
   // leaving the app: write it now, it's what Siri sees until the app is opened again
   document.addEventListener("visibilitychange", () => { if (document.hidden && nb()) { push(); pushLib(false); } });
-  // signing out deletes it (and its Spotlight entries)
-  document.addEventListener("click", e => { const b = e.target.closest && e.target.closest('[data-act="sb-signout"]'); if (b && nb()) { last = ""; nb().clear(); } }, true);
+  // signing out, once it's confirmed, deletes it (and its Spotlight entries), and nothing is written again before the page reloads
+  window.addEventListener("sb:signing-out", () => { if (nb()) { gone = true; nb().clear(); } });
   // Changes Siri made while the app was closed: applied once the tasks have loaded, acknowledged only after they're saved
   let applying = false;
   async function applyUpdates(){

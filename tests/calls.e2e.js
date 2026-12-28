@@ -198,7 +198,7 @@ const RPC = {
     if (a.p_dismissed) it.dismissed = true; else delete it.dismissed; return {data: true};
   },
   create_task_list(me, a){ if (!member(a.p_group, me)) return E("You're not in that group"); const l = {id: crypto.randomUUID(), group_id: a.p_group, title: a.p_title, course_code: a.p_course || "", created_by: me, created_at: now(), archived: false}; DB.group_task_lists.push(l); return {data: l}; },
-  add_group_task(me, a){ const l = DB.group_task_lists.find(x => x.id === a.p_list); if (!l || !member(l.group_id, me)) return E("That list isn't in one of your groups");
+  add_group_task(me, a){ if (DB.refuse && DB.refuse.test(a.p_title)) return E("You can only assign a task to someone in the group."); const l = DB.group_task_lists.find(x => x.id === a.p_list); if (!l || !member(l.group_id, me)) return E("That list isn't in one of your groups");
     if (a.p_assignee && !member(l.group_id, a.p_assignee)) return E("You can only assign a task to someone in the group.");
     const t = {id: crypto.randomUUID(), list_id: l.id, group_id: l.group_id, title: a.p_title, notes: a.p_notes || "", status: "todo", assignee_id: a.p_assignee || null, due_at: a.p_due || null, priority: null, created_by: me, created_at: now(), deleted: false};
     DB.group_tasks.push(t); return {data: t}; },
@@ -226,7 +226,7 @@ const SERVICE = {
     if (!c || !c.notes_on || !p || !p.here || !k || !k.included) return null;
     DB.call_segments.push({id: DB.call_segments.length + 1, call_id: c.id, group_id: c.group_id, user_id: a.p_user, speaker_name: NAMES[a.p_user], start_ms: a.p_start, end_ms: a.p_end, text: a.p_text}); return DB.call_segments.length; },
   call_recap_input: a => { const c = callOf(a.p_call); if (!c) return null; const g = DB.study_groups.find(x => x.id === c.group_id);
-    return {call: {id: c.id, started_at: c.started_at}, group: {id: g.id, name: g.name, course: g.course, kind: g.kind},
+    return {call: {id: c.id, startedAt: c.started_at}, group: {id: g.id, name: g.name, course: g.course, kind: g.kind},
       members: DB.group_members.filter(m => m.group_id === g.id).map(m => ({id: m.user_id, name: m.display_name})),
       people: DB.call_people.filter(p => p.call_id === c.id).map(p => ({id: p.user_id, name: p.display_name, included: DB.call_consents.some(k => k.call_id === c.id && k.user_id === p.user_id && k.included)})),
       segments: DB.call_segments.filter(s => s.call_id === c.id).sort((x, y) => x.start_ms - y.start_ms).map(s => ({user: s.user_id, name: s.speaker_name, start: s.start_ms, end: s.end_ms, text: s.text})),
@@ -321,7 +321,7 @@ function fake(o){
     return api;
   };
   const client = {from: mk, rpc: (fn, a) => window.__sbrpc(fn, a || {}), removeChannel(c) { c.closed = true; },
-    channel: name => { const c = {name, subs: [], on(type, f, cb) { c.subs.push({type, f, cb}); return c; }, subscribe(cb) { if (cb) setTimeout(() => cb("SUBSCRIBED"), 0); return c; },
+    channel: name => { const c = {name, subs: [], on(type, f, cb) { c.subs.push({type, f, cb}); return c; }, subscribe(cb) { c.cb = cb; if (cb) setTimeout(() => cb("SUBSCRIBED"), 0); return c; },
       send(m) { if (!c.closed) window.__chsend(name, m); return Promise.resolve("ok"); }, track() { return Promise.resolve(); }, presenceState() { return {}; }}; window.__chans.push(c); return c; }};
   window.__deliver = (name, m) => window.__chans.filter(c => !c.closed && c.name === name).forEach(c => c.subs.forEach(s => { if (s.type === "broadcast" && s.f && s.f.event === m.event) s.cb({payload: m.payload}); }));
   window.__sbGroupsStub = {user: {id: me, email: me + "@x.com"}, client};
@@ -415,14 +415,16 @@ function fake(o){
     if (!r) return route.fulfill({status: 404, headers: cors, body: "{}"});
     return route.fulfill({status: r.status, headers: Object.assign({"content-type": "application/json"}, cors), body: await r.text()});
   }
-  async function relay(from, name, m){ for (const [who, p] of Object.entries(pages)) if (who !== from) await p.evaluate(([nm, mm]) => window.__deliver && window.__deliver(nm, mm), [name, m]).catch(() => {}); }
+  // each message sent on a group's channel, and whether its sender was in a call then
+  const told = []; let slowLeave = 0;
+  async function relay(from, name, m){ told.push({from, event: m.event, here: DB.call_people.some(p => p.user_id === from && p.here)}); for (const [who, p] of Object.entries(pages)) if (who !== from) await p.evaluate(([nm, mm]) => window.__deliver && window.__deliver(nm, mm), [name, m]).catch(() => {}); }
   const boot = async (me, vp) => {
     const ctx = await browser.newContext({viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1, serviceWorkers: "block", permissions: ["microphone"]});
     await ctx.routeWebSocket(/supabase\.co/, ws => ws.close());
     await ctx.route(/supabase\.co|googleapis\.com/, r => r.abort());
     await ctx.route(/^https:\/\/ai\.studyboardapp\.com\/v1\/call\//, worker);
     await ctx.exposeFunction("__sbq", req => serve(me, req));
-    await ctx.exposeFunction("__sbrpc", (fn, a) => rpc(me, fn, a));
+    await ctx.exposeFunction("__sbrpc", async (fn, a) => { if (fn === "call_leave" && slowLeave) await new Promise(r => setTimeout(r, slowLeave)); return rpc(me, fn, a); });
     await ctx.exposeFunction("__chsend", (name, m) => { relay(me, name, m); });
     await ctx.addInitScript(fake, {me, name: NAMES[me], phone: me === "cccccccc-0000-4000-8000-00000000c003"});
     const page = await ctx.newPage(); page.errs = [];
@@ -597,6 +599,13 @@ function fake(o){
     ok(await A.locator('dialog[open] input[name="d0"]').inputValue() === next(3), "\"by Wednesday\" became next Wednesday's date");
     ok(/Add 3 Tasks/.test(await A.locator("#vcallAdd").innerText()), "Add Tasks counts the ticked tasks");
     await shot(A, "11-recap", "dialog[open] .sheet");
+    // one the server refuses doesn't stop the others, and says why; the added ones are ticked off, so it's all that's left to add
+    DB.refuse = /graphs/i;
+    await A.click("#vcallAdd");
+    await until(A, () => document.querySelectorAll("dialog[open] .vcall-task.is-added").length === 2);
+    ok(DB.group_tasks.length === 2 && /Added 2 tasks[\s\S]*One couldn't be added: You can only assign a task to someone in the group/.test(await A.locator("#toast").innerText()), "a task the server refuses doesn't stop the others: " + await A.locator("#toast").innerText());
+    ok(/Add 1 Task/.test(await A.locator("#vcallAdd").innerText()), "... and only that one is left to add");
+    DB.refuse = null;
     await A.click("#vcallAdd");
     await untilNode(() => DB.group_tasks.length === 3);
     const list = DB.group_task_lists.find(l => l.title === "From Calls");
@@ -833,8 +842,39 @@ function fake(o){
     const its = DB.call_recaps.find(r => r.call_id === pCall).recap.actionItems;
     ok(its.length === 3 && its.filter(i => i.taskId).length === 2 && its.find(i => i.key === kSnacks).dismissed, "made again, the list keeps the added tasks and the one set aside");
     ok(DB.group_tasks.length === nTasks0 + 2, "... and nothing is added twice");
+    /* Leaving from another page: what she's saying as she leaves still goes in the notes, and Connor is told straight away */
+    const MB = "bbbbbbbb-0000-4000-8000-00000000c002", LAST = "One last thing, I can bring the tape.";
+    await B.evaluate(() => { window.__sbCallCut = 60000; }); await B.waitForTimeout(5000);   // (the part being recorded ends when she leaves, not before)
+    PLINES[MB][said[MB]] = LAST;
+    await B.evaluate(() => { const S = window.__sbSync; S.ui.tab = "tasks"; S.render(); }); await B.waitForSelector("#callBar");
+    const n0 = told.length;
+    await act(B, "call-leave"); await until(B, () => !window.SBCALLS.state().cur);
+    await untilNode(() => !personOf(pCall, MB).here, 8000);
+    ok(DB.call_segments.some(s => s.user_id === MB && s.text === LAST), "what Maya was saying when she pressed Leave is in the notes");
+    await untilNode(() => told.slice(n0).some(x => x.from === MB && x.event === "nudge" && !x.here), 5000);
+    ok(true, "she left from another page, and everyone in the call is told");
+    /* Joining while the browser asks for the microphone, with a nudge from Connor meanwhile */
+    await act(B, "grp-page"); await B.waitForSelector('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]'); await B.click('[data-act="grp-open"][data-id="f2f2f2f2-0000-4000-8000-0000000000f2"]'); await toChat(B);
+    await B.waitForSelector('#callSec [data-act="call-join"]');
+    await B.evaluate(() => { const d = navigator.mediaDevices, g = d.getUserMedia.bind(d); window.__asked = 0; d.getUserMedia = async c => { window.__asked++; await new Promise(r => setTimeout(r, 3000)); d.getUserMedia = g; return g(c); }; });
+    await B.click('#callSec [data-act="call-join"]'); await until(B, () => window.__asked > 0);
+    await A.click('#callSec [data-act="call-mute"]'); await A.waitForTimeout(400); await A.click('#callSec [data-act="call-mute"]');
+    await until(B, () => !!window.SBCALLS.state().cur && window.SBCALLS.state().listening.includes("aaaaaaaa-0000-4000-8000-00000000c001"), null, 20000);
+    await until(A, () => window.SBCALLS.state().listening.includes("bbbbbbbb-0000-4000-8000-00000000c002"), null, 20000);
+    ok(true, "Connor muting while Maya's browser still asks for her microphone doesn't break her joining: they hear each other");
+    /* Leaving and joining again straight away, with a slow connection */
+    slowLeave = 2500;
+    await B.click('#callSec [data-act="call-leave"]'); await B.waitForSelector('#callSec [data-act="call-join"]', {timeout: 2000}); await B.click('#callSec [data-act="call-join"]');
+    await until(B, () => !!window.SBCALLS.state().cur, null, 20000); await B.waitForTimeout(3000); slowLeave = 0;
+    ok(personOf(pCall, MB).here && !!(await st(B)).cur, "joining again while the last leave is still going out keeps her in the call");
+    /* Studyboard opened in a second tab doesn't take her out of the call she's in; closed without leaving, the next open does */
+    const leaves = () => (DB.rpcLog || []).filter(([w, f]) => w === MB && f === "call_leave").length, l0 = leaves();
+    const tab2 = await B.context().newPage(); await tab2.goto(base); await tab2.waitForFunction(() => window.SBCALLS && window.SBGROUPS && SBGROUPS.share); await tab2.waitForTimeout(6000);
+    ok(leaves() === l0 && personOf(pCall, MB).here && !!(await st(B)).cur, "a second tab leaves the call in the first one alone");
+    await tab2.close();
     await B.click('#callSec [data-act="call-leave"]'); await until(B, () => !window.SBCALLS.state().cur);
     await A.click('#callSec [data-act="call-leave"]'); await until(A, () => !window.SBCALLS.state().cur);
+    await untilNode(() => callOf(pCall).status === "ended", 10000);
     PROJECT = false;
     ok(sfuLog.filter(x => x === "POST sessions/new").length === 3 && sfuLog.some(x => x === "PUT sessions/:id/renegotiate") && sfuLog.some(x => x === "PUT sessions/:id/tracks/close"), "the SFU saw 3 sessions, renegotiations and a closed track");
     /* Calls not switched on (the Worker has no SFU settings): no Start a Call, and a call that can't connect leaves no one behind */
@@ -865,6 +905,15 @@ function fake(o){
     DB.paused = null;
     await A.evaluate(() => window.SBCALLS.refresh()); await A.waitForTimeout(500);
     ok(!!(await A.$('#callSec [data-act="call-start"]')), "... and Start a Call is back once they are");
+    /* The live channel dropped for a while (asleep, no signal): connected again, the page catches up by itself */
+    await A.evaluate(() => { const d = document.querySelector("dialog[open]"); if (d) d.close(); });
+    const lost = RPC.call_start("bbbbbbbb-0000-4000-8000-00000000c002", {p_group: "f2f2f2f2-0000-4000-8000-0000000000f2"}).data;   // (nobody tells Connor's page)
+    await A.waitForTimeout(600); ok(!!(await A.$('#callSec [data-act="call-start"]')), "a call started while the channel was down isn't known yet");
+    await A.evaluate(() => window.__chans.filter(c => !c.closed && c.cb).forEach(c => c.cb("SUBSCRIBED")));
+    await until(A, () => !!document.querySelector('#callSec [data-act="call-join"]'), null, 8000); ok(true, "connected again, the call shows");
+    RPC.call_leave("bbbbbbbb-0000-4000-8000-00000000c002", {p_call: lost.id});
+    await A.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    await until(A, () => !!document.querySelector('#callSec [data-act="call-start"]'), null, 8000); ok(true, "back from another app, a call that ended meanwhile is gone");
     for (const [who, p] of Object.entries(pages)) ok(!p.errs.length, `${NAMES[who]}'s page had no errors${p.errs.length ? ": " + p.errs.join(" | ") : ""}`);
     console.log(`calls e2e: ${n} checks passed`);
   } finally {

@@ -423,7 +423,7 @@ function reviewHeroHtml(){
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && cardDueOn(c) && cardDueOn(c) > todayISO() && (!mm || cardDueOn(c) < mm) ? cardDueOn(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -701,9 +701,9 @@ function viewDeck(d){
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
     ${suspBar}${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
 }
-function deckSheet(d){
+function deckSheet(d, courseId){
   const isNew = !d;
-  d = d ? clone(d) : {name: "", courseId: ui.filter !== "all" ? ui.filter : ""};
+  d = d ? clone(d) : {name: "", courseId: courseId || (ui.filter !== "all" ? ui.filter : "")};
   openSheet(`<form class="sheet">${bandHead(isNew ? "New Deck" : "Edit Deck", SH_IC.card, "var(--accent-band,var(--accent))", "", isNew ? "" : esc(d.name))}
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Deck Name ${REQ}</span><input type="text" name="name" required maxlength="120" value="${esc(d.name)}" autofocus placeholder="e.g. Population ecology"></label>
@@ -1041,7 +1041,7 @@ function lev(a, b){
 const GW_NUM = {zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, once: 1, twice: 2, half: 0.5};
 const GW_NEG = /^(not|no|never|none|neither|nor|cannot|without|non|isnt|arent|doesnt|dont|didnt|wont|cant|wasnt|werent|shouldnt|couldnt|wouldnt|hasnt|havent)$/;
 const GW_PRE = ["hyper", "hypo", "inter", "intra", "intro", "extra", "retro", "micro", "macro", "endo", "exo", "ecto", "anti", "post", "over", "under", "poly", "mono", "homo", "hetero", "super", "infra", "ultra", "ante", "pro", "pre", "sub", "sym", "syn", "para", "ana", "cata", "iso", "non", "dis", "mis", "in", "im", "ir", "il", "un", "de", "ex", "en", "em", "re", "ab", "ad", "af", "ef", "bi", "di", "tri", "a", "e"];
-const GW_OPP = [["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"], ["increasing", "decreasing"], ["inner", "outer"], ["upper", "lower"], ["higher", "lower"], ["more", "less"], ["most", "least"], ["major", "minor"], ["maximum", "minimum"], ["before", "after"], ["above", "below"], ["left", "right"], ["north", "south"], ["east", "west"], ["positive", "negative"], ["anion", "cation"], ["anode", "cathode"], ["mitosis", "meiosis"], ["affect", "effect"], ["oxidation", "reduction"], ["oxidized", "reduced"], ["acid", "base"], ["rise", "fall"], ["rises", "falls"], ["gain", "loss"], ["gains", "loses"], ["supply", "demand"], ["buyer", "seller"], ["import", "export"], ["imports", "exports"], ["open", "closed"], ["true", "false"], ["with", "without"], ["always", "never"], ["all", "none"], ["male", "female"], ["systolic", "diastolic"], ["arteries", "veins"], ["artery", "vein"], ["dominant", "recessive"], ["genotype", "phenotype"], ["prokaryote", "eukaryote"], ["prokaryotic", "eukaryotic"], ["sensory", "motor"], ["dorsal", "ventral"], ["anterior", "posterior"], ["proximal", "distal"], ["medial", "lateral"], ["longitude", "latitude"], ["x", "y"], ["numerator", "denominator"], ["sine", "cosine"], ["concave", "convex"], ["series", "parallel"], ["kinetic", "potential"], ["fission", "fusion"], ["absorb", "adsorb"], ["absorption", "adsorption"], ["explicit", "implicit"], ["short", "long"], ["shortterm", "longterm"], ["win", "lose"], ["won", "lost"], ["accept", "reject"], ["accepts", "rejects"], ["legal", "illegal"], ["maximize", "minimize"], ["fast", "slow"], ["faster", "slower"], ["hot", "cold"], ["warm", "cool"], ["high", "low"], ["large", "small"], ["larger", "smaller"], ["greater", "fewer"], ["strong", "weak"], ["early", "late"], ["earlier", "later"], ["old", "new"], ["start", "end"], ["begin", "end"], ["input", "output"], ["internal", "external"], ["direct", "indirect"], ["directly", "inversely"]];
+const GW_OPP = [["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"], ["increasing", "decreasing"], ["inner", "outer"], ["upper", "lower"], ["higher", "lower"], ["more", "less"], ["most", "least"], ["major", "minor"], ["maximum", "minimum"], ["million", "billion"], ["million", "trillion"], ["billion", "trillion"], ["before", "after"], ["above", "below"], ["left", "right"], ["north", "south"], ["east", "west"], ["positive", "negative"], ["anion", "cation"], ["anode", "cathode"], ["mitosis", "meiosis"], ["affect", "effect"], ["oxidation", "reduction"], ["oxidized", "reduced"], ["acid", "base"], ["ilium", "ileum"], ["superior", "inferior"], ["raises", "lowers"], ["raise", "lower"], ["abduct", "adduct"], ["perineal", "peroneal"], ["rise", "fall"], ["rises", "falls"], ["gain", "loss"], ["gains", "loses"], ["supply", "demand"], ["buyer", "seller"], ["import", "export"], ["imports", "exports"], ["open", "closed"], ["true", "false"], ["with", "without"], ["always", "never"], ["all", "none"], ["male", "female"], ["systolic", "diastolic"], ["arteries", "veins"], ["artery", "vein"], ["dominant", "recessive"], ["genotype", "phenotype"], ["prokaryote", "eukaryote"], ["prokaryotic", "eukaryotic"], ["sensory", "motor"], ["dorsal", "ventral"], ["anterior", "posterior"], ["proximal", "distal"], ["medial", "lateral"], ["longitude", "latitude"], ["x", "y"], ["numerator", "denominator"], ["sine", "cosine"], ["concave", "convex"], ["series", "parallel"], ["kinetic", "potential"], ["fission", "fusion"], ["absorb", "adsorb"], ["absorption", "adsorption"], ["explicit", "implicit"], ["short", "long"], ["shortterm", "longterm"], ["win", "lose"], ["won", "lost"], ["accept", "reject"], ["accepts", "rejects"], ["legal", "illegal"], ["maximize", "minimize"], ["fast", "slow"], ["faster", "slower"], ["hot", "cold"], ["warm", "cool"], ["high", "low"], ["large", "small"], ["larger", "smaller"], ["greater", "fewer"], ["strong", "weak"], ["early", "late"], ["earlier", "later"], ["old", "new"], ["start", "end"], ["begin", "end"], ["input", "output"], ["internal", "external"], ["direct", "indirect"], ["directly", "inversely"]];
 const gwOppOf = (() => { const m = new Map(); GW_OPP.forEach(([x, y]) => { (m.get(x) || m.set(x, new Set()).get(x)).add(y); (m.get(y) || m.set(y, new Set()).get(y)).add(x); }); return m; })();
 const gwWords = s => s.replace(/n t\b/g, "nt").split(" ").filter(Boolean).map(w => GW_NUM[w] != null && w !== "second" && w !== "half" ? String(GW_NUM[w]) : w);
 const gwNums = ws => ws.map(w => GW_NUM[w] != null ? String(GW_NUM[w]) : /\d/.test(w) ? w.replace(/(\d)(st|nd|rd|th)$/, "$1").replace(/^0+(?=\d)/, "").replace(/\.$/, "") : null).filter(x => x != null).sort().join("|");
@@ -1081,6 +1081,16 @@ const GN_UNITS = (() => {
   put("m", 1e-2, "cm"); put("m", 1e-3, "mm"); put("m", 1e3, "km"); put("m", 1e-6, "μm", "um", "micron", "microns");
   put("s", 1, "s", "sec", "secs", "second", "seconds"); put("s", 1e-3, "ms"); put("s", 60, "min", "mins", "minute", "minutes"); put("s", 3600, "h", "hr", "hrs", "hour", "hours");
   put("J", 1, "j", "joule", "joules"); put("J", 1e3, "kj"); put("J", 1.602176634e-19, "ev"); put("Hz", 1, "hz", "s-1", "s^-1", "1/s", "per second"); put("Hz", 1e3, "khz"); put("Hz", 1e6, "mhz");
+  put("s", 86400, "day", "days"); put("s", 604800, "wk", "wks", "week", "weeks"); put("mo", 1, "mo", "mos", "month", "months"); put("mo", 12, "yr", "yrs", "year", "years");
+  put("m", 0.0254, "in", "inch", "inches"); put("m", 0.3048, "ft", "foot", "feet"); put("m", 0.9144, "yd", "yds", "yard", "yards"); put("m", 1609.344, "mi", "mile", "miles");
+  put("kg", 1e-6, "mg"); put("kg", 1e-9, "mcg", "μg", "ug"); put("kg", 1e-12, "ng"); put("kg", 0.45359237, "lb", "lbs", "pound", "pounds"); put("kg", 0.028349523, "oz", "ounce", "ounces");
+  put("L", 1, "liter", "liters", "litre", "litres"); put("L", 1e-3, "ml", "cc"); put("L", 1e-1, "dl"); put("L", 1e-6, "μl", "ul");
+  put("kcal", 1, "kcal", "kcals", "cal", "cals", "calorie", "calories", "kilocalorie", "kilocalories"); put("mol", 1e-3, "mmol");
+  put("°C", 1, "°c", "celsius", "degrees c", "degree celsius", "degrees celsius"); put("°F", 1, "°f", "fahrenheit", "degrees f", "degree fahrenheit", "degrees fahrenheit");
+  put("bc", 1, "bc", "bce"); put("ad", 1, "ad", "ce");
+  // the names written out: kilometers, micrograms, milliliters
+  [["m", 1, "meter", "metre"], ["kg", 1e-3, "gram"], ["s", 1, "second"], ["L", 1, "liter", "litre"], ["J", 1, "joule"], ["N", 1, "newton"], ["mol", 1, "mole"], ["Hz", 1, "hertz"]].forEach(([dim, f, ...ns]) =>
+    [["kilo", 1e3], ["mega", 1e6], ["deci", 1e-1], ["centi", 1e-2], ["milli", 1e-3], ["micro", 1e-6], ["nano", 1e-9], ["pico", 1e-12]].forEach(([p, x]) => ns.forEach(n => { if (!u[p + n]) put(dim, f * x, p + n, p + n + "s"); })));
   put("kg", 1, "kg"); put("kg", 1e-3, "g", "gram", "grams"); put("m/s", 1, "m/s", "ms-1", "m s-1", "m s^-1", "m·s-1"); put("N", 1, "n", "newton", "newtons"); put("mol", 1, "mol", "moles");
   return u;
 })();
@@ -1134,7 +1144,7 @@ function gnRead(text){
   let s = String(text == null ? "" : text).trim(); if (!s || s.length > 80) return null;
   // a note in brackets after it ("1/2 (the number of firms halves)") and "f'(2) =" / "c =" before it
   s = s.replace(/\s*\((?=[^)]*[a-z]{4})(?![^)]*\b(?:sqrt|sin|cos|tan|ln|log|exp)\b)[^)]*\)\s*$/i, "").replace(/^.*=\s*/, "").trim();
-  s = s.replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => "^" + [...m].map(c => GN_SUP[c]).join("")).replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/(\d),(?=\d{3}\b)/g, "$1");
+  s = s.replace(/\u00b5/g, "\u03bc").replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => "^" + [...m].map(c => GN_SUP[c]).join("")).replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/(\d),(?=\d{3}\b)/g, "$1");
   let pct = false, money = false;
   if (/^[$€£]/.test(s)) { money = true; s = s.slice(1).trim(); }
   if (/%$/.test(s)) { pct = true; s = s.slice(0, -1).trim(); }
@@ -1159,9 +1169,27 @@ function gnRead(text){
   const v0 = at([0.37, 1.9]); if (!vars.length && !isFinite(v0)) return null;
   return {vars, at, step, whole, pct, money, unit, u};
 }
+// Two units that aren't both in the table: the same one written another way ("mm Hg" and "mmHg", "wks" and "weeks", a typo, or one
+// that only says more, "months" and "months old"), or two different things
+function gnSameUnit(a, b){
+  const flat = s => s.replace(/\s+/g, "").replace(/s$/, ""), x = flat(a), y = flat(b); if (x === y || gwWordOk(a, b)) return true;
+  const wa = a.split(/[\s/]+/), wb = b.split(/[\s/]+/), [few, many] = wa.length <= wb.length ? [wa, wb] : [wb, wa]; if (few.length < many.length && few.every(w => many.includes(w))) return true;
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x]; if (s.length > 4 || l.length < 5 || s[0] !== l[0]) return false;
+  let i = 0; for (const c of l) if (c === s[i]) i++; return i === s.length;
+}
+// A range ("1914-1918", "10 to 12 weeks"): its two ends and its unit, or null. It isn't a subtraction, so any range just as wide isn't it
+function gnRange(text){
+  const m = /^\s*([$€£]?\d[\d.,]*)\s*(?:[-–—−]|to)\s*([$€£]?\d[\d.,]*)(?!\s*[\d\-–—−])\s*([^=]*)$/i.exec(String(text == null ? "" : text)); if (!m) return null;
+  const n = x => Number(x.replace(/[$€£,]/g, "")), yr = /^\d{4}$/.test(m[1]) && /^\d\d$/.test(m[2]) ? m[1].slice(0, 2) + m[2] : m[2];
+  return n(yr) > n(m[1]) ? {ends: [m[1], yr], unit: m[3].trim()} : null;
+}
 function gradeNumeric(given, expected){
+  const rk = gnRange(expected);
+  if (rk) { const rg = gnRange(given); if (!rg) return null; const both = rk.unit && rg.unit, w = (o, i) => both ? o.ends[i] + " " + o.unit : o.ends[i], v = [0, 1].map(i => gradeNumeric(w(rg, i), w(rk, i))); return v.includes(false) ? false : v.includes(null) ? null : true; }
   const k = gnRead(expected); if (!k) return null;
   const g = gnRead(given); if (!g) return null;
+  // two units that can't be converted and aren't the same one: left to the words, which then differ ("9 AM" for "9 PM")
+  if (k.unit && g.unit && !(k.u && g.u) && !gnSameUnit(g.unit, k.unit)) return null;
   if (k.vars.join() !== g.vars.join()) return k.vars.length || g.vars.length ? false : null;
   // units: both known, the same kind: convert; both known, different kinds: wrong; otherwise let them go
   let f = 1; if (k.u && g.u) { if (k.u.dim !== g.u.dim) return false; f = g.u.f / k.u.f; }
@@ -1176,10 +1204,27 @@ function gwAlts(expected){
   const e = String(expected || ""), bare = e.split(/\s*;\s*/).every(p => p.split("/").length < 2 || (!/[\d^()+=*<>]|\b(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|lim)\b/i.test(p) && p.split(/\s*\/\s*/).every(w => /^[\p{L}][\p{L}\p{M}' \-]*[\p{L}]$/u.test(w))));
   return [e].concat(e.split(bare ? /\s*[\/;]\s*/ : /\s+\/\s+|\s*;\s*/));
 }
+// Signs that carry the meaning and that normAns drops: x < 5 isn't x > 5, and ↓ heart rate isn't ↑ heart rate. (An arrow's own > isn't one.)
+const gwSigns = s => String(s || "").replace(/<?[-–—=]+>(?=\s|[A-Za-z(])/g, m => m === "=>" ? "≥" : " ").replace(/<=|=</g, "≤").replace(/>=/g, "≥").replace(/!=/g, "≠").match(/[<>≤≥≠↑↓∪∩∧∨]/g) || [];
+function gwSignsDiffer(given, expected){
+  const a = gwSigns(given), b = gwSigns(expected); if (!a.length || !b.length || a.join("") === b.join("")) return false;
+  return a.slice().sort().join("") !== b.slice().sort().join("") || normAns(given) === normAns(expected);
+}
+// Close in spelling but not in meaning: an opposite, a "not" one side doesn't have, or another number, unit or sign (Learn asks before it
+// lets a near match through)
+function gwOpposed(given, expected){
+  if (gradeNumeric(given, expected) === false || gwSignsDiffer(given, expected)) return true;
+  const k = gnRead(expected), g = gnRead(given); if (k && g && k.unit && g.unit && !(k.u && g.u) && !gnSameUnit(g.unit, k.unit)) return true;
+  const gw = gwWords(normAns(given)), ew = gwWords(normAns(expected));
+  return gwNeg(gw) !== gwNeg(ew) || gwContradicts(gw, ew);
+}
 function gradeWritten(given, expected){
+  // an arrow typed on a keyboard ("->") is the card's own arrow
+  const arrow = s => String(s == null ? "" : s).replace(/<?[-–—=]+>(?=\s|[A-Za-z(])|[→⟶⇒⇌↔]/g, m => m === "=>" ? m : " → "); given = arrow(given); expected = arrow(expected);
+  if (gwSignsDiffer(given, expected)) return {correct: false};
   const g = normAns(given);
-  // only symbols or emoji (nothing left once normalized): the same symbols count
-  if (!g) { const raw = String(given || "").trim(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim()}; }
+  // only symbols or emoji (nothing left once normalized), or just the letter A: the same ones count
+  if (!g) { const raw = String(given || "").trim().toLowerCase(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim().toLowerCase()}; }
   // a number marked as a number (and a key like "2/3" isn't split into "2" or "3" below)
   const nv = gradeNumeric(given, expected); if (nv != null) return {correct: nv};
   const alts = gwAlts(expected).map(normAns).filter(Boolean);
@@ -1277,7 +1322,7 @@ async function quizFromCardsAi(decks, n, types, dir, title){
   const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft && !c.suspended) cards.push({d, c}); }); });
   const count = n === "all" ? Math.min(40, cards.length) : Number(n) || 10, first = state.decks[decks[0]], course = courseOf(first.courseId);
   // the cards' content only: with the deck's name and "Front:/Back:" around it, the AI quizzed on the deck and the cards themselves
-  const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim()).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
+  const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim() && !c.draft && !c.suspended).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
   const ask = dir === "rev" ? "Ask from the backs of the cards; the answers are on the fronts." : dir === "mix" ? "Mix questions asked from the fronts and from the backs." : "Ask from the fronts of the cards; the answers are on the backs.";
   const style = `A quiz on these flashcards. Use only these question types: ${types.map(t => QZ_TYPES[t]).join(", ")}. ${ask} Every question tests one card or a link between cards, using only what the cards say. Ask about the subject itself: never about the deck, the flashcards, their fronts or backs, or which card says what.`;
   if (go) { go.disabled = true; go.classList.add("busy"); }

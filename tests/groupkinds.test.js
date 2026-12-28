@@ -79,4 +79,19 @@ eq(K.parseActions("", members), [], "nothing");
 // peer check-in window, hosts
 ok(K.peerOpen("", T) && K.peerOpen("2026-10-17", T) && K.peerOpen("2026-09-01", T) && !K.peerOpen("2026-10-18", T), "check-in opens 14 days before the due date and stays open");
 eq([K.hostOf("https://www.docs.google.com/x"), K.hostOf("nope")], ["docs.google.com", ""], "hostOf");
+
+/* Weekly sessions, the contribution report and Split the Work (GXP) */
+process.env.TZ = "America/New_York";   // a place where the clocks change and evenings are already tomorrow in UTC
+const X = new Function(s.slice(s.indexOf("/*GXP-START*/"), s.indexOf("/*GXP-END*/")) + ";return GXP;")();
+const at = (...a) => new Date(...a).getTime();
+eq(X.nextWeekly(at(2027, 2, 4, 18), "", at(2027, 2, 16, 12)), at(2027, 2, 18, 18), "a weekly 6 PM session is still at 6 PM after the clocks go forward");
+eq(X.nextWeekly(at(2027, 9, 28, 18), "", at(2027, 10, 9, 12)), at(2027, 10, 11, 18), "and after they go back");
+eq(X.nextWeekly(at(2027, 5, 1, 18), "", at(2027, 5, 1, 19)), at(2027, 5, 1, 18), "one that started an hour ago is still the current one");
+eq(X.nextWeekly(at(2027, 5, 1, 18), "2027-06-10", at(2027, 5, 12)), null, "nothing after its last day");
+const rep = X.contrib([{assignee_id: "a", status: "done", due_at: "2027-02-10", completed_at: new Date(2027, 1, 10, 20).toISOString(), title: "x"}, {assignee_id: "a", status: "done", due_at: "2027-02-10", completed_at: new Date(2027, 1, 11, 9).toISOString(), title: "y"}], [{user_id: "a", display_name: "A"}]);
+eq([rep[0].done, rep[0].onTime], [2, 1], "work finished at 8 PM on the due date is on time, the next morning is not");
+ok(!("meetings" in rep[0]), "no meeting count that could only ever be 0");
+const six = [1, 2, 3, 4, 5, 6].map(i => ({id: i, title: "t" + i, due: ""})), share = room => Object.values(X.split(six, ["a", "b"], {}, room, () => 0.5)).map(v => v.length);
+{ const [none, few] = share({a: 0, b: 0.7}); ok(none < few, `no free time at all gets fewer tasks than a little (${none} and ${few})`); }
+{ const [none, unknown] = share({a: 0}); ok(none < unknown, "and fewer than someone who hasn't shared"); }
 console.log(`groupkinds.test: ${n} checks passed`);

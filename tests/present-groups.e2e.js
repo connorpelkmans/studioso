@@ -217,6 +217,39 @@ const FAKE = me => {
   ok(/already a speaker/.test(pick) && /An Extra Speaker/.test(pick), "Add a Speaker asks: someone in the group, or an extra speaker");
   await A.click('dialog[open] [data-act="prg-sp-extra"]'); await A.waitForTimeout(400);
   ok(await A.evaluate(() => window.SBPRESENT.list().find(q => q.share).group.sp.length) === 4, "an extra speaker can still be added");
+  // practicing only slides that are someone else's leaves your own result for the team as it is
+  const fired = await A.evaluate(async () => { const p = window.SBPRESENT.list().find(q => q.share), n = p.slides, mineAt = p.group.by.map((x, i) => x === "u1" ? i : -1).filter(i => i >= 0), other = p.group.by.findIndex(x => x !== "u1");
+    await Promise.all(window.__sbFire("pr-finish", p, {times: Array(n).fill(5000), budgets: Array(n).fill(5000), sec: [other, other], total: 5000, target: 5000, at: Date.now()})); return {mineAt, other}; });
+  await A.waitForTimeout(300);
+  const run2 = DB.items.filter(i => i.kind === "presrun" && i.user_id === "u1").pop();
+  ok(run2.data.n > 0 && run2.data.b > 0, "practicing only Sam's slides doesn't wipe Maya's own time: " + JSON.stringify([fired, run2.data]));
+  // two presentations' plans changed one right after the other: both reach the group
+  await A.evaluate(() => { const p = window.SBPRESENT.list().find(q => q.share); p.name = "Teen Sleep Talk 2"; window.__sbFire("pr-plan-changed", p); window.__sbFire("pr-plan-changed", Object.assign({}, p, {id: "other", share: Object.assign({}, p.share, {iid: "nope"})})); });
+  await A.waitForTimeout(2200);
+  ok(DB.items.find(i => i.kind === "pres").title === "Teen Sleep Talk 2", "changing a second presentation's plan straight after doesn't stop the first one's");
+  // sharing with a second group: its members only, however fast you switch; and a share that fails keeps the first group
+  DB.groups.push({id: "g2", name: "Second Group", kind: "study"});
+  await A.evaluate(() => { const G = window.SBGROUPS.share, m0 = G.members; window.__wait = {g1: 0, g2: 900};
+    G.loadMembers = gid => new Promise(r => setTimeout(() => r(true), window.__wait[gid] || 0)); G.members = gid => gid === "g2" ? [{id: "u9", name: "Zed", color: "#2F6FE4"}] : m0(gid);
+    const st = document.getElementById("prStage"); if (st) st.remove(); document.querySelectorAll("dialog[open]").forEach(d => d.close());
+    const p = window.SBPRESENT.list().find(q => q.share), b = document.createElement("button"); b.dataset.act = "prg-share"; b.dataset.id = p.id; b.id = "__sh"; document.body.appendChild(b); b.click(); });
+  await A.waitForSelector("dialog[open] .prg-m"); await A.selectOption("#prgGroup", "g2"); await A.waitForTimeout(100); await A.selectOption("#prgGroup", "g1"); await A.waitForTimeout(1300);
+  ok(await A.inputValue("#prgGroup") === "g1" && !/Zed/.test(await A.textContent("dialog[open]")) && /Maya/.test(await A.textContent("dialog[open]")), "switching groups quickly lists the members of the one that's picked");
+  await A.selectOption("#prgGroup", "g2"); await A.waitForTimeout(100); await A.evaluate(() => document.querySelector("dialog[open]").close()); await A.waitForTimeout(1200);
+  ok(await A.locator("dialog[open]").count() === 0, "closed while a group's members load, the sheet stays closed");
+  const was = await A.evaluate(() => { const p = window.SBPRESENT.list().find(q => q.share); return JSON.stringify([p.share.gid, p.share.iid, p.group.sp.map(x => x.name)]); });
+  await A.evaluate(() => { window.__wait.g2 = 0; document.getElementById("__sh").click(); }); await A.waitForSelector("dialog[open] .prg-m"); await A.selectOption("#prgGroup", "g2"); await A.waitForFunction(() => /Zed/.test(document.querySelector("dialog[open]").textContent));
+  await A.evaluate(() => { const f = window.__fakeCli.from; window.__fakeCli.from = t => { const o = f(t), ins = o.insert; o.insert = b => t === "group_items" && b.kind === "pres" ? {select: () => ({single: () => Promise.reject(new Error("Failed to fetch"))})} : ins(b); return o; }; });
+  await A.click('[data-act="prg-share-go"]'); await A.waitForSelector("dialog[open] .pr-err");
+  ok(await A.evaluate(() => { const p = window.SBPRESENT.list().find(q => q.share); return p && JSON.stringify([p.share.gid, p.share.iid, p.group.sp.map(x => x.name)]); }) === was, "a share with a second group that fails leaves the first group's as it was: " + was);
+  await A.evaluate(() => document.querySelector("dialog[open]").close());
+  // Add tapped twice while the slides are still coming: one copy
+  await Bp.evaluate(d => { window.__deck = d; }, fs.readFileSync(FX + "/present-deck.pptx").toString("base64"));
+  const twice = await Bp.evaluate(async () => { const X = window.SBPRESENT, G = X._groups; X.list().filter(q => q.share).forEach(q => { q.share = null; }); const n0 = X.list().length;
+    window.__fakeCli.storage.from = () => ({download: async () => { await new Promise(r => setTimeout(r, 400)); return {data: new Blob([Uint8Array.from(atob(window.__deck), c => c.charCodeAt(0))]), error: null}; }});
+    await G.load(true); const it = G.items().find(i => i.kind === "pres"); it.data.path = "u1/g/g1/pres-x.pptx"; const b = document.createElement("button"); b.dataset.act = "prg-add"; b.dataset.id = it.id; document.body.appendChild(b); b.click(); b.click();
+    for (let k = 0; k < 60 && X.list().length === n0; k++) await new Promise(r => setTimeout(r, 200)); await new Promise(r => setTimeout(r, 1500)); return X.list().length - n0; });
+  ok(twice === 1, "Add tapped twice adds one copy: " + twice);
   // the task sheet links to its presentation
   const th = await A.evaluate(() => window.SBPRESENT.taskHtml(window.__sbSync.state.tasks.t1));
   ok(/Teen Sleep Talk/.test(th) && /pr-practice/.test(th) && /shared with Sleep Project/.test(th), "the task sheet links to its presentation");

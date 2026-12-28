@@ -32,7 +32,7 @@
     // the day the "Today is" answer is about: today if it's a school day, else the next one
     const refDay = () => S().nextSchool({off, cycle: {n: draft.n, ref: today, k: 1, days: draft.days}}, today);
     const curK = () => { const r = refDay(); return cy ? (S().dayOf(cfg(), r) || 1) : 1; };
-    let k = Math.min(draft.n, curK());
+    let k = Math.min(draft.n, curK()), kSet = false;   // kSet: you picked what day it is yourself
     // days off that ended more than two weeks ago stay saved (they still set the cycle) but leave the list
     const recent = () => off.filter(o => (o.to || o.from) >= addDays(today, -14));
     const offRows = () => recent().length ? recent().map(o => `<li class="sd-off"><span><b>${esc(o.name || "Day off")}</b><span class="mini">${esc(range(o))}</span></span><button type="button" class="btn small" data-sd-rm="${esc(o.id)}" aria-label="Remove ${esc(o.name || "day off")}">Remove</button></li>`).join("")
@@ -104,13 +104,16 @@
     if (typeof schSetWire === "function") schSetWire();
     const f = dlg.querySelector(".sd-sheet"), $f = q => f.querySelector(q);
     const drawK = () => { const sel = $f("#sdK"); k = Math.min(k, draft.n); sel.innerHTML = Array.from({length: draft.n}, (_, i) => `<option value="${i + 1}"${i + 1 === k ? " selected" : ""}>${esc(cycName(draft.names, i + 1))}</option>`).join(""); $f("#sdRefL").textContent = refText(); };
-    const drawOff = () => { $f("#sdList").innerHTML = offRows(); $f("#sdToday").hidden = !isSchoolToday(); $f("#sdRefL").textContent = refText(); };
+    // A day off added or removed moves the cycle (a snow day yesterday makes today the day yesterday would have been), so what
+    // today is gets worked out again, unless you picked it
+    const reK = () => { if (!cy || kSet || draft.n !== cy.n) return; k = S().dayOf(Object.assign({}, cfg(), {off}), refDay()) || k; drawK(); };
+    const drawOff = () => { $f("#sdList").innerHTML = offRows(); $f("#sdToday").hidden = !isSchoolToday(); $f("#sdRefL").textContent = refText(); reK(); };
     drawK();
     f.addEventListener("change", e => {
       if (e.target.name === "sdMode") $f("#sdCycle").hidden = e.target.value !== "cycle";
       if (e.target.id === "sdN") { draft.n = Number(e.target.value); if (!draft.namesSet) { draft.names = draft.n === 2 ? "abc" : "num"; $f("#sdNames").value = draft.names; } drawK(); }
       if (e.target.id === "sdNames") { draft.names = e.target.value; draft.namesSet = true; drawK(); }
-      if (e.target.id === "sdK") k = Number(e.target.value);
+      if (e.target.id === "sdK") { k = Number(e.target.value); kSet = true; }
       if (e.target.id === "sdPub") pub = e.target.checked;
       if (e.target.dataset && e.target.dataset.hol) { if (e.target.value) ans[e.target.dataset.hol] = e.target.value; else delete ans[e.target.dataset.hol]; }
     });

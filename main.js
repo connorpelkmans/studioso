@@ -854,6 +854,8 @@ const AIM_URL = /^https:\/\/huggingface\.co\/litert-community\/gemma-4-E4B-it-li
 const aimDir = () => path.join(app.getPath("userData"), "ai-models");
 const aimFile = () => path.join(aimDir(), "gemma-4-e4b.litertlm"), aimPart = () => aimFile() + ".partial", aimMeta = () => path.join(aimDir(), "gemma-4-e4b.json");
 let aimJob = null, aimRetry = null, aimLastSent = 0;
+// aimFull: the last try ran out of disk space (the page says so); aimAgain: Resume was pressed before the paused download had stopped
+let aimFull = false, aimAgain = false;
 // Studyboard's own copy of the model (cloudflare/ai-model): <AIM_MIRROR><first 8 of its SHA-256>/c0000.bin, c0001.bin, ... 16 MiB each
 const AIM_MIRROR = "https://studyboard-ai-model.connor-pelkmans.workers.dev/e4b/", AIM_CHUNK = 16 * 1024 * 1024, AIM_PARALLEL = 4;
 const aimInFlight = {};
@@ -861,7 +863,7 @@ const aimReadMeta = () => { try { return JSON.parse(fs.readFileSync(aimMeta(), "
 const aimSize = p => { try { return fs.statSync(p).size; } catch (e) { return 0; } };
 function aimInfo(){
   const m = aimReadMeta(), done = !!(m && m.verified && aimSize(aimFile()) === m.size);
-  return { ram: os.totalmem(), size: m ? m.size : 0, have: done ? m.size : Math.min(m ? m.size : 0, aimSize(aimPart()) + Object.values(aimInFlight).reduce((t, x) => t + x, 0)), done, running: !!aimJob, paused: !!(m && m.paused) };
+  return { ram: os.totalmem(), size: m ? m.size : 0, have: done ? m.size : Math.min(m ? m.size : 0, aimSize(aimPart()) + Object.values(aimInFlight).reduce((t, x) => t + x, 0)), done, running: !!aimJob, paused: !!(m && m.paused), full: aimFull };
 }
 function aimTell(force){
   if (!force && Date.now() - aimLastSent < 1000) return; aimLastSent = Date.now();
@@ -871,7 +873,9 @@ async function aimSha(p){ return new Promise((ok, no) => { const h = crypto.crea
 async function aimRun(){
   const m = aimReadMeta(); if (!m || m.paused || aimJob) return;
   if (aimInfo().done) { aimTell(true); return; }
-  const ac = new AbortController(); aimJob = ac;
+  const ac = new AbortController(); aimJob = ac; aimFull = false;
+  // a wait between tries, cut short by Pause
+  const rest = ms => new Promise(res => { const end = () => { clearTimeout(t); ac.signal.removeEventListener("abort", end); res(); }, t = setTimeout(end, ms); ac.signal.addEventListener("abort", end, { once: true }); });
   // While it downloads, macOS mustn't put Studyboard to sleep: with its window closed it's an app nobody can see, and App Nap then
   // slows its network and timers to a crawl (why the same download took far longer on a Mac than on Windows). Ends with the download
   let awake = -1; try { awake = powerSaveBlocker.start("prevent-app-suspension"); } catch (e) {}
@@ -901,22 +905,27 @@ async function aimRun(){
             return Buffer.concat(parts, got);
           } catch (e) {
             if (ac.signal.aborted) throw e;
-            await new Promise(res => setTimeout(res, [1000, 15000, 60000, 60000][t]));
+            await rest([1000, 15000, 60000, 60000][t]);
           } finally { clearTimeout(stall); ac.signal.removeEventListener("abort", stop); delete aimInFlight[k]; }
         }
         throw new Error("piece " + k);
       };
       const out = fs.createWriteStream(aimPart(), { flags: "a" }), ahead = new Map();
+      // a full disk is told here: with no listener it showed the app's error box, and the download never ended or tried again
+      let outErr = null; out.on("error", err => { outErr = err; });
       let next = have / C;
       const ask = k => { if (k < n && !ahead.has(k)) { const p = piece(k); p.catch(() => {}); ahead.set(k, p); } };
       try {
         for (; next < n; next++) {
           for (let k = next; k < next + AIM_PARALLEL; k++) ask(k);
           const buf = await ahead.get(next); ahead.delete(next);
-          if (!out.write(buf)) await new Promise(res => out.once("drain", res));
+          // (a stream that failed never drains; it closes)
+          if (!outErr && !out.write(buf)) await new Promise(res => { const f = () => { out.off("drain", f); out.off("close", f); res(); }; out.on("drain", f); out.on("close", f); });
+          if (outErr) throw outErr;
           aimTell();
         }
-      } finally { for (const p of ahead.values()) p.catch(() => {}); await new Promise(res => out.end(res)); }
+      } finally { for (const p of ahead.values()) p.catch(() => {}); if (!out.closed) await new Promise(res => { out.once("close", res); if (!out.destroyed) out.end(); }); }
+      if (outErr) throw outErr;
     }
     if (aimSize(aimPart()) !== m.size) throw new Error("incomplete");
     // the whole file, checked against the published fingerprint: a damaged download starts over
@@ -925,8 +934,11 @@ async function aimRun(){
     fs.writeFileSync(aimMeta(), JSON.stringify(Object.assign({}, m, { verified: true })));
     aimTell(true);
   } catch (e) {
+    // no room left: it waits for Try Again (or the next start) instead of fetching the same pieces again every minute
+    aimFull = !!(e && (e.code === "ENOSPC" || e.code === "EDQUOT"));
+    if (aimFull) ac.abort();
     if (!ac.signal.aborted) { clearTimeout(aimRetry); aimRetry = setTimeout(() => aimRun().catch(() => {}), 60000); }
-  } finally { aimJob = null; try { if (awake >= 0 && powerSaveBlocker.isStarted(awake)) powerSaveBlocker.stop(awake); } catch (e) {} aimTell(true); }
+  } finally { aimJob = null; try { if (awake >= 0 && powerSaveBlocker.isStarted(awake)) powerSaveBlocker.stop(awake); } catch (e) {} aimTell(true); if (aimAgain) { aimAgain = false; aimRun().catch(() => {}); } }
 }
 ipcMain.handle("ai:model:info", e => fromMain(e) ? aimInfo() : null);
 ipcMain.handle("ai:model:start", async (e, o) => {
@@ -936,11 +948,12 @@ ipcMain.handle("ai:model:start", async (e, o) => {
   // a different file than before: start over
   if (cur && (cur.url !== o.url || cur.size !== Number(o.size))) { await fsp.unlink(aimPart()).catch(() => {}); await fsp.unlink(aimFile()).catch(() => {}); }
   fs.writeFileSync(aimMeta(), JSON.stringify({ url: o.url, size: Number(o.size), sha256: o.sha256 || "", verified: !!(cur && cur.verified && cur.url === o.url), paused: false }));
-  aimRun().catch(() => {});
+  // Pause then Resume at once: the paused download is still stopping, so the new one starts when it has
+  if (aimJob && aimJob.signal.aborted) aimAgain = true; else aimRun().catch(() => {});
   return true;
 });
-ipcMain.handle("ai:model:pause", e => { if (!fromMain(e)) return false; const m = aimReadMeta(); if (m) fs.writeFileSync(aimMeta(), JSON.stringify(Object.assign(m, { paused: true }))); if (aimJob) aimJob.abort(); clearTimeout(aimRetry); return true; });
-ipcMain.handle("ai:model:remove", async e => { if (!fromMain(e)) return false; if (aimJob) aimJob.abort(); clearTimeout(aimRetry); for (const p of [aimFile(), aimPart(), aimMeta()]) await fsp.unlink(p).catch(() => {}); aimTell(true); return true; });
+ipcMain.handle("ai:model:pause", e => { if (!fromMain(e)) return false; aimAgain = false; const m = aimReadMeta(); if (m) fs.writeFileSync(aimMeta(), JSON.stringify(Object.assign(m, { paused: true }))); if (aimJob) aimJob.abort(); clearTimeout(aimRetry); return true; });
+ipcMain.handle("ai:model:remove", async e => { if (!fromMain(e)) return false; aimAgain = false; aimFull = false; if (aimJob) aimJob.abort(); clearTimeout(aimRetry); for (const p of [aimFile(), aimPart(), aimMeta()]) await fsp.unlink(p).catch(() => {}); aimTell(true); return true; });
 // picked up again after the computer wakes or the app starts
 app.whenReady().then(() => { setTimeout(() => aimRun().catch(() => {}), 20000); try { powerMonitor.on("resume", () => setTimeout(() => aimRun().catch(() => {}), 15000)); } catch (e) {} });
 // The downloaded model, to the page (with Range, which LiteRT-LM may use)
@@ -1239,8 +1252,10 @@ function readBlock() {
   try { const t = fs.readFileSync(HOSTS, "utf8"), m = /# >>> Studyboard focus block until (\d+)/.exec(t); return m ? { until: Number(m[1]) } : null; } catch (e) { return null; }
 }
 // The prepared file sits in a folder the person (and so any program they run) can write to
-function runElevated(prepared, seconds, sha256) {
-  const { execFile } = require("child_process");
+// until: the end written in the block this run puts in. When its time is up it takes out that block only, so a session that was resumed
+// or started again meanwhile keeps its own (0 = nothing to take out later)
+function runElevated(prepared, seconds, sha256, until) {
+  const { execFile } = require("child_process"), end = String(Math.max(0, Math.round(Number(until) || 0)));
   const secs = Math.max(60, Math.min(6 * 3600, Math.round(Number(seconds) || 0)));
   const hash = /^[0-9a-f]{64}$/.test(String(sha256)) ? String(sha256) : "";
   return new Promise(resolve => {
@@ -1249,14 +1264,14 @@ function runElevated(prepared, seconds, sha256) {
     const verify = sum => 't=$(mktemp /etc/.studyboard-hosts.XXXXXX) || exit 3; if ! cat -- "$1" > "$t"; then rm -f "$t"; exit 3; fi; ' +
       'h=$(' + sum + ' "$t" | cut -d " " -f 1); if [ "$h" != "$3" ]; then rm -f "$t"; exit 3; fi; cat "$t" > /etc/hosts; rm -f "$t"; ';
     if (process.platform === "darwin") {
-      const sh = verify("/usr/bin/shasum -a 256") + 'dscacheutil -flushcache; killall -HUP mDNSResponder; ( sleep "$2"; /usr/bin/sed -i "" "/# >>> Studyboard focus block until/,/# <<< Studyboard focus block/d" /etc/hosts; dscacheutil -flushcache; killall -HUP mDNSResponder ) >/dev/null 2>&1 &';
-      execFile("/usr/bin/osascript", ["-e", "on run argv", "-e", `do shell script "/bin/sh -c " & quoted form of (item 1 of argv) & " sh " & quoted form of (item 2 of argv) & " " & (item 3 of argv) & " " & quoted form of (item 4 of argv) with administrator privileges with prompt "Studyboard needs your password to block distracting sites during this focus session."`, "-e", "end run", sh, prepared, String(secs), hash], { timeout: 120000 }, done);
+      const sh = verify("/usr/bin/shasum -a 256") + 'dscacheutil -flushcache; killall -HUP mDNSResponder; ( sleep "$2"; /usr/bin/sed -i "" "/# >>> Studyboard focus block until $4\\$/,/# <<< Studyboard focus block/d" /etc/hosts; dscacheutil -flushcache; killall -HUP mDNSResponder ) >/dev/null 2>&1 &';
+      execFile("/usr/bin/osascript", ["-e", "on run argv", "-e", `do shell script "/bin/sh -c " & quoted form of (item 1 of argv) & " sh " & quoted form of (item 2 of argv) & " " & (item 3 of argv) & " " & quoted form of (item 4 of argv) & " " & (item 5 of argv) with administrator privileges with prompt "Studyboard needs your password to block distracting sites during this focus session."`, "-e", "end run", sh, prepared, String(secs), hash, end], { timeout: 120000 }, done);
     } else if (process.platform === "linux") {
-      const sh = verify("sha256sum") + '( sleep "$2"; sed -i "/# >>> Studyboard focus block until/,/# <<< Studyboard focus block/d" /etc/hosts ) >/dev/null 2>&1 &';
-      execFile("pkexec", ["/bin/sh", "-c", sh, "sh", prepared, String(secs), hash], { timeout: 120000 }, done);
+      const sh = verify("sha256sum") + '( sleep "$2"; sed -i "/# >>> Studyboard focus block until $4\\$/,/# <<< Studyboard focus block/d" /etc/hosts ) >/dev/null 2>&1 &';
+      execFile("pkexec", ["/bin/sh", "-c", sh, "sh", prepared, String(secs), hash, end], { timeout: 120000 }, done);
     } else {
       const q = v => "'" + String(v).replace(/'/g, "''") + "'";
-      const inner = `$b = [IO.File]::ReadAllBytes(${q(prepared)}); $h = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($b) | ForEach-Object { $_.ToString('x2') }); if ($h -ne ${q(hash)}) { exit 3 }; [IO.File]::WriteAllBytes(${q(HOSTS)}, $b); ipconfig /flushdns | Out-Null; Start-Sleep -Seconds ${secs}; $t = Get-Content -LiteralPath ${q(HOSTS)} -Raw; $t = [regex]::Replace($t, '(?s)\\r?\\n?# >>> Studyboard focus block until \\d+.*?# <<< Studyboard focus block[^\\n]*\\r?\\n?', [Environment]::NewLine); Set-Content -LiteralPath ${q(HOSTS)} -Value $t -NoNewline; ipconfig /flushdns | Out-Null`;
+      const inner = `$b = [IO.File]::ReadAllBytes(${q(prepared)}); $h = -join ([Security.Cryptography.SHA256]::Create().ComputeHash($b) | ForEach-Object { $_.ToString('x2') }); if ($h -ne ${q(hash)}) { exit 3 }; [IO.File]::WriteAllBytes(${q(HOSTS)}, $b); ipconfig /flushdns | Out-Null; Start-Sleep -Seconds ${secs}; $t = Get-Content -LiteralPath ${q(HOSTS)} -Raw; $t = [regex]::Replace($t, '(?s)\\r?\\n?# >>> Studyboard focus block until ${end}\\r?\\n.*?# <<< Studyboard focus block[^\\n]*\\r?\\n?', [Environment]::NewLine); Set-Content -LiteralPath ${q(HOSTS)} -Value $t -NoNewline; ipconfig /flushdns | Out-Null`;
       const enc = Buffer.from(inner, "utf16le").toString("base64");
       execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", `try { Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -ArgumentList '-NoProfile','-NonInteractive','-EncodedCommand','${enc}' -ErrorAction Stop } catch { exit 5 }`], { timeout: 120000 }, err => resolve(err ? "cancelled" : "ok"));
     }
@@ -1272,7 +1287,7 @@ async function startBlock(list, minutes) {
   const next = stripBlock(cur).replace(/\s*$/, "\n") + [BLK_A + until, ...lines, BLK_B].join(process.platform === "win32" ? "\r\n" : "\n") + (process.platform === "win32" ? "\r\n" : "\n");
   const dir = path.join(app.getPath("userData"), "focus-block"); await fsp.mkdir(dir, { recursive: true });
   const prepared = path.join(dir, "hosts.next"); await fsp.writeFile(prepared, next, { mode: 0o644 });
-  const status = await runElevated(prepared, secs, sha256Hex(next));
+  const status = await runElevated(prepared, secs, sha256Hex(next), until);
   return { status, until: until * 1000, count: domains.length / 2 };
 }
 ipcMain.handle("block:status", e => fromMain(e) ? { available: BLOCK_OK, block: BLOCK_OK ? readBlock() : null } : null);
@@ -1284,7 +1299,7 @@ ipcMain.handle("block:clear", async e => {
   if (!/# >>> Studyboard focus block until/.test(cur)) return { status: "ok" };
   const dir = path.join(app.getPath("userData"), "focus-block"); await fsp.mkdir(dir, { recursive: true });
   const cleared = stripBlock(cur), prepared = path.join(dir, "hosts.next"); await fsp.writeFile(prepared, cleared, { mode: 0o644 });
-  return { status: await runElevated(prepared, 60, sha256Hex(cleared)) };
+  return { status: await runElevated(prepared, 60, sha256Hex(cleared), 0) };
 });
 
 ipcMain.handle("clip:aikey", e => {

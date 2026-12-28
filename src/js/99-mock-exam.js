@@ -25,8 +25,10 @@ const MOCK = (() => {
   // the real exam's question count and minutes, as the student typed them
   function realOf(text){
     const t = String(text || "").toLowerCase();
-    const q = /(\d{1,3})\s*(?:questions?|qs\b|items?|mcqs?|multiple[- ]choice)/.exec(t), h = /(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h\b)/.exec(t), m = /(\d{1,3})\s*(?:minutes?|mins?|m\b)/.exec(t);
-    const mins = (h ? Number(h[1]) * 60 : 0) + (m ? Number(m[1]) : 0);
+    const q = /(\d{1,3})\s*(?:questions?|qs\b|items?|mcqs?|multiple[- ]choice)/.exec(t), h = /(\d+(?:\.\d+)?)(\s+1\/2|\s*½)?\s*(?:hours?|hrs?|h)(?![a-z])/.exec(t), m = /(\d{1,3})\s*(?:minutes?|mins?|m)(?![a-z])/.exec(t);
+    // "1h30" and "1 hr 30": the minutes with no word after them
+    const r = h && !m ? /^\s*(?:and\s+)?(\d{1,2})(?!\s*(?:q|mc|items|multiple|\d|\.\d))(?![\d.])/.exec(t.slice(h.index + h[0].length)) : null;
+    const mins = (h ? (Number(h[1]) + (h[2] ? 0.5 : 0)) * 60 : 0) + (m ? Number(m[1]) : r ? Number(r[1]) : 0);
     return {asked: q ? Number(q[1]) : null, minutes: mins >= 5 && mins <= 300 ? Math.round(mins) : null};
   }
   // the time for a paper of n questions: the real exam's time, or its share when the real exam has more questions (a paper of 20
@@ -407,11 +409,14 @@ async function review(qs, o){
 
 let RUN = null;       // the paper being sat: {exId, deckId, quizId, qs, ans, start, minutes, timer, done, res}
 const RUN_LS = "studyboard:mock:run";
-const runSave = () => { try { if (RUN && !RUN.done) localStorage.setItem(RUN_LS, JSON.stringify({exId: RUN.exId, deckId: RUN.deckId, quizId: RUN.quizId, ans: RUN.ans, start: RUN.start, minutes: RUN.minutes})); else localStorage.removeItem(RUN_LS); } catch (e) {} };
+// one paper for each exam (exam id → paper), so starting another exam's leaves this one's answers alone. (An app from before kept a single one.)
+const runAll = () => { try { const r = JSON.parse(localStorage.getItem(RUN_LS) || "null"); return !r || typeof r !== "object" ? {} : r.exId ? {[r.exId]: r} : r; } catch (e) { return {}; } };
+const runPut = (exId, r) => { try { const o = runAll(); if (r) o[exId] = r; else delete o[exId]; if (Object.keys(o).length) localStorage.setItem(RUN_LS, JSON.stringify(o)); else localStorage.removeItem(RUN_LS); } catch (e) {} };
+const runSave = () => { if (RUN) runPut(RUN.exId, RUN.done ? null : {exId: RUN.exId, deckId: RUN.deckId, quizId: RUN.quizId, ans: RUN.ans, start: RUN.start, minutes: RUN.minutes}); };
 const gave = a => Array.isArray(a) ? a.length > 0 : !!String(a || "").trim();
 // the paper being sat, or one whose time ran out while the app was closed: its answers are kept until they're marked (r.over). With
 // nothing answered there's nothing to mark, so that paper counts as not sat yet
-const runLoad = exId => { try { const r = JSON.parse(localStorage.getItem(RUN_LS) || "null"); if (!r || (exId && r.exId !== exId)) return null; const d = state.decks[r.deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === r.quizId), late = Date.now() - r.start - r.minutes * 60000; if (!qz || late > 60 * 864e5 || (late > 0 && !Object.values(r.ans || {}).some(gave))) { localStorage.removeItem(RUN_LS); return null; } return Object.assign(r, {qs: qz.questions, over: late > 0, ms: -late}); } catch (e) { return null; } };
+const runLoad = exId => { try { const r = runAll()[exId]; if (!r) return null; const d = state.decks[r.deckId], qz = d && (d.aiQuizzes || []).find(x => x.id === r.quizId), late = Date.now() - r.start - r.minutes * 60000; if (!qz || late > 60 * 864e5 || (late > 0 && !Object.values(r.ans || {}).some(gave))) { runPut(exId, null); return null; } return Object.assign(r, {qs: qz.questions, over: late > 0, ms: -late}); } catch (e) { return null; } };
 /* Where this exam's mock stands: "running" (its clock runs with the app closed too), "over" (the time ran out before it was handed
    in: the answers are there to mark), "ready" (the newest paper is written and not sat yet), else null */
 function standing(ex){
@@ -701,7 +706,7 @@ function keepResult(R){
       SBPREP.poolPut(ex, R.qs.filter(q => !marks[q.id]).map(q => ({q: full(q), a: ansOf(q), topicId: MOCK.topicOf(q.topic, topics), src: "mock", missed: true, type: q.type, options: q.options, correct: q.correct}))); } } catch (e) { console.warn("mock pool", e); }
     ch.push({kind: "task", id: ex.id, after: typeof normTask === "function" ? normTask(ex) : ex});
     const sess = first ? bookedRun(ex.id) : null;
-    if (sess && sess.due <= addDays(todayISO(), 3)) { const s = clone(sess); s.status = "done"; s.pct = 100; ch.push({kind: "task", id: s.id, after: s}); } }
+    if (sess && sess.due <= addDays(todayISO(), 3)) { const s = setTaskStatus(clone(sess), "done"); ch.push({kind: "task", id: s.id, after: s}); } }
   R.kept = Object.assign({}, marks);
   if (ch.length) applyChanges(ch, `Mock exam marked: ${sc.pct}%`);
   R.res.after = readyOf(); R.res.lvAfter = lvlOf();

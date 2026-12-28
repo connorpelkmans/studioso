@@ -52,7 +52,8 @@
   function dataFor(c){
     const m = math(); if (!m || !c) return null;
     const gr = m.courseGrade(c);
-    const items = gr.marked.map(t => ({id: t.id, title: t.title, key: t.due || (t.doneAt ? iso(new Date(t.doneAt)) : ""), seq: Number(t.created) || 0}));
+    // extra credit counts too, or the last point isn't the course's grade
+    const items = gr.marked.concat((gr.xc || []).filter(t => m.markPct(t) != null)).map(t => ({id: t.id, title: t.title, key: t.due || (t.doneAt ? iso(new Date(t.doneAt)) : ""), seq: Number(t.created) || 0}));
     const pts = GTREND.points(items, ids => m.courseGrade(c, ids).current);
     return {c, gr, g: gr.g, pts, sum: GTREND.summary(pts), goal: gr.g.goal, letter: p => m.letterOf(p, gr.g.scale)};
   }

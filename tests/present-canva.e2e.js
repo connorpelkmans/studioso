@@ -80,6 +80,22 @@ const ok = (c, m) => { console.log((c ? "ok   " : "FAIL ") + m); if (!c) process
   ok(pr.source === "canva" && pr.cid === "DAFsleep001" && Array.isArray(pr.steps) && pr.steps[1] === 2 && pr.notes >= 5, "the presentation remembers its design, clicks and notes: " + JSON.stringify(pr));
   await p.click('#prStage [data-act="pr-cfresh"]'); await p.waitForTimeout(2500);
   ok(/Up to date with Canva/.test(await p.textContent("#prStage .pr-ready")), "Get Latest From Canva");
+  // a design that builds a slide up over several pages stays one slide, with the times set for it
+  await p.evaluate(async () => {
+    const page = (t, ls) => `BT /F1 24 Tf 40 460 Td (${t}) Tj ${ls.map(l => `0 -50 Td (${l}) Tj`).join(" ")} ET`, pages = [page("Why teens sleep less", ["Phones at night"]), page("Why teens sleep less", ["Phones at night", "Early school starts"]), page("What helps", ["A fixed bedtime"])];
+    const objs = ["<< /Type /Catalog /Pages 2 0 R >>", `<< /Type /Pages /Kids [${pages.map((x, i) => `${4 + i * 2} 0 R`).join(" ")}] /Count ${pages.length} >>`, "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>"];
+    pages.forEach((c, i) => objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 960 540] /Resources << /Font << /F1 3 0 R >> >> /Contents ${5 + i * 2} 0 R >>`, `<< /Length ${c.length} >>\nstream\n${c}\nendstream`));
+    let out = "%PDF-1.4\n"; const at = objs.map((o, i) => { const q = out.length; out += `${i + 1} 0 obj\n${o}\nendobj\n`; return q; }), x = out.length;
+    out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map(q => String(q).padStart(10, "0") + " 00000 n \n").join("")}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF`;
+    const u8 = Uint8Array.from(out, c => c.charCodeAt(0)), T = window.__cfTransport;
+    window.__cfTransport = async b => b.op === "export" ? b.format === "pptx" ? {ok: false, status: 500, data: {}} : {ok: true, status: 200, data: new Blob([u8])} : T(b);
+  });
+  const fresh = async () => { await p.evaluate(() => { document.querySelector("#prStage .pr-ready").textContent = ""; window.SBPRESENT.px.refreshReady(); }); await p.click('#prStage [data-act="pr-cfresh"]'); await p.waitForTimeout(2500); return p.evaluate(() => { const x = window.SBPRESENT.list()[0]; return {slides: x.slides, on: window.SBPRESENT.px.stage().d.n, pages: String(x.pages), custom: x.custom && x.custom.join()}; }); };
+  let fr = await fresh();
+  ok(fr.slides === 2 && fr.on === 2 && fr.pages === "2,1", "Get Latest puts a design's build-up pages together: " + JSON.stringify(fr));
+  await p.evaluate(() => { const x = window.SBPRESENT.list()[0]; x.split = "custom"; x.custom = [60, 75]; });
+  fr = await fresh();
+  ok(fr.slides === 2 && fr.on === 2 && fr.pages === "2,1" && fr.custom === "60,75", "and when nothing changed, the slides and their times stay: " + JSON.stringify(fr));
   ok(!errs.length, "no page errors: " + errs.join(" | "));
   await b.close(); server.close();
   console.log("present-canva.e2e: done" + (process.exitCode ? "" : ", all passed"));

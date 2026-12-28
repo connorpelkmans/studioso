@@ -108,6 +108,15 @@ const EXPECT1 = "Cell division\n\nMitosis\nMakes two identical cells\n• Propha
     ok(cell.on.u === "https://onedrive.live.com/view.aspx?p1" && cell.on.s === "S1", "each note remembers its page");
     await page.waitForFunction(() => /2 pages/.test(document.querySelector("#onBody").textContent));
     ok(true, "the sheet counts the pages");
+    // linked again, to pick another course: the same board and notes, in the new course (and back)
+    const again = async cid => {
+      await page.click('#onBody [data-act="on-add"]'); await page.waitForSelector("#onSec"); await page.selectOption("#onSec", "1"); await page.selectOption("#onCourse", cid);
+      await page.click('#onBody [data-act="on-link"]'); await page.waitForFunction(() => /2 pages/.test((document.querySelector("#onBody") || {}).textContent || "") && !document.querySelector("#onSec"), null, {timeout: 15000}); await page.waitForTimeout(600);
+      const now = await S(), l = now.on.links.filter(x => x.sid === "S1"), on = now.notes.filter(x => x.on);
+      return l.length === 1 && l[0].courseId === cid && l[0].board === board.id && now.boards.filter(b => b.name === board.name).length === 1 && now.boards.find(b => b.id === board.id).courseId === cid && on.length === 2 && on.every(x => x.courseId === cid && x.board === board.id);
+    };
+    ok(await again(""), "linking a section again with no course moves its board and notes, and makes no second board");
+    ok(await again("bio"), "and back to the course");
 
     // updates: a changed page follows, your own edit is kept, a deleted note stays deleted
     const gen = mine.find(x => x.on.p === "p2");

@@ -14,7 +14,7 @@ const SEED = {v: 2, updated: 1, notes: [], files: [], events: [], decks: [], set
     {id: "t3", title: "Care plan", courseId: "c1", type: "Assignment", due: iso(1), hours: 2.25, status: "todo", priority: "med", created: 3}]};
 // SBWData, as the Swift structs declare it: [type, required]
 const T = {
-  data: {v: ["int", 1], day: ["string", 1], at: ["number", 1], dateLabel: ["string"], next: ["next"], tasks: [["task"], 1], more: ["int"], cards: ["int"], dayOff: ["bool"], exam: ["exam"], focus: ["focus"], days: [["day"]], theme: ["theme"], plan: [["slot"]], cushion: ["cushion"]},
+  data: {v: ["int", 1], day: ["string", 1], at: ["number", 1], dateLabel: ["string"], next: ["next"], tasks: [["task"], 1], more: ["int"], moreDone: ["int"], cards: ["int"], dayOff: ["bool"], exam: ["exam"], focus: ["focus"], days: [["day"]], theme: ["theme"], plan: [["slot"]], cushion: ["cushion"]},
   slot: {from: ["number", 1], to: ["number", 1], id: ["string", 1], title: ["string", 1], course: ["string"], color: ["string"], mins: ["int"]},
   task: {id: ["string", 1], title: ["string", 1], course: ["string"], color: ["string"], meta: ["string"], done: ["bool"], late: ["bool"], due: ["string"], time: ["string"], exam: ["bool"]},
   next: {id: ["string", 1], title: ["string", 1], course: ["string"], color: ["string"], why: ["string"], mins: ["int"], due: ["string"], time: ["string"]},

@@ -93,26 +93,32 @@ function bodyBytes(raw, enc){
   if (e === "quoted-printable") return qpBytes(raw, false);
   return fromBin(raw);
 }
-// Collects {plain
+// Collects {body: the text parts in the order they come, as {plain, text}, inner: forwarded messages}
 function walk(bin, out, depth){
   const [head, body] = splitHeadBody(bin), h = parseHeaders(head), ct = parseType(h["content-type"]);
   const disp = String(h["content-disposition"] || "").toLowerCase();
   if (ct.type.startsWith("multipart/") && ct.params.boundary && depth < MAX_DEPTH) {
     const b = "--" + ct.params.boundary, parts = body.split(new RegExp("\\r?\\n?" + b.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "(?:--)?[ \\t]*\\r?\\n?"));
-    parts.slice(1).forEach(p => { if (p.trim()) walk(p, out, depth + 1); });
+    const kids = parts.slice(1).filter(p => p.trim());
+    // multipart/alternative is one message written twice: its plain text, or the HTML when that's blank. Anything else is parts
+    // that all count (an HTML message with a mailing list's plain footer, or a .txt file, under it)
+    if (ct.type === "multipart/alternative") {
+      const ways = kids.map(p => { const o = { body: [], inner: out.inner }; walk(p, o, depth + 1); return o.body; });
+      out.body.push(...(ways.find(w => w.some(x => x.plain && x.text)) || ways.find(w => w.some(x => x.text)) || []));
+    } else kids.forEach(p => walk(p, out, depth + 1));
     return h;
   }
   if (ct.type === "message/rfc822" && depth < MAX_DEPTH) { out.inner.push(parseBin(toBin(bodyBytes(body, h["content-transfer-encoding"])), depth + 1)); return h; }
   if (/^attachment/.test(disp) && !/^text\/plain/.test(ct.type)) return h;
   if (ct.type === "text/plain" || ct.type === "text/html") {
     const text = decodeCharset(bodyBytes(body, h["content-transfer-encoding"]), ct.params.charset);
-    (ct.type === "text/html" ? out.html : out.plain).push(text);
+    out.body.push(ct.type === "text/html" ? { plain: false, text: htmlToText(text) } : { plain: true, text: tidy(text) });
   }
   return h;
 }
 function parseBin(bin, depth){
-  const out = { plain: [], html: [], inner: [] }, h = walk(bin, out, depth || 0);
-  let text = out.plain.length ? tidy(out.plain.join("\n\n")) : out.html.length ? htmlToText(out.html.join("\n")) : "";
+  const out = { body: [], inner: [] }, h = walk(bin, out, depth || 0);
+  let text = out.body.map(x => x.text).filter(Boolean).join("\n\n");
   out.inner.forEach(m => {
     const head = [m.from && `From: ${m.from}`, m.subject && `Subject: ${m.subject}`].filter(Boolean).join("\n");
     text = (text ? text + "\n\n" : "") + "---------- Forwarded message ----------\n" + (head ? head + "\n\n" : "") + m.text;

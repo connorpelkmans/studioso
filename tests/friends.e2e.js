@@ -35,6 +35,8 @@ function friendsInit(opts){
     friend_link_preview: a => { const id = F.codes[a.p_code]; if (!id) return {data: []}; const r = rowOf(id); return {data: [{display_name: PEOPLE[id][0], username: PEOPLE[id][1], state: r ? (r.status === "accepted" ? "friends" : r.mine ? "asked" : "asked_you") : "none"}]}; },
     request_friend_by_code: a => { const id = F.codes[a.p_code]; if (!id) return E("SB_FRIEND_LINK: That friend link isn't working anymore. Ask them to send you a new one."); if (!rowOf(id)) F.rows.push({user_id: id, status: "pending", mine: true, via: "link"}); return {data: "sent"}; },
     answer_friend: a => { const r = rowOf(a.p_user); if (!r || r.mine || r.status !== "pending") return {data: false}; if (a.p_accept) { r.status = "accepted"; return {data: true}; } F.rows = F.rows.filter(x => x !== r); return {data: false}; },
+    // (newer than the rest: a server that doesn't have it yet answers like this)
+    my_blocked: () => F.canList ? {data: F.blocks.map(id => ({user_id: id, display_name: PEOPLE[id][0], since: new Date().toISOString()}))} : {error: {code: "PGRST202", message: "Could not find the function public.my_blocked without parameters in the schema cache"}},
     remove_friend: a => { F.rows = F.rows.filter(x => x.user_id !== a.p_user); return {data: null}; }
   };
   const rpc0 = S.client.rpc, from0 = S.client.from;
@@ -45,6 +47,7 @@ function friendsInit(opts){
     if (t !== "group_blocks") return q;
     const ins = q.insert;
     q.insert = row => { F.blocks.push(row.blocked_id); F.rows = F.rows.filter(x => x.user_id !== row.blocked_id); return ins.call(q, row); };
+    q.delete = () => { const f = {}, d = {eq: (c, v) => { f[c] = v; return d; }, then: (a, b) => wait({error: null}).then(x => { if (f.blocker_id === me) F.blocks = F.blocks.filter(id => id !== f.blocked_id); return x; }).then(a, b)}; return d; };
     return q;
   };
 }
@@ -112,10 +115,17 @@ async function main(browser, w){
     await page.click('.frd-row[data-fr="u3"] summary'); await page.click('.frd-row[data-fr="u3"] [data-act="frd-block"]');
     await page.waitForSelector("dialog[open] [data-submit]");
     ok(/Block Jo\?/.test(await txt(page, "dialog[open] .sheet-head")), tag + " Block asks first");
+    ok(/unblock them from a group's member list/.test(await txt(page, "dialog[open]")), tag + " ... and on a server without my_blocked it says what it always did");
     await page.click("dialog[open] [data-submit]"); await page.waitForSelector("#frdSheet .frd-sec"); await page.waitForTimeout(600);
     ok(await page.evaluate(() => window.__FR.blocks.includes("u3")) && !(await page.isVisible('.frd-row[data-fr="u3"]')), tag + " Block: Jo is blocked and gone from Friends");
     await page.click('.frd-row[data-fr="u2"] summary'); await page.click('.frd-row[data-fr="u2"] [data-act="frd-remove"]');
     await page.waitForSelector("dialog[open] [data-submit]"); await page.click("dialog[open] [data-submit]"); await page.waitForSelector("#frdSheet .frd-sec"); await page.waitForTimeout(600);
+    ok(!(await page.isVisible('.frd-sec:has-text("Blocked")')), tag + " (that server can't list who's blocked, so there's no Blocked section)");
+    // a server with my_blocked: they're listed, with Unblock
+    await page.evaluate(() => { window.__FR.canList = true; return SBFRIENDS.load(true); }); await page.waitForTimeout(300);
+    ok(/Jo/.test(await txt(page, '.frd-sec:has-text("Blocked")')), tag + " someone you blocked is listed in Friends");
+    await page.click('[data-act="frd-unblock"][data-id="u3"]'); await page.waitForTimeout(600);
+    ok(await page.evaluate(() => !window.__FR.blocks.includes("u3")) && /Unblocked Jo/.test(await txt(page, "#frdMsg")) && !(await page.isVisible('.frd-sec:has-text("Blocked")')), tag + " Unblock takes them off it");
     ok(!(await page.isVisible('.frd-row[data-fr="u2"]')) && /No friends yet/.test(await txt(page, '.frd-sec:has-text("Friends")')), tag + " Remove Friend: Sam is gone");
     ok(!errs.length, tag + " no errors: " + errs.join(" | "));
     await ctx.close();

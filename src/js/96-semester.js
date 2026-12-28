@@ -251,13 +251,15 @@ const startFor = n => {
 function editRow(el){
   const li = el.closest(".sem-r"), t = li && state.tasks[li.dataset.id]; if (!t) return;
   const n = clone(t), f = el.dataset.sf, v = el.value;
+  // a start date you set yourself stays; only one worked out from the due date moves with it
+  const auto = !t.start || !t.due || t.start === startFor(t) || MILESTONE(t.type);
   if (f === "title") { if (!v.trim()) { el.value = t.title; return; } n.title = v.trim().slice(0, 200); }
   else if (f === "type") {
     n.type = TYPES.includes(v) ? v : n.type;
     if (MILESTONE(n.type)) { n.hours = null; n.priority = "high"; }
-    n.start = startFor(n);
+    if (auto || MILESTONE(n.type)) n.start = startFor(n);
   }
-  else if (f === "due") { n.due = isDate(v) ? v : ""; n.start = startFor(n); }
+  else if (f === "due") { n.due = isDate(v) ? v : ""; if (auto || (n.due && t.start > n.due)) n.start = startFor(n); }
   else if (f === "courseId") n.courseId = v;
   applyChanges([{kind: "task", id: n.id, after: normTask(n)}], "");
   const L = found(), sum = $("#semSum"); if (sum) sum.textContent = summaryLine(L);

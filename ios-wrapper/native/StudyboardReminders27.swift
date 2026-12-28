@@ -229,13 +229,14 @@ enum SBRemind {
         return c
     }
 
-    // A day and an optional time, in the person's own calendar. Components without a full date ("Friday") mean the next one.
+    // A day and an optional time. Components without a full date ("Friday") mean the next one. They're read in the calendar they came
+    // with, or the person's own; the day is written the way Studyboard keeps it (SBSay.cal).
     static func dayAndTime(_ c: DateComponents?) -> (day: String, time: String?)? {
         guard let c = c else { return nil }
-        let cal = Calendar.current
+        let cal = c.calendar ?? Calendar.current
         let date: Date?
         if let y = c.year, let m = c.month, let d = c.day {
-            date = cal.date(from: DateComponents(year: y, month: m, day: d))
+            date = cal.date(from: DateComponents(era: c.era, year: y, month: m, day: d))
         } else {
             var only = DateComponents()
             only.weekday = c.weekday
@@ -245,7 +246,7 @@ enum SBRemind {
                 : cal.nextDate(after: Date(), matching: only, matchingPolicy: .nextTime)
         }
         guard let day = date else { return nil }
-        let ymd = cal.dateComponents([.year, .month, .day], from: day)
+        let ymd = SBSay.cal.dateComponents([.year, .month, .day], from: day)
         guard let y = ymd.year, let m = ymd.month, let d = ymd.day else { return nil }
         let iso = String(format: "%04d-%02d-%02d", y, m, d)
         if let h = c.hour { return (iso, String(format: "%02d:%02d", h, c.minute ?? 0)) }

@@ -146,4 +146,12 @@ ok(L.counts(R).total === 11, "counts follow the deck");
 ok(!right("x+2y", "x-2y") && !right("2x-3", "2x+3") && !right("a*b", "a/b") && right("2x+3", "2x + 3"), "a different operator is a different answer");
 ok(right("self esteem", "self-esteem"), "a hyphen left out of a word is still right");
 ok(right("🙂", "🙂") && !right("🙁", "🙂") && !right("", "🙂"), "emoji answers compare as they are");
+ok(right("1914-1918", "1914–1918") && right("-5", "−5") && right("1000", "1,000") && right("1,000", "1000") && !right("1914-1919", "1914–1918"), "a real dash, a true minus and a thousands comma match what a keyboard types");
+/* A near match that means the opposite isn't a typo (the app's own check, passed in by the page) */
+{ const a = s.indexOf("const normAns"), b = s.indexOf("function buildQuiz("), opposed = new Function(s.slice(a, b) + ";return gwOpposed")();
+  const say = (text, back) => { const S = L.create ? null : null, c = {o: card("o", "Front", back)}; const st = {order: ["o"], items: {o: {lv: 1, right: 0, miss: 0}}, round: {n: 1, ids: ["o"], queue: ["o"], back: {}}, cur: {id: "o", type: "type", lv: 1}, fb: null, count: false};
+    const f = L.answer(st, c, {text}, opposed); return !!(f && f.ok); };
+  [["hypertension", "Hypotension"], ["hyperkalemia", "Hypokalemia"], ["afferent", "Efferent"], ["abduction", "Adduction"], ["endothermic", "Exothermic"], ["10 mg", "10 mcg"], ["10 kg", "10 mg"], ["superior vena cava", "Inferior vena cava"],
+    ["decreases heart rate and blood pressure", "Increases heart rate and blood pressure"], ["does require energy from ATP to move solutes", "Does not require energy from ATP to move solutes"]].forEach(([g, e]) => ok(!say(g, e), `"${g}" isn't "${e}"`));
+  [["mitocondria", "Mitochondria"], ["hypotention", "Hypotension"], ["endothermc", "Endothermic"], ["inferior vena cava", "Inferior vena cava"], ["increases hart rate and blood pressure", "Increases heart rate and blood pressure"], ["10 milligrams", "10 milligrams"]].forEach(([g, e]) => ok(say(g, e), `"${g}" is still "${e}"`)); }
 console.log(`learn.test: ${n} checks passed`);

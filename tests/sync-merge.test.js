@@ -163,6 +163,15 @@ t("deck: same card edited on both -> field rules (different sides both kept; sam
   const r2 = SM.mergeItem("deck", base, deck([card("c1", "mine front", "a")]), deck([card("c1", "their front", "a")]), {now: T0});
   assert(r2.conflict && r2.merged.cards[0].front.includes("mine front") && r2.merged.cards[0].front.includes("their front"));
 });
+t("deck: a card still holding both versions keeps the deck in Sync Issues through later merges, until it's settled", () => {
+  const base = deck([card("c1", "q", "a"), card("c2", "q2", "a2")]);
+  const both = SM.mergeItem("deck", base, deck([card("c1", "mine front", "a"), base.cards[1]]), deck([card("c1", "their front", "a"), base.cards[1]]), {now: T0}).merged; assert(both.conflict);
+  const later = SM.mergeItem("deck", both, Object.assign(J(both), {name: "Bio 2"}), Object.assign(J(both), {cards: [both.cards[0], card("c2", "q2", "a2 fixed")]}), {now: T0 + 1}).merged;
+  assert(SM.hasMarks(later.cards[0].front) && later.conflict, "the marks are still in the card, so it's still listed");
+  const kept = J(later); kept.cards[0].front = SM.resolveText(kept.cards[0].front, "mine"); delete kept.conflict;
+  const done = SM.mergeItem("deck", later, kept, Object.assign(J(later), {name: "Bio 3"}), {now: T0 + 2}).merged;
+  assert(!done.conflict && done.cards[0].front === "mine front" && done.name === "Bio 3", "settled: off the list");
+});
 t("deck: study progress on A (box/seen) and a typo fix on B merge", () => {
   const base = deck([card("c1", "teh", "x")]), r = SM.mergeItem("deck", base, deck([card("c1", "teh", "x", {box: 2, seen: 3, due: "2026-10-14"})]), deck([card("c1", "the", "x")]), {now: T0});
   assert.strictEqual(r.merged.cards[0].front, "the"); assert.strictEqual(r.merged.cards[0].box, 2);

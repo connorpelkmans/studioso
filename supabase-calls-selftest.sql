@@ -187,6 +187,32 @@ select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1
 select public.sbc_ok(public.call_delete_my_lines((select v from public.sbc_ids where k = 'call')) = 1, 'Ann deletes her lines');
 select public.sbc_ok((select count(*) from public.call_segments) = 0 and (select stale from public.call_recaps), '... they''re gone and the recap is marked');
 
+-- What someone said and then deleted doesn't come back from the last recap when it's made again
+reset role;
+insert into public.call_segments (call_id, group_id, user_id, speaker_name, start_ms, end_ms, text)
+  select v, '99999999-0000-4000-8000-0000000000c9', u.id, u.n, u.at, u.at + 1000, u.t from public.sbc_ids,
+    (values ('aaaaaaaa-0000-4000-8000-0000000000c1'::uuid, 'Ann', 20000, 'I will do the slides'), ('dddddddd-0000-4000-8000-0000000000c4'::uuid, 'Dee', 22000, 'I will print it')) u(id, n, at, t) where k = 'call';
+update public.call_recaps set stale = false, recap = '{"summary": "S", "actionItems": [
+  {"key": "a1", "title": "Do the slides", "evidence": "I will do the slides", "speaker": "aaaaaaaa-0000-4000-8000-0000000000c1"},
+  {"key": "a2", "title": "Added already", "evidence": "I will do the intro", "speaker": "aaaaaaaa-0000-4000-8000-0000000000c1", "taskId": "66666666-0000-4000-8000-0000000000c6"},
+  {"key": "d1", "title": "Print it", "evidence": "I will print it", "speaker": "dddddddd-0000-4000-8000-0000000000c4"}]}'::jsonb;
+set local role authenticated;
+select set_config('request.jwt.claim.sub', 'aaaaaaaa-0000-4000-8000-0000000000c1', true);
+select public.sbc_ok(public.call_delete_my_lines((select v from public.sbc_ids where k = 'call')) = 1, 'Ann deletes her lines again');
+reset role;
+select public.sbc_ok((select string_agg(x ->> 'key' || ':' || (x ->> 'evidence'), ',' order by i) = 'a1:,a2:,d1:I will print it' from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') with ordinality t(x, i)),
+  'her words go from the recap''s tasks at once; Dee''s stay');
+-- (Ann says something else after: her deleted words still don't count)
+insert into public.call_segments (call_id, group_id, user_id, speaker_name, start_ms, end_ms, text)
+  select v, '99999999-0000-4000-8000-0000000000c9', 'aaaaaaaa-0000-4000-8000-0000000000c1', 'Ann', 30000, 31000, 'Hello again' from public.sbc_ids where k = 'call';
+set local role service_role;
+select public.sbc_ok(public.call_recap_save((select v from public.sbc_ids where k = 'call'), '{"summary": "Again.", "actionItems": []}'::jsonb, 'bbbbbbbb-0000-4000-8000-0000000000c2'), 'the recap is made again');
+reset role;
+select public.sbc_ok((select string_agg(x ->> 'key' || ':' || (x ->> 'evidence'), ',' order by x ->> 'key') = 'a2:,d1:I will print it' from public.call_recaps, jsonb_array_elements(recap -> 'actionItems') x),
+  '... and what she said is not brought back: only the task already added (without her words) and Dee''s item stay');
+delete from public.call_segments;
+set local role authenticated;
+
 -- Hosts: only whoever started the call or the owner can remove someone or end it
 select set_config('request.jwt.claim.sub', 'bbbbbbbb-0000-4000-8000-0000000000c2', true);
 select public.sbc_ok(public.sbc_try('select public.call_remove(''' || (select v from public.sbc_ids where k = 'call') || ''', ''dddddddd-0000-4000-8000-0000000000c4'')') like '%SB_CALL_HOST%', 'Bob can''t remove Dee');

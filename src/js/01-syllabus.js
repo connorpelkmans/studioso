@@ -68,8 +68,11 @@ const SY = (() => {
       if (m[6]) { const mo2 = m[5] ? MIDX(m[5]) : mo; const yy = y2(m[7], m[8]) || (mo2 < mo ? y + 1 : y); isoEnd = isoOf(yy, mo2, Number(m[6])); }
       if (push(m.index, m.index + m[0].length, isoOf(y, mo, d), isoEnd)) {
         const rest = line.slice(m.index + m[0].length);
-        const more = /^(\s*(?:&|and|,|\/)\s*(\d{1,2})(?:st|nd|rd|th)?)(?![\d:%]|\s*(?:am|pm|a\.m|p\.m|points?|pts|%))/i.exec(rest);
-        if (more && Number(more[2]) >= 1 && Number(more[2]) <= 31) push(m.index + m[0].length, m.index + m[0].length + more[1].length, isoOf(y, mo, Number(more[2])));
+        // "Oct 14 & 16", "Sept 9, 11": a second, later day. The "6-8 PM" of "October 14, 6-8 PM" and the "5 pages" of "Nov 3, 5 pages" aren't:
+        // after a comma the number has to end there, go on as a list, or have the item's name next
+        const more = /^(\s*(&|and|,|\/)\s*(\d{1,2})(?:st|nd|rd|th)?)(?![\d:%]|\s*(?:-|–|—|to)\s*\d|\s*(?:am|pm|a\.m|p\.m|points?|pts|pages?|pp|problems?|questions?|students?|people|minutes?|mins?|hours?|hrs?|%))/i.exec(rest);
+        const listed = more && (more[2] !== "," || /^(?:\s*(?:$|[,;.)&\/|@:]|(?:and|due|at|by|in class)\b)|\s+[A-Z])/.test(rest.slice(more[0].length)));
+        if (listed && Number(more[3]) > d && Number(more[3]) <= 31) push(m.index + m[0].length, m.index + m[0].length + more[1].length, isoOf(y, mo, Number(more[3])));
       }
     }
     const reB = new RegExp("\\b(\\d{1,2})" + ORD + "(?:" + RANGE + "(\\d{1,2})" + ORD + ")?(?:\\s+of\\s+|\\s*[-/.]\\s*|\\s+)" + MONTH_RE + "(?:\\s*[-/]\\s*(\\d{2}|20\\d{2})(?![\\d:])|,?\\s+(20\\d{2})(?![\\d:]))?", "gi");
@@ -85,7 +88,7 @@ const SY = (() => {
       if (mo < 0 || mo > 11 || d < 1 || d > 31) continue;
       push(m.index + m[1].length, m.index + m[0].length, isoOf(yNum(m[5]), mo, d));
     }
-    const reG = new RegExp("\\b" + WDAY + ",?\\s*\\(?\\s*(\\d{1,2})[-.](\\d{1,2})\\)?(?![\\d.])", "gi");
+    const reG = new RegExp("\\b" + WDAY + ",?\\s*\\(?\\s*(\\d{1,2})[-.](\\d{1,2})\\)?(?![\\d.:])(?!\\s*(?:(?:-|–|—|to)\\s*\\d{1,2}(?:[:.]\\d{2})?\\s*)?(?:[ap]\\.?m\\b|[ap](?![a-z.])))", "gi");   // (not the hours of "Tuesday 7-9pm")
     while ((m = reG.exec(line))) {
       const [mo, d] = md(m[1], m[2]);
       if (mo >= 0 && mo < 12) push(m.index, m.index + m[0].length, isoOf(yearFor(mo), mo, d));
@@ -131,6 +134,9 @@ const SY = (() => {
   }
 
   const SKIP_LINE = /\b(no class(?:es)?|holiday|spring break|fall break|winter break|thanksgiving|recess|last day to|withdraw|add\/drop|drop deadline|office hours?|classes (?:begin|start|end)|first day of class|last day of class|reading day|study day|grades? (?:are |will be )?(?:posted|due))\b/i;
+  // ...but a holiday on the line doesn't hide the week's own work ("No class Monday. Quiz 1 Friday")
+  const HOLIDAY = /\b(no class(?:es)?|holiday|(?:spring|fall|winter|thanksgiving) break|thanksgiving|recess|last day of class)\b/i, NOT_WORK = /\b(office hours?|withdraw|add\/drop|drop deadline|last day to)\b/i;
+  const NUMBERED = /(?<!\b(?:no|for|review)\s+)\b(?:(?:homework|hw|problem set|pset|quiz|exam|midterm|lab|project|essay|paper|assignment)\s*#?\s*\d|project presentations?\b|final (?:project|paper)\b|final exam\W{0,3}(?:on\s+)?(?:[a-z]{3,9}\.?,?\s+)?(?:(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s*|\d{1,2}\/)\d)/i;
   const POLICY = /(\d+\s*%|\bpercent\b|\bpoints?\b|\bworth\b|\bweight(?:ed)?\b|\bpolic(?:y|ies)\b|\blate (?:work|submissions?|penalt)|\bmake-?ups?\b|\bwill be\b|\bmust\b|\bshould\b|\beach\b|\bevery\b|\ball (?:homework|assignments|quizzes|exams)\b|\bdrop(?:ped)? the lowest\b|\bcount(?:s)? (?:for|toward)\b|\bgrad(?:e|ing)\b|\b(?:mon|tues|wednes|thurs|fri|satur|sun)days\b|\ball\s+\w+(?:\s+\w+)?\s+(?:are|will)\b)/i;
   const ASSIGNED = /\b(assigned|released|posted|handed out|available|out|begins?|starts?|opens?|kicks? off)\b/i;
 
@@ -163,6 +169,10 @@ const SY = (() => {
   function canonicalTitle(seg, type, yearFor){
     const ds = findDates(seg, yearFor);
     for (let i = ds.length - 1; i >= 0; i--) seg = seg.slice(0, ds[i].index) + " " + seg.slice(ds[i].end);
+    // its time isn't its number ("Midterm Oct 14 7-9pm" is Midterm, not Midterm 7); the number in "Homework 2 - 11:59 PM" is
+    seg = seg.replace(/((?:[a-z]{2,}|#)\s*#?\s*)?\b(\d{1,2}(?:[:.]\d{2})?(?:\s*(?:a\.?m\.?|p\.?m\.?))?)(\s*(?:-|–|—|to)\s*)\d{1,2}([:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])/gi,
+      (all, w, a, sep, mm) => w && /^\d+$/.test(a.trim()) && (/^\s.*\s$/.test(sep) || /59/.test(mm || "")) && !new RegExp("^" + WDAY + "\\b", "i").test(w) ? w + a + " " : (w || "") + " ")
+      .replace(/\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?)(?![a-z])|\b\d{1,2}:\d{2}\b/gi, " ");
     let m;
     const n = x => x ? " " + x : "";
     if ((m = seg.match(/\b(?:homework|hw)\s*#?\s*(\d+[a-z]?)\b/i))) return "Homework " + m[1];
@@ -420,6 +430,25 @@ const SY = (() => {
       return "";
     };
 
+    // The day an entry names for itself in a row about a week: "Week 4 (Sep 21 - 25): Quiz 2 on Thursday" is that week's Thursday.
+    // d is the row's date; one date on its own only gives way to "due Tuesday", or to a day named in a week's row or another column
+    const DOW = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"], dowOf = iso => (new Date(iso + "T00:00:00").getDay() + 6) % 7;
+    const ownDay = (seg, d, inWeek) => {
+      const own = findDates(seg, yearFor); let rest = seg, named = false;
+      for (let i = own.length - 1; i >= 0; i--) {   // (the weekday said with a date goes with it: "Fri Oct 16", "Oct 16 (Fri)")
+        const a = rest.slice(0, own[i].index), b = rest.slice(own[i].end), a2 = a.replace(new RegExp("\\b" + WDAY + "[\\s,(]*$", "i"), " "), b2 = b.replace(new RegExp("^[\\s,(]*" + WDAY + "\\b\\)?", "i"), " ");
+        if (a2 !== a || b2 !== b) named = true; rest = a2 + " " + b2;
+      }
+      rest = rest.replace(new RegExp("\\bno class(?:es)?\\s+(?:on\\s+)?" + WDAY + "\\b", "gi"), m => " ".repeat(m.length));
+      const days = [...rest.matchAll(new RegExp("\\b" + WDAY + "\\b", "gi"))].filter(w => !/^SAT$/.test(w[0]) && !(/^(?:sun|sat|mon|wed)$/i.test(w[0]) && /\bthe\s+$/i.test(rest.slice(0, w.index))));
+      const isDue = w => /\bdue\s+(?:(?:on|by)\s+)?$/i.test(rest.slice(0, w.index)), at = Math.max(0, rest.search(/\b(?:mid-?term|final|exam|test|quiz|homework|hw|problem set|pset|project|essay|paper|lab|assignment|report|presentation)(?:s|zes)?(?![a-z])/i));
+      const w = days.find(isDue) || days.sort((a, b) => Math.abs(a.index - at) - Math.abs(b.index - at))[0]; if (!w) return "";
+      const byDue = isDue(w); if (!d.isoEnd && !byDue && (named || (!inWeek && own.length))) return "";
+      const x = addD(d.iso, (DOW.indexOf(w[0].slice(0, 3).toLowerCase()) - dowOf(d.iso) + 7) % 7);
+      const last = d.isoEnd || addD(d.iso, byDue || dowOf(d.iso) === 6 ? 6 : 6 - dowOf(d.iso));
+      return x <= last && last <= addD(d.iso, 6) ? x : "";
+    };
+
     const items = [], assigned = {};
     const timeCol = x => { const ds = findDates(x, yearFor); for (let i = ds.length - 1; i >= 0; i--) x = x.slice(0, ds[i].index) + " " + x.slice(ds[i].end); return x.replace(/\b\d{1,2}(?:[:.]\d{2})?\s*(?:a\.?m\.?|p\.?m\.?|[ap](?![a-z]))|\b\d{1,2}[:.]\d{2}\b/gi, " ").replace(WEEKDAY_RE, " ").replace(/\b(?:due|by|at|until|before|noon|midnight|eod|end of (?:the )?day)\b/gi, " "); };
     let ctxMonth = -1, ctxMonthAge = 99;
@@ -442,7 +471,7 @@ const SY = (() => {
       }
       if (dates.length && !SKIP_LINE.test(line)) { ctxDate = dates; ctxAge = 0; } else ctxAge++;
       if (wk) { ctxWeek = wk.n; ctxWeekAge = 0; } else ctxWeekAge++;
-      if (SKIP_LINE.test(line) && !/\b(homework|hw\s*\d|quiz|exam|midterm|project|lab\s*\d|essay|paper)\b.*\bdue\b/i.test(line)) return;
+      if (SKIP_LINE.test(line) && !/\b(homework|hw\s*\d|quiz|exam|midterm|project|lab\s*\d|essay|paper)\b.*\bdue\b/i.test(line) && !(HOLIDAY.test(line) && !NOT_WORK.test(line) && NUMBERED.test(line))) return;
       const segs = segments(line);
       segs.forEach(seg => {
         const type = classify(seg);
@@ -459,6 +488,7 @@ const SY = (() => {
           if (ds.length >= 2 && /(assigned|out|released).*(due)/i.test(seg)) { start = ds[0].iso; due = ds[ds.length - 1].iso; }
           else if (d.isoEnd && (type === "Project" || /through|thru|window|open/i.test(seg))) { start = d.iso; due = d.isoEnd; }
           else due = d.isoEnd && /due/i.test(seg) ? d.isoEnd : d.iso;
+          due = ownDay(seg, d, !!wk) || due;
         } else if (ctxWeek && ctxWeekAge <= 8) {
           due = weekDue(ctxWeek); source = due ? "week" : "none";
           const wd = seg.match(/\b(mon|tue|wed|thu|fri|sat|sun)[a-z]*\b/i);

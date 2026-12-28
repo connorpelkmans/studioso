@@ -431,6 +431,8 @@ let MEMO = {k: "", m: null, input: null};
    time with no late work, or its late window shut), late work with no penalty waiting until its window, group project tasks,
    undated steps that a dated task waits on, and an in-person exam's study time ("Study for"), which it spreads over the
    exam's lead-up with the night before kept light. Your availability caps each day's capacity, as it does in Today's Plan. */
+// When work on a task starts: its start date while that's ahead, else the later day Move Earlier gave it (workFrom)
+const crunchStart = (t, today) => (t.start && t.start > today ? t.start : t.workFrom) || t.start || "";
 function inputNow(){
   const today = todayISO();
   let F = null; try { F = typeof FOCUS !== "undefined" && FOCUS && FOCUS.today === today ? FOCUS : computeFocus(); } catch (e) { F = null; }
@@ -439,7 +441,7 @@ function inputNow(){
   const tasks = Object.values(info).filter(x => x.t && !x.t.xs && x.t.status !== "done" && x.t.due).map(x => {
     const t = x.t, study = info[XS_ID + t.id];
     const due = x.past && !x.dead && x.late === "free" && x.eff ? iso(new Date(x.eff)) : t.due;
-    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due, time: t.time || "", start: crunchStart(t, today), status: t.status, rem: x.fixed ? (study ? study.R : 0) : x.R, weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor || !!t.gt || x.fixed, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead: !!x.dead,
       eveCap: x.fixed && study ? LIGHT_EVE : undefined};
   });
@@ -471,7 +473,7 @@ function inputLegacy(){
   const tasks = tasksArr().filter(t => t.status !== "done" && t.due && !(overF && overF(t))).map(t => {
     const lp = lateOf(t), lu = lateUntilOf(t);
     const dead = dayDiff(today, t.due) < 0 && (lp === "none" || (lu && lu < stamp));
-    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: t.start || t.workFrom || "", status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
+    return {id: t.id, title: t.title, type: t.type, due: t.due, time: t.time || "", start: crunchStart(t, today), status: t.status, rem: remainingOf(t), weight: weightOf(t), pct: t.pct,
       est: (isNum(t.hours) && Number(t.hours) > 0) || !!(autoPlanOn() && t.aiHours && t.aiHours.h > 0) || !!t.prepFor, synced: !!lmsOf(t), blocked: blockers(t).length > 0, prep: !!t.prepFor, bd: !!t.breakdownOf, courseId: t.courseId || "", dead};
   });
   let busy = {}; const keep = BUSY_CACHE;

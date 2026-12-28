@@ -250,14 +250,14 @@ const SBDAYWRAP = (() => {
     const r = W && W.blocks[i]; if (!r) return;
     r.v = r.v === v ? "" : v;
     const li = dlg.querySelector(`.wu-pl[data-b="${i}"]`); if (li) li.querySelectorAll(".wu-mv").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === r.v)));
-    W.items.forEach((o, k) => { if (o.host === r.h) { const it = dlg.querySelector(`.wu-it[data-i="${k}"]`); if (it) it.hidden = r.v === "done"; } });
+    W.items.forEach((o, k) => { if (o.host === r.h) { const it = dlg.querySelector(`.wu-it[data-i="${k}"]`); if (it) it.hidden = r.v === "done" && !r.xs; } });
   }
-  // Free time tomorrow, and what's pinned there already, for the new blocks
-  function tomorrowSlots(lens){
+  // Free time on a day to come, and what's pinned there already, for the new blocks
+  function daySlots(day, lens){
     try {
-      const r = availFreeDay(W.nd, null); if (r.none) return {};
+      const r = availFreeDay(day, null); if (r.none) return {};
       const busy = (r.busy || []).filter(m => m.kind !== "done").map(m => ({s: m.s, e: m.e}));
-      tasksArr().forEach(t => (t.pins || []).forEach(p => { if (p.date === W.nd && p.e > p.s && !lens.some(o => o.id === t.id)) busy.push({s: p.s, e: p.e}); }));
+      tasksArr().forEach(t => (t.pins || []).forEach(p => { if (p.date === day && p.e > p.s && t.status !== "done" && !lens.some(o => o.id === t.id)) busy.push({s: p.s, e: p.e}); }));
       const brk = (availState().cfg || {}).breakMin || 10;
       // from the time the student usually starts, not the first free minute: a block at 7:30 for someone who studies at 8 pm
       // has passed (and shows as missed) before they open the app
@@ -265,22 +265,20 @@ const SBDAYWRAP = (() => {
       const lo = usual != null && usual > r.ws && usual + need <= r.we ? usual : r.ws;
       const out = WRAPUP.layDay(lens, busy, lo, r.we, brk, AVAIL.snap);
       return Object.keys(out).length || lo === r.ws ? out : WRAPUP.layDay(lens, busy, r.ws, r.we, brk, AVAIL.snap);
-    } catch (e) { console.warn("wrap up tomorrow", e); return {}; }
-  }
-  function daySlot(day, len){
-    try { const r = availFreeDay(day, null); if (r.none) return null; const w = AVAIL.snap(r.ws, len, r.busy, r.ws, r.we); return w ? {date: day, s: w.s, e: w.s + len} : null; } catch (e) { return null; }
+    } catch (e) { console.warn("wrap up day", e); return {}; }
   }
   function finish(){
     if (!W) return;
     const w = W, noteEl = dlg.querySelector("#wuNote"), note = noteEl ? noteEl.value.trim().slice(0, 200) : "";
     dlg.querySelectorAll("[data-wu-day]").forEach(inp => { const o = w.items[+inp.dataset.wuDay]; if (o && /^\d{4}-\d{2}-\d{2}$/.test(inp.value)) o.day = inp.value < w.nd ? w.nd : inp.value; });
     const pickEl = dlg.querySelector('input[name="wuFirst"]:checked');
-    // The answers for today's planned blocks: Done ticks the task off, Did Some adds the planned time as time worked
+    // The answers for today's planned blocks: Done ticks the task off, Did Some adds the planned time as time worked (so does Done on
+    // an exam's "Study for" block: the studying is done, not the exam)
     const work = {}, gone = new Set(), logged = [], said = (w.blocks || []).filter(r => r.v);
     said.forEach(r => {
       const t = state.tasks[r.h]; if (!t || t.status === "done") return;
-      if (r.v === "done") { const n = clone(t); n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
-      else if (r.v === "some") { work[r.h] = addWork(clone(t), r.min, "log", w.date); logged.push(r.min); }
+      if (r.v === "done" && !r.xs) { const n = clone(work[r.h] || t); setTaskStatus(n, "done"); n.order = nextOrder("done"); work[r.h] = n; gone.add(r.h); }
+      else if (r.v === "some" || r.v === "done") { work[r.h] = addWork(clone(work[r.h] || t), r.min, "log", w.date); logged.push(r.min); }
     });
     const first = pickEl && !gone.has(pickEl.value) ? pickEl.value : "";
     const by = {}; w.items.forEach(o => { by[o.host] = o; });
@@ -288,14 +286,17 @@ const SBDAYWRAP = (() => {
     const lens = [];
     if (first) { const f = w.first.find(o => o.host === first); lens.push({id: first, len: f ? f.len : 30}); }
     w.items.forEach(o => { if (o.move === "tomorrow" && o.host !== first) lens.push({id: o.host, len: o.len}); });
-    const slots = tomorrowSlots(lens);
+    // and each item moved to a day picked: that day's blocks are laid out together too, so two never share a time
+    const days = {[w.nd]: lens};
+    w.items.forEach(o => { if (o.move === "day" && o.host !== first) { const d = o.day || w.nd; (days[d] = days[d] || []).push({id: o.host, len: o.len}); } });
+    const slots = {}; Object.keys(days).forEach(d => { const l = daySlots(d, days[d]); Object.keys(l).forEach(id => { slots[id] = Object.assign({date: d}, l[id]); }); });
     const changes = [];
     const hosts = new Set(w.items.filter(o => o.move).map(o => o.host)); if (first) hosts.add(first);
     hosts.forEach(id => {
       const t = work[id] || state.tasks[id]; if (!t || gone.has(id)) return;
       const o = by[id] || {move: ""}, isF = id === first;
       const kind = isF && (o.move === "day" || !o.move) ? "tomorrow" : o.move;
-      const slot = kind === "tomorrow" ? (slots[id] ? Object.assign({date: w.nd}, slots[id]) : null) : kind === "day" ? daySlot(o.day || w.nd, o.len) : null;
+      const slot = kind === "tomorrow" || kind === "day" ? slots[id] || null : null;
       const n = WRAPUP.moveTask(t, {kind: o.move, first: isF, date: w.date, nd: w.nd, day: o.day, slot});
       changes.push({kind: "task", id, after: n});
     });

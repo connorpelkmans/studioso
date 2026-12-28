@@ -145,7 +145,7 @@
     const nF = foundHere().length;
     const onL = (() => { try { return Object.values(window.SBLMS || {}).filter(L => L && L.P && typeof L.connected === "function" && L.connected()).map(L => L.P.name); } catch (e) { return []; } })();
     const tally = nF ? `<p class="ob-tally"><span><b>${nF} item${nF === 1 ? "" : "s"} found</b>, ${cs.length} course${cs.length === 1 ? "" : "s"}.</span>${window.SBSEM && SBSEM.review ? `<button type="button" class="link-btn" data-ob="check">Check Them</button>` : ""}</p>` : "";
-    const wait = queue.length ? `<p class="ob-queue mini">${queue.length} more syllabus${queue.length === 1 ? " is" : "i are"} waiting. Next: ${esc(queue[0].name)} <button type="button" class="link-btn" data-ob="q-next">Read It Now</button></p>` : "";
+    const wait = queue.length ? `<p class="ob-queue mini">${queue.length} more syllab${queue.length === 1 ? "us is" : "i are"} waiting. Next: ${esc(queue[0].name)} <button type="button" class="link-btn" data-ob="q-next">Read It Now</button></p>` : "";
     // Canvas and Brightspace lead (most students' schools use one), the one the school uses first when Studyboard knows it
     const known = lmsKnown(), LP = {canvas: ["cv", "Canvas", "Canvas"], brightspace: ["bs", "D2L", "Brightspace"]};
     const order = known === "brightspace" ? ["brightspace", "canvas"] : ["canvas", "brightspace"];
