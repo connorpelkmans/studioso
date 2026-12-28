@@ -176,8 +176,7 @@ body.wide .wrap{max-width:1180px}
 .ann-btn{position:relative}
 .ann-btn[hidden]{display:none}
 /* styled like the Review count (.fc-navdue) */
-.ann-n{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--late,#C0392B) 82%,#fff),var(--late,#C0392B));color:#fff;font:700 .62rem/17px var(--display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;text-align:center;box-sizing:border-box;pointer-events:none;box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}
-@media (max-width:979px){.ann-n{box-shadow:0 0 0 2px var(--surface),0 2px 5px rgba(0,0,0,.2)}}
+.ann-n{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 5px;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--late,#C0392B) 82%,#fff),var(--late,#C0392B));color:#fff;font:700 .62rem/17px var(--display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;text-align:center;box-sizing:border-box;pointer-events:none}
 .nav-tool.ann-btn .ann-n{top:2px;right:calc(50% - 26px)}
 .ann-sheet .sheet-body{gap:10px;align-content:start;grid-auto-rows:max-content;padding-bottom:calc(30px + env(safe-area-inset-bottom,0px))}
 .ann-bar{margin:0}
@@ -1745,20 +1744,11 @@ html .btn.primary:has(.ai-ic):disabled{opacity:.55}
 .n-badge{display:inline-grid;place-items:center;min-width:20px;height:20px;border-radius:10px;background:var(--late);color:#fff;font:700 .72rem var(--display);padding:0 5px;margin-left:4px}
 .n-badge.due{background:var(--accent);color:var(--accent-ink,#fff)}
 nav.tabs [data-tab="flashcards"]{position:relative}
-/* cards-due count: a small pill tucked on the icon's corner, ringed in the sidebar colour */
-.fc-navdue{position:absolute;top:4px;left:50%;margin-left:3px;min-width:17px;height:17px;box-sizing:border-box;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--late) 82%,#fff),var(--late));color:#fff;font:700 .62rem/17px var(--display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;text-align:center;padding:0 5px;pointer-events:none;box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}
-@media (max-width:979px){.fc-navdue{top:2px;box-shadow:0 0 0 2px var(--surface),0 2px 5px rgba(0,0,0,.2)}}
-/* The Groups count looks like the Review count: the same red, and the same outline in the colour behind it, so it cuts into
-   the icon; on the open tab the outline takes that tab's highlight colour */
-nav.tabs .nav-groups .grp-dot{background:linear-gradient(180deg,color-mix(in srgb,var(--late) 82%,#fff),var(--late));box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}
-@media (min-width:980px){nav.tabs .in button[aria-current="page"] .fc-navdue,nav.tabs .in button[aria-current="page"] .grp-dot{box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}}
-/* on a phone or tablet the tab bar is dark too, so every count cuts into its icon in the bar's colour (it was a light ring) */
-@media (max-width:979px){
-  nav.tabs .in .fc-navdue,nav.tabs .in .grp-dot{box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
-  nav.tabs .in button[aria-current="page"] .fc-navdue,nav.tabs .in button[aria-current="page"] .grp-dot{box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
-}
-@media (max-width:639px){nav.tabs .in .fc-navdue,nav.tabs .in .grp-dot{box-shadow:0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}
-  nav.tabs .in button[aria-current="page"] .fc-navdue,nav.tabs .in button[aria-current="page"] .grp-dot{box-shadow:0 0 0 1.5px var(--spine-hi),0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}}
+/* cards-due count: a small pill tucked on the icon's corner. The icon is cut away around it (97-badge-cut.js), so there's no ring here */
+.fc-navdue{position:absolute;top:4px;left:50%;margin-left:3px;min-width:17px;height:17px;box-sizing:border-box;border-radius:999px;background:linear-gradient(180deg,color-mix(in srgb,var(--late) 82%,#fff),var(--late));color:#fff;font:700 .62rem/17px var(--display);letter-spacing:-.01em;font-variant-numeric:tabular-nums;text-align:center;padding:0 5px;pointer-events:none}
+@media (max-width:979px){.fc-navdue{top:2px}}
+/* The Groups count looks like the Review count: the same red, cut into its icon the same way */
+nav.tabs .nav-groups .grp-dot{background:linear-gradient(180deg,color-mix(in srgb,var(--late) 82%,#fff),var(--late))}
 .aiq-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ai-callout .aiq-btns{flex:none}
 .aiq-list li.is-case{border-left-color:var(--tomato)}
@@ -4607,9 +4597,9 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .kb-none{padding:10px;border:1px dashed var(--line);border-radius:10px;color:var(--muted);font-size:.85rem;text-align:center}
 
 /* New from other members */
-.grp-tabs [role=tab] > .grp-new{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--late);color:#fff;font:700 .66rem/1 var(--display);vertical-align:2px;box-shadow:0 0 0 2px var(--surface)}
+.grp-tabs [role=tab] > .grp-new{display:inline-grid;place-items:center;min-width:18px;height:18px;margin-left:6px;padding:0 5px;box-sizing:border-box;border-radius:9px;background:var(--late);color:#fff;font:700 .66rem/1 var(--display);vertical-align:2px}
 .grp-card{position:relative}
-.grp-card .grp-main > .grp-new{position:absolute;top:10px;right:10px;z-index:3;display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:var(--late);color:#fff;font:800 .72rem/1 var(--display);box-shadow:0 0 0 2px var(--surface),0 2px 6px rgba(0,0,0,.2)}
+.grp-card .grp-main > .grp-new{position:absolute;top:10px;right:10px;z-index:3;display:grid;place-items:center;min-width:22px;height:22px;padding:0 6px;box-sizing:border-box;border-radius:11px;background:var(--late);color:#fff;font:800 .72rem/1 var(--display);box-shadow:0 2px 6px rgba(0,0,0,.2)}
 /* Last week's champion: a small golden badge */
 .grp-badges .grp-badge.champ{background:color-mix(in srgb,#F5B82E 34%,var(--surface));color:#6B4A00;font-size:.64rem;line-height:1.5;padding:0 7px;letter-spacing:.01em}
 .grp-crown{display:inline-block;vertical-align:-2px;margin-left:5px;flex:none}
@@ -4762,7 +4752,7 @@ button.fs-pick.fs-open:focus-visible{outline:2px solid var(--accent);outline-off
 .fs-go{margin-inline-start:auto;color:var(--muted);font-size:1.3rem;line-height:1}
 .fs-n{display:inline-flex;align-items:center;justify-content:center;min-width:18px;height:18px;padding:0 5px;margin-inline-start:4px;border-radius:9px;background:var(--late);color:#fff;font:700 .72rem/1 var(--display);vertical-align:2px}
 [data-act="grp-share-menu"]{position:relative}
-.fs-dot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--late);color:#fff;font:700 .68rem/18px var(--display);text-align:center;pointer-events:none;box-shadow:0 0 0 2px var(--surface)}
+.fs-dot{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;padding:0 5px;border-radius:9px;background:var(--late);color:#fff;font:700 .68rem/18px var(--display);text-align:center;pointer-events:none}
 /* ===== module: 90-grades.css ===== */
 /* Grade Tracker and Rough Week Rescue */
 .gr-card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px;display:grid;gap:12px}
@@ -8203,7 +8193,7 @@ nav.tabs .in .nav-more{display:none}
 @media (max-width:979px){
   nav.tabs .in .nav-more{display:flex;position:relative;min-height:44px}
   nav.tabs .in{grid-template-columns:repeat(6,minmax(0,1fr)) 40px!important}
-  nav.tabs .in .nm-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--late);box-shadow:0 0 0 2px var(--spine,var(--surface))}
+  nav.tabs .in .nm-dot{position:absolute;top:6px;right:6px;width:9px;height:9px;border-radius:50%;background:var(--late)}
 }
 @media (max-width:380px){nav.tabs .in button{font-size:.56rem!important}}
 @media (max-width:340px){nav.tabs .in button{font-size:.5rem!important}}
@@ -8927,7 +8917,7 @@ html body .deck.deck-fc{filter:drop-shadow(0 1px 2px rgb(0 0 0/.05)) drop-shadow
 .bn-more:hover{color:var(--ink);border-style:solid}
 .bn-more svg{width:14px;height:14px;transition:transform var(--mo-2) var(--mo-ease)}
 .bn-more{margin:0 0 10px;border-style:solid;color:var(--ink)}
-.bn-n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--late,#D93B3B);color:#fff;font:800 .74rem/1 var(--display);box-shadow:0 0 0 2px var(--surface);text-shadow:none}
+.bn-n{display:inline-grid;place-items:center;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--late,#D93B3B);color:#fff;font:800 .74rem/1 var(--display);text-shadow:none}
 .bn-more[aria-expanded="true"] svg{transform:rotate(180deg)}
 /* Heavy week and Rough week folded into one card */
 .rw-banner.rw-crunch{border-left:6px solid var(--cr3,#F29A4A)}
@@ -10529,7 +10519,7 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   #view > .bview-row:has(> .pg-tabs) > .board-ctl{position:absolute;inset-inline-end:0;bottom:0;margin:0;display:flex;align-items:center;gap:8px}
 }
 /* Review's due count grows leftwards, clear of the companion's seat next to it */
-@media (max-width:639px){nav.tabs .in [data-tab="flashcards"] .fc-navdue,nav.tabs .in [data-tab="courses"] .fc-navdue{left:auto;right:calc(50% - 14px);margin-left:0;top:2px;z-index:2;min-width:14px;height:14px;font:700 .54rem/14px var(--display);padding:0 3px;box-shadow:0 0 0 1.5px var(--surface),0 1px 3px rgba(0,0,0,.2)}}
+@media (max-width:639px){nav.tabs .in [data-tab="flashcards"] .fc-navdue,nav.tabs .in [data-tab="courses"] .fc-navdue{left:auto;right:calc(50% - 14px);margin-left:0;top:2px;z-index:2;min-width:14px;height:14px;font:700 .54rem/14px var(--display);padding:0 3px}}
 /* Wide sheets are bottom sheets on phones too, full width like the rest */
 @media (max-width:639px){dialog:is(:has(.sheet.shop),:has(.sheet.mt-sheet),:has(.plan-sheet),:has(.sheet.ob),:has(.ph-sheet)){width:100%}}
 /* Courses: the school site button on the left, Insights and the bin on the right */
@@ -12373,11 +12363,11 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 @media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
 /* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
 .mo-hold{display:none}
-body:is(.f-sess,#_._) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
-body:is(.f-lsc,#_._) .mo-hold{right:68px}
-body:is(.f-sess,#_._) .mo-hold.mo-head{position:static;box-shadow:none}
-body:is(.f-sess,#_._) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
-body:is(.f-sess,#_._) .mo-hold[aria-pressed="true"]{color:var(--accent)}
+html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
+html:not([data-motion="static"]) body:is(.f-lsc,#_._) .mo-hold{right:68px}
+html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold.mo-head{position:static;box-shadow:none}
+html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
+html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold[aria-pressed="true"]{color:var(--accent)}
 .mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body:is(.f-dlg,#_._) .mo-hold{display:none!important}
 html.sb-held #sceneArt,html.sb-held #compLayer,html.sb-held #compFront,html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
@@ -16373,3 +16363,10 @@ html .wsr-badge:not(.k-pro){letter-spacing:.01em!important;text-transform:none!i
   .us-pane .us-r.cap-row:has(> span:first-child + .btn.small + .anim-tog:last-child) > .btn.small{grid-row:3}
   .us-pane .us-r:has(> select:last-child) > span:first-child{min-width:9.5rem!important}
 }
+
+/* A count inside a button sits level with the button's middle. A button's words are set 1px low on purpose (its top padding is 2px more than
+   its bottom), so the count, a circle, is lifted that 1px back; the rest were on the words' line, up to 3px low */
+.btn:has(> :is(.n-badge,.prv-dot,.pdr-badge:not([hidden]))){display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn > :is(.n-badge,.prv-dot,.pdr-badge,.sch-ntc-n,.frd-badge){position:relative;top:-1px;flex:none;margin-left:0}
+.pg-tabs button > .nm-pip{position:relative;top:-.8px}
+.fs-inbox-opt .fs-n{vertical-align:1px}

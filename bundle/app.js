@@ -54,7 +54,7 @@ if (!window.requestIdleCallback) {
     ["f-acc", 2, () => { for (const a of accs) if (!a.hidden) return true; return false; }],
     ["f-sess", 2, () => { for (const a of sess) if (a.closest("#view")) return true; return false; }],
     ["f-lsc", 2, () => { const i = id("lmsSyncIco"); return !!i && i.classList.contains("ls-corner"); }],
-    ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
+    ["f-scene", 2, () => !!id("sceneArt")], ["f-call", 2, () => !!id("callBar")], ["f-pres", 2, () => !!id("prStage")], ["f-relog", 2, () => !!id("lmsRelog")],
     ["f-mkap", 2, () => { for (const a of live) if (a.querySelector(".mk-approve-row")) return true; return false; }],
     ["f-pdep", 2, () => { for (const a of pde) if (a.closest("dialog[open]")) return true; return false; }]
   ];
@@ -102108,6 +102108,47 @@ window.__sbNotecards = {state: () => state, ui, render, applyChanges, clone, NOT
 window.SBNC = {open: openFor, vetAi: NC.vetAi, markDupes: NC.markDupes};
 })();
 
+/* ===== module: 97-badge-cut.js ===== */
+/* A red count on a tab's icon (Review, Courses, Groups, More, the bell, a course's grade ring) cuts into the icon: the icon is clipped
+   to leave a thin gap in the count's own shape, so whatever is behind shows through it. It was a ring painted in the sidebar's plain
+   colour, which showed as a dark outline on a theme or an open tab. */
+(function(){
+  "use strict";
+  const BADGES = "nav.tabs .fc-navdue,nav.tabs .grp-dot,nav.tabs .nm-dot,.ann-btn > .ann-n,.gp-main > .nm-ringpip";
+  const iconOf = b => { const p = b.parentElement; return p && (p.querySelector(":scope > svg") || p.querySelector("svg")); };
+  const CUT = new Map();   // icon -> the shape it has now
+  const n1 = v => Math.round(v * 10) / 10;
+  function cut(){
+    // measured first, all together, then changed
+    const want = new Map(), gap = innerWidth < 640 ? 1.5 : 2;
+    document.querySelectorAll(BADGES).forEach(b => {
+      const svg = iconOf(b); if (!svg) return;
+      const r = b.getBoundingClientRect(), s = svg.getBoundingClientRect(); if (!r.width || !s.width) return;
+      // in the icon's own pixels (the open tab's icon is drawn a little bigger)
+      const w = parseFloat(getComputedStyle(svg).width) || s.width, k = w / s.width, g = gap * k;
+      const x = (r.left - s.left) * k - g, y = (r.top - s.top) * k - g, W = r.width * k + 2 * g, H = r.height * k + 2 * g, h = s.height * k;
+      if (x >= w || y >= h || x + W <= 0 || y + H <= 0) return;   // beside it
+      const q = n1(Math.min(W, H) / 2), a = `a${q} ${q} 0 0 1 `;
+      want.set(svg, `path(evenodd,"M-20 -20H${n1(w + 20)}V${n1(h + 20)}H-20Z M${n1(x + q)} ${n1(y)}H${n1(x + W - q)}${a}${q} ${q}V${n1(y + H - q)}${a}${-q} ${q}H${n1(x + q)}${a}${-q} ${-q}V${n1(y + q)}${a}${q} ${-q}Z")`);
+    });
+    CUT.forEach((v, svg) => { if (!want.has(svg)) { svg.style.clipPath = ""; CUT.delete(svg); } });
+    want.forEach((v, svg) => { if (CUT.get(svg) !== v) { svg.style.clipPath = v; CUT.set(svg, v); } });
+  }
+  let raf = 0;
+  const soon = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; cut(); }); };
+  hook("render", soon);
+  addEventListener("resize", soon);
+  const nav = document.querySelector("nav.tabs");
+  if (nav) {
+    // (the focus timer's own ticking moves nothing here)
+    new MutationObserver(rs => { if (rs.some(r => { const e = r.target.nodeType === 1 ? r.target : r.target.parentElement; return e && !e.closest(".nav-focus,#navPomo"); })) soon(); })
+      .observe(nav, {childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["aria-current", "data-fit", "hidden"]});
+    ["transitionend", "animationend"].forEach(t => nav.addEventListener(t, soon));
+    if (window.ResizeObserver) new ResizeObserver(soon).observe(nav);
+  }
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(soon);
+  soon();
+})();
 /* ===== module: 97-breakdown.js ===== */
 /* Big Assignment Breakdown */
 (() => {
@@ -145613,8 +145654,9 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
 /* ===== module: 99-scene-hold.js ===== */
-// In a flashcard or quiz session: a round pause button in the top corner (left of the school sync circle when that shows) that
-// holds the background scene and the companion still, and plays them again. Only for this visit; leaving the session plays them again.
+// On every page with an animated theme (not the plain color themes, and not with animations turned off): a round pause button in the top
+// corner, left of the school sync circle when that shows, that holds the background scene and the companion still, and plays them again.
+// Only for this visit; changing to a color theme plays them again, as the button leaves with the scene.
 (function sceneHold(){
   const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
   const PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg>';
@@ -145632,8 +145674,8 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   };
   const set = on => { if (!M() || !M().hold) return; M().hold(on); anims(on); sync(); };
   b.addEventListener("click", () => set(!(M().held && M().held())));
-  // the session ended: everything plays again
-  const inSess = () => !!document.querySelector("#view .sess-head");
+  // there's a scene to hold (nothing may stay held with no button to play it again)
+  const useful = () => !!document.getElementById("sceneArt") && document.documentElement.dataset.motion !== "static";
   // where the sync circle goes, it goes: in the header's buttons when those show (phones), else the top corner
   const place = () => {
     const ha = document.querySelector(".head-actions"), inHead = !!ha && ha.getBoundingClientRect().width > 0 && getComputedStyle(ha).display !== "none";
@@ -145641,12 +145683,11 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
     if (inHead) { const sy = document.getElementById("lmsSyncIco"), ref = sy && sy.parentElement === ha ? sy : ha.firstChild; if (b.parentElement !== ha || b.nextSibling !== ref) ha.insertBefore(b, ref); }
     else if (b.parentElement !== document.body) document.body.appendChild(b);
   };
-  const check = () => { if (!inSess() && M() && M().held && M().held()) set(false); if (inSess()) place(); };
+  const check = () => { if (useful()) place(); else if (M() && M().held && M().held()) set(false); };
   const start = () => {
     place(); sync();
-    const v = document.getElementById("view");
-    if (v && window.MutationObserver) new MutationObserver(check).observe(v, {childList: true});
-    window.addEventListener("resize", check);
+    hook("render", check);
+    window.addEventListener("resize", check); window.addEventListener("sb-motion", check);
   };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();

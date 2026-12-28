@@ -1,6 +1,7 @@
 /* ===== module: 99-scene-hold.js ===== */
-// In a flashcard or quiz session: a round pause button in the top corner (left of the school sync circle when that shows) that
-// holds the background scene and the companion still, and plays them again. Only for this visit; leaving the session plays them again.
+// On every page with an animated theme (not the plain color themes, and not with animations turned off): a round pause button in the top
+// corner, left of the school sync circle when that shows, that holds the background scene and the companion still, and plays them again.
+// Only for this visit; changing to a color theme plays them again, as the button leaves with the scene.
 (function sceneHold(){
   const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
   const PLAY = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4c.6-.4.6-1.3 0-1.7l-10-6.4C8.9 4.3 8 4.8 8 5.6z"/></svg>';
@@ -18,8 +19,8 @@
   };
   const set = on => { if (!M() || !M().hold) return; M().hold(on); anims(on); sync(); };
   b.addEventListener("click", () => set(!(M().held && M().held())));
-  // the session ended: everything plays again
-  const inSess = () => !!document.querySelector("#view .sess-head");
+  // there's a scene to hold (nothing may stay held with no button to play it again)
+  const useful = () => !!document.getElementById("sceneArt") && document.documentElement.dataset.motion !== "static";
   // where the sync circle goes, it goes: in the header's buttons when those show (phones), else the top corner
   const place = () => {
     const ha = document.querySelector(".head-actions"), inHead = !!ha && ha.getBoundingClientRect().width > 0 && getComputedStyle(ha).display !== "none";
@@ -27,12 +28,11 @@
     if (inHead) { const sy = document.getElementById("lmsSyncIco"), ref = sy && sy.parentElement === ha ? sy : ha.firstChild; if (b.parentElement !== ha || b.nextSibling !== ref) ha.insertBefore(b, ref); }
     else if (b.parentElement !== document.body) document.body.appendChild(b);
   };
-  const check = () => { if (!inSess() && M() && M().held && M().held()) set(false); if (inSess()) place(); };
+  const check = () => { if (useful()) place(); else if (M() && M().held && M().held()) set(false); };
   const start = () => {
     place(); sync();
-    const v = document.getElementById("view");
-    if (v && window.MutationObserver) new MutationObserver(check).observe(v, {childList: true});
-    window.addEventListener("resize", check);
+    hook("render", check);
+    window.addEventListener("resize", check); window.addEventListener("sb-motion", check);
   };
   if (document.body) start(); else document.addEventListener("DOMContentLoaded", start);
 })();
