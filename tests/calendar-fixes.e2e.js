@@ -5,6 +5,7 @@
 //  - an exam or quiz marked Taken keeps how ready you said you felt, and so does taking it back
 //  - a corrected class time keeps its skipped weeks, class names and notes
 //  - a new term's course doesn't take last term's dates
+//  - a class that comes from a calendar event keeps its notes, files and name when the event's time changes, and only its own
 const path = require("path"), assert = require("assert"), http = require("http"), fs = require("fs");
 const {chromium, executablePath} = require("./pw");
 const ROOT = path.join(__dirname, "..");
@@ -111,12 +112,76 @@ const C1 = x => Object.assign({id: "c1", name: "Biology", code: "BIO 101", color
     await p.done();
   }
 
+  // Classes that come from calendar events: what's on a day's class pages, as [start, notes, files, name]
+  const pages = (p, c, d) => p.evaluate(([c, d]) => window.SBCLS.classesOf(window.__sbSync.state.courses[c]).filter(x => x.key.startsWith(d)).map(x => { const I = window.SBCLS.itemsOf(c, x.key); return [x.key.split("|")[1], I.notes.map(n => n.id).join(), I.files.map(f => f.id).join(), (window.__sbSync.state.courses[c].clsNames || {})[x.key] || ""]; }), [c, d]);
+  const N = (id, cls, courseId) => ({id, text: "Notes " + id, courseId: courseId || "c1", cls, created: day("2026-10-02")});
+  const Fl = (id, cls) => ({id, name: id + ".pdf", type: "application/pdf", size: 10, courseId: "c1", folderId: "notes", cls, created: day("2026-10-02")});
+  const term = {classDates: {from: "2026-08-31", until: "2026-12-11"}};
+  const save = async (p, fill) => { for (const [k, v] of Object.entries(fill)) await p.fill(`dialog[open] input[name="${k}"]`, v); await p.click("dialog[open] [data-submit]"); await p.waitForTimeout(400); };
+  const edit = async (p, id, key, fill, all) => { await p.act("sch-occ", {type: "event", id, key}); await p.click("#occEdit"); await p.waitForTimeout(300); if (all) { await p.click("#occAll"); await p.waitForTimeout(300); } await save(p, fill); };
+  const wk = {id: "wk", title: "BIO 101 Lecture", label: "Lecture", courseId: "c1", date: "2026-09-07", start: "10:00", end: "11:00", repeat: {days: [1, 3], every: 1, until: "2026-12-09"}};
+  { // one event, a repeating one and one week of it
+    const p = await open("2026-10-14T15:00:00", {
+      courses: [C1(Object.assign({meetings: [], clsNames: {"2026-10-05|10:00|Lecture": "Photosynthesis", "2026-10-06|15:00|Lecture": "Exam Tips"}}, term))],
+      events: [wk, {id: "one", title: "BIO 101 Review", label: "Lecture", courseId: "c1", date: "2026-10-06", start: "15:00", end: "16:00"}],
+      notes: [N("n1", "2026-10-05|10:00|Lecture"), N("n2", "2026-10-06|15:00|Lecture"), N("n3", "2026-10-19|10:00|Lecture")], files: [Fl("f1", "2026-10-05|10:00|Lecture"), Fl("f2", "2026-10-06|15:00|Lecture")]});
+    const one = ["15:00", "n2", "f2", "Exam Tips"], wks = ["10:00", "n1", "f1", "Photosynthesis"], at = (x, t) => [[t].concat(x.slice(1))];
+    eq([await pages(p, "c1", "2026-10-05"), await pages(p, "c1", "2026-10-06")], [[wks], [one]], "two classes from calendar events, each with notes, a file and a name");
+    await edit(p, "one", "2026-10-06", {start: "15:30", end: "16:30"});
+    eq(await pages(p, "c1", "2026-10-06"), at(one, "15:30"), "a one-time class changed to 3:30 keeps them");
+    await p.undo(); eq(await pages(p, "c1", "2026-10-06"), [one], "and so does Undo");
+    await edit(p, "one", "2026-10-06", {date: "2026-10-08"});
+    eq([await pages(p, "c1", "2026-10-06"), await pages(p, "c1", "2026-10-08")], [[], [one]], "moved to another day, it takes them there");
+    await edit(p, "wk", "2026-10-19", {date: "2026-10-20", start: "13:00", end: "14:00"});
+    eq((await pages(p, "c1", "2026-10-19"))[0][1], "n3", "one week moved keeps its notes");
+    await edit(p, "wk", "2026-10-05", {start: "10:05"}, true);
+    eq([await pages(p, "c1", "2026-10-05"), (await pages(p, "c1", "2026-10-19"))[0].slice(0, 2), await pages(p, "c1", "2026-10-08")], [at(wks, "10:05"), ["10:05", "n3"], [one]], "every week changed to 10:05: each week keeps its own, the moved one too");
+    await p.undo(); eq([await pages(p, "c1", "2026-10-05"), (await pages(p, "c1", "2026-10-19"))[0].slice(0, 2)], [[wks], ["10:00", "n3"]], "Undo puts all of it back");
+    await p.done();
+  }
+  { // the same calendar imported again with other times
+    const VE = (u, t, end, name) => ["BEGIN:VEVENT", "UID:" + u, `DTSTART:20260907T${t}00`, `DTEND:20260907T${end}00`, "RRULE:FREQ=WEEKLY;UNTIL=20261212T045959Z;BYDAY=MO", "SUMMARY:BIO 101 " + name, "END:VEVENT"].join("\r\n");
+    const imp = async (p, ...l) => { await p.act("sch-ics"); const [ch] = await Promise.all([p.waitForEvent("filechooser"), p.locator("dialog[open] [data-cs=\"upload\"]").click()]);
+      await ch.setFiles({name: "school.ics", mimeType: "text/calendar", buffer: Buffer.from("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n" + l.join("\r\n") + "\r\nEND:VCALENDAR\r\n")}); await p.waitForSelector("#icsList"); await p.waitForTimeout(200);
+      await p.click("dialog[open] [data-submit]"); await p.waitForTimeout(500); };
+    const course = C1(Object.assign({meetings: []}, term)), was = [VE("a", "0900", "0950", "Lecture A"), VE("b", "1300", "1350", "Lecture B")];
+    let p = await open("2026-10-14T15:00:00", {courses: [course]}); await imp(p, ...was);
+    const [events, keys] = await p.evaluate(() => { const S = window.__sbSync.state; return [Object.values(S.events), window.SBCLS.classesOf(S.courses.c1).filter(x => x.key.startsWith("2026-10-05")).map(x => x.key)]; }); await p.done();
+    eq([events.length, keys.map(k => k.slice(0, 16))], [2, ["2026-10-05|09:00", "2026-10-05|13:00"]], "two weekly classes from a calendar file");
+    p = await open("2026-10-14T15:00:00", {courses: [Object.assign({}, course, {clsNames: {[keys[0]]: "Cells"}})], events, notes: [N("na", keys[0]), N("nb", keys[1])], files: [Fl("fa", keys[0])]});
+    const A = ["na", "fa", "Cells"], B = ["nb", "", ""], look = () => pages(p, "c1", "2026-10-05");
+    await imp(p, VE("a", "0930", "1020", "Lecture A"), was[1]); eq(await look(), [["09:30", ...A], ["13:00", ...B]], "imported again with the first one at 9:30: it keeps its notes, file and name");
+    await p.undo(); eq(await look(), [["09:00", ...A], ["13:00", ...B]], "Undo puts it back");
+    await imp(p, VE("a", "1300", "1350", "Lecture A"), VE("b", "0900", "0950", "Lecture B")); eq(await look(), [["09:00", ...B], ["13:00", ...A]], "two that swap times each keep their own");
+    await p.done();
+  }
+  { // not surely the event's: left where it is
+    const M = {id: "m1", kind: "Lecture", days: [2], start: "10:00", end: "11:00", where: ""}, tu = Object.assign({}, wk, {id: "tu", title: "BIO 101", repeat: {days: [2], every: 1, until: "2026-12-08"}});
+    const lab = (id, x) => Object.assign({id, title: "BIO 101 " + id, label: "Lab", courseId: "c1", date: "2026-10-09", start: "14:00", end: "15:00"}, x);
+    const p = await open("2026-10-14T15:00:00", {courses: [C1(Object.assign({meetings: [M]}, term))], events: [tu, lab("l1"), lab("l2"), lab("l3", {date: "2026-10-07"}), lab("l4", {date: "2026-10-08"}), Object.assign({}, wk, {exdates: ["2026-10-12"]})],
+      notes: [N("n1", "2026-10-06|10:00|Lecture"), N("n2", "2026-10-09|14:00|Lab"), N("n3", "2026-10-07|14:00|Lab"), N("n4", "2026-10-08|14:00|Lab"), N("n5", "2026-10-12|10:00|Lecture"), N("n6", "2026-10-05|10:00|Office Hours")]});
+    const cls = id => p.item("notes", id).then(n => n.cls);
+    await edit(p, "tu", "2026-10-06", {start: "10:30", end: "11:30"}, true); eq(await cls("n1"), "2026-10-06|10:00|Lecture", "a class time of the course is at that time too: its notes stay");
+    await edit(p, "l1", "2026-10-09", {start: "14:30", end: "15:30"}); eq(await cls("n2"), "2026-10-09|14:00|Lab", "two events at the same time: the notes stay with the one that's still there");
+    await edit(p, "l3", "2026-10-07", {date: "2026-10-08"}); eq([await cls("n3"), await cls("n4")], ["2026-10-07|14:00|Lab", "2026-10-08|14:00|Lab"], "moved to the time of another class: its notes don't land on that class's page");
+    await edit(p, "wk", "2026-10-05", {start: "10:15"}, true); eq([await cls("n5"), await cls("n6")], ["2026-10-12|10:00|Lecture", "2026-10-05|10:00|Office Hours"], "a deleted week's notes, and another kind of class's, stay as they are");
+    await p.done();
+  }
+
   { // Which term's dates a course uses
     const M = {id: "m2", kind: "Lecture", days: [2, 4], start: "13:00", end: "14:15"};
     const p = await open("2027-01-20T15:00:00", {courses: [C1({classDates: {from: "2026-08-31", until: "2026-12-11"}}), {id: "old", name: "History", code: "HIST 1", created: day("2026-09-02"), meetings: []}, {id: "spr", name: "Chemistry", code: "CHEM 201", created: day("2027-01-08"), meetings: [M]}],
       tasks: [T("h1", "Homework 1", "2027-01-19", {courseId: "spr"}), T("h2", "Homework 2", "2027-01-26", {courseId: "spr"}), T("o1", "Essay", "2026-12-08", {courseId: "old"})]});
     const r = await p.evaluate(() => { const S = window.__sbSync.state, f = window.SBCLS.overOf("2027-01-20"); return {spr: window.SBCLS.termOf(S.courses.spr).from, first: window.SBCLS.classesOf(S.courses.spr)[0].date, hist: window.SBCLS.endOf(S.courses.old).until, over: ["h1", "o1"].map(i => !!f(S.tasks[i])), ended: f.ended.map(c => c.id).sort()}; });
     eq(r, {spr: "2027-01-08", first: "2027-01-12", hist: "2026-12-11", over: [false, true], ended: ["c1", "old"]}, "the new course starts its own term and its overdue work still counts; last term's course with no dates shares its term and has ended");
+    await p.done();
+  }
+  { // a spring course added in the fall, its classes from the calendar
+    const at = (id, from, until) => ({id: "e" + id, title: "Lecture", label: "Lecture", courseId: id, date: from, start: "13:00", end: "14:15", repeat: {days: [2], every: 1, until}});
+    const p = await open("2026-11-20T15:00:00", {courses: [C1({classDates: {from: "2026-08-31", until: "2026-12-11"}}), {id: "spr", name: "Chemistry", code: "CHEM 201", created: day("2026-11-10"), meetings: []}, {id: "now", name: "History", code: "HIST 1", created: day("2026-09-02"), meetings: []}],
+      events: [at("spr", "2027-01-12", ""), at("now", "2026-09-08", "2026-12-15")]});
+    const r = await p.evaluate(() => { const c = window.__sbSync.state.courses, S = window.SBCLS; return {spr: S.classesOf(c.spr)[0] && S.classesOf(c.spr)[0].date, over: ["spr", "now"].map(i => S.endOf(c[i]).set)}; });
+    eq(r, {spr: "2027-01-12", over: [false, true]}, "a spring course added in November, whose weekly class starts in January, doesn't end with the fall term; a fall course still shares it");
     await p.done();
   }
   eq(errs, [], "no errors on the page");
