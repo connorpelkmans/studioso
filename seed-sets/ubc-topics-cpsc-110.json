@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CPSC 110",
+  "course_name": "Computation, Programs, and Programming",
+  "topic": "expressions-functions-how-to-design",
+  "source_url": "https://cs110.students.cs.ubc.ca/admin/syllabus.html",
+  "name": "CPSC 110 Expressions, Functions and the Design Recipe",
+  "look": {
+   "color": "#EA580C",
+   "icon": "code"
+  },
+  "cards": [
+   {
+    "front": "In what order does BSL evaluate (+ (* 2 3) (- 10 4))?",
+    "back": "Operands first, left to right: (* 2 3) becomes 6 and (- 10 4) becomes 6. Then + is applied, giving 12."
+   },
+   {
+    "front": "What is the difference between an expression, a value and a primitive?",
+    "back": "An expression is code that can be evaluated, such as (+ 1 2). A value is a finished result, such as 3. A primitive is a built-in operation, such as +."
+   },
+   {
+    "front": "What does (define SIZE 20) do, and why use constants?",
+    "back": "It names the value 20. Constants give a number a meaning and a single place to change it."
+   },
+   {
+    "front": "Step through (double (+ 1 2)) for (define (double n) (* 2 n)).",
+    "back": "(double 3), then (* 2 3), then 6. Operands are reduced to values first, and then the call is replaced by the body with each parameter replaced by its argument."
+   },
+   {
+    "front": "How does cond evaluate?",
+    "back": "It tries each question in order and evaluates the answer of the first one that is true. Later questions are never evaluated. If none is true and there is no else, it is an error."
+   },
+   {
+    "front": "What does (if (> 3 2) \"a\" (/ 1 0)) produce, and why is there no error?",
+    "back": "\"a\". An if evaluates only the branch it needs, so (/ 1 0) never runs."
+   },
+   {
+    "front": "What are the steps of the How to Design Functions recipe?",
+    "back": "Signature, purpose and stub; examples as check-expects; template and inventory; code the body; test and debug."
+   },
+   {
+    "front": "What does a signature tell you? Write one for a function that takes a String and a Natural and produces a Boolean.",
+    "back": "The types consumed and produced: ;; String Natural -> Boolean. It should use the most specific types that are correct."
+   },
+   {
+    "front": "What is a stub, and why write one?",
+    "back": "A function definition with the right name, parameters and a dummy result of the right type. It lets the tests run (and mostly fail) before the body exists, which checks that they are well formed."
+   },
+   {
+    "front": "Why write check-expects before the function body?",
+    "back": "They make you work out what the function should do in concrete cases, and they show how the result depends on the arguments. They test the finished code too."
+   },
+   {
+    "front": "How should you choose examples for a function with a boundary, such as \"taller than 100\"?",
+    "back": "Test below, at and above it: 99, 100 and 101. Mistakes such as > for >= only show at the boundary."
+   },
+   {
+    "front": "What do (and #false (/ 1 0)) and (or #true (/ 1 0)) do?",
+    "back": "They give #false and #true with no error. and stops at the first false, and or stops at the first true."
+   },
+   {
+    "front": "Write a function that checks whether an image is taller than it is wide.",
+    "back": "(define (tall? img) (> (image-height img) (image-width img))). Its signature is Image -> Boolean. There is no need for (if … #true #false)."
+   },
+   {
+    "front": "What is wrong with (if (= x 0) #true #false)?",
+    "back": "It is redundant. (= x 0) already produces a Boolean, so use it directly."
+   },
+   {
+    "front": "What does (string-append \"a\" 5) do?",
+    "back": "It is an error, because string-append needs strings. Use (string-append \"a\" (number->string 5))."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CPSC 110",
+  "course_name": "Computation, Programs, and Programming",
+  "topic": "data-definitions-compound-data",
+  "source_url": "https://cs110.students.cs.ubc.ca/admin/syllabus.html",
+  "name": "CPSC 110 Data Definitions, Structs and Itemizations",
+  "look": {
+   "color": "#EA580C",
+   "icon": "code"
+  },
+  "cards": [
+   {
+    "front": "What are the parts of a data definition in CPSC 110?",
+    "back": "A type comment, an interpretation, examples and a template for one-argument functions on that type, with the template rules used."
+   },
+   {
+    "front": "When do you use an interval, an enumeration and an itemization?",
+    "back": "Interval: numbers in a range, such as Integer[0, 10]. Enumeration: a fixed set of distinct values, such as \"red\", \"yellow\" or \"green\". Itemization: two or more subclasses, at least one of which is not a single distinct value."
+   },
+   {
+    "front": "What data would you use for a countdown that has not started, is running from 10 to 1, or is finished?",
+    "back": "An itemization: false, Natural[1, 10] or \"complete\"."
+   },
+   {
+    "front": "Why does the order of questions matter in an itemization's template?",
+    "back": "Each question must be safe for the values that can reach it. For example, check (false? c) and (number? c) before comparing with (< c 5), or a false causes an error."
+   },
+   {
+    "front": "What does (define-struct point (x y)) give you?",
+    "back": "A constructor make-point, selectors point-x and point-y, and a predicate point?."
+   },
+   {
+    "front": "What does (point-x (make-point 3 4)) produce? What about (point-x 3)?",
+    "back": "3 for the first. The second is an error, because a selector only accepts a value made by its own constructor."
+   },
+   {
+    "front": "What does the template for a compound type contain?",
+    "back": "All of its selectors, as in (… (movie-title m) (movie-year m)). A function on it can use any of them."
+   },
+   {
+    "front": "When should data be a struct?",
+    "back": "When two or more values naturally belong together, such as a player's name and score."
+   },
+   {
+    "front": "Define data for a hockey player with a first and last name.",
+    "back": "(define-struct player (fn ln)) with ;; Player is (make-player String String) and an interpretation: fn is the first name and ln the last name."
+   },
+   {
+    "front": "What is the reference rule in templates?",
+    "back": "When a field refers to another non-primitive type you defined, the template calls that type's function on it, as in (fn-for-ball (game-ball g)). This leads to a helper function."
+   },
+   {
+    "front": "Why should a function on a referenced type be a separate helper?",
+    "back": "Each function should do one task on one type. The code's structure then follows the data's, so a change in one data definition affects few functions."
+   },
+   {
+    "front": "How do you update one field of a struct in BSL?",
+    "back": "Make a new one, copying the rest: (make-point (+ (point-x p) 1) (point-y p)). Values are not changed in place."
+   },
+   {
+    "front": "What is the How to Design Worlds recipe for?",
+    "back": "Interactive programs. First analyse the domain: sketch, constants, changing information and big-bang options. Then build: constants, data definitions, main function and handlers."
+   },
+   {
+    "front": "What do on-tick, to-draw and on-key consume and produce?",
+    "back": "on-tick: WorldState -> WorldState. to-draw: WorldState -> Image. on-key: WorldState KeyEvent -> WorldState."
+   },
+   {
+    "front": "In a cat moving across the screen, what should be a constant and what should be state?",
+    "back": "Constants: width, height, speed, cat image and y-position. State: only what changes, the cat's x-position."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CPSC 110",
+  "course_name": "Computation, Programs, and Programming",
+  "topic": "lists-self-reference-recursion",
+  "source_url": "https://cs110.students.cs.ubc.ca/admin/syllabus.html",
+  "name": "CPSC 110 Lists, Self-Reference and Natural Recursion",
+  "look": {
+   "color": "#EA580C",
+   "icon": "code"
+  },
+  "cards": [
+   {
+    "front": "Write the data definition for a list of numbers.",
+    "back": "ListOfNumber is one of: empty, or (cons Number ListOfNumber). The second case refers to the type itself."
+   },
+   {
+    "front": "What makes a self-referential data definition well formed?",
+    "back": "At least one base case with no self-reference, and at least one case with a self-reference. Without a base case no finite example could be built."
+   },
+   {
+    "front": "Write the template for a function on ListOfNumber.",
+    "back": "(define (fn-for-lon lon) (cond [(empty? lon) (...)] [else (... (first lon) (fn-for-lon (rest lon)))])). The self-reference becomes a natural recursion."
+   },
+   {
+    "front": "Write sum, which adds the numbers in a list.",
+    "back": "(define (sum lon) (cond [(empty? lon) 0] [else (+ (first lon) (sum (rest lon)))]))."
+   },
+   {
+    "front": "How do you choose the base case value?",
+    "back": "Use the result for the empty list that also works when combined: 0 for sums and counts, 1 for products, #true for \"all\", #false for \"any\" and empty for lists."
+   },
+   {
+    "front": "What does \"trust the natural recursion\" mean?",
+    "back": "Assume the recursive call already gives the right answer for the rest of the list, and work out how to combine it with the first item."
+   },
+   {
+    "front": "Step through (sum (cons 3 (cons 4 empty))).",
+    "back": "(+ 3 (sum (cons 4 empty))), then (+ 3 (+ 4 (sum empty))), then (+ 3 (+ 4 0)), which is 7."
+   },
+   {
+    "front": "Write a function that doubles every number in a list.",
+    "back": "(define (double-all lon) (cond [(empty? lon) empty] [else (cons (* 2 (first lon)) (double-all (rest lon)))]))."
+   },
+   {
+    "front": "Write a function that checks whether a list contains \"UBC\".",
+    "back": "(define (has-ubc? los) (cond [(empty? los) #false] [else (or (string=? (first los) \"UBC\") (has-ubc? (rest los)))]))."
+   },
+   {
+    "front": "What happens if the recursive call uses lon instead of (rest lon)?",
+    "back": "It never ends. The argument does not get smaller, so the base case is never reached."
+   },
+   {
+    "front": "Why should tests for a list function include empty, and a list with at least two items?",
+    "back": "empty tests the base case. Two or more items test that the combination and recursion work, which a one-item list may not show."
+   },
+   {
+    "front": "What is the data definition for Natural, and how does its template recurse?",
+    "back": "Natural is one of: 0, or (add1 Natural). The template tests (zero? n) and recurses on (sub1 n)."
+   },
+   {
+    "front": "Write factorial using the Natural template.",
+    "back": "(define (fact n) (cond [(zero? n) 1] [else (* n (fact (sub1 n)))]))."
+   },
+   {
+    "front": "When do you need a helper function while working with a list?",
+    "back": "At a reference to another type, when the task needs different knowledge, or when you must operate on a list of arbitrary size, such as inserting into a sorted one."
+   },
+   {
+    "front": "How does insertion sort work with natural recursion?",
+    "back": "(sort-list (rest lon)) gives a sorted rest, and a helper inserts (first lon) in the right place: (insert (first lon) (sort-list (rest lon)))."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CPSC 110",
+  "course_name": "Computation, Programs, and Programming",
+  "topic": "trees-mutual-recursion-abstraction",
+  "source_url": "https://cs110.students.cs.ubc.ca/admin/syllabus.html",
+  "name": "CPSC 110 Trees, Mutual Recursion, Local and Abstraction",
+  "look": {
+   "color": "#EA580C",
+   "icon": "code"
+  },
+  "cards": [
+   {
+    "front": "What is the binary search tree invariant?",
+    "back": "At every node, all keys in the left subtree are smaller than its key and all keys in the right subtree are larger. This is not only about its immediate children."
+   },
+   {
+    "front": "Why is lookup in a balanced BST fast?",
+    "back": "Each comparison discards about half of what is left, so it takes about log₂ n steps. In a badly unbalanced tree it can take n."
+   },
+   {
+    "front": "Why does the template for a binary tree have two natural recursions?",
+    "back": "The data definition refers to itself twice, for the left and right subtrees. Each self-reference becomes a recursive call."
+   },
+   {
+    "front": "What is an arbitrary-arity tree, and what does its data definition need?",
+    "back": "A tree where a node can have any number of children, such as folders. It needs two types that refer to each other: Element and ListOfElement."
+   },
+   {
+    "front": "What is mutual recursion?",
+    "back": "Two functions that call each other, matching two data definitions that refer to each other, such as fn-for-element and fn-for-loe."
+   },
+   {
+    "front": "What does local do?",
+    "back": "It makes definitions that exist only inside its body. It is used for encapsulation, avoiding repeated computation, and helpers that use a function's parameters."
+   },
+   {
+    "front": "What does (local [(define a 1)] (+ a 10)) evaluate to if a is 5 outside?",
+    "back": "11. Inside the local, a means the nearest enclosing definition (lexical scoping). The outer a is still 5."
+   },
+   {
+    "front": "How can local speed up a function that calls the same recursion twice?",
+    "back": "Name the result once, as in (local [(define r (maxi (rest lon)))] …), and use the name. Without it, the work can double at each step and grow exponentially."
+   },
+   {
+    "front": "What is a higher-order function?",
+    "back": "One that consumes or produces a function, such as map or filter. It is available in the Intermediate Student Language."
+   },
+   {
+    "front": "What are the signatures of map, filter and foldr?",
+    "back": "map: (X -> Y) (listof X) -> (listof Y). filter: (X -> Boolean) (listof X) -> (listof X). foldr: (X Y -> Y) Y (listof X) -> Y."
+   },
+   {
+    "front": "What does (foldr + 0 (list 1 2 3)) compute?",
+    "back": "(+ 1 (+ 2 (+ 3 0))), which is 6. The function combines each item with the result for the rest, starting from the base at the right end."
+   },
+   {
+    "front": "Write a function that keeps the numbers over a threshold using filter.",
+    "back": "(define (only-bigger t lon) (local [(define (big? n) (> n t))] (filter big? lon))). The helper must be local, because it uses t."
+   },
+   {
+    "front": "How do you abstract two similar functions?",
+    "back": "Find where they differ, add a parameter for each difference, and replace the originals with calls to the new function. Then write its tests, purpose and signature."
+   },
+   {
+    "front": "What does (map (lambda (n) (* n n)) (list 1 2 3)) produce?",
+    "back": "(list 1 4 9). lambda makes a function without a name."
+   },
+   {
+    "front": "When is a built-in abstract function a poor fit?",
+    "back": "When the function should stop early, or its template does not match the abstraction. foldr visits every item of a list."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CPSC 110",
+  "course_name": "Computation, Programs, and Programming",
+  "topic": "generative-recursion-accumulators-graphs",
+  "source_url": "https://cs110.students.cs.ubc.ca/admin/syllabus.html",
+  "name": "CPSC 110 Generative Recursion, Search, Accumulators and Graphs",
+  "look": {
+   "color": "#EA580C",
+   "icon": "code"
+  },
+  "cards": [
+   {
+    "front": "How does generative recursion differ from structural recursion?",
+    "back": "Structural recursion follows the data definition, using (rest lon) or (sub1 n). Generative recursion makes a new problem at each step, as in quicksort or a fractal."
+   },
+   {
+    "front": "What must you show for a generative recursion?",
+    "back": "That it terminates. Give the base case, the reduction step, and an argument that repeating the reduction always reaches the base case."
+   },
+   {
+    "front": "Give a termination argument for a function that halves a number until it is below 1.",
+    "back": "Base case: n < 1. Reduction step: (/ n 2). For any positive n, repeated halving eventually gives a value below 1."
+   },
+   {
+    "front": "How does quicksort use generative recursion?",
+    "back": "Pick a pivot, split the rest into smaller and larger lists, sort each and append them with the pivot between. The new lists are generated, not simply the rest."
+   },
+   {
+    "front": "What is backtracking search?",
+    "back": "Trying each choice, following it as far as it can go, and going back to try the next when it fails. In CPSC 110 failure is usually signalled by false."
+   },
+   {
+    "front": "What are the parts of a backtracking search template for a puzzle such as Sudoku?",
+    "back": "An arbitrary-arity tree of boards, generative recursion to make the next boards, and a check for false to try the next choice."
+   },
+   {
+    "front": "How does pruning speed up Sudoku search?",
+    "back": "It generates only valid next boards and drops any that break a rule. This cuts off whole branches early."
+   },
+   {
+    "front": "What are the three kinds of accumulator in the course?",
+    "back": "Context preserving (such as the position in a list), result so far (such as a running total), and worklist (what is still to be visited)."
+   },
+   {
+    "front": "What are the steps for designing a function with an accumulator?",
+    "back": "Wrap the function in an outer one with a local inner function, add the accumulator parameter, state its type and invariant, then initialize, use and update it to keep the invariant true."
+   },
+   {
+    "front": "What is an accumulator invariant?",
+    "back": "A statement of what the accumulator always represents, such as \"rsf is the sum of the items of lon0 before lon\". It tells you how to initialize and update it."
+   },
+   {
+    "front": "What is tail recursion, and why does it matter?",
+    "back": "The recursive call is the last thing done, with nothing pending around it. The computation does not build up as it recurses, so it uses far less memory on long lists."
+   },
+   {
+    "front": "Rewrite sum to be tail recursive.",
+    "back": "(define (sum lon0) (local [(define (sum lon rsf) (cond [(empty? lon) rsf] [else (sum (rest lon) (+ rsf (first lon)))]))] (sum lon0 0)))."
+   },
+   {
+    "front": "Why does a tail-recursive tree traversal need a worklist accumulator?",
+    "back": "Each node has several children but only one tail call can be made. The worklist holds the nodes still to visit."
+   },
+   {
+    "front": "What does shared do, and what is it for?",
+    "back": "It lets names in its definitions refer to each other, so you can build cyclic data, such as a room whose exit leads back to itself."
+   },
+   {
+    "front": "How do you stop a graph traversal from looping forever?",
+    "back": "Keep an accumulator of the nodes visited, or on the current path, and do not go into a node that is already in it."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CPSC 110",
+  "course_name": "Computation, Programs, and Programming",
+  "topic": "midterm-review",
+  "source_url": "https://cs110.students.cs.ubc.ca/admin/syllabus.html",
+  "name": "CPSC 110 Midterm Review: Tracing, Templates and Lists",
+  "look": {
+   "color": "#EA580C",
+   "icon": "code"
+  },
+  "cards": [
+   {
+    "front": "What does (substring \"abcdef\" 2 4) produce?",
+    "back": "\"cd\". Positions start at 0, the start is included and the end is not."
+   },
+   {
+    "front": "What does (cond [(> 5 10) \"a\"] [(> 5 3) \"b\"] [(> 5 1) \"c\"] [else \"d\"]) produce?",
+    "back": "\"b\". The first true question wins, so the third is never tried."
+   },
+   {
+    "front": "Given (define (f x) (* x x)), what is the first step in evaluating (f (f 2))?",
+    "back": "Evaluate the inner call: (f 2) becomes (* 2 2). The outer call must wait until its operand is a value."
+   },
+   {
+    "front": "What is the difference between (cons 1 (cons 2 empty)) and (list 1 2)?",
+    "back": "None in value. list is shorter notation for the same nested conses."
+   },
+   {
+    "front": "What do (cons (list 1) (list 2)) and (append (list 1) (list 2)) produce?",
+    "back": "(list (list 1) 2) and (list 1 2). cons adds one item to the front, and append joins two lists."
+   },
+   {
+    "front": "What does (first (rest (list \"a\" \"b\" \"c\"))) produce? What about (rest (list \"a\"))?",
+    "back": "\"b\", and empty. first gives an item, and rest always gives a list."
+   },
+   {
+    "front": "A letter grade is \"A\", \"B\" or \"C\". Which form of data is it, and what template questions would you use?",
+    "back": "An enumeration. Use (string=? lg \"A\") and (string=? lg \"B\"), with else or a third question for \"C\"."
+   },
+   {
+    "front": "A seat number runs from 1 to 32. Write the type.",
+    "back": ";; SeatNum is Natural[1, 32]. Square brackets include the ends, and round brackets leave them out."
+   },
+   {
+    "front": "A train is at a station (a String) or moving at a speed (a Number). Write the data definition's type comment.",
+    "back": ";; Train is one of: - String, - Number. It is an itemization. The interpretation says that a string is the station's name and a number is the speed."
+   },
+   {
+    "front": "How many check-expects does a function on an itemization with 3 cases need at least?",
+    "back": "3, one for each case, plus the boundaries of any interval."
+   },
+   {
+    "front": "A function on a list of students should call student-name directly on (first los). Why might a marker object?",
+    "back": "(first los) is a Student, a different type. The reference rule says to use a helper for it, though a single simple selector is often accepted."
+   },
+   {
+    "front": "Write count-long, which counts strings longer than 5 characters.",
+    "back": "(define (count-long los) (cond [(empty? los) 0] [else (if (> (string-length (first los)) 5) (+ 1 (count-long (rest los))) (count-long (rest los)))]))."
+   },
+   {
+    "front": "Find the bug: (define (len l) (cond [(empty? l) 1] [else (+ 1 (len (rest l)))])).",
+    "back": "The base case should be 0. As written, every answer is 1 too big, and (len empty) gives 1."
+   },
+   {
+    "front": "In a big-bang program, the ball never moves. Which handler do you check first, and for what?",
+    "back": "The on-tick handler. Check that it is listed in big-bang and returns a changed world state, such as (+ x SPEED), rather than the same one."
+   },
+   {
+    "front": "Why should to-draw use only the world state and constants?",
+    "back": "It must produce the picture for any given state. Anything it needs that changes over time belongs in the state."
+   }
+  ]
+ }
+]

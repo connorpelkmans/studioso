@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 100",
+  "course_name": "Differential Calculus with Applications",
+  "topic": "limits-continuity",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/mathv",
+  "name": "MATH 100 Limits and Continuity Practice",
+  "look": {
+   "color": "#3B6FE0",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "Find lim x→3 of (x² − 9)/(x − 3).",
+    "back": "6. Factor the top as (x − 3)(x + 3) and cancel, leaving x + 3, which tends to 6. The function is undefined at x = 3, but a limit only depends on values near 3."
+   },
+   {
+    "front": "Find lim x→0 of (√(x + 4) − 2)/x.",
+    "back": "1/4. Multiply top and bottom by the conjugate √(x + 4) + 2. The top becomes x, which cancels, leaving 1/(√(x + 4) + 2) → 1/4."
+   },
+   {
+    "front": "Find lim x→0 of sin(5x)/(3x).",
+    "back": "5/3. Write it as (5/3)·sin(5x)/(5x). As x → 0, 5x → 0 too, so sin(5x)/(5x) → 1."
+   },
+   {
+    "front": "Find lim x→0 of (1 − cos x)/x².",
+    "back": "1/2. Multiply by (1 + cos x)/(1 + cos x) to get (sin x/x)²·1/(1 + cos x), which tends to 1·1/2."
+   },
+   {
+    "front": "What must be true about one-sided limits for lim x→a of f(x) to exist?",
+    "back": "The left and right limits must both exist as finite numbers and be equal. If they differ, the two-sided limit does not exist, whatever f(a) is."
+   },
+   {
+    "front": "Does lim x→0 of |x|/x exist?",
+    "back": "No. For x > 0 the quotient is 1 and for x < 0 it is −1. The one-sided limits differ, so the two-sided limit does not exist."
+   },
+   {
+    "front": "Find the constant c that makes f continuous at x = 2, where f(x) = cx + 1 for x ≤ 2 and f(x) = x² + 3 for x > 2.",
+    "back": "c = 3. The left value is 2c + 1 and the right limit is 7. Setting 2c + 1 = 7 gives c = 3."
+   },
+   {
+    "front": "How do removable, jump and infinite discontinuities differ?",
+    "back": "Removable: the limit exists but does not equal f(a), or f(a) is undefined. Jump: the one-sided limits are finite but different. Infinite: at least one one-sided limit is ±∞, giving a vertical asymptote."
+   },
+   {
+    "front": "Find lim x→−∞ of √(4x² + 1)/x.",
+    "back": "−2. For negative x, √(x²) = |x| = −x, so √(4x² + 1) = −x√(4 + 1/x²). Dividing by x gives −√(4 + 1/x²) → −2. Forgetting |x| gives the wrong sign."
+   },
+   {
+    "front": "Find lim x→∞ of (√(x² + 6x) − x).",
+    "back": "3. Multiply by the conjugate to get 6x/(√(x² + 6x) + x). Divide top and bottom by x: 6/(√(1 + 6/x) + 1) → 6/2 = 3."
+   },
+   {
+    "front": "What are the horizontal and vertical asymptotes of y = (2x² − 8)/(x² − x − 2)?",
+    "back": "Horizontal: y = 2. Vertical: x = −1 only. The function factors as 2(x − 2)(x + 2)/((x − 2)(x + 1)), so x = 2 is a removable hole, not an asymptote."
+   },
+   {
+    "front": "Order these by how fast they grow as x → ∞: x¹⁰, ln x, eˣ, √x.",
+    "back": "ln x, √x, x¹⁰, eˣ (slowest to fastest). Every positive power beats ln x eventually, and eˣ beats every power."
+   },
+   {
+    "front": "Use the Intermediate Value Theorem to show x³ + x = 5 has a solution between 1 and 2.",
+    "back": "Let f(x) = x³ + x − 5. It is a polynomial, so it is continuous. f(1) = −3 < 0 and f(2) = 5 > 0, so f must equal 0 somewhere in (1, 2)."
+   },
+   {
+    "front": "Why can't the Intermediate Value Theorem be used on f(x) = 1/x over [−1, 1]?",
+    "back": "The theorem needs f to be continuous on the whole closed interval, and 1/x is undefined at 0. Here f(−1) = −1 and f(1) = 1, yet f never equals 0."
+   },
+   {
+    "front": "Near x = 0 and for very large x, what simpler function does f(x) = x + x³ behave like?",
+    "back": "Near 0, f(x) ≈ x because x³ is much smaller than x. For large |x|, f(x) ≈ x³ because the higher power dominates. This asymptotic reasoning is a quick way to sketch."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 100",
+  "course_name": "Differential Calculus with Applications",
+  "topic": "derivative-rules",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/mathv",
+  "name": "MATH 100 Derivative Rules: Chain, Implicit and Logarithmic Differentiation",
+  "look": {
+   "color": "#3B6FE0",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "Use the limit definition to find f′(x) for f(x) = x².",
+    "back": "f′(x) = 2x. The quotient ((x + h)² − x²)/h = (2xh + h²)/h = 2x + h, which tends to 2x as h → 0."
+   },
+   {
+    "front": "Differentiate f(x) = x³ sin x.",
+    "back": "f′(x) = 3x² sin x + x³ cos x, by the product rule. A common mistake is multiplying the two derivatives to get 3x² cos x."
+   },
+   {
+    "front": "Differentiate f(x) = (x² + 1)/(x − 1) and simplify.",
+    "back": "f′(x) = (x² − 2x − 1)/(x − 1)². The quotient rule gives (2x(x − 1) − (x² + 1))/(x − 1)²."
+   },
+   {
+    "front": "Differentiate f(x) = sin²(3x).",
+    "back": "f′(x) = 6 sin(3x) cos(3x), which is also 3 sin(6x). Apply the chain rule twice: 2 sin(3x)·cos(3x)·3."
+   },
+   {
+    "front": "Differentiate f(x) = ln(cos x).",
+    "back": "f′(x) = −tan x. The chain rule gives (1/cos x)·(−sin x)."
+   },
+   {
+    "front": "Differentiate f(x) = √(1 + e^(2x)).",
+    "back": "f′(x) = e^(2x)/√(1 + e^(2x)). The chain rule gives (1/2)(1 + e^(2x))^(−1/2)·2e^(2x), and the 2s cancel."
+   },
+   {
+    "front": "What is the difference between the derivatives of x³ and 3ˣ?",
+    "back": "d/dx x³ = 3x² (power rule: variable base, constant exponent). d/dx 3ˣ = 3ˣ ln 3 (exponential rule: constant base, variable exponent). The power rule never applies when x is in the exponent."
+   },
+   {
+    "front": "Find dy/dx for x²y + y³ = 10.",
+    "back": "dy/dx = −2xy/(x² + 3y²). Differentiating gives 2xy + x²y′ + 3y²y′ = 0. Then collect the y′ terms and solve."
+   },
+   {
+    "front": "Find the tangent line to x² + xy + y² = 7 at (1, 2).",
+    "back": "y = 2 − (4/5)(x − 1). Differentiating gives 2x + y + xy′ + 2yy′ = 0, so y′ = −(2x + y)/(x + 2y) = −4/5 at (1, 2)."
+   },
+   {
+    "front": "Differentiate y = x^(sin x) for x > 0.",
+    "back": "y′ = x^(sin x)·(cos x·ln x + (sin x)/x). Take logs first: ln y = sin x·ln x, differentiate both sides, then multiply by y."
+   },
+   {
+    "front": "When is logarithmic differentiation the right tool?",
+    "back": "When the variable is in both the base and the exponent, as in xˣ, or when the function is a long product, quotient and power combination. Logs turn products into sums and powers into multiples."
+   },
+   {
+    "front": "Differentiate f(x) = arctan(x²).",
+    "back": "f′(x) = 2x/(1 + x⁴). Since d/du arctan u = 1/(1 + u²), use u = x² and multiply by 2x."
+   },
+   {
+    "front": "Show why d/dx arcsin x = 1/√(1 − x²).",
+    "back": "Let y = arcsin x, so sin y = x. Implicit differentiation gives cos y·y′ = 1. On [−π/2, π/2] cos y ≥ 0, so cos y = √(1 − sin²y) = √(1 − x²)."
+   },
+   {
+    "front": "If f(2) = 3, f′(2) = 4 and g(x) = f(x)/x, what is g′(2)?",
+    "back": "5/4. The quotient rule gives g′(x) = (x f′(x) − f(x))/x², so g′(2) = (2·4 − 3)/4 = 5/4."
+   },
+   {
+    "front": "If h(x) = f(x²) and f′(9) = 5, what is h′(3)?",
+    "back": "30. By the chain rule, h′(x) = f′(x²)·2x, so h′(3) = f′(9)·6 = 30. Note that f′ is evaluated at the inside value 9, not 3."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 100",
+  "course_name": "Differential Calculus with Applications",
+  "topic": "related-rates",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/mathv",
+  "name": "MATH 100 Related Rates and Differential Equations",
+  "look": {
+   "color": "#3B6FE0",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "What are the steps for solving a related rates problem?",
+    "back": "Draw and label a picture, name the variables, and write the given and wanted rates. Find an equation linking the variables, differentiate it with respect to time, and only then substitute the values at the instant."
+   },
+   {
+    "front": "Why must you differentiate before substituting numbers in related rates?",
+    "back": "Substituting first turns a changing quantity into a constant, so its derivative becomes 0 and its rate disappears. Only quantities that never change can be filled in early."
+   },
+   {
+    "front": "A 5 m ladder slides down a wall. Its foot moves away at 1 m/s. How fast is the top falling when the foot is 3 m from the wall?",
+    "back": "3/4 m/s. From x² + y² = 25, x·x′ + y·y′ = 0. At x = 3, y = 4, so y′ = −(3)(1)/4. The negative sign means the top is moving down."
+   },
+   {
+    "front": "A spherical balloon's volume grows at 100 cm³/s. How fast is the radius growing when r = 5 cm?",
+    "back": "1/π ≈ 0.32 cm/s. From V = (4/3)πr³, V′ = 4πr²r′, so 100 = 100π·r′."
+   },
+   {
+    "front": "A cone-shaped tank (point down) is 6 m tall with top radius 3 m. Water enters at 2 m³/min. How fast is the depth rising when h = 2 m?",
+    "back": "2/π ≈ 0.64 m/min. By similar triangles r = h/2, so V = πh³/12 and V′ = (πh²/4)h′. At h = 2, 2 = π·h′."
+   },
+   {
+    "front": "Two cars leave an intersection, one north at 60 km/h and one east at 80 km/h. How fast is the distance between them growing 1 hour later?",
+    "back": "100 km/h. After 1 hour x = 80, y = 60 and D = 100. From D·D′ = x·x′ + y·y′, D′ = (6400 + 3600)/100 = 100."
+   },
+   {
+    "front": "A 2 m tall person walks away from a 6 m lamp post at 1.5 m/s. How fast does their shadow lengthen?",
+    "back": "0.75 m/s. By similar triangles 6/(x + s) = 2/s, so s = x/2 and s′ = x′/2. The rate does not depend on how far away they are."
+   },
+   {
+    "front": "A camera 100 m from a launch pad tracks a rocket rising at 50 m/s. How fast is the camera angle increasing when the rocket is 100 m up?",
+    "back": "1/4 radian per second. From tan θ = y/100, sec²θ·θ′ = y′/100 = 1/2. At y = 100, θ = π/4 and sec²θ = 2, so θ′ = 1/4."
+   },
+   {
+    "front": "What is the general solution of dy/dt = ky?",
+    "back": "y = Ce^(kt), where C = y(0). If k > 0 the quantity grows exponentially, and if k < 0 it decays."
+   },
+   {
+    "front": "A population doubles every 3 hours. Write P(t) and find k in P′ = kP.",
+    "back": "P(t) = P₀·2^(t/3), and k = (ln 2)/3 ≈ 0.231 per hour. Doubling time and k are linked by k = ln 2/(doubling time)."
+   },
+   {
+    "front": "A sample decays to 80% of its mass in 10 days. What is its half-life?",
+    "back": "About 31.1 days. From e^(10k) = 0.8, k = ln(0.8)/10 ≈ −0.0223, and the half-life is ln 2/0.0223."
+   },
+   {
+    "front": "State Newton's law of cooling and its solution.",
+    "back": "dT/dt = −k(T − A), with A the surrounding temperature and k > 0. The solution is T(t) = A + (T₀ − A)e^(−kt), so the difference from A decays exponentially."
+   },
+   {
+    "front": "Coffee at 90°C cools to 60°C in 10 minutes in a 20°C room. When does it reach 40°C?",
+    "back": "About 22.4 minutes after the start. The difference falls from 70 to 40, so k = ln(70/40)/10 ≈ 0.0560. Then 20 = 70e^(−kt) gives t = ln(3.5)/k."
+   },
+   {
+    "front": "How do you find the steady states of dy/dt = f(y), and tell if one is stable?",
+    "back": "Solve f(y) = 0. A steady state is stable if f is positive just below it and negative just above it, so nearby solutions move toward it. If those signs are reversed, it is unstable."
+   },
+   {
+    "front": "For dy/dt = y(4 − y), which steady states are stable?",
+    "back": "y = 4 is stable and y = 0 is unstable. Between 0 and 4 the derivative is positive, so y rises toward 4. Above 4 it is negative, so y falls toward 4."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 100",
+  "course_name": "Differential Calculus with Applications",
+  "topic": "optimization-curve-sketching",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/mathv",
+  "name": "MATH 100 Optimization and Curve Sketching",
+  "look": {
+   "color": "#3B6FE0",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "How do you find the absolute maximum and minimum of a continuous function on [a, b]?",
+    "back": "Find every critical point inside (a, b), then compare the function's values at those points and at both endpoints. The largest is the maximum and the smallest is the minimum. Forgetting the endpoints is the usual mistake."
+   },
+   {
+    "front": "Find the absolute extrema of f(x) = x³ − 3x on [0, 2].",
+    "back": "Maximum 2 at x = 2, minimum −2 at x = 1. f′(x) = 3x² − 3 = 0 at x = 1 (x = −1 is outside). Compare f(0) = 0, f(1) = −2 and f(2) = 2."
+   },
+   {
+    "front": "If f′(c) = 0, must f have a local maximum or minimum at c?",
+    "back": "No. For f(x) = x³, f′(0) = 0 but f increases through 0. The derivative must change sign at c for there to be a local extremum."
+   },
+   {
+    "front": "What does the second derivative test say when f′(c) = 0 and f″(c) = 0?",
+    "back": "Nothing: it is inconclusive. x⁴ has a minimum at 0, −x⁴ has a maximum and x³ has neither, yet all have f′(0) = f″(0) = 0. Use the first derivative test instead."
+   },
+   {
+    "front": "Where is f(x) = xe^(−x) increasing, and what is its maximum value?",
+    "back": "Increasing on (−∞, 1), with maximum 1/e at x = 1. f′(x) = e^(−x)(1 − x), and e^(−x) is always positive, so the sign depends only on 1 − x."
+   },
+   {
+    "front": "Find the inflection points of f(x) = x⁴ − 6x².",
+    "back": "x = −1 and x = 1, where f = −5. f″(x) = 12x² − 12 = 12(x − 1)(x + 1), which changes sign at both. A zero of f″ only counts if the sign changes there."
+   },
+   {
+    "front": "A farmer has 200 m of fence for a rectangle beside a river (no fence on the river side). What is the largest area?",
+    "back": "5000 m². With width x on two sides, the length is 200 − 2x and A = 200x − 2x². A′ = 0 at x = 50, giving 50 m by 100 m."
+   },
+   {
+    "front": "A box with a square base and no lid must hold 32 cm³. What dimensions use the least material?",
+    "back": "Base 4 cm by 4 cm, height 2 cm. Surface area S = x² + 4xh with h = 32/x², so S = x² + 128/x. S′ = 2x − 128/x² = 0 gives x³ = 64."
+   },
+   {
+    "front": "What point on the line y = 2x + 5 is closest to the origin?",
+    "back": "(−2, 1). Minimize the squared distance D = x² + (2x + 5)². D′ = 10x + 20 = 0 gives x = −2. Squaring removes the root without moving the minimum."
+   },
+   {
+    "front": "Why can you minimize distance squared instead of distance?",
+    "back": "The square root is an increasing function, so the distance and its square are smallest at the same point. The squared version is easier to differentiate."
+   },
+   {
+    "front": "A cylindrical can must hold a fixed volume. What shape uses the least metal (with top and bottom)?",
+    "back": "Height equals diameter, h = 2r. With h = V/(πr²), S = 2πr² + 2V/r, and S′ = 0 gives V = 2πr³, so h = 2r."
+   },
+   {
+    "front": "How do you justify that a single critical point gives a global maximum on an open interval?",
+    "back": "Show that f′ is positive everywhere to its left and negative everywhere to its right. Then f rises up to that point and falls after it. Alternatively, show f″ < 0 on the whole interval."
+   },
+   {
+    "front": "List what to find when sketching y = f(x).",
+    "back": "Domain, intercepts, symmetry, asymptotes, intervals of increase and decrease, local extrema, concavity and inflection points. Then draw a curve that agrees with all of them."
+   },
+   {
+    "front": "For f(x) = x/(x² + 1), find the critical points and horizontal asymptote.",
+    "back": "Critical points at x = 1 (maximum 1/2) and x = −1 (minimum −1/2), and asymptote y = 0. f′(x) = (1 − x²)/(x² + 1)²."
+   },
+   {
+    "front": "What does f″ > 0 on an interval say about f and its tangent lines?",
+    "back": "f is concave up: its slope is increasing and the graph lies above its tangent lines on that interval. So a linear approximation there underestimates f."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 100",
+  "course_name": "Differential Calculus with Applications",
+  "topic": "taylor-polynomials-approximation",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/mathv",
+  "name": "MATH 100 Taylor Polynomials and Linear Approximation",
+  "look": {
+   "color": "#3B6FE0",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "What is the linear approximation of f near x = a?",
+    "back": "L(x) = f(a) + f′(a)(x − a). It is the tangent line at a, and it is only trustworthy when x is close to a."
+   },
+   {
+    "front": "Use a linear approximation to estimate √26.",
+    "back": "5.1. Take f(x) = √x at a = 25: f(25) = 5 and f′(25) = 1/10, so √26 ≈ 5 + 1/10. The true value is about 5.0990."
+   },
+   {
+    "front": "Is the linear estimate of √26 from a = 25 too big or too small, and why?",
+    "back": "Too big. √x is concave down (its second derivative is negative), so its graph lies below its tangent lines."
+   },
+   {
+    "front": "Estimate ln(1.1) with a linear and then a quadratic approximation at a = 1.",
+    "back": "Linear: 0.1. Quadratic: 0.1 − 0.1²/2 = 0.095. The true value is about 0.09531, so the quadratic is much closer."
+   },
+   {
+    "front": "Write the nth-degree Taylor polynomial of f about a.",
+    "back": "Tₙ(x) = f(a) + f′(a)(x − a) + f″(a)(x − a)²/2! + … + f⁽ⁿ⁾(a)(x − a)ⁿ/n!. It matches f and its first n derivatives at a."
+   },
+   {
+    "front": "What is the degree-4 Maclaurin polynomial of cos x?",
+    "back": "1 − x²/2 + x⁴/24. The odd-power terms are zero because the odd derivatives of cos x at 0 are ±sin 0 = 0."
+   },
+   {
+    "front": "What is the degree-5 Maclaurin polynomial of sin x?",
+    "back": "x − x³/6 + x⁵/120. Only odd powers appear because sin x is an odd function."
+   },
+   {
+    "front": "What is the degree-n Maclaurin polynomial of eˣ?",
+    "back": "1 + x + x²/2! + … + xⁿ/n!. Every derivative of eˣ is eˣ, which equals 1 at x = 0."
+   },
+   {
+    "front": "Find the degree-2 Taylor polynomial of f(x) = 1/x about a = 2.",
+    "back": "1/2 − (x − 2)/4 + (x − 2)²/8. Here f(2) = 1/2, f′(2) = −1/4 and f″(2) = 2/8 = 1/4, which is divided by 2!."
+   },
+   {
+    "front": "If T₃(x) = 4 − 2(x − 1) + 5(x − 1)³ is the Taylor polynomial of f about 1, find f″(1) and f‴(1).",
+    "back": "f″(1) = 0 and f‴(1) = 30. The coefficient of (x − 1)ⁿ is f⁽ⁿ⁾(1)/n!, there is no squared term, and 5·3! = 30."
+   },
+   {
+    "front": "State the Lagrange remainder for approximating f by Tₙ about a.",
+    "back": "f(x) − Tₙ(x) = f⁽ⁿ⁺¹⁾(c)(x − a)ⁿ⁺¹/(n + 1)! for some c strictly between a and x. You bound the error by bounding |f⁽ⁿ⁺¹⁾| on that interval."
+   },
+   {
+    "front": "Bound the error in approximating sin(0.1) by 0.1.",
+    "back": "At most 0.1³/6 ≈ 0.00017. Since T₁ = T₂ = x for sine, you can use the degree-2 remainder, |cos c|·|x|³/3! ≤ |x|³/6."
+   },
+   {
+    "front": "How can you use Maclaurin polynomials to find lim x→0 of (eˣ − 1 − x)/x²?",
+    "back": "The limit is 1/2. Near 0, eˣ = 1 + x + x²/2 + higher powers, so the numerator is x²/2 plus terms that vanish after dividing by x²."
+   },
+   {
+    "front": "How do you get the Maclaurin polynomial of e^(−x²) quickly?",
+    "back": "Substitute −x² for x in the polynomial for eˣ: 1 − x² + x⁴/2 − …. This is much faster than differentiating repeatedly."
+   },
+   {
+    "front": "Starting at x₀ = 2, do one step of Newton's method for x² − 5 = 0.",
+    "back": "x₁ = 2.25. Newton's method uses x₁ = x₀ − f(x₀)/f′(x₀) = 2 − (−1)/4. It is the root of the linear approximation at x₀, and √5 ≈ 2.2361."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 100",
+  "course_name": "Differential Calculus with Applications",
+  "topic": "midterm-review",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/mathv",
+  "name": "MATH 100 Midterm Review: Limits, Derivatives and Exponential Models",
+  "look": {
+   "color": "#3B6FE0",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "Find lim x→2 of (x³ − 8)/(x − 2).",
+    "back": "12. Factor x³ − 8 = (x − 2)(x² + 2x + 4) and cancel. You can also recognize it as the derivative of x³ at x = 2, which is 3·2²."
+   },
+   {
+    "front": "Find lim x→∞ of (3eˣ + x)/(2eˣ − 5).",
+    "back": "3/2. Divide top and bottom by eˣ, the dominant term. x/eˣ and 5/eˣ both tend to 0."
+   },
+   {
+    "front": "Find lim x→1⁺ of (x + 2)/(1 − x).",
+    "back": "−∞. As x approaches 1 from the right, the top tends to 3 while the bottom is negative and tends to 0."
+   },
+   {
+    "front": "Which limit is f′(4) for f(x) = √x, and what is its value?",
+    "back": "lim h→0 of (√(4 + h) − 2)/h = 1/4. This matches f′(x) = 1/(2√x) at x = 4."
+   },
+   {
+    "front": "Is f(x) = |x − 2| differentiable at x = 2?",
+    "back": "No. It is continuous there, but the slope is −1 on the left and 1 on the right, so the derivative's limit does not exist. The graph has a corner."
+   },
+   {
+    "front": "Find a and b so that f(x) = ax + b for x < 1 and x² for x ≥ 1 is differentiable at x = 1.",
+    "back": "a = 2 and b = −1. The slopes must match, so a = 2·1 = 2. Continuity needs a + b = 1."
+   },
+   {
+    "front": "Differentiate f(x) = e^(x²)·cos x.",
+    "back": "f′(x) = e^(x²)(2x cos x − sin x). Use the product rule, with the chain rule for e^(x²)."
+   },
+   {
+    "front": "Differentiate f(x) = ln((x² + 1)/(x + 3)³) the fast way.",
+    "back": "f′(x) = 2x/(x² + 1) − 3/(x + 3). Use log rules first: f = ln(x² + 1) − 3 ln(x + 3)."
+   },
+   {
+    "front": "Where is the tangent line to y = x³ − 12x + 1 horizontal?",
+    "back": "At (2, −15) and (−2, 17). Set y′ = 3x² − 12 = 0, so x = ±2, then find each y-value."
+   },
+   {
+    "front": "Find the tangent line to y = eˣ that passes through the origin.",
+    "back": "y = ex. At x = a the tangent is y = eᵃ + eᵃ(x − a). Putting in (0, 0) gives 1 − a = 0, so a = 1."
+   },
+   {
+    "front": "If s(t) = t³ − 6t² + 9t is position in metres, when is the particle at rest?",
+    "back": "At t = 1 and t = 3 seconds. Velocity is s′(t) = 3t² − 12t + 9 = 3(t − 1)(t − 3)."
+   },
+   {
+    "front": "For s(t) = t³ − 6t² + 9t, is the particle speeding up or slowing down at t = 1.5?",
+    "back": "Speeding up. v(1.5) = −2.25 and a(1.5) = 6(1.5) − 12 = −3. Velocity and acceleration have the same sign, so the speed is increasing."
+   },
+   {
+    "front": "Find dy/dx at (0, 1) for eʸ + xy = e.",
+    "back": "−1/e. Differentiating gives eʸy′ + y + xy′ = 0, so y′ = −y/(eʸ + x). At (0, 1) this is −1/e."
+   },
+   {
+    "front": "Bacteria grow from 500 to 2000 in 4 hours at a rate proportional to the population. How many are there after 6 hours?",
+    "back": "4000. The population quadrupled in 4 hours, so it doubles every 2 hours. Three doublings take 500 to 4000."
+   },
+   {
+    "front": "What is the inverse function rule for derivatives, and what is (f⁻¹)′(3) if f(1) = 3 and f′(1) = 4?",
+    "back": "(f⁻¹)′(b) = 1/f′(f⁻¹(b)). Since f⁻¹(3) = 1, the answer is 1/f′(1) = 1/4."
+   }
+  ]
+ }
+]

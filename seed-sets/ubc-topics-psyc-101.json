@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 101",
+  "course_name": "Introduction to Biological and Cognitive Psychology",
+  "topic": "research-methods-statistics",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/psycv",
+  "name": "PSYC 101 Research Methods and Statistics",
+  "look": {
+   "color": "#9A4FD1",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What makes a study a true experiment?",
+    "back": "The researcher manipulates an independent variable and randomly assigns participants to conditions. That is what allows cause-and-effect conclusions."
+   },
+   {
+    "front": "A study gives one group caffeine and another a placebo, then tests memory. Name the independent and dependent variables.",
+    "back": "Independent: caffeine or placebo. Dependent: the memory score."
+   },
+   {
+    "front": "What is the difference between random sampling and random assignment?",
+    "back": "Random sampling chooses who is in the study, which helps you generalize. Random assignment decides who gets which condition, which helps you infer cause."
+   },
+   {
+    "front": "Ice cream sales and drownings are correlated. Why doesn't one cause the other?",
+    "back": "A third variable, hot weather, raises both. Correlation alone cannot rule out third variables or tell you the direction of cause."
+   },
+   {
+    "front": "What does a correlation of −0.8 mean, compared with +0.5?",
+    "back": "−0.8 is stronger, because strength is the absolute value. The negative sign means one variable falls as the other rises."
+   },
+   {
+    "front": "What is a confounding variable?",
+    "back": "Something that differs between the conditions along with the independent variable, so you cannot tell which caused the result."
+   },
+   {
+    "front": "What is an operational definition?",
+    "back": "A statement of exactly how a variable is measured or manipulated, such as \"stress = salivary cortisol level\". It lets others repeat the study."
+   },
+   {
+    "front": "How do reliability and validity differ?",
+    "back": "Reliability is consistency: you get the same result again. Validity is measuring what you claim to. A measure can be reliable without being valid."
+   },
+   {
+    "front": "What is a double-blind study, and what does it prevent?",
+    "back": "Neither participants nor the researchers dealing with them know who is in which condition. It guards against participants' expectations and experimenter bias."
+   },
+   {
+    "front": "What is the placebo effect?",
+    "back": "A real change caused by expecting a treatment to work, not by its active ingredient. A placebo group lets you subtract it."
+   },
+   {
+    "front": "When is the median better than the mean?",
+    "back": "When there are extreme scores or the data are skewed, as with incomes. A few very large values pull the mean but barely move the median."
+   },
+   {
+    "front": "What does the standard deviation tell you?",
+    "back": "How far scores typically fall from the mean. A small one means scores are clustered, and a large one means they are spread out."
+   },
+   {
+    "front": "What does p < .05 mean?",
+    "back": "If there were really no effect, results at least this extreme would happen less than 5% of the time. It is not the chance that the hypothesis is false, or a measure of how big the effect is."
+   },
+   {
+    "front": "What are the strengths and weaknesses of a case study?",
+    "back": "It gives rich detail about rare cases, such as unusual brain injuries. But one case may not generalize, and it cannot show cause."
+   },
+   {
+    "front": "What must researchers do to protect human participants?",
+    "back": "Get ethics board approval and informed consent, let people withdraw at any time, limit harm, protect confidentiality, and debrief, especially if there was deception."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 101",
+  "course_name": "Introduction to Biological and Cognitive Psychology",
+  "topic": "neurons-brain",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/psycv",
+  "name": "PSYC 101 Neurons, Neurotransmitters and the Brain",
+  "look": {
+   "color": "#9A4FD1",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What do dendrites, the axon and the myelin sheath do?",
+    "back": "Dendrites receive signals, the axon carries the action potential away from the cell body, and myelin insulates the axon and speeds the signal up."
+   },
+   {
+    "front": "What happens during an action potential?",
+    "back": "At threshold, sodium channels open and Na⁺ rushes in, making the inside positive (depolarization). Then potassium channels open and K⁺ leaves, restoring the negative charge."
+   },
+   {
+    "front": "What does the all-or-none principle mean?",
+    "back": "Once threshold is reached the neuron fires at full strength. A stronger stimulus does not make a bigger action potential, but it can raise the firing rate and recruit more neurons."
+   },
+   {
+    "front": "How does a signal cross a synapse?",
+    "back": "The action potential makes vesicles release neurotransmitter into the gap. It binds to receptors on the next neuron and makes it more or less likely to fire."
+   },
+   {
+    "front": "What are the ways a neurotransmitter is cleared from the synapse?",
+    "back": "Reuptake into the sending neuron, breakdown by enzymes, and diffusion away. SSRIs work by blocking the reuptake of serotonin."
+   },
+   {
+    "front": "What is the difference between an agonist and an antagonist?",
+    "back": "An agonist increases a neurotransmitter's effect, for example by mimicking it. An antagonist reduces it, for example by blocking its receptors."
+   },
+   {
+    "front": "Match dopamine, serotonin, GABA and acetylcholine with a main role.",
+    "back": "Dopamine: reward and movement. Serotonin: mood, sleep and appetite. GABA: the main inhibitory transmitter. Acetylcholine: muscle contraction, attention and memory."
+   },
+   {
+    "front": "How do the sympathetic and parasympathetic systems differ?",
+    "back": "The sympathetic system prepares the body for action, raising heart rate and slowing digestion. The parasympathetic system calms it and supports digestion."
+   },
+   {
+    "front": "What does each lobe of the cerebral cortex mainly do?",
+    "back": "Frontal: planning, decisions and movement. Parietal: touch and spatial sense. Temporal: hearing, language and recognition. Occipital: vision."
+   },
+   {
+    "front": "What do the hippocampus, amygdala and hypothalamus do?",
+    "back": "Hippocampus: forming new explicit memories. Amygdala: emotion, especially fear. Hypothalamus: hunger, thirst, temperature and hormone control."
+   },
+   {
+    "front": "What do the cerebellum and medulla do?",
+    "back": "Cerebellum: balance, coordination and timing of movement. Medulla: vital functions such as breathing and heartbeat."
+   },
+   {
+    "front": "How do Broca's and Wernicke's aphasia differ?",
+    "back": "Broca's: speech is slow and broken, but understanding is fairly good. Wernicke's: speech is fluent but makes little sense, and understanding is poor."
+   },
+   {
+    "front": "In a split-brain patient, what happens when a word is flashed only to the left visual field?",
+    "back": "It goes to the right hemisphere. The patient usually cannot say it, because speech is mostly in the left, but can pick out the object with the left hand."
+   },
+   {
+    "front": "How do EEG and fMRI differ?",
+    "back": "EEG measures electrical activity at the scalp, with excellent timing but poor location. fMRI tracks blood oxygen, with good location but slower timing."
+   },
+   {
+    "front": "What is neuroplasticity?",
+    "back": "The brain's ability to change its connections with experience, learning or injury. It is greatest in childhood but continues through life."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 101",
+  "course_name": "Introduction to Biological and Cognitive Psychology",
+  "topic": "sensation-perception",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/psycv",
+  "name": "PSYC 101 Sensation and Perception",
+  "look": {
+   "color": "#9A4FD1",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What is the difference between sensation and perception?",
+    "back": "Sensation is detecting physical energy with the sense organs. Perception is the brain organizing and interpreting it."
+   },
+   {
+    "front": "What is transduction?",
+    "back": "Turning physical energy into neural signals, as when photoreceptors respond to light or hair cells to vibration."
+   },
+   {
+    "front": "What is the absolute threshold?",
+    "back": "The smallest intensity a person detects 50% of the time."
+   },
+   {
+    "front": "State Weber's law.",
+    "back": "The just noticeable difference is a constant proportion of the original stimulus. If you notice 2 g added to 100 g, you need about 4 g added to 200 g."
+   },
+   {
+    "front": "What does signal detection theory add to the idea of a threshold?",
+    "back": "Detection depends on both sensitivity and the person's bias or criterion. It separates hits and false alarms, since an eager observer has more of both."
+   },
+   {
+    "front": "What is sensory adaptation?",
+    "back": "Becoming less sensitive to a constant stimulus, such as no longer smelling your own room. It frees attention for changes."
+   },
+   {
+    "front": "How do rods and cones differ?",
+    "back": "Rods work in dim light, give no colour and lie mostly in the periphery. Cones need bright light, give colour and fine detail, and are packed in the fovea."
+   },
+   {
+    "front": "Why is there a blind spot in each eye?",
+    "back": "The optic nerve leaves the eye there, so there are no photoreceptors. The brain fills in the gap."
+   },
+   {
+    "front": "How do the trichromatic and opponent-process theories explain colour vision?",
+    "back": "Trichromatic: three cone types respond best to short, medium and long wavelengths. Opponent-process: later cells code red-green, blue-yellow and black-white pairs, which explains afterimages. Both are right, at different stages."
+   },
+   {
+    "front": "What do the amplitude and frequency of a sound wave correspond to?",
+    "back": "Amplitude is heard as loudness and frequency as pitch."
+   },
+   {
+    "front": "How do bottom-up and top-down processing differ?",
+    "back": "Bottom-up builds a perception from sensory data. Top-down uses knowledge and expectations, as when you read a word with a missing letter."
+   },
+   {
+    "front": "Name three Gestalt grouping principles.",
+    "back": "Proximity (close items go together), similarity (alike items go together) and closure (we fill in gaps to see whole objects)."
+   },
+   {
+    "front": "What are binocular and monocular depth cues?",
+    "back": "Binocular cues need both eyes, such as retinal disparity and convergence. Monocular cues work with one, such as linear perspective, overlap and relative size."
+   },
+   {
+    "front": "What is perceptual constancy?",
+    "back": "Seeing an object as having the same size, shape or colour even though its image on the retina changes, like a door that still looks rectangular as it opens."
+   },
+   {
+    "front": "What is inattentional blindness?",
+    "back": "Failing to notice something fully visible because attention is elsewhere, as when people counting basketball passes miss a person in a gorilla suit."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 101",
+  "course_name": "Introduction to Biological and Cognitive Psychology",
+  "topic": "learning-conditioning",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/psycv",
+  "name": "PSYC 101 Learning: Classical and Operant Conditioning",
+  "look": {
+   "color": "#9A4FD1",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "In Pavlov's study, name the US, UR, CS and CR.",
+    "back": "US: food. UR: salivating to food. CS: the tone (or metronome) after pairing. CR: salivating to the tone."
+   },
+   {
+    "front": "What are acquisition, extinction and spontaneous recovery?",
+    "back": "Acquisition: the CS and US are paired and the response grows. Extinction: the CS alone weakens it. Spontaneous recovery: the response returns after a rest, showing it was not erased."
+   },
+   {
+    "front": "What is the difference between generalization and discrimination?",
+    "back": "Generalization: responding to stimuli similar to the CS. Discrimination: learning to respond to the CS but not to similar stimuli."
+   },
+   {
+    "front": "What did Watson and Rayner's Little Albert study claim to show?",
+    "back": "That fear can be classically conditioned. A white rat paired with a loud noise came to cause fear, which spread to similar furry things. It would not be ethical today."
+   },
+   {
+    "front": "Why is taste aversion unusual?",
+    "back": "It can form after one pairing, even with hours between the taste and the illness, and it links illness with taste more easily than with lights or sounds. This shows biological preparedness."
+   },
+   {
+    "front": "How do classical and operant conditioning differ?",
+    "back": "Classical links two stimuli and involves automatic responses. Operant links a voluntary behaviour with its consequence."
+   },
+   {
+    "front": "What do \"positive\" and \"negative\" mean in operant conditioning?",
+    "back": "Positive means something is added, and negative means something is removed. They do not mean good and bad."
+   },
+   {
+    "front": "A car stops beeping when you fasten your seatbelt. What kind of learning is this?",
+    "back": "Negative reinforcement. Removing the unpleasant sound makes the behaviour more likely."
+   },
+   {
+    "front": "A teenager loses phone privileges for breaking curfew. What is this called?",
+    "back": "Negative punishment. Something wanted is taken away to make the behaviour less likely."
+   },
+   {
+    "front": "Compare the four intermittent reinforcement schedules with an example of each.",
+    "back": "Fixed ratio: a free coffee after 10. Variable ratio: slot machines. Fixed interval: weekly pay. Variable interval: checking for messages."
+   },
+   {
+    "front": "Which schedule gives the highest, steadiest responding that is hardest to extinguish?",
+    "back": "Variable ratio. The next reward could always be one response away, which helps explain gambling."
+   },
+   {
+    "front": "What is shaping?",
+    "back": "Reinforcing closer and closer steps toward a target behaviour. It is used for behaviours that would never appear complete on their own."
+   },
+   {
+    "front": "What is the difference between primary and secondary reinforcers?",
+    "back": "Primary reinforcers satisfy biological needs, such as food. Secondary ones, such as money, gain value by being linked with others."
+   },
+   {
+    "front": "What did Bandura's Bobo doll study show?",
+    "back": "Children copied an adult's aggression after only watching. Learning can happen by observation, without being reinforced directly."
+   },
+   {
+    "front": "What is latent learning, and who showed it?",
+    "back": "Learning that stays hidden until there is a reason to use it. Tolman's rats explored a maze without reward, then ran it quickly once food appeared, which suggested a cognitive map."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 101",
+  "course_name": "Introduction to Biological and Cognitive Psychology",
+  "topic": "memory-cognition-consciousness",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/psycv",
+  "name": "PSYC 101 Memory, Thinking and Consciousness",
+  "look": {
+   "color": "#9A4FD1",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What are the three processes of memory?",
+    "back": "Encoding (getting information in), storage (keeping it) and retrieval (getting it back out)."
+   },
+   {
+    "front": "Compare sensory, short-term and long-term memory.",
+    "back": "Sensory: huge capacity, lasts up to a few seconds. Short-term: a few items for about 20 to 30 seconds without rehearsal. Long-term: nearly unlimited, can last a lifetime."
+   },
+   {
+    "front": "How does working memory differ from short-term memory?",
+    "back": "Working memory also manipulates information, not just holds it. Baddeley's model has a phonological loop, a visuospatial sketchpad, an episodic buffer and a central executive."
+   },
+   {
+    "front": "What is chunking?",
+    "back": "Grouping items into meaningful units, which gets more into short-term memory. FBICIA is easier as FBI-CIA."
+   },
+   {
+    "front": "What is the levels-of-processing effect?",
+    "back": "Thinking about meaning (deep processing) produces better memory than attending to looks or sound (shallow processing)."
+   },
+   {
+    "front": "What study habits does memory research support?",
+    "back": "Spacing sessions out, testing yourself instead of rereading, and connecting ideas to meaning and to what you know."
+   },
+   {
+    "front": "How do explicit and implicit memory differ?",
+    "back": "Explicit memory is conscious: facts (semantic) and events (episodic). Implicit memory shows in performance without conscious recall, such as skills, priming and conditioning."
+   },
+   {
+    "front": "What did patient H.M. teach us about memory?",
+    "back": "After his hippocampi and nearby areas were removed, he could not form new explicit memories but could still learn skills. Different kinds of memory depend on different brain systems."
+   },
+   {
+    "front": "How do anterograde and retrograde amnesia differ?",
+    "back": "Anterograde: unable to form new memories after the injury. Retrograde: loss of memories from before it."
+   },
+   {
+    "front": "What is the difference between proactive and retroactive interference?",
+    "back": "Proactive: old learning gets in the way of new. Retroactive: new learning gets in the way of old."
+   },
+   {
+    "front": "What did Loftus's car-crash studies show?",
+    "back": "Memory is reconstructed and can be changed by wording. People asked how fast cars were going when they \"smashed\" gave higher speeds than with \"hit\", and more later recalled broken glass that was not there."
+   },
+   {
+    "front": "How do the availability and representativeness heuristics differ?",
+    "back": "Availability: judging how likely something is by how easily examples come to mind. Representativeness: judging by how well it matches a stereotype, often ignoring base rates."
+   },
+   {
+    "front": "What is confirmation bias?",
+    "back": "Looking for and favouring evidence that supports what you already believe, and discounting evidence that does not."
+   },
+   {
+    "front": "What happens in REM sleep?",
+    "back": "The brain is very active, the eyes move quickly, the muscles are nearly paralyzed and vivid dreams are common. REM periods get longer through the night."
+   },
+   {
+    "front": "How do stimulants, depressants and hallucinogens affect the nervous system?",
+    "back": "Stimulants (caffeine, cocaine) speed up activity. Depressants (alcohol, benzodiazepines) slow it. Hallucinogens (LSD, psilocybin) distort perception."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 101",
+  "course_name": "Introduction to Biological and Cognitive Psychology",
+  "topic": "final-review",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/psycv",
+  "name": "PSYC 101 Final Review: Applying Concepts to Examples",
+  "look": {
+   "color": "#9A4FD1",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "A researcher finds that students who sleep more get better grades. What can they conclude?",
+    "back": "Only that the two are related. It is correlational: grades might affect sleep, or a third variable such as stress might affect both."
+   },
+   {
+    "front": "Participants act the way they think the researcher wants. What is this, and how do you reduce it?",
+    "back": "Demand characteristics. Hide the hypothesis, use a blind design, and measure behaviour less obviously."
+   },
+   {
+    "front": "A drug blocks dopamine receptors. Is it an agonist or an antagonist?",
+    "back": "An antagonist. Many antipsychotic drugs work this way."
+   },
+   {
+    "front": "Someone's personality changes and they become impulsive after a head injury. Which lobe is probably damaged?",
+    "back": "The frontal lobe, as in the famous case of Phineas Gage. It supports planning, self-control and social judgment."
+   },
+   {
+    "front": "After a stroke a person cannot move their right hand. Where was the damage?",
+    "back": "In the left hemisphere's motor cortex, in the frontal lobe. Each hemisphere controls the opposite side of the body."
+   },
+   {
+    "front": "You stare at a green square, then look at white paper and see a reddish one. Which theory explains this?",
+    "back": "Opponent-process theory. The green response is fatigued, so its opposite dominates."
+   },
+   {
+    "front": "A cook stops noticing the smell of the kitchen. Is this habituation or sensory adaptation?",
+    "back": "Sensory adaptation: the receptors respond less to a constant stimulus. Habituation is a learned drop in response to a repeated harmless one."
+   },
+   {
+    "front": "A child bitten by a dog now fears all dogs. Name the US, CS and the process behind fearing all dogs.",
+    "back": "US: the bite. CS: the dog. The spread to other dogs is stimulus generalization."
+   },
+   {
+    "front": "A parent gives in to a child's tantrum and the tantrum stops. Who is reinforced, and how?",
+    "back": "Both. The child gets positive reinforcement (the treat), and the parent gets negative reinforcement (the noise ends). So both behaviours become more likely."
+   },
+   {
+    "front": "You take a painkiller and your headache goes away, so you take one sooner next time. What is this?",
+    "back": "Negative reinforcement. Removing the pain strengthens the behaviour."
+   },
+   {
+    "front": "You keep typing your old password. What kind of interference is this?",
+    "back": "Proactive. The old memory interferes with recalling the new one."
+   },
+   {
+    "front": "You recall more of a list's first and last words. What is this called, and why does it happen?",
+    "back": "The serial position effect. Early words get more rehearsal (primacy), and the last ones are still in short-term memory (recency)."
+   },
+   {
+    "front": "You remember more when tested in the room where you studied. What is this?",
+    "back": "Context-dependent memory, an example of encoding specificity: cues present at encoding help retrieval."
+   },
+   {
+    "front": "After news of a plane crash, people think flying is more dangerous than driving. Which heuristic is this?",
+    "back": "Availability. Vivid, recent examples come to mind easily, so the risk seems larger than the statistics show."
+   },
+   {
+    "front": "Someone can't see that a coin could be used as a screwdriver. What is this called?",
+    "back": "Functional fixedness: seeing an object only in its usual role."
+   }
+  ]
+ }
+]

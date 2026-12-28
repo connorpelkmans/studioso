@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 123",
+  "course_name": "Thermodynamics, Kinetics and Organic Chemistry",
+  "topic": "thermodynamics-first-law-enthalpy",
+  "source_url": "https://www.chem.ubc.ca/chemistry-123-thermodynamics-kinetics-and-organic-chemistry-2324-0",
+  "name": "CHEM 123 Thermodynamics: First Law, Heat, Work and Enthalpy",
+  "look": {
+   "color": "#65A30D",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "State the first law of thermodynamics, with the sign convention used in chemistry.",
+    "back": "ΔU = q + w. Heat into the system and work done on the system are positive."
+   },
+   {
+    "front": "What is the work when a gas expands against a constant external pressure?",
+    "back": "w = −P_ext·ΔV. Expansion (ΔV > 0) gives negative work, because the system pushes on the surroundings and loses energy."
+   },
+   {
+    "front": "A gas absorbs 500 J of heat and does 200 J of work. What is ΔU?",
+    "back": "+300 J. q = +500 J and w = −200 J."
+   },
+   {
+    "front": "A gas expands from 1.0 L to 3.0 L against 2.0 bar. What is w in joules?",
+    "back": "−400 J. w = −(2.0 bar)(2.0 L) = −4.0 L·bar, and 1 L·bar = 100 J."
+   },
+   {
+    "front": "What is a state function? Give examples and non-examples.",
+    "back": "A property that depends only on the current state, not the path. U, H, S, G, T and P are state functions. Heat and work are not."
+   },
+   {
+    "front": "For an ideal gas, what does internal energy depend on?",
+    "back": "Temperature only (for a fixed amount of gas). So ΔU = 0 for any isothermal process, and then q = −w."
+   },
+   {
+    "front": "Why is the work for a reversible isothermal expansion larger in size than for an irreversible one?",
+    "back": "In a reversible expansion the external pressure is only just below the gas pressure at every step, so the gas pushes against the most it can. Then w = −nRT ln(V₂/V₁)."
+   },
+   {
+    "front": "What is enthalpy, and when does ΔH equal the heat?",
+    "back": "H = U + PV. At constant pressure, with only PV work, ΔH = q_p. At constant volume the heat is ΔU instead."
+   },
+   {
+    "front": "How are Cp and Cv related for an ideal gas, and why is Cp larger?",
+    "back": "Cp = Cv + R per mole. At constant pressure some of the heat goes into expansion work, so more is needed for the same temperature rise."
+   },
+   {
+    "front": "How much heat warms 50.0 g of water by 10.0°C (c = 4.18 J/g·°C)?",
+    "back": "2090 J. q = mcΔT = (50.0)(4.18)(10.0)."
+   },
+   {
+    "front": "100 g of water at 80°C is mixed with 300 g at 20°C in an insulated cup. What is the final temperature?",
+    "back": "35°C. The heat lost equals the heat gained: 100(80 − T) = 300(T − 20)."
+   },
+   {
+    "front": "How does a bomb calorimeter differ from a coffee-cup calorimeter?",
+    "back": "A bomb calorimeter has constant volume, so it measures ΔU. A coffee cup is at constant pressure, so it measures ΔH."
+   },
+   {
+    "front": "State Hess's law.",
+    "back": "Enthalpy is a state function, so the ΔH of a reaction is the sum of the ΔH values of any steps that add up to it. Reversing a step changes its sign, and scaling a step scales its ΔH."
+   },
+   {
+    "front": "How do you find ΔH°rxn from standard enthalpies of formation?",
+    "back": "Sum of ΔH°f of products minus sum for reactants, each multiplied by its coefficient. An element in its standard state has ΔH°f = 0."
+   },
+   {
+    "front": "Given ΔH°f (kJ/mol) of CH₄ −75, CO₂ −394 and H₂O(l) −286, find ΔH° for burning methane.",
+    "back": "−891 kJ/mol. For CH₄ + 2O₂ → CO₂ + 2H₂O: (−394 + 2(−286)) − (−75) = −966 + 75."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 123",
+  "course_name": "Thermodynamics, Kinetics and Organic Chemistry",
+  "topic": "entropy-gibbs-equilibrium",
+  "source_url": "https://www.chem.ubc.ca/chemistry-123-thermodynamics-kinetics-and-organic-chemistry-2324-0",
+  "name": "CHEM 123 Entropy, Gibbs Free Energy and Equilibrium",
+  "look": {
+   "color": "#65A30D",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "State the second law of thermodynamics.",
+    "back": "For any spontaneous process, the entropy of the universe increases: ΔS_univ = ΔS_sys + ΔS_surr > 0. The system's own entropy can decrease if the surroundings' increases more."
+   },
+   {
+    "front": "State the third law of thermodynamics.",
+    "back": "The entropy of a perfect crystal at 0 K is zero. That gives entropy a true zero, so tables list absolute S° values, and elements do not have S° = 0 at 25°C."
+   },
+   {
+    "front": "Predict the sign of ΔS° for N₂(g) + 3H₂(g) → 2NH₃(g).",
+    "back": "Negative. Four moles of gas become two, and fewer gas particles means fewer ways to arrange them."
+   },
+   {
+    "front": "What is the entropy change of the surroundings at constant temperature and pressure?",
+    "back": "ΔS_surr = −ΔH_sys/T. An exothermic process heats the surroundings and raises their entropy, and this effect is larger at low T."
+   },
+   {
+    "front": "Define ΔG and say what its sign means.",
+    "back": "ΔG = ΔH − TΔS at constant temperature. At constant T and P, negative means spontaneous, positive means non-spontaneous (the reverse is spontaneous), and zero means equilibrium."
+   },
+   {
+    "front": "Which signs of ΔH and ΔS make a reaction spontaneous only at high temperature?",
+    "back": "Both positive. At high T the −TΔS term outweighs the positive ΔH. The crossover is at T = ΔH/ΔS."
+   },
+   {
+    "front": "A reaction has ΔH° = +50.0 kJ/mol and ΔS° = +125 J/mol·K. Above what temperature is it spontaneous (standard conditions)?",
+    "back": "400 K. T = ΔH°/ΔS° = 50 000/125. Convert kJ to J before dividing."
+   },
+   {
+    "front": "What is the difference between ΔG and ΔG°?",
+    "back": "ΔG° is for all species in their standard states and is fixed at a given T. ΔG applies to the actual conditions: ΔG = ΔG° + RT ln Q."
+   },
+   {
+    "front": "How are ΔG° and K related?",
+    "back": "ΔG° = −RT ln K. If K > 1, ΔG° is negative and products are favoured. If K < 1, ΔG° is positive."
+   },
+   {
+    "front": "Find K at 298 K for a reaction with ΔG° = −5.70 kJ/mol.",
+    "back": "About 10. ln K = 5700/(8.314 × 298) = 2.30. Each 5.7 kJ/mol at 298 K changes K by a factor of 10."
+   },
+   {
+    "front": "How do Q and K predict which way a reaction goes?",
+    "back": "If Q < K it goes forward (ΔG < 0). If Q > K it goes in reverse. If Q = K it is at equilibrium (ΔG = 0)."
+   },
+   {
+    "front": "What does a van't Hoff plot show?",
+    "back": "ln K against 1/T is a straight line with slope −ΔH°/R and intercept ΔS°/R. An exothermic reaction has a positive slope."
+   },
+   {
+    "front": "If a reaction is exothermic, how does heating it change K?",
+    "back": "K decreases. By the van't Hoff equation, or Le Châtelier's principle, heating shifts an exothermic equilibrium toward reactants."
+   },
+   {
+    "front": "Does a catalyst change ΔG° or K?",
+    "back": "No. It speeds up the forward and reverse reactions equally, so equilibrium is reached sooner but in the same position."
+   },
+   {
+    "front": "Does a negative ΔG mean the reaction is fast?",
+    "back": "No. ΔG says whether it can happen, not how quickly. Diamond turning to graphite has ΔG < 0 but is immeasurably slow because of its high activation energy."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 123",
+  "course_name": "Thermodynamics, Kinetics and Organic Chemistry",
+  "topic": "kinetics-rate-laws-mechanisms",
+  "source_url": "https://www.chem.ubc.ca/chemistry-123-thermodynamics-kinetics-and-organic-chemistry-2324-0",
+  "name": "CHEM 123 Kinetics: Rate Laws, Mechanisms and Arrhenius",
+  "look": {
+   "color": "#65A30D",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "Where does a rate law's exponent come from?",
+    "back": "From experiment. It equals the stoichiometric coefficient only when the reaction is a single elementary step."
+   },
+   {
+    "front": "Doubling [A] quadruples the rate and doubling [B] has no effect. What is the rate law?",
+    "back": "Rate = k[A]². The reaction is second order in A and zero order in B."
+   },
+   {
+    "front": "What are the units of k for zero-, first- and second-order reactions?",
+    "back": "M/s, 1/s and 1/(M·s). They make the rate come out in M/s."
+   },
+   {
+    "front": "Which plot is linear for zero-, first- and second-order reactions?",
+    "back": "[A] vs t (slope −k), ln[A] vs t (slope −k) and 1/[A] vs t (slope +k)."
+   },
+   {
+    "front": "What is special about a first-order half-life?",
+    "back": "t½ = ln 2/k, independent of concentration. For zero order it is [A]₀/(2k), and for second order it is 1/(k[A]₀)."
+   },
+   {
+    "front": "A first-order reaction has k = 0.0693 min⁻¹. How much of a 0.80 M sample is left after 30 min?",
+    "back": "0.10 M. The half-life is 0.693/0.0693 = 10 min, so 30 min is three half-lives."
+   },
+   {
+    "front": "What is the difference between an intermediate and a transition state?",
+    "back": "An intermediate is a real species made in one step and used in a later one, at an energy minimum. A transition state sits at an energy maximum and cannot be isolated."
+   },
+   {
+    "front": "How do you tell a catalyst from an intermediate in a mechanism?",
+    "back": "A catalyst is used first and regenerated later. An intermediate is produced first and consumed later. Neither appears in the overall equation."
+   },
+   {
+    "front": "What two things must a proposed mechanism do?",
+    "back": "Its steps must add up to the overall reaction, and it must predict the experimental rate law. Agreement supports a mechanism but does not prove it."
+   },
+   {
+    "front": "Mechanism: NO₂ + NO₂ → NO₃ + NO (slow), NO₃ + CO → NO₂ + CO₂ (fast). What is the rate law?",
+    "back": "Rate = k[NO₂]². The slow first step sets the rate, and CO is not in it."
+   },
+   {
+    "front": "A + B ⇌ I is fast (k₁, k₋₁), then I + B → P is slow (k₂). What rate law does this give?",
+    "back": "Rate = (k₁k₂/k₋₁)[A][B]². The fast equilibrium gives [I] = (k₁/k₋₁)[A][B], which goes into k₂[I][B]."
+   },
+   {
+    "front": "What is the steady-state approximation?",
+    "back": "The concentration of a reactive intermediate is taken as constant, so its rate of formation equals its rate of consumption. You solve for it without assuming which step is slow."
+   },
+   {
+    "front": "Write the Arrhenius equation and say what each part means.",
+    "back": "k = Ae^(−Ea/RT). A reflects how often collisions occur with the right orientation, and the exponential is the fraction with enough energy."
+   },
+   {
+    "front": "How do you get the activation energy from an Arrhenius plot?",
+    "back": "Plot ln k against 1/T. The slope is −Ea/R, so Ea = −slope × 8.314 J/mol·K."
+   },
+   {
+    "front": "In Michaelis-Menten kinetics, what happens to the rate at very high [S]?",
+    "back": "It levels off at Vmax = kcat[E]₀, because every enzyme is occupied. The reaction is then zero order in S. At [S] = Km the rate is Vmax/2."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 123",
+  "course_name": "Thermodynamics, Kinetics and Organic Chemistry",
+  "topic": "functional-groups-resonance-acidity",
+  "source_url": "https://www.chem.ubc.ca/chemistry-123-thermodynamics-kinetics-and-organic-chemistry-2324-0",
+  "name": "CHEM 123 Functional Groups, Resonance and Organic Acidity",
+  "look": {
+   "color": "#65A30D",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "What does each corner and line end mean in a skeletal structure?",
+    "back": "A carbon atom with enough hydrogens to make four bonds. Hydrogens on other atoms, such as O and N, are always drawn."
+   },
+   {
+    "front": "How do an aldehyde, ketone, carboxylic acid, ester and amide differ?",
+    "back": "All contain C=O. An aldehyde has an H on it, a ketone has two carbons, an acid has OH, an ester has OR, and an amide has N."
+   },
+   {
+    "front": "How do you classify an alcohol as primary, secondary or tertiary?",
+    "back": "By the number of carbons attached to the carbon holding the OH: one, two or three."
+   },
+   {
+    "front": "How do you classify an amine as primary, secondary or tertiary?",
+    "back": "By the number of carbons on the nitrogen itself, not on the carbon next to it. This differs from alcohols."
+   },
+   {
+    "front": "What does a curved arrow show in organic chemistry?",
+    "back": "The movement of an electron pair, from its source (a lone pair or bond) to where it ends up (an atom or a new bond). It never shows atoms moving."
+   },
+   {
+    "front": "What are the rules for drawing resonance structures?",
+    "back": "Move only pi electrons and lone pairs, never atoms or sigma bonds. Keep the total charge the same, and never give a second-row atom more than eight electrons."
+   },
+   {
+    "front": "Which resonance structure contributes most?",
+    "back": "The one with full octets first, then the fewest formal charges, then negative charge on the more electronegative atom and positive on the less electronegative one."
+   },
+   {
+    "front": "Why is a carboxylic acid (pKa about 5) more acidic than an alcohol (pKa about 16)?",
+    "back": "The carboxylate's negative charge is shared equally by two oxygens through resonance. An alkoxide's charge stays on one oxygen, so it is less stable and a stronger base."
+   },
+   {
+    "front": "What factors make a conjugate base more stable?",
+    "back": "A larger or more electronegative atom holding the charge, resonance, nearby electron-withdrawing groups (induction), and more s character in the orbital."
+   },
+   {
+    "front": "Why is Cl₃CCO₂H much more acidic than CH₃CO₂H?",
+    "back": "The three chlorines pull electron density away through the sigma bonds. This spreads out the carboxylate's negative charge and stabilizes it."
+   },
+   {
+    "front": "Why is HI a stronger acid than HF, though F is more electronegative?",
+    "back": "Down a group, size matters most. Iodide spreads its charge over a much larger volume, and the H–I bond is weaker."
+   },
+   {
+    "front": "Rank the acidity of the C–H bonds in ethane, ethene and ethyne.",
+    "back": "Ethyne (pKa about 25) > ethene (about 44) > ethane (about 50). More s character holds the lone pair closer to the nucleus and stabilizes the anion."
+   },
+   {
+    "front": "How do you predict which way an acid-base reaction lies?",
+    "back": "It favours the weaker acid, the side with the higher pKa. K_eq = 10^(pKa of product acid − pKa of reactant acid)."
+   },
+   {
+    "front": "Will hydroxide (water pKa 15.7) deprotonate acetic acid (pKa 4.8) nearly completely?",
+    "back": "Yes. K_eq = 10^(15.7 − 4.8) ≈ 10¹¹, strongly favouring acetate and water."
+   },
+   {
+    "front": "What are the hybridization and shape of a carbocation, and which type is most stable?",
+    "back": "sp² and trigonal planar, with an empty p orbital. Tertiary > secondary > primary > methyl, because alkyl groups donate electron density by hyperconjugation."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 123",
+  "course_name": "Thermodynamics, Kinetics and Organic Chemistry",
+  "topic": "conformations-stereochemistry",
+  "source_url": "https://www.chem.ubc.ca/chemistry-123-thermodynamics-kinetics-and-organic-chemistry-2324-0",
+  "name": "CHEM 123 Conformations, Chirality and Stereochemistry",
+  "look": {
+   "color": "#65A30D",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "What is the difference between conformers and configurational isomers?",
+    "back": "Conformers interconvert by rotating single bonds. Configurational isomers, such as E/Z or R/S, need bonds to be broken."
+   },
+   {
+    "front": "Rank butane's anti, gauche, eclipsed and fully eclipsed conformations by energy.",
+    "back": "Anti < gauche < eclipsed (CH₃ over H) < fully eclipsed (CH₃ over CH₃). Staggered forms avoid torsional strain, and anti also avoids steric strain."
+   },
+   {
+    "front": "Why does cyclohexane prefer the chair?",
+    "back": "Its angles are close to 109.5° and every C–H bond is staggered, so it has almost no ring strain. The boat has eclipsing and flagpole interactions."
+   },
+   {
+    "front": "What happens to axial and equatorial groups in a chair flip?",
+    "back": "Every axial group becomes equatorial and every equatorial group becomes axial. Up stays up and down stays down."
+   },
+   {
+    "front": "Why do large groups prefer the equatorial position?",
+    "back": "An axial group has 1,3-diaxial interactions with the two axial hydrogens on the same side. Equatorial groups point away from the ring."
+   },
+   {
+    "front": "Is trans-1,2-dimethylcyclohexane able to put both methyls equatorial?",
+    "back": "Yes. In trans-1,2 both are equatorial or both axial, and the diequatorial chair is favoured. In cis-1,2 one is always axial."
+   },
+   {
+    "front": "What are the CIP priority rules?",
+    "back": "Rank atoms at the stereocentre by atomic number. At a tie, move outward to the first point of difference. A double bond counts as two single bonds to that atom."
+   },
+   {
+    "front": "How do you assign R or S?",
+    "back": "Point the lowest-priority group away from you and trace 1 → 2 → 3. Clockwise is R and counterclockwise is S. If that group points toward you, reverse your answer."
+   },
+   {
+    "front": "How do you assign E or Z to an alkene?",
+    "back": "Find the higher-priority group on each carbon by the CIP rules. Same side is Z, opposite sides is E."
+   },
+   {
+    "front": "What is the difference between enantiomers and diastereomers?",
+    "back": "Enantiomers are non-superimposable mirror images, with every stereocentre inverted. Diastereomers are stereoisomers that are not mirror images, with some but not all stereocentres inverted."
+   },
+   {
+    "front": "Which physical properties do enantiomers share, and which differ?",
+    "back": "They share melting point, boiling point and solubility in achiral solvents. They rotate plane-polarized light by equal amounts in opposite directions, and they react differently with other chiral molecules."
+   },
+   {
+    "front": "What is a meso compound?",
+    "back": "A molecule with stereocentres that is still achiral because it has an internal mirror plane, such as (2R,3S)-tartaric acid. It does not rotate plane-polarized light."
+   },
+   {
+    "front": "What is the maximum number of stereoisomers for a molecule with n stereocentres?",
+    "back": "2ⁿ. There are fewer if some are meso. Tartaric acid has 2 stereocentres but only 3 stereoisomers."
+   },
+   {
+    "front": "Can you predict the sign of optical rotation from R or S?",
+    "back": "No. R and S are naming labels, while + and − are measured. An R compound may rotate light either way."
+   },
+   {
+    "front": "In a Fischer projection, what do horizontal and vertical lines mean, and which rotation is allowed?",
+    "back": "Horizontal bonds point toward you and vertical ones away. Rotating by 180° in the page is allowed. Rotating by 90° inverts the configuration."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 123",
+  "course_name": "Thermodynamics, Kinetics and Organic Chemistry",
+  "topic": "midterm-review",
+  "source_url": "https://www.chem.ubc.ca/chemistry-123-thermodynamics-kinetics-and-organic-chemistry-2324-0",
+  "name": "CHEM 123 Midterm Review: Thermodynamics and Kinetics Problems",
+  "look": {
+   "color": "#65A30D",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "One mole of ideal gas expands isothermally and reversibly from 10 L to 20 L at 300 K. Find w and q.",
+    "back": "w = −1.73 kJ and q = +1.73 kJ. w = −(1)(8.314)(300) ln 2, and ΔU = 0 because T is constant."
+   },
+   {
+    "front": "An ideal gas expands into a vacuum in an insulated container. What are q, w, ΔU and ΔT?",
+    "back": "All zero. There is no external pressure, so w = 0, and no heat flows, so ΔU = 0 and T is unchanged. ΔS is positive, though."
+   },
+   {
+    "front": "What does adiabatic mean, and what happens to a gas's temperature in an adiabatic expansion against pressure?",
+    "back": "No heat is exchanged, q = 0. The gas does work, so ΔU = w < 0 and it cools."
+   },
+   {
+    "front": "Find ΔS when 1.00 mol of ice melts at 273 K (ΔH_fus = 6.01 kJ/mol).",
+    "back": "+22.0 J/K. At the melting point the process is reversible, so ΔS = ΔH/T = 6010/273."
+   },
+   {
+    "front": "Is melting ice spontaneous at 25°C even though it is endothermic?",
+    "back": "Yes. ΔS is positive, and above 273 K TΔS is larger than ΔH, so ΔG < 0."
+   },
+   {
+    "front": "Use bond energies (kJ/mol) H–H 436, Cl–Cl 243 and H–Cl 431 to estimate ΔH for H₂ + Cl₂ → 2HCl.",
+    "back": "−183 kJ. Bonds broken minus bonds formed: (436 + 243) − 2(431) = 679 − 862."
+   },
+   {
+    "front": "Given C + O₂ → CO₂ (−394 kJ) and CO + ½O₂ → CO₂ (−283 kJ), find ΔH for C + ½O₂ → CO.",
+    "back": "−111 kJ. Reverse the second equation (+283) and add it to the first."
+   },
+   {
+    "front": "A reaction has K = 1.0 at some temperature. What is ΔG°, and what does that mean?",
+    "back": "ΔG° = 0. With every species in its standard state, the reaction is already at equilibrium."
+   },
+   {
+    "front": "A reaction has ΔG° = +10 kJ/mol. Can it still go forward?",
+    "back": "Yes, if Q is small enough. ΔG = ΔG° + RT ln Q becomes negative when Q < K, for example when products are constantly removed."
+   },
+   {
+    "front": "When [A] is tripled, the rate goes up 9 times. When [A] and [B] are both doubled, the rate goes up 8 times. Find the orders.",
+    "back": "Second order in A and first in B. 3² = 9, and 2²·2¹ = 8. The overall order is 3."
+   },
+   {
+    "front": "A second-order reaction has k = 0.50 M⁻¹s⁻¹ and [A]₀ = 0.20 M. What is its first half-life?",
+    "back": "10 s. t½ = 1/(k[A]₀) = 1/(0.50 × 0.20). The next half-life is twice as long."
+   },
+   {
+    "front": "The rate constant doubles from 300 K to 310 K. Estimate the activation energy.",
+    "back": "About 54 kJ/mol. Ea = R ln 2/(1/300 − 1/310) = (8.314)(0.693)/(1.075 × 10⁻⁴)."
+   },
+   {
+    "front": "On a reaction coordinate diagram, how do you read Ea for the forward and reverse reactions?",
+    "back": "Forward: from the reactants up to the highest transition state (for a one-step reaction, the only one). Reverse: from the products up to it. Their difference is ΔE for the reaction."
+   },
+   {
+    "front": "How does a catalyst change the reaction coordinate diagram?",
+    "back": "It provides a different pathway with a lower highest barrier, often with more steps. The energies of reactants and products are unchanged."
+   },
+   {
+    "front": "A buffer contains 0.10 M acetic acid (pKa 4.76) and 0.20 M acetate. What is its pH?",
+    "back": "5.06. pH = pKa + log([A⁻]/[HA]) = 4.76 + log 2 = 4.76 + 0.30."
+   }
+  ]
+ }
+]
