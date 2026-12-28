@@ -490,6 +490,16 @@
     return {v, eng, sc};
   }
 
+  // The page resized or zoomed: the scene is drawn again once that settles. Until then what's on screen is stretched to cover the
+  // new size (it kept its old one: bare blocks beside it zooming out, and a jump zooming in)
+  function stretch(g){
+    document.querySelectorAll("#sceneArt").forEach(el => {
+      const was = el.sbGeo; el.style.left = g.side + "px"; if (!was) return;
+      const z = Math.max(g.W / was.W, g.H / was.H);
+      el.style.transformOrigin = "0 0"; el.style.transform = Math.abs(z - 1) < 0.001 ? "" : `scale(${z})`;
+    });
+  }
+
   function build(id){
     clearTimeout(rebuildTimer);
     const dk = isDarkNow(), g = geometry(), made = makeScene(id, dk, g);
@@ -500,6 +510,7 @@
     const old = el && (wk || (cur && cur.wk)) ? el : null, wasWk = !!(cur && cur.wk);
     if (old) { el = null; document.querySelectorAll("#sceneArt").forEach(x => { if (x !== old) x.remove(); }); }
     if (!el) { el = document.createElement("div"); el.id = "sceneArt"; el.setAttribute("aria-hidden", "true"); document.body.prepend(el); }
+    el.sbGeo = g;
     el.style.cssText = `left:${g.side}px;top:0;width:${g.W}px;height:${g.H}px;background:${v.sky}` + (wk ? ";visibility:hidden" : "");
     const band = v.band.h ? `<div class="sc-band" style="top:${v.band.top * k}px;height:${v.band.h * k}px;background:${v.band.bg}"></div>` : "";
     el.innerHTML = band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
@@ -596,7 +607,7 @@
     if (cur.sig !== sig) {
       clearTimeout(rebuildTimer);
       rebuildTimer = setTimeout(() => { if (cur && cur.id === id) build(id); }, dk !== cur.dk ? 60 : 220);
-      cur.el.style.left = g.side + "px";
+      stretch(g);
     }
     stopLoop(); syncRun();
     return true;

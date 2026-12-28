@@ -367,18 +367,20 @@
   const faceCache = {};
   function faceOfMember(uid2){
     if (!uid2) return "";
-    let id = "";
-    for (const k in S.members) { const m = (S.members[k] || []).find(x => x.user_id === uid2 && x.face); if (m) { id = m.face; break; } }
-    return faceHtml(id);
+    for (const k in S.members) { const m = (S.members[k] || []).find(x => x.user_id === uid2 && x.face); if (m) return faceHtml(m.face, m.face_wear); }
+    return "";
   }
-  // A companion's face by its id (a friend's, from their profile)
-  function faceHtml(id){
+  // A companion's face by its id (a friend's, from their profile), wearing what its owner has on it (98-companion.js wearCode)
+  function faceHtml(id, wear){
     if (!id || !/^[a-z0-9-]{1,40}$/.test(id)) return "";
-    if (faceCache[id] == null) {
-      let h = ""; try { const C = window.SBCOMP; h = C && typeof C.head === "function" ? C.head(id) : ""; } catch(e) { h = ""; }
-      faceCache[id] = typeof h === "string" && h && h.length < 60000 && !/<\s*script|\son\w+=/i.test(h) ? h.replace(/\bid="([^"]+)"/g, 'id="$1-m"').replace(/url\(#([^)]+)\)/g, "url(#$1-m)").replace(/href="#([^"]+)"/g, 'href="#$1-m"') : "";
+    const C = window.SBCOMP; if (!C || typeof C.headWith !== "function") return "";
+    // (drawn again once its theme's art is here, or gone)
+    const key = [id, wear || "", C.drawn(id)].join("|");
+    if (faceCache[key] == null) {
+      const draw = w => { let h = ""; try { h = C.headWith(id, w); } catch(e) {} return typeof h === "string" && h.length < 60000 && !/<\s*script|\son\w+=/i.test(h) ? h : ""; };
+      faceCache[key] = (draw(wear) || draw("")).replace(/\bid="([^"]+)"/g, 'id="$1-m"').replace(/url\(#([^)]+)\)/g, "url(#$1-m)").replace(/href="#([^"]+)"/g, 'href="#$1-m"');
     }
-    return faceCache[id];
+    return faceCache[key];
   }
   function myFace(){
     const C = window.SBCOMP; if (!C) return "";
@@ -4192,31 +4194,36 @@ ${kindPreview("study")}${kindPreview("project")}`;
   // Members with their badge
   const membersBase = api.members;
   api.members = async ids => {
+    try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,badge_kind,color,face,face_wear").in("group_id", ids).order("joined_at")); } catch(e000) {}
     try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,badge_kind,color,face").in("group_id", ids).order("joined_at")); } catch(e00) {}
     try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,color,face").in("group_id", ids).order("joined_at")); } catch(e0) {}
     try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,color").in("group_id", ids).order("joined_at")); }
     catch(e) { try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge").in("group_id", ids).order("joined_at")); } catch(e2) { return membersBase(ids); } }
   };
   api.setColor = (gid, c) => q(cli().rpc("set_member_color", {p_group: gid, p_color: c}));
-  // Your companion, shared with your groups so they see it as your picture
-  api.setFace = f => q(cli().rpc("set_my_face", {p_face: f || null}));
+  // Your companion and what it's wearing, shared with your groups so they see it as your picture (a server without the wearing part
+  // yet gets the companion alone)
+  api.setFace = (f, w) => q(cli().rpc("set_my_face_wear", {p_face: f || null, p_wear: w || null})).catch(() => q(cli().rpc("set_my_face", {p_face: f || null})));
   let faceSent = null;
   function syncMyFace(){
     if (!online() || !myId()) return;
-    let cur = ""; try { cur = (window.SBCOMP && SBCOMP.current && SBCOMP.current()) || ""; } catch(e) {}
-    if (!/^[a-z0-9-]{1,40}$/.test(cur)) cur = "";
+    let face = "", wear = ""; try { face = (window.SBCOMP && SBCOMP.current && SBCOMP.current()) || ""; wear = face ? SBCOMP.wearCode() : ""; } catch(e) {}
+    if (!/^[a-z0-9-]{1,40}$/.test(face)) face = wear = "";
+    const cur = face + (wear ? "|" + wear : "");
     const mine = Object.values(S.members).flat().filter(m => m && m.user_id === myId());
     // also kept on your profile, so friends you share no group with see it: sent once per change, even with no groups
     const PK = "studyboard:faceSent:" + myId(), prof = (() => { try { return localStorage.getItem(PK); } catch(e) { return null; } })();
-    const groupsOk = !mine.length || !mine.some(m => "face" in m) || mine.every(m => (m.face || "") === cur);
+    const groupsOk = !mine.length || !mine.some(m => "face" in m) || mine.every(m => (m.face || "") === face && (!("face_wear" in m) || (m.face_wear || "") === wear));
     // (a group joined since it was last sent starts without it: sent again, even if it was sent earlier this session)
     if (groupsOk && (faceSent === cur || prof === cur)) return;
     if (!groupsOk && faceSent === cur && Date.now() - (syncMyFace.at || 0) < 60000) return;
     syncMyFace.at = Date.now();
     faceSent = cur;
-    api.setFace(cur).then(() => { mine.forEach(m => { m.face = cur || null; }); try { localStorage.setItem(PK, cur); } catch(e) {} }).catch(() => { faceSent = null; });
+    api.setFace(face, wear).then(() => { mine.forEach(m => { m.face = face || null; if ("face_wear" in m) m.face_wear = wear || null; }); try { localStorage.setItem(PK, cur); } catch(e) {} }).catch(() => { faceSent = null; });
   }
   hook("render", tab => { if (tab === "groups") setTimeout(syncMyFace, 1200); });
+  // changed in the wardrobe: your groups see it without you opening Groups first (once you've settled on something)
+  let faceT = 0; addEventListener("sb:companion", () => { clearTimeout(faceT); faceT = setTimeout(syncMyFace, 5000); });
   async function gxLoad(ids){
     ids = (ids || (S.groups || []).map(g => g.id)).filter(Boolean); if (!ids.length || !online()) return;
     const before = JSON.stringify(S.gpro);

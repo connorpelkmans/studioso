@@ -203,6 +203,9 @@
   // the wardrobe's sections, by where a thing is worn
   const ACC_GROUPS = [["Hats", ["head"]], ["Eyewear", ["face"]], ["Neckwear", ["neck"]], ["Chest", ["chest", "back"]], ["Hair", ["hair", "facial"]]];
   const slotOf = id => ACC_SLOT[id] || id;
+  // The pieces with a light that breathes around them (98-companion.css .cp-legend): only ones that would give off light themselves,
+  // not every piece that moves
+  const GLOWS = new Set(["flamecrown", "lavacrown", "orbithalo", "plasmacore", "holotophat", "set-moonsign", "set-neonheart", "set-fairylights", "set-glowsticks", "set-diyaband", "set-fanouspendant", "set-rabbitlantern", "set-fireflyjar", "set-radiantstar"]);
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
   // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
   const TINT_NAMES = {"#E5484D": "Red", "#F2994A": "Orange", "#FFD35A": "Yellow", "#4CB782": "Green", "#2FB5C9": "Teal", "#5A95FF": "Blue", "#8E6BE0": "Purple", "#FF7A9C": "Pink", "#8B6A4F": "Brown", "#3A3450": "Charcoal", "#FFFFFF": "White"};
@@ -237,7 +240,7 @@
   document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && /^stills\/comp\//.test(im.getAttribute("src") || "")) im.style.visibility = "hidden"; }, true);
   function rigSvg(c, o){
     o = o || {};
-    if (c.stub) return `<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig"><g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/></g><g class="cp-headg"></g></g></svg>`;
+    if (c.stub && !(o.onStill && wornList(o.wear).length)) return `<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig"><g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/></g><g class="cp-headg"></g></g></svg>`;
     const P = c.parts, A = c.anchors, rot = o.rot || {};
     const g = (name, pivot, extra) => {
       const v = P[name], inner = partSvg(v); if (!inner) return "";
@@ -270,7 +273,7 @@
     const tintOf = id => hexOk(tints[id]) ? tints[id] : "";
     const pats = o.pat || patsNow(), colOf = id => tintOf(id) || ACC_DEF[id] || (o.wearColor || wearColor(c));
     const patd = (id, art) => pats[id] ? withPat(art, id, pats[id], colOf(id)) : art;
-    const acc = (id, a, art) => worn.includes(id) ? `<g class="cp-acc cp-acc-${id}${MORE_BY[id] && MORE_BY[id].anim ? " cp-legend" + (MORE_BY[id].rarity === "mythic" ? " cp-mythic" : "") : ""}"${tintOf(id) || ACC_DEF[id] ? ` style="--cp-wear:${tintOf(id) || ACC_DEF[id]}"` : ""}>${at(a, patd(id, art || ACC_ART[id]))}</g>` : "";
+    const acc = (id, a, art) => worn.includes(id) ? `<g class="cp-acc cp-acc-${id}${GLOWS.has(id) ? " cp-legend" + (MORE_BY[id] && MORE_BY[id].rarity === "mythic" ? " cp-mythic" : "") : ""}"${tintOf(id) || ACC_DEF[id] ? ` style="--cp-wear:${tintOf(id) || ACC_DEF[id]}"` : ""}>${at(a, patd(id, art || ACC_ART[id]))}</g>` : "";
     const capePart = art => worn.includes("cape") ? `<g class="cp-acc cp-acc-cape"${tintOf("cape") ? ` style="--cp-wear:${tintOf("cape")}"` : ""}>${at(capeA, patd("cape", art))}</g>` : "";
     const hasHead = !!partSvg(P.head);
     // anchors.cape (optional): where the cape itself hangs when it can't start at the neck (a cat in a cup: from the cup's back rim,
@@ -334,11 +337,15 @@
     const ck = cheeksSvg(c), skin = ck ? shape(hasHead ? partSvg(P.head) : partSvg(P.body)) + shape(partSvg(P.face)) : "";
     const R = `x="-40" y="-40" width="200" height="200"`;
     const cheeks = ck && skin ? `<mask id="cpck" maskUnits="userSpaceOnUse" ${R}><g filter="url(#cpckf)">${skin}</g>${bodyWear ? `<g filter="url(#cpckb)">${bodyWear}</g>` : ""}</mask><filter id="cpckf" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/><feMorphology operator="erode" radius="1.7"/></filter><filter id="cpckb" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><g mask="url(#cpck)">${ck}</g>` : ck;
-    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
+    const faceWear = `${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${GLOWS.has(a.id) ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
+    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${faceWear}`;
+    const headWear = `${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}`;
+    // (o.onStill: a companion shown as its picture, its drawing not here, still wears its things: the picture stands in for its body)
+    if (c.stub) return uniqIds(`<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig">${capeBack}${vipBack}${neckBack}<g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/>${bodyWear}</g><g class="cp-headg">${faceWear}${headWear}</g></g></svg>`);
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${headWear}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;
@@ -4135,6 +4142,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const ey = num(c.eyes && c.eyes.y) ? c.eyes.y : 60, size = 90, y = Math.max(0, Math.min(VB - size, ey - 50));
       return svg.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${(VB - size) / 2} ${f1(y)} ${size} ${size}"`);
     },
+    // What the companion in use is wearing, as short text to share with your groups ("hat:#E5484D:dots,scarf"), and another member's
+    // headshot wearing theirs: only pieces, colours and patterns this app knows are drawn
+    wearCode: () => { const c = current(); if (!c) return ""; const t = tintsNow(), p = patsNow(); return wearOf(c).map(id => [id, hexOk(t[id]) ? t[id] : "", p[id] || ""].join(":").replace(/:+$/, "")).join(","); },
+    headWith: (id, code) => {
+      const wear = [], tint = {}, pat = {};
+      String(code || "").slice(0, 200).split(",").forEach(x => { const [a, t, p] = x.split(":"); if (!ACC.some(y => y.id === a)) return; wear.push(a); if (hexOk(t)) tint[a] = t; if (PAT_PROPS.includes(a) && PATS.some(y => y[0] === p)) pat[a] = p; });
+      return SBCOMP.head(id, {wear, tint, pat, onStill: true});
+    },
+    drawn: id => !!(BYID[id] && !BYID[id].stub),
     // Where it sits in the Companion tab's circle: px up to centre it, px down to leave room for a hat (for tests and review sheets)
     seat: (id, px, worn) => { const c = BYID[id]; return c ? {lift: seatLift(c, px), drop: seatDrop(c, px, worn)} : null; },
     // For tools/companion-wear-review.js

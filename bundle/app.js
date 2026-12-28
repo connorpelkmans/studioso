@@ -36396,6 +36396,16 @@ const SCN20 = (() => {
     return {v, eng, sc};
   }
 
+  // The page resized or zoomed: the scene is drawn again once that settles. Until then what's on screen is stretched to cover the
+  // new size (it kept its old one: bare blocks beside it zooming out, and a jump zooming in)
+  function stretch(g){
+    document.querySelectorAll("#sceneArt").forEach(el => {
+      const was = el.sbGeo; el.style.left = g.side + "px"; if (!was) return;
+      const z = Math.max(g.W / was.W, g.H / was.H);
+      el.style.transformOrigin = "0 0"; el.style.transform = Math.abs(z - 1) < 0.001 ? "" : `scale(${z})`;
+    });
+  }
+
   function build(id){
     clearTimeout(rebuildTimer);
     const dk = isDarkNow(), g = geometry(), made = makeScene(id, dk, g);
@@ -36406,6 +36416,7 @@ const SCN20 = (() => {
     const old = el && (wk || (cur && cur.wk)) ? el : null, wasWk = !!(cur && cur.wk);
     if (old) { el = null; document.querySelectorAll("#sceneArt").forEach(x => { if (x !== old) x.remove(); }); }
     if (!el) { el = document.createElement("div"); el.id = "sceneArt"; el.setAttribute("aria-hidden", "true"); document.body.prepend(el); }
+    el.sbGeo = g;
     el.style.cssText = `left:${g.side}px;top:0;width:${g.W}px;height:${g.H}px;background:${v.sky}` + (wk ? ";visibility:hidden" : "");
     const band = v.band.h ? `<div class="sc-band" style="top:${v.band.top * k}px;height:${v.band.h * k}px;background:${v.band.bg}"></div>` : "";
     el.innerHTML = band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
@@ -36502,7 +36513,7 @@ const SCN20 = (() => {
     if (cur.sig !== sig) {
       clearTimeout(rebuildTimer);
       rebuildTimer = setTimeout(() => { if (cur && cur.id === id) build(id); }, dk !== cur.dk ? 60 : 220);
-      cur.el.style.left = g.side + "px";
+      stretch(g);
     }
     stopLoop(); syncRun();
     return true;
@@ -47719,18 +47730,20 @@ hook("boot", boot);
   const faceCache = {};
   function faceOfMember(uid2){
     if (!uid2) return "";
-    let id = "";
-    for (const k in S.members) { const m = (S.members[k] || []).find(x => x.user_id === uid2 && x.face); if (m) { id = m.face; break; } }
-    return faceHtml(id);
+    for (const k in S.members) { const m = (S.members[k] || []).find(x => x.user_id === uid2 && x.face); if (m) return faceHtml(m.face, m.face_wear); }
+    return "";
   }
-  // A companion's face by its id (a friend's, from their profile)
-  function faceHtml(id){
+  // A companion's face by its id (a friend's, from their profile), wearing what its owner has on it (98-companion.js wearCode)
+  function faceHtml(id, wear){
     if (!id || !/^[a-z0-9-]{1,40}$/.test(id)) return "";
-    if (faceCache[id] == null) {
-      let h = ""; try { const C = window.SBCOMP; h = C && typeof C.head === "function" ? C.head(id) : ""; } catch(e) { h = ""; }
-      faceCache[id] = typeof h === "string" && h && h.length < 60000 && !/<\s*script|\son\w+=/i.test(h) ? h.replace(/\bid="([^"]+)"/g, 'id="$1-m"').replace(/url\(#([^)]+)\)/g, "url(#$1-m)").replace(/href="#([^"]+)"/g, 'href="#$1-m"') : "";
+    const C = window.SBCOMP; if (!C || typeof C.headWith !== "function") return "";
+    // (drawn again once its theme's art is here, or gone)
+    const key = [id, wear || "", C.drawn(id)].join("|");
+    if (faceCache[key] == null) {
+      const draw = w => { let h = ""; try { h = C.headWith(id, w); } catch(e) {} return typeof h === "string" && h.length < 60000 && !/<\s*script|\son\w+=/i.test(h) ? h : ""; };
+      faceCache[key] = (draw(wear) || draw("")).replace(/\bid="([^"]+)"/g, 'id="$1-m"').replace(/url\(#([^)]+)\)/g, "url(#$1-m)").replace(/href="#([^"]+)"/g, 'href="#$1-m"');
     }
-    return faceCache[id];
+    return faceCache[key];
   }
   function myFace(){
     const C = window.SBCOMP; if (!C) return "";
@@ -51544,31 +51557,36 @@ ${kindPreview("study")}${kindPreview("project")}`;
   // Members with their badge
   const membersBase = api.members;
   api.members = async ids => {
+    try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,badge_kind,color,face,face_wear").in("group_id", ids).order("joined_at")); } catch(e000) {}
     try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,badge_kind,color,face").in("group_id", ids).order("joined_at")); } catch(e00) {}
     try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,color,face").in("group_id", ids).order("joined_at")); } catch(e0) {}
     try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge,color").in("group_id", ids).order("joined_at")); }
     catch(e) { try { return await q(cli().from("group_members").select("group_id,user_id,role,display_name,joined_at,badge").in("group_id", ids).order("joined_at")); } catch(e2) { return membersBase(ids); } }
   };
   api.setColor = (gid, c) => q(cli().rpc("set_member_color", {p_group: gid, p_color: c}));
-  // Your companion, shared with your groups so they see it as your picture
-  api.setFace = f => q(cli().rpc("set_my_face", {p_face: f || null}));
+  // Your companion and what it's wearing, shared with your groups so they see it as your picture (a server without the wearing part
+  // yet gets the companion alone)
+  api.setFace = (f, w) => q(cli().rpc("set_my_face_wear", {p_face: f || null, p_wear: w || null})).catch(() => q(cli().rpc("set_my_face", {p_face: f || null})));
   let faceSent = null;
   function syncMyFace(){
     if (!online() || !myId()) return;
-    let cur = ""; try { cur = (window.SBCOMP && SBCOMP.current && SBCOMP.current()) || ""; } catch(e) {}
-    if (!/^[a-z0-9-]{1,40}$/.test(cur)) cur = "";
+    let face = "", wear = ""; try { face = (window.SBCOMP && SBCOMP.current && SBCOMP.current()) || ""; wear = face ? SBCOMP.wearCode() : ""; } catch(e) {}
+    if (!/^[a-z0-9-]{1,40}$/.test(face)) face = wear = "";
+    const cur = face + (wear ? "|" + wear : "");
     const mine = Object.values(S.members).flat().filter(m => m && m.user_id === myId());
     // also kept on your profile, so friends you share no group with see it: sent once per change, even with no groups
     const PK = "studyboard:faceSent:" + myId(), prof = (() => { try { return localStorage.getItem(PK); } catch(e) { return null; } })();
-    const groupsOk = !mine.length || !mine.some(m => "face" in m) || mine.every(m => (m.face || "") === cur);
+    const groupsOk = !mine.length || !mine.some(m => "face" in m) || mine.every(m => (m.face || "") === face && (!("face_wear" in m) || (m.face_wear || "") === wear));
     // (a group joined since it was last sent starts without it: sent again, even if it was sent earlier this session)
     if (groupsOk && (faceSent === cur || prof === cur)) return;
     if (!groupsOk && faceSent === cur && Date.now() - (syncMyFace.at || 0) < 60000) return;
     syncMyFace.at = Date.now();
     faceSent = cur;
-    api.setFace(cur).then(() => { mine.forEach(m => { m.face = cur || null; }); try { localStorage.setItem(PK, cur); } catch(e) {} }).catch(() => { faceSent = null; });
+    api.setFace(face, wear).then(() => { mine.forEach(m => { m.face = face || null; if ("face_wear" in m) m.face_wear = wear || null; }); try { localStorage.setItem(PK, cur); } catch(e) {} }).catch(() => { faceSent = null; });
   }
   hook("render", tab => { if (tab === "groups") setTimeout(syncMyFace, 1200); });
+  // changed in the wardrobe: your groups see it without you opening Groups first (once you've settled on something)
+  let faceT = 0; addEventListener("sb:companion", () => { clearTimeout(faceT); faceT = setTimeout(syncMyFace, 5000); });
   async function gxLoad(ids){
     ids = (ids || (S.groups || []).map(g => g.id)).filter(Boolean); if (!ids.length || !online()) return;
     const before = JSON.stringify(S.gpro);
@@ -75823,6 +75841,9 @@ var COMP_NECK_OVER = {
   // the wardrobe's sections, by where a thing is worn
   const ACC_GROUPS = [["Hats", ["head"]], ["Eyewear", ["face"]], ["Neckwear", ["neck"]], ["Chest", ["chest", "back"]], ["Hair", ["hair", "facial"]]];
   const slotOf = id => ACC_SLOT[id] || id;
+  // The pieces with a light that breathes around them (98-companion.css .cp-legend): only ones that would give off light themselves,
+  // not every piece that moves
+  const GLOWS = new Set(["flamecrown", "lavacrown", "orbithalo", "plasmacore", "holotophat", "set-moonsign", "set-neonheart", "set-fairylights", "set-glowsticks", "set-diyaband", "set-fanouspendant", "set-rabbitlantern", "set-fireflyjar", "set-radiantstar"]);
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
   // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
   const TINT_NAMES = {"#E5484D": "Red", "#F2994A": "Orange", "#FFD35A": "Yellow", "#4CB782": "Green", "#2FB5C9": "Teal", "#5A95FF": "Blue", "#8E6BE0": "Purple", "#FF7A9C": "Pink", "#8B6A4F": "Brown", "#3A3450": "Charcoal", "#FFFFFF": "White"};
@@ -75857,7 +75878,7 @@ var COMP_NECK_OVER = {
   document.addEventListener("error", e => { const im = e.target; if (im && im.tagName === "IMG" && /^stills\/comp\//.test(im.getAttribute("src") || "")) im.style.visibility = "hidden"; }, true);
   function rigSvg(c, o){
     o = o || {};
-    if (c.stub) return `<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig"><g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/></g><g class="cp-headg"></g></g></svg>`;
+    if (c.stub && !(o.onStill && wornList(o.wear).length)) return `<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig"><g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/></g><g class="cp-headg"></g></g></svg>`;
     const P = c.parts, A = c.anchors, rot = o.rot || {};
     const g = (name, pivot, extra) => {
       const v = P[name], inner = partSvg(v); if (!inner) return "";
@@ -75890,7 +75911,7 @@ var COMP_NECK_OVER = {
     const tintOf = id => hexOk(tints[id]) ? tints[id] : "";
     const pats = o.pat || patsNow(), colOf = id => tintOf(id) || ACC_DEF[id] || (o.wearColor || wearColor(c));
     const patd = (id, art) => pats[id] ? withPat(art, id, pats[id], colOf(id)) : art;
-    const acc = (id, a, art) => worn.includes(id) ? `<g class="cp-acc cp-acc-${id}${MORE_BY[id] && MORE_BY[id].anim ? " cp-legend" + (MORE_BY[id].rarity === "mythic" ? " cp-mythic" : "") : ""}"${tintOf(id) || ACC_DEF[id] ? ` style="--cp-wear:${tintOf(id) || ACC_DEF[id]}"` : ""}>${at(a, patd(id, art || ACC_ART[id]))}</g>` : "";
+    const acc = (id, a, art) => worn.includes(id) ? `<g class="cp-acc cp-acc-${id}${GLOWS.has(id) ? " cp-legend" + (MORE_BY[id] && MORE_BY[id].rarity === "mythic" ? " cp-mythic" : "") : ""}"${tintOf(id) || ACC_DEF[id] ? ` style="--cp-wear:${tintOf(id) || ACC_DEF[id]}"` : ""}>${at(a, patd(id, art || ACC_ART[id]))}</g>` : "";
     const capePart = art => worn.includes("cape") ? `<g class="cp-acc cp-acc-cape"${tintOf("cape") ? ` style="--cp-wear:${tintOf("cape")}"` : ""}>${at(capeA, patd("cape", art))}</g>` : "";
     const hasHead = !!partSvg(P.head);
     // anchors.cape (optional): where the cape itself hangs when it can't start at the neck (a cat in a cup: from the cup's back rim,
@@ -75954,11 +75975,15 @@ var COMP_NECK_OVER = {
     const ck = cheeksSvg(c), skin = ck ? shape(hasHead ? partSvg(P.head) : partSvg(P.body)) + shape(partSvg(P.face)) : "";
     const R = `x="-40" y="-40" width="200" height="200"`;
     const cheeks = ck && skin ? `<mask id="cpck" maskUnits="userSpaceOnUse" ${R}><g filter="url(#cpckf)">${skin}</g>${bodyWear ? `<g filter="url(#cpckb)">${bodyWear}</g>` : ""}</mask><filter id="cpckf" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 1 0"/><feMorphology operator="erode" radius="1.7"/></filter><filter id="cpckb" filterUnits="userSpaceOnUse" ${R}><feColorMatrix values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 1 0"/></filter><g mask="url(#cpck)">${ck}</g>` : ck;
-    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${a.anim ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
+    const faceWear = `${worn.includes("glasses") ? glassesSvg(c.eyes, tintOf("glasses")) : ""}${MORE.filter(a => a.slot === "face" && worn.includes(a.id)).map(a => `<g class="cp-acc cp-acc-${a.id}${GLOWS.has(a.id) ? " cp-legend" : ""}" style="--cp-wear:${tintOf(a.id) || ACC_DEF[a.id] || colOf(a.id)}">${a.art(faceFit(c.eyes, c))}</g>`).join("")}${vipOn.filter(a => a.face).map(a => acc(a.id, [0, 0, 1], a.face(vipG))).join("")}`;
+    const face = `${g("face")}${cheeks}${eyesSvg(c.eyes)}${mouthSvg(c)}${faceWear}`;
+    const headWear = `${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}`;
+    // (o.onStill: a companion shown as its picture, its drawing not here, still wears its things: the picture stands in for its body)
+    if (c.stub) return uniqIds(`<svg class="cp-svg cp-stub" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="open" data-m="neutral" data-prop=""><g class="cp-rig">${capeBack}${vipBack}${neckBack}<g class="cp-bodyg"><image href="${stubImg(c)}" x="${-VB * 0.15}" y="${-VB * 0.15}" width="${VB * 1.3}" height="${VB * 1.3}"/>${bodyWear}</g><g class="cp-headg">${faceWear}${headWear}</g></g></svg>`);
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${acc("hat", A.top)}${acc("cap", A.top)}${acc("crown", A.top)}${acc("beanie", A.top)}${vipOn.filter(a => a.front).map(a => acc(a.id, A.top, a.front())).join("")}${MORE.filter(a => a.slot === "head" && worn.includes(a.id)).map(a => { if (a.fit) return acc(a.id, [0, 0, 1], a.fit(vipG)); const T = a.lift && num(a.lift[c.id]) && pt(A.top) ? [A.top[0], A.top[1] + a.lift[c.id]].concat(A.top.slice(2)) : A.top; return acc(a.id, T, a.aroundEyes ? a.art(hatEyes(T)) : ""); }).join("")}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${headWear}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;
@@ -79755,6 +79780,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const ey = num(c.eyes && c.eyes.y) ? c.eyes.y : 60, size = 90, y = Math.max(0, Math.min(VB - size, ey - 50));
       return svg.replace(`viewBox="0 0 ${VB} ${VB}"`, `viewBox="${(VB - size) / 2} ${f1(y)} ${size} ${size}"`);
     },
+    // What the companion in use is wearing, as short text to share with your groups ("hat:#E5484D:dots,scarf"), and another member's
+    // headshot wearing theirs: only pieces, colours and patterns this app knows are drawn
+    wearCode: () => { const c = current(); if (!c) return ""; const t = tintsNow(), p = patsNow(); return wearOf(c).map(id => [id, hexOk(t[id]) ? t[id] : "", p[id] || ""].join(":").replace(/:+$/, "")).join(","); },
+    headWith: (id, code) => {
+      const wear = [], tint = {}, pat = {};
+      String(code || "").slice(0, 200).split(",").forEach(x => { const [a, t, p] = x.split(":"); if (!ACC.some(y => y.id === a)) return; wear.push(a); if (hexOk(t)) tint[a] = t; if (PAT_PROPS.includes(a) && PATS.some(y => y[0] === p)) pat[a] = p; });
+      return SBCOMP.head(id, {wear, tint, pat, onStill: true});
+    },
+    drawn: id => !!(BYID[id] && !BYID[id].stub),
     // Where it sits in the Companion tab's circle: px up to centre it, px down to leave room for a hat (for tests and review sheets)
     seat: (id, px, worn) => { const c = BYID[id]; return c ? {lift: seatLift(c, px), drop: seatDrop(c, px, worn)} : null; },
     // For tools/companion-wear-review.js
@@ -89509,7 +89543,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     // as it is on the board now
     const c = cfg(), r = rec(c.skin), now = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
     if (now.card === "theme") now.card = (r && r.card) || "index";
-    // A look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
+    // A piece tapped in the Shop is tried on the board as it is now, not on a look tried earlier and left: that showed a theme they
+    // don't have on, and Done would have put it on
+    if (kind) LOOK = null;
+    // Going back to a look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
     // used from Themes, or a sync), or wearing the look would put the old theme back
     if (LOOK && LOOK0) {
       const skin = LOOK.skin;
@@ -89844,7 +89881,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
       if (CR().signedIn && !CR().signedIn()) { toast("Sign in first to buy with Bucks."); return true; }
       const r = rec(LOOK.skin) || {}, mine = (k, id) => (k === "card" && r.card === id) || (k === "pin" && (r.pins || []).includes(id));
       const items = [["card", LOOK.card], ["pin", LOOK.pin], ["cm", LOOK.cm]].filter(([k, id]) => id && !has(k, id) && price(k, id) && !mine(k, id));
-      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok) { wear(); } });
+      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok && LOOK) wear(); });
       return true;
     }
     return false;

@@ -55,6 +55,19 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ok(await page.locator('.sbh-res [data-kind="comp"]').count() >= 1, "searching a companion's name finds it"); await page.fill("#sbhQ", "");
     await act("sbh-go", {id: "yours"}); await page.waitForSelector(".sbh-now", {state: "attached"}); await page.waitForTimeout(500);
 
+    // A Signature Set tapped after trying on another theme and leaving it: the set, on the theme and companion the board has now
+    const look = () => page.evaluate(() => SBSHOPHOME.look());
+    await act("sbh-go", {id: "look"}); await page.waitForSelector(".sbh-slot-h"); const now = await look();
+    const other = now.skin === "summer" ? "ocean" : "summer", set = await page.evaluate(o => SBCOMP.setList().map(x => x.id).find(id => !SBCOMP.setsFor(o).includes(id)), other);
+    await act("sbh-try", {kind: "skin", id: other}); await page.waitForTimeout(300); ok((await look()).skin === other, "trying on another theme shows it: " + other);
+    await act("sbh-go", {id: "home"}); await page.waitForTimeout(200); await act("sbh-go", {id: "look"}); await page.waitForTimeout(200); ok((await look()).skin === other, "going back to that look keeps it");
+    await act("sbh-go", {id: "sets"}); await page.waitForSelector(`.sbh-tile[data-id="${set}"]`, {state: "attached"}); await page.evaluate(id => document.querySelector(`.sbh-tile[data-id="${id}"]`).click(), set); await page.waitForTimeout(300);
+    const got = await look(); ok(got.aset === set && got.skin === now.skin && got.comp === now.comp, "a Signature Set is tried on the theme and companion in use, not the theme tried before: " + JSON.stringify([now.skin, now.comp, got]));
+    const skinWas = await page.evaluate(() => document.documentElement.dataset.skin || ""); await page.evaluate(() => [...document.querySelectorAll('#dlg [data-act="close"]')].find(b => !b.closest(".sheet-head")).click()); await page.waitForTimeout(500);
+    ok(await page.evaluate(() => document.documentElement.dataset.skin || "") === skinWas, "and Done leaves the theme alone");
+    await act("shop"); await page.waitForSelector("#dlg .sbh-row-h");
+    await act("sbh-go", {id: "yours"}); await page.waitForSelector(".sbh-now", {state: "attached"}); await page.waitForTimeout(500);
+
     // Stickers: a pack you have shows its stickers
     const st = await page.$(".sbh-tile.sbh-k-sticker"); await st.scrollIntoViewIfNeeded();
     await page.evaluate(() => { window.__smIn = 0; new MutationObserver(ms => ms.forEach(m => { if (m.target.classList.contains("sbh-stkpeek") && m.target.classList.contains("sm-in")) window.__smIn++; })).observe(document.querySelector("#dlg"), {attributes: true, attributeFilter: ["class"], subtree: true}); });

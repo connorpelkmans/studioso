@@ -245,7 +245,10 @@
     // as it is on the board now
     const c = cfg(), r = rec(c.skin), now = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
     if (now.card === "theme") now.card = (r && r.card) || "index";
-    // A look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
+    // A piece tapped in the Shop is tried on the board as it is now, not on a look tried earlier and left: that showed a theme they
+    // don't have on, and Done would have put it on
+    if (kind) LOOK = null;
+    // Going back to a look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
     // used from Themes, or a sync), or wearing the look would put the old theme back
     if (LOOK && LOOK0) {
       const skin = LOOK.skin;
@@ -580,7 +583,7 @@
       if (CR().signedIn && !CR().signedIn()) { toast("Sign in first to buy with Bucks."); return true; }
       const r = rec(LOOK.skin) || {}, mine = (k, id) => (k === "card" && r.card === id) || (k === "pin" && (r.pins || []).includes(id));
       const items = [["card", LOOK.card], ["pin", LOOK.pin], ["cm", LOOK.cm]].filter(([k, id]) => id && !has(k, id) && price(k, id) && !mine(k, id));
-      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok) { wear(); } });
+      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok && LOOK) wear(); });
       return true;
     }
     return false;
