@@ -788,11 +788,14 @@
     if (d < 0.5 && (!sc || Math.abs(sc - 1) < 0.01)) return;
     if (glideAnim) try { glideAnim.cancel(); } catch (e) {}
     const me = glideAnim = box.animate([{transform: `translate(${f1(ox)}px,${f1(oy)}px)${sc ? ` scale(${f1(sc)})` : ""}`}, {transform: "translate(0px,0px) scale(1)"}], Object.assign({duration: ms, easing: "cubic-bezier(.22,.8,.3,1)"}, replace ? {} : {composite: "add"}));
-    glideEnd = performance.now() + ms; followBubble();
-    const end = () => { if (glideAnim !== me) return; glideAnim = null; glideEnd = 0; try { clamp("glide-end"); } catch (e) {} const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
+    glideEnd = performance.now() + ms; const flyer = box; flyer.classList.add("cp-fly"); followBubble();
+    const end = () => { if (glideAnim !== me) { flyDone(flyer, me); return; } glideAnim = null; glideEnd = 0; flyDone(flyer, me); try { clamp("glide-end"); } catch (e) {} const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
     me.onfinish = me.oncancel = end;
   }
-  const stopTravel = () => { if (!travelAnim) return; try { travelAnim.cancel(); } catch (e) {} travelAnim = null; if (box) delete box.dataset.travel; };
+  // On its way (a walk, a glide, a throw) it has cp-fly: its breathing holds still, so nothing of it is drawn again and the browser only
+  // slides the picture it has. Off again once nothing moves it any more
+  const flyDone = (el, me) => { if (el && ![travelAnim, glideAnim, throwAnim].some(a => a && a !== me)) el.classList.remove("cp-fly"); };
+  const stopTravel = () => { if (!travelAnim) return; const t = travelAnim; travelAnim = null; try { t.cancel(); } catch (e) {} if (box) { delete box.dataset.travel; flyDone(box); } };
   // Where the box is drawn now (its centre, in style pixels)
   function drawnCentre(){
     const r = box.getBoundingClientRect(), z = zf();
@@ -1253,7 +1256,7 @@
     return best || {left: Math.round(hx), top: Math.round(hy), kind: "edge", score: 999, over: 0};
   }
   // Travel to a new spot in character, picked from a few fun styles
-  let travelAnim = null, followRaf = 0;
+  let travelAnim = null;
   function puff(x, y, big){
     if (!front || still()) return;
     const d = document.createElement("span"); d.className = "cp-dust" + (big ? " big" : ""); const S = safeRect();
@@ -1268,10 +1271,25 @@
     d.style.left = Math.round(fromX) + "px"; d.style.top = Math.round(y) + "px";
     d.style.setProperty("--dir", dir); front.appendChild(d); setTimeout(() => d.remove(), 800);
   }
+  // Its bubble goes along: measured once where it sets off and once where it ends up, then slid between the two for as long as the trip
+  // takes. (It used to be measured and placed again on every frame, which laid the page out each time and made the companion stutter.)
+  let bubbleAnim = null;
   function followBubble(){
-    cancelAnimationFrame(followRaf);
-    const step = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); if (travelAnim || glideAnim) followRaf = requestAnimationFrame(step); };
-    followRaf = requestAnimationFrame(step);
+    if (bubbleAnim) { const o = bubbleAnim; bubbleAnim = null; try { o.cancel(); } catch (e) {} }
+    const b = front && front.querySelector(".cp-bubble.on"), trip = travelAnim || glideAnim || throwAnim; if (!b || !box) return;
+    if (!trip || !b.animate) { placeBubble(b); return; }
+    let left = 0, dur = 0; try { const t = trip.effect.getComputedTiming(); dur = +t.duration || 0; left = dur - (+trip.currentTime || 0); } catch (e) {}
+    placeBubble(b, box.getBoundingClientRect()); const x0 = parseFloat(b.style.left) || 0, y0 = parseFloat(b.style.top) || 0;
+    placeBubble(b); const dx = x0 - (parseFloat(b.style.left) || 0), dy = y0 - (parseFloat(b.style.top) || 0);
+    if (left < 30 || Math.hypot(dx, dy) < 1) return;
+    let easing = "ease-out"; if (left > dur - 40) try { easing = trip.effect.getTiming().easing || easing; } catch (e) {}
+    bubbleAnim = b.animate([{transform: `translate(${f1(dx)}px,${f1(dy)}px)`}, {transform: "translate(0px,0px)"}], {duration: left, easing});
+  }
+  // Where it stands once its trip is over (mid-trip its drawn box is somewhere along the way)
+  function restRect(){
+    if (!travelAnim && !glideAnim && !throwAnim) return box.getBoundingClientRect();
+    const fr = front.getBoundingClientRect(), z = zf(), left = fr.left + box.offsetLeft * z, top = fr.top + box.offsetTop * z, width = box.offsetWidth * z, height = box.offsetHeight * z;
+    return {left, top, width, height, right: left + width, bottom: top + height};
   }
   // Every keyframe of a trip
   function fitFrames(frames, to, px){
@@ -1352,14 +1370,15 @@
     fitFrames(frames, to, px);
     // on its way it flies above everything; it settles under the page's bars (cp-under) only once seated in its circle
     if (front) front.classList.remove("cp-under");
-    const me = travelAnim = box.animate(frames, {duration: dur, easing});
+    const me = travelAnim = box.animate(frames, {duration: dur, easing}), flyer = box;
+    flyer.classList.add("cp-fly");
     box.dataset.travel = style;
     motionWatch(dur);
     busyUntil = Math.max(busyUntil, performance.now() + dur + 200);
     followBubble();
     me.onfinish = me.oncancel = () => {
-      if (travelAnim !== me) return;
-      travelAnim = null; if (!box) return;   // put away while it was still on its way
+      if (travelAnim !== me) { flyDone(flyer, me); return; }
+      travelAnim = null; flyDone(flyer, me); if (!box) return;   // put away while it was still on its way
       delete box.dataset.travel; clamp("anim-end");
       if (front) front.classList.toggle("cp-under", spotKind === "slot");
       const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b);
@@ -1455,7 +1474,9 @@
   // In its ring on the Companion page its layer is pinned to the page
   function anchorFront(on, fx, fy){
     if (!front) return;
-    if (on) { front.style.position = "absolute"; front.style.inset = "auto"; front.style.left = scrollX + (fx || 0) + "px"; front.style.top = scrollY + (fy || 0) + "px"; const de = document.documentElement; front.style.width = de.clientWidth + "px"; front.style.height = de.clientHeight + "px"; }
+    if (on) { // (measured first, then set all at once: reading between the changes laid the page out again each time)
+      const de = document.documentElement, l = scrollX + (fx || 0), t = scrollY + (fy || 0), w = de.clientWidth, h = de.clientHeight;
+      front.style.position = "absolute"; front.style.inset = "auto"; front.style.left = l + "px"; front.style.top = t + "px"; front.style.width = w + "px"; front.style.height = h + "px"; }
     else if (front.style.position) ["position", "inset", "left", "top", "width", "height"].forEach(k => front.style.removeProperty(k));
   }
   // Content scrolling under it
@@ -1591,8 +1612,8 @@
   let bRects = null, bRectsAt = 0;
   const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: winH()}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
   // Where the bubble goes
-  function placeBubble(b){
-    const r = box.getBoundingClientRect(), g = geometry(), S = safeRect(), cx = r.left + r.width / 2;
+  function placeBubble(b, at){
+    const r = at || restRect(), g = geometry(), S = safeRect(), cx = r.left + r.width / 2;
     let PL = 4, PR = 14, PT = 14, PB = 8;
     const maxW = Math.max(120, Math.min(phone() ? 300 : 280, Math.min(S.r, g.sideR - MARGIN) - PR - Math.max(S.l, g.side + MARGIN) - PL - 8));
     if (b.dataset.mw !== String(maxW)) { b.style.maxWidth = maxW + "px"; b.dataset.mw = maxW; }
@@ -1761,7 +1782,7 @@
     if (ask) btns.push(`<button type="button" class="btn small cp-ask-btn" data-cp="ask" aria-label="Ask ${esc(nameOf(cur))} something">Ask</button>`);
     if (btns.length) { b.classList.add("has-idea"); b.insertAdjacentHTML("beforeend", `<span class="cp-b-acts">${btns.join("")}</span>`); }
     placeBubble(b);
-    void b.offsetWidth; b.classList.add("on");
+    void b.offsetWidth; b.classList.add("on"); if (travelAnim || glideAnim) followBubble();
     guardSoon("bubble", 450);
     clearTimeout(bubbleT);
     // long enough to read, a little longer with Ask on it; an idea to act on (Let's Do It / Not Now) waits longer
@@ -1887,7 +1908,7 @@
     clearTimeout(bubbleT);
     b.classList.remove("asking");
     b.innerHTML = `<span class="cp-b-t cp-thinking"><i></i><i></i><i></i></span>`;
-    placeBubble(b); b.classList.add("on");
+    placeBubble(b); b.classList.add("on"); if (travelAnim || glideAnim) followBubble();
     if (act) { hold(4000); act.look(0.5, -0.6); }
     let r = await aiAsk(q, useScreen ? await screenCtx() : null);
     if (!act) return;

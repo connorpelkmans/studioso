@@ -122,7 +122,7 @@ export function siteHeader(current){
       <div class="navlinks" id="site-links">
 ${NAV_LINKS.map(([k, href, label]) => `        <a href="${href}"${k === current ? ' aria-current="page"' : ""}>${label}</a>`).join("\n")}
       </div>
-      ${current === "flashcards" || current === "quizzes" ? '<a href="/" class="navbtn">Open Studyboard</a>' : '<a href="/website/#download" class="navbtn">Download</a>'}
+      <a href="/website/#download" class="navbtn">Download</a>
       <button class="icon-btn" id="theme-toggle" type="button" aria-pressed="false" aria-label="Switch theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg></button>
       <button class="icon-btn menu-btn" id="menu-toggle" type="button" aria-expanded="false" aria-controls="site-links" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
     </nav>

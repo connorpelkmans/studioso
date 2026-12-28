@@ -386,6 +386,19 @@ function SEED(){
     // (a theme without a style of its own would show as "t-<id>": named, so a new theme that needs one says which)
     const lkN = await pl.locator(".cm-look").count(), lkT = await pl.evaluate(() => [...document.querySelectorAll('.cm-look[data-v^="t-"]')].map(b => b.dataset.v.slice(2)).join(", "));
     ok(lkN >= 105 && !lkT && await pl.locator('.cm-look.on[data-v="theme"]').count() === 1, "Map Style: Plain, Match My Theme, 20 subjects and every app theme, each with its own style; a new map matches the theme" + (lkT ? " (no style of its own: " + lkT + ")" : ""));
+    { // every style is in its category (the Style Shop's own), and the search and filters find them
+      const shown = () => pl.evaluate(() => [...document.querySelectorAll(".cm-looksec .cm-look")].filter(b => b.offsetWidth).map(b => b.querySelector(".cm-lookn").firstChild.data.trim()));
+      const cats = await pl.evaluate(() => [...document.querySelectorAll(".cm-looksec")].map(s => [s.dataset.cat, s.querySelector(".cm-lookh").textContent, s.querySelectorAll(".cm-look").length])), of = n => pl.evaluate(n => { const b = [...document.querySelectorAll(".cm-looksec .cm-look")].filter(x => x.querySelector(".cm-lookn").firstChild.data.trim() === n).pop(); return b && b.closest(".cm-looksec").dataset.cat; }, n);
+      ok(!cats.some(c => /more themes/i.test(c[1])) && cats.reduce((a, c) => a + c[2], 0) === lkN - 2, "Map Style: no leftover “More Themes”; every style is in a category (" + cats.map(c => c[1] + " " + c[2]).join(", ") + ")");
+      ok(await of("Night Shift") === "majors" && await of("Cell Garden") === "majors" && await of("Japan") === "world", "Night Shift and Cell Garden are under Fields, Japan under World");
+      await pl.click('.cm-lookf [data-v="world"]'); const w = await shown(); ok(w.length === cats.find(c => c[0] === "world")[2] && w.includes("Japan"), "the World filter shows only those (" + w.length + ")");
+      await pl.fill(".cm-lookq", "night shift"); ok(!(await shown()).length && await pl.locator(".cm-lookno").isVisible(), "a search with nothing in that category says so");
+      await pl.click('.cm-lookno [data-cm="look-f"]'); ok((await shown()).length === lkN - 2, "Show All brings every style back");
+      await pl.fill(".cm-lookq", "Night shi"); { const s = await shown(); ok(s.length >= 1 && s.length < 6 && s.includes("Night Shift"), "typing finds a style by name (" + s.join(", ") + ")"); const top = await pl.evaluate(() => { const y = n => [...document.querySelectorAll(".cm-looksec .cm-look")].filter(b => b.offsetWidth && b.querySelector(".cm-lookn").firstChild.data.trim() === n)[0]; const a = y("Night Shift"), b = [...document.querySelectorAll(".cm-looksec .cm-look")].filter(x => x.offsetWidth && x !== a); return b.every(x => x.getBoundingClientRect().top >= a.getBoundingClientRect().top); }); ok(top, "the style of that name comes first"); }
+      if (process.env.SHOT) await pl.screenshot({path: process.env.SHOT + "-q.png"});
+      await pl.press(".cm-lookq", "Escape"); ok((await shown()).length === lkN - 2 && await pl.locator(".cm-looks").count() === 1, "Escape clears the search first, the picker stays open");
+      if (process.env.SHOT) await pl.screenshot({path: process.env.SHOT + "-d.png"});
+    }
     // a trackpad or mouse wheel over the list scrolls the list (not the map's zoom)
     const k0 = await pl.evaluate(() => SBCMAP.state().view.k), lb = await pl.locator(".cm-panel").boundingBox();
     await pl.mouse.move(lb.x + lb.width / 2, lb.y + lb.height / 2); await pl.mouse.wheel(0, 400); await pl.waitForTimeout(250);
@@ -528,6 +541,7 @@ function SEED(){
   ok(await fits(pp), "a map with a box's style controls fits at 390px");
   ok(await pp.evaluate(() => { const t = document.querySelector(".cm-tools"), mid = x => { const r = x.getBoundingClientRect(); return r.top + r.height / 2; }, b = [...t.children].filter(x => x.offsetParent && !x.classList.contains("spacer")); return b.every(x => Math.abs(mid(x) - mid(b[0])) < 6); }), "the map toolbar stays on one row at 390px");
   await pp.click('.cm-tools [data-cm="menu"][data-v="more"]'); await pp.click('.cm-menu [data-cm="looks"]'); await pp.waitForSelector(".cm-looks"); ok(await fits(pp), "the Map Style picker fits at 390px");
+  if (process.env.SHOT) await pp.screenshot({path: process.env.SHOT + "-p.png"});
   await pp.keyboard.press("Escape"); await pp.waitForTimeout(200);
   await act(pp, "cm-new", "", {course: "c2"}); await pp.waitForSelector("#cmName");
   ok(await fits(pp), "New Map fits at 390px");

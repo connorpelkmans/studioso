@@ -181,10 +181,10 @@ details.which p{margin:6px 0 0;max-width:36em}
 /* A big tablet held upright is laid out like a small one: side by side, the preview was small with empty space above and below */
 @media (min-width:921px) and (max-width:1199px) and (max-aspect-ratio:5/6){.hero .wrap{grid-template-columns:1fr}.hero .shot{transform:none;margin-top:0}}
 /* Wide screens: the preview gets the bigger column, and runs into the page margin when there is one */
-/* The home page's header is as wide as the section under it, so the logo starts where the headline does and the buttons end level with
+/* The header is as wide as the home page's first section, on every page, so the logo and buttons stay put from page to page. On the home page the logo starts where the headline does and the buttons end level with
    it on the right. The text and the app picture both hang from the top of that section, so neither moves when the other's height changes */
-@media (min-width:1200px){.hero{overflow-x:clip}.hero .wrap,body:has(.hero) header.top .wrap{max-width:1240px}.hero .wrap{grid-template-columns:minmax(0,.84fr) minmax(0,1.26fr)}.hero .shot{margin-top:24px}}
-@media (min-width:1400px){.hero .wrap,body:has(.hero) header.top .wrap{max-width:1320px}.hero .wrap{grid-template-columns:minmax(0,.76fr) minmax(0,1.28fr)}.hero .shot{width:calc(100% + min(90px,(100vw - 1320px) / 2))}}
+@media (min-width:1200px){.hero{overflow-x:clip}.hero .wrap,header.top .wrap{max-width:1240px}.hero .wrap{grid-template-columns:minmax(0,.84fr) minmax(0,1.26fr)}.hero .shot{margin-top:24px}}
+@media (min-width:1400px){.hero .wrap,header.top .wrap{max-width:1320px}.hero .wrap{grid-template-columns:minmax(0,.76fr) minmax(0,1.28fr)}.hero .shot{width:calc(100% + min(90px,(100vw - 1320px) / 2))}}
 .cap{margin:10px 2px 0;color:var(--muted);font-size:.95rem}
 
 /* ===== Sections ===== */

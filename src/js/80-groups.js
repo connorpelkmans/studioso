@@ -505,6 +505,9 @@
       api.updateGroup(g.id, {color: col}).then(() => { g.color = col; }).catch(() => {});
     });
   });
+  // a group's colour from a task's row, where the group itself may not be read yet (the plan, the board): the one kept with the row
+  const rowColor = r => { const g = r && (S.groups || []).find(x => x.id === r.gid); return g ? grpColor(g) : r && /^#[0-9A-F]{6}$/i.test(r.color || "") ? r.color : grpColor({id: r && r.gid}); };
+  const tint = (rows, g) => { if (g) rows.forEach(r => { r.color = grpColor(g); }); return rows; };
   const grpColor = g => { const cid = matchCourse(g && g.course); return cid ? colorOf(cid) : g && /^#[0-9A-F]{6}$/i.test(g.color || "") ? g.color : hueOf(g && g.id); };
   async function copyText(text, label){
     try { await navigator.clipboard.writeText(text); toast(label || "Copied"); }
@@ -2541,7 +2544,7 @@
   function deriveMineFor(gid){
     const x = ptX(gid), g = groupOf(gid); if (!x) return;
     const was = JSON.stringify(S.mine[gid] || []);
-    S.mine[gid] = GTL.deriveMine(x.tasks, x.lists, g ? g.name : "", gid, myId(), true); persistMine(); decorateBoard();
+    S.mine[gid] = tint(GTL.deriveMine(x.tasks, x.lists, g ? g.name : "", gid, myId(), true), g); persistMine(); decorateBoard();
     if (JSON.stringify(S.mine[gid]) !== was) boardRefresh();
   }
   async function loadMine(){
@@ -2558,6 +2561,7 @@
       const next = {};
       gs.forEach(g => { if (ptX(g.id)) next[g.id] = S.mine[g.id] || []; });
       gids.forEach(gid => { if (!ptX(gid)) next[gid] = GTL.deriveMine(rows.filter(r => r.group_id === gid), lists.filter(l => l.group_id === gid), names[gid], gid, id, true); });
+      gs.forEach(g => tint(next[g.id] || [], g));
       const had = new Set(mineRows().map(r => r.id)), seen = readSeen();
       S.mine = next; persistMine(); S.mineAt = Date.now();
       if (!seen) markSeen(mineRows().map(r => r.id));
@@ -4866,7 +4870,7 @@ html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::aft
   document.addEventListener("click", e => { const b = e.target.closest && e.target.closest("details.grp-more[open] [data-act]"); if (b) setTimeout(() => { const d = b.closest("details"); if (d) d.open = false; }, 0); }, true);
   document.addEventListener("keydown", e => { if (e.key !== "Escape") return; const d = document.querySelector("details.grp-more[open]"); if (d) { d.open = false; const sm = d.querySelector("summary"); if (sm) sm.focus(); e.stopPropagation(); } }, true);
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.matches && d.matches("details.grp-more") && d.open) closeMenus(d); }, true);
-  window.SBGROUPS = {myName: () => myFirst(), navBadge: () => updateNavBadge(),
+  window.SBGROUPS = {myName: () => myFirst(), rowColor, navBadge: () => updateNavBadge(),
     // open a group you just joined some other way (a Course Hub from a course page), reading the group list again
     openFresh: async gid => { if (!gid) return; S.groups = null; openGroup(gid); try { await loadGroups(); } catch (e) {} }, known: () => Array.isArray(S.groups) ? S.groups.length : null, probe: async () => online() ? ((await api.groups()) || []).length : null,
     // a shared deck, note or quiz link is waiting to open: the welcome sheet waits for it (01-accounts.js), so a first-time

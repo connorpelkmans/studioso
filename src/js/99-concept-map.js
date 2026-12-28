@@ -1411,13 +1411,26 @@ function styleHtml(n){
       ${CMAP.styled(CMAP.styleOf(userOf(M.own).styles[n.id])) ? `<button type="button" class="link-btn" data-cm="streset">Reset Style</button>` : ""}</div>
     ${M.pick === "fill" ? sw("fill", FILLS, n.fill || "", "Automatic Fill") : M.pick === "stroke" ? sw("stroke", COLORS.concat(["#1E293B"]), n.stroke || "", "Automatic Outline") : M.pick === "text" ? sw("text", INKS, n.text || "", "Automatic Text Colour") : ""}`;
 }
-// every app theme, grouped as in the theme shop: a theme with its own style shows that, the rest their colours and motif
-const LOOK_GROUPS = [["plain", "Plain Colour Themes"], ["season", "Season Themes"], ["pro", "Scene Themes"], ["hobby", "Hobby Themes"], ["holiday", "Holiday Themes"]];
-function themeGrids(tile){
-  const all = typeof SKINS !== "undefined" ? SKINS : CMPACK.THEMES.map(id => ({id, name: CMPACK.P[id].name, group: "pro"}));
-  const known = new Set(LOOK_GROUPS.map(g => g[0])), groups = LOOK_GROUPS.concat([["", "More Themes"]]);
-  return groups.map(([g, title]) => { const list = all.filter(s => g ? s.group === g || (g === "pro" && s.group === "newscenes") : !known.has(s.group) && s.group !== "newscenes"); if (!list.length) return "";
-    return `<p class="cm-lookh">${title}</p><div class="cm-lookg">${list.map(s => { const own = CMPACK.THEME_OF[s.id], pk = themePack(s.id), id = own || "t-" + s.id; return tile(id, s.name, CMPACK.preview(pk, FONT_STACK), own ? pk.desc : `${s.name}'s colours${pk.tile.svg.includes("<path") ? " and motif" : ""}`); }).join("")}</div>`; }).join("");
+// every style there is, in its category: the subjects, then every app theme where the Style Shop has it (its own list of categories,
+// 97-ui-shop.js, so a new one can't leave themes over). A theme with its own style shows that, the rest their colours and motif
+const lookCats = () => [["subject", "Subjects"]].concat(window.SBUI && SBUI.themeCats ? SBUI.themeCats() : [["scenes", "Themes"]]);
+function lookList(){
+  const all = typeof SKINS !== "undefined" ? SKINS : CMPACK.THEMES.map(id => ({id, name: CMPACK.P[id].name})), cat = s => window.SBUI && SBUI.themeCat ? SBUI.themeCat(s) : "scenes";
+  return CMPACK.SUBJECTS.map(id => { const k = CMPACK.P[id]; return {id, cat: "subject", name: k.name, k, sub: k.desc, more: id}; })
+    .concat(all.map(s => { const own = CMPACK.THEME_OF[s.id], k = themePack(s.id); return {id: own || "t-" + s.id, cat: cat(s), name: s.name, k, sub: own ? k.desc : `${s.name}'s colours${k.tile.svg.includes("<path") ? " and motif" : ""}`, more: s.id + " " + (s.desc || "")}; }));
+}
+const lookFold = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f'’]/g, "");
+// the search and the category chosen, applied to the pictures already there (typing never draws them again)
+function lookSift(P){
+  const words = lookFold(M.lookQ).split(/\s+/).filter(Boolean), f = M.lookF || "all"; let n = 0;
+  P.querySelectorAll(".cm-looksec").forEach(sec => { let shown = 0, named = false;
+    sec.querySelectorAll(".cm-look").forEach(b => { const on = (f === "all" || sec.dataset.cat === f) && words.every(w => b.dataset.s.includes(w)); b.hidden = !on; if (on) { shown++; if (words.length && !named) { const nm = lookFold(b.querySelector(".cm-lookn").textContent); named = words.every(w => nm.includes(w)); } } });
+    // (a category with a style of that very name comes before ones that only match by their description)
+    sec.hidden = !shown; sec.style.order = words.length && !named ? "1" : ""; n += shown; });
+  const top = P.querySelector(".cm-looktop"); if (top) top.hidden = f !== "all" || !!words.length;
+  P.querySelectorAll(".cm-lookf button").forEach(b => { const on = b.dataset.v === f; b.classList.toggle("on", on); b.setAttribute("aria-pressed", String(on)); });
+  const no = P.querySelector(".cm-lookno"); if (no) { no.hidden = !!n; no.querySelector("span").textContent = M.lookQ ? `No styles match “${M.lookQ.trim()}”${f !== "all" ? " in this category" : ""}.` : "No styles here."; }
+  const say = P.querySelector(".cm-looksay"); if (say) say.textContent = words.length || f !== "all" ? `${n} style${n === 1 ? "" : "s"}` : "";
 }
 // whether a style in the picker is free: Plain, a plain-colour theme's, or Match My Theme while on a plain-colour theme
 const lookFree = id => !id || packOk(id === "theme" ? themePack(skinNow()) : /^t-/.test(id) ? themePack(id.slice(2)) : CMPACK.get(id));
@@ -1426,11 +1439,17 @@ function looksPanel(){
   const P = M.el.querySelector(".cm-panel"); if (!P || !window.CMPACK) return;
   const cur = (metaOf(M.own).pack || defPack()) === "plain" ? "" : metaOf(M.own).pack || defPack(), locked = !!(window.SBPRO && SBPRO.locked()), sk = skinNow(), mine = themePack(sk);
   const plain = `<svg viewBox="0 0 168 96" aria-hidden="true"><rect width="168" height="96" fill="var(--surface)"/><g fill="var(--muted)" opacity=".35">${Array.from({length: 28}, (_, i) => `<circle cx="${8 + (i % 7) * 25}" cy="${10 + Math.floor(i / 7) * 25}" r="1"/>`).join("")}</g><path d="M77 48L101 24M77 48L101 72" stroke="var(--muted)" stroke-width="1.6"/><rect x="15" y="35" width="62" height="26" rx="9" fill="color-mix(in srgb,var(--accent) 22%,var(--surface))" stroke="var(--accent)" stroke-width="1.6"/><rect x="101" y="13" width="54" height="22" rx="8" fill="color-mix(in srgb,var(--accent) 12%,var(--surface))" stroke="color-mix(in srgb,var(--accent) 60%,var(--line))" stroke-width="1.4"/><rect x="101" y="61" width="54" height="22" rx="8" fill="color-mix(in srgb,var(--accent) 12%,var(--surface))" stroke="color-mix(in srgb,var(--accent) 60%,var(--line))" stroke-width="1.4"/></svg>`;
-  const tile = (id, name, pic, sub) => `<button type="button" class="cm-look${cur === id ? " on" : ""}" data-cm="look" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(sub || name)}">${pic}<span class="cm-lookn">${esc(name)}${id && locked && !lookFree(id) ? ' <i class="pro-badge">Pro</i>' : ""}</span></button>`;
-  const grid = ids => `<div class="cm-lookg">${ids.map(id => { const k = CMPACK.P[id]; return tile(id, k.name, CMPACK.preview(k, FONT_STACK), k.desc); }).join("")}</div>`;
+  const tile = (id, name, pic, sub, find) => `<button type="button" class="cm-look${cur === id ? " on" : ""}" data-s="${esc(find || "")}" data-cm="look" data-v="${esc(id)}" aria-pressed="${cur === id}" title="${esc(sub || name)}">${pic}<span class="cm-lookn">${esc(name)}${id && locked && !lookFree(id) ? ' <i class="pro-badge">Pro</i>' : ""}</span></button>`;
+  const list = lookList(), cats = lookCats().filter(c => list.some(x => x.cat === c[0])), old = P.querySelector(".cm-looks"), was = old && P.contains(document.activeElement) && document.activeElement.matches(".cm-lookq") ? document.activeElement.selectionStart : -1, scr = old ? P.scrollTop : -1, chipX = old ? P.querySelector(".cm-lookf").scrollLeft : 0;
+  if (M.lookF && M.lookF !== "all" && !cats.some(c => c[0] === M.lookF)) M.lookF = "all";
   P.innerHTML = `<div class="cm-looks"><div class="cm-row cm-ttl"><b>Map Style</b><span class="mini">A look for the whole map: its background, boxes and lines.</span><span class="spacer"></span><button type="button" class="btn small" data-cm="looks-x">Done</button></div>
-    <div class="cm-lookg">${tile("", "Plain", plain, "Studyboard's own look")}${tile("theme", `Match My Theme`, CMPACK.preview(mine, FONT_STACK), `The default: follows your theme (now ${skinName(sk)})`)}</div>
-    <p class="cm-lookh">Subjects</p>${grid(CMPACK.SUBJECTS)}${themeGrids(tile)}</div>`;
+    <div class="cm-lookbar"><input type="search" class="cm-lookq" placeholder="Search styles" aria-label="Search map styles" autocomplete="off" spellcheck="false" enterkeyhint="search" value="${esc(M.lookQ || "")}"><div class="cm-lookf" role="group" aria-label="Filter map styles">${[["all", "All"]].concat(cats).map(c => `<button type="button" data-cm="look-f" data-v="${c[0]}" aria-pressed="false">${esc(c[1])}</button>`).join("")}</div><span class="sr cm-looksay" role="status"></span></div>
+    <div class="cm-lookg cm-looktop">${tile("", "Plain", plain, "Studyboard's own look")}${tile("theme", `Match My Theme`, CMPACK.preview(mine, FONT_STACK), `The default: follows your theme (now ${skinName(sk)})`)}</div>
+    ${cats.map(([c, title]) => `<div class="cm-looksec" data-cat="${c}"><p class="cm-lookh">${esc(title)}</p><div class="cm-lookg">${list.filter(x => x.cat === c).map(x => tile(x.id, x.name, CMPACK.preview(x.k, FONT_STACK), x.sub, lookFold([x.name, x.more, x.sub, title].join(" ")))).join("")}</div></div>`).join("")}
+    <p class="cm-lookno mini" hidden><span></span> <button type="button" class="link-btn" data-cm="look-f" data-v="clear">Show All</button></p></div>`;
+  const q = P.querySelector(".cm-lookq"); q.addEventListener("input", () => { M.lookQ = q.value; lookSift(P); P.scrollTop = 0; });
+  q.addEventListener("keydown", e => { if (e.key === "Escape" && q.value) { e.preventDefault(); e.stopPropagation(); q.value = M.lookQ = ""; lookSift(P); } });
+  lookSift(P); if (scr >= 0) { P.scrollTop = scr; P.querySelector(".cm-lookf").scrollLeft = chipX; } if (was >= 0) { q.focus({preventScroll: true}); try { q.setSelectionRange(was, was); } catch (e) {} }
   const on = P.querySelector(".cm-look.on"); if (on && on.scrollIntoView && !M.lookScrolled) { M.lookScrolled = true; try { on.scrollIntoView({block: "nearest"}); } catch (e) {} }
 }
 function panel(){
@@ -1721,8 +1740,12 @@ async function onClick(e){
     case "redo": redoMap(); return;
     case "anypro": anyColorPro("map"); return;
     case "mat": matPanel(); return;
-    case "looks": M.looks = !(M.looks && !M.sel && !M.selE && !M.quiz); M.lookScrolled = false; if (M.looks) { M.sel = ""; M.selE = ""; M.styleOpen = false; M.cardsOpen = false; M.made = null; lite(); } tools(); panel(); return;
+    case "looks": M.looks = !(M.looks && !M.sel && !M.selE && !M.quiz); M.lookScrolled = false; M.lookQ = ""; M.lookF = "all"; if (M.looks) { M.sel = ""; M.selE = ""; M.styleOpen = false; M.cardsOpen = false; M.made = null; lite(); } tools(); panel(); return;
     case "looks-x": M.looks = false; tools(); panel(); return;
+    case "look-f": {
+      const P = M.el.querySelector(".cm-panel"), v = b.dataset.v; M.lookF = v === "clear" ? "all" : v; if (v === "clear") { M.lookQ = ""; const q = P.querySelector(".cm-lookq"); if (q) { q.value = ""; q.focus(); } }
+      lookSift(P); P.scrollTop = 0; return;
+    }
     case "look": {
       const v = b.dataset.v || "", pk0 = metaOf(M.own).pack || defPack(), cur = pk0 === "plain" ? "" : pk0; if (v === cur) return;
       if (isLocked() && !lookFree(v)) { if (cmSold(v) && typeof shopUnlock === "function" && window.SBCREDITS && SBCREDITS.enabled() && SBCREDITS.priceOf("cm", v)) shopUnlock("cm", v); else PLAN.openSheet("This map style is part of Studyboard Pro. The plain colour styles (Classic to Indigo) are free."); return; }
@@ -2526,6 +2549,16 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-canvas.cm-pk .cm-node.is-con .pk-o{stroke-dasharray:5 3}
 .cm-canvas.cm-pk .cm-edge.is-sel .cm-line{filter:drop-shadow(0 0 3px var(--accent,#2F6FE4)) drop-shadow(0 0 1px var(--accent,#2F6FE4))!important}
 .cm-looks{display:grid;gap:8px}
+.cm-look[hidden],.cm-looksec[hidden],.cm-lookg[hidden],.cm-lookno[hidden]{display:none}
+.cm-looksec{display:grid;gap:8px}
+.cm-looks > .cm-ttl > .spacer{flex:1 1 auto}
+.cm-lookbar{position:sticky;top:calc(-1*var(--cm-pp,10px));z-index:2;display:grid;gap:8px;padding:6px 0;background:var(--cm-pbg,var(--surface))}
+.cm-lookq{width:100%;min-width:0;box-sizing:border-box;min-height:38px;padding:6px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--ink);font:inherit;font-size:14px}
+.cm-lookf{display:flex;flex-wrap:wrap;gap:6px}
+.cm-lookf button{flex:none;min-height:32px;padding:4px 12px;border:1px solid var(--line);border-radius:999px;background:var(--surface);color:var(--ink);font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.cm-lookf button.on{background:var(--accent);border-color:var(--accent);color:var(--accent-ink,#fff)}
+.cm-lookno{margin:4px 0}
+@media (max-width:640px){.cm-looks > .cm-ttl{flex-wrap:nowrap}.cm-looks > .cm-ttl > .mini{display:none}.cm-lookq{min-height:44px;font-size:16px}.cm-lookf{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -10px;padding:0 10px}.cm-lookf button{min-height:40px}}
 .cm-lookg{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
 .cm-look{display:flex;flex-direction:column;gap:5px;padding:5px 5px 6px;border:1.5px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;font-size:12px;font-weight:700;text-align:left;cursor:pointer;transition:translate .15s,box-shadow .15s,border-color .15s}
 .cm-look svg{display:block;width:100%;height:auto;border-radius:8px}

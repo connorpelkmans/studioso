@@ -1234,7 +1234,11 @@ html .fhead.g2-head .g2-txt{padding-top:0;flex:1 1 12em}
 @media (max-width:640px){.frow > .f-sum{padding-inline:9px}.frow > .f-sum .f-sum-l{display:none}}
 .fpane .fsec{padding:4px 12px;border-radius:999px;background:color-mix(in srgb,var(--soft) 70%,var(--surface));border:1px solid var(--line);width:max-content;font-size:.85rem}
 .gt-dot{display:inline-block;border-style:dashed!important;opacity:.7;pointer-events:none}
-.gt-chip{background:color-mix(in srgb,#C9702B 18%,var(--surface))!important;color:color-mix(in srgb,#C9702B 70%,var(--ink))!important}
+/* the group a group project's task belongs to: a pill the height of the course's, with the group icon in front */
+.gt-chip.gt-chip.gt-chip.gt-chip{display:inline-flex;align-items:center;gap:5px;box-sizing:border-box;max-width:min(100%,240px);height:22px;padding:0 10px 0 7px;border:0;border-radius:999px;background:color-mix(in srgb,var(--c) 16%,transparent);box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 38%,transparent);color:color-mix(in srgb,var(--c) 50%,var(--ink));font:700 .7rem/1 var(--body);letter-spacing:.02em;white-space:nowrap;vertical-align:middle}
+.nu-title .gt-chip.gt-chip{position:relative;top:-2px}
+.gt-chip > svg{flex:none;width:13px!important;height:13px!important}
+.gt-chip > span{min-width:0;overflow:hidden;text-overflow:ellipsis;line-height:1.4}
 .sort-ghost{position:fixed!important;z-index:200;pointer-events:none;margin:0!important;transform:rotate(1.5deg) scale(1.02);box-shadow:0 18px 40px rgba(0,0,0,.35);opacity:.95;transition:none!important}
 /* The lifted copy has no frosted backdrop: Safari paints it square-cornered for a moment before the rounded clip catches up */
 .sort-ghost,.sort-ghost *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
