@@ -77,7 +77,7 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
   try { fs.mkdirSync(path.join(__dirname, "..", "tests-out"), {recursive: true}); fs.writeFileSync(path.join(__dirname, "..", "tests-out", "pub-quiz.html"), t); fs.writeFileSync(path.join(__dirname, "..", "tests-out", "pub-deck.html"), (await html("/flashcards/cell-biology-basics-abcdefgh")).t); } catch (e) {}
 
   ({r, t} = await html("/flashcards"));
-  ok(r.status === 200 && /Flashcards made by students/.test(t) && !/Popular courses|pub-popular/.test(t) && !calls.some(c => c[0] === "public_courses") && /cell-biology-basics-abcdefgh/.test(t) && !/noindex/.test(t), "the index lists sets (no Popular courses list), and is indexed");
+  ok(r.status === 200 && /<h1>Free flashcards for your courses<\/h1>/.test(t) && !/made by students/i.test(t) && !/Popular courses|pub-popular/.test(t) && !calls.some(c => c[0] === "public_courses") && /cell-biology-basics-abcdefgh/.test(t) && !/noindex/.test(t), "the index lists sets (no Popular courses list), and is indexed");
   ok(/SearchAction/.test(t), "the index has search structured data");
   ok(/<a class="pdeck pc\d+" href="\/flashcards\/cell-biology-basics-abcdefgh">/.test(t) && /<span class="pdeck-kick">BIOL 201<\/span>/.test(t) && /<span class="pdeck-n">4<span class="sr"> terms<\/span><\/span>/.test(t) && /class="pdeck-ic"[^>]*><svg class="ci-svg"/.test(t), "flashcard sets are drawn as decks, like the app: course band, icon and card count");
   ok(P.deckLook({course_label: "BIOL 201", course_key: "BIOL201", name: "x"}).color === P.deckLook({course_label: "BIOL 201", course_key: "BIOL201", name: "y"}).color && P.deckLook({name: "x"}).label === "General", "a course keeps one colour; no course is General");
@@ -104,23 +104,65 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
   ok(r.status === 404, "a course with nothing published is a 404");
 
   ({r, t} = await html("/sitemap-public.xml"));
-  ok(r.status === 200 && /application\/xml/.test(r.headers.get("content-type")) && /<loc>https:\/\/studyboardapp.com\/flashcards\/cell-biology-basics-abcdefgh<\/loc><lastmod>2026-10-01<\/lastmod>/.test(t) && /quizzes\/course\/biol-201/.test(t), "the sitemap lists sets, quizzes and course pages");
+  ok(r.status === 200 && /application\/xml/.test(r.headers.get("content-type")) && /<loc>https:\/\/studyboardapp.com\/flashcards\/cell-biology-basics-abcdefgh<\/loc><lastmod>2026-10-01<\/lastmod>/.test(t) && /flashcards\/course\/biol-201/.test(t) && /quizzes\/cell-quiz-qqqqrrrr/.test(t) && !/quizzes\/course/.test(t), "the sitemap lists sets, quizzes and course pages with more than one set");
   ok(calls.filter(c => c[0] === "public_courses").every(c => c[1].p_limit === 2000), "the sitemap asks for as many course pages as the database gives");
+  ok(!/\/school\//.test(t), "a database without the school list still gives a sitemap");
 
   // Supabase gives at most 1,000 rows a call: the sitemap goes on until it has them all
   {
-    const N = 2345, sets = Array.from({length: N}, (_, i) => ({code: "S" + String(i).padStart(7, "A").replace(/\d/g, d => "BCDEFGHJKL"[d]), name: "Set " + i, updated_at: "2026-10-01T00:00:00Z"})), crs = Array.from({length: 1300}, (_, i) => ({course_key: "BIOL" + (1000 + i), course_label: "BIOL " + (1000 + i), n: 1}));
+    const N = 2345, sets = Array.from({length: N}, (_, i) => ({code: "S" + String(i).padStart(7, "A").replace(/\d/g, d => "BCDEFGHJKL"[d]), name: "Set " + i, updated_at: "2026-10-01T00:00:00Z"})), crs = Array.from({length: 1300}, (_, i) => ({course_key: "BIOL" + (1000 + i), course_label: "BIOL " + (1000 + i), n: 2}));
     const asked = [], many = max => async (url, init) => {
       const a = JSON.parse(init.body), u = new URL(url), fn = u.pathname.split("/").pop(), off = Number(u.searchParams.get("offset")) || 0; asked.push([fn, a.p_kind, a.p_offset, off]);
-      const all = a.p_kind === "quiz" ? [] : fn === "public_sitemap" ? sets.slice(a.p_offset, a.p_offset + a.p_limit) : crs.slice(0, a.p_limit).slice(off);
+      const all = a.p_kind === "quiz" ? [] : fn === "public_school_courses" ? [] : fn === "public_sitemap" ? sets.slice(a.p_offset, a.p_offset + a.p_limit) : crs.slice(0, a.p_limit).slice(off);
       return new Response(JSON.stringify(all.slice(0, max)), {status: 200});
     };
     for (const max of [1000, 1e6]) {
       asked.length = 0;
       const x = await (await P.handlePublic(new Request("https://studyboardapp.com/sitemap-public.xml"), Object.assign({}, env, {__fetch: many(max)}), {})).text();
       ok(new Set(x.match(/<loc>[^<]*\/flashcards\/set-[^<]*/g)).size === N && (x.match(/\/flashcards\/course\//g) || []).length === 1300, `every set and course page is in the sitemap (${max === 1000 ? "1,000 rows a call" : "no limit"})`);
-      ok(asked.length < 12 && asked.filter(c => c[1] === "quiz").length === 2, "and an empty or short page ends it");
+      ok(asked.length < 14 && asked.filter(c => c[1] === "quiz").length === 3, "and an empty or short page ends it");
     }
+  }
+
+  // pages for one school and one of its courses; list pages with too little on them stay out of search
+  {
+    const Q = "Queen's University", mk = (code, name, course, school) => ({code, name, sharer_name: "@studyboard", school_name: school, school_key: school === UBC ? "ubc.ca" : "queensu.ca", n: 15, course_key: course.replace(" ", ""), course_label: course, saves: 0, updated_at: "2026-12-01T00:00:00Z", preview: "x", data: {cards: [{front: "a", back: "b"}]}});
+    const all = [mk("AAAA-AAA2", "MATH 101 Volumes", "MATH 101", UBC), mk("AAAA-AAA3", "MATH 101 Final Review: Series, Volumes", "MATH 101", UBC), mk("AAAA-AAA4", "MATH 101 Integration by Parts", "MATH 101", UBC),
+      mk("AAAA-AAA5", "PSYC 101 Review: Memory", "PSYC 101", UBC), mk("AAAA-AAA6", "ECON 101 Elasticity", "ECON 101", UBC), mk("AAAA-AAA7", "ECON 101 Costs", "ECON 101", UBC), mk("AAAA-AAA8", "ECON 101 Trade", "ECON 101", UBC), mk("AAAA-AAA9", "ECON 101 Review: Supply", "ECON 101", Q)];
+    const db = async (url, init) => {
+      const fn = url.split("/rpc/")[1].split("?")[0], a = JSON.parse(init.body), src = a.p_kind === "deck" ? all : [];
+      const tally = (key) => { const m = new Map(); src.forEach(r => { const k = key(r); m.set(k, (m.get(k) || 0) + 1); }); return m; };
+      const out = fn === "public_search" ? src.filter(r => (!a.p_course || r.course_key === a.p_course) && (!a.p_school || r.school_key === a.p_school)).slice(a.p_offset, a.p_offset + a.p_limit)
+        : fn === "public_page" ? src.filter(r => r.code === a.p_code) : fn === "public_schools" ? (src.length ? [{school_key: "ubc.ca", school_name: UBC, n: 7}, {school_key: "queensu.ca", school_name: Q, n: 1}] : [])
+        : fn === "public_courses" ? [...tally(r => r.course_key)].map(([k, n]) => ({course_key: k, course_label: k, n}))
+        : fn === "public_school_courses" ? [...tally(r => r.school_name + "|" + r.course_key)].map(([k, n]) => ({school_name: k.split("|")[0], course_key: k.split("|")[1], n})) : src;
+      return new Response(JSON.stringify(out), {status: 200});
+    };
+    const at = async p => { const r = await P.handlePublic(new Request("https://studyboardapp.com" + p), Object.assign({}, env, {__fetch: db}), {}); return {r, t: await r.text()}; };
+    const canon = t => (t.match(/<link rel="canonical" href="([^"]*)"/) || [])[1], S = "https://studyboardapp.com";
+    let x = await at("/flashcards/school/ubc/math-101");
+    ok(x.r.status === 200 && /<h1>UBC MATH 101 Flashcards<\/h1>/.test(x.t) && !/noindex/.test(x.t) && canon(x.t) === S + "/flashcards/school/ubc/math-101", "a school's course has its own page, which is indexed");
+    ok(/<title>UBC MATH 101 Flashcards: Midterm and Final Review by Topic \| Studyboard<\/title>/.test(x.t) && /3 free flashcard sets with 45 terms for MATH 101 at University of British Columbia, covering Integration by Parts, Volumes\./.test(x.t), "it says what its sets cover");
+    ok(x.t.indexOf("math-101-final-review") < x.t.indexOf("math-101-integration-by-parts"), "whole-course reviews come first");
+    ok(!/\/quizzes\/school/.test(x.t), "no link to quizzes that aren't there");
+    x = await at("/flashcards/school/ubc/psyc-101");
+    ok(x.r.status === 200 && /noindex,follow/.test(x.t), "one set: the page works but isn't indexed");
+    ok((await at("/flashcards/school/ubc/chem-999")).r.status === 404 && (await at("/flashcards/school/nowhere")).r.status === 404 && (await at("/flashcards/school/constructor/math-101")).r.status === 404 && (await at("/quizzes/school/ubc")).r.status === 404, "an unknown school or course, or one with nothing published, is a 404");
+    ok((await at("/flashcards/school/ubc/math101")).r.headers.get("location") === S + "/flashcards/school/ubc/math-101", "its address is normalised");
+    x = await at("/flashcards/school/ubc");
+    ok(x.r.status === 200 && /<h1>UBC Flashcards<\/h1>/.test(x.t) && !/noindex/.test(x.t) && /7 free flashcard sets for 3 courses/.test(x.t) && /href="\/flashcards\/school\/ubc\/math-101"/.test(x.t) && /href="\/flashcards\/psyc-101-review-memory-aaaaaaa5"/.test(x.t), "the school's page links its course pages, and the sets of courses too small for one");
+    x = await at("/flashcards/course/math-101");
+    ok(canon(x.t) === S + "/flashcards/school/ubc/math-101" && !/noindex/.test(x.t) && !/\/quizzes\/course/.test(x.t), "a course only one school has points search engines to that school's page, and never links to missing quizzes");
+    x = await at("/flashcards/course/econ-101");
+    ok(canon(x.t) === S + "/flashcards/course/econ-101" && /By school: <a href="\/flashcards\/school\/ubc\/econ-101">UBC ECON 101<\/a>/.test(x.t), "a course at two schools keeps its page and links the school's");
+    ok(/noindex,follow/.test((await at("/flashcards/course/psyc-101")).t), "a course page with one set isn't indexed");
+    x = await at("/flashcards/math-101-volumes-aaaaaaa2");
+    ok(!/noindex/.test(x.t) && /See all UBC MATH 101 flashcards/.test(x.t) && /<a href="\/flashcards\/school\/ubc">UBC<\/a>/.test(x.t), "a set links up to its school's course page");
+    ok(/<\/b> <span class="pdeck-meta">/.test(x.t), "a tile's name and school don't run together as text");
+    x = await at("/sitemap-public.xml"); const locs = [...x.t.matchAll(/<loc>https:\/\/studyboardapp\.com([^<]*)/g)].map(m => m[1]);
+    ok(["/flashcards/school/ubc", "/flashcards/school/ubc/math-101", "/flashcards/school/ubc/econ-101", "/flashcards/course/econ-101"].every(l => locs.includes(l)) && !locs.some(l => /psyc-101$|course\/math-101$|school\/queens/.test(l)), "the sitemap has exactly the list pages that ask to be indexed");
+    for (const l of locs.filter(l => !/^\/quizzes/.test(l))) { const y = await at(l); ok(y.r.status === 200 && !/noindex/.test(y.t) && canon(y.t) === S + l, "a sitemap page can be indexed at its own address: " + l); }
+    ok(P.topicOf("MATH 101 Midterm Review: Series", "MATH 101") === "Series" && P.topicOf("MATH 101 Volumes", "MATH 101") === "Volumes" && P.topicOf("CS 1 Exam Review: Java", "CS 1") === "Java" && P.topicOf("Cells", "") === "Cells", "a set's topic comes from its name");
   }
 
   r = await P.handlePublic(new Request("https://studyboardapp.com/flashcards"), Object.assign({}, env, {__fetch: async () => { throw new Error("down"); }}), {});

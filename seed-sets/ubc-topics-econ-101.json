@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 101",
+  "course_name": "Principles of Microeconomics",
+  "topic": "supply-demand-equilibrium",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/econv",
+  "name": "ECON 101 Supply, Demand and Market Equilibrium",
+  "look": {
+   "color": "#1E9E74",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "What is opportunity cost?",
+    "back": "The value of the best alternative you give up. For a year of school it includes tuition and the wages you could have earned, but not rent you would pay either way."
+   },
+   {
+    "front": "What is the difference between absolute and comparative advantage?",
+    "back": "Absolute advantage means producing more with the same resources. Comparative advantage means producing at a lower opportunity cost. Trade is based on comparative advantage."
+   },
+   {
+    "front": "In a day Ana can make 6 pies or 3 cakes, and Ben can make 4 pies or 4 cakes. Who should specialize in cakes?",
+    "back": "Ben. A cake costs him 1 pie, and costs Ana 2 pies. Ana has the comparative advantage in pies (1/2 cake each versus 1 cake)."
+   },
+   {
+    "front": "What does a point inside a production possibilities frontier mean? Outside?",
+    "back": "Inside: resources are idle or used inefficiently. Outside: unattainable with current resources and technology."
+   },
+   {
+    "front": "What is the difference between a change in demand and a change in quantity demanded?",
+    "back": "A change in the good's own price moves you along the curve (quantity demanded). A change in income, tastes, other prices, expectations or number of buyers shifts the whole curve (demand)."
+   },
+   {
+    "front": "How does a rise in income affect demand for normal and inferior goods?",
+    "back": "Demand for a normal good shifts right. Demand for an inferior good shifts left, because people switch to something they prefer."
+   },
+   {
+    "front": "How does a rise in the price of tea affect the demand for coffee? For lemon (used in tea)?",
+    "back": "Coffee is a substitute, so its demand rises. Lemon is a complement, so its demand falls."
+   },
+   {
+    "front": "What shifts the supply curve?",
+    "back": "Input prices, technology, the number of sellers, expectations, taxes or subsidies, and the prices of other goods the firm could make. The good's own price moves you along the curve."
+   },
+   {
+    "front": "Demand is Qd = 100 − 2P and supply is Qs = 3P. Find the equilibrium.",
+    "back": "P = 20 and Q = 60. Setting 100 − 2P = 3P gives P = 20."
+   },
+   {
+    "front": "With Qd = 100 − 2P and Qs = 3P, what happens at a price of 25?",
+    "back": "A surplus of 25. Qd = 50 and Qs = 75. Sellers with unsold goods cut prices, back toward 20."
+   },
+   {
+    "front": "Demand rises and supply falls at the same time. What happens to price and quantity?",
+    "back": "Price rises for sure. The change in quantity is uncertain, because the two shifts push it in opposite directions."
+   },
+   {
+    "front": "Supply and demand both increase. What happens to price and quantity?",
+    "back": "Quantity rises for sure. The change in price depends on which shift is larger."
+   },
+   {
+    "front": "A frost destroys part of the orange crop. What happens in the market for orange juice?",
+    "back": "Oranges are an input, so the supply of juice shifts left. The price rises and the quantity falls."
+   },
+   {
+    "front": "If the price of a good rises and the quantity sold also rises, what most likely happened?",
+    "back": "Demand increased. A move along an upward-sloping supply curve raises both. It does not mean the law of demand failed."
+   },
+   {
+    "front": "What does ceteris paribus mean, and why does it matter?",
+    "back": "\"Other things equal\". A demand curve shows the effect of price with income, tastes and other prices held constant. If those change too, you are comparing different curves."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 101",
+  "course_name": "Principles of Microeconomics",
+  "topic": "elasticity",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/econv",
+  "name": "ECON 101 Elasticity",
+  "look": {
+   "color": "#1E9E74",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "Define the price elasticity of demand.",
+    "back": "The percentage change in quantity demanded divided by the percentage change in price. It is negative, but is often given as an absolute value."
+   },
+   {
+    "front": "What do elastic, inelastic and unit elastic mean?",
+    "back": "In absolute value: elastic is greater than 1, inelastic is less than 1 and unit elastic is exactly 1."
+   },
+   {
+    "front": "Price rises from $4 to $6 and quantity falls from 120 to 80. Find the elasticity by the midpoint method.",
+    "back": "−1 (unit elastic). Quantity changes by −40/100 = −40% and price by 2/5 = 40%."
+   },
+   {
+    "front": "Why use the midpoint method?",
+    "back": "It gives the same elasticity whichever direction you go. Ordinary percentages differ, because the starting value changes."
+   },
+   {
+    "front": "How does total revenue change when price rises, for elastic and inelastic demand?",
+    "back": "Elastic: revenue falls, because quantity falls by a larger percentage. Inelastic: revenue rises. Unit elastic: no change."
+   },
+   {
+    "front": "What makes demand more elastic?",
+    "back": "Close substitutes, a narrowly defined market, a luxury rather than a necessity, a large share of the budget, and more time to adjust."
+   },
+   {
+    "front": "Is the elasticity constant along a straight-line demand curve?",
+    "back": "No. The slope is constant, but demand is elastic at high prices, unit elastic at the midpoint and inelastic at low prices."
+   },
+   {
+    "front": "On the demand curve P = 100 − 2Q, at what price is revenue highest?",
+    "back": "P = 50, with Q = 25. Revenue is greatest at the midpoint of a linear demand curve, where elasticity is −1."
+   },
+   {
+    "front": "What do perfectly elastic and perfectly inelastic demand curves look like?",
+    "back": "Perfectly elastic is horizontal: any price rise loses every buyer. Perfectly inelastic is vertical: quantity never changes."
+   },
+   {
+    "front": "What does the sign of income elasticity tell you?",
+    "back": "Positive means a normal good, and above 1 a luxury. Negative means an inferior good."
+   },
+   {
+    "front": "What does the sign of cross-price elasticity tell you?",
+    "back": "Positive means the goods are substitutes. Negative means complements. Near zero means unrelated."
+   },
+   {
+    "front": "A 10% rise in bus fares raises car use by 2%. What is the cross-price elasticity, and what are the goods?",
+    "back": "+0.2. They are substitutes, though weak ones."
+   },
+   {
+    "front": "What makes supply more elastic?",
+    "back": "More time, spare capacity, easily found inputs and goods that can be stored. In the very short run, the supply of fresh fish or concert seats is almost fixed."
+   },
+   {
+    "front": "Why can a good harvest lower farmers' total income?",
+    "back": "Demand for basic food is inelastic. The larger supply lowers the price by a bigger percentage than quantity rises, so total revenue falls."
+   },
+   {
+    "front": "Who bears more of a tax, the more elastic or the less elastic side of the market?",
+    "back": "The less elastic side, because it is less able to change its behaviour. It does not matter whether buyers or sellers send the money to the government."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 101",
+  "course_name": "Principles of Microeconomics",
+  "topic": "surplus-taxes-price-controls",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/econv",
+  "name": "ECON 101 Consumer Surplus, Taxes and Price Controls",
+  "look": {
+   "color": "#1E9E74",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "What are consumer and producer surplus on a graph?",
+    "back": "Consumer surplus is the area below the demand curve and above the price. Producer surplus is the area above the supply curve and below the price, both up to the quantity traded."
+   },
+   {
+    "front": "Demand is P = 60 − Q and supply is P = Q. Find consumer and producer surplus at equilibrium.",
+    "back": "450 each. Equilibrium is Q = 30, P = 30. Each is a triangle, (1/2)(30)(30)."
+   },
+   {
+    "front": "Why is a competitive equilibrium efficient?",
+    "back": "Every trade where the buyer's value is at least the seller's cost takes place, and no others do. That makes total surplus as large as possible, if there are no externalities."
+   },
+   {
+    "front": "What is deadweight loss?",
+    "back": "The total surplus lost when the quantity traded is not the efficient one. It is the value of trades that would have helped both sides but did not happen."
+   },
+   {
+    "front": "When does a price ceiling have an effect, and what is it?",
+    "back": "Only when it is below the equilibrium price. It causes a shortage, because quantity demanded exceeds quantity supplied. A ceiling above equilibrium does nothing."
+   },
+   {
+    "front": "When does a price floor have an effect?",
+    "back": "Only when it is above the equilibrium price. It causes a surplus. In a competitive labour market, a binding minimum wage would cause unemployment."
+   },
+   {
+    "front": "Rent control is set below the market rent. Why does the shortage grow over time?",
+    "back": "Housing supply and demand are more elastic in the long run. Fewer units are built or maintained, and more people look for them."
+   },
+   {
+    "front": "Demand is Q = 100 − P and supply is Q = P. What shortage does a price ceiling of 30 cause?",
+    "back": "40 units. Quantity demanded is 70 and quantity supplied is 30. The equilibrium price is 50."
+   },
+   {
+    "front": "Demand is P = 60 − Q and supply is P = Q. A tax of $10 per unit is added. Find the new quantity and both prices.",
+    "back": "Q = 25, buyers pay $35 and sellers keep $25. Set (60 − Q) − Q = 10. The tax splits evenly because the slopes are equal."
+   },
+   {
+    "front": "For that $10 tax (quantity falls from 30 to 25), find the revenue and deadweight loss.",
+    "back": "Revenue is 10 × 25 = $250. Deadweight loss is (1/2)(10)(30 − 25) = $25."
+   },
+   {
+    "front": "Does it matter whether a tax is legally charged to buyers or sellers?",
+    "back": "No. The quantity, the price buyers pay and the price sellers keep are the same either way. Elasticities decide who bears it."
+   },
+   {
+    "front": "When is a tax's deadweight loss small?",
+    "back": "When supply or demand is inelastic, because the quantity barely changes. It also grows faster than the tax: doubling a tax roughly quadruples it with linear curves."
+   },
+   {
+    "front": "How does a subsidy cause deadweight loss?",
+    "back": "It pushes quantity above the efficient level, so some units cost more to make than buyers value them. The government's cost exceeds the gain in surplus."
+   },
+   {
+    "front": "The world price of a good is below the domestic price. Who gains and who loses from opening to trade?",
+    "back": "Domestic consumers gain from the lower price, and domestic producers lose. Consumers gain more than producers lose, so total surplus rises."
+   },
+   {
+    "front": "What does a tariff do to price, imports and surplus?",
+    "back": "It raises the domestic price and domestic output, and lowers imports. Producers and the government gain, but consumers lose more, so there is deadweight loss."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 101",
+  "course_name": "Principles of Microeconomics",
+  "topic": "production-costs-perfect-competition",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/econv",
+  "name": "ECON 101 Costs and Perfect Competition",
+  "look": {
+   "color": "#1E9E74",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "How does economic profit differ from accounting profit?",
+    "back": "Economic profit also subtracts implicit costs, such as the owner's forgone salary. Zero economic profit means the owner earns as much as in the next best option."
+   },
+   {
+    "front": "What is the law of diminishing marginal returns?",
+    "back": "As more of one input is added to fixed amounts of others, its marginal product eventually falls. It is a short-run idea, because some input must be fixed."
+   },
+   {
+    "front": "How are marginal product and marginal cost related?",
+    "back": "They move in opposite directions. With labour the only variable input, MC = wage/MP, so when marginal product falls, marginal cost rises."
+   },
+   {
+    "front": "Why does marginal cost cross average total cost at its minimum?",
+    "back": "If the next unit costs less than the average, it pulls the average down. If it costs more, it pulls it up. So the average is lowest where they are equal."
+   },
+   {
+    "front": "Total cost is TC = 100 + 10Q + Q². Find FC, AVC, ATC and MC.",
+    "back": "FC = 100, AVC = 10 + Q, ATC = 100/Q + 10 + Q and MC = 10 + 2Q."
+   },
+   {
+    "front": "For TC = 100 + 10Q + Q², at what output is ATC lowest, and what is it?",
+    "back": "Q = 10, where ATC = 30. Set MC = ATC: 10 + 2Q = 100/Q + 10 + Q, so Q² = 100."
+   },
+   {
+    "front": "What are economies of scale?",
+    "back": "Long-run average cost falls as output grows, for example from specialization or spreading large setup costs. Diseconomies of scale are the opposite, often from coordination problems."
+   },
+   {
+    "front": "What are the features of perfect competition?",
+    "back": "Many buyers and sellers, identical products, free entry and exit, and full information. Each firm is a price taker."
+   },
+   {
+    "front": "Why is price equal to marginal revenue for a perfectly competitive firm?",
+    "back": "It can sell any amount at the market price without lowering it, so each extra unit adds exactly P to revenue."
+   },
+   {
+    "front": "How does a competitive firm choose its output?",
+    "back": "Where P = MC, on the rising part of the MC curve, as long as the price covers average variable cost."
+   },
+   {
+    "front": "When should a firm shut down in the short run, and when should it exit in the long run?",
+    "back": "Shut down if P < minimum AVC, because it cannot even cover its variable costs. Exit if P < minimum ATC."
+   },
+   {
+    "front": "Price is $20, ATC is $25 and AVC is $15 at the best output. Should the firm produce in the short run?",
+    "back": "Yes. It loses $5 a unit but still covers its variable costs and puts $5 a unit toward fixed costs. Shutting down would lose all the fixed costs."
+   },
+   {
+    "front": "What is a competitive firm's short-run supply curve?",
+    "back": "The part of its MC curve above minimum AVC. Below that price it supplies nothing."
+   },
+   {
+    "front": "What happens in the long run if competitive firms are earning economic profit?",
+    "back": "New firms enter, market supply shifts right and the price falls until economic profit is zero, at P = minimum ATC."
+   },
+   {
+    "front": "Why do sunk costs not matter for decisions?",
+    "back": "They cannot be recovered whatever you do, so they are the same for every option. Compare only the costs and benefits that still depend on your choice."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 101",
+  "course_name": "Principles of Microeconomics",
+  "topic": "monopoly-game-theory-externalities",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/econv",
+  "name": "ECON 101 Monopoly, Game Theory and Externalities",
+  "look": {
+   "color": "#1E9E74",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "Why is a monopolist's marginal revenue below its price?",
+    "back": "To sell one more unit it must lower the price on all units. The extra revenue is the new unit's price minus the loss on the others."
+   },
+   {
+    "front": "A monopolist faces P = 100 − 2Q with constant MC = ATC = 20. Find its output, price and profit.",
+    "back": "Q = 20, P = $60 and profit = $800. MR = 100 − 4Q = 20 gives Q = 20, and profit is (60 − 20) × 20."
+   },
+   {
+    "front": "For P = 100 − 2Q and MC = 20, what is the deadweight loss of monopoly?",
+    "back": "$400. The competitive quantity is 40 and the monopoly makes 20, so the triangle is (1/2)(40 − 20)(60 − 20)."
+   },
+   {
+    "front": "On which part of a linear demand curve does a monopolist produce?",
+    "back": "The elastic part. Where demand is inelastic, marginal revenue is negative, so cutting output would raise revenue and lower cost."
+   },
+   {
+    "front": "What is a natural monopoly?",
+    "back": "A market where one firm can supply everyone at a lower cost than several could, because average cost keeps falling. Water and power networks are examples."
+   },
+   {
+    "front": "What does price discrimination need in order to work?",
+    "back": "Market power, a way to tell apart buyers with different willingness to pay, and a way to stop resale. Student discounts are an example."
+   },
+   {
+    "front": "What happens to consumer surplus and deadweight loss under perfect price discrimination?",
+    "back": "Both become zero. Each buyer pays their full value, output is efficient, and the seller takes all the surplus."
+   },
+   {
+    "front": "How does monopolistic competition compare with perfect competition in the long run?",
+    "back": "Both have zero economic profit because of free entry. But in monopolistic competition products differ, price exceeds marginal cost, and firms produce below the output that minimizes ATC."
+   },
+   {
+    "front": "What is a dominant strategy, and what is a Nash equilibrium?",
+    "back": "A dominant strategy is best whatever the others do. In a Nash equilibrium, no player can do better by changing strategy alone. A game can have an equilibrium without dominant strategies."
+   },
+   {
+    "front": "What does the prisoner's dilemma show about cartels?",
+    "back": "Each firm gains by producing more, whatever the others do, so agreements to limit output tend to break down. Both would be better off cooperating."
+   },
+   {
+    "front": "What is a negative externality, and how does it affect the market?",
+    "back": "A cost that falls on people outside the trade, such as pollution. Social cost exceeds private cost, so the market produces too much."
+   },
+   {
+    "front": "How does a corrective (Pigouvian) tax fix a negative externality?",
+    "back": "Set equal to the marginal external cost, it makes the decision maker face the full social cost, so output falls to the efficient level."
+   },
+   {
+    "front": "Private marginal cost is Q, the external cost is $10 a unit and demand is P = 50 − Q. Find the market and efficient quantities.",
+    "back": "Market: 25, where 50 − Q = Q. Efficient: 20, where 50 − Q = Q + 10."
+   },
+   {
+    "front": "What does the Coase theorem say?",
+    "back": "If property rights are clear and bargaining costs are low, the people involved can reach an efficient outcome themselves, whoever holds the rights. Who holds them still decides who pays."
+   },
+   {
+    "front": "What makes a good a public good, and why do markets undersupply it?",
+    "back": "It is non-excludable and non-rival, such as national defence. People can free ride instead of paying, so private sellers cannot cover the cost."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 101",
+  "course_name": "Principles of Microeconomics",
+  "topic": "midterm-review",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/subject/econv",
+  "name": "ECON 101 Midterm Review: Trade, Elasticity and Welfare Problems",
+  "look": {
+   "color": "#1E9E74",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "A country can make 100 cars or 200 tonnes of wheat. What is the opportunity cost of one car?",
+    "back": "2 tonnes of wheat (200/100). The cost of a tonne of wheat is the reciprocal, 1/2 car."
+   },
+   {
+    "front": "Country A gives up 2 wheat per car and Country B gives up 5. What prices of a car would both accept?",
+    "back": "Between 2 and 5 wheat per car. A sells cars for more than its cost of 2, and B buys them for less than its cost of 5."
+   },
+   {
+    "front": "Why is a production possibilities frontier usually bowed outward?",
+    "back": "Resources are not equally good at making everything, so the opportunity cost of a good rises as you make more of it. A straight line means constant opportunity cost."
+   },
+   {
+    "front": "A concert ticket cost you $50 and cannot be resold. A friend offers a free evening you value at $60. You value the concert at $55. What should you do?",
+    "back": "Go with your friend. The $50 is a sunk cost. Compare the $60 and $55 only."
+   },
+   {
+    "front": "Demand is P = 80 − 2Q and supply is P = 20 + Q. Find the equilibrium.",
+    "back": "Q = 20 and P = 40. Setting 80 − 2Q = 20 + Q gives 3Q = 60."
+   },
+   {
+    "front": "For demand P = 80 − 2Q and supply P = 20 + Q, find consumer and producer surplus.",
+    "back": "Consumer surplus is (1/2)(20)(80 − 40) = 400. Producer surplus is (1/2)(20)(40 − 20) = 200."
+   },
+   {
+    "front": "A new study says blueberries improve memory, and a new machine makes picking them cheaper. What happens in the market?",
+    "back": "Demand and supply both shift right. Quantity rises for sure, and the change in price is uncertain."
+   },
+   {
+    "front": "At P = 20, demand Q = 100 − 2P. What is the point elasticity?",
+    "back": "−2/3. Q = 60 and dQ/dP = −2, so elasticity = −2 × 20/60. Demand is inelastic there."
+   },
+   {
+    "front": "A transit system wants more revenue, and demand for rides has elasticity −0.4. Should it raise fares?",
+    "back": "Yes, for revenue alone. Demand is inelastic, so a 10% fare rise cuts rides by only about 4%."
+   },
+   {
+    "front": "Buyers pay $12 after a $3 tax. The price was $10 before. Who bears how much?",
+    "back": "Buyers bear $2 and sellers bear $1, since sellers keep 12 − 3 = $9. So supply is more elastic than demand here."
+   },
+   {
+    "front": "A price floor of $15 is set when the equilibrium price is $20. What happens?",
+    "back": "Nothing. A floor below equilibrium does not bind, and the market stays at $20."
+   },
+   {
+    "front": "A minimum price keeps milk above equilibrium and the government buys the surplus. Who gains and who loses?",
+    "back": "Producers gain. Consumers lose from the higher price and lower quantity, and taxpayers lose what the government spends."
+   },
+   {
+    "front": "Why do economists say trade can make a country better off even if some people lose?",
+    "back": "The winners gain more than the losers lose, so total surplus rises. The winners could in principle compensate the losers, though this may not happen."
+   },
+   {
+    "front": "Why does a marginal decision compare marginal benefit with marginal cost, not totals?",
+    "back": "Each extra unit is worth doing only if it adds more benefit than cost. Net benefit is largest where the two are equal, whatever the averages are."
+   },
+   {
+    "front": "Two goods have cross-price elasticity −1.5. The first good's price falls 10%. What happens to demand for the second?",
+    "back": "It rises by about 15%. A negative cross-price elasticity means the goods are complements."
+   }
+  ]
+ }
+]

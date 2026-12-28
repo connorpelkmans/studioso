@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "BIOL 121",
+  "course_name": "Genetics, Evolution and Ecology",
+  "topic": "mendelian-genetics-pedigrees",
+  "source_url": "https://biologyprogram.sites.olt.ubc.ca/files/2019/08/Syllabus_BIOL121_2019.pdf",
+  "name": "BIOL 121 Mendelian Genetics and Pedigrees",
+  "look": {
+   "color": "#0D9488",
+   "icon": "bio"
+  },
+  "cards": [
+   {
+    "front": "What are Mendel's laws of segregation and independent assortment?",
+    "back": "Segregation: the two alleles of a gene separate into different gametes. Independent assortment: alleles of genes on different chromosomes (or far apart on one) are distributed to gametes independently."
+   },
+   {
+    "front": "What event in meiosis explains segregation, and what explains independent assortment?",
+    "back": "Segregation comes from homologous chromosomes separating in anaphase I. Independent assortment comes from the random orientation of different homologous pairs at metaphase I."
+   },
+   {
+    "front": "Two heterozygotes (Aa × Aa) are crossed. What genotype and phenotype ratios do you expect?",
+    "back": "Genotypes 1 AA : 2 Aa : 1 aa. With complete dominance the phenotypes are 3 dominant : 1 recessive."
+   },
+   {
+    "front": "In AaBb × AaBb with independent genes, what fraction of offspring are aabb? What fraction show both dominant traits?",
+    "back": "1/16 are aabb (1/4 × 1/4) and 9/16 show both dominant traits (3/4 × 3/4). The full phenotype ratio is 9:3:3:1."
+   },
+   {
+    "front": "What is a test cross, and what does it reveal?",
+    "back": "Crossing an individual of unknown genotype with a homozygous recessive one. The recessive parent hides nothing, so offspring phenotypes reveal the unknown parent's gametes."
+   },
+   {
+    "front": "How do incomplete dominance and codominance differ?",
+    "back": "Incomplete dominance: heterozygotes are intermediate, like pink flowers from red and white parents. Codominance: both alleles are fully visible, as in AB blood type."
+   },
+   {
+    "front": "A parent with type A blood and a parent with type B blood have a type O child. What are the parents' genotypes?",
+    "back": "Iᴬi and Iᴮi. A type O child is ii and must get an i allele from each parent."
+   },
+   {
+    "front": "What does the dominance of an allele tell you about how common it is?",
+    "back": "Nothing. Dominance describes the phenotype of heterozygotes, not frequency. A dominant allele can be very rare."
+   },
+   {
+    "front": "Two unaffected parents have an affected child. What does this suggest about the trait?",
+    "back": "It is recessive (barring a new mutation), and both parents are carriers if the gene is autosomal."
+   },
+   {
+    "front": "Two unaffected parents have an affected daughter. Why is the trait autosomal rather than X-linked recessive?",
+    "back": "An X-linked recessive daughter needs an affected X from her father, and he would then be affected himself, since he has only one X."
+   },
+   {
+    "front": "What pattern suggests X-linked recessive inheritance?",
+    "back": "Many more affected males than females, affected males born to carrier mothers, and no father-to-son transmission."
+   },
+   {
+    "front": "What pattern suggests autosomal dominant inheritance?",
+    "back": "Affected people in every generation, each with an affected parent, and males and females affected about equally, including father-to-son transmission."
+   },
+   {
+    "front": "A woman is a carrier of an X-linked recessive allele and her partner is unaffected. What is the chance that a son is affected? That a daughter is?",
+    "back": "Sons: 1/2. Daughters: 0, because each gets her father's normal X. Half the daughters are expected to be carriers."
+   },
+   {
+    "front": "A healthy man's sibling has an autosomal recessive disease, but his parents are healthy. What is the chance he is a carrier?",
+    "back": "2/3. Both parents are carriers, giving 1 AA : 2 Aa : 1 aa. He is not aa, so two of the three remaining outcomes are carriers."
+   },
+   {
+    "front": "Why can one gene affect several traits, and one trait depend on several genes?",
+    "back": "Pleiotropy: one gene product works in several tissues or processes. Polygenic inheritance: many genes each add a small effect, giving continuous variation such as height."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "BIOL 121",
+  "course_name": "Genetics, Evolution and Ecology",
+  "topic": "meiosis-linkage-recombination",
+  "source_url": "https://biologyprogram.sites.olt.ubc.ca/files/2019/08/Syllabus_BIOL121_2019.pdf",
+  "name": "BIOL 121 Meiosis, Linkage and Recombination",
+  "look": {
+   "color": "#0D9488",
+   "icon": "bio"
+  },
+  "cards": [
+   {
+    "front": "A cell has 2n = 6. How many chromosomes are in each daughter cell after meiosis I and after meiosis II?",
+    "back": "3 in both. Meiosis I halves the number, but each chromosome still has two sister chromatids. Meiosis II separates the chromatids."
+   },
+   {
+    "front": "What separates in anaphase I, in anaphase II and in mitotic anaphase?",
+    "back": "Anaphase I: homologous chromosomes. Anaphase II and mitotic anaphase: sister chromatids."
+   },
+   {
+    "front": "When does crossing over happen, and between what?",
+    "back": "In prophase I, between non-sister chromatids of homologous chromosomes. It makes chromatids with new combinations of alleles."
+   },
+   {
+    "front": "What are three sources of genetic variation in sexual reproduction?",
+    "back": "Crossing over, independent assortment of homologous pairs, and random fertilization. All of them reshuffle existing alleles, while mutation is what creates new ones."
+   },
+   {
+    "front": "How many different gametes can independent assortment alone make when n = 4?",
+    "back": "2⁴ = 16. Crossing over makes the true number far larger."
+   },
+   {
+    "front": "What is nondisjunction, and what does it cause?",
+    "back": "Homologous chromosomes or sister chromatids fail to separate. Gametes end up with an extra or missing chromosome (aneuploidy), as in trisomy 21."
+   },
+   {
+    "front": "What does it mean for two genes to be linked?",
+    "back": "They are close together on the same chromosome, so their alleles tend to be inherited together. They break the 1:1:1:1 test cross ratio expected from independent assortment."
+   },
+   {
+    "front": "How do you calculate recombination frequency?",
+    "back": "(Number of recombinant offspring ÷ total offspring) × 100%. A frequency of 1% is one map unit, or centimorgan."
+   },
+   {
+    "front": "A test cross of AB/ab gives 420 AB, 410 ab, 85 Ab and 85 aB. What is the recombination frequency?",
+    "back": "17%. The recombinants are the two rare classes: (85 + 85)/1000."
+   },
+   {
+    "front": "How do you spot parental and recombinant classes in test cross data?",
+    "back": "The two most common classes are parental, because no crossover between the genes is more likely. The two rare ones are recombinant."
+   },
+   {
+    "front": "Why is the maximum recombination frequency 50%?",
+    "back": "A single crossover involves only two of the four chromatids, so at most half the products are recombinant. At 50% the genes look unlinked, even if they are on the same chromosome."
+   },
+   {
+    "front": "What is the difference between AB/ab and Ab/aB heterozygotes?",
+    "back": "The arrangement of alleles. In AB/ab (coupling) the parental gametes are AB and ab. In Ab/aB (repulsion) they are Ab and aB. The same genes give different common classes."
+   },
+   {
+    "front": "If genes A and B are 10 map units apart, what gametes does an AB/ab parent make?",
+    "back": "45% AB, 45% ab, 5% Ab and 5% aB. The recombinants total 10% and are split equally."
+   },
+   {
+    "front": "Gene pairs have these recombination frequencies: A-B 5%, B-C 12%, A-C 17%. What is the gene order?",
+    "back": "A-B-C. The largest distance is between the outer genes, and 5 + 12 = 17."
+   },
+   {
+    "front": "Do sister chromatids carry identical alleles during meiosis?",
+    "back": "Only before crossing over. They are copies made in S phase, but after exchange with a homologue they can carry different alleles past the crossover point."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "BIOL 121",
+  "course_name": "Genetics, Evolution and Ecology",
+  "topic": "population-genetics-hardy-weinberg",
+  "source_url": "https://biologyprogram.sites.olt.ubc.ca/files/2019/08/Syllabus_BIOL121_2019.pdf",
+  "name": "BIOL 121 Population Genetics and Hardy-Weinberg",
+  "look": {
+   "color": "#0D9488",
+   "icon": "bio"
+  },
+  "cards": [
+   {
+    "front": "What are the Hardy-Weinberg assumptions?",
+    "back": "No mutation, no selection, no gene flow, a very large population (no drift) and random mating. If they hold, allele frequencies stay constant."
+   },
+   {
+    "front": "Write the two Hardy-Weinberg equations and say what each term means.",
+    "back": "p + q = 1 for allele frequencies, and p² + 2pq + q² = 1 for genotype frequencies: AA, Aa and aa."
+   },
+   {
+    "front": "One person in 10 000 has a recessive disease. What fraction are carriers under Hardy-Weinberg?",
+    "back": "About 2%. q² = 0.0001, so q = 0.01 and 2pq = 2(0.99)(0.01) = 0.0198."
+   },
+   {
+    "front": "A population has 36 AA, 48 Aa and 16 aa. What is the frequency of A?",
+    "back": "0.6. Count alleles: (2 × 36 + 48)/200 = 120/200."
+   },
+   {
+    "front": "A population has 36 AA, 48 Aa and 16 aa. Is it in Hardy-Weinberg proportions?",
+    "back": "Yes. With p = 0.6 and q = 0.4, the expected frequencies are 0.36, 0.48 and 0.16, which match exactly."
+   },
+   {
+    "front": "A population has 50 AA, 0 Aa and 50 aa. What does this suggest?",
+    "back": "It is not in Hardy-Weinberg proportions. p = 0.5 predicts 50% heterozygotes. Possible causes include inbreeding, assortative mating, two separated populations, or selection against heterozygotes."
+   },
+   {
+    "front": "How do directional, stabilizing and disruptive selection differ?",
+    "back": "Directional favours one extreme and shifts the mean. Stabilizing favours the middle and reduces variation. Disruptive favours both extremes and increases variation."
+   },
+   {
+    "front": "What is genetic drift, and when is it strongest?",
+    "back": "Random change in allele frequencies from chance in survival and reproduction. It is strongest in small populations and can fix or lose an allele whether or not it is beneficial."
+   },
+   {
+    "front": "How do a bottleneck and a founder effect differ?",
+    "back": "Bottleneck: a population is cut sharply, and the survivors carry a random sample of alleles. Founder effect: a few individuals start a new population. Both are forms of drift and usually reduce variation."
+   },
+   {
+    "front": "What does gene flow do to differences between populations?",
+    "back": "It makes them more alike, by moving alleles between them. It can also bring in new alleles or work against local adaptation."
+   },
+   {
+    "front": "Why does selection remove a harmful recessive allele so slowly when it is rare?",
+    "back": "Most copies are in heterozygotes, which do not show the trait, so selection cannot act on them."
+   },
+   {
+    "front": "How does heterozygote advantage maintain variation? Give an example.",
+    "back": "Heterozygotes have the highest fitness, so both alleles persist. Where malaria is common, sickle-cell heterozygotes resist malaria without having sickle cell disease."
+   },
+   {
+    "front": "How does inbreeding change genotype and allele frequencies?",
+    "back": "It raises the proportion of homozygotes and lowers that of heterozygotes. By itself it does not change allele frequencies, but it exposes harmful recessives to selection."
+   },
+   {
+    "front": "What is relative fitness?",
+    "back": "A genotype's reproductive success compared with the most successful genotype, which is set to 1. It counts offspring contributed, not strength or lifespan alone."
+   },
+   {
+    "front": "Which mechanism of evolution consistently produces adaptation?",
+    "back": "Natural selection. Mutation, drift and gene flow also change allele frequencies, but not consistently toward a better fit with the environment."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "BIOL 121",
+  "course_name": "Genetics, Evolution and Ecology",
+  "topic": "natural-selection-speciation-phylogeny",
+  "source_url": "https://biologyprogram.sites.olt.ubc.ca/files/2019/08/Syllabus_BIOL121_2019.pdf",
+  "name": "BIOL 121 Natural Selection, Speciation and Phylogenies",
+  "look": {
+   "color": "#0D9488",
+   "icon": "bio"
+  },
+  "cards": [
+   {
+    "front": "What conditions are needed for evolution by natural selection?",
+    "back": "Individuals vary in a trait, the variation is at least partly heritable, and survival or reproduction depends on the trait. Then the trait's distribution changes over generations."
+   },
+   {
+    "front": "What is wrong with saying \"the bacteria mutated because they needed to resist the antibiotic\"?",
+    "back": "Mutations are random with respect to need. Resistant variants arise by chance, often before exposure, and the antibiotic then favours them."
+   },
+   {
+    "front": "Do individuals evolve?",
+    "back": "No. Populations evolve, as allele frequencies change over generations. An individual can acclimatize, but that change is not inherited."
+   },
+   {
+    "front": "What is the difference between an adaptation and acclimatization?",
+    "back": "An adaptation is a heritable trait shaped by selection over generations. Acclimatization is a reversible change within one individual's life, such as making more red blood cells at altitude."
+   },
+   {
+    "front": "What is sexual selection?",
+    "back": "Selection for traits that raise mating success, through competition within a sex or choice by the other. It can favour traits that reduce survival, such as a peacock's tail."
+   },
+   {
+    "front": "State the biological species concept and one limit of it.",
+    "back": "Species are groups that can interbreed and produce fertile offspring, and are reproductively isolated from others. It cannot be applied to fossils or asexual organisms."
+   },
+   {
+    "front": "Give examples of prezygotic and postzygotic barriers.",
+    "back": "Prezygotic: different habitats, breeding times, courtship or incompatible gametes. Postzygotic: hybrids that die early or are sterile, such as mules."
+   },
+   {
+    "front": "How do allopatric and sympatric speciation differ?",
+    "back": "Allopatric: a geographic barrier stops gene flow and the populations diverge. Sympatric: divergence happens without separation, for example by polyploidy in plants."
+   },
+   {
+    "front": "What is a monophyletic group (clade)?",
+    "back": "An ancestor and all of its descendants. You could remove it from the tree with a single cut."
+   },
+   {
+    "front": "Why is \"reptiles without birds\" not a monophyletic group?",
+    "back": "Birds descend from within the reptiles, so leaving them out omits some of the common ancestor's descendants. The group is paraphyletic."
+   },
+   {
+    "front": "How do you tell which of two species is more closely related to a third on a tree?",
+    "back": "Find the most recent common ancestor of each pair. The pair with the more recent one is more closely related. The order of the tips does not matter."
+   },
+   {
+    "front": "How do homology and analogy differ?",
+    "back": "Homologous traits come from a shared ancestor, like the bones of a bat's wing and a human arm. Analogous traits evolved separately under similar selection, like bird and insect wings."
+   },
+   {
+    "front": "What is a synapomorphy?",
+    "back": "A shared derived trait that arose in a group's common ancestor, such as hair in mammals. It is evidence for a clade. Shared ancestral traits are not."
+   },
+   {
+    "front": "What does the principle of parsimony say about choosing a tree?",
+    "back": "Prefer the tree that needs the fewest evolutionary changes to explain the data."
+   },
+   {
+    "front": "Is a living species \"more evolved\" than another living species?",
+    "back": "No. All living species have been evolving for the same time since their common ancestor. A tree shows relationships, not progress."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "BIOL 121",
+  "course_name": "Genetics, Evolution and Ecology",
+  "topic": "ecology-populations-communities",
+  "source_url": "https://biologyprogram.sites.olt.ubc.ca/files/2019/08/Syllabus_BIOL121_2019.pdf",
+  "name": "BIOL 121 Ecology: Populations, Communities and Ecosystems",
+  "look": {
+   "color": "#0D9488",
+   "icon": "bio"
+  },
+  "cards": [
+   {
+    "front": "Compare exponential and logistic population growth.",
+    "back": "Exponential: dN/dt = rN, with a constant per-person rate and a J-shaped curve. Logistic: dN/dt = rN(1 − N/K), which slows as N approaches the carrying capacity K and gives an S-shaped curve."
+   },
+   {
+    "front": "At what population size is logistic growth fastest?",
+    "back": "At N = K/2. When N is small there are few individuals to reproduce, and near K the per-person rate is close to zero."
+   },
+   {
+    "front": "With r = 0.1 per year, K = 1000 and N = 500, what is dN/dt under logistic growth?",
+    "back": "25 individuals per year. 0.1 × 500 × (1 − 500/1000)."
+   },
+   {
+    "front": "How do density-dependent and density-independent factors differ?",
+    "back": "Density-dependent effects get stronger as the population grows, such as competition, disease and predation. Density-independent ones act regardless of density, such as storms or fire."
+   },
+   {
+    "front": "What are the three types of survivorship curve?",
+    "back": "Type I: high survival until old age (humans). Type II: constant chance of death (many birds). Type III: heavy early death, then good survival (oysters, many plants)."
+   },
+   {
+    "front": "What trade-off do life-history strategies reflect?",
+    "back": "Energy is limited, so organisms cannot maximize growth, survival and reproduction at once. Many small offspring usually means less care and survival for each."
+   },
+   {
+    "front": "How do the fundamental and realized niches differ?",
+    "back": "The fundamental niche is every condition where a species could live. The realized niche is where it actually lives once competitors and other species limit it."
+   },
+   {
+    "front": "What does the competitive exclusion principle say?",
+    "back": "Two species that depend on exactly the same limiting resource cannot coexist indefinitely in the same place. The better competitor excludes the other unless they partition the resource."
+   },
+   {
+    "front": "Classify competition, predation, mutualism and commensalism by their effects on the two species.",
+    "back": "Competition −/−, predation +/−, mutualism +/+ and commensalism +/0."
+   },
+   {
+    "front": "What is a keystone species?",
+    "back": "One whose effect on its community is much larger than its abundance suggests. Sea otters eat urchins, which protects kelp forests."
+   },
+   {
+    "front": "What is a trophic cascade?",
+    "back": "A change at one feeding level that passes through others. Removing a top predator lets herbivores increase, which reduces plants."
+   },
+   {
+    "front": "Why are there rarely more than four or five trophic levels?",
+    "back": "Only about 10% of the energy at one level becomes biomass at the next. The rest is lost mostly as heat in respiration, or in waste."
+   },
+   {
+    "front": "If producers fix 20 000 kJ/m² per year, about how much reaches secondary consumers?",
+    "back": "About 200 kJ/m² per year. At roughly 10% per step, primary consumers get 2000 and secondary consumers 200."
+   },
+   {
+    "front": "How do energy and nutrients move differently through ecosystems?",
+    "back": "Energy flows one way, entering as sunlight and leaving as heat. Nutrients such as carbon and nitrogen cycle between organisms and the environment."
+   },
+   {
+    "front": "How do primary and secondary succession differ?",
+    "back": "Primary starts on bare ground with no soil, such as new lava. Secondary follows a disturbance that leaves the soil, such as a fire, and is usually faster."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "BIOL 121",
+  "course_name": "Genetics, Evolution and Ecology",
+  "topic": "midterm-review",
+  "source_url": "https://biologyprogram.sites.olt.ubc.ca/files/2019/08/Syllabus_BIOL121_2019.pdf",
+  "name": "BIOL 121 Midterm Review: Inheritance and Population Genetics Problems",
+  "look": {
+   "color": "#0D9488",
+   "icon": "bio"
+  },
+  "cards": [
+   {
+    "front": "In AaBbCc × AaBbCc with independent genes, what is the chance of an AABbcc offspring?",
+    "back": "1/32. Multiply the genes separately: 1/4 × 1/2 × 1/4."
+   },
+   {
+    "front": "A cross gives 290 purple and 110 white offspring. Which ratio does this fit, and what were the parents?",
+    "back": "3:1, from two heterozygotes. For 400 offspring you would expect 300 and 100."
+   },
+   {
+    "front": "Red × white snapdragons give all pink. What do two pink plants give?",
+    "back": "1 red : 2 pink : 1 white. With incomplete dominance the phenotype ratio equals the genotype ratio."
+   },
+   {
+    "front": "Two genes give a 9:3:4 ratio in a dihybrid cross. What does this show?",
+    "back": "Epistasis: a homozygous recessive genotype at one gene hides the other gene's effect. The 3 + 1 classes merge into the 4."
+   },
+   {
+    "front": "A yellow mouse cross, Aʸa × Aʸa, always gives 2 yellow : 1 non-yellow. Why?",
+    "back": "AʸAʸ embryos die. The expected 1:2:1 loses one class, leaving 2 heterozygotes to 1 homozygous recessive."
+   },
+   {
+    "front": "A couple are both carriers of an autosomal recessive disease. What is the chance that exactly one of their three children is affected?",
+    "back": "27/64 ≈ 42%. There are 3 orders, each with probability (1/4)(3/4)²."
+   },
+   {
+    "front": "A colour-blind woman (X-linked recessive) has children with a man with normal vision. What do you expect?",
+    "back": "All sons are colour-blind and all daughters are carriers. Sons get their only X from their mother."
+   },
+   {
+    "front": "What does a chi-square test tell you in a genetics cross?",
+    "back": "Whether the gap between observed and expected numbers is bigger than chance easily explains. If p < 0.05 you reject the hypothesis behind the expected ratio."
+   },
+   {
+    "front": "Observed 60 and 40, expected 50 and 50. Calculate chi-square and the degrees of freedom.",
+    "back": "χ² = 4.0 with 1 degree of freedom. (10²/50) + (10²/50). It exceeds the critical value of 3.84, so p < 0.05."
+   },
+   {
+    "front": "A diploid cell has DNA content 2C in G₁. What is it in G₂, after meiosis I and after meiosis II?",
+    "back": "4C, 2C and 1C. Replication doubles it, and each meiotic division halves it."
+   },
+   {
+    "front": "In a population, 9% of individuals show a recessive trait. What are p, q and the heterozygote frequency?",
+    "back": "q = 0.3, p = 0.7 and 2pq = 0.42, assuming Hardy-Weinberg proportions."
+   },
+   {
+    "front": "In a Hardy-Weinberg problem, why start from the recessive phenotype?",
+    "back": "Its genotype is known: every individual showing it is aa, so its frequency is q². The dominant phenotype mixes AA and Aa, so it does not give p² directly. Once you have q, p = 1 − q."
+   },
+   {
+    "front": "In a sample of 200 people, 98 are MM, 84 are MN and 18 are NN. What is the frequency of M?",
+    "back": "0.70. (2 × 98 + 84)/400 = 280/400."
+   },
+   {
+    "front": "With relative fitness 1 for AA and Aa and 0 for aa, starting at q = 0.5, what is q after one generation?",
+    "back": "1/3. After selection the survivors are 0.25 AA and 0.50 Aa, so q = 0.25/0.75."
+   },
+   {
+    "front": "A small island population loses an allele that was neither helpful nor harmful. What happened?",
+    "back": "Genetic drift. In a small population, chance alone can remove an allele, and only mutation or gene flow can bring it back."
+   }
+  ]
+ }
+]

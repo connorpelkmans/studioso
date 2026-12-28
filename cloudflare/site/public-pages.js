@@ -152,7 +152,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ""}
 <link rel="apple-touch-icon" href="/website/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/website/assets/fonts.css">
 <link rel="stylesheet" href="/website/assets/site.css">
-<link rel="stylesheet" href="/website/assets/public.css?v=6">
+<link rel="stylesheet" href="/website/assets/public.css?v=7">
 ${(ld || []).map(jsonLd).join("\n")}
 </head>
 <body class="pub">
@@ -162,7 +162,7 @@ ${siteHeader(section)}
 ${body}
 </main>
 <footer class="pub-foot"><div class="wrap">
-  <p>Flashcards and quizzes on this page were made and shared by students using <a href="/website/">Studyboard</a>, the free student planner with spaced-repetition flashcards.</p>
+  <p>Flashcards and quizzes on this page are shared by students and the Studyboard team on <a href="/website/">Studyboard</a>, the free student planner with spaced-repetition flashcards.</p>
   <p><a href="/flashcards">All flashcards</a> · <a href="/quizzes">All quizzes</a> · <a href="/website/privacy">Privacy</a> · <a href="/website/terms">Terms</a></p>
 </div></footer>
 <script src="/website/assets/site.js" defer></script>
@@ -209,7 +209,7 @@ function deckGrid(section, rows){
     return `<li><a class="pdeck pc${L.color}" href="${esc(itemPath(section, r.name, r.code))}">
     <span class="pdeck-lay l3" aria-hidden="true"></span><span class="pdeck-lay l2" aria-hidden="true"></span>
     <span class="pdeck-face"><span class="pdeck-band"><span class="pdeck-ic" aria-hidden="true">${L.icon}</span><span class="pdeck-kick">${esc(L.label)}</span><span class="pdeck-n">${n}<span class="sr"> ${esc(n === 1 ? K.unit : K.unit + "s")}</span></span></span>
-    <span class="pdeck-body"><b class="pdeck-name">${esc(r.name)}</b>${meta ? `<span class="pdeck-meta">${meta}</span>` : ""}${r.preview ? `<span class="pdeck-prev">${esc(clip(r.preview, 110))}</span>` : ""}</span></span></a></li>`; }).join("")}</ul>`;
+    <span class="pdeck-body"><b class="pdeck-name">${esc(r.name)}</b>${meta ? ` <span class="pdeck-meta">${meta}</span>` : ""}${r.preview ? ` <span class="pdeck-prev">${esc(clip(r.preview, 110))}</span>` : ""}</span></span></a></li>`; }).join("")}</ul>`;
 }
 function listHtml(section, rows){
   const K = KINDS[section];
@@ -235,6 +235,15 @@ const SCHOOL_SHORT = {"University of British Columbia": "UBC", "University of Wa
   "Carleton University": "Carleton", "Indiana University - Bloomington": "IU", "North Carolina State University": "NC State", "San Diego State University": "SDSU", "University of Saskatchewan": "USask",
   "Florida International University": "FIU", "University of Maryland, College Park": "UMD", "California State University, Northridge": "CSUN", "York University": "York", "University of California, Berkeley": "UC Berkeley"};
 export const schoolShort = name => Object.prototype.hasOwnProperty.call(SCHOOL_SHORT, name || "") ? SCHOOL_SHORT[name] : "";
+/* Pages for one school, /flashcards/school/ubc, and for one course there, /flashcards/school/ubc/math-101: only the schools above have them */
+const SCHOOL_BY_SLUG = new Map(Object.keys(SCHOOL_SHORT).map(k => [slugify(SCHOOL_SHORT[k]), k]));
+const schoolPath = (section, name) => schoolShort(name) ? `/${section}/school/${slugify(schoolShort(name))}` : "";
+const schoolCoursePath = (section, name, key) => schoolShort(name) && key ? `${schoolPath(section, name)}/${courseSlug(key)}` : "";
+/* A list page with next to nothing on it says no more than the set it lists, so search engines are asked to leave it out until it has
+   this many sets. (The sets themselves are always listed.) */
+const COURSE_MIN = 2, SCHOOL_COURSE_MIN = 3, SCHOOL_MIN = 5;
+// One-set course pages to keep in search anyway, because Search Console shows people finding them ("BIOL201")
+const KEEP_COURSES = new Set([]);
 // "UBC CPSC 110 Review: Recursion", or "Cell Biology Basics (Waterloo BIOL 201)" when the name doesn't already say the course
 export function titleName(name, label, school){
   const sh = schoolShort(school), lc = name.toLowerCase(), said = !!sh && lc.includes(sh.toLowerCase());
@@ -256,11 +265,11 @@ async function indexPage(env, section, url, origin){
   const schoolName = f.school ? ((schools.find(x => x.school_key === f.school) || {}).school_name || "") : "";
   const what = q ? `“${q}”` : schoolName ? schoolName : "";
   const more = rows.length > PER_PAGE, list = rows.slice(0, PER_PAGE);
-  const title = searching ? `${what ? what + " " : ""}${K.noun} | ${SITE}` : `${K.noun} Made by Students: Search ${K.noun} by Course | ${SITE}`;
-  const description = q ? `${K.noun} about ${q}, made by students on Studyboard.` : `Search free ${K.many} made by students, by topic or course code. Study them online or add them to Studyboard with spaced repetition.`;
+  const title = searching ? `${what ? what + " " : ""}${K.noun} | ${SITE}` : `Free ${K.noun}: Search ${K.noun} by Course and School | ${SITE}`;
+  const description = q ? `${K.noun} about ${q} on Studyboard.` : `Search free ${K.many} by school, course code or topic. Study them online or add them to Studyboard with spaced repetition.`;
   const qs = (q ? `&q=${encodeURIComponent(q)}` : "") + filterQS(f), base = `/${section}` + (qs ? "?" + qs.slice(1) : "");
-  const body = `<div class="pub-hero"><h1>${searching ? (what ? `${esc(K.noun)} ${q ? "for" : "from"} ${esc(what)}` : `${esc(K.noun)}`) : `${esc(K.noun)} made by students`}</h1>
-    <p class="lede">${searching ? `${list.length ? "" : "Nothing matches that yet. Try a school, a course code or fewer words."}` : `Free ${esc(K.many)} for your courses, shared by students on Studyboard. Search by school, course code or topic.`}</p>
+  const body = `<div class="pub-hero"><h1>${searching ? (what ? `${esc(K.noun)} ${q ? "for" : "from"} ${esc(what)}` : `${esc(K.noun)}`) : `Free ${esc(K.noun.toLowerCase())} for your courses`}</h1>
+    <p class="lede">${searching ? `${list.length ? "" : "Nothing matches that yet. Try a school, a course code or fewer words."}` : `${esc(K.many[0].toUpperCase() + K.many.slice(1))} shared by students and the Studyboard team. Search by school, course code or topic.`}</p>
     ${searchForm(section, q, "", f, schools)}</div>
     <section class="pub-sec"><h2>${searching ? "Results" : "Newest " + esc(K.many)}</h2>${listHtml(section, list) || `<p class="pub-none">No ${esc(K.many)} here yet. Share one from Studyboard: open it, tap Share, then Publish.</p>`}${pager(section, base, pageNo, more)}</section>
     ${cta(section)}`;
@@ -268,28 +277,114 @@ async function indexPage(env, section, url, origin){
   return {html: page({title, description, canonical: searching ? "" : `${origin}/${section}${pageNo > 1 ? "?page=" + pageNo : ""}`, robots: searching ? "noindex,follow" : "", body, ld, section}), ttl: searching ? 300 : 1800};
 }
 
+const NOINDEX = "noindex,follow";
+const pageNoOf = url => Math.max(1, Math.min(100, parseInt(url.searchParams.get("page") || "1", 10) || 1));
+const hasAny = (env, section, key, school) => rpc(env, "public_search", Object.assign({p_kind: KINDS[section].kind, p_q: "", p_course: key, p_limit: 1, p_offset: 0}, school ? {p_school: school} : {})).then(r => r.length > 0).catch(() => false);
+const otherOf = section => section === "quizzes" ? "flashcards" : "quizzes";
+
 async function coursePage(env, section, slug, url, origin){
   const K = KINDS[section], key = courseKey(slug.replace(/-/g, " ").toUpperCase());
   if (!key) return null;
   if (courseSlug(key) !== slug) return Response.redirect(`${origin}/${section}/course/${courseSlug(key)}`, 301);
-  const pageNo = Math.max(1, Math.min(100, parseInt(url.searchParams.get("page") || "1", 10) || 1));
-  const rows = await rpc(env, "public_search", {p_kind: K.kind, p_q: "", p_course: key, p_limit: PER_PAGE + 1, p_offset: (pageNo - 1) * PER_PAGE});
+  const pageNo = pageNoOf(url), other = otherOf(section);
+  const [rows, also] = await Promise.all([rpc(env, "public_search", {p_kind: K.kind, p_q: "", p_course: key, p_limit: PER_PAGE + 1, p_offset: (pageNo - 1) * PER_PAGE}), hasAny(env, other, key)]);
   if (!rows.length && pageNo === 1) return null;
   const more = rows.length > PER_PAGE, list = rows.slice(0, PER_PAGE), label = (list[0] && list[0].course_label && courseKey(list[0].course_label) === key) ? list[0].course_label : courseLabelOf(key);
-  const other = section === "quizzes" ? "flashcards" : "quizzes";
   const cr = [[K.noun, `/${section}`], [label, `/${section}/course/${courseSlug(key)}`]];
   // the same code is a different course at each school, so the page says whose courses it has
-  const schools = [...new Set(list.map(r => r.school_name).filter(x => x && !/^high school/i.test(x)))].slice(0, 3), shorts = schools.map(schoolShort).filter(Boolean);
+  const all = [...new Set(list.map(r => r.school_name).filter(x => x && !/^high school/i.test(x)))], schools = all.slice(0, 3), shorts = schools.map(schoolShort).filter(Boolean);
   const at = schools.length ? " at " + (schools.length > 1 ? schools.slice(0, -1).join(", ") + " and " + schools[schools.length - 1] : schools[0]) : "";
   const title = `${shorts.length === 1 && schools.length === 1 ? shorts[0] + " " : ""}${label} ${K.noun}${section === "flashcards" ? " and Study Sets" : " and Practice Questions"}${shorts.length > 1 ? ": " + shorts.join(", ") : ""} | ${SITE}`;
   const description = `${plural(list.length + (more ? 1 : 0), K.one, K.many).replace(/^\d+ /, m => more ? "Over " + (list.length) + " " : m)} for ${label}${at}: ${clip(list.slice(0, 4).map(r => r.name).join(", "), 120)}.`;
+  // each school with enough sets here has its own page for the course
+  const own = all.filter(x => schoolShort(x) && list.filter(r => r.school_name === x).length >= SCHOOL_COURSE_MIN);
+  // every set from one school: that school's page is the same list, so it's the one to index
+  const only = !more && pageNo === 1 && all.length === 1 && own.length === 1 && list.every(r => r.school_name === all[0]);
+  const thin = pageNo === 1 && !more && list.length < COURSE_MIN && !KEEP_COURSES.has(key);
   const body = `${crumbs(cr)}<div class="pub-hero"><h1>${esc(label)} ${esc(K.noun)}</h1>
     <p class="lede">${esc(K.many[0].toUpperCase() + K.many.slice(1))} for ${esc(label)}${esc(at)}. Study them here or add them to Studyboard.</p>
     ${searchForm(section, "", key)}</div>
+    ${own.length ? `<p class="pub-also">By school: ${own.map(x => `<a href="${esc(schoolCoursePath(section, x, key))}">${esc(schoolShort(x))} ${esc(label)}</a>`).join(" · ")}</p>` : ""}
     <section class="pub-sec"><h2>${esc(plural(list.length, K.one, K.many))}${more ? "+" : ""}</h2>${listHtml(section, list)}${pager(section, `/${section}/course/${courseSlug(key)}`, pageNo, more)}</section>
-    <p class="pub-also">Also see <a href="/${other}/course/${esc(courseSlug(key))}">${esc(label)} ${other}</a>.</p>
+    ${also ? `<p class="pub-also">Also see <a href="/${other}/course/${esc(courseSlug(key))}">${esc(label)} ${other}</a>.</p>` : ""}
     ${cta(section)}`;
-  return {html: page({title, description, canonical: `${origin}/${section}/course/${courseSlug(key)}${pageNo > 1 ? "?page=" + pageNo : ""}`, body, ld: [crumbLd(cr, origin)], section}), ttl: 3600};
+  const canonical = only ? origin + schoolCoursePath(section, all[0], key) : `${origin}/${section}/course/${courseSlug(key)}${pageNo > 1 ? "?page=" + pageNo : ""}`;
+  return {html: page({title, description, canonical, robots: thin ? NOINDEX : "", body, ld: [crumbLd(cr, origin)], section}), ttl: 3600};
+}
+
+/* One school's sets. The database knows a school by its key, so its published name is looked up first. */
+async function schoolOf(env, section, slug){
+  const name = SCHOOL_BY_SLUG.get(slug);
+  if (!name) return null;
+  const row = (await rpc(env, "public_schools", {p_kind: KINDS[section].kind, p_limit: 1000})).find(x => x.school_name === name);
+  return row ? {name, short: SCHOOL_SHORT[name], key: row.school_key} : null;
+}
+// Every set matching a school (and a course), up to max (the database gives 60 at a time)
+async function schoolRows(env, section, school, course, max){
+  const out = new Map();
+  for (let at = 0; at < max; at += 60) {
+    const rows = await rpc(env, "public_search", {p_kind: KINDS[section].kind, p_q: "", p_course: course || "", p_limit: 60, p_offset: at, p_school: school.key, p_sort: "", p_min: 0});
+    rows.forEach(r => out.set(r.code, r));
+    if (rows.length < 60) break;
+  }
+  return [...out.values()];
+}
+// What a set covers, from its name: "MATH 101 Review: Series, Volumes" -> "Series, Volumes"
+export function topicOf(name, label){
+  let s = String(name || "").trim();
+  if (label && s.toLowerCase().startsWith(label.toLowerCase())) s = s.slice(label.length);
+  return s.replace(/^[\s:-]*((mid-?term|final|exam)( and final)?( exam)?\s+)?review\s*:\s*/i, "").replace(/^[\s:-]+/, "").trim();
+}
+const byName = (a, b) => String(a.name).localeCompare(String(b.name), "en", {numeric: true});
+const isReview = r => /\b(mid-?term|final|exam|review)\b/i.test(r.name);
+
+async function schoolCoursePage(env, section, slug, courseIn, origin){
+  const K = KINDS[section], key = courseKey(courseIn.replace(/-/g, " ").toUpperCase()), other = otherOf(section);
+  if (!key || !SCHOOL_BY_SLUG.has(slug)) return null;
+  if (courseSlug(key) !== courseIn) return Response.redirect(`${origin}/${section}/school/${slug}/${courseSlug(key)}`, 301);
+  const sch = await schoolOf(env, section, slug);
+  if (!sch) return null;
+  const [found, also] = await Promise.all([schoolRows(env, section, sch, key, 120), hasAny(env, other, key, sch.key)]);
+  if (!found.length) return null;
+  // whole-course reviews first, then topics by name
+  const list = found.sort((a, b) => (isReview(b) - isReview(a)) || byName(a, b)), label = list[0].course_label && courseKey(list[0].course_label) === key ? list[0].course_label : courseLabelOf(key);
+  const full = `${sch.short} ${label}`, path = schoolCoursePath(section, sch.name, key), units = list.reduce((a, r) => a + (Number(r.n) || 0), 0);
+  const topics = list.filter(r => !isReview(r)).map(r => topicOf(r.name, label)).filter(Boolean);
+  const cr = [[K.noun, `/${section}`], [sch.short, schoolPath(section, sch.name)], [full, path]];
+  const body = `${crumbs(cr)}<div class="pub-hero"><h1>${esc(full)} ${esc(K.noun)}</h1>
+    <p class="lede">${esc(plural(list.length, "free " + K.one, "free " + K.many))} with ${esc(plural(units, K.unit))} for ${esc(label)} at ${esc(sch.name)}${topics.length ? `, covering ${esc(topics.slice(0, 8).join(", "))}` : ""}. Study them here without an account, or add them to Studyboard to review them on a schedule.</p></div>
+    <section class="pub-sec"><h2>${esc(plural(list.length, K.one, K.many))} for ${esc(full)}</h2>${listHtml(section, list)}</section>
+    <p class="pub-also">${also ? `Also see <a href="${esc(schoolCoursePath(other, sch.name, key))}">${esc(full)} ${other}</a>. ` : ""}<a href="${esc(schoolPath(section, sch.name))}">All ${esc(sch.short)} ${esc(K.noun.toLowerCase())}</a> · <a href="/${section}/course/${esc(courseSlug(key))}">${esc(label)} at every school</a></p>
+    ${cta(section)}`;
+  return {html: page({title: `${full} ${K.noun}: ${topics.length ? "Midterm and Final Review by Topic" : section === "quizzes" ? "Practice Questions" : "Study Sets"} | ${SITE}`,
+    description: clip(`${plural(list.length, "free " + K.one, "free " + K.many)} for ${full} (${sch.name}): ${(topics.length ? topics : list.map(r => topicOf(r.name, label))).join(", ")}.`, 158),
+    canonical: origin + path, robots: list.length < SCHOOL_COURSE_MIN ? NOINDEX : "", body, ld: [crumbLd(cr, origin)], section}), ttl: 3600};
+}
+
+async function schoolPage(env, section, slug, origin){
+  const K = KINDS[section], sch = await schoolOf(env, section, slug);
+  if (!sch) return null;
+  const rows = await schoolRows(env, section, sch, "", 1200);
+  if (!rows.length) return null;
+  const courses = new Map(), path = schoolPath(section, sch.name);
+  for (const r of rows) { const k = r.course_key || ""; if (!courses.has(k)) courses.set(k, []); courses.get(k).push(r); }
+  const subjects = new Map(), labelOf = (k, l) => k ? (l[0].course_label || courseLabelOf(k)) : "Other sets";
+  for (const [k, l] of [...courses].sort((a, b) => (!a[0] - !b[0]) || a[0].localeCompare(b[0], "en", {numeric: true}))) {
+    const subj = (k.match(/^[A-Z]+/) || ["Other"])[0]; if (!subjects.has(subj)) subjects.set(subj, []); subjects.get(subj).push([k, l]);
+  }
+  const big = [...courses].filter(([k, l]) => k && l.length >= SCHOOL_COURSE_MIN).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], "en", {numeric: true}));
+  const count = [...courses.keys()].filter(Boolean).length, cr = [[K.noun, `/${section}`], [sch.short, path]];
+  const body = `${crumbs(cr)}<div class="pub-hero"><h1>${esc(sch.short)} ${esc(K.noun)}</h1>
+    <p class="lede">${esc(plural(rows.length, "free " + K.one, "free " + K.many))} for ${esc(plural(count, "course"))} at ${esc(sch.name)}. Study them here without an account.</p>
+    ${searchForm(section, "", "")}</div>
+    ${big.length ? `<section class="pub-sec"><h2>Courses with the most sets</h2><p class="pub-chips">${big.slice(0, 24).map(([k, l]) => `<a class="chip" href="${esc(schoolCoursePath(section, sch.name, k))}">${esc(labelOf(k, l))}</a>`).join(" ")}</p></section>` : ""}
+    <section class="pub-sec"><h2>All courses</h2>${[...subjects].map(([subj, list]) => `<h3 class="pub-subj">${esc(subj)}</h3><ul class="pub-courses">${list.map(([k, l]) => k && l.length >= SCHOOL_COURSE_MIN
+      ? `<li><a href="${esc(schoolCoursePath(section, sch.name, k))}"><b>${esc(labelOf(k, l))}</b> ${esc(plural(l.length, K.one, K.many))}</a></li>`
+      : l.map(r => `<li><a href="${esc(itemPath(section, r.name, r.code))}">${k ? `<b>${esc(labelOf(k, l))}</b> ` : ""}${esc(topicOf(r.name, r.course_label) || r.name)}</a></li>`).join("")).join("")}</ul>`).join("")}</section>
+    ${cta(section)}`;
+  return {html: page({title: `${sch.short} ${K.noun} by Course: ${sch.name} | ${SITE}`,
+    description: clip(`${plural(rows.length, "free " + K.one, "free " + K.many)} for ${plural(count, "course")} at ${sch.name}${big.length ? `, including ${big.slice(0, 6).map(([k, l]) => labelOf(k, l)).join(", ")}` : ""}. No account needed to study.`, 158),
+    canonical: origin + path, robots: rows.length < SCHOOL_MIN ? NOINDEX : "", body, ld: [crumbLd(cr, origin)], section}), ttl: 3600};
 }
 
 const LETTER = i => String.fromCharCode(65 + i);
@@ -320,8 +415,13 @@ async function itemPage(env, section, slug, code, origin){
   if (`/${section}/${slug ? slug + "-" : ""}${urlCode(code)}` !== want) return Response.redirect(origin + want, 301);
   const canonical = origin + want, d = row.data || {}, course = d.course && typeof d.course === "object" ? d.course : null;
   const label = row.course_label || (course && (course.code || course.name)) || "", key = row.course_key || courseKey(label);
-  const cr = [[K.noun, `/${section}`]].concat(key ? [[label || courseLabelOf(key), `/${section}/course/${courseSlug(key)}`]] : []).concat([[row.name, want]]);
-  const related = key ? (await rpc(env, "public_search", {p_kind: K.kind, p_q: "", p_course: key, p_limit: 9, p_offset: 0}).catch(() => [])).filter(r => r.code !== row.code).slice(0, 8) : [];
+  // other sets for the course, this school's first
+  const mates = key ? (await rpc(env, "public_search", {p_kind: K.kind, p_q: "", p_course: key, p_limit: 60, p_offset: 0}).catch(() => [])).filter(r => r.code !== row.code) : [];
+  const same = row.school_name ? mates.filter(r => r.school_name === row.school_name) : [], related = same.concat(mates.filter(r => !same.includes(r))).slice(0, 8);
+  // the school's own page for the course, once it has enough sets; until then the course page for every school
+  const own = same.length + 1 >= SCHOOL_COURSE_MIN ? schoolCoursePath(section, row.school_name, key) : "";
+  const courseUrl = own || `/${section}/course/${courseSlug(key)}`, courseName = (own ? schoolShort(row.school_name) + " " : "") + (label || courseLabelOf(key));
+  const cr = [[K.noun, `/${section}`]].concat(own ? [[schoolShort(row.school_name), schoolPath(section, row.school_name)]] : []).concat(key ? [[courseName, courseUrl]] : []).concat([[row.name, want]]);
   const appLink = `/?${K.appParam}=${encodeURIComponent(row.code)}`;
   const school = row.school_name || "";
   const official = String(row.sharer_name || "").toLowerCase() === "@studyboard";
@@ -375,7 +475,7 @@ async function itemPage(env, section, slug, code, origin){
       })}];
   }
   ld.push(crumbLd(cr, origin));
-  body += `${related.length ? `<section class="pub-sec"><h2>More ${esc(label || courseLabelOf(key))} ${esc(K.noun.toLowerCase())}</h2>${listHtml(section, related)}<p><a href="/${section}/course/${esc(courseSlug(key))}">See all ${esc(label || courseLabelOf(key))} ${esc(K.noun.toLowerCase())}</a></p></section>` : ""}
+  body += `${related.length ? `<section class="pub-sec"><h2>More ${esc(label || courseLabelOf(key))} ${esc(K.noun.toLowerCase())}</h2>${listHtml(section, related)}<p><a href="${esc(courseUrl)}">See all ${esc(courseName)} ${esc(K.noun.toLowerCase())}</a></p></section>` : ""}
     ${cta(section)}
     <p class="pub-report">Something wrong with this ${esc(K.one)}? <a href="${esc(appLink)}">Open it in Studyboard</a> and choose Report.</p>`;
   return {html: page({title, description, canonical, body, ld, ogType: "article", section}), ttl: 900};
@@ -398,10 +498,21 @@ async function sitemap(env, origin){
   const items = (kind, max) => allRows(at => rpc(env, "public_sitemap", {p_kind: kind, p_limit: max - at, p_offset: at}), r => r.code, max);
   // (public_courses has no offset of its own: the next page is asked for on the address)
   const courses = kind => allRows(at => rpc(env, "public_courses", {p_kind: kind, p_limit: 2000}, at ? `?offset=${at}` : ""), r => r.course_key, 2000);
-  const [decks, quizzes, dc, qc] = await Promise.all([items("deck", 40000), items("quiz", 9000), courses("deck"), courses("quiz")]);
+  // (a database without public_school_courses yet: no school pages in the sitemap, and nothing else changes)
+  const bySchool = kind => allRows(at => rpc(env, "public_school_courses", {p_kind: kind, p_limit: 5000}, at ? `?offset=${at}` : ""), r => r.school_name + "|" + r.course_key, 5000).catch(() => []);
+  const [decks, quizzes, dc, qc, ds, qs] = await Promise.all([items("deck", 40000), items("quiz", 9000), courses("deck"), courses("quiz"), bySchool("deck"), bySchool("quiz")]);
+  // only pages that ask to be indexed: see COURSE_MIN and the two after it, and coursePage's canonical
+  const schoolUrls = (section, rows) => {
+    const totals = new Map(); rows.forEach(r => { if (schoolShort(r.school_name)) totals.set(r.school_name, (totals.get(r.school_name) || 0) + Number(r.n)); });
+    return [...totals].filter(x => x[1] >= SCHOOL_MIN).map(x => u(schoolPath(section, x[0]))).concat(rows.filter(r => r.course_key && schoolShort(r.school_name) && Number(r.n) >= SCHOOL_COURSE_MIN).map(r => u(schoolCoursePath(section, r.school_name, r.course_key))));
+  };
+  const courseUrls = (section, rows, own) => {
+    const whole = new Set(own.filter(r => schoolShort(r.school_name) && Number(r.n) >= SCHOOL_COURSE_MIN).map(r => r.course_key + "|" + r.n));   // all of a course's sets are one school's
+    return rows.filter(c => (Number(c.n) >= COURSE_MIN || KEEP_COURSES.has(c.course_key)) && !(Number(c.n) <= PER_PAGE && whole.has(c.course_key + "|" + c.n))).map(c => u(`/${section}/course/${courseSlug(c.course_key)}`));
+  };
   const u = (loc, mod) => `<url><loc>${esc(origin + loc)}</loc>${mod ? `<lastmod>${esc(isoDate(mod))}</lastmod>` : ""}</url>`;
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${[u("/flashcards"), u("/quizzes"),
-    ...dc.map(c => u(`/flashcards/course/${courseSlug(c.course_key)}`)), ...qc.map(c => u(`/quizzes/course/${courseSlug(c.course_key)}`)),
+    ...schoolUrls("flashcards", ds), ...schoolUrls("quizzes", qs), ...courseUrls("flashcards", dc, ds), ...courseUrls("quizzes", qc, qs),
     ...decks.map(r => u(itemPath("flashcards", r.name, r.code), r.updated_at)), ...quizzes.map(r => u(itemPath("quizzes", r.name, r.code), r.updated_at))].join("\n")}\n</urlset>\n`;
   return xml;
 }
@@ -434,7 +545,7 @@ async function refresh(request, env, origin){
   return ok;
 }
 // Cached pages are keyed by page version too, so a new release never serves pages built by the old one
-const PAGE_V = "4";
+const PAGE_V = "5";
 const cacheKey = u => { const k = new URL(u); k.searchParams.set("__v", PAGE_V); return new Request(k.toString(), {method: "GET"}); };
 export async function handlePublic(request, env, ctx){
   const url = new URL(request.url), origin = url.origin;
@@ -454,6 +565,8 @@ export async function handlePublic(request, env, ctx){
       let out = null;
       if (!rest) out = await indexPage(env, section, url, origin);
       else if (/^course\/[a-z0-9-]{2,30}$/i.test(rest)) out = await coursePage(env, section, rest.slice(7).toLowerCase(), url, origin);
+      else if (/^school\/[a-z0-9-]{2,40}$/.test(rest)) out = await schoolPage(env, section, rest.slice(7), origin);
+      else if (/^school\/[a-z0-9-]{2,40}\/[a-z0-9-]{2,30}$/.test(rest)) { const [, sl, co] = rest.split("/"); out = await schoolCoursePage(env, section, sl, co, origin); }
       else { const im = rest.match(/^(?:([a-z0-9-]*?)-)?([a-z0-9]{8})$/i); if (im && codeOf(im[2])) out = await itemPage(env, section, (im[1] || "").toLowerCase(), codeOf(im[2]), origin); }
       if (out instanceof Response) return out;
       if (!out) return notFound(section, origin);

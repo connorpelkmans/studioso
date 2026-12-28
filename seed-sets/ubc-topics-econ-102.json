@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 102",
+  "course_name": "Principles of Macroeconomics",
+  "topic": "gdp-national-accounts",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/courses/econv-102",
+  "name": "ECON 102 GDP and National Income Accounting",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "Define GDP.",
+    "back": "The market value of all final goods and services produced within a country in a given period. It counts by location, not by who owns the producer."
+   },
+   {
+    "front": "What are the four parts of expenditure GDP?",
+    "back": "Y = C + I + G + NX: consumption, investment, government purchases, and net exports (exports minus imports)."
+   },
+   {
+    "front": "Why are only final goods counted in GDP?",
+    "back": "The price of a final good already includes the intermediate goods in it. Counting flour and bread separately would count the flour twice."
+   },
+   {
+    "front": "A farmer sells wheat to a miller for $1, the miller sells flour to a baker for $3, and the baker sells bread for $7. How much is added to GDP?",
+    "back": "$7. This is the final value, and also the sum of value added: 1 + 2 + 4."
+   },
+   {
+    "front": "Which of these count in GDP: a used car, a new textbook, a share of stock, a haircut?",
+    "back": "The new textbook and the haircut. The used car was counted when new, and buying a share transfers ownership without producing anything. A broker's fee would count."
+   },
+   {
+    "front": "Why are pension and employment insurance payments not part of G?",
+    "back": "They are transfers. The government gets no good or service in return. They enter GDP only when recipients spend them."
+   },
+   {
+    "front": "What does investment mean in national accounts?",
+    "back": "Spending on new capital: business equipment and structures, new housing, and changes in inventories. Buying stocks or bonds is saving, not investment."
+   },
+   {
+    "front": "A firm makes a car in 2025 and sells it in 2026. When does it count in GDP?",
+    "back": "In 2025, as inventory investment. In 2026 the sale adds to consumption and lowers inventories by the same amount, so it adds nothing."
+   },
+   {
+    "front": "What is the difference between nominal and real GDP?",
+    "back": "Nominal GDP uses current prices. Real GDP uses constant base-year prices, so it changes only when quantities change."
+   },
+   {
+    "front": "In 2024 an economy makes 10 pizzas at $10. In 2025 it makes 12 at $12. Find nominal and real GDP growth (base year 2024).",
+    "back": "Nominal: from 100 to 144, 44%. Real: from 100 to 120, 20%."
+   },
+   {
+    "front": "How is the GDP deflator calculated, and what is it for nominal GDP of 144 and real GDP of 120?",
+    "back": "(Nominal ÷ real) × 100 = 120. Prices are 20% above the base year."
+   },
+   {
+    "front": "What does GDP leave out?",
+    "back": "Unpaid work at home, the underground economy, leisure, environmental damage and how income is distributed. It measures market production, not well-being."
+   },
+   {
+    "front": "Why does GDP equal total income?",
+    "back": "Every dollar spent on output is received by someone as wages, profit, interest or rent (plus indirect taxes and depreciation)."
+   },
+   {
+    "front": "What is the difference between GDP and GNP?",
+    "back": "GDP counts production inside the country. GNP counts production by the country's own residents and their capital, wherever it happens."
+   },
+   {
+    "front": "In an open economy, how are saving, investment and net exports linked?",
+    "back": "S − I = NX. A country that saves more than it invests at home lends the difference abroad and runs a trade surplus."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 102",
+  "course_name": "Principles of Macroeconomics",
+  "topic": "inflation-unemployment",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/courses/econv-102",
+  "name": "ECON 102 Inflation, CPI and Unemployment",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "How is the Consumer Price Index calculated?",
+    "back": "(Cost of a fixed basket this year ÷ its cost in the base year) × 100. The basket reflects what a typical household buys."
+   },
+   {
+    "front": "The CPI rises from 150 to 156. What is the inflation rate?",
+    "back": "4%. (156 − 150)/150. It is not 6%, because the index points are measured from 150."
+   },
+   {
+    "front": "Name three reasons the CPI can overstate the rise in the cost of living.",
+    "back": "Substitution (people switch to cheaper goods), quality improvements and new goods. A fixed basket misses all three."
+   },
+   {
+    "front": "How do the CPI and GDP deflator differ?",
+    "back": "The CPI uses a fixed basket and includes imports that consumers buy. The deflator covers everything produced at home, including machines and government purchases, and its weights change each year."
+   },
+   {
+    "front": "A salary was $40 000 in 2000, when the CPI was 95, and is $60 000 when the CPI is 160. Did purchasing power rise?",
+    "back": "No. $40 000 × 160/95 ≈ $67 400 would be needed to keep up, so real pay fell."
+   },
+   {
+    "front": "What is the Fisher equation?",
+    "back": "Real interest rate ≈ nominal interest rate − inflation. At 5% nominal interest and 3% inflation, the real return is about 2%."
+   },
+   {
+    "front": "Who gains when inflation is higher than expected?",
+    "back": "Borrowers with fixed-rate loans, who repay in dollars worth less. Lenders and people on fixed incomes lose."
+   },
+   {
+    "front": "What are the costs of inflation, even when it is expected?",
+    "back": "Shoe-leather costs of holding less cash, menu costs of changing prices, distorted taxes, and confusing price signals."
+   },
+   {
+    "front": "How are the unemployment and participation rates calculated?",
+    "back": "Unemployment = unemployed ÷ labour force. Participation = labour force ÷ working-age population. The labour force is employed plus unemployed."
+   },
+   {
+    "front": "A town has 1000 working-age people: 570 employed, 30 looking for work and 400 not looking. Find both rates.",
+    "back": "Unemployment is 30/600 = 5%. Participation is 600/1000 = 60%."
+   },
+   {
+    "front": "Who are discouraged workers, and how do they affect the unemployment rate?",
+    "back": "People who want work but have stopped looking. They are outside the labour force, so the measured rate understates the problem."
+   },
+   {
+    "front": "How do frictional, structural and cyclical unemployment differ?",
+    "back": "Frictional: time spent matching workers and jobs. Structural: skills, location or wages do not fit the jobs available. Cyclical: caused by a recession."
+   },
+   {
+    "front": "What is the natural rate of unemployment?",
+    "back": "The rate when output is at potential: frictional plus structural unemployment. Cyclical unemployment is then zero, but total unemployment is not."
+   },
+   {
+    "front": "What does Okun's law describe?",
+    "back": "The negative link between unemployment and output. When unemployment is above its natural rate, output is below potential."
+   },
+   {
+    "front": "Why might a wage stay above its market-clearing level?",
+    "back": "Minimum wages, unions and efficiency wages, where firms pay more to reduce turnover and raise effort. Each can cause structural unemployment."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 102",
+  "course_name": "Principles of Macroeconomics",
+  "topic": "growth-saving-investment",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/courses/econv-102",
+  "name": "ECON 102 Economic Growth, Saving and Investment",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "What is the rule of 70?",
+    "back": "A quantity growing at g% a year doubles in about 70/g years. At 2% growth, income doubles in about 35 years."
+   },
+   {
+    "front": "Why do small differences in growth rates matter?",
+    "back": "They compound. Over 70 years, 1% growth doubles income and 3% growth multiplies it by about 8."
+   },
+   {
+    "front": "What determines output per worker?",
+    "back": "Physical capital per worker, human capital, natural resources and technology. In the long run, technology drives sustained growth."
+   },
+   {
+    "front": "What does Y = A·F(K, L) mean?",
+    "back": "Output depends on capital K, labour L and total factor productivity A, which measures how efficiently they are used. A rise in A raises output with the same inputs."
+   },
+   {
+    "front": "What are diminishing returns to capital, and what do they imply for growth?",
+    "back": "Each extra machine per worker adds less output than the last. So saving more raises the level of income, but not its growth rate forever."
+   },
+   {
+    "front": "What is the catch-up effect?",
+    "back": "Poorer countries can grow faster, because capital is scarce there and its return is high, and they can adopt existing technology. It depends on stable institutions and education."
+   },
+   {
+    "front": "In the loanable funds market, who supplies funds and who demands them?",
+    "back": "Savers supply them (households, plus the government if it runs a surplus). Firms demand them for investment. The real interest rate balances the two."
+   },
+   {
+    "front": "What shifts the demand for loanable funds?",
+    "back": "Changes in how profitable investment looks at each interest rate, such as new technology, business confidence or an investment tax credit."
+   },
+   {
+    "front": "What is crowding out?",
+    "back": "A government deficit lowers national saving, which raises the real interest rate and reduces private investment."
+   },
+   {
+    "front": "In a closed economy Y = 1000, C = 650, G = 200 and T = 150. Find private, public and national saving.",
+    "back": "Private: Y − T − C = 200. Public: T − G = −50. National: 150, which equals investment."
+   },
+   {
+    "front": "How does a tax cut on saving affect interest rates and investment, if it works?",
+    "back": "The supply of loanable funds shifts right, so the real interest rate falls and investment rises."
+   },
+   {
+    "front": "How does an investment tax credit affect the loanable funds market?",
+    "back": "Demand shifts right, so the real interest rate and the quantity of saving and investment both rise."
+   },
+   {
+    "front": "Why do property rights and the rule of law matter for growth?",
+    "back": "People invest and innovate only if they expect to keep the rewards. Insecure rights and corruption lower the return on investment."
+   },
+   {
+    "front": "In a small open economy like Canada's, how is the interest rate set?",
+    "back": "Largely by world markets. A rise in domestic saving then mostly raises lending abroad and net exports, not domestic investment."
+   },
+   {
+    "front": "What do bonds and stocks each offer a buyer?",
+    "back": "A bond is a loan with promised payments. A stock is part ownership with a claim on profits. Stocks are riskier and usually need a higher expected return."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 102",
+  "course_name": "Principles of Macroeconomics",
+  "topic": "money-banking-monetary-policy",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/courses/econv-102",
+  "name": "ECON 102 Money, Banking and the Bank of Canada",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "What are the three functions of money?",
+    "back": "A medium of exchange, a unit of account and a store of value."
+   },
+   {
+    "front": "How do banks create money?",
+    "back": "They keep a fraction of deposits as reserves and lend the rest. The loans are spent and deposited again, so total deposits exceed the original cash."
+   },
+   {
+    "front": "If banks hold 10% reserves and lend the rest, how much money can $1000 of new cash deposits support?",
+    "back": "Up to $10 000 in total deposits. The simple multiplier is 1/0.10. In practice it is smaller, because people hold cash and banks keep extra reserves."
+   },
+   {
+    "front": "What is the Bank of Canada's main goal?",
+    "back": "To keep inflation low and stable, with a target of 2%, the midpoint of a 1 to 3% range."
+   },
+   {
+    "front": "What is the overnight rate?",
+    "back": "The interest rate at which major financial institutions lend to each other for one day. The Bank of Canada sets a target for it, and other rates tend to follow."
+   },
+   {
+    "front": "How does a cut in the policy rate raise output?",
+    "back": "Borrowing gets cheaper, so consumption and investment rise. The dollar tends to fall, which raises net exports. Aggregate demand shifts right."
+   },
+   {
+    "front": "What is an open market purchase?",
+    "back": "The central bank buys bonds and pays with new reserves. The money supply rises, bond prices rise and interest rates fall."
+   },
+   {
+    "front": "What is quantitative easing?",
+    "back": "Large purchases of longer-term bonds, used when the policy rate is already near zero, to push down longer-term interest rates."
+   },
+   {
+    "front": "How do bond prices and interest rates move together?",
+    "back": "In opposite directions. A bond's payments are fixed, so paying more for it means a lower return."
+   },
+   {
+    "front": "What shifts money demand, and what moves along it?",
+    "back": "Changes in real income or the price level shift it. A change in the interest rate moves you along it, because the rate is the opportunity cost of holding money."
+   },
+   {
+    "front": "State the quantity equation, and say what it predicts.",
+    "back": "MV = PY. If velocity V and real output Y do not respond to money, faster growth in M causes higher inflation in the long run."
+   },
+   {
+    "front": "Money grows 7% a year, real GDP grows 3% and velocity is constant. What is inflation?",
+    "back": "About 4%. Growth in M plus growth in V equals inflation plus growth in Y."
+   },
+   {
+    "front": "What does it mean that money is neutral in the long run?",
+    "back": "Changing the money supply changes prices and other nominal values, but not real output or employment. In the short run it can affect both."
+   },
+   {
+    "front": "What is the difference between monetary and fiscal policy in Canada?",
+    "back": "Monetary policy is run by the Bank of Canada through interest rates. Fiscal policy is run by governments through spending and taxes."
+   },
+   {
+    "front": "Why does monetary policy work with a lag?",
+    "back": "Households and firms take time to change their borrowing and spending. The full effect on inflation takes roughly 18 to 24 months, so the Bank must act on forecasts."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 102",
+  "course_name": "Principles of Macroeconomics",
+  "topic": "ad-as-fiscal-policy-open-economy",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/courses/econv-102",
+  "name": "ECON 102 AD-AS, Fiscal Policy and Exchange Rates",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "Why does the aggregate demand curve slope down?",
+    "back": "A lower price level raises real wealth, lowers interest rates and makes exports cheaper. These raise consumption, investment and net exports."
+   },
+   {
+    "front": "Why is the long-run aggregate supply curve vertical?",
+    "back": "In the long run output depends on labour, capital, resources and technology, not on the price level. It sits at potential output."
+   },
+   {
+    "front": "Why does the short-run aggregate supply curve slope up?",
+    "back": "Some wages and prices are slow to adjust. When the price level is higher than expected, real costs fall and firms produce more."
+   },
+   {
+    "front": "Consumer confidence falls sharply. What happens in the short run?",
+    "back": "AD shifts left, so output and the price level both fall and unemployment rises."
+   },
+   {
+    "front": "After a fall in AD, how does the economy return to potential without policy?",
+    "back": "With high unemployment, wages and expected prices gradually fall. SRAS shifts right until output is back at potential, at a lower price level."
+   },
+   {
+    "front": "Oil prices rise sharply for an oil-importing economy. What is this called, and what happens?",
+    "back": "A negative supply shock. SRAS shifts left, so output falls while prices rise: stagflation."
+   },
+   {
+    "front": "What dilemma does stagflation create for policy?",
+    "back": "Raising demand restores output but adds to inflation. Cutting demand lowers inflation but deepens the recession."
+   },
+   {
+    "front": "The marginal propensity to consume is 0.75. What is the simple spending multiplier?",
+    "back": "4. 1/(1 − 0.75). Taxes, imports and higher interest rates make the real one smaller."
+   },
+   {
+    "front": "Why does the multiplier shrink when people buy imports?",
+    "back": "Part of each round of extra income is spent on foreign goods, so less is spent again at home."
+   },
+   {
+    "front": "Why does $1 of government purchases raise demand more than a $1 tax cut?",
+    "back": "Purchases add the whole dollar directly. Households save part of a tax cut, so the first round of spending is smaller."
+   },
+   {
+    "front": "What are automatic stabilizers?",
+    "back": "Taxes and transfers that soften swings without new laws. In a recession tax revenue falls and employment insurance rises, supporting demand."
+   },
+   {
+    "front": "What is the difference between a government's deficit and its debt?",
+    "back": "The deficit is this year's shortfall of revenue below spending. The debt is the total still owed from all past years. A smaller deficit still adds to the debt."
+   },
+   {
+    "front": "The Canadian dollar appreciates. What happens to exports and imports?",
+    "back": "Canadian goods cost foreigners more, so exports fall. Foreign goods get cheaper, so imports rise. Net exports fall."
+   },
+   {
+    "front": "Canadian interest rates rise relative to other countries'. What happens to the dollar?",
+    "back": "It tends to appreciate, because foreign investors want Canadian assets and need Canadian dollars to buy them."
+   },
+   {
+    "front": "What does the short-run Phillips curve show, and what happens in the long run?",
+    "back": "A short-run trade-off between inflation and unemployment. In the long run expectations adjust and unemployment returns to its natural rate, so there is no trade-off."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "ECON 102",
+  "course_name": "Principles of Macroeconomics",
+  "topic": "midterm-review",
+  "source_url": "https://vancouver.calendar.ubc.ca/course-descriptions/courses/econv-102",
+  "name": "ECON 102 Midterm Review: GDP, Prices, Jobs and Growth Problems",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "econ"
+  },
+  "cards": [
+   {
+    "front": "C = 800, I = 200, G = 300, exports = 150 and imports = 200. What is GDP?",
+    "back": "1250. 800 + 200 + 300 + (150 − 200)."
+   },
+   {
+    "front": "A Canadian buys a $30 000 car made in Japan. How do C, NX and GDP change?",
+    "back": "C rises by $30 000 and NX falls by $30 000, so GDP does not change. (A dealer's markup would add to GDP.)"
+   },
+   {
+    "front": "You pay a landlord $1500 rent. Does it count in GDP? What about someone living in a home they own?",
+    "back": "Yes to both. Rent is a housing service in consumption, and statisticians add an estimated rent for owner-occupied homes."
+   },
+   {
+    "front": "Nominal GDP grew 6% and the deflator rose 4%. About how much did real GDP grow?",
+    "back": "About 2%. Real growth ≈ nominal growth − inflation."
+   },
+   {
+    "front": "A basket costs $200 in the base year and $230 now. What is the CPI, and how much have prices risen?",
+    "back": "115, a 15% rise since the base year."
+   },
+   {
+    "front": "You expect 2% inflation and lend at 6%. Inflation turns out to be 5%. What real return did you expect and get?",
+    "back": "You expected about 4% and got about 1%. The borrower gained."
+   },
+   {
+    "front": "Someone working part time wants full-time work. Are they unemployed?",
+    "back": "No, they count as employed. The official rate misses this underemployment."
+   },
+   {
+    "front": "An unemployed person stops looking for work. What happens to the unemployment and participation rates?",
+    "back": "Both fall. The person leaves the labour force, so the lower unemployment rate is not a sign of improvement."
+   },
+   {
+    "front": "Unemployment is 7% and the natural rate is 5.5%. What is cyclical unemployment, and where is output?",
+    "back": "1.5%, and output is below potential."
+   },
+   {
+    "front": "Country A's income per person is $20 000 and grows 3.5% a year. About when does it reach $80 000?",
+    "back": "In about 40 years. It doubles every 70/3.5 = 20 years, and $80 000 is two doublings."
+   },
+   {
+    "front": "Output is 1000 with 100 workers. After new equipment, output is 1200 with 100 workers. What happened to productivity?",
+    "back": "Output per worker rose from 10 to 12, a 20% increase, from more capital per worker."
+   },
+   {
+    "front": "The government moves from a balanced budget to a deficit in a closed economy. What happens to the interest rate and investment?",
+    "back": "National saving falls, so the supply of loanable funds shifts left. The real interest rate rises and investment falls."
+   },
+   {
+    "front": "National saving is 300 and domestic investment is 350. What are net exports?",
+    "back": "−50. S − I = NX. The country borrows 50 from abroad and runs a trade deficit."
+   },
+   {
+    "front": "Which raises long-run growth in living standards: printing money, or better education?",
+    "back": "Better education, because it raises human capital and productivity. Printing money raises prices in the long run."
+   },
+   {
+    "front": "Why use real GDP per person to compare living standards over time?",
+    "back": "It removes the effects of rising prices and a growing population. Total nominal GDP can rise while people get no more goods each."
+   }
+  ]
+ }
+]

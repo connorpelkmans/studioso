@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 121",
+  "course_name": "Structure and Bonding in Chemistry",
+  "topic": "quantum-model-electron-configuration",
+  "source_url": "https://www.chem.ubc.ca/chemistry-121-structure-and-bonding-chemistry-0",
+  "name": "CHEM 121 Light, Quantum Numbers and Electron Configuration",
+  "look": {
+   "color": "#DC2626",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "Relate a photon's energy to its frequency and wavelength.",
+    "back": "E = hν = hc/λ. Energy rises with frequency and falls with wavelength, so ultraviolet photons carry more energy than red ones."
+   },
+   {
+    "front": "What is the energy of one photon of 500 nm light?",
+    "back": "About 3.97 × 10⁻¹⁹ J. E = hc/λ = (6.626 × 10⁻³⁴)(2.998 × 10⁸)/(500 × 10⁻⁹)."
+   },
+   {
+    "front": "In the photoelectric effect, why doesn't brighter light eject electrons if its frequency is too low?",
+    "back": "Each electron absorbs one photon. If hν is less than the metal's work function, no single photon has enough energy, however many arrive."
+   },
+   {
+    "front": "In the photoelectric effect, what determines the ejected electrons' maximum kinetic energy?",
+    "back": "KE = hν − Φ, where Φ is the work function. Raising the frequency raises the kinetic energy. Raising the intensity only raises the number of electrons."
+   },
+   {
+    "front": "What is the energy of level n in a hydrogen atom?",
+    "back": "Eₙ = −2.18 × 10⁻¹⁸ J/n². It is negative because the electron is bound, and it approaches 0 as n → ∞, where the electron is free."
+   },
+   {
+    "front": "Which hydrogen transition emits the shorter wavelength, n = 3 → 2 or n = 2 → 1?",
+    "back": "n = 2 → 1. Its energy gap is (1 − 1/4) = 0.75 of the ground-state energy, versus (1/4 − 1/9) ≈ 0.14 for 3 → 2. A bigger gap means a shorter wavelength."
+   },
+   {
+    "front": "What does the de Broglie relation say, and why don't we notice it for everyday objects?",
+    "back": "λ = h/(mv). Everyday masses are so large that λ is far too small to detect. For an electron it is comparable to atomic sizes."
+   },
+   {
+    "front": "What are the allowed values of n, l, mₗ and mₛ?",
+    "back": "n = 1, 2, 3, …; l = 0 to n − 1; mₗ = −l to +l; mₛ = +1/2 or −1/2."
+   },
+   {
+    "front": "Is the set n = 2, l = 2, mₗ = 0 allowed?",
+    "back": "No. l can be at most n − 1, so for n = 2 only l = 0 (2s) and l = 1 (2p) exist. There is no 2d subshell."
+   },
+   {
+    "front": "How many orbitals and electrons fit in the n = 3 shell?",
+    "back": "9 orbitals and 18 electrons: one 3s, three 3p and five 3d. In general a shell has n² orbitals and holds 2n² electrons."
+   },
+   {
+    "front": "How many radial and angular nodes does a 3p orbital have?",
+    "back": "One radial and one angular node. Angular nodes = l = 1, and radial nodes = n − l − 1 = 1. The total is always n − 1."
+   },
+   {
+    "front": "State the Pauli exclusion principle and Hund's rule.",
+    "back": "Pauli: no two electrons in an atom share all four quantum numbers, so an orbital holds two electrons with opposite spins. Hund: electrons fill degenerate orbitals singly, with parallel spins, before pairing."
+   },
+   {
+    "front": "What are the ground-state configurations of Fe and Fe²⁺?",
+    "back": "Fe: [Ar]4s²3d⁶. Fe²⁺: [Ar]3d⁶. Transition metals lose their 4s electrons before their 3d electrons."
+   },
+   {
+    "front": "Why is chromium [Ar]4s¹3d⁵ instead of [Ar]4s²3d⁴?",
+    "back": "The 4s and 3d energies are very close, and having six unpaired electrons in separate orbitals lowers electron repulsion and increases exchange stabilization. Copper, [Ar]4s¹3d¹⁰, is similar."
+   },
+   {
+    "front": "Is an oxygen atom paramagnetic, and how many unpaired electrons does it have?",
+    "back": "Yes, with 2 unpaired electrons. Its 2p⁴ electrons fill the three 2p orbitals as one pair and two singles."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 121",
+  "course_name": "Structure and Bonding in Chemistry",
+  "topic": "periodic-trends-ionic-bonding",
+  "source_url": "https://www.chem.ubc.ca/chemistry-121-structure-and-bonding-chemistry-0",
+  "name": "CHEM 121 Periodic Trends and Ionic Bonding",
+  "look": {
+   "color": "#DC2626",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "What is effective nuclear charge?",
+    "back": "The net positive charge an electron feels, Z_eff ≈ Z − S, where S is the shielding by other electrons. Inner electrons shield well, and electrons in the same shell shield poorly."
+   },
+   {
+    "front": "How does atomic radius change across a period and down a group, and why?",
+    "back": "It decreases across a period, because Z_eff rises in the same shell. It increases down a group, because the outer electrons are in higher shells farther out."
+   },
+   {
+    "front": "Rank Na⁺, Mg²⁺, F⁻ and O²⁻ from smallest to largest.",
+    "back": "Mg²⁺ < Na⁺ < F⁻ < O²⁻. All have 10 electrons, so the one with the most protons pulls them in the tightest."
+   },
+   {
+    "front": "Why are cations smaller and anions larger than their parent atoms?",
+    "back": "Losing electrons reduces repulsion and often removes the whole outer shell. Gaining electrons adds repulsion with no extra protons, so the cloud spreads out."
+   },
+   {
+    "front": "What is the general trend in first ionization energy?",
+    "back": "It increases across a period (higher Z_eff) and decreases down a group (outer electrons farther from the nucleus)."
+   },
+   {
+    "front": "Why is oxygen's first ionization energy lower than nitrogen's?",
+    "back": "Oxygen's 2p⁴ has a paired 2p orbital, and the repulsion in that pair makes one electron easier to remove. Nitrogen's 2p³ is half filled with no pairs."
+   },
+   {
+    "front": "Why is boron's first ionization energy lower than beryllium's?",
+    "back": "Boron loses a 2p electron, which is higher in energy and better shielded than the 2s electron that beryllium loses."
+   },
+   {
+    "front": "An element's ionization energies are 738, 1451, 7733 and 10 543 kJ/mol. Which group is it in?",
+    "back": "Group 2 (it is magnesium). The huge jump comes after the second electron, so the third would come from the core."
+   },
+   {
+    "front": "What is electron affinity, and which group has the most favourable values?",
+    "back": "The energy change when a gaseous atom gains an electron. Halogens release the most, because the added electron completes their valence shell."
+   },
+   {
+    "front": "How does electronegativity differ from electron affinity?",
+    "back": "Electronegativity is an atom's tendency to attract electrons in a bond, on a relative scale. Electron affinity is a measured energy for an isolated gaseous atom."
+   },
+   {
+    "front": "What does Coulomb's law say about lattice energy?",
+    "back": "Its size grows with the product of the ion charges and shrinks with the distance between ions. Charge usually matters more than size."
+   },
+   {
+    "front": "Which has the larger lattice energy, NaCl or MgO?",
+    "back": "MgO, by about five times. Its ions are 2+ and 2−, so the charge product is 4 instead of 1, and they are closer together."
+   },
+   {
+    "front": "What steps does a Born-Haber cycle for NaCl(s) include?",
+    "back": "Sublimation of Na, ionization of Na, half the bond energy of Cl₂, electron affinity of Cl, and lattice formation. Together they add up to the enthalpy of formation, by Hess's law."
+   },
+   {
+    "front": "Forming Na⁺ and Cl⁻ gas ions from the atoms costs energy overall. Why does NaCl form anyway?",
+    "back": "The lattice energy released when the ions pack into a crystal is much larger than that cost, so the overall process is strongly exothermic."
+   },
+   {
+    "front": "Which is more metallic, Ca or Br, and what does that mean?",
+    "back": "Ca. Metallic character means losing electrons easily, and it increases toward the lower left of the periodic table."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 121",
+  "course_name": "Structure and Bonding in Chemistry",
+  "topic": "lewis-structures-vsepr",
+  "source_url": "https://www.chem.ubc.ca/chemistry-121-structure-and-bonding-chemistry-0",
+  "name": "CHEM 121 Lewis Structures, VSEPR and Polarity",
+  "look": {
+   "color": "#DC2626",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "How do you calculate formal charge?",
+    "back": "Valence electrons − (nonbonding electrons + half the bonding electrons). The best structure usually has formal charges near zero, with any negative charge on the more electronegative atom."
+   },
+   {
+    "front": "How many valence electrons does SO₄²⁻ have?",
+    "back": "32. Sulfur gives 6, four oxygens give 24, and the 2− charge adds 2."
+   },
+   {
+    "front": "What is a resonance hybrid?",
+    "back": "The single real structure, which is a weighted average of the resonance forms. The molecule does not flip between them. In ozone, both O–O bonds have the same length, between single and double."
+   },
+   {
+    "front": "What is the average C–O bond order in carbonate, CO₃²⁻?",
+    "back": "4/3. Each resonance form has 4 bonds spread over 3 equivalent positions."
+   },
+   {
+    "front": "Which atoms can have more than eight valence electrons, and give an example.",
+    "back": "Atoms in period 3 and below, such as P in PCl₅ (10 electrons) and S in SF₆ (12). Period 2 atoms such as C, N, O and F never exceed eight."
+   },
+   {
+    "front": "Name a stable molecule whose central atom has fewer than eight electrons.",
+    "back": "BF₃: boron has six. This makes it a strong Lewis acid that readily accepts a lone pair, for example from NH₃."
+   },
+   {
+    "front": "What is the difference between electron geometry and molecular shape?",
+    "back": "Electron geometry counts bonding groups and lone pairs. Molecular shape describes only the atoms' positions. NH₃ has tetrahedral electron geometry but a trigonal pyramidal shape."
+   },
+   {
+    "front": "Why is the bond angle in H₂O (104.5°) smaller than in CH₄ (109.5°)?",
+    "back": "Lone pairs take up more space around the central atom than bonding pairs. Water's two lone pairs push the bonds closer together."
+   },
+   {
+    "front": "What are the shape and bond angles of SF₄?",
+    "back": "Seesaw. It has five electron groups, and the lone pair sits in an equatorial position. The angles are slightly less than 120° and 90°."
+   },
+   {
+    "front": "Why does the lone pair in a five-group molecule go in an equatorial position?",
+    "back": "There it has only two neighbours at 90°, versus three in an axial position, so repulsion is lower."
+   },
+   {
+    "front": "What is the shape of XeF₄, and is it polar?",
+    "back": "Square planar and nonpolar. Its two lone pairs sit opposite each other, and the four Xe–F dipoles cancel."
+   },
+   {
+    "front": "Why is CO₂ nonpolar but SO₂ polar?",
+    "back": "CO₂ is linear, so its two equal bond dipoles cancel. SO₂ is bent because of sulfur's lone pair, so the dipoles add to a net dipole."
+   },
+   {
+    "front": "Is CHCl₃ polar?",
+    "back": "Yes. It is tetrahedral, but the C–H and C–Cl bonds have different dipoles, so they do not cancel as they would in CCl₄."
+   },
+   {
+    "front": "How do bond order, bond length and bond energy relate?",
+    "back": "As bond order rises, bonds between the same atoms get shorter and stronger. For carbon: C–C is about 154 pm, C=C about 134 pm and C≡C about 120 pm."
+   },
+   {
+    "front": "What are the approximate bond angles around each carbon in propene, CH₃CH=CH₂?",
+    "back": "About 109.5° at the CH₃ carbon (four groups) and about 120° at both double-bonded carbons (three groups each)."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 121",
+  "course_name": "Structure and Bonding in Chemistry",
+  "topic": "hybridization-molecular-orbitals",
+  "source_url": "https://www.chem.ubc.ca/chemistry-121-structure-and-bonding-chemistry-0",
+  "name": "CHEM 121 Hybridization and Molecular Orbital Theory",
+  "look": {
+   "color": "#DC2626",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "How do you find an atom's hybridization from its Lewis structure?",
+    "back": "Count electron groups (bonded atoms plus lone pairs): 2 is sp, 3 is sp² and 4 is sp³. A double or triple bond counts as one group."
+   },
+   {
+    "front": "What are the ideal angles for sp, sp² and sp³ hybrid orbitals?",
+    "back": "180° (linear), 120° (trigonal planar) and 109.5° (tetrahedral)."
+   },
+   {
+    "front": "How do sigma and pi bonds differ?",
+    "back": "A sigma bond comes from head-on overlap along the axis between the nuclei. A pi bond comes from side-by-side overlap of p orbitals, above and below that axis."
+   },
+   {
+    "front": "How many sigma and pi bonds are in acetylene, HC≡CH?",
+    "back": "3 sigma and 2 pi. The triple bond is one sigma and two pi, and there are two C–H sigma bonds."
+   },
+   {
+    "front": "Why is rotation around a C=C double bond restricted?",
+    "back": "Twisting it breaks the side-by-side overlap of the p orbitals and so breaks the pi bond. That is why cis and trans isomers can be separated."
+   },
+   {
+    "front": "What is the hybridization of each carbon in acetonitrile, CH₃CN?",
+    "back": "The CH₃ carbon is sp³ (four groups) and the nitrile carbon is sp (two groups)."
+   },
+   {
+    "front": "What happens when two atomic orbitals combine in MO theory?",
+    "back": "They form two molecular orbitals: a lower-energy bonding orbital, with electron density between the nuclei, and a higher-energy antibonding orbital, with a node between them."
+   },
+   {
+    "front": "How is bond order calculated in MO theory?",
+    "back": "(Bonding electrons − antibonding electrons)/2. A bond order of 0 means no stable molecule."
+   },
+   {
+    "front": "Why doesn't He₂ form?",
+    "back": "It would have two bonding and two antibonding electrons, so its bond order is 0. He₂⁺ has one fewer antibonding electron and bond order 1/2, so it can exist."
+   },
+   {
+    "front": "How does MO theory explain that O₂ is paramagnetic?",
+    "back": "Its last two electrons go singly, with parallel spins, into two degenerate π* orbitals. The Lewis structure shows every electron paired and cannot explain this."
+   },
+   {
+    "front": "Find the bond orders of O₂, O₂⁺ and O₂⁻.",
+    "back": "2, 2.5 and 1.5. Removing an electron from O₂ takes it from an antibonding orbital and strengthens the bond, while adding one weakens it."
+   },
+   {
+    "front": "Rank O₂, O₂⁺ and O₂⁻ by bond length, shortest first.",
+    "back": "O₂⁺ < O₂ < O₂⁻. Higher bond order means a shorter bond."
+   },
+   {
+    "front": "How does the 2p orbital energy order differ between N₂ and O₂?",
+    "back": "In B₂, C₂ and N₂, s-p mixing pushes σ2p above π2p. In O₂ and F₂, σ2p lies below π2p."
+   },
+   {
+    "front": "What is the bond order of N₂, and is it paramagnetic?",
+    "back": "3, and it is diamagnetic. Eight bonding and two antibonding valence electrons give (8 − 2)/2, and all are paired."
+   },
+   {
+    "front": "In a polar molecule such as HF, which atom contributes more to the bonding orbital?",
+    "back": "The more electronegative atom, F. Its atomic orbital is lower in energy, so the bonding orbital is closer to it in energy and has more density near it."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 121",
+  "course_name": "Structure and Bonding in Chemistry",
+  "topic": "intermolecular-forces-solids",
+  "source_url": "https://www.chem.ubc.ca/chemistry-121-structure-and-bonding-chemistry-0",
+  "name": "CHEM 121 Intermolecular Forces, Properties and Bonding in Solids",
+  "look": {
+   "color": "#DC2626",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "What causes London dispersion forces, and what makes them stronger?",
+    "back": "Momentary uneven electron clouds that induce dipoles in neighbours. They grow with the number of electrons (polarizability) and with the contact area between molecules."
+   },
+   {
+    "front": "Which molecules can hydrogen bond with each other?",
+    "back": "Those with H bonded directly to N, O or F. The H is attracted to a lone pair on an N, O or F of a neighbouring molecule."
+   },
+   {
+    "front": "Rank CH₄, CH₃F and CH₃OH by boiling point.",
+    "back": "CH₄ < CH₃F < CH₃OH. Methane has only dispersion, fluoromethane adds dipole-dipole forces, and methanol adds hydrogen bonding."
+   },
+   {
+    "front": "CH₃F contains H and F. Why can't its molecules hydrogen bond with each other?",
+    "back": "The hydrogens are bonded to carbon, not to fluorine. The C–H bond is not polar enough for hydrogen bonding."
+   },
+   {
+    "front": "Why does pentane boil higher than its isomer neopentane?",
+    "back": "Pentane is a long chain with more surface contact between molecules, so its dispersion forces are stronger. Neopentane is compact and nearly spherical."
+   },
+   {
+    "front": "Why does HI boil at a higher temperature than HCl, even though HCl is more polar?",
+    "back": "Iodine has many more electrons, so HI's dispersion forces are much stronger and outweigh HCl's larger dipole."
+   },
+   {
+    "front": "Why does water boil much higher than H₂S?",
+    "back": "Water molecules form strong hydrogen bonds, up to four each. H₂S has mainly dispersion and weaker dipole-dipole forces."
+   },
+   {
+    "front": "Are covalent bonds broken when water boils?",
+    "back": "No. Boiling separates molecules by overcoming intermolecular forces. The O–H bonds inside each molecule stay intact, so the steam is still H₂O."
+   },
+   {
+    "front": "How do vapour pressure and boiling point depend on intermolecular forces?",
+    "back": "Stronger forces mean fewer molecules escape, so the vapour pressure is lower and the boiling point is higher."
+   },
+   {
+    "front": "Why does ethanol mix with water when hexane does not?",
+    "back": "Ethanol's O–H group hydrogen bonds with water. Hexane offers only dispersion forces, which cannot make up for the water-water hydrogen bonds that would be disrupted."
+   },
+   {
+    "front": "Why do ionic solids conduct electricity when melted but not when solid?",
+    "back": "Conduction needs charges that can move. In the solid the ions are locked in place, while in the melt (or in solution) they move freely."
+   },
+   {
+    "front": "Why is diamond hard and graphite soft, if both are pure carbon?",
+    "back": "Diamond is a three-dimensional network of sp³ carbons joined by covalent bonds. Graphite has sp² sheets held together only by weak forces, so they slide."
+   },
+   {
+    "front": "Why does graphite conduct electricity?",
+    "back": "Each sp² carbon has one p electron in a pi system delocalized over the whole sheet, and those electrons move freely."
+   },
+   {
+    "front": "Why are metals malleable?",
+    "back": "Their bonding is a sea of delocalized electrons, which still holds the atoms together when layers slide past each other. Sliding an ionic crystal lines up like charges, so it shatters."
+   },
+   {
+    "front": "How do band gaps separate metals, semiconductors and insulators?",
+    "back": "Metals have no gap, semiconductors have a small gap that heat or light can bridge, and insulators have a large one. So a semiconductor's conductivity rises with temperature."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "CHEM 121",
+  "course_name": "Structure and Bonding in Chemistry",
+  "topic": "midterm-review",
+  "source_url": "https://www.chem.ubc.ca/chemistry-121-structure-and-bonding-chemistry-0",
+  "name": "CHEM 121 Midterm Review: Atoms, Trends and Lewis Structures",
+  "look": {
+   "color": "#DC2626",
+   "icon": "chem"
+  },
+  "cards": [
+   {
+    "front": "What is the frequency of light with a wavelength of 400 nm?",
+    "back": "7.5 × 10¹⁴ Hz. ν = c/λ = (3.00 × 10⁸ m/s)/(4.00 × 10⁻⁷ m)."
+   },
+   {
+    "front": "How much energy is needed to ionize a hydrogen atom from n = 2?",
+    "back": "5.45 × 10⁻¹⁹ J. The electron must go from −2.18 × 10⁻¹⁸/4 J up to 0."
+   },
+   {
+    "front": "A metal's work function is 3.0 × 10⁻¹⁹ J. What is the maximum kinetic energy of electrons ejected by photons of 5.0 × 10⁻¹⁹ J?",
+    "back": "2.0 × 10⁻¹⁹ J. KE = hν − Φ."
+   },
+   {
+    "front": "Which subshell fills after 4s, and after 5s?",
+    "back": "3d after 4s, and 4d after 5s. Subshells fill in order of n + l, and the lower n goes first in a tie."
+   },
+   {
+    "front": "Write the electron configuration of S²⁻ and name the noble gas it matches.",
+    "back": "[Ne]3s²3p⁶, the same as argon. Sulfur has 16 electrons and gains 2."
+   },
+   {
+    "front": "How many unpaired electrons are in Mn²⁺?",
+    "back": "5. Mn is [Ar]4s²3d⁵, and losing both 4s electrons leaves 3d⁵, with one electron in each d orbital."
+   },
+   {
+    "front": "What do the quantum numbers n = 4, l = 1 describe, and how many orbitals are there?",
+    "back": "The 4p subshell, which has 3 orbitals (mₗ = −1, 0, +1)."
+   },
+   {
+    "front": "Which atom is largest: K, Ca, Br or F?",
+    "back": "K. It is lowest and farthest left. K and Ca are in the same period, and K has the smaller effective nuclear charge."
+   },
+   {
+    "front": "Which has the higher second ionization energy, Na or Mg?",
+    "back": "Na, by far. Its second electron comes from the full n = 2 core, while Mg's is still a 3s valence electron."
+   },
+   {
+    "front": "Draw the best Lewis structure of N₂O in words, with formal charges.",
+    "back": "N≡N–O with +1 on the middle N and −1 on O. It beats N=N=O (−1 on the end N) because the negative charge is on the more electronegative atom."
+   },
+   {
+    "front": "What is the formal charge on nitrogen in NH₄⁺?",
+    "back": "+1. Nitrogen brings 5 valence electrons and is assigned 4 (half of 8 bonding electrons), so 5 − 4 = +1."
+   },
+   {
+    "front": "What is the shape of ClF₃?",
+    "back": "T-shaped. Chlorine has five electron groups: three bonds and two lone pairs, with both lone pairs equatorial."
+   },
+   {
+    "front": "What is the shape of I₃⁻, and why?",
+    "back": "Linear. The central iodine has two bonds and three lone pairs. The lone pairs fill the equatorial positions, leaving the outer atoms opposite each other."
+   },
+   {
+    "front": "Which bond is most polar: C–H, N–H, O–H or F–H?",
+    "back": "F–H. Bond polarity grows with the electronegativity difference, and fluorine is the most electronegative element."
+   },
+   {
+    "front": "Which has the most negative lattice energy: LiF, NaCl, CaO or KBr?",
+    "back": "CaO. Its 2+ and 2− ions make the charge product four times larger than in the others."
+   }
+  ]
+ }
+]

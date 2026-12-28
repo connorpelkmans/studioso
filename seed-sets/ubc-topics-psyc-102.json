@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 102",
+  "course_name": "Introduction to Developmental, Social, Personality, and Clinical Psychology",
+  "topic": "developmental-psychology",
+  "source_url": "https://psych.cms.arts.ubc.ca/wp-content/uploads/sites/2/2023/04/PSYC-102-005-2022WT2-ODIC-syllabus.pdf",
+  "name": "PSYC 102 Developmental Psychology: Piaget, Attachment and Adolescence",
+  "look": {
+   "color": "#0D9488",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "How do longitudinal and cross-sectional studies differ?",
+    "back": "Longitudinal studies follow the same people over time, which is slow and loses participants. Cross-sectional studies compare age groups at one time, which is fast but can confuse age with generation (cohort effects)."
+   },
+   {
+    "front": "List Piaget's four stages with a key feature of each.",
+    "back": "Sensorimotor (birth to 2): object permanence develops. Preoperational (2 to 7): symbols and egocentrism. Concrete operational (7 to 11): conservation. Formal operational (from about 12): abstract reasoning."
+   },
+   {
+    "front": "What is the difference between assimilation and accommodation?",
+    "back": "Assimilation fits new information into an existing schema, such as calling a cow \"doggy\". Accommodation changes the schema to fit the new information."
+   },
+   {
+    "front": "What is object permanence?",
+    "back": "Knowing that things exist when out of sight. Piaget placed it at about 8 to 12 months, but looking-time studies suggest infants understand some of it earlier."
+   },
+   {
+    "front": "What does a child who lacks conservation believe?",
+    "back": "That quantity changes when appearance does, such as that a tall thin glass holds more than a short wide one after the same water is poured."
+   },
+   {
+    "front": "What is theory of mind, and how is it tested?",
+    "back": "Understanding that others can have different thoughts and beliefs. In false-belief tasks such as Sally-Anne, most children pass at about 4."
+   },
+   {
+    "front": "How did Vygotsky's view differ from Piaget's?",
+    "back": "Vygotsky stressed social interaction and culture. The zone of proximal development is what a child can do with help but not yet alone. Piaget stressed the child's own exploration."
+   },
+   {
+    "front": "What did Harlow's monkey studies show?",
+    "back": "Infant monkeys clung to a soft cloth \"mother\" rather than a wire one that gave milk. Contact comfort matters for attachment, not just food."
+   },
+   {
+    "front": "Describe the main attachment styles in Ainsworth's Strange Situation.",
+    "back": "Secure: upset when the caregiver leaves, comforted on return. Avoidant: shows little distress and avoids the caregiver. Ambivalent: very upset and hard to comfort. Disorganized was added later: confused, contradictory behaviour."
+   },
+   {
+    "front": "Compare authoritative, authoritarian and permissive parenting.",
+    "back": "Authoritative: warm with clear rules, linked to the best average outcomes in many Western studies. Authoritarian: strict with little warmth. Permissive: warm with few limits."
+   },
+   {
+    "front": "What is temperament?",
+    "back": "Biologically based differences in emotion and activity seen early in life, such as easy, difficult or slow to warm up. It interacts with how caregivers respond."
+   },
+   {
+    "front": "What is a teratogen?",
+    "back": "Something that can harm a developing embryo or fetus, such as alcohol or some viruses. The effect depends on dose and timing, and the embryonic period is especially sensitive."
+   },
+   {
+    "front": "What is Erikson's central conflict in adolescence?",
+    "back": "Identity versus role confusion: working out who you are and what you value."
+   },
+   {
+    "front": "What are Kohlberg's three levels of moral reasoning, and one criticism?",
+    "back": "Preconventional (punishment and reward), conventional (approval and rules) and postconventional (principles). Critics say it favours individualist values and measures reasoning, not behaviour."
+   },
+   {
+    "front": "How do fluid and crystallized intelligence change with age?",
+    "back": "Fluid intelligence (quick reasoning with new problems) tends to decline from early adulthood. Crystallized intelligence (knowledge and vocabulary) holds steady or grows until late in life."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 102",
+  "course_name": "Introduction to Developmental, Social, Personality, and Clinical Psychology",
+  "topic": "intelligence-motivation-emotion",
+  "source_url": "https://psych.cms.arts.ubc.ca/wp-content/uploads/sites/2/2023/04/PSYC-102-005-2022WT2-ODIC-syllabus.pdf",
+  "name": "PSYC 102 Intelligence, Motivation and Emotion",
+  "look": {
+   "color": "#0D9488",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What is Spearman's g?",
+    "back": "A general factor in intelligence, proposed because scores on different mental tests are positively correlated."
+   },
+   {
+    "front": "How do Gardner's and Sternberg's theories of intelligence differ?",
+    "back": "Gardner proposed several separate intelligences, such as musical and interpersonal. Sternberg proposed three: analytical, creative and practical."
+   },
+   {
+    "front": "On an IQ test with mean 100 and SD 15, about what percentage of people score between 85 and 115?",
+    "back": "About 68%, those within one standard deviation. About 95% score between 70 and 130."
+   },
+   {
+    "front": "What does standardization of a test mean?",
+    "back": "Giving it the same way to everyone and comparing scores with a representative group (norms)."
+   },
+   {
+    "front": "How do reliability and validity apply to intelligence tests?",
+    "back": "They are quite reliable, since scores are consistent over time. They are fairly valid for predicting school performance, but they do not capture everything people call intelligence."
+   },
+   {
+    "front": "What is the Flynn effect?",
+    "back": "The rise in average IQ scores over the 20th century. It is too fast to be genetic, so it points to environment: schooling, nutrition and test familiarity."
+   },
+   {
+    "front": "What does a heritability of 0.5 mean, and not mean?",
+    "back": "About half of the variation in a trait within a particular population is linked to genetic differences. It does not mean half of one person's trait is genetic, and it does not explain differences between groups."
+   },
+   {
+    "front": "What is stereotype threat?",
+    "back": "Worry about confirming a negative stereotype about your group, which may lower performance. Later studies question how large and consistent the effect is."
+   },
+   {
+    "front": "How do intrinsic and extrinsic motivation differ?",
+    "back": "Intrinsic: doing something for its own interest. Extrinsic: doing it for a reward or to avoid punishment. Expected rewards can sometimes reduce intrinsic interest (overjustification)."
+   },
+   {
+    "front": "What does drive-reduction theory say, and what can't it explain?",
+    "back": "Needs create drives that push us back to balance (homeostasis). It cannot easily explain curiosity, thrill seeking or eating when full."
+   },
+   {
+    "front": "State the Yerkes-Dodson law.",
+    "back": "Performance is best at moderate arousal. The best level is lower for difficult tasks and higher for easy ones."
+   },
+   {
+    "front": "What does self-determination theory say people need?",
+    "back": "Autonomy, competence and relatedness. Settings that support them raise motivation and well-being."
+   },
+   {
+    "front": "Compare the James-Lange, Cannon-Bard and Schachter-Singer theories of emotion.",
+    "back": "James-Lange: we feel emotion because we notice bodily changes. Cannon-Bard: body and feeling happen at the same time. Schachter-Singer: emotion is arousal plus a label for it."
+   },
+   {
+    "front": "What is cognitive reappraisal, and how does it compare with suppression?",
+    "back": "Changing how you think about a situation to change its emotional effect. It generally works better than suppression, which hides the expression but often not the feeling."
+   },
+   {
+    "front": "What did Ekman's cross-cultural studies of faces suggest?",
+    "back": "People in very different cultures often match certain expressions to basic emotions such as happiness, anger and fear. Display rules differ by culture, and how universal expressions are is debated."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 102",
+  "course_name": "Introduction to Developmental, Social, Personality, and Clinical Psychology",
+  "topic": "personality",
+  "source_url": "https://psych.cms.arts.ubc.ca/wp-content/uploads/sites/2/2023/04/PSYC-102-005-2022WT2-ODIC-syllabus.pdf",
+  "name": "PSYC 102 Personality Theories and Assessment",
+  "look": {
+   "color": "#0D9488",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What are the Big Five personality traits?",
+    "back": "Openness, conscientiousness, extraversion, agreeableness and neuroticism (OCEAN)."
+   },
+   {
+    "front": "Which Big Five trait best predicts grades and job performance?",
+    "back": "Conscientiousness: being organized, careful and persistent."
+   },
+   {
+    "front": "What do trait theories explain well, and what do critics say they miss?",
+    "back": "They describe and predict average behaviour over time. Critics say they describe rather than explain, and that situations also shape behaviour (the person-situation debate)."
+   },
+   {
+    "front": "Describe Freud's id, ego and superego.",
+    "back": "Id: unconscious drives seeking immediate pleasure. Ego: deals with reality and mediates. Superego: moral standards and guilt."
+   },
+   {
+    "front": "What is a defence mechanism? Give two examples.",
+    "back": "An unconscious way of reducing anxiety. Projection: seeing your own unacceptable feelings in others. Displacement: redirecting anger to a safer target."
+   },
+   {
+    "front": "Someone angry at their boss yells at their roommate. Which defence mechanism is this?",
+    "back": "Displacement."
+   },
+   {
+    "front": "What are the main criticisms of Freud's theory?",
+    "back": "Many claims cannot be tested or proven wrong, it relied on a few case studies, and it overstressed childhood sexuality. The idea that much mental processing is unconscious has held up in other forms."
+   },
+   {
+    "front": "What do humanistic theorists such as Rogers and Maslow emphasize?",
+    "back": "Growth, free will and self-actualization. Rogers thought people thrive with unconditional positive regard: acceptance without conditions."
+   },
+   {
+    "front": "What is Bandura's reciprocal determinism?",
+    "back": "Behaviour, personal factors (such as beliefs) and the environment all influence each other."
+   },
+   {
+    "front": "What is self-efficacy, and how does it differ from self-esteem?",
+    "back": "Self-efficacy is belief that you can succeed at a particular task. Self-esteem is your overall feeling of worth."
+   },
+   {
+    "front": "What is the difference between an internal and external locus of control?",
+    "back": "Internal: believing outcomes depend on your own actions. External: believing they depend on luck or other people."
+   },
+   {
+    "front": "How do self-report inventories and projective tests differ?",
+    "back": "Inventories such as the MMPI use set questions with objective scoring. Projective tests such as the Rorschach interpret responses to vague images, and their reliability and validity are much weaker."
+   },
+   {
+    "front": "What is a social desirability bias in personality tests?",
+    "back": "Answering in ways that make you look good. Some tests include validity scales to detect it."
+   },
+   {
+    "front": "What do twin studies suggest about personality?",
+    "back": "Identical twins are more alike than fraternal twins, even when raised apart. Roughly 40 to 50% of trait variation is linked to genes, with much of the rest from experiences siblings do not share."
+   },
+   {
+    "front": "What is the Barnum effect?",
+    "back": "Accepting vague, general descriptions as accurate about yourself. It helps explain the appeal of horoscopes."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 102",
+  "course_name": "Introduction to Developmental, Social, Personality, and Clinical Psychology",
+  "topic": "social-psychology",
+  "source_url": "https://psych.cms.arts.ubc.ca/wp-content/uploads/sites/2/2023/04/PSYC-102-005-2022WT2-ODIC-syllabus.pdf",
+  "name": "PSYC 102 Social Psychology: Attitudes, Conformity and Groups",
+  "look": {
+   "color": "#0D9488",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What is the fundamental attribution error?",
+    "back": "Overestimating personality and underestimating the situation when explaining other people's behaviour, such as assuming a driver who cuts you off is rude."
+   },
+   {
+    "front": "What is the self-serving bias?",
+    "back": "Crediting successes to yourself and blaming failures on the situation. It appears to be weaker in some collectivist cultures."
+   },
+   {
+    "front": "What is cognitive dissonance?",
+    "back": "Discomfort from holding conflicting beliefs, or acting against them. People often reduce it by changing the attitude to match what they did."
+   },
+   {
+    "front": "In Festinger and Carlsmith's study, why did people paid $1 rate the boring task as more enjoyable than those paid $20?",
+    "back": "$1 was too little to justify lying, so they reduced their dissonance by deciding they had liked it. $20 was enough reason on its own."
+   },
+   {
+    "front": "What did Asch's line studies show?",
+    "back": "About three quarters of people conformed at least once to a group's clearly wrong answer. One ally who disagreed with the group cut conformity sharply."
+   },
+   {
+    "front": "How do normative and informational social influence differ?",
+    "back": "Normative: going along to be accepted. Informational: going along because you think others know better, especially when things are unclear."
+   },
+   {
+    "front": "What did Milgram find, and what reduced obedience?",
+    "back": "About 65% gave what they believed was the maximum 450 V shock when told to. Obedience fell when the learner was closer, the authority was farther away or others refused."
+   },
+   {
+    "front": "What is the bystander effect, and why does it happen?",
+    "back": "People are less likely to help when others are present. Responsibility is spread out (diffusion), and everyone's calm makes it look like no emergency (pluralistic ignorance)."
+   },
+   {
+    "front": "How do social facilitation and social loafing differ?",
+    "back": "Facilitation: others watching improves easy or practised tasks and hurts hard ones. Loafing: people try less when their effort is pooled in a group."
+   },
+   {
+    "front": "What are group polarization and groupthink?",
+    "back": "Polarization: discussion pushes a like-minded group to a more extreme view. Groupthink: the wish for agreement stops members from raising doubts."
+   },
+   {
+    "front": "Compare the central and peripheral routes to persuasion.",
+    "back": "Central: people think about the arguments, and change tends to last. Peripheral: people respond to cues such as an attractive speaker, and change is weaker."
+   },
+   {
+    "front": "What are the foot-in-the-door and door-in-the-face techniques?",
+    "back": "Foot-in-the-door: a small request first, then a larger one. Door-in-the-face: a very large request that is refused, then the smaller one you wanted."
+   },
+   {
+    "front": "How do prejudice, stereotypes and discrimination differ?",
+    "back": "Stereotype: a belief about a group. Prejudice: a feeling or attitude toward it. Discrimination: behaviour."
+   },
+   {
+    "front": "What did Sherif's Robbers Cave study show about conflict between groups?",
+    "back": "Competition created hostility between groups of boys, and contact alone did not fix it. Working together toward shared goals did reduce it."
+   },
+   {
+    "front": "What makes people like each other?",
+    "back": "Being near and familiar (the mere exposure effect), similarity, physical attractiveness and being liked back."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 102",
+  "course_name": "Introduction to Developmental, Social, Personality, and Clinical Psychology",
+  "topic": "psychological-disorders-treatment",
+  "source_url": "https://psych.cms.arts.ubc.ca/wp-content/uploads/sites/2/2023/04/PSYC-102-005-2022WT2-ODIC-syllabus.pdf",
+  "name": "PSYC 102 Psychological Disorders and Therapies",
+  "look": {
+   "color": "#0D9488",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "What do clinicians consider when deciding whether something is a disorder?",
+    "back": "Whether it causes distress, impairs daily life, is unusual for the person's culture, or involves risk. No single one is enough: grief is distressing but not a disorder in itself."
+   },
+   {
+    "front": "What is the DSM-5, and one criticism of it?",
+    "back": "The American Psychiatric Association's manual of disorders and criteria, which improves agreement between clinicians. Critics say it puts people in categories when many problems are matters of degree."
+   },
+   {
+    "front": "What does the diathesis-stress model say?",
+    "back": "A disorder develops when a vulnerability, such as genetic risk, combines with stress. Either one alone may not be enough."
+   },
+   {
+    "front": "How do generalized anxiety disorder, panic disorder and specific phobia differ?",
+    "back": "GAD: long-lasting worry about many things. Panic disorder: unexpected panic attacks and fear of more. Phobia: intense fear of one object or situation."
+   },
+   {
+    "front": "What are obsessions and compulsions?",
+    "back": "Obsessions are unwanted, repeated thoughts or urges. Compulsions are repeated acts done to reduce the anxiety. Relief negatively reinforces the compulsion."
+   },
+   {
+    "front": "What are the main symptoms of major depressive disorder?",
+    "back": "At least two weeks of low mood or loss of interest, with others such as changes in sleep, appetite, energy, concentration, guilt or thoughts of death."
+   },
+   {
+    "front": "How do bipolar I disorder and major depression differ?",
+    "back": "Bipolar I includes at least one manic episode: high or irritable mood, little need for sleep and risky behaviour. Major depression has no mania."
+   },
+   {
+    "front": "What are the positive and negative symptoms of schizophrenia?",
+    "back": "Positive (added): hallucinations, delusions and disorganized speech. Negative (reduced): flat emotion, little speech and low motivation. It is not \"split personality\"."
+   },
+   {
+    "front": "What is Beck's cognitive triad in depression?",
+    "back": "Negative views of oneself, the world and the future."
+   },
+   {
+    "front": "What does cognitive behavioural therapy (CBT) do?",
+    "back": "Helps people notice and test unhelpful thoughts and change behaviours that keep problems going. It has strong evidence for depression and anxiety."
+   },
+   {
+    "front": "How does exposure therapy work?",
+    "back": "The person faces a feared thing step by step without escaping, so the fear response weakens. Systematic desensitization adds relaxation."
+   },
+   {
+    "front": "What does client-centred therapy rely on?",
+    "back": "Genuineness, empathy and unconditional positive regard. The therapist reflects and does not direct."
+   },
+   {
+    "front": "What do SSRIs do, and how long do they take?",
+    "back": "They block serotonin reuptake, leaving more in the synapse. They are used for depression and anxiety, and improvement usually takes several weeks."
+   },
+   {
+    "front": "What is tardive dyskinesia?",
+    "back": "Involuntary movements, often of the face, that can follow long use of antipsychotic drugs, especially older ones that strongly block dopamine."
+   },
+   {
+    "front": "Why do studies of therapy need a control group?",
+    "back": "Some people improve on their own, from expectations or because extreme symptoms tend to move toward average. A control group shows what the therapy itself adds."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "PSYC 102",
+  "course_name": "Introduction to Developmental, Social, Personality, and Clinical Psychology",
+  "topic": "midterm-review",
+  "source_url": "https://psych.cms.arts.ubc.ca/wp-content/uploads/sites/2/2023/04/PSYC-102-005-2022WT2-ODIC-syllabus.pdf",
+  "name": "PSYC 102 Midterm Review: Development, Intelligence and Personality Examples",
+  "look": {
+   "color": "#0D9488",
+   "icon": "psych"
+  },
+  "cards": [
+   {
+    "front": "A toddler calls every four-legged animal \"dog\", then learns \"horse\" as a new word. Which two processes are these?",
+    "back": "Assimilation first (using the dog schema), then accommodation (making a new one)."
+   },
+   {
+    "front": "A child hides by covering her own eyes. Which Piagetian idea does this show?",
+    "back": "Egocentrism, in the preoperational stage: she has trouble taking another person's viewpoint."
+   },
+   {
+    "front": "A tutor gives hints, then removes them as the student improves. What is this called?",
+    "back": "Scaffolding, working within Vygotsky's zone of proximal development."
+   },
+   {
+    "front": "A baby cries when his mother leaves and is quickly calmed when she returns. Which attachment style is this?",
+    "back": "Secure, the most common style in Ainsworth's research."
+   },
+   {
+    "front": "Researchers compare the memory of 20-year-olds and 70-year-olds today. What confound should they worry about?",
+    "back": "Cohort effects. The groups also differ in schooling, health care and technology, not only age."
+   },
+   {
+    "front": "A researcher shows an infant the same picture until she looks away, then a new one. What does longer looking mean?",
+    "back": "She can tell the pictures apart. This is habituation and dishabituation."
+   },
+   {
+    "front": "Newborns turn toward a touch on the cheek. What is this, and what is it for?",
+    "back": "The rooting reflex, which helps them find the breast."
+   },
+   {
+    "front": "A test gives the same person very different scores each week. What is the problem?",
+    "back": "Low test-retest reliability. An unreliable test cannot be valid."
+   },
+   {
+    "front": "An IQ score is 130 (mean 100, SD 15). About what percentage of people score higher?",
+    "back": "About 2.5%, by the 68-95-99.7 rule. 130 is two standard deviations above the mean."
+   },
+   {
+    "front": "Two fields have genetically varied seeds, one in rich soil and one in poor. What does this show about heritability?",
+    "back": "Differences within each field can be mostly genetic while the gap between fields is entirely environmental. So heritability within groups says nothing about differences between them."
+   },
+   {
+    "front": "Children who loved drawing get prizes for it, then draw less once the prizes stop. Why?",
+    "back": "Overjustification: the expected reward replaced their own reason for drawing."
+   },
+   {
+    "front": "Your heart races on a shaky bridge and you decide you are attracted to someone there. Which theory explains this?",
+    "back": "Schachter-Singer's two-factor theory. You mislabelled arousal from the bridge (misattribution of arousal)."
+   },
+   {
+    "front": "A student is hard-working, tidy and always on time. Which trait is high?",
+    "back": "Conscientiousness."
+   },
+   {
+    "front": "A person who dislikes a coworker insists the coworker dislikes them. Which defence mechanism would Freud name?",
+    "back": "Projection."
+   },
+   {
+    "front": "\"If I study, I'll do well\" versus \"my grades depend on luck\". What is the difference?",
+    "back": "Internal versus external locus of control (Rotter). An internal locus is linked with better coping and achievement."
+   }
+  ]
+ }
+]

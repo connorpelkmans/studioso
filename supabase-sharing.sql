@@ -588,6 +588,17 @@ language sql stable security definer set search_path = public as $$
   ) x group by k order by count(*) desc, k limit least(greatest(coalesce(p_limit, 100), 1), 2000);
 $$;
 
+-- How many sets each school has for each course (the sitemap's school pages)
+create or replace function public.public_school_courses(p_kind text, p_limit int)
+returns table (school_name text, course_key text, n int)
+language sql stable security definer set search_path = public as $$
+  select nm, k, count(*)::int from (
+    select d.school_name nm, d.course_key k from public.shared_decks d where p_kind = 'deck' and d.published and not d.hidden and d.school_key <> '' and d.school_key not like 'hs:%'
+    union all
+    select i.school_name, i.course_key from public.shared_items i where p_kind = 'quiz' and i.kind = 'quiz' and i.published and not i.hidden and i.school_key <> '' and i.school_key not like 'hs:%'
+  ) x where nm <> '' group by nm, k order by count(*) desc, nm, k limit least(greatest(coalesce(p_limit, 1000), 1), 5000);
+$$;
+
 -- Everything published, for the sitemap (newest changes first; by code when they changed at the same moment, so that no set is
 -- skipped between one page and the next)
 create or replace function public.public_sitemap(p_kind text, p_limit int, p_offset int)
@@ -609,9 +620,9 @@ do $$ begin
 end $$;
 
 revoke all on function public.share_publish(text, boolean), public.my_publish_state(text), public.public_search(text, text, text, int, int, text, text, int),
-  public.public_page(text, text), public.public_courses(text, int), public.public_schools(text, int), public.public_sitemap(text, int, int) from public, anon;
+  public.public_page(text, text), public.public_courses(text, int), public.public_schools(text, int), public.public_school_courses(text, int), public.public_sitemap(text, int, int) from public, anon;
 grant execute on function public.share_publish(text, boolean), public.my_publish_state(text) to authenticated;
 grant execute on function public.public_search(text, text, text, int, int, text, text, int), public.public_page(text, text), public.public_courses(text, int),
-  public.public_schools(text, int), public.public_sitemap(text, int, int) to anon, authenticated;
+  public.public_schools(text, int), public.public_school_courses(text, int), public.public_sitemap(text, int, int) to anon, authenticated;
 
 notify pgrst, 'reload schema';

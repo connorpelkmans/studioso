@@ -1,0 +1,446 @@
+[
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 101",
+  "course_name": "Integral Calculus with Applications",
+  "topic": "substitution-integration-by-parts",
+  "source_url": "https://secure.math.ubc.ca/php/MathNet/courseinfo.php?t=outline&session=2023W&name=101%3A2A3",
+  "name": "MATH 101 Substitution and Integration by Parts",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "How do you decide between substitution and integration by parts?",
+    "back": "Try substitution first if you see a function and (a multiple of) its derivative. Use parts for a product of unrelated types, such as a polynomial times eˣ, sin x or ln x."
+   },
+   {
+    "front": "Find ∫ xe^(x²) dx.",
+    "back": "e^(x²)/2 + C. Let u = x², so x dx = du/2. This is substitution, not parts, because x is a multiple of the derivative of x²."
+   },
+   {
+    "front": "Find ∫ xeˣ dx.",
+    "back": "xeˣ − eˣ + C. Take u = x and dv = eˣ dx, because differentiating x simplifies it."
+   },
+   {
+    "front": "State the integration by parts formula and where it comes from.",
+    "back": "∫ u dv = uv − ∫ v du. It is the product rule (uv)′ = u′v + uv′ integrated on both sides."
+   },
+   {
+    "front": "Find ∫ ln x dx.",
+    "back": "x ln x − x + C. Use parts with u = ln x and dv = dx, so the remaining integral is ∫ x·(1/x) dx = x."
+   },
+   {
+    "front": "Find ∫ x² cos x dx.",
+    "back": "x² sin x + 2x cos x − 2 sin x + C. Integrate by parts twice, each time letting u be the polynomial."
+   },
+   {
+    "front": "Find ∫ tan x dx.",
+    "back": "−ln|cos x| + C, the same as ln|sec x| + C. Write tan x = sin x/cos x and let u = cos x."
+   },
+   {
+    "front": "Evaluate ∫ (ln x)/x dx from 1 to e.",
+    "back": "1/2. Let u = ln x, so du = dx/x and the limits become 0 and 1. Then ∫₀¹ u du = 1/2."
+   },
+   {
+    "front": "When you substitute in a definite integral, what happens to the limits?",
+    "back": "They change to u-values: if x runs from a to b, u runs from u(a) to u(b). Then you never need to switch back to x. Mixing old limits with u is a common error."
+   },
+   {
+    "front": "Find ∫ x/(x + 1) dx.",
+    "back": "x − ln|x + 1| + C. Write x/(x + 1) = 1 − 1/(x + 1), or substitute u = x + 1."
+   },
+   {
+    "front": "Find ∫ x√(x + 1) dx.",
+    "back": "(2/5)(x + 1)^(5/2) − (2/3)(x + 1)^(3/2) + C. Let u = x + 1, so x = u − 1 and the integrand is (u − 1)√u."
+   },
+   {
+    "front": "Find ∫ arctan x dx.",
+    "back": "x arctan x − (1/2) ln(1 + x²) + C. Use parts with u = arctan x and dv = dx, then substitute w = 1 + x²."
+   },
+   {
+    "front": "Find ∫ e^(√x) dx.",
+    "back": "2(√x − 1)e^(√x) + C. Substitute w = √x, so dx = 2w dw, then use parts on 2∫ we^w dw."
+   },
+   {
+    "front": "Evaluate ∫ x sin x dx from 0 to π.",
+    "back": "π. By parts, ∫ x sin x dx = −x cos x + sin x. At π this is π, and at 0 it is 0."
+   },
+   {
+    "front": "How do you check any antiderivative?",
+    "back": "Differentiate it and compare with the integrand. This catches sign errors, missing constants from the chain rule and dropped terms in a few seconds."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 101",
+  "course_name": "Integral Calculus with Applications",
+  "topic": "trig-integrals-partial-fractions",
+  "source_url": "https://secure.math.ubc.ca/php/MathNet/courseinfo.php?t=outline&session=2023W&name=101%3A2A3",
+  "name": "MATH 101 Trig Integrals, Trig Substitution and Partial Fractions",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "Find ∫ sin²x dx.",
+    "back": "x/2 − sin(2x)/4 + C. For even powers use the half-angle identity sin²x = (1 − cos 2x)/2."
+   },
+   {
+    "front": "Find ∫ cos³x dx.",
+    "back": "sin x − (sin³x)/3 + C. Odd power: save one cos x, write cos²x = 1 − sin²x and let u = sin x."
+   },
+   {
+    "front": "Find ∫ sec²x tan x dx.",
+    "back": "(tan²x)/2 + C, using u = tan x. Using u = sec x gives (sec²x)/2 + C, which is also right because the two differ by a constant."
+   },
+   {
+    "front": "Find ∫ tan²x dx.",
+    "back": "tan x − x + C. Use tan²x = sec²x − 1."
+   },
+   {
+    "front": "What is ∫ sec x dx?",
+    "back": "ln|sec x + tan x| + C. Multiplying by (sec x + tan x)/(sec x + tan x) makes the top the derivative of the bottom."
+   },
+   {
+    "front": "Which substitution fits each of √(a² − x²), √(a² + x²) and √(x² − a²)?",
+    "back": "x = a sin θ, x = a tan θ and x = a sec θ, in that order. Each uses a Pythagorean identity to turn the expression under the root into a perfect square."
+   },
+   {
+    "front": "Evaluate ∫ √(4 − x²) dx from 0 to 2 without calculus.",
+    "back": "π. The graph is a quarter of a circle of radius 2, so the area is (1/4)π(2²)."
+   },
+   {
+    "front": "Find ∫ dx/(9 + x²).",
+    "back": "(1/3) arctan(x/3) + C. The general rule is ∫ dx/(a² + x²) = (1/a) arctan(x/a) + C."
+   },
+   {
+    "front": "Find ∫ dx/√(9 − x²).",
+    "back": "arcsin(x/3) + C. Substituting x = 3 sin θ turns the integrand into 1."
+   },
+   {
+    "front": "Decompose (5x + 1)/((x − 1)(x + 2)) into partial fractions.",
+    "back": "2/(x − 1) + 3/(x + 2). From 5x + 1 = A(x + 2) + B(x − 1), x = 1 gives 6 = 3A and x = −2 gives −9 = −3B."
+   },
+   {
+    "front": "What must you do first if the numerator's degree is at least the denominator's?",
+    "back": "Polynomial long division. Partial fractions only work on a proper fraction, where the numerator's degree is smaller than the denominator's."
+   },
+   {
+    "front": "Find ∫ x²/(x² + 1) dx.",
+    "back": "x − arctan x + C. Divide first: x²/(x² + 1) = 1 − 1/(x² + 1)."
+   },
+   {
+    "front": "Find ∫ 1/(x(x + 1)) dx.",
+    "back": "ln|x| − ln|x + 1| + C, or ln|x/(x + 1)| + C. The decomposition is 1/x − 1/(x + 1)."
+   },
+   {
+    "front": "Find ∫ dx/(x² + 4x + 5).",
+    "back": "arctan(x + 2) + C. The quadratic has no real roots, so complete the square: (x + 2)² + 1."
+   },
+   {
+    "front": "After x = 2 sin θ, you get an answer with sin 2θ. How do you return to x?",
+    "back": "Use sin 2θ = 2 sin θ cos θ, with sin θ = x/2 and cos θ = √(4 − x²)/2 from a right triangle. That gives sin 2θ = x√(4 − x²)/2."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 101",
+  "course_name": "Integral Calculus with Applications",
+  "topic": "areas-volumes-work",
+  "source_url": "https://secure.math.ubc.ca/php/MathNet/courseinfo.php?t=outline&session=2023W&name=101%3A2A3",
+  "name": "MATH 101 Areas, Volumes, Work and Averages",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "Find the area between y = x² and y = 2x.",
+    "back": "4/3. The curves meet at x = 0 and 2, with 2x on top. ∫₀² (2x − x²) dx = 4 − 8/3."
+   },
+   {
+    "front": "When finding the area between curves, why must you check where they cross?",
+    "back": "The integral of (top − bottom) is only the area while the same curve stays on top. If they cross, split the interval there or the parts cancel."
+   },
+   {
+    "front": "What is the washer formula for rotating a region about the x-axis?",
+    "back": "V = π∫ (R² − r²) dx, where R is the outer radius and r the inner radius. Square each radius before subtracting."
+   },
+   {
+    "front": "Set up the volume when the region under y = x², 0 ≤ x ≤ 1, is rotated about the line y = −1.",
+    "back": "V = π∫₀¹ ((x² + 1)² − 1²) dx. Radii are measured from y = −1, so the outer radius is x² + 1 and the inner radius is 1. The value is 13π/15."
+   },
+   {
+    "front": "Find the volume when the region bounded by y = x², y = 4 and x = 0 (x ≥ 0) is rotated about the y-axis.",
+    "back": "8π. Slice horizontally: each disk has radius x = √y, so V = π∫₀⁴ y dy = 8π."
+   },
+   {
+    "front": "Derive the volume of a cone of radius r and height h by integration.",
+    "back": "πr²h/3. At distance x from the tip the radius is rx/h, so V = π∫₀ʰ (rx/h)² dx = π(r²/h²)(h³/3)."
+   },
+   {
+    "front": "Find the average value of f(x) = x² on [0, 3].",
+    "back": "3. The average is (1/(b − a))∫ f dx = (1/3)(27/3) = 3. It equals f at x = √3, as the Mean Value Theorem for integrals promises."
+   },
+   {
+    "front": "State Hooke's law and the work to stretch a spring from its natural length to x.",
+    "back": "F = kx, and W = ∫₀ˣ kt dt = kx²/2. Distances are measured from the natural length, not from the starting position."
+   },
+   {
+    "front": "A 10 N force holds a spring 0.2 m past its natural length. How much work stretches it from 0.2 m to 0.4 m?",
+    "back": "3 J. k = 10/0.2 = 50 N/m, and W = ∫ 50x dx from 0.2 to 0.4 = 25(0.16 − 0.04)."
+   },
+   {
+    "front": "A 20 m cable of density 3 kg/m hangs from a building. Write the work to pull it all up (g = 9.8).",
+    "back": "W = ∫₀²⁰ 3(9.8)y dy = 5880 J, where y is how far each piece must rise. Each slice weighs 3(9.8) dy newtons."
+   },
+   {
+    "front": "How do you set up work to pump water out of a tank?",
+    "back": "Slice the water horizontally. Each slice's work is (density)(g)(area of slice)(thickness)(distance lifted). Integrate over the depths where there is water, not over the whole tank."
+   },
+   {
+    "front": "A cylindrical tank of radius 1 m and height 2 m is full of water. Write the work to pump it over the top.",
+    "back": "W = ∫₀² 1000(9.8)π(2 − y) dy = 19600π ≈ 61 600 J. A slice at height y has area π and is lifted 2 − y."
+   },
+   {
+    "front": "What is the x-coordinate of the centroid of the region under y = f(x) on [a, b]?",
+    "back": "x̄ = (1/A)∫ x f(x) dx, where A = ∫ f(x) dx. It is the average x-position weighted by height."
+   },
+   {
+    "front": "Find the centroid's x-coordinate for the region under y = x on [0, 3].",
+    "back": "2. A = 9/2 and ∫₀³ x² dx = 9, so x̄ = 9/(9/2) = 2, two thirds of the way along the triangle."
+   },
+   {
+    "front": "A particle has velocity v(t) = t − 2 m/s for 0 ≤ t ≤ 4. Compare its displacement and distance travelled.",
+    "back": "Displacement 0 m, distance 4 m. The velocity is negative until t = 2. Displacement is ∫ v dt, while distance is ∫ |v| dt = 2 + 2."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 101",
+  "course_name": "Integral Calculus with Applications",
+  "topic": "differential-equations-improper-integrals",
+  "source_url": "https://secure.math.ubc.ca/php/MathNet/courseinfo.php?t=outline&session=2023W&name=101%3A2A3",
+  "name": "MATH 101 Differential Equations and Improper Integrals",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "What makes a first-order differential equation separable?",
+    "back": "It can be written as dy/dx = f(x)g(y), a function of x times a function of y. Then ∫ dy/g(y) = ∫ f(x) dx."
+   },
+   {
+    "front": "Is dy/dx = x + y separable?",
+    "back": "No. A sum cannot be split into a function of x times a function of y. In contrast, dy/dx = x + xy = x(1 + y) is separable."
+   },
+   {
+    "front": "Solve dy/dx = 2x(1 + y) with y(0) = 0.",
+    "back": "y = e^(x²) − 1. Separating gives ln|1 + y| = x² + C, and y(0) = 0 gives C = 0."
+   },
+   {
+    "front": "Solve dy/dx = x/y with y(0) = −3.",
+    "back": "y = −√(x² + 9). Integrating gives y² = x² + 9. The initial value is negative, so take the negative root."
+   },
+   {
+    "front": "When solving a separable equation, when should you add the constant C?",
+    "back": "As soon as you integrate, before solving for y. Adding C at the end gives wrong answers, because C may end up inside a root or multiplying an exponential."
+   },
+   {
+    "front": "A tank holds 100 L of pure water. Brine with 2 g/L enters at 5 L/min, and the mixed solution leaves at 5 L/min. Write the equation for the salt S(t).",
+    "back": "dS/dt = 10 − S/20, with S(0) = 0. Salt enters at 2·5 = 10 g/min and leaves at 5·S/100 g/min."
+   },
+   {
+    "front": "Solve dS/dt = 10 − S/20 with S(0) = 0, and find the long-term amount.",
+    "back": "S = 200(1 − e^(−t/20)) grams, which tends to 200 g. That matches 100 L at the incoming concentration of 2 g/L."
+   },
+   {
+    "front": "What does the logistic equation P′ = kP(1 − P/M) describe?",
+    "back": "Growth that is nearly exponential while P is small and levels off at the carrying capacity M. The growth rate is greatest at P = M/2."
+   },
+   {
+    "front": "What are the two kinds of improper integral?",
+    "back": "Those with an infinite limit of integration, and those whose integrand is unbounded somewhere in the interval, including at an endpoint. Both are defined as limits of ordinary integrals."
+   },
+   {
+    "front": "Evaluate ∫ e^(−2x) dx from 0 to ∞.",
+    "back": "1/2. The integral to b is (1 − e^(−2b))/2, which tends to 1/2 as b → ∞."
+   },
+   {
+    "front": "Does ∫ 1/√x dx from 0 to 1 converge?",
+    "back": "Yes, to 2. The integrand blows up at 0, but ∫ from a to 1 is 2 − 2√a, which tends to 2 as a → 0⁺."
+   },
+   {
+    "front": "Does ∫ 1/x dx from 1 to ∞ converge?",
+    "back": "No. The integral to b is ln b, which tends to ∞. The function goes to 0, but not fast enough."
+   },
+   {
+    "front": "State the comparison test for improper integrals.",
+    "back": "If 0 ≤ f ≤ g and ∫ g converges, then ∫ f converges. If ∫ f diverges, then ∫ g diverges. Being below a divergent integral, or above a convergent one, proves nothing."
+   },
+   {
+    "front": "Does ∫ 1/(x² + eˣ) dx from 1 to ∞ converge?",
+    "back": "Yes. 0 < 1/(x² + eˣ) < 1/x², and ∫ 1/x² dx from 1 to ∞ converges to 1."
+   },
+   {
+    "front": "Evaluate ∫ xe^(−x) dx from 0 to ∞.",
+    "back": "1. By parts, the antiderivative is −(x + 1)e^(−x). It tends to 0 as x → ∞ and equals −1 at x = 0."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 101",
+  "course_name": "Integral Calculus with Applications",
+  "topic": "sequences-series-convergence-tests",
+  "source_url": "https://secure.math.ubc.ca/php/MathNet/courseinfo.php?t=outline&session=2023W&name=101%3A2A3",
+  "name": "MATH 101 Series and Convergence Tests",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "What is the difference between a sequence and a series?",
+    "back": "A sequence is a list a₁, a₂, …, and a series is the sum of its terms. A series converges when its sequence of partial sums has a finite limit."
+   },
+   {
+    "front": "Which test should you try first on a series, and why?",
+    "back": "The divergence test. If the terms do not tend to 0, the series diverges and you are done. If they do tend to 0, you need another test."
+   },
+   {
+    "front": "Does Σ n/(2n + 1) converge?",
+    "back": "No. The terms tend to 1/2, not 0, so it diverges by the divergence test."
+   },
+   {
+    "front": "For which r does Σ arⁿ from n = 0 converge, and to what (a ≠ 0)?",
+    "back": "For |r| < 1, and the sum is a/(1 − r). For |r| ≥ 1 the terms do not tend to 0, so it diverges."
+   },
+   {
+    "front": "Write 0.272727… as a fraction using a geometric series.",
+    "back": "3/11. It is 27/100 + 27/100² + …, with first term 0.27 and ratio 0.01, so the sum is 0.27/0.99."
+   },
+   {
+    "front": "Find Σ 1/(n(n + 1)) from n = 1.",
+    "back": "1. Since 1/(n(n + 1)) = 1/n − 1/(n + 1), the partial sums telescope to 1 − 1/(N + 1)."
+   },
+   {
+    "front": "For which p does Σ 1/nᵖ converge?",
+    "back": "p > 1. The harmonic series (p = 1) diverges even though its terms tend to 0."
+   },
+   {
+    "front": "What conditions does the integral test need?",
+    "back": "f(n) = aₙ, where f is positive, continuous and decreasing for all large x. Then the series and ∫ f(x) dx to ∞ both converge or both diverge."
+   },
+   {
+    "front": "State the limit comparison test.",
+    "back": "For positive terms, if aₙ/bₙ tends to a finite positive number, then Σ aₙ and Σ bₙ both converge or both diverge. Choose bₙ from the dominant terms of aₙ."
+   },
+   {
+    "front": "Does Σ (3n + 1)/(n³ − n + 2) converge?",
+    "back": "Yes. The terms behave like 3/n², so limit comparison with Σ 1/n² (ratio limit 3) shows convergence."
+   },
+   {
+    "front": "State the ratio test.",
+    "back": "Let L = lim |aₙ₊₁/aₙ|. The series converges absolutely if L < 1, diverges if L > 1, and the test is inconclusive if L = 1."
+   },
+   {
+    "front": "Why is the ratio test useless on Σ 1/n²?",
+    "back": "The ratio n²/(n + 1)² tends to 1, which is inconclusive. The same happens for any rational function of n. Use a p-series comparison instead."
+   },
+   {
+    "front": "Does Σ 2ⁿ/n! converge?",
+    "back": "Yes. The ratio of successive terms is 2/(n + 1), which tends to 0 < 1. Factorials beat exponentials."
+   },
+   {
+    "front": "State the alternating series test.",
+    "back": "If bₙ is positive, decreasing (eventually) and tends to 0, then Σ (−1)ⁿbₙ converges. You must check both the decrease and the limit."
+   },
+   {
+    "front": "Is Σ (−1)ⁿ/√n absolutely convergent, conditionally convergent or divergent?",
+    "back": "Conditionally convergent. It converges by the alternating series test, but Σ 1/√n is a p-series with p = 1/2, which diverges."
+   }
+  ]
+ },
+ {
+  "school_key": "ubc.ca",
+  "course_code": "MATH 101",
+  "course_name": "Integral Calculus with Applications",
+  "topic": "midterm-review",
+  "source_url": "https://secure.math.ubc.ca/php/MathNet/courseinfo.php?t=outline&session=2023W&name=101%3A2A3",
+  "name": "MATH 101 Midterm Review: Definite Integrals, Techniques and Applications",
+  "look": {
+   "color": "#1D9BB8",
+   "icon": "calc"
+  },
+  "cards": [
+   {
+    "front": "Estimate ∫ x² dx from 0 to 2 with a right Riemann sum using n = 2.",
+    "back": "5. Δx = 1 and the right endpoints are 1 and 2, so the sum is 1 + 4. The exact value is 8/3, and right sums overestimate increasing functions."
+   },
+   {
+    "front": "Write lim n→∞ of Σ (from i = 1 to n) of (2/n)·(1 + 2i/n)³ as an integral and evaluate it.",
+    "back": "∫ x³ dx from 1 to 3 = 20. Here Δx = 2/n and xᵢ = 1 + 2i/n, so the interval is [1, 3]. The value is (81 − 1)/4."
+   },
+   {
+    "front": "If ∫ f from 0 to 5 is 7 and ∫ f from 3 to 5 is 2, what is ∫ f from 0 to 3?",
+    "back": "5. The integral over [0, 5] is the sum of those over [0, 3] and [3, 5]."
+   },
+   {
+    "front": "Find d/dx of ∫ cos(t²) dt taken from t = x to t = 1.",
+    "back": "−cos(x²). Swapping the limits gives −∫ from 1 to x, and the Fundamental Theorem gives the integrand at x."
+   },
+   {
+    "front": "Find d/dx of ∫ √(1 + t³) dt taken from t = 0 to t = sin x.",
+    "back": "√(1 + sin³x)·cos x. Put the upper limit in the integrand and multiply by its derivative."
+   },
+   {
+    "front": "Evaluate ∫ |x − 1| dx from 0 to 3.",
+    "back": "5/2. Split at x = 1. The two triangles have areas 1/2 and 2."
+   },
+   {
+    "front": "Evaluate ∫ x³ cos x dx from −2 to 2.",
+    "back": "0. x³ is odd and cos x is even, so the product is odd, and an odd function integrates to 0 over a symmetric interval."
+   },
+   {
+    "front": "Find ∫ (x + 2)/(x² + 4x + 1) dx.",
+    "back": "(1/2) ln|x² + 4x + 1| + C. The derivative of the bottom is 2x + 4, twice the top."
+   },
+   {
+    "front": "Find ∫ sin³x dx.",
+    "back": "−cos x + (cos³x)/3 + C. Save one sin x and let u = cos x."
+   },
+   {
+    "front": "Find ∫ x/((x − 1)(x − 2)) dx.",
+    "back": "2 ln|x − 2| − ln|x − 1| + C. The decomposition is −1/(x − 1) + 2/(x − 2)."
+   },
+   {
+    "front": "Find ∫ xe^(−3x) dx.",
+    "back": "−(x/3)e^(−3x) − (1/9)e^(−3x) + C. Use parts with u = x and dv = e^(−3x) dx, so v = −e^(−3x)/3."
+   },
+   {
+    "front": "Find ∫ dx/(1 + x²)^(3/2).",
+    "back": "x/√(1 + x²) + C. With x = tan θ the integral becomes ∫ cos θ dθ = sin θ."
+   },
+   {
+    "front": "Use the trapezoidal rule with n = 2 to estimate ∫ x³ dx from 0 to 2.",
+    "back": "5. With Δx = 1, (1/2)(f(0) + 2f(1) + f(2)) = (1/2)(0 + 2 + 8). The exact value is 4, and it overestimates because x³ is concave up there."
+   },
+   {
+    "front": "Find the area enclosed by x = y² and x = 4.",
+    "back": "32/3. Integrating in y, ∫ (4 − y²) dy from −2 to 2 = 16 − 16/3."
+   },
+   {
+    "front": "A solid's cross-sections perpendicular to the x-axis are semicircles with diameter √x, for 0 ≤ x ≤ 4. Find its volume.",
+    "back": "π. The radius is √x/2, so the area is πx/8, and ∫₀⁴ πx/8 dx = π(16)/16."
+   }
+  ]
+ }
+]
