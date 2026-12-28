@@ -119,6 +119,9 @@ const DB = (page, f) => page.evaluate(f);
     let {page, errs} = await boot(browser, {me: "u1", kind: "project", pro: true, seed: true});
     await openGroup(page);
     ok(await page.locator("#grpHead .gx-chip").count() === 1, "the header says PRO GROUP");
+    // the open tab's highlight sits in the middle of its bar (it was 1px low)
+    const gap = await page.evaluate(() => { const b = document.querySelector("#grpHead .grp-tabs, .g2-head .grp-tabs"), t = b.getBoundingClientRect(), r = b.querySelector("button.on").getBoundingClientRect(), c = getComputedStyle(b); return [r.top - t.top - parseFloat(c.borderTopWidth), t.bottom - r.bottom - parseFloat(c.borderBottomWidth)]; });
+    ok(Math.abs(gap[0] - gap[1]) < 0.5 && gap[0] > 1, "the open group tab is centered in its bar: " + gap.map(v => v.toFixed(1)).join(" above, ") + " below");
     // its own look, light and dark: a small rounded tag in bright orange to pink (it had turned into the general Pro pill, brown in dark mode)
     const tag = await page.evaluate(() => { const d = document.documentElement, was = d.dataset.theme, out = ["light", "dark"].map(t => { d.dataset.theme = t; const c = getComputedStyle(document.querySelector("#grpHead .gx-chip")); return [c.backgroundImage, c.color, c.borderTopLeftRadius, c.textTransform].join(" "); }); if (was) d.dataset.theme = was; else delete d.dataset.theme; return out; });
     ok(tag.every(t => /rgb\(255, 180, 67\).*rgb\(255, 92, 138\).* rgb\(255, 255, 255\) 6px uppercase$/.test(t)), "the Pro Group tag keeps its orange to pink in light and dark: " + tag.join(" / "));
