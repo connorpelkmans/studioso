@@ -7,11 +7,15 @@ Students can **publish** a shared deck or quiz. It then gets its own public page
 | Address | What it is | Indexed by Google? |
 |---|---|---|
 | `/flashcards` and `/quizzes` | Search box, popular courses, newest sets, pages 2, 3... | Yes |
-| `/flashcards/course/biol-201` | Every published set for one course code ("BIOL 201 Flashcards and Study Sets") | Yes, and these are the pages most likely to rank first |
+| `/flashcards/course/biol-201` | Every published set for one course code ("BIOL 201 Flashcards and Study Sets") | Once it has 2 sets, see below |
+| `/flashcards/school/ubc` | Every published set for one school, by subject (schools in `SCHOOL_SHORT`) | Once it has 5 sets |
+| `/flashcards/school/ubc/math-101` | One school's sets for one course, the page meant to rank for "UBC MATH 101 flashcards" | Once it has 3 sets |
 | `/flashcards/cell-biology-basics-abcd1234` | One set: all terms and definitions, a Study Flashcards mode, Add to Studyboard | Yes |
 | `/quizzes/cell-quiz-abcd1234` | One quiz: every question, the answers behind Show answer, Take the Quiz in Studyboard | Yes |
 | `/flashcards?q=...` | Search results | No (search engines prefer that internal search pages stay out) |
 | `/sitemap-public.xml` | Every published page, rebuilt on request (cached for an hour) | Listed in `robots.txt` |
+
+**Thin pages stay out of Google.** A course page with one set repeats that set's own page, and hundreds of those make the whole site look thin. Below the minimums (`COURSE_MIN`, `SCHOOL_COURSE_MIN` and `SCHOOL_MIN` in `cloudflare/site/public-pages.js`) a page still works for visitors and passes on its links, but is marked `noindex` and left out of the sitemap. It joins by itself once enough sets are published. To keep a one-set course page that already gets impressions in Search Console, add its course key to `KEEP_COURSES`, such as `"BIOL201"`.
 
 Every page has:
 - a unique title that starts with what students call the school, such as "UBC CPSC 110 Review: Recursion Flashcards | Studyboard" (short names are in `SCHOOL_SHORT`, `cloudflare/site/public-pages.js`)
@@ -59,4 +63,10 @@ Search engines rank pages that many people find useful, and Quizlet has millions
 - **Copyright and cheating:** students may paste sets copied from Quizlet or from textbooks, or post answers to graded work. The report reasons include "Answers to a graded test or assignment". Add a short copyright (DMCA) contact to the Terms page and remove what's reported.
 - **Display names are public** on published pages. The Publish question says so.
 - **Cost:** pages are cached for an hour, and search results for five minutes. At launch this costs almost nothing in Supabase. See the estimate in the conversation that added this: about 11 KB per deck, and the free plan's 5 GB of egress covers hundreds of thousands of page views.
-- **Later, if it takes off:** social preview images per set (Open Graph images), school pages ("University of Waterloo flashcards") and a "Similar sets" model.
+- **Later, if it takes off:** social preview images per set (Open Graph images) and a "Similar sets" model.
+
+## Several sets for one course
+
+Our own sets are in `seed-sets/*.json`. An entry with a `topic` (such as `"limits-continuity"`) is an extra set for a course that already has one. `node scripts/gen-seed-sets.js` puts those in `supabase-seed-sets-topics.sql`, apart from the first sets. **Nothing in the seed files is published until you run them** in the SQL Editor; merging or deploying doesn't do it.
+
+The first 60 are for ten first-year UBC courses (MATH 100 and 101, CHEM 121 and 123, BIOL 121, PSYC 101 and 102, ECON 101 and 102, CPSC 110), six for each. To take one down again: `update public.shared_decks set published = false, listed = false where deck_id = 'seed:ubc-ca:math-100:limits-continuity';`

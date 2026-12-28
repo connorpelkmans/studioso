@@ -55,6 +55,13 @@
 .pm{font-style:normal}
 .pm.pm-d{display:block;margin:4px 0}
 .pm .katex{font-size:1.05em}
+.pub-chips{display:flex;flex-wrap:wrap;gap:8px;margin:0}
+.pub-sec .pub-chips .chip{color:var(--ink)}
+.pub-subj{font:700 1rem var(--display);margin:20px 0 8px;color:var(--ink)}
+.pub-courses{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));gap:4px 22px}
+.pub-courses a{display:block;padding:6px 0;color:var(--muted);text-decoration:none;font-size:.95rem;overflow-wrap:anywhere}
+.pub-courses b{color:var(--accent)}
+.pub-courses a:hover{text-decoration:underline}
 .pub-also,.pub-report{color:var(--muted);font-size:.92rem}
 .pub-also a,.pub-report a,.pub-sec p a{color:var(--accent)}
 .pub-foot{border-top:1px solid var(--line);padding:22px 0 30px;color:var(--muted);font-size:.9rem}

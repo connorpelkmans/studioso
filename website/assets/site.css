@@ -451,3 +451,7 @@ input.code{font:700 1.6rem ui-monospace,Menlo,Consolas,monospace;letter-spacing:
 .oa-ms{background:#fff;border-color:#8c8c8c;font-family:"Segoe UI",-apple-system,BlinkMacSystemFont,Roboto,sans-serif;font-weight:600}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .oa-ms{background:#2f2f2f;border-color:#2f2f2f;color:#e3e3e3}}
 :root[data-theme="dark"] .oa-ms{background:#2f2f2f;border-color:#2f2f2f;color:#e3e3e3}
+/* Course flashcard links */
+.course-links{display:flex;flex-wrap:wrap;gap:10px}
+.course-more{margin:18px 0 0;color:var(--muted)}
+.course-more a{color:var(--accent)}
