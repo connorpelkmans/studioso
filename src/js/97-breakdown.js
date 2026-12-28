@@ -548,11 +548,13 @@ function stripHtml(S){
   return `<div class="bd-strip${nDays > 24 ? " long" : ""}" role="img" aria-label="Timeline from ${esc(fmtShort(from))} to ${esc(fmtShort(due))}, due date last. Milestone dates, ${esc(sum)}. Darker days are busier.">${cells.join("")}</div>
     <div class="bd-strip-l mini" aria-hidden="true"><span>${esc(fmtShort(from))}</span><span>Darker days are busier. ${showN ? "Numbers are milestones" : "Outlined days are milestones"}; the last cell is the due date.</span><span>${esc(fmtShort(due))}</span></div>`;
 }
+// The last day a milestone can be on: the due date, or today for work that's already past due (a catch-up plan can't be before today)
+const lastDay = S => S.due > todayISO() ? S.due : todayISO();
 // A fresh plan does what Move to Lighter Day would: a milestone on a heavy or crunch day steps to a lighter day nearby, keeping the order
 function autoLighter(S){
   try {
     flagHeavy(S);
-    const open = S.ms.filter(x => !x.locked), lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : S.due;
+    const open = S.ms.filter(x => !x.locked), lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : lastDay(S);
     open.forEach((m, k) => {
       if (!m.heavy) return;
       const prev = open[k - 1], next = open[k + 1], per = {};
@@ -570,7 +572,7 @@ function lighterFor(S, m){
   const open = S.ms.filter(x => !x.locked), k = open.indexOf(m), prev = open[k - 1], next = open[k + 1];
   const per = {}; open.forEach(x => { if (x !== m) per[x.due] = (per[x.due] || 0) + (Number(x.hours) || 0) / (S.ctx.cap || 3); });
   const load = Object.assign({}, S.ctx.load); Object.keys(per).forEach(d => { load[d] = (load[d] || 0) + per[d]; });
-  const lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : S.due;
+  const lastOk = BD.diff(todayISO(), S.due) > 0 ? BD.addD(S.due, -1) : lastDay(S);
   return BD.lighterDay({date: m.due, hours: Number(m.hours) || 1, lo: prev ? BD.addD(prev.due, 1) : (S.start > todayISO() ? S.start : todayISO()), hi: next ? BD.addD(next.due, -1) : lastOk, load, free: S.ctx.free, days: S.weekdays ? [1, 2, 3, 4, 5] : null, range: 3});
 }
 function flagHeavy(S){
@@ -589,7 +591,7 @@ function draw(){
     const k = open.indexOf(m);
     // the button only shows when there is a lighter day to move to (in finals weeks every day can be full)
     const warn = m.heavy ? `<p class="bd-w" role="status"><span>${m.level >= 4 ? "Crunch day" : "Heavy day"}: ${esc(fmtShort(m.due))} already looks full.${lighterFor(S, m) ? "" : " The days around it are just as full."}</span>${lighterFor(S, m) ? ` <button type="button" class="btn small" data-a="lighter" data-i="${i}">Move to Lighter Day</button>` : ""}</p>` : "";
-    const past = m.due < today && !S.allowPast ? `<p class="bd-w" role="status">This date is in the past.</p>` : m.due > S.due ? `<p class="bd-w" role="status">This is after the due date.</p>` : "";
+    const past = m.due < today && !S.allowPast ? `<p class="bd-w" role="status">This date is in the past.</p>` : m.due > lastDay(S) ? `<p class="bd-w" role="status">This is after the due date.</p>` : "";
     const uns = m.unsupported && m.unsupported.length ? `<p class="mini bd-u">The AI's wording mentioned ${esc(m.unsupported.slice(0, 2).join(", "))}, which isn't in your text, so it was left out.</p>` : "";
     return `<li class="bd-m" data-i="${i}"><span class="bd-n">${k + 1}</span><div class="bd-f">
       <input type="text" data-f="title" value="${esc(m.title)}" maxlength="120" aria-label="Milestone ${k + 1} title" data-noenter>
@@ -699,7 +701,7 @@ function sheetHtml(S){
         <p id="bdTotal" class="mini bd-total" aria-live="polite"></p>
       </div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="bdGo" ${isNew ? "hidden" : ""}>Create Milestones</button></div></form>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="bdGo" ${isNew ? "hidden" : ""}>Create Milestones</button></div></form>`;
 }
 function wire(S){
   const root = dlg.querySelector(".bd-sheet");
@@ -763,7 +765,7 @@ function commit(S){
   if (!open.length) return;
   if (open.some(m => !String(m.title).trim())) { toast("Give every milestone a title"); return; }
   if (open.some(m => !BD.isDate(m.due))) { toast("Every milestone needs a date"); return; }
-  if (open.some(m => m.due > S.due)) { toast("A milestone is after the due date. Move it earlier."); return; }
+  if (open.some(m => m.due > lastDay(S))) { toast("A milestone is after the due date. Move it earlier."); return; }
   if (!S.allowPast && open.some(m => m.due < today)) { toast("A milestone is in the past. Pick today or later."); return; }
   const changes = [];
   let parent;
@@ -899,7 +901,7 @@ function wireNew(S){
     $("#bdIn").classList.add("bd-in-done"); $("#bdPlan").hidden = false; $("#bdGo").hidden = false;
     const summ = document.createElement("div"); summ.className = "bd-sum"; summ.innerHTML = `<b>${esc(title)}</b><span class="mini">Due ${esc(fmtDate(due))}</span> <button type="button" class="link-btn" id="bdEditIn">Edit Details</button>`;
     $("#bdIn").before(summ); $("#bdIn").hidden = true;
-    summ.querySelector("#bdEditIn").addEventListener("click", () => { $("#bdIn").hidden = false; summ.remove(); $("#bdPlan").hidden = true; $("#bdGo").hidden = true; });
+    summ.querySelector("#bdEditIn").addEventListener("click", () => { $("#bdIn").hidden = false; $("#bdIn").classList.remove("bd-in-done"); summ.remove(); $("#bdPlan").hidden = true; $("#bdGo").hidden = true; });
     rebuild();
     const hh2 = $("#bdHours"); if (hh2) hh2.value = S.hoursEff;
     if (S.text.length >= 60 && aiOkNow()) runAi(S, false);
@@ -975,14 +977,14 @@ function deleteHook(id){
   const kids = kidsOfTask(id); if (!kids.length) return false;
   const openK = kids.filter(k => k.status !== "done");
   openSheet(`<form class="sheet">${head("Delete Assignment")}<div class="sheet-body"><p style="margin:0">“${esc(t.title)}” has ${kids.length} milestone${kids.length === 1 ? "" : "s"} (${openK.length} not done). Delete just the assignment, or its milestones too?</p></div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn" id="bdDelOne">Keep Milestones</button><button type="button" class="btn primary danger" id="bdDelAll">Delete All ${kids.length + 1}</button></div></form>`);
+    <div class="sheet-foot"><button type="button" class="btn" id="bdDelOne">Keep Milestones</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary danger" id="bdDelAll">Delete All ${kids.length + 1}</button></div></form>`);
   $("#bdDelOne").addEventListener("click", () => { dlg.close(); applyChanges([{kind: "task", id, after: null}].concat(kids.map(k => ({kind: "task", id: k.id, after: Object.assign(clone(k), {breakdownOf: ""})}))), `Deleted ${t.title}`); });
   $("#bdDelAll").addEventListener("click", () => { dlg.close(); applyChanges([t].concat(kids).map(x => ({kind: "task", id: x.id, after: null})), `Deleted ${kids.length + 1} tasks`); });
   return true;
 }
 function completeParent(id){
   const t = state.tasks[id]; if (!t || t.status === "done") return;
-  const n = Object.assign(clone(t), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")});
+  const n = Object.assign(setTaskStatus(clone(t), "done"), {order: nextOrder("done")});
   try { celebrate("check", {sound: true}); } catch (e) {}
   applyChanges([{kind: "task", id, after: n}], `Completed ${t.title}`);
 }
@@ -1006,7 +1008,7 @@ hook("changed", changes => {
       } else if (a.breakdownOf) delete offered.done[a.breakdownOf];
       if (a.breakdownParent && a.status === "done") {
         const open = kidsOfTask(a.id).filter(k => k.status !== "done");
-        if (open.length && !offered.kids[a.id]) { offered.kids[a.id] = 1; setTimeout(() => toast(`${a.title.slice(0, 36)} is done. Mark its ${open.length} remaining milestone${open.length === 1 ? "" : "s"} done too?`, null, {label: "Mark Done", fn: () => applyChanges(open.map(k => ({kind: "task", id: k.id, after: Object.assign(clone(k), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})})), `Marked ${open.length} milestone${open.length === 1 ? "" : "s"} done`)}), 700); }
+        if (open.length && !offered.kids[a.id]) { offered.kids[a.id] = 1; setTimeout(() => toast(`${a.title.slice(0, 36)} is done. Mark its ${open.length} remaining milestone${open.length === 1 ? "" : "s"} done too?`, null, {label: "Mark Done", fn: () => applyChanges(open.map(k => ({kind: "task", id: k.id, after: Object.assign(setTaskStatus(clone(k), "done"), {order: nextOrder("done")})})), `Marked ${open.length} milestone${open.length === 1 ? "" : "s"} done`)}), 700); }
       } else if (a.breakdownParent) delete offered.kids[a.id];
       if (a.breakdownParent && a.status !== "done") {
         const kids = kidsOfTask(a.id);

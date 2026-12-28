@@ -43,7 +43,9 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
   ok(/Makes protein &lt;b&gt;fast&lt;\/b&gt;/.test(t) && !/<b>fast<\/b>/.test(t), "card text is escaped");
   ok(/<span class="pdh-kick">BIOL 201 · Flashcards<\/span>/.test(t) && /<span>University of Waterloo<\/span>/.test(t) && /<span>by Sam<\/span>/.test(t) && /at University of Waterloo/.test(t.match(/<meta name="description" content="([^"]*)"/)[1]), "the school shows on the page and in its description");
   ok(/<header class="pdh pc\d+">/.test(t) && /class="pdh-ring"[^>]*><svg class="ci-svg"/.test(t) && /<ol class="pub-terms pcards">/.test(t) && /data-pub-study>Flip Through Here</.test(t) && /class="pdh-btn primary" href="\/\?deck=ABCD-EFGH">Study This Free in Studyboard</.test(t), "the set page is drawn like the app's deck page: course band, big icon, index cards");
-  ok(/<title>Cell Biology Basics \(BIOL 201\) Flashcards \| Studyboard<\/title>/.test(t), "the title names the set, its course and Flashcards");
+  ok(/<title>Cell Biology Basics \(Waterloo BIOL 201\) Flashcards \| Studyboard<\/title>/.test(t), "the title names the set, its school and course, and Flashcards");
+  const UBC = "University of British Columbia";
+  ok(P.titleName("CPSC 110 Review: Recursion", "CPSC 110", UBC) === "UBC CPSC 110 Review: Recursion" && P.titleName("UBC Chem", "", UBC) === "UBC Chem" && P.titleName("Cells", "BIOL 201", "Some College") === "Cells (BIOL 201)" && P.titleName("Cells", "", "") === "Cells" && P.schoolShort("constructor") === "", "titles start with what students call the school, once, and only when it's known");
   ok(/<link rel="canonical" href="https:\/\/studyboardapp.com\/flashcards\/cell-biology-basics-abcdefgh">/.test(t), "it has a canonical link");
   const ld = [...t.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(m => JSON.parse(m[1]));
   const quiz = ld.find(x => x["@type"] === "Quiz");
@@ -95,6 +97,7 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
   ok(r.status === 302 && /\/flashcards\/course\/biol-201$/.test(r.headers.get("location")), "searching a course code goes to its course page");
   ({r, t} = await html("/flashcards/course/biol-201"));
   ok(r.status === 200 && /<h1>BIOL 201 Flashcards<\/h1>/.test(t) && /BIOL 201 Flashcards and Study Sets/.test(t) && /href="\/quizzes\/course\/biol-201"/.test(t), "a course page, linked to the course's quizzes");
+  ok(/<title>Waterloo BIOL 201 Flashcards and Study Sets \| Studyboard<\/title>/.test(t) && /<meta name="description" content="2 flashcard sets for BIOL 201 at University of Waterloo: /.test(t) && !/shared by students\. Study/.test(t), "a course page names the school in its title and description");
   r = await get("/flashcards/course/biol201");
   ok(r.status === 301, "a course address is normalised");
   ({r} = await html("/flashcards/course/chem-999"));
@@ -102,6 +105,23 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
 
   ({r, t} = await html("/sitemap-public.xml"));
   ok(r.status === 200 && /application\/xml/.test(r.headers.get("content-type")) && /<loc>https:\/\/studyboardapp.com\/flashcards\/cell-biology-basics-abcdefgh<\/loc><lastmod>2026-10-01<\/lastmod>/.test(t) && /quizzes\/course\/biol-201/.test(t), "the sitemap lists sets, quizzes and course pages");
+  ok(calls.filter(c => c[0] === "public_courses").every(c => c[1].p_limit === 2000), "the sitemap asks for as many course pages as the database gives");
+
+  // Supabase gives at most 1,000 rows a call: the sitemap goes on until it has them all
+  {
+    const N = 2345, sets = Array.from({length: N}, (_, i) => ({code: "S" + String(i).padStart(7, "A").replace(/\d/g, d => "BCDEFGHJKL"[d]), name: "Set " + i, updated_at: "2026-10-01T00:00:00Z"})), crs = Array.from({length: 1300}, (_, i) => ({course_key: "BIOL" + (1000 + i), course_label: "BIOL " + (1000 + i), n: 1}));
+    const asked = [], many = max => async (url, init) => {
+      const a = JSON.parse(init.body), u = new URL(url), fn = u.pathname.split("/").pop(), off = Number(u.searchParams.get("offset")) || 0; asked.push([fn, a.p_kind, a.p_offset, off]);
+      const all = a.p_kind === "quiz" ? [] : fn === "public_sitemap" ? sets.slice(a.p_offset, a.p_offset + a.p_limit) : crs.slice(0, a.p_limit).slice(off);
+      return new Response(JSON.stringify(all.slice(0, max)), {status: 200});
+    };
+    for (const max of [1000, 1e6]) {
+      asked.length = 0;
+      const x = await (await P.handlePublic(new Request("https://studyboardapp.com/sitemap-public.xml"), Object.assign({}, env, {__fetch: many(max)}), {})).text();
+      ok(new Set(x.match(/<loc>[^<]*\/flashcards\/set-[^<]*/g)).size === N && (x.match(/\/flashcards\/course\//g) || []).length === 1300, `every set and course page is in the sitemap (${max === 1000 ? "1,000 rows a call" : "no limit"})`);
+      ok(asked.length < 12 && asked.filter(c => c[1] === "quiz").length === 2, "and an empty or short page ends it");
+    }
+  }
 
   r = await P.handlePublic(new Request("https://studyboardapp.com/flashcards"), Object.assign({}, env, {__fetch: async () => { throw new Error("down"); }}), {});
   ok(r.status === 503 && r.headers.get("retry-after"), "an outage answers 503 with Retry-After (search engines try again later)");

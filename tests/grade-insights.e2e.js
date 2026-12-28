@@ -54,19 +54,26 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
 
       // The Grades page
       await overview();
-      const gp = page.locator(".gi-page");
-      ok(await gp.count() === 1, tag("the Grades page has the insights"));
-      const order = await page.$$eval(".gi-page > *", els => els.map(e => e.className.split(" ").filter(c => c !== "gi-card")[0]));
-      ok(order.join() === "gi-dg,gi-fc,gi-roi,gi-plan,gi-tl,gi-hab", tag("in order: week, forecast, next hour, Target GPA, timeline, patterns: " + order.join()));
+      const gtab = async k => { await page.click(`.gp-tabs [data-id="${k}"]`); await page.waitForTimeout(150); };
+      ok((await page.locator(".gp-tabs .gi-tab").allInnerTexts()).join() === "Now,Forecast,History", tag("three tabs under the course list"));
+      ok(await page.locator("#gppan-now").isVisible() && !(await page.locator("#gppan-forecast").isVisible()) && !(await page.locator("#gppan-history").isVisible()), tag("Now shows first"));
+      const inTab = k => page.$$eval(`#gppan-${k} .gi-page > *`, els => els.map(e => e.className.split(" ").filter(c => c !== "gi-card")[0]).join());
+      const order = [await inTab("now"), await inTab("forecast"), await inTab("history")].join(" | ");
+      ok(order === "gi-dg,gi-roi | gi-fc,gi-plan | gi-tl,gi-hab", tag("Now has the week and the next hour, Forecast the forecast and Target GPA, History the timeline and patterns: " + order));
+      await gtab("now"); await page.locator('.gp-tabs [data-id="now"]').press("ArrowRight"); await page.waitForTimeout(100);
+      ok(await page.locator("#gppan-forecast").isVisible() && await page.evaluate(() => document.activeElement.id) === "gptab-forecast", tag("arrow keys move between them"));
+      await page.evaluate(() => window.__sbSync.render()); await page.waitForTimeout(200);
+      ok(await page.locator("#gppan-forecast").isVisible(), tag("a redraw keeps the tab"));
       ok(/0\.3 pts from C-/.test(await txt(page.locator(".gp-course", {hasText: "Chemistry"}))) && /0\.7 pts above the B- line/.test(await txt(page.locator(".gp-course", {hasText: "English"}))), tag("course rows show a letter cutoff close by"));
       const fc = await txt(page.locator(".gi-page .gi-fc"));
-      ok(/Term GPA likely 2\.\d\d/.test(fc) && /BIO210: most likely B-/.test(fc), tag("the term forecast: " + fc.slice(0, 120)));
+      ok(/GPA Forecast 2\.\d\d/.test(fc) && /BIO210: most likely B-/.test(fc), tag("the term forecast: " + fc.slice(0, 120)));
       const roi = await page.locator(".gi-roi-list li").allTextContents();
       ok(roi.length === 5 && /Final Exam/.test(roi[0]) && /CHM110/.test(roi[0]) && /could tip you to C-/.test(roi[0]), tag("the best next hour is Chemistry's final, which could reach a C-"));
       const ph = (await page.$$eval(".gi-roi-v", e => e.map(x => parseFloat(x.textContent.replace(/[^\d.]/g, "")))));
       ok(ph.every((v, i) => !i || ph[i - 1] >= v), tag("ranked by points per hour: " + ph.join(", ")));
       // Target GPA
-      ok(await page.inputValue("#giPlanT") === "2.4", tag("Target GPA starts just above the projected GPA"));
+      const mid = Number(fc.match(/GPA Forecast (\d\.\d\d)/)[1]), tgt = Number(await page.inputValue("#giPlanT"));
+      ok(tgt > mid && tgt - mid <= 0.16 && new RegExp("forecast " + mid.toFixed(2)).test(await txt(page.locator(".gi-plan h3"))) && (await txt(page.locator(".gp-gpa"))).includes("GPA Forecast" + mid.toFixed(2)), tag(`one forecast (${mid}) on the GPA tile, the section and Target GPA, which starts just above it (${tgt})`));
       await page.fill("#giPlanT", "2.8"); await page.dispatchEvent("#giPlanT", "change"); await page.waitForTimeout(300);
       let plan = await txt(page.locator(".gi-plan"));
       ok(/easiest way to a 2\.80/.test(plan) && /cumulative GPA at/.test(plan), tag("a 2.8 plan, with the cumulative it gives: " + plan.slice(0, 200)));
@@ -81,6 +88,7 @@ const txt = async loc => ((await loc.textContent()) || "").replace(/\s+/g, " ");
       const goals = await page.evaluate(() => ["c1", "c2", "c3", "c4"].map(id => (window.__sbSync.state.courses[id].grading || {}).goal));
       ok(goals.every(g => typeof g === "number" && g >= 60), tag("Use These as My Course Goals sets each course's goal: " + goals.join(",")));
       // timeline and patterns
+      await gtab("history");
       const tl = await txt(page.locator(".gi-tl"));
       ok(await page.locator(".gi-tl-svg path.gi-tl-c").count() === 4 && /since last week/.test(tl) && /Biggest week/.test(tl), tag("the term timeline: one line per course and the week's change"));
       const hab = await txt(page.locator(".gi-hab"));

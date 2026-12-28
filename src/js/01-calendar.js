@@ -4,6 +4,8 @@ const eventsArr = () => Object.values(state.events || {});
 const minToT = m => pad(Math.floor(m / 60)) + ":" + pad(m % 60);
 const tToMin = t => { const [h, m] = String(t || "0:0").split(":").map(Number); return h * 60 + (m || 0); };
 const EV_LABEL_CLASS = {Lecture: "k-lecture", Lab: "k-lab", Discussion: "k-discussion", Tutorial: "k-discussion", "Office Hours": "k-officehours"};
+// Class times that are a discussion or tutorial, whatever the school calls them: they share a look on the week, a row in its legend and an icon on the month
+const DISC_KIND = /discuss|tutorial|seminar|recitation|workshop/i;
 const wkDiff = (a, b) => Math.round((parse(mondayOf(a)) - parse(mondayOf(b))) / 6048e5);
 // Every class meeting and event that lands between from and to (inclusive).
 // The classes and events depend only on the courses, the events and the school's days off, and every change to one of those
@@ -23,14 +25,17 @@ function schOccurrences(from, to){
 function schOccurrencesNow(from, to, sc){
   const out = [], lo = addDays(from, -7), hi = addDays(to, 7), inRange = d => d >= from && d <= to;
   const SS = window.SBSCHOOL;
-  coursesArr().forEach(c => { const cd = c.classDates || {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : ""; courseMeetings(c).forEach(m => {
-    for (let d = lo; d <= hi; d = addDays(d, 1)) {
+  // The days, outside those a week either side, whose class or event was moved into this range (one made up two weeks later)
+  const farDays = mv => [...new Set(Object.keys(mv || {}).filter(k => { const v = mv[k], d = k.slice(0, 10); return v && isDate(v.date) && inRange(v.date) && isDate(d) && (d < lo || d > hi); }).map(k => k.slice(0, 10)))];
+  const near = []; for (let d = lo; d <= hi; d = addDays(d, 1)) near.push(d);
+  coursesArr().forEach(c => { const cd = c.classDates || {}, cFrom = isDate(cd.from) ? cd.from : "", cUntil = isDate(cd.until) ? cd.until : "", far = farDays(c.meetMoves); courseMeetings(c).forEach(m => {
+    for (const d of far.length ? near.concat(far) : near) {
       // no class before the First Class or after the Last Class you set in Term Dates (finals week and the break stay clear)
       if ((cFrom && d < cFrom) || (cUntil && d > cUntil)) continue;
       // no class on a day off; a rotating class time meets on its cycle days
       if (SS ? !SS.meets(sc, m, d) : !(m.days || []).includes(parse(d).getDay())) continue;
       const key = `${d}|${m.start}|${m.kind}`, mv = (c.meetMoves || {})[key];
-      const o = {type: "meet", id: c.id, key, c, m, orig: d, date: d, start: m.start, end: m.end, moved: false, skipped: false, color: c.color, title: courseLabel(c), label: m.kind, where: m.where || "", cls: "k-" + m.kind.replace(/\s/g, "").toLowerCase()};
+      const o = {type: "meet", id: c.id, key, c, m, orig: d, date: d, start: m.start, end: m.end, moved: false, skipped: false, color: c.color, title: courseLabel(c), label: m.kind, where: m.where || "", cls: "k-" + m.kind.replace(/\s/g, "").toLowerCase() + (DISC_KIND.test(m.kind) ? " k-discussion" : "")};
       if (mv) { if (mv.skip) o.skipped = true; else Object.assign(o, {date: mv.date || d, start: mv.start || m.start, end: mv.end || m.end, moved: true}); }
       if (inRange(o.date)) out.push(o);
     }
@@ -58,12 +63,12 @@ function schOccurrencesNow(from, to, sc){
       else push(ev.date);
       return;
     }
+    const isOn = d => !(ev.repeat.until && d > ev.repeat.until) && ev.repeat.days.includes(parse(d).getDay()) && !(ev.repeat.every > 1 && wkDiff(d, ev.date) % ev.repeat.every);
     for (let d = lo > ev.date ? lo : ev.date; d <= hi; d = addDays(d, 1)) {
       if (ev.repeat.until && d > ev.repeat.until) break;
-      if (!ev.repeat.days.includes(parse(d).getDay())) continue;
-      if (ev.repeat.every > 1 && wkDiff(d, ev.date) % ev.repeat.every) continue;
-      push(d);
+      if (isOn(d)) push(d);
     }
+    farDays(ev.moved).forEach(d => { if (d >= ev.date && isOn(d)) push(d); });
   });
   return out;
 }
@@ -89,7 +94,9 @@ function evInSeries(ev){
 }
 function findOcc(type, id, key){
   const d = type === "meet" ? key.split("|")[0] : key;
-  return schOccurrences(addDays(d, -8), addDays(d, 8)).find(o => o.type === type && o.id === id && o.key === key) || null;
+  // where it was moved to, when that's further away
+  const it = type === "meet" ? state.courses[id] : type === "event" ? state.events[id] : null, mv = ((it && (type === "meet" ? it.meetMoves : it.moved)) || {})[key], m = mv && isDate(mv.date) ? mv.date : d;
+  return schOccurrences(addDays(m < d ? m : d, -8), addDays(m > d ? m : d, 8)).find(o => o.type === type && o.id === id && o.key === key) || null;
 }
 /* A class or event on the Schedule, shown in full */
 function occView(type, id, key){
@@ -159,38 +166,44 @@ function occSheet(type, id, key){
   if (type === "avail") { availOccSheet(id, key); return; }
   if (type === "event" && state.events[id] && !state.events[id].repeat && !evInSeries(state.events[id])) { eventForm(state.events[id]); return; }
   const o = findOcc(type, id, key); if (!o) return;
+  const allDay = !!o.allDay;   // no times: only the day can change
   const usual = type === "meet" ? {date: o.orig, start: o.m.start, end: o.m.end} : {date: o.orig, start: o.ev.start, end: o.ev.end};
   // an overnight event (10 PM to 2 AM) is edited as one piece, whichever half was tapped
   const oS = o.ds || o.start, oE = o.de || o.end, oD = o.ovn === "tail" ? addDays(o.date, -1) : o.date;
   const name = `${o.title}${o.label && o.label !== o.title ? " " + o.label : ""}`;
   openSheet(`<form class="sheet">${head(name)}
     <div class="sheet-body">
-      <p class="mini" style="margin:0 0 10px">Usually ${esc(parse(usual.date).toLocaleDateString(undefined, {weekday: "long"}))}s, ${esc(fmtTime(usual.start))}–${esc(fmtTime(usual.end))}${o.where ? `, ${esc(o.where)}` : ""}. Changes here only affect the week of ${esc(fmtShort(o.orig))}; every other week stays the same.${o.skipped ? " <b>Skipped this week.</b>" : o.moved ? " <b>Moved this week.</b>" : ""}</p>
+      <p class="mini" style="margin:0 0 10px">Usually ${esc(parse(usual.date).toLocaleDateString(undefined, {weekday: "long"}))}s${allDay ? ", all day" : `, ${esc(fmtTime(usual.start))}–${esc(fmtTime(usual.end))}`}${o.where ? `, ${esc(o.where)}` : ""}. Changes here only affect the week of ${esc(fmtShort(o.orig))}; every other week stays the same.${o.skipped ? " <b>Skipped this week.</b>" : o.moved ? " <b>Moved this week.</b>" : ""}</p>
       <div class="two">
         <label class="f">Date<input type="date" name="date" value="${esc(o.skipped ? usual.date : oD)}" required></label>
         <span></span>
       </div>
-      <div class="two">
+      ${allDay ? "" : `<div class="two">
         <label class="f">Starts<input type="time" name="start" value="${esc(o.skipped ? usual.start : oS)}" required></label>
         <label class="f"><span class="lh">Ends${type === "event" ? ` <span class="hint" id="occNext"${(o.skipped ? usual.end < usual.start : oE < oS) ? "" : " hidden"}>the next day</span>` : ""}</span><input type="time" name="end" value="${esc(o.skipped ? usual.end : oE)}" required></label>
       </div>
-      <p class="mini" style="margin:6px 0 0">Tip: on the schedule you can also drag a class to a new time or day.</p>
+      <p class="mini" style="margin:6px 0 0">Tip: on the schedule you can also drag a class to a new time or day.</p>`}
     </div>
     <div class="sheet-foot occ-foot">
       <button type="button" class="btn" id="occSkip">${o.skipped ? "Don't Skip" : "Skip This Week"}</button>
-      ${o.moved ? `<button type="button" class="btn" id="occReset">Reset to Usual Time</button>` : ""}
+      ${o.moved ? `<button type="button" class="btn" id="occReset">Reset to Usual ${allDay ? "Day" : "Time"}</button>` : ""}
       <button type="button" class="btn" id="occAll">${type === "meet" ? "Edit All Weeks" : "Edit Every Week"}</button>
       <button type="button" class="btn primary" data-submit>Save This Week</button></div>
   </form>`, fd => {
     const date = String(fd.get("date") || ""), start = String(fd.get("start") || ""), end = String(fd.get("end") || "");
+    if (allDay) {
+      if (!isDate(date)) { toast("Pick a date"); return false; }
+      setOccurrence(type, id, key, date === usual.date ? null : {date}, date === usual.date ? `${name} is back to its usual day` : `Moved ${name} to ${fmtShort(date)} (this week only)`);
+      return;
+    }
     // an event may run past midnight (an end before the start is the next day); a class can't
     if (!isDate(date) || !start || !end || end === start || (end < start && type !== "event")) { toast("Pick a date, and an end time after the start"); return false; }
     const same = date === usual.date && start === usual.start && end === usual.end;
     setOccurrence(type, id, key, same ? null : {date, start, end}, same ? `${name} is back to its usual time` : `Moved ${name} to ${fmtShort(date)}, ${fmtTime(start)} (this week only)`);
   });
-  { const f = dlg.querySelector("form"), nx = f && f.querySelector("#occNext"); if (nx) { const upd = () => { nx.hidden = !(f.elements.start.value && f.elements.end.value && f.elements.end.value < f.elements.start.value); }; f.elements.start.addEventListener("input", upd); f.elements.end.addEventListener("input", upd); } }
+  { const f = dlg.querySelector("form"), nx = f && f.querySelector("#occNext"); if (nx && !allDay) { const upd = () => { nx.hidden = !(f.elements.start.value && f.elements.end.value && f.elements.end.value < f.elements.start.value); }; f.elements.start.addEventListener("input", upd); f.elements.end.addEventListener("input", upd); } }
   $("#occSkip").addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, o.skipped ? null : {skip: true}, o.skipped ? `${name} is back on` : `Skipped ${name} on ${fmtShort(o.orig)}`); });
-  const r = $("#occReset"); if (r) r.addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, null, `${name} is back to its usual time`); });
+  const r = $("#occReset"); if (r) r.addEventListener("click", () => { dlg.close(); setOccurrence(type, id, key, null, `${name} is back to its usual ${allDay ? "day" : "time"}`); });
   $("#occAll").addEventListener("click", () => { dlg.close(); setTimeout(() => type === "meet" ? courseForm(state.courses[id]) : eventForm(state.events[id]), 30); });
 }
 function eventForm(ev, preset){
@@ -229,6 +242,8 @@ function eventForm(ev, preset){
     if (rep && fd.get("until") && String(fd.get("until")) < String(fd.get("date"))) { toast("The repeat needs to end on or after the date"); return false; }
     const n = normEvent(formOnto("event", isNew ? null : ev, {title, courseId: fd.get("courseId") || "", where: String(fd.get("where") || "").trim(), date: String(fd.get("date")), allDay, start: allDay ? "" : start, end: allDay ? "" : end,
       repeat: rep ? {days: pickDays, every: rep, until: String(fd.get("until") || "")} : null, notes: String(fd.get("notes") || "")}, isNew ? ev : state.events[ev.id] || ev));
+    // An event over several days (an imported trip) keeps its length when its date changes; one with times has no last day
+    if (!isNew && n.endDate) n.endDate = n.allDay && ev.endDate > ev.date ? addDays(n.date, dayDiff(ev.date, ev.endDate)) : "";
     if (isNew) n.id = uid();
     applyChanges([{kind: "event", id: n.id, after: n}], (isNew ? `Added ${title}` : "Event saved") + (!allDay && end < start ? " (ends the next day)" : ""));
     ui.schWeek = mondayOf(n.date);
@@ -331,8 +346,9 @@ function icsParse(text){
   const lines = String(text).replace(/\r\n[ \t]/g, "").replace(/\n[ \t]/g, "").split(/\r?\n/);
   const items = [], stack = []; let cur = null;
   for (const raw of lines) {
-    const i = raw.indexOf(":"); if (i < 0) continue;
-    const left = raw.slice(0, i), val = raw.slice(i + 1), parts = left.split(";"), N = parts[0].toUpperCase();
+    // the value starts at the first colon that isn't inside quotes (TZID="(UTC-05:00) Eastern Time (US & Canada)")
+    const q = /^(?:[^":]|"[^"]*")*(?=:)/.exec(raw), i = q ? q[0].length : raw.indexOf(":"); if (i < 0) continue;
+    const left = raw.slice(0, i), val = raw.slice(i + 1), parts = left.match(/(?:[^;"]|"[^"]*"|")+/g) || [""], N = parts[0].toUpperCase();
     if (N === "BEGIN") { const v = val.trim().toUpperCase(); stack.push(v); if (v === "VEVENT" || v === "VTODO") cur = {type: v, props: {}}; continue; }
     if (N === "END") { const v = stack.pop(); if (cur && v === cur.type) { items.push(cur); cur = null; } continue; }
     if (!cur || stack[stack.length - 1] !== cur.type) continue;
@@ -367,8 +383,13 @@ const ICS_WIN_TZ = {"Dateline Standard Time": "Etc/GMT+12", "UTC-11": "Etc/GMT+1
   "Korea Standard Time": "Asia/Seoul", "Cen. Australia Standard Time": "Australia/Adelaide", "AUS Central Standard Time": "Australia/Darwin", "E. Australia Standard Time": "Australia/Brisbane", "AUS Eastern Standard Time": "Australia/Sydney",
   "West Pacific Standard Time": "Pacific/Port_Moresby", "Tasmania Standard Time": "Australia/Hobart", "New Zealand Standard Time": "Pacific/Auckland", "Fiji Standard Time": "Pacific/Fiji", "Tonga Standard Time": "Pacific/Tongatapu", "Samoa Standard Time": "Pacific/Apia",
   "Hong Kong Standard Time": "Asia/Hong_Kong", "Philippine Standard Time": "Asia/Manila", "North Asia Standard Time": "Asia/Krasnoyarsk", "Ekaterinburg Standard Time": "Asia/Yekaterinburg", "Kaliningrad Standard Time": "Europe/Kaliningrad"};
+// and some files carry the name Outlook shows: "(UTC-05:00) Eastern Time (US & Canada)"
+const ICS_SHOWN_TZ = {"hawaii": "Pacific/Honolulu", "alaska": "America/Anchorage", "pacific time": "America/Los_Angeles", "arizona": "America/Phoenix", "mountain time": "America/Denver", "central time": "America/Chicago", "saskatchewan": "America/Regina",
+  "eastern time": "America/New_York", "indiana": "America/Indiana/Indianapolis", "atlantic time": "America/Halifax", "newfoundland": "America/St_Johns", "dublin, edinburgh": "Europe/London", "amsterdam, berlin": "Europe/Berlin", "brussels, copenhagen": "Europe/Paris",
+  "chennai, kolkata": "Asia/Kolkata", "beijing, chongqing": "Asia/Shanghai", "kuala lumpur, singapore": "Asia/Singapore", "canberra, melbourne": "Australia/Sydney", "brisbane": "Australia/Brisbane", "adelaide": "Australia/Adelaide", "perth": "Australia/Perth", "auckland, wellington": "Pacific/Auckland"};
 function icsZone(tz){
   let z = String(tz || "").trim().replace(/^"|"$/g, "");
+  const shown = /^\((?:UTC|GMT)[^)]*\)\s*(.+)$/i.exec(z), sk = shown && Object.keys(ICS_SHOWN_TZ).find(k => shown[1].toLowerCase().startsWith(k)); if (sk) return ICS_SHOWN_TZ[sk];
   if (ICS_WIN_TZ[z]) return ICS_WIN_TZ[z];
   const w = Object.keys(ICS_WIN_TZ).find(k => k.toLowerCase() === z.toLowerCase()); if (w) return ICS_WIN_TZ[w];
   const m = z.match(/(?:^|\/)((?:Africa|America|Antarctica|Asia|Atlantic|Australia|Europe|Indian|Pacific|Etc)\/[A-Za-z0-9_+\-]+(?:\/[A-Za-z0-9_+\-]+)?)$/);
@@ -541,8 +562,14 @@ function icsImportSheet(text, fileName){
         ch.push({kind: "task", id: t.id, after: t}); prev ? nU++ : nT++;
       } else {
         const prev = existingEv[it.uid];
-        const ev = normEvent(Object.assign(prev ? clone(prev) : {id: uid(), created: Date.now(), src: "ics"}, {title: it.title, courseId: prev && prev.courseId && !courseId ? prev.courseId : courseId, label: it.label || "", date: it.date || it.due, endDate: it.endDate || "", allDay: !!it.allDay || !it.start, start: it.start || "", end: it.end || "", repeat: it.repeat, exdates: it.exdates || [], where: it.where || "", notes: prev && prev.notes ? prev.notes : (it.notes || ""), icsUid: it.uid, icsSrc: src,
-          moved: Object.assign({}, it.moved || {}, prev ? prev.moved : {})}));
+        // Weeks deleted or moved by the student stay that way, and the ones the calendar itself has moved since follow it: icsX is what the
+        // file said last time, so a difference from it is the student's own change
+        const px = prev && prev.icsX, fx = {ex: it.exdates || [], moved: it.moved || {}}, pm = (prev && prev.moved) || {}, pe = (prev && prev.exdates) || [];
+        const own = (mine, was, file) => JSON.stringify(mine) === JSON.stringify(was) ? file : mine;
+        const exdates = [...new Set(pe.concat(fx.ex))].filter(d => !px || own(pe.includes(d), (px.ex || []).includes(d), fx.ex.includes(d)));
+        const moved = {};
+        new Set(Object.keys(pm).concat(Object.keys(fx.moved))).forEach(k => { const v = px ? own(pm[k], (px.moved || {})[k], fx.moved[k]) : pm[k] || fx.moved[k]; if (v) moved[k] = v; });
+        const ev = normEvent(Object.assign(prev ? clone(prev) : {id: uid(), created: Date.now(), src: "ics"}, {title: it.title, courseId: prev && prev.courseId && !courseId ? prev.courseId : courseId, label: it.label || "", date: it.date || it.due, endDate: it.endDate || "", allDay: !!it.allDay || !it.start, start: it.start || "", end: it.end || "", repeat: it.repeat, exdates, where: it.where || "", notes: prev && prev.notes ? prev.notes : (it.notes || ""), icsUid: it.uid, icsSrc: src, icsX: fx, moved}));
         if (prev && JSON.stringify(prev) === JSON.stringify(ev)) return;
         ch.push({kind: "event", id: ev.id, after: ev}); prev ? nU++ : nE++;
       }
@@ -1082,6 +1109,23 @@ function schoolDayText(d){
 }
 // Courses saved before class times existed still have a "Meets" line; read the times from it
 const courseMeetings = c => Array.isArray(c.meetings) ? c.meetings : parseMeetings(c.schedule, "Lecture", c.room).concat(parseMeetings(c.office, "Office Hours"));
+/* A class is known by its usual date, start and kind ("date|start|kind"): that's how a skipped or moved week, a class's own name, and the
+   notes and files on its class page find it. So when a class time's start or kind is corrected, all of those go along with it.
+   pairs: [the class time as it was, as it is now]. Gives {course: the fields to set on the course, items: [{kind, id, cls}]}, only what changes */
+function classKeysMoved(c, pairs){
+  const reKey = k => {
+    const [d, s, ...rest] = String(k).split("|"), kind = rest.join("|"); let at = pairs.filter(([a]) => a.start === s && a.kind === kind);
+    // two class times that start alike (Monday in one room, Wednesday in another) are told apart by the day
+    if (at.length > 1 && isDate(d)) at = at.filter(([a]) => (a.days || []).includes(parse(d).getDay()));
+    return at.length === 1 ? `${d}|${at[0][1].start}|${at[0][1].kind}` : k;
+  };
+  const out = {course: {}, items: []};
+  ["meetMoves", "clsNames"].forEach(f => { const o = c[f]; if (!o || typeof o !== "object") return; const ks = Object.keys(o);
+    if (ks.some(k => reKey(k) !== k)) out.course[f] = Object.fromEntries(ks.map(k => [reKey(k), o[k]])); });
+  [["note", state.notes], ["file", state.files]].forEach(([kind, m]) => Object.values(m || {}).forEach(x => {
+    if (x && x.cls && x.courseId === c.id && reKey(x.cls) !== x.cls) out.items.push({kind, id: x.id, cls: reKey(x.cls)}); }));
+  return out;
+}
 // The class times on a course's colour band, always in one format
 const DAY_ABBR = {1: "Mon", 2: "Tue", 3: "Wed", 4: "Thu", 5: "Fri", 6: "Sat", 0: "Sun"};
 function meetDaysText(ds){
@@ -1136,7 +1180,7 @@ function evKind(o){
   if (o.type === "meet" || lab) {
     if (/office/.test(lab)) return "office";
     if (/lab|practical|clinical/.test(lab)) return "lab";
-    if (/discuss|tutorial|seminar|recitation|workshop/.test(lab)) return "disc";
+    if (DISC_KIND.test(lab)) return "disc";
     if (/exam|quiz|test|midterm/.test(lab)) return "exam";
     if (o.type === "meet" || /lecture|class/.test(lab)) return "lecture";
   }
@@ -1307,7 +1351,7 @@ function viewSchedule(){
       .concat(dueList.map(t => `<button class="sch-chip" style="--c:${esc(colorOf(t.courseId))}" data-act="edit-task" data-id="${esc(t.id)}" title="${esc(t.title)}">${esc(t.title)}${t.time ? ` <span>${esc(fmtTime(t.time))}</span>` : ""}</button>`));
     const sd = schoolDayText(d.iso), offD = sd && window.SBSCHOOL && SBSCHOOL.off(schoolCfg(), d.iso);
     return `<div class="sch-head ${d.iso === today ? "is-today" : ""} ${d.i === sel ? "sel" : ""}"><div class="sch-dn"><span>${esc(parse(d.iso).toLocaleDateString(undefined, {weekday: "short"}))}</span><b>${parse(d.iso).getDate()}</b>${sd ? `<em class="sch-sd${offD ? " off" : ""}" title="${esc(sd)}">${esc(sd)}</em>` : ""}</div>
-    <div class="sch-due">${chips.slice(0, 3).join("")}${chips.length > 3 ? `<button type="button" class="mini sch-more" data-act="sch-dueday" data-id="${d.iso}" title="See everything due ${esc(fmtShort(d.iso))}">+${chips.length - 3} more</button>` : ""}</div></div>`;
+    <div class="sch-due">${chips.length || sd ? "" : `<span class="mini sch-none">Nothing due</span>`}${chips.slice(0, 3).join("")}${chips.length > 3 ? `<button type="button" class="mini sch-more" data-act="sch-dueday" data-id="${d.iso}" title="See everything due ${esc(fmtShort(d.iso))}">+${chips.length - 3} more</button>` : ""}</div></div>`;
   }).join("");
   let gutter = ""; for (let h = h0; h < h1; h++) { const d = new Date(); d.setHours(h, 0, 0, 0); gutter += `<span style="top:${(h - h0) * PPH}px">${esc(d.toLocaleTimeString(undefined, {hour: "numeric"}))}</span>`; }
   const offOf = iso => { try { return window.SBSCHOOL ? SBSCHOOL.off(schoolCfg(), iso) : null; } catch (e) { return null; } };

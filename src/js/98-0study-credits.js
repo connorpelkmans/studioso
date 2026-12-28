@@ -54,9 +54,14 @@ var SBSC = (() => {
   const CARDS_A_DAY = 150;
 
   const sc = () => { const s = state.settings && state.settings.sc; return s && typeof s === "object" ? s : {}; };
+  // The chests and spins whose prize is already counted, by id (ev's "chest:<day>:<id>" and "spin:<day>:<id>")
+  const usedIds = ev => { const out = new Set(); Object.keys(ev || {}).forEach(k => { const m = /^(?:chest|spin):\d{4}-\d{2}-\d{2}:(.+)$/.exec(k); if (m) out.add(m[1]); }); return out; };
   function setSc(patch){
     const cur = sc(), next = Object.assign({}, cur, patch);
     ["hw", "ev", "own", "evOld", "cd", "chd", "wsw", "wpro"].forEach(k => { if (patch[k]) next[k] = Object.assign({}, cur[k], patch[k]); });
+    // a chest or spin with its prize in ev is used up: never waiting again, even when another device's copy brings it back
+    const used = usedIds(next.ev);
+    ["chq", "wsq"].forEach(k => { if (Array.isArray(next[k])) next[k] = next[k].filter(x => x && !used.has(String(x.id))); });
     // events older than 45 days fold into one total per kind, so the list stays small
     const old = addDays(todayISO(), -45), ev = Object.assign({}, next.ev), fold = Object.assign({}, next.evOld);
     Object.keys(ev).forEach(k => { const m = /^(quiz|pres|chest|spin):(\d{4}-\d{2}-\d{2}):/.exec(k); if (m && m[2] < old) { fold[m[1]] = (Number(fold[m[1]]) || 0) + (Number(ev[k]) || 0); delete ev[k]; } });
@@ -206,7 +211,7 @@ var SBSC = (() => {
   };
   const CHEST_CHANCE = {cards: 0.025, quiz: 0.04, focus: 0.25, pres: 0.04}, CHESTS_A_DAY = 4;
   const RIM = {common: "#8A93A3", uncommon: "#15803D", rare: "#2563EB", exotic: "#7C3AED", legendary: "#FACC15"};
-  const pending = () => (Array.isArray(sc().chq) ? sc().chq : []).filter(c => c && CHEST[c.t]);
+  const pending = () => { const l = Array.isArray(sc().chq) ? sc().chq : []; if (!l.length) return []; const used = usedIds(sc().ev); return l.filter(c => c && CHEST[c.t] && !used.has(String(c.id))); };
   function rollChest(kind){
     try {
       // tests can make every roll find one (window.__SB_TEST only)
@@ -224,7 +229,17 @@ var SBSC = (() => {
       return c;
     } catch (e) { return null; }
   }
-  const takeChests = () => { const l = pending(); if (l.length) setSc({chq: []}); return l; };
+  // Opened: its credits are added and it stops waiting in the same save (setSc), so closing the app at any moment neither loses it
+  // nor pays it twice. It's written under the day it was found, not today, so two devices opening the same one write the same
+  // line, which counts once. Gives back the ones really added now (not one another tab opened meanwhile).
+  function payChests(list){
+    const used = usedIds(sc().ev), now = list.filter(c => !used.has(String(c.id))); if (!now.length) return now;
+    const old = addDays(todayISO(), -45), day = c => { const d = Number(c.at) > 0 ? dayOf(c.at) : ""; return d >= old && d <= todayISO() ? d : todayISO(); };
+    setSc({ev: Object.fromEntries(now.map(c => [`chest:${day(c)}:${c.id}`, c.c]))}); invalidate();
+    // (the quiet count knows about them; the credits screen that follows adds them up itself: rewardNow)
+    if (seenTotal != null) seenTotal += now.reduce((n, c) => n + (Number(c.c) || 0), 0);
+    return now;
+  }
   // the chest, drawn: a wooden chest with metal bands and a rim in its rarity's colour (lid apart, so it can open)
   function chestSvg(t, small){
     const rim = RIM[t] || RIM.common, id = "ch" + Math.random().toString(36).slice(2, 7);
@@ -289,7 +304,8 @@ var SBSC = (() => {
     try { if (o.showPopover && !o.matches(":popover-open")) o.showPopover(); } catch (e) {}
     if (host !== document.body) host.addEventListener("close", function moved(){ host.removeEventListener("close", moved); if (o.isConnected && host.contains(o)) mount(o); });
   }
-  function openChests(list, done){
+  // (onOpen: each chest as it's opened)
+  function openChests(list, onOpen, done){
     try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["chest", "coin", "coinLand", "reward"]); } catch (e) {}
     const still = calm(), o = document.createElement("div");
     o.className = "scr-rw scr-ch" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrChT");
@@ -310,6 +326,7 @@ var SBSC = (() => {
     const open = () => {
       if (opened) { i++; if (i < list.length) draw(); else close(); return; }
       opened = true; const c = list[i];
+      onOpen([c]);
       o.classList.add("is-open");
       try { if (typeof sbHaptic === "function") sbHaptic(c.t === "common" ? "tap" : "success", {force: true}); } catch (e) {}
       sfx("chest", {rarity: c.t}); setTimeout(() => coinRun(c.c, Math.min(1200, 400 + c.c * 6)), still ? 300 : 700);
@@ -322,7 +339,7 @@ var SBSC = (() => {
     };
     const close = () => { o.classList.add("scr-out"); setTimeout(() => { try { if (o.hidePopover && o.matches(":popover-open")) o.hidePopover(); } catch (e) {} o.remove(); done(); }, still ? 0 : 220); };
     o.addEventListener("click", e => { const b = e.target.closest && e.target.closest("[data-ch]"); if (b) { if (b.classList.contains("scr-ch-stage") && opened) return; open(); } });
-    o.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); while (i < list.length - 1) i++; opened = true; open(); } if (e.key === "Tab") e.preventDefault(); });
+    o.addEventListener("keydown", e => { if (e.key === "Escape") { e.preventDefault(); onOpen(list.slice(opened ? i + 1 : i)); while (i < list.length - 1) i++; opened = true; open(); } if (e.key === "Tab") e.preventDefault(); });
     draw();
   }
   // chests left from a session that ended without its screen (closed early): opened the next time things are calm
@@ -352,7 +369,7 @@ var SBSC = (() => {
   const gradePct = t => t && t.mark && !t.mark.ex && Number(t.mark.outOf) > 0 && t.mark.got !== "" && t.mark.got != null && !isNaN(Number(t.mark.got)) ? Number(t.mark.got) / Number(t.mark.outOf) * 100 : null;
   const weekKey = () => mondayOf(todayISO());
   const spinsLeftThisWeek = () => Math.max(0, SPINS_A_WEEK - (Number((sc().wsw || {})[weekKey()]) || 0));
-  const spinQueue = () => (Array.isArray(sc().wsq) ? sc().wsq : []).filter(x => x && x.id);
+  const spinQueue = () => { const l = Array.isArray(sc().wsq) ? sc().wsq : []; if (!l.length) return []; const used = usedIds(sc().ev); return l.filter(x => x && x.id && !used.has(String(x.id))); };
   let gradesReady = false;
   function checkGrades(){
     if (!gradesReady) return;
@@ -481,7 +498,7 @@ var SBSC = (() => {
     const still = calm(), prizes = wheelPrizes(), o = document.createElement("div");
     o.className = "scr-rw scr-wh" + (still ? " scr-still" : ""); o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "scrWhT");
     if (o.showPopover) o.setAttribute("popover", "manual");
-    const list = prizes.slice().sort((a, b) => a.p - b.p), x2 = proNow(), X2 = `<span class="wh-x2">(x2) <span class="pro-badge">PRO</span></span>`;
+    const list = prizes.slice().sort((a, b) => a.p - b.p), x2 = proNow(), X2 = `<span class="wh-x2">(x2) <span class="pro-badge">Pro</span></span>`;
     o.innerHTML = `<div class="scr-dim"></div><div class="scr-card wh-card">
       <div class="scr-head">${sp.welcome ? `<span class="scr-kick">Welcome to Studyboard!</span><h2 id="scrWhT">${WELCOME} credits and a free spin to start you off</h2><p class="mini wh-sub">The credits are already yours, to spend on accessories for your companion.</p>` : sp.pro ? `<span class="scr-kick scr-kick-pro">Weekly Pro Spin</span><h2 id="scrWhT">Your free spin this week</h2>` : `<span class="scr-kick">Great Exam Grade!</span><h2 id="scrWhT">${sp.pct}% on ${esc(sp.title || "your work")}</h2><p class="mini wh-sub">Spin the prize wheel. ${spinsLeftThisWeek() ? "" : "That's this week's last spin."}</p>`}</div>
       <div class="wh-stage"><span class="wh-ptr" aria-hidden="true"></span><div class="wh-clip"><div class="wh-rot">${wheelSvg(prizes)}</div></div><div class="wh-result" aria-live="polite"></div></div>
@@ -492,6 +509,8 @@ var SBSC = (() => {
     setTimeout(() => { const b = o.querySelector(".wh-go"); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 80);
     let state0 = "ready", won = null;
     const spin = () => {
+      // spun in another tab while this one was open: it's used up
+      if (!spinQueue().some(x => x.id === sp.id)) { state0 = "done"; close(false); return; }
       state0 = "spinning";
       // (the tap itself: browsers that wait for one start the sound system here, before the whoosh)
       try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(); } catch (e) {}
@@ -502,9 +521,10 @@ var SBSC = (() => {
       const rot = o.querySelector(".wh-rot"); rot.style.transition = still ? "none" : "transform 4.4s cubic-bezier(.12,.78,.18,1)";
       rot.style.transform = `rotate(${turns * 360 - land}deg)`;
       const b = o.querySelector(".wh-go"); b.disabled = true; b.textContent = "Spinning…"; if (!still) o.classList.add("spinning");
-      // the prize is the student's as soon as it's decided (closing the app mid-spin can't lose it)
-      if (won.k === "item") grant(won.id); else { setSc({ev: {[`spin:${todayISO()}:${sp.id}`]: won.n}}); invalidate(); }
-      setSc({wsq: spinQueue().filter(x => x.id !== sp.id)});
+      // the prize is the student's as soon as it's decided (closing the app mid-spin can't lose it), and the spin is used up in the
+      // same save: its line in ev (0 credits for an accessory) keeps it from coming back
+      if (won.k === "item") grant(won.id);
+      setSc({ev: {[`spin:${todayISO()}:${sp.id}`]: won.k === "item" ? 0 : won.n}}); invalidate();
       try { if (typeof sbHaptic === "function") sbHaptic("tap"); } catch (e) {}
       // a click each time the pointer passes a slice, read from the wheel's real turn, so the clicks slow down with it
       if (!still) { sfx("whoosh"); const per = 360 / prizes.length; let last = null, until = performance.now() + 4600;
@@ -618,7 +638,7 @@ var SBSC = (() => {
       try { if (typeof sbHaptic === "function") sbHaptic("tap", {force: true}); } catch (e) {}
     }, still ? 0 : at);
   }
-  const rq = []; let rOpen = false, rWait = 0;
+  const rq = []; let rOpen = false, chOpen = false, rWait = 0;
   // What the credits are working toward: the cheapest accessory not owned yet (from the Wardrobe)
   const target = () => { try { const n = window.SBCOMP && SBCOMP.nextFor ? SBCOMP.nextFor() : null; return n ? Object.assign({icon: SBCOMP.propIcon ? SBCOMP.propIcon(n.id) : "", rarity: SBCOMP.rarityOf ? SBCOMP.rarityOf(n.id) : ""}, n) : null; } catch (e) { return null; } };
   // spec: {kind, kick, title, lines: [{t, n, s}], compact, sub}
@@ -628,14 +648,15 @@ var SBSC = (() => {
     const al = document.getElementById("alarmDlg");
     // (meanwhile the quiet count waits, so it doesn't take this work's credits as arriving from elsewhere)
     if (al && al.open && !screensOff()) { rWait++; al.addEventListener("close", () => setTimeout(() => { rWait--; reward(spec); }, 300), {once: true}); return; }
-    const ch = spec.compact ? [] : takeChests();
+    // (chests on the screen already are being opened there)
+    const ch = spec.compact || chOpen ? [] : pending();
     if (!ch.length) { rewardNow(spec, []); return; }
-    // the coins are added as the chests are opened (or at once, where the screens aren't shown)
-    const credit = () => { setSc({ev: Object.fromEntries(ch.map(c => [`chest:${todayISO()}:${c.id}`, c.c]))}); invalidate(); };
-    if (screensOff() || document.hidden) { credit(); rewardNow(spec, ch); return; }
+    // the coins are added as the chests are opened (or at once, where the screens aren't shown); one not opened yet keeps waiting
+    if (screensOff() || document.hidden) { rewardNow(spec, payChests(ch)); return; }
     // while chests are being opened nothing else counts or shows (the session's own credits belong on the screen that follows)
-    rOpen = true;
-    openChests(ch, () => { rOpen = false; credit(); rewardNow(spec, ch); });
+    rOpen = chOpen = true;
+    const got = [];
+    openChests(ch, l => { got.push(...payChests(l)); }, () => { rOpen = chOpen = false; rewardNow(spec, got); });
   }
   // sound effects (01-sfx.js): quiet when the effects are off or the app is in the background
   const sfx = (n, o) => { try { if (window.SBSFX) SBSFX.play(n, o); } catch (e) {} };
@@ -644,12 +665,13 @@ var SBSC = (() => {
   function rewardNow(spec, ch){
     try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand"]); } catch (e) {}
     invalidate();
-    const now = totals().earned, before = seenTotal == null ? now - (spec.lines || []).reduce((a, l) => a + (l.n || 0), 0) : seenTotal;
+    // (the chests' credits were added as they were opened: part of what this screen shows)
+    const chestSum = (ch || []).reduce((a, c) => a + (Number(c.c) || 0), 0);
+    const now = totals().earned, before = seenTotal == null ? now - chestSum - (spec.lines || []).reduce((a, l) => a + (l.n || 0), 0) : seenTotal - chestSum;
     let gained = Math.max(0, now - before);
     seenTotal = now; lastBy = Object.assign({}, totals().by);
     keepHigh();
     const chestLines = (ch || []).map(c => ({t: `${CHEST[c.t].name} Chest`, n: c.c, s: "Found while you studied", chest: c.t}));
-    const chestSum = chestLines.reduce((a, l) => a + l.n, 0);
     const lines = (spec.lines || []).filter(l => l && (l.n != null || l.s));
     // A single line shows what really counted: daily limits can make it less; it's never more than the work itself can earn (a
     // "fill" line, focus minutes or cards, takes what was added up to that most)

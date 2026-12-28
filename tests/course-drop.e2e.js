@@ -34,6 +34,10 @@ const SEED = {v: 2, updated: 1, settings: {}, courses: [
     ok(p.ids.includes("c2") && p.ids.includes("c3"), "before: CHEM's open work is in Today's Plan");
     ok(await page.evaluate(() => __sbCourses.qaCourse("chem 201 quiz friday")) === "ch", "before: quick add matches CHEM 201");
 
+    // the Board and Flashcards are each filtered to CHEM 201 (every section keeps its own course filter)
+    const filters = set => page.evaluate(v => { const ui = __sbSync.ui, was = ui.tab, out = ["board", "flashcards"].map(t => { ui.tab = t; if (v) ui.filter = v; return ui.filter; }); ui.tab = was; return out.join(); }, set);
+    ok(await filters("ch") === "ch,ch", "before: the Board and Flashcards show only CHEM 201");
+
     // Drop Course from Edit Course, next to Delete
     await page.click('nav.tabs [data-tab="courses"]'); await page.waitForTimeout(200);
     await page.evaluate(() => { const ui = __sbSync.ui; ui.courseId = "ch"; ui.courseTab = ""; __sbSync.render(); }); await page.waitForTimeout(200);
@@ -52,6 +56,7 @@ const SEED = {v: 2, updated: 1, settings: {}, courses: [
     p = await plan();
     ok(!p.ids.some(id => /^c/.test(id)) && !/^c/.test(p.next), "its open work is out of Today's Plan and Do This Next");
     ok(await page.evaluate(() => __sbCourses.qaCourse("chem 201 quiz friday")) === "", "quick add no longer matches the dropped course");
+    ok(await filters() === "all,all", "the sections that were filtered to it show All Courses, not nothing: " + await filters());
     // its own page still lists its work, with the Dropped note and Restore Course
     const pg = await page.evaluate(() => document.querySelector("#view").textContent);
     ok(/Dropped/.test(pg) && /Problem set 4/.test(pg) && /Restore Course/.test(pg), "the course's own page still shows its work, says it's dropped and offers Restore Course");
@@ -80,6 +85,7 @@ const SEED = {v: 2, updated: 1, settings: {}, courses: [
     await page.evaluate(() => __sbSync.dlg.close());
 
     // Restore Course
+    await page.click('.gp-tabs [data-id="history"]'); await page.waitForTimeout(100); // Dropped is in the History tab
     await page.click(".gp-drops .gp-dropped summary"); await page.waitForTimeout(100);
     await page.click('.gp-drops [data-act="course-undrop"][data-id="ch"]');
     await page.waitForTimeout(300);
@@ -88,6 +94,10 @@ const SEED = {v: 2, updated: 1, settings: {}, courses: [
     p = await plan();
     ok(p.ids.includes("c2"), "and back in Today's Plan");
     ok(await page.evaluate(() => __sbSync.state.tasks.c1.mark.got === 62), "with its marks as they were");
+    // deleted: the same, and in the sections that weren't open when it went
+    await filters("ec"); await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "delete-course"; b.dataset.id = "ec"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(200);
+    await page.click("dialog [data-submit]"); await page.waitForTimeout(300);
+    ok(!(await page.evaluate(() => __sbSync.state.courses.ec)) && await filters() === "all,all", "a deleted course doesn't leave a section filtered to it: " + await filters());
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     console.log("\ncourse-drop.e2e: " + n + " checks passed");
   } finally { await browser.close(); server.close(); }

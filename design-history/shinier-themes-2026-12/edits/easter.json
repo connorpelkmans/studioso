@@ -1,0 +1,38 @@
+{
+"id": "easter",
+"what": "gloss on the eggs, white streaks on the rabbit, light strip on the tree trunks, tulip petals",
+"edits": [
+[
+"' + (dk ? 0.28 : 0.55) + '\"'); }); })",
+"' + (dk ? 0.11 : 0.22) + '\"'); }); })"
+],
+[
+"5,0.28)' : 'rgba(255,255,255,0.55)'; ",
+"5,0.11)' : 'rgba(255,255,255,0.22)'; "
+],
+[
+"hi, 'opacity=\"0.9\"'); });\n  q_p(L, 'M",
+"hi, 'opacity=\"0.38\"'); });\n  q_p(L, 'M"
+],
+[
+"-58 -106Z', c.hi); });\n  q_p(L, 'M-2",
+"-58 -106Z', c.hi, 'opacity=\"0.42\"'); });\n  q_p(L, 'M-2"
+],
+[
+"52 -62', c.hi, 2.4);\n  q_p(L, 'M4 -5C3",
+"52 -62', c.hi, 2, 'opacity=\"0.45\"');\n  q_p(L, 'M4 -5C3"
+],
+[
+"3, 0.16) + 'Z', p[3]); });\n  return ",
+"3, 0.16) + 'Z', mix(p[2], p[3], 0.42)); });\n  return "
+],
+[
+"93E', trunkL: '#5A4C68', dark: '#7A5A8",
+"93E', trunkL: '#453A53', dark: '#7A5A8"
+],
+[
+"A50', trunkL: '#A07C6C', dark: '#E394B",
+"A50', trunkL: '#8C6A5D', dark: '#E394B"
+]
+]
+}

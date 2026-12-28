@@ -59,8 +59,10 @@ enum SBSchools {
 enum SBSchoolCheck {
     static let seenKey = "sbSchoolSeen."
     struct Item { let key: String; let title: String; let course: String; let due: Date?; let graded: Bool }
-    enum Outcome { case items([Item]), needLogin, unknown }
-    struct Seen: Codable { var items: [String]; var graded: [String] }
+    // items: what the school site has, and the day up to which that is everything
+    enum Outcome { case items([Item], Date), needLogin, unknown }
+    // to: that day, as of the last check (missing in what older versions saved)
+    struct Seen: Codable { var items: [String]; var graded: [String]; var to: Double? }
 
     // Requests stay on the school's own site: a redirect anywhere else (its sign-in, Google's) is stopped and means "signed out"
     final class SameSite: NSObject, URLSessionTaskDelegate {
@@ -131,12 +133,14 @@ enum SBSchoolCheck {
             // the student's planner: assignments, quizzes, discussions with their dates, and whether each has been graded
             guard let r = await s.json("/api/v1/planner/items?per_page=100&start_date=\(q(from))&end_date=\(q(to))") else { return .needLogin }
             guard let list = r as? [[String: Any]] else { return .unknown }
-            return .items(list.compactMap { it in
+            let found: [Item] = list.compactMap { it in
                 guard let pid = it["plannable_id"], let p = it["plannable"] as? [String: Any], let title = p["title"] as? String else { return nil }
                 let sub = it["submissions"] as? [String: Any]
                 return Item(key: "\(it["plannable_type"] ?? "")-\(pid)", title: title, course: (it["context_name"] as? String) ?? "",
                             due: date(it["plannable_date"]), graded: (sub?["graded"] as? Bool) ?? false)
-            })
+            }
+            // Canvas sends 100 at most, the earliest first: with 100, what comes after the last of them isn't known yet
+            return .items(found, list.count >= 100 ? (found.compactMap { $0.due }.max() ?? to) : to)
         case "brightspace":
             guard let v = await s.json("/d2l/api/versions/") else { return .needLogin }
             let vs = (v as? [[String: Any]]) ?? []
@@ -149,20 +153,21 @@ enum SBSchoolCheck {
             // the calendar across all the student's courses: due dates and other dated items (Brightspace has no one call for new grades)
             guard let r = await s.json("/d2l/api/le/\(ver("le", "1.60"))/calendar/events/myEvents/?startDateTime=\(q(from, ms: true))&endDateTime=\(q(to, ms: true))") else { return .needLogin }
             let list = ((r as? [String: Any])?["Objects"] as? [[String: Any]]) ?? (r as? [[String: Any]]) ?? []
-            return .items(list.compactMap { e in
+            let found: [Item] = list.compactMap { e in
                 guard let eid = e["CalendarEventId"], let title = e["Title"] as? String else { return nil }
                 return Item(key: "e-\(eid)", title: title, course: (e["OrgUnitName"] as? String) ?? "", due: date(e["EndDateTime"]) ?? date(e["StartDateTime"]), graded: false)
-            })
+            }
+            return .items(found, to)
         case "blackboard":
             for p in ["/learn/api/public/v1/users/me", "/learn/api/v1/users/me"] {
                 let r = await s.json(p)
                 if r == nil { return .needLogin }
-                if (r! as? [String: Any])?["id"] != nil { return .items([]) }
+                if (r! as? [String: Any])?["id"] != nil { return .items([], to) }
             }
             return .unknown
         case "moodle":
             let r = await s.page("/user/profile.php")
-            return !r.ok && !r.signedIn ? .unknown : r.signedIn ? .items([]) : .needLogin
+            return !r.ok && !r.signedIn ? .unknown : r.signedIn ? .items([], to) : .needLogin
         default:
             return .unknown
         }
@@ -199,14 +204,18 @@ enum SBSchoolCheck {
                          body: google ? "Tap to sign in again in Safari. If Safari remembers you, it only takes a moment." : "Tap to sign in again, so Studyboard keeps your due dates and grades up to date.",
                          school: id, kind: "login")
             SBSchools.noticed(id)
-        case .items(let items):
+        case .items(let items, let until):
             if e.needLogin { SBSchools.markNeedLogin(id, false) }
             let key = seenKey + id, now = Date()
             let had = (UserDefaults.standard.data(forKey: key)).flatMap { try? JSONDecoder().decode(Seen.self, from: $0) }
-            let newWork = items.filter { it in !(had?.items.contains(it.key) ?? true) && (it.due.map { $0 > now } ?? false) }
+            // New only when it's due before the last check's end: later work wasn't asked about then, so it may have been there for weeks
+            // and only now come within the 60 days (an older version's save has no end: nothing is called new that once)
+            let known = had?.to ?? 0
+            let newWork = items.filter { it in !(had?.items.contains(it.key) ?? true) && (it.due.map { $0 > now && $0.timeIntervalSince1970 < known } ?? false) }
             let newGrades = items.filter { it in it.graded && !(had?.graded.contains(it.key) ?? true) }
             let seen = Seen(items: Array(Set((had?.items ?? []) + items.map { $0.key })).suffix(3000).map { $0 },
-                            graded: Array(Set((had?.graded ?? []) + items.filter { $0.graded }.map { $0.key })).suffix(3000).map { $0 })
+                            graded: Array(Set((had?.graded ?? []) + items.filter { $0.graded }.map { $0.key })).suffix(3000).map { $0 },
+                            to: until.timeIntervalSince1970)
             if let d = try? JSONEncoder().encode(seen) { UserDefaults.standard.set(d, forKey: key) }
             // (the first check only learns what's there)
             guard had != nil, e.alerts, !(newWork.isEmpty && newGrades.isEmpty) else { return }

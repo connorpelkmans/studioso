@@ -150,21 +150,40 @@
       // (the check that asked is told no: left waiting, it held every later check, so publishing again showed nothing)
       if (refused() || yearsOld(iso) < 13) { if (then) then(0); closeUnderage(); return false; }
       const b = $("#bdSave"); if (b) b.disabled = true;
-      call("set_birthdate", {p_date: iso}).then(age => { ageKeep("ok"); if (dlg.open) dlg.close(); if (then) setTimeout(() => then(Number(age)), 0); })
-        .catch(e => { if (isUnder13(e)) { if (then) then(0); closeUnderage(); return; } answered = false; if (b) b.disabled = false; $("#bdMsg").textContent = rpcErr(e); });
+      call("set_birthdate", {p_date: iso}).then(age => { ageKeep("ok"); if (shown()) dlg.close(); if (then) setTimeout(() => then(Number(age)), 0); })
+        .catch(e => {
+          if (isUnder13(e)) { if (then) then(0); closeUnderage(); return; }
+          answered = false;
+          if (!shown()) { again(); return; }   // (closed while it was being saved)
+          if (b) b.disabled = false; $("#bdMsg").textContent = rpcErr(e);
+        });
       return false;
     });
-    const form = dlg.querySelector("#ageAsk");
+    const form = dlg.querySelector("#ageAsk"), shown = () => dlg.open && !!form && dlg.contains(form);
     const later = $("#bdLater"); if (later) later.addEventListener("click", () => { answered = true; leave(); });
-    // closed any other way without an answer: signed out too
-    // (if another sheet took its place, it is asked again next time instead)
-    dlg.addEventListener("close", function onClose(){ dlg.removeEventListener("close", onClose); if (!answered && form && dlg.contains(form)) leave(); });
+    // Closed any other way without an answer: signed out too. If another sheet took its place (an invite opening at the same
+    // moment), it is asked again as soon as that one closes: left there, nobody asked until Studyboard was reopened, and
+    // syncing, which waits for the answer, never started
+    const me = (who() || {}).id;
+    dlg.addEventListener("close", function onClose(){
+      if (!answered && dlg.open) return;   // (the event of a sheet that closed just before this one opened)
+      dlg.removeEventListener("close", onClose);
+      if (answered) return;
+      if (form && dlg.contains(form)) leave(); else again();
+    });
+    // (something else may be open by then: wait for that one to close too)
+    let back = false;
+    const again = () => { if (!back) { back = true; setTimeout(reask, 0); } };
+    const reask = () => {
+      if ((who() || {}).id !== me) { if (then) then(0); return; }
+      if (dlg.open) dlg.addEventListener("close", () => setTimeout(reask, 0), {once: true});
+      else askBirthday(then);
+    };
   }
   // Signing out quietly, after unsent changes are given a few seconds to reach the account
   async function leave(){
     try { if (typeof flushOutbox === "function") await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-    try { sbLeave(); } catch (e) {}
-    try { await sb.auth.signOut(); } catch (e) {}
+    try { sbLeave(); await sbBeforeOut(); await sbEndSession(); } catch (e) {}
     try { await wipeDeviceData(); } catch (e) {}
     location.reload();
   }

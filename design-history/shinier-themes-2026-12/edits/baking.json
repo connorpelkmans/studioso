@@ -1,0 +1,82 @@
+{
+"id": "baking",
+"what": "gloss on macarons, piped cream, donuts, eclairs, cherries, croissants, braid, jars, mixer, lamps, cake sides and rolling pin; pale streaks in the display glass",
+"edits": [
+[
+"s * 0.045, -14), T(baking_up(c, 0.6))",
+"s * 0.045, -14), T(baking_up(c, 0.3))"
+],
+[
+"rw * 0.13, ry * 0.2, -14), T(baking_up(c, 0.75))",
+"rw * 0.13, ry * 0.2, -14), T(baking_up(c, 0.28))"
+],
+[
+"r * 0.24, r * 0.17), T('#FFD8D8')",
+"r * 0.24, r * 0.17), T('#EE8C96')"
+],
+[
+"T('#F1C786')",
+"T('#EAB871')"
+],
+[
+"Math.PI * 0.95, 8)), T('#FAD9A0')",
+"Math.PI * 0.95, 8)), T('#F5CB8B')"
+],
+[
+"T(baking_up(c, 0.6)));\n",
+"T(baking_up(c, 0.3)));\n"
+],
+[
+"T(baking_up(c, 0.45)), n1(h * 0.08)",
+"T(baking_up(c, 0.18)), n1(h * 0.07)"
+],
+[
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.4 : 0.9) + '\"'); }\n// a pedestal",
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.16 : 0.34) + '\"'); }\n// a pedestal"
+],
+[
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.3 : 0.62) + '\"'",
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.13 : 0.26) + '\"'"
+],
+[
+"l = T(baking_up(c, 0.45)), v = function",
+"l = T(baking_up(c, 0.2)), v = function"
+],
+[
+"[0.22, T('#FFFFFF')], [0.42, T('#C9C4CC')], [0.8, T('#A39DA8')]",
+"[0.22, T('#F1EEF2')], [0.42, T('#CBC6CE')], [0.8, T('#A9A3AE')]"
+],
+[
+"w * 0.008), T('#F0CDA0')",
+"w * 0.008), T('#E4BA88')"
+],
+[
+"1.5 * u, 1 * u), T('#FFD9D9')",
+"1.5 * u, 1 * u), T('#ED8C96')"
+],
+[
+"b * 0.44, r), T('#F0C182')",
+"b * 0.44, r), T('#E8B26F')"
+],
+[
+"[[0, TT('#F4B4C1')], [0.3, TT(sc)], [1, TT('#B9596F')]]",
+"[[0, TT('#F0A5B5')], [0.3, TT(sc)], [1, TT('#C3647A')]]"
+],
+[
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.18 : 0.4) + '\"'",
+"'#FFFFFF', 'opacity=\"' + (dk ? 0.07 : 0.15) + '\"'"
+],
+[
+"[0, '#FFFFFF', dk ? 0.1 : 0.42], [0.55, '#FFFFFF', dk ? 0.05 : 0.2]",
+"[0, '#FFFFFF', dk ? 0.06 : 0.24], [0.55, '#FFFFFF', dk ? 0.03 : 0.11]"
+],
+[
+"[0.16, TT('#FAC3CF')]",
+"[0.16, TT('#F8B8C6')]"
+],
+[
+"+ PT(dx0 - 36, cY - 17) + 'Z', TT('#FFF4DC')",
+"+ PT(dx0 - 36, cY - 17) + 'Z', TT('#F8E7C6')"
+]
+]
+}

@@ -7,14 +7,9 @@ const HIDDEN_THEMES = [
   "cats", "knitting", "painting", "gardening",
   "onsen", "tidepool", "savanna", "pride", "graduation", "birthday", "mushrooms", "sunflowers", "ramen"
 ];
-const THEME_REGROUP = {
-  volcano: "newscenes", rainforest: "newscenes", geology: "newscenes", nighttrain: "newscenes", campfire: "newscenes",
-  greenhouse: "newscenes", marinebio: "newscenes", aquarium: "newscenes",
-  pottery: "hobby", film: "hobby", culinary: "hobby",
-  diadelosmuertos: "holiday", holi: "holiday", ramadan: "holiday", midautumn: "holiday", xmas: "holiday"
-};
+const THEME_REGROUP = {xmas: "holiday"};
 // Holidays in the order they come round in the year (moving dates placed where they usually fall)
-const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatricks", "easter", "july4", "midautumn", "halloween", "diadelosmuertos", "diwali", "thanksgiving", "hanukkah", "xmas", "newyear"];
+const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatricks", "easter", "pride", "july4", "midautumn", "halloween", "diadelosmuertos", "diwali", "thanksgiving", "hanukkah", "xmas", "newyear"];
 (() => {
   Object.entries(THEME_REGROUP).forEach(([id, g]) => { const s = SKINS.find(x => x.id === id); if (s) s.group = g; });
   (() => { const at = [], hol = []; SKINS.forEach((s, i) => { if (s.group === "holiday") { at.push(i); hol.push(s); } });

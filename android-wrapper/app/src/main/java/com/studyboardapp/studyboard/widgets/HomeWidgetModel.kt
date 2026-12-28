@@ -112,7 +112,7 @@ object HomeWidgetModel {
         for (i in 0 until items.length()) {
             val t = items.optJSONObject(i) ?: continue
             out.add(WTask(str(t, "id"), str(t, "title"), str(t, "course"), hex(str(t, "color"), "#8A94A6"),
-                dueLine(today, str(t, "time"), today, clockOf, tz), false, false, today, str(t, "time"), t.optBoolean("exam")))
+                dueLine(today, str(t, "time"), today, clockOf, tz), t.optBoolean("done"), false, today, str(t, "time"), t.optBoolean("exam")))
         }
         return out
     }
@@ -166,7 +166,11 @@ object HomeWidgetModel {
         }
         if (next == null) open.firstOrNull()?.let { next = WNext(it.id, it.title, it.course, it.color, it.meta) }
         val dayOff = if (fresh) d.optBoolean("dayOff") else (weekDay(d, today)?.optBoolean("off") == true)
+        // what's on the day but not in the list sent (its first 12, or 4 for a day ahead), and how much of that is still to do
+        val more = (if (fresh) d.optInt("more", 0) else weekDay(d, today)?.optInt("more", 0) ?: 0).coerceAtLeast(0)
+        val moreLeft = (more - (if (fresh) d.optInt("moreDone", 0).coerceAtLeast(0) else 0)).coerceAtLeast(0)
         val empty = when {
+            open.isEmpty() && moreLeft > 0 -> "$moreLeft more to do today"
             open.isEmpty() && tasks.isNotEmpty() -> "All done for today"
             open.isEmpty() && dayOff -> "Day off. Enjoy it."
             open.isEmpty() -> "Nothing planned today"
@@ -174,7 +178,6 @@ object HomeWidgetModel {
         }
         // the list under Do This Next: everything else on today's list, open tasks first
         val rest = tasks.filter { it.id != next?.id }.sortedBy { if (it.done) 1 else 0 }
-        val more = if (fresh) d.optInt("more", 0).coerceAtLeast(0) else 0
         return TodayModel(false, if (fresh) str(d, "dateLabel") else "", examOf(d, today, tz), next, rest, more, empty,
             cushion(d.optJSONObject("cushion"), today, tz), hex(d.optJSONObject("theme")?.let { str(it, "accent") }, "#2C55D6"))
     }
@@ -203,6 +206,7 @@ object HomeWidgetModel {
             val items = day.optJSONArray("items") ?: continue
             for (j in 0 until items.length()) {
                 val t = items.optJSONObject(j) ?: continue
+                if (t.optBoolean("done")) continue   // ticked on the Today widget
                 cands.add(WCountdown(str(t, "id"), str(t, "title"), str(t, "course"), hex(str(t, "color"), "#8A94A6"), daysBetween(today, date, tz) ?: continue, null, t.optBoolean("exam"), date))
             }
         }

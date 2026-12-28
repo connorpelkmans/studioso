@@ -10,6 +10,9 @@ eq(X.parseFormat("20 questions, 45 minutes"), {n: 20, minutes: 45, asked: 20}, "
 eq(X.parseFormat("60 questions, 2 hours"), {n: 40, minutes: 80, asked: 60}, "a longer real exam: 40 questions with their share of the time");
 eq(X.parseFormat("1.5 hr"), {n: null, minutes: 90, asked: null}, "only a time");
 eq(X.parseFormat("1 hour 30 min, 30 MCQ"), {n: 30, minutes: 90, asked: 30}, "hours and minutes together");
+eq([X.parseFormat("25 questions, 1h15min").minutes, X.parseFormat("2h30m").minutes, X.parseFormat("2hrs30").minutes, X.parseFormat("1 hr 30").minutes, X.parseFormat("1h30").minutes, X.parseFormat("2 1/2 hours").minutes, X.parseFormat("2½ hours").minutes], [75, 150, 150, 90, 90, 150, 150], "hours and minutes run together, and a half hour");
+eq(X.parseFormat("60 questions, 2h30m"), {n: 40, minutes: 100, asked: 60}, "a longer real exam in 2h30m: its share of the time");
+eq([X.parseFormat("2 hours 40 questions").minutes, X.parseFormat("3 hours, 50 MCQ").minutes, X.parseFormat("1 hour").minutes], [120, 145, 60], "the question count isn't read as minutes");
 eq(X.parseFormat("essays"), {n: null, minutes: null, asked: null}, "nothing to read");
 eq(X.parseFormat(""), {n: null, minutes: null, asked: null}, "empty");
 eq(X.parseFormat("12 questions"), {n: 10, minutes: null, asked: 12}, "the count snaps to one the app offers");

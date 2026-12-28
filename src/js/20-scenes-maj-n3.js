@@ -248,7 +248,7 @@
   /* ---- end of completion animations ---- */
 
   MAJ_THEMES.push({
-    skin: {id: "greenhouse", name: "Greenhouse", group: "ideas", desc: "A Victorian glass greenhouse packed with tropical plants.",
+    skin: {id: "greenhouse", name: "Greenhouse", group: "newscenes", desc: "A Victorian glass greenhouse packed with tropical plants.",
       light: ["#EFF6EF", "rgba(47,125,82,.10)", "#FFFFFF", "#16291F", "#56685C", "#D3E4D8", "#E3EFE6", "#F8FBF8", "#2F7D52", "#4E9A62", "#FFFFFF", "#1F5A3A", "#28553F", "#CFE8D8", "#FFE7A0"],
       dark: ["#0E1C1B", "rgba(242,194,122,.07)", "#152826", "#E8F4EF", "#A2BFB4", "#26403C", "#1C3330", "#10201E", "#F2C27A", "#F6D69E", "#14241F", "#7A6438", "#0E201E", "#CFE6DC", "#6A5428"],
       glow: ["linear-gradient(180deg,#CDE9DA,#EEF7EF 55%,#F7F1E3)", "linear-gradient(180deg,#13252A,#1F3A3C 55%,#3F5A55)"],
@@ -258,7 +258,7 @@
     tag: "A Victorian glass greenhouse packed with palms and monsteras, misting nozzles, hanging baskets and a rare night bloom"
   });
   MAJ_THEMES.push({
-    skin: {id: "pottery", name: "Pottery Studio", group: "ideas", desc: "A sunlit studio with a spinning wheel, shelves of pots and a warm kiln.",
+    skin: {id: "pottery", name: "Pottery Studio", group: "hobby", desc: "A sunlit studio with a spinning wheel, shelves of pots and a warm kiln.",
       light: ["#F8F1EA", "rgba(178,87,46,.10)", "#FFFCF8", "#2E1E16", "#6E5A4E", "#E8D8CA", "#F2E6DA", "#FFFBF7", "#B2572E", "#C9773E", "#FFFFFF", "#7A3A1C", "#723C26", "#F2DCCB", "#FFE0A8"],
       dark: ["#1A1214", "rgba(242,168,106,.08)", "#241A1C", "#F6ECE4", "#C2AEA2", "#3E2E2C", "#2E2224", "#1E1517", "#F2A86A", "#F6C48E", "#24160F", "#8A5A38", "#1E1214", "#EAD6C8", "#6A4A2A"],
       glow: ["linear-gradient(180deg,#EAD7C3,#F6ECE1 55%,#D9B79A)", "linear-gradient(180deg,#221A1E,#3E2C2A 55%,#7A4A34)"],
@@ -268,7 +268,7 @@
     tag: "A sunlit pottery studio with a turning wheel, shelves of drying pots, a glowing brick kiln and a sleepy cat"
   });
   MAJ_THEMES.push({
-    skin: {id: "campfire", name: "Campfire Night", group: "ideas", desc: "A crackling campfire and a tent by a still mountain lake.",
+    skin: {id: "campfire", name: "Campfire Night", group: "newscenes", desc: "A crackling campfire and a tent by a still mountain lake.",
       light: ["#F1F4EE", "rgba(194,88,42,.09)", "#FFFFFF", "#18261F", "#55665C", "#D8E0D6", "#E6ECE2", "#F9FBF7", "#C2582A", "#D9783A", "#FFFFFF", "#7A3416", "#27463C", "#D2E4DA", "#FFE3A0"],
       dark: ["#0E1224", "rgba(245,160,78,.08)", "#171C32", "#F2EEE6", "#B4B2C2", "#2A2F48", "#1F2540", "#11162A", "#F5A04E", "#F8C27A", "#1A1220", "#8A5A2A", "#0E1326", "#D8D4E4", "#6A4A22"],
       glow: ["linear-gradient(180deg,#B5D3E6,#E7EFE7 55%,#CBD8B3)", "linear-gradient(180deg,#10162A,#1E2742 55%,#46352E)"],
@@ -278,7 +278,7 @@
     tag: "A crackling campfire by a still mountain lake, with a glowing tent, toasting marshmallows and a sky full of stars"
   });
   MAJ_THEMES.push({
-    skin: {id: "aquarium", name: "Aquarium Tunnel", group: "ideas", desc: "A glass tunnel through a giant tank, with fish swimming all around.",
+    skin: {id: "aquarium", name: "Aquarium Tunnel", group: "newscenes", desc: "A glass tunnel through a giant tank, with fish swimming all around.",
       light: ["#EAF6FA", "rgba(26,118,168,.10)", "#FFFFFF", "#0E2A3A", "#4A6A7A", "#CBE3EC", "#DDEFF5", "#F6FBFD", "#1A76A8", "#2F9AC2", "#FFFFFF", "#0F4A6E", "#124C6E", "#CDE8F4", "#FFE9A8"],
       dark: ["#06122A", "rgba(111,227,255,.07)", "#0C1C36", "#E6F4FC", "#9CBCD2", "#1B3150", "#132642", "#08162E", "#6FE3FF", "#B4A6FF", "#06142A", "#2A7F9C", "#06142A", "#C6E2F2", "#2A5A66"],
       glow: ["linear-gradient(180deg,#6FC3DF,#A9E0EE 55%,#D7F1F4)", "linear-gradient(180deg,#081A33,#0E2E52 55%,#1E4A6E)"],

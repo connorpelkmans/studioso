@@ -87,6 +87,13 @@ async function stripe(d: Deps, path: string, body: Record<string, unknown>, idem
   return await r.json();
 }
 
+// Is a renewal of this customer's still owed? (No when Stripe can't say: a checkout is never blocked by that.)
+async function paymentOwed(d: Deps, customer: string): Promise<boolean> {
+  const r = await d.fetch(`https://api.stripe.com/v1/subscriptions?${new URLSearchParams({ customer, status: "past_due", limit: "1" })}`, { headers: { Authorization: `Bearer ${d.env("STRIPE_SECRET_KEY")}` } }).catch(() => null);
+  const list = r && r.ok ? await r.json().catch(() => null) : null;
+  return Array.isArray(list?.data) && list.data.length > 0;
+}
+
 // Has this email address had a free trial before, on an account that was deleted since
 export async function trialUsed(d: Deps, h: Record<string, string>, email: string): Promise<boolean> {
   const r = await d.fetch(`${base(d)}/rest/v1/rpc/studyboard_trial_used`, { method: "POST", headers: h, body: JSON.stringify({ p_email: email }) });
@@ -207,6 +214,10 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     if (ent && ent.plan === "lifetime") return json({ error: "already_subscribed", message: "You already have Studyboard Pro for good." }, 409, cors);
 
     const customer = await customerFor();
+    // The renewal's payment failed, so Pro has stopped, but Stripe is still trying the card: buying again would pay twice
+    if (ent && ent.plan === "pro" && ent.source === "stripe" && ent.will_renew && await paymentOwed(d, customer)) {
+      return json({ error: "already_subscribed", message: "The last payment for your plan didn't go through. Choose Manage billing on your account page to update your card, and Pro comes back on." }, 409, cors);
+    }
 
     // A free trial only for accounts that never had one
     let hadTrial = !!(ent && (ent.trial_until || ent.external_id || ent.source === "stripe"));

@@ -221,6 +221,10 @@ const DB = (page, f) => page.evaluate(f);
     await page.evaluate(() => document.body.classList.remove("sb-printing"));
     await page.click('#gxOver [data-act="gx-tpl-save"]'); await page.waitForTimeout(300);
     ok(await page.evaluate(() => (JSON.parse(localStorage.getItem("coursework:v2") || "{}").settings || {}).grpTemplates.length === 1), "the project is saved as a template in my settings");
+    // A Pro feature turned off in Edit can be turned on again
+    await DB(page, () => { window.__DB.study_groups[0].hidden_features = ["split"]; }); await openGroup(page);
+    await click(page, "grp-edit"); await page.waitForSelector("#dlg .grp-feats"); await page.check("#dlg input[name=feat][value=split]"); await page.click("#grpSave"); await page.waitForTimeout(500);
+    ok(await DB(page, () => window.__DB.study_groups[0].hidden_features.length) === 0, "a Pro feature that was turned off can be turned back on in Edit");
     ok(!errs.length, "no errors in the project: " + errs.join(" | "));
     await page.context().close();
 
@@ -271,6 +275,8 @@ const DB = (page, f) => page.evaluate(f);
     ok(await page.locator('#gxFind [data-act="gx-ft"]').count() === 1, "a free group still has Find a Time (it's free)");
     await page.click('#gxFind [data-act="gx-ft"]'); await page.waitForTimeout(400);
     ok(await page.evaluate(() => !!document.querySelector("#dlg[open]") && !document.querySelector("#dlg .plan-sheet")), "Find a Time opens in a free group, with no Pro sheet");
+    await page.click('#dlg [data-act="gx-ft-mine"]'); await page.waitForSelector("#dlg #pfGrid"); await page.click("#pfAuto"); await page.click("#pfSave"); await page.waitForTimeout(500);
+    ok(await DB(page, () => window.__DB.group_items.filter(i => i.kind === "avail").length) === 1 && /1 of 3 members shared/.test(await txt(page, "#dlg")), "and my free times are really shared there");
     await page.evaluate(() => { const d = document.querySelector("#dlg"); if (d.open) d.close(); }); await page.waitForTimeout(200);
     await tab(page, "members");
     ok(/A member with Studyboard Pro can make this a Pro group/.test(await txt(page, "#gxPro")), "Members explains Pro groups, once");

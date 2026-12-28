@@ -1,0 +1,1 @@
+  DESIGN.olive = {body: "#59601c", fn: "#474d14", md: "#505618", nm: "#fafbee", op: "#dde2a6", dl: "#e3a72f", eq: "#2c300a", sh: "#dde2a6", lcd: "#f7f8e4", frame: "#23260a", alt: "#e8ecbe", brand: "#fafbee", brand2: "#e6eaa8"};

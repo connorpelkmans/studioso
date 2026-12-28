@@ -1,0 +1,10 @@
+{
+"id": "aquarium",
+"what": "long soft reflections in the glass tunnel",
+"edits": [
+[
+"wh, 'opacity=\"' + (dk ? 0.12 : 0.34) + '\"'); });",
+"wh, 'opacity=\"' + (dk ? 0.08 : 0.2) + '\"'); });"
+]
+]
+}

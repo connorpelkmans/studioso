@@ -394,6 +394,8 @@
   }
   // a slide got through in well under its time (skipped ones, and ones planned for only a few seconds, aren't called rushed)
   const rushed = (ms, b) => ms > 0 && b >= 20000 && ms < b * 0.6;
+  // where a moment of the run is in the recording that plays: a skipped video put its length on the run's clock, not in the recording
+  const heardAt = (run, t) => (run.vskip || []).reduce((a, [, ms, at]) => Number.isFinite(at) && t > at ? a - Math.min(ms, t - at) : a, t);
   /*REHEARSE-END*/
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
@@ -732,9 +734,9 @@
         ${fire("pr-card-badge", p).filter(Boolean).join("")}
         <span class="rv-stamp pr-stamp${best == null ? " new" : good ? " good" : ""}" aria-hidden="true">${stamp}</span>
       </button>
-      <div class="rv-foot rv-foot-bar">
+      <div class="rv-foot rv-foot-bar">${rvLine(`data-act="pr-open" data-id="${esc(p.id)}"`, esc(c ? courseLabel(c) : "General"), `${p.slides} slide${p.slides === 1 ? "" : "s"}`, nm)}${rvDots(nm)}
         <div class="rv-row"><span class="mini rv-sub">${meta}${runs.length ? ` · ${runs.length} run${runs.length === 1 ? "" : "s"}` : ""}</span>
-        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
+        <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="pr-del" data-id="${esc(p.id)}" aria-label="Delete ${nm}" data-menu="Delete" title="Delete">${IC.trash}</button>${runs.length ? `<button class="icon-btn rv-ib" data-act="pr-hist" data-id="${esc(p.id)}" aria-label="History of ${nm}" data-menu="History" title="History">${IC.history}</button>` : ""}<button class="btn small primary rv-go" data-act="pr-practice" data-id="${esc(p.id)}">Rehearse</button></div></div></div>
     </article>`;
   }
   // the card's strip: one piece per slide, as long as its target; coloured by how the last full run went on it
@@ -851,6 +853,16 @@
     if (sel && state.tasks[sel] && !list.includes(state.tasks[sel])) list.unshift(state.tasks[sel]);
     return list.map(t => `<option value="${esc(t.id)}" ${t.id === sel ? "selected" : ""}>${esc(t.title)} · ${esc(fmtShort(t.due))}</option>`).join("");
   }
+  // what a presentation keeps about its slides besides the file: clicks (steps, from a PowerPoint it was made from), a PDF's build-up
+  // pages put together as one slide each (pages), and the videos. x: {steps, vids} read from that PowerPoint, if any
+  async function deckParts(deck, x){
+    const steps = x && Array.isArray(x.steps) && x.steps.length === deck.n && x.steps.some(Boolean) ? x.steps : null;
+    const pages = deck.kind === "pdf" && !steps ? await pdfBuilds(deck).catch(() => null) : null;
+    if (pages) applyPages(deck, pages);
+    let vids = {}; try { vids = await findVideos(deck); } catch (e) {}
+    if (x && x.vids && Object.keys(x.vids).length && !Object.keys(vids).length) vids = x.vids;
+    return {steps, pages, vids};
+  }
   async function useBytes(bytes, name, extra){
     const A = ADD; if (!A) return;
     const kind = isPdf(bytes) ? "pdf" : kindOfName(name) || "pptx";
@@ -860,13 +872,8 @@
       if (ADD !== A) { releaseDeck(deck); return; }
       if (A.deck) releaseDeck(A.deck);
       // a PDF with each step of a build on its own page: practiced as one slide with steps
-      const steps = extra && Array.isArray(extra.steps) && extra.steps.length === deck.n && extra.steps.some(Boolean) ? extra.steps : null;
-      const pages = kind === "pdf" && !steps ? await pdfBuilds(deck).catch(() => null) : null;
-      if (pages) applyPages(deck, pages);
-      if (ADD !== A) { releaseDeck(deck); return; }
       A.busy = "Looking for animations and videos…"; drawNew();
-      let vids = {}; try { vids = await findVideos(deck); } catch (e) {}
-      if (extra && extra.vids && Object.keys(extra.vids).length && !Object.keys(vids).length) vids = extra.vids;
+      const {steps, pages, vids} = await deckParts(deck, extra);
       if (ADD !== A) { releaseDeck(deck); return; }
       const texts = await textsOf(deck);
       Object.assign(A, {bytes, kind, name, deck, busy: "", target: A.target || deck.n * 60, title: A.title || String(name).replace(/\.[a-z0-9]+$/i, ""), first: titleOf(texts[0]), converted: false, notesArr: null, plain: 0}, extra || {}, {steps, pages, vids});
@@ -890,11 +897,7 @@
   }
   // the speaker notes of a PowerPoint, slide by slide (for a PDF made from it)
   async function pptxNotes(bytes){
-    try { const files = await unzipText(bytes, n => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(n) || n === "ppt/slides/_rels/x");
-      const num = n => Number((n.match(/(\d+)\.xml$/) || [0, 0])[1]);
-      const slides = Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b));
-      return slides.map(n => { const nt = files["ppt/notesSlides/notesSlide" + num(n) + ".xml"]; return nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""; });
-    } catch (e) { return []; }
+    try { return (await pptxSlides(bytes)).map(s => s.notes); } catch (e) { return []; }
   }
   const GAPI = "https://www.googleapis.com/drive/v3/files/";
   const GEXPORT = (id, mime) => `${GAPI}${encodeURIComponent(id)}/export?mimeType=${encodeURIComponent(mime)}`;
@@ -1087,17 +1090,32 @@
   }
   window.addEventListener("focus", () => { const A = ADD; if (A && A.canva && A.canva.wait && A.canva.state !== "on") canvaStatus(A); });
 
+  // the same (deckParts) for new slides of a presentation there already, keeping what the student set: build-up pages shown one by one,
+  // a length typed in for a video, videos added by hand. src: what Google Slides or Canva sent (null: a file)
+  async function partsAgain(p, d, src, keepAdded){
+    const x = await deckParts(d, src), pagesAuto = x.pages, apart = !!x.pages && !p.pages && (!!p.pagesAuto || d.np === p.slides), vids = {};
+    const list = o => [].concat(...Object.keys(o || {}).map(k => vidsOf({vids: o}, k).map(v => ({i: Number(k), v})))), old = list(p.vids), now = list(x.vids);
+    if (apart) { now.forEach(o => { if (o.v.pg == null) o.v.pg = d.pg[o.i] || 0; o.i = o.v.pg; }); clearPages(d); }
+    const place = o => { if (o.i < d.n) (vids[o.i] = vids[o.i] || []).push(o.v); }, key = v => [v.url || "", v.url ? "" : v.name || "", v.url ? "" : v.spid || ""].join("|");
+    now.forEach(o => { const k = old.findIndex(q => q.v.kind !== "manual" && key(q.v) === key(o.v)), was = k >= 0 ? old.splice(k, 1)[0].v : null; if (was) o.v = Object.assign({}, o.v, {id: was.id, dur: o.v.dur > 0 ? o.v.dur : Number(was.dur) || 0}); place(o); });
+    // the PowerPoint copy with the videos didn't come this time: they stay as they were
+    if (src && !src.vids && !now.length) old.forEach(place);
+    else if (keepAdded || d.n === p.slides) old.filter(o => o.v.kind === "manual").forEach(place);
+    return {steps: x.steps, pages: apart ? null : x.pages, pagesAuto, vids};
+  }
   async function refreshGoogle(p, from){
     const S = STG; if (!S) return;
     const cv = from === "canva", nm = cv ? "Canva" : "Google Slides";
     S.note = `Getting the latest from ${nm}…`; paintReady();
     try {
-      const g = cv ? await canvaDeck(p.cid) : await googleDeck(p.gid), d = await openDeck(g.bytes, "pdf", g.notes);
+      const g = cv ? await canvaDeck(p.cid) : await googleDeck(p.gid), d = await openDeck(g.bytes, "pdf", g.notes), x = await partsAgain(p, d, g, true);
       await put("deck:" + p.id, g.bytes);
-      dropDeck(); d.id = p.id; DECK = d;
       if (d.n !== p.slides) { p.custom = null; if (p.group) splitEvenlyN(p, d.n); }
-      Object.assign(p, {kind: "pdf", notesArr: g.notes, slides: d.n, steps: g.steps || null, updated: Date.now()}); save();
-      if (STG === S) { S.d = d; S.note = `Up to date with ${nm}.`; S.i = 0; S.k = 0; S.sec = null; plan(S); stageBuild(); }
+      Object.assign(p, {kind: "pdf", notesArr: g.notes, slides: d.n, updated: Date.now()}, x); save();
+      if (DECK && DECK.id === p.id) dropDeck();
+      if (STG !== S) { releaseDeck(d); return; }
+      dropDeck(); d.id = p.id; DECK = d;
+      { S.d = d; S.note = `Up to date with ${nm}.`; S.i = 0; S.k = 0; S.sec = null; plan(S); stageBuild(); }
     } catch (e) { if (STG === S) { S.note = String((e && e.message) || `Couldn't reach ${nm}.`).slice(0, 200); paintReady(); } }
   }
   const splitEvenlyN = (p, n) => { p.slides = n; splitEvenly(p); };
@@ -1140,10 +1158,11 @@
     return "same";
   }
   async function putDeck(p, u8, kind, d){
+    const x = await partsAgain(p, d, null, false);
     try { await put("deck:" + p.id, u8); } catch (e) { toast("There isn't room on this device for these slides.", null, null, {error: true}); releaseDeck(d); return; }
     if (d.n !== p.slides) { p.custom = null; if (p.group) splitEvenlyN(p, d.n); else { p.slides = d.n; p.split = "even"; } }
     if (p.source === "plain") p.source = "upload";
-    Object.assign(p, {kind, notesArr: null, slides: d.n, steps: null, pages: null, pagesAuto: null, vids: {}, updated: Date.now(), versions: (Array.isArray(p.versions) ? p.versions : []).concat([{at: Date.now()}]).slice(-20)});
+    Object.assign(p, {kind, notesArr: null, slides: d.n}, x, {updated: Date.now(), versions: (Array.isArray(p.versions) ? p.versions : []).concat([{at: Date.now()}]).slice(-20)});
     save();
     const S = STG;
     if (S && S.p === p) { dropDeck(); d.id = p.id; DECK = d; S.d = d; S.note = `New version of the slides: ${verDay({at: Date.now()})}. Your runs are kept.`; S.i = 0; S.k = 0; S.sec = null; plan(S); stageBuild(); }
@@ -1635,7 +1654,7 @@
     const v = vidsOf(S.p, S.i)[j]; if (!v) return;
     const pl = S.vp && S.vp.id === v.id ? S.vp : null, dur = Number(v.dur) || (pl && Number.isFinite(pl.v.duration) ? pl.v.duration : 0);
     const ms = Math.max(0, Math.round((dur - (pl ? pl.v.currentTime || 0 : 0)) * 1000)); if (pl) vStop(S);
-    S.acc += ms; S.vskip.push([S.i, ms]); S.vdone[v.id] = "skip";
+    const at = Math.round(clockMs(S)); S.acc += ms; S.vskip.push([S.i, ms, at]); S.vdone[v.id] = "skip";
     const live = S.el.querySelector("#prLive"); if (live) live.textContent = `Skipped the video: ${fmt(ms)} added`;
     overlayPaint(S); paint(); remoteSend(); if (S.lv) liveSend(S, true);
   }
@@ -1819,6 +1838,8 @@
       return;
     }
     if (!S.started || clockMs(S) < 2000) { liveEnd(S, null); stageClose(); return; }
+    // pressed twice (a clicker's double press): the run is being saved already
+    if (S.ending) return; S.ending = true;
     if (S.running) { S.acc = clockMs(S); S.running = false; }
     if (S.open) { S.seg.push({i: S.open.i, a: S.open.a, b: S.acc}); S.open = null; }
     if (S.qa) { const g = S.qa.seg[S.qa.seg.length - 1]; if (g.b == null) g.b = S.acc; }
@@ -2176,7 +2197,7 @@
   }
   // a shared recording counts time from the start of the rehearsal; this run's own times from when this device began recording
   const clipWho = (R, id) => { const sp = R.run.sp && R.run.sp.sp.find(x => x.id === id); return sp ? sp.name.split(" ")[0] : id && id === R.run.ledId && R.run.ledBy ? R.run.ledBy.split(" ")[0] : "the leader"; };
-  const clipShift = R => !R.clip ? 0 : R.clip === R.own ? -(Number(R.run.aOff) || 0) : (Number(R.run.recOff) || 0) - R.clip.off;
+  const clipAt = R => { const from = !R.clip ? 0 : R.clip === R.own ? Number(R.run.aOff) || 0 : R.clip.off - (Number(R.run.recOff) || 0), f0 = heardAt(R.run, from); return t => Math.max(0, heardAt(R.run, t) - f0); };
   // what was said on a slide: from its speaker's transcript when their recording is the one playing
   function saidFor(R, i){
     const own = wordsIn(R.run, segsOf(R.run, i)).map(x => x.s).join(" ");
@@ -2567,7 +2588,7 @@
     paintAudio();
   }
   // what's playing: the selected slide's stretch of the run (every visit to it), or one Q&A answer
-  const playSegs = R => { const d = clipShift(R); if (R.qi >= 0) return R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, Math.max(0, x[1] + d), Math.max(0, x[2] + d)]); return segsOf(R.run, R.i).map(g => [g[0], Math.max(0, g[1] + d), Math.max(0, g[2] + d)]); };
+  const playSegs = R => { const at = clipAt(R); if (R.qi >= 0) return R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, at(x[1]), at(x[2])]); return segsOf(R.run, R.i).map(g => [g[0], at(g[1]), at(g[2])]); };
   const playLen = R => playSegs(R).reduce((a, g) => a + (g[2] - g[1]), 0) || 1;
   function slidePos(R){ const segs = playSegs(R); if (!R.audio) return 0; const ct = R.audio.currentTime * 1000; let pos = 0; for (const g of segs) { if (ct >= g[2]) pos += g[2] - g[1]; else { if (ct > g[1]) pos += ct - g[1]; break; } } return pos; }
   function audioTick(){
@@ -2748,7 +2769,7 @@
     const today = todayISO(), f = from && state.tasks[from];
     const s = f && f.rehFor === t.id && f.status !== "done" ? f : tasksArr().filter(x => x.rehFor === t.id && x.status !== "done" && x.due && x.due <= today).sort((a, b) => a.due.localeCompare(b.due))[0];
     if (!s) return;
-    applyChanges([{kind: "task", id: s.id, after: Object.assign(clone(s), {status: "done", doneAt: Date.now(), pct: 100, order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
+    applyChanges([{kind: "task", id: s.id, after: Object.assign(setTaskStatus(clone(s), "done"), {order: nextOrder("done")})}], `Rehearsal done: ${t.title}`);
   }
 
   /* ---------- deleting ---------- */

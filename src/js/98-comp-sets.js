@@ -622,7 +622,7 @@ function COMP_SET_ITEMS(K){
       return `${bridge(g, 2.6, 1.2, "#7ED19B")}${pair(g, () => `${[0, 1, 2, 3, 4, 5, 6].map(i => { const a = -Math.PI / 2 + i * 2 * Math.PI / 7; return `<ellipse cx="${f(R * 1.08 * Math.cos(a))}" cy="${f(R * 1.08 * Math.sin(a))}" rx="${f(R * .42)}" ry="${f(R * .3)}" transform="rotate(${f(a * 180 / Math.PI)} ${f(R * 1.08 * Math.cos(a))} ${f(R * 1.08 * Math.sin(a))})" ${WF} ${OUT(1)}/>`; }).join("")}<circle r="${f(R)}" fill="#FFF8FC" fill-opacity=".22" stroke="${INK}" stroke-width="2.6"/><circle r="${f(R)}" fill="none" stroke="#7ED19B" stroke-width="1"/>${shine(R)}`)}`; }},
     // Tide: scalloped sea-glass lenses
     {id: "set-seaglass", name: "Sea-Glass Lenses", def: "#4FC9C0", art: g => {
-      const R = g.R * .98, sc = r => { let p = ""; for (let i = 0; i <= 12; i++) { const a = i * Math.PI / 6, q = i % 2 ? r * .9 : r * 1.06; p += (i ? "L" : "M") + f(q * Math.cos(a)) + " " + f(q * Math.sin(a)); } return p + "Z"; };
+      const R = g.R * .98, sc = r => { const n = 9, b = f(r * Math.sin(Math.PI / n) * 1.06); let p = ""; for (let i = 0; i <= n; i++) { const a = (i / n * 2 - .5) * Math.PI; p += (i ? `A${b} ${b} 0 0 1 ` : "M") + f(r * .94 * Math.cos(a)) + " " + f(r * .94 * Math.sin(a)); } return p + "Z"; };
       return `${bridge(g, 2.4, 1.3, "#F2E6D2")}${temples(g, 1.2, "#F2E6D2")}${pair(g, () => `<path d="${sc(R)}" ${WF} fill-opacity=".42" stroke="${INK}" stroke-width="3.2" stroke-linejoin="round"/><path d="${sc(R)}" fill="none" stroke="#F2E6D2" stroke-width="1.2" stroke-linejoin="round"/>${shine(R)}<circle cx="${f(R * .4)}" cy="${f(R * .45)}" r="${f(R * .12)}" fill="#fff" opacity=".7"/>`)}`; }},
     // Paladin: a gold glass half-visor edged in steel
     {id: "set-dawnvisor", name: "Dawnlight Visor", def: "#F5C542", art: g => {
@@ -670,8 +670,10 @@ function COMP_SET_ITEMS(K){
     // Tide: a strand of kelp, pearls and a scallop shell
     {id: "set-kelpstrand", name: "Kelp Pearls", def: "#3E9A6B", anim: true, icon: [-10, .85], art: hw => {
       const pts = along(hw, -1, 5.6, Math.max(7, Math.round(hw / 3)), .82);
-      let w = ""; for (let x = -hw * .86; x <= hw * .86; x += 2.4) { const y = ny(hw, -1, 5.6, x); w += `${x === -hw * .86 ? "M" : "L"}${f(x)} ${f(+y + Math.sin(x * 1.3) * 1.1)}`; }
-      return `${line2(w, 1.6, WS("#3E9A6B"))}${pts.filter((p, i) => i % 2).map(([x, y]) => pearl(x, f(+y + .4), 1.3)).join("")}<g transform="translate(0 ${ny(hw, -1, 5.6, 0)})">${A("swing", `<path d="M-5 3Q-5 9 0 10.6Q5 9 5 3Q0 1 -5 3Z" fill="#FFD3C4" ${OUT(1.3)}/><path d="M0 2.4V10M-2.6 3L-1.4 9.6M2.6 3L1.4 9.6" stroke="#E89A86" stroke-width=".7"/><path d="M-1.4 1.4H1.4V3H-1.4Z" fill="#FFD3C4" ${OUT(.8)}/>`, "animation-duration:2.2s")}</g>`; }},
+      let w = ""; for (let i = 0; i <= 24; i++) { const x = (i / 12 - 1) * hw * .86, y = ny(hw, -1, 5.6, x); w += `${i ? "L" : "M"}${f(x)} ${f(+y + Math.sin(i * .9) * .5)}`; }
+      // (small kelp blades hang from the strand, longest near the middle)
+      const leaf = pts.filter((p, i) => i % 2 === 0 && Math.abs(p[0]) > 4).map(([x, y]) => `<path transform="translate(${x} ${f(+y + .6)}) rotate(${x < 0 ? 16 : -16})" d="M0 0C2.2 1.6 2 4.4 0 6.6C-2 4.4 -2.2 1.6 0 0Z" ${WF} ${OUT(1.1)}/>`).join("");
+      return `${leaf}${line2(w, 1.6, WS("#3E9A6B"))}${pts.filter((p, i) => i % 2).map(([x, y]) => pearl(x, f(+y + .4), 1.3)).join("")}<g transform="translate(0 ${ny(hw, -1, 5.6, 0)})">${A("swing", `<path d="M-5 3Q-5 9 0 10.6Q5 9 5 3Q0 1 -5 3Z" fill="#FFD3C4" ${OUT(1.3)}/><path d="M0 2.4V10M-2.6 3L-1.4 9.6M2.6 3L1.4 9.6" stroke="#E89A86" stroke-width=".7"/><path d="M-1.4 1.4H1.4V3H-1.4Z" fill="#FFD3C4" ${OUT(.8)}/>`, "animation-duration:2.2s")}</g>`; }},
     // Paladin: a chainmail collar of rings, a gold-trimmed edge
     {id: "set-chaincoif", name: "Chainmail Collar", def: "#B9C0CC", icon: [-8, .85], art: hw => {
       const d = bandD(hw, -4.6, 3, 5.4, 3.6);

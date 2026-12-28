@@ -197,6 +197,21 @@ function friendsInit(o){
     await page.waitForSelector("dialog[open] .fs-in", {timeout: 4000}); await page.click("#fsYes");
     await page.waitForFunction(() => /couldn't be downloaded/.test((document.querySelector("#toastMsg") || {}).textContent || ""), null, {timeout: 6000});
     ok(await page.evaluate(() => Object.keys(window.__sbBreakdown.state().files).length) === n0 && /Try Again/.test(await page.textContent("#toast")), "a missing recording adds nothing and offers Try Again");
+    // it was handed over once, so it's kept on this device until it's saved: closing Studyboard doesn't lose it
+    const inboxHas = async t => { await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); return SBFSHARE.inbox(); }); await page.waitForTimeout(400); return (await page.textContent("dialog[open]")).includes(t); };
+    ok(await inboxHas("Gone"), "it's back in Sent to You, though the server has handed it over");
+    await page.reload(); await page.waitForTimeout(1200);
+    // (the stand-in server has it waiting again after a reload: say it was taken, as the real one would)
+    await page.evaluate(async () => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.__FS.taken.push("s5", "s6"); const db = await new Promise(res => { const q = indexedDB.open("studioso-fs"); q.onsuccess = () => res(q.result); }), st = db.transaction("h", "readwrite").objectStore("h");
+      await new Promise(res => { const g = st.get("fsKept:u3"); g.onsuccess = () => { window.__kept = g.result.map(x => x.r.id); g.result.forEach(x => { x.at -= 4 * 60000; if (x.r.id === "s6") x.res.data.audio.path = "u2/rec-week3.webm"; }); const p = st.put(g.result, "fsKept:u3"); p.onsuccess = res; }; }); db.close(); });
+    ok((await page.evaluate(() => window.__kept.join())) === "s6", "only the one that wasn't saved is kept: " + await page.evaluate(() => window.__kept.join()));
+    await page.evaluate(() => SBFSHARE.check()); await page.waitForTimeout(500);
+    ok(/“Gone” from Sam wasn't saved yet/.test(await page.evaluate(() => (document.querySelector("#toastMsg") || {}).textContent || "")), "after a restart it says what's left to save");
+    ok(await inboxHas("Gone"), "... and lists it in Sent to You");
+    await page.click('dialog[open] .fs-open[data-id="s6"]'); await page.waitForSelector("dialog[open] .fs-in");
+    ok(/it stopped before your copy was saved/.test(await page.textContent("dialog[open]")), "it says why it's there");
+    await page.click("#fsYes"); await page.waitForFunction(() => Object.values(window.__sbBreakdown.state().files).some(f => f.name === "Gone" && f.folderId === "lectures"), null, {timeout: 8000}); await page.waitForTimeout(300);
+    ok(!(await inboxHas("Gone")) && await page.evaluate(() => Object.values(window.__sbBreakdown.state().files).filter(f => f.name === "Gone" && f.folderId === "lectures").length === 1), "Add finishes it, once, and it leaves Sent to You");
     ok(!errs.length, "no page errors (receiving a class): " + errs.join(" | "));
     await ctx.close();
   } finally { await browser.close(); }

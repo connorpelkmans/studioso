@@ -1,0 +1,30 @@
+{
+"id": "diadelosmuertos",
+"what": "fruit and bread, pink light strokes on the cockscomb, white streak and light band on the candle glasses",
+"edits": [
+[
+"M(mix(v[2], '#FFFFFF', 0.45))]",
+"M(mix(v[2], '#FFFFFF', 0.2))]"
+],
+[
+"[[0, M('#F7C878')], [0.5, M('#DE9444')]",
+"[[0, M('#EBAF60')], [0.5, M('#DE9444')]"
+],
+[
+"M('#F4BE6C'), n1(r * 0.08)",
+"M('#E6A656'), n1(r * 0.08)"
+],
+[
+"mc[2][2], n1(r * 0.16)); });",
+"mix(mc[2][1], mc[2][2], 0.45), n1(r * 0.16)); });"
+],
+[
+"[0.3, g2(mix(c, '#FFFFFF', 0.34))]",
+"[0.3, g2(mix(c, '#FFFFFF', 0.18))]"
+],
+[
+"n1(y - 4 * k), '#FFFFFF', n1(0.9 * k), 'opacity=\"0.7\"'); cand.push",
+"n1(y - 4 * k), '#FFFFFF', n1(0.8 * k), 'opacity=\"0.42\"'); cand.push"
+]
+]
+}

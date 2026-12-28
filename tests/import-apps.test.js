@@ -24,6 +24,10 @@ eq(IA.clozeCard("{{c1::Paris}} is in {{c2::France::country}}", 1), {front: "____
 eq(IA.clozeCard("{{c1::Paris}} is in {{c2::France::country}}", 2), {front: "Paris is in _____ (country)", back: "France"}, "cloze 2 with its hint");
 eq(IA.clozeCard("{{c1::a}} and {{c1::b}}", 1), {front: "_____ and _____", back: "a, b"}, "two blanks of the same number");
 ok(IA.clozeCard("{{c1::a}}", 3) === null, "a cloze number that isn't there");
+{ const t = "The {{c1::mito{{c2::chondria}}::organelle}} is big";
+  eq(IA.clozeCard(t, 1), {front: "The _____ (organelle) is big", back: "mitochondria"}, "a cloze with another inside it");
+  eq(IA.clozeCard(t, 2), {front: "The mito_____ is big", back: "chondria"}, "the inside one");
+  eq(IA.clozeCard("a {{c1::b}} {{c2::c", 1), {front: "a _____ {{c2::c", back: "b"}, "one that's never closed is left as text"); }
 ok(IA.pbKind(new Uint8Array([8, 1, 26, 2, 97, 98])) === 1 && IA.pbKind(new Uint8Array([26, 2, 97, 98])) === 0 && IA.pbKind(null) === 0, "note type kind from protobuf");
 
 // zstd frames (newer Anki)
@@ -146,18 +150,22 @@ eq([d("2026-10-22"), d("Oct 22 2026"), d("22 Oct 2026"), d("October 22, 2026 5:3
   ["2026-10-22", "2026-10-22", "2026-10-22", "2026-10-22 17:30", "2027-10-02", "2026-10-25", T, "2026-10-22 09:00"], "concrete dates");
 eq([d("every monday"), d("every wed"), d("every day"), d("every 3 months starting Nov 3"), d("10/30/2026"), d("someday"), d("Feb 30 2026")],
   ["2026-10-26", "2026-10-21", T, "2026-11-03", "2026-10-30", "", ""], "recurring dates keep the next date; nonsense gives none");
+eq([d("every month"), d("monthly"), d("every 3 months"), d("every tues"), d("Thursday"), d("every sat")], ["", "", "", "2026-10-27", "2026-10-22", "2026-10-24"], "a month isn't a Monday");
+eq([d("25/12/2026"), d("05/12/2026"), d("31/31/2026")], ["2026-12-25", "2026-05-12", ""], "a day-first date that can't be month-first is read");
 
 // Todoist
 const td = IA.todoist([
   "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG",
   "section,Readings,,1,1,,,,,,,,,",
-  "task,Read **chapter 4**,Pages 80-120,4,1,Me,,Oct 22 2026,en,,,,,",
+  "task,Read **chapter 4**,Pages 80-120,1,1,Me,,Oct 22 2026,en,,,,,",
   "task,Take notes,,1,2,Me,,,,,,,,",
   "note,Bring the textbook,,,,,,,,,,,,",
-  "task,[Lab report](https://example.com/lab),,3,1,Me,,every monday,en,,,,2026-10-30,en",
+  "task,[Lab report](https://example.com/lab),,2,1,Me,,every monday,en,,,,2026-10-30,en",
   "",
-  "task,Someday task,,1,1,Me,,,,,,,,",
+  "task,Someday task,,4,1,Me,,,,,,,,",
 ].join("\n"), "BIO 101 [2203306141].csv", T);
+// in the CSV 1 is p1 (the highest) and 4 is a task with no flag
+eq(td.tasks.map(x => x.priority), ["urgent", "high", "med"], "Todoist priorities: p1 is Urgent, p2 High, no flag is Medium");
 ok(td.name === "BIO 101" && td.tasks.length === 3 && td.steps === 1, "project name and tasks: " + JSON.stringify(td.name));
 eq(td.tasks[0], {title: "Read chapter 4", notes: "Pages 80-120\n\nSection: Readings\n\nBring the textbook", priority: "urgent", due: "2026-10-22", start: "", time: "", checklist: ["Take notes"], labels: []}, "a task with its section, sub-task and comment");
 const td2 = IA.todoist([

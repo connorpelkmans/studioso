@@ -85,7 +85,7 @@ window.SBCARDS = (() => {
     list.forEach(c => { const id = uid(); ids.push(id); nd.cards.push({id, front: c.front, back: c.back, box: 0, due: "", seen: 0, right: 0, wrong: 0}); });
     nd.updated = Date.now(); saveDeck(nd, list.length === 1 ? `Card added to ${deck.name}` : `${list.length} cards added to ${deck.name}`); return ids;
   }
-  const dupOf = (deck, front) => { const f = low(front).replace(/^(what|who) (is|are|does|do)\s+(the\s+|an?\s+)?|[?.!]/g, "").trim(); return f.length >= 3 ? (deck.cards || []).find(c => low(c.front).includes(f) || (f.split(/\s+/).length === 1 && low(c.front + " " + c.back).match(new RegExp(`\\b${f}\\b`)))) : null; };
+  const dupOf = (deck, front) => { const f = low(front).replace(/^(what|who) (is|are|does|do)\s+(the\s+|an?\s+)?|[?.!]/g, "").trim(); return f.length >= 3 ? (deck.cards || []).find(c => low(c.front).includes(f) || (f.split(/\s+/).length === 1 && new RegExp(`(?<!\\w)${f.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?!\\w)`).test(low(c.front + " " + c.back)))) : null; };
   const deckList = () => decks().map(d => d.name).join(", ");
 
   // the message about a card: a result, or null when it isn't one. last: the card or deck the chat was just about
@@ -110,10 +110,19 @@ window.SBCARDS = (() => {
     if (L.ask && !/^\s*(no|nah|never ?mind|cancel|skip|stop)\b/.test(s) && !(!CARD.test(s) && /^\s*(?:please\s+|(?:can|could|would) you\s+)?(?:create|make|start|add|delete|remove|move|set|open|go|take|show|what|how|when|why|who|is|are|do|does|did|mark|change|rename|should|can|could|will|would|where|let'?s|lets|thanks|thank|ok|okay|lol|haha)\b/.test(s) && !/^\s*(?:use|put it in)\b/.test(s)) && !(!CARD.test(s) && /\?\s*$/.test(s) && !/\//.test(s))) {
       const dk = L.ask === "deck" ? (deckIn(q) || (/\b(the )?(first|1st)\b/.test(s) ? decks()[0] : /\b(the )?(second|2nd)\b/.test(s) ? decks()[1] : null)) : lastDeck;
       if (L.ask === "deck" && !dk) { const mn = clean(q.replace(/^(use|in|put it in|the)\s+/i, "")); return sayIt(`You don't have a deck called "${mn}". Your decks: ${deckList()}.`, Object.assign({}, L)); }
-      const pend = L.pending || qa(q.replace(new RegExp(`^\\s*(?:${dk ? dk.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "xx"}|[a-z ]{2,20}?)\\s*[.:,]\\s*`, "i"), "")) || (L.ask === "deck" ? qa(q) : null);
+      // yes or no to "Add another one anyway?" (a card typed out instead is a new one, and goes on below)
+      const yes = /^\s*(yes|yeah|yep|yup|sure|ok|okay|please|add it|do it|anyway)\b/.test(s), typed = L.ask === "dup" ? qa(q) : null;
+      const write = async (to, topic) => { const c = await backFor(topic, to); if (!c.back) return sayIt(`What should the ${topic} card say on the back?`, {deck: to.id, ask: "say"}); const id = save(to, [c])[0]; return sayIt(`Added to ${to.name}: "${c.front}" / "${c.back}". Say "undo" to take it back.`, {deck: to.id, card: id}); };
+      if (L.ask === "dup" && !typed) {
+        if (yes && lastDeck && L.pending) { const id = save(lastDeck, [L.pending])[0]; return sayIt(`Added it anyway: "${L.pending.front}" / "${L.pending.back}".`, {deck: lastDeck.id, card: id}); }
+        if (yes && lastDeck && L.topic) return write(lastDeck, L.topic);
+        return sayIt(`Okay, I left ${lastDeck ? lastDeck.name : "the deck"} as it is.`, {deck: L.deck});
+      }
+      // "Should I put it in Psych Terms instead?"
+      if (L.ask === "say" && L.topic && yes && lastDeck) return write(lastDeck, L.topic);
+      const pend = typed || L.pending || qa(q.replace(new RegExp(`^\\s*(?:${dk ? dk.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") : "xx"}|[a-z ]{2,20}?)\\s*[.:,]\\s*`, "i"), "")) || (L.ask === "deck" ? qa(q) : null);
       if (pend && dk) { const dup = dupOf(dk, pend.front); if (dup && !o.force) return sayIt(`${dk.name} already has a card on that: "${dup.front}" / "${dup.back}". Add another one anyway?`, {deck: dk.id, ask: "dup", pending: pend});
         const id = save(dk, [pend])[0]; return sayIt(`Added to ${dk.name}: "${pend.front}" / "${pend.back}". Say "undo" to take it back.`, {deck: dk.id, card: id}); }
-      if (L.ask === "dup") { if (/^\s*(yes|yeah|yep|sure|ok|okay|add it|do it|anyway)\b/.test(s) && L.pending && lastDeck) { const id = save(lastDeck, [L.pending])[0]; return sayIt(`Added it anyway: "${L.pending.front}" / "${L.pending.back}".`, {deck: lastDeck.id, card: id}); } return sayIt(`Okay, I left ${lastDeck ? lastDeck.name : "the deck"} as it is.`, {deck: L.deck}); }
       if (dk && (L.ask === "deck" || L.ask === "say")) {
         const tp = /^\s*(you (pick|choose|decide)|idk|dunno|anything|whatever|surprise me)\b/.test(s) ? "__pick" : clean(q.replace(new RegExp(`\\b${dk.name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i"), "").replace(/^\s*(?:use|in|put it in|the|a card (?:about|on))\s+/i, ""));
         if (L.ask === "deck" && !tp.replace(/[^a-z]/gi, "")) return sayIt(`What should the ${dk.name} card say? For example: What is diastole? / The ventricles relax and fill.`, {deck: dk.id, ask: "say"});
@@ -155,8 +164,8 @@ window.SBCARDS = (() => {
     if (tp && !/^(it|that|this|one|another|a card|card)$/i.test(tp)) {
       // a topic another deck is about ("add sublimation card to heart"): asked first
       const other = decks().find(d => d.id !== dk.id && (d.cards || []).some(c => new RegExp(`\\b${low(tp).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`).test(low(c.front + " " + c.back))));
-      if (other && !dupOf(dk, tp)) return sayIt(`${cap(tp)} sounds like it belongs in ${other.name}, not ${dk.name}. Should I put it in ${other.name} instead?`, {deck: other.id, ask: "say", pending: null});
-      const dup = dupOf(dk, tp); if (dup) return sayIt(`${dk.name} already has a card on ${tp}: "${dup.front}" / "${dup.back}". Add another one anyway?`, {deck: dk.id, ask: "dup", pending: null});
+      if (other && !dupOf(dk, tp)) return sayIt(`${cap(tp)} sounds like it belongs in ${other.name}, not ${dk.name}. Should I put it in ${other.name} instead?`, {deck: other.id, ask: "say", topic: tp, pending: null});
+      const dup = dupOf(dk, tp); if (dup) return sayIt(`${dk.name} already has a card on ${tp}: "${dup.front}" / "${dup.back}". Add another one anyway?`, {deck: dk.id, ask: "dup", topic: tp, pending: null});
       const c = await backFor(tp, dk); if (!c.back) return sayIt(`What should the ${tp} card say on the back?`, {deck: dk.id, ask: "say"});
       const id = save(dk, [c])[0]; return sayIt(`Added to ${dk.name}: "${c.front}" / "${c.back}". Say "undo" to take it back.`, {deck: dk.id, card: id});
     }

@@ -358,7 +358,7 @@
         bio: "A warm, glowing lava blob who keeps your study nights toasty.",
         idle: ["bounce", "sparkle", "topBob"], cheer: "hop",
         parts: {
-          back: `<circle cx="60" cy="74" r="42" fill="#FFB04A" opacity=".22"/>`,
+          back: `${RG("volcano-ember-halo", [[0, "#FFC870", 0.8], [0.62, "#FFB04A", 0.5], [1, "#FF9A3A", 0]])}<circle cx="60" cy="75" r="45" fill="url(#volcano-ember-halo)"/>`,
           feet: `<path d="M42 104Q44 112 48 108M72 106Q74 113 78 108" fill="none" stroke="${INK}" stroke-width="7" stroke-linecap="round"/><path d="M42 104Q44 112 48 108M72 106Q74 113 78 108" fill="none" stroke="#F2602A" stroke-width="3.6" stroke-linecap="round"/>`,
           body: `${RG("volcano-ember-b", [[0, "#FFF2B0"], [0.45, "#FFB04A"], [1, "#E8402A"]], 0.42, 0.42, 0.8)}
             <path d="M60 36C66 47 90 56 90 80C90 98 78 108 60 108C42 108 30 98 30 80C30 56 54 47 60 36Z" fill="url(#volcano-ember-b)" ${O}/>

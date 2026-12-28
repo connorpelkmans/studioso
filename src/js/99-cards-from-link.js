@@ -115,7 +115,7 @@ const LINKCARDS = (() => {
   /* In the Make Cards sheet (its Link tab) */
   function html(){
     if (inPreview()) return "";
-    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : ""}</summary>
+    return `<details id="aiLinkD" class="cl-link"><summary>Or From a YouTube Video or Web Page${blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">Pro</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : ""}</summary>
       <div class="cl-in"><label class="f"><span class="lh">Link</span><input type="url" id="aiLink" inputmode="url" autocomplete="off" spellcheck="false" maxlength="2000" placeholder="https://www.youtube.com/watch?v=… or an article's address" data-noenter></label>
       <p class="mini cl-hint" id="aiLinkHint" aria-live="polite">${esc(HINT0)}</p>
       <div class="cl-yt" id="aiYtWay" hidden>
@@ -167,7 +167,7 @@ const LINKCARDS = (() => {
     setTimeout(fill, 60);
     return true;
   }
-  const badge = () => inPreview() ? "" : blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">PRO</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : "";
+  const badge = () => inPreview() ? "" : blocked() || (!locked() && tagPro()) ? ` <i class="pro-badge">Pro</i>` : locked() ? ` <span class="mini cl-free free-tag">${esc(PLAN.freeLabel("link"))}</span>` : "";
   const claims = root => { const i = (root || document).querySelector("#aiLink"); return !!(i && i.value.trim()); };
   document.addEventListener("toggle", e => {
     const d = e.target; if (!d || d.id !== "aiLinkD" || !d.open || !blocked()) return;

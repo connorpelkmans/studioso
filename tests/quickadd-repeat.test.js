@@ -27,6 +27,8 @@ t("a table of sentences: title, first due date, rule and pages", () => {
     ["discussion post every Mon, Wed and Fri", "Discussion Post", "2026-11-27", "7|135|", 0],
     ["vocab every 3 days", "Vocab", "2026-11-26", "3||", 0],
     ["flashcards every other day", "Flashcards", "2026-11-26", "2||", 0],
+    ["weekly quizzes on fridays", "Quizzes", "2026-11-27", "7|5|", 0],
+    ["weekly reading response on tuesdays and thursdays", "Reading Response", "2026-11-26", "7|24|", 0],
     ["rent every month", "Rent", "2026-11-26", "m||", 0],
     ["reflection every week on sunday", "Reflection", "2026-11-29", "7|0|", 0],
     ["reflection weekly on fri", "Reflection", "2026-11-27", "7|5|", 0],

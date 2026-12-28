@@ -88,7 +88,7 @@ function open(id, back){
       <label class="f"><span class="lh">Next Time I'll… <span class="hint">optional, shown before your next exam</span></span><input type="text" name="next" maxlength="200" value="${esc(w.next || "")}" placeholder="e.g. start practice questions a week earlier" data-noenter></label>
       <label class="mi-check"><input type="checkbox" id="ewrAsk"${askOn() ? " checked" : ""}> Ask me after each exam or quiz</label>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" id="ewrSkip">Skip</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Save Reflection</button></div></form>`, (fd) => {
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" id="ewrSkip">Skip</button><button type="button" class="btn primary" data-submit>Save Reflection</button></div></form>`, (fd) => {
     const cur = state.tasks[id]; if (!cur) return;
     const n = clone(cur);
     n.wrap = {at: Date.now(), methods: fd.getAll("m").map(String).filter(k => METHODS.some(x => x[0] === k)), start: String(fd.get("st") || ""), next: String(fd.get("next") || "").trim().slice(0, 200), felt: s.felt, measured: s.measured, mark};
@@ -195,6 +195,9 @@ function linkChange(examId, deckId, cardId, on){
   else if (on) { if (!has) { m.decks.push(deckId); m.cards[deckId] = [cardId]; } else if (m.cards[deckId] && !m.cards[deckId].includes(cardId)) { m.cards[deckId] = m.cards[deckId].concat(cardId); if (m.cards[deckId].length >= live.length) delete m.cards[deckId]; } }
   else if (has) { const cur = m.cards[deckId] || live; m.cards[deckId] = cur.filter(x => x !== cardId); if (!m.cards[deckId].length) { delete m.cards[deckId]; m.decks = m.decks.filter(x => x !== deckId); } }
   const n = clone(t); if (m.decks.length) n.readyDecks = m.decks.slice(0, 30); else delete n.readyDecks;
+  // the last deck taken off: with none picked the exam is on Automatic, which would pick this one again, so it's told not to
+  const skip = (t.readySkip || []).filter(x => x !== deckId); if (!m.decks.length) skip.push(deckId);
+  if (skip.length && !m.decks.length) n.readySkip = skip.slice(-30); else delete n.readySkip;
   const rc = {}; Object.keys(m.cards).forEach(k => { if (m.decks.includes(k)) rc[k] = m.cards[k]; }); if (m.decks.length && Object.keys(rc).length) n.readyCards = rc; else delete n.readyCards;
   return {kind: "task", id: examId, after: n};
 }
@@ -243,6 +246,7 @@ function decksSheet(id){
     const rc = {}; ids.forEach(did => { const d = state.decks[did]; if (!d || isQuizHolder(d)) return; const live = d.cards.filter(x => !x.draft && !x.suspended).map(x => x.id), on = fd.getAll("c:" + did).map(String).filter(x => live.includes(x));
       if (dlg.querySelector(`[data-xrc="${CSS.escape(did)}"]`) && on.length < live.length) rc[did] = on; });
     const n = clone(cur); if (ids.length) n.readyDecks = ids; else delete n.readyDecks;
+    delete n.readySkip;
     if (ids.length && Object.keys(rc).length) n.readyCards = rc; else delete n.readyCards;
     dlg.close(); applyChanges([{kind: "task", id, after: n}], ids.length ? `Readiness for ${cur.title} now uses ${ids.length} deck${ids.length === 1 ? "" : "s"}` : "Readiness is automatic again");
     return false;

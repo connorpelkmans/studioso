@@ -113,7 +113,7 @@
         <details class="bug-diag"><summary>What gets sent with it</summary><p class="mini" style="margin:6px 0">Only this technical info, plus a random ID from this device so reports can be grouped and rate-limited. Never your tasks, notes or files:</p><pre class="mini" id="bugDiag" style="white-space:pre-wrap;word-break:break-word;max-height:160px;overflow:auto;margin:0"></pre></details>
         <p class="mini" id="bugMsgOut" role="status" style="margin:0"></p>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" data-submit>Send Report</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" data-submit>Send Report</button></div>
     </form>`, () => { submit(); return false; });
     const diag = diagnostics();
     if (ai) diag.ai = ai.feature || "unknown";
@@ -176,7 +176,7 @@
   }, true);
 
   window.SBFEEDBACK = {open, flush, diagnostics, reportAI, pending: () => readQ().length};
-  hook("menu", () => `<button data-act="bug-open" data-group="app"><span>Report a Bug or Send Feedback<span class="sub">Something broken, confusing or missing? Tell us, with an optional screenshot${readQ().length ? ` (${readQ().length} waiting to send)` : ""}</span></span></button>`);
+  hook("menu", () => `<button data-act="bug-open" data-group="app"><span>Report a Bug or Send Feedback<span class="sub">Something broken, confusing or missing? Tell us, with an optional screenshot${readQ().length ? ` (${readQ().length} waiting to send)` : ""}.</span></span></button>`);
   hook("act", act => {
     if (act !== "bug-open") return false;
     if (dlg.open) dlg.close();

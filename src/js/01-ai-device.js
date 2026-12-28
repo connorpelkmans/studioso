@@ -50,7 +50,7 @@ async function devProbe(){
       // Gemma 4 E4B, once it's downloaded on a computer that runs it, is used ahead of the rest
       // (found by its files, not this device's notes, which a new account or cleared site data can lose. A copy whose parts haven't
       //  been checked yet is left to e4bCheck, below, so checking 3.3 GB never holds up the start)
-      if (!e4bOff && devLs.get(E4B_FAIL) !== "1" && e4bChecked() && await e4bFits() && await e4bReadyNow(false)) return;
+      if (!e4bOff && devLs.get(E4B_FAIL) !== "big" && e4bChecked() && await e4bFits() && await e4bReadyNow(false)) return;
       const N = devNative();
       if (N) {
         let r;
@@ -75,12 +75,13 @@ async function devProbe(){
     } catch (e) { DEVAI.status = "unavailable"; }
     finally {
       // finished downloading while this probe was running: it stays the one used
-      if (DEVAI.e4b === "ready") { DEVAI.kind = "litert"; DEVAI.status = "available"; DEVAI.ctx = E4B.ctx; DEVAI.images = false; DEVAI.why = ""; }
+      // (not once it failed this session: the AI just found stays the one used)
+      if (DEVAI.e4b === "ready" && !e4bOff) { DEVAI.kind = "litert"; DEVAI.status = "available"; DEVAI.ctx = E4B.ctx; DEVAI.images = false; DEVAI.why = ""; }
       DEVAI.probing = null; if (DEVAI.status !== before) { try { scheduleRender(); } catch (e) {} } }
   })();
   return DEVAI.probing;
 }
-devProbe().then(() => { if (DEVAI.kind !== "litert" && devLs.get(E4B_FAIL) !== "1") e4bCheck(); });
+devProbe().then(() => { if (DEVAI.kind !== "litert") e4bCheck(); });
 // (in the iPhone app, every time it comes back: Apple Intelligence can have been turned on or off, and the cloud allowance moves)
 document.addEventListener("visibilitychange", () => { if (!document.hidden && DEVAI.status && (DEVAI.status !== "available" || DEVAI.kind === "apple")) devProbe(); });
 
@@ -227,7 +228,8 @@ async function devRun({system, parts, schema, maxTokens, temperature, signal, se
       if (!e || !/^(device-stall|device-failed)$/.test(String(e.code || "")) || e.wrote || (signal && signal.aborted)) throw e;
       e4bOff = true; e4bStop(); DEVAI.kind = ""; DEVAI.status = ""; await devProbe();
       // both can be on this device, so say which is which: the stronger one (E4B) and what answers instead (its smaller one, or the browser's or Apple's)
-      try { toast(DEVAI.status === "available" && DEVAI.kind !== "litert" ? "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond, so for now it's using " + (DEVAI.kind === "webllm" ? "its smaller on-device AI (" + devModel().replace(/^Google's /, "") + ")" : devLabel()) + ". It'll try the stronger one again next time you open Studyboard."
+      try { toast(e.big ? "Studyboard's stronger on-device AI (Gemma 4 E4B) needs more graphics memory than this computer has free, so it's off. You can remove it or try it again in AI Features."
+        : DEVAI.status === "available" && DEVAI.kind !== "litert" ? "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond, so for now it's using " + (DEVAI.kind === "webllm" ? "its smaller on-device AI (" + devModel().replace(/^Google's /, "") + ")" : devLabel()) + ". It'll try the stronger one again next time you open Studyboard."
         : "Studyboard's stronger on-device AI (Gemma 4 E4B) didn't respond on this computer. It'll try again next time you open Studyboard."); } catch (x) {}
       if (DEVAI.status !== "available" || DEVAI.kind === "litert") throw e;
       if (DEVAI.kind === "apple") return devApple({sys, parts, json: devOrdered(json), out, temperature, signal, auto, onPartial});
@@ -566,7 +568,10 @@ const E4B = {url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert
   // Studyboard's own copy (cloudflare/ai-model): the same file in 16 MiB pieces as free static files on Cloudflare, so a busy school
   // network isn't held up by Hugging Face's limits; Hugging Face stays the fallback
   mirror: "https://studyboard-ai-model.connor-pelkmans.workers.dev/e4b/ea168f5a/", chunk: 16 * 1024 * 1024};
-const E4B_ON = "studyboard:e4bOn", E4B_READY = "studyboard:e4bReady", E4B_FAIL = "studyboard:e4bFail", E4B_OK = "studyboard:e4bChecked";
+const E4B_ON = "studyboard:e4bOn", E4B_READY = "studyboard:e4bReady", E4B_OK = "studyboard:e4bChecked";
+// "big": it wouldn't fit in this computer's graphics memory, so it isn't used until Try Again in AI Features. (Any other failed start is
+// only for that visit. An older "1" was set by those too, a lost connection included, so it doesn't count.)
+const E4B_FAIL = "studyboard:e4bFail";
 const e4bDesk = () => { try { return window.studiosoDesktop && window.studiosoDesktop.aiModel ? window.studiosoDesktop.aiModel : null; } catch (e) { return null; } };
 const e4bParts = () => Math.ceil(E4B.size / E4B.part);
 // each part's key in the cache (a query, not a #fragment: the cache ignores fragments)
@@ -664,7 +669,10 @@ function e4bDownload(){
     try {
       if (D) {
         // the app downloads it itself; this only follows along
-        D.onProgress && D.onProgress(i => { if (i && i.size) say(Math.min(1, i.have / i.size)); if (i && i.done) e4bReadyNow(true); });
+        D.onProgress && D.onProgress(i => {
+          // (no room left on the disk: the app stopped, and the row says so with Try Again)
+          if (i && i.full && devLs.get(E4B_ON) === "1") { if (DEVAI.e4b !== "full") { DEVAI.e4b = "full"; e4bPaint(); try { scheduleRender(); } catch (e) {} } return; }
+          if (i && i.size) say(Math.min(1, i.have / i.size)); if (i && i.done) e4bReadyNow(true); });
         await D.start({url: E4B.url, size: E4B.size, sha256: E4B.sha256});
         return;
       }
@@ -750,7 +758,7 @@ async function e4bReadyNow(fresh){
   else if ((await e4bHave()) < 1) return false;
   // (a copy from before parts were checked: checked once here; a part that doesn't match is removed and downloaded again)
   else if (!e4bChecked() && !(await e4bCheckParts())) return false;
-  devLs.set(E4B_READY, "1"); DEVAI.e4b = "ready"; DEVAI.e4bPct = 1;
+  devLs.set(E4B_READY, "1"); DEVAI.e4b = "ready"; DEVAI.e4bPct = 1; e4bOff = false;
   DEVAI.kind = "litert"; DEVAI.status = "available"; DEVAI.ctx = E4B.ctx; DEVAI.images = false; DEVAI.why = "";
   if (fresh) { try { toast("Studyboard's stronger free AI is ready on this computer. It's used from now on."); scheduleRender(); } catch (e) {} }
   return true;
@@ -767,13 +775,15 @@ function e4bAgree(yes){ devLs.set(E4B_ON, yes ? "1" : "0"); if (yes) { DEVAI.e4b
 async function e4bRemove(){
   devLs.set(E4B_ON, "0"); devLs.set(E4B_READY, ""); devLs.set(E4B_OK, "");
   const D = e4bDesk(); if (D) { try { await D.remove(); } catch (e) {} } else { try { await caches.delete(E4B.cache); } catch (e) {} }
-  e4bStop(); DEVAI.e4b = "eligible"; DEVAI.e4bPct = 0; DEVAI.kind = ""; DEVAI.status = ""; await devProbe();
+  e4bStop(); DEVAI.e4b = devLs.get(E4B_FAIL) === "big" ? "" : "eligible"; DEVAI.e4bPct = 0; DEVAI.kind = ""; DEVAI.status = ""; await devProbe();
 }
 // Decided once a page load, after the usual probe: is it here, can it be, and does the student want it
 async function e4bCheck(){
   try {
     if (window.__SB_TEST && window.__SB_E4B_STUB && window.__SB_E4B_STUB.file) Object.assign(E4B, window.__SB_E4B_STUB.file);
     if (!(await e4bFits())) { DEVAI.e4b = ""; return; }
+    // (it didn't fit last time: not used, but its row stays while its files are here, to remove them or try again)
+    if (devLs.get(E4B_FAIL) === "big") { DEVAI.e4b = (await e4bHave()) > 0 ? "big" : ""; return; }
     if (await e4bReadyNow(false)) return;
     DEVAI.e4bPct = await e4bHave(); DEVAI.e4b = devLs.get(E4B_ON) === "1" ? "downloading" : DEVAI.e4bPct > 0 ? "paused" : "eligible";
     e4bOffer();
@@ -793,7 +803,10 @@ function e4bRowIn(){
   const st = DEVAI.e4b, pct = Math.round((DEVAI.e4bPct || 0) * 100); if (!st) return "";
   const box = (t, btn) => `<div class="ai-disclaimer ai-device" style="display:grid;gap:8px"><p style="margin:0">${t}</p>${btn ? `<div style="display:flex;gap:8px;flex-wrap:wrap">${btn}</div>` : ""}</div>`;
   const nm = `Google's ${E4B.name} (E4B)`;
-  if (st === "ready") return box(`<b>Stronger free AI is on.</b> ${nm} runs on this computer's graphics chip: private, free, and the AI Studyboard uses here.`, `<button type="button" class="btn small" data-e4b="remove">Remove It</button>`);
+  const REMOVE = `<button type="button" class="btn small" data-e4b="remove">Remove It</button>`, AGAIN = `<button type="button" class="btn small primary" data-e4b="again">Try Again</button>`;
+  if (st === "big") return box(`<b>The stronger free AI didn't fit.</b> ${nm} needs more graphics memory than this computer had free, so Studyboard uses the AI it had. Its files (about ${E4B.gb} GB) are still here. Closing games or other heavy apps can make room.`, AGAIN + REMOVE);
+  if (st === "ready" && e4bOff) return box(`<b>The stronger free AI didn't start this time.</b> Studyboard is using the AI it had for now, and tries ${nm} again next time you open Studyboard.`, AGAIN + REMOVE);
+  if (st === "ready") return box(`<b>Stronger free AI is on.</b> ${nm} runs on this computer's graphics chip: private, free, and the AI Studyboard uses here.`, REMOVE);
   if (st === "eligible") return box(`<b>This computer can run a stronger free AI.</b> ${nm} follows instructions and explains things noticeably better. It downloads once in the background (about ${E4B.gb} GB, Wi-Fi only) while you keep working.`, `<button type="button" class="btn small primary" data-e4b="get">Download in the Background</button>`);
   if (st === "downloading") return box(`<b>Downloading the stronger free AI:</b> ${pct}%. Keep using Studyboard${e4bDesk() ? " (it carries on with the window closed)" : ""}; it switches over by itself when it's done.`, `<button type="button" class="btn small" data-e4b="stop">Pause</button><button type="button" class="btn small" data-e4b="cancel">Stop</button>`);
   if (st === "paused") return box(`<b>The stronger free AI is paused at ${pct}%.</b> Resume to download the rest, or Stop to remove what's downloaded so far.`, `<button type="button" class="btn small primary" data-e4b="get">Resume</button><button type="button" class="btn small" data-e4b="cancel">Stop</button>`);
@@ -809,6 +822,7 @@ document.addEventListener("click", e => {
   // Stop: the download ends and what it saved of this model goes (nothing else: the model's own cache, or the app's own files for it)
   else if (a === "cancel") { devLs.set(E4B_ON, "0"); e4bHalt(); const D = e4bDesk(); if (D && D.pause) D.pause().catch(() => {}); b.disabled = true;
     Promise.race([e4bRunning || Promise.resolve(), new Promise(r => setTimeout(r, 4000))]).then(() => e4bRemove()).then(() => { try { scheduleRender(); toast("Stopped. What it downloaded was removed."); } catch (x) {} }); }
+  else if (a === "again") { devLs.set(E4B_FAIL, ""); e4bOff = false; e4bReadyNow(false).then(ok => { try { e4bPaint(); scheduleRender(); toast(ok ? "Studyboard will use the stronger AI for your next question." : "Some of its files are missing. Download it again here."); } catch (x) {} if (!ok) e4bCheck(); }); }
   else if (a === "remove") e4bRemove().then(() => { try { scheduleRender(); toast("Removed. Studyboard uses the AI it had before."); } catch (x) {} });
 });
 /* Talking to the model: one worker, loaded on first use and let go after a few idle minutes (its graphics memory is freed) */
@@ -838,7 +852,7 @@ window.SBAITEST = async () => {
   devLs.set(E4B_TOOL, useTool ? "1" : "0"); out.using = useTool ? "constrained (tool)" : "plain JSON, checked by Studyboard";
   console.table({plain: out.plain, tool: out.tool}); return out;
 };
-const E4B_WORKER_V = "5";
+const E4B_WORKER_V = "5", E4B_START_MS = 5 * 60000;   // (it usually starts within a minute)
 function e4bWarm(){ if (DEVAI.kind === "litert" && DEVAI.e4b === "ready" && !e4bLoad) e4bWorker().then(() => { e4bRest(); }, () => {}); }
 document.addEventListener("focusin", e => { try { if (e.target && e.target.matches && e.target.matches("#cptIn, .cp-ask-in, [data-ai-input]")) e4bWarm(); } catch (x) {} });
 // reaching for anything AI (an AI button, AI Features): it starts loading too
@@ -861,9 +875,13 @@ function e4bWorker(onStatus){
     const stub = window.__SB_TEST && window.__SB_E4B_STUB;
     e4bW = stub && stub.worker ? stub.worker() : new Worker(new URL(E4B.dir + "worker.js?v=" + E4B_WORKER_V, location.href).href);
     e4bW.onmessage = e => { const m = e.data || {}, w = e4bWait.get(m.id); if (!w) return; if (m.t === "partial") w.part(m.n, m.text); else { e4bWait.delete(m.id); if (m.t === "done" || m.t === "loaded") w.ok(m.text); else w.no(Object.assign(aiErr("device-failed", "Studyboard's on-device AI couldn't answer that. Try again."), {detail: String(m.message || "").slice(0, 300)})); } };
+    // (the worker itself didn't load, offline after an update say: the start fails at once instead of waiting for ever)
+    e4bW.onerror = e => { const w = e4bWait.get(0); if (w) { e4bWait.delete(0); w.no(Object.assign(aiErr("device-failed", "Studyboard's on-device AI couldn't start."), {detail: String((e && e.message) || "its worker didn't load").slice(0, 300)})); } };
     if (onStatus) onStatus("Starting Studyboard's on-device AI… The first time after opening Studyboard takes up to a minute.");
     const model = await e4bModel(), wasm = [new URL(E4B.dir + "wasm", location.href).href];
-    await new Promise((ok, no) => { e4bWait.set(0, {ok, no, part(){}}); e4bW.postMessage({t: "load", id: 0, model, wasm, ctx: E4B.ctx}); });
+    let late = null;
+    try { await new Promise((ok, no) => { e4bWait.set(0, {ok, no, part(){}}); late = setTimeout(() => no(Object.assign(aiErr("device-failed", "Studyboard's on-device AI took too long to start."), {detail: "not loaded after 5 minutes"})), E4B_START_MS); e4bW.postMessage({t: "load", id: 0, model, wasm, ctx: E4B.ctx}); }); }
+    finally { clearTimeout(late); }
     e4bLoaded = true;
   })().catch(e => { e4bStop(); throw e; });
   // "loaded" answers with id 0 too
@@ -878,14 +896,19 @@ function devLiveAnswer(t){
 }
 async function devLite({sys, parts, json, out, temperature, signal, onStatus, onPartial}){
   const L = devLabel();
-  try { await e4bWorker(onStatus); }
+  // (Stop works while it's starting too: the start itself carries on, for the next question)
+  let halt = null;
+  try { await Promise.race([e4bWorker(onStatus), new Promise((_, no) => { if (signal) { halt = () => no(aiErr("aborted", "Stopped.")); if (signal.aborted) halt(); else signal.addEventListener("abort", halt, {once: true}); } })]); }
   catch (e) {
+    if (e && e.code === "aborted") { e4bRest(); throw e; }   // (put away after a while if no other question comes)
     // part of the download went missing (the browser cleared some of it): it's fetched again, and the AI it had is used meanwhile
     if (e && e.missing) { devLs.set(E4B_READY, ""); DEVAI.e4b = "downloading"; DEVAI.kind = ""; DEVAI.status = ""; await devProbe(); e4bDownload(); throw e; }
-    // it won't start on this computer after all (its graphics chip can't hold it): back to the AI it had, for good
-    devLs.set(E4B_FAIL, "1"); devLs.set(E4B_READY, ""); DEVAI.e4b = ""; DEVAI.kind = ""; DEVAI.status = ""; await devProbe();
-    throw Object.assign(aiErr("device-failed", `${L} couldn't start on this computer. Studyboard switched back to the AI it had; try again.`), {detail: String((e && e.message) || e).slice(0, 300)});
-  }
+    // its graphics chip can't hold it: back to the AI it had, until Try Again in AI Features. Any other failed start (a lost connection
+    // while its engine was being fetched) is for this visit only (devRun)
+    const why = String((e && (e.detail || e.message)) || e).slice(0, 300), big = webTooBig({message: why});
+    if (big) { devLs.set(E4B_FAIL, "big"); devLs.set(E4B_READY, ""); DEVAI.e4b = "big"; }
+    throw Object.assign(aiErr("device-failed", `${L} couldn't start on this computer. Studyboard switched back to the AI it had; try again.`), {detail: why, big});
+  } finally { if (halt) signal.removeEventListener("abort", halt); }
   // E4B can reason a little before it answers: asked to, it checks itself against what it was given
   sys = String(sys) + "\n\nBefore you answer: read the request and everything given with it carefully, work out exactly what is being asked, and check every fact you use against what you were given (for the student's own work, dates, marks and files, use only that). Then answer exactly what was asked, completely and accurately.";
   const o2 = Math.min(out, 2000), room = () => Math.max(800, E4B.ctx - devTokens(sys) - o2 - devTokens(JSON.stringify(json)) - 300);
@@ -975,7 +998,7 @@ function aiReadyFirst(then){
       </ul>
       <p class="mini" style="margin:0">${where} once, in the background (${size}, best on Wi-Fi), while you keep setting things up. You can change this any time in Settings, AI Features.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-ready="no">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" data-ready="yes">Get It Ready</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-ready="no">Not Now</button><button type="button" class="btn primary" data-ready="yes">Get It Ready</button></div>
   </form>`);
   const go = yes => { devLs.set(AI_READY_ASKED, yes ? "1" : "no"); if (yes) aiReadyStart(w); else if (w.kind === "e4b") devLs.set(E4B_ON, ""); try { dlg.close(); } catch (e) {} setTimeout(() => { try { then && then(); } catch (e) { console.warn(e); } }, 60); };
   // (the download starts inside the tap itself: Chrome only starts its model's download from a tap)

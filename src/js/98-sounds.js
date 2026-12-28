@@ -43,6 +43,7 @@ var SOUNDS_HOOK = hook;
     writing: "library 1, birds .4 | library 1, fire .6", concert: "pad 1, library .3", track: "wind .8, birds .5 | wind .6, crickets .6",
     math: "pad 1, brown .4", chem: "library .8, stream .4", observatory: "wind .6, crickets .8 | wind .5, pad .6", ruins: "ocean .7, wind .6, birds .3 | ocean .7, crickets .6",
     valley: "wind 1, birds .6 | wind .8, crickets .6", sketchcity: "library 1, city .4",
+    cityofgold: "stream 1, birds .7 | stream .8, crickets .8, fire .4", dragonpeak: "wind .8, stream .4, birds .3 | wind .7, pad .5", atlantis: "ocean .7, pad .6 | pad .8, ocean .5, brown .3",
     onsen: "stream 1, snow .5 | stream .9, snow .4, crickets .3", rainforest: "birds 1, rain .45, stream .4 | crickets 1, rain .5, stream .4", tidepool: "ocean 1, wind .35, birds .25 | ocean 1, crickets .35", volcano: "ocean .8, wind .5, birds .35 | ocean .7, fire .45, crickets .4", savanna: "wind 1, birds .5 | wind .7, crickets 1",  // sounds-n1
     pride: "city 1, birds .5 | city 1, crickets .5", graduation: "birds .9, wind .5 | crickets 1, wind .4", birthday: "cafe .6, pad .6 | pad .8, fire .5", geology: "stream .6, pad .7 | pad .9, stream .5",  // sounds-n5
     film: "pad .8, library .5 | pad .9, city .3", culinary: "cafe 1, fire .4 | cafe .7, fire .6", marinebio: "ocean .8, stream .5, brown .3 | ocean .7, pad .5",  // sounds-n6

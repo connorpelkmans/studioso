@@ -78,6 +78,10 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(page.errs.length === 0, "no page errors " + page.errs.join(";"));
       await page.fill('#gsRows .gr-scale-row:nth-child(2) input[name="sl"]', "A"); await page.click("[data-submit]"); await page.waitForTimeout(150);
       ok(/twice/.test(await page.evaluate(() => document.querySelector("#toast").textContent)), "a repeated letter is refused");
+      { const calls = ctx.calls;
+        await page.evaluate(() => { const d = document.querySelector("#dlg"); d.close(); d.innerHTML = '<form class="sheet"><p>Another sheet</p></form>'; d.showModal();
+          const dt = new DataTransfer(); dt.items.add(new File([new Uint8Array([137, 80, 78, 71])], "shot.png", {type: "image/png"})); d.querySelector("p").dispatchEvent(new ClipboardEvent("paste", {clipboardData: dt, bubbles: true, cancelable: true})); });
+        await page.waitForTimeout(400); ok(ctx.calls === calls && page.errs.length === 0, "a picture pasted in a later sheet isn't read as a grade scale"); }
       await ctx.close();
     }
     { const {ctx, page} = await mk({}); await openSettings(page);

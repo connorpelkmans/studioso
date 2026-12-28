@@ -10,7 +10,7 @@ be used, changed and shipped in a commercial app with no attribution or permissi
 
 | ID | Recording | Used in |
 |---|---|---|
-| 0193 | Coins #1 (13 coins dropped one by one) | coin1–8, coinLand, buy, chest-* (coins spilling out) |
+| 0193 | Coins #1 (13 coins dropped one by one) | coin1–8, coinLand, buy, chest-* (coins spilling out), cityofgold |
 | 1866, 1867, 1869, 1870, 1871, 1874 | Music box, single notes | reward1–3, chest-*, reveal*, unwrap, streak, ready, alarm-gentle |
 | 3067 | Metallophone (C, G, E) | coinLand, reward*, chest-*, reveal*, unwrap, present |
 | 1399 | Idea #2 (metallophone G) | coinLand, correct, reward*, chest-*, ready |
@@ -46,7 +46,7 @@ Each theme's task-completion sound (`theme/<id>.mp3`) and the plain themes' fire
 | 1529 | Splash, Small #1 | summer, koi |
 | 1825 | Balloon against wall #1 | summer (the beach ball) |
 | 0137 | Feet in Leaves #1 | autumn, thanksgiving, canada, forest |
-| 0659, 0595 | Wind in a Tree, Wind | autumn, canada, bamboo, sakura, japan, egypt |
+| 0659, 0595 | Wind in a Tree, Wind | autumn, canada, bamboo, sakura, japan, egypt, dragonpeak |
 | 2268 | Block #1 | thanksgiving (acorns), bamboo |
 | 1447 | Small Waves, Froth and Beach | ocean, sunset, greece |
 | 2573 | Gulls on the Harbor | sunset |
@@ -54,7 +54,7 @@ Each theme's task-completion sound (`theme/<id>.mp3`) and the plain themes' fire
 | 1799, 1800 | Whoosh #6, #7 | galaxy, sketchcity |
 | 0116, 0230, 0811 | Can of soda (opening), Sparkling water, Opening a bottle of sparkling water | lemonade, mint, newyear |
 | 1325, 1328, 1335 | Cheers: small wineglass, red wine glass, champagne flute | lemonade, mint, italy, newyear, geology |
-| 1482 | Gong, sweet | lunarnewyear |
+| 1482 | Gong, sweet | lunarnewyear, dragonpeak |
 | 0340 | Coin in cup #1 | cafe, pottery |
 | 3533 | Gift Package, Opening #1 | candy |
 | 1074 | Bubbles Burst | candy |
@@ -63,15 +63,15 @@ Each theme's task-completion sound (`theme/<id>.mp3`) and the plain themes' fire
 | 2394 | Trigger of Camera #1 | photography |
 | 0243 | Heartbeat #1 | valentines, nursing |
 | 0456 | 67 Hz electrocardiogram | nursing |
-| 1110 | Tibetan Bowl Struck #1 | ramadan |
+| 1110 | Tibetan Bowl Struck #1 | ramadan, atlantis |
 | 2527, 2528, 2529 | Maraca #1–#3 | holi, diadelosmuertos, mexico, brazil |
 | 3459 | Tawny Owl #3 | halloween |
 | 1017 | Plastic Whistle #1 | brazil |
 | 2261 | Cartoon "Agogo" #1 | brazil |
-| 2338, 2333, 2304 | Bass Tom, Medium tom, Snare drum #1 | brazil, morocco |
+| 2338, 2333, 2304 | Bass Tom, Medium tom, Snare drum #1 | brazil, morocco, cityofgold |
 | 0292 | Small Bell #1 | diwali, education |
 | 1384, 1386 | Drops of water #1, #3 | koi, bamboo, greenhouse |
-| 0150, 0183 | Water bubbles, Water Bubble #2 | jelly, aquarium, marinebio |
+| 0150, 0183 | Water bubbles, Water Bubble #2 | jelly, aquarium, marinebio, atlantis |
 | 1000 | Bumblebee #1 | lavenderfields |
 | 0997, 0999 | Frogs #1, Birds Waking #3 | rainforest |
 | 1731 | Quick iMac Keyboard | compsci |

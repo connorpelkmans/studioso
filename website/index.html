@@ -24,6 +24,10 @@
 <meta name="twitter:image" content="https://studyboardapp.com/icon-512.png">
 <link rel="icon" type="image/png" href="assets/icon-192.png">
 <link rel="apple-touch-icon" href="assets/apple-touch-icon.png">
+<link rel="preload" href="assets/fonts/lexend-latin-800-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/lexend-latin-600-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/lexend-latin-500-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="assets/fonts/atkinson-hyperlegible-next-latin-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="assets/fonts.css">
 <link rel="stylesheet" href="assets/site.css">
 <link rel="stylesheet" href="assets/features.css">
@@ -54,9 +58,12 @@
   <div class="wrap">
     <div>
       <div class="eyebrow">Student planner &middot; v<span data-version>1.15.10</span></div>
-      <h1>Your Canvas deadlines and grades, turned into a <span class="hl">plan for tonight</span>.</h1>
+      <h1>Turn deadlines into a <span class="hl">plan for tonight</span>.</h1>
       <p class="lede">Finals and deadlines piling up? Studyboard brings in your due dates from Canvas, Brightspace or Blackboard, shows the grade you need on what's left, and tells you what to work on tonight and why.</p>
-      <div class="dlpanel" id="heroDownloads" aria-live="polite"><div class="dlrow"><a class="dl primary app-link" href="account/"><span class="t"><small>Free &middot; works in any browser</small><b>Open Studyboard</b></span></a></div></div>
+      <div class="dlpanel" id="heroDownloads" aria-live="polite"><div class="dlrow"><a class="dl primary app-link" href="account/"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.2 3 14.8 0 18M12 3c-3 3.2-3 14.8 0 18"/></svg><span class="t"><small>Free &middot; runs in your browser, no install</small><b>Open Studyboard</b></span></a></div></div>
+      <!-- here, not at the end: the buttons for this computer or phone are in place before anything under or beside them is drawn -->
+      <script src="config.js"></script>
+      <script src="assets/home.js"></script>
       <p class="dlnote">Windows comes from the Microsoft Store, and the Mac app runs on both Apple M-series and Intel Macs.</p>
     </div>
     <div class="shot"><img class="logo-l" src="assets/screens/hero-light.webp" srcset="assets/screens/hero-light-1x.webp 1000w, assets/screens/hero-light.webp 2000w" sizes="(max-width: 920px) 90vw, (max-width: 1400px) 50vw, 850px" alt="The Studyboard Task Board, with courses color-coded and tasks in To Do, In Progress and Complete columns" width="1000" height="640" fetchpriority="high"><img class="logo-d" src="assets/screens/hero-dark.webp" srcset="assets/screens/hero-dark-1x.webp 1000w, assets/screens/hero-dark.webp 2000w" sizes="(max-width: 920px) 90vw, (max-width: 1400px) 50vw, 850px" alt="" width="1000" height="640" loading="lazy"><div class="wcp-host" data-companion="plain-packy" data-talk data-geo="hero"></div></div>
@@ -530,9 +537,7 @@
   </div>
 </footer>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
-<script src="config.js"></script>
 <script src="assets/site.js"></script>
-<script src="assets/home.js"></script>
 <script src="assets/features.js"></script>
 <script src="assets/tile-geo.js"></script>
 <script src="assets/companions.js"></script>

@@ -41,6 +41,12 @@ function seedInit(seed){
     ok(split.chem[1] === "M:\\ce{H2O}", "\\ce{...} on its own is chemistry");
     ok(split.nl.every(p => p[0] === "T"), "a single $ doesn't reach across a line break");
     ok(await page.evaluate(() => window.__sbMath.mathSpeech("$\\frac{a}{b}$ and $x^2$")) === "a over b and x squared", "math is read aloud as words");
+    // [written, read aloud, as plain text]: a power of two or more characters is that power, never "squared" plus the rest
+    for (const [src, said, plain] of [["$10^{23}$", "10 to the power 23", "10²³"], ["$e^{2x}$", "e to the power 2x", "e^(2x)"], ["$x^{20}$", "x to the power 20", "x²⁰"], ["$x^{2}$", "x squared", "x²"], ["$x^3$", "x cubed", "x³"],
+      ["$\\frac{x^{2}}{3}$", "x squared over 3", "(x²)/3"], ["$\\sqrt{x_{1}+2}$", "the square root of x sub 1 plus 2", "√(x₁+2)"], ["\\ce{SO4^{2-}}", "SO4 2 minus", "SO₄²⁻"], ["\\ce{2H2 + O2 -> 2H2O}", "2H2 plus O2 gives 2H2O", "2H₂ + O₂ → 2H₂O"]]) {
+      const got = await page.evaluate(s => [window.__sbMath.mathSpeech(s).trim(), window.__sbMath.mathPlain ? window.__sbMath.mathPlain(s).trim() : null], src);
+      ok(got[0] === said && (got[1] === null || got[1] === plain), `${src} reads "${got[0]}", plain ${got[1]}`);
+    }
 
     // Cards in a deck
     await page.evaluate(() => { const M = window.__sbMath; M.ui.tab = "flashcards"; M.ui.fc = null; M.ui.deckId = "d1"; M.render(); });

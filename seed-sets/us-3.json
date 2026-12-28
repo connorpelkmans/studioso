@@ -531,7 +531,7 @@
    },
    {
     "front": "Strong vs weak acids",
-    "back": "Strong acids (HCl, HBr, HI, HNO3, H2SO4, HClO4) ionize completely in water. Weak acids ionize only partially and are described by Ka."
+    "back": "Strong acids (HCl, HBr, HI, HNO₃, HClO₄, and H₂SO₄ for its first proton only) ionize completely in water. Weak acids ionize only partially and are described by Ka."
    }
   ]
  },
@@ -648,7 +648,7 @@
    },
    {
     "front": "State the Fundamental Theorem of Calculus (both parts).",
-    "back": "Part 1: if F(x) = integral from a to x of f(t) dt, then F'(x) = f(x). Part 2: integral from a to b of f(x) dx = F(b) - F(a), where F is any antiderivative of f."
+    "back": "Let f be continuous on [a, b]. Part 1: if g(x) = ∫ from a to x of f(t) dt, then g'(x) = f(x) for x in (a, b). Part 2: ∫ from a to b of f(x) dx = F(b) - F(a), where F is any antiderivative of f."
    },
    {
     "front": "Evaluate the integral from 0 to 2 of 3x^2 dx.",
@@ -773,7 +773,7 @@
    },
    {
     "front": "Key features of monopolistic competition",
-    "back": "Many firms, differentiated products, free entry. Firms have some price-setting power in the short run, but in the long run economic profit tends to zero."
+    "back": "Many firms, differentiated products, free entry. Firms have some price-setting power in both the short run and the long run (P > MC), but in the long run entry and exit drive economic profit to zero (P = ATC)."
    },
    {
     "front": "What is an oligopoly and why is game theory useful for it?",

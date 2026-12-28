@@ -87,16 +87,23 @@
     var until = e.pro_until ? Date.parse(e.pro_until) : null;
     var paid = e.plan === "pro" && (until === null || until > now);
     var trial = e.trial_until && Date.parse(e.trial_until) > now;
-    var grant = e.grant_until && Date.parse(e.grant_until) > now;
+    // A gift from us, or a code or an invite reward (promo_until): whichever runs longer. The free weeks win when they run longer still.
+    var gift = Math.max(Date.parse(e.grant_until || "") || 0, Date.parse(e.promo_until || "") || 0);
+    var grant = gift > now && !(trial && Date.parse(e.trial_until) > gift);
+    // A plan's own free trial ends with the time on the plan (plus the few days' grace). Someone who paid during the two free weeks
+    // has much longer than that: they're on the plan they paid for, though trial_until is still ahead.
+    var planTrial = trial && (until === null || until <= Date.parse(e.trial_until) + (GRACE_DAYS + 1) * 86400000);
     res.manage = e.source === "stripe";
     res.cancel = e.source === "stripe" && e.plan !== "lifetime" && !e.grant_lifetime && e.will_renew !== false && e.plan === "pro" && (until === null || until > now);
     if (e.plan === "lifetime" || e.grant_lifetime) return Object.assign(res, { tag: "Pro for good", pro: true, subscribed: true, detail: "You have Studyboard Pro with no end date." });
-    if (paid && trial) return Object.assign(res, { tag: "Pro trial", pro: true, subscribed: true, detail: "Your free trial ends on " + fmt(e.trial_until) + (e.will_renew ? ", then your plan renews." : ". It will not renew.") });
+    if (paid && planTrial) return Object.assign(res, { tag: "Pro trial", pro: true, subscribed: true, detail: "Your free trial ends on " + fmt(e.trial_until) + (e.will_renew ? ", then your plan renews." : ". It will not renew.") });
     if (paid) {
       var end = until === null ? null : fmt(new Date(until - GRACE_DAYS * 86400000).toISOString());
       return Object.assign(res, { tag: "Pro", pro: true, subscribed: true, detail: end ? (e.will_renew ? "Your plan renews around " + end + "." : "Your plan ends on " + end + " and will not renew.") : "Your plan is active." });
     }
-    if (grant) return Object.assign(res, { tag: "Pro (gift)", pro: true, detail: "Studyboard Pro is on for your account until " + fmt(e.grant_until) + "." });
+    // (a lifetime code: Pro's features for good; a plan can still be bought, for Studyboard AI Pro and more storage)
+    if (e.promo_lifetime) return Object.assign(res, { tag: "Pro for good", pro: true, detail: "Studyboard Pro is on for your account with no end date, from a code." });
+    if (grant) return Object.assign(res, { tag: "Pro (gift)", pro: true, detail: "Studyboard Pro is on for your account until " + fmt(new Date(gift).toISOString()) + "." });
     if (trial && e.source === "welcome") return Object.assign(res, { tag: "Two free weeks of Pro", pro: true, detail: "Your two free weeks of Pro end on " + fmt(e.trial_until) + ". No card needed: after that you're on the free plan unless you choose a plan below." });
     if (trial) return Object.assign(res, { tag: "Pro trial", pro: true, detail: "Your free trial ends on " + fmt(e.trial_until) + "." });
     return res;
@@ -163,9 +170,15 @@
       msg($("acct-msg"), body.error === "no_subscription" || r.status === 404 ? "There's no card subscription on this account to cancel." : typeof body.message === "string" ? body.message : "Couldn't cancel just now. Please try again.", "error");
     }).catch(function () { state.busy = false; setBuyDisabled(false); msg($("acct-msg"), "Couldn't reach Studyboard. Check your connection and try again.", "error"); });
   }
+  // This person's plan. (A database from before codes has no promo_ columns: asked again without them.)
+  function readPlan() {
+    var cols = "plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime";
+    var ask = function (c) { return state.sb.from("studyboard_entitlements").select(c).eq("user_id", state.session.user.id).maybeSingle(); };
+    return ask(cols + ",promo_until,promo_lifetime").then(function (r) { return r && r.error && /promo_|column/i.test(String(r.error.message || "")) ? ask(cols) : r; });
+  }
   // Read the plan again (after a cancel, once the webhook has recorded it) without clearing the message
   function renderPlanOnly() {
-    state.sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime").eq("user_id", state.session.user.id).maybeSingle()
+    readPlan()
       .then(function (r) { var d = describe(r && r.data); $("plan-tag").textContent = d.tag; $("plan-detail").textContent = d.detail; if ($("btn-cancel")) $("btn-cancel").hidden = !d.cancel; }, function () {});
   }
 
@@ -176,7 +189,7 @@
     msg($("acct-msg"), "");
     $("back-app").hidden = !(fromApp && backUrl);
     if (backUrl) $("back-link").setAttribute("href", backUrl);
-    state.sb.from("studyboard_entitlements").select("plan,pro_until,trial_until,source,will_renew,grant_until,grant_lifetime").eq("user_id", state.session.user.id).maybeSingle()
+    readPlan()
       .then(function (r) {
         var d = describe(r && r.data);
         $("plan-tag").textContent = d.tag; $("plan-tag").className = "tag" + (d.pro ? " pro" : "");

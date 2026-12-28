@@ -1,0 +1,10 @@
+{
+"id": "xmas",
+"what": "tree ornaments (white gloss)",
+"edits": [
+[
+"o[2] * 0.3, o[2] * 0.17, -38); }).join(''), '#FFFFFF', 'opacity=\"' + (dk ? 0.6 : 0.8) + '\"');",
+"o[2] * 0.3, o[2] * 0.14, -38); }).join(''), '#FFFFFF', 'opacity=\"' + (dk ? 0.24 : 0.32) + '\"');"
+]
+]
+}

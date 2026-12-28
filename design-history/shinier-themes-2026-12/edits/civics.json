@@ -1,0 +1,10 @@
+{
+"id": "civics",
+"what": "gloss spots on the balloons",
+"edits": [
+[
+"c.fillStyle = 'rgba(255,255,255,0.55)'; c.beginPath(); c.ellipse(-r * 0.38, -r * 0.42, r * 0.18, r * 0.3, -0.5, 0, 7);",
+"c.fillStyle = 'rgba(255,255,255,0.28)'; c.beginPath(); c.ellipse(-r * 0.38, -r * 0.42, r * 0.18, r * 0.3, -0.5, 0, 7);"
+]
+]
+}

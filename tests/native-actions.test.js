@@ -14,6 +14,8 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(plain(a), plain(b), m); co
 const tick = () => new Promise(r => setTimeout(r, 0));
 
 /* ---- 71-native-actions.js ---- */
+// the app's own rule for finishing a task (01-i18n.js)
+const RULE = (/const MILESTONE = [^\n]*\n(?:\/\/[^\n]*\n)*function setTaskStatus\([\s\S]*?\n\}\n/.exec(fs.readFileSync(path.join(ROOT, "src", "js", "01-i18n.js"), "utf8")) || [""])[0];
 function page(native){
   const hooks = {}, changes = [], listeners = {};
   const state = {tasks: {
@@ -24,12 +26,13 @@ function page(native){
   const ctx = {
     window: {__SB_TEST: true, StudyboardNative: native},
     document: {hidden: false, addEventListener: (ev, fn) => { (listeners[ev] = listeners[ev] || []).push(fn); }},
-    state, clone: o => JSON.parse(JSON.stringify(o)), MILESTONE: t => t === "Exam" || t === "Quiz", nextOrder: () => 99,
+    state, clone: o => JSON.parse(JSON.stringify(o)), nextOrder: () => 99,
     applyChanges: (c, label) => { changes.push({c, label}); c.forEach(x => { state.tasks[x.id] = x.after; }); },
     hook: (name, fn) => { (hooks[name] = hooks[name] || []).push(fn); },
     Date, Promise, Number, Array, JSON, setTimeout
   };
   vm.createContext(ctx);
+  vm.runInContext(RULE, ctx);
   vm.runInContext(fs.readFileSync(path.join(ROOT, "src", "js", "71-native-actions.js"), "utf8"), ctx);
   return {ctx, hooks, changes, listeners, state, api: ctx.window.__sbNotifActions};
 }

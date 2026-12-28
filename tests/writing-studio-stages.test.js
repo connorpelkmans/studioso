@@ -18,6 +18,8 @@ ok(g("at least 1200 words") === JSON.stringify({lo: 1200, hi: 0, aim: 1200, how:
 ok(g("no more than 800 words") === JSON.stringify({lo: 0, hi: 800, aim: 800, how: "max"}) && STAGE.goal("Max 500 words.").hi === 500, "a maximum");
 ok(STAGE.goal("a 2000-word research paper").aim === 2000, "a 2000-word paper");
 ok(STAGE.goal("Cite at least 4 sources. Due Friday.") === null && STAGE.goal("Read pages 100-200") === null && STAGE.goal("Chapter 12 words") === null, "no length: nothing made up");
+ok(STAGE.goal("Include a 250-word abstract. The paper is 3,000 words.").aim === 3000 && STAGE.goal("Introduction (150 words), body (600 words), conclusion (150 words)").aim === 600, "a part's length isn't the paper's: " + g("Include a 250-word abstract. The paper is 3,000 words."));
+ok(STAGE.goal("Write a 500-word summary of the article.").aim === 500 && STAGE.goal("Your essay needs an introduction, body and conclusion and should be 1500 words.").aim === 1500 && STAGE.goal("a 1,200 word essay with a conclusion").aim === 1200, "a summary that is the whole assignment, and a length after the parts");
 ok(STAGE.given(1500).aim === 1500 && STAGE.given(-1) === null && STAGE.given(0) === null && STAGE.given(50) === null, "a length the student gave");
 ok(STAGE.goalTxt(STAGE.goal("1,500 words")) === "1,500" && STAGE.goalTxt(STAGE.goal("900-1100 words")) === "900 to 1,100" && STAGE.goalTxt(STAGE.goal("at least 1200 words")) === "at least 1,200", "said plainly");
 ok(STAGE.inRange(1480, STAGE.goal("1,500 words")) && !STAGE.inRange(1200, STAGE.goal("1,500 words")) && !STAGE.inRange(900, STAGE.goal("no more than 800 words")) && STAGE.inRange(5000, STAGE.goal("at least 1200 words")), "in range");

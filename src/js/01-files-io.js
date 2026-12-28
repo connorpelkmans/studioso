@@ -102,7 +102,7 @@ function unzipStored(buf){
   return out;
 }
 async function assetBytes(id){
-  if (DESK) { const hit = deskRevOf(id); if (hit) { for (const rel of deskCandidates(hit.f, hit.i)) { const b = await DESK.read(rel); if (b) return b; } } }
+  if (DESK) { const hit = deskRevOf(id), rel = hit ? await deskFind(hit.f, hit.i) : "", b = rel ? await DESK.read(rel) : null; if (b) return b; }
   if (/^local:/.test(id)) throw new Error("This file is only on the computer it was added from");
   if (!inPreview() && FCACHE.ok(id)) { const hit = await FCACHE.get(id); if (hit) { FCACHE.hits++; return new Uint8Array(await hit.arrayBuffer()); } }
   if (inPreview()) { const r = await fetch("/_blob/" + id); if (!r.ok) throw new Error("fetch " + r.status); return new Uint8Array(await r.arrayBuffer()); }
@@ -285,7 +285,7 @@ async function runFolderBackup(quiet){
     await writeText(daily, `studyboard-${todayISO()}.json`, json);
     const names = []; for await (const [n, h] of daily.entries()) if (h.kind === "file" && /^(studioso|studyboard)-\d{4}-\d{2}-\d{2}\.json$/.test(n)) names.push(n);
     names.sort(); for (const n of names.slice(0, Math.max(0, names.length - 90))) { try { await daily.removeEntry(n); } catch(e) {} }
-    const done = (() => { try { return JSON.parse(localStorage.getItem("studioso:fsFiles") || "{}"); } catch(e) { return {}; } })();
+    const done = deskDone(), put = {};
     const filesDir = await FSB.dir.getDirectoryHandle("Files", {create: true});
     let copied = 0;
     for (const f of Object.values(state.files)) {
@@ -309,11 +309,11 @@ async function runFolderBackup(quiet){
             to = fname.replace(/(\.[^.]+)?$/, ` (${k})$1`);
           }
           const fh = await d2.getFileHandle(to, {create: true}); const w = await fh.createWritable(); await w.write(bytes); await w.close();
-          done[r.assetId] = 1; copied++;
+          done[r.assetId] = put[r.assetId] = d2.rel ? d2.rel + "/" + to : 1; copied++;
         } catch(e) { }
       }
     }
-    try { localStorage.setItem("studioso:fsFiles", JSON.stringify(done)); } catch(e) {}
+    try { localStorage.setItem("studioso:fsFiles", JSON.stringify(Object.assign(deskDone(), put))); } catch(e) {}
     FSB.last = Date.now();
     try { localStorage.setItem("studioso:fsLast", String(FSB.last)); localStorage.setItem("studioso:lastExport", String(FSB.last)); } catch(e) {}
     if (copied >= 25) scheduleFolderBackup(15000);
@@ -369,13 +369,15 @@ function deskDir(rel, name){
   };
   return {kind: "directory", name: name || "Studyboard", rel,
     getDirectoryHandle: async (n, o) => { const r = join(n); if (o && o.create) await DESK.mkdir(r); else if (!(await DESK.exists(r))) throw Object.assign(new Error("Not found"), {name: "NotFoundError"}); return deskDir(r, n); },
-    getFileHandle: async n => ({name: n, kind: "file", createWritable: async () => { const parts = []; return {write: async d => { parts.push(d); }, close: async () => { await DESK.write(join(n), await bytesOf(parts), /^Files(\/|$)/.test(join(n)) ? {untrusted: true} : undefined); }}; }}),
+    getFileHandle: async n => ({name: n, kind: "file", createWritable: async () => { const parts = []; return {write: async d => { parts.push(d); }, close: async () => { await DESK.write(join(n), await bytesOf(parts), /^Files(\/|$)/.test(join(n)) ? {untrusted: true} : undefined); }}; },
+      getFile: async () => { const b = await DESK.read(join(n)); if (!b) throw Object.assign(new Error("Not found"), {name: "NotFoundError"}); return new Blob([b]); }}),
     entries: async function* () { for (const e of await DESK.list(rel)) yield [e.name, {kind: e.dir ? "directory" : "file", name: e.name}]; },
     removeEntry: async n => DESK.remove(join(n)),
     queryPermission: async () => "granted", requestPermission: async () => "granted"};
 }
 const deskDone = () => { try { return JSON.parse(localStorage.getItem("studioso:fsFiles") || "{}"); } catch(e) { return {}; } };
-function deskMarkDone(id){ const d = deskDone(); d[id] = 1; try { localStorage.setItem("studioso:fsFiles", JSON.stringify(d)); } catch(e) {} }
+// (rel: where its copy was put, so a file is found by that and not only by its name)
+function deskMarkDone(id, rel){ const d = deskDone(); d[id] = rel || 1; try { localStorage.setItem("studioso:fsFiles", JSON.stringify(d)); } catch(e) {} }
 // A class's own folder inside Lecture Notes ("2026-10-05 Lecture 7"), for a file linked to a class (from 99-class-sessions.js)
 const clsDirOf = (cid, fid, key) => { if (fid !== "notes" || !key || !window.SBCLS || !SBCLS.dirOf) return ""; try { return safeName(SBCLS.dirOf(cid, key)); } catch(e) { return ""; } };
 function deskMirrorRel(f, i, courseId, folderId){
@@ -390,7 +392,22 @@ function deskRevOf(id){
   for (const f of Object.values(state.files)) { const i = (f.revs || []).findIndex(r => r.assetId === id); if (i >= 0) return {f, i}; }
   return null;
 }
-const deskCandidates = (f, i) => [f.revs[i].localRel, deskMirrorRel(f, i)].filter(Boolean);
+// Where this version of a file is in the Studyboard folder, or "". The place noted when it was saved here comes first; then the one it
+// was added at (maybe on another computer) and the one its name gives. Two files can share a name in one folder ("Syllabus.pdf"
+// twice), so those two can hold the other file: then the one there is this one only if its size fits
+async function deskFind(f, i){
+  const r = f.revs[i], noted = deskDone()[r.assetId];
+  if (typeof noted === "string" && await DESK.exists(noted)) return noted;
+  for (const rel of [r.localRel, deskMirrorRel(f, i)]) {
+    if (!rel || !(await DESK.exists(rel))) continue;
+    const low = rel.toLowerCase(), same = Object.values(state.files).flatMap(o => (o.revs || []).filter((x, j) => x.assetId !== r.assetId && (String(x.localRel || "").toLowerCase() === low || deskMirrorRel(o, j).toLowerCase() === low)));
+    if (!same.length) return rel;
+    const n = ((await DESK.read(rel)) || "").length;
+    // (a file edited in place has a size of its own: it stays with the one that was added there)
+    if (n === r.size || ((rel === r.localRel || !r.size) && !same.some(x => x.size === n))) return rel;
+  }
+  return "";
+}
 async function deskUniqueRel(rel){
   if (!(await DESK.exists(rel))) return rel;
   for (let k = 2; k < 500; k++) { const r = rel.replace(/(\.[^./]+)?$/, ` (${k})$1`); if (!(await DESK.exists(r))) return r; }
@@ -404,7 +421,7 @@ const deskAssets = {
     await DESK.write(rel, bytes, o.untrusted || o.origin ? {untrusted: true, origin: o.origin || ""} : undefined);
     let id = "local:" + uid();
     if (sbActive() && cloud.on && navigator.onLine !== false) { try { id = (await sbAssets.upload(file, {type})).id; } catch(e) {} }
-    deskMarkDone(id);
+    deskMarkDone(id, rel);
     return {id, url: "#", sizeBytes: file.size, contentType: type, localRel: rel};
   },
   // Local copies are never removed, only the online copy
@@ -429,7 +446,7 @@ async function deskPromote(){
         const bytes = await DESK.read(r.localRel); if (!bytes) continue;
         try {
           const up = await sbAssets.upload(new File([bytes], r.name || f.name, {type: r.type || "application/octet-stream"}), {type: r.type || "application/octet-stream"});
-          deskMarkDone(up.id); r.assetId = up.id; changed = true; n++;
+          deskMarkDone(up.id, r.localRel); r.assetId = up.id; changed = true; n++;
         } catch (e) { failed.push({name: f.name, why: String((e && e.message) || e || "")}); }
       }
       if (changed) applyChanges([{kind: "file", id: f.id, after: nf}], "");
@@ -446,12 +463,14 @@ async function deskPromote(){
 async function deskOpenAsset(id){
   const hit = deskRevOf(id);
   if (hit) {
-    for (const rel of deskCandidates(hit.f, hit.i)) if (await DESK.exists(rel)) { const err = await DESK.openFile(rel); if (err) toast("Couldn't open the file: " + err); return; }
+    const at = await deskFind(hit.f, hit.i);
+    if (at) { const err = await DESK.openFile(at); if (err) toast("Couldn't open the file: " + err); return; }
     if (/^local:/.test(id)) { toast("That file isn't in the Studyboard folder any more"); return; }
     try {
       toast("Downloading…");
-      const bytes = await assetBytes(id), rel = deskMirrorRel(hit.f, hit.i);
-      await DESK.write(rel, bytes, {untrusted: true}); deskMarkDone(id);
+      // (never over a file that's already there: with that name taken, this one gets a number)
+      const bytes = await assetBytes(id), rel = await deskUniqueRel(deskMirrorRel(hit.f, hit.i));
+      await DESK.write(rel, bytes, {untrusted: true}); deskMarkDone(id, rel);
       const err = await DESK.openFile(rel); if (err) toast("Couldn't open the file: " + err);
     } catch(e) { toast(navigator.onLine === false ? "You're offline and this file hasn't been saved to this computer yet" : "Couldn't download the file. Try again."); }
   }
@@ -469,9 +488,10 @@ async function deskBoot(){
   if (DESK.platform === "darwin") { document.body.classList.add("mac"); document.documentElement.classList.add("mac"); }
   if (DESK.onFullscreen) DESK.onFullscreen(on => { document.body.classList.toggle("fs", on); deskTint(); const b = dlg.open && dlg.querySelector('[data-act="sbw-fs"]'); if (b) b.textContent = on ? "Exit Full Screen" : "Full Screen"; });
   window.addEventListener("focus", async () => { try { const w = await DESK.dataDir(); if (w && FSB.where && w !== FSB.where) { FSB.where = w; scheduleRender(); } } catch(e) {} });
-  let has = false; try { has = !!localStorage.getItem(LS2) || spillMarked(); } catch(e) {}
+  // (out: someone signed out here, which clears this device. The copy in the folder is theirs, so it isn't loaded back in)
+  let has = false, out = false; try { has = !!localStorage.getItem(LS2) || spillMarked(); out = localStorage.getItem(OWNER) === NO_OWNER; } catch(e) {}
   if (has) { try { const b = await DESK.read("studyboard-latest.json"); if (b) { const f = JSON.parse(new TextDecoder().decode(b)); if (f && f.app === "studyboard" && Array.isArray(f.tasks)) deskFolderCopy = f; } } catch(e) {} }
-  if (!has) { try { const b = (await DESK.read("studyboard-latest.json")) || (await DESK.read("studioso-latest.json")); if (b) { const t = new TextDecoder().decode(b), f = JSON.parse(t);
+  if (!has && !out) { try { const b = (await DESK.read("studyboard-latest.json")) || (await DESK.read("studioso-latest.json")); if (b) { const t = new TextDecoder().decode(b), f = JSON.parse(t);
     // a big planner doesn't fit in localStorage: it goes to IndexedDB, where saveLocal keeps big copies
     let put = false;
     if (t.length <= SPILL_AT) { try { localStorage.setItem(LS2, t); put = true; } catch(e) {} }

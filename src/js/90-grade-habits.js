@@ -55,13 +55,17 @@
     if (!t.doneAt || !t.due) return null;
     return Number(t.doneAt) > new Date(t.due + "T" + (t.time || "23:59")).getTime() + 6e4;
   }
+  // a course's marked work with its marked extra credit, which its grade counts too
+  const marksIn = gr => gr.marked.concat((gr.xc || []).filter(t => M().markPct(t) != null));
   function marksOf(all){
     const m = M(), out = [];
     all.forEach(gr => gr.marked.forEach(t => {
       if (t.prepFor || gr.dropped.has(t.id)) return;
       const pct = gr.pm.get(t.id), sd = startDay(t), mins = typeof workEntries === "function" ? workEntries(t).reduce((s, e) => s + e.min, 0) : Number(t.focusMin) || 0;
       const rs = (t.readySnap && isNum(t.readySnap.measured)) ? t.readySnap.measured : t.wrap && isNum(t.wrap.measured) ? t.wrap.measured : null;
-      out.push({id: t.id, t, gr, pct, type: t.type || "Other", lead: sd && t.due && !MILESTONE(t.type) ? dayDiff(sd, t.due) : null, min: MILESTONE(t.type) ? 0 : mins,
+      // the mark before a late penalty came off, for comparing the work itself
+      const raw = t.mark && isNum(t.mark.before) && Number(t.mark.outOf) > 0 ? Number(t.mark.before) / Number(t.mark.outOf) * 100 : pct;
+      out.push({id: t.id, t, gr, pct, raw, type: t.type || "Other", lead: sd && t.due && !MILESTONE(t.type) ? dayDiff(sd, t.due) : null, min: MILESTONE(t.type) ? 0 : mins,
         late: MILESTONE(t.type) ? null : lateOfT(t), penPts: X().shareOf(gr, t) * X().penPct(t) / 100, ready: MILESTONE(t.type) ? rs : null, night: MILESTONE(t.type) ? null : nightOf(t)});
     }));
     return out;
@@ -130,7 +134,7 @@
     if (TL.st === state && TL.at === state.updated && TL.v) return TL.v;
     const m = M(), log = syncLog(), S = m.termStats(all);
     const live = all.filter(gr => gr.marked.length && !gr.unw);
-    const dated = live.map(gr => ({gr, its: gr.marked.map(t => ({t, d: t.due || dayOf(markAt(t, log))}))}));
+    const dated = live.map(gr => ({gr, its: marksIn(gr).map(t => ({t, d: t.due || dayOf(markAt(t, log))}))}));
     const first = dated.flatMap(x => x.its.map(i => i.d)).filter(Boolean).sort()[0];
     let v = null;
     if (first) {
@@ -186,8 +190,8 @@
   function digest(all){
     const m = M(), log = syncLog(), since = Date.now() - 7 * 864e5, out = {marks: [], moved: [], next: null};
     all.forEach(gr => {
-      const fresh = gr.marked.filter(t => markAt(t, log) >= since); if (!fresh.length) return;
-      const allIds = new Set(gr.marked.map(t => t.id)), now = m.courseGrade(gr.c, allIds).current;
+      const all = marksIn(gr), fresh = all.filter(t => markAt(t, log) >= since); if (!fresh.length) return;
+      const allIds = new Set(all.map(t => t.id)), now = m.courseGrade(gr.c, allIds).current;
       fresh.forEach(t => { const w = new Set(allIds); w.delete(t.id); const b = w.size ? m.courseGrade(gr.c, w).current : null; out.marks.push({t, gr, pct: gr.pm.get(t.id), d: b != null && now != null ? now - b : null}); });
       const w = new Set([...allIds].filter(id => !fresh.some(t => t.id === id))), b = w.size ? m.courseGrade(gr.c, w).current : null;
       if (b != null && now != null) out.moved.push({gr, d: now - b, now});
@@ -220,7 +224,7 @@
     const count = D.marks.length ? trn("dg.count", D.marks.length, "{n} new mark|{n} new marks") : "";
     return `<section class="gi-card gi-dg" aria-labelledby="giDgH"><div class="gi-dg-head"><h3 id="giDgH">${esc(tr("dg.head0", "This Week in Grades"))}</h3><span class="mini">${esc(range)}${count ? " · " + esc(count) : ""}</span></div>
       ${marks}${tl}${tip}
-      ${onBoard ? `<div class="gi-dg-acts"><button type="button" class="btn small primary" data-act="dg-open">${esc(tr("dg.open", "Open Grades"))}</button><button type="button" class="btn small" data-act="dg-hide">${esc(tr("dg.hide", "Done for This Week"))}</button></div>` : ""}</section>`;
+      ${onBoard ? `<div class="gi-dg-acts"><button type="button" class="btn small" data-act="dg-open">${esc(tr("dg.open", "Open Grades"))}</button><button type="button" class="btn small" data-act="dg-hide">${esc(tr("dg.hide", "Done for This Week"))}</button></div>` : ""}</section>`;
   }
   const dgHidden = () => { try { return localStorage.getItem(DG_KEY) === mondayOf(todayISO()); } catch (e) { return false; } };
   // On Today: over the weekend and on Monday, once a week, when marks came in
@@ -237,13 +241,13 @@
   };
   hook("act", act => {
     if (act === "dg-hide") { try { localStorage.setItem(DG_KEY, mondayOf(todayISO())); } catch (e) {} render(); return true; }
-    if (act === "dg-open") { ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; render(); window.scrollTo(0, 0); return true; }
+    if (act === "dg-open") { ui.tab = "courses"; ui.courseId = null; ui.courseTab = "grades"; ui.gpTab = "now"; render(); window.scrollTo(0, 0); return true; }
     return false;
   });
 
-  X().addSection("page", all => ({order: 5, html: digestHtml(all, false)}));
-  X().addSection("page", all => ({order: 40, html: timelineHtml(all)}));
-  X().addSection("page", all => ({order: 50, html: habitsHtml(all)}));
+  X().addSection("page", all => ({order: 5, tab: "now", html: digestHtml(all, false)}));
+  X().addSection("page", all => ({order: 40, tab: "history", html: timelineHtml(all)}));
+  X().addSection("page", all => ({order: 50, tab: "history", html: habitsHtml(all)}));
 
   /* 11. What to Shore Up (topics and mastery, from what's already there): where a course has lost the most points, the topics
      of its next exam's prep plan you rated weakest, and its flashcard decks by how ready you are. No new tagging needed. */
@@ -272,7 +276,9 @@
   function recapSlides(T){
     const m = M(); if (!m) return [];
     const all = m.grades(), S = m.termStats(all), out = [];
-    const g = S.gpaProj != null ? S.gpaProj : S.gpaNow, prev = S.T.length ? S.past[0].gpa : null;
+    const fc = m.gpaForecast(S, all), g = fc ? fc.mid : S.gpaNow;
+    // the term before: not this one, once it's been saved with Save This Term
+    const cur = new Set(all.map(gr => gr.c.id)), li = S.T.findIndex(t => !(t.courses || []).some(x => x.cid && cur.has(x.cid))), prev = li >= 0 ? S.past[li].gpa : null;
     if (S.max && g != null) out.push({id: "gpa", k: tr("rc.gpa", "Term GPA"), big: m.fmtG(g), line: prev != null ? (g >= prev + 0.05 ? tr("rc.gpaUp", "Up from {p} last term. That's real progress.", {p: m.fmtG(prev)}) : g <= prev - 0.05 ? tr("rc.gpaDn", "{p} last term. One term doesn't define you, and you know more now than you did.", {p: m.fmtG(prev)}) : tr("rc.gpaSame", "Right in line with last term's {p}.", {p: m.fmtG(prev)})) : tr("rc.gpaFirst", "Out of {max}, across {n} courses.", {max: m.fmtG(S.max), n: S.n})});
     const best = all.flatMap(gr => gr.marked.map(t => ({t, gr, p: gr.pm.get(t.id), w: m.wOf(t)}))).filter(x => x.p != null && x.w >= 3).sort((a, b) => b.p - a.p || b.w - a.w)[0];
     if (best) out.push({id: "best", k: tr("rc.best", "Best Mark"), big: P(best.p), line: tr("rc.bestL", "On {title} in {c}.", {title: best.t.title, c: courseLabel(best.gr.c)})});
@@ -300,7 +306,7 @@
     const kids = [...card.children];
     const subs = kids.filter(el => el.classList.contains("gr-sub"));
     const groups = {
-      marks: subs.filter(el => /^(Marked|Still to Mark)\b/.test(h4Of(el))),
+      marks: subs.filter(el => /^(Marked|Waiting for a Mark|Coming Up)\b/.test(h4Of(el))),
       breakdown: subs.filter(el => el.matches(".gb, .gi-lost, .gi-cmp")),
       outlook: subs.filter(el => el.matches(".gi-fc, .gt-sec, .gi-su")),
       whatif: subs.filter(el => el.matches(".gr-wi"))};
@@ -324,16 +330,16 @@
   });
   function gtabGo(k, focus){
     ui.grTab = k;
-    document.querySelectorAll(".gi-tabs .gi-tab").forEach(b => { const on = b.dataset.id === k; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
-    document.querySelectorAll(".gi-pan").forEach(p => { p.hidden = p.id !== "gpan-" + k; });
+    document.querySelectorAll(".gr-card .gi-tab").forEach(b => { const on = b.dataset.id === k; b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1; if (on && focus) b.focus(); });
+    document.querySelectorAll(".gr-card .gi-pan").forEach(p => { p.hidden = p.id !== "gpan-" + k; });
   }
   hook("act", (act, el, id) => { if (act !== "gi-gtab") return false; gtabGo(id); return true; });
   // arrow keys move between tabs, as tabs do
   document.addEventListener("keydown", e => {
     const t = e.target; if (!t || !t.classList || !t.classList.contains("gi-tab") || !["ArrowLeft", "ArrowRight", "Home", "End"].includes(e.key)) return;
-    const all = [...t.parentNode.querySelectorAll(".gi-tab")], i = all.indexOf(t);
+    const all = [...t.parentNode.querySelectorAll(".gi-tab:not([hidden])")], i = all.indexOf(t);
     const j = e.key === "Home" ? 0 : e.key === "End" ? all.length - 1 : (i + (e.key === "ArrowRight" ? 1 : -1) + all.length) % all.length;
-    e.preventDefault(); gtabGo(all[j].dataset.id, true);
+    e.preventDefault(); (t.dataset.act === "gp-tab" ? SBGRADES.pageTab : gtabGo)(all[j].dataset.id, true); // the Grades page's own three tabs use the same keys
   });
   // something that points at a mark (search, the companion) opens the Marks tab
   window.SBGTAB = gtabGo;

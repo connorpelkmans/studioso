@@ -1,0 +1,22 @@
+{
+ "id": "math",
+ "what": "balls (white hot spot) and white edges of cubes and pyramids",
+ "edits": [
+  [
+   "g.addColorStop(0, '#FFFFFF'); g.addColorStop(0.35, pal[1]); g.addColorStop(1, pal[0]); return g; };\n  var sparkP",
+   "g.addColorStop(0, dk ? mix(pal[1], '#FFFFFF', 0.22) : mix(pal[1], pal[0], 0.05)); g.addColorStop(0.38, mix(pal[1], pal[0], dk ? 0.12 : 0.24)); g.addColorStop(1, pal[0]); return g; };\n  var sparkP"
+  ],
+  [
+   "dk ? o.pal[1] : 'rgba(255,255,255,0.6)'; c.lineWidth = dk ? 1.1 : 0.9; c.lineJoin = 'round'; c.globalAlpha = dk ? 0.85 : 1;",
+   "dk ? o.pal[1] : 'rgba(255,255,255,0.38)'; c.lineWidth = dk ? 1.1 : 0.9; c.lineJoin = 'round'; c.globalAlpha = dk ? 0.5 : 1;"
+  ],
+  [
+   "sph: '#8A3E9E', hi: 'rgba(255,200,245,0.55)'",
+   "sph: '#8A3E9E', hi: 'rgba(255,200,245,0.2)'"
+  ],
+  [
+   "sph: '#FFC85A', hi: 'rgba(255,255,255,0.75)'",
+   "sph: '#FFC85A', hi: 'rgba(255,255,255,0.28)'"
+  ]
+ ]
+}

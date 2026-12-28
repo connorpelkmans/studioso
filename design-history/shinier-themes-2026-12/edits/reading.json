@@ -1,0 +1,114 @@
+{
+"id": "reading",
+"what": "book spines and the big book pile, curtains, velvet bench, leather pouf, mug, apple, globe, lamp, ladder, clock case",
+"edits": [
+[
+"0.2\"'); q_p(L, o",
+"0.1\"'); q_p(L, o"
+],
+[
+"S), '#FFFFFF', 'opacity=\"0.2\"'",
+"S), '#FFFFFF', 'opacity=\"0.09\"'"
+],
+[
+"[0.3, T('#C07E4C')]",
+"[0.3, T('#B37445')]"
+],
+[
+"T('#E0A878')",
+"T('#CB9163')"
+],
+[
+"0.6\"'); }\n  if (k",
+"0.24\"'); }\n  if (k"
+],
+[
+"'opacity=\"0.5\"'); }\n  if (k",
+"'opacity=\"0.2\"'); }\n  if (k"
+],
+[
+"'#CB6C74'",
+"'#C05E67'"
+],
+[
+"'#D47B80'",
+"'#C5656D'"
+],
+[
+"B('#F6D894'",
+"B('#EAC678'"
+],
+[
+"TF('#D2737A')",
+"TF('#BE5B64')"
+],
+[
+"TF('#CB656D')",
+"TF('#BF5A63')"
+],
+[
+"TF('#EFB0AE'), 1.6 * S",
+"TF('#CB757B'), 1.3 * S"
+],
+[
+"TB('#F0C896')",
+"TB('#DFB07C')"
+],
+[
+"TB('#EBC08C')",
+"TB('#D9AC78')"
+],
+[
+"TB('#FBE3A6')]",
+"TB('#EBC97E')]"
+],
+[
+"PF('#C98150')]",
+"PF('#B87247')]"
+],
+[
+"PF('#C98150')",
+"PF('#BC764A')"
+],
+[
+"PF('#DB9A68')",
+"PF('#CC8856')"
+],
+[
+"TB('#FBE3A6'), n1(pt * 0.2)",
+"TB('#E6C274'), n1(pt * 0.2)"
+],
+[
+"TB('#F0CC78')]",
+"TB('#DDB45C')]"
+],
+[
+"TF('#FBE09A')",
+"TF('#EFC872')"
+],
+[
+"TF(mix(c, '#FFFFFF', 0.12))",
+"TF(mix(c, '#FFFFFF', 0.07))"
+],
+[
+"TF(mix(c, '#FFFFFF', 0.1)), TF(mix(c, '#FFFFFF', 0.24))",
+"TF(mix(c, '#FFFFFF', 0.06)), TF(mix(c, '#FFFFFF', 0.13))"
+],
+[
+"'rgba(255,255,255,0.13)']",
+"'rgba(255,255,255,0.075)']"
+],
+[
+"'rgba(255,255,255,0.28)']",
+"'rgba(255,255,255,0.09)']"
+],
+[
+"TF('#7DBAB6')",
+"TF('#589693')"
+],
+[
+"TF('#8CC4BE')",
+"TF('#6FAAA5')"
+]
+]
+}

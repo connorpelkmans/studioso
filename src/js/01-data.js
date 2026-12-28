@@ -109,7 +109,8 @@ const TB = (() => {
       if (have.has("course:" + cid)) { d.courseId = nid("course", cid); return; }
       if (ctx.exists("course", cid)) return;
       const be = ctx.binCourse(cid);
-      if (be && !seen.has(be.id)) {
+      if (be && seen.has(be.id)) return;   // the course is already on its way back, for something restored just before this
+      if (be) {
         seen.add(be.id);
         const p = restorePlan(be, ctx, seen);
         p.changes.forEach(c => changes.push(c)); p.notes.forEach(n => notes.push(n)); p.entries.forEach(x => entries.push(x));
@@ -270,9 +271,10 @@ const ui = {tab:"board", courseId:null, q:"", focusOpen:true, showOldDone:false,
   tlMode: (() => { try { return localStorage.getItem("studyboard:tlmode") === "calendar" ? "calendar" : "bars"; } catch(e) { return "bars"; } })(),
   tlZoom: (() => { try { const v = localStorage.getItem("studyboard:tlzoom"); return v === "week" || v === "term" ? v : "month"; } catch(e) { return "month"; } })(), tlScroll:null, tlJump:true, calMonth:null, calDay:null,
   groupBy: (() => { try { return localStorage.getItem("coursework:group") || "none"; } catch(e) { return "none"; } })(), fCourse:"all", fFolder:"", fSort:"date"};
-// The course filter belongs to the section it was picked in: Board, the plan, Flashcards and the rest each keep their own
+// The course filter belongs to the section it was picked in: Board, the plan, Flashcards and the rest each keep their own.
+// A course that's since been deleted, archived or dropped counts as All Courses (it isn't among the choices, so nothing would show)
 { const per = {}, key = () => (typeof isPlanTab === "function" && isPlanTab(ui.tab)) ? "plan" : ui.tab;
-  Object.defineProperty(ui, "filter", {enumerable: true, configurable: true, get(){ return per[key()] || "all"; }, set(v){ per[key()] = v || "all"; }}); }
+  Object.defineProperty(ui, "filter", {enumerable: true, configurable: true, get(){ const f = per[key()], c = f && f !== "all" ? state.courses[f] : null; return c && !c.archived && !c.dropped ? f : "all"; }, set(v){ per[key()] = v || "all"; }}); }
 const caps = {downloads:null, assets:null};
 
 function normTask(t){
@@ -289,6 +291,8 @@ function normTask(t){
   if (t.aiDecks != null && !(t.aiDecks && Array.isArray(t.aiDecks.ids) && typeof t.aiDecks.sig === "string")) delete t.aiDecks;
   else if (t.aiDecks) t.aiDecks.ids = t.aiDecks.ids.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30);
   if (t.readyDecks != null) { if (Array.isArray(t.readyDecks)) t.readyDecks = t.readyDecks.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30); else delete t.readyDecks; }
+  // decks Automatic leaves out (unticked in Counts Toward)
+  if (t.readySkip != null) { if (Array.isArray(t.readySkip)) t.readySkip = t.readySkip.filter(x => typeof x === "string" && x.length <= 80).slice(0, 30); if (!Array.isArray(t.readySkip) || !t.readySkip.length) delete t.readySkip; }
   // the cards picked from a picked deck (deck id → card ids); a deck with no entry counts in full
   if (t.readyCards != null) {
     if (t.readyCards && typeof t.readyCards === "object" && !Array.isArray(t.readyCards)) {
@@ -1158,7 +1162,9 @@ const SyncMerge = (() => {
     if (kind === "note" && c.texts) { [["this device", mine], ["other device", theirs]].forEach(([from, x]) => { if (x && x.text !== merged.text) histPush(merged, x.text, from, now); }); }
     if (Array.isArray(merged.history)) merged.history = merged.history.slice(-CAP.history);
     if (Array.isArray(merged.hist)) merged.hist = merged.hist.sort((x, y) => (x.at || 0) - (y.at || 0)).slice(-CAP.hist);
-    const marked = TEXT_KEYS[kind] ? TEXT_KEYS[kind].some(k => hasMarks(merged[k])) : false;
+    // (anywhere in it: a flashcard's text is inside its deck)
+    const anyMarks = v => typeof v === "string" ? hasMarks(v) : Array.isArray(v) ? v.some(anyMarks) : isObj(v) ? Object.keys(v).some(k => k !== "hist" && k !== "syncLog" && anyMarks(v[k])) : false;
+    const marked = TEXT_KEYS[kind] ? anyMarks(merged) : false;
     if (c.tconf || marked) merged.conflict = {at: now, n: Math.max(1, c.tconf), theirsAt: ms(o.theirsAt) || now};
     else if (merged.conflict) delete merged.conflict;
     if (c.losers.length && kind !== "meta" && kind !== "backup") {

@@ -1,0 +1,22 @@
+{
+"id": "volcano",
+"what": "palm crowns, coconuts, light front leaves and their veins",
+"edits": [
+[
+"['#3C8C4C', '#72B65A']",
+"['#3C8C4C', '#5CA553']"
+],
+[
+"'#9AA240', '#C8CC6A'",
+"'#9AA240', '#B1B653'"
+],
+[
+"['#55A556', '#7CC069']",
+"['#55A556', '#6AB460']"
+],
+[
+"'#3E6650' : '#A4D68A'",
+"'#36584A' : '#8AC578'"
+]
+]
+}

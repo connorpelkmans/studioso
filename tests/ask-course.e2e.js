@@ -258,7 +258,7 @@ function reply(ctx, t){
   await ask(fp, "How does light get absorbed in photosynthesis?");
   await answered(fp, 1); await fp.waitForSelector("#sxAnswer .sx-cite");
   ok(await fp.locator('#sxAnswer [data-sx="mk-cards"]').count() === 1 && await fp.locator('#sxAnswer [data-sx="save-note"]').count() === 1, "free: cited answers, Make Flashcards and Save as Note");
-  ok(/1 free · next one /.test(await fp.locator('#sxAnswer [data-sx="quiz"]').textContent()) && await fp.locator('#sxAnswer [data-sx="quiz"] .pro-badge').count() === 0, "free: Quick Check says how many free checks are left, and when the next one comes");
+  ok(/1 Free · Next One /.test(await fp.locator('#sxAnswer [data-sx="quiz"]').textContent()) && await fp.locator('#sxAnswer [data-sx="quiz"] .pro-badge').count() === 0, "free: Quick Check says how many free checks are left, and when the next one comes");
   ok(await fp.evaluate(() => StudyboardPlan.runsLeft("quiz") === 1), "free: 1 free Quick Check every two weeks");
   // the free sessions used up: back to the PRO badge and the Pro sheet
   await fp.evaluate(async () => { await StudyboardPlan.takeRun("quiz", null, {quiet: true}); });

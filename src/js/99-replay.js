@@ -594,7 +594,11 @@ var SBREPLAY = null;
   /* ---------- The player: one recording at a time ---------- */
   const RATE_LS = "studyboard:replayRate", RATES = [0.75, 1, 1.25, 1.5, 1.75, 2];
   const rate = () => { let v = 1; try { v = Number(localStorage.getItem(RATE_LS)) || 1; } catch (e) {} return RATES.includes(v) ? v : 1; };
-  const PL = {fid: "", url: "", a: null, loading: null, loadFid: "", clipEnd: 0, err: ""};
+  const PL = {fid: "", url: "", a: null, loading: null, loadFid: "", my: 0, clipEnd: 0, err: ""};
+  const CANT = "This recording can't be played here. Try it on another device or browser.";
+  // The last recording asked for has the player: one still loading from before is let go, so it can't take over when it arrives
+  const claim = () => { PL.loading = null; PL.loadFid = ""; return ++PL.my; };
+  const claimFor = fid => { if (PL.loadFid && PL.loadFid !== fid) claim(); };
   function el(){
     if (PL.a) return PL.a;
     const a = PL.a = new Audio(); a.preload = "auto";
@@ -605,32 +609,37 @@ var SBREPLAY = null;
     return a;
   }
   // A recording made in the browser has no length written in it until it is read to the end: read it once so the slider and seeking work
-  const fixLength = a => new Promise(res => {
+  // still: whether the player still has this recording in it
+  const fixLength = (a, still) => new Promise(res => {
     if (isFinite(a.duration) && a.duration > 0) { res(); return; }
-    let done = false; const end = () => { if (done) return; done = true; a.removeEventListener("durationchange", on); try { a.currentTime = 0; } catch (e) {} res(); };
+    let done = false; const end = () => { if (done) return; done = true; a.removeEventListener("durationchange", on); if (still()) try { a.currentTime = 0; } catch (e) {} res(); };
     const on = () => { if (isFinite(a.duration)) end(); };
     a.addEventListener("durationchange", on); setTimeout(end, 4000);
     try { a.currentTime = 1e101; } catch (e) { end(); }
   });
   async function load(fid){
-    if (PL.fid === fid && PL.url) return true;
+    if (PL.fid === fid && PL.url) { claimFor(fid); return true; }
     if (PL.loading && PL.loadFid === fid) return PL.loading;
     const f = state.files[fid]; if (!hasAudio(f)) return false;
+    const my = claim(), still = () => PL.my === my;
     PL.loadFid = fid; PL.err = ""; paint();
     PL.loading = (async () => {
       try {
-        const bytes = await fileBytes(f);
+        const bytes = await fileBytes(f); if (!still()) return false;
         const url = URL.createObjectURL(new Blob([bytes], {type: fileTypeOf(f) || "audio/webm"})), a = el();
         a.pause(); if (PL.url) URL.revokeObjectURL(PL.url);
         PL.url = url; PL.fid = fid; PL.clipEnd = 0;
         a.src = url; a.playbackRate = rate();
         await new Promise(res => { if (a.readyState >= 1) res(); else { a.addEventListener("loadedmetadata", res, {once: true}); a.addEventListener("error", res, {once: true}); setTimeout(res, 8000); } });
-        await fixLength(a);
-        return true;
+        if (!still()) return false;
+        if (a.error) { stopAll(); PL.err = CANT; return false; }   // (said when Play is pressed: a class being opened loads it too)
+        await fixLength(a, still);
+        return still();
       } catch (e) {
+        if (!still()) return false;
         PL.err = f.cloud ? `Couldn't load the recording here. It can be played in ${CLOUD_NAMES[f.cloud.p] || "the cloud"}.` : "Couldn't load the recording. Check your connection and try again.";
         toast(PL.err); return false;
-      } finally { if (PL.loadFid === fid) { PL.loading = null; PL.loadFid = ""; } paint(); }
+      } finally { if (still()) { PL.loading = null; PL.loadFid = ""; } paint(); }
     })();
     return PL.loading;
   }
@@ -639,7 +648,7 @@ var SBREPLAY = null;
   const playing = fid => !!(PL.a && PL.fid === fid && !PL.a.paused);
   async function seek(fid, ms, o){
     o = o || {};
-    if (!(await load(fid))) return;
+    if (!(await load(fid))) { if (PL.err === CANT) toast(CANT); return; }
     const a = el(), lead = o.lead == null ? 5000 : o.lead, at = Math.max(0, (Number(ms) || 0) - lead);
     try { a.currentTime = at / 1000; } catch (e) {}
     PL.clipEnd = o.clip ? (at + o.clip) / 1000 : 0;
@@ -651,11 +660,11 @@ var SBREPLAY = null;
   async function toggle(fid){
     if (PL.fid !== fid || !PL.url) { await seek(fid, 0, {lead: 0}); return; }
     const a = el(); PL.clipEnd = 0;
-    if (a.paused) { try { await a.play(); } catch (e) {} } else a.pause();
+    if (a.paused) { claimFor(fid); try { await a.play(); } catch (e) {} } else a.pause();
   }
   function skip(fid, d){ if (PL.fid !== fid || !PL.a) return; const a = PL.a; a.currentTime = Math.max(0, Math.min(a.duration || 1e9, a.currentTime + d)); PL.clipEnd = 0; paint(); }
   function cycleRate(){ const v = RATES[(RATES.indexOf(rate()) + 1) % RATES.length]; try { localStorage.setItem(RATE_LS, String(v)); } catch (e) {} if (PL.a) PL.a.playbackRate = v; paint(); }
-  function stopAll(){ if (PL.a) PL.a.pause(); PL.clipEnd = 0; if (PL.url) URL.revokeObjectURL(PL.url); if (PL.a) PL.a.removeAttribute("src"); PL.url = ""; PL.fid = ""; paint(); }
+  function stopAll(){ claim(); if (PL.a) PL.a.pause(); PL.clipEnd = 0; if (PL.url) URL.revokeObjectURL(PL.url); if (PL.a) PL.a.removeAttribute("src"); PL.url = ""; PL.fid = ""; paint(); }
 
   /* ---------- Drawing the player ---------- */
   function dockHtml(fid, o){
@@ -871,7 +880,7 @@ var SBREPLAY = null;
       ${X && X.est && durOf(f) ? `<p class="mini rp-est">This lecture was saved before times were kept, so its times are estimated from the transcript's length.</p>` : ""}`;
   }
   // A replay button on each row of Slides and Notes
-  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="${a.k === "note" ? "Replay the lecture with this note" : "Go over these slides with the lecture"}">${IC.play(14)}${a.k === "note" ? "Replay" : "Review"}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button>` : "";
+  const rowBtn = (f, a) => hasAudio(f) ? `<button type="button" class="btn small rp-row" data-act="rp-item" data-id="${esc(f.id)}" data-k="${esc(a.k)}" data-a="${esc(a.id)}" aria-label="${a.k === "note" ? "Replay the lecture with this note" : "Go over these slides with the lecture"}">${IC.play(14)}${a.k === "note" ? "Replay" : "Review"}${lockedFor(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button>` : "";
   // Notes and files that belong with the lecture without being added to it (typed while recording, its class page, its study notes)
   const extraItems = f => items(f).filter(x => x.why !== "att");
   const chip = (fid, t, how, label) => t == null ? `<span class="rp-chip none" aria-hidden="true">–:––</span>`
@@ -939,7 +948,7 @@ var SBREPLAY = null;
       if (k === "file" && !r.none) return slideRow(f, x, r, i);
       return `<li class="rp-line${r.t == null ? " untimed" : ""}${k === "file" ? " page" : ""}"${r.t != null ? ` data-rp-t="${Math.round(r.t)}"` : ""}>${chip(fid, r.t, r.how, label.slice(0, 60))}<span class="rp-txt">${k === "file" ? `<b>${esc(r.label)}</b> ` : ""}${esc(k === "note" ? r.shown || r.s : r.s.replace(/\s+/g, " ").trim().slice(0, 220))}${also(fid, r)}</span></li>`;
     };
-    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button></div>
+    b.innerHTML = `${top}<div class="rp-ihead"><p class="mini">${esc(why)}</p>${k === "file" && !fix && pdfOf(x) ? `<button type="button" class="btn small primary" data-act="rp-show" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">${IC.play(14)}Slideshow</button>` : ""}<button type="button" class="btn small${fix ? " primary" : ""}" data-act="rp-fix" data-id="${esc(fid)}" data-k="${esc(k)}" data-a="${esc(id)}" aria-pressed="${fix}">${IC.pin(14)}${fix ? "Done Fixing" : "Fix Times"}${fixLocked(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button></div>
       ${fix ? `<p class="mini rp-fixhint">Play the recording to the moment you want, then tap a ${k === "note" ? "line" : "page"} to set it there.</p>` : ""}
       <ol class="rp-lines${k === "file" && !fix && rows[0] && !rows[0].none ? " rp-slides" : ""}" data-rp-f="${esc(fid)}">${rows.map(row).join("")}</ol>`;
     ft.innerHTML = `${k === "note" ? `<button type="button" class="btn" data-act="rp-open-note" data-id="${esc(id)}">Open Note</button>` : canRead(x) ? `<button type="button" class="btn" data-act="rp-annot" data-id="${esc(fid)}" data-a="${esc(id)}" data-p="1">Open Slides</button>` : `<a class="btn" href="${esc(fileHref(x))}" ${typeof fileAttr === "function" ? fileAttr(x) : ""} target="_blank" rel="noopener noreferrer">Open File</a>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="close">Done</button>`;
@@ -1017,10 +1026,12 @@ var SBREPLAY = null;
     prev = Array.isArray(prev) ? prev : [];
     const used = new Set(), close = (a, b) => { if (!a || !b) return !a || !b; let p = 0; while (p < a.length && p < b.length && a[p] === b[p]) p++; let q = 0; while (q < a.length - p && q < b.length - p && a[a.length - 1 - q] === b[b.length - 1 - q]) q++; return p + q >= Math.min(a.length, b.length) * 0.6; };
     return String(text || "").split("\n").map((s, i) => {
-      let t = null; const same = prev[i];
-      if (same && same.s === s) { t = same.t; used.add(i); }
-      else { const k = prev.findIndex((p, j) => !used.has(j) && p.s === s && s.trim()); if (k >= 0) { t = prev[k].t; used.add(k); } else if (same && !used.has(i) && close(same.s.trim(), s.trim())) { t = same.t; used.add(i); } }
-      if (t == null && s.trim()) t = Math.round(now);
+      let was = null; const same = prev[i];
+      if (same && same.s === s) { was = same; used.add(i); }
+      else { const k = prev.findIndex((p, j) => !used.has(j) && p.s === s && s.trim()); if (k >= 0) { was = prev[k]; used.add(k); } else if (same && !used.has(i) && close(same.s.trim(), s.trim())) { was = same; used.add(i); } }
+      let t = was ? was.t : null;
+      // (now is null once the recording has stopped: a line added then has no moment to play, and doesn't get one if it goes on)
+      if (t == null && now != null && s.trim() && !(was && String(was.s).trim())) t = Math.round(now);
       return {s, t: s.trim() ? t : null};
     }).slice(0, 2000);
   }
@@ -1077,7 +1088,7 @@ var SBREPLAY = null;
   function cardHtml(d, c){
     const f = cardLecture(c); if (!f || !d) return "";
     const t = c.from && Number.isFinite(c.from.t) ? c.from.t : TC.get(c.id);
-    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${lockedFor(f) ? ` <span class="pro-badge">PRO</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
+    return `<div class="rp-hear-row"><button type="button" class="btn small rp-hear" data-act="rp-card" data-deck="${esc(d.id)}" data-id="${esc(c.id)}">${IC.ear(16)}Hear It${beta()}${lockedFor(f) ? ` <span class="pro-badge">Pro</span>` : ""}</button><span class="mini">${esc(f.name)}${t != null ? ` · ${clock(t)}` : ""}</span></div>`;
   }
   async function hearCard(deckId, cardId){
     const d = state.decks[deckId], c = d && (d.cards || []).find(x => x.id === cardId), f = cardLecture(c); if (!f) return;
@@ -1100,7 +1111,7 @@ var SBREPLAY = null;
     const all = lecturesFor(fid); if (!all.length) return "";
     // on the free plan, only the lectures made with a free capture; the others offer Pro
     const L = all.filter(f => !lockedFor(f));
-    if (!L.length) return `<div class="rp-rbar locked" role="group" aria-label="Lecture audio with the slides"><button type="button" class="btn small" data-act="rp-rb-pro">${IC.play(14)}Hear the Lecture With These Slides <span class="pro-badge">PRO</span></button><span class="rp-rb-st mini">${esc(all[0].name)}</span></div>`;
+    if (!L.length) return `<div class="rp-rbar locked" role="group" aria-label="Lecture audio with the slides"><button type="button" class="btn small" data-act="rp-rb-pro">${IC.play(14)}Hear the Lecture With These Slides <span class="pro-badge">Pro</span></button><span class="rp-rb-st mini">${esc(all[0].name)}</span></div>`;
     Object.assign(RB, {fid, lid: L.some(f => f.id === RB.lid) ? RB.lid : L[0].id, page: 0});
     const f = state.files[RB.lid], my = RB.my;
     setTimeout(() => { if (RB.my === my) loadMap(); }, 0);

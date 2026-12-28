@@ -235,6 +235,20 @@ hook("render", () => {
   const txt = n > 99 ? "99+" : String(n); if (dot.textContent !== txt) dot.textContent = txt;
   b.setAttribute("aria-label", `${tr("nav.flashcards", "Review")}, ${n} card${n === 1 ? "" : "s"} due`);
 });
+const RV_DOTS = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';
+/* On a phone every Review list (decks, quizzes, maps, presentations, papers) is compact rows, not tiles (107-polish-courses.css, "35"): a
+   small cover, then this line and name beside it (open: the attributes that open the card), and a "…" for the card's smaller buttons */
+const rvLine = (open, course, more, name) => `<div class="rv-nm" ${open} aria-hidden="true"><span class="rv-nm-c">${course}${!more ? "" : more[0] === "<" ? " " + more : `<i> · ${more}</i>`}</span><b>${name}</b></div>`;
+const rvDots = name => `<button type="button" class="icon-btn rv-ib rv-dots" data-act="rv-more" aria-haspopup="menu" aria-label="More for ${name}" title="More">${RV_DOTS}</button>`;
+// its menu: Open, then each small button the row leaves out; picking one presses that button
+hook("act", (act, el) => {
+  if (act !== "rv-more") return;
+  const card = el.closest("[data-rv]"), r = el.getBoundingClientRect(); if (!card || !window.SBFEEL) return true;
+  const press = q => () => { const b = card.isConnected && card.querySelector(q); if (b) b.click(); };
+  const small = [...card.querySelectorAll(".icon-btn[data-act]:not(.rv-dots):not(:disabled)")];
+  SBFEEL.menu(r.right - 190, r.bottom + 4, [{label: "Open", run: press(".rv-peek, .cm-peekb")}].concat(small.map(b => ({label: b.dataset.menu || b.title || b.getAttribute("aria-label"), run: press(`[data-act="${b.dataset.act}"]`)}))), {label: ((card.querySelector(".rv-nm b") || {}).textContent) || "", keys: el.matches(":focus-visible")});
+  return true;
+});
 const RV_SHARE = '<svg viewBox="1.5 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></svg>';
 const dueWords = n => `${n.due} due${n.fresh ? ` + ${n.fresh} new` : ""}`;
 const reviewDecks = course => decksArr().filter(d => (!course || course === "all" || d.courseId === course) && d.cards.some(c => !c.draft && !c.suspended && cardDue(c))).map(d => d.id);
@@ -342,16 +356,17 @@ function viewQuizzes(){
     // the question count is already on the cover's corner, so the footer names where the quiz came from (it was cut off after "from")
     // each score keeps its word: a narrow card wrapped "Best 0% · last" above a lone "0%"
     const meta = best != null ? `Best\u00a0${best}% · Last\u00a0${lastPct}%` : `From ${esc(quizFrom(d, qz))}`;
+    const qCount = qz.kind === "case" ? "Case Study" : `${n} question${n === 1 ? "" : "s"}`;
     return `<article class="rv-card rv-quiz" data-rv="${key}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-clip" data-act="qz-open" data-id="${key}" aria-label="Open ${nm}">
         <span class="rv-chip"><span class="fc-ic" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(c ? courseLabel(c) : "General")}</span>
         <span class="rv-board" aria-hidden="true"><i class="rv-clamp"></i>${qzSheet(qz)}</span>
         <span class="rv-stamp${best == null ? " new" : ""}" aria-hidden="true">${best == null ? "New" : best + "%"}</span>
-        <span class="rv-count">${qz.kind === "case" ? "Case Study" : `${n} question${n === 1 ? "" : "s"}`}</span>
+        <span class="rv-count">${qCount}</span>
       </button>
-      <div class="rv-foot rv-foot-bar">
+      <div class="rv-foot rv-foot-bar">${rvLine(`data-act="qz-open" data-id="${key}"`, esc(c ? courseLabel(c) : "General"), qCount, nm)}${rvDots(nm)}
       <div class="rv-row"><span class="mini rv-sub" title="${meta}">${meta}</span>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" title="Put this quiz away" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="qz-share" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}" aria-label="Share ${nm}" data-menu="Share" title="Share">${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="qz-archive" data-id="${key}" data-menu="Archive" title="Put this quiz away" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="ai-quiz-start" data-deck="${esc(d.id)}" data-id="${esc(qz.id)}">${best == null ? "Start" : "Retake"}</button></div></div></div></article>`; }).join("");
   return `<div class="view-head" data-qz-list><h2>Quizzes</h2>${window.SBSHARE ? SBSHARE.libBtn("quizzes") : ""}<button class="btn small sm-btn" data-act="grp-share-any" data-kind="quiz" aria-label="Share With a Group" title="Share quizzes with a study group: everyone takes them in their own app and sees the best scores">${QZ_GROUP_IC}<span class="sm-lbl">Share With a Group</span></button>${/* nothing to restore yet: skip the archive and trash icons, like Flashcards */ !all.length && !quizzesAll(true).length && !trashBtn("quiz") ? "" : qzArchBtn() + (trashBtn("quiz") || `<button class="btn small trash-btn" data-act="trash-open" data-kind="quiz" aria-label="Recently Deleted" title="Recently Deleted"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg></button>`)}</div>
     ${all.length ? chipsHtml() : ""}${q ? `<div class="search-note">Showing quizzes that match “${esc(ui.q.trim())}”. <button class="link-btn" data-act="search-clear">Clear Search</button></div>` : ""}
     ${list.length ? `<div class="qz-grid rv-grid">${cards}</div>` : `<div class="empty${all.length ? "" : " sb-es"}" style="margin-top:14px">${all.length ? "" : emptyArt("quizzes")}<strong>${all.length ? "No Quizzes Match" : "No Quizzes Yet"}</strong>${all.length ? "Try another course or search." : (inPreview() ? "Make a quiz from one of your flashcard decks." : "Upload your slides, notes or readings and " + esc(aiWho("AI")) + " writes a practice quiz. Or make one from a flashcard deck, or write your own.")}<br><div class="row-actions" style="justify-content:center;margin-top:10px">${inPreview() || all.length ? "" : `<button class="btn primary ai-btn" data-act="qz-ai">${AI_ICON} From Slides or Notes</button>`}<button class="btn${inPreview() ? " primary" : ""}" data-act="qz-from-deck">From a Deck</button><button class="btn" data-act="qz-write">Write Your Own</button></div></div>`}
@@ -408,7 +423,7 @@ function reviewHeroHtml(){
     const fx = Object.values(forEx).sort((a, b) => a.e.due < b.e.due ? -1 : 1)[0];
     if (fx && n.due) { title = `${n.due} due today, ${Math.min(fx.n, n.due)} for ${fx.e.title}`; if (n.fresh) sub.splice(1, 0, `plus ${n.fresh} new`); }
   } else {
-    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && dueHeld(c) && dueHeld(c) > todayISO() && (!mm || dueHeld(c) < mm) ? dueHeld(c) : mm, m), "");
+    const next = inC.reduce((m, d) => d.cards.reduce((mm, c) => !c.draft && !c.suspended && c.seen > 0 && cardDueOn(c) && cardDueOn(c) > todayISO() && (!mm || cardDueOn(c) < mm) ? cardDueOn(c) : mm, m), "");
     const nd = next ? dayDiff(todayISO(), next) : 0;
     title = "All caught up";
     sub = [next ? `Next review ${nd === 1 ? "tomorrow" : nd < 7 ? parse(next).toLocaleDateString(undefined, {weekday: "long"}) : fmtShort(next)}` : "Nothing is due", exWords];
@@ -442,7 +457,7 @@ function viewFlashcards(){
   if (ui.rvView === "present" && window.SBPRESENT) return reviewSwitchHtml() + SBPRESENT.listHtml();
   const ds = decksShown().filter(d => ui.filter === "all" || d.courseId === ui.filter).filter(d => fcMatches(d, ui.q));
   const tiles = ds.map(d => {
-    const st = deckStats(d), c = courseOf(d.courseId), tone = st.ready >= 70 ? "hi" : st.ready >= 35 ? "mid" : "lo";
+    const st = deckStats(d), c = courseOf(d.courseId);
     const cs = cardStyleOf(d), nm = esc(d.name);
     return `<article class="rv-card rv-deck" data-rv="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <button class="rv-peek rv-fan cs-${esc(cs)}" data-act="fc-open" data-id="${esc(d.id)}" aria-label="Open ${nm}">
@@ -452,9 +467,10 @@ function viewFlashcards(){
         <span class="rv-count">${st.total} card${st.total === 1 ? "" : "s"}</span>
       </button>
       <div class="rv-foot rv-foot-bar">
-        <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span>
-        <span class="mastery ${tone}" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span></div>
-      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
+        ${rvLine(`data-act="fc-open" data-id="${esc(d.id)}"`, esc(c ? courseLabel(c) : "General"), `${st.total} card${st.total === 1 ? "" : "s"}`, nm)}${rvDots(nm)}
+        ${st.total ? `<div class="rv-known"><span class="mastery" role="img" aria-label="${st.known}% known" title="${st.known}% known. It rises as you review and rate cards well, and falls when you skip reviews or mark cards as not known."><i style="width:${st.known}%"></i></span><span class="mini" aria-hidden="true">${st.known}% known</span></div>` : ""}
+        <div class="rv-row"><div class="rv-sub">${window.SBEXAM ? SBEXAM.deckTag(d) : ""}<span class="mini rv-due">${st.due || st.fresh ? `<b>${st.due} due</b> · ${st.fresh} new` : st.total ? "All caught up" : "No cards yet"}</span></div>
+      <div class="rv-cacts"><button class="icon-btn rv-ib" data-act="fc-share" data-id="${esc(d.id)}" aria-label="Share ${nm}" data-menu="Share" title="Share" ${st.total ? "" : "disabled"}>${RV_SHARE}</button><button class="icon-btn rv-ib rv-arch" data-act="fc-archive" data-id="${esc(d.id)}" data-menu="Archive" title="Put this deck away when you're done studying it" aria-label="Archive ${nm}">${FC_ARCH(18)}</button><button class="btn small primary rv-go" data-act="fc-study" data-id="${esc(d.id)}" aria-description="${RV_HOW}" ${st.total ? "" : "disabled"}>Study</button></div></div></div>
     </article>`;
   }).join("");
   return reviewSwitchHtml() + `<div class="view-head" data-fc-list><h2>Flashcards</h2>
@@ -664,8 +680,6 @@ function archivedDecksSheet(){
 }
 function viewDeck(d){
   const st = deckStats(d), c = courseOf(d.courseId);
-  // the progress panel's Study N Due is the page's one primary when cards are due; otherwise the header's Study is
-  const panelGo = !!(window.SBPRO && SBPRO.deckPanel) && st.due > 0;
   const q = ui.q.trim().toLowerCase();
   // Suspended (N): the cards set aside, shown on their own until Show All
   const onlySusp = !!(ui.fcSusp === d.id && st.susp);
@@ -678,7 +692,7 @@ function viewDeck(d){
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
     <div class="deck-head g2-head dk2" data-fc-deck="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">Flashcards</span></span>
-        <div class="row-actions"><button class="btn${panelGo ? "" : " primary"}" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
+        <div class="row-actions"><button class="btn primary" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>${/* the page's one Study button, and it says how many are due */ st.due ? `Study ${st.due} Due` : "Study"}</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
           <div class="deck-stats ds-strip">${dStat(st.total, st.total === 1 ? "card" : "cards")}${dStat(st.due, "due", st.due ? "due" : "")}${dStat(st.fresh, "new")}${dStat(`${st.known}%`, "known", "ds-known" + (st.known >= 70 ? " ok" : ""), ` title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews." style="--k:${Math.max(0, Math.min(100, st.known))}%"`)}${st.last ? dStat(`${st.last.score}/${st.last.total}`, "last quiz") : ""}</div></div></div>
@@ -687,9 +701,9 @@ function viewDeck(d){
     ${typeof aiLiveBar === "function" ? aiLiveBar(d.id) : ""}${window.SBLINKED ? SBLINKED.deckHtml(d) : ""}${typeof aiLiveOn === "function" && aiLiveOn(d.id) ? "" : deckAiBar(d)}
     ${suspBar}${cards.length ? `<ul class="fc-list fc-styled cs-${esc(cardStyleOf(d))}" style="--c:${esc(colorOf(d.courseId))}">${rows}</ul>` : `<div class="empty" style="margin-top:12px"><strong>${d.cards.length ? "No Cards Match" : "No Cards Yet"}</strong>${d.cards.length ? "" : `${matchMedia("(pointer:coarse)").matches ? "Tap" : "Click"} Add Card at the bottom right, or choose More, then Paste Cards to add a whole list at once.`}</div>`}`;
 }
-function deckSheet(d){
+function deckSheet(d, courseId){
   const isNew = !d;
-  d = d ? clone(d) : {name: "", courseId: ui.filter !== "all" ? ui.filter : ""};
+  d = d ? clone(d) : {name: "", courseId: courseId || (ui.filter !== "all" ? ui.filter : "")};
   openSheet(`<form class="sheet">${bandHead(isNew ? "New Deck" : "Edit Deck", SH_IC.card, "var(--accent-band,var(--accent))", "", isNew ? "" : esc(d.name))}
     <div class="sheet-body">${REQ_NOTE}
       <label class="f"><span class="lh">Deck Name ${REQ}</span><input type="text" name="name" required maxlength="120" value="${esc(d.name)}" autofocus placeholder="e.g. Population ecology"></label>
@@ -1027,7 +1041,7 @@ function lev(a, b){
 const GW_NUM = {zero: 0, one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12, first: 1, second: 2, third: 3, fourth: 4, fifth: 5, sixth: 6, seventh: 7, eighth: 8, ninth: 9, tenth: 10, once: 1, twice: 2, half: 0.5};
 const GW_NEG = /^(not|no|never|none|neither|nor|cannot|without|non|isnt|arent|doesnt|dont|didnt|wont|cant|wasnt|werent|shouldnt|couldnt|wouldnt|hasnt|havent)$/;
 const GW_PRE = ["hyper", "hypo", "inter", "intra", "intro", "extra", "retro", "micro", "macro", "endo", "exo", "ecto", "anti", "post", "over", "under", "poly", "mono", "homo", "hetero", "super", "infra", "ultra", "ante", "pro", "pre", "sub", "sym", "syn", "para", "ana", "cata", "iso", "non", "dis", "mis", "in", "im", "ir", "il", "un", "de", "ex", "en", "em", "re", "ab", "ad", "af", "ef", "bi", "di", "tri", "a", "e"];
-const GW_OPP = [["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"], ["increasing", "decreasing"], ["inner", "outer"], ["upper", "lower"], ["higher", "lower"], ["more", "less"], ["most", "least"], ["major", "minor"], ["maximum", "minimum"], ["before", "after"], ["above", "below"], ["left", "right"], ["north", "south"], ["east", "west"], ["positive", "negative"], ["anion", "cation"], ["anode", "cathode"], ["mitosis", "meiosis"], ["affect", "effect"], ["oxidation", "reduction"], ["oxidized", "reduced"], ["acid", "base"], ["rise", "fall"], ["rises", "falls"], ["gain", "loss"], ["gains", "loses"], ["supply", "demand"], ["buyer", "seller"], ["import", "export"], ["imports", "exports"], ["open", "closed"], ["true", "false"], ["with", "without"], ["always", "never"], ["all", "none"], ["male", "female"], ["systolic", "diastolic"], ["arteries", "veins"], ["artery", "vein"], ["dominant", "recessive"], ["genotype", "phenotype"], ["prokaryote", "eukaryote"], ["prokaryotic", "eukaryotic"], ["sensory", "motor"], ["dorsal", "ventral"], ["anterior", "posterior"], ["proximal", "distal"], ["medial", "lateral"], ["longitude", "latitude"], ["x", "y"], ["numerator", "denominator"], ["sine", "cosine"], ["concave", "convex"], ["series", "parallel"], ["kinetic", "potential"], ["fission", "fusion"], ["absorb", "adsorb"], ["absorption", "adsorption"], ["explicit", "implicit"], ["short", "long"], ["shortterm", "longterm"], ["win", "lose"], ["won", "lost"], ["accept", "reject"], ["accepts", "rejects"], ["legal", "illegal"], ["maximize", "minimize"], ["fast", "slow"], ["faster", "slower"], ["hot", "cold"], ["warm", "cool"], ["high", "low"], ["large", "small"], ["larger", "smaller"], ["greater", "fewer"], ["strong", "weak"], ["early", "late"], ["earlier", "later"], ["old", "new"], ["start", "end"], ["begin", "end"], ["input", "output"], ["internal", "external"], ["direct", "indirect"], ["directly", "inversely"]];
+const GW_OPP = [["increase", "decrease"], ["increases", "decreases"], ["increased", "decreased"], ["increasing", "decreasing"], ["inner", "outer"], ["upper", "lower"], ["higher", "lower"], ["more", "less"], ["most", "least"], ["major", "minor"], ["maximum", "minimum"], ["million", "billion"], ["million", "trillion"], ["billion", "trillion"], ["before", "after"], ["above", "below"], ["left", "right"], ["north", "south"], ["east", "west"], ["positive", "negative"], ["anion", "cation"], ["anode", "cathode"], ["mitosis", "meiosis"], ["affect", "effect"], ["oxidation", "reduction"], ["oxidized", "reduced"], ["acid", "base"], ["ilium", "ileum"], ["superior", "inferior"], ["raises", "lowers"], ["raise", "lower"], ["abduct", "adduct"], ["perineal", "peroneal"], ["rise", "fall"], ["rises", "falls"], ["gain", "loss"], ["gains", "loses"], ["supply", "demand"], ["buyer", "seller"], ["import", "export"], ["imports", "exports"], ["open", "closed"], ["true", "false"], ["with", "without"], ["always", "never"], ["all", "none"], ["male", "female"], ["systolic", "diastolic"], ["arteries", "veins"], ["artery", "vein"], ["dominant", "recessive"], ["genotype", "phenotype"], ["prokaryote", "eukaryote"], ["prokaryotic", "eukaryotic"], ["sensory", "motor"], ["dorsal", "ventral"], ["anterior", "posterior"], ["proximal", "distal"], ["medial", "lateral"], ["longitude", "latitude"], ["x", "y"], ["numerator", "denominator"], ["sine", "cosine"], ["concave", "convex"], ["series", "parallel"], ["kinetic", "potential"], ["fission", "fusion"], ["absorb", "adsorb"], ["absorption", "adsorption"], ["explicit", "implicit"], ["short", "long"], ["shortterm", "longterm"], ["win", "lose"], ["won", "lost"], ["accept", "reject"], ["accepts", "rejects"], ["legal", "illegal"], ["maximize", "minimize"], ["fast", "slow"], ["faster", "slower"], ["hot", "cold"], ["warm", "cool"], ["high", "low"], ["large", "small"], ["larger", "smaller"], ["greater", "fewer"], ["strong", "weak"], ["early", "late"], ["earlier", "later"], ["old", "new"], ["start", "end"], ["begin", "end"], ["input", "output"], ["internal", "external"], ["direct", "indirect"], ["directly", "inversely"]];
 const gwOppOf = (() => { const m = new Map(); GW_OPP.forEach(([x, y]) => { (m.get(x) || m.set(x, new Set()).get(x)).add(y); (m.get(y) || m.set(y, new Set()).get(y)).add(x); }); return m; })();
 const gwWords = s => s.replace(/n t\b/g, "nt").split(" ").filter(Boolean).map(w => GW_NUM[w] != null && w !== "second" && w !== "half" ? String(GW_NUM[w]) : w);
 const gwNums = ws => ws.map(w => GW_NUM[w] != null ? String(GW_NUM[w]) : /\d/.test(w) ? w.replace(/(\d)(st|nd|rd|th)$/, "$1").replace(/^0+(?=\d)/, "").replace(/\.$/, "") : null).filter(x => x != null).sort().join("|");
@@ -1067,6 +1081,16 @@ const GN_UNITS = (() => {
   put("m", 1e-2, "cm"); put("m", 1e-3, "mm"); put("m", 1e3, "km"); put("m", 1e-6, "μm", "um", "micron", "microns");
   put("s", 1, "s", "sec", "secs", "second", "seconds"); put("s", 1e-3, "ms"); put("s", 60, "min", "mins", "minute", "minutes"); put("s", 3600, "h", "hr", "hrs", "hour", "hours");
   put("J", 1, "j", "joule", "joules"); put("J", 1e3, "kj"); put("J", 1.602176634e-19, "ev"); put("Hz", 1, "hz", "s-1", "s^-1", "1/s", "per second"); put("Hz", 1e3, "khz"); put("Hz", 1e6, "mhz");
+  put("s", 86400, "day", "days"); put("s", 604800, "wk", "wks", "week", "weeks"); put("mo", 1, "mo", "mos", "month", "months"); put("mo", 12, "yr", "yrs", "year", "years");
+  put("m", 0.0254, "in", "inch", "inches"); put("m", 0.3048, "ft", "foot", "feet"); put("m", 0.9144, "yd", "yds", "yard", "yards"); put("m", 1609.344, "mi", "mile", "miles");
+  put("kg", 1e-6, "mg"); put("kg", 1e-9, "mcg", "μg", "ug"); put("kg", 1e-12, "ng"); put("kg", 0.45359237, "lb", "lbs", "pound", "pounds"); put("kg", 0.028349523, "oz", "ounce", "ounces");
+  put("L", 1, "liter", "liters", "litre", "litres"); put("L", 1e-3, "ml", "cc"); put("L", 1e-1, "dl"); put("L", 1e-6, "μl", "ul");
+  put("kcal", 1, "kcal", "kcals", "cal", "cals", "calorie", "calories", "kilocalorie", "kilocalories"); put("mol", 1e-3, "mmol");
+  put("°C", 1, "°c", "celsius", "degrees c", "degree celsius", "degrees celsius"); put("°F", 1, "°f", "fahrenheit", "degrees f", "degree fahrenheit", "degrees fahrenheit");
+  put("bc", 1, "bc", "bce"); put("ad", 1, "ad", "ce");
+  // the names written out: kilometers, micrograms, milliliters
+  [["m", 1, "meter", "metre"], ["kg", 1e-3, "gram"], ["s", 1, "second"], ["L", 1, "liter", "litre"], ["J", 1, "joule"], ["N", 1, "newton"], ["mol", 1, "mole"], ["Hz", 1, "hertz"]].forEach(([dim, f, ...ns]) =>
+    [["kilo", 1e3], ["mega", 1e6], ["deci", 1e-1], ["centi", 1e-2], ["milli", 1e-3], ["micro", 1e-6], ["nano", 1e-9], ["pico", 1e-12]].forEach(([p, x]) => ns.forEach(n => { if (!u[p + n]) put(dim, f * x, p + n, p + n + "s"); })));
   put("kg", 1, "kg"); put("kg", 1e-3, "g", "gram", "grams"); put("m/s", 1, "m/s", "ms-1", "m s-1", "m s^-1", "m·s-1"); put("N", 1, "n", "newton", "newtons"); put("mol", 1, "mol", "moles");
   return u;
 })();
@@ -1120,7 +1144,7 @@ function gnRead(text){
   let s = String(text == null ? "" : text).trim(); if (!s || s.length > 80) return null;
   // a note in brackets after it ("1/2 (the number of firms halves)") and "f'(2) =" / "c =" before it
   s = s.replace(/\s*\((?=[^)]*[a-z]{4})(?![^)]*\b(?:sqrt|sin|cos|tan|ln|log|exp)\b)[^)]*\)\s*$/i, "").replace(/^.*=\s*/, "").trim();
-  s = s.replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => "^" + [...m].map(c => GN_SUP[c]).join("")).replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/(\d),(?=\d{3}\b)/g, "$1");
+  s = s.replace(/\u00b5/g, "\u03bc").replace(/[−–]/g, "-").replace(/[×·]/g, "*").replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹⁻⁺]+/g, m => "^" + [...m].map(c => GN_SUP[c]).join("")).replace(/√/g, "sqrt").replace(/π/g, "pi").replace(/(\d),(?=\d{3}\b)/g, "$1");
   let pct = false, money = false;
   if (/^[$€£]/.test(s)) { money = true; s = s.slice(1).trim(); }
   if (/%$/.test(s)) { pct = true; s = s.slice(0, -1).trim(); }
@@ -1145,9 +1169,27 @@ function gnRead(text){
   const v0 = at([0.37, 1.9]); if (!vars.length && !isFinite(v0)) return null;
   return {vars, at, step, whole, pct, money, unit, u};
 }
+// Two units that aren't both in the table: the same one written another way ("mm Hg" and "mmHg", "wks" and "weeks", a typo, or one
+// that only says more, "months" and "months old"), or two different things
+function gnSameUnit(a, b){
+  const flat = s => s.replace(/\s+/g, "").replace(/s$/, ""), x = flat(a), y = flat(b); if (x === y || gwWordOk(a, b)) return true;
+  const wa = a.split(/[\s/]+/), wb = b.split(/[\s/]+/), [few, many] = wa.length <= wb.length ? [wa, wb] : [wb, wa]; if (few.length < many.length && few.every(w => many.includes(w))) return true;
+  const [s, l] = x.length <= y.length ? [x, y] : [y, x]; if (s.length > 4 || l.length < 5 || s[0] !== l[0]) return false;
+  let i = 0; for (const c of l) if (c === s[i]) i++; return i === s.length;
+}
+// A range ("1914-1918", "10 to 12 weeks"): its two ends and its unit, or null. It isn't a subtraction, so any range just as wide isn't it
+function gnRange(text){
+  const m = /^\s*([$€£]?\d[\d.,]*)\s*(?:[-–—−]|to)\s*([$€£]?\d[\d.,]*)(?!\s*[\d\-–—−])\s*([^=]*)$/i.exec(String(text == null ? "" : text)); if (!m) return null;
+  const n = x => Number(x.replace(/[$€£,]/g, "")), yr = /^\d{4}$/.test(m[1]) && /^\d\d$/.test(m[2]) ? m[1].slice(0, 2) + m[2] : m[2];
+  return n(yr) > n(m[1]) ? {ends: [m[1], yr], unit: m[3].trim()} : null;
+}
 function gradeNumeric(given, expected){
+  const rk = gnRange(expected);
+  if (rk) { const rg = gnRange(given); if (!rg) return null; const both = rk.unit && rg.unit, w = (o, i) => both ? o.ends[i] + " " + o.unit : o.ends[i], v = [0, 1].map(i => gradeNumeric(w(rg, i), w(rk, i))); return v.includes(false) ? false : v.includes(null) ? null : true; }
   const k = gnRead(expected); if (!k) return null;
   const g = gnRead(given); if (!g) return null;
+  // two units that can't be converted and aren't the same one: left to the words, which then differ ("9 AM" for "9 PM")
+  if (k.unit && g.unit && !(k.u && g.u) && !gnSameUnit(g.unit, k.unit)) return null;
   if (k.vars.join() !== g.vars.join()) return k.vars.length || g.vars.length ? false : null;
   // units: both known, the same kind: convert; both known, different kinds: wrong; otherwise let them go
   let f = 1; if (k.u && g.u) { if (k.u.dim !== g.u.dim) return false; f = g.u.f / k.u.f; }
@@ -1162,10 +1204,27 @@ function gwAlts(expected){
   const e = String(expected || ""), bare = e.split(/\s*;\s*/).every(p => p.split("/").length < 2 || (!/[\d^()+=*<>]|\b(sin|cos|tan|cot|sec|csc|log|ln|exp|sqrt|lim)\b/i.test(p) && p.split(/\s*\/\s*/).every(w => /^[\p{L}][\p{L}\p{M}' \-]*[\p{L}]$/u.test(w))));
   return [e].concat(e.split(bare ? /\s*[\/;]\s*/ : /\s+\/\s+|\s*;\s*/));
 }
+// Signs that carry the meaning and that normAns drops: x < 5 isn't x > 5, and ↓ heart rate isn't ↑ heart rate. (An arrow's own > isn't one.)
+const gwSigns = s => String(s || "").replace(/<?[-–—=]+>(?=\s|[A-Za-z(])/g, m => m === "=>" ? "≥" : " ").replace(/<=|=</g, "≤").replace(/>=/g, "≥").replace(/!=/g, "≠").match(/[<>≤≥≠↑↓∪∩∧∨]/g) || [];
+function gwSignsDiffer(given, expected){
+  const a = gwSigns(given), b = gwSigns(expected); if (!a.length || !b.length || a.join("") === b.join("")) return false;
+  return a.slice().sort().join("") !== b.slice().sort().join("") || normAns(given) === normAns(expected);
+}
+// Close in spelling but not in meaning: an opposite, a "not" one side doesn't have, or another number, unit or sign (Learn asks before it
+// lets a near match through)
+function gwOpposed(given, expected){
+  if (gradeNumeric(given, expected) === false || gwSignsDiffer(given, expected)) return true;
+  const k = gnRead(expected), g = gnRead(given); if (k && g && k.unit && g.unit && !(k.u && g.u) && !gnSameUnit(g.unit, k.unit)) return true;
+  const gw = gwWords(normAns(given)), ew = gwWords(normAns(expected));
+  return gwNeg(gw) !== gwNeg(ew) || gwContradicts(gw, ew);
+}
 function gradeWritten(given, expected){
+  // an arrow typed on a keyboard ("->") is the card's own arrow
+  const arrow = s => String(s == null ? "" : s).replace(/<?[-–—=]+>(?=\s|[A-Za-z(])|[→⟶⇒⇌↔]/g, m => m === "=>" ? m : " → "); given = arrow(given); expected = arrow(expected);
+  if (gwSignsDiffer(given, expected)) return {correct: false};
   const g = normAns(given);
-  // only symbols or emoji (nothing left once normalized): the same symbols count
-  if (!g) { const raw = String(given || "").trim(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim()}; }
+  // only symbols or emoji (nothing left once normalized), or just the letter A: the same ones count
+  if (!g) { const raw = String(given || "").trim().toLowerCase(); return {correct: !!raw && !normAns(expected) && raw === String(expected || "").trim().toLowerCase()}; }
   // a number marked as a number (and a key like "2/3" isn't split into "2" or "3" below)
   const nv = gradeNumeric(given, expected); if (nv != null) return {correct: nv};
   const alts = gwAlts(expected).map(normAns).filter(Boolean);
@@ -1263,7 +1322,7 @@ async function quizFromCardsAi(decks, n, types, dir, title){
   const cards = []; decks.forEach(id => { const d = state.decks[id]; if (d) d.cards.forEach(c => { if (c.front.trim() && c.back.trim() && !c.draft && !c.suspended) cards.push({d, c}); }); });
   const count = n === "all" ? Math.min(40, cards.length) : Number(n) || 10, first = state.decks[decks[0]], course = courseOf(first.courseId);
   // the cards' content only: with the deck's name and "Front:/Back:" around it, the AI quizzed on the deck and the cards themselves
-  const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim()).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
+  const text = decks.map(id => { const d = state.decks[id]; return d ? d.cards.filter(c => c.front.trim() && c.back.trim() && !c.draft && !c.suspended).map(c => `${c.front.trim()}: ${c.back.trim()}`).join("\n") : ""; }).join("\n");
   const ask = dir === "rev" ? "Ask from the backs of the cards; the answers are on the fronts." : dir === "mix" ? "Mix questions asked from the fronts and from the backs." : "Ask from the fronts of the cards; the answers are on the backs.";
   const style = `A quiz on these flashcards. Use only these question types: ${types.map(t => QZ_TYPES[t]).join(", ")}. ${ask} Every question tests one card or a link between cards, using only what the cards say. Ask about the subject itself: never about the deck, the flashcards, their fronts or backs, or which card says what.`;
   if (go) { go.disabled = true; go.classList.add("busy"); }
@@ -1644,39 +1703,56 @@ hook("act", (act, el) => {
 function rvTitlesFit(scope){
   const root = scope || document.getElementById("view"); if (!root) return;
   const cards = root.matches && root.matches(".rv-deck") ? [root] : root.querySelectorAll(".rv-deck");
-  for (const card of cards) {
-    const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
-    const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
-    const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) continue;   // not laid out right now: leave it as it is
-    const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
-    if (t.dataset.fit === key) continue;
-    t.dataset.fit = key;
-    t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
-    const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
-    const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
-    const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
-    // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
-    const at = (size, lines) => {
-      t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
-      const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
-      if (r.height > bottom - l + 0.5) return {placed: false};
-      const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
-      if (shift) t.style.translate = `0 ${shift}px`;
-      return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
-    };
-    const best = at(max, lines0);
-    if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); continue; }   // fits as it is
-    // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
-    let fit = 0, fitLines = lines0;
-    for (let lines = lines0; lines <= lines0 + 3; lines++) {
-      const f = at(min, lines); if (!f.placed || !f.whole) continue;
-      let lo = min, hi = max;
-      for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
-      if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
-    }
-    if (fit) { at(Math.floor(fit * 4) / 4, fitLines); continue; }
-    let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
+  for (const card of cards) if (rvTitleFit(card)) rvRule(card);
+}
+// Where a text's first baseline is, below the top of its first line, from its font's own measurements (kept for each font)
+const fcBase = (cv => el => {
+  const cs = getComputedStyle(el), lh = parseFloat(cs.lineHeight) || 0, f = `${cs.fontStyle} ${cs.fontWeight} 100px ${cs.fontFamily}`, px = parseFloat(cs.fontSize) || 16;
+  if (!cv.by[f]) { cv.x = cv.x || document.createElement("canvas").getContext("2d"); cv.x.font = f; const m = cv.x.measureText("Hg"); cv.by[f] = {a: m.fontBoundingBoxAscent / 100, d: m.fontBoundingBoxDescent / 100}; }
+  const {a, d} = cv.by[f]; return (lh - (a + d) * px) / 2 + a * px;
+})({by: {}, x: null});
+// An index-card cover is ruled to its name: the red line just above it, each line of it on a blue one (99-fc-fit.js does a study card,
+// where the name moves to the lines instead)
+function rvRule(card){
+  const fan = card.querySelector(".rv-fan.cs-index"), face = fan && fan.querySelector(".rv-f1"), t = face && face.querySelector(".rv-title"); if (!t) return;
+  const rl = parseFloat(getComputedStyle(t).lineHeight), top = t.getBoundingClientRect().top - face.getBoundingClientRect().top - face.clientTop;
+  if (!(rl > 0)) return;
+  fan.style.setProperty("--rl", rl.toFixed(2) + "px"); fan.style.setProperty("--r0", Math.max(2, top + fcBase(t) + 1 - rl).toFixed(2) + "px");
+}
+// Returns true when it fitted the name (again)
+function rvTitleFit(card){
+  const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) return false;
+  const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
+  const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) return false;   // not laid out right now: leave it as it is
+  const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
+  if (t.dataset.fit === key) return false;
+  t.dataset.fit = key;
+  t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
+  const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
+  const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
+  const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
+  // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
+  const at = (size, lines) => {
+    t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
+    const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
+    if (r.height > bottom - l + 0.5) return {placed: false};
+    const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
+    if (shift) t.style.translate = `0 ${shift}px`;
+    return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
+  };
+  const best = at(max, lines0);
+  if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); return true; }   // fits as it is
+  // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
+  let fit = 0, fitLines = lines0;
+  for (let lines = lines0; lines <= lines0 + 3; lines++) {
+    const f = at(min, lines); if (!f.placed || !f.whole) continue;
+    let lo = min, hi = max;
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
+    if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
   }
+  if (fit) { at(Math.floor(fit * 4) / 4, fitLines); return true; }
+  let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
+  return true;
 }
 // The review hero's exam link: when the line wraps at the "·" before it, the dot would hang at a line's end (or start one), so it hides
 function rvExamDot(){

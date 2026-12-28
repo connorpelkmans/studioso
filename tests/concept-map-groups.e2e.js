@@ -249,6 +249,19 @@ const SEED_B = () => ({v: 2, updated: 1, settings: {}, tasks: [], decks: [], fil
       pages.delete(P.page); await P.ctx.close();
     }
 
+    /* Moved to another course with a new name, while a change is still waiting: it's the same group map, not a deleted one */
+    await B.ctx.setOffline(true); await settle(300);
+    await rename(B.page, "Glycolysis", "Glycolysis (step 1)"); await settle(400);
+    const mv = await liveMap(B.page);
+    await B.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+    await B.page.evaluate(([cid, mid]) => { const st = __sbSync.state, c = JSON.parse(JSON.stringify(st.courses[cid])), d = JSON.parse(JSON.stringify(st.courses.cx)), m = c.maps.find(x => x.id === mid);
+      c.maps = c.maps.filter(x => x.id !== mid); d.maps = (d.maps || []).concat([Object.assign({}, m, {name: "Respiration, All Steps", at: Date.now()})]);
+      __sbSync.applyChanges([{kind: "course", id: cid, after: c}, {kind: "course", id: "cx", after: d}], "Moved", null, {quiet: true}); }, [mv.cid, mv.m.id]);
+    await settle(300);
+    ok((await liveMap(B.page)).cid === "cx" && !((await S(B.page)).settings.cmGone || []).includes("map1") && /step 1/.test(await B.page.evaluate(() => JSON.stringify(SBCMAPG.queue()))), "moved to another course, her waiting change is still waiting");
+    await B.ctx.setOffline(false); await B.page.evaluate(() => window.dispatchEvent(new Event("online"))); await settle(1400);
+    ok(DB.group_map_people.some(r => r.map_id === "map1" && r.user_id === "u2") && await A.page.locator(".cm-node", {hasText: "Glycolysis (step 1)"}).count() === 1 && (await liveMap(A.page)).m.name === "Respiration, All Steps", "she still has it, and her change and the new name reach Connor: " + (await liveMap(A.page)).m.name);
+
     /* Leaving the group: her copy stays, as her own map */
     DB.group_members = DB.group_members.filter(m => m.user_id !== "u2");
     await B.page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); await settle(200);
@@ -262,6 +275,12 @@ const SEED_B = () => ({v: 2, updated: 1, settings: {}, tasks: [], decks: [], fil
     const al = await liveMap(A.page);
     await act(A.page, "cm-del", al.m.id, {course: al.cid}); await A.page.waitForSelector("dialog[open] [data-submit]"); await A.page.click("dialog[open] [data-submit]"); await settle(600);
     ok(!(await liveMap(A.page)) && !DB.group_map_people.some(r => r.map_id === al.m.g.bid && r.user_id === "u1") && DB.group_maps.some(m => m.id === al.m.g.bid && !m.deleted) && ((await S(A.page)).settings.cmGone || []).includes(al.m.g.bid), "deleting his copy removes it for him and takes him off its list; the group's map stays");
+
+    /* Added again straight after: everything on it, his own changes too */
+    await act(A.page, "grp-page"); await A.page.waitForSelector('[data-act="grp-open"][data-id="g1"]'); await A.page.click('[data-act="grp-open"][data-id="g1"]'); await A.page.waitForSelector("#grpDetail");
+    await A.page.click('[data-act="grp-tab"][data-t="boards"]'); await A.page.waitForSelector('.cmg-card [data-act="grp-cm-add"]'); await A.page.click('.cmg-card [data-act="grp-cm-add"]'); await settle(900);
+    const re = await liveMap(A.page), names = l => l.map(i => i.label).sort().join();
+    ok(re && names(re.m.add) === names(al.m.add), "added again after deleting his copy, the map has everything on it: " + (re && names(re.m.add)));
 
     ok(!A.page.errs.length && !B.page.errs.length, "no page errors: " + A.page.errs.concat(B.page.errs).join(" | "));
     pages.delete(A.page); pages.delete(B.page); await A.ctx.close(); await B.ctx.close();

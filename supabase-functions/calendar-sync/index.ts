@@ -62,7 +62,8 @@ export async function hashOf(w: Want, tz: string): Promise<string> {
 export function wallSpan(x: Ext, tz: string): { allDay: boolean; date: string; endDate?: string; start?: string; end?: string } {
   if (x.s[0] === "D") { const d = x.s.slice(1), e = x.e[0] === "D" ? addDays(x.e.slice(1), -1) : d; return e > d ? { allDay: true, date: d, endDate: e } : { allDay: true, date: d }; }
   const a = wallOf(tz, +x.s.slice(1)), b = wallOf(tz, +x.e.slice(1));
-  return { allDay: false, date: a.date, start: a.time, end: b.date === a.date ? b.time : "23:59" };
+  // (a night shift, 10 PM to 6 AM, keeps its end: an end before the start is the next morning, as in spanOf. A day or more ends the day.)
+  return { allDay: false, date: a.date, start: a.time, end: b.date === a.date || (+x.e.slice(1) - +x.s.slice(1) < 864e5 && b.time < a.time) ? b.time : "23:59" };
 }
 const spanDate = (s: string, tz: string) => s[0] === "D" ? s.slice(1) : s[0] === "T" ? wallOf(tz, +s.slice(1)).date : "";
 
@@ -117,7 +118,7 @@ export async function adopt(it: Listed, prov: Provider, tz: string, from: string
   if (sp.allDay) { if (sp.endDate && sp.endDate <= addDays(sp.date, 30)) ev.endDate = sp.endDate; }
   else {
     const m = (t: string) => +t.slice(0, 2) * 60 + +t.slice(3, 5), s0 = sp.start!, e0 = sp.end || "";
-    ev.start = s0; ev.end = e0 && m(e0) > m(s0) ? e0 : (x => `${p2(Math.floor(x / 60))}:${p2(x % 60)}`)(Math.min(1439, m(s0) + 60));
+    ev.start = s0; ev.end = e0 && e0 !== s0 ? e0 : (x => `${p2(Math.floor(x / 60))}:${p2(x % 60)}`)(Math.min(1439, m(s0) + 60));
   }
   const w = cleanWant({ k: "e:" + id + ":" + sp.date, title, date: sp.date, endDate: ev.endDate, allDay: ev.allDay, start: ev.start, end: ev.end, busy: !ev.allDay, where, note: "" }, from, to);
   if (!w) return null;

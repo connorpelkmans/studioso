@@ -17,8 +17,7 @@
       const t = state.tasks[a.task];
       if (!t || t.status === "done") return;
       const n = clone(t), now = Date.now();
-      n.status = "done"; n.doneAt = Number(a.at) > 0 && Number(a.at) <= now ? Number(a.at) : now;
-      if (!MILESTONE(t.type)) n.pct = 100;
+      setTaskStatus(n, "done", Number(a.at) > 0 && Number(a.at) <= now ? Number(a.at) : now);
       n.order = nextOrder("done");
       applyChanges([{kind: "task", id: t.id, after: n}], `Completed ${t.title} (from a reminder)`);
     });

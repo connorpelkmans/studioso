@@ -608,7 +608,8 @@ function aiModelOpts(keys, sel, extra){
 }
 function aiSaveCfg(patch){
   const c = aiCfg(), raw = (state.settings && state.settings.ai) || {};
-  const next = {provider: patch.provider || c.provider, model: patch.model || c.model, keys: Object.assign({}, raw.keys || {}, patch.keys || {})};
+  // (everything else that's saved stays: Automatic AI on or off, its model, and the paid model it was allowed to use)
+  const next = Object.assign({}, raw, {provider: patch.provider || c.provider, model: patch.model || c.model, keys: Object.assign({}, raw.keys || {}, patch.keys || {})}); delete next.key; delete next.ownKey;
   if (next.provider === "studyboard" || next.provider === "device") { next.provider = raw.provider || "gemini"; next.model = raw.model || "auto"; }
   const own = patch.ownKey !== undefined ? patch.ownKey : raw.ownKey; if (own) next.ownKey = true;
   if (patch.provider && !patch.model) next.model = patch.provider === "gemini" ? "auto" : AI_PROVIDERS[patch.provider].models[0][0];
@@ -1394,17 +1395,25 @@ async function unzipText(buf, want){
   Object.keys(raw).forEach(k => { out[k] = dec.decode(raw[k]); });
   return out;
 }
-const paraText = (xml, pTag, tTag) => xml.split(new RegExp(`</${pTag}>`)).map(p => (p.match(new RegExp(`<${tTag}(?: [^>]*)?>([^<]*)</${tTag}>`, "g")) || []).map(t => xmlDecode(t.replace(/<[^>]+>/g, ""))).join("")).map(s => s.trim()).filter(Boolean);
+// Each paragraph's text. A tab, a line break and Word's non-breaking hyphen are elements of their own between the pieces of text: left out,
+// "Oct 20<tab>25%" would read "Oct 2025%". (A tab stop in a paragraph's settings, <w:tab w:val=...>, isn't one.)
+const paraText = (xml, pTag, tTag) => xml.split(new RegExp(`</${pTag}>`)).map(p => (p.match(new RegExp(`<${tTag}(?: [^>]*)?>[^<]*</${tTag}>|<w:tab\\s*/>|<w:ptab [^>]*/>|<w:noBreakHyphen\\s*/>|<(?:w:br|w:cr|a:br)(?: [^>]*)?/?>`, "g")) || [])
+  .map(t => /^<w:p?tab/.test(t) ? "\t" : /^<w:noBreak/.test(t) ? "-" : /^<(?:w:br|w:cr|a:br)/.test(t) ? "\n" : xmlDecode(t.replace(/<[^>]+>/g, ""))).join("")).map(s => s.trim()).filter(Boolean);
+// A deck's slides, in the order they're shown, and each one's speaker notes. The numbers in the files' names don't say either: a slide
+// keeps its number when it's moved, and notes are numbered on their own (slide 3's can be notesSlide1.xml when it's the first slide with
+// any), so the deck's own list gives the order and a slide's links say which notes are its own.
+async function pptxSlides(buf){
+  const files = await unzipText(buf, n => /^ppt\/(?:(?:slides\/slide|notesSlides\/notesSlide)\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels|presentation\.xml|_rels\/presentation\.xml\.rels)$/.test(n));
+  const num = n => Number((/(\d+)\.xml$/.exec(n) || [0, 0])[1]), at = {};
+  for (const [t] of (files["ppt/_rels/presentation.xml.rels"] || "").matchAll(/<Relationship\b[^>]*>/g)) { const id = /\bId="([^"]+)"/.exec(t), to = /\bTarget="(?:\/ppt\/)?(slides\/slide\d+\.xml)"/.exec(t); if (id && to) at[id[1]] = "ppt/" + to[1]; }
+  const shown = [...(files["ppt/presentation.xml"] || "").matchAll(/<p:sldId\b[^>]*\br:id="([^"]+)"/g)].map(m => at[m[1]]).filter(n => n && files[n]);
+  return (shown.length ? shown : Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b))).map((n, i) => {
+    const rel = /notesSlides\/notesSlide\d+\.xml/.exec(files[`ppt/slides/_rels/slide${num(n)}.xml.rels`] || ""), nt = rel && files["ppt/" + rel[0]];
+    return {n: shown.length ? i + 1 : num(n), xml: files[n], notes: nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""};
+  });
+}
 async function pptxText(buf){
-  const files = await unzipText(buf, n => /^ppt\/(slides\/slide|notesSlides\/notesSlide)\d+\.xml$/.test(n));
-  const num = n => Number((n.match(/(\d+)\.xml$/) || [0, 0])[1]);
-  const slides = Object.keys(files).filter(n => n.startsWith("ppt/slides/")).sort((a, b) => num(a) - num(b));
-  return slides.map(n => {
-    const body = paraText(files[n], "a:p", "a:t").join("\n");
-    const notes = files["ppt/notesSlides/notesSlide" + num(n) + ".xml"];
-    const nt = notes ? paraText(notes, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : "";
-    return `Slide ${num(n)}:\n${body}${nt ? `\nSpeaker notes: ${nt}` : ""}`;
-  }).join("\n\n");
+  return (await pptxSlides(buf)).map(s => `Slide ${s.n}:\n${paraText(s.xml, "a:p", "a:t").join("\n")}${s.notes ? `\nSpeaker notes: ${s.notes}` : ""}`).join("\n\n");
 }
 async function docxText(buf){
   const files = await unzipText(buf, n => n === "word/document.xml"), xml = files["word/document.xml"];
@@ -1415,7 +1424,8 @@ async function docxText(buf){
   return paras.map(p => {
     const t = paraText(p, "w:p", "w:t").join(" ").trim(); if (!t) return "";
     const st = (/<w:pStyle w:val="([^"]+)"/.exec(p) || [])[1] || "", m = /^Heading([1-6])$/i.exec(st);
-    return /^Title$/i.test(st) ? "# " + t : m ? "#".repeat(Math.min(6, Number(m[1]) + 1)) + " " + t : t;
+    const line = t.replace(/\s*\n\s*/g, " ");   // a heading is one line
+    return /^Title$/i.test(st) ? "# " + line : m ? "#".repeat(Math.min(6, Number(m[1]) + 1)) + " " + line : t;
   }).filter(Boolean).join("\n");
 }
 const AI_IMG = {png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp", heic: "image/heic", heif: "image/heif"};
@@ -1606,6 +1616,9 @@ function aiCleanQuestions(list, tidy){
   const out = [];
   (Array.isArray(list) ? list : []).forEach(q => {
     const type = ["single", "multiple", "order", "truefalse", "short"].includes(q.type) ? q.type : "single";
+    // written as ["False", "True"]: turned round to the order below, with its right answer and notes
+    if (type === "truefalse" && Array.isArray(q.options) && q.options.length === 2 && /^\s*f(?:alse)?\W*$/i.test(String(q.options[0]))) q = Object.assign({}, q, {options: [q.options[1], q.options[0]], correct: (Array.isArray(q.correct) ? q.correct : []).map(i => 1 - Number(i))},
+      Array.isArray(q.optionNotes) && q.optionNotes.length === 2 ? {optionNotes: [q.optionNotes[1], q.optionNotes[0]]} : {});
     // the app shows "Select all that apply" over such a question, so the stem doesn't say it again
     const stem = type === "multiple" ? (tidy(q.stem).replace(/^\s*\(?select all that apply[.:)]*\s*/i, "").replace(/\s*\(?\bselect all that apply[.)]*\s*$/i, "").trim() || tidy(q.stem)) : tidy(q.stem); if (!stem) return;
     let options = (Array.isArray(q.options) ? q.options : []).map(o => tidy(o)).filter(Boolean);
@@ -1956,7 +1969,9 @@ async function aiQuizBySection(o){
     if (dev && DEV_STEPS.solve && keep.length) { step("checking the answers…"); const c = await aiDevCheckQuiz(x.section, keep, o.signal); keep = c.questions; wrong = c.dropped; }
     if (o.onStatus) o.onStatus(`Writing the quiz: ${++done} of ${n} parts done`);
     if (o.onQuestions && keep.length) try { o.onQuestions(keep); } catch (e) {}
-    return {questions: (r.data.questions || []).filter(q => keep.some(k => k.stem === aiTidyText(q.stem))), title: r.data.title, truncated: r.truncated, wrong};
+    // the questions as the AI wrote them, for the ones kept (matched by the cleaned question: cleaning takes "Select all that apply" off it)
+    const kept = new Set(keep.map(k => k.stem));
+    return {questions: (r.data.questions || []).filter(q => { const c = aiCleanQuestions([q])[0]; return !!c && kept.has(c.stem); }), title: r.data.title, truncated: r.truncated, wrong};
   }, o.signal);
   const ok = res.filter(x => x && !x.error);
   if (!ok.length) throw (res.find(x => x && x.error) || {}).error || aiErr("empty", "Couldn't write a quiz from that. Try again.");
@@ -2083,7 +2098,7 @@ function aiNotes16Sheet(){
       <div class="ai-n16-pro"><span class="ai-draft-tag">Pro</span><span><b>Studyboard AI Pro</b> makes high-quality ones from your notes, slides and readings, on any device.</span></div>
       <p class="mini" style="margin:0">Studyboard AI Free still helps with your planner and quick questions, and you can always make a deck yourself or quiz yourself from one you have.</p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes higher-quality flashcards and quizzes from your notes.">See Pro</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn ai-tier-get" data-act="plan-open" data-reason="Studyboard AI Pro makes higher-quality flashcards and quizzes from your notes.">See Pro</button></div>
   </form>`);
 }
 async function aiMakeStudySet(opts, onStatus){
@@ -2233,7 +2248,7 @@ function aiStudySheet(deckId, mode, ctx){
       <p class="mini" style="margin:0">${aiCfg().provider === "gemini" ? "On Gemini's free tier, Google may use what you upload to improve its products, so leave out private or sensitive information. " : ""}AI can make mistakes: ${mode === "quiz" ? "your quiz opens as it's written" : "new cards arrive as drafts for you to approve"}, so you can check, edit or delete anything.</p>
       <p class="status-msg" id="aiStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="aiGo">${AI_ICON} ${mode === "quiz" ? "Make Quiz" : "Make Cards"}</button></div>
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="aiGo">${AI_ICON} ${mode === "quiz" ? "Make Quiz" : "Make Cards"}</button></div>
   </form>`);
   const sheetEl = dlg.querySelector(".ai-sheet"), inS = q => sheetEl.querySelector(q);
   // the AI on this computer loads (and reads its card instructions) while the student adds their material
@@ -2532,7 +2547,7 @@ function aiReviewSheet(r, ctx){
           ${q.rationale ? `<details><summary>Rationale</summary><p>${esc(q.rationale)}</p></details>` : ""}</li>`).join("")}</ol>` : ""}
       ${cs.length ? `<h3 class="fsec">Case Studies<span class="n" id="arCsN">${cs.length}</span></h3><ul class="ar-cases" id="arCases">${cs.map((c, i) => `<li><div class="ar-q-head"><b>${esc(c.title)}</b><span class="mini">${c.questions.length} questions</span><span class="spacer"></span><button type="button" class="x-btn" data-rmcs="${i}" aria-label="Remove case">${CLOSE}</button></div><p class="mini" style="margin:4px 0 0">${esc(c.scenario)}</p></li>`).join("")}</ul>` : ""}
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn" id="arBack">Start Over</button><span class="spacer"></span><button type="button" class="btn primary" id="arSave">Save</button></div>
+    <div class="sheet-foot"><button type="button" class="btn" id="arBack">Start Over</button><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="arSave">Save</button></div>
   </form>`);
   const rmC = new Set(), rmQ = new Set(), rmCs = new Set();
   const csl = $("#arCases"); if (csl) csl.addEventListener("click", e => { const b = e.target.closest("[data-rmcs]"); if (b) { rmCs.add(Number(b.dataset.rmcs)); b.closest("li").remove(); $("#arCsN").textContent = cs.length - rmCs.size; } });
@@ -2966,7 +2981,7 @@ function aiTiersCard(o){
   };
   const hid = o.trial ? "aiTiersEndH" : "aiTiersH";
   return `<div class="ai-tiers${o.trial ? " ai-tiers-end" : ""}"${o.trial ? "" : ` id="aiTiersLive"`} role="group" aria-labelledby="${hid}"><p class="ai-tiers-h" id="${hid}">Free AI and Studyboard AI Pro</p>
-    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">PRO</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}${aiRatingTag(t.id)}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
+    ${aiLevels().map(t => `<details class="ai-tier${t.id === now ? " on" : ""}${t.id === "pro" ? " pro" : ""}"><summary><div class="ai-tier-top"><b>${t.name}</b>${t.id === "pro" ? `<span class="pro-badge">Pro</span>` : ""}${(t.id === "free" && naFree) || t.id === now ? `<span class="ai-tier-tags">${t.id === "free" && naFree ? `<span class="ai-tier-na">${aiOnPhone() && !apple ? "In the iPhone App" : "Not on This Device"}</span>` : ""}${t.id === now ? `<span class="ai-tier-chip">${o.trial ? "Your Free Weeks" : "In Use"}</span>` : ""}</span>` : ""}${aiRatingTag(t.id)}<svg class="ai-tier-chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></div>
       <span class="mini ai-tier-where">${t.where}</span></summary>
       <div class="ai-tier-more">${more(t)}</div></details>`).join("")}</div>`;
 }

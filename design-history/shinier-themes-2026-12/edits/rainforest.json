@@ -1,0 +1,22 @@
+{
+ "id": "rainforest",
+ "what": "leaves and ferns",
+ "edits": [
+  [
+   "C = o.C, k ",
+   "C = [o.C[0], o.C[1], mix(o.C[1], o.C[2], 0.58), mix(o.C[2], o.C[3], 0.42)], k "
+  ],
+  [
+   ", C[a]], [0.9, C[b]]]",
+   ", mix(C[a], C[b], 0.3)], [0.9, mix(C[a], C[b], 0.85)]]"
+  ],
+  [
+   ")), 'opacity=\"0.55\"'); rainforest_p(L",
+   ")), 'opacity=\"0.42\"'); rainforest_p(L"
+  ],
+  [
+   ", o) { var a =",
+   ", o) { C = [C[0], C[1], mix(C[1], C[2], 0.6)].concat(C.length > 3 ? [mix(C[2], C[3], 0.45)] : []); var a ="
+  ]
+ ]
+}

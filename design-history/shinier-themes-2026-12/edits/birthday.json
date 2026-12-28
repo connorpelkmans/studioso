@@ -1,0 +1,30 @@
+{
+"id": "birthday",
+"what": "gloss spots and pale centre of the balloons (own copy of the shared balloon picture), light band on the cake sides, light strip on the banner flags",
+"edits": [
+[
+"ENGINES.birthday = function (A, v, dk) {",
+"// a balloon as n5_balloonImg, with a calmer light on it\nfunction birthday_balloonImg(col, r) { return n5_sprite('bdl' + col + r, r * 2.4, r * 2.8, function (o) { o.translate(0, -r * 0.2);\n  var g = o.createRadialGradient(-r * 0.35, -r * 0.4, r * 0.1, 0, 0, r * 1.15); g.addColorStop(0, n5_light(col, 0.22)); g.addColorStop(0.55, col); g.addColorStop(1, n5_dark(col, 0.17));\n  o.fillStyle = g; o.beginPath(); o.moveTo(0, r * 1.12); o.bezierCurveTo(-r * 0.5, r * 1.05, -r, r * 0.55, -r, -r * 0.05); o.bezierCurveTo(-r, -r * 0.7, -r * 0.55, -r * 1.05, 0, -r * 1.05); o.bezierCurveTo(r * 0.55, -r * 1.05, r, -r * 0.7, r, -r * 0.05); o.bezierCurveTo(r, r * 0.55, r * 0.5, r * 1.05, 0, r * 1.12); o.fill();\n  o.fillStyle = n5_dark(col, 0.15); o.beginPath(); o.moveTo(-r * 0.14, r * 1.24); o.lineTo(r * 0.14, r * 1.24); o.lineTo(0, r * 1.08); o.fill();\n  o.fillStyle = 'rgba(255,255,255,0.22)'; o.beginPath(); o.ellipse(-r * 0.42, -r * 0.48, r * 0.14, r * 0.28, 0.6, 0, 7); o.fill(); }); }\nENGINES.birthday = function (A, v, dk) {"
+],
+[
+"img = n5_balloonImg(o.c, o.r);\n      c.strokeStyle = dk ? 'rgba(230,210,255,0.5)' : 'rgba(120,80,110,0.45)'; c.lineWidth = 1; c.beginPath();\n      if (B.ceil)",
+"img = birthday_balloonImg(o.c, o.r);\n      c.strokeStyle = dk ? 'rgba(230,210,255,0.5)' : 'rgba(120,80,110,0.45)'; c.lineWidth = 1; c.beginPath();\n      if (B.ceil)"
+],
+[
+"n5_blit(cb, n5_balloonImg(r.c, r.r), bx, r.y, 1, Math.sin(t + r.ph) * 0.1); });\n      if (pop) popper(cb, t);",
+"n5_blit(cb, birthday_balloonImg(r.c, r.r), bx, r.y, 1, Math.sin(t + r.ph) * 0.1); });\n      if (pop) popper(cb, t);"
+],
+[
+"g.addColorStop(0.5, '#FFD0E0'); g.addColorStop(1, '#F49AB8'); c.fillStyle = g; c.fillRect(-34, -28, 68, 28);",
+"g.addColorStop(0.5, '#FFC3D7'); g.addColorStop(1, '#F6A2BE'); c.fillStyle = g; c.fillRect(-34, -28, 68, 28);"
+],
+[
+"g2.addColorStop(0.5, '#C6F0E4'); g2.addColorStop(1, '#7FD0BC');",
+"g2.addColorStop(0.5, '#B0E7DA'); g2.addColorStop(1, '#8AD4C2');"
+],
+[
+"c.fillStyle = 'rgba(255,255,255,0.25)'; c.fillRect(-pw / 2, 0, pw * 0.22, pw * 1.05);",
+"c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(-pw / 2, 0, pw * 0.22, pw * 1.05);"
+]
+]
+}

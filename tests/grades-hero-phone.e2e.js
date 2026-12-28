@@ -30,11 +30,11 @@ const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], 
       if (label === "phone") {
         ok(g.band <= 170 && g.gpa <= 140, `phone: the summary is slim (band ${Math.round(g.band)}px, GPA strip ${Math.round(g.gpa)}px; were about 230 and 220)`);
         ok(/^\d+(\.\d)?%$/.test(g.avg) && g.sub === "3 courses · all on track", "phone: the average and a one-line summary: " + g.sub);
-        ok(g.tiles.join("|") === "0 At risk|1 Awaiting mark|3 Still to come" && new Set(g.tileTops).size === 1, "phone: three tiles on one row with short labels: " + g.tiles.join(" | "));
-        ok(g.gpaTiles.every(t => /^(Term GPA|Projected Term GPA) \d\.\d\d \/ 4\.0$/.test(t)), "phone: GPA tiles show the number and its scale: " + g.gpaTiles.join(" | "));
+        ok(g.tiles.join("|") === "0 At Risk|1 Awaiting Mark|3 Still to Come" && new Set(g.tileTops).size === 1, "phone: three tiles on one row with short labels: " + g.tiles.join(" | "));
+        ok(g.gpaTiles.every(t => /^(GPA Now \d\.\d\d \/ 4\.0|GPA Forecast \d\.\d\d \d\.\d\d–\d\.\d\d)$/.test(t)), "phone: GPA tiles show the number with its scale, or its range: " + g.gpaTiles.join(" | "));
         ok(Math.abs(g.btnTop - g.noteTop) < 30, "phone: Add Credits sits beside the credits note");
       } else {
-        ok(g.tiles.join("|") === "0 Need attention|1 Waiting for a mark|3 Marks still to come" && g.sub === "3 courses with marks · all on track to pass", "computer: the full wording stays: " + g.tiles.join(" | ") + " / " + g.sub);
+        ok(g.tiles.join("|") === "0 Need Attention|1 Waiting for a Mark|3 Marks Still to Come" && g.sub === "3 courses with marks · all on track to pass", "computer: the full wording stays: " + g.tiles.join(" | ") + " / " + g.sub);
         ok(g.gpaTiles.some(t => /out of 4\.0, from your grades now/.test(t)) && !g.gpaTiles.some(t => /\/ 4\.0/.test(t)), "computer: GPA tiles keep their explanation line");
       }
       await ctx.close();

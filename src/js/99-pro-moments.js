@@ -15,7 +15,7 @@
    What keeps them from being pushy:
    - They are discovery, not ads: each stops for good once the feature has been used, or after it has been seen on 7 days
      (the lecture card after 3 classes), or when the student says Not Now (the card) twice. They never return after that.
-   - Each opens the feature itself, never with a price. Free use left shows as "1 free" in the button's label for screen readers and
+   - Each opens the feature itself, never with a price. Free use left shows as "1 Free" in the button's label for screen readers and
      its tooltip. With the free use spent, Mock Exam's button stays, tagged PRO, and opens the locked look (its free one on the
      term's free exam, PLAN.unlocked, needs no count). The class card with this month's free classes used is one of the free plan's
      five Pro moments ("up:class", 99-pro-pace.js): paced, with Record With Pro in place of Record This Class.
@@ -95,8 +95,8 @@ function quiet(){
 const examOpen = id => { try { return !!(plan() && plan().unlocked && plan().unlocked(id)); } catch (e) { return false; } };
 // may this feature be offered: on Pro or the free weeks, or with free use of it left
 const offerable = kind => !locked() || freeLeft(kind) > 0;
-// the free count, in the one format every free count uses (PLAN.freeLabel): ", 1 free · next one Mon, Nov 23"
-const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().freeLabel(kind, {n: freeLeft(kind)}) : `${freeLeft(kind)} free`; } catch (e) { return ""; } };
+// the free count, in the one format every free count uses (PLAN.freeLabel): ", 1 Free · Next One Mon, Nov 23"
+const freeWords = kind => { try { return plan() && plan().freeLabel ? plan().freeLabel(kind, {n: freeLeft(kind)}) : `${freeLeft(kind)} Free`; } catch (e) { return ""; } };
 const freeTag = kind => locked() ? `, ${freeWords(kind)}` : "";
 
 /* the buttons on Today's Plan rows: at most one Mock Exam and one Solve on a render */

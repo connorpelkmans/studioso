@@ -48,7 +48,8 @@ function viewBars(){
   groups.filter(g => g.list.length).forEach(g => {
     const col = g.c ? g.c.color : "#8A94A6";
     rows += `<div class="tl-row tl-group" style="--c:${esc(col)};--ba:${esc(courseSolid(hexBlend(col, "#000000", 0.2)))};--bb:${esc(courseSolid(col))}"><div class="tl-label" style="width:${LW}px"><span class="tl-gic" aria-hidden="true">${g.c ? courseRingHtml(g.c) : GENERAL_ICON}</span><span class="tt"${g.c && g.c.code && g.c.name ? ` title="${esc(g.c.name)}"` : ""}>${esc(g.c ? courseLabel(g.c) : "No Course")}</span></div><div class="tl-track" style="width:${W}px"><span class="tl-gname" style="left:${LW + 10}px">${esc(g.c && g.c.code && g.c.name !== courseLabel(g.c) ? g.c.name : "")}</span><span class="tl-gn">${g.list.length} open</span></div></div>`;
-    g.list.slice().sort((a, b) => (startOf(a) < startOf(b) ? -1 : startOf(a) > startOf(b) ? 1 : sortTasks(a, b))).forEach(t => {
+    // by due date, then time: the markers sit on the due dates, so they step down and to the right
+    g.list.slice().sort(sortTasks).forEach(t => {
       const s = startOf(t);
       const late = t.due < today;
       const range = s === t.due ? fmtShort(t.due) : `${fmtShort(s)} to ${fmtShort(t.due)}`;
@@ -65,6 +66,9 @@ function viewBars(){
   const zoom = [["week","Days"],["month","Weeks"],["term","Term"]].map(([k, l]) => `<button data-act="tl-zoom" data-id="${k}" aria-pressed="${ui.tlZoom === k}">${l}</button>`).join("");
   const head = dueTopHtml(), bar = `<div class="sch-bar"><button class="btn small" data-act="tl-today">Today</button>${tlModeSeg()}<div class="segb tl-zoom" role="group" aria-label="Zoom">${zoom}</div></div>`;
   if (!ts.length) return head + searchNote() + `<div class="tl-box">${bar}</div><div class="empty sb-es" style="margin-top:14px">${emptyArt("duedates")}<strong>Nothing to Show Yet</strong>Tasks show up here as an icon on their due date.${noDue ? `<br><button type="button" class="link-btn" data-act="undated-open">${noDue} task${noDue === 1 ? " has" : "s have"} no due date</button>` : ""}${firstStepBtns()}</div>`;
+  // the key's arrow is drawn like the chart's own lines (drawDeps): grey, dashed red where a task starts too early, or one of each
+  const deps = ts.flatMap(t => (t.dependsOn || []).map(id => ts.find(o => o.id === id)).filter(Boolean).map(pt => depClash(t, pt)));
+  const depKey = [false, true].filter(b => deps.includes(b)).map(b => `<svg class="dep-key${b ? " bad" : ""}" viewBox="0 0 32 12" width="32" height="12" aria-hidden="true">${b ? "<title>Starts before the task it depends on is due</title>" : ""}<path d="M1 6H24"/><path class="head" d="M21 1L31 6L21 11z"/></svg>`).join("");
   return head + searchNote() + `<div class="tl-box">${bar}<div class="tl-scroll" data-today="${x(today)}" data-dw="${dw}">
       <div class="tl" style="width:${LW + W}px" data-lw="${LW}">
         <div class="tl-bg" style="left:${LW}px;width:${W}px">${bg}</div><div class="tl-bg tl-bg-top" style="left:${LW}px;width:${W}px"><i class="today-line" style="left:${x(today) + dw/2 - 1}px"></i></div>
@@ -72,7 +76,7 @@ function viewBars(){
         <div class="tl-row tl-headrow"><div class="tl-label" style="width:${LW}px"></div><div class="tl-track" style="width:${W}px">${dayh}</div></div>
         ${rows}
       </div></div></div>
-    <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${ts.some(t => (t.dependsOn || []).some(id => ts.some(o => o.id === id))) ? `<span><i class="dep-key"></i>Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
+    <div class="tl-legend">${TYPES.filter(k => ts.some(t => t.type === k)).map(k => `<span><i class="tl-ic key">${typeIcon(k)}</i>${esc(k)}</span>`).join("")}${depKey ? `<span>${depKey}Depends On</span>` : ""}<span><i class="tl-ic key late">${typeIcon("Other")}</i>Past Due</span></div>
     <p class="hint-line tip-everyday">Drag to change a due date${noDue ? ` · <button type="button" class="link-btn" data-act="undated-open">${noDue} with no date</button>` : ""}</p>`;
 }
 // Open tasks with no due date: the Timeline and Today's Plan can't place them, so they're listed here, each with a way to date it
@@ -146,13 +150,10 @@ function viewCalendar(){
   // wider than a phone: the arrows, Today and Timeline / Month are a bar along the top of the calendar itself, as on the Schedule
   const monthTxt = esc(m.toLocaleDateString(undefined, {month: "long", year: "numeric"})), todayBtn = `<button class="btn small" data-act="cal-today" ${ui.calMonth.slice(0, 7) === today.slice(0, 7) && (!ui.calDay || ui.calDay === today) ? 'disabled aria-pressed="true" title="You are viewing today"' : 'aria-pressed="false"'}>Today</button>`;
   const bar = tlPhone() ? "" : `<div class="sch-bar"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}${tlModeSeg()}</div>`;
-  return `${tlPhone() ? chipsHtml(proBtns("timeline")) : dueTopHtml()}${searchNote()}${bar ? "" : `
-    <div class="cal-head">
-      <button class="icon-btn" data-act="cal-prev" aria-label="Previous month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg></button>
-      <h2>${monthTxt}</h2>
-      ${todayBtn}
-      <button class="icon-btn" data-act="cal-next" aria-label="Next month"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></svg></button>
-    </div>`}
+  // on a phone, the same row as the Schedule's, under the course filter and Print: arrows, the month, then a button on the right (Today,
+  // where that has Options)
+  const phHead = `<div class="view-head sch-top due-head"><div class="sch-nav"><button class="icon-btn" data-act="cal-prev" aria-label="Previous month">${SCH_ARROW("M15 6l-6 6 6 6")}</button><h2 class="sch-range">${monthTxt}</h2><button class="icon-btn" data-act="cal-next" aria-label="Next month">${SCH_ARROW("M9 6l6 6-6 6")}</button>${todayBtn}</div></div>`;
+  return `${tlPhone() ? chipsHtml(proBtns("timeline")) + phHead : dueTopHtml()}${searchNote()}
     <div class="cal due-month" role="group" aria-label="${monthTxt}. Arrow keys move between days, Page Up and Page Down between months.">${bar}${dows.join("")}${cells}</div>
     ${noDueAny ? "" : `<h2 class="sec ${ui.calDay === today ? "hl" : ""}"><span class="t">Due ${esc(dayLabel)}</span><span class="n">${dayTasks.length || ""}</span></h2>`}
     ${dayTasks.length ? taskList(dayTasks) : noDueAny
@@ -163,8 +164,9 @@ function viewCalendar(){
 }
 
 /* Courses */
-// School sites name courses like "0 - Context of Nursing 1 - 44861": the card shows just the name
-const cardName = n => { const t = String(n || "").replace(/^\s*\d{1,3}\s*[-–:]\s*/, "").replace(/\s*[-–]\s*\d{4,}\s*$/, "").trim(); return t || n; };
+// School sites name courses like "0 - Context of Nursing 1 - 44861": the card shows just the name. "3-D Design" and a range of
+// years ("US History 1865-1945") are the name.
+const cardName = n => { const t = String(n || "").replace(/^\s*\d{1,3}(?:\s+[-–]\s*|\s*[-–]\s+|\s*:\s*)/, "").replace(/(\d*)\s*[-–]\s*(\d{4,})\s*$/, (m, a, b) => a.length === 4 && b.length === 4 ? m : a).trim(); return t || n; };
 function viewCourses(){
   if (ui.courseId) {
     const c = courseOf(ui.courseId);
@@ -208,7 +210,9 @@ function courseNextHtml(open, today){
   // late work is counted once, by the pill in the card's footer (courseStatusPill), so the line says nothing is coming up
   // today and tomorrow say so: "Final Exam · Dec 15" on Dec 15 read like a date to work out
   const when = next && (next.due === today ? "Today" : next.due === addDays(today, 1) ? "Tomorrow" : fmtShort(next.due));
-  return next ? `<div class="next">Next: <b>${esc(next.title)}</b> · ${esc(when)}</div>` : `<div class="next">Nothing coming up</div>`;
+  // the footer's pill already says "Due Fri" (nothing late, due within a week), so the date isn't written here as well
+  const said = !late && dayDiff(today, next.due) <= 6;
+  return next ? `<div class="next">Next: <b>${esc(next.title)}</b>${said ? "" : ` · ${esc(when)}`}</div>` : `<div class="next">Nothing coming up</div>`;
 }
 // 30 study-topic icons a course can wear in its ring (Edit Course > Icon)
 const COURSE_ICONS = {
@@ -475,7 +479,7 @@ function ciPng(c, col){
 }
 hook("act", (act, el) => {
   if (act === "course-deck") { ui.tab = "flashcards"; rvSet("cards"); ui.fc = null; ui.deckId = el.dataset.id; ui.courseId = null; render(); window.scrollTo(0, 0); return true; }
-  if (act === "course-deck-new") { const f = ui.filter; ui.filter = el.dataset.id; try { deckSheet(null); } finally { ui.filter = f; } return true; }
+  if (act === "course-deck-new") { deckSheet(null, el.dataset.id); return true; }
   if (act === "course-note" || act === "course-notes") {
     const n = act === "course-note" && state.notes[el.dataset.id], cid = n ? n.courseId : el.dataset.id;
     const b = n ? noteBoardOf(n) : (noteBoards().find(x => x.courseId === cid) || {}).id || "";
@@ -576,6 +580,7 @@ const C2_ICONS = {
   done: '<circle cx="12" cy="12" r="9"/><path d="M8 12.5l2.5 2.5L16 9.5"/>',
   goals: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/>',
   shared: '<rect x="3" y="5" width="13" height="15" rx="2"/><path d="M8 3h11a2 2 0 0 1 2 2v13"/>',
+  time: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.5 2"/>',
   grade: '<circle cx="12" cy="9" r="6"/><path d="M8.5 14L7 21l5-3 5 3-1.5-7"/>',
   team: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0M16 4.5a3.5 3.5 0 0 1 0 7M18 14a6 6 0 0 1 3.5 6"/>',
   files: '<path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/>',
@@ -678,11 +683,17 @@ function courseTeamHtml(c, staff){
   if (!rows && !c.office) return "<!--team--><!--/team-->";
   return `<!--team-->${c2Box("team", "Teaching Team", "", `<div class="bs-course">${rows ? `<ul class="bs-list lms-staff">${rows}</ul>` : ""}${c.office ? `<p class="mini c-office"><b>Office Hours</b> ${esc(c.office)}</p>` : ""}</div>`)}<!--/team-->`;
 }
+// The bar under it is the grade itself, with a tick at the goal (it used to be the share marked, so 82% sat over a bar under half full).
+// The goal is named over its tick when there's room beside the grade, and always in the tooltip
+function courseGradeBar(gn){
+  const at = v => Math.max(0, Math.min(100, Number(v))).toFixed(1), g = gn.goal, say = `Grade ${gn.fmt(gn.pct)}${g != null ? `, goal ${gn.fmt(g)}` : ""}`;
+  return `<div class="prog c2-gbar" role="img" aria-label="${esc(say)}" title="${esc(say)}"><span class="track"><i style="width:${at(gn.pct)}%"></i></span>${g != null ? `<i class="c2-gtick" style="left:${at(g)}%">${g >= 62 ? `<span${g > 93 ? ' class="end"' : ""}>Goal ${esc(gn.fmt(g))}</span>` : ""}</i>` : ""}</div>`;
+}
 // The side card on a course's page
 function courseGradeSide(c){
   const gn = window.SBGRADES && SBGRADES.now(c); if (!gn) return "";
   return `<section class="c2-card2 c2-box">${c2Head("grade", "Grade So Far", gn.unw ? "unweighted" : `${esc(gn.fmt(gn.marked))} marked`)}
-    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div><div class="prog"><span class="track"><i style="width:${Math.min(100, gn.marked).toFixed(0)}%"></i></span></div>` : ""}
+    ${gn.pct != null ? `<div class="c2-big">${esc(gn.fmt(gn.pct))}${gn.letter ? `<span class="c2-letter">${esc(gn.letter)}</span>` : ""}</div>${courseGradeBar(gn)}` : ""}
     <p class="mini" style="margin:6px 0 10px">${esc(gn.line)}</p>${(n => n ? `<p class="mini w-est" style="margin:-4px 0 10px" title="${esc(WEIGHT_GUESS_TIP)}">Uses ${n === 1 ? "1 estimated weight" : n + " estimated weights"}. Check them in Grades.</p>` : "")(courseTasks(c).filter(weightGuessed).length)}${SBGRADES.goalHtml ? SBGRADES.goalHtml(c) : ""}<button class="btn small" data-act="course-tab" data-id="grades">See Grades</button></section>`;
 }
 // Time on a course page: reading pace (once the course has a reading with pages, or a pace was set) and the time the course takes
@@ -704,7 +715,7 @@ function coursePaceHtml(c){
     const q = w.quote ? `Your syllabus: "${String(w.quote).slice(0, 140)}${String(w.quote).length > 140 ? "…" : ""}"` : "";
     notes.push(wk ? "Your hours a week size this course's assignments." : q ? q + " Estimates for this course use it." : said ? `About ${said} hours a week is usual for ${credits} credit${credits === 1 ? "" : "s"}. Set your own if the course runs heavier or lighter.` : "If this course runs heavier or lighter than usual, set the hours it takes you a week.");
   }
-  return `<section class="c2-card2 c2-box c2-pace" aria-label="Time for this course">${rows}
+  return `<section class="c2-card2 c2-box c2-pace">${c2Head("time", work ? "Weekly Study Time" : "Reading Pace", "")}${rows}
     <p class="mini" id="cPaceNote">${esc(notes.join(" "))}${w.quote && !wk ? ` <button type="button" class="link-btn" data-act="wl-clear" data-id="${esc(c.id)}">Not right?</button>` : ""}</p></section>`;
 }
 // A new pace is the course's own from now on (earlier readings stop counting; later ones keep fine-tuning it). Undo puts the old one back
@@ -788,7 +799,7 @@ function viewArchive(){
   const termHtml = termList.map((g, i) => {
     const cs = Object.values(g.courses), nT = cs.reduce((n, x) => n + x.tasks.length, 0) + g.loose.length;
     return `<details class="arch-term" ${i === 0 || ui.q ? "open" : ""}><summary><span class="arch-term-name">${esc(g.name)}</span><span class="mini">${cs.length} course${cs.length === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}${decksByTerm[g.name] ? `, ${decksByTerm[g.name]} flashcard deck${decksByTerm[g.name] === 1 ? "" : "s"}` : ""}${g.at ? ` · archived ${esc(new Date(g.at).toLocaleDateString(undefined, {month: "short", day: "numeric", year: "numeric"}))}` : ""}</span></summary>
-      ${cs.map(x => `<div class="arch-course" style="--c:${esc(x.c.color)}"><div class="arch-course-head"><span class="sd"></span><strong>${esc(x.c.name)}</strong>${x.c.code ? `<span class="mini">${esc(x.c.code)}</span>` : ""}<span class="spacer"></span>${x.c.archived ? `<button class="btn small" data-act="arch-course-restore" data-id="${esc(x.c.id)}">Restore Course</button>` : `<span class="mini">Course is active again</span>`}</div>
+      ${cs.map(x => `<div class="arch-course" style="--c:${esc(x.c.color)}"><div class="arch-course-head"><span class="sd"></span><strong>${esc(x.c.name)}</strong>${x.c.code ? `<span class="mini">${esc(x.c.code)}</span>` : ""}<span class="spacer"></span>${x.c.archived || awayWith(x.c).length ? `<button class="btn small" data-act="arch-course-restore" data-id="${esc(x.c.id)}">Restore Course</button>` : `<span class="mini">Course is active again</span>`}</div>
         ${x.tasks.length ? `<ul class="arch-list">${x.tasks.sort(sortTasks).map(archRow).join("")}</ul>` : `<p class="mini" style="margin:6px 0 0">No tasks.</p>`}</div>`).join("")}
       ${g.loose.length ? `<div class="arch-course" style="--c:#8A94A6"><div class="arch-course-head"><span class="sd"></span><strong>No Course</strong></div><ul class="arch-list">${g.loose.sort(sortTasks).map(archRow).join("")}</ul></div>` : ""}
     </details>`;
@@ -849,24 +860,29 @@ function newTermSheet(){
     applyChanges(ch, `Archived ${label}: ${ids.size} course${ids.size === 1 ? "" : "s"}, ${nT} task${nT === 1 ? "" : "s"}`, {label: "Add New Courses", fn: () => { ui.tab = "courses"; render(); courseForm(null); }});
   });
 }
+// What was put away with a course and isn't back yet: its decks (one you archived yourself, "Archived", stays) and the notes
+// archived at the same moment (one you archived yourself before that stays too)
+function awayWith(c){
+  return Object.values(state.decks || {}).filter(d => d.courseId === c.id && d.archived && d.archived !== "Archived").map(d => ({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}))
+    .concat(Object.values(state.notes || {}).filter(n => n.courseId === c.id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).map(n => ({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})})));
+}
 function restoreTask(id, st){
   const t = state.tasks[id]; if (!t) return;
   const n = clone(t);
-  n.status = st; n.doneAt = null; n.archivedTerm = null; n.archivedAt = null;
-  if (!MILESTONE(t.type)) { if (st === "todo") n.pct = 0; else if (n.pct >= 100) n.pct = 90; }
+  setTaskStatus(n, st); n.archivedTerm = null; n.archivedAt = null;
+  if (st === "todo" && !MILESTONE(t.type)) n.pct = 0;
   n.order = nextOrder(st);
   const ch = [{kind: "task", id, after: n}];
   const c = state.courses[t.courseId];
-  if (c && c.archived) ch.push({kind: "course", id: c.id, after: Object.assign(clone(c), {archived: null, archivedAt: null})});
+  // the course is active again, so its decks and notes come back with it
+  if (c && c.archived) ch.push({kind: "course", id: c.id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}, ...awayWith(c));
   applyChanges(ch, `${t.title} moved to ${STATUS_LABEL[st]}${c && c.archived ? `, and ${courseLabel(c)} is active again` : ""}`);
 }
 function restoreCourse(id){
   const c = state.courses[id]; if (!c) return;
   const ch = [{kind: "course", id, after: Object.assign(clone(c), {archived: null, archivedAt: null})}];
   allTasks().filter(t => t.courseId === id && t.archivedTerm).forEach(t => ch.push({kind: "task", id: t.id, after: Object.assign(clone(t), {archivedTerm: null, archivedAt: null})}));
-  Object.values(state.decks || {}).filter(d => d.courseId === id && d.archived).forEach(d => ch.push({kind: "deck", id: d.id, after: Object.assign(clone(d), {archived: null})}));
-  // the notes archived with it (at the same moment); one you archived yourself before that stays archived
-  Object.values(state.notes || {}).filter(n => n.courseId === id && n.archived && c.archivedAt && Math.abs((n.archivedAt || 0) - c.archivedAt) < 2000).forEach(n => ch.push({kind: "note", id: n.id, after: Object.assign(clone(n), {archived: false, archivedAt: null})}));
+  ch.push(...awayWith(c));
   applyChanges(ch, `Restored ${c.name}`);
 }
 /* Drop Course (withdrawing from it): the course is marked dropped with the day, and everything in it is kept. It leaves your
@@ -1447,10 +1463,12 @@ function availPlan(av, ranked, th0, needToday, day, today, now, lead){
   // Blocks the student pinned for today (dragged, or Move To…) keep their time, and the rest is planned around them.
   // A pin that now overlaps something fixed (a class added since) moves to the nearest free time.
   const pinsBy = {}, pinDate = av.sd ? av.sd.date : today, xsHosts = new Set(ranked.filter(x => x.t.xs).map(x => x.t.xs.id));
+  // Two pushed aside by the same event don't land on each other, or on a pin that stayed put.
+  const pinHit = v => res.busy.some(m => m.kind !== "done" && m.s < v.e && m.e > v.s), taken = [];
+  ranked.forEach(x => { const p = planPinsFor(x, pinDate, nowMin, xsHosts); if (!p) return; pinsBy[x.t.id] = p; p.iv.forEach(v => { if (!pinHit(v)) taken.push({s: v.s, e: v.e}); }); });
   ranked.forEach(x => {
-    const p = planPinsFor(x, pinDate, nowMin, xsHosts); if (!p) return;
-    p.iv = p.iv.map(v => res.busy.some(m => m.kind !== "done" && m.s < v.e && m.e > v.s) ? AVAIL.snap(v.s, v.e - v.s, res.busy, Math.max(res.lo, res.ws), res.we) : v).filter(Boolean);
-    pinsBy[x.t.id] = p;
+    const p = pinsBy[x.t.id]; if (!p) return;
+    p.iv = p.iv.map(v => { if (!pinHit(v)) return v; const w = AVAIL.snap(v.s, v.e - v.s, res.busy.concat(taken), Math.max(res.lo, res.ws), res.we); if (w) taken.push({s: w.s, e: w.e}); return w; }).filter(Boolean);
   });
   const live = ranked.filter(x => (x.alloc > 0 || pinsBy[x.t.id]) && !isEnough(x));
   const enoughH = ranked.filter(x => x.alloc > 0 && isEnough(x)).reduce((t, x) => t + x.alloc, 0);

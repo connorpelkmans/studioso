@@ -7,8 +7,38 @@
 (() => {
   const L = SCN20;
   const F_BAL = {s: 1, a: 1}, F_GENTLE = {s: 0.7, a: 0.7};
-  // Pixel density
-  const DPR_MAX = 1.5, DPR_BIG = 1.25, BIG_AREA = 1.5e6, FRAME_MS = 31;
+  const FRAME_MS = 31;
+  /* Sharpness. The canvases are drawn at the screen's own pixels, like the still layers around them: at less (they were held to 1.25
+     or 1.5), everything that moves looked blurry beside everything that doesn't. A device that can't draw a scene that fine in time steps
+     down by itself (pacer(), below): d[0] is the full sharpness, the last is the least it goes to */
+  const PX_MAX = 9e6, BIG_AREA = 1.5e6, KEEP = "sb-scene-px";
+  const fitLog = () => { try { const m = JSON.parse(localStorage.getItem(KEEP) || "{}"); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } };
+  // what this device settled on for a scene, for two weeks (then it tries the full sharpness again)
+  const fitted = sc => { const e = fitLog()[sc]; return e && Date.now() - e[1] < 12096e5 ? e[0] : 0; };
+  const fitSave = (sc, i) => { try { const m = fitLog(); if (i > 0) m[sc] = [i, Date.now()]; else delete m[sc]; localStorage.setItem(KEEP, JSON.stringify(m)); } catch (e) {} };
+  function densities(W, H){
+    const dev = window.devicePixelRatio || 1, low = Math.min(dev, W * H > BIG_AREA ? 1.25 : 1.5), full = Math.max(low, Math.min(dev, 3, Math.sqrt(PX_MAX / (W * H))));
+    return [full, Math.max(low, full * 0.75), low].filter((d, i, a) => !i || d < a[i - 1] - 0.05);
+  }
+  /* Watches how evenly a scene's frames come (it runs in the worker too, so it stands alone). Two slow spells in a row and it says to
+     step down (1). If the least sharpness is no faster, the pixels weren't what was slow (a battery saver holding the screen to 30, a
+     busy computer): back to the full sharpness, for good (-1) */
+  function pacer(levels, at){
+    let i = Math.min(at || 0, levels - 1), n = 0, sum = 0, slow = 0, t0 = 0, first = 0, done = levels < 2;
+    return {i: () => i, late(ts, d, gap){
+      if (done) return 0;
+      if (!t0) t0 = ts;
+      if (d > 250 || ts - t0 < 1500) { n = sum = 0; return 0; }
+      sum += d; if (++n < 45) return 0;
+      const avg = sum / n; n = sum = 0;
+      if (avg <= Math.max(24, gap * 1.4)) { slow = 0; return 0; }
+      if (++slow < 2) return 0;
+      slow = 0; t0 = 0; if (!first) first = avg;
+      if (i < levels - 1) { i++; return 1; }
+      done = true; if (at || avg < first * 0.85) return 0;
+      i = 0; return -1;
+    }};
+  }
 
   /* The nine new scene themes */
   const SCENE_ALIAS = {lavenderfields: "lavender"};
@@ -275,7 +305,7 @@
      hands its drawing to an OffscreenCanvas in a worker that runs the same engine on the same scene data (A and v are copied
      over), at the same frame rate, so nothing on screen changes; the page only tells it when to run, rest or play a moment.
      Browsers without OffscreenCanvas or a worker frame clock keep drawing here, as before. */
-  function sceneWorker(){
+  function sceneWorker(pacer){
     const F_BAL = {s: 1, a: 1};
     let L = null, cur = null, raf = 0, rafT = 0, last = 0, T = 0, live = false, hidden = false, finUntil = 0, gap = 4, cost2 = 0, hold60 = 0;
     // the library makes its sprite canvases with document.createElement and reads window.devicePixelRatio
@@ -291,12 +321,15 @@
       c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
       c.eng.draw(c.ctx[0], c.ctx[1], T, F_BAL); c.drawn = true;
     }
+    // the canvases at the sharpness the scene is on now (sizing one clears it: the frame is drawn right after)
+    function size(c){ const d = c.d[c.pace.i()]; c.ctx.forEach(x => { x.canvas.width = Math.round(c.W * d); x.canvas.height = Math.round(c.H * d); }); c.s = c.k * d; c.drawn = false; }
     // an engine that throws is dropped; the page redraws the theme as a still scene
     function safe(fn){ try { fn(); return true; } catch (e) { const g = cur && cur.gen; stop(); cur = null; postMessage({t: "broken", gen: g, err: String(e && e.stack || e)}); return false; } }
     function tick(ts){
       raf = 0;
       const c = cur; if (!c || !running()) { last = 0; return; }
       if (last && ts - last < gapNow()) { raf = next(); return; }
+      if (last && c.pace.late(ts, ts - last, gapNow())) { size(c); postMessage({t: "px", gen: c.gen, i: c.pace.i()}); }
       const dt = last ? Math.min(0.1, (ts - last) / 1000) : 1 / 30; last = ts; T += dt;
       const t0 = performance.now();
       safe(() => { c.eng.step(dt, T, F_BAL); draw(); });
@@ -314,12 +347,11 @@
       build(m){
         stop(); cur = null; last = 0; T = 0;
         let eng;
-        try { eng = L.ENGINES[m.sc](m.A, m.v, m.dk); } catch (e) { postMessage({t: "broken", gen: m.gen, err: String(e && e.stack || e)}); return; }
-        // a light engine (a few vector shapes) can ask to be drawn as sharp as the screen allows, up to minDpr
-        const dpr = Math.min(Math.max(m.base, Math.min(m.dev || 1, eng.minDpr || 0)), eng.maxDpr || 9) * m.scale, [a, st, b] = m.cv;
-        [a, b].forEach(c => { c.width = Math.round(m.W * dpr); c.height = Math.round(m.H * dpr); });
+        try { if (L.setScale) L.setScale(m.k * m.d[0]); eng = L.ENGINES[m.sc](m.A, m.v, m.dk); } catch (e) { postMessage({t: "broken", gen: m.gen, err: String(e && e.stack || e)}); return; }
+        const [a, st, b] = m.cv;
         if (eng.stat) { st.width = eng.stat.width; st.height = eng.stat.height; st.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; } else { st.width = 1; st.height = 1; }
-        cur = {gen: m.gen, eng, s: m.k * dpr, ctx: [a.getContext("2d"), b.getContext("2d")]};
+        cur = {gen: m.gen, eng, k: m.k, W: m.W, H: m.H, d: m.d, pace: pacer(m.d.length, m.at), ctx: [a.getContext("2d"), b.getContext("2d")]};
+        size(cur);
         if (!safe(() => { eng.step(1 / 30, 0, F_BAL); T = 1 / 30; draw(); })) return;
         postMessage({t: "ready", gen: m.gen, pointer: !!eng.pointer});
         sync();
@@ -342,6 +374,7 @@
       if (m.t === "init") { if (!m.ok || !m.raf) fail(); return; }
       const c = cur; if (!c || !c.wk || m.gen !== c.gen) return;
       if (m.t === "ready") { c.has.pointer = m.pointer; shown(c); }
+      else if (m.t === "px") fitSave(c.sc, m.i);
       else if (m.t === "broken") { console.warn("scene engine " + c.sc, m.err); broken.add(c.sc); const id = c.id; cur = null; build(id); }
     }
     // One worker for the scene on screen: its blob holds that scene's pack script (already checked, 20-packs.js) and the drawing
@@ -352,7 +385,7 @@
       const js = L.js(sc); if (!js) return null;
       if (w) { try { w.terminate(); } catch (e) {} w = null; }
       try {
-        const u = URL.createObjectURL(new Blob(["self.SBPACK_REG=function(id,f){self.__PACK_LIB=f();};\n", js, "\n;(" + sceneWorker + ")()"], {type: "text/javascript"}));
+        const u = URL.createObjectURL(new Blob(["self.SBPACK_REG=function(id,f){self.__PACK_LIB=f();};\n", js, "\n;(" + sceneWorker + ")(" + pacer + ")"], {type: "text/javascript"}));
         w = new Worker(u); wsc = sc; setTimeout(() => URL.revokeObjectURL(u), 60e3);
         w.onmessage = onMsg; w.onerror = e => { if (e && e.preventDefault) e.preventDefault(); fail(); };
         w.postMessage({t: "init", dpr: window.devicePixelRatio || 1});
@@ -444,7 +477,7 @@
       catch (e) { L.setAnim(null); v = null; }
     }
     if (wantEng) {
-      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); eng = L.ENGINES[sc](A, v, dk); }
+      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); L.setScale(sc, g.k * densities(g.W, g.H)[0]); eng = L.ENGINES[sc](A, v, dk); }
       catch (e) { L.setAnim(null); console.warn("scene engine " + sc, e); broken.add(sc); v = null; eng = null; }
     }
     if (!v) { try { L.setAnim(null); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); } catch (e) { console.warn("scene " + sc, e); return null; } }
@@ -468,27 +501,27 @@
     // a scene drawn here replaces a worker's one at once
     if (!wk && old) { old.remove(); if (wasWk) WK.post({t: "drop"}); }
     if (!eng) cssRun();
-    const base = Math.min(g.W * g.H > BIG_AREA ? DPR_BIG : DPR_MAX, window.devicePixelRatio || 1), scale = MO() ? MO().dprScale() : 1;
+    const d = densities(g.W, g.H), at = Math.min(fitted(sc), d.length - 1);
     if (wk) {
       const cvs = [".sc-a", ".sc-s", ".sc-b"].map(q => el.querySelector(q)); cvs.forEach(c => { c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
       const gen = WK.next(), off = cvs.map(c => c.transferControlToOffscreen());
       stopLoop(); last = 0; T = 0; wkRun = "";
       document.documentElement.classList.add("sc-on");
-      cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * base, el, dprK: scale, wk: true, gen, has: {}, ctx: []};
-      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, base, dev: window.devicePixelRatio || 1, scale}, off);
+      cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * d[0], el, wk: true, gen, has: {}, ctx: []};
+      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, d, at}, off);
       // never left blank if the first frame is slow to come
       const c = cur; c.showT = setTimeout(() => shown(c), 1500);
       syncRun();
       return true;
     }
-    const dpr = Math.min(Math.max(base, Math.min(window.devicePixelRatio || 1, eng && eng.minDpr || 0)), eng && eng.maxDpr || 9) * scale, s = k * dpr;
     const cvs = eng ? [el.querySelector(".sc-a"), el.querySelector(".sc-b")] : [];
-    cvs.forEach(c => { c.width = Math.round(g.W * dpr); c.height = Math.round(g.H * dpr); c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
+    cvs.forEach(c => { c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
     const sCv = eng && eng.stat ? el.querySelector(".sc-s") : null;
     if (sCv) { sCv.width = eng.stat.width; sCv.height = eng.stat.height; sCv.style.width = g.W + "px"; sCv.style.height = g.H + "px"; sCv.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; }
     stopLoop(); last = 0; T = 0; if (MO() && MO().warm) MO().warm(4000);
     document.documentElement.classList.add("sc-on");
-    cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s, el, dprK: MO() ? MO().dprScale() : 1, ctx: cvs.map(c => c.getContext("2d"))};
+    cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * d[0], d, pace: pacer(d.length, at), el, ctx: cvs.map(c => c.getContext("2d"))};
+    sizeCv(cur);
     if (eng) { safe(() => { eng.step(1 / 30, 0, feel()); T = 1 / 30; drawFrame(); }); }
     syncRun();
     return true;
@@ -501,6 +534,7 @@
   }
 
   const feel = () => F_BAL;
+  function sizeCv(c){ const d = c.d[c.pace.i()]; c.ctx.forEach(x => { x.canvas.width = Math.round(c.g.W * d); x.canvas.height = Math.round(c.g.H * d); }); c.s = c.g.k * d; c.drawn = false; }
   function drawFrame(){
     const c = cur; if (!c || !c.eng) return;
     if (c.drawn && c.eng.idle && c.eng.idle(T)) return;
@@ -520,6 +554,7 @@
     const finishing = performance.now() < finUntil;
     if ((!liveOK() || popup || pvHold) && !finishing) { last = 0; return; }
     if (last && ts - last < gapNow()) { raf = nextFrame(); return; }
+    if (last && c.pace.late(ts, ts - last, gapNow())) { sizeCv(c); fitSave(c.sc, c.pace.i()); }
     const dt = last ? Math.min(0.1, (ts - last) / 1000) : 1 / 30; last = ts; T += dt;
     const t0 = performance.now();
     safe(() => { c.eng.step(dt, T, feel()); drawFrame(); });
@@ -529,7 +564,7 @@
     if (!raf && cur === c) raf = nextFrame();
   }
   // a scene that moves by CSS (the Founder themes) rests whenever a canvas scene's loop would
-  function cssRun(){ const el = document.getElementById("sceneArt"); if (el) el.classList.toggle("fz-still", !(liveOK() && !popup && !pvHold && !document.hidden)); }
+  function cssRun(){ const el = document.getElementById("sceneArt"); if (el) el.classList.toggle("fz-still", !((liveOK() && !popup && !pvHold || performance.now() < finUntil) && !document.hidden)); }
   function syncRun(){
     cssRun();
     if (cur && cur.wk) { wkSync(); return; }
@@ -542,12 +577,8 @@
   const origPause = ambientPause;
   ambientPause = function (on) { origPause.apply(this, arguments); popup = !!on; if (!on) syncRun(); };
   document.addEventListener("visibilitychange", () => { if (document.hidden) { stopLoop(); wkSync(); cssRun(); } else syncRun(); });
-  // The Animations governor changed something (mode, power, focus, idle, quality step)
-  window.addEventListener("sb-motion", () => {
-    stopLoop(); last = 0;
-    if (cur && cur.eng && MO() && cur.dprK !== MO().dprScale()) { build(cur.id); return; }
-    syncRun();
-  });
+  // The Animations governor changed something (mode, power, focus, idle)
+  window.addEventListener("sb-motion", () => { stopLoop(); last = 0; syncRun(); });
 
   /* Hooks */
   hook("skinart", () => {
@@ -566,11 +597,22 @@
   });
 
   /* Scene moments Finishing a task plays the theme's pop-up in front of the page */
-  const hasMoment = () => !!(cur && cur.eng && cur.id === document.documentElement.dataset.skin);
+  // (a scene drawn as finished SVG has its moment in CSS: data-fin on it is how many seconds it runs)
+  const finSvg = () => cur && !cur.eng && cur.el ? cur.el.querySelector("svg[data-fin]") : null;
+  let finOff = 0;
+  function finCss(sv){
+    const s = Math.max(2, Math.min(12, parseFloat(sv.dataset.fin) || 6));
+    clearTimeout(finOff); sv.classList.remove("fz-fin"); void sv.getBoundingClientRect(); sv.classList.add("fz-fin");
+    finUntil = performance.now() + s * 1000;
+    finOff = setTimeout(() => { sv.classList.remove("fz-fin"); cssRun(); }, s * 1000);
+  }
+  const hasMoment = () => !!(cur && (cur.eng || finSvg()) && cur.id === document.documentElement.dataset.skin);
   function sceneMoment(byUser){
     if (!hasMoment() || document.hidden || (MO() && MO().level() === "static")) return false;
     const cfg = styleCfg();
     if (!byUser && (cfg.celebrate === false || cfg.motion === false)) return false;
+    const sv = finSvg();
+    if (sv) { finCss(sv); syncRun(); return true; }
     if (cur.wk) WK.post({t: "finish"});
     else if (!safe(() => cur.eng.finish(T))) return false;
     finUntil = Math.max(finUntil, performance.now() + 6000);
@@ -642,13 +684,18 @@
       let head = null;
       if (m[1] === "linear" && /deg$/.test(args[0])) head = args.shift();
       if (m[1] === "radial" && /^[\d.]+%|at /.test(args[0]) && !/^#|^rgb/.test(args[0])) head = args.shift();
-      const stops = args.map(a => { const mm = /^(.*?)\s+([\d.]+)%$/.exec(a); return mm ? {c: mm[1], o: +mm[2] / 100} : {c: a, o: null}; });
+      // (a sun or moon in the sky: "circle at 640px 120px", its stops in pixels too)
+      const round = /^circle at ([\d.-]+)(px|%) ([\d.-]+)(px|%)$/.exec(head || ""), far = round && /px$/.test(args[args.length - 1]) ? parseFloat(/([\d.]+)px$/.exec(args[args.length - 1])[1]) || 1 : 0;
+      const stops = args.map(a => { const mm = /^(.*?)\s+([\d.]+)(%|px)$/.exec(a); return mm ? {c: mm[1], o: +mm[2] / (mm[3] === "px" ? far || 1 : 100)} : {c: a, o: null}; });
       stops.forEach((s, i) => { if (s.o == null) s.o = i === 0 ? 0 : i === stops.length - 1 ? 1 : null; });
       for (let i = 1; i < stops.length - 1; i++) if (stops[i].o == null) { let j = i; while (stops[j].o == null) j++; const a = stops[i - 1].o, b = stops[j].o; for (let q = i; q < j; q++) stops[q].o = a + (b - a) * (q - i + 1) / (j - i + 1); }
       const st = stops.map(s => `<stop offset="${s.o}" stop-color="${s.c}"/>`).join("");
       if (m[1] === "linear") {
         const a = (head ? parseFloat(head) : 180) * Math.PI / 180, dx = Math.sin(a), dy = -Math.cos(a), len = Math.abs(w * dx) + Math.abs(h * dy), cx = x + w / 2, cy = y + h / 2;
         defs += `<linearGradient id="${id}" gradientUnits="userSpaceOnUse" x1="${cx - dx * len / 2}" y1="${cy - dy * len / 2}" x2="${cx + dx * len / 2}" y2="${cy + dy * len / 2}">${st}</linearGradient>`;
+      } else if (round) {
+        const cx = x + (round[2] === "px" ? +round[1] : w * round[1] / 100), cy = y + (round[4] === "px" ? +round[3] : h * round[3] / 100);
+        defs += `<radialGradient id="${id}" gradientUnits="userSpaceOnUse" cx="${cx}" cy="${cy}" r="${far || Math.hypot(Math.max(cx - x, x + w - cx), Math.max(cy - y, y + h - cy))}">${st}</radialGradient>`;
       } else {
         const p = /([\d.]+)%\s+([\d.]+)%(?:\s+at\s+([\d.]+)%\s+([\d.]+)%)?/.exec(head || "") || [];
         const rx = w * (p[1] ? +p[1] / 100 : 0.71), ry = h * (p[2] ? +p[2] / 100 : 0.71), cx = x + w * (p[3] ? +p[3] / 100 : 0.5), cy = y + h * (p[4] ? +p[4] / 100 : 0.5);
@@ -687,10 +734,13 @@
   const lvOK = () => styleCfg().motion !== false && (!MO() || MO().level() !== "static") && !document.hidden;
   let lv = null;
   function liveStop(){ setPvHold(false); if (!lv) return; cancelAnimationFrame(lv.raf); clearTimeout(lv.to); if (lv.io) lv.io.disconnect(); if (lv.el && lv.el.isConnected) lv.el.remove(); lv = null; }
+  // the sheet a preview is in has closed (its contents stay in the page, unseen): the preview is over, and the board's scene plays again
+  const shut = box => { const d = box.closest("dialog"); return !!d && !d.open; };
+  document.addEventListener("close", e => { if (lv && !lv.manual && e.target && e.target.contains && e.target.contains(lv.box)) liveStop(); }, true);
   // (opts.manual: no loop of its own, stepped by SBSCENE.liveStep: scripts/theme-loops.js records the preview videos with it)
   function live(box, id, dark, opts){
     opts = opts || {};
-    if (!box || !isScene(id)) { liveStop(); return false; }
+    if (!box || !isScene(id) || (!opts.manual && shut(box))) { liveStop(); return false; }
     const sc = sceneOf(id), sig = id + "|" + (dark ? 1 : 0);
     // the preview redrawn (a pick, a slot opened) gives it a new box: the scene that's running moves into it
     if (lv && lv.sig === sig && lv.el && !opts.manual) {
@@ -701,12 +751,14 @@
     if (!L.ready(sc)) {
       // a pack this account may have (a theme it owns): it's fetched, and the preview comes alive once it's here
       const mine = typeof owns === "function" && (owns("skin", id) || (typeof PLAN !== "undefined" && PLAN && PLAN.isPro && PLAN.isPro()));
-      if (mine) L.load(sc).then(ok => { if (ok && box.isConnected && !lv) live(box, id, dark); });
+      if (mine) L.load(sc).then(ok => { if (ok && box.isConnected && !shut(box) && !lv) live(box, id, dark); });
       return false;
     }
     let A = null, v = null, eng = null;
     const wantEng = !!L.ENGINES[sc] && !broken.has(sc) && (opts.manual || lvOK());
-    try { if (wantEng) { A = {}; L.setAnim(A); } v = L.buildSceneAt(sc, !!dark, LV_W, LV_H, true); L.setAnim(null); if (wantEng) eng = L.ENGINES[sc](A, v, !!dark); }
+    // the box's own pixels: its size on screen, not the size it's laid out at (the Shop's preview is laid out small and enlarged)
+    const lay = () => { const r = box.getBoundingClientRect(), w = box.offsetWidth || r.width, h = box.offsetHeight || r.height, k = Math.max(w / LV_W, h / LV_H); return {w, h, k, s: Math.min(opts.manual ? 9 : 3, k * (r.width / w || 1) * (window.devicePixelRatio || 1))}; };
+    try { if (wantEng) { A = {}; L.setAnim(A); } v = L.buildSceneAt(sc, !!dark, LV_W, LV_H, true); L.setAnim(null); if (wantEng) L.setScale(sc, lay().s); if (wantEng) eng = L.ENGINES[sc](A, v, !!dark); }
     catch (e) { L.setAnim(null); eng = null; if (!v) return false; }
     const el = document.createElement("span"); el.className = "sc-live"; el.setAttribute("aria-hidden", "true");
     el.style.cssText = `position:absolute;left:50%;top:50%;width:${LV_W}px;height:${LV_H}px;transform-origin:0 0;background:${v.sky};overflow:hidden;pointer-events:none`;
@@ -726,11 +778,9 @@
     const me = lv = {sig, box, el, eng, T: 0, last: 0, raf: 0, to: 0, s: 1, ctx: [], on: true, manual: !!opts.manual};
     // covered like the still (its middle kept), at the box's size on screen: the canvases are made for that many pixels
     me.fit = () => {
-      const r = box.getBoundingClientRect(), w = box.offsetWidth || r.width, h = box.offsetHeight || r.height; if (!w || !h) return;
-      const k = Math.max(w / LV_W, h / LV_H), shown = r.width / w || 1;
+      const {w, h, k, s} = lay(); if (!w || !h) return;
       el.style.transform = `translate(${-LV_W * k / 2}px,${-LV_H * k / 2}px) scale(${k})`;
       if (!eng) return;
-      const s = opts.manual ? k * (window.devicePixelRatio || 1) : Math.min(3, k * shown * Math.min(eng.maxDpr || 9, window.devicePixelRatio || 1));
       if (Math.abs(s - me.s) < 0.01 && me.ctx.length) return;
       me.s = s;
       const cvs = [el.querySelector(".sc-a"), el.querySelector(".sc-b")];
@@ -747,7 +797,7 @@
     };
     const step = ts => {
       me.raf = 0; if (lv !== me) return;
-      if (!el.isConnected) { liveStop(); return; }
+      if (!el.isConnected || shut(me.box)) { liveStop(); return; }
       if (!me.on || !lvOK()) { me.last = 0; setPvHold(false); me.to = setTimeout(() => { me.raf = requestAnimationFrame(step); }, 500); return; }
       const gap = MO() ? MO().frameMs() : FRAME_MS;
       if (me.last && ts - me.last < gap - 1) { me.raf = requestAnimationFrame(step); return; }
@@ -757,6 +807,8 @@
       me.raf = requestAnimationFrame(step);
     };
     me.fit();
+    // measured while its pop-up was still opening (a little small): measured again once it's open
+    if (!opts.manual) setTimeout(() => { if (lv === me && el.isConnected) me.fit(); }, 600);
     if (eng) {
       try {
         if (swap) { for (let i = 0; i < LV_WARM * 24; i++) { me.T += 1 / 24; eng.step(1 / 24, me.T, F_BAL); } }
@@ -765,7 +817,10 @@
       } catch (e) { broken.add(sc); }
       if (opts.manual) { me.step = dt => { me.T += dt; eng.step(dt, me.T, F_BAL); draw1(); }; return true; }
       // scrolled out of view: it rests
-      if (window.IntersectionObserver) { me.io = new IntersectionObserver(es => { me.on = es.some(x => x.isIntersecting); }); me.io.observe(box); }
+      if (window.IntersectionObserver) {
+        // (several changes can arrive at once, oldest first: only the last one says where the box is now)
+        me.io = new IntersectionObserver(es => { me.on = es[es.length - 1].isIntersecting; }); me.io.observe(box);
+      }
       me.raf = requestAnimationFrame(step);
     }
     return true;

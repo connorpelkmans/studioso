@@ -280,8 +280,10 @@ function selfDone(){
 const dayOf = ms => Number(ms) > 1e12 ? iso(new Date(Number(ms))) : "";
 const fmtDay = d => new Date(d + "T00:00:00").toLocaleDateString(undefined, {month: "short", day: "numeric"});
 function windowOf(ex){
-  const cum = /\b(final|cumulative|comprehensive)\b/i.test(`${ex.title || ""} ${ex.notes || ""}`);
-  const prev = cum ? null : tasksArr().filter(x => x.id !== ex.id && !x.prepFor && (x.courseId || "") === (ex.courseId || "") && MILESTONE(x.type) && x.due && ex.due && x.due < ex.due).sort((a, b) => b.due.localeCompare(a.due))[0] || null;
+  const cum = isCumulative(ex);
+  // (all the tasks, not tasksArr: an exam done more than two weeks ago is still the one before this. A weekly quiz isn't, unless this is a quiz
+  // itself: the same rule as examEvidence in 01-helpers.js)
+  const prev = cum ? null : Object.values(state.tasks || {}).filter(x => x.id !== ex.id && !x.prepFor && !x.archivedTerm && (x.courseId || "") === (ex.courseId || "") && MILESTONE(x.type) && (x.type === "Exam" || ex.type === "Quiz" || weightOf(x) >= 10) && x.due && ex.due && x.due < ex.due).sort((a, b) => b.due.localeCompare(a.due))[0] || null;
   let from = prev ? prev.due : ""; if (!from) { try { const r = window.SBPRO && SBPRO.termRange ? SBPRO.termRange() : null; from = (r && r.from) || ""; } catch (e) {} }
   return {from, to: ex.due || "9999-12-31", prev, cum};
 }
@@ -295,11 +297,13 @@ function scopeItems(ex){
     const lately = recent.has(d.id);
     out.push({k: "deck", id: d.id, title: d.name, meta: plural(cards.length, "card") + (lately ? " · studied in the last 2 weeks" : ""), on: lately || inside || !dated, why: lately || inside || !dated ? "" : why(lasts.sort().pop() || made), lately});
   });
-  Object.values(state.notes || {}).filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40).forEach(n => out.push({k: "note", id: n.id, title: noteName(n), meta: "note", on: false, why: ""}));
+  Object.values(state.notes || {}).filter(n => (n.courseId || "") === cid && !n.archived && String(n.text || "").trim().length > 40).forEach(n => out.push({k: "note", id: n.id, title: noteName(n), meta: "note", on: false, why: "", made: dayOf(n.updated || n.created)}));
   Object.values(state.files || {}).filter(f => (f.courseId || "") === cid).forEach(f => { const made = dayOf(f.updated || f.created); out.push({k: "file", id: f.id, title: f.name, meta: "file", on: false, why: !made || inW(made) ? "" : why(made), made}); });
-  // decks first (ticked ones on top), then notes and files, newest first, so the deck cap never hides them
-  const decks = out.filter(i => i.k === "deck").sort((a, b) => (b.on - a.on) || ((b.lately || 0) - (a.lately || 0))).slice(0, 12);
-  const rest = out.filter(i => i.k !== "deck").sort((a, b) => String(b.made || "").localeCompare(String(a.made || ""))).slice(0, 12);
+  // decks first (ticked ones on top), then notes and files, newest first, so the deck cap never hides them; what the student ticked
+  // before comes first in each, since only what's listed here counts
+  const keep = new Set((ex.scope && ex.scope.on) || []), kept = i => keep.has(i.k + ":" + i.id) ? 1 : 0;
+  const decks = out.filter(i => i.k === "deck").sort((a, b) => (kept(b) - kept(a)) || (b.on - a.on) || ((b.lately || 0) - (a.lately || 0))).slice(0, 12);
+  const rest = out.filter(i => i.k !== "deck").sort((a, b) => (kept(b) - kept(a)) || String(b.made || "").localeCompare(String(a.made || ""))).slice(0, 12);
   return {W, items: decks.concat(rest)};
 }
 // how sure Studyboard is of what's on the exam: strong (a study guide, the exam's notes or checklist), medium (material in the window)
@@ -330,7 +334,7 @@ function scopeSheet(exId, then, paste, first){
     ${items.length ? `<ul class="tb-sc-list">${items.map(i => `<li><label><input type="checkbox" data-sc="${esc(i.k + ":" + i.id)}"${ticked(i) ? " checked" : ""}><span class="tb-sc-k">${IC[i.k]}</span><span class="tb-sc-t"><b>${esc(i.title)}</b><span class="mini">${esc(i.meta)}${i.why ? " · " + esc(i.why) : ""}</span></span></label></li>`).join("")}</ul>` : ""}
     <details class="tb-sc-guide"${paste || sc.guide || !items.length ? " open" : ""}><summary>Paste Study Guide</summary>
       <label class="f"><span class="mini">The study guide or review sheet from your teacher: the surest way to know what's on the exam.</span><textarea id="tbGuide" rows="6" maxlength="8000" placeholder="Paste the topics, chapters or review questions…">${esc(sc.guide || "")}</textarea></label></details>
-  </div><div class="sheet-foot">${first ? `<button type="button" class="btn" id="tbSkip">Skip for Now</button>` : `<button type="button" class="btn" data-act="close">Not Now</button>`}<span class="spacer"></span><button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
+  </div><div class="sheet-foot"><span class="spacer"></span>${first ? `<button type="button" class="btn" id="tbSkip">Skip for Now</button>` : `<button type="button" class="btn" data-act="close">Not Now</button>`}<button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
     const box = dlg.querySelector(".tb-scope"), cur = state.tasks[exId]; if (!box || !cur) return;
     const offL = [], onL = [];
     box.querySelectorAll("[data-sc]").forEach(i => { const it = items.find(x => x.k + ":" + x.id === i.dataset.sc); if (!it) return; if (!i.checked) { if (it.on) offL.push(i.dataset.sc); } else if (!it.on) onL.push(i.dataset.sc); });
@@ -352,7 +356,7 @@ function scopeSheet(exId, then, paste, first){
 function guideTopics(text, plan){
   const EP = window.SBPREP && SBPREP.EXAMPREP; if (!EP) return [];
   const have = new Set((plan || []).map(t => EP.keyOf(t.name))), planToks = (plan || []).map(t => EP.keyOf(t.name).split(" ").filter(Boolean)), out = [], seen = new Set();
-  const put = n => { n = EP.cleanName(String(n || "").replace(/\([^)]*\)/g, " ").replace(/^[\s\-*•\d.)]+/, "").replace(/[.!?:]+$/, "").replace(/\s+/g, " ").trim()); if (n.length < 3 || n.length > 60 || n.split(" ").length > 7) return; const k = EP.keyOf(n); if (!k || have.has(k) || seen.has(k) || planToks.some(T => T.length && T.every(x => k.split(" ").includes(x)))) return; seen.add(k); out.push(n.charAt(0).toUpperCase() + n.slice(1)); };
+  const put = n => { n = EP.cleanName(String(n || "").replace(/\([^)]*\)/g, " ").replace(/^[\s\-*•]+/, "").replace(/^\(?(?:\d{1,2}(?:\.\d{1,2})+[.)]*(?=\s)|\d{1,2}(?:[.)]+|\s+[-–:](?=\s)))\s*(?=\D)/, "").replace(/[.!?:]+$/, "").replace(/\s+/g, " ").trim()); if (n.length < 3 || n.length > 60 || n.split(" ").length > 7) return; const k = EP.keyOf(n); if (!k || have.has(k) || seen.has(k) || planToks.some(T => T.length && T.every(x => k.split(" ").includes(x)))) return; seen.add(k); out.push(n.charAt(0).toUpperCase() + n.slice(1)); };
   String(text || "").slice(0, 8000).split(/\n|•|;/).forEach(line => {
     let l = line.trim(); if (!l) return;
     const m = l.match(/^[^:]{0,40}\b(covers?|topics?|includes?|on it|chapters?|units?|know|review)\b[^:]*:\s*(.*)$/i); if (m) l = m[2];
@@ -399,15 +403,27 @@ function passage(text, q){
   return hit >= Math.min(2, W.size) ? clip(best.replace(/^#+\s*/gm, ""), 600) : "";
 }
 const fromCards = (P, N) => P.cards.slice(0, N || 3).map(({c, deck}) => ({q: /\?\s*$/.test(c.front) ? c.front : `In your own words: ${clip(c.front, 140)}`, label: `From ${c.quiz ? "quiz" : "card"}: ${clip(c.front, 60)}`, ref: cardRef(c, deck)}));
-/* A question as the student sees it: no source ids ("according to S2", "(S1)"), no LaTeX ($\\Delta H$ is ΔH) */
+/* A question as the student sees it: no source ids ("according to S2", "(S1)"), no LaTeX ($\\Delta H$ is ΔH, $10^{-3}$ is 10⁻³), prices left alone.
+   own: the S words in the student's own material ("S1 and S2" are heart sounds and spinal nerves too), which stay in the question */
 const TEX = {text: "", mathrm: "", rm: "", Delta: "Δ", delta: "δ", Sigma: "Σ", sum: "Σ", rightarrow: "→", to: "→", leftrightarrow: "⇌", rightleftharpoons: "⇌", times: "×", cdot: "·", circ: "°", degree: "°", pm: "±", approx: "≈", le: "≤", ge: "≥", neq: "≠", lambda: "λ", mu: "μ", pi: "π", theta: "θ", alpha: "α", beta: "β", gamma: "γ"};
 const SID = "S\\d+(?:\\s*(?:,|and|&)\\s*S\\d+)*";
-const tidyQ = q => String(q || "")
+const SUP = {"0": "⁰", "1": "¹", "2": "²", "3": "³", "4": "⁴", "5": "⁵", "6": "⁶", "7": "⁷", "8": "⁸", "9": "⁹", "+": "⁺", "-": "⁻", "−": "⁻", n: "ⁿ"}, SUB = "₀₁₂₃₄₅₆₇₈₉", around = x => /^[\w.]+$/.test(x.trim()) ? x.trim() : `(${x.trim()})`;
+const texPlain = x => x.replace(/\\([A-Za-z]+)/g, (a, w) => TEX[w] != null ? TEX[w] : /^(?:[dt]?frac|sqrt)$/.test(w) ? a : w)
+  .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (m, a, b) => around(a) + "/" + around(b)).replace(/\\sqrt\s*\{([^{}]*)\}/g, (m, a) => "√" + around(a)).replace(/\\([A-Za-z]+)/g, "$1")
+  .replace(/\s*\^\s*(?:\{\s*([-+−]?[\dn]+|\d+[-+−])\s*\}|(\d|n\b))/g, (m, a, b) => [...(a || b)].map(c => SUP[c]).join(""))
+  .replace(/\s*_\s*(?:\{\s*(\d+)\s*\}|(\d))/g, (m, a, b) => [...(a || b)].map(c => SUB[c]).join(""))
+  .replace(/\s*\^\s*\{([^{}]{2,})\}/g, "^($1)")
+  .replace(/[{}]/g, "").replace(/\s*_\s*|\s*\^\s*(?!\()/g, "").replace(/([ΔδΣλμπθαβγ]) (?=[A-Z])/g, "$1");
+// Every S word in the material: "S1", "S2"
+const sWords = t => new Set((String(t || "").match(/\bS\d+\b/g) || []));
+const tidyQ = (q, own) => String(q || "")
   // LaTeX written straight into JSON: "\text" and "\times" arrive as a tab and "ext" or "imes"
   .replace(/\text\{([^}]*)\}/g, "$1").replace(/\text/g, "").replace(/\times/g, "×").replace(/\theta/g, "θ").replace(/\t/g, " ")
-  .replace(/\$([^$]{1,80})\$/g, (m, x) => x.replace(/\\([A-Za-z]+)/g, (a, w) => TEX[w] != null ? TEX[w] : w).replace(/[{}]/g, "").replace(/\s*([_^])\s*/g, "").replace(/([ΔδΣλμπθαβγ]) (?=[A-Z])/g, "$1"))
-  .replace(new RegExp(`\\s*\\((?:from |see )?${SID}\\)`, "gi"), "")
-  .replace(new RegExp(`,?\\s*\\b(?:according to|based on|as mentioned in|as shown in|referencing|using an example from|examples? from|per|from|in|see)\\s+(?:the\\s+)?(?:${SID}(?:\\s+and\\s+${SID})?|sources?)(?='s|\\b)(?:'s example)?`, "gi"), "")
+  // "$5 and butter costs $10" is two prices: maths has no space inside its dollar signs, and no digit right after them
+  .replace(/\$([^\s$]|[^\s$][^$]{0,78}[^\s$]| [^$]{1,78} )\$(?!\s?\d)/g, (m, x) => texPlain(x.trim()))
+  .replace(new RegExp(`,?\\s*\\b(?:according to|based on|as mentioned in|as shown in|referencing|using an example from|examples? from)\\s+(?:the\\s+)?(?:${SID}(?:\\s+and\\s+${SID})?|sources?)(?='s|\\b)(?:'s example)?`, "gi"), "")
+  .replace(new RegExp(`\\s*\\((?:from |see )?${SID}\\)|,?\\s*\\b(?:per|from|in|see)\\s+(?:the\\s+)?${SID}(?:\\s+and\\s+${SID})?(?='s|\\b)(?:'s example)?`, "gi"), m => own && (m.match(/S\d+/gi) || []).some(w => own.has(w.toUpperCase())) ? m : "")
+  .replace(/,\s*(?:per|from|in|see)\s+(?:the\s+)?sources?\b(?:'s example)?/gi, "")
   .replace(/,?\s*using the source'?s example/gi, "")
   .replace(/\s+([?.,])/g, "$1").replace(/,\?/g, "?").replace(/\s{2,}/g, " ").trim();
 // two questions asking the same thing: most of their words are the same
@@ -431,8 +447,8 @@ async function makeQs(me){
     const c = typeof courseOf === "function" ? courseOf(ex.courseId) : null;
     const r = await aiCall({task: "tutor", tool: "teach", maxTokens: Math.max(1200, 300 + N * 140), temperature: 0.4, timeout: N > 10 ? 120000 : 60000, schema: qnDevice() ? noFit(QSCHEMA) : QSCHEMA, system: qnDevice() ? qsysFor(N).replace(QFIT_SYS, "") : qsysFor(N),
       parts: [{text: `Course: ${c ? c.name : "not given"}\nExam: ${ex.title}\nTopic: ${t.name}\n\n<sources>\n${items.map(i => `[${i.ref}] ${i.text}`).join("\n\n").replace(/<\/?sources>/gi, " ")}\n</sources>`}]});
-    const seen = [], qs = (r && r.data && Array.isArray(r.data.questions) ? r.data.questions : []).map(x => {
-      const q = tidyQ(AINS.clean(x && x.q, 200)), ref = (String(x && x.source || "").match(/s\d+/i) || [""])[0].toLowerCase(), src = items.find(i => i.ref.toLowerCase() === ref);
+    const mine = sWords(items.map(i => i.text).join(" ")), seen = [], qs = (r && r.data && Array.isArray(r.data.questions) ? r.data.questions : []).map(x => {
+      const q = tidyQ(AINS.clean(x && x.q, 200), mine), ref = (String(x && x.source || "").match(/s\d+/i) || [""])[0].toLowerCase(), src = items.find(i => i.ref.toLowerCase() === ref);
       if (q.length < 8 || seen.some(w => sameQ(w, q))) return null; seen.push(q); return {q, label: src ? src.label : "", ref: src ? src.see(q) : null};
     }).filter(Boolean).slice(0, N);
     // "about another topic": believed when no questions came back or it says what the material is about instead. A small
@@ -513,7 +529,8 @@ function mic(){
   if (TB.sr) { micStop(); draw(); return; }
   const R = SRC(); if (!R) return;
   readIn();
-  const box = TB.qs ? TB.el.querySelector("#tbA" + (TB.fi || 0)) : $("#tbText"), slot = TB.qs ? (TB.fi || 0) : -1;
+  // the box is looked for each time words arrive: the sheet is drawn again once listening starts, with a new box
+  const slot = TB.qs ? (TB.fi || 0) : -1, boxNow = () => TB.el && TB.el.querySelector(slot >= 0 ? "#tbA" + slot : "#tbText");
   const getT = () => slot >= 0 ? String(TB.ans[slot] || "") : TB.text, setT = v => { if (slot >= 0) { TB.ans[slot] = v; compose(TB); } else TB.text = v; };
   let r; try { r = new R(); } catch (e) { TB.msg = "Speaking isn't available here. Type your explanation instead."; draw(); return; }
   r.continuous = true; r.interimResults = true; r.lang = navigator.language || "en-US";
@@ -524,7 +541,7 @@ function mic(){
     for (let i = ev.resultIndex; i < ev.results.length; i++) { const x = ev.results[i]; if (x.isFinal) done += (done ? " " : "") + x[0].transcript.trim(); else interim += x[0].transcript; }
     if (!TB) return;
     setT([base, done].filter(Boolean).join(base && done ? " " : ""));
-    if (box) box.value = getT() + (interim ? " " + interim : "");
+    const box = boxNow(); if (box) box.value = getT() + (interim ? " " + interim : "");
   };
   r.onerror = e => { if (!TB) return; if (e && (e.error === "not-allowed" || e.error === "service-not-allowed")) TB.msg = "Microphone access is off for Studyboard. Type instead, or allow the microphone and try again."; else if (e && e.error === "network") TB.msg = "Speech to text needs an internet connection here. Type instead."; };
   r.onend = () => { if (TB && TB.sr === r) TB.sr = null; if (TB && !TB.busy) draw(); };
@@ -596,7 +613,7 @@ function draw(){
   const confChip = v => `<span class="tb-conf c-${esc(v || "ok")}">${esc(CONF[v] || "OK")}</span>`;
   // the top of every step: what you're explaining, for which exam, how sure you said you are, and which step this is
   const top = `<div class="tb-hero" style="--c:${esc(typeof colorOf === "function" ? colorOf(ex.courseId) : "var(--accent)")}">
-      ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free check for this exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R || TB.self ? "done" : "on"}"${R || TB.self ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R || TB.self ? "on" : ""}"${R || TB.self ? ' aria-current="step"' : ""}><i>2</i> ${selfMode() || (R && R.self) ? "Check Yourself" : "See How You Did"}</li></ol>
+      ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free Check for This Exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R || TB.self ? "done" : "on"}"${R || TB.self ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R || TB.self ? "on" : ""}"${R || TB.self ? ' aria-current="step"' : ""}><i>2</i> ${selfMode() || (R && R.self) ? "Check Yourself" : "See How You Did"}</li></ol>
       <p class="tb-topic"><b>${esc(t.name)}</b></p>
       <p class="tb-meta">${c ? `<span class="tb-course">${esc(courseLabel(c))}</span>` : ""}<span>${esc(ex.title)}</span><span class="tb-dot" aria-hidden="true">·</span><span>${(() => { const v = window.SBPREP && SBPREP.verdicts ? SBPREP.verdicts(ex).find(x => x.t.id === t.id) : null, l = v ? v.lvl : "none"; return `On your topics: <span class="tb-conf c-${esc(l === "none" ? "none" : l)}">${esc(window.SBPREP ? SBPREP.LV[l] : "Not checked")}</span>`; })()}</span></p>
     </div>`;
@@ -701,7 +718,7 @@ function qnPicker(){
     <button type="button" class="btn small primary" data-tb="qn" data-n="${me.qnAsk}" data-sure="1">Write ${me.qnAsk}</button><button type="button" class="btn small" data-tb="qn-keep">Keep These</button></div>`;
   const max = qnMax(me.exId);
   return `<div class="tb-qc" role="group" aria-label="Number of questions"><span class="tb-qc-l">Questions</span>${QNS.map(n => n > max
-    ? `<button type="button" class="tb-qc-b tb-qc-pro" data-tb="pro" aria-label="${n} questions, with Pro">${n}<span class="tb-qc-lock" aria-hidden="true">PRO</span></button>`
+    ? `<button type="button" class="tb-qc-b tb-qc-pro" data-tb="pro" aria-label="${n} questions, with Pro">${n}<span class="tb-qc-lock" aria-hidden="true">Pro</span></button>`
     : `<button type="button" class="tb-qc-b" data-tb="qn" data-n="${n}" aria-pressed="${n === me.qn}"${me.busy || me.qBusy ? " disabled" : ""}>${n}</button>`).join("")}
     ${max < 30 ? `<span class="mini tb-qc-note">${qnDevice() && !locked(me.exId) ? `Up to ${max} with the AI on this device. Past that its questions start to repeat, so longer sets come with Pro.` : `Up to ${max} on your free AI. More questions use more of it, so they come with Pro.`}</span>` : ""}</div>`;
 }

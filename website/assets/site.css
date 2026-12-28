@@ -9,8 +9,8 @@
   --btn:#0E2A56; --btn-ink:#FFFFFF; --btn-hover:#16386F;
   --shadow:0 1px 2px rgba(14,42,86,.06),0 4px 14px rgba(14,42,86,.06);
   --shadow-lg:0 2px 4px rgba(14,42,86,.06),0 24px 60px -12px rgba(14,42,86,.28);
-  --display:"Lexend","Avenir Next","Segoe UI",system-ui,sans-serif;
-  --body:"SB Digits","Atkinson Hyperlegible Next","Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,sans-serif;
+  --display:"Lexend","Lexend Stand-in","Avenir Next","Segoe UI",system-ui,sans-serif;
+  --body:"SB Digits","Atkinson Hyperlegible Next","Atkinson Stand-in","Atkinson Hyperlegible","Segoe UI",system-ui,-apple-system,sans-serif;
   --logo-l:block; --logo-d:none;
   color-scheme:light;
 }
@@ -122,8 +122,16 @@ footer.site a:hover{color:var(--accent)}
 .badge{display:inline-block;background:var(--soft);color:var(--accent);font:700 .78rem var(--display);padding:4px 10px;border-radius:999px;letter-spacing:.02em;vertical-align:middle}
 
 /* ===== Hero ===== */
-.hero{padding-block:clamp(14px,1.4vw,18px) clamp(40px,6vw,72px)}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.3fr);gap:clamp(32px,5vw,64px);align-items:center}
+/* The first section fills the window under the header (64px and its line), so nothing from the next one shows until you scroll. --win is the
+   window's height, with a phone browser's bars showing. The space above the text comes from the window's size alone, close to what centring
+   would give: really centring it moved the headline as each part arrived */
+.hero{--win:100vh;--top:clamp(14px,1.4vw,18px);min-height:calc(var(--win) - 65px);padding-block:max(var(--top),calc(var(--win)/2 - 332px)) clamp(16px,calc(6vw - 24px),48px)}
+@supports (height:100svh){.hero{--win:100svh}}
+@media (max-width:920px),(max-width:1199px) and (max-aspect-ratio:5/6){.hero{padding-top:max(var(--top),calc(var(--win)/2 - 32vw - 248px))}}
+@media (max-width:600px){.hero{padding-top:var(--top)}}
+/* room for the next card's shadow, which would darken the bottom of the first screen */
+.hero + section.block.tight{padding-top:24px}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1.3fr);gap:clamp(32px,5vw,64px);align-items:start}
 @media (max-width:920px){.hero .wrap{grid-template-columns:1fr}}
 .hero h1{font-size:clamp(2.1rem,3.4vw,3rem);line-height:1.06;letter-spacing:-.025em;margin:14px 0 0}
 .hl{background:linear-gradient(transparent 58%,var(--mark) 58%,var(--mark) 90%,transparent 90%);padding-inline:.06em;margin-inline:-.06em}
@@ -168,11 +176,15 @@ details.which p{margin:6px 0 0;max-width:36em}
 .shot{position:relative;border-radius:18px;background:var(--surface);border:1px solid var(--line);box-shadow:var(--shadow-lg);overflow:hidden}
 .shot img{display:block;width:100%;height:auto}
 .shot .logo-l{display:var(--logo-l)} .shot .logo-d{display:var(--logo-d)}
-.hero .shot{transform:rotate(.6deg)}
-@media (max-width:920px){.hero .shot{transform:none}}
+.hero .shot{transform:rotate(.6deg);margin-top:44px}
+@media (max-width:920px){.hero .shot{transform:none;margin-top:0}}
+/* A big tablet held upright is laid out like a small one: side by side, the preview was small with empty space above and below */
+@media (min-width:921px) and (max-width:1199px) and (max-aspect-ratio:5/6){.hero .wrap{grid-template-columns:1fr}.hero .shot{transform:none;margin-top:0}}
 /* Wide screens: the preview gets the bigger column, and runs into the page margin when there is one */
-@media (min-width:1200px){.hero{overflow-x:clip}.hero .wrap{max-width:1240px;grid-template-columns:minmax(0,.84fr) minmax(0,1.26fr)}.hero .shot{transform:translateY(-44px) rotate(.6deg)}}
-@media (min-width:1400px){.hero .wrap{max-width:1320px;grid-template-columns:minmax(0,.76fr) minmax(0,1.28fr)}.hero .shot{width:calc(100% + min(90px,(100vw - 1320px) / 2))}}
+/* The home page's header is as wide as the section under it, so the logo starts where the headline does and the buttons end level with
+   it on the right. The text and the app picture both hang from the top of that section, so neither moves when the other's height changes */
+@media (min-width:1200px){.hero{overflow-x:clip}.hero .wrap,body:has(.hero) header.top .wrap{max-width:1240px}.hero .wrap{grid-template-columns:minmax(0,.84fr) minmax(0,1.26fr)}.hero .shot{margin-top:24px}}
+@media (min-width:1400px){.hero .wrap,body:has(.hero) header.top .wrap{max-width:1320px}.hero .wrap{grid-template-columns:minmax(0,.76fr) minmax(0,1.28fr)}.hero .shot{width:calc(100% + min(90px,(100vw - 1320px) / 2))}}
 .cap{margin:10px 2px 0;color:var(--muted);font-size:.95rem}
 
 /* ===== Sections ===== */

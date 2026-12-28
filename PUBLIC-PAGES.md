@@ -14,7 +14,7 @@ Students can **publish** a shared deck or quiz. It then gets its own public page
 | `/sitemap-public.xml` | Every published page, rebuilt on request (cached for an hour) | Listed in `robots.txt` |
 
 Every page has:
-- a unique title, such as "Cell Biology Basics (BIOL 201) Flashcards | Studyboard"
+- a unique title that starts with what students call the school, such as "UBC CPSC 110 Review: Recursion Flashcards | Studyboard" (short names are in `SCHOOL_SHORT`, `cloudflare/site/public-pages.js`)
 - a description made from the first terms
 - a canonical address; renamed sets redirect to their new address
 - breadcrumbs, and links to related sets from the same course

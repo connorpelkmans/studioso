@@ -74,8 +74,10 @@ const HINT_SCHEMA = {type: "OBJECT", properties: {
 const hintWords = answer => String(answer || "").toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(w => w.length >= 4);
 // a hint that says the answer, or any of its key words (or their start, as in "mitochondri…"), is no hint
 function hintLeaks(hint, answer){
-  const h = " " + String(hint || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ";
-  return hintWords(answer).some(w => { const stem = w.length > 6 ? w.slice(0, Math.max(5, w.length - 3)) : w; return h.includes(" " + stem); });
+  const h = " " + String(hint || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ") + " ", ws = hintWords(answer);
+  // a short answer (ATP, DNA, 42) has no key words that long, so it's looked for whole
+  if (!ws.length) { const a = String(answer || "").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim(); return !!a && h.includes(" " + a + " "); }
+  return ws.some(w => { const stem = w.length > 6 ? w.slice(0, Math.max(5, w.length - 3)) : w; return h.includes(" " + stem); });
 }
 // a sentence from the material with the answer's words blanked out, when enough of it is left to be useful
 function maskedClue(text, answer){

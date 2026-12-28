@@ -34,6 +34,14 @@ const srv = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.u
   ok((await box()).w > b1.w + 20, "arrow keys on the grip make it bigger");
   await pg.dblclick(".cx-grip"); await pg.waitForTimeout(100);
   ok((await box()).w === b0.w && await pg.evaluate(() => localStorage.getItem("studyboard:calcSize")) === null, "double-click goes back to normal size");
+  // a short window (a small laptop with the browser's bars): drawn smaller so = and the bottom row are on the screen; the size chosen is kept
+  await pg.focus(".cx-grip"); await pg.keyboard.press("ArrowUp"); await pg.keyboard.press("ArrowUp"); const big = await box();
+  await pg.setViewportSize({width: 1300, height: 520}); await pg.waitForTimeout(400);
+  const inView = () => pg.evaluate(() => { const r = document.getElementById("calc").getBoundingClientRect(), e = document.querySelector('#calc [data-cx="eq"]').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight && e.bottom < innerHeight; });
+  ok(await inView(), "in a short window the whole calculator fits: " + JSON.stringify(await box()));
+  await pg.reload(); await pg.waitForTimeout(1200); await open(); ok(await inView(), "and when it's opened in one");
+  ok(await pg.evaluate(() => localStorage.getItem("studyboard:calcSize")) === "1.1", "without changing the size they chose");
+  await pg.setViewportSize({width: 1300, height: 900}); await pg.waitForTimeout(400); ok((await box()).w === big.w, "which comes back in a taller window: " + JSON.stringify(await box()));
   ok(!errs.length, "no page errors " + errs.join(" | "));
   console.log(`calculator-size.e2e: ${n} checks passed`);
   await b.close(); srv.close();

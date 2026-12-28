@@ -440,7 +440,7 @@ window.__sbPlanObj = () => PLAN;
   }
   /* The counts live on the server (supabase-free-runs.sql): a signed-in free account's free runs are taken there with takeRun,
      before the work starts, under the server's clock, and can't be changed from the app. SRV holds what the server last said, to
-     show "1 free" labels. Signed out there are none (sign in to use them: they go with the account). With no connection a free
+     show "1 Free" labels. Signed out there are none (sign in to use them: they go with the account). With no connection a free
      run can't be taken. Tests (runsLocal) count in the settings instead, the way the server does. */
   // the signed-in account and its Supabase client (tests can stand in a server: window.__sbRunsTest, test builds only)
   let RT = null;
@@ -605,16 +605,17 @@ window.__sbPlanObj = () => PLAN;
     return "";
   }
   const signInFor = kind => { toast(`Sign in to use your free ${runWords(kind, 1)}. Free uses go with your account.`, null, {label: "Sign In", fn: () => { try { sbAsk(); } catch (e) {} }}); };
-  /* How a free count reads, everywhere: on a button, in a sheet's note, and in the toast after one is used. One format:
-       "1 free"                          nothing to say about when more come (a free use for good, or one for each paper)
-       "1 free · next one Mon, Nov 23"   it comes back on a date (every two weeks)
-       "1 free this term" / "this month" the term or the calendar month is the unit
-     A kind shared by everything it's used on says so (a Rubric Check: "shared by all papers").
-     o.n: the count (else runsLeft(kind, o.id)); o.as: "badge" (the default, as above), "short" (just "2 free", for a tag too
+  /* How a free count reads, everywhere: on a button, in a sheet's note, and in the toast after one is used. One format, a tag in
+     Title Case like the buttons it sits on, and a sentence as a sentence:
+       "1 Free"                          nothing to say about when more come (a free use for good, or one for each paper)
+       "1 Free · Next One Mon, Nov 23"   it comes back on a date (every two weeks)
+       "1 Free This Term" / "This Month" the term or the calendar month is the unit
+     A kind shared by everything it's used on says so (a Rubric Check: "Shared by All Papers").
+     o.n: the count (else runsLeft(kind, o.id)); o.as: "badge" (the default, as above), "short" (just "2 Free", for a tag too
      small for more, with the badge in its label), "line" (a sentence for a sheet: "2 free photo
      notes left. More on Tue, Dec 1."), "used" (the toast after one is used: the line, or with none left "That was your free Rubric
      Check. The next one comes Tue, Dec 1."). "" on Pro and the free weeks (nothing is counted). */
-  const RUN_SHARED = {rubric: "shared by all papers"};
+  const RUN_SHARED = {rubric: "shared by all papers"}, RUN_SHARED_TAG = {rubric: "Shared by All Papers"};
   // Signed out on the free plan (no account, so no free uses yet: taking one asks them to sign in)
   const signedOut = () => paywall() && !isPro() && !U() && !runsLocal() && !(RT && RT.guest);
   // What to show as left: runsLeft, except that signed out it's the plan's allowance, not 0. A free use they haven't had isn't
@@ -630,10 +631,10 @@ window.__sbPlanObj = () => PLAN;
     const n = o.n != null ? Number(o.n) : shownLeft(kind, o.id); if (!Number.isFinite(n)) return "";
     const per = rule.per, back = runsBack(kind), dated = (per === "month" || typeof per === "number") && !!back;
     const shared = RUN_SHARED[kind] || "", w = k => runWords(kind, k);
-    if (o.as === "short") return `${n} free`;
+    if (o.as === "short") return `${n} Free`;
     if (!o.as || o.as === "badge") {
-      const when = per === "term" ? " this term" : per === "month" ? " this month" : dated ? ` · next ${n === 1 ? "one" : "ones"} ${back.replace(/ /g, "\u00a0")}` : "";
-      return `${n} free${when}${shared ? (dated && per !== "month" ? " · " : ", ") + shared : ""}`;
+      const when = per === "term" ? " This Term" : per === "month" ? " This Month" : dated ? ` · Next ${n === 1 ? "One" : "Ones"} ${back.replace(/ /g, "\u00a0")}` : "";
+      return `${n} Free${when}${shared ? (dated && per !== "month" ? " · " : ", ") + RUN_SHARED_TAG[kind] : ""}`;
     }
     const tail = per === "term" ? " this term." : dated ? `. More on ${back}.` : ".";
     const whose = perThing(rule) ? ` for this ${rule.thing || (per === "item" ? "paper" : "course")}` : shared ? `, ${shared}` : "";
@@ -921,7 +922,7 @@ window.__sbPlanObj = () => PLAN;
       <p style="margin:0">Got a Studyboard code? Type it here and Pro's themes and features turn on for your account.</p>
       <label class="f">Code<input type="text" id="promoCode" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SB-XXXX-XXXX-XXXX" required></label>
       <p class="mini" id="promoMsg" aria-live="polite" style="margin:0">Storage stays at the free amount. One-month codes also unlock unlimited devices and Pro groups.</p>
-    </div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" id="promoGo">Redeem</button></div></form>`);
+    </div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" id="promoGo">Redeem</button></div></form>`);
     const f = $("#promoForm"), inp = $("#promoCode"), msg = $("#promoMsg"), go = $("#promoGo");
     setTimeout(() => inp.focus(), 50);
     f.addEventListener("submit", async e => {
@@ -1084,9 +1085,9 @@ window.__sbPlanObj = () => PLAN;
     const endAt = ts(e.trial_until);
     if (endAt > now() && endAt - now() <= 864e5 && !mine.lastDay) {
       save("lastDay"); if (!mine.start) save("start"); reviewQuiet(3);
-      const deal = welcomeDeal();
-      if (mine.exam) setTimeout(() => toast(`Your free Pro ends tomorrow, after ${mine.exam.name || "your exam"}. Everything you made stays, and the planner stays free. Good luck!`, null, {label: "See Plans", fn: () => proSheet("Your free Pro ends tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
-      else setTimeout(() => toast(deal ? `Your two free weeks of Pro end tomorrow, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end tomorrow. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet("Your two free weeks of Pro end tomorrow. Keep Pro with any plan below, or carry on with Free.")}), 1500);
+      const deal = welcomeDeal(), day = iso(new Date(endAt)) === todayISO() ? "today" : "tomorrow";   // (they end at the time of day they began)
+      if (mine.exam) setTimeout(() => toast(`Your free Pro ends ${day}, after ${mine.exam.name || "your exam"}. Everything you made stays, and the planner stays free. Good luck!`, null, {label: "See Plans", fn: () => proSheet(`Your free Pro ends ${day}. Keep Pro with any plan below, or carry on with Free.`)}), 1500);
+      else setTimeout(() => toast(deal ? `Your two free weeks of Pro end ${day}, and so does your welcome price: ${deal.price} for your first year of Pro. Everything you made stays, and the planner stays free.` : `Your two free weeks of Pro end ${day}. Everything you made stays, and the planner stays free. Pro themes go back to a plain theme.`, null, deal ? {label: "See the Welcome Price", fn: () => { P.pick = "yearly"; proSheet(welcomeWhy()); }} : {label: "See Plans", fn: () => proSheet(`Your two free weeks of Pro end ${day}. Keep Pro with any plan below, or carry on with Free.`)}), 1500);
     } else if (endAt > now() && mine.start && !mine.lock3 && endAt - now() <= 4 * 864e5 && endAt - now() > 49 * 3600e3 && welcomeDeal() && welcomeDeal().chargeOn && now() - (Number(localStorage.getItem("studyboard:proShownAt")) || 0) > 864e5 && (!window.SBPACE || SBPACE.take("offer:welcome"))) {
       // the welcome price, once more while it can still be locked in with nothing to pay yet (the checkout needs 48 hours)
       save("lock3"); const deal = welcomeDeal(), days = Math.floor((endAt - now()) / 864e5);

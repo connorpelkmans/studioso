@@ -150,6 +150,8 @@ const SBI18N = (() => {
     if (!TX || !s) return null;
     if (userSet().has(s)) return null;
     const hit = TX[s]; if (hit != null) return hit;
+    // a sentence shown without its final period (the lines in Settings, 97-ui.js) is the same sentence
+    const full = TX[s + "."]; if (full != null) return full.replace(/\.$/, "");
     if (!depth) budget = 600;
     if ((depth || 0) > 12 || !/[A-Za-z]/.test(s)) return null;
     next: for (const p of PATS) {
@@ -233,6 +235,10 @@ const SBI18N = (() => {
     // formatter for every toLocale…String call (about 19 ms a redraw, far more on a slow phone). Same output: the browser's
     // own defaults are filled in the same way (a date alone gets year, month and day; a time alone hour, minute and second).
     const DTF0 = Intl.DateTimeFormat, FMT = new Map();
+    // A kept formatter stays in the time zone it was made in, so they're made again once the device has moved to another one
+    // (two dates half a year apart: some zones differ only in summer)
+    let zone = "";
+    const Z1 = new Date(2026, 0, 1), Z2 = new Date(2026, 6, 1), zoneCheck = () => { const z = Z1.getTimezoneOffset() + "|" + Z2.getTimezoneOffset(); if (z !== zone) { zone = z; FMT.clear(); } };
     const DATE_F = ["weekday", "year", "month", "day"], TIME_F = ["dayPeriod", "hour", "minute", "second", "fractionalSecondDigits"];
     const withDefaults = (kind, o) => {
       o = o == null ? {} : Object.assign({}, o);
@@ -247,6 +253,7 @@ const SBI18N = (() => {
       try {
         if (this instanceof Date && !isNaN(this.getTime()) && (o === undefined || (o !== null && typeof o === "object"))) {
           const key = kind + "|" + (Array.isArray(loc) ? loc.join(",") : String(loc)) + "|" + (o == null ? "" : JSON.stringify(o));
+          zoneCheck();
           let fm = FMT.get(key);
           if (fm === undefined) { const oo = withDefaults(kind, o); fm = oo ? new DTF0(loc, oo) : null; if (FMT.size > 300) FMT.clear(); FMT.set(key, fm); }
           if (fm) return fm.format(this);
@@ -302,6 +309,14 @@ const PRIO = {low:"Low", med:"Medium", high:"High", urgent:"Urgent"};
 const PRIO_W = {urgent:40, high:25, med:10, low:0};
 const SPAN = {Assignment:5, Exam:0, Quiz:0, Reading:3, Project:14, Lab:4, Study:0, Other:3};
 const MILESTONE = type => type === "Exam" || type === "Quiz";
+// Finishing a task, or bringing it back: the one rule for every way it's done (a tick, a drag, a mark, Siri, the school site).
+// A task's percent is how much of it is done: 100 when finished, and brought back it starts again at 0 (In Progress: 90). An exam's or
+// quiz's is how ready the student said they feel, so it's left as it is. n is a copy of the task, changed here; at: when it was finished
+function setTaskStatus(n, status, at){
+  n.status = status; n.doneAt = status === "done" ? at || Date.now() : null;
+  if (!MILESTONE(n.type)) { if (status === "done") n.pct = 100; else if (Number(n.pct) >= 100) n.pct = status === "doing" ? 90 : 0; }
+  return n;
+}
 // Which fields each task type uses, and what they're called
 const TYPE_CFG = {
   Assignment: {start:"Start Date", due:"Due Date", time:"Due Time", hours:"Hours Needed", prog:"Progress", checklist:"Checklist", step:"Add a step, e.g. Draft answers", link:"Submission Link", notes:"Notes", notesPh:"Instructions, page numbers…", title:"e.g. Homework 3"},

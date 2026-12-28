@@ -26,8 +26,8 @@
     const mix = (a, rnd) => { rnd = rnd || Math.random; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 
     /* Comparing answers */
-    // case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
-    const marks = s => norm(s).normalize("NFKC").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
+    // any dash is a dash and 1,000 is 1000; case, accents, formatting marks, punctuation (and in plain, "the/a/an") don't count; nor do full-width letters, or katakana typed as hiragana (シュウ = しゅう)
+    const marks = s => norm(s).normalize("NFKC").replace(/[\u2010-\u2015\u2212]/g, "-").replace(/(\d),(?=\d{3}(?!\d))/g, "$1").replace(/[\u30a1-\u30f6]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0x60)).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\*\*|~~|==|`/g, "")
       .replace(/[^\p{L}\p{N}%.\-+*\/^=<>×÷ ]+/gu, " ").replace(/\.+(?=\s|$)/g, " ").replace(/(^|\s)[.\-]+(?=\s|$)/g, m => /^\s-$/.test(m) ? m : " ")
       .replace(/\s*([+*\/^=<>×÷])\s*/g, "$1").replace(/(?<=\S)\s+-\s+(?=\S)/g, "-").replace(/\s+/g, " ").trim();
     const plain = s => marks(s).replace(/\b(the|a|an)\b/g, " ").replace(/\s+/g, " ").trim();
@@ -153,7 +153,8 @@
       return {from, to: it.lv, mastered: from < MASTERED && it.lv >= MASTERED};
     }
     // given: {pick: index} for multiple choice, {text} typed, {skip: true} for "Don't know". Returns the feedback.
-    function answer(S, byId, given){
+    // opposed(given, expected): the app's check for an answer that's close in spelling but means something else
+    function answer(S, byId, given, opposed){
       const q = S.cur; if (!q || S.fb) return null;
       const card = byId[q.id]; if (!card) return null;
       given = given || {};
@@ -161,7 +162,11 @@
       if (q.type === "free") ok = true;
       else if (given.skip) ok = false;
       else if (q.type === "mc") ok = Number(given.pick) === q.right;
-      else { const r = check(given.text, card.back); ok = r.ok; close = r.close; }
+      else {
+        const r = check(given.text, card.back); ok = r.ok; close = r.close;
+        // a typo away can be the opposite (hypertension for hypotension, a dropped "not", mg for mcg): the same test the quizzes use
+        if (close && opposed && opposed(given.text, card.back)) ok = close = false;
+      }
       const before = Object.assign({}, S.items[q.id]), queue = S.round.queue.slice(), back = Object.assign({}, S.round.back);
       const st = step(S, q.id, ok);
       S.round.queue.shift();
@@ -287,7 +292,7 @@
         : `<ol class="lr-how"><li><span><b>Pick</b> the answer from four.</span></li><li><span><b>Type</b> it from memory the next time.</span></li><li><span><b>Misses</b> come back until you know every card.</span></li></ol>`}
       <label class="lr-count"><input type="checkbox" id="lrCount"${(S ? S.count : !!(state.settings && state.settings.learnCount)) ? " checked" : ""}><span><b>Count toward review</b><span class="mini">Cards you master here also move along your review schedule. Left off, your reviews stay as they are.</span></span></label>
       ${note ? `<p class="mini lr-note">${esc(note)}</p>` : ""}`,
-      `${S ? `<button type="button" class="btn" data-act="lrn-over" data-id="${esc(id)}">Start Over</button>` : `<button type="button" class="btn" data-act="close">Cancel</button>`}<span class="spacer"></span><button type="button" class="btn primary" data-act="lrn-go" data-id="${esc(id)}" autofocus>${S ? "Continue" : "Start"}</button>`));
+      `${S ? `<button type="button" class="btn" data-act="lrn-over" data-id="${esc(id)}">Start Over</button><span class="spacer"></span>` : `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>`}<button type="button" class="btn primary" data-act="lrn-go" data-id="${esc(id)}" autofocus>${S ? "Continue" : "Start"}</button>`));
   }
   function go(id, fresh){
     const d = state.decks[id]; if (!d) return;
@@ -339,7 +344,7 @@
     if (!R || R.S.fb || !R.S.cur) return;
     const d = state.decks[R.deckId]; if (!d) return;
     if (R.t0) { R.S.ms += Math.min(CAP_MS, Date.now() - R.t0); R.t0 = 0; }
-    const fb = LEARN.answer(R.S, byIdOf(d), given); if (!fb) return;
+    const fb = LEARN.answer(R.S, byIdOf(d), given, gwOpposed); if (!fb) return;
     if (fb.mastered) mastered(fb.id);
     save();
     sbHaptic(fb.ok ? "tap" : "error");

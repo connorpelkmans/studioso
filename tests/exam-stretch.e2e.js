@@ -16,6 +16,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const UID = "00000000-0000-4000-8000-000000000001";
 const day = k => { const d = new Date(Date.now() + k * 864e5); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 
+// the day free Pro ends, `hours` from now: later today or tomorrow, by when this runs
+const ends = hours => new Date(Date.now() + hours * 3600e3).toDateString() === new Date().toDateString() ? "today" : "tomorrow";
+
 (async () => {
   await new Promise(r => server.listen(0, r)); const base = "http://localhost:" + server.address().port + "/";
   const browser = await chromium.launch({executablePath});
@@ -81,7 +84,7 @@ const day = k => { const d = new Date(Date.now() + k * 864e5); return `${d.getFu
       await notes(page);
       ok(await calls(page) === 1, "the server is asked");
       const t = await toastText(page);
-      ok(/^Your two free weeks of Pro end tomorrow/.test(t), "it said no, so the usual last-day note shows: " + t);
+      ok(t.startsWith(`Your two free weeks of Pro end ${ends(20)}`), "it said no, so the usual last-day note shows: " + t);
       await notes(page);
       ok(await calls(page) === 1, "and it isn't asked again within 10 minutes");
       await page.clock.install(); await page.clock.fastForward(11 * 60e3);
@@ -96,7 +99,7 @@ const day = k => { const d = new Date(Date.now() + k * 864e5); return `${d.getFu
       await notes(page);
       ok(await calls(page) === 0, "once stretched, the server isn't asked again");
       const t = await toastText(page);
-      ok(/^Your free Pro ends tomorrow, after BIO 110 Midterm\./.test(t), "the last-day note names the exam: " + t);
+      ok(t.startsWith(`Your free Pro ends ${ends(20)}, after BIO 110 Midterm.`), "the last-day note names the exam: " + t);
       // the Pro sheet's heading (statusLine) reads this; a test can't sign an entitlement, so the account shows as free here
       ok(await page.evaluate(() => window.__sbStretch.stretchedFor()) === "BIO 110 Midterm", "the Pro sheet's heading has the exam's name to give");
       await ctx.close();

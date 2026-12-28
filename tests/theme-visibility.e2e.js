@@ -19,7 +19,7 @@ const VISIBLE = {
   hobby: ["reading", "pottery", "film", "culinary", "music", "photography", "gaming", "baking"],
   season: ["winter", "spring", "summer", "autumn"]
 };
-const SCENES_ADDED = ["volcano", "rainforest", "geology", "nighttrain", "campfire", "greenhouse", "marinebio", "aquarium"];
+const SCENES_ADDED = ["volcano", "rainforest", "geology", "nighttrain", "campfire", "greenhouse", "marinebio", "aquarium", "diner"];
 const SCENES_HIDDEN = ["balloons", "rain", "alpine", "dunes", "rooftops"];
 const HOLIDAYS_ADDED = ["diadelosmuertos", "holi", "ramadan", "midautumn"];
 const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
@@ -40,11 +40,11 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     ok(!(await page.evaluate(() => SBThemes.all())), "hidden themes are hidden by default");
     for (const k of Object.keys(VISIBLE)) ok(sameSet(g[k] || [], VISIBLE[k]), `${k}: exactly the chosen themes show (${(g[k] || []).join(", ")})`);
     const scenes = (g.pro || []).concat(g.newscenes || []);
-    ok(SCENES_ADDED.every(id => scenes.includes(id)), "the chosen New Ideas themes are in Scenes");
+    ok(SCENES_ADDED.every(id => scenes.includes(id)), "the scenes added later are in Scenes");
     ok(SCENES_HIDDEN.every(id => !scenes.includes(id)), "Balloon Festival, Rainy Window, Alpine Lake, Desert Dunes and City Rooftops are hidden");
     ok((g.pro || []).length === 13, "every original Scenes theme still shows (Christmas is in Holidays)");
     ok(HOLIDAYS_ADDED.every(id => (g.holiday || []).includes(id)) && (g.holiday || []).length === 15, "all holidays show, plus Christmas and the four new ones");
-    ok(sameSet(g.ideas || [], ["diner"]), `New Theme Ideas shows only the new Diner theme (${(g.ideas || []).join(", ")})`);
+    ok(!g.ideas, "no theme is in a New Ideas category");
     ok((g.plain || []).length === 14, "the free plain colors all show");
     const hidden = await page.evaluate(() => SBThemes.hidden());
     ok(hidden.every(id => !l.some(s => s.id === id)), "no hidden theme is in the theme list");
@@ -55,7 +55,7 @@ const sameSet = (a, b) => a.length === b.length && a.every(x => b.includes(x));
     await page.waitForSelector("#dlg .sbh-back", {timeout: 10000}); await page.waitForTimeout(500);
     const shop = await page.evaluate(() => { const d = document.querySelector("#dlg"); d.querySelectorAll(".ui-sec, details").forEach(x => { try { x.open = true; } catch (e) {} }); const h = d.innerHTML; return {venice: /Venice/.test(h), ideas: /New Theme Ideas|New Ideas/.test(h), seasons: /Seasons/.test(h) && />Fall</.test(h), kelp: /Kelp Forest|marinebio/.test(h), diner: /Diner/.test(h)}; });
     console.log("   shop:", JSON.stringify(shop));
-    ok(!shop.venice && shop.ideas && shop.diner && shop.seasons && shop.kelp, "the Style Shop shows Seasons and the new Diner theme, and no hidden theme");
+    ok(!shop.venice && !shop.ideas && shop.diner && shop.seasons && shop.kelp, "the Style Shop shows Seasons and Rock 'n' Roll Diner, no New Ideas category and no hidden theme");
 
     const r = await page.evaluate(() => { const st = __sbCollPreview.state; st.settings.style = Object.assign({}, st.settings.style, {skin: "venice"}); return {shown: __sbCollPreview.shown(), saved: st.settings.style.skin}; });
     ok(r.shown === "classic" && r.saved === "venice", "a hidden theme in use falls back to Classic without losing the choice");

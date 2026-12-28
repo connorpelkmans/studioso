@@ -925,6 +925,14 @@ function pdeStamp(doc){ try { doc.setProducer("Studyboard (pdf-lib)"); doc.setMo
 
 /* Writing the edited PDF
    opts: fontkit (to embed fonts people add), fonts {id: bytes}, images {id: {bytes, type}}, annots [highlights and handwriting] */
+// which of a tick box field's boxes a value means, as its own name for ticked (null: the field has one box, or the value names none)
+function pdeTickOf(fld, ws, v){
+  if (typeof v !== "string" || !v || v === "Off" || ws.length < 2) return null;
+  const ons = ws.map(w => w.getOnValue()), k = ons.findIndex(o => o && o.decodeText() === v); if (k >= 0) return ons[k];
+  // (its boxes' values can be in a list of their own, one for each box in order)
+  const opt = fld.acroField.getExportValues(), j = opt ? opt.findIndex(o => o.decodeText() === v) : -1;
+  return (j >= 0 && ons[j]) || null;
+}
 async function pdeBake(L, bytes, edits, opts){
   opts = opts || {};
   const doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
@@ -1130,25 +1138,32 @@ async function pdeBake(L, bytes, edits, opts){
     }
     if (objOps) node.addContentStream(doc.context.register(doc.context.flateStream(enc8(objOps))));
   }
+  // field pictures in Helvetica (what most apps show and print of an answer); when a value has letters it can't draw, PDF apps are asked
+  // to draw them instead
+  const drawFields = form => { try { form.updateFieldAppearances(); } catch (err) { report.needApp = true; try { form.acroForm.dict.set(L.PDFName.of("NeedAppearances"), L.PDFBool.True); } catch (e2) {} } };
   // new fillable fields (a worksheet made fillable)
   const newFields = edits.filter(e => e.k === "q" && pages[e.p - 1]);
   if (newFields.length) {
     const form = doc.getForm(), taken = new Set(form.getFields().map(f => f.getName()));
     for (const e of newFields) {
       let nm = String(e.name || "Field").replace(/[.]/g, " ").slice(0, 60) || "Field", k = 2; while (taken.has(nm)) nm = `${e.name} ${k++}`; taken.add(nm);
-      const at = {x: e.o[0], y: e.o[1], width: e.w, height: e.h, borderWidth: 0.6, borderColor: L.rgb(0.75, 0.78, 0.85)};
+      // (on a page that's stored turned, the field is turned with it, so what's typed reads the way the page does)
+      const turn = ((pages[e.p - 1].getRotation().angle % 360) + 360) % 360, side = turn === 90 || turn === 270, tall = side ? e.w : e.h;
+      const at = {x: e.o[0] + (turn === 90 || turn === 180 ? e.w : 0), y: e.o[1] + (turn === 180 || turn === 270 ? e.h : 0), width: side ? e.h : e.w, height: tall, rotate: L.degrees(turn), borderWidth: 0.6, borderColor: L.rgb(0.75, 0.78, 0.85)};
       try {
         if (e.ft === "check") { const cb = form.createCheckBox(nm); cb.addToPage(pages[e.p - 1], at); if (e.v === true) cb.check(); }
-        else { const tf = form.createTextField(nm); if (e.ft === "multi") tf.enableMultiline(); tf.addToPage(pages[e.p - 1], Object.assign(at, {borderWidth: 0})); try { tf.setFontSize(e.ft === "multi" ? 11 : Math.max(8, Math.min(14, e.h * 0.62))); } catch (err) {} if (typeof e.v === "string" && e.v) tf.setText(e.v); }
-        report.newFields = (report.newFields || 0) + 1;
+        else { const tf = form.createTextField(nm); if (e.ft === "multi") tf.enableMultiline(); tf.addToPage(pages[e.p - 1], Object.assign(at, {borderWidth: 0})); try { tf.setFontSize(e.ft === "multi" ? 11 : Math.max(8, Math.min(14, tall * 0.62))); } catch (err) {} if (typeof e.v === "string" && e.v) tf.setText(e.v); }
+        report.newFields = (report.newFields || 0) + 1; if (e.id) (report.fieldNames = report.fieldNames || {})[e.id] = nm;
       } catch (err) {}
     }
+    drawFields(form);
   }
   // form fields: what was typed, ticked or picked
   const fields = edits.filter(e => e.k === "f" && e.name);
   if (fields.length) {
     let form = null; try { form = doc.getForm(); } catch (e) { report.fieldsSkipped += fields.length; }
     if (form) {
+      const codes = [];
       for (const e of fields) {
         try {
           const fld = form.getField(e.name);
@@ -1156,15 +1171,25 @@ async function pdeBake(L, bytes, edits, opts){
             const max = fld.getMaxLength(); fld.setText(max ? String(e.v || "").slice(0, max) : String(e.v || ""));
             if (fld.isMultiline() || e.fsz) try { fld.setFontSize(e.fsz || 10); } catch (err) {}
           }
-          else if (fld instanceof L.PDFCheckBox) { if (e.v === true || (e.v && e.v !== "Off")) fld.check(); else fld.uncheck(); }
+          else if (fld instanceof L.PDFCheckBox) {
+            // Yes and No can be two boxes of one field, each with a value of its own: the one that was ticked, and only that one
+            const ws = fld.acroField.getWidgets(), on = pdeTickOf(fld, ws, e.v);
+            if (on) { fld.acroField.dict.set(L.PDFName.of("V"), on); ws.forEach(w => w.setAppearanceState(w.getOnValue() === on ? on : L.PDFName.of("Off"))); }
+            else if (e.v === true || (e.v && e.v !== "Off")) fld.check(); else fld.uncheck();
+          }
           else if (fld instanceof L.PDFRadioGroup) { if (e.v) fld.select(String(e.v)); else fld.clear(); }
-          else if (fld instanceof L.PDFDropdown || fld instanceof L.PDFOptionList) { if (e.v) fld.select(String(e.v)); else fld.clear(); }
+          else if (fld instanceof L.PDFDropdown || fld instanceof L.PDFOptionList) {
+            // a choice can have a code behind it (NY for New York): the field shows the name, and its value is the code
+            const v = String(e.v || ""), hit = v ? fld.acroField.getOptions().find(o => o.value.decodeText() === v) : null, name = hit ? (hit.display || hit.value).decodeText() : v;
+            if (!v) fld.clear(); else fld.select(name);
+            if (hit && name !== v) codes.push([fld, hit.value]);
+          }
           else { report.fieldsSkipped++; continue; }
           report.fields++;
         } catch (err) { report.fieldsSkipped++; }
       }
-      // field pictures in Helvetica; when a value has letters it can't draw, PDF apps are asked to draw them instead
-      try { form.updateFieldAppearances(); } catch (err) { report.needApp = true; try { form.acroForm.dict.set(L.PDFName.of("NeedAppearances"), L.PDFBool.True); } catch (e2) {} }
+      drawFields(form);
+      codes.forEach(([fld, v]) => fld.acroField.dict.set(L.PDFName.of("V"), v));
     }
   }
   for (const a of opts.annots || []) { const page = pages[a.p - 1]; if (page) { try { pdeAnnot(L, doc, page, a, !!opts.flatten); report.annots++; } catch (err) {} } }
@@ -1193,28 +1218,107 @@ async function pdeBake(L, bytes, edits, opts){
 async function pdeReorg(L, bytes, plan, others){
   const doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
   if (doc.isEncrypted) { const err = new Error("This PDF is locked (encrypted), so its pages can't be changed here."); err.code = "locked"; throw err; }
-  const own = doc.getPages(), extra = [];
+  const own = doc.getPages(), extra = [], N = L.PDFName.of;
   for (const b of others || []) { const d = await L.PDFDocument.load(b, {ignoreEncryption: true}); if (d.isEncrypted) { const err = new Error("One of the added PDFs is locked (encrypted)."); err.code = "locked"; throw err; } extra.push(d); }
+  // a page can take its size, fonts and turn from a group of pages it's in: it gets its own before it's moved out of the group
+  for (const pg of own) for (const k of ["Resources", "MediaBox", "CropBox", "Rotate"]) if (!pg.node.get(N(k))) { const v = pg.node.getInheritableAttribute(N(k)); if (v) pg.node.set(N(k), v); }
+  // every page's own turn, read before any page is turned (a copy is made of the page as it was)
+  const angle = own.map(pg => pg.getRotation().angle), exAngle = extra.map(d => d.getPages().map(pg => pg.getRotation().angle));
   const copies = new Map();
   for (let k = 0; k < extra.length; k++) { const want = [...new Set(plan.filter(x => x.s === k + 1).map(x => x.p - 1))]; const got = want.length ? await doc.copyPages(extra[k], want) : []; want.forEach((i, j) => copies.set((k + 1) + ":" + i, got[j])); }
   const used = new Set(), next = [];
   for (const x of plan) {
-    let pg;
+    let pg, was = 0;
     if (x.blank) pg = doc.addPage(x.blank);
-    else if (!x.s) { pg = own[x.p - 1]; if (!pg) continue; if (used.has(pg)) pg = (await doc.copyPages(doc, [x.p - 1]))[0]; used.add(pg); }
-    else pg = copies.get(x.s + ":" + (x.p - 1));
-    if (!pg) continue;
-    if (x.rot) pg.setRotation(L.degrees(((pg.getRotation().angle + x.rot) % 360 + 360) % 360));
+    else {
+      const from = x.s ? extra[x.s - 1] : doc, i = x.p - 1;
+      pg = x.s ? copies.get(x.s + ":" + i) : own[i]; if (!pg) continue;
+      was = (x.s ? exAngle[x.s - 1] : angle)[i];
+      // the same page again is a page of its own
+      if (used.has(pg)) pg = (await doc.copyPages(from, [i]))[0];
+      used.add(pg);
+    }
+    const turn = ((was + (x.rot || 0)) % 360 + 360) % 360;
+    if (pg.getRotation().angle !== turn && turn % 90 === 0) pg.setRotation(L.degrees(turn));
     next.push(pg);
   }
   if (!next.length) throw new Error("A PDF needs at least one page.");
   while (doc.getPageCount()) doc.removePage(0);
   next.forEach(pg => doc.addPage(pg));
+  // (a file this can't follow is saved with everything in it, as it was)
+  try { pdeDrop(L, doc, next, own); } catch (e) {}
   pdeStamp(doc);
   return doc.save({useObjectStreams: false});
 }
+/* After pages are taken out: what only they used (their words, pictures, answers) goes too. So two pages saved from a book are a small
+   file, and what was on a page that was taken out isn't still inside it. The whole file is followed before anything is changed.
+   kept: the file's pages now; own: the pages it had */
+function pdeDrop(L, doc, kept, own){
+  const ctx = doc.context, N = L.PDFName.of, isRef = v => v instanceof L.PDFRef, at = v => isRef(v) ? ctx.lookup(v) : v, get = (d, k) => d.get(N(k));
+  const keep = new Map(kept.map(pg => [pg.node, pg])), marks = new Set(), lost = new Set();
+  const annots = (pg, set) => { const a = at(get(pg.node, "Annots")); if (a instanceof L.PDFArray) a.asArray().forEach(r => { if (isRef(r)) set.add(r); }); };
+  kept.forEach(pg => annots(pg, marks)); (own || []).forEach(pg => { if (!keep.has(pg.node)) annots(pg, lost); });
+  const pageGone = v => { const d = at(v); return d instanceof L.PDFPageLeaf && !keep.has(d); };
+  const memo = new Map();
+  const kidsOf = (d, k) => { const v = at(get(d, k)); return v instanceof L.PDFArray ? v.asArray() : v == null ? [] : [get(d, k)]; };
+  // a form field goes when every box it has was on a page that's gone (one that still has a box keeps them all: a choice is known by
+  // its place among them); a piece of the reading order (for screen readers) goes when everything it marks was on those pages
+  const boxLost = r => isRef(r) && lost.has(r) && !marks.has(r);
+  const allLost = r => { const d = at(r), ks = d instanceof L.PDFDict ? kidsOf(d, "Kids") : []; return ks.length ? ks.every(allLost) : boxLost(r); };
+  const isElem = d => !!(get(d, "S") && get(d, "P") && (get(d, "K") != null || get(d, "Pg")));
+  const markGone = (v, pg) => {
+    const d = at(v); if (!(d instanceof L.PDFDict)) return !!pg && pageGone(pg);
+    if (isElem(d)) return isRef(v) ? gone(v) : elemGone(d);
+    return !!(get(d, "Pg") || pg) && pageGone(get(d, "Pg") || pg);
+  };
+  const elemGone = d => { const ks = kidsOf(d, "K"), pg = get(d, "Pg"); return ks.length ? ks.every(k => markGone(k, pg)) : !!pg && pageGone(pg); };
+  const gone = r => {
+    if (memo.has(r)) return memo.get(r);
+    memo.set(r, false); const d = ctx.lookup(r); let g = false;
+    if (d instanceof L.PDFPageLeaf) g = !keep.has(d);
+    else if (d instanceof L.PDFDict) {
+      if (get(d, "T") || get(d, "FT")) g = allLost(r);
+      else if (lost.has(r)) g = isRef(get(d, "Parent")) && kidsOf(at(get(d, "Parent")), "Kids").includes(r) ? allLost(get(d, "Parent")) : boxLost(r);
+      else if (isElem(d)) g = elemGone(d);
+    }
+    memo.set(r, g); return g;
+  };
+  // everything the kept pages, the bookmarks, the form and the rest of the file still use
+  const seen = new Set(), todo = [], fix = [], T = ctx.trailerInfo;
+  // (in these lists a gone thing is taken out; anywhere else, a link to a page that's gone leads nowhere)
+  const LISTS = new Set(["Fields", "Kids", "CO", "K", "Annots"]);
+  const visit = (v, key) => { if (isRef(v)) { const o = ctx.lookup(v); if (seen.has(v)) return; seen.add(v); if (o) todo.push([o, key]); } else if (v instanceof L.PDFDict || v instanceof L.PDFArray || v instanceof L.PDFStream) todo.push([v, key]); };
+  [T.Root, T.Info, T.Encrypt, T.ID].forEach(v => { if (v) visit(v, ""); });
+  while (todo.length) {
+    const [o, key] = todo.pop();
+    if (o instanceof L.PDFArray) {
+      const out = []; o.asArray().forEach((v, i) => { if (isRef(v) && gone(v)) out.push(i); else visit(v, key === "Nums" || key === "Names" ? "" : key); });
+      if (out.length) fix.push(() => out.reverse().forEach(i => LISTS.has(key) ? o.remove(i) : o.set(i, L.PDFNull)));
+      continue;
+    }
+    const d = o instanceof L.PDFStream ? o.dict : o; if (!(d instanceof L.PDFDict)) continue;
+    // a page's list of notes, links and boxes is its own, and each says which page it's on
+    if (o instanceof L.PDFPageLeaf) { const pg = keep.get(o), a = at(get(o, "Annots")); if (pg && a instanceof L.PDFArray) a.asArray().forEach(r => { const x = at(r); if (x instanceof L.PDFDict && isRef(get(x, "P")) && get(x, "P") !== pg.ref && pageGone(get(x, "P"))) fix.push(() => x.set(N("P"), pg.ref)); }); }
+    const elem = isElem(d) && get(d, "Pg") && pageGone(get(d, "Pg"));
+    if (elem) { const k = at(get(d, "K")); if (k instanceof L.PDFArray) fix.push(() => { for (let i = k.size() - 1; i >= 0; i--) if (at(k.get(i)) instanceof L.PDFNumber) k.remove(i); }); }
+    for (const [k, v] of d.entries()) { if (isRef(v) && gone(v)) fix.push(() => { if (d.get(k) === v) d.delete(k); }); else visit(v, k.decodeText()); }
+  }
+  fix.forEach(f => f());
+  for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref)) ctx.delete(ref);
+}
 const enc8 = s => new TextEncoder().encode(s);
 function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.length, 0)); let p = 0; for (const x of list) { out.set(x, p); p += x.length; } return out; }
+/* What a form field with this name is for, from your own details (date, id, name, cls), or "" when it isn't plainly one of them.
+   Whole words only: Candidate Name isn't a date, and a phone or room number isn't a student ID. When in doubt it stays empty: an empty
+   box is seen before the form is handed in, a wrong answer isn't */
+function pdeFillKind(k, me){
+  const has = re => new RegExp("(^|[^a-z])(" + re + ")([^a-z]|$)").test(k);
+  if (has("date|todaysdate|datesigned") && !has("birth|born|due|dob|start|begin|end|expir\\w*|issued?|graduat\\w*|deadline|exam|test|event|meeting|revis\\w*|hired?|effective|(date|dates) (from|to)|(from|to) date")) return me.date;
+  if (has("(student|candidate|pupil|learner|school|university|college)('?s)? ?(id|number|no|num)") || has("(your|my) id") || /^\W*id( number| no)?\W*(id( number| no)?\W*)?$/.test(k)) return me.id;
+  if (has("name") && !(has("name of") && !has("name of (the )?(student|candidate|applicant|pupil|learner)")) && !has("parents?|teachers?|guardians?|schools?|courses?|class|subject|company|employer|emergency|mothers?|fathers?|spouse|contact|book|file|user|instructors?|professors?|doctor|physician|project|event|partners?|supervisors?|witness|tutors?|advis[eo]rs?|bank|account|city|street|team|group|middle|maiden|nick|section|department|organi[sz]ation|university|college|program(me)?|first|last|sur|family|given")) return me.name;
+  if (has("class|course|subject") && !has("id|number|no|num|date|time|room|size|rank|year|grade|period|section|start|end|school|teachers?|instructors?|professors?|fees?")) return me.cls;
+  return "";
+}
 /*PDFEDIT-ENGINE-END*/
 /*PDFREAD-START*/
 /* Which of a PDF's text goes to the AI (Ask This PDF, Study), when it's too long to go whole. pages: [{n, t}], page numbers kept.
@@ -1521,6 +1625,8 @@ function pdrAsk(pages, q, prev, max){
     const a = r * Math.PI / 180, [x0, y0] = toVp(pg, o[0], o[1]), [x1, y1] = toVp(pg, o[0] + Math.cos(a), o[1] + Math.sin(a));
     return {x: x0, y: y0, rot: Math.atan2(y1 - y0, x1 - x0), s: Math.hypot(x1 - x0, y1 - y0)};
   }
+  // a box in page units, as it lies on screen: its top-left corner and size there, whichever way the page is turned
+  function boxVp(pg, o, w, h){ const [ax, ay] = toVp(pg, o[0], o[1]), [bx, by] = toVp(pg, o[0] + w, o[1] + h); return {x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay)}; }
   // the page-unit angle that looks level on screen (for things placed on a turned page)
   const level = (pg, x, y) => Math.round(-frame(pg, [x, y], 0).rot * 180 / Math.PI * 100) / 100;
   // where the baseline sits in a line of a font, as a share of the font size (measured once per font)
@@ -1698,7 +1804,7 @@ function pdrAsk(pages, q, prev, max){
     const qf = document.activeElement && document.activeElement.dataset && L.contains(document.activeElement) && document.activeElement.dataset.q ? {id: document.activeElement.dataset.q, v: document.activeElement.value, a: document.activeElement.selectionStart, b: document.activeElement.selectionEnd} : null;
     const list = mine().filter(e => e.p === n && !["f", "h", "m", "o"].includes(e.k) && !(ed && ed.e.id === e.id));
     const one = e => e.k === "x" ? picHtml(pg, e) : e.k === "l" ? linkHtml(pg, e) : e.k === "q" ? fieldHtml(pg, e) : editHtml(pg, e, false);
-    const ps = E.picSel && E.picSel.p === n ? (() => { const b = picBox(E.picSel.m), f = frame(pg, b.o, 0); return `<i class="pde-picsel" data-pic="1" style="left:${px(f.x)};top:${px(f.y - b.h * f.s)};width:${px(b.w * f.s)};height:${px(b.h * f.s)}" title="Drag to move this picture"></i>`; })() : "";
+    const ps = E.picSel && E.picSel.p === n ? (() => { const b = picBox(E.picSel.m), f = boxVp(pg, b.o, b.w, b.h); return `<i class="pde-picsel" data-pic="1" style="left:${px(f.x)};top:${px(f.y)};width:${px(f.w)};height:${px(f.h)}" title="Drag to move this picture"></i>`; })() : "";
     L.innerHTML = watermarkHtml(pg) + headerHtml(pg) + list.map(one).join("") + foundHtml(pg) + ps + (ed ? editHtml(pg, ed.e, true) : "") + '<i class="pde-hover" hidden></i><i class="pde-band" hidden></i><svg class="pde-lnprev" width="100%" height="100%" hidden><path/></svg>';
     if (L.scrollLeft || L.scrollTop) { L.scrollLeft = 0; L.scrollTop = 0; }
     if (pf) focusPicked(pf);
@@ -1734,7 +1840,7 @@ function pdrAsk(pages, q, prev, max){
   const fieldEdit = name => mine().find(e => e.k === "f" && e.name === name);
   function fieldValue(a){
     const ed = fieldEdit(a.fieldName); if (ed) return ed.v;
-    if (a.checkBox) return !!a.fieldValue && a.fieldValue !== "Off";
+    if (a.checkBox) return a.fieldValue && a.fieldValue !== "Off" ? a.fieldValue : false;
     if (a.fieldType === "Ch") return Array.isArray(a.fieldValue) ? a.fieldValue[0] || "" : a.fieldValue || "";
     return a.fieldValue == null ? "" : a.fieldValue;
   }
@@ -1750,7 +1856,8 @@ function pdrAsk(pages, q, prev, max){
       const v = fieldValue(a), da0 = a.defaultAppearanceData && a.defaultAppearanceData.fontSize, da = da0 > 0 && da0 <= 24 ? da0 : 0;
       const fsz = (da || (a.multiLine ? 11 : Math.min(h / pg.vp.scale * 0.62, 14))) * pg.vp.scale;
       const st = `left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};font-size:${px(Math.max(8, fsz))}`, nm = esc(a.fieldName), lab = esc(a.alternativeText || a.fieldName);
-      if (a.checkBox) return `<input type="checkbox" class="pde-field" data-f="${nm}" data-p="${n}" style="${st}" aria-label="${lab}"${v === true || (v && v !== "Off") ? " checked" : ""}>`;
+      // (boxes with one name and values of their own, like Yes and No, are a pick of one; a box kept only as ticked is the first)
+      if (a.checkBox) { const on = !v || v === "Off" ? false : !fieldEdit(a.fieldName) ? true : v === true ? (anns.find(x => x.fieldName === a.fieldName) || a).exportValue === a.exportValue : v === a.exportValue; return `<input type="checkbox" class="pde-field" data-f="${nm}" data-p="${n}" data-v="${esc(a.exportValue || "")}" style="${st}" aria-label="${lab}${anns.some(x => x.fieldName === a.fieldName && x.exportValue !== a.exportValue) ? ": " + esc(a.exportValue) : ""}"${on ? " checked" : ""}>`; }
       if (a.radioButton) return `<input type="radio" class="pde-field" name="pdeR-${nm}" data-f="${nm}" data-p="${n}" data-v="${esc(a.buttonValue)}" style="${st}" aria-label="${lab}: ${esc(a.buttonValue)}"${v === a.buttonValue ? " checked" : ""}>`;
       if (a.fieldType === "Ch") return `<select class="pde-field" data-f="${nm}" data-p="${n}" style="${st}" aria-label="${lab}"><option value=""></option>${(a.options || []).map(o => `<option value="${esc(o.exportValue)}"${o.exportValue === v ? " selected" : ""}>${esc(o.displayValue)}</option>`).join("")}</select>`;
       if (a.multiLine) return `<textarea class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>${esc(v)}</textarea>`;
@@ -1772,7 +1879,8 @@ function pdrAsk(pages, q, prev, max){
   }
   async function setField(name, v, p, fsz){
     const pg = E && E.pages.get(p), anns = pg ? await annsOf(pg.page) : [], a = anns.find(x => x.fieldName === name);
-    const orig = a ? (a.checkBox ? !!a.fieldValue && a.fieldValue !== "Off" : a.fieldType === "Ch" ? (Array.isArray(a.fieldValue) ? a.fieldValue[0] || "" : a.fieldValue || "") : a.fieldValue == null ? "" : a.fieldValue) : "";
+    const ticked = a && a.checkBox ? anns.find(x => x.fieldName === name && x.fieldValue && x.fieldValue !== "Off") : null;
+    const orig = a ? (a.checkBox ? (ticked ? ticked.exportValue || true : false) : a.fieldType === "Ch" ? (Array.isArray(a.fieldValue) ? a.fieldValue[0] || "" : a.fieldValue || "") : a.fieldValue == null ? "" : a.fieldValue) : "";
     const list = mine().filter(e => !(e.k === "f" && e.name === name));
     if (v !== orig) list.push({id: uid(), a: E.rev, p, k: "f", name, v, fsz: fsz || 0, at: Date.now()});
     else if (list.length === mine().length) return;
@@ -1783,7 +1891,9 @@ function pdrAsk(pages, q, prev, max){
     const t = ev.target; if (!E || !t.classList || !t.classList.contains("pde-field")) return;
     if (t.dataset.q) { qSet(t.dataset.q, t.type === "checkbox" ? t.checked : t.value, false); return; }   // saved a moment later, so Tab can move on first
     const name = t.dataset.f, p = Number(t.dataset.p);
-    const v = t.type === "checkbox" ? t.checked : t.type === "radio" ? t.dataset.v : t.value;
+    const v = t.type === "checkbox" ? t.checked && (t.dataset.v || true) : t.type === "radio" ? t.dataset.v : t.value;
+    // the field's other boxes follow (they aren't redrawn while this one has the focus)
+    if (t.type === "checkbox") document.querySelectorAll('.pde-form input[type="checkbox"]').forEach(c => { if (c !== t && c.dataset.f === name) c.checked = t.checked && c.dataset.v === t.dataset.v; });
     // saved once Tab has moved on: saving straight away redraws the fields under the cursor and the next box loses it
     // saved now, but the boxes aren't redrawn until Tab has moved on: mid-Tab nothing has the focus yet, and a redraw would take away the box it's moving to
     E.formHold = true; setTimeout(() => { if (!E) return; E.formHold = false; paintForm(p); }, 0);
@@ -1802,6 +1912,7 @@ function pdrAsk(pages, q, prev, max){
     if (!E) return;
     const t = fieldEl; clearTimeout(fieldT); fieldEl = null;
     if (t && t.isConnected) save(mine().filter(e => !(e.k === "f" && e.name === t.dataset.f)).concat([{id: uid(), a: E.rev, p: Number(t.dataset.p), k: "f", name: t.dataset.f, v: t.value, fsz: Number(t.dataset.s) || 0, at: Date.now()}]), null);
+    if (E && E.qv) qFlush();
     if (E && E.ed) commit(true);
   }
   addEventListener("pagehide", () => { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } });
@@ -1811,6 +1922,7 @@ function pdrAsk(pages, q, prev, max){
   function startEdit(e, at){
     if (!E) return;
     if (E.ed) commit();
+    if (E.took && E.took.has(e.id) && !AGAIN.has(e.k)) { toast("That's being saved right now. You can change it once the save is done."); return; }
     E.ed = {e: Object.assign({}, e), was: mine().some(x => x.id === e.id) ? e.t : null};
     E.sel = e.id; paint(e.p); bar();
     const t = E.ed && E.ed.el; if (!t) return;
@@ -1833,7 +1945,10 @@ function pdrAsk(pages, q, prev, max){
     });
     t.addEventListener("input", () => {
       if (!E || !E.ed) return;
-      const ed = E.ed, raw = textOf(t), txt = pdeTidy(raw), bad = badFor(ed.e, txt); ed.e.t = raw;
+      const ed = E.ed, raw = textOf(t), txt = pdeTidy(raw), bad = badFor(ed.e, txt);
+      // (its italics and bold stay with their words as it's typed: compared with the text as it was a moment ago)
+      if (ed.e.runs) { const runs = pdeRunsMap(ed.e.runs, ed.e.t, raw); if (runs) ed.e.runs = runs; else { delete ed.e.runs; delete ed.e.sty; } }
+      ed.e.t = raw;
       // the page's layer never scrolls sideways to follow the caret (that would shift every edit on the page)
       const L = t.closest(".pde-layer"); if (L && (L.scrollLeft || L.scrollTop)) { L.scrollLeft = 0; L.scrollTop = 0; }
       // (Shrink to Fit comes and goes with the paragraph's length: the bar is redrawn before the note is written on it)
@@ -1891,8 +2006,26 @@ function pdrAsk(pages, q, prev, max){
     // say so when the change doesn't fit where it is
     fitNote(next, t).then(w => { if (w) toast(w); }).catch(() => {});
   }
+  /* While a PDF is being written and stored (a slow connection can take minutes), the page can still be worked on. S.took is what went
+     into it: anything added since isn't in it and moves on to the new version, still to be saved. A change to text, a white-out or a
+     form answer can be made again there; anything else that went in (a mark, a picture, a box) would be there twice, so it stays as it
+     is until the save is done */
+  const AGAIN = new Set(["t", "p", "w", "f"]);
+  const sigOf = e => JSON.stringify(e, (k, v) => typeof v === "number" ? Math.round(v * 100) / 100 : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([n, x]) => n !== "at" && x != null && x !== "" && x !== false && x !== 0).sort((a, b) => a[0] < b[0] ? -1 : 1)) : v);
+  const take = (S, skip) => { if (E === S) typedNow(); S.tookNames = {}; S.took = new Map(mine().filter(e => !(skip && skip(e))).map(e => [e.id, clone(e)])); };
+  // a new field filled in while it's being saved is filled in on the new version
+  const typedIn = (e, was) => e.k === "q" && sigOf(Object.assign({}, e, {v: 0})) === sigOf(Object.assign({}, was, {v: 0}));
+  function whileSaving(list){
+    const T = E.took; let held = 0;
+    const has = new Map(list.map(e => [e.id, e])), names = new Set(list.filter(e => e.k === "f").map(e => e.name));
+    const out = list.filter(e => { if (e.k !== "x" || T.has(e.id)) return true; held++; return false; }).map(e => { const was = T.get(e.id); if (!was || AGAIN.has(e.k) || sigOf(e) === sigOf(was) || typedIn(e, was)) return e; held++; return clone(was); });
+    for (const [id, was] of T) if (!has.has(id) && !(was.k === "f" && names.has(was.name))) { held++; out.push(clone(was)); }
+    if (held) toast("That's being saved right now. You can change it once the save is done.");
+    return out;
+  }
   function save(list, label){
     const f = fileOf(); if (!f) return;
+    if (E.took) list = whileSaving(list);
     list = list.map(e => e.k === "x" && !e.del && e.o && e.m0 ? Object.assign({}, e, {m: picMatrix(e.m0, e.o, e.w, e.h)}) : e);
     histPush(mine(), clone(list), label);
     const others = editsOf(f).filter(e => e.a !== E.rev), all = others.concat(list), after = clone(f);
@@ -2151,6 +2284,12 @@ function pdrAsk(pages, q, prev, max){
     const e = d.e, [x, y] = toPdf(d.pg, at.x, at.y);
     if (d.kind === "end") { const pts = e.pts.slice(); pts[(d.end - 1) * 2] = x; pts[(d.end - 1) * 2 + 1] = y; return Object.assign({}, e, {pts}); }
     // the top-left corner stays put; the size follows the pointer (pictures keep their shape)
+    // (fields, links and the PDF's own pictures are sized as they lie on screen: they have no turn of their own on a turned page)
+    if (e.k === "q" || e.k === "l" || e.k === "x") {
+      const b = boxVp(d.pg, e.o, e.w, e.h), least = 4 * d.pg.vp.scale, bw = Math.max(least, at.x - b.x), bh = e.k === "x" ? bw * b.h / b.w : Math.max(least, at.y - b.y);
+      const [ax, ay] = toPdf(d.pg, b.x, b.y), [zx, zy] = toPdf(d.pg, b.x + bw, b.y + bh);
+      return Object.assign({}, e, {o: [Math.min(ax, zx), Math.min(ay, zy)], w: Math.abs(zx - ax), h: Math.abs(zy - ay)});
+    }
     const {ux, uy} = axes(e.r), tl = [e.o[0] + uy[0] * e.h, e.o[1] + uy[1] * e.h], v = [x - tl[0], y - tl[1]];
     let w = Math.max(4, v[0] * ux[0] + v[1] * ux[1]), h = Math.max(4, -(v[0] * uy[0] + v[1] * uy[1]));
     if (e.k === "i" || e.k === "x" || e.k === "k" || e.sh === "check" || e.sh === "cross" || e.sh === "dot") h = w * e.h / e.w;
@@ -2657,6 +2796,7 @@ function pdrAsk(pages, q, prev, max){
   // Pages: turn, take out, move, add blank pages and pages from other PDFs, take some pages out as their own PDF
   function pagesPanel(){
     const r = R(); if (!r || !r.doc) return;
+    thumbs.clear();   // (the pictures of another PDF's pages, or of this one's before they were moved)
     E.pp = {plan: Array.from({length: r.doc.numPages}, (_, i) => ({s: 0, p: i + 1, rot: 0, key: "0:" + (i + 1)})), docs: [], pick: new Set()};
     // a blank page is the size of this PDF's first page
     r.doc.getPage(1).then(pg => { const v = pg.view; if (E && E.pp) E.pp.size = [Math.abs(v[2] - v[0]) || 612, Math.abs(v[3] - v[1]) || 792]; }).catch(() => {});
@@ -2704,8 +2844,9 @@ function pdrAsk(pages, q, prev, max){
     try {
       await loadPdfJs(); const d = await window.pdfjsLib.getDocument({data: bytes.slice(), ...PDF_OPTS}).promise;
       E.pp.docs.push({name: String(name || "PDF").replace(/\.pdf$/i, "").slice(0, 40), bytes, doc: d}); const s = E.pp.docs.length;
-      for (let p = 1; p <= d.numPages && E.pp.plan.length < 500; p++) E.pp.plan.push({s, p, rot: 0, key: s + ":" + p});
-      drawGrid(); toast(`Added ${d.numPages} page${d.numPages === 1 ? "" : "s"}`);
+      const n = Math.min(d.numPages, 500);   // at most this many from one PDF
+      for (let p = 1; p <= n; p++) E.pp.plan.push({s, p, rot: 0, key: s + ":" + p});
+      drawGrid(); toast(n < d.numPages ? `Added the first ${n} of ${d.numPages} pages` : `Added ${n} page${n === 1 ? "" : "s"}`);
     } catch (e) { toast("Couldn't read that PDF."); }
   }
   // Everything waiting (edits and form answers) goes into the file first; the pages are then rearranged from that
@@ -2715,8 +2856,9 @@ function pdrAsk(pages, q, prev, max){
     const bp = P.readerBytes(), list = mine().filter(e => !(skip && skip(e))); bp.catch(() => {});   // asked for now, while the reader is surely open
     const L = await loadLib(), bytes = await bp;
     if (!list.length && !withMarks) return bytes;
-    const opts = await bakeOpts(list, withMarks);
-    return (await pdeBake(L, bytes, list.map(e => Object.assign({}, e)), opts)).bytes;
+    const S = E, r = await pdeBake(L, bytes, list.map(e => Object.assign({}, e)), await bakeOpts(list, withMarks));
+    if (S) S.tookNames = r.report.fieldNames;
+    return r.bytes;
   }
   const pagesPlanned = () => { const r = R(); return E.pp.docs.length > 0 || E.pp.plan.length !== ((r && r.doc && r.doc.numPages) || 0) || E.pp.plan.some((x, i) => x.blank || x.s || x.p !== i + 1 || x.rot); };
   async function pagesApply(){
@@ -2727,13 +2869,14 @@ function pdrAsk(pages, q, prev, max){
     busy = true;
     try {
       toast("Changing the pages…");
-      const L = await loadLib(), base = await baseBytes(false, docWide), out = await pdeReorg(L, base, plan, E.pp.docs.map(d => d.bytes));
+      const L = await loadLib(), docs = S.pp.docs.map(d => d.bytes); take(S, docWide);
+      const base = await baseBytes(false, docWide), out = await pdeReorg(L, base, plan, docs);
       // where each of this PDF's pages went, so highlights and handwriting can follow
       const map = new Map(); E.pp.plan.forEach((x, i) => { if (!x.s && !x.blank && !map.has(x.p)) map.set(x.p, {p: i + 1, rot: x.rot}); });
       closePanel();
       await storeVersion(out, {S, map, carry: mine().filter(docWide), label: "pages changed", fallbackName});
     } catch (err) { toast((err && err.message) || "Couldn't change the pages."); }
-    finally { busy = false; if (E) bar(); }
+    finally { busy = false; S.took = null; if (E) bar(); }
   }
   // the header and watermark drawn on pages that were rearranged
   async function withDocWide(bytes, list){ return list.length ? (await pdeBake(await loadLib(), bytes, list.map(e => Object.assign({}, e)), {fonts: {}, images: {}, annots: []})).bytes : bytes; }
@@ -3224,10 +3367,11 @@ function pdrAsk(pages, q, prev, max){
         return;
       }
       toast("Saving the edited PDF…");
-      const r = await bake(false); if (!r) return;
+      take(S); const r = await bake(false); if (!r) return;
+      S.tookNames = r.report.fieldNames;
       await storeVersion(r.bytes, {S, label: how === "alt" ? `updated with your edits` : "saved with your edits", replace: how === "alt", fallbackName, report: r.report});
     } catch (err) { toast((err && /load|locked/.test(err.message || "") && err.message) || "Couldn't save the edited PDF. Your edits are still here."); }
-    finally { busy = false; if (E) bar(); }
+    finally { busy = false; S.took = null; if (E) bar(); }
   }
   // A new version of the file: highlights and handwriting come along (to where their pages went); the edits are now in the file
   async function storeVersion(bytes, o){
@@ -3239,6 +3383,8 @@ function pdrAsk(pages, q, prev, max){
     try { up = await assets.upload(new File([bytes], name, {type: "application/pdf"}), {type: "application/pdf", courseId: f0.courseId, folderId: f0.folderId}); }
     catch (err) { toast(err && err.code === "too_large" ? "The PDF is too large to store. It was downloaded instead." : err && err.code === "quota_or_state" ? "File storage is full. The PDF was downloaded instead." : "Couldn't store the PDF. It was downloaded instead."); await deliver(await withDocWide(bytes, carry), o.fallbackName); return; }
     try { if (bytes.length < 60e6) await idbSet("pdf:" + up.id, new Blob([bytes], {type: "application/pdf"})); } catch (e) {}
+    // (what's being typed is kept before the new version opens)
+    if (E === S) typedNow();
     const cur = state.files[S.fid]; if (!cur) return;
     const n = clone(cur), old = S.rev, map = o.map;
     const nrev = Object.assign({assetId: up.id, size: up.sizeBytes || bytes.length, type: "application/pdf", at: Date.now(), name}, up.localRel ? {localRel: up.localRel} : {});
@@ -3257,13 +3403,24 @@ function pdrAsk(pages, q, prev, max){
       if (rot && !(I && I.decode && I.encode)) return s;
       return Object.assign({}, s, {a: up.id, p: to.p}, rot ? {d: I.encode(I.decode(s.d).map(([x, y, pr]) => turn(x, y, rot).concat([pr])))} : {});
     });
-    // the header and watermark stay edits, now of the new version, so they're drawn on its pages
-    const rest = editsOf(n).filter(e => e.a !== old).concat(carry.map(e => Object.assign({}, e, {id: uid(), a: up.id}))); if (rest.length) n.pe = rest; else delete n.pe;
+    // what was added while the PDF was being written isn't in it: it stays an edit, now of the new version (on the page where its page
+    // went). The header and watermark of rearranged pages do too, so they're drawn on the pages as they are now
+    const took = S.took || new Map(), late = [];
+    for (const e of editsOf(n)) {
+      if (e.a !== old) continue;
+      const was = took.get(e.id), names = S.tookNames || {};
+      if (was && sigOf(was) === sigOf(e)) continue;
+      const to = docWide(e) || e.k === "o" ? {p: e.p} : where(e.p); if (!to) continue;
+      if (!was || AGAIN.has(e.k)) late.push(Object.assign({}, e, {id: uid(), a: up.id, p: to.p}));
+      else if (typedIn(e, was) && names[e.id]) late.push({id: uid(), a: up.id, p: to.p, k: "f", name: names[e.id], v: e.v == null ? "" : e.v, fsz: 0, at: Date.now()});
+    }
+    const rest = editsOf(n).filter(e => e.a !== old).concat(late); if (rest.length) n.pe = rest; else delete n.pe;
     n.updated = Date.now();
     applyChanges([{kind: "file", id: S.fid, after: n}], `${n.name}: Rev ${revLetter(ri >= 0 ? ri : n.revs.length - 1)} ${o.label}`);
     // the free PDF: its claim moves along to the version the editor just saved
     if (P.locked()) { const L = PL(); if (L && L.pdfMoved) L.pdfMoved(S.fid, old, up.id); }
-    const note = o.report && missingNote(o.report); if (note) setTimeout(() => toast("Note: " + note + "."), 1800);
+    const note = [o.report && missingNote(o.report) ? "Note: " + missingNote(o.report) + "." : "", late.some(e => !docWide(e)) ? "What you added while it was saving is still here. Save again to put it in the PDF." : ""].filter(Boolean).join(" ");
+    if (note) setTimeout(() => toast(note), 1800);
     const still = R() && R().fid === S.fid; if (E === S) E = null;
     // the new version opens where you were, still in Edit if you were editing (unless the reader was closed meanwhile)
     const at = map && map.get(page) ? map.get(page).p : page;
@@ -3420,9 +3577,10 @@ function pdrAsk(pages, q, prev, max){
       case "pde-st-add": cardsAdd(); break;
       case "pde-st-check": cpBack(); break;
       case "pde-st-drop": cpDrop(); break;
-      case "pde-hist-step": S.more = false; histStep(Number(id) || -1); bar(); break;
+      // (what's being typed is finished first, so Undo takes that back rather than the change before it)
+      case "pde-hist-step": S.more = false; if (S.ed) { commit(); if (S.ed) { bar(); break; } } histStep(Number(id) || -1); bar(); break;
       // back to just after change k: the later ones move to redo, newest last, so Redo brings them back in order
-      case "pde-hist-go": { const H = S.hist, k = Number(id), target = H && H.undo[k]; if (!target) break; while (H.undo.length - 1 > k) H.redo.push(H.undo.pop()); S.histMute = true; try { save(clone(target.after), null); } finally { S.histMute = false; } historyPanel(); break; }
+      case "pde-hist-go": { if (S.ed) { commit(); if (S.ed) break; } const H = S.hist, k = Number(id), target = H && H.undo[k]; if (!target) break; while (H.undo.length - 1 > k) H.redo.push(H.undo.pop()); S.histMute = true; try { save(clone(target.after), null); } finally { S.histMute = false; } historyPanel(); break; }
       case "pde-align": align(id); break;
       case "pde-stamp-t": S.stamp = Object.assign({date: true, c: "#c0262d"}, S.stamp, {t: id}); bar(); break;
       case "pde-stamp-c": { S.stamp = Object.assign({t: "Draft", date: true}, S.stamp, {c: id}); const e = selected(); if (e && e.k === "k") restyle({c: id}, "Stamp colour changed"); else bar(); break; }
@@ -3442,7 +3600,7 @@ function pdrAsk(pages, q, prev, max){
       case "pde-say": if (SAY.on) sayStop(); else sayPanel(); break;
       case "pde-say-go": sayGo(id); break;
       case "pde-say-pause": { const t = TTS(); if (!t) break; if (SAY.paused) { SAY.paused = false; sayOne(); } else { SAY.paused = true; t.cancel(); } sayBar(); break; }
-      case "pde-say-step": { const t = TTS(); SAY.paused = false; if (t) t.cancel(); const k = SAY.i + (Number(id) || 1); if (SAY.only) { if (k >= SAY.list.length) { sayStop(); break; } SAY.i = Math.max(0, k); sayOne(); sayBar(); break; } if (k < 0) sayFrom(Math.max(1, SAY.n - 1), 9999); else if (k >= SAY.list.length) { if (SAY.end && SAY.n >= SAY.end) sayStop(); else sayFrom(SAY.n + 1, 0); } else { SAY.i = k; sayOne(); } sayBar(); break; }
+      case "pde-say-step": { const t = TTS(); SAY.paused = false; if (t) t.cancel(); const k = SAY.i + (Number(id) || 1); if (SAY.only) { if (k >= SAY.list.length) { sayStop(); break; } SAY.i = Math.max(0, k); sayOne(); sayBar(); break; } if (k < 0) { if (SAY.n > 1) sayFrom(SAY.n - 1, 9999); else sayFrom(1, 0); } else if (k >= SAY.list.length) { if (SAY.end && SAY.n >= SAY.end) sayStop(); else sayFrom(SAY.n + 1, 0); } else { SAY.i = k; sayOne(); } sayBar(); break; }
       case "pde-say-stop": sayStop(); break;
       case "pde-link-go": { const [n0, k] = String(id).split(":").map(Number), pg = S.pages.get(n0), Lk = pg && pg.el.querySelector(".pde-links"), a = Lk && Lk.__links && Lk.__links[k]; if (a) goDest(a.dest); break; }
       case "pde-toc": contentsPanel(); break;
@@ -3603,7 +3761,7 @@ function pdrAsk(pages, q, prev, max){
         if (a.fieldType !== "Tx" || done.has(a.fieldName) || String(fieldValue(a) || "").trim()) continue;
         // student_id, studentID and student-id all read as "student id"
         const k = String(a.fieldName + " " + (a.alternativeText || "")).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.\-]+/g, " ").toLowerCase();
-        const v = /date/.test(k) ? todayText() : /(student|^|\W)(id|number|no)(\W|$)/.test(k) ? m.id : /(name)/.test(k) && !/(parent|teacher|guardian|school|course|class)/.test(k) ? m.name : /(class|course|subject)/.test(k) ? classOf() : "";
+        const v = pdeFillKind(k, {date: todayText(), id: m.id, name: m.name, cls: classOf()});
         if (v) { done.add(a.fieldName); list = list.filter(e => !(e.k === "f" && e.name === a.fieldName)).concat([{id: uid(), a: E.rev, p: pg.n, k: "f", name: a.fieldName, v, fsz: 0, at: Date.now()}]); n++; }
       }
     }
@@ -3672,12 +3830,14 @@ function pdrAsk(pages, q, prev, max){
     const pages = which === "all" ? Array.from({length: r.doc.numPages}, (_, i) => i + 1) : which === "none" ? E.ocrNone : [r.cur || 1];
     if (!pages.length) return;
     const msg = $("#pdeOcrMsg"), go = dlg.querySelector('[data-act="pde-ocr-go"]'); if (go) go.disabled = true;
-    const S = E, f0 = fileOf(), fallbackName = editedName(curRev(f0).name || f0.name);
+    const S = E, f0 = fileOf(), fallbackName = editedName(curRev(f0).name || f0.name); let saving = false;
     try {
       if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading ${pages.length === 1 ? `page ${pages[0]}` : `${pages.length} pages`}…`;
       const read = await ocrRead(r.doc, pages, (d, t) => { if (msg && d < t) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading pages (${d} of ${t} done)…`; });
       if (E !== S) return;
+      if (busy) throw new Error("This PDF is still being saved. Try again in a moment.");
       if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Saving…`;
+      busy = saving = true; take(S);
       const done = await ocrApply(await baseBytes(false), read);
       if (!done.n) { if (msg) msg.textContent = "No text was found on " + (pages.length === 1 ? "that page." : "those pages."); if (go) go.disabled = false; return; }
       closePanel();
@@ -3685,6 +3845,7 @@ function pdrAsk(pages, q, prev, max){
     } catch (err) {
       if (msg) msg.textContent = (err && err.message) || "Couldn't read the text. Try again."; if (go) go.disabled = false;
     }
+    finally { if (saving) { busy = false; S.took = null; if (E) bar(); } }
   }
 
   /* Read Aloud: the PDF's text, a sentence at a time, each one marked on the page while it's read */
@@ -3704,7 +3865,7 @@ function pdrAsk(pages, q, prev, max){
     });
     const out = [];
     groups.forEach(g => {
-      const re = /[^.!?]+(?:[.!?]+["”’)]*|$)/g; let m;
+      const re = /(?:[^.!?]|\.(?=\d))+(?:[.!?]+["”’)]*|$)/g; let m;
       while ((m = re.exec(g.text))) { const t = m[0].replace(/\s+([.,;:!?])/g, "$1").trim(); if (t) out.push({n, t, items: g.spans.filter(x => x.b > m.index && x.a < m.index + m[0].length).map(x => x.it)}); if (re.lastIndex === m.index) re.lastIndex++; }
     });
     return out;
@@ -3716,8 +3877,9 @@ function pdrAsk(pages, q, prev, max){
   let lastSel = null;
   document.addEventListener("selectionchange", () => { try { const s0 = getSelection(); if (!s0 || s0.isCollapsed || !s0.rangeCount) return; const n0 = s0.anchorNode, el = n0 && (n0.nodeType === 1 ? n0 : n0.parentElement); if (!el || !el.closest(".pdr-page")) return; const t = s0.toString().trim(); if (t) lastSel = {t, rects: [...s0.getRangeAt(0).getClientRects()].map(r => ({l: r.left, t: r.top, r: r.right, b: r.bottom})), at: Date.now()}; } catch (e) {} });
   function selNow(){ try { const s0 = getSelection(); if (s0 && !s0.isCollapsed && s0.rangeCount) { const n0 = s0.anchorNode, el = n0 && (n0.nodeType === 1 ? n0 : n0.parentElement); if (el && el.closest(".pdr-page") && s0.toString().trim()) return {t: s0.toString().trim(), rects: [...s0.getRangeAt(0).getClientRects()].map(r => ({l: r.left, t: r.top, r: r.right, b: r.bottom}))}; } } catch (e) {} return lastSel && Date.now() - lastSel.at < 20000 ? lastSel : null; }
+  // (a point in a number, 7.4, doesn't end one)
   // sentences of a piece of text, each with the page's lines that hold it (to mark them while it's read)
-  const splitSentences = t => (String(t).replace(/-\n(?=\p{Ll})/gu, "").replace(/\s+/g, " ").match(/[^.!?]+(?:[.!?]+["”’)]*|$)/g) || []).map(x => x.trim()).filter(Boolean);
+  const splitSentences = t => (String(t).replace(/-\n(?=\p{Ll})/gu, "").replace(/\s+/g, " ").match(/(?:[^.!?]|\.(?=\d))+(?:[.!?]+["”’)]*|$)/g) || []).map(x => x.trim()).filter(Boolean);
   const normW = t => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   async function selSentences(sel){
     const out = [];
@@ -4254,9 +4416,8 @@ function pdrAsk(pages, q, prev, max){
     return E.pics.get(n);
   }
   const picBox = m => { const pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => pdeApply(m, u, v)), xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); return {o: [Math.min(...xs), Math.min(...ys)], w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)}; };
-  const level0 = m => Math.abs(m[1]) < 1e-6 && Math.abs(m[2]) < 1e-6;
-  // a placement for the box (keeping a mirrored picture mirrored)
-  const picMatrix = (m0, o, w, h) => [Math.sign(m0[0] || 1) * w, 0, 0, Math.sign(m0[3] || 1) * h, m0[0] < 0 ? o[0] + w : o[0], m0[3] < 0 ? o[1] + h : o[1]];
+  // a placement for the box (the picture keeps the way it's turned or mirrored: its old box is moved and stretched to the new one)
+  const picMatrix = (m0, o, w, h) => { const b = picBox(m0), sx = b.w ? w / b.w : 1, sy = b.h ? h / b.h : 1; return [m0[0] * sx, m0[1] * sy, m0[2] * sx, m0[3] * sy, o[0] + (m0[4] - b.o[0]) * sx, o[1] + (m0[5] - b.o[1]) * sy]; };
   function picAt(pg, x, y){
     const [px0, py0] = toPdf(pg, x, y), list = picsOf(pg.n);
     for (let k = list.length - 1; k >= 0; k--) { const [u, v] = pdeApply(pdeInv(list[k].m), px0, py0); if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return list[k]; }
@@ -4266,7 +4427,7 @@ function pdrAsk(pages, q, prev, max){
   function pickPic(pg, pic){
     const done = mine().find(x => x.k === "x" && x.p === pg.n && x.i === pic.i);
     if (done) { E.sel = done.id; E.picSel = null; }
-    else { const b = picBox(pic.m), f = frame(pg, b.o, 0); E.picSel = {p: pg.n, i: pic.i, m: pic.m, name: pic.name, sb: !!pic.sb, bg: sample(pg, {x: f.x, y: f.y - b.h * f.s, w: b.w * f.s, h: b.h * f.s}).bg}; E.sel = null; }
+    else { const b = picBox(pic.m), f = boxVp(pg, b.o, b.w, b.h); E.picSel = {p: pg.n, i: pic.i, m: pic.m, name: pic.name, sb: !!pic.sb, bg: sample(pg, {x: f.x, y: f.y, w: f.w, h: f.h}).bg}; E.sel = null; }
     if (E.ed) commit();
     underOf(pg); repaint(); bar();
   }
@@ -4305,28 +4466,27 @@ function pdrAsk(pages, q, prev, max){
   const underBg = (pg, x, y, bg) => { const u = underOf(pg); return u ? `url("${u}") ${px(-x)} ${px(-y)} / ${px(pg.vp.width)} ${px(pg.vp.height)} no-repeat` : (bg || "#fff"); };
   // a changed picture: its old place shows what was under it, the picture where it now goes (cut from the drawn page, or the new one)
   function picHtml(pg, e){
-    const b0 = picBox(e.m0), f0 = frame(pg, b0.o, 0), s = f0.s, sel = E.sel === e.id || (E.multi && E.multi.has(e.id));
-    const cx = f0.x, cy = f0.y - b0.h * s;
-    const cover = `<i class="pde-cover" style="left:${px(cx)};top:${px(cy)};width:${px(b0.w * s)};height:${px(b0.h * s)};background:${esc(underBg(pg, cx, cy, e.bg))}"></i>`;
+    const b0 = picBox(e.m0), f0 = boxVp(pg, b0.o, b0.w, b0.h), sel = E.sel === e.id || (E.multi && E.multi.has(e.id));
+    const cover = `<i class="pde-cover" style="left:${px(f0.x)};top:${px(f0.y)};width:${px(f0.w)};height:${px(f0.h)};background:${esc(underBg(pg, f0.x, f0.y, e.bg))}"></i>`;
     if (e.del) return `<div class="pde-e k-x deleted${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}</div>`;
-    const f = frame(pg, e.o, 0), src = e.img ? imgUrl(e.img) : cropOf(pg, b0);
-    return `<div class="pde-e k-x${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}<i class="pde-pic" style="left:${px(f.x)};top:${px(f.y - e.h * s)};width:${px(e.w * s)};height:${px(e.h * s)}">${src ? `<img src="${esc(src)}" alt="" draggable="false">` : ""}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.x + e.w * s)};top:${px(f.y)}"></i>` : ""}</div>`;
+    const f = boxVp(pg, e.o, e.w, e.h), src = e.img ? imgUrl(e.img) : cropOf(pg, b0);
+    return `<div class="pde-e k-x${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}<i class="pde-pic" style="left:${px(f.x)};top:${px(f.y)};width:${px(f.w)};height:${px(f.h)}">${src ? `<img src="${esc(src)}" alt="" draggable="false">` : ""}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.x + f.w)};top:${px(f.y + f.h)}"></i>` : ""}</div>`;
   }
   const CROPS = new Map();
   function cropOf(pg, b){
-    const key = pg.n + ":" + b.o.map(Math.round) + ":" + Math.round(b.w) + ":" + Math.round(pg.vp.scale * 100); if (CROPS.has(key)) return CROPS.get(key);
+    const key = E.rev + ":" + pg.n + ":" + b.o.map(Math.round) + ":" + Math.round(b.w) + ":" + Math.round(pg.vp.scale * 100); if (CROPS.has(key)) return CROPS.get(key);
     const cv = pg.el.querySelector(".pdr-cv"); if (!cv) return "";
     try {
-      const k = cv.width / (parseFloat(cv.style.width) || cv.width), f = frame(pg, b.o, 0), x = f.x * k, y = (f.y - b.h * f.s) * k, w = b.w * f.s * k, h = b.h * f.s * k;
+      const k = cv.width / (parseFloat(cv.style.width) || cv.width), f = boxVp(pg, b.o, b.w, b.h), x = f.x * k, y = f.y * k, w = f.w * k, h = f.h * k;
       const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); c.getContext("2d").drawImage(cv, x, y, w, h, 0, 0, c.width, c.height);
       const url = c.toDataURL("image/png"); CROPS.set(key, url); return url;
     } catch (e) { return ""; }
   }
   // links: added ones (dashed), and the PDF's own links (shown in the Link tool, to take out)
   function linkHtml(pg, e){
-    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = frame(pg, e.del ? [e.rect[0], e.rect[1]] : e.o, 0), s = f.s;
-    if (e.del) return `<div class="pde-e k-l del${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:${px(-e.rect[3] * s)};width:${px(e.rect[2] * s)};height:${px(e.rect[3] * s)}" title="Link taken out"></i></div>`;
-    return `<div class="pde-e k-l${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:${px(-e.h * s)};width:${px(e.w * s)};height:${px(e.h * s)}" title="${esc(e.url || "Page " + e.page)}"><span>${esc(e.url ? e.url.replace(/^(https?:\/\/|mailto:)/, "") : "Page " + e.page)}</span></i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(e.w * s)};top:0"></i>` : ""}</div>`;
+    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = e.del ? boxVp(pg, [e.rect[0], e.rect[1]], e.rect[2], e.rect[3]) : boxVp(pg, e.o, e.w, e.h);
+    if (e.del) return `<div class="pde-e k-l del${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:0;width:${px(f.w)};height:${px(f.h)}" title="Link taken out"></i></div>`;
+    return `<div class="pde-e k-l${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:0;width:${px(f.w)};height:${px(f.h)}" title="${esc(e.url || "Page " + e.page)}"><span>${esc(e.url ? e.url.replace(/^(https?:\/\/|mailto:)/, "") : "Page " + e.page)}</span></i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.w)};top:${px(f.h)}"></i>` : ""}</div>`;
   }
   async function oldLinksHtml(pg){
     if (!E.on || E.tool !== "link") return "";
@@ -4353,24 +4513,24 @@ function pdrAsk(pages, q, prev, max){
   // fillable fields: found on the pages, or drawn
   // a new field's value: kept as it's typed (so a redraw can't lose it), saved on the field's edit shortly after
   let qTimer = 0;
+  function qFlush(){ clearTimeout(qTimer); if (!E || !E.qv) return; const list = mine(); let ch = false; const next = list.map(x => x.k === "q" && E.qv[x.id] !== undefined && E.qv[x.id] !== x.v ? (ch = true, Object.assign({}, x, {v: E.qv[x.id]})) : x); E.qv = {}; if (ch) save(next, null); }
   function qSet(id, v, now){
     E.qv = E.qv || {}; E.qv[id] = v; clearTimeout(qTimer);
-    const go = () => { if (!E || !E.qv) return; const list = mine(); let ch = false; const next = list.map(x => x.k === "q" && E.qv[x.id] !== undefined && E.qv[x.id] !== x.v ? (ch = true, Object.assign({}, x, {v: E.qv[x.id]})) : x); E.qv = {}; if (ch) save(next, null); };
-    if (now) go(); else qTimer = setTimeout(go, 500);
+    if (now) qFlush(); else qTimer = setTimeout(qFlush, 500);
   }
   document.addEventListener("input", ev => { const t = ev.target; if (E && t && t.dataset && t.dataset.q && t.classList.contains("pde-qf")) qSet(t.dataset.q, t.type === "checkbox" ? t.checked : t.value, false); });
   // a new field can be filled in straight away; what's typed goes into the field when the PDF is saved
-  function qInput(e, s){
+  function qInput(e, s, tall){
     const lab = esc(e.name || "Field"), id = esc(e.id);
     if (E.qv && E.qv[e.id] !== undefined) e = Object.assign({}, e, {v: E.qv[e.id]});
     if (e.ft === "check") return `<input type="checkbox" class="pde-field pde-qf" data-q="${id}" aria-label="${lab}"${e.v === true ? " checked" : ""}>`;
-    const fs = px(Math.max(8, (e.ft === "multi" ? 11 : Math.min(14, e.h * 0.62))) * s);
+    const fs = px(Math.max(8, (e.ft === "multi" ? 11 : Math.min(14, tall * 0.62))) * s);
     return e.ft === "multi" ? `<textarea class="pde-field pde-qf" data-q="${id}" aria-label="${lab}" style="font-size:${fs}">${esc(e.v || "")}</textarea>`
       : `<input type="text" class="pde-field pde-qf" data-q="${id}" aria-label="${lab}" style="font-size:${fs}" value="${esc(typeof e.v === "string" ? e.v : "")}">`;
   }
   function fieldHtml(pg, e){
-    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = frame(pg, e.o, e.r || 0), s = f.s;
-    return `<div class="pde-e k-q ft-${e.ft}${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-fld" style="left:0;top:${px(-e.h * s)};width:${px(e.w * s)};height:${px(e.h * s)}"><span class="pde-fld-tag" title="Drag to move this field">${esc(e.ft === "check" ? "Tick box" : e.name)}</span>${qInput(e, s)}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(e.w * s)};top:0"></i>` : ""}</div>`;
+    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = boxVp(pg, e.o, e.w, e.h);
+    return `<div class="pde-e k-q ft-${e.ft}${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-fld" style="left:0;top:0;width:${px(f.w)};height:${px(f.h)}"><span class="pde-fld-tag" title="Drag to move this field">${esc(e.ft === "check" ? "Tick box" : e.name)}</span>${qInput(e, pg.vp.scale, f.h / pg.vp.scale)}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.w)};top:${px(f.h)}"></i>` : ""}</div>`;
   }
   async function fieldsPanel(){
     const r = R(); if (!r || !r.doc) return;
@@ -4404,7 +4564,7 @@ function pdrAsk(pages, q, prev, max){
     save(list.concat(add), `${add.length} field${add.length === 1 ? "" : "s"} added`);
     toast(`${add.length} field${add.length === 1 ? "" : "s"} added. They become fillable when you Save.`);
   }
-  function foundHtml(pg){ return (E.found || []).map((c, k) => { if (c.p !== pg.n) return ""; const f = frame(pg, [c.x, c.y], 0), s = f.s; return `<i class="pde-found ft-${c.ft}" data-fd-box="${k}" style="left:${px(f.x)};top:${px(f.y - c.h * s)};width:${px(c.w * s)};height:${px(c.h * s)}"></i>`; }).join(""); }
+  function foundHtml(pg){ return (E.found || []).map((c, k) => { if (c.p !== pg.n) return ""; const f = boxVp(pg, [c.x, c.y], c.w, c.h); return `<i class="pde-found ft-${c.ft}" data-fd-box="${k}" style="left:${px(f.x)};top:${px(f.y)};width:${px(f.w)};height:${px(f.h)}"></i>`; }).join(""); }
 
   /* Passwords: the pdf-lib build that can encrypt, loaded only when someone protects a file (it shares pdf-lib's name, so it's set aside) */
   let cryptReady = null;
@@ -4821,7 +4981,7 @@ function pdrAsk(pages, q, prev, max){
       setTimeout(() => { const el = dlg.querySelector(".pde-e.editing"); if (el && el.scrollIntoView) el.scrollIntoView({block: "center", inline: "nearest", behavior: "smooth"}); }, 120);
     }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]}); }
   SBPDE = window.SBPDE = {
-    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 free this term"), said only here
+    // lite: the free plan on a PDF it hasn't used its free edit on; note: how many free edits are left ("1 Free This Term"), said only here
     readerBtn: (lite, note) => `<button type="button" class="btn small pde-mode" data-act="pde-mode" aria-pressed="false" id="pdeBtn">${ico(IC.edit)}Edit PDF${note ? `<span class="mini pde-free">${esc(note)}</span>` : lite ? PRO_BADGE : ""}<b class="pdr-badge" hidden></b></button>`,
     // the free plan's PDF to edit this term (see freeEdit)
     freeEdit,

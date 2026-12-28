@@ -179,7 +179,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       const tool = page.locator('.wb-tray [data-wb="pic"]');
       const used = () => page.evaluate(() => ((state.settings.freeRuns || {}).wbpic || {}).n || 0);
       ok(await page.locator(".wb-imgs .wb-img img").count() === 1, "free: a picture already on the board still shows");
-      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "2 free" && /2 free this term/.test(await tool.getAttribute("aria-label")) && /2 free this term/.test((await tool.getAttribute("title")) || (await tool.getAttribute("data-tipfull"))), "free: the Picture tool says 2 free this term (no PRO badge)");
+      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "2 Free" && /2 Free This Term/.test(await tool.getAttribute("aria-label")) && /2 Free This Term/.test((await tool.getAttribute("title")) || (await tool.getAttribute("data-tipfull"))), "free: the Picture tool says 2 free this term (no PRO badge)");
       ok(await page.locator("dialog[open]").count() === 0, "free: nothing opens by itself");
       // the picker opening (and closing without a picture) costs nothing
       const [fc0] = await Promise.all([page.waitForEvent("filechooser"), tool.click()]);
@@ -189,7 +189,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       const [fc1] = await Promise.all([page.waitForEvent("filechooser"), page.click('.wb-tray [data-wb="pic"]')]);
       await fc1.setFiles({name: "one.png", mimeType: "image/png", buffer: png}); await page.waitForTimeout(700);
       ok(await page.locator(".wb-imgs .wb-img img").count() === 2 && await used() === 1, "free: a picture is added, and counted once it's on the board");
-      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "1 free", "free: the tool now says 1 free");
+      ok(await page.locator('.wb-tray [data-wb="pic"] .wb-free').textContent() === "1 Free", "free: the tool now says 1 Free");
       // two at once with one left: only the first goes on
       await page.evaluate(async () => { await SBWB.pictures.add([await window.__pic(), await window.__pic()]); }); await page.waitForTimeout(500);
       ok(await page.locator(".wb-imgs .wb-img img").count() === 3 && await used() === 2, "free: with one left, only one more goes on");
@@ -203,6 +203,30 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
       await page.evaluate(() => { const it = SBWB.board().items.find(i => i.k === "i"); SBWB.select(["i" + it.id]); }); await page.waitForTimeout(150);
       ok(await page.locator('.wb-selbar [data-wb="restyle"] .pro-badge').count() === 1, "free: Draw keeps its PRO badge");
       ok(!page.errs.length, "no page errors (free): " + page.errs.join(" | "));
+      await ctx.close();
+    }
+    {
+      // a picture takes a while to save or redraw: another board can be open, or the picture gone, by the time it's ready
+      const seed = Object.assign({}, SEED, {notes: [SEED.notes[0], {id: "wb2", text: "Other", wb: {v: 1, tpl: "blank"}, courseId: "", created: 1, updated: 1}]});
+      const {ctx, page} = await mk(true, seed);
+      const count = () => page.evaluate(() => { SBWB.flush(); return [((state.settings.freeRuns || {}).wbpic || {}).n || 0].concat(["wb1", "wb2"].map(id => (state.notes[id].wbItems || []).filter(i => i.k === "i").length)); });
+      const slow = () => page.evaluate(() => { const IO = SBWB.pictures.IO, up = window.__up || (window.__up = IO.upload); IO.upload = async (l, o) => { await new Promise(r => { window.__go = r; }); IO.upload = up; return up(l, o); }; });
+      await page.evaluate(() => SBWB.open("wb1")); await page.waitForTimeout(200);
+      await slow(); await page.evaluate(() => { window.__p = window.__pic().then(f => SBWB.pictures.add([f])); }); await page.waitForFunction(() => window.__go);
+      await page.evaluate(() => SBWB.open("wb2")); await page.waitForTimeout(150); await page.evaluate(async () => { window.__go(); window.__go = null; await window.__p; }); await page.waitForTimeout(150);
+      const c1 = await count();
+      ok(c1.join() === "0,0,0" && /isn't open any more/.test(await page.locator("#toast").textContent()), "a picture that's ready after another board was opened doesn't land on that one, and its free picture isn't used up: " + c1);
+      await page.evaluate(async () => { SBPRO.locked = () => false; SBWB.open("wb1"); }); await page.waitForTimeout(150);
+      await page.evaluate(async () => { await SBWB.pictures.add([await window.__pic()]); }); await page.waitForTimeout(150);
+      const pid = await page.evaluate(() => SBWB.board().items.find(i => i.k === "i").id);
+      await page.evaluate(() => { SBWB.pictures.IO.ai = async () => { await new Promise(r => { window.__go = r; }); const c = document.createElement("canvas"); c.width = 100; c.height = 80; c.getContext("2d").fillRect(20, 20, 40, 40); return new Promise(r => { const im = new Image(); im.onload = () => r(im); im.src = c.toDataURL(); }); }; });
+      const redraw = async meanwhile => { await page.evaluate(id => { window.__p = SBWB.pictures.restyle(id, "marker"); }, pid); await page.waitForFunction(() => window.__go); await page.evaluate(meanwhile, pid); await page.waitForTimeout(150); await page.evaluate(async () => { window.__go(); window.__go = null; await window.__p; }); await page.waitForTimeout(100); return count(); };
+      const c2 = await redraw(() => SBWB.open("wb2"));
+      ok(c2.slice(1).join() === "1,0" && /wasn't redrawn/.test(await page.locator("#toast").textContent()), "a redrawn picture doesn't land on another board: " + c2);
+      await page.evaluate(() => SBWB.open("wb1")); await page.waitForTimeout(150);
+      const c3 = await redraw(id => SBWB.change(set => set("i", id, null)));
+      ok(c3.slice(1).join() === "0,0", "and a picture deleted while it's being redrawn stays deleted: " + c3);
+      ok(!page.errs.length, "no page errors (slow pictures): " + page.errs.join(" | "));
       await ctx.close();
     }
     {

@@ -2,6 +2,7 @@
 // Home Screen and Lock Screen widgets for iPhone and iPad:
 //   Today (small: Do This Next, medium: Do This Next with Start Focus and the next tasks, large: the whole day, iPad extra large:
 //   the day and the week ahead) and Studyboard Lock Screen (rectangular: next task, circular: today's progress, inline: one line).
+// They look the way "Deep Blue Rings" was designed (SBWLook), the same colours as the Focus timer's Lock Screen card.
 // They read the day the app saves to the App Group (StudyboardHomeWidgetData.swift). Ticking a task on iOS 17+ marks it done on the
 // widget at once and queues it for the app; Start Focus and every other tap open the app (studyboard:// links, native-bridge.js).
 // Target: StudyboardWidgets (with StudyboardHomeWidgetData.swift). Listed in the StudyboardWidgets bundle (StudyboardWidgets.swift).
@@ -23,14 +24,11 @@ struct SBWProvider: TimelineProvider {
         completion(SBWEntry(date: Date(), data: context.isPreview ? (SBWStore.load() ?? SBWSample.day) : SBWStore.load()))
     }
 
-    // Now, when a running Focus ends, and just after midnight (the widget then shows the new day from the week ahead until the
-    // app opens). The app asks for a reload whenever the day changes, so nothing else needs scheduling.
+    // Now, and just after midnight (the widget then shows the new day from the week ahead until the app opens). The app asks for a
+    // reload whenever the day changes, so nothing else needs scheduling.
     func getTimeline(in context: Context, completion: @escaping (Timeline<SBWEntry>) -> Void) {
         let data = SBWStore.load(), now = Date()
         var dates = [now]
-        if let f = data?.focus, f.running, f.endsAt > now.timeIntervalSince1970 * 1000 {
-            dates.append(Date(timeIntervalSince1970: f.endsAt / 1000 + 1))
-        }
         let cal = Calendar.current
         if let midnight = cal.nextDate(after: now, matching: DateComponents(hour: 0, minute: 0, second: 5), matchingPolicy: .nextTime) {
             dates.append(midnight)
@@ -49,13 +47,14 @@ struct SBWProvider: TimelineProvider {
 
 // MARK: - What to show
 
+// A running or paused Focus isn't one of these: the widgets stay on Do This Next, and the timer has its own card on the Lock Screen
+// and in the Dynamic Island (FocusActivity/StudyboardWidgets.swift)
 enum SBWMode {
     case setup            // nothing saved yet
-    case focus(SBWFocus)
     case exam(SBWExam)    // an exam within 3 days, and nothing to do next (otherwise it shares the widget with Do This Next)
     case overdue
     case day
-    case allDone
+    case allDone          // everything in the list here is done (left says how much more there is in the app)
     case dayOff
     case nothing          // nothing planned today
 }
@@ -85,11 +84,16 @@ struct SBWModel {
         let day = todayKey
         return (weekDay?.items ?? []).map { i in
             SBWTask(id: i.id, title: i.title, course: i.course, color: i.color, meta: SBWFormat.dueLine(day, i.time, today: day),
-                    done: false, late: false, due: day, time: i.time, exam: i.exam)
+                    done: i.done ?? false, late: false, due: day, time: i.time, exam: i.exam)
         }
     }
     var open: [SBWTask] { tasks.filter { $0.done != true } }
-    var doneCount: Int { tasks.count - open.count }
+    // what's on the day but not in the list here (the app sends the first 12, or 4 for a day ahead), and how much of that is done
+    var more: Int { max(0, (fresh ? data?.more : weekDay?.more) ?? 0) }
+    var moreDone: Int { fresh ? min(more, max(0, data?.moreDone ?? 0)) : 0 }
+    var total: Int { tasks.count + more }
+    var left: Int { open.count + more - moreDone }
+    var doneCount: Int { total - left }
     // The block of today's plan on now (or, in a gap, the next one): what Do This Next shows as the day goes
     var planned: SBWSlot? {
         guard fresh, let plan = data?.plan else { return nil }
@@ -111,23 +115,50 @@ struct SBWModel {
         return n
     }
     var dayOff: Bool { fresh ? data?.dayOff == true : weekDay?.off == true }
-    var focus: SBWFocus? {
-        guard let f = data?.focus else { return nil }
-        if f.running { return f.endsAt > now.timeIntervalSince1970 * 1000 ? f : nil }
-        return f.left > 0 ? f : nil
-    }
-    var exam: SBWExam? {
+    // the exam the app is getting you ready for, however far off (the large size has room for it)
+    var examAhead: SBWExam? {
         guard let e = data?.exam, let due = e.due, due >= todayKey else { return nil }
         var x = e
         x.days = SBWFormat.daysBetween(todayKey, due)
-        return (x.days ?? 99) <= 3 ? x : nil
+        return x.days == nil ? nil : x
+    }
+    // and only when it's within 3 days
+    var exam: SBWExam? { examAhead.flatMap { ($0.days ?? 99) <= 3 ? $0 : nil } }
+    // what's left of today's plan, and how long it gives each task
+    private var slotsLeft: [SBWSlot] {
+        guard fresh else { return [] }
+        let t = now.timeIntervalSince1970 * 1000, ids = Set(open.map { $0.id })
+        return (data?.plan ?? []).filter { ids.contains($0.id) && $0.to > t }
+    }
+    var minsLeft: Int { slotsLeft.reduce(0) { $0 + minutes($1) } }
+    // (a block that's under way counts what's left of it)
+    private func minutes(_ s: SBWSlot) -> Int {
+        let left = Int(((s.to - max(s.from, now.timeIntervalSince1970 * 1000)) / 60_000).rounded())
+        return max(0, min(s.mins ?? left, left))
+    }
+    // the short text at the end of a task's row: the time today's plan gives it, else when it's due today, else its course
+    func side(_ t: SBWTask) -> String {
+        let mins = slotsLeft.filter { $0.id == t.id }.reduce(0) { $0 + minutes($1) }
+        if mins > 0 { return SBWFormat.mins(mins) }
+        if t.due == todayKey, let time = t.time, !time.isEmpty { return SBWFormat.time(time) ?? "" }
+        return t.course ?? ""
+    }
+    // the open tasks after Do This Next: what's overdue first, then the day's own order
+    func after(_ n: SBWNext) -> [SBWTask] {
+        let rest = open.filter { $0.id != n.id }
+        return rest.filter { $0.late == true } + rest.filter { $0.late != true }
     }
     // the days after today, for the week view
-    var week: [SBWDay] { (data?.days ?? []).filter { $0.date > todayKey } }
+    var week: [SBWDay] {
+        (data?.days ?? []).filter { $0.date > todayKey }.map { day in
+            var d = day
+            d.items = day.items.filter { $0.done != true }
+            return d
+        }
+    }
 
     var mode: SBWMode {
         guard data != nil else { return .setup }
-        if let f = focus { return .focus(f) }
         // The exam only takes the whole widget when there's no next task: it used to whenever it was within 3 days, which hid Do
         // This Next just when it mattered. (After midnight, before the app opens, the next task can be the exam itself.)
         if let e = exam, next == nil || (!fresh && next?.id == e.id) { return .exam(e) }
@@ -135,8 +166,6 @@ struct SBWModel {
         if open.contains(where: { $0.late == true }) { return .overdue }
         return .day
     }
-    var accent: Color { SBWColor.hex(data?.theme?.accent, SBWColor.blue) }
-    var late: Color { SBWColor.hex(data?.theme?.late, SBWColor.red) }
     // the first thing due on a coming day, for "nothing left today" states
     var upcoming: (SBWDay, SBWDayItem)? {
         for d in week { if let i = d.items.first { return (d, i) } }
@@ -190,14 +219,21 @@ enum SBWFormat {
 }
 
 enum SBWColor {
-    static let blue = Color(red: 0.17, green: 0.33, blue: 0.84)
-    static let red = Color(red: 0.78, green: 0.21, blue: 0.18)
-    static let orange = Color(red: 0.82, green: 0.42, blue: 0.18)
-    static let green = Color(red: 0.12, green: 0.54, blue: 0.36)
-    static let tomato = Color(red: 0.79, green: 0.35, blue: 0.26)
-    static func hex(_ s: String?, _ fallback: Color) -> Color {
-        guard let s = s, s.count == 7, s.hasPrefix("#"), let v = UInt64(s.dropFirst(), radix: 16) else { return fallback }
-        return Color(red: Double((v >> 16) & 0xFF) / 255, green: Double((v >> 8) & 0xFF) / 255, blue: Double(v & 0xFF) / 255)
+    // "#3CC794" -> 0x3CC794
+    static func value(_ s: String?) -> UInt32? {
+        guard let s = s, s.count == 7, s.hasPrefix("#") else { return nil }
+        return UInt32(s.dropFirst(), radix: 16)
+    }
+    static func parts(_ v: UInt32) -> [Double] { [16, 8, 0].map { Double((v >> $0) & 0xFF) / 255 } }
+    static func rgb(_ v: UInt32) -> Color { let c = parts(v); return Color(red: c[0], green: c[1], blue: c[2]) }
+    // how far apart two colours are to the eye (WCAG contrast: 1 is the same, 3 is enough for shapes)
+    static func contrast(_ a: [Double], _ b: [Double]) -> Double {
+        func light(_ c: [Double]) -> Double {
+            let l = c.map { $0 <= 0.03928 ? $0 / 12.92 : pow(($0 + 0.055) / 1.055, 2.4) }
+            return 0.2126 * l[0] + 0.7152 * l[1] + 0.0722 * l[2]
+        }
+        let x = light(a), y = light(b)
+        return (max(x, y) + 0.05) / (min(x, y) + 0.05)
     }
 }
 
@@ -227,6 +263,57 @@ struct SBWCheckOffIntent: AppIntent {
     }
 }
 
+// MARK: - The look: Deep Blue Rings
+
+// Studyboard's deep blue with progress rings (the Focus timer card's colours): leaf green is done, tomato is go, pink is an exam.
+// Light mode is the same in deep-blue type on pale blue. On a tinted or clear Home Screen iOS drops the colours and the background
+// and keeps only how solid each part is, so buttons are drawn as a see-through shape with solid text there.
+struct SBWLook: Equatable {
+    var dark = true
+    var tinted = false
+
+    private static let deepBlue: UInt32 = 0x13235A, paleBlue: UInt32 = 0xE6ECF8
+    private func pick(_ d: UInt32, _ l: UInt32) -> Color { SBWColor.rgb(dark ? d : l) }
+
+    var bg: Color { pick(Self.deepBlue, Self.paleBlue) }
+    var ink: Color { pick(0xFFFFFF, 0x13235A) }
+    var soft: Color { pick(0xC9D6F5, 0x33467A) }
+    var muted: Color { pick(0x9DB8FF, 0x4C5F94) }
+    var track: Color { ink.opacity(dark ? 0.14 : 0.12) }
+    var card: Color { ink.opacity(dark ? 0.08 : 0.06) }
+    var done: Color { pick(0x3CC794, 0x1F9A63) }
+    var go: Color { pick(0xFF6B55, 0xCF3F29) }
+    var late: Color { pick(0xFF9A8A, 0xC8352E) }
+    var exam: Color { pick(0xFF9AAE, 0xB8345A) }
+    var onFill: Color { pick(0x071433, 0xFFFFFF) }      // text on a go or exam button
+
+    // A course's colour as picked in the app, made lighter (or darker) until it stands out from the background
+    func course(_ hex: String?) -> Color {
+        var c = SBWColor.parts(SBWColor.value(hex) ?? 0x8A94A6)
+        let bg = SBWColor.parts(dark ? Self.deepBlue : Self.paleBlue), to = SBWColor.parts(dark ? 0xFFFFFF : 0x13235A)
+        for _ in 0..<12 where SBWColor.contrast(c, bg) < 3.2 {
+            c = zip(c, to).map { $0 + ($1 - $0) * 0.12 }
+        }
+        return Color(red: c[0], green: c[1], blue: c[2])
+    }
+}
+
+private struct SBWLookKey: EnvironmentKey { static let defaultValue = SBWLook() }
+extension EnvironmentValues {
+    fileprivate var sbwLook: SBWLook {
+        get { self[SBWLookKey.self] }
+        set { self[SBWLookKey.self] = newValue }
+    }
+}
+
+// The app's typeface, for titles and numbers. The Focus timer's setup puts the file in this extension (scripts/ios-focus-fonts.js);
+// without it the system's is used
+private enum SBWFont {
+    static func title(_ size: CGFloat) -> Font {
+        UIFont(name: "Lexend-SemiBold", size: size) != nil ? .custom("Lexend-SemiBold", fixedSize: size) : .system(size: size, weight: .bold)
+    }
+}
+
 // MARK: - Small pieces
 
 private extension View {
@@ -240,26 +327,143 @@ private extension View {
 }
 
 private struct SBWLabel: View {
+    @Environment(\.sbwLook) private var look
     let text: String
-    var color: Color = .secondary
+    var color: Color? = nil
     var body: some View {
-        Text(text.uppercased()).font(.system(size: 11, weight: .bold)).tracking(0.6).foregroundStyle(color).lineLimit(1)
+        Text(text.uppercased()).font(.system(size: 10.5, weight: .bold)).tracking(0.9).foregroundStyle(color ?? look.muted).lineLimit(1)
+    }
+}
+
+// How much is done, as a ring. What's in the middle is up to the caller
+private struct SBWRing<Middle: View>: View {
+    @Environment(\.sbwLook) private var look
+    let value: Double
+    let color: Color
+    let size: CGFloat
+    let width: CGFloat
+    @ViewBuilder var middle: Middle
+    var body: some View {
+        ZStack {
+            Circle().strokeBorder(look.track, lineWidth: width)
+            Circle().trim(from: 0, to: CGFloat(min(1, max(0, value))))
+                .stroke(color, style: StrokeStyle(lineWidth: width, lineCap: .round))
+                .rotationEffect(.degrees(-90))
+                .padding(width / 2)
+                .widgetAccentable()
+            middle
+        }
+        .frame(width: size, height: size)
+    }
+}
+
+// Today's ring: how much of the list is done
+private struct SBWDayRing<Middle: View>: View {
+    @Environment(\.sbwLook) private var look
+    let m: SBWModel
+    let size: CGFloat
+    let width: CGFloat
+    @ViewBuilder var middle: Middle
+    var body: some View {
+        SBWRing(value: m.total > 0 ? Double(m.doneCount) / Double(m.total) : 0, color: look.done, size: size, width: width) { middle }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel("\(m.doneCount) of \(m.total) done")
+    }
+}
+
+// Everything done: a full ring with a tick in it
+private struct SBWDoneRing: View {
+    @Environment(\.sbwLook) private var look
+    let size: CGFloat
+    var body: some View {
+        SBWRing(value: 1, color: look.done, size: size, width: size * 0.1) {
+            Image(systemName: "checkmark").font(.system(size: size * 0.36, weight: .bold)).foregroundStyle(look.done).widgetAccentable()
+        }
+        .accessibilityHidden(true)
+    }
+}
+
+// The exam's ring: how ready you are, around how long there is
+private struct SBWExamRing: View {
+    @Environment(\.sbwLook) private var look
+    let e: SBWExam
+    let size: CGFloat
+    var body: some View {
+        let days = e.days ?? 0
+        SBWRing(value: Double(e.ready ?? 0) / 100, color: look.exam, size: size, width: size * 0.09) {
+            VStack(spacing: 1) {
+                Text(days == 0 ? "Today" : "\(days)d").font(SBWFont.title(days == 0 ? size * 0.2 : size * 0.29)).foregroundStyle(look.ink)
+                if let r = e.ready { Text("\(r)% ready").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(look.soft) }
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Exam " + SBWExamLine.when(e) + (e.ready.map { ", \($0)% ready" } ?? ""))
+    }
+}
+
+private struct SBWPill: View {
+    @Environment(\.sbwLook) private var look
+    let text: String
+    var icon: String? = nil
+    var color: Color? = nil
+    var body: some View {
+        HStack(spacing: 5) {
+            if let icon = icon { Image(systemName: icon).font(.system(size: 9.5, weight: .bold)) }
+            Text(text).font(.system(size: 12, weight: .bold)).lineLimit(1).minimumScaleFactor(0.8)
+        }
+        .foregroundStyle(look.tinted ? Color.white : look.onFill)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .background(Capsule().fill(look.tinted ? Color.white.opacity(0.22) : (color ?? look.go)))
+        .contentShape(Capsule())
+        .widgetAccentable()
+    }
+}
+
+// Start Focus on the next task. The small size can't hold a link, so there it's a button (iOS 17+) that opens the app and starts it
+private struct SBWFocusButton: View {
+    let next: SBWNext
+    var small = false
+    var body: some View {
+        if !small {
+            Link(destination: SBWLink.focus(next.id)) { SBWPill(text: "Start Focus", icon: "play.fill") }
+        } else if #available(iOSApplicationExtension 17.0, *) {
+            Button(intent: SBWStartFocusIntent(taskID: next.id)) { SBWPill(text: "Start Focus", icon: "play.fill") }.buttonStyle(.plain)
+        }
+    }
+}
+
+// The course and when it's due, after a dot in the course's colour
+private struct SBWMeta: View {
+    @Environment(\.sbwLook) private var look
+    let color: String?
+    let parts: [String?]
+    var late = false
+    var body: some View {
+        let text = parts.compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")
+        if !text.isEmpty {
+            HStack(spacing: 5) {
+                Circle().fill(late ? look.late : look.course(color)).frame(width: 7, height: 7)
+                Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(late ? look.late : look.soft).lineLimit(1)
+            }
+        }
     }
 }
 
 private struct SBWCircle: View {
+    @Environment(\.sbwLook) private var look
     let task: SBWTask
     var body: some View {
-        let c = SBWColor.hex(task.color, .gray)
         let ring = ZStack {
             if task.done == true {
-                Circle().fill(SBWColor.green)
-                Image(systemName: "checkmark").font(.system(size: 10, weight: .heavy)).foregroundStyle(.white)
+                Circle().fill(look.tinted ? Color.white.opacity(0.22) : look.done)
+                Image(systemName: "checkmark").font(.system(size: 9, weight: .heavy)).foregroundStyle(look.tinted ? Color.white : look.onFill)
             } else {
-                Circle().strokeBorder(c, lineWidth: 2)
+                // filled with the background, so the line down the large size's list passes behind it
+                if !look.tinted { Circle().fill(look.bg) }
+                Circle().strokeBorder(look.course(task.color), lineWidth: 2)
             }
         }
-        .frame(width: 20, height: 20)
+        .frame(width: 18, height: 18)
         .widgetAccentable()
         if #available(iOSApplicationExtension 17.0, *) {
             if task.done != true {
@@ -276,188 +480,134 @@ private struct SBWCircle: View {
 }
 
 private struct SBWRow: View {
+    @Environment(\.sbwLook) private var look
+    let m: SBWModel
     let task: SBWTask
-    let today: String
-    var showMeta = true
+    var size: CGFloat = 13
     var body: some View {
-        HStack(spacing: 10) {
+        let done = task.done == true, late = !done && task.late == true
+        HStack(spacing: 9) {
             SBWCircle(task: task)
             Link(destination: SBWLink.task(task.id)) {
                 HStack(spacing: 6) {
-                    Text(task.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
-                        .strikethrough(task.done == true).foregroundStyle(task.done == true ? Color.secondary : Color.primary)
+                    Text(task.title).font(.system(size: size, weight: .semibold)).lineLimit(1).privacySensitive()
+                        .strikethrough(done).foregroundStyle(done ? look.muted : look.ink)
                     Spacer(minLength: 4)
-                    if showMeta {
-                        let late = task.done != true && task.late == true
-                        Text(late ? "Late" : (task.course ?? "")).font(.system(size: 12, weight: late ? .bold : .regular))
-                            .foregroundStyle(late ? SBWColor.red : Color.secondary).lineLimit(1)
-                    }
+                    Text(late ? "Late" : done ? "Done" : m.side(task)).font(.system(size: size - 1.5, weight: late ? .bold : .medium)).monospacedDigit()
+                        .foregroundStyle(late ? look.late : look.muted).lineLimit(1)
                 }
             }
         }
     }
 }
 
-private struct SBWFocusButton: View {
-    let next: SBWNext
-    let accent: Color
+// The exam on one line: under Do This Next, or as a row. The days come first, so a long title can't push them off the end
+private struct SBWExamLine: View {
+    @Environment(\.sbwLook) private var look
+    let e: SBWExam
+    let next: SBWNext?
+    static func when(_ e: SBWExam) -> String { e.days == 0 ? "today" : e.days == 1 ? "tomorrow" : "in \(e.days ?? 0) days" }
     var body: some View {
-        Link(destination: SBWLink.focus(next.id)) {
-            HStack(spacing: 6) {
-                Image(systemName: "play.fill").font(.system(size: 11, weight: .bold))
-                Text("Start a \(next.mins ?? 25)m Focus").font(.system(size: 13, weight: .semibold)).lineLimit(1).minimumScaleFactor(0.8)
-            }
-            .padding(.horizontal, 12).padding(.vertical, 8)
-            .background(Capsule().fill(accent))
-            .foregroundStyle(.white)
+        // (when studying for the exam is the next task, its title is already there)
+        let rest = next?.id == e.id ? e.ready.map { "\($0)% ready" } : e.title
+        HStack(spacing: 5) {
+            Image(systemName: "graduationcap.fill").font(.system(size: 9.5, weight: .bold)).widgetAccentable()
+            Text("Exam " + Self.when(e)).font(.system(size: 11, weight: .bold)).lineLimit(1).layoutPriority(1)
+            if let rest = rest { Text(rest).font(.system(size: 11, weight: .semibold)).foregroundStyle(look.soft).lineLimit(1).privacySensitive() }
         }
-        .widgetAccentable()
-    }
-}
-
-private struct SBWTimer: View {
-    let f: SBWFocus
-    var size: CGFloat
-    var body: some View {
-        Group {
-            if f.running {
-                Text(Date(timeIntervalSince1970: f.endsAt / 1000), style: .timer)
-            } else {
-                Text(String(format: "%d:%02d", f.left / 60, f.left % 60))
-            }
-        }
-        .font(.system(size: size, weight: .bold, design: .rounded)).monospacedDigit()
+        .foregroundStyle(look.exam)
     }
 }
 
 // MARK: - Today: small (Do This Next)
 
 private struct SBWSmall: View {
+    @Environment(\.sbwLook) private var look
     let m: SBWModel
     var body: some View {
         switch m.mode {
         case .setup:
             SBWPrompt(title: "Your day will show up here", sub: "Open Studyboard to start.")
-        case .focus(let f):
-            VStack(alignment: .leading, spacing: 4) {
-                SBWLabel(text: f.mode == "focus" ? "Focus" : "Break", color: SBWColor.tomato)
-                SBWTimer(f: f, size: 34)
-                Text(f.running ? "left" : "paused").font(.caption).foregroundStyle(.secondary)
-                Spacer(minLength: 0)
-                if let t = f.task, !t.isEmpty { Text(t).font(.system(size: 14, weight: .semibold)).lineLimit(2).privacySensitive() }
-            }.frame(maxWidth: .infinity, alignment: .leading)
         case .exam(let e):
-            SBWExamSmall(e: e, accent: m.accent)
+            VStack(spacing: 0) {
+                SBWLabel(text: e.title, color: look.exam).privacySensitive().frame(maxWidth: .infinity, alignment: .leading)
+                Spacer(minLength: 4)
+                SBWExamRing(e: e, size: 82)
+                Spacer(minLength: 4)
+                Text("Study for It").font(.system(size: 12, weight: .bold)).foregroundStyle(look.exam).widgetAccentable()
+            }
         case .allDone:
-            SBWAllDone(m: m, compact: true)
+            VStack(spacing: 0) {
+                SBWDoneRing(size: 60)
+                Text(m.left == 0 ? "All done today!" : "\(m.left) more to do").font(SBWFont.title(15)).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.8).padding(.top, 10)
+                if let u = m.upcoming { SBWNextUp(u: u, lines: 2).multilineTextAlignment(.center).padding(.top, 4) }
+            }.frame(maxWidth: .infinity, maxHeight: .infinity)
         case .dayOff, .nothing:
-            SBWFree(m: m, compact: true)
+            SBWFree(m: m)
         case .overdue, .day:
             if let n = m.next {
-                VStack(alignment: .leading, spacing: 6) {
-                    SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""), color: SBWColor.orange)
-                    Text(n.title).font(.system(size: 17, weight: .bold)).lineLimit(m.exam == nil ? 3 : 2).privacySensitive()
-                    if m.exam == nil, let c = n.course, !c.isEmpty {
-                        Text(c).font(.system(size: 11, weight: .bold)).padding(.horizontal, 7).padding(.vertical, 3)
-                            .background(Capsule().fill(SBWColor.hex(n.color, .gray).opacity(0.18)))
-                            .foregroundStyle(SBWColor.hex(n.color, .gray))
+                let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
+                VStack(alignment: .leading, spacing: 0) {
+                    HStack(alignment: .top, spacing: 4) {
+                        VStack(alignment: .leading, spacing: 3) {
+                            SBWLabel(text: "Do this next").minimumScaleFactor(0.8)
+                            if let mins = n.mins { Text(SBWFormat.mins(mins)).font(.system(size: 12, weight: .bold)).foregroundStyle(look.ink) }
+                        }
+                        Spacer(minLength: 0)
+                        SBWDayRing(m: m, size: 30, width: 4.5) { Text("\(m.left)").font(SBWFont.title(11)).foregroundStyle(look.ink) }
                     }
-                    Spacer(minLength: 0)
-                    let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
+                    Text(n.title).font(SBWFont.title(15.5)).foregroundStyle(look.ink).lineLimit(2).minimumScaleFactor(0.85).privacySensitive().padding(.top, 5)
+                    Spacer(minLength: 2)
                     // (when studying for the exam is the next task, the exam's own line says when it is)
-                    if !line.isEmpty && n.id != m.exam?.id { Text(line).font(.caption).foregroundStyle(line == "Overdue" ? SBWColor.red : Color.secondary).lineLimit(1) }
-                    if let e = m.exam {
-                        Divider()
-                        SBWExamLine(e: e, next: n, accent: m.accent)
-                    }
+                    SBWMeta(color: n.color, parts: [n.course, n.id == m.exam?.id ? nil : line], late: line == "Overdue")
+                    if let e = m.exam { SBWExamLine(e: e, next: n).padding(.top, 5) }
+                    else { SBWFocusButton(next: n, small: true).padding(.top, 7) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             } else {
-                SBWFree(m: m, compact: true)
-            }
-        }
-    }
-}
-
-private struct SBWExamSmall: View {
-    let e: SBWExam
-    let accent: Color
-    var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            SBWLabel(text: "Exam Mode", color: accent)
-            Text(e.title).font(.system(size: 14, weight: .semibold)).lineLimit(2).privacySensitive()
-            HStack(alignment: .firstTextBaseline, spacing: 4) {
-                Text("\(e.days ?? 0)").font(.system(size: 40, weight: .bold, design: .rounded))
-                Text((e.days ?? 0) == 1 ? "day" : (e.days ?? 0) == 0 ? "today" : "days").font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-            if let r = e.ready {
-                Text("Ready \(r)%").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                ProgressView(value: Double(r), total: 100).tint(accent)
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading)
-    }
-}
-
-// The exam under (or beside) Do This Next. The days come first, so a long title can't push them off the end
-private struct SBWExamLine: View {
-    let e: SBWExam
-    let next: SBWNext?
-    let accent: Color
-    static func when(_ e: SBWExam) -> String { e.days == 0 ? "today" : e.days == 1 ? "tomorrow" : "in \(e.days ?? 0) days" }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 1) {
-            SBWLabel(text: "Exam " + Self.when(e), color: accent).minimumScaleFactor(0.8)
-            // studying for the exam is the next task: its title is already there
-            if next?.id != e.id {
-                Text(e.title).font(.system(size: 12, weight: .semibold)).lineLimit(1).privacySensitive()
-            } else if let r = e.ready {
-                Text("Ready \(r)%").font(.system(size: 12, weight: .semibold)).foregroundStyle(.secondary)
+                SBWFree(m: m)
             }
         }
     }
 }
 
 private struct SBWPrompt: View {
+    @Environment(\.sbwLook) private var look
     let title: String
     let sub: String
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: "graduationcap.fill").font(.title2).foregroundStyle(SBWColor.blue).widgetAccentable()
+        VStack(alignment: .leading, spacing: 5) {
+            Image(systemName: "graduationcap.fill").font(.title2).foregroundStyle(look.done).widgetAccentable()
             Spacer(minLength: 0)
-            Text(title).font(.system(size: 15, weight: .bold)).lineLimit(3)
-            Text(sub).font(.caption).foregroundStyle(.secondary).lineLimit(2)
+            Text(title).font(SBWFont.title(15)).foregroundStyle(look.ink).lineLimit(3)
+            Text(sub).font(.caption).foregroundStyle(look.soft).lineLimit(2)
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-private struct SBWAllDone: View {
-    let m: SBWModel
-    var compact: Bool
+// "Tuesday: Problem Set 9", when there's nothing left today
+private struct SBWNextUp: View {
+    @Environment(\.sbwLook) private var look
+    let u: (SBWDay, SBWDayItem)
+    var lines = 1
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Image(systemName: "checkmark.circle.fill").font(.system(size: compact ? 26 : 30)).foregroundStyle(SBWColor.green).widgetAccentable()
-            SBWLabel(text: "\(m.doneCount) of \(m.tasks.count) done", color: SBWColor.green)
-            Text("Today's plan is done!").font(.system(size: compact ? 16 : 18, weight: .bold)).lineLimit(2)
-            Spacer(minLength: 0)
-            if let u = m.upcoming {
-                Text("\(SBWFormat.weekday(u.0.date, short: false)): \(u.1.title)").font(.caption).foregroundStyle(.secondary).lineLimit(2).privacySensitive()
-            }
-        }.frame(maxWidth: .infinity, alignment: .leading)
+        Text("\(SBWFormat.weekday(u.0.date, short: false)): \(u.1.title)").font(.system(size: 11, weight: .semibold)).foregroundStyle(look.muted).lineLimit(lines).privacySensitive()
     }
 }
 
 private struct SBWFree: View {
+    @Environment(\.sbwLook) private var look
     let m: SBWModel
-    var compact: Bool
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            SBWLabel(text: SBWFormat.weekday(m.todayKey, short: false))
-            Text(m.dayOff ? "Day Off" : "Nothing planned").font(.system(size: compact ? 20 : 22, weight: .bold))
-            Text(m.dayOff ? "No study time today. Enjoy it." : "A free day so far.").font(.caption).foregroundStyle(.secondary).lineLimit(2)
-            Spacer(minLength: 0)
-            if let u = m.upcoming {
-                Text("\(SBWFormat.weekday(u.0.date, short: false)): \(u.1.title)").font(.caption.weight(.medium)).lineLimit(2).privacySensitive()
+        VStack(alignment: .leading, spacing: 4) {
+            HStack(alignment: .top) {
+                SBWLabel(text: SBWFormat.weekday(m.todayKey, short: false))
+                Spacer(minLength: 0)
+                Image(systemName: m.dayOff ? "sun.max.fill" : "checkmark.circle.fill").font(.system(size: 24)).foregroundStyle(m.dayOff ? look.go : look.done).widgetAccentable()
             }
+            Text(m.dayOff ? "Day Off" : "Nothing planned").font(SBWFont.title(18)).foregroundStyle(look.ink).lineLimit(2)
+            Text(m.dayOff ? "No study time today. Enjoy it." : "A free day so far.").font(.system(size: 12, weight: .medium)).foregroundStyle(look.soft).lineLimit(2)
+            Spacer(minLength: 0)
+            if let u = m.upcoming { SBWNextUp(u: u, lines: 2) }
         }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
@@ -465,207 +615,239 @@ private struct SBWFree: View {
 // MARK: - Today: medium
 
 private struct SBWMedium: View {
+    @Environment(\.sbwLook) private var look
     let m: SBWModel
     var body: some View {
         switch m.mode {
         case .setup:
             HStack(spacing: 14) {
-                Image(systemName: "graduationcap.fill").font(.system(size: 34)).foregroundStyle(m.accent).widgetAccentable()
+                Image(systemName: "graduationcap.fill").font(.system(size: 34)).foregroundStyle(look.done).widgetAccentable()
                 VStack(alignment: .leading, spacing: 6) {
-                    Text("Your day will show up here").font(.system(size: 16, weight: .bold))
-                    Text("Add a task or connect your school site to start.").font(.caption).foregroundStyle(.secondary)
-                    Link(destination: SBWLink.add) {
-                        Text("Add a Task").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(Capsule().fill(m.accent)).foregroundStyle(.white)
-                    }
+                    Text("Your day will show up here").font(SBWFont.title(16)).foregroundStyle(look.ink)
+                    Text("Add a task or connect your school site to start.").font(.caption).foregroundStyle(look.soft)
+                    Link(destination: SBWLink.add) { SBWPill(text: "Add a Task", icon: "plus") }
                 }
                 Spacer(minLength: 0)
-            }
-        case .focus(let f):
-            HStack(alignment: .center, spacing: 16) {
-                VStack(alignment: .leading, spacing: 4) {
-                    SBWLabel(text: (f.mode == "focus" ? "Focus" : "Break") + ((f.task ?? "").isEmpty ? "" : " · " + (f.task ?? "")), color: SBWColor.tomato)
-                    SBWTimer(f: f, size: 44)
-                    Text(f.running ? "left in this session" : "paused").font(.caption).foregroundStyle(.secondary)
-                }
-                Spacer(minLength: 0)
-                Link(destination: URL(string: "studyboard://action/focus")!) {
-                    Text("Open Timer").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 8)
-                        .background(Capsule().fill(SBWColor.tomato)).foregroundStyle(.white)
-                }
             }
         case .exam(let e):
-            HStack(spacing: 14) {
-                VStack(alignment: .leading, spacing: 4) {
-                    SBWLabel(text: "Exam Mode", color: m.accent)
-                    Text(e.title).font(.system(size: 16, weight: .bold)).lineLimit(2).privacySensitive()
-                    HStack(alignment: .firstTextBaseline, spacing: 4) {
-                        Text("\(e.days ?? 0)").font(.system(size: 34, weight: .bold, design: .rounded))
-                        Text((e.days ?? 0) == 1 ? "day" : (e.days ?? 0) == 0 ? "today" : "days").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary)
-                    }
+            HStack(spacing: 16) {
+                SBWExamRing(e: e, size: 96)
+                VStack(alignment: .leading, spacing: 5) {
+                    SBWLabel(text: "Exam " + SBWExamLine.when(e), color: look.exam)
+                    Text(e.title).font(SBWFont.title(16)).foregroundStyle(look.ink).lineLimit(2).privacySensitive()
+                    SBWMeta(color: e.color, parts: [e.course, e.time.flatMap { SBWFormat.time($0) }])
                     Spacer(minLength: 0)
-                    Link(destination: SBWLink.task(e.id)) {
-                        Text("Study for It").font(.system(size: 13, weight: .semibold)).padding(.horizontal, 12).padding(.vertical, 7)
-                            .background(Capsule().fill(m.accent)).foregroundStyle(.white)
-                    }.widgetAccentable()
-                }
-                Divider()
-                VStack(alignment: .leading, spacing: 6) {
-                    if let r = e.ready {
-                        SBWLabel(text: "Ready")
-                        Text("\(r)%").font(.system(size: 22, weight: .bold, design: .rounded))
-                        ProgressView(value: Double(r), total: 100).tint(m.accent)
+                    if let a = m.open.first(where: { $0.id != e.id }) {
+                        Text("Also due: \(a.title)").font(.system(size: 11, weight: .semibold)).foregroundStyle(look.muted).lineLimit(1).privacySensitive()
                     }
-                    Spacer(minLength: 0)
-                    let also = m.open.filter { $0.id != e.id }
-                    if let a = also.first {
-                        SBWLabel(text: "Also due")
-                        Text(a.title).font(.caption).lineLimit(2).privacySensitive()
-                    }
-                }.frame(width: 120, alignment: .leading)
+                    Link(destination: SBWLink.task(e.id)) { SBWPill(text: "Study for It", color: look.exam) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
             }
         case .allDone:
-            SBWAllDone(m: m, compact: false)
+            HStack(spacing: 18) {
+                SBWDoneRing(size: 88)
+                VStack(alignment: .leading, spacing: 5) {
+                    SBWLabel(text: "\(m.doneCount) of \(m.total) done", color: look.done)
+                    Text(m.left == 0 ? "All done today!" : "\(m.left) more to do today").font(SBWFont.title(18)).foregroundStyle(look.ink).lineLimit(2)
+                    if let u = m.upcoming { SBWNextUp(u: u, lines: 2) }
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            }.frame(maxHeight: .infinity)
         case .dayOff, .nothing:
-            SBWFree(m: m, compact: false)
+            SBWFree(m: m)
         case .overdue, .day:
-            if let e = m.exam, let n = m.next { SBWMediumExam(m: m, e: e, n: n) }
-            else { SBWList(m: m, rows: 3, header: true) }
+            if let n = m.next {
+                HStack(spacing: 16) {
+                    VStack(spacing: 8) {
+                        SBWDayRing(m: m, size: 84, width: 8) {
+                            VStack(spacing: 2) {
+                                (Text("\(m.doneCount)").foregroundColor(look.ink) + Text("/\(m.total)").foregroundColor(look.muted)).font(SBWFont.title(20)).lineLimit(1).minimumScaleFactor(0.7)
+                                Text("DONE").font(.system(size: 9, weight: .bold)).tracking(0.8).foregroundStyle(look.muted)
+                            }.padding(.horizontal, 12)
+                        }
+                        SBWFocusButton(next: n)
+                    }.frame(width: 104)
+                    SBWNextAndRows(m: m, n: n)
+                }
+            } else {
+                SBWFree(m: m)
+            }
         }
     }
 }
 
-// An exam within 3 days: Do This Next with Start Focus, and the exam beside it
-private struct SBWMediumExam: View {
+// Do This Next, then what comes after it: two more tasks, or one and the exam when that's within 3 days
+private struct SBWNextAndRows: View {
+    @Environment(\.sbwLook) private var look
     let m: SBWModel
-    let e: SBWExam
     let n: SBWNext
     var body: some View {
-        let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
-        HStack(spacing: 14) {
-            VStack(alignment: .leading, spacing: 4) {
-                SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""), color: SBWColor.orange)
-                Link(destination: SBWLink.task(n.id)) {
-                    Text(n.title).font(.system(size: 16, weight: .bold)).lineLimit(2).privacySensitive()
-                }
-                Text([n.course ?? "", line].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption)
-                    .foregroundStyle(line == "Overdue" ? SBWColor.red : Color.secondary).lineLimit(1)
+        let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey), late = m.open.filter { $0.late == true }.count
+        let after = Array(m.after(n).prefix(m.exam == nil ? 2 : 1))
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 6) {
+                SBWLabel(text: "Next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""))
                 Spacer(minLength: 0)
-                SBWFocusButton(next: n, accent: m.accent)
-            }.frame(maxWidth: .infinity, alignment: .leading)
-            Divider()
-            Link(destination: SBWLink.task(e.id)) {
-                VStack(alignment: .leading, spacing: 4) {
-                    SBWExamLine(e: e, next: nil, accent: m.accent)
-                    Spacer(minLength: 0)
-                    if let r = e.ready {
-                        Text("Ready \(r)%").font(.caption.weight(.semibold)).foregroundStyle(.secondary)
-                        ProgressView(value: Double(r), total: 100).tint(m.accent)
-                    }
-                }.frame(width: 112, alignment: .leading)
+                if late > 0 { SBWLabel(text: "\(late) overdue", color: look.late) }
             }
-        }
+            HStack(alignment: .top, spacing: 8) {
+                if let t = m.open.first(where: { $0.id == n.id }) { SBWCircle(task: t).padding(.top, 1) }
+                Link(destination: SBWLink.task(n.id)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(n.title).font(SBWFont.title(15)).foregroundStyle(look.ink).lineLimit(2).minimumScaleFactor(0.9).privacySensitive()
+                        SBWMeta(color: n.color, parts: [n.course, n.id == m.exam?.id ? nil : line], late: line == "Overdue")
+                    }
+                }
+            }.padding(.top, 5)
+            Spacer(minLength: 3)
+            if !after.isEmpty || m.exam != nil {
+                Rectangle().fill(look.track).frame(height: 1)
+                VStack(alignment: .leading, spacing: 4) {
+                    ForEach(after) { t in SBWRow(m: m, task: t, size: 12) }
+                    if let e = m.exam { Link(destination: SBWLink.task(e.id)) { SBWExamLine(e: e, next: n) } }
+                }.padding(.top, 6)
+            } else if !m.fresh {
+                SBWPlanHint()
+            }
+        }.frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
-// The list with a header: today's progress, or how much is overdue
-private struct SBWList: View {
-    let m: SBWModel
-    let rows: Int
-    var header: Bool
-    var body: some View {
-        let late = m.open.filter { $0.late == true }
-        let shown = Array((late + m.open.filter { $0.late != true } + m.tasks.filter { $0.done == true }).prefix(rows))
-        VStack(alignment: .leading, spacing: 0) {
-            if header {
-                HStack {
-                    if !late.isEmpty { SBWLabel(text: "\(late.count) overdue", color: m.late) }
-                    else { SBWLabel(text: m.fresh ? "Today's plan" : "Due today") }
-                    Spacer()
-                    SBWLabel(text: late.isEmpty ? "\(m.doneCount) of \(m.tasks.count) done" : "\(m.open.count - late.count) more today")
-                }.padding(.bottom, 6)
-            }
-            ForEach(shown) { t in
-                Divider()
-                SBWRow(task: t, today: m.todayKey).padding(.vertical, 6)
-            }
-            if !m.fresh {
-                Spacer(minLength: 0)
-                Text("Open Studyboard to plan today").font(.caption2).foregroundStyle(.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-    }
+private struct SBWPlanHint: View {
+    @Environment(\.sbwLook) private var look
+    var body: some View { Text("Open Studyboard to plan today").font(.system(size: 11, weight: .medium)).foregroundStyle(look.muted).lineLimit(1) }
 }
 
 // MARK: - Today: large
 
 private struct SBWLarge: View {
+    @Environment(\.sbwLook) private var look
     let m: SBWModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(m.fresh ? (m.data?.dateLabel ?? "Today") : SBWFormat.weekday(m.todayKey, short: false)).font(.system(size: 17, weight: .bold)).lineLimit(1)
-                Spacer()
-                if !m.tasks.isEmpty { SBWLabel(text: "\(m.doneCount) of \(m.tasks.count) done") }
+        VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 12) {
+                SBWDayRing(m: m, size: 46, width: 6) { EmptyView() }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(m.fresh ? (m.data?.dateLabel ?? "Today") : SBWFormat.weekday(m.todayKey, short: false)).font(SBWFont.title(18)).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.75)
+                    Text(sub).font(.system(size: 12, weight: .semibold)).foregroundStyle(look.muted).lineLimit(1)
+                }
+                Spacer(minLength: 0)
             }
             switch m.mode {
-            case .focus, .exam:
-                SBWMedium(m: m).frame(height: 120)
-                Divider()
-                SBWList(m: m, rows: 4, header: false)
-            case .setup, .allDone, .dayOff, .nothing:
-                SBWMedium(m: m).frame(maxHeight: 150)
+            case .setup, .exam, .allDone, .dayOff, .nothing:
+                SBWMedium(m: m).frame(maxHeight: 132)
+                Rectangle().fill(look.track).frame(height: 1)
+                SBWWeekList(m: m, days: 4)
                 Spacer(minLength: 0)
-                SBWWeekList(m: m, days: 3)
             case .overdue, .day:
-                if let e = m.exam {
-                    Link(destination: SBWLink.task(e.id)) {
-                        HStack(spacing: 8) {
-                            SBWExamLine(e: e, next: nil, accent: m.accent)
-                            Spacer(minLength: 4)
-                            if let r = e.ready { Text("Ready \(r)%").font(.caption.weight(.semibold)).foregroundStyle(.secondary) }
-                        }
-                    }
+                // (at its full height, so a long title isn't the part that gets cut when it's tight)
+                if let n = m.next { SBWNextCard(m: m, n: n).fixedSize(horizontal: false, vertical: true) }
+                // as many rows as this phone has room for
+                let rows = m.next.map { m.after($0) + m.tasks.filter { $0.done == true } } ?? m.tasks
+                ViewThatFits(in: .vertical) {
+                    SBWTimeline(m: m, tasks: Array(rows.prefix(5)))
+                    SBWTimeline(m: m, tasks: Array(rows.prefix(4)))
+                    SBWTimeline(m: m, tasks: Array(rows.prefix(3)))
+                    SBWTimeline(m: m, tasks: Array(rows.prefix(2)))
+                    SBWTimeline(m: m, tasks: Array(rows.prefix(1)))
                 }
-                if let n = m.next, m.fresh {
-                    VStack(alignment: .leading, spacing: 6) {
-                        SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""), color: SBWColor.orange)
-                        Link(destination: SBWLink.task(n.id)) {
-                            Text(n.title).font(.system(size: 18, weight: .bold)).lineLimit(2).privacySensitive()
-                        }
-                        Text([n.course, n.why].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                        SBWFocusButton(next: n, accent: m.accent)
-                    }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(SBWColor.orange.opacity(0.10)))
+                .frame(maxHeight: .infinity, alignment: .top)
+                if let e = m.examAhead {
+                    SBWExamCard(e: e)
+                } else if !m.fresh {
+                    SBWPlanHint()
+                } else if let c = m.data?.cards, c > 0 {
+                    Label("\(c) \(c == 1 ? "card" : "cards") due", systemImage: "rectangle.on.rectangle").font(.system(size: 12, weight: .semibold)).foregroundStyle(look.muted)
                 }
-                // (the exam at the top takes the room of two rows and the line at the bottom)
-                SBWList(m: m, rows: m.exam == nil ? 5 : 3, header: false)
-                if m.exam == nil { HStack(spacing: 12) {
-                    if let c = m.data?.cards, c > 0 { Label("\(c) cards due", systemImage: "rectangle.on.rectangle").font(.caption) }
-                    if let e = m.data?.exam, let d = e.due.flatMap({ SBWFormat.daysBetween(m.todayKey, $0) }), d >= 0 {
-                        Label("\(e.title) in \(d) \(d == 1 ? "day" : "days")", systemImage: "graduationcap").font(.caption).lineLimit(1).privacySensitive()
-                    }
-                }.foregroundStyle(.secondary) }
             }
+        }
+    }
+    private var sub: String {
+        let late = m.open.filter { $0.late == true }.count
+        return [m.total == 0 ? "Nothing on today's list" : "\(m.doneCount) of \(m.total) done", late > 0 ? "\(late) overdue" : "",
+                m.minsLeft > 0 ? SBWFormat.mins(m.minsLeft) + " left" : ""].filter { !$0.isEmpty }.joined(separator: " · ")
+    }
+}
+
+private struct SBWNextCard: View {
+    @Environment(\.sbwLook) private var look
+    let m: SBWModel
+    let n: SBWNext
+    var body: some View {
+        let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(alignment: .center) {
+                SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""))
+                Spacer(minLength: 4)
+                SBWFocusButton(next: n)
+            }
+            HStack(alignment: .top, spacing: 9) {
+                if let t = m.open.first(where: { $0.id == n.id }) { SBWCircle(task: t).padding(.top, 2) }
+                Link(destination: SBWLink.task(n.id)) {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(n.title).font(SBWFont.title(16)).foregroundStyle(look.ink).lineLimit(2).privacySensitive()
+                        // why it's next, when the app says ("From 5:20 PM"), else when it's due
+                        SBWMeta(color: n.color, parts: [n.course, line == "Overdue" ? line : (n.why ?? "").isEmpty ? line : n.why], late: line == "Overdue")
+                    }
+                }
+            }
+        }
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 14).fill(look.card))
+    }
+}
+
+// The rest of the day, on a line
+private struct SBWTimeline: View {
+    @Environment(\.sbwLook) private var look
+    let m: SBWModel
+    let tasks: [SBWTask]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            ForEach(tasks) { t in SBWRow(m: m, task: t).frame(minHeight: 25, maxHeight: 34) }
+        }
+        .background(alignment: .leading) {
+            if tasks.count > 1 && !look.tinted { Rectangle().fill(look.track).frame(width: 2).padding(.vertical, 14).padding(.leading, 8) }
+        }
+        .padding(.leading, 12)
+    }
+}
+
+private struct SBWExamCard: View {
+    @Environment(\.sbwLook) private var look
+    let e: SBWExam
+    var body: some View {
+        Link(destination: SBWLink.task(e.id)) {
+            HStack(spacing: 11) {
+                SBWRing(value: Double(e.ready ?? 0) / 100, color: look.exam, size: 34, width: 5) {
+                    if e.ready == nil { Image(systemName: "graduationcap.fill").font(.system(size: 12)).foregroundStyle(look.exam) }
+                }
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(e.title).font(.system(size: 13, weight: .bold)).foregroundStyle(look.ink).lineLimit(1).privacySensitive()
+                    Text(["Exam " + SBWExamLine.when(e), e.ready.map { "\($0)% ready" }, e.time.flatMap { SBWFormat.time($0) }].compactMap { $0 }.joined(separator: " · "))
+                        .font(.system(size: 11, weight: .semibold)).foregroundStyle(look.exam).lineLimit(1)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 12).padding(.vertical, 9)
+            .background(RoundedRectangle(cornerRadius: 14).fill(look.card))
         }
     }
 }
 
 // The days after today, one line each
 private struct SBWWeekList: View {
+    @Environment(\.sbwLook) private var look
     let m: SBWModel
     let days: Int
     var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
+        VStack(alignment: .leading, spacing: 9) {
             ForEach(Array(m.week.prefix(days))) { d in
-                Divider()
                 HStack(alignment: .top, spacing: 10) {
-                    Text(SBWFormat.weekday(d.date)).font(.system(size: 12, weight: .bold)).foregroundStyle(.secondary).frame(width: 52, alignment: .leading)
+                    Text(SBWFormat.weekday(d.date)).font(.system(size: 12, weight: .bold)).foregroundStyle(look.muted).frame(width: 54, alignment: .leading)
                     Text(d.off == true ? "Day Off" : d.items.isEmpty ? "Nothing due" : d.items.map { $0.title }.joined(separator: " · "))
-                        .font(.system(size: 13, weight: d.items.isEmpty ? .regular : .semibold)).foregroundStyle(d.items.isEmpty ? Color.secondary : Color.primary).lineLimit(1).privacySensitive()
-                }.padding(.vertical, 6)
+                        .font(.system(size: 13, weight: d.items.isEmpty ? .regular : .semibold)).foregroundStyle(d.items.isEmpty ? look.soft : look.ink).lineLimit(1).privacySensitive()
+                }
             }
         }
     }
@@ -674,40 +856,36 @@ private struct SBWWeekList: View {
 // MARK: - Today: extra large (iPad)
 
 private struct SBWExtraLarge: View {
+    @Environment(\.sbwLook) private var look
     let m: SBWModel
     var body: some View {
         HStack(alignment: .top, spacing: 18) {
             SBWLarge(m: m).frame(maxWidth: .infinity)
-            Divider()
-            VStack(alignment: .leading, spacing: 10) {
-                Text("The Week Ahead").font(.system(size: 17, weight: .bold))
+            VStack(alignment: .leading, spacing: 8) {
+                SBWLabel(text: "The week ahead")
                 ForEach(Array(m.week.prefix(5))) { d in
-                    let heavy = d.items.count >= 3 || d.items.contains { $0.exam == true }
-                    VStack(alignment: .leading, spacing: 4) {
-                        HStack {
-                            Text(SBWFormat.weekday(d.date)).font(.system(size: 12, weight: .bold)).foregroundStyle(heavy ? m.late : Color.secondary)
-                            if heavy { SBWLabel(text: "Heavy", color: m.late) }
-                            Spacer()
-                        }
-                        if d.off == true {
-                            Text("Day Off").font(.caption).foregroundStyle(.secondary)
-                        } else if d.items.isEmpty {
-                            Text("Nothing due").font(.caption).foregroundStyle(.secondary)
-                        } else {
+                    let exam = d.items.contains { $0.exam == true }, heavy = exam || d.items.count + (d.more ?? 0) >= 3
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(SBWFormat.weekday(d.date)).font(.system(size: 12, weight: .bold)).foregroundStyle(heavy ? look.exam : look.muted).frame(width: 54, alignment: .leading)
+                        VStack(alignment: .leading, spacing: 3) {
+                            if d.off == true || d.items.isEmpty {
+                                Text(d.off == true ? "Day Off" : "Nothing due").font(.system(size: 12)).foregroundStyle(look.soft)
+                            }
                             ForEach(d.items.prefix(2)) { i in
                                 Link(destination: SBWLink.task(i.id)) {
                                     HStack(spacing: 6) {
-                                        Circle().fill(SBWColor.hex(i.color, .gray)).frame(width: 7, height: 7)
-                                        Text(i.title).font(.system(size: 13, weight: i.exam == true ? .bold : .medium)).lineLimit(1).privacySensitive()
+                                        Circle().fill(look.course(i.color)).frame(width: 7, height: 7)
+                                        Text(i.title).font(.system(size: 12.5, weight: i.exam == true ? .bold : .medium)).foregroundStyle(look.ink).lineLimit(1).privacySensitive()
                                     }
                                 }
                             }
-                            if d.items.count + (d.more ?? 0) > 2 { Text("+\(d.items.count + (d.more ?? 0) - 2) more").font(.caption2).foregroundStyle(.secondary) }
                         }
+                        Spacer(minLength: 0)
+                        if d.items.count + (d.more ?? 0) > 2 { Text("+\(d.items.count + (d.more ?? 0) - 2)").font(.system(size: 11, weight: .semibold)).foregroundStyle(look.muted) }
                     }
-                    .padding(8)
+                    .padding(.horizontal, 10).padding(.vertical, 7)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(heavy ? m.late.opacity(0.10) : Color.primary.opacity(0.04)))
+                    .background(RoundedRectangle(cornerRadius: 10).fill(heavy ? look.exam.opacity(0.14) : look.card))
                 }
                 Spacer(minLength: 0)
             }.frame(maxWidth: .infinity)
@@ -719,9 +897,13 @@ private struct SBWExtraLarge: View {
 
 struct SBWTodayView: View {
     @Environment(\.widgetFamily) var family
+    @Environment(\.colorScheme) private var scheme
+    @Environment(\.widgetRenderingMode) private var rendering
     let entry: SBWEntry
     var body: some View {
         let m = SBWModel(data: entry.data, now: entry.date)
+        // (where iOS takes the colours away it draws on dark glass, so the light look's dark type isn't used there)
+        let look = SBWLook(dark: scheme == .dark || rendering != .fullColor, tinted: rendering != .fullColor)
         Group {
             switch family {
             case .systemSmall: SBWSmall(m: m)
@@ -731,8 +913,9 @@ struct SBWTodayView: View {
             default: SBWSmall(m: m)
             }
         }
+        .environment(\.sbwLook, look)
         .widgetURL(family == .systemSmall ? (m.next.map { SBWLink.task($0.id) } ?? SBWLink.today) : SBWLink.today)
-        .sbwBackground(Color(UIColor.secondarySystemBackground))
+        .sbwBackground(look.bg)
     }
 }
 
@@ -758,18 +941,13 @@ struct SBWLockView: View {
         Group {
             switch family {
             case .accessoryCircular:
-                if case .focus(let f) = m.mode {
-                    VStack(spacing: 0) {
-                        Image(systemName: "timer").font(.caption2)
-                        SBWTimer(f: f, size: 13)
-                    }
-                } else if m.tasks.isEmpty {
+                if m.tasks.isEmpty {
                     Image(systemName: m.dayOff ? "sun.max" : "graduationcap").font(.title2)
                 } else {
-                    Gauge(value: Double(m.doneCount), in: 0...Double(max(1, m.tasks.count))) {
+                    Gauge(value: Double(m.doneCount), in: 0...Double(max(1, m.total))) {
                         Image(systemName: "checkmark")
                     } currentValueLabel: {
-                        Text("\(m.doneCount)/\(m.tasks.count)")
+                        Text("\(m.doneCount)/\(m.total)")
                     }
                     .gaugeStyle(.accessoryCircularCapacity)
                 }
@@ -784,36 +962,39 @@ struct SBWLockView: View {
     }
 
     private func inline(_ m: SBWModel) -> String {
-        if case .focus(let f) = m.mode { return f.mode == "focus" ? "Focusing" : "On a break" }
         if let e = m.exam, let d = e.days { return d == 0 ? "\(e.title) today" : "\(e.title) in \(d) \(d == 1 ? "day" : "days")" }
         if m.tasks.isEmpty { return m.dayOff ? "Day Off" : "Nothing planned today" }
-        return m.open.isEmpty ? "Today's plan is done" : "\(m.open.count) \(m.open.count == 1 ? "task" : "tasks") left today"
+        return m.left == 0 ? "Today's plan is done" : "\(m.left) \(m.left == 1 ? "task" : "tasks") left today"
     }
 
     @ViewBuilder private func rectangular(_ m: SBWModel) -> some View {
-        VStack(alignment: .leading, spacing: 1) {
-            switch m.mode {
-            case .focus(let f):
-                Text(f.mode == "focus" ? "FOCUS" : "BREAK").font(.system(size: 11, weight: .bold))
-                SBWTimer(f: f, size: 22)
-                if let t = f.task, !t.isEmpty { Text(t).font(.caption).lineLimit(1).privacySensitive() }
-            case .exam(let e):
-                Text("EXAM MODE").font(.system(size: 11, weight: .bold))
-                Text(e.title).font(.headline).lineLimit(1).privacySensitive()
-                Text((e.days ?? 0) == 0 ? "Today" : "In \(e.days ?? 0) \((e.days ?? 0) == 1 ? "day" : "days")" + (e.ready.map { " · ready \($0)%" } ?? "")).font(.caption)
-            case .setup:
-                Text("Studyboard").font(.headline)
-                Text("Open the app to see your day").font(.caption).lineLimit(2)
-            case .allDone, .dayOff, .nothing:
-                Text(m.tasks.isEmpty ? (m.dayOff ? "DAY OFF" : "TODAY") : "ALL DONE").font(.system(size: 11, weight: .bold))
-                Text(m.tasks.isEmpty ? "Nothing planned" : "Today's plan is done").font(.headline).lineLimit(1)
-                if let u = m.upcoming { Text("\(SBWFormat.weekday(u.0.date)): \(u.1.title)").font(.caption).lineLimit(1).privacySensitive() }
-            case .overdue, .day:
-                if let n = m.next {
-                    Text("NEXT" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? "")).font(.system(size: 11, weight: .bold))
-                    Text(n.title).font(.headline).lineLimit(1).privacySensitive()
-                    if let e = m.exam { Text("Exam " + SBWExamLine.when(e) + (n.id == e.id ? "" : ": " + e.title)).font(.caption).lineLimit(1).privacySensitive() }
-                    else { Text([SBWFormat.dueLine(n.due, n.time, today: m.todayKey), "\(m.open.count) left"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(1) }
+        HStack(spacing: 9) {
+            if m.total > 0 {
+                SBWDayRing(m: m, size: 34, width: 4.5) {
+                    if m.left == 0 { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)) }
+                    else { Text("\(m.left)").font(SBWFont.title(13)) }
+                }
+            }
+            VStack(alignment: .leading, spacing: 1) {
+                switch m.mode {
+                case .exam(let e):
+                    Text("EXAM MODE").font(.system(size: 11, weight: .bold))
+                    Text(e.title).font(.headline).lineLimit(1).privacySensitive()
+                    Text((e.days ?? 0) == 0 ? "Today" : "In \(e.days ?? 0) \((e.days ?? 0) == 1 ? "day" : "days")" + (e.ready.map { " · ready \($0)%" } ?? "")).font(.caption)
+                case .setup:
+                    Text("Studyboard").font(.headline)
+                    Text("Open the app to see your day").font(.caption).lineLimit(2)
+                case .allDone, .dayOff, .nothing:
+                    Text(m.tasks.isEmpty ? (m.dayOff ? "DAY OFF" : "TODAY") : m.left == 0 ? "ALL DONE" : "TODAY").font(.system(size: 11, weight: .bold))
+                    Text(m.tasks.isEmpty ? "Nothing planned" : m.left == 0 ? "Today's plan is done" : "\(m.left) more to do").font(.headline).lineLimit(1).minimumScaleFactor(0.8)
+                    if let u = m.upcoming { Text("\(SBWFormat.weekday(u.0.date)): \(u.1.title)").font(.caption).lineLimit(1).privacySensitive() }
+                case .overdue, .day:
+                    if let n = m.next {
+                        Text("NEXT" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? "")).font(.system(size: 11, weight: .bold))
+                        Text(n.title).font(.headline).lineLimit(1).privacySensitive()
+                        if let e = m.exam { Text("Exam " + SBWExamLine.when(e) + (n.id == e.id ? "" : ": " + e.title)).font(.caption).lineLimit(1).privacySensitive() }
+                        else { Text([SBWFormat.dueLine(n.due, n.time, today: m.todayKey), "\(m.left) left"].filter { !$0.isEmpty }.joined(separator: " · ")).font(.caption).lineLimit(1) }
+                    }
                 }
             }
         }

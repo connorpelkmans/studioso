@@ -744,7 +744,9 @@ function removeWork(id, eid){
   n.focusMin = Math.max(0, (Number(n.focusMin) || 0) - Number(e.m));
   let gone = false; n.history = (n.history || []).filter(h => { if (!gone && h.at === e.at && h.text === `Logged time: ${e.m}m`) { gone = true; return false; } return true; });
   try { SBSTATS.takeFocus(e.m, e.d); } catch (x) {}
-  applyChanges([{kind: "task", id, after: n}], tr("tw.removed", "Removed {t} from {title}", {t: fmtMins(e.m), title: short(t.title, 28)}));
+  // Undo puts it back on the day's study time too, once its entry is really back
+  const onUndo = () => { const c = state.tasks[id]; if (c && (c.workLog || []).some(x => x && x.id === eid)) SBSTATS.addFocus(e.m, "log", false, e.d); };
+  applyChanges([{kind: "task", id, after: n}], tr("tw.removed", "Removed {t} from {title}", {t: fmtMins(e.m), title: short(t.title, 28)}), undefined, {onUndo});
   LEARN = null;
   return true;
 }

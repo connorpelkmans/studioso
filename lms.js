@@ -1117,15 +1117,20 @@ async function mdHarvest(o) {
       body.forEach(r => { const a = links(r.html, /\/mod\/quiz\/view\.php/)[0], cm = a && cmOf(a.href); if (!cm) return; const td = r.cells;
         const g = gi >= 0 && td[gi] ? nums(td[gi].text) : [];
         if (g.length) { sub[cm.cm] = true; const den = g.length >= 2 ? g[1] : out; if (den > 0) mark[cm.cm] = { num: g[0], den }; } }); });
-    // the grade report: every graded item, its weight, and the course total
+    // the grade report: every graded item, its weight, and the course total. Moodle marks the rows it adds up itself, whatever they're
+    // called and in any language: "baggt" or "baggb", and "level1" for the whole course. A category's own total ("Homework total") is
+    // no piece of work and its items are already here, so it's left out. An item's name is its link or heading: Moodle 4 writes the
+    // kind of item above it ("Assignment")
     tables(gr).forEach(t => rowsOf(t).forEach(tr => {
       const th = cell(tr, "column-itemname"), gd = cell(tr, "column-grade"); if (!th || !gd) return;
-      const nm = th.text.slice(0, 300), a = links(th.html)[0], cm = a && cmOf(a.href);
+      const hd = /<(a|span)\b[^>]*\bgradeitemheader\b[^>]*>([\s\S]*?)<\/\1>/i.exec(th.html);
+      const nm = (hd && txt(hd[2], 300)) || th.text.slice(0, 300), a = links(th.html)[0], cm = a && cmOf(a.href);
+      const sum = /\bbagg[tb]\b/.test(th.cls), whole = sum ? /\blevel1\b/.test(th.cls) : /course total/i.test(nm) || /\bcoursetotal\b/.test(tr.cls);
       const got = nums(gd.text), rg = cell(tr, "column-range"), wc = cell(tr, "column-weight"), pc = cell(tr, "column-percentage");
       const range = nums(rg && rg.text), w = num(wc && wc.text), pct = num(pc && pc.text), den = range.length >= 2 ? range[1] : null;
-      if (/course total/i.test(nm) || /\bcoursetotal\b/.test(tr.cls)) { if (got.length || pct != null) c.final = { shown: gd.text.slice(0, 20), pct: pct != null ? pct : got.length && den ? Math.round(got[0] / den * 1000) / 10 : null }; return; }
-      if (!nm || !den) return;
-      c.grades.push({ gid: cm ? cm.cm : "g" + nm.toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30), name: nm, num: got.length ? got[0] : null, den, weight: w != null && w > 0 ? w : null, shown: got.length ? gd.text.slice(0, 20) : "", at: null });
+      if (whole) { if (got.length || pct != null) c.final = { shown: gd.text.slice(0, 20), pct: pct != null ? pct : got.length && den ? Math.round(got[0] / den * 1000) / 10 : null }; return; }
+      if (sum || !nm || !den) return;
+      c.grades.push({ gid: cm ? cm.cm : "g" + th.text.slice(0, 300).toLowerCase().replace(/[^a-z0-9]/g, "").slice(0, 30), name: nm, num: got.length ? got[0] : null, den, weight: w != null && w > 0 ? w : null, shown: got.length ? gd.text.slice(0, 20) : "", at: null });
       if (cm && got.length && !mark[cm.cm]) mark[cm.cm] = { num: got[0], den };
     }));
     // the work, from the calendar: assignment due dates, quiz open and close times, and other activities' deadlines

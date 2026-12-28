@@ -45,7 +45,7 @@ const EMPTY = {v: 2, updated: 1, files: [], notes: [], events: [], decks: [], ta
       const ins = await page.evaluate(() => {
         const body = document.querySelector(".pro-ins-body"), card = body.querySelector(".hm-card"), kids = [...body.children];
         const sc = card.querySelector(".hm-scroll"), r = card.getBoundingClientRect();
-        return {title: card.querySelector("h3").textContent, badge: !!card.querySelector(".pro-badge, .badge-pro, [class*='pro-b']") || /PRO/.test(card.querySelector("h3").innerHTML),
+        return {title: card.querySelector("h3").textContent, badge: !!card.querySelector(".pro-badge, .badge-pro, [class*='pro-b']") || /\bPro\b/.test(card.querySelector("h3").innerHTML),
           // right after the Focus Garden when the sprout is on (off by default), otherwise right after the first card
           cells: card.querySelectorAll(".hm-grid .hm-c").length, levels: [...new Set([...card.querySelectorAll(".hm-grid .hm-c")].map(c => c.dataset.l))].sort().join(""),
           stats: [...card.querySelectorAll(".hm-stat")].map(s => s.textContent), today: !!card.querySelector(".hm-today"),

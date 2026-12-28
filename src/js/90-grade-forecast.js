@@ -62,8 +62,17 @@
     if (at) at.insertAdjacentHTML("afterend", html);
   });
 
-  /* The term's GPA forecast: each course's runs in step, letters to points, by credits */
+  /* The term's GPA forecast: each course's runs in step, letters to points, by credits. Kept like the courses' are: the GPA tiles,
+     the section below and Target GPA all show it. */
   function gpaFc(all){
+    if (!all.length) return null;
+    fcOf(all.find(gr => gr.current != null && !gr.unw && !gr.g.pf && !gr.done) || all[0]); // clears what's kept when something changed
+    const key = all.map(gr => gr.c.id).join();
+    if (FC.st === state && FC.at === state.updated && FC.gpa && FC.gpa.key === key) return FC.gpa.v;
+    const v = gpaFc0(all); if (FC.st === state && FC.at === state.updated) FC.gpa = {key, v};
+    return v;
+  }
+  function gpaFc0(all){
     const m = M(), max = m.gpaMax(); if (!max) return null;
     const S = m.termStats(all), parts = [];
     all.forEach(gr => {
@@ -103,10 +112,10 @@
   function planHtml(all){
     const m = M(), max = m.gpaMax(); if (!max) return "";
     const ins = planInputs(all); if (!ins.length) return "";
-    const S = m.termStats(all);
-    const tgt = PLAN_UI.target != null ? PLAN_UI.target : Math.min(max, Math.ceil(((S.gpaProj || S.gpaNow || 3) + 0.05) * 10) / 10);
+    const S = m.termStats(all), fg = (m.gpaForecast(S, all) || {}).mid;
+    const tgt = PLAN_UI.target != null ? PLAN_UI.target : Math.min(max, Math.ceil(((fg || S.gpaNow || 3) + 0.05) * 10) / 10);
     const res = G().gpaPlan(ins, tgt, PLAN_UI.locks);
-    const head = `<h3>${esc(tr("gp.plan.title", "Target GPA"))}<span class="spacer"></span><span class="mini">${esc(tr("gp.plan.now", "projected now {g}", {g: m.fmtG(S.gpaProj != null ? S.gpaProj : S.gpaNow)}))}</span></h3>`;
+    const head = `<h3>${esc(tr("gp.plan.title", "Target GPA"))}<span class="spacer"></span><span class="mini">${esc(tr("gp.plan.now", "forecast {g}", {g: m.fmtG(fg != null ? fg : S.gpaNow)}))}</span></h3>`;
     const inp = `<div class="gi-plan-row"><label for="giPlanT">${esc(tr("gp.plan.q", "What term GPA are you aiming for?"))}</label><input id="giPlanT" type="number" min="0" max="${max}" step="0.05" inputmode="decimal" value="${esc(String(tgt))}" data-noenter></div>`;
     let body;
     if (!res.ok) {
@@ -127,11 +136,12 @@
       // cumulative with this plan, when past terms are saved
       let cum = "";
       if (S.pastGpa != null) {
-        const pastCr = [].concat(...S.T.filter(t => !t.manual).map(t => (t.courses || []).map(x => isNum(x.credits) ? Number(x.credits) : S.def))).reduce((s, v) => s + v, 0) + S.T.filter(t => t.manual).reduce((s, t) => s + (Number(t.credits) || 0), 0);
-        const termCr = ins.reduce((s, x) => s + x.cr, 0), cumG = (S.pastGpa * pastCr + res.gpa * termCr) / (pastCr + termCr);
+        // the past credits that count in a GPA: not a Pass/Fail or withdrawn course's, and not this term's own courses again
+        const pastR = S.pastX.filter(r => r.cr > 0), pastCr = pastR.reduce((s, r) => s + r.cr, 0), pastPts = pastR.reduce((s, r) => s + r.v * r.cr, 0);
+        const termCr = ins.reduce((s, x) => s + x.cr, 0), cumG = (pastPts + res.gpa * termCr) / (pastCr + termCr);
         cum = `<p class="mini">${esc(tr("gp.plan.cum", "With your past terms, this plan puts your cumulative GPA at {g}.", {g: m.fmtG(cumG)}))}</p>`;
         const ct = PLAN_UI.cum, fc = PLAN_UI.fut;
-        const need = ct != null && fc ? G().cumNeed({pastPts: S.pastGpa * pastCr, pastCr, termGpa: res.gpa, termCr, target: ct, futureCr: fc}) : null;
+        const need = ct != null && fc ? G().cumNeed({pastPts, pastCr, termGpa: res.gpa, termCr, target: ct, futureCr: fc}) : null;
         cum += `<details class="gi-cum"${ct != null ? " open" : ""}><summary>${esc(tr("gp.plan.ahead", "Planning further ahead?"))}</summary><div class="gi-plan-row"><label>${esc(tr("gp.plan.cumT", "Cumulative goal"))} <input id="giCumT" type="number" min="0" max="${max}" step="0.05" inputmode="decimal" value="${ct != null ? esc(String(ct)) : ""}" data-noenter></label><label>${esc(tr("gp.plan.fut", "Credits still to take"))} <input id="giCumF" type="number" min="1" max="400" step="1" inputmode="numeric" value="${fc ? esc(String(fc)) : ""}" data-noenter></label></div>${need != null ? `<p class="gi-plan-out">${esc(need > max ? tr("gp.plan.cumNo", "That would take more than a {max} on everything after this term, so it's out of reach. A lower goal still counts.", {max: m.fmtG(max)}) : need <= 0 ? tr("gp.plan.cumYes", "You'd already be there after this term.") : tr("gp.plan.cumNeed", "You'd need about a {g} average over your next {c} credits.", {g: m.fmtG(need), c: fc}))}</p>` : ""}</details>`;
       }
       body = `<p class="gi-plan-out">${esc(say)}</p><ul class="gi-plan-list">${rows}</ul>${cum}
@@ -205,7 +215,7 @@
     const m = M(), gf = gpaFc(all);
     const rows = all.map(gr => ({gr, f: fcOf(gr)})).filter(x => x.f && x.f.top);
     if (!gf && !rows.length) return "";
-    const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "Term GPA likely {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
+    const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "GPA Forecast {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "likely between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
     /* One row per course: the likely range drawn on a scale every course shares, so the bars compare at a glance */
     const lo0 = rows.length ? Math.max(0, Math.min(60, Math.floor(Math.min(...rows.map(x => x.f.p10)) / 10) * 10)) : 0;
     const pos = v => Math.max(0, Math.min(100, (v - lo0) / (100 - lo0) * 100)).toFixed(1) + "%";
@@ -213,16 +223,16 @@
       const said = tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)});
       return `<li style="--c:${esc(gr.c.color || "var(--accent)")}"><span class="sr">${esc(said)}</span><span class="gi-fc-c" aria-hidden="true">${esc(courseLabel(gr.c))}</span><span class="gi-fc-trk" aria-hidden="true"><i class="gi-fc-band" style="left:${pos(f.p10)};right:calc(100% - ${pos(f.p90)})"></i><i class="gi-fc-mid" style="left:${pos(f.p50)}"></i></span><span class="gi-fc-l" aria-hidden="true">${esc(f.top.letter)}</span><span class="gi-fc-r mini" aria-hidden="true">${esc(m.fmtP(f.p10))}–${esc(m.fmtP(f.p90))}</span></li>`;
     }).join("");
-    return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "Each course's forecast, from your marks so far. Open a course for its letter chances and what would change them."))}</p></section>`;
+    return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "From your usual marks on each type of work, with missed work counted as 0. Open a course for its letter chances and what would change them."))}</p></section>`;
   }
-  X().addSection("page", all => ({order: 10, html: termFcHtml(all)}));
-  X().addSection("page", all => ({order: 20, html: roiHtml(all)}));
-  X().addSection("page", all => ({order: 30, html: planHtml(all)}));
+  X().addSection("page", all => ({order: 10, tab: "forecast", html: termFcHtml(all)}));
+  X().addSection("page", all => ({order: 20, tab: "now", html: roiHtml(all)}));
+  X().addSection("page", all => ({order: 30, tab: "forecast", html: planHtml(all)}));
 
   X().judge((all) => {
     const m = M(), out = [];
     all.forEach(gr => { const f = fcOf(gr); if (f && f.top) out.push(`${courseLabel(gr.c)} forecast: most likely ${f.top.letter} (${r1(f.p10)}% to ${r1(f.p90)}%), from the student's marks so far; a likely range, not a promise.`); });
-    const gf = gpaFc(all); if (gf) out.push(`Term GPA forecast: most likely ${m.fmtG(gf.p50)} (${m.fmtG(gf.p10)} to ${m.fmtG(gf.p90)}).`);
+    const gf = gpaFc(all); if (gf) out.push(`GPA forecast: most likely ${m.fmtG(gf.p50)} (${m.fmtG(gf.p10)} to ${m.fmtG(gf.p90)}).`);
     const top = roiItems(all)[0]; if (top) out.push(`Best use of the next hour for grades: ${top.t.title} in ${courseLabel(top.gr.c)} (about ${r1(top.perHour)} course points per hour if it goes better than usual).`);
     return out;
   });

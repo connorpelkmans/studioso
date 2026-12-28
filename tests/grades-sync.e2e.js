@@ -95,7 +95,7 @@ const G = (gid, name, num, den, wden) => ({type: 1, gid, name, num, den, wden});
   ok(w.length >= 2 && w[0].title === "Paper 1" && /20 days ago/.test(w[0].ago) && w.some(x => x.title === "Paper 2"), "Paper 1 (20 days ago) is listed first: " + JSON.stringify(w));
   await act("g-grades"); await pg.waitForTimeout(600);
   const page = await pg.evaluate(() => ({rows: [...document.querySelectorAll("ul.gs-wait li")].map(x => x.innerText.replace(/\n/g, " ")), sum: (document.querySelector(".gp-sum") || {}).innerText || ""}));
-  ok(/Paper 1.*20 days ago/.test(page.rows[0] || "") && new RegExp(page.rows.length + "\\s+Waiting for a mark").test(page.sum), "the Grades page lists it, and its tile counts the same: " + page.rows.join(" | ") + " / " + page.sum.replace(/\n/g, " "));
+  ok(/Paper 1.*20 days ago/.test(page.rows[0] || "") && new RegExp(page.rows.length + "\\s+Waiting for a Mark").test(page.sum), "the Grades page lists it, and its tile counts the same: " + page.rows.join(" | ") + " / " + page.sum.replace(/\n/g, " "));
 
   ok(!errs.length, "no page errors: " + errs.join(" | "));
   await b.close(); srv.close(); console.log(`grades-sync.e2e: ${n} checks passed`);

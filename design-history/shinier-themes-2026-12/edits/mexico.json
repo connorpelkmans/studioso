@@ -1,0 +1,46 @@
+{
+ "id": "mexico",
+ "what": "balloons, agaves and cacti, laurel leaves, gold pot rims, iron posts, bells",
+ "edits": [
+  [
+   "mix(col, '#FFFFFF', dk ? 0.28 : 0.45)); g.addColorStop(0.35, col); g.addColorStop(0.72, mix(col, '#3A1440', 0.14))",
+   "mix(col, '#FFFFFF', dk ? 0.15 : 0.24)); g.addColorStop(0.35, col); g.addColorStop(0.72, mix(col, '#3A1440', 0.12))"
+  ],
+  [
+   "c.save(); c.clip(body); c.strokeStyle = dk ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.3)'; c.lineWidth = r * 0.12;",
+   "c.save(); c.clip(body); c.strokeStyle = dk ? 'rgba(255,255,255,0.05)' : 'rgba(255,255,255,0.11)'; c.lineWidth = r * 0.12;"
+  ],
+  [
+   "c.fillStyle = dk ? 'rgba(255,255,255,0.4)' : 'rgba(255,255,255,0.75)'; c.beginPath(); c.ellipse(-r * 0.42, -r * 0.52, r * 0.13, r * 0.27, 0.55, 0, 7);",
+   "c.fillStyle = dk ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.27)'; c.beginPath(); c.ellipse(-r * 0.42, -r * 0.52, r * 0.12, r * 0.25, 0.55, 0, 7);"
+  ],
+  [
+   "g1: '#458A44', g2: '#6CAB55', g3: '#97CA72'",
+   "g1: '#458A44', g2: '#5B9C4D', g3: '#80B866'"
+  ],
+  [
+   "i1: '#3A4F48', i2: '#688578'",
+   "i1: '#3A4F48', i2: '#536C62'"
+  ],
+  [
+   "y1: '#F2B43A', y2: '#FFDB86', w0: '#65432E'",
+   "y1: '#F2B43A', y2: '#F9C75C', w0: '#65432E'"
+  ],
+  [
+   "g1: '#21443F', g2: '#356056', g3: '#4E7C6A'",
+   "g1: '#21443F', g2: '#2B524A', g3: '#416C5D'"
+  ],
+  [
+   "i1: '#1D2735', i2: '#46586A'",
+   "i1: '#1D2735', i2: '#354453'"
+  ],
+  [
+   "y1: '#C89440', y2: '#EBC078'",
+   "y1: '#C89440', y2: '#D6A656'"
+  ],
+  [
+   "dk ? '#8A6A3A' : '#9A6A26'); g.addColorStop(0.4, dk ? '#E8C27A' : '#F2CE6A');",
+   "dk ? '#8A6A3A' : '#9A6A26'); g.addColorStop(0.4, dk ? '#CDA563' : '#DDB453');"
+  ]
+ ]
+}

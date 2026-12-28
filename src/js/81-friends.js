@@ -48,7 +48,8 @@
     // "today", "yesterday", "3 days ago"
     function ago(iso, now){
       const t = Date.parse(iso || ""); if (!Number.isFinite(t)) return "";
-      const d = Math.floor(((now || Date.now()) - t) / 864e5);
+      // days on the calendar: last night is yesterday
+      const day = x => { const y = new Date(x); return Date.UTC(y.getFullYear(), y.getMonth(), y.getDate()); }, d = Math.round((day(now || Date.now()) - day(t)) / 864e5);
       return d <= 0 ? "today" : d === 1 ? "yesterday" : d < 30 ? d + " days ago" : d < 60 ? "a month ago" : Math.floor(d / 30) + " months ago";
     }
     // The friend-link card on Groups: signed in, no friends or requests yet, not dismissed
@@ -84,16 +85,19 @@
     answer: (id, yes) => rpc("answer_friend", {p_user: id, p_accept: !!yes}),
     remove: id => rpc("remove_friend", {p_user: id}),
     code: fresh => rpc("my_friend_code", {p_new: !!fresh}),
-    block: async id => { const c = cli(); const r = await c.from("group_blocks").insert({blocked_id: id}); if (r && r.error && r.error.code !== "23505") throw fErr(r.error); }
+    block: async id => { const c = cli(); const r = await c.from("group_blocks").insert({blocked_id: id}); if (r && r.error && r.error.code !== "23505") throw fErr(r.error); },
+    blocked: () => rpc("my_blocked"),
+    unblock: async id => { const r = await cli().from("group_blocks").delete().eq("blocker_id", me().id).eq("blocked_id", id); if (r && r.error) throw fErr(r.error); }
   };
 
   /* State */
-  const S = {rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false, uid: ""};
+  // blocked: the people you've blocked, or null when the server can't list them yet (my_blocked is newer than the rest)
+  const S = {blocked: null, rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false, uid: ""};
   const HIDE = () => "studyboard:friendCard:" + ((me() || {}).id || "");
   const PEND = "studyboard:friendLink";
   const cardHidden = () => { try { return !!localStorage.getItem(HIDE()); } catch (e) { return false; } };
   const ready = () => (window.SBUNAME && SBUNAME.ageReady) ? SBUNAME.ageReady() : Promise.resolve(true);
-  function reset(){ Object.assign(S, {rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false}); }
+  function reset(){ Object.assign(S, {blocked: null, rows: null, lists: FRIENDS.split([]), at: 0, loading: null, err: "", setup: false, code: "", qr: false, msg: "", msgBad: false}); }
   // Load the list (at most once a minute unless forced)
   function load(force){
     if (!live()) return Promise.resolve(null);
@@ -103,8 +107,9 @@
     S.loading = (async () => {
       try {
         if (!(await ready())) return null;
-        const rows = await api.list();
+        const [rows, bl] = await Promise.all([api.list(), api.blocked().catch(e => e.setup ? null : S.blocked)]);
         if (S.uid !== id) return null;
+        S.blocked = Array.isArray(bl) ? bl.filter(r => r && typeof r.user_id === "string") : null;
         S.rows = Array.isArray(rows) ? rows : []; S.lists = FRIENDS.split(S.rows); S.err = ""; S.setup = false; S.at = Date.now();
       } catch (e) { S.err = e.message; S.setup = !!e.setup; S.at = Date.now(); if (!S.rows) S.rows = []; }
       finally { S.loading = null; }
@@ -182,6 +187,7 @@
       ${L.incoming.length ? sec("Requests", L.incoming.length, incoming) : ""}
       ${sec("Friends", L.friends.length, friends || `<li class="frd-empty mini">${S.rows == null ? "Loading…" : "No friends yet. Add someone by their @username or friend code, or give them yours."}</li>`)}
       ${L.sent.length ? sec("Sent", L.sent.length, sent) : ""}
+      ${S.blocked && S.blocked.length ? sec("Blocked", S.blocked.length, S.blocked.map(r => row(r, "", `<button type="button" class="btn small" data-act="frd-unblock" data-id="${esc(r.user_id)}">Unblock</button>`)).join("")) : ""}
       <p class="hint-line">Friends see your display name and @username. Nobody can search for you: they need your exact username or your link.</p>`;
   }
   const sheetOpen = () => dlg.open && !!dlg.querySelector("#frdSheet");
@@ -264,7 +270,7 @@
   /* Actions */
   hook("act", (act, el) => {
     if (!/^frd-/.test(act)) return false;
-    const id = el && el.dataset ? el.dataset.id || "" : "", r = (S.rows || []).find(x => x.user_id === id), nm = r ? r.display_name || "this person" : "this person";
+    const id = el && el.dataset ? el.dataset.id || "" : "", r = (S.rows || []).concat(S.blocked || []).find(x => x.user_id === id), nm = r ? r.display_name || "this person" : "this person";
     const busy = fn => { if (el) el.disabled = true; return Promise.resolve().then(fn).catch(e => { say(e.message, true); toast(e.message); }).finally(() => { if (el && el.isConnected) el.disabled = false; }); };
     switch (act) {
       case "frd-open": if (dlg.open) dlg.close(); setTimeout(() => openFriends(), 0); return true;
@@ -277,10 +283,15 @@
         });
         return true;
       case "frd-block":
-        confirmSheet(`Block ${nm}?`, `This removes ${nm} as a friend, and neither of you can send the other a friend request. In study groups you share, you won't see what they post. You can unblock them from a group's member list.`, "Block", () => {
-          api.block(id).then(() => { toast(`Blocked ${nm}.`); S.at = 0; setTimeout(() => openFriends(), 60); }, e => toast(e.message));
+        confirmSheet(`Block ${nm}?`, `This removes ${nm} as a friend, and neither of you can send the other a friend request. In study groups you share, you won't see what they post. You can unblock them ${S.blocked ? "in Friends" : "from a group's member list"}.`, "Block", () => {
+          api.block(id).then(() => { const G = window.SBGROUPS && SBGROUPS.share; if (G && G.setBlocked) G.setBlocked(id, true); toast(`Blocked ${nm}.`); S.at = 0; setTimeout(() => openFriends(), 60); }, e => toast(e.message));
         });
         return true;
+      case "frd-unblock": busy(async () => {
+        const G = window.SBGROUPS && SBGROUPS.share;
+        await api.unblock(id); if (G && G.setBlocked) G.setBlocked(id, false);
+        say(`Unblocked ${nm}. You can ask each other to be friends again.`); await load(true);
+      }); return true;
       // the code itself, to paste or read out; Share sends it in a message (with a link that opens it, for whoever's on a phone)
       case "frd-copy": {
         const G = window.SBGROUPS && SBGROUPS.share;

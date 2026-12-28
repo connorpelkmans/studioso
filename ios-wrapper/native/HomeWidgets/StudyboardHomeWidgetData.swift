@@ -2,6 +2,7 @@
 // The day the Home Screen and Lock Screen widgets show, and the tasks checked off on them. Shared by the App target (the plugin writes
 // the day the page sends) and the StudyboardWidgets target (the widgets read it, and a check-off writes to it), through the App Group.
 // Targets: App AND StudyboardWidgets.
+import AppIntents
 import Foundation
 
 struct SBWTask: Codable, Hashable, Identifiable {
@@ -54,6 +55,7 @@ struct SBWDayItem: Codable, Hashable, Identifiable {
     var color: String?
     var time: String?
     var exam: Bool?
+    var done: Bool?       // ticked on a widget (checkOff); what the app sends is never done
 }
 
 struct SBWDay: Codable, Hashable, Identifiable {
@@ -90,7 +92,8 @@ struct SBWData: Codable, Hashable {
     var dateLabel: String?
     var next: SBWNext?
     var tasks: [SBWTask]
-    var more: Int?
+    var more: Int?        // how many more are on today's list than fit in tasks
+    var moreDone: Int?    // and how many of those are done
     var cards: Int?
     var dayOff: Bool?
     var exam: SBWExam?
@@ -157,6 +160,16 @@ enum SBWStore {
             d.tasks[i].late = false
             changed = true
         }
+        // the days ahead too: after midnight, before the app has opened, one of them is today's list
+        if var days = d.days {
+            for i in days.indices {
+                for j in days[i].items.indices where days[i].items[j].id == taskID && days[i].items[j].done != true {
+                    days[i].items[j].done = true
+                    changed = true
+                }
+            }
+            d.days = days
+        }
         if d.next?.id == taskID {
             // the next task on the list takes its place until the app works out the plan again
             d.next = d.tasks.first(where: { $0.done != true }).map { SBWNext(id: $0.id, title: $0.title, course: $0.course, color: $0.color, why: nil, mins: nil, due: $0.due, time: $0.time) }
@@ -185,5 +198,27 @@ enum SBWStore {
             if next == now { return }
             if let raw = try? JSONEncoder().encode(next) { try? raw.write(to: u, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication]) }
         }
+    }
+}
+
+// Start Focus on the small widget, which can't hold a link (iOS 17+). It's in this file because iOS opens the app and runs it there,
+// which needs it in both targets. The app is told the way Siri's Start Focus tells it (StudyboardFocusAttributes.swift, also in both).
+@available(iOS 17.0, *)
+struct SBWStartFocusIntent: AppIntent {
+    static let title: LocalizedStringResource = "Start Focus on a Task"
+    static let description = IntentDescription("Opens Studyboard and starts a focus session on the task the widget shows.")
+    static let openAppWhenRun: Bool = true
+    static let isDiscoverable: Bool = false
+
+    @Parameter(title: "Task ID") var taskID: String
+
+    init() {}
+    init(taskID: String) { self.taskID = taskID }
+
+    func perform() async throws -> some IntentResult {
+        // a session that's already going (or paused) isn't started over: the app just opens
+        if let m = SBFocusMirror.load(), m.active, m.mode == "focus" { return .result() }
+        await SBFocusLive.queue(["a": "start", "t": Date().timeIntervalSince1970 * 1000, "task": taskID])
+        return .result()
     }
 }

@@ -1,0 +1,22 @@
+{
+"id": "comms",
+"what": "streaks on microphone, lamp, mug and speakers, light lines on the foam panels",
+"edits": [
+[
+"fhl: 'rgba(255,220,255,0.16)'",
+"fhl: 'rgba(255,220,255,0.1)'"
+],
+[
+"fhl: 'rgba(255,255,255,0.45)', frame: '#7A5AA6'",
+"fhl: 'rgba(255,255,255,0.24)', frame: '#7A5AA6'"
+],
+[
+"hl: 'rgba(255,220,240,0.16)', det:",
+"hl: 'rgba(255,220,240,0.09)', det:"
+],
+[
+"shade: 'rgba(60,20,60,0.2)', hl: 'rgba(255,255,255,0.4)', det:",
+"shade: 'rgba(60,20,60,0.2)', hl: 'rgba(255,255,255,0.19)', det:"
+]
+]
+}

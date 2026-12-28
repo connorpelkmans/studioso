@@ -184,6 +184,20 @@ const WANT = {focus: 130, cards: 100, quiz: 29, task: 93};
     await p.evaluate(() => SBSC.quizDone(1, 1, "chestqz2")); await p.waitForSelector(".scr-ch .scr-go", {timeout: 4000});
     await p.click(".scr-ch .scr-go"); await p.waitForTimeout(400); await p.click(".scr-ch .scr-go"); await p.waitForSelector(".scr-rw:not(.scr-ch)", {timeout: 4000}); await closeReward();
 
+    // 9d2. a chest on the screen and not opened yet is still waiting (closing the app there lost its credits), it's paid and used up in
+    // the one save when it's opened, and a copy from another tab or device that still has it waiting can't pay it again
+    await p.evaluate(() => localStorage.setItem("studyboard:chest-test", "uncommon"));
+    const c3 = await p.evaluate(() => { const c = SBSC.rollChest("quiz"); return {id: c.id, c: c.c}; }); await p.evaluate(() => localStorage.removeItem("studyboard:chest-test"));
+    const e3 = await p.evaluate(() => { SBSC.quizDone(1, 1, "chestqz3"); return SBSC.earned(true); }); await p.waitForSelector(".scr-ch .scr-go", {timeout: 4000}); await p.waitForTimeout(300);
+    const disk = () => p.evaluate(id => { const s = JSON.parse(localStorage.getItem("coursework:v2")).settings.sc || {}; return {waits: (s.chq || []).some(c => c.id === id), paid: Object.entries(s.ev || {}).filter(([k]) => k.startsWith("chest:") && k.endsWith(":" + id)).map(x => x[1])}; }, c3.id);
+    let dk = await disk(); ok(dk.waits && !dk.paid.length, "a chest on the screen, not opened yet, is still saved as waiting: " + JSON.stringify(dk));
+    await p.click(".scr-ch .scr-go"); await p.waitForTimeout(120); dk = await disk();
+    ok(!dk.waits && dk.paid.join() === String(c3.c), "opened, its credits are saved and it stops waiting at once, before the credits screen: " + JSON.stringify(dk));
+    await p.waitForTimeout(400); await p.click(".scr-ch .scr-go"); await p.waitForSelector(".scr-rw:not(.scr-ch)", {timeout: 4000}); await closeReward();
+    ok(await p.evaluate(e => SBSC.earned(true) - e, e3) === c3.c, "and are counted once");
+    ok(await p.evaluate(c => { const S = window.__sbSync.state.settings; S.sc = Object.assign({}, S.sc, {chq: [{id: c.id, t: "uncommon", c: c.c, at: Date.now()}]}); return SBSC.pendingChests().length; }, c3) === 0, "brought back by another device's copy, it isn't opened again");
+    await p.evaluate(() => { window.__sbSync.state.settings.sc.chq = []; });
+
     // 9e. the prize wheel: a spin for a grade of 80% or more, once per task, at most 3 a week; grades already there don't count
     const ws = await p.evaluate(() => { const S = window.__sbSync;
       const mk = (id, got, type) => { const t = S.clone(S.state.tasks[id]); t.type = type || "Exam"; t.mark = {got, outOf: 100}; return {kind: "task", id, after: t}; };

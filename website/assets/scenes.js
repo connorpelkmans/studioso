@@ -58,9 +58,9 @@
     if (!W || !g) return;
     var t = W / geo.w, H = Math.round(geo.h * t), sx = g.s[0] * t, sy = g.s[1] * t, sw = g.s[2] * t, sh = g.s[3] * t;
     var kApp = Math.max(0.8, Math.min(3, Math.min(g.s[2] / 1200, g.s[3] / 800))), bw = Math.round(g.s[2] / kApp), bh = Math.round(g.s[3] / kApp), desk = g.s[2] / g.s[3] >= 0.9, k = kApp * t;
-    var A = null, v = null, eng = null;
+    var A = null, v = null, eng = null, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (L.ENGINES[id] && !broken[id]) {
-      try { A = {}; L.setAnim(A); v = L.buildSceneAt(id, dk, bw, bh, desk); L.setAnim(null); eng = L.ENGINES[id](A, v, dk); }
+      try { A = {}; L.setAnim(A); v = L.buildSceneAt(id, dk, bw, bh, desk); L.setAnim(null); if (L.setScale) L.setScale(k * dpr); eng = L.ENGINES[id](A, v, dk); }
       catch (e) { L.setAnim(null); broken[id] = 1; v = null; eng = null; }
     }
     if (!v) { try { L.setAnim(null); v = L.buildSceneAt(id, dk, bw, bh, desk); } catch (e) { return; } }
@@ -76,7 +76,7 @@
     layer(v.near, false, v, k, inner);
     var cS = eng && eng.stat ? el("canvas", "scn-cv", inner) : null;
     var cB = eng ? el("canvas", "scn-cv", inner) : null;
-    var dpr = Math.min(1.5, eng && eng.maxDpr || 9, window.devicePixelRatio || 1), sc = k * dpr;
+    var sc = k * dpr;
     [cA, cB].forEach(function (c) { if (c) { c.width = Math.round(sw * dpr); c.height = Math.round(sh * dpr); c.style.width = sw + "px"; c.style.height = sh + "px"; } });
     if (cS) { cS.width = eng.stat.width; cS.height = eng.stat.height; cS.style.width = sw + "px"; cS.style.height = sh + "px"; cS.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; }
     var ui = el("img", "scn-ui-img", box); ui.alt = ""; ui.decoding = "async"; ui.src = "assets/screens/ui-" + id + "-" + (dk ? "dark" : "light") + ".webp";

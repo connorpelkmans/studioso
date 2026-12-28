@@ -50,7 +50,10 @@ const QADD = (() => {
     const rows = (courses || []).map(c => {
       let s = 0; const why = [];
       const code = fold(c.code).replace(/[^a-z0-9]/g, "");
-      if (code.length >= 4 && /\d/.test(code) && /[a-z]/.test(code) && compact.includes(code)) { s += 10; why.push("course code " + c.code); }
+      // the whole code, however it's spaced ("BIO-101", "bio101"), and not the start of another one (BIO 101 in "BIO 101L", MATH 1 in "MATH110")
+      const cm = /^([a-z]+)(\d.*)$/.exec(code);
+      if (code.length >= 4 && (cm ? new RegExp("(?:^|[^a-z])" + cm[1] + "[^a-z0-9]{0,3}" + cm[2].split("").join("[^a-z0-9]?") + (/[a-z]$/.test(code) ? "(?![a-z])" : "(?!\\d)(?![a-z](?![a-z]))")).test(hay)
+        : /\d/.test(code) && /[a-z]/.test(code) && compact.includes(code))) { s += 10; why.push("course code " + c.code); }
       const cn = fold(c.name).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
       if (cn.length >= 5 && (" " + hay.replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ") + " ").includes(" " + cn + " ")) { s += 8; why.push("the course name"); }
       const sur = words(c.instructor).filter(w => w.length >= 4 && !/^(prof|professor|dr|mrs|miss)$/.test(w)).pop();
@@ -327,7 +330,7 @@ const QADD = (() => {
         <p class="status-msg" id="qaMsg" aria-live="polite" style="margin:8px 0 0"></p>
         <ul class="qa-list" id="qaList"></ul>
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="qaSave" disabled>Add Files</button></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="qaSave" disabled>Add Files</button></div>
     </form>`);
     QA.el = dlg.querySelector(".qa-sheet");
     sheetKeep(QKEY, {name: "Quick Add Files", dirty: () => QA.items.some(x => !x.bad), busy: () => !!QA.busy || QA.items.some(x => x.state === "reading"),
@@ -446,7 +449,7 @@ const QADD = (() => {
     openSheet(`<form class="sheet">${head("Learning Objectives for " + courseLabel(c))}
       <div class="sheet-body"><p class="mini" style="margin:0 0 8px">${from ? `Found in ${esc(clip(from, 120))}. ` : ""}Untick any that aren't right, and fix the wording if you like. AI can make mistakes; check against the file.</p>
         <ul class="obj-list">${list.map((t, i) => `<li class="obj-ed"><input type="checkbox" data-rv="${i}" checked aria-label="Add this objective"><input type="text" data-rt="${i}" maxlength="240" value="${esc(t)}" aria-label="Objective" data-noenter></li>`).join("")}</ul></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Not Now</button><span class="spacer"></span><button type="button" class="btn primary" id="rvAdd">Add Objectives</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="rvAdd">Add Objectives</button></div></form>`);
     document.getElementById("rvAdd").addEventListener("click", () => {
       const picked = [...dlg.querySelectorAll("[data-rv]")].filter(i => i.checked).map(i => (dlg.querySelector(`[data-rt="${i.dataset.rv}"]`).value || "").trim()).filter(Boolean);
       const cur = courseOf(cid); if (!cur) return;
@@ -462,7 +465,7 @@ const QADD = (() => {
       <div class="sheet-body"><p class="mini" style="margin:0 0 8px">Tick the box when you've mastered an objective. Press Enter in a box to add another.</p>
         <ul class="obj-list" id="oeList">${objsOf(c).map(rowH).join("")}</ul>
         <button type="button" class="btn small" id="oeAdd" style="margin-top:10px">Add Another</button></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="oeSave">Save</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="oeSave">Save</button></div></form>`);
     const ul = document.getElementById("oeList");
     const addRow = () => { const o = {id: "new" + uid(), text: "", done: false}; ul.insertAdjacentHTML("beforeend", rowH(o)); const i = ul.lastElementChild.querySelector("[data-ot]"); i.focus(); };
     document.getElementById("oeAdd").addEventListener("click", addRow);
@@ -520,7 +523,7 @@ const QADD = (() => {
         <p class="mini" style="margin:6px 0 0">Cards go in a deck called ${esc(courseLabel(c))} Objectives and are checked against your files. Any that don't match are marked.</p>
         ${aiModelBar()}
         <p class="status-msg" id="ocMsg" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="ocGo">${AI_ICON} Make Cards</button></div></form>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="ocGo">${AI_ICON} Make Cards</button></div></form>`);
     const sheetEl = dlg.querySelector(".ai-sheet");
     sheetKeep(KK, {name: "Flashcards for Objectives", dirty: () => false, busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
     document.getElementById("ocGo").addEventListener("click", async ev => {

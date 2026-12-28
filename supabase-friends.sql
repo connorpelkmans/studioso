@@ -205,6 +205,22 @@ begin
     limit 400;
 end $$;
 
+-- The people you've blocked, for Unblock in Friends (you can't read their profiles yourself). Only what you saw when you blocked
+-- them: their display name, never their @username.
+create or replace function public.my_blocked()
+returns table (user_id uuid, display_name text, since timestamptz)
+language plpgsql stable security definer set search_path = public as $$
+declare me uuid := auth.uid();
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  return query
+    select b.blocked_id, coalesce(p.display_name, 'Classmate')::text, b.created_at
+    from public.group_blocks b left join public.study_profiles p on p.user_id = b.blocked_id
+    where b.blocker_id = me
+    order by b.created_at desc, b.blocked_id
+    limit 400;
+end $$;
+
 -- Your friend link's code (made the first time you ask), or a new one
 create or replace function public.my_friend_code(p_new boolean default false) returns text
 language plpgsql volatile security definer set search_path = public as $$
@@ -236,8 +252,8 @@ create trigger sbf_block_unfriend after insert on public.group_blocks for each r
 revoke all on function public.sbf_blocked(uuid, uuid), public.sbf_suspended(uuid), public.sbf_eligible(uuid), public.sbf_rate(text, int, int),
   public.sbf_count(uuid), public.sbf_expire(), public.sbf_me(), public.sbf_ask(uuid, uuid, text), public.sbf_block_unfriend() from public, anon, authenticated;
 revoke all on function public.request_friend(text), public.request_friend_by_code(text), public.friend_link_preview(text), public.answer_friend(uuid, boolean),
-  public.remove_friend(uuid), public.my_friends(), public.my_friend_code(boolean) from public, anon;
+  public.remove_friend(uuid), public.my_friends(), public.my_blocked(), public.my_friend_code(boolean) from public, anon;
 grant execute on function public.request_friend(text), public.request_friend_by_code(text), public.friend_link_preview(text), public.answer_friend(uuid, boolean),
-  public.remove_friend(uuid), public.my_friends(), public.my_friend_code(boolean) to authenticated;
+  public.remove_friend(uuid), public.my_friends(), public.my_blocked(), public.my_friend_code(boolean) to authenticated;
 
 notify pgrst, 'reload schema';

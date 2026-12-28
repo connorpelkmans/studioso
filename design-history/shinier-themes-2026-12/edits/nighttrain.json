@@ -1,0 +1,50 @@
+{
+ "id": "nighttrain",
+ "what": "brass rails, lamps and brackets, light edges of panels, table and armchairs, suitcases, vase",
+ "edits": [
+  [
+   "brassD: '#8C6A34', brassL: '#F4D890'",
+   "brassD: '#8C6A34', brassL: '#E2BE72'"
+  ],
+  [
+   "brassL: '#FBE7A4'",
+   "brassL: '#EFCD7C'"
+  ],
+  [
+   "seatHi: '#A4DAC6'",
+   "seatHi: '#80C1AC'"
+  ],
+  [
+   "seatHi: '#6AA8A2'",
+   "seatHi: '#528F8D'"
+  ],
+  [
+   "wainL: '#DDA67A'",
+   "wainL: '#CE966B'"
+  ],
+  [
+   "hi: '#EDBE90'",
+   "hi: '#DBA676'"
+  ],
+  [
+   "hi: '#A87868'",
+   "hi: '#8F6257'"
+  ],
+  [
+   "'#E6B47E'], ['#C9656A'",
+   "'#D7A168'], ['#C9656A'"
+  ],
+  [
+   "'#E8938E'], ['#6E9CC8'",
+   "'#D97D7D'], ['#6E9CC8'"
+  ],
+  [
+   "'#A4C6E4'], ['#EBCDA8'",
+   "'#8AB2D7'], ['#EBCDA8'"
+  ],
+  [
+   "[0.35, dk ? '#9AD0CC' : '#C8EEE6'], [1, dk ? '#3E7478' : '#64ACA6']",
+   "[0.35, dk ? '#73AEAE' : '#A3DAD2'], [1, dk ? '#3E7478' : '#64ACA6']"
+  ]
+ ]
+}

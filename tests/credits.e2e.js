@@ -190,7 +190,11 @@ const CFG = {rows: {paywall: true, item_purchases: true, plus_plan: true, prices
     if (process.env.SHOTS) await page.screenshot({path: require("path").join(process.env.SHOTS, "credits-burst.png")});
     await page.click('.sbc-burst [data-sbc-burst="ok"]'); await page.waitForTimeout(400);
     ok(await page.locator(".sbc-burst").count() === 0 && await page.locator(".sbc-done").count() === 1, "Got It closes it, back to the Credits sheet");
-    await page.click('.sbc-sheet [data-act="sbc-back"]');
+    // closed with Escape (as with its X), it's said once: the next tap on Bucks sells packs again
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300);
+    await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "sbc-packs"; document.body.appendChild(b); b.click(); b.remove(); }); await page.waitForTimeout(300);
+    ok(await page.locator(".sbc-done").count() === 0 && await page.locator(".sbc-pack").count() > 0, "\"Bucks added\" closed with Escape doesn't come back in place of the packs");
+    await page.keyboard.press("Escape"); await page.evaluate(() => window.SBCREDITS.shop()); // (back in the shop, as its Back button goes)
     await page.evaluate(async () => { window.__crSrv.balance -= 100; await window.SBCREDITS.load(); });
 
     // The App Store app outside the US: the packs at the App Store's own prices, bought with Apple's in-app purchase

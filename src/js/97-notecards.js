@@ -359,7 +359,7 @@ function sheetHtml(){
         <label class="f" id="ncNameWrap" ${S.deck === "new" ? "" : "hidden"}><span class="lh">${esc(tr("nc.deck.name", "New Deck Name"))}</span><input type="text" id="ncName" maxlength="120" value="${esc(S.name)}"></label>
       </div>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><span class="spacer"></span><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">${esc(tr("nc.cancel", "Cancel"))}</button><button type="button" class="btn primary" id="ncSave" data-nc="save"></button></div></form>`;
 }
 function cardHtml(c, i){
   const kinds = KIND(), rows = s => Math.max(2, Math.min(6, Math.ceil(String(s).length / 40))), num = i + 1;
@@ -603,7 +603,18 @@ function decorateDeck(){
       if (ch.length) applyChanges(ch, "Whiteboards reordered");
     }
   };
-  const begin = () => {
+  // The page was redrawn under the drag (a sync came in just after the press, before the lift holds redraws back): it goes on with the
+  // same card in the new page, where it used to keep hold of the removed one and the drop did nothing. False: that card is gone
+  const fresh = () => {
+    if (st.item.isConnected) return true;
+    const id = st.item.dataset.sortId, kind = st.box.dataset.sortable, item = [...document.querySelectorAll("[data-sortable] > [data-sort-id]")].find(e => e.dataset.sortId === id && e.parentNode.dataset.sortable === kind);
+    if (!item) return false;
+    const {on, dx, dy} = st;
+    st.item = item; st.box = item.parentNode;
+    if (on) { st.ghost.remove(); begin(true); st.dx = dx; st.dy = dy; }
+    return true;
+  };
+  const begin = again => {
     const r = st.item.getBoundingClientRect();
     st.dx = st.x0 - r.left; st.dy = st.y0 - r.top; st.on = true;
     // The lifted copy lives inside #view so it keeps the card styles that are scoped to it
@@ -620,7 +631,7 @@ function decorateDeck(){
     ph.style.borderRadius = parseFloat(rad) || !kid ? rad : getComputedStyle(kid).borderTopLeftRadius;
     st.real = st.item; st.real.after(ph); st.real.style.display = "none"; st.real.removeAttribute("data-sort-id"); st.item = ph;
     document.body.classList.add("sorting");
-    sbHaptic("lift");
+    if (!again) sbHaptic("lift");
   };
   const move = (x, y) => {
     st.ghost.style.left = (x - st.dx) + "px"; st.ghost.style.top = (y - st.dy) + "px";
@@ -647,16 +658,21 @@ function decorateDeck(){
     const item = e.target.closest && e.target.closest("[data-sortable] > [data-sort-id]"); if (!item) return;
     if (e.target.closest("input,select,textarea,.icon-btn,[data-act=grp-edit]")) return;
     st = {item, box: item.parentNode, x0: e.clientX, y0: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false};
-    if (st.touch) st.hold = setTimeout(() => { if (st && !st.on) begin(); }, 380);
+    // a finger's touches keep going to the card it pressed, even once a redraw took that card off the page: there they no longer reach
+    // the document, and the browser would scroll and cancel the drag
+    if (st.touch) item.addEventListener("touchmove", still, {passive: false});
+    if (st.touch) st.hold = setTimeout(() => { if (st && !st.on) { if (fresh()) begin(); else end(false); } }, 380);
   });
   document.addEventListener("pointermove", e => {
     if (!st || e.pointerId !== st.id) return;
     const d = Math.hypot(e.clientX - st.x0, e.clientY - st.y0);
-    if (!st.on) { if (st.touch) { if (d > 10) end(false); return; } if (d < 7) return; begin(); }
+    if (!st.on) { if (st.touch) { if (d > 10) end(false); return; } if (d < 7) return; if (!fresh()) { end(false); return; } begin(); }
+    else if (!fresh()) { end(false); return; }
     e.preventDefault(); move(e.clientX, e.clientY);
     if (e.clientY < 70) scrollBy(0, -10); else if (e.clientY > innerHeight - 90) scrollBy(0, 10);
   }, {passive: false});
-  document.addEventListener("touchmove", e => { if (st && st.on) e.preventDefault(); }, {passive: false});
+  const still = e => { if (st && st.on) e.preventDefault(); };
+  document.addEventListener("touchmove", still, {passive: false});
   document.addEventListener("pointerup", e => { if (st && e.pointerId === st.id) end(true); });
   document.addEventListener("pointercancel", e => { if (st && e.pointerId === st.id) end(false); });
   document.addEventListener("click", e => { if (Date.now() - noClick < 350 && e.target.closest && e.target.closest("[data-sortable]")) { e.preventDefault(); e.stopPropagation(); } }, true);
@@ -690,12 +706,23 @@ function raFitTablet(ra){
   for (const b of order) { if (line()) break; b.setAttribute("role", "menuitem"); menu.appendChild(b); }
   if (!menu.children.length) box.remove();
 }
+// A group's header on a computer: its buttons stay out while they fit on the label's line, and fold into More when they don't. A full
+// draw and a live update both ask this, so the row looks the same after either: a full draw used to fold Edit away and the next live
+// update put it back, and Invite jumped sideways each time
+const raGrp = ra => !RA_MQ.matches && !!ra.closest(".grp-head");
+function raFits(ra){
+  const k = ra.previousElementSibling, r = ra.getBoundingClientRect(), b = ra.firstElementChild;
+  if (!b || !r.width) return true;
+  return r.height <= b.getBoundingClientRect().height * 1.6 && (!k || r.top < k.getBoundingClientRect().bottom - 1);
+}
 function raMore(onlyGx){
   document.querySelectorAll(".g2-band > .row-actions:not([data-ra])").forEach(ra => {
+    const grp = raGrp(ra);
+    if (grp && !ra.querySelector(":scope > .gx-assign") && raFits(ra)) return;
     if (!onlyGx && RA_TAB_MQ.matches && ra.closest(".c2-head") && !ra.querySelector(":scope > .gx-assign")) { raFitTablet(ra); return; }
     const deck = !RA_MQ.matches && !!ra.closest(".deck-head");
     const gxp = !deck && ra.querySelector(":scope > .gx-assign");
-    if (onlyGx && !ra.querySelector(":scope > .gx-assign")) return;
+    if (onlyGx && !grp && !ra.querySelector(":scope > .gx-assign")) return;
     if (!RA_MQ.matches && !deck && !gxp) return;
     const btns = [...ra.children].filter(b => b.matches("button.btn, a.btn"));
     const wraps = btns.length >= 2 && ra.getBoundingClientRect().height > btns[0].getBoundingClientRect().height * 1.6;
@@ -714,8 +741,15 @@ function raMore(onlyGx){
     const menu = box.querySelector(".ra-menu");
     btns.filter(b => !keep.includes(b)).forEach(b => { b.setAttribute("role", "menuitem"); menu.appendChild(b); });
     ra.appendChild(box);
+    if (grp) ra._all = btns;
   });
 }
+// The window changed width: a group's header folds or unfolds to suit at once, not at whichever redraw comes next
+window.addEventListener("resize", () => {
+  const ra = document.querySelector(".grp-head > .g2-band > .row-actions"); if (!ra || !raGrp(ra)) return;
+  if (ra._all) { const box = ra.querySelector(":scope > .ra-more"); ra._all.forEach(b => { b.removeAttribute("role"); ra.appendChild(b); }); if (box) box.remove(); ra._all = null; delete ra.dataset.ra; }
+  raMore(true);
+});
 // a header redrawn on its own folds at once, before it is painted, just as the watcher below would a frame later (80-groups.js swapHead)
 window.raFoldNow = () => raMore(!RA_MQ.matches);
 // Tidied right after the redraw

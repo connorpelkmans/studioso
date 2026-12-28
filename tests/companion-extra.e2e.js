@@ -33,6 +33,19 @@ const SEED = {v: 2, updated: 1, courses: [], tasks: [], settings: {}};
     ok(t.length === 6 && !t.includes("extra-cosmo"), "without access to the hidden themes, Cosmo isn't offered: " + t.join(","));
     await page.keyboard.press("Escape");
 
+    // the companion's switches in that window save (a tile for a Signature Set, with the same data-act, was taking their clicks)
+    const saved = k => page.evaluate(k => ((JSON.parse(localStorage.getItem("coursework:v2")).settings || {}).comp || {})[k], k);
+    await page.evaluate(() => SBCOMP.open()); await page.waitForSelector('dialog[open] input[data-act="comp-set"][data-key="talk"]');
+    await page.locator('dialog[open] input[data-act="comp-set"][data-key="talk"]').click(); await page.waitForTimeout(500);
+    ok(await saved("talk") === false, "Speech Bubbles, switched off, is saved off");
+    await page.locator('dialog[open] input[data-act="comp-set"][data-key="talk"]').click(); await page.waitForTimeout(500);
+    await page.locator('dialog[open] input[data-act="comp-set"][data-key="on"]').click(); await page.waitForTimeout(500);
+    ok(await saved("on") === false && await page.evaluate(() => { const c = SBCOMP.el && SBCOMP.el(); return !c || c.hidden || !c.isConnected; }), "Show Companion, switched off, takes the companion away");
+    await page.keyboard.press("Escape"); await page.waitForTimeout(300); await page.evaluate(() => SBCOMP.open()); await page.waitForSelector('dialog[open] input[data-act="comp-set"][data-key="on"]');
+    await page.locator('dialog[open] input[data-act="comp-set"][data-key="on"]').click(); await page.waitForTimeout(500);
+    ok(await saved("on") === true && await saved("talk") === true, "and switched on again, both are back");
+    await page.keyboard.press("Escape");
+
     await page.evaluate(() => localStorage.setItem("studyboard:theme-access", JSON.stringify({uid: "owner", on: true})));
     await page.reload(); await page.waitForFunction(() => window.SBCOMP && SBCOMP.open && window.SBThemes && SBThemes.all());
     await page.evaluate(() => SBCOMP.open()); await page.waitForSelector("dialog[open] .cp-tile");

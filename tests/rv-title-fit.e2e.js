@@ -1,4 +1,5 @@
-// node tests/rv-title-fit.e2e.js: a long deck name on a Review cover shrinks to fit inside its front card (down to a floor) before it gets a "…"
+// node tests/rv-title-fit.e2e.js: a long deck name on a Review cover shrinks to fit inside its front card (down to a floor) before it gets a "…".
+// On a phone a deck is a compact row instead, with its name beside a small cover and Share and Archive in its "…" menu
 const {chromium, executablePath} = require("./pw");
 const path = require("path"), fs = require("fs"), http = require("http");
 const ROOT = path.join(__dirname, "..");
@@ -29,7 +30,7 @@ const measure = p => p.evaluate(() => [...document.querySelectorAll(".rv-deck")]
 (async () => {
   await new Promise(r => server.listen(0, "127.0.0.1", r));
   const browser = await chromium.launch({executablePath});
-  for (const width of [1280, 900, 390]) {
+  for (const width of [1280, 900, 600]) {
     const ctx = await browser.newContext({viewport: {width, height: 900}, serviceWorkers: "block", locale: "en-US"});
     await ctx.addInitScript(seed, SEED);
     const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
@@ -48,6 +49,28 @@ const measure = p => p.evaluate(() => [...document.querySelectorAll(".rv-deck")]
     await p.evaluate(() => window.__sbSync.render()); await p.waitForTimeout(400);
     const again = await measure(p);
     ok(JSON.stringify(again) === JSON.stringify(m), `${width}px: a redraw keeps the same fit`);
+    ok(!errs.length, "no page errors: " + errs.join(" | "));
+    await ctx.close();
+  }
+  {
+    const ctx = await browser.newContext({viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true, serviceWorkers: "block", locale: "en-US"});
+    await ctx.addInitScript(seed, SEED);
+    const p = await ctx.newPage(); const errs = []; p.on("pageerror", e => errs.push(e.message));
+    await p.goto("http://127.0.0.1:" + server.address().port + "/index.html");
+    await p.waitForFunction(() => window.__sbSync && document.readyState === "complete", null, {timeout: 20000});
+    await p.evaluate(() => { const S = window.__sbSync; document.querySelectorAll("dialog[open]").forEach(d => d.close()); S.ui.tab = "flashcards"; S.ui.fc = null; S.ui.deckId = null; S.ui.rvView = "cards"; S.ui.filter = "all"; S.ui.q = ""; S.render(); });
+    await p.waitForTimeout(700);
+    const m = await p.evaluate(() => [...document.querySelectorAll(".rv-deck")].map(card => {
+      const c = card.getBoundingClientRect(), b = card.querySelector(".rv-nm b"), r = b.getBoundingClientRect(), dots = card.querySelector(".rv-dots").getBoundingClientRect(), vis = s => { const e = card.querySelector(s); return !!(e && e.offsetParent); };
+      return {id: card.dataset.rv, h: c.height, name: b.textContent, inside: r.left >= c.left && r.right <= dots.left + 1 && r.bottom <= c.bottom, lines: Math.round(r.height / parseFloat(getComputedStyle(b).lineHeight)), study: vis('[data-act="fc-study"]'), share: vis('[data-act="fc-share"]'), arch: vis(".rv-arch")};
+    }));
+    for (const x of m) ok(x.h <= 134 && x.inside && x.lines <= 2 && x.name === NAMES[x.id] && x.study && !x.share && !x.arch, `390px: ${x.id} is a compact row with its name on up to two lines and a Study button: ` + JSON.stringify(x));
+    await p.click('.rv-deck[data-rv="dB"] .rv-dots'); await p.waitForTimeout(200);
+    ok((await p.locator(".feel-menu [role=menuitem]").allInnerTexts()).join() === "Open,Share,Archive", "390px: … offers Open, Share and Archive");
+    await p.locator(".feel-menu [role=menuitem]", {hasText: "Archive"}).click(); await p.waitForTimeout(300);
+    ok(await p.locator('.rv-deck[data-rv="dB"]').count() === 0 && await p.evaluate(() => !!window.__sbSync.state.decks.dB.archived), "390px: Archive in the menu puts the deck away");
+    await p.click('.rv-deck[data-rv="dA"] .rv-nm b'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => window.__sbSync.ui.deckId) === "dA", "390px: a tap on the name opens the deck");
     ok(!errs.length, "no page errors: " + errs.join(" | "));
     await ctx.close();
   }

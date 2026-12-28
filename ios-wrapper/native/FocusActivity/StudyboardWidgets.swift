@@ -201,23 +201,39 @@ private struct ClockTime: View {
     }
 }
 
-// The ring from the app's Focus screen: full at the start, empty at the end. It's the system's own ring, so it moves with the app
-// closed. The system has no setting for how thick it is, so it's drawn small, scaled up (which thickens it) and cut to `width`.
+// The ring from the app's Focus screen: full at the start, empty at the end. While the time runs it's the system's own ring, so it
+// moves with the app closed. The system has no setting for how thick it is, so it's drawn small and scaled up (which thickens it).
+//
+// Scaled up, the system's ring has two flaws, measured on an iPhone at 98 points across: it's 9.35 thick, and it stops 3 points short
+// of its round end, which left a dark nick on each side (up to 0.75 deep) so the end looked like a loose dot. Only the middle 7.35 is
+// shown, which has no nicks in it. It's always drawn at the measured size and scaled from there, so that holds at every size.
+//
+// Paused, nothing has to move, so the ring is one plain stroke. The system's is made of overlapping pieces, and in a see-through
+// colour every overlap showed as a darker or lighter disc. It has the same shape, so pausing doesn't move the ring.
 private struct Ring: View {
-    let c: Clock, color: Color, size: CGFloat, width: CGFloat
-    private let scale: CGFloat = 3
+    let c: Clock, color: Color, size: CGFloat
+    private static let drawn: CGFloat = 98, inner: CGFloat = 39.65, showInner: CGFloat = 40.65, showOuter: CGFloat = 48
+    // so the part that's shown reaches the edge of `size`
+    private static func fit(_ size: CGFloat) -> CGFloat { size / 2 / showOuter }
+    static func width(_ size: CGFloat) -> CGFloat { (showOuter - showInner) * fit(size) }
     var body: some View {
+        let width = Self.width(size), fit = Self.fit(size), thick = (Self.drawn / 2 - Self.inner) * fit
         ZStack {
             Circle().strokeBorder(Color.white.opacity(0.16), lineWidth: width)
             Group {
                 if c.running {
                     ProgressView(timerInterval: c.start...c.end, countsDown: true) { EmptyView() } currentValueLabel: { EmptyView() }
+                        .progressViewStyle(.circular).tint(color)
+                        .frame(width: Self.drawn / 3, height: Self.drawn / 3).scaleEffect(3 * fit)
                 } else {
-                    ProgressView(value: Double(c.left), total: Double(c.total))
+                    let across = (Self.drawn / 2 + Self.inner) * fit
+                    Circle().strokeBorder(color.opacity(0.2), lineWidth: width)
+                    Circle().trim(from: 0, to: CGFloat(c.left) / CGFloat(c.total))
+                        .stroke(color.opacity(0.6), style: StrokeStyle(lineWidth: thick, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                        .frame(width: across, height: across)
                 }
             }
-            .progressViewStyle(.circular).tint(color)
-            .frame(width: size / scale, height: size / scale).scaleEffect(scale)
             .frame(width: size, height: size)
             .mask(Circle().strokeBorder(Color.black, lineWidth: width))
         }
@@ -279,7 +295,7 @@ private struct Dial: View {
     @ViewBuilder private func going(_ c: Clock, _ color: Color, _ size: CGFloat) -> some View {
         let button: CGFloat = island ? 42 : 44
         ZStack {
-            Ring(c: c, color: c.running ? color : color.opacity(0.6), size: size, width: 10)
+            Ring(c: c, color: color, size: size)
             Tomato(s: s, size: island ? 42 : 46)
         }
         VStack(alignment: .leading, spacing: island ? 5 : 7) {
@@ -303,7 +319,7 @@ private struct Dial: View {
     @ViewBuilder private func finished(_ size: CGFloat) -> some View {
         let focus = s.mode == "focus", color = focus ? leafGreen : tomatoRed
         ZStack {
-            Circle().strokeBorder(color, lineWidth: 10)
+            Circle().strokeBorder(color, lineWidth: Ring.width(size))
             if focus { Image(systemName: "checkmark").font(.system(size: size * 0.32, weight: .bold)).foregroundStyle(color) }
             else { Tomato(s: s, size: island ? 42 : 46) }
         }

@@ -25,6 +25,16 @@ ok(!/tracking|secret|color:red|Accept all cookies|Home|Courses|Ten other article
 const plainPage = `<html><body><div class="navbar"><a>Menu</a><div class="nav-inner"><a>Deep link</a></div></div><div class="content"><h2>Osmosis</h2>${para(5, "Osmosis")}</div><div class="footer-links">Contact us</div></body></html>`;
 const r2 = P.extract(plainPage);
 ok(r2.status === "ok" && /^## Osmosis/.test(r2.text) && !/Menu|Deep link|Contact us/.test(r2.text), "no <article>: the body, with nested menus removed whole");
+// what holds most of the page's writing is the page, whatever it's called: the one <form> around an .aspx page, a layout wrapper
+const inner = `<div class="site-menu"><a>Admissions</a></div><h1>Osmosis</h1>${para(5, "Osmosis")}<div class="sidebar"><p>Library hours are 9 to 5.</p></div>`;
+for (const [open, close, what] of [['<form method="post" action="./Osmosis.aspx" id="aspnetForm">', "</form>", "a page inside one <form>"], ['<div class="layout with-sidebar"><div class="content">', "</div></div>", "a with-sidebar wrapper"],
+  ['<div class="page no-sidebar">', "</div>", "a no-sidebar wrapper"], ['<div class="wrapper fixed-header">', "</div>", "a fixed-header wrapper"], ['<section class="has-banner">', "</section>", "a has-banner wrapper"]]) {
+  const x = P.extract(`<html><body>${open}${inner}${close}</body></html>`);
+  ok(x.status === "ok" && /Osmosis point 5/.test(x.text) && !/Admissions|Library hours/.test(x.text), what + " is read, still without the menu and sidebar in it: " + x.status);
+}
+{ const x = P.extract(`<html><body><form action="/search"><p>Search the site for anything</p></form><div class="mega-menu">${"<a>Undergraduate programs and courses</a> ".repeat(120)}</div><div class="post">${para(5, "Osmosis")}</div><div class="comments">${para(40, "Comment")}</div></body></html>`);
+  ok(/Osmosis point 5/.test(x.text) && !/Search the site|Undergraduate|Comment point/.test(x.text), "a search form, a menu longer than the article and a long comment thread are still left out"); }
+ok(P.decode("&Delta;G = &Delta;H - T&Delta;S, &Omega;, &Sigma;x, &Eacute;tude, &delta; &AMP; &LT;") === "ΔG = ΔH - TΔS, Ω, Σx, Étude, δ & <", "capital letters written as entities stay capitals: " + P.decode("&Delta;G &Omega;"));
 // walls and empty pages
 ok(P.extract(`<html><title>Subscribe</title><body><h1>Subscribe to continue reading</h1><p>Already a subscriber? Sign in.</p></body></html>`).status === "paywall", "a paywall page is recognised");
 ok(P.extract(`<html><body><p>Please enable JavaScript to continue.</p></body></html>`).status === "paywall", "a page that needs JavaScript (no content without it) says so, no made-up text");

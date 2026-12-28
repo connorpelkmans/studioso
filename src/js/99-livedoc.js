@@ -5,7 +5,8 @@
    Google Docs: the text comes from the document's paragraphs (tables too), with where each run starts; a fix is a batchUpdate of
    deleteContentRange and insertText, made from the end so earlier places stay right, and only on the version that was read.
    Word (.docx): word/document.xml's paragraphs; a fix changes the text in its runs where it is, so formatting, links and pictures
-   stay, and a new line is a new paragraph like the one it's in. Pure: the XML document is passed in, so tests can use any DOM. */
+   stay, and a new line is a new paragraph like the one it's in. In both, only the words that differ are changed (small), and lines
+   put in another order (a reference list) keep their formatting: titles stay in italics. Pure: the XML document is passed in, so tests can use any DOM. */
 const LIVEDOC = (() => {
   // the tidy text, and for each of its characters (and its end) where it is in the raw text
   function norm(rawIn){
@@ -32,6 +33,33 @@ const LIVEDOC = (() => {
     });
   }
 
+  // a changed line as changes to just the words that differ, from the end (so everything else in it keeps its formatting and links).
+  // Text that's mostly new, or has new lines, is replaced whole
+  const wordsIn = t => t.match(/[\p{L}\p{N}]+|\s|[^\p{L}\p{N}\s]/gu) || [];
+  function small(e){
+    if (!e.len || !e.to || /\n/.test(e.from + e.to)) return [e];
+    const a = wordsIn(e.from), b = wordsIn(e.to), n = a.length, m = b.length; if (n * m > 1e6) return [e];
+    const L = Array.from({length: n + 1}, () => new Uint32Array(m + 1));   // letters in common from here on
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = Math.max(L[i + 1][j], L[i][j + 1], a[i] === b[j] ? L[i + 1][j + 1] + a[i].length : 0);
+    if (L[0][0] < Math.min(e.from.length, e.to.length) * 0.4) return [e];
+    const out = []; let i = 0, j = 0, at = e.at, cur = null;
+    const change = (del, add) => { if (!cur) { cur = {at, len: 0, from: "", to: ""}; out.unshift(cur); } cur.len += del.length; cur.from += del; cur.to += add; at += del.length; };
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i] === b[j] && L[i][j] === L[i + 1][j + 1] + a[i].length) { cur = null; at += a[i].length; i++; j++; }
+      else if (j >= m || (i < n && L[i + 1][j] >= L[i][j + 1])) change(a[i++], "");
+      else change("", b[j++]);
+    }
+    return out;
+  }
+  const rtrim = t => t.replace(/[ \t]+$/, "");
+  // the same lines in another order? which line of the old text each line of the new one is (-1: a blank one), else null
+  function reordered(from, to){
+    const a = from.split("\n").map(rtrim), b = to.split("\n").map(rtrim), used = new Set(), full = l => l.filter(Boolean).length;
+    if (full(a) < 2 || full(a) !== full(b)) return null;
+    const out = []; for (const t of b) { const k = t ? a.findIndex((x, i) => x === t && !used.has(i)) : -1; if (t && k < 0) return null; if (t) used.add(k); out.push(k); }
+    return out;
+  }
+
   /* Google Docs: the text of documents.get's body, and where each part of it is in the document */
   function gText(doc){
     const segs = []; let text = "";
@@ -39,7 +67,7 @@ const LIVEDOC = (() => {
       if (el.paragraph) (el.paragraph.elements || []).forEach(pe => {
         const tr = pe.textRun; if (!tr || typeof tr.content !== "string" || typeof pe.startIndex !== "number") return;
         const c = tr.content.replace(/\u000b/g, "\n");
-        segs.push({t: text.length, i: pe.startIndex, n: c.length}); text += c;
+        segs.push({t: text.length, i: pe.startIndex, n: c.length, st: tr.textStyle || {}}); text += c;
       });
       else if (el.table) (el.table.tableRows || []).forEach(r => (r.tableCells || []).forEach(c => walk(c.content)));
       else if (el.tableOfContents) walk(el.tableOfContents.content);
@@ -54,13 +82,35 @@ const LIVEDOC = (() => {
     if (isEnd) { const p = off - 1; const s = segs.find(x => p >= x.t && p < x.t + x.n); return s ? s.i + (p - s.t) + 1 : null; }
     const s = segs.find(x => off >= x.t && off < x.t + x.n); return s ? s.i + (off - s.t) : null;
   }
+  // how some text looks, as an updateTextStyle: what isn't set goes back to what the paragraph's style says
+  const LOOK = ["bold", "italic", "underline", "strikethrough", "smallCaps", "baselineOffset"];
+  function gLook(st){
+    const o = {}, keys = LOOK.slice(); LOOK.forEach(k => { if (st[k] != null) o[k] = st[k]; });
+    if (!st.link || st.link.url) { keys.push("link"); if (st.link) o.link = {url: st.link.url}; }
+    return {textStyle: o, fields: keys.join(",")};
+  }
+  const gStyled = (at, n, st) => ({updateTextStyle: Object.assign({range: {startIndex: at, endIndex: at + n}}, gLook(st))});
+  const gSeg = (G, off) => G.segs.find(x => off >= x.t && off < x.t + x.n);
   // batchUpdate requests for raw edits (already in the order to make them: from the end)
   function gRequests(G, rawPlan){
     const req = [];
-    for (const e of rawPlan) {
+    for (const e of rawPlan.flatMap(small)) {
       const s = gIndex(G.segs, e.at, false); if (s == null) return null;
       if (e.len) { const end = gIndex(G.segs, e.at + e.len, true); if (end == null || end <= s) return null; req.push({deleteContentRange: {range: {startIndex: s, endIndex: end}}}); }
       if (e.to) req.push({insertText: {location: {index: s}, text: e.to}});
+      if (!e.len || !e.to) continue;
+      // new text takes the look of the text before it: lines that moved get theirs back, and so do words at the start of, say, an italic title
+      const moved = reordered(e.from, e.to);
+      if (moved) {
+        const starts = []; let k = e.at; e.from.split("\n").forEach(l => { starts.push(k); k += l.length + 1; });
+        let at = s; e.to.split("\n").forEach((l, i) => {
+          for (let j = 0; moved[i] >= 0 && j < l.length;) { const g = gSeg(G, starts[moved[i]] + j); if (!g) break; const n = Math.min(l.length - j, g.t + g.n - starts[moved[i]] - j); req.push(gStyled(at + j, n, g.st)); j += n; }
+          at += l.length + 1;
+        });
+      } else if (!/\n/.test(e.to)) {
+        const g = gSeg(G, e.at), before = gSeg(G, e.at - 1);
+        if (g && before && JSON.stringify(gLook(g.st)) !== JSON.stringify(gLook(before.st))) req.push(gStyled(s, e.to.length, g.st));
+      }
     }
     return req;
   }
@@ -152,14 +202,42 @@ const LIVEDOC = (() => {
     }
     splitAfter(prev.node, prev.p);
   }
+  // whole paragraphs put in another order: they're moved, so everything about them stays. False when the edit isn't that, or a
+  // paragraph can't be moved by itself (it ends a section, or a field that began in one ends in another)
+  function wMove(doc, e){
+    const moved = e.len && e.to ? reordered(e.from, e.to) : null; if (!moved) return false;
+    const I = wIndex(doc), ps = [...new Set(I.segs.filter(x => x.t < e.at + e.len && x.t + x.n > e.at).map(x => x.p))];
+    const own = ps.map(p => { const l = I.segs.filter(x => x.p === p); return {p, at: l[0].t, t: I.raw.slice(l[0].t, l[l.length - 1].t)}; });
+    const last = own[own.length - 1]; if (!last || own[0].at !== e.at || rtrim(last.t.slice(e.at + e.len - last.at))) return false;
+    const whole = p => {
+      let open = 0, ok = true; const ids = {};
+      const walk = n => { for (let c = n.firstChild; c; c = c.nextSibling) { if (c.nodeType !== 1) continue; const k = ln(c), id = c.getAttributeNS(W, "id");
+        if (k === "sectPr") ok = false;
+        if (k === "fldChar") { const t = c.getAttributeNS(W, "fldCharType"); if (t === "begin") open++; else if (t === "end" && --open < 0) ok = false; }
+        const r = /^(.*)(Start|End)$/.exec(k); if (r && id) ids[r[1] + id] = (ids[r[1] + id] || 0) + (r[2] === "Start" ? 1 : -1);
+        walk(c); } };
+      walk(p); return ok && !open && Object.values(ids).every(v => !v);
+    };
+    const full = own.filter(x => rtrim(x.t)); if (own.some(x => /\n/.test(x.t) || x.p.parentNode !== own[0].p.parentNode) || !full.every(x => whole(x.p))) return false;
+    // (their order: each line's paragraph, taking each paragraph once)
+    const lines = e.to.split("\n").map(rtrim).filter(Boolean), left = full.slice(), next = [];
+    for (const t of lines) { const k = left.findIndex(x => rtrim(x.t) === t); if (k < 0) return false; next.push(left.splice(k, 1)[0].p); }
+    if (left.length) return false;
+    const spots = full.map(x => { const m = doc.createComment(""); x.p.parentNode.insertBefore(m, x.p); return m; });
+    spots.forEach((m, i) => m.parentNode.replaceChild(next[i], m));
+    return true;
+  }
   // one raw edit, in place
   function wEdit(doc, e){
-    const I = wIndex(doc), rPr = rPrNear(I, e.at);
+    if (wMove(doc, e)) return;
+    const I = wIndex(doc), rPr = rPrNear(I, e.at), old = e.len && e.to && !/\n/.test(e.to) ? segAt(I, e.at) : null;
     if (e.len) wDelete(doc, e.at, e.at + e.len);
+    // words that take the place of others look like them
+    if (old && old.k === "t") { const v = old.node.textContent || "", k = e.at - old.t; setT(old.node, v.slice(0, k) + e.to + v.slice(k)); return; }
     const lines = String(e.to || "").split("\n"); let at = e.at;
     lines.forEach((line, i) => { if (i) { wBreak(doc, at); at += 1; } wInsertPlain(doc, at, line, rPr); at += line.length; });
   }
-  function wApply(doc, rawPlan){ rawPlan.forEach(e => wEdit(doc, e)); return wIndex(doc).raw; }
+  function wApply(doc, rawPlan){ rawPlan.flatMap(small).forEach(e => wEdit(doc, e)); return wIndex(doc).raw; }
 
   /* How the document looks, so Writing Studio's page of it can look the same: for each paragraph (at: where it starts in the raw text) its
      alignment, indents (px), line spacing (a multiple of single), space above (px) and kind (title, heading 1–6), and its runs of text (at, n)
@@ -223,6 +301,6 @@ const LIVEDOC = (() => {
     const paras = [...byP.values()].map(p => { const o = Object.assign({}, p); delete o.R; return o; });
     return {paras, base: {font: dR.font || "Calibri", size: dR.size || 11}};
   }
-  return {norm, toRaw, gText, gRequests, wIndex, wApply, W, gLayout, wLayout};
+  return {norm, toRaw, small, gText, gRequests, wIndex, wApply, W, gLayout, wLayout};
 })();
 /*LIVEDOC-END*/

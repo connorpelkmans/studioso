@@ -91,4 +91,18 @@ const cyc = {n: 6, ref: "2026-10-05", k: 1, days: [1, 2, 3, 4, 5], names: "num"}
   ok(S.zone() === "Europe/London", "and puts the app's zone back");
   S.zone("");
 }
+// Each course keeps to its own First and Last Class, and a link left on from last term goes on with this term's courses
+{
+  const meet = [{id: "m", kind: "Lecture", days: [1, 3], start: "10:00", end: "10:50"}], day = d => Date.parse(d + "T12:00:00Z");
+  const feed = (courses, tasks, opts, now) => ICS.build({courses, tasks: tasks || [], events: [], settings: {}}, Object.assign({tz: "UTC", classes: true}, opts), day(now), true).text.replace(/\r?\n /g, "");
+  const span = t => { const e = (/BEGIN:VEVENT(?:(?!END:VEVENT)[\s\S])*Lecture[\s\S]*?END:VEVENT/.exec(t) || [""])[0]; return [(/DTSTART[^:]*:(\d{8})/.exec(e) || [])[1] || "", (/UNTIL=(\d{8})/.exec(e) || [])[1] || ""].join(" "); };
+  const fall = {classesFrom: "2026-09-07", classesUntil: "2026-12-15"}, c = o => Object.assign({id: "c1", code: "PHYS 2", name: "Physics", meetings: meet}, o);
+  const eq = (a, b, m) => ok(a === b, m + ": " + a);
+  eq(span(feed([c({created: day("2026-08-20"), classDates: {from: "2026-09-14", until: "2026-12-02"}})], [], fall, "2026-10-05")), "20260914 20261202", "a course's own Term Dates bound its classes");
+  eq(span(feed([c({created: day("2027-01-05"), classDates: {from: "2027-01-11", until: "2027-04-28"}})], [], fall, "2027-01-12")), "20270111 20270428", "last term's link: a new course with Term Dates");
+  const due = [{id: "t", courseId: "c1", title: "Lab 1", type: "Lab", due: "2027-02-01", status: "todo"}];
+  ok(/^202612(16|21) 2027/.test(span(feed([c({created: day("2026-12-01")})], due, fall, "2027-01-12"))), "last term's link: a course added before that term ended, with work due this term, goes on: " + span(feed([c({created: day("2026-12-01")})], due, fall, "2027-01-12")));
+  eq(span(feed([c({created: day("2026-08-20")})], [Object.assign({}, due[0], {due: "2026-12-10"})], fall, "2027-01-12")), "20260907 20261215", "last term's own course still ends with the term");
+  eq(span(feed([c({created: day("2026-08-20")})], [Object.assign({}, due[0], {due: "2027-02-20"})], fall, "2026-10-05")), "20260907 20261215", "and while the term is on, the dates chosen for the link hold");
+}
 console.log(`school-days: ${n} checks passed`);

@@ -474,8 +474,8 @@
     "back": "Mitosis produces two genetically identical diploid cells for growth and repair. Meiosis has two divisions and produces four genetically different haploid gametes."
    },
    {
-    "front": "Sources of genetic variation in meiosis",
-    "back": "Crossing over between homologous chromosomes in prophase I, independent assortment of homologs in metaphase I, and random fertilization."
+    "front": "Sources of genetic variation in sexual reproduction (meiosis and fertilization)",
+    "back": "In meiosis: crossing over between homologous chromosomes in prophase I and independent assortment of homologs in metaphase I. After meiosis: random fertilization."
    },
    {
     "front": "Central dogma of molecular biology",
@@ -583,8 +583,8 @@
     "back": "PV = nRT: P pressure, V volume, n moles, R gas constant (0.08206 L atm / mol K), T temperature in kelvin."
    },
    {
-    "front": "Pitfall in gas law problems",
-    "back": "Temperature must be in kelvin (K = degrees C + 273.15); using Celsius gives wrong answers."
+    "front": "Pitfall in gas law problems: which temperature unit must you use, and how do you convert to it from Celsius?",
+    "back": "Temperature must be in kelvin (K = °C + 273.15); using Celsius gives wrong answers."
    },
    {
     "front": "Dalton's law of partial pressures",
