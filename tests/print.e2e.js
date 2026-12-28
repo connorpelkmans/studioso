@@ -68,6 +68,17 @@ const tabPrint = page => page.evaluate(() => [...document.querySelectorAll('#vie
       ok(page.errs.length === 0, "no errors (Pro): " + page.errs.join(" | "));
       await ctx.close();
     }
+    /* Pro, a term that began more than six months ago (a year-long course, or no Start a New Term since January): the Term Calendar's six pages reach this month and what's still due */
+    {
+      const s = seed(); s.settings.scrap = {v: 1, cur: {id: "p1", n: "Year", s: "2026-01-12", g: {}, p: {}, d: [], pp: "cream"}, past: []};
+      const {ctx, page} = await F.mk(browser, 1280, 900, {seed: s});
+      await F.act(page, "pro-pr-open", "term"); await page.waitForSelector("#dlg .pr-prev .pp-cal");
+      const cal = await page.evaluate(() => ({months: [...document.querySelectorAll("#dlg .pr-prev .pp-page h1")].map(x => x.textContent), items: [...document.querySelectorAll("#dlg .pr-prev .pp-ci")].map(x => x.textContent)}));
+      ok(cal.months.includes("October 2026") && cal.months.length === 6 && !cal.months.includes("January 2026"), "a term past its sixth month: the Term Calendar's six pages reach this month, not only the six months gone by: " + cal.months.join(", "));
+      ok(cal.items.includes("Problem Set 3"), "and the work still to come is on it: " + cal.items.join(", "));
+      ok(page.errs.length === 0, "no errors (long term): " + page.errs.join(" | "));
+      await ctx.close();
+    }
     /* Free, phone */
     {
       const {ctx, page} = await F.mk(browser, 390, 844, {seed: seed(), free: true});

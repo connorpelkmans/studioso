@@ -108068,7 +108068,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function termHtml(o){
     const r = P.termRange(), items = allTasks().filter(t => !t.archivedTerm && t.due && t.due >= r.from);
     const last = items.map(t => t.due).sort().pop() || addDays(todayISO(), 60);
-    const months = []; for (let m = parse(r.from); iso(m) <= last && months.length < 6; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) months.push(new Date(m.getFullYear(), m.getMonth(), 1));
+    const all = []; for (let m = parse(r.from); iso(m) <= last && all.length < 60; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) all.push(new Date(m.getFullYear(), m.getMonth(), 1));
+    // six pages at most: a term that has run longer than that starts at this month (so what's still to come is on it), or ends at its last one
+    const now = all.findIndex(m => iso(m).slice(0, 7) === todayISO().slice(0, 7)), months = all.slice(Math.max(0, Math.min(now < 0 ? all.length : now, all.length - 6))).slice(0, 6);
     return months.map(m0 => {
       const first = iso(m0), start = monday(first), y = m0.getFullYear(), mo = m0.getMonth();
       const cells = []; for (let d = start; cells.length < 42; d = addDays(d, 1)) cells.push(d);
