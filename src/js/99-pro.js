@@ -1158,8 +1158,9 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-chips .rt-chip.on span{color:inherit;opacity:.8}
 .pr-chips .rt-chip.pr-new{border-style:dashed}
 .pr-chips .pr-plus{font-size:1.3rem;line-height:1;font-weight:600}
-/* every width: the routines wrap onto a second row rather than squeezing or scrolling out of sight; "+" stays small */
-.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));border-radius:16px}
+/* every width: the routines wrap onto a second row rather than squeezing or scrolling out of sight; "+" stays small. The bar's corners
+   follow the chosen routine's (12px and the 4px round it): a full pill let that box poke out past its round ends */
+.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));border-radius:16px!important}
 .pr-chips.segb > .rt-chip{border-radius:12px!important}
 .pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}

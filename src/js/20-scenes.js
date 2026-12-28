@@ -434,8 +434,8 @@
   // the scene; the keyboard just covers its lower part
   let fullW = 0, fullH = 0;
   function screenH(){
-    if (innerWidth !== fullW) { fullW = innerWidth; fullH = innerHeight; }
-    else if (!document.documentElement.classList.contains("kb-open")) fullH = Math.max(fullH, innerHeight);
+    if (winW() !== fullW) { fullW = winW(); fullH = winH(); }
+    else if (!document.documentElement.classList.contains("kb-open")) fullH = Math.max(fullH, winH());
     document.documentElement.style.setProperty("--sb-full-h", fullH + "px");
     return fullH;
   }
@@ -445,9 +445,9 @@
     // leaves is filled by the scene's mirror (103-phone-design.css), so nothing is laid out again mid-session
     const tucked = r && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.width > 0;
     const side = tucked ? Math.round(r.width) : r && r.left < 4 && r.height > IH * 0.6 ? Math.round(r.right) : 0;
-    const floating = r && r.left >= 4 && r.right <= innerWidth - 4;
-    const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(innerHeight - r.top - 4)) : 0;
-    const W = Math.max(1, innerWidth - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
+    const floating = r && r.left >= 4 && r.right <= winW() - 4;
+    const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(winH() - r.top - 4)) : 0;
+    const W = Math.max(1, winW() - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
     const k = Math.max(0.8, Math.min(3, desk ? Math.min(W / 1200, H / 800) : Math.min(W / 390, H / 760)));
     return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(H / k)};
   }
@@ -873,7 +873,7 @@
   let hideT = 0, drag = null, geo = null;
   const se = () => document.scrollingElement || html;
   function measure(){
-    const on = html.classList.contains("sc-on"), H = innerHeight, SH = se().scrollHeight, track = bar.clientHeight || H;
+    const on = html.classList.contains("sc-on"), H = winH(), SH = se().scrollHeight, track = bar.clientHeight || H;
     if (!on || SH <= H + 1 || !track) { bar.classList.remove("can"); geo = null; return; }
     mount(); bar.classList.add("can");
     const tH = Math.max(36, Math.round(track * H / SH)), room = Math.max(1, track - tH), max = Math.max(1, SH - H);
@@ -883,14 +883,14 @@
   let rq = 0; const later = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; measure(); }); };
   addEventListener("scroll", () => { later(); if (geo) show(); }, {passive: true});
   addEventListener("resize", later);
-  addEventListener("pointermove", e => { if (geo && e.pointerType === "mouse" && e.clientX >= innerWidth - 24) show(); }, {passive: true});
+  addEventListener("pointermove", e => { if (geo && e.pointerType === "mouse" && e.clientX >= winW() - 24) show(); }, {passive: true});
   new MutationObserver(later).observe(html, {attributes: true, attributeFilter: ["class"]});
   const watch = () => { if (!document.body) return setTimeout(watch, 50); mount(); try { new ResizeObserver(later).observe(document.body); } catch (e) {} later(); };
   watch();
   bar.addEventListener("pointerdown", e => {
     if (!geo || e.button !== 0) return; e.preventDefault();
     const r = bar.getBoundingClientRect(), y = e.clientY - r.top, top = parseFloat(th.style.top) || 0;
-    if (y < top || y > top + geo.tH) { scrollBy({top: (y < top ? -1 : 1) * innerHeight * 0.9, behavior: "smooth"}); return; }
+    if (y < top || y > top + geo.tH) { scrollBy({top: (y < top ? -1 : 1) * winH() * 0.9, behavior: "smooth"}); return; }
     drag = {y: e.clientY, s: scrollY}; bar.classList.add("drag"); try { bar.setPointerCapture(e.pointerId); } catch (x) {}
   });
   bar.addEventListener("pointermove", e => { if (drag && geo) scrollTo(0, drag.s + (e.clientY - drag.y) * geo.max / geo.room); });
