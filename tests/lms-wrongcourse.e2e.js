@@ -211,7 +211,8 @@ const bsTask = (id, title, cid, ou, extra) => Object.assign({id, created: 1, tit
       const t = await page.evaluate(m => { const t = Object.values(SBLMS.st().tasks).find(x => x.title === m); return {due: t.due, mark: t.mark && t.mark.got, doneAt: t.doneAt}; }, MID);
       ok(t.due === friDay && t.mark === 34 && t.doneAt < Date.now() - DAY, "the task: Friday, 34 / 45, finished then and not today: " + JSON.stringify(t));
       await page.context().close(); }
-    { const page = await fresh([{id: "old", created: Date.now() - 36e5, title: MID, courseId: "c10", type: "Exam", due: dateOf(0), time: "", status: "done", doneAt: Date.now() - 36e5, order: 1,
+    // (that earlier read was an hour ago, which just after midnight was yesterday)
+    { const page = await fresh([{id: "old", created: Date.now() - 36e5, title: MID, courseId: "c10", type: "Exam", due: dateOf(-1 / 24), time: "", status: "done", doneAt: Date.now() - 36e5, order: 1,
         mark: {got: 34, outOf: 45, src: "bs", from: "quizPage"}, bs: {key: "10|midtermexamrequiresresponduslockdownbrowser", ou: "10", gid: "q8", last: {title: MID, courseId: "c10"}, seen: {api: Date.now() - 36e5}, doneSeen: true, ss: "done", fromGrade: true, madeAt: Date.now() - 36e5}}]);
       const none = await page.evaluate(h => { const c = h.courses[1]; c.quizzes = [{id: "9", name: "Pop Quiz", due: null, start: null, end: null, done: true, gid: ""}]; c.marks = [{kind: "quiz", id: "9", num: 3, den: 5, from: "quizPage"}];
         const L = SBLMS.brightspace, d = L.fromApi(h); L.applyPlan(d, L.plan(d), "grab", true); const t = Object.values(SBLMS.st().tasks).find(x => x.title === "Pop Quiz"); return t && [t.due, t.mark && t.mark.got]; }, H());

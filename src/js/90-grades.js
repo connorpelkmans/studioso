@@ -2447,8 +2447,9 @@
     const box = $("#gsPasteBox"), pb = $("#gsPasteBtn");
     pb.addEventListener("click", () => { box.hidden = !box.hidden; pb.setAttribute("aria-expanded", String(!box.hidden)); if (!box.hidden) $("#gsPaste").focus(); });
     $("#gsPasteGo").addEventListener("click", () => { const t = $("#gsPaste").value; if (!t.trim()) { say(tr("gr.sc.empty", "Paste the grade scale first.")); $("#gsPaste").focus(); return; } run({text: t}); });
-    // on this sheet's own form: the dialog is shared, so a listener on it would read a picture pasted in any later sheet
-    (rows.closest("form") || rows).addEventListener("paste", e => {
+    // (the dialog is shared, so this stops with this sheet, or it would read a picture pasted in any later one)
+    dlg.addEventListener("paste", function onPaste(e){
+      if (!rows.isConnected) { dlg.removeEventListener("paste", onPaste); return; }
       const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(x => x.kind === "file" && /^image\//.test(x.type)); if (!it) return;
       const f = it.getAsFile(); if (f) { e.preventDefault(); run({file: f}); }
     });
