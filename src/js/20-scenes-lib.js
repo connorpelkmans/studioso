@@ -17694,9 +17694,9 @@ ENGINES.ocean = function (A, v, dk) {
   }
   function buildLevels(c, d) { dpr = d; lv = []; for (var vv = 0; vv < K; vv++) { lv.push([]); for (var L = 0; L < NL; L++) { var S = paintLevel(L, vv, d); S.band.pat = c.createPattern(S.band.cv, 'repeat-x'); S.caps.pat = c.createPattern(S.caps.cv, 'repeat-x'); lv[vv].push(S); } } }
   function levelPos(tt) { var p = Math.log(wlOf(tt) / WL0) / Math.log(WL1 / WL0) * (NL - 1); return Math.max(0, Math.min(NL - 1, p)); }
-  function put(c, S, Q, a, wl, y0, bob, drift, ww) { if (a <= 0.003) return;
+  function put(c, S, Q, a, wl, y0, bob, drift, ww, sway) { if (a <= 0.003) return;
     var per = 4 * Math.PI * wl, sy = ww / S.A * bob, yT = y0 + Q.top * sy, hh = Q.h * sy;
-    PM.a = per / Q.cv.width; PM.b = 0; PM.c = 0; PM.d = hh / Q.cv.height; PM.e = cx - drift * wl; PM.f = yT; if (Q.pat.setTransform) Q.pat.setTransform(PM);
+    PM.a = per / Q.cv.width; PM.b = 0; PM.c = 0; PM.d = hh / Q.cv.height; PM.e = cx - drift * wl + sway; PM.f = yT; if (Q.pat.setTransform) Q.pat.setTransform(PM);
     c.globalAlpha = a; c.fillStyle = Q.pat; c.fillRect(0, yT, W, hh); }
   function drawSwells(c, t) {
     var d = b1_dpr(c); if (!lv || Math.abs(d - dpr) > 0.01) buildLevels(c, d); if (!PM) PM = {a: 1, b: 0, c: 0, d: 1, e: 0, f: 0};
@@ -17704,9 +17704,11 @@ ENGINES.ocean = function (A, v, dk) {
     for (var m = 1; m <= n + 2; m++) {
       var tt = (m + fr) / n, id = m - base, A = Aof(tt), y0 = yOf(tt); if (y0 - A * 3 > H + 4) continue;
       var vv = ((id % K) + K) % K, wl = wlOf(tt), pos = levelPos(tt), L0 = Math.min(NL - 2, Math.floor(pos)), f = pos - L0, Ln = f < 0.5 ? L0 : L0 + 1;
-      var bob = 1 + 0.14 * Math.sin(t * 0.55 + id * 1.3), dr = t * 0.07 * (hash(vv * 13.1 + 3.1) < 0.5 ? 1 : -1) + id * 2.17, ra = m === 1 ? fr : 1, S0 = lv[vv][L0], S1 = lv[vv][L0 + 1], Sn = lv[vv][Ln];
-      put(c, S0, S0.band, ra * (1 - f), wl, y0, bob, dr, A); put(c, S1, S1.band, ra * f, wl, y0, bob, dr, A);
-      put(c, Sn, Sn.caps, ra, wl, y0, bob, dr, A);
+      var bob = 1 + 0.14 * Math.sin(t * 0.55 + id * 1.3), dr = t * 0.07 * (hash(vv * 13.1 + 3.1) < 0.5 ? 1 : -1) + id * 2.17, ra = m === 1 ? fr : 1,
+        // each swell rocks side to side as it comes in: hardly at the horizon, wider the nearer it gets, a little after the one ahead of it
+        sway = wl * (0.05 + (ph ? 0.36 : 0.6) * Math.pow(tt, 1.2)) * Math.sin(t * 0.62 + id * 0.8), S0 = lv[vv][L0], S1 = lv[vv][L0 + 1], Sn = lv[vv][Ln];
+      put(c, S0, S0.band, ra * (1 - f), wl, y0, bob, dr, A, sway); put(c, S1, S1.band, ra * f, wl, y0, bob, dr, A, sway);
+      put(c, Sn, Sn.caps, ra, wl, y0, bob, dr, A, sway);
     }
     c.globalAlpha = 1;
   }

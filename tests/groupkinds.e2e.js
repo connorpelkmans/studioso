@@ -48,6 +48,7 @@ function stubInit(opts){
   const rpc = {
     group_pro_status(a) { return {data: (a.p_groups || []).map(g => ({group_id: g, active: !opts.free, by_user: "u1", by_owner: true}))}; },
     set_my_face(a) { DB.group_members.filter(m => m.user_id === me.id).forEach(m => { m.face = a.p_face; }); return {data: null}; },
+    set_my_face_wear(a) { DB.group_members.filter(m => m.user_id === me.id).forEach(m => { m.face = a.p_face; m.face_wear = a.p_wear; }); return {data: null}; },
     group_quiz_board(a) { return {data: DB.group_quiz_scores.filter(r => r.group_id === a.p_group).map(r => { const see = (r.shown || "name") === "name" || r.user_id === me.id;
       return {item_id: r.item_id, user_id: see ? r.user_id : null, best_correct: r.best_correct, best_total: r.best_total, last_correct: see ? r.last_correct : null, last_total: see ? r.last_total : null, attempts: see ? r.attempts : null, shown: r.shown || "name"}; })}; },
     submit_quiz_score(a) { const it = DB.group_items.find(i => i.id === a.p_item); let r = DB.group_quiz_scores.find(x => x.item_id === a.p_item && x.user_id === me.id);
@@ -193,6 +194,20 @@ async function quizShare(browser){
   await openGroup(page, "g1"); await tab(page, "members"); await page.waitForTimeout(400);
   const faces = await page.evaluate(() => [...document.querySelectorAll(".grp-members li")].map(li => ({t: li.innerText.replace(/\s+/g, " "), comp: !!li.querySelector(".grp-av.is-comp svg")})));
   ok(faces.some(f => /Sam/.test(f.t) && f.comp) && faces.some(f => /Jo/.test(f.t) && !f.comp), "another member's companion shows as their picture (and initials when they have none): " + JSON.stringify(faces));
+  // what a member's companion wears shows on their picture: on a drawn companion, and on one whose art isn't here (shown as its picture)
+  const own = await page.evaluate(() => SBCOMP.current());
+  for (const face of [own, "sakura-shiba"]) {
+    await page.evaluate(f => { window.__DB.group_members.forEach(m => { if (m.user_id === "u2") { m.face = f; m.face_wear = "hat:#E5484D:dots,scarf:#4CB782,constructor,nope:\"><img src=x>"; } }); }, face);
+    await act(page, "grp-page"); await openGroup(page, "g1"); await tab(page, "members"); await page.waitForTimeout(400);
+    const w = await page.evaluate(() => { const li = [...document.querySelectorAll(".grp-members li")].find(x => /Sam/.test(x.innerText)), h = li.querySelector(".grp-av svg"), st = s => { const e = h.querySelector(s); return e ? e.getAttribute("style") || "" : null; };
+      return {still: h.classList.contains("cp-stub"), hat: st(".cp-acc-hat"), scarf: st(".cp-acc-scarf"), dots: !!h.querySelector('pattern[id*="hat-dots"]'), n: new Set([...h.querySelectorAll(".cp-acc")].map(e => e.getAttribute("class"))).size, bad: !!li.querySelector(".grp-av img")}; });
+    ok(/#E5484D/.test(w.hat) && /#4CB782/.test(w.scarf) && w.dots && w.n === 2 && !w.bad && w.still === (face !== own), `a member's hat and scarf show on their ${face}, in their colours and pattern, and nothing unknown is drawn: ` + JSON.stringify(w));
+    await page.screenshot({path: shots + `/gk-member-wear-${face}.png`});
+  }
+  // the same companion as yours isn't given your accessories
+  await page.evaluate(f => { window.__DB.group_members.forEach(m => { if (m.user_id === "u2") { m.face = f; m.face_wear = null; } }); const st = window.__sbApp.state; st.settings = Object.assign({}, st.settings, {sc: {own: {hat: 0}}, comp: Object.assign({}, st.settings.comp, {wear: {[f]: ["hat"]}})}); }, own);
+  await act(page, "grp-page"); await openGroup(page, "g1"); await tab(page, "members"); await page.waitForTimeout(400);
+  ok(await page.evaluate(() => { const li = [...document.querySelectorAll(".grp-members li")].find(x => /Sam/.test(x.innerText)); return SBCOMP.wearCode() === "hat" && !!li.querySelector(".grp-av svg") && !li.querySelector(".grp-av .cp-acc"); }), "a member with the same companion as you doesn't show your accessories");
   await page.evaluate(() => window.__DB.group_messages.push({id: "m1", group_id: "g1", user_id: "u2", author_name: "Sam", body: "Hi!", created_at: new Date().toISOString()}, {id: "m2", group_id: "g1", user_id: "u1", author_name: "Connor", body: "Hey Sam", created_at: new Date().toISOString()}));
   await page.evaluate(() => window.__fire("group_messages")); await tab(page, "chat"); await page.waitForTimeout(600);
   ok(await page.evaluate(() => { const m = [...document.querySelectorAll("#grpDetail .grp-msg")]; return m.length >= 1 && m.every(x => x.classList.contains("mc-row") && getComputedStyle(x).borderLeftWidth === "4px"); }), "chat messages have the curved edge in the writer's colour");
@@ -225,6 +240,10 @@ async function quizShare(browser){
   await page.waitForFunction(() => window.__DB.group_members.some(m => m.user_id === "u1" && m.face), null, {timeout: 8000}).catch(() => {});
   const sent = await page.evaluate(() => ({cur: window.SBCOMP && SBCOMP.current(), faces: window.__DB.group_members.filter(m => m.user_id === "u1").map(m => m.face)}));
   ok(sent.cur && sent.faces.length && sent.faces.every(f => f === sent.cur), "opening a group shares your companion with every group you're in: " + JSON.stringify(sent));
+  // and what it wears goes with it, changes included, without opening the group again
+  await page.evaluate(() => { SBCOMP.wearCode = () => "hat:#E5484D"; dispatchEvent(new CustomEvent("sb:companion")); });
+  await page.waitForFunction(() => window.__DB.group_members.filter(m => m.user_id === "u1").every(m => m.face_wear === "hat:#E5484D"), null, {timeout: 9000}).catch(() => {});
+  ok(await page.evaluate(() => { const a = window.__DB.group_members.filter(m => m.user_id === "u1"); return a.length > 0 && a.every(m => m.face_wear === "hat:#E5484D" && m.face === SBCOMP.current()); }), "changing its accessories shares them with every group you're in");
   ok(await page.evaluate(() => [...document.querySelectorAll(".grp-members li")].every(li => !li.classList.contains("mc-row")) && !!document.querySelector(".grp-members .grp-av.is-comp")), "the members list shows the coloured ring only, no stripe");
   ok(!(await page.$('[data-act="grp-nudge"]')) && !/Resource Hero|Nudge/.test(await txt(page, "#grpDetail")), "no Nudge button and no Resource Hero badge");
   await page.screenshot({path: shots + "/gk-member-companions.png"});

@@ -1294,18 +1294,39 @@ alter table public.study_profiles drop constraint if exists study_profiles_face_
 alter table public.study_profiles add constraint study_profiles_face_check check (face is null or face ~ '^[a-z0-9-]{1,40}$');
 update public.study_profiles p set face = (select m.face from public.group_members m where m.user_id = p.user_id and m.face is not null order by m.joined_at desc limit 1)
   where p.face is null and exists (select 1 from public.group_members m where m.user_id = p.user_id and m.face is not null);
-revoke update (face) on public.group_members from authenticated;
+-- What that companion is wearing ("hat:#E5484D:dots,scarf"): the app draws only the pieces, colours and patterns it knows
+alter table public.group_members add column if not exists face_wear text;
+alter table public.group_members drop constraint if exists group_members_face_wear_check;
+alter table public.group_members add constraint group_members_face_wear_check check (face_wear is null or face_wear ~ '^[A-Za-z0-9:#,-]{1,200}$');
+alter table public.study_profiles add column if not exists face_wear text;
+alter table public.study_profiles drop constraint if exists study_profiles_face_wear_check;
+alter table public.study_profiles add constraint study_profiles_face_wear_check check (face_wear is null or face_wear ~ '^[A-Za-z0-9:#,-]{1,200}$');
+revoke update (face, face_wear) on public.group_members from authenticated;
 create or replace function public.set_my_face(p_face text) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 declare me uuid := auth.uid(); v text := nullif(lower(btrim(coalesce(p_face, ''))), '');
 begin
   if me is null then raise exception 'Sign in first'; end if;
   if v is not null and v !~ '^[a-z0-9-]{1,40}$' then raise exception 'That companion isn''t valid'; end if;
-  update public.group_members set face = v where user_id = me and face is distinct from v;
-  update public.study_profiles set face = v where user_id = me and face is distinct from v;   -- friends see it too (supabase-friends.sql)
+  -- (an app from before accessories were shared: what the last companion wore doesn't go on this one)
+  update public.group_members set face = v, face_wear = null where user_id = me and face is distinct from v;
+  update public.study_profiles set face = v, face_wear = null where user_id = me and face is distinct from v;   -- friends see it too (supabase-friends.sql)
 end $$;
 revoke all on function public.set_my_face(text) from public, anon;
 grant execute on function public.set_my_face(text) to authenticated;
+create or replace function public.set_my_face_wear(p_face text, p_wear text) returns void
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare me uuid := auth.uid(); v text := nullif(lower(btrim(coalesce(p_face, ''))), ''); w text := nullif(btrim(coalesce(p_wear, '')), '');
+begin
+  if me is null then raise exception 'Sign in first'; end if;
+  if v is not null and v !~ '^[a-z0-9-]{1,40}$' then raise exception 'That companion isn''t valid'; end if;
+  if v is null then w := null; end if;
+  if w is not null and w !~ '^[A-Za-z0-9:#,-]{1,200}$' then raise exception 'Those accessories aren''t valid'; end if;
+  update public.group_members set face = v, face_wear = w where user_id = me and (face is distinct from v or face_wear is distinct from w);
+  update public.study_profiles set face = v, face_wear = w where user_id = me and (face is distinct from v or face_wear is distinct from w);
+end $$;
+revoke all on function public.set_my_face_wear(text, text) from public, anon;
+grant execute on function public.set_my_face_wear(text, text) to authenticated;
 notify pgrst, 'reload schema';
 
 -- Codes are 8 characters only (K7P4-QD9X)
@@ -1853,7 +1874,7 @@ notify pgrst, 'reload schema';
 create or replace function public.sbg_member_face() returns trigger
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin
-  if new.face is null then new.face := (select p.face from public.study_profiles p where p.user_id = new.user_id); end if;
+  if new.face is null then select p.face, p.face_wear into new.face, new.face_wear from public.study_profiles p where p.user_id = new.user_id; end if;
   return new;
 end $$;
 revoke all on function public.sbg_member_face() from public, anon, authenticated;

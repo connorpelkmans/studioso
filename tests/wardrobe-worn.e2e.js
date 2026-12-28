@@ -36,6 +36,9 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       else { await tile.hover(); await page.waitForTimeout(300); }
       const p1 = await prev();
       ok(JSON.stringify(p1.items) === JSON.stringify(p0.items) && !p1.txt.includes(await tile.locator(".cp-acc-n").textContent()), `${touch ? "tapping" : "pointing at"} ${id}, not owned, doesn't put it on the companion`);
+      // the light that breathes around a piece is for the few that would give one off themselves, not for every piece that moves
+      const glow = await page.evaluate(() => { const all = window.SB_COMP_SETS.flatMap(s => s.pieces).concat("flamecrown", "pinwheel", "hypno", "hat"), lit = all.filter(id => /cp-legend/.test(SBCOMP.rigSvg("plain-mochi", {wear: [id]}))); return {all: all.length, lit}; });
+      ok(glow.all > 100 && glow.lit.length > 0 && glow.lit.length <= 14 && glow.lit.includes("set-rabbitlantern") && glow.lit.includes("flamecrown") && !["pinwheel", "hypno", "hat", "set-metronome", "set-mixtape"].some(x => glow.lit.includes(x)), "only the few pieces that give off light glow: " + JSON.stringify(glow));
       ok(!errs.length, "no page errors " + errs.join(" | "));
       await ctx.close();
     }

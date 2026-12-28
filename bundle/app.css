@@ -6593,7 +6593,7 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 @keyframes cpa-flip{0%,42%{transform:rotate(0)}50%,92%{transform:rotate(180deg)}100%{transform:rotate(360deg)}}
 @keyframes cpa-seek{0%{transform:rotate(-40deg)}20%{transform:rotate(25deg)}32%{transform:rotate(-12deg)}42%,58%{transform:rotate(0)}75%{transform:rotate(50deg)}88%{transform:rotate(-20deg)}100%{transform:rotate(-40deg)}}
 @keyframes cpa-lid{0%,35%,100%{transform:scaleX(1)}50%,70%{transform:scaleX(-.35)}}
-/* Animated Legendaries wear a soft golden light that breathes around them, so they stand apart from everything else */
+/* The few pieces that would give off light themselves (98-companion.js GLOWS) have a soft golden light that breathes around them */
 @media (prefers-reduced-motion:no-preference){
   .cp-legend{animation:cp-legend 3.4s cubic-bezier(.45,0,.55,1) infinite}
   .cp-legend.cp-mythic{animation-name:cp-mythic}
