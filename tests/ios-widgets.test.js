@@ -124,6 +124,31 @@ const quiet = () => {};
   const w = fs.readFileSync(path.join(ROOT, "ios-wrapper", "native", "HomeWidgets", "StudyboardHomeWidgets.swift"), "utf8");
   ok(/if let e = exam, next == nil \|\| [^\n]*\{ return \.exam\(e\) \}/.test(w) && (w.match(/return \.exam\(/g) || []).length === 1, "the exam has the whole widget only when there's no next task");
   const view = n => w.slice(w.indexOf(`struct ${n}: View`)).split("\n// MARK")[0].split("\nprivate struct ")[0];
-  ok(["SBWSmall", "SBWMedium", "SBWLarge", "SBWLockView"].every(n => /case \.overdue, \.day:[\s\S]*m\.exam/.test(view(n))), "and every size that shows Do This Next shows the exam with it");
+  // (the medium and large sizes hand the job to a smaller view: the branch has to use it, and it has to show the exam)
+  const next = n => (/case \.overdue, \.day:([\s\S]*)/.exec(view(n)) || ["", ""])[1];
+  ok(["SBWSmall", "SBWLarge", "SBWLockView"].every(n => /m\.exam/.test(next(n))) && /SBWNextAndRows\(m: m, n: n\)/.test(next("SBWMedium")) && /if let e = m\.exam \{[^\n]*SBWExamLine\(e: e/.test(view("SBWNextAndRows")), "and every size that shows Do This Next shows the exam with it");
+}
+// 6. a running or paused Focus doesn't take the widgets over: they stay on Do This Next (the timer has its own Lock Screen card)
+{
+  const dir = path.join(ROOT, "ios-wrapper", "native"), read = (...f) => fs.readFileSync(path.join(dir, ...f), "utf8");
+  const code = s => s.replace(/\/\/[^\n]*/g, "");
+  const w = code(read("HomeWidgets", "StudyboardHomeWidgets.swift")), d = code(read("HomeWidgets", "StudyboardHomeWidgetData.swift"));
+  const modes = /enum SBWMode \{([\s\S]*?)\n\}/.exec(w)[1];
+  ok(/case day\b/.test(modes) && !/focus/i.test(modes), "the widgets have no focus mode");
+  ok(!/data\??\.focus|d\.focus|timerInterval|pausedLeft/.test(w), "and never read or draw the timer");
+  // Start Focus on the small widget: with a session already going, the app opens and the session is left alone
+  const start = /struct SBWStartFocusIntent[\s\S]*?\n\}/.exec(d)[0];
+  ok(/SBFocusMirror\.load\(\)[^\n]*active[^\n]*"focus"[^\n]*return/.test(start) && start.indexOf("SBFocusMirror.load") < start.indexOf("SBFocusLive.queue"), "Start Focus doesn't start a session over");
+  ok(/openAppWhenRun: Bool = true/.test(start), "and it opens the app");
+}
+// 7. the Focus timer card's ring: whole at its end, and one plain stroke when paused
+{
+  const s = fs.readFileSync(path.join(ROOT, "ios-wrapper", "native", "FocusActivity", "StudyboardWidgets.swift"), "utf8");
+  const ring = /private struct Ring: View \{[\s\S]*?\n\}/.exec(s)[0], num = n => Number(new RegExp("\\b" + n + ": CGFloat = ([\\d.]+)").exec(ring)[1]);
+  // measured on an iPhone at 98 points across: the system's ring is 39.65 to 49 from the middle, with a nick at its end 0.75 deep on
+  // the inside and 0.3 on the outside
+  ok(num("drawn") === 98 && num("showInner") >= 39.65 + 0.75 && num("showOuter") <= 49 - 0.3, "the ring is cut inside the nicks at its end");
+  const paused = ring.slice(ring.indexOf("} else {"));
+  ok(/if c\.running \{\s*ProgressView\(timerInterval/.test(ring) && !/ProgressView/.test(paused) && (paused.match(/\.trim\(/g) || []).length === 1, "paused, it's a single stroke, not the system's overlapping pieces");
 }
 console.log("ios-widgets.test: " + n + " checks passed");
