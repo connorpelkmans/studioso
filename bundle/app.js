@@ -41763,12 +41763,13 @@ Return JSON only.`;
     d.addEventListener("mousemove", e => { const r = e.target.closest && e.target.closest("[data-sx-i]"); if (r && Number(r.dataset.sxI) !== S.active) setActive(Number(r.dataset.sxI), false); });
     $("#sxCourse").addEventListener("change", e => { S.course = e.target.value; S.scopeSet = true; S.autoScope = ""; if (S.thread.length) resetThread(); S.active = 0; syncModeUi(); draw(); });
     d.addEventListener("keydown", e => { if (e.target && e.target.id === "sxTutorIn" && e.key === "Enter" && !e.isComposing) { e.preventDefault(); tutorAnswer(e.target.value); } });
-    d.addEventListener("close", () => { S.open = false; S.seq++; const pf = S.prevFocus; S.prevFocus = null; if (pf && pf.focus && document.contains(pf) && !dlg.open) { try { pf.focus({preventScroll: true}); } catch(e) {} } });
+    // (the browser says so a moment after it closed: by then Search can be open again)
+    d.addEventListener("close", () => { if (d.open) return; S.open = false; S.seq++; const pf = S.prevFocus; S.prevFocus = null; if (pf && pf.focus && document.contains(pf) && !dlg.open) { try { pf.focus({preventScroll: true}); } catch(e) {} } });
   }
   window.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "k" || e.key === "K")) {
       e.preventDefault(); e.stopPropagation();
-      if (S.open) close(); else open();
+      const d = D(); if (d && d.open) close(); else open();   // (not S.open, which is still set for a moment after it closes: the press did nothing)
     }
   }, true);
 
@@ -101705,7 +101706,18 @@ function decorateDeck(){
       if (ch.length) applyChanges(ch, "Whiteboards reordered");
     }
   };
-  const begin = () => {
+  // The page was redrawn under the drag (a sync came in just after the press, before the lift holds redraws back): it goes on with the
+  // same card in the new page, where it used to keep hold of the removed one and the drop did nothing. False: that card is gone
+  const fresh = () => {
+    if (st.item.isConnected) return true;
+    const id = st.item.dataset.sortId, kind = st.box.dataset.sortable, item = [...document.querySelectorAll("[data-sortable] > [data-sort-id]")].find(e => e.dataset.sortId === id && e.parentNode.dataset.sortable === kind);
+    if (!item) return false;
+    const {on, dx, dy} = st;
+    st.item = item; st.box = item.parentNode;
+    if (on) { st.ghost.remove(); begin(true); st.dx = dx; st.dy = dy; }
+    return true;
+  };
+  const begin = again => {
     const r = st.item.getBoundingClientRect();
     st.dx = st.x0 - r.left; st.dy = st.y0 - r.top; st.on = true;
     // The lifted copy lives inside #view so it keeps the card styles that are scoped to it
@@ -101722,7 +101734,7 @@ function decorateDeck(){
     ph.style.borderRadius = parseFloat(rad) || !kid ? rad : getComputedStyle(kid).borderTopLeftRadius;
     st.real = st.item; st.real.after(ph); st.real.style.display = "none"; st.real.removeAttribute("data-sort-id"); st.item = ph;
     document.body.classList.add("sorting");
-    sbHaptic("lift");
+    if (!again) sbHaptic("lift");
   };
   const move = (x, y) => {
     st.ghost.style.left = (x - st.dx) + "px"; st.ghost.style.top = (y - st.dy) + "px";
@@ -101749,16 +101761,21 @@ function decorateDeck(){
     const item = e.target.closest && e.target.closest("[data-sortable] > [data-sort-id]"); if (!item) return;
     if (e.target.closest("input,select,textarea,.icon-btn,[data-act=grp-edit]")) return;
     st = {item, box: item.parentNode, x0: e.clientX, y0: e.clientY, id: e.pointerId, touch: e.pointerType !== "mouse", on: false};
-    if (st.touch) st.hold = setTimeout(() => { if (st && !st.on) begin(); }, 380);
+    // a finger's touches keep going to the card it pressed, even once a redraw took that card off the page: there they no longer reach
+    // the document, and the browser would scroll and cancel the drag
+    if (st.touch) item.addEventListener("touchmove", still, {passive: false});
+    if (st.touch) st.hold = setTimeout(() => { if (st && !st.on) { if (fresh()) begin(); else end(false); } }, 380);
   });
   document.addEventListener("pointermove", e => {
     if (!st || e.pointerId !== st.id) return;
     const d = Math.hypot(e.clientX - st.x0, e.clientY - st.y0);
-    if (!st.on) { if (st.touch) { if (d > 10) end(false); return; } if (d < 7) return; begin(); }
+    if (!st.on) { if (st.touch) { if (d > 10) end(false); return; } if (d < 7) return; if (!fresh()) { end(false); return; } begin(); }
+    else if (!fresh()) { end(false); return; }
     e.preventDefault(); move(e.clientX, e.clientY);
     if (e.clientY < 70) scrollBy(0, -10); else if (e.clientY > innerHeight - 90) scrollBy(0, 10);
   }, {passive: false});
-  document.addEventListener("touchmove", e => { if (st && st.on) e.preventDefault(); }, {passive: false});
+  const still = e => { if (st && st.on) e.preventDefault(); };
+  document.addEventListener("touchmove", still, {passive: false});
   document.addEventListener("pointerup", e => { if (st && e.pointerId === st.id) end(true); });
   document.addEventListener("pointercancel", e => { if (st && e.pointerId === st.id) end(false); });
   document.addEventListener("click", e => { if (Date.now() - noClick < 350 && e.target.closest && e.target.closest("[data-sortable]")) { e.preventDefault(); e.stopPropagation(); } }, true);
