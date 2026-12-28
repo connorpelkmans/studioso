@@ -183,8 +183,7 @@
   // Signing out quietly, after unsent changes are given a few seconds to reach the account
   async function leave(){
     try { if (typeof flushOutbox === "function") await Promise.race([flushOutbox(), new Promise(r => setTimeout(r, 6000))]); } catch (e) {}
-    try { sbLeave(); await sbBeforeOut(); } catch (e) {}
-    try { await sb.auth.signOut(); } catch (e) {}
+    try { sbLeave(); await sbBeforeOut(); await sbEndSession(); } catch (e) {}
     try { await wipeDeviceData(); } catch (e) {}
     location.reload();
   }

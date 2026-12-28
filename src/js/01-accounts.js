@@ -293,7 +293,7 @@ window.addEventListener("storage", e => {
     if (e.key === LEAVING && e.newValue && !sbLeaving) {
       sbLeaving = true; deviceWiping = true; clearTimeout(spillT); spillQ = null;
       // the tab that signed out normally finishes within seconds; if it was closed first, this one finishes the job
-      setTimeout(async () => { try { if (localStorage.getItem(OWNER) !== NO_OWNER) await wipeDeviceData(); } catch(x) {} location.reload(); }, 20000);
+      setTimeout(async () => { try { if (localStorage.getItem(OWNER) !== NO_OWNER) { await sbForgetSession(); await wipeDeviceData(); } } catch(x) {} location.reload(); }, 20000);
     }
     if (e.key === OWNER && e.newValue === NO_OWNER && e.oldValue !== NO_OWNER) { deviceWiping = true; clearTimeout(spillT); spillQ = null; location.reload(); }
   } catch(x) {}
@@ -934,7 +934,7 @@ function sbSetupSheet(){
     const n = Object.keys(outboxGet()).length;
     confirmSheet(n ? "Not everything is saved yet" : "Switch to a Studyboard account?", n ? `${n} recent change${n === 1 ? "" : "s"} haven't reached your server yet and will be lost if you switch now. Stay online for a minute and try again, or use Export in Settings first.` : "You'll be signed out of your own server on this device. Your data there isn't touched.", n ? "Switch Anyway" : "Switch", async () => {
     sbLeave(); await sbBeforeOut();
-    try { if (sb) await sb.auth.signOut(); } catch(e) {}
+    await sbEndSession();
     try { localStorage.removeItem(SB_CFG); } catch(e) {}
     aiWipeLocal(true);
     await wipeDeviceData();
@@ -1350,6 +1350,20 @@ async function sbBeforeOut(){
   try { if (window.SBPUSH) ends.push(SBPUSH.off()); } catch(e) {}
   try { await Promise.race([Promise.allSettled(ends), new Promise(r => setTimeout(r, 3000))]); } catch(e) {}
 }
+// Ends the sign-in, the same for every way of signing out: on the server when it answers, and on this device whatever the network
+// does. With no connection and a sign-in older than an hour, the library tries to renew it first: it kept trying for 25 seconds, then
+// gave up and left the sign-in saved, so the next start was signed in again
+async function sbEndSession(){
+  try { if (sb) await Promise.race([sb.auth.signOut(), new Promise(r => setTimeout(r, navigator.onLine === false ? 1500 : 5000))]); } catch(e) {}
+  await sbForgetSession();
+}
+// Takes the saved sign-in off this device. Once it's gone the library has nothing to renew, so its own sign-out finishes at once and
+// asks no server: that clears what else it keeps and stops the syncing. A renewal that comes back late isn't saved again
+async function sbForgetSession(){
+  const soon = f => Promise.race([f(), new Promise(r => setTimeout(r, 1500))]);
+  try { await soon(async () => (authStorage() || localStorage).removeItem("studioso-auth")); } catch(e) {}
+  try { if (sb) await soon(() => sb.auth.signOut({scope: "local"})); } catch(e) {}
+}
 async function wipeDeviceData(){
   deviceWiping = true;
   state = {courses:{}, tasks:{}, files:{}, notes:{}, decks:{}, events:{}, trash:{}, settings:{capacity:15}, updated:0};
@@ -1391,7 +1405,7 @@ async function sbSignOut(){
   const note = n ? ` ${n} recent change${n === 1 ? "" : "s"} (or a photo) haven't reached your account yet and will be lost if you sign out now. Stay online for a minute and try again, or use Export in Settings first.` : "";
   confirmSheet(n ? "Not everything is saved yet" : "Sign out?", (n ? note.trim() : "Your data stays safe in your Studyboard account. This device's copy is removed, so sign back in to see it here again.") + onlyNote, n || only.length ? "Sign Out Anyway" : "Sign Out", async () => {
     sbLeave(); await sbBeforeOut();
-    try { await sb.auth.signOut(); } catch(e) {}
+    await sbEndSession();
     aiWipeLocal(true);
     await wipeDeviceData();
     location.reload();
