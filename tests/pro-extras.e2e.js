@@ -190,6 +190,18 @@ function SEED(){
     await noOverflow(p4, "on Today after Start a New Term");
     ok(p4.errs.length === 0, "no console errors after Start a New Term: " + p4.errs.join(" | "));
 
+    // A term where everything was handed in late: no card calls it Right on Time, and the study type doesn't say "never misses a due date"
+    const seed5 = SEED(); seed5.tasks.forEach(t => { t.doneAt += 3 * 864e5; });
+    seed5.settings.scrap = {v: 1, cur: {id: "p2", n: "Winter", s: day(0), g: {}, p: {}, d: [], pp: "cream"}, past: [{id: "p1", n: "Fall 2026", s: day(-70), e: day(0), lab: "Fall 2026", g: {}, p: {}, d: [], pp: "cream"}]};
+    const p5 = await open(await mkCtx(seed5));
+    await p5.click('.pro-recap-card [data-act="pro-recap-open"]'); await p5.waitForTimeout(400);
+    const lateCards = [];
+    for (let i = await p5.locator(".prc-dots i").count(); i > 0; i--) { lateCards.push((await p5.locator(".pro-recap .prc-slide").innerText()).replace(/\s+/g, " ")); await p5.click("#proRcNext"); await p5.waitForTimeout(150); }
+    ok(lateCards.some(t => /WORK DONE/i.test(t) && /\b0 of them on time/.test(t)), "all late: Work Done says 0 of them on time: " + lateCards.find(t => /WORK DONE/i.test(t)));
+    ok(!lateCards.some(t => /Right on Time|before the deadline|never misses a due date/i.test(t)), "all late: no card says Right on Time or never misses a due date: " + lateCards.filter(t => /DEADLINE STYLE|STUDY TYPE/i.test(t)).join(" | "));
+    await p5.keyboard.press("Escape"); await p5.waitForTimeout(200);
+    ok(p5.errs.length === 0, "no console errors in a late term's recap: " + p5.errs.join(" | "));
+
     // Free plan (enforcement on, not Pro)
     const p3 = await open(await mkCtx(seed2, true));
     // Term Recap is free on every plan: every card, Save as Image ("Made with Studyboard"), and a line to Coach (PRO on free)

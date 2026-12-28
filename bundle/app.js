@@ -105723,7 +105723,8 @@ var SBPRO = null;
       const onDay = dl.filter(x => x === 0).length, early = dl.filter(x => x >= 1), avg = dl.filter(x => x >= 0).reduce((s, x) => s + x, 0) / Math.max(1, dl.filter(x => x >= 0).length);
       if (onDay / dl.length >= 0.4) { trait.dl = "clutch"; out.push({id: "deadline", emoji: "⏰", k: "Deadline Style", big: "Clutch", line: `${plural(onDay, "thing")} finished on the day ${onDay === 1 ? "it was" : "they were"} due. You like a little pressure, and it worked.`}); }
       else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} ${Math.round(avg * 10) / 10 === 1 ? "day" : "days"} early. Future you says thanks.`}); }
-      else { trait.dl = "steady"; out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
+      // (Right on Time is only said when most of the work was: a term of late work gets no deadline card)
+      else if (dl.filter(x => x >= 0).length / dl.length >= 0.5) { trait.dl = "steady"; trait.late = dl.some(x => x < 0); out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
     }
     // the latest you finished something (after 9 PM, counting past midnight as later still)
     const late = done.filter(t => t.doneAt).map(t => { const d = new Date(t.doneAt), m = d.getHours() * 60 + d.getMinutes(); return {t, d, k: (m - 300 + 1440) % 1440}; }).sort((a, b) => b.k - a.k)[0];
@@ -105747,7 +105748,7 @@ var SBPRO = null;
     const noun = tr.dl === "clutch" ? "Closer" : tr.dl === "planner" ? "Planner" : tr.cards ? "Card Shark" : tr.len === "long" ? "Marathoner" : tr.len === "short" ? "Sprinter" : tr.dl === "steady" ? "Steady Hand" : "";
     if (!first || !noun) return null;
     const bits = [{owl: "does their best work after dark", bird: "gets it done before breakfast", day: "keeps sensible hours"}[tr.time],
-      {clutch: "thrives on a deadline", planner: "finishes early", steady: "never misses a due date"}[tr.dl],
+      {clutch: "thrives on a deadline", planner: "finishes early", steady: tr.late ? "meets most due dates" : "never misses a due date"}[tr.dl],
       tr.len === "long" ? "goes deep in long sessions" : tr.len === "short" ? "studies in quick bursts" : "", tr.cards ? "lives in their flashcards" : ""].filter(Boolean);
     const emoji = {owl: "🦉", bird: "🐦", day: "🌞"}[tr.time];
     return {id: "type", traits: bits, emoji, k: "Your Study Type", big: `The ${first} ${noun}`, line: `Someone who ${bits.slice(0, -1).join(", ")}${bits.length > 1 ? " and " : ""}${bits[bits.length - 1]}.`};
