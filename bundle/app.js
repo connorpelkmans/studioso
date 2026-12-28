@@ -4201,12 +4201,15 @@ function applyReplaceAll(changes, label, setSettings){
     if (left && !SyncMerge.eq(left, now)) { try { back = SyncMerge.mergeItem("meta", left, was, now, {mineAt: 1, theirsAt: Date.now()}).merged || was; } catch(e) { console.warn("undo settings", e); } }
     state.settings = back; saveSettings(); try { applySkin(); } catch(e) {} scheduleRender();
   };
-  applyChanges(changes, label, null, {onUndo: undo});
+  applyChanges(changes, label, null, {onUndo: undo, exact: true});
   try { setSettings(); } catch(e) { console.warn(e); }
   left = clone(state.settings || {});
 }
 function applyChanges(changes, label, extra, opts){
   if (!changes.length && !(opts && opts.onUndo)) return;   // (onUndo: something else changed, such as the settings a backup brings)
+  // A class that comes from a calendar event takes its notes, files and name along when the event's time changes (99-class-sessions.js).
+  // opts.exact: the items are put back just as given (a backup)
+  if (!(opts && opts.exact) && window.SBCLS && SBCLS.follow) { try { changes = SBCLS.follow(changes); } catch(e) { console.warn("class notes", e); } }
   const inverse = changes.map(c => ({kind:c.kind, id:c.id, after: clone(getItem(c.kind, c.id))}));
   const progressed = label !== null && typeof isProgress === "function" && changes.some(c => c.kind === "task" && c.after && isProgress(getItem("task", c.id), c.after));
   let binned = [];
@@ -4232,7 +4235,7 @@ function applyChanges(changes, label, extra, opts){
     if (step.done) return 0; step.done = true;
     let kept = 0; const back = [];
     inverse.forEach((v, i) => { const r = applied ? undoMerge(v.after, applied[i], getItem(v.kind, v.id), SyncMerge.eq) : {val: v.after}; if (r.kept) kept++; if (!r.skip) back.push({kind: v.kind, id: v.id, after: r.val}); });
-    if (back.length) applyChanges(back, null);
+    if (back.length) applyChanges(back, null, null, {exact: !!(opts && opts.exact)});
     // opts.onUndo: what the step changed outside these items (the day's study time) goes back too
     if (opts && typeof opts.onUndo === "function") { try { opts.onUndo(); } catch (e) { console.warn(e); } }
     trashDrop(binned); if (!step.quiet) toast(kept ? "Undone. Changes you made after it were kept." : "Undone");
@@ -130729,13 +130732,58 @@ var SBCLS = null;
   // A class's key: "date|start|kind" (the usual date and time, so a class moved for one week keeps it)
   const classKey = o => o.type === "meet" ? o.key : `${o.orig}|${(o.ev && o.ev.start) || o.start}|${o.label || "Class"}`;
   const courseIdOf = o => o.type === "meet" ? o.id : o.ev && o.ev.courseId;
+  /* The key doesn't say which event a class is, so when an event gets another start or kind (or a one-off event another date), by hand, by
+     an import or by a study group, what's filed under its classes has to go along: the notes, files and recordings tagged to them, and
+     their own names. Takes a list of changes and gives it back with those added, so one Undo covers all of it (applyChanges calls this).
+     Only what is surely that event's moves: nothing else in the course has the old key or the new one, and the class is still on
+     that day. Anything else stays where it is, rather than land on another class's page. One week moved keeps its key (classKey). */
+  const evKind = ev => ev.label || "Class";
+  // an event has a class on day d, as the Schedule works it out (its deleted weeks included)
+  const evOn = (ev, d) => !ev.repeat ? d === ev.date : d >= ev.date && !(ev.repeat.until && d > ev.repeat.until) && ev.repeat.days.includes(parse(d).getDay()) && !(ev.repeat.every > 1 && wkDiff(d, ev.date) % ev.repeat.every);
+  function follow(changes){
+    const pairs = new Map();
+    changes.forEach(c => { const was = c.kind === "event" && c.after && state.events[c.id]; if (!was || !was.courseId || !was.start) return;
+      const now = normEvent(clone(c.after)); if (now.courseId === was.courseId && isClassEvent(now) && (now.start !== was.start || evKind(now) !== evKind(was) || now.date !== was.date)) pairs.set(c.id, {was, now}); });
+    if (!pairs.size) return changes;
+    const out = changes.slice(), next = new Map(changes.map(c => [c.kind + ":" + c.id, c.after]));
+    const evNow = eventsArr().filter(e => !next.has("event:" + e.id)).concat(changes.filter(c => c.kind === "event" && c.after).map(c => normEvent(Object.assign(clone(c.after), {id: c.id}))));
+    // what has the key k: the ids of the course's events, and "meet" for one of its class times
+    const owners = (k, evs, c) => { const p = keyParts(k);
+      return evs.filter(e => e.courseId === c.id && e.start && e.start === p.start && evKind(e) === p.kind && evOn(e, p.date)).map(e => e.id)
+        .concat(courseMeetings(c).some(m => m.start === p.start && m.kind === p.kind && ((m.cyc || []).length || (m.days || []).includes(parse(p.date).getDay()))) ? ["meet"] : []); };
+    const set = (kind, cur, field, val) => { const i = out.findIndex(c => c.kind === kind && c.id === cur.id);
+      if (i < 0) out.push({kind, id: cur.id, after: Object.assign(clone(cur), {[field]: val})});
+      // (already in the list: only when that change leaves this field alone, so an Undo puts back exactly what was there)
+      else if (out[i].after && SyncMerge.eq(out[i].after[field], cur[field])) out[i] = Object.assign({}, out[i], {after: Object.assign({}, out[i].after, {[field]: val})}); };
+    new Set([...pairs.values()].map(x => x.was.courseId)).forEach(cid => {
+      const c = state.courses[cid], c2 = next.has("course:" + cid) ? next.get("course:" + cid) : c; if (!c || !c2) return;
+      const work = k => {
+        const d = keyParts(k).date, had = isDate(d) ? owners(k, eventsArr(), c) : []; if (!had.length) return "";
+        // where each one that has it goes: all of them have to go to the same place (one event imported from two calendars)
+        const ks = new Set(had.map(id => { const p = pairs.get(id); if (!p) return ""; const d2 = p.was.repeat ? d : p.now.date; return evOn(p.now, d2) && !p.now.exdates.includes(d2) ? `${d2}|${p.now.start}|${evKind(p.now)}` : ""; })), n = [...ks][0];
+        return ks.size === 1 && n && n !== k && owners(n, evNow, c2).every(id => had.includes(id)) ? n : "";
+      };
+      const to = new Map(), newKey = k => { if (!to.has(k)) to.set(k, work(k)); return to.get(k); };
+      [["note", state.notes], ["file", state.files]].forEach(([kind, m]) => Object.values(m || {}).forEach(x => { const n = x && x.cls && x.courseId === cid ? newKey(x.cls) : ""; if (n) set(kind, x, "cls", n); }));
+      const names = c.clsNames || {}, mv = Object.keys(names).filter(newKey);
+      if (mv.length) { const nn = Object.assign({}, names); mv.forEach(k => { delete nn[k]; }); mv.forEach(k => { nn[newKey(k)] = names[k]; }); set("course", c, "clsNames", nn); }
+      // and what's pointing at it on screen: the open class page, a recording being made for it, its folder in Files
+      [OPEN, PEND].forEach(o => { if (o && o.cid === cid && newKey(o.key)) o.key = newKey(o.key); });
+      if (ui.fCls && ui.fCourse === cid && newKey(ui.fCls)) ui.fCls = newKey(ui.fCls);
+    });
+    return out;
+  }
 
   /* The term */
   // The Term Dates of other courses that this one can share: not a term that was over before this course was added, or that this
-  // course's own work runs well past (last fall's courses, still here when a spring course is added)
+  // course's own work or classes run well past, or that ended before its weekly classes start with nothing due in it (last fall's
+  // courses, still here when a spring course is added). A course with only class times and nothing dated can't be told apart yet
   function sharedTerms(c){
-    const cd = (c && c.classDates) || {}, born = c && c.created ? dOf(c.created) : "", last = c ? allTasks().reduce((m, t) => t.courseId === c.id && isDate(t.due) && t.due > m ? t.due : m, "") : "";
-    return coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from && (!born || born <= d.until) && last <= addDays(d.until, 21) && !(isDate(cd.from) && cd.from > d.until) && !(isDate(cd.until) && cd.until < d.from));
+    const cd = (c && c.classDates) || {}, born = c && c.created ? dOf(c.created) : "", evs = c ? eventsArr().filter(e => e.courseId === c.id && isClassEvent(e)) : [];
+    const due = c ? allTasks().filter(t => t.courseId === c.id && isDate(t.due)).map(t => t.due) : [];
+    const last = due.concat(evs.map(e => (e.repeat && e.repeat.until) || e.date)).sort().pop() || "";
+    const first = evs.length && evs.every(e => e.repeat) ? due.concat(evs.map(e => e.date)).sort()[0] : "";
+    return coursesArr().map(x => x.classDates || {}).filter(d => isDate(d.from) && isDate(d.until) && d.until >= d.from && (!born || born <= d.until) && last <= addDays(d.until, 21) && first <= d.until && !(isDate(cd.from) && cd.from > d.until) && !(isDate(cd.until) && cd.until < d.from));
   }
   // The courses whose dates say something about this one's term: not those whose own term was over before this one was added
   const sameTerm = c => { const born = c && c.created ? dOf(c.created) : ""; return coursesArr().filter(x => { if (!born || x.id === c.id) return true; const e = endOf(x); return !(e.set && e.until < born); }); };
@@ -131359,7 +131407,7 @@ var SBCLS = null;
   document.addEventListener("submit", e => { const f = e.target; if (!f || !f.matches || !f.matches("form[data-cls-rename]")) return; e.preventDefault(); if (OPEN) nameSave(OPEN.cid, OPEN.key, f.querySelector("input").value); });
   // Escape in the name box cancels the rename, not the whole class page
   document.addEventListener("keydown", e => { if (e.key !== "Escape" || !e.target || e.target.id !== "clsNameIn" || !OPEN) return; e.preventDefault(); e.stopPropagation(); OPEN.edit = false; redraw(); const b = dlg.querySelector('[data-act="cls-name"]'); if (b) b.focus(); }, true);
-  SBCLS = window.SBCLS = {claim, dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf, pending: () => PEND && Date.now() - PEND.at < 6 * 36e5 ? {cid: PEND.cid, key: PEND.key} : null};
+  SBCLS = window.SBCLS = {follow, claim, dirOf, classesOf, classOf, itemsOf, termOf, endOf, overOf, listHtml, looseRecs, folderHtml, lecFolders, uploadTo, occRows, open: openClass, recKeyOf, pending: () => PEND && Date.now() - PEND.at < 6 * 36e5 ? {cid: PEND.cid, key: PEND.key} : null};
 })();
 /* ===== module: 99-replay.js: Lecture Replay, notes and transcript linked to the recording ===== */
 /* Lecture Replay (Pro, like Record a Lecture). A saved lecture's recording plays from any moment: tap a transcript paragraph, a ★ mark,
