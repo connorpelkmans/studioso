@@ -249,6 +249,12 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     const am = await inkAt([F.x + 600, F.y + 450]);
     ok(am < a0 - 40 && am > 20, "medium takes more than soft, but not all of it: " + am);
     await page.keyboard.press("Control+z"); await wb("eh", 2);
+    // On a slow computer the keys come while the click is still being handled: they're the text, not the tools' shortcuts (P, E, S)
+    await wb("tool", "text"); await page.mouse.move(F.x + 150, F.y + 330);
+    await Promise.all([page.mouse.down(), page.mouse.up(), page.keyboard.type("PQES quick")]); await page.keyboard.press("Escape"); await page.waitForTimeout(60);
+    ok((await live()).items.some(i => i.s === "PQES quick") && await page.evaluate(() => SBWB.tool()) === "text", "letters typed straight after the click all land in the new text, and the tool stays Text");
+    await page.keyboard.press("Escape"); await page.keyboard.press("Control+z");
+    ok(!(await live()).items.some(i => i.s === "PQES quick"), "and one Undo takes that text away");
     await wb("tool", "text"); await page.mouse.click(F.x + 150, F.y + 330); await page.waitForSelector(".wb-ta", {timeout: 3000}).catch(() => {});
     await page.keyboard.type("ABCDEFGH"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape"); await page.waitForTimeout(60);
     const tx = (await live()).items.find(i => i.s === "ABCDEFGH");

@@ -1064,6 +1064,9 @@ var SBWB = null;
   /* Keys (while the board has focus) */
   function bindKeys(){
     frame.addEventListener("keydown", e => {
+      // Typing right after the click: on a slow computer the key gets here before the new text box has its cursor. It's the
+      // text's first letter, not a tool's shortcut (moving the cursor now, before the letter is typed, puts it in the box)
+      if (ED && document.activeElement !== ED.ta) { if (e.key === "Escape") { e.preventDefault(); endText(); } else ED.ta.focus({preventScroll: true}); return; }
       if (e.target !== frame && !(e.target.closest && e.target.closest(".wb-selbar,.wb-zoom"))) return;
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
       if (e.target !== frame && !mod && !["delete", "backspace", "escape"].includes(k)) return;
