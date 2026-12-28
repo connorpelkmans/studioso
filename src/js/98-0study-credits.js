@@ -484,8 +484,7 @@ var SBSC = (() => {
     const list = prizes.slice().sort((a, b) => a.p - b.p), x2 = proNow(), X2 = `<span class="wh-x2">(x2) <span class="pro-badge">PRO</span></span>`;
     o.innerHTML = `<div class="scr-dim"></div><div class="scr-card wh-card">
       <div class="scr-head">${sp.welcome ? `<span class="scr-kick">Welcome to Studyboard!</span><h2 id="scrWhT">${WELCOME} credits and a free spin to start you off</h2><p class="mini wh-sub">The credits are already yours, to spend on accessories for your companion.</p>` : sp.pro ? `<span class="scr-kick scr-kick-pro">Weekly Pro Spin</span><h2 id="scrWhT">Your free spin this week</h2>` : `<span class="scr-kick">Great Exam Grade!</span><h2 id="scrWhT">${sp.pct}% on ${esc(sp.title || "your work")}</h2><p class="mini wh-sub">Spin the prize wheel. ${spinsLeftThisWeek() ? "" : "That's this week's last spin."}</p>`}</div>
-      <div class="wh-stage"><span class="wh-ptr" aria-hidden="true"></span><div class="wh-clip"><div class="wh-rot">${wheelSvg(prizes)}</div></div></div>
-      <div class="wh-result" aria-live="polite"></div>
+      <div class="wh-stage"><span class="wh-ptr" aria-hidden="true"></span><div class="wh-clip"><div class="wh-rot">${wheelSvg(prizes)}</div></div><div class="wh-result" aria-live="polite"></div></div>
       ${x2 ? `<p class="wh-x2-line">Accessory chances ${X2}</p>` : ""}
       <details class="wh-odds"><summary>What's on the wheel</summary><ul>${list.map(pz => `<li class="${pz.r ? "r-" + pz.r : ""}"><span class="wh-ic">${prizeIcon(pz)}</span><span>${esc(prizeName(pz))}${pz.r && pz.k === "item" ? ` <span class="cp-rar cp-rar-${pz.r}">${RNAME[pz.r]}</span>` : ""}</span>${x2 && pz.k === "item" ? X2 : ""}<b>${Math.round(pz.p * 1000) / 10}%</b></li>`).join("")}</ul></details>
       <div class="scr-acts"><button type="button" class="btn primary scr-go wh-go" data-wh="spin">Spin</button></div></div>`;
@@ -513,16 +512,21 @@ var SBSC = (() => {
           if (m && m !== "none") { const v = m.match(/matrix\(([^)]+)\)/); if (v) { const p = v[1].split(",").map(Number); a = Math.atan2(p[1], p[0]) * 180 / Math.PI; } }
           const slice = Math.floor(((a % 360) + 360) % 360 / per); if (last != null && slice !== last) sfx("tick"); last = slice; requestAnimationFrame(watch); };
         requestAnimationFrame(watch); }
-      setTimeout(landed, still ? 50 : 4500);
+      // it rests on the winning slice for a moment, then the prize takes the wheel's place
+      setTimeout(landed, still ? 50 : 4950);
     };
     const landed = () => {
       state0 = "done"; o.classList.remove("spinning"); o.classList.add("wh-won", won.k === "item" ? "r-" + won.r : "r-coins");
       sfx("win", won.k === "item" ? {rarity: won.r} : {coins: true});
       try { if (typeof sbHaptic === "function") sbHaptic("success", {force: true}); } catch (e) {}
-      const res = o.querySelector(".wh-result");
-      res.innerHTML = won.k === "item"
-        ? `<span class="wh-prize ch-${won.r}"><span class="wh-prize-ic">${prizeIcon(won)}</span></span><b>${esc(won.name)}</b><span class="cp-rar cp-rar-${won.r}">${RNAME[won.r]}</span><span class="mini">It's yours to keep.</span>`
-        : `${coin(30)}<b>+${won.n} credits</b>`;
+      // the prize shows where the wheel was, in the same space, so the card never changes size (98-study-credits.css)
+      const res = o.querySelector(".wh-result"), card = o.querySelector(".wh-card");
+      res.classList.add("ch-" + (won.k === "item" ? won.r : "coins"));
+      try { card.scrollTo({top: 0, behavior: still ? "auto" : "smooth"}); } catch (e) {}
+      const fx = `<span class="wh-rays" aria-hidden="true"></span>` + (still ? "" : `<span class="wh-ring" aria-hidden="true"></span><span class="wh-sparks" aria-hidden="true">${Array.from({length: 14}, (_, k) => `<i style="--a:${Math.round(k * 360 / 14)}deg;--r:${k % 2 ? 118 : 146}px"></i>`).join("")}</span>`);
+      res.innerHTML = fx + (won.k === "item"
+        ? `<span class="wh-prize"><span class="wh-prize-ic">${prizeIcon(won)}</span></span><b>${esc(won.name)}</b><span class="cp-rar cp-rar-${won.r}">${RNAME[won.r]}</span><span class="mini">It's yours to keep.</span>`
+        : `<span class="wh-prize-coin">${coin(120)}</span><b>+${won.n} credits</b>`);
       const acts = o.querySelector(".scr-acts");
       acts.innerHTML = won.k === "item" ? `<button type="button" class="btn" data-wh="done">Later</button><button type="button" class="btn primary scr-go" data-wh="wear">Put It On</button>` : `<button type="button" class="btn primary scr-go" data-wh="done">Collect</button>`;
       setTimeout(() => { const b = acts.querySelector(".scr-go"); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 60);
