@@ -970,7 +970,7 @@ var SBWB = null;
     if (D.kind === "pen" || D.kind === "hl") {
       if (D.snapped) return;
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], r = frame.getBoundingClientRect(), min = 0.7 / cam.z;
-      (evs.length ? evs : [e]).forEach(ev => { const p = toW([ev.clientX - r.left, ev.clientY - r.top]), l = D.pts[D.pts.length - 1]; D.raw = p; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= min) D.pts.push(p); });
+      (evs.length ? evs : [e]).forEach(ev => { const p = toW([ev.clientX - r.left, ev.clientY - r.top + LV]), l = D.pts[D.pts.length - 1]; D.raw = p; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= min) D.pts.push(p); });
       if (Math.hypot(s[0] - D.anchor[0], s[1] - D.anchor[1]) > 5) { D.anchor = s; armSnap(); }
       dirty(true); return;
     }

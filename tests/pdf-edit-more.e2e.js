@@ -249,6 +249,23 @@ function restricted(ttf){
     const an = fo[0].annots.join(" ");
     ok(/student\.name="Ana López"/.test(an) && /permission="Yes"/.test(an) && /lunch="School"/.test(an) && /grade=\["11"\]/.test(an) && /allergies="Peanuts\\nShellfish"/.test(an), "the downloaded form has every answer in its fields: " + an);
 
+    /* Text typed while a new version is being saved stays, on the new version */
+    await page.evaluate(() => { const a = window.__sbProStudy.caps.assets, up = a.upload; window.__hold = new Promise(r => { window.__letGo = r; }); a.upload = async (...x) => { window.__upAt = 1; await window.__hold; return up(...x); }; });
+    await page.click('[data-act="pde-save"]'); await page.locator("dialog[open] button", {hasText: "New Version"}).first().click();
+    await page.waitForFunction(() => window.__upAt === 1, null, {timeout: 20000});
+    await tool("add"); await page.evaluate(() => document.querySelector(".pdr-page").scrollIntoView({block: "end"})); await page.waitForTimeout(300);
+    { const b = await page.locator(".pdr-page").first().boundingBox(); await page.mouse.click(b.x + b.width * 0.3, b.y + b.height * 0.72); }
+    await page.waitForFunction(() => { const e = window.__sbProStudy.pde(); return e && e.ed; }, null, {timeout: 8000});
+    await page.keyboard.type("Typed while saving"); await page.evaluate(() => window.__letGo());
+    await page.waitForFunction(() => (state.files.f2.revs || []).length === 2, null, {timeout: 30000});
+    await page.waitForFunction(() => (state.files.f2.pe || []).some(e => /Typed while saving/.test(e.t || "")), null, {timeout: 15000});
+    ok(true, "text typed while a version saves isn't lost: it's on the new version, not saved yet");
+
+    /* The page pictures are this PDF's own, also after another one was open */
+    const pics = async () => { await tool("pages"); await page.waitForFunction(() => { const i = document.querySelectorAll("#pdeGrid img"); return i.length && [...i].every(x => /^(data|blob):/.test(x.src || "")); }, null, {timeout: 20000}); const s = await page.evaluate(() => document.querySelector("#pdeGrid img").src); await page.click('[data-act="pde-panel-close"]'); return s; };
+    const pf = await pics(); await page.evaluate(() => window.__sbProStudy.dlg().close()); await open("f1"); await page.click("#pdeBtn"); await page.waitForTimeout(300);
+    ok(await pics() !== pf, "the page pictures belong to the PDF that's open");
+
     ok(errs.length === 0, "no page errors: " + errs.join(" | "));
     console.log(`\n${n} checks passed`);
   } finally { await browser.close(); server.close(); }
