@@ -1471,6 +1471,20 @@ function boardRowFit(){
   const cr = c.getBoundingClientRect();
   if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
 }
+// Phones: Grades' and Courses' buttons share one line under the tabs (Coach, Term Recap, Print, Options). Where they're wider than the
+// screen they get their short names, then icons, the same way, so none runs off the edge
+function phoneRowFit(){
+  const v = document.getElementById("view"); if (!v) return;
+  // (the page's own width: the line's box stretches with what's in it)
+  const vs = getComputedStyle(v), vr = v.getBoundingClientRect(), L = vr.left + parseFloat(vs.paddingLeft), R = vr.right - parseFloat(vs.paddingRight);
+  document.querySelectorAll("#view > .gp > .view-head, #view > .view-head").forEach(r => {
+    if (innerWidth >= 640) { if (r.matches(".pgb-short")) rowTight(r, () => false); return; }
+    const btns = [...r.children].filter(c => c.matches(".btn"));
+    if (btns.length < 2 || !btns.some(b => b.matches(".pro-tab-btn"))) return;
+    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }));
+  });
+}
+addEventListener("resize", () => requestAnimationFrame(phoneRowFit));
 // iPad: when the page's buttons are on their own line under the tabs, the course filter (on its own line under them) moves up
 // to the start of theirs, where there's room for it, so it's one line, filter at the left and the buttons at the right
 function pgLead(on){
@@ -1493,7 +1507,7 @@ addEventListener("resize", () => requestAnimationFrame(() => { pgFit(); boardRow
 // runs in an animation frame, so work it left to requestAnimationFrame came one frame late: the buttons flashed over the tabs, then
 // jumped to their own line, on every redraw behind an open sheet.) Checked once more a frame later, for anything filled in since.
 function pageFit(){
-  const fit = () => { try { pgFit(); schPillsFit(); boardRowFit(); } catch (e) { console.warn("page fit", e); } };
+  const fit = () => { try { pgFit(); schPillsFit(); boardRowFit(); phoneRowFit(); } catch (e) { console.warn("page fit", e); } };
   fit(); requestAnimationFrame(fit);
 }
 // Schedule and Due Dates on a computer or iPad: their buttons sit at the right, level with the Schedule / Due Dates / Crunch tabs, their bottoms in line
