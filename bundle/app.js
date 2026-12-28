@@ -36310,6 +36310,16 @@ const SCN20 = (() => {
     return {v, eng, sc};
   }
 
+  // The page resized or zoomed: the scene is drawn again once that settles. Until then what's on screen is stretched to cover the
+  // new size (it kept its old one: bare blocks beside it zooming out, and a jump zooming in)
+  function stretch(g){
+    document.querySelectorAll("#sceneArt").forEach(el => {
+      const was = el.sbGeo; el.style.left = g.side + "px"; if (!was) return;
+      const z = Math.max(g.W / was.W, g.H / was.H);
+      el.style.transformOrigin = "0 0"; el.style.transform = Math.abs(z - 1) < 0.001 ? "" : `scale(${z})`;
+    });
+  }
+
   function build(id){
     clearTimeout(rebuildTimer);
     const dk = isDarkNow(), g = geometry(), made = makeScene(id, dk, g);
@@ -36320,6 +36330,7 @@ const SCN20 = (() => {
     const old = el && (wk || (cur && cur.wk)) ? el : null, wasWk = !!(cur && cur.wk);
     if (old) { el = null; document.querySelectorAll("#sceneArt").forEach(x => { if (x !== old) x.remove(); }); }
     if (!el) { el = document.createElement("div"); el.id = "sceneArt"; el.setAttribute("aria-hidden", "true"); document.body.prepend(el); }
+    el.sbGeo = g;
     el.style.cssText = `left:${g.side}px;top:0;width:${g.W}px;height:${g.H}px;background:${v.sky}` + (wk ? ";visibility:hidden" : "");
     const band = v.band.h ? `<div class="sc-band" style="top:${v.band.top * k}px;height:${v.band.h * k}px;background:${v.band.bg}"></div>` : "";
     el.innerHTML = band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
@@ -36416,7 +36427,7 @@ const SCN20 = (() => {
     if (cur.sig !== sig) {
       clearTimeout(rebuildTimer);
       rebuildTimer = setTimeout(() => { if (cur && cur.id === id) build(id); }, dk !== cur.dk ? 60 : 220);
-      cur.el.style.left = g.side + "px";
+      stretch(g);
     }
     stopLoop(); syncRun();
     return true;
@@ -89370,7 +89381,10 @@ You can also DO things in Studyboard, but only when the student asks or what the
     // as it is on the board now
     const c = cfg(), r = rec(c.skin), now = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
     if (now.card === "theme") now.card = (r && r.card) || "index";
-    // A look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
+    // A piece tapped in the Shop is tried on the board as it is now, not on a look tried earlier and left: that showed a theme they
+    // don't have on, and Done would have put it on
+    if (kind) LOOK = null;
+    // Going back to a look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
     // used from Themes, or a sync), or wearing the look would put the old theme back
     if (LOOK && LOOK0) {
       const skin = LOOK.skin;
@@ -89705,7 +89719,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
       if (CR().signedIn && !CR().signedIn()) { toast("Sign in first to buy with Bucks."); return true; }
       const r = rec(LOOK.skin) || {}, mine = (k, id) => (k === "card" && r.card === id) || (k === "pin" && (r.pins || []).includes(id));
       const items = [["card", LOOK.card], ["pin", LOOK.pin], ["cm", LOOK.cm]].filter(([k, id]) => id && !has(k, id) && price(k, id) && !mine(k, id));
-      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok) { wear(); } });
+      CR().buyBundle(LOOK.skin, items.slice(0, 3), el).then(ok => { if (ok && LOOK) wear(); });
       return true;
     }
     return false;

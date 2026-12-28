@@ -45,6 +45,15 @@ async function device(browser, base, name, opt) {
     const b = await page.evaluate(() => window.__say.build), dpr = opt.deviceScaleFactor, want = Math.min(dpr, 3, Math.sqrt(9e6 / (b.W * b.H * b.k * b.k)));
     ok(Math.abs(b.d[0] - want) < 0.12, `${name}: ${id} is drawn at the screen's own pixels (${b.d[0].toFixed(2)} for a ${dpr}x screen)`);
   }
+  // the page zoomed out or resized: the scene covers it at once, before it's drawn again (it kept its old size, with bare blocks beside it)
+  const {width: w0, height: h0} = opt.viewport;
+  for (const z of [1.6, 1]) {
+    await page.evaluate(() => { window.__bare = null; addEventListener("resize", () => requestAnimationFrame(() => requestAnimationFrame(() => { const old = document.querySelectorAll("#sceneArt"), r = old[old.length - 1].getBoundingClientRect(); window.__bare = [Math.round(innerWidth - r.right), Math.round(innerHeight - r.bottom), old[old.length - 1].style.transform !== ""]; })), {once: true}); });
+    await page.setViewportSize({width: Math.round(w0 * z), height: Math.round(h0 * z)}); await page.waitForFunction(() => window.__bare);
+    // (a phone's menu bar covers the bottom: the scene stops at its top)
+    const [r, b, held] = await page.evaluate(() => window.__bare); ok(held && r <= 1 && b <= (opt.isMobile ? 100 : 1), `${name}: resized to ${z}x, the scene covers the page at once: ${r}, ${b}`);
+    await page.waitForFunction(() => { const x = document.querySelectorAll("#sceneArt"); return x.length === 1 && !x[0].style.transform && x[0].style.visibility !== "hidden"; }, null, {timeout: 12000}); ok(true, `${name}: and it's drawn again at its new size`);
+  }
   ok(!errors.length, `${name}: no page errors ${errors.join(" | ")}`); await ctx.close();
 }
 (async () => {
