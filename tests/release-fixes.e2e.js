@@ -170,13 +170,16 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(after.r && after.r.R < before.R - 0.3, `and its work left goes down (${before.R}h to ${after.r && after.r.R}h)`);
       await done(ctx, page);
     }
-    { // 8. One Heads Up block: short of time, busy days ahead and closed work together
+    { // 8. One Heads Up block, and one shortage figure: short of time and busy days ahead are the pill's, closed work is a row
       const events = [{id: "ev1", title: "Clinical placement", date: addD(1), allDay: true, courseId: ""}];
       const {ctx, page} = await open({tasks: [mk("e", "Care plan", "Assignment", 3, {hours: 12, weight: 20}), mk("d", "Old lab", "Lab", -2, {late: "none"})], events});
       ok(await page.locator(".plan-notes").count() === 1, "one Heads Up block");
       const k = await page.locator(".plan-notes .pn").evaluateAll(els => els.map(e => e.className));
-      ok(k.some(c => /pn-warn/.test(c)) && k.some(c => /pn-busy/.test(c)) && k.some(c => /pn-late/.test(c)), "with short of time, busy days ahead and the closed lab as rows: " + k.join(" | "));
-      ok(k.length === 2 && /pn-warn pn-busy/.test(k[0]), "short of time and busy days ahead share one row, since both ask for more time today");
+      ok(k.length === 1 && /pn-late/.test(k[0]), "with the closed lab as its only row: " + k.join(" | "));
+      await page.locator(".cush-pill:visible").first().click(); await page.waitForTimeout(300);
+      const fx = await page.locator(".cush-dd .cush-fix li").allInnerTexts();
+      ok(fx.filter(t => /Make Today|Add .* Today/.test(t)).length === 1 && /Tomorrow \(Clinical placement\) is busy/.test(fx[0]), "the pill's dropdown asks for more time today once, for both: " + fx.join(" | ").replace(/\s+/g, " "));
+      await page.keyboard.press("Escape");
       ok(await page.locator(".plan-warn").count() === 0, "and no separate warning cards");
       await shot(page, "r8-heads-up", ".plan-notes");
       await done(ctx, page);

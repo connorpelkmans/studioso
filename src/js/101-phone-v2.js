@@ -50,7 +50,8 @@
         row.appendChild(box); v.classList.remove("ph-btns"); v.classList.add("ph-moved");
       });
       const nav = view.querySelector(":scope > .view-head .sch-nav");
-      if (nav && isPhone() && !nav.querySelector(".ph-more")) {
+      if (nav && isPhone() && nav.closest(".due-head")) nav.closest(".due-head").classList.add("ph-sch");   // (Due Dates: the same row, its one button left out in the open)
+      else if (nav && isPhone() && !nav.querySelector(".ph-more")) {
         const btns = [...nav.children].filter(c => c.matches(".btn"));
         if (btns.length) {
           const n = btns.reduce((k, b) => k + (Number((b.querySelector(".sch-ntc-n") || {}).textContent) || 0), 0);

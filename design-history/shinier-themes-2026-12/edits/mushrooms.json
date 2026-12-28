@@ -1,0 +1,22 @@
+{
+ "id": "mushrooms",
+ "what": "white gloss and pale hot spots on the mushroom caps",
+ "edits": [
+  [
+   "var CAP = dk ? [['#B8F6FF', '#5FD6E8', '#2E8FB0'], ['#C8D8FF', '#7FA6FF', '#4A5AC0'], ['#C8FFE8', '#6FE8C0', '#2E9A88']] : [['#FF9E86', '#E45A48', '#B83A34'], ['#F2C79A', '#C98B5A', '#94603A'], ['#E8D2FF', '#B48AD8', '#8A5AB0']];",
+   "var CAP = dk ? [['#8CE6F3', '#5FD6E8', '#2E8FB0'], ['#A3BFFF', '#7FA6FF', '#4A5AC0'], ['#9BF4D4', '#6FE8C0', '#2E9A88']] : [['#F07A66', '#E45A48', '#B83A34'], ['#DBA577', '#C98B5A', '#94603A'], ['#CBABEA', '#B48AD8', '#8A5AB0']];"
+  ],
+  [
+   "cc = dk ? [mix(base, '#FFFFFF', 0.5), mix(base, '#4A6AB0', 0.35)",
+   "cc = dk ? [mix(base, '#FFFFFF', 0.22), mix(base, '#4A6AB0', 0.35)"
+  ],
+  [
+   "[mix(base, '#FFFFFF', 0.45), base, mix(base, '#5A3A50', 0.35)]",
+   "[mix(base, '#FFFFFF', 0.24), base, mix(base, '#5A3A50', 0.35)]"
+  ],
+  [
+   "cb.fillStyle = 'rgba(255,255,255,' + (dk ? 0.35 : 0.5) + ')'; cb.fill(m.shine);",
+   "cb.fillStyle = 'rgba(255,255,255,' + (dk ? 0.12 : 0.17) + ')'; cb.fill(m.shine);"
+  ]
+ ]
+}

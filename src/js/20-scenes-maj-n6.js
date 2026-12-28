@@ -142,7 +142,7 @@
   /* ---- end of completion animations ---- */
 
   MAJ_THEMES.push({
-    skin: {id: "film", name: "Movie Palace", group: "ideas", desc: "An old picture palace with red velvet seats, a marquee and a projector beam.",
+    skin: {id: "film", name: "Movie Palace", group: "hobby", desc: "An old picture palace with red velvet seats, a marquee and a projector beam.",
       light: ["#F8F0E8", "rgba(168,48,62,.10)", "#FFFFFF", "#2E1418", "#74585A", "#EBD9CF", "#F4E6DC", "#FCF8F4", "#A8303E", "#C8564A", "#FFFFFF", "#6E1C28", "#5A1E2E", "#F2DCD0", "#FFE3A3"],
       dark: ["#170E16", "rgba(242,196,106,.08)", "#22141E", "#F8EEEE", "#C2A8B0", "#3A2432", "#2C1A26", "#1C1019", "#F2C46A", "#F6D592", "#2A1220", "#7A5A30", "#1A0E16", "#E8D2D8", "#6A4A26"],
       glow: ["linear-gradient(180deg,#E7D3C3,#F4E7DC 45%,#D7B6A0)", "linear-gradient(180deg,#160F1E,#2A1A2E 50%,#5A1E2E)"],
@@ -152,7 +152,7 @@
     tag: "An old picture palace: red velvet seats, gathered curtains, a marquee of chasing bulbs and a projector beam full of dust"
   });
   MAJ_THEMES.push({
-    skin: {id: "culinary", name: "Test Kitchen", group: "ideas", desc: "A bright professional kitchen with copper pots, an herb window box and order tickets on the pass.",
+    skin: {id: "culinary", name: "Test Kitchen", group: "hobby", desc: "A bright professional kitchen with copper pots, an herb window box and order tickets on the pass.",
       light: ["#F6F8F2", "rgba(62,122,90,.10)", "#FFFFFF", "#2A2018", "#6E6052", "#E2E6DA", "#EEF2E8", "#FBFCF8", "#C8603A", "#D97B45", "#FFFFFF", "#7A3418", "#285A40", "#E6F0E8", "#FFE7A0"],
       dark: ["#16141A", "rgba(242,163,90,.08)", "#211E24", "#F4EEE6", "#B8ACA0", "#36303A", "#2A2530", "#1A171E", "#F2A35A", "#F6C27A", "#241A14", "#7A5230", "#141218", "#E8DED4", "#6A4A26"],
       glow: ["linear-gradient(180deg,#F2E3CF,#FBF4EA 50%,#DCE8D2)", "linear-gradient(180deg,#1C1A22,#2E2830 50%,#5A3E34)"],
@@ -163,7 +163,7 @@
   });
 
   MAJ_THEMES.push({
-    skin: {id: "marinebio", name: "Kelp Forest", group: "ideas", desc: "An underwater kelp forest with sunbeams, an otter and a little research submarine.",
+    skin: {id: "marinebio", name: "Kelp Forest", group: "newscenes", desc: "An underwater kelp forest with sunbeams, an otter and a little research submarine.",
       light: ["#EEF8F6", "rgba(46,138,134,.10)", "#FFFFFF", "#0E2E30", "#4C6A6A", "#CFE6E2", "#E0F2EE", "#F6FCFB", "#1F8A86", "#3AA6A0", "#FFFFFF", "#145E5A", "#1A5E5E", "#D8F2EE", "#FFE7A0"],
       dark: ["#071A20", "rgba(242,194,48,.07)", "#0D2830", "#E6F6F4", "#9CC0BE", "#1C4048", "#14343C", "#0A2026", "#F2C230", "#F6D86A", "#0A2028", "#7A6A20", "#06161C", "#CFEAE6", "#5A4A1A"],
       glow: ["linear-gradient(180deg,#C8EBDD,#8FD0C2 40%,#5FB6B0)", "linear-gradient(180deg,#1E4E52,#0E3440 40%,#08202A)"],

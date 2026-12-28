@@ -443,8 +443,6 @@ h2.sec.c2-bh{align-items:center}
 .g2-sheet-head .sh-t .mini{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .g2-sheet-head > .icon-btn{position:absolute;right:14px;top:12px;background:rgba(255,255,255,.2);border-color:rgba(255,255,255,.5);color:var(--hd-ink,#fff);box-shadow:none}
 @media (max-width:600px){.g2-sheet-head{padding:70px 14px 10px 96px!important;min-height:104px}.g2-sheet-head .sh-ring{width:64px;height:64px;left:16px;top:26px}}
-/* switches in band sheets: the chosen option is a soft tint of the theme accent (the Focus Timer's too, not its red) */
-.sheet:has(.g2-sheet-head) .segb button[aria-pressed="true"],.sheet:has(.g2-sheet-head) .pomo-modes button.on,.sheet:has(.g2-sheet-head) .pomo-modes button[aria-pressed="true"]{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important;box-shadow:none}
 /* One sheet header everywhere: a sheet without an icon ring gets the same band, in the theme's colour, with its title in it at
    the same size and the same round close button (Settings, Export, confirmations...; not the welcome screen, which has no header bar). The Style Shop's band and the task
    view's band match it; in the task view the course is the accent (its ring and name in the band), not the band's colour */

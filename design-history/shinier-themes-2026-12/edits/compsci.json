@@ -1,0 +1,42 @@
+{
+"id": "compsci",
+"what": "white bands on USB shells, processor frame and lid, battery, memory sticks and capacitors, light spots on button and duck, bright fan blade edges",
+"edits": [
+[
+"[[0, MED], [0.14, MET], [0.55, sw], [1, MED]]",
+"[[0, MED], [0.14, MET], [0.55, mix(sw, MET, 0.55)], [1, MED]]"
+],
+[
+"[[0, sw], [0.4, MET], [0.62, MED], [1, MET]]",
+"[[0, mix(sw, MET, 0.5)], [0.4, MET], [0.62, mix(MED, MET, 0.3)], [1, MET]]"
+],
+[
+"[[0, MET], [0.3, sw], [0.5, MET], [0.72, N('#D5DAEA', '#989DC6')], [1, MET]]",
+"[[0, MET], [0.3, mix(sw, MET, 0.5)], [0.5, MET], [0.72, N('#DCE1EE', '#A1A6CC')], [1, MET]]"
+],
+[
+"[[0, MED], [0.3, sw], [0.5, MET], [0.75, MED], [1, MET]]",
+"[[0, MED], [0.3, mix(sw, MET, 0.5)], [0.5, MET], [0.75, mix(MED, MET, 0.25)], [1, MET]]"
+],
+[
+"[0.42, N('#FFB9D1', '#FF9CC4')]",
+"[0.42, N('#FFA2C2', '#F881B2')]"
+],
+[
+"[0.35, N('#FFFFFF', '#A3A8D4')]",
+"[0.35, N('#EEF0F7', '#9499C6')]"
+],
+[
+"o.w * 0.12, o.h * 0.06), sw, 'opacity=\"0.6\"');",
+"o.w * 0.12, o.h * 0.06), sw, 'opacity=\"0.28\"');"
+],
+[
+"['#C8902C', '#F0BE48', '#FFDC84'] : ['#E8AC2E', '#FFD24F', '#FFE999']",
+"['#C8902C', '#F0BE48', '#F6CA60'] : ['#E8AC2E', '#FFD24F', '#FFDC70']"
+],
+[
+"cb.strokeStyle = dk ? 'rgba(200,206,255,0.6)' : 'rgba(255,255,255,0.8)'; cb.lineWidth = 1.8 * u;",
+"cb.strokeStyle = dk ? 'rgba(200,206,255,0.32)' : 'rgba(255,255,255,0.45)'; cb.lineWidth = 1.8 * u;"
+]
+]
+}

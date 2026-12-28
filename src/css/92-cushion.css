@@ -57,3 +57,21 @@
 .plan .fh-ctl .hours-ctl.cush-in > .cush-pill{grid-row:1 / span 2;justify-self:start}
 .plan .fh-ctl .hours-ctl.cush-in > .hc-row{grid-column:2;grid-row:1}
 .plan .fh-ctl .hours-ctl.cush-in > .mini{position:static!important;width:auto;height:auto;overflow:visible;clip:auto;grid-column:2;grid-row:2;justify-self:center;margin:-4px 0 0!important;font-size:.7rem;line-height:1.2}
+
+/* The pill's dropdown: the figures behind it and ways to make room. In the page's own coordinates, so it scrolls with the pill */
+.cush-ar{width:12px;height:12px;flex:none;margin-inline:-1px -3px;transition:transform var(--mo-2) var(--mo-ease)}
+.cush-pill[aria-expanded="true"] .cush-ar{transform:rotate(180deg)}
+.cush-pill[aria-expanded="true"]{background:color-mix(in srgb,var(--cc) 18%,var(--surface));border-color:color-mix(in srgb,var(--cc) 60%,var(--line))}
+.cush-dd{position:absolute;inset:auto;margin:0;box-sizing:border-box;z-index:60;padding:14px 16px;border:1px solid var(--line);border-radius:16px;background:linear-gradient(var(--surface),var(--surface)),var(--paper);color:var(--ink);font:400 .9rem/1.4 var(--body);text-align:start;white-space:normal;box-shadow:0 16px 40px rgb(15 20 40/.2)}
+.cush-dd-t{display:grid;gap:1px;margin:0;font-size:.8rem;color:var(--muted)}
+.cush-dd-t b{font:700 1rem/1.3 var(--display);color:var(--ink);overflow-wrap:anywhere}
+.cush-dd-n{margin:10px 0 0;padding:4px 12px;border-radius:12px;background:color-mix(in srgb,var(--cc) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--cc) 25%,var(--line))}
+.cush-dd-n > div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
+.cush-dd-n > div + div{border-top:1px solid color-mix(in srgb,var(--cc) 18%,var(--line))}
+.cush-dd-n dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.cush-dd-n .cush-c dt,.cush-dd-n .cush-c dd{font-weight:800;color:var(--cc)}
+.cush-dd-w{margin:10px 0 0;font-size:.86rem;color:var(--muted)}
+.cush-dd-w b{color:var(--ink)}
+.cush-dd .cush-fix{margin-top:12px;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
+.cush-dd .cush-fix li > span{flex-basis:180px}
+.cush-dd-all{margin-top:10px;min-height:32px}

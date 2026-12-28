@@ -78,7 +78,7 @@
   /* ---- end of completion animations ---- */
 
   MAJ_THEMES.push({
-    skin: {id: "pride", name: "Pride Parade", group: "ideas", desc: "A rainbow street hung with flags and bunting, ready for the parade.",
+    skin: {id: "pride", name: "Pride Parade", group: "holiday", desc: "A rainbow street hung with flags and bunting, ready for the parade.",
       light: ["#FBF3FA", "rgba(184,64,122,.10)", "#FFFFFF", "#2A1E3A", "#6A5A7A", "#EEDDEB", "#F5EAF3", "#FDF9FC", "#B8407A", "#7A4AB8", "#FFFFFF", "#7A2452", "#4E2E72", "#F2D6E8", "#FFE7A0"],
       dark: ["#1A1532", "rgba(255,143,200,.08)", "#241C42", "#F8F0FF", "#C2B2D8", "#3E3262", "#2F2652", "#1E183A", "#FF8FC8", "#C6A0FF", "#1E1A3E", "#8A4A7A", "#14102C", "#E2D2F2", "#6A4A3A"],
       glow: ["linear-gradient(180deg,#BDE3F7,#FDF0F5 58%,#FFE9C2)", "linear-gradient(180deg,#1E1A3E,#3A2560 52%,#6A2E6A)"],
@@ -94,7 +94,7 @@
     n5star: {d: "M0 -10.6L3 -3.4L10.6 -3L4.8 2L6.6 9.8L0 5.6L-6.6 9.8L-4.8 2L-10.6 -3L-3 -3.4Z"}
   });
   MAJ_THEMES.push({
-    skin: {id: "graduation", name: "Graduation Day", group: "ideas", desc: "A grand campus quad with a clock-tower hall, brick colleges and the whole class out on the lawn.",
+    skin: {id: "graduation", name: "Graduation Day", group: "newscenes", desc: "A grand campus quad with a clock-tower hall, brick colleges and the whole class out on the lawn.",
       light: ["#F1F6FA", "rgba(46,74,138,.10)", "#FFFFFF", "#16213A", "#566078", "#D8E2EE", "#E6EDF5", "#F9FBFD", "#2E4A8A", "#C9962A", "#FFFFFF", "#1E3366", "#1E3366", "#D6E2F4", "#FFE3A0"],
       dark: ["#101830", "rgba(242,200,90,.08)", "#18223E", "#EEF2FC", "#A8B4D4", "#2C3A62", "#222E52", "#141C36", "#F2C85A", "#F6DA8A", "#141E3A", "#7A6430", "#0C1428", "#D6DEF2", "#6A5420"],
       glow: ["linear-gradient(180deg,#B9DAF3,#EAF3FA 56%,#D9E8C2)", "linear-gradient(180deg,#141E3A,#22305A 50%,#4A4A6E)"],
@@ -110,7 +110,7 @@
     n5hat: {d: "M0 -11L7.6 8.4Q0 10.8 -7.6 8.4Z", detail: "M-2.6 -4.4L3 -2.4M-4.6 1.6L5.2 4.6", dstroke: true}
   });
   MAJ_THEMES.push({
-    skin: {id: "birthday", name: "Birthday Bash", group: "ideas", desc: "A living room decorated for a party: balloons, streamers, gifts and a pinata.",
+    skin: {id: "birthday", name: "Birthday Bash", group: "newscenes", desc: "A living room decorated for a party: balloons, streamers, gifts and a pinata.",
       light: ["#FFF5F8", "rgba(194,64,122,.10)", "#FFFFFF", "#3A1E30", "#7A5A6A", "#F2DCE4", "#F8E8EE", "#FFFAFC", "#C2407A", "#8A5AD0", "#FFFFFF", "#7A2452", "#8A3466", "#F6D6E4", "#FFE7A0"],
       dark: ["#1C1430", "rgba(255,143,200,.08)", "#261C40", "#FCEFFA", "#CDB4D8", "#3E2E5E", "#30244E", "#201836", "#FF8FC8", "#FFD86B", "#20183A", "#8A4A7A", "#140E26", "#E6D2F2", "#6A4A3A"],
       glow: ["linear-gradient(180deg,#FFD9E4,#FFF3DA 58%,#D8F0F6)", "linear-gradient(180deg,#20183A,#3A2458 55%,#6A3A6E)"],
@@ -126,7 +126,7 @@
     n5rock: {d: "M-9.6 4.6L-7.4 -4.2L-1.6 -8.6L5.4 -7L9.8 -1L8.4 6.4L1 9L-6 8.4Z", detail: "M-6 -2.6Q-1 -4 2 -0.6M-3.4 4Q1 2.4 5.6 4.6", dstroke: true}
   });
   MAJ_THEMES.push({
-    skin: {id: "geology", name: "Crystal Cave", group: "ideas", desc: "A cave with layered rock walls, still pools and glowing crystals.",
+    skin: {id: "geology", name: "Crystal Cave", group: "newscenes", desc: "A cave with layered rock walls, still pools and glowing crystals.",
       light: ["#F3F1F8", "rgba(122,62,200,.10)", "#FFFFFF", "#241A36", "#655878", "#E0DAEA", "#ECE7F3", "#FAF9FC", "#7A3EC8", "#3E9AB0", "#FFFFFF", "#4E2A86", "#463466", "#E2D8F4", "#FFE3B0"],
       dark: ["#0E0B1E", "rgba(194,154,255,.08)", "#181230", "#F2ECFF", "#B8AAD6", "#2E2450", "#241C42", "#150F2A", "#C29AFF", "#7AE8F0", "#120E24", "#6A4A9A", "#0A0818", "#DCCFF4", "#3A6A70"],
       glow: ["linear-gradient(180deg,#CBD7EA,#E8ECF4 55%,#D7CDE6)", "linear-gradient(180deg,#120E24,#22183E 50%,#3E2A62)"],

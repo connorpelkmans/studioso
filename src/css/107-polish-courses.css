@@ -1,0 +1,147 @@
+/* Fourth UI polish pass (December 2026). Loaded last so these win cascade ties. Each rule is numbered as in the review page. */
+
+/* 25. A course card's "Due Fri" took the course's own colour, so on a red course it looked like "1 late". It's a neutral pill now;
+   today and tomorrow stay amber, late work stays red. */
+#view .c2-card .g2-pill:not(.late,.due){background:color-mix(in srgb,var(--ink) 8%,var(--surface));color:color-mix(in srgb,var(--ink) 78%,var(--surface))}
+
+/* 26. Grade So Far on a course page: the bar is the grade, with a small tick where the goal is and its name over it. */
+.c2-gbar{position:relative;margin-top:10px}
+.c2-gbar .track{height:8px;border-radius:99px}
+.c2-side .c2-card2 .c2-gbar .track i{border-radius:99px}
+#view .c2-card2 .c2-gtick{position:absolute;top:-4px;bottom:-4px;width:2px;margin-left:-1px;border-radius:2px;background:var(--ink)}
+.c2-gtick span{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);padding-bottom:3px;white-space:nowrap;font:700 .72rem/1.2 var(--body);color:var(--muted)}
+.c2-gtick span.end{left:auto;right:0;transform:none}
+
+/* 27. Grades: the course list has a heading line, and the key for the two marks on each bar is at the end of it. */
+.gp-hero .gp-lh{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;margin:0 16px;padding:14px 0 10px;border-bottom:1px solid var(--line)}
+.gp-lh h3{margin:0;font:700 1rem/1.3 var(--display);color:var(--ink)}
+.gp-lh + .gp-list{padding-top:2px!important}
+.gp-key{display:flex;gap:4px 16px;font-size:.8rem;color:var(--muted)}
+.gp-key span{display:inline-flex;align-items:center;gap:7px}
+.gp-key i{flex:none;height:14px}
+.gp-key .gp-pass{width:2px;border-radius:2px;background:var(--ink);opacity:.75}
+.gp-key .gp-goal{box-sizing:border-box;width:8px;border:2px solid var(--ink);border-radius:4px;background:var(--surface)}
+
+/* 29. A course's Coming Up list: the date sits where Waiting for a Mark has its Add Mark button. */
+.gr-when{flex:none;font-weight:600;font-size:.88rem;color:var(--muted);white-space:nowrap}
+
+/* 30. Grades: Waiting for a Mark sits right under the course list, and the rest of the page is in three tabs. */
+.gp-tabs{margin-top:12px;background:color-mix(in srgb,var(--ink) 7%,var(--surface));box-shadow:inset 0 0 0 1px var(--line)}
+.gp-tabs[hidden],.gp-tabs .gi-tab[hidden],.gp-pan[hidden]{display:none}
+.gp-pan{display:block;margin-top:2px}
+:root[data-theme="dark"] .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .gp-tabs > .gi-tab[aria-selected="true"]{background:color-mix(in srgb,var(--ink) 20%,var(--surface))}}
+.gp-pan > :first-child,.gp-pan > .gi-page:first-child{margin-top:0}
+
+/* 32. A course page's side column: Weekly Study Time has a heading like the other cards, with the same space under it */
+.c2-pace .c2-bh{margin-bottom:10px}
+
+/* 33. The ruled index card: text sits on its lines. The lines are a line of text apart (--rl, wider on a big card) and stop above the
+   hint; 99-fc-fit.js moves the text onto them. On a deck's cover the ruling goes where the name is: the red line above it, each line
+   of it on a blue one (rvRule in 01-flashcards.js sets --r0 and --rl). */
+.flip.cs-index{--rl:28px}
+@media (min-width:720px){.flip.cs-index{--rl:38px}}
+.flip.cs-index .face,.rv-fan.cs-index .face.rv-f{background-image:linear-gradient(to bottom,transparent var(--r0,38px),rgba(214,57,44,var(--red,.55)) var(--r0,38px) calc(var(--r0,38px) + 2px),transparent calc(var(--r0,38px) + 2px)),repeating-linear-gradient(to bottom,transparent 0 calc(var(--rl,28px) - 1px),rgba(57,136,254,.18) calc(var(--rl,28px) - 1px) var(--rl,28px));background-size:100% 100%,100% var(--rh,calc(100% - var(--r0,38px) - 2px));background-position:0 0,0 calc(var(--r0,38px) + 2px)}
+.rv-fan.cs-index .face.rv-f{--red:.4}
+.flip.cs-index .face-text{line-height:var(--rl)}
+
+/* 34. A deck tile's bar says what it is ("51% known"), across the tile over the counts and buttons, and is the accent colour at every
+   level (a low one was red, as if something was wrong). */
+.rv-known{display:flex;align-items:center;gap:10px}
+.rv-known .mastery{flex:1 1 auto;min-width:0;height:6px}
+.rv-known .mini{flex:none;font-size:.78rem;line-height:1.2;color:var(--muted)}
+.rv-foot.rv-foot-bar{gap:8px;padding-top:11px}
+.rv-foot-bar .rv-row{align-items:center}
+
+/* 35. Phones: every list on Review (decks, quizzes, maps, presentations, papers) is rows about as tall as a course card, not 180px
+   tiles. The cover becomes a small one on the left, the name and course sit beside it, and the smaller buttons are in a "…" menu. The
+   cards inside a study group (no data-rv) keep their tiles: who's on them needs the room. */
+.rv-nm,.rv-dots{display:none}
+@media (max-width:480px){
+  .rv-deck:not(._),.rv-quiz:not(._),.rv-pres[data-rv],.cm-mapcard[data-rv],.wsr-card:not(._){flex-direction:row;align-items:stretch}
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek,.cm-mapcard[data-rv] > .cm-peekb,.wsr-card > .wsr-peekb{flex:none;width:92px;min-height:96px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
+  .rv-foot-bar:has(> .rv-nm),.cm-cfoot-bar:has(> .rv-nm),.wsr-foot-bar:has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
+  .rv-foot-bar:has(> .rv-known){grid-template-areas:"nm nm more" "sub go go" "known go go"}
+  .rv-foot-bar:has(> .rv-nm) .rv-row,.rv-foot-bar:has(> .rv-nm) .rv-cacts,.cm-cfoot-bar:has(> .rv-nm) .cm-crow,.cm-cfoot-bar:has(> .rv-nm) .cm-cacts,.wsr-foot-bar > .wsr-row{display:contents}
+  :is(.rv-foot-bar,.cm-cfoot-bar):has(> .rv-nm) .icon-btn:not(.rv-dots){display:none}
+  .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
+  .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
+  .rv-nm-c{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .rv-nm-c i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
+  .rv-dots{grid-area:more;display:inline-grid;align-self:start;justify-self:end;width:44px;height:40px;margin:-6px -6px -4px 0;border:0;background:none;box-shadow:none}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .rv-sub,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .cm-csub,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .wsr-sub{grid-area:sub}
+  .rv-deck .rv-sub{align-self:end}
+  .rv-deck .rv-known{grid-area:known;align-self:start}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .rv-go,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .cm-openb,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .wsr-open{grid-area:go;margin:0;min-height:40px;align-self:end}
+  /* the covers, small: no words on them (they're beside it), just what kind of thing it is */
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-count,:is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-chip,.rv-deck .rv-peek .rv-title,.cm-mapcard[data-rv] > .cm-peekb > .cm-cchip,.cm-mapcard[data-rv] > .cm-peekb > .cm-exam,.wsr-peekb > .wsr-chip,.wsr-peekb > .wsr-badge{display:none}
+  .rv-deck .rv-fan .face.rv-f{width:64px;top:40%;border-radius:4px;padding:0}
+  .rv-deck .rv-fan:is(.cs-chalk,.cs-polaroid) .face.rv-f{border-width:3px}
+  .rv-deck .rv-fan.cs-polaroid .face.rv-f{border-bottom-width:9px}
+  .rv-deck .rv-fan.cs-index .face.rv-f{--r0:9px;--rl:7px}
+  .rv-deck .rv-fan .rv-f2{width:60px;transform:translate(5px,13px) rotate(5deg)}
+  .rv-deck .rv-fan .rv-f3{width:60px;transform:translate(-5px,14px) rotate(-7deg)}
+  /* a quiz's clipboard and a presentation's screen are whole and in the middle of their box, with no stamp on them: the line beside
+     them already says "Best 90%" or "not practiced yet" */
+  .rv-quiz > .rv-clip,.rv-pres[data-rv] > .pr-peek{display:grid;place-items:center}
+  :is(.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-stamp{display:none}
+  /* a tapped card keeps its hover on a phone, which left these lifted off the middle */
+  .rv-card.rv-quiz:hover .rv-board{transform:none;rotate:-3deg}
+  .rv-card.rv-pres[data-rv]:hover .pr-scr{transform:none}
+  /* a quiz: the clipboard, with three answer bubbles (its clamp stands 5px above the board, so the board sits that much lower) */
+  .rv-quiz .rv-board{position:relative;left:auto;top:auto;translate:none;width:56px;height:72px;margin-top:5px;border-radius:7px;box-shadow:0 4px 10px rgb(0 0 0/.16)}
+  .rv-quiz .rv-clamp{top:-5px;height:10px}
+  .rv-quiz .rv-sheet{inset:6px 5px 5px;padding:11px 6px 0;gap:7px;border-radius:3px}
+  .rv-quiz .rv-sheet > .rv-qt,.rv-quiz .rv-sheet > .rv-qn,.rv-quiz .rv-sheet > .rv-q{display:none}
+  .rv-quiz .rv-opt{gap:4px;font-size:0}
+  .rv-quiz .rv-opt i{width:7px;height:7px}
+  .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
+  /* a map: more of its shape, without the words */
+  .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
+  .cm-mapcard[data-rv] .cm-peek line,.cm-mapcard[data-rv] .cm-peek path{vector-effect:non-scaling-stroke}
+  .cm-mapcard[data-rv] .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
+  .cm-mapcard[data-rv] .cm-peek text{display:none}
+  .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
+  .cm-mapcard[data-rv] .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
+  /* a presentation: its screen */
+  .rv-pres[data-rv] .pr-scr{position:relative;inset:auto;margin:0;width:62px}
+  .rv-pres[data-rv] .pr-rod{height:5px}
+  .rv-pres[data-rv] .pr-pane{padding:5px 7px;gap:4px;align-items:flex-start}
+  .rv-pres[data-rv] .pr-pane b{display:none}
+  .rv-pres[data-rv] .pr-pane i{display:block;height:3px}
+  .rv-pres[data-rv] .pr-tl{display:none}
+  /* shared with a group: the mark sits in the corner, clear of the screen */
+  .rv-pres[data-rv] .prg-cbadge{left:6px;bottom:6px;width:22px;height:22px}
+  .rv-pres[data-rv] .prg-cbadge svg{width:13px;height:13px}
+  /* a paper: its page, with lines for its text; how its check stands is beside its course */
+  .wsr-peekb .wsr-page,.wsr-peekb .wsr-back{width:52px;top:18px}
+  .wsr-peekb .wsr-page{padding:12px 8px 0}
+  .wsr-peekb .wsr-page > .wsr-ptitle,.wsr-peekb .wsr-page > .wsr-pt{display:none}
+  .wsr-peekb .wsr-page::before{content:"";flex:1;background:repeating-linear-gradient(180deg,#D3D7DF 0 3px,transparent 3px 8px)}
+  .wsr-peekb .wsr-page::after{width:11px;height:11px}
+  .wsr-peekb .wsr-pl{display:none}
+  .wsr-ld{right:8px;bottom:8px;width:24px;height:24px}
+  .rv-nm-c .wsr-badge{position:static;display:inline-block;margin-inline-start:3px;padding:1px 7px;font-size:.66rem;line-height:1.35;box-shadow:none;vertical-align:1px}
+  .rv-nm-c .wsr-badge:is(.k-new,.k-none){background:var(--soft)}
+  .wsr-card > .wsr-more,.wsr-card > .wsr-more.is-low{top:3px;right:4px;width:44px;height:40px;background:none}
+  .wsr-card:has(.rv-nm .k-new) .wsr-l{display:none}
+}
+@media (min-width:481px){.wsr-foot-bar .wsr-badge{display:none}}
+
+/* 39. One look for free uses and one for Pro, wherever they show: both are pills in Title Case ("1 Free This Month", "Pro"), and each
+   has a quieter version for dark mode so it doesn't pull the eye */
+:root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
+:root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
+html .free-tag:not(._),html .free-badge:not(._),html .tb-free-tag:not(._),html .wb-pro.wb-free{font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
+html .free-tag,html .free-badge,html .tb-free-tag{font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
+html .pro-badge:not(._),html .wb-pro:not(.wb-free),html .wsr-badge.k-pro,html .gx-chip:not(._),html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag,html .scr-kick.scr-kick-pro{background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
+html .pro-badge:not(._),html .wb-pro:not(._),html .wsr-badge:not(._),html .gx-chip:not(._),html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag{letter-spacing:.01em!important;text-transform:none!important}
+/* Print's tag on a phone sits on its button's corner, so it's the short one ("1 Free"), smaller */
+@media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
+.pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}
+/* where a button has room for it, Pro is a pill after the button's name, as a free use is; on a phone, and on icon buttons, toolbars
+   and swatches, it stays the small tag on the corner */
+@media (min-width:641px){
+  html .btn:not(:is(.pdr-sheet,.np-bar,.wb-selbar,.tv-tools,.menu-list) *) > .pro-badge.pro-badge{position:static;font-size:.6rem;line-height:1.35;padding:1px 6px}
+}

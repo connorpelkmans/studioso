@@ -83,7 +83,7 @@ function weakSheet(deckIds){
       ${aiReady() ? `<fieldset><legend>New Questions on These Concepts</legend><p class="mini" style="margin:0 0 8px">AI writes fresh questions on the same ideas from new angles, so you learn the concept, not one question.</p>${seg("wkN", [["8", "8"], ["12", "12"], ["20", "20"]], "12")}</fieldset>${aiModelBar()}` : `<p class="mini" style="margin:0">Turn on AI Features in Settings to get new questions written on these concepts.</p>`}
       <p class="status-msg" id="wkStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span>${w.cards.length ? `<button type="button" class="btn" id="wkStudy">Study These Cards</button>` : ""}${aiReady() ? `<button type="button" class="btn primary" id="wkGo">${AI_ICON} Make a Quiz</button>` : ""}</div>
+    <div class="sheet-foot">${w.cards.length ? `<button type="button" class="btn" id="wkStudy">Study These Cards</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button>${aiReady() ? `<button type="button" class="btn primary" id="wkGo">${AI_ICON} Make a Quiz</button>` : ""}</div>
   </form>`);
   const sheetEl = dlg.querySelector(".ai-sheet");
   sheetKeep(KK, {name: "Weak spots quiz", dirty: () => false, busy: () => job.busy, drop: () => { job.dropped = true; if (job.ac) { try { job.ac.abort(); } catch (e) {} } }});
@@ -163,7 +163,7 @@ function caseStyleSheet(deckId){
   const d = state.decks[deckId]; if (!d) return;
   if (!aiReady()) { aiSetupSheet(true); return; }
   if (sheetResume("case:" + deckId)) return;
-  openSheet(`<form class="sheet">${head("Case Study from Cards")}<div class="sheet-body"><label class="f">Case study style${caseStyleSelect("csStyle", (courseOf(d.courseId) || {}).name || "")}</label><p class="mini" style="margin:0">“Match My Course” picks the case format that fits your course and field.</p></div><div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="csGo">${AI_ICON} Write It</button></div></form>`);
+  openSheet(`<form class="sheet">${head("Case Study from Cards")}<div class="sheet-body"><label class="f">Case study style${caseStyleSelect("csStyle", (courseOf(d.courseId) || {}).name || "")}</label><p class="mini" style="margin:0">“Match My Course” picks the case format that fits your course and field.</p></div><div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="csGo">${AI_ICON} Write It</button></div></form>`);
   $("#csGo").addEventListener("click", () => caseFromDeck(deckId, $("#csStyle").value));
 }
 async function caseFromDeck(deckId, caseStyle){
@@ -341,7 +341,7 @@ function photoNoteSheet(file, o){
       <details class="pnote-adv"><summary>Advanced</summary>${aiModelBar()}</details>
       <p class="status-msg" id="pnStatus" style="margin:0" aria-live="polite"></p>
     </div>
-    <div class="sheet-foot"><button type="button" class="btn" data-act="close" id="pnCancel">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnGo">${AI_ICON} ${o ? "Read Photos" : "Make Note"}</button></div></form>`);
+    <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close" id="pnCancel">Cancel</button><button type="button" class="btn primary" id="pnGo">${AI_ICON} ${o ? "Read Photos" : "Make Note"}</button></div></form>`);
   // queries stay inside this sheet, so a note that's read while it's set aside lands in the right one
   const form = dlg.querySelector("form.ai-sheet"), $ = q => form.querySelector(q);
   // the phone: its session ends when the sheet closes, is set aside, or starts reading the photos
@@ -438,7 +438,7 @@ function photoNoteSheet(file, o){
       <label class="f">Course<select id="pnCourse2">${courseSelectHtml(R.courseId)}</select></label>
       ${R.dates.length ? `<fieldset><legend>Dates Found in the Photos</legend><div id="pnDates">${dateRows(R, R.courseId)}</div></fieldset>` : ""}
       ${caps.assets ? `<label class="mi-check"><input type="checkbox" id="pnKeep" checked> Also save the photos in the course's Lecture Notes folder</label>` : ""}`;
-    $(".sheet-foot").innerHTML = `<button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="pnSave"></button>`;
+    $(".sheet-foot").innerHTML = `<span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="pnSave"></button>`;
     const saveBtn = () => { $("#pnSave").textContent = (o ? "Save Class" : "Save Note") + (R.dates.some(x => x.on) ? " and Tasks" : ""); }; saveBtn();
     if ($("#pnDates")) $("#pnDates").addEventListener("change", e => { const x = R.dates[Number(e.target.dataset.pd)]; if (x) { x.on = e.target.checked; saveBtn(); } });
     $("#pnText").addEventListener("input", e => { R.text = e.target.value; });

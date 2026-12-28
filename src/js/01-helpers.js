@@ -453,6 +453,11 @@ function relDue(t){
   if (t.time) s += ", " + fmtTime(t.time);
   return s;
 }
+// A row's short due date ("Due Sat", "Due tomorrow", "3 days late"); its tooltip has the whole one
+function dueShort(t){
+  const n = t.due ? dayDiff(todayISO(), t.due) : 0;
+  return !t.due ? "No due date" : n < 0 && t.status !== "done" || n === 0 || n === 1 ? relDue(Object.assign({}, t, {time: ""})) : "Due " + (n > 1 && n < 7 ? parse(t.due).toLocaleDateString(undefined, {weekday: "short"}) : fmtShort(t.due));
+}
 function dueDate(t){ const d = parse(t.due); if (t.time) { const [h, m] = t.time.split(":").map(Number); d.setHours(h, m); } else d.setHours(23, 59); return d; }
 function soonBadge(t){
   if (t.status === "done" || !t.due) return "";
@@ -482,7 +487,7 @@ function statusBadges(t){
   let h = "";
   const b = blockers(t);
   if (b.length && t.status !== "done") h += `<span class="pill wait" title="Waiting on ${esc(b.map(x => x.title).join(", "))}">Waiting on ${esc(b[0].title)}${b.length > 1 ? " +" + (b.length - 1) : ""}</span>`;
-  if (atRisk(t)) h += `<span class="pill risk">At risk</span>`;
+  if (atRisk(t)) h += `<span class="pill risk">At Risk</span>`;
   return h;
 }
 function shiftPlan(rootId){
@@ -507,7 +512,9 @@ function shiftOffer(rootId){
     applyChanges(ids.map(id => ({kind:"task", id, after: Object.assign(clone(state.tasks[id]), plan[id])})), `Shifted ${ids.length} dependent task${ids.length === 1 ? "" : "s"}`);
   }};
 }
-const prioBadge = p => `<span class="prio ${esc(p || "med")}">${esc(PRIO[p] || "Medium")}</span>`;
+// High and Urgent are your own marks, so they're a plain outlined chip with a flag: the coloured chip is At Risk, the app's warning
+const FLAG_IC = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 21V4h12.5l-3 4.5 3 4.5H5"/></svg>';
+const prioBadge = p => `<span class="prio ${esc(p || "med")}">${p === "high" || p === "urgent" ? FLAG_IC : ""}${esc(PRIO[p] || "Medium")}</span>`;
 const fmtH = h => (Math.round(h * 10) / 10) + "h";
 function nextOrder(status){
   const same = tasksArr().filter(x => x.status === status && typeof x.order === "number");

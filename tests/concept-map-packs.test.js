@@ -9,8 +9,8 @@ const FONTS = ["", "rounded", "readable", "serif", "mono", "hand", "casual", "ma
 const bad = str => /NaN|undefined|Infinity|\[object/.test(str);
 
 const ids = Object.keys(C.P);
-ok(ids.length === 103, `103 styles: 83 themes and 20 subjects (${ids.length})`);
-ok(C.SUBJECTS.length === 20 && C.THEMES.length === 83, "20 subjects, and a style of its own for every one of the 83 themes");
+ok(ids.length === 106, `106 styles: 86 themes and 20 subjects (${ids.length})`);
+ok(C.SUBJECTS.length === 20 && C.THEMES.length === 86, "20 subjects, and a style of its own for every one of the 86 themes");
 ok(new Set(ids.map(k => C.P[k].desc)).size === ids.length, "every style is described differently");
 ok(C.THEMES.every(t => C.P[C.THEME_OF[t]] && C.P[C.THEME_OF[t]].group === "theme"), "each theme with a style of its own points at it");
 const sizes = [[60, 30], [120, 40], [220, 64], [90, 90]];

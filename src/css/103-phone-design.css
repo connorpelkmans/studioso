@@ -193,7 +193,7 @@
 /* Lighter toggle buttons */
 .cf-pick .dot-all{display:none}
 @media (max-width:639px){
-  .segb:not(.ep-topic .segb),.seg:not(.ep-topic .segb),.us-subs:not(.ep-topic .segb),.pt-bar:not(.ep-topic .segb){--seg-on:var(--surface);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
+  .segb:not(.ep-topic .segb),.seg:not(.ep-topic .segb),.us-subs:not(.ep-topic .segb),.pt-bar:not(.ep-topic .segb){--seg-on:var(--sw-on);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
   :where(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab){min-height:40px}
   :is(.f-row,.board-ctl) .segb > button{min-height:40px!important}
   .segb > :where(button):not(._):not(.ep-topic button),.us-subs > .us-sub-tab:not(.ep-topic button),.pt-bar > .pt-tab:not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
@@ -203,11 +203,8 @@
   .segb > :where(button):not(._):not(.ep-topic button)::before,.us-subs > .us-sub-tab:not(.ep-topic button)::before,.pt-bar > .pt-tab:not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
   .seg label{padding-block:3px}
   .seg span{display:grid;place-items:center;min-height:34px;padding-block:0;border-radius:9px;background:transparent;color:color-mix(in srgb,var(--muted) 70%,var(--ink));font-weight:700;box-shadow:none}
-  .seg input:checked + span{background:var(--seg-on);color:var(--ink);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
-  .segb > :where(button)[aria-pressed="true"]:not(._):not(.ep-topic button),.us-subs > .us-sub-tab[aria-selected="true"]:not(.ep-topic button),.pt-bar > .pt-tab[aria-selected="true"]:not(.ep-topic button){color:var(--ink)!important}
-  /* sheets with a coloured head (the Focus timer) used to tint the whole chosen button too (100-phone.css), which showed as a
-     second, taller shape around the pill: here the pill alone marks the choice */
-  .sheet:has(.g2-sheet-head) .segb > button[aria-pressed="true"]:not(.ep-topic button){background:transparent!important;color:var(--ink)!important}
+  .seg input:checked + span{background:var(--seg-on);color:var(--sw-ink);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
+  .segb > :where(button)[aria-pressed="true"]:not(._):not(.ep-topic button),.us-subs > .us-sub-tab[aria-selected="true"]:not(.ep-topic button),.pt-bar > .pt-tab[aria-selected="true"]:not(.ep-topic button){color:var(--sw-ink)!important}
   .segb > :where(button)[aria-pressed="true"]:not(._):not(.ep-topic button)::before,.us-subs > .us-sub-tab[aria-selected="true"]:not(.ep-topic button)::before,.pt-bar > .pt-tab[aria-selected="true"]:not(.ep-topic button)::before{background:var(--seg-on);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
   .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px}
   .cf-pick:not(.on){background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line);min-height:40px;font-size:.88rem}
@@ -215,8 +212,6 @@
   #view .cal-head .icon-btn{border:0;background:var(--soft);box-shadow:none}
   #view .cal-head .btn.small{border-radius:999px}
 }
-@media (max-width:639px) and (prefers-color-scheme:dark){:root:not([data-theme="light"]) .segb,:root:not([data-theme="light"]) .seg,:root:not([data-theme="light"]) .us-subs,:root:not([data-theme="light"]) .pt-bar{--seg-on:color-mix(in srgb,var(--ink) 18%,var(--surface))}}
-@media (max-width:639px){:root[data-theme="dark"] .segb,:root[data-theme="dark"] .seg,:root[data-theme="dark"] .us-subs,:root[data-theme="dark"] .pt-bar{--seg-on:color-mix(in srgb,var(--ink) 18%,var(--surface))}}
 
 /* Friendlier first screen */
 .sb-acct[data-mode="hello"]{position:relative}
@@ -312,14 +307,14 @@
 
 /* Desktop: a task's sheet footer in two even rows, the same for every task: its tools (Focus, Writing Studio, Stuck? ...) share the
    first row, Mark Done and Edit split the second. (Fitting the tools beside Mark Done and Edit wrapped raggedly whenever they were
-   a little too wide, like Focus and Writing Studio with its "1 free this term") */
+   a little too wide, like Focus and Writing Studio with its "1 Free This Term") */
 @media (min-width:481px){
   .sheet-foot.tv-foot{flex-direction:column;align-items:stretch;flex-wrap:nowrap}
   .tv-foot .tv-row{width:100%;margin-left:0}
   .tv-foot .tv-row > .btn{flex:1 1 0}
   .tv-foot .tv-tools > .btn{flex:1 1 auto;padding-left:12px;padding-right:12px}
 }
-/* The tools always stay one row (two rows at most in all, with Mark Done and Edit): a button's note ("1 free this term", "2 free ·
+/* The tools always stay one row (two rows at most in all, with Mark Done and Edit): a button's note ("1 Free This Term", "2 free ·
    next ones Mon", a Writing Studio step) goes on a small second line under its name, instead of making the button so wide the row
    wrapped to a third line */
 .tv-foot .tv-tools{flex-wrap:nowrap}
@@ -893,7 +888,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    + stays a narrow button at the end), a rounded track with a thin border, the chosen
    routine on a soft pill in the timer's colour (its name and times in that colour), the others' names in ink over lighter times */
 @media (max-width:639px){
-  #pomoDlg .pr-chips.segb{display:flex!important;flex-wrap:wrap;background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pr-chips.segb{display:flex!important;flex-wrap:wrap;background:var(--sw-track)!important;border:1px solid var(--line)!important;border-radius:16px!important;padding:3px!important;gap:2px!important}
   #pomoDlg .pr-chips.segb > .rt-chip{flex:1 0 auto;border-radius:12px!important;min-height:48px;padding:6px 4px!important}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new){min-width:min(4.2rem,22vw)}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.pr-new) b{display:block;font-size:min(.86rem,3.6vw)}
@@ -901,7 +896,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #pomoDlg .pr-chips.segb > .rt-chip b,#pomoDlg .pr-chips.segb > .rt-chip > span{white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
   #pomoDlg .pr-chips.segb > .rt-chip.pr-new{flex:0 0 44px;min-width:44px}
   #pomoDlg .pr-chips.segb > .rt-chip::before{display:none!important}
-  #pomoDlg .pr-chips.segb > .rt-chip.on{background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+  #pomoDlg .pr-chips.segb > .rt-chip.on{background:var(--sw-on)!important;color:var(--sw-ink)!important;box-shadow:var(--sw-up)!important}
   #pomoDlg .pr-chips.segb > .rt-chip:not(.on):not(.pr-new){color:var(--ink)!important}
   #pomoDlg .pr-chips.segb > .rt-chip span{font-weight:500;color:var(--muted)}
   #pomoDlg .pr-chips.segb > .rt-chip.on span{color:inherit;opacity:.85}
@@ -909,10 +904,10 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 /* Focus timer on phones: Focus / Short Break / Long Break matches the routine picker and the computer: a rounded, bordered
    track, the chosen mode on a soft pill in the timer's colour, the others in ink */
 @media (max-width:639px){
-  #pomoDlg .pomo-modes.segb{background:var(--field,var(--surface))!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
+  #pomoDlg .pomo-modes.segb{background:var(--sw-track)!important;border:1px solid var(--line)!important;border-radius:999px!important;padding:3px!important;gap:2px!important}
   #pomoDlg .pomo-modes.segb > button{border-radius:999px!important;min-height:40px;color:var(--ink)!important;font-weight:500!important}
   #pomoDlg .pomo-modes.segb > button::before{display:none!important}
-  #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:color-mix(in srgb,var(--sh-c,var(--accent)) 15%,var(--surface))!important;color:color-mix(in srgb,var(--sh-c,var(--accent)) 70%,var(--ink))!important}
+  #pomoDlg .pomo-modes.segb > button[aria-pressed="true"]{font-weight:600!important;background:var(--sw-on)!important;color:var(--sw-ink)!important;box-shadow:var(--sw-up)!important}
 }
 /* Course, deck, quiz and group headers on wider screens: the buttons in the coloured band don't move when the text to
    their left (code, days, times, room) is long. That text keeps at least 200px and shows as much as fits before the
@@ -922,6 +917,8 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   #view .g2-band:has(> .g2-kick + .row-actions){flex-wrap:wrap!important;column-gap:24px!important}
   #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex:1 1 200px;min-width:200px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   #view .g2-band:has(> .g2-kick + .row-actions) > .g2-kick > span{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  /* a group's label is short (Study Group), so it takes only its own width and the buttons stay beside it */
+  #view .grp-head .g2-band:has(> .g2-kick + .row-actions) > .g2-kick{flex-basis:auto;min-width:max-content}
   #view .g2-band > .g2-kick + .row-actions{flex:0 1 auto!important;max-width:100%!important;margin-left:0!important}
 }
 /* A flashcard or quiz session on a wide screen: a round handle on the side menu's edge hides the menu (99-rail-toggle.js),
@@ -1045,8 +1042,8 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 html .btn:has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *),html :where(button):not(._):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *),html :where(summary):not(._):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
 html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
 
-/* Print's free note: "1 free this term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
-   one row, a small "1 free" tag on the corner like the PRO tag, so the three fit side by side */
+/* Print's free note: "1 Free This Term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
+   one row, a small "1 Free" tag on the corner like the PRO tag, so the three fit side by side */
 .pr-free-tag .pr-ft-s{display:none}
 @media (max-width:480px){
   #view .view-head .pr-btn:has(> .pr-free-tag){position:relative;overflow:visible}

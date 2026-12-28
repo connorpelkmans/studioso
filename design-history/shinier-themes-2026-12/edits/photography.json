@@ -1,0 +1,38 @@
+{
+ "id": "photography",
+ "what": "light edge of the trunks, streaks on lamp posts and bench irons, white lines and lens gloss of the camera",
+ "edits": [
+  [
+   "barkD: '#5E4634', barkL: '#D9A870'}",
+   "barkD: '#5E4634', barkL: '#B58A60'}"
+  ],
+  [
+   "barkD: '#281E1C', barkL: '#8A6044'}",
+   "barkD: '#281E1C', barkL: '#694A38'}"
+  ],
+  [
+   "iron: '#3A3E48', ironL: '#A8A498', ironD: '#262932'",
+   "iron: '#3A3E48', ironL: '#7B7C7E', ironD: '#262932'"
+  ],
+  [
+   "iron: '#23242E', ironL: '#7E7466', ironD: '#14151C'",
+   "iron: '#23242E', ironL: '#57524E', ironD: '#14151C'"
+  ],
+  [
+   "'#FFFFFF', 'opacity=\"' + (dk ? 0.4 : 0.8) + '\"'); q_p(L, rect(kx(-87), ky(-20), 174 * s, 51 * s), C.hide)",
+   "'#FFFFFF', 'opacity=\"' + (dk ? 0.2 : 0.4) + '\"'); q_p(L, rect(kx(-87), ky(-20), 174 * s, 51 * s), C.hide)"
+  ],
+  [
+   "q_p(L, rect(kx(-87), ky(31), 174 * s, 1.6 * s), '#FFFFFF', 'opacity=\"0.45\"');",
+   "q_p(L, rect(kx(-87), ky(31), 174 * s, 1.6 * s), '#FFFFFF', 'opacity=\"0.22\"');"
+  ],
+  [
+   "PT(x - 17 * s, cy - 2 * s) + 'Z', '#EAF2FF', 'opacity=\"0.75\"');",
+   "PT(x - 17 * s, cy - 2 * s) + 'Z', '#EAF2FF', 'opacity=\"0.45\"');"
+  ],
+  [
+   "cy + 37 * s, [[0, '#FFFFFF'], [0.35, mt], [0.65, md], [1, ml]])",
+   "cy + 37 * s, [[0, '#EBEBEF'], [0.35, mt], [0.65, md], [1, ml]])"
+  ]
+ ]
+}

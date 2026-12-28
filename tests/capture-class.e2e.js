@@ -106,7 +106,7 @@ const addSlides = async (page, text) => {
       // the free plan, desktop: the free captured class runs the whole chain, and the Add Photos sheet is for this class
       const {ctx, page} = await mk(browser, 1280, 900, {ai: true, free: true});
       await page.waitForSelector(".pmo-card");
-      ok(/2 free this month/.test(await page.textContent(".pmo-card")) && await page.locator('.pmo-card [data-act="lec-photos"]').count() === 1, "free: the class card shows, with how much is free, and Add Photos");
+      ok(/2 Free This Month/.test(await page.textContent(".pmo-card")) && await page.locator('.pmo-card [data-act="lec-photos"]').count() === 1, "free: the class card shows, with how much is free, and Add Photos");
       await page.click('.pmo-card [data-act="lec-photos"]'); await page.waitForSelector("#dlg");
       ok(/Add Photos of This Class/.test(await page.textContent("#dlg")), "Add Photos opens the photo reader for this class");
       await page.evaluate(() => document.querySelector("#dlg").close()); await page.waitForTimeout(200);

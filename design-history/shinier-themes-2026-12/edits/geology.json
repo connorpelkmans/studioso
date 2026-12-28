@@ -1,0 +1,26 @@
+{
+"id": "geology",
+"what": "light strips on the dripstones, light dots on the pebbles, white edges of the crystals a little",
+"edits": [
+[
+"4], 'opacity=\"0.5\"');\n  if (fine) { f",
+"4], 'opacity=\"0.28\"');\n  if (fine) { f"
+],
+[
+"2], 'opacity=\"0.9\"');\n  // the lanter",
+"2], 'opacity=\"0.4\"');\n  // the lanter"
+],
+[
+"sw, 'opacity=\"0.8\"'); q_k(L, geology",
+"sw, 'opacity=\"0.48\"'); q_k(L, geology"
+],
+[
+"sw, 'opacity=\"0.7\"'); return; }\n    q",
+"sw, 'opacity=\"0.45\"'); return; }\n    q"
+],
+[
+"F', 'opacity=\"0.38\"');\n    q_k(L, seg(",
+"F', 'opacity=\"0.22\"');\n    q_k(L, seg("
+]
+]
+}

@@ -150,6 +150,8 @@ const SBI18N = (() => {
     if (!TX || !s) return null;
     if (userSet().has(s)) return null;
     const hit = TX[s]; if (hit != null) return hit;
+    // a sentence shown without its final period (the lines in Settings, 97-ui.js) is the same sentence
+    const full = TX[s + "."]; if (full != null) return full.replace(/\.$/, "");
     if (!depth) budget = 600;
     if ((depth || 0) > 12 || !/[A-Za-z]/.test(s)) return null;
     next: for (const p of PATS) {

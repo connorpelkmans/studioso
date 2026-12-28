@@ -92,7 +92,7 @@ html :is(.tl-controls.f-title,.pview-tabs + .tl-controls:has(> .segb)) > h2{flex
 #view .cf-row + *{margin-top:12px}
 @media (max-width:639px){#view .pview-tabs + .view-head + .course-list,#view .pview-tabs + .view-head + .empty,#view .pview-tabs.ph-solo + .empty,#view .pview-tabs.ph-solo + .grp-list,#view .pview-tabs.ph-solo + .cr,#view .pview-tabs.ph-solo + .gp{margin-top:12px}}
 /* Crunch's title sits at the top of its row (the range toggle beside it is taller) */
-@media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:-12px}
+@media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:0}
 .pview-tabs + .cr > .cr-head + *{margin-top:4px}}
 @media (max-width:600px){.pview-tabs + .cr > .cr-head + *{margin-top:4px}}
 .pview-tabs + .cr,.cr{gap:12px}

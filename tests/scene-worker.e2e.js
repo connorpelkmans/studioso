@@ -1,5 +1,5 @@
 // node tests/scene-worker.e2e.js (Playwright + Chromium): every living theme draws off the page's own thread.
-// A scene's data is copied to the drawing worker (src/js/20-scenes.js). Five themes held a function in theirs, which can't be copied:
+// A scene's data is copied to the drawing worker (src/js/20-scenes.js). Six themes held a function in theirs, which can't be copied:
 // they were drawn on the page instead, unnoticed, and the whole app ran at 14 to 39 frames a second while they were worn. The worker now
 // makes such data itself, which is only right if a scene comes out the same there. Checks, for every theme's pack, by day and night, on
 // a computer, a tablet and a phone:
@@ -41,13 +41,15 @@ function makeAll(L, scs, draw){
       for (const id of ids.filter((x, i) => i % 4 === k)) {
         const js = JSON.parse(fs.readFileSync(path.join(root, "theme-packs", id, packs[id].sha + ".json"), "utf8")).js; if (!js) continue;
         const r = await p.evaluate(async ([js, src]) => {
-          let L = null; window.SBPACK_REG = (id, f) => { L = f(); }; (0, eval)(js); if (!L || !L.ENGINES) return null;
+          let L = null, make; window.SBPACK_REG = (id, f) => { make = f; L = f(); }; (0, eval)(js); if (!L || !L.ENGINES) return null;
           const all = (0, eval)("(" + src + ")");
           // (a pack can carry the engine of a theme it borrows from, without that theme's scene)
           const scs = Object.keys(L.ENGINES).filter(s => { try { L.setAnim({}); L.buildSceneAt(s, false, 1240, 800, true); return true; } catch (e) { return !/is not a function/.test(e.message); } finally { L.setAnim(null); } });
           const u = URL.createObjectURL(new Blob(["self.window=self;self.document={createElement:()=>new OffscreenCanvas(1,1)};self.devicePixelRatio=1;self.SBPACK_REG=(id,f)=>{self.LIB=f()};\n", js, "\n;const all=" + src + ";onmessage=e=>postMessage(all(self.LIB,e.data,true))"]));
           const w = new Worker(u), there = await new Promise((y, no) => { w.onmessage = e => y(e.data); w.onerror = e => no(new Error(e.message)); w.postMessage(scs); }); w.terminate(); URL.revokeObjectURL(u);
-          const here = all(L, scs, false); return {scs, rows: Object.keys(here).map(k => ({k, err: here[k].err || there[k].err || "", same: here[k].t === there[k].t, drew: !!there[k].drew, own: !!here[k].own}))};
+          // (a new library, and the count of libraries started over, as in the worker: clip shapes are named after both)
+          self.SBqn = 0; const here = all(make(), scs, false);
+          return {scs, rows: Object.keys(here).map(k => ({k, err: here[k].err || there[k].err || "", same: here[k].t === there[k].t, drew: !!there[k].drew, own: !!here[k].own}))};
         }, [js, makeAll.toString()]);
         if (!r) continue; scenes += r.scs.length;
         for (const x of r.rows) { checked++; if (x.own) own.add(x.k.split(" ")[0]); if (x.err || !x.same || !x.drew) wrong.push(`${id}: ${x.k} ${x.err || (x.same ? "not drawn" : "comes out differently")}`); }

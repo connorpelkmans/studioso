@@ -58,5 +58,13 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   ok(true, "phone: privacy to Flashcards to Account through the menu");
   await p.goto(base + "/website/"); await p.tap("#menu-toggle"); await p.tap('header.top a[href="/website/#pricing"]'); await p.waitForTimeout(800);
   ok(await p.getAttribute("#menu-toggle", "aria-expanded") === "false" && !(await p.isVisible('header.top a[href="/flashcards"]')), "choosing a section on the same page closes the menu");
+  // the home page: the logo starts at the headline's left edge, the top buttons mirror it on the right, and the app picture stays clear of the bar
+  for (const width of [1920, 1440, 1200, 1100, 390]) {
+    await c.close(); c = await b.newContext({viewport: {width, height: 900}}); p = await c.newPage(); await p.goto(base + "/website/"); await p.waitForTimeout(500);
+    const m = await p.evaluate(() => { const r = q => document.querySelector(q).getBoundingClientRect(), w = document.body.getBoundingClientRect().right, last = [...document.querySelectorAll("header.top button")].filter(x => x.offsetWidth).pop().getBoundingClientRect();
+      return {logo: r("header.top .brand").left, title: r(".hero h1").left, right: w - last.right, clear: r(".hero .shot").top - r("header.top").bottom}; });
+    ok(Math.abs(m.logo - m.title) < 1 && Math.abs(m.right - m.logo) < 1.5, `home at ${width}px: the logo lines up with the headline and the buttons mirror it (${JSON.stringify(m)})`);
+    ok(m.clear >= 20, `home at ${width}px: the app picture stands clear of the top bar (${Math.round(m.clear)}px)`);
+  }
   await c.close(); await b.close(); server.close(); console.log(n + " passed");
 })().catch(e => { console.error(e); process.exit(1); });

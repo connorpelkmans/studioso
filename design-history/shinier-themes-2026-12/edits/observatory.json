@@ -1,0 +1,10 @@
+{
+ "id": "observatory",
+ "what": "planets",
+ "edits": [
+  [
+   "o.fillStyle = 'rgba(255,255,255,0.35)'; o.beginPath(); o.ellipse(-r * 0.4,",
+   "o.fillStyle = 'rgba(255,255,255,0.13)'; o.beginPath(); o.ellipse(-r * 0.4,"
+  ]
+ ]
+}

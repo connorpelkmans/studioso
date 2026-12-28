@@ -1,0 +1,14 @@
+{
+"id": "diwali",
+"what": "the brass: hanging lanterns, tall lamp, water bowl and sweets plate",
+"edits": [
+[
+"R = dk ? {b0: '#FFE09A', b1: '#D8A242'",
+"R = dk ? {b0: '#EABF6E', b1: '#D8A242'"
+],
+[
+"60C'} : {b0: '#FFE7A6', b1: '#E2B04C'",
+"60C'} : {b0: '#F0CC7E', b1: '#E2B04C'"
+]
+]
+}

@@ -1,0 +1,42 @@
+{
+ "id": "nursing",
+ "what": "station counter, visitor's chair, heart balloon, finish balloons, mug, soap bottle, kick plate",
+ "edits": [
+  [
+   "[[0, TE], [0.35, TL], [0.6, TE], [1, TD]]",
+   "[[0, TE], [0.35, mix(TE, TL, 0.4)], [0.6, TE], [1, TD]]"
+  ],
+  [
+   "[[0, N('#FFFFFF', '#FFE0A0'), N(0.5, 0.42)]",
+   "[[0, N('#FFFFFF', '#FFE0A0'), N(0.3, 0.36)]"
+  ],
+  [
+   "q_p(near, gv, TD); q_p(near, gl, TL);",
+   "q_p(near, gv, TD); q_p(near, gl, mix(TE, TL, 0.5));"
+  ],
+  [
+   "Q-10 -108 -28 -78Q-32 -88 -34 -106Z', CL, 'opacity=\"0.7\"'",
+   "Q-10 -108 -28 -78Q-32 -88 -34 -106Z', CL, 'opacity=\"0.3\"'"
+  ],
+  [
+   "3.6 * u, -42), '#FFFFFF', 'opacity=\"0.65\"'); q_p(near, circ(ex - 21 * u, ey - 2 * u, 2 * u), '#FFFFFF', 'opacity=\"0.5\"');",
+   "3.6 * u, -42), '#FFFFFF', 'opacity=\"0.25\"'); q_p(near, circ(ex - 21 * u, ey - 2 * u, 2 * u), '#FFFFFF', 'opacity=\"0.2\"');"
+  ],
+  [
+   "q_k(near, 'M-15.4 -38L-13.6 -9', PKL, 3);",
+   "q_k(near, 'M-15.4 -38L-13.6 -9', PKL, 2.6, 'opacity=\"0.4\"');"
+  ],
+  [
+   "q_k(near, 'M-11 -36V-8', '#FFFFFF', 1.6, 'opacity=\"0.7\"');",
+   "q_k(near, 'M-11 -36V-8', '#FFFFFF', 1.5, 'opacity=\"0.3\"');"
+  ],
+  [
+   "[[0, MET], [0.4, sw], [0.6, MET], [1, MED]]",
+   "[[0, MET], [0.4, mix(MET, sw, 0.4)], [0.6, MET], [1, MED]]"
+  ],
+  [
+   "ca.fillStyle = 'rgba(255,255,255,0.6)'; ca.beginPath(); ca.ellipse(x - r * 0.42, y - r * 0.5,",
+   "ca.fillStyle = 'rgba(255,255,255,0.22)'; ca.beginPath(); ca.ellipse(x - r * 0.42, y - r * 0.5,"
+  ]
+ ]
+}

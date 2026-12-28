@@ -1,0 +1,2 @@
+:root[data-skin="marigold"]{--toast-ink:var(--spine-ink);--toast-btn:var(--spine-ink)}
+:root[data-skin="marigold"] #toast.toast :is(#toastUndo,.toast-x){color:var(--spine-ink)}

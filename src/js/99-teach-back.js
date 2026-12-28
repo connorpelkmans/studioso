@@ -330,7 +330,7 @@ function scopeSheet(exId, then, paste, first){
     ${items.length ? `<ul class="tb-sc-list">${items.map(i => `<li><label><input type="checkbox" data-sc="${esc(i.k + ":" + i.id)}"${ticked(i) ? " checked" : ""}><span class="tb-sc-k">${IC[i.k]}</span><span class="tb-sc-t"><b>${esc(i.title)}</b><span class="mini">${esc(i.meta)}${i.why ? " · " + esc(i.why) : ""}</span></span></label></li>`).join("")}</ul>` : ""}
     <details class="tb-sc-guide"${paste || sc.guide || !items.length ? " open" : ""}><summary>Paste Study Guide</summary>
       <label class="f"><span class="mini">The study guide or review sheet from your teacher: the surest way to know what's on the exam.</span><textarea id="tbGuide" rows="6" maxlength="8000" placeholder="Paste the topics, chapters or review questions…">${esc(sc.guide || "")}</textarea></label></details>
-  </div><div class="sheet-foot">${first ? `<button type="button" class="btn" id="tbSkip">Skip for Now</button>` : `<button type="button" class="btn" data-act="close">Not Now</button>`}<span class="spacer"></span><button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
+  </div><div class="sheet-foot"><span class="spacer"></span>${first ? `<button type="button" class="btn" id="tbSkip">Skip for Now</button>` : `<button type="button" class="btn" data-act="close">Not Now</button>`}<button type="button" class="btn primary" data-submit>Looks Right</button></div></form>`, () => {
     const box = dlg.querySelector(".tb-scope"), cur = state.tasks[exId]; if (!box || !cur) return;
     const offL = [], onL = [];
     box.querySelectorAll("[data-sc]").forEach(i => { const it = items.find(x => x.k + ":" + x.id === i.dataset.sc); if (!it) return; if (!i.checked) { if (it.on) offL.push(i.dataset.sc); } else if (!it.on) onL.push(i.dataset.sc); });
@@ -596,7 +596,7 @@ function draw(){
   const confChip = v => `<span class="tb-conf c-${esc(v || "ok")}">${esc(CONF[v] || "OK")}</span>`;
   // the top of every step: what you're explaining, for which exam, how sure you said you are, and which step this is
   const top = `<div class="tb-hero" style="--c:${esc(typeof colorOf === "function" ? colorOf(ex.courseId) : "var(--accent)")}">
-      ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free check for this exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R || TB.self ? "done" : "on"}"${R || TB.self ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R || TB.self ? "on" : ""}"${R || TB.self ? ' aria-current="step"' : ""}><i>2</i> ${selfMode() || (R && R.self) ? "Check Yourself" : "See How You Did"}</li></ol>
+      ${locked() && !R && left(TB.exId) > 0 ? `<span class="tb-free-tag">Free Check for This Exam</span>` : ""}<ol class="tb-steps" aria-label="Steps"><li class="${R || TB.self ? "done" : "on"}"${R || TB.self ? "" : ' aria-current="step"'}><i>1</i> Explain</li><li class="${R || TB.self ? "on" : ""}"${R || TB.self ? ' aria-current="step"' : ""}><i>2</i> ${selfMode() || (R && R.self) ? "Check Yourself" : "See How You Did"}</li></ol>
       <p class="tb-topic"><b>${esc(t.name)}</b></p>
       <p class="tb-meta">${c ? `<span class="tb-course">${esc(courseLabel(c))}</span>` : ""}<span>${esc(ex.title)}</span><span class="tb-dot" aria-hidden="true">·</span><span>${(() => { const v = window.SBPREP && SBPREP.verdicts ? SBPREP.verdicts(ex).find(x => x.t.id === t.id) : null, l = v ? v.lvl : "none"; return `On your topics: <span class="tb-conf c-${esc(l === "none" ? "none" : l)}">${esc(window.SBPREP ? SBPREP.LV[l] : "Not checked")}</span>`; })()}</span></p>
     </div>`;
@@ -701,7 +701,7 @@ function qnPicker(){
     <button type="button" class="btn small primary" data-tb="qn" data-n="${me.qnAsk}" data-sure="1">Write ${me.qnAsk}</button><button type="button" class="btn small" data-tb="qn-keep">Keep These</button></div>`;
   const max = qnMax(me.exId);
   return `<div class="tb-qc" role="group" aria-label="Number of questions"><span class="tb-qc-l">Questions</span>${QNS.map(n => n > max
-    ? `<button type="button" class="tb-qc-b tb-qc-pro" data-tb="pro" aria-label="${n} questions, with Pro">${n}<span class="tb-qc-lock" aria-hidden="true">PRO</span></button>`
+    ? `<button type="button" class="tb-qc-b tb-qc-pro" data-tb="pro" aria-label="${n} questions, with Pro">${n}<span class="tb-qc-lock" aria-hidden="true">Pro</span></button>`
     : `<button type="button" class="tb-qc-b" data-tb="qn" data-n="${n}" aria-pressed="${n === me.qn}"${me.busy || me.qBusy ? " disabled" : ""}>${n}</button>`).join("")}
     ${max < 30 ? `<span class="mini tb-qc-note">${qnDevice() && !locked(me.exId) ? `Up to ${max} with the AI on this device. Past that its questions start to repeat, so longer sets come with Pro.` : `Up to ${max} on your free AI. More questions use more of it, so they come with Pro.`}</span>` : ""}</div>`;
 }

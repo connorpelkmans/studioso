@@ -1,0 +1,38 @@
+{
+"id": "biology",
+"what": "white gloss arcs and dots on cells, algae, cocci and bacteria; white inner edge of the cells; light line on the DNA strands; dots on the vesicles",
+"edits": [
+[
+"sh: 'rgba(4,8,32,0.4)', wh: 0.2 }",
+"sh: 'rgba(4,8,32,0.4)', wh: 0.09 }"
+],
+[
+"sh: 'rgba(110,60,120,0.14)', wh: 0.65 }",
+"sh: 'rgba(110,60,120,0.14)', wh: 0.25 }"
+],
+[
+"B.s(out(0.95), P.i, 1.3 * s, dk ? 0.35 : 0.75)",
+"B.s(out(0.95), P.i, 1.3 * s, dk ? 0.22 : 0.42)"
+],
+[
+"c.strokeStyle = P.i; c.globalAlpha = dk ? 0.35 : 0.75;",
+"c.strokeStyle = P.i; c.globalAlpha = dk ? 0.22 : 0.42;"
+],
+[
+"W1 * 0.16, dk ? 0.4 : 0.7); }",
+"W1 * 0.14, dk ? 0.18 : 0.3); }"
+],
+[
+"B.f(l2, C.lys[0], 0.8);",
+"B.f(l2, C.lys[0], 0.45);"
+],
+[
+"h: ['#C9C4FF', '#B4F6E4']",
+"h: ['#B1ABF9', '#8CE7CF']"
+],
+[
+"h: ['#E4D8FA', '#CFF0E3']",
+"h: ['#C9B5EA', '#A3D9C6']"
+]
+]
+}

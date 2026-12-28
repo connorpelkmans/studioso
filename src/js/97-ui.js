@@ -21,35 +21,35 @@
   const safe = (fn, d) => { try { return fn(); } catch (e) { return d; } };
   const CATS = [
     {k: "account", t: "Account",
-      lead: "Your sign-in, sync and Studyboard Pro.",
+      lead: "Your sign-in, sync and Studyboard Pro",
       sum: () => safe(() => inPreview() ? "Saved to your Claude account" : sbUser ? `Signed in as ${sbUser.email || "you"}` : sbConfig() ? "Not signed in yet" : "Saved on this device only", "Sign in and sync")},
     {k: "appearance", t: "Appearance",
-      lead: "Your theme, your companion and how Studyboard moves.",
+      lead: "Your theme, your companion and how Studyboard moves",
       sum: () => safe(() => { const s = SKINS.find(x => x.id === styleCfg().skin) || SKINS[0], p = themePref(); return `${s.name}, ${p === "system" ? "matches your device" : p === "dark" ? "dark" : "light"}`; }, "Theme, dark mode and animations")},
     {k: "access", t: "Accessibility",
-      lead: "Text size, a readable font, contrast, motion, language and spelling.",
+      lead: "Text size, a readable font, contrast, motion, language and spelling",
       sum: () => "Text size, contrast and language"},
     {k: "study", t: "Study Plan",
-      lead: "How Today's Plan fits your work into your week.",
+      lead: "How Today's Plan fits your work into your week",
       sum: () => safe(() => `${dailyHours()} h a day`, "Study hours and planning")},
     {k: "autopilot", t: "Autopilot",
-      lead: "Missed sessions moved, a warning when time is tight, and study planned around your calendar.",
+      lead: "Missed sessions moved, a warning when time is tight, and study planned around your calendar",
       // (without Pro its switches all read Off, so the summary says so instead of promising what it isn't doing)
       sum: () => safe(() => { const v = state.settings && state.settings.autopilot; return window.SBPRO && SBPRO.locked() ? "Off. Comes with Studyboard Pro" : v && v.mode === "off" ? "Moving missed sessions is off" : "Moves missed sessions, warns when time is tight"; }, "Missed sessions, tight deadlines, calendar")},
     {k: "ai", t: "AI and Tools",
-      lead: "AI helpers, search and the calculator.",
+      lead: "AI helpers, search and the calculator",
       sum: () => safe(() => `AI ${aiReady() ? "on" : "off"}`, "AI, search and tools")},
     {k: "school", t: "School and Calendar",
-      lead: "Bring in your school's deadlines, sync your calendar and study with classmates.",
+      lead: "Bring in your school's deadlines, sync your calendar and study with classmates",
       sum: () => "School sites, syllabi, calendar and groups"},
     {k: "capture", t: "Notifications and Widgets",
-      lead: "Reminders, widgets, quick ways to add tasks, and installing the app.",
+      lead: "Reminders, widgets, quick ways to add tasks, and installing the app",
       sum: () => "Reminders, widgets and quick capture"},
     {k: "data", t: "Data and Backups",
-      lead: "Keep a copy of your work safe, bring work in, print it, and start fresh each term.",
+      lead: "Keep a copy of your work safe, bring work in, print it, and start fresh each term",
       sum: () => "Backups, import, export and cleanup"},
     {k: "app", t: "Help and About",
-      lead: "Getting started, feedback, and the small print.",
+      lead: "Getting started, feedback, and the small print",
       sum: () => "Tour, shortcuts, feedback and legal"}
   ];
   const CAT = Object.fromEntries(CATS.map(c => [c.k, c]));
@@ -76,30 +76,115 @@
     "rm-open": "alerts push notify", "sbw-open": "widget tray startup desktop", "ob-replay": "tour help welcome start", "tour-open": "tour help guide orientation walkthrough tutorial", "bug-open": "bug report feedback problem issue idea support contact", "pwa-install": "home screen app",
     "fsb-choose": "google drive onedrive folder backup", folder: "google drive onedrive folder backup", "backup-now": "save backup copy device", "restore": "undo backup", "export": "download backup zip files", "export-json": "download backup data only json", "import": "upload backup", "ia-open": "anki apkg colpkg quizlet knowt todoist notion csv another app switch", "export-full": "files zip",
     "new-term": "semester archive", "trash-open": "recently deleted trash bin restore undo recover deleted", "export-data": "export csv json zip spreadsheet excel portability download my data gdpr", "clear-all": "delete reset erase"};
-  // An emoji before each row's title, by the row's key (rows that bring their own emoji or icon keep theirs)
-  const EMO = {"sb-signin": "🔑", "sb-connect": "☁️", "sb-signout": "🚪", "un-edit": "🙂", "acct-email": "✉️", "acct-pass": "🔒", "pk-manage": "🔐", "sb-issues": "🔀", "sbc-packs": "🪙", "plan-restore": "♻️", "acct-delete": "🗑️",
-    "ess-toggle": "👀", "theme-set": "🌗", shop: "🛍️", "scene-moment": "🌅", "comp-open": "🌱", "comp-set": "📌", "anim-mode": "🎞️", "daily-quote": "📖",
-    "text-size": "🔠", "a11y-contrast": "👓", "lang-set": "🌐", "spell-set": "🔤",
-    "area-open": "🎓", dailyIn: "⏱️", capIn: "📆", "avail-open": "🗓️", "acc-toggle": "📈", "exm-toggle": "📝", "wrap-toggle": "🌙", "ap-move": "✈️", "ap-tight": "⏳", "ap-cal": "📅", "g-grades": "💯", "wkr-open": "🗒️", "led-toggle": "🧭", "fc-timing": "🃏", "fgs-open": "🔥", "sbk-open": "📔", "snd-settings": "🎧", "ap-mode": "✈️", "ap-pro": "✈️", sfx: "🔊", sfxVol: "🔉", alarmVol: "⏰", "fx-sounds": "🎵",
-    "ai-setup": "✨", "aivault-open": "🔐", "sx-settings": "🔍", "bd-new-course": "🧩", "calc-open": "🧮", "pro-pr-open": "🖨️",
-    "sem-open": "🏫", "lms-open": "🔗", "import-syllabus": "📄", "school-open": "🍎", "cal-export": "🔄", "cal-sync": "🔄", "grp-page": "👥", "room-notices": "📣",
-    "rm-open": "🔔", "tz-shift": "🌍", "cap-try": "⚡", "sbw-open": "🧱", "pwa-install": "📲", install: "📲", "desk-version": "💻",
-    "cbk-go": "☁️", "cbk-now": "☁️", "cbk-stop": "☁️", "fsb-choose": "📁", "fsb-resume": "📁", "fsb-stop": "📁", "desk-open": "📁", "desk-choose": "📁", folder: "📁", "backup-now": "💾", "storage-protect": "🛡️", restore: "⏪",
-    export: "📤", "export-json": "📤", "export-full": "🗜️", import: "📥", "ia-open": "🔁", "export-data": "📊", "new-term": "🆕", "archive-open": "🗄️", "trash-open": "🗑️", "clear-all": "⚠️",
-    "ob-replay": "👋", "tour-open": "🗺️", "tips-set": "💡", "kbd-help": "⌨️", "invite-friends": "🎁", haptics: "📳", "usage-toggle": "📋", "bug-open": "🐞", "errrep-toggle": "📡", "legal-about": "ℹ️", "legal-privacy": "🔏", "legal-terms": "📜"};
-  const PICTO = /^\s*(\p{Extended_Pictographic}|\p{Regional_Indicator})/u;
-  function addEmoji(r){
-    if (r.classList.contains("plan-row") || r.querySelector(".us-emo, .plan-row-ic")) return;
-    const e = rowKey(r).map(k => EMO[k]).find(Boolean); if (!e) return;
+  // A line icon at the start of every row, by the row's key: drawn like the categories' own icons, in the category's colour, all in
+  // one column so every title starts at the same place (rows had an emoji, a glowing orb or nothing before)
+  const O = `<circle cx="12" cy="12" r="8.5"/>`, CAL = `<rect x="3.5" y="5" width="17" height="15.5" rx="2.5"/><path d="M3.5 10h17M8 3v4M16 3v4"/>`, SPK = `<path d="M4 9.5v5h3.5l4.5 4v-13l-4.5 4z"/><path d="M15.5 9a4.2 4.2 0 0 1 0 6"/>`, BACKRND = `<path d="M4 12a8 8 0 1 0 2.5-5.8L4 8.5M4 4v4.5h4.5"/>`, TRAY = `<path d="M4.5 14v5A1.5 1.5 0 0 0 6 20.5h12a1.5 1.5 0 0 0 1.5-1.5v-5"/>`;
+  const RIC = {
+    key: `<circle cx="8" cy="15.5" r="4"/><path d="M11 12.5l8-8M16 7.5l3 3"/>`,
+    out: `<path d="M14 4H6a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h8M17 8l4 4-4 4M21 12H10"/>`,
+    mail: `<rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5 12 13l8.5-5.5"/>`,
+    lock: `<rect x="5" y="11" width="14" height="9.5" rx="2"/><path d="M8 11V7.5a4 4 0 0 1 8 0V11"/>`,
+    finger: `<path d="M5 14v-3a7 7 0 0 1 14 0v2M8.5 19.5C8.1 17.5 8 15.5 8 11.5a4 4 0 0 1 8 0c0 3-.1 5.5-.8 8M12 11.5c0 4 0 6-.5 9"/>`,
+    cloud: `<path d="M7 18.5h10.5a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.6 9.6 4.5 4.5 0 0 0 7 18.5z"/>`,
+    swap: `<path d="M4 8h14l-3.5-3.5M20 16H6l3.5 3.5"/>`,
+    coin: O + `<path d="M14.6 9.6c-.4-1-1.4-1.6-2.6-1.6-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.2 0-2.2-.6-2.6-1.6M12 6.5V8M12 16v1.5"/>`,
+    back: BACKRND, past: BACKRND + `<path d="M12 8v4.5l3 1.5"/>`,
+    trash: `<path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l.8 12a1.5 1.5 0 0 0 1.5 1.5h6.4a1.5 1.5 0 0 0 1.5-1.5l.8-12M10 11v5.5M14 11v5.5"/>`,
+    star: `<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z"/>`,
+    eye: `<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>`,
+    half: O + `<path d="M12 3.5v17a8.5 8.5 0 0 0 0-17z" fill="currentColor"/>`,
+    bag: `<path d="M5 8h14l1 12.5H4z"/><path d="M8.5 10.5V7a3.5 3.5 0 0 1 7 0v3.5"/>`,
+    sunrise: `<path d="M3 18h18M6 18a6 6 0 0 1 12 0M12 4v4M4.5 9.5l2 2M19.5 9.5l-2 2"/>`,
+    sprout: `<path d="M12 21v-9M12 12c0-3.5-2.5-6-7-6 0 4.5 2.5 6 7 6zM12 14c0-3 2.2-5.2 7-5.2 0 4-2.5 5.2-7 5.2z"/>`,
+    pin: `<path d="M9 3.5h6l-1 6 3.5 3.5h-11L10 9.5zM12 13v7.5"/>`,
+    play: O + `<path d="M10 8.5l5.5 3.5-5.5 3.5z"/>`, pause: O + `<path d="M10 9v6M14 9v6"/>`,
+    picture: `<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M4 16.5l4.5-4.5 4 4 2.5-2.5 5 5"/><circle cx="15.5" cy="8.8" r="1.3"/>`,
+    party: `<path d="M4 20l4.5-11 6.5 6.5z"/><path d="M14 8c0-2 1-3.5 3-3.5M16.5 11.5c1.5-1 3-.8 4 .2M11.5 4v.1M20.5 7.5v.1M19 16v.1"/>`,
+    vol: SPK, sound: SPK + `<path d="M18 6.5a8 8 0 0 1 0 11"/>`,
+    alarm: `<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2M4 5.5l2.5-2M20 5.5l-2.5-2"/>`,
+    music: `<path d="M9 18V5.5l10-2V16"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="16.5" cy="16" r="2.5"/>`,
+    buzz: `<rect x="8" y="4" width="8" height="16" rx="2"/><path d="M4.5 9v6M19.5 9v6"/>`,
+    quote: `<path d="M5 5h14a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 16h-7l-4.5 4v-4H5a1.5 1.5 0 0 1-1.5-1.5v-8A1.5 1.5 0 0 1 5 5z"/>`,
+    size: `<path d="M3 18 8 6l5 12M4.8 14h6.4M14.5 18l3.2-8 3.3 8M15.6 15.5h4.2"/>`,
+    font: `<path d="M6 19l6-14 6 14M8.2 14h7.6"/>`,
+    glasses: `<circle cx="7" cy="14.5" r="3.5"/><circle cx="17" cy="14.5" r="3.5"/><path d="M10.5 14.2c.8-.7 2.2-.7 3 0M3.5 13.5l2-6.5M20.5 13.5l-2-6.5"/>`,
+    globe: O + `<path d="M3.5 12h17M12 3.5c2.5 2.3 3.6 5.2 3.6 8.5s-1.1 6.2-3.6 8.5c-2.5-2.3-3.6-5.2-3.6-8.5S9.5 5.8 12 3.5z"/>`,
+    spell: `<path d="M4 13 7.5 4 11 13M5.2 10h4.6M14.5 8.5V4h2.7a2.2 2.2 0 0 1 0 4.5zM11.5 17l3 3 6-6.5"/>`,
+    clock: O + `<path d="M12 7v5l3.3 2"/>`, cal: CAL, calok: CAL + `<path d="M9 15l2 2 4-4"/>`,
+    compass: O + `<path d="M15.5 8.5l-2 5-5 2 2-5z"/>`,
+    trend: `<path d="M4 19.5h16M5 15l4.5-4.5 3.5 3L20 6.5M15.5 6.5H20V11"/>`,
+    exam: `<path d="M6 3.5h9l3 3v14H6z"/><path d="M9 10.5l1.5 1.5 3-3M9 16h6"/>`,
+    moon: `<path d="M19.5 14.5A8 8 0 0 1 9.5 4.5a8 8 0 1 0 10 10z"/>`,
+    ahead: `<path d="M4 12h11M11 7.5l4.5 4.5-4.5 4.5M20 5v14"/>`,
+    glass: `<path d="M6.5 3.5h11M6.5 20.5h11M8 3.5c0 5 4 5 4 8.5s-4 3.5-4 8.5M16 3.5c0 5-4 5-4 8.5s4 3.5 4 8.5"/>`,
+    bars: `<path d="M5 20v-6M12 20V5M19 20v-9"/>`,
+    list: `<rect x="4.5" y="4" width="15" height="16.5" rx="2"/><path d="M8.5 9h7M8.5 13h7M8.5 17h4"/>`,
+    cards: `<rect x="7.5" y="7.5" width="13" height="12" rx="2"/><path d="M4 15.5V6a2 2 0 0 1 2-2h10.5"/>`,
+    flame: `<path d="M12 3c.5 3.5 5.5 5.5 5.5 11a5.5 5.5 0 0 1-11 0c0-2.2 1-3.7 2.2-4.8.2 1.5 1 2.3 1.8 2.5C10.2 8.5 10.5 5.5 12 3z"/>`,
+    book: `<path d="M5 4.5A1.5 1.5 0 0 1 6.5 3H19v18H6.5A1.5 1.5 0 0 1 5 19.5zM8.5 3v18M12 8h3.5"/>`,
+    phones: `<path d="M4 16v-3a8 8 0 0 1 16 0v3"/><rect x="3.5" y="14.5" width="4" height="6" rx="1.5"/><rect x="16.5" y="14.5" width="4" height="6" rx="1.5"/>`,
+    search: `<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>`,
+    steps: `<path d="M6 4v13.5A1.5 1.5 0 0 0 7.5 19H11M6 8.5h5M14.5 8.5H20M14.5 19H20"/>`,
+    calc: `<rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M8.5 7.5h7M8.5 12h.1M12 12h.1M15.5 12h.1M8.5 16.5h.1M12 16.5h.1M15.5 16.5h.1"/>`,
+    print: `<path d="M7 8V3.5h10V8M7 17H4.5v-7a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v7H17M7 14h10v6.5H7z"/>`,
+    building: `<path d="M3.5 20.5h17M5.5 20.5V10L12 5.5l6.5 4.5v10.5M10 20.5v-5h4v5M12 2.5v3"/>`,
+    link: `<path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1"/><path d="M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1"/>`,
+    doc: `<path d="M6 3h8l4 4v14H6z"/><path d="M14 3v4h4M9 12.5h6M9 16.5h6"/>`,
+    sync: `<path d="M20 11a8 8 0 0 0-14.2-5L4 8M4 3v5h5M4 13a8 8 0 0 0 14.2 5L20 16M20 21v-5h-5"/>`,
+    people: `<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c1-3.5 3.5-5 6.5-5s5.5 1.5 6.5 5M16 4.5a3.5 3.5 0 0 1 0 7M18 15c2 .6 3.2 2.2 3.8 5"/>`,
+    horn: `<path d="M4 10v4h3l8 4V6l-8 4zM18.5 9.5a3.5 3.5 0 0 1 0 5M8 14.5l1 5h2.5l-.8-3.5"/>`,
+    bolt: `<path d="M13 3 5 13.5h6L10 21l8-10.5h-6z"/>`,
+    tiles: `<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>`,
+    phone: `<rect x="6.5" y="2.5" width="11" height="19" rx="2.5"/><path d="M12 7v7M9.5 11.5 12 14l2.5-2.5"/>`,
+    laptop: `<rect x="5" y="5" width="14" height="10" rx="1.5"/><path d="M2.5 19h19"/>`,
+    folder: `<path d="M3.5 7A1.5 1.5 0 0 1 5 5.5h4L11 8h8a1.5 1.5 0 0 1 1.5 1.5v8A1.5 1.5 0 0 1 19 19H5a1.5 1.5 0 0 1-1.5-1.5z"/>`,
+    save: `<path d="M5 4h11l4 4v12H4V5a1 1 0 0 1 1-1zM8 4v5h7V4M8 20v-6h8v6"/>`,
+    shield: `<path d="M12 3l7.5 3v5.5c0 4.5-3 8-7.5 9.5-4.5-1.5-7.5-5-7.5-9.5V6z"/><path d="M9 12l2.2 2.2L15 10"/>`,
+    up: `<path d="M12 15V4M8 8l4-4 4 4"/>` + TRAY, down: `<path d="M12 4v11M8 11l4 4 4-4"/>` + TRAY,
+    box: `<path d="M3.5 4.5h17v4h-17zM5 8.5V20h14V8.5M10 12.5h4"/>`,
+    table: `<rect x="3.5" y="4.5" width="17" height="15" rx="2"/><path d="M3.5 9.5h17M3.5 14.5h17M9.5 4.5v15"/>`,
+    plus: O + `<path d="M12 8v8M8 12h8"/>`, info: O + `<path d="M12 11v5.5M12 7.5v.1"/>`,
+    warn: `<path d="M12 4 2.8 19.5h18.4z"/><path d="M12 10v4.5M12 17v.1"/>`,
+    map: `<path d="M9 4 3.5 6.5V20L9 17.5l6 2.5 5.5-2.5V4L15 6.5zM9 4v13.5M15 6.5V20"/>`,
+    bulb: `<path d="M9 17.5c0-2-3-3.5-3-7.5a6 6 0 0 1 12 0c0 4-3 5.5-3 7.5zM9.5 20.5h5"/>`,
+    keys: `<rect x="2.5" y="6" width="19" height="12" rx="2.5"/><path d="M6.5 10h.1M10 10h.1M14 10h.1M17.5 10h.1M8 14h8"/>`,
+    gift: `<path d="M5 11.5v9h14v-9M3.5 7.5h17v4h-17zM12 7.5v13M12 7.5C9 7.5 7.5 6 8 4.5s3.5-.5 4 3c.5-3.5 3.5-4.5 4-3s-1 3-4 3z"/>`,
+    bug: `<path d="M8 10a4 4 0 0 1 8 0v5a4 4 0 0 1-8 0zM12 10v9M4 13h4M16 13h4M5 8l3 2M19 8l-3 2M5 19l3-2.5M19 19l-3-2.5M9.5 6.5 8 4.5M14.5 6.5l1.5-2"/>`,
+    signal: `<path d="M12 14v6.5M8.5 9.5a5 5 0 0 0 0 7M15.5 9.5a5 5 0 0 1 0 7M5.5 6.5a9.5 9.5 0 0 0 0 13M18.5 6.5a9.5 9.5 0 0 1 0 13"/>`
+  };
+  const RIC_OF = {"sb-signin": "key", "sb-connect": "cloud", "sb-signout": "out", "acct-email": "mail", "acct-pass": "lock", "pk-manage": "finger", "sb-issues": "swap", "plan-open": "star", "sbc-packs": "coin", "plan-restore": "back", "acct-delete": "trash",
+    "ess-toggle": "eye", "theme-set": "half", shop: "bag", "scene-moment": "sunrise", "comp-open": "sprout", "comp-set": "pin", "anim-motion": "picture", "anim-celebrate": "party", "anim-quotes": "quote", "anim-mode": "play", "daily-quote": "quote", haptics: "buzz", sfx: "sound", sfxVol: "vol", alarmVol: "alarm", "fx-sounds": "music",
+    "text-size": "size", "a11y-font": "font", "a11y-contrast": "glasses", "a11y-motion": "pause", "lang-set": "globe", "spell-set": "spell",
+    "area-open": "cap", dailyIn: "clock", capIn: "cal", "avail-open": "calok", "led-toggle": "compass", "acc-toggle": "trend", "exm-toggle": "exam", "wrap-toggle": "moon", "ap-move": "ahead", "ap-tight": "glass", "ap-cal": "cal", "g-grades": "bars", "wkr-open": "list", "fc-timing": "cards", "fgs-open": "flame", "sbk-open": "book", "snd-settings": "phones",
+    "ai-setup": "ai", "aivault-open": "lock", "sx-settings": "search", "bd-new-course": "steps", "calc-open": "calc", "pro-pr-open": "print",
+    "sem-open": "building", "lms-open": "link", "import-syllabus": "doc", "school-open": "cal", "cal-export": "sync", "cal-sync": "sync", "grp-page": "people", "room-notices": "horn",
+    "rm-open": "bell", "tz-shift": "globe", "cap-try": "bolt", "sbw-open": "tiles", "pwa-install": "phone", install: "phone", "desk-version": "laptop",
+    "cbk-go": "cloud", "cbk-now": "cloud", "cbk-stop": "cloud", "fsb-choose": "folder", "fsb-resume": "folder", "fsb-stop": "folder", "desk-open": "folder", "desk-choose": "folder", folder: "folder", "backup-now": "save", "storage-protect": "shield", restore: "past",
+    export: "up", "export-json": "up", "export-full": "box", import: "down", "ia-open": "swap", "export-data": "table", "new-term": "plus", "archive-open": "box", "trash-open": "trash", "clear-all": "warn",
+    "ob-replay": "back", "tour-open": "map", "tips-set": "bulb", "kbd-help": "keys", "invite-friends": "gift", "usage-toggle": "bars", "bug-open": "bug", "errrep-toggle": "signal", "legal-about": "info", "legal-privacy": "shield", "legal-terms": "doc"};
+  const PICTO = /^\s*(?:(?:\p{Extended_Pictographic}|\p{Regional_Indicator})\uFE0F?)+\s*/u;
+  function addIcon(r, cat){
+    if (r.querySelector(".us-ri") || r.dataset.usTop) return;
+    const own = r.querySelector(":scope > .plan-row-ic, :scope > span:first-child > .ai-ic:first-child"); if (own) own.remove();
+    const k = RIC_OF[rowKey(r).find(x => RIC_OF[x])], ic = RIC[k] ? svg(RIC[k]) : ICONS[{cap: "school", ai: "ai", bell: "capture"}[k] || cat];
     // the title: the first element that starts with its own words (before its .sub line)
     const t = [r].concat([...r.querySelectorAll("span, b, strong, label")]).find(x => !x.classList.contains("sub") && x.firstChild && x.firstChild.nodeType === 3 && x.firstChild.data.trim());
-    if (!t || PICTO.test(t.firstChild.data)) return;
-    // the emoji and the title's words go in one box, so rows that stack the title and its line keep the emoji on the title's line
+    if (!t || !ic) return;
+    t.firstChild.data = t.firstChild.data.replace(PICTO, "");
+    // the icon and the title's words go in one box, so the icon stands on the title's line in rows that stack the title and its line
+    // (it's placed in the row's own first column: 107-polish-app.css)
     const box = document.createElement("span"); box.className = "us-ttl";
-    box.innerHTML = `<span class="us-emo" aria-hidden="true">${e}</span>`;
-    t.insertBefore(box, t.firstChild); box.appendChild(box.nextSibling);
+    box.innerHTML = `<span class="us-ri" aria-hidden="true">${ic}</span>`;
+    t.insertBefore(box, t.firstChild); box.appendChild(box.nextSibling); r.classList.add("us-r");
     // a PRO (or similar) badge right after the title stays on the title's line
     while (box.nextSibling && (box.nextSibling.nodeType === 3 ? !box.nextSibling.data.trim() : box.nextSibling.nodeType === 1 && !box.nextSibling.classList.contains("sub") && /badge|pro|tag|pill/i.test(box.nextSibling.className))) box.appendChild(box.nextSibling);
+  }
+  // One rule for the line under a title: a single sentence or phrase has no period at its end, two or more keep theirs
+  function tidyLine(el){
+    const all = el.textContent.trim(); if (!/[^.]\.$/.test(all) || /[.!?]\s+\S/.test(all)) return;
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT); let last = null;
+    for (let n; (n = w.nextNode());) if (n.data.trim()) last = n;
+    if (last) last.data = last.data.replace(/\.\s*$/, "");
   }
   const KEY_CAT = {};
   Object.entries(ORDER).forEach(([c, ks]) => ks.forEach(k => { KEY_CAT[k] = c; }));
@@ -202,7 +287,7 @@
     if (!list || body.querySelector(".us")) return;
     const note = body.querySelector(":scope > p.summary-sub");
     const buckets = Object.fromEntries(CATS.map(c => [c.k, []]));
-    [...list.children].forEach((r, i) => { const c = catOf(r); r.dataset.usCat = c; buckets[c].push({r, i, n: rankOf(r, c)}); try { addEmoji(r); } catch (e) {} });
+    [...list.children].forEach((r, i) => { const c = catOf(r); r.dataset.usCat = c; buckets[c].push({r, i, n: rankOf(r, c)}); try { addIcon(r, c); r.querySelectorAll(".sub").forEach(tidyLine); } catch (e) {} });
     const cats = CATS.filter(c => buckets[c.k].length);
     sheet.classList.add("us-sheet");
     const wrap = document.createElement("div");

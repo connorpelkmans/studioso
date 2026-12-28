@@ -1100,7 +1100,7 @@ var SBWB = null;
     let opts = "";
     if (t === "pen" || t === "shape" || t === "text") {
       const any = !!hexOf(T.pen), lk = proLocked();
-      opts = markers(PEN, T.pen, "pen").replace(/<\/div>$/, `<button type="button" class="wb-mk wb-mk-any${any ? " on" : ""}" data-wb="pen-any" style="--mk:${any ? hexOf(T.pen) : T.custom}" aria-label="Any color${lk ? " (Studyboard Pro)" : ""}" title="Any Color${lk ? " (Pro)" : ""}" aria-pressed="${any}"><span class="wb-cap"></span><span class="wb-body"><span class="wb-dot-in"></span></span>${lk ? '<span class="wb-pro">PRO</span>' : ""}</button></div>`);
+      opts = markers(PEN, T.pen, "pen").replace(/<\/div>$/, `<button type="button" class="wb-mk wb-mk-any${any ? " on" : ""}" data-wb="pen-any" style="--mk:${any ? hexOf(T.pen) : T.custom}" aria-label="Any color${lk ? " (Studyboard Pro)" : ""}" title="Any Color${lk ? " (Pro)" : ""}" aria-pressed="${any}"><span class="wb-cap"></span><span class="wb-body"><span class="wb-dot-in"></span></span>${lk ? '<span class="wb-pro">Pro</span>' : ""}</button></div>`);
     }
     if (t === "hl") opts = markers(HLC, T.hl, "hl");
     if (t === "pen") opts += sizes(PW, PWN, T.pw, "pw", 20);

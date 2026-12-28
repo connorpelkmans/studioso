@@ -54,8 +54,8 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     const hero = await text(".gp-hero-t");
     ok(/Credit-Weighted Average/.test(hero) && /82\.3%/.test(hero), "the hero average is weighted by credits: " + hero);
     const strip = await text(".gp-gpa");
-    ok(/Term GPA\s*2\.73/.test(strip), "term GPA from letters and credits: " + strip);
-    ok(/Projected Term GPA/.test(strip) ? !/Term GPA\s*([\d.]+)[\s\S]*Projected Term GPA\s*\1\b/.test(strip) : /on track to stay there/.test(strip), "a projected term GPA only when it differs (else 'on track to stay there'): " + strip);
+    ok(/GPA Now\s*2\.73/.test(strip), "term GPA from letters and credits: " + strip);
+    ok(/GPA Forecast\s*\d\.\d\d[\s\S]*likely between \d\.\d\d and \d\.\d\d/.test(strip) || /on track to stay there/.test(strip), "a GPA forecast with its range (or, with nothing to forecast, 'on track to stay there'): " + strip);
     ok(/1 course has no credits yet, so it counts as 2 credits/.test(strip), "says how a course with no credits counts");
     ok(!/Cumulative/.test(strip), "no cumulative GPA without past terms");
 
@@ -115,7 +115,8 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     ok((await stored()).courses.find(c => c.id === "c1").credits === 4 && (await stored()).courses.find(c => c.id === "c2").credits === 0.5, "Save keeps the credits from the screenshot");
 
     // Past Terms: save this term, add an earlier record, see the cumulative GPA
-    ok(/cumulative GPA/.test(await text(".gp-hist")), "Past Terms starts empty with a short how-to");
+    await page.click('.gp-tabs [data-id="history"]'); await page.waitForTimeout(150);
+    ok(/cumulative GPA/.test(await text(".gp-hist")) && await page.locator(".gp-hist").isVisible(), "Past Terms starts empty with a short how-to, in the History tab");
     await page.click('[data-act="gp-term-save"]'); await page.waitForTimeout(200);
     await page.fill('dialog input[name="term"]', "Fall 2026");
     await page.click("dialog [data-submit]"); await page.waitForTimeout(300);
@@ -146,6 +147,8 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     ok(st.settings.grades.terms.length === 1 && !st.settings.grades.terms.some(t => t.name === "Fall 2026"), "a term can be deleted");
 
     // Ask AI
+    ok(await page.locator("#gppan-history").isVisible(), "the History tab stays open through the saves");
+    await page.click('.gp-tabs [data-id="now"]'); await page.waitForTimeout(150);
     await page.click('[data-act="gp-ai"][data-id="sum"]');
     await page.waitForSelector(".gp-ai-list li", {timeout: 8000});
     const ai = await text(".gp-ai-out");
@@ -162,9 +165,9 @@ const textOf = body => { try { const out = []; const walk = v => { if (typeof v 
     // GPA off
     await page.click('[data-act="gp-opts"]'); await page.waitForSelector("#dlg[open] #gGpaIn");
     await page.selectOption("#gGpaIn", "off"); await page.waitForTimeout(300);
-    ok(!/Term GPA/.test(await text(".gp-hero")), "GPA hides when it's off");
+    ok(!/GPA Now/.test(await text(".gp-hero")), "GPA hides when it's off");
     await page.selectOption("#gGpaIn", "4.3"); await page.waitForTimeout(300);
-    ok(/Term GPA/.test(await text(".gp-gpa")), "and comes back on a 4.3 scale");
+    ok(/GPA Now/.test(await text(".gp-gpa")), "and comes back on a 4.3 scale");
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
 
     // Starting a new term saves the grades to Past Terms

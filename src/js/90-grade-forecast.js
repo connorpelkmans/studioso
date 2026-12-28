@@ -62,8 +62,17 @@
     if (at) at.insertAdjacentHTML("afterend", html);
   });
 
-  /* The term's GPA forecast: each course's runs in step, letters to points, by credits */
+  /* The term's GPA forecast: each course's runs in step, letters to points, by credits. Kept like the courses' are: the GPA tiles,
+     the section below and Target GPA all show it. */
   function gpaFc(all){
+    if (!all.length) return null;
+    fcOf(all.find(gr => gr.current != null && !gr.unw && !gr.g.pf && !gr.done) || all[0]); // clears what's kept when something changed
+    const key = all.map(gr => gr.c.id).join();
+    if (FC.st === state && FC.at === state.updated && FC.gpa && FC.gpa.key === key) return FC.gpa.v;
+    const v = gpaFc0(all); if (FC.st === state && FC.at === state.updated) FC.gpa = {key, v};
+    return v;
+  }
+  function gpaFc0(all){
     const m = M(), max = m.gpaMax(); if (!max) return null;
     const S = m.termStats(all), parts = [];
     all.forEach(gr => {
@@ -103,10 +112,10 @@
   function planHtml(all){
     const m = M(), max = m.gpaMax(); if (!max) return "";
     const ins = planInputs(all); if (!ins.length) return "";
-    const S = m.termStats(all);
-    const tgt = PLAN_UI.target != null ? PLAN_UI.target : Math.min(max, Math.ceil(((S.gpaProj || S.gpaNow || 3) + 0.05) * 10) / 10);
+    const S = m.termStats(all), fg = (m.gpaForecast(S, all) || {}).mid;
+    const tgt = PLAN_UI.target != null ? PLAN_UI.target : Math.min(max, Math.ceil(((fg || S.gpaNow || 3) + 0.05) * 10) / 10);
     const res = G().gpaPlan(ins, tgt, PLAN_UI.locks);
-    const head = `<h3>${esc(tr("gp.plan.title", "Target GPA"))}<span class="spacer"></span><span class="mini">${esc(tr("gp.plan.now", "projected now {g}", {g: m.fmtG(S.gpaProj != null ? S.gpaProj : S.gpaNow)}))}</span></h3>`;
+    const head = `<h3>${esc(tr("gp.plan.title", "Target GPA"))}<span class="spacer"></span><span class="mini">${esc(tr("gp.plan.now", "forecast {g}", {g: m.fmtG(fg != null ? fg : S.gpaNow)}))}</span></h3>`;
     const inp = `<div class="gi-plan-row"><label for="giPlanT">${esc(tr("gp.plan.q", "What term GPA are you aiming for?"))}</label><input id="giPlanT" type="number" min="0" max="${max}" step="0.05" inputmode="decimal" value="${esc(String(tgt))}" data-noenter></div>`;
     let body;
     if (!res.ok) {
@@ -205,7 +214,7 @@
     const m = M(), gf = gpaFc(all);
     const rows = all.map(gr => ({gr, f: fcOf(gr)})).filter(x => x.f && x.f.top);
     if (!gf && !rows.length) return "";
-    const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "Term GPA likely {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
+    const head = gf ? `<div class="gi-fc-head"><span class="gi-fc-big">${esc(tr("fc.gpa", "GPA Forecast {mid}", {mid: m.fmtG(gf.p50)}))}</span><span class="mini">${esc(tr("fc.gpaR", "likely between {lo} and {hi} out of {max}", {lo: m.fmtG(gf.p10), hi: m.fmtG(gf.p90), max: m.fmtG(gf.max)}))}</span></div>` : "";
     /* One row per course: the likely range drawn on a scale every course shares, so the bars compare at a glance */
     const lo0 = rows.length ? Math.max(0, Math.min(60, Math.floor(Math.min(...rows.map(x => x.f.p10)) / 10) * 10)) : 0;
     const pos = v => Math.max(0, Math.min(100, (v - lo0) / (100 - lo0) * 100)).toFixed(1) + "%";
@@ -213,16 +222,16 @@
       const said = tr("fc.row", "{c}: most likely {l} ({lo} to {hi})", {c: courseLabel(gr.c), l: f.top.letter, lo: m.fmtP(f.p10), hi: m.fmtP(f.p90)});
       return `<li style="--c:${esc(gr.c.color || "var(--accent)")}"><span class="sr">${esc(said)}</span><span class="gi-fc-c" aria-hidden="true">${esc(courseLabel(gr.c))}</span><span class="gi-fc-trk" aria-hidden="true"><i class="gi-fc-band" style="left:${pos(f.p10)};right:calc(100% - ${pos(f.p90)})"></i><i class="gi-fc-mid" style="left:${pos(f.p50)}"></i></span><span class="gi-fc-l" aria-hidden="true">${esc(f.top.letter)}</span><span class="gi-fc-r mini" aria-hidden="true">${esc(m.fmtP(f.p10))}–${esc(m.fmtP(f.p90))}</span></li>`;
     }).join("");
-    return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "Each course's forecast, from your marks so far. Open a course for its letter chances and what would change them."))}</p></section>`;
+    return `<section class="gi-card gi-fc" aria-labelledby="giFcH"><h3 id="giFcH">${esc(tr("fc.termTitle", "Where This Term Is Heading"))}</h3>${head}${list ? `<ul class="gi-fc-lines">${list}</ul>` : ""}<p class="gi-fc-why">${esc(tr("fc.termWhy", "From your usual marks on each type of work, with missed work counted as 0. Open a course for its letter chances and what would change them."))}</p></section>`;
   }
-  X().addSection("page", all => ({order: 10, html: termFcHtml(all)}));
-  X().addSection("page", all => ({order: 20, html: roiHtml(all)}));
-  X().addSection("page", all => ({order: 30, html: planHtml(all)}));
+  X().addSection("page", all => ({order: 10, tab: "forecast", html: termFcHtml(all)}));
+  X().addSection("page", all => ({order: 20, tab: "now", html: roiHtml(all)}));
+  X().addSection("page", all => ({order: 30, tab: "forecast", html: planHtml(all)}));
 
   X().judge((all) => {
     const m = M(), out = [];
     all.forEach(gr => { const f = fcOf(gr); if (f && f.top) out.push(`${courseLabel(gr.c)} forecast: most likely ${f.top.letter} (${r1(f.p10)}% to ${r1(f.p90)}%), from the student's marks so far; a likely range, not a promise.`); });
-    const gf = gpaFc(all); if (gf) out.push(`Term GPA forecast: most likely ${m.fmtG(gf.p50)} (${m.fmtG(gf.p10)} to ${m.fmtG(gf.p90)}).`);
+    const gf = gpaFc(all); if (gf) out.push(`GPA forecast: most likely ${m.fmtG(gf.p50)} (${m.fmtG(gf.p10)} to ${m.fmtG(gf.p90)}).`);
     const top = roiItems(all)[0]; if (top) out.push(`Best use of the next hour for grades: ${top.t.title} in ${courseLabel(top.gr.c)} (about ${r1(top.perHour)} course points per hour if it goes better than usual).`);
     return out;
   });

@@ -97,7 +97,7 @@
   /* ---- end of completion animations ---- */
 
   MAJ_THEMES.push({
-    skin: {id: "diadelosmuertos", name: "Día de los Muertos", group: "ideas", desc: "Papel picado, marigolds and a candlelit ofrenda.",
+    skin: {id: "diadelosmuertos", name: "Día de los Muertos", group: "holiday", desc: "Papel picado, marigolds and a candlelit ofrenda.",
       light: ["#FDF3EC", "rgba(194,54,122,.10)", "#FFFFFF", "#3A1A2E", "#7A5068", "#F0D8DE", "#F7E7EA", "#FEF9F7", "#C2367A", "#D2609A", "#FFFFFF", "#7A1E4E", "#8A2058", "#F6D2E2", "#FFD98A"],
       dark: ["#190E26", "rgba(255,162,58,.08)", "#241433", "#FCEFF6", "#C9AFC4", "#3E2450", "#311C42", "#1E1130", "#FFA23A", "#FFC86A", "#2A1420", "#8A5420", "#24102E", "#E8CFE4", "#6A4420"],
       glow: ["linear-gradient(180deg,#F8C77A,#FCE3B5 45%,#F5B6A6)", "linear-gradient(180deg,#1E1236,#3A1B4E 45%,#8A3058)"],
@@ -107,7 +107,7 @@
     tag: "A street dressed for the Day of the Dead, with papel picado, a marigold arch and a candlelit ofrenda"
   });
   MAJ_THEMES.push({
-    skin: {id: "holi", name: "Holi", group: "ideas", desc: "A courtyard full of flying color and marigold garlands.",
+    skin: {id: "holi", name: "Holi", group: "holiday", desc: "A courtyard full of flying color and marigold garlands.",
       light: ["#FDF3F7", "rgba(210,58,130,.10)", "#FFFFFF", "#3A1A30", "#76546A", "#F2D8E4", "#F8E8EF", "#FEFAFC", "#D23A82", "#E0669E", "#FFFFFF", "#8A1E52", "#9A2A6A", "#FBD2E4", "#FFE38A"],
       dark: ["#1C0F2A", "rgba(255,138,200,.08)", "#281638", "#FCEFFA", "#CBB0D6", "#432858", "#361E4A", "#221333", "#FF8AC8", "#FFB0DA", "#2A1030", "#8A3A6A", "#2A1040", "#ECD0EC", "#6A4A2A"],
       glow: ["linear-gradient(180deg,#FFD6E8,#FFF1C9 45%,#CFF1E6)", "linear-gradient(180deg,#2A1840,#4A2160 45%,#8A2E6A)"],
@@ -117,7 +117,7 @@
     tag: "A haveli courtyard mid-celebration, with drifting clouds of coloured powder and marigold garlands"
   });
   MAJ_THEMES.push({
-    skin: {id: "ramadan", name: "Ramadan Nights", group: "ideas", desc: "Rooftops under a crescent moon, hung with fanous lanterns.",
+    skin: {id: "ramadan", name: "Ramadan Nights", group: "holiday", desc: "Rooftops under a crescent moon, hung with fanous lanterns.",
       light: ["#FAF5EC", "rgba(42,122,120,.10)", "#FFFFFF", "#2A2418", "#6E6250", "#EADFCC", "#F3EBDD", "#FDFAF5", "#2A7A78", "#4E9896", "#FFFFFF", "#1A5250", "#1E5654", "#D6EAE6", "#FFE3A0"],
       dark: ["#0E1230", "rgba(242,196,90,.08)", "#171C42", "#F2F0FA", "#B4B2D2", "#2C3266", "#222858", "#131838", "#F2C45A", "#F6D892", "#14183A", "#7A6230", "#121638", "#D4D6F0", "#6A5420"],
       glow: ["linear-gradient(180deg,#F3D9B0,#F8EBD3 45%,#E9C9A0)", "linear-gradient(180deg,#0F1638,#1E2558 45%,#3E3A78)"],
@@ -127,7 +127,7 @@
     tag: "Old-city rooftops under a crescent moon, hung with fanous lanterns and strings of little stars"
   });
   MAJ_THEMES.push({
-    skin: {id: "midautumn", name: "Mid-Autumn Festival", group: "ideas", desc: "A riverside pavilion under a giant full moon.",
+    skin: {id: "midautumn", name: "Mid-Autumn Festival", group: "holiday", desc: "A riverside pavilion under a giant full moon.",
       light: ["#FBF4EA", "rgba(184,64,46,.10)", "#FFFFFF", "#2E2420", "#6E5E52", "#ECDCCA", "#F4EADC", "#FDFAF5", "#B8402E", "#CC6A50", "#FFFFFF", "#7A2418", "#7E2C2A", "#F2D8C8", "#FFE3A0"],
       dark: ["#10142E", "rgba(242,196,106,.08)", "#191E40", "#F4F0FA", "#B8B4D4", "#2E3462", "#242A56", "#151A38", "#F2C46A", "#F6D892", "#161A3A", "#7A6232", "#161A3A", "#D6D4EE", "#6A5428"],
       glow: ["linear-gradient(180deg,#F2D6A2,#F8E8C9 45%,#E7C6A0)", "linear-gradient(180deg,#141B3A,#26305A 45%,#5A4A7A)"],

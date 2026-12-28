@@ -1,0 +1,38 @@
+{
+"id": "campfire",
+"what": "pale patches on the fire stones, light band on the logs, ridge line of the tent, gloss stripe on the marshmallow",
+"edits": [
+[
+"add(near, 'l', lgLit, dk ? 'rgba(255,190,130,0.22)' : 'rgba(255,232,190,0.32)')",
+"add(near, 'l', lgLit, dk ? 'rgba(255,190,130,0.14)' : 'rgba(255,232,190,0.19)')"
+],
+[
+"add(near, 'K', fLogLit, dk ? 'rgba(255,190,130,0.22)' : 'rgba(255,232,190,0.32)')",
+"add(near, 'K', fLogLit, dk ? 'rgba(255,190,130,0.14)' : 'rgba(255,232,190,0.19)')"
+],
+[
+"dk ? 'rgba(255,220,160,0.45)' : 'rgba(255,236,200,0.6)');\n  var zip",
+"dk ? 'rgba(255,220,160,0.24)' : 'rgba(255,236,200,0.3)');\n  var zip"
+],
+[
+"stk(near, 't', MM.sheen, dk ? 'rgba(255,250,236,0.7)' : 'rgba(255,255,255,0.85)', 1.6 * fs);",
+"stk(near, 't', MM.sheen, dk ? 'rgba(255,250,236,0.25)' : 'rgba(255,255,255,0.3)', 1.4 * fs);"
+],
+[
+"'opacity=\"' + (dk ? 0.26 : 0.36) + '\"'); if (dk) { q_glow(G, fx, fyy, 190 * fs",
+"'opacity=\"' + (dk ? 0.13 : 0.18) + '\"'); if (dk) { q_glow(G, fx, fyy, 190 * fs"
+],
+[
+"cb.fillStyle = dk ? 'rgba(255,170,110,0.22)' : 'rgba(255,255,255,0.32)'; cb.fill(q.l);",
+"cb.fillStyle = dk ? 'rgba(255,170,110,0.11)' : 'rgba(255,255,255,0.15)'; cb.fill(q.l);"
+],
+[
+"cb.fillStyle = dk ? 'rgba(255,170,110,0.26)' : 'rgba(255,255,255,0.38)'; cb.fill(q.l);",
+"cb.fillStyle = dk ? 'rgba(255,170,110,0.13)' : 'rgba(255,255,255,0.18)'; cb.fill(q.l);"
+],
+[
+"mh * 0.36, 0, 0, 7); cb.fill(); cb.fillRect(mx + 3 * fs, -mh / 2 + 1.2 * fs, mw * 0.5, 1.6 * fs);",
+"mh * 0.36, 0, 0, 7); cb.fill(); cb.fillStyle = 'rgba(255,255,255,0.18)'; cb.fillRect(mx + 3 * fs, -mh / 2 + 1.2 * fs, mw * 0.5, 1.6 * fs);"
+]
+]
+}

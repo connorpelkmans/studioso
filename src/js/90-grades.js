@@ -957,6 +957,13 @@
     const P = v => (v = r1(v)) + (v === 1 ? " pt" : " pts");
     return {gap, text: gr.done ? (gr.minFinal >= goal ? "Goal reached" : `${P(goal - gr.minFinal)} under goal`) : gap >= 0 ? `${P(gap)} above goal` : `${P(-gap)} to goal`};
   }
+  // Under the Pass Mark: how far you are from it. (The letter beside it read like your own grade, and the points to your goal belong beside
+  // Target Grade, which already says them.)
+  function passGap(gr){
+    if (gr.current == null) return "";
+    const d = r1(nowOf(gr) - gr.g.pass), n = r1(Math.abs(d));
+    return `<span class="mini">${d === 0 ? "You're right on it" : `You're ${n} ${n === 1 ? "pt" : "pts"} ${d > 0 ? "above" : "below"} it`}</span>`;
+  }
   // The unmarked graded item with the most weight
   function biggestSwing(gr){
     const open = (gr.open || []).filter(t => wOf(t) > 0);
@@ -1169,16 +1176,18 @@
     return hasWeight(t) ? (weightGuessed(t) ? `<span class="w-est" title="${esc(WEIGHT_GUESS_TIP)}">worth ~${fmtW(Number(t.weight))} (estimated)</span>` : `worth ${fmtW(Number(t.weight))}`) : "not counted yet";
   }
   // missed: work counted as 0 because it can't be handed in any more (it gets an "I Still Handed It In" button)
-  function gradeRows(list, swingId, dropped, missed){
+  // soon: work that's still coming up, so its date stands where Add Mark would (its Edit form still takes a mark)
+  function gradeRows(list, swingId, dropped, missed, soon){
     return list.slice().sort(sortTasks).map(t => {
       const p = markPct(t), ex = excused(t), mz = !!(missed && missed.includes(t));
       const fbk = window.SBLMS_HASFB && SBLMS_HASFB(t);
       const open = !!(fbk && ui.grOpen && ui.grOpen[t.id]), L = fbk ? FIELDS_OF(t) : null, what = L && (L.feedback || L.rubric) ? "Feedback" : "Class Results";
       const nw = p != null && wOf(t) == null && !bonusItem(t) && !ex, bon = p != null && wOf(t) == null && bonusItem(t);
-      return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
+      return `<li class="${fbk ? "gr-has-drop" : ""}${nw ? " gr-nw" : ""}"><button class="gr-row-main" data-act="${fbk ? "lms-fb" : "edit-task"}" data-id="${esc(t.id)}"${fbk ? ` aria-expanded="${open}"` : ""}><span class="gr-row-t">${t.markNew && t.mark ? `<span class="gr-newmark" title="New mark from your last sync" aria-label="New mark"></span>` : ""}${esc(t.title)}${isXc(t) ? ` <span class="pill gr-xc-pill" title="Extra credit: what you earn on it is added on top of your course grade">Extra Credit</span>` : nw ? ` <span class="pill gr-nw-pill" title="Shown, but not counted in the course grade until it has a weight">No weight yet</span>` : bon ? ` <span class="pill gr-nw-pill" title="Bonus on top of 100%: it counts toward the course's bonus, not as a weighted item">Bonus</span>` : ""}${fbk ? ` <span class="pill lms-fbpill">${what}<span class="gr-chev" aria-hidden="true">▾</span></span>` : ""}</span><span class="mini">${esc(t.type)}, ${ex ? "not counted" : bon ? "counts toward the course's bonus" : wText(t)}${t.due && !soon ? `, due ${esc(fmtShort(t.due))}` : ""}${p != null ? vsPill(t) : ""}${swingId === t.id ? ` <span class="pill gr-swing">Biggest Swing</span>` : ""}${dropped && dropped.has(t.id) ? ` <span class="pill gr-dropped">Dropped</span>` : ""}${ex ? ` <span class="pill gr-exc" title="Left out of your grade. The rest of the course makes up its share.">Excused</span>` : ""}${mz ? ` <span class="pill gr-missed" title="It can't be handed in any more, so it counts as 0 until it has a mark">Missed, counted as 0</span>` : ""}</span></button>
         ${p != null ? `<button class="gr-mk" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Edit mark for ${esc(t.title)}"><b>${fmtP(p)}</b>${Number(t.mark.outOf) !== 100 || t.mark.letter || t.mark.pf || isNum(t.mark.before) || GCURVE.got(t.mark) != null ? `<span class="mini">${esc(fmtMark(t.mark))}</span>` : ""}</button>`
           : ex ? `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Change excused for ${esc(t.title)}">Excused</button>`
           : mz ? `<span class="gr-mz-acts"><button class="btn small" data-act="g-handed" data-id="${esc(t.id)}">I Still Handed It In</button><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></span>`
+          : soon ? `<span class="gr-when">${t.due ? `<span class="sr">Due </span>${esc(fmtShort(t.due))}` : "No date"}</span>`
           : `<button class="btn small" data-act="g-mark" data-id="${esc(t.id)}" aria-label="Add Mark for ${esc(t.title)}">Add Mark</button>`}${fbk ? `<div class="gr-drop" data-drop="${esc(t.id)}"${open ? "" : " hidden"}>${open && window.SBLMS_FBBODY ? SBLMS_FBBODY(t) : ""}</div>` : ""}</li>`;
     }).join("");
   }
@@ -1268,7 +1277,7 @@
   }); };
   window.SBGRADES.waiting = () => waitingOf(grades()).map(t => ({title: t.title, course: courseOf(t.courseId) ? courseLabel(courseOf(t.courseId)) : "", weight: wOf(t), ago: waitAgo(t)}));
   window.SBGRADES.goalHtml = c => { try { const gr = courseGrade(c); return gr.ts.length && !gr.g.pf && !gr.unw ? goalField(c, gr) : ""; } catch (e) { return ""; } };
-  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
+  window.SBGRADES.now = c => { try { const gr = courseGrade(c); if (!gr.ts.length) return null; return {pct: gr.current, letter: gr.current != null ? letterOf(gr.current, gr.g.scale) : "", marked: gr.wMarked, goal: gr.g.pf ? null : gr.g.goal, unw: gr.unw, withZeros: gr.withZeros, late3: (gr.late3 || []).map(t => t.id), missed: (gr.missed || []).map(t => t.id), fmt: fmtP, line: gradeLine(gr), risk: gr.risk, done: gr.done}; } catch (e) { return null; } };
   // The Grades tab of one course
   function gradeCard(c){
     const gr = courseGrade(c), g = gr.g, L = p => letterOf(p, g.scale);
@@ -1283,16 +1292,18 @@
       <div class="gr-headrow"><h3>Where You Stand</h3><span class="spacer"></span>${settingsBtn}</div>
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Unweighted Average</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span>` : ""}<span class="mini">of ${gr.unw} ${gr.unw === 1 ? "mark" : "marks"}, each counted the same</span></div>
-        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span></div>
+        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}</span>${passGap(gr)}</div>
       </div>
       ${ptsNote(gr)}
       ${breakdownHtml(gr)}
       <div class="gr-sub"><h4>Marked <span class="n">${gr.ts.length + exc.length}</span></h4><ul class="gr-work">${gradeRows(gr.ts)}${excRows}</ul></div>
     </section>`;
     if (!gr.ts.length) return `<section class="gr-card gr-empty" aria-label="Grades"><p style="margin:0">Add a <b>Grade Weight</b> to assignments, quizzes and exams (in Advanced Settings on each task) to track your grade and see what you need on the rest. Pass mark: <b>${fmtP(g.pass)}</b>.</p><div class="gr-acts">${settingsBtn}</div></section>`;
-    // extra credit is listed with the rest, under Marked or Still to Mark, with its own pill
+    // extra credit is listed with the rest, under Marked, Waiting for a Mark or Coming Up, with its own pill
     const marked = gr.ts.concat(gr.xc).filter(t => markPct(t) != null), unmarked = gr.ts.concat(gr.xc).filter(t => markPct(t) == null && !excused(t));
-    const need = needLines(gr), sw = biggestSwing(gr), gg = goalGap(gr);
+    const need = needLines(gr), sw = biggestSwing(gr);
+    // what's handed in or past its due time waits for its mark; the rest is still coming up
+    const waitL = unmarked.filter(t => t.status === "done" || (gr.missed || []).includes(t) || (isDate(t.due) && dueDate(t) < new Date())), soonL = unmarked.filter(t => !waitL.includes(t));
     // Projected Final is shown only when it says something the current grade doesn't (they're usually the same)
     const projSame = gr.projected == null || gr.current == null || fmtP(gr.projected) === fmtP(gr.current);
     if (sw) need.push(`<b>Biggest Swing:</b> ${esc(sw.t.title)} is worth ${fmtW(sw.share)} of the course. Every 10 points on it moves your final grade by ${r1(sw.per10)}.`);
@@ -1303,7 +1314,7 @@
       <div class="gr-top">
         <div class="gr-stat"><span class="gr-k">Current Grade</span>${gr.current != null ? `<span class="gr-v">${fmtP(gr.current)}${L(gr.current) ? ` <span class="gr-l">${esc(L(gr.current))}</span>` : ""}</span><span class="mini">on ${fmtW(gr.wMarked)} of the course marked so far${gr.ruled && gr.R.bonus.got > 0 && gr.base != null ? `, with your ${fmtW(gr.R.bonus.got)} bonus (${fmtP(gr.base)} + ${fmtW(gr.R.bonus.got)})` : ""}${projSame && !gr.done && gr.current != null ? `. You could finish between ${fmtP(gr.minFinal)} and ${fmtP(gr.maxFinal)}` : ""}</span>${zeroNote(gr) ? `<span class="mini gr-zero-note">${esc(zeroNote(gr))}</span>` : ""}` : `<span class="gr-v gr-none">No Marks Yet</span><span class="mini">Add a mark below</span>`}</div>
         ${projSame ? "" : `<div class="gr-stat"><span class="gr-k">Projected Final</span>${gr.projected != null ? `<span class="gr-v">${fmtP(gr.projected)}${L(gr.projected) ? ` <span class="gr-l">${esc(L(gr.projected))}</span>` : ""}</span><span class="mini">${gr.done ? "all work marked" : `if you keep this up. Possible range ${fmtP(gr.minFinal)} to ${fmtP(gr.maxFinal)}`}</span>` : `<span class="gr-v gr-none">Not Yet</span><span class="mini">Needs a first mark</span>`}</div>`}
-        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}${L(g.pass) ? ` <span class="gr-l">${esc(L(g.pass))}</span>` : ""}</span><span class="mini">${g.goal != null && gg ? `<b class="${gg.gap >= 0 ? "gr-ok" : ""}">${esc(gg.text)}</b>` : ""}</span></div>
+        <div class="gr-stat gr-pass"><span class="gr-k">Pass Mark</span><span class="gr-v">${fmtP(g.pass)}</span>${passGap(gr)}</div>
       </div>
       ${ptsNote(gr)}
       ${g.pf ? "" : goalAsk(gr) || goalField(c, gr)}
@@ -1313,7 +1324,8 @@
       ${breakdownHtml(gr)}
       ${whatIfHtml(gr)}
       <div class="gr-sub"><h4>Marked <span class="n">${marked.length + loose.length + exc.length}</span></h4>${marked.length + loose.length + exc.length ? `<ul class="gr-work">${gradeRows(marked, null, gr.dropped)}${gradeRows(loose)}${excRows}</ul>${looseNote}${exc.length && gr.wExc > 0 ? `<p class="mini" style="margin:6px 0 0">Excused work isn't counted: your grade is out of the other ${fmtW(gr.D)} of the course, so each item left counts a little more.</p>` : exc.length ? `<p class="mini" style="margin:6px 0 0">Excused work isn't counted toward your grade.</p>` : ""}` : `<p class="mini" style="margin:0">Nothing marked yet.</p>`}</div>
-      <div class="gr-sub"><h4>Still to Mark <span class="n">${unmarked.length}</span></h4>${unmarked.length ? `<ul class="gr-work">${gradeRows(unmarked, sw && sw.t.id, null, gr.missed)}</ul>` : `<p class="mini" style="margin:0">Every graded item has a mark. Weights add up to ${fmtW(gr.wAll)}.</p>`}</div>
+      ${waitL.length || !soonL.length ? `<div class="gr-sub"><h4>Waiting for a Mark <span class="n">${waitL.length}</span></h4>${waitL.length ? `<ul class="gr-work">${gradeRows(waitL, sw && sw.t.id, null, gr.missed)}</ul>` : `<p class="mini" style="margin:0">Every graded item has a mark. Weights add up to ${fmtW(gr.wAll)}.</p>`}</div>` : ""}
+      ${soonL.length ? `<div class="gr-sub"><h4>Coming Up <span class="n">${soonL.length}</span></h4><ul class="gr-work">${gradeRows(soonL, sw && sw.t.id, null, null, true)}</ul></div>` : ""}
     </section>`;
   }
   // One target grade per course (grading.goal), set from the course page, the Grades tab or Grade Settings: one check and one message for all
@@ -1459,34 +1471,45 @@
   window.SBGRADES.excused = excused; window.SBGRADES.closed = closed; window.SBGRADES.latePenFor = latePenFor;
   window.SBGRADES.snapCount = ids => ids.filter(id => { const c = state.courses[id]; return c && (!!c.dropped || courseGrade(c).current != null); }).length;
   // the term at a glance (the Progress Report's summary row in 99-pro.js): the same figures as the Grades tab's GPA strip
-  window.SBGRADES.summary = () => { try { const S = termStats(grades()); return {avg: S.avg, marked: S.marked.length, max: S.max, n: S.n, gpaNow: S.gpaNow, gpaProj: S.gpaProj, pastGpa: S.pastGpa, fmtG, fmtP}; } catch (e) { return null; } };
+  window.SBGRADES.summary = () => { try { const S = termStats(grades()); return {avg: S.avg, marked: S.marked.length, max: S.max, n: S.n, gpaNow: S.gpaNow, gpaProj: S.gpaProj, fc: gpaForecast(S, grades()), pastGpa: S.pastGpa, fmtG, fmtP}; } catch (e) { return null; } };
   window.SBGRADES.snapTerm = (name, ids) => { const r = termRecord(name, ids); if (r) saveTerm(r); return !!r; };
 
-  function gpaStrip(S){
+  /* The one GPA forecast, the same number wherever the app shows one: {mid, lo, hi, cum}. It's the forecast's likeliest GPA
+     (90-grade-forecast.js), which goes by how each course's marks run for each type of work. S.gpaProj, every open item at the
+     course's average so far, lands on a different number and has no range, so it only stands in when there's nothing to forecast. */
+  function gpaForecast(S, all){
+    if (S.gpaProj == null) return null;
+    let f = null; try { f = window.SBGFC ? SBGFC.gpaFc(all) : null; } catch (e) { f = null; }
+    const mid = f ? f.p50 : S.gpaProj, past = [].concat(...S.past.map(p => p.rows)), def = S.def;
+    const crs = S.marked.reduce((n, gr) => n + (isNum(gr.c.credits) ? Number(gr.c.credits) : def), 0);
+    return {mid, lo: f ? f.p10 : null, hi: f ? f.p90 : null, cum: past.length ? GRULES.avg(past.concat([{v: mid, cr: crs}]), def) : null};
+  }
+  function gpaStrip(S, all){
     if (!S.marked.length && S.pastGpa == null) return "";
     const of = S.max === 4.3 ? "4.3" : "4.0";
-    // on phones the line under the number is left out (it stays the tile's tooltip) and the scale sits beside the number
-    const tile = (k, v, sub) => `<div class="gp-g"${sub ? ` title="${esc(sub)}"` : ""}><span class="gr-k">${k}</span><span class="gr-v">${v}<span class="gp-of"> / ${of}</span></span>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`;
-    // Projected only shows when it differs: keeping up your average lands on the grade you have, so it moves only when
-    // missed work counts as 0 or a drop rule changes what counts. The reason goes under it.
-    const same = fmtG(S.gpaNow) === fmtG(S.gpaProj);
+    // on phones the line under the number is left out (it stays the tile's tooltip) and the scale (or the range) sits beside the number
+    const tile = (k, v, sub, by) => `<div class="gp-g"${sub ? ` title="${esc(sub)}"` : ""}><span class="gr-k">${k}</span><span class="gr-v">${v}<span class="gp-of"> ${by || "/ " + of}</span></span>${sub ? `<span class="mini">${sub}</span>` : ""}</div>`;
+    // With no range to show (nothing to forecast from yet), the forecast is your average kept up: it lands on the grade you have,
+    // so it only shows when missed work counted as 0 or a drop rule moves it, with the reason under it.
+    const fc = gpaForecast(S, all) || {}, range = fc.lo != null && fmtG(fc.lo) !== fmtG(fc.hi), same = !range && fmtG(S.gpaNow) === fmtG(fc.mid);
     const why = () => {
       const moved = S.marked.filter(gr => !gr.done && gr.current != null && letterOf(nowOf(gr), gr.g.scale) !== letterOf(finalOf(gr), gr.g.scale));
       const nz = moved.reduce((n, gr) => n + (gr.missed || []).length, 0), dr = moved.some(gr => gr.ruled);
       return `if you keep this up${nz ? `, counting ${nz} missed item${nz === 1 ? "" : "s"} as 0` : ""}${dr ? `${nz ? " and" : ","} with your drop rules` : ""}`;
     };
-    const tiles = (S.n ? (same ? tile("Term GPA", fmtG(S.gpaNow), `out of ${of}, from your grades now, and on track to stay there`) : tile("Term GPA", fmtG(S.gpaNow), `out of ${of}, from your grades now`) + tile("Projected Term GPA", fmtG(S.gpaProj), why())) : "")
-      + (S.cum != null && S.max ? tile("Cumulative GPA", fmtG(S.cum), `with this term · past terms ${fmtG(S.pastGpa)}`) : "");
+    const tiles = (S.n ? (same ? tile("GPA Now", fmtG(S.gpaNow), `out of ${of}, from your grades now, and on track to stay there`) : tile("GPA Now", fmtG(S.gpaNow), `out of ${of}, from your grades now`)
+        + (range ? tile("GPA Forecast", fmtG(fc.mid), `likely between ${fmtG(fc.lo)} and ${fmtG(fc.hi)}`, `${fmtG(fc.lo)}–${fmtG(fc.hi)}`) : tile("GPA Forecast", fmtG(fc.mid), why()))) : "")
+      + (S.cum != null && S.max ? tile("Cumulative GPA", fmtG(fc.cum != null ? fc.cum : S.cum), `with this term · past terms ${fmtG(S.pastGpa)}`) : "");
     const k = S.noCr.length;
     const note = !k ? "" : S.anyCr ? `${k} course${k === 1 ? " has" : "s have"} no credits yet, so ${k === 1 ? "it counts" : "they count"} as ${fmtCr(S.def)} credit${S.def === 1 ? "" : "s"}.` : "Add each course's credits to weight your average and GPA by course size.";
     return `<div class="gp-gpa">${tiles}<div class="gp-gpa-foot">${note ? `<span class="mini">${note}</span>` : ""}<span class="spacer"></span><button type="button" class="btn small" data-act="gp-credits">${k ? "Add Credits" : "Credits"}</button></div></div>`;
   }
-  function histHtml(S){
+  function histHtml(S, all){
     const T = S.T, show = !!S.max;
     const rows = T.map((t, i) => { const p = S.past[i], est = (t.courses || []).some(x => x.est);
       return `<li><button type="button" class="gp-term" data-act="gp-term" data-id="${esc(t.id)}"><span class="gp-term-n"><b>${esc(t.name)}</b><span class="mini">${t.manual ? "Earlier record" : `${(t.courses || []).length} course${(t.courses || []).length === 1 ? "" : "s"}`}${p.credits ? ` · ${fmtCr(p.credits)} credit${p.credits === 1 ? "" : "s"}` : ""}${est ? " · some grades were projected" : ""}</span></span>${show && p.gpa != null ? `<span class="gp-term-g"><b>${fmtG(p.gpa)}</b><span class="mini">GPA</span></span>` : ""}</button></li>`; }).join("");
     return `<section class="gp-hist" aria-labelledby="gpHistH"><div class="gp-sec-h"><h3 class="fsec" id="gpHistH">Past Terms</h3><span class="spacer"></span><button type="button" class="btn small" data-act="gp-term-save">Save This Term</button><button type="button" class="btn small" data-act="gp-term-add">Add an Earlier Record</button></div>
-      ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's projected grades: <b>${fmtG(S.cum)}</b>` : ""}.</p>` : ""}`
+      ${T.length ? `<ul class="gp-terms">${rows}</ul>${show && S.pastGpa != null ? `<p class="mini" style="margin:8px 0 0">Cumulative GPA across past terms: <b>${fmtG(S.pastGpa)}</b>${S.cum != null && S.n ? `. With this term's forecast: <b>${fmtG(((all && gpaForecast(S, all)) || {}).cum || S.cum)}</b>` : ""}.</p>` : ""}`
         : `<p class="mini" style="margin:0">Save each term to track your cumulative GPA.</p>`}</section>`;
   }
   function creditsSheet(){
@@ -1571,7 +1594,7 @@
   };
   function aiContext(){
     const all = grades(), S = termStats(all), L = [`Today is ${todayISO()}.`];
-    if (S.max && S.n) L.push(`Term GPA from grades now: ${fmtG(S.gpaNow)}; projected: ${fmtG(S.gpaProj)} (out of ${S.max}).`);
+    if (S.max && S.n) L.push(`Term GPA from grades now: ${fmtG(S.gpaNow)}; forecast: ${fmtG((gpaForecast(S, all) || {}).mid)} (out of ${S.max}).`);
     if (S.max && S.pastGpa != null) L.push(`Cumulative GPA from past terms: ${fmtG(S.pastGpa)}.`);
     if (S.avg != null) L.push(`${S.weighted ? "Credit-weighted average" : "Average"} across courses with marks: ${fmtP(S.avg)}.`);
     all.filter(gr => gr.ts.length).forEach(gr => {
@@ -1600,7 +1623,8 @@
     const J = [];
     if (S.max && S.n && S.gpaNow != null) {
       J.push(`Term GPA ${fmtG(S.gpaNow)} out of ${S.max} is ${gpaBand(S.gpaNow, S.max)}.`);
-      if (S.gpaProj != null && Math.abs(S.gpaProj - S.gpaNow) >= 0.05) J.push(`The projected GPA (${fmtG(S.gpaProj)}) is ${S.gpaProj > S.gpaNow ? "higher" : "lower"} than now: ${S.gpaProj > S.gpaNow ? "on track to improve" : "on track to drop unless upcoming work goes better"}.`);
+      const fg = (gpaForecast(S, all) || {}).mid;
+      if (fg != null && Math.abs(fg - S.gpaNow) >= 0.05) J.push(`The GPA forecast (${fmtG(fg)}) is ${fg > S.gpaNow ? "higher" : "lower"} than now: ${fg > S.gpaNow ? "on track to improve" : "on track to drop unless upcoming work goes better"}.`);
     }
     if (S.max && S.pastGpa != null && S.gpaNow != null) J.push(`This term (${fmtG(S.gpaNow)}) is ${Math.abs(S.gpaNow - S.pastGpa) < 0.1 ? "about the same as" : S.gpaNow > S.pastGpa ? "better than" : "worse than"} past terms (${fmtG(S.pastGpa)}).`);
     const live = all.filter(gr => gr.ts.length && gr.current != null && !zeroed(gr));
@@ -1710,6 +1734,25 @@
   document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("gp-past")) ui.gpPastOpen = d.open; }, true);
   // Every course side by side, then the marks still to enter, then options Grades B
   const GP_CAP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9l10-5 10 5-10 5z"/><path d="M6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5"/><path d="M22 9v6"/></svg>';
+  /* The Grades page under the course list and Waiting for a Mark: Now (what to do), Forecast (where the term is heading) and History (how
+     it got here, and past terms). It was one long page. Grade Insights (90-grade-insights.js) puts its sections in the same three; a tab
+     with nothing in it is left out. The tab is remembered while the app is open. */
+  const GP_TABS = [["now", "Now"], ["forecast", "Forecast"], ["history", "History"]];
+  const pageTabs = parts => `<div class="gi-tabs gp-tabs" role="tablist" aria-label="More About Your Grades">${GP_TABS.map(([k, l]) => `<button type="button" role="tab" id="gptab-${k}" class="gi-tab" data-act="gp-tab" data-id="${k}" aria-controls="gppan-${k}">${l}</button>`).join("")}</div>${GP_TABS.map(([k]) => `<div class="gi-pan gp-pan" id="gppan-${k}" role="tabpanel" aria-labelledby="gptab-${k}">${parts[k]}</div>`).join("")}`;
+  function pageTab(k, focus){
+    if (k) ui.gpTab = k;
+    const bar = document.querySelector(".gp-tabs"); if (!bar) return;
+    const have = GP_TABS.map(t => t[0]).filter(id => { const p = document.getElementById("gppan-" + id); return p && p.children.length; });
+    const on = have.includes(ui.gpTab) ? ui.gpTab : have[0];
+    bar.hidden = have.length < 2;
+    bar.querySelectorAll(".gi-tab").forEach(b => { const me = b.dataset.id === on; b.hidden = !have.includes(b.dataset.id); b.setAttribute("aria-selected", String(me)); b.tabIndex = me ? 0 : -1; if (me && focus) b.focus(); });
+    GP_TABS.forEach(([id]) => { const p = document.getElementById("gppan-" + id); if (p) p.hidden = id !== on; });
+  }
+  hook("render", () => pageTab());
+  hook("act", (act, el, id) => { if (act !== "gp-tab") return false; pageTab(id); return true; });
+  window.SBGRADES.pageTab = pageTab;
+  // the next 7 days in hours, for the shortage tag's dropdown (92-cushion.js): {need: work, have: study time}
+  window.SBGRADES.weekLoad = () => { try { const p = rwPlan(); return {need: p.need, have: p.w.avail}; } catch (e) { return null; } };
   function gradesPage(){
     const all = grades(), s = gset();
     const waiting = waitingOf(all);
@@ -1721,7 +1764,7 @@
     const hero = `<div class="gp-hero-band">
         <span class="g2-ring gp-cap" aria-hidden="true">${GP_CAP}</span>
         <div class="gp-hero-t"><span class="g2-kick">${S.weighted ? "Credit-Weighted Average" : "Average Across Courses"}</span>${avg != null ? `<span class="gp-avg">${fmtP(avg)}</span><span class="gp-hero-sub">${withMarks.length} course${withMarks.length === 1 ? "" : "s"}<span class="gp-l"> with marks</span> · ${atRisk ? `${atRisk} need${atRisk === 1 ? "s" : ""} attention` : `all on track<span class="gp-l"> to pass</span>`}</span>` : `<span class="gp-avg gr-none">No Marks Yet</span>`}</div>
-        ${atRisk || waiting.length || toCome > 0 ? `<div class="gp-sum">${stat(atRisk, "Need attention", atRisk, "At risk")}${stat(waiting.length, "Waiting for a mark", false, "Awaiting mark")}${stat(Math.max(0, toCome), "Marks still to come", false, "Still to come")}</div>` : ""}</div>`;
+        ${atRisk || waiting.length || toCome > 0 ? `<div class="gp-sum">${stat(atRisk, "Need Attention", atRisk, "At Risk")}${stat(waiting.length, "Waiting for a Mark", false, "Awaiting Mark")}${stat(Math.max(0, toCome), "Marks Still to Come", false, "Still to Come")}</div>` : ""}</div>`;
     const tn = topNeed(all);
     const detailOf = gr => {
       const c = gr.c, g = gr.g;
@@ -1767,9 +1810,11 @@
         <button class="icon-btn gp-tog" data-act="gp-toggle" data-id="${esc(c.id)}" aria-expanded="${!!(ui.gpOpen && ui.gpOpen[c.id])}" aria-controls="gpd-${esc(c.id)}" aria-label="Marks and What Do I Need for ${esc(c.name)}" title="Marks and What Do I Need?"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
         <button class="icon-btn" data-act="g-course-set" data-id="${esc(c.id)}" aria-label="Grade settings for ${esc(c.name)}" title="Grade Settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h2M10 17h10"/><circle cx="16" cy="7" r="2"/><circle cx="8" cy="17" r="2"/></svg></button>${detailOf(gr)}</li>`;
     }).join("");
+    // the list's heading, with what the two marks on every bar are at its end (each bar's own label already says it to a screen reader)
+    const key = all.length ? `<div class="gp-lh"><h3>By Course</h3><div class="gp-key" aria-hidden="true"><span><i class="gp-pass"></i>Pass Mark</span>${all.some(gr => gr.g.goal != null) ? `<span><i class="gp-goal"></i>Your Goal</span>` : ""}</div></div>` : "";
     const wait = waiting.length ? `<h3 class="fsec">Waiting for a Mark</h3><ul class="gs-wait">${waiting.slice(0, 40).map(t => { const c = courseOf(t.courseId); return `<li style="--c:${esc(colorOf(t.courseId))}"><span class="gs-name">${esc(t.title)}<span class="mini">${c ? esc(courseLabel(c)) + ", " : ""}worth ${esc(fmtW(wOf(t)))}, ${waitAgo(t)}</span></span><button class="btn small" data-act="g-mark" data-id="${esc(t.id)}">Add Mark</button></li>`; }).join("")}</ul>` : "";
     return `<section class="gp" aria-label="Grades"><div class="view-head"><h2>Grades</h2>${proBtns("grades")}<button type="button" class="btn small pro-tab-btn" data-act="gp-opts" title="Default pass mark, GPA scale and other grade settings"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Options</span></button></div>
-      <div class="gp-hero">${hero}${gpaStrip(S)}<ul class="gp-list">${rows}</ul></div>${low}${wait}${comingUpHtml(all)}${aiHtml(all)}${droppedHtml()}${pastHtml()}${histHtml(S)}
+      <div class="gp-hero">${hero}${gpaStrip(S, all)}${key}<ul class="gp-list">${rows}</ul></div>${wait}${pageTabs({now: low + comingUpHtml(all) + aiHtml(all), forecast: "", history: droppedHtml() + pastHtml() + histHtml(S, all)})}
       </section>`;
   }
   document.addEventListener("change", e => { const t = e.target; if (t && t.classList && t.classList.contains("gp-calc-c")) { ui.gpCalc = {cid: t.value}; render(); } });
@@ -2125,7 +2170,7 @@
       ${rows.length ? `<ul class="xc-list">${rows.map(row).join("")}</ul>` : `<p class="mini" style="margin:0">Nothing in ${esc(courseLabel(c))} has its own weight. Its weights come from the categories in Grade Settings.</p>`}
       ${cats.length ? `<p class="mini" style="margin:0">Categories in Grade Settings add ${fmtW(catW)}. <button type="button" class="link-btn" data-act="g-course-set" data-id="${esc(cid)}">Change Them</button></p>` : ""}
       <p class="xc-sum" id="xcSum" role="status" aria-live="polite"></p></div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="submit" class="btn primary" data-submit>Save</button></div></form>`, () => {
       const changes = [];
       let bad = false;
       dlg.querySelectorAll(".xc-row").forEach(li => {
@@ -2590,11 +2635,12 @@
     const p = rwPlan();
     if (!overloaded(p)) return "";
     const over = p.need > p.w.avail + 1;
-    const msg = over ? `The next 7 days hold about <b>${fmtHM(p.need)}</b> of work, and you have about <b>${fmtHM(p.w.avail)}</b> of study time.` : `You have <b>${p.overdue}</b> overdue tasks.`;
-    return `<div class="rw-banner" role="region" aria-label="Rough week">
+    // No hours here: how short you are is said once, by the pill beside Time Today (92-cushion.js), whose dropdown has these figures
+    const msg = over ? "This looks like a heavy week." : `You have <b>${p.overdue}</b> overdue tasks. That's a lot.`;
+    return `<div class="rw-banner"${over ? ' data-over="1"' : ""} role="region" aria-label="Rough week">
       <span class="rw-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 15a5 5 0 0 1 5-5 6 6 0 0 1 11.5 1.5A3.5 3.5 0 0 1 19 18H7a4 4 0 0 1-4-3z"/></svg></span>
-      <span class="rw-txt">${msg} That's a lot. A few things can probably move.</span>
-      <span class="rw-acts"><button class="btn small primary" data-act="rw-open">Rough Week? Make a Plan</button><button class="btn small" data-act="rw-hide">Not This Week</button></span></div>`;
+      <span class="rw-txt">${msg} A few things can probably move.</span>
+      <span class="rw-acts"><button class="btn small" data-act="rw-open">Rough Week? Make a Plan</button><button class="btn small" data-act="rw-hide">Not This Week</button></span></div>`;
   }
 
   let RW = null;
@@ -2626,7 +2672,7 @@
         <div id="rwAfter"></div>
         ${aiBit}
       </div>
-      <div class="sheet-foot"><button type="button" class="btn" data-act="close">Cancel</button><span class="spacer"></span><button type="button" class="btn primary" id="rwApply">Apply Plan</button></div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Cancel</button><button type="button" class="btn primary" id="rwApply">Apply Plan</button></div></div>`);
     const draw = () => { const el = $("#rwAfter"); if (el) el.innerHTML = rwAfterHtml(RW); const b = $("#rwApply"); if (b) b.disabled = !rwChanges(RW).length; };
     dlg.querySelectorAll("[data-rw]").forEach(cb => cb.addEventListener("change", () => { RW.sugg[Number(cb.dataset.rw)].on = cb.checked; draw(); }));
     const ext = $("#rwExt"); if (ext) ext.addEventListener("change", () => { RW.ext = ext.checked; draw(); });
@@ -2751,7 +2797,7 @@ ${p.ext && p.heavy ? `Adding a reminder to ask for an extension on ${nm(p.heavy.
   }
   window.SBGRADES.stakesHtml = t => { try { return stakesHtml(t); } catch (e) { console.warn("grades: stakes", e); return ""; } };
   // The rest of the grade math, for the insights modules (90-grade-insights.js and the ones after it)
-  Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
+  Object.assign(window.SBGRADES.math, {grades, wOf, GRULES, holdOf, gset, saveG, termStats, gpaForecast, typePl, fmtW, fmtN, fmtG, fmtCr, gpaMax, isFinal, excused, closed,
     inDanger, zeroed, nowOf, finalOf, terms, gradeLine, markSheet, r1, goalShort});
   // An "Add Mark" toast button for an exam or quiz just marked done; the later "Got a Mark Back?" prompt is skipped for it
   window.SBGRADES.offerMark = id => { const t = state.tasks[id]; if (!t || t.mark || t.prepFor) return undefined; setAsked(id); return {label: "Add Mark", fn: () => markSheet(id)}; };

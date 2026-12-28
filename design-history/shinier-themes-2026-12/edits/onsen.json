@@ -1,0 +1,22 @@
+{
+ "id": "onsen",
+ "what": "tree tops in the wood, lanterns, bamboo tube, yuzu fruit",
+ "edits": [
+  [
+   "q_p(refl, cr.f, dk ? 'rgba(255,220,200,0.12)' : 'rgba(255,255,255,0.28)'); }",
+   "q_p(refl, cr.f, dk ? 'rgba(255,220,200,0.045)' : 'rgba(255,255,255,0.1)'); }"
+  ],
+  [
+   "c.fillStyle = 'rgba(255,255,255,0.55)'; n1_ell(c, -4, -4.5, 3.6, 2.2, -0.6); c.fill();",
+   "c.fillStyle = 'rgba(255,255,255,0.2)'; n1_ell(c, -4, -4.5, 3.6, 2.2, -0.6); c.fill();"
+  ],
+  [
+   "c.fillStyle = 'rgba(255,255,255,0.3)'; c.fillRect(-L * 0.38,",
+   "c.fillStyle = 'rgba(255,255,255,0.13)'; c.fillRect(-L * 0.38,"
+  ],
+  [
+   "c.fillStyle = dk ? 'rgba(255,220,140,0.55)' : 'rgba(255,255,255,0.3)'; n1_ell(c, -4 * s, 25 * s,",
+   "c.fillStyle = dk ? 'rgba(255,220,140,0.3)' : 'rgba(255,255,255,0.12)'; n1_ell(c, -4 * s, 25 * s,"
+  ]
+ ]
+}

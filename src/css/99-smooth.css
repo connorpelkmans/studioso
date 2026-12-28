@@ -91,7 +91,7 @@ html:not([data-motion="static"]) .segb button,html:not([data-motion="static"]) .
 /* The main button on a coloured page band (a deck's or a course's header): the primary-button glow layer painted it solid white
    under white text in dark mode. It's a white pill with dark text in every mode, so it stays the one that stands out. */
 html #view .g2-head .g2-band .btn.primary,html #view .c2-head .g2-band .btn.primary{color:color-mix(in srgb,var(--c,var(--accent)) 52%,#000)!important;border-color:#fff}
-html #view .g2-head .g2-band .btn.primary::before,html #view .c2-head .g2-band .btn.primary::before{background:#fff;opacity:1}
+html #view .g2-head .g2-band .btn.primary::before,html #view .c2-head .g2-band .btn.primary::before{background:#fff;opacity:1;inset:-1px} /* under the border too: a hairline of the band showed between the two, coming and going as the button landed on part pixels */
 
 /* At rest, every card in Review (decks, quizzes, concept maps, Writing), every course card and every study group's card has the same faint glow in its own
    colour, with an edge tinted to match: concept map and Writing cards have it in their own styles, the rest get it here */

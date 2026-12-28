@@ -1,7 +1,8 @@
 /* ===== module: 92-cushion.js ===== */
 /* Time Cushion: one number for "ahead or behind". Today's Plan already works out, for every deadline, the study time you have
    until then (A, scaled by planning accuracy) and all the work due by then (L). The cushion is A - L at the tightest deadline
-   in the next 14 days. A pill next to Time Today shows it; tapping it opens a sheet with every deadline and a fix or two. */
+   in the next 14 days. A pill next to Time Today shows it; tapping it drops down the figures behind it and
+   ways to make room, with a link to a sheet that has every deadline. */
 var SBCUSH = (() => {
 /*CUSH-START*/
 const CUSH = (() => {
@@ -90,14 +91,16 @@ const ICON = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-
 const COLOR = {spare: "#1E9E74", tight: "#D9A21B", short: "#D3352A"};
 
 const cur = () => { try { const F = computeFocus(); return F && F.cushion; } catch (e) { return null; } };
+// Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
+const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
-  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-open" aria-haspopup="dialog" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span>${esc(pillText(c))}</span></button>`;
+  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 // Next to each Time Today control on the page (the plan's header, the bar above it, the Planned Today tile)
 hook("render", tab => {
-  if (tab !== "board") return;
+  if (tab !== "board") { if (ddOpen) ddClose(); return; }
   document.querySelectorAll(".cush-pill").forEach(e => e.remove());
-  const c = cur(); if (!c || c.state === "none" || c.offToday) return;
+  const c = cur(); if (!c || c.state === "none" || c.offToday) { if (ddOpen) ddClose(); return; }
   const html = pillHtml(c);
   document.querySelectorAll(".bv-hours > .hours-ctl").forEach(h => h.insertAdjacentHTML("beforebegin", html));
   // on a phone it goes in the Time Today row, beside the time
@@ -114,7 +117,78 @@ hook("render", tab => {
     if (tight()) { h.classList.add("cush-in"); if (tight()) { h.classList.remove("cush-in"); p.classList.add("cush-below"); h.after(p); } }
   });
   document.querySelectorAll(".plan .pt-hours").forEach(h => h.insertAdjacentHTML("beforeend", html));
+  if (ddOpen) ddShow(c);
 });
+
+/* Ways to make room: in the tag's dropdown and in the sheet */
+function fixesHtml(c){
+  // busy days ahead: the plan's own suggestion for today comes first, in place of all the time today has room for
+  let F = null; try { F = computeFocus(); } catch (e) {}
+  const busy = c.mins < 0 && F && F.busyAhead, bm = busy ? Math.round(busy.add * 60) : 0;
+  const busyLi = !busy ? "" : (w => `<li><span>${esc((bm >= -c.mins ? trn("cush.fixBusyAll", busy.days.length, "{days} is busy, so {time} more today covers it.|{days} are busy, so {time} more today covers it.", {days: w.list, time: fm(bm)}) : trn("cush.fixBusy", busy.days.length, "{days} is busy, so {time} more today covers part of it.|{days} are busy, so {time} more today covers part of it.", {days: w.list, time: fm(bm)})))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${bm}">${esc(tr("cush.make", "Make Today {time}", {time: fmtHM(busy.to)}))}</button></li>`)(busyDaysTxt(busy));
+  // which work gives the fewest marks for the time (what Heads Up says when the pill isn't there to open this)
+  const drop = c.mins < 0 && F ? dropTxt(F) : "";
+  return busyLi + c.fixes.map(f => {
+    if (f.kind === "today" && busy) return "";
+    if (f.kind === "today") return `<li><span>${esc(f.all ? tr("cush.fixToday", "{time} more study time today covers it.", {time: fm(f.mins)}) : tr("cush.fixTodaySome", "Today has room for {time} more study time, which covers part of it.", {time: fm(f.mins)}))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${f.mins}">${esc(tr("cush.add", "Add {time} Today", {time: fm(f.mins)}))}</button></li>`;
+    if (f.kind === "dayoff") return `<li><span>${esc(tr("cush.fixOff", "{day} is a day off. Studying then adds about {time}.", {day: fmtDate(f.date), time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-off" data-id="${esc(f.date)}">${esc(tr("cush.study", "Study {day}", {day: parse(f.date).toLocaleDateString(undefined, {weekday: "long"})}))}</button></li>`;
+    if (f.kind === "earlier") return `<li><span>${esc(tr("cush.fixEarlier", "“{title}” is about {time} of work. Starting big work earlier spreads it over more days.", {title: f.title, time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-earlier" data-id="${esc(f.due)}">${esc(tr("cush.earlier", "Start Earlier"))}</button></li>`;
+    return "";
+  }).join("") + (drop ? `<li><span>${drop}</span></li>` : "");
+}
+
+/* The dropdown under the tag: the figures behind it, then the ways to make room. It stays open through a fix, with the new numbers, and
+   closes with the tag, Escape or a click anywhere else. It's a popover where the browser has them, so nothing around it clips it */
+const DD_POP = typeof HTMLElement !== "undefined" && "popover" in HTMLElement.prototype;
+let ddOpen = false, ddWatch = null;
+function ddHtml(c){
+  const T = c.groups[c.tight], what = T.titles.length > 1 ? tr("cush.andMore", "{title} and {n} more", {title: T.titles[0], n: T.titles.length - 1}) : T.titles[0];
+  const week = c.mins < 0 && window.SBGRADES && SBGRADES.weekLoad ? SBGRADES.weekLoad() : null, fixes = fixesHtml(c);
+  return `<div class="cush-dd cush-${c.state}" id="cushDd" role="region" aria-label="${esc(tr("cush.ddLbl", "Time cushion details"))}"${DD_POP ? ' popover="manual"' : ""}>
+    <p class="cush-dd-t">${esc(tr("cush.ddFor", "Tightest Deadline"))}<b>${esc(what)}</b><span>${esc(T.dl === 0 ? tr("cush.ddToday", "Due today") : tr("cush.ddDue", "Due {day}", {day: T.dl === 1 ? tr("cush.ddTom", "tomorrow") : fmtDate(T.due)}))}</span></p>
+    <dl class="cush-dd-n"><div><dt>${esc(T.dl === 0 ? tr("cush.ddWorkToday", "Work Due by Today") : tr("cush.ddWork", "Work Due by {day}", {day: shortDay(T.due, T.dl)}))}</dt><dd>${esc(fm(T.needM))}</dd></div><div><dt>${esc(tr("cush.ddTime", "Study Time Until Then"))}</dt><dd>${esc(fm(T.haveM))}</dd></div><div class="cush-c"><dt>${esc(c.mins < 0 ? tr("cush.ddShort", "Short") : tr("cush.ddSpare", "To Spare"))}</dt><dd>${esc(fm(c.mins))}</dd></div></dl>
+    ${week && week.need > week.have + 1 ? `<p class="cush-dd-w">${tr("cush.ddWeek", "Counting a start on later work, the next 7 days hold about {need} of work, and you have about {have} of study time.", {need: `<b>${esc(fmtHM(week.need))}</b>`, have: `<b>${esc(fmtHM(week.have))}</b>`})}</p>` : ""}
+    ${fixes ? `<div class="cush-fix"><h3>${esc(tr("cush.fixH", "Ways to Make Room"))}</h3><ul>${fixes}</ul></div>` : ""}
+    <button type="button" class="link-btn cush-dd-all" data-act="cush-open" aria-haspopup="dialog">${esc(tr("cush.ddAll", "See Every Deadline"))}</button></div>`;
+}
+const ddPill = () => [...document.querySelectorAll(".cush-pill")].find(e => e.getClientRects().length);
+function ddPlace(){
+  const d = document.getElementById("cushDd"), p = ddPill(); if (!d) return;
+  if (!p) { ddClose(); return; }
+  const r = p.getBoundingClientRect(), W = document.documentElement.clientWidth, w = Math.min(400, W - 24);
+  d.style.width = w + "px";
+  d.style.left = Math.round(Math.max(12, Math.min(r.left, W - w - 12)) + window.scrollX) + "px";
+  d.style.top = Math.round(r.bottom + 8 + window.scrollY) + "px";
+}
+// opened low on the screen (usual on a phone), the page moves up until all of it shows, or its tag is near the top
+function ddReveal(){
+  const d = document.getElementById("cushDd"), p = ddPill(); if (!d || !p) return;
+  const nav = document.querySelector("nav.tabs"), n = nav && nav.getBoundingClientRect(), H = n && n.height && n.top > innerHeight / 2 ? n.top : innerHeight;
+  const top = document.querySelector("header.top"), hb = top && getComputedStyle(top).position !== "static" ? Math.max(0, top.getBoundingClientRect().bottom) : 0;
+  const by = Math.min(d.getBoundingClientRect().bottom + 10 - H, p.getBoundingClientRect().top - hb - 12);
+  if (by > 0) window.scrollBy({top: by, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth"});
+}
+function ddShow(c){
+  const old = document.getElementById("cushDd"); if (old) old.remove();
+  const p = ddOpen && ddPill(); if (!p) return;
+  // after the row the tag is in, so Tab goes from that row into it
+  if (DD_POP) (p.closest(".bv-hours, .fh-ctl, .pt-hours") || p).insertAdjacentHTML("afterend", ddHtml(c)); else document.body.insertAdjacentHTML("beforeend", ddHtml(c));
+  document.querySelectorAll(".cush-pill").forEach(e => e.setAttribute("aria-expanded", "true"));
+  const d = document.getElementById("cushDd"); if (DD_POP) { try { d.showPopover(); } catch (e) {} }
+  ddPlace();
+  // the rest of the page may still be settling (other notices are added or tucked away after this): stay under the tag as it moves
+  requestAnimationFrame(() => { if (ddOpen) ddPlace(); });
+  if (!ddWatch && typeof ResizeObserver === "function") { ddWatch = new ResizeObserver(() => { if (ddOpen) ddPlace(); }); ddWatch.observe(document.getElementById("view")); }
+}
+function ddClose(focus){
+  ddOpen = false; if (ddWatch) { ddWatch.disconnect(); ddWatch = null; }
+  const d = document.getElementById("cushDd"); if (d) d.remove();
+  document.querySelectorAll(".cush-pill").forEach(e => e.setAttribute("aria-expanded", "false"));
+  const p = focus && ddPill(); if (p) p.focus();
+}
+document.addEventListener("click", e => { if (ddOpen && e.target && e.target.closest && !e.target.closest(".cush-pill, .cush-dd, #toast, dialog")) ddClose(); }, true);
+document.addEventListener("keydown", e => { if (ddOpen && e.key === "Escape" && !document.querySelector("dialog[open]")) { e.preventDefault(); e.stopPropagation(); ddClose(true); } }, true);
+window.addEventListener("resize", () => { if (ddOpen) ddPlace(); });
 
 /* The sheet */
 function body(c){
@@ -127,13 +201,7 @@ function body(c){
     return `<li class="cush-row${tight ? " is-tight cush-" + c.state : ""}${g.mins < 0 ? " is-short" : ""}"><div class="cush-when"><b>${esc(dayName(g.due, g.dl))}${tight ? ` <span class="cush-tag">${esc(tr("cush.tightest", "Tightest"))}</span>` : ""}</b><span class="mini">${esc(what)}</span></div>
       <dl class="cush-nums"><div><dt>${esc(g.dl === 0 ? tr("cush.workToday", "Due by today") : tr("cush.workBy", "Due by {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.needM))}</dd></div><div><dt>${esc(g.dl === 0 ? tr("cush.timeToday", "Time left today") : tr("cush.timeBy", "Time until {day}", {day: shortDay(g.due, g.dl)}))}</dt><dd>${esc(fm(g.haveM))}</dd></div><div class="cush-c"><dt>${esc(tr("cush.cushion", "Cushion"))}</dt><dd>${esc(rowCush(g.mins))}</dd></div></dl></li>`;
   }).join("");
-  const fixes = c.fixes.map(f => {
-    if (f.kind === "today") return `<li><span>${esc(f.all ? tr("cush.fixToday", "{time} more study time today covers it.", {time: fm(f.mins)}) : tr("cush.fixTodaySome", "Today has room for {time} more study time, which covers part of it.", {time: fm(f.mins)}))}</span><button type="button" class="btn small primary" data-act="cush-add" data-id="${f.mins}">${esc(tr("cush.add", "Add {time} Today", {time: fm(f.mins)}))}</button></li>`;
-    if (f.kind === "dayoff") return `<li><span>${esc(tr("cush.fixOff", "{day} is a day off. Studying then adds about {time}.", {day: fmtDate(f.date), time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-off" data-id="${esc(f.date)}">${esc(tr("cush.study", "Study {day}", {day: parse(f.date).toLocaleDateString(undefined, {weekday: "long"})}))}</button></li>`;
-    if (f.kind === "earlier") return `<li><span>${esc(tr("cush.fixEarlier", "“{title}” is about {time} of work. Starting big work earlier spreads it over more days.", {title: f.title, time: fm(f.mins)}))}</span><button type="button" class="btn small" data-act="cush-earlier" data-id="${esc(f.due)}">${esc(tr("cush.earlier", "Start Earlier"))}</button></li>`;
-    return "";
-  }).join("");
-  const notes = [];
+  const fixes = fixesHtml(c), notes = [];
   if (c.noEst) notes.push(`<p class="cush-note">${esc(trn("cush.noEst", c.noEst, "{n} task has no time estimate, so a typical time is counted for it.|{n} tasks have no time estimate, so a typical time is counted for them."))} <button type="button" class="link-btn" data-act="est-open">${esc(tr("cush.checkEst", "Check Estimates"))}</button></p>`);
   if (c.overdueM >= 5) notes.push(`<p class="cush-note">${esc(tr("cush.overdue", "Includes {time} of overdue work.", {time: fm(c.overdueM)}))}</p>`);
   // planning accuracy: the study time and the work are both scaled by how long your work really takes, once there's history
@@ -161,7 +229,8 @@ function redraw(){
 hook("act", (a, el) => {
   if (!a || a.slice(0, 5) !== "cush-") return false;
   const id = el && el.dataset ? el.dataset.id : "";
-  if (a === "cush-open") open();
+  if (a === "cush-dd") { if (ddOpen) ddClose(); else { const c = cur(); if (c && c.state !== "none") { ddOpen = true; ddShow(c); ddReveal(); } } }
+  else if (a === "cush-open") { ddClose(); open(); }
   else if (a === "cush-add") {
     const prev = todayHours(), add = Math.max(0, Number(id) || 0) / 60;
     setTodayHours(Math.min(16, prev + add)); focusStale(); redraw();
@@ -175,12 +244,13 @@ hook("act", (a, el) => {
   }
   else if (a === "cush-earlier") {
     if (dlg.open) dlg.close();
+    ddClose();
     const ws = addDays(id, -((parse(id).getDay() + 6) % 7));
     setTimeout(() => { try { if (!(window.SBCRUNCH && SBCRUNCH.openWeek(ws, {focus: true, stay: true}))) toast(tr("cush.noCrunch", "Nothing can usefully move earlier right now")); } catch (e) { console.warn(e); } }, 30);
   }
   return true;
 });
 
-return {calc: CUSH.calc, fromPlan, pillText, open, now: cur};
+return {calc: CUSH.calc, fromPlan, pillText, open, now: cur, short};
 })();
 window.SBCUSH = SBCUSH;

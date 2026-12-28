@@ -248,8 +248,8 @@
     "back": "Catching every exception and doing nothing (swallowing it). The program keeps running in a bad state and the real cause becomes hard to find. Catch only what you can handle."
    },
    {
-    "front": "An array has n elements. What are the valid indices, and what happens outside them?",
-    "back": "0 to n − 1 with zero-based indexing. Accessing index n or a negative index (where not supported) raises an out-of-bounds or index error."
+    "front": "An array has n elements. What are the valid indices, and what happens outside them in Java or Python compared with C?",
+    "back": "0 to n − 1 with zero-based indexing. In Java or Python, accessing index n raises an out-of-bounds or index error, as does a negative index in Java (Python lists allow −1 to −n, counting from the end). In C there is no automatic check: the behaviour is undefined, so it may crash or silently use the wrong memory."
    },
    {
     "front": "What does it mean that strings are immutable in languages like Java and Python?",
@@ -346,7 +346,7 @@
    },
    {
     "front": "A customer paid $6,000 in advance for 6 months of service; 2 months are now done. Adjusting entry?",
-    "back": "2/6 × 6,000 = 4,000 earned. Debit Unearned Revenue 4,000; credit Service Revenue 4,000."
+    "back": "2/6 × 6,000 = 2,000 earned. Debit Unearned Revenue 2,000; credit Service Revenue 2,000."
    },
    {
     "front": "Employees earned $2,000 of wages by year-end that will be paid next month. Adjusting entry?",
@@ -370,7 +370,7 @@
    },
    {
     "front": "What are closing entries for?",
-    "back": "They reset temporary accounts (revenues, expenses, and drawings or dividends) to zero and transfer their balances, through Income Summary, to Owner's Capital or Retained Earnings."
+    "back": "They reset temporary accounts to zero and transfer their balances to Owner's Capital or Retained Earnings. Revenues and expenses are closed through Income Summary; drawings or dividends are closed directly to Owner's Capital or Retained Earnings."
    },
    {
     "front": "Temporary vs permanent accounts",
@@ -1208,7 +1208,7 @@
    },
    {
     "front": "list.append vs list.extend",
-    "back": "append adds its argument as a single element: [1, 2].append([3, 4]) gives [1, 2, [3, 4]]. extend adds each element of an iterable: it gives [1, 2, 3, 4]."
+    "back": "Starting from a = [1, 2]: append adds its argument as a single element, so after a.append([3, 4]), a is [1, 2, [3, 4]]. extend adds each element of an iterable, so after a.extend([3, 4]) instead, a is [1, 2, 3, 4]. Both change the list in place and return None."
    },
    {
     "front": "Key facts about Python dictionaries",

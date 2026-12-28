@@ -66,9 +66,11 @@ const server = http.createServer((req, res) => {
       const dk = document.documentElement.dataset.theme === "dark" || matchMedia("(prefers-color-scheme: dark)").matches;
       SBSCENE.live(box, "ocean", dk);
       const el = box.querySelector(".sc-live"), o0 = el && el.style.opacity, v0 = v.isConnected;
-      await new Promise(r => setTimeout(r, 250)); const mid = getComputedStyle(el).opacity, vMid = v.isConnected;
-      await new Promise(r => setTimeout(r, 900));
-      return {o0, v0, mid: +mid, vMid, end: getComputedStyle(el).opacity, vEnd: v.isConnected};
+      // the whole fade is watched, however late a busy computer starts it: part way through at some moment, the recording still under it
+      let mid = 0, vMid = false; const t0 = performance.now(), op = () => +getComputedStyle(el).opacity;
+      while (performance.now() - t0 < 6000 && op() < 1) { const o = op(); if (!mid && o > 0 && o < 1) { mid = o; vMid = v.isConnected; } await new Promise(r => requestAnimationFrame(r)); }
+      while (performance.now() - t0 < 8000 && v.isConnected) await new Promise(r => setTimeout(r, 50));
+      return {o0, v0, mid, vMid, end: getComputedStyle(el).opacity, vEnd: v.isConnected};
     });
     ok(sw.o0 === "0" && sw.v0 && sw.vMid && sw.mid > 0 && sw.mid < 1, "taking over from the recorded loop, the live scene fades in over it: " + JSON.stringify(sw));
     ok(sw.end === "1" && !sw.vEnd, "then the recording is gone: " + JSON.stringify(sw));

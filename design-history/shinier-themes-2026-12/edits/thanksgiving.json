@@ -1,0 +1,38 @@
+{
+"id": "thanksgiving",
+"what": "pumpkins, apples, pears, grapes, basket of apples, the pale patch on the turkey, straw weave of the horn",
+"edits": [
+[
+"brh: 'rgba(255,214,170,0.14)'",
+"brh: 'rgba(255,214,170,0.05)'"
+],
+[
+"brh: 'rgba(255,226,190,0.22)'",
+"brh: 'rgba(255,226,190,0.08)'"
+],
+[
+"dk ? 'rgba(255,210,150,0.22)' : 'rgba(255,236,196,0.42)'",
+"dk ? 'rgba(255,210,150,0.14)' : 'rgba(255,236,196,0.27)'"
+],
+[
+"q_p(L, hi, '#FFFFFF', 'opacity=\"' + (dk ? 0.35 : 0.6) + '\"')",
+"q_p(L, hi, '#FFF0E4', 'opacity=\"' + (dk ? 0.13 : 0.22) + '\"')"
+],
+[
+"dk ? 'rgba(255,200,140,0.25)' : 'rgba(255,236,200,0.5)'",
+"dk ? 'rgba(255,200,140,0.1)' : 'rgba(255,236,200,0.2)'"
+],
+[
+"dk ? 'rgba(255,200,140,0.28)' : 'rgba(255,236,200,0.5)'",
+"dk ? 'rgba(255,200,140,0.11)' : 'rgba(255,236,200,0.2)'"
+],
+[
+"add(near, 'H', hi, dk ? 'rgba(255,240,230,0.35)' : 'rgba(255,255,255,0.55)')",
+"add(near, 'H', hi, dk ? 'rgba(255,240,230,0.14)' : 'rgba(255,255,255,0.2)')"
+],
+[
+"ca.fillStyle = 'rgba(255,255,255,0.3)'; ca.fill(aHi)",
+"ca.fillStyle = 'rgba(255,255,255,0.16)'; ca.fill(aHi)"
+]
+]
+}
