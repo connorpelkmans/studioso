@@ -293,6 +293,7 @@ const SBONENOTE = (() => {
   /* Save to OneNote */
   const saving = new Set();
   async function save(id, sec){
+    noteDraftCommit();   // what's being typed in its editor goes along
     const n = state.notes[id]; if (!n || !String(n.text || "").trim()) { toast("Write something in the note first"); return; }
     if (!connected()) { open({why: "Connect OneNote to save notes there."}); return; }
     const to = sec || prefs().saveTo;

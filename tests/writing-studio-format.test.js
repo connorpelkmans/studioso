@@ -208,4 +208,31 @@ const refIs = (r, id) => r.issues.find(x => x.key === "ref:" + id) || {t: "", d:
   const r3 = CITE.check("Sleep (Walker, 2017).\n\nReferences\n\n" + refOf("chicago-author-date", "w"), ITEMS, {style: "x", kind: "author-date", label: "X"});
   ok(!r3.issues.some(x => x.key && /^fmt:/.test(x.key)), "without them, only the family's checks (a year is there): " + show(r3)); }
 
+
+/* Dates in brackets, footnotes, units and short quotes aren't citations */
+{
+  const WHO = "Sleep loss is common (Walker, 2017). ", REF = "\n\nReferences\n\n" + refOf("apa", "w");
+  const said = d => check("apa", WHO + d + REF).issues.filter(x => x.k !== "ok" && !/^Never cited/.test(x.t)).map(x => x.t).join(" | ");
+  for (const d of ["World War II (1939–1945) changed that.", "President Lincoln (1809-1865) slept little.", "Beethoven (born 1770) napped.", "The law passed (July 4, 2010) in Ohio.", "Queen Elizabeth (r. 1558–1603) did too."]) ok(!said(d), `${d}: ${said(d)}`);
+  for (const d of ["Others disagree (Lincoln, 1995).", "Others disagree (Jones & Bell, 2001)."]) ok(/Not in your sources/.test(said(d)), `a real citation that isn't in the sources is still found, ${d}: ${said(d)}`);
+  ok(!said('Critics called the plan "a mess". Many people later argued that the whole plan was "unfixable" in the end.'), "the words between two short quotes aren't a quote: " + said('Critics called the plan "a mess". Many people later argued that the whole plan was "unfixable" in the end.'));
+  ok(/Quote without a citation/.test(said('One writer said "this is a long enough quotation with no source given at all" once.')) && /Quote without a citation/.test(said('One writer said “this is a long enough quotation with no source given at all” once.')), "a long quote with no citation is still found");
+  const q = CITE.quotesIn('He said "a mess". Many people have since argued that "it was never more than a mess" (Walker, 2017).', ITEMS, {}); ok(q.length === 1 && q[0].t === "it was never more than a mess" && q[0].sid === "w", "quotes in the draft: " + JSON.stringify(q));
+  // Chicago notes: the footnotes that came along
+  const N = "Sleep matters.¹\n\n1. Matthew Walker, Why We Sleep (New York: Scribner, 2017), 4.\n2. Matthew Walker, Why We Sleep (Scribner, 2017), 9.\n\nBibliography\n\n" + refOf("chicago-notes-bibliography", "w"), nr = check("chicago-notes-bibliography", N);
+  ok(!fmtIssues(nr).length, "a footnote's (New York: Scribner, 2017) isn't a missing source: " + show(nr));
+  // AMA: a square isn't source 2
+  const A = d => fmtIssues(check("american-medical-association", d + "\n\nReferences\n\n" + refOf("american-medical-association", check.first || (check.first = eng("american-medical-association").bib().entries[0].id)))).map(x => x.t).join(" | ");
+  ok(!A("Teens sleep less.¹ A BMI over 30 kg/m² at baseline, with R² = 0.4, was common.") && /order|\[2\]|not in/i.test(A("Teens sleep less.¹ Adults do too.³")), "kg/m² isn't source 2, and ³ after a stop still counts: " + A("Teens sleep less.¹ A BMI over 30 kg/m² at baseline, with R² = 0.4, was common.") + " / " + A("Teens sleep less.¹ Adults do too.³"));
+}
+/* A source with no author, cited and listed the way each style writes it */
+{
+  const own = [CITE.clean({id: "a", type: "book", title: "Quiet Rivers", author: [{family: "Adams", given: "Ann"}], issued: {"date-parts": [[2001]]}, publisher: "Knopf"}), CITE.clean({id: "z", type: "book", title: "Wide Seas", author: [{family: "Moss", given: "Bo"}], issued: {"date-parts": [[2003]]}, publisher: "Knopf"}),
+    CITE.clean({id: "d", type: "article-newspaper", title: "City Plants a Thousand Trees", issued: {"date-parts": [[2020, 3, 2]]}, "container-title": "The Daily News", URL: "https://news.example.com/trees"})];
+  for (const st of ["apa", "modern-language-association", "chicago-author-date", "harvard-cite-them-right", "american-sociological-association"]) {
+    const e = CITE.engine(CSL, fs.readFileSync(path.join(VEND, "styles", st + ".csl"), "utf8"), loc, own), refs = {}; e.bib().entries.forEach(x => { refs[x.id] = CITE.runsText(x.runs); });
+    const cite = (id, l) => CITE.runsText(e.cite(id, l)), d = own.map(x => `One claim about it ${cite(x.id, "")}.`).join(" ") + "\n\n" + CITE.headingOf(st, STYLES[st][1]) + "\n\n" + Object.values(refs).join("\n\n");
+    const r = CITE.check(d, own, {style: st, kind: STYLES[st][1], label: STYLES[st][0], refs, cite}); ok(r.cited === 3 && !fmtIssues(r).length, `${st}: a news article with no author, as the style writes it: ${show(r)}`);
+  }
+}
 console.log(`writing-studio-format.test: ${n} passed`);

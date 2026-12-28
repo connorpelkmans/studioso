@@ -20,6 +20,23 @@ eq(tidyQ("When calculating $q$ using $q = mc\\Delta T$, what does $c$ represent?
 eq(tidyQ("Find $\\Delta H_f$ for water."), "Find ΔHf for water.");
 eq(tidyQ("How does the $\\text{Na}^+$ pump work?"), "How does the Na+ pump work?");
 eq(tidyQ("How does the \text{Na}+/\text{K}+ pump keep the resting potential?"), "How does the Na+/K+ pump keep the resting potential?");
+// powers, subscripts, fractions and roots keep their meaning
+eq(tidyQ("Why is the speed of light, $3 \\times 10^8$ m/s, the same for every observer?"), "Why is the speed of light, 3 × 10⁸ m/s, the same for every observer?");
+eq(tidyQ("Why does a pH of 3 mean $[H^+] = 10^{-3}$ M?"), "Why does a pH of 3 mean [H+] = 10⁻³ M?");
+eq(tidyQ("Why does $Ca^{2+}$ leave the $H_2O$ shell?"), "Why does Ca²⁺ leave the H₂O shell?");
+eq(tidyQ("How do you find $\\frac{dy}{dx}$ of $x^2$?"), "How do you find dy/dx of x²?");
+eq(tidyQ("Why is $\\frac{x+1}{2}$ not $\\sqrt{x}$?"), "Why is (x+1)/2 not √x?");
+eq(tidyQ("What does $e^{kt}$ mean for $V_{max}$?"), "What does e^(kt) mean for Vmax?");
+// prices aren't maths
+for (const q of ["If bread costs $5 and butter costs $10, what is the opportunity cost of bread?", "Why does the unit rate rise from $20 to $30?", "Why would a firm sell at $4.50?"]) eq(tidyQ(q), q, q);
+eq(tidyQ("A pen costs $5 and $x$ pens cost $20. What is $x$?"), "A pen costs $5 and x pens cost $20. What is x?");
+// S1 and S2 are heart sounds and spinal nerves too: kept when the student's own material has them, unless it's plainly a citation
+{ const own = new Set(["S1", "S2"]);
+  for (const q of ["Why is the pause longer from S2 to the next S1?", "What nerve root is tested in S1 radiculopathy?", "Which valves close to make the first heart sound (S1)?"]) eq(tidyQ(q, own), q, q);
+  eq(tidyQ("What makes the first heart sound, according to S2?", own), "What makes the first heart sound?");
+  eq(tidyQ("What does PTH do in S3?", own), "What does PTH do?"); }
+eq(tidyQ("How does sound intensity change with distance from the source?"), "How does sound intensity change with distance from the source?");
+eq(tidyQ("How did the FDIC stop bank runs, from the source?"), "How did the FDIC stop bank runs?");
 // ordinary questions are left alone
 for (const q of ["Why did Wilson win the 1912 election?", "Name the sources of error in the calorimetry lab.", "In 2Al + 3Cl2 -> 2AlCl3, why is Cl2 limiting?", "Why did unemployment rise in 1937-38?"]) eq(tidyQ(q), q, q);
 

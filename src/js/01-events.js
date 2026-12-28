@@ -236,7 +236,7 @@ document.addEventListener("click", e => {
     case "note-undo": noteUndoRedo(-1); break;
     case "note-redo": noteUndoRedo(1); break;
     case "note-versions": noteVersionsSheet(id); break;
-    case "note-export": if (noteEditing && !id) saveNoteText(); noteExportSheet(id || ""); break;
+    case "note-export": if (noteEditing) { if (id) noteDraftCommit(); else saveNoteText(); } noteExportSheet(id || ""); break;
     case "note-color": { const n = state.notes[id]; if (!n) break; try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(noteTyped(n), {color: el.dataset.color})}], ""); break; }
     case "note-archive": noteToArchive(id); break;
     case "note-trash": noteToTrash(id); break;
@@ -333,6 +333,8 @@ document.addEventListener("dblclick", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.classList && e.target.classList.contains("note-task")) {
+    // what's typed so far is saved on its own first, so Undo here takes back only the task
+    if (noteEditing === e.target.dataset.id) noteDraftCommit();
     const n = state.notes[e.target.dataset.id];
     const tk = state.tasks[e.target.value];
     if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId})}], tk ? `Note attached to ${tk.title}` : "Note detached");

@@ -4138,9 +4138,12 @@ ${kindPreview("study")}${kindPreview("project")}`;
       String(text || "").replace(/\r/g, "").split("\n").forEach(raw => {
         let l = raw.replace(/\s+/g, " ").trim();
         if (!l) return;
-        const bullet = /^([-*•●▪◦–]|\(?\d{1,2}[.)]|\(?[a-hA-H][.)]|\[ ?\])\s+/.test(l), pts = /\b\d{1,3}\s*(points?|pts|marks?|%)\b/i.test(l);
+        const bullet = /^([-*•●▪◦–]|\(?\d{1,2}[.)]|\(?[a-hA-H][.)]|\[ ?\])\s+/.test(l),
+          // "20 points" anywhere; a percentage only where a rubric puts it ("Thesis (20%)", "Thesis: 20%", "20% Thesis", "Thesis 20%"), not "worth 20% of your grade"
+          pts = /\b\d{1,3}\s*(points?|pts|marks?)\b/i.test(l) || /[-–:(|[]\s*\d{1,3}\s*%(?!\s+of\b)|^\d{1,3}\s*%(?!\s+of\b)|\s\d{1,3}\s*%$/.test(l);
         l = l.replace(/^([-*•●▪◦–]|\(?\d{1,2}[.)]|\(?[a-hA-H][.)]|\[ ?\])\s+/, "").replace(/\s*[-–:(]?\s*\d{1,3}\s*(points?|pts|marks?|%)\)?\.?$/i, "").trim();
-        if ((!bullet && !pts) || l.length < 6 || l.length > 200 || /^(page|total|name|date|due)\b/i.test(l)) return;
+        // (with its points beside it, a one-word name is a criterion too: "Style", "Voice", "Tone")
+        if ((!bullet && !pts) || l.length < (pts ? 2 : 6) || l.length > 200 || /^(page|total|name|date|due)\b/i.test(l)) return;
         const k = l.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim(); if (!k || seen.has(k)) return;
         seen.add(k); out.push(l);
       });

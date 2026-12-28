@@ -66,13 +66,14 @@ var SBPRO = null;
 
   /* Terms */
   function termName(startISO){
-    const d = parse(addDays(startISO, 30)), m = d.getMonth();
+    // (a month and a day in: May 1 is the start of Summer, not of what's left of Spring)
+    const d = parse(addDays(startISO, 31)), m = d.getMonth();
     return `${m <= 4 ? "Spring" : m <= 7 ? "Summer" : "Fall"} ${d.getFullYear()}`;
   }
   function termRange(){
     const sc = S().scrap, today = todayISO();
     let from = sc && sc.cur && isDate(sc.cur.s) ? sc.cur.s : "";
-    if (!from || from > today) { const d = parse(today), m = d.getMonth(), y = d.getFullYear(); from = m >= 8 ? `${y}-09-01` : m >= 4 ? `${y}-05-01` : `${y}-01-01`; }
+    if (!from || from > today) { const d = parse(today), m = d.getMonth(), y = d.getFullYear(), day = d.getDate(); from = m >= 8 ? `${y}-09-01` : m === 7 && day >= 15 ? `${y}-08-15` : m > 4 || (m === 4 && day > 15) ? `${y}-05-01` : `${y}-01-01`; }
     return {from, to: today};
   }
   const weekStart = d => { const x = parse(d); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return iso(x); };
@@ -3037,6 +3038,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (!list.length) { toast("Choose a photo (JPG, PNG, GIF or WebP)."); return; }
     if (list.length > room) toast(`Only ${room} more photo${room === 1 ? "" : "s"} fit on this note.`);
     const made = await IO.upload(list.slice(0, room), {courseId: n.courseId || "", folderId: "notes"});
+    // what's typed so far is saved on its own first, so Undo takes back only the photo
+    if (made.length && noteEditing === id) noteDraftCommit();
     const cur = state.notes[id]; if (!made.length || !cur) return;
     const after = Object.assign(noteTyped(cur), {photos: (cur.photos || []).concat(made.map(f => f.id)).slice(0, MAX)});
     applyChanges([{kind: "note", id, after}], made.length === 1 ? "Photo added to the note" : `${made.length} photos added to the note`);
@@ -3047,6 +3050,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     document.body.appendChild(inp); inp.click();
   }
   function removePhoto(id, fid){
+    if (noteEditing === id) noteDraftCommit();
     const n = state.notes[id]; if (!n) return;
     const after = Object.assign(noteTyped(n), {photos: (n.photos || []).filter(x => x !== fid)});
     if (!after.photos.length) delete after.photos;
