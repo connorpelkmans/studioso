@@ -113,7 +113,9 @@ the app asleep, the card says what was done and has one button, Start 5 Min Brea
 `done: true`, and the app counts the finished session in full (`pomoNextFrom()` in `src/js/01-focus.js`). iOS cuts a card off at 160
 points tall. The type is Lexend: `npm run ios:stage` puts the two files in `native/FocusActivity/Fonts/` in the widget extension and
 lists them in its Info.plist (`scripts/ios-focus-fonts.js`; `scripts/make-focus-fonts.py` makes them). Without them the card uses the
-system's fonts.
+system's fonts. The ring is the system's own while it runs (nothing else can move with the app closed), scaled up and trimmed to hide
+the notches it has near its end; paused, it's one plain stroke. The trim comes from measuring an iPhone screenshot, so look at the
+end of the ring again on each new iOS version.
 
 **Apple Watch (watchOS 11+, UNTESTED).** On iOS 18 and later the bundle uses `StudyboardFocusLiveActivityWatch` instead of
 `StudyboardFocusLiveActivity`: the same Live Activity plus `.supplementalActivityFamilies([.small])`, the size a paired Apple Watch
@@ -128,17 +130,25 @@ extension's minimum to iOS 18 and keep only the watch version. This has not been
 
 Two widgets, in the same `StudyboardWidgets` extension as the Focus timer (do 3c first). Files: `native/HomeWidgets/`.
 
-* **Today**: small (Do This Next), medium (Do This Next with Start a Focus, and the next three tasks), large (the whole day) and, on
-  iPad, extra large (the day and the week ahead). It changes with the day: a running Focus counts down, overdue work comes first, then "Today's plan is done", a Day Off, or nothing planned. Within 3 days of an
-  exam, the exam (when it is, and readiness) shares the widget with Do This Next, and has it to itself only when nothing is left to
+* **Today**: small (Do This Next with Start Focus), medium (today's ring and Start Focus beside Do This Next and the next two tasks),
+  large (the whole day) and, on iPad, extra large (the day and the week ahead). It changes with the day: overdue work comes first, then
+  "Today's plan is done", a Day Off, or nothing planned. During a Focus it stays on Do This Next: the timer has its own card on the Lock
+  Screen and in the Dynamic Island. Within 3 days of an exam, the exam (when it is, and readiness) shares the widget with Do This Next, and has it to itself only when nothing is left to
   do. On iOS 17 and later the circles can be ticked right on the widget.
 * **Up Next** (Lock Screen): rectangular (the next task and when it's due, or the exam within 3 days), circular (today's progress, 1/4) and inline (the next
   exam, or how many tasks are left). Task names are marked private, so iOS hides them while the phone is locked.
 
+**The look** is "Deep Blue Rings": deep blue with a green ring for how much of the day is done, a tomato Start Focus and pink for exams,
+the same colours as the Focus timer's card. In light mode it's deep-blue type on pale blue. Every colour is in `SBWLook`. On a tinted
+or clear Home Screen iOS takes the colours away, so there the buttons are see-through with solid text. Titles are in Lexend (3c puts
+the font in the extension; without it, the system's font).
+
 How it works: after each change the page (`src/js/70-widgets.js`, `phoneData`) sends the day through `StudyboardNative.homeWidgets.save`
 to the App Group (`widget-today.json`), and the widgets reload. A task ticked on a widget shows as done there at once and waits in
-`widget-actions.json`; the page does it (and syncs it) the next time the app opens or comes back to the front. Start a Focus and every
-other tap open the app with a `studyboard://` link. Just after midnight the widgets show the new day's due tasks from the week ahead
+`widget-actions.json`; the page does it (and syncs it) the next time the app opens or comes back to the front. Start Focus and every
+other tap open the app with a `studyboard://` link. The small size can't hold a second link, so its Start Focus is a button
+(`SBWStartFocusIntent`, iOS 17+; on iOS 16 it isn't shown) that opens the app and starts the session the way Siri does. If a session is
+already going, the button only opens the app. Just after midnight the widgets show the new day's due tasks from the week ahead
 until the app opens and plans it. Signing out clears both files.
 
 1. **Files and App Group: automatic.** `npm run ios:stage` (`scripts/ios-widgets.js`) adds the three files to the right targets
@@ -152,7 +162,8 @@ until the app opens and plans it. Signing out clears both files.
 
 Test on a device: add the widget (long-press the Home Screen > Edit > Add Widget > Studyboard), then:
 check off a task in the app and the widget updates within a few seconds; tick a circle on the widget (iOS 17+), open the app, and the
-task is done there with an Undo; tap Start a Focus and the app opens with the timer running on that task; put the phone on charge on
+task is done there with an Undo; tap Start Focus (small and medium) and the app opens with the timer running on that task, and the widget
+stays on Do This Next while it runs; try light, dark, tinted and clear Home Screens; put the phone on charge on
 its side for StandBy (it shows the small size); lock the phone and the Lock Screen widget hides task names. `tests/home-widgets.e2e.js`
 checks the page side with a stand-in for the plugin.
 
