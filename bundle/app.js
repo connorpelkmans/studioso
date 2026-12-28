@@ -48037,8 +48037,10 @@ hook("boot", boot);
   const shOf = c => (c.front || "") + "\u0001" + (c.back || "");
   const localCard = c => Object.assign({id: uid(), sid: c.id, front: c.front, back: c.back, sh: shOf(c), box: 0, due: "", seen: 0, right: 0, wrong: 0}, c.img ? {img: c.img} : {});
   const localQuiz = qz => Object.assign(clone(qz), {id: uid(), sid: qz.id, sh: JSON.stringify(qz.questions || null), results: [], sources: ["Shared deck"], created: Date.now()});
+  const picking = new Set();
   function addDeckCopy(p, meta, courseId, then, stay){
-    if (p.pics) { takePics(p).then(q => addDeckCopy(q, meta, courseId, then, stay)); return null; }
+    // (its pictures come first: Add pressed again meanwhile doesn't make a second copy)
+    if (p.pics) { const k = (meta && (meta.i || meta.code)) || ""; if (k && picking.has(k)) return null; picking.add(k); takePics(p).then(q => addDeckCopy(q, meta, courseId, then, stay)).catch(() => toast("Couldn't add that deck. Try again.")).finally(() => picking.delete(k)); return null; }
     const nd = normDeck({id: uid(), created: Date.now(), name: p.name, courseId: courseId || "", cards: p.cards.map(localCard), aiQuizzes: p.quizzes.map(localQuiz), sharedFrom: meta});
     if (!stay) { ui.tab = "flashcards"; ui.fc = null; ui.deckId = nd.id; window.scrollTo(0, 0); }
     saveDeck(nd, `Added ${p.name} to your Flashcards`);
@@ -48058,6 +48060,7 @@ hook("boot", boot);
     return {nd, added, changed, addedQ};
   }
   const mergeMsg = (name, r) => `Updated ${name}: ${[r.added && plural(r.added, "new card"), r.addedQ && plural(r.addedQ, "new quiz", "new quizzes"), r.changed && plural(r.changed, "changed card")].filter(Boolean).join(", ") || "nothing new"}. Your progress is kept.`;
+  const openDeckCopy = d => { ui.tab = "flashcards"; ui.fc = null; ui.deckId = d.id; render(); window.scrollTo(0, 0); };
   const copyOfItem = itemId => decksArr().find(d => d.sharedFrom && d.sharedFrom.i === itemId);
   const copyOfCode = code => decksArr().find(d => d.sharedFrom && d.sharedFrom.code === code);
 
@@ -51179,11 +51182,12 @@ ${kindPreview("study")}${kindPreview("project")}`;
         previewSheet({p, sharer: it.user_id === myId() ? "" : it.author_name, isMine: it.user_id === myId(), item: it, meta: {g: it.group_id, i: it.id, v: it.updated_at, by: it.author_name, n: g ? g.name : ""}}); return true; }
       case "grp-item-add": case "grp-item-study": { const it = itemOf(id), p = it && itemDeck(it); if (!p) return true;
         const ex = copyOfItem(it.id);
+        if (ex && act === "grp-item-add") { openDeckCopy(ex); return true; }   // yours already: it opens
         const go = nd => { if (act === "grp-item-study" && nd.cards.length) { ui.tab = "flashcards"; startStudy([nd.id]); } else if (act === "grp-item-study") { const qz = nd.aiQuizzes[0]; if (qz) startAiQuiz(nd.id, qz.id); } };
         if (ex) { go(ex); return true; }
         addDeckCopy(p, {g: it.group_id, i: it.id, v: it.updated_at, by: it.author_name, n: g ? g.name : ""}, matchCourse(p.course) || matchCourse(g && g.course), go, act === "grp-item-add");
         return true; }
-      case "grp-item-open": { const d = copyOfItem(id); if (d) { ui.tab = "flashcards"; ui.fc = null; ui.deckId = d.id; render(); window.scrollTo(0, 0); } return true; }
+      case "grp-item-open": { const d = copyOfItem(id); if (d) openDeckCopy(d); return true; }
       case "grp-item-update": { const it = itemOf(id), d = copyOfItem(id), p = it && itemDeck(it); if (!d || !p) return true;
         const r = mergeDeck(d, p, {v: it.updated_at, by: it.author_name});
         saveDeck(r.nd, mergeMsg(d.name, r));
@@ -51198,7 +51202,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
         confirmSheet("Remove from Group?", `${it.title} disappears from ${g ? g.name : "the group"} for everyone. Copies people already added stay on their own boards.`, "Remove", async () => {
           try { await api.removeItem(it.id); S.items[it.group_id] = (S.items[it.group_id] || []).filter(x => x.id !== it.id); indexItems(it.group_id, S.items[it.group_id]); patch(it.group_id); toast(`Removed ${it.title}`); } catch(e) { toast(e.message); } });
         return true; }
-      case "grp-task-add": { const it = itemOf(id); if (it && g) { addTaskCopy(it, g); ui.tab = "groups"; } return true; }
+      case "grp-task-add": { const it = itemOf(id); const have = it && copyOfTask(it.id); if (have) { openTask(have); return true; } if (it && g) { addTaskCopy(it, g); ui.tab = "groups"; } return true; }
       case "grp-task-update": { const it = itemOf(id); if (it && g) { updateTaskCopy(it, g); if (S.changed[g.id]) { S.changed[g.id]--; updateNavBadge(); } } return true; }
       case "grp-task-open": openTask(copyOfTask(id)); return true;
       case "grp-report": { const k = el && el.dataset ? el.dataset.kind : ""; if (g && ["message", "item", "member"].includes(k)) reportSheet(g, k, id); return true; }
@@ -129895,7 +129899,12 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
   function fillPanes(){ document.querySelectorAll(".grp-wbs[data-gid]").forEach(el => { const b = el.querySelector(".grp-wbs-body"); if (b) { const h = paneBody(el.dataset.gid); if (b.innerHTML !== h) b.innerHTML = h; } }); }
   hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-wbs" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8M7 12l3-3 2 2 4-4"/></svg>Whiteboards</h3><button type="button" class="btn small" data-act="grp-wb-share" data-id="${esc(g.id)}">Share a Whiteboard</button></div>
     <p class="mini" style="margin:0 0 10px">Boards shared here are live: add one to your Whiteboards to draw on it with everyone.</p><div class="grp-wbs-body">${paneBody(g.id)}</div></section>` : "");
+  const adding = new Set();   // being added now: a second tap doesn't make a second copy
   async function openFromGroup(bid, gid, add){
+    if (adding.has(bid)) return; adding.add(bid);
+    try { await openFromGroup1(bid, gid, add); } catch (e) { toast("Couldn't open that whiteboard. Check your connection and try again."); } finally { adding.delete(bid); }
+  }
+  async function openFromGroup1(bid, gid, add){
     const have = mineOf(bid); if (have) { W.open(have.id); window.scrollTo(0, 0); return; }
     const c = GB.get(gid), row = c && c.rows && c.rows.find(r => r.id === bid); if (!row) return;
     const gname = ((G() && G().groups ? G().groups() : []).find(x => x.id === gid) || {}).name;
@@ -149773,7 +149782,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   async function deckFor(p){
     if (DECK && DECK.id === p.id) return DECK;
     dropDeck();
-    const bytes = await get("deck:" + p.id);
+    let bytes = await get("deck:" + p.id);
+    if (!bytes) { bytes = (await Promise.all(fire("pr-bytes", p))).find(Boolean); if (bytes) await put("deck:" + p.id, bytes).catch(() => {}); }
     if (!bytes) throw new Error("This presentation's slides aren't on this device. Add them again from the same file.");
     const d = await openDeck(bytes, p.kind, p.notesArr, {pages: p.pages}); d.id = p.id; DECK = d; return d;
   }
@@ -152412,7 +152422,14 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       } catch (e) { if (/sbg_pres_plan|function|schema cache/i.test(String(e && e.message))) toast("Only the person who shared this presentation can change its speakers until the server is updated."); }
     }, 1500);
   });
-  hook("pr-open", p => { if (p && p.share && online()) return load(true).catch(() => {}); });
+  // (the newest plan first, but a slow connection never keeps the slides from opening)
+  hook("pr-open", p => { if (p && p.share && online()) return Promise.race([load(true).catch(() => {}), new Promise(r => setTimeout(r, 4000))]); });
+  // its slides aren't on this device any more (the browser cleared them): the group's copy again
+  hook("pr-bytes", async p => {
+    if (!p || !p.share || !online()) return null;
+    const it = pres().find(i => i.id === p.share.iid), path = (it && it.data.path) || p.share.path; if (!path) return null;
+    try { return new Uint8Array(await (await sbDownload(path, cli())).arrayBuffer()); } catch (e) { return null; }
+  });
 
   // a PowerPoint's video and sound files (they can be big); the slides shared without them
   const MEDIA_RX = /^ppt\/media\/[^/]+\.(mp4|m4v|mov|webm|ogv|mpg|mpeg|wmv|avi|mkv|mp3|m4a|wav|wma|aac|ogg)$/i;
@@ -152454,7 +152471,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       try {
         const blob = await sbDownload(d.path, cli()), bytes = new Uint8Array(await blob.arrayBuffer());
         const p = await X.createFrom(bytes, d.kind === "pdf" ? "pdf" : "pptx", {name: link.title, courseId: matchC || "", pages: Array.isArray(d.pages) ? d.pages : null}, Array.isArray(d.notes) ? d.notes : null);
-        linkTo(p, it); X.save(); X.rerenderList(); toast(`Added ${p.name}`);
+        linkTo(p, it); X.save(); X.rerenderList(); fillSecs(); toast(`Added ${p.name}`);   // (the group's card says Practice at once, not Add until its next refresh)
         if (then) then(p);
         return p;
       } catch (e) { toast("Couldn't get the group's slides. Add your own copy instead."); }
@@ -152752,7 +152769,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       case "prg-share-to": shareSheet(id, el.dataset.g || ""); return true;
       case "prg-share-go": shareGo(); return true;
       case "prg-groups": if (dlg.open) dlg.close(); ui.tab = "groups"; render(); window.scrollTo(0, 0); return true;
-      case "prg-add": addFromGroup(id); return true;
+      // added, it opens: the card said Add for up to 20 seconds more, and pressing it again did nothing
+      case "prg-add": { const tab = ui.tab; addFromGroup(id, p => { if (ui.tab === tab && !dlg.open && !X.stage()) X.stageOpen(p.id); }); return true; }
       case "prg-live": liveStart(id); return true;
       case "prg-join": join(id); return true;
       case "prg-task-new": if (dlg.open) dlg.close(); X.newSheet("", {taskId: id}); return true;
@@ -153461,7 +153479,12 @@ function paneBody(gid){
 function fillPanes(){ document.querySelectorAll(".grp-cms[data-gid]").forEach(el => { const b = el.querySelector(".grp-cms-body"); if (b) { const h = paneBody(el.dataset.gid); if (b.innerHTML !== h) b.innerHTML = h; } }); }
 hook("grp-boards", g => g && g.id ? `<section class="card grp-sec grp-cms" data-gid="${esc(g.id)}"><div class="grp-wbs-head"><h3 class="fsec"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="6" cy="6" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="12" cy="18" r="2.5"/><path d="M8.5 6h7M7.2 8.2l3.6 7.6M16.8 8.2l-3.6 7.6"/></svg>Concept Maps</h3><button type="button" class="btn small" data-act="grp-cm-share" data-id="${esc(g.id)}">Share a Concept Map</button></div>
   <p class="mini" style="margin:0 0 10px">Maps shared here are live: add one to your maps to build it with everyone.</p><div class="grp-cms-body">${paneBody(g.id)}</div></section>` : "");
+const adding = new Set();   // being added now: a second tap doesn't make a second copy
 async function openFromGroup(bid, gid, add){
+  if (adding.has(bid)) return; adding.add(bid);
+  try { await openFromGroup1(bid, gid, add); } catch (e) { toast("Couldn't open that map. Check your connection and try again."); } finally { adding.delete(bid); }
+}
+async function openFromGroup1(bid, gid, add){
   let h = byBid(bid);
   if (!h) {
     const c = GB.get(gid), row = c && c.rows && c.rows.find(r => r.id === bid); if (!row) return;

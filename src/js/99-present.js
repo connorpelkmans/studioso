@@ -463,7 +463,8 @@
   async function deckFor(p){
     if (DECK && DECK.id === p.id) return DECK;
     dropDeck();
-    const bytes = await get("deck:" + p.id);
+    let bytes = await get("deck:" + p.id);
+    if (!bytes) { bytes = (await Promise.all(fire("pr-bytes", p))).find(Boolean); if (bytes) await put("deck:" + p.id, bytes).catch(() => {}); }
     if (!bytes) throw new Error("This presentation's slides aren't on this device. Add them again from the same file.");
     const d = await openDeck(bytes, p.kind, p.notesArr, {pages: p.pages}); d.id = p.id; DECK = d; return d;
   }
