@@ -6126,14 +6126,17 @@ async function unzipText(buf, want){
 // "Oct 20<tab>25%" would read "Oct 2025%". (A tab stop in a paragraph's settings, <w:tab w:val=...>, isn't one.)
 const paraText = (xml, pTag, tTag) => xml.split(new RegExp(`</${pTag}>`)).map(p => (p.match(new RegExp(`<${tTag}(?: [^>]*)?>[^<]*</${tTag}>|<w:tab\\s*/>|<w:ptab [^>]*/>|<w:noBreakHyphen\\s*/>|<(?:w:br|w:cr|a:br)(?: [^>]*)?/?>`, "g")) || [])
   .map(t => /^<w:p?tab/.test(t) ? "\t" : /^<w:noBreak/.test(t) ? "-" : /^<(?:w:br|w:cr|a:br)/.test(t) ? "\n" : xmlDecode(t.replace(/<[^>]+>/g, ""))).join("")).map(s => s.trim()).filter(Boolean);
-// A deck's slides (in order) and each one's speaker notes. Notes are numbered on their own (slide 3's can be notesSlide1.xml when it's the
-// first slide with any), so a slide's links say which are its own.
+// A deck's slides, in the order they're shown, and each one's speaker notes. The numbers in the files' names don't say either: a slide
+// keeps its number when it's moved, and notes are numbered on their own (slide 3's can be notesSlide1.xml when it's the first slide with
+// any), so the deck's own list gives the order and a slide's links say which notes are its own.
 async function pptxSlides(buf){
-  const files = await unzipText(buf, n => /^ppt\/(?:(?:slides\/slide|notesSlides\/notesSlide)\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels)$/.test(n));
-  const num = n => Number((n.match(/(\d+)\.xml$/) || [0, 0])[1]);
-  return Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b)).map(n => {
+  const files = await unzipText(buf, n => /^ppt\/(?:(?:slides\/slide|notesSlides\/notesSlide)\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels|presentation\.xml|_rels\/presentation\.xml\.rels)$/.test(n));
+  const num = n => Number((/(\d+)\.xml$/.exec(n) || [0, 0])[1]), at = {};
+  for (const [t] of (files["ppt/_rels/presentation.xml.rels"] || "").matchAll(/<Relationship\b[^>]*>/g)) { const id = /\bId="([^"]+)"/.exec(t), to = /\bTarget="(?:\/ppt\/)?(slides\/slide\d+\.xml)"/.exec(t); if (id && to) at[id[1]] = "ppt/" + to[1]; }
+  const shown = [...(files["ppt/presentation.xml"] || "").matchAll(/<p:sldId\b[^>]*\br:id="([^"]+)"/g)].map(m => at[m[1]]).filter(n => n && files[n]);
+  return (shown.length ? shown : Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b))).map((n, i) => {
     const rel = /notesSlides\/notesSlide\d+\.xml/.exec(files[`ppt/slides/_rels/slide${num(n)}.xml.rels`] || ""), nt = rel && files["ppt/" + rel[0]];
-    return {n: num(n), xml: files[n], notes: nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""};
+    return {n: shown.length ? i + 1 : num(n), xml: files[n], notes: nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""};
   });
 }
 async function pptxText(buf){
@@ -30584,7 +30587,8 @@ const OFFICE = (() => {
 
   /* ---------- numbers for lists ---------- */
   function roman(n){ let s = ""; const v = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]]; n = clamp(n, 1, 3999); for (const [k, r] of v) while (n >= k) { s += r; n -= k; } return s; }
-  function letters(n){ n = clamp(n, 1, 18278); let s = ""; while (n > 0) { n--; s = String.fromCharCode(97 + n % 26) + s; n = Math.floor(n / 26); } return s; }
+  // (after z, Word and PowerPoint repeat the letter: aa, bb, cc)
+  const letters = n => { n = clamp(n, 1, 780); return String.fromCharCode(97 + (n - 1) % 26).repeat(Math.ceil(n / 26)); };
   function fmtCount(n, f){
     f = String(f || "decimal");
     if (/^lowerLetter|alphaLc/.test(f)) return letters(n);
@@ -30721,17 +30725,23 @@ const OFFICE = (() => {
     return (S.memo[id] = out);
   }
   function wNumbering(nx){
-    const N = {abs: {}, nums: {}, cnt: {}};
+    const N = {abs: {}, nums: {}, cnt: {}, begun: {}}, byStyle = {}, link = {};
     if (!nx) return N;
-    for (const a of kids(nx, "w:abstractNum")) {
+    const levels = e => {
       const lv = {};
-      for (const l of kids(a, "w:lvl")) lv[clamp(num(at(l, "w:ilvl")), 0, 8)] = {fmt: at(kid(l, "w:numFmt"), "w:val") || "decimal", text: at(kid(l, "w:lvlText"), "w:val") ?? "", start: num(at(kid(l, "w:start"), "w:val"), 1), p: wP(kid(l, "w:pPr")), r: wR(kid(l, "w:rPr"))};
-      N.abs[at(a, "w:abstractNumId")] = lv;
+      for (const l of kids(e, "w:lvl")) lv[clamp(num(at(l, "w:ilvl")), 0, 8)] = {fmt: at(kid(l, "w:numFmt"), "w:val") || "decimal", text: at(kid(l, "w:lvlText"), "w:val") ?? "", start: num(at(kid(l, "w:start"), "w:val"), 1), p: wP(kid(l, "w:pPr")), r: wR(kid(l, "w:rPr"))};
+      return lv;
+    };
+    for (const a of kids(nx, "w:abstractNum")) {
+      const id = at(a, "w:abstractNumId"), own = at(kid(a, "w:styleLink"), "w:val"), to = at(kid(a, "w:numStyleLink"), "w:val");
+      N.abs[id] = levels(a); if (own) byStyle[own] = id; if (to) link[id] = to;
     }
     for (const n of kids(nx, "w:num")) {
-      const ov = {};
-      for (const o of kids(n, "w:lvlOverride")) { const s = at(kid(o, "w:startOverride"), "w:val"); if (s != null) ov[num(at(o, "w:ilvl"))] = num(s, 1); }
-      N.nums[at(n, "w:numId")] = {lv: N.abs[at(kid(n, "w:abstractNumId"), "w:val")] || {}, ov};
+      let a = at(kid(n, "w:abstractNumId"), "w:val");
+      if (link[a] != null && byStyle[link[a]] != null) a = byStyle[link[a]];   // a list style: its levels are kept with the style's own list
+      const ov = {}, lv = Object.assign({}, N.abs[a]);
+      for (const o of kids(n, "w:lvlOverride")) { const s = at(kid(o, "w:startOverride"), "w:val"); Object.assign(lv, levels(o)); if (s != null) ov[num(at(o, "w:ilvl"))] = num(s, 1); }
+      N.nums[at(n, "w:numId")] = {abs: a, lv, ov};
     }
     return N;
   }
@@ -30739,8 +30749,9 @@ const OFFICE = (() => {
     const nm = N.nums[id]; if (!nm || id === "0") return null;
     const lv = nm.lv[ilvl]; if (!lv) return null;
     const start = k => nm.ov[k] != null ? nm.ov[k] : (nm.lv[k] ? nm.lv[k].start : 1);
-    const c = N.cnt[id] || (N.cnt[id] = []);
-    c[ilvl] = c[ilvl] == null ? start(ilvl) : c[ilvl] + 1;
+    // lists made from the same definition count on from each other, unless one says where it starts
+    const c = N.cnt[nm.abs] || (N.cnt[nm.abs] = []), first = N.begun[id] || (N.begun[id] = {});
+    c[ilvl] = c[ilvl] == null || (nm.ov[ilvl] != null && !first[ilvl]) ? start(ilvl) : c[ilvl] + 1; first[ilvl] = true;
     for (let k = ilvl + 1; k < 9; k++) c[k] = null;
     let text;
     if (lv.fmt === "bullet") text = bulletChar(lv.text, lv.r.font, ilvl);
@@ -31649,7 +31660,7 @@ const OFFICE = (() => {
 
   /* ================= Excel and CSV ================= */
   const BUILTIN = {0: "General", 1: "0", 2: "0.00", 3: "#,##0", 4: "#,##0.00", 5: '"$"#,##0_);("$"#,##0)', 6: '"$"#,##0_);[Red]("$"#,##0)', 7: '"$"#,##0.00_);("$"#,##0.00)', 8: '"$"#,##0.00_);[Red]("$"#,##0.00)',
-    9: "0%", 10: "0.00%", 11: "0.00E+00", 12: "General", 13: "General", 14: "m/d/yyyy", 15: "d-mmm-yy", 16: "d-mmm", 17: "mmm-yy", 18: "h:mm AM/PM", 19: "h:mm:ss AM/PM", 20: "h:mm", 21: "h:mm:ss", 22: "m/d/yyyy h:mm",
+    9: "0%", 10: "0.00%", 11: "0.00E+00", 12: "# ?/?", 13: "# ??/??", 14: "m/d/yyyy", 15: "d-mmm-yy", 16: "d-mmm", 17: "mmm-yy", 18: "h:mm AM/PM", 19: "h:mm:ss AM/PM", 20: "h:mm", 21: "h:mm:ss", 22: "m/d/yyyy h:mm",
     37: "#,##0 ;(#,##0)", 38: "#,##0 ;[Red](#,##0)", 39: "#,##0.00;(#,##0.00)", 40: "#,##0.00;[Red](#,##0.00)", 41: '_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)', 42: '_("$"* #,##0_);_("$"* \\(#,##0\\);_("$"* "-"_);_(@_)',
     43: '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)', 44: '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', 45: "mm:ss", 46: "[h]:mm:ss", 47: "mm:ss.0", 48: "##0.0E+0", 49: "@"};
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -31684,6 +31695,8 @@ const OFFICE = (() => {
     if (!(v > -1e7 && v < 3e6)) return general(v);
     const d = serialDate(v, d1904);
     if (isNaN(d)) return general(v);
+    // "[$-409]" (whose language), "[Red]" and "[>1]" aren't part of the date; "[h]" is
+    sec = sec.replace(/\[\$([^\]-]*)(-[^\]]*)?\]/g, (m, sym) => sym ? `"${sym}"` : "").replace(/\[(?!h+\]|m+\]|s+\])[^\]]*\]/gi, "");
     const toks = sec.match(/\[h+\]|\[m+\]|\[s+\]|yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|am\/pm|A\/P|a\/p|\.0+|"[^"]*"|\\.|_.|\*.|[[\]]|./gi) || [];
     const ampm = toks.some(t => /^(AM\/PM|A\/P)$/i.test(t));
     const isTime = (i, dir) => { for (let k = i + dir; k >= 0 && k < toks.length; k += dir) { const t = toks[k].toLowerCase(); if (/^(h+|\[h+\])$/.test(t)) return dir < 0; if (/^(s+|\[s+\])$/.test(t)) return dir > 0; if (/^[ydm]/.test(t)) return false; } return false; };
@@ -31718,8 +31731,25 @@ const OFFICE = (() => {
     return out;
   }
   const literal = s => s.replace(/"([^"]*)"|\\(.)|_.|\*.|\[[^\]]*\]/g, (m, q, e) => q !== undefined ? q : e !== undefined ? e : m[0] === "_" ? " " : "");
+  // a format without its quoted and escaped text, so what's left is code
+  const codeOnly = s => s.replace(/"[^"]*"|\\.|_.|\*./g, "");
+  // to so many places, from the 15 digits Excel keeps (so 2.675 is 2.68, and 28.5% is 29%)
+  function rounded(v, places){
+    const a = Number(Math.abs(v).toPrecision(15)), up = /e/.test(String(a)) ? NaN : Math.round(Number(a + "e" + places));
+    return up < 1e15 ? Number(up + "e-" + places).toFixed(places) : a.toFixed(places);
+  }
+  // a number as a fraction ("# ?/?": the nearest with one digit below the line, "# ?/8": in eighths), or null when that isn't the format
+  function fmtFrac(v, s){
+    const m = s.includes("/") && s.length < 256 && /^((?:"[^"]*"|\\.|_.|\*.|[^"\\_*#0?])*)(?:([#0?,]+)(?:\s|\\ |_.|"\s*")+)?[#0?]+\s*\/\s*([#0?]+|[1-9]\d*)([\s\S]*)$/.exec(s); if (!m) return null;
+    const a = Number(Math.abs(v).toPrecision(15)); let whole = m[2] ? Math.floor(a) : 0, n = 0, d = 1; const part = a - whole;
+    if (/^[1-9]/.test(m[3])) { d = Number(m[3]); n = Math.round(part * d); }
+    else for (let k = 1, best = Infinity; k < Math.pow(10, Math.min(m[3].length, 3)); k++) { const t = Math.round(part * k), off = Math.abs(part - t / k); if (off < best - 1e-12) { best = off; n = t; d = k; } }
+    if (m[2] && n === d) { whole++; n = 0; }
+    return literal(m[1]) + (!m[2] ? n + "/" + d : !n ? whole : (whole ? whole + " " : "") + n + "/" + d) + literal(m[4]);
+  }
   function fmtNum(v, sec){
     let s = sec.replace(/\[\$([^\]-]*)(-[^\]]*)?\]/g, (m, sym) => sym ? `"${sym}"` : "").replace(/\[(Red|Black|Blue|Green|White|Yellow|Magenta|Cyan|Color\s*\d+)\]/gi, "").replace(/\[[<>=][^\]]*\]/g, "");
+    const fr = fmtFrac(v, s); if (fr != null) return fr;
     // find the number part outside quotes
     let first = -1, last = -1, q = false;
     for (let i = 0; i < s.length; i++) {
@@ -31732,7 +31762,7 @@ const OFFICE = (() => {
     }
     if (first < 0) return literal(s).trim() ? literal(s) : general(v);
     const pre = s.slice(0, first), pat = s.slice(first, last + 1), post = s.slice(last + 1);
-    const pct = (literal(pre + post).match(/%/g) || []).length;
+    const pct = (codeOnly(pre + post).match(/%/g) || []).length;
     v *= Math.pow(100, pct);
     let out;
     const em = /^([0#?.,]*)[eE]([+-])([0#]+)$/.exec(pat);
@@ -31741,19 +31771,30 @@ const OFFICE = (() => {
       const [m, e] = Math.abs(v).toExponential(dec).split("e"); const en = Number(e);
       out = m + "E" + (en < 0 ? "-" : "+") + String(Math.abs(en)).padStart(em[3].length, "0");
     } else {
-      let ip = pat, dp = "";
-      const dot = pat.indexOf(".");
-      if (dot >= 0) { ip = pat.slice(0, dot); dp = pat.slice(dot + 1).replace(/,/g, ""); }
-      let scale = 0; while (ip.endsWith(",")) { scale++; ip = ip.slice(0, -1); }
+      const toks = pat.match(/"[^"]*"|\\.|_.|\*.|[\s\S]/g) || [], dot = toks.indexOf("."), it = dot >= 0 ? toks.slice(0, dot) : toks, dt = dot >= 0 ? toks.slice(dot + 1) : [];
+      // (each comma after the last digit is another thousand)
+      let scale = 0; for (const t of [it, dt]) while (t[t.length - 1] === ",") { scale++; t.pop(); }
       v /= Math.pow(1000, scale);
+      const ip = it.filter(t => /^[0#?,]$/.test(t)).join(""), dp = dt.join("");
       const group = ip.includes(","), minInt = (ip.match(/0/g) || []).length, decMax = (dp.match(/[0#?]/g) || []).length, decMin = (dp.match(/0/g) || []).length;
-      let str = Math.abs(v).toFixed(decMax);
-      let [i, f = ""] = str.split(".");
+      let [i, f = ""] = rounded(v, decMax).split(".");
       while (f.length > decMin && f.endsWith("0")) f = f.slice(0, -1);
       if (i === "0" && minInt === 0) i = "";
-      i = i.padStart(minInt, "0");
-      const qInt = (ip.match(/\?/g) || []).length; if (qInt) i = i.padStart(minInt + qInt, " ");
-      if (group) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      if (it.length > ip.length) {
+        // text between the digits, as in a phone number: (000) 000-0000. The digits fill the places from the right
+        const last = it.findIndex(t => /^[0#?]$/.test(t)); let out = "";
+        for (let k = it.length - 1; k >= 0; k--) {
+          if (it[k] === ",") continue;
+          if (!/^[0#?]$/.test(it[k])) { out = literal(it[k]) + out; continue; }
+          const n = k === last ? i.length : 1, d = i.slice(Math.max(0, i.length - n)); i = i.slice(0, Math.max(0, i.length - n));
+          out = (d || (it[k] === "0" ? "0" : it[k] === "?" ? " " : "")) + out;
+        }
+        i = out;
+      } else {
+        i = i.padStart(minInt, "0");
+        const qInt = (ip.match(/\?/g) || []).length; if (qInt) i = i.padStart(minInt + qInt, " ");
+        if (group) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      }
       out = i + (dot >= 0 && (f || decMin) ? "." + f : dot >= 0 && pat.endsWith(".") ? "." : "");
     }
     return literal(pre) + out + literal(post);
@@ -31761,11 +31802,21 @@ const OFFICE = (() => {
   function fmtCell(v, code, d1904){
     code = code == null ? "General" : String(code);
     if (/^general$/i.test(code.trim()) || !code.trim()) return general(v);
-    const secs = splitSec(code);
+    const secs = splitSec(code), cond = s => { const m = s.includes("[") && /\[(<=|>=|<>|<|>|=)\s*(-?[\d.]+(?:E[+-]?\d+)?)\]/i.exec(s.replace(/"[^"]*"/g, "")); return m && {op: m[1], n: Number(m[2])}; };
+    const holds = c => c.op === "<" ? v < c.n : c.op === ">" ? v > c.n : c.op === "<=" ? v <= c.n : c.op === ">=" ? v >= c.n : c.op === "=" ? v === c.n : v !== c.n;
+    // the part for text isn't for numbers: a number in a cell set to Text shows as it is
+    if (/@/.test(codeOnly(secs[secs.length - 1]))) { secs.pop(); if (!secs.length) return general(v); }
     let sec = secs[0], neg = false;
-    if (v < 0 && secs.length > 1 && secs[1].trim()) { sec = secs[1]; v = -v; }
+    if (secs.slice(0, 2).some(cond)) {
+      // parts with their own rule ([>999]…): the first whose rule holds, else the last one
+      const k = secs.slice(0, 2).findIndex(s => cond(s) && holds(cond(s)));
+      sec = secs[k >= 0 ? k : cond(secs[0]) && secs[1] != null && !cond(secs[1]) ? 1 : Math.min(2, secs.length - 1)];
+      if (v < 0) { neg = !/[-(]/.test(literal(sec)); if (!neg) v = -v; }
+    }
+    else if (v < 0 && secs.length > 1 && secs[1].trim()) { sec = secs[1]; v = -v; }
     else if (v < 0) neg = true;
-    else if (v === 0 && secs.length > 2 && secs[2] !== undefined && secs[2].trim()) sec = secs[2];
+    else if (v === 0 && secs.length > 2 && secs[2].trim()) sec = secs[2];
+    else if (v === 0 && secs.length > 2 && secs[0].trim()) return "";   // "0;-0;;" is how a sheet hides its zeros
     if (/^general$/i.test(sec.replace(/\[[^\]]*\]/g, "").trim())) return (neg ? "-" : "") + general(Math.abs(v));
     if (isDateFmt(sec)) return fmtDate(neg ? -v : v, sec, d1904);
     const s = fmtNum(neg ? -v : v, sec);
@@ -31795,7 +31846,9 @@ const OFFICE = (() => {
     S.xf = kids(kid(sx, "cellXfs"), "xf").map(x => { const al = kid(x, "alignment"); return {fmt: at(x, "numFmtId") || "0", font: num(at(x, "fontId")), fill: num(at(x, "fillId")), border: num(at(x, "borderId")), h: at(al, "horizontal"), v: at(al, "vertical"), wrap: on(kid(x, "alignment"), "wrapText") && at(al, "wrapText") != null, indent: num(at(al, "indent"))}; });
     return S;
   }
-  const cellText = s => decode(s.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, "").replace(/<[^>]*>/g, ""));
+  // characters XML can't hold are kept as _x000D_ and the like (that one is half of a line break)
+  const unX = s => s.replace(/_x000D_\n?|_x([0-9A-F]{4})_/gi, (m, h) => h ? String.fromCharCode(parseInt(h, 16)) : "\n");
+  const cellText = s => unX(decode(s.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, "").replace(/<[^>]*>/g, "")));
   // One sheet's cells, read straight from the XML (sheets can be huge)
   function xlSheet(src, ss, S, th, d1904, ctx, budget){
     const sdS = src.search(/<(?:\w+:)?sheetData\b/), sdE = src.search(/<\/(?:\w+:)?sheetData>/);
@@ -31825,7 +31878,7 @@ const OFFICE = (() => {
         let text = "", kind = "s";
         if (t === "s") text = v != null ? (ss[num(v)] || "") : "";
         else if (t === "inlineStr") { const im = /<(?:\w+:)?is>([\s\S]*?)<\/(?:\w+:)?is>/.exec(inner); text = im ? cellText(im[1]) : ""; }
-        else if (t === "str" || t === "e") { text = v || ""; kind = t === "e" ? "e" : "s"; }
+        else if (t === "str" || t === "e") { text = unX(v || ""); kind = t === "e" ? "e" : "s"; }
         else if (t === "b") { text = v === "1" ? "TRUE" : "FALSE"; kind = "b"; }
         else if (t === "d") { text = v || ""; kind = "n"; }
         else if (v != null && v !== "") { const n = Number(v); if (Number.isFinite(n)) { const code = xf ? (S.fmts[xf.fmt] || BUILTIN[xf.fmt] || "General") : "General"; text = fmtCell(n, code, d1904); kind = "n"; } else text = v; }
@@ -31861,8 +31914,11 @@ const OFFICE = (() => {
     for (const mg of G.merges) {
       if (mg.r >= nR || mg.c >= nC) continue;
       const r2 = Math.min(mg.r2, nR - 1), c2 = Math.min(mg.c2, nC - 1);
-      span.set(mg.r * 1000 + mg.c, {rs: r2 - mg.r + 1, cs: c2 - mg.c + 1});
-      for (let r = mg.r; r <= r2; r++) for (let c = mg.c; c <= c2; c++) if (r !== mg.r || c !== mg.c) covered.add(r * 1000 + c);
+      // hidden rows aren't drawn, so only the others count, and the first of them holds the cell
+      let top = -1, rs = 0; for (let r = mg.r; r <= r2; r++) if (rh[r]) { if (top < 0) top = r; rs++; }
+      if (top < 0) continue;
+      span.set(top * 1000 + mg.c, {rs, cs: c2 - mg.c + 1, of: mg.r * 1000 + mg.c});
+      for (let r = mg.r; r <= r2; r++) for (let c = mg.c; c <= c2; c++) if (r !== top || c !== mg.c) covered.add(r * 1000 + c);
     }
     const RH = 40, HH = 20;
     let html = `<table class="ofc-xt${G.grid ? "" : " ofc-nogrid"}" style="width:${R(RH + cw.reduce((a, b) => a + b, 0))}px"><colgroup><col style="width:${RH}px">${cw.map(w => `<col style="width:${R(w)}px">`).join("")}</colgroup>`;
@@ -31875,7 +31931,7 @@ const OFFICE = (() => {
       for (let c = 0; c < nC; c++) {
         const k = r * 1000 + c;
         if (covered.has(k)) continue;
-        const cell = G.cells.get(k), sp = span.get(k), s = [];
+        const sp = span.get(k), cell = G.cells.get(sp ? sp.of : k), s = [];
         tx.push(cell ? cell.text : "");
         if (!cw[c] && !sp) { row += `<td class="ofc-x0"></td>`; continue; }
         const xf = cell && cell.xf, font = xf && S ? S.fonts[xf.font] : null;
@@ -118670,8 +118726,16 @@ const SBONENOTE = (() => {
       case "on-link": {
         const s = U.secs && U.secs[Number(($("#onSec") || {}).value)]; if (!s) return true;
         const courseId = ($("#onCourse") || {}).value || "", pr = prefs();
-        const links = pr.links.filter(l => l.sid !== s.sid).concat({sid: s.sid, g: s.g || "", name: s.name, nb: s.nb, courseId, board: "", at: 0, seen: [], n: 0, more: 0});
-        setPrefs({links}); U.adding = false; paint();
+        // linked before (to pick another course, say): it keeps its board, and the board and the notes on it move to the new course
+        const was = pr.links.find(l => l.sid === s.sid) || {board: "", seen: [], n: 0, courseId};
+        const links = pr.links.filter(l => l.sid !== s.sid).concat({sid: s.sid, g: s.g || "", name: s.name, nb: s.nb, courseId, board: was.board || "", at: 0, seen: was.seen || [], n: was.n || 0, more: 0});
+        setPrefs({links}); U.adding = false;
+        if ((was.courseId || "") !== courseId) {
+          state.settings = Object.assign({}, state.settings, {noteBoards: noteBoards().map(b => b.id === was.board ? Object.assign({}, b, {courseId}) : b)}); saveSettings();
+          const moved = fromSection(s.sid).filter(x => (x.courseId || "") === (was.courseId || "")).map(x => ({kind: "note", id: x.id, after: Object.assign(clone(x), {courseId})}));
+          if (moved.length) applyChanges(moved, null);
+        }
+        paint();
         syncLink(s.sid, {say: true});
         return true;
       }
@@ -120221,6 +120285,14 @@ function pdeStamp(doc){ try { doc.setProducer("Studyboard (pdf-lib)"); doc.setMo
 
 /* Writing the edited PDF
    opts: fontkit (to embed fonts people add), fonts {id: bytes}, images {id: {bytes, type}}, annots [highlights and handwriting] */
+// which of a tick box field's boxes a value means, as its own name for ticked (null: the field has one box, or the value names none)
+function pdeTickOf(fld, ws, v){
+  if (typeof v !== "string" || !v || v === "Off" || ws.length < 2) return null;
+  const ons = ws.map(w => w.getOnValue()), k = ons.findIndex(o => o && o.decodeText() === v); if (k >= 0) return ons[k];
+  // (its boxes' values can be in a list of their own, one for each box in order)
+  const opt = fld.acroField.getExportValues(), j = opt ? opt.findIndex(o => o.decodeText() === v) : -1;
+  return (j >= 0 && ons[j]) || null;
+}
 async function pdeBake(L, bytes, edits, opts){
   opts = opts || {};
   const doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
@@ -120426,25 +120498,32 @@ async function pdeBake(L, bytes, edits, opts){
     }
     if (objOps) node.addContentStream(doc.context.register(doc.context.flateStream(enc8(objOps))));
   }
+  // field pictures in Helvetica (what most apps show and print of an answer); when a value has letters it can't draw, PDF apps are asked
+  // to draw them instead
+  const drawFields = form => { try { form.updateFieldAppearances(); } catch (err) { report.needApp = true; try { form.acroForm.dict.set(L.PDFName.of("NeedAppearances"), L.PDFBool.True); } catch (e2) {} } };
   // new fillable fields (a worksheet made fillable)
   const newFields = edits.filter(e => e.k === "q" && pages[e.p - 1]);
   if (newFields.length) {
     const form = doc.getForm(), taken = new Set(form.getFields().map(f => f.getName()));
     for (const e of newFields) {
       let nm = String(e.name || "Field").replace(/[.]/g, " ").slice(0, 60) || "Field", k = 2; while (taken.has(nm)) nm = `${e.name} ${k++}`; taken.add(nm);
-      const at = {x: e.o[0], y: e.o[1], width: e.w, height: e.h, borderWidth: 0.6, borderColor: L.rgb(0.75, 0.78, 0.85)};
+      // (on a page that's stored turned, the field is turned with it, so what's typed reads the way the page does)
+      const turn = ((pages[e.p - 1].getRotation().angle % 360) + 360) % 360, side = turn === 90 || turn === 270, tall = side ? e.w : e.h;
+      const at = {x: e.o[0] + (turn === 90 || turn === 180 ? e.w : 0), y: e.o[1] + (turn === 180 || turn === 270 ? e.h : 0), width: side ? e.h : e.w, height: tall, rotate: L.degrees(turn), borderWidth: 0.6, borderColor: L.rgb(0.75, 0.78, 0.85)};
       try {
         if (e.ft === "check") { const cb = form.createCheckBox(nm); cb.addToPage(pages[e.p - 1], at); if (e.v === true) cb.check(); }
-        else { const tf = form.createTextField(nm); if (e.ft === "multi") tf.enableMultiline(); tf.addToPage(pages[e.p - 1], Object.assign(at, {borderWidth: 0})); try { tf.setFontSize(e.ft === "multi" ? 11 : Math.max(8, Math.min(14, e.h * 0.62))); } catch (err) {} if (typeof e.v === "string" && e.v) tf.setText(e.v); }
-        report.newFields = (report.newFields || 0) + 1;
+        else { const tf = form.createTextField(nm); if (e.ft === "multi") tf.enableMultiline(); tf.addToPage(pages[e.p - 1], Object.assign(at, {borderWidth: 0})); try { tf.setFontSize(e.ft === "multi" ? 11 : Math.max(8, Math.min(14, tall * 0.62))); } catch (err) {} if (typeof e.v === "string" && e.v) tf.setText(e.v); }
+        report.newFields = (report.newFields || 0) + 1; if (e.id) (report.fieldNames = report.fieldNames || {})[e.id] = nm;
       } catch (err) {}
     }
+    drawFields(form);
   }
   // form fields: what was typed, ticked or picked
   const fields = edits.filter(e => e.k === "f" && e.name);
   if (fields.length) {
     let form = null; try { form = doc.getForm(); } catch (e) { report.fieldsSkipped += fields.length; }
     if (form) {
+      const codes = [];
       for (const e of fields) {
         try {
           const fld = form.getField(e.name);
@@ -120452,15 +120531,25 @@ async function pdeBake(L, bytes, edits, opts){
             const max = fld.getMaxLength(); fld.setText(max ? String(e.v || "").slice(0, max) : String(e.v || ""));
             if (fld.isMultiline() || e.fsz) try { fld.setFontSize(e.fsz || 10); } catch (err) {}
           }
-          else if (fld instanceof L.PDFCheckBox) { if (e.v === true || (e.v && e.v !== "Off")) fld.check(); else fld.uncheck(); }
+          else if (fld instanceof L.PDFCheckBox) {
+            // Yes and No can be two boxes of one field, each with a value of its own: the one that was ticked, and only that one
+            const ws = fld.acroField.getWidgets(), on = pdeTickOf(fld, ws, e.v);
+            if (on) { fld.acroField.dict.set(L.PDFName.of("V"), on); ws.forEach(w => w.setAppearanceState(w.getOnValue() === on ? on : L.PDFName.of("Off"))); }
+            else if (e.v === true || (e.v && e.v !== "Off")) fld.check(); else fld.uncheck();
+          }
           else if (fld instanceof L.PDFRadioGroup) { if (e.v) fld.select(String(e.v)); else fld.clear(); }
-          else if (fld instanceof L.PDFDropdown || fld instanceof L.PDFOptionList) { if (e.v) fld.select(String(e.v)); else fld.clear(); }
+          else if (fld instanceof L.PDFDropdown || fld instanceof L.PDFOptionList) {
+            // a choice can have a code behind it (NY for New York): the field shows the name, and its value is the code
+            const v = String(e.v || ""), hit = v ? fld.acroField.getOptions().find(o => o.value.decodeText() === v) : null, name = hit ? (hit.display || hit.value).decodeText() : v;
+            if (!v) fld.clear(); else fld.select(name);
+            if (hit && name !== v) codes.push([fld, hit.value]);
+          }
           else { report.fieldsSkipped++; continue; }
           report.fields++;
         } catch (err) { report.fieldsSkipped++; }
       }
-      // field pictures in Helvetica; when a value has letters it can't draw, PDF apps are asked to draw them instead
-      try { form.updateFieldAppearances(); } catch (err) { report.needApp = true; try { form.acroForm.dict.set(L.PDFName.of("NeedAppearances"), L.PDFBool.True); } catch (e2) {} }
+      drawFields(form);
+      codes.forEach(([fld, v]) => fld.acroField.dict.set(L.PDFName.of("V"), v));
     }
   }
   for (const a of opts.annots || []) { const page = pages[a.p - 1]; if (page) { try { pdeAnnot(L, doc, page, a, !!opts.flatten); report.annots++; } catch (err) {} } }
@@ -120489,28 +120578,107 @@ async function pdeBake(L, bytes, edits, opts){
 async function pdeReorg(L, bytes, plan, others){
   const doc = await L.PDFDocument.load(bytes, {updateMetadata: false, ignoreEncryption: true});
   if (doc.isEncrypted) { const err = new Error("This PDF is locked (encrypted), so its pages can't be changed here."); err.code = "locked"; throw err; }
-  const own = doc.getPages(), extra = [];
+  const own = doc.getPages(), extra = [], N = L.PDFName.of;
   for (const b of others || []) { const d = await L.PDFDocument.load(b, {ignoreEncryption: true}); if (d.isEncrypted) { const err = new Error("One of the added PDFs is locked (encrypted)."); err.code = "locked"; throw err; } extra.push(d); }
+  // a page can take its size, fonts and turn from a group of pages it's in: it gets its own before it's moved out of the group
+  for (const pg of own) for (const k of ["Resources", "MediaBox", "CropBox", "Rotate"]) if (!pg.node.get(N(k))) { const v = pg.node.getInheritableAttribute(N(k)); if (v) pg.node.set(N(k), v); }
+  // every page's own turn, read before any page is turned (a copy is made of the page as it was)
+  const angle = own.map(pg => pg.getRotation().angle), exAngle = extra.map(d => d.getPages().map(pg => pg.getRotation().angle));
   const copies = new Map();
   for (let k = 0; k < extra.length; k++) { const want = [...new Set(plan.filter(x => x.s === k + 1).map(x => x.p - 1))]; const got = want.length ? await doc.copyPages(extra[k], want) : []; want.forEach((i, j) => copies.set((k + 1) + ":" + i, got[j])); }
   const used = new Set(), next = [];
   for (const x of plan) {
-    let pg;
+    let pg, was = 0;
     if (x.blank) pg = doc.addPage(x.blank);
-    else if (!x.s) { pg = own[x.p - 1]; if (!pg) continue; if (used.has(pg)) pg = (await doc.copyPages(doc, [x.p - 1]))[0]; used.add(pg); }
-    else pg = copies.get(x.s + ":" + (x.p - 1));
-    if (!pg) continue;
-    if (x.rot) pg.setRotation(L.degrees(((pg.getRotation().angle + x.rot) % 360 + 360) % 360));
+    else {
+      const from = x.s ? extra[x.s - 1] : doc, i = x.p - 1;
+      pg = x.s ? copies.get(x.s + ":" + i) : own[i]; if (!pg) continue;
+      was = (x.s ? exAngle[x.s - 1] : angle)[i];
+      // the same page again is a page of its own
+      if (used.has(pg)) pg = (await doc.copyPages(from, [i]))[0];
+      used.add(pg);
+    }
+    const turn = ((was + (x.rot || 0)) % 360 + 360) % 360;
+    if (pg.getRotation().angle !== turn && turn % 90 === 0) pg.setRotation(L.degrees(turn));
     next.push(pg);
   }
   if (!next.length) throw new Error("A PDF needs at least one page.");
   while (doc.getPageCount()) doc.removePage(0);
   next.forEach(pg => doc.addPage(pg));
+  // (a file this can't follow is saved with everything in it, as it was)
+  try { pdeDrop(L, doc, next, own); } catch (e) {}
   pdeStamp(doc);
   return doc.save({useObjectStreams: false});
 }
+/* After pages are taken out: what only they used (their words, pictures, answers) goes too. So two pages saved from a book are a small
+   file, and what was on a page that was taken out isn't still inside it. The whole file is followed before anything is changed.
+   kept: the file's pages now; own: the pages it had */
+function pdeDrop(L, doc, kept, own){
+  const ctx = doc.context, N = L.PDFName.of, isRef = v => v instanceof L.PDFRef, at = v => isRef(v) ? ctx.lookup(v) : v, get = (d, k) => d.get(N(k));
+  const keep = new Map(kept.map(pg => [pg.node, pg])), marks = new Set(), lost = new Set();
+  const annots = (pg, set) => { const a = at(get(pg.node, "Annots")); if (a instanceof L.PDFArray) a.asArray().forEach(r => { if (isRef(r)) set.add(r); }); };
+  kept.forEach(pg => annots(pg, marks)); (own || []).forEach(pg => { if (!keep.has(pg.node)) annots(pg, lost); });
+  const pageGone = v => { const d = at(v); return d instanceof L.PDFPageLeaf && !keep.has(d); };
+  const memo = new Map();
+  const kidsOf = (d, k) => { const v = at(get(d, k)); return v instanceof L.PDFArray ? v.asArray() : v == null ? [] : [get(d, k)]; };
+  // a form field goes when every box it has was on a page that's gone (one that still has a box keeps them all: a choice is known by
+  // its place among them); a piece of the reading order (for screen readers) goes when everything it marks was on those pages
+  const boxLost = r => isRef(r) && lost.has(r) && !marks.has(r);
+  const allLost = r => { const d = at(r), ks = d instanceof L.PDFDict ? kidsOf(d, "Kids") : []; return ks.length ? ks.every(allLost) : boxLost(r); };
+  const isElem = d => !!(get(d, "S") && get(d, "P") && (get(d, "K") != null || get(d, "Pg")));
+  const markGone = (v, pg) => {
+    const d = at(v); if (!(d instanceof L.PDFDict)) return !!pg && pageGone(pg);
+    if (isElem(d)) return isRef(v) ? gone(v) : elemGone(d);
+    return !!(get(d, "Pg") || pg) && pageGone(get(d, "Pg") || pg);
+  };
+  const elemGone = d => { const ks = kidsOf(d, "K"), pg = get(d, "Pg"); return ks.length ? ks.every(k => markGone(k, pg)) : !!pg && pageGone(pg); };
+  const gone = r => {
+    if (memo.has(r)) return memo.get(r);
+    memo.set(r, false); const d = ctx.lookup(r); let g = false;
+    if (d instanceof L.PDFPageLeaf) g = !keep.has(d);
+    else if (d instanceof L.PDFDict) {
+      if (get(d, "T") || get(d, "FT")) g = allLost(r);
+      else if (lost.has(r)) g = isRef(get(d, "Parent")) && kidsOf(at(get(d, "Parent")), "Kids").includes(r) ? allLost(get(d, "Parent")) : boxLost(r);
+      else if (isElem(d)) g = elemGone(d);
+    }
+    memo.set(r, g); return g;
+  };
+  // everything the kept pages, the bookmarks, the form and the rest of the file still use
+  const seen = new Set(), todo = [], fix = [], T = ctx.trailerInfo;
+  // (in these lists a gone thing is taken out; anywhere else, a link to a page that's gone leads nowhere)
+  const LISTS = new Set(["Fields", "Kids", "CO", "K", "Annots"]);
+  const visit = (v, key) => { if (isRef(v)) { const o = ctx.lookup(v); if (seen.has(v)) return; seen.add(v); if (o) todo.push([o, key]); } else if (v instanceof L.PDFDict || v instanceof L.PDFArray || v instanceof L.PDFStream) todo.push([v, key]); };
+  [T.Root, T.Info, T.Encrypt, T.ID].forEach(v => { if (v) visit(v, ""); });
+  while (todo.length) {
+    const [o, key] = todo.pop();
+    if (o instanceof L.PDFArray) {
+      const out = []; o.asArray().forEach((v, i) => { if (isRef(v) && gone(v)) out.push(i); else visit(v, key === "Nums" || key === "Names" ? "" : key); });
+      if (out.length) fix.push(() => out.reverse().forEach(i => LISTS.has(key) ? o.remove(i) : o.set(i, L.PDFNull)));
+      continue;
+    }
+    const d = o instanceof L.PDFStream ? o.dict : o; if (!(d instanceof L.PDFDict)) continue;
+    // a page's list of notes, links and boxes is its own, and each says which page it's on
+    if (o instanceof L.PDFPageLeaf) { const pg = keep.get(o), a = at(get(o, "Annots")); if (pg && a instanceof L.PDFArray) a.asArray().forEach(r => { const x = at(r); if (x instanceof L.PDFDict && isRef(get(x, "P")) && get(x, "P") !== pg.ref && pageGone(get(x, "P"))) fix.push(() => x.set(N("P"), pg.ref)); }); }
+    const elem = isElem(d) && get(d, "Pg") && pageGone(get(d, "Pg"));
+    if (elem) { const k = at(get(d, "K")); if (k instanceof L.PDFArray) fix.push(() => { for (let i = k.size() - 1; i >= 0; i--) if (at(k.get(i)) instanceof L.PDFNumber) k.remove(i); }); }
+    for (const [k, v] of d.entries()) { if (isRef(v) && gone(v)) fix.push(() => { if (d.get(k) === v) d.delete(k); }); else visit(v, k.decodeText()); }
+  }
+  fix.forEach(f => f());
+  for (const [ref] of ctx.enumerateIndirectObjects()) if (!seen.has(ref)) ctx.delete(ref);
+}
 const enc8 = s => new TextEncoder().encode(s);
 function concatU8(list){ const out = new Uint8Array(list.reduce((t, x) => t + x.length, 0)); let p = 0; for (const x of list) { out.set(x, p); p += x.length; } return out; }
+/* What a form field with this name is for, from your own details (date, id, name, cls), or "" when it isn't plainly one of them.
+   Whole words only: Candidate Name isn't a date, and a phone or room number isn't a student ID. When in doubt it stays empty: an empty
+   box is seen before the form is handed in, a wrong answer isn't */
+function pdeFillKind(k, me){
+  const has = re => new RegExp("(^|[^a-z])(" + re + ")([^a-z]|$)").test(k);
+  if (has("date|todaysdate|datesigned") && !has("birth|born|due|dob|start|begin|end|expir\\w*|issued?|graduat\\w*|deadline|exam|test|event|meeting|revis\\w*|hired?|effective|(date|dates) (from|to)|(from|to) date")) return me.date;
+  if (has("(student|candidate|pupil|learner|school|university|college)('?s)? ?(id|number|no|num)") || has("(your|my) id") || /^\W*id( number| no)?\W*(id( number| no)?\W*)?$/.test(k)) return me.id;
+  if (has("name") && !(has("name of") && !has("name of (the )?(student|candidate|applicant|pupil|learner)")) && !has("parents?|teachers?|guardians?|schools?|courses?|class|subject|company|employer|emergency|mothers?|fathers?|spouse|contact|book|file|user|instructors?|professors?|doctor|physician|project|event|partners?|supervisors?|witness|tutors?|advis[eo]rs?|bank|account|city|street|team|group|middle|maiden|nick|section|department|organi[sz]ation|university|college|program(me)?|first|last|sur|family|given")) return me.name;
+  if (has("class|course|subject") && !has("id|number|no|num|date|time|room|size|rank|year|grade|period|section|start|end|school|teachers?|instructors?|professors?|fees?")) return me.cls;
+  return "";
+}
 /*PDFEDIT-ENGINE-END*/
 /*PDFREAD-START*/
 /* Which of a PDF's text goes to the AI (Ask This PDF, Study), when it's too long to go whole. pages: [{n, t}], page numbers kept.
@@ -120817,6 +120985,8 @@ function pdrAsk(pages, q, prev, max){
     const a = r * Math.PI / 180, [x0, y0] = toVp(pg, o[0], o[1]), [x1, y1] = toVp(pg, o[0] + Math.cos(a), o[1] + Math.sin(a));
     return {x: x0, y: y0, rot: Math.atan2(y1 - y0, x1 - x0), s: Math.hypot(x1 - x0, y1 - y0)};
   }
+  // a box in page units, as it lies on screen: its top-left corner and size there, whichever way the page is turned
+  function boxVp(pg, o, w, h){ const [ax, ay] = toVp(pg, o[0], o[1]), [bx, by] = toVp(pg, o[0] + w, o[1] + h); return {x: Math.min(ax, bx), y: Math.min(ay, by), w: Math.abs(bx - ax), h: Math.abs(by - ay)}; }
   // the page-unit angle that looks level on screen (for things placed on a turned page)
   const level = (pg, x, y) => Math.round(-frame(pg, [x, y], 0).rot * 180 / Math.PI * 100) / 100;
   // where the baseline sits in a line of a font, as a share of the font size (measured once per font)
@@ -120994,7 +121164,7 @@ function pdrAsk(pages, q, prev, max){
     const qf = document.activeElement && document.activeElement.dataset && L.contains(document.activeElement) && document.activeElement.dataset.q ? {id: document.activeElement.dataset.q, v: document.activeElement.value, a: document.activeElement.selectionStart, b: document.activeElement.selectionEnd} : null;
     const list = mine().filter(e => e.p === n && !["f", "h", "m", "o"].includes(e.k) && !(ed && ed.e.id === e.id));
     const one = e => e.k === "x" ? picHtml(pg, e) : e.k === "l" ? linkHtml(pg, e) : e.k === "q" ? fieldHtml(pg, e) : editHtml(pg, e, false);
-    const ps = E.picSel && E.picSel.p === n ? (() => { const b = picBox(E.picSel.m), f = frame(pg, b.o, 0); return `<i class="pde-picsel" data-pic="1" style="left:${px(f.x)};top:${px(f.y - b.h * f.s)};width:${px(b.w * f.s)};height:${px(b.h * f.s)}" title="Drag to move this picture"></i>`; })() : "";
+    const ps = E.picSel && E.picSel.p === n ? (() => { const b = picBox(E.picSel.m), f = boxVp(pg, b.o, b.w, b.h); return `<i class="pde-picsel" data-pic="1" style="left:${px(f.x)};top:${px(f.y)};width:${px(f.w)};height:${px(f.h)}" title="Drag to move this picture"></i>`; })() : "";
     L.innerHTML = watermarkHtml(pg) + headerHtml(pg) + list.map(one).join("") + foundHtml(pg) + ps + (ed ? editHtml(pg, ed.e, true) : "") + '<i class="pde-hover" hidden></i><i class="pde-band" hidden></i><svg class="pde-lnprev" width="100%" height="100%" hidden><path/></svg>';
     if (L.scrollLeft || L.scrollTop) { L.scrollLeft = 0; L.scrollTop = 0; }
     if (pf) focusPicked(pf);
@@ -121030,7 +121200,7 @@ function pdrAsk(pages, q, prev, max){
   const fieldEdit = name => mine().find(e => e.k === "f" && e.name === name);
   function fieldValue(a){
     const ed = fieldEdit(a.fieldName); if (ed) return ed.v;
-    if (a.checkBox) return !!a.fieldValue && a.fieldValue !== "Off";
+    if (a.checkBox) return a.fieldValue && a.fieldValue !== "Off" ? a.fieldValue : false;
     if (a.fieldType === "Ch") return Array.isArray(a.fieldValue) ? a.fieldValue[0] || "" : a.fieldValue || "";
     return a.fieldValue == null ? "" : a.fieldValue;
   }
@@ -121046,7 +121216,8 @@ function pdrAsk(pages, q, prev, max){
       const v = fieldValue(a), da0 = a.defaultAppearanceData && a.defaultAppearanceData.fontSize, da = da0 > 0 && da0 <= 24 ? da0 : 0;
       const fsz = (da || (a.multiLine ? 11 : Math.min(h / pg.vp.scale * 0.62, 14))) * pg.vp.scale;
       const st = `left:${px(x)};top:${px(y)};width:${px(w)};height:${px(h)};font-size:${px(Math.max(8, fsz))}`, nm = esc(a.fieldName), lab = esc(a.alternativeText || a.fieldName);
-      if (a.checkBox) return `<input type="checkbox" class="pde-field" data-f="${nm}" data-p="${n}" style="${st}" aria-label="${lab}"${v === true || (v && v !== "Off") ? " checked" : ""}>`;
+      // (boxes with one name and values of their own, like Yes and No, are a pick of one; a box kept only as ticked is the first)
+      if (a.checkBox) { const on = !v || v === "Off" ? false : !fieldEdit(a.fieldName) ? true : v === true ? (anns.find(x => x.fieldName === a.fieldName) || a).exportValue === a.exportValue : v === a.exportValue; return `<input type="checkbox" class="pde-field" data-f="${nm}" data-p="${n}" data-v="${esc(a.exportValue || "")}" style="${st}" aria-label="${lab}${anns.some(x => x.fieldName === a.fieldName && x.exportValue !== a.exportValue) ? ": " + esc(a.exportValue) : ""}"${on ? " checked" : ""}>`; }
       if (a.radioButton) return `<input type="radio" class="pde-field" name="pdeR-${nm}" data-f="${nm}" data-p="${n}" data-v="${esc(a.buttonValue)}" style="${st}" aria-label="${lab}: ${esc(a.buttonValue)}"${v === a.buttonValue ? " checked" : ""}>`;
       if (a.fieldType === "Ch") return `<select class="pde-field" data-f="${nm}" data-p="${n}" style="${st}" aria-label="${lab}"><option value=""></option>${(a.options || []).map(o => `<option value="${esc(o.exportValue)}"${o.exportValue === v ? " selected" : ""}>${esc(o.displayValue)}</option>`).join("")}</select>`;
       if (a.multiLine) return `<textarea class="pde-field" data-f="${nm}" data-p="${n}" data-s="${da || 0}" style="${st}" aria-label="${lab}"${a.maxLen ? ` maxlength="${a.maxLen}"` : ""}>${esc(v)}</textarea>`;
@@ -121068,7 +121239,8 @@ function pdrAsk(pages, q, prev, max){
   }
   async function setField(name, v, p, fsz){
     const pg = E && E.pages.get(p), anns = pg ? await annsOf(pg.page) : [], a = anns.find(x => x.fieldName === name);
-    const orig = a ? (a.checkBox ? !!a.fieldValue && a.fieldValue !== "Off" : a.fieldType === "Ch" ? (Array.isArray(a.fieldValue) ? a.fieldValue[0] || "" : a.fieldValue || "") : a.fieldValue == null ? "" : a.fieldValue) : "";
+    const ticked = a && a.checkBox ? anns.find(x => x.fieldName === name && x.fieldValue && x.fieldValue !== "Off") : null;
+    const orig = a ? (a.checkBox ? (ticked ? ticked.exportValue || true : false) : a.fieldType === "Ch" ? (Array.isArray(a.fieldValue) ? a.fieldValue[0] || "" : a.fieldValue || "") : a.fieldValue == null ? "" : a.fieldValue) : "";
     const list = mine().filter(e => !(e.k === "f" && e.name === name));
     if (v !== orig) list.push({id: uid(), a: E.rev, p, k: "f", name, v, fsz: fsz || 0, at: Date.now()});
     else if (list.length === mine().length) return;
@@ -121079,7 +121251,9 @@ function pdrAsk(pages, q, prev, max){
     const t = ev.target; if (!E || !t.classList || !t.classList.contains("pde-field")) return;
     if (t.dataset.q) { qSet(t.dataset.q, t.type === "checkbox" ? t.checked : t.value, false); return; }   // saved a moment later, so Tab can move on first
     const name = t.dataset.f, p = Number(t.dataset.p);
-    const v = t.type === "checkbox" ? t.checked : t.type === "radio" ? t.dataset.v : t.value;
+    const v = t.type === "checkbox" ? t.checked && (t.dataset.v || true) : t.type === "radio" ? t.dataset.v : t.value;
+    // the field's other boxes follow (they aren't redrawn while this one has the focus)
+    if (t.type === "checkbox") document.querySelectorAll('.pde-form input[type="checkbox"]').forEach(c => { if (c !== t && c.dataset.f === name) c.checked = t.checked && c.dataset.v === t.dataset.v; });
     // saved once Tab has moved on: saving straight away redraws the fields under the cursor and the next box loses it
     // saved now, but the boxes aren't redrawn until Tab has moved on: mid-Tab nothing has the focus yet, and a redraw would take away the box it's moving to
     E.formHold = true; setTimeout(() => { if (!E) return; E.formHold = false; paintForm(p); }, 0);
@@ -121098,6 +121272,7 @@ function pdrAsk(pages, q, prev, max){
     if (!E) return;
     const t = fieldEl; clearTimeout(fieldT); fieldEl = null;
     if (t && t.isConnected) save(mine().filter(e => !(e.k === "f" && e.name === t.dataset.f)).concat([{id: uid(), a: E.rev, p: Number(t.dataset.p), k: "f", name: t.dataset.f, v: t.value, fsz: Number(t.dataset.s) || 0, at: Date.now()}]), null);
+    if (E && E.qv) qFlush();
     if (E && E.ed) commit(true);
   }
   addEventListener("pagehide", () => { try { typedNow(); } catch (e) { console.warn("pdf edit", e); } });
@@ -121107,6 +121282,7 @@ function pdrAsk(pages, q, prev, max){
   function startEdit(e, at){
     if (!E) return;
     if (E.ed) commit();
+    if (E.took && E.took.has(e.id) && !AGAIN.has(e.k)) { toast("That's being saved right now. You can change it once the save is done."); return; }
     E.ed = {e: Object.assign({}, e), was: mine().some(x => x.id === e.id) ? e.t : null};
     E.sel = e.id; paint(e.p); bar();
     const t = E.ed && E.ed.el; if (!t) return;
@@ -121129,7 +121305,10 @@ function pdrAsk(pages, q, prev, max){
     });
     t.addEventListener("input", () => {
       if (!E || !E.ed) return;
-      const ed = E.ed, raw = textOf(t), txt = pdeTidy(raw), bad = badFor(ed.e, txt); ed.e.t = raw;
+      const ed = E.ed, raw = textOf(t), txt = pdeTidy(raw), bad = badFor(ed.e, txt);
+      // (its italics and bold stay with their words as it's typed: compared with the text as it was a moment ago)
+      if (ed.e.runs) { const runs = pdeRunsMap(ed.e.runs, ed.e.t, raw); if (runs) ed.e.runs = runs; else { delete ed.e.runs; delete ed.e.sty; } }
+      ed.e.t = raw;
       // the page's layer never scrolls sideways to follow the caret (that would shift every edit on the page)
       const L = t.closest(".pde-layer"); if (L && (L.scrollLeft || L.scrollTop)) { L.scrollLeft = 0; L.scrollTop = 0; }
       // (Shrink to Fit comes and goes with the paragraph's length: the bar is redrawn before the note is written on it)
@@ -121187,8 +121366,26 @@ function pdrAsk(pages, q, prev, max){
     // say so when the change doesn't fit where it is
     fitNote(next, t).then(w => { if (w) toast(w); }).catch(() => {});
   }
+  /* While a PDF is being written and stored (a slow connection can take minutes), the page can still be worked on. S.took is what went
+     into it: anything added since isn't in it and moves on to the new version, still to be saved. A change to text, a white-out or a
+     form answer can be made again there; anything else that went in (a mark, a picture, a box) would be there twice, so it stays as it
+     is until the save is done */
+  const AGAIN = new Set(["t", "p", "w", "f"]);
+  const sigOf = e => JSON.stringify(e, (k, v) => typeof v === "number" ? Math.round(v * 100) / 100 : v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([n, x]) => n !== "at" && x != null && x !== "" && x !== false && x !== 0).sort((a, b) => a[0] < b[0] ? -1 : 1)) : v);
+  const take = (S, skip) => { if (E === S) typedNow(); S.tookNames = {}; S.took = new Map(mine().filter(e => !(skip && skip(e))).map(e => [e.id, clone(e)])); };
+  // a new field filled in while it's being saved is filled in on the new version
+  const typedIn = (e, was) => e.k === "q" && sigOf(Object.assign({}, e, {v: 0})) === sigOf(Object.assign({}, was, {v: 0}));
+  function whileSaving(list){
+    const T = E.took; let held = 0;
+    const has = new Map(list.map(e => [e.id, e])), names = new Set(list.filter(e => e.k === "f").map(e => e.name));
+    const out = list.filter(e => { if (e.k !== "x" || T.has(e.id)) return true; held++; return false; }).map(e => { const was = T.get(e.id); if (!was || AGAIN.has(e.k) || sigOf(e) === sigOf(was) || typedIn(e, was)) return e; held++; return clone(was); });
+    for (const [id, was] of T) if (!has.has(id) && !(was.k === "f" && names.has(was.name))) { held++; out.push(clone(was)); }
+    if (held) toast("That's being saved right now. You can change it once the save is done.");
+    return out;
+  }
   function save(list, label){
     const f = fileOf(); if (!f) return;
+    if (E.took) list = whileSaving(list);
     list = list.map(e => e.k === "x" && !e.del && e.o && e.m0 ? Object.assign({}, e, {m: picMatrix(e.m0, e.o, e.w, e.h)}) : e);
     histPush(mine(), clone(list), label);
     const others = editsOf(f).filter(e => e.a !== E.rev), all = others.concat(list), after = clone(f);
@@ -121447,6 +121644,12 @@ function pdrAsk(pages, q, prev, max){
     const e = d.e, [x, y] = toPdf(d.pg, at.x, at.y);
     if (d.kind === "end") { const pts = e.pts.slice(); pts[(d.end - 1) * 2] = x; pts[(d.end - 1) * 2 + 1] = y; return Object.assign({}, e, {pts}); }
     // the top-left corner stays put; the size follows the pointer (pictures keep their shape)
+    // (fields, links and the PDF's own pictures are sized as they lie on screen: they have no turn of their own on a turned page)
+    if (e.k === "q" || e.k === "l" || e.k === "x") {
+      const b = boxVp(d.pg, e.o, e.w, e.h), least = 4 * d.pg.vp.scale, bw = Math.max(least, at.x - b.x), bh = e.k === "x" ? bw * b.h / b.w : Math.max(least, at.y - b.y);
+      const [ax, ay] = toPdf(d.pg, b.x, b.y), [zx, zy] = toPdf(d.pg, b.x + bw, b.y + bh);
+      return Object.assign({}, e, {o: [Math.min(ax, zx), Math.min(ay, zy)], w: Math.abs(zx - ax), h: Math.abs(zy - ay)});
+    }
     const {ux, uy} = axes(e.r), tl = [e.o[0] + uy[0] * e.h, e.o[1] + uy[1] * e.h], v = [x - tl[0], y - tl[1]];
     let w = Math.max(4, v[0] * ux[0] + v[1] * ux[1]), h = Math.max(4, -(v[0] * uy[0] + v[1] * uy[1]));
     if (e.k === "i" || e.k === "x" || e.k === "k" || e.sh === "check" || e.sh === "cross" || e.sh === "dot") h = w * e.h / e.w;
@@ -121953,6 +122156,7 @@ function pdrAsk(pages, q, prev, max){
   // Pages: turn, take out, move, add blank pages and pages from other PDFs, take some pages out as their own PDF
   function pagesPanel(){
     const r = R(); if (!r || !r.doc) return;
+    thumbs.clear();   // (the pictures of another PDF's pages, or of this one's before they were moved)
     E.pp = {plan: Array.from({length: r.doc.numPages}, (_, i) => ({s: 0, p: i + 1, rot: 0, key: "0:" + (i + 1)})), docs: [], pick: new Set()};
     // a blank page is the size of this PDF's first page
     r.doc.getPage(1).then(pg => { const v = pg.view; if (E && E.pp) E.pp.size = [Math.abs(v[2] - v[0]) || 612, Math.abs(v[3] - v[1]) || 792]; }).catch(() => {});
@@ -122000,8 +122204,9 @@ function pdrAsk(pages, q, prev, max){
     try {
       await loadPdfJs(); const d = await window.pdfjsLib.getDocument({data: bytes.slice(), ...PDF_OPTS}).promise;
       E.pp.docs.push({name: String(name || "PDF").replace(/\.pdf$/i, "").slice(0, 40), bytes, doc: d}); const s = E.pp.docs.length;
-      for (let p = 1; p <= d.numPages && E.pp.plan.length < 500; p++) E.pp.plan.push({s, p, rot: 0, key: s + ":" + p});
-      drawGrid(); toast(`Added ${d.numPages} page${d.numPages === 1 ? "" : "s"}`);
+      const n = Math.min(d.numPages, 500);   // at most this many from one PDF
+      for (let p = 1; p <= n; p++) E.pp.plan.push({s, p, rot: 0, key: s + ":" + p});
+      drawGrid(); toast(n < d.numPages ? `Added the first ${n} of ${d.numPages} pages` : `Added ${n} page${n === 1 ? "" : "s"}`);
     } catch (e) { toast("Couldn't read that PDF."); }
   }
   // Everything waiting (edits and form answers) goes into the file first; the pages are then rearranged from that
@@ -122011,8 +122216,9 @@ function pdrAsk(pages, q, prev, max){
     const bp = P.readerBytes(), list = mine().filter(e => !(skip && skip(e))); bp.catch(() => {});   // asked for now, while the reader is surely open
     const L = await loadLib(), bytes = await bp;
     if (!list.length && !withMarks) return bytes;
-    const opts = await bakeOpts(list, withMarks);
-    return (await pdeBake(L, bytes, list.map(e => Object.assign({}, e)), opts)).bytes;
+    const S = E, r = await pdeBake(L, bytes, list.map(e => Object.assign({}, e)), await bakeOpts(list, withMarks));
+    if (S) S.tookNames = r.report.fieldNames;
+    return r.bytes;
   }
   const pagesPlanned = () => { const r = R(); return E.pp.docs.length > 0 || E.pp.plan.length !== ((r && r.doc && r.doc.numPages) || 0) || E.pp.plan.some((x, i) => x.blank || x.s || x.p !== i + 1 || x.rot); };
   async function pagesApply(){
@@ -122023,13 +122229,14 @@ function pdrAsk(pages, q, prev, max){
     busy = true;
     try {
       toast("Changing the pages…");
-      const L = await loadLib(), base = await baseBytes(false, docWide), out = await pdeReorg(L, base, plan, E.pp.docs.map(d => d.bytes));
+      const L = await loadLib(), docs = S.pp.docs.map(d => d.bytes); take(S, docWide);
+      const base = await baseBytes(false, docWide), out = await pdeReorg(L, base, plan, docs);
       // where each of this PDF's pages went, so highlights and handwriting can follow
       const map = new Map(); E.pp.plan.forEach((x, i) => { if (!x.s && !x.blank && !map.has(x.p)) map.set(x.p, {p: i + 1, rot: x.rot}); });
       closePanel();
       await storeVersion(out, {S, map, carry: mine().filter(docWide), label: "pages changed", fallbackName});
     } catch (err) { toast((err && err.message) || "Couldn't change the pages."); }
-    finally { busy = false; if (E) bar(); }
+    finally { busy = false; S.took = null; if (E) bar(); }
   }
   // the header and watermark drawn on pages that were rearranged
   async function withDocWide(bytes, list){ return list.length ? (await pdeBake(await loadLib(), bytes, list.map(e => Object.assign({}, e)), {fonts: {}, images: {}, annots: []})).bytes : bytes; }
@@ -122520,10 +122727,11 @@ function pdrAsk(pages, q, prev, max){
         return;
       }
       toast("Saving the edited PDF…");
-      const r = await bake(false); if (!r) return;
+      take(S); const r = await bake(false); if (!r) return;
+      S.tookNames = r.report.fieldNames;
       await storeVersion(r.bytes, {S, label: how === "alt" ? `updated with your edits` : "saved with your edits", replace: how === "alt", fallbackName, report: r.report});
     } catch (err) { toast((err && /load|locked/.test(err.message || "") && err.message) || "Couldn't save the edited PDF. Your edits are still here."); }
-    finally { busy = false; if (E) bar(); }
+    finally { busy = false; S.took = null; if (E) bar(); }
   }
   // A new version of the file: highlights and handwriting come along (to where their pages went); the edits are now in the file
   async function storeVersion(bytes, o){
@@ -122535,6 +122743,8 @@ function pdrAsk(pages, q, prev, max){
     try { up = await assets.upload(new File([bytes], name, {type: "application/pdf"}), {type: "application/pdf", courseId: f0.courseId, folderId: f0.folderId}); }
     catch (err) { toast(err && err.code === "too_large" ? "The PDF is too large to store. It was downloaded instead." : err && err.code === "quota_or_state" ? "File storage is full. The PDF was downloaded instead." : "Couldn't store the PDF. It was downloaded instead."); await deliver(await withDocWide(bytes, carry), o.fallbackName); return; }
     try { if (bytes.length < 60e6) await idbSet("pdf:" + up.id, new Blob([bytes], {type: "application/pdf"})); } catch (e) {}
+    // (what's being typed is kept before the new version opens)
+    if (E === S) typedNow();
     const cur = state.files[S.fid]; if (!cur) return;
     const n = clone(cur), old = S.rev, map = o.map;
     const nrev = Object.assign({assetId: up.id, size: up.sizeBytes || bytes.length, type: "application/pdf", at: Date.now(), name}, up.localRel ? {localRel: up.localRel} : {});
@@ -122553,13 +122763,24 @@ function pdrAsk(pages, q, prev, max){
       if (rot && !(I && I.decode && I.encode)) return s;
       return Object.assign({}, s, {a: up.id, p: to.p}, rot ? {d: I.encode(I.decode(s.d).map(([x, y, pr]) => turn(x, y, rot).concat([pr])))} : {});
     });
-    // the header and watermark stay edits, now of the new version, so they're drawn on its pages
-    const rest = editsOf(n).filter(e => e.a !== old).concat(carry.map(e => Object.assign({}, e, {id: uid(), a: up.id}))); if (rest.length) n.pe = rest; else delete n.pe;
+    // what was added while the PDF was being written isn't in it: it stays an edit, now of the new version (on the page where its page
+    // went). The header and watermark of rearranged pages do too, so they're drawn on the pages as they are now
+    const took = S.took || new Map(), late = [];
+    for (const e of editsOf(n)) {
+      if (e.a !== old) continue;
+      const was = took.get(e.id), names = S.tookNames || {};
+      if (was && sigOf(was) === sigOf(e)) continue;
+      const to = docWide(e) || e.k === "o" ? {p: e.p} : where(e.p); if (!to) continue;
+      if (!was || AGAIN.has(e.k)) late.push(Object.assign({}, e, {id: uid(), a: up.id, p: to.p}));
+      else if (typedIn(e, was) && names[e.id]) late.push({id: uid(), a: up.id, p: to.p, k: "f", name: names[e.id], v: e.v == null ? "" : e.v, fsz: 0, at: Date.now()});
+    }
+    const rest = editsOf(n).filter(e => e.a !== old).concat(late); if (rest.length) n.pe = rest; else delete n.pe;
     n.updated = Date.now();
     applyChanges([{kind: "file", id: S.fid, after: n}], `${n.name}: Rev ${revLetter(ri >= 0 ? ri : n.revs.length - 1)} ${o.label}`);
     // the free PDF: its claim moves along to the version the editor just saved
     if (P.locked()) { const L = PL(); if (L && L.pdfMoved) L.pdfMoved(S.fid, old, up.id); }
-    const note = o.report && missingNote(o.report); if (note) setTimeout(() => toast("Note: " + note + "."), 1800);
+    const note = [o.report && missingNote(o.report) ? "Note: " + missingNote(o.report) + "." : "", late.some(e => !docWide(e)) ? "What you added while it was saving is still here. Save again to put it in the PDF." : ""].filter(Boolean).join(" ");
+    if (note) setTimeout(() => toast(note), 1800);
     const still = R() && R().fid === S.fid; if (E === S) E = null;
     // the new version opens where you were, still in Edit if you were editing (unless the reader was closed meanwhile)
     const at = map && map.get(page) ? map.get(page).p : page;
@@ -122716,9 +122937,10 @@ function pdrAsk(pages, q, prev, max){
       case "pde-st-add": cardsAdd(); break;
       case "pde-st-check": cpBack(); break;
       case "pde-st-drop": cpDrop(); break;
-      case "pde-hist-step": S.more = false; histStep(Number(id) || -1); bar(); break;
+      // (what's being typed is finished first, so Undo takes that back rather than the change before it)
+      case "pde-hist-step": S.more = false; if (S.ed) { commit(); if (S.ed) { bar(); break; } } histStep(Number(id) || -1); bar(); break;
       // back to just after change k: the later ones move to redo, newest last, so Redo brings them back in order
-      case "pde-hist-go": { const H = S.hist, k = Number(id), target = H && H.undo[k]; if (!target) break; while (H.undo.length - 1 > k) H.redo.push(H.undo.pop()); S.histMute = true; try { save(clone(target.after), null); } finally { S.histMute = false; } historyPanel(); break; }
+      case "pde-hist-go": { if (S.ed) { commit(); if (S.ed) break; } const H = S.hist, k = Number(id), target = H && H.undo[k]; if (!target) break; while (H.undo.length - 1 > k) H.redo.push(H.undo.pop()); S.histMute = true; try { save(clone(target.after), null); } finally { S.histMute = false; } historyPanel(); break; }
       case "pde-align": align(id); break;
       case "pde-stamp-t": S.stamp = Object.assign({date: true, c: "#c0262d"}, S.stamp, {t: id}); bar(); break;
       case "pde-stamp-c": { S.stamp = Object.assign({t: "Draft", date: true}, S.stamp, {c: id}); const e = selected(); if (e && e.k === "k") restyle({c: id}, "Stamp colour changed"); else bar(); break; }
@@ -122738,7 +122960,7 @@ function pdrAsk(pages, q, prev, max){
       case "pde-say": if (SAY.on) sayStop(); else sayPanel(); break;
       case "pde-say-go": sayGo(id); break;
       case "pde-say-pause": { const t = TTS(); if (!t) break; if (SAY.paused) { SAY.paused = false; sayOne(); } else { SAY.paused = true; t.cancel(); } sayBar(); break; }
-      case "pde-say-step": { const t = TTS(); SAY.paused = false; if (t) t.cancel(); const k = SAY.i + (Number(id) || 1); if (SAY.only) { if (k >= SAY.list.length) { sayStop(); break; } SAY.i = Math.max(0, k); sayOne(); sayBar(); break; } if (k < 0) sayFrom(Math.max(1, SAY.n - 1), 9999); else if (k >= SAY.list.length) { if (SAY.end && SAY.n >= SAY.end) sayStop(); else sayFrom(SAY.n + 1, 0); } else { SAY.i = k; sayOne(); } sayBar(); break; }
+      case "pde-say-step": { const t = TTS(); SAY.paused = false; if (t) t.cancel(); const k = SAY.i + (Number(id) || 1); if (SAY.only) { if (k >= SAY.list.length) { sayStop(); break; } SAY.i = Math.max(0, k); sayOne(); sayBar(); break; } if (k < 0) { if (SAY.n > 1) sayFrom(SAY.n - 1, 9999); else sayFrom(1, 0); } else if (k >= SAY.list.length) { if (SAY.end && SAY.n >= SAY.end) sayStop(); else sayFrom(SAY.n + 1, 0); } else { SAY.i = k; sayOne(); } sayBar(); break; }
       case "pde-say-stop": sayStop(); break;
       case "pde-link-go": { const [n0, k] = String(id).split(":").map(Number), pg = S.pages.get(n0), Lk = pg && pg.el.querySelector(".pde-links"), a = Lk && Lk.__links && Lk.__links[k]; if (a) goDest(a.dest); break; }
       case "pde-toc": contentsPanel(); break;
@@ -122899,7 +123121,7 @@ function pdrAsk(pages, q, prev, max){
         if (a.fieldType !== "Tx" || done.has(a.fieldName) || String(fieldValue(a) || "").trim()) continue;
         // student_id, studentID and student-id all read as "student id"
         const k = String(a.fieldName + " " + (a.alternativeText || "")).replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_.\-]+/g, " ").toLowerCase();
-        const v = /date/.test(k) ? todayText() : /(student|^|\W)(id|number|no)(\W|$)/.test(k) ? m.id : /(name)/.test(k) && !/(parent|teacher|guardian|school|course|class)/.test(k) ? m.name : /(class|course|subject)/.test(k) ? classOf() : "";
+        const v = pdeFillKind(k, {date: todayText(), id: m.id, name: m.name, cls: classOf()});
         if (v) { done.add(a.fieldName); list = list.filter(e => !(e.k === "f" && e.name === a.fieldName)).concat([{id: uid(), a: E.rev, p: pg.n, k: "f", name: a.fieldName, v, fsz: 0, at: Date.now()}]); n++; }
       }
     }
@@ -122968,12 +123190,14 @@ function pdrAsk(pages, q, prev, max){
     const pages = which === "all" ? Array.from({length: r.doc.numPages}, (_, i) => i + 1) : which === "none" ? E.ocrNone : [r.cur || 1];
     if (!pages.length) return;
     const msg = $("#pdeOcrMsg"), go = dlg.querySelector('[data-act="pde-ocr-go"]'); if (go) go.disabled = true;
-    const S = E, f0 = fileOf(), fallbackName = editedName(curRev(f0).name || f0.name);
+    const S = E, f0 = fileOf(), fallbackName = editedName(curRev(f0).name || f0.name); let saving = false;
     try {
       if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading ${pages.length === 1 ? `page ${pages[0]}` : `${pages.length} pages`}…`;
       const read = await ocrRead(r.doc, pages, (d, t) => { if (msg && d < t) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Reading pages (${d} of ${t} done)…`; });
       if (E !== S) return;
+      if (busy) throw new Error("This PDF is still being saved. Try again in a moment.");
       if (msg) msg.innerHTML = `<span class="ai-spin" aria-hidden="true"></span> Saving…`;
+      busy = saving = true; take(S);
       const done = await ocrApply(await baseBytes(false), read);
       if (!done.n) { if (msg) msg.textContent = "No text was found on " + (pages.length === 1 ? "that page." : "those pages."); if (go) go.disabled = false; return; }
       closePanel();
@@ -122981,6 +123205,7 @@ function pdrAsk(pages, q, prev, max){
     } catch (err) {
       if (msg) msg.textContent = (err && err.message) || "Couldn't read the text. Try again."; if (go) go.disabled = false;
     }
+    finally { if (saving) { busy = false; S.took = null; if (E) bar(); } }
   }
 
   /* Read Aloud: the PDF's text, a sentence at a time, each one marked on the page while it's read */
@@ -123000,7 +123225,7 @@ function pdrAsk(pages, q, prev, max){
     });
     const out = [];
     groups.forEach(g => {
-      const re = /[^.!?]+(?:[.!?]+["”’)]*|$)/g; let m;
+      const re = /(?:[^.!?]|\.(?=\d))+(?:[.!?]+["”’)]*|$)/g; let m;
       while ((m = re.exec(g.text))) { const t = m[0].replace(/\s+([.,;:!?])/g, "$1").trim(); if (t) out.push({n, t, items: g.spans.filter(x => x.b > m.index && x.a < m.index + m[0].length).map(x => x.it)}); if (re.lastIndex === m.index) re.lastIndex++; }
     });
     return out;
@@ -123012,8 +123237,9 @@ function pdrAsk(pages, q, prev, max){
   let lastSel = null;
   document.addEventListener("selectionchange", () => { try { const s0 = getSelection(); if (!s0 || s0.isCollapsed || !s0.rangeCount) return; const n0 = s0.anchorNode, el = n0 && (n0.nodeType === 1 ? n0 : n0.parentElement); if (!el || !el.closest(".pdr-page")) return; const t = s0.toString().trim(); if (t) lastSel = {t, rects: [...s0.getRangeAt(0).getClientRects()].map(r => ({l: r.left, t: r.top, r: r.right, b: r.bottom})), at: Date.now()}; } catch (e) {} });
   function selNow(){ try { const s0 = getSelection(); if (s0 && !s0.isCollapsed && s0.rangeCount) { const n0 = s0.anchorNode, el = n0 && (n0.nodeType === 1 ? n0 : n0.parentElement); if (el && el.closest(".pdr-page") && s0.toString().trim()) return {t: s0.toString().trim(), rects: [...s0.getRangeAt(0).getClientRects()].map(r => ({l: r.left, t: r.top, r: r.right, b: r.bottom}))}; } } catch (e) {} return lastSel && Date.now() - lastSel.at < 20000 ? lastSel : null; }
+  // (a point in a number, 7.4, doesn't end one)
   // sentences of a piece of text, each with the page's lines that hold it (to mark them while it's read)
-  const splitSentences = t => (String(t).replace(/-\n(?=\p{Ll})/gu, "").replace(/\s+/g, " ").match(/[^.!?]+(?:[.!?]+["”’)]*|$)/g) || []).map(x => x.trim()).filter(Boolean);
+  const splitSentences = t => (String(t).replace(/-\n(?=\p{Ll})/gu, "").replace(/\s+/g, " ").match(/(?:[^.!?]|\.(?=\d))+(?:[.!?]+["”’)]*|$)/g) || []).map(x => x.trim()).filter(Boolean);
   const normW = t => String(t).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
   async function selSentences(sel){
     const out = [];
@@ -123550,9 +123776,8 @@ function pdrAsk(pages, q, prev, max){
     return E.pics.get(n);
   }
   const picBox = m => { const pts = [[0, 0], [1, 0], [0, 1], [1, 1]].map(([u, v]) => pdeApply(m, u, v)), xs = pts.map(q => q[0]), ys = pts.map(q => q[1]); return {o: [Math.min(...xs), Math.min(...ys)], w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys)}; };
-  const level0 = m => Math.abs(m[1]) < 1e-6 && Math.abs(m[2]) < 1e-6;
-  // a placement for the box (keeping a mirrored picture mirrored)
-  const picMatrix = (m0, o, w, h) => [Math.sign(m0[0] || 1) * w, 0, 0, Math.sign(m0[3] || 1) * h, m0[0] < 0 ? o[0] + w : o[0], m0[3] < 0 ? o[1] + h : o[1]];
+  // a placement for the box (the picture keeps the way it's turned or mirrored: its old box is moved and stretched to the new one)
+  const picMatrix = (m0, o, w, h) => { const b = picBox(m0), sx = b.w ? w / b.w : 1, sy = b.h ? h / b.h : 1; return [m0[0] * sx, m0[1] * sy, m0[2] * sx, m0[3] * sy, o[0] + (m0[4] - b.o[0]) * sx, o[1] + (m0[5] - b.o[1]) * sy]; };
   function picAt(pg, x, y){
     const [px0, py0] = toPdf(pg, x, y), list = picsOf(pg.n);
     for (let k = list.length - 1; k >= 0; k--) { const [u, v] = pdeApply(pdeInv(list[k].m), px0, py0); if (u >= 0 && u <= 1 && v >= 0 && v <= 1) return list[k]; }
@@ -123562,7 +123787,7 @@ function pdrAsk(pages, q, prev, max){
   function pickPic(pg, pic){
     const done = mine().find(x => x.k === "x" && x.p === pg.n && x.i === pic.i);
     if (done) { E.sel = done.id; E.picSel = null; }
-    else { const b = picBox(pic.m), f = frame(pg, b.o, 0); E.picSel = {p: pg.n, i: pic.i, m: pic.m, name: pic.name, sb: !!pic.sb, bg: sample(pg, {x: f.x, y: f.y - b.h * f.s, w: b.w * f.s, h: b.h * f.s}).bg}; E.sel = null; }
+    else { const b = picBox(pic.m), f = boxVp(pg, b.o, b.w, b.h); E.picSel = {p: pg.n, i: pic.i, m: pic.m, name: pic.name, sb: !!pic.sb, bg: sample(pg, {x: f.x, y: f.y, w: f.w, h: f.h}).bg}; E.sel = null; }
     if (E.ed) commit();
     underOf(pg); repaint(); bar();
   }
@@ -123601,28 +123826,27 @@ function pdrAsk(pages, q, prev, max){
   const underBg = (pg, x, y, bg) => { const u = underOf(pg); return u ? `url("${u}") ${px(-x)} ${px(-y)} / ${px(pg.vp.width)} ${px(pg.vp.height)} no-repeat` : (bg || "#fff"); };
   // a changed picture: its old place shows what was under it, the picture where it now goes (cut from the drawn page, or the new one)
   function picHtml(pg, e){
-    const b0 = picBox(e.m0), f0 = frame(pg, b0.o, 0), s = f0.s, sel = E.sel === e.id || (E.multi && E.multi.has(e.id));
-    const cx = f0.x, cy = f0.y - b0.h * s;
-    const cover = `<i class="pde-cover" style="left:${px(cx)};top:${px(cy)};width:${px(b0.w * s)};height:${px(b0.h * s)};background:${esc(underBg(pg, cx, cy, e.bg))}"></i>`;
+    const b0 = picBox(e.m0), f0 = boxVp(pg, b0.o, b0.w, b0.h), sel = E.sel === e.id || (E.multi && E.multi.has(e.id));
+    const cover = `<i class="pde-cover" style="left:${px(f0.x)};top:${px(f0.y)};width:${px(f0.w)};height:${px(f0.h)};background:${esc(underBg(pg, f0.x, f0.y, e.bg))}"></i>`;
     if (e.del) return `<div class="pde-e k-x deleted${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}</div>`;
-    const f = frame(pg, e.o, 0), src = e.img ? imgUrl(e.img) : cropOf(pg, b0);
-    return `<div class="pde-e k-x${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}<i class="pde-pic" style="left:${px(f.x)};top:${px(f.y - e.h * s)};width:${px(e.w * s)};height:${px(e.h * s)}">${src ? `<img src="${esc(src)}" alt="" draggable="false">` : ""}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.x + e.w * s)};top:${px(f.y)}"></i>` : ""}</div>`;
+    const f = boxVp(pg, e.o, e.w, e.h), src = e.img ? imgUrl(e.img) : cropOf(pg, b0);
+    return `<div class="pde-e k-x${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:0;top:0">${cover}<i class="pde-pic" style="left:${px(f.x)};top:${px(f.y)};width:${px(f.w)};height:${px(f.h)}">${src ? `<img src="${esc(src)}" alt="" draggable="false">` : ""}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.x + f.w)};top:${px(f.y + f.h)}"></i>` : ""}</div>`;
   }
   const CROPS = new Map();
   function cropOf(pg, b){
-    const key = pg.n + ":" + b.o.map(Math.round) + ":" + Math.round(b.w) + ":" + Math.round(pg.vp.scale * 100); if (CROPS.has(key)) return CROPS.get(key);
+    const key = E.rev + ":" + pg.n + ":" + b.o.map(Math.round) + ":" + Math.round(b.w) + ":" + Math.round(pg.vp.scale * 100); if (CROPS.has(key)) return CROPS.get(key);
     const cv = pg.el.querySelector(".pdr-cv"); if (!cv) return "";
     try {
-      const k = cv.width / (parseFloat(cv.style.width) || cv.width), f = frame(pg, b.o, 0), x = f.x * k, y = (f.y - b.h * f.s) * k, w = b.w * f.s * k, h = b.h * f.s * k;
+      const k = cv.width / (parseFloat(cv.style.width) || cv.width), f = boxVp(pg, b.o, b.w, b.h), x = f.x * k, y = f.y * k, w = f.w * k, h = f.h * k;
       const c = document.createElement("canvas"); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); c.getContext("2d").drawImage(cv, x, y, w, h, 0, 0, c.width, c.height);
       const url = c.toDataURL("image/png"); CROPS.set(key, url); return url;
     } catch (e) { return ""; }
   }
   // links: added ones (dashed), and the PDF's own links (shown in the Link tool, to take out)
   function linkHtml(pg, e){
-    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = frame(pg, e.del ? [e.rect[0], e.rect[1]] : e.o, 0), s = f.s;
-    if (e.del) return `<div class="pde-e k-l del${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:${px(-e.rect[3] * s)};width:${px(e.rect[2] * s)};height:${px(e.rect[3] * s)}" title="Link taken out"></i></div>`;
-    return `<div class="pde-e k-l${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:${px(-e.h * s)};width:${px(e.w * s)};height:${px(e.h * s)}" title="${esc(e.url || "Page " + e.page)}"><span>${esc(e.url ? e.url.replace(/^(https?:\/\/|mailto:)/, "") : "Page " + e.page)}</span></i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(e.w * s)};top:0"></i>` : ""}</div>`;
+    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = e.del ? boxVp(pg, [e.rect[0], e.rect[1]], e.rect[2], e.rect[3]) : boxVp(pg, e.o, e.w, e.h);
+    if (e.del) return `<div class="pde-e k-l del${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:0;width:${px(f.w)};height:${px(f.h)}" title="Link taken out"></i></div>`;
+    return `<div class="pde-e k-l${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-lnk" style="left:0;top:0;width:${px(f.w)};height:${px(f.h)}" title="${esc(e.url || "Page " + e.page)}"><span>${esc(e.url ? e.url.replace(/^(https?:\/\/|mailto:)/, "") : "Page " + e.page)}</span></i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.w)};top:${px(f.h)}"></i>` : ""}</div>`;
   }
   async function oldLinksHtml(pg){
     if (!E.on || E.tool !== "link") return "";
@@ -123649,24 +123873,24 @@ function pdrAsk(pages, q, prev, max){
   // fillable fields: found on the pages, or drawn
   // a new field's value: kept as it's typed (so a redraw can't lose it), saved on the field's edit shortly after
   let qTimer = 0;
+  function qFlush(){ clearTimeout(qTimer); if (!E || !E.qv) return; const list = mine(); let ch = false; const next = list.map(x => x.k === "q" && E.qv[x.id] !== undefined && E.qv[x.id] !== x.v ? (ch = true, Object.assign({}, x, {v: E.qv[x.id]})) : x); E.qv = {}; if (ch) save(next, null); }
   function qSet(id, v, now){
     E.qv = E.qv || {}; E.qv[id] = v; clearTimeout(qTimer);
-    const go = () => { if (!E || !E.qv) return; const list = mine(); let ch = false; const next = list.map(x => x.k === "q" && E.qv[x.id] !== undefined && E.qv[x.id] !== x.v ? (ch = true, Object.assign({}, x, {v: E.qv[x.id]})) : x); E.qv = {}; if (ch) save(next, null); };
-    if (now) go(); else qTimer = setTimeout(go, 500);
+    if (now) qFlush(); else qTimer = setTimeout(qFlush, 500);
   }
   document.addEventListener("input", ev => { const t = ev.target; if (E && t && t.dataset && t.dataset.q && t.classList.contains("pde-qf")) qSet(t.dataset.q, t.type === "checkbox" ? t.checked : t.value, false); });
   // a new field can be filled in straight away; what's typed goes into the field when the PDF is saved
-  function qInput(e, s){
+  function qInput(e, s, tall){
     const lab = esc(e.name || "Field"), id = esc(e.id);
     if (E.qv && E.qv[e.id] !== undefined) e = Object.assign({}, e, {v: E.qv[e.id]});
     if (e.ft === "check") return `<input type="checkbox" class="pde-field pde-qf" data-q="${id}" aria-label="${lab}"${e.v === true ? " checked" : ""}>`;
-    const fs = px(Math.max(8, (e.ft === "multi" ? 11 : Math.min(14, e.h * 0.62))) * s);
+    const fs = px(Math.max(8, (e.ft === "multi" ? 11 : Math.min(14, tall * 0.62))) * s);
     return e.ft === "multi" ? `<textarea class="pde-field pde-qf" data-q="${id}" aria-label="${lab}" style="font-size:${fs}">${esc(e.v || "")}</textarea>`
       : `<input type="text" class="pde-field pde-qf" data-q="${id}" aria-label="${lab}" style="font-size:${fs}" value="${esc(typeof e.v === "string" ? e.v : "")}">`;
   }
   function fieldHtml(pg, e){
-    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = frame(pg, e.o, e.r || 0), s = f.s;
-    return `<div class="pde-e k-q ft-${e.ft}${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-fld" style="left:0;top:${px(-e.h * s)};width:${px(e.w * s)};height:${px(e.h * s)}"><span class="pde-fld-tag" title="Drag to move this field">${esc(e.ft === "check" ? "Tick box" : e.name)}</span>${qInput(e, s)}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(e.w * s)};top:0"></i>` : ""}</div>`;
+    const sel = E.sel === e.id || (E.multi && E.multi.has(e.id)), f = boxVp(pg, e.o, e.w, e.h);
+    return `<div class="pde-e k-q ft-${e.ft}${sel ? " sel" : ""}" data-e="${esc(e.id)}" style="left:${px(f.x)};top:${px(f.y)}"><i class="pde-fld" style="left:0;top:0;width:${px(f.w)};height:${px(f.h)}"><span class="pde-fld-tag" title="Drag to move this field">${esc(e.ft === "check" ? "Tick box" : e.name)}</span>${qInput(e, pg.vp.scale, f.h / pg.vp.scale)}</i>${sel ? `<i class="pde-grip" data-size="1" style="left:${px(f.w)};top:${px(f.h)}"></i>` : ""}</div>`;
   }
   async function fieldsPanel(){
     const r = R(); if (!r || !r.doc) return;
@@ -123700,7 +123924,7 @@ function pdrAsk(pages, q, prev, max){
     save(list.concat(add), `${add.length} field${add.length === 1 ? "" : "s"} added`);
     toast(`${add.length} field${add.length === 1 ? "" : "s"} added. They become fillable when you Save.`);
   }
-  function foundHtml(pg){ return (E.found || []).map((c, k) => { if (c.p !== pg.n) return ""; const f = frame(pg, [c.x, c.y], 0), s = f.s; return `<i class="pde-found ft-${c.ft}" data-fd-box="${k}" style="left:${px(f.x)};top:${px(f.y - c.h * s)};width:${px(c.w * s)};height:${px(c.h * s)}"></i>`; }).join(""); }
+  function foundHtml(pg){ return (E.found || []).map((c, k) => { if (c.p !== pg.n) return ""; const f = boxVp(pg, [c.x, c.y], c.w, c.h); return `<i class="pde-found ft-${c.ft}" data-fd-box="${k}" style="left:${px(f.x)};top:${px(f.y)};width:${px(f.w)};height:${px(f.h)}"></i>`; }).join(""); }
 
   /* Passwords: the pdf-lib build that can encrypt, loaded only when someone protects a file (it shares pdf-lib's name, so it's set aside) */
   let cryptReady = null;
@@ -124596,6 +124820,7 @@ function pdtDocxBody(blocks){
   }).join("");
 }
 // A PDF's text as paragraphs: lines from the text pieces, paragraphs from the gaps, headings from bigger type
+// (pieces: {str, x, y, fs, w}, y up the page as it's read; w is how wide the piece is)
 function pdtParagraphs(pages){
   const blocks = [];
   pages.forEach((items, pi) => {
@@ -124603,8 +124828,13 @@ function pdtParagraphs(pages){
     const its = items.filter(it => it.str && it.str.trim());
     const sizes = its.map(it => it.fs).sort((a, b) => a - b), mid = sizes[Math.floor(sizes.length / 2)] || 11;
     const lines = [];
-    its.forEach(it => { const ln = lines.find(l => Math.abs(l.y - it.y) < it.fs * 0.35); if (ln) { ln.items.push(it); ln.fs = Math.max(ln.fs, it.fs); } else lines.push({y: it.y, fs: it.fs, items: [it]}); });
-    lines.sort((a, b) => b.y - a.y).forEach(l => { l.items.sort((a, b) => a.x - b.x); l.t = l.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim(); l.x = l.items[0].x; });
+    // one line: as high on the page, give or take a small part of the bigger piece's size (the 2 of CO2 sits lower, a footnote's number
+    // higher, and both are smaller)
+    const near = (l, it) => { const big = Math.max(l.fs, it.fs); return Math.abs(l.y - it.y) < big * (Math.min(l.fs, it.fs) < big * 0.8 ? 0.45 : 0.35); };
+    its.forEach(it => { const ln = lines.find(l => near(l, it)); if (ln) { ln.items.push(it); if (it.fs > ln.fs) { ln.fs = it.fs; ln.y = it.y; } } else lines.push({y: it.y, fs: it.fs, items: [it]}); });
+    // a space between two pieces only where there's a gap between them (a bold word before a comma has none)
+    const gapped = (a, b) => !(a.w > 0) || b.x - (a.x + a.w) > Math.min(a.fs, b.fs) * 0.12;
+    lines.sort((a, b) => b.y - a.y).forEach(l => { l.items.sort((a, b) => a.x - b.x); l.t = l.items.map((i, k) => (k && gapped(l.items[k - 1], i) ? " " : "") + i.str).join("").replace(/\s+/g, " ").trim(); l.x = l.items[0].x; });
     let cur = null, prev = null;
     lines.forEach(l => {
       const big = l.fs > mid * 1.25, gap = prev ? prev.y - l.y : 0;
@@ -124616,27 +124846,34 @@ function pdtParagraphs(pages){
   });
   return blocks.map(b => b.pageBreak ? b : {style: b.style, t: b.t});
 }
-// Word's list numbering (word/numbering.xml): numId -> its levels' format, start and text ("%1.")
+// Word's list numbering (word/numbering.xml): numId -> {abs: the list it belongs to, lv: its levels' format, start and text ("%1."),
+// over: levels it starts again, at which number}
 function pdtNumbering(xml){
   const out = {}; if (!xml) return out;
   const doc = new DOMParser().parseFromString(xml, "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const val = el => el ? (el.getAttributeNS(W, "val") || el.getAttribute("w:val")) : null, at = (el, a) => el.getAttributeNS(W, a) || el.getAttribute("w:" + a);
   const one = (el, name) => [...el.childNodes].find(n => n.nodeType === 1 && n.localName === name) || null;
-  const abs = {};
-  [...doc.getElementsByTagNameNS(W, "abstractNum")].forEach(a => { const lv = abs[at(a, "abstractNumId")] = {};
-    [...a.getElementsByTagNameNS(W, "lvl")].forEach(l => { lv[at(l, "ilvl")] = {fmt: val(one(l, "numFmt")) || "decimal", start: Number(val(one(l, "start"))) || 1, text: val(one(l, "lvlText"))}; }); });
-  [...doc.getElementsByTagNameNS(W, "num")].forEach(n => { const a = val(one(n, "abstractNumId")); if (a != null && abs[a]) out[at(n, "numId")] = abs[a]; });
+  const abs = {}, byStyle = {}, link = {}, startOf = l => { const v = val(one(l, "start")); return v == null || !Number.isFinite(Number(v)) ? 1 : Number(v); };
+  const levels = el => { const lv = {}; [...el.childNodes].filter(n => n.nodeType === 1 && n.localName === "lvl").forEach(l => { lv[at(l, "ilvl")] = {fmt: val(one(l, "numFmt")) || "decimal", start: startOf(l), text: val(one(l, "lvlText")), style: val(one(l, "pStyle")) || ""}; }); return lv; };
+  [...doc.getElementsByTagNameNS(W, "abstractNum")].forEach(a => { const id = at(a, "abstractNumId"); abs[id] = levels(a); if (one(a, "styleLink")) byStyle[val(one(a, "styleLink"))] = id; if (one(a, "numStyleLink")) link[id] = val(one(a, "numStyleLink")); });
+  [...doc.getElementsByTagNameNS(W, "num")].forEach(n => {
+    let a = val(one(n, "abstractNumId")); if (a == null || !abs[a]) return;
+    if (link[a] != null && byStyle[link[a]] != null) a = byStyle[link[a]];   // a list style: its levels are kept with the style's own list
+    const lv = Object.assign({}, abs[a]), over = {};
+    [...n.childNodes].filter(o => o.nodeType === 1 && o.localName === "lvlOverride").forEach(o => { const k = at(o, "ilvl"), st = one(o, "startOverride"); Object.assign(lv, levels(o)); if (st) over[k] = Number(val(st)) || 0; });
+    out[at(n, "numId")] = {abs: a, lv, over};
+  });
   return out;
 }
-// a list number as Word shows it: 3, c, C, iii or III
+// a list number as Word shows it: 3, c, C, iii or III (after z comes aa, then bb)
 function pdtNumFmt(n, fmt){
-  if (/letter/i.test(fmt)) { let s = ""; for (let k = n; k > 0; k = Math.floor((k - 1) / 26)) s = String.fromCharCode(97 + (k - 1) % 26) + s; return fmt === "upperLetter" ? s.toUpperCase() : s; }
+  if (/letter/i.test(fmt)) { const s = n > 0 ? String.fromCharCode(97 + (n - 1) % 26).repeat(Math.min(30, Math.ceil(n / 26))) : ""; return fmt === "upperLetter" ? s.toUpperCase() : s; }
   if (/roman/i.test(fmt)) { let s = "", k = n; [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]].forEach(([v, r]) => { while (k >= v) { s += r; k -= v; } }); return fmt === "upperRoman" ? s.toUpperCase() : s; }
   return String(n);
 }
 // Word to PDF: the parts of a .docx we lay out (paragraphs with runs, list items with their numbers, tables, pictures, page breaks).
 // Content controls (w:sdt: cover pages, tables of contents, template fields) and simple fields are read through.
-function pdtReadDocx(xml, rels, numXml){
+function pdtReadDocx(xml, rels, numXml, styXml){
   const doc = new DOMParser().parseFromString(xml, "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const WRAP = /^(sdt|sdtContent|customXml)$/;
   // an element's children, looking through content controls
@@ -124645,22 +124882,37 @@ function pdtReadDocx(xml, rels, numXml){
   const kid = (el, name) => kids(el, name)[0] || null;
   const val = el => el ? (el.getAttributeNS(W, "val") || el.getAttribute("w:val")) : null;
   const on = el => !!el && !/^(0|false|off)$/i.test(val(el) || "true");
-  const NUM = pdtNumbering(numXml), count = {};
+  const NUM = pdtNumbering(numXml), count = {}, begun = new Set();
+  // a paragraph style's own list (List Bullet, List Number…), or the one of the style it's based on
+  const STY = {}; if (styXml) [...new DOMParser().parseFromString(styXml, "application/xml").getElementsByTagNameNS(W, "style")].forEach(st => { const id = st.getAttributeNS(W, "styleId") || st.getAttribute("w:styleId"), ppr = kid(st, "pPr"), np = ppr && kid(ppr, "numPr"); if (id) STY[id] = {id: np ? val(kid(np, "numId")) : null, lvl: np ? val(kid(np, "ilvl")) : null, on: val(kid(st, "basedOn"))}; });
+  function styleNum(style){
+    let id = null, lvl = null; const seen = new Set();
+    for (let k = style; k && STY[k] && !seen.has(k); k = STY[k].on) { seen.add(k); if (lvl == null) lvl = STY[k].lvl; if (id == null) id = STY[k].id; if (id != null) break; }
+    if (id != null && lvl == null && NUM[id]) lvl = Object.keys(NUM[id].lv).find(k => seen.has(NUM[id].lv[k].style)) || null;
+    return {id, lvl};
+  }
+  // the list a paragraph is in: its own, else its style's ({id: null} for none; list 0 is "taken out of the list")
+  function listOf(numPr, style){
+    const own = numPr ? {id: val(kid(numPr, "numId")), lvl: val(kid(numPr, "ilvl"))} : {id: null, lvl: null}, st = own.id == null ? styleNum(style) : {id: null, lvl: null};
+    const id = own.id == null ? st.id : own.id; return {id: id === "0" ? null : id, lvl: Math.max(0, Math.min(8, Number(own.lvl == null ? st.lvl : own.lvl) || 0))};
+  }
   // "1.", "a)", "ii." or a bullet, counting each list in document order (a level restarts under a new item above it)
-  function label(numPr){
-    const id = val(kid(numPr, "numId")), lvl = Math.max(0, Math.min(8, Number(val(kid(numPr, "ilvl"))) || 0)), def = NUM[id];
-    if (!def || id === "0") return {lvl, label: ""};
-    const c = count[id] = count[id] || [];
-    for (let k = 0; k < lvl; k++) if (c[k] == null) c[k] = (def[k] || {}).start || 1;
-    c[lvl] = c[lvl] == null ? (def[lvl] || {}).start || 1 : c[lvl] + 1; c.length = lvl + 1;
+  // (two lists made from the same one carry on from each other, unless one says it starts again)
+  function label(id, lvl){
+    const N = NUM[id]; if (!N) return {lvl, label: ""};
+    const def = N.lv, c = count[N.abs] = count[N.abs] || [];
+    if (!begun.has(id)) { begun.add(id); Object.keys(N.over).forEach(k => { if (c.length > Number(k)) c.length = Number(k); def[k] = Object.assign({}, def[k] || {fmt: "decimal", text: `%${Number(k) + 1}.`}, {start: N.over[k]}); }); }
+    const first = k => def[k] && def[k].start != null ? def[k].start : 1;
+    for (let k = 0; k < lvl; k++) if (c[k] == null) c[k] = first(k);
+    c[lvl] = c[lvl] == null ? first(lvl) : c[lvl] + 1; c.length = lvl + 1;
     const L0 = def[lvl] || {fmt: "decimal", text: `%${lvl + 1}.`};
     if (L0.fmt === "bullet" || L0.fmt === "none") return {lvl, label: L0.fmt === "none" ? " " : ""};
     const t = String(L0.text == null ? `%${lvl + 1}.` : L0.text).replace(/%(\d)/g, (m, d) => { const k = Number(d) - 1; return c[k] == null ? "" : pdtNumFmt(c[k], (def[k] || {}).fmt || "decimal"); });
     return {lvl, label: t};
   }
   function para(p){
-    const ppr = kid(p, "pPr"), style = ppr && val(kid(ppr, "pStyle")) || "", numPr = ppr && kid(ppr, "numPr"), list = !!numPr, jc = ppr && val(kid(ppr, "jc")) || "";
-    const nb = numPr ? label(numPr) : {lvl: 0, label: ""};
+    const ppr = kid(p, "pPr"), style = ppr && val(kid(ppr, "pStyle")) || "", lt = listOf(ppr && kid(ppr, "numPr"), style), list = lt.id != null, jc = ppr && val(kid(ppr, "jc")) || "";
+    const nb = list ? label(lt.id, lt.lvl) : {lvl: 0, label: ""};
     const runs = []; let pageBreak = false; const pics = [];
     const walk = node => { [...node.childNodes].forEach(n => { if (n.nodeType !== 1) return;
       if (n.localName === "r") {
@@ -124821,7 +125073,9 @@ function reviewMemoryStore(){
         if (!pages.length) { say(`Those pages aren't in this PDF. It has ${doc.numPages} page${doc.numPages === 1 ? "" : "s"}.`); try { doc.destroy(); } catch (e) {} return; }
         if (to === "docx") {
           const texts = [];
-          for (const n of pages) { say(`<span class="ai-spin" aria-hidden="true"></span> Reading page ${n}…`); const tc = await (await doc.getPage(n)).getTextContent(); texts.push(tc.items.filter(it => typeof it.str === "string").map(it => ({str: it.str, x: it.transform[4], y: it.transform[5], fs: Math.hypot(it.transform[2], it.transform[3]) || 11}))); }
+          for (const n of pages) { say(`<span class="ai-spin" aria-hidden="true"></span> Reading page ${n}…`); const pg = await doc.getPage(n), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
+            // (where each piece is on the page as it's read: a page can be stored turned)
+            texts.push(tc.items.filter(it => typeof it.str === "string").map(it => { const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]); return {str: it.str, x, y: -y, w: it.width || 0, fs: Math.hypot(it.transform[2], it.transform[3]) || 11}; })); }
           const blocks = pdtParagraphs(texts);
           if (!blocks.some(b => b.t)) { say("This PDF has no text to put in a Word file. For a scan, use Recognize Text in the reader first."); return; }
           const zip = docxOf(blocks); await deliverAny(zip, base + ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); say(`Made ${esc(base)}.docx`);
@@ -124882,9 +125136,16 @@ function reviewMemoryStore(){
       const out = []; let line = {toks: [], w: 0, h: 0};
       for (const tk of pdtTokens(runs)) {
         if (tk.br) { out.push(line); line = {toks: [], w: 0, h: base * 1.25}; continue; }
-        const font = await fontFor(tk), size = tk.sz || base, t = clean(tk.t), tw = font.widthOfTextAtSize(t, size);
-        if (line.w + tw > w && line.toks.length && t.trim()) { out.push(line); line = {toks: [], w: 0, h: 0}; if (!t.trim()) continue; }
-        line.toks.push({t, font, size, color: rgb(tk.col), w: tw}); line.w += tw; line.h = Math.max(line.h, size * 1.25);
+        const font = await fontFor(tk), size = tk.sz || base, wide = t => font.widthOfTextAtSize(t, size); let t = clean(tk.t), tw = wide(t);
+        const put = (t, tw) => { line.toks.push({t, font, size, color: rgb(tk.col), w: tw}); line.w += tw; line.h = Math.max(line.h, size * 1.25); };
+        if (line.w + tw > w && line.toks.length && t.trim()) { out.push(line); line = {toks: [], w: 0, h: 0}; }
+        // a word longer than the line (a web address) goes on over as many lines as it needs
+        while (tw > w && t.trim()) {
+          const cs = [...t]; let n = 1; while (n < cs.length && wide(cs.slice(0, n + 1).join("")) <= w) n++;
+          if (n >= cs.length) break;
+          const a = cs.slice(0, n).join(""); put(a, wide(a)); out.push(line); line = {toks: [], w: 0, h: 0}; t = cs.slice(n).join(""); tw = wide(t);
+        }
+        put(t, tw);
       }
       if (line.toks.length || !out.length) out.push(line);
       out.forEach(l => { if (!l.h) l.h = base * 1.25; });
@@ -124892,11 +125153,19 @@ function reviewMemoryStore(){
     }
     return {lines, fontFor, clean, rgb, f};
   }
+  // an Office file part's relationships (id -> {t: the part it points to, type}), with "../" and "/" paths worked out
+  const relsOf = (files, p) => {
+    const out = {}, f = files[p.replace(/([^/]+)$/, "_rels/$1.rels")]; if (!f) return out;
+    const resolve = t => { const parts = p.split("/").slice(0, -1); t.split("/").forEach(s => { if (s === "..") parts.pop(); else if (s && s !== ".") parts.push(s); }); return parts.join("/"); };
+    (new TextDecoder().decode(f).match(/<(?:\w+:)?Relationship\b[^>]*>/g) || []).forEach(m => { const a = k => ((new RegExp("\\s" + k + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").exec(m) || []).slice(1).find(v => v != null) || "").replace(/&amp;/g, "&"), t = a("Target"); out[a("Id")] = {t: /^\//.test(t) ? t.slice(1) : resolve(t), type: a("Type")}; });
+    return out;
+  };
+  const some = (n, one, many) => n ? `${n} ${n === 1 ? one : many}` : "";
   async function docxToPdf(L, bytes){
-    const files = await unzipBytes(bytes, n => n === "word/document.xml" || n === "word/_rels/document.xml.rels" || n === "word/numbering.xml" || /^word\/media\//.test(n), {max: 40e6});
+    const files = await unzipBytes(bytes, n => n === "word/document.xml" || n === "word/_rels/document.xml.rels" || n === "word/numbering.xml" || n === "word/styles.xml" || /^(word\/)?media\//.test(n), {max: 40e6});
     const dec = new TextDecoder(), xml = files["word/document.xml"]; if (!xml) throw new Error("That isn't a Word document Studyboard can read.");
-    const rels = {}; if (files["word/_rels/document.xml.rels"]) dec.decode(files["word/_rels/document.xml.rels"]).replace(/<Relationship [^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g, (m, id, t) => { rels[id] = "word/" + t.replace(/^\.?\//, ""); });
-    const blocks = pdtReadDocx(dec.decode(xml), rels, files["word/numbering.xml"] ? dec.decode(files["word/numbering.xml"]) : ""), doc = await L.PDFDocument.create(), K = await layoutKit(L, doc);
+    const rels = {}, text = p => files[p] ? dec.decode(files[p]) : ""; Object.entries(relsOf(files, "word/document.xml")).forEach(([id, r]) => { rels[id] = r.t; });
+    const blocks = pdtReadDocx(dec.decode(xml), rels, text("word/numbering.xml"), text("word/styles.xml")), doc = await L.PDFDocument.create(), K = await layoutKit(L, doc);
     const PW = 612, PH = 792, M = 72, CW = PW - M * 2; let page = doc.addPage([PW, PH]), y = PH - M, skipped = 0;
     const newPage = () => { page = doc.addPage([PW, PH]); y = PH - M; };
     const sizes = {Title: 26, Heading1: 18, Heading2: 15, Heading3: 13};
@@ -124911,6 +125180,12 @@ function reviewMemoryStore(){
       }
       return ls.reduce((s0, l) => s0 + l.h, 0);
     }
+    // a picture, no bigger than this (null for one that can't be drawn, which is counted)
+    async function picOf(pic, maxW, maxH){
+      const data = files[pic.src]; let img = null; if (data && /\.(png|jpe?g)$/i.test(pic.src)) try { img = /\.png$/i.test(pic.src) ? await doc.embedPng(data) : await doc.embedJpg(data); } catch (e) {}
+      if (!img) { skipped++; return null; }
+      const w0 = pic.w || img.width * 0.75, h0 = pic.h || img.height * 0.75, k = Math.min(1, maxW / w0, maxH / h0); return {img, w: w0 * k, h: h0 * k};
+    }
     for (const b of blocks) {
       if (b.k === "p") {
         // the paragraph's words in parts between its page breaks: each break starts a new page where it is in the text
@@ -124921,40 +125196,40 @@ function reviewMemoryStore(){
           const part = Object.assign({}, b, {runs: segs[si], list: b.list && !si});
           if (part.runs.some(r => r.t.trim()) || (segs.length === 1 && !b.pics.length)) { await drawPara(part, M + ind, CW - ind, 11); y -= sizes[b.style] ? 6 : 4; }
         }
-        for (const pic of b.pics) {
-          const data = files[pic.src]; if (!data || !/\.(png|jpe?g)$/i.test(pic.src)) { skipped++; continue; }
-          const img = /\.png$/i.test(pic.src) ? await doc.embedPng(data) : await doc.embedJpg(data), w0 = pic.w || img.width * 0.75, h0 = pic.h || img.height * 0.75, k = Math.min(1, CW / w0, (PH - M * 2) / h0);
-          if (y - h0 * k < M) newPage(); y -= h0 * k; page.drawImage(img, {x: M, y, width: w0 * k, height: h0 * k}); y -= 6;
-        }
+        for (const pic of b.pics) { const im = await picOf(pic, CW, PH - M * 2); if (!im) continue; if (y - im.h < M) newPage(); y -= im.h; page.drawImage(im.img, {x: M, y, width: im.w, height: im.h}); y -= 6; }
         if (tail) newPage();
       } else if (b.k === "table") {
-        // a table: equal columns with borders, each row as tall as its tallest cell
+        // a table: equal columns with borders, each row as tall as its tallest cell (a cell's lines and pictures, one under the other)
         for (const row of b.rows) {
-          const cols = Math.max(1, row.length), cw = CW / cols; let h = 0; const cells = [];
-          for (const cell of row) { let ch = 0; const ls = []; for (const p of cell) { const l = await K.lines(p.runs, cw - 8, 10); ls.push(...l); ch += l.reduce((s0, x) => s0 + x.h, 0); } cells.push(ls); h = Math.max(h, ch + 8); }
-          if (y - h < M) newPage();
-          cells.forEach((ls, k) => { const x0 = M + k * cw; page.drawRectangle({x: x0, y: y - h, width: cw, height: h, borderColor: L.rgb(0.6, 0.6, 0.6), borderWidth: 0.6}); let yy = y - 4; ls.forEach(l => { yy -= l.h; let lx = x0 + 4; l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: yy + l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; }); }); });
-          y -= h;
+          const cols = Math.max(1, row.length), cw = CW / cols, full = PH - M * 2, cells = [];
+          for (const cell of row) { const ls = []; for (const p of cell) { const runs = p.list ? [{t: "  ".repeat(Math.min(4, p.lvl || 0)) + (p.label || "•") + "  "}].concat(p.runs) : p.runs; if (!p.pics.length || runs.some(r => r.t.trim())) ls.push(...await K.lines(runs, cw - 8, 10)); for (const pic of p.pics) { const im = await picOf(pic, cw - 8, full - 8); if (im) ls.push(Object.assign({toks: []}, im)); } } cells.push(ls); }
+          const tall = ls => ls.reduce((s0, l) => s0 + l.h, 0) + 8, h = Math.max(...cells.map(tall), 8);
+          // a row that doesn't fit goes on the next page; one taller than a page (Cornell notes, a lab report) goes on over as many as it needs
+          if (y - h < M && (h <= full || y - M < 60)) newPage();
+          do {
+            const part = cells.map(ls => { let n = 0, u = 8; while (n < ls.length && (u + ls[n].h <= y - M || (!n && y >= PH - M))) u += ls[n++].h; return ls.splice(0, n); }), ph = Math.max(...part.map(tall), 8);
+            if (part.every(ls => !ls.length) && cells.some(ls => ls.length)) { newPage(); continue; }
+            part.forEach((ls, k) => { const x0 = M + k * cw; page.drawRectangle({x: x0, y: y - ph, width: cw, height: ph, borderColor: L.rgb(0.6, 0.6, 0.6), borderWidth: 0.6}); let yy = y - 4; ls.forEach(l => { yy -= l.h; if (l.img) { page.drawImage(l.img, {x: x0 + 4, y: yy, width: l.w, height: l.h}); return; } let lx = x0 + 4; l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: yy + l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; }); }); });
+            y -= ph; if (cells.some(ls => ls.length)) newPage();
+          } while (cells.some(ls => ls.length));
         }
         y -= 8;
       }
     }
     pdeStamp(doc);
-    return {bytes: await doc.save(), pages: doc.getPageCount(), note: skipped ? `${skipped} picture${skipped === 1 ? " wasn't a PNG or JPEG, so it was" : "s weren't PNG or JPEG, so they were"} left out` : ""};
+    return {bytes: await doc.save(), pages: doc.getPageCount(), note: skipped ? `${skipped} picture${skipped === 1 ? " isn't a PNG or JPEG this can read, so it was" : "s aren't PNG or JPEG this can read, so they were"} left out` : ""};
   }
   async function pptxToPdf(L, bytes){
-    const files = await unzipBytes(bytes, n => /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|(slides|slideLayouts|slideMasters)\/(_rels\/)?(slide|slideLayout|slideMaster)\d+\.xml(\.rels)?|theme\/theme\d+\.xml|media\/.+)$/.test(n), {max: 40e6});
+    const files = await unzipBytes(bytes, n => /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|(slides|slideLayouts|slideMasters)\/(_rels\/)?(slide|slideLayout|slideMaster)\d+\.xml(\.rels)?|theme\/theme\d+\.xml|diagrams\/drawing\d+\.xml|media\/.+)$/.test(n), {max: 40e6});
     const dec = new TextDecoder(), pres = files["ppt/presentation.xml"] ? dec.decode(files["ppt/presentation.xml"]) : ""; if (!pres) throw new Error("That isn't a PowerPoint file Studyboard can read.");
     const sz = /<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(pres), PW = sz ? Number(sz[1]) / 12700 : 720, PH = sz ? Number(sz[2]) / 12700 : 540;
-    // a part's relationships (id -> {t: the part it points to, type}), with "../" paths worked out
-    const resolve = (base, t) => { const parts = base.split("/").slice(0, -1); String(t).split("/").forEach(s => { if (s === "..") parts.pop(); else if (s && s !== ".") parts.push(s); }); return parts.join("/"); };
-    const relsAt = p => { const out = {}, f = files[p.replace(/([^/]+)$/, "_rels/$1.rels")]; if (f) dec.decode(f).replace(/<Relationship\b[^>]*>/g, m => { const a = k => (new RegExp("\\b" + k + '="([^"]*)"').exec(m) || [])[1] || ""; out[a("Id")] = {t: /^\//.test(a("Target")) ? a("Target").slice(1) : resolve(p, a("Target")), type: a("Type")}; }); return out; };
+    const relsAt = p => relsOf(files, p);
     const xmlOf = {}, parse = p => p && files[p] ? (xmlOf[p] = xmlOf[p] || new DOMParser().parseFromString(dec.decode(files[p]), "application/xml")) : null;
     const relOfType = (p, re) => { const r = Object.values(relsAt(p)).find(x => re.test(x.type)); return r ? r.t : ""; };
     const prels = relsAt("ppt/presentation.xml");
     const order = [...pres.matchAll(/<p:sldId [^>]*r:id="([^"]+)"/g)].map(m => prels[m[1]] && prels[m[1]].t).filter(Boolean);
     const kids = (el, name) => el ? [...el.children].filter(n => n.localName === name) : [], kid = (el, name) => kids(el, name)[0] || null;
-    const doc = await L.PDFDocument.create(), K = await layoutKit(L, doc); let skipped = 0;
+    const doc = await L.PDFDocument.create(), K = await layoutKit(L, doc); let skipped = 0, charts = 0; const cut = new Set();
     for (const sp of order) {
       const sx = parse(sp); if (!sx) continue;
       const page = doc.addPage([PW, PH]);
@@ -124974,7 +125249,12 @@ function reviewMemoryStore(){
         if (c) page.drawRectangle({x: 0, y: 0, width: PW, height: PH, color: K.rgb(c)});
         break;
       }
-      const box = el => { const off = el.getElementsByTagNameNS("*", "off")[0], ext = el.getElementsByTagNameNS("*", "ext")[0]; return off && ext ? {x: Number(off.getAttribute("x")) / 12700, y: Number(off.getAttribute("y")) / 12700, w: Number(ext.getAttribute("cx")) / 12700, h: Number(ext.getAttribute("cy")) / 12700} : null; };
+      // where something is, in points: its own a:xfrm (PowerPoint also writes other things called ext, in the lists after a shape's name)
+      const xfOf = el => kid(kid(el, "spPr") || kid(el, "grpSpPr"), "xfrm") || kid(el, "xfrm"), pair = (x, n, a, b) => { const e = x && kid(x, n); return e ? [Number(e.getAttribute(a)) / 12700, Number(e.getAttribute(b)) / 12700] : null; };
+      const box = el => { const x = xfOf(el), off = pair(x, "off", "x", "y"), ext = pair(x, "ext", "cx", "cy"); return off && ext ? {x: off[0], y: off[1], w: ext[0], h: ext[1]} : null; };
+      // inside a group, places are in the group's own units: T turns them into the slide's (x * sx + dx, y * sy + dy)
+      const placed = (b, T) => b && T ? {x: b.x * T.sx + T.dx, y: b.y * T.sy + T.dy, w: b.w * T.sx, h: b.h * T.sy} : b;
+      const inGroup = (el, T) => { const x = xfOf(el), b = placed(box(el), T), co = pair(x, "chOff", "x", "y"), ce = pair(x, "chExt", "cx", "cy"); if (!b || !co || !ce) return T; const sx = ce[0] > 0 && b.w > 0 ? b.w / ce[0] : T ? T.sx : 1, sy = ce[1] > 0 && b.h > 0 ? b.h / ce[1] : T ? T.sy : 1; return {sx, sy, dx: b.x - co[0] * sx, dy: b.y - co[1] * sy}; };
       const phOf = el => { const nv = kid(el, "nvSpPr"), nvPr = nv && kid(nv, "nvPr"); return nvPr ? kid(nvPr, "ph") : null; };
       // the layout's (then the master's) placeholder this one takes its place and look from: the same idx, else the same type
       const phType = ph => { const t = ph.getAttribute("type") || "body"; return /title/i.test(t) ? "title" : t === "subTitle" ? "body" : t; };
@@ -124982,18 +125262,63 @@ function reviewMemoryStore(){
       const txStyle = ph => { const ts = mas && mas.getElementsByTagNameNS("*", "txStyles")[0]; return ts ? kid(ts, !ph ? "otherStyle" : phType(ph) === "title" ? "titleStyle" : "bodyStyle") : null; };
       const lvl1 = el => { const tb = el && kid(el, "txBody"), ls = tb && kid(tb, "lstStyle"); return ls ? kid(ls, "lvl1pPr") : null; };
       // drawing one shape tree: filled rectangles and ovals, pictures and text; a master or layout draws only its own shapes, not its placeholders
-      async function drawTree(tr, rmap, own){
-        for (const el of tr ? [...tr.children] : []) {
+      // a paragraph's words in order: its runs, fields (a date, the slide's number) and line breaks
+      const runsOf = (p, dCol) => {
+        const one = r => { const pr = kid(r, "rPr"), t = r.getElementsByTagNameNS("*", "t")[0]; return {t: t ? t.textContent : "", b: pr && pr.getAttribute("b") === "1", i: pr && pr.getAttribute("i") === "1", sz: pr && pr.getAttribute("sz") ? Number(pr.getAttribute("sz")) / 100 : 0, col: (pr && colorIn(kid(pr, "solidFill"))) || dCol}; };
+        const walk = el => [...el.children].flatMap(n => n.localName === "br" ? [{t: "\n", col: dCol}] : n.localName === "r" || n.localName === "fld" ? [one(n)] : n.localName === "AlternateContent" ? (n.children[0] ? walk(n.children[0]) : []) : /^(pPr|rPr|endParaRPr)$/.test(n.localName) ? [] : walk(n));
+        return walk(p);
+      };
+      // paragraphs one under another from the top of a box, w wide: [{l, al, gap}] and how tall they are, at k times their size
+      async function setText(ps, w, k){
+        const out = []; let h = 0; const gap = g => { h += g; out.push({gap: g}); };
+        for (const p of ps) {
+          if (!p.runs.some(r => r.t.trim())) { gap(8 * k); continue; }
+          for (const l of await K.lines(k === 1 ? p.runs : p.runs.map(r => Object.assign({}, r, {sz: (r.sz || p.base) * k})), w, p.base * k)) { h += l.h; out.push({l, al: p.al}); }
+          gap(4 * k);
+        }
+        return {out, h};
+      }
+      // drawn down from top; a line that would go below floor (the slide's edge) is left out, and the slide's number is said at the end
+      const putText = (set, x, w, top, floor) => { let y = top; set.out.forEach(o => { if (o.gap != null) { y -= o.gap; return; } y -= o.l.h; if (y < floor) { cut.add(doc.getPageCount()); return; } let lx = x + (o.al === "ctr" ? (w - o.l.w) / 2 : o.al === "r" ? w - o.l.w : 0); o.l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: y + o.l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; }); }); };
+      // the text at its size, or smaller when it doesn't fit in the room there is
+      async function fitText(ps, w, room, k){ let set = await setText(ps, w, k); for (let n = 0; set.h > room && n < 14; n++) { k *= 0.92; set = await setText(ps, w, k); } return set; }
+      // a table: its columns and rows as wide and tall as the slide says, rows taller where their words need it
+      async function drawTable(tbl, b){
+        const grid = kids(kid(tbl, "tblGrid"), "gridCol").map(c => Number(c.getAttribute("w")) / 12700), rows = kids(tbl, "tr"), n = Math.max(grid.length, 1, ...rows.map(r => kids(r, "tc").length));
+        const sum = grid.reduce((a, c) => a + c, 0), ws = grid.length === n && sum > 0 ? grid.map(c => c * b.w / sum) : Array.from({length: n}, () => b.w / n);
+        const room = Math.max(b.h, PH - b.y - 10); let k = 1, set = null;
+        for (let t = 0; t < 14; t++, k *= 0.92) {
+          set = []; let h = 0;
+          for (const r of rows) { const cells = []; let i = 0, rh = (Number(r.getAttribute("h")) || 0) / 12700 * (t ? k : 1); for (const c of kids(r, "tc")) { const span = Math.max(1, Number(c.getAttribute("gridSpan")) || 1), at = i++, off = /^(1|true)$/.test(c.getAttribute("hMerge") || ""), under = /^(1|true)$/.test(c.getAttribute("vMerge") || ""); if (off) continue; const w = ws.slice(at, at + span).reduce((a, v) => a + v, 0), pr = kid(c, "tcPr"), ps = kids(kid(c, "txBody"), "p").map(p => ({runs: runsOf(p, ""), base: 18, al: (kid(p, "pPr") && kid(p, "pPr").getAttribute("algn")) || ""})), tx = await setText(ps, Math.max(8, w - 10), k); cells.push({x: ws.slice(0, at).reduce((a, v) => a + v, 0), w, tx, under, fill: pr ? fillOf(pr) : ""}); if (Number(c.getAttribute("rowSpan")) > 1) continue; rh = Math.max(rh, tx.h + 6); } set.push({cells, h: rh}); h += rh; }
+          if (h <= room) break;
+        }
+        let y = PH - b.y;
+        for (const r of set) { r.cells.forEach(c => { const o = {x: b.x + c.x, y: y - r.h, width: c.w, height: r.h}; if (c.fill) page.drawRectangle(Object.assign({color: K.rgb(c.fill)}, o)); if (!c.under) page.drawRectangle(Object.assign({borderColor: L.rgb(0.6, 0.6, 0.6), borderWidth: 0.6}, o)); }); r.cells.forEach(c => putText(c.tx, b.x + c.x + 5, c.w - 10, y - 3, 2)); y -= r.h; }
+      }
+      // (a newer kind of thing comes with a plainer stand-in for apps that don't know it: the first of them we can draw)
+      const plain = tr => [...tr.children].flatMap(el => { if (el.localName !== "AlternateContent") return [el]; const w = [...el.children].map(c => [...c.children]).find(c => c.some(e => /^(sp|pic|grpSp)$/.test(e.localName) || e.getElementsByTagNameNS("*", "tbl")[0])); if (!w) charts++; return w || []; });
+      async function drawTree(tr, rmap, own, T){
+        for (const el of tr ? plain(tr) : []) {
+          if (el.localName === "grpSp") { await drawTree(el, rmap, own, inGroup(el, T)); continue; }
+          if (el.localName === "graphicFrame") {
+            const b = placed(box(el), T), tbl = el.getElementsByTagNameNS("*", "tbl")[0], ids = el.getElementsByTagNameNS("*", "relIds")[0]; if (!b) { charts++; continue; }
+            if (tbl) { await drawTable(tbl, b); continue; }
+            // SmartArt: PowerPoint keeps a drawing of it beside its data (diagrams/data3.xml, diagrams/drawing3.xml)
+            const dm = ids && rmap[ids.getAttribute("r:dm") || ids.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "dm")], art = dm && treeOf(parse(dm.replace(/data(\d+)\.xml$/, "drawing$1.xml")));
+            if (art) await drawTree(art, {}, true, {sx: 1, sy: 1, dx: b.x, dy: b.y}); else charts++;
+            continue;
+          }
           if (el.localName === "pic") {
-            const blip = el.getElementsByTagNameNS("*", "blip")[0], id = blip && (blip.getAttribute("r:embed") || blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed")), b = box(el), src = id && rmap[id], data = src && files[src];
-            if (!data || !b || !/\.(png|jpe?g)$/i.test(src)) { skipped++; continue; }
-            const img = /\.png$/i.test(src) ? await doc.embedPng(data) : await doc.embedJpg(data); page.drawImage(img, {x: b.x, y: PH - b.y - b.h, width: b.w, height: b.h}); continue;
+            const blip = el.getElementsByTagNameNS("*", "blip")[0], id = blip && (blip.getAttribute("r:embed") || blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed")), b = placed(box(el), T), src = id && rmap[id], data = src && files[src]; let img = null;
+            if (data && b && /\.(png|jpe?g)$/i.test(src)) try { img = /\.png$/i.test(src) ? await doc.embedPng(data) : await doc.embedJpg(data); } catch (e) {}
+            if (!img) { skipped++; continue; }
+            page.drawImage(img, {x: b.x, y: PH - b.y - b.h, width: b.w, height: b.h}); continue;
           }
           if (el.localName !== "sp") continue;
           const ph = phOf(el); if (ph && !own) continue;
           const up = ph ? [phIn(lay, ph), phIn(mas, ph)].filter(Boolean) : [];
           const spPr = kid(el, "spPr"), geo = spPr && kid(spPr, "prstGeom"), prst = geo ? geo.getAttribute("prst") : spPr && kid(spPr, "custGeom") ? "cust" : "rect";
-          const b = box(el) || up.map(box).find(Boolean) || (ph && phType(ph) === "title" ? {x: PW * 0.06, y: PH * 0.06, w: PW * 0.88, h: PH * 0.16} : ph ? {x: PW * 0.06, y: PH * 0.26, w: PW * 0.88, h: PH * 0.68} : null);
+          const b = placed(box(el), T) || up.map(box).find(Boolean) || (ph && phType(ph) === "title" ? {x: PW * 0.06, y: PH * 0.06, w: PW * 0.88, h: PH * 0.16} : ph ? {x: PW * 0.06, y: PH * 0.26, w: PW * 0.88, h: PH * 0.68} : null);
           // a filled box or oval (the colored boxes and bars of a slide), with its outline
           const fill = fillOf(spPr, kid(el, "style")), ln = spPr && kid(spPr, "ln"), lc = ln && !kid(ln, "noFill") ? colorIn(kid(ln, "solidFill")) : "", lw = ln && Number(ln.getAttribute("w")) ? Number(ln.getAttribute("w")) / 12700 : 0.75;
           if (b && (fill || lc) && /^(rect|roundRect|snip1Rect|snip2SameRect|round1Rect|round2SameRect|flowChartProcess|flowChartAlternateProcess|ellipse|flowChartConnector)$/.test(prst)) {
@@ -125007,19 +125332,13 @@ function reviewMemoryStore(){
           const algnOf = p => { const pp = kid(p, "pPr"); return (pp && pp.getAttribute("algn")) || (chain.find(x => x.getAttribute("algn")) || {getAttribute: () => ""}).getAttribute("algn") || ""; };
           const defR = chain.map(x => kid(x, "defRPr")).filter(Boolean), dSz = (defR.find(x => x.getAttribute("sz")) || {getAttribute: () => 0}).getAttribute("sz"), dCol = defR.map(x => colorIn(kid(x, "solidFill"))).find(Boolean) || "";
           const isTitle = ph && phType(ph) === "title", base = Number(dSz) ? Number(dSz) / 100 : isTitle ? 32 : 18;
-          let yy = PH - b.y - 4;
-          for (const p of kids(tx, "p")) {
-            const runs = [...p.getElementsByTagNameNS("*", "r")].map(r => { const pr = r.getElementsByTagNameNS("*", "rPr")[0], t = r.getElementsByTagNameNS("*", "t")[0]; return {t: t ? t.textContent : "", b: pr && pr.getAttribute("b") === "1", i: pr && pr.getAttribute("i") === "1", sz: pr && pr.getAttribute("sz") ? Number(pr.getAttribute("sz")) / 100 : 0, col: (pr && colorIn(kid(pr, "solidFill"))) || dCol}; });
-            if (!runs.some(r => r.t.trim())) { yy -= 8; continue; }
-            const pt = ph ? ph.getAttribute("type") || "body" : "", bullet = !!ph && !isTitle && !/subTitle/i.test(pt), al = algnOf(p);
-            if (bullet) runs.unshift({t: "•  ", sz: runs[0].sz || base, col: runs[0].col});
-            for (const l of await K.lines(runs, b.w - 8, base)) {
-              yy -= l.h; if (yy < PH - b.y - b.h - 40 || yy < 10) break;
-              let lx = b.x + 4 + (al === "ctr" ? (b.w - 8 - l.w) / 2 : al === "r" ? b.w - 8 - l.w : 0);
-              l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: yy + l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; });
-            }
-            yy -= 4;
-          }
+          const pt = ph ? ph.getAttribute("type") || "body" : "", bullet = !!ph && !isTitle && !/subTitle/i.test(pt);
+          const ps = kids(tx, "p").map(p => { const runs = runsOf(p, dCol); if (bullet && runs.some(r => r.t.trim())) runs.unshift({t: "•  ", sz: runs[0].sz || base, col: runs[0].col}); return {runs, base, al: algnOf(p)}; });
+          if (!ps.some(p => p.runs.some(r => r.t.trim()))) continue;
+          // (PowerPoint says how much it shrank text to fit its box; more than fits is made smaller still, so none of it is lost)
+          const auto = kid(kid(tx, "bodyPr"), "normAutofit"), fs = auto && parseFloat(auto.getAttribute("fontScale") || ""), k = fs ? (/%/.test(auto.getAttribute("fontScale")) ? fs / 100 : fs / 100000) : 1;
+          const x0 = b.x + 4, w = Math.max(20, b.w - 8), top = PH - b.y - 4;
+          putText(await fitText(ps, w, Math.max(12, Math.min(b.h + 36, top - 10)), k > 0.1 && k <= 1 ? k : 1), x0, w, top, 2);
         }
       }
       // the master's and the layout's own shapes (a colored bar, a logo) sit under the slide's, unless the slide or layout hides them
@@ -125032,7 +125351,7 @@ function reviewMemoryStore(){
     }
     if (!doc.getPageCount()) throw new Error("No slides found in that file.");
     pdeStamp(doc);
-    return {bytes: await doc.save(), pages: doc.getPageCount(), note: skipped ? `${skipped} picture${skipped === 1 ? " was" : "s were"} left out (not PNG or JPEG)` : ""};
+    return {bytes: await doc.save(), pages: doc.getPageCount(), note: [some(skipped, "picture was left out (not a PNG or JPEG this can read)", "pictures were left out (not PNG or JPEG this can read)"), some(charts, "chart or diagram was left out", "charts or diagrams were left out"), cut.size ? `Some text didn't fit on slide${cut.size === 1 ? "" : "s"} ${[...cut].slice(0, 8).join(", ")}` : ""].filter(Boolean).join(". ")};
   }
   async function imagesToPdf(L, s){
     const doc = await L.PDFDocument.create();
@@ -126732,6 +127051,8 @@ var SBWB = null;
     ta.setAttribute("aria-label", "Text on the whiteboard"); ta.rows = 1;
     ta.value = it.s || ""; Object.assign(ta.style, {left: it.x + "px", top: it.y + "px", fontSize: it.f + "px", color: penHex(it.c), fontFamily: famOf(it.ff)});
     front.appendChild(ta); ED = {it, ta, isNew, sy: scrollY}; itemsDraw(); fitTa(); trayDraw();
+    // focus at once, so letters typed straight away aren't lost (the timer below places the cursor, and takes the focus back after the tap that opened this)
+    try { ta.focus({preventScroll: true}); } catch (e) {}
     keepTaVisible(true);   // rise now, together with the keyboard, so iOS has nothing to scroll into view
     ta.maxLength = 2000;
     ta.addEventListener("input", () => { fitTa(); keepTaVisible(); });
@@ -126748,9 +127069,10 @@ var SBWB = null;
     const s = ta.value.replace(/\s+$/, "").slice(0, 2000); ta.remove();
     opBegin();
     if (!s.trim()) { if (getI(it.id)) set("i", it.id, null); }
-    else if (s !== it.s || !getI(it.id)) set("i", it.id, Object.assign({}, it, {s, at: Date.now()}));
+    else { const was = getI(it.id); if (!was || s !== was.s || it.f !== was.f || it.ff !== was.ff || it.c !== was.c) set("i", it.id, Object.assign({}, it, {s, at: Date.now()})); }
     opEnd(); itemsDraw(true); trayDraw();
-    if (s.trim() && T.tool === "text" && getI(it.id)) select(new Set(["i" + it.id]));
+    // the text stays selected, so a size, writing style or color picked next goes to it
+    if (s.trim() && (T.tool === "text" || T.tool === "select") && getI(it.id)) select(new Set(["i" + it.id]));
     setTimeout(liftCheck, 350);   // typing somewhere else next keeps the lift; otherwise it settles once the keyboard goes
   }
   const hitItem = (p, kind) => { const r = 6 / cam.z, l = items(); for (let i = l.length - 1; i >= 0; i--) { const it = l[i]; if (kind && it.k !== kind) continue; const b = itemBB(it); if (p[0] >= b[0] - r && p[0] <= b[2] + r && p[1] >= b[1] - r && p[1] <= b[3] + r) return it; } return null; };
@@ -126776,6 +127098,12 @@ var SBWB = null;
     items().forEach(it => { if (bbHit(itemBB(it), b)) ids.add("i" + it.id); });
     select(ids);
   }
+  // A selection stays on the board: ink past the edge would be squashed flat onto it, and text or pictures out there couldn't be reached.
+  // (one that was already over an edge can stay as far over as it was)
+  function selKeep(){
+    const b = selBox(); if (!b) return; const m = selM(), hold = (lo, hi, was0, was1, size) => { const a = Math.min(0, size - (hi - lo), was0), z = Math.max(0, size - (hi - lo), was1 - (hi - lo)); return clamp(lo, a, z) - lo; };
+    SEL.dx += hold(b[0], b[2], (b[0] - m.e) / m.k, (b[2] - m.e) / m.k, BW); SEL.dy += hold(b[1], b[3], (b[1] - m.f) / m.k, (b[3] - m.f) / m.k, BH);
+  }
   function selCommit(){
     if (!SEL) return; const m = selM(); if (m.k === 1 && !SEL.dx && !SEL.dy) { SEL.drag = false; return; }
     const tp = p => [p[0] * m.k + m.e, p[1] * m.k + m.f];
@@ -126787,11 +127115,13 @@ var SBWB = null;
   }
   function selDelete(){ if (!SEL) return; opBegin(); SEL.ids.forEach(k => set(k[0], k.slice(1), null)); SEL = null; opEnd(); selbarDraw(); }
   function selCopy(){
-    if (!SEL) return; const ids = new Set(), off = 40;
-    const tp = p => [p[0] + off, p[1] + off];
+    if (!SEL) return; const ids = new Set(), b = selBox();
+    // a little down and to the right, or up and to the left where that would go past the board's edge
+    const step = (lo, hi, size) => hi + 40 <= size ? 40 : lo - 40 >= 0 ? -40 : 0, ox = b ? step(b[0], b[2], BW) : 40, oy = b ? step(b[1], b[3], BH) : 40;
+    const tp = p => [p[0] + ox, p[1] + oy];
     opBegin();
-    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; const n = Object.assign({}, s, {id: uid(), d: enc(geo(s).pts.map(tp)), at: Date.now()}, s.x ? {x: s.x.map(e => [e[0] + off, e[1] + off, e[2], e[3]])} : {}); set("s", n.id, n); ids.add("s" + n.id); });
-    items().forEach(it => { if (!SEL.ids.has("i" + it.id)) return; const n = Object.assign({}, it, {id: uid(), x: it.x + off, y: it.y + off, at: Date.now()}); set("i", n.id, n); ids.add("i" + n.id); });
+    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; const n = Object.assign({}, s, {id: uid(), d: enc(geo(s).pts.map(tp)), at: Date.now()}, s.x ? {x: s.x.map(e => [e[0] + ox, e[1] + oy, e[2], e[3]])} : {}); set("s", n.id, n); ids.add("s" + n.id); });
+    items().forEach(it => { if (!SEL.ids.has("i" + it.id)) return; const n = Object.assign({}, it, {id: uid(), x: it.x + ox, y: it.y + oy, at: Date.now()}); set("i", n.id, n); ids.add("i" + n.id); });
     opEnd(); select(ids);
   }
   // c: a marker colour, or "orig" (a picture drawn in marker goes back to its own colours)
@@ -126810,7 +127140,7 @@ var SBWB = null;
     if (!SEL) { selbar.hidden = true; return; }
     const one = SEL.ids.size === 1 ? [...SEL.ids][0] : "", it = one[0] === "i" ? getI(one.slice(1)) : null;
     const sel = [...SEL.ids], pics = sel.filter(k => k[0] === "i").map(k => getI(k.slice(1))).filter(x => x && x.k === "i");
-    const colorable = sel.some(k => k[0] === "s") || sel.some(k => { const x = k[0] === "i" && getI(k.slice(1)); return x && (x.k === "t" || x.r); });
+    const colorable = sel.some(k => k[0] === "s" && (getS(k.slice(1)) || {}).t === "pen") || sel.some(k => { const x = k[0] === "i" && getI(k.slice(1)); return x && (x.k === "t" || x.r); });
     const drawn = pics.some(x => x.r), cur = it && it.k === "i" ? (it.tint || "orig") : it && it.k === "t" ? it.c : "";
     const dots = !colorable ? "" : (drawn ? `<button type="button" class="wb-dot wb-dot-orig" data-wb="sel-color" data-id="orig" aria-label="Original colors" title="Original Colors" aria-pressed="${cur === "orig"}"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2"/><circle cx="9" cy="10" r="1.7"/><path d="M20.5 16l-5-5-8.5 8.5"/></svg></button>` : "")
       + PEN.map(p => `<button type="button" class="wb-dot" data-wb="sel-color" data-id="${p[0]}" style="--mk:${p[2]}" aria-label="${drawn ? "All in " : "Make it "}${esc(p[1].toLowerCase())}" title="${esc(p[1])}" aria-pressed="${cur === p[0]}"></button>`).join("")
@@ -126997,15 +127327,19 @@ var SBWB = null;
     if (D.kind === "pen" || D.kind === "hl") {
       if (D.snapped) return;
       const evs = e.getCoalescedEvents ? e.getCoalescedEvents() : [e], r = frame.getBoundingClientRect(), min = 0.7 / cam.z;
-      (evs.length ? evs : [e]).forEach(ev => { const p = toW([ev.clientX - r.left, ev.clientY - r.top]), l = D.pts[D.pts.length - 1]; D.raw = p; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= min) D.pts.push(p); });
+      (evs.length ? evs : [e]).forEach(ev => { const p = toW([ev.clientX - r.left, ev.clientY - r.top + LV]), l = D.pts[D.pts.length - 1]; D.raw = p; if (Math.hypot(p[0] - l[0], p[1] - l[1]) >= min) D.pts.push(p); });
       if (Math.hypot(s[0] - D.anchor[0], s[1] - D.anchor[1]) > 5) { D.anchor = s; armSnap(); }
       dirty(true); return;
     }
     if (D.kind === "erase") { const step = EW[T.ew] / 4 / cam.z, a = D.last, n = Math.max(1, Math.ceil(Math.hypot(w[0] - a[0], w[1] - a[1]) / step)); for (let i = 1; i <= n; i++) eraseAt([a[0] + (w[0] - a[0]) * i / n, a[1] + (w[1] - a[1]) * i / n]); D.last = w; return; }
     if (D.kind === "shape") { D.b = w; D.even = e.shiftKey; dirty(true); return; }
     if (D.kind === "marq") { D.b = w; dirty(true); return; }
-    if (D.kind === "move") { if (!SEL.drag && Math.hypot(s[0] - D.s[0], s[1] - D.s[1]) < 3) return; SEL.drag = true; SEL.dx = w[0] - D.a[0]; SEL.dy = w[1] - D.a[1]; itemsDraw(); dirty(); return; }
-    if (D.kind === "scale") { const b = D.b; SEL.drag = true; SEL.k = clamp(Math.max((w[0] - b[0]) / Math.max(1, b[2] - b[0]), (w[1] - b[1]) / Math.max(1, b[3] - b[1])), 0.1, 12); itemsDraw(); dirty(); }
+    if (D.kind === "move") { if (!SEL.drag && Math.hypot(s[0] - D.s[0], s[1] - D.s[1]) < 3) return; SEL.drag = true; SEL.dx = w[0] - D.a[0]; SEL.dy = w[1] - D.a[1]; selKeep(); itemsDraw(); dirty(); return; }
+    if (D.kind === "scale") {
+      // no bigger than the board has room for (see selKeep)
+      const b = D.b, bw = Math.max(1, b[2] - b[0]), bh = Math.max(1, b[3] - b[1]), top = Math.max(1, Math.min(12, (BW - b[0]) / bw, (BH - b[1]) / bh));
+      SEL.drag = true; SEL.k = clamp(Math.max((w[0] - b[0]) / bw, (w[1] - b[1]) / bh), 0.1, top); itemsDraw(); dirty();
+    }
   }
   function finish(e, s){
     const d = D; D = null; clearTimeout(d.snapT); clearTimeout(d.grabT); frame.classList.remove("panning");
@@ -127552,15 +127886,20 @@ var SBWB = null;
       const c = document.createElement("canvas"); c.width = Math.max(32, Math.round(w0 * k)); c.height = Math.max(32, Math.round(h0 * k));
       const x = c.getContext("2d"); x.fillStyle = "#fff"; x.fillRect(0, 0, c.width, c.height); x.setTransform(k, 0, 0, k, (pad - bb[0]) * k, (pad - bb[1]) * k); x.lineCap = x.lineJoin = "round";
       const cnt = {}; ss.forEach(s => { strokePaint(x, Object.assign({}, s, {w: Math.max(s.w, 30 / k)}), s.t === "hl" ? hlHex(s.c) : penHex(s.c, true)); if (s.t !== "hl") cnt[s.c] = (cnt[s.c] || 0) + 1; });
-      return {canvas: c, bb, c: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "ink"};
+      return {canvas: c, board: B.id, ids: ss.map(s => "s" + s.id), c: Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0] || "ink"};
     },
+    // the writing that was read (info, from selInk) becomes text; null when it isn't there any more. What's selected by now can be something else
     inkToText: (text, info) => {
-      if (!SEL || !info) return null;
-      const lines = String(text).split("\n"), bh = info.bb[3] - info.bb[1];
+      if (!B || !info || B.id !== info.board) return null;
+      const gone = info.ids.filter(k => getS(k.slice(1))); if (!gone.length) return null;
+      let bb = null; gone.forEach(k => { bb = bbJoin(bb, geo(getS(k.slice(1))).bb); });
+      const lines = String(text).split("\n"), bh = bb[3] - bb[1];
       const f = clamp(Math.round(bh / Math.max(1, lines.length) / 1.15), 14, 400);
-      const it = {id: uid(), k: "t", x: Math.round(info.bb[0]), y: Math.round(info.bb[1]), s: String(text), c: PEN.some(q => q[0] === info.c) || hexOf(info.c) ? info.c : "ink", f, ff: T.font, at: Date.now()};
-      opBegin(); SEL.ids.forEach(k => set(k[0], k.slice(1), null)); set("i", it.id, it); opEnd();
-      select(new Set(["i" + it.id])); return it.id;
+      const it = {id: uid(), k: "t", x: Math.round(bb[0]), y: Math.round(bb[1]), s: String(text), c: PEN.some(q => q[0] === info.c) || hexOf(info.c) ? info.c : "ink", f, ff: T.font, at: Date.now()};
+      const other = SEL ? [...SEL.ids].filter(k => !gone.includes(k)) : [];
+      opBegin(); gone.forEach(k => set("s", k.slice(1), null)); set("i", it.id, it); opEnd();
+      if (!other.length) select(new Set(["i" + it.id])); else if (other.length < SEL.ids.size) select(new Set(other));
+      return it.id;
     }, refreshItems: () => itemsDraw(true), tray: () => trayDraw(), setTool, tool: () => T.tool, size: {w: BW, h: BH},
     stage: () => STAGE, itemBB, getI, tplName, TPL};
 
@@ -128024,20 +128363,24 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     if (cap < room && files.length > cap) toast(`You have ${cap} free ${cap === 1 ? "picture" : "pictures"} left this term, so the first ${cap === 1 ? "one goes" : cap + " go"} on the board.`);
     const n = state.notes[b.id], cam = W.cam(), st = W.stage().querySelector(".wb-frame"), fw = st.clientWidth, fh = st.clientHeight;
     const cx = at ? at[0] : (fw / 2 - cam.x) / cam.z, cy = at ? at[1] : (fh / 2 - cam.y) / cam.z;
+    // (each picture takes a moment: another board can be open by the time it's ready)
+    const here = () => { const o = W.board(); return !!o && o.id === b.id; }, shut = () => toast("That board isn't open any more, so the rest of the pictures weren't added.");
     const ids = [];
     let k = 0;
     let free = 0;
     for (const file of files.slice(0, cap)) {
       const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); continue; }
+      if (!here()) { shut(); break; }
       const name = String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp";
       if (!(await picTake())) break;
       const f = await store(s, name, n); if (!f) { picBack(); continue; }
+      if (!here()) { picBack(); shut(); break; }
       const vw = fw / cam.z, vh = fh / cam.z, w = Math.min(vw * 0.38, vh * 0.5 * s.w / s.h), h = w * s.h / s.w, id = uid();
       W.set("i", id, {id, k: "i", x: Math.round(cx - w / 2 + k * 30), y: Math.round(cy - h / 2 + k * 30), w: Math.round(w), h: Math.round(h), f: f.id, at: Date.now()});
       ids.push("i" + id); k++;
       if (locked()) free++;
     }
-    if (ids.length) { W.setTool("select"); W.select(ids); }
+    if (ids.length && here()) { W.setTool("select"); W.select(ids); }
     picSay(free);
   }
   // Saves a shrunk picture as a file in the board's course. Adding it can be undone on the board itself, so the upload's own
@@ -128055,7 +128398,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     const s = await shrink(file); if (!s) { toast(`Couldn't read ${file.name || "that picture"}.`); return; }
     if (!(await picTake())) return;
     const f = await store(s, String(file.name || "Picture").replace(/\.[a-z0-9]+$/i, "") + ".webp", state.notes[b.id]); if (!f) { picBack(); return; }
-    const cur = W.getI(id); if (!cur) return;
+    const cur = (W.board() || {}).id === b.id && W.getI(id); if (!cur) { picBack(); toast("That picture isn't open any more, so it wasn't replaced."); return; }
     const o = Object.assign({}, cur, {f: f.id, h: Math.round(cur.w * s.h / s.w), at: Date.now()}); ["r", "o", "tint", "er", "src"].forEach(k => delete o[k]);
     if (locked()) { W.change(set => set("i", id, o)); W.setTool("select"); W.select(["i" + id]); picSay(1); return; }
     W.change(set => set("i", id, o)); W.select(["i" + id]);
@@ -128399,6 +128742,8 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     sid = sid || styleId();
     if (locked()) { upsell(); return; }
     const it = W.getI(id); if (!it || it.k !== "i" || BUSY.has(id)) return;
+    // the redrawing takes a while: by then another board can be open, or the picture gone
+    const bid = (W.board() || {}).id, still = () => { const cur = (W.board() || {}).id === bid && W.getI(id); if (!cur) toast("That picture isn't open any more, so it wasn't redrawn."); return cur || null; };
     const orig = origOf(it);
     const im = await imageOf(orig); if (!im) { toast("That picture isn't available on this device yet."); return; }
     BUSY.add(id); W.refreshItems();
@@ -128406,13 +128751,14 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
     try { const ai = await aiRedraw(im, sid); if (ai && ai.img) out = clearWhite(ai.img); else why = (ai && ai.why) || why; } catch (e) { out = null; }
     if (!out) { used = "here"; let seg = null; try { seg = await aiSubject(im); } catch (e) { seg = null; } out = clearWhite(sketch(im, sid, seg)); }
     try {
-      const blob = await canvasBlob(out, "image/png");
+      const blob = await canvasBlob(out, "image/png"); if (!still()) return;
       const b = W.board(), n = b && state.notes[b.id], f0 = fileOf(it);
       const name = String((f0 && f0.name) || "Picture").replace(/(\s+\(marker\))?\.[a-z0-9]+$/i, "") + " (marker).png";
       const made = blob ? await IO.upload([new File([blob], name, {type: "image/png"})], {courseId: (n && n.courseId) || "", folderId: "notes", noUndo: true}) : [];
       if (!made || !made.length) { toast("Couldn't save the redrawn picture. Try again."); return; }
       const f = made[0], r = curRev(f); if (r && r.assetId) URLS.set(r.assetId, URL.createObjectURL(blob));
-      const cur = W.getI(id) || it, ow = out.width, oh = out.height, w = cur.w, h = Math.round(w * oh / ow);
+      const cur = still(); if (!cur) return;
+      const ow = out.width, oh = out.height, w = cur.w, h = Math.round(w * oh / ow);
       W.set("i", id, Object.assign({}, cur, {f: f.id, r: 1, o: orig.f || cur.o, h, at: Date.now()}));
       W.select(["i" + id]);
       toast(used === "ai" ? "Redrawn: " + styleOf(sid)[1] : sid === "marker" ? FELL[why] || FELL.noimage : `Drawn on this device: ${styleOf(sid)[1]}`, () => W.undo());
@@ -128632,7 +128978,7 @@ html[data-theme=dark] .wb-tpv svg{filter:invert(1) hue-rotate(180deg) brightness
         parts: [{inline_data: {mime_type: "image/png", data}}, {text: "What is written here?"}]});
       const d = (r && r.data) || {}, text = String(d.text || "").trim();
       if (!d.found || !text) { toast("Couldn't find any letters in that. Try writing a bit bigger, or select just the writing."); return; }
-      W.inkToText(text.slice(0, 2000), info);
+      if (!W.inkToText(text.slice(0, 2000), info)) { toast("That writing isn't there any more, so nothing was changed."); return; }
       toast("Turned into text", () => W.undo());
     } catch (e) { toast((e && e.message) || "Couldn't read that. Try again."); }
     finally { reading = false; const b2 = document.querySelector('.wb-selbar [data-wb="ink-text"]'); if (b2) { b2.classList.remove("busy"); b2.innerHTML = A_IC; } }
@@ -140181,7 +140527,8 @@ document.head.appendChild(css);
    Google Docs: the text comes from the document's paragraphs (tables too), with where each run starts; a fix is a batchUpdate of
    deleteContentRange and insertText, made from the end so earlier places stay right, and only on the version that was read.
    Word (.docx): word/document.xml's paragraphs; a fix changes the text in its runs where it is, so formatting, links and pictures
-   stay, and a new line is a new paragraph like the one it's in. Pure: the XML document is passed in, so tests can use any DOM. */
+   stay, and a new line is a new paragraph like the one it's in. In both, only the words that differ are changed (small), and lines
+   put in another order (a reference list) keep their formatting: titles stay in italics. Pure: the XML document is passed in, so tests can use any DOM. */
 const LIVEDOC = (() => {
   // the tidy text, and for each of its characters (and its end) where it is in the raw text
   function norm(rawIn){
@@ -140208,6 +140555,33 @@ const LIVEDOC = (() => {
     });
   }
 
+  // a changed line as changes to just the words that differ, from the end (so everything else in it keeps its formatting and links).
+  // Text that's mostly new, or has new lines, is replaced whole
+  const wordsIn = t => t.match(/[\p{L}\p{N}]+|\s|[^\p{L}\p{N}\s]/gu) || [];
+  function small(e){
+    if (!e.len || !e.to || /\n/.test(e.from + e.to)) return [e];
+    const a = wordsIn(e.from), b = wordsIn(e.to), n = a.length, m = b.length; if (n * m > 1e6) return [e];
+    const L = Array.from({length: n + 1}, () => new Uint32Array(m + 1));   // letters in common from here on
+    for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i][j] = Math.max(L[i + 1][j], L[i][j + 1], a[i] === b[j] ? L[i + 1][j + 1] + a[i].length : 0);
+    if (L[0][0] < Math.min(e.from.length, e.to.length) * 0.4) return [e];
+    const out = []; let i = 0, j = 0, at = e.at, cur = null;
+    const change = (del, add) => { if (!cur) { cur = {at, len: 0, from: "", to: ""}; out.unshift(cur); } cur.len += del.length; cur.from += del; cur.to += add; at += del.length; };
+    while (i < n || j < m) {
+      if (i < n && j < m && a[i] === b[j] && L[i][j] === L[i + 1][j + 1] + a[i].length) { cur = null; at += a[i].length; i++; j++; }
+      else if (j >= m || (i < n && L[i + 1][j] >= L[i][j + 1])) change(a[i++], "");
+      else change("", b[j++]);
+    }
+    return out;
+  }
+  const rtrim = t => t.replace(/[ \t]+$/, "");
+  // the same lines in another order? which line of the old text each line of the new one is (-1: a blank one), else null
+  function reordered(from, to){
+    const a = from.split("\n").map(rtrim), b = to.split("\n").map(rtrim), used = new Set(), full = l => l.filter(Boolean).length;
+    if (full(a) < 2 || full(a) !== full(b)) return null;
+    const out = []; for (const t of b) { const k = t ? a.findIndex((x, i) => x === t && !used.has(i)) : -1; if (t && k < 0) return null; if (t) used.add(k); out.push(k); }
+    return out;
+  }
+
   /* Google Docs: the text of documents.get's body, and where each part of it is in the document */
   function gText(doc){
     const segs = []; let text = "";
@@ -140215,7 +140589,7 @@ const LIVEDOC = (() => {
       if (el.paragraph) (el.paragraph.elements || []).forEach(pe => {
         const tr = pe.textRun; if (!tr || typeof tr.content !== "string" || typeof pe.startIndex !== "number") return;
         const c = tr.content.replace(/\u000b/g, "\n");
-        segs.push({t: text.length, i: pe.startIndex, n: c.length}); text += c;
+        segs.push({t: text.length, i: pe.startIndex, n: c.length, st: tr.textStyle || {}}); text += c;
       });
       else if (el.table) (el.table.tableRows || []).forEach(r => (r.tableCells || []).forEach(c => walk(c.content)));
       else if (el.tableOfContents) walk(el.tableOfContents.content);
@@ -140230,13 +140604,35 @@ const LIVEDOC = (() => {
     if (isEnd) { const p = off - 1; const s = segs.find(x => p >= x.t && p < x.t + x.n); return s ? s.i + (p - s.t) + 1 : null; }
     const s = segs.find(x => off >= x.t && off < x.t + x.n); return s ? s.i + (off - s.t) : null;
   }
+  // how some text looks, as an updateTextStyle: what isn't set goes back to what the paragraph's style says
+  const LOOK = ["bold", "italic", "underline", "strikethrough", "smallCaps", "baselineOffset"];
+  function gLook(st){
+    const o = {}, keys = LOOK.slice(); LOOK.forEach(k => { if (st[k] != null) o[k] = st[k]; });
+    if (!st.link || st.link.url) { keys.push("link"); if (st.link) o.link = {url: st.link.url}; }
+    return {textStyle: o, fields: keys.join(",")};
+  }
+  const gStyled = (at, n, st) => ({updateTextStyle: Object.assign({range: {startIndex: at, endIndex: at + n}}, gLook(st))});
+  const gSeg = (G, off) => G.segs.find(x => off >= x.t && off < x.t + x.n);
   // batchUpdate requests for raw edits (already in the order to make them: from the end)
   function gRequests(G, rawPlan){
     const req = [];
-    for (const e of rawPlan) {
+    for (const e of rawPlan.flatMap(small)) {
       const s = gIndex(G.segs, e.at, false); if (s == null) return null;
       if (e.len) { const end = gIndex(G.segs, e.at + e.len, true); if (end == null || end <= s) return null; req.push({deleteContentRange: {range: {startIndex: s, endIndex: end}}}); }
       if (e.to) req.push({insertText: {location: {index: s}, text: e.to}});
+      if (!e.len || !e.to) continue;
+      // new text takes the look of the text before it: lines that moved get theirs back, and so do words at the start of, say, an italic title
+      const moved = reordered(e.from, e.to);
+      if (moved) {
+        const starts = []; let k = e.at; e.from.split("\n").forEach(l => { starts.push(k); k += l.length + 1; });
+        let at = s; e.to.split("\n").forEach((l, i) => {
+          for (let j = 0; moved[i] >= 0 && j < l.length;) { const g = gSeg(G, starts[moved[i]] + j); if (!g) break; const n = Math.min(l.length - j, g.t + g.n - starts[moved[i]] - j); req.push(gStyled(at + j, n, g.st)); j += n; }
+          at += l.length + 1;
+        });
+      } else if (!/\n/.test(e.to)) {
+        const g = gSeg(G, e.at), before = gSeg(G, e.at - 1);
+        if (g && before && JSON.stringify(gLook(g.st)) !== JSON.stringify(gLook(before.st))) req.push(gStyled(s, e.to.length, g.st));
+      }
     }
     return req;
   }
@@ -140328,14 +140724,42 @@ const LIVEDOC = (() => {
     }
     splitAfter(prev.node, prev.p);
   }
+  // whole paragraphs put in another order: they're moved, so everything about them stays. False when the edit isn't that, or a
+  // paragraph can't be moved by itself (it ends a section, or a field that began in one ends in another)
+  function wMove(doc, e){
+    const moved = e.len && e.to ? reordered(e.from, e.to) : null; if (!moved) return false;
+    const I = wIndex(doc), ps = [...new Set(I.segs.filter(x => x.t < e.at + e.len && x.t + x.n > e.at).map(x => x.p))];
+    const own = ps.map(p => { const l = I.segs.filter(x => x.p === p); return {p, at: l[0].t, t: I.raw.slice(l[0].t, l[l.length - 1].t)}; });
+    const last = own[own.length - 1]; if (!last || own[0].at !== e.at || rtrim(last.t.slice(e.at + e.len - last.at))) return false;
+    const whole = p => {
+      let open = 0, ok = true; const ids = {};
+      const walk = n => { for (let c = n.firstChild; c; c = c.nextSibling) { if (c.nodeType !== 1) continue; const k = ln(c), id = c.getAttributeNS(W, "id");
+        if (k === "sectPr") ok = false;
+        if (k === "fldChar") { const t = c.getAttributeNS(W, "fldCharType"); if (t === "begin") open++; else if (t === "end" && --open < 0) ok = false; }
+        const r = /^(.*)(Start|End)$/.exec(k); if (r && id) ids[r[1] + id] = (ids[r[1] + id] || 0) + (r[2] === "Start" ? 1 : -1);
+        walk(c); } };
+      walk(p); return ok && !open && Object.values(ids).every(v => !v);
+    };
+    const full = own.filter(x => rtrim(x.t)); if (own.some(x => /\n/.test(x.t) || x.p.parentNode !== own[0].p.parentNode) || !full.every(x => whole(x.p))) return false;
+    // (their order: each line's paragraph, taking each paragraph once)
+    const lines = e.to.split("\n").map(rtrim).filter(Boolean), left = full.slice(), next = [];
+    for (const t of lines) { const k = left.findIndex(x => rtrim(x.t) === t); if (k < 0) return false; next.push(left.splice(k, 1)[0].p); }
+    if (left.length) return false;
+    const spots = full.map(x => { const m = doc.createComment(""); x.p.parentNode.insertBefore(m, x.p); return m; });
+    spots.forEach((m, i) => m.parentNode.replaceChild(next[i], m));
+    return true;
+  }
   // one raw edit, in place
   function wEdit(doc, e){
-    const I = wIndex(doc), rPr = rPrNear(I, e.at);
+    if (wMove(doc, e)) return;
+    const I = wIndex(doc), rPr = rPrNear(I, e.at), old = e.len && e.to && !/\n/.test(e.to) ? segAt(I, e.at) : null;
     if (e.len) wDelete(doc, e.at, e.at + e.len);
+    // words that take the place of others look like them
+    if (old && old.k === "t") { const v = old.node.textContent || "", k = e.at - old.t; setT(old.node, v.slice(0, k) + e.to + v.slice(k)); return; }
     const lines = String(e.to || "").split("\n"); let at = e.at;
     lines.forEach((line, i) => { if (i) { wBreak(doc, at); at += 1; } wInsertPlain(doc, at, line, rPr); at += line.length; });
   }
-  function wApply(doc, rawPlan){ rawPlan.forEach(e => wEdit(doc, e)); return wIndex(doc).raw; }
+  function wApply(doc, rawPlan){ rawPlan.flatMap(small).forEach(e => wEdit(doc, e)); return wIndex(doc).raw; }
 
   /* How the document looks, so Writing Studio's page of it can look the same: for each paragraph (at: where it starts in the raw text) its
      alignment, indents (px), line spacing (a multiple of single), space above (px) and kind (title, heading 1–6), and its runs of text (at, n)
@@ -140399,7 +140823,7 @@ const LIVEDOC = (() => {
     const paras = [...byP.values()].map(p => { const o = Object.assign({}, p); delete o.R; return o; });
     return {paras, base: {font: dR.font || "Calibri", size: dR.size || 11}};
   }
-  return {norm, toRaw, gText, gRequests, wIndex, wApply, W, gLayout, wLayout};
+  return {norm, toRaw, small, gText, gRequests, wIndex, wApply, W, gLayout, wLayout};
 })();
 /*LIVEDOC-END*/
 /* ===== module: 99-writing-studio.js ===== */
@@ -148533,6 +148957,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   // a slide got through in well under its time (skipped ones, and ones planned for only a few seconds, aren't called rushed)
   const rushed = (ms, b) => ms > 0 && b >= 20000 && ms < b * 0.6;
+  // where a moment of the run is in the recording that plays: a skipped video put its length on the run's clock, not in the recording
+  const heardAt = (run, t) => (run.vskip || []).reduce((a, [, ms, at]) => Number.isFinite(at) && t > at ? a - Math.min(ms, t - at) : a, t);
   /*REHEARSE-END*/
   const clickAct = act => { const b = document.createElement("button"); b.type = "button"; b.hidden = true; b.dataset.act = act; document.body.appendChild(b); try { b.click(); } finally { b.remove(); } };
   const SP_COLORS = ["#7A4FD6", "#E07A2E", "#1E9E74", "#2F6FE4", "#D9467A", "#B8860B"];
@@ -148990,6 +149416,16 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     if (sel && state.tasks[sel] && !list.includes(state.tasks[sel])) list.unshift(state.tasks[sel]);
     return list.map(t => `<option value="${esc(t.id)}" ${t.id === sel ? "selected" : ""}>${esc(t.title)} · ${esc(fmtShort(t.due))}</option>`).join("");
   }
+  // what a presentation keeps about its slides besides the file: clicks (steps, from a PowerPoint it was made from), a PDF's build-up
+  // pages put together as one slide each (pages), and the videos. x: {steps, vids} read from that PowerPoint, if any
+  async function deckParts(deck, x){
+    const steps = x && Array.isArray(x.steps) && x.steps.length === deck.n && x.steps.some(Boolean) ? x.steps : null;
+    const pages = deck.kind === "pdf" && !steps ? await pdfBuilds(deck).catch(() => null) : null;
+    if (pages) applyPages(deck, pages);
+    let vids = {}; try { vids = await findVideos(deck); } catch (e) {}
+    if (x && x.vids && Object.keys(x.vids).length && !Object.keys(vids).length) vids = x.vids;
+    return {steps, pages, vids};
+  }
   async function useBytes(bytes, name, extra){
     const A = ADD; if (!A) return;
     const kind = isPdf(bytes) ? "pdf" : kindOfName(name) || "pptx";
@@ -148999,13 +149435,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       if (ADD !== A) { releaseDeck(deck); return; }
       if (A.deck) releaseDeck(A.deck);
       // a PDF with each step of a build on its own page: practiced as one slide with steps
-      const steps = extra && Array.isArray(extra.steps) && extra.steps.length === deck.n && extra.steps.some(Boolean) ? extra.steps : null;
-      const pages = kind === "pdf" && !steps ? await pdfBuilds(deck).catch(() => null) : null;
-      if (pages) applyPages(deck, pages);
-      if (ADD !== A) { releaseDeck(deck); return; }
       A.busy = "Looking for animations and videos…"; drawNew();
-      let vids = {}; try { vids = await findVideos(deck); } catch (e) {}
-      if (extra && extra.vids && Object.keys(extra.vids).length && !Object.keys(vids).length) vids = extra.vids;
+      const {steps, pages, vids} = await deckParts(deck, extra);
       if (ADD !== A) { releaseDeck(deck); return; }
       const texts = await textsOf(deck);
       Object.assign(A, {bytes, kind, name, deck, busy: "", target: A.target || deck.n * 60, title: A.title || String(name).replace(/\.[a-z0-9]+$/i, ""), first: titleOf(texts[0]), converted: false, notesArr: null, plain: 0}, extra || {}, {steps, pages, vids});
@@ -149222,17 +149653,32 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   window.addEventListener("focus", () => { const A = ADD; if (A && A.canva && A.canva.wait && A.canva.state !== "on") canvaStatus(A); });
 
+  // the same (deckParts) for new slides of a presentation there already, keeping what the student set: build-up pages shown one by one,
+  // a length typed in for a video, videos added by hand. src: what Google Slides or Canva sent (null: a file)
+  async function partsAgain(p, d, src, keepAdded){
+    const x = await deckParts(d, src), pagesAuto = x.pages, apart = !!x.pages && !p.pages && (!!p.pagesAuto || d.np === p.slides), vids = {};
+    const list = o => [].concat(...Object.keys(o || {}).map(k => vidsOf({vids: o}, k).map(v => ({i: Number(k), v})))), old = list(p.vids), now = list(x.vids);
+    if (apart) { now.forEach(o => { if (o.v.pg == null) o.v.pg = d.pg[o.i] || 0; o.i = o.v.pg; }); clearPages(d); }
+    const place = o => { if (o.i < d.n) (vids[o.i] = vids[o.i] || []).push(o.v); }, key = v => [v.url || "", v.url ? "" : v.name || "", v.url ? "" : v.spid || ""].join("|");
+    now.forEach(o => { const k = old.findIndex(q => q.v.kind !== "manual" && key(q.v) === key(o.v)), was = k >= 0 ? old.splice(k, 1)[0].v : null; if (was) o.v = Object.assign({}, o.v, {id: was.id, dur: o.v.dur > 0 ? o.v.dur : Number(was.dur) || 0}); place(o); });
+    // the PowerPoint copy with the videos didn't come this time: they stay as they were
+    if (src && !src.vids && !now.length) old.forEach(place);
+    else if (keepAdded || d.n === p.slides) old.filter(o => o.v.kind === "manual").forEach(place);
+    return {steps: x.steps, pages: apart ? null : x.pages, pagesAuto, vids};
+  }
   async function refreshGoogle(p, from){
     const S = STG; if (!S) return;
     const cv = from === "canva", nm = cv ? "Canva" : "Google Slides";
     S.note = `Getting the latest from ${nm}…`; paintReady();
     try {
-      const g = cv ? await canvaDeck(p.cid) : await googleDeck(p.gid), d = await openDeck(g.bytes, "pdf", g.notes);
+      const g = cv ? await canvaDeck(p.cid) : await googleDeck(p.gid), d = await openDeck(g.bytes, "pdf", g.notes), x = await partsAgain(p, d, g, true);
       await put("deck:" + p.id, g.bytes);
-      dropDeck(); d.id = p.id; DECK = d;
       if (d.n !== p.slides) { p.custom = null; if (p.group) splitEvenlyN(p, d.n); }
-      Object.assign(p, {kind: "pdf", notesArr: g.notes, slides: d.n, steps: g.steps || null, updated: Date.now()}); save();
-      if (STG === S) { S.d = d; S.note = `Up to date with ${nm}.`; S.i = 0; S.k = 0; S.sec = null; plan(S); stageBuild(); }
+      Object.assign(p, {kind: "pdf", notesArr: g.notes, slides: d.n, updated: Date.now()}, x); save();
+      if (DECK && DECK.id === p.id) dropDeck();
+      if (STG !== S) { releaseDeck(d); return; }
+      dropDeck(); d.id = p.id; DECK = d;
+      { S.d = d; S.note = `Up to date with ${nm}.`; S.i = 0; S.k = 0; S.sec = null; plan(S); stageBuild(); }
     } catch (e) { if (STG === S) { S.note = String((e && e.message) || `Couldn't reach ${nm}.`).slice(0, 200); paintReady(); } }
   }
   const splitEvenlyN = (p, n) => { p.slides = n; splitEvenly(p); };
@@ -149275,10 +149721,11 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     return "same";
   }
   async function putDeck(p, u8, kind, d){
+    const x = await partsAgain(p, d, null, false);
     try { await put("deck:" + p.id, u8); } catch (e) { toast("There isn't room on this device for these slides.", null, null, {error: true}); releaseDeck(d); return; }
     if (d.n !== p.slides) { p.custom = null; if (p.group) splitEvenlyN(p, d.n); else { p.slides = d.n; p.split = "even"; } }
     if (p.source === "plain") p.source = "upload";
-    Object.assign(p, {kind, notesArr: null, slides: d.n, steps: null, pages: null, pagesAuto: null, vids: {}, updated: Date.now(), versions: (Array.isArray(p.versions) ? p.versions : []).concat([{at: Date.now()}]).slice(-20)});
+    Object.assign(p, {kind, notesArr: null, slides: d.n}, x, {updated: Date.now(), versions: (Array.isArray(p.versions) ? p.versions : []).concat([{at: Date.now()}]).slice(-20)});
     save();
     const S = STG;
     if (S && S.p === p) { dropDeck(); d.id = p.id; DECK = d; S.d = d; S.note = `New version of the slides: ${verDay({at: Date.now()})}. Your runs are kept.`; S.i = 0; S.k = 0; S.sec = null; plan(S); stageBuild(); }
@@ -149770,7 +150217,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     const v = vidsOf(S.p, S.i)[j]; if (!v) return;
     const pl = S.vp && S.vp.id === v.id ? S.vp : null, dur = Number(v.dur) || (pl && Number.isFinite(pl.v.duration) ? pl.v.duration : 0);
     const ms = Math.max(0, Math.round((dur - (pl ? pl.v.currentTime || 0 : 0)) * 1000)); if (pl) vStop(S);
-    S.acc += ms; S.vskip.push([S.i, ms]); S.vdone[v.id] = "skip";
+    const at = Math.round(clockMs(S)); S.acc += ms; S.vskip.push([S.i, ms, at]); S.vdone[v.id] = "skip";
     const live = S.el.querySelector("#prLive"); if (live) live.textContent = `Skipped the video: ${fmt(ms)} added`;
     overlayPaint(S); paint(); remoteSend(); if (S.lv) liveSend(S, true);
   }
@@ -149954,6 +150401,8 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
       return;
     }
     if (!S.started || clockMs(S) < 2000) { liveEnd(S, null); stageClose(); return; }
+    // pressed twice (a clicker's double press): the run is being saved already
+    if (S.ending) return; S.ending = true;
     if (S.running) { S.acc = clockMs(S); S.running = false; }
     if (S.open) { S.seg.push({i: S.open.i, a: S.open.a, b: S.acc}); S.open = null; }
     if (S.qa) { const g = S.qa.seg[S.qa.seg.length - 1]; if (g.b == null) g.b = S.acc; }
@@ -150311,7 +150760,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
   }
   // a shared recording counts time from the start of the rehearsal; this run's own times from when this device began recording
   const clipWho = (R, id) => { const sp = R.run.sp && R.run.sp.sp.find(x => x.id === id); return sp ? sp.name.split(" ")[0] : id && id === R.run.ledId && R.run.ledBy ? R.run.ledBy.split(" ")[0] : "the leader"; };
-  const clipShift = R => !R.clip ? 0 : R.clip === R.own ? -(Number(R.run.aOff) || 0) : (Number(R.run.recOff) || 0) - R.clip.off;
+  const clipAt = R => { const from = !R.clip ? 0 : R.clip === R.own ? Number(R.run.aOff) || 0 : R.clip.off - (Number(R.run.recOff) || 0), f0 = heardAt(R.run, from); return t => Math.max(0, heardAt(R.run, t) - f0); };
   // what was said on a slide: from its speaker's transcript when their recording is the one playing
   function saidFor(R, i){
     const own = wordsIn(R.run, segsOf(R.run, i)).map(x => x.s).join(" ");
@@ -150702,7 +151151,7 @@ window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn
     paintAudio();
   }
   // what's playing: the selected slide's stretch of the run (every visit to it), or one Q&A answer
-  const playSegs = R => { const d = clipShift(R); if (R.qi >= 0) return R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, Math.max(0, x[1] + d), Math.max(0, x[2] + d)]); return segsOf(R.run, R.i).map(g => [g[0], Math.max(0, g[1] + d), Math.max(0, g[2] + d)]); };
+  const playSegs = R => { const at = clipAt(R); if (R.qi >= 0) return R.run.qa.seg.filter(x => x[0] === R.qi).map(x => [0, at(x[1]), at(x[2])]); return segsOf(R.run, R.i).map(g => [g[0], at(g[1]), at(g[2])]); };
   const playLen = R => playSegs(R).reduce((a, g) => a + (g[2] - g[1]), 0) || 1;
   function slidePos(R){ const segs = playSegs(R); if (!R.audio) return 0; const ct = R.audio.currentTime * 1000; let pos = 0; for (const g of segs) { if (ct >= g[2]) pos += g[2] - g[1]; else { if (ct > g[1]) pos += ct - g[1]; break; } } return pos; }
   function audioTick(){

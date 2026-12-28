@@ -139,4 +139,49 @@ const parse = x => new DOMParser().parseFromString(x, "text/xml");
   ok(X.paras[0].kind === "h1" && X.paras[0].align === "center" && X.paras[0].runs[0].b && X.paras[0].runs[0].size === 16 && X.paras[0].above === 16, "a Heading 1: its style's bold, size and space above, centred");
   ok(X.paras[1].hang === 48 && X.paras[1].left === 48 && X.paras[1].line === 2 && X.paras[1].at === 5 && X.paras[1].runs[0].i && !X.paras[1].runs[1].i, "a hanging indent, double spacing, an italic run then a plain one");
 }
+/* formatting through a fix: a list put in order, an entry rewritten and the same undone keep their italics and links */
+{
+  const I = {italic: true}, D = {link: {url: "https://doi.org/10.1/x"}, underline: true};
+  // each entry as [text, look] parts
+  const ENTRIES = [[["Ng, M. (2019). ", {}], ["Cities That Burn", I], [". Oxford Press.", {}]], [["Adams, B. (2020). ", {}], ["Cool roofs", I], [". Yale Press. ", {}], ["https://doi.org/10.1/x", D]], [["Best, C. (2018). Shade. ", {}], ["Trees", I], [", ", {}], ["12", I], ["(3), 4.", {}]]];
+  const listOf = es => [[["Heat is rising.", {}]], [["References", {bold: true}]]].concat(es), textOf = ps => ps.map(p => p.map(x => x[0]).join("")).join("\n"), looks = ps => ps.map(p => p.map(x => `${JSON.stringify(x[1])}${x[0]}`).join("|")).join("\n");
+  const start = listOf(ENTRIES), raw = textOf(start), at = raw.indexOf("Ng, M."), sorted = listOf([ENTRIES[1], ENTRIES[2], ENTRIES[0]]), to = textOf([ENTRIES[1], ENTRIES[2], ENTRIES[0]]);
+  const reorder = {at, len: raw.length - at, from: raw.slice(at), to};
+  // the entry for Ng rewritten in the style (Best's and Adams's stay)
+  const was = textOf([ENTRIES[0]]), now = "Ng, M. (2019). Cities that burn and cool. Oxford University Press.", rewrite = {at, len: was.length, from: was, to: now};
+  const fixed = listOf([[["Ng, M. (2019). ", {}], ["Cities that burn and cool", I], [". Oxford University Press.", {}]], ENTRIES[1], ENTRIES[2]]);
+  const back = e => ({at: e.at, len: e.to.length, from: e.to, to: e.from}), merged = ps => ps.map(p => p.reduce((o, x) => { const l = o[o.length - 1]; if (l && JSON.stringify(l[1]) === JSON.stringify(x[1])) l[0] += x[0]; else if (x[0]) o.push([x[0], x[1]]); return o; }, []));
+  // Google: new text looks like the text before it, as the Docs API does it; updateTextStyle sets the fields it names
+  const gStyled = ps => { let i = 1; return {body: {content: [{sectionBreak: {}, endIndex: 1}].concat(ps.map(p => ({paragraph: {elements: p.map(([t, st], k) => { const c = t + (k === p.length - 1 ? "\n" : ""); const el = {startIndex: i, endIndex: i + c.length, textRun: {content: c, textStyle: st}}; i += c.length; return el; })}})))}}; };
+  const gMake = (ps, plan) => {
+    const d = gStyled(ps), req = L.gRequests(L.gText(d), plan), arr = [null]; d.body.content.forEach(el => (el.paragraph ? el.paragraph.elements : []).forEach(pe => { for (const c of pe.textRun.content) arr.push([c, pe.textRun.textStyle]); }));
+    req.forEach(r => {
+      if (r.deleteContentRange) { const {startIndex: a, endIndex: b} = r.deleteContentRange.range; assert(b <= arr.length - 1, "not the last mark"); arr.splice(a, b - a); }
+      else if (r.insertText) { const k = r.insertText.location.index, st = (arr[k - 1] || [0, {}])[1]; arr.splice(k, 0, ...[...r.insertText.text].map(c => [c, st])); }
+      else { const {range: {startIndex: a, endIndex: b}, textStyle, fields} = r.updateTextStyle; assert(b > a && b <= arr.length - 1, "a look for text that's there"); for (let k = a; k < b; k++) { const st = Object.assign({}, arr[k][1]); fields.split(",").forEach(f => { delete st[f]; if (textStyle[f] != null) st[f] = textStyle[f]; }); arr[k] = [arr[k][0], st]; } }
+    });
+    const out = [[]]; arr.slice(1, -1).forEach(([c, st]) => { if (c === "\n") { out.push([]); return; } const p = out[out.length - 1], l = p[p.length - 1], o = {}; Object.keys(st).sort().forEach(k => { o[k] = st[k]; }); if (l && JSON.stringify(l[1]) === JSON.stringify(o)) l[0] += c; else p.push([c, o]); });
+    return out;
+  };
+  const same = (a, b, m) => ok(looks(merged(a)) === looks(merged(b)), m + ":\n" + looks(merged(a)) + "\n--\n" + looks(merged(b)));
+  same(gMake(start, [reorder]), sorted, "Google: a list put in order keeps each title's italics and each link");
+  same(gMake(sorted, [back(reorder)]), start, "and Undo puts it back the same");
+  same(gMake(start, [rewrite]), fixed, "Google: a rewritten entry keeps its title in italics");
+  same(gMake(fixed, [back(rewrite)]), start, "and Undo does too");
+  // Word: the same, in the file
+  const wDoc = ps => parse(`<w:document ${NS}><w:body>${ps.map(p => `<w:p>${p.map(([t, st]) => st.link ? `<w:hyperlink r:id="rId7"><w:r><w:rPr><w:u w:val="single"/></w:rPr><w:t xml:space="preserve">${t}</w:t></w:r></w:hyperlink>` : `<w:r>${st.italic ? "<w:rPr><w:i/></w:rPr>" : st.bold ? "<w:rPr><w:b/></w:rPr>" : ""}<w:t xml:space="preserve">${t}</w:t></w:r>`).join("")}</w:p>`).join("")}<w:sectPr/></w:body></w:document>`);
+  const wRead = d => Array.from(d.getElementsByTagNameNS(L.W, "p")).map(p => Array.from(p.getElementsByTagNameNS(L.W, "t")).map(t => { const r = t.parentNode, has = k => r.getElementsByTagNameNS(L.W, k).length > 0; return [t.textContent, r.parentNode.localName === "hyperlink" ? D : has("i") ? I : has("b") ? {bold: true} : {}]; }));
+  const wMake = (ps, plan) => { const d = wDoc(ps); L.wApply(d, plan); return wRead(d); };
+  same(wMake(start, [reorder]), sorted, "Word: a list put in order keeps each title's italics and each link");
+  same(wMake(sorted, [back(reorder)]), start, "and Undo puts it back the same");
+  same(wMake(start, [rewrite]), fixed, "Word: a rewritten entry keeps its title in italics");
+  same(wMake(fixed, [back(rewrite)]), start, "and Undo does too");
+  // a list inside one field (made by a citation manager) can't have its paragraphs moved: the words are still put in order, and the field stays whole
+  const fld = parse(`<w:document ${NS}><w:body><w:p><w:r><w:fldChar w:fldCharType="begin"/></w:r><w:r><w:instrText>ADDIN BIBL</w:instrText></w:r><w:r><w:fldChar w:fldCharType="separate"/></w:r><w:r><w:t>Ng, M.</w:t></w:r></w:p><w:p><w:r><w:t>Adams, B.</w:t></w:r><w:r><w:fldChar w:fldCharType="end"/></w:r></w:p></w:body></w:document>`);
+  L.wApply(fld, [{at: 0, len: 16, from: "Ng, M.\nAdams, B.", to: "Adams, B.\nNg, M."}]);
+  const kinds = Array.from(fld.getElementsByTagNameNS(L.W, "fldChar")).map(x => x.getAttributeNS(L.W, "fldCharType")).join();
+  ok(L.wIndex(fld).raw === "Adams, B.\nNg, M." && kinds === "begin,separate,end", "Word: a list in a citation manager's field stays in it: " + kinds);
+  // small: only what differs, and all of it when little is shared
+  ok(JSON.stringify(L.small({at: 5, len: 9, from: "(Ng 2018)", to: "(Ng, 2019)"})) === JSON.stringify([{at: 9, len: 4, from: "2018", to: "2019"}, {at: 8, len: 0, from: "", to: ","}]) && L.small({at: 0, len: 3, from: "abc", to: "xyz"}).length === 1, "a fix changes only the words that differ: " + JSON.stringify(L.small({at: 5, len: 9, from: "(Ng 2018)", to: "(Ng, 2019)"})));
+}
 console.log(`livedoc: ${n} checks passed`);

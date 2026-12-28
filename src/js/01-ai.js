@@ -1399,14 +1399,17 @@ async function unzipText(buf, want){
 // "Oct 20<tab>25%" would read "Oct 2025%". (A tab stop in a paragraph's settings, <w:tab w:val=...>, isn't one.)
 const paraText = (xml, pTag, tTag) => xml.split(new RegExp(`</${pTag}>`)).map(p => (p.match(new RegExp(`<${tTag}(?: [^>]*)?>[^<]*</${tTag}>|<w:tab\\s*/>|<w:ptab [^>]*/>|<w:noBreakHyphen\\s*/>|<(?:w:br|w:cr|a:br)(?: [^>]*)?/?>`, "g")) || [])
   .map(t => /^<w:p?tab/.test(t) ? "\t" : /^<w:noBreak/.test(t) ? "-" : /^<(?:w:br|w:cr|a:br)/.test(t) ? "\n" : xmlDecode(t.replace(/<[^>]+>/g, ""))).join("")).map(s => s.trim()).filter(Boolean);
-// A deck's slides (in order) and each one's speaker notes. Notes are numbered on their own (slide 3's can be notesSlide1.xml when it's the
-// first slide with any), so a slide's links say which are its own.
+// A deck's slides, in the order they're shown, and each one's speaker notes. The numbers in the files' names don't say either: a slide
+// keeps its number when it's moved, and notes are numbered on their own (slide 3's can be notesSlide1.xml when it's the first slide with
+// any), so the deck's own list gives the order and a slide's links say which notes are its own.
 async function pptxSlides(buf){
-  const files = await unzipText(buf, n => /^ppt\/(?:(?:slides\/slide|notesSlides\/notesSlide)\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels)$/.test(n));
-  const num = n => Number((n.match(/(\d+)\.xml$/) || [0, 0])[1]);
-  return Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b)).map(n => {
+  const files = await unzipText(buf, n => /^ppt\/(?:(?:slides\/slide|notesSlides\/notesSlide)\d+\.xml|slides\/_rels\/slide\d+\.xml\.rels|presentation\.xml|_rels\/presentation\.xml\.rels)$/.test(n));
+  const num = n => Number((/(\d+)\.xml$/.exec(n) || [0, 0])[1]), at = {};
+  for (const [t] of (files["ppt/_rels/presentation.xml.rels"] || "").matchAll(/<Relationship\b[^>]*>/g)) { const id = /\bId="([^"]+)"/.exec(t), to = /\bTarget="(?:\/ppt\/)?(slides\/slide\d+\.xml)"/.exec(t); if (id && to) at[id[1]] = "ppt/" + to[1]; }
+  const shown = [...(files["ppt/presentation.xml"] || "").matchAll(/<p:sldId\b[^>]*\br:id="([^"]+)"/g)].map(m => at[m[1]]).filter(n => n && files[n]);
+  return (shown.length ? shown : Object.keys(files).filter(n => n.startsWith("ppt/slides/slide")).sort((a, b) => num(a) - num(b))).map((n, i) => {
     const rel = /notesSlides\/notesSlide\d+\.xml/.exec(files[`ppt/slides/_rels/slide${num(n)}.xml.rels`] || ""), nt = rel && files["ppt/" + rel[0]];
-    return {n: num(n), xml: files[n], notes: nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""};
+    return {n: shown.length ? i + 1 : num(n), xml: files[n], notes: nt ? paraText(nt, "a:p", "a:t").filter(s => !/^\d+$/.test(s)).join(" ") : ""};
   });
 }
 async function pptxText(buf){

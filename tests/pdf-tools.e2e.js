@@ -313,6 +313,48 @@ const DOC = `<html><body style="margin:56px 64px;font-family:Arial;color:#1d1d1f
     const pp = await page.evaluate(async () => { const f = Object.values(state.files).find(f => f.name === "Cells.pdf"); return [...new Uint8Array(await (await window.__sbProStudy.idbGet("pdf:" + f.revs[0].assetId)).arrayBuffer())]; });
     const ppi = await info(Buffer.from(pp)), psz = await page.evaluate(async b => { const d = await window.pdfjsLib.getDocument({data: new Uint8Array(b)}).promise, v = (await d.getPage(1)).getViewport({scale: 1}); return [v.width, v.height]; }, pp);
     ok(ppi.pages.length === 2 && /Cells/.test(ppi.pages[0].text) && /unit of life/.test(ppi.pages[0].text) && /Osmosis/.test(ppi.pages[1].text) && Math.round(psz[0]) === 720 && Math.round(psz[1]) === 540, "PowerPoint to PDF: a page per slide, at the slide's size, with its text");
+    // nothing is left out or runs off the page: a table row taller than a page, a long web address, lists from Word's own list styles, a
+    // picture whose file is listed Target first; on slides, line breaks, text PowerPoint shrank, groups and tables
+    const converted = async (name, buffer) => {
+      await page.setInputFiles("#pdtConv [data-pdt-in]", {name, mimeType: "application/octet-stream", buffer});
+      await page.waitForSelector('#pdtConv [data-pdt="go"]'); await page.click('#pdtConv [data-pdt="go"]');
+      const pdfName = name.replace(/\.\w+$/, ".pdf"); await page.waitForFunction(n => Object.values(state.files).some(f => f.name === n), pdfName, {timeout: 20000});
+      return page.evaluate(async n => {
+        const f = Object.values(state.files).find(f => f.name === n), d = await window.pdfjsLib.getDocument({data: new Uint8Array(await (await window.__sbProStudy.idbGet("pdf:" + f.revs[0].assetId)).arrayBuffer())}).promise, out = {pages: [], off: [], pics: 0};
+        for (let i = 1; i <= d.numPages; i++) { const pg = await d.getPage(i), [, , w, h] = pg.view, its = (await pg.getTextContent()).items.filter(t => t.str.trim()); out.pages.push(its.map(t => t.str).join(" ").replace(/\s+/g, " ")); its.forEach(t => { const [x, y] = [t.transform[4], t.transform[5]]; if (x < 0 || y < 0 || x + t.width > w || y > h) out.off.push(t.str); }); out.pics += (await pg.getOperatorList()).fnArray.filter(o => o === window.pdfjsLib.OPS.paintImageXObject).length; }
+        return out;
+      }, pdfName);
+    };
+    const tiny = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+    const hard = await converted("Cornell.docx", (() => {
+      const W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"';
+      const p = (t, sty) => `<w:p>${sty ? `<w:pPr><w:pStyle w:val="${sty}"/></w:pPr>` : ""}<w:r><w:t>${t}</w:t></w:r></w:p>`, cell = x => `<w:tc>${x}</w:tc>`, sty = (id, n) => `<w:style w:type="paragraph" w:styleId="${id}"><w:pPr><w:numPr><w:numId w:val="${n}"/></w:numPr></w:pPr></w:style>`;
+      const list = (n, fmt, t) => `<w:abstractNum w:abstractNumId="${n}"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="${fmt}"/><w:lvlText w:val="${t}"/></w:lvl></w:abstractNum>`;
+      const pic = '<w:p><w:r><w:drawing><wp:inline><wp:extent cx="914400" cy="914400"/><a:graphic><a:graphicData><a:blip r:embed="rId5"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>';
+      return zipStore([{name: "word/document.xml", data: `<?xml version="1.0"?><w:document ${W}><w:body>${p("Bring a pen", "ListBullet") + p("Read it", "ListNumber") + p("Mark it", "ListNumber") + p("https://example.com/" + "a-long-path-".repeat(14) + "END") + pic}<w:tbl><w:tr>${cell(p("Cues"))}${cell(Array.from({length: 90}, (_, i) => p("Note line " + (i + 1))).join(""))}</w:tr><w:tr>${cell(p("Summary"))}${cell(p("In short") + pic)}</w:tr></w:tbl></w:body></w:document>`},
+        {name: "word/styles.xml", data: `<w:styles ${W}>${sty("ListBullet", 1)}${sty("ListNumber", 2)}</w:styles>`},
+        {name: "word/numbering.xml", data: `<w:numbering ${W}>${list(0, "bullet", "•")}${list(1, "decimal", "%1.")}<w:num w:numId="1"><w:abstractNumId w:val="0"/></w:num><w:num w:numId="2"><w:abstractNumId w:val="1"/></w:num></w:numbering>`},
+        {name: "word/_rels/document.xml.rels", data: '<Relationships><Relationship Type="image" Target="/word/media/image1.png" Id="rId5"/></Relationships>'}, {name: "word/media/image1.png", data: tiny}]);
+    })());
+    const words = hard.pages.join(" ");
+    ok(!hard.off.length && Array.from({length: 90}, (_, i) => "Note line " + (i + 1)).every(t => words.includes(t)) && /Summary In short/.test(words) && hard.pages.length === 3, "Word to PDF: a table row taller than a page goes on over the pages it needs, with nothing past an edge: " + JSON.stringify([hard.pages.length, hard.off]));
+    ok(/• Bring a pen 1\. Read it 2\. Mark it/.test(words) && /END/.test(words) && hard.pics === 2, "lists from a Word list style keep their bullets and numbers, a long web address wraps, and pictures come along: " + words.slice(0, 80) + " " + hard.pics);
+    const xf = (x, y, w, h, t = "a:xfrm", more = "") => `<${t}><a:off x="${x * 12700}" y="${y * 12700}"/><a:ext cx="${w * 12700}" cy="${h * 12700}"/>${more}</${t}>`, para = t => `<a:p><a:r><a:t>${t}</a:t></a:r></a:p>`;
+    const boxOf = (x, y, w, h, body, bp = "<a:bodyPr/>") => `<p:sp><p:nvSpPr><p:cNvPr id="2" name="B"/></p:nvSpPr><p:spPr>${xf(x, y, w, h)}</p:spPr><p:txBody>${bp}${body}</p:txBody></p:sp>`;
+    const deckPdf = await converted("Full.pptx", zipStore([{name: "ppt/presentation.xml", data: `<p:presentation ${PNS} ${R}><p:sldIdLst><p:sldId id="256" r:id="rId1"/></p:sldIdLst><p:sldSz cx="9144000" cy="6858000"/></p:presentation>`},
+      {name: "ppt/_rels/presentation.xml.rels", data: '<Relationships><Relationship Id="rId1" Type="slide" Target="slides/slide1.xml"/></Relationships>'},
+      {name: "ppt/slides/slide1.xml", data: `<p:sld ${PNS} ${R}><p:cSld><p:spTree>${boxOf(40, 20, 600, 60, "<a:p><a:r><a:t>Chapter 5</a:t></a:r><a:br/><a:r><a:t>Photosynthesis</a:t></a:r></a:p>")}${boxOf(40, 100, 300, 150, Array.from({length: 18}, (_, i) => para("Point " + (i + 1))).join(""), '<a:bodyPr><a:normAutofit fontScale="55000"/></a:bodyPr>')}
+        <p:grpSp><p:nvGrpSpPr/><p:grpSpPr>${xf(400, 100, 200, 50, "a:xfrm", '<a:chOff x="0" y="0"/><a:chExt cx="25400000" cy="6350000"/>')}</p:grpSpPr>${boxOf(0, 0, 2000, 500, para("In a group"))}</p:grpSp>
+        <p:graphicFrame>${xf(400, 300, 280, 80, "p:xfrm")}<a:graphic><a:graphicData><a:tbl><a:tblGrid><a:gridCol w="100"/><a:gridCol w="100"/></a:tblGrid>${[["Stage", "Where"], ["Glycolysis", "Cytosol"]].map(r => `<a:tr h="300000">${r.map(c => `<a:tc><a:txBody>${para(c)}</a:txBody></a:tc>`).join("")}</a:tr>`).join("")}</a:tbl></a:graphicData></a:graphic></p:graphicFrame></p:spTree></p:cSld></p:sld>`}]));
+    ok(!deckPdf.off.length && /Chapter 5 Photosynthesis/.test(deckPdf.pages[0]) && Array.from({length: 18}, (_, i) => new RegExp("Point " + (i + 1) + "\\b")).every(r => r.test(deckPdf.pages[0])) && /In a group/.test(deckPdf.pages[0]) && /Stage Where Glycolysis Cytosol/.test(deckPdf.pages[0]), "PowerPoint to PDF: line breaks, shrunk text, grouped shapes and tables all come along: " + deckPdf.pages[0] + JSON.stringify(deckPdf.off));
+    // a page stored on its side reads in order in Word
+    const turnedDoc = await L.PDFDocument.create(), hv = await turnedDoc.embedFont(L.StandardFonts.Helvetica);
+    [90, 270].forEach(r => { const pg = turnedDoc.addPage([612, 792]); pg.setRotation(L.degrees(r)); ["First line reads", "second line reads", "third line reads."].forEach((t, i) => pg.drawText(t, r === 90 ? {x: 100 + i * 14, y: 100, size: 11, font: hv, rotate: L.degrees(90)} : {x: 500 - i * 14, y: 700, size: 11, font: hv, rotate: L.degrees(270)})); });
+    await page.setInputFiles("#pdtConv [data-pdt-in]", {name: "Turned.pdf", mimeType: "application/pdf", buffer: Buffer.from(await turnedDoc.save())});
+    await page.waitForSelector('#pdtConv input[name="pdtTo"][value="docx"]'); await page.check('#pdtConv input[name="pdtTo"][value="docx"]');
+    const turnedDocx = await downloadOf(() => page.click('#pdtConv [data-pdt="go"]'));
+    const xmlT = Buffer.from(require("fflate").unzipSync(new Uint8Array(turnedDocx.bytes))["word/document.xml"]).toString("utf8");
+    ok((xmlT.match(/First line reads second line reads third line reads\./g) || []).length === 2, "PDF to Word: a page stored on its side reads from the top");
     await shot("5-convert");
     await page.click('#pdtConv [data-pdt="close"]');
 
