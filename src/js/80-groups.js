@@ -4813,7 +4813,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
 @keyframes gx-holo{to{background-position:250% 0}}
 @keyframes gx-shine{0%{background-position:150% 0}55%,100%{background-position:-150% 0}}
 @media (prefers-reduced-motion:reduce){.grp-badge.founder,.grp-badge.founder::after{animation:none}}
-html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.founder::after{animation:none}
+html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::after{animation:none}
 .grp-badge.early{background:color-mix(in srgb,#1FA58F 20%,var(--surface));color:color-mix(in srgb,#0B5B4F 85%,var(--ink))}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .grp-badge.early{color:#9DEBDD}}
 :root[data-theme=dark] .grp-badge.early{color:#9DEBDD}

@@ -33,7 +33,7 @@
 
 /* An open note: its task and shape pickers had lost their dropdown arrow (their tinted background replaces it), so
    "No task attached" read as plain text, unlike the course picker beside it. Both show the arrow again */
-.note :is(select.note-task,select.note-shape){-webkit-appearance:none;appearance:none;padding-right:30px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232A2418' stroke-opacity='.65' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/13px 13px,rgba(255,255,255,.55)!important;cursor:pointer}
+.note select.note-task,.note select.note-shape{-webkit-appearance:none;appearance:none;padding-right:30px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232A2418' stroke-opacity='.65' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/13px 13px,rgba(255,255,255,.55)!important;cursor:pointer}
 
 /* An open note's small print ("Type [[ to link…", "Mentioned in") used the page's grey, which in dark mode is a pale grey
    on the pastel note and could hardly be read. It takes the note's own ink, as the rest of the note does */

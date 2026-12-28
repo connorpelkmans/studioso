@@ -99,7 +99,7 @@ dialog:has(.prv-ws){width:min(1320px,calc(100% - 24px));height:min(94vh,1400px)}
 .prv-hit{position:absolute;inset:0;z-index:5;touch-action:none}
 .prv-pins{z-index:6}
 .prv-ws[data-tool="select"] .prv-hit,.prv-ws[data-tool="erase"] .prv-hit{pointer-events:none}
-.prv-ws[data-tool="select"] :is(.prv-m,.prv-sv,.prv-txt,.prv-stamp),.prv-ws[data-tool="erase"] :is(.prv-m,.prv-sv,.prv-txt,.prv-stamp){pointer-events:auto;cursor:pointer}
+.prv-ws[data-tool="select"] .prv-m,.prv-ws[data-tool="select"] .prv-sv,.prv-ws[data-tool="select"] .prv-txt,.prv-ws[data-tool="select"] .prv-stamp,.prv-ws[data-tool="erase"] .prv-m,.prv-ws[data-tool="erase"] .prv-sv,.prv-ws[data-tool="erase"] .prv-txt,.prv-ws[data-tool="erase"] .prv-stamp{pointer-events:auto;cursor:pointer}
 .prv-ws[data-tool="select"] .prv-hlz,.prv-ws[data-tool="erase"] .prv-hlz{z-index:6}
 .prv-ws[data-tool="select"] .prv-svg,.prv-ws[data-tool="erase"] .prv-svg{z-index:6}
 .prv-sv .prv-fat{pointer-events:stroke}

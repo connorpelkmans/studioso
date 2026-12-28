@@ -38,8 +38,14 @@ if (!window.requestIdleCallback) {
    element on the page: six to eight times on each change of tab, and again at every blink of the companion. Don't bring one back: add a
    line here and use body:is(.f-name,#_) (the part after the comma matches nothing; it keeps the rule as strong as an id was). */
 (() => {
-  const D = document, H = D.documentElement, id = x => D.getElementById(x), cls = n => D.getElementsByClassName(n);
-  const accs = cls("acc-chip"), sess = cls("sess-head"), live = cls("ai-live-bar"), pde = cls("pde-panel");
+  const D = document, H = D.documentElement, id = x => D.getElementById(x);
+  // The few elements some flags look for, found again only when something was added, taken out or given one of these classes:
+  // looking through the whole page on every small change (each frame of an animation) was felt with a full board on a slow computer
+  let accs = [], sess = [], live = [], pde = [], had = new Set(), stale = true;
+  const SEEK = [["acc-chip", a => { accs = a; }], ["sess-head", a => { sess = a; }], ["ai-live-bar", a => { live = a; }], ["pde-panel", a => { pde = a; }]], SEEK_Q = SEEK.map(x => "." + x[0]).join(",");
+  const seek = () => { stale = false; const all = [...D.querySelectorAll(SEEK_Q)]; had = new Set(all); SEEK.forEach(([n, put]) => put(all.filter(e => e.classList.contains(n)))); };
+  const elIn = l => { for (const n of l) if (n.nodeType === 1) return true; return false; };
+  const seen = list => { for (const m of list) { if (stale) return; if (m.type === "childList" ? elIn(m.addedNodes) || elIn(m.removedNodes) : m.attributeName === "class" && (had.has(m.target) || SEEK.some(x => m.target.classList.contains(x[0])))) stale = true; } };
   const toast = () => { const t = id("toast"); return t && t.classList.contains("show") ? t : null; };
   const FLAGS = [
     ["f-toast", 3, () => !!toast()], ["f-toast-pg", 1, () => { const t = toast(); return !!t && t.parentNode === D.body; }],
@@ -54,7 +60,9 @@ if (!window.requestIdleCallback) {
   ];
   const set = (el, n, on) => { if (el && el.classList.contains(n) !== on) el.classList.toggle(n, on); };
   const holds = (v, n) => { for (const c of v.children) if (c.classList.contains(n)) return true; return false; };
-  const look = () => {
+  const look = list => {
+    if (Array.isArray(list)) seen(list); else stale = true;
+    if (stale) seek();
     FLAGS.forEach(([n, at, f]) => { const on = f(); if (at & 1) set(H, n, on); if (at & 2) set(D.body, n, on); });
     const v = id("view"); if (v) { set(v, "f-flip", holds(v, "flip-cs")); set(v, "f-qcard", holds(v, "q-card")); }   // (#view:has(> ...) before)
   };
@@ -887,7 +895,9 @@ window.SBDOCS = SBDOCS;
 const pad = n => String(n).padStart(2, "0");
 const iso = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const parse = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y, m-1, d); };
-const todayISO = () => iso(new Date());
+// (asked for once per card in places, so the text is only made again when the day is another one)
+let TODAY_N = 0, TODAY_S = "";
+const todayISO = () => { const d = new Date(), n = d.getFullYear() * 10000 + d.getMonth() * 100 + d.getDate(); if (n !== TODAY_N) { TODAY_S = iso(d); TODAY_N = n; } return TODAY_S; };
 const dayDiff = (a, b) => Math.round((parse(b) - parse(a)) / 864e5);
 const addDays = (s, n) => { const d = parse(s); d.setDate(d.getDate() + n); return iso(d); };
 const isDate = s => typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -4209,6 +4219,7 @@ function setItem(kind, id, obj, record){
     }
     m[id] = n;
   }
+  memoClear();
   lateMark(kind, id);
   queueWrite(kind, id, obj === null ? null : m[id]);
   if (kind === "note" && id === noteEditing) noteBoxSync();
@@ -11543,7 +11554,7 @@ function aiBusySheet(title, msg, key){
 }
 
 /* Exam study plans */
-const planSessions = examId => allTasks().filter(t => t.prepFor === examId);
+const planSessions = examId => tasksBy("prepFor", examId);
 const cloudAiOk = f => !(f && f.cloud && !f.revs.length) || !!(window.SBCLOUD && SBCLOUD.aiOk && SBCLOUD.aiOk(f.cloud.p));
 const readableFile = f => !!f && (f.kind === "file" && f.revs.length || f.kind === "cloud") && /\.(pdf|pptx|docx|xlsx|csv|txt|md|png|jpe?g|webp)$/i.test(fileNameOf(f)) && cloudAiOk(f);
 // The bytes of a stored file, or of one kept in Google Drive or OneDrive
@@ -15535,8 +15546,34 @@ const autoArchived = t => t.status === "done" && Date.now() - doneTime(t) > ARCH
 // work is out of the board, plans and reminders, like archived work
 const courseDropped = id => { const c = id && state.courses[id]; return !!(c && c.dropped); };
 const isArchived = t => !!t.archivedTerm || autoArchived(t) || courseDropped(t.courseId);
-const allTasks = () => Object.values(state.tasks);
-const tasksArr = () => allTasks().filter(t => !isArchived(t));
+/* While a page is drawn or Today's Plan is worked out, your planner doesn't change, so what many parts of that work ask for (every
+   task, an exam's study sessions, a course's grade) is found once and used again: with a full term's tasks, looking each of them up
+   again for every card made a tab take most of a second on a Chromebook. Kept only until the page is drawn, never between redraws,
+   and a change in the middle of it (setItem, saveLocal, another copy of your data) starts it over. */
+let MEMO = null, MEMO_ST = null, MEMO_TS = null;
+const memoClear = () => { if (MEMO) MEMO.clear(); };
+function memoDuring(fn){
+  if (MEMO) return fn();
+  MEMO = new Map(); MEMO_ST = state; MEMO_TS = state.tasks;
+  try { return fn(); } finally { MEMO = MEMO_ST = MEMO_TS = null; }
+}
+function memo(k, make){
+  if (!MEMO) return make();
+  if (MEMO_ST !== state || MEMO_TS !== state.tasks) { MEMO.clear(); MEMO_ST = state; MEMO_TS = state.tasks; }
+  if (MEMO.has(k)) return MEMO.get(k);
+  const v = make(); if (MEMO) MEMO.set(k, v); return v;
+}
+// The same for something worked out from an object itself (a course, or a copy of one with something changed in it)
+const memoFor = (k, obj, make) => { const m = memo(k, () => new Map()); if (!m.has(obj)) m.set(obj, make()); return m.get(obj); };
+// (always a list of the caller's own: some sort or add to it)
+const allTasks = () => MEMO ? memo("all", () => Object.values(state.tasks)).slice() : Object.values(state.tasks);
+const tasksArr = () => MEMO ? memo("live", () => allTasks().filter(t => !isArchived(t))).slice() : allTasks().filter(t => !isArchived(t));
+// The tasks whose prepFor, breakdownOf or courseId is this id
+function tasksBy(key, id){
+  if (!MEMO) return allTasks().filter(t => t[key] === id);
+  const m = memo("by:" + key, () => { const o = new Map(); allTasks().forEach(t => { const l = o.get(t[key]); if (l) l.push(t); else o.set(t[key], [t]); }); return o; }), l = m.get(id);
+  return l ? l.slice() : [];
+}
 // Courses keep the order you dragged them into (order), then the order they were added
 const courseOrd = c => typeof c.order === "number" ? c.order : 1e15 + (c.created || 0);
 // c.gen: the hidden "General" record that holds concept maps with no course; it is never listed as a course
@@ -15655,20 +15692,28 @@ function examEvidence(ex){
     // the exam's own words: its title, its notes, and announcements in its course that name it
     const name = String(ex.title || "").toLowerCase().replace(/\s+/g, " ").trim();
     let ann = ""; try { if (window.SBANN && name.length >= 4) ann = SBANN.items().filter(n => n.cid === ex.courseId && (n.title + " " + n.text).toLowerCase().includes(name)).map(n => n.title + " " + n.text).join(" "); } catch (e) {}
-    const src = [ex.title, ex.notes, ann].join(" "), nums = xrNums(src), cards = pool.flatMap(d => d.cards.filter(live).map(c => ({c, d})));
+    const src = [ex.title, ex.notes, ann].join(" "), nums = xrNums(src);
+    // the course's cards and quizzes with their words, and how many of them each word is in: the same for each of its exams, so
+    // read once while a page is drawn
+    const {cards, docs, freq} = memo("evidence|" + (noCourse ? "" : ex.courseId), () => {
+      const cs = pool.flatMap(d => d.cards.filter(live).map(c => { const t = c.front + " " + c.back; return {c, d, t, w: xrWords(t)}; })), q = poolQz.map(quizText), f = {};
+      const count = ws => new Set(ws).forEach(w => { f[w] = (f[w] || 0) + 1; });
+      cs.forEach(x => count(x.w)); q.forEach(t => count(xrWords(t)));
+      return {cards: cs, docs: cs.length + q.length, freq: f};
+    });
     // words that name topics: not shared by most of the course's cards and quizzes (those say nothing about this exam)
-    const docs = cards.map(({c}) => c.front + " " + c.back).concat(poolQz.map(quizText)), freq = {};
-    docs.forEach(t => new Set(xrWords(t)).forEach(w => { freq[w] = (freq[w] || 0) + 1; }));
-    const terms = new Set(xrWords(src).filter(w => (freq[w] || 0) <= Math.max(1, docs.length * 0.5)));
-    const textHit = t => xrNumHit(nums, t) || xrWords(t).some(w => terms.has(w));
-    if (terms.size || Object.keys(nums).length) {
+    const terms = new Set(xrWords(src).filter(w => (freq[w] || 0) <= Math.max(1, docs * 0.5)));
+    const anyNum = Object.keys(nums).length > 0, textHit = (t, ws) => (anyNum && xrNumHit(nums, t)) || (ws || xrWords(t)).some(w => terms.has(w));
+    if (terms.size || anyNum) {
       const deckHit = d => xrNumHit(nums, d.name) || xrWords(d.name).some(w => terms.has(w));
-      const hit = cards.filter(({c, d}) => deckHit(d) || textHit(c.front + " " + c.back));
+      const dHit = new Map(), inDeck = d => { if (!dHit.has(d)) dHit.set(d, deckHit(d)); return dHit.get(d); };
+      const hit = cards.filter(x => inDeck(x.d) || textHit(x.t, x.w));
       const qHit = poolQz.filter(qz => deckHit(qz.deck) || textHit(quizText(qz)));
       // with no course, every deck is in the pool, so a match needn't be a tenth of them, and any matching quiz counts
       const cardsOk = hit.length >= 5 && (noCourse || hit.length >= cards.length * 0.1) && hit.length < cards.length * 0.95, quizOk = qHit.length > 0 && (noCourse || qHit.length < courseQz.length);
       if (cardsOk || ((!cards.length || noCourse) && quizOk)) {
-        const ds = pool.filter(d => hit.filter(h => h.d === d).length >= d.cards.filter(live).length * 0.5);
+        const nHit = new Map(); hit.forEach(h => nHit.set(h.d, (nHit.get(h.d) || 0) + 1));
+        const ds = pool.filter(d => (nHit.get(d) || 0) >= d.cards.filter(live).length * 0.5);
         const runs = a => { const v = [...a].sort((x, y) => x - y), o = []; v.forEach(n => { const l = o[o.length - 1]; if (l && n === l[1] + 1) l[1] = n; else o.push([n, n]); }); return o.map(([x, y]) => x === y ? String(x) : x + "–" + y).join(", "); };
         // "chapters 4-6", "unit 2" for the sheet that explains what Automatic picked
         const label = Object.keys(nums).map(kk => ({ch: "chapter", unit: "unit", module: "module", week: "week", lecture: "lecture", lesson: "lesson"}[kk] || kk) + (nums[kk].size > 1 ? "s " : " ") + runs(nums[kk]));
@@ -15704,7 +15749,7 @@ function examReadiness(t){
   const parts = {}, ws = [];
   let n = 0, nQ = 0, evAt = 0;
   // A prep plan's readiness already weighs its sessions, linked flashcards and quiz scores
-  const ps = t.id ? allTasks().filter(x => x.prepFor === t.id) : [];
+  const ps = t.id ? tasksBy("prepFor", t.id) : [];
   const plan = ps.length && t.prep && window.SBPREP ? SBPREP.pct(t) : null;
   if (plan != null) { parts.plan = plan; n += XR_FULL; }
   else {
@@ -15796,10 +15841,10 @@ function examStudyDays(ex){
 // Studied for it on 3 or more days, starting 5 or more days before
 const examSpread = ex => { const ds = examStudyDays(ex); return ds.length >= 3 && ds[0] <= addDays(ex.due, -5); };
 function progress(t){
-  if (t.breakdownParent) { const k = allTasks().filter(x => x.breakdownOf === t.id); if (k.length) { const d = k.filter(x => x.status === "done").length; return {total: k.length, done: d, frac: t.status === "done" ? 1 : d / k.length, ms: true}; } }
+  if (t.breakdownParent) { const k = tasksBy("breakdownOf", t.id); if (k.length) { const d = k.filter(x => x.status === "done").length; return {total: k.length, done: d, frac: t.status === "done" ? 1 : d / k.length, ms: true}; } }
   const total = (t.checklist || []).length, done = (t.checklist || []).filter(i => i.done).length;
   if (MILESTONE(t.type)) {
-    const ps = t.status === "done" ? [] : allTasks().filter(x => x.prepFor === t.id);
+    const ps = t.status === "done" ? [] : tasksBy("prepFor", t.id);
     const pm = ps.reduce((s, x) => s + (Number(x.hours) || 0), 0), dm = ps.filter(x => x.status === "done").reduce((s, x) => s + (Number(x.hours) || 0), 0);
     const ai = autoPlanOn() && t.status !== "done" && t.aiPrep && autoFresh(t.aiPrep, 4) ? t.aiPrep : null;
     const xr = examReadiness(t), sess = pm ? dm / pm : 0;
@@ -15881,7 +15926,7 @@ function atRisk(t){
   if (MILESTONE(t.type)) return d >= 0 && d <= 3 && progress(t).frac < 0.5;
   return d >= 0 && d <= 2 && progress(t).frac < 0.5 && (t.status === "todo" || hoursLeft(t) > 2);
 }
-const filesOfTask = id => Object.values(state.files).filter(f => f.taskIds.includes(id));
+const filesOfTask = id => MEMO ? (memo("filesByTask", () => { const m = new Map(); Object.values(state.files).forEach(f => new Set(f.taskIds).forEach(t => { const l = m.get(t); if (l) l.push(f); else m.set(t, [f]); })); return m; }).get(id) || []).slice() : Object.values(state.files).filter(f => f.taskIds.includes(id));
 function statusBadges(t){
   let h = "";
   const b = blockers(t);
@@ -16649,6 +16694,15 @@ const SFX = (() => {
       if (lastAt[key] && now - lastAt[key] < gap) return false; lastAt[key] = now;
       if (window.__SB_TEST) { const tag = opts && (opts.rarity || opts.level || opts.id || opts.n || (opts.coins && "coins")); (window.__sfxLog = window.__sfxLog || []).push(name + (tag ? ":" + tag : "")); }
       const P = nat(); if (P) return natPlay(P, name, opts || {});
+      // The very first sound starts the sound system, which can take a slow computer a tenth of a second: what was just clicked is
+      // drawn first (Chrome and Edge; Safari only lets a sound start in the click itself)
+      if (!AC && LATER) { requestAnimationFrame(() => setTimeout(() => { try { playOn(name, opts); } catch (e) {} }, 0)); return true; }
+      return playOn(name, opts);
+    } catch (e) { return false; }
+  }
+  const LATER = (() => { try { return !!(navigator.userAgentData && navigator.userAgentData.brands.some(b => b.brand === "Chromium")); } catch (e) { return false; } })();
+  function playOn(name, opts){
+    try {
       const c = ctx(); if (!c) return false;
       const o = opts || {}, parts = REC[name] ? REC[name](o) : null;
       // the sound system still starting (its first sound, or after it was put to sleep): played once it runs, if that's soon
@@ -17243,11 +17297,11 @@ const eveReady = x => { const s = x && x.t && x.t.xs; if (!s) return 1; const e 
    (another tab's, the app tour's example) works it out again; in between, everything that reads the plan (the redraw right
    after a tick, the widget feed, Do This Next) gets the same one instead of planning the whole term again. */
 let FOCUS_REV = 0, FOCUS_FOR = null;
-const focusStale = () => { FOCUS_REV++; };
+const focusStale = () => { FOCUS_REV++; memoClear(); };
 function computeFocus(){
   const rev = FOCUS_REV, st = state, min = Math.floor(Date.now() / 6e4), k = FOCUS_FOR;
   if (FOCUS && k && k.F === FOCUS && k.rev === rev && k.st === st && k.min === min) return FOCUS;
-  const F = computeFocusNow();
+  const F = memoDuring(() => computeFocusNow());
   FOCUS_FOR = {F, rev, st, min};
   return F;
 }
@@ -17257,12 +17311,12 @@ function planIf(id, after){
   const keepF = FOCUS, keepFor = FOCUS_FOR, real = id ? state.tasks[id] : null;
   let top = null; try { top = localStorage.getItem(TOP_LS); } catch (e) {}
   try {
-    if (id) state.tasks[id] = after;
-    const F = id ? computeFocusNow() : computeFocus(), alloc = {};
+    if (id) { state.tasks[id] = after; memoClear(); }
+    const F = id ? memoDuring(() => computeFocusNow()) : computeFocus(), alloc = {};
     F.ranked.forEach(x => { if (x.alloc > 0) alloc[x.t.id] = x.alloc; });
     return {lead: nuLead(F), today: Object.keys(alloc).sort().join("|"), moved: F.ranked.some(x => x.moved > 0.05), alloc};
   } finally {
-    if (id) { state.tasks[id] = real; FOCUS = keepF; FOCUS_FOR = keepFor; try { if (top == null) localStorage.removeItem(TOP_LS); else localStorage.setItem(TOP_LS, top); } catch (e) {} }
+    if (id) { state.tasks[id] = real; memoClear(); FOCUS = keepF; FOCUS_FOR = keepFor; try { if (top == null) localStorage.removeItem(TOP_LS); else localStorage.setItem(TOP_LS, top); } catch (e) {} }
   }
 }
 // Do This Next shouldn't flip between two close calls from one day to the next: that reads as the app changing its mind, and work
@@ -18745,7 +18799,7 @@ const C2_ICONS = {
 const c2Head = (ic, title, n) => `<h2 class="sec c2-bh">${c2Ic(C2_ICONS[ic] || "")}<span class="t">${title}</span>${n === "" || n == null ? "" : `<span class="n">${n}</span>`}</h2>`;
 const c2Box = (ic, title, n, body, cls) => `<section class="c2-card2 c2-box${cls ? " " + cls : ""}">${c2Head(ic, title, n)}${body}</section>`;
 // Every task of a course this term, including finished work the Board has tucked away
-const courseTasks = c => allTasks().filter(t => t.courseId === c.id && !t.archivedTerm);
+const courseTasks = c => tasksBy("courseId", c.id).filter(t => !t.archivedTerm);
 function viewCourseDetail(c){
   // a dropped course's tasks are out of tasksArr, but its own page still lists them
   const ts = (c.dropped ? allTasks().filter(t => !t.archivedTerm && !autoArchived(t)) : tasksArr()).filter(t => t.courseId === c.id && matchesQ(t));
@@ -21806,9 +21860,17 @@ function render(){
   if (ui.courseFrom && (ui.tab !== "courses" || !ui.courseId)) ui.courseFrom = "";   // only while the course page opened from Grades is up
   // Grades needs a course: with none (all removed, or opened from elsewhere) the Courses page shows, so its tab is the one marked
   if (ui.tab === "courses" && !ui.courseId && ui.courseTab === "grades" && typeof coursesArr === "function" && !coursesArr().length) ui.courseTab = "";
-  if (!tourDemo || demoDrawing) return renderNow();
+  if (!tourDemo || demoDrawing) return memoDuring(renderNow);
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
-  try { return renderNow(); } finally { state = real; demoDrawing = false; FOCUS = null; }
+  try { return memoDuring(renderNow); } finally { state = real; demoDrawing = false; FOCUS = null; }
+}
+// A redraw that nothing in your planner asked for (another tab was picked): Today's Plan isn't worked out again when it was within
+// the minute, unless something it reads that isn't saved with your tasks (study time logged, Time Today) has changed since
+let keptSig = "";
+const planSig = () => { try { const t = todayISO(); return [dailyHours(), todayHours(), typeof SBSTATS !== "undefined" ? SBSTATS.focusMinutes(t, t) : ""].join("|"); } catch (e) { return "" + Date.now(); } };
+function renderKept(){
+  const sig = planSig(); if (sig !== keptSig) { keptSig = sig; focusStale(); }
+  const was = renderGo; renderGo = true; try { return render(); } finally { renderGo = was; }
 }
 function renderNow(){
   if (renderBlocked) { renderQueued = false; setTimeout(scheduleRender, 120); return; }
@@ -25338,7 +25400,7 @@ const isWhiteboard = n => !!(n && n.wb);
 const notesArr = () => Object.values(state.notes || {}).filter(n => !isWhiteboard(n));
 const NOTE_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:2px"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg>';
 const ROT_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
-const notesOfTask = id => notesArr().filter(n => n.taskId === id);
+const notesOfTask = id => MEMO ? (memo("notesByTask", () => { const m = new Map(); notesArr().forEach(n => { if (!n.taskId) return; const l = m.get(n.taskId); if (l) l.push(n); else m.set(n.taskId, [n]); }); return m; }).get(id) || []).slice() : notesArr().filter(n => n.taskId === id);
 let noteEditing = null, noteMoreOpen = null;
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("note-moredd")) { const el = d.closest(".note"); noteMoreOpen = d.open && el ? el.dataset.note : null; } }, true);
 function noteMatches(n){
@@ -26763,7 +26825,7 @@ const deckStats = d => {
   const last = d.quizzes[d.quizzes.length - 1], known = DR.deck(live, todayISO());
   return {total: cs.length, due, fresh, mastered, mastery, last, ready: known, known, susp};
 };
-const allDueCount = () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c.draft && cardDue(c)).length, 0);
+const allDueCount = () => memo("due", () => decksArr().reduce((s, d) => s + d.cards.filter(c => !c.draft && cardDue(c)).length, 0));
 // What a review session of these decks holds: every due card (up to 60) and up to 20 new ones.
 // due is every card due (as the Review tab's badge counts them); now is how many of them one session takes
 const STUDY_MAX = 60, STUDY_NEW = 20;
@@ -28256,10 +28318,22 @@ hook("act", (act, el) => {
 // showing: on three lines, or on more (up to six) when they fit on the card and let it be larger, down to 55% of its size (8.5px at least). Showing the whole name comes
 // before keeping it large. Only a name too long even then is cut short with "…", at that smallest size, on as many lines as fit. Measured at rest with room to spare for the hover lift (the front card rises 4px). A title is
 // fitted again only when its card's size, its chips or its text changed
+// Every card is measured together: all the titles are changed, then all of them measured, a step at a time (each title's own steps
+// are rvTitleFit's; it stops at each `yield`). One card after another, the browser laid the page out again for every try at every
+// title, which took a Chromebook half a second with a term's decks
 function rvTitlesFit(scope){
   const root = scope || document.getElementById("view"); if (!root) return;
-  const cards = root.matches && root.matches(".rv-deck") ? [root] : root.querySelectorAll(".rv-deck");
-  for (const card of cards) if (rvTitleFit(card)) rvRule(card);
+  const cards = root.matches && root.matches(".rv-deck") ? [root] : root.querySelectorAll(".rv-deck"), todo = [];
+  for (const card of cards) {
+    const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) continue;
+    const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
+    const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) continue;   // not laid out right now: leave it as it is
+    const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
+    if (t.dataset.fit !== key) todo.push({t, tops, fr, key, card});
+  }
+  let going = todo.map(rvTitleFit);
+  while (going.length) going = going.filter(g => !g.next().done);
+  todo.forEach(x => rvRule(x.card));
 }
 // Where a text's first baseline is, below the top of its first line, from its font's own measurements (kept for each font)
 const fcBase = (cv => el => {
@@ -28275,40 +28349,45 @@ function rvRule(card){
   if (!(rl > 0)) return;
   fan.style.setProperty("--rl", rl.toFixed(2) + "px"); fan.style.setProperty("--r0", Math.max(2, top + fcBase(t) + 1 - rl).toFixed(2) + "px");
 }
-// Returns true when it fitted the name (again)
-function rvTitleFit(card){
-  const t = card.querySelector(".rv-f1 .rv-title"), face = card.querySelector(".rv-f1"); if (!t || !face) return false;
-  const tops = [...card.querySelectorAll(".rv-chip, .rv-count")];
-  const fr = face.getBoundingClientRect(); if (!fr.width || !fr.height) return false;   // not laid out right now: leave it as it is
-  const key = `${Math.round(fr.width)}x${Math.round(fr.height)}|${tops.map(c => Math.round(c.getBoundingClientRect().width)).join(",")}|${t.textContent}`;
-  if (t.dataset.fit === key) return false;
+const RV_FITS = new Map();
+try { document.fonts.addEventListener("loadingdone", () => RV_FITS.clear()); } catch (e) {}
+// (changes, yield, measurements, yield, changes, and so on: keep to that order)
+function* rvTitleFit({t, tops, fr, key}){
   t.dataset.fit = key;
   t.style.removeProperty("translate"); t.style.removeProperty("-webkit-line-clamp"); t.style.removeProperty("font-size");
-  const max = parseFloat(getComputedStyle(t).fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
-  const lines0 = parseInt(getComputedStyle(t).webkitLineClamp, 10) || 3;
+  yield;
+  const cs = getComputedStyle(t), max = parseFloat(cs.fontSize) || 15.7, min = Math.max(8.5, max * 0.55);
+  const lines0 = parseInt(cs.webkitLineClamp, 10) || 3;
+  // The same name on the same card, in the same lettering, fits the same way: a redraw puts back what was worked out for it
+  const memoKey = [key, max, lines0, cs.fontFamily, cs.fontWeight, cs.letterSpacing].join("|"), kept = RV_FITS.get(memoKey);
+  yield;
+  if (kept) { ["font-size", "-webkit-line-clamp", "translate"].forEach((p, i) => { if (kept[i]) t.style.setProperty(p, kept[i]); }); return; }
+  const keep = () => { if (RV_FITS.size > 400) RV_FITS.clear(); RV_FITS.set(memoKey, ["font-size", "-webkit-line-clamp", "translate"].map(p => t.style.getPropertyValue(p))); };
   const limit = r => { let l = fr.top + 4; tops.forEach(c => { const b = c.getBoundingClientRect(); if (b.width && b.right > r.left && b.left < r.right) l = Math.max(l, b.bottom + 8); }); return l; };
   // at this size and number of lines: does it sit clear of the chips and inside the card (sliding down if need be), and is it whole?
-  const at = (size, lines) => {
+  const at = function*(size, lines){
     t.style.fontSize = size + "px"; t.style.setProperty("-webkit-line-clamp", String(lines)); t.style.removeProperty("translate");
-    const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6;
-    if (r.height > bottom - l + 0.5) return {placed: false};
-    const shift = Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom));
+    yield;
+    const r = t.getBoundingClientRect(), l = limit(r), bottom = fr.bottom - 6, placed = r.height <= bottom - l + 0.5;
+    const shift = placed ? Math.max(0, Math.ceil(l - r.top)) || Math.min(0, Math.floor(bottom - r.bottom)) : 0;
+    const whole = placed && t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1;
+    yield;
     if (shift) t.style.translate = `0 ${shift}px`;
-    return {placed: true, whole: t.scrollHeight <= t.clientHeight + 1 && t.scrollWidth <= t.clientWidth + 1};
+    return {placed, whole};
   };
-  const best = at(max, lines0);
-  if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); return true; }   // fits as it is
+  const best = yield* at(max, lines0);
+  if (best.placed && best.whole) { t.style.removeProperty("font-size"); t.style.removeProperty("-webkit-line-clamp"); keep(); return; }   // fits as it is
   // the largest size that shows the whole name, on its usual lines or more while they fit on the card; only if even the smallest can't is it cut short there
   let fit = 0, fitLines = lines0;
   for (let lines = lines0; lines <= lines0 + 3; lines++) {
-    const f = at(min, lines); if (!f.placed || !f.whole) continue;
+    const f = yield* at(min, lines); if (!f.placed || !f.whole) continue;
     let lo = min, hi = max;
-    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
+    for (let i = 0; i < 7; i++) { const mid = (lo + hi) / 2, g = yield* at(mid, lines); if (g.placed && g.whole) lo = mid; else hi = mid; }
     if (lo > fit + 0.5) { fit = lo; fitLines = lines; }
   }
-  if (fit) { at(Math.floor(fit * 4) / 4, fitLines); return true; }
-  let lines = lines0 + 3; while (lines > 1 && !at(min, lines).placed) lines--;
-  return true;
+  if (fit) { yield* at(Math.floor(fit * 4) / 4, fitLines); keep(); return; }
+  let lines = lines0 + 3; while (lines > 1 && !(yield* at(min, lines)).placed) lines--;
+  keep();
 }
 // The review hero's exam link: when the line wraps at the "·" before it, the dot would hang at a line's end (or start one), so it hides
 function rvExamDot(){
@@ -32506,7 +32585,8 @@ document.addEventListener("click", e => {
     if (want === "courses" && (ui.tab === "files" || ui.tab === "emails")) want = ui.tab;
     if (want === "timeline" && ui.tab !== "timeline") ui.tlJump = true;
     if (want === ui.tab && ui.tab === "courses") courseExit();
-    const go = () => { ui.tab = want; if (ui.tab !== "courses" && ui.courseId) courseExit(); render(); window.scrollTo(0, 0); };
+    // (moving to another page changes nothing in the plan: the one worked out this minute still stands, see renderKept)
+    const go = () => { ui.tab = want; if (ui.tab !== "courses" && ui.courseId) courseExit(); renderKept(); window.scrollTo(0, 0); };
     tabSwap(want !== ui.tab && e.isTrusted, go); return;   // the app's own tab clicks switch at once, in step with what it does next
   }
   // The formatting toolbar and equation editor belong to the note being edited
@@ -36172,8 +36252,13 @@ const SCN20 = (() => {
       },
       build(m){
         stop(); cur = null; last = 0; T = 0;
-        let eng;
-        try { if (L.setScale) L.setScale(m.k * m.d[0]); eng = L.ENGINES[m.sc](m.A, m.v, m.dk); } catch (e) { postMessage({t: "broken", gen: m.gen, err: String(e && e.stack || e)}); return; }
+        let eng, A = m.A, v = m.v;
+        try {
+          // scene data that can't be copied over (it holds a function) is made here instead: a scene comes out the same every time
+          if (!A) { A = {}; L.setAnim(A); v = L.buildSceneAt(m.sc, m.dk, m.room[0], m.room[1], m.room[2]); L.setAnim(null); }
+          if (L.setScale) L.setScale(m.k * m.d[0]);
+          eng = L.ENGINES[m.sc](A, v, m.dk);
+        } catch (e) { postMessage({t: "broken", gen: m.gen, own: !m.A, err: String(e && e.stack || e)}); return; }
         const [a, st, b] = m.cv;
         if (eng.stat) { st.width = eng.stat.width; st.height = eng.stat.height; st.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; } else { st.width = 1; st.height = 1; }
         cur = {gen: m.gen, eng, k: m.k, W: m.W, H: m.H, d: m.d, pace: pacer(m.d.length, m.at), ctx: [a.getContext("2d"), b.getContext("2d")]};
@@ -36201,7 +36286,7 @@ const SCN20 = (() => {
       const c = cur; if (!c || !c.wk || m.gen !== c.gen) return;
       if (m.t === "ready") { c.has.pointer = m.pointer; shown(c); }
       else if (m.t === "px") fitSave(c.sc, m.i);
-      else if (m.t === "broken") { console.warn("scene engine " + c.sc, m.err); broken.add(c.sc); const id = c.id; cur = null; build(id); }
+      else if (m.t === "broken") { console.warn("scene engine " + c.sc, m.err); (m.own ? pageOnly : broken).add(c.sc); const id = c.id; cur = null; build(id); }
     }
     // One worker for the scene on screen: its blob holds that scene's pack script (already checked, 20-packs.js) and the drawing
     // loop, so it needs no other script (the page's policy lets workers start from a blob: and nothing else load in them)
@@ -36247,7 +36332,7 @@ const SCN20 = (() => {
   // a scene that can't keep up holds at 60 for a while, but never draws faster than the frame rate it was given
   const gapNow = () => { const g = MO() ? MO().frameMs() : FRAME_MS; return performance.now() < hold60 ? Math.max(14, g) : g; };
   const nextFrame = () => { const gap = gapNow(), wait = last ? gap - (performance.now() - last) + 1 : 0; if (gap > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
-  const broken = new Set();
+  const broken = new Set(), pageOnly = new Set();   // (pageOnly: the worker couldn't make this one's data, so it's drawn here)
   // the Shop's live preview of a scene is running (live(), below): the board's own scene waits under it
   let pvHold = false;
 
@@ -36297,9 +36382,10 @@ const SCN20 = (() => {
     if (!L.ready(sc)) return null;
     const wantEng = !!L.ENGINES[sc] && !broken.has(sc);
     let A = null, v = null, eng = null;
-    if (wantEng && WK.start(sc)) {
-      // the worker builds the engine from a copy of the same scene data; data that can't be copied keeps it here
-      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); structuredClone([A, v]); return {v, eng: {remote: true}, sc, A}; }
+    if (wantEng && !pageOnly.has(sc) && WK.start(sc)) {
+      // the worker builds the engine from a copy of the same scene data, or makes its own when that can't be copied. (Brazil, Egypt,
+      // Geology, Italy, Summer and Sunset keep a function in theirs: they were drawn here, and the whole app ran at a third of its speed)
+      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); try { structuredClone([A, v]); } catch (e) { A = null; } return {v, eng: {remote: true}, sc, A, room: [g.bw, g.bh, g.desk]}; }
       catch (e) { L.setAnim(null); v = null; }
     }
     if (wantEng) {
@@ -36334,7 +36420,7 @@ const SCN20 = (() => {
       stopLoop(); last = 0; T = 0; wkRun = "";
       document.documentElement.classList.add("sc-on");
       cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * d[0], el, wk: true, gen, has: {}, ctx: []};
-      WK.post({t: "build", gen, sc, dk, A: made.A, v, cv: off, W: g.W, H: g.H, k, d, at}, off);
+      WK.post({t: "build", gen, sc, dk, A: made.A, v: made.A ? v : null, room: made.room, cv: off, W: g.W, H: g.H, k, d, at}, off);
       // never left blank if the first frame is slow to come
       const c = cur; c.showT = setTimeout(() => shown(c), 1500);
       syncRun();
@@ -52079,7 +52165,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
 @keyframes gx-holo{to{background-position:250% 0}}
 @keyframes gx-shine{0%{background-position:150% 0}55%,100%{background-position:-150% 0}}
 @media (prefers-reduced-motion:reduce){.grp-badge.founder,.grp-badge.founder::after{animation:none}}
-html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.founder::after{animation:none}
+html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::after{animation:none}
 .grp-badge.early{background:color-mix(in srgb,#1FA58F 20%,var(--surface));color:color-mix(in srgb,#0B5B4F 85%,var(--ink))}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]) .grp-badge.early{color:#9DEBDD}}
 :root[data-theme=dark] .grp-badge.early{color:#9DEBDD}
@@ -54177,7 +54263,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   const isXc = t => !!t && t.xc === true && hasWeight(t);
   const wOf = t => EFFW.has(t.id) ? EFFW.get(t.id).w : hasWeight(t) ? Number(t.weight) : null;
   function pointsShares(c){
-    const all = allTasks().filter(t => t.courseId === c.id && !t.prepFor && !isXc(t));
+    const all = tasksBy("courseId", c.id).filter(t => !t.prepFor && !isXc(t));
     if (all.some(t => hasWeight(t) && !weightGuessed(t))) return null;
     const pts = all.filter(t => ptsOf(t) > 0 && !bonusItem(t) && !excused(t));
     if (!pts.length || !(all.some(weightGuessed) || pts.length >= 3)) return null;
@@ -54247,7 +54333,7 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
       const e = EFFW.get(t.id); if (!e || e.how !== "cat") return null;
       const k = cats.find(x => x.cat === e.cat);
       if (!k || k.by === "pts" || e.cat === "Final") return {w: e.w, est: false};
-      const its = allTasks().filter(x => x.courseId === c.id && !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
+      const its = tasksBy("courseId", c.id).filter(x => !x.prepFor && !isXc(x) && !excused(x) && catKey(x, cats) === e.cat);
       // Work that comes from the school site is the site's own list (and weights): it's exact, never an estimate
       if (lmsOf(t) || its.some(x => lmsOf(x))) return {w: e.w, est: false};
       const n = its.length, exp = expectedCount(its, termDates(c), todayISO(), Number(k.w) || 0);
@@ -54275,10 +54361,13 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
   }
   // Items with no weight of their own in a course weighted item by item: said once, above the marks, with how they're counted
   const restNote = gr => `<div class="w-est-note gr-rest-note" role="note"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9.5 17h-19z"/><path d="M12 10v4M12 17.5v.5"/></svg><span><b>${gr.rest === 1 ? "1 item has" : gr.rest + " items have"} no weight of ${gr.rest === 1 ? "its" : "their"} own.</b> Your other weights add up to ${fmtW(100 - gr.restW)}, so ${gr.rest === 1 ? "it counts for" : "they share"} the ${fmtW(gr.restW)} left${gr.rest === 1 ? "" : `, ${fmtW(gr.restW / gr.rest)} each`}. Tap an item to type in its real weight.</span></div>`;
-  function courseGrade(c, asOf, pretend){
+  // The parts of a course's grade that are the same for every day and pretend mark it's worked out for: its rules, its items and
+  // what each one counts for (EFFW). While a page is drawn they're found once per course (the grade trend asks for the grade
+  // after each mark in turn)
+  function gradeBase(c){
     const g = gradingOf(c), R = rulesOf(c), cats = catsOf(c);
-    const all0 = allTasks().filter(t => t.courseId === c.id && !t.prepFor), xcs = all0.filter(t => isXc(t) && !excused(t)), mine = all0.filter(t => !isXc(t));
-    allTasks().forEach(t => { if (t.courseId === c.id) EFFW.delete(t.id); });
+    const all = tasksBy("courseId", c.id), all0 = all.filter(t => !t.prepFor), xcs = all0.filter(t => isXc(t) && !excused(t)), mine = all0.filter(t => !isXc(t));
+    all.forEach(t => EFFW.delete(t.id));
     const share = cats.length ? null : pointsShares(c);
     if (share) share.forEach((w, id) => EFFW.set(id, {w, how: "pts"}));
     if (cats.length) catShares(cats, mine).forEach((v, id) => EFFW.set(id, v));
@@ -54291,7 +54380,27 @@ html[data-motion="calm"] .grp-badge.founder,html[data-motion="calm"] .grp-badge.
     // share left to give, so those marks stay listed but not counted until they have a weight.
     const rest = restOf(mine, share, cats, unw);
     rest.its.forEach(t => EFFW.set(t.id, {w: rest.w / rest.its.length, how: "rest", of: rest.w}));
-    const ts = mine.filter(t => !excused(t) && wOf(t) != null);
+    const eff = all.map(t => [t.id, EFFW.get(t.id)]);
+    return {key: {}, eff, g, R, cats, xcs, mine, share, unw, rest, ts: mine.filter(t => !excused(t) && wOf(t) != null)};
+  }
+  // (what each item counts for is put back if the course was worked out with other rules in between)
+  const EFF_AT = new Map();
+  function baseOf(c){
+    const b = memoFor("gradeBase", c, () => { const x = gradeBase(c); EFF_AT.set(c.id, x.key); return x; });
+    if (EFF_AT.get(c.id) !== b.key) { EFF_AT.set(c.id, b.key); b.eff.forEach(([id, e]) => { if (e) EFFW.set(id, e); else EFFW.delete(id); }); }
+    return b;
+  }
+  // (the grade itself, as asked for most, is kept too: each caller gets its own copy, as some add to it)
+  const GR_LISTS = ["xc", "dropped", "items", "ts", "loose", "marked", "open", "missed", "exc", "cats", "late3"];
+  function courseGrade(c, asOf, pretend){
+    const b = baseOf(c);
+    if (asOf || pretend) return gradeOf(c, b, asOf, pretend);
+    const o = Object.assign({}, memoFor("grade", c, () => gradeOf(c, b)));
+    GR_LISTS.forEach(k => { if (Array.isArray(o[k])) o[k] = o[k].slice(); });
+    return o;
+  }
+  function gradeOf(c, b, asOf, pretend){
+    const {g, R, cats, xcs, mine, share, unw, rest} = b, ts = b.ts.slice();
     // excused work with its own weight: the course is graded out of what's left
     const wExc = share || unw.length ? 0 : mine.filter(t => excused(t) && hasWeight(t) && !(cats.length && catKey(t, cats))).reduce((s, t) => s + Number(t.weight), 0);
     // pretend marks (What If) go on unmarked work, or over a mark you have
@@ -69832,9 +69941,12 @@ var TP_DATA = [];
   const BMP = new Map();
   const LIVE = new Map();
   const IDB_KEY = "studyboard:stkBitmaps:v2";   // bytes, not Blobs (see TH_KEY below); v1 is cleared
-  // Phones and tablets make only what's on show (and the theme in use's own pack): the rest waits until it's scrolled to
-  const light = () => !!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches;
-  let ownPack = [], stkAll = false;
+  // Phones and tablets make only what's on show (and the theme in use's own pack): the rest waits until it's scrolled to.
+  // So do small computers (a Chromebook: 4 cores or fewer, or 4 GB), and any computer that turns out to be slow at it
+  let slow = false; try { slow = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4; } catch (e) {}
+  const light = () => slow || (!!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches);
+  const SLOW_MS = 25;   // (what one sticker may take of the page's time)
+  let ownPack = [], stkAll = false; const made = [];
   let loaded = null, queue = [], pumping = false, dirty = false, saveT = 0, readyRes = null;
   const ready = new Promise(r => { readyRes = r; });
   const esc1 = k => (window.CSS && CSS.escape) ? CSS.escape(k) : String(k).replace(/"/g, '\\"');
@@ -69916,9 +70028,15 @@ var TP_DATA = [];
         while (queue.length && batch.length < (urgent ? 6 : 1)) { const k = queue.shift(); if (!sharp(BMP.get(k)) && !batch.includes(k)) batch.push(k); }
         const ds = await Promise.all(batch.map(k => decode(k).catch(() => { fail(k); return null; })));
         const t0 = performance.now(), jobs = [];
+        let took = 0;
         ds.forEach(d => { if (!d) return; if (performance.now() - t0 > 12) { queue.unshift(d.k); return; } try { jobs.push(draw(d).catch(() => fail(d.k))); } catch (e) { fail(d.k); } });
+        took = performance.now() - t0; made.push(took / Math.max(1, jobs.length)); if (made.length > 5) made.shift();
+        if (made.length === 5 && made.slice().sort((a, b) => a - b)[2] > SLOW_MS) slow = true;
         await Promise.all(jobs);
         persist();
+        // The quiet warm-up rests between stickers, so it's never more than about a quarter of what the computer is doing (one after
+        // another, it kept a laptop busy for the first ten seconds or so); with the shop open there's no rest
+        if (!urgent && !stkAll && !dlg.open) await new Promise(r => setTimeout(r, Math.min(400, 20 + took * 3)));
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, urgent ? {timeout: 120} : undefined) : setTimeout(r, 50)));
       }
     } finally { pumping = false; if (!queue.length && readyRes) readyRes(true); }
@@ -75930,9 +76048,16 @@ var COMP_NECK_OVER = {
     sv.innerHTML = `<g>${inner}</g>`; sv.querySelectorAll(".cp-tw,.cpa-flow,.cpa-sweep,.cpa-aura").forEach(t => t.remove());
     return sv;
   }
+  // The measurements are the same every time, so they're kept on this device until the app changes (its bundle's ?v=): measuring all
+  // of them held a school Chromebook up for most of a second, the first time the wardrobe opened in each session
+  const FIT_LS = "studyboard:iconFit", FIT_V = (() => { try { const s = [...document.scripts].map(x => /bundle\/app\.js\?v=([\w-]+)/.exec(x.src)).find(Boolean); return s ? s[1] : ""; } catch (e) { return ""; } })();
+  let iconT = 0;
+  try { const o = FIT_V && JSON.parse(localStorage.getItem(FIT_LS) || "null"); if (o && o.v === FIT_V && o.m && typeof o.m === "object") Object.keys(o.m).forEach(id => { const a = o.m[id]; if (Array.isArray(a) && a.length === 3 && a.every(n => typeof n === "number" && isFinite(n))) ICON_FIT[id] = {k: a[0], x: a[1], y: a[2]}; }); } catch (e) {}
+  const fitKeep = () => { if (!FIT_V) return; clearTimeout(iconT); iconT = setTimeout(() => { try { const m = {}; Object.keys(ICON_FIT).forEach(id => { const f = ICON_FIT[id]; m[id] = [Number(f.k), Number(f.x), Number(f.y)]; }); localStorage.setItem(FIT_LS, JSON.stringify({v: FIT_V, m})); } catch (e) {} }, 1500); };
   function iconFitSet(id, bb){
     if (!(bb.width > 0 && bb.height > 0)) return null;
     const k = Math.min(1.6, ICON_W / bb.width, ICON_H / bb.height);
+    fitKeep();
     return (ICON_FIT[id] = {k: f1(k), x: f1(-(bb.x + bb.width / 2) * k), y: f1(-(bb.y + bb.height / 2) * k)});
   }
   function iconFit(id, inner){
@@ -75957,6 +76082,16 @@ var COMP_NECK_OVER = {
       document.body.appendChild(box);
       try { for (const [id, sv] of probes) { try { iconFitSet(id, sv.firstChild.getBBox()); } catch (e) {} } } finally { box.remove(); }
     } catch (e) {}
+  }
+  // The shop just opened: what hasn't been measured yet is, a few at a time while nothing else is going on, so its Companions tab
+  // opens at once when it's picked
+  function iconFitAhead(){
+    if (!window.requestIdleCallback || iconFitAhead.on) return; iconFitAhead.on = true;
+    const list = ACC.filter(a => (!a.gift || a.set || isEarned(a)) && !ICON_FIT[a.id]), idle = () => requestIdleCallback(() => {
+      if (!dlg.open || !list.length) { iconFitAhead.on = false; return; }
+      iconFitMany(list.splice(0, 6), tintsNow()); idle();
+    });
+    idle();
   }
   function propIcon(a, tints){
     const svg = propIconRaw(a, tints), m = /^(<svg[^>]*>)([\s\S]*)<\/svg>$/.exec(svg); if (!m) return svg;
@@ -79195,7 +79330,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     const t = tab || ui.shopTab || "themes";
     if (t !== "companions") {
       const r = origShop.apply(this, arguments);
-      try { addShopTab(); } catch (e) { console.warn("companion shop", e); }
+      try { addShopTab(); iconFitAhead(); } catch (e) { console.warn("companion shop", e); }
       return r;
     }
     const r = origShop.call(this, "notes");
@@ -107906,7 +108041,7 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .prc-hype{font:600 1.2rem var(--display);color:#fff;opacity:.92;padding-right:84px}
 .prc-sticker{position:absolute;right:2px;top:12%;font-size:4.4rem;line-height:1;transform:rotate(-10deg);filter:drop-shadow(0 6px 10px rgba(0,0,0,.25))}
 /* Safari draws the straight edge of a turned box as a staircase; a clear 1px outline and its own layer make it smooth the edge */
-:is(.prc-k,.prc-wrap,.prc-stamp,.prc-card,.prc-card-n,.prc-sh-prev){outline:1px solid transparent;-webkit-backface-visibility:hidden;backface-visibility:hidden}
+.prc-k,.prc-wrap,.prc-stamp,.prc-card,.prc-card-n,.prc-sh-prev{outline:1px solid transparent;-webkit-backface-visibility:hidden;backface-visibility:hidden}
 .prc-k{align-self:flex-start;font:800 .82rem var(--display);letter-spacing:.12em;text-transform:uppercase;color:var(--rc1);background:var(--rca);padding:5px 10px;border-radius:999px;transform:rotate(-2deg)}
 .prc-big{font:800 3.3rem/1.02 var(--display);letter-spacing:-.02em;color:#fff;text-shadow:0 3px 0 rgba(0,0,0,.12)}
 .prc-big.prc-l{font-size:2.5rem}
@@ -124742,7 +124877,7 @@ function pdrAsk(pages, q, prev, max){
 .pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:background-color .12s ease,border-color .12s ease,color .12s ease,box-shadow .12s ease,transform .12s ease}
 .pde-bar .btn:active,.pde-bar .icon-btn:active{transform:scale(.96)}
 @media (prefers-reduced-motion:reduce){ .pde-bar.pde-in,.pde-menu.pde-pop,.pde-sub.pde-subin > *,.pde-panel.pde-in{animation:none} .pde-bar .btn,.pde-bar .icon-btn,.pde-mi,.pde-col,.pde-tab,.pde-card,.pde-sigpick,.pde-sigstyle{transition:none} .pde-bar .btn:active,.pde-bar .icon-btn:active{transform:none} }
-html[data-motion="static"] :is(.pde-bar.pde-in,.pde-menu.pde-pop,.pde-panel.pde-in),html[data-motion="static"] .pde-sub.pde-subin > *{animation:none}
+html[data-mo-static] .pde-bar.pde-in,html[data-mo-static] .pde-menu.pde-pop,html[data-mo-static] .pde-panel.pde-in,html[data-mo-static] .pde-sub.pde-subin > *{animation:none}
 .pde-fmt{flex-wrap:nowrap}
 .pde-fmt select{min-width:8.5em}
 /* the options row is always there and one line high (it scrolls sideways when it's full), so the pages never jump as tools and picks change */
@@ -127346,7 +127481,9 @@ var SBWB = null;
   if (window.visualViewport) { visualViewport.addEventListener("resize", liftCheck); visualViewport.addEventListener("scroll", liftCheck); }
   addEventListener("resize", liftCheck); addEventListener("sb-kb-cover", liftCheck);
   addEventListener("scroll", () => { if (ED && TOUCH() && ED.sy != null && Math.abs(scrollY - ED.sy) > 1) window.scrollTo(0, ED.sy); }, {passive: true});
-  new MutationObserver(liftCheck).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]});
+  // (reading the window's size lays the page out, so only when the keyboard came or went, not on every other change of the page's state)
+  let kbWas = kbUp(); setTimeout(kbLearn, 2500);
+  new MutationObserver(() => { const up = kbUp(); if (up === kbWas && !ED && !LIFT) return; kbWas = up; liftCheck(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["class"]});
   function editText(it, isNew, selectAll){
     endText();
     const ta = document.createElement("textarea"); ta.className = "wb-ta"; ta.id = "wbTa";   // an id lets a page redraw (the keyboard resizing the app) put the cursor back here
@@ -127736,6 +127873,9 @@ var SBWB = null;
   /* Keys (while the board has focus) */
   function bindKeys(){
     frame.addEventListener("keydown", e => {
+      // Typing right after the click: on a slow computer the key gets here before the new text box has its cursor. It's the
+      // text's first letter, not a tool's shortcut (moving the cursor now, before the letter is typed, puts it in the box)
+      if (ED && document.activeElement !== ED.ta) { if (e.key === "Escape") { e.preventDefault(); endText(); } else ED.ta.focus({preventScroll: true}); return; }
       if (e.target !== frame && !(e.target.closest && e.target.closest(".wb-selbar,.wb-zoom"))) return;
       const k = e.key.toLowerCase(), mod = e.ctrlKey || e.metaKey;
       if (e.target !== frame && !mod && !["delete", "backspace", "escape"].includes(k)) return;
@@ -128214,8 +128354,8 @@ var SBWB = null;
 .wb-host{position:relative;min-height:420px;margin-top:4px}
 /* a hand resting on the screen while writing with a pencil mustn't select text anywhere on the page (that also cancels the
    pencil's line): the whiteboard page doesn't select as text, except in boxes you type in */
-html:is(.f-wb,#_) body,html:is(.f-wb,#_) body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html:is(.f-wb,#_) body :is(input,textarea,[contenteditable="true"]){-webkit-user-select:text;user-select:text}
+html:where(.f-wb):not(#_) body,html:where(.f-wb):not(#_) body *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+html:where(.f-wb):not(#_) body :where(input):not(._),html:where(.f-wb):not(#_) body :where(textarea):not(._),html:where(.f-wb):not(#_) body [contenteditable="true"]{-webkit-user-select:text;user-select:text}
 .wb-stage{position:absolute;inset:0;display:flex;flex-direction:column;gap:8px;padding:10px 10px 8px;border-radius:18px;background:linear-gradient(180deg,#EEF1F4,#D4DAE1 60%,#C5CCD4);box-shadow:inset 0 1px 0 #fff,inset 0 -1px 0 rgba(0,0,0,.08),0 8px 24px rgba(20,30,45,.16)}
 .wb-stage.wb-dk{background:linear-gradient(180deg,#5B636E,#3E454E 60%,#353B43);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 8px 24px rgba(0,0,0,.4)}
 .wb-frame{position:relative;flex:1;min-height:0;overflow:hidden;overflow:clip;border-radius:10px;background:#FDFEFE;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;outline:none;cursor:crosshair}
@@ -145026,7 +145166,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-ldb > .brand-lg{flex:none;display:block;min-width:0}
 .ws-ldb > img.brand-lg{width:24px;height:16px;object-fit:contain}
 .ws-ldb > svg.brand-lg{width:20px;height:18px}
-:is(.btn,button):has(> svg.ws-zic){display:inline-flex;align-items:center;gap:6px}
+.btn:has(> svg.ws-zic),:where(button):not(._):has(> svg.ws-zic){display:inline-flex;align-items:center;gap:6px}
 .ws-tabs{display:flex;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 /* the head, tab bar and progress strip keep their own height on every tab (a long tab squeezed them, moving the line under the title) */
 .ws-sheet>:not(.ws-body):not(.ws-main):not(.ws-scroll){flex-shrink:0}
@@ -145417,6 +145557,8 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
 /* ===== module: 99-fab-place.js ===== */
 // The round add button (103-phone-design.css) sits just right of the page on a computer, in the margin beside it, rather than over
 // the page's own corner. Measured from where the page really ends, so it follows any width, the side menu and its collapse.
+// (Its sizes are set on the button and the page themselves, never on the whole document: a changed variable there makes the browser
+// work out the style of everything on the page again)
 (function fabPlace(){
   const root = document.documentElement, GAP = 36, MIN_GAP = 24, BIG = 60, SMALL = 48, MAX_ROOM = 64;
   const set = on => { if (root.classList.contains("fab-gutter") !== on) root.classList.toggle("fab-gutter", on); };
@@ -145434,28 +145576,28 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   };
   const place = () => {
     const f = document.getElementById("fab"), v = document.getElementById("view");
-    if (!f || !v || innerWidth < 980) { set(false); root.style.removeProperty("--fab-room"); return; }
+    if (!f || !v || innerWidth < 980) { set(false); if (v) v.style.removeProperty("--fab-room"); return; }
     const rtl = getComputedStyle(root).direction === "rtl", r = edges(v);
     // the margin as it is without any room this already made (--fab-room narrows the page, 103-phone-design.css)
-    const had = parseFloat(root.style.getPropertyValue("--fab-room")) || 0;
+    const had = parseFloat(v.style.getPropertyValue("--fab-room")) || 0;
     let room = (rtl ? r.left : innerWidth - r.right) - had;
     // a margin a little too narrow for the full button with clear space either side: the page gives up the difference (at most
     // MAX_ROOM), so the button never squeezes in next to the cards
     const need = BIG + GAP * 2, extra = room < need && room + MAX_ROOM >= need ? need - room : 0;
-    if (Math.abs(extra - had) >= 1) root.style.setProperty("--fab-room", extra + "px");
+    if (Math.abs(extra - had) >= 1) v.style.setProperty("--fab-room", extra + "px");
     room += extra;
     // only when the margin can hold it with clear space on both sides; a narrow margin takes a slightly smaller button, centred in it,
     // so it never sits tight against the page's cards; otherwise it keeps its corner
     const size = room >= BIG + GAP * 2 ? BIG : room >= SMALL + MIN_GAP * 2 ? SMALL : 0;
-    if (!size) { set(false); root.style.removeProperty("--fab-room"); moved(); return; }
+    if (!size) { set(false); v.style.removeProperty("--fab-room"); moved(); return; }
     const gap = size === BIG ? GAP : Math.floor((room - size) / 2);
-    if (root.style.getPropertyValue("--fab-size") !== size + "px") root.style.setProperty("--fab-size", size + "px");
+    if (f.style.getPropertyValue("--fab-size") !== size + "px") f.style.setProperty("--fab-size", size + "px");
     // where it should start (just past the page) against where it is now; the difference is what to move it by (its fixed box can be
     // offset from the window by the page's own layout, so the distance is measured, not assumed)
     set(true);
-    const want = rtl ? r.left - gap - size : r.right + gap, fr = f.getBoundingClientRect(), now = parseFloat(root.style.getPropertyValue("--fab-end")) || parseFloat(getComputedStyle(f).insetInlineEnd) || 0;
+    const want = rtl ? r.left - gap - size : r.right + gap, fr = f.getBoundingClientRect(), now = parseFloat(f.style.getPropertyValue("--fab-end")) || parseFloat(getComputedStyle(f).insetInlineEnd) || 0;
     const shift = rtl ? fr.left - want : want - fr.left;
-    if (Math.abs(shift) >= 1) root.style.setProperty("--fab-end", Math.round(now - shift) + "px");
+    if (Math.abs(shift) >= 1) f.style.setProperty("--fab-end", Math.round(now - shift) + "px");
     moved();
   };
   // the companion keeps clear of this button (98-companion.js): once it moves or changes size, it checks where it stands again
@@ -157362,6 +157504,8 @@ const AUTOPILOT = (() => {
   function emit(force){
     const lv = level(), sig = [lv, live(), frameMs(), dprScale(), effPref(), gov].join("|");
     root.dataset.motion = lv;
+    // (each as an attribute of its own: a rule for html[data-mo-static] is passed over at once by every element while it isn't set)
+    root.toggleAttribute("data-mo-static", lv === "static"); root.toggleAttribute("data-mo-calm", lv === "calm");
     if (sig === lastSig && !force) return;
     lastSig = sig;
     document.querySelectorAll("[data-anim-status]").forEach(el => { el.textContent = statusText(); });
@@ -157451,7 +157595,8 @@ const AUTOPILOT = (() => {
     const weekday = s => new Date(dn(s) * 864e5).getUTCDay();
     const mondayOf = s => addDays(s, -((weekday(s) + 6) % 7));
     const fmts = {};
-    const valid = tz => { try { return typeof tz === "string" && tz.length < 64 && !!new Intl.DateTimeFormat("en-US", {timeZone: tz}); } catch (e) { return false; } };
+    // (asked for on every school-day lookup; making a formatter each time is slow, and the answer for a zone doesn't change)
+    const known = {}, valid = tz => { if (typeof tz !== "string" || tz.length >= 64) return false; if (Object.prototype.hasOwnProperty.call(known, tz)) return known[tz]; let ok = false; try { ok = !!new Intl.DateTimeFormat("en-US", {timeZone: tz}); } catch (e) {} return known[tz] = ok; };
     const partsIn = (tz, ms) => { const f = fmts[tz] || (fmts[tz] = new Intl.DateTimeFormat("en-US", {timeZone: tz, hourCycle: "h23", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", second: "2-digit"})); const o = {}; f.formatToParts(new Date(ms)).forEach(x => { o[x.type] = x.value; }); return o; };
     const wallIn = (ms, tz) => { if (!valid(tz) || !isFinite(ms)) return null; const o = partsIn(tz, ms); return {date: o.year + "-" + o.month + "-" + o.day, time: p2(+o.hour % 24) + ":" + o.minute}; };
     const wallOfIso = (s, tz) => { if (isDate(s)) return {date: s, time: ""}; const ms = Date.parse(s); return isNaN(ms) ? null : wallIn(ms, tz); };

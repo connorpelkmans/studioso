@@ -55,7 +55,7 @@ dialog:has(.sheet.mt-sheet){width:min(780px,calc(100% - 24px))}
   .mt-big{font-size:2.2rem}
 }
 @media (prefers-reduced-motion:reduce){.mt-tile,.mt-tile.hit,.mt-tile.miss,.mt-new,.mt-pen.show{animation:none;transition:none}.mt-tile.on{transform:none}}
-html[data-motion="static"] :is(.mt-tile,.mt-tile.hit,.mt-tile.miss,.mt-new,.mt-pen.show){animation:none;transition:none}
-html[data-motion="static"] .mt-tile.on{transform:none}
+html[data-mo-static] .mt-tile:not(._),html[data-mo-static] .mt-tile.hit,html[data-mo-static] .mt-tile.miss,html[data-mo-static] .mt-new:not(._),html[data-mo-static] .mt-pen.show{animation:none;transition:none}
+html[data-mo-static] .mt-tile.on{transform:none}
 .mt-still .mt-tile,.mt-still .mt-tile.hit,.mt-still .mt-tile.miss,.mt-still .mt-new,.mt-still .mt-pen.show{animation:none;transition:none}
 .mt-still .mt-pen.show{opacity:1}

@@ -205,7 +205,7 @@ h2.sec.c2-bh{align-items:center}
 .c2-ic{box-sizing:border-box;width:30px;height:30px;padding:6px;border-radius:50%;background:color-mix(in srgb,var(--c,var(--accent)) 15%,var(--surface));color:var(--c,var(--accent));flex:none}
 .c2-promo > summary > .c2-ic{margin-right:2px}
 .c2-promo{border-radius:18px}
-.c2-box > :is(ul.tasks,.c2-list,.facts,.bs-course,.notes){margin:0;background:transparent;border:0;box-shadow:none;border-radius:0;padding-left:0;padding-right:0}
+.c2-box > ul.tasks,.c2-box > .c2-list:not(_),.c2-box > .facts:not(_),.c2-box > .bs-course:not(_),.c2-box > .notes:not(_){margin:0;background:transparent;border:0;box-shadow:none;border-radius:0;padding-left:0;padding-right:0}
 .c2-box > ul.tasks{margin:0 -16px;overflow:visible}
 .c2-box > ul.tasks > li.task:first-child{border-top:1px solid var(--line)}
 .c2-box > ul.tasks + .show-old{margin-top:10px}
@@ -713,8 +713,8 @@ h2.sec.c2-bh{align-items:center}
 .nb-tab .n{background:color-mix(in srgb,var(--line) 70%,transparent)!important}
 .nb-tab.add{color:var(--accent)!important}
 .nb-boards{align-items:center}
-.nb-boards :is([data-act="nb-edit"],[data-act="wb-opts"]){flex:none;width:34px!important;height:34px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:color-mix(in srgb,var(--line) 55%,transparent)!important;box-shadow:none!important;color:var(--ink)!important}
-.nb-boards :is([data-act="nb-edit"],[data-act="wb-opts"]):hover{background:var(--line)!important}
+.nb-boards [data-act="nb-edit"],.nb-boards [data-act="wb-opts"]{flex:none;width:34px!important;height:34px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:color-mix(in srgb,var(--line) 55%,transparent)!important;box-shadow:none!important;color:var(--ink)!important}
+.nb-boards [data-act="nb-edit"]:hover,.nb-boards [data-act="wb-opts"]:hover{background:var(--line)!important}
 .nb-main{padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 2px 8px rgba(14,42,86,.08)}
 .nb-scroll{border-radius:12px!important;border:0!important}
 .nb-targets{gap:8px!important}
@@ -763,7 +763,7 @@ h2.sec.c2-bh{align-items:center}
 /* an icon's lines may reach a little past its frame */
 svg.ci-svg{overflow:visible!important}
 /* Small course icons (Task Board cards, Do This Next, schedule blocks) */
-:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg :is(path,circle,ellipse,rect,line,polyline,polygon){vector-effect:non-scaling-stroke}
+:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg path,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg circle,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg ellipse,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg rect,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg line,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg polyline,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg polygon{vector-effect:non-scaling-stroke}
 :is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg{stroke-width:2!important;shape-rendering:geometricPrecision}
 .nu-ic svg.ci-svg{width:100%!important;height:100%!important;stroke-width:2!important;stroke:var(--c);--ci-ink:var(--c)}
 .nu-ic svg .a,.nu-ic svg .b,.nu-ic svg .y,.nu-ic svg .g,.nu-ic svg .r{fill:color-mix(in srgb,var(--c) 22%,transparent)}
@@ -794,7 +794,7 @@ svg.ci-svg{overflow:visible!important}
 .gp-hero-band{--c:var(--accent-band)!important}
 .gp-cap{color:var(--accent-band)!important}
 /* Side bar icons (labels and their rows in rem, so they follow Text Size like the rest of the page) */
-nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:non-scaling-stroke}
+nav.tabs svg path,nav.tabs svg rect,nav.tabs svg circle,nav.tabs svg line,nav.tabs svg polyline,nav.tabs svg polygon,nav.tabs svg ellipse{vector-effect:non-scaling-stroke}
 @media (min-width:980px){
   nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"],[data-fit="2"]) .in button svg,nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"]) .nav-foot button svg{width:24px!important;height:24px!important}
   nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"],[data-fit="2"]) .in button:not(.nav-focus){font-size:.75rem!important;line-height:.875rem!important;padding:0 4px!important;height:calc(38px + .875rem);min-height:0!important;flex:none!important;gap:4px!important}
@@ -955,15 +955,15 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
 .pt-panel .plan-fixed ul{margin:0;gap:6px}
 .pt-panel .plan-fixed li{min-height:0;padding:8px 12px;border-radius:10px;border-left:4px solid var(--c,var(--line));background:var(--surface)}
 .pt-panel .plan-fixed .plan-main{padding:0;font-weight:700}
-.pt-panel > :is(.plan-est,.plan-fc,.plan-heads,.auto-ins,.pp-today){margin:0!important;border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
+.pt-panel > .plan-est,.pt-panel > .plan-fc,.pt-panel > .plan-heads,.pt-panel > .auto-ins,.pt-panel > .pp-today{margin:0!important;border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
 .pt-panel .auto-ins .ai-top .ph-label,.pt-panel .plan-heads > .ph-label{display:none}
 .pt-panel .auto-ins .ai-top{justify-content:flex-end;margin-bottom:4px}
 @media (max-width:600px){.pw-main{flex:1 1 0}.pw-tip{margin-left:32px}.pt-panel .plan-fixed li{flex-wrap:wrap;row-gap:4px}.pt-panel .plan-fixed .plan-main{flex-basis:100%}}
 /* ===== Phone visibility pass (phones only; the desktop layout is untouched) ===== */
 @media (max-width:600px){
-  html.sc-on :is(.view-head > h2,.tl-controls > h2,.board-sec-head > h2,.hint-line,.fcrumb){width:fit-content!important;max-width:100%;flex:0 1 auto!important;margin-right:auto}
+  html.sc-on .view-head > h2,html.sc-on .tl-controls > h2,html.sc-on .board-sec-head > h2,html.sc-on .hint-line:not(_),html.sc-on .fcrumb:not(_){width:fit-content!important;max-width:100%;flex:0 1 auto!important;margin-right:auto}
   /* that title can share its row with a taller control */
-  html.sc-on .pview-tabs + :is(.view-head,.tl-controls){align-items:flex-start}
+  html.sc-on .pview-tabs + .view-head,html.sc-on .pview-tabs + .tl-controls{align-items:flex-start}
   /* Groups: the "share without an account" text sat straight on the artwork */
   html.sc-on .grp-file{padding:14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 94%,transparent)}
   /* Timeline: the course's full name ran into the "N open" count */
@@ -995,7 +995,7 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
   /* White on light red or blue was hard to read */
   .pw-ic,.tl-d.is-today b{background:color-mix(in srgb,var(--late) 72%,#000)!important}
   .sch-head.is-today .sch-dn b{background:color-mix(in srgb,var(--accent) 70%,#000)!important}
-  :root[data-theme="light"] :is(.nu-chip.late,.g2-pill.late,.tl-dl em){color:color-mix(in srgb,var(--late) 80%,#000)!important}
+  :root[data-theme="light"] .nu-chip.late,:root[data-theme="light"] .g2-pill.late,:root[data-theme="light"] .tl-dl :where(em):not(._){color:color-mix(in srgb,var(--late) 80%,#000)!important}
 }
 /* Companion chat */
 .cpt-log{max-height:max(240px,calc(100dvh - 456px))!important}
@@ -1115,7 +1115,7 @@ ol.qzd-opts li{color:var(--ink)}
 .ra-more-btn{display:inline-flex;align-items:center;gap:4px}
 .ra-menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:30;display:grid;gap:2px;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 12px 30px rgba(0,0,0,.3)}
 .ra-menu[hidden]{display:none}
-:is(.g2-head,.c2-head,.dk2,.detail-head):has(.ra-menu:not([hidden])){overflow:visible!important;z-index:20;position:relative}
+.g2-head:has(.ra-menu:not([hidden])),.c2-head:has(.ra-menu:not([hidden])),.dk2:has(.ra-menu:not([hidden])),.detail-head:has(.ra-menu:not([hidden])){overflow:visible!important;z-index:20;position:relative}
 .dk2 > .g2-band{border-radius:17px 17px 0 0}
 .g2-band .ra-menu .btn{justify-content:flex-start;width:100%;min-height:40px;background:none!important;border:0!important;box-shadow:none!important;color:var(--ink)!important;text-align:start;border-radius:10px;font-size:.9rem}
 .g2-band .ra-menu .btn:hover{background:var(--soft)!important}
