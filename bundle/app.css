@@ -459,7 +459,7 @@ legend{font-size:.88rem;font-weight:600;padding:0;margin-bottom:6px}
 /* where a notice sits can change while it's up (the keyboard closes, a message shows below it): it glides there instead of jumping */
 .toast{transition:opacity var(--mo-3) var(--mo-ease),bottom var(--mo-3) ease,transform var(--mo-3) ease}
 @media (prefers-reduced-motion:reduce){.toast{transition:opacity var(--mo-3) var(--mo-ease)}}
-html[data-motion="static"] .toast{transition:opacity var(--mo-3) var(--mo-ease)}
+html[data-mo-static] .toast{transition:opacity var(--mo-3) var(--mo-ease)}
 /* above the other things that sit at the bottom of the screen (a recording pill, a preview banner, the time zone note, all at 60),
    so a message never shows up underneath one of them, looking as if it was gone at once */
 #toast.toast{z-index:61}
@@ -1122,12 +1122,12 @@ ul.tasks,.plan-list,.flist,.fc-list{box-shadow:var(--shadow);border-color:var(--
 /* Decks and quizzes in your own order: the grip, the lifted tile and the gap it leaves */
 /* (no text selection either: holding a tile to drag it started selecting its title, and iOS showed its magnifier) */
 .rv-grid > .rv-card,.rv-grid > .rv-card *,.deck-grid > .deck-fc,.qz-grid > .qz-card,.deck-grid > .deck-fc *,.qz-grid > .qz-card *{-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;-webkit-user-drag:none}
-:is(.rv-grid > .rv-card,.deck-grid > .deck-fc,.qz-grid > .qz-card) :is(input,textarea,[contenteditable]){-webkit-user-select:text;user-select:text}
+:is(.rv-grid > .rv-card,.deck-grid > .deck-fc,.qz-grid > .qz-card) :where(input):not(._),:is(.rv-grid > .rv-card,.deck-grid > .deck-fc,.qz-grid > .qz-card) :where(textarea):not(._),:is(.rv-grid > .rv-card,.deck-grid > .deck-fc,.qz-grid > .qz-card) [contenteditable]{-webkit-user-select:text;user-select:text}
 .rv-ph{box-sizing:border-box;border-radius:16px;min-height:120px}
 .rv-ghost{position:fixed!important;margin:0!important;z-index:9000;filter:drop-shadow(0 16px 22px rgba(0,0,0,.3))}
 body.rv-dragging,body.rv-dragging *{cursor:grabbing!important;user-select:none;-webkit-user-select:none}
 @media (prefers-reduced-motion:reduce){.rv-ghost{transform:none}}
-html[data-motion="static"] .rv-ghost{transform:none}
+html[data-mo-static] .rv-ghost{transform:none}
 .rate + .hint-line{text-align:center}
 /* below the study card: the explain row/panel and key hint share the card's centred 680px column, so the explanation sits under the card it explains */
 .rate~.explain,.rate~.explain-row,.rate~.explain-wait,.rate~.hint-line{width:100%;max-width:680px;margin-inline:auto;box-sizing:border-box}
@@ -1344,7 +1344,7 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 .note-task-tag:hover{background:#fff}
 /* A note's course tag and task tag: the same shape, one under the other, flush on the left with their text lined up (both have
    the 3px edge), and a long task name ends in … instead of being cut off */
-.note > :is(.note-tag,.note-task-tag){display:flex;align-items:center;gap:3px;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 0 5px;padding:2px 7px 2px 6px;border-radius:5px;font:700 .72rem/1.3 var(--display);text-align:left}
+.note > .note-tag,.note > .note-task-tag{display:flex;align-items:center;gap:3px;width:fit-content;max-width:100%;box-sizing:border-box;margin:0 0 5px;padding:2px 7px 2px 6px;border-radius:5px;font:700 .72rem/1.3 var(--display);text-align:left}
 .note > .note-task-tag{border-left:3px solid color-mix(in srgb,#1F3F9A 45%,transparent)}
 .note > .note-task-tag svg{flex:none;margin:0!important;vertical-align:0!important}
 .note-task-tag .ntt-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1406,7 +1406,7 @@ canvas.confetti{position:fixed;inset:0;width:100vw;height:100vh;pointer-events:n
 .sch-setup .ss-tile .ss-ic{width:22px;height:22px;color:var(--accent);margin-bottom:2px}
 .sch-setup .ss-t{font-weight:700;font-size:.88rem;line-height:1.2}
 .sch-setup .ss-s{font-size:.72rem;line-height:1.25;color:var(--muted)}
-.sch-setup :is(.ss-row,.ss-tile):focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.sch-setup .ss-row:focus-visible,.sch-setup .ss-tile:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 .sch-wrap{background:var(--surface);border:1px solid var(--line);border-radius:14px;box-shadow:var(--shadow);overflow:hidden}
 .sch-grid{display:grid;grid-template-columns:54px repeat(var(--n),minmax(0,1fr))}
 .sch-corner,.sch-head{border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--soft) 55%,var(--surface))}
@@ -1751,14 +1751,14 @@ nav.tabs [data-tab="flashcards"]{position:relative}
 /* The Groups count looks like the Review count: the same red, and the same outline in the colour behind it, so it cuts into
    the icon; on the open tab the outline takes that tab's highlight colour */
 nav.tabs .nav-groups .grp-dot{background:linear-gradient(180deg,color-mix(in srgb,var(--late) 82%,#fff),var(--late));box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}
-@media (min-width:980px){nav.tabs .in button[aria-current="page"] :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}}
+@media (min-width:980px){nav.tabs .in button[aria-current="page"] .fc-navdue,nav.tabs .in button[aria-current="page"] .grp-dot{box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)}}
 /* on a phone or tablet the tab bar is dark too, so every count cuts into its icon in the bar's colour (it was a light ring) */
 @media (max-width:979px){
-  nav.tabs .in :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
-  nav.tabs .in button[aria-current="page"] :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
+  nav.tabs .in .fc-navdue,nav.tabs .in .grp-dot{box-shadow:0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
+  nav.tabs .in button[aria-current="page"] .fc-navdue,nav.tabs .in button[aria-current="page"] .grp-dot{box-shadow:0 0 0 2px var(--spine-hi),0 0 0 2px var(--spine,#0E2A56),0 2px 5px rgba(0,0,0,.25)!important}
 }
-@media (max-width:639px){nav.tabs .in :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}
-  nav.tabs .in button[aria-current="page"] :is(.fc-navdue,.grp-dot){box-shadow:0 0 0 1.5px var(--spine-hi),0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}}
+@media (max-width:639px){nav.tabs .in .fc-navdue,nav.tabs .in .grp-dot{box-shadow:0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}
+  nav.tabs .in button[aria-current="page"] .fc-navdue,nav.tabs .in button[aria-current="page"] .grp-dot{box-shadow:0 0 0 1.5px var(--spine-hi),0 0 0 1.5px var(--spine,#0E2A56),0 1px 3px rgba(0,0,0,.2)!important}}
 .aiq-btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
 .ai-callout .aiq-btns{flex:none}
 .aiq-list li.is-case{border-left-color:var(--tomato)}
@@ -2664,7 +2664,7 @@ body.sch-dragging{cursor:grabbing;user-select:none;-webkit-user-select:none}
   .sch-bar .btn.small{margin-left:6px;border-radius:999px}
   .sch-bar > .btn.small:first-child{margin-left:0}
   .sch-bar .sch-mode{margin-left:2px}
-  .sch-bar :is(.sch-gear,.tl-zoom){margin-left:auto}
+  .sch-bar .sch-gear,.sch-bar .tl-zoom{margin-left:auto}
   .sch-bar h2.sch-range{margin:0}
   /* Due Dates' timeline: the same bar, on top of the part that scrolls sideways */
   .tl-box{border:1px solid var(--line);border-radius:18px;overflow:hidden}
@@ -2880,7 +2880,7 @@ html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top
 /* a label too long for its share of the row ends in "…" (a centred label overflowing showed its middle, "c Check"); badges keep their size */
 .tv-tools > .btn > *{flex:none}
 .tv-tools > .btn > span:not(.pro-badge,.mini){flex:0 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis}
-@media (max-width:480px){.tv-tools > .btn{flex:1 1 auto}.tv-tools > .btn:not(.focus-btn) > svg:first-child,.tv-tools > .btn:not(.focus-btn) > :is(.ai-ic,.ws-ic,img):first-child{display:none}}
+@media (max-width:480px){.tv-tools > .btn{flex:1 1 auto}.tv-tools > .btn:not(.focus-btn) > svg:first-child,.tv-tools > .btn:not(.focus-btn) > .ai-ic:first-child,.tv-tools > .btn:not(.focus-btn) > .ws-ic:first-child,.tv-tools > .btn:not(.focus-btn) > :where(img):not(._):first-child{display:none}}
 .rb-short{display:none}
 /* In a task's sheet the shorter label, so the tools and Mark Done and Edit fit on one row */
 .tv-tools .rb-long{display:none}.tv-tools .rb-short{display:inline}
@@ -2898,7 +2898,7 @@ html.board-max .wb-stage{border-radius:0;padding:max(8px,env(safe-area-inset-top
 .sp-dots i:nth-child(3){animation-delay:.4s}
 @keyframes spDot{0%,80%,100%{opacity:.25;transform:translateY(0)}40%{opacity:1;transform:translateY(-3px)}}
 @media (prefers-reduced-motion:reduce){.sp-dots i{animation:none;opacity:.8}}
-html[data-motion="static"] .sp-dots i{animation:none;opacity:.8}
+html[data-mo-static] .sp-dots i{animation:none;opacity:.8}
 .toast.sync-pill{font-variant-numeric:tabular-nums}
 /* with a message showing too, the notice moves up just above it (by the message's own height, which 01-helpers.js measures) */
 html:is(.f-toast-pg,a#_._) body > .toast.sync-pill{transform:translateX(-50%) translateY(calc(-10px - var(--toast-h,46px)))}
@@ -2916,7 +2916,7 @@ html:is(.f-toast-pg,a#_._) body > .toast.sync-pill{transform:translateX(-50%) tr
 html[dir="rtl"] nav.tabs .in button[aria-current="page"]::before{border-radius:3px 0 0 3px}
 @media (min-width:980px){html[dir="rtl"] .toast{left:calc(50% - 68px)}}
 /* text that is still English (or a time like "12:50–1:20 PM") keeps its own direction, so its full stop stays at the end of the sentence */
-html[dir="rtl"] :is(p,li,label,td,th,span,b,strong,small,em){unicode-bidi:plaintext}
+html[dir="rtl"] p,html[dir="rtl"] li,html[dir="rtl"] label,html[dir="rtl"] td,html[dir="rtl"] th,html[dir="rtl"] span,html[dir="rtl"] b,html[dir="rtl"] strong,html[dir="rtl"] small,html[dir="rtl"] em{unicode-bidi:plaintext}
 /* icons that point the way (back and forward chevrons, arrows) point the other way; "scale" keeps any turn they already have,
    like a disclosure chevron rotated open */
 /* switches: the knob starts on the right and slides left when on */
@@ -2993,7 +2993,7 @@ dialog .sheet-body{scrollbar-gutter:auto}
 .deck-archived .da-btns{display:flex;gap:6px;flex:none;margin-left:auto}
 /* Option menus in pop-ups (Review, Grade Options, Share Deck...): each choice is a card, as in Share or Import */
 dialog .sheet-body > .menu-list:not(.fm-list){gap:8px}
-dialog .sheet-body > .menu-list:not(.fm-list) > :is(button,label.mi){min-height:44px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;transition:border-color var(--mo-2) var(--mo-ease)}
+dialog .sheet-body > .menu-list:not(.fm-list) > button:not(._),dialog .sheet-body > .menu-list:not(.fm-list) > label.mi{min-height:44px;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);color:var(--ink);font:inherit;transition:border-color var(--mo-2) var(--mo-ease)}
 dialog .sheet-body > .menu-list:not(.fm-list) > button:not(:disabled):is(:hover,:focus-visible){border-color:var(--accent)}
 dialog .sheet-body > .menu-list:not(.fm-list) > button > span:first-of-type{font-weight:700}
 dialog .sheet-body > .menu-list:not(.fm-list) > button .sub{margin-top:2px}
@@ -3493,8 +3493,8 @@ html.sc-on.sb-classic #scBar.can{display:block}
 #sceneArt .sc-cv{left:0;top:0}
 .sp-art.sc-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 /* Readability over the fuller scenes */
-html.sc-on #view :is(.view-head h2,.board-sec-head h2,.tl-controls h2,.sec .t,.sec .n,.board-ctl .mini,.sch-range,.fcrumb){text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
-html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-content;max-width:100%;box-sizing:border-box}
+html.sc-on #view .view-head :where(h2):not(._),html.sc-on #view .board-sec-head :where(h2):not(._),html.sc-on #view .tl-controls :where(h2):not(._),html.sc-on #view .sec .t,html.sc-on #view .sec .n,html.sc-on #view .board-ctl .mini,html.sc-on #view .sch-range:not(._),html.sc-on #view .fcrumb:not(._){text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
+html.sc-on #view .hint-line,html.sc-on #view .sch-legend,html.sc-on #view .tl-legend,html.sc-on #view .term-bar{width:fit-content;max-width:100%;box-sizing:border-box}
 
 
 
@@ -3583,7 +3583,7 @@ html.sc-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-cont
 .fz-atl-shim{animation:fz-atl-shim 6s ease-in-out infinite alternate}@keyframes fz-atl-shim{from{transform:translateX(0);opacity:1}to{transform:translateX(var(--sx,12px));opacity:.6}}
 .fza.fz-atl-q{animation-duration:var(--q);animation-delay:var(--w,0s)}
 /* end of finish: atlantis */
-.fz-still .fza,.fz-still .fz-dash,html[data-motion="static"] .fza,html[data-motion="static"] .fz-dash{animation-play-state:paused!important}
+.fz-still .fza,.fz-still .fz-dash,html[data-mo-static] .fza,html[data-mo-static] .fz-dash{animation-play-state:paused!important}
 /* ===== module: 30-search.css ===== */
 /* Search Everywhere */
 dialog.sx-dlg{width:min(720px,calc(100% - 32px));max-height:min(80vh,760px);max-height:min(80dvh,760px);margin:8vh auto auto;border-radius:18px;overflow:hidden}
@@ -4657,12 +4657,12 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
   :root:not([data-theme="light"]){--ic-disc:#F6F8FA}
   :root:not([data-theme="light"]) .gk-hero-prog .score-bar{background:color-mix(in srgb,var(--gk,var(--accent)) 22%,rgba(255,255,255,.12))}
   :root:not([data-theme="light"]) .g2-ring{background:var(--ic-disc)!important}
-  :root:not([data-theme="light"]) :is(.tl-gic,.fn-ring,.occv-ic,.sr-ic){background:var(--ic-disc)}
+  :root:not([data-theme="light"]) .tl-gic,:root:not([data-theme="light"]) .fn-ring,:root:not([data-theme="light"]) .occv-ic,:root:not([data-theme="light"]) .sr-ic{background:var(--ic-disc)}
 }
 :root[data-theme="dark"]{--ic-disc:#F6F8FA}
 :root[data-theme="dark"] .gk-hero-prog .score-bar{background:color-mix(in srgb,var(--gk,var(--accent)) 22%,rgba(255,255,255,.12))}
 :root[data-theme="dark"] .g2-ring{background:var(--ic-disc)!important}
-:root[data-theme="dark"] :is(.tl-gic,.fn-ring,.occv-ic,.sr-ic){background:var(--ic-disc)}
+:root[data-theme="dark"] .tl-gic,:root[data-theme="dark"] .fn-ring,:root[data-theme="dark"] .occv-ic,:root[data-theme="dark"] .sr-ic{background:var(--ic-disc)}
 /* Report or Block in a small "..." menu on shared rows and messages; a quiet link in the share viewer */
 .grp-rep{flex:none}
 .grp-list:has(details.grp-rep[open]),.grp-msgs:has(details.grp-rep[open]),.grp-list li:has(details.grp-rep[open]){overflow:visible}
@@ -4701,7 +4701,7 @@ dialog.ai-consent{width:min(520px,calc(100% - 24px));max-height:90vh;max-height:
 .grp-sec .fsec:has(> .fsec-t){flex-wrap:nowrap}
 .grp-sec .fsec-t{flex:0 1 auto;min-width:0;line-height:1.3}
 .grp-sec .fsec-t .n{white-space:nowrap}
-.grp-sec .fsec:has(> .fsec-t) > :is(.btn,.link-btn,label){flex:none;white-space:nowrap}
+.grp-sec .fsec:has(> .fsec-t) > .btn,.grp-sec .fsec:has(> .fsec-t) > .link-btn,.grp-sec .fsec:has(> .fsec-t) > :where(label):not(._){flex:none;white-space:nowrap}
 /* ===== module: 81-friends.css ===== */
 /* Friends (81-friends.js) */
 .frd-head-btn{margin-inline-start:auto;display:inline-flex;align-items:center;gap:6px;position:relative}
@@ -4841,21 +4841,21 @@ html :is(.tl-controls.f-title,.pview-tabs + .tl-controls:has(> .segb)) > h2{flex
 .pview-tabs + .view-head > .btn,.pview-tabs + .gp > .view-head > .btn{margin-block:-20px}
 /* on phones the title is hidden (.ph-dup), so there is nothing to centre on */
 @media (max-width:639px){.pview-tabs + .view-head:has(> h2.ph-dup) > .btn,.pview-tabs + .gp > .view-head:has(> h2.ph-dup) > .btn{margin-block:0}}
-.pview-tabs + .view-head + :is(.course-list,.empty){margin-top:16px}
+.pview-tabs + .view-head + .course-list,.pview-tabs + .view-head + .empty{margin-top:16px}
 /* the gap between rows of course cards matches the gap between the tabs and the first card */
 @media (min-width:640px){#view .course-list{row-gap:16px}}
 .pview-tabs + .gp > .view-head + *{margin-top:4px}
 /* Timeline, Schedule and Crunch too */
 .pview-tabs + .view-head,.pview-tabs + .tl-controls{row-gap:16px}
 /* Every tab's page starts at the same height on a computer */
-@media (min-width:640px){#view > :is(.tl-controls,.view-head):first-child{margin-top:0}}
+@media (min-width:640px){#view > .tl-controls:first-child,#view > .view-head:first-child{margin-top:0}}
 /* One rhythm on every page */
-#view :is(.view-head,.tl-controls):has(+ .cf-chips){margin-bottom:12px}
+#view .view-head:has(+ .cf-chips),#view .tl-controls:has(+ .cf-chips){margin-bottom:12px}
 #view .cf-chips{margin-top:0;margin-bottom:0}
 #view .cf-chips + *{margin-top:10px}
 #view .mini + .cf-chips{margin-top:6px}
 #view .cf-row + *{margin-top:12px}
-@media (max-width:639px){#view .pview-tabs + .view-head + :is(.course-list,.empty),#view .pview-tabs.ph-solo + :is(.empty,.grp-list,.cr,.gp){margin-top:12px}}
+@media (max-width:639px){#view .pview-tabs + .view-head + .course-list,#view .pview-tabs + .view-head + .empty,#view .pview-tabs.ph-solo + .empty,#view .pview-tabs.ph-solo + .grp-list,#view .pview-tabs.ph-solo + .cr,#view .pview-tabs.ph-solo + .gp{margin-top:12px}}
 /* Crunch's title sits at the top of its row (the range toggle beside it is taller) */
 @media (min-width:601px){.pview-tabs + .cr > .cr-head{align-items:center}.pview-tabs + .cr > .cr-head > .cr2-range{margin-block:0}
 .pview-tabs + .cr > .cr-head + *{margin-top:4px}}
@@ -5341,7 +5341,7 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 .cush-dd-n > div{display:flex;justify-content:space-between;gap:12px;padding:6px 0}
 .cush-dd-n > div + div{border-top:1px solid color-mix(in srgb,var(--cc) 18%,var(--line))}
 .cush-dd-n dd{margin:0;font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
-.cush-dd-n .cush-c :is(dt,dd){font-weight:800;color:var(--cc)}
+.cush-dd-n .cush-c dt,.cush-dd-n .cush-c dd{font-weight:800;color:var(--cc)}
 .cush-dd-w{margin:10px 0 0;font-size:.86rem;color:var(--muted)}
 .cush-dd-w b{color:var(--ink)}
 .cush-dd .cush-fix{margin-top:12px;padding:12px 0 0;border:0;border-top:1px solid var(--line);border-radius:0;background:none}
@@ -5748,7 +5748,7 @@ nav.tabs[data-pill="slim"] .in .nav-focus.active:not(.run) .nf-l::before{content
 .skin-loading .sl-spin{width:15px;height:15px;border-radius:50%;border:2px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top-color:var(--accent);animation:sl-spin .8s linear infinite;flex:none}
 @keyframes sl-spin{to{transform:rotate(360deg)}}
 @media (prefers-reduced-motion:reduce){.skin-loading{transition:opacity .2s ease;transform:translate(-50%,0)}.skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}}
-html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}
+html[data-mo-static] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-in-out infinite}
 @keyframes sl-pulse{50%{opacity:.35}}
 /* the shop's content while it's being put together (shopReady, 01-style-shop.js) */
 .sheet.shop-raw > .sheet-body > *,.sheet.shop-raw .shop-wrap > .sheet-body > *{display:none!important}
@@ -6025,7 +6025,7 @@ html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-i
 .ofc-page .ofc-hd0{font-size:37.33px;font-family:'Calibri Light',Calibri,Carlito,Arial,sans-serif;padding-bottom:4px}
 .ofc-page .ofc-hd1{font-size:21.33px;font-weight:700;padding-top:16px}
 .ofc-page .ofc-hd2{font-size:17.33px;font-weight:700;padding-top:8px}
-.ofc-page :is(.ofc-hd3,.ofc-hd4,.ofc-hd5,.ofc-hd6){font-weight:700;padding-top:6px}
+.ofc-page .ofc-hd3,.ofc-page .ofc-hd4,.ofc-page .ofc-hd5,.ofc-page .ofc-hd6{font-weight:700;padding-top:6px}
 /* PowerPoint */
 /* Stand-ins for Office theme fonts a device may not have (Tw Cen MT is on Windows with Office, not on iPads or Chromebooks):
    Arial drawn a little smaller, so each line holds about the words it holds in PowerPoint */
@@ -6046,7 +6046,7 @@ html[data-motion="static"] .skin-loading .sl-spin{animation:sl-pulse 1.4s ease-i
 .ofc-pptx img.ofc-img{display:block;max-width:none}
 /* Excel and CSV */
 .ofc-page table.ofc-xt{border-collapse:collapse;border-spacing:0;table-layout:fixed;font:400 14.67px/1.2 Calibri,Carlito,'Segoe UI',Arial,sans-serif;color:#000;background:#fff}
-.ofc-page .ofc-xt :is(td,th){border:1px solid #e1e1e1;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:clip;vertical-align:bottom;text-align:start;font-weight:400}
+.ofc-page .ofc-xt td,.ofc-page .ofc-xt th{border:1px solid #e1e1e1;padding:0 3px;white-space:nowrap;overflow:hidden;text-overflow:clip;vertical-align:bottom;text-align:start;font-weight:400}
 .ofc-page .ofc-xt th{background:#f3f3f3;border-color:#d0d0d0;color:#5f6368;font:400 12px/1.2 system-ui,-apple-system,'Segoe UI',Arial,sans-serif;text-align:center;vertical-align:middle;position:static}
 .ofc-page .ofc-xt th.ofc-xc{background:#e8e8e8}
 .ofc-page .ofc-xt.ofc-nogrid td{border-color:transparent}
@@ -6868,7 +6868,7 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 .scr-rw:not(.scr-wh) .scr-acts .scr-go{min-width:0;flex:1.4}
 .btn.scr-ward{flex:1;min-height:48px;font-size:1.05rem;font-weight:700}
 /* the credits pills' words and number sit a touch lower, so they look centred beside the coin (the display font's figures ride high) */
-:is(.scr-live,.scr-pill) > :is(.scr-live-t,.scr-live-n,span:not([class])){position:relative;top:.08em}
+:is(.scr-live,.scr-pill) > .scr-live-t:not(_),:is(.scr-live,.scr-pill) > .scr-live-n:not(_),:is(.scr-live,.scr-pill) > span:not([class]){position:relative;top:.08em}
 /* the number and the coin a touch higher than the word, so the three look level */
 :is(.scr-live,.scr-pill) > b{position:relative;top:-.02em}
 :is(.scr-live,.scr-pill) > img{position:relative;top:0}
@@ -6912,20 +6912,20 @@ html .cp-tint-any > .pro-badge{position:absolute;top:auto!important;left:auto!im
 #photoArt{position:fixed;top:0;left:0;z-index:-1;pointer-events:none;background-repeat:no-repeat;contain:strict;will-change:transform;transform:translateZ(0)}
 html.ph-on body{background-image:none}
 /* Readability over the photo, like the scene themes */
-html.ph-on #view :is(.view-head h2,.board-sec-head h2,.tl-controls h2,.sec .t,.sec .n,.board-ctl .mini,.sch-range,.fcrumb){text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
-html.ph-on #view :is(.hint-line,.sch-legend,.tl-legend,.term-bar){width:fit-content;max-width:100%;box-sizing:border-box}
+html.ph-on #view .view-head :where(h2):not(._),html.ph-on #view .board-sec-head :where(h2):not(._),html.ph-on #view .tl-controls :where(h2):not(._),html.ph-on #view .sec .t,html.ph-on #view .sec .n,html.ph-on #view .board-ctl .mini,html.ph-on #view .sch-range:not(._),html.ph-on #view .fcrumb:not(._){text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
+html.ph-on #view .hint-line,html.ph-on #view .sch-legend,html.ph-on #view .tl-legend,html.ph-on #view .term-bar{width:fit-content;max-width:100%;box-sizing:border-box}
 /* Glass cards (a photo theme's "Glass" slider) */
-html.ph-glass #view :is(ul.tasks,.course-card,.card,.deck,.day,.notes,.facts,.focus,.ftree,.flist,.sch-wrap,.tl-scroll,.empty,.qod,.qa-bar,.done-card,.q-card,.arch-list){background:color-mix(in srgb,var(--ph-surf) var(--ph-gl,100%),transparent);-webkit-backdrop-filter:blur(var(--ph-glb,0px)) saturate(1.15);backdrop-filter:blur(var(--ph-glb,0px)) saturate(1.15)}
+html.ph-glass #view ul.tasks,html.ph-glass #view .course-card:not(_),html.ph-glass #view .card:not(_),html.ph-glass #view .deck:not(_),html.ph-glass #view .day:not(_),html.ph-glass #view .notes:not(_),html.ph-glass #view .facts:not(_),html.ph-glass #view .focus:not(_),html.ph-glass #view .ftree:not(_),html.ph-glass #view .flist:not(_),html.ph-glass #view .sch-wrap:not(_),html.ph-glass #view .tl-scroll:not(_),html.ph-glass #view .empty:not(_),html.ph-glass #view .qod:not(_),html.ph-glass #view .qa-bar:not(_),html.ph-glass #view .done-card:not(_),html.ph-glass #view .q-card:not(_),html.ph-glass #view .arch-list:not(_){background:color-mix(in srgb,var(--ph-surf) var(--ph-gl,100%),transparent);-webkit-backdrop-filter:blur(var(--ph-glb,0px)) saturate(1.15);backdrop-filter:blur(var(--ph-glb,0px)) saturate(1.15)}
 /* Every theme: everything that was solid */
 html{--ph-surf:var(--surface);--ph-soft:var(--soft);--ph-field:var(--field);--ph-surf-g:color-mix(in srgb,var(--surface) var(--ph-gls,94%),transparent);--ph-soft-g:color-mix(in srgb,var(--soft) var(--ph-gls,94%),transparent);--ph-field-g:color-mix(in srgb,var(--field,var(--surface)) var(--ph-gls,94%),transparent)}
 #view{--surface:var(--ph-surf-g);--soft:var(--ph-soft-g);--field:var(--ph-field-g)}
 /* Menus and sticky columns cover other content, not the background */
-#view :is(.tl-label,.tl-headrow,.grp-menu,.ra-menu,.sbk-side,.sbk-selbar,.ui-shop-bar,.tour-card,[role=menu],[role=listbox],dialog){--surface:var(--ph-surf);--soft:var(--ph-soft);--field:var(--ph-field)}
+#view .tl-label,#view .tl-headrow,#view .grp-menu,#view .ra-menu,#view .sbk-side,#view .sbk-selbar,#view .ui-shop-bar,#view .tour-card,#view [role=menu],#view [role=listbox],#view :where(dialog):not(._){--surface:var(--ph-surf);--soft:var(--ph-soft);--field:var(--ph-field)}
 /* Gradient fills */
-html :is(#view .btn.primary,.fab){isolation:isolate;background:transparent}
+html #view .btn.primary,html .fab:not(#_):not(._){isolation:isolate;background:transparent}
 :where(#view .btn.primary){position:relative}
-html :is(#view .btn.primary,.fab)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--btn-bg,var(--accent));opacity:var(--ph-glo,.94);pointer-events:none}
-html :is(#view .btn.primary,.fab):hover::before{filter:brightness(.9)}
+html #view .btn.primary::before,html .fab:not(#_):not(._)::before{content:"";position:absolute;inset:0;z-index:-1;border-radius:inherit;background:var(--btn-bg,var(--accent));opacity:var(--ph-glo,.94);pointer-events:none}
+html #view .btn.primary:hover::before,html .fab:not(#_):not(._):hover::before{filter:brightness(.9)}
 html .fab::before{opacity:1}
 @media (max-width:979px){
   html nav.tabs{isolation:isolate;background:transparent}
@@ -7836,7 +7836,7 @@ button.snd-head:hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 body:is(.f-toast,#_._) .acc-chip{bottom:calc(168px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px))}
 @media (min-width:980px){.acc-chip{bottom:24px;left:calc(50% + 68px);width:min(620px,calc(100vw - 300px))}body:is(.f-toast,#_._) .acc-chip{bottom:calc(42px + var(--toast-h,44px))}html[dir="rtl"] .acc-chip{left:calc(50% - 68px)}}
 @media (prefers-reduced-motion:reduce){.acc-chip{transition:none}}
-html[data-motion="static"] .acc-chip{transition:none}
+html[data-mo-static] .acc-chip{transition:none}
 /* The check-in: how much is left? */
 .acc-sub{display:block;font-weight:400;font-size:.82rem;color:var(--muted);white-space:normal}
 .acc-left{display:grid;grid-template-columns:repeat(4,auto);gap:6px}
@@ -7852,12 +7852,12 @@ html[data-motion="static"] .acc-chip{transition:none}
 .acc-chip[data-kind="which"] .acc-opt{display:inline-flex;align-items:center;gap:8px;max-width:100%}
 .acc-dot{flex:none;width:9px;height:9px;border-radius:50%;background:var(--c,#8A94A6)}
 .acc-chip[data-kind="which"] .acc-opt .acc-t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){background:none;border-color:transparent;color:var(--accent,#2C55D6);font-weight:700}
+.acc-chip[data-kind="which"] .acc-other,.acc-chip[data-kind="which"] [data-act="acc-other-back"]{background:none;border-color:transparent;color:var(--accent,#2C55D6);font-weight:700}
 /* Asked right after finishing, "How long did it take?" joins the toast it follows: one card at the bottom (the question over
    "Completed … · Undo") in the toast's colours, not a second box stacked above it over the page */
 body:is(.f-toast,#_._) .acc-chip:not([hidden]){width:min(620px,calc(100vw - 24px));bottom:calc(158px + var(--toast-h,48px) + env(safe-area-inset-bottom,0px));background:var(--toast-bg,var(--navy));color:var(--toast-ink,#fff);border-color:transparent;border-radius:16px 16px 0 0;box-shadow:0 -6px 24px -10px rgba(8,20,50,.35)}
 body:is(.f-toast,#_._) .acc-chip:not([hidden]) .acc-opt:not(.link){background:color-mix(in srgb,#fff 12%,transparent);border-color:color-mix(in srgb,#fff 24%,transparent);color:inherit}
-body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-x,.acc-opt.link){color:inherit;opacity:.85}
+body:is(.f-toast,#_._) .acc-chip:not([hidden]) .acc-x:not(._),body:is(.f-toast,#_._) .acc-chip:not([hidden]) .acc-opt.link{color:inherit;opacity:.85}
 /* joined to the toast the chip is dark, so its quiet lines (time so far, each answer's time) take the toast's ink, not the page's muted colour */
 body:is(.f-toast,#_._) .acc-chip:not([hidden]) :is(.acc-sub,.acc-tm,.acc-q .mini){color:inherit;opacity:.82}
 body:is(.f-acc,._._) #toast.show{width:min(620px,calc(100vw - 24px));max-width:none;border-radius:0 0 16px 16px;box-shadow:0 12px 30px -8px rgba(8,20,50,.45)}
@@ -8315,8 +8315,8 @@ dialog:has(.sheet.mt-sheet){width:min(780px,calc(100% - 24px))}
   .mt-big{font-size:2.2rem}
 }
 @media (prefers-reduced-motion:reduce){.mt-tile,.mt-tile.hit,.mt-tile.miss,.mt-new,.mt-pen.show{animation:none;transition:none}.mt-tile.on{transform:none}}
-html[data-motion="static"] :is(.mt-tile,.mt-tile.hit,.mt-tile.miss,.mt-new,.mt-pen.show){animation:none;transition:none}
-html[data-motion="static"] .mt-tile.on{transform:none}
+html[data-mo-static] .mt-tile:not(._),html[data-mo-static] .mt-tile.hit,html[data-mo-static] .mt-tile.miss,html[data-mo-static] .mt-new:not(._),html[data-mo-static] .mt-pen.show{animation:none;transition:none}
+html[data-mo-static] .mt-tile.on{transform:none}
 .mt-still .mt-tile,.mt-still .mt-tile.hit,.mt-still .mt-tile.miss,.mt-still .mt-new,.mt-still .mt-pen.show{animation:none;transition:none}
 .mt-still .mt-pen.show{opacity:1}
 /* Learn (97-learn.js) */
@@ -8423,8 +8423,8 @@ dialog:has(.sheet.lr-sheet){width:min(640px,calc(100% - 24px))}
   .lr-tile b{font-size:1.15rem}
 }
 @media (prefers-reduced-motion:reduce){.lr-bar i,.lr-opt,.lr-fb,.lr-done-ic{animation:none;transition:none}.lr-opt:active{transform:none}}
-html[data-motion="static"] :is(.lr-bar i,.lr-opt,.lr-fb,.lr-done-ic){animation:none;transition:none}
-.lr-still :is(.lr-bar i,.lr-opt,.lr-fb,.lr-done-ic){animation:none;transition:none}
+html[data-mo-static] .lr-bar i,html[data-mo-static] .lr-opt:not(_),html[data-mo-static] .lr-fb:not(_),html[data-mo-static] .lr-done-ic:not(_){animation:none;transition:none}
+.lr-still .lr-bar i,.lr-still .lr-opt:not(_),.lr-still .lr-fb:not(_),.lr-still .lr-done-ic:not(_){animation:none;transition:none}
 /* ===== module: 97-pinpicker.css ===== */
 .pp-native{position:absolute!important;width:1px!important;height:1px!important;opacity:0!important;pointer-events:none!important;overflow:hidden}
 .note-row2 .pp-btn,.note-row2 .note-shape{grid-column:1/-1}
@@ -8598,21 +8598,21 @@ html[data-ts] body{font-size:1rem}
 .cap-row.sb-wide{flex-wrap:wrap;gap:8px}
 .cap-row.sb-wide .segb{flex-wrap:wrap}
 /* Animations: Off, and Auto when the device asks for less motion */
-html[data-motion="static"] *,html[data-motion="static"] *::before,html[data-motion="static"] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
+html[data-mo-static] *,html[data-mo-static] *::before,html[data-mo-static] *::after{animation-duration:.01ms!important;animation-delay:0s!important;animation-iteration-count:1!important;transition-duration:0s!important;transition-delay:0s!important;scroll-behavior:auto!important}
 /* Loading indicators keep moving with Animations off: they show something is working, they aren't decoration */
-html[data-motion="static"] .ai-spin{animation-duration:1.1s!important;animation-iteration-count:infinite!important}
-html[data-motion="static"] :is(.sx-dots i,.cp-thinking i){animation-duration:1s!important;animation-iteration-count:infinite!important}
-html[data-motion="static"] .cp-dots i{animation-duration:1.2s!important;animation-iteration-count:infinite!important}
-html[data-motion="static"] :is(.sx-dots i,.cp-thinking i):nth-child(2){animation-delay:.15s!important}html[data-motion="static"] :is(.sx-dots i,.cp-thinking i):nth-child(3){animation-delay:.3s!important}
-html[data-motion="static"] .cp-dots i:nth-child(2){animation-delay:.18s!important}html[data-motion="static"] .cp-dots i:nth-child(3){animation-delay:.36s!important}
+html[data-mo-static] .ai-spin{animation-duration:1.1s!important;animation-iteration-count:infinite!important}
+html[data-mo-static] .sx-dots i,html[data-mo-static] .cp-thinking i{animation-duration:1s!important;animation-iteration-count:infinite!important}
+html[data-mo-static] .cp-dots i{animation-duration:1.2s!important;animation-iteration-count:infinite!important}
+html[data-mo-static] .sx-dots i:nth-child(2),html[data-mo-static] .cp-thinking i:nth-child(2){animation-delay:.15s!important}html[data-mo-static] .sx-dots i:nth-child(3),html[data-mo-static] .cp-thinking i:nth-child(3){animation-delay:.3s!important}
+html[data-mo-static] .cp-dots i:nth-child(2){animation-delay:.18s!important}html[data-mo-static] .cp-dots i:nth-child(3){animation-delay:.36s!important}
 /* The same when the device asks for less motion (Reduce Motion, Low Power Mode): the spinner turns gently */
 @media (prefers-reduced-motion:reduce){
   .ai-spin{animation-duration:1.6s!important;animation-iteration-count:infinite!important}
   .sx-dots i,.cp-dots i{animation-duration:1.4s!important;animation-iteration-count:infinite!important}
   .sx-dots i:nth-child(2),.cp-dots i:nth-child(2){animation-delay:.2s!important}.sx-dots i:nth-child(3),.cp-dots i:nth-child(3){animation-delay:.4s!important}
 }
-html[data-motion="calm"] .plan-orb{animation:none}
-html[data-motion="calm"] *,html[data-motion="calm"] *::before,html[data-motion="calm"] *::after{scroll-behavior:auto!important}
+html[data-mo-calm] .plan-orb{animation:none}
+html[data-mo-calm] *,html[data-mo-calm] *::before,html[data-mo-calm] *::after{scroll-behavior:auto!important}
 #sbFlash{position:fixed;inset:0;z-index:2147483000;pointer-events:none;box-shadow:inset 0 0 0 5px var(--accent);background:color-mix(in srgb,var(--accent) 8%,transparent)}
 /* Time zone notice */
 .tz-note{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom,0px));z-index:60;max-width:540px;margin:0 auto;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:14px;padding:12px 14px;box-shadow:0 8px 28px rgba(0,0,0,.25)}
@@ -8626,17 +8626,17 @@ html[data-hc="1"] body{background-image:none!important}
 html[data-hc="1"]{--muted:var(--ink)!important;--line:color-mix(in srgb,var(--ink) 48%,var(--surface))!important}
 html[data-hc="1"] :focus-visible{outline:3px solid var(--ink)!important;outline-offset:2px!important}
 /* Tinted labels become solid ones: the card colour, ink text and a firm outline, whatever the course or status colour */
-html[data-hc="1"] :is(.nu-chip,.nu-tag,.pr-chip,.pt-chip,.fh-chip,.sch-chip,.g2-pill,.rp-pill,.dep-chip,.exm-tag,.sx-tag,.c2-letter,.tl-edge,.tl-dl em,.pill){background:var(--surface)!important;color:var(--ink)!important;border:1.5px solid color-mix(in srgb,var(--ink) 70%,var(--surface))!important;box-shadow:none!important}
-html[data-hc="1"] :is(.nu-chip.late,.g2-pill.late,.tl-dl em){color:var(--late-ink)!important;border-color:currentColor!important}
+html[data-hc="1"] .nu-chip:not(_),html[data-hc="1"] .nu-tag:not(_),html[data-hc="1"] .pr-chip:not(_),html[data-hc="1"] .pt-chip:not(_),html[data-hc="1"] .fh-chip:not(_),html[data-hc="1"] .sch-chip:not(_),html[data-hc="1"] .g2-pill:not(_),html[data-hc="1"] .rp-pill:not(_),html[data-hc="1"] .dep-chip:not(_),html[data-hc="1"] .exm-tag:not(_),html[data-hc="1"] .sx-tag:not(_),html[data-hc="1"] .c2-letter:not(_),html[data-hc="1"] .tl-edge:not(_),html[data-hc="1"] .tl-dl em,html[data-hc="1"] .pill:not(_){background:var(--surface)!important;color:var(--ink)!important;border:1.5px solid color-mix(in srgb,var(--ink) 70%,var(--surface))!important;box-shadow:none!important}
+html[data-hc="1"] .nu-chip.late,html[data-hc="1"] .g2-pill.late,html[data-hc="1"] .tl-dl :where(em):not(._){color:var(--late-ink)!important;border-color:currentColor!important}
 html[data-hc="1"] .note-tag{background:#fff;color:#1a1a1a;border:1.5px solid #1a1a1a;border-left:4px solid var(--c)}
 /* Today's strip: plain cards with ink text; the course colour stays in the outline */
 html[data-hc="1"] .dtl-c.tk{background:var(--surface)}
-html[data-hc="1"] .dtl-c :is(.dtl-t,.dtl-m,.dtl-s){color:var(--ink)!important}
+html[data-hc="1"] .dtl-c .dtl-t,html[data-hc="1"] .dtl-c .dtl-m,html[data-hc="1"] .dtl-c .dtl-s{color:var(--ink)!important}
 html[data-hc="1"] .card,html[data-hc="1"] .task,html[data-hc="1"] header.top,html[data-hc="1"] nav.tabs,html[data-hc="1"] .sheet{background-color:var(--surface)!important;opacity:1}
 /* Text that sits straight on theme artwork gets a soft plate in the page colour */
-html.sc-on :is(.board-sec-head > h2,.board-ctl .mini,.hint-line,.tl-controls > h2,.view-head > h2,.fcrumb,.sec > .t,.sec > .n,.term-bar,.nudge,header.top .today){text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
+html.sc-on .board-sec-head > h2:not(._),html.sc-on .board-ctl .mini:not(_),html.sc-on .hint-line:not(._):not(_),html.sc-on .tl-controls > h2:not(._),html.sc-on .view-head > h2:not(._),html.sc-on .fcrumb:not(._):not(_),html.sc-on .sec > .t:not(_),html.sc-on .sec > .n:not(_),html.sc-on .term-bar:not(._):not(_),html.sc-on .nudge:not(._):not(_),html.sc-on header.top .today{text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
 /* High contrast keeps a solid backing behind text over scenes */
-html[data-hc="1"].sc-on :is(.board-sec-head > h2,.board-ctl .mini,.hint-line,.tl-controls > h2,.view-head > h2,.fcrumb,.sec > .t,.sec > .n,.term-bar,.nudge,header.top .today){background:color-mix(in srgb,var(--paper) 96%,transparent);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:8px;padding-inline:.5rem}
+html[data-hc="1"].sc-on .board-sec-head > h2:not(._),html[data-hc="1"].sc-on .board-ctl .mini:not(_),html[data-hc="1"].sc-on .hint-line:not(._):not(_),html[data-hc="1"].sc-on .tl-controls > h2:not(._),html[data-hc="1"].sc-on .view-head > h2:not(._),html[data-hc="1"].sc-on .fcrumb:not(._):not(_),html[data-hc="1"].sc-on .sec > .t:not(_),html[data-hc="1"].sc-on .sec > .n:not(_),html[data-hc="1"].sc-on .term-bar:not(._):not(_),html[data-hc="1"].sc-on .nudge:not(._):not(_),html[data-hc="1"].sc-on header.top .today{background:color-mix(in srgb,var(--paper) 96%,transparent);-webkit-box-decoration-break:clone;box-decoration-break:clone;border-radius:8px;padding-inline:.5rem}
 /* Big text: the header may wrap instead of overlapping, tap targets grow with the text */
 .top-row{flex-wrap:wrap;row-gap:6px}
 .top-row > div:first-child{min-width:min(100%,8rem)!important}
@@ -8740,7 +8740,7 @@ html:not([data-motion="static"]) .sb-dd,html:not([data-motion="static"]) .cs-men
 html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .22s var(--sm-ease) backwards}
 /* Buttons answer a tap right away */
 /* …but not a button that fills a reorderable card (a group card): shrinking it alone pulls the content in from the card's rounded edge, so the corners look square while the press waits to lift */
-@media (hover:none){html:not([data-motion="static"]) :is(button,.btn):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
+@media (hover:none){html:not([data-motion="static"]) :where(button):not(._):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active,html:not([data-motion="static"]) .btn:not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
 /* a deck, quiz or presentation card's picture is a button that fills the top of the card: shrinking it alone showed its square
    corners inside the card's rounded frame, so the whole card gives a little instead */
 @media (hover:none){html:not([data-motion="static"]) .rv-card:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease,transform var(--mo-1) ease}}
@@ -8754,13 +8754,13 @@ html.sc-on #view :is(h2,h3,h4,.fsec,.fsec .n,.grp-sec > h3,.hint,.hint-line,.emp
 html.sc-on #view :is(.fsec svg){filter:drop-shadow(0 0 3px var(--paper))}
 
 /* Selecting a tab or a choice: no tap flash, the highlight fades in and the icon lifts a touch */
-html:not([data-motion="static"]) :is(button,.btn,[role=button],[role=tab],summary){-webkit-tap-highlight-color:transparent}
+html:not([data-motion="static"]) :where(button):not(._),html:not([data-motion="static"]) .btn,html:not([data-motion="static"]) [role=button],html:not([data-motion="static"]) [role=tab],html:not([data-motion="static"]) :where(summary):not(._){-webkit-tap-highlight-color:transparent}
 html:not([data-motion="static"]) nav.tabs .in button{transition:background-color var(--mo-4) var(--sm-ease),color var(--mo-3) ease,box-shadow var(--mo-4) var(--sm-ease),transform var(--mo-2) var(--sm-ease)!important}
 html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform var(--mo-4) var(--sm-ease),color var(--mo-3) ease}
 html:not([data-motion="static"]) nav.tabs .in button[aria-current="page"] svg{transform:translateY(-1px) scale(1.06)}
 @media (hover:none){html:not([data-motion="static"]) nav.tabs .in button:active svg{opacity:.55}}
 html:not([data-motion="static"]) nav.tabs .in button svg{transition:transform var(--mo-4) var(--sm-ease),color var(--mo-3) ease,opacity var(--mo-1) ease}
-html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=tab],button[aria-pressed],button[aria-selected]){transition:background-color var(--mo-3) var(--sm-ease),color var(--mo-3) ease,border-color var(--mo-3) ease,box-shadow var(--mo-3) var(--sm-ease)}
+html:not([data-motion="static"]) .segb button,html:not([data-motion="static"]) .chip:not(_),html:not([data-motion="static"]) .ui-chip:not(_),html:not([data-motion="static"]) .cf-pick:not(_),html:not([data-motion="static"]) [role=tab]:not(_),html:not([data-motion="static"]) button[aria-pressed],html:not([data-motion="static"]) button[aria-selected]{transition:background-color var(--mo-3) var(--sm-ease),color var(--mo-3) ease,border-color var(--mo-3) ease,box-shadow var(--mo-3) var(--sm-ease)}
 
 /* Text-only buttons: the label sits a hair lower so it looks centred in the pill */
 .btn:not(.small):not(:has(svg)):not(.icon-btn){padding-top:11px;padding-bottom:9px}
@@ -8785,8 +8785,8 @@ html:not([data-motion="static"]) :is(.segb button,.chip,.ui-chip,.cf-pick,[role=
 }
 /* The main button on a coloured page band (a deck's or a course's header): the primary-button glow layer painted it solid white
    under white text in dark mode. It's a white pill with dark text in every mode, so it stays the one that stands out. */
-html #view :is(.g2-head .g2-band .btn.primary, .c2-head .g2-band .btn.primary){color:color-mix(in srgb,var(--c,var(--accent)) 52%,#000)!important;border-color:#fff}
-html #view :is(.g2-head .g2-band .btn.primary, .c2-head .g2-band .btn.primary)::before{background:#fff;opacity:1;inset:-1px} /* under the border too: a hairline of the band showed between the two, coming and going as the button landed on part pixels */
+html #view .g2-head .g2-band .btn.primary,html #view .c2-head .g2-band .btn.primary{color:color-mix(in srgb,var(--c,var(--accent)) 52%,#000)!important;border-color:#fff}
+html #view .g2-head .g2-band .btn.primary::before,html #view .c2-head .g2-band .btn.primary::before{background:#fff;opacity:1;inset:-1px} /* under the border too: a hairline of the band showed between the two, coming and going as the button landed on part pixels */
 
 /* At rest, every card in Review (decks, quizzes, concept maps, Writing), every course card and every study group's card has the same faint glow in its own
    colour, with an edge tinted to match: concept map and Writing cards have it in their own styles, the rest get it here */
@@ -9051,7 +9051,7 @@ h2.sec.c2-bh{align-items:center}
 .c2-ic{box-sizing:border-box;width:30px;height:30px;padding:6px;border-radius:50%;background:color-mix(in srgb,var(--c,var(--accent)) 15%,var(--surface));color:var(--c,var(--accent));flex:none}
 .c2-promo > summary > .c2-ic{margin-right:2px}
 .c2-promo{border-radius:18px}
-.c2-box > :is(ul.tasks,.c2-list,.facts,.bs-course,.notes){margin:0;background:transparent;border:0;box-shadow:none;border-radius:0;padding-left:0;padding-right:0}
+.c2-box > ul.tasks,.c2-box > .c2-list:not(_),.c2-box > .facts:not(_),.c2-box > .bs-course:not(_),.c2-box > .notes:not(_){margin:0;background:transparent;border:0;box-shadow:none;border-radius:0;padding-left:0;padding-right:0}
 .c2-box > ul.tasks{margin:0 -16px;overflow:visible}
 .c2-box > ul.tasks > li.task:first-child{border-top:1px solid var(--line)}
 .c2-box > ul.tasks + .show-old{margin-top:10px}
@@ -9559,8 +9559,8 @@ h2.sec.c2-bh{align-items:center}
 .nb-tab .n{background:color-mix(in srgb,var(--line) 70%,transparent)!important}
 .nb-tab.add{color:var(--accent)!important}
 .nb-boards{align-items:center}
-.nb-boards :is([data-act="nb-edit"],[data-act="wb-opts"]){flex:none;width:34px!important;height:34px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:color-mix(in srgb,var(--line) 55%,transparent)!important;box-shadow:none!important;color:var(--ink)!important}
-.nb-boards :is([data-act="nb-edit"],[data-act="wb-opts"]):hover{background:var(--line)!important}
+.nb-boards [data-act="nb-edit"],.nb-boards [data-act="wb-opts"]{flex:none;width:34px!important;height:34px!important;min-width:0!important;min-height:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:color-mix(in srgb,var(--line) 55%,transparent)!important;box-shadow:none!important;color:var(--ink)!important}
+.nb-boards [data-act="nb-edit"]:hover,.nb-boards [data-act="wb-opts"]:hover{background:var(--line)!important}
 .nb-main{padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:0 2px 8px rgba(14,42,86,.08)}
 .nb-scroll{border-radius:12px!important;border:0!important}
 .nb-targets{gap:8px!important}
@@ -9609,7 +9609,7 @@ h2.sec.c2-bh{align-items:center}
 /* an icon's lines may reach a little past its frame */
 svg.ci-svg{overflow:visible!important}
 /* Small course icons (Task Board cards, Do This Next, schedule blocks) */
-:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg :is(path,circle,ellipse,rect,line,polyline,polygon){vector-effect:non-scaling-stroke}
+:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg path,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg circle,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg ellipse,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg rect,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg line,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg polyline,:is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg polygon{vector-effect:non-scaling-stroke}
 :is(.cc-ic,.nu-ic,.fc-ic) svg.ci-svg{stroke-width:2!important;shape-rendering:geometricPrecision}
 .nu-ic svg.ci-svg{width:100%!important;height:100%!important;stroke-width:2!important;stroke:var(--c);--ci-ink:var(--c)}
 .nu-ic svg .a,.nu-ic svg .b,.nu-ic svg .y,.nu-ic svg .g,.nu-ic svg .r{fill:color-mix(in srgb,var(--c) 22%,transparent)}
@@ -9640,7 +9640,7 @@ svg.ci-svg{overflow:visible!important}
 .gp-hero-band{--c:var(--accent-band)!important}
 .gp-cap{color:var(--accent-band)!important}
 /* Side bar icons (labels and their rows in rem, so they follow Text Size like the rest of the page) */
-nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:non-scaling-stroke}
+nav.tabs svg path,nav.tabs svg rect,nav.tabs svg circle,nav.tabs svg line,nav.tabs svg polyline,nav.tabs svg polygon,nav.tabs svg ellipse{vector-effect:non-scaling-stroke}
 @media (min-width:980px){
   nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"],[data-fit="2"]) .in button svg,nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"]) .nav-foot button svg{width:24px!important;height:24px!important}
   nav.tabs:is([data-fit="0"],:not([data-fit]),[data-fit="1"],[data-fit="2"]) .in button:not(.nav-focus){font-size:.75rem!important;line-height:.875rem!important;padding:0 4px!important;height:calc(38px + .875rem);min-height:0!important;flex:none!important;gap:4px!important}
@@ -9801,15 +9801,15 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
 .pt-panel .plan-fixed ul{margin:0;gap:6px}
 .pt-panel .plan-fixed li{min-height:0;padding:8px 12px;border-radius:10px;border-left:4px solid var(--c,var(--line));background:var(--surface)}
 .pt-panel .plan-fixed .plan-main{padding:0;font-weight:700}
-.pt-panel > :is(.plan-est,.plan-fc,.plan-heads,.auto-ins,.pp-today){margin:0!important;border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
+.pt-panel > .plan-est,.pt-panel > .plan-fc,.pt-panel > .plan-heads,.pt-panel > .auto-ins,.pt-panel > .pp-today{margin:0!important;border:0!important;background:none!important;padding:0!important;box-shadow:none!important}
 .pt-panel .auto-ins .ai-top .ph-label,.pt-panel .plan-heads > .ph-label{display:none}
 .pt-panel .auto-ins .ai-top{justify-content:flex-end;margin-bottom:4px}
 @media (max-width:600px){.pw-main{flex:1 1 0}.pw-tip{margin-left:32px}.pt-panel .plan-fixed li{flex-wrap:wrap;row-gap:4px}.pt-panel .plan-fixed .plan-main{flex-basis:100%}}
 /* ===== Phone visibility pass (phones only; the desktop layout is untouched) ===== */
 @media (max-width:600px){
-  html.sc-on :is(.view-head > h2,.tl-controls > h2,.board-sec-head > h2,.hint-line,.fcrumb){width:fit-content!important;max-width:100%;flex:0 1 auto!important;margin-right:auto}
+  html.sc-on .view-head > h2,html.sc-on .tl-controls > h2,html.sc-on .board-sec-head > h2,html.sc-on .hint-line:not(_),html.sc-on .fcrumb:not(_){width:fit-content!important;max-width:100%;flex:0 1 auto!important;margin-right:auto}
   /* that title can share its row with a taller control */
-  html.sc-on .pview-tabs + :is(.view-head,.tl-controls){align-items:flex-start}
+  html.sc-on .pview-tabs + .view-head,html.sc-on .pview-tabs + .tl-controls{align-items:flex-start}
   /* Groups: the "share without an account" text sat straight on the artwork */
   html.sc-on .grp-file{padding:14px;border:1px solid var(--line);border-radius:16px;background:color-mix(in srgb,var(--surface) 94%,transparent)}
   /* Timeline: the course's full name ran into the "N open" count */
@@ -9841,7 +9841,7 @@ nav.tabs svg :is(path,rect,circle,line,polyline,polygon,ellipse){vector-effect:n
   /* White on light red or blue was hard to read */
   .pw-ic,.tl-d.is-today b{background:color-mix(in srgb,var(--late) 72%,#000)!important}
   .sch-head.is-today .sch-dn b{background:color-mix(in srgb,var(--accent) 70%,#000)!important}
-  :root[data-theme="light"] :is(.nu-chip.late,.g2-pill.late,.tl-dl em){color:color-mix(in srgb,var(--late) 80%,#000)!important}
+  :root[data-theme="light"] .nu-chip.late,:root[data-theme="light"] .g2-pill.late,:root[data-theme="light"] .tl-dl :where(em):not(._){color:color-mix(in srgb,var(--late) 80%,#000)!important}
 }
 /* Companion chat */
 .cpt-log{max-height:max(240px,calc(100dvh - 456px))!important}
@@ -9961,7 +9961,7 @@ ol.qzd-opts li{color:var(--ink)}
 .ra-more-btn{display:inline-flex;align-items:center;gap:4px}
 .ra-menu{position:absolute;inset-inline-end:0;top:calc(100% + 6px);z-index:30;display:grid;gap:2px;min-width:190px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:0 12px 30px rgba(0,0,0,.3)}
 .ra-menu[hidden]{display:none}
-:is(.g2-head,.c2-head,.dk2,.detail-head):has(.ra-menu:not([hidden])){overflow:visible!important;z-index:20;position:relative}
+.g2-head:has(.ra-menu:not([hidden])),.c2-head:has(.ra-menu:not([hidden])),.dk2:has(.ra-menu:not([hidden])),.detail-head:has(.ra-menu:not([hidden])){overflow:visible!important;z-index:20;position:relative}
 .dk2 > .g2-band{border-radius:17px 17px 0 0}
 .g2-band .ra-menu .btn{justify-content:flex-start;width:100%;min-height:40px;background:none!important;border:0!important;box-shadow:none!important;color:var(--ink)!important;text-align:start;border-radius:10px;font-size:.9rem}
 .g2-band .ra-menu .btn:hover{background:var(--soft)!important}
@@ -10220,14 +10220,14 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   .top-row{flex-wrap:nowrap!important;align-items:flex-end}
   .head-actions{gap:6px;align-items:center}
   .head-actions > .icon-btn,.head-actions > .pomo-btn:not(.active):not(.run){width:40px;height:40px;min-width:40px;padding:0;border-radius:50%;justify-content:center}
-  .head-actions > :is(.pomo-btn.run,.pomo-btn.active){width:auto;height:40px;padding:0 12px}
+  .head-actions > .pomo-btn.run,.head-actions > .pomo-btn.active{width:auto;height:40px;padding:0 12px}
   /* the tomato fills its round button like the other top-bar icons (it was 20px in a 40px circle) */
   .head-actions > .pomo-btn:not(.active):not(.run) .tomato-ic{width:26px;height:26px}
   .sync-guest{align-self:center;padding:7px 11px;font-size:.74rem}
   /* Bottom tabs: the companion's seat always in the exact middle; 101-phone-v2.js (arrangeBar) places the other tabs either side */
   :root{--ph-bar-b:max(6px,calc(var(--sb-sai-bottom,env(safe-area-inset-bottom,0px)) - 8px))}
   nav.tabs{left:10px;right:10px;padding:6px 4px;bottom:var(--ph-bar-b)}
-  nav.tabs .in > :is(.nav-focus,.nav-more){display:none!important}
+  nav.tabs .in > .nav-focus,nav.tabs .in > .nav-more{display:none!important}
   nav.tabs .in > .nav-groups{display:flex}
   nav.tabs .in [data-tab="board"]{order:1}
   nav.tabs .in [data-tab="plan"]{order:2}
@@ -10484,7 +10484,7 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   #view > .pg-rwrap.pg-below:has(+ .fwrap) > .pg-right > .segb{margin-inline-start:auto}
   /* Courses and Grades: Coach on the left of its line, Term Recap and the rest at the right */
   #view > .pg-rwrap.pg-below > .pg-right:has(> :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"])){width:100%}
-  #view > .pg-rwrap.pg-below > .pg-right > :is([data-act="pro-ins-open"],[data-act="pro-coach-grades"]){margin-inline-end:auto}
+  #view > .pg-rwrap.pg-below > .pg-right > [data-act="pro-ins-open"],#view > .pg-rwrap.pg-below > .pg-right > [data-act="pro-coach-grades"]{margin-inline-end:auto}
   /* the course filter, moved up to the start of the buttons' line (pgLead): at the left, its row under it gone */
   #view > .pg-rwrap.pg-below > .pg-right > .cf-pick.pg-lead{margin:0 auto 0 0;align-self:center}
   #view > .cf-row.pg-lead-home{display:none}
@@ -10524,7 +10524,7 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   .next-up .nu-more{display:inline-flex;align-items:center;gap:4px;justify-self:start;border:0;background:none;padding:2px 0;color:var(--muted);font:700 .78rem var(--display);cursor:pointer}
   .next-up .nu-more svg{transition:transform var(--mo-3) var(--mo-ease)}
   .next-up.nu-open .nu-more svg{transform:rotate(180deg)}
-  .next-up:not(.nu-open) :is(.nu-why,.nu-step){display:none}
+  .next-up:not(.nu-open) .nu-why,.next-up:not(.nu-open) .nu-step{display:none}
 }
 
 /* Heads Up: each note is its own card so they read as separate items */
@@ -10691,14 +10691,8 @@ dialog:has(> .sheet > .g2-sheet-head){background:transparent}
   html.kb-open:not(.kb-native) nav.tabs,html.kb-open:not(.kb-native) .fab,html.kb-open .room-pill,html.kb-open .acc-chip,html.kb-open .tz-note,html.kb-open .gr-prompt{visibility:hidden!important;pointer-events:none!important}
   html.kb-open .toast{bottom:calc(var(--kb-h,0px) + 12px)}
   /* the keyboard closing (iPhone app): the bars stay away until the app has grown back into place, then fade in there */
-  html.kb-closing:not(.kb-open) :is(nav.tabs,.fab){visibility:hidden!important}
-  html.kb-back:not(.kb-open):not(.kb-closing) :is(nav.tabs,.fab){animation:sm-back .22s ease-out}
-}
-}
-
-/* Edit sheets: the task's name is already in the Title box, so the band's second line (it ran down over the form) is not shown */
-@media (max-width:639px){
-  .g2-sheet-head:not(.sh-big) .sh-t .mini{display:none!important}
+  html.kb-closing:not(.kb-open) nav.tabs,html.kb-closing:not(.kb-open) .fab:not(_){visibility:hidden!important}
+  html.kb-back:not(.kb-open):not(.kb-closing) nav.tabs,html.kb-back:not(.kb-open):not(.kb-closing) .fab:not(_){animation:sm-back .22s ease-out}
 }
 
 /* Notes board: the zoom pill is as thick as the folder, trash and expand circles beside it */
@@ -10975,26 +10969,26 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
   html.ph-lock #view{transition:height .44s cubic-bezier(.32,.72,0,1)}
   html.ph-lock #view .cpt3-mini b{font:800 1.12rem var(--display);letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 2px rgba(0,0,0,.18);opacity:0;transform:translateY(6px);transition:opacity var(--mo-1) ease,transform var(--mo-1) ease}
   /* coming back: the card's words fade in once it has mostly opened */
-  html.ph-lock #view :is(.cpt3-acts,.cpt3 .cpt-id,.cpt3-tabs){transition:opacity var(--mo-4) ease .07s,transform var(--mo-5) cubic-bezier(.32,.72,0,1) .02s}
+  html.ph-lock #view .cpt3-acts:not(._),html.ph-lock #view .cpt3 .cpt-id,html.ph-lock #view .cpt3-tabs:not(._){transition:opacity var(--mo-4) ease .07s,transform var(--mo-5) cubic-bezier(.32,.72,0,1) .02s}
   html.ph-lock #view .cpt3-ring{transition:opacity var(--mo-3) ease .12s}
   html.ph-lock #view .cpt-priv{max-height:8em;overflow:hidden;transition:max-height .44s cubic-bezier(.32,.72,0,1),opacity var(--mo-3) ease}
-  html.ph-lock :is(.cp-layer,.cp-front){transition:none}
-  html.ph-lock.cpt-morph :is(.cp-layer,.cp-front){opacity:0;transition:opacity .06s linear}
+  html.ph-lock .cp-layer,html.ph-lock .cp-front{transition:none}
+  html.ph-lock.cpt-morph .cp-layer,html.ph-lock.cpt-morph .cp-front{opacity:0;transition:opacity .06s linear}
   /* while typing */
   html.ph-lock.cpt-typing #view .cpt-head.cpt3{height:54px}
   html.ph-lock.cpt-typing #view .cpt3-mini > :first-child{opacity:1;transition:none}
   html.ph-lock.cpt-typing #view .cpt3-mini b{opacity:1;transform:none;transition:opacity var(--mo-4) ease .14s,transform var(--mo-5) cubic-bezier(.32,.72,0,1) .08s}
-  html.ph-lock.cpt-typing #view :is(.cpt3-acts,.cpt3 .cpt-id,.cpt3-tabs){opacity:0;transform:translateY(-10px);pointer-events:none;transition:opacity var(--mo-2) ease,transform var(--mo-4) ease}
+  html.ph-lock.cpt-typing #view .cpt3-acts:not(._),html.ph-lock.cpt-typing #view .cpt3 .cpt-id,html.ph-lock.cpt-typing #view .cpt3-tabs:not(._){opacity:0;transform:translateY(-10px);pointer-events:none;transition:opacity var(--mo-2) ease,transform var(--mo-4) ease}
   html.ph-lock.cpt-typing #view .cpt3-ring{opacity:0;transition:opacity var(--mo-1) ease}
   html.ph-lock.cpt-typing #view .cpt-priv{max-height:0;opacity:0}
-  html.ph-lock.cpt-typing :is(.cp-layer,.cp-front){opacity:0;transition:opacity .06s linear}
+  html.ph-lock.cpt-typing .cp-layer,html.ph-lock.cpt-typing .cp-front{opacity:0;transition:opacity .06s linear}
   /* on the way back, the small face stays up until it lands in the circle */
   /* coming back: the small face fades out at once and the live companion fades in riding its circle as the card opens
      (101-phone-v2.js keeps it seated each frame); no copy flies back, which showed as a dark disc in some themes */
   html.ph-lock.cpt-morph:not(.cpt-typing) #view .cpt3-mini > :first-child{opacity:0;transition:opacity var(--mo-1) ease}
 }
 @media (max-width:639px) and (prefers-reduced-motion:reduce){
-  html.ph-lock #view :is(.cpt-head.cpt3,.cpt3-mini > *,.cpt3-acts,.cpt3-ring,.cpt-id,.cpt3-tabs,.cpt-priv),html.ph-lock :is(.cp-layer,.cp-front){transition:none!important}
+  html.ph-lock #view :is(.cpt-head.cpt3,.cpt3-mini > *,.cpt3-acts,.cpt3-ring,.cpt-id,.cpt3-tabs,.cpt-priv),html.ph-lock .cp-layer,html.ph-lock .cp-front{transition:none!important}
 }
 /* Today's rail: a class or event's colour runs around its whole edge (thicker on the left), like a group chat message,
    so the left stripe and the Now/Next outline read as one border instead of two */
@@ -11027,12 +11021,12 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 .pgb-short > .btn .pr-ft-l{display:none}
 .pgb-short > .btn .pr-free-tag .pr-ft-s{display:inline}
 #view .pgb-short > .btn.pgb-ic{position:relative;overflow:visible;width:2.3rem;min-width:2.3rem;height:2.3rem;min-height:0;padding:0!important;gap:0;display:inline-flex;align-items:center;justify-content:center;flex:none;align-self:flex-end}
-.pgb-short > .btn.pgb-ic > :is(.pgb-f,.pgb-s){display:none}
+.pgb-short > .btn.pgb-ic > .pgb-f,.pgb-short > .btn.pgb-ic > .pgb-s{display:none}
 .pgb-short > .btn.pgb-ic > .pgb-i{display:block}
 .pgb-short > .btn.pgb-ic > .nb-photo-ai{display:none}
 .pgb-short > .btn.pgb-ic > .nb-photo-cam{display:block;width:18px;height:18px}
 .pgb-short > .btn.pgb-ic > svg{top:0!important;margin:0}
-.pgb-short > .btn.pgb-ic > :is(.pr-free-tag,.sch-ntc-n){position:absolute;top:-9px;inset-inline-end:-6px;margin:0}
+.pgb-short > .btn.pgb-ic > .pr-free-tag,.pgb-short > .btn.pgb-ic > .sch-ntc-n{position:absolute;top:-9px;inset-inline-end:-6px;margin:0}
 .pgb-short > .btn.pgb-ic > .pr-free-tag{font:800 .5rem/1.25 var(--display);letter-spacing:.06em;text-transform:uppercase;padding:1px 4px;border-radius:5px;pointer-events:none;background:#DDF3E4;color:#1F6B3A}
 /* several buttons beside the course picker (Concept Maps: Sort, Import, Recently Deleted): round icon buttons, all on one line */
 @media (max-width:639px){
@@ -11284,14 +11278,14 @@ dialog > .sheet:has(> :is(.occv-band,.g2-sheet-head):first-child){border-radius:
 
 /* Dark mode: buttons on a colour band (course and grade headers) sit on the band as dark glass, not glaring white;
    the main action keeps a light outline so it still stands out */
-:root[data-theme="dark"] :is(.g2-head,.c2-head) .g2-band :is(.btn,summary.btn),:root[data-theme="dark"] .cpt3-band .btn{color:#fff;background:rgba(8,10,24,.34);border-color:rgba(255,255,255,.3)}
-:root[data-theme="dark"] :is(.g2-head,.c2-head) .g2-band :is(.btn,summary.btn):hover,:root[data-theme="dark"] .cpt3-band .btn:hover{background:rgba(8,10,24,.5);border-color:rgba(255,255,255,.55)}
-:root[data-theme="dark"] :is(.g2-head .g2-band .btn.primary,.c2-head .g2-band .btn:last-child,.cpt3-band .btn){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.7)}
+:root[data-theme="dark"] :is(.g2-head,.c2-head) .g2-band .btn:not(_),:root[data-theme="dark"] :is(.g2-head,.c2-head) .g2-band summary.btn,:root[data-theme="dark"] .cpt3-band .btn{color:#fff;background:rgba(8,10,24,.34);border-color:rgba(255,255,255,.3)}
+:root[data-theme="dark"] :is(.g2-head,.c2-head) .g2-band .btn:not(_):hover,:root[data-theme="dark"] :is(.g2-head,.c2-head) .g2-band summary.btn:hover,:root[data-theme="dark"] .cpt3-band .btn:hover{background:rgba(8,10,24,.5);border-color:rgba(255,255,255,.55)}
+:root[data-theme="dark"] .g2-head .g2-band .btn.primary,:root[data-theme="dark"] .c2-head .g2-band .btn:last-child,:root[data-theme="dark"] .cpt3-band .btn:not(._):not(._){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.7)}
 :root[data-theme="dark"] :is(.g2-head,.c2-head) .g2-band .btn.ai-btn{color:#E6DCFF;background:color-mix(in srgb,#8B5CF6 30%,rgba(8,10,24,.6));border-color:color-mix(in srgb,#A78BFA 60%,transparent)}
 @media (prefers-color-scheme:dark){
-  :root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band :is(.btn,summary.btn),:root:not([data-theme="light"]) .cpt3-band .btn{color:#fff;background:rgba(8,10,24,.34);border-color:rgba(255,255,255,.3)}
-  :root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band :is(.btn,summary.btn):hover,:root:not([data-theme="light"]) .cpt3-band .btn:hover{background:rgba(8,10,24,.5);border-color:rgba(255,255,255,.55)}
-  :root:not([data-theme="light"]) :is(.g2-head .g2-band .btn.primary,.c2-head .g2-band .btn:last-child,.cpt3-band .btn){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.7)}
+  :root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band .btn:not(_),:root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band summary.btn,:root:not([data-theme="light"]) .cpt3-band .btn{color:#fff;background:rgba(8,10,24,.34);border-color:rgba(255,255,255,.3)}
+  :root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band .btn:not(_):hover,:root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band summary.btn:hover,:root:not([data-theme="light"]) .cpt3-band .btn:hover{background:rgba(8,10,24,.5);border-color:rgba(255,255,255,.55)}
+  :root:not([data-theme="light"]) .g2-head .g2-band .btn.primary,:root:not([data-theme="light"]) .c2-head .g2-band .btn:last-child,:root:not([data-theme="light"]) .cpt3-band .btn:not(._):not(._){background:rgba(255,255,255,.14);border-color:rgba(255,255,255,.7)}
   :root:not([data-theme="light"]) :is(.g2-head,.c2-head) .g2-band .btn.ai-btn{color:#E6DCFF;background:color-mix(in srgb,#8B5CF6 30%,rgba(8,10,24,.6));border-color:color-mix(in srgb,#A78BFA 60%,transparent)}
 }
 /* A notice with a ✕ (an event reminder, an error) that stacks: the ✕ sits at the top right, beside the message, with the buttons in
@@ -11411,9 +11405,9 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 @keyframes sbPop{0%{transform:scale(1)}50%{transform:scale(1.15)}100%{transform:scale(1)}}
 .check.sb-pop{background:var(--c,var(--leaf));border-color:var(--c,var(--leaf));animation:sbPop .18s ease-out}
 .check.sb-pop svg{opacity:1}
-.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity var(--mo-1) ease-out .14s}
+.sb-popped .task-title:not(._),.sb-popped .nu-title .nu-tt,.sb-popped .card-title:not(._),.sb-popped .title:not(._){text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--ink) 45%,transparent);opacity:.55;transition:opacity var(--mo-1) ease-out .14s}
 .acc-s{display:none}
-@media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped :is(.task-title,.nu-title .nu-tt,.card-title,.title){transition:none}}
+@media (prefers-reduced-motion:reduce){.check.sb-pop{animation:none}.sb-popped .task-title:not(._),.sb-popped .nu-title .nu-tt,.sb-popped .card-title:not(._),.sb-popped .title:not(._){transition:none}}
 /* The toast looks the same at every size (a tick for something done, a boxed Undo); only where it sits changes.
    It takes the theme's colours: the side menu's colour tinted with the theme's accent, and its buttons in that accent (a fixed yellow
    and, in dark mode, a flat grey used to sit apart from every theme), with a faint, tight edge and glow in that accent so it's noticed (a wider one looked hazy on dark backgrounds) */
@@ -11453,7 +11447,7 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   .acc-chip[data-kind="usual"] .acc-q{white-space:normal}
   .acc-chip[data-kind="which"] .acc-opts{display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:4px 10px 0 0;min-width:0;width:100%;box-sizing:border-box}
   .acc-chip[data-kind="which"] .acc-opt{width:100%;min-width:0;box-sizing:border-box;overflow:hidden;min-height:46px;padding:8px 14px;border-radius:14px;justify-content:flex-start;text-align:start;font-weight:600}
-  .acc-chip[data-kind="which"] :is(.acc-other,[data-act="acc-other-back"]){min-height:44px;justify-content:center}
+  .acc-chip[data-kind="which"] .acc-other,.acc-chip[data-kind="which"] [data-act="acc-other-back"]{min-height:44px;justify-content:center}
   .acc-chip[data-kind="which"] .acc-sel{width:100%;max-width:none}
   .acc-chip[data-kind="took"] .acc-opt{flex:1 1 auto;min-height:44px;padding:4px 10px;border-radius:999px;font-weight:700;white-space:nowrap}
   .acc-chip[data-kind="took"] .acc-opt.link{flex:none;padding:4px 6px}
@@ -11485,7 +11479,7 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   #view .c2-card .c2-foot > .c2-nomarks{display:none}
   #view .c2-card .c2-foot > .g2-pill{flex:none;margin-left:auto;padding:2px 8px;font-size:.72rem}
   #view .c2-card .c2-foot > .g2-pill.late{color:color-mix(in srgb,var(--late) 78%,var(--ink))}
-  #view .c2-card .c2-foot > :is(.mini,.c2-grade){flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  #view .c2-card .c2-foot > .mini,#view .c2-card .c2-foot > .c2-grade{flex:0 1 auto;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   #view .c2-card .c2-mini{flex:none;display:inline-flex;align-items:center;gap:6px;color:var(--muted);white-space:nowrap}
   #view .c2-card .c2-mini i{display:block;width:40px;height:5px;border-radius:3px;overflow:hidden;background:color-mix(in srgb,var(--ink) 10%,transparent)}
   #view .c2-card .c2-mini b{display:block;height:100%;border-radius:inherit;background:var(--c)}
@@ -11517,7 +11511,7 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
   .us-sheet .us-cat b{font-size:1rem}
   .us-sheet .us-cat .us-cs{font-size:.8rem}
   .us-sheet .us-pane .menu-list{gap:0!important;background:var(--surface);border:1px solid var(--line);border-radius:18px;box-shadow:0 1px 2px rgba(14,42,86,.05)}
-  .us-sheet .us-pane .menu-list > :is(button,.cap-row,label){border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none}
+  .us-sheet .us-pane .menu-list > :where(button):not(._),.us-sheet .us-pane .menu-list > .cap-row,.us-sheet .us-pane .menu-list > :where(label):not(._){border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none}
   .us-sheet .us-pane .menu-list > :is(button,.cap-row,label,div) + *{box-shadow:inset 0 1px 0 var(--line)!important}
   .us-sheet .us-pane .menu-list > :first-child{border-radius:17px 17px 0 0!important}
   .us-sheet .us-pane .menu-list > :last-child{border-radius:0 0 17px 17px!important}
@@ -11601,19 +11595,19 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 /* Lighter toggle buttons */
 .cf-pick .dot-all{display:none}
 @media (max-width:639px){
-  :is(.segb,.seg,.us-subs,.pt-bar):not(.ep-topic .segb){--seg-on:var(--sw-on);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
+  .segb:not(.ep-topic .segb),.seg:not(.ep-topic .segb),.us-subs:not(.ep-topic .segb),.pt-bar:not(.ep-topic .segb){--seg-on:var(--sw-on);padding:0 3px!important;gap:2px!important;border:0!important;border-radius:12px!important;background:color-mix(in srgb,var(--ink) 7%,transparent)!important;box-shadow:none!important}
   :where(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab){min-height:40px}
   :is(.f-row,.board-ctl) .segb > button{min-height:40px!important}
-  :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
+  .segb > :where(button):not(._):not(.ep-topic button),.us-subs > .us-sub-tab:not(.ep-topic button),.pt-bar > .pt-tab:not(.ep-topic button){position:relative;isolation:isolate;padding-block:0!important;border:0!important;border-radius:9px!important;background:transparent!important;color:color-mix(in srgb,var(--muted) 70%,var(--ink))!important;font-weight:700;box-shadow:none!important}
   /* a Settings row's own toggles (System/Light/Dark...) took the row's 4px sides and 1rem type (.menu-list button), so the chosen pill hugged
      its word and the words ran together; back to a toggle's own size, which also leaves the row's label more room */
   .menu-list .segb > button:not(.btn){padding-inline:9px;font-size:.88rem}
-  :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
+  .segb > :where(button):not(._):not(.ep-topic button)::before,.us-subs > .us-sub-tab:not(.ep-topic button)::before,.pt-bar > .pt-tab:not(.ep-topic button)::before{content:"";position:absolute;inset:calc(50% - 17px) 0;z-index:-1;border-radius:9px;pointer-events:none}
   .seg label{padding-block:3px}
   .seg span{display:grid;place-items:center;min-height:34px;padding-block:0;border-radius:9px;background:transparent;color:color-mix(in srgb,var(--muted) 70%,var(--ink));font-weight:700;box-shadow:none}
   .seg input:checked + span{background:var(--seg-on);color:var(--sw-ink);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
-  :is(.segb > button[aria-pressed="true"],.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button){color:var(--sw-ink)!important}
-  :is(.segb > button[aria-pressed="true"],.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button)::before{background:var(--seg-on);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
+  .segb > :where(button)[aria-pressed="true"]:not(._):not(.ep-topic button),.us-subs > .us-sub-tab[aria-selected="true"]:not(.ep-topic button),.pt-bar > .pt-tab[aria-selected="true"]:not(.ep-topic button){color:var(--sw-ink)!important}
+  .segb > :where(button)[aria-pressed="true"]:not(._):not(.ep-topic button)::before,.us-subs > .us-sub-tab[aria-selected="true"]:not(.ep-topic button)::before,.pt-bar > .pt-tab[aria-selected="true"]:not(.ep-topic button)::before{background:var(--seg-on);box-shadow:0 1px 3px rgba(14,42,86,.18),0 0 0 .5px rgba(14,42,86,.08)}
   .seg input:focus-visible + span{outline:2px solid var(--accent);outline-offset:1px}
   .cf-pick:not(.on){background:var(--surface)!important;color:var(--ink)!important;border:1px solid var(--line);min-height:40px;font-size:.88rem}
   .cf-pick .dot-all{display:block;width:9px;height:9px;flex:none;border-radius:50%;background:var(--dots,var(--muted))}
@@ -11667,7 +11661,7 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 /* Course card grade on phones: one line, on the right ("92% A"), no "Grade" word or marked share */
 @media (max-width:639px){
   #view .c2-card .c2-foot > .c2-grade{margin-left:auto!important;flex:none;gap:5px;overflow:visible}
-  #view .c2-card .c2-grade :is(.c2-gl,.mini){display:none}
+  #view .c2-card .c2-grade .c2-gl,#view .c2-card .c2-grade .mini{display:none}
   #view .c2-card .c2-grade .c2-letter{min-width:22px;height:20px;font-size:.72rem}
 }
 @media (max-width:639px){
@@ -11732,7 +11726,7 @@ legend .hint{font-weight:400;color:var(--muted);font-size:.86em;letter-spacing:0
 @media (max-width:480px){.tv-tools .ft-l{display:none}.tv-tools .ft-s{display:inline}.tv-tools > .btn > .free-tag:has(> .ft-s){width:auto;min-width:0}}
 /* the icon and name stay a centered pair over a wider note: the note's extra width splits evenly between their two columns, so the
    icon hugs the name from the left and the name hugs it from the right (on a phone the icon is hidden and the name takes both) */
-.tv-tools > .btn:has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child{justify-self:end}
+.tv-tools > .btn:has(> .free-tag, > .ws-step) > :where(svg):not(._):first-child,.tv-tools > .btn:has(> .free-tag, > .ws-step) > .ai-ic:first-child,.tv-tools > .btn:has(> .free-tag, > .ws-step) > .ws-ic:first-child,.tv-tools > .btn:has(> .free-tag, > .ws-step) > :where(img):not(._):first-child{justify-self:end}
 .tv-tools > .btn:has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{justify-self:start}
 @media (max-width:480px){.tv-tools > .btn:not(.focus-btn):has(> .free-tag, > .ws-step) > :is(svg, .ai-ic, .ws-ic, img):first-child + span{grid-column:1 / -1;justify-self:center}}
 /* a note in two lengths is short enough to size its button like a name does */
@@ -11798,7 +11792,7 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
    between them, so the task's name gets more of the row */
 @media (max-width:639px){
   #view .plan-row > .plan-side{display:grid;grid-template-columns:auto auto;column-gap:10px;row-gap:6px;align-items:center;justify-items:end}
-  #view .plan-row > .plan-side > :is(.alloc,.score){grid-column:1;grid-row:1 / span 2}
+  #view .plan-row > .plan-side > .alloc,#view .plan-row > .plan-side > .score{grid-column:1;grid-row:1 / span 2}
   #view .plan-row > .plan-side > .focus-go:not(.lt-go){grid-column:2;grid-row:1}
   #view .plan-row > .plan-side > .lt-go{grid-column:2;grid-row:2}
   /* anything else on the row (Mock Exam, Teach It Back, materials) goes on its own line underneath, so the side stays narrow and a
@@ -11877,13 +11871,13 @@ nav.tabs .in .nav-focus .tomato-ic{width:26px!important;height:26px!important;tr
 /* Do This Next: under the title, one line with the course, a take-home exam's tag and Details (01-next-up.js nuMeta) */
 .next-up .nu-meta{display:flex;flex-wrap:nowrap;align-items:center;gap:6px;min-width:0}
 /* one line always: Details stays at its end beside Take-home, and on a narrow phone the pills give way (course first) with "…" */
-.next-up .nu-meta > :is(.nu-tag-out,.nu-rx-out){min-width:0;overflow:hidden;text-overflow:ellipsis}
+.next-up .nu-meta > .nu-tag-out,.next-up .nu-meta > .nu-rx-out{min-width:0;overflow:hidden;text-overflow:ellipsis}
 .next-up .nu-meta > .nu-tag-out{flex:0 1 auto}
 .next-up .nu-meta > .nu-rx-out{flex:0 0 auto}
 .next-up .nu-meta > .nu-more{flex:none;white-space:nowrap}
 @media (max-width:400px){.next-up .nu-meta{gap:5px}.next-up .nu-meta > .nu-rx-out svg{display:none}.next-up .nu-meta > .nu-rx-out{padding:0 8px}}
 /* the course and Take-home pills match: one height, one size of text */
-.next-up .nu-meta > :is(.nu-tag-out,.nu-rx-out){box-sizing:border-box;height:22px;margin:0;padding:0 9px 0 8px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font:700 .68rem/1 var(--body);letter-spacing:.03em;white-space:nowrap}
+.next-up .nu-meta > .nu-tag-out,.next-up .nu-meta > .nu-rx-out{box-sizing:border-box;height:22px;margin:0;padding:0 9px 0 8px;border-radius:999px;display:inline-flex;align-items:center;gap:5px;font:700 .68rem/1 var(--body);letter-spacing:.03em;white-space:nowrap}
 /* Take-home: a little house and a light outline, so it reads as a note about the exam, not another course */
 .next-up .nu-rx-out{color:var(--muted);background:transparent;border:1px solid color-mix(in srgb,var(--ink) 16%,transparent)}
 .next-up .nu-rx-out svg{flex:none}
@@ -12037,12 +12031,12 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    "not now" choices as quiet text links. The week-in-review card gets an icon like the others instead of a side bar. */
 #view > .wkr-card{border-left:1px solid var(--line);border-radius:18px;box-shadow:0 2px 8px rgba(14,42,86,.07)}
 #view > .wkr-card::before{content:"";flex:none;width:38px;height:38px;border-radius:50%;background:color-mix(in srgb,var(--accent) 14%,var(--surface)) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231f5fd6' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='17' rx='2'/%3E%3Cpath d='M3 9h18M8 2v4M16 2v4M8 14l2.5 2.5L16 12'/%3E%3C/svg%3E") center/20px no-repeat}
-#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + :is(.wkr-card,.rw-banner,.nudge,.gi-dg){margin-top:8px}
-#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]){background:none!important;border-color:transparent!important;box-shadow:none!important;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);padding-inline:8px;min-height:44px}
-#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) :is([data-act=wkr-later],[data-act=wkr-skip],[data-act=rw-hide],[data-act=nudge-later],[data-act=dg-hide]):hover{color:var(--ink);text-decoration-color:currentColor}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .wkr-card,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .rw-banner,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .nudge,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) + .gi-dg{margin-top:8px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-later],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-skip],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=rw-hide],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=nudge-later],#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=dg-hide]{background:none!important;border-color:transparent!important;box-shadow:none!important;color:var(--muted);text-decoration:underline;text-underline-offset:3px;text-decoration-color:color-mix(in srgb,currentColor 40%,transparent);padding-inline:8px;min-height:44px}
+#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-later]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=wkr-skip]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=rw-hide]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=nudge-later]:hover,#view > :is(.wkr-card,.rw-banner,.nudge,.gi-dg) [data-act=dg-hide]:hover{color:var(--ink);text-decoration-color:currentColor}
 #view > .wkr-card .wkr-acts,#view > .rw-banner .rw-acts{align-items:center;gap:6px 8px}
 @media (max-width:639px){
-  #view > :is(.wkr-card,.rw-banner,.nudge) :is(.wkr-acts,.rw-acts){flex-basis:100%;padding-left:48px}
+  #view > :is(.wkr-card,.rw-banner,.nudge) .wkr-acts,#view > :is(.wkr-card,.rw-banner,.nudge) .rw-acts{flex-basis:100%;padding-left:48px}
   #view > .nudge > .btn{margin-left:0}
 }
 @media (max-width:639px){
@@ -12123,7 +12117,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 @media (max-width:639px){
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]){row-gap:2px}
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip])::after{content:"";flex:0 0 100%;order:1;height:0}
-  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > :is([data-act=wkr-later],[data-act=wkr-skip]){order:2}
+  #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-later],#view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-skip]{order:2}
   #view > .wkr-card .wkr-acts:has(> [data-act=wkr-skip]) > [data-act=wkr-later]{margin-left:-8px}
 }
 /* Do This Next, Details: a long note sat between the tags and split them into a column of one tag per line.
@@ -12209,7 +12203,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .note.editing > .stk{opacity:0;pointer-events:none;transition:opacity .15s}
 /* Dark mode: paper-style flashcards (Index Card) keep their paper look but step down from pure white, so a page of them
    doesn't glare against the dark background */
-:root[data-theme="dark"] :is(.fc-list,.rv-fan,.flip).cs-index :is(.fc-face,.face){filter:brightness(.86) saturate(.9)}
+:root[data-theme="dark"] :is(.fc-list,.rv-fan,.flip).cs-index .fc-face,:root[data-theme="dark"] :is(.fc-list,.rv-fan,.flip).cs-index .face{filter:brightness(.86) saturate(.9)}
 /* More menus in page headers: each item on one line (Ask About This Course wrapped in the 190px menu) */
 .ra-menu{width:max-content;max-width:min(300px,calc(100vw - 32px))}
 .ra-menu .btn{white-space:nowrap}
@@ -12227,7 +12221,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
 .pnote-ic svg{width:24px;height:24px}
 /* Practice a Presentation: a source with nothing to pick (no slide files yet) reads as unavailable, not as one more live choice */
 .pr-srcb:has(select:disabled){background:var(--bg-soft, transparent);border-style:dashed;cursor:default}
-.pr-srcb:has(select:disabled) :is(b,svg){opacity:.5}
+.pr-srcb:has(select:disabled) b,.pr-srcb:has(select:disabled) svg{opacity:.5}
 .pr-srcb:has(select:disabled):hover{border-color:var(--line)}
 /* Group tabs on phones: the row scrolls sideways, and opening a later tab left a cut-off tab at the edge ("ssions").
    The open tab now comes to the middle, and each edge fades while there is more of the row past it */
@@ -12268,9 +12262,9 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
    stopped dead at the edge, mid-chip, with nothing to say there was more. Each edge fades while more lies past it,
    as on the group tabs (--gt-a / --gt-b above) */
 @media (max-width:600px){
-  :is(.sx-types,.sx-scope){-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
+  .sx-types,.sx-scope{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent)}
   .sx-types{-webkit-mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);mask-image:linear-gradient(to right,transparent,#000 var(--gt-a),#000 calc(100% - var(--gt-b)),transparent),linear-gradient(#000,#000);-webkit-mask-size:100% 100%,100% 1px;mask-size:100% 100%,100% 1px;-webkit-mask-position:0 0,0 100%;mask-position:0 0,0 100%;-webkit-mask-repeat:no-repeat;mask-repeat:no-repeat} /* the divider under the chips stays whole */
-  @supports (animation-timeline:scroll()){:is(.sx-types,.sx-scope){animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
+  @supports (animation-timeline:scroll()){.sx-types,.sx-scope{animation:gt-a linear both,gt-b linear both;animation-timeline:scroll(self inline),scroll(self inline);animation-range:0 32px,calc(100% - 32px) 100%}}
 }
 
 /* An app's own logo (APP_LOGO): its size, shown as made */
@@ -12354,7 +12348,7 @@ body:is(.f-sess,#_._) .mo-hold:hover{background:color-mix(in srgb,var(--surface,
 body:is(.f-sess,#_._) .mo-hold[aria-pressed="true"]{color:var(--accent)}
 .mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 body:is(.f-dlg,#_._) .mo-hold{display:none!important}
-html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
+html.sb-held #sceneArt,html.sb-held #compLayer,html.sb-held #compFront,html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
 /* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
 .fpane > .flist:first-child{margin-top:0}
 /* The add button on every tab: a round "+" (its words stay for screen readers), a little bigger than before. On a computer it sits
@@ -12362,10 +12356,12 @@ html.sb-held :is(#sceneArt,#compLayer,#compFront),html.sb-held :is(#sceneArt,#co
 html .fab{width:60px;height:60px;padding:0!important;border-radius:50%!important;display:inline-flex;align-items:center;justify-content:center;gap:0}
 html .fab span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
 html .fab svg{width:28px;height:28px;margin:0;position:static}
+/* (inherits: false, so a change is the page's box alone, not everything in it) */
+@property --fab-room{syntax:"<length>";inherits:false;initial-value:0px}
 @media (min-width:980px){html.fab-gutter #view{margin-inline-end:var(--fab-room,0px)}html.fab-gutter .fab{inset-inline-end:var(--fab-end,32px);width:var(--fab-size,60px);height:var(--fab-size,60px)}}
 /* Flashcards, after the answer: the companion's face already sits beside Explain This, so the button carries no small icon of its own
    (the one AI button without it; everywhere else the icon stays) */
-.fc-buddy .explain-row .ai-btn > :is(svg.ai-ic,.ai-ic,.cp-ai-face){display:none}
+.fc-buddy .explain-row .ai-btn > svg.ai-ic,.fc-buddy .explain-row .ai-btn > .ai-ic:not(_),.fc-buddy .explain-row .ai-btn > .cp-ai-face:not(_){display:none}
 /* Course header: when it meets, where and who teaches it, with small icons, in the room right of the name. The name keeps the room it
    needs (a long one wraps to two lines before this list squeezes it); the list's own lines cut short with … and show in full on hover */
 .c2-head .g2-low{align-items:flex-start}
@@ -12445,7 +12441,7 @@ html .fab svg{width:28px;height:28px;margin:0;position:static}
 /* Every button with a PRO tag shows it the one way, as a small tag on the button's top-right corner (the Writing Studio's Library
    and Zotero buttons first did this), instead of a pill inside the button beside its name ("Coach  PRO"). Rows in a menu keep
    theirs inline, where a corner tag would sit on the row above */
-html :is(.btn, button, summary):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
+html .btn:has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *),html :where(button):not(._):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *),html :where(summary):not(._):has(> .pro-badge):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *){position:relative;overflow:visible}
 html :is(.btn, button, summary):not(:is(.menu-list, .ra-menu, [role="menu"], [role="listbox"], .sb-dd) *) > .pro-badge{position:absolute;top:-7px;right:-5px;margin:0!important;font-size:.5rem;line-height:1.25;padding:1px 4px;border-radius:5px;transform:none;z-index:1;pointer-events:none;vertical-align:baseline}
 
 /* Print's free note: "1 Free This Term" beside its name; on a phone, where the tab's buttons (Coach, Print, Options on Grades) share
@@ -13215,13 +13211,13 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
   .rv-hero>.rv-cacts{grid-area:a;justify-self:end;gap:8px}
 }
 @media (prefers-reduced-motion:reduce){.rv-card,.rv-fan .face.rv-f,.rv-board,.rv-stamp{transition:none}.rv-card:hover{translate:none}.rv-deck:hover .rv-f1{transform:translateY(11px)}.rv-deck:hover .rv-f2{transform:translate(12px,15px) rotate(4deg)}.rv-deck:hover .rv-f3{transform:translate(-14px,17px) rotate(-6deg)}.rv-quiz:hover .rv-board{transform:none;rotate:-3deg}.rv-quiz:hover .rv-stamp{transform:none}}
-html[data-motion="static"] .rv-card,html[data-motion="static"] .rv-fan .face.rv-f,html[data-motion="static"] .rv-board,html[data-motion="static"] .rv-stamp{transition:none}
-html[data-motion="static"] .rv-card:hover{translate:none}
-html[data-motion="static"] .rv-deck:hover .rv-f1{transform:translateY(11px)}
-html[data-motion="static"] .rv-deck:hover .rv-f2{transform:translate(12px,15px) rotate(4deg)}
-html[data-motion="static"] .rv-deck:hover .rv-f3{transform:translate(-14px,17px) rotate(-6deg)}
-html[data-motion="static"] .rv-quiz:hover .rv-board{transform:none;rotate:-3deg}
-html[data-motion="static"] .rv-quiz:hover .rv-stamp{transform:none}
+html[data-mo-static] .rv-card,html[data-mo-static] .rv-fan .face.rv-f,html[data-mo-static] .rv-board,html[data-mo-static] .rv-stamp{transition:none}
+html[data-mo-static] .rv-card:hover{translate:none}
+html[data-mo-static] .rv-deck:hover .rv-f1{transform:translateY(11px)}
+html[data-mo-static] .rv-deck:hover .rv-f2{transform:translate(12px,15px) rotate(4deg)}
+html[data-mo-static] .rv-deck:hover .rv-f3{transform:translate(-14px,17px) rotate(-6deg)}
+html[data-mo-static] .rv-quiz:hover .rv-board{transform:none;rotate:-3deg}
+html[data-mo-static] .rv-quiz:hover .rv-stamp{transform:none}
 /* ===== module: 99-present.css ===== */
 /* Presentation practice: the Review tab's cards, the setup sheet, the Stage (dark, full screen, like presenting for real)
    and the afterwards view (light), in 99-present.js */
@@ -13243,9 +13239,9 @@ html[data-motion="static"] .rv-quiz:hover .rv-stamp{transform:none}
 .pr-stamp.good{border-color:var(--leaf,#2E9E5B);color:color-mix(in srgb,var(--leaf,#2E9E5B) 85%,var(--ink))}
 .pr-stamp{font-size:.74rem}
 @media (prefers-reduced-motion:reduce){.pr-peek .pr-sh{transition:none}.rv-pres:hover .pr-sh.s1{transform:translateY(11px)}.rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}.rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}}
-html[data-motion="static"] .rv-pres:hover .pr-sh.s1{transform:translateY(11px)}
-html[data-motion="static"] .rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}
-html[data-motion="static"] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}
+html[data-mo-static] .rv-pres:hover .pr-sh.s1{transform:translateY(11px)}
+html[data-mo-static] .rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}
+html[data-mo-static] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}
 
 /* ---------- the setup sheet ---------- */
 .pr-sheet{width:min(620px,100%)}
@@ -13755,7 +13751,7 @@ button.pr-stat{cursor:pointer}
 .rv-pres .rv-stamp{transition:transform var(--mo-4) cubic-bezier(.2,.8,.2,1)}
 .rv-pres:hover .rv-stamp{transform:scale(1.06)}
 @media (prefers-reduced-motion:reduce){.rv-pres .pr-scr,.rv-pres .rv-stamp{transition:none}.rv-pres:hover .pr-scr,.rv-pres:hover .rv-stamp{transform:none}}
-html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv-pres:hover .rv-stamp{transform:none}
+html[data-mo-static] .rv-pres:hover .pr-scr,html[data-mo-static] .rv-pres:hover .rv-stamp{transform:none}
 /* ---- light stage (generated) ---- */
 /* The practice stage in light mode (pr-day, set from the app's theme in 99-present.js): every dark surface and light text of the
    stage swapped for the app's own light colours. Slides, and the chips and buttons laid over a slide or video, keep their look.
@@ -13763,7 +13759,7 @@ html[data-motion="static"] .rv-pres:hover .pr-scr,html[data-motion="static"] .rv
 .pr-stage.pr-day{color-scheme:light}
 .pr-stage.pr-day .pr-card .pr-step,.pr-stage.pr-day .pr-th.on .pr-th-t{color:var(--ink)}
 .pr-stage.pr-day .pr-frame{box-shadow:0 18px 44px rgba(20,30,50,.18)}
-.pr-stage.pr-day :is(.pr-plan-btn,.pr-plan .btn,.pr-card .btn){color:var(--ink)}
+.pr-stage.pr-day .pr-plan-btn:not(._),.pr-stage.pr-day .pr-plan .btn,.pr-stage.pr-day .pr-card .btn{color:var(--ink)}
 /* (the coloured Plan button stays coloured: placed after the generated rules for buttons) */
 .pr-stage.pr-day{background:var(--bg,#F3F6FB);color:var(--ink)}
 .pr-stage.pr-day .pr-clock span{color:var(--muted)}
@@ -14100,10 +14096,10 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sheet.shop.sbh-on .ui-sec-t{font:800 1.15rem var(--display)}
 .sheet.shop.sbh-on .ui-n{font:800 .72rem var(--display);padding:3px 8px;border-radius:999px;background:var(--soft);color:var(--muted)}
 .sheet.shop.sbh-on .shop-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;gap:12px!important}
-.sheet.shop.sbh-on :is(.shop-tile,.shop-pack,.ui-col){padding:10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(14,42,86,.05)!important;transition:border-color var(--mo-2) var(--mo-ease),transform var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease)}
-@media (hover:hover){.sheet.shop.sbh-on :is(.shop-tile,.ui-col):hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}}
+.sheet.shop.sbh-on .shop-tile,.sheet.shop.sbh-on .shop-pack,.sheet.shop.sbh-on .ui-col{padding:10px!important;border:1px solid var(--line)!important;border-radius:16px!important;background:var(--surface)!important;box-shadow:0 1px 2px rgba(14,42,86,.05)!important;transition:border-color var(--mo-2) var(--mo-ease),transform var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease)}
+@media (hover:hover){.sheet.shop.sbh-on .shop-tile:hover,.sheet.shop.sbh-on .ui-col:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line))!important;transform:translateY(-2px);box-shadow:0 10px 22px rgba(14,42,86,.12)!important}}
 .sheet.shop.sbh-on .shop-tile.on{border:2px solid var(--accent)!important;padding:9px!important}
-.sheet.shop.sbh-on .shop-tile > :is(.skin-prev,.ns-demo):first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
+.sheet.shop.sbh-on .shop-tile > .skin-prev:first-child,.sheet.shop.sbh-on .shop-tile > .ns-demo:first-child,.sheet.shop.sbh-on .ui-col-prev{border-radius:11px;overflow:hidden}
 /* a flashcard style sits straight on the tile in its own shape (round, ticket, polaroid…), its shadow included: nothing clips it to a box */
 .sheet.shop.sbh-on .shop-tile > .cs-demo:first-child{border-radius:0;overflow:visible}
 .sheet.shop.sbh-on .shop-tile .shop-name b,.sheet.shop.sbh-on .shop-pack .shop-name b{font:800 .95rem var(--display)}
@@ -14159,8 +14155,8 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
    pixels shows the picture, not a light line of the background behind it */
 .sheet.shop .skin-prev .sp-art,.sbh-stage .skin-prev .sp-art{inset:-1px -1px -1px 18px!important}
 .sheet.shop .sbh-pic > .skin-prev{margin:-1px;width:calc(100% + 2px)!important;height:calc(100% + 2px)!important}
-.sheet.shop :is(.sbh-pic,.sbh-opt){background:color-mix(in srgb,var(--ink) 14%,var(--surface))}
-.sheet.shop :is(.sbh-pic,.sbh-opt):not(:has(> .skin-prev)){background:linear-gradient(180deg,var(--soft),color-mix(in srgb,var(--soft) 60%,var(--surface)))}
+.sheet.shop .sbh-pic,.sheet.shop .sbh-opt{background:color-mix(in srgb,var(--ink) 14%,var(--surface))}
+.sheet.shop .sbh-pic:not(:has(> .skin-prev)),.sheet.shop .sbh-opt:not(:has(> .skin-prev)){background:linear-gradient(180deg,var(--soft),color-mix(in srgb,var(--soft) 60%,var(--surface)))}
 
 /* Shop home: tighter, even spacing, so the first row's names show when the shop opens */
 .sheet-body.sbh-body{gap:16px!important;padding-top:14px}
@@ -14173,9 +14169,9 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .sbh-row{gap:8px!important}
 /* A theme preview fills its frame: nothing of the frame's own background shows as a thin line along an edge (a preview a
    fraction of a pixel short of the frame left one under it, brightest on a phone) */
-.sheet.shop :is(.sbh-pic,.sbh-opt):has(> .skin-prev){background:transparent}
+.sheet.shop .sbh-pic:has(> .skin-prev),.sheet.shop .sbh-opt:has(> .skin-prev){background:transparent}
 /* On a touch screen a tapped tile doesn't stay lifted (a press shows it instead) */
-@media (hover:none){.sbh-tile:active,.sheet.shop.sbh-on :is(.shop-tile,.ui-col):active{transform:scale(.98)}}
+@media (hover:none){.sbh-tile:active,.sheet.shop.sbh-on .shop-tile:active,.sheet.shop.sbh-on .ui-col:active{transform:scale(.98)}}
 /* A sticker pack you have, tapped: its stickers in a panel over the bottom of the shop */
 .sheet.shop.sbh-on{position:relative}
 .sbh-stkpeek{position:absolute;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:5;display:grid;gap:10px;justify-items:start;padding:14px;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--ink);box-shadow:0 18px 44px rgba(0,0,0,.35);animation:sbhPeek .22s cubic-bezier(.32,.72,0,1)}
@@ -14268,8 +14264,8 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 .us-pane > .us-title + .us-gh,.us-pane > .us-title + .menu-list{margin-top:16px}
 .us-pane .menu-list.us-group,.us-pane .menu-list.us-top{gap:0!important;margin:0;background:var(--surface);border:1px solid var(--line);border-radius:16px;overflow:hidden;box-shadow:0 1px 2px rgba(14,42,86,.05)}
 .us-pane .menu-list.us-top{margin-top:16px}
-.us-pane .menu-list.us-group > :is(button,.cap-row,label,div),.us-pane .menu-list.us-top > :is(button,.cap-row,label,div){margin:0;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:13px 16px!important;min-height:56px;box-sizing:border-box}
-.us-pane .menu-list:is(.us-group,.us-top) > :is(button,.cap-row,label,div) + :is(button,.cap-row,label,div){box-shadow:inset 0 1px 0 var(--line)!important}
+.us-pane .menu-list.us-group > :where(button):not(._),.us-pane .menu-list.us-group > .cap-row,.us-pane .menu-list.us-group > :where(label):not(._),.us-pane .menu-list.us-group > :where(div):not(._),.us-pane .menu-list.us-top > :where(button):not(._),.us-pane .menu-list.us-top > .cap-row,.us-pane .menu-list.us-top > :where(label):not(._),.us-pane .menu-list.us-top > :where(div):not(._){margin:0;border:0!important;border-radius:0!important;background:transparent!important;box-shadow:none!important;padding:13px 16px!important;min-height:56px;box-sizing:border-box}
+.us-pane .menu-list:is(.us-group,.us-top) > :is(button,.cap-row,label,div) + :where(button):not(._),.us-pane .menu-list:is(.us-group,.us-top) > :is(button,.cap-row,label,div) + .cap-row,.us-pane .menu-list:is(.us-group,.us-top) > :is(button,.cap-row,label,div) + :where(label):not(._),.us-pane .menu-list:is(.us-group,.us-top) > :is(button,.cap-row,label,div) + :where(div):not(._){box-shadow:inset 0 1px 0 var(--line)!important}
 .us-pane .menu-list.us-group > button:hover{background:color-mix(in srgb,var(--uc,var(--accent)) 6%,transparent)!important}
 .us-pane .menu-list.us-group > button:focus-visible{outline:2px solid var(--uc,var(--accent));outline-offset:-2px}
 .us-pane .menu-list.us-group > button > span:first-child{font-weight:700}
@@ -14303,7 +14299,7 @@ button.sbh-now-i:focus-visible{outline:2px solid var(--accent);outline-offset:2p
 
 /* A row's title, with its icon (107-polish-app.css, 49) */
 .us-ttl{display:block!important}
-.us-ttl > :is(.pro-badge,.free-badge){margin-inline-start:8px;vertical-align:2px}
+.us-ttl > .pro-badge,.us-ttl > .free-badge{margin-inline-start:8px;vertical-align:2px}
 
 /* Focus timer (Style A): a big round play button between round Reset and Skip, the session count in the ring, and the
    routine picker drawn like the Focus / Short Break / Long Break switch above it */
@@ -14477,9 +14473,9 @@ button.ob-colpick:focus-visible{outline:2px solid var(--accent);outline-offset:4
 .wp-btn-pro{color:#fff;background:linear-gradient(120deg,#FFB443,#FF5C8A);box-shadow:0 8px 20px rgba(255,92,138,.35),inset 0 1px 0 rgba(255,255,255,.4)}
 
 /* Animations off: the finished popup, at once */
-html[data-motion="static"] .wp *,html[data-motion="static"] .wp *::after{animation:none!important}
-html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:none}
-@media (prefers-reduced-motion:reduce){.wp *,.wp *::after{animation:none!important}.wp :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:none}}
+html[data-mo-static] .wp *,html[data-mo-static] .wp *::after{animation:none!important}
+html[data-mo-static] .wp-doors,html[data-mo-static] .wp-flood,html[data-mo-static] .wp-cf,html[data-mo-static] .wp-pring{display:none}
+@media (prefers-reduced-motion:reduce){.wp *,.wp *::after{animation:none!important}.wp .wp-doors,.wp .wp-flood,.wp .wp-cf,.wp .wp-pring{display:none}}
 /* ===== 01-study-rewards.css: Mochi's Hint, chips, the daily goal, the end of a session, missed questions to cards (01-study-rewards.js) ===== */
 .gr-track{stroke:color-mix(in srgb,var(--line) 85%,var(--muted))}
 .gr-fill{stroke:var(--accent)}
@@ -14603,7 +14599,7 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 /* A study session reads as one column: the header, progress, card, its buttons and the companion all share the card's width,
    so the eye goes straight down the middle. On phones the card grows into the free space, keeping Show Answer and the
    rating buttons low on the screen, where the thumb is, and the card the same size on both sides so nothing jumps on a flip. */
-#view.f-flip > :is(.sess-head,.progress,.mini,.fc-chips,.fc-chip,.rate,.fc-buddy,.hint-line){max-width:680px;margin-inline:auto}
+#view.f-flip > .sess-head,#view.f-flip > .progress,#view.f-flip > .mini,#view.f-flip > .fc-chips,#view.f-flip > .fc-chip,#view.f-flip > .rate,#view.f-flip > .fc-buddy,#view.f-flip > .hint-line{max-width:680px;margin-inline:auto}
 #view.f-flip > .sess-head{width:100%}
 #view.f-flip > .hint-line{text-align:center}
 @media (max-width:639px){
@@ -14682,7 +14678,7 @@ html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:non
 /* ===== module: 99-essentials.css ===== */
 /* Essentials (99-essentials.js): the tabs that wait, the More button, its sheet and the Exam Prep card */
 html[data-ess="on"] nav.tabs .in [data-tab].ess-hide{display:none!important}
-html[data-ess="on"] nav.tabs .nav-foot :is(.calc-btn,.style-btn){display:none!important}
+html[data-ess="on"] nav.tabs .nav-foot .calc-btn,html[data-ess="on"] nav.tabs .nav-foot .style-btn{display:none!important}
 nav.tabs .in .ess-more{position:relative}
 html:not([data-ess="on"]) nav.tabs .in .ess-more,nav.tabs .in .ess-more[hidden]{display:none!important}
 @media (max-width:979px){nav.tabs .in .ess-more{order:8}}
@@ -14809,7 +14805,7 @@ html[data-hc="1"] .pm-ind span{outline:2px solid var(--ink)}
   .hm-stat b{font-size:.98rem}
 }
 @media (prefers-reduced-motion:reduce){.hm-tip{animation:none}}
-html[data-motion="static"] .hm-tip{animation:none}
+html[data-mo-static] .hm-tip{animation:none}
 @media (forced-colors:active){
   .hm-c{forced-color-adjust:none}
   .hm-grid .hm-on{outline-color:Highlight}
@@ -14883,8 +14879,8 @@ html body :is(.cm-mapcard,.deck.deck-fc,.qz-card,.wsr-card,.grp-card.g2-card,#vi
    (:where keeps these at no weight, so any button with motion of its own keeps it.) */
 :where(html:not([data-motion="static"])) :where(.btn,.icon-btn,.fab,.pomo-btn){transition:transform var(--mo-1) var(--mo-ease),background-color var(--mo-2) var(--mo-ease),border-color var(--mo-2) var(--mo-ease),color var(--mo-2) var(--mo-ease),box-shadow var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
 @media (hover:hover){
-  html:not([data-motion="static"]) :is(.btn,.icon-btn,.fab,.pomo-btn):not([disabled]):not([data-sortable] > [data-sort-id] > button):active{transform:scale(.97)}
-  html[data-motion="static"] :is(.btn,.icon-btn,.fab,.pomo-btn):not([disabled]):active{filter:brightness(.94)}
+  html:not([data-motion="static"]) .btn:not([disabled]):not([data-sortable] > [data-sort-id] > button):active,html:not([data-motion="static"]) .icon-btn:not([disabled]):not([data-sortable] > [data-sort-id] > button):active,html:not([data-motion="static"]) .fab:not([disabled]):not([data-sortable] > [data-sort-id] > button):active,html:not([data-motion="static"]) .pomo-btn:not([disabled]):not([data-sortable] > [data-sort-id] > button):active{transform:scale(.97)}
+  html[data-mo-static] .btn:not([disabled]):active,html[data-mo-static] .icon-btn:not([disabled]):active,html[data-mo-static] .fab:not([disabled]):active,html[data-mo-static] .pomo-btn:not([disabled]):active{filter:brightness(.94)}
 }
 
 /* The app's own controls aren't text to select: dragging across the menu or a row of buttons (or Select All) no longer
@@ -14910,7 +14906,7 @@ html:not([data-motion="static"]) .feel-menu{animation:sm-pop var(--mo-2) var(--m
 
 /* Phones: a task row follows the finger sideways; what the swipe will do shows in the space it leaves */
 @media (max-width:639px){
-  #view :is(li.plan-row,li.task){touch-action:pan-y}
+  #view li.plan-row,#view li.task{touch-action:pan-y}
   dialog .sheet-head{touch-action:none}
 }
 .feel-swiping{position:relative;z-index:1;will-change:transform}
@@ -14930,7 +14926,7 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 
 /* Phones: the smallest text (the tab bar's labels, the date under the name) is never under 11 points */
 @media (max-width:639px){
-  #todayLabel :is(.wd,.md,.nd-sd){font-size:max(11px,1em)}
+  #todayLabel .wd,#todayLabel .md,#todayLabel .nd-sd{font-size:max(11px,1em)}
 }
 @media (min-width:390px) and (max-width:639px){
   html nav.tabs .in button{font-size:max(11px,.62rem)!important}
@@ -14941,7 +14937,7 @@ dialog.feel-dragging::backdrop{opacity:var(--feel-dim,1)}
 /* Today's Plan / Task Board: when the Time Today controls (or the board's filters) don't fit beside the tabs (boardRowFit, 01-calendar.js) they take the
    line under them, at the right, instead of sitting on top of the second tab */
 @media (min-width:640px){
-  #view > .bview-row.pg-below:has(> .pg-tabs) > :is(.bv-hours,.board-ctl){position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
+  #view > .bview-row.pg-below:has(> .pg-tabs) > .bv-hours,#view > .bview-row.pg-below:has(> .pg-tabs) > .board-ctl{position:static;justify-content:flex-end;margin-top:10px;flex-wrap:wrap}
 }
 /* The strip of page that showed under and around the floating tab bar is softened, so half-seen rows don't read as controls */
 @media (min-width:640px) and (max-width:979px){
@@ -15050,7 +15046,7 @@ dialog:has(.prv-ws){width:min(1320px,calc(100% - 24px));height:min(94vh,1400px)}
 .prv-hit{position:absolute;inset:0;z-index:5;touch-action:none}
 .prv-pins{z-index:6}
 .prv-ws[data-tool="select"] .prv-hit,.prv-ws[data-tool="erase"] .prv-hit{pointer-events:none}
-.prv-ws[data-tool="select"] :is(.prv-m,.prv-sv,.prv-txt,.prv-stamp),.prv-ws[data-tool="erase"] :is(.prv-m,.prv-sv,.prv-txt,.prv-stamp){pointer-events:auto;cursor:pointer}
+.prv-ws[data-tool="select"] .prv-m,.prv-ws[data-tool="select"] .prv-sv,.prv-ws[data-tool="select"] .prv-txt,.prv-ws[data-tool="select"] .prv-stamp,.prv-ws[data-tool="erase"] .prv-m,.prv-ws[data-tool="erase"] .prv-sv,.prv-ws[data-tool="erase"] .prv-txt,.prv-ws[data-tool="erase"] .prv-stamp{pointer-events:auto;cursor:pointer}
 .prv-ws[data-tool="select"] .prv-hlz,.prv-ws[data-tool="erase"] .prv-hlz{z-index:6}
 .prv-ws[data-tool="select"] .prv-svg,.prv-ws[data-tool="erase"] .prv-svg{z-index:6}
 .prv-sv .prv-fat{pointer-events:stroke}
@@ -15399,7 +15395,7 @@ dialog:has(.prv-ws){width:min(1320px,calc(100% - 24px));height:min(94vh,1400px)}
 /* Taking a quiz: the question card is 880px wide and centred, but the title, "Question 1 of 9", Quit and the progress bar ran the
    page's full width, so Quit sat 100px past the card's edge. They share the card's column, as a study session's header does
    (01-study-rewards.css) */
-#view.f-qcard > :is(.sess-head,.progress){max-width:880px;margin-inline:auto}
+#view.f-qcard > .sess-head,#view.f-qcard > .progress{max-width:880px;margin-inline:auto}
 
 /* Quiz results: the score card is centred (640px) but the Review list of missed questions under it started at the page's left edge,
    so the page read as two unrelated columns. The list and its heading sit under the card, at its width */
@@ -15444,7 +15440,7 @@ dialog:has(.prv-ws){width:min(1320px,calc(100% - 24px));height:min(94vh,1400px)}
 
 /* An open note: its task and shape pickers had lost their dropdown arrow (their tinted background replaces it), so
    "No task attached" read as plain text, unlike the course picker beside it. Both show the arrow again */
-.note :is(select.note-task,select.note-shape){-webkit-appearance:none;appearance:none;padding-right:30px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232A2418' stroke-opacity='.65' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/13px 13px,rgba(255,255,255,.55)!important;cursor:pointer}
+.note select.note-task,.note select.note-shape{-webkit-appearance:none;appearance:none;padding-right:30px!important;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%232A2418' stroke-opacity='.65' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E") no-repeat right 10px center/13px 13px,rgba(255,255,255,.55)!important;cursor:pointer}
 
 /* An open note's small print ("Type [[ to link…", "Mentioned in") used the page's grey, which in dark mode is a pale grey
    on the pastel note and could hardly be read. It takes the note's own ink, as the rest of the note does */
@@ -15541,9 +15537,9 @@ html[dir="rtl"] .us-pane .menu-list.us-group > button[role="switch"][data-act]::
 
 /* Keyboard focus on the navy side nav and tab bar: the accent-blue ring was about 1.6:1 against the navy in the light theme, so
    you couldn't see which tab you were on. A light blue ring reads in both themes. */
-nav.tabs :is(button,a):focus-visible{outline-color:#9CC3FF!important}
+nav.tabs button:focus-visible,nav.tabs a:focus-visible{outline-color:#9CC3FF!important}
 /* and on the blue title band of every sheet (Back, Close, Shop / Yours): a white ring with a dark edge, readable on any band colour */
-dialog .sheet-head :is(button,a,[role="tab"]):focus-visible{outline:2px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(8,20,50,.55)!important}
+dialog .sheet-head :where(button):not(._):focus-visible,dialog .sheet-head :where(a):not(._):focus-visible,dialog .sheet-head [role="tab"]:focus-visible{outline:2px solid #fff!important;outline-offset:2px;box-shadow:0 0 0 4px rgba(8,20,50,.55)!important}
 
 /* Style Shop, Build Your Look: a Pro piece's PRO tag sits on its button's corner, half outside, but the piece's card clips what
    spills out, so only a sliver of orange showed ("PR"). Inside these cards it sits just within the corner. */
@@ -16037,7 +16033,7 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
    When the notice names a crunch, its title keeps the dates, without "(the next 7 days)" */
 #view > .bn-more{display:flex;width:max-content;margin:0 0 12px}
 #view > :not([hidden]) + .bn-more{margin-top:12px}
-#view > :is(.wkr-card,.rw-banner,.crunch-card,.nudge,.gi-dg,.fgs-intro):not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
+#view > .wkr-card:not(.bn-shut):has(+ .qa-wrap),#view > .rw-banner:not(.bn-shut):has(+ .qa-wrap),#view > .crunch-card:not(.bn-shut):has(+ .qa-wrap),#view > .nudge:not(.bn-shut):has(+ .qa-wrap),#view > .gi-dg:not(.bn-shut):has(+ .qa-wrap),#view > .fgs-intro:not(.bn-shut):has(+ .qa-wrap){margin-bottom:12px}
 @media (max-width:639px){
   #view > .rw-crunch .cc-away{display:none}
   #view > .rw-banner > .rw-acts{padding-left:0;justify-content:space-between;gap:6px 4px}
@@ -16085,13 +16081,13 @@ body[data-view="flashcards"] #view .pg-right > .btn.small{height:2.3rem;min-heig
 .sch-b.k-discussion:not(.sch-tiny) > .sch-band{box-shadow:inset 0 -1px 0 color-mix(in srgb,var(--c) 40%,var(--line))}
 .sch-b.k-discussion > .sch-band b{color:var(--dc)!important}
 .sch-b.k-discussion .cc-ic svg.ci-svg{--ci-ink:var(--dc);stroke:var(--dc);color:var(--dc)}
-.sch-b.k-discussion .cc-ic svg :is(.sa,.sb){stroke:var(--dc)}
-.sch-b.k-discussion .cc-ic svg :is(.a,.b,.y,.g,.r){fill:color-mix(in srgb,var(--c) 40%,transparent)}
+.sch-b.k-discussion .cc-ic svg .sa,.sch-b.k-discussion .cc-ic svg .sb{stroke:var(--dc)}
+.sch-b.k-discussion .cc-ic svg .a,.sch-b.k-discussion .cc-ic svg .b,.sch-b.k-discussion .cc-ic svg .y,.sch-b.k-discussion .cc-ic svg .g,.sch-b.k-discussion .cc-ic svg .r{fill:color-mix(in srgb,var(--c) 40%,transparent)}
 .sch-col .sch-b.k-discussion.sch-tiny:has(> .sch-band){background:color-mix(in srgb,var(--c) 22%,var(--surface))!important;border-color:color-mix(in srgb,var(--c) 55%,var(--line))!important}
 .sch-b.k-discussion.sch-tiny > .sch-bd > span{color:var(--muted)!important}
 .sch-legend .lg{--k:var(--muted)}
 .sch-legend .lg::before{box-sizing:border-box;flex:none;width:26px;height:18px;border:0;border-radius:5px}
-.sch-legend :is(.k-lecture,.k-lab,.k-discussion)::before{border:1px solid color-mix(in srgb,var(--k) 55%,var(--line));background:linear-gradient(var(--k) 0 0) 0 0/100% 7px no-repeat,var(--surface)}
+.sch-legend .k-lecture::before,.sch-legend .k-lab::before,.sch-legend .k-discussion::before{border:1px solid color-mix(in srgb,var(--k) 55%,var(--line));background:linear-gradient(var(--k) 0 0) 0 0/100% 7px no-repeat,var(--surface)}
 .sch-legend .k-lab::before{background:linear-gradient(var(--k) 0 0) 0 0/100% 7px no-repeat,repeating-linear-gradient(135deg,var(--surface) 0 3px,color-mix(in srgb,var(--k) 38%,var(--surface)) 3px 5px)}
 .sch-legend .k-discussion::before{background:linear-gradient(color-mix(in srgb,var(--k) 34%,var(--surface)) 0 0) 0 0/100% 7px no-repeat,var(--surface)}
 .sch-legend .k-officehours::before{background:color-mix(in srgb,var(--k) 6%,var(--surface));border:1.5px dashed color-mix(in srgb,var(--k) 80%,transparent);border-left:4px solid var(--k)}
@@ -16111,7 +16107,7 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
    neither says so, which also keeps the hours at the same height from day to day */
 .sch-none{display:none}
 @media (max-width:700px){
-  .sch-dn > :is(span,b),.sch-dn:not(:has(> .sch-sd)){display:none!important}
+  .sch-dn > span,.sch-dn > b,.sch-dn:not(:has(> .sch-sd)){display:none!important}
   .sch-head{min-height:43.4px;align-content:center}
   .sch-none{display:block;padding:0 4px}
 }
@@ -16182,23 +16178,23 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
    cards inside a study group (no data-rv) keep their tiles: who's on them needs the room. */
 .rv-nm,.rv-dots{display:none}
 @media (max-width:480px){
-  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv],.cm-mapcard[data-rv],.wsr-card){flex-direction:row;align-items:stretch}
+  .rv-deck:not(._),.rv-quiz:not(._),.rv-pres[data-rv],.cm-mapcard[data-rv],.wsr-card:not(._){flex-direction:row;align-items:stretch}
   :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek,.cm-mapcard[data-rv] > .cm-peekb,.wsr-card > .wsr-peekb{flex:none;width:92px;min-height:96px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
-  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
+  .rv-foot-bar:has(> .rv-nm),.cm-cfoot-bar:has(> .rv-nm),.wsr-foot-bar:has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
   .rv-foot-bar:has(> .rv-known){grid-template-areas:"nm nm more" "sub go go" "known go go"}
-  .rv-foot-bar:has(> .rv-nm) :is(.rv-row,.rv-cacts),.cm-cfoot-bar:has(> .rv-nm) :is(.cm-crow,.cm-cacts),.wsr-foot-bar > .wsr-row{display:contents}
+  .rv-foot-bar:has(> .rv-nm) .rv-row,.rv-foot-bar:has(> .rv-nm) .rv-cacts,.cm-cfoot-bar:has(> .rv-nm) .cm-crow,.cm-cfoot-bar:has(> .rv-nm) .cm-cacts,.wsr-foot-bar > .wsr-row{display:contents}
   :is(.rv-foot-bar,.cm-cfoot-bar):has(> .rv-nm) .icon-btn:not(.rv-dots){display:none}
   .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
   .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   .rv-nm-c{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rv-nm-c i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
   .rv-dots{grid-area:more;display:inline-grid;align-self:start;justify-self:end;width:44px;height:40px;margin:-6px -6px -4px 0;border:0;background:none;box-shadow:none}
-  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-sub,.cm-csub,.wsr-sub){grid-area:sub}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .rv-sub,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .cm-csub,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .wsr-sub{grid-area:sub}
   .rv-deck .rv-sub{align-self:end}
   .rv-deck .rv-known{grid-area:known;align-self:start}
-  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-go,.cm-openb,.wsr-open){grid-area:go;margin:0;min-height:40px;align-self:end}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .rv-go,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .cm-openb,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .wsr-open{grid-area:go;margin:0;min-height:40px;align-self:end}
   /* the covers, small: no words on them (they're beside it), just what kind of thing it is */
-  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > :is(.rv-count,.rv-chip),.rv-deck .rv-peek .rv-title,.cm-mapcard[data-rv] > .cm-peekb > :is(.cm-cchip,.cm-exam),.wsr-peekb > :is(.wsr-chip,.wsr-badge){display:none}
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-count,:is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-chip,.rv-deck .rv-peek .rv-title,.cm-mapcard[data-rv] > .cm-peekb > .cm-cchip,.cm-mapcard[data-rv] > .cm-peekb > .cm-exam,.wsr-peekb > .wsr-chip,.wsr-peekb > .wsr-badge{display:none}
   .rv-deck .rv-fan .face.rv-f{width:64px;top:40%;border-radius:4px;padding:0}
   .rv-deck .rv-fan:is(.cs-chalk,.cs-polaroid) .face.rv-f{border-width:3px}
   .rv-deck .rv-fan.cs-polaroid .face.rv-f{border-bottom-width:9px}
@@ -16216,13 +16212,13 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .rv-quiz .rv-board{position:relative;left:auto;top:auto;translate:none;width:56px;height:72px;margin-top:5px;border-radius:7px;box-shadow:0 4px 10px rgb(0 0 0/.16)}
   .rv-quiz .rv-clamp{top:-5px;height:10px}
   .rv-quiz .rv-sheet{inset:6px 5px 5px;padding:11px 6px 0;gap:7px;border-radius:3px}
-  .rv-quiz .rv-sheet > :is(.rv-qt,.rv-qn,.rv-q){display:none}
+  .rv-quiz .rv-sheet > .rv-qt,.rv-quiz .rv-sheet > .rv-qn,.rv-quiz .rv-sheet > .rv-q{display:none}
   .rv-quiz .rv-opt{gap:4px;font-size:0}
   .rv-quiz .rv-opt i{width:7px;height:7px}
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
   /* a map: more of its shape, without the words */
   .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
-  .cm-mapcard[data-rv] .cm-peek :is(line,path){vector-effect:non-scaling-stroke}
+  .cm-mapcard[data-rv] .cm-peek line,.cm-mapcard[data-rv] .cm-peek path{vector-effect:non-scaling-stroke}
   .cm-mapcard[data-rv] .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
   .cm-mapcard[data-rv] .cm-peek text{display:none}
   .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
@@ -16240,7 +16236,7 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   /* a paper: its page, with lines for its text; how its check stands is beside its course */
   .wsr-peekb .wsr-page,.wsr-peekb .wsr-back{width:52px;top:18px}
   .wsr-peekb .wsr-page{padding:12px 8px 0}
-  .wsr-peekb .wsr-page > :is(.wsr-ptitle,.wsr-pt){display:none}
+  .wsr-peekb .wsr-page > .wsr-ptitle,.wsr-peekb .wsr-page > .wsr-pt{display:none}
   .wsr-peekb .wsr-page::before{content:"";flex:1;background:repeating-linear-gradient(180deg,#D3D7DF 0 3px,transparent 3px 8px)}
   .wsr-peekb .wsr-page::after{width:11px;height:11px}
   .wsr-peekb .wsr-pl{display:none}
@@ -16257,10 +16253,10 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 :root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
 :root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
-html :is(.free-tag,.free-badge,.tb-free-tag,.wb-pro.wb-free){font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
-html :is(.free-tag,.free-badge,.tb-free-tag){font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
-html :is(.pro-badge,.wb-pro:not(.wb-free),.wsr-badge.k-pro,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag,.scr-kick.scr-kick-pro){background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
-html :is(.pro-badge,.wb-pro,.wsr-badge,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag){letter-spacing:.01em!important;text-transform:none!important}
+html .free-tag:not(._),html .free-badge:not(._),html .tb-free-tag:not(._),html .wb-pro.wb-free{font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
+html .free-tag,html .free-badge,html .tb-free-tag{font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
+html .pro-badge:not(._),html .wb-pro:not(.wb-free),html .wsr-badge.k-pro,html .gx-chip:not(._),html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag,html .scr-kick.scr-kick-pro{background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
+html .pro-badge:not(._),html .wb-pro:not(._),html .wsr-badge:not(._),html .gx-chip:not(._),html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag{letter-spacing:.01em!important;text-transform:none!important}
 /* Print's tag on a phone sits on its button's corner, so it's the short one ("1 Free"), smaller */
 @media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
 .pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}
@@ -16280,21 +16276,21 @@ html :is(.pro-badge,.wb-pro,.wsr-badge,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-dr
 /* 44. One look for "selected". The page tabs stay solid; every smaller switch is a soft track with the chosen option raised on it
    in white (a step lighter than the track in the dark) and its words in the accent. It was navy, pale blue, white or an outline,
    depending on the control. (Phones keep their own track sizes: 103-phone-design.css draws the pill there with these colours.) */
-:is(.segb,.seg,.us-subs,.pt-bar,.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg,.pt-filters,.pt-view,.sx-types,.ann-tabs,.g2-head .grp-tabs){
+.segb:not(._),.seg:not(._),.us-subs:not(._),.pt-bar:not(._),.cd-tabs:not(._),.gi-tabs:not(._),.sst-tabs:not(._),.cpt3-tabs:not(._),.cp-acc-tabs:not(._),.wu-seg:not(._),.pt-filters:not(._),.pt-view:not(._),.sx-types:not(._),.ann-tabs:not(._),.g2-head .grp-tabs{
   --sw-track:color-mix(in srgb,var(--ink) 7%,transparent);
   --sw-on:color-mix(in srgb,#fff 15%,var(--surface));
   --sw-ink:color-mix(in srgb,var(--accent) 72%,var(--ink));
   --sw-up:0 1px 3px rgba(14,42,86,.2),0 0 0 .5px rgba(14,42,86,.1)}
 @media (min-width:639.02px){
-  :is(.segb,.seg,.us-subs,.pt-bar):not(.ep-topic .segb,.pr-card .segb){background:var(--sw-track);border-color:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px}
-  :is(.segb > button,.us-subs > .us-sub-tab,.pt-bar > .pt-tab):not(.ep-topic button,.pr-card button){color:color-mix(in srgb,var(--muted) 60%,var(--ink))}
+  .segb:not(.ep-topic .segb,.pr-card .segb),.seg:not(.ep-topic .segb,.pr-card .segb),.us-subs:not(.ep-topic .segb,.pr-card .segb),.pt-bar:not(.ep-topic .segb,.pr-card .segb){background:var(--sw-track);border-color:color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px}
+  .segb > :where(button):not(._):not(.ep-topic button,.pr-card button),.us-subs > .us-sub-tab:not(.ep-topic button,.pr-card button),.pt-bar > .pt-tab:not(.ep-topic button,.pr-card button){color:color-mix(in srgb,var(--muted) 60%,var(--ink))}
   :is(.segb > :is([aria-pressed="true"],[aria-selected="true"],.on),.us-subs > .us-sub-tab[aria-selected="true"],.pt-bar > .pt-tab[aria-selected="true"]):not(.ep-topic button,.pr-card button),
   .seg input:checked + span{background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up);font-weight:650}
 }
-:is(.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg) > :is([aria-pressed="true"],[aria-selected="true"]):is(button){background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
-:is(.cd-tabs,.gi-tabs,.sst-tabs,.cp-acc-tabs){background:var(--sw-track)}
+:is(.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg) > [aria-pressed="true"]:is(button),:is(.cd-tabs,.gi-tabs,.sst-tabs,.cpt3-tabs,.cp-acc-tabs,.wu-seg) > [aria-selected="true"]:is(button){background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
+.cd-tabs,.gi-tabs,.sst-tabs,.cp-acc-tabs{background:var(--sw-track)}
 /* (these had no track of their own: a row of outlined or tinted pills) */
-:is(.pt-filters,.pt-view,.cpt3-tabs,.sx-types,.ann-tabs,.g2-head .grp-tabs){display:flex;flex-wrap:nowrap;gap:2px;width:max-content;max-width:100%;box-sizing:border-box;padding:3px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px;background:var(--sw-track);overflow-x:auto;scrollbar-width:none}
+.pt-filters:not(._),.pt-view:not(._),.cpt3-tabs:not(._),.sx-types:not(._),.ann-tabs:not(._),.g2-head .grp-tabs{display:flex;flex-wrap:nowrap;gap:2px;width:max-content;max-width:100%;box-sizing:border-box;padding:3px;border:1px solid color-mix(in srgb,var(--ink) 8%,transparent);border-radius:999px;background:var(--sw-track);overflow-x:auto;scrollbar-width:none}
 :is(.pt-filters,.pt-view) > .pt-f,.sx-types > .chip,.ann-tabs > .ann-tab{flex:none;border:0;background:none;box-shadow:none;color:color-mix(in srgb,var(--muted) 60%,var(--ink));white-space:nowrap}
 :is(.pt-filters,.pt-view) > .pt-f.on,.sx-types > .chip[aria-pressed="true"],.ann-tabs > .ann-tab[aria-selected="true"],.g2-head .grp-tabs > button.on{background:var(--sw-on);color:var(--sw-ink);box-shadow:var(--sw-up)}
 .pt-filters{margin-bottom:12px}

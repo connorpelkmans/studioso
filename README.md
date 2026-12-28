@@ -93,6 +93,8 @@ That one command rebuilds `bundle/`, updates the version stamps (`?v=`) in `inde
 - **Scene library loaded only when needed.** The scene library (`src/js/20-scenes-lib.js`, about 3 MB) is the exception: it's `bundle/scenes.js`, loaded only for a scene theme or the Style Shop.
 - **Searching:** to find where something is, search `src/` (for example `grep -rn "const SUPPORT" src/js`).
 - **Error reports:** an error report's stack line such as `app.js:16336` maps back to its source file with `node scripts/app-files.js --where app.js:16336`.
+- **What ships is slimmed.** `scripts/build-site.js` and `prepare.js` take the comments and indentation out of their copies of these files (`scripts/slim.js`): about a seventh less to download, and half the memory for the code. Nothing is renamed and every line keeps its number, so error reports still map back. `bundle/` itself stays readable. It needs `npm install` (the parser, acorn); without it the files ship as they are, with a warning.
+- **Keeping it fast.** `node tests/perf-budget.e2e.js` holds the app to speed limits at a school Chromebook's speed. While a page is being drawn, `memo()` in `src/js/01-helpers.js` keeps answers that many parts ask for (every task, a course's grade), so use `tasksBy()` rather than filtering all tasks inside a loop. In CSS, don't end a rule in `:is(.a,.b)`; write the list out.
 - **One-page form:** `node scripts/app-files.js --bundle one-page.html` writes the whole app as one page, the way `index.html` used to be. `node scripts/app-split.js one-page.html` splits such a page back into `src/` (tools/insert-theme-batches.py works this way).
 
 ## Deploy

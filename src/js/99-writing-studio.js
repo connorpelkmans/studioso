@@ -3819,7 +3819,7 @@ svg.ws-zic{display:block;flex:none}
 .ws-ldb > .brand-lg{flex:none;display:block;min-width:0}
 .ws-ldb > img.brand-lg{width:24px;height:16px;object-fit:contain}
 .ws-ldb > svg.brand-lg{width:20px;height:18px}
-:is(.btn,button):has(> svg.ws-zic){display:inline-flex;align-items:center;gap:6px}
+.btn:has(> svg.ws-zic),:where(button):not(._):has(> svg.ws-zic){display:inline-flex;align-items:center;gap:6px}
 .ws-tabs{display:flex;gap:2px;flex:1 1 auto;min-width:0;overflow-x:auto;scrollbar-width:none}
 /* the head, tab bar and progress strip keep their own height on every tab (a long tab squeezed them, moving the line under the title) */
 .ws-sheet>:not(.ws-body):not(.ws-main):not(.ws-scroll){flex-shrink:0}

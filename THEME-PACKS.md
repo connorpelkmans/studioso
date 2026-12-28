@@ -21,6 +21,10 @@ where things sit on it (no art), and still pictures (`stills/scene/<theme>-l|d.w
 for the companion lists). Make the pictures again after changing a scene or a companion: `node scripts/theme-stills.js`, then
 commit `stills/`.
 
+**A living scene has to draw in the background worker.** Its scene function fills `ANIM` with the data its engine needs, and that data
+is copied to the worker, or made again there when it holds something that can't be copied (a function). So a scene must come out the same
+every time it's made: use the seeded `rnd()`, never `Math.random()` or the time. `node tests/scene-worker.e2e.js` checks every scene.
+
 ## How the app gets a pack (src/js/20-packs.js)
 
 1. It asks the `theme-pack` edge function for the pack, by id and the SHA-256 it was built with. The function checks the account

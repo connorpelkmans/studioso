@@ -655,7 +655,7 @@ const isWhiteboard = n => !!(n && n.wb);
 const notesArr = () => Object.values(state.notes || {}).filter(n => !isWhiteboard(n));
 const NOTE_ICON = '<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:2px"><path d="M4 4h16v10l-6 6H4z"/><path d="M14 20v-6h6"/></svg>';
 const ROT_ICON = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg>';
-const notesOfTask = id => notesArr().filter(n => n.taskId === id);
+const notesOfTask = id => MEMO ? (memo("notesByTask", () => { const m = new Map(); notesArr().forEach(n => { if (!n.taskId) return; const l = m.get(n.taskId); if (l) l.push(n); else m.set(n.taskId, [n]); }); return m; }).get(id) || []).slice() : notesArr().filter(n => n.taskId === id);
 let noteEditing = null, noteMoreOpen = null;
 document.addEventListener("toggle", e => { const d = e.target; if (d && d.classList && d.classList.contains("note-moredd")) { const el = d.closest(".note"); noteMoreOpen = d.open && el ? el.dataset.note : null; } }, true);
 function noteMatches(n){

@@ -102,5 +102,5 @@ dialog:has(.sheet.lr-sheet){width:min(640px,calc(100% - 24px))}
   .lr-tile b{font-size:1.15rem}
 }
 @media (prefers-reduced-motion:reduce){.lr-bar i,.lr-opt,.lr-fb,.lr-done-ic{animation:none;transition:none}.lr-opt:active{transform:none}}
-html[data-motion="static"] :is(.lr-bar i,.lr-opt,.lr-fb,.lr-done-ic){animation:none;transition:none}
-.lr-still :is(.lr-bar i,.lr-opt,.lr-fb,.lr-done-ic){animation:none;transition:none}
+html[data-mo-static] .lr-bar i,html[data-mo-static] .lr-opt:not(_),html[data-mo-static] .lr-fb:not(_),html[data-mo-static] .lr-done-ic:not(_){animation:none;transition:none}
+.lr-still .lr-bar i,.lr-still .lr-opt:not(_),.lr-still .lr-fb:not(_),.lr-still .lr-done-ic:not(_){animation:none;transition:none}

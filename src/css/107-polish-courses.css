@@ -58,23 +58,23 @@
    cards inside a study group (no data-rv) keep their tiles: who's on them needs the room. */
 .rv-nm,.rv-dots{display:none}
 @media (max-width:480px){
-  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv],.cm-mapcard[data-rv],.wsr-card){flex-direction:row;align-items:stretch}
+  .rv-deck:not(._),.rv-quiz:not(._),.rv-pres[data-rv],.cm-mapcard[data-rv],.wsr-card:not(._){flex-direction:row;align-items:stretch}
   :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek,.cm-mapcard[data-rv] > .cm-peekb,.wsr-card > .wsr-peekb{flex:none;width:92px;min-height:96px;aspect-ratio:auto;border-bottom:0;border-inline-end:1px solid color-mix(in srgb,var(--c) 22%,var(--line))}
-  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
+  .rv-foot-bar:has(> .rv-nm),.cm-cfoot-bar:has(> .rv-nm),.wsr-foot-bar:has(> .rv-nm){display:grid;grid-template-columns:minmax(0,1fr) auto 36px;grid-template-areas:"nm nm more" "sub go go";column-gap:10px;row-gap:3px;padding:9px 10px 11px 13px;align-items:center;min-width:0}
   .rv-foot-bar:has(> .rv-known){grid-template-areas:"nm nm more" "sub go go" "known go go"}
-  .rv-foot-bar:has(> .rv-nm) :is(.rv-row,.rv-cacts),.cm-cfoot-bar:has(> .rv-nm) :is(.cm-crow,.cm-cacts),.wsr-foot-bar > .wsr-row{display:contents}
+  .rv-foot-bar:has(> .rv-nm) .rv-row,.rv-foot-bar:has(> .rv-nm) .rv-cacts,.cm-cfoot-bar:has(> .rv-nm) .cm-crow,.cm-cfoot-bar:has(> .rv-nm) .cm-cacts,.wsr-foot-bar > .wsr-row{display:contents}
   :is(.rv-foot-bar,.cm-cfoot-bar):has(> .rv-nm) .icon-btn:not(.rv-dots){display:none}
   .rv-nm{grid-area:nm;display:grid;gap:1px;min-width:0;align-self:start;cursor:pointer}
   .rv-nm b{font:700 1.02rem/1.25 var(--display);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere}
   .rv-nm-c{font-size:.7rem;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .rv-nm-c i{font-style:normal;font-weight:600;letter-spacing:0;text-transform:none;color:var(--muted)}
   .rv-dots{grid-area:more;display:inline-grid;align-self:start;justify-self:end;width:44px;height:40px;margin:-6px -6px -4px 0;border:0;background:none;box-shadow:none}
-  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-sub,.cm-csub,.wsr-sub){grid-area:sub}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .rv-sub,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .cm-csub,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .wsr-sub{grid-area:sub}
   .rv-deck .rv-sub{align-self:end}
   .rv-deck .rv-known{grid-area:known;align-self:start}
-  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) :is(.rv-go,.cm-openb,.wsr-open){grid-area:go;margin:0;min-height:40px;align-self:end}
+  :is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .rv-go,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .cm-openb,:is(.rv-foot-bar,.cm-cfoot-bar,.wsr-foot-bar):has(> .rv-nm) .wsr-open{grid-area:go;margin:0;min-height:40px;align-self:end}
   /* the covers, small: no words on them (they're beside it), just what kind of thing it is */
-  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > :is(.rv-count,.rv-chip),.rv-deck .rv-peek .rv-title,.cm-mapcard[data-rv] > .cm-peekb > :is(.cm-cchip,.cm-exam),.wsr-peekb > :is(.wsr-chip,.wsr-badge){display:none}
+  :is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-count,:is(.rv-deck,.rv-quiz,.rv-pres[data-rv]) > .rv-peek > .rv-chip,.rv-deck .rv-peek .rv-title,.cm-mapcard[data-rv] > .cm-peekb > .cm-cchip,.cm-mapcard[data-rv] > .cm-peekb > .cm-exam,.wsr-peekb > .wsr-chip,.wsr-peekb > .wsr-badge{display:none}
   .rv-deck .rv-fan .face.rv-f{width:64px;top:40%;border-radius:4px;padding:0}
   .rv-deck .rv-fan:is(.cs-chalk,.cs-polaroid) .face.rv-f{border-width:3px}
   .rv-deck .rv-fan.cs-polaroid .face.rv-f{border-bottom-width:9px}
@@ -92,13 +92,13 @@
   .rv-quiz .rv-board{position:relative;left:auto;top:auto;translate:none;width:56px;height:72px;margin-top:5px;border-radius:7px;box-shadow:0 4px 10px rgb(0 0 0/.16)}
   .rv-quiz .rv-clamp{top:-5px;height:10px}
   .rv-quiz .rv-sheet{inset:6px 5px 5px;padding:11px 6px 0;gap:7px;border-radius:3px}
-  .rv-quiz .rv-sheet > :is(.rv-qt,.rv-qn,.rv-q){display:none}
+  .rv-quiz .rv-sheet > .rv-qt,.rv-quiz .rv-sheet > .rv-qn,.rv-quiz .rv-sheet > .rv-q{display:none}
   .rv-quiz .rv-opt{gap:4px;font-size:0}
   .rv-quiz .rv-opt i{width:7px;height:7px}
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
   /* a map: more of its shape, without the words */
   .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
-  .cm-mapcard[data-rv] .cm-peek :is(line,path){vector-effect:non-scaling-stroke}
+  .cm-mapcard[data-rv] .cm-peek line,.cm-mapcard[data-rv] .cm-peek path{vector-effect:non-scaling-stroke}
   .cm-mapcard[data-rv] .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
   .cm-mapcard[data-rv] .cm-peek text{display:none}
   .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
@@ -116,7 +116,7 @@
   /* a paper: its page, with lines for its text; how its check stands is beside its course */
   .wsr-peekb .wsr-page,.wsr-peekb .wsr-back{width:52px;top:18px}
   .wsr-peekb .wsr-page{padding:12px 8px 0}
-  .wsr-peekb .wsr-page > :is(.wsr-ptitle,.wsr-pt){display:none}
+  .wsr-peekb .wsr-page > .wsr-ptitle,.wsr-peekb .wsr-page > .wsr-pt{display:none}
   .wsr-peekb .wsr-page::before{content:"";flex:1;background:repeating-linear-gradient(180deg,#D3D7DF 0 3px,transparent 3px 8px)}
   .wsr-peekb .wsr-page::after{width:11px;height:11px}
   .wsr-peekb .wsr-pl{display:none}
@@ -133,10 +133,10 @@
 :root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
 :root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
-html :is(.free-tag,.free-badge,.tb-free-tag,.wb-pro.wb-free){font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
-html :is(.free-tag,.free-badge,.tb-free-tag){font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
-html :is(.pro-badge,.wb-pro:not(.wb-free),.wsr-badge.k-pro,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag,.scr-kick.scr-kick-pro){background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
-html :is(.pro-badge,.wb-pro,.wsr-badge,.gx-chip,.tb-qc-lock,.ai-n16-pro > .ai-draft-tag){letter-spacing:.01em!important;text-transform:none!important}
+html .free-tag:not(._),html .free-badge:not(._),html .tb-free-tag:not(._),html .wb-pro.wb-free{font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
+html .free-tag,html .free-badge,html .tb-free-tag{font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
+html .pro-badge:not(._),html .wb-pro:not(.wb-free),html .wsr-badge.k-pro,html .gx-chip:not(._),html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag,html .scr-kick.scr-kick-pro{background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
+html .pro-badge:not(._),html .wb-pro:not(._),html .wsr-badge:not(._),html .gx-chip:not(._),html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag{letter-spacing:.01em!important;text-transform:none!important}
 /* Print's tag on a phone sits on its button's corner, so it's the short one ("1 Free"), smaller */
 @media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
 .pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}

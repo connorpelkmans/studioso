@@ -55,9 +55,12 @@
   const BMP = new Map();
   const LIVE = new Map();
   const IDB_KEY = "studyboard:stkBitmaps:v2";   // bytes, not Blobs (see TH_KEY below); v1 is cleared
-  // Phones and tablets make only what's on show (and the theme in use's own pack): the rest waits until it's scrolled to
-  const light = () => !!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches;
-  let ownPack = [], stkAll = false;
+  // Phones and tablets make only what's on show (and the theme in use's own pack): the rest waits until it's scrolled to.
+  // So do small computers (a Chromebook: 4 cores or fewer, or 4 GB), and any computer that turns out to be slow at it
+  let slow = false; try { slow = (navigator.hardwareConcurrency || 8) <= 4 || (navigator.deviceMemory || 8) <= 4; } catch (e) {}
+  const light = () => slow || (!!window.matchMedia && matchMedia("(max-width:639px),(pointer:coarse)").matches);
+  const SLOW_MS = 25;   // (what one sticker may take of the page's time)
+  let ownPack = [], stkAll = false; const made = [];
   let loaded = null, queue = [], pumping = false, dirty = false, saveT = 0, readyRes = null;
   const ready = new Promise(r => { readyRes = r; });
   const esc1 = k => (window.CSS && CSS.escape) ? CSS.escape(k) : String(k).replace(/"/g, '\\"');
@@ -139,9 +142,15 @@
         while (queue.length && batch.length < (urgent ? 6 : 1)) { const k = queue.shift(); if (!sharp(BMP.get(k)) && !batch.includes(k)) batch.push(k); }
         const ds = await Promise.all(batch.map(k => decode(k).catch(() => { fail(k); return null; })));
         const t0 = performance.now(), jobs = [];
+        let took = 0;
         ds.forEach(d => { if (!d) return; if (performance.now() - t0 > 12) { queue.unshift(d.k); return; } try { jobs.push(draw(d).catch(() => fail(d.k))); } catch (e) { fail(d.k); } });
+        took = performance.now() - t0; made.push(took / Math.max(1, jobs.length)); if (made.length > 5) made.shift();
+        if (made.length === 5 && made.slice().sort((a, b) => a - b)[2] > SLOW_MS) slow = true;
         await Promise.all(jobs);
         persist();
+        // The quiet warm-up rests between stickers, so it's never more than about a quarter of what the computer is doing (one after
+        // another, it kept a laptop busy for the first ten seconds or so); with the shop open there's no rest
+        if (!urgent && !stkAll && !dlg.open) await new Promise(r => setTimeout(r, Math.min(400, 20 + took * 3)));
         await new Promise(r => (window.requestIdleCallback ? requestIdleCallback(r, urgent ? {timeout: 120} : undefined) : setTimeout(r, 50)));
       }
     } finally { pumping = false; if (!queue.length && readyRes) readyRes(true); }

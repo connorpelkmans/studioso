@@ -60,7 +60,7 @@
   .hm-stat b{font-size:.98rem}
 }
 @media (prefers-reduced-motion:reduce){.hm-tip{animation:none}}
-html[data-motion="static"] .hm-tip{animation:none}
+html[data-mo-static] .hm-tip{animation:none}
 @media (forced-colors:active){
   .hm-c{forced-color-adjust:none}
   .hm-grid .hm-on{outline-color:Highlight}

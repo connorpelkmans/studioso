@@ -22,8 +22,12 @@ function copy(rel, to){
 if (!check && fs.existsSync(OUT)) fs.rmSync(OUT, {recursive: true, force: true});
 fs.mkdirSync(OUT, {recursive: true});
 TOP.forEach(f => copy(f));
-// The page's code and styles
+// The page's code and styles, slimmed for the download: no comments or indentation, every line where it was (scripts/slim.js)
 copy("bundle");
+for (const n of fs.readdirSync(path.join(OUT, "bundle"))) {
+  const f = path.join(OUT, "bundle", n), text = fs.readFileSync(f, "utf8"), slim = require("./slim").slim(n, text);
+  if (slim !== text) fs.writeFileSync(f, slim);
+}
 copy("vendor");
 copy("locales");
 // Sound effects and timer alarms (public-domain recordings, sounds/CREDITS.md)
@@ -64,7 +68,8 @@ copy("icon.ico", "favicon.ico");
 // Fresh script hashes in the page's own policy
 {
   const file = path.join(OUT, "index.html");
-  const html = require("./csp").apply(fs.readFileSync(file, "utf8"));
+  // (the ?v= of each bundle/ file is of what's really served, so a change to the slimming reaches everyone too)
+  const html = require("./csp").apply(require("./app-files").stamp(fs.readFileSync(file, "utf8"), p => fs.readFileSync(path.join(OUT, p), "utf8")));
   fs.writeFileSync(file, html);
   const strict = require("./csp").strictHeaders(html, fs.readFileSync(path.join(ROOT, "_headers"), "utf8"));
   fs.writeFileSync(path.join(OUT, "_headers"), strict);

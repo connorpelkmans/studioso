@@ -98,6 +98,6 @@
 .wp-btn-pro{color:#fff;background:linear-gradient(120deg,#FFB443,#FF5C8A);box-shadow:0 8px 20px rgba(255,92,138,.35),inset 0 1px 0 rgba(255,255,255,.4)}
 
 /* Animations off: the finished popup, at once */
-html[data-motion="static"] .wp *,html[data-motion="static"] .wp *::after{animation:none!important}
-html[data-motion="static"] :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:none}
-@media (prefers-reduced-motion:reduce){.wp *,.wp *::after{animation:none!important}.wp :is(.wp-doors,.wp-flood,.wp-cf,.wp-pring){display:none}}
+html[data-mo-static] .wp *,html[data-mo-static] .wp *::after{animation:none!important}
+html[data-mo-static] .wp-doors,html[data-mo-static] .wp-flood,html[data-mo-static] .wp-cf,html[data-mo-static] .wp-pring{display:none}
+@media (prefers-reduced-motion:reduce){.wp *,.wp *::after{animation:none!important}.wp .wp-doors,.wp .wp-flood,.wp .wp-cf,.wp .wp-pring{display:none}}
