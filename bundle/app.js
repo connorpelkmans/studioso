@@ -78380,7 +78380,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // held by the point first pressed (the pointer has moved a little by the time it counts as a drag)
     press.drag = {ox: press.x / z - x, oy: press.y / z - y, vx: 0, lx: e.clientX, raf: 0, ev: null, trail: [{t: performance.now(), x, y}], box, x, y, x0: x, y0: y, z, b: dragBounds(), tilt: 0};
     try { const hit = box.querySelector(".cp-hit"); if (hit && hit.setPointerCapture) hit.setPointerCapture(e.pointerId); } catch (err) {}
-    box.classList.remove("cp-duck", "cp-plop"); box.classList.add("cp-drag");
+    box.classList.remove("cp-duck", "cp-plop", "cp-fly"); box.classList.add("cp-drag");
     document.documentElement.classList.add("cp-grabbing"); document.documentElement.classList.remove("cp-hover");
     act.eyes("open"); act.mouth("open"); act.look(0, 0.4);
     touchSnd("compLift");
@@ -78460,7 +78460,6 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         const sc = k < 8 ? 1 + 0.06 * (1 - (k + 1) / 8) : 1;
         return {transform: `translate(${f1(q.x - x)}px,${f1(q.y - y)}px) rotate(${f1(rot)}deg) scale(${f1(sc)})`, offset: (k + 1) / (path.pts.length + 1)};
       })).concat([{transform: "translate(0px,0px) rotate(0deg) scale(1)"}]);
-      frames.forEach(fr => { fr.transformOrigin = "50% 50%"; });
     } else {
       x = Math.round(Math.min(B.R, Math.max(B.L, x0))); y = B.F;
       // let go right by the side menu: it settles into its own spot there
@@ -78473,19 +78472,24 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // it stays where it lands on this page, and all of it can be tapped and picked up there (even in front of a button)
     atGap = false; userHold = {tab: typeof ui !== "undefined" ? ui.tab : "", x, y}; userSpot = {x, y};
     const landed = () => { const b = front && front.querySelector(".cp-bubble.on"); if (b) placeBubble(b); fitHitSoon(); };
+    // squashed or stretched from its feet (93% of the way down), written as a move and a size: a moving transform-origin can't be left
+    // to the graphics card, so every frame waited for the page
+    const squash = (dy, sx, sy) => `translate(0px,${f1(dy + (1 - sy) * 0.43 * px)}px) scale(${sx},${sy})`;
     const plop = () => {
       if (!box || still() || document.hidden || !box.animate) { if (box) box.classList.remove("cp-plop"); landed(); return; }
       box.classList.add("cp-plop");
-      const o = "50% 93%", a = box.animate([
-        {transform: "translateY(0) scale(1.16,.82)", transformOrigin: o, easing: "ease-out"},
-        {transform: "translateY(-6px) scale(.95,1.06)", transformOrigin: o, offset: 0.5, easing: "ease-in"},
-        {transform: "translateY(0) scale(1.03,.97)", transformOrigin: o, offset: 0.8},
-        {transform: "none", transformOrigin: o}
+      const flyer = box, a = box.animate([
+        {transform: squash(0, 1.16, 0.82), easing: "ease-out"},
+        {transform: squash(-6, 0.95, 1.06), offset: 0.5, easing: "ease-in"},
+        {transform: squash(0, 1.03, 0.97), offset: 0.8},
+        {transform: squash(0, 1, 1)}
       ], {duration: 380});
-      a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); landed(); };
+      flyer.classList.add("cp-fly");
+      a.onfinish = a.oncancel = () => { flyer.classList.remove("cp-fly"); if (box) box.classList.remove("cp-plop"); landed(); };
     };
     if (thrown) {
-      const me = throwAnim = box.animate(frames, {duration: ms, easing: "linear"});
+      const me = throwAnim = box.animate(frames, {duration: ms, easing: "linear"}), flyer = box;
+      flyer.classList.add("cp-fly");
       followBubble();
       // a puff where it hits the floor or bumps a wall on the way
       // a puff and a sound where it hits the floor, bumps a wall or the top of the screen on the way
@@ -78497,20 +78501,21 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
         if (h.top) puff(q.x + px * 0.5, q.y + px * 0.12); else puff(q.x + (h.wall === "l" ? px * 0.12 : px * 0.88), q.y + px * 0.5);
         if (h.v >= 2) touchSnd("compBump", {v: 0.3 + Math.min(1, h.v / 22) * 0.55, x: (q.x + px * 0.5) / vw});
       }, h.i * 16));
-      me.onfinish = () => { if (throwAnim !== me) return; throwAnim = null; plop(); };
-      me.oncancel = () => { if (throwAnim === me) throwAnim = null; if (box) box.classList.remove("cp-plop"); };
+      me.onfinish = () => { flyer.classList.remove("cp-fly"); if (throwAnim !== me) return; throwAnim = null; plop(); };
+      me.oncancel = () => { flyer.classList.remove("cp-fly"); if (throwAnim === me) throwAnim = null; if (box) box.classList.remove("cp-plop"); };
     } else if (!still() && !document.hidden && box.animate) {
       box.classList.add("cp-plop");
       // (it starts where it's drawn: if it settles a little sideways, onto the floor's range or into its spot by the menu, it slides there as it falls)
-      const o = "50% 93%", up = -(y - y0) - 14, dx = x0 - x, land = ms / (ms + 380);
-      const a = box.animate([
-        {transform: `translate(${f1(dx)}px,${f1(up)}px) ${held}`, transformOrigin: "50% 50%", easing: "cubic-bezier(.45,0,.9,.6)"},
-        {transform: "translate(0px,0px) scale(1.16,.82)", transformOrigin: o, offset: land, easing: "ease-out"},
-        {transform: "translate(0px,-6px) scale(.95,1.06)", transformOrigin: o, offset: land + (1 - land) * 0.5, easing: "ease-in"},
-        {transform: "translate(0px,0px) scale(1.03,.97)", transformOrigin: o, offset: land + (1 - land) * 0.8},
-        {transform: "none", transformOrigin: o}
+      const up = -(y - y0) - 14, dx = x0 - x, land = ms / (ms + 380);
+      const flyer = box, a = box.animate([
+        {transform: `translate(${f1(dx)}px,${f1(up)}px) ${held}`, easing: "cubic-bezier(.45,0,.9,.6)"},
+        {transform: squash(0, 1.16, 0.82), offset: land, easing: "ease-out"},
+        {transform: squash(-6, 0.95, 1.06), offset: land + (1 - land) * 0.5, easing: "ease-in"},
+        {transform: squash(0, 1.03, 0.97), offset: land + (1 - land) * 0.8},
+        {transform: squash(0, 1, 1)}
       ], {duration: ms + 380});
-      a.onfinish = a.oncancel = () => { if (box) box.classList.remove("cp-plop"); landed(); };
+      flyer.classList.add("cp-fly");
+      a.onfinish = a.oncancel = () => { flyer.classList.remove("cp-fly"); if (box) box.classList.remove("cp-plop"); landed(); };
       later(() => { const feet = y + px * 0.92; puff(x + px * 0.28, feet); puff(x + px * 0.72, feet); touchSnd("compDrop"); }, ms);
     } else { box.classList.remove("cp-plop"); landed(); touchSnd("compDrop"); }
     act.eyes("happy"); act.mouth(thrown ? "open" : "smile");

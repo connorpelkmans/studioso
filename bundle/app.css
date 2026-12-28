@@ -6090,6 +6090,10 @@ html.cp-hover{cursor:pointer}
 .cp-front .cp.cp-drag .cp-shadow{translate:0 -2px;scale:.74;opacity:.55;transition:translate var(--mo-2) var(--mo-ease),scale var(--mo-2) var(--mo-ease),opacity var(--mo-2) var(--mo-ease)}
 .cp-front .cp.cp-drag .cp-breathe>.cp-svg>.cp-rig{animation-play-state:paused;transform-origin:50% 50%;scale:1.06;transition:scale var(--mo-2) ease-out}
 .cp-front .cp.cp-plop{transition:opacity var(--mo-3) ease}
+/* Thrown or dropped: its breathing holds still until it has landed, as it does while it's carried. Breathing draws the companion and its glow again on every
+   frame, and on its way down that made it stutter; held still, the browser only moves the picture it already has */
+.cp-front .cp.cp-fly{will-change:transform}
+.cp-front .cp.cp-fly .cp-breathe>.cp-svg>.cp-rig,.cp-front .cp.cp-fly .cp-shadow{animation-play-state:paused}
 html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!important;-webkit-user-select:none!important}
 .cp-move,.cp-breathe{position:absolute;inset:0;display:block;transform-origin:50% 93%}
 .cp-move{will-change:transform}
@@ -16276,16 +16280,16 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
 }
 @media (min-width:481px){.wsr-foot-bar .wsr-badge{display:none}}
 
-/* 39. One look for free uses and one for Pro, wherever they show: both are pills in Title Case ("1 Free This Month", "Pro"), and each
-   has a quieter version for dark mode so it doesn't pull the eye. (Not a Pro group's own tag, .gx-chip in 80-groups.js: it keeps its
-   bright orange to pink, light and dark) */
+/* 39. One look for free uses and one for Pro, wherever they show. A free use is a green pill in Title Case ("1 Free This Month"), with a
+   quieter version for dark mode. Pro is its original tag everywhere, light and dark: PRO in white capitals on bright orange to pink,
+   with small round corners (as .gx-chip, a Pro group's tag in 80-groups.js) */
 :root{--free-bg:#DDF3E4;--free-ink:#1F6B3A;--pro-bg:linear-gradient(135deg,#FFB443,#FF5C8A);--pro-ink:#fff}
-:root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6;--pro-bg:linear-gradient(135deg,#7D4B14,#8A3052);--pro-ink:#FFE3C4}}
+:root[data-theme="dark"]{--free-bg:#173B34;--free-ink:#8FDDB6}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--free-bg:#173B34;--free-ink:#8FDDB6}}
 html .free-tag:not(._),html .free-badge:not(._),html .tb-free-tag:not(._),html .wb-pro.wb-free{font-family:var(--display)!important;font-weight:700!important;letter-spacing:0!important;text-transform:none!important;background:var(--free-bg)!important;color:var(--free-ink)!important;border:0;border-radius:999px!important}
 html .free-tag,html .free-badge,html .tb-free-tag{font-size:.68rem!important;line-height:1.35!important;padding:1px 7px!important}
-html .pro-badge:not(._),html .wb-pro:not(.wb-free),html .wsr-badge.k-pro,html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag,html .scr-kick.scr-kick-pro{background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:999px!important}
-html .pro-badge:not(._),html .wb-pro:not(._),html .wsr-badge:not(._),html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag{letter-spacing:.01em!important;text-transform:none!important}
+html .pro-badge:not(._),html .wb-pro:not(.wb-free),html .wsr-badge.k-pro,html .tb-qc-lock:not(._),html .ai-n16-pro > .ai-draft-tag{background:var(--pro-bg)!important;color:var(--pro-ink)!important;border-radius:6px!important;letter-spacing:.08em!important;text-transform:uppercase!important}
+html .wsr-badge:not(.k-pro){letter-spacing:.01em!important;text-transform:none!important}
 /* Print's tag on a phone sits on its button's corner, so it's the short one ("1 Free"), smaller */
 @media (max-width:480px){#view .view-head .pr-btn > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}}
 .pgb-short > .btn.pgb-ic > .pr-free-tag{font-size:.6rem!important;padding:0 5px!important}
