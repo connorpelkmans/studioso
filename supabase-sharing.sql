@@ -588,7 +588,8 @@ language sql stable security definer set search_path = public as $$
   ) x group by k order by count(*) desc, k limit least(greatest(coalesce(p_limit, 100), 1), 2000);
 $$;
 
--- Everything published, for the sitemap (newest changes first)
+-- Everything published, for the sitemap (newest changes first; by code when they changed at the same moment, so that no set is
+-- skipped between one page and the next)
 create or replace function public.public_sitemap(p_kind text, p_limit int, p_offset int)
 returns table (code text, name text, updated_at timestamptz)
 language sql stable security definer set search_path = public as $$
@@ -596,7 +597,7 @@ language sql stable security definer set search_path = public as $$
     select d.code, d.name, d.updated_at from public.shared_decks d where p_kind = 'deck' and d.published and not d.hidden
     union all
     select i.code, i.title, i.updated_at from public.shared_items i where p_kind = 'quiz' and i.kind = 'quiz' and i.published and not i.hidden
-  ) x order by updated_at desc limit least(greatest(coalesce(p_limit, 1000), 1), 50000) offset greatest(coalesce(p_offset, 0), 0);
+  ) x order by updated_at desc, code limit least(greatest(coalesce(p_limit, 1000), 1), 50000) offset greatest(coalesce(p_offset, 0), 0);
 $$;
 
 -- A person suspended from groups loses their published pages too

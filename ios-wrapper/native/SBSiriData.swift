@@ -224,11 +224,19 @@ enum SBSiriUpdates {
 
 // Dates and times in the person's own calendar and words
 enum SBSay {
+    // Studyboard's own dates ("2026-11-07") are always Gregorian, also on a phone set to a calendar that counts the years another
+    // way (Buddhist in Thailand, Japanese, Islamic): reading or writing them in the phone's calendar put them centuries off
+    static var cal: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = .current
+        return c
+    }
+
     static func day(_ iso: String?) -> Date? {
         guard let s = iso, s.count == 10 else { return nil }
         let p = s.split(separator: "-").compactMap { Int($0) }
         guard p.count == 3 else { return nil }
-        return Calendar.current.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
+        return cal.date(from: DateComponents(year: p[0], month: p[1], day: p[2]))
     }
 
     static func at(_ iso: String?, _ hm: String?) -> Date? {

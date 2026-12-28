@@ -1168,7 +1168,8 @@ function repeatCopiesAt(base, dates){
   if (base.courseId) dates = dates.filter(d => !schoolOffOn(d));
   const off = dayDiff(base.start || base.due, base.due);
   return dates.map((d, i) => {
-    const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages"].forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
+    const keep = {}; ["title", "courseId", "type", "time", "priority", "notes", "hours", "weight", "difficulty", "late", "latePen", "location", "team", "reading", "link", "seriesId", "pages", "xc", "remind", "remindAlso", "nag"]
+      .concat(base.remoteSrc === "user" ? ["remote", "remoteSrc", "remoteWhy", "remoteAt", "remoteSig"] : []).forEach(k => { if (base[k] !== undefined) keep[k] = clone(base[k]); });
     const x = newTask(Object.assign(keep, {due: d, start: addDays(d, -off), status: "todo", checklist: (base.checklist || []).map(i => ({id: uid(), text: i.text, done: false}))}));
     x.order += i + 1;
     return {kind: "task", id: x.id, after: x};
@@ -1239,7 +1240,11 @@ function courseForm(c){
       schedule: meetings.length ? meetingsSummary(meetings) : (c.meetings && c.meetings.length ? "" : c.schedule || ""), room: String(fd.get("room") || "").trim(), office: String(fd.get("office") || "").trim(),
       color: fd.get("color") || COLORS[0], icon: (COURSE_ICONS[fd.get("icon")] || customIcon(String(fd.get("icon") || ""))) && ($("#ciGrid") || {dataset: {}}).dataset.picked ? String(fd.get("icon")) : "", notes: String(fd.get("notes") || ""), links};
     if (isNew) { const nc = Object.assign({id: uid(), created: Date.now()}, data); applyChanges([{kind:"course", id: nc.id, after: nc}], `Added ${name}`); }
-    else { applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, data, state.courses[c.id] || c)}], "Course saved"); }
+    else {
+      const live = state.courses[c.id] || c, mv = classKeysMoved(live, meets.map((m, i) => [m.was, meetings[i]]).filter(x => x[0]));
+      applyChanges([{kind:"course", id: c.id, after: formOnto("course", c, Object.assign(data, mv.course), live)}]
+        .concat(mv.items.map(x => ({kind: x.kind, id: x.id, after: Object.assign(clone((x.kind === "note" ? state.notes : state.files)[x.id]), {cls: x.cls})}))), "Course saved");
+    }
   });
   dlg.querySelectorAll('input[name="color"]').forEach(r => r.addEventListener("change", () => { const g = $("#ciGrid"); if (g) g.style.setProperty("--c", r.value); }));
   { const pk = $("#ccPick"), rd = $("#ccRadio");
@@ -1250,7 +1255,8 @@ function courseForm(c){
       pk.addEventListener("click", () => { if (!rd.checked) { rd.checked = true; rd.dispatchEvent(new Event("change", {bubbles: true})); } }); } }
   { const g = $("#ciGrid"), follow = () => { if (!g || g.dataset.picked) return; const k = courseIconKey({name: (dlg.querySelector('input[name="name"]') || {}).value, code: (dlg.querySelector('input[name="code"]') || {}).value}); const r = g.querySelector(`input[value="${k}"]`); if (r) r.checked = true; };
     if (g) { g.addEventListener("change", () => { g.dataset.picked = "1"; }); dlg.querySelectorAll('input[name="name"],input[name="code"]').forEach(i => i.addEventListener("input", follow)); } }
-  let meets = clone(courseMeetings(c)).map(m => Object.assign(m, {days: m.days || [], cyc: m.cyc || [], rep: m.cyc && m.cyc.length ? "c" : "w"}));
+  // (was: the class time as it was when the form opened, so its skipped weeks, names and notes can follow a corrected time)
+  let meets = clone(courseMeetings(c)).map(m => Object.assign(m, {was: {start: m.start, kind: m.kind, days: (m.days || []).slice()}, days: m.days || [], cyc: m.cyc || [], rep: m.cyc && m.cyc.length ? "c" : "w"}));
   // the school's rotating cycle (Day 1 to 6, A/B days): saved, or being set up in this form
   let cycNew = null;
   const cycC = () => cycNew || (cycOn() ? SBSCHOOL.norm(schoolCfg()).cycle : null);
@@ -1333,6 +1339,7 @@ function accountRows(){
     : `<button data-act="sb-connect"><span>Sync Across Devices<span class="sub">Save your data and files online and use them on all your devices</span></span></button>`;
   return (sbUser
     ? `<div class="cap-row"><span style="flex:1;font-weight:600">Studyboard Account<span class="sub">Signed in as ${esc(sbUser.email || "")}${cloud.on ? "" : ", reconnecting…"}</span></span><button class="btn small" data-act="sb-signout">Sign Out</button></div>${sbDiagHtml()}`
+    : sbHeld ? `<div class="cap-row"><span style="flex:1;font-weight:600">Studyboard Account<span class="sub">Signed in as ${esc(sbHeld)}. Can't reach it right now: your work is saved on this device and syncs once you're back online</span></span><button class="btn small" data-act="sb-signout">Sign Out</button></div>`
     : `<button data-act="sb-signin"><span>Sign In or Create Account<span class="sub">A free Studyboard account keeps your data and files in sync</span></span></button>`)
     + (sbCustom() || !SB_HOSTED ? `<button data-act="sb-connect"><span>Custom Server<span class="sub">${esc((sbConfig().url || "").replace(/^https:\/\//, ""))}</span></span></button>` : "");
 }
@@ -1402,9 +1409,10 @@ async function restoreSheet(){
     const b = list[Number(btn.dataset.i)];
     confirmSheet("Restore This Backup?", `Everything here is replaced with the backup from ${new Date(b.at).toLocaleString(undefined, {month:"short", day:"numeric", hour:"numeric", minute:"2-digit"})}. What's here now is saved as a device backup first, and you can undo right after.`, "Restore", () => {
     backupBefore("Before restoring a backup");
-    applyChanges(replaceAllChanges(b.courses || [], b.tasks || [], Array.isArray(b.files) ? b.files : null, Array.isArray(b.notes) ? b.notes : null, Array.isArray(b.decks) ? b.decks : null, Array.isArray(b.events) ? b.events : null), "Backup restored");
-    if (b.avail !== undefined) { try { availRestore(b.avail); } catch(e) {} }
-    restoreSettingsFrom(b.keep);
+    applyReplaceAll(replaceAllChanges(b.courses || [], b.tasks || [], Array.isArray(b.files) ? b.files : null, Array.isArray(b.notes) ? b.notes : null, Array.isArray(b.decks) ? b.decks : null, Array.isArray(b.events) ? b.events : null), "Backup restored", () => {
+      if (b.avail !== undefined) { try { availRestore(b.avail); } catch(e) {} }
+      restoreSettingsFrom(b.keep);
+    });
     });
   }));
 }

@@ -15,7 +15,7 @@ function toggleTask(id, el, extra){
     lastToggle = {at: now, x: ev.clientX, y: ev.clientY};
   }
   const n = clone(t);
-  if (t.status === "done") { n.status = "todo"; n.doneAt = null; if (!MILESTONE(t.type) && n.pct >= 100) n.pct = 0; } else { n.status = "done"; n.doneAt = Date.now(); if (!MILESTONE(t.type)) n.pct = 100; }
+  setTaskStatus(n, t.status === "done" ? "todo" : "done");
   n.order = nextOrder(n.status);
   if (n.status === "done") { celebrate("check", {sound: true}); popDone(el); if (ui.nextShown === id) { nufbAdd("accept", t); ui.nextShown = null; } }
   applyChanges([{kind:"task", id, after:n}], n.status === "done" ? `Completed ${t.title}` : `Moved ${t.title} back to To Do`, n.status === "done" ? extra : undefined, n.status === "done" ? {done: true} : undefined);
@@ -237,7 +237,7 @@ document.addEventListener("click", e => {
     case "note-undo": noteUndoRedo(-1); break;
     case "note-redo": noteUndoRedo(1); break;
     case "note-versions": noteVersionsSheet(id); break;
-    case "note-export": if (noteEditing && !id) saveNoteText(); noteExportSheet(id || ""); break;
+    case "note-export": if (noteEditing) { if (id) noteDraftCommit(); else saveNoteText(); } noteExportSheet(id || ""); break;
     case "note-color": { const n = state.notes[id]; if (!n) break; try { localStorage.setItem(NOTE_COLOR_KEY, el.dataset.color); } catch (err) {} applyChanges([{kind:"note", id, after: Object.assign(noteTyped(n), {color: el.dataset.color})}], ""); break; }
     case "note-archive": noteToArchive(id); break;
     case "note-trash": noteToTrash(id); break;
@@ -299,8 +299,7 @@ document.addEventListener("click", e => {
       confirmSheet("Clear All Data?", `This removes ${plural0(Object.keys(state.courses).length, "course")}, ${plural0(Object.keys(state.tasks).length, "task")}, ${plural0(Object.keys(state.notes).length, "note")}, ${plural0(Object.keys(state.decks || {}).length, "flashcard deck")}, ${plural0(Object.keys(state.files).length, "file")} and ${plural0(Object.keys(state.events || {}).length, "event")}. All of it goes to Recently Deleted for ${TB.KEEP_DAYS} days, you can undo right after, and weekly backups stay available.`, "Clear Everything", () => {
         ui.courseId = null; ui.filter = "all";
         backupBefore("Before clearing all data");
-        applyChanges(replaceAllChanges([], [], [], [], [], []), "All data cleared");
-        try { availRestore(null); } catch(e) {}
+        applyReplaceAll(replaceAllChanges([], [], [], [], [], []), "All data cleared", () => availRestore(null));
       });
       break;
   }
@@ -335,6 +334,8 @@ document.addEventListener("dblclick", e => {
 });
 document.addEventListener("change", e => {
   if (e.target.classList && e.target.classList.contains("note-task")) {
+    // what's typed so far is saved on its own first, so Undo here takes back only the task
+    if (noteEditing === e.target.dataset.id) noteDraftCommit();
     const n = state.notes[e.target.dataset.id];
     const tk = state.tasks[e.target.value];
     if (n) applyChanges([{kind:"note", id: n.id, after: Object.assign(noteTyped(n), {taskId: e.target.value || "", courseId: tk && !n.courseId ? tk.courseId || "" : n.courseId})}], tk ? `Note attached to ${tk.title}` : "Note detached");
@@ -826,8 +827,9 @@ function endDrag(ok){
   const changes = [];
   let order;
   const gNeighbour = (seq[i - 1] && seq[i - 1].dataset.gt) || (seq[i + 1] && seq[i + 1].dataset.gt);
-  if (gNeighbour || (prev && !num(prev)) || (next && !num(next)) || (num(prev) && num(next) && Math.abs(next.order - prev.order) < 1e-6)) {
-    const colTasks = tasksArr().filter(x => x.status === status && x.id !== t.id).sort(boardOrder);
+  // (a column still in due-date order: the numbers are from when each task was made, so the order on screen is written down first)
+  if (gNeighbour || (t.status === status && !boardManual(status)) || (prev && !num(prev)) || (next && !num(next)) || (num(prev) && num(next) && Math.abs(next.order - prev.order) < 1e-6)) {
+    const colTasks = tasksArr().filter(x => x.status === status && x.id !== t.id).sort(boardManual(status) ? boardOrder : autoBoardOrder(status));
     const ids = seq.map(n => n === d.ph ? t.id : n.dataset.id);
     const rest = colTasks.filter(x => !ids.includes(x.id)).map(x => x.id).concat(groupBoardRows(status).filter(r => !ids.includes(r.id)).map(r => r.id)), gOrd = {};
     [...ids, ...rest].forEach((tid, k) => {
@@ -842,10 +844,10 @@ function endDrag(ok){
   else order = 10;
   const n = Object.assign(clone(t), {status, order});
   if (t.status === status) setBoardManual(status, true);
-  if (status === "done" && t.status !== "done") { n.doneAt = Date.now(); n.pct = 100; }
-  if (status !== "done") n.doneAt = null;
-  if (!MILESTONE(t.type) && status !== t.status) { if (status === "todo") n.pct = 0; else if (status === "doing" && n.pct >= 100) n.pct = 90; }
-  const movedCourse = laneCourse !== null && laneCourse !== (t.courseId || "");
+  if (status !== t.status) { setTaskStatus(n, status); if (status === "todo" && !MILESTONE(t.type)) n.pct = 0; }
+  // (a task of an archived or dropped course is shown under No Course: moving it inside that lane keeps its course)
+  const laneFrom = d.el.closest && d.el.closest(".col") && d.el.closest(".col").hasAttribute("data-course") ? d.el.closest(".col").dataset.course : coursesArr().some(c => c.id === t.courseId) ? t.courseId : "";
+  const movedCourse = laneCourse !== null && laneCourse !== laneFrom && laneCourse !== (t.courseId || "");
   if (movedCourse) n.courseId = laneCourse;
   changes.push({kind:"task", id: t.id, after: n});
   const cName = movedCourse ? (courseOf(laneCourse) ? courseLabel(courseOf(laneCourse)) : "No Course") : "";

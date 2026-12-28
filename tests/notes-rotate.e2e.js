@@ -33,6 +33,11 @@ const NOTES = [[30, 20, "Fix companion"], [290, 20, "Remove tint"], [700, 20, "G
     const back = await where();
     ok(Object.keys(up).every(k => up[k].join() === back[k].join()), "turned back upright, nothing has moved");
     ok(await saved() === s0, "and no note's saved position changed");
+    // what may be used with the phone sideways: the lecture Slideshow as well as slides in full screen; anything else asks to turn it back
+    await page.setViewportSize({width: 844, height: 390}); await page.waitForTimeout(300);
+    const seen = html => page.evaluate(([cls, inner]) => { const d = document.createElement("dialog"); d.className = cls; d.innerHTML = inner; document.body.appendChild(d); d.showModal(); d.querySelector("button").focus(); const r = [getComputedStyle(d.querySelector("button")).visibility, /Turn your phone/.test(getComputedStyle(document.documentElement, "::before").content)]; d.close(); d.remove(); return r.join(); }, html);
+    ok(await seen(["rp-show", "<button>Close</button>"]) === "visible,false", "a lecture's Slideshow stays on the screen with the phone sideways");
+    ok(await seen(["", '<div class="sheet pdr-deck"><button>Close</button></div>']) === "visible,false" && await seen(["", '<div class="sheet"><button>Close</button></div>']) === "hidden,true", "as slides do, and another sheet still asks to turn it upright");
     ok(!errs.length, "no page errors " + errs.join(" | "));
     console.log(`notes-rotate.e2e: ${n} checks passed`);
   } finally { await browser.close(); server.close(); }

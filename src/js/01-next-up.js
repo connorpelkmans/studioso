@@ -361,7 +361,8 @@ function askTimeTaken(id){
     const b = e.target.closest("[data-ta]"); if (!b) return;
     bar.hidden = true; clearTimeout(bar._t);
     const m = Number(b.dataset.ta), x = state.tasks[bar.dataset.id]; if (!(m > 0) || !x) return;
-    applyChanges([{kind: "task", id: x.id, after: addWork(clone(x), m, "log")}], `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
+    // the same as Log Time, so it counts toward the day's study time too (92-accuracy.js logTime)
+    SBACC.logTime(x.id, m, "log", `Logged ${lbl(m).replace("+", "")} on ${x.title}`);
   };
   bar._t = setTimeout(() => { bar.hidden = true; }, 12000);
   // any tap elsewhere puts it away, so it never sits over the work under it

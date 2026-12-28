@@ -106,7 +106,7 @@ function stopAlarm(){
 /* Timer */
 function pomoSchedule(){
   clearTimeout(pomoTimer);
-  if (pomo.running) pomoTimer = setTimeout(() => pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }), Math.max(0, pomo.endAt - Date.now()) + 30);
+  if (pomo.running) pomoTimer = setTimeout(() => pomoDue(pomoLate), Math.max(0, pomo.endAt - Date.now()) + 30);
 }
 function pomoStart(){
   audio(); audioIdle(400); alarmLoad();   // switched on with the tap, so the alarm can play later, then off again
@@ -177,24 +177,39 @@ function pomoSkip(){ const next = pomo.mode === "focus" ? ((pomo.cycle + 1) % po
 const POMO_FIN = "studioso:pomo-fin";
 const pomoStored = () => { try { const raw = localStorage.getItem(POMO_LS); return raw ? pomoLoad() : null; } catch(e) { return null; } };
 function pomoAdopt(p){ pomo = p; pomoSchedule(); pomoUI(true); }
-function pomoEnd(missed){
+// missed: it ended while the app was closed or the device slept. quiet: that was hours ago, so there's a note instead of the alarm
+function pomoEnd(missed, quiet){
   if (!pomo.running) return;
   const end = pomo.endAt, go = () => {
     const cur = pomoStored();
     let fin = ""; try { fin = localStorage.getItem(POMO_FIN) || ""; } catch(e) {}
     if (cur && (fin === String(end) || !cur.running || cur.endAt !== end)) { pomoAdopt(cur); return; }
     try { localStorage.setItem(POMO_FIN, String(end)); } catch(e) {}
-    if (pomo.running && pomo.endAt === end) pomoFinish(missed);
+    if (!pomo.running || pomo.endAt !== end) return;
+    if (!quiet) { pomoFinish(missed); return; }
+    if (pomo.mode !== "focus") { pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.mode = "focus"; pomoSave(); pomoUI(true); return; }
+    const m = Math.max(1, Math.round(pomoLen() / 60000) - (Number(pomo.done) || 0));
+    pomoFinish(true, true);
+    // a moment later, so the reminders shown on opening or waking don't write over it
+    setTimeout(() => toast(`Your ${m}-minute focus session from ${pomoWhen(end)} ended while you were away. It's counted.`), 6000);
   };
   try { if (navigator.locks && navigator.locks.request) { navigator.locks.request("studioso-pomo-finish", go).catch(e => console.warn(e)); return; } } catch(e) {}
   go();
+}
+// The timer is up. Noticed right away, it rings. Noticed later (the app was closed, or the laptop or phone slept through the end),
+// the session counts on the day and at the time it ended, with no alarm and no break started late.
+// (Two minutes' allowance: a browser runs the timers of a tab in the background only once a minute)
+function pomoLate(){
+  if (!pomo.running || Date.now() < pomo.endAt) return;
+  const late = Date.now() - pomo.endAt;
+  pomoEnd(late >= 2 * 60000, late >= 3 * 3600000);
 }
 // quiet: a session that ended long ago, counted without the alarm
 function pomoFinish(missed, quiet){
   if (!pomo.running) return;
   // minutes already logged to another task when the session changed task part way (pomoRetask) aren't counted twice
   const cfg = pomoCfg(), done = pomo.mode, fm = done === "focus" ? Math.max(1, Math.round(pomoLen() / 60000) - (Number(pomo.done) || 0)) : 0;
-  // a session that ended while Studyboard was closed counts on the day it ended
+  // a session that ended while Studyboard was closed or the device slept counts on the day it ended
   const endDay = missed && pomo.endAt ? isoDay(pomo.endAt) : todayISO(), endAt = missed && pomo.endAt ? pomo.endAt : 0;
   pomo.running = false; pomo.left = 0; pomo.preset = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer);
   pomoToday();
@@ -239,7 +254,7 @@ function pomoAlarm(done, next, auto, missed){
   const grown = done === "focus" && typeof SBSPROUT !== "undefined" ? SBSPROUT.alarmArt() : "", grownLine = grown ? SBSPROUT.alarmLine() : "";
   ad.innerHTML = `<div class="alarm-card ${done === "focus" ? "is-focus" : "is-break"}">
     <div class="alarm-ring${grown ? " sp-ring" : ""}" aria-hidden="true">${grown || TOMATO}</div>
-    <h2>${missed ? "Your timer finished while Studyboard was closed" : esc(title)}</h2>
+    <h2>${missed ? "Your timer finished while you were away" : esc(title)}</h2>
     <p>${esc(body)}</p>${grownLine ? `<p class="sp-alarm-line">${esc(grownLine)}</p>` : ""}
     <div class="row-actions">${!auto ? `<button class="btn primary" id="alStart">Start ${esc(MODE_LABEL[next])}</button>` : ""}<button class="btn ${auto ? "primary" : ""}" id="alOk">${auto ? "Got It" : "Not Yet"}</button></div>
     ${task || (auto && next !== "focus") ? `<div class="row-actions alarm-more">${task ? `<button class="btn" id="alDone" data-act="toggle" data-id="${esc(task.id)}">Mark “${esc(short)}” Done</button><button class="btn" id="alAgain">Another Session on It</button>` : ""}${auto && next !== "focus" ? `<button class="btn" id="alSkip">Skip Break</button>` : ""}</div>` : ""}
@@ -526,10 +541,10 @@ function pomoDue(then){
   if (!FA || typeof FA.take !== "function") { then(); return; }
   pomoTaking = pomoTakeLock().then(() => { pomoTaking = null; then(); }, () => { pomoTaking = null; then(); });
 }
-setInterval(() => { if (pomo.running) { if (Date.now() >= pomo.endAt) pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }); else pomoUI(false); } }, 500);
+setInterval(() => { if (pomo.running) { if (Date.now() >= pomo.endAt) pomoDue(pomoLate); else pomoUI(false); } }, 500);
 // Another tab or window changed the timer: show the same
 window.addEventListener("storage", e => { if (e.key === POMO_LS && e.newValue) { const p = pomoStored(); if (p) pomoAdopt(p); } });
-document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearInterval(flashT); flashT = null; setTitle(); pomoDue(() => { if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(); }); } });
+document.addEventListener("visibilitychange", () => { if (!document.hidden) { clearInterval(flashT); flashT = null; setTitle(); pomoDue(pomoLate); } });
 // "3:40 PM", "yesterday at 3:40 PM" or "Tue, Nov 24 at 3:40 PM"
 function pomoWhen(ms){
   const d = new Date(ms), day = isoDay(ms), t = d.toLocaleTimeString(undefined, {hour: "numeric", minute: "2-digit"});
@@ -540,16 +555,7 @@ function pomoBoot(){
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (FA && typeof FA.onAction === "function") FA.onAction(() => pomoDue(() => {}));
   pomoDue(() => {
-    if (pomo.running && Date.now() >= pomo.endAt) {
-      if (Date.now() - pomo.endAt < 3 * 3600000) pomoEnd(true);
-      // finished long ago: a focus session still counts (on the day it ended), with a note instead of the alarm
-      else if (pomo.mode === "focus") {
-        const m = Math.max(1, Math.round(pomoLen() / 60000) - (Number(pomo.done) || 0)), at = pomo.endAt;
-        pomoFinish(true, true);
-        // a moment after start-up, so the start-up reminders don't write over it
-        setTimeout(() => toast(`Your ${m}-minute focus session from ${pomoWhen(at)} ended while Studyboard was closed. It's counted.`), 6000);
-      } else { pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.mode = "focus"; pomoSave(); }
-    }
+    if (pomo.running && Date.now() >= pomo.endAt) pomoEnd(true, Date.now() - pomo.endAt >= 3 * 3600000);
     pomoSchedule(); pomoUI(true);
   });
 }
@@ -577,8 +583,9 @@ function pomoAction(act, el){
       // Start on another task while a focus session runs: the time so far goes to the first task (pomoRetask), and a new session starts
       if (prevTask !== el.dataset.id && pomo.mode === "focus" && (pomo.running || pomo.left > 0)) { pomoRetask(el.dataset.id); pomo.running = false; pomo.left = 0; pomo.len = 0; pomo.done = 0; clearTimeout(pomoTimer); pomoSave(); }
       openPomo(el.dataset.id);
-      // A new session starts at the length asked for (or the default for a different task), never from an older paused one
-      { let m = Math.round(Number(el.dataset.mins)); if (!(m >= 5 && m <= 180) && !el.dataset.study && el.dataset.id) m = focusMinsFor(el.dataset.id); const ok = m >= 5 && m <= 180; if (!pomo.running) { if (ok) { pomo.mode = "focus"; pomo.left = 0; pomo.preset = m; pomoSave(); renderPomo(); } else if (prevTask !== el.dataset.id && pomo.mode === "focus") { pomo.left = 0; pomo.preset = 0; pomoSave(); renderPomo(); } } }
+      // A new session starts at the length asked for (or the default for a different task), never from an older paused one, whose
+      // minutes are kept (paused on this same task; another task's were kept above)
+      { let m = Math.round(Number(el.dataset.mins)); if (!(m >= 5 && m <= 180) && !el.dataset.study && el.dataset.id) m = focusMinsFor(el.dataset.id); const ok = m >= 5 && m <= 180; if (!pomo.running) { if (ok) { if (pomo.mode === "focus" && pomo.left > 0) { pomoEarly(pomoElapsedMin(), "reset"); pomo.len = 0; pomo.done = 0; } pomo.mode = "focus"; pomo.left = 0; pomo.preset = m; pomoSave(); renderPomo(); } else if (prevTask !== el.dataset.id && pomo.mode === "focus") { pomo.left = 0; pomo.preset = 0; pomoSave(); renderPomo(); } } }
       if (!pomo.running) pomoStart(); return true;
   }
   return false;

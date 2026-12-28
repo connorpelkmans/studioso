@@ -54,6 +54,7 @@ struct SBWDayItem: Codable, Hashable, Identifiable {
     var color: String?
     var time: String?
     var exam: Bool?
+    var done: Bool?       // ticked on a widget (checkOff); what the app sends is never done
 }
 
 struct SBWDay: Codable, Hashable, Identifiable {
@@ -90,7 +91,8 @@ struct SBWData: Codable, Hashable {
     var dateLabel: String?
     var next: SBWNext?
     var tasks: [SBWTask]
-    var more: Int?
+    var more: Int?        // how many more are on today's list than fit in tasks
+    var moreDone: Int?    // and how many of those are done
     var cards: Int?
     var dayOff: Bool?
     var exam: SBWExam?
@@ -156,6 +158,16 @@ enum SBWStore {
             d.tasks[i].done = true
             d.tasks[i].late = false
             changed = true
+        }
+        // the days ahead too: after midnight, before the app has opened, one of them is today's list
+        if var days = d.days {
+            for i in days.indices {
+                for j in days[i].items.indices where days[i].items[j].id == taskID && days[i].items[j].done != true {
+                    days[i].items[j].done = true
+                    changed = true
+                }
+            }
+            d.days = days
         }
         if d.next?.id == taskID {
             // the next task on the list takes its place until the app works out the plan again

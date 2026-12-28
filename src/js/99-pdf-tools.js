@@ -15,6 +15,7 @@ function pdtDocxBody(blocks){
   }).join("");
 }
 // A PDF's text as paragraphs: lines from the text pieces, paragraphs from the gaps, headings from bigger type
+// (pieces: {str, x, y, fs, w}, y up the page as it's read; w is how wide the piece is)
 function pdtParagraphs(pages){
   const blocks = [];
   pages.forEach((items, pi) => {
@@ -22,8 +23,13 @@ function pdtParagraphs(pages){
     const its = items.filter(it => it.str && it.str.trim());
     const sizes = its.map(it => it.fs).sort((a, b) => a - b), mid = sizes[Math.floor(sizes.length / 2)] || 11;
     const lines = [];
-    its.forEach(it => { const ln = lines.find(l => Math.abs(l.y - it.y) < it.fs * 0.35); if (ln) { ln.items.push(it); ln.fs = Math.max(ln.fs, it.fs); } else lines.push({y: it.y, fs: it.fs, items: [it]}); });
-    lines.sort((a, b) => b.y - a.y).forEach(l => { l.items.sort((a, b) => a.x - b.x); l.t = l.items.map(i => i.str).join(" ").replace(/\s+/g, " ").trim(); l.x = l.items[0].x; });
+    // one line: as high on the page, give or take a small part of the bigger piece's size (the 2 of CO2 sits lower, a footnote's number
+    // higher, and both are smaller)
+    const near = (l, it) => { const big = Math.max(l.fs, it.fs); return Math.abs(l.y - it.y) < big * (Math.min(l.fs, it.fs) < big * 0.8 ? 0.45 : 0.35); };
+    its.forEach(it => { const ln = lines.find(l => near(l, it)); if (ln) { ln.items.push(it); if (it.fs > ln.fs) { ln.fs = it.fs; ln.y = it.y; } } else lines.push({y: it.y, fs: it.fs, items: [it]}); });
+    // a space between two pieces only where there's a gap between them (a bold word before a comma has none)
+    const gapped = (a, b) => !(a.w > 0) || b.x - (a.x + a.w) > Math.min(a.fs, b.fs) * 0.12;
+    lines.sort((a, b) => b.y - a.y).forEach(l => { l.items.sort((a, b) => a.x - b.x); l.t = l.items.map((i, k) => (k && gapped(l.items[k - 1], i) ? " " : "") + i.str).join("").replace(/\s+/g, " ").trim(); l.x = l.items[0].x; });
     let cur = null, prev = null;
     lines.forEach(l => {
       const big = l.fs > mid * 1.25, gap = prev ? prev.y - l.y : 0;
@@ -35,27 +41,34 @@ function pdtParagraphs(pages){
   });
   return blocks.map(b => b.pageBreak ? b : {style: b.style, t: b.t});
 }
-// Word's list numbering (word/numbering.xml): numId -> its levels' format, start and text ("%1.")
+// Word's list numbering (word/numbering.xml): numId -> {abs: the list it belongs to, lv: its levels' format, start and text ("%1."),
+// over: levels it starts again, at which number}
 function pdtNumbering(xml){
   const out = {}; if (!xml) return out;
   const doc = new DOMParser().parseFromString(xml, "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const val = el => el ? (el.getAttributeNS(W, "val") || el.getAttribute("w:val")) : null, at = (el, a) => el.getAttributeNS(W, a) || el.getAttribute("w:" + a);
   const one = (el, name) => [...el.childNodes].find(n => n.nodeType === 1 && n.localName === name) || null;
-  const abs = {};
-  [...doc.getElementsByTagNameNS(W, "abstractNum")].forEach(a => { const lv = abs[at(a, "abstractNumId")] = {};
-    [...a.getElementsByTagNameNS(W, "lvl")].forEach(l => { lv[at(l, "ilvl")] = {fmt: val(one(l, "numFmt")) || "decimal", start: Number(val(one(l, "start"))) || 1, text: val(one(l, "lvlText"))}; }); });
-  [...doc.getElementsByTagNameNS(W, "num")].forEach(n => { const a = val(one(n, "abstractNumId")); if (a != null && abs[a]) out[at(n, "numId")] = abs[a]; });
+  const abs = {}, byStyle = {}, link = {}, startOf = l => { const v = val(one(l, "start")); return v == null || !Number.isFinite(Number(v)) ? 1 : Number(v); };
+  const levels = el => { const lv = {}; [...el.childNodes].filter(n => n.nodeType === 1 && n.localName === "lvl").forEach(l => { lv[at(l, "ilvl")] = {fmt: val(one(l, "numFmt")) || "decimal", start: startOf(l), text: val(one(l, "lvlText")), style: val(one(l, "pStyle")) || ""}; }); return lv; };
+  [...doc.getElementsByTagNameNS(W, "abstractNum")].forEach(a => { const id = at(a, "abstractNumId"); abs[id] = levels(a); if (one(a, "styleLink")) byStyle[val(one(a, "styleLink"))] = id; if (one(a, "numStyleLink")) link[id] = val(one(a, "numStyleLink")); });
+  [...doc.getElementsByTagNameNS(W, "num")].forEach(n => {
+    let a = val(one(n, "abstractNumId")); if (a == null || !abs[a]) return;
+    if (link[a] != null && byStyle[link[a]] != null) a = byStyle[link[a]];   // a list style: its levels are kept with the style's own list
+    const lv = Object.assign({}, abs[a]), over = {};
+    [...n.childNodes].filter(o => o.nodeType === 1 && o.localName === "lvlOverride").forEach(o => { const k = at(o, "ilvl"), st = one(o, "startOverride"); Object.assign(lv, levels(o)); if (st) over[k] = Number(val(st)) || 0; });
+    out[at(n, "numId")] = {abs: a, lv, over};
+  });
   return out;
 }
-// a list number as Word shows it: 3, c, C, iii or III
+// a list number as Word shows it: 3, c, C, iii or III (after z comes aa, then bb)
 function pdtNumFmt(n, fmt){
-  if (/letter/i.test(fmt)) { let s = ""; for (let k = n; k > 0; k = Math.floor((k - 1) / 26)) s = String.fromCharCode(97 + (k - 1) % 26) + s; return fmt === "upperLetter" ? s.toUpperCase() : s; }
+  if (/letter/i.test(fmt)) { const s = n > 0 ? String.fromCharCode(97 + (n - 1) % 26).repeat(Math.min(30, Math.ceil(n / 26))) : ""; return fmt === "upperLetter" ? s.toUpperCase() : s; }
   if (/roman/i.test(fmt)) { let s = "", k = n; [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]].forEach(([v, r]) => { while (k >= v) { s += r; k -= v; } }); return fmt === "upperRoman" ? s.toUpperCase() : s; }
   return String(n);
 }
 // Word to PDF: the parts of a .docx we lay out (paragraphs with runs, list items with their numbers, tables, pictures, page breaks).
 // Content controls (w:sdt: cover pages, tables of contents, template fields) and simple fields are read through.
-function pdtReadDocx(xml, rels, numXml){
+function pdtReadDocx(xml, rels, numXml, styXml){
   const doc = new DOMParser().parseFromString(xml, "application/xml"), W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   const WRAP = /^(sdt|sdtContent|customXml)$/;
   // an element's children, looking through content controls
@@ -64,22 +77,37 @@ function pdtReadDocx(xml, rels, numXml){
   const kid = (el, name) => kids(el, name)[0] || null;
   const val = el => el ? (el.getAttributeNS(W, "val") || el.getAttribute("w:val")) : null;
   const on = el => !!el && !/^(0|false|off)$/i.test(val(el) || "true");
-  const NUM = pdtNumbering(numXml), count = {};
+  const NUM = pdtNumbering(numXml), count = {}, begun = new Set();
+  // a paragraph style's own list (List Bullet, List Number…), or the one of the style it's based on
+  const STY = {}; if (styXml) [...new DOMParser().parseFromString(styXml, "application/xml").getElementsByTagNameNS(W, "style")].forEach(st => { const id = st.getAttributeNS(W, "styleId") || st.getAttribute("w:styleId"), ppr = kid(st, "pPr"), np = ppr && kid(ppr, "numPr"); if (id) STY[id] = {id: np ? val(kid(np, "numId")) : null, lvl: np ? val(kid(np, "ilvl")) : null, on: val(kid(st, "basedOn"))}; });
+  function styleNum(style){
+    let id = null, lvl = null; const seen = new Set();
+    for (let k = style; k && STY[k] && !seen.has(k); k = STY[k].on) { seen.add(k); if (lvl == null) lvl = STY[k].lvl; if (id == null) id = STY[k].id; if (id != null) break; }
+    if (id != null && lvl == null && NUM[id]) lvl = Object.keys(NUM[id].lv).find(k => seen.has(NUM[id].lv[k].style)) || null;
+    return {id, lvl};
+  }
+  // the list a paragraph is in: its own, else its style's ({id: null} for none; list 0 is "taken out of the list")
+  function listOf(numPr, style){
+    const own = numPr ? {id: val(kid(numPr, "numId")), lvl: val(kid(numPr, "ilvl"))} : {id: null, lvl: null}, st = own.id == null ? styleNum(style) : {id: null, lvl: null};
+    const id = own.id == null ? st.id : own.id; return {id: id === "0" ? null : id, lvl: Math.max(0, Math.min(8, Number(own.lvl == null ? st.lvl : own.lvl) || 0))};
+  }
   // "1.", "a)", "ii." or a bullet, counting each list in document order (a level restarts under a new item above it)
-  function label(numPr){
-    const id = val(kid(numPr, "numId")), lvl = Math.max(0, Math.min(8, Number(val(kid(numPr, "ilvl"))) || 0)), def = NUM[id];
-    if (!def || id === "0") return {lvl, label: ""};
-    const c = count[id] = count[id] || [];
-    for (let k = 0; k < lvl; k++) if (c[k] == null) c[k] = (def[k] || {}).start || 1;
-    c[lvl] = c[lvl] == null ? (def[lvl] || {}).start || 1 : c[lvl] + 1; c.length = lvl + 1;
+  // (two lists made from the same one carry on from each other, unless one says it starts again)
+  function label(id, lvl){
+    const N = NUM[id]; if (!N) return {lvl, label: ""};
+    const def = N.lv, c = count[N.abs] = count[N.abs] || [];
+    if (!begun.has(id)) { begun.add(id); Object.keys(N.over).forEach(k => { if (c.length > Number(k)) c.length = Number(k); def[k] = Object.assign({}, def[k] || {fmt: "decimal", text: `%${Number(k) + 1}.`}, {start: N.over[k]}); }); }
+    const first = k => def[k] && def[k].start != null ? def[k].start : 1;
+    for (let k = 0; k < lvl; k++) if (c[k] == null) c[k] = first(k);
+    c[lvl] = c[lvl] == null ? first(lvl) : c[lvl] + 1; c.length = lvl + 1;
     const L0 = def[lvl] || {fmt: "decimal", text: `%${lvl + 1}.`};
     if (L0.fmt === "bullet" || L0.fmt === "none") return {lvl, label: L0.fmt === "none" ? " " : ""};
     const t = String(L0.text == null ? `%${lvl + 1}.` : L0.text).replace(/%(\d)/g, (m, d) => { const k = Number(d) - 1; return c[k] == null ? "" : pdtNumFmt(c[k], (def[k] || {}).fmt || "decimal"); });
     return {lvl, label: t};
   }
   function para(p){
-    const ppr = kid(p, "pPr"), style = ppr && val(kid(ppr, "pStyle")) || "", numPr = ppr && kid(ppr, "numPr"), list = !!numPr, jc = ppr && val(kid(ppr, "jc")) || "";
-    const nb = numPr ? label(numPr) : {lvl: 0, label: ""};
+    const ppr = kid(p, "pPr"), style = ppr && val(kid(ppr, "pStyle")) || "", lt = listOf(ppr && kid(ppr, "numPr"), style), list = lt.id != null, jc = ppr && val(kid(ppr, "jc")) || "";
+    const nb = list ? label(lt.id, lt.lvl) : {lvl: 0, label: ""};
     const runs = []; let pageBreak = false; const pics = [];
     const walk = node => { [...node.childNodes].forEach(n => { if (n.nodeType !== 1) return;
       if (n.localName === "r") {
@@ -240,7 +268,9 @@ function reviewMemoryStore(){
         if (!pages.length) { say(`Those pages aren't in this PDF. It has ${doc.numPages} page${doc.numPages === 1 ? "" : "s"}.`); try { doc.destroy(); } catch (e) {} return; }
         if (to === "docx") {
           const texts = [];
-          for (const n of pages) { say(`<span class="ai-spin" aria-hidden="true"></span> Reading page ${n}…`); const tc = await (await doc.getPage(n)).getTextContent(); texts.push(tc.items.filter(it => typeof it.str === "string").map(it => ({str: it.str, x: it.transform[4], y: it.transform[5], fs: Math.hypot(it.transform[2], it.transform[3]) || 11}))); }
+          for (const n of pages) { say(`<span class="ai-spin" aria-hidden="true"></span> Reading page ${n}…`); const pg = await doc.getPage(n), vp = pg.getViewport({scale: 1}), tc = await pg.getTextContent();
+            // (where each piece is on the page as it's read: a page can be stored turned)
+            texts.push(tc.items.filter(it => typeof it.str === "string").map(it => { const [x, y] = vp.convertToViewportPoint(it.transform[4], it.transform[5]); return {str: it.str, x, y: -y, w: it.width || 0, fs: Math.hypot(it.transform[2], it.transform[3]) || 11}; })); }
           const blocks = pdtParagraphs(texts);
           if (!blocks.some(b => b.t)) { say("This PDF has no text to put in a Word file. For a scan, use Recognize Text in the reader first."); return; }
           const zip = docxOf(blocks); await deliverAny(zip, base + ".docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"); say(`Made ${esc(base)}.docx`);
@@ -301,9 +331,16 @@ function reviewMemoryStore(){
       const out = []; let line = {toks: [], w: 0, h: 0};
       for (const tk of pdtTokens(runs)) {
         if (tk.br) { out.push(line); line = {toks: [], w: 0, h: base * 1.25}; continue; }
-        const font = await fontFor(tk), size = tk.sz || base, t = clean(tk.t), tw = font.widthOfTextAtSize(t, size);
-        if (line.w + tw > w && line.toks.length && t.trim()) { out.push(line); line = {toks: [], w: 0, h: 0}; if (!t.trim()) continue; }
-        line.toks.push({t, font, size, color: rgb(tk.col), w: tw}); line.w += tw; line.h = Math.max(line.h, size * 1.25);
+        const font = await fontFor(tk), size = tk.sz || base, wide = t => font.widthOfTextAtSize(t, size); let t = clean(tk.t), tw = wide(t);
+        const put = (t, tw) => { line.toks.push({t, font, size, color: rgb(tk.col), w: tw}); line.w += tw; line.h = Math.max(line.h, size * 1.25); };
+        if (line.w + tw > w && line.toks.length && t.trim()) { out.push(line); line = {toks: [], w: 0, h: 0}; }
+        // a word longer than the line (a web address) goes on over as many lines as it needs
+        while (tw > w && t.trim()) {
+          const cs = [...t]; let n = 1; while (n < cs.length && wide(cs.slice(0, n + 1).join("")) <= w) n++;
+          if (n >= cs.length) break;
+          const a = cs.slice(0, n).join(""); put(a, wide(a)); out.push(line); line = {toks: [], w: 0, h: 0}; t = cs.slice(n).join(""); tw = wide(t);
+        }
+        put(t, tw);
       }
       if (line.toks.length || !out.length) out.push(line);
       out.forEach(l => { if (!l.h) l.h = base * 1.25; });
@@ -311,11 +348,19 @@ function reviewMemoryStore(){
     }
     return {lines, fontFor, clean, rgb, f};
   }
+  // an Office file part's relationships (id -> {t: the part it points to, type}), with "../" and "/" paths worked out
+  const relsOf = (files, p) => {
+    const out = {}, f = files[p.replace(/([^/]+)$/, "_rels/$1.rels")]; if (!f) return out;
+    const resolve = t => { const parts = p.split("/").slice(0, -1); t.split("/").forEach(s => { if (s === "..") parts.pop(); else if (s && s !== ".") parts.push(s); }); return parts.join("/"); };
+    (new TextDecoder().decode(f).match(/<(?:\w+:)?Relationship\b[^>]*>/g) || []).forEach(m => { const a = k => ((new RegExp("\\s" + k + "\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)')").exec(m) || []).slice(1).find(v => v != null) || "").replace(/&amp;/g, "&"), t = a("Target"); out[a("Id")] = {t: /^\//.test(t) ? t.slice(1) : resolve(t), type: a("Type")}; });
+    return out;
+  };
+  const some = (n, one, many) => n ? `${n} ${n === 1 ? one : many}` : "";
   async function docxToPdf(L, bytes){
-    const files = await unzipBytes(bytes, n => n === "word/document.xml" || n === "word/_rels/document.xml.rels" || n === "word/numbering.xml" || /^word\/media\//.test(n), {max: 40e6});
+    const files = await unzipBytes(bytes, n => n === "word/document.xml" || n === "word/_rels/document.xml.rels" || n === "word/numbering.xml" || n === "word/styles.xml" || /^(word\/)?media\//.test(n), {max: 40e6});
     const dec = new TextDecoder(), xml = files["word/document.xml"]; if (!xml) throw new Error("That isn't a Word document Studyboard can read.");
-    const rels = {}; if (files["word/_rels/document.xml.rels"]) dec.decode(files["word/_rels/document.xml.rels"]).replace(/<Relationship [^>]*Id="([^"]+)"[^>]*Target="([^"]+)"/g, (m, id, t) => { rels[id] = "word/" + t.replace(/^\.?\//, ""); });
-    const blocks = pdtReadDocx(dec.decode(xml), rels, files["word/numbering.xml"] ? dec.decode(files["word/numbering.xml"]) : ""), doc = await L.PDFDocument.create(), K = await layoutKit(L, doc);
+    const rels = {}, text = p => files[p] ? dec.decode(files[p]) : ""; Object.entries(relsOf(files, "word/document.xml")).forEach(([id, r]) => { rels[id] = r.t; });
+    const blocks = pdtReadDocx(dec.decode(xml), rels, text("word/numbering.xml"), text("word/styles.xml")), doc = await L.PDFDocument.create(), K = await layoutKit(L, doc);
     const PW = 612, PH = 792, M = 72, CW = PW - M * 2; let page = doc.addPage([PW, PH]), y = PH - M, skipped = 0;
     const newPage = () => { page = doc.addPage([PW, PH]); y = PH - M; };
     const sizes = {Title: 26, Heading1: 18, Heading2: 15, Heading3: 13};
@@ -330,6 +375,12 @@ function reviewMemoryStore(){
       }
       return ls.reduce((s0, l) => s0 + l.h, 0);
     }
+    // a picture, no bigger than this (null for one that can't be drawn, which is counted)
+    async function picOf(pic, maxW, maxH){
+      const data = files[pic.src]; let img = null; if (data && /\.(png|jpe?g)$/i.test(pic.src)) try { img = /\.png$/i.test(pic.src) ? await doc.embedPng(data) : await doc.embedJpg(data); } catch (e) {}
+      if (!img) { skipped++; return null; }
+      const w0 = pic.w || img.width * 0.75, h0 = pic.h || img.height * 0.75, k = Math.min(1, maxW / w0, maxH / h0); return {img, w: w0 * k, h: h0 * k};
+    }
     for (const b of blocks) {
       if (b.k === "p") {
         // the paragraph's words in parts between its page breaks: each break starts a new page where it is in the text
@@ -340,40 +391,40 @@ function reviewMemoryStore(){
           const part = Object.assign({}, b, {runs: segs[si], list: b.list && !si});
           if (part.runs.some(r => r.t.trim()) || (segs.length === 1 && !b.pics.length)) { await drawPara(part, M + ind, CW - ind, 11); y -= sizes[b.style] ? 6 : 4; }
         }
-        for (const pic of b.pics) {
-          const data = files[pic.src]; if (!data || !/\.(png|jpe?g)$/i.test(pic.src)) { skipped++; continue; }
-          const img = /\.png$/i.test(pic.src) ? await doc.embedPng(data) : await doc.embedJpg(data), w0 = pic.w || img.width * 0.75, h0 = pic.h || img.height * 0.75, k = Math.min(1, CW / w0, (PH - M * 2) / h0);
-          if (y - h0 * k < M) newPage(); y -= h0 * k; page.drawImage(img, {x: M, y, width: w0 * k, height: h0 * k}); y -= 6;
-        }
+        for (const pic of b.pics) { const im = await picOf(pic, CW, PH - M * 2); if (!im) continue; if (y - im.h < M) newPage(); y -= im.h; page.drawImage(im.img, {x: M, y, width: im.w, height: im.h}); y -= 6; }
         if (tail) newPage();
       } else if (b.k === "table") {
-        // a table: equal columns with borders, each row as tall as its tallest cell
+        // a table: equal columns with borders, each row as tall as its tallest cell (a cell's lines and pictures, one under the other)
         for (const row of b.rows) {
-          const cols = Math.max(1, row.length), cw = CW / cols; let h = 0; const cells = [];
-          for (const cell of row) { let ch = 0; const ls = []; for (const p of cell) { const l = await K.lines(p.runs, cw - 8, 10); ls.push(...l); ch += l.reduce((s0, x) => s0 + x.h, 0); } cells.push(ls); h = Math.max(h, ch + 8); }
-          if (y - h < M) newPage();
-          cells.forEach((ls, k) => { const x0 = M + k * cw; page.drawRectangle({x: x0, y: y - h, width: cw, height: h, borderColor: L.rgb(0.6, 0.6, 0.6), borderWidth: 0.6}); let yy = y - 4; ls.forEach(l => { yy -= l.h; let lx = x0 + 4; l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: yy + l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; }); }); });
-          y -= h;
+          const cols = Math.max(1, row.length), cw = CW / cols, full = PH - M * 2, cells = [];
+          for (const cell of row) { const ls = []; for (const p of cell) { const runs = p.list ? [{t: "  ".repeat(Math.min(4, p.lvl || 0)) + (p.label || "•") + "  "}].concat(p.runs) : p.runs; if (!p.pics.length || runs.some(r => r.t.trim())) ls.push(...await K.lines(runs, cw - 8, 10)); for (const pic of p.pics) { const im = await picOf(pic, cw - 8, full - 8); if (im) ls.push(Object.assign({toks: []}, im)); } } cells.push(ls); }
+          const tall = ls => ls.reduce((s0, l) => s0 + l.h, 0) + 8, h = Math.max(...cells.map(tall), 8);
+          // a row that doesn't fit goes on the next page; one taller than a page (Cornell notes, a lab report) goes on over as many as it needs
+          if (y - h < M && (h <= full || y - M < 60)) newPage();
+          do {
+            const part = cells.map(ls => { let n = 0, u = 8; while (n < ls.length && (u + ls[n].h <= y - M || (!n && y >= PH - M))) u += ls[n++].h; return ls.splice(0, n); }), ph = Math.max(...part.map(tall), 8);
+            if (part.every(ls => !ls.length) && cells.some(ls => ls.length)) { newPage(); continue; }
+            part.forEach((ls, k) => { const x0 = M + k * cw; page.drawRectangle({x: x0, y: y - ph, width: cw, height: ph, borderColor: L.rgb(0.6, 0.6, 0.6), borderWidth: 0.6}); let yy = y - 4; ls.forEach(l => { yy -= l.h; if (l.img) { page.drawImage(l.img, {x: x0 + 4, y: yy, width: l.w, height: l.h}); return; } let lx = x0 + 4; l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: yy + l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; }); }); });
+            y -= ph; if (cells.some(ls => ls.length)) newPage();
+          } while (cells.some(ls => ls.length));
         }
         y -= 8;
       }
     }
     pdeStamp(doc);
-    return {bytes: await doc.save(), pages: doc.getPageCount(), note: skipped ? `${skipped} picture${skipped === 1 ? " wasn't a PNG or JPEG, so it was" : "s weren't PNG or JPEG, so they were"} left out` : ""};
+    return {bytes: await doc.save(), pages: doc.getPageCount(), note: skipped ? `${skipped} picture${skipped === 1 ? " isn't a PNG or JPEG this can read, so it was" : "s aren't PNG or JPEG this can read, so they were"} left out` : ""};
   }
   async function pptxToPdf(L, bytes){
-    const files = await unzipBytes(bytes, n => /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|(slides|slideLayouts|slideMasters)\/(_rels\/)?(slide|slideLayout|slideMaster)\d+\.xml(\.rels)?|theme\/theme\d+\.xml|media\/.+)$/.test(n), {max: 40e6});
+    const files = await unzipBytes(bytes, n => /^ppt\/(presentation\.xml|_rels\/presentation\.xml\.rels|(slides|slideLayouts|slideMasters)\/(_rels\/)?(slide|slideLayout|slideMaster)\d+\.xml(\.rels)?|theme\/theme\d+\.xml|diagrams\/drawing\d+\.xml|media\/.+)$/.test(n), {max: 40e6});
     const dec = new TextDecoder(), pres = files["ppt/presentation.xml"] ? dec.decode(files["ppt/presentation.xml"]) : ""; if (!pres) throw new Error("That isn't a PowerPoint file Studyboard can read.");
     const sz = /<p:sldSz[^>]*cx="(\d+)"[^>]*cy="(\d+)"/.exec(pres), PW = sz ? Number(sz[1]) / 12700 : 720, PH = sz ? Number(sz[2]) / 12700 : 540;
-    // a part's relationships (id -> {t: the part it points to, type}), with "../" paths worked out
-    const resolve = (base, t) => { const parts = base.split("/").slice(0, -1); String(t).split("/").forEach(s => { if (s === "..") parts.pop(); else if (s && s !== ".") parts.push(s); }); return parts.join("/"); };
-    const relsAt = p => { const out = {}, f = files[p.replace(/([^/]+)$/, "_rels/$1.rels")]; if (f) dec.decode(f).replace(/<Relationship\b[^>]*>/g, m => { const a = k => (new RegExp("\\b" + k + '="([^"]*)"').exec(m) || [])[1] || ""; out[a("Id")] = {t: /^\//.test(a("Target")) ? a("Target").slice(1) : resolve(p, a("Target")), type: a("Type")}; }); return out; };
+    const relsAt = p => relsOf(files, p);
     const xmlOf = {}, parse = p => p && files[p] ? (xmlOf[p] = xmlOf[p] || new DOMParser().parseFromString(dec.decode(files[p]), "application/xml")) : null;
     const relOfType = (p, re) => { const r = Object.values(relsAt(p)).find(x => re.test(x.type)); return r ? r.t : ""; };
     const prels = relsAt("ppt/presentation.xml");
     const order = [...pres.matchAll(/<p:sldId [^>]*r:id="([^"]+)"/g)].map(m => prels[m[1]] && prels[m[1]].t).filter(Boolean);
     const kids = (el, name) => el ? [...el.children].filter(n => n.localName === name) : [], kid = (el, name) => kids(el, name)[0] || null;
-    const doc = await L.PDFDocument.create(), K = await layoutKit(L, doc); let skipped = 0;
+    const doc = await L.PDFDocument.create(), K = await layoutKit(L, doc); let skipped = 0, charts = 0; const cut = new Set();
     for (const sp of order) {
       const sx = parse(sp); if (!sx) continue;
       const page = doc.addPage([PW, PH]);
@@ -393,7 +444,12 @@ function reviewMemoryStore(){
         if (c) page.drawRectangle({x: 0, y: 0, width: PW, height: PH, color: K.rgb(c)});
         break;
       }
-      const box = el => { const off = el.getElementsByTagNameNS("*", "off")[0], ext = el.getElementsByTagNameNS("*", "ext")[0]; return off && ext ? {x: Number(off.getAttribute("x")) / 12700, y: Number(off.getAttribute("y")) / 12700, w: Number(ext.getAttribute("cx")) / 12700, h: Number(ext.getAttribute("cy")) / 12700} : null; };
+      // where something is, in points: its own a:xfrm (PowerPoint also writes other things called ext, in the lists after a shape's name)
+      const xfOf = el => kid(kid(el, "spPr") || kid(el, "grpSpPr"), "xfrm") || kid(el, "xfrm"), pair = (x, n, a, b) => { const e = x && kid(x, n); return e ? [Number(e.getAttribute(a)) / 12700, Number(e.getAttribute(b)) / 12700] : null; };
+      const box = el => { const x = xfOf(el), off = pair(x, "off", "x", "y"), ext = pair(x, "ext", "cx", "cy"); return off && ext ? {x: off[0], y: off[1], w: ext[0], h: ext[1]} : null; };
+      // inside a group, places are in the group's own units: T turns them into the slide's (x * sx + dx, y * sy + dy)
+      const placed = (b, T) => b && T ? {x: b.x * T.sx + T.dx, y: b.y * T.sy + T.dy, w: b.w * T.sx, h: b.h * T.sy} : b;
+      const inGroup = (el, T) => { const x = xfOf(el), b = placed(box(el), T), co = pair(x, "chOff", "x", "y"), ce = pair(x, "chExt", "cx", "cy"); if (!b || !co || !ce) return T; const sx = ce[0] > 0 && b.w > 0 ? b.w / ce[0] : T ? T.sx : 1, sy = ce[1] > 0 && b.h > 0 ? b.h / ce[1] : T ? T.sy : 1; return {sx, sy, dx: b.x - co[0] * sx, dy: b.y - co[1] * sy}; };
       const phOf = el => { const nv = kid(el, "nvSpPr"), nvPr = nv && kid(nv, "nvPr"); return nvPr ? kid(nvPr, "ph") : null; };
       // the layout's (then the master's) placeholder this one takes its place and look from: the same idx, else the same type
       const phType = ph => { const t = ph.getAttribute("type") || "body"; return /title/i.test(t) ? "title" : t === "subTitle" ? "body" : t; };
@@ -401,18 +457,63 @@ function reviewMemoryStore(){
       const txStyle = ph => { const ts = mas && mas.getElementsByTagNameNS("*", "txStyles")[0]; return ts ? kid(ts, !ph ? "otherStyle" : phType(ph) === "title" ? "titleStyle" : "bodyStyle") : null; };
       const lvl1 = el => { const tb = el && kid(el, "txBody"), ls = tb && kid(tb, "lstStyle"); return ls ? kid(ls, "lvl1pPr") : null; };
       // drawing one shape tree: filled rectangles and ovals, pictures and text; a master or layout draws only its own shapes, not its placeholders
-      async function drawTree(tr, rmap, own){
-        for (const el of tr ? [...tr.children] : []) {
+      // a paragraph's words in order: its runs, fields (a date, the slide's number) and line breaks
+      const runsOf = (p, dCol) => {
+        const one = r => { const pr = kid(r, "rPr"), t = r.getElementsByTagNameNS("*", "t")[0]; return {t: t ? t.textContent : "", b: pr && pr.getAttribute("b") === "1", i: pr && pr.getAttribute("i") === "1", sz: pr && pr.getAttribute("sz") ? Number(pr.getAttribute("sz")) / 100 : 0, col: (pr && colorIn(kid(pr, "solidFill"))) || dCol}; };
+        const walk = el => [...el.children].flatMap(n => n.localName === "br" ? [{t: "\n", col: dCol}] : n.localName === "r" || n.localName === "fld" ? [one(n)] : n.localName === "AlternateContent" ? (n.children[0] ? walk(n.children[0]) : []) : /^(pPr|rPr|endParaRPr)$/.test(n.localName) ? [] : walk(n));
+        return walk(p);
+      };
+      // paragraphs one under another from the top of a box, w wide: [{l, al, gap}] and how tall they are, at k times their size
+      async function setText(ps, w, k){
+        const out = []; let h = 0; const gap = g => { h += g; out.push({gap: g}); };
+        for (const p of ps) {
+          if (!p.runs.some(r => r.t.trim())) { gap(8 * k); continue; }
+          for (const l of await K.lines(k === 1 ? p.runs : p.runs.map(r => Object.assign({}, r, {sz: (r.sz || p.base) * k})), w, p.base * k)) { h += l.h; out.push({l, al: p.al}); }
+          gap(4 * k);
+        }
+        return {out, h};
+      }
+      // drawn down from top; a line that would go below floor (the slide's edge) is left out, and the slide's number is said at the end
+      const putText = (set, x, w, top, floor) => { let y = top; set.out.forEach(o => { if (o.gap != null) { y -= o.gap; return; } y -= o.l.h; if (y < floor) { cut.add(doc.getPageCount()); return; } let lx = x + (o.al === "ctr" ? (w - o.l.w) / 2 : o.al === "r" ? w - o.l.w : 0); o.l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: y + o.l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; }); }); };
+      // the text at its size, or smaller when it doesn't fit in the room there is
+      async function fitText(ps, w, room, k){ let set = await setText(ps, w, k); for (let n = 0; set.h > room && n < 14; n++) { k *= 0.92; set = await setText(ps, w, k); } return set; }
+      // a table: its columns and rows as wide and tall as the slide says, rows taller where their words need it
+      async function drawTable(tbl, b){
+        const grid = kids(kid(tbl, "tblGrid"), "gridCol").map(c => Number(c.getAttribute("w")) / 12700), rows = kids(tbl, "tr"), n = Math.max(grid.length, 1, ...rows.map(r => kids(r, "tc").length));
+        const sum = grid.reduce((a, c) => a + c, 0), ws = grid.length === n && sum > 0 ? grid.map(c => c * b.w / sum) : Array.from({length: n}, () => b.w / n);
+        const room = Math.max(b.h, PH - b.y - 10); let k = 1, set = null;
+        for (let t = 0; t < 14; t++, k *= 0.92) {
+          set = []; let h = 0;
+          for (const r of rows) { const cells = []; let i = 0, rh = (Number(r.getAttribute("h")) || 0) / 12700 * (t ? k : 1); for (const c of kids(r, "tc")) { const span = Math.max(1, Number(c.getAttribute("gridSpan")) || 1), at = i++, off = /^(1|true)$/.test(c.getAttribute("hMerge") || ""), under = /^(1|true)$/.test(c.getAttribute("vMerge") || ""); if (off) continue; const w = ws.slice(at, at + span).reduce((a, v) => a + v, 0), pr = kid(c, "tcPr"), ps = kids(kid(c, "txBody"), "p").map(p => ({runs: runsOf(p, ""), base: 18, al: (kid(p, "pPr") && kid(p, "pPr").getAttribute("algn")) || ""})), tx = await setText(ps, Math.max(8, w - 10), k); cells.push({x: ws.slice(0, at).reduce((a, v) => a + v, 0), w, tx, under, fill: pr ? fillOf(pr) : ""}); if (Number(c.getAttribute("rowSpan")) > 1) continue; rh = Math.max(rh, tx.h + 6); } set.push({cells, h: rh}); h += rh; }
+          if (h <= room) break;
+        }
+        let y = PH - b.y;
+        for (const r of set) { r.cells.forEach(c => { const o = {x: b.x + c.x, y: y - r.h, width: c.w, height: r.h}; if (c.fill) page.drawRectangle(Object.assign({color: K.rgb(c.fill)}, o)); if (!c.under) page.drawRectangle(Object.assign({borderColor: L.rgb(0.6, 0.6, 0.6), borderWidth: 0.6}, o)); }); r.cells.forEach(c => putText(c.tx, b.x + c.x + 5, c.w - 10, y - 3, 2)); y -= r.h; }
+      }
+      // (a newer kind of thing comes with a plainer stand-in for apps that don't know it: the first of them we can draw)
+      const plain = tr => [...tr.children].flatMap(el => { if (el.localName !== "AlternateContent") return [el]; const w = [...el.children].map(c => [...c.children]).find(c => c.some(e => /^(sp|pic|grpSp)$/.test(e.localName) || e.getElementsByTagNameNS("*", "tbl")[0])); if (!w) charts++; return w || []; });
+      async function drawTree(tr, rmap, own, T){
+        for (const el of tr ? plain(tr) : []) {
+          if (el.localName === "grpSp") { await drawTree(el, rmap, own, inGroup(el, T)); continue; }
+          if (el.localName === "graphicFrame") {
+            const b = placed(box(el), T), tbl = el.getElementsByTagNameNS("*", "tbl")[0], ids = el.getElementsByTagNameNS("*", "relIds")[0]; if (!b) { charts++; continue; }
+            if (tbl) { await drawTable(tbl, b); continue; }
+            // SmartArt: PowerPoint keeps a drawing of it beside its data (diagrams/data3.xml, diagrams/drawing3.xml)
+            const dm = ids && rmap[ids.getAttribute("r:dm") || ids.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "dm")], art = dm && treeOf(parse(dm.replace(/data(\d+)\.xml$/, "drawing$1.xml")));
+            if (art) await drawTree(art, {}, true, {sx: 1, sy: 1, dx: b.x, dy: b.y}); else charts++;
+            continue;
+          }
           if (el.localName === "pic") {
-            const blip = el.getElementsByTagNameNS("*", "blip")[0], id = blip && (blip.getAttribute("r:embed") || blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed")), b = box(el), src = id && rmap[id], data = src && files[src];
-            if (!data || !b || !/\.(png|jpe?g)$/i.test(src)) { skipped++; continue; }
-            const img = /\.png$/i.test(src) ? await doc.embedPng(data) : await doc.embedJpg(data); page.drawImage(img, {x: b.x, y: PH - b.y - b.h, width: b.w, height: b.h}); continue;
+            const blip = el.getElementsByTagNameNS("*", "blip")[0], id = blip && (blip.getAttribute("r:embed") || blip.getAttributeNS("http://schemas.openxmlformats.org/officeDocument/2006/relationships", "embed")), b = placed(box(el), T), src = id && rmap[id], data = src && files[src]; let img = null;
+            if (data && b && /\.(png|jpe?g)$/i.test(src)) try { img = /\.png$/i.test(src) ? await doc.embedPng(data) : await doc.embedJpg(data); } catch (e) {}
+            if (!img) { skipped++; continue; }
+            page.drawImage(img, {x: b.x, y: PH - b.y - b.h, width: b.w, height: b.h}); continue;
           }
           if (el.localName !== "sp") continue;
           const ph = phOf(el); if (ph && !own) continue;
           const up = ph ? [phIn(lay, ph), phIn(mas, ph)].filter(Boolean) : [];
           const spPr = kid(el, "spPr"), geo = spPr && kid(spPr, "prstGeom"), prst = geo ? geo.getAttribute("prst") : spPr && kid(spPr, "custGeom") ? "cust" : "rect";
-          const b = box(el) || up.map(box).find(Boolean) || (ph && phType(ph) === "title" ? {x: PW * 0.06, y: PH * 0.06, w: PW * 0.88, h: PH * 0.16} : ph ? {x: PW * 0.06, y: PH * 0.26, w: PW * 0.88, h: PH * 0.68} : null);
+          const b = placed(box(el), T) || up.map(box).find(Boolean) || (ph && phType(ph) === "title" ? {x: PW * 0.06, y: PH * 0.06, w: PW * 0.88, h: PH * 0.16} : ph ? {x: PW * 0.06, y: PH * 0.26, w: PW * 0.88, h: PH * 0.68} : null);
           // a filled box or oval (the colored boxes and bars of a slide), with its outline
           const fill = fillOf(spPr, kid(el, "style")), ln = spPr && kid(spPr, "ln"), lc = ln && !kid(ln, "noFill") ? colorIn(kid(ln, "solidFill")) : "", lw = ln && Number(ln.getAttribute("w")) ? Number(ln.getAttribute("w")) / 12700 : 0.75;
           if (b && (fill || lc) && /^(rect|roundRect|snip1Rect|snip2SameRect|round1Rect|round2SameRect|flowChartProcess|flowChartAlternateProcess|ellipse|flowChartConnector)$/.test(prst)) {
@@ -426,19 +527,13 @@ function reviewMemoryStore(){
           const algnOf = p => { const pp = kid(p, "pPr"); return (pp && pp.getAttribute("algn")) || (chain.find(x => x.getAttribute("algn")) || {getAttribute: () => ""}).getAttribute("algn") || ""; };
           const defR = chain.map(x => kid(x, "defRPr")).filter(Boolean), dSz = (defR.find(x => x.getAttribute("sz")) || {getAttribute: () => 0}).getAttribute("sz"), dCol = defR.map(x => colorIn(kid(x, "solidFill"))).find(Boolean) || "";
           const isTitle = ph && phType(ph) === "title", base = Number(dSz) ? Number(dSz) / 100 : isTitle ? 32 : 18;
-          let yy = PH - b.y - 4;
-          for (const p of kids(tx, "p")) {
-            const runs = [...p.getElementsByTagNameNS("*", "r")].map(r => { const pr = r.getElementsByTagNameNS("*", "rPr")[0], t = r.getElementsByTagNameNS("*", "t")[0]; return {t: t ? t.textContent : "", b: pr && pr.getAttribute("b") === "1", i: pr && pr.getAttribute("i") === "1", sz: pr && pr.getAttribute("sz") ? Number(pr.getAttribute("sz")) / 100 : 0, col: (pr && colorIn(kid(pr, "solidFill"))) || dCol}; });
-            if (!runs.some(r => r.t.trim())) { yy -= 8; continue; }
-            const pt = ph ? ph.getAttribute("type") || "body" : "", bullet = !!ph && !isTitle && !/subTitle/i.test(pt), al = algnOf(p);
-            if (bullet) runs.unshift({t: "•  ", sz: runs[0].sz || base, col: runs[0].col});
-            for (const l of await K.lines(runs, b.w - 8, base)) {
-              yy -= l.h; if (yy < PH - b.y - b.h - 40 || yy < 10) break;
-              let lx = b.x + 4 + (al === "ctr" ? (b.w - 8 - l.w) / 2 : al === "r" ? b.w - 8 - l.w : 0);
-              l.toks.forEach(t => { if (t.t.trim()) page.drawText(t.t, {x: lx, y: yy + l.h * 0.22, size: t.size, font: t.font, color: t.color}); lx += t.w; });
-            }
-            yy -= 4;
-          }
+          const pt = ph ? ph.getAttribute("type") || "body" : "", bullet = !!ph && !isTitle && !/subTitle/i.test(pt);
+          const ps = kids(tx, "p").map(p => { const runs = runsOf(p, dCol); if (bullet && runs.some(r => r.t.trim())) runs.unshift({t: "•  ", sz: runs[0].sz || base, col: runs[0].col}); return {runs, base, al: algnOf(p)}; });
+          if (!ps.some(p => p.runs.some(r => r.t.trim()))) continue;
+          // (PowerPoint says how much it shrank text to fit its box; more than fits is made smaller still, so none of it is lost)
+          const auto = kid(kid(tx, "bodyPr"), "normAutofit"), fs = auto && parseFloat(auto.getAttribute("fontScale") || ""), k = fs ? (/%/.test(auto.getAttribute("fontScale")) ? fs / 100 : fs / 100000) : 1;
+          const x0 = b.x + 4, w = Math.max(20, b.w - 8), top = PH - b.y - 4;
+          putText(await fitText(ps, w, Math.max(12, Math.min(b.h + 36, top - 10)), k > 0.1 && k <= 1 ? k : 1), x0, w, top, 2);
         }
       }
       // the master's and the layout's own shapes (a colored bar, a logo) sit under the slide's, unless the slide or layout hides them
@@ -451,7 +546,7 @@ function reviewMemoryStore(){
     }
     if (!doc.getPageCount()) throw new Error("No slides found in that file.");
     pdeStamp(doc);
-    return {bytes: await doc.save(), pages: doc.getPageCount(), note: skipped ? `${skipped} picture${skipped === 1 ? " was" : "s were"} left out (not PNG or JPEG)` : ""};
+    return {bytes: await doc.save(), pages: doc.getPageCount(), note: [some(skipped, "picture was left out (not a PNG or JPEG this can read)", "pictures were left out (not PNG or JPEG this can read)"), some(charts, "chart or diagram was left out", "charts or diagrams were left out"), cut.size ? `Some text didn't fit on slide${cut.size === 1 ? "" : "s"} ${[...cut].slice(0, 8).join(", ")}` : ""].filter(Boolean).join(". ")};
   }
   async function imagesToPdf(L, s){
     const doc = await L.PDFDocument.create();

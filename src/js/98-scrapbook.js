@@ -16,12 +16,14 @@
 
   /* Terms */
   function termName(startISO){
-    const d = parse(addDays(startISO, 30)), m = d.getMonth();
+    // (a month and a day in: May 1 is the start of Summer, not of what's left of Spring)
+    const d = parse(addDays(startISO, 31)), m = d.getMonth();
     return `${m <= 4 ? "Spring" : m <= 7 ? "Summer" : "Fall"} ${d.getFullYear()}`;
   }
   function academicStart(today){
-    const d = parse(today), y = d.getFullYear(), m = d.getMonth();
-    return m >= 8 ? `${y}-09-01` : m >= 4 ? `${y}-05-01` : `${y}-01-01`;
+    const d = parse(today), y = d.getFullYear(), m = d.getMonth(), day = d.getDate();
+    // from mid August it's the fall term someone is setting up, and early May is still spring's finals (the same in 99-pro.js termRange)
+    return m >= 8 ? `${y}-09-01` : m === 7 && day >= 15 ? `${y}-08-15` : m > 4 || (m === 4 && day > 15) ? `${y}-05-01` : `${y}-01-01`;
   }
   // First run: from the last "Start a New Term", else the earliest of this term's tasks
   function guessStart(){
@@ -309,7 +311,9 @@
     old.e = todayISO(); old.lab = label; old.g["term-end"] = nowMin(); old.sum = summaryOf(sc, label); old.sum.st = Object.keys(old.g).length;
     if (label && label.length <= 40) { old.n0 = old.n; old.n = label; }
     old.closedAt = Date.now();
-    sc.past = [old].concat(sc.past || []).slice(0, 10);
+    // the page keeps the term's counts for now, so undoing Start a New Term puts them back too (only the newest page needs them)
+    old.keep = {db: sc.db || {}, hi: sc.hi || {}, f: sc.f || {}};
+    sc.past = [old].concat((sc.past || []).map(({keep, ...p}) => p)).slice(0, 10);
     sc.cur = newPage(todayISO());
     sc.db = {}; sc.hi = {}; sc.f = {};
     saveSc(sc);
@@ -323,6 +327,7 @@
     if (!p.lab || !p.closedAt || Date.now() - p.closedAt > 15 * 60e3) return;
     if (allCourses().some(c => c.archived === p.lab) || allTasks().some(t => t.archivedTerm === p.lab)) return;
     edit(s => { const back = s.past.shift(); delete back.e; delete back.lab; delete back.closedAt; delete back.sum; delete back.g["term-end"]; if (back.n0) { back.n = back.n0; delete back.n0; }
+      if (back.keep) { s.db = back.keep.db || {}; s.hi = back.keep.hi || {}; s.f = back.keep.f || {}; delete back.keep; }
       const keepDecor = s.cur.d; back.g = Object.assign({}, back.g); s.cur = back; void keepDecor; });
     V.page = null;
     if (ui.tab === "scrapbook") scheduleRender();

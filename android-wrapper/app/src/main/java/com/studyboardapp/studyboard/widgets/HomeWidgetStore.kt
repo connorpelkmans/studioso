@@ -86,6 +86,15 @@ object HomeWidgetStore {
                     val t = tasks.optJSONObject(i) ?: continue
                     if (t.optString("id") == taskId && !t.optBoolean("done")) { t.put("done", true).put("late", false); changed = true }
                 }
+                // the days ahead too: after midnight, before the app has opened, one of them is today's list
+                val days = day.optJSONArray("days") ?: JSONArray()
+                for (i in 0 until days.length()) {
+                    val items = days.optJSONObject(i)?.optJSONArray("items") ?: continue
+                    for (j in 0 until items.length()) {
+                        val t = items.optJSONObject(j) ?: continue
+                        if (t.optString("id") == taskId && !t.optBoolean("done")) { t.put("done", true); changed = true }
+                    }
+                }
                 val next = day.optJSONObject("next")
                 if (next != null && next.optString("id") == taskId) {
                     // the next open task takes its place until the app works out the plan again

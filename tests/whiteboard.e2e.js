@@ -137,7 +137,9 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     ok(/Marker/.test(await page.locator('.wb-tray .wb-fontpick[data-id="font"]').textContent()) && await page.locator(".wb-fontmenu").count() === 0, "picking from the dropdown closes it and shows the choice");
     const ff1 = await page.evaluate(() => [SBWB.board().items[0].ff, getComputedStyle(document.querySelector(".wb-t")).fontFamily]);
     ok(ff1[0] === "marker" && /Permanent Marker/.test(ff1[1]) && await page.evaluate(() => document.fonts.check('40px "Permanent Marker"')), "picking Marker changes the selected text to it (font served from vendor/fonts): " + ff1.join(" / "));
-    await page.mouse.click(F.x + 600, F.y + 120); await page.waitForSelector(".wb-ta", {timeout: 3000}).catch(() => {}); await page.keyboard.type("Quick"); await page.keyboard.press("Escape"); await page.waitForTimeout(60);
+    await page.mouse.click(F.x + 600, F.y + 120); await page.waitForSelector(".wb-ta", {timeout: 3000}).catch(() => {});
+    // (typed keys go to whatever has the focus: wait for the new box to have it)
+    await page.waitForFunction(() => document.activeElement && document.activeElement.id === "wbTa", null, {timeout: 5000}).catch(() => {}); await page.keyboard.type("Quick"); await page.keyboard.press("Escape"); await page.waitForTimeout(60);
     ok((await live()).items.some(i => i.s === "Quick" && i.ff === "marker"), "new text is written in the chosen style");
     await page.evaluate(() => { const it = SBWB.board().items.find(i => i.s === "Quick"); SBWB.change(set => set("i", it.id, null)); });
     await page.evaluate(() => SBWB.select([SBWB.board().items[0]].map(i => "i" + i.id))); await page.click('.wb-tray .wb-fontpick[data-id="font"]'); await page.click('.wb-fontmenu [data-id="neat"]'); await page.waitForTimeout(60);
@@ -211,6 +213,39 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     L = await live();
     ok(L.strokes.length + L.items.length === cnt * 2, "Ctrl+A then Ctrl+D duplicates everything: " + cnt + " to " + (L.strokes.length + L.items.length));
     await page.keyboard.press("Control+z"); await page.keyboard.press("Escape");
+
+    // the board's edges: what's selected stops there (ink used to be squashed flat onto the edge, and text left where it can't be reached)
+    {
+      const all0 = await live(), one = all0.strokes.find(s => s.id === s0.id), txt = all0.items.find(i => i.k === "t"), p0 = await decode(one.d), size = await page.evaluate(() => SBWB.size);
+      const span = p => [Math.max(...p.map(q => q[0])) - Math.min(...p.map(q => q[0])), Math.max(...p.map(q => q[1])) - Math.min(...p.map(q => q[1]))];
+      const cam0 = await page.evaluate(() => SBWB.cam());
+      await page.evaluate(() => { const b = document.querySelector('.wb-stage [data-wb="fit"]'); if (b) b.click(); }); await page.waitForTimeout(400);
+      await page.evaluate(ids => SBWB.select(ids), ["s" + one.id, "i" + txt.id]); await page.waitForTimeout(60);
+      const [gx, gy] = await toScreen(p0[8][0], p0[8][1]), fr = await page.evaluate(() => { const r = document.querySelector(".wb-frame").getBoundingClientRect(); return [r.left, r.top, r.right, r.bottom]; });
+      await page.mouse.move(gx, gy); await page.mouse.down(); await page.mouse.move(gx - 40, gy - 30, {steps: 4}); await page.mouse.move(gx - (fr[2] - fr[0]) * 2, gy - (fr[3] - fr[1]) * 2, {steps: 6}); await page.mouse.up(); await page.waitForTimeout(80);
+      const L4 = await live(), p1 = await decode(L4.strokes.find(s => s.id === one.id).d), t1 = L4.items.find(i => i.id === txt.id), a = span(p0), b = span(p1);
+      ok(Math.abs(a[0] - b[0]) < 1.5 && Math.abs(a[1] - b[1]) < 1.5 && t1.x >= 0 && t1.y >= 0 && Math.min(...p1.map(q => q[0])) >= 0, "dragged past the board's edge, ink and text stop at the edge, in shape: " + JSON.stringify([a, b, t1.x, t1.y]));
+      ok(Math.abs((t1.x - txt.x) - (p1[0][0] - p0[0][0])) < 2 && Math.abs((t1.y - txt.y) - (p1[0][1] - p0[0][1])) < 2, "and stay together");
+      await page.keyboard.press("Control+z"); await page.keyboard.press("Escape");
+      // a duplicate by the far corner goes up and to the left of it
+      await page.evaluate(([w, h]) => { SBWB.set("i", "edge1", {id: "edge1", k: "i", x: w - 210, y: h - 160, w: 200, h: 150, at: 1}); SBWB.select(["iedge1"]); document.querySelector('.wb-selbar [data-wb="sel-copy"]').click(); }, [size.w, size.h]); await page.waitForTimeout(60);
+      const dup = (await live()).items.find(i => i.k === "i" && i.id !== "edge1");
+      ok(dup && dup.x === size.w - 250 && dup.y === size.h - 200, "Duplicate next to the board's edge keeps the copy on the board: " + JSON.stringify(dup && [dup.x, dup.y]));
+      await page.keyboard.press("Control+z"); await page.keyboard.press("Control+z"); await page.keyboard.press("Escape");
+      // a highlighter stroke has no marker colors to offer
+      const hl = await page.evaluate(() => { const o = SBWB.board().strokes.find(s => s.t === "pen"); SBWB.set("s", "hl1", Object.assign({}, o, {id: "hl1", t: "hl", c: "yellow"})); SBWB.select(["shl1"]); const k = document.querySelectorAll('.wb-selbar [data-wb="sel-color"]').length; SBWB.undo(); return k; });
+      ok(hl === 0, "a selected highlighter stroke doesn't show marker colors that would do nothing");
+      // with the Select tool: a text size picked while the text is open goes to it
+      const fT = (await live()).items.find(i => i.id === txt.id).f;
+      const [qx, qy] = await toScreen(txt.x + 10, txt.y + 10);
+      await page.mouse.dblclick(qx, qy); await page.waitForTimeout(150);
+      const wasOpen = await page.locator(".wb-ta").count();
+      await page.click('.wb-tray .wb-fontpick[data-id="size"]'); await page.waitForSelector(".wb-fontmenu"); await page.waitForTimeout(80);
+      await page.click('.wb-fontmenu [data-wb="tsize"][data-id="3"]'); await page.waitForTimeout(100);
+      ok(wasOpen === 1 && (await live()).items.find(i => i.id === txt.id).f > fT, "Select tool: picking a text size while editing changes that text: " + fT + " to " + (await live()).items.find(i => i.id === txt.id).f);
+      await page.keyboard.press("Control+z"); await page.keyboard.press("Escape"); await page.keyboard.press("Escape");
+      await page.evaluate(([c]) => { SBWB.zoomTo(c.z); }, [cam0]);
+    }
 
     await wb("tool", "pen"); await wb("pw", 2);
     await stroke([[F.x + 300, F.y + 450], [F.x + 700, F.y + 450]]);

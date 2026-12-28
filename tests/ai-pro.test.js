@@ -1163,5 +1163,12 @@ const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
     ok(/X-Studyboard-Platform/.test((await call(harness(), null, {method: "OPTIONS"})).headers.get("Access-Control-Allow-Headers")), "the app may send it (CORS)");
   }
 
+  /* ---------- Every header the app sends is one the browser is told it may send ---------- */
+  { const fs = require("fs"), dir = path.join(__dirname, "..", "src", "js"), sent = new Set(), A = await import(pathToFileURL(path.join(__dirname, "..", "cloudflare", "ai-pro", "src", "attest.js")).href);
+    fs.readdirSync(dir).filter(f => f.endsWith(".js")).forEach(f => (fs.readFileSync(path.join(dir, f), "utf8").match(/["'`]X-Studyboard-[A-Za-z-]+["'`]/g) || []).forEach(h => sent.add(h.slice(1, -1))));
+    const r = A.withAttestCors(await call(harness(), null, {method: "OPTIONS", path: "/v1/apple"})), may = String(r.headers.get("Access-Control-Allow-Headers")).toLowerCase().split(/,\s*/);
+    ok(sent.has("X-Studyboard-Apple") && sent.size >= 9, "the app's own headers were found: " + [...sent].join(", "));
+    eq([...sent].filter(h => !may.includes(h.toLowerCase())), [], "each header the app sends is allowed (one that isn't stops the whole request in a browser and in the iPhone app)"); }
+
   console.log(`ai-pro: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

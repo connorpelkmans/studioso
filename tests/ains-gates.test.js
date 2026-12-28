@@ -55,6 +55,11 @@ ok(A.vetWeekly({recap: "You finished 5 tasks and 1 slipped past its due date.", 
 ok(A.vetWeekly({recap: "You finished 9 tasks and 1 slipped past its due date.", suggestion: "Do the Stats HW on Tuesday: Thursday already has 3 deadlines."}, stats, day) === null, "wrong count");
 ok(A.vetWeekly({recap: "You finished 5 tasks and 1 slipped past its due date.", suggestion: "Stay organized and keep up the good work this week."}, stats, day) === null, "generic suggestion");
 ok(A.vetWeekly({recap: "You finished 5 tasks and 1 slipped past its due date.", suggestion: "Try to get more sleep and eat well during the week ahead."}, stats, day) === null, "names nothing real");
+// Monday Nov 16: the review is of last week, and what's due on Thursday the 19th is this week, not next
+for (const [today, due] of [["2026-11-15", "2026-11-19"], ["2026-11-16", "2026-11-19"]]) for (const k of [1, 3]) {
+  const ws = A.reviewWeek(today), st = A.weeklyStats({tasks: Array.from({length: k}, (_, i) => ({id: "t" + i, title: "Task " + i, due, status: "todo", type: "Assignment"})), today, weekStart: ws}), w = A.weeklyFallback(st, day).recap;
+  ok(ws === "2026-11-09" && /week ahead/.test(w) && !/next week/.test(w) && (k === 1 || /Thursday/.test(w)), today + ": " + w);
+}
 
 // announcements
 const ann = {key: "k1", cid: "c1", title: "Midterm moved", text: "The Chem midterm has been moved to Friday October 17 at 10am in room 204."};

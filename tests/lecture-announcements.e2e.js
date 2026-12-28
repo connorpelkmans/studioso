@@ -36,7 +36,7 @@ const SEED = () => ({v: 2, updated: 1, decks: [], notes: [], settings: {capacity
     route.fulfill({status: 200, contentType: "application/json", body: JSON.stringify({candidates: [{content: {parts: [{text: JSON.stringify(reply)}]}, finishReason: "STOP"}]})});
   });
   await ctx.addInitScript(seed => {
-    window.__SB_TEST = true;
+    window.__SB_TEST = true; window.__SB_ADULT = true;
     try { if (!localStorage.getItem("coursework:v2")) {
       localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", JSON.stringify("local")); localStorage.setItem("studyboard:tour", "done");
       localStorage.setItem("studyboard:aiKeys", JSON.stringify({gemini: "AIzaTESTTESTTESTTESTTESTTEST12345"})); localStorage.setItem("studyboard:aiConsent", JSON.stringify({gemini: {v: 1, at: 1}}));
@@ -76,6 +76,15 @@ const SEED = () => ({v: 2, updated: 1, decks: [], notes: [], settings: {capacity
 
     await page.reload(); await page.waitForFunction(() => window.SBANN, null, {timeout: 20000});
     ok((await page.evaluate(() => SBANN.items().length)) === 3 && /2 unread/.test((await bell()).label), "they are still there after a reload, and what was read stays read");
+
+    // the notes are written, and the planner offers what was announced: tapped later, it changes the planner as it is by then
+    await act("close"); await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); window.SBLC.makeNotes("L1"); });
+    await page.waitForFunction(() => { const b = window.SBLC.bar(); return b && /Update My Planner \(2\)/.test(b.go || ""); }, null, {timeout: 20000});
+    await page.evaluate(() => { const P = window.__sbProStudy, t = P.state().tasks.mt1; P.applyChanges([{kind: "task", id: "mt1", after: Object.assign(P.clone(t), {notes: "Bring the formula sheet", priority: "low"})}], ""); });
+    await act("lc-go"); await page.waitForTimeout(400);
+    const plan = await page.evaluate(() => Object.values(window.__sbProStudy.state().tasks).map(t => ({title: t.title, due: t.due, notes: t.notes || "", priority: t.priority})));
+    const mid = plan.find(t => t.title === "Midterm"); ok(mid.due === day(6) && /Bring the formula sheet/.test(mid.notes) && mid.priority === "low", "the midterm moves, and keeps what was typed on it after the offer: " + JSON.stringify(mid));
+    ok(plan.some(t => t.title === "Lab report 2" && t.due === day(3)) && plan.length === 2, "the lab report is added");
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join(" | ") : ""));
     console.log(`lecture-announcements.e2e: ${n} checks passed`);
   } finally { await browser.close(); server.close(); }

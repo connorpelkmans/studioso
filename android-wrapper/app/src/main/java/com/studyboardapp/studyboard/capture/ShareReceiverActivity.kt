@@ -27,6 +27,7 @@ class ShareReceiverActivity : Activity() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private var dialog: AlertDialog? = null
     private var working = false
+    private var waiting: Intent? = null   // shared while another was being saved
 
     companion object {
         private const val MAX_PREVIEW = 300
@@ -37,7 +38,29 @@ class ShareReceiverActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        val i = intent
+        handle(intent)
+    }
+
+    // There's only ever one of this activity (singleTask), so another share while it's open comes here. It takes the place of one that
+    // wasn't answered, and waits for one that's being saved; it used to be dropped, with the first one's text still on screen.
+    override fun onNewIntent(i: Intent) {
+        super.onNewIntent(i)
+        setIntent(i)
+        if (working) { waiting = i; return }
+        dialog?.setOnDismissListener(null)
+        dialog?.dismiss()
+        handle(i)
+    }
+
+    private fun done() {
+        val i = waiting
+        if (i == null) { finish(); return }
+        waiting = null
+        working = false
+        handle(i)
+    }
+
+    private fun handle(i: Intent?) {
         val type = i?.type ?: ""
         try {
             when {
@@ -75,7 +98,7 @@ class ShareReceiverActivity : Activity() {
             }
             if (msg == "Added to Studyboard") CaptureClient.flushInBackground(applicationContext)
             toast(msg)
-            finish()
+            done()
         }
     }
 
@@ -93,14 +116,16 @@ class ShareReceiverActivity : Activity() {
             val ok = jpeg != null && withContext(Dispatchers.IO) {
                 CaptureQueue.enqueue(applicationContext, UUID.randomUUID().toString(), caption ?: "Photo from share sheet", null, null, "android-share", jpeg)
             }
-            if (ok) {
+            if (ok && waiting != null) {
+                toast("Saved. Open Studyboard to finish adding it.")
+            } else if (ok) {
                 packageManager.getLaunchIntentForPackage(packageName)
                     ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
                     ?.let { startActivity(it) }
             } else {
                 toast("Couldn't read that image.")
             }
-            finish()
+            done()
         }
     }
 

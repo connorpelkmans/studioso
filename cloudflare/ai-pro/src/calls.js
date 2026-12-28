@@ -77,7 +77,12 @@ const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const WD = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const clip = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
 const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`; };
-const norm = s => String(s || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim();
+// Words to compare, in any language: letters (with their accents), numbers and apostrophes
+const norm = s => String(s || "").normalize("NFKC").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^\p{L}\p{M}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim();
+// Too short to say where it came from: under 4 letters, or under 2 in a script where a few characters are a sentence
+const tooShort = n => n.length < (/[a-z]/.test(n) ? 4 : 2);
+// What an item's key is made from. (Text with a-z keeps the older way, without accents, so items in recaps already saved keep theirs.)
+const keyText = s => { const a = String(s || "").toLowerCase().replace(/[\u2018\u2019]/g, "'").replace(/[^a-z0-9' ]+/g, " ").replace(/\s+/g, " ").trim(); return a.length >= 4 && /[a-z]/.test(a) ? a : norm(s); };
 export function transcriptText(input, max = MAX_TRANSCRIPT_CHARS) {
   const lines = (input.segments || []).map(s => `[${mmss(s.start)}] ${clip(s.name, 40) || "Someone"}: ${clip(s.text, 4000)}`);
   let text = lines.join("\n");
@@ -132,9 +137,9 @@ ${transcriptText(input)}`;
 // title, when two items came from the same words). People's choices (added, set aside) follow it from one list to the next.
 export function itemKey(evidence, title, used) {
   const h = s => { let x = 0x811c9dc5; for (let i = 0; i < s.length; i++) { x ^= s.charCodeAt(i); x = Math.imul(x, 0x01000193) >>> 0; } return x.toString(36); };
-  let k = "k" + h(norm(evidence));
-  if (used && used.has(k)) k = "k" + h(norm(evidence) + "|" + norm(title));
-  for (let n = 2; used && used.has(k); n++) k = "k" + h(norm(evidence) + "|" + norm(title) + "|" + n);
+  let k = "k" + h(keyText(evidence));
+  if (used && used.has(k)) k = "k" + h(keyText(evidence) + "|" + keyText(title));
+  for (let n = 2; used && used.has(k); n++) k = "k" + h(keyText(evidence) + "|" + keyText(title) + "|" + n);
   if (used) used.add(k);
   return k;
 }
@@ -159,7 +164,7 @@ export function cleanRecap(raw, input, today) {
   for (const it of (Array.isArray(raw.actionItems) ? raw.actionItems : []).slice(0, 15)) {
     if (!it || typeof it !== "object") continue;
     const title = clip(it.title, 200), ev = clip(it.evidence, 200), nev = norm(ev);
-    if (!title || nev.length < 4) continue;
+    if (!title || tooShort(nev)) continue;
     const seg = segs.find(s => s.n.includes(nev));
     if (!seg) continue;
     let assignee = it.assignee == null ? null : String(it.assignee).toLowerCase();
@@ -231,7 +236,7 @@ export function cleanAnswer(raw, corpus) {
   const by = new Map(corpus.calls.map(c => [c.label, c])), seen = new Set(), sources = [];
   for (const s of (Array.isArray(raw.sources) ? raw.sources : []).slice(0, 6)) {
     const c = s && by.get(String(s.call || "").toUpperCase()), q = clip(s && s.quote, 200), nq = norm(q);
-    if (!c || nq.length < 4 || seen.has(c.label + nq)) continue;
+    if (!c || tooShort(nq) || seen.has(c.label + nq)) continue;
     const line = c.lines.find(l => norm(l.text).includes(nq));
     if (!line && !norm(c.head).includes(nq)) continue;
     seen.add(c.label + nq);
@@ -492,7 +497,10 @@ export async function callRoute(request, env, deps) {
       const cachedLive = !isCatchup && url.searchParams.get("live") === "1" && livePrev && (livePrev.lines >= input.segments.length || now - (Date.parse(livePrev.madeAt) || 0) < LIVE_EVERY_MS);
       // each of these asks Claude: Tasks Heard asks at most every 20 seconds, and only after new words
       if (!cachedLive && !(await underLimit(isCatchup ? "catchup" : "recap", isCatchup ? 12 : 150))) return json({ error: "rate" }, 429);
-      const today = new Date(now).toISOString().slice(0, 10);
+      // "Tomorrow" means the day after the call, where the student is: the day the call started, in their time zone (tz: minutes
+      // behind UTC, sent by the app; an app from before that sends none, and gets the call's day in UTC)
+      const tz = Math.max(-900, Math.min(900, Number(url.searchParams.get("tz")) || 0)), t0 = Date.parse(input.call && input.call.startedAt) || now;
+      const today = new Date(t0 - tz * 60000).toISOString().slice(0, 10);
       if (path === "/v1/call/catchup") {
         const res = await deps.claude.create({ model: MODEL, max_tokens: CATCHUP_MAX_TOKENS,
           system: "Someone just joined a student study group's call late. In at most 3 short sentences, say what the group has talked about and decided so far, from the transcript only. Plain text, no lists.",

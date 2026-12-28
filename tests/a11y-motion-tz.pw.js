@@ -69,6 +69,12 @@ async function mk(b, opts, skin, init) {
     ok(await p.locator("#tzNote").count() === 1, "time zone notice appears after travel");
     ok(await p.evaluate(() => /11:59 PM/.test(document.querySelector("#view").innerText)), "due times still read 11:59 PM");
     await p.locator('[data-act="tz-keep"]').click(); ok(await p.locator("#tzNote").count() === 0, "Keep my times dismisses it"); await ctx.close(); }
+  // the device moves to another zone with the app open: dates are written in the new one, not a day early
+  { const {ctx, p} = await mk(b, {}, "classic", "localStorage.setItem('studyboard:anim','off')");
+    const cdp = await ctx.newCDPSession(p), zone = id => cdp.send("Emulation.setTimezoneOverride", {timezoneId: id}); await zone("America/Vancouver"); await p.goto(F); await p.waitForTimeout(1200);
+    const say = () => p.evaluate(() => new Date(2027, 0, 5).toLocaleDateString("en-US", {weekday: "long", month: "long", day: "numeric"})), west = await say();
+    await zone(""); await zone("America/Toronto");
+    ok(west === "Tuesday, January 5" && await say() === west && await p.evaluate(() => new Date(2027, 0, 5).getTimezoneOffset()) === 300, "a date is the same day after moving east: " + await say()); await ctx.close(); }
   for (const skin of ["spring", "gardening", "writing"]) for (const scheme of ["light", "dark"]) {
     const {ctx, p} = await mk(b, {colorScheme: scheme, reducedMotion: "reduce"}, skin, "localStorage.setItem('studyboard:anim','off')"); await p.goto(F); await p.waitForTimeout(1500);
     const worst = await p.evaluate(() => { const v = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim(); return {muted: v("--muted"), paper: v("--paper"), surface: v("--surface")}; });

@@ -146,7 +146,15 @@
     $("#shTake").addEventListener("click", () => {
       dlg.close();
       const run = nd => { if (nd && nd.aiQuizzes && nd.aiQuizzes[0]) startAiQuiz(nd.id, nd.aiQuizzes[0].id); };
-      if (have && have.aiQuizzes && have.aiQuizzes[0]) { run(have); return; }
+      if (have && have.aiQuizzes && have.aiQuizzes[0]) {
+        // changed since you took it: the new questions go into your copy, with your results kept (as a group's quiz does)
+        if (new Date(row.updated_at) - new Date((have.sharedFrom || {}).v || 0) > 1000) {
+          const nd = clone(have), nq = g.localQuiz(qz), cur = nd.aiQuizzes[0]; nq.id = cur.id; nq.results = cur.results || [];
+          nd.aiQuizzes[0] = nq; nd.sharedFrom = Object.assign({}, nd.sharedFrom, {v: row.updated_at}); saveDeck(nd, null);
+          run(state.decks[nd.id] || nd); return;
+        }
+        run(have); return;
+      }
       g.addDeckCopy({name: title, cards: [], quizzes: [qz]}, {code: row.code, by: row.sharer_name, v: row.updated_at, q: 1, pub: 1}, g.matchCourse(cq.course), run, true);
       saved(row.code);
     });
@@ -214,6 +222,7 @@
   function shareRef(kind, ref){
     const g = G(); if (!g) return;
     if (kind === "deck") { const d = state.decks[ref]; if (d) g.deckShareSheet(d); return; }
+    if (kind === "note") noteDraftCommit();   // what's being typed in its editor is shared too
     if (!srcOf(kind, ref)) { toast(kind === "note" ? "Write something in the note first" : kind === "board" ? "Draw something on the board first" : "That quiz isn't here any more"); return; }
     if (!signedIn()) { signInSheet(kind === "note" ? "Share Note" : kind === "board" ? "Share Whiteboard" : "Share Quiz", "Sign in to make a link anyone can open. A free account is all it takes."); return; }
     g.rememberWebUrl();

@@ -133,6 +133,35 @@ class HomeWidgetsTest {
     }
 
     @Test
+    fun aTickAfterMidnightShowsToo() {
+        HomeWidgetStore.clear(ctx)
+        assertTrue(HomeWidgetStore.save(ctx, sample(exam = false).toString()))
+        assertTrue(HomeWidgetStore.checkOff(ctx, "t1", at(1, 0, 5)))
+        val saved = HomeWidgetStore.load(ctx)!!
+        val m = HomeWidgetModel.today(saved, at(1, 0, 5), clock, clockOf, tz)
+        assertNull(m.next)
+        assertEquals(listOf(true), m.tasks.map { it.done })
+        assertEquals("All done for today", m.empty)
+        // and an exam ticked off isn't counted down to
+        HomeWidgetStore.checkOff(ctx, "e1", now)
+        assertEquals("t3", HomeWidgetModel.countdown(HomeWidgetStore.load(ctx), now, tz).item?.id)
+        HomeWidgetStore.clear(ctx)
+    }
+
+    @Test
+    fun allDoneOnlyWhenWhatDidntFitIsDoneToo() {
+        val d = sample().put("more", 3).put("moreDone", 1)
+        val tasks = d.getJSONArray("tasks")
+        for (i in 0 until tasks.length()) tasks.getJSONObject(i).put("done", true)
+        assertEquals("2 more to do today", HomeWidgetModel.today(d, now, clock, clockOf, tz).empty)
+        d.put("moreDone", 3)
+        assertEquals("All done for today", HomeWidgetModel.today(d, now, clock, clockOf, tz).empty)
+        // after midnight: the day ahead's own count
+        d.getJSONArray("days").getJSONObject(0).put("more", 2)
+        assertEquals(2, HomeWidgetModel.today(d, at(1, 0, 5), clock, clockOf, tz).more)
+    }
+
+    @Test
     fun countdownPicksTheExamThenTheNextDeadline() {
         val c = HomeWidgetModel.countdown(sample(), now, tz)
         assertEquals("e1", c.item?.id)

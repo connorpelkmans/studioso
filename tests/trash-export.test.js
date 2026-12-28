@@ -55,6 +55,10 @@ ok(p.changes[0].after.courseId === "" && p.notes.length === 1, "missing parent -
 const courseEntry = TB.makeEntries([{kind: "course", id: "gone", data: {id: "gone", name: "Old"}}], NOW, newId)[0];
 p = TB.restorePlan(ent, ctx({binCourse: cid => cid === "gone" ? courseEntry : null}));
 ok(p.changes.some(c => c.kind === "course" && c.id === "gone") && p.changes.find(c => c.kind === "task").after.courseId === "gone" && p.entries.includes(courseEntry.id), "parent restored from the bin");
+// several tasks deleted together, then their course: every one goes back into it, not only the first
+{ const many = TB.makeEntries(Array.from({length: 41}, (_, i) => T("m" + i, "gone")), NOW, newId)[0], pm = TB.restorePlan(many, ctx({binCourse: cid => cid === "gone" ? courseEntry : null})), tasks = pm.changes.filter(c => c.kind === "task");
+  ok(tasks.length === 41 && tasks.every(c => c.after.courseId === "gone") && pm.changes.filter(c => c.kind === "course").length === 1, "all 41 keep their course: " + tasks.filter(c => c.after.courseId === "gone").length);
+  ok(JSON.stringify(pm.notes) === '["Its course was restored too"]', JSON.stringify(pm.notes)); }
 // id collision: new id, tasks follow the new course id
 live.course.add("c1");
 ent = TB.makeEntries([course, T("t1", "c1")], NOW, newId)[0];

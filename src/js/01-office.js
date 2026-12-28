@@ -361,7 +361,8 @@ const OFFICE = (() => {
 
   /* ---------- numbers for lists ---------- */
   function roman(n){ let s = ""; const v = [[1000, "m"], [900, "cm"], [500, "d"], [400, "cd"], [100, "c"], [90, "xc"], [50, "l"], [40, "xl"], [10, "x"], [9, "ix"], [5, "v"], [4, "iv"], [1, "i"]]; n = clamp(n, 1, 3999); for (const [k, r] of v) while (n >= k) { s += r; n -= k; } return s; }
-  function letters(n){ n = clamp(n, 1, 18278); let s = ""; while (n > 0) { n--; s = String.fromCharCode(97 + n % 26) + s; n = Math.floor(n / 26); } return s; }
+  // (after z, Word and PowerPoint repeat the letter: aa, bb, cc)
+  const letters = n => { n = clamp(n, 1, 780); return String.fromCharCode(97 + (n - 1) % 26).repeat(Math.ceil(n / 26)); };
   function fmtCount(n, f){
     f = String(f || "decimal");
     if (/^lowerLetter|alphaLc/.test(f)) return letters(n);
@@ -498,17 +499,23 @@ const OFFICE = (() => {
     return (S.memo[id] = out);
   }
   function wNumbering(nx){
-    const N = {abs: {}, nums: {}, cnt: {}};
+    const N = {abs: {}, nums: {}, cnt: {}, begun: {}}, byStyle = {}, link = {};
     if (!nx) return N;
-    for (const a of kids(nx, "w:abstractNum")) {
+    const levels = e => {
       const lv = {};
-      for (const l of kids(a, "w:lvl")) lv[clamp(num(at(l, "w:ilvl")), 0, 8)] = {fmt: at(kid(l, "w:numFmt"), "w:val") || "decimal", text: at(kid(l, "w:lvlText"), "w:val") ?? "", start: num(at(kid(l, "w:start"), "w:val"), 1), p: wP(kid(l, "w:pPr")), r: wR(kid(l, "w:rPr"))};
-      N.abs[at(a, "w:abstractNumId")] = lv;
+      for (const l of kids(e, "w:lvl")) lv[clamp(num(at(l, "w:ilvl")), 0, 8)] = {fmt: at(kid(l, "w:numFmt"), "w:val") || "decimal", text: at(kid(l, "w:lvlText"), "w:val") ?? "", start: num(at(kid(l, "w:start"), "w:val"), 1), p: wP(kid(l, "w:pPr")), r: wR(kid(l, "w:rPr"))};
+      return lv;
+    };
+    for (const a of kids(nx, "w:abstractNum")) {
+      const id = at(a, "w:abstractNumId"), own = at(kid(a, "w:styleLink"), "w:val"), to = at(kid(a, "w:numStyleLink"), "w:val");
+      N.abs[id] = levels(a); if (own) byStyle[own] = id; if (to) link[id] = to;
     }
     for (const n of kids(nx, "w:num")) {
-      const ov = {};
-      for (const o of kids(n, "w:lvlOverride")) { const s = at(kid(o, "w:startOverride"), "w:val"); if (s != null) ov[num(at(o, "w:ilvl"))] = num(s, 1); }
-      N.nums[at(n, "w:numId")] = {lv: N.abs[at(kid(n, "w:abstractNumId"), "w:val")] || {}, ov};
+      let a = at(kid(n, "w:abstractNumId"), "w:val");
+      if (link[a] != null && byStyle[link[a]] != null) a = byStyle[link[a]];   // a list style: its levels are kept with the style's own list
+      const ov = {}, lv = Object.assign({}, N.abs[a]);
+      for (const o of kids(n, "w:lvlOverride")) { const s = at(kid(o, "w:startOverride"), "w:val"); Object.assign(lv, levels(o)); if (s != null) ov[num(at(o, "w:ilvl"))] = num(s, 1); }
+      N.nums[at(n, "w:numId")] = {abs: a, lv, ov};
     }
     return N;
   }
@@ -516,8 +523,9 @@ const OFFICE = (() => {
     const nm = N.nums[id]; if (!nm || id === "0") return null;
     const lv = nm.lv[ilvl]; if (!lv) return null;
     const start = k => nm.ov[k] != null ? nm.ov[k] : (nm.lv[k] ? nm.lv[k].start : 1);
-    const c = N.cnt[id] || (N.cnt[id] = []);
-    c[ilvl] = c[ilvl] == null ? start(ilvl) : c[ilvl] + 1;
+    // lists made from the same definition count on from each other, unless one says where it starts
+    const c = N.cnt[nm.abs] || (N.cnt[nm.abs] = []), first = N.begun[id] || (N.begun[id] = {});
+    c[ilvl] = c[ilvl] == null || (nm.ov[ilvl] != null && !first[ilvl]) ? start(ilvl) : c[ilvl] + 1; first[ilvl] = true;
     for (let k = ilvl + 1; k < 9; k++) c[k] = null;
     let text;
     if (lv.fmt === "bullet") text = bulletChar(lv.text, lv.r.font, ilvl);
@@ -1426,7 +1434,7 @@ const OFFICE = (() => {
 
   /* ================= Excel and CSV ================= */
   const BUILTIN = {0: "General", 1: "0", 2: "0.00", 3: "#,##0", 4: "#,##0.00", 5: '"$"#,##0_);("$"#,##0)', 6: '"$"#,##0_);[Red]("$"#,##0)', 7: '"$"#,##0.00_);("$"#,##0.00)', 8: '"$"#,##0.00_);[Red]("$"#,##0.00)',
-    9: "0%", 10: "0.00%", 11: "0.00E+00", 12: "General", 13: "General", 14: "m/d/yyyy", 15: "d-mmm-yy", 16: "d-mmm", 17: "mmm-yy", 18: "h:mm AM/PM", 19: "h:mm:ss AM/PM", 20: "h:mm", 21: "h:mm:ss", 22: "m/d/yyyy h:mm",
+    9: "0%", 10: "0.00%", 11: "0.00E+00", 12: "# ?/?", 13: "# ??/??", 14: "m/d/yyyy", 15: "d-mmm-yy", 16: "d-mmm", 17: "mmm-yy", 18: "h:mm AM/PM", 19: "h:mm:ss AM/PM", 20: "h:mm", 21: "h:mm:ss", 22: "m/d/yyyy h:mm",
     37: "#,##0 ;(#,##0)", 38: "#,##0 ;[Red](#,##0)", 39: "#,##0.00;(#,##0.00)", 40: "#,##0.00;[Red](#,##0.00)", 41: '_(* #,##0_);_(* \\(#,##0\\);_(* "-"_);_(@_)', 42: '_("$"* #,##0_);_("$"* \\(#,##0\\);_("$"* "-"_);_(@_)',
     43: '_(* #,##0.00_);_(* \\(#,##0.00\\);_(* "-"??_);_(@_)', 44: '_("$"* #,##0.00_);_("$"* \\(#,##0.00\\);_("$"* "-"??_);_(@_)', 45: "mm:ss", 46: "[h]:mm:ss", 47: "mm:ss.0", 48: "##0.0E+0", 49: "@"};
   const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
@@ -1461,6 +1469,8 @@ const OFFICE = (() => {
     if (!(v > -1e7 && v < 3e6)) return general(v);
     const d = serialDate(v, d1904);
     if (isNaN(d)) return general(v);
+    // "[$-409]" (whose language), "[Red]" and "[>1]" aren't part of the date; "[h]" is
+    sec = sec.replace(/\[\$([^\]-]*)(-[^\]]*)?\]/g, (m, sym) => sym ? `"${sym}"` : "").replace(/\[(?!h+\]|m+\]|s+\])[^\]]*\]/gi, "");
     const toks = sec.match(/\[h+\]|\[m+\]|\[s+\]|yyyy|yyy|yy|y|mmmmm|mmmm|mmm|mm|m|dddd|ddd|dd|d|hh|h|ss|s|AM\/PM|am\/pm|A\/P|a\/p|\.0+|"[^"]*"|\\.|_.|\*.|[[\]]|./gi) || [];
     const ampm = toks.some(t => /^(AM\/PM|A\/P)$/i.test(t));
     const isTime = (i, dir) => { for (let k = i + dir; k >= 0 && k < toks.length; k += dir) { const t = toks[k].toLowerCase(); if (/^(h+|\[h+\])$/.test(t)) return dir < 0; if (/^(s+|\[s+\])$/.test(t)) return dir > 0; if (/^[ydm]/.test(t)) return false; } return false; };
@@ -1495,8 +1505,25 @@ const OFFICE = (() => {
     return out;
   }
   const literal = s => s.replace(/"([^"]*)"|\\(.)|_.|\*.|\[[^\]]*\]/g, (m, q, e) => q !== undefined ? q : e !== undefined ? e : m[0] === "_" ? " " : "");
+  // a format without its quoted and escaped text, so what's left is code
+  const codeOnly = s => s.replace(/"[^"]*"|\\.|_.|\*./g, "");
+  // to so many places, from the 15 digits Excel keeps (so 2.675 is 2.68, and 28.5% is 29%)
+  function rounded(v, places){
+    const a = Number(Math.abs(v).toPrecision(15)), up = /e/.test(String(a)) ? NaN : Math.round(Number(a + "e" + places));
+    return up < 1e15 ? Number(up + "e-" + places).toFixed(places) : a.toFixed(places);
+  }
+  // a number as a fraction ("# ?/?": the nearest with one digit below the line, "# ?/8": in eighths), or null when that isn't the format
+  function fmtFrac(v, s){
+    const m = s.includes("/") && s.length < 256 && /^((?:"[^"]*"|\\.|_.|\*.|[^"\\_*#0?])*)(?:([#0?,]+)(?:\s|\\ |_.|"\s*")+)?[#0?]+\s*\/\s*([#0?]+|[1-9]\d*)([\s\S]*)$/.exec(s); if (!m) return null;
+    const a = Number(Math.abs(v).toPrecision(15)); let whole = m[2] ? Math.floor(a) : 0, n = 0, d = 1; const part = a - whole;
+    if (/^[1-9]/.test(m[3])) { d = Number(m[3]); n = Math.round(part * d); }
+    else for (let k = 1, best = Infinity; k < Math.pow(10, Math.min(m[3].length, 3)); k++) { const t = Math.round(part * k), off = Math.abs(part - t / k); if (off < best - 1e-12) { best = off; n = t; d = k; } }
+    if (m[2] && n === d) { whole++; n = 0; }
+    return literal(m[1]) + (!m[2] ? n + "/" + d : !n ? whole : (whole ? whole + " " : "") + n + "/" + d) + literal(m[4]);
+  }
   function fmtNum(v, sec){
     let s = sec.replace(/\[\$([^\]-]*)(-[^\]]*)?\]/g, (m, sym) => sym ? `"${sym}"` : "").replace(/\[(Red|Black|Blue|Green|White|Yellow|Magenta|Cyan|Color\s*\d+)\]/gi, "").replace(/\[[<>=][^\]]*\]/g, "");
+    const fr = fmtFrac(v, s); if (fr != null) return fr;
     // find the number part outside quotes
     let first = -1, last = -1, q = false;
     for (let i = 0; i < s.length; i++) {
@@ -1509,7 +1536,7 @@ const OFFICE = (() => {
     }
     if (first < 0) return literal(s).trim() ? literal(s) : general(v);
     const pre = s.slice(0, first), pat = s.slice(first, last + 1), post = s.slice(last + 1);
-    const pct = (literal(pre + post).match(/%/g) || []).length;
+    const pct = (codeOnly(pre + post).match(/%/g) || []).length;
     v *= Math.pow(100, pct);
     let out;
     const em = /^([0#?.,]*)[eE]([+-])([0#]+)$/.exec(pat);
@@ -1518,19 +1545,30 @@ const OFFICE = (() => {
       const [m, e] = Math.abs(v).toExponential(dec).split("e"); const en = Number(e);
       out = m + "E" + (en < 0 ? "-" : "+") + String(Math.abs(en)).padStart(em[3].length, "0");
     } else {
-      let ip = pat, dp = "";
-      const dot = pat.indexOf(".");
-      if (dot >= 0) { ip = pat.slice(0, dot); dp = pat.slice(dot + 1).replace(/,/g, ""); }
-      let scale = 0; while (ip.endsWith(",")) { scale++; ip = ip.slice(0, -1); }
+      const toks = pat.match(/"[^"]*"|\\.|_.|\*.|[\s\S]/g) || [], dot = toks.indexOf("."), it = dot >= 0 ? toks.slice(0, dot) : toks, dt = dot >= 0 ? toks.slice(dot + 1) : [];
+      // (each comma after the last digit is another thousand)
+      let scale = 0; for (const t of [it, dt]) while (t[t.length - 1] === ",") { scale++; t.pop(); }
       v /= Math.pow(1000, scale);
+      const ip = it.filter(t => /^[0#?,]$/.test(t)).join(""), dp = dt.join("");
       const group = ip.includes(","), minInt = (ip.match(/0/g) || []).length, decMax = (dp.match(/[0#?]/g) || []).length, decMin = (dp.match(/0/g) || []).length;
-      let str = Math.abs(v).toFixed(decMax);
-      let [i, f = ""] = str.split(".");
+      let [i, f = ""] = rounded(v, decMax).split(".");
       while (f.length > decMin && f.endsWith("0")) f = f.slice(0, -1);
       if (i === "0" && minInt === 0) i = "";
-      i = i.padStart(minInt, "0");
-      const qInt = (ip.match(/\?/g) || []).length; if (qInt) i = i.padStart(minInt + qInt, " ");
-      if (group) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      if (it.length > ip.length) {
+        // text between the digits, as in a phone number: (000) 000-0000. The digits fill the places from the right
+        const last = it.findIndex(t => /^[0#?]$/.test(t)); let out = "";
+        for (let k = it.length - 1; k >= 0; k--) {
+          if (it[k] === ",") continue;
+          if (!/^[0#?]$/.test(it[k])) { out = literal(it[k]) + out; continue; }
+          const n = k === last ? i.length : 1, d = i.slice(Math.max(0, i.length - n)); i = i.slice(0, Math.max(0, i.length - n));
+          out = (d || (it[k] === "0" ? "0" : it[k] === "?" ? " " : "")) + out;
+        }
+        i = out;
+      } else {
+        i = i.padStart(minInt, "0");
+        const qInt = (ip.match(/\?/g) || []).length; if (qInt) i = i.padStart(minInt + qInt, " ");
+        if (group) i = i.replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+      }
       out = i + (dot >= 0 && (f || decMin) ? "." + f : dot >= 0 && pat.endsWith(".") ? "." : "");
     }
     return literal(pre) + out + literal(post);
@@ -1538,11 +1576,21 @@ const OFFICE = (() => {
   function fmtCell(v, code, d1904){
     code = code == null ? "General" : String(code);
     if (/^general$/i.test(code.trim()) || !code.trim()) return general(v);
-    const secs = splitSec(code);
+    const secs = splitSec(code), cond = s => { const m = s.includes("[") && /\[(<=|>=|<>|<|>|=)\s*(-?[\d.]+(?:E[+-]?\d+)?)\]/i.exec(s.replace(/"[^"]*"/g, "")); return m && {op: m[1], n: Number(m[2])}; };
+    const holds = c => c.op === "<" ? v < c.n : c.op === ">" ? v > c.n : c.op === "<=" ? v <= c.n : c.op === ">=" ? v >= c.n : c.op === "=" ? v === c.n : v !== c.n;
+    // the part for text isn't for numbers: a number in a cell set to Text shows as it is
+    if (/@/.test(codeOnly(secs[secs.length - 1]))) { secs.pop(); if (!secs.length) return general(v); }
     let sec = secs[0], neg = false;
-    if (v < 0 && secs.length > 1 && secs[1].trim()) { sec = secs[1]; v = -v; }
+    if (secs.slice(0, 2).some(cond)) {
+      // parts with their own rule ([>999]…): the first whose rule holds, else the last one
+      const k = secs.slice(0, 2).findIndex(s => cond(s) && holds(cond(s)));
+      sec = secs[k >= 0 ? k : cond(secs[0]) && secs[1] != null && !cond(secs[1]) ? 1 : Math.min(2, secs.length - 1)];
+      if (v < 0) { neg = !/[-(]/.test(literal(sec)); if (!neg) v = -v; }
+    }
+    else if (v < 0 && secs.length > 1 && secs[1].trim()) { sec = secs[1]; v = -v; }
     else if (v < 0) neg = true;
-    else if (v === 0 && secs.length > 2 && secs[2] !== undefined && secs[2].trim()) sec = secs[2];
+    else if (v === 0 && secs.length > 2 && secs[2].trim()) sec = secs[2];
+    else if (v === 0 && secs.length > 2 && secs[0].trim()) return "";   // "0;-0;;" is how a sheet hides its zeros
     if (/^general$/i.test(sec.replace(/\[[^\]]*\]/g, "").trim())) return (neg ? "-" : "") + general(Math.abs(v));
     if (isDateFmt(sec)) return fmtDate(neg ? -v : v, sec, d1904);
     const s = fmtNum(neg ? -v : v, sec);
@@ -1572,7 +1620,9 @@ const OFFICE = (() => {
     S.xf = kids(kid(sx, "cellXfs"), "xf").map(x => { const al = kid(x, "alignment"); return {fmt: at(x, "numFmtId") || "0", font: num(at(x, "fontId")), fill: num(at(x, "fillId")), border: num(at(x, "borderId")), h: at(al, "horizontal"), v: at(al, "vertical"), wrap: on(kid(x, "alignment"), "wrapText") && at(al, "wrapText") != null, indent: num(at(al, "indent"))}; });
     return S;
   }
-  const cellText = s => decode(s.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, "").replace(/<[^>]*>/g, ""));
+  // characters XML can't hold are kept as _x000D_ and the like (that one is half of a line break)
+  const unX = s => s.replace(/_x000D_\n?|_x([0-9A-F]{4})_/gi, (m, h) => h ? String.fromCharCode(parseInt(h, 16)) : "\n");
+  const cellText = s => unX(decode(s.replace(/<(?:\w+:)?rPh\b[\s\S]*?<\/(?:\w+:)?rPh>/g, "").replace(/<[^>]*>/g, "")));
   // One sheet's cells, read straight from the XML (sheets can be huge)
   function xlSheet(src, ss, S, th, d1904, ctx, budget){
     const sdS = src.search(/<(?:\w+:)?sheetData\b/), sdE = src.search(/<\/(?:\w+:)?sheetData>/);
@@ -1602,7 +1652,7 @@ const OFFICE = (() => {
         let text = "", kind = "s";
         if (t === "s") text = v != null ? (ss[num(v)] || "") : "";
         else if (t === "inlineStr") { const im = /<(?:\w+:)?is>([\s\S]*?)<\/(?:\w+:)?is>/.exec(inner); text = im ? cellText(im[1]) : ""; }
-        else if (t === "str" || t === "e") { text = v || ""; kind = t === "e" ? "e" : "s"; }
+        else if (t === "str" || t === "e") { text = unX(v || ""); kind = t === "e" ? "e" : "s"; }
         else if (t === "b") { text = v === "1" ? "TRUE" : "FALSE"; kind = "b"; }
         else if (t === "d") { text = v || ""; kind = "n"; }
         else if (v != null && v !== "") { const n = Number(v); if (Number.isFinite(n)) { const code = xf ? (S.fmts[xf.fmt] || BUILTIN[xf.fmt] || "General") : "General"; text = fmtCell(n, code, d1904); kind = "n"; } else text = v; }
@@ -1638,8 +1688,11 @@ const OFFICE = (() => {
     for (const mg of G.merges) {
       if (mg.r >= nR || mg.c >= nC) continue;
       const r2 = Math.min(mg.r2, nR - 1), c2 = Math.min(mg.c2, nC - 1);
-      span.set(mg.r * 1000 + mg.c, {rs: r2 - mg.r + 1, cs: c2 - mg.c + 1});
-      for (let r = mg.r; r <= r2; r++) for (let c = mg.c; c <= c2; c++) if (r !== mg.r || c !== mg.c) covered.add(r * 1000 + c);
+      // hidden rows aren't drawn, so only the others count, and the first of them holds the cell
+      let top = -1, rs = 0; for (let r = mg.r; r <= r2; r++) if (rh[r]) { if (top < 0) top = r; rs++; }
+      if (top < 0) continue;
+      span.set(top * 1000 + mg.c, {rs, cs: c2 - mg.c + 1, of: mg.r * 1000 + mg.c});
+      for (let r = mg.r; r <= r2; r++) for (let c = mg.c; c <= c2; c++) if (r !== top || c !== mg.c) covered.add(r * 1000 + c);
     }
     const RH = 40, HH = 20;
     let html = `<table class="ofc-xt${G.grid ? "" : " ofc-nogrid"}" style="width:${R(RH + cw.reduce((a, b) => a + b, 0))}px"><colgroup><col style="width:${RH}px">${cw.map(w => `<col style="width:${R(w)}px">`).join("")}</colgroup>`;
@@ -1652,7 +1705,7 @@ const OFFICE = (() => {
       for (let c = 0; c < nC; c++) {
         const k = r * 1000 + c;
         if (covered.has(k)) continue;
-        const cell = G.cells.get(k), sp = span.get(k), s = [];
+        const sp = span.get(k), cell = G.cells.get(sp ? sp.of : k), s = [];
         tx.push(cell ? cell.text : "");
         if (!cw[c] && !sp) { row += `<td class="ofc-x0"></td>`; continue; }
         const xf = cell && cell.xf, font = xf && S ? S.fonts[xf.font] : null;

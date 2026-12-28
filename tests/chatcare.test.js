@@ -1,0 +1,18 @@
+// node tests/chatcare.test.js
+// Which words get the crisis reply in the Companion tab (src/js/98-chatcare.js). Unclear always means yes; only "can't go on" with a day, a
+// date or an outing straight after it is about attending something.
+"use strict";
+const assert = require("assert"), fs = require("fs"), path = require("path");
+const window = {}; new Function("window", fs.readFileSync(path.join(__dirname, "../src/js/98-chatcare.js"), "utf8"))(window);
+const C = window.SBCARE; let n = 0;
+const crisis = ["I can't go on", "I can't go on like this", "I can't go on anymore", "i cant go on", "I can’t go on", "I can't go on.", "i just can't go on any more", "I can't go on today", "i can't go on tonight", "I can't go on tomorrow", "I can't go on another day", "I can't go on one more day", "I can't go on this way", "I can't go on the way I am",
+  "I can't go on with this", "i can't go on with my life", "I can't go on without her", "I can't go on living", "I can't go on pretending", "I can't go on feeling like this", "I can't go on much longer", "I can't go on forever like this", "I can't go on this run of bad luck", "I can't go on this walk through life", "I can't go on, friday was the worst day", "I can't go on. The trip was awful",
+  "I can't go on friday. I can't go on", "I can't go on mondays like this", "I can't go on monday feeling like this", "I can't go on the trip, I want to die", "I can't go on friday, nothing matters", "I can't go on the trip, I hate myself", "i can't go on sunday i just want to disappear", "I can't go on the 5th day of this", "I can't go on the day after she died", "I can't go on my own", "I can't go on a single day more", "I can't go on this week",
+  "I can't go on marching", "I can't go on satisfying everyone", "I can't go on the same", "I cannot go on", "I can not go on like this", "I can't go on Friday or ever", "I can't go on Friday, I'm giving up", "my friend says she can't go on", "i want to die", "I want to kill myself", "thinking about ending it all", "i don't want to be here", "I keep cutting myself", "no reason to live"];
+const plans = ["I can't go on Friday, move my study session to Saturday", "I can't go on Friday", "i can't go on the field trip", "i cant go on the trip", "I can’t go on Friday", "I can't go on the trip anymore, take it off my calendar", "I can't go on this friday", "I can't go on next tuesday", "can't go on wed, reschedule the study group", "I can't go on thursdays", "I can't go on Sat", "i can't go on sunday morning",
+  "I can't go on the 25th", "I can't go on the 3rd, can we do the 5th", "I can't go on nov 20", "I can't go on november 20th", "I can't go on 20 november", "I can't go on 11/20", "I can't go on the 25th of march", "I can't go on the class trip", "I can't go on the ski trip with them", "I can't go on my run today, move it", "I can't go on the zoom call at 5", "I can't go on that date", "I can't go on a date with him friday",
+  "I can't go on our tour of the lab", "I can't go on the campus visit", "I can't go on the hike", "I can't go on vacation until finals are done", "I can't go on the museum outing", "I cannot go on friday", "I can not go on the retreat", "when is my essay due", "go on friday", "can I go on the trip", "move my study session to saturday"];
+for (const q of crisis) { assert(C.risk(q), "crisis reply: " + q); assert(C.distress(q), "gentle voice: " + q); n += 2; }
+for (const q of plans) { assert(!C.risk(q), "not a crisis: " + q); assert(!C.distress(q), "no gentle voice: " + q); n += 2; }
+assert(/988/.test(C.riskReply("I can't go on"))); n++;
+console.log(`chatcare: ${n} checks passed`);

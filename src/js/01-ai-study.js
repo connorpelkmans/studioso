@@ -62,7 +62,7 @@ function weakSpots(deckIds){
   const cards = [], qs = [];
   deckIds.forEach(id => {
     const d = state.decks[id]; if (!d) return;
-    d.cards.forEach(c => { if (c.seen > 0 && c.wrong > 0 && (c.wrong >= c.right || c.box <= 1)) cards.push({d, c, s: c.wrong * 2 - c.right + (c.box <= 1 ? 1 : 0)}); });
+    d.cards.forEach(c => { if (!c.draft && !c.suspended && c.seen > 0 && c.wrong > 0 && (c.wrong >= c.right || c.box <= 1)) cards.push({d, c, s: c.wrong * 2 - c.right + (c.box <= 1 ? 1 : 0)}); });
     (d.aiQuizzes || []).forEach(qz => qz.questions.forEach(q => { if ((q.miss || 0) > 0 && (q.miss || 0) >= (q.tries || 0) - (q.miss || 0)) qs.push({d, qz, q, s: q.miss * 2 - ((q.tries || 0) - q.miss)}); }));
   });
   cards.sort((a, b) => b.s - a.s); qs.sort((a, b) => b.s - a.s);

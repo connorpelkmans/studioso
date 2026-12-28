@@ -26,14 +26,23 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); };
   ok(S.pickCards(cards, "all", "2026-10-11").map(c => c.id).join() === "a,b,c,d", "all cards with text");
   ok(S.pickCards(cards, "tricky", "2026-10-11").map(c => c.id).join() === "d,a", "tricky: most missed first");
   ok(S.speakable("<b>Water</b> {{c1::moves}}\n- across\n___ membrane **now**") === "Water moves. across. blank membrane now", "text reads well aloud: " + S.speakable("<b>Water</b> {{c1::moves}}\n- across\n___ membrane **now**"));
+  const say = {"Reject H0 when p < 0.05 and keep it when p > 0.05": 0, "If x < 0 and y > 0, which quadrant?": 0, "$2H_2 + O_2 -> 2H_2O$": 0, "a <b and c> d": 0, "> a quoted line": "a quoted line", "Water<br>moves <span class=\"x\">up</span>": "Water moves up"};
+  Object.entries(say).forEach(([s, want]) => ok(S.speakable(s).trim() === (want || s), "Listen reads all of it, a < or > included: " + S.speakable(s)));
 
   /* Reader */
-  const R = block("/*READER-START*/", "/*READER-END*/", "rectsOn, hitAt, cleanSel");
+  const R = block("/*READER-START*/", "/*READER-END*/", "rectsOn, hitAt, cleanSel, unmark, markWords");
   const box = {left: 100, top: 50, width: 600, height: 800};
   const rs = R.rectsOn([{left: 160, top: 100, width: 100, height: 20}, {left: 262, top: 101, width: 150, height: 19}, {left: 160, top: 130, width: 80, height: 20}, {left: 165, top: 131, width: 20, height: 10}, {left: 0, top: 0, width: 0, height: 0}], box);
   ok(rs.length === 2, "pieces on one line join; a piece inside another goes; empty ones go: " + JSON.stringify(rs));
   ok(Math.abs(rs[0][0] - 0.1) < 1e-4 && Math.abs(rs[0][2] - 252 / 600) < 1e-3 && rs[0][1] === 0.0625, "as fractions of the page");
   ok(R.rectsOn([{left: 50, top: 40, width: 100, height: 20}], box)[0][0] === 0, "clipped to the page");
+  // Undo takes back one change, not what was done since
+  const hA = {id: "a", c: "yellow", t: "one", cm: ""}, hB = {id: "b", c: "green", t: "two", cm: ""}, hC = {id: "c", m: "n", t: "", cm: "a comment"}, ids = u => u.list.map(h => h.id).join();
+  ok(ids(R.unmark([hA], [hA, hB], [hA, hB, hC])) === "a,c", "undo of a new highlight leaves a comment made after it");
+  { const u = R.unmark([hA], [hA, hB], [hA, Object.assign({}, hB, {cm: "mine"})]); ok(ids(u) === "a,b" && u.kept === 1, "a highlight written on since is kept"); }
+  ok(ids(R.unmark([hA, hB], [hB], [hB, hC])) === "a,b,c", "undo of a removal puts it back in its place");
+  { const u = R.unmark([hA], [Object.assign({}, hA, {c: "pink"})], [Object.assign({}, hA, {c: "pink", cm: "mine"})]); ok(u.list[0].c === "yellow" && u.list[0].cm === "mine", "undo of a color leaves the comment written since"); }
+  ok(R.markWords({t: "one", cm: "mine"}) === "“one”\nmine" && R.markWords(hC) === "a comment", "a note from a mark has its comment, without empty quotes");
   const hs = [{id: "x", p: 1, r: [[0.1, 0.1, 0.5, 0.02]]}, {id: "y", p: 1, r: [[0.1, 0.1, 0.2, 0.02]]}, {id: "z", p: 2, r: [[0, 0, 1, 1]]}];
   ok(R.hitAt(hs, 1, 0.15, 0.11).id === "y" && R.hitAt(hs, 1, 0.5, 0.11).id === "x" && R.hitAt(hs, 1, 0.9, 0.9) === null, "the newest highlight under the tap");
   ok(R.cleanSel("photo-\nsynthesis  makes\n sugar") === "photosynthesis makes sugar", "a selection loses hyphenation and line breaks");

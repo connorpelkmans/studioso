@@ -663,10 +663,11 @@ const AINS = (() => {
     const exams = all.filter(t => ms(t) && open(t) && t.due >= nextStart && t.due < nextEnd).map(t => ({title: t.title, date: t.due}));
     return {done: done.length, doneTitles: done.slice(0, 6).map(t => t.title), slipped: slipped.slice(0, 5).map(t => ({id: t.id, title: t.title, due: t.due})), slippedN: slipped.length, next, heavy, exams, nextTotal: next.reduce((s, d) => s + d.count, 0)};
   }
+  // ("the week ahead", not "next week": the review is written on Sunday or Monday, and on Monday that week has begun)
   function weeklyFallback(s, dayName){
     const bits = [`You finished ${s.done} task${s.done === 1 ? "" : "s"} last week${s.slippedN ? ` and ${s.slippedN} slipped past ${s.slippedN === 1 ? "its" : "their"} due date` : ""}.`];
-    if (s.heavy.length) bits.push(`${dayName(s.heavy[0].date)} is the heavy day next week with ${s.heavy[0].count} deadlines.`);
-    else if (s.nextTotal) bits.push(`${s.nextTotal} deadline${s.nextTotal === 1 ? " is" : "s are"} coming up next week.`);
+    if (s.heavy.length) bits.push(`${dayName(s.heavy[0].date)} is the heavy day of the week ahead with ${s.heavy[0].count} deadlines.`);
+    else if (s.nextTotal) bits.push(`${s.nextTotal} deadline${s.nextTotal === 1 ? " is" : "s are"} coming up in the week ahead.`);
     const sug = s.slippedN ? `Start by finishing or rescheduling “${s.slipped[0].title}”.` : s.heavy.length ? `Get ahead on one ${dayName(s.heavy[0].date)} task early in the week.` : "Pick your top task for Monday now so you can start right away.";
     return {recap: bits.join(" "), suggestion: sug};
   }

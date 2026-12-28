@@ -124,6 +124,16 @@ const SEED = {v: 2, updated: 1, settings: {grades: {prompt: false, pass: 60}}, e
   await p.evaluate(() => { const S = window.__sbSync, t = JSON.parse(JSON.stringify(S.state.tasks.h3)); delete t.xc; S.state.tasks.h3 = t; S.render(); });
   g = await G("his"); ok(near(g.wAll, 110), "without the tick it's regular weight again: 110%");
 
+  // 7. A repeated extra credit item: the copies are extra credit too, with its reminder and its From Home mark
+  await p.evaluate(() => { const S = window.__sbSync, t = JSON.parse(JSON.stringify(S.state.tasks.h3)); Object.assign(t, {xc: true, weight: 1, remote: "yes", remoteSrc: "user"}); S.applyChanges([{kind: "task", id: "h3", after: t}], ""); });
+  await p.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "edit-task"; b.dataset.id = "h3"; b.dataset.edit = "1"; document.body.appendChild(b); b.click(); b.remove(); });
+  await p.waitForSelector("#dlg[open] select[name=repeat]", {state: "attached"});
+  await p.evaluate(d => { const s = document.querySelector("#dlg select[name=repeat]"), u = document.querySelector("#dlg input[name=until]"); s.value = "7"; s.dispatchEvent(new Event("change", {bubbles: true})); u.value = d; u.dispatchEvent(new Event("input", {bubbles: true})); document.querySelector("#dlg [data-submit]").click(); }, day(34));
+  await p.waitForTimeout(500);
+  const copies = await p.evaluate(() => Object.values(window.__sbSync.state.tasks).filter(t => t.title === "Optional Reflection"));
+  ok(copies.length > 2 && copies.every(t => t.xc === true && t.remote === "yes" && t.remoteSrc === "user"), `all ${copies.length} are extra credit and From Home`);
+  g = await G("his"); ok(near(g.wAll, 100) && g.xc === copies.length, "HIST stays at 100% regular work: " + JSON.stringify(g));
+
   ok(!errs.length, "no page errors: " + errs.join(" | "));
   await b.close(); server.close();
   console.log(fails ? `grades-xc.e2e: ${fails} FAILED` : "grades-xc.e2e: all passed");

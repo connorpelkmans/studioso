@@ -15,7 +15,7 @@ const server = http.createServer((req, res) => {
 // the server counts previews (supabase-theme-packs.sql): 3 different collections, each once; the sounds come along with a running one
 const srv = {used: new Set(), running: null};
 const policy = c => {
-  if (!c.preview) return {status: 403, why: "pro"};
+  if (!c.preview) return srv.owned && srv.owned === c.id ? {kind: "full", ttl: 86400} : {status: 403, why: "pro"};
   if (c.id === "sfx") return srv.running ? {kind: "preview", ttl: 300} : {status: 403, why: "pro"};
   if (srv.running === c.id) return {kind: "preview", ttl: 300, left: 3 - srv.used.size};
   if (srv.used.has(c.id)) return {status: 403, why: "used"};
@@ -29,7 +29,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   try {
     const ctx = await browser.newContext({serviceWorkers: "block"});
     await PS.route(ctx, policy);
-    await ctx.addInitScript(() => { window.__SB_TEST = true; try { localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); } catch (e) {} });
+    await ctx.addInitScript(() => { window.__SB_TEST = true; try { localStorage.setItem("studyboard:paywall-test", "1"); localStorage.setItem("sb:onboarded", "1"); /* Bucks on sale, for the last part */ localStorage.setItem("studyboard:plancfg", JSON.stringify({rows: {paywall: true, item_purchases: true, plus_plan: true, prices: {monthly: "$4.99", quarterly: "$11.99", yearly: "$39.99", plusMonthly: "$2.99", currency: "USD", trialDays: 14}}, at: Date.now()})); } catch (e) {} });
     const page = await ctx.newPage(); const errs = []; page.on("pageerror", e => errs.push(e.message));
     await page.goto(base); await page.waitForFunction(() => window.__sbCollPreview && window.__sbCollPreview.state && window.__sbCollPreview.state.settings, null, {timeout: 40000});
     const r = await page.evaluate(() => ({ok: !!window.__sbCollPreview}));
@@ -68,6 +68,26 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.evaluate(() => { window.__sbCollPreview.state.settings.collPreview.active.until = Date.now() - 60000; });
     await page.waitForTimeout(1500);
     ok(await page.evaluate(() => window.__sbCollPreview.shown()) !== pro, "an expired preview is ended by the timer");
+    // what the student chose for good while a preview was running stays when it ends: another theme picked in the shop, or this one bought
+    const reset = () => { srv.used.clear(); srv.running = null; return page.evaluate(() => { window.__sbCollPreview.state.settings.collPreview = {used: [], active: null}; }); };
+    const act = (a, d) => page.evaluate(([a, d]) => { const b = document.createElement("button"); b.type = "button"; b.dataset.act = a; Object.assign(b.dataset, d); document.body.appendChild(b); b.click(); b.remove(); }, [a, d]);
+    const timeUp = async () => { await page.evaluate(() => { const C = window.__sbCollPreview; C.state.settings.collPreview.active.until = Date.now() - 1; C.tick(); }); await page.waitForTimeout(500); return page.evaluate(() => ({shown: window.__sbCollPreview.shown(), active: !!window.__sbCollPreview.status().active, banner: !!document.getElementById("cpBanner")})); };
+    await reset(); await page.evaluate(id => window.__sbCollPreview.start(id), pro);
+    await act("shop-tab", {id: "themes"}); await page.waitForSelector('dialog[open] [data-act="shop-use"][data-kind="skin"]');
+    const other = await page.evaluate(was => { const b = [...document.querySelectorAll('dialog[open] [data-act="shop-use"][data-kind="skin"]')].find(x => x.dataset.id !== "classic" && x.dataset.id !== was); b.click(); return b.dataset.id; }, res.before);
+    await page.waitForTimeout(300);
+    let end = await timeUp(); ok(end.shown === other && !end.active && !end.banner, "a free theme picked during a preview stays when the preview ends: " + JSON.stringify([other, end]));
+    await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+    await reset(); await page.evaluate(() => { const S = window.__crSrv = {balance: 500, owned: []}, prices = {skin: 300, sticker: 100, card: 100, pin: 50, note: 100};
+      window.SBCREDITS.fake({rpc: async (fn, a) => fn === "studyboard_credits_me" ? {data: {on: true, balance: S.balance, bought: true, owned: S.owned.slice(), prices, packs: []}, error: null} : fn === "studyboard_buy_item" ? (S.balance -= prices[a.p_kind], S.owned.push([a.p_kind, a.p_item]), {data: {ok: true, balance: S.balance}, error: null}) : {data: null, error: {}}}, {id: "11111111-2222-4333-8444-555555555555", email: "a@b.co"}); });
+    await page.waitForFunction(() => SBCREDITS.state(), null, {timeout: 10000});
+    const buy = await page.evaluate(() => SBTP.ordered().find(id => !window.__sbCollPreview.owns("skin", id) && SBCREDITS.priceOf("skin", id)));
+    await page.evaluate(id => window.__sbCollPreview.start(id), buy); srv.owned = buy;
+    await act("shop-unlock", {kind: "skin", id: buy}); await page.locator('dialog[open] [data-act="sbc-buy"]').first().click();
+    await page.waitForFunction(id => SBCREDITS.owns("skin", id), buy, {timeout: 10000});
+    end = await timeUp(); // (its own copy of the theme's files comes from the server, in place of the preview's)
+    await page.waitForFunction(id => window.__sbCollPreview.shown() === id, buy, {timeout: 8000}).catch(() => {}); end.shown = await page.evaluate(() => window.__sbCollPreview.shown());
+    ok(end.shown === buy && !end.active && !end.banner, "a Collection bought during its preview stays on when the preview ends: " + JSON.stringify([buy, end]));
     ok(errs.length === 0, "no page errors" + (errs.length ? ": " + errs[0] : ""));
     console.log("\ncollection-preview: " + n + " checks passed");
   } finally { await browser.close(); server.close(); }

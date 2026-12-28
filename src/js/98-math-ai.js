@@ -397,7 +397,7 @@ A: x = 4.
       out += sf ? sig(body, Number(sf[1])) : calc(body, /\$\s*$/.test(out)); i = k + 1; while (s[i] === "]") i++;
     }
     // "3 = 3 = 3", "90 = 90 miles": a value said twice once filled in
-    out = out.replace(/(-?\$?[\d,]*\.?\d+)(?:\s*=\s*\1)+(?!\d|\.\d)/g, "$1").replace(/(\d)\$(?=[\s.,]|$)/g, "$1").replace(/\$\s+(?=\d)/g, "$");
+    out = out.replace(/(?<![\d.,$\w^])(-?\$?[\d,]*\.?\d+)(?:\s*=\s*\1)+(?![\d²³^!%\/]|\.\d|\s*[-+−×·*÷\/^]\s*[\d(])/g, "$1").replace(/\$([\d,]*\.?\d+)\$(?=[\s.,]|$)/g, "$$$1").replace(/\$[^$\n]+\$|(\d)\$(?=[\s.,]|$)/g, (m, d) => d != null ? d : m).replace(/\$\s+(?=\d)/g, "$");
     return {text: out, bad};
   };
   async function ask(q, last, o){

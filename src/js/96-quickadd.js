@@ -50,7 +50,10 @@ const QADD = (() => {
     const rows = (courses || []).map(c => {
       let s = 0; const why = [];
       const code = fold(c.code).replace(/[^a-z0-9]/g, "");
-      if (code.length >= 4 && /\d/.test(code) && /[a-z]/.test(code) && compact.includes(code)) { s += 10; why.push("course code " + c.code); }
+      // the whole code, however it's spaced ("BIO-101", "bio101"), and not the start of another one (BIO 101 in "BIO 101L", MATH 1 in "MATH110")
+      const cm = /^([a-z]+)(\d.*)$/.exec(code);
+      if (code.length >= 4 && (cm ? new RegExp("(?:^|[^a-z])" + cm[1] + "[^a-z0-9]{0,3}" + cm[2].split("").join("[^a-z0-9]?") + (/[a-z]$/.test(code) ? "(?![a-z])" : "(?!\\d)(?![a-z](?![a-z]))")).test(hay)
+        : /\d/.test(code) && /[a-z]/.test(code) && compact.includes(code))) { s += 10; why.push("course code " + c.code); }
       const cn = fold(c.name).replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
       if (cn.length >= 5 && (" " + hay.replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ") + " ").includes(" " + cn + " ")) { s += 8; why.push("the course name"); }
       const sur = words(c.instructor).filter(w => w.length >= 4 && !/^(prof|professor|dr|mrs|miss)$/.test(w)).pop();

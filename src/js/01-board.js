@@ -574,10 +574,14 @@ function computeFocusNow(){
   const day = [th], cum = [0];
   let AD = null; if (av && av.active) { try { AD = availDays(addDays(today, 1), addDays(today, horizon)); } catch(e) {} }
   for (let i = 1; i <= horizon; i++) { const d = addDays(today, i); day.push(dayIsOff(d) ? 0 : Math.min(dh * (accOf() ? accOf().wkScale(d) : 1) * busyFactor(B.m[d] || 0), AD && AD[d] != null ? AD[d] : Infinity)); }
-  for (let i = 1; i <= horizon; i++) cum.push(cum[i - 1] + day[i - 1]);
+  // Just after midnight, before a late end, day[0] is only the rest of the evening's study day: today's own hours are still to come
+  const tailRes = sd.tail && av && av.active ? availFreeDay(today, null) : null;
+  const tailDay = sd.tail && !dayIsOff(today) ? Math.min(dh * (accOf() ? accOf().wkScale(today) : 1) * busyFactor(B.m[today] || 0), tailRes ? tailRes.total / 60 : Infinity) : 0;
+  for (let i = 1; i <= horizon; i++) cum.push(cum[i - 1] + day[i - 1] + (i === 1 ? tailDay : 0));
   const stamp = nowStamp(), nowMs = now.getTime(), nowMin = now.getHours() * 60 + now.getMinutes();
   // Free hours from now until a time later today, from today's free windows when there are some
-  const freeBefore = av && av.res && av.res.windows ? ms => { const d = new Date(ms), e = d.getHours() * 60 + d.getMinutes(); return Math.min(th, av.res.windows.reduce((s, w) => s + Math.max(0, Math.min(w.e, e) - Math.max(w.s, nowMin)), 0) / 60); } : null;
+  const freeBefore = sd.tail ? (tailRes ? ms => { const d = new Date(ms), e = d.getHours() * 60 + d.getMinutes(); return Math.min(th + tailDay, th + tailRes.windows.reduce((s, w) => s + Math.max(0, Math.min(w.e, e) - w.s), 0) / 60); } : null)
+    : av && av.res && av.res.windows ? ms => { const d = new Date(ms), e = d.getHours() * 60 + d.getMinutes(); return Math.min(th, av.res.windows.reduce((s, w) => s + Math.max(0, Math.min(w.e, e) - Math.max(w.s, nowMin)), 0) / 60); } : null;
   // When each task really has to be in. Past its due time: when late work closes, or now when every late day costs marks.
   // Work that is past due with no late work accepted (or the late window closed) is closed: it gets no time.
   const when = t => {
@@ -600,7 +604,7 @@ function computeFocusNow(){
     const R = fx ? 0 : planLeft(t, dayDiff(today, t.due));
     if (!w.dead) { load += R; if (!t.xs) loadW += R; }
     const freeLate = w.past && !w.dead && w.lp === "free";
-    const A = w.past ? (freeLate ? Math.max(0, (w.eff - nowMs) / 864e5) * dh : 0) : capacityUntil(t, today, dh, th, cum, day, now, freeBefore);
+    const A = w.past ? (freeLate ? Math.max(0, (w.eff - nowMs) / 864e5) * dh : 0) : capacityUntil(t, today, dh, th + tailDay, cum, day, now, freeBefore);
     const dl = dayDiff(today, t.due), edl = w.past && !w.dead ? Math.max(0, dayDiff(today, iso(new Date(w.eff)))) : Math.max(0, dl);
     info[t.id] = {t, R, L: load, A, rho: load / Math.max(A, 0.25), behind: Math.max(0, load - A), behindW: Math.max(0, loadW - A), rhoW: loadW / Math.max(A, 0.25), dl, edl, late: w.lp, lateUntil: w.lu, dead: w.dead, past: w.past, eff: w.eff, dueMs: w.dueMs, fixed: fx};
   });
@@ -728,7 +732,7 @@ function computeFocusNow(){
     if (days < 2 || x.closesToday || !(x.late === "penalty" || x.late === "unknown") || !(pen > 0)) return;
     x.stake = Math.min(x.W * (x.late === "unknown" ? 0.5 : 1), x.stake * days);
   });
-  const after7 = cum[Math.min(8, cum.length - 1)] - day[0], perDay = Math.max(0.25, after7 / 7);
+  const after7 = cum[Math.min(8, cum.length - 1)] - day[0] - tailDay, perDay = Math.max(0.25, after7 / 7);
   const fitR = tier.reduce((s, x) => s + (x.R <= cap4 ? x.R : 0), 0), partH = Math.floor(Math.max(0.25, cap4 - fitR) * 4 + 1e-9) / 4;
   const loadWeek = Object.values(info).reduce((s, y) => s + (!y.dead && !y.fixed && y.R > 0 && (y.past || y.dl <= 7) ? y.R : 0), 0);
   const part = x => {

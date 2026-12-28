@@ -390,6 +390,8 @@
   }
   // A checkout that's open in another tab: {pack, credits, url, at, from}. The Credits sheet shows it until the credits arrive.
   let pending = null, added = null;
+  // "300 Bucks added" is said once: closed any way (Done, X, Escape, a tap outside), the sheet sells packs again the next time
+  dlg.addEventListener("close", () => { added = null; });
   async function buyPack(id, btn){
     if (nativeBucks()) return buyStorePack(id, btn);
     if (!planOk() || !PLAN.checkoutCall) return;

@@ -4,14 +4,16 @@ const {files, manifests} = require("../scripts/build-extension.js");
 
 const ORIGIN = "https://school.example.edu";
 function browser(routes) {
+  // slow: each storage call and request takes a moment, as in a real browser; onSave runs just before something is saved
+  const st = {slow: false, offline: false, onSave: null}, beat = () => st.slow ? new Promise(r => setTimeout(r, 2)) : null;
   const store = {}, listeners = {}, asked = [], granted = new Set([ORIGIN + "/*"]), badge = {text: ""};
   const ev = name => ({addListener: f => { (listeners[name] = listeners[name] || []).push(f); }});
   const chrome = {
     runtime: {id: "ext", getURL: p => "chrome-extension://ext/" + p, getManifest: () => ({version: "1.0.0"}), getPlatformInfo: async () => ({}), onMessage: ev("msg"), onMessageExternal: ev("ext"), onInstalled: ev("installed"), onStartup: ev("startup")},
     storage: {local: {
-      get: async k => { const keys = k == null ? Object.keys(store) : [].concat(k); const o = {}; keys.forEach(x => { if (x in store) o[x] = JSON.parse(JSON.stringify(store[x])); }); return o; },
-      set: async o => { Object.assign(store, JSON.parse(JSON.stringify(o))); },
-      remove: async k => { [].concat(k).forEach(x => delete store[x]); }
+      get: async k => { await beat(); const keys = k == null ? Object.keys(store) : [].concat(k); const o = {}; keys.forEach(x => { if (x in store) o[x] = JSON.parse(JSON.stringify(store[x])); }); return o; },
+      set: async o => { await beat(); if (st.onSave) await st.onSave(o); Object.assign(store, JSON.parse(JSON.stringify(o))); },
+      remove: async k => { await beat(); [].concat(k).forEach(x => delete store[x]); }
     }, onChanged: ev("storage")},
     permissions: {contains: async p => p.origins.every(o => granted.has(o)), remove: async p => { p.origins.forEach(o => granted.delete(o)); return true; }, onAdded: ev("padd"), onRemoved: ev("prem")},
     alarms: {clear: async () => true, create: async () => {}, onAlarm: ev("alarm")},
@@ -20,6 +22,7 @@ function browser(routes) {
     scripting: {executeScript: async () => { throw new Error("no tabs here"); }}
   };
   const fetch = async (url, opts) => {
+    await beat(); if (st.offline) throw new TypeError("Failed to fetch");
     const u = new URL(url); asked.push([(opts && opts.method) || "GET", u.origin, u.pathname + u.search]);
     const hit = routes.find(([re]) => re.test(u.pathname + u.search));
     const body = hit ? (typeof hit[1] === "function" ? hit[1](u) : hit[1]) : null, status = hit ? (hit[2] || 200) : 404;
@@ -31,7 +34,7 @@ function browser(routes) {
   const send = (m, sender) => new Promise(res => listeners.msg[0](m, sender || {id: "ext", url: "chrome-extension://ext/popup.html"}, res));
   const sendExt = (m, origin) => new Promise(res => { const kept = listeners.ext[0](m, {origin, url: origin + "/"}, res); if (!kept) res(undefined); });
   const fire = (name, ...a) => (listeners[name] || []).forEach(f => f(...a));
-  return {send, sendExt, fire, store, asked, granted, badge};
+  return {send, sendExt, fire, store, asked, granted, badge, st};
 }
 const DAY = 864e5, iso = d => new Date(Date.now() + d * DAY).toISOString();
 const CANVAS = [
@@ -137,5 +140,37 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); };
     c.granted.add(OTHER + "/*");
     const r3 = await c.send({op: "add", origin: OTHER, platform: "canvas", replace: true});
     ok(r3.ok && c.store.schools.canvas.origin === OTHER && !c.granted.has(ORIGIN + "/*"), "Switch replaces it and drops the old site's permission"); }
+  // coming back from signing in at the school: the sign-in page itself counted as a try a minute ago
+  { const until = async f => { for (let i = 0; i < 150 && !f(); i++) await new Promise(r => setTimeout(r, 10)); return f(); };
+    const out = () => ({state: "login", at: Date.now() - 60000, lastOk: 0, fails: 6});
+    for (const [what, go] of [["the school site opens", c => c.fire("tabs", 1, {status: "complete"}, {id: 1, url: ORIGIN + "/"})], ["Studyboard opens", c => c.send({op: "sync", why: "open"}, fromPage)], ["Studyboard asks for a sync", c => c.send({op: "sync"}, fromPage)]]) {
+      const c = browser(CANVAS); await c.send({op: "add", origin: ORIGIN, platform: "canvas"}); await until(() => c.store["result:canvas"] && c.store.status.canvas.state === "ok");
+      c.store.status.canvas = out(); await go(c);
+      ok(await until(() => c.store.status.canvas.state === "ok"), "signed out a minute ago, then " + what + ": it reads again"); }
+    const c = browser(CANVAS); await c.send({op: "add", origin: ORIGIN, platform: "canvas"}); await until(() => c.store["result:canvas"] && c.store.status.canvas.state === "ok");
+    c.store.status.canvas = Object.assign(out(), {at: Date.now() - 5000}); const k = c.asked.length;
+    c.fire("tabs", 1, {status: "complete"}, {id: 1, url: ORIGIN + "/login"}); await new Promise(r => setTimeout(r, 60));
+    ok(c.asked.length === k, "but not again within 15 seconds"); }
+
+  // two sites finishing together keep their own status
+  { const MOODLE = "https://moodle.example.edu", c = browser(CANVAS), done = () => ["canvas", "moodle"].every(id => ["ok", "error", "login"].includes(((c.store.status || {})[id] || {}).state));
+    c.granted.add(MOODLE + "/*"); await c.send({op: "add", origin: ORIGIN, platform: "canvas"}); await c.send({op: "add", origin: MOODLE, platform: "moodle"});
+    for (let i = 0; i < 200 && !done(); i++) await new Promise(r => setTimeout(r, 10));
+    c.st.slow = c.st.offline = true; await c.send({op: "sync"});
+    ok(c.store.status.canvas.state === "error" && c.store.status.moodle.state === "error", "two sites failing at once are both marked: " + JSON.stringify([c.store.status.canvas.state, c.store.status.moodle.state])); }
+
+  // what was being read when it stopped being wanted is never kept
+  { const start = async () => { const c = browser(CANVAS); c.st.slow = true; await c.send({op: "add", origin: ORIGIN, platform: "canvas"}); return c; }, rest = () => new Promise(r => setTimeout(r, 400));
+    let c = await start(); await c.send({op: "forget"}, fromPage); await rest();
+    ok(c.asked.length && !c.store["result:canvas"] && c.store.status.canvas.state !== "syncing", "signing out of Studyboard while a school is read: what was read isn't kept");
+    c = await start(); let once = true;
+    c.st.onSave = async o => { if (o["result:canvas"] && once) { once = false; await c.send({op: "forget"}, fromPage); } }; await rest();
+    ok(!once && !c.store["result:canvas"], "nor when the sign-out comes just as it's being saved");
+    await c.send({op: "sync", id: "canvas"}); ok(c.store["result:canvas"] && c.store.status.canvas.state === "ok", "the next read is kept as usual");
+    c = await start(); await c.send({op: "remove", id: "canvas"}); await rest();
+    ok(!c.store["result:canvas"] && !c.store.status.canvas, "a school removed while it's read leaves nothing behind");
+    c = await start(); const NEXT = "https://college.example.edu"; c.granted.add(NEXT + "/*");
+    await c.send({op: "add", origin: NEXT, platform: "canvas", replace: true}); await rest();
+    ok(c.store["result:canvas"].origin === NEXT && c.asked.some(a => a[1] === NEXT), "switching schools mid-read reads the new one and keeps only that"); }
   console.log("extension: " + n + " checks passed");
 })().catch(e => { console.error(e); process.exit(1); });

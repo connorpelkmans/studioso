@@ -49,6 +49,25 @@ const forT = (list, kind) => list.filter(r => r.taskId === "t1" && (!kind || r.k
   const far = forT(run([T({nag: true, due: "2026-11-02", time: "09:00"})], {nagEvery: 120, nagTimes: 10}, at("2026-11-02", "06:00")), "nag");
   ok(far.every(r => r.at <= at("2026-11-03", "09:00")), "stops a day after the due time");
 }
+// The repeats stay where they were when the list is worked out again after the reminder has gone by (it is, on every edit and visit)
+{
+  const D = "2026-11-02", timed = T({due: D, time: "17:00"}), untimed = T({due: "2026-11-03", time: ""}), cfg = {nag: true, nagEvery: 15, nagTimes: 5};
+  const at2 = (t, hhmm, day) => forT(run([t], cfg, at(day || D, hhmm)), "nag").map(r => hm(r.at) + " " + r.id);
+  const before = at2(timed, "14:00");
+  eq(before.map(x => x.slice(0, 5)), ["15:15", "15:30", "15:45", "16:00", "16:15"], "after the 3 PM reminder");
+  eq(at2(timed, "15:12"), before, "the same ones at 3:12, with the same ids");
+  eq(at2(timed, "15:42"), before.slice(2), "and what's left of them at 3:42");
+  eq(at2(untimed, "18:12").map(x => x.slice(0, 5)), ["18:15", "18:30", "18:45", "19:00", "19:15"], "no time: they go on that evening");
+  eq(at2(untimed, "07:35", "2026-11-03").map(x => x.slice(0, 5)), ["07:45", "08:00", "08:15", "08:30", "08:45"], "and again on the morning it's due");
+  eq(at2(T({due: D, time: "17:00", remind: "1d"}), "16:05").map(x => x.slice(0, 5)), ["16:15", "16:30", "16:45", "17:00", "17:15"], "the reminder was yesterday: from the hour before it's due");
+}
+// An event moved to later the same day after its reminder went off is reminded again at the new time (its id is new)
+{
+  const ev = (start, study) => R.compute({now: at("2026-11-02", "14:00"), tasks: [], occ: [{id: "e:e1:2026-11-02", date: "2026-11-02", start, title: "Advisor", study}], cards: [], cfg: {quiet: false, morning: false, events: true, nudges: true}, snoozes: [], smart: []}).filter(r => /^r:[en]:/.test(r.id));
+  const a = ev("15:10"), b = ev("17:00");
+  ok(a.length === 1 && b.length === 1 && a[0].id !== b[0].id && a[0].id === ev("15:10")[0].id, "the time is part of the id: " + a[0].id + " / " + b[0].id);
+  ok(ev("15:10", true)[0].id !== ev("17:00", true)[0].id, "a study event too");
+}
 // More than one reminder per task
 {
   const L = forT(run([T({remindAlso: ["1w", "1d", "15m", "bogus"]})]), "task").map(r => r.id.split(":")[3]);

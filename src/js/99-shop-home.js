@@ -175,8 +175,8 @@
   function resultsHtml(q){
     const words = q.toLowerCase().split(/\s+/).filter(Boolean), hit = t => words.every(w => t.includes(w));
     const out = [];
-    [["skin", LIST.skin()], ["sticker", LIST.sticker()], ["card", LIST.card()], ["pin", LIST.pin()], ["note", NOTE_SHAPES]].forEach(([kind, list]) => list.forEach(x => {
-      const text = [x.name, x.desc, x.group, x.theme && (SKINS.find(s => s.id === x.theme) || {}).name, kind === "comp" ? "companion" : kind === "sticker" ? "stickers" : kind === "card" ? "flashcard" : kind].join(" ").toLowerCase();
+    [["skin", LIST.skin()], ["sticker", LIST.sticker()], ["card", LIST.card()], ["pin", LIST.pin()], ["note", NOTE_SHAPES], ["comp", LIST.comp().filter(c => c.theme === "plain" || shown(c))]].forEach(([kind, list]) => list.forEach(x => {
+      const text = [x.name, x.desc, x.group, x.theme && (SKINS.find(s => s.id === x.theme) || {}).name, kind === "comp" ? "companion " + (x.kind || "") : kind === "sticker" ? "stickers" : kind === "card" ? "flashcard" : kind].join(" ").toLowerCase();
       if (hit(text)) out.push([kind, x.id]);
     }));
     setList().forEach(x => { const text = [x.name, x.blurb, x.cat, x.pieces.join(" "), x.skins.map(th => (SKINS.find(s => s.id === th) || {}).name).join(" "), "set signature sets companion outfit accessories"].join(" ").toLowerCase(); if (hit(text)) out.push(["aset", x.id]); });
@@ -242,12 +242,17 @@
     if (r && r.pins && r.pins.length) LOOK.pin = r.pins[0];
   }
   function startLook(kind, id){
-    if (!LOOK) {
-      const c = cfg(), r = rec(c.skin);
-      LOOK = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
-      if (LOOK.card === "theme") LOOK.card = (r && r.card) || "index";
-      LOOK0 = Object.assign({}, LOOK);   // as it was on the board, so Done only puts on what was changed
-    }
+    // as it is on the board now
+    const c = cfg(), r = rec(c.skin), now = {skin: c.skin, comp: curComp(), aset: setNow(), card: cardStyleOf(null), note: noteShapeOf(null), pin: notePinOf(null), cm: CM() ? CM().current() : ""};
+    if (now.card === "theme") now.card = (r && r.card) || "index";
+    // A look begun earlier keeps the pieces picked for it; the rest follows the board, which may have changed since (another theme
+    // used from Themes, or a sync), or wearing the look would put the old theme back
+    if (LOOK && LOOK0) {
+      const skin = LOOK.skin;
+      Object.keys(now).forEach(k => { if (LOOK[k] === LOOK0[k]) LOOK[k] = now[k]; });
+      if (LOOK.skin !== skin && !compsOf(LOOK.skin).includes(LOOK.comp)) LOOK.comp = now.comp;
+    } else LOOK = Object.assign({}, now);
+    LOOK0 = now;   // so Done only puts on what was changed
     if (kind === "skin") matchTo(id);
     else if (kind === "comp") { const c = allComps().find(x => x.id === id); if (c && c.theme && c.theme !== "plain" && SKINS.some(s => s.id === c.theme) && c.theme !== LOOK.skin) matchTo(c.theme); LOOK.comp = id; }
     else if (kind === "aset") LOOK.aset = id;
@@ -550,7 +555,7 @@
 
   hook("act", (act, el) => {
     if (!el || !el.dataset) return false;
-    if (act === "sbh-go") { const id = el.dataset.id; if (id !== VIEW) KEEP[id] = 0; if (id === "look" && !LOOK) startLook("", ""); styleShop(id); return true; }
+    if (act === "sbh-go") { const id = el.dataset.id; if (id !== VIEW) KEEP[id] = 0; if (id === "look" && VIEW !== "look") startLook("", ""); styleShop(id); return true; }
     if (act === "sbh-try") { startLook(el.dataset.kind, el.dataset.id); styleShop("look"); return true; }
     // A sticker pack you have: a look at every sticker in it, over the shop (nothing else is drawn again). One you don't have
     // opens its buy sheet, which shows them too.

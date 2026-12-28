@@ -443,18 +443,23 @@ function withAnn(f, d){
 }
 function offerDates(f, n, ann){
   const dated = ann.filter(a => a.date); if (!dated.length || !n) return;
-  const changes = [], said = [];
+  // each change is made when Update My Planner is tapped, from the planner as it is then (get), so an edit made in the meantime is kept
+  const list = [], find = a => inPlan(f.courseId || "", {title: a.what, type: ANN_TYPE[a.kind], due: a.date, moved: a.moved}, lecDate(f));
   dated.forEach(a => {
-    const m = inPlan(f.courseId || "", {title: a.what, type: ANN_TYPE[a.kind], due: a.date, moved: a.moved}, lecDate(f));
+    const m = find(a);
     if (m && m.k === "same") return;
-    if (m && m.k === "move") { if (changes.some(c => c.id === m.t.id)) return; changes.push(moveDue(m.t, a.date)); said.push(`${m.t.title} moves to ${fmtShort(a.date)}`); return; }
+    if (m && m.k === "move") { const id = m.t.id; if (list.some(c => c.id === id)) return;
+      list.push({id, said: `${m.t.title} moves to ${fmtShort(a.date)}`, get: () => { const t = state.tasks[id]; return t && t.due !== a.date ? moveDue(t, a.date) : null; }}); return; }
     const t2 = normTask({id: uid(), created: Date.now(), title: a.what.slice(0, 190), type: ANN_TYPE[a.kind], due: a.date, courseId: f.courseId || "", status: "todo", notes: `Said in class on ${fmtDate(lecDate(f))}: ${a.note}`});
-    changes.push({kind: "task", id: t2.id, after: t2}); said.push(`${a.what} on ${fmtShort(a.date)}${m && m.t.due ? ` (you also have ${m.t.title}, ${fmtShort(m.t.due)})` : ""}`);
+    list.push({id: t2.id, said: `${a.what} on ${fmtShort(a.date)}${m && m.t.due ? ` (you also have ${m.t.title}, ${fmtShort(m.t.due)})` : ""}`, get: () => { const x = find(a); return x && x.k === "same" ? null : {kind: "task", id: t2.id, after: t2}; }});
   });
-  if (!changes.length) return;
+  if (!list.length) return;
   const next = () => ({text: "Next: turn these notes into flashcards.", go: "Make Cards", run: () => makeCards(n.id)});
-  bar({text: `Your notes are saved. In class you were told: ${said.join("; ")}.`, go: changes.length === 1 ? "Update My Planner" : `Update My Planner (${changes.length})`, after: next,
-    run: () => { const inv = applyChanges(changes, `Planner updated from “${f.name}”`); refresh(); bar({text: `Planner updated: ${said.join("; ")}.`, go: "Next: Make Cards", run: () => makeCards(n.id), undo: inv}); }});
+  bar({text: `Your notes are saved. In class you were told: ${list.map(c => c.said).join("; ")}.`, go: list.length === 1 ? "Update My Planner" : `Update My Planner (${list.length})`, after: next,
+    run: () => {
+      const todo = list.map(c => ({c, x: c.get()})).filter(y => y.x), changes = todo.map(y => y.x), said = todo.map(y => y.c.said);
+      if (!changes.length) { toast("There's nothing left to change in your planner."); bar(next()); return; }
+      const inv = applyChanges(changes, `Planner updated from “${f.name}”`); refresh(); bar({text: `Planner updated: ${said.join("; ")}.`, go: "Next: Make Cards", run: () => makeCards(n.id), undo: inv}); }});
 }
 function openNote(id){
   const n = state.notes[id]; if (!n) { toast("That note is gone."); return; }

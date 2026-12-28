@@ -207,15 +207,16 @@
     const c = changesFor(mv); if (!c || !c.changes.length) { toast("That move no longer fits your plan."); return false; }
     // what was true when it was applied, for "It reports back"
     const base = {min: mv.min != null ? mv.min : undefined, mark: mv.cid ? lastMark(mv.cid) : null, days: c.days, part: mv.part || "", n: c.ids.length};
-    const undo = applyChanges(c.changes, c.label);
+    // however it's undone (the notice, Ctrl+Z or this sheet), Coach forgets it too: it can be applied again and isn't reported on
+    const forget = () => { setCfg({applied: applied().filter(r => !(r.key === key && r.wk === wk))}); if (UNDO && UNDO.key === key && UNDO.wk === wk) UNDO = null; };
+    applyChanges(c.changes, c.label, null, {onUndo: forget}); const step = applyChanges.last;
     record(mv, wk, c.ids, {base, label: c.label, mode: mv.k === "planned" && mv.ids && mv.ids.length ? "move" : "add"});
-    UNDO = {key, wk, undo, label: c.label};
+    UNDO = {key, wk, step, label: c.label};
     return true;
   }
   function undoLast(){
     const u = UNDO; if (!u) return;
-    applyChanges(u.undo, null); UNDO = null;
-    setCfg({applied: applied().filter(r => !(r.key === u.key && r.wk === u.wk))});
+    UNDO = null; u.step.undo();
     toast("Put back the way it was.");
   }
 

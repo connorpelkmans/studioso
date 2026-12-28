@@ -40,10 +40,20 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     // Yours: using a theme keeps the page where it was
     await act("sbh-go", {id: "yours"}); await page.waitForSelector(".sbh-now", {state: "attached"}); await page.waitForTimeout(500);
     const ys = await page.$$(".sbh-tile.sbh-k-skin"); await ys[2].scrollIntoViewIfNeeded(); await page.waitForTimeout(100);
-    const y0 = await body(); await watch(); await ys[2].click(); await page.waitForTimeout(400);
+    const used = (await ys[2].textContent()).trim(), y0 = await body(); await watch(); await ys[2].click(); await page.waitForTimeout(400);
     const rm = await removed(), y1 = await body();
     ok(Math.abs(y1 - y0) < 3, `Yours: using a theme keeps the page where it was (${y0} to ${y1})`);
     ok(rm <= 6, "Yours: only the previews that changed are made again: " + rm);
+
+    // Build Your Look, opened again: it starts from what's on the board now (it kept the theme from the first time it was opened, and
+    // Wear This Look put that one back)
+    await act("sbh-go", {id: "look"}); await page.waitForSelector(".sbh-slot-h"); await page.waitForTimeout(400);
+    const slots = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll(".sbh-slot-h")].map(b => [b.dataset.id, (b.querySelector(".sbh-slot-t b") || {}).textContent])));
+    ok(slots.skin && used.includes(slots.skin), "Build Your Look, opened again, shows the theme that's on now: " + JSON.stringify([used, slots.skin]));
+    // the shop's search finds companions, the free ones too, by name
+    await act("sbh-go", {id: "home"}); await page.waitForSelector("#sbhQ"); await page.fill("#sbhQ", "mochi"); await page.waitForTimeout(400);
+    ok(await page.locator('.sbh-res [data-kind="comp"]').count() >= 1, "searching a companion's name finds it"); await page.fill("#sbhQ", "");
+    await act("sbh-go", {id: "yours"}); await page.waitForSelector(".sbh-now", {state: "attached"}); await page.waitForTimeout(500);
 
     // Stickers: a pack you have shows its stickers
     const st = await page.$(".sbh-tile.sbh-k-sticker"); await st.scrollIntoViewIfNeeded();

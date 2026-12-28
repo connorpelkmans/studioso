@@ -240,4 +240,42 @@ t("everyday subject names, next week, and the course word after read", () => {
   assert.strictEqual(CAP.parseLine("read psych ch 14 pp. 45-80 by wed", c).title, "Read Chapter 14");
   assert.strictEqual(CAP.parseLine("study for orgo final 3h", c).title, "Study for Orgo Final", "a course word inside the title stays");
 });
+t("a time range is its start, and its numbers aren't the title's", () => {
+  const c = {today: "2026-10-07", courses: []}, L = s => CAP.parseLine(s, c);
+  [["exam fri 1-2pm", "Exam", "2026-10-09", "13:00"], ["midterm nov 3 2-3:30pm", "Midterm", "2026-11-03", "14:00"], ["final dec 12 8-10am", "Final", "2026-12-12", "08:00"], ["midterm nov 3 from 2pm to 3:30pm", "Midterm", "2026-11-03", "14:00"],
+   ["quiz mon 11-12:30pm", "Quiz", "2026-10-12", "11:00"], ["quiz fri 9am-11am", "Quiz", "2026-10-09", "09:00"], ["exam oct 20 6 - 8pm", "Exam", "2026-10-20", "18:00"], ["class fri 9:30am to 10:45am", "Class", "2026-10-09", "09:30"]]
+    .forEach(([s, title, due, time]) => assert.deepStrictEqual([L(s).title, L(s).due, L(s).time], [title, due, time], s));
+  // a number before a dash that isn't a time
+  [["exam 1 - 2pm friday", "Exam 1", "14:00"], ["cs 10 - 2pm friday", "Cs 10", "14:00"], ["hw 2-5pm friday", "Homework 2", "17:00"], ["hw 3 - 11:59pm fri", "Homework 3", "23:59"], ["chapters 1-3 due 8pm fri", "Chapters 1-3", "20:00"]]
+    .forEach(([s, title, time]) => assert.deepStrictEqual([L(s).title, L(s).time], [title, time], s));
+});
+t("tonight at 8 is 8 PM; tomorrow at 8 is still asked about", () => {
+  const c = {today: "2026-10-07", courses: []};
+  const a = CAP.parseLine("hw due tonight at 8", c); assert.deepStrictEqual([a.due, a.time, a.flags.includes("ampm")], ["2026-10-07", "20:00", false]);
+  assert.strictEqual(CAP.parseLine("hw tonight", c).time, "23:59");
+  assert.ok(CAP.parseLine("hw tomorrow at 8", c).flags.includes("ampm"));
+});
+t("'the 3rd' is a date only where a date goes", () => {
+  const c = {today: "2026-10-07", courses: []}, L = s => CAP.parseLine(s, c);
+  assert.deepStrictEqual([L("finish the 3rd problem set by the 12th").title, L("finish the 3rd problem set by the 12th").due], ["3rd Problem Set", "2026-10-12"]);
+  assert.strictEqual(L("turn in the 2nd draft on the 21st").due, "2026-10-21");
+  assert.strictEqual(L("essay due the 15th").due, "2026-10-15"); assert.strictEqual(L("quiz on the 20th at 2pm").due, "2026-10-20");
+});
+t("hours and minutes together, and hours of something", () => {
+  const c = {today: "2026-10-07", courses: []}, L = s => CAP.parseLine(s, c);
+  [["lab report fri 1 hour 30 min", 1.5], ["lab report fri 1h30", 1.5], ["essay fri an hour and a half", 1.5], ["2 and a half hours of chem fri", 2.5], ["lab report fri 2h", 2], ["essay fri 90 min", 1.5]].forEach(([s, h]) => assert.strictEqual(L(s).hours, h, s));
+  assert.strictEqual(L("2 and a half hours of chem fri").title, "Chem", "the word after 'of' is what the time is for");
+});
+t("pages make a reading only when nothing says it's written", () => {
+  const c = {today: "2026-10-07", courses: []}, L = s => CAP.parseLine(s, c);
+  assert.strictEqual(L("write 2 page response fri").type, "Assignment"); assert.strictEqual(L("read 20 pages fri").type, "Reading"); assert.strictEqual(L("20 pages of history fri").type, "Reading");
+});
+t("a task you already have: the same title and day in the same course, and still open if it has no day", () => {
+  const D = (o) => Object.assign({title: "Quiz 1", due: "2026-10-09", courseId: "c1", flags: []}, o), dup = (d, ex) => CAP.dedupe([d], ex).dups === 1;
+  assert.ok(dup(D(), [{title: "Quiz 1", due: "2026-10-09", courseId: "c1"}]), "same course");
+  assert.ok(!dup(D(), [{title: "Quiz 1", due: "2026-10-09", courseId: "c2"}]), "another course's quiz isn't the same one");
+  assert.ok(dup(D({courseId: ""}), [{title: "Quiz 1", due: "2026-10-09", courseId: "c2"}]), "no course said: checked as before");
+  assert.ok(dup(D({due: ""}), [{title: "Quiz 1", due: "", courseId: "c1", done: false}]), "an open one with no day");
+  assert.ok(!dup(D({due: ""}), [{title: "Quiz 1", due: "", courseId: "c1", done: true}]), "last month's finished one can be added again");
+});
 console.log(n + " capture tests passed");

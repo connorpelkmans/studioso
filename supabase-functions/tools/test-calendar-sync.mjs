@@ -125,7 +125,8 @@ await test("time zones: wall clock to UTC and back, across a DST change", async 
   assert.equal(new Date(F.zonedMs(TZ, "2026-11-02", "17:00")).toISOString(), "2026-11-02T22:00:00.000Z", "after the fall-back");
   assert.deepEqual(F.wallOf(TZ, Date.parse("2026-11-02T22:00:00Z")), { date: "2026-11-02", time: "17:00" });
   assert.deepEqual(F.wallSpan({ s: "D2026-10-14", e: "D2026-10-17" }, TZ), { allDay: true, date: "2026-10-14", endDate: "2026-10-16" }, "all-day ends are exclusive in calendars");
-  assert.deepEqual(F.wallSpan({ s: "T" + Date.parse("2026-10-16T21:00:00Z"), e: "T" + Date.parse("2026-10-17T05:00:00Z") }, TZ), { allDay: false, date: "2026-10-16", start: "17:00", end: "23:59" }, "past midnight ends the day");
+  assert.deepEqual(F.wallSpan({ s: "T" + Date.parse("2026-10-16T21:00:00Z"), e: "T" + Date.parse("2026-10-17T05:00:00Z") }, TZ), { allDay: false, date: "2026-10-16", start: "17:00", end: "01:00" }, "a night shift keeps its end the next morning");
+  assert.equal(F.wallSpan({ s: "T" + Date.parse("2026-10-16T21:00:00Z"), e: "T" + Date.parse("2026-10-18T05:00:00Z") }, TZ).end, "23:59", "one that runs into another day ends the day");
 });
 await test("what the app sends is checked: keys, titles, dates in the window, times", async () => {
   assert.equal(F.cleanWant({ k: "x:1", title: "a", date: "2026-10-12" }, "2026-10-01", "2026-12-01"), null, "unknown key kind");

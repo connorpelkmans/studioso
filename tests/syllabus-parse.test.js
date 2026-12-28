@@ -104,4 +104,28 @@ Object.entries(DAYS).forEach(([s, d]) => eq(SY.meetingDays(s), d, "class days of
 eq(SY.breakdown("BIOL 1210 Course Outline\nGrading\nLab Report 15%\nMidterm Exam: 35%\n- Term Essay 20%\nFinal Project 30%\nWeekly Quizzes 10%\nTotal 100%\nLate work loses 10% a day"),
   [{t: "Lab Report", w: 15}, {t: "Midterm Exam", w: 35}, {t: "Term Essay", w: 20}, {t: "Final Project", w: 30}], "named breakdown lines, not categories, totals or rules");
 eq(SY.breakdown("Lab Report 15%, Term Essay 20%; Final Project 30%"), [{t: "Lab Report", w: 15}, {t: "Term Essay", w: 20}, {t: "Final Project", w: 30}], "a one-line breakdown is split into its parts");
+// Dates, times and weekdays written the way syllabi write them. [line, title, due, time] ("" = none); "-" as the title = nothing is added
+{
+  const rows = [
+    // a time or a count after the date isn't a second day, and two days still are
+    ["October 14, 6-8 PM Exam 1", "Exam 1", "2026-10-14", "18:00"], ["Exam 2 (Oct 14, 7-9pm)", "Exam 2", "2026-10-14", "19:00"], ["Oct 14, 2026, 6-8 PM Exam 1", "Exam 1", "2026-10-14", "18:00"], ["Nov 3, 5 pages: Essay 1 due", "Essay 1", "2026-11-03", ""],
+    ["Oct 14 & 16 Quiz 1", "Quiz 1", "2026-10-16", ""], ["Sept 9, 11 Lab 1 due", "Lab 1", "2026-09-11", ""],
+    // the hours after a weekday aren't a month and day; a dated weekday still is
+    ["Midterm 1 Tuesday 7-9pm, Oct 6", "Midterm 1", "2026-10-06", "19:00"], ["Tue 10-13 Quiz 1", "Quiz 1", "2026-10-13", ""], ["Wed 9.30 Quiz 2", "Quiz 2", "2026-09-30", ""],
+    // a time isn't the item's number
+    ["Midterm Oct 14 7-9pm", "Midterm", "2026-10-14", "19:00"], ["Quiz Oct 9 3pm", "Quiz", "2026-10-09", "15:00"], ["Quiz 3 Oct 9 3pm", "Quiz 3", "2026-10-09", "15:00"], ["Homework 2 - 11:59 PM, Oct 9", "Homework 2", "2026-10-09", "23:59"],
+    // a weekday named in a week's row is that day of it
+    ["Week 4 (Sep 21 - 25): Quiz 2 on Thursday", "Quiz 2", "2026-09-24", ""], ["Sep 20 - 26 | Stars | Quiz 2 Thursday", "Quiz 2", "2026-09-24", ""], ["Week 5 (Sep 28 - Oct 2): Monday lecture, Wednesday Quiz 2", "Quiz 2", "2026-09-30", ""], ["Friday Oct 16 | HW 5 due Monday", "Homework 5", "2026-10-19", ""],
+    ["Mon Oct 12 | Cells | Quiz 3", "Quiz 3", "2026-10-12", ""], ["Fri Oct 16: Quiz 4 (Friday)", "Quiz 4", "2026-10-16", ""], ["Sep 14 | Project 1: The Sun and Planets", "Project 1", "2026-09-14", ""], ["Week 9 | Oct 26-30 | Essay 2 due Fri 5pm", "Essay 2", "2026-10-30", "17:00"],
+    // a holiday on the line doesn't hide that week's own work, and isn't work itself
+    ["Week 2 (Sep 7 - 11) Labor Day Mon, no class. Quiz 1 Fri", "Quiz 1", "2026-09-11", ""], ["Dec 7 Last day of class. Final exam Dec 12 8-10am", "Final Exam", "2026-12-12", "08:00"], ["Oct 12 Fall break. Homework 4 due Oct 16", "Homework 4", "2026-10-16", ""],
+    ["Nov 26 Thanksgiving, no class, no quiz", "-"], ["Nov 26 Thanksgiving, no lab 5", "-"], ["Last day to withdraw Nov 6, Exam 2 grades posted", "-"],
+  ];
+  rows.forEach(([line, title, due, time]) => {
+    const its = items("Schedule\n" + line);
+    if (title === "-") return eq(its.map(x => x.title), [], line);
+    const x = its.find(i => i.title === title) || {};
+    eq([its.length, x.title, x.due, x.time], [1, title, due, time], line + " => " + JSON.stringify(its.map(i => [i.title, i.due, i.time])));
+  });
+}
 console.log(`syllabus-parse.test: ${n} checks passed`);

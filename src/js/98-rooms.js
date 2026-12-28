@@ -166,7 +166,7 @@
   function updateChannel(){ const g = wantGid(); if (g !== R.chGid || (g && !R.ch)) { disconnect(); if (g) connect(g); } else trackMe(); }
   function connect(gid){
     const c = cli(); if (!c || typeof c.channel !== "function") return;
-    R.chGid = gid; R.chTriedPublic = false; R.chPublic = false; R.presence = new Map(); R.presenceOK = false; R.tracked = false;
+    R.chGid = gid; R.chTriedPublic = false; R.chJoined = false; R.chPublic = false; R.presence = new Map(); R.presenceOK = false; R.tracked = false;
     const mk = priv => {
       R.chPublic = !priv;
       const ch = c.channel("sbroom:" + gid, {config: priv ? {private: true, presence: {key: myId()}, broadcast: {self: false, ack: false}} : {private: false}});
@@ -179,9 +179,12 @@
       try {
         ch.subscribe(status => {
           if (R.ch !== ch) return;
-          if (status === "SUBSCRIBED") { R.chReady = true; R.tracked = false; trackMe(); }
-          else if (status === "CHANNEL_ERROR" && priv && !R.chTriedPublic) {
-            R.chTriedPublic = true; R.chReady = false; try { c.removeChannel(ch); } catch(e) {}
+          // (again after a drop: read what changed meanwhile)
+          if (status === "SUBSCRIBED") { R.chReady = true; R.tracked = false; trackMe(); if (R.chJoined) loadRoomSoon(gid); R.chJoined = true; }
+          // Refused from the start: a server without the room rules, so listen without presence. Once it has worked, an error is only a
+          // dropped connection, and the channel comes back by itself.
+          else if (status === "CHANNEL_ERROR" && priv && !R.chJoined && !R.chTriedPublic && navigator.onLine !== false) {
+            R.chTriedPublic = true; R.chReady = false; R.presence = new Map(); R.presenceOK = false; try { c.removeChannel(ch); } catch(e) {}
             R.ch = mk(false);
           } else if (status === "CLOSED" || status === "TIMED_OUT" || status === "CHANNEL_ERROR") { R.chReady = false; R.tracked = false; }
         });

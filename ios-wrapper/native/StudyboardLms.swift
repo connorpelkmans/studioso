@@ -114,7 +114,7 @@ func sbOpenInSafari(_ url: URL) {
 // Navigation and permission rules shared by the sign-in view and the hidden view
 private class SBGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
     var onFinish: (() -> Void)?
-    var onFail: (() -> Void)?
+    var onFail: ((Error) -> Void)?
     var onGoogle: (() -> Void)?
     func webView(_ webView: WKWebView, decidePolicyFor navigationAction: WKNavigationAction, decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
         let u = navigationAction.request.url, s = u?.scheme?.lowercased() ?? ""
@@ -122,8 +122,8 @@ private class SBGuard: NSObject, WKNavigationDelegate, WKUIDelegate {
         decisionHandler(s == "https" || s == "about" ? .allow : .cancel)
     }
     func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { onFinish?() }
-    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { onFail?() }
-    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { onFail?() }
+    func webView(_ webView: WKWebView, didFail navigation: WKNavigation!, withError error: Error) { onFail?(error) }
+    func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) { onFail?(error) }
     @available(iOS 15.0, *)
     func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo, type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) { decisionHandler(.deny) }
     func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration, for navigationAction: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
@@ -529,7 +529,13 @@ public class StudyboardLmsPlugin: CAPPlugin, CAPBridgedPlugin {
                 }
             }
             r.guardDelegate.onFinish = go
-            r.guardDelegate.onFail = go
+            // nothing loaded at all (no internet, the site is down): that isn't being signed out. A page cancelled for the next one says nothing yet
+            r.guardDelegate.onFail = { [weak r] error in
+                guard let r = r, !r.done else { return }
+                let e = error as NSError, net = e.domain == NSURLErrorDomain
+                if net && e.code == NSURLErrorCancelled { return }
+                if net && sbOrigin(r.wv.url).isEmpty { r.finish(["error": "network"], reply) } else { go() }
+            }
             // the school wants Google again: Safari can hand a fresh sign-in over the next time the site is open there
             r.guardDelegate.onGoogle = { [weak r] in
                 guard let r = r, !r.done else { return }

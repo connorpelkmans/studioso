@@ -67,7 +67,7 @@ export function config(env) {
 }
 
 // Who is signed in, and whether they pay for Pro
-const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Request, X-Studyboard-Attest, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform, X-Studyboard-Tool, X-Studyboard-Item, X-Studyboard-Item-Due, X-Studyboard-Term-Start", "Access-Control-Max-Age": "86400" };
+const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Methods": "GET, POST, DELETE, OPTIONS", "Access-Control-Allow-Headers": "Authorization, Content-Type, X-Studyboard-Request, X-Studyboard-Attest, X-Studyboard-Device, X-Studyboard-Human, X-Studyboard-Platform, X-Studyboard-Tool, X-Studyboard-Item, X-Studyboard-Item-Due, X-Studyboard-Term-Start, X-Studyboard-Apple", "Access-Control-Max-Age": "86400" };
 export const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...CORS, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const seen = new Map();
 // A Supabase access token is a signed JWT: header.payload.signature, base64url, header starting {" (eyJ), and an HS256/ES256/RS256

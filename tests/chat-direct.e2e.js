@@ -588,6 +588,55 @@ let fails = 0, n = 0; const ok = (c, m) => { n++; console.log((c ? "ok   " : "FA
     a = await chat("make flashcards from the slides i uploaded yesterday");
     ok(/attach/i.test(a) && await p.evaluate(n => Object.keys(window.__sbSync.state.decks).length === n, d0), "slides that aren't here are said, no empty deck: " + a); }
   await p.evaluate(() => { window.__stubIntent = null; });
+
+  // ---- changes to several things at once, and to cards just made: what they pick, and one Undo for all of it ----
+  { const day = k => { const d = new Date(); d.setHours(12, 0, 0, 0); d.setDate(d.getDate() + k); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+    const wd = k => ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date(day(k) + "T12:00:00").getDay()];
+    const seedIt = () => p.evaluate(([due, ev]) => { const S = window.__sbSync, T = (id, title, o) => ({kind: "task", id, after: Object.assign({id, title, status: "todo", priority: "med", courseId: "c2", type: "Assignment"}, o)});
+      const card = (id, front, back, o) => Object.assign({id, front, back, box: 0, due: "", seen: 0, right: 0, wrong: 0}, o);
+      S.applyChanges([].concat(Object.keys(S.state.tasks).map(id => ({kind: "task", id, after: null})), Object.keys(S.state.decks).map(id => ({kind: "deck", id, after: null}))), null);
+      S.applyChanges([T("b1", "Problem Set 3", {due}), T("b2", "Lab Writeup", {due}), T("b3", "Chem Quiz 1", {status: "done", due: "2020-01-01"}), T("b4", "Chem Quiz 4", {}),
+        {kind: "event", id: "bn", after: {id: "bn", title: "Night Shift", date: ev, start: "22:00", end: "06:00"}},
+        {kind: "deck", id: "bw", after: {id: "bw", name: "World War One", created: 1, cards: [card("w1", "What is militarism?", "Building up armies", {box: 3, seen: 4}), card("w2", "What is an alliance?", "A promise to help")]}},
+        {kind: "deck", id: "bh", after: {id: "bh", name: "Heart Facts", created: 2, cards: [card("h9", "What is the SA node?", "The pacemaker")]}},
+        {kind: "deck", id: "bf", after: {id: "bf", name: "Freud", created: 3, cards: [card("f1", "What is the id?", "The part that wants things now"), card("f2", "What is avoidance?", "Staying away from it"), card("f3", "Which individual came first?", "Freud")]}},
+        {kind: "deck", id: "bq", after: {id: "bq", name: "Slides Quiz", created: 4, quizOnly: true, cards: [], aiQuizzes: [{id: "bz", title: "Slides Quiz", created: 1, results: [], questions: [{id: "q", type: "single", stem: "s", options: ["a", "b"], correct: [1]}]}]}}], null); }, [day(3), day(5)]);
+    const stub = o => p.evaluate(o => { window.__stubIntent = o; }, o), st = fn => p.evaluate(fn), dues = () => st(() => ["b1", "b2"].map(id => window.__sbSync.state.tasks[id].due).join());
+    // (the reply before, as the chat keeps it: cards it made, or a deck it was about)
+    const reply = a => p.evaluate(a => { const k = "studyboard:comp:chats", L = JSON.parse(localStorage.getItem(k)), c = L.find(x => x.id === window.__sbApp.ui.cpt.id); c.msgs.push({q: "x", at: Date.now(), a: Object.assign({sources: [], followUps: [], actions: []}, a)}); localStorage.setItem(k, JSON.stringify(L)); }, a);
+    const decks = () => st(() => Object.values(window.__sbSync.state.decks).filter(d => !d.quizOnly).map(d => d.name + ":" + d.cards.map(c => (c.id.length === 2 ? c.id : "new") + (c.box || "")).join("+")).sort().join(" "));
+    await seedIt(); await fresh();
+    await stub({intent: "move_task", task: "everything"});
+    a = await chat(`push everything due ${wd(3)} back a week`);
+    ok(await dues() === [day(10), day(10)].join(), `"push everything due ${wd(3)} back a week" is a week later, not the same day: ` + a);
+    await seedIt(); a = await chat(`move everything due ${wd(3)} to ${wd(5)}`);
+    ok(await dues() === [day(5), day(5)].join(), `"move everything due ${wd(3)} to ${wd(5)}" goes to the second day: ` + a);
+    await stub({intent: "mark_done", task: "everything"});
+    a = await chat("mark all my chem tasks done except the quiz");
+    ok(await st(() => { const t = window.__sbSync.state.tasks; return t.b1.status === "done" && t.b4.status === "todo"; }), "\"except the quiz\" keeps the open quiz, not the finished one: " + a);
+    await stub({intent: "edit_item", kind: "event", item: "night shift", field: "duration", value: ""});
+    a = await chat("make the night shift an hour longer");
+    ok(await st(() => window.__sbSync.state.events.bn.end) === "07:00", "a shift past midnight gets an hour longer (10 PM to 7 AM): " + a);
+    // the cards just made, into another deck
+    const made = {answer: "Made 2 cards in World War One.", ref: {kind: "deck", id: "bw"}, cardsMade: {deck: "bw", ids: ["w1", "w2"], src: "", topic: "world war one", made: true}}, d0 = await decks();
+    await reply(made); a = await chat("put those in my heart facts deck");
+    ok(await decks() === "Freud:f1+f2+f3 Heart Facts:h9+w13+w2", "cards moved to another deck keep how well they're known: " + await decks());
+    a = await chat("undo"); ok(await decks() === d0, "and one undo puts them back in the deck they came from: " + await decks());
+    await reply(made); a = await chat("put those in a new deck called war causes");
+    ok(/War Causes:w13\+w2$/.test(await decks()), "\"a new deck called war causes\" is called War Causes: " + await decks()); await chat("undo");
+    // harder ones in their place, five more of them
+    await stub({cards: Array.from({length: 9}, (_, i) => ({front: `Why did part ${i + 1} happen?`, back: "Because of the one before it"}))});
+    await reply(made); a = await chat("make them harder");
+    ok(/World War One:new\+new$/.test(await decks()), "\"make them harder\" swaps them: " + await decks());
+    a = await chat("undo"); ok(await decks() === d0, "and undo brings the first ones back: " + await decks());
+    await reply(made); a = await chat("give me 5 more");
+    ok(/World War One:w13\+w2(\+new){5}$/.test(await decks()), "\"give me 5 more\" is five more, not five in all: " + await decks() + " | " + a); await chat("undo");
+    await stub({intent: "question"});
+    await reply({answer: "Freud has 3 cards.", ref: {kind: "deck", id: "bf"}}); a = await chat("remove the one about id");
+    ok(/Freud:f2\+f3 /.test(await decks()), "\"the one about id\" is the id card, not avoidance or individual: " + await decks());
+    a = await chat("what decks do i have");
+    ok(!/Slides Quiz/.test(a), "a quiz kept without cards isn't listed as a deck: " + a); }
+  await p.evaluate(() => { window.__stubIntent = null; });
   }
   // ---- With Claude (a Claude key in Studyboard AI Pro Mode): one step reads the whole planner and lists the changes; the app makes them
   {

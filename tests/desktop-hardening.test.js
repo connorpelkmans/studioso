@@ -25,7 +25,7 @@ function load(packaged, platform, opt) {
       whenReady: () => ({ then: f => { E.ready = Promise.resolve().then(f); return E.ready; } }), on() {}, quit() {}, enableSandbox: () => { E.sandbox = true; } }),
     ipcMain: { handle: (c, f) => { E.handlers[c] = f; }, on: (c, f) => { E.handlers[c] = f; } },
     protocol: { registerSchemesAsPrivileged() {}, handle: (s, f) => { E.proto = f; } },
-    net: fake({ fetch: async u => { E.fetched.push(u); return { headers: {}, body: "x", status: 200 }; } }),
+    net: fake({ fetch: async (u, o) => { E.fetched.push(u); if (E.net) return E.net(u, o); return { headers: {}, body: "x", status: 200 }; } }),
     shell: { openPath: async p => { E.opened.push(p); return ""; }, showItemInFolder: p => { E.shown.push(p); }, openExternal: async () => {} },
     ...(opt.screen ? { screen: opt.screen } : {}),
     session: fake({ fromPartition: () => fake() }),
@@ -133,6 +133,46 @@ function load(packaged, platform, opt) {
   marks.length = 0;
   await dev.withPlatform("linux", () => dev.handlers["block:clear"](dev.ev()));
   ok(!marks.some(m => m[0] === "pkexec"), "clearing with no block left asks for nothing");
+  // the clean-up that waits for the end of a session takes out that session's block, not one started or resumed since
+  if (process.platform === "linux") {
+    marks.length = 0;
+    const st = await dev.withPlatform("linux", () => dev.handlers["block:start"](dev.ev(), ["youtube.com"], 25));
+    const a = (marks.find(m => m[0] === "pkexec") || [0, []])[1], until = st.until / 1000;
+    const script = String(a[2]).replace(/\/etc\/hosts/g, hostsFile).replace("/etc/.studyboard", path.join(d, ".studyboard")).replace('sleep "$2"', "sleep 0").replace(/&$/, "");
+    const block = u => `# >>> Studyboard focus block until ${u}\n0.0.0.0 youtube.com\n# <<< Studyboard focus block\n`;
+    const run = after => { const p = path.join(d, "after.next"); fs.writeFileSync(p, after); return cp.spawnSync("/bin/sh", ["-c", script, "sh", p, "60", crypto.createHash("sha256").update(after).digest("hex"), a[7]]).status === 0 ? fs.readFileSync(hostsFile, "utf8") : "failed"; };
+    ok(st.status === "ok" && fs.readFileSync(a[4], "utf8").includes(block(until).split("\n")[0] + "\n"), "a block is written with the time it ends");
+    ok(run("127.0.0.1 localhost\n" + block(until)) === "127.0.0.1 localhost\n", "when its time is up its own block is taken out");
+    ok(run("127.0.0.1 localhost\n" + block(until + 600)) === "127.0.0.1 localhost\n" + block(until + 600), "a block with a later end (the session was resumed) stays");
+  }
+  ok(/focus block until \$\{end\}\\\\r\?\\\\n\.\*\?# <<</.test(src) && (src.match(/focus block until \$4\\\\\$\//g) || []).length === 2, "Windows and macOS take out only that block too");
+
+  /* 5b. the on-device AI's download: a full disk, and Pause then Resume */
+  {
+    const ev = dev.ev(), aim = { url: "https://huggingface.co/litert-community/gemma-4-E4B-it-litert-lm/resolve/main/gemma-4-E4B-it.litertlm", size: 7 * 16 * 1024 * 1024, sha256: "" };
+    const info = () => dev.handlers["ai:model:info"](ev), until = async f => { for (let i = 0; i < 60 && !(await f()); i++) await new Promise(r => setTimeout(r, 100)); return f(); };
+    const realStream = fs.createWriteStream; let crashed = null; const bad = e => { crashed = e; }; process.on("uncaughtException", bad);
+    dev.net = async (u, o) => { const m = /bytes=(\d+)-(\d+)/.exec(o.headers.Range); return new Response(Buffer.alloc(+m[2] - +m[1] + 1), { status: 206 }); };
+    fs.createWriteStream = (p, o) => realStream(p, Object.assign({}, o, { fs: { open: fs.open, close: fs.close, write: (...a) => a[a.length - 1](Object.assign(new Error("ENOSPC: no space left on device, write"), { code: "ENOSPC" })) } }));
+    try {
+      ok(await dev.handlers["ai:model:start"](ev, aim) === true, "the download starts");
+      ok(await until(() => !info().running) && info().full === true && !info().done && !crashed, "a full disk ends the download and says so, with no crash: " + crashed);
+      fs.createWriteStream = realStream;
+      dev.net = async () => ({ status: 500 });
+      await dev.handlers["ai:model:start"](ev, aim);
+      ok(info().running && !info().full, "Try Again starts it again");
+      dev.fetched.length = 0;
+      await new Promise(r => setTimeout(r, 1500));   // every piece has failed twice: it waits 15 seconds before the next try
+      dev.handlers["ai:model:pause"](ev); await dev.handlers["ai:model:start"](ev, aim);
+      dev.net = async (u, o) => { const m = /bytes=(\d+)-(\d+)/.exec(o.headers.Range); return new Response(Buffer.alloc(+m[2] - +m[1] + 1), { status: 206 }); };
+      ok(await until(() => info().done) && !info().running, "Pause then Resume at once carries on and finishes");
+      await dev.handlers["ai:model:remove"](ev);
+      dev.net = async () => ({ status: 500 });
+      await dev.handlers["ai:model:start"](ev, aim); dev.handlers["ai:model:pause"](ev); await dev.handlers["ai:model:start"](ev, aim); await dev.handlers["ai:model:remove"](ev);
+      await new Promise(r => setTimeout(r, 300));
+      ok(!info().running && info().size === 0, "Stop after that ends it for good");
+    } finally { fs.createWriteStream = realStream; process.off("uncaughtException", bad); dev.net = null; }
+  }
 
   /* 6. Canvas reply needs the native confirmation */
   const lms = require(path.join(root, "lms.js"));

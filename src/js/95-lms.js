@@ -319,8 +319,7 @@ function cleanFile(r) {
     if (act !== "lms-resync") return;
     const id = el && el.dataset.id, t = id && state.tasks[id], off = t && window.SBLMS_OFF(t);
     if (!off) return true;
-    const n = clone(t); n.status = off.ss;
-    if (off.ss === "done") { n.doneAt = n.doneAt || Date.now(); n.pct = 100; } else { delete n.doneAt; if (n.pct === 100) n.pct = 0; }
+    const n = setTaskStatus(clone(t), off.ss, t.doneAt);
     n.order = nextOrder(off.ss); n[off.f] = Object.assign({}, t[off.f]); delete n[off.f].sm;
     applyChanges([{kind: "task", id, after: normTask(n)}], `${t.title} is back in step with ${off.site}`);
     // and a fresh look at the school site, in case it has changed since
@@ -355,7 +354,7 @@ function cleanFile(r) {
     if (useDate && other.due) { keep.due = other.due; keep.time = other.time || keep.time || ""; }
     if (!keep.location && other.location) keep.location = other.location;
     if (!keep.time && other.time && other.due === keep.due) keep.time = other.time;
-    if (other.status === "done" && keep.status !== "done" && !statusMineAny(keep)) { keep.status = "done"; keep.doneAt = other.doneAt || Date.now(); keep.pct = 100; }
+    if (other.status === "done" && keep.status !== "done" && !statusMineAny(keep)) setTaskStatus(keep, "done", other.doneAt);
     const extra = String(other.notes || "").trim(); if (extra && !String(keep.notes || "").includes(extra)) keep.notes = (keep.notes ? keep.notes + "\n\n" : "") + extra;
     if (other.remoteSrc === "user" && keep.remoteSrc !== "user") { keep.remote = other.remote; keep.remoteSrc = "user"; keep.remoteWhy = "You set this"; keep.remoteAt = Date.now(); keep.remoteSig = ""; }
     if (keep.weight == null && other.weight != null) keep.weight = other.weight;
@@ -1212,7 +1211,7 @@ function cleanFile(r) {
         if (r.due < from && !(r.done && r.gid)) return;
         const done = !!(r.done && o.markDone);
         const t = normTask({id, created: Date.now(), title: val.title, courseId: cid, type: val.type, due: val.due, time: val.time, start: val.start, notes: val.notes, link: val.link, location: val.location,
-          status: done ? "done" : "todo", doneAt: done ? whenDone(r.doneAt, r.due, r.time) : null, pct: done ? 100 : 0, order: nextOrder(done ? "done" : "todo"),
+          status: done ? "done" : "todo", doneAt: done ? whenDone(r.doneAt, r.due, r.time) : null, pct: done && !MILESTONE(val.type) ? 100 : 0, order: nextOrder(done ? "done" : "todo"),
           [F]: Object.assign({key, ou: r.ou, gid: r.gid || "", last: val, seen: {[data.src]: Date.now()}, doneSeen: !!r.done, ss: done ? "done" : "todo", files: r.files || [], made: data.via || data.src || "", madeAt: Date.now()}, data.src === "api" ? {item: !!r.pid} : {}, r.lateUntil ? {lateUntil: r.lateUntil} : {}, r.rx ? {rx: r.rx} : {},
             r.st ? {st: r.st} : {}, r.fb ? {fb: r.fb} : {}, r.rub ? {rub: r.rub} : {}, data.src === "api" ? {sub: r.sub || ""} : {})});
         if (r.outOf && !t[F].outOf) t[F].outOf = r.outOf;
@@ -1236,7 +1235,7 @@ function cleanFile(r) {
       });
       if (t.start && t.due && t.start > t.due) t.start = "";
       const wasDone = prev[F] && prev[F].doneSeen, sMine = statusMine(prev);
-      if (r.done && o.markDone && !wasDone && t.status !== "done" && !sMine) { t.status = "done"; t.doneAt = whenDone(r.doneAt, r.due, r.time); t.pct = 100; t.order = nextOrder("done"); rep.done.push(t); }
+      if (r.done && o.markDone && !wasDone && t.status !== "done" && !sMine) { setTaskStatus(t, "done", whenDone(r.doneAt, r.due, r.time)); t.order = nextOrder("done"); rep.done.push(t); }
       // ticked off by an earlier read before it knew when you handed it in (it took the time of that read): now the school site's time
       else if (r.done && (r.doneAt || (r.due && r.due < todayISO())) && t.status === "done" && !sMine && prev[F] && prev[F].ss === "done" && autoDone(prev) && Math.abs(whenDone(r.doneAt, r.due, r.time) - Number(prev.doneAt)) > 6e4) t.doneAt = whenDone(r.doneAt, r.due, r.time);
       const seenMap = Object.assign({}, (prev[F] && prev[F].seen) || {}, {[data.src]: Date.now()});
@@ -1261,7 +1260,7 @@ function cleanFile(r) {
         const keep = clone(cur("task", realT.id) || realT);
         const extra = String(t.notes || "").trim();
         if (extra && !String(keep.notes || "").includes(extra) && (!t[F].last || extra !== String(t[F].last.notes || "").trim())) { keep.notes = (keep.notes ? keep.notes + "\n\n" : "") + extra; put("task", normTask(keep)); }
-        if (t.status === "done" && keep.status !== "done" && !statusMine(keep)) { const k2 = clone(cur("task", realT.id) || keep); k2.status = "done"; k2.doneAt = t.doneAt || Date.now(); k2.pct = 100; put("task", normTask(k2)); }
+        if (t.status === "done" && keep.status !== "done" && !statusMine(keep)) { const k2 = clone(cur("task", realT.id) || keep); setTaskStatus(k2, "done", t.doneAt); put("task", normTask(k2)); }
         // your own work on the copy comes along, with the notes and files that belong to it
         put("task", normTask(window.SBLMS_CARRY(clone(cur("task", realT.id) || keep), t)));
         window.SBLMS_REPOINT(t.id, realT.id, (k, id) => k === "task" ? cur("task", id) : byId[k + ":" + id] != null ? ch[byId[k + ":" + id]].after : state[k + "s"][id]).forEach(c => put(c.kind, c.after));
@@ -1277,7 +1276,7 @@ function cleanFile(r) {
       const near = byCourse[t.courseId].filter(r => titleKey(r.title) === base && (!t.due || !r.due || Math.abs(dayDiff(t.due, r.due)) <= 14));
       if (!near.length) return;
       if (near.some(r => r.done) && o.markDone && !t[F].doneSeen && !statusMine(t)) {
-        const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, ss: "done"});
+        const n = setTaskStatus(clone(t), "done"); n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, ss: "done"});
         put("task", normTask(n)); rep.done.push(n);
       } else if (!t[F].gone && !rep.gone.some(x => x.id === t.id)) rep.gone.push(t);
     });
@@ -1305,7 +1304,7 @@ function cleanFile(r) {
         readSub[L.key] = "yes";
         if (t.status === "done") { if (L.sub !== "yes" || L.via !== via.via) { const n = clone(t); n[F] = Object.assign({}, L, {sub: "yes"}, via); put("task", normTask(n)); } return; }
         if (!o.markDone || (L.doneSeen && !fresh) || statusMine(t) || rep.done.some(x => x.id === t.id)) return;
-        const n = clone(t); n.status = "done"; n.doneAt = whenDone(w.at, w.d || t.due, ""); n.pct = 100; n.order = nextOrder("done");
+        const n = setTaskStatus(clone(t), "done", whenDone(w.at, w.d || t.due, "")); n.order = nextOrder("done");
         n[F] = Object.assign({}, L, {doneSeen: true, ss: "done", sub: "yes"}, via);
         put("task", normTask(n));
         if (fresh) { const i = rep.added.findIndex(x => x.id === t.id); rep.added[i] = n; } else { rep.done.push(n); rep.updated = rep.updated.filter(x => x.id !== t.id); }
@@ -1350,7 +1349,8 @@ function cleanFile(r) {
         if (cur("task", id)) t = cur("task", id);
         else {
           const gd = gradeDay(g), doneAt = whenDone(g.when || g.at, gd.date, gd.time);
-          t = normTask({id, created: Date.now(), title: g.name, courseId: cid, type: g.kind === "q" ? typeFor(g.name, "quiz") : (x => x === "Assignment" && !WORKISH.test(g.name) ? "Other" : x)(typeFor(g.name)), due: gd.date, time: gd.time, status: "done", doneAt, pct: 100, order: nextOrder("done"),
+          const ty = g.kind === "q" ? typeFor(g.name, "quiz") : (x => x === "Assignment" && !WORKISH.test(g.name) ? "Other" : x)(typeFor(g.name));
+          t = normTask({id, created: Date.now(), title: g.name, courseId: cid, type: ty, due: gd.date, time: gd.time, status: "done", doneAt, pct: MILESTONE(ty) ? 0 : 100, order: nextOrder("done"),
             [F]: {key, ou: g.ou, gid: g.gid, last: {title: g.name, courseId: cid, due: gd.date}, seen: {[data.src]: Date.now()}, doneSeen: true, ss: "done", fromGrade: true, doneWhen: doneAt}});
         }
       }
@@ -1608,7 +1608,7 @@ function cleanFile(r) {
     save({merges: Object.assign({}, cfg().merges || {}, {[t[F].key + ">" + itemKey]: "yes"})});
     if (dlg.open) dlg.close();
     if (lastRead) { const d = P.fromApi(lastRead); applyPlan(d, plan(d), (cfg().lastSrc === "grab" || cfg().lastSrc === "direct" ? cfg().lastSrc : "api"), false); return; }
-    if (it.s === "yes" && t.status !== "done") { const n = clone(t); n.status = "done"; n.doneAt = Date.now(); n.pct = 100; n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, sub: "yes"}); applyChanges([{kind: "task", id: n.id, after: normTask(n)}], `Linked to ${it.t}: it's submitted, so it's done`); }
+    if (it.s === "yes" && t.status !== "done") { const n = setTaskStatus(clone(t), "done"); n.order = nextOrder("done"); n[F] = Object.assign({}, n[F], {doneSeen: true, sub: "yes"}); applyChanges([{kind: "task", id: n.id, after: normTask(n)}], `Linked to ${it.t}: it's submitted, so it's done`); }
     else toast(`Linked to ${it.t}. It follows it from the next read.`);
   }
   /* Same item */

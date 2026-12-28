@@ -11,7 +11,9 @@ const SBPAGE = (() => {
   const ENT = {amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", ndash: "–", mdash: "—", hellip: "…", rsquo: "’", lsquo: "‘", rdquo: "”", ldquo: "“", copy: "©", reg: "®", deg: "°", times: "×", middot: "·", bull: "•", eacute: "é", egrave: "è", aacute: "á", iacute: "í", oacute: "ó", uacute: "ú", ntilde: "ñ", uuml: "ü", ouml: "ö", auml: "ä", szlig: "ß", ccedil: "ç", plusmn: "±", micro: "µ", alpha: "α", beta: "β", gamma: "γ", delta: "δ", pi: "π", sigma: "σ", mu: "μ", lambda: "λ", theta: "θ", omega: "ω", le: "≤", ge: "≥", ne: "≠", rarr: "→", larr: "←", harr: "↔", minus: "−", frac12: "½", sup2: "²", sup3: "³"};
   const decode = s => String(s).replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, (m, e) => {
     if (e[0] === "#") { const n = e[1] === "x" || e[1] === "X" ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10); try { return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ""; } catch (x) { return ""; } }
-    const k = e.toLowerCase(); return ENT[k] != null ? ENT[k] : m;
+    // (a capital letter's own name: &Delta; is Δ and &Eacute; É, while &AMP; is still &)
+    const v = ENT[e] != null ? ENT[e] : ENT[e.toLowerCase()]; if (v == null) return m;
+    return ENT[e] == null && /^[A-Z][a-z]+$/.test(e) && v.length === 1 ? v.toUpperCase() : v;
   });
   // Parts of a page that are never the content
   const DROP = ["script", "style", "noscript", "template", "svg", "canvas", "iframe", "object", "embed", "select", "button", "form", "nav", "footer", "aside", "header", "menu", "dialog", "figure"];
@@ -23,9 +25,18 @@ const SBPAGE = (() => {
     return decode((og ? og[1] : m ? m[1] : "").replace(/\s+/g, " ").trim()).slice(0, 200); };
   // Remove whole elements (with what's inside them) by tag name, or by a class/id that marks furniture. Nested tags of the same name
   // are counted, so an open <div class="nav"> removes up to its own closing tag.
+  // What holds most of the page's writing (its text that isn't links) is the page, not furniture: the one <form> a whole .aspx page sits
+  // in, or a layout wrapper called "with-sidebar" or "fixed-header". Those stay, and what's inside them is still looked through.
+  // Comments and references are never the page, however long they are.
+  const LONG = /(^|[\s_-])(comments?|related|recommend|references?|reflist)([\s_-]|$)/i;
+  const textLen = c => c.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").length;
   function strip(html){
     let h = html.replace(/<!--[\s\S]*?-->/g, " ").replace(/<!\[CDATA\[[\s\S]*?\]\]>/g, " ");
-    for (const t of DROP) h = h.replace(new RegExp(`<${t}\\b[^>]*>[\\s\\S]*?<\\/${t}\\s*>`, "gi"), " ").replace(new RegExp(`<${t}\\b[^>]*\\/?>`, "gi"), " ");
+    const written = x => textLen(x.replace(/<a\b[^>]*>[\s\S]*?<\/a\s*>/gi, "")); let half = Infinity; const most = x => x.length > half && written(x) > half;
+    for (const t of DROP) {
+      if (t === "form") half = written(h) / 2;   // (measured once the scripts and styles are out)
+      h = h.replace(new RegExp(`<${t}\\b[^>]*>[\\s\\S]*?<\\/${t}\\s*>`, "gi"), m => t === "form" && most(m) ? m : " ").replace(new RegExp(`<${t}\\b[^>]*\\/?>`, "gi"), " ");
+    }
     // furniture by class or id, on block elements: find each opening tag and cut to its matching close
     const open = /<(div|section|ul|ol|span|p|table|sup)\b([^>]*)>/gi; let out = "", last = 0, m;
     while ((m = open.exec(h))) {
@@ -34,14 +45,13 @@ const SBPAGE = (() => {
       if (!FURNITURE.test(vals.replace(/\b(class|id|role)\s*=\s*["']/gi, " ").replace(/["']/g, " ")) && !/role\s*=\s*["'](navigation|banner|contentinfo|complementary|dialog|search)["']/i.test(attrs)) continue;
       const tag = m[1].toLowerCase(), re = new RegExp(`<(/?)${tag}\\b[^>]*>`, "gi"); re.lastIndex = open.lastIndex; let depth = 1, end = -1, x;
       while ((x = re.exec(h))) { depth += x[1] ? -1 : 1; if (!depth) { end = re.lastIndex; break; } }
-      if (end < 0) continue;
+      if (end < 0 || (!LONG.test(vals.replace(/["']/g, " ")) && most(h.slice(m.index, end)))) continue;
       out += h.slice(last, m.index) + " "; last = end; open.lastIndex = end;
     }
     return out + h.slice(last);
   }
   // The part of the page that holds the content: <article> or <main> when there's real text in it, else the whole body
   // (scored by the length of their text, measured once each: this runs in a Worker with a few milliseconds to spare)
-  const textLen = c => c.replace(/<[^>]*>/g, "").replace(/\s+/g, " ").length;
   function main(h){
     const pick = tag => { let best = "", bl = 0; for (const x of h.matchAll(new RegExp(`<${tag}\\b[^>]*>([\\s\\S]*?)<\\/${tag}>`, "gi"))) { const l = textLen(x[1]); if (l > bl) { bl = l; best = x[1]; } } return [best, bl]; };
     // (an <article> that's only a small part of the page, such as a FAQ box beside the real article, loses to the whole body)
@@ -129,7 +139,7 @@ const SBPAGE = (() => {
     return words(lines.join(" ")) >= 150 ? tidy(lines).join("\n") : lines.join("\n");
   }
   // Raise when the extraction changes, so the Worker's cache of earlier answers isn't served
-  const VERSION = 3;
+  const VERSION = 4;
   return {extract, safeUrl, toText, titleOf, decode, words, cleanText, MAX_HTML, MAX_TEXT, VERSION};
 })();
 globalThis.SBPAGE = SBPAGE;

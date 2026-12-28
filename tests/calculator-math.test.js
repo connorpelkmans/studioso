@@ -6,7 +6,7 @@ const src = fs.readFileSync(path.join(__dirname, "../src/js/99-calculator.js"), 
 const i = src.indexOf("/*CALC-START*/"), j = src.indexOf("/*CALC-END*/"); assert(i >= 0 && j > i, "markers");
 const math = require("../vendor/mathjs-15.1.1/math.js");
 const S = {hyp: false};
-const K = new Function("window", "loadScript", "S", src.slice(i, j) + ";return {loadMath, toMath, tokenFor, C};")({math}, null, S);
+const K = new Function("window", "loadScript", "S", src.slice(i, j) + ";return {loadMath, toMath, tokenFor, C, compute, fromText};")({math}, null, S);
 let n = 0;
 (async () => {
   const M = await K.loadMath();
@@ -40,4 +40,14 @@ let n = 0;
   eq("4 fact fact", Number(M.factorial(24).toPrecision(10)), "4!!");
   eq("2 mul mul 3", "Syntax ERROR", "2 × × 3");
   eq("ncr 2", "Syntax ERROR", "nCr with nothing before it");
+  // x² x³ x⁻¹ one after another work left to right, as on a handheld
+  eq("5 sq inv", 0.04, "5² ⁻¹"); eq("2 sq cube", 64, "2² ³"); eq("2 inv sq", 0.25, "2⁻¹ ²"); eq("4 inv inv", 4, "4⁻¹ ⁻¹"); eq("2 pow 3 sq", 512, "2^3² stays as printed");
+  // a percent before + or −
+  eq("5 0 pct add 1 0", 10.5, "50% + 10"); eq("5 0 pct sub 1 0", -9.5, "50% − 10"); eq("2 0 0 add 1 0 pct sub 5", 215, "200 + 10% − 5"); eq("2 0 0 add 1 0 pct", 220, "200 + 10%"); eq("3 mul lp 5 0 pct add 1 rp", 4.5, "3 × (50% + 1)"); eq("5 0 pct sq", 0.25, "50%²"); eq("5 0 pct 2 0 0", 100, "50% 200");
+  // equations: large and very small answers are found, and rounding at large numbers doesn't make one up
+  const solve = async (t, want) => { n++; let r; try { r = (await K.compute(K.fromText(t), {Ans: 0, M: 0})).txt; } catch (e) { r = e.say || e.message; } assert.strictEqual(r, want, `${t}: got ${r}`); };
+  await solve("x = 12000000", "x = 12000000"); await solve("0.05x = 1000000", "x = 20000000"); await solve("x^2 = 10^16", "x = −100000000, 100000000"); await solve("x*(x-30000000) = 0", "x = 0, 30000000");
+  await solve("4x = 3.2*10^(-19)", "x = 8e−20"); await solve("0.1 + 0.2 + x = 0.3", "x = 0"); await solve("x + y = 3*10^(-10); x - y = 10^(-10)", "x = 2e−10, y = 1e−10");
+  await solve("x^2 = 0", "x = 0"); await solve("(x-2)^2 = 0", "x = 2"); await solve("x^3 - 6x^2 + 11x - 6 = 0", "x = 1, 2, 3"); await solve("x + y = 1; x - y = 1", "x = 1, y = 0");
+  for (const t of ["sqrt(x^2+1) = x", "x + 0.05 = x", "x^2 = -1", "(x+1)^2 = x^2 + 2x + 2", "1/x = 0", "abs(x) + 1 = 0"]) await solve(t, "No real solution");
 })().then(() => console.log(`calculator-math.test: ${n} checks passed`)).catch(e => { console.error(e); process.exit(1); });

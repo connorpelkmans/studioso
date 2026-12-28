@@ -48,7 +48,7 @@ function zip(entries){
     ...names.map((n, i) => [String(i), Buffer.from(IA.zstdRaw(new Uint8Array(med[n])))])]));
   fs.writeFileSync(files.todoist, [
     "TYPE,CONTENT,DESCRIPTION,PRIORITY,INDENT,AUTHOR,RESPONSIBLE,DATE,DATE_LANG,TIMEZONE,DURATION,DURATION_UNIT,DEADLINE,DEADLINE_LANG",
-    "section,Labs,,1,1,,,,,,,,,", "task,Lab 3 write-up,Use the template,4,1,Me,,Oct 30 2026,en,,,,,", "task,Graph the data,,1,2,Me,,,,,,,,",
+    "section,Labs,,1,1,,,,,,,,,", "task,Lab 3 write-up,Use the template,1,1,Me,,Oct 30 2026,en,,,,,", "task,Graph the data,,1,2,Me,,,,,,,,",
     "task,Pre-lab quiz,,2,1,Me,,every friday,en,,,,,", "",
   ].join("\r\n"));
   const inner = zip([

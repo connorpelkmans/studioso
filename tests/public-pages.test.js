@@ -107,6 +107,22 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
   ok(r.status === 200 && /application\/xml/.test(r.headers.get("content-type")) && /<loc>https:\/\/studyboardapp.com\/flashcards\/cell-biology-basics-abcdefgh<\/loc><lastmod>2026-10-01<\/lastmod>/.test(t) && /quizzes\/course\/biol-201/.test(t), "the sitemap lists sets, quizzes and course pages");
   ok(calls.filter(c => c[0] === "public_courses").every(c => c[1].p_limit === 2000), "the sitemap asks for as many course pages as the database gives");
 
+  // Supabase gives at most 1,000 rows a call: the sitemap goes on until it has them all
+  {
+    const N = 2345, sets = Array.from({length: N}, (_, i) => ({code: "S" + String(i).padStart(7, "A").replace(/\d/g, d => "BCDEFGHJKL"[d]), name: "Set " + i, updated_at: "2026-10-01T00:00:00Z"})), crs = Array.from({length: 1300}, (_, i) => ({course_key: "BIOL" + (1000 + i), course_label: "BIOL " + (1000 + i), n: 1}));
+    const asked = [], many = max => async (url, init) => {
+      const a = JSON.parse(init.body), u = new URL(url), fn = u.pathname.split("/").pop(), off = Number(u.searchParams.get("offset")) || 0; asked.push([fn, a.p_kind, a.p_offset, off]);
+      const all = a.p_kind === "quiz" ? [] : fn === "public_sitemap" ? sets.slice(a.p_offset, a.p_offset + a.p_limit) : crs.slice(0, a.p_limit).slice(off);
+      return new Response(JSON.stringify(all.slice(0, max)), {status: 200});
+    };
+    for (const max of [1000, 1e6]) {
+      asked.length = 0;
+      const x = await (await P.handlePublic(new Request("https://studyboardapp.com/sitemap-public.xml"), Object.assign({}, env, {__fetch: many(max)}), {})).text();
+      ok(new Set(x.match(/<loc>[^<]*\/flashcards\/set-[^<]*/g)).size === N && (x.match(/\/flashcards\/course\//g) || []).length === 1300, `every set and course page is in the sitemap (${max === 1000 ? "1,000 rows a call" : "no limit"})`);
+      ok(asked.length < 12 && asked.filter(c => c[1] === "quiz").length === 2, "and an empty or short page ends it");
+    }
+  }
+
   r = await P.handlePublic(new Request("https://studyboardapp.com/flashcards"), Object.assign({}, env, {__fetch: async () => { throw new Error("down"); }}), {});
   ok(r.status === 503 && r.headers.get("retry-after"), "an outage answers 503 with Retry-After (search engines try again later)");
   r = await P.handlePublic(new Request("https://studyboardapp.com/flashcards", {method: "POST"}), env, {});

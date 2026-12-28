@@ -318,12 +318,15 @@ setTimeout(flushAll, 4000);
 // Every change you make to a group map (on the map, its name in Review, Undo...) goes to the group, item by item
 hook("changed", (changes, inverse) => {
   if (REMOTE) return;
+  const list = x => x ? B.mapsOf(x).filter(m => live(m)) : [];
+  // every group map there is after these changes: one moved to another course is still yours, not deleted
+  const all = new Map(); (changes || []).forEach(c => { if (c.kind === "course" && c.after) list(c.after).forEach(m => all.set(m.g.bid, m)); });
   (changes || []).forEach((c, i) => {
     if (c.kind !== "course") return;
-    const was = inverse && inverse[i] && inverse[i].after, list = x => x ? B.mapsOf(x).filter(m => live(m)) : [];
+    const was = inverse && inverse[i] && inverse[i].after;
     const A = new Map(list(was).map(m => [m.g.bid, m])), Z = new Map(list(c.after).map(m => [m.g.bid, m]));
     A.forEach((m, bid) => {
-      const n = Z.get(bid);
+      const n = Z.get(bid) || all.get(bid);
       if (!n) { gone(bid, m.g.gid); return; }
       const st = CMG.steps(m, n).after; if (st.length) enqueue(bid, n.g.gid, st);
     });
@@ -363,11 +366,12 @@ async function takePics(bid, ops){
   return ops;
 }
 const PEER = new Map(), EDITING = new Map();   // node -> {uid, at}; member -> last change
-function applyRows(bid, rows, now){
+// (fresh: for a copy just added, which has none of it yet, your own earlier changes included)
+function applyRows(bid, rows, now, fresh){
   CHAIN[bid] = (CHAIN[bid] || Promise.resolve()).then(async () => {
     let ops = [];
     rows.slice().sort((a, b) => a.id - b.id).forEach(r => {
-      if (!r || r.tag === TAG || SENT.has(r.id) || SEEN.has(r.id)) { if (r) seqSet(bid, r.id); return; }
+      if (!r || (!fresh && (r.tag === TAG || SENT.has(r.id) || SEEN.has(r.id)))) { if (r) seqSet(bid, r.id); return; }
       SEEN.add(r.id);
       CMG.clean(r.ch).forEach(o => {
         if (pendingKey(bid, o.t, o.id) || ksGet(bid, o) > r.id) return;   // yours is on its way and comes after it
@@ -392,7 +396,7 @@ async function fetchOps(bid, after){
   }
   return out;
 }
-async function catchUp(bid, from){ if (!online()) return; const rows = await fetchOps(bid, from != null ? Math.min(from, seqGet(bid)) : seqGet(bid)); if (rows.length) await applyRows(bid, rows); }
+async function catchUp(bid, from, fresh){ if (!online()) return; const rows = await fetchOps(bid, from != null ? Math.min(from, seqGet(bid)) : seqGet(bid)); if (rows.length) await applyRows(bid, rows, false, fresh); }
 const mark = () => { if (L && L.low == null) L.low = seqGet(L.bid); };
 function resume(){ const x = L; if (!x || x.low == null) return; const from = x.low; x.low = null; catchUp(x.bid, from).catch(() => { if (x.low == null) x.low = from; }); }
 function stop(){
@@ -592,7 +596,7 @@ async function addCopy(row, gname, gid){
   const gl = goneList(); if (gl.includes(row.id)) { state.settings = Object.assign({}, state.settings, {cmGone: gl.filter(x => x !== row.id)}); saveSettings(); }
   quietSave(courseWith(cid, ms => ms.concat([rec])));
   try { const s = seqs(); delete s[row.id]; localStorage.setItem(K_SEQ, JSON.stringify(s)); } catch (e) {}
-  try { await catchUp(row.id, 0); } catch (e) {}
+  try { await catchUp(row.id, 0, true); } catch (e) {}
   await addMe(row.id, row.group_id);
   return byBid(row.id);
 }

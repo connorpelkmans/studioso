@@ -91,6 +91,15 @@ const ESSAY = `<html><body style="margin:96px;font-family:'Times New Roman',Time
     const look = await page.evaluate(() => { const p = document.querySelector(".pde-e.k-p"), it = [...p.querySelectorAll("*")].filter(x => getComputedStyle(x).fontStyle === "italic" && x.children.length === 0).map(x => x.textContent).join(" "); const ls = [...p.querySelectorAll(".pde-pl")].map(x => x.getBoundingClientRect().left); return {it, d: ls.length > 1 ? ls[0] - ls[1] : 0}; });
     ok(/Great/.test(look.it) && /Gatsby/.test(look.it) && !/green|Fitzgerald/.test(look.it) && look.d > 20, "on the page the title is still italic and the first line still starts further in: " + JSON.stringify(look));
     await shot("1-essay-paragraph");
+    // words typed before the title: the italics stay on the title, not on the letters where it used to be
+    await clickWord("measures distance"); await page.waitForFunction(() => { const e = window.__sbProStudy.pde(); return e && e.ed; }, null, {timeout: 5000});
+    await page.keyboard.press("Control+Home"); await page.keyboard.type("Looking closer, "); await page.keyboard.press("Control+Enter"); await page.waitForTimeout(500);
+    const itOf = e => { const o = []; let k = 0; for (const [n, st] of e.runs || []) { if (st) o.push(e.t.slice(k, k + n)); k += n; } return o.join("|"); };
+    ed = (await edits())[0];
+    ok(/^Looking closer, In F\./.test(ed.t) && itOf(ed).trim() === "The Great Gatsby", "typing before the title leaves the italics on the title: " + itOf(ed));
+    await page.click('.pde-ur [data-id="-1"]'); await page.waitForTimeout(400);
+    ok(/^In F\./.test((await edits())[0].t), "and Undo takes just that typing back");
+    await clickWord("measures distance");   // (Undo leaves nothing picked: this picks the paragraph again, as it was)
 
     /* A paragraph that grew a line: Shrink to Fit makes it as many lines as it was, still in the PDF's fonts */
     await clickWord("measures distance"); await page.waitForTimeout(300);
