@@ -176,6 +176,50 @@ function SEED(){
     ok(await p2.locator(".pro-recap-card").count() === 0, "after opening it, the card doesn't come back");
     ok(p2.errs.length === 0, "no console errors in the recap: " + p2.errs.join(" | "));
 
+    // Start a New Term, done in the app: every course and task goes to the Archive, and the recap card is still on Today, above the empty plan
+    const seed4 = SEED(); seed4.settings.scrap = {v: 1, cur: {id: "p1", n: "Fall", s: day(-70), g: {}, p: {}, d: [], pp: "cream"}, past: []};
+    const p4 = await open(await mkCtx(seed4));
+    await act(p4, "new-term"); await p4.waitForSelector('#dlg input[name="term"]');
+    await p4.fill('#dlg input[name="term"]', "Fall 2026"); await p4.click("#dlg [data-submit]"); await p4.waitForTimeout(600);
+    await p4.click('nav.tabs [data-tab="board"]').catch(() => {}); await p4.waitForTimeout(300);
+    ok(await p4.evaluate(() => Object.values(JSON.parse(localStorage.getItem("coursework:v2")).tasks).every(t => t.archivedTerm === "Fall 2026")) && await p4.locator(".bpane-plan .bview-empty").count() === 1, "Start a New Term archives the term's tasks, so Today's Plan is empty");
+    ok(await p4.locator(".bpane-plan .pro-recap-card").count() === 1 && /Fall 2026/.test(await p4.textContent(".pro-recap-card .prc-t")), "the term recap card shows on Today after Start a New Term, above the empty plan");
+    await p4.click('.pro-recap-card [data-act="pro-recap-open"]'); await p4.waitForTimeout(400);
+    ok(await p4.locator(".pro-recap .prc-dots i").count() >= 3 && /Fall 2026/.test(await p4.textContent(".pro-recap .prc-slide")), "and it opens the archived term's recap");
+    // Save Image, and the recap closed before its picture is ready: it's still saved, and nothing breaks
+    const [saved] = await Promise.all([p4.waitForEvent("download", {timeout: 15000}), p4.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "pro-recap-img"; document.querySelector(".pro-recap").append(b); b.click(); document.getElementById("dlg").close(); })]);
+    ok(saved.suggestedFilename() === "studyboard-recap-1.png", "the recap's picture is saved even if the recap is closed first: " + saved.suggestedFilename());
+    await p4.keyboard.press("Escape"); await p4.waitForTimeout(300);
+    await noOverflow(p4, "on Today after Start a New Term");
+    ok(p4.errs.length === 0, "no console errors after Start a New Term: " + p4.errs.join(" | "));
+
+    // A term where everything was handed in late: no card calls it Right on Time, and the study type doesn't say "never misses a due date"
+    const seed5 = SEED(); seed5.tasks.forEach(t => { t.doneAt += 3 * 864e5; });
+    seed5.settings.scrap = {v: 1, cur: {id: "p2", n: "Winter", s: day(0), g: {}, p: {}, d: [], pp: "cream"}, past: [{id: "p1", n: "Fall 2026", s: day(-70), e: day(0), lab: "Fall 2026", g: {}, p: {}, d: [], pp: "cream"}]};
+    const p5 = await open(await mkCtx(seed5));
+    await p5.click('.pro-recap-card [data-act="pro-recap-open"]'); await p5.waitForTimeout(400);
+    const lateCards = [];
+    for (let i = await p5.locator(".prc-dots i").count(); i > 0; i--) { lateCards.push((await p5.locator(".pro-recap .prc-slide").innerText()).replace(/\s+/g, " ")); await p5.click("#proRcNext"); await p5.waitForTimeout(150); }
+    ok(lateCards.some(t => /WORK DONE/i.test(t) && /\b0 of them on time/.test(t)), "all late: Work Done says 0 of them on time: " + lateCards.find(t => /WORK DONE/i.test(t)));
+    ok(!lateCards.some(t => /Right on Time|before the deadline|never misses a due date/i.test(t)), "all late: no card says Right on Time or never misses a due date: " + lateCards.filter(t => /DEADLINE STYLE|STUDY TYPE/i.test(t)).join(" | "));
+    await p5.keyboard.press("Escape"); await p5.waitForTimeout(200);
+    ok(p5.errs.length === 0, "no console errors in a late term's recap: " + p5.errs.join(" | "));
+
+    // Hiding the card: the notice names a place the recap really is (the Courses page), and the term is kept so it stays there
+    const p6 = await open(await mkCtx(seed2));
+    await p6.click('.pro-recap-card [data-act="pro-recap-hide"]'); await p6.waitForTimeout(300);
+    const hid = await p6.evaluate(() => ({says: [...document.querySelectorAll('[class*="toast"]')].map(x => x.textContent).filter(t => /^Hidden\./.test(t)).pop() || "", last: (JSON.parse(localStorage.getItem("coursework:v2")).settings.recapLast || {}).key || ""}));
+    ok(await p6.locator(".pro-recap-card").count() === 0 && /Courses/.test(hid.says) && !/Settings/.test(hid.says), "Hide takes the card off Today and says where the recap is now: " + hid.says);
+    await act(p6, "plan-open"); await p6.waitForTimeout(400);
+    ok(await p6.locator('#dlg .plan-sheet').count() === 1 && await p6.locator('#dlg [data-act="pro-recap-open"]').count() === 0, "(Settings, Studyboard Pro has no way into the recap)");
+    await p6.keyboard.press("Escape"); await p6.waitForTimeout(200);
+    await p6.click('nav.tabs [data-tab="courses"]'); await p6.waitForTimeout(400);
+    ok(await p6.locator('#view [data-act="pro-recap-open"]').count() === 1 && hid.last === "p:p1", "the Courses page has Term Recap, and the hidden term is kept for it: " + hid.last);
+    await p6.click('#view [data-act="pro-recap-open"]'); await p6.waitForTimeout(400);
+    ok(/Fall 2026/.test(await p6.textContent(".pro-recap .prc-slide")), "which opens the hidden recap");
+    await p6.keyboard.press("Escape"); await p6.waitForTimeout(200);
+    ok(p6.errs.length === 0, "no console errors hiding the recap: " + p6.errs.join(" | "));
+
     // Free plan (enforcement on, not Pro)
     const p3 = await open(await mkCtx(seed2, true));
     // Term Recap is free on every plan: every card, Save as Image ("Made with Studyboard"), and a line to Coach (PRO on free)

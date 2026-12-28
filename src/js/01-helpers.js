@@ -2,6 +2,12 @@
 // Quick Capture (the C window, photo and screenshot capture, share sheet, links and its Settings) is switched off for now.
 // Set to false to bring it all back. The add bar's sentence reading (same parser) stays on either way.
 const CAPTURE_OFF = true;
+// The window's size as the page is laid out. Pinched in, Safari's innerWidth and innerHeight are only the part in view, so anything placed
+// by them jumped up into it (the companion, away from its corner): while pinched it's the page's own size, which doesn't change, plus
+// what innerWidth and innerHeight have over it unpinched (a scroll bar, a phone's toolbar)
+const pinched = () => !!(window.visualViewport && visualViewport.scale > 1.001);
+const winSize = (() => { let dw = 0, dh = 0; return () => { const d = document.documentElement, w = d.clientWidth, h = d.clientHeight; if (!w || !h) return [innerWidth, innerHeight]; if (pinched()) return [w + dw, h + dh]; dw = innerWidth - w; dh = innerHeight - h; return [innerWidth, innerHeight]; }; })();
+const winW = () => winSize()[0], winH = () => winSize()[1];
 /* Backups */
 let autoBackupDone = false;
 // Backups are kept on this device

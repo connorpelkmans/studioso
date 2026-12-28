@@ -119,6 +119,10 @@ const DB = (page, f) => page.evaluate(f);
     let {page, errs} = await boot(browser, {me: "u1", kind: "project", pro: true, seed: true});
     await openGroup(page);
     ok(await page.locator("#grpHead .gx-chip").count() === 1, "the header says PRO GROUP");
+    // its own look, light and dark: a small rounded tag in bright orange to pink (it had turned into the general Pro pill, brown in dark mode)
+    const tag = await page.evaluate(() => { const d = document.documentElement, was = d.dataset.theme, out = ["light", "dark"].map(t => { d.dataset.theme = t; const c = getComputedStyle(document.querySelector("#grpHead .gx-chip")); return [c.backgroundImage, c.color, c.borderTopLeftRadius, c.textTransform].join(" "); }); if (was) d.dataset.theme = was; else delete d.dataset.theme; return out; });
+    ok(tag.every(t => /rgb\(255, 180, 67\).*rgb\(255, 92, 138\).* rgb\(255, 255, 255\) 6px uppercase$/.test(t)), "the Pro Group tag keeps its orange to pink in light and dark: " + tag.join(" / "));
+    if (process.env.SHOT) for (const t of ["light", "dark"]) { await page.evaluate(t => { document.documentElement.dataset.theme = t; }, t); await page.waitForTimeout(500); await page.locator("#grpHead").screenshot({path: process.env.SHOT + t + ".png"}); }
     ok(await page.evaluate(async () => { const band = document.createElement("div"); band.className = "g2-band"; band.innerHTML = '<div class="row-actions"><button class="btn primary">Invite</button><button class="btn gx-assign">Assign Pro</button></div>';
       document.getElementById("view").appendChild(band); await Promise.resolve(); const out = !band.querySelector(".row-actions > .gx-assign") && !!band.querySelector(".ra-menu .gx-assign"); band.remove(); return out; }), "Assign Pro is behind More as soon as a header is drawn");
     await tab(page, "members");

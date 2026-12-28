@@ -660,7 +660,7 @@
   // a phone-sized window, kept up to date by the browser: reading innerWidth right after the page changed made the browser lay
   // the page out again, and this is asked every frame while the companion moves
   const PHONE_MQ = window.matchMedia ? matchMedia("(max-width: 639.98px)") : null;
-  let phoneNow = innerWidth < 640;
+  let phoneNow = winW() < 640;
   if (PHONE_MQ) { const f = () => { phoneNow = PHONE_MQ.matches; }; f(); if (PHONE_MQ.addEventListener) PHONE_MQ.addEventListener("change", f); else if (PHONE_MQ.addListener) PHONE_MQ.addListener(f); }
   const phone = () => phoneNow;
   // a short window with the tab bar along the bottom (a laptop zoomed to 200%, a phone on its side): it takes its seat in the
@@ -674,12 +674,12 @@
   const rtl = () => document.documentElement.dir === "rtl";
   function geometry(){
     const nav = document.querySelector("nav.tabs"), r = nav && nav.getBoundingClientRect(), rl = rtl();
-    const sideNav = !!(r && r.width && (rl ? r.right > (document.documentElement.clientWidth || innerWidth) - 4 : r.left < 4) && r.height > innerHeight * 0.6);
+    const sideNav = !!(r && r.width && (rl ? r.right > (document.documentElement.clientWidth || winW()) - 4 : r.left < 4) && r.height > winH() * 0.6);
     // (the page keeps a gap beside the side menu wide enough for the companion: 103-phone-design.css, body.cp-on .wrap)
     // side: where the menu ends on the left (0 without one); sideR: where it starts on the right (Infinity without one)
     // with the menu tucked away in a session (99-rail-toggle.js) the companion keeps its usual spot, as if the menu were there,
     // so it doesn't jump left and then sit under the menu when it comes back
-    const tucked = !rl && r && r.width && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.height > innerHeight * 0.6;
+    const tucked = !rl && r && r.width && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.height > winH() * 0.6;
     if (tucked) return {nav, r, sideNav: true, side: Math.round(r.width), sideR: Infinity, rtl: rl};
     const side = sideNav && !rl ? Math.round(r.right) : 0, sideR = sideNav && rl ? Math.round(r.left) : Infinity;
     return {nav, r, sideNav, side, sideR, rtl: rl};
@@ -702,10 +702,10 @@
     const now = performance.now();
     if (!fresh && sCache && now - sAt < 40) return sCache;
     const vv = window.visualViewport, ins = insets(), de = document.documentElement;
-    const lw = de.clientWidth || innerWidth, lh = de.clientHeight || innerHeight;
+    const lw = de.clientWidth || winW(), lh = de.clientHeight || winH();
     let l = 0, t = 0, r = lw, b = lh;
     // pinch-zoomed in: the companion stays where it stands on the page instead of chasing the zoomed-in view
-    if (vv && !(vv.scale > 1.01)) {
+    if (vv && !(vv.scale > 1.001)) {
       const l2 = Math.max(l, vv.offsetLeft), t2 = Math.max(t, vv.offsetTop), r2 = Math.min(r, vv.offsetLeft + vv.width), b2 = Math.min(b, vv.offsetTop + vv.height);
       if (r2 - l2 >= 100 && b2 - t2 >= 100) { l = l2; t = t2; r = r2; b = b2; }
     }
@@ -773,8 +773,8 @@
     box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
     if (why !== "anim" && why !== "anim-end" && Math.hypot(dx, dy) <= 240) glideBy(-dx / z, -dy / z);
     box.dataset.x = f1(x); box.dataset.y = f1(y); homeSig = [f1(x), f1(y), box.dataset.px].join(",");
-    guardFixes++; guardLast = {why, dx: f1(dx), dy: f1(dy), w: innerWidth, h: innerHeight};
-    if ((why === "watchdog" || why === "anim") && Math.hypot(dx, dy) >= 3 && guardFixes <= 3) { try { if (window.SBERR) SBERR.flow("companion-bounds", new Error(`companion was off screen (${why}) by ${Math.round(dx)},${Math.round(dy)} at ${innerWidth}x${innerHeight}, ${mood}`)); } catch (e) {} }
+    guardFixes++; guardLast = {why, dx: f1(dx), dy: f1(dy), w: winW(), h: winH()};
+    if ((why === "watchdog" || why === "anim") && Math.hypot(dx, dy) >= 3 && guardFixes <= 3) { try { if (window.SBERR) SBERR.flow("companion-bounds", new Error(`companion was off screen (${why}) by ${Math.round(dx)},${Math.round(dy)} at ${winW()}x${winH()}, ${mood}`)); } catch (e) {} }
     const b = front.querySelector(".cp-bubble.on"); if (b) placeBubble(b);
     fitHitSoon();
     return true;
@@ -826,7 +826,7 @@
   /* Controls (buttons, links, fields) under its tap area */
   const CTL_SEL = "button,a[href],input,select,textarea,summary,[role=button],[data-tab],#fab";
   function controlRects(){
-    const out = [], W = innerWidth, H = innerHeight;
+    const out = [], W = winW(), H = winH();
     document.querySelectorAll(CTL_SEL).forEach(el => {
       if ((layer && layer.contains(el)) || (front && front.contains(el)) || el.closest("#compFront,#compLayer")) return;
       const r = el.getBoundingClientRect();
@@ -919,11 +919,11 @@
   function fabRect(){
     const f = document.getElementById("fab"), key = phone() ? "p" : "d";
     const r = f && f.getBoundingClientRect(), shown = f && r.width > 0 && getComputedStyle(f).display !== "none" && getComputedStyle(f).visibility !== "hidden";
-    if (shown) { fabMem[key] = {right: innerWidth - r.right, bottom: innerHeight - r.bottom, w: r.width, h: r.height}; return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, shown: true}; }
+    if (shown) { fabMem[key] = {right: winW() - r.right, bottom: winH() - r.bottom, w: r.width, h: r.height}; return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, shown: true}; }
     let m = fabMem[key] || (phone() ? {right: 16, bottom: 92, w: 140, h: 52} : {right: 32, bottom: 28, w: 144, h: 48});
     // (never seen yet, right to left: the button's place is bottom left)
-    if (!fabMem[key] && rtl()) m = Object.assign({}, m, {right: innerWidth - m.right - m.w});
-    const right = innerWidth - m.right, bottom = innerHeight - m.bottom;
+    if (!fabMem[key] && rtl()) m = Object.assign({}, m, {right: winW() - m.right - m.w});
+    const right = winW() - m.right, bottom = winH() - m.bottom;
     return {left: right - m.w, top: bottom - m.h, right, bottom, w: m.w, h: m.h, shown: false};
   }
   /* Where it can stand */
@@ -954,7 +954,7 @@
   // aren't drawn at all (a closed <details>, display:none), which are no longer counted as in its way.
   const BAND_PAD = 48;
   function contentRects(band){
-    const out = [], W = innerWidth, H = innerHeight, T = band ? Math.max(0, band.t) : 0, B = band ? Math.min(H, band.b) : H;
+    const out = [], W = winW(), H = winH(), T = band ? Math.max(0, band.t) : 0, B = band ? Math.min(H, band.b) : H;
     const skip = el => !el || (layer && layer.contains(el)) || (front && front.contains(el)) || !!el.closest("#sceneArt,#compLayer,#compFront,nav.tabs,.fab,#fab,#toast");
     const vis = r => r.width > 1 && r.height > 1 && r.bottom > T && r.right > 0 && r.top < B && r.left < W;
     const els = [], svgs = [];
@@ -1045,7 +1045,7 @@
     const lowT = lowTop(rg);
     for (let y = f.top - px - 10, k = 1; y >= Math.max(40, rg.T, lowT); y -= px * 0.7, k++) out.push({left: Math.round(rtl() ? L + 2 : R - 2), top: Math.round(y), kind: "side", score: 240 + k * 16});
     const float = cur && cur.pose === "float";
-    for (let y = Math.min(innerHeight - px - 16, rg.B), ky = 0; y >= Math.max(30, rg.T, lowT); y -= px * 0.8, ky++) for (let x = R - 2, kx = 0; x >= L; x -= px * 0.8, kx++) out.push({left: Math.round(x), top: Math.round(y), kind: "open", score: 320 + kx * 5 + ky * (float ? 5 : 12)});
+    for (let y = Math.min(winH() - px - 16, rg.B), ky = 0; y >= Math.max(30, rg.T, lowT); y -= px * 0.8, ky++) for (let x = R - 2, kx = 0; x >= L; x -= px * 0.8, kx++) out.push({left: Math.round(x), top: Math.round(y), kind: "open", score: 320 + kx * 5 + ky * (float ? 5 : 12)});
     return out;
   }
   // Where the middle of its body is across its box (0.5 is the middle), without its accessories or the room kept around it: in the
@@ -1370,14 +1370,14 @@
   let fullH = 0, fullW = 0, fullLayoutH = 0;
   function dockFrozen(){
     if (!phone() || !box || !box.dataset.x) return false;
-    if (innerWidth !== fullW) { fullW = innerWidth; fullH = 0; fullLayoutH = 0; }
-    const h = Math.max(innerHeight, (window.visualViewport && visualViewport.height) || 0);
+    if (winW() !== fullW) { fullW = winW(); fullH = 0; fullLayoutH = 0; }
+    const h = Math.max(winH(), (window.visualViewport && visualViewport.height) || 0);
     if (h > fullH) fullH = h;
-    if (innerHeight > fullLayoutH) fullLayoutH = innerHeight;
+    if (winH() > fullLayoutH) fullLayoutH = winH();
     // the whole page got shorter (the Android app's keyboard resizes the page, and the tab bar rides up above it):
     // where it stood is now under the keyboard or off the screen, so it moves with the tab bar instead of staying put
     // (on the Companion tab its circle has its own keyboard animation, so there it stays put)
-    if (innerHeight < fullLayoutH - 100 && spotKind !== "slot") return false;
+    if (winH() < fullLayoutH - 100 && spotKind !== "slot") return false;
     // a sheet is open, or one just closed and the keyboard is still sliding away
     // or the keyboard is up (typing on the whiteboard or in a note)
     const vv = window.visualViewport;
@@ -1401,7 +1401,7 @@
     box.hidden = false;
     // room under the page's last row, so it can scroll clear of the companion (on .wrap, which uses it, and only when it changes: set on
     // <html>, it restyled the whole page at every step the companion took)
-    { const w = document.querySelector(".wrap"), pad = s.kind !== "slot" && s.kind !== "dock" && s.top > innerHeight * 0.45 ? Math.round(innerHeight - s.top + 16) + "px" : "0px"; if (w && w.style.getPropertyValue("--cp-pad") !== pad) w.style.setProperty("--cp-pad", pad); }
+    { const w = document.querySelector(".wrap"), pad = s.kind !== "slot" && s.kind !== "dock" && s.top > winH() * 0.45 ? Math.round(winH() - s.top + 16) + "px" : "0px"; if (w && w.style.getPropertyValue("--cp-pad") !== pad) w.style.setProperty("--cp-pad", pad); }
     document.body.classList.toggle("cp-on", true);
     if (box.parentNode !== front) front.appendChild(box);
     box.classList.toggle("cp-h-fab", s.kind === "home");
@@ -1492,7 +1492,7 @@
       hit = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       if (hit) {
         // never onto the Add Task button or the tab bar (the sidebar on a computer)
-        const W = document.documentElement.clientWidth || innerWidth, rect = el => el && el.getClientRects().length ? el.getBoundingClientRect() : null;
+        const W = document.documentElement.clientWidth || winW(), rect = el => el && el.getClientRects().length ? el.getBoundingClientRect() : null;
         const walls = [rect(document.getElementById("fab")), rect(document.querySelector("nav.tabs"))].filter(r => r && r.width && r.height);
         const clear = d => b.left + d >= 6 && b.right + d <= W - 6 && !walls.some(r => b.left + d < r.right && b.right + d > r.left && b.top < r.bottom && b.bottom > r.top);
         const cap = Math.max(120, (b.right - b.left) * 1.5);
@@ -1589,7 +1589,7 @@
   document.addEventListener("sb-toast", () => { if (plainBubble()) hideBubble(); });
   ["wheel", "touchmove"].forEach(ev => document.addEventListener(ev, () => { if (plainBubble()) hideBubble(); }, {passive: true, capture: true}));
   let bRects = null, bRectsAt = 0;
-  const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: innerHeight}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
+  const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: winH()}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
   // Where the bubble goes
   function placeBubble(b){
     const r = box.getBoundingClientRect(), g = geometry(), S = safeRect(), cx = r.left + r.width / 2;
@@ -1598,7 +1598,7 @@
     if (b.dataset.mw !== String(maxW)) { b.style.maxWidth = maxW + "px"; b.dataset.mw = maxW; }
     b.style.width = ""; b.style.left = "0px";
     const w = b.offsetWidth + 1; b.style.width = w + "px";
-    const maxH = Math.max(60, Math.floor(S.b - S.t - PT - PB - 16)), mh = b.classList.contains("long") ? Math.min(maxH, Math.round(Math.min(innerHeight * 0.46, 340))) : maxH;
+    const maxH = Math.max(60, Math.floor(S.b - S.t - PT - PB - 16)), mh = b.classList.contains("long") ? Math.min(maxH, Math.round(Math.min(winH() * 0.46, 340))) : maxH;
     if (b.dataset.mh !== String(mh)) { b.style.maxHeight = mh + "px"; b.dataset.mh = mh; }
     b.style.overflowY = b.scrollHeight > mh + 1 ? "auto" : "";
     const h = b.offsetHeight;
@@ -2830,7 +2830,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       followBubble();
       // a puff where it hits the floor or bumps a wall on the way
       // a puff and a sound where it hits the floor, bumps a wall or the top of the screen on the way
-      const vw = document.documentElement.clientWidth || innerWidth;
+      const vw = document.documentElement.clientWidth || winW();
       path.hits.forEach(h => later(() => {
         if (throwAnim !== me) return;
         const q = path.pts[h.i];
@@ -2906,7 +2906,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   let kbHome = null;
   addEventListener("sb-kb-cover", () => {
     sAt = 0; if (!box || box.hidden || (phone() && !kbHome)) return;
-    const up = typeof window.sbVisibleH === "function" && window.sbVisibleH() < innerHeight - 1;
+    const up = typeof window.sbVisibleH === "function" && window.sbVisibleH() < winH() - 1;
     if (up && !kbHome) kbHome = {x: box.style.left, y: box.style.top, dx: box.dataset.x, dy: box.dataset.y, sig: homeSig};
     if (!up && kbHome) {
       // the keyboard has gone: back down to where it was before
@@ -2919,7 +2919,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     }
     try { clamp("keyboard"); } catch (e) {} guardSoon("keyboard", 60);
   });
-  if (window.visualViewport) ["resize", "scroll"].forEach(k => visualViewport.addEventListener(k, () => { if (k === "scroll" && visualViewport.scale > 1.01) return; sAt = 0; if (k === "resize") dockNow(); guardSoon("viewport", 30); if (k === "resize") placeSoon(250); }));
+  if (window.visualViewport) ["resize", "scroll"].forEach(k => visualViewport.addEventListener(k, () => { if (k === "scroll" && visualViewport.scale > 1.001) return; sAt = 0; if (k === "resize") dockNow(); guardSoon("viewport", 30); if (k === "resize") placeSoon(250); }));
   document.addEventListener("focusin", () => { guardSoon("focus", 350); guardSoon("keyboard", 800); });
   document.addEventListener("focusout", () => guardSoon("blur", 350));
   new MutationObserver(() => { sAt = 0; vext = null; guardSoon("text-size", 100); placeSoon(150); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-ts", "data-hc"]});
@@ -3394,7 +3394,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     try {
       for (;;) {
         const wait = [...document.querySelectorAll("img.cp-ic:not([src])")]; if (!wait.length) break;
-        const H = innerHeight, near = wait.filter(i => { const p = i.closest(".cp-acc-panel"); return !p || !p.hidden; });
+        const H = winH(), near = wait.filter(i => { const p = i.closest(".cp-acc-panel"); return !p || !p.hidden; });
         // what's on screen, then the rest of its tab, a few a frame; the other tabs only when nothing else is going on
         const seen = near.filter(i => { const b = i.getBoundingClientRect(); return b.bottom > -200 && b.top < H + 400; });
         const go = (seen.length ? seen : near.length ? near : wait).slice(0, 8);

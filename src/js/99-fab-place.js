@@ -16,15 +16,15 @@
       left = Math.min(left, l); right = Math.max(right, r);
       return st.overflowX !== "visible" ? {left: l, right: r} : clip || null; };
     for (const c of v.children) { const clip = look(c); for (const g of c.children) look(g, clip); }
-    return {left: Math.max(0, left), right: Math.min(innerWidth, right)};
+    return {left: Math.max(0, left), right: Math.min(winW(), right)};
   };
   const place = () => {
     const f = document.getElementById("fab"), v = document.getElementById("view");
-    if (!f || !v || innerWidth < 980) { set(false); if (v) v.style.removeProperty("--fab-room"); return; }
+    if (!f || !v || winW() < 980) { set(false); if (v) v.style.removeProperty("--fab-room"); return; }
     const rtl = getComputedStyle(root).direction === "rtl", r = edges(v);
     // the margin as it is without any room this already made (--fab-room narrows the page, 103-phone-design.css)
     const had = parseFloat(v.style.getPropertyValue("--fab-room")) || 0;
-    let room = (rtl ? r.left : innerWidth - r.right) - had;
+    let room = (rtl ? r.left : winW() - r.right) - had;
     // a margin a little too narrow for the full button with clear space either side: the page gives up the difference (at most
     // MAX_ROOM), so the button never squeezes in next to the cards
     const need = BIG + GAP * 2, extra = room < need && room + MAX_ROOM >= need ? need - room : 0;

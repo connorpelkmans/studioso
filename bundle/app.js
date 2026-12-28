@@ -15443,6 +15443,12 @@ const AI_ACTS = {
 // Quick Capture (the C window, photo and screenshot capture, share sheet, links and its Settings) is switched off for now.
 // Set to false to bring it all back. The add bar's sentence reading (same parser) stays on either way.
 const CAPTURE_OFF = true;
+// The window's size as the page is laid out. Pinched in, Safari's innerWidth and innerHeight are only the part in view, so anything placed
+// by them jumped up into it (the companion, away from its corner): while pinched it's the page's own size, which doesn't change, plus
+// what innerWidth and innerHeight have over it unpinched (a scroll bar, a phone's toolbar)
+const pinched = () => !!(window.visualViewport && visualViewport.scale > 1.001);
+const winSize = (() => { let dw = 0, dh = 0; return () => { const d = document.documentElement, w = d.clientWidth, h = d.clientHeight; if (!w || !h) return [innerWidth, innerHeight]; if (pinched()) return [w + dw, h + dh]; dw = innerWidth - w; dh = innerHeight - h; return [innerWidth, innerHeight]; }; })();
+const winW = () => winSize()[0], winH = () => winSize()[1];
 /* Backups */
 let autoBackupDone = false;
 // Backups are kept on this device
@@ -16906,7 +16912,8 @@ function viewBoard(){
   } else boardHtml = `<div class="board" id="board">${colsFor(ts, null)}</div>`;
   const bv = ui.bview || (() => { try { return localStorage.getItem("studyboard:bview") || "plan"; } catch(e) { return "plan"; } })();
   PLAN_HOURS = "";
-  const planPane = hasAny && tasksArr().length ? (window.SBEXAM ? SBEXAM.todayHtml() : "") + focusHtml() : `<div class="empty bview-empty sb-es">${emptyArt("today")}<strong>Nothing Planned Yet</strong>Add tasks with due dates and Today's Plan will line up what to work on.${firstStepBtns()}</div>`;
+  // (Start a New Term puts every task away, so the term's recap card goes above the empty plan too)
+  const planPane = hasAny && tasksArr().length ? (window.SBEXAM ? SBEXAM.todayHtml() : "") + focusHtml() : `${window.SBPRO && SBPRO.recapHtml ? SBPRO.recapHtml() : ""}<div class="empty bview-empty sb-es">${emptyArt("today")}<strong>Nothing Planned Yet</strong>Add tasks with due dates and Today's Plan will line up what to work on.${firstStepBtns()}</div>`;
   const tabs = `<div class="bview-tabs" role="tablist" aria-label="Board view"><button role="tab" data-act="bview" data-id="plan" aria-selected="${bv === "plan"}">Today's Plan</button><button role="tab" data-act="bview" data-id="board" aria-selected="${bv === "board"}">Task Board</button></div>`, wideBoard = boardWide(),
     tabRow = `<div class="bview-row">${tabs}${bv === "board" ? (wideBoard ? groupCtl.replace('<div class="board-ctl">', `<div class="board-ctl">${coursePickHtml()}`) : groupCtl) : PLAN_HOURS ? `<div class="bv-hours">${PLAN_HOURS}</div>` : ""}</div>`;
   return backupNudge() + (window.SBCRUNCH ? SBCRUNCH.cardHtml() : "") + (window.SBOFFERS ? SBOFFERS.noticeHtml() : "") + `<div class="qa-wrap">${qaBarHtml()}</div>` + tabRow + `<div class="bview" data-bview="${bv}"><div class="bpane-plan">${planPane}</div><div class="bpane-board">` + banner + `<section class="board-sec" aria-label="Task Board">
@@ -36354,8 +36361,8 @@ const SCN20 = (() => {
   // the scene; the keyboard just covers its lower part
   let fullW = 0, fullH = 0;
   function screenH(){
-    if (innerWidth !== fullW) { fullW = innerWidth; fullH = innerHeight; }
-    else if (!document.documentElement.classList.contains("kb-open")) fullH = Math.max(fullH, innerHeight);
+    if (winW() !== fullW) { fullW = winW(); fullH = winH(); }
+    else if (!document.documentElement.classList.contains("kb-open")) fullH = Math.max(fullH, winH());
     document.documentElement.style.setProperty("--sb-full-h", fullH + "px");
     return fullH;
   }
@@ -36365,9 +36372,9 @@ const SCN20 = (() => {
     // leaves is filled by the scene's mirror (103-phone-design.css), so nothing is laid out again mid-session
     const tucked = r && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.width > 0;
     const side = tucked ? Math.round(r.width) : r && r.left < 4 && r.height > IH * 0.6 ? Math.round(r.right) : 0;
-    const floating = r && r.left >= 4 && r.right <= innerWidth - 4;
-    const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(innerHeight - r.top - 4)) : 0;
-    const W = Math.max(1, innerWidth - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
+    const floating = r && r.left >= 4 && r.right <= winW() - 4;
+    const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(winH() - r.top - 4)) : 0;
+    const W = Math.max(1, winW() - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
     const k = Math.max(0.8, Math.min(3, desk ? Math.min(W / 1200, H / 800) : Math.min(W / 390, H / 760)));
     return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(H / k)};
   }
@@ -36793,7 +36800,7 @@ const SCN20 = (() => {
   let hideT = 0, drag = null, geo = null;
   const se = () => document.scrollingElement || html;
   function measure(){
-    const on = html.classList.contains("sc-on"), H = innerHeight, SH = se().scrollHeight, track = bar.clientHeight || H;
+    const on = html.classList.contains("sc-on"), H = winH(), SH = se().scrollHeight, track = bar.clientHeight || H;
     if (!on || SH <= H + 1 || !track) { bar.classList.remove("can"); geo = null; return; }
     mount(); bar.classList.add("can");
     const tH = Math.max(36, Math.round(track * H / SH)), room = Math.max(1, track - tH), max = Math.max(1, SH - H);
@@ -36803,14 +36810,14 @@ const SCN20 = (() => {
   let rq = 0; const later = () => { if (!rq) rq = requestAnimationFrame(() => { rq = 0; measure(); }); };
   addEventListener("scroll", () => { later(); if (geo) show(); }, {passive: true});
   addEventListener("resize", later);
-  addEventListener("pointermove", e => { if (geo && e.pointerType === "mouse" && e.clientX >= innerWidth - 24) show(); }, {passive: true});
+  addEventListener("pointermove", e => { if (geo && e.pointerType === "mouse" && e.clientX >= winW() - 24) show(); }, {passive: true});
   new MutationObserver(later).observe(html, {attributes: true, attributeFilter: ["class"]});
   const watch = () => { if (!document.body) return setTimeout(watch, 50); mount(); try { new ResizeObserver(later).observe(document.body); } catch (e) {} later(); };
   watch();
   bar.addEventListener("pointerdown", e => {
     if (!geo || e.button !== 0) return; e.preventDefault();
     const r = bar.getBoundingClientRect(), y = e.clientY - r.top, top = parseFloat(th.style.top) || 0;
-    if (y < top || y > top + geo.tH) { scrollBy({top: (y < top ? -1 : 1) * innerHeight * 0.9, behavior: "smooth"}); return; }
+    if (y < top || y > top + geo.tH) { scrollBy({top: (y < top ? -1 : 1) * winH() * 0.9, behavior: "smooth"}); return; }
     drag = {y: e.clientY, s: scrollY}; bar.classList.add("drag"); try { bar.setPointerCapture(e.pointerId); } catch (x) {}
   });
   bar.addEventListener("pointermove", e => { if (drag && geo) scrollTo(0, drag.s + (e.clientY - drag.y) * geo.max / geo.room); });
@@ -51650,7 +51657,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
     if (!PAYWALL()) return "";
     const st = S.gpro[g.id] || {}, by = st.by, me = myId();
     if (S.gproErr === "setup") return isOwner(g) ? `<div class="grp-note">Pro groups need the latest <b>supabase-plans.sql</b>. ${esc(srvSetup("This", "supabase-plans.sql"))}</div>` : "";
-    if (gxOn(g)) return `<div class="gx-box on"><span class="pro-badge">Pro Group</span><span class="gx-bt">${esc(by === me ? "You assigned Pro to this group." : st.byOwner ? "Pro thanks to the group owner." : by ? `Pro thanks to ${mName(g.id, by)}.` : "A Pro group.")} Everyone here gets the group extras.</span></div>`;
+    if (gxOn(g)) return `<div class="gx-box on"><span class="gx-chip">Pro Group</span><span class="gx-bt">${esc(by === me ? "You assigned Pro to this group." : st.byOwner ? "Pro thanks to the group owner." : by ? `Pro thanks to ${mName(g.id, by)}.` : "A Pro group.")} Everyone here gets the group extras.</span></div>`;
     if (meGroupPro()) return gxMine() >= GX_MAX ? `<div class="gx-box"><span class="gx-bt"><b>All 5 Pro Groups Used</b><span class="mini">You've assigned Pro to ${GX_MAX} groups. Unassign one of them to assign Pro here.</span></span></div>`
       : `<div class="gx-box"><span class="gx-bt"><b>Assign Pro to This Group</b><span class="mini">Everyone here gets Split the Work, Team Deadline, Live Quiz and more, and room for up to 100 members. You've used ${gxMine()} of your ${GX_MAX}.</span></span><button type="button" class="btn small gx-assign" data-act="gx-pro-sheet">Assign Pro</button></div>`;
     return `<div class="gx-box"><span class="gx-bt"><span class="mini">A member with Studyboard Pro can make this a Pro group, with extras for everyone in it.</span></span><button type="button" class="btn small" data-act="grp-upgrade" data-r="${esc(gxWhy)}">About Pro</button></div>`;
@@ -52175,7 +52182,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
 .btn.gx-assign{background:linear-gradient(135deg,#FFB443,#FF5C8A)!important;color:#fff!important;border-color:transparent!important;font-weight:700}
 .btn.gx-assign::before{display:none!important}
 .btn.gx-assign:hover{filter:brightness(1.06)}
-.gx-chip{background:linear-gradient(135deg,#FFB443,#FF5C8A);color:#fff;border-radius:6px;padding:2px 7px;font:800 .62rem var(--display);letter-spacing:.08em;align-self:center}
+.gx-chip{background:linear-gradient(135deg,#FFB443,#FF5C8A);color:#fff;border-radius:6px;padding:2px 7px;font:800 .62rem var(--display);letter-spacing:.08em;align-self:center;text-transform:uppercase;white-space:nowrap}
 .gx-box{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:10px 12px;margin:0 0 12px}
 .gx-box.on{background:color-mix(in srgb,#FFB443 10%,var(--surface))}
 #gxPro > .gx-box,#gxPro > .grp-note{margin:0}   /* in a group's tab the sections' own 16px gap spaces it, as between the other sections */
@@ -76312,7 +76319,7 @@ var COMP_NECK_OVER = {
   // a phone-sized window, kept up to date by the browser: reading innerWidth right after the page changed made the browser lay
   // the page out again, and this is asked every frame while the companion moves
   const PHONE_MQ = window.matchMedia ? matchMedia("(max-width: 639.98px)") : null;
-  let phoneNow = innerWidth < 640;
+  let phoneNow = winW() < 640;
   if (PHONE_MQ) { const f = () => { phoneNow = PHONE_MQ.matches; }; f(); if (PHONE_MQ.addEventListener) PHONE_MQ.addEventListener("change", f); else if (PHONE_MQ.addListener) PHONE_MQ.addListener(f); }
   const phone = () => phoneNow;
   // a short window with the tab bar along the bottom (a laptop zoomed to 200%, a phone on its side): it takes its seat in the
@@ -76326,12 +76333,12 @@ var COMP_NECK_OVER = {
   const rtl = () => document.documentElement.dir === "rtl";
   function geometry(){
     const nav = document.querySelector("nav.tabs"), r = nav && nav.getBoundingClientRect(), rl = rtl();
-    const sideNav = !!(r && r.width && (rl ? r.right > (document.documentElement.clientWidth || innerWidth) - 4 : r.left < 4) && r.height > innerHeight * 0.6);
+    const sideNav = !!(r && r.width && (rl ? r.right > (document.documentElement.clientWidth || winW()) - 4 : r.left < 4) && r.height > winH() * 0.6);
     // (the page keeps a gap beside the side menu wide enough for the companion: 103-phone-design.css, body.cp-on .wrap)
     // side: where the menu ends on the left (0 without one); sideR: where it starts on the right (Infinity without one)
     // with the menu tucked away in a session (99-rail-toggle.js) the companion keeps its usual spot, as if the menu were there,
     // so it doesn't jump left and then sit under the menu when it comes back
-    const tucked = !rl && r && r.width && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.height > innerHeight * 0.6;
+    const tucked = !rl && r && r.width && document.documentElement.classList.contains("rail-off") && r.right < 4 && r.height > winH() * 0.6;
     if (tucked) return {nav, r, sideNav: true, side: Math.round(r.width), sideR: Infinity, rtl: rl};
     const side = sideNav && !rl ? Math.round(r.right) : 0, sideR = sideNav && rl ? Math.round(r.left) : Infinity;
     return {nav, r, sideNav, side, sideR, rtl: rl};
@@ -76354,10 +76361,10 @@ var COMP_NECK_OVER = {
     const now = performance.now();
     if (!fresh && sCache && now - sAt < 40) return sCache;
     const vv = window.visualViewport, ins = insets(), de = document.documentElement;
-    const lw = de.clientWidth || innerWidth, lh = de.clientHeight || innerHeight;
+    const lw = de.clientWidth || winW(), lh = de.clientHeight || winH();
     let l = 0, t = 0, r = lw, b = lh;
     // pinch-zoomed in: the companion stays where it stands on the page instead of chasing the zoomed-in view
-    if (vv && !(vv.scale > 1.01)) {
+    if (vv && !(vv.scale > 1.001)) {
       const l2 = Math.max(l, vv.offsetLeft), t2 = Math.max(t, vv.offsetTop), r2 = Math.min(r, vv.offsetLeft + vv.width), b2 = Math.min(b, vv.offsetTop + vv.height);
       if (r2 - l2 >= 100 && b2 - t2 >= 100) { l = l2; t = t2; r = r2; b = b2; }
     }
@@ -76425,8 +76432,8 @@ var COMP_NECK_OVER = {
     box.style.left = f1(x) + "px"; box.style.top = f1(y) + "px";
     if (why !== "anim" && why !== "anim-end" && Math.hypot(dx, dy) <= 240) glideBy(-dx / z, -dy / z);
     box.dataset.x = f1(x); box.dataset.y = f1(y); homeSig = [f1(x), f1(y), box.dataset.px].join(",");
-    guardFixes++; guardLast = {why, dx: f1(dx), dy: f1(dy), w: innerWidth, h: innerHeight};
-    if ((why === "watchdog" || why === "anim") && Math.hypot(dx, dy) >= 3 && guardFixes <= 3) { try { if (window.SBERR) SBERR.flow("companion-bounds", new Error(`companion was off screen (${why}) by ${Math.round(dx)},${Math.round(dy)} at ${innerWidth}x${innerHeight}, ${mood}`)); } catch (e) {} }
+    guardFixes++; guardLast = {why, dx: f1(dx), dy: f1(dy), w: winW(), h: winH()};
+    if ((why === "watchdog" || why === "anim") && Math.hypot(dx, dy) >= 3 && guardFixes <= 3) { try { if (window.SBERR) SBERR.flow("companion-bounds", new Error(`companion was off screen (${why}) by ${Math.round(dx)},${Math.round(dy)} at ${winW()}x${winH()}, ${mood}`)); } catch (e) {} }
     const b = front.querySelector(".cp-bubble.on"); if (b) placeBubble(b);
     fitHitSoon();
     return true;
@@ -76478,7 +76485,7 @@ var COMP_NECK_OVER = {
   /* Controls (buttons, links, fields) under its tap area */
   const CTL_SEL = "button,a[href],input,select,textarea,summary,[role=button],[data-tab],#fab";
   function controlRects(){
-    const out = [], W = innerWidth, H = innerHeight;
+    const out = [], W = winW(), H = winH();
     document.querySelectorAll(CTL_SEL).forEach(el => {
       if ((layer && layer.contains(el)) || (front && front.contains(el)) || el.closest("#compFront,#compLayer")) return;
       const r = el.getBoundingClientRect();
@@ -76571,11 +76578,11 @@ var COMP_NECK_OVER = {
   function fabRect(){
     const f = document.getElementById("fab"), key = phone() ? "p" : "d";
     const r = f && f.getBoundingClientRect(), shown = f && r.width > 0 && getComputedStyle(f).display !== "none" && getComputedStyle(f).visibility !== "hidden";
-    if (shown) { fabMem[key] = {right: innerWidth - r.right, bottom: innerHeight - r.bottom, w: r.width, h: r.height}; return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, shown: true}; }
+    if (shown) { fabMem[key] = {right: winW() - r.right, bottom: winH() - r.bottom, w: r.width, h: r.height}; return {left: r.left, top: r.top, right: r.right, bottom: r.bottom, w: r.width, h: r.height, shown: true}; }
     let m = fabMem[key] || (phone() ? {right: 16, bottom: 92, w: 140, h: 52} : {right: 32, bottom: 28, w: 144, h: 48});
     // (never seen yet, right to left: the button's place is bottom left)
-    if (!fabMem[key] && rtl()) m = Object.assign({}, m, {right: innerWidth - m.right - m.w});
-    const right = innerWidth - m.right, bottom = innerHeight - m.bottom;
+    if (!fabMem[key] && rtl()) m = Object.assign({}, m, {right: winW() - m.right - m.w});
+    const right = winW() - m.right, bottom = winH() - m.bottom;
     return {left: right - m.w, top: bottom - m.h, right, bottom, w: m.w, h: m.h, shown: false};
   }
   /* Where it can stand */
@@ -76606,7 +76613,7 @@ var COMP_NECK_OVER = {
   // aren't drawn at all (a closed <details>, display:none), which are no longer counted as in its way.
   const BAND_PAD = 48;
   function contentRects(band){
-    const out = [], W = innerWidth, H = innerHeight, T = band ? Math.max(0, band.t) : 0, B = band ? Math.min(H, band.b) : H;
+    const out = [], W = winW(), H = winH(), T = band ? Math.max(0, band.t) : 0, B = band ? Math.min(H, band.b) : H;
     const skip = el => !el || (layer && layer.contains(el)) || (front && front.contains(el)) || !!el.closest("#sceneArt,#compLayer,#compFront,nav.tabs,.fab,#fab,#toast");
     const vis = r => r.width > 1 && r.height > 1 && r.bottom > T && r.right > 0 && r.top < B && r.left < W;
     const els = [], svgs = [];
@@ -76697,7 +76704,7 @@ var COMP_NECK_OVER = {
     const lowT = lowTop(rg);
     for (let y = f.top - px - 10, k = 1; y >= Math.max(40, rg.T, lowT); y -= px * 0.7, k++) out.push({left: Math.round(rtl() ? L + 2 : R - 2), top: Math.round(y), kind: "side", score: 240 + k * 16});
     const float = cur && cur.pose === "float";
-    for (let y = Math.min(innerHeight - px - 16, rg.B), ky = 0; y >= Math.max(30, rg.T, lowT); y -= px * 0.8, ky++) for (let x = R - 2, kx = 0; x >= L; x -= px * 0.8, kx++) out.push({left: Math.round(x), top: Math.round(y), kind: "open", score: 320 + kx * 5 + ky * (float ? 5 : 12)});
+    for (let y = Math.min(winH() - px - 16, rg.B), ky = 0; y >= Math.max(30, rg.T, lowT); y -= px * 0.8, ky++) for (let x = R - 2, kx = 0; x >= L; x -= px * 0.8, kx++) out.push({left: Math.round(x), top: Math.round(y), kind: "open", score: 320 + kx * 5 + ky * (float ? 5 : 12)});
     return out;
   }
   // Where the middle of its body is across its box (0.5 is the middle), without its accessories or the room kept around it: in the
@@ -77022,14 +77029,14 @@ var COMP_NECK_OVER = {
   let fullH = 0, fullW = 0, fullLayoutH = 0;
   function dockFrozen(){
     if (!phone() || !box || !box.dataset.x) return false;
-    if (innerWidth !== fullW) { fullW = innerWidth; fullH = 0; fullLayoutH = 0; }
-    const h = Math.max(innerHeight, (window.visualViewport && visualViewport.height) || 0);
+    if (winW() !== fullW) { fullW = winW(); fullH = 0; fullLayoutH = 0; }
+    const h = Math.max(winH(), (window.visualViewport && visualViewport.height) || 0);
     if (h > fullH) fullH = h;
-    if (innerHeight > fullLayoutH) fullLayoutH = innerHeight;
+    if (winH() > fullLayoutH) fullLayoutH = winH();
     // the whole page got shorter (the Android app's keyboard resizes the page, and the tab bar rides up above it):
     // where it stood is now under the keyboard or off the screen, so it moves with the tab bar instead of staying put
     // (on the Companion tab its circle has its own keyboard animation, so there it stays put)
-    if (innerHeight < fullLayoutH - 100 && spotKind !== "slot") return false;
+    if (winH() < fullLayoutH - 100 && spotKind !== "slot") return false;
     // a sheet is open, or one just closed and the keyboard is still sliding away
     // or the keyboard is up (typing on the whiteboard or in a note)
     const vv = window.visualViewport;
@@ -77053,7 +77060,7 @@ var COMP_NECK_OVER = {
     box.hidden = false;
     // room under the page's last row, so it can scroll clear of the companion (on .wrap, which uses it, and only when it changes: set on
     // <html>, it restyled the whole page at every step the companion took)
-    { const w = document.querySelector(".wrap"), pad = s.kind !== "slot" && s.kind !== "dock" && s.top > innerHeight * 0.45 ? Math.round(innerHeight - s.top + 16) + "px" : "0px"; if (w && w.style.getPropertyValue("--cp-pad") !== pad) w.style.setProperty("--cp-pad", pad); }
+    { const w = document.querySelector(".wrap"), pad = s.kind !== "slot" && s.kind !== "dock" && s.top > winH() * 0.45 ? Math.round(winH() - s.top + 16) + "px" : "0px"; if (w && w.style.getPropertyValue("--cp-pad") !== pad) w.style.setProperty("--cp-pad", pad); }
     document.body.classList.toggle("cp-on", true);
     if (box.parentNode !== front) front.appendChild(box);
     box.classList.toggle("cp-h-fab", s.kind === "home");
@@ -77144,7 +77151,7 @@ var COMP_NECK_OVER = {
       hit = a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
       if (hit) {
         // never onto the Add Task button or the tab bar (the sidebar on a computer)
-        const W = document.documentElement.clientWidth || innerWidth, rect = el => el && el.getClientRects().length ? el.getBoundingClientRect() : null;
+        const W = document.documentElement.clientWidth || winW(), rect = el => el && el.getClientRects().length ? el.getBoundingClientRect() : null;
         const walls = [rect(document.getElementById("fab")), rect(document.querySelector("nav.tabs"))].filter(r => r && r.width && r.height);
         const clear = d => b.left + d >= 6 && b.right + d <= W - 6 && !walls.some(r => b.left + d < r.right && b.right + d > r.left && b.top < r.bottom && b.bottom > r.top);
         const cap = Math.max(120, (b.right - b.left) * 1.5);
@@ -77241,7 +77248,7 @@ var COMP_NECK_OVER = {
   document.addEventListener("sb-toast", () => { if (plainBubble()) hideBubble(); });
   ["wheel", "touchmove"].forEach(ev => document.addEventListener(ev, () => { if (plainBubble()) hideBubble(); }, {passive: true, capture: true}));
   let bRects = null, bRectsAt = 0;
-  const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: innerHeight}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
+  const bubbleRects = () => { const n = performance.now(); if (!bRects || n - bRectsAt > 700) { try { bRects = contentRects({t: 0, b: winH()}); } catch (e) { bRects = []; } bRectsAt = n; } return bRects; };
   // Where the bubble goes
   function placeBubble(b){
     const r = box.getBoundingClientRect(), g = geometry(), S = safeRect(), cx = r.left + r.width / 2;
@@ -77250,7 +77257,7 @@ var COMP_NECK_OVER = {
     if (b.dataset.mw !== String(maxW)) { b.style.maxWidth = maxW + "px"; b.dataset.mw = maxW; }
     b.style.width = ""; b.style.left = "0px";
     const w = b.offsetWidth + 1; b.style.width = w + "px";
-    const maxH = Math.max(60, Math.floor(S.b - S.t - PT - PB - 16)), mh = b.classList.contains("long") ? Math.min(maxH, Math.round(Math.min(innerHeight * 0.46, 340))) : maxH;
+    const maxH = Math.max(60, Math.floor(S.b - S.t - PT - PB - 16)), mh = b.classList.contains("long") ? Math.min(maxH, Math.round(Math.min(winH() * 0.46, 340))) : maxH;
     if (b.dataset.mh !== String(mh)) { b.style.maxHeight = mh + "px"; b.dataset.mh = mh; }
     b.style.overflowY = b.scrollHeight > mh + 1 ? "auto" : "";
     const h = b.offsetHeight;
@@ -78482,7 +78489,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       followBubble();
       // a puff where it hits the floor or bumps a wall on the way
       // a puff and a sound where it hits the floor, bumps a wall or the top of the screen on the way
-      const vw = document.documentElement.clientWidth || innerWidth;
+      const vw = document.documentElement.clientWidth || winW();
       path.hits.forEach(h => later(() => {
         if (throwAnim !== me) return;
         const q = path.pts[h.i];
@@ -78558,7 +78565,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   let kbHome = null;
   addEventListener("sb-kb-cover", () => {
     sAt = 0; if (!box || box.hidden || (phone() && !kbHome)) return;
-    const up = typeof window.sbVisibleH === "function" && window.sbVisibleH() < innerHeight - 1;
+    const up = typeof window.sbVisibleH === "function" && window.sbVisibleH() < winH() - 1;
     if (up && !kbHome) kbHome = {x: box.style.left, y: box.style.top, dx: box.dataset.x, dy: box.dataset.y, sig: homeSig};
     if (!up && kbHome) {
       // the keyboard has gone: back down to where it was before
@@ -78571,7 +78578,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     }
     try { clamp("keyboard"); } catch (e) {} guardSoon("keyboard", 60);
   });
-  if (window.visualViewport) ["resize", "scroll"].forEach(k => visualViewport.addEventListener(k, () => { if (k === "scroll" && visualViewport.scale > 1.01) return; sAt = 0; if (k === "resize") dockNow(); guardSoon("viewport", 30); if (k === "resize") placeSoon(250); }));
+  if (window.visualViewport) ["resize", "scroll"].forEach(k => visualViewport.addEventListener(k, () => { if (k === "scroll" && visualViewport.scale > 1.001) return; sAt = 0; if (k === "resize") dockNow(); guardSoon("viewport", 30); if (k === "resize") placeSoon(250); }));
   document.addEventListener("focusin", () => { guardSoon("focus", 350); guardSoon("keyboard", 800); });
   document.addEventListener("focusout", () => guardSoon("blur", 350));
   new MutationObserver(() => { sAt = 0; vext = null; guardSoon("text-size", 100); placeSoon(150); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-ts", "data-hc"]});
@@ -79046,7 +79053,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     try {
       for (;;) {
         const wait = [...document.querySelectorAll("img.cp-ic:not([src])")]; if (!wait.length) break;
-        const H = innerHeight, near = wait.filter(i => { const p = i.closest(".cp-acc-panel"); return !p || !p.hidden; });
+        const H = winH(), near = wait.filter(i => { const p = i.closest(".cp-acc-panel"); return !p || !p.hidden; });
         // what's on screen, then the rest of its tab, a few a frame; the other tabs only when nothing else is going on
         const seen = near.filter(i => { const b = i.getBoundingClientRect(); return b.bottom > -200 && b.top < H + 400; });
         const go = (seen.length ? seen : near.length ? near : wait).slice(0, 8);
@@ -107449,7 +107456,8 @@ var SBPRO = null;
       const onDay = dl.filter(x => x === 0).length, early = dl.filter(x => x >= 1), avg = dl.filter(x => x >= 0).reduce((s, x) => s + x, 0) / Math.max(1, dl.filter(x => x >= 0).length);
       if (onDay / dl.length >= 0.4) { trait.dl = "clutch"; out.push({id: "deadline", emoji: "⏰", k: "Deadline Style", big: "Clutch", line: `${plural(onDay, "thing")} finished on the day ${onDay === 1 ? "it was" : "they were"} due. You like a little pressure, and it worked.`}); }
       else if (avg >= 1 && early.length / dl.length >= 0.5) { trait.dl = "planner"; out.push({id: "deadline", emoji: "📅", k: "Deadline Style", big: "Ahead of Schedule", line: `On average you finished ${Math.round(avg * 10) / 10} ${Math.round(avg * 10) / 10 === 1 ? "day" : "days"} early. Future you says thanks.`}); }
-      else { trait.dl = "steady"; out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
+      // (Right on Time is only said when most of the work was: a term of late work gets no deadline card)
+      else if (dl.filter(x => x >= 0).length / dl.length >= 0.5) { trait.dl = "steady"; trait.late = dl.some(x => x < 0); out.push({id: "deadline", emoji: "🎯", k: "Deadline Style", big: "Right on Time", line: `${plural(dl.filter(x => x >= 0).length, "thing")} in before the deadline, without the drama.`}); }
     }
     // the latest you finished something (after 9 PM, counting past midnight as later still)
     const late = done.filter(t => t.doneAt).map(t => { const d = new Date(t.doneAt), m = d.getHours() * 60 + d.getMinutes(); return {t, d, k: (m - 300 + 1440) % 1440}; }).sort((a, b) => b.k - a.k)[0];
@@ -107473,7 +107481,7 @@ var SBPRO = null;
     const noun = tr.dl === "clutch" ? "Closer" : tr.dl === "planner" ? "Planner" : tr.cards ? "Card Shark" : tr.len === "long" ? "Marathoner" : tr.len === "short" ? "Sprinter" : tr.dl === "steady" ? "Steady Hand" : "";
     if (!first || !noun) return null;
     const bits = [{owl: "does their best work after dark", bird: "gets it done before breakfast", day: "keeps sensible hours"}[tr.time],
-      {clutch: "thrives on a deadline", planner: "finishes early", steady: "never misses a due date"}[tr.dl],
+      {clutch: "thrives on a deadline", planner: "finishes early", steady: tr.late ? "meets most due dates" : "never misses a due date"}[tr.dl],
       tr.len === "long" ? "goes deep in long sessions" : tr.len === "short" ? "studies in quick bursts" : "", tr.cards ? "lives in their flashcards" : ""].filter(Boolean);
     const emoji = {owl: "🦉", bird: "🐦", day: "🌞"}[tr.time];
     return {id: "type", traits: bits, emoji, k: "Your Study Type", big: `The ${first} ${noun}`, line: `Someone who ${bits.slice(0, -1).join(", ")}${bits.length > 1 ? " and " : ""}${bits[bits.length - 1]}.`};
@@ -107646,7 +107654,8 @@ var SBPRO = null;
     const bk = $("#proRcBack"); if (bk) bk.hidden = RC.i === 0;
   }
   // One card as a picture (1080 x 1350), drawn on a canvas in the card's own colours
-  function recapImage(){ recapBlob().then(b => { if (b) saveBlob(`studyboard-recap-${RC.i + 1}.png`, b, "image/png"); }); }
+  // (the card's number and words are read before the picture is made: the recap may be closed while it is)
+  function recapImage(){ if (!RC) return; const name = `studyboard-recap-${RC.i + 1}.png`; recapBlob().then(b => { if (b) saveBlob(name, b, "image/png"); }); }
   // the white Studyboard wordmark (website/assets/logo-dark.webp, 724 x 160), signed at the foot of every shared card
   const RC_LOGO = (() => { try { const im = new Image(); im.src = "data:image/webp;base64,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"; return im; } catch (e) { return null; } })();
   function recapCanvas(){
@@ -107701,13 +107710,13 @@ var SBPRO = null;
   }
   async function shareRecap(){
     if (!RC) return;
-    const i = RC.i, blob = RC.pic && RC.pic.i === i ? RC.pic.b : await recapBlob(), text = recapCaption(), name = `studyboard-recap-${RC.i + 1}.png`;
+    const i = RC.i, term = RC.T.name, text = recapCaption(), name = `studyboard-recap-${i + 1}.png`, blob = RC.pic && RC.pic.i === i ? RC.pic.b : await recapBlob();
     let file = null; try { file = blob ? new File([blob], name, {type: "image/png"}) : null; } catch (e) {}
     if (file && navigator.canShare && navigator.share) {
-      try { if (navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: `${RC.T.name}, Wrapped`, text}); return; } }
+      try { if (navigator.canShare({files: [file]})) { await navigator.share({files: [file], title: `${term}, Wrapped`, text}); return; } }
       catch (e) { if (e && e.name === "AbortError") return; }
     }
-    shareMenu(blob);
+    if (RC) shareMenu(blob);   // (closed meanwhile: nothing to put the menu in)
   }
   function shareMenu(blob){
     const sh = dlg.querySelector(".pro-recap"); if (!sh) return;
@@ -107969,7 +107978,8 @@ var SBPRO = null;
         return true;
       }
       case "pro-recap-open": if (dlg.open) dlg.close(); openRecap(); return true;
-      case "pro-recap-hide": { const T = recapTerm(); if (T) markSeen(T.key); scheduleRender(); toast("Hidden. Your recap stays in Settings, Studyboard Pro."); return true; }
+      // (hidden, it stays behind Term Recap on the Courses and Grades pages: the term is kept as it is when the recap is opened, so the button outlasts the three weeks)
+      case "pro-recap-hide": { const T = recapTerm(); if (T) { markSeen(T.key); setS({recapLast: {key: T.key, from: T.from, to: T.to, name: T.name}}); } scheduleRender(); toast("Hidden. Your recap stays on the Courses page, under Term Recap."); return true; }
       case "pro-recap-step": if (RC) { const n = RC.i + (Number(id) || 1); RC.i = n >= RC.slides.length ? 0 : Math.max(0, n); drawRecap(); } return true;
       case "pro-recap-img": recapImage(); return true;
       case "pro-recap-share": shareRecap(); return true;
@@ -108444,8 +108454,9 @@ dialog:has(> .sheet.pro-recap){position:fixed !important;inset:0 !important;widt
 .pr-chips .rt-chip.on span{color:inherit;opacity:.8}
 .pr-chips .rt-chip.pr-new{border-style:dashed}
 .pr-chips .pr-plus{font-size:1.3rem;line-height:1;font-weight:600}
-/* every width: the routines wrap onto a second row rather than squeezing or scrolling out of sight; "+" stays small */
-.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));border-radius:16px}
+/* every width: the routines wrap onto a second row rather than squeezing or scrolling out of sight; "+" stays small. The bar's corners
+   follow the chosen routine's (12px and the 4px round it): a full pill let that box poke out past its round ends */
+.pr-chips.segb{grid-auto-flow:row;grid-template-columns:repeat(auto-fill,minmax(6.4rem,1fr));border-radius:16px!important}
 .pr-chips.segb > .rt-chip{border-radius:12px!important}
 .pr-chips.segb > .rt-chip.pr-new{align-content:center}
 .pr-chips .rt-chip .pro-badge{color:#fff;font-size:.62rem;opacity:1}
@@ -109797,7 +109808,9 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   function termHtml(o){
     const r = P.termRange(), items = allTasks().filter(t => !t.archivedTerm && t.due && t.due >= r.from);
     const last = items.map(t => t.due).sort().pop() || addDays(todayISO(), 60);
-    const months = []; for (let m = parse(r.from); iso(m) <= last && months.length < 6; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) months.push(new Date(m.getFullYear(), m.getMonth(), 1));
+    const all = []; for (let m = parse(r.from); iso(m) <= last && all.length < 60; m = new Date(m.getFullYear(), m.getMonth() + 1, 1)) all.push(new Date(m.getFullYear(), m.getMonth(), 1));
+    // six pages at most: a term that has run longer than that starts at this month (so what's still to come is on it), or ends at its last one
+    const now = all.findIndex(m => iso(m).slice(0, 7) === todayISO().slice(0, 7)), months = all.slice(Math.max(0, Math.min(now < 0 ? all.length : now, all.length - 6))).slice(0, 6);
     return months.map(m0 => {
       const first = iso(m0), start = monday(first), y = m0.getFullYear(), mo = m0.getMonth();
       const cells = []; for (let d = start; cells.length < 42; d = addDays(d, 1)) cells.push(d);
@@ -136895,17 +136908,26 @@ function preText(s){
   if (s.cards) return `${cardsWord(s.cards.length)}${s.cards.length ? ": " + s.cards.slice(0, 3).map(c => String(c.front || "Picture card").replace(/\s+/g, " ").slice(0, 40)).join(" · ") + (s.cards.length > 3 ? " …" : "") : ""}`;
   return s.text.slice(0, 300);
 }
+let opened = 0;
 async function openFor(kind, id){
   const it = kind === "note" ? state.notes[id] : state.decks[id]; if (!it) return;
+  // (what is read below can arrive after the sheet was opened again for another note or deck: it belongs to this opening only)
+  const mine = ++opened;
   Object.assign(V, {kind, id, items: [], cloud: cloudOn() ? "loading" : "", sel: -1, drop: false});
   const local = (await getList(kind + ":" + id)).map(s => Object.assign({src: "pro"}, s));
+  if (mine !== opened) return;
   const dev = kind === "note" ? (nhAll()[id] || []).map(x => VH.noteSnap(x.text, x.at, x.label)) : [];
   V.items = VH.merge([local, dev], curSig());
   draw();
   if (V.cloud) {
-    try { const got = VH.fromBackups(await backups(), kind, id, now()); V.items = VH.merge([V.items, got], curSig()); V.cloud = got.length ? "done" : "none"; }
-    catch (e) { V.cloud = "error"; }
-    if (V.id === id && dlg.open && dlg.querySelector(".vh-sheet")) draw();
+    let got = null;
+    try { got = VH.fromBackups(await backups(), kind, id, now()); } catch (e) {}
+    if (mine !== opened) return;
+    // the version being previewed stays the one on screen: the backups' versions take their places in the list around it
+    const sel = V.sel >= 0 && V.items[V.sel] ? VH.snapSig(V.items[V.sel]) : null;
+    if (got) { V.items = VH.merge([V.items, got], curSig()); V.cloud = got.length ? "done" : "none"; } else V.cloud = "error";
+    if (sel != null) { V.sel = V.items.findIndex(s => VH.snapSig(s) === sel); if (V.sel < 0) V.drop = false; }
+    if (dlg.open && dlg.querySelector(".vh-sheet")) draw();
   }
 }
 function listHtml(){
@@ -136942,13 +136964,14 @@ function draw(){
     <div class="sheet-foot">${s ? `<button type="button" class="btn" data-vh-back>Back</button><span class="spacer"></span><button type="button" class="btn primary" data-vh-res="${V.sel}">Restore This Version</button>` : `<span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>`}</div></div>`);
   dlg.querySelectorAll("[data-vh-prev]").forEach(b => b.addEventListener("click", () => { V.sel = +b.dataset.vhPrev; V.drop = false; draw(); }));
   dlg.querySelectorAll("[data-vh-res]").forEach(b => b.addEventListener("click", () => restoreAt(+b.dataset.vhRes)));
-  const bk = dlg.querySelector("[data-vh-back]"); if (bk) bk.addEventListener("click", () => { V.sel = -1; draw(); });
+  const bk = dlg.querySelector("[data-vh-back]"); if (bk) bk.addEventListener("click", () => { V.sel = -1; V.drop = false; draw(); });
   if (!s && window.SBPRO && SBPRO.locked()) proHint();
   const dr = dlg.querySelector("[data-vh-drop]"); if (dr) dr.addEventListener("change", () => { V.drop = dr.checked; });
 }
 function restoreAt(i){
   const s = V.items[i], it = itemOf(); if (!s || !it) return;
-  if (V.kind === "note") restoreNote(V.id, s.text); else restoreDeck(V.id, s, V.drop);
+  // "Also remove" is ticked in one version's preview and counts for that version only
+  if (V.kind === "note") restoreNote(V.id, s.text); else restoreDeck(V.id, s, i === V.sel && V.drop);
 }
 function withForce(fn){ force = "Before restoring"; try { return fn(); } finally { force = ""; } }
 function restoreNote(id, text){
@@ -138739,7 +138762,7 @@ function draw(){
   if (!R && TB.self) { selfDraw(body, foot, top); return; }
   if (!R) {
     body.innerHTML = `${top}
-      ${TB.sorting && !has ? "" : has && !TB.mis ? `<div class="tb-mat"><button type="button" class="link-btn tb-scope-btn" data-tb="scope">What's on the exam?</button><span class="tb-lbl">Checked against</span>${ls.map(l => `<span class="tb-mchip">${l.k === "deck" ? `Deck: <b>${esc(l.title)}</b> (${esc(plural(l.cards.length, "card"))}${l.auto ? ", studied lately" : ""})` : l.k === "quiz" ? `Quiz: <b>${esc(l.title)}</b> (taken lately)` : `${l.k === "note" ? "Note" : "File"}: <b>${esc(l.title)}</b>`}<button type="button" class="tb-mx" data-tb="drop" data-k="${esc(l.k + ":" + l.id)}" aria-label="${esc(`${l.title} isn't about ${t.name}: take it off`)}" title="Not about ${esc(t.name)}">×</button></span>`).join("")}<button type="button" class="link-btn" data-tb="link">Change</button></div>`
+      ${TB.sorting && !has ? "" : has && !TB.mis ? `<div class="tb-mat"><button type="button" class="link-btn tb-scope-btn" data-tb="scope">What's on the exam?</button><span class="tb-lbl">Checked against</span>${ls.map(l => `<span class="tb-mchip"><span class="tb-mt">${l.k === "deck" ? `Deck: <b>${esc(l.title)}</b> (${esc(plural(l.cards.length, "card"))}${l.auto ? ", studied lately" : ""})` : l.k === "quiz" ? `Quiz: <b>${esc(l.title)}</b> (taken lately)` : `${l.k === "note" ? "Note" : "File"}: <b>${esc(l.title)}</b>`}</span><button type="button" class="tb-mx" data-tb="drop" data-k="${esc(l.k + ":" + l.id)}" aria-label="${esc(`${l.title} isn't about ${t.name}: take it off`)}" title="Not about ${esc(t.name)}">×</button></span>`).join("")}<button type="button" class="link-btn" data-tb="link">Change</button></div>`
         : TB.mis ? `<div class="tb-none tb-mis" role="alert"><p style="margin:0"><b>Your material for ${esc(t.name)} looks like it's about ${esc(TB.mis.about || "a different topic")}.</b> Questions and a check from it wouldn't show how well you know ${esc(t.name)}, so nothing was counted.</p>
           <div class="tb-row"><button type="button" class="btn small primary" data-tb="link">Fix Material</button>${window.SBCARDS && SBCARDS.make ? `<button type="button" class="btn small" data-tb="mk">Make Cards for ${esc(t.name)}</button>` : ""}</div>
           ${selfMode() ? "" : `<label class="mi-check"><input type="checkbox" data-tb="general"${TB.general ? " checked" : ""}> Check against general knowledge instead <span class="mini">(not your course's material)</span></label>`}</div>`
@@ -138998,7 +139021,7 @@ css.textContent = `
 .tb-k{font-style:normal;font-weight:700;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;margin-right:4px}
 .tb-k.wrong{color:var(--danger,#C0392B)}
 .tb-yours p{white-space:pre-wrap;margin:6px 0 0;overflow-wrap:anywhere}
-.tb-sheet #tbBody{display:grid;gap:14px}
+.tb-sheet #tbBody{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .tb-hero{display:grid;gap:4px;padding:14px 16px;border-radius:16px;background:linear-gradient(150deg,color-mix(in srgb,var(--c) 14%,var(--surface)),var(--surface) 75%);border:1px solid color-mix(in srgb,var(--c) 30%,var(--line))}
 .tb-steps{list-style:none;margin:0 0 6px;padding:0;display:flex;gap:6px;flex-wrap:wrap}
 .tb-steps li{display:inline-flex;align-items:center;gap:6px;font:700 .75rem var(--display);color:var(--muted);padding:3px 10px 3px 3px;border-radius:999px;background:var(--field)}
@@ -139014,9 +139037,11 @@ css.textContent = `
 .tb-conf.c-strong{background:color-mix(in srgb,var(--leaf,#1E9E74) 18%,var(--surface));color:color-mix(in srgb,var(--leaf,#1E9E74) 70%,var(--ink))}
 .tb-mat{margin:0;display:flex;flex-wrap:wrap;align-items:center;gap:6px;font-size:.82rem}
 .tb-lbl{font:700 .68rem var(--display);letter-spacing:.06em;text-transform:uppercase;color:var(--muted);margin-right:2px}
-.tb-mchip{padding:3px 9px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--muted);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* a long deck or note name is cut short inside its chip (the × stays in reach), and never widens the sheet past a phone's screen */
+.tb-mchip{display:inline-flex;align-items:center;padding:3px 9px;border-radius:999px;background:var(--field);border:1px solid var(--line);color:var(--muted);max-width:100%;min-width:0}
+.tb-mt{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .tb-mchip b{color:var(--ink);font-weight:600}
-.tb-mx{border:0;background:none;color:var(--muted);font:inherit;font-size:1.05rem;line-height:1;padding:0 0 0 6px;min-width:24px;min-height:24px;cursor:pointer;vertical-align:middle}
+.tb-mx{flex:none;border:0;background:none;color:var(--muted);font:inherit;font-size:1.05rem;line-height:1;padding:0 0 0 6px;min-width:24px;min-height:24px;cursor:pointer;vertical-align:middle}
 .tb-mx:hover,.tb-mx:focus-visible{color:var(--ink)}
 .tb-mis{border-color:color-mix(in srgb,var(--warn,#b86e00) 45%,var(--line))}
 .tb-write{display:grid;gap:4px}
@@ -145629,15 +145654,15 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
       left = Math.min(left, l); right = Math.max(right, r);
       return st.overflowX !== "visible" ? {left: l, right: r} : clip || null; };
     for (const c of v.children) { const clip = look(c); for (const g of c.children) look(g, clip); }
-    return {left: Math.max(0, left), right: Math.min(innerWidth, right)};
+    return {left: Math.max(0, left), right: Math.min(winW(), right)};
   };
   const place = () => {
     const f = document.getElementById("fab"), v = document.getElementById("view");
-    if (!f || !v || innerWidth < 980) { set(false); if (v) v.style.removeProperty("--fab-room"); return; }
+    if (!f || !v || winW() < 980) { set(false); if (v) v.style.removeProperty("--fab-room"); return; }
     const rtl = getComputedStyle(root).direction === "rtl", r = edges(v);
     // the margin as it is without any room this already made (--fab-room narrows the page, 103-phone-design.css)
     const had = parseFloat(v.style.getPropertyValue("--fab-room")) || 0;
-    let room = (rtl ? r.left : innerWidth - r.right) - had;
+    let room = (rtl ? r.left : winW() - r.right) - had;
     // a margin a little too narrow for the full button with clear space either side: the page gives up the difference (at most
     // MAX_ROOM), so the button never squeezes in next to the cards
     const need = BIG + GAP * 2, extra = room < need && room + MAX_ROOM >= need ? need - room : 0;

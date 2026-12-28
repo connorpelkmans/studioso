@@ -75,8 +75,8 @@
 /* the play triangle is already drawn with its middle on the button's middle, so it needs no nudge */
 .pomo-ctl > .btn.pomo-rd svg,.pomo-ctl > .btn.pomo-go svg{display:block;margin:0}
 .pomo-read .pomo-mode-lbl{font-weight:700}
-.pr-chips.segb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:visible;padding:3px!important;border-radius:999px}
-.pr-chips.segb > .rt-chip{min-height:0;border:0!important;border-radius:999px!important;padding:6px 8px!important;justify-items:center;text-align:center;box-shadow:none}
+.pr-chips.segb{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);overflow:visible;padding:3px!important}
+.pr-chips.segb > .rt-chip{min-height:0;border:0!important;padding:6px 8px!important;justify-items:center;text-align:center;box-shadow:none}
 .pr-chips.segb > .rt-chip:not(.on){background:transparent!important}
 .pr-chips.segb > .rt-chip b{justify-content:center;font-size:.86rem}
 .pr-chips.segb > .rt-chip span{font-size:.72rem}
