@@ -307,7 +307,7 @@ private struct Dial: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         VStack(spacing: island ? 6 : 10) {
-            Toggle(isOn: c.running, intent: StudyboardFocusPlayPause()) { Text("Pause") }.toggleStyle(PlayStyle(color: color, size: button))
+            Toggle(isOn: c.running, intent: StudyboardFocusPlayPause(action: c.running ? "pause" : "play")) { Text("Pause") }.toggleStyle(PlayStyle(color: color, size: button))
             if c.running {
                 Round(action: "skip", icon: "forward.end.fill", size: button, label: "Skip").opacity(next == nil ? 0.4 : 1).disabled(next == nil)
             } else {

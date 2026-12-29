@@ -1412,17 +1412,17 @@ function normPdfEdits(list, max){
   }
   return out.length ? out : undefined;
 }
-// The thickest a drawn line is kept, in tenths of a unit: the widest highlighter with a whiteboard zoomed all the way out (90 / 0.05)
+// The thickest a line drawn on a whiteboard is kept, in tenths of a unit: the widest highlighter with a whiteboard zoomed all the way out (90 / 0.05)
 const INK_W = 18000;
 // Pen ink (the iPad app's handwriting, module 99-ink), on a PDF (f.ink) or a note (n.ink)
-function normInk(list, max){
+function normInk(list, max, wMax = 600){
   if (!Array.isArray(list)) return undefined;
   const seen = new Set(), out = [];
   for (const s of list) {
     if (out.length >= max) break;
     if (!s || typeof s !== "object" || typeof s.id !== "string" || !/^[\w-]{1,40}$/.test(s.id) || seen.has(s.id)) continue;
     if (typeof s.d !== "string" || !/^[A-Za-z0-9_-]{3,24000}$/.test(s.d)) continue;
-    const o = {id: s.id, t: s.t === "hl" ? "hl" : "pen", c: typeof s.c === "string" && /^[a-z]{1,12}$/.test(s.c) ? s.c : "ink", w: Math.max(1, Math.min(INK_W, Math.round(Number(s.w)) || 30)), d: s.d, at: Number(s.at) > 0 ? Math.round(Number(s.at)) : 0};
+    const o = {id: s.id, t: s.t === "hl" ? "hl" : "pen", c: typeof s.c === "string" && /^[a-z]{1,12}$/.test(s.c) ? s.c : "ink", w: Math.max(1, Math.min(wMax, Math.round(Number(s.w)) || 30)), d: s.d, at: Number(s.at) > 0 ? Math.round(Number(s.at)) : 0};
     if (s.p != null) { o.p = Math.max(1, Math.min(99999, Math.round(Number(s.p)) || 1)); o.a = String(s.a == null ? "" : s.a).slice(0, 120); }
     if (Array.isArray(s.x)) { const x = s.x.filter(e => Array.isArray(e) && e.length === 4 && e.every(Number.isFinite) && e[2] > 0).slice(-300).map(e => [Math.round(e[0] * 10) / 10, Math.round(e[1] * 10) / 10, Math.round(Math.min(2000, e[2]) * 10) / 10, Math.round(Math.max(0, Math.min(1, e[3])) * 100) / 100]); if (x.length) o.x = x; }
     seen.add(s.id); out.push(o);
@@ -25405,7 +25405,7 @@ function normWbNote(n){
   if (w.g && typeof w.g === "object" && typeof w.g.gid === "string" && typeof w.g.bid === "string" && /^[\w-]{1,80}$/.test(w.g.gid) && /^[\w-]{1,80}$/.test(w.g.bid)) o.g = {gid: w.g.gid, bid: w.g.bid, seq: Math.max(0, Math.round(Number(w.g.seq)) || 0), gn: String(w.g.gn == null ? "" : w.g.gn).slice(0, 80)};
   if (Number.isFinite(Number(w.pa)) && Number(w.pa) > 0) o.pa = Math.round(Math.min(4, Math.max(0.3, Number(w.pa))) * 1000) / 1000;
   n.wb = o;
-  if (n.wbInk != null) { const k = normInk(n.wbInk, 6000); if (k) n.wbInk = k; else delete n.wbInk; }
+  if (n.wbInk != null) { const k = normInk(n.wbInk, 6000, INK_W); if (k) n.wbInk = k; else delete n.wbInk; }
   if (n.wbItems != null) {
     const num = (v, d, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
     const seen = new Set(), out = [];
@@ -29348,11 +29348,14 @@ let focusSig = "";
 // the menu's Focus button is redrawn in a newly picked language like the rest of the menu
 hook("lang", () => { try { renderPomoBits(); } catch (e) {} });
 // iPhone app: while the timer runs, it shows in the Dynamic Island and on the Lock Screen
-const ISLAND = {sig: "", on: false, ring: false};
+const ISLAND = {sig: "", on: false, ring: false, ready: false};
 function islandSync(){
   if (ISLAND.hold) return;
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (!FA) return;
+  // presses on the card not heard of yet (the app may have been opened by one) come first: sent now, the timer as it was before a Pause
+  // would set the card running again. pomoDue sends it once they're in
+  if (typeof FA.take === "function" && (pomoTaking || !ISLAND.ready)) return;
   const active = pomo.running || pomo.left > 0;
   if (!active) { if (ISLAND.sig) { ISLAND.sig = ""; FA.end(); } islandOn(false); return; }
   const t = pomo.taskId && state.tasks[pomo.taskId];
@@ -29386,7 +29389,7 @@ function pomoTakeLock(){
   if (!FA || typeof FA.take !== "function") return Promise.resolve();
   return FA.take().then(list => {
     if (!list.length) return;
-    ISLAND.hold = true;
+    ISLAND.hold = true; ISLAND.sig = "?";   // the card has changed since it was last sent
     try {
       // the card's exact result when it says it (left in seconds when paused, end in ms when running), so both show the same
       list.forEach(({a, t, left, end, task, mins, done}) => {
@@ -29569,12 +29572,19 @@ function renderPomo(){
   if (keep) { const k = d.querySelector(keep); if (k) k.focus(); }
 }
 // The timer's end is only acted on after any Lock Screen presses are in (a pause there may mean it hasn't ended)
-let pomoTaking = null;
+let pomoTaking = null, pomoAgain = false;
 function pomoDue(then){
-  if (pomoTaking) return;
+  // pressed while the last presses are being fetched: looked at again after, or it would be missed
+  if (pomoTaking) { pomoAgain = true; return; }
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (!FA || typeof FA.take !== "function") { then(); return; }
-  pomoTaking = pomoTakeLock().then(() => { pomoTaking = null; then(); }, () => { pomoTaking = null; then(); });
+  const done = () => {
+    pomoTaking = null;
+    if (pomoAgain) { pomoAgain = false; pomoDue(then); return; }
+    ISLAND.ready = true;
+    try { then(); } finally { try { islandSync(); } catch (e) {} }
+  };
+  pomoTaking = pomoTakeLock().then(done, done);
 }
 setInterval(() => { if (pomo.running) { if (Date.now() >= pomo.endAt) pomoDue(pomoLate); else pomoUI(false); } }, 500);
 // Another tab or window changed the timer: show the same
@@ -158459,6 +158469,40 @@ document.addEventListener("wheel", e => {
   if (next === el.scrollLeft) return;
   el.scrollLeft = next; e.preventDefault();
 }, {passive: false});
+// A mouse has no sideways wheel: over the timeline's dates it moves the timeline. Over the task names it scrolls the page, as it does once
+// the timeline is at its end and the wheel is turned again. A trackpad already goes both ways, so it is left alone
+(() => {
+  let at = 0, by = "", padAt = -1e9, sc = null, to = 0, raf = 0;   // by: what this turn of the wheel moves ("tl" or "page")
+  const isMouse = e => {
+    const lines = e.deltaMode === 1, now = performance.now();   // (Firefox says lines for a mouse, when it's asked first)
+    if (e.deltaX && !e.shiftKey) { padAt = now; return false; }
+    if (lines || (Math.abs(e.wheelDeltaY) >= 120 && e.wheelDeltaY % 120 === 0)) return true;
+    // a Mac's wheel starts at 4 or more; fingers start slower, and drift sideways sooner or later
+    return now - padAt > 600000 && Math.abs(e.deltaY) >= 4;
+  };
+  const step = () => {
+    raf = 0; if (!sc || !sc.isConnected) return;
+    const d = to - sc.scrollLeft, was = sc.scrollLeft;
+    sc.scrollLeft = Math.abs(d) < 2 ? to : was + (Math.abs(d * .28) < 1 ? Math.sign(d) : d * .28);
+    if (Math.abs(to - sc.scrollLeft) >= 1 && sc.scrollLeft !== was) raf = requestAnimationFrame(step);
+  };
+  document.addEventListener("wheel", e => {
+    const now = performance.now(), fresh = now - at > 250; at = now;
+    const mouse = isMouse(e);
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !e.deltaY) { by = "page"; return; }
+    const track = e.target && e.target.closest ? e.target.closest(".tl-scroll .tl-track, .tl-scroll .tl-bg") : null, box = track && track.closest(".tl-scroll");
+    if (fresh) {
+      const max = box ? box.scrollWidth - box.clientWidth : 0;
+      by = mouse && box && (e.deltaY > 0 ? box.scrollLeft < max - 1 : box.scrollLeft > 1) ? "tl" : "page";
+      if (by === "tl" && (sc !== box || !raf)) { sc = box; to = box.scrollLeft; }
+    }
+    if (by !== "tl" || !sc || !sc.isConnected) return;
+    e.preventDefault();
+    to = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, to + e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? sc.clientWidth : 1)));
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) sc.scrollLeft = to; else if (!raf) raf = requestAnimationFrame(step);
+  }, {passive: false});
+  document.addEventListener("pointerdown", () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } }, true);
+})();
 // Timeline course rows fade from where the track comes out from under the sticky name column
 function tlBandSync(sc){
   if (!sc || !sc.classList || !sc.classList.contains("tl-scroll")) return;
