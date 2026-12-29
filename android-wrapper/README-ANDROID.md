@@ -179,13 +179,17 @@ Manual: long-press the icon (shortcuts), add the tile (swipe down twice > pencil
 Two widgets in the launcher's widget picker (long-press the home screen > Widgets > Studyboard). The debug build compiles them and
 `app/src/test/.../HomeWidgetsTest.kt` draws both layouts on the JVM (Robolectric), but nobody has placed them on a real launcher yet.
 
-* **Today** (2x2 to 4x4, resizable): Exam Mode's countdown at the top ("Chemistry midterm in 3 days · ready 72%"), the date, **Do This
-  Next** with its time slot ("Until 2:45 PM", or "3:00 PM to 3:30 PM" in a gap), then today's tasks with a round checkbox each (as many
-  rows as fit the size, then "+N more"), and the Time Cushion line at the bottom when the page sends one ("2h 30m to spare", amber
-  "Tight: 20m spare by Tue", red "45m short by Tue"). Tapping the checkbox ticks the task off; tapping a title opens it.
-* **Countdown** (2x1 to 4x2): the exam in Exam Mode, else the next exam in the week ahead, else the nearest deadline: the days left,
-  its title, the course and readiness when known (a bar at 2 rows tall). Tap to open it.
-* Both follow the system's light or dark mode (`res/values-night/sbw_colors.xml`) and use the theme accent the page sends; with no data
+* **Today** (2x2 to 4x4, resizable): **Do This Next** with its time slot ("Until 2:45 PM", or "3:00 PM to 3:30 PM" in a
+  gap), a green ring for how much of the day is done with the number left in it, **Start Focus** with the Time Cushion beside
+  it when the page sends one ("2h 30m to spare", amber or red when short), Exam Mode's countdown in pink ("Chemistry midterm in 3 days ·
+  ready 72%"), then the rest of the day under **Also today** ("+N more" beside it), with a round checkbox each in the course's colour, as many rows
+  as fit. Two rows tall it's Do This Next alone.
+  Tapping the checkbox ticks the task off; tapping a title opens it. Two cells wide it uses `sbw_today_small.xml`.
+* **Countdown** (2x1 to 4x2): the exam in Exam Mode, else the next exam in the week ahead, else the nearest deadline: the days left
+  in a ring that fills with readiness when it's known, its title and the course. Tap to open it.
+* Both have the "Deep Blue Rings" look of the iPhone widgets in the system's light or dark mode (`res/values/sbw_colors.xml` and
+  `values-night`; keep them the same as `SBWLook` in `StudyboardHomeWidgets.swift`), and an example day in the widget picker
+  (`sbw_*_preview.xml`, Android 12+); with no data
   or after sign-out they say "Open Studyboard to see your day".
 
 How it works: the same JSON and plugin as the iPhone widgets. The page (`src/js/70-widgets.js`, `phoneData()` v1) calls
@@ -197,7 +201,7 @@ the next block's start or end and just after midnight (plus on a time zone, cloc
 exported for the launcher, so ticks and redraws go through `WidgetActionReceiver`, which is not: no other app can tick off tasks.
 
 Check on a device: add both widgets; change a task in the app (the widget follows within ~2 s); tick a box with the app closed, open
-the app (the task is done, with Undo); resize Today from 2x2 to 4x4 (more rows); switch dark mode; wait for a plan block to end; sign
+the app (the task is done, with Undo); tap Start Focus (the app opens with the timer on that task); resize Today from 2x2 to 4x4 (more rows); switch dark mode; wait for a plan block to end; sign
 out (both say "Open Studyboard to see your day").
 
 ## 9. Focus timer notification and Wear OS (UNTESTED on a device or watch)

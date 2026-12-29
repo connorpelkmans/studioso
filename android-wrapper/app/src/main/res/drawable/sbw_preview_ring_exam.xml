@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 75% ready, for the widget picker's preview (on the home screen HomeWidgets.ring draws it) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp" android:height="48dp" android:viewportWidth="48" android:viewportHeight="48">
+    <path android:strokeColor="@color/sbw_ink" android:strokeAlpha="0.14" android:strokeWidth="5.5" android:pathData="M24,4a20,20 0,1 0,0.01 0z" />
+    <path android:strokeColor="@color/sbw_exam" android:strokeWidth="5.5" android:strokeLineCap="round" android:pathData="M24,4a20,20 0,1 1,-20 20" />
+</vector>

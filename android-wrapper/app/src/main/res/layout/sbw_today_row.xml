@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- One task on the Today widget: a round checkbox (ticks it off) and the title (opens the task) -->
+<!-- One task on the Today widget: a round checkbox in the course's colour (ticks it off) and the title (opens the task) -->
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="32dp"
@@ -9,26 +9,21 @@
         android:id="@+id/sbw_row_check"
         android:layout_width="32dp"
         android:layout_height="32dp"
+        android:src="@drawable/sbw_check_off"
         android:padding="5dp"
-        android:src="@drawable/sbw_check_off" />
-    <ImageView
-        android:id="@+id/sbw_row_dot"
-        android:layout_width="6dp"
-        android:layout_height="6dp"
-        android:layout_marginStart="2dp"
-        android:layout_marginEnd="6dp"
-        android:importantForAccessibility="no"
-        android:src="@drawable/sbw_dot" />
+        android:layout_marginStart="-5dp" />
     <TextView
         android:id="@+id/sbw_row_title"
         android:layout_width="0dp"
         android:layout_height="match_parent"
+        android:layout_marginStart="4dp"
         android:layout_weight="1"
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:maxLines="1"
         android:textColor="@color/sbw_ink"
-        android:textSize="14sp" />
+        android:textSize="14sp"
+        android:fontFamily="sans-serif-medium" />
     <TextView
         android:id="@+id/sbw_row_meta"
         android:layout_width="wrap_content"
@@ -37,7 +32,7 @@
         android:ellipsize="end"
         android:gravity="center_vertical"
         android:maxLines="1"
-        android:maxWidth="110dp"
+        android:maxWidth="120dp"
         android:textColor="@color/sbw_muted"
         android:textSize="12sp" />
 </LinearLayout>

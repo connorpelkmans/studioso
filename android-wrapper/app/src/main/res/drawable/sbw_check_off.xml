@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- An empty round checkbox -->
+<!-- An empty round checkbox, coloured with the course's colour (ImageView.setColorFilter) -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp" android:height="24dp" android:viewportWidth="24" android:viewportHeight="24">
-    <path android:strokeColor="@color/sbw_muted" android:strokeWidth="1.8" android:fillColor="#00000000"
+    <path android:strokeColor="#FFFFFFFF" android:strokeWidth="2" android:fillColor="#26FFFFFF"
         android:pathData="M12,3.5a8.5,8.5 0,1 0,0.01 0z" />
 </vector>

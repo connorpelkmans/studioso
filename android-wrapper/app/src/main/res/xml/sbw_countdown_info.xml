@@ -11,7 +11,7 @@
     android:maxResizeHeight="110dp"
     android:targetCellWidth="2"
     android:targetCellHeight="1"
-    android:previewLayout="@layout/sbw_countdown"
+    android:previewLayout="@layout/sbw_countdown_preview"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

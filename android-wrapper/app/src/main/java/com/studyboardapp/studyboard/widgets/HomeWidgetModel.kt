@@ -25,17 +25,18 @@ data class WCushion(val text: String, val state: String)
 
 data class TodayModel(
     val setup: Boolean,
-    val dateLabel: String,
     val exam: WCountdown?,
     val next: WNext?,
     val tasks: List<WTask>,
     val more: Int,
     val empty: String,
     val cushion: WCushion?,
-    val accent: String
+    /** the whole day, for the ring: how many tasks there are (with the ones not sent), and how many are done */
+    val total: Int = 0,
+    val done: Int = 0
 )
 
-data class CountdownModel(val setup: Boolean, val item: WCountdown?, val accent: String)
+data class CountdownModel(val setup: Boolean, val item: WCountdown?)
 
 object HomeWidgetModel {
     const val SETUP_TEXT = "Open Studyboard to see your day"
@@ -134,7 +135,7 @@ object HomeWidgetModel {
     }
 
     fun today(d: JSONObject?, now: Long, clock: (Long) -> String, clockOf: (String) -> String, tz: TimeZone = TimeZone.getDefault()): TodayModel {
-        if (d == null) return TodayModel(true, "", null, null, emptyList(), 0, SETUP_TEXT, null, "#2C55D6")
+        if (d == null) return TodayModel(true, null, null, emptyList(), 0, SETUP_TEXT, null)
         val today = dayKey(now, tz)
         val fresh = str(d, "day") == today
         val tasks = tasksOf(d, today, fresh, clockOf, tz)
@@ -178,15 +179,15 @@ object HomeWidgetModel {
         }
         // the list under Do This Next: everything else on today's list, open tasks first
         val rest = tasks.filter { it.id != next?.id }.sortedBy { if (it.done) 1 else 0 }
-        return TodayModel(false, if (fresh) str(d, "dateLabel") else "", examOf(d, today, tz), next, rest, more, empty,
-            cushion(d.optJSONObject("cushion"), today, tz), hex(d.optJSONObject("theme")?.let { str(it, "accent") }, "#2C55D6"))
+        return TodayModel(false, examOf(d, today, tz), next, rest, more, empty,
+            cushion(d.optJSONObject("cushion"), today, tz),
+            tasks.size + more, tasks.size - open.size + more - moreLeft)
     }
 
     fun countdown(d: JSONObject?, now: Long, tz: TimeZone = TimeZone.getDefault()): CountdownModel {
-        if (d == null) return CountdownModel(true, null, "#2C55D6")
+        if (d == null) return CountdownModel(true, null)
         val today = dayKey(now, tz)
-        val accent = hex(d.optJSONObject("theme")?.let { str(it, "accent") }, "#2C55D6")
-        examOf(d, today, tz)?.let { return CountdownModel(false, it, accent) }
+        examOf(d, today, tz)?.let { return CountdownModel(false, it) }
         // otherwise the next exam on the list or in the week ahead, then the next deadline of any kind
         val cands = ArrayList<WCountdown>()
         if (str(d, "day") == today) {
@@ -211,6 +212,6 @@ object HomeWidgetModel {
             }
         }
         val pick = cands.filter { it.exam }.minByOrNull { it.days } ?: cands.minByOrNull { it.days }
-        return CountdownModel(false, pick, accent)
+        return CountdownModel(false, pick)
     }
 }
