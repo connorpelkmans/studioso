@@ -661,7 +661,7 @@ function decorateDeck(){
     // a finger's touches keep going to the card it pressed, even once a redraw took that card off the page: there they no longer reach
     // the document, and the browser would scroll and cancel the drag
     if (st.touch) item.addEventListener("touchmove", still, {passive: false});
-    if (st.touch) st.hold = setTimeout(() => { if (st && !st.on) { if (fresh()) begin(); else end(false); } }, 380);
+    if (st.touch) { const was = st; holdTimer(was, 380, () => { if (st === was && !st.on) { if (fresh()) begin(); else end(false); } }, "hold"); }
   });
   document.addEventListener("pointermove", e => {
     if (!st || e.pointerId !== st.id) return;
@@ -728,7 +728,7 @@ function raMore(onlyGx){
     const wraps = btns.length >= 2 && ra.getBoundingClientRect().height > btns[0].getBoundingClientRect().height * 1.6;
     if (!gxp && (deck ? btns.filter(b => !RA_DECK_KEEP.includes(b.dataset.act)).length < 2 : btns.length < 3 && !wraps)) return;
     ra.dataset.ra = "1";
-    // a deck's Study leads even when the progress panel below holds the page's primary (Study N Due)
+    // a deck's Study leads even when the progress panel below holds the page's primary
     const primary = btns.find(b => b.classList.contains("primary")) || btns.find(b => b.dataset.act === "fc-study") || btns[btns.length - 1];
     const keep = gxp && !RA_MQ.matches ? btns.filter(b => !b.classList.contains("gx-assign")) : deck ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
       // a deck on a phone keeps two beside More: Study and Learn (97-learn.js), Practice Quiz going under More; a deck too small for

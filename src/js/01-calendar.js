@@ -1455,11 +1455,13 @@ function rowBtnReady(b, d){
   if (d[2]) f.insertAdjacentHTML("beforebegin", `<svg class="pgb-i" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d[2]}</svg>`);
   if (b.matches("button")) { if (!b.hasAttribute("aria-label")) { const n = b.querySelector(":scope > .sch-ntc-n"); b.setAttribute("aria-label", full + (n ? ` (${n.textContent.trim()})` : "")); } if (!b.title && !b.dataset.tip && !b.dataset.tipfull) b.title = full; }
 }
-function rowTight(r, over){
+// always: the buttons that are icons however much room there is
+function rowTight(r, over, always){
   const all = [...r.children].map(b => [b, rowBtnOf(b)]).filter(x => x[1]), wide = () => { r.classList.remove("pgb-short"); all.forEach(x => x[0].classList.remove("pgb-ic")); };
-  wide(); if (!over()) return true;
+  const keep = always ? all.filter(x => x[0].matches(always)) : [];
+  wide(); if (!keep.length && !over()) return true;
   all.forEach(x => rowBtnReady(x[0], x[1]));
-  r.classList.add("pgb-short"); if (!over()) return true;
+  r.classList.add("pgb-short"); keep.forEach(x => x[0].classList.add("pgb-ic")); if (!over()) return true;
   for (const [b] of all.sort((x, y) => x[1][1] - y[1][1])) { b.classList.add("pgb-ic"); if (!over()) return true; }
   wide(); return false;
 }
@@ -1472,7 +1474,7 @@ function boardRowFit(){
   if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
 }
 // Phones: Grades' and Courses' buttons share one line under the tabs (Coach, Term Recap, Print, Options). Where they're wider than the
-// screen they get their short names, then icons, the same way, so none runs off the edge
+// screen they get their short names, then icons, the same way, so none runs off the edge. Grades' Print and Options are always icons
 function phoneRowFit(){
   const v = document.getElementById("view"); if (!v) return;
   // (the page's own width: the line's box stretches with what's in it)
@@ -1481,7 +1483,7 @@ function phoneRowFit(){
     if (innerWidth >= 640) { if (r.matches(".pgb-short")) rowTight(r, () => false); return; }
     const btns = [...r.children].filter(c => c.matches(".btn"));
     if (btns.length < 2 || !btns.some(b => b.matches(".pro-tab-btn"))) return;
-    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }));
+    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }), r.matches(".gp > *") ? '[data-act="pro-pr-open"],[data-act="gp-opts"]' : "");
   });
 }
 addEventListener("resize", () => requestAnimationFrame(phoneRowFit));

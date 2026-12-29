@@ -298,7 +298,8 @@ function renderPomoBits(){
   const btn = $("#pomoBtn");
   btn.className = `pomo-btn ${active ? "active" : ""} ${pomo.running ? "run" : ""} m-${pomo.mode}`;
   btn.setAttribute("aria-label", active ? `${MODE_LABEL[pomo.mode]} timer, ${pomo.running ? "running" : "paused"}. Open focus timer` : tr("nav.focus.aria", "Open focus timer"));
-  $("#pomoBtnTime").hidden = !active;
+  // its clock keeps the room this session's longest time needs, so the button (and the logo beside it on a phone) never changes size as it counts down
+  const bt = $("#pomoBtnTime"); bt.hidden = !active; bt.style.setProperty("--tn", String(fmtClock(Math.max(pomoLen(), pomoLeft())).replace(/\D/g, "").length));
   // the header button (the phone's Focus button) wears the same tomato as everywhere else
   const ic = btn.querySelector("svg"); if (ic && !ic.classList.contains("tomato-ic")) ic.outerHTML = TOMATO;
   const nav = $("#navPomo");

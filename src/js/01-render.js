@@ -74,7 +74,7 @@ function render(){
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return memoDuring(renderNow); } finally { state = real; demoDrawing = false; FOCUS = null; }
 }
-// A redraw that nothing in your planner asked for (another tab was picked): Today's Plan isn't worked out again when it was within
+// A redraw that nothing in your planner asked for (another tab was picked, a deck or a quiz opened): Today's Plan isn't worked out again when it was within
 // the minute, unless something it reads that isn't saved with your tasks (study time logged, Time Today) has changed since
 let keptSig = "";
 const planSig = () => { try { const t = todayISO(); return [dailyHours(), todayHours(), typeof SBSTATS !== "undefined" ? SBSTATS.focusMinutes(t, t) : ""].join("|"); } catch (e) { return "" + Date.now(); } };
@@ -87,9 +87,9 @@ function renderNow(){
   try { AUTO_ON = autoState().on; } catch(e) { AUTO_ON = false; }
   if (window.__SB_TEST && window.__sbForceAuto) AUTO_ON = true;
   try { const want = (s => skinOk(s) && SKINS.some(x => x.id === s) ? s : "classic")(styleCfg().skin); if ((document.documentElement.dataset.skin || "classic") !== want) applySkin(); } catch(e) {}
-  // A flashcard review shows only the card: Today's Plan isn't worked out again on every flip and grade (with a full term that
+  // A deck's page, a flashcard review and a quiz show none of it: Today's Plan isn't worked out again on every flip and grade (with a full term that
   // was most of a second per card on a phone). It is once the review ends, and anything that asks computeFocus() meanwhile gets a fresh one.
-  if (!(ui.tab === "flashcards" && ui.fc && ui.fc.mode === "study")) computeFocus();
+  if (!(ui.tab === "flashcards" && (ui.deckId || (ui.fc && ["study", "quiz", "aiquiz"].includes(ui.fc.mode))))) computeFocus();
   remoteStoreSoon();
   // the date, and what today is at school (Day 3, B Day, or a day off)
   const sdT = (() => { try { return schoolDayText(todayISO()); } catch (e) { return ""; } })();

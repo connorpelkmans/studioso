@@ -244,7 +244,7 @@ function SEED(){
     ok(tools.length >= 9 && tools.every(([w, h]) => w >= 40 && h >= 40), "whiteboard tools are at least 40px: " + JSON.stringify(tools));
     await act(p2, "nv-view", "board");
     await p2.evaluate(() => { ui.tab = "flashcards"; ui.rvView = "cards"; render(); }); await p2.waitForTimeout(200);
-    await act(p2, "fc-study", "d1"); await p2.waitForTimeout(300);
+    await act(p2, "fc-study", "d1"); await p2.waitForTimeout(300); { const due = p2.locator('#dlg[open] [data-act="fc-study-due"]'); if (await due.count()) await due.click(); await p2.waitForTimeout(300); }
     await p2.tap(".flip"); await p2.waitForTimeout(250);
     ok(await p2.evaluate(() => [...document.querySelectorAll("#view .kbd-only")].every(e => !e.offsetParent)), "no keyboard hints on a touch screen");
     await act(p2, "fc-exit");

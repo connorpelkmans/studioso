@@ -40,7 +40,7 @@ function SEED(){
   const act = (page, a, id) => page.evaluate(([a, id]) => { const b = document.createElement("button"); b.dataset.act = a; if (id) b.dataset.id = id; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); }, [a, id || ""]);
   const noOverflow = async (page, what) => { const o = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth); ok(o <= 0, "no horizontal scroll " + what + " (" + o + ")"); };
   const deck = (page, id) => page.evaluate(id => JSON.parse(JSON.stringify(window.__sbSync.state.decks[id])), id);
-  const studyDeck = async (page, id) => { await page.click('nav.tabs [data-tab="flashcards"]').catch(() => {}); await page.waitForTimeout(200); await act(page, "fc-open", id); await page.waitForTimeout(200); await act(page, "fc-study", id); await page.waitForTimeout(300); };
+  const studyDeck = async (page, id) => { await page.click('nav.tabs [data-tab="flashcards"]').catch(() => {}); await page.waitForTimeout(200); await act(page, "fc-open", id); await page.waitForTimeout(200); await act(page, "fc-study", id); await page.waitForTimeout(300); if (await page.locator("#dlg[open] .st-pick").count()) { await page.click('[data-act="fc-study-due"]'); await page.waitForTimeout(300); } };
   const curCard = async page => { const id = await page.getAttribute(".ic-study", "data-ic-card"); const d = await page.evaluate(() => { const S = window.__sbSync, it = S.ui.fc.q[S.ui.fc.i]; return JSON.parse(JSON.stringify(S.state.decks[it.deckId])); }); return d.cards.find(c => c.id === id); };
   try {
     const page = await open(await mkCtx(SEED()));
@@ -252,7 +252,7 @@ function SEED(){
     // Dark mode renders
     const dk = await page.context().newPage(); await dk.emulateMedia({colorScheme: "dark"}); await dk.goto(base); await dk.waitForTimeout(900);
     await dk.evaluate(() => { const S = window.__sbSync; S.ui.tab = "flashcards"; S.ui.deckId = "d3"; S.render(); });
-    await dk.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-study"; b.dataset.id = "d3"; document.body.appendChild(b); b.click(); b.remove(); }); await dk.waitForTimeout(300);
+    await dk.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-study"; b.dataset.id = "d3"; document.body.appendChild(b); b.click(); b.remove(); }); await dk.waitForTimeout(300); { const due = dk.locator('#dlg[open] [data-act="fc-study-due"]'); if (await due.count()) await due.click(); await dk.waitForTimeout(200); }
     ok(await dk.evaluate(() => { const b = document.querySelector(".ic-study"); return !!b && getComputedStyle(b).backgroundColor !== "rgb(255, 255, 255)"; }), "dark mode: the image card screen takes the dark surface");
     await dk.close();
 

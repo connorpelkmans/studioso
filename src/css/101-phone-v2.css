@@ -331,6 +331,8 @@
   #view > .pview-tabs{margin-bottom:12px}
   #view > .pview-tabs + .gp > .view-head{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:0!important;padding:0!important;min-height:0}
   #view > .pview-tabs + .gp > .view-head > .btn{margin-block:0!important}
+  /* Coach at the left, the rest at the right, as on Courses */
+  #view > .pview-tabs + .gp > .view-head > .btn[data-act="pro-coach-grades"]{margin-inline-end:auto!important}
   #view > .pview-tabs + .gp > .view-head + *{margin-top:0!important}
 }
 

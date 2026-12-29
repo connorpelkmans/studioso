@@ -46,8 +46,8 @@ const mk = async (browser, w, h, o) => {
       ok(/^Midterm, Oct 14: on track to remember \d+% of the 7 cards you've studied$/.test(p.fc), "the panel forecasts the linked exam from the scheduler: " + p.fc);
       ok(/\d+ cards \d+ due \d+ new \d+% known/i.test(p.stat) && !/mastered/.test(p.stat), "the header has the counts and % known (no 'mastered'): " + p.stat);
       ok(!/% known|due today|\d+ new\b/.test(p.panel.replace(/on track to remember[^.]*?studied/, "")), "and the panel doesn't say them again: " + p.panel.slice(0, 120));
-      ok(/^Study \d+ Due$/.test(p.go) && p.listen, "Study N Due is in the header, and Listen in the panel: " + p.go);
-      ok(JSON.stringify(p.primaries) === JSON.stringify([p.go]) && p.studies === 1 && Number(p.go.match(/\d+/)[0]) === Number(p.stat.match(/(\d+) due/i)[1]), "it's the page's one Study button, with the header's due count: " + JSON.stringify(p.primaries));
+      ok(p.go === "Study" && p.listen, "Study is in the header, and Listen in the panel: " + p.go);
+      ok(JSON.stringify(p.primaries) === JSON.stringify([p.go]) && p.studies === 1, "it's the page's one Study button: " + JSON.stringify(p.primaries));
       ok(p.chart === 7 && p.days[0] === "Today" && p.days.length === 7, "a 7-day chart with day labels: " + p.days.join(" "));
       ok(p.weak.length >= 1 && p.weak.length <= 5 && /Missed \d+ times?/.test(p.weak[0]), "Weak Spots, the most-missed cards: " + p.weak.join(" | "));
       ok(p.more, "More Stats opens the old charts");
@@ -65,7 +65,7 @@ const mk = async (browser, w, h, o) => {
       ok(cap.preview > F.EXAM, "without the cap, Smart would put an easy card after the exam: " + cap.preview);
       await page.evaluate(() => { const T = window.__T; T.ui.fc = null; T.ui.deckId = "d1"; T.render(); });
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "fc-study"; b.dataset.id = "d1"; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); });
-      await page.waitForTimeout(300);
+      await page.click('[data-act="fc-study-due"]'); await page.waitForTimeout(300);
       const q = await page.evaluate(() => window.__T.ui.fc.q.map(x => x.cardId));
       ok(q.includes("k4"), "the strong card is in today's review");
       while ((await page.evaluate(() => { const f = window.__T.ui.fc; return f && f.q[f.i] ? f.q[f.i].cardId : null; })) !== "k4") { await page.click('[data-act="fc-flip"]'); await page.click('[data-act="fc-rate"][data-id="good"]'); await page.waitForTimeout(80); }
@@ -90,7 +90,7 @@ const mk = async (browser, w, h, o) => {
       ok(await F.noHScroll(page), "the deck page fits a phone");
       // on a phone Study and Learn stay beside More, and Practice Quiz moves under More (97-learn.js)
       const hd = await page.evaluate(() => ({out: [...document.querySelectorAll('[data-fc-deck="d1"] .row-actions > .btn, [data-fc-deck="d1"] .row-actions > .ra-more > .ra-more-btn')].filter(b => b.getBoundingClientRect().width > 0).map(b => b.textContent.trim()), more: [...document.querySelectorAll('[data-fc-deck="d1"] .ra-menu .btn')].map(b => b.dataset.act)}));
-      ok(JSON.stringify(hd.out) === JSON.stringify(["Study 4 Due", "Learn", "More"]) && hd.more.includes("fc-quiz"), "on a phone: Study, Learn, More, with Practice Quiz under More: " + hd.out.join(", ") + " | " + hd.more.join(", "));
+      ok(JSON.stringify(hd.out) === JSON.stringify(["Study", "Learn", "More"]) && hd.more.includes("fc-quiz"), "on a phone: Study, Learn, More, with Practice Quiz under More: " + hd.out.join(", ") + " | " + hd.more.join(", "));
       ok(page.errs.length === 0, "no console errors (phone): " + page.errs.join(" | "));
       await ctx.close();
     }

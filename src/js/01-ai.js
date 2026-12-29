@@ -2621,7 +2621,7 @@ function startAiQuiz(deckId, quizId, onlyIds, over){
   ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null, part: !!onlyIds};
   const run = !onlyIds && !over ? quizRunOf(deckId, qz) : null;
   if (run) { Object.assign(ui.fc, run); setTimeout(() => toast(`Picked up at question ${run.i + 1} of ${run.qs.length}`, null, {label: "Start Over", fn: () => startAiQuiz(deckId, quizId, null, true)}), 300); }
-  render(); window.scrollTo(0, 0);
+  renderKept(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
 }
 function aiAnswer(given, pre){

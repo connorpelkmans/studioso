@@ -927,6 +927,12 @@ function section(title, ts, cls = "", opts){
   return `<h2 class="sec ${cls}"><span class="t">${esc(title)}</span><span class="n">${ts.length}</span></h2>${taskList(ts, opts)}`;
 }
 
+// A finger held still for ms, then fn (o[key] is the timer, to clear when it lifts). A phone too busy to report the finger lifting in time
+// ran this first, so a quick tap picked the card up and was lost: when it comes late, the lift gets a moment to be heard first
+function holdTimer(o, ms, fn, key = "timer"){
+  const at = performance.now();
+  o[key] = setTimeout(() => { if (performance.now() - at > ms + 40) o[key] = setTimeout(fn, 120); else fn(); }, ms);
+}
 // the header of a study or quiz session: what it is ("Studying", "Quiz") over its name, on the whole width, and under them the progress,
 // credits and buttons in one row (the name squeezed into the corner beside them, wrapped after two words, looked like a mistake)
 function sessHead(kick, title, meta){

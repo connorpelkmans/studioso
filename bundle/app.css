@@ -868,6 +868,8 @@ header.top{background:color-mix(in srgb,var(--paper) 86%,transparent);-webkit-ba
 .head-actions{gap:8px}
 .pomo-btn{height:40px;min-width:40px;display:flex;align-items:center;justify-content:center;gap:6px;padding:0 11px;border:1px solid var(--line);background:var(--surface);border-radius:999px;color:var(--tomato);font:700 .9rem var(--display);font-variant-numeric:tabular-nums;box-shadow:var(--shadow)}
 .pomo-btn span{color:var(--ink)}
+/* (the font's digits differ in width, 0 the widest: room for --tn of them and the colons, set in 01-focus.js) */
+#pomoBtnTime{min-width:calc(var(--tn,4) * 1ch + .3em * (1 + max(0,var(--tn,4) - 4)));text-align:center;white-space:nowrap}
 .pomo-btn.m-short,.pomo-btn.m-long{color:var(--leaf)}
 .pomo-btn.run{background:color-mix(in srgb,currentColor 12%,var(--surface));border-color:color-mix(in srgb,currentColor 45%,var(--line))}
 .pomo-btn svg{width:20px;height:20px;flex:none}
@@ -10536,6 +10538,8 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   #view > .pview-tabs{margin-bottom:12px}
   #view > .pview-tabs + .gp > .view-head{display:flex;justify-content:flex-end;align-items:center;gap:6px;margin:0!important;padding:0!important;min-height:0}
   #view > .pview-tabs + .gp > .view-head > .btn{margin-block:0!important}
+  /* Coach at the left, the rest at the right, as on Courses */
+  #view > .pview-tabs + .gp > .view-head > .btn[data-act="pro-coach-grades"]{margin-inline-end:auto!important}
   #view > .pview-tabs + .gp > .view-head + *{margin-top:0!important}
 }
 
@@ -12365,7 +12369,7 @@ html:is([data-ts="l"],[data-ts="xl"]) #view .c2-card .c2-foot{flex-wrap:wrap}
   html:is(.rail-off,.rail-back) body:is(.f-sess,#_._) #sceneArt{-webkit-box-reflect:left;contain:size layout style}
 }
 @media (prefers-reduced-motion:reduce){.rail-tog,nav.tabs,body{transition:none!important}}
-/* Study session pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
+/* The background's pause button: the school sync circle's look and row, just left of it (or in its spot when it isn't there) */
 .mo-hold{display:none}
 html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold{display:grid;place-items:center;position:fixed;top:calc(12px + env(safe-area-inset-top,0px));right:16px;z-index:880;width:42px;height:42px;padding:0;border:1px solid var(--line);border-radius:50%;background:var(--surface,#fff);color:var(--muted);box-shadow:0 4px 14px color-mix(in srgb,var(--ink) 14%,transparent);cursor:pointer}
 html:not([data-motion="static"]) body:is(.f-lsc,#_._) .mo-hold{right:68px}
@@ -12373,7 +12377,11 @@ html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold.mo-head{positio
 html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold:hover{background:color-mix(in srgb,var(--surface,#fff) 88%,var(--ink));color:var(--ink)}
 html:not([data-motion="static"]) body:is(.f-scene,#_._) .mo-hold[aria-pressed="true"]{color:var(--accent)}
 .mo-hold:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-body:is(.f-dlg,#_._) .mo-hold{display:none!important}
+body:is(.f-dlg,#_._) .mo-hold:not(.mo-head){display:none!important}
+/* (in the header it keeps its place behind an open sheet: gone, the logo grew into its room and the header moved down) */
+body:is(.f-dlg,#_._) .mo-hold.mo-head{visibility:hidden}
+/* (phones: only in a flashcard or quiz session, where there's room in the header) */
+@media (max-width:639px){body:not(.f-sess) .mo-hold{display:none!important}}
 html.sb-held #sceneArt,html.sb-held #compLayer,html.sb-held #compFront,html.sb-held :is(#sceneArt,#compLayer,#compFront) *{animation-play-state:paused!important}
 /* All Files: no count line above the list any more, so the first file lines up with the course list beside it */
 .fpane > .flist:first-child{margin-top:0}

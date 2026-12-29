@@ -1,5 +1,5 @@
 // node tests/badge-cut-hold.e2e.js (Playwright + Chromium). Red counts cut into their tab's icon with no painted ring; counts in buttons sit in
-// the middle; the background pause button stays on every page with an animated theme; the July 4 flag's shade glides
+// the middle; the background pause button is on every page with an animated theme (on a phone, only in a flashcard or quiz session); the July 4 flag's shade glides
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const root = path.join(__dirname, "..");
@@ -32,7 +32,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
   const browser = await chromium.launch({executablePath});
   const seed = () => {
     localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1");
-    localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [{id: "c", name: "Biology", code: "BIO 101", color: "#2563eb"}], tasks: [], decks: [], notes: [], files: [], events: [], settings: {}, updated: 1}));
+    localStorage.setItem("coursework:v2", JSON.stringify({v: 2, courses: [{id: "c", name: "Biology", code: "BIO 101", color: "#2563eb"}], tasks: [], decks: [{id: "d1", name: "Cells", courseId: "c", created: 1, cards: [1, 2, 3, 4, 5].map(i => ({id: "k" + i, q: "Question " + i, a: "Answer " + i}))}], notes: [], files: [], events: [], settings: {}, updated: 1}));
   };
   const run = async w => {
     const page = await browser.newPage({viewport: {width: w, height: 860}}), errs = []; page.on("pageerror", e => errs.push(e.message));
@@ -65,7 +65,17 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.evaluate(() => { const d = document.createElement("div"); d.id = "sceneArt"; document.body.prepend(d); }); await page.waitForTimeout(200);
     for (const t of ["plan", "flashcards", "notes", "courses", "board"]) {
       await page.evaluate(x => document.querySelector(`nav.tabs [data-tab="${x}"]`).click(), t); await page.waitForTimeout(450);
-      const h = await hold(); ok(h.on && !h.over.length && !h.wide, at(`${t}: the pause button is there, over nothing ${JSON.stringify(h.over)}`));
+      const h = await hold(); if (w < 640) ok(!h.on, at(`${t}: no pause button on a phone's pages`));
+      else ok(h.on && !h.over.length && !h.wide, at(`${t}: the pause button is there, over nothing ${JSON.stringify(h.over)}`));
+    }
+    if (w < 640) {
+      const act = (a, id) => page.evaluate(([a, id]) => { const b = document.createElement("button"); b.dataset.act = a; b.dataset.id = id; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }, [a, id]);
+      await act("fc-study", "d1"); await page.waitForSelector("#view .sess-head"); await page.waitForTimeout(450);
+      const h = await hold(); ok(h.on && !h.over.length && !h.wide, at(`a flashcard session: the pause button is there, over nothing ${JSON.stringify(h.over)}`));
+      await page.click(".mo-hold"); ok((await hold()).held, at("pressed, it holds the background still"));
+      await page.evaluate(() => document.querySelector('nav.tabs [data-tab="plan"]').click()); await page.waitForTimeout(450);
+      const q = await hold(); ok(!q.on && !q.held, at("the session left: the button goes and everything plays again"));
+      ok(!errs.length, at("no page errors (" + errs.join("; ") + ")")); await page.close(); return;
     }
     await page.click(".mo-hold"); ok((await hold()).held, at("pressed, it holds the background still"));
     await page.evaluate(() => document.querySelector('nav.tabs [data-tab="plan"]').click()); await page.waitForTimeout(450);

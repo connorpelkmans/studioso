@@ -151,6 +151,14 @@ function examDueCap(due, d, c, rating){
   const p = fcPulls()[c.id], span = EXAM_WIN - EXAM_LAST + 1, want = addDays(ex.due, -EXAM_WIN + (cardHash(c.id) % span));
   return p && p < due ? p : want < due ? want : due;
 }
+// The last day a deck's course needs its cards: the Last Class date set for it, or an exam still to come after that (finals), or with no
+// date set, its final exam. "" when neither is known, or when it has passed (the cards are being kept up for something else)
+function courseLastDay(d){
+  const c = d && d.courseId && state.courses[d.courseId], e = c && window.SBCLS && SBCLS.endOf ? SBCLS.endOf(c) : null;
+  const set = e && e.set && e.until ? e.until : "", today = todayISO();
+  const last = Object.values(state.tasks || {}).reduce((m, t) => t && c && t.courseId === c.id && t.type === "Exam" && !t.prepFor && t.due && t.due > m && (set || /\bfinal\b/i.test(t.title || "")) ? t.due : m, set);
+  return last >= today ? last : "";
+}
 // The next review for each rating, as the buttons say it. Near an exam the cap can land Hard, Good and Easy on the same
 // pre-exam day, which makes the choice look meaningless: then they're spread over the days left (Hard tomorrow, Good on its
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
@@ -569,7 +577,7 @@ document.addEventListener("pointerdown", e => {
   if (ui.tab !== "flashcards" && !el.parentNode.dataset.rvKind) return;
   if (el.parentNode.dataset.rvKind && e.target.closest("input, select, textarea, a[href], [contenteditable]")) return;
   rvDrag = {el, grid: el.parentNode, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== "mouse", started: false};
-  if (rvDrag.touch) rvDrag.timer = setTimeout(() => { if (rvDrag && !rvDrag.started) rvStart(); }, 350);
+  if (rvDrag.touch) { const was = rvDrag; holdTimer(was, 350, () => { if (rvDrag === was && !was.started) rvStart(); }); }
 });
 document.addEventListener("pointermove", e => {
   if (!rvDrag || e.pointerId !== rvDrag.pid) return;
@@ -692,7 +700,7 @@ function viewDeck(d){
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
     <div class="deck-head g2-head dk2" data-fc-deck="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">Flashcards</span></span>
-        <div class="row-actions"><button class="btn primary" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>${/* the page's one Study button, and it says how many are due */ st.due ? `Study ${st.due} Due` : "Study"}</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
+        <div class="row-actions"><button class="btn primary" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
           <div class="deck-stats ds-strip">${dStat(st.total, st.total === 1 ? "card" : "cards")}${dStat(st.due, "due", st.due ? "due" : "")}${dStat(st.fresh, "new")}${dStat(`${st.known}%`, "known", "ds-known" + (st.known >= 70 ? " ok" : ""), ` title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews." style="--k:${Math.max(0, Math.min(100, st.known))}%"`)}${st.last ? dStat(`${st.last.score}/${st.last.total}`, "last quiz") : ""}</div></div></div>
@@ -902,7 +910,19 @@ function studyOrder(due, fresh){
   return mixIn(weave(p.owed.concat(p.early)), weave(p.fresh));
 }
 /* Study (flip cards and rate yourself) */
-function startStudy(deckIds, onlyIds){
+// A deck's Study button: the cards that are due (with its new ones, as a session takes them) or every card in it. A deck where
+// both come to the same cards starts straight away
+function studyPick(id){
+  const d = state.decks[id], live = d ? d.cards.filter(c => !c.draft && !c.suspended) : [];
+  const n = studyOrder(live.filter(cardDue).map(c => ({deckId: id, cardId: c.id, c})), live.filter(cardNew).map(c => ({deckId: id, cardId: c.id, c}))).slice(0, STUDY_MAX);
+  if (!n.length || n.length >= live.length) { startStudy([id]); return; }
+  const due = n.filter(x => cardDue(x.c)).length, fresh = n.length - due, cards = k => `${k} card${k === 1 ? "" : "s"}`;
+  openSheet(`<div class="sheet st-pick">${head("Study")}<div class="sheet-body"><p class="mini" style="margin:0">${esc(d.name)}</p><div class="menu-list">
+    <button type="button" data-act="fc-study-due" data-id="${esc(id)}"><span>${due ? "Study Due" : "Study New"}<span class="sub">${due ? cards(due) + " due" + (fresh ? `, plus ${fresh} new` : "") : cards(fresh) + " you haven't seen yet"}</span></span></button>
+    <button type="button" data-act="fc-study-all" data-id="${esc(id)}"><span>Study All<span class="sub">Every card in this deck: ${cards(live.length)}</span></span></button></div></div></div>`);
+}
+// all: every card given, past the usual length of a session
+function startStudy(deckIds, onlyIds, all){
   // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
@@ -916,9 +936,9 @@ function startStudy(deckIds, onlyIds){
   } else q = weave(q);
   const ex = [...new Set(q.slice(0, STUDY_MAX).map(x => (state.decks[x.deckId] || {}).courseId))].map(cid => fcExams()[cid]).filter(e => e && e.days <= EXAM_SOON).sort((a, b) => a.days - b.days)[0];
   if (ex && deckIds.length > 1) note = (note ? note + " " : "") + `Cards for ${ex.title} (${ex.days === 1 ? "tomorrow" : "in " + ex.days + " days"}) come up most, mixed in with the rest.`;
-  q = q.slice(0, STUDY_MAX).map(x => ({deckId: x.deckId, cardId: x.cardId}));
+  q = (all ? q : q.slice(0, STUDY_MAX)).map(x => ({deckId: x.deckId, cardId: x.cardId}));
   ui.tab = "flashcards"; ui.fc = {mode: "study", deckIds, q, i: 0, flipped: false, again: 0, hard: 0, good: 0, easy: 0, repeats: {}, note, hist: [], run: 0, best: 0, missed: {}, hints: {}, hinted: 0, m0: masteredIn(deckIds), cr0: typeof SBSC !== "undefined" && SBSC ? SBSC.earned(true) : 0};
-  fcDropToast(); render(); window.scrollTo(0, 0);
+  fcDropToast(); renderKept(); window.scrollTo(0, 0);
 }
 const nextDue = (box, rating) => rating === "again" ? todayISO() : addDays(todayISO(), rating === "hard" ? 1 : BOX_DAYS[Math.min(5, box)]);
 // Classic steps top out at 30 days. A card that was last seen longer ago than that (a long-lived card, or one imported from Anki
@@ -1004,7 +1024,9 @@ function viewStudy(){
   const d = state.decks[it.deckId], c = d && d.cards.find(x => x.id === it.cardId);
   if (!c) { f.i++; return viewStudy(); }
   const RD = f.flipped ? rateDues(d, c) : null;
-  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? (deckExam(d) || {}).end ? " (before class ends)" : " (before your exam)" : ""); };
+  // a day past the end of its course (the Last Class date set for it, or its last exam when that's later) is no day at all: "never"
+  const over = f.flipped ? courseLastDay(d) : "";
+  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n > 0 && over && due > over ? "never" : n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? (deckExam(d) || {}).end ? " (before class ends)" : " (before your exam)" : ""); };
   // the hint (before the answer) and the explanation (after) go under Show Answer and the rating buttons, so those stay right below the card
   const buddy = fcBuddyHtml(d, c, f, `c|${it.deckId}|${it.cardId}`);
   // Studyboard Credits this session has earned so far (98-0study-credits.js): one a card, each card once
@@ -1358,7 +1380,7 @@ function startQuiz(questions, deckIds, opts){
   // (its answer sounds ready now, so the first one isn't late: 01-sfx.js)
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; ui.fc = {mode: "quiz", deckIds, opts, qs: questions, i: 0, ans: []};
-  fcDropToast(); render(); window.scrollTo(0, 0);
+  fcDropToast(); renderKept(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#qWritten"); if (w) w.focus(); }, 30);
 }
 function answerQuiz(given, pre){
@@ -1471,8 +1493,8 @@ function fcAction(act, el){
   const id = el.dataset.id;
   switch (act) {
     case "fc-new": deckSheet(null); return true;
-    case "fc-open": ui.deckId = id; ui.fc = null; render(); window.scrollTo(0, 0); return true;
-    case "fc-back": ui.deckId = null; render(); return true;
+    case "fc-open": ui.deckId = id; ui.fc = null; renderKept(); window.scrollTo(0, 0); return true;
+    case "fc-back": ui.deckId = null; renderKept(); return true;
     case "fc-edit": if (state.decks[id]) deckSheet(state.decks[id]); return true;
     case "fc-bulk": if (state.decks[id]) bulkSheet(state.decks[id]); return true;
     case "fc-add": if (state.decks[id]) addCardSheet(state.decks[id]); return true;
@@ -1483,7 +1505,9 @@ function fcAction(act, el){
     case "fc-arch-del": { const d = state.decks[id]; if (d) { applyChanges([{kind: "deck", id, after: null}], `Deleted ${d.name}`); if (dlg.open) archivedDecksSheet(); } return true; }
     case "fc-card": if (ui.deckId && state.decks[ui.deckId]) cardSheet(state.decks[ui.deckId], id); return true;
     case "fc-susp-view": ui.fcSusp = ui.fcSusp === id ? null : id; render(); return true;
-    case "fc-study": startStudy([id]); return true;
+    case "fc-study": studyPick(id); return true;
+    case "fc-study-due": dlg.close(); startStudy([id]); return true;
+    case "fc-study-all": { dlg.close(); const d = state.decks[id]; if (d) startStudy([id], d.cards.filter(c => !c.draft && !c.suspended).map(c => c.id), true); return true; }
     case "fc-review-menu": reviewSheet(); return true;
     case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy((el.dataset.ready ? readyDecks : reviewDecks)(el.dataset.course)); return true;
     // Test yourself for one course: its due and new cards, or every card when none are due

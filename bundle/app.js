@@ -7391,7 +7391,7 @@ function startAiQuiz(deckId, quizId, onlyIds, over){
   ui.tab = "flashcards"; rvSet("quizzes"); ui.fc = {mode: "aiquiz", deckIds: [deckId], deckId, quizId, qs, i: 0, ans: [], pick: [], order: null, part: !!onlyIds};
   const run = !onlyIds && !over ? quizRunOf(deckId, qz) : null;
   if (run) { Object.assign(ui.fc, run); setTimeout(() => toast(`Picked up at question ${run.i + 1} of ${run.qs.length}`, null, {label: "Start Over", fn: () => startAiQuiz(deckId, quizId, null, true)}), 300); }
-  render(); window.scrollTo(0, 0);
+  renderKept(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#aiWritten"); if (w) w.focus(); }, 30);
 }
 function aiAnswer(given, pre){
@@ -16368,6 +16368,12 @@ function section(title, ts, cls = "", opts){
   return `<h2 class="sec ${cls}"><span class="t">${esc(title)}</span><span class="n">${ts.length}</span></h2>${taskList(ts, opts)}`;
 }
 
+// A finger held still for ms, then fn (o[key] is the timer, to clear when it lifts). A phone too busy to report the finger lifting in time
+// ran this first, so a quick tap picked the card up and was lost: when it comes late, the lift gets a moment to be heard first
+function holdTimer(o, ms, fn, key = "timer"){
+  const at = performance.now();
+  o[key] = setTimeout(() => { if (performance.now() - at > ms + 40) o[key] = setTimeout(fn, 120); else fn(); }, ms);
+}
 // the header of a study or quiz session: what it is ("Studying", "Quiz") over its name, on the whole width, and under them the progress,
 // credits and buttons in one row (the name squeezed into the corner beside them, wrapped after two words, looked like a mistake)
 function sessHead(kick, title, meta){
@@ -21702,11 +21708,13 @@ function rowBtnReady(b, d){
   if (d[2]) f.insertAdjacentHTML("beforebegin", `<svg class="pgb-i" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d[2]}</svg>`);
   if (b.matches("button")) { if (!b.hasAttribute("aria-label")) { const n = b.querySelector(":scope > .sch-ntc-n"); b.setAttribute("aria-label", full + (n ? ` (${n.textContent.trim()})` : "")); } if (!b.title && !b.dataset.tip && !b.dataset.tipfull) b.title = full; }
 }
-function rowTight(r, over){
+// always: the buttons that are icons however much room there is
+function rowTight(r, over, always){
   const all = [...r.children].map(b => [b, rowBtnOf(b)]).filter(x => x[1]), wide = () => { r.classList.remove("pgb-short"); all.forEach(x => x[0].classList.remove("pgb-ic")); };
-  wide(); if (!over()) return true;
+  const keep = always ? all.filter(x => x[0].matches(always)) : [];
+  wide(); if (!keep.length && !over()) return true;
   all.forEach(x => rowBtnReady(x[0], x[1]));
-  r.classList.add("pgb-short"); if (!over()) return true;
+  r.classList.add("pgb-short"); keep.forEach(x => x[0].classList.add("pgb-ic")); if (!over()) return true;
   for (const [b] of all.sort((x, y) => x[1][1] - y[1][1])) { b.classList.add("pgb-ic"); if (!over()) return true; }
   wide(); return false;
 }
@@ -21719,7 +21727,7 @@ function boardRowFit(){
   if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
 }
 // Phones: Grades' and Courses' buttons share one line under the tabs (Coach, Term Recap, Print, Options). Where they're wider than the
-// screen they get their short names, then icons, the same way, so none runs off the edge
+// screen they get their short names, then icons, the same way, so none runs off the edge. Grades' Print and Options are always icons
 function phoneRowFit(){
   const v = document.getElementById("view"); if (!v) return;
   // (the page's own width: the line's box stretches with what's in it)
@@ -21728,7 +21736,7 @@ function phoneRowFit(){
     if (innerWidth >= 640) { if (r.matches(".pgb-short")) rowTight(r, () => false); return; }
     const btns = [...r.children].filter(c => c.matches(".btn"));
     if (btns.length < 2 || !btns.some(b => b.matches(".pro-tab-btn"))) return;
-    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }));
+    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }), r.matches(".gp > *") ? '[data-act="pro-pr-open"],[data-act="gp-opts"]' : "");
   });
 }
 addEventListener("resize", () => requestAnimationFrame(phoneRowFit));
@@ -21887,7 +21895,7 @@ function render(){
   const real = state; demoDrawing = true; state = Object.assign({}, tourDemo, {settings: real.settings, trash: {}});
   try { return memoDuring(renderNow); } finally { state = real; demoDrawing = false; FOCUS = null; }
 }
-// A redraw that nothing in your planner asked for (another tab was picked): Today's Plan isn't worked out again when it was within
+// A redraw that nothing in your planner asked for (another tab was picked, a deck or a quiz opened): Today's Plan isn't worked out again when it was within
 // the minute, unless something it reads that isn't saved with your tasks (study time logged, Time Today) has changed since
 let keptSig = "";
 const planSig = () => { try { const t = todayISO(); return [dailyHours(), todayHours(), typeof SBSTATS !== "undefined" ? SBSTATS.focusMinutes(t, t) : ""].join("|"); } catch (e) { return "" + Date.now(); } };
@@ -21900,9 +21908,9 @@ function renderNow(){
   try { AUTO_ON = autoState().on; } catch(e) { AUTO_ON = false; }
   if (window.__SB_TEST && window.__sbForceAuto) AUTO_ON = true;
   try { const want = (s => skinOk(s) && SKINS.some(x => x.id === s) ? s : "classic")(styleCfg().skin); if ((document.documentElement.dataset.skin || "classic") !== want) applySkin(); } catch(e) {}
-  // A flashcard review shows only the card: Today's Plan isn't worked out again on every flip and grade (with a full term that
+  // A deck's page, a flashcard review and a quiz show none of it: Today's Plan isn't worked out again on every flip and grade (with a full term that
   // was most of a second per card on a phone). It is once the review ends, and anything that asks computeFocus() meanwhile gets a fresh one.
-  if (!(ui.tab === "flashcards" && ui.fc && ui.fc.mode === "study")) computeFocus();
+  if (!(ui.tab === "flashcards" && (ui.deckId || (ui.fc && ["study", "quiz", "aiquiz"].includes(ui.fc.mode))))) computeFocus();
   remoteStoreSoon();
   // the date, and what today is at school (Day 3, B Day, or a day off)
   const sdT = (() => { try { return schoolDayText(todayISO()); } catch (e) { return ""; } })();
@@ -26792,6 +26800,14 @@ function examDueCap(due, d, c, rating){
   const p = fcPulls()[c.id], span = EXAM_WIN - EXAM_LAST + 1, want = addDays(ex.due, -EXAM_WIN + (cardHash(c.id) % span));
   return p && p < due ? p : want < due ? want : due;
 }
+// The last day a deck's course needs its cards: the Last Class date set for it, or an exam still to come after that (finals), or with no
+// date set, its final exam. "" when neither is known, or when it has passed (the cards are being kept up for something else)
+function courseLastDay(d){
+  const c = d && d.courseId && state.courses[d.courseId], e = c && window.SBCLS && SBCLS.endOf ? SBCLS.endOf(c) : null;
+  const set = e && e.set && e.until ? e.until : "", today = todayISO();
+  const last = Object.values(state.tasks || {}).reduce((m, t) => t && c && t.courseId === c.id && t.type === "Exam" && !t.prepFor && t.due && t.due > m && (set || /\bfinal\b/i.test(t.title || "")) ? t.due : m, set);
+  return last >= today ? last : "";
+}
 // The next review for each rating, as the buttons say it. Near an exam the cap can land Hard, Good and Easy on the same
 // pre-exam day, which makes the choice look meaningless: then they're spread over the days left (Hard tomorrow, Good on its
 // pre-exam day, Easy on the last day of the pre-exam window), every one still before the exam. spread: the rating's day was moved this way.
@@ -27210,7 +27226,7 @@ document.addEventListener("pointerdown", e => {
   if (ui.tab !== "flashcards" && !el.parentNode.dataset.rvKind) return;
   if (el.parentNode.dataset.rvKind && e.target.closest("input, select, textarea, a[href], [contenteditable]")) return;
   rvDrag = {el, grid: el.parentNode, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== "mouse", started: false};
-  if (rvDrag.touch) rvDrag.timer = setTimeout(() => { if (rvDrag && !rvDrag.started) rvStart(); }, 350);
+  if (rvDrag.touch) { const was = rvDrag; holdTimer(was, 350, () => { if (rvDrag === was && !was.started) rvStart(); }); }
 });
 document.addEventListener("pointermove", e => {
   if (!rvDrag || e.pointerId !== rvDrag.pid) return;
@@ -27333,7 +27349,7 @@ function viewDeck(d){
   return `<button class="back" data-act="fc-back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></svg>All Decks</button>
     <div class="deck-head g2-head dk2" data-fc-deck="${esc(d.id)}" style="--c:${esc(colorOf(d.courseId))}">
       <div class="g2-band"><span class="g2-kick g2-kick2"><span class="g2-k1">${esc(c ? courseLabel(c) : "General")}</span><span class="g2-k2">Flashcards</span></span>
-        <div class="row-actions"><button class="btn primary" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>${/* the page's one Study button, and it says how many are due */ st.due ? `Study ${st.due} Due` : "Study"}</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
+        <div class="row-actions"><button class="btn primary" data-act="fc-study" data-id="${esc(d.id)}" ${st.total ? "" : "disabled"}>Study</button>${window.SBLEARN ? SBLEARN.deckBtn(d) : ""}<button class="btn" data-act="fc-quiz" data-id="${esc(d.id)}" ${st.total >= 2 ? "" : "disabled"} aria-label="Practice Quiz"><span class="ra-wide">Practice </span>Quiz</button>${window.SBMATCH ? SBMATCH.deckBtn(d) : ""}<button class="btn" data-act="fc-bulk" data-id="${esc(d.id)}">Paste Cards</button>${window.SBPRO && SBPRO.deckBtns ? SBPRO.deckBtns(d) : ""}<button class="btn" data-act="fc-edit" data-id="${esc(d.id)}">Edit Deck</button></div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${c ? courseRingHtml(c) : GENERAL_ICON}</span>
         <div class="g2-txt"><h2>${esc(d.name)}</h2>
           <div class="deck-stats ds-strip">${dStat(st.total, st.total === 1 ? "card" : "cards")}${dStat(st.due, "due", st.due ? "due" : "")}${dStat(st.fresh, "new")}${dStat(`${st.known}%`, "known", "ds-known" + (st.known >= 70 ? " ok" : ""), ` title="How much of this deck you know now. It rises as you review and rate cards well, and falls when you skip reviews." style="--k:${Math.max(0, Math.min(100, st.known))}%"`)}${st.last ? dStat(`${st.last.score}/${st.last.total}`, "last quiz") : ""}</div></div></div>
@@ -27543,7 +27559,19 @@ function studyOrder(due, fresh){
   return mixIn(weave(p.owed.concat(p.early)), weave(p.fresh));
 }
 /* Study (flip cards and rate yourself) */
-function startStudy(deckIds, onlyIds){
+// A deck's Study button: the cards that are due (with its new ones, as a session takes them) or every card in it. A deck where
+// both come to the same cards starts straight away
+function studyPick(id){
+  const d = state.decks[id], live = d ? d.cards.filter(c => !c.draft && !c.suspended) : [];
+  const n = studyOrder(live.filter(cardDue).map(c => ({deckId: id, cardId: c.id, c})), live.filter(cardNew).map(c => ({deckId: id, cardId: c.id, c}))).slice(0, STUDY_MAX);
+  if (!n.length || n.length >= live.length) { startStudy([id]); return; }
+  const due = n.filter(x => cardDue(x.c)).length, fresh = n.length - due, cards = k => `${k} card${k === 1 ? "" : "s"}`;
+  openSheet(`<div class="sheet st-pick">${head("Study")}<div class="sheet-body"><p class="mini" style="margin:0">${esc(d.name)}</p><div class="menu-list">
+    <button type="button" data-act="fc-study-due" data-id="${esc(id)}"><span>${due ? "Study Due" : "Study New"}<span class="sub">${due ? cards(due) + " due" + (fresh ? `, plus ${fresh} new` : "") : cards(fresh) + " you haven't seen yet"}</span></span></button>
+    <button type="button" data-act="fc-study-all" data-id="${esc(id)}"><span>Study All<span class="sub">Every card in this deck: ${cards(live.length)}</span></span></button></div></div></div>`);
+}
+// all: every card given, past the usual length of a session
+function startStudy(deckIds, onlyIds, all){
   // (the session's sounds ready now, so its end screen and chest aren't held up starting them: 01-sfx.js)
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["reward", "coin", "coinLand", "chest"]); } catch (e) {}
   let q = [];
@@ -27557,9 +27585,9 @@ function startStudy(deckIds, onlyIds){
   } else q = weave(q);
   const ex = [...new Set(q.slice(0, STUDY_MAX).map(x => (state.decks[x.deckId] || {}).courseId))].map(cid => fcExams()[cid]).filter(e => e && e.days <= EXAM_SOON).sort((a, b) => a.days - b.days)[0];
   if (ex && deckIds.length > 1) note = (note ? note + " " : "") + `Cards for ${ex.title} (${ex.days === 1 ? "tomorrow" : "in " + ex.days + " days"}) come up most, mixed in with the rest.`;
-  q = q.slice(0, STUDY_MAX).map(x => ({deckId: x.deckId, cardId: x.cardId}));
+  q = (all ? q : q.slice(0, STUDY_MAX)).map(x => ({deckId: x.deckId, cardId: x.cardId}));
   ui.tab = "flashcards"; ui.fc = {mode: "study", deckIds, q, i: 0, flipped: false, again: 0, hard: 0, good: 0, easy: 0, repeats: {}, note, hist: [], run: 0, best: 0, missed: {}, hints: {}, hinted: 0, m0: masteredIn(deckIds), cr0: typeof SBSC !== "undefined" && SBSC ? SBSC.earned(true) : 0};
-  fcDropToast(); render(); window.scrollTo(0, 0);
+  fcDropToast(); renderKept(); window.scrollTo(0, 0);
 }
 const nextDue = (box, rating) => rating === "again" ? todayISO() : addDays(todayISO(), rating === "hard" ? 1 : BOX_DAYS[Math.min(5, box)]);
 // Classic steps top out at 30 days. A card that was last seen longer ago than that (a long-lived card, or one imported from Anki
@@ -27645,7 +27673,9 @@ function viewStudy(){
   const d = state.decks[it.deckId], c = d && d.cards.find(x => x.id === it.cardId);
   if (!c) { f.i++; return viewStudy(); }
   const RD = f.flipped ? rateDues(d, c) : null;
-  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? (deckExam(d) || {}).end ? " (before class ends)" : " (before your exam)" : ""); };
+  // a day past the end of its course (the Last Class date set for it, or its last exam when that's later) is no day at all: "never"
+  const over = f.flipped ? courseLastDay(d) : "";
+  const lbl = r => { const {due0, due} = RD[r], n = dayDiff(todayISO(), due); return n > 0 && over && due > over ? "never" : n <= 0 ? "today" : (n === 1 ? "1 day" : n + " days") + (due < due0 ? (deckExam(d) || {}).end ? " (before class ends)" : " (before your exam)" : ""); };
   // the hint (before the answer) and the explanation (after) go under Show Answer and the rating buttons, so those stay right below the card
   const buddy = fcBuddyHtml(d, c, f, `c|${it.deckId}|${it.cardId}`);
   // Studyboard Credits this session has earned so far (98-0study-credits.js): one a card, each card once
@@ -27999,7 +28029,7 @@ function startQuiz(questions, deckIds, opts){
   // (its answer sounds ready now, so the first one isn't late: 01-sfx.js)
   try { if (window.SBSFX && SBSFX.ready) SBSFX.ready(["correct", "wrong", "reward", "coin", "coinLand", "chest"]); } catch (e) {}
   ui.tab = "flashcards"; ui.fc = {mode: "quiz", deckIds, opts, qs: questions, i: 0, ans: []};
-  fcDropToast(); render(); window.scrollTo(0, 0);
+  fcDropToast(); renderKept(); window.scrollTo(0, 0);
   setTimeout(() => { const w = $("#qWritten"); if (w) w.focus(); }, 30);
 }
 function answerQuiz(given, pre){
@@ -28112,8 +28142,8 @@ function fcAction(act, el){
   const id = el.dataset.id;
   switch (act) {
     case "fc-new": deckSheet(null); return true;
-    case "fc-open": ui.deckId = id; ui.fc = null; render(); window.scrollTo(0, 0); return true;
-    case "fc-back": ui.deckId = null; render(); return true;
+    case "fc-open": ui.deckId = id; ui.fc = null; renderKept(); window.scrollTo(0, 0); return true;
+    case "fc-back": ui.deckId = null; renderKept(); return true;
     case "fc-edit": if (state.decks[id]) deckSheet(state.decks[id]); return true;
     case "fc-bulk": if (state.decks[id]) bulkSheet(state.decks[id]); return true;
     case "fc-add": if (state.decks[id]) addCardSheet(state.decks[id]); return true;
@@ -28124,7 +28154,9 @@ function fcAction(act, el){
     case "fc-arch-del": { const d = state.decks[id]; if (d) { applyChanges([{kind: "deck", id, after: null}], `Deleted ${d.name}`); if (dlg.open) archivedDecksSheet(); } return true; }
     case "fc-card": if (ui.deckId && state.decks[ui.deckId]) cardSheet(state.decks[ui.deckId], id); return true;
     case "fc-susp-view": ui.fcSusp = ui.fcSusp === id ? null : id; render(); return true;
-    case "fc-study": startStudy([id]); return true;
+    case "fc-study": studyPick(id); return true;
+    case "fc-study-due": dlg.close(); startStudy([id]); return true;
+    case "fc-study-all": { dlg.close(); const d = state.decks[id]; if (d) startStudy([id], d.cards.filter(c => !c.draft && !c.suspended).map(c => c.id), true); return true; }
     case "fc-review-menu": reviewSheet(); return true;
     case "fc-review-all": if (el.closest("dialog")) dlg.close(); startStudy((el.dataset.ready ? readyDecks : reviewDecks)(el.dataset.course)); return true;
     // Test yourself for one course: its due and new cards, or every card when none are due
@@ -29274,7 +29306,8 @@ function renderPomoBits(){
   const btn = $("#pomoBtn");
   btn.className = `pomo-btn ${active ? "active" : ""} ${pomo.running ? "run" : ""} m-${pomo.mode}`;
   btn.setAttribute("aria-label", active ? `${MODE_LABEL[pomo.mode]} timer, ${pomo.running ? "running" : "paused"}. Open focus timer` : tr("nav.focus.aria", "Open focus timer"));
-  $("#pomoBtnTime").hidden = !active;
+  // its clock keeps the room this session's longest time needs, so the button (and the logo beside it on a phone) never changes size as it counts down
+  const bt = $("#pomoBtnTime"); bt.hidden = !active; bt.style.setProperty("--tn", String(fmtClock(Math.max(pomoLen(), pomoLeft())).replace(/\D/g, "").length));
   // the header button (the phone's Focus button) wears the same tomato as everywhere else
   const ic = btn.querySelector("svg"); if (ic && !ic.classList.contains("tomato-ic")) ic.outerHTML = TOMATO;
   const nav = $("#navPomo");
@@ -36243,11 +36276,13 @@ const SCN20 = (() => {
     const gapNow = () => (performance.now() < hold60 ? Math.max(14, gap) : gap);
     const running = () => !hidden && (live || performance.now() < finUntil);
     const next = () => { const g = gapNow(), wait = last ? g - (performance.now() - last) + 1 : 0; if (g > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
+    // (the colours are set anew every frame: WebKit (the iPhone app, Safari) can start a frame's canvas with plain black while still answering that the last frame's
+    // colour is set, and setting that same colour again does nothing. A layer drawn in one colour stayed black: Sakura's falling petals)
     function draw(){
       const c = cur; if (!c) return;
       if (c.drawn && c.eng.idle && c.eng.idle(T)) return;
       const uses = typeof c.eng.uses === "string" ? c.eng.uses : "ab";
-      c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+      c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.fillStyle = x.strokeStyle = "#010203"; x.fillStyle = x.strokeStyle = "#000"; });
       c.eng.draw(c.ctx[0], c.ctx[1], T, F_BAL); c.drawn = true;
     }
     // the canvases at the sharpness the scene is on now (sizing one clears it: the frame is drawn right after)
@@ -36485,7 +36520,7 @@ const SCN20 = (() => {
     const c = cur; if (!c || !c.eng) return;
     if (c.drawn && c.eng.idle && c.eng.idle(T)) return;
     const uses = typeof c.eng.uses === "string" ? c.eng.uses : "ab";
-    c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+    c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.fillStyle = x.strokeStyle = "#010203"; x.fillStyle = x.strokeStyle = "#000"; });
     c.eng.draw(c.ctx[0], c.ctx[1], T, feel()); c.drawn = true;
   }
   // An engine that throws is dropped and the theme is redrawn as a still scene
@@ -36738,7 +36773,7 @@ const SCN20 = (() => {
     const draw1 = () => {
       if (me.drawn && eng.idle && eng.idle(me.T)) return;
       const uses = typeof eng.uses === "string" ? eng.uses : "ab";
-      me.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(me.s, 0, 0, me.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+      me.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(me.s, 0, 0, me.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.fillStyle = x.strokeStyle = "#010203"; x.fillStyle = x.strokeStyle = "#000"; });
       eng.draw(me.ctx[0], me.ctx[1], me.T, F_BAL); me.drawn = true;
     };
     const step = ts => {
@@ -102005,7 +102040,7 @@ function decorateDeck(){
     // a finger's touches keep going to the card it pressed, even once a redraw took that card off the page: there they no longer reach
     // the document, and the browser would scroll and cancel the drag
     if (st.touch) item.addEventListener("touchmove", still, {passive: false});
-    if (st.touch) st.hold = setTimeout(() => { if (st && !st.on) { if (fresh()) begin(); else end(false); } }, 380);
+    if (st.touch) { const was = st; holdTimer(was, 380, () => { if (st === was && !st.on) { if (fresh()) begin(); else end(false); } }, "hold"); }
   });
   document.addEventListener("pointermove", e => {
     if (!st || e.pointerId !== st.id) return;
@@ -102072,7 +102107,7 @@ function raMore(onlyGx){
     const wraps = btns.length >= 2 && ra.getBoundingClientRect().height > btns[0].getBoundingClientRect().height * 1.6;
     if (!gxp && (deck ? btns.filter(b => !RA_DECK_KEEP.includes(b.dataset.act)).length < 2 : btns.length < 3 && !wraps)) return;
     ra.dataset.ra = "1";
-    // a deck's Study leads even when the progress panel below holds the page's primary (Study N Due)
+    // a deck's Study leads even when the progress panel below holds the page's primary
     const primary = btns.find(b => b.classList.contains("primary")) || btns.find(b => b.dataset.act === "fc-study") || btns[btns.length - 1];
     const keep = gxp && !RA_MQ.matches ? btns.filter(b => !b.classList.contains("gx-assign")) : deck ? btns.filter(b => b === primary || RA_DECK_KEEP.includes(b.dataset.act))
       // a deck on a phone keeps two beside More: Study and Learn (97-learn.js), Practice Quiz going under More; a deck too small for
@@ -145685,6 +145720,7 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
 /* ===== module: 99-scene-hold.js ===== */
 // On every page with an animated theme (not the plain color themes, and not with animations turned off): a round pause button in the top
 // corner, left of the school sync circle when that shows, that holds the background scene and the companion still, and plays them again.
+// On a phone it shows only in a flashcard or quiz session, and leaving the session plays them again.
 // Only for this visit; changing to a color theme plays them again, as the button leaves with the scene.
 (function sceneHold(){
   const PAUSE = '<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="6.5" y="5" width="3.8" height="14" rx="1.2"/><rect x="13.7" y="5" width="3.8" height="14" rx="1.2"/></svg>';
@@ -145704,7 +145740,7 @@ window.SBWRITE = {taskBtn, chip, open, STAGE, stageOf, stageLine, sheetRow, plan
   const set = on => { if (!M() || !M().hold) return; M().hold(on); anims(on); sync(); };
   b.addEventListener("click", () => set(!(M().held && M().held())));
   // there's a scene to hold (nothing may stay held with no button to play it again)
-  const useful = () => !!document.getElementById("sceneArt") && document.documentElement.dataset.motion !== "static";
+  const useful = () => !!document.getElementById("sceneArt") && document.documentElement.dataset.motion !== "static" && (innerWidth >= 640 || !!document.querySelector("#view .sess-head"));
   // where the sync circle goes, it goes: in the header's buttons when those show (phones), else the top corner
   const place = () => {
     const ha = document.querySelector(".head-actions"), inHead = !!ha && ha.getBoundingClientRect().width > 0 && getComputedStyle(ha).display !== "none";

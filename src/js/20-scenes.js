@@ -314,11 +314,13 @@
     const gapNow = () => (performance.now() < hold60 ? Math.max(14, gap) : gap);
     const running = () => !hidden && (live || performance.now() < finUntil);
     const next = () => { const g = gapNow(), wait = last ? g - (performance.now() - last) + 1 : 0; if (g > 45 && wait > 4) { rafT = setTimeout(() => { rafT = 0; if (raf === -1) raf = requestAnimationFrame(tick); }, wait); return -1; } return requestAnimationFrame(tick); };
+    // (the colours are set anew every frame: WebKit (the iPhone app, Safari) can start a frame's canvas with plain black while still answering that the last frame's
+    // colour is set, and setting that same colour again does nothing. A layer drawn in one colour stayed black: Sakura's falling petals)
     function draw(){
       const c = cur; if (!c) return;
       if (c.drawn && c.eng.idle && c.eng.idle(T)) return;
       const uses = typeof c.eng.uses === "string" ? c.eng.uses : "ab";
-      c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+      c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.fillStyle = x.strokeStyle = "#010203"; x.fillStyle = x.strokeStyle = "#000"; });
       c.eng.draw(c.ctx[0], c.ctx[1], T, F_BAL); c.drawn = true;
     }
     // the canvases at the sharpness the scene is on now (sizing one clears it: the frame is drawn right after)
@@ -556,7 +558,7 @@
     const c = cur; if (!c || !c.eng) return;
     if (c.drawn && c.eng.idle && c.eng.idle(T)) return;
     const uses = typeof c.eng.uses === "string" ? c.eng.uses : "ab";
-    c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+    c.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(c.s, 0, 0, c.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.fillStyle = x.strokeStyle = "#010203"; x.fillStyle = x.strokeStyle = "#000"; });
     c.eng.draw(c.ctx[0], c.ctx[1], T, feel()); c.drawn = true;
   }
   // An engine that throws is dropped and the theme is redrawn as a still scene
@@ -809,7 +811,7 @@
     const draw1 = () => {
       if (me.drawn && eng.idle && eng.idle(me.T)) return;
       const uses = typeof eng.uses === "string" ? eng.uses : "ab";
-      me.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(me.s, 0, 0, me.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; });
+      me.ctx.forEach((x, i) => { if (uses.indexOf(i ? "b" : "a") < 0) return; x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, x.canvas.width, x.canvas.height); x.setTransform(me.s, 0, 0, me.s, 0, 0); x.globalAlpha = 1; x.globalCompositeOperation = "source-over"; x.fillStyle = x.strokeStyle = "#010203"; x.fillStyle = x.strokeStyle = "#000"; });
       eng.draw(me.ctx[0], me.ctx[1], me.T, F_BAL); me.drawn = true;
     };
     const step = ts => {
