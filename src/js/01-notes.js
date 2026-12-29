@@ -627,7 +627,7 @@ function normWbNote(n){
   if (w.g && typeof w.g === "object" && typeof w.g.gid === "string" && typeof w.g.bid === "string" && /^[\w-]{1,80}$/.test(w.g.gid) && /^[\w-]{1,80}$/.test(w.g.bid)) o.g = {gid: w.g.gid, bid: w.g.bid, seq: Math.max(0, Math.round(Number(w.g.seq)) || 0), gn: String(w.g.gn == null ? "" : w.g.gn).slice(0, 80)};
   if (Number.isFinite(Number(w.pa)) && Number(w.pa) > 0) o.pa = Math.round(Math.min(4, Math.max(0.3, Number(w.pa))) * 1000) / 1000;
   n.wb = o;
-  if (n.wbInk != null) { const k = normInk(n.wbInk, 6000); if (k) n.wbInk = k; else delete n.wbInk; }
+  if (n.wbInk != null) { const k = normInk(n.wbInk, 6000, INK_W); if (k) n.wbInk = k; else delete n.wbInk; }
   if (n.wbItems != null) {
     const num = (v, d, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
     const seen = new Set(), out = [];

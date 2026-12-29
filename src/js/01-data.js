@@ -520,17 +520,17 @@ function normPdfEdits(list, max){
   }
   return out.length ? out : undefined;
 }
-// The thickest a drawn line is kept, in tenths of a unit: the widest highlighter with a whiteboard zoomed all the way out (90 / 0.05)
+// The thickest a line drawn on a whiteboard is kept, in tenths of a unit: the widest highlighter with a whiteboard zoomed all the way out (90 / 0.05)
 const INK_W = 18000;
 // Pen ink (the iPad app's handwriting, module 99-ink), on a PDF (f.ink) or a note (n.ink)
-function normInk(list, max){
+function normInk(list, max, wMax = 600){
   if (!Array.isArray(list)) return undefined;
   const seen = new Set(), out = [];
   for (const s of list) {
     if (out.length >= max) break;
     if (!s || typeof s !== "object" || typeof s.id !== "string" || !/^[\w-]{1,40}$/.test(s.id) || seen.has(s.id)) continue;
     if (typeof s.d !== "string" || !/^[A-Za-z0-9_-]{3,24000}$/.test(s.d)) continue;
-    const o = {id: s.id, t: s.t === "hl" ? "hl" : "pen", c: typeof s.c === "string" && /^[a-z]{1,12}$/.test(s.c) ? s.c : "ink", w: Math.max(1, Math.min(INK_W, Math.round(Number(s.w)) || 30)), d: s.d, at: Number(s.at) > 0 ? Math.round(Number(s.at)) : 0};
+    const o = {id: s.id, t: s.t === "hl" ? "hl" : "pen", c: typeof s.c === "string" && /^[a-z]{1,12}$/.test(s.c) ? s.c : "ink", w: Math.max(1, Math.min(wMax, Math.round(Number(s.w)) || 30)), d: s.d, at: Number(s.at) > 0 ? Math.round(Number(s.at)) : 0};
     if (s.p != null) { o.p = Math.max(1, Math.min(99999, Math.round(Number(s.p)) || 1)); o.a = String(s.a == null ? "" : s.a).slice(0, 120); }
     if (Array.isArray(s.x)) { const x = s.x.filter(e => Array.isArray(e) && e.length === 4 && e.every(Number.isFinite) && e[2] > 0).slice(-300).map(e => [Math.round(e[0] * 10) / 10, Math.round(e[1] * 10) / 10, Math.round(Math.min(2000, e[2]) * 10) / 10, Math.round(Math.max(0, Math.min(1, e[3])) * 100) / 100]); if (x.length) o.x = x; }
     seen.add(s.id); out.push(o);
