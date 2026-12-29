@@ -29,6 +29,9 @@ const SEED = {v: 2, updated: 1, settings: {recapLast: {name: "Fall", from: day(-
         ok(g.b.every(b => b.l >= 0 && b.r <= g.w) && g.b.every((b, i) => !i || b.l >= g.b[i - 1].r), `${view} ${width}px: every button is on the screen, none over another: ${line}`);
         ok(Math.max(...g.b.map(b => b.mid)) - Math.min(...g.b.map(b => b.mid)) <= 2 && g.b.every(b => b.h >= 38 && b.w >= 38 && b.name), `${view} ${width}px: one line, big enough to tap, each with a name`);
         if (view === "grades") ok(["pro-coach-grades", "pro-recap-open", "pro-pr-open", "gp-opts"].every(a => g.b.some(b => b.act === a)), `grades ${width}px: all four are there`);
+        if (view === "grades") { const by = a => g.b.find(b => b.act === a);
+          ok(by("gp-opts").w <= 44 && by("pro-pr-open").w <= 44 && !/Options/.test(by("gp-opts").seen) && /Options/.test(by("gp-opts").name), `grades ${width}px: Options and Print are icons, still named for screen readers`);
+          ok(by("pro-coach-grades").l <= 18 && g.b.every(b => b.act === "pro-coach-grades" || b.l > by("pro-coach-grades").r) && by("gp-opts").r >= g.w - 18, `grades ${width}px: Coach is at the left edge, Options at the right`); }
       }
     }
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join(" | ") : ""));

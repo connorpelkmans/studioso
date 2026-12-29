@@ -113,7 +113,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
       ok(/^\d+ days$/.test(plain), "no end date set: the card keeps its own gap, whatever the last deadline is: " + plain);
       ok(/^(1[3-8]) days \(before class ends\)$/.test(end), "a Last Class date in 20 days: it comes back the week before: " + end);
       ok(/^([5-9]|10) days \(before your exam\)$/.test(far), "a real exam takes over: " + far);
-      ok(sat === plain, "not once the final is behind you: " + sat);
+      ok(sat === "never", "once the final is behind you it isn't pulled in, and its own gap goes past the end of the course: " + sat);
       await done(ctx, page);
     }
     { // 5. The day before an exam you're ready for: light review only (one you aren't ready for gets real study time: below)

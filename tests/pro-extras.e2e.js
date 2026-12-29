@@ -117,7 +117,7 @@ function SEED(){
     ok(/known/.test(await page.locator(".pro-dk-body").textContent()) && await page.locator(".pro-dk-body .dk-heat span").count() === 84, "More Stats shows % known and 12 weeks of reviews");
     ok(await page.locator('.pro-dk-body [data-act="pro-dk-sched"], .pro-dk-body [data-dk-ret]').count() === 0 && await page.locator('.pro-dk-body [data-act="pro-dk-timing"]').count() === 1, "no per-deck Classic/Smart switch: Review Timing is one setting");
     await page.keyboard.press("Escape"); await page.waitForTimeout(200);
-    await act(page, "fc-study", "d1"); await page.waitForTimeout(300);
+    await act(page, "fc-study", "d1"); await page.waitForTimeout(300); { const due = page.locator('#dlg[open] [data-act="fc-study-due"]'); if (await due.count()) await due.click(); await page.waitForTimeout(200); }
     await page.click('[data-act="fc-flip"]'); await page.waitForTimeout(200);
     const goodLbl = (await page.locator('.rate-btn.good span').textContent()).trim();
     await page.click('.rate-btn.good'); await page.waitForTimeout(300);
@@ -136,7 +136,7 @@ function SEED(){
     ok(ic.length === left && ic.every(c => c.img.k && c.img.m.length === left && c.back), "keeping makes one image card per box (" + ic.length + ")");
     await page.evaluate(ids => window.__sbAvail && true, []);
     await act(page, "fc-open", "d1"); await page.waitForTimeout(300);
-    await page.evaluate(id => { const b = document.createElement("button"); b.dataset.act = "fc-study"; b.dataset.id = "d1"; document.body.appendChild(b); b.click(); b.remove(); }, "");
+    await page.evaluate(id => { const b = document.createElement("button"); b.dataset.act = "fc-study"; b.dataset.id = "d1"; document.body.appendChild(b); b.click(); b.remove(); }, ""); await page.waitForTimeout(300); { const due = page.locator('#dlg[open] [data-act="fc-study-due"]'); if (await due.count()) await due.click(); }
     await page.waitForTimeout(300);
     for (let i = 0; i < 8 && !(await page.locator(".ic-study").count()); i++) { await page.click('[data-act="fc-flip"]').catch(() => {}); await page.waitForTimeout(100); await page.click(".rate-btn.easy").catch(() => {}); await page.waitForTimeout(150); }
     ok(await page.locator(".ic-study button.ci-box.me").count() === 1, "studying an image card covers its own label on the front");
