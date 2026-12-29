@@ -62,8 +62,8 @@
             </LinearLayout>
             <FrameLayout
                 android:id="@+id/sbw_ring"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
                 android:layout_marginStart="10dp">
                 <ImageView
                     android:id="@+id/sbw_ring_img"

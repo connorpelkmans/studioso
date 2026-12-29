@@ -180,9 +180,10 @@ Two widgets in the launcher's widget picker (long-press the home screen > Widget
 `app/src/test/.../HomeWidgetsTest.kt` draws both layouts on the JVM (Robolectric), but nobody has placed them on a real launcher yet.
 
 * **Today** (2x2 to 4x4, resizable): **Do This Next** with its time slot ("Until 2:45 PM", or "3:00 PM to 3:30 PM" in a
-  gap), a green ring for how much of the day is done with the number left in it, **Start Focus** (3x3 and up) with the Time Cushion beside
+  gap), a green ring for how much of the day is done with the number left in it, **Start Focus** with the Time Cushion beside
   it when the page sends one ("2h 30m to spare", amber or red when short), Exam Mode's countdown in pink ("Chemistry midterm in 3 days ·
-  ready 72%"), then today's tasks with a round checkbox each in the course's colour (as many rows as fit the size, then "+N more").
+  ready 72%"), then the rest of the day under **Also today** ("+N more" beside it), with a round checkbox each in the course's colour, as many rows
+  as fit. Two rows tall it's Do This Next alone.
   Tapping the checkbox ticks the task off; tapping a title opens it. Two cells wide it uses `sbw_today_small.xml`.
 * **Countdown** (2x1 to 4x2): the exam in Exam Mode, else the next exam in the week ahead, else the nearest deadline: the days left
   in a ring that fills with readiness when it's known, its title and the course. Tap to open it.

@@ -226,6 +226,7 @@ class HomeWidgetsTest {
         draw("today-2x2-light", 150, 160, HomeWidgets.todayViews(ctx, sample(exam = false, cushion = false), now, 150, 160))
         draw("countdown-4x2-light", 320, 110, HomeWidgets.countdownViews(ctx, sample(), now, 320, 110))
         draw("countdown-2x1-light", 150, 60, HomeWidgets.countdownViews(ctx, sample(), now, 150, 60))
+        draw("today-2x4-light", 150, 330, HomeWidgets.todayViews(ctx, sample(exam = false, cushion = false), now, 150, 330))
         draw("today-3x2-light", 250, 160, HomeWidgets.todayViews(ctx, sample(exam = false), now, 250, 160))
         val done = sample(exam = false).put("more", 0)
         for (i in 0 until done.getJSONArray("tasks").length()) done.getJSONArray("tasks").getJSONObject(i).put("done", true)
@@ -275,7 +276,13 @@ class HomeWidgetsTest {
         val big = HomeWidgets.todayViews(ctx, sample(), now, 320, 330).apply(ctx, FrameLayout(ctx)).findViewById<View>(id)
         assertTrue(big.visibility == View.VISIBLE && big.hasOnClickListeners())
         val small = HomeWidgets.todayViews(ctx, sample(), now, 150, 160).apply(ctx, FrameLayout(ctx)).findViewById<View>(id)
-        assertEquals(View.GONE, small.visibility)
+        assertTrue(small.visibility == View.VISIBLE && small.hasOnClickListeners())
+    }
+
+    private fun shown(x: View, root: View): Boolean {
+        var v: View? = x
+        while (v != null) { if (v.visibility != View.VISIBLE) return false; if (v === root) return true; v = v.parent as? View }
+        return true
     }
 
     // nothing is cut off at the bottom: every visible row is inside the widget, whatever its size
@@ -288,13 +295,13 @@ class HomeWidgetsTest {
             val v = HomeWidgets.todayViews(ctx, d, now, w, h).apply(ctx, FrameLayout(ctx))
             v.measure(View.MeasureSpec.makeMeasureSpec((w * den).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((h * den).toInt(), View.MeasureSpec.EXACTLY))
             v.layout(0, 0, v.measuredWidth, v.measuredHeight)
-            for (id in listOf(com.studyboardapp.studyboard.R.id.sbw_list, com.studyboardapp.studyboard.R.id.sbw_more)) {
+            for (id in listOf(com.studyboardapp.studyboard.R.id.sbw_list, com.studyboardapp.studyboard.R.id.sbw_focus, com.studyboardapp.studyboard.R.id.sbw_exam_text)) {
                 val x = v.findViewById<View>(id)
-                if (x.visibility != View.VISIBLE || (x is android.view.ViewGroup && x.childCount == 0)) continue
+                if (!shown(x, v) || (x is android.view.ViewGroup && x.childCount == 0)) continue
                 val r = android.graphics.Rect(0, 0, x.width, x.height)
                 (v as android.view.ViewGroup).offsetDescendantRectToMyCoords(x, r)
                 assertTrue("${w}x$h: ends at ${r.bottom / den}dp", r.bottom <= h * den)
-                val need = if (x is android.widget.LinearLayout) (x.childCount * 32 * den).toInt() - 2 else 1
+                val need = if (id == com.studyboardapp.studyboard.R.id.sbw_list) ((x as android.view.ViewGroup).childCount * 32 * den).toInt() - 2 else (12 * den).toInt()
                 assertTrue("${w}x$h: ${x.height} of $need", x.height >= need)
             }
         }
@@ -310,8 +317,8 @@ class HomeWidgetsTest {
         assertTrue(first.findViewById<View>(com.studyboardapp.studyboard.R.id.sbw_row_check).hasOnClickListeners())
         assertTrue(first.findViewById<View>(com.studyboardapp.studyboard.R.id.sbw_row_title).hasOnClickListeners())
         val small = HomeWidgets.todayViews(ctx, sample(), now, 150, 160).apply(ctx, FrameLayout(ctx))
-        val wide = HomeWidgets.todayViews(ctx, sample(), now, 320, 160).apply(ctx, FrameLayout(ctx))
-        assertTrue("a 2-row widget still has a task to tick", wide.findViewById<android.widget.LinearLayout>(com.studyboardapp.studyboard.R.id.sbw_list).childCount >= 1)
-        assertTrue("a 2x2 widget has fewer rows", small.findViewById<android.widget.LinearLayout>(com.studyboardapp.studyboard.R.id.sbw_list).childCount < list.childCount)
+        assertEquals("the rest of the day has its heading", View.VISIBLE, v.findViewById<View>(com.studyboardapp.studyboard.R.id.sbw_also).visibility)
+        assertEquals("a 2x2 widget is Do This Next alone", 0, small.findViewById<android.widget.LinearLayout>(com.studyboardapp.studyboard.R.id.sbw_list).childCount)
+        assertEquals(View.GONE, small.findViewById<View>(com.studyboardapp.studyboard.R.id.sbw_also).visibility)
     }
 }

@@ -176,7 +176,7 @@ object HomeWidgets {
         if (model.total > 0) {
             rv.setViewVisibility(R.id.sbw_ring, View.VISIBLE)
             rv.setImageViewBitmap(R.id.sbw_ring_img, ring(ctx, model.done.toFloat() / model.total, ctx.getColor(R.color.sbw_done),
-                if (narrow) 34 else 54, if (narrow) 4.5f else 6f, left == 0))
+                if (narrow) 30 else 54, if (narrow) 4.5f else 6f, left == 0))
             rv.setTextViewText(R.id.sbw_ring_text, if (left == 0) "" else left.toString())
             rv.setContentDescription(R.id.sbw_ring, "${model.done} of ${model.total} done")
         } else rv.setViewVisibility(R.id.sbw_ring, View.GONE)
@@ -189,7 +189,9 @@ object HomeWidgets {
             rv.setViewVisibility(R.id.sbw_next, View.VISIBLE)
             rv.setInt(R.id.sbw_next_dot, "setColorFilter", course(ctx, next.color))
             rv.setTextViewText(R.id.sbw_next_title, next.title)
-            val sub = listOf(next.course, next.why).filter { it.isNotEmpty() }.joinToString(" · ")
+            // the course and when; only when, if both don't fit (the dot still has the course's colour)
+            val both = listOf(next.course, next.why).filter { it.isNotEmpty() }.joinToString(" · ")
+            val sub = if (next.why.isNotEmpty() && lines(ctx, both, 12f, if (narrow) w - 28 - 13 else w - 32 - 64 - 13) > 1) next.why else both
             hasSub = sub.isNotEmpty()
             rv.setTextViewText(R.id.sbw_next_sub, sub)
             rv.setViewVisibility(R.id.sbw_next_sub_row, if (hasSub) View.VISIBLE else View.GONE)
@@ -198,12 +200,22 @@ object HomeWidgets {
         rv.setTextViewText(R.id.sbw_empty, model.empty)
         rv.setViewVisibility(R.id.sbw_empty, if (model.empty.isEmpty()) View.GONE else View.VISIBLE)
 
-        // Start Focus on it (3 cells wide and 3 rows tall, or more), and the Time Cushion beside it when the page sends it
-        val showFocus = next != null && !narrow && h >= 200
+        // how much is above what follows (dp, at the normal text size)
+        // (a little less room around it when it's 2 rows tall)
+        val pad = if (h < 200) 14 else 16
+        if (!narrow) { val px = Math.round(pad * ctx.resources.displayMetrics.density); rv.setViewPadding(R.id.sbw_root, px, px, px, px) }
+        val top = if (narrow) 28 + 30 + (if (next == null) 22 else 3 + 18 * lines(ctx, next.title, 15f, w - 28) + (if (hasSub) 19 else 0))
+            else 2 * pad + maxOf(54, if (next == null) 22 else 19 + 21 * lines(ctx, next.title, 17f, w - 2 * pad - 64) + (if (hasSub) 22 else 0))
+
+        // Start Focus on it when there's room, and the Time Cushion beside it when the page sends it (2 cells wide: one or the other).
+        // A small widget is Do This Next alone: one more task under it looked like a part of it
+        val small = h < 200
+        val gap = if (small) 8 else 12
+        rv.setViewPadding(R.id.sbw_tools, 0, Math.round(gap * ctx.resources.displayMetrics.density), 0, 0)
+        val showFocus = next != null && h >= top + gap + 32
         rv.setViewVisibility(R.id.sbw_focus, if (showFocus) View.VISIBLE else View.GONE)
         if (showFocus && next != null) rv.setOnClickPendingIntent(R.id.sbw_focus, open(ctx, focusLink(next.id)))
-        // (2 rows tall there's only room for that line or a task, and the task wins)
-        val cu = model.cushion?.takeIf { h >= 200 || model.tasks.isEmpty() }
+        val cu = model.cushion?.takeIf { if (showFocus) !narrow else h >= top + gap + 16 }
         if (cu != null) {
             rv.setViewVisibility(R.id.sbw_cushion, View.VISIBLE)
             rv.setTextViewText(R.id.sbw_cushion_text, cu.text)
@@ -213,7 +225,8 @@ object HomeWidgets {
         rv.setViewVisibility(R.id.sbw_tools, if (showFocus || cu != null) View.VISIBLE else View.GONE)
 
         // Exam Mode: the countdown
-        val exam = model.exam
+        val tools = if (showFocus) gap + 32 else if (cu != null) gap + 16 else 0
+        val exam = model.exam?.takeIf { h >= top + tools + 28 }
         if (exam != null) {
             rv.setViewVisibility(R.id.sbw_exam, View.VISIBLE)
             rv.setTextViewText(R.id.sbw_exam_text, examLine(exam))
@@ -221,17 +234,10 @@ object HomeWidgets {
         } else rv.setViewVisibility(R.id.sbw_exam, View.GONE)
 
         // as many rows as fit (dp, at the normal text size): what's above them, then 32 a row and 18 for "+N more"
-        // (a little less room around it when it's 2 rows tall)
-        val pad = if (h < 200) 14 else 16
-        if (!narrow) { val px = Math.round(pad * ctx.resources.displayMetrics.density); rv.setViewPadding(R.id.sbw_root, px, px, px, px) }
-        val top = if (narrow) 28 + 34 + (if (next == null) 22 else 3 + 18 * lines(ctx, next.title, 15f, w - 28) + (if (hasSub) 19 else 0))
-            else 2 * pad + maxOf(54, if (next == null) 22 else 19 + 21 * lines(ctx, next.title, 17f, w - 2 * pad - 64) + (if (hasSub) 22 else 0))
-        val used = top + (if (showFocus) 44 else if (cu != null) 28 else 0) + (if (exam != null) 28 else 0) + 8
-        val all = model.tasks.size + model.more
-        var fit = ((h - used) / 32).coerceIn(0, 8)
-        var moreFits = fit >= all
-        // room for "+N more" too when there's more than fits; when only the rows fit, the rows win
-        if (fit < all) { val f2 = ((h - used - 18) / 32).coerceIn(0, 8); if (f2 >= 1) { fit = f2; moreFits = true } }
+        // the rest of the day: its heading (not when it's all done: there's no Do This Next to tell it from), then as many 32dp rows as fit
+        val also = next != null
+        val used = top + tools + (if (exam != null) 28 else 0) + (if (also) 29 else 6)
+        val fit = if (small && also) 0 else ((h - used) / 32).coerceIn(0, 8)
         rv.removeAllViews(R.id.sbw_list)
         val shown = model.tasks.take(fit)
         for (t in shown) {
@@ -250,8 +256,9 @@ object HomeWidgets {
             rv.addView(R.id.sbw_list, row)
         }
         val more = (model.tasks.size - shown.size) + model.more
+        rv.setViewVisibility(R.id.sbw_also, if (also && shown.isNotEmpty()) View.VISIBLE else View.GONE)
         rv.setTextViewText(R.id.sbw_more, "+$more more")
-        rv.setViewVisibility(R.id.sbw_more, if (more > 0 && shown.isNotEmpty() && moreFits) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(R.id.sbw_more, if (more > 0) View.VISIBLE else View.GONE)
         return rv
     }
 
