@@ -206,6 +206,10 @@
   // The pieces with a light that breathes around them (98-companion.css .cp-legend): only ones that would give off light themselves,
   // not every piece that moves
   const GLOWS = new Set(["flamecrown", "lavacrown", "orbithalo", "plasmacore", "holotophat", "set-moonsign", "set-neonheart", "set-fairylights", "set-glowsticks", "set-diyaband", "set-fanouspendant", "set-rabbitlantern", "set-fireflyjar", "set-radiantstar"]);
+  // Head pieces that leave the top of the head bare (crowns, tiaras, bands, horns, halos, visors): a companion's head feathers still show with them
+  const OPEN_TOPS = new Set(("crown flowercrown phoenix halo dragonhorns unicorn sunvisor hairbow bunnyears tiara flamecrown orbithalo stormking blackhole lavacrown fairyring cg-suncrown dp-horncirclet at-coralcrown earmuffs headband "
+    + "set-atomband set-batcirclet set-leafcirclet set-icecrown set-synthset set-moontiara set-foxmask set-seraphcirclet set-imphorns set-coralcrown set-tulipband set-sakurasprig set-moonsign set-orbband set-sunsetband set-keyband set-extralives "
+    + "set-clapperband set-sequinfascinator set-heartboppers set-startiara set-twinkleantlers set-dreidelband set-diyaband set-cempacrown set-crescentband set-moonband set-headlamp set-bromeliad set-tropicscrown").split(" "));
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
   // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
   const TINT_NAMES = {"#E5484D": "Red", "#F2994A": "Orange", "#FFD35A": "Yellow", "#4CB782": "Green", "#2FB5C9": "Teal", "#5A95FF": "Blue", "#8E6BE0": "Purple", "#FF7A9C": "Pink", "#8B6A4F": "Brown", "#3A3450": "Charcoal", "#FFFFFF": "White"};
@@ -281,6 +285,8 @@
     const cA = A.cape, capeBack = Array.isArray(cA) && pt(cA) && num(cA[3]) && num(cA[4]) ? (worn.includes("cape") ? `<g class="cp-acc cp-acc-cape"${tintOf("cape") ? ` style="--cp-wear:${tintOf("cape")}"` : ""}>${at([cA[0], cA[1], cA[2]], patd("cape", capeArt(f1(cA[3] / 2 / cA[2]), f1(cA[4] / 2 / cA[2]))))}</g>` : "")
       : capePart(wrapW ? capeArt(collarAt(capeA[2]), drapeW ? f1((drapeW / 2 + 5) / capeA[2]) : 0) : ACC_ART.cape);
     const headWorn = worn.some(id => slotOf(id) === "head");
+    // a crest of head feathers (parts.crest, drawn behind the head) goes under any hat that covers the top of the head, and shows with an open one
+    const crestOff = worn.some(id => slotOf(id) === "head" && !OPEN_TOPS.has(id));
     // where the Gifted Set's hair, veil, earmuffs and facial hair go (98-acc-vip.js): the top of the head and its hat scale,
     // how wide the sides reach (the body at the neck, or a separate head's own width) and how far long hair hangs
     const vipG = (() => { const T = pt(A.top) ? A.top : [60, 24, 1], s = num(T[2]) ? T[2] : 1, hw = 17 * s, e = c.eyes || {}, m = c.mouth || {};
@@ -345,7 +351,7 @@
     const svg = `<svg class="cp-svg" viewBox="0 0 ${VB} ${VB}" overflow="visible" aria-hidden="true" focusable="false" data-e="${o.eyes || "open"}" data-m="${o.mouth || "neutral"}" data-prop="${o.prop || ""}">
       <g class="cp-rig">${capeBack}${vipBack}${neckBack}${g("back")}${g("tail")}${g("wingL")}${g("wingR")}${hasHead ? "" : g("earL") + g("earR")}${g("feet")}
         <g class="cp-bodyg">${g("body")}${c.wearOnHead || overArms ? "" : bodyWear}${g("over")}<g class="cp-prop">${at([hands[0], hands[1], num(hands[2]) ? hands[2] : 1], BOOK)}</g>${g("armL")}${g("armR")}${overArms && !c.wearOnHead ? bodyWear : ""}</g>
-        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${headWear}
+        <g class="cp-headg"${hasHead ? ` style="transform-origin:${c.neck[0]}px ${c.neck[1]}px${headRot}"` : ""}>${hasHead && !swap ? g("earL") + g("earR") : ""}${crestOff ? "" : g("crest")}${g("head")}${face}${c.wearOnHead ? bodyWear : ""}${headWorn && c.hatTop ? "" : g("top")}${headWorn ? "" : g("hat")}${headWear}
           <g class="cp-zs"><text x="${f1((c.eyes.rx || 72) + 14)}" y="${f1((c.eyes.y || 60) - 12)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="11" fill="#8C87A8" stroke="#fff" stroke-width="3" paint-order="stroke">z</text><text x="${f1((c.eyes.rx || 72) + 22)}" y="${f1((c.eyes.y || 60) - 22)}" font-family="Lexend,Arial Rounded MT Bold,Arial,sans-serif" font-weight="800" font-size="8" fill="#8C87A8" stroke="#fff" stroke-width="2.5" paint-order="stroke">z</text></g>
         </g>
       </g></svg>`;

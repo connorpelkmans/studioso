@@ -1,7 +1,6 @@
 // node tests/board-card-foot.e2e.js [screenshot folder]
-// Task Board on a phone: the drag handle ends the title's row, so the lines under the title get the card's full width. A task's
-// "D2L · Assignment · Mon, Nov 23, 7:00 AM" stays on one line at rest, as it does on the copy being dragged (it used to wrap at rest,
-// where a strip down the card's right edge was kept clear for the handle). Dragging by the handle still lifts the card.
+// Task Board on a phone: no drag handle, so a title gets the card's full width; press and hold lifts the card. The copy being carried looks just
+// like the card did (its title used to wrap differently and its corners changed), and the gap it leaves is the card's size, so nothing else moves.
 const path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const FILE = "file://" + path.join(__dirname, "..", "index.html"), SHOTS = process.argv[2] || "";
@@ -25,19 +24,26 @@ const SEED = {v: 2, updated: 1, settings: {capacity: 15}, notes: [], files: [], 
     const lines = s => page.evaluate(s => { const c = document.querySelector(s); if (!c) return null; const f = c.querySelector(".card-foot"), ts = [...f.children].filter(x => x.getClientRects().length).map(x => x.getBoundingClientRect().top).sort((a, b) => a - b), tops = new Set(ts.map(t => Math.round((t - ts[0]) / 12)));   // (a badge can sit a pixel or two off the text)
       const g = c.querySelector(".card-title > .card-grip"), t = c.querySelector(".card-title"); return {lines: tops.size, text: f.innerText.replace(/\s+/g, " ").trim(), grip: g && getComputedStyle(g).display !== "none" ? {inTitle: true, mid: Math.abs((g.getBoundingClientRect().top + g.getBoundingClientRect().height / 2) - (t.getBoundingClientRect().top + t.getBoundingClientRect().height / 2)) < 3} : null}; }, s);
     const rest = await lines(sel);
-    ok(rest.grip && rest.grip.inTitle && rest.grip.mid, "the drag handle ends the title's row, level with it");
+    ok(!(await page.$(".board .card-grip")), "no six dots on the cards");
+    const shape = s => page.evaluate(s => { const c = document.querySelector(s), t = c.querySelector(".card-title > span"), cs = getComputedStyle(c), ts = getComputedStyle(t);
+      // where things sit in the card, whatever its tilt: offsets, not screen positions
+      return {w: c.offsetWidth, h: c.offsetHeight, corners: [cs.borderTopLeftRadius, cs.borderTopRightRadius, cs.borderBottomRightRadius, cs.borderBottomLeftRadius].join(), title: [t.offsetLeft, t.offsetTop, t.offsetWidth, t.offsetHeight].join(), font: ts.fontSize + ts.fontFamily + ts.lineHeight, foot: [...c.querySelectorAll(".card-foot > *")].map(x => x.offsetTop - c.querySelector(".card-foot").offsetTop).join()}; }, s);
+    const colH = () => page.evaluate(() => document.querySelector(".board .col").offsetHeight), restShape = await shape(sel), restCol = await colH();
     ok(rest.lines === 1 && /Nov 23/.test(rest.text), `at rest, the task's details fit on one line ("${rest.text}")`);
     if (SHOTS) await page.locator(sel).screenshot({path: path.join(SHOTS, "card-rest.png")});
-    // drag by the handle
-    const g = await page.locator(sel + " .card-grip").boundingBox(), x = g.x + g.width / 2, y = g.y + g.height / 2;
+    // press and hold, then drag
+    const g = await page.locator(sel).boundingBox(), x = g.x + g.width * 0.7, y = g.y + g.height / 2;
     const cdp = await ctx.newCDPSession(page);
     const touch = (type, px, py) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" ? [] : [{x: px, y: py, id: 1}]});
-    await touch("touchStart", x, y); await page.waitForTimeout(60);
+    await touch("touchStart", x, y); await page.clock.runFor(260); await page.waitForTimeout(260);
     for (let i = 1; i <= 6; i++) { await touch("touchMove", x - i * 6, y + i * 8); await page.waitForTimeout(40); }
     const ghostSel = await page.evaluate(() => { const g = [...document.querySelectorAll(".card")].find(c => c.dataset.id === "t1" && !c.closest(".board")); if (g) g.setAttribute("data-test-ghost", "1"); return !!g; });
-    ok(ghostSel, "dragging by the handle lifts a copy of the card");
+    ok(ghostSel, "pressing and holding lifts a copy of the card");
     const lifted = await lines('[data-test-ghost="1"]');
     ok(lifted && lifted.lines === 1 && lifted.text === rest.text, `the lifted copy shows the same one line ("${lifted && lifted.text}")`);
+    const held = await shape('[data-test-ghost="1"]'); ok(JSON.stringify(held) === JSON.stringify(restShape), "the copy is the card: same size, corners and text in the same places " + JSON.stringify([restShape, held]));
+    ok(await page.evaluate(() => { const m = getComputedStyle(document.querySelector('[data-test-ghost="1"]')).backgroundColor; return !/\/|rgba/.test(m); }), "and it's solid: nothing shows through it");
+    ok(Math.abs(await colH() - restCol) <= 1, "and its column keeps its height: " + restCol + ", " + await colH());
     if (SHOTS) await page.locator('[data-test-ghost="1"]').screenshot({path: path.join(SHOTS, "card-drag.png")});
     await touch("touchEnd"); await page.waitForTimeout(500);
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join(" | ") : ""));

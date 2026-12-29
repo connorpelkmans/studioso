@@ -2875,12 +2875,13 @@
     if (!d.el.isConnected || d.el.getBoundingClientRect().width < 20) { clearTimeout(d.timer); kbDrag = null; return; }
     d.started = true;
     sbHaptic("lift");
-    const r = d.el.getBoundingClientRect(), gh = d.el.cloneNode(true);
+    const r = liftBox(d.el), gh = d.el.cloneNode(true);
     d.dx = d.x - r.left; d.dy = d.y - r.top; d.gl = r.left; d.gt = r.top;
-    gh.className += " kb-ghost"; gh.removeAttribute("data-id"); gh.setAttribute("aria-hidden", "true"); gh.style.width = r.width + "px"; gh.style.minWidth = r.width + "px"; gh.style.boxSizing = "border-box"; gh.style.left = r.left + "px"; gh.style.top = r.top + "px";
+    liftLook(d.el, gh);   // (as on the Task Board: outside its board a copy would lose the board's look)
+    gh.className += " kb-ghost"; gh.removeAttribute("data-id"); gh.setAttribute("aria-hidden", "true"); gh.style.width = r.width + "px"; gh.style.height = r.height + "px"; gh.style.minWidth = r.width + "px"; gh.style.boxSizing = "border-box"; gh.style.left = r.left + "px"; gh.style.top = r.top + "px";
     document.body.appendChild(gh); d.ghost = gh;
     // as on the Task Board: the card leaves a gap where it will land, which moves as it's carried and the other cards make room
-    const ph = document.createElement("li"); ph.className = "kb-ph sm-skip"; ph.setAttribute("aria-hidden", "true"); ph.style.height = r.height + "px";
+    const ph = document.createElement("li"); ph.className = "kb-ph sm-skip"; ph.setAttribute("aria-hidden", "true"); ph.style.height = r.height + "px"; ph.style.marginTop = r.mt; ph.style.marginBottom = r.mb;
     d.el.after(ph); d.el.classList.add("kb-lifted"); d.ph = ph; d.hCol = d.el.closest(".kb-col");
     const kb = d.el.closest(".kb"); if (kb) kb.classList.add("kb-dragging");
     kbTick();
