@@ -314,11 +314,14 @@ let focusSig = "";
 // the menu's Focus button is redrawn in a newly picked language like the rest of the menu
 hook("lang", () => { try { renderPomoBits(); } catch (e) {} });
 // iPhone app: while the timer runs, it shows in the Dynamic Island and on the Lock Screen
-const ISLAND = {sig: "", on: false, ring: false};
+const ISLAND = {sig: "", on: false, ring: false, ready: false};
 function islandSync(){
   if (ISLAND.hold) return;
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (!FA) return;
+  // presses on the card not heard of yet (the app may have been opened by one) come first: sent now, the timer as it was before a Pause
+  // would set the card running again. pomoDue sends it once they're in
+  if (typeof FA.take === "function" && (pomoTaking || !ISLAND.ready)) return;
   const active = pomo.running || pomo.left > 0;
   if (!active) { if (ISLAND.sig) { ISLAND.sig = ""; FA.end(); } islandOn(false); return; }
   const t = pomo.taskId && state.tasks[pomo.taskId];
@@ -352,7 +355,7 @@ function pomoTakeLock(){
   if (!FA || typeof FA.take !== "function") return Promise.resolve();
   return FA.take().then(list => {
     if (!list.length) return;
-    ISLAND.hold = true;
+    ISLAND.hold = true; ISLAND.sig = "?";   // the card has changed since it was last sent
     try {
       // the card's exact result when it says it (left in seconds when paused, end in ms when running), so both show the same
       list.forEach(({a, t, left, end, task, mins, done}) => {
@@ -535,12 +538,19 @@ function renderPomo(){
   if (keep) { const k = d.querySelector(keep); if (k) k.focus(); }
 }
 // The timer's end is only acted on after any Lock Screen presses are in (a pause there may mean it hasn't ended)
-let pomoTaking = null;
+let pomoTaking = null, pomoAgain = false;
 function pomoDue(then){
-  if (pomoTaking) return;
+  // pressed while the last presses are being fetched: looked at again after, or it would be missed
+  if (pomoTaking) { pomoAgain = true; return; }
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (!FA || typeof FA.take !== "function") { then(); return; }
-  pomoTaking = pomoTakeLock().then(() => { pomoTaking = null; then(); }, () => { pomoTaking = null; then(); });
+  const done = () => {
+    pomoTaking = null;
+    if (pomoAgain) { pomoAgain = false; pomoDue(then); return; }
+    ISLAND.ready = true;
+    try { then(); } finally { try { islandSync(); } catch (e) {} }
+  };
+  pomoTaking = pomoTakeLock().then(done, done);
 }
 setInterval(() => { if (pomo.running) { if (Date.now() >= pomo.endAt) pomoDue(pomoLate); else pomoUI(false); } }, 500);
 // Another tab or window changed the timer: show the same

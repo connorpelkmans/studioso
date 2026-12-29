@@ -85,6 +85,9 @@ public enum SBFocusLive {
     public static let queueKey = "sbFocusActions"
     public static let changed = Notification.Name("sbFocusAction")
 
+    // presses the app's timer hasn't heard of yet
+    public static var waiting: Bool { !(UserDefaults.standard.array(forKey: queueKey) ?? []).isEmpty }
+
     // hands an action to the app's timer
     public static func queue(_ entry: [String: Any]) async {
         let d = UserDefaults.standard
@@ -174,11 +177,18 @@ public struct StudyboardFocusPlayPause: SetValueIntent, LiveActivityIntent {
     public static let title: LocalizedStringResource = "Play or Pause Focus Timer"
     public static let isDiscoverable: Bool = false
     @Parameter(title: "Running") public var value: Bool
-    public init() { value = false }
+    // what the button said when it was pressed. The same press can arrive twice or late (from the card in a Mac's menu bar, say):
+    // "the other way round from now" then undid the pause, while "pause" on a paused timer does nothing
+    @Parameter(title: "Action", default: "") public var action: String
+    public init() { value = false; action = "" }
+    public init(action: String) { value = false; self.action = action }
     public func perform() async throws -> some IntentResult {
-        // decided from the card's own state (paused: play; running: pause), whatever value the switch passes
-        let paused = (Activity<StudyboardFocusAttributes>.activities.first?.content.state.pausedLeft ?? 0) > 0
-        await StudyboardFocusControl.apply(paused ? "play" : "pause")
+        if action == "pause" || action == "play" {
+            await StudyboardFocusControl.apply(action)
+        } else {   // a card drawn before the button said which
+            let paused = (Activity<StudyboardFocusAttributes>.activities.first?.content.state.pausedLeft ?? 0) > 0
+            await StudyboardFocusControl.apply(paused ? "play" : "pause")
+        }
         return .result()
     }
 }

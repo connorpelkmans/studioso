@@ -697,6 +697,40 @@ document.addEventListener("wheel", e => {
   if (next === el.scrollLeft) return;
   el.scrollLeft = next; e.preventDefault();
 }, {passive: false});
+// A mouse has no sideways wheel: over the timeline's dates it moves the timeline. Over the task names it scrolls the page, as it does once
+// the timeline is at its end and the wheel is turned again. A trackpad already goes both ways, so it is left alone
+(() => {
+  let at = 0, by = "", padAt = -1e9, sc = null, to = 0, raf = 0;   // by: what this turn of the wheel moves ("tl" or "page")
+  const isMouse = e => {
+    const lines = e.deltaMode === 1, now = performance.now();   // (Firefox says lines for a mouse, when it's asked first)
+    if (e.deltaX && !e.shiftKey) { padAt = now; return false; }
+    if (lines || (Math.abs(e.wheelDeltaY) >= 120 && e.wheelDeltaY % 120 === 0)) return true;
+    // a Mac's wheel starts at 4 or more; fingers start slower, and drift sideways sooner or later
+    return now - padAt > 600000 && Math.abs(e.deltaY) >= 4;
+  };
+  const step = () => {
+    raf = 0; if (!sc || !sc.isConnected) return;
+    const d = to - sc.scrollLeft, was = sc.scrollLeft;
+    sc.scrollLeft = Math.abs(d) < 2 ? to : was + (Math.abs(d * .28) < 1 ? Math.sign(d) : d * .28);
+    if (Math.abs(to - sc.scrollLeft) >= 1 && sc.scrollLeft !== was) raf = requestAnimationFrame(step);
+  };
+  document.addEventListener("wheel", e => {
+    const now = performance.now(), fresh = now - at > 250; at = now;
+    const mouse = isMouse(e);
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !e.deltaY) { by = "page"; return; }
+    const track = e.target && e.target.closest ? e.target.closest(".tl-scroll .tl-track, .tl-scroll .tl-bg") : null, box = track && track.closest(".tl-scroll");
+    if (fresh) {
+      const max = box ? box.scrollWidth - box.clientWidth : 0;
+      by = mouse && box && (e.deltaY > 0 ? box.scrollLeft < max - 1 : box.scrollLeft > 1) ? "tl" : "page";
+      if (by === "tl" && (sc !== box || !raf)) { sc = box; to = box.scrollLeft; }
+    }
+    if (by !== "tl" || !sc || !sc.isConnected) return;
+    e.preventDefault();
+    to = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, to + e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? sc.clientWidth : 1)));
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) sc.scrollLeft = to; else if (!raf) raf = requestAnimationFrame(step);
+  }, {passive: false});
+  document.addEventListener("pointerdown", () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } }, true);
+})();
 // Timeline course rows fade from where the track comes out from under the sticky name column
 function tlBandSync(sc){
   if (!sc || !sc.classList || !sc.classList.contains("tl-scroll")) return;
