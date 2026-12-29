@@ -524,6 +524,13 @@ function rvFit(root){
 })();
 /* Your own order for decks and quizzes: drag a tile (from anywhere on it; on touch, press and hold), or press Alt + Left or Right Arrow */
 const RV_TILE = ".rv-grid > .rv-card[data-rv], [data-rv-kind] > [data-rv]", RV_HOW = "Drag to reorder, or press Alt + Left or Right Arrow";
+/* What a press on a Review card is for: the button it's on, or, anywhere else on the card (the "7 due" line, the progress bar, the gaps), the
+   card's cover, which opens it. Those parts used to do nothing, so a press that missed the name or the cover seemed to be ignored */
+function rvPart(target){
+  const tile = target && target.closest && target.closest(RV_TILE); if (!tile || target.closest("input, select, textarea, label, a[href], summary, [contenteditable]")) return null;
+  const el = target.closest("[data-act], button"); return el && tile.contains(el) ? el : tile.querySelector(".rv-peek, .cm-peekb, .wsr-peekb");
+}
+const RV_HOLD = 500;  // how long a finger rests on a card to pick it up (at 350 an unhurried tap picked it up instead of opening it)
 // The decks in the order the list shows them: yours once you've moved one, else the exam's course first
 function decksShown(){ const ds = deckListArr(); return window.SBEXAM && !ds.some(hasOrd) ? SBEXAM.sortDecks(ds) : ds; }
 // Saves the order of the tiles shown; ones a course filter or search hides keep their places among the rest
@@ -577,7 +584,7 @@ document.addEventListener("pointerdown", e => {
   if (ui.tab !== "flashcards" && !el.parentNode.dataset.rvKind) return;
   if (el.parentNode.dataset.rvKind && e.target.closest("input, select, textarea, a[href], [contenteditable]")) return;
   rvDrag = {el, grid: el.parentNode, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== "mouse", started: false};
-  if (rvDrag.touch) { const was = rvDrag; holdTimer(was, 350, () => { if (rvDrag === was && !was.started) rvStart(); }); }
+  if (rvDrag.touch) { const was = rvDrag; holdTimer(was, RV_HOLD, () => { if (rvDrag === was && !was.started) rvStart(); }); }
 });
 document.addEventListener("pointermove", e => {
   if (!rvDrag || e.pointerId !== rvDrag.pid) return;
@@ -605,19 +612,18 @@ document.addEventListener("scroll", e => { if (e.target === document) rvScrollAt
 document.addEventListener("touchstart", e => {
   rvTap = null;
   const t = e.touches[0], tile = e.target.closest && e.target.closest(RV_TILE);
-  if (!tile || e.touches.length !== 1 || e.defaultPrevented || performance.now() - rvScrollAt < 120 || e.target.closest("input, select, textarea, label, a[href], summary, [contenteditable]")) return;
-  const el = e.target.closest("[data-act], button"); if (!el || !tile.contains(el) || el.disabled) return;
-  const tap = rvTap = {el, x: t.clientX, y: t.clientY, at: e.timeStamp, key: tile.dataset.rv, act: el.dataset.act, id: el.dataset.id};
+  if (!tile || e.touches.length !== 1 || e.defaultPrevented || performance.now() - rvScrollAt < 120) return;
+  const el = rvPart(e.target); if (!el || el.disabled) return;
+  const tap = rvTap = {el, x: t.clientX, y: t.clientY, at: e.timeStamp, key: tile.dataset.rv, act: el.dataset.act, id: el.dataset.id, top: window.scrollY};
   // (heard on the part that was touched: a redraw while the finger is down takes it off the page, and its lift no longer reaches the document)
   e.target.addEventListener("touchend", ev => {
     if (rvTap !== tap) return; rvTap = null;
     const p = ev.changedTouches[0];
-    if (!ev.cancelable || ev.defaultPrevented || (rvDrag && rvDrag.started) || rvScrollAt > tap.t0 || ev.timeStamp - tap.at > 350 || !p || Math.hypot(p.clientX - tap.x, p.clientY - tap.y) > 10) return;
+    if (!ev.cancelable || ev.defaultPrevented || (rvDrag && rvDrag.started) || Math.abs(window.scrollY - tap.top) > 4 || ev.timeStamp - tap.at > RV_HOLD + 100 || !p || Math.hypot(p.clientX - tap.x, p.clientY - tap.y) > 10) return;
     const now = tap.el.isConnected ? tap.el : [...document.querySelectorAll(`[data-rv="${CSS.escape(tap.key)}"] [data-act]`)].find(b => b.dataset.act === tap.act && b.dataset.id === tap.id);
     if (!now || now.disabled) return;
     ev.preventDefault(); now.click();
   }, {once: true, passive: false});
-  tap.t0 = performance.now();
 }, {passive: true});
 document.addEventListener("touchmove", e => { const t = e.touches[0]; if (rvTap && (!t || e.touches.length > 1 || Math.hypot(t.clientX - rvTap.x, t.clientY - rvTap.y) > 10)) rvTap = null; }, {passive: true});
 document.addEventListener("touchcancel", () => { rvTap = null; });

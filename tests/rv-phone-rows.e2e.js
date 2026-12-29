@@ -61,12 +61,29 @@ const ACTS = {qz: ["qz-share", "qz-archive"], cm: ["cm-ren", "cm-del"], pr: ["pr
           const l = Math.min(...R.map(r => r.left)) - k.left, r = k.right - Math.max(...R.map(r => r.right)), t = Math.min(...R.map(r => r.top)) - k.top, b = k.bottom - Math.max(...R.map(r => r.bottom)); return {l, r, t, b, stamp: card.querySelector(".rv-stamp").getClientRects().length}; }), sel);
         ok(c.length && c.every(x => Math.min(x.l, x.r, x.t, x.b) > 3 && Math.abs(x.l - x.r) <= 2 && Math.abs(x.t - x.b) <= 2 && !x.stamp), `${width}px ${v}: the icon is whole and centered in its box, with no stamp: ` + JSON.stringify(c.map(x => [x.l, x.r, x.t, x.b].map(Math.round).join("/"))));
       }
+      // a map's cover is a small map drawn whole: nothing in it is cut off by its box
+      if (v === "maps") ok(await p.evaluate(sel => [...document.querySelectorAll(sel)].every(card => { const k = card.querySelector(".cm-peekb").getBoundingClientRect(), R = [...card.querySelectorAll(".cm-mini rect")].map(e => e.getBoundingClientRect());
+        return R.length >= 4 && R.every(r => r.width > 5 && r.left > k.left + 3 && r.right < k.right - 3 && r.top > k.top + 3 && r.bottom < k.bottom - 3) && !card.querySelector(".cm-peek").getClientRects().length; }), sel), `${width}px maps: the little map is whole`);
+      if (process.env.SHOT && v === "maps") await p.screenshot({path: process.env.SHOT + width + ".png"});
+      // wherever a finger lands on the row, off its buttons, the row opens
+      if (width === 390) {
+        await p.evaluate(() => { if (window.__tapLog) return; window.__tapLog = []; window.addEventListener("click", e => { const a = e.target.closest && e.target.closest("[data-act]"); window.__tapLog.push(a ? a.dataset.act : "nothing"); if (a) { e.stopImmediatePropagation(); e.preventDefault(); } }, true); });
+        const spots = await p.evaluate(sel => { const c = document.querySelector(sel); c.scrollIntoView({block: "center"}); const r = c.getBoundingClientRect(), out = [], near = [...c.querySelectorAll("button:not(.rv-peek):not(.cm-peekb):not(.wsr-peekb)")].map(b => b.getBoundingClientRect()).filter(b => b.width); for (let y = 6; y < r.height - 4; y += 14) for (let x = 6; x < r.width - 4; x += 30) { const t = document.elementFromPoint(r.left + x, r.top + y), b = t && t.closest("button"); if (near.some(b => r.left + x > b.left - 24 && r.left + x < b.right + 24 && r.top + y > b.top - 24 && r.top + y < b.bottom + 24)) continue;  /* a finger that close to a button means the button */ if (t && c.contains(t) && (!b || b.matches(".rv-peek, .cm-peekb, .wsr-peekb"))) out.push([r.left + x, r.top + y]); } return out; }, sel);
+        await p.waitForTimeout(200); const bad = [];
+        for (const s of spots) { await p.evaluate(() => { window.__tapLog.length = 0; }); await p.touchscreen.tap(s[0], s[1]); const got = await p.evaluate(() => window.__tapLog.join()); if (!["qz-open", "cm-open", "pr-open", "ws-open"].includes(got)) bad.push(s.map(Math.round).join("/") + "=" + got); }
+        ok(spots.length > 20 && !bad.length, `${v}: one tap anywhere on the row opens it (${spots.length} spots) ` + bad.slice(0, 6).join(" "));
+        await p.evaluate(() => { window.__tapLog = null; }); await p.reload(); await p.waitForFunction(() => window.__sbSync && window.SBCMAP && window.SBPRESENT); await p.waitForTimeout(400); await p.view(v);
+      }
       if (menu) {
         await p.locator(sel + " .rv-dots").first().click(); await p.waitForTimeout(200);
         ok((await p.locator(".feel-menu [role=menuitem]").allInnerTexts()).join() === menu, `${width}px ${v}: … offers ${menu}`);
         await p.keyboard.press("Escape"); await p.waitForTimeout(200);
       }
     }
+    // the red counts on the bottom tabs are one size and sit at the same height
+    const bd = await p.evaluate(() => { const out = []; for (const [t, c, n] of [["flashcards", "fc-navdue", "46"], ["courses", "fc-navdue", "3"], ["groups", "grp-dot", "1"]]) { const b = document.querySelector(`nav.tabs [data-tab="${t}"]`); if (!b) continue; b.querySelectorAll(".fc-navdue, .grp-dot").forEach(x => x.remove()); const d = document.createElement("span"); d.className = c; d.textContent = n; b.append(d); const r = d.getBoundingClientRect(); out.push({t, w: r.width, h: r.height, top: r.top, f: getComputedStyle(d).fontSize}); } return out; });
+    ok(bd.length === 3 && bd.every(x => Math.abs(x.h - bd[1].h) < 1.6 && x.f === bd[1].f && Math.abs(x.top - bd[1].top) < 2) && Math.abs(bd[1].w - bd[2].w) < 1.6, `${width}px: the tabs' red counts are one size: ` + JSON.stringify(bd));
+    if (process.env.SHOT) await p.screenshot({path: process.env.SHOT + "nav" + width + ".png"});
     if (width === 390) {
       // the menu presses the card's own buttons, and a tap on the name opens the card
       await p.view("quizzes");

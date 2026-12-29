@@ -26,7 +26,7 @@ const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], 
       const at = async sel => { await page.evaluate(s => document.querySelector(s).scrollIntoView({block: "center"}), sel); await page.waitForTimeout(250); return page.evaluate(s => { const r = document.querySelector(s).getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; }, sel); };
       const tap = async sel => { const p = await at(sel); await touch("touchStart", [p]); await page.waitForTimeout(60); await touch("touchEnd", []); await page.waitForTimeout(450); };
       const acts = () => page.evaluate(() => window.__acts.join(",")), title = () => page.evaluate(() => { const h = document.querySelector("#view .deck-head"); return h ? h.textContent : ""; });
-      for (const [sel, what] of [['[data-rv="d0"] .rv-peek', "the first deck's picture"], ['[data-rv="d0"] .rv-nm', "the first deck's name"], ['[data-rv="d2"] .rv-nm', "another deck's name"]]) {
+      for (const [sel, what] of [['[data-rv="d0"] .rv-peek', "the first deck's picture"], ['[data-rv="d0"] .rv-nm', "the first deck's name"], ['[data-rv="d2"] .rv-nm', "another deck's name"], ['[data-rv="d0"] .rv-sub', "the first deck's due line"], ['[data-rv="d0"] .rv-known', "its progress bar"]]) {
         await list("cards"); await tap(sel); const a = await acts(); ok(/Deck/.test(await title()) && a === "fc-open", `one tap on ${what} opens it, once${how}: ${a}`);
       }
       await list("cards"); await tap('[data-rv="d1"] .rv-dots'); ok(await page.evaluate(() => !!document.querySelector(".feel-menu")) && await acts() === "rv-more", "the ... menu opens" + how);
@@ -34,6 +34,7 @@ const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], 
       await page.reload(); await page.waitForTimeout(1300);
       await list("quizzes"); await tap(".rv-quiz .rv-nm"); ok(await acts() === "qz-open" && !await page.evaluate(() => document.querySelector(".rv-quiz")), "one tap on a quiz opens it" + how);
       await page.reload(); await page.waitForTimeout(1300);
+      await list("cards"); let sp = await at('[data-rv="d0"] .rv-nm'); await touch("touchStart", [sp]); await page.waitForTimeout(400); await touch("touchEnd", []); await page.waitForTimeout(400); ok(/Deck/.test(await title()), "an unhurried tap (0.4 s) opens it too" + how);
       // a redraw while the finger is down
       await list("cards"); let p = await at('[data-rv="d1"] .rv-nm'); await touch("touchStart", [p]); await page.evaluate(() => { const g = document.querySelector(".rv-grid"); g.replaceWith(g.cloneNode(true)); }); await touch("touchEnd", []); await page.waitForTimeout(400); ok(/Deck/.test(await title()), "a tap still opens the deck when the page is redrawn under it");
       // not taps

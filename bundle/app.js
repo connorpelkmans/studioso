@@ -27175,6 +27175,13 @@ function rvFit(root){
 })();
 /* Your own order for decks and quizzes: drag a tile (from anywhere on it; on touch, press and hold), or press Alt + Left or Right Arrow */
 const RV_TILE = ".rv-grid > .rv-card[data-rv], [data-rv-kind] > [data-rv]", RV_HOW = "Drag to reorder, or press Alt + Left or Right Arrow";
+/* What a press on a Review card is for: the button it's on, or, anywhere else on the card (the "7 due" line, the progress bar, the gaps), the
+   card's cover, which opens it. Those parts used to do nothing, so a press that missed the name or the cover seemed to be ignored */
+function rvPart(target){
+  const tile = target && target.closest && target.closest(RV_TILE); if (!tile || target.closest("input, select, textarea, label, a[href], summary, [contenteditable]")) return null;
+  const el = target.closest("[data-act], button"); return el && tile.contains(el) ? el : tile.querySelector(".rv-peek, .cm-peekb, .wsr-peekb");
+}
+const RV_HOLD = 500;  // how long a finger rests on a card to pick it up (at 350 an unhurried tap picked it up instead of opening it)
 // The decks in the order the list shows them: yours once you've moved one, else the exam's course first
 function decksShown(){ const ds = deckListArr(); return window.SBEXAM && !ds.some(hasOrd) ? SBEXAM.sortDecks(ds) : ds; }
 // Saves the order of the tiles shown; ones a course filter or search hides keep their places among the rest
@@ -27228,7 +27235,7 @@ document.addEventListener("pointerdown", e => {
   if (ui.tab !== "flashcards" && !el.parentNode.dataset.rvKind) return;
   if (el.parentNode.dataset.rvKind && e.target.closest("input, select, textarea, a[href], [contenteditable]")) return;
   rvDrag = {el, grid: el.parentNode, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, pid: e.pointerId, touch: e.pointerType !== "mouse", started: false};
-  if (rvDrag.touch) { const was = rvDrag; holdTimer(was, 350, () => { if (rvDrag === was && !was.started) rvStart(); }); }
+  if (rvDrag.touch) { const was = rvDrag; holdTimer(was, RV_HOLD, () => { if (rvDrag === was && !was.started) rvStart(); }); }
 });
 document.addEventListener("pointermove", e => {
   if (!rvDrag || e.pointerId !== rvDrag.pid) return;
@@ -27256,19 +27263,18 @@ document.addEventListener("scroll", e => { if (e.target === document) rvScrollAt
 document.addEventListener("touchstart", e => {
   rvTap = null;
   const t = e.touches[0], tile = e.target.closest && e.target.closest(RV_TILE);
-  if (!tile || e.touches.length !== 1 || e.defaultPrevented || performance.now() - rvScrollAt < 120 || e.target.closest("input, select, textarea, label, a[href], summary, [contenteditable]")) return;
-  const el = e.target.closest("[data-act], button"); if (!el || !tile.contains(el) || el.disabled) return;
-  const tap = rvTap = {el, x: t.clientX, y: t.clientY, at: e.timeStamp, key: tile.dataset.rv, act: el.dataset.act, id: el.dataset.id};
+  if (!tile || e.touches.length !== 1 || e.defaultPrevented || performance.now() - rvScrollAt < 120) return;
+  const el = rvPart(e.target); if (!el || el.disabled) return;
+  const tap = rvTap = {el, x: t.clientX, y: t.clientY, at: e.timeStamp, key: tile.dataset.rv, act: el.dataset.act, id: el.dataset.id, top: window.scrollY};
   // (heard on the part that was touched: a redraw while the finger is down takes it off the page, and its lift no longer reaches the document)
   e.target.addEventListener("touchend", ev => {
     if (rvTap !== tap) return; rvTap = null;
     const p = ev.changedTouches[0];
-    if (!ev.cancelable || ev.defaultPrevented || (rvDrag && rvDrag.started) || rvScrollAt > tap.t0 || ev.timeStamp - tap.at > 350 || !p || Math.hypot(p.clientX - tap.x, p.clientY - tap.y) > 10) return;
+    if (!ev.cancelable || ev.defaultPrevented || (rvDrag && rvDrag.started) || Math.abs(window.scrollY - tap.top) > 4 || ev.timeStamp - tap.at > RV_HOLD + 100 || !p || Math.hypot(p.clientX - tap.x, p.clientY - tap.y) > 10) return;
     const now = tap.el.isConnected ? tap.el : [...document.querySelectorAll(`[data-rv="${CSS.escape(tap.key)}"] [data-act]`)].find(b => b.dataset.act === tap.act && b.dataset.id === tap.id);
     if (!now || now.disabled) return;
     ev.preventDefault(); now.click();
   }, {once: true, passive: false});
-  tap.t0 = performance.now();
 }, {passive: true});
 document.addEventListener("touchmove", e => { const t = e.touches[0]; if (rvTap && (!t || e.touches.length > 1 || Math.hypot(t.clientX - rvTap.x, t.clientY - rvTap.y) > 10)) rvTap = null; }, {passive: true});
 document.addEventListener("touchcancel", () => { rvTap = null; });
@@ -32669,6 +32675,8 @@ let noteDownIn = 0, noteWasTyping = false;
 document.addEventListener("click", e => {
   const downIn = noteDownIn && Date.now() - noteDownIn < 1500; noteDownIn = 0;
   if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  // a click on a Review card's own space, not on one of its buttons, opens the card
+  if (!e.defaultPrevented && !e.target.closest("[data-act], button")) { const part = rvPart(e.target); if (part) { part.click(); return; } }
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     if (tab.dataset.tab === "flashcards" && ui.tab === "flashcards") { ui.fc = null; ui.deckId = null; }
@@ -148763,6 +148771,13 @@ function countsOf(x){ const p = mapPeek(x); return p ? {items: p.items, links: p
 // central idea's name is shown at, so the ideas keep their size and distance next to it
 const CARD_W = 600, CARD_H = 300, CARD_K = 0.9;
 const peekName = (label, x, y) => `<span class="cm-pkname" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><span class="cm-ctitle">${esc(label)}</span></span>`;
+// A phone row's cover is far smaller than a card, and the map cropped to it left its boxes cut off at every side: there it's a small map drawn whole,
+// with as many ideas as fit (up to 5) in their own colours
+const MINI_AT = [[18, 13], [57, 19], [11, 52], [56, 64], [27, 70]];
+function peekMini(p){
+  const ok = c => /^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : "", ns = p ? p.g.nodes.filter(n => !n.root) : [], at = MINI_AT.slice(0, Math.max(3, Math.min(5, ns.length)));
+  return `<svg class="cm-mini" viewBox="0 0 76 80" aria-hidden="true">${at.map(([x, y]) => `<line x1="38" y1="40" x2="${x}" y2="${y}"/>`).join("")}${at.map(([x, y], i) => { const c = ns[i] && (ok(ns[i].stroke) || ok(ns[i].color)); return `<rect x="${x - 9}" y="${y - 5}" width="18" height="10" rx="5"${c ? ` style="stroke:${c}"` : ""}/>`; }).join("")}<rect class="cm-mini-r" x="24" y="33" width="28" height="14" rx="7"/></svg>`;
+}
 function peekSvg(p, col, opt){
   const pkLab = opt && opt.label;
   if (pkLab && (!p || p.g.nodes.length < 2)) return `<svg class="cm-peek" viewBox="-160 -70 320 140" aria-hidden="true"><g class="pk-e"><line x1="0" y1="0" x2="-95" y2="-38"/><line x1="0" y1="0" x2="100" y2="-30"/><line x1="0" y1="0" x2="20" y2="48"/></g><g class="pk-n pk-ghost"><rect x="-130" y="-52" width="70" height="26" rx="13"/><rect x="66" y="-44" width="70" height="26" rx="13"/><rect x="-15" y="36" width="70" height="26" rx="13"/></g></svg>` + peekName(pkLab, 50, 50);
@@ -148829,7 +148844,7 @@ function listHtml(){
     const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"}` : "", n ? `${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).map(t => `<span class="cm-mpart">${esc(t)}</span>`).join(" · ");
     const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 17}" height="${w || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     return `${head}<article class="cm-mapcard" data-rv="${esc(rvKey(x))}" style="--c:${esc(colorOf(x.cid))}">
-      <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
+      <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}${peekMini(pk)}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
       <div class="cm-cfoot cm-cfoot-bar">${rvLine(open, esc(cl(x)), x.exam ? "Exam" : x.rec && x.rec.g ? "Group" : "", esc(x.name))}${x.exam ? "" : rvDots(esc(x.name))}
       <div class="cm-crow"><span class="mini cm-csub">${meta}</span>
       <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" data-menu="Edit" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" data-menu="Delete" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
@@ -149376,6 +149391,7 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-cfoot-bar{justify-content:flex-end;padding:10px 10px 10px 14px}
 /* the map's name on its central idea: always big enough to read, however large the map */
 .cm-peekb{overflow:hidden}
+.cm-mini{display:none}
 .cm-peek.pk-fixed{inset:auto;left:50%;top:50%;width:600px;height:300px;translate:-50% -50%}
 /* the name and the map sit a little below the middle, so they look centred under the course chip */
 .cm-mapcard .cm-peek,.cm-mapcard .cm-pkname{margin-top:10px}

@@ -4128,7 +4128,7 @@ body.sb-wv .wrap{max-width:460px;padding:max(12px,env(safe-area-inset-top,0px)) 
 nav.tabs .in .nav-groups{display:none}
 @media (min-width:980px){nav.tabs .in .nav-groups{display:flex}}
 nav.tabs .nav-groups{position:relative}
-.nav-groups .grp-dot{position:absolute;top:5px;right:12px;min-width:18px;height:18px;border-radius:9px;background:var(--late);color:#fff;font:700 .66rem/18px var(--display);text-align:center;padding:0 4px}
+.nav-groups .grp-dot{position:absolute;top:5px;right:12px;box-sizing:border-box;min-width:17px;height:17px;border-radius:999px;background:var(--late);color:#fff;font:700 .62rem/17px var(--display);text-align:center;padding:0 5px}
 
 .grp-intro{margin:6px 0 0;color:var(--muted);font-size:.95rem}
 .grp-err{display:flex;align-items:center;flex-wrap:wrap;gap:8px 12px;margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid color-mix(in srgb,var(--late) 45%,var(--line));background:color-mix(in srgb,var(--late) 8%,var(--surface));color:var(--ink);font-size:.92rem}
@@ -10544,7 +10544,7 @@ html.sb-apple .cc-custom input[type=color]{pointer-events:auto;z-index:2;cursor:
   #view > .bview-row:has(> .pg-tabs) > .board-ctl{position:absolute;inset-inline-end:0;bottom:0;margin:0;display:flex;align-items:center;gap:8px}
 }
 /* Review's due count grows leftwards, clear of the companion's seat next to it */
-@media (max-width:639px){nav.tabs .in [data-tab="flashcards"] .fc-navdue,nav.tabs .in [data-tab="courses"] .fc-navdue{left:auto;right:calc(50% - 14px);margin-left:0;top:2px;z-index:2;min-width:14px;height:14px;font:700 .54rem/14px var(--display);padding:0 3px}}
+@media (max-width:639px){nav.tabs .in [data-tab="flashcards"] .fc-navdue,nav.tabs .in [data-tab="courses"] .fc-navdue,nav.tabs .in [data-tab="groups"] .grp-dot:not(._){box-sizing:border-box;border-radius:999px;letter-spacing:-.01em;font-variant-numeric:tabular-nums;margin-right:0;left:auto;right:calc(50% - 14px);margin-left:0;top:2px;z-index:2;min-width:14px;height:14px;font:700 .54rem/14px var(--display);padding:0 3px}}
 /* Wide sheets are bottom sheets on phones too, full width like the rest */
 @media (max-width:639px){dialog:is(:has(.sheet.shop),:has(.sheet.mt-sheet),:has(.plan-sheet),:has(.sheet.ob),:has(.ph-sheet)){width:100%}}
 /* Courses: the school site button on the left, Insights and the bin on the right */
@@ -16274,13 +16274,12 @@ svg.dep-key{flex:none;width:32px;height:12px;background:none;opacity:1;overflow:
   .rv-quiz .rv-opt{gap:4px;font-size:0}
   .rv-quiz .rv-opt i{width:7px;height:7px}
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
-  /* a map: more of its shape, without the words */
-  .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
-  .cm-mapcard[data-rv] .cm-peek line,.cm-mapcard[data-rv] .cm-peek path{vector-effect:non-scaling-stroke}
-  .cm-mapcard[data-rv] .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
-  .cm-mapcard[data-rv] .cm-peek text{display:none}
-  .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
-  .cm-mapcard[data-rv] .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
+  /* a map: a small one drawn whole (99-concept-map.js peekMini), not the card's picture cropped */
+  .cm-mapcard[data-rv] .cm-peekb > :is(.cm-peek,.cm-pkname){display:none}
+  .cm-mapcard[data-rv] .cm-mini{display:block;position:absolute;left:50%;top:50%;width:76px;height:80px;translate:-50% -50%}
+  .cm-mini line{stroke:color-mix(in srgb,var(--c) 55%,var(--ink));stroke-opacity:.45;stroke-width:1.4}
+  .cm-mini rect{fill:var(--surface);stroke:color-mix(in srgb,var(--c) 60%,var(--ink));stroke-width:1.3}
+  .cm-mini .cm-mini-r{fill:var(--c);stroke:none}
   /* a presentation: its screen */
   .rv-pres[data-rv] .pr-scr{position:relative;inset:auto;margin:0;width:62px}
   .rv-pres[data-rv] .pr-rod{height:5px}
