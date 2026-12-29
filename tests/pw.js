@@ -32,4 +32,17 @@ if (!executablePath && process.env.PW_HEADLESS_SHELL !== "1") {
   playwright.chromium.launch = o => launch(full(o));
   playwright.chromium.launchPersistentContext = (dir, o) => persistent(dir, full(o));
 }
+// Tests never reach the live Supabase project: made-up sign-ins filled its Realtime log with "Failed to validate JWT signature", and pages opened
+// here were counted in its stats. Its address isn't found in a test's browser (web sockets and service workers included); what a test answers
+// itself with route() still works, as that happens before the address is looked up. SB_LIVE=1 lets the calls through.
+const LIVE = "pivcmrqcjseycjkbocmc.supabase.co";
+if (process.env.SB_LIVE !== "1") {
+  // (behind a proxy the proxy would look the address up, so this one skips it)
+  for (const k of ["NO_PROXY", "no_proxy"]) { const v = process.env[k] || ""; if (!v.split(",").includes(LIVE)) process.env[k] = v ? v + "," + LIVE : LIVE; }
+  const launch = playwright.chromium.launch.bind(playwright.chromium);
+  const persistent = playwright.chromium.launchPersistentContext.bind(playwright.chromium);
+  const cut = (o = {}) => Object.assign({}, o, {args: (o.args || []).concat(`--host-resolver-rules=MAP ${LIVE} ~NOTFOUND`)});
+  playwright.chromium.launch = o => launch(cut(o));
+  playwright.chromium.launchPersistentContext = (dir, o) => persistent(dir, cut(o));
+}
 module.exports = {playwright, chromium: playwright.chromium, executablePath};
