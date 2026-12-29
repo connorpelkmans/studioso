@@ -32,7 +32,7 @@ var SBINK = null;
   /* Colours, widths, tools */
   const PEN = [["ink", "Black", "#1F2328"], ["blue", "Blue", "#2457C5"], ["red", "Red", "#D0342C"], ["green", "Green", "#1E8A4C"], ["accent", "Theme Color", ""], ["orange", "Orange", "#D46A12"]];
   const HLC = [["yellow", "Yellow", "#FFD84D"], ["green", "Green", "#7DDB8A"], ["blue", "Blue", "#7CC4FF"], ["pink", "Pink", "#FF9EC4"]];
-  const WID = {pen: [20, 35, 65], hl: [120, 200, 320]};
+  const WID = {pen: [12, 35, 100], hl: [80, 200, 450]};
   const WNAME = ["Fine", "Medium", "Thick"];
   const AR = 4 / 3;
   const LIM = {file: [4000, 600000], note: [2000, 200000], all: 2.5e6};
@@ -402,7 +402,7 @@ var SBINK = null;
     const tb = (k, name) => `<button type="button" class="icon-btn ink-t" data-act="ink-tool" data-id="${k}" aria-pressed="${tool === k}" aria-label="${name}" title="${name}">${IC[k]}</button>`;
     return `<span class="ink-g" role="group" aria-label="Tool">${tb("pen", "Pen")}${tb("hl", "Highlighter")}${tb("erase", "Eraser")}</span>${SBINK && typeof SBINK.barLead === "function" ? SBINK.barLead() : ""}
       ${tool === "erase" ? `<span class="mini ink-tip">Rub over ink to erase it.</span>` : `<span class="ink-g" role="group" aria-label="Color">${cols.map(([k, name, hex]) => `<button type="button" class="ink-col" data-act="ink-color" data-id="${k}" style="--h:${esc(hex || accent())}" aria-pressed="${cur === k}" aria-label="${name}" title="${name}"></button>`).join("")}</span>
-      <span class="ink-g" role="group" aria-label="Thickness">${[0, 1, 2].map(i => `<button type="button" class="icon-btn ink-w" data-act="ink-width" data-id="${i}" aria-pressed="${wi === i}" aria-label="${WNAME[i]}" title="${WNAME[i]}"><i style="--d:${hl ? 6 + i * 4 : 3 + i * 3}px"></i></button>`).join("")}</span>`}
+      <span class="ink-g" role="group" aria-label="Thickness">${[0, 1, 2].map(i => `<button type="button" class="icon-btn ink-w" data-act="ink-width" data-id="${i}" aria-pressed="${wi === i}" aria-label="${WNAME[i]}" title="${WNAME[i]}"><i style="--d:${(hl ? [5, 11, 20] : [3, 7, 14])[i]}px"></i></button>`).join("")}</span>`}
       <span class="ink-g"><button type="button" class="icon-btn" data-act="ink-undo" aria-label="Undo" title="Undo"${CUR && CUR.undo.length ? "" : " disabled"}>${IC.undo}</button><button type="button" class="icon-btn" data-act="ink-redo" aria-label="Redo" title="Redo"${CUR && CUR.redo.length ? "" : " disabled"}>${IC.redo}</button><button type="button" class="icon-btn" data-act="ink-clear" aria-label="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}" title="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}">${IC.clear}</button></span>
       ${isIPad() ? `<button type="button" class="btn small ink-finger" data-act="ink-finger" aria-pressed="${!!T.finger}" title="Off: your Apple Pencil writes and fingers scroll. On: fingers write too.">${IC.hand}Draw with Finger</button>` : ""}`;
   }

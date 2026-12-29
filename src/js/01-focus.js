@@ -437,7 +437,7 @@ function openPomo(taskId){
   if (taskId !== undefined) { pomoRetask(taskId); if (!pomo.running && pomo.mode !== "focus") { pomo.mode = "focus"; pomo.left = 0; } pomoSave(); }
   const d = $("#pomoDlg");
   renderPomo();
-  if (!d.open) { d.showModal(); const b = d.querySelector(".pomo-ctl .btn.primary"); if (b) b.focus(); }
+  if (!d.open) d.showModal();
 }
 // Today's totals come from the synced stats, so every device shows the same
 function pomoTodayHtml(){

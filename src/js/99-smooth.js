@@ -30,7 +30,7 @@
       }
     } catch (e) {}
   };
-  // As it opens and again a frame later; a button the opener focused on purpose once it was open (the timer's Start) keeps the focus
+  // As it opens and again a frame later; a button the opener focused on purpose once it was open keeps the focus
   // (a typing box still doesn't on a phone)
   const quietOpen = d => {
     quiet(d); const was = document.activeElement;
