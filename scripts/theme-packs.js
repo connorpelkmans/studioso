@@ -104,7 +104,7 @@ function splitLib(text = readRoot(LIB)){
   libCache = {text, st, decl, ids, byName, head: lines.slice(0, a + 1).join("\n")};
   return libCache;
 }
-// The data tables (UIC, PAL, SCENE_EDGES), cut down to the entries a theme reads
+// The data tables (UIC, PAL), cut down to the entries a theme reads
 function tableOnly(s, keep){
   const name = s.decl[0], ctx = {};
   vm.createContext(ctx);
@@ -134,7 +134,7 @@ function sceneBody(id, L = splitLib()){
   const keep = [...themes, "balloons"];
   const parts = [...want].sort((a, b) => a - b).map(i => {
     const s = L.st[i];
-    if (["UIC", "PAL", "SCENE_EDGES"].includes(s.decl[0])) return tableOnly(s, keep);
+    if (s.decl[0] === "UIC" || s.decl[0] === "PAL") return tableOnly(s, keep);
     return s.text;
   });
   return parts.join("\n") + "\nreturn {buildScene: buildScene, buildSceneAt: buildSceneAt, SCENES: SCENES, ENGINES: ENGINES, setAnim: setAnim, setScale: setScale, UIC: UIC};";

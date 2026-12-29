@@ -351,7 +351,7 @@
         let eng, A = m.A, v = m.v;
         try {
           // scene data that can't be copied over (it holds a function) is made here instead: a scene comes out the same every time
-          if (!A) { A = {}; L.setAnim(A); v = L.buildSceneAt(m.sc, m.dk, m.room[0], m.room[1], m.room[2], m.room[3]); L.setAnim(null); }
+          if (!A) { A = {}; L.setAnim(A); v = L.buildSceneAt(m.sc, m.dk, m.room[0], m.room[1], m.room[2]); L.setAnim(null); }
           if (L.setScale) L.setScale(m.k * m.d[0]);
           eng = L.ENGINES[m.sc](A, v, m.dk);
         } catch (e) { postMessage({t: "broken", gen: m.gen, own: !m.A, err: String(e && e.stack || e)}); return; }
@@ -441,14 +441,12 @@
     document.documentElement.style.setProperty("--sb-full-h", fullH + "px");
     return fullH;
   }
-  const UNDER = 64;
   // scenes with something hanging at the top (lanterns, garlands, a lamp, a sign) or a ceiling: on a phone they start just under the
   // header, which would cover it
   const HANGS = new Set("lunarnewyear xmas photography lemonade cafe baking hanukkah diwali engineering education justice pottery diadelosmuertos holi ramadan midautumn japan italy canada comms thailand birthday concert writing nighttrain film diner cats compsci nursing chem culinary cityofgold greenhouse mexico morocco onsen ramen reading sketchcity atlantis dragonpeak track".split(" "));
   const headH = () => 52 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sc-sat")) || 0);
-  // the sky's first and last colours: they fill whatever the scene leaves bare over and under itself
+  // the sky's first and last colours
   const skyEnds = sky => { const c = String(sky).match(/#[0-9a-f]{6}\b|rgba?\([^)]*\)/gi) || ["transparent"]; return [c[0], c[c.length - 1]]; };
-  const skyCss = (v, g) => g.under ? `background:${v.sky};background-size:100% ${g.bh * g.k}px;background-position:0 ${g.head}px;background-repeat:no-repeat` : `background:${v.sky}`;
   function geometry(id){
     const nav = document.querySelector("nav.tabs"), r = nav && nav.getBoundingClientRect(), IH = screenH();
     // with the menu tucked away in a session (99-rail-toggle.js) the scene keeps its place and size: the strip the menu
@@ -458,15 +456,15 @@
     const floating = r && r.left >= 4 && r.right <= winW() - 4;
     const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(winH() - r.top - 4)) : 0;
     const W = Math.max(1, winW() - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
-    // on a phone the tab bar floats over the scene: the scene is laid out to end just above it, so nothing in it (a snowman, a
-    // basket) stands behind the bar, and it fades into its ground's colours behind it (SCENE_EDGES in 20-scenes-lib.js)
-    const phone = !side && !foot && !desk && W < 640, head = phone && HANGS.has(sceneOf(id)) ? headH() : 0, room = H - head - (phone ? UNDER : 0);
+    // on a phone the tab bar floats over the scene, which is drawn right down to the screen's edge behind it: whatever matters in
+    // a scene (a snowman, a basket) has to stand above the bar, about 90px from the bottom (see each scene's 'ph' numbers)
+    const phone = !side && !foot && !desk && W < 640, head = phone && HANGS.has(sceneOf(id)) ? headH() : 0, room = H - head;
     const k = Math.max(0.8, Math.min(3, desk ? Math.min(W / 1200, H / 800) : Math.min(W / 390, room / 760)));
-    return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(room / k), under: phone ? Math.round(UNDER / k) : 0, head};
+    return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(room / k), head};
   }
   // (a Founder or Early Supporter theme has its member's number in it: a new number is a new scene)
   const plaqueOf = id => { try { const p = window.SBEARLY && SBEARLY.plaque ? SBEARLY.plaque(id) : null; return p ? p.kind + p.no : ""; } catch (e) { return ""; } };
-  const sigOf = (id, dk, g) => [id, dk, g.side, g.foot, g.W, g.H, g.head, g.under, plaqueOf(id)].join("|");
+  const sigOf = (id, dk, g) => [id, dk, g.side, g.foot, g.W, g.H, g.head, plaqueOf(id)].join("|");
 
   let blurN = 0;
   function layerHtml(Ly, pad, v, k){
@@ -492,14 +490,14 @@
     if (wantEng && !pageOnly.has(sc) && WK.start(sc)) {
       // the worker builds the engine from a copy of the same scene data, or makes its own when that can't be copied. (Brazil, Egypt,
       // Geology, Italy, Summer and Sunset keep a function in theirs: they were drawn here, and the whole app ran at a third of its speed)
-      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk, g.under); L.setAnim(null); try { structuredClone([A, v]); } catch (e) { A = null; } return {v, eng: {remote: true}, sc, A, room: [g.bw, g.bh, g.desk, g.under]}; }
+      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); try { structuredClone([A, v]); } catch (e) { A = null; } return {v, eng: {remote: true}, sc, A, room: [g.bw, g.bh, g.desk]}; }
       catch (e) { L.setAnim(null); v = null; }
     }
     if (wantEng) {
-      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk, g.under); L.setAnim(null); L.setScale(sc, g.k * densities(g.W, g.H)[0]); eng = L.ENGINES[sc](A, v, dk); }
+      try { A = {}; L.setAnim(A); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); L.setAnim(null); L.setScale(sc, g.k * densities(g.W, g.H)[0]); eng = L.ENGINES[sc](A, v, dk); }
       catch (e) { L.setAnim(null); console.warn("scene engine " + sc, e); broken.add(sc); v = null; eng = null; }
     }
-    if (!v) { try { L.setAnim(null); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk, g.under); } catch (e) { console.warn("scene " + sc, e); return null; } }
+    if (!v) { try { L.setAnim(null); v = L.buildSceneAt(sc, dk, g.bw, g.bh, g.desk); } catch (e) { console.warn("scene " + sc, e); return null; } }
     return {v, eng, sc};
   }
 
@@ -524,18 +522,14 @@
     if (old) { el = null; document.querySelectorAll("#sceneArt").forEach(x => { if (x !== old) x.remove(); }); }
     if (!el) { el = document.createElement("div"); el.id = "sceneArt"; el.setAttribute("aria-hidden", "true"); document.body.prepend(el); }
     el.sbGeo = g;
-    el.style.cssText = `left:${g.side}px;top:0;width:${g.W}px;height:${g.H}px;${skyCss(v, g)}` + (wk ? ";visibility:hidden" : "");
-    const band = v.band.h ? `<div class="sc-band" style="top:${v.band.top * k}px;height:${(v.band.h + g.under) * k}px;background:${v.band.bg}"></div>` : "";
-    // (on a phone the scene starts below the header and ends above the tab bar, and fades into its own edge colours behind them)
-    const E = g.under && v.edges, across = c => `linear-gradient(90deg,${c.join(",")})`, soft = (dir, a, b) => { const m = `linear-gradient(to ${dir},transparent ${a}px,#000 ${b}px)`; return `-webkit-mask-image:${m};mask-image:${m}`; };
-    const strip = (css, bg) => `<div class="sc-band" style="${css};background:${bg}"></div>`, foot = g.bh * k, tall = g.H - g.head - foot;
+    el.style.cssText = `left:${g.side}px;top:0;width:${g.W}px;height:${g.H}px;background:${v.sky}` + (wk ? ";visibility:hidden" : "");
+    const band = v.band.h ? `<div class="sc-band" style="top:${v.band.top * k}px;height:${v.band.h * k}px;background:${v.band.bg}"></div>` : "";
     // the fade behind the iPhone's status bar takes this colour (100-phone.js)
-    if (g.head) el.dataset.top = E && E[1] ? E[1][4] : skyEnds(v.sky)[0]; else delete el.dataset.top;
-    const topBg = g.head ? (E && E[1] ? across(E[1]) : skyEnds(v.sky)[0]) : "", footBg = g.under ? (E ? across(E[0]) : skyEnds(v.sky)[1]) : "";
-    const over = g.head ? strip(`top:0;height:${g.head + 1}px`, topBg) : "", ground = g.under ? strip(`top:${foot - 1}px;height:${tall + 1}px`, footBg) : "";
-    const fade = (g.under && E ? strip(`top:${foot - 18}px;height:${tall + 18}px;${soft("bottom", 0, 17)}`, footBg) : "") + (g.head && E && E[1] ? strip(`top:${-g.head}px;height:${g.head + 12}px;${soft("top", 0, 11)}`, topBg) : "");
-    el.innerHTML = over + `<div class="sc-in" style="top:${g.head}px;height:${g.H - g.head}px">` + ground + band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
-      + (eng ? `<canvas class="sc-cv sc-a"></canvas>` : "") + layerHtml(v.near, false, v, k) + (eng && (eng.stat || wk) ? `<canvas class="sc-cv sc-s"></canvas>` : "") + fade + (eng ? `<canvas class="sc-cv sc-b"></canvas>` : "") + "</div>";
+    if (g.head) el.dataset.top = v.head || skyEnds(v.sky)[0]; else delete el.dataset.top;
+    // (on a phone a scene that starts below the header has its first colour carried on above it)
+    const over = g.head ? `<div class="sc-band" style="top:0;height:${g.head + 1}px;background:${v.head || skyEnds(v.sky)[0]}"></div>` : "";
+    el.innerHTML = over + `<div class="sc-in" style="top:${g.head}px;height:${g.H - g.head}px">` + band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
+      + (eng ? `<canvas class="sc-cv sc-a"></canvas>` : "") + layerHtml(v.near, false, v, k) + (eng && (eng.stat || wk) ? `<canvas class="sc-cv sc-s"></canvas>` : "") + (eng ? `<canvas class="sc-cv sc-b"></canvas>` : "") + "</div>";
     // a scene drawn here replaces a worker's one at once
     if (!wk && old) { old.remove(); if (wasWk) WK.post({t: "drop"}); }
     if (!eng) cssRun();

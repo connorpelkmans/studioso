@@ -1,6 +1,6 @@
-// node tests/scene-phone-room.e2e.js: on a phone a theme's scene ends just above the tab bar, so nothing in it (Christmas's
-// snowman) stands behind the bar, and fades into its own ground colours down to the screen's edge; and a scene with something hanging at
-// the top (lanterns, lights) starts just under the header. SHOT=<folder> saves a picture of each.
+// node tests/scene-phone-room.e2e.js: on a phone a theme's scene is drawn right down to the screen's edge, behind the floating tab
+// bar, with what matters in it (Christmas's snowman, Easter's basket) standing above the bar; and a scene with something hanging
+// at the top (lanterns, lights) starts just under the header. SHOT=<folder> saves a picture of each.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
 const PS = require("./pack-server"), ENT = require("./ent-token-fixture");
@@ -36,7 +36,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     for (const [id, hangs] of (process.env.IDS ? process.env.IDS.split(",").map(x => [x, null]) : [["xmas", true], ["lunarnewyear", true], ["easter", false]])) {
       const g = await wear(id); if (hangs === null) { console.log(id, JSON.stringify(g)); continue; }
       ok(g.full && Math.abs(g.canvas - g.h) < 1, id + ": the scene still fills the whole screen " + JSON.stringify(g));
-      ok(g.bottom <= g.nav + 30 && g.bottom > g.nav - 20, id + ": it's laid out to end by the top of the tab bar");
+      ok(Math.abs(g.bottom - g.h) < 2, id + ": its own artwork reaches the bottom of the screen, behind the tab bar");
       ok(hangs ? g.top > g.head - 20 && g.top <= g.head : g.top === 0, id + (hangs ? ": it starts just under the header, so what hangs there shows" : ": nothing hangs in it, so it starts at the top"));
       if (id === "easter") ok(/^rgb\((\d+), (\d+), (\d+)\)$/.test(g.fade) && +RegExp.$3 > +RegExp.$2, "the fade behind the status bar is the sky's colour, not the ground's: " + g.fade);
     }
