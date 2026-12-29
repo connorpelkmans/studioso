@@ -65,12 +65,13 @@ const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], 
     ok(await page.evaluate(() => document.body.classList.contains("rv-dragging")), "a held deck still lifts to be moved"); await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []}); await page.waitForTimeout(500);
 
     // the logo as the timer counts down through its narrowest and widest times
+    // (planted as the page loads: the page being left saves its own timer over one put there before)
+    await ctx.addInitScript(() => { const l = Date.now(); localStorage.setItem("studioso:pomo", JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("studioso:pomo") || "{}"), {mode: "focus", running: true, len: 25 * 60000, left: 0, endAt: l + 20 * 60000}))); });
     for (const width of [320, 375, 402]) {
       await page.setViewportSize({width, height: 874}); await page.evaluate(() => { document.querySelector("#sceneArt") && document.querySelector("#sceneArt").remove(); });
-      await page.evaluate(() => { const l = Date.now(); localStorage.setItem("studioso:pomo", JSON.stringify(Object.assign(JSON.parse(localStorage.getItem("studioso:pomo") || "{}"), {mode: "focus", running: true, len: 25 * 60000, left: 0, endAt: l + 20 * 60000}))); });
-      await page.reload(); await page.waitForTimeout(1500); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
+      await page.reload(); await page.waitForFunction(() => { const t = document.querySelector("#pomoBtnTime"); return t && !t.hidden && /:/.test(t.textContent); }, null, {timeout: 15000}); await page.evaluate(() => document.fonts.ready.then(() => 1)); await page.waitForTimeout(1500); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
       const w = await page.evaluate(() => { const t = document.querySelector("#pomoBtnTime"), g = document.querySelector("header.top .logo"); return {on: !t.hidden, w: ["25:00", "20:00", "11:11", "10:00", "9:59", "4:47", "1:11", "0:01"].map(c => { t.textContent = c; return [Math.round(g.getBoundingClientRect().width * 10) / 10, t.scrollWidth <= t.clientWidth + 1]; }), over: document.documentElement.scrollWidth > innerWidth}; });
-      ok(w.on && new Set(w.w.map(x => x[0])).size === 1 && w.w.every(x => x[1]) && !w.over, `${width}px: the logo is ${w.w[0][0]}px whatever the timer says`);
+      ok(w.on && new Set(w.w.map(x => x[0])).size === 1 && w.w.every(x => x[1]) && !w.over, `${width}px: the logo is ${w.w[0][0]}px whatever the timer says: ${JSON.stringify(w)}`);
     }
     ok(!errs.length, "no page errors " + errs.join(" | ")); console.log("phone-study-header.e2e: " + n + " checks passed");
   } finally { await browser.close(); }

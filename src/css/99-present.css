@@ -18,10 +18,11 @@
 .pr-tl i.t-ok{background:#2E9E6B}.pr-tl i.t-warn{background:#E8A33A}.pr-tl i.t-over{background:#E0565B}
 .pr-stamp.good{border-color:var(--leaf,#2E9E5B);color:color-mix(in srgb,var(--leaf,#2E9E5B) 85%,var(--ink))}
 .pr-stamp{font-size:.74rem}
-@media (prefers-reduced-motion:reduce){.pr-peek .pr-sh{transition:none}.rv-pres:hover .pr-sh.s1{transform:translateY(11px)}.rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}.rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}}
-html[data-mo-static] .rv-pres:hover .pr-sh.s1{transform:translateY(11px)}
-html[data-mo-static] .rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}
-html[data-mo-static] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}
+@media (prefers-reduced-motion:reduce){.pr-peek .pr-sh{transition:none}}
+@media (prefers-reduced-motion:reduce) and (hover:hover){.rv-pres:hover .pr-sh.s1{transform:translateY(11px)}.rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}.rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}}
+@media (hover:hover){html[data-mo-static] .rv-pres:hover .pr-sh.s1{transform:translateY(11px)}}
+@media (hover:hover){html[data-mo-static] .rv-pres:hover .pr-sh.s2{transform:translate(12px,15px) rotate(4deg)}}
+@media (hover:hover){html[data-mo-static] .rv-pres:hover .pr-sh.s3{transform:translate(-14px,17px) rotate(-6deg)}}
 
 /* ---------- the setup sheet ---------- */
 .pr-sheet{width:min(620px,100%)}
@@ -525,13 +526,14 @@ button.pr-stat{cursor:pointer}
 .rv-pres .pr-pane b{text-align:center;font:800 .8rem/1.2 var(--display);-webkit-line-clamp:3;overflow-wrap:anywhere}
 .rv-pres .pr-pane i{display:none}
 .rv-pres .pr-scr{transition:transform var(--mo-4) cubic-bezier(.2,.8,.2,1);will-change:transform;backface-visibility:hidden;-webkit-backface-visibility:hidden}
-.rv-pres:hover .pr-scr{transform:translateY(-6px)}
+@media (hover:hover){.rv-pres:hover .pr-scr{transform:translateY(-6px)}}
 .rv-pres .pr-pane{transition:box-shadow var(--mo-4) ease}
-.rv-pres:hover .pr-pane{box-shadow:0 16px 26px rgb(0 0 0/.18)}
+@media (hover:hover){.rv-pres:hover .pr-pane{box-shadow:0 16px 26px rgb(0 0 0/.18)}}
 .rv-pres .rv-stamp{transition:transform var(--mo-4) cubic-bezier(.2,.8,.2,1)}
-.rv-pres:hover .rv-stamp{transform:scale(1.06)}
-@media (prefers-reduced-motion:reduce){.rv-pres .pr-scr,.rv-pres .rv-stamp{transition:none}.rv-pres:hover .pr-scr,.rv-pres:hover .rv-stamp{transform:none}}
-html[data-mo-static] .rv-pres:hover .pr-scr,html[data-mo-static] .rv-pres:hover .rv-stamp{transform:none}
+@media (hover:hover){.rv-pres:hover .rv-stamp{transform:scale(1.06)}}
+@media (prefers-reduced-motion:reduce){.rv-pres .pr-scr,.rv-pres .rv-stamp{transition:none}}
+@media (prefers-reduced-motion:reduce) and (hover:hover){.rv-pres:hover .pr-scr,.rv-pres:hover .rv-stamp{transform:none}}
+@media (hover:hover){html[data-mo-static] .rv-pres:hover .pr-scr,html[data-mo-static] .rv-pres:hover .rv-stamp{transform:none}}
 /* ---- light stage (generated) ---- */
 /* The practice stage in light mode (pr-day, set from the app's theme in 99-present.js): every dark surface and light text of the
    stage swapped for the app's own light colours. Slides, and the chips and buttons laid over a slide or video, keep their look.
