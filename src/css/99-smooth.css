@@ -46,6 +46,8 @@ html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .
 /* Buttons answer a tap right away */
 /* …but not a button that fills a reorderable card (a group card): shrinking it alone pulls the content in from the card's rounded edge, so the corners look square while the press waits to lift */
 @media (hover:none){html:not([data-motion="static"]) :where(button):not(._):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active,html:not([data-motion="static"]) .btn:not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
+/* a title or row of plain text is a button as wide as its card: shrinking it slid the words toward the middle, so it dims a little and stays put */
+@media (hover:none){html:not([data-motion="static"]) body button:is(.nu-title,.plan-main,.task-main,.sbw-main,.sbw-ntitle,.arch-main,.exm-name,.cls-it-main,.pp-ex-main,.tl-label):active{transform:none!important;opacity:.65}}
 /* a deck, quiz or presentation card's picture is a button that fills the top of the card: shrinking it alone showed its square
    corners inside the card's rounded frame, so the whole card gives a little instead */
 @media (hover:none){html:not([data-motion="static"]) .rv-card.prg-gcard:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease,transform var(--mo-1) ease}}

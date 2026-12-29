@@ -2106,7 +2106,7 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .nu-body{flex:1 1 260px;min-width:0;display:grid;gap:3px}
 .nu-title{border:0;background:none;padding:0;text-align:start;font:700 1.08rem var(--display);color:var(--ink);cursor:pointer}
 /* hovering underlines the task's name only, not the course code or Take-home beside it (or the spaces between) */
-.nu-title:hover .nu-tt{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+@media (hover:hover){.nu-title:hover .nu-tt{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}}
 .nu-why{font-size:.86rem;color:var(--muted)}
 .nu-step{font-size:.86rem;font-weight:600}
 .nu-acts{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
@@ -2124,7 +2124,7 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .plan-row>.check svg{width:13px;height:13px}
 .plan-main{grid-area:main;display:flex;align-items:center;gap:8px;min-width:0;padding:6px 0;border:0;background:none;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
 .plan-main .task-title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plan-main:hover .task-title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+@media (hover:hover){.plan-main:hover .task-title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}}
 .pr-chip{flex:none;display:inline-flex;align-items:center;gap:5px;font:700 .68rem/1 var(--body);letter-spacing:.03em;color:color-mix(in srgb,var(--c) 55%,var(--ink));background:color-mix(in srgb,var(--c) 13%,transparent);border:0;border-radius:999px;padding:3px 8px 3px 7px;white-space:nowrap;font-variant-numeric:normal}
 .pr-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
 .pr-chip.gt-chip::before{display:none}
@@ -8530,7 +8530,7 @@ details.pp-group[open]>summary::before{content:"▾"}
 .exm-title{margin:0;font:800 1.3rem/1.2 var(--display);letter-spacing:-.01em;display:flex;align-items:center;gap:4px 10px;flex-wrap:wrap}
 .exm-title .tag{font:800 .7rem/1 var(--display);letter-spacing:.04em;padding:4px 7px;border-radius:7px;background:color-mix(in srgb,var(--c,var(--accent)) 13%,var(--surface));color:var(--c-text)}
 .exm-name{all:unset;cursor:pointer;overflow-wrap:anywhere;display:inline-flex;align-items:center;min-height:32px}
-.exm-name:hover{text-decoration:underline}
+@media (hover:hover){.exm-name:hover{text-decoration:underline}}
 .exm-name:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:4px}
 .exm-when{margin:0;font-size:.9rem;color:var(--muted)}
 .exm-when b{color:var(--ink)}
@@ -8791,6 +8791,8 @@ html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .
 /* Buttons answer a tap right away */
 /* …but not a button that fills a reorderable card (a group card): shrinking it alone pulls the content in from the card's rounded edge, so the corners look square while the press waits to lift */
 @media (hover:none){html:not([data-motion="static"]) :where(button):not(._):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active,html:not([data-motion="static"]) .btn:not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
+/* a title or row of plain text is a button as wide as its card: shrinking it slid the words toward the middle, so it dims a little and stays put */
+@media (hover:none){html:not([data-motion="static"]) body button:is(.nu-title,.plan-main,.task-main,.sbw-main,.sbw-ntitle,.arch-main,.exm-name,.cls-it-main,.pp-ex-main,.tl-label):active{transform:none!important;opacity:.65}}
 /* a deck, quiz or presentation card's picture is a button that fills the top of the card: shrinking it alone showed its square
    corners inside the card's rounded frame, so the whole card gives a little instead */
 @media (hover:none){html:not([data-motion="static"]) .rv-card.prg-gcard:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease,transform var(--mo-1) ease}}
@@ -12671,7 +12673,8 @@ dialog:has(.sheet.ofv-sheet){width:min(1240px,calc(100% - 24px))}
 .cls-it-main{flex:1;min-width:0;display:grid;gap:1px;text-align:start;border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer}
 .cls-it-main b{font-weight:700;overflow-wrap:anywhere}
 .cls-it-main .mini{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow:hidden}
-.cls-it-main:hover b,.cls-it-main:focus-visible b{text-decoration:underline;text-underline-offset:2px}
+.cls-it-main:focus-visible b{text-decoration:underline;text-underline-offset:2px}
+@media (hover:hover){.cls-it-main:hover b{text-decoration:underline;text-underline-offset:2px}}
 .cls-src{display:inline-flex;align-items:center;gap:3px}
 .cls-src svg{width:12px;height:12px}
 .cls-src svg.od-lg{width:15px}
