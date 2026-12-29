@@ -42,8 +42,8 @@ async function device(browser, base, name, opt) {
     const on = await page.waitForFunction(id => document.documentElement.dataset.skin === id && !document.querySelector("dialog[open]") && SBMotion.live() && !SBSCENE.previewing() && window.__say.on === true && (window.__say.build || {}).sc === id, id, {timeout: 12000}).then(() => true, () => false);
     ok(on, `${name}: ${id} moves after ${how}` + (on ? "" : " " + JSON.stringify(await page.evaluate(() => ({say: window.__say, live: SBMotion.live(), why: SBMotion.why(), prev: SBSCENE.previewing()})))));
     const a = await page.screenshot(); await page.waitForTimeout(900); ok(!a.equals(await page.screenshot()), `${name}: ${id} is seen moving`);
-    const b = await page.evaluate(() => window.__say.build), dpr = opt.deviceScaleFactor, want = Math.min(dpr, 3, Math.sqrt(9e6 / (b.W * b.H * b.k * b.k)));
-    ok(Math.abs(b.d[0] - want) < 0.12, `${name}: ${id} is drawn at the screen's own pixels (${b.d[0].toFixed(2)} for a ${dpr}x screen)`);
+    const b = await page.evaluate(() => window.__say.build), dpr = opt.deviceScaleFactor, want = Math.min(dpr, opt.hasTouch ? 2 : 3, Math.sqrt(9e6 / (b.W * b.H * b.k * b.k)));
+    ok(Math.abs(b.d[0] - want) < 0.12, `${name}: ${id} is drawn at the screen's own pixels, 2 a point at most on a phone (${b.d[0].toFixed(2)} for a ${dpr}x screen)`);
   }
   // the page zoomed out or resized: the scene covers it at once, before it's drawn again (it kept its old size, with bare blocks beside it)
   const {width: w0, height: h0} = opt.viewport;

@@ -11,13 +11,15 @@
   /* Sharpness. The canvases are drawn at the screen's own pixels, like the still layers around them: at less (they were held to 1.25
      or 1.5), everything that moves looked blurry beside everything that doesn't. A device that can't draw a scene that fine in time steps
      down by itself (pacer(), below): d[0] is the full sharpness, the last is the least it goes to */
-  const PX_MAX = 9e6, BIG_AREA = 1.5e6, KEEP = "sb-scene-px";
+  const PX_MAX = 9e6, BIG_AREA = 1.5e6, KEEP = "sb-scene-px2";
+  // a phone or tablet draws them at 2 pixels a point at most: at an iPhone's 3 it was over twice the drawing, for a difference too fine to see, and it made phones hot
+  const touchDev = () => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { return false; } };
   const fitLog = () => { try { const m = JSON.parse(localStorage.getItem(KEEP) || "{}"); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } };
   // what this device settled on for a scene, for two weeks (then it tries the full sharpness again)
   const fitted = sc => { const e = fitLog()[sc]; return e && Date.now() - e[1] < 12096e5 ? e[0] : 0; };
   const fitSave = (sc, i) => { try { const m = fitLog(); if (i > 0) m[sc] = [i, Date.now()]; else delete m[sc]; localStorage.setItem(KEEP, JSON.stringify(m)); } catch (e) {} };
   function densities(W, H){
-    const dev = window.devicePixelRatio || 1, low = Math.min(dev, W * H > BIG_AREA ? 1.25 : 1.5), full = Math.max(low, Math.min(dev, 3, Math.sqrt(PX_MAX / (W * H))));
+    const dpr = window.devicePixelRatio || 1, dev = touchDev() ? Math.min(dpr, 2) : dpr, low = Math.min(dev, W * H > BIG_AREA ? 1.25 : 1.5), full = Math.max(low, Math.min(dev, 3, Math.sqrt(PX_MAX / (W * H))));
     return [full, Math.max(low, full * 0.75), low].filter((d, i, a) => !i || d < a[i - 1] - 0.05);
   }
   /* Watches how evenly a scene's frames come (it runs in the worker too, so it stands alone). Two slow spells in a row and it says to

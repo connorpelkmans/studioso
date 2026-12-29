@@ -744,6 +744,9 @@
     clearTimeout(SEM.timer); SEM.due = at;
     SEM.timer = setTimeout(() => { SEM.timer = 0; SEM.due = 0; semRun(); }, at - Date.now());
   }
+  // The model on this device keeps the processor busy the whole time it reads. A phone rests three times as long as each batch took (at most
+  // 12 seconds): going flat out until everything was read made it hot. What's read is kept, so it carries on from there next time
+  const devRest = took => { let touch = false; try { touch = matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) {} return touch ? Math.max(400, Math.min(12000, took * 3)) : 60; };
   async function semRun(){
     if (SEM.running) { SEM.again = true; return; }
     if (!semOn()) return;
@@ -760,12 +763,13 @@
         for (const p of list) { const k = m + ":" + p.h; if (SEM.vecs.has(k)) { have++; continue; } if (!seen.has(p.h)) { seen.add(p.h); if (todo.length < B) todo.push(p); } }
         SEM.total = list.length; SEM.left = list.length - have; drawFoot();
         if (!todo.length) { semGc(); break; }
-        const vecs = await embed(todo.map(p => ({title: p.title, text: p.text})), false);
+        const t0 = Date.now(), vecs = await embed(todo.map(p => ({title: p.title, text: p.text})), false);
         const m2 = embModel(), rows = [];
         todo.forEach((p, i) => { const v = {q: vecs[i].q, s: vecs[i].s}; SEM.vecs.set(m2 + ":" + p.h, v); rows.push([m2 + ":" + p.h, v]); });
         await dbPutMany("vec", rows);
         // Studyboard AI Pro allows 20 requests a minute, shared with everything else
-        await wait((embedder() || {}).kind === "studyboard" ? 4000 : (embedder() || {}).kind === "device" ? 60 : 700); await idle();
+        await wait((embedder() || {}).kind === "studyboard" ? 4000 : (embedder() || {}).kind === "device" ? devRest(Date.now() - t0) : 700); await idle();
+        while (document.hidden && (embedder() || {}).kind === "device") await wait(3000);
       }
     } catch(e) {
       SEM.err = e && e.message || "Search by meaning isn't working right now.";
@@ -1952,22 +1956,33 @@ Return JSON only.`;
   function open(q, opts){
     opts = opts || {};
     const d = D(); if (!d) return;
-    if (!d.open) { S.prevFocus = document.activeElement; d.sbOver = !!opts.over; try { d.showModal(); } catch(e) { d.setAttribute("open", ""); } d.sbOver = false; }
+    // In the iPhone app the keyboard waits until Search is up. Raised in the same moment, iOS drew the keyboard first and left the page as it
+    // was for over half a second, so Search was suddenly there with its entrance already over. (The app may raise it without a tap; a
+    // browser may not, so there the box takes focus inside the tap.)
+    const inp = $("#sxQ"), later = !d.open && document.documentElement.classList.contains("kb-native") && matchMedia("(max-width:639px)").matches;
+    if (!d.open) {
+      S.prevFocus = document.activeElement; d.sbOver = !!opts.over;
+      if (later) { inp.disabled = true; d.tabIndex = -1; }   // (a dialog gives focus to its first box as it opens)
+      try { d.showModal(); } catch(e) { d.setAttribute("open", ""); } d.sbOver = false;
+      if (later) { inp.disabled = false; d.focus({preventScroll: true}); }
+    }
     S.open = true; S.active = 0; S.over = !!opts.over;
     if (opts.mode === "ask" || opts.mode === "find") S.mode = opts.mode;
     if (opts.type && CHIP[opts.type]) S.type = opts.type;
     if (opts.course !== undefined) { const c = opts.course || ""; if (c !== S.course || opts.fresh) resetThread(); S.course = c; S.scopeSet = true; S.autoScope = ""; }
     else if (S.autoScope && S.autoScope === S.course) { S.course = ""; S.autoScope = ""; S.scopeSet = false; }
     else if (!S.course) S.scopeSet = false;
-    const inp = $("#sxQ");
     if (typeof q === "string") inp.value = q;
     S.q = inp.value;
     syncModeUi();
     draw();
     // the index and the files are read once Search is up (typing sooner builds the index itself), so it appears at once and its entrance plays smoothly
     clearTimeout(S.warmT);
-    if (S.q.trim()) warm(); else S.warmT = setTimeout(() => { if (!S.open) return; warm(); setTimeout(() => { if (S.open) ensureItems(); }, 60); }, 450);
-    inp.focus(); inp.select();
+    if (S.q.trim()) warm(); else S.warmT = setTimeout(() => { if (!S.open) return; warm(); setTimeout(() => { if (S.open) ensureItems(); }, 60); }, later ? 1100 : 450);
+    const box = () => { inp.focus(); inp.select(); };
+    clearTimeout(S.focusT);
+    if (later) requestAnimationFrame(() => requestAnimationFrame(() => { S.focusT = setTimeout(() => { const a = document.activeElement; if (d.open && (!a || a === d || a === document.body)) box(); }, 330); }));
+    else box();
     if (S.mode === "ask" && typeof q === "string" && q.trim() && opts.run !== false) runAsk();
   }
   function close(){ const d = D(); if (d && d.open) d.close(); }

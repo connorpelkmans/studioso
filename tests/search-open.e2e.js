@@ -27,6 +27,25 @@ const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], 
     await page.keyboard.type("entropy"); await page.waitForFunction(() => /Entropy/.test(document.querySelector("#sxList").textContent), null, {timeout: 5000}); ok(true, "typing right away finds a card");
     await page.waitForTimeout(900); ok(await page.evaluate(() => { const d = document.querySelector("#sxDlg"), c = getComputedStyle(d); return d.open && c.opacity === "1" && c.transform === "none"; }), "and it settles fully shown");
     await ctx.close();
+    // The iPhone app (html.kb-native): the keyboard is asked for only once Search has faded in, and closing slides a copy that has been drawn first
+    ({ctx, page} = await open("no-preference"));
+    const app = await page.evaluate(async () => {
+      const wait = ms => new Promise(r => setTimeout(r, ms)), d = document.querySelector("#sxDlg"), inp = document.querySelector("#sxQ");
+      d.close(); await wait(1300); document.documentElement.classList.add("kb-native");
+      let atFocus = null; inp.addEventListener("focus", () => { atFocus = getComputedStyle(d).opacity; }, {once: true});
+      [...document.querySelectorAll('[data-act="search"]')].find(b => b.offsetParent).click();
+      const first = document.activeElement.id, disabled = inp.disabled; await wait(1500);
+      const r = {first, disabled, atFocus, end: document.activeElement.id, covered: !SBMotion.live()};
+      d.close(); const tops = []; const t0 = performance.now(); while (performance.now() - t0 < 900) { const g = document.querySelector(".sm-ghost-sheet"); if (g) tops.push(g.getBoundingClientRect().top); await new Promise(q => requestAnimationFrame(q)); }
+      // closed again before the keyboard was asked for: it isn't
+      [...document.querySelectorAll('[data-act="search"]')].find(b => b.offsetParent).click(); d.close(); await wait(700);
+      return Object.assign(r, {start: tops[0], steps: new Set(tops.map(Math.round)).size, late: document.activeElement.id});
+    });
+    ok(app.first === "sxDlg" && !app.disabled && +app.atFocus > 0.98 && app.end === "sxQ", "in the iPhone app the box takes focus once Search is fully shown: " + JSON.stringify(app));
+    ok(app.covered, "the theme behind it rests while Search covers the screen");
+    ok(app.start < 2 && app.steps >= 4, "closing slides from where it was, in steps: " + app.steps);
+    ok(app.late !== "sxQ", "closed straight away, the keyboard never comes");
+    await ctx.close();
     ({ctx, page, at} = await open("reduce"));
     ok(at.anim === "none", "with less motion asked for, it's simply there: " + at.anim);
     await page.click('#sxList [role="option"]'); await page.waitForTimeout(500);

@@ -87,8 +87,8 @@
   const touch = () => { lastInput = Date.now(); if (idle) { idle = false; emit(); } };
   ["pointerdown", "keydown", "wheel", "touchstart", "pointermove", "scroll"].forEach(ev => document.addEventListener(ev, touch, {passive: true, capture: true}));
   setInterval(() => { if (!idle && Date.now() - lastInput > IDLE_MS) { idle = true; emit(); } }, 15000);
-  // A sheet or the Focus timer that fills a phone screen hides the scene
-  const coverDlgs = () => [dlg, document.getElementById("pomoDlg")].filter(Boolean);
+  // A sheet, Search or the Focus timer that fills a phone screen hides the scene
+  const coverDlgs = () => [dlg, document.getElementById("pomoDlg"), document.getElementById("sxDlg")].filter(Boolean);
   const syncCover = () => { const c = !!(mqPhone && mqPhone.matches && coverDlgs().some(d => d.open)); if (c !== covered) { covered = c; emit(); } };
   // Every dialog
   const passOpen = () => { ["dlg", "pomoDlg", "alarmDlg", "sxDlg"].forEach(id => { const d = document.getElementById(id); if (d && d.open) { try { a11yPass(d); } catch (e) {} setTimeout(() => { try { a11yPass(d); } catch (e) {} }, 400); } }); };

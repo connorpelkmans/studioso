@@ -56,6 +56,10 @@ async function mk(b, opts, skin, init) {
   ok(res.auto.ms === 4, "a computer draws scenes on every screen refresh");
   { const {ctx, p} = await mk(b, {viewport: {width: 390, height: 844}, isMobile: true, hasTouch: true}, "ocean"); await p.goto(F); await p.waitForTimeout(1500);
     ok(await p.evaluate(() => SBMotion.frameMs()) === 10 && await p.evaluate(() => SBMotion.level()) === "full", "a phone draws scenes on every refresh up to 60 a second, still at full level"); await ctx.close(); }
+  // At an iPhone's 3 pixels a point a scene was over twice the drawing for no visible difference, and made phones hot; the companion's breathing is drawn in small steps
+  { const {ctx, p} = await mk(b, {viewport: {width: 402, height: 874}, deviceScaleFactor: 3, isMobile: true, hasTouch: true}, "ocean"); await p.goto(F); await p.waitForTimeout(2000);
+    const w = await p.evaluate(() => { const c = document.querySelector("#sceneArt .sc-a"); return c ? c.width / c.clientWidth : 0; }); ok(w > 0 && w <= 2.01, "a phone draws a scene at 2 pixels a point at most: " + w);
+const nm = await p.evaluate(() => { const r = document.querySelector(".cp-front .cp-breathe>.cp-svg>.cp-rig"); return r ? getComputedStyle(r).animationName : "none shown"; }); ok(/^cp(Breathe|Float)T$/.test(nm), "the companion's idle movement is drawn in steps on a phone: " + nm); await ctx.close(); }
   { const {ctx, p} = await mk(b, {}, "ocean"); await p.goto(F); await p.waitForTimeout(2000);
     await p.emulateMedia({reducedMotion: "reduce"}); await p.waitForTimeout(300); ok((await count(p)) <= 2, "reduce toggles live (stops)");
     await p.emulateMedia({reducedMotion: "no-preference"}); await p.waitForTimeout(300); ok((await count(p)) > 20, "and back (resumes)");
