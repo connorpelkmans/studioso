@@ -76293,6 +76293,15 @@ var COMP_NECK_OVER = {
 
   // (moves were made 35% slower on Nov 12 and felt sluggish: now halfway between that and their earlier speed, the calmer style kept)
   const CALM = 1.17;
+  // Moves inside the drawing (a blink, an ear, an arm, the eyes looking about) animate these numbers, which 98-companion.css draws the part with.
+  // An animated transform gave the part a layer of its own while it ran, and everything drawn after it another, redrawn a hair differently: a crown
+  // and glasses flickered at every blink. (A browser that can't animate them moves the transform as before)
+  const PART_VARS = (() => { try {
+    if (!window.CSS || !CSS.registerProperty) return false;
+    [["--cp-r", "<angle>", "0deg"], ["--cp-blink", "<number>", "1"], ["--cp-turn", "<number>", "1"], ["--cp-lx", "<length>", "0px"], ["--cp-ly", "<length>", "0px"]].forEach(x => CSS.registerProperty({name: x[0], syntax: x[1], inherits: false, initialValue: x[2]}));
+    return true;
+  } catch (e) { return false; } })();
+  const inPart = (name, val, fn) => PART_VARS ? {[name]: val} : {transform: `${fn}(${val})`};
   /* ---------- An actor: animations on one rendered rig ---------- */
   function actor(c, root, opts){
     opts = opts || {};
@@ -76309,7 +76318,7 @@ var COMP_NECK_OVER = {
       running.add(a); a.onfinish = a.oncancel = () => running.delete(a);
       return a;
     };
-    const rot = d => ({transform: `rotate(${d}deg)`});
+    const rot = d => inPart("--cp-r", d + "deg", "rotate");
     const side = n => /L$/.test(n) ? 1 : -1;
     const has = n => !!part(n);
     const armOf = () => has("armR") ? "armR" : has("armL") ? "armL" : "";
@@ -76320,9 +76329,9 @@ var COMP_NECK_OVER = {
       prop(p){ svg.dataset.prop = p || ""; },
       look(dx, dy){
         const e = c.eyes, rr = 0.42 * e.r;
-        svg.querySelectorAll(".cp-look").forEach(l => { l.style.transform = `translate(${f1(dx * rr)}px,${f1(dy * rr)}px)`; });
+        svg.querySelectorAll(".cp-look").forEach(l => { if (PART_VARS) { l.style.transform = ""; l.style.setProperty("--cp-lx", f1(dx * rr) + "px"); l.style.setProperty("--cp-ly", f1(dy * rr) + "px"); } else l.style.transform = `translate(${f1(dx * rr)}px,${f1(dy * rr)}px)`; });
       },
-      blink(){ if (svg.dataset.e !== "open") return; svg.querySelectorAll(".cp-eye").forEach(e => e.animate && e.animate([{transform: "scaleY(1)"}, {transform: "scaleY(.08)"}, {transform: "scaleY(1)"}], {duration: 150, easing: "ease-in-out"})); },
+      blink(){ if (svg.dataset.e !== "open") return; svg.querySelectorAll(".cp-eye").forEach(e => e.animate && e.animate(["1", ".08", "1"].map(v => inPart("--cp-blink", v, "scaleY")), {duration: 150, easing: "ease-in-out"})); },
       has,
       move(frames, ms, o){ return anim(mover, frames, ms, Object.assign({composite: "replace"}, o)); },
       part(name, frames, ms, o){ return anim(part(name), frames, ms, o); },
@@ -76345,7 +76354,7 @@ var COMP_NECK_OVER = {
           case "waddle": return A.move([0, -6, 6, -6, 6, 0].map((d, i) => ({transform: `translateX(${i % 2 ? -1.5 : i ? 1.5 : 0}px) rotate(${d}deg)`})), 1200);
           case "sparkle": A.spawn("sparkle", big ? 5 : 3); return null;
           case "stretch": { ["armL", "armR"].filter(has).forEach(p => A.part(p, [0, 150 * side(p), 150 * side(p), 0].map(rot), 1500)); return A.move([{transform: "scale(1,1)"}, {transform: "scale(.96,1.08)", offset: 0.35}, {transform: "scale(.96,1.08)", offset: 0.65}, {transform: "scale(1,1)"}], 1500); }
-          case "flip": return anim(q(".cp-page"), [{transform: "scaleX(1)"}, {transform: "scaleX(-1)"}], 700, {easing: "ease-in-out"});
+          case "flip": return anim(q(".cp-page"), ["1", "-1"].map(v => inPart("--cp-turn", v, "scaleX")), 700, {easing: "ease-in-out"});
           case "nod": if (!partSvg(c.parts.head)) return null; return anim(q(".cp-headg"), [0, 6, 0].map(rot), 700);
         }
         return null;

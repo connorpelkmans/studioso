@@ -6107,7 +6107,11 @@ html.cp-grabbing,html.cp-grabbing *{cursor:grabbing!important;user-select:none!i
 .cp-front .cp-loved .cp-cheeks{opacity:1}
 /* Rig states */
 .cp-svg .cp-p,.cp-svg .cp-headg,.cp-svg .cp-eye,.cp-svg .cp-page{transform-box:view-box}
-.cp-svg .cp-look{transition:transform var(--mo-4) ease-out}
+/* (moved by numbers, not an animated transform: 98-companion.js PART_VARS) */
+.cp-svg .cp-p,.cp-svg .cp-headg{rotate:var(--cp-r,0deg)}
+.cp-svg .cp-eye{transform:scaleY(var(--cp-blink,1))}
+.cp-svg .cp-page{scale:var(--cp-turn,1) 1}
+.cp-svg .cp-look{transform:translate(var(--cp-lx,0px),var(--cp-ly,0px));transition:--cp-lx var(--mo-4) ease-out,--cp-ly var(--mo-4) ease-out}
 .cp-svg .cp-cheeks{opacity:.62;transition:opacity var(--mo-4) var(--mo-ease)}
 .cp-svg .cp-e-happy,.cp-svg .cp-e-sleepy,.cp-svg .cp-mouth>g,.cp-svg .cp-prop,.cp-svg .cp-zs{display:none}
 .cp-svg[data-e=happy] .cp-eye,.cp-svg[data-e=sleepy] .cp-eye{display:none}
