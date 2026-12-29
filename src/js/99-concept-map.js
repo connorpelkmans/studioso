@@ -2163,6 +2163,13 @@ function countsOf(x){ const p = mapPeek(x); return p ? {items: p.items, links: p
 // central idea's name is shown at, so the ideas keep their size and distance next to it
 const CARD_W = 600, CARD_H = 300, CARD_K = 0.9;
 const peekName = (label, x, y) => `<span class="cm-pkname" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%"><span class="cm-ctitle">${esc(label)}</span></span>`;
+// A phone row's cover is far smaller than a card, and the map cropped to it left its boxes cut off at every side: there it's a small map drawn whole,
+// with as many ideas as fit (up to 5) in their own colours
+const MINI_AT = [[18, 13], [57, 19], [11, 52], [56, 64], [27, 70]];
+function peekMini(p){
+  const ok = c => /^#[0-9a-f]{3,8}$/i.test(String(c || "")) ? c : "", ns = p ? p.g.nodes.filter(n => !n.root) : [], at = MINI_AT.slice(0, Math.max(3, Math.min(5, ns.length)));
+  return `<svg class="cm-mini" viewBox="0 0 76 80" aria-hidden="true">${at.map(([x, y]) => `<line x1="38" y1="40" x2="${x}" y2="${y}"/>`).join("")}${at.map(([x, y], i) => { const c = ns[i] && (ok(ns[i].stroke) || ok(ns[i].color)); return `<rect x="${x - 9}" y="${y - 5}" width="18" height="10" rx="5"${c ? ` style="stroke:${c}"` : ""}/>`; }).join("")}<rect class="cm-mini-r" x="24" y="33" width="28" height="14" rx="7"/></svg>`;
+}
 function peekSvg(p, col, opt){
   const pkLab = opt && opt.label;
   if (pkLab && (!p || p.g.nodes.length < 2)) return `<svg class="cm-peek" viewBox="-160 -70 320 140" aria-hidden="true"><g class="pk-e"><line x1="0" y1="0" x2="-95" y2="-38"/><line x1="0" y1="0" x2="100" y2="-30"/><line x1="0" y1="0" x2="20" y2="48"/></g><g class="pk-n pk-ghost"><rect x="-130" y="-52" width="70" height="26" rx="13"/><rect x="66" y="-44" width="70" height="26" rx="13"/><rect x="-15" y="36" width="70" height="26" rx="13"/></g></svg>` + peekName(pkLab, 50, 50);
@@ -2229,7 +2236,7 @@ function listHtml(){
     const meta = [n ? `${n.items} idea${n.items === 1 ? "" : "s"}` : "", n ? `${n.links} link${n.links === 1 ? "" : "s"}` : "", x.exam ? "from the Prep Plan" : "", ago(x.at)].filter(Boolean).map(t => `<span class="cm-mpart">${esc(t)}</span>`).join(" · ");
     const ic = (d, w) => `<svg viewBox="0 0 24 24" width="${w || 17}" height="${w || 17}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
     return `${head}<article class="cm-mapcard" data-rv="${esc(rvKey(x))}" style="--c:${esc(colorOf(x.cid))}">
-      <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
+      <button class="cm-peekb" ${open} aria-label="Open ${esc(x.name)}">${peekSvg(pk, colorOf(x.cid), {label: x.name})}${peekMini(pk)}<span class="cm-cchip"><span class="fc-ic" aria-hidden="true">${c && !isGen(c) ? courseRingHtml(c) : GENERAL_ICON}</span>${esc(cl(x))}</span>${x.exam ? `<span class="cm-exam">Exam</span>` : x.rec && x.rec.g ? `<span class="cm-exam cm-grpb">Group</span>` : ""}</button>
       <div class="cm-cfoot cm-cfoot-bar">${rvLine(open, esc(cl(x)), x.exam ? "Exam" : x.rec && x.rec.g ? "Group" : "", esc(x.name))}${x.exam ? "" : rvDots(esc(x.name))}
       <div class="cm-crow"><span class="mini cm-csub">${meta}</span>
       <div class="cm-cacts">${x.exam ? "" : `<button class="icon-btn" data-act="cm-ren" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Edit ${esc(x.name)}" data-menu="Edit" title="Edit">${ic('<path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4"/>')}</button><button class="icon-btn cm-del" data-act="cm-del" data-course="${esc(x.cid)}" data-id="${esc(x.id)}" aria-label="Delete ${esc(x.name)}" data-menu="Delete" title="Delete">${ic('<path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/>')}</button>`}<button class="btn small primary cm-openb" ${open}>Open${pro}</button></div></div></div>
@@ -2776,6 +2783,7 @@ dialog:has(.cm-sheet){width:min(1180px,calc(100% - 24px));height:min(92vh,1000px
 .cm-cfoot-bar{justify-content:flex-end;padding:10px 10px 10px 14px}
 /* the map's name on its central idea: always big enough to read, however large the map */
 .cm-peekb{overflow:hidden}
+.cm-mini{display:none}
 .cm-peek.pk-fixed{inset:auto;left:50%;top:50%;width:600px;height:300px;translate:-50% -50%}
 /* the name and the map sit a little below the middle, so they look centred under the course chip */
 .cm-mapcard .cm-peek,.cm-mapcard .cm-pkname{margin-top:10px}

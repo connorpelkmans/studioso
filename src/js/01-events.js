@@ -79,6 +79,8 @@ let noteDownIn = 0, noteWasTyping = false;
 document.addEventListener("click", e => {
   const downIn = noteDownIn && Date.now() - noteDownIn < 1500; noteDownIn = 0;
   if (suppressClick) { suppressClick = false; e.preventDefault(); e.stopPropagation(); return; }
+  // a click on a Review card's own space, not on one of its buttons, opens the card
+  if (!e.defaultPrevented && !e.target.closest("[data-act], button")) { const part = rvPart(e.target); if (part) { part.click(); return; } }
   const tab = e.target.closest("[data-tab]");
   if (tab) {
     if (tab.dataset.tab === "flashcards" && ui.tab === "flashcards") { ui.fc = null; ui.deckId = null; }

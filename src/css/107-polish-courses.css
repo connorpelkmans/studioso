@@ -96,13 +96,12 @@
   .rv-quiz .rv-opt{gap:4px;font-size:0}
   .rv-quiz .rv-opt i{width:7px;height:7px}
   .rv-quiz .rv-opt::after{content:"";flex:1;height:3px;border-radius:2px;background:#DDD4DA}
-  /* a map: more of its shape, without the words */
-  .cm-mapcard[data-rv] .cm-peek.pk-fixed{width:172px;height:86px;margin-top:0}
-  .cm-mapcard[data-rv] .cm-peek line,.cm-mapcard[data-rv] .cm-peek path{vector-effect:non-scaling-stroke}
-  .cm-mapcard[data-rv] .cm-peek:not(.pk-fixed){inset:8px 4px;width:calc(100% - 8px);height:calc(100% - 16px);margin-top:0}
-  .cm-mapcard[data-rv] .cm-peek text{display:none}
-  .cm-mapcard[data-rv] .cm-peekb > .cm-pkname{margin-top:0}
-  .cm-mapcard[data-rv] .cm-pkname > span{width:30px;height:15px;padding:0;border-radius:8px;font-size:0!important}
+  /* a map: a small one drawn whole (99-concept-map.js peekMini), not the card's picture cropped */
+  .cm-mapcard[data-rv] .cm-peekb > :is(.cm-peek,.cm-pkname){display:none}
+  .cm-mapcard[data-rv] .cm-mini{display:block;position:absolute;left:50%;top:50%;width:76px;height:80px;translate:-50% -50%}
+  .cm-mini line{stroke:color-mix(in srgb,var(--c) 55%,var(--ink));stroke-opacity:.45;stroke-width:1.4}
+  .cm-mini rect{fill:var(--surface);stroke:color-mix(in srgb,var(--c) 60%,var(--ink));stroke-width:1.3}
+  .cm-mini .cm-mini-r{fill:var(--c);stroke:none}
   /* a presentation: its screen */
   .rv-pres[data-rv] .pr-scr{position:relative;inset:auto;margin:0;width:62px}
   .rv-pres[data-rv] .pr-rod{height:5px}
