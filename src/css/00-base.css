@@ -2106,7 +2106,7 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .nu-body{flex:1 1 260px;min-width:0;display:grid;gap:3px}
 .nu-title{border:0;background:none;padding:0;text-align:start;font:700 1.08rem var(--display);color:var(--ink);cursor:pointer}
 /* hovering underlines the task's name only, not the course code or Take-home beside it (or the spaces between) */
-.nu-title:hover .nu-tt{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+@media (hover:hover){.nu-title:hover .nu-tt{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}}
 .nu-why{font-size:.86rem;color:var(--muted)}
 .nu-step{font-size:.86rem;font-weight:600}
 .nu-acts{display:flex;gap:6px;flex-wrap:wrap;margin-left:auto}
@@ -2124,7 +2124,7 @@ li.task .pp-row-btn:last-child{margin-right:12px}
 .plan-row>.check svg{width:13px;height:13px}
 .plan-main{grid-area:main;display:flex;align-items:center;gap:8px;min-width:0;padding:6px 0;border:0;background:none;text-align:start;color:var(--ink);font:inherit;cursor:pointer}
 .plan-main .task-title{font-weight:600;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.plan-main:hover .task-title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}
+@media (hover:hover){.plan-main:hover .task-title{text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px}}
 .pr-chip{flex:none;display:inline-flex;align-items:center;gap:5px;font:700 .68rem/1 var(--body);letter-spacing:.03em;color:color-mix(in srgb,var(--c) 55%,var(--ink));background:color-mix(in srgb,var(--c) 13%,transparent);border:0;border-radius:999px;padding:3px 8px 3px 7px;white-space:nowrap;font-variant-numeric:normal}
 .pr-chip::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
 .pr-chip.gt-chip::before{display:none}

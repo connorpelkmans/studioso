@@ -7,7 +7,7 @@ const {chromium, executablePath} = require("./pw");
 let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
 const cards = k => [...Array(6)].map((_, i) => ({id: k + i, front: "Term " + i, back: "Meaning " + i, box: 0, seen: 0, right: 0, wrong: 0}));
 const quiz = {id: "q1", title: "Mechanics Quiz", created: 1, questions: [...Array(3)].map((_, i) => ({id: "qq" + i, type: "single", stem: "Question " + i, options: ["A one", "B two", "C three"], correct: [1]})), results: []};
-const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], tasks: [], courses: [{id: "c1", name: "Physics", code: "PHYS 1", color: "#3B6FE0"}],
+const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], tasks: ["Hey", "Second task"].map((title, i) => ({id: "t" + i, title, type: "Assignment", courseId: "c1", due: "2099-01-0" + (i + 1), status: "todo", hours: 2, created: 1})), courses: [{id: "c1", name: "Physics", code: "PHYS 1", color: "#3B6FE0"}],
   decks: [...Array(9)].map((_, i) => Object.assign({id: "d" + i, name: "Deck " + i, courseId: "c1", created: 9 - i, cards: cards("k" + i)}, i ? {} : {aiQuizzes: [quiz]}))};
 (async () => {
   const browser = await chromium.launch({executablePath}), errs = [];
@@ -48,6 +48,15 @@ const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], 
       await list("cards"); p = await at('[data-rv="d1"] .rv-nm'); await touch("touchStart", [p]); for (let i = 1; i < 6; i++) await touch("touchMove", [[p[0], p[1] - i * 20]]); await touch("touchEnd", []); await page.waitForTimeout(500); ok(!await title() && !await acts(), "a scroll that starts on a card opens nothing");
       await list("cards"); p = await at('[data-rv="d1"] .rv-nm'); await touch("touchStart", [p]); const up = await page.waitForFunction(() => document.body.classList.contains("rv-dragging"), null, {timeout: 8000}).then(() => true, () => false); await touch("touchEnd", []); await page.waitForTimeout(600); ok(up && !await title(), "a held card is picked up, not opened");
       await list("cards"); p = await at('[data-rv="d1"] .rv-nm'); await touch("touchStart", [p, [p[0], p[1] + 90]]); await touch("touchEnd", []); await page.waitForTimeout(400); ok(!await title(), "two fingers open nothing");
+      // a task's title in Today's Plan stays where it is under a finger
+      await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); document.querySelector('nav.tabs [data-tab="board"]').click(); }); await page.waitForTimeout(500);
+      for (const [btn, words] of [[".nu-title", ".nu-tt"], [".plan-main", ".task-title"]]) {
+        await at(`#view ${btn} ${words}`); const box = () => page.evaluate(([b, w]) => { const e = document.querySelector(`#view ${b} ${w}`), r = e.getBoundingClientRect(); return {x: r.left, w: r.width, line: getComputedStyle(e).textDecorationLine, dim: +getComputedStyle(e.closest("button")).opacity}; }, [btn, words]);
+// (pressed as the browser marks it: touches sent this way don't set :active by themselves)
+        await cdp.send("DOM.enable"); await cdp.send("CSS.enable"); const {root} = await cdp.send("DOM.getDocument"), {nodeId} = await cdp.send("DOM.querySelector", {nodeId: root.nodeId, selector: "#view " + btn}), force = l => cdp.send("CSS.forcePseudoState", {nodeId, forcedPseudoClasses: l});
+        const was = await box(); await force(["active", "hover"]); await page.waitForTimeout(400); const down = await box(); await force([]);
+        ok(down.x === was.x && down.w === was.w && down.line === "none" && down.dim < 1, `${btn}: the words don't move or get a line under them when pressed, they dim: ${JSON.stringify(down)}`);
+      }
       await ctx.close();
     }
     // hover looks: a mouse only

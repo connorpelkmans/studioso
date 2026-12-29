@@ -70,7 +70,8 @@
 .cls-it-main{flex:1;min-width:0;display:grid;gap:1px;text-align:start;border:0;background:none;padding:0;font:inherit;color:var(--ink);cursor:pointer}
 .cls-it-main b{font-weight:700;overflow-wrap:anywhere}
 .cls-it-main .mini{display:flex;align-items:center;gap:6px;flex-wrap:wrap;overflow:hidden}
-.cls-it-main:hover b,.cls-it-main:focus-visible b{text-decoration:underline;text-underline-offset:2px}
+.cls-it-main:focus-visible b{text-decoration:underline;text-underline-offset:2px}
+@media (hover:hover){.cls-it-main:hover b{text-decoration:underline;text-underline-offset:2px}}
 .cls-src{display:inline-flex;align-items:center;gap:3px}
 .cls-src svg{width:12px;height:12px}
 .cls-src svg.od-lg{width:15px}
