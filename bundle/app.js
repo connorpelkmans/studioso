@@ -36026,13 +36026,15 @@ const SCN20 = (() => {
   /* Sharpness. The canvases are drawn at the screen's own pixels, like the still layers around them: at less (they were held to 1.25
      or 1.5), everything that moves looked blurry beside everything that doesn't. A device that can't draw a scene that fine in time steps
      down by itself (pacer(), below): d[0] is the full sharpness, the last is the least it goes to */
-  const PX_MAX = 9e6, BIG_AREA = 1.5e6, KEEP = "sb-scene-px";
+  const PX_MAX = 9e6, BIG_AREA = 1.5e6, KEEP = "sb-scene-px2";
+  // a phone or tablet draws them at 2 pixels a point at most: at an iPhone's 3 it was over twice the drawing, for a difference too fine to see, and it made phones hot
+  const touchDev = () => { try { return matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) { return false; } };
   const fitLog = () => { try { const m = JSON.parse(localStorage.getItem(KEEP) || "{}"); return m && typeof m === "object" ? m : {}; } catch (e) { return {}; } };
   // what this device settled on for a scene, for two weeks (then it tries the full sharpness again)
   const fitted = sc => { const e = fitLog()[sc]; return e && Date.now() - e[1] < 12096e5 ? e[0] : 0; };
   const fitSave = (sc, i) => { try { const m = fitLog(); if (i > 0) m[sc] = [i, Date.now()]; else delete m[sc]; localStorage.setItem(KEEP, JSON.stringify(m)); } catch (e) {} };
   function densities(W, H){
-    const dev = window.devicePixelRatio || 1, low = Math.min(dev, W * H > BIG_AREA ? 1.25 : 1.5), full = Math.max(low, Math.min(dev, 3, Math.sqrt(PX_MAX / (W * H))));
+    const dpr = window.devicePixelRatio || 1, dev = touchDev() ? Math.min(dpr, 2) : dpr, low = Math.min(dev, W * H > BIG_AREA ? 1.25 : 1.5), full = Math.max(low, Math.min(dev, 3, Math.sqrt(PX_MAX / (W * H))));
     return [full, Math.max(low, full * 0.75), low].filter((d, i, a) => !i || d < a[i - 1] - 0.05);
   }
   /* Watches how evenly a scene's frames come (it runs in the worker too, so it stands alone). Two slow spells in a row and it says to
@@ -40670,6 +40672,9 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
     clearTimeout(SEM.timer); SEM.due = at;
     SEM.timer = setTimeout(() => { SEM.timer = 0; SEM.due = 0; semRun(); }, at - Date.now());
   }
+  // The model on this device keeps the processor busy the whole time it reads. A phone rests three times as long as each batch took (at most
+  // 12 seconds): going flat out until everything was read made it hot. What's read is kept, so it carries on from there next time
+  const devRest = took => { let touch = false; try { touch = matchMedia("(hover: none) and (pointer: coarse)").matches; } catch (e) {} return touch ? Math.max(400, Math.min(12000, took * 3)) : 60; };
   async function semRun(){
     if (SEM.running) { SEM.again = true; return; }
     if (!semOn()) return;
@@ -40686,12 +40691,13 @@ const HOLIDAY_ORDER = ["lunarnewyear", "valentines", "ramadan", "holi", "stpatri
         for (const p of list) { const k = m + ":" + p.h; if (SEM.vecs.has(k)) { have++; continue; } if (!seen.has(p.h)) { seen.add(p.h); if (todo.length < B) todo.push(p); } }
         SEM.total = list.length; SEM.left = list.length - have; drawFoot();
         if (!todo.length) { semGc(); break; }
-        const vecs = await embed(todo.map(p => ({title: p.title, text: p.text})), false);
+        const t0 = Date.now(), vecs = await embed(todo.map(p => ({title: p.title, text: p.text})), false);
         const m2 = embModel(), rows = [];
         todo.forEach((p, i) => { const v = {q: vecs[i].q, s: vecs[i].s}; SEM.vecs.set(m2 + ":" + p.h, v); rows.push([m2 + ":" + p.h, v]); });
         await dbPutMany("vec", rows);
         // Studyboard AI Pro allows 20 requests a minute, shared with everything else
-        await wait((embedder() || {}).kind === "studyboard" ? 4000 : (embedder() || {}).kind === "device" ? 60 : 700); await idle();
+        await wait((embedder() || {}).kind === "studyboard" ? 4000 : (embedder() || {}).kind === "device" ? devRest(Date.now() - t0) : 700); await idle();
+        while (document.hidden && (embedder() || {}).kind === "device") await wait(3000);
       }
     } catch(e) {
       SEM.err = e && e.message || "Search by meaning isn't working right now.";
@@ -41878,22 +41884,33 @@ Return JSON only.`;
   function open(q, opts){
     opts = opts || {};
     const d = D(); if (!d) return;
-    if (!d.open) { S.prevFocus = document.activeElement; d.sbOver = !!opts.over; try { d.showModal(); } catch(e) { d.setAttribute("open", ""); } d.sbOver = false; }
+    // In the iPhone app the keyboard waits until Search is up. Raised in the same moment, iOS drew the keyboard first and left the page as it
+    // was for over half a second, so Search was suddenly there with its entrance already over. (The app may raise it without a tap; a
+    // browser may not, so there the box takes focus inside the tap.)
+    const inp = $("#sxQ"), later = !d.open && document.documentElement.classList.contains("kb-native") && matchMedia("(max-width:639px)").matches;
+    if (!d.open) {
+      S.prevFocus = document.activeElement; d.sbOver = !!opts.over;
+      if (later) { inp.disabled = true; d.tabIndex = -1; }   // (a dialog gives focus to its first box as it opens)
+      try { d.showModal(); } catch(e) { d.setAttribute("open", ""); } d.sbOver = false;
+      if (later) { inp.disabled = false; d.focus({preventScroll: true}); }
+    }
     S.open = true; S.active = 0; S.over = !!opts.over;
     if (opts.mode === "ask" || opts.mode === "find") S.mode = opts.mode;
     if (opts.type && CHIP[opts.type]) S.type = opts.type;
     if (opts.course !== undefined) { const c = opts.course || ""; if (c !== S.course || opts.fresh) resetThread(); S.course = c; S.scopeSet = true; S.autoScope = ""; }
     else if (S.autoScope && S.autoScope === S.course) { S.course = ""; S.autoScope = ""; S.scopeSet = false; }
     else if (!S.course) S.scopeSet = false;
-    const inp = $("#sxQ");
     if (typeof q === "string") inp.value = q;
     S.q = inp.value;
     syncModeUi();
     draw();
     // the index and the files are read once Search is up (typing sooner builds the index itself), so it appears at once and its entrance plays smoothly
     clearTimeout(S.warmT);
-    if (S.q.trim()) warm(); else S.warmT = setTimeout(() => { if (!S.open) return; warm(); setTimeout(() => { if (S.open) ensureItems(); }, 60); }, 450);
-    inp.focus(); inp.select();
+    if (S.q.trim()) warm(); else S.warmT = setTimeout(() => { if (!S.open) return; warm(); setTimeout(() => { if (S.open) ensureItems(); }, 60); }, later ? 1100 : 450);
+    const box = () => { inp.focus(); inp.select(); };
+    clearTimeout(S.focusT);
+    if (later) requestAnimationFrame(() => requestAnimationFrame(() => { S.focusT = setTimeout(() => { const a = document.activeElement; if (d.open && (!a || a === d || a === document.body)) box(); }, 330); }));
+    else box();
     if (S.mode === "ask" && typeof q === "string" && q.trim() && opts.run !== false) runAsk();
   }
   function close(){ const d = D(); if (d && d.open) d.close(); }
@@ -157903,8 +157920,8 @@ const AUTOPILOT = (() => {
   const touch = () => { lastInput = Date.now(); if (idle) { idle = false; emit(); } };
   ["pointerdown", "keydown", "wheel", "touchstart", "pointermove", "scroll"].forEach(ev => document.addEventListener(ev, touch, {passive: true, capture: true}));
   setInterval(() => { if (!idle && Date.now() - lastInput > IDLE_MS) { idle = true; emit(); } }, 15000);
-  // A sheet or the Focus timer that fills a phone screen hides the scene
-  const coverDlgs = () => [dlg, document.getElementById("pomoDlg")].filter(Boolean);
+  // A sheet, Search or the Focus timer that fills a phone screen hides the scene
+  const coverDlgs = () => [dlg, document.getElementById("pomoDlg"), document.getElementById("sxDlg")].filter(Boolean);
   const syncCover = () => { const c = !!(mqPhone && mqPhone.matches && coverDlgs().some(d => d.open)); if (c !== covered) { covered = c; emit(); } };
   // Every dialog
   const passOpen = () => { ["dlg", "pomoDlg", "alarmDlg", "sxDlg"].forEach(id => { const d = document.getElementById(id); if (d && d.open) { try { a11yPass(d); } catch (e) {} setTimeout(() => { try { a11yPass(d); } catch (e) {} }, 400); } }); };
@@ -158761,10 +158778,11 @@ if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDu
         // on a computer the fading copy goes the moment the same sheet opens again with something new (see dropGhost)
         if (!phone) d.__smGhost = host;
         if (sc2) sc2.scrollTop = st;   // where it was scrolled to
-        // it starts moving on the next frame, once the page's own work after closing (saving, redrawing the list) is done, so the
-        // whole slide is seen rather than its last few frames
-        const done = () => host.remove(); setTimeout(done, 900);
-        requestAnimationFrame(() => {
+        // it starts moving once it has been drawn where the sheet was, after the page's own work on closing (saving, redrawing the list): on a
+        // phone that first drawing takes long enough that a slide already running was nearly over, or all over (Search), when it was first seen
+        const done = () => host.remove(); setTimeout(done, 1200);
+        const drawn = f => requestAnimationFrame(() => phone ? requestAnimationFrame(f) : f());
+        drawn(() => {
           const ease = phone ? {duration: 300, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards"} : {duration: 150, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards"};
           const a = phone ? c.animate([{transform: "translateY(0)"}, {transform: "translateY(" + Math.max(r.height, innerHeight - r.top) + "px)"}], ease)
             : c.animate([{opacity: 1, transform: "none"}, {opacity: 0, transform: "translateY(8px)"}], ease);

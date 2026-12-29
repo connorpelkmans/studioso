@@ -103,10 +103,11 @@
         // on a computer the fading copy goes the moment the same sheet opens again with something new (see dropGhost)
         if (!phone) d.__smGhost = host;
         if (sc2) sc2.scrollTop = st;   // where it was scrolled to
-        // it starts moving on the next frame, once the page's own work after closing (saving, redrawing the list) is done, so the
-        // whole slide is seen rather than its last few frames
-        const done = () => host.remove(); setTimeout(done, 900);
-        requestAnimationFrame(() => {
+        // it starts moving once it has been drawn where the sheet was, after the page's own work on closing (saving, redrawing the list): on a
+        // phone that first drawing takes long enough that a slide already running was nearly over, or all over (Search), when it was first seen
+        const done = () => host.remove(); setTimeout(done, 1200);
+        const drawn = f => requestAnimationFrame(() => phone ? requestAnimationFrame(f) : f());
+        drawn(() => {
           const ease = phone ? {duration: 300, easing: "cubic-bezier(.4,0,.6,1)", fill: "forwards"} : {duration: 150, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards"};
           const a = phone ? c.animate([{transform: "translateY(0)"}, {transform: "translateY(" + Math.max(r.height, innerHeight - r.top) + "px)"}], ease)
             : c.animate([{opacity: 1, transform: "none"}, {opacity: 0, transform: "translateY(8px)"}], ease);

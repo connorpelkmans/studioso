@@ -783,7 +783,10 @@
       var r = root(); if (!r) return;
       full();
       var c = cover();
-      r.style.setProperty("--kb-h", c + "px"); r.style.setProperty("--vv-h", (innerHeight - c) + "px");
+      // (only when it changed: each of these has the phone work out the look of the whole page again)
+      var kh = c + "px", vh = (innerHeight - c) + "px", st = r.style;
+      if (st.getPropertyValue("--kb-h") !== kh) st.setProperty("--kb-h", kh);
+      if (st.getPropertyValue("--vv-h") !== vh) st.setProperty("--vv-h", vh);
       try { window.dispatchEvent(new Event("sb-kb-cover")); } catch (e) {}
     };
     window.sbVisibleH = function () { return innerHeight - cover(); };
