@@ -35,6 +35,13 @@ const SEED = {v: 2, updated: 1, settings: {}, notes: [], files: [], events: [], 
       await list("quizzes"); await tap(".rv-quiz .rv-nm"); ok(await acts() === "qz-open" && !await page.evaluate(() => document.querySelector(".rv-quiz")), "one tap on a quiz opens it" + how);
       await page.reload(); await page.waitForTimeout(1300);
       await list("cards"); let sp = await at('[data-rv="d0"] .rv-nm'); await touch("touchStart", [sp]); await page.waitForTimeout(400); await touch("touchEnd", []); await page.waitForTimeout(400); ok(/Deck/.test(await title()), "an unhurried tap (0.4 s) opens it too" + how);
+      // the whole card gives under a finger anywhere that opens it, and lets go after; Study and the ... menu don't move the card
+      for (const [v, card, part, gives] of [["cards", "d1", ".rv-peek", true], ["cards", "d1", ".rv-nm", true], ["cards", "d1", ".rv-sub", true], ["cards", "d1", ".rv-known", true], ["cards", "d1", ".rv-go", false], ["cards", "d1", ".rv-dots", false], ["quizzes", "", ".rv-peek", true], ["quizzes", "", ".rv-nm", true]]) {
+        await list(v); const c = card ? `[data-rv="${card}"]` : ".rv-quiz", q = await at(`${c} ${part}`); await touch("touchStart", [q]); await page.waitForTimeout(260);
+        const w = await page.evaluate(c => { const e = document.querySelector(c); return new DOMMatrix(getComputedStyle(e).transform).a; }, c);
+        await touch("touchMove", [[q[0], q[1] - 40]]); await page.waitForTimeout(260); const after = await page.evaluate(c => new DOMMatrix(getComputedStyle(document.querySelector(c)).transform).a, c); await touch("touchCancel", []);
+        ok((gives ? Math.abs(w - .985) < .002 : w === 1) && after === 1, `a finger on ${v} ${part} ${gives ? "shrinks the whole card a little" : "leaves the card as it is"}, and it's back once the finger moves off: ${w}, ${after}`);
+      }
       // a redraw while the finger is down
       await list("cards"); let p = await at('[data-rv="d1"] .rv-nm'); await touch("touchStart", [p]); await page.evaluate(() => { const g = document.querySelector(".rv-grid"); g.replaceWith(g.cloneNode(true)); }); await touch("touchEnd", []); await page.waitForTimeout(400); ok(/Deck/.test(await title()), "a tap still opens the deck when the page is redrawn under it");
       // not taps

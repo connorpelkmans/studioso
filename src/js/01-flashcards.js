@@ -608,15 +608,24 @@ document.addEventListener("visibilitychange", () => { if (document.hidden && rvD
 // only clicks when nothing on the page changes for it, so a tap could do nothing until it was made again. A hold, a scroll and a tap
 // that stops a scroll aren't taps; anything typed in, and links, keep the browser's own
 let rvTap = null, rvScrollAt = -1e9;
+// The whole card gives a little under a finger that would open it, wherever on the card it is (99-smooth.css .rv-press); Study and the ... menu give by themselves
+let rvPressed = null;
+const rvPressOff = () => { if (rvPressed) rvPressed.classList.remove("rv-press"); rvPressed = null; };
+function rvPressOn(tile, el){
+  const open = tile.querySelector(".rv-peek, .cm-peekb, .wsr-peekb");
+  if (open && (el === open || (el.dataset.act === open.dataset.act && el.dataset.id === open.dataset.id))) { rvPressed = tile; tile.classList.add("rv-press"); }
+}
 document.addEventListener("scroll", e => { if (e.target === document) rvScrollAt = performance.now(); }, {passive: true});
 document.addEventListener("touchstart", e => {
-  rvTap = null;
+  rvTap = null; rvPressOff();
   const t = e.touches[0], tile = e.target.closest && e.target.closest(RV_TILE);
   if (!tile || e.touches.length !== 1 || e.defaultPrevented || performance.now() - rvScrollAt < 120) return;
   const el = rvPart(e.target); if (!el || el.disabled) return;
   const tap = rvTap = {el, x: t.clientX, y: t.clientY, at: e.timeStamp, key: tile.dataset.rv, act: el.dataset.act, id: el.dataset.id, top: window.scrollY};
+  rvPressOn(tile, el);
   // (heard on the part that was touched: a redraw while the finger is down takes it off the page, and its lift no longer reaches the document)
   e.target.addEventListener("touchend", ev => {
+    rvPressOff();
     if (rvTap !== tap) return; rvTap = null;
     const p = ev.changedTouches[0];
     if (!ev.cancelable || ev.defaultPrevented || (rvDrag && rvDrag.started) || Math.abs(window.scrollY - tap.top) > 4 || ev.timeStamp - tap.at > RV_HOLD + 100 || !p || Math.hypot(p.clientX - tap.x, p.clientY - tap.y) > 10) return;
@@ -625,15 +634,15 @@ document.addEventListener("touchstart", e => {
     ev.preventDefault(); now.click();
   }, {once: true, passive: false});
 }, {passive: true});
-document.addEventListener("touchmove", e => { const t = e.touches[0]; if (rvTap && (!t || e.touches.length > 1 || Math.hypot(t.clientX - rvTap.x, t.clientY - rvTap.y) > 10)) rvTap = null; }, {passive: true});
-document.addEventListener("touchcancel", () => { rvTap = null; });
+document.addEventListener("touchmove", e => { const t = e.touches[0]; if (rvTap && (!t || e.touches.length > 1 || Math.hypot(t.clientX - rvTap.x, t.clientY - rvTap.y) > 10)) { rvTap = null; rvPressOff(); } }, {passive: true});
+document.addEventListener("touchcancel", () => { rvTap = null; rvPressOff(); });
 document.addEventListener("contextmenu", e => { if (rvDrag) e.preventDefault(); });
 document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(RV_TILE)) e.preventDefault(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && rvDrag && rvDrag.started) { e.preventDefault(); rvEnd(false); } });
 window.addEventListener("blur", () => { if (rvDrag) rvEnd(false); });
 function rvStart(){
   const d = rvDrag, el = d.el;
-  clearTimeout(d.timer);
+  clearTimeout(d.timer); rvPressOff();
   if (!el.isConnected) { rvDrag = null; return; }
   const r = el.getBoundingClientRect();
   d.started = true; renderBlocked = true;

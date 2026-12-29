@@ -1750,7 +1750,7 @@ function skinLoadingNote(id){
   try { if (el.hasAttribute("popover")) { if (!el.matches(":popover-open")) el.showPopover(); } } catch (e) {}
   const html = `<span class="sl-spin" aria-hidden="true"></span><span>Loading ${esc(name)}…</span>`;
   if (el.dataset.id !== id) { el.dataset.id = id; el.innerHTML = html; }
-  requestAnimationFrame(() => el.classList.add("show"));
+  requestAnimationFrame(() => { if (skinWaitT) el.classList.add("show"); }); // (not if the theme came before this frame: it would stay up)
   // (a pack whose request ends without a word, such as one asked again for another account, is caught here)
   // (and a dialog opened over it since is put back under it)
   let dlgs = document.querySelectorAll("dialog[open]").length;

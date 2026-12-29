@@ -48,7 +48,11 @@ html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .
 @media (hover:none){html:not([data-motion="static"]) :where(button):not(._):not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active,html:not([data-motion="static"]) .btn:not(nav.tabs button):not([data-sortable] > [data-sort-id] > button):not(.rv-peek):active{transform:scale(.97)}}
 /* a deck, quiz or presentation card's picture is a button that fills the top of the card: shrinking it alone showed its square
    corners inside the card's rounded frame, so the whole card gives a little instead */
-@media (hover:none){html:not([data-motion="static"]) .rv-card:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease,transform var(--mo-1) ease}}
+@media (hover:none){html:not([data-motion="static"]) .rv-card.prg-gcard:has(.rv-peek:active){transform:scale(.985)}html:not([data-motion="static"]) .rv-card{transition:translate var(--mo-3) ease,box-shadow var(--mo-3) ease,transform var(--mo-1) ease}}
+/* Review's own cards (maps and papers too) give under a finger anywhere on them that opens the card (01-flashcards.js rvPressOn), and nothing inside gives by itself */
+@media (hover:none){html:not([data-motion="static"]) [data-rv-kind] > [data-rv]:not(.rv-card){transition:transform var(--mo-1) ease}
+  html:not([data-motion="static"]) body [data-rv].rv-press.rv-press{transform:scale(.985)}
+  html:not([data-motion="static"]) body [data-rv].rv-press.rv-press button:active{transform:none!important}}
 dialog:focus,dialog:focus-visible{outline:none}
 dialog [tabindex="-1"]:focus,dialog [tabindex="-1"]:focus-visible{outline:none}
 /* a sheet focuses its heading on opening (99-smooth.js): no ring, it is not something to press */
