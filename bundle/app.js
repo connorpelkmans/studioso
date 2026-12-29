@@ -120037,6 +120037,7 @@ var SBINK = null;
 .pdr-pages.ink-on.ink-fingers .ink-layer,.ink-stage.ink-fingers .ink-layer{touch-action:none}
 .pdr-pages.ink-on .textLayer{pointer-events:none}
 dialog:has(.ink-sheet){width:min(980px,calc(100% - 24px));height:min(94vh,1400px)}
+@media (max-width:600px){dialog:has(.ink-sheet){width:100%}}
 .ink-sheet{height:100%;display:flex;flex-direction:column;position:relative}
 .ink-stage{flex:1;min-height:0;overflow:auto;background:color-mix(in srgb,var(--ink) 8%,var(--soft));padding:12px;display:flex;align-items:flex-start;justify-content:center}
 .ink-paper{position:relative;flex:none;background:var(--nc,#FFF8D6);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.08)}
@@ -125366,6 +125367,7 @@ html[data-mo-static] .pde-bar.pde-in,html[data-mo-static] .pde-menu.pde-pop,html
 .pde-diff del{background:#fde2e2;color:#8a1c1c;text-decoration:line-through}
 .pde-diff ins{background:#dcf5e3;color:#14532d;text-decoration:none}
 .pde-scan{width:min(820px,calc(100% - 24px))}
+@media (max-width:600px){.pde-scan{width:100%}}
 .pde-scan-btn,[data-act="pdt-convert"],[data-act="pdt-tools"]{display:inline-flex;align-items:center;gap:7px}
 .pde-scan-btn svg,[data-act="pdt-convert"] svg,[data-act="pdt-tools"] svg{flex:none;width:16px;height:16px}
 .pde-scan-sheet .sheet-body{display:grid;gap:12px}
@@ -126239,6 +126241,7 @@ function reviewMemoryStore(){
   const css = document.createElement("style");
   css.textContent = `
 .pdt-dlg{width:min(720px,calc(100% - 24px))}
+@media (max-width:600px){.pdt-dlg{width:100%}}
 .pdt-sub{margin:0 18px 6px}
 .pdt-body{display:grid;gap:12px}
 .pdt-body select{max-width:100%}
@@ -159244,6 +159247,7 @@ if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDu
   const css = document.createElement("style");
   css.textContent = `
 dialog:has(> .fi-sheet){width:min(440px,calc(100% - 32px))!important;max-width:440px!important}
+@media (max-width:600px){dialog:has(> .fi-sheet){width:100%!important;max-width:100%!important}}
 .fi-sheet{width:100%;overflow:hidden}
 .fi-hero{position:relative;display:grid;place-items:center;height:150px;background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--fc) 34%,var(--surface)),color-mix(in srgb,var(--fc) 12%,var(--surface)) 70%)}
 .fi-hero::before,.fi-hero::after{content:"";position:absolute;border-radius:50%;background:color-mix(in srgb,var(--fc) 18%,transparent)}

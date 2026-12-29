@@ -1,5 +1,6 @@
 /* Learn (97-learn.js) */
 dialog:has(.sheet.lr-sheet){width:min(640px,calc(100% - 24px))}
+@media (max-width:600px){dialog:has(.sheet.lr-sheet){width:100%}}
 .lr-sheet{--lr-m:var(--leaf,#1E9E74);--lr-f:var(--warn,#B86A00);--lr-no:var(--late,#C8352E)}
 .lr-sheet .sheet-body{display:flex;flex-direction:column;gap:12px}
 .lr-sheet .sheet-foot{align-items:center}

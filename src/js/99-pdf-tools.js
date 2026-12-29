@@ -736,6 +736,7 @@ function reviewMemoryStore(){
   const css = document.createElement("style");
   css.textContent = `
 .pdt-dlg{width:min(720px,calc(100% - 24px))}
+@media (max-width:600px){.pdt-dlg{width:100%}}
 .pdt-sub{margin:0 18px 6px}
 .pdt-body{display:grid;gap:12px}
 .pdt-body select{max-width:100%}

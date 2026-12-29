@@ -4807,7 +4807,8 @@ SCENES.stpatricks = function (W, H, dk, rnd) {
   var bw = (ph ? 58 : 96) * u, rr = ph ? Math.min(W * 0.96, H * 0.47) : Math.max(H * 0.63, W * 0.37), cy = py - 62 * pk + 12 * u, cx = px + rr, r0 = rr - bw / 2;
   q_p(far, circ(cx, cy, r0 + bw * 0.3), q_rad(far, cx, cy, r0 + bw * 0.3, [[0, '#FFFFFF', 0.06], [0.8, '#FFFFFF', P2(0.3, 0.06)], [0.95, '#FFFFFF', P2(0.4, 0.09)], [1, '#FFFFFF', 0]]));
   var cc = dk ? ['#4F8796', '#386C7E', '#245064'] : ['#FFFFFF', '#F4FBFC', '#C3DEE8'];
-  (ph ? [[0.84, 0.13, 200], [0.1, 0.24, 170], [0.86, 0.62, 170], [0.5, 0.82, 110]] : [[0.89, 0.2, 290], [0.06, 0.3, 260], [0.34, 0.38, 200], [0.6, 0.34, 270], [0.47, 0.72, 190], [0.79, 0.62, 230], [0.02, 0.78, 190]]).forEach(function (c) { stpatricks_cloud(far, W * c[0], hz * c[1], c[2] * (ph ? 1 : u), q, cc, dk ? 0.92 : 0.96); });
+  // (upright: below the top bar and clear of the bow, over its left and top and one inside it)
+  (ph ? [[0.76, 0.375, 160], [0.16, 0.47, 150], [0.91, 0.8, 120], [0.1, 0.72, 104]] : [[0.89, 0.2, 290], [0.06, 0.3, 260], [0.405, 0.58, 160], [0.6, 0.47, 220], [0.53, 0.82, 170], [0.705, 0.72, 180], [0.02, 0.78, 190]]).forEach(function (c) { stpatricks_cloud(far, W * c[0], hz * c[1], c[2] * (ph ? 1 : u), q, cc, dk ? 0.92 : 0.96); });
   // green mountains
   function line(y0, a, k, s) { var p = SR(s), b = p() * 6, c = p() * 6; return function (x) { return y0 - a * Math.pow(0.5 + 0.5 * Math.sin(x / k + b), 1.5) - a * 0.2 * Math.sin(x / k * 2.7 + c) - a * 0.05 * Math.sin(x / k * 7.3); }; }
   function hill(L, f, step, c, x0, x1) { var P = [], x; for (x = x0; x < x1 + step; x += step) P.push([Math.min(x, x1), f(Math.min(x, x1))]); q_p(L, q_smooth(P) + 'V' + (H + 40) + 'H' + n1(x0) + 'Z', c); }
@@ -6122,7 +6123,8 @@ SCENES.lunarnewyear = function (W, H, dk, rnd) {
   // ---- the lantern strings, each with its own two ends at the edges of the picture
   var LC = dk ? {lit: 1, body: [[0, '#FFF0BE'], [0.3, '#FFBE6A'], [0.64, '#F4683A'], [1, '#C42B22']], rib: '#A8281E', hi: 'rgba(255,240,200,0.06)', g0: '#F7D27C', g1: '#EDB84C', g2: '#C98E2C', g3: '#8A5A16', knot: '#E2482F', t0: '#E2482F', t1: '#9A1F18', m: '#8A4A38', g: 'rgba(255,110,60,0.5)'} : {lit: 0, body: [[0, '#E44F42'], [0.3, '#D83B32'], [0.72, '#BE2726'], [1, '#8E1A1E']], rib: '#8E1A1E', hi: 'rgba(255,196,176,0.12)', g0: '#F5D27E', g1: '#E9B548', g2: '#C98F30', g3: '#94651C', knot: '#D23A30', t0: '#D23A30', t1: '#8E1A1E', m: '#7A4038', g: 'rgba(255,150,110,0.28)'};
   if (ANIM) ANIM.lanC = {m: LC.m, g: LC.g, w: ph ? 1.2 : 1.5};
-  var rows = ph ? [[-20, 8, W + 20, 14, 40, 78, 26], [-20, H * 0.42, W + 20, H * 0.4, 44, 95, 25]] : [[-20, 6, W * 0.52, -10, 74, 130, 34], [W * 0.55, -10, W + 30, H * 0.19, 56, 146, 36]];
+  // (upright: the first string hangs below the app's top bar, which on a phone with a notch is about 117px tall and hid its lanterns)
+  var top = Math.min(118, H * 0.15), rows = ph ? [[-20, top, W + 20, top + 6, 40, 78, 26], [-20, H * 0.42, W + 20, H * 0.4, 44, 95, 25]] : [[-20, 6, W * 0.52, -10, 74, 130, 34], [W * 0.55, -10, W + 30, H * 0.19, 56, 146, 36]];
   rows.forEach(function (rw, ri) { q_k(mid, q_smooth(b8_cat(rw[0], rw[1], rw[2], rw[3], rw[4], 14)), LC.m, ph ? 1.4 : 1.9);
     var n = Math.floor((rw[2] - rw[0]) / rw[5]); for (i = 0; i < n; i++) { var t = (i + 0.5) / n, x = lerp(rw[0], rw[2], t), y = lerp(rw[1], rw[3], t) + rw[4] * 4 * t * (1 - t), drop = 8 + ((i * 7 + ri * 3) % 5) * (ph ? 7 : 12), r = rw[6] * (0.8 + ((i * 3 + ri) % 4) * 0.1); (rw.st = rw.st || []).push([x, y, drop, r]); } });
   rows.forEach(function (rw) { (rw.st || []).forEach(function (q) {

@@ -5310,6 +5310,7 @@ html[data-mo-static] .pde-bar.pde-in,html[data-mo-static] .pde-menu.pde-pop,html
 .pde-diff del{background:#fde2e2;color:#8a1c1c;text-decoration:line-through}
 .pde-diff ins{background:#dcf5e3;color:#14532d;text-decoration:none}
 .pde-scan{width:min(820px,calc(100% - 24px))}
+@media (max-width:600px){.pde-scan{width:100%}}
 .pde-scan-btn,[data-act="pdt-convert"],[data-act="pdt-tools"]{display:inline-flex;align-items:center;gap:7px}
 .pde-scan-btn svg,[data-act="pdt-convert"] svg,[data-act="pdt-tools"] svg{flex:none;width:16px;height:16px}
 .pde-scan-sheet .sheet-body{display:grid;gap:12px}

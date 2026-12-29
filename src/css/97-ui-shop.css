@@ -61,6 +61,12 @@
 @media (max-width:600px){
   .ui-shop .shop-grid{grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:8px}
   .ui-shop .skin-prev{height:56px}
+  /* a collection's picture: tall enough for the scene to show, with a small card on it, and no "Light" over it (they're all the look you're in).
+     At 56px the cards filled it, hid the scene and hung past the bottom */
+  .ui-shop .ui-col-prev .skin-prev{height:104px}
+  .ui-shop .skin-prev .sp-main{min-height:0;overflow:hidden}
+  .ui-shop .ui-col-prev .sp-main{padding:8px 34% 0 8px}
+  .ui-shop .ui-col-prev :is(.sp-card.sm,.sp-mode){display:none}
   .ui-cols{grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:10px}
   .ui-shop .shop-mode{row-gap:6px}
   .ui-shop-bar .shop-tabs{flex-wrap:wrap;overflow:visible}
