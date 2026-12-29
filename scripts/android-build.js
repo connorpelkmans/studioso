@@ -109,6 +109,8 @@ const resDst = path.join(app, "src", "main", "res"), resSrc = path.join(wrap, "a
 // Capacitor's own strings.xml stays
 for (const sub of fs.readdirSync(resSrc, {withFileTypes: true}).filter(d => d.isDirectory()).map(d => d.name)) {
   fs.mkdirSync(path.join(resDst, sub), {recursive: true});
+  // widget files (sbw_*) that are gone from ours go from a project made earlier too: a leftover can name a colour that no longer exists
+  for (const f of fs.readdirSync(path.join(resDst, sub))) if (/^sbw_/.test(f) && !fs.existsSync(path.join(resSrc, sub, f))) fs.unlinkSync(path.join(resDst, sub, f));
   for (const f of fs.readdirSync(path.join(resSrc, sub))) fs.copyFileSync(path.join(resSrc, sub, f), path.join(resDst, sub, sub === "values" && f === "strings.xml" ? "studyboard_strings.xml" : f));
 }
 const brand = path.join(wrap, "branding", "res");

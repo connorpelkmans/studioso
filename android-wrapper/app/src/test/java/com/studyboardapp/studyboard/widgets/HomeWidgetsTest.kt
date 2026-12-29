@@ -227,6 +227,14 @@ class HomeWidgetsTest {
         draw("today-2x2-light", 150, 160, HomeWidgets.todayViews(ctx, sample(exam = false, cushion = false), now, 150, 160))
         draw("countdown-4x2-light", 320, 110, HomeWidgets.countdownViews(ctx, sample(), now, 320, 110))
         draw("countdown-2x1-light", 150, 60, HomeWidgets.countdownViews(ctx, sample(), now, 150, 60))
+        draw("today-3x2-light", 250, 160, HomeWidgets.todayViews(ctx, sample(exam = false), now, 250, 160))
+        val done = sample(exam = false).put("more", 0)
+        for (i in 0 until done.getJSONArray("tasks").length()) done.getJSONArray("tasks").getJSONObject(i).put("done", true)
+        draw("today-done-light", 250, 250, HomeWidgets.todayViews(ctx, done, now, 250, 250))
+        val due = sample(exam = false); due.getJSONArray("days").remove(1)
+        draw("countdown-deadline-light", 320, 110, HomeWidgets.countdownViews(ctx, due, now, 320, 110))
+        draw("preview-today-light", 220, 220, android.widget.RemoteViews(ctx.packageName, com.studyboardapp.studyboard.R.layout.sbw_today_preview))
+        draw("preview-countdown-light", 160, 70, android.widget.RemoteViews(ctx.packageName, com.studyboardapp.studyboard.R.layout.sbw_countdown_preview))
         draw("today-empty-light", 250, 160, HomeWidgets.todayViews(ctx, null, now, 250, 160))
     }
 
@@ -234,6 +242,7 @@ class HomeWidgetsTest {
     @Config(qualifiers = "+night")
     fun drawDark() {
         draw("today-4x4-dark", 320, 330, HomeWidgets.todayViews(ctx, sample(), now, 320, 330))
+        draw("today-2x2-dark", 150, 160, HomeWidgets.todayViews(ctx, sample(exam = false, cushion = false), now, 150, 160))
         draw("countdown-4x2-dark", 320, 110, HomeWidgets.countdownViews(ctx, sample(), now, 320, 110))
         draw("countdown-2x1-dark", 150, 60, HomeWidgets.countdownViews(ctx, sample(), now, 150, 60))
         val tight = sample().put("cushion", JSONObject().put("mins", -20).put("by", day(5)).put("state", "tight"))
@@ -241,13 +250,55 @@ class HomeWidgetsTest {
     }
 
     @Test
-    fun aDarkAccentIsLightenedOnTheDarkCard() {
-        val blue = Color.parseColor("#2C55D6")
-        assertEquals(blue, HomeWidgets.readable(blue, false))
-        val l = HomeWidgets.readable(blue, true)
-        assertTrue(Color.red(l) > Color.red(blue) && Color.blue(l) >= Color.blue(blue))
-        val pale = Color.parseColor("#9FC2FF")
-        assertEquals("a light accent is kept as it is", pale, HomeWidgets.readable(pale, true))
+    fun aCourseColourIsMovedUntilItStandsOut() {
+        val deep = Color.parseColor("#13235A"); val pale = Color.parseColor("#E6ECF8")
+        val navy = Color.parseColor("#1B2A6B")
+        assertTrue(HomeWidgets.contrast(navy, deep) < 1.5)
+        assertTrue(HomeWidgets.contrast(HomeWidgets.readable(navy, deep, Color.WHITE), deep) >= 3.2)
+        val lemon = Color.parseColor("#FFE97A")
+        assertTrue(HomeWidgets.contrast(HomeWidgets.readable(lemon, pale, deep), pale) >= 3.2)
+        assertEquals("one that already stands out is kept", lemon, HomeWidgets.readable(lemon, deep, Color.WHITE))
+    }
+
+    @Test
+    fun theRingCountsTheWholeDay() {
+        val d = sample().put("more", 3).put("moreDone", 1)
+        val m = HomeWidgetModel.today(d, now, clock, clockOf, tz)
+        assertEquals(9, m.total)
+        assertEquals(2, m.done)
+        assertEquals(0, HomeWidgetModel.today(null, now, clock, clockOf, tz).total)
+    }
+
+    @Test
+    fun startFocusOnTheNextTask() {
+        assertEquals("studyboard://action/focus?task=t%201", HomeWidgets.focusLink("t 1"))
+        val id = com.studyboardapp.studyboard.R.id.sbw_focus
+        val big = HomeWidgets.todayViews(ctx, sample(), now, 320, 330).apply(ctx, FrameLayout(ctx)).findViewById<View>(id)
+        assertTrue(big.visibility == View.VISIBLE && big.hasOnClickListeners())
+        val small = HomeWidgets.todayViews(ctx, sample(), now, 150, 160).apply(ctx, FrameLayout(ctx)).findViewById<View>(id)
+        assertEquals(View.GONE, small.visibility)
+    }
+
+    // nothing is cut off at the bottom: every visible row is inside the widget, whatever its size
+    @Test
+    fun whatIsShownFits() {
+        val long = sample()
+        long.getJSONArray("plan").getJSONObject(0).put("title", "Comparative analysis of the French and Haitian revolutions, final draft")
+        val den = ctx.resources.displayMetrics.density
+        for (d in listOf(sample(), sample(exam = false, cushion = false), long)) for (w in listOf(110, 150, 180, 250, 320)) for (h in listOf(110, 160, 180, 200, 250, 330, 420)) {
+            val v = HomeWidgets.todayViews(ctx, d, now, w, h).apply(ctx, FrameLayout(ctx))
+            v.measure(View.MeasureSpec.makeMeasureSpec((w * den).toInt(), View.MeasureSpec.EXACTLY), View.MeasureSpec.makeMeasureSpec((h * den).toInt(), View.MeasureSpec.EXACTLY))
+            v.layout(0, 0, v.measuredWidth, v.measuredHeight)
+            for (id in listOf(com.studyboardapp.studyboard.R.id.sbw_list, com.studyboardapp.studyboard.R.id.sbw_more)) {
+                val x = v.findViewById<View>(id)
+                if (x.visibility != View.VISIBLE || (x is android.view.ViewGroup && x.childCount == 0)) continue
+                val r = android.graphics.Rect(0, 0, x.width, x.height)
+                (v as android.view.ViewGroup).offsetDescendantRectToMyCoords(x, r)
+                assertTrue("${w}x$h: ends at ${r.bottom / den}dp", r.bottom <= h * den)
+                val need = if (x is android.widget.LinearLayout) (x.childCount * 32 * den).toInt() - 2 else 1
+                assertTrue("${w}x$h: ${x.height} of $need", x.height >= need)
+            }
+        }
     }
 
     @Test
@@ -260,6 +311,8 @@ class HomeWidgetsTest {
         assertTrue(first.findViewById<View>(com.studyboardapp.studyboard.R.id.sbw_row_check).hasOnClickListeners())
         assertTrue(first.findViewById<View>(com.studyboardapp.studyboard.R.id.sbw_row_title).hasOnClickListeners())
         val small = HomeWidgets.todayViews(ctx, sample(), now, 150, 160).apply(ctx, FrameLayout(ctx))
+        val wide = HomeWidgets.todayViews(ctx, sample(), now, 320, 160).apply(ctx, FrameLayout(ctx))
+        assertTrue("a 2-row widget still has a task to tick", wide.findViewById<android.widget.LinearLayout>(com.studyboardapp.studyboard.R.id.sbw_list).childCount >= 1)
         assertTrue("a 2x2 widget has fewer rows", small.findViewById<android.widget.LinearLayout>(com.studyboardapp.studyboard.R.id.sbw_list).childCount < list.childCount)
     }
 }

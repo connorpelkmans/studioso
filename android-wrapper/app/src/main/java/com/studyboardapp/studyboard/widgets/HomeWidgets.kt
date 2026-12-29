@@ -1,7 +1,8 @@
 // UNTESTED on a device (compiled in the debug build only; no emulator here)
 // The two home-screen widgets: Today (Do This Next, today's tasks with a tick each, Exam Mode's countdown at the top and the Time
 // Cushion line at the bottom) and Countdown (the next exam or big deadline). Both are drawn from the day the page saved
-// (HomeWidgetStore), in the system's light or dark colours (res/values-night) with the theme accent the page sent.
+// (HomeWidgetStore), in the "Deep Blue Rings" look of the iPhone widgets (SBWLook, StudyboardHomeWidgets.swift): deep blue, or pale blue
+// in light mode (res/values, values-night), a green ring for how much of the day is done, tomato for Start Focus and pink for exams.
 // They move on without the app: an inexact, non-waking AlarmManager alarm redraws them at the next block of the plan and just after
 // midnight (after midnight today's list comes from the week ahead, like the iPhone widgets).
 package com.studyboardapp.studyboard.widgets
@@ -14,7 +15,12 @@ import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.RectF
+import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.text.SpannableString
@@ -33,25 +39,61 @@ object HomeWidgets {
     const val EXTRA_TASK = "task"
     private const val MAIN = "com.studyboardapp.studyboard.MainActivity"
 
-    private fun color(hex: String, fallback: Int): Int = try { Color.parseColor(hex) } catch (e: Exception) { fallback }
+    private const val GREY = 0xFF8A94A6.toInt()
 
-    private fun night(ctx: Context): Boolean =
-        (ctx.resources.configuration.uiMode and android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES
+    private fun color(hex: String): Int = try { Color.parseColor(hex) } catch (e: Exception) { GREY }
 
-    /** The theme accent as text on the widget: in dark mode a dark accent is lightened until it reads on the dark background. */
-    fun readable(c: Int, dark: Boolean): Int {
-        if (!dark) return c
-        var x = c
+    /** How far apart two colours are to the eye (WCAG contrast: 1 is the same, 3 is enough for shapes). */
+    fun contrast(a: Int, b: Int): Double {
         fun lum(v: Int): Double {
             fun ch(n: Int): Double { val s = n / 255.0; return if (s <= 0.03928) s / 12.92 else Math.pow((s + 0.055) / 1.055, 2.4) }
             return 0.2126 * ch(Color.red(v)) + 0.7152 * ch(Color.green(v)) + 0.0722 * ch(Color.blue(v))
         }
+        val x = lum(a); val y = lum(b)
+        return (maxOf(x, y) + 0.05) / (minOf(x, y) + 0.05)
+    }
+
+    /** A course's colour as picked in the app, moved towards the text colour until it stands out from the background. */
+    fun readable(c: Int, bg: Int, ink: Int): Int {
+        var x = c
         var i = 0
-        while (lum(x) < 0.22 && i < 8) {   // about 4.5:1 on the dark card (#151B27)
-            x = Color.rgb(Color.red(x) + (255 - Color.red(x)) / 4, Color.green(x) + (255 - Color.green(x)) / 4, Color.blue(x) + (255 - Color.blue(x)) / 4)
+        fun step(p: Int, q: Int) = Math.round(p + (q - p) * 0.12f)
+        while (contrast(x, bg) < 3.2 && i < 12) {
+            x = Color.rgb(step(Color.red(x), Color.red(ink)), step(Color.green(x), Color.green(ink)), step(Color.blue(x), Color.blue(ink)))
             i++
         }
         return x
+    }
+
+    private fun course(ctx: Context, hex: String): Int = readable(color(hex), ctx.getColor(R.color.sbw_bg), ctx.getColor(R.color.sbw_ink))
+
+    /** A progress ring (a widget can't draw its own, so it's a picture). value: 0..1; tick: with a tick in the middle. */
+    private fun ring(ctx: Context, value: Float, color: Int, sizeDp: Int, widthDp: Float, tick: Boolean = false): Bitmap {
+        val den = ctx.resources.displayMetrics.density
+        val s = Math.round(sizeDp * den).coerceAtLeast(1)
+        val bmp = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val p = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE; strokeWidth = widthDp * den; strokeCap = Paint.Cap.ROUND; strokeJoin = Paint.Join.ROUND }
+        val half = p.strokeWidth / 2
+        val box = RectF(half, half, s - half, s - half)
+        p.color = ctx.getColor(R.color.sbw_ink); p.alpha = 34
+        c.drawOval(box, p)
+        p.color = color
+        val v = value.coerceIn(0f, 1f)
+        if (v >= 1f) c.drawOval(box, p) else if (v > 0f) c.drawArc(box, -90f, 360f * v, false, p)
+        if (tick) {
+            p.strokeWidth = s * 0.085f
+            val path = android.graphics.Path().apply { moveTo(s * 0.34f, s * 0.52f); lineTo(s * 0.455f, s * 0.63f); lineTo(s * 0.67f, s * 0.395f) }
+            c.drawPath(path, p)
+        }
+        return bmp
+    }
+
+    // how many lines a title takes (up to 2), in a width in dp
+    private fun lines(ctx: Context, text: String, sp: Float, widthDp: Int): Int {
+        val dm = ctx.resources.displayMetrics
+        val p = Paint().apply { typeface = Typeface.create("sans-serif-medium", Typeface.BOLD); textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, dm) }
+        return if (p.measureText(text) > (widthDp - 4) * dm.density) 2 else 1
     }
 
     /** Opens the app on a studyboard:// link (native-bridge.js passes it to the page: a task, or Today). */
@@ -62,6 +104,8 @@ object HomeWidgets {
     }
 
     fun taskLink(id: String): String = "studyboard://open?task=" + Uri.encode(id)
+
+    fun focusLink(id: String): String = "studyboard://action/focus?task=" + Uri.encode(id)
 
     private fun check(ctx: Context, id: String): PendingIntent {
         // the data URI keeps each row's PendingIntent apart
@@ -117,7 +161,8 @@ object HomeWidgets {
     /** The Today widget for a saved day at a time and a size (dp). */
     fun todayViews(ctx: Context, day: org.json.JSONObject?, now: Long, w: Int, h: Int): RemoteViews {
         val model = HomeWidgetModel.today(day, now, clock(ctx), clockOf(ctx))
-        val rv = RemoteViews(ctx.packageName, R.layout.sbw_today)
+        val narrow = w < 180
+        val rv = RemoteViews(ctx.packageName, if (narrow) R.layout.sbw_today_small else R.layout.sbw_today)
         rv.setOnClickPendingIntent(R.id.sbw_root, open(ctx, "studyboard://action/today"))
         if (model.setup) {
             rv.setViewVisibility(R.id.sbw_setup, View.VISIBLE)
@@ -126,68 +171,81 @@ object HomeWidgets {
         }
         rv.setViewVisibility(R.id.sbw_setup, View.GONE)
         rv.setViewVisibility(R.id.sbw_body, View.VISIBLE)
-        val accent = color(model.accent, Color.rgb(44, 85, 214))
-        val accentText = readable(accent, night(ctx))
-        val narrow = w < 180
-        // a short widget (2 rows) leaves the date out, so a task row fits under Do This Next
-        val showDate = model.dateLabel.isNotEmpty() && h >= 180
-
-        // Exam Mode: the countdown at the top
-        val exam = model.exam
-        if (exam != null) {
-            rv.setViewVisibility(R.id.sbw_exam, View.VISIBLE)
-            rv.setTextViewText(R.id.sbw_exam_text, examLine(exam))
-            rv.setInt(R.id.sbw_exam_dot, "setColorFilter", color(exam.color, accent))
-            rv.setOnClickPendingIntent(R.id.sbw_exam, open(ctx, taskLink(exam.id)))
-        } else rv.setViewVisibility(R.id.sbw_exam, View.GONE)
+        // a short widget (2 rows) leaves the date out, so more tasks fit
+        val showDate = model.dateLabel.isNotEmpty() && h >= 180 && !narrow
         rv.setTextViewText(R.id.sbw_date, model.dateLabel)
         rv.setViewVisibility(R.id.sbw_date, if (showDate) View.VISIBLE else View.GONE)
 
+        // the day's ring: how much is done, with what's left in the middle (a tick when that's nothing)
+        val left = model.total - model.done
+        if (model.total > 0) {
+            rv.setViewVisibility(R.id.sbw_ring, View.VISIBLE)
+            rv.setImageViewBitmap(R.id.sbw_ring_img, ring(ctx, model.done.toFloat() / model.total, ctx.getColor(R.color.sbw_done),
+                if (narrow) 34 else 54, if (narrow) 4.5f else 6f, left == 0))
+            rv.setTextViewText(R.id.sbw_ring_text, if (left == 0) "" else left.toString())
+            rv.setContentDescription(R.id.sbw_ring, "${model.done} of ${model.total} done")
+        } else rv.setViewVisibility(R.id.sbw_ring, View.GONE)
+
         // Do This Next
         val next = model.next
+        rv.setViewVisibility(R.id.sbw_next_label, if (next != null) View.VISIBLE else View.GONE)
+        var hasSub = false
         if (next != null) {
             rv.setViewVisibility(R.id.sbw_next, View.VISIBLE)
-            rv.setTextColor(R.id.sbw_next_label, accentText)
-            rv.setInt(R.id.sbw_next_bar, "setColorFilter", color(next.color, accent))
+            rv.setInt(R.id.sbw_next_dot, "setColorFilter", course(ctx, next.color))
             rv.setTextViewText(R.id.sbw_next_title, next.title)
             val sub = listOf(next.course, next.why).filter { it.isNotEmpty() }.joinToString(" · ")
+            hasSub = sub.isNotEmpty()
             rv.setTextViewText(R.id.sbw_next_sub, sub)
-            rv.setViewVisibility(R.id.sbw_next_sub, if (sub.isEmpty()) View.GONE else View.VISIBLE)
+            rv.setViewVisibility(R.id.sbw_next_sub_row, if (hasSub) View.VISIBLE else View.GONE)
             rv.setOnClickPendingIntent(R.id.sbw_next, open(ctx, taskLink(next.id)))
         } else rv.setViewVisibility(R.id.sbw_next, View.GONE)
         rv.setTextViewText(R.id.sbw_empty, model.empty)
         rv.setViewVisibility(R.id.sbw_empty, if (model.empty.isEmpty()) View.GONE else View.VISIBLE)
 
-        // Time Cushion, when the page sends it
-        val cu = model.cushion
+        // Start Focus on it (3 cells wide and 3 rows tall, or more), and the Time Cushion beside it when the page sends it
+        val showFocus = next != null && !narrow && h >= 200
+        rv.setViewVisibility(R.id.sbw_focus, if (showFocus) View.VISIBLE else View.GONE)
+        if (showFocus && next != null) rv.setOnClickPendingIntent(R.id.sbw_focus, open(ctx, focusLink(next.id)))
+        // (2 rows tall there's only room for that line or a task, and the task wins)
+        val cu = model.cushion?.takeIf { h >= 200 || model.tasks.isEmpty() }
         if (cu != null) {
             rv.setViewVisibility(R.id.sbw_cushion, View.VISIBLE)
             rv.setTextViewText(R.id.sbw_cushion_text, cu.text)
             val res = when (cu.state) { "spare" -> R.color.sbw_spare; "tight" -> R.color.sbw_tight; else -> R.color.sbw_short }
             rv.setInt(R.id.sbw_cushion_dot, "setColorFilter", ctx.getColor(res))
         } else rv.setViewVisibility(R.id.sbw_cushion, View.GONE)
+        rv.setViewVisibility(R.id.sbw_tools, if (showFocus || cu != null) View.VISIBLE else View.GONE)
 
-        // as many rows as fit (dp): padding 24, date 20, exam 22, Do This Next 74 (92 when narrow: its title wraps), cushion 20,
-        // "+N more" 18; a row is 32
-        val nextH = if (next == null) 0 else if (narrow) 92 else 74
-        val used = 24 + nextH + (if (showDate) 20 else 0) + (if (exam != null) 22 else 0) + (if (cu != null) 20 else 0) + (if (model.empty.isNotEmpty()) 26 else 0)
+        // Exam Mode: the countdown
+        val exam = model.exam
+        if (exam != null) {
+            rv.setViewVisibility(R.id.sbw_exam, View.VISIBLE)
+            rv.setTextViewText(R.id.sbw_exam_text, examLine(exam))
+            rv.setOnClickPendingIntent(R.id.sbw_exam, open(ctx, taskLink(exam.id)))
+        } else rv.setViewVisibility(R.id.sbw_exam, View.GONE)
+
+        // as many rows as fit (dp, at the normal text size): what's above them, then 32 a row and 18 for "+N more"
+        val top = if (narrow) 34 + (if (next == null) 22 else 18 * lines(ctx, next.title, 15f, w - 28) + (if (hasSub) 19 else 0))
+            else maxOf(54, (if (showDate) 21 else 0) + (if (next == null) 22 else 15 + 21 * lines(ctx, next.title, 17f, w - 28 - 64) + (if (hasSub) 19 else 0)))
+        val used = 28 + top + 5 + (if (showFocus) 40 else if (cu != null) 24 else 0) + (if (exam != null) 24 else 0)
         val all = model.tasks.size + model.more
-        var fit = ((h - used - 4) / 32).coerceIn(0, 8)
+        var fit = ((h - used) / 32).coerceIn(0, 8)
         var moreFits = fit >= all
         // room for "+N more" too when there's more than fits; when only the rows fit, the rows win
-        if (fit < all) { val f2 = ((h - used - 4 - 18) / 32).coerceIn(0, 8); if (f2 >= 1) { fit = f2; moreFits = true } }
+        if (fit < all) { val f2 = ((h - used - 18) / 32).coerceIn(0, 8); if (f2 >= 1) { fit = f2; moreFits = true } }
         rv.removeAllViews(R.id.sbw_list)
         val shown = model.tasks.take(fit)
         for (t in shown) {
             val row = RemoteViews(ctx.packageName, R.layout.sbw_today_row)
             // struck through when done (a styled text: RemoteViews can't set paint flags)
             row.setTextViewText(R.id.sbw_row_title, if (t.done) SpannableString(t.title).apply { setSpan(StrikethroughSpan(), 0, length, 0) } else t.title)
-            row.setTextColor(R.id.sbw_row_title, ctx.getColor(if (t.done) R.color.sbw_done else R.color.sbw_ink))
-            row.setTextViewText(R.id.sbw_row_meta, if (t.done) "" else t.meta)
+            row.setTextColor(R.id.sbw_row_title, ctx.getColor(if (t.done) R.color.sbw_muted else R.color.sbw_ink))
+            row.setTextViewText(R.id.sbw_row_meta, if (t.done) "" else if (w >= 280) t.meta else t.meta.substringBefore(",").substringBefore(" since "))   // "45m today, due Fri": the first part when it's tight
             row.setTextColor(R.id.sbw_row_meta, ctx.getColor(if (t.late) R.color.sbw_short else R.color.sbw_muted))
             row.setViewVisibility(R.id.sbw_row_meta, if (narrow || t.done || t.meta.isEmpty()) View.GONE else View.VISIBLE)
-            row.setInt(R.id.sbw_row_dot, "setColorFilter", color(t.color, accent))
             row.setImageViewResource(R.id.sbw_row_check, if (t.done) R.drawable.sbw_check_on else R.drawable.sbw_check_off)
+            if (!t.done) row.setInt(R.id.sbw_row_check, "setColorFilter", course(ctx, t.color))
             row.setContentDescription(R.id.sbw_row_check, if (t.done) "${t.title}, done" else "Mark ${t.title} done")
             if (!t.done) row.setOnClickPendingIntent(R.id.sbw_row_check, check(ctx, t.id))
             row.setOnClickPendingIntent(R.id.sbw_row_title, open(ctx, taskLink(t.id)))
@@ -213,45 +271,42 @@ object HomeWidgets {
         }
         rv.setViewVisibility(R.id.sbc_setup, View.GONE)
         rv.setViewVisibility(R.id.sbc_body, View.VISIBLE)
-        val accent = color(model.accent, Color.rgb(44, 85, 214))
-        val dark = night(ctx)
-        val compact = h < 70   // 1 row tall: the number, the title and "days left"
+        val compact = h < 80   // 1 row tall: the small ring and the title
+        rv.setViewVisibility(R.id.sbc_ring, if (compact || item == null) View.GONE else View.VISIBLE)
+        rv.setViewVisibility(R.id.sbc_ring_small, if (compact && item != null) View.VISIBLE else View.GONE)
+        rv.setViewVisibility(R.id.sbc_kind, if (item == null) View.GONE else View.VISIBLE)
+        // 1 row tall: the title on up to two smaller lines (one under the kind) with nothing under it
+        rv.setTextViewTextSize(R.id.sbc_title, TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 16f)
         if (item == null) {
-            rv.setTextViewText(R.id.sbc_days, "")
-            rv.setTextViewText(R.id.sbc_days_label, "")
-            rv.setTextViewText(R.id.sbc_kind, "")
             rv.setTextViewText(R.id.sbc_title, "Nothing due this week")
-            rv.setTextViewText(R.id.sbc_sub, "")
-            rv.setViewVisibility(R.id.sbc_ready, View.GONE)
+            rv.setViewVisibility(R.id.sbc_sub, View.GONE)
             rv.setOnClickPendingIntent(R.id.sbc_root, open(ctx, "studyboard://action/today"))
             return rv
         }
-        rv.setTextColor(R.id.sbc_days, readable(if (item.exam) accent else color(item.color, accent), dark))
-        if (item.days == 0) {
-            rv.setTextViewText(R.id.sbc_days, "Today")
-            rv.setTextViewTextSize(R.id.sbc_days, TypedValue.COMPLEX_UNIT_SP, 20f)
-            rv.setTextViewText(R.id.sbc_days_label, "")
+        // the ring fills with readiness; when that isn't known it's a whole ring in the colour
+        val tint = if (item.exam) ctx.getColor(R.color.sbw_exam) else course(ctx, item.color)
+        val value = (item.ready ?: 100) / 100f
+        val spoken = when (item.days) { 0 -> "Today"; 1 -> "In 1 day"; else -> "In ${item.days} days" }
+        if (compact) {
+            rv.setImageViewBitmap(R.id.sbc_ring_small_img, ring(ctx, value, tint, 42, 4.5f))
+            rv.setTextViewText(R.id.sbc_days_small, if (item.days == 0) "Today" else "${item.days}d")
+            rv.setTextViewTextSize(R.id.sbc_days_small, TypedValue.COMPLEX_UNIT_SP, if (item.days == 0) 9.5f else if (item.days > 9) 12f else 14f)
+            rv.setContentDescription(R.id.sbc_ring_small, spoken)
         } else {
-            rv.setTextViewText(R.id.sbc_days, item.days.toString())
-            rv.setTextViewTextSize(R.id.sbc_days, TypedValue.COMPLEX_UNIT_SP, if (compact) 26f else 34f)
+            rv.setImageViewBitmap(R.id.sbc_ring_img, ring(ctx, value, tint, 76, 7f))
+            rv.setTextViewText(R.id.sbc_days, if (item.days == 0) "Today" else item.days.toString())
+            rv.setTextViewTextSize(R.id.sbc_days, TypedValue.COMPLEX_UNIT_SP, if (item.days == 0) 16f else 26f)
             rv.setTextViewText(R.id.sbc_days_label, if (item.days == 1) "day" else "days")
+            rv.setViewVisibility(R.id.sbc_days_label, if (item.days == 0) View.GONE else View.VISIBLE)
+            rv.setContentDescription(R.id.sbc_ring, spoken)
         }
         rv.setTextViewText(R.id.sbc_kind, if (item.exam) "Exam" else "Next deadline")
+        rv.setTextColor(R.id.sbc_kind, ctx.getColor(if (item.exam) R.color.sbw_exam else R.color.sbw_muted))
         rv.setTextViewText(R.id.sbc_title, item.title)
-        // 1 row tall: a smaller number, and the title on up to two smaller lines with nothing under it
-        rv.setTextViewTextSize(R.id.sbc_title, TypedValue.COMPLEX_UNIT_SP, if (compact) 13f else 15f)
-        val sub = listOf(item.course, item.ready?.let { "Ready $it%" } ?: "").filter { it.isNotEmpty() }.joinToString(" · ")
+        rv.setInt(R.id.sbc_title, "setMaxLines", if (h < 56) 1 else 2)
+        val sub = listOf(item.course, item.ready?.let { "$it% ready" } ?: "").filter { it.isNotEmpty() }.joinToString(" · ")
         rv.setTextViewText(R.id.sbc_sub, sub)
         rv.setViewVisibility(R.id.sbc_sub, if (sub.isEmpty() || compact) View.GONE else View.VISIBLE)
-        // the kind and the readiness bar only when the widget is tall enough (2 rows)
-        rv.setViewVisibility(R.id.sbc_kind, if (h >= 70) View.VISIBLE else View.GONE)
-        val ready = item.ready
-        if (ready != null && h >= 70) {
-            rv.setViewVisibility(R.id.sbc_ready, View.VISIBLE)
-            rv.setProgressBar(R.id.sbc_ready, 100, ready, false)
-            // the bar in the theme accent (Android 12+; before that the course-free accent from res/drawable/sbw_progress.xml)
-            if (android.os.Build.VERSION.SDK_INT >= 31) rv.setColorStateList(R.id.sbc_ready, "setProgressTintList", android.content.res.ColorStateList.valueOf(readable(accent, dark)))
-        } else rv.setViewVisibility(R.id.sbc_ready, View.GONE)
         rv.setOnClickPendingIntent(R.id.sbc_root, open(ctx, taskLink(item.id)))
         return rv
     }

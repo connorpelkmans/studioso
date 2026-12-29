@@ -47247,24 +47247,45 @@ hook("boot", boot);
   }
 
   /* ?widget=today */
+  // The top of the card is in the theme's sidebar colour, like the desktop widget (widget.js applyHero): what's drawn on it is moved
+  // towards white, or towards the theme's own sidebar text on a light sidebar, until it stands out (WCAG contrast)
+  function heroLook(th){
+    const rgb = c => { c = hex(c, ""); return c ? [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)) : null; };
+    const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+    const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+    const css = c => `rgb(${c.map(Math.round).join(",")})`, white = [255, 255, 255], dark = [10, 16, 32];
+    const bg = rgb(th.spine) || [14, 42, 86], own = rgb(th.spineInk);
+    const ink = contrast(white, bg) >= 4.5 ? white : own && contrast(own, bg) >= 4.5 ? own : dark;
+    const on = c => { let x = rgb(c) || ink; for (let i = 0; i < 14 && contrast(x, bg) < 3; i++) x = x.map((v, k) => v + (ink[k] - v) * .14); return css(x); };
+    const go = rgb("#FF6B55"), goOk = contrast(go, bg) >= 3;
+    return {on, style: `--hero:${css(bg)};--hero-ink:${css(ink)};--hero-done:${on("#3CC794")};--go:${css(goOk ? go : ink)};--go-ink:${css(goOk ? dark : bg)}`};
+  }
+  // How much of the day is done, as a ring with the number left (or a tick) in it
+  function ringOf(done, total){
+    const all = done >= total, len = 2 * Math.PI * 20;
+    return `<div class="sbw-ring" role="img" aria-label="${done} of ${total} done"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="sbw-ring-track" cx="24" cy="24" r="20"/>${done ? `<circle class="sbw-ring-fill" cx="24" cy="24" r="20"${all ? "" : ` stroke-dasharray="${(len * done / total).toFixed(1)} ${len.toFixed(1)}"`}/>` : ""}</svg><span class="sbw-ring-mid">${all ? CHECK : `<strong>${total - done}</strong><small>left</small>`}</span></div>`;
+  }
+  const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg>';
   function todayCard(){
-    const d = widgetData(), n = d.next, left = d.tasks.filter(t => !t.done).length;
+    const d = widgetData(), n = d.next, look = heroLook(d.theme);
+    // (what didn't fit in the list counts too)
+    const total = d.tasks.length + d.more, done = d.tasks.filter(t => t.done).length + d.moreDone;
     const row = t => `<li class="sbw-row ${t.done ? "is-done" : ""} ${t.late ? "is-late" : ""}" style="--c:${esc(t.color)}">
         <button class="check" data-act="toggle" data-id="${esc(t.id)}" role="checkbox" aria-checked="${t.done}" aria-label="${t.done ? "Mark not done" : "Mark done"}: ${esc(t.title)}">${CHECK}</button>
         <button class="sbw-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="sbw-title">${esc(t.title)}</span>${t.course || t.meta ? `<span class="sbw-meta">${esc([t.course, t.meta].filter(Boolean).join(" · "))}</span>` : ""}</button></li>`;
-    return `<section class="sbw" aria-label="Today">
+    return `<section class="sbw" aria-label="Today" style="${look.style}">
       <header class="sbw-head">
         <div class="sbw-hl"><h1>Today</h1><span>${esc(d.dateLabel)}</span></div>
         ${d.streak.cur && !STREAK_HIDDEN && !(window.SBSTREAK && SBSTREAK.on()) ? `<button class="streak-chip ${d.streak.today ? "" : "sbw-dim"}" data-act="daily-quote" title="${esc(streakLine())}">🔥 ${d.streak.cur}</button>` : ""}
         <a class="icon-btn" href="${esc(location.pathname)}" aria-label="Open Studyboard" title="Open Studyboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
       </header>
-      ${n ? `<div class="sbw-next" style="--c:${esc(n.color)}">
-        <span class="sbw-lbl">Do This Next</span>
+      ${n ? `<div class="sbw-next" style="--c:${look.on(n.color)}">
+        <div class="sbw-ntop"><div class="sbw-ntext"><span class="sbw-lbl">Do This Next</span>
         <button class="sbw-ntitle" data-act="edit-task" data-id="${esc(n.id)}">${esc(n.title)}</button>
-        ${n.course || n.why ? `<span class="sbw-meta">${esc([n.course, n.why].filter(Boolean).join(" · "))}</span>` : ""}
-        <button class="btn primary small" data-act="pomo-task" data-id="${esc(n.id)}" data-mins="${n.mins}">${TOMATO}Start a ${n.mins}m Focus</button>
-      </div>` : ""}
-      <h2 class="sbw-h">Today's List${d.tasks.length ? `<span>${left ? `${left + d.more} left` : "All done 🎉"}</span>` : ""}</h2>
+        ${n.course || n.why ? `<span class="sbw-meta sbw-dot">${esc([n.course, n.why].filter(Boolean).join(" · "))}</span>` : ""}</div>${total ? ringOf(done, total) : ""}</div>
+        <button class="btn sbw-start" data-act="pomo-task" data-id="${esc(n.id)}" data-mins="${n.mins}">${PLAY}Start a ${n.mins}m Focus</button>
+      </div>` : total && done >= total ? `<div class="sbw-next sbw-ntop">${ringOf(done, total)}<div class="sbw-ntext"><strong class="sbw-ntitle">All Done for Today</strong><span class="sbw-meta">${total} task${total === 1 ? "" : "s"} finished. Nice work!</span></div></div>` : ""}
+      <h2 class="sbw-h">Today's List${total ? `<span>${done} of ${total} done</span>` : ""}</h2>
       ${d.tasks.length ? `<ul class="sbw-list">${d.tasks.map(row).join("")}</ul>${d.more ? `<a class="sbw-more" href="${esc(location.pathname)}?action=today">${d.more} more in Studyboard</a>` : ""}`
         : `<div class="sbw-empty"><span>Nothing planned for today.</span><a class="btn small" href="${esc(location.pathname)}?action=quickadd">Add a Task</a></div>`}
       <footer class="sbw-foot">

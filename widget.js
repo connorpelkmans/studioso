@@ -4,6 +4,7 @@
   const W = window.studyboardWidget;
   const $ = id => document.getElementById(id);
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
+  const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg>';
   let data = null, pinned = false;
   const flipped = new Map();
 
@@ -17,6 +18,49 @@
     if (t && t.font) r.setProperty("--body", t.font); else r.removeProperty("--body");
     if (t && t.display) r.setProperty("--display", t.display); else r.removeProperty("--display");
     document.documentElement.dataset.theme = t && t.dark ? "dark" : "light";
+    applyHero(t);
+  }
+
+  // The top of the widget is in the theme's sidebar colour (deep blue unless the theme has its own). What's drawn on it is moved
+  // towards white, or towards the theme's own sidebar text on a light sidebar, until it stands out (WCAG contrast).
+  const hexRgb = c => { const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(String(c || "").trim()); if (!m) return null; const h = m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]; return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
+  const lum = c => { const [r, g, b] = c.map(v => { v /= 255; return v <= .03928 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4); }); return .2126 * r + .7152 * g + .0722 * b; };
+  const contrast = (a, b) => { const x = lum(a), y = lum(b); return (Math.max(x, y) + .05) / (Math.min(x, y) + .05); };
+  let heroBg = [14, 42, 86], heroInk = [255, 255, 255];
+  function onHero(c, min) {
+    let x = hexRgb(c) || heroInk;
+    for (let i = 0; i < 14 && contrast(x, heroBg) < min; i++) x = x.map((v, k) => v + (heroInk[k] - v) * .14);
+    return `rgb(${x.map(Math.round).join(",")})`;
+  }
+  function applyHero(t) {
+    const r = document.documentElement.style, dark = [10, 16, 32];
+    heroBg = hexRgb(t && t.spine) || [14, 42, 86];
+    const own = hexRgb(t && t.spineInk);
+    heroInk = contrast([255, 255, 255], heroBg) >= 4.5 ? [255, 255, 255] : own && contrast(own, heroBg) >= 4.5 ? own : dark;
+    const go = hexRgb("#FF6B55"), set = (k, v) => r.setProperty(k, typeof v === "string" ? v : `rgb(${v.join(",")})`);
+    set("--hero", heroBg); set("--hero-ink", heroInk);
+    set("--hero-done", onHero("#3CC794", 3));
+    // the Focus button: tomato where it stands out, else the hero's own text colour
+    const goOk = contrast(go, heroBg) >= 3;
+    set("--go", goOk ? go : heroInk); set("--go-ink", goOk ? dark : heroBg);
+  }
+
+  // How much of the day is done, as a ring with the number left (or a tick) in it
+  function ring(done, total) {
+    const NS = "http://www.w3.org/2000/svg", R = 20, len = 2 * Math.PI * R, part = total ? done / total : 0, all = total > 0 && done >= total;
+    const box = el("div", "w-ring" + (all ? " is-all" : ""));
+    box.setAttribute("role", "img"); box.setAttribute("aria-label", `${done} of ${total} done`);
+    const s = document.createElementNS(NS, "svg"); s.setAttribute("viewBox", "0 0 48 48");
+    for (const cls of part > 0 ? ["w-ring-track", "w-ring-fill"] : ["w-ring-track"]) {
+      const c = document.createElementNS(NS, "circle");
+      c.setAttribute("class", cls); c.setAttribute("cx", 24); c.setAttribute("cy", 24); c.setAttribute("r", R);
+      if (cls === "w-ring-fill" && !all) c.setAttribute("stroke-dasharray", `${len * part} ${len}`);
+      s.appendChild(c);
+    }
+    const mid = el("span", "w-ring-mid");
+    if (all) mid.appendChild(svg(CHECK)); else mid.append(el("strong", "", String(total - done)), el("small", "", "left"));
+    box.append(s, mid);
+    return box;
   }
 
   function row(t) {
@@ -39,8 +83,8 @@
   }
 
   function render() {
-    const body = $("body"), foot = $("foot");
-    body.textContent = ""; foot.textContent = "";
+    const hero = $("hero"), body = $("body"), foot = $("foot");
+    hero.textContent = ""; body.textContent = ""; foot.textContent = "";
     $("date").textContent = data && data.dateLabel ? data.dateLabel : new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
     const st = $("streak");
     st.hidden = !(data && data.streak && data.streak.cur);
@@ -52,24 +96,33 @@
       const b = el("button", "w-btn primary", "Open Studyboard"); b.addEventListener("click", () => W.open("app")); e.appendChild(b);
       body.appendChild(e); return;
     }
-    const n = data.next;
-    if (n && !(flipped.get(n.id))) {
-      const card = el("section", "w-next");
-      if (n.color) card.style.setProperty("--c", n.color);
-      card.appendChild(el("span", "w-lbl", "Do This Next"));
+    const n = data.next && !flipped.get(data.next.id) ? data.next : null;
+    const tasks = data.tasks || [], isDone = t => flipped.has(t.id) ? flipped.get(t.id) : t.done;
+    // (what didn't fit in the list counts too)
+    const total = tasks.length + (data.more || 0), done = tasks.filter(isDone).length + Math.min(data.more || 0, data.moreDone || 0), left = total - done;
+    if (n) {
+      const card = el("section", "w-next"), top = el("div", "w-next-top"), text = el("div", "w-next-text");
+      card.style.setProperty("--c", onHero(n.color, 3));
+      text.appendChild(el("span", "w-lbl", "Do This Next"));
       const t = el("button", "w-next-title", n.title); t.title = "Open in Studyboard"; t.addEventListener("click", () => W.open("task", n.id));
-      card.appendChild(t);
+      text.appendChild(t);
       const why = [n.course, n.why].filter(Boolean).join(" · ");
-      if (why) card.appendChild(el("span", "w-meta", why));
-      const go = el("button", "w-btn primary", n.mins ? `Start a ${n.mins}m Focus` : "Start a Focus Session");
+      if (why) text.appendChild(el("span", "w-meta w-dot", why));
+      top.appendChild(text);
+      if (total) top.appendChild(ring(done, total));
+      card.appendChild(top);
+      const go = el("button", "w-btn go"); go.append(svg(PLAY), el("span", "", n.mins ? `Start a ${n.mins}m Focus` : "Start a Focus Session"));
       go.addEventListener("click", () => W.open("focus-task", n.id));
       card.appendChild(go);
-      body.appendChild(card);
+      hero.appendChild(card);
+    } else if (total && !left) {
+      const card = el("section", "w-next w-alldone"), text = el("div", "w-next-text");
+      text.append(el("strong", "w-next-title", "All Done for Today"), el("span", "w-meta", `${total} task${total === 1 ? "" : "s"} finished. Nice work!`));
+      card.append(ring(done, total), text);
+      hero.appendChild(card);
     }
-    const tasks = data.tasks || [];
-    const left = tasks.filter(t => !(flipped.has(t.id) ? flipped.get(t.id) : t.done)).length;
     const h = el("h2", "w-h", "Today's List");
-    if (tasks.length) h.appendChild(el("span", "", left ? `${left} left` : "All done 🎉"));
+    if (total) h.appendChild(el("span", "", `${done} of ${total} done`));
     body.appendChild(h);
     if (tasks.length) {
       const ul = el("ul", "w-list");

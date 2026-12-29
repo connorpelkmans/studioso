@@ -11,7 +11,7 @@
     android:maxResizeHeight="320dp"
     android:targetCellWidth="3"
     android:targetCellHeight="3"
-    android:previewLayout="@layout/sbw_today"
+    android:previewLayout="@layout/sbw_today_preview"
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen" />

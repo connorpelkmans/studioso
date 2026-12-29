@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Countdown widget (2x1 to 4x2): the next exam or big deadline, the days left, and readiness when known -->
+<!-- Countdown widget (2x1 to 4x2): the next exam or big deadline, the days left in a ring that fills with readiness when it's known.
+     One row tall it uses the small ring -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:id="@+id/sbc_root"
     android:layout_width="match_parent"
@@ -9,46 +10,96 @@
     android:paddingTop="6dp"
     android:paddingEnd="12dp"
     android:paddingBottom="6dp">
-
-    <TextView
+    <LinearLayout
         android:id="@+id/sbc_setup"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center"
-        android:text="@string/sbw_setup"
-        android:textColor="@color/sbw_muted"
-        android:textSize="13sp"
-        android:visibility="visible" />
-
+        android:orientation="vertical"
+        android:visibility="visible">
+        <ImageView
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/sbw_cap"
+            android:tint="@color/sbw_done"
+            android:layout_marginBottom="4dp" />
+        <TextView
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/sbw_setup"
+            android:textColor="@color/sbw_ink"
+            android:textSize="14sp"
+            android:fontFamily="sans-serif-medium"
+            android:textStyle="bold" />
+    </LinearLayout>
     <LinearLayout
         android:id="@+id/sbc_body"
-        android:visibility="gone"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
+        android:orientation="horizontal"
+        android:visibility="gone">
+        <FrameLayout
+            android:id="@+id/sbc_ring"
+            android:layout_width="76dp"
+            android:layout_height="76dp"
+            android:layout_marginEnd="12dp">
+            <ImageView
+                android:id="@+id/sbc_ring_img"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+             />
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="vertical">
+                <TextView
+                    android:id="@+id/sbc_days"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:maxLines="1"
+                    android:textColor="@color/sbw_ink"
+                    android:textSize="26sp"
+                    android:fontFamily="sans-serif-medium"
+                    android:textStyle="bold" />
+                <TextView
+                    android:id="@+id/sbc_days_label"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:includeFontPadding="false"
+                    android:textColor="@color/sbw_soft"
+                    android:textSize="11sp" />
+            </LinearLayout>
+        </FrameLayout>
+        <FrameLayout
+            android:id="@+id/sbc_ring_small"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
             android:layout_marginEnd="10dp"
-            android:gravity="center_horizontal"
-            android:minWidth="36dp"
-            android:orientation="vertical">
+            android:visibility="gone">
+            <ImageView
+                android:id="@+id/sbc_ring_small_img"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:importantForAccessibility="no"
+             />
             <TextView
-                android:id="@+id/sbc_days"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:id="@+id/sbc_days_small"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
                 android:includeFontPadding="false"
-                android:textColor="@color/sbw_accent"
-                android:textSize="34sp"
+                android:maxLines="1"
+                android:textColor="@color/sbw_ink"
+                android:textSize="14sp"
+                android:fontFamily="sans-serif-medium"
                 android:textStyle="bold" />
-            <TextView
-                android:id="@+id/sbc_days_label"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:textColor="@color/sbw_muted"
-                android:textSize="12sp" />
-        </LinearLayout>
+        </FrameLayout>
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -56,11 +107,14 @@
             android:orientation="vertical">
             <TextView
                 android:id="@+id/sbc_kind"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:letterSpacing="0.08"
+                android:maxLines="1"
                 android:textAllCaps="true"
                 android:textColor="@color/sbw_muted"
-                android:textSize="10sp"
+                android:textSize="10.5sp"
+                android:fontFamily="sans-serif-medium"
                 android:textStyle="bold" />
             <TextView
                 android:id="@+id/sbc_title"
@@ -69,25 +123,18 @@
                 android:ellipsize="end"
                 android:maxLines="2"
                 android:textColor="@color/sbw_ink"
-                android:textSize="15sp"
+                android:textSize="16sp"
+                android:fontFamily="sans-serif-medium"
                 android:textStyle="bold" />
             <TextView
                 android:id="@+id/sbc_sub"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
+                android:layout_marginTop="1dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="@color/sbw_muted"
+                android:textColor="@color/sbw_soft"
                 android:textSize="12sp" />
-            <ProgressBar
-                android:id="@+id/sbc_ready"
-                style="@android:style/Widget.ProgressBar.Horizontal"
-                android:layout_width="match_parent"
-                android:layout_height="4dp"
-                android:layout_marginTop="4dp"
-                android:max="100"
-                android:progressDrawable="@drawable/sbw_progress"
-                android:visibility="gone" />
         </LinearLayout>
     </LinearLayout>
 </FrameLayout>

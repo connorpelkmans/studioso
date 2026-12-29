@@ -510,7 +510,7 @@ function cleanWidgetData(d) {
   return {
     day: str(d.day, 10), dateLabel: str(d.dateLabel, 60), next: n,
     tasks: (Array.isArray(d.tasks) ? d.tasks.slice(0, 40) : []).map(task).filter(Boolean),
-    more: int(d.more, 9999), cards: int(d.cards, 99999), streak: { cur: int(d.streak && d.streak.cur, 99999), today: !!(d.streak && d.streak.today) },
+    more: int(d.more, 9999), moreDone: int(d.moreDone, 9999), cards: int(d.cards, 99999), streak: { cur: int(d.streak && d.streak.cur, 99999), today: !!(d.streak && d.streak.today) },
     theme, at: Date.now()
   };
 }
