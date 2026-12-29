@@ -41587,11 +41587,11 @@ Return JSON only.`;
       } else {
         const rec = recent();
         if (rec.length) html.push(grpHtml("Recent Searches", 0, `<span>Recent Searches</span>`, rec.map(r => push(() => { setQuery(r); }, i => rowHtml(i, "recent", esc(r), "", "", "var(--muted)"))).join("")));
-        ensureItems();
+        // (straight from the list of actions, not the search index: building that goes over every card and note, and held Search back from appearing)
         // each suggestion wears the icon of what it makes (a task, a course, cards...), not one shared lightning bolt
         const SUG_IC = {"Add a Task": "tasks", "Import a Syllabus": "courses", "Review Due Flashcards": "cards", "Upload Files": "files", "Create Flashcards with AI": "study", "Add an Event": "schedule"};
         const sug = ["Add a Task", "Import a Syllabus", "Review Due Flashcards", "Upload Files", "Create Flashcards with AI", "Add an Event"];
-        const acts = IX.items.docs.filter(d => d.type === "action" && sug.includes(d.title)).sort((a, b) => sug.indexOf(a.title) - sug.indexOf(b.title));
+        const acts = actionsList().filter(a => sug.includes(a.title)).map(a => ({g: "actions", type: "action", title: a.title, text: a.sub, run: a.run})).sort((a, b) => sug.indexOf(a.title) - sug.indexOf(b.title));
         html.push(grpHtml("Suggested Actions", 0, `<span>Suggested Actions</span>`, acts.map(d => push(() => openDoc(d), i => rowHtml(i, SUG_IC[d.title] || "actions", esc(d.title), esc(d.text), "", SUG_IC[d.title] === "study" ? "var(--ai,#7B4FD6)" : "var(--accent)"))).join("")));
         html.push(`<p class="sx-tip">Search finds tasks, courses, flashcards, notes, events, practice quizzes, settings and the text inside your PDFs, Word and PowerPoint files.</p>`);
       }
@@ -41889,7 +41889,10 @@ Return JSON only.`;
     if (typeof q === "string") inp.value = q;
     S.q = inp.value;
     syncModeUi();
-    draw(); warm();
+    draw();
+    // the index and the files are read once Search is up (typing sooner builds the index itself), so it appears at once and its entrance plays smoothly
+    clearTimeout(S.warmT);
+    if (S.q.trim()) warm(); else S.warmT = setTimeout(() => { if (!S.open) return; warm(); setTimeout(() => { if (S.open) ensureItems(); }, 60); }, 450);
     inp.focus(); inp.select();
     if (S.mode === "ask" && typeof q === "string" && q.trim() && opts.run !== false) runAsk();
   }
