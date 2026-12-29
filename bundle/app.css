@@ -8773,6 +8773,10 @@ html:not([data-motion="static"]) dialog[open]::backdrop{animation:sm-back .22s e
   html:not([data-motion="static"]) dialog[open]:not(.tour):not(.sm-x){animation:sm-sheet-slide .42s cubic-bezier(.32,.72,0,1) backwards}
   html:not([data-motion="static"]) dialog[open]::backdrop{animation:sm-back .32s ease-out backwards}
 }
+/* Search fills the screen and brings the keyboard up with it: sliding up from the bottom happened out of sight behind the keyboard, then it was
+   suddenly there. It fades in where it will be instead, rising a little */
+@keyframes sm-search{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:none}}
+@media (max-width:639px) and (prefers-reduced-motion:no-preference){html:not([data-motion="static"]) dialog.sx-dlg[open]:not(.tour):not(.sm-x){animation:sm-search .26s cubic-bezier(.22,.8,.3,1) backwards}}
 /* the phone note editor (a sheet of its own, not a dialog) slides up the same way when a note opens */
 @media (max-width:700px){
   html:not([data-motion="static"]) .note.n-sheet.n-enter{animation:sm-sheet-slide-t .42s cubic-bezier(.32,.72,0,1) backwards}
