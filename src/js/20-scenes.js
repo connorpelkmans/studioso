@@ -459,7 +459,7 @@
     const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(winH() - r.top - 4)) : 0;
     const W = Math.max(1, winW() - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
     // on a phone the tab bar floats over the scene: the scene is laid out to end just above it, so nothing in it (a snowman, a
-    // basket) stands behind the bar, and its ground is carried on down behind it (carryDown in 20-scenes-lib.js)
+    // basket) stands behind the bar, and it fades into its ground's colours behind it (SCENE_EDGES in 20-scenes-lib.js)
     const phone = !side && !foot && !desk && W < 640, head = phone && HANGS.has(sceneOf(id)) ? headH() : 0, room = H - head - (phone ? UNDER : 0);
     const k = Math.max(0.8, Math.min(3, desk ? Math.min(W / 1200, H / 800) : Math.min(W / 390, room / 760)));
     return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(room / k), under: phone ? Math.round(UNDER / k) : 0, head};
@@ -526,14 +526,16 @@
     el.sbGeo = g;
     el.style.cssText = `left:${g.side}px;top:0;width:${g.W}px;height:${g.H}px;${skyCss(v, g)}` + (wk ? ";visibility:hidden" : "");
     const band = v.band.h ? `<div class="sc-band" style="top:${v.band.top * k}px;height:${(v.band.h + g.under) * k}px;background:${v.band.bg}"></div>` : "";
+    // (on a phone the scene starts below the header and ends above the tab bar, and fades into its own edge colours behind them)
+    const E = g.under && v.edges, across = c => `linear-gradient(90deg,${c.join(",")})`, soft = (dir, a, b) => { const m = `linear-gradient(to ${dir},transparent ${a}px,#000 ${b}px)`; return `-webkit-mask-image:${m};mask-image:${m}`; };
+    const strip = (css, bg) => `<div class="sc-band" style="${css};background:${bg}"></div>`, foot = g.bh * k, tall = g.H - g.head - foot;
     // the fade behind the iPhone's status bar takes this colour (100-phone.js)
-    if (g.head) el.dataset.top = v.head || skyEnds(v.sky)[0]; else delete el.dataset.top;
-    // (on a phone the scene starts below the header and ends above the tab bar: its colours carry on above and below it)
-    const over = g.head ? `<div class="sc-band" style="top:0;height:${g.head + 1}px;background:${v.head || skyEnds(v.sky)[0]}"></div>` : "";
-    const ground = g.under ? `<div class="sc-band" style="top:${g.bh * k - 1}px;height:${g.under * k + 5}px;background:${skyEnds(v.sky)[1]}"></div>` : "";
-    const below = g.under && v.foot ? `<div class="sc-band" style="top:${g.bh * k}px;height:${g.under * k + 4}px;background:${v.foot}"></div>` : "";
-    el.innerHTML = over + `<div class="sc-in" style="top:${g.head}px;height:${g.H - g.head}px">` + ground + band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k) + below
-      + (eng ? `<canvas class="sc-cv sc-a"></canvas>` : "") + layerHtml(v.near, false, v, k) + (eng && (eng.stat || wk) ? `<canvas class="sc-cv sc-s"></canvas>` : "") + (eng ? `<canvas class="sc-cv sc-b"></canvas>` : "") + "</div>";
+    if (g.head) el.dataset.top = E && E[1] ? E[1][4] : skyEnds(v.sky)[0]; else delete el.dataset.top;
+    const topBg = g.head ? (E && E[1] ? across(E[1]) : skyEnds(v.sky)[0]) : "", footBg = g.under ? (E ? across(E[0]) : skyEnds(v.sky)[1]) : "";
+    const over = g.head ? strip(`top:0;height:${g.head + 1}px`, topBg) : "", ground = g.under ? strip(`top:${foot - 1}px;height:${tall + 1}px`, footBg) : "";
+    const fade = (g.under && E ? strip(`top:${foot - 18}px;height:${tall + 18}px;${soft("bottom", 0, 17)}`, footBg) : "") + (g.head && E && E[1] ? strip(`top:${-g.head}px;height:${g.head + 12}px;${soft("top", 0, 11)}`, topBg) : "");
+    el.innerHTML = over + `<div class="sc-in" style="top:${g.head}px;height:${g.H - g.head}px">` + ground + band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
+      + (eng ? `<canvas class="sc-cv sc-a"></canvas>` : "") + layerHtml(v.near, false, v, k) + (eng && (eng.stat || wk) ? `<canvas class="sc-cv sc-s"></canvas>` : "") + fade + (eng ? `<canvas class="sc-cv sc-b"></canvas>` : "") + "</div>";
     // a scene drawn here replaces a worker's one at once
     if (!wk && old) { old.remove(); if (wasWk) WK.post({t: "drop"}); }
     if (!eng) cssRun();

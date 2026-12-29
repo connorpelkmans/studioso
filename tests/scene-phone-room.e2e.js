@@ -1,5 +1,5 @@
 // node tests/scene-phone-room.e2e.js: on a phone a theme's scene ends just above the tab bar, so nothing in it (Christmas's
-// snowman) stands behind the bar, with its ground carried on down to the screen's edge; and a scene with something hanging at
+// snowman) stands behind the bar, and fades into its own ground colours down to the screen's edge; and a scene with something hanging at
 // the top (lanterns, lights) starts just under the header. SHOT=<folder> saves a picture of each.
 const http = require("http"), fs = require("fs"), path = require("path"), assert = require("assert");
 const {chromium, executablePath} = require("./pw");
