@@ -171,11 +171,6 @@ object HomeWidgets {
         }
         rv.setViewVisibility(R.id.sbw_setup, View.GONE)
         rv.setViewVisibility(R.id.sbw_body, View.VISIBLE)
-        // a short widget (2 rows) leaves the date out, so more tasks fit
-        val showDate = model.dateLabel.isNotEmpty() && h >= 180 && !narrow
-        rv.setTextViewText(R.id.sbw_date, model.dateLabel)
-        rv.setViewVisibility(R.id.sbw_date, if (showDate) View.VISIBLE else View.GONE)
-
         // the day's ring: how much is done, with what's left in the middle (a tick when that's nothing)
         val left = model.total - model.done
         if (model.total > 0) {
@@ -227,7 +222,7 @@ object HomeWidgets {
 
         // as many rows as fit (dp, at the normal text size): what's above them, then 32 a row and 18 for "+N more"
         val top = if (narrow) 34 + (if (next == null) 22 else 18 * lines(ctx, next.title, 15f, w - 28) + (if (hasSub) 19 else 0))
-            else maxOf(54, (if (showDate) 21 else 0) + (if (next == null) 22 else 15 + 21 * lines(ctx, next.title, 17f, w - 28 - 64) + (if (hasSub) 19 else 0)))
+            else maxOf(54, if (next == null) 22 else 15 + 21 * lines(ctx, next.title, 17f, w - 28 - 64) + (if (hasSub) 19 else 0))
         val used = 28 + top + 5 + (if (showFocus) 40 else if (cu != null) 24 else 0) + (if (exam != null) 24 else 0)
         val all = model.tasks.size + model.more
         var fit = ((h - used) / 32).coerceIn(0, 8)

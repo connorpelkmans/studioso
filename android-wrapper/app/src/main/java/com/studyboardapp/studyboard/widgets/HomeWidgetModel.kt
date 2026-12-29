@@ -25,7 +25,6 @@ data class WCushion(val text: String, val state: String)
 
 data class TodayModel(
     val setup: Boolean,
-    val dateLabel: String,
     val exam: WCountdown?,
     val next: WNext?,
     val tasks: List<WTask>,
@@ -136,7 +135,7 @@ object HomeWidgetModel {
     }
 
     fun today(d: JSONObject?, now: Long, clock: (Long) -> String, clockOf: (String) -> String, tz: TimeZone = TimeZone.getDefault()): TodayModel {
-        if (d == null) return TodayModel(true, "", null, null, emptyList(), 0, SETUP_TEXT, null)
+        if (d == null) return TodayModel(true, null, null, emptyList(), 0, SETUP_TEXT, null)
         val today = dayKey(now, tz)
         val fresh = str(d, "day") == today
         val tasks = tasksOf(d, today, fresh, clockOf, tz)
@@ -180,7 +179,7 @@ object HomeWidgetModel {
         }
         // the list under Do This Next: everything else on today's list, open tasks first
         val rest = tasks.filter { it.id != next?.id }.sortedBy { if (it.done) 1 else 0 }
-        return TodayModel(false, if (fresh) str(d, "dateLabel") else "", examOf(d, today, tz), next, rest, more, empty,
+        return TodayModel(false, examOf(d, today, tz), next, rest, more, empty,
             cushion(d.optJSONObject("cushion"), today, tz),
             tasks.size + more, tasks.size - open.size + more - moreLeft)
     }

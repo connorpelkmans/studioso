@@ -129,7 +129,6 @@ class HomeWidgetsTest {
     fun afterMidnightTodaysListComesFromTheWeekAhead() {
         val m = HomeWidgetModel.today(sample(), at(1, 0, 5), clock, clockOf, tz)
         assertEquals(listOf("t1"), (listOfNotNull(m.next?.id) + m.tasks.map { it.id }))
-        assertEquals("", m.dateLabel)
     }
 
     @Test

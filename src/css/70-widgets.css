@@ -8,8 +8,8 @@ body.sb-wv .wrap{max-width:460px;padding:max(12px,env(safe-area-inset-top,0px)) 
 .sbw-head{display:flex;align-items:center;gap:8px;padding:16px 12px 8px 20px;background:var(--hero);color:var(--hero-ink)}
 .sbw-hl{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 .sbw-hl h1{margin:0;font:700 1.4rem/1.1 var(--display);letter-spacing:-.01em;color:inherit}
-.sbw-hl span{font-size:.85rem;color:color-mix(in srgb,var(--hero-ink) 76%,var(--hero));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .sbw-head .streak-chip{margin:0;min-height:32px;padding:6px 10px;border-color:transparent;background:color-mix(in srgb,var(--hero-ink) 13%,var(--hero));color:var(--hero-ink)}
+.sbw-head .streak-chip svg{width:16px;height:16px;margin-inline-end:4px;vertical-align:-2px;color:var(--flame)}
 .sbw-head .streak-chip.sbw-dim{opacity:.65}
 .sbw-head .icon-btn{width:44px;height:44px;color:var(--hero-ink);text-decoration:none;flex:none;background:color-mix(in srgb,var(--hero-ink) 10%,var(--hero));border-color:transparent;box-shadow:none}
 .sbw-head .icon-btn:hover{background:color-mix(in srgb,var(--hero-ink) 20%,var(--hero))}

@@ -600,7 +600,7 @@ private struct SBWFree: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(alignment: .top) {
-                SBWLabel(text: SBWFormat.weekday(m.todayKey, short: false))
+                SBWLabel(text: "Today")
                 Spacer(minLength: 0)
                 Image(systemName: m.dayOff ? "sun.max.fill" : "checkmark.circle.fill").font(.system(size: 24)).foregroundStyle(m.dayOff ? look.go : look.done).widgetAccentable()
             }
@@ -727,7 +727,7 @@ private struct SBWLarge: View {
             HStack(spacing: 12) {
                 SBWDayRing(m: m, size: 46, width: 6) { EmptyView() }
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(m.fresh ? (m.data?.dateLabel ?? "Today") : SBWFormat.weekday(m.todayKey, short: false)).font(SBWFont.title(18)).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.75)
+                    Text("Today").font(SBWFont.title(18)).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.75)
                     Text(sub).font(.system(size: 12, weight: .semibold)).foregroundStyle(look.muted).lineLimit(1)
                 }
                 Spacer(minLength: 0)

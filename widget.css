@@ -3,7 +3,7 @@
   --bg:#F3F5F8; --surface:#FFFFFF; --ink:#1C2433; --muted:#667085; --line:#DFE3EA; --soft:#EEF1F6;
   --accent:#2C55D6; --accent-ink:#FFFFFF; --late:#C8352E; --tomato:#E0673B;
   /* the top of the widget (widget.js applyHero sets these from the theme) */
-  --hero:#0E2A56; --hero-ink:#FFFFFF; --hero-done:#3CC794; --go:#FF6B55; --go-ink:#0A1020;
+  --hero:#0E2A56; --hero-ink:#FFFFFF; --hero-done:#3CC794; --go:#FF6B55; --flame:#FF9F5A; --go-ink:#0A1020;
   --display:"Lexend","Segoe UI",system-ui,sans-serif; --body:"Atkinson Hyperlegible Next","Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;
   color-scheme:light;
 }
@@ -26,6 +26,8 @@ button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:poin
 .w-h1{font:700 1.2rem/1.1 var(--display);letter-spacing:-.01em}
 .w-date{font-size:.8rem;color:color-mix(in srgb,var(--hero-ink) 76%,var(--hero));white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%}
 .w-streak{font:700 .8rem/1 var(--display);padding:6px 9px;margin-right:2px;border-radius:999px;background:color-mix(in srgb,var(--hero-ink) 13%,var(--hero))}
+.w-streak:not([hidden]){display:inline-flex;align-items:center;gap:4px}
+.w-streak svg{width:14px;height:14px;color:var(--flame)}
 .w-streak.dim{opacity:.65}
 .w-ic{width:30px;height:32px;border-radius:9px;display:grid;place-items:center;color:color-mix(in srgb,var(--hero-ink) 72%,var(--hero))}
 .w-ic:hover{background:color-mix(in srgb,var(--hero-ink) 13%,var(--hero));color:var(--hero-ink)}

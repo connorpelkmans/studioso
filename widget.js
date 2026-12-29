@@ -5,6 +5,7 @@
   const $ = id => document.getElementById(id);
   const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
   const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg>';
+  const FLAME = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2c.6 3.6-1 5.3-2.7 7.2-.5-.9-.8-1.6-.8-2.6C6.8 8.7 5 11.5 5 14.5 5 18.6 8.1 22 12 22s7-3.3 7-7.400C19 9.3 15.8 5 13 2zm-.9 17.700c-1.8 0-3.1-1.3-3.1-3.1 0-1.8 1.3-2.8 2.5-4.6 1.9 1.3 3.7 2.7 3.7 4.7 0 1.8-1.3 3-3.1 3z"/></svg>';
   let data = null, pinned = false;
   const flipped = new Map();
 
@@ -40,6 +41,7 @@
     const go = hexRgb("#FF6B55"), set = (k, v) => r.setProperty(k, typeof v === "string" ? v : `rgb(${v.join(",")})`);
     set("--hero", heroBg); set("--hero-ink", heroInk);
     set("--hero-done", onHero("#3CC794", 3));
+    set("--flame", onHero("#FF9F5A", 3));
     // the Focus button: tomato where it stands out, else the hero's own text colour
     const goOk = contrast(go, heroBg) >= 3;
     set("--go", goOk ? go : heroInk); set("--go-ink", goOk ? dark : heroBg);
@@ -87,8 +89,9 @@
     hero.textContent = ""; body.textContent = ""; foot.textContent = "";
     $("date").textContent = data && data.dateLabel ? data.dateLabel : new Date().toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric" });
     const st = $("streak");
+    st.setAttribute("role", "img");
     st.hidden = !(data && data.streak && data.streak.cur);
-    if (!st.hidden) { st.textContent = "🔥 " + data.streak.cur; st.title = data.streak.cur + "-day streak" + (data.streak.today ? "" : ". Make progress today to keep it."); st.classList.toggle("dim", !data.streak.today); }
+    if (!st.hidden) { st.textContent = ""; st.append(svg(FLAME), el("span", "", String(data.streak.cur))); st.title = data.streak.cur + "-day streak" + (data.streak.today ? "" : ". Make progress today to keep it."); st.setAttribute("aria-label", st.title); st.classList.toggle("dim", !data.streak.today); }
     $("pin").setAttribute("aria-pressed", String(pinned));
     if (!data) {
       const e = el("div", "w-empty");

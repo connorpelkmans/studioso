@@ -179,7 +179,7 @@ Manual: long-press the icon (shortcuts), add the tile (swipe down twice > pencil
 Two widgets in the launcher's widget picker (long-press the home screen > Widgets > Studyboard). The debug build compiles them and
 `app/src/test/.../HomeWidgetsTest.kt` draws both layouts on the JVM (Robolectric), but nobody has placed them on a real launcher yet.
 
-* **Today** (2x2 to 4x4, resizable): the date, **Do This Next** with its time slot ("Until 2:45 PM", or "3:00 PM to 3:30 PM" in a
+* **Today** (2x2 to 4x4, resizable): **Do This Next** with its time slot ("Until 2:45 PM", or "3:00 PM to 3:30 PM" in a
   gap), a green ring for how much of the day is done with the number left in it, **Start Focus** (3x3 and up) with the Time Cushion beside
   it when the page sends one ("2h 30m to spare", amber or red when short), Exam Mode's countdown in pink ("Chemistry midterm in 3 days ·
   ready 72%"), then today's tasks with a round checkbox each in the course's colour (as many rows as fit the size, then "+N more").

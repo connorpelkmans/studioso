@@ -185,7 +185,7 @@
       hasMore: open.length + d.more > 5, moreText: `${open.length + d.more - 5} more in Studyboard`,
       empty: d.tasks.length ? "Everything on today's list is done. Nice work!" : "Nothing planned for today.",
       hasCards: d.cards > 0, cards: `${d.cards} flashcard${d.cards === 1 ? "" : "s"} due`,
-      hasStreak: d.streak.cur > 0, streak: `🔥 ${d.streak.cur}`
+      hasStreak: d.streak.cur > 0, streak: `${d.streak.cur}-day streak`
     };
   }
   function pushWindows(d){
@@ -253,13 +253,14 @@
     const ink = contrast(white, bg) >= 4.5 ? white : own && contrast(own, bg) >= 4.5 ? own : dark;
     const on = c => { let x = rgb(c) || ink; for (let i = 0; i < 14 && contrast(x, bg) < 3; i++) x = x.map((v, k) => v + (ink[k] - v) * .14); return css(x); };
     const go = rgb("#FF6B55"), goOk = contrast(go, bg) >= 3;
-    return {on, style: `--hero:${css(bg)};--hero-ink:${css(ink)};--hero-done:${on("#3CC794")};--go:${css(goOk ? go : ink)};--go-ink:${css(goOk ? dark : bg)}`};
+    return {on, style: `--hero:${css(bg)};--hero-ink:${css(ink)};--hero-done:${on("#3CC794")};--flame:${on("#FF9F5A")};--go:${css(goOk ? go : ink)};--go-ink:${css(goOk ? dark : bg)}`};
   }
   // How much of the day is done, as a ring with the number left (or a tick) in it
   function ringOf(done, total){
     const all = done >= total, len = 2 * Math.PI * 20;
     return `<div class="sbw-ring" role="img" aria-label="${done} of ${total} done"><svg viewBox="0 0 48 48" aria-hidden="true"><circle class="sbw-ring-track" cx="24" cy="24" r="20"/>${done ? `<circle class="sbw-ring-fill" cx="24" cy="24" r="20"${all ? "" : ` stroke-dasharray="${(len * done / total).toFixed(1)} ${len.toFixed(1)}"`}/>` : ""}</svg><span class="sbw-ring-mid">${all ? CHECK : `<strong>${total - done}</strong><small>left</small>`}</span></div>`;
   }
+  const FLAME = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13 2c.6 3.6-1 5.3-2.7 7.2-.5-.9-.8-1.6-.8-2.6C6.8 8.7 5 11.5 5 14.5 5 18.6 8.1 22 12 22s7-3.3 7-7.400C19 9.3 15.8 5 13 2zm-.9 17.700c-1.8 0-3.1-1.3-3.1-3.1 0-1.8 1.3-2.8 2.5-4.6 1.9 1.3 3.7 2.7 3.7 4.7 0 1.8-1.3 3-3.1 3z"/></svg>';
   const PLAY = '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.6v12.8a1 1 0 0 0 1.5.86l10.6-6.4a1 1 0 0 0 0-1.72L9.5 4.74A1 1 0 0 0 8 5.6z"/></svg>';
   function todayCard(){
     const d = widgetData(), n = d.next, look = heroLook(d.theme);
@@ -270,8 +271,8 @@
         <button class="sbw-main" data-act="edit-task" data-id="${esc(t.id)}"><span class="sbw-title">${esc(t.title)}</span>${t.course || t.meta ? `<span class="sbw-meta">${esc([t.course, t.meta].filter(Boolean).join(" · "))}</span>` : ""}</button></li>`;
     return `<section class="sbw" aria-label="Today" style="${look.style}">
       <header class="sbw-head">
-        <div class="sbw-hl"><h1>Today</h1><span>${esc(d.dateLabel)}</span></div>
-        ${d.streak.cur && !STREAK_HIDDEN && !(window.SBSTREAK && SBSTREAK.on()) ? `<button class="streak-chip ${d.streak.today ? "" : "sbw-dim"}" data-act="daily-quote" title="${esc(streakLine())}">🔥 ${d.streak.cur}</button>` : ""}
+        <div class="sbw-hl"><h1>Today</h1></div>
+        ${d.streak.cur && !STREAK_HIDDEN && !(window.SBSTREAK && SBSTREAK.on()) ? `<button class="streak-chip ${d.streak.today ? "" : "sbw-dim"}" data-act="daily-quote" title="${esc(streakLine())}" aria-label="${esc(streakLine())}">${FLAME}${d.streak.cur}</button>` : ""}
         <a class="icon-btn" href="${esc(location.pathname)}" aria-label="Open Studyboard" title="Open Studyboard"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg></a>
       </header>
       ${n ? `<div class="sbw-next" style="--c:${look.on(n.color)}">
