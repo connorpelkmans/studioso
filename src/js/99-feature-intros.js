@@ -90,6 +90,7 @@
   const css = document.createElement("style");
   css.textContent = `
 dialog:has(> .fi-sheet){width:min(440px,calc(100% - 32px))!important;max-width:440px!important}
+@media (max-width:600px){dialog:has(> .fi-sheet){width:100%!important;max-width:100%!important}}
 .fi-sheet{width:100%;overflow:hidden}
 .fi-hero{position:relative;display:grid;place-items:center;height:150px;background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--fc) 34%,var(--surface)),color-mix(in srgb,var(--fc) 12%,var(--surface)) 70%)}
 .fi-hero::before,.fi-hero::after{content:"";position:absolute;border-radius:50%;background:color-mix(in srgb,var(--fc) 18%,transparent)}

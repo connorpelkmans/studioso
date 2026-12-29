@@ -36447,7 +36447,13 @@ const SCN20 = (() => {
     document.documentElement.style.setProperty("--sb-full-h", fullH + "px");
     return fullH;
   }
-  function geometry(){
+  // scenes with something hanging at the top (lanterns, garlands, a lamp, a sign) or a ceiling: on a phone they start just under the
+  // header, which would cover it
+  const HANGS = new Set("lunarnewyear xmas photography lemonade cafe baking hanukkah diwali engineering education justice pottery diadelosmuertos holi ramadan midautumn japan italy canada comms thailand birthday concert writing nighttrain film diner cats compsci nursing chem culinary cityofgold greenhouse mexico morocco onsen ramen reading sketchcity atlantis dragonpeak track".split(" "));
+  const headH = () => 52 + (parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sc-sat")) || 0);
+  // the sky's first and last colours
+  const skyEnds = sky => { const c = String(sky).match(/#[0-9a-f]{6}\b|rgba?\([^)]*\)/gi) || ["transparent"]; return [c[0], c[c.length - 1]]; };
+  function geometry(id){
     const nav = document.querySelector("nav.tabs"), r = nav && nav.getBoundingClientRect(), IH = screenH();
     // with the menu tucked away in a session (99-rail-toggle.js) the scene keeps its place and size: the strip the menu
     // leaves is filled by the scene's mirror (103-phone-design.css), so nothing is laid out again mid-session
@@ -36456,12 +36462,15 @@ const SCN20 = (() => {
     const floating = r && r.left >= 4 && r.right <= winW() - 4;
     const foot = r && !side && !floating && r.top > IH * 0.6 ? Math.max(0, Math.round(winH() - r.top - 4)) : 0;
     const W = Math.max(1, winW() - side), H = Math.max(1, IH - foot), desk = W / H >= 0.9;
-    const k = Math.max(0.8, Math.min(3, desk ? Math.min(W / 1200, H / 800) : Math.min(W / 390, H / 760)));
-    return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(H / k)};
+    // on a phone the tab bar floats over the scene, which is drawn right down to the screen's edge behind it: whatever matters in
+    // a scene (a snowman, a basket) has to stand above the bar, about 90px from the bottom (see each scene's 'ph' numbers)
+    const phone = !side && !foot && !desk && W < 640, head = phone && HANGS.has(sceneOf(id)) ? headH() : 0, room = H - head;
+    const k = Math.max(0.8, Math.min(3, desk ? Math.min(W / 1200, H / 800) : Math.min(W / 390, room / 760)));
+    return {side, foot, W, H, desk, k, bw: Math.round(W / k), bh: Math.round(room / k), head};
   }
   // (a Founder or Early Supporter theme has its member's number in it: a new number is a new scene)
   const plaqueOf = id => { try { const p = window.SBEARLY && SBEARLY.plaque ? SBEARLY.plaque(id) : null; return p ? p.kind + p.no : ""; } catch (e) { return ""; } };
-  const sigOf = (id, dk, g) => [id, dk, g.side, g.foot, g.W, g.H, plaqueOf(id)].join("|");
+  const sigOf = (id, dk, g) => [id, dk, g.side, g.foot, g.W, g.H, g.head, plaqueOf(id)].join("|");
 
   let blurN = 0;
   function layerHtml(Ly, pad, v, k){
@@ -36510,7 +36519,7 @@ const SCN20 = (() => {
 
   function build(id){
     clearTimeout(rebuildTimer);
-    const dk = isDarkNow(), g = geometry(), made = makeScene(id, dk, g);
+    const dk = isDarkNow(), g = geometry(id), made = makeScene(id, dk, g);
     if (!made) return false;
     const {v, eng, sc} = made, k = g.k, wk = !!(eng && eng.remote);
     let el = document.getElementById("sceneArt");
@@ -36521,28 +36530,32 @@ const SCN20 = (() => {
     el.sbGeo = g;
     el.style.cssText = `left:${g.side}px;top:0;width:${g.W}px;height:${g.H}px;background:${v.sky}` + (wk ? ";visibility:hidden" : "");
     const band = v.band.h ? `<div class="sc-band" style="top:${v.band.top * k}px;height:${v.band.h * k}px;background:${v.band.bg}"></div>` : "";
-    el.innerHTML = band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
-      + (eng ? `<canvas class="sc-cv sc-a"></canvas>` : "") + layerHtml(v.near, false, v, k) + (eng && (eng.stat || wk) ? `<canvas class="sc-cv sc-s"></canvas>` : "") + (eng ? `<canvas class="sc-cv sc-b"></canvas>` : "");
+    // the fade behind the iPhone's status bar takes this colour (100-phone.js)
+    if (g.head) el.dataset.top = v.head || skyEnds(v.sky)[0]; else delete el.dataset.top;
+    // (on a phone a scene that starts below the header has its first colour carried on above it)
+    const over = g.head ? `<div class="sc-band" style="top:0;height:${g.head + 1}px;background:${v.head || skyEnds(v.sky)[0]}"></div>` : "";
+    el.innerHTML = over + `<div class="sc-in" style="top:${g.head}px;height:${g.H - g.head}px">` + band + layerHtml(v.far, true, v, k) + layerHtml(v.refl, true, v, k) + layerHtml(v.mid, true, v, k)
+      + (eng ? `<canvas class="sc-cv sc-a"></canvas>` : "") + layerHtml(v.near, false, v, k) + (eng && (eng.stat || wk) ? `<canvas class="sc-cv sc-s"></canvas>` : "") + (eng ? `<canvas class="sc-cv sc-b"></canvas>` : "") + "</div>";
     // a scene drawn here replaces a worker's one at once
     if (!wk && old) { old.remove(); if (wasWk) WK.post({t: "drop"}); }
     if (!eng) cssRun();
     const d = densities(g.W, g.H), at = Math.min(fitted(sc), d.length - 1);
     if (wk) {
-      const cvs = [".sc-a", ".sc-s", ".sc-b"].map(q => el.querySelector(q)); cvs.forEach(c => { c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
+      const cvs = [".sc-a", ".sc-s", ".sc-b"].map(q => el.querySelector(q)); cvs.forEach(c => { c.style.width = g.W + "px"; c.style.height = (g.H - g.head) + "px"; });
       const gen = WK.next(), off = cvs.map(c => c.transferControlToOffscreen());
       stopLoop(); last = 0; T = 0; wkRun = "";
       document.documentElement.classList.add("sc-on");
       cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * d[0], el, wk: true, gen, has: {}, ctx: []};
-      WK.post({t: "build", gen, sc, dk, A: made.A, v: made.A ? v : null, room: made.room, cv: off, W: g.W, H: g.H, k, d, at}, off);
+      WK.post({t: "build", gen, sc, dk, A: made.A, v: made.A ? v : null, room: made.room, cv: off, W: g.W, H: g.H - g.head, k, d, at}, off);
       // never left blank if the first frame is slow to come
       const c = cur; c.showT = setTimeout(() => shown(c), 1500);
       syncRun();
       return true;
     }
     const cvs = eng ? [el.querySelector(".sc-a"), el.querySelector(".sc-b")] : [];
-    cvs.forEach(c => { c.style.width = g.W + "px"; c.style.height = g.H + "px"; });
+    cvs.forEach(c => { c.style.width = g.W + "px"; c.style.height = (g.H - g.head) + "px"; });
     const sCv = eng && eng.stat ? el.querySelector(".sc-s") : null;
-    if (sCv) { sCv.width = eng.stat.width; sCv.height = eng.stat.height; sCv.style.width = g.W + "px"; sCv.style.height = g.H + "px"; sCv.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; }
+    if (sCv) { sCv.width = eng.stat.width; sCv.height = eng.stat.height; sCv.style.width = g.W + "px"; sCv.style.height = g.bh * g.k + "px"; sCv.getContext("2d").drawImage(eng.stat, 0, 0); eng.hosted = true; }
     stopLoop(); last = 0; T = 0; if (MO() && MO().warm) MO().warm(4000);
     document.documentElement.classList.add("sc-on");
     cur = {id, sc, dk, sig: sigOf(id, dk, g), g, v, eng, s: k * d[0], d, pace: pacer(d.length, at), el, ctx: cvs.map(c => c.getContext("2d"))};
@@ -36559,7 +36572,7 @@ const SCN20 = (() => {
   }
 
   const feel = () => F_BAL;
-  function sizeCv(c){ const d = c.d[c.pace.i()]; c.ctx.forEach(x => { x.canvas.width = Math.round(c.g.W * d); x.canvas.height = Math.round(c.g.H * d); }); c.s = c.g.k * d; c.drawn = false; }
+  function sizeCv(c){ const d = c.d[c.pace.i()]; c.ctx.forEach(x => { x.canvas.width = Math.round(c.g.W * d); x.canvas.height = Math.round((c.g.H - c.g.head) * d); }); c.s = c.g.k * d; c.drawn = false; }
   function drawFrame(){
     const c = cur; if (!c || !c.eng) return;
     if (c.drawn && c.eng.idle && c.eng.idle(T)) return;
@@ -36610,7 +36623,7 @@ const SCN20 = (() => {
     const id = document.documentElement.dataset.skin;
     if (!isScene(id)) { teardown(); return false; }
     if (!L.ready(sceneOf(id))) { L.load(sceneOf(id)).then(ok => { if (ok && document.documentElement.dataset.skin === id) renderSkinArt(); }); teardown(); WK.stop(); return false; }
-    const dk = isDarkNow(), g = geometry(), sig = sigOf(id, dk, g);
+    const dk = isDarkNow(), g = geometry(id), sig = sigOf(id, dk, g);
     if (!cur || cur.id !== id) return build(id) || (teardown(), false);
     if (cur.sig !== sig) {
       clearTimeout(rebuildTimer);
@@ -36692,7 +36705,7 @@ const SCN20 = (() => {
   document.addEventListener("pointermove", e => {
     const c = cur; if (!c || !c.eng || e.pointerType === "touch" || (c.wk ? !c.has.pointer || !(c.on || performance.now() < finUntil) : !c.eng.pointer || !raf)) return;
     if (e.timeStamp - lastPtr < 30) return; lastPtr = e.timeStamp;
-    const x = (e.clientX - c.g.side) / c.g.k, y = e.clientY / c.g.k, p = x >= 0 && y >= 0 && x <= c.v.bw && y <= c.v.bh ? {x, y} : null;
+    const x = (e.clientX - c.g.side) / c.g.k, y = (e.clientY - c.g.head) / c.g.k, p = x >= 0 && y >= 0 && x <= c.v.bw && y <= c.v.bh ? {x, y} : null;
     if (c.wk) WK.post({t: "ptr", p}); else safe(() => c.eng.pointer(p));
   }, {passive: true});
   document.documentElement.addEventListener("pointerleave", () => { const c = cur; if (!c || !c.eng) return; if (c.wk) { if (c.has.pointer) WK.post({t: "ptr", p: null}); } else if (c.eng.pointer) safe(() => c.eng.pointer(null)); });
@@ -120037,6 +120050,7 @@ var SBINK = null;
 .pdr-pages.ink-on.ink-fingers .ink-layer,.ink-stage.ink-fingers .ink-layer{touch-action:none}
 .pdr-pages.ink-on .textLayer{pointer-events:none}
 dialog:has(.ink-sheet){width:min(980px,calc(100% - 24px));height:min(94vh,1400px)}
+@media (max-width:600px){dialog:has(.ink-sheet){width:100%}}
 .ink-sheet{height:100%;display:flex;flex-direction:column;position:relative}
 .ink-stage{flex:1;min-height:0;overflow:auto;background:color-mix(in srgb,var(--ink) 8%,var(--soft));padding:12px;display:flex;align-items:flex-start;justify-content:center}
 .ink-paper{position:relative;flex:none;background:var(--nc,#FFF8D6);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.08)}
@@ -125366,6 +125380,7 @@ html[data-mo-static] .pde-bar.pde-in,html[data-mo-static] .pde-menu.pde-pop,html
 .pde-diff del{background:#fde2e2;color:#8a1c1c;text-decoration:line-through}
 .pde-diff ins{background:#dcf5e3;color:#14532d;text-decoration:none}
 .pde-scan{width:min(820px,calc(100% - 24px))}
+@media (max-width:600px){.pde-scan{width:100%}}
 .pde-scan-btn,[data-act="pdt-convert"],[data-act="pdt-tools"]{display:inline-flex;align-items:center;gap:7px}
 .pde-scan-btn svg,[data-act="pdt-convert"] svg,[data-act="pdt-tools"] svg{flex:none;width:16px;height:16px}
 .pde-scan-sheet .sheet-body{display:grid;gap:12px}
@@ -126239,6 +126254,7 @@ function reviewMemoryStore(){
   const css = document.createElement("style");
   css.textContent = `
 .pdt-dlg{width:min(720px,calc(100% - 24px))}
+@media (max-width:600px){.pdt-dlg{width:100%}}
 .pdt-sub{margin:0 18px 6px}
 .pdt-body{display:grid;gap:12px}
 .pdt-body select{max-width:100%}
@@ -156777,7 +156793,7 @@ const AUTOPILOT = (() => {
     if (!el || !el.isConnected) { el = document.createElement("div"); el.id = "sbTopFade"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
     let c = rgb(getComputedStyle(document.body).backgroundColor) || rgb(getComputedStyle(document.documentElement).backgroundColor);
     const art = document.getElementById("sceneArt");
-    if (art) { const s = getComputedStyle(art), g = /rgba?\([^)]*\)/.exec(s.backgroundImage || ""); c = rgb(s.backgroundColor) || (g ? rgb(g[0]) : "") || c; }
+    if (art) { const s = getComputedStyle(art), g = /rgba?\([^)]*\)/.exec(s.backgroundImage || ""); c = art.dataset.top || rgb(s.backgroundColor) || (g ? rgb(g[0]) : "") || c; }
     if (c && c !== last) { last = c; document.documentElement.style.setProperty("--sb-top-c", c); }
   }
   const soon = () => { if (!t) t = setTimeout(paint, 120); };
@@ -159244,6 +159260,7 @@ if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDu
   const css = document.createElement("style");
   css.textContent = `
 dialog:has(> .fi-sheet){width:min(440px,calc(100% - 32px))!important;max-width:440px!important}
+@media (max-width:600px){dialog:has(> .fi-sheet){width:100%!important;max-width:100%!important}}
 .fi-sheet{width:100%;overflow:hidden}
 .fi-hero{position:relative;display:grid;place-items:center;height:150px;background:radial-gradient(120% 120% at 50% 0%,color-mix(in srgb,var(--fc) 34%,var(--surface)),color-mix(in srgb,var(--fc) 12%,var(--surface)) 70%)}
 .fi-hero::before,.fi-hero::after{content:"";position:absolute;border-radius:50%;background:color-mix(in srgb,var(--fc) 18%,transparent)}

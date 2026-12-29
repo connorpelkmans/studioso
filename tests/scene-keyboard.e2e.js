@@ -23,6 +23,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.reload(); await page.waitForFunction(() => window.__sbSync && window.__sbPlanObj);
     await page.evaluate(() => { window.__sbPlanObj().isPro = () => true; window.__sbSync.render(); });
     await page.waitForFunction(() => document.querySelector("#sceneArt svg"), null, {timeout: 30000}); await page.waitForTimeout(800);
+    // (its canvases get their size with the worker's first frame, which a busy computer can be slow to draw)
+    await page.waitForFunction(() => [...document.querySelectorAll("#sceneArt canvas")].filter(c => c.hasAttribute("width")).length > 1, null, {timeout: 20000});
     const look = () => page.evaluate(() => { const a = document.getElementById("sceneArt"); return {h: a.style.height, w: a.style.width, top: Math.round(a.getBoundingClientRect().top), sig: a.innerHTML.length, node: a.dataset.k || (a.dataset.k = String(Math.random()))}; });
     const before = await look();
     // the keyboard as the app has it: the app shrinks to the space above it and is told it's up

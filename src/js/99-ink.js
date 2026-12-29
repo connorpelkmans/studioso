@@ -553,6 +553,7 @@ var SBINK = null;
 .pdr-pages.ink-on.ink-fingers .ink-layer,.ink-stage.ink-fingers .ink-layer{touch-action:none}
 .pdr-pages.ink-on .textLayer{pointer-events:none}
 dialog:has(.ink-sheet){width:min(980px,calc(100% - 24px));height:min(94vh,1400px)}
+@media (max-width:600px){dialog:has(.ink-sheet){width:100%}}
 .ink-sheet{height:100%;display:flex;flex-direction:column;position:relative}
 .ink-stage{flex:1;min-height:0;overflow:auto;background:color-mix(in srgb,var(--ink) 8%,var(--soft));padding:12px;display:flex;align-items:flex-start;justify-content:center}
 .ink-paper{position:relative;flex:none;background:var(--nc,#FFF8D6);border-radius:6px;box-shadow:0 1px 3px rgba(0,0,0,.18),0 6px 18px rgba(0,0,0,.08)}
