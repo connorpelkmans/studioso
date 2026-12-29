@@ -369,7 +369,7 @@
     if (!el || !el.isConnected) { el = document.createElement("div"); el.id = "sbTopFade"; el.setAttribute("aria-hidden", "true"); document.body.appendChild(el); }
     let c = rgb(getComputedStyle(document.body).backgroundColor) || rgb(getComputedStyle(document.documentElement).backgroundColor);
     const art = document.getElementById("sceneArt");
-    if (art) { const s = getComputedStyle(art), g = /rgba?\([^)]*\)/.exec(s.backgroundImage || ""); c = rgb(s.backgroundColor) || (g ? rgb(g[0]) : "") || c; }
+    if (art) { const s = getComputedStyle(art), g = /rgba?\([^)]*\)/.exec(s.backgroundImage || ""); c = art.dataset.top || rgb(s.backgroundColor) || (g ? rgb(g[0]) : "") || c; }
     if (c && c !== last) { last = c; document.documentElement.style.setProperty("--sb-top-c", c); }
   }
   const soon = () => { if (!t) t = setTimeout(paint, 120); };

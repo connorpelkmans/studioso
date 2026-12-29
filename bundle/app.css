@@ -3481,7 +3481,9 @@ html.sc-on.sb-classic #scBar.can{display:block}
 #scBar:hover i,#scBar.drag i{width:9px;right:2.5px;background:color-mix(in srgb,var(--ink) 62%,transparent)}
 @media (prefers-reduced-motion:reduce){#scBar::before,#scBar i{transition:none}}
 #sceneArt .sc-l,#sceneArt .sc-cv,#sceneArt .sc-band{position:absolute;overflow:visible}
-#sceneArt .sc-band{left:0;width:100%}
+#sceneArt .sc-band,#sceneArt .sc-in{left:0;width:100%}
+#sceneArt .sc-in{position:absolute}
+:root{--sc-sat:env(safe-area-inset-top,0px)}
 #sceneArt .sc-cv{left:0;top:0}
 .sp-art.sc-thumb img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block}
 /* Readability over the fuller scenes */

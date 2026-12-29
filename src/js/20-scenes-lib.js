@@ -6124,7 +6124,7 @@ SCENES.lunarnewyear = function (W, H, dk, rnd) {
   var LC = dk ? {lit: 1, body: [[0, '#FFF0BE'], [0.3, '#FFBE6A'], [0.64, '#F4683A'], [1, '#C42B22']], rib: '#A8281E', hi: 'rgba(255,240,200,0.06)', g0: '#F7D27C', g1: '#EDB84C', g2: '#C98E2C', g3: '#8A5A16', knot: '#E2482F', t0: '#E2482F', t1: '#9A1F18', m: '#8A4A38', g: 'rgba(255,110,60,0.5)'} : {lit: 0, body: [[0, '#E44F42'], [0.3, '#D83B32'], [0.72, '#BE2726'], [1, '#8E1A1E']], rib: '#8E1A1E', hi: 'rgba(255,196,176,0.12)', g0: '#F5D27E', g1: '#E9B548', g2: '#C98F30', g3: '#94651C', knot: '#D23A30', t0: '#D23A30', t1: '#8E1A1E', m: '#7A4038', g: 'rgba(255,150,110,0.28)'};
   if (ANIM) ANIM.lanC = {m: LC.m, g: LC.g, w: ph ? 1.2 : 1.5};
   // (upright: the first string hangs below the app's top bar, which on a phone with a notch is about 117px tall and hid its lanterns)
-  var top = Math.min(118, H * 0.15), rows = ph ? [[-20, top, W + 20, top + 6, 40, 78, 26], [-20, H * 0.42, W + 20, H * 0.4, 44, 95, 25]] : [[-20, 6, W * 0.52, -10, 74, 130, 34], [W * 0.55, -10, W + 30, H * 0.19, 56, 146, 36]];
+  var rows = ph ? [[-20, 8, W + 20, 14, 40, 78, 26], [-20, H * 0.42, W + 20, H * 0.4, 44, 95, 25]] : [[-20, 6, W * 0.52, -10, 74, 130, 34], [W * 0.55, -10, W + 30, H * 0.19, 56, 146, 36]];
   rows.forEach(function (rw, ri) { q_k(mid, q_smooth(b8_cat(rw[0], rw[1], rw[2], rw[3], rw[4], 14)), LC.m, ph ? 1.4 : 1.9);
     var n = Math.floor((rw[2] - rw[0]) / rw[5]); for (i = 0; i < n; i++) { var t = (i + 0.5) / n, x = lerp(rw[0], rw[2], t), y = lerp(rw[1], rw[3], t) + rw[4] * 4 * t * (1 - t), drop = 8 + ((i * 7 + ri * 3) % 5) * (ph ? 7 : 12), r = rw[6] * (0.8 + ((i * 3 + ri) % 4) * 0.1); (rw.st = rw.st || []).push([x, y, drop, r]); } });
   rows.forEach(function (rw) { (rw.st || []).forEach(function (q) {
@@ -27386,13 +27386,52 @@ UIC.cityofgold = {L: ['#C98E22', '#8E5C12', 'rgba(255,250,236,0.88)', '#2A1D06',
 UIC.dragonpeak = {L: ['#D2463C', '#8E2A2A', 'rgba(255,248,246,0.88)', '#2A1418', '#6E5458', '#C8362E', '#E25A48', '#B8302A', '#FFFFFF'], D: ['#3A2440', '#1A1228', 'rgba(26,20,40,0.82)', '#F8EEF2', '#C8B4C8', '#7FE0B4', '#7FE0B4', '#3FB08C', '#0E2A22']};
 UIC.atlantis = {L: ['#1F9AAE', '#136A80', 'rgba(244,252,253,0.88)', '#0E2A34', '#4A6A74', '#1F8FA6', '#2BB6C8', '#1F8FA6', '#FFFFFF'], D: ['#123A54', '#08182A', 'rgba(10,30,46,0.82)', '#E6F8FB', '#9CC4CE', '#6FE0EE', '#6FE0EE', '#2BB6C8', '#06202A']};
 // ---- end of founder themes ----
-function buildSceneAt(theme, dk, bw, bh, desk) {
+// The floor of the scenes whose sky isn't the colour of their ground, light and dark: it fills what's bare behind a phone's tab bar
+var SCENE_FOOT = {july4: ['#E3C0A8', '#4A4070'], rain: ['#D9C9B3', '#2E2838'], business: ['#F8DCCF', '#33285A'], nursing: ['#C4E1DB', '#292749'], writing: ['#A86A48', '#4A3028'], concert: ['#6E4028', '#1C0E15'], chem: ['#4C7F76', '#122430'], pride: ['#EADFD6', '#4A3F6E'], film: ['#6E1622', '#200A12'], birthday: ['#EDC096', '#5A3A50'], france: ['#DCCBB0', '#3A3858'], greece: ['#CFD3DC', '#4A5488'], cityofgold: ['#E3CF9A', '#1A1430'], dragonpeak: ['#F4DDE6', '#3A3766'], atlantis: ['#DCCFA4', '#1B3A54'], baking: ['#B97A5C', '#6E4030']};
+// What's over the ceiling (or sky) of a scene that starts under a phone's header, where it isn't the sky's own first colour
+var SCENE_HEAD = {cafe: ['#7C5439', '#4D2D1D'], diwali: ['#A8683E', '#4A2A22'], engineering: ['#8FCFC1', '#2F5654'], education: ['#F8E5B0', '#312B46'], justice: ['#B57A4E', '#6A4430'], pottery: ['#A8744A', '#57301E'], comms: ['#FBE6F0', '#292041'], concert: ['#D63A5A', '#8E1E44'], nighttrain: ['#FFFAF0', '#2B2238'], film: ['#D9C0AC', '#2A182C'], diner: ['#F3E8D6', '#1C1D2E'], compsci: ['#EBF9F3', '#322B74'], nursing: ['#F0C4CB', '#281E43'], greenhouse: ['#ABD5E2', '#132732'], morocco: ['#FDF1DB', '#45396A'], ramen: ['#8A5A38', '#2A1C22'], reading: ['#F3E9D8', '#422F30'], italy: ['#8BCBEE', '#0E1939'], thailand: ['#92D6EE', '#0D1B38'], writing: ['#C08A5E', '#5A3E30'], onsen: ['#83C4EC', '#151B3F'], track: ['#A6CDEB', '#0B1333'], dragonpeak: ['#94B0DF', '#181C48']};
+// A phone's scene ends just above the tab bar, so nothing in it hides behind the bar; what stands on the bottom edge (the ground, a
+// wall, a trunk) is carried on straight down behind the bar to the end of the screen. to: where that is, in the scene's own units.
+// Each straight, near level edge along the foot of a filled shape gets its two ends taken down to it; the rest, and anything small (a tuft
+// of grass, a pattern on a floor), isn't touched
+function carryDown(L, bh, to) {
+  var lo = bh - 1.5, N = {M: 2, L: 2, H: 1, V: 1, C: 6, S: 4, Q: 4, T: 2, A: 7, Z: 0};
+  function near(d) { var r = /\d{3,}(?:\.\d+)?/g, m; while ((m = r.exec(d))) if (+m[0] >= lo && +m[0] <= to) return true; return false; }
+  function path(d) {
+    if (!near(d)) return d;
+    var tk = d.match(/[a-zA-Z]|-?(?:\d+\.?\d*|\.\d+)(?:e-?\d+)?/g) || [], S = [], c = '', i = 0, x = 0, y = 0, sx = 0, sy = 0, top = 1e9, low = -1e9, sub = [0, 0];
+    while (i < tk.length) {
+      if (/[a-zA-Z]/.test(tk[i])) c = tk[i++]; else if (!c || c === 'z' || c === 'Z') return d;
+      var u = c.toUpperCase(), n = N[u], r = c !== u, a = tk.slice(i, i + n).map(Number), x0 = x, y0 = y;
+      if (n === undefined || a.length < n || a.some(isNaN)) return d;
+      if (u === 'A' && (a[3] > 1 || a[4] > 1)) return d;   // flags written together: left as it is
+      i += n;
+      if (u === 'Z') { x = sx; y = sy; } else if (u === 'H') x = (r ? x : 0) + a[0]; else if (u === 'V') y = (r ? y : 0) + a[0]; else { x = (r ? x0 : 0) + a[n - 2]; y = (r ? y0 : 0) + a[n - 1]; }
+      if (u === 'M') { sx = x; sy = y; sub = [y, y]; }
+      sub[0] = Math.min(sub[0], y); sub[1] = Math.max(sub[1], y); top = Math.min(top, y); low = Math.max(low, y);
+      S.push([c, a, x0, y0, x, y, u, sub]);
+      if (u === 'M') c = r ? 'l' : 'L';
+    }
+    if (top >= bh || low < lo || low >= to) return d;
+    var o = '', did = false;
+    S.forEach(function (s) {
+      if (/[LHZ]/.test(s[6]) && Math.min(s[3], s[5]) >= lo && Math.abs(s[3] - s[5]) < 8 && Math.max(s[3], s[5]) > low - 8 && Math.abs(s[2] - s[4]) > (s[7][1] - s[7][0] < 70 ? 40 : 3)) { o += 'L' + PT(s[2], to) + 'L' + PT(s[4], to) + 'L' + PT(s[4], s[5]); did = true; if (s[6] === 'Z') o += 'Z'; }
+      else o += s[0] + s[1].join(' ');
+    });
+    return did ? o : d;
+  }
+  if (L.raw) L.raw = L.raw.replace(/<path\b[^>]*>/g, function (t) { return /fill="none"/.test(t) ? t : t.replace(/( d=")([^"]+)"/, function (m, p, d) { return p + path(d) + '"'; }); })
+    .replace(/<rect\b[^>]*>/g, function (t) { var y = +((/ y="(-?[\d.]+)"/.exec(t) || [])[1] || 0), h = / height="([\d.]+)"/.exec(t); return h && y < bh && y + +h[1] >= lo && y + +h[1] < to ? t.replace(h[0], ' height="' + n1(to - y) + '"') : t; });
+  Object.keys(L).forEach(function (k) { if (k !== 's' && k !== 't' && L[k] && L[k].d) L[k].d = path(L[k].d); });
+}
+function buildSceneAt(theme, dk, bw, bh, desk, under) {
   var seed = 0; for (var i = 0; i < theme.length; i++) seed = seed * 31 + theme.charCodeAt(i);
   var s = SCENES[theme](bw, bh, dk, SR(seed + (desk ? 7 : 13)));
   var u = UIC[theme] ? UIC[theme][dk ? 'D' : 'L'] : null, pp = !u && PAL[theme] ? PAL[theme][dk ? 'D' : 'L'] : null;
   if (!u && !pp) u = UIC.balloons.L;
+  if (under) [s.far, s.refl, s.mid, s.near].forEach(function (l) { if (l) carryDown(l, bh, bh + under + 4); });
   var none = Lay(0), sh = dk ? '0 8px 28px rgba(0,0,0,0.35)' : '0 8px 28px rgba(30,40,60,0.12)', ln = dk ? 'rgba(255,255,255,0.10)' : 'rgba(20,30,50,0.10)';
-  return {W: bw, H: bh, bw: bw, bh: bh, desk: desk, phone: !desk, sky: s.sky, far: s.far, mid: s.mid, near: s.near, refl: s.refl || none,
+  return {W: bw, H: bh, bw: bw, bh: bh, desk: desk, phone: !desk, sky: s.sky, foot: under && SCENE_FOOT[theme] ? SCENE_FOOT[theme][dk ? 1 : 0] : '', head: under && SCENE_HEAD[theme] ? SCENE_HEAD[theme][dk ? 1 : 0] : '', far: s.far, mid: s.mid, near: s.near, refl: s.refl || none,
     band: s.band ? {top: Math.round(s.band.top), h: Math.round(bh - s.band.top) + 2, bg: s.band.bg} : {top: 0, h: 0, bg: 'transparent'},
     vbPad: '-40 -40 ' + (bw + 80) + ' ' + (bh + 80), vb: '0 0 ' + bw + ' ' + bh, pw: bw + 80, phh: bh + 80,
     c: pp ? {spine: pp.spine, sf: hexA(pp.sf, dk ? 0.8 : 0.86), ink: pp.ink, mu: pp.mu, ac: pp.ac, bt: pp.bt, bf: pp.bf, ln: ln, sh: sh, mode: dk ? 'DARK' : 'LIGHT'} :
