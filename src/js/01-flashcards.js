@@ -597,6 +597,30 @@ const rvLift = e => { if (rvDrag && rvDrag.started && rvDrag.touch && !(e.touche
 document.addEventListener("touchend", rvLift);
 document.addEventListener("touchcancel", rvLift);
 document.addEventListener("visibilitychange", () => { if (document.hidden && rvDrag) rvEnd(false); });
+// A finger's tap on a card presses what it's on as the finger lifts. Left to the browser, iOS first points an imaginary mouse at the card and
+// only clicks when nothing on the page changes for it, so a tap could do nothing until it was made again. A hold, a scroll and a tap
+// that stops a scroll aren't taps; anything typed in, and links, keep the browser's own
+let rvTap = null, rvScrollAt = -1e9;
+document.addEventListener("scroll", e => { if (e.target === document) rvScrollAt = performance.now(); }, {passive: true});
+document.addEventListener("touchstart", e => {
+  rvTap = null;
+  const t = e.touches[0], tile = e.target.closest && e.target.closest(RV_TILE);
+  if (!tile || e.touches.length !== 1 || e.defaultPrevented || performance.now() - rvScrollAt < 120 || e.target.closest("input, select, textarea, label, a[href], summary, [contenteditable]")) return;
+  const el = e.target.closest("[data-act], button"); if (!el || !tile.contains(el) || el.disabled) return;
+  const tap = rvTap = {el, x: t.clientX, y: t.clientY, at: e.timeStamp, key: tile.dataset.rv, act: el.dataset.act, id: el.dataset.id};
+  // (heard on the part that was touched: a redraw while the finger is down takes it off the page, and its lift no longer reaches the document)
+  e.target.addEventListener("touchend", ev => {
+    if (rvTap !== tap) return; rvTap = null;
+    const p = ev.changedTouches[0];
+    if (!ev.cancelable || ev.defaultPrevented || (rvDrag && rvDrag.started) || rvScrollAt > tap.t0 || ev.timeStamp - tap.at > 350 || !p || Math.hypot(p.clientX - tap.x, p.clientY - tap.y) > 10) return;
+    const now = tap.el.isConnected ? tap.el : [...document.querySelectorAll(`[data-rv="${CSS.escape(tap.key)}"] [data-act]`)].find(b => b.dataset.act === tap.act && b.dataset.id === tap.id);
+    if (!now || now.disabled) return;
+    ev.preventDefault(); now.click();
+  }, {once: true, passive: false});
+  tap.t0 = performance.now();
+}, {passive: true});
+document.addEventListener("touchmove", e => { const t = e.touches[0]; if (rvTap && (!t || e.touches.length > 1 || Math.hypot(t.clientX - rvTap.x, t.clientY - rvTap.y) > 10)) rvTap = null; }, {passive: true});
+document.addEventListener("touchcancel", () => { rvTap = null; });
 document.addEventListener("contextmenu", e => { if (rvDrag) e.preventDefault(); });
 document.addEventListener("dragstart", e => { if (e.target.closest && e.target.closest(RV_TILE)) e.preventDefault(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && rvDrag && rvDrag.started) { e.preventDefault(); rvEnd(false); } });
