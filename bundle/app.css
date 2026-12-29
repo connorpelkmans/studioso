@@ -4078,14 +4078,14 @@ body.sb-wv .wrap{max-width:460px;padding:max(12px,env(safe-area-inset-top,0px)) 
 .sbw-head .icon-btn{width:44px;height:44px;color:var(--hero-ink);text-decoration:none;flex:none;background:color-mix(in srgb,var(--hero-ink) 10%,var(--hero));border-color:transparent;box-shadow:none}
 .sbw-head .icon-btn:hover{background:color-mix(in srgb,var(--hero-ink) 20%,var(--hero))}
 .sbw-head :focus-visible,.sbw-next :focus-visible{outline-color:var(--hero-ink)}
-.sbw-next{padding:10px 20px 22px;border-radius:0 0 26px 26px;background:var(--hero);color:var(--hero-ink)}
+.sbw-next{padding:14px 20px 24px;border-radius:0 0 26px 26px;background:var(--hero);color:var(--hero-ink)}
 .sbw-ntop{display:flex;align-items:center;gap:16px}
-.sbw-ntext{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.sbw-ntext{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:6px}
 .sbw-lbl{font:700 .7rem/1.2 var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,var(--hero-ink) 76%,var(--hero))}
 .sbw-ntitle{border:0;background:none;padding:2px 0;text-align:start;font:600 1.18rem/1.28 var(--display);color:inherit;min-height:32px;overflow-wrap:anywhere}
 .sbw-next .sbw-meta{color:color-mix(in srgb,var(--hero-ink) 82%,var(--hero));max-width:100%}
 .sbw-dot::before{content:"";display:inline-block;width:9px;height:9px;margin-inline-end:7px;border-radius:50%;background:var(--c)}
-.sbw-next .sbw-start{margin-top:14px;min-height:44px;padding:8px 20px 8px 15px;display:inline-flex;align-items:center;gap:7px;border-radius:999px;border-color:transparent;background:var(--go);color:var(--go-ink);font-weight:700}
+.sbw-next .sbw-start{margin-top:18px;min-height:44px;padding:8px 20px 8px 15px;display:inline-flex;align-items:center;gap:7px;border-radius:999px;border-color:transparent;background:var(--go);color:var(--go-ink);font-weight:700}
 .sbw-next .btn svg{width:18px;height:18px}
 .sbw-ring{flex:none;position:relative;width:72px;height:72px}
 .sbw-ring > svg{display:block;width:100%;height:100%}

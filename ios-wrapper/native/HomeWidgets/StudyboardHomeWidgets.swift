@@ -427,7 +427,9 @@ private struct SBWFocusButton: View {
         if !small {
             Link(destination: SBWLink.focus(next.id)) { SBWPill(text: "Start Focus", icon: "play.fill") }
         } else if #available(iOSApplicationExtension 17.0, *) {
-            Button(intent: SBWStartFocusIntent(taskID: next.id)) { SBWPill(text: "Start Focus", icon: "play.fill") }.buttonStyle(.plain)
+            Button(intent: SBWStartFocusIntent(taskID: next.id)) {
+                SBWPill(text: next.mins.map { "Focus " + SBWFormat.mins($0) } ?? "Start Focus", icon: "play.fill")
+            }.buttonStyle(.plain).accessibilityLabel("Start Focus")
         }
     }
 }
@@ -443,7 +445,7 @@ private struct SBWMeta: View {
         if !text.isEmpty {
             HStack(spacing: 5) {
                 Circle().fill(late ? look.late : look.course(color)).frame(width: 7, height: 7)
-                Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(late ? look.late : look.soft).lineLimit(1)
+                Text(text).font(.system(size: 11, weight: .semibold)).foregroundStyle(late ? look.late : look.soft).lineLimit(1).minimumScaleFactor(0.85)
             }
         }
     }
@@ -548,20 +550,18 @@ private struct SBWSmall: View {
             if let n = m.next {
                 let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
                 VStack(alignment: .leading, spacing: 0) {
-                    HStack(alignment: .top, spacing: 4) {
-                        VStack(alignment: .leading, spacing: 3) {
-                            SBWLabel(text: "Do this next").minimumScaleFactor(0.8)
-                            if let mins = n.mins { Text(SBWFormat.mins(mins)).font(.system(size: 12, weight: .bold)).foregroundStyle(look.ink) }
-                        }
+                    // (how long it takes is on the button, so there's air above the title)
+                    HStack(alignment: .center, spacing: 4) {
+                        SBWLabel(text: "Do this next").minimumScaleFactor(0.8)
                         Spacer(minLength: 0)
-                        SBWDayRing(m: m, size: 30, width: 4.5) { Text("\(m.left)").font(SBWFont.title(11)).foregroundStyle(look.ink) }
+                        SBWDayRing(m: m, size: 28, width: 4.5) { Text("\(m.left)").font(SBWFont.title(11)).foregroundStyle(look.ink) }
                     }
-                    Text(n.title).font(SBWFont.title(15.5)).foregroundStyle(look.ink).lineLimit(2).minimumScaleFactor(0.85).privacySensitive().padding(.top, 5)
-                    Spacer(minLength: 2)
+                    Text(n.title).font(SBWFont.title(15)).foregroundStyle(look.ink).lineLimit(2).minimumScaleFactor(0.85).privacySensitive().padding(.top, 6)
+                    Spacer(minLength: 4)
                     // (when studying for the exam is the next task, the exam's own line says when it is)
                     SBWMeta(color: n.color, parts: [n.course, n.id == m.exam?.id ? nil : line], late: line == "Overdue")
                     if let e = m.exam { SBWExamLine(e: e, next: n).padding(.top, 5) }
-                    else { SBWFocusButton(next: n, small: true).padding(.top, 7) }
+                    else { SBWFocusButton(next: n, small: true).padding(.top, 6) }
                 }.frame(maxWidth: .infinity, alignment: .leading)
             } else {
                 SBWFree(m: m)
@@ -697,7 +697,7 @@ private struct SBWNextAndRows: View {
                         SBWMeta(color: n.color, parts: [n.course, n.id == m.exam?.id ? nil : line], late: line == "Overdue")
                     }
                 }
-            }.padding(.top, 5)
+            }.padding(.top, 8)
             Spacer(minLength: 3)
             if !after.isEmpty || m.exam != nil {
                 Rectangle().fill(look.track).frame(height: 1)
@@ -723,10 +723,10 @@ private struct SBWLarge: View {
     @Environment(\.sbwLook) private var look
     let m: SBWModel
     var body: some View {
-        VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 12) {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 13) {
                 SBWDayRing(m: m, size: 46, width: 6) { EmptyView() }
-                VStack(alignment: .leading, spacing: 2) {
+                VStack(alignment: .leading, spacing: 4) {
                     Text("Today").font(SBWFont.title(18)).foregroundStyle(look.ink).lineLimit(1).minimumScaleFactor(0.75)
                     Text(sub).font(.system(size: 12, weight: .semibold)).foregroundStyle(look.muted).lineLimit(1)
                 }
@@ -774,7 +774,7 @@ private struct SBWNextCard: View {
     let n: SBWNext
     var body: some View {
         let line = SBWFormat.dueLine(n.due, n.time, today: m.todayKey)
-        VStack(alignment: .leading, spacing: 6) {
+        VStack(alignment: .leading, spacing: 9) {
             HStack(alignment: .center) {
                 SBWLabel(text: "Do this next" + (n.mins.map { " · " + SBWFormat.mins($0) } ?? ""))
                 Spacer(minLength: 4)
@@ -791,7 +791,7 @@ private struct SBWNextCard: View {
                 }
             }
         }
-        .padding(12)
+        .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(RoundedRectangle(cornerRadius: 14).fill(look.card))
     }

@@ -221,9 +221,12 @@ object HomeWidgets {
         } else rv.setViewVisibility(R.id.sbw_exam, View.GONE)
 
         // as many rows as fit (dp, at the normal text size): what's above them, then 32 a row and 18 for "+N more"
-        val top = if (narrow) 34 + (if (next == null) 22 else 18 * lines(ctx, next.title, 15f, w - 28) + (if (hasSub) 19 else 0))
-            else maxOf(54, if (next == null) 22 else 15 + 21 * lines(ctx, next.title, 17f, w - 28 - 64) + (if (hasSub) 19 else 0))
-        val used = 28 + top + 5 + (if (showFocus) 40 else if (cu != null) 24 else 0) + (if (exam != null) 24 else 0)
+        // (a little less room around it when it's 2 rows tall)
+        val pad = if (h < 200) 14 else 16
+        if (!narrow) { val px = Math.round(pad * ctx.resources.displayMetrics.density); rv.setViewPadding(R.id.sbw_root, px, px, px, px) }
+        val top = if (narrow) 28 + 34 + (if (next == null) 22 else 3 + 18 * lines(ctx, next.title, 15f, w - 28) + (if (hasSub) 19 else 0))
+            else 2 * pad + maxOf(54, if (next == null) 22 else 19 + 21 * lines(ctx, next.title, 17f, w - 2 * pad - 64) + (if (hasSub) 22 else 0))
+        val used = top + (if (showFocus) 44 else if (cu != null) 28 else 0) + (if (exam != null) 28 else 0) + 8
         val all = model.tasks.size + model.more
         var fit = ((h - used) / 32).coerceIn(0, 8)
         var moreFits = fit >= all

@@ -9,7 +9,7 @@
         android:id="@+id/sbw_tools"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="12dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
         <LinearLayout
@@ -67,7 +67,7 @@
         android:id="@+id/sbw_exam"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="11dp"
         android:gravity="center_vertical"
         android:orientation="horizontal"
         android:visibility="gone">
@@ -94,7 +94,7 @@
         android:id="@+id/sbw_list"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="5dp"
+        android:layout_marginTop="8dp"
         android:orientation="vertical" />
     <TextView
         android:id="@+id/sbw_more"
