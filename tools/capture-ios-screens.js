@@ -39,30 +39,30 @@ const SR = () => { window.SpeechRecognition = class { start() { const me = this;
 // extras: settings (merged into the sample's settings), ls (more saved app data), seed (changes the sample), keep (leave the sheet
 // open), init (run in the page before the app) and route (answers for the network)
 const SHOTS = [
-  ["01-today", "Your day, planned for you", "classic", "light", "board", ["Today's Plan"]],
-  ["02-board", "Every assignment at a glance", "sakura", "light", "board", ["Task Board"]],
-  ["03-due", "Never miss a deadline", "galaxy", "light", "plan", ["Due Dates", async page => page.evaluate(() => {
+  ["01-today", "Your day, planned for you", "sakura", "light", "board", ["Today's Plan"]],
+  ["02-board", "Every assignment at a glance", "forest", "light", "board", ["Task Board"]],
+  ["03-due", "Never miss a deadline", "sunset", "light", "plan", ["Due Dates", async page => page.evaluate(() => {
     // the day the essay draft is due (Thursday the 22nd), so the list under the month has something in it
     const d = document.querySelector('[data-act="pick-day"][data-id="2026-10-22"]');
     if (d) d.click(); })]],
-  ["04-focus", "A focus timer that keeps you going", "butter", "light", "board", [async page => page.evaluate(() => { const b = document.getElementById("pomoBtn"); if (b) b.click(); })], {keep: true}],
-  ["05-grades", "Know where your grades stand", "teal", "light", "courses", ["Grades"]],
+  ["04-focus", "A focus timer that keeps you going", "mint", "light", "board", [async page => page.evaluate(() => { const b = document.getElementById("pomoBtn"); if (b) b.click(); })], {keep: true}],
+  ["05-grades", "Know where your grades stand", "arctic", "light", "courses", ["Grades"]],
   // a review under way: the second card of Heart Terms, its answer showing and the ratings under it
   ["06-cards", "Flashcards that help it stick", "ocean", "light", "flashcards", [act("fc-study", "demo-d1"), act("fc-flip"), async page => page.evaluate(() => {
     const b = document.querySelector('[data-act="fc-rate"][data-id="good"]'); if (b) b.click(); }), act("fc-flip")], {keep: true}],
-  ["07-companion", "A study buddy that cheers you on", "sage", "light", "companion", ["Chat", act("cpt-open", "demo-chat"),
+  ["07-companion", "A study buddy that cheers you on", "bokeh", "light", "companion", ["Chat", act("cpt-open", "demo-chat"),
     // the sample chat, without the "Chat needs AI" note: the picture shows chat set up
     async page => page.addStyleTag({content: ".cpt-gate{display:none!important}"}),
     // the chat from its first question
     async page => page.evaluate(() => { const q = [...document.querySelectorAll("*")].find(e => e.children.length === 0 && /^What should I work on today\?$/.test(e.textContent.trim()));
       if (q) q.scrollIntoView({block: "start"}); window.scrollTo(0, 0); })],
     {settings: {comp: {wear: {"plain-mochi": MOCHI_WEAR}, tint: {beanie: "#5A95FF", scarf: "#5A95FF"}}, sc: {own: Object.fromEntries(MOCHI_WEAR.map(id => [id, 0]))}}, ls: {"studyboard:comp:chats": JSON.stringify(CHAT)}}],
-  ["08-schedule", "Your whole month in one view", "lavender", "light", "plan", ["Schedule", async page => page.evaluate(() => {
+  ["08-schedule", "Your whole month in one view", "galaxy", "light", "plan", ["Schedule", async page => page.evaluate(() => {
     // Schedule > Month, on the day of the study group (Thursday the 22nd), so its events show below
     const b = document.querySelector('[data-act="sch-mode"][data-id="month"]'); if (b) b.click(); }), async page => page.evaluate(() => {
     const d = document.querySelector('[data-act="sch-mpick"][data-id="2026-10-22"]'); if (d) d.click(); })]],
   // rehearsing the group presentation with its slides and speaker notes (tools/store-fixtures/sleep-deck.pptx), on slide 3 at 1:34
-  ["09-present", "Rehearse your presentation", "plum", "light", "board", [act("pr-rehearse", "demo-t7"), async page => {
+  ["09-present", "Rehearse your presentation", "lavenderfields", "light", "board", [act("pr-rehearse", "demo-t7"), async page => {
     await page.setInputFiles("#prFile", path.join(__dirname, "store-fixtures/sleep-deck.pptx")); await page.waitForSelector(".pr-picked", {timeout: 20000});
     await page.click('[data-act="pr-create"]'); await page.waitForSelector("#prStage .pr-play", {timeout: 20000}); await page.waitForTimeout(800);
     await page.click('#prStage [data-act="pr-play"]'); await page.waitForTimeout(600); await page.clock.fastForward(24000);
@@ -70,9 +70,9 @@ const SHOTS = [
     await page.click('#prStage .pr-th[data-i="2"]').catch(() => {}); await page.clock.fastForward(28000); await page.waitForTimeout(1500); }],
     {keep: true, init: SR, clock: "run", seed: s => { const t = s.tasks.find(x => x.id === "demo-t7"); t.title = "Group Presentation: How Sleep Shapes Memory"; t.notes = "5 to 7 minutes, then questions."; }}],
   // the research essay checked: its sources, the references list built from them, the one it found by DOI
-  ["10-writing", "Citations and references, handled", "sunset", "light", "board", [act("ws-open", "demo-t1", {wsTo: "check"}), async page => {
+  ["10-writing", "Citations and references, handled", "volcano", "light", "board", [act("ws-open", "demo-t1", {wsTo: "check"}), async page => {
     await page.waitForSelector("#dlg[open] .ws-tab", {timeout: 15000}); await page.waitForTimeout(1500);
-    await page.locator("#dlg[open] button", {hasText: /^Check( Again)?$/}).last().click(); await page.waitForSelector("#dlg[open] .ws-diff", {timeout: 15000}).catch(() => console.warn("  the check didn't run"));
+    await page.click("#dlg[open] [data-ws-check]"); await page.waitForSelector("#dlg[open] .ws-diff", {timeout: 15000}).catch(() => console.warn("  the check didn't run"));
     await page.waitForTimeout(2500);
     await page.evaluate(() => { const m = [...document.querySelectorAll("#dlg[open] .ws-body *")].find(e => /^Added \d+ source/.test(e.textContent.trim()) && e.children.length < 3); if (m) m.scrollIntoView({block: "start"}); }); }],
     {keep: true, seed: s => { const t = s.tasks.find(x => x.id === "demo-t1"); t.title = "Research Essay: Screens and Sleep"; t.notes = "APA 7th edition. 1,200–1,500 words, at least 5 peer-reviewed sources.";
@@ -118,8 +118,9 @@ async function shoot(browser, [name, , skin, scheme, tab, steps, opt]) {
   const page = await ctx.newPage();
   await homeRoom(ctx, page);
   await page.goto("http://localhost:" + server.address().port + "/?pro=off"); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(3000);
-  // no toasts, and no Heads Up block in Today's Plan (a wall of text in a picture)
-  await page.addStyleTag({content: ".toast,#toast,.plan-notes{display:none!important}"});
+  // no toasts or companion greetings, and no Heads Up block in Today's Plan (a wall of text in a picture)
+  await page.addStyleTag({content: ".toast,#toast,.plan-notes,.cp-bubble{display:none!important}"});
+  await page.waitForFunction(() => !document.querySelector(".sl-spin") || ![...document.querySelectorAll(".sl-spin")].some(e => e.parentElement.classList.contains("show")), null, {timeout: 30000}); // the theme has loaded
   await dismiss(page);
   await page.evaluate(t => { const b = document.querySelector(`nav.tabs [data-tab="${t}"]`); if (b) b.click(); }, tab); await page.waitForTimeout(1500);
   for (const s of steps) await press(page, s);
@@ -137,12 +138,13 @@ async function frame(browser, s) {
   await frameAt(browser, s, DEV.scale, OUT);
   if (IPAD) return;
   fs.mkdirSync(MEDIUM.dir, {recursive: true});
-  const ctx = await browser.newContext({viewport: {width: 400, height: 400}}), page = await ctx.newPage();
+  const ctx = await browser.newContext({viewport: {width: MEDIUM.w, height: MEDIUM.h}}), page = await ctx.newPage();
   const big = "data:image/png;base64," + fs.readFileSync(path.join(OUT, s[0] + ".png")).toString("base64");
-  const small = await page.evaluate(async ([src, w, h]) => { const i = new Image(); i.src = src; await i.decode();
+  // (a screenshot of it, not the canvas's own PNG: that one has an alpha channel, which the App Store doesn't take)
+  await page.evaluate(async ([src, w, h]) => { const i = new Image(); i.src = src; await i.decode();
     const c = document.createElement("canvas"); c.width = w; c.height = h; const x = c.getContext("2d"); x.imageSmoothingQuality = "high";
-    x.drawImage(i, 0, 0, w, h); return c.toDataURL("image/png"); }, [big, MEDIUM.w, MEDIUM.h]);
-  fs.writeFileSync(path.join(MEDIUM.dir, s[0] + ".png"), Buffer.from(small.split(",")[1], "base64")); console.log("framed", s[0], "(1206 x 2622)");
+    x.drawImage(i, 0, 0, w, h); c.style.cssText = "position:fixed;left:0;top:0"; document.body.appendChild(c); }, [big, MEDIUM.w, MEDIUM.h]);
+  await page.screenshot({path: path.join(MEDIUM.dir, s[0] + ".png")}); console.log("framed", s[0], "(1206 x 2622)");
   await ctx.close();
 }
 async function frameAt(browser, [name, headline], scale, dir) {

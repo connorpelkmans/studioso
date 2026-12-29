@@ -5,13 +5,17 @@
 const http = require("http"), fs = require("fs"), path = require("path");
 const {chromium, executablePath} = require("../tests/pw");
 // an argument that names a screen (or 00-banner) picks it; any other is the folder to save into
+// the themes' scenes are packs the server hands out: answered here from theme-packs/ (node scripts/app-files.js makes it), with grants
+// signed by a test key, so the app is served with that key in place of the real one (without this every screen comes out in Classic)
+const PS = require("../tests/pack-server"), ENT = require("../tests/ent-token-fixture");
 const ARGS = process.argv.slice(2), isName = a => a === "00-banner" || /^(\d\d-[a-z-]+|schedule|crunch|courses|companion)$/.test(a);
 const root = path.join(__dirname, ".."), OUT = ARGS.find(a => a && !isName(a)) || path.join(root, "build-resources/msstore-listing/screenshots");
 fs.mkdirSync(OUT, {recursive: true});
 const MIME = {".html": "text/html", ".js": "text/javascript", ".json": "application/json", ".png": "image/png", ".css": "text/css", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".webp": "image/webp", ".jpg": "image/jpeg", ".webmanifest": "application/manifest+json"};
 const server = http.createServer((q, r) => { let p = decodeURIComponent(new URL(q.url, "http://x").pathname); if (p === "/") p = "/index.html"; if (p.endsWith("/")) p += "index.html"; const f = path.join(root, p);
   if (!f.startsWith(root) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); r.end(); return; }
-  if (p === "/index.html" && /[?&]pro=off\b/.test(q.url)) { r.writeHead(200, {"content-type": "text/html"}); r.end(require("../scripts/csp").apply(require("../scripts/app-files").source().replace("const PRO_ENFORCED = true;", "const PRO_ENFORCED = false;"))); return; }
+  if (p === "/index.html" && /[?&]pro=off\b/.test(q.url)) { r.writeHead(200, {"content-type": "text/html"}); r.end(require("../scripts/csp").apply(ENT.patchApp(require("../scripts/app-files").source().replace("const PRO_ENFORCED = true", "const PRO_ENFORCED = false")))); return; }
+  if (/\.m?js$/.test(f)) { r.writeHead(200, {"content-type": "text/javascript"}); r.end(ENT.patchApp(fs.readFileSync(f, "utf8"))); return; }
   r.writeHead(200, {"content-type": MIME[path.extname(f)] || "application/octet-stream"}); fs.createReadStream(f).pipe(r); });
 
 const NOW = new Date(2026, 9, 20, 8, 50, 0);
@@ -165,42 +169,42 @@ const CM_MAP = {id: "cm-cv", name: "Cardiovascular System", auto: false, created
 /* Each screen: [file, theme, light/dark, how to get there, extra (seed: change the semester, setup: after getting there, dir: "alternates")]
    The Microsoft Store takes at most 10 desktop screenshots: the banner and the nine below; the four after them are alternates. */
 const SHOTS = [
-  ["01-today", "classic", "light", ["Board", "Today's Plan"]],
-  ["02-taskboard", "sakura", "light", ["Board", "Task Board"]],
+  ["01-today", "sakura", "light", ["Board", "Today's Plan"]],
+  ["02-taskboard", "ocean", "light", ["Board", "Task Board"]],
   ["03-timeline", "galaxy", "dark", ["Calendar", "Due Dates", "Timeline", "Term"]],
-  ["04-notes", "spring", "light", ["Notes", "Notes"], {seed: s => s.notes.push(
+  ["04-notes", "forest", "light", ["Notes", "Notes"], {seed: s => s.notes.push(
     {id: "demo-n4", text: "Ch. 7: encoding → storage → retrieval", created: now - 3000, courseId: "demo-psy", color: "green", x: 40, y: 70, rot: 2, pin: "tape", stickers: [{k: "brain", x: 82, y: 78, r: -8}]},
     {id: "demo-n5", text: "Lab Thursday 1:30: lab coat and goggles", created: now - 4000, courseId: "demo-bio", color: "orange", x: 150, y: 330, rot: -3, pin: "pin", stickers: [{k: "flask", x: 84, y: 78, r: 10}]})}],
-  ["05-whiteboards", "candy", "light", ["Notes", "Whiteboard"], {
+  ["05-whiteboards", "sunset", "light", ["Notes", "Whiteboard"], {
     seed: s => { s.notes.push(Object.assign({id: "demo-wb1", text: "Heart: Blood Flow", wb: {v: 1, tpl: "blank", pa: 1.6}, courseId: "demo-bio", board: "", created: now - 2 * 864e5, updated: now - 3600e3}, WB)); },
     setup: async page => { await page.click('[data-wb="fit"]'); await page.waitForTimeout(600);
       // move the drawing down a little, clear of the zoom buttons (with the Move tool, as a person would), then back to the marker
       await page.click('.wb-tray [data-wb="tool"][data-id="hand"]'); const r = await page.locator(".wb-frame").boundingBox();
       await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2); await page.mouse.down(); await page.mouse.move(r.x + r.width / 2, r.y + r.height / 2 + 22, {steps: 8}); await page.mouse.up();
       await page.click('.wb-tray [data-wb="tool"][data-id="pen"]'); await page.mouse.move(1270, 700); await page.evaluate(() => document.activeElement && document.activeElement.blur()); await page.waitForTimeout(400); }}],
-  ["06-concept-maps", "neon", "dark", ["Review"], {
+  ["06-concept-maps", "arctic", "dark", ["Review"], {
     seed: s => { s.courses[0].maps = [CM_MAP]; },
     setup: async page => { await page.click('[data-act="rv-view"][data-id="maps"]'); await page.waitForTimeout(800);
       await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "cm-open"; b.dataset.id = "demo-bio"; b.dataset.kind = "course"; b.dataset.map = "cm-cv"; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); });
       await page.waitForSelector('.cm-node[data-n="idea:vid"] image.cm-emb-th', {timeout: 10000}).catch(() => console.warn("  the video box has no picture")); await page.waitForTimeout(1200); }}],
-  ["07-writing-studio", "reading", "light", ["Board", "Task Board"], {
+  ["07-writing-studio", "lavenderfields", "light", ["Board", "Task Board"], {
     seed: s => { const t = s.tasks.find(x => x.id === "demo-t1"); t.title = "Research Essay: Screens and Sleep"; t.notes = "APA 7th edition. 1,200–1,500 words, at least 5 peer-reviewed sources.";
       t.ws = {style: "apa", src: WS_SRC, q: [], out: [], draft: {t: WS_DRAFT, from: "Pasted", at: now - 3 * 3600e3}}; },
     setup: async page => { await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "ws-open"; b.dataset.id = "demo-t1"; b.dataset.wsTo = "check"; b.style.display = "none"; document.body.appendChild(b); b.click(); b.remove(); });
       await page.waitForSelector("#dlg[open] .ws-tab", {timeout: 15000}); await page.waitForTimeout(1500);
-      await page.locator("#dlg[open] button", {hasText: /^Check( Again)?$/}).last().click(); await page.waitForSelector("#dlg[open] .ws-diff", {timeout: 15000}).catch(() => console.warn("  the check didn't run"));
+      await page.click("#dlg[open] [data-ws-check]"); await page.waitForSelector("#dlg[open] .ws-diff", {timeout: 15000}).catch(() => console.warn("  the check didn't run"));
       await page.waitForTimeout(2500);
       // start the view at what the check just did (the draft's card is above it)
       await page.evaluate(() => { const m = [...document.querySelectorAll("#dlg[open] .ws-body *")].find(e => /^Added \d+ source/.test(e.textContent.trim()) && e.children.length < 3); if (m) { m.scrollIntoView({block: "start"}); } });
       await page.waitForTimeout(500); }, zoom: 1.25}],
-  ["08-calculator", "cafe", "light", ["Board", "Today's Plan"], {
+  ["08-calculator", "bokeh", "light", ["Board", "Today's Plan"], {
     // the resting potential of a nerve cell from the Nernst equation (K+ 5 mM outside, 140 mM inside), with the calculator moved to the right
     setup: async page => { await page.evaluate(async () => { SBCALC.open(); SBCALC.put("61.5*log(5/140)"); await SBCALC.press("eq"); const w = SBCALC.win(); w.style.left = (innerWidth - w.offsetWidth - 36) + "px"; w.style.top = (innerHeight - w.offsetHeight - 20) + "px"; }); await page.waitForTimeout(800); }}],
   ["09-grades", "arcade", "dark", ["Courses", "Grades"]],
-  ["schedule", "ocean", "light", ["Calendar", "Schedule"], {dir: "alternates"}],
-  ["crunch", "arctic", "dark", ["Calendar", "Crunch"], {dir: "alternates"}],
-  ["courses", "sunset", "light", ["Courses", "Courses"], {dir: "alternates"}],
-  ["companion", "forest", "light", ["Companion", "Wardrobe"], {dir: "alternates", setup: async page => { await page.locator("button", {hasText: "Cozy Scarf"}).first().click().catch(() => console.warn("  no scarf")); await page.waitForTimeout(800); }}]];
+  ["schedule", "mint", "light", ["Calendar", "Schedule"], {dir: "alternates"}],
+  ["crunch", "campfire", "dark", ["Calendar", "Crunch"], {dir: "alternates"}],
+  ["courses", "volcano", "light", ["Courses", "Courses"], {dir: "alternates"}],
+  ["companion", "bamboo", "light", ["Companion", "Wardrobe"], {dir: "alternates", setup: async page => { await page.locator("button", {hasText: "Cozy Scarf"}).first().click().catch(() => console.warn("  no scarf")); await page.waitForTimeout(800); }}]];
 
 const dismiss = async page => {
   for (let i = 0; i < 4; i++) {
@@ -233,8 +237,8 @@ const VIDEO_PIC = `<svg xmlns="http://www.w3.org/2000/svg" width="480" height="3
   <path d="M120 170h70l20-44 30 92 24-62 16 14h80" fill="none" stroke="#fff" stroke-width="10" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 async function shoot(browser, [name, skin, scheme, path_, o]) {
   o = o || {};
-  // 1920x1080: 1280x720 at 1.5x, or (zoom: 1.25) 1536x864 at 1.25x for a screen with more to show
-  const z = o.zoom || 1.5;
+  // 1920x1080: 1536x864 at 1.25x, so the theme's scene shows around the page (zoom: 1.5 for 1280x720 at 1.5x)
+  const z = o.zoom || 1.25;
   const ctx = await browser.newContext({viewport: {width: Math.round(1920 / z), height: Math.round(1080 / z)}, colorScheme: scheme, deviceScaleFactor: z, serviceWorkers: "block"});
   await ctx.clock.setFixedTime(NOW);
   // nothing leaves the machine: only the local server answers, and the video box's oEmbed and picture are drawn here
@@ -242,13 +246,15 @@ async function shoot(browser, [name, skin, scheme, path_, o]) {
   await ctx.route(/doi\.org\/10\.2147/, r => r.fulfill({status: 200, contentType: "application/json", headers: {"access-control-allow-origin": "*"}, body: JSON.stringify(DOI_CSL)}));
   await ctx.route(/i\.ytimg\.com/, r => r.fulfill({status: 200, contentType: "image/svg+xml", body: VIDEO_PIC}));
   await ctx.route(u => !/^(http:\/\/localhost|data:|blob:)/.test(String(u)) && !/youtube\.com\/oembed|i\.ytimg\.com|doi\.org\/10\.2147/.test(String(u)), r => r.abort());
+  await PS.route(ctx, () => ({kind: "session", ttl: 3600}));
   const seed = JSON.parse(JSON.stringify(SEED)); seed.settings.style = {skin}; seed.settings.owned = ["skin:" + skin];
   if (o.seed) o.seed(seed);
   await ctx.addInitScript(([seed, scheme]) => { try { if (!localStorage.getItem("coursework:v2")) {
     localStorage.setItem("coursework:v2", JSON.stringify(seed)); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studyboard:tour", "1"); localStorage.setItem("studioso:theme", scheme); localStorage.setItem("studyboard:tips", "off"); } } catch (e) {} }, [seed, scheme]);
   const page = await ctx.newPage();
   await page.goto("http://localhost:" + server.address().port + "/?pro=off"); await page.waitForSelector("#view", {state: "attached"}); await page.waitForTimeout(3000);
-  await page.addStyleTag({content: ".toast,#toast{display:none!important}"});
+  await page.addStyleTag({content: ".toast,#toast,.cp-bubble{display:none!important} html{scrollbar-gutter:auto!important} html::-webkit-scrollbar{display:none}"});
+  await page.waitForFunction(() => !document.querySelector(".sl-spin") || ![...document.querySelectorAll(".sl-spin")].some(e => e.parentElement.classList.contains("show")), null, {timeout: 30000}); // the theme has loaded
   await dismiss(page);
   await go(page, path_);
   await dismiss(page);

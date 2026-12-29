@@ -80,17 +80,17 @@ Quick Capture is switched off for now (`CAPTURE_OFF`), so the text below leaves 
   | File | Screen | Theme |
   |---|---|---|
   | `00-banner.png` | Banner (`tools/store-banner.html`, made from `01-today.png`) | — |
-  | `01-today.png` | Board > Today's Plan | Classic (light) |
-  | `02-taskboard.png` | Board > Task Board | Sakura (light) |
+  | `01-today.png` | Board > Today's Plan | Sakura (light) |
+  | `02-taskboard.png` | Board > Task Board | Ocean Waves (light) |
   | `03-timeline.png` | Calendar > Due Dates, Timeline, Term | Galaxy (dark) |
-  | `04-notes.png` | Notes > Notes (the cork board) | Spring (light) |
-  | `05-whiteboards.png` | Notes > Whiteboard: an Anatomy diagram of blood flow through the heart | Candy Land (light) |
-  | `06-concept-maps.png` | Review > Concept Maps: the Cardiovascular System map, Medicine & Nursing map style, with a video box | Neon Dusk (dark) |
-  | `07-writing-studio.png` | Writing Studio on the Check tab: the research essay in APA, with two citations to fix | Reading Nook (light) |
-  | `08-calculator.png` | The calculator over Today's Plan (the Nernst equation for a nerve cell) | Cozy Café (light) |
+  | `04-notes.png` | Notes > Notes (the cork board) | Evergreen (light) |
+  | `05-whiteboards.png` | Notes > Whiteboard: an Anatomy diagram of blood flow through the heart | Sunset Beach (light) |
+  | `06-concept-maps.png` | Review > Concept Maps: the Cardiovascular System map, Medicine & Nursing map style, with a video box | Northern Lights (dark) |
+  | `07-writing-studio.png` | Writing Studio on the Check tab: the research essay in APA, with two citations to fix | Lavender Fields (light) |
+  | `08-calculator.png` | The calculator over Today's Plan (the Nernst equation for a nerve cell) | Colorful Bokeh (light) |
   | `09-grades.png` | Courses > Grades | Synthwave (dark) |
 
-  Four more screens, each in a theme of its own, are in `screenshots/alternates/` to swap in for any of the nine (keep the upload at 10): `schedule.png` (Calendar > Schedule, Ocean Waves), `crunch.png` (Calendar > Crunch, Northern Lights, dark), `courses.png` (Courses > Courses, Sunset Beach) and `companion.png` (Companion, Evergreen).
+  Four more screens, each in a theme of its own, are in `screenshots/alternates/` to swap in for any of the nine (keep the upload at 10): `schedule.png` (Calendar > Schedule, Mint Chip), `crunch.png` (Calendar > Crunch, Campfire Night, dark), `courses.png` (Courses > Courses, Volcano Island) and `companion.png` (Companion, Bamboo Grove).
 
   After the app's look changes, run `node tools/capture-store-screens.js` to make them all again (add names such as `03-timeline` or `crunch` to redo only those, and `00-banner` for the banner). Nothing is sent anywhere: there's no AI key, and the video box's picture and the one DOI lookup are answered by the script itself.
 * **Store logos:** `build-resources/msstore-listing/BoxArt-1080x1080.png` (1:1), `Poster-720x1080.png` (2:3) and `Logo-300x300.png`.

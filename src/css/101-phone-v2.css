@@ -415,6 +415,8 @@ html[data-plan-top="week"] .dtl{display:none}
   .next-up .nu-title{display:block;padding-right:40px}
   .next-up .nu-title .nu-ic{position:absolute;right:16px;top:12px;width:30px!important;height:30px!important;margin:0;vertical-align:baseline!important}
   .next-up .nu-title .tag:not(.gt-chip):not(.rx-tag){display:none}
+  /* the group's tag on a line of its own under the title, starting where the title does, with room between them */
+  .next-up .nu-title .gt-chip.gt-chip.gt-chip.gt-chip{display:flex;width:fit-content;top:0;margin:8px 0 0}
   .next-up .nu-tag-out{display:inline-flex;align-items:center;gap:5px;justify-self:start;margin:2px 0 0;padding:3px 8px 3px 7px;border-radius:999px;font:700 .68rem/1 var(--body);letter-spacing:.03em;color:color-mix(in srgb,var(--c) 55%,var(--ink));background:color-mix(in srgb,var(--c) 13%,transparent);border:0;white-space:nowrap}
   .next-up .nu-tag-out::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--c);flex:none}
 }
@@ -885,3 +887,7 @@ html[data-plan-top="week"] .bview-row > .bv-hours{display:none}
 .cpt3-wip{margin-right:auto;min-width:0;overflow:hidden;text-overflow:ellipsis;font:800 .7rem/1.1 var(--display);letter-spacing:.07em;text-transform:uppercase;color:#fff;opacity:.92;text-shadow:0 1px 2px rgba(0,0,0,.28);white-space:nowrap}
 /* (a phone: the avatar's ring rises into the middle of the band, so the label keeps to the space left of it, on two lines if needed) */
 @media (max-width:639px){.cpt3-wip{white-space:normal;max-width:calc(50% - 76px);line-height:1.25;text-align:start}}
+/* Time Today and its − 3h +: the words bold, and all of it centred on one line (the two fonts sit at different heights) */
+.hours-ctl .mini.mini.mini.mini{font-weight:700;line-height:1}
+.hours-ctl .hc-row > b{line-height:1}
+.hours-ctl .hc-row > b:not(.hc-ring){position:relative;top:1px}
