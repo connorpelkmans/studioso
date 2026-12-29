@@ -1694,16 +1694,8 @@
     6: ["Happy Saturday, {n}! Something light today?", "Happy Saturday, {n}! A little study, a lot of rest."]
   };
   const DAY_ANY = ["Happy {d}, {n}!", "Hey {n}, happy {d}!", "Happy {d}, {n}! Glad you're here.", "Happy {d}, {n}! Let's make it a good one."];
-  // moving holidays by year: Lunar New Year, Ramadan's first day, Eid al-Fitr, Holi, Mid-Autumn, Diwali and Hanukkah's first day
-  const MOVING = {
-    lunar: {2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13", 2030: "02-03"},
-    ramadan: {2026: "02-18", 2027: "02-08", 2028: "01-28", 2029: "01-16", 2030: "01-05"},
-    eid: {2026: "03-20", 2027: "03-10", 2028: "02-27", 2029: "02-15", 2030: "02-05"},
-    holi: {2026: "03-04", 2027: "03-22", 2028: "03-11", 2029: "03-01", 2030: "03-20"},
-    midautumn: {2026: "09-25", 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12"},
-    diwali: {2026: "11-08", 2027: "10-29", 2028: "10-17", 2029: "11-05", 2030: "10-26"},
-    hanukkah: {2026: "12-05", 2027: "12-25", 2028: "12-13", 2029: "12-02", 2030: "12-21"}
-  };
+  // moving holidays by year (01-holiday-themes.js)
+  const MOVING = HOLIDAY_MOVING;
   const HOL_LINES = {
     newyear: ["Happy New Year, {n}!", "Happy New Year, {n}! Here's to a great one.", "Happy New Year, {n}! New year, fresh pages."],
     nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Happy New Year's Eve, {n}! Last day of the year."],
@@ -3456,7 +3448,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const locked = !canSlot(i), on = c && c.id === x.id, left = focusLeft(x), earn = left > 0 && owns("comp", x.id);
       return `<div class="cp-tile${on ? " on" : ""}${locked ? " locked" : ""}" data-id="${esc(x.id)}" data-tier="${compTier(x) === "pro" ? "pro" : "free"}" aria-current="${on ? "true" : "false"}">
         ${previewHtml(x, on ? wearOf(x) : "", 92)}
-        <div class="cp-tile-t"><b>${esc(on ? nameOf(x) : ownName(x.id) || x.name)}</b>${x.theme === "extra" || earn || (pro() && !tagPro()) ? "" : compTier(x) === "pro" ? PRO_BADGE : FREE_BADGE}</div>
+        <div class="cp-tile-t"><b>${esc(on ? nameOf(x) : ownName(x.id) || x.name)}</b>${x.theme === "extra" || earn || (pro() && !tagPro()) ? "" : compTier(x) === "pro" && !holOnly(x.theme) ? PRO_BADGE : FREE_BADGE}</div>
         <p class="cp-bio">${esc(x.bio || "")}</p>
         ${earn ? `<span class="cp-earn">${coinHtml(16)} ${esc(creditsTxt(left))}</span><button type="button" class="btn small primary" data-act="comp-buy-c" data-id="${esc(x.id)}"${credits() >= left ? "" : ` aria-disabled="true"`}>Buy</button>${credits() >= left ? "" : `<span class="mini">${esc(creditsTxt(left - credits()))} to go</span>`}`
           : locked ? `<button type="button" class="btn small" data-act="comp-pick" data-slot="${i}">🔒 Go Pro</button>` : on ? `<span class="cp-chosen shop-inuse" role="status">✓ In Use</span>` : `<button type="button" class="btn small primary" data-act="comp-pick" data-slot="${i}">Use</button>`}
@@ -4122,6 +4114,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // where each accessory is worn (head, face, neck, chest), for the wear review tool
     slots: () => Object.fromEntries(ACC.map(a => [a.id, slotOf(a.id)])),
     // a holiday present's wrapping, drawn (for previews and tests): its SVG
+    // a present or a new accessory is up, or something a popup shouldn't cover is going on (98-holiday-popups.js waits for it)
+    busy: () => giftOn || revealOn || revealBusy() || midWork() || setupJustDone() > 0,
     giftBox: wrap => giftBox(wrap), gifts: () => GIFTS.map(g => Object.assign({}, g)),
     // an accessory's picture and rarity, for the credits reward screens (98-0study-credits.js)
     propIcon: id => { const a = ACC.find(x => x.id === id); return a ? propIcon(a) : ""; }, rarityOf: id => rarityOf(ACC.find(x => x.id === id)),

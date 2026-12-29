@@ -2,7 +2,7 @@
 /* Pro content from the server (THEME-PACKS.md)
    A Pro theme's animated scene, its companions' art and its sounds aren't part of the app: each Pro theme is a pack the server hands
    out (the theme-pack edge function) only to an account allowed to use it (Pro, the free weeks, a code, a grant, the days after Pro
-   ends, a theme bought with credits or a Founder's own theme), or for a counted 5-minute preview. The app knows every pack only by
+   ends, a theme bought with credits, a Founder's own theme, or a holiday theme on its free days), or for a counted 5-minute preview. The app knows every pack only by
    its SHA-256 (index.html's start-up script, /*SCENE-IDS*\/), checks what it gets against that before running anything, and the page's
    Content-Security-Policy names the same hashes, so no other script can run in a pack's place. Packs this account may keep are kept
    on this device (IndexedDB, by account) for offline use; a signed check that says the account no longer has Pro drops them. */
@@ -171,7 +171,7 @@ const SBPACKS = (() => {
         const rec = await open(id, got.text, got.grant, uid || "guest");
         if (uid !== uidNow()) return false;
         mem.set(id, rec); failed.delete(id);
-        if (uid && got.grant.kind === "full") cachePut({uid, id, sha: rec.sha, text: got.text, grant: got.grant, at: Date.now()});
+        if (uid && (got.grant.kind === "full" || got.grant.kind === "holiday")) cachePut({uid, id, sha: rec.sha, text: got.text, grant: got.grant, at: Date.now()});
         changed(id);
         return true;
       } catch (e) {
@@ -242,7 +242,9 @@ const SBPACKS = (() => {
     if (!uid) return;
     // Pro (or the free weeks) began: a pack the server refused a moment ago is asked for again at once
     if (pro) { for (const [id, f] of [...failed]) if (f.why === "denied") failed.delete(id); return; }
-    const keep = Object.keys(LIST).filter(id => { try { return !!(window.SBCREDITS && SBCREDITS.owns("skin", id)) || !!(window.SBEARLY && SBEARLY.keeps(id)); } catch (e) { return false; } });
+    // (a holiday theme's pack stays through its free days, with the animation sounds)
+    const hol = typeof HOLIDAY_THEMES === "undefined" ? [] : HOLIDAY_THEMES.ids();
+    const keep = Object.keys(LIST).filter(id => { try { return hol.includes(id) || (id === "sfx" && hol.length > 0) || !!(window.SBCREDITS && SBCREDITS.owns("skin", id)) || !!(window.SBEARLY && SBEARLY.keeps(id)); } catch (e) { return false; } });
     cacheDrop(uid, keep);
     let grace = false; try { grace = typeof PLAN !== "undefined" && PLAN && PLAN.styleGrace && PLAN.styleGrace(); } catch (e) {}
     if (!grace) forget(r => r.uid === uid && r.kind !== "preview" && !keep.includes(r.id));

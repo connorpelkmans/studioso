@@ -1842,6 +1842,17 @@ await test("theme-pack: the animation sounds (sfx): Pro yes; with a running prev
   assert.equal((await ask({ owned: ["galaxy"] }, body)).j.grant.kind, "full", "with a theme bought with credits");
   assert.equal((await ask({ previews: { used: [], max: 3, running: S + 60 } }, body, jwt("anon"))).status, 403, "a guest without a device id");
 });
+await test("theme-pack: a holiday theme: free for everyone, guests too, on the holiday and the day before it, with the sounds; not other days or themes", async () => {
+  const at = async (when, id, auth, o = {}) => { tp.resetManifest(); const d = packDeps(o), f = d.deps.fetch; const nowMs = Date.parse(when);
+    const deps = { ...d.deps, now: () => nowMs, fetch: async (u, i) => String(u).endsWith("/manifest.json") ? new Response(JSON.stringify({ v: 1, packs: { xmas: { sha: SHA_A }, ocean: { sha: SHA_A }, halloween: { sha: SHA_A, hidden: true }, sfx: { sha: SHA_A } } })) : f(u, i) };
+    const r = await tp.handle(packReq({ id, sha: SHA_A }, auth || jwt("authenticated")), deps); return { status: r.status, j: await r.json() }; };
+  const eve = await at("2027-12-24T15:00:00Z", "xmas"); assert.equal(eve.status, 200); assert.equal(eve.j.grant.kind, "holiday"); assert.equal(eve.j.grant.exp, Date.parse("2027-12-26T12:00:00Z") / 1000); assert.equal(await verifyGrant(eve.j.grant), true);
+  assert.equal((await at("2027-12-25T15:00:00Z", "xmas", jwt("anon"))).j.grant.uid, "guest");
+  assert.equal((await at("2027-12-25T15:00:00Z", "sfx")).j.grant.kind, "holiday");
+  assert.equal((await at("2027-12-25T15:00:00Z", "ocean")).status, 403); assert.equal((await at("2027-12-22T15:00:00Z", "xmas")).status, 403); assert.equal((await at("2027-12-26T13:00:00Z", "xmas")).status, 403);
+  assert.equal((await at("2027-10-31T15:00:00Z", "halloween")).status, 403, "a hidden theme stays hidden"); assert.equal((await at("2027-10-31T15:00:00Z", "halloween", jwt("anon"))).status, 403);
+  assert.equal((await at("2027-12-25T15:00:00Z", "xmas", null, { row: { plan: "pro" } })).j.grant.kind, "full", "Pro keeps its own");
+});
 await test("theme-pack: errors: expired sign-in 401, rate limit 429, unknown pack 404, missing object 404, bad input 400, database down 500", async () => {
   assert.equal((await ask({ badAuth: true })).status, 401);
   const rl = await ask({ limited: true, row: { plan: "pro" } }); assert.equal(rl.status, 429); assert.equal(rl.j.why, "busy");

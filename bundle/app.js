@@ -13190,6 +13190,46 @@ const STICKER_PACKS = [
   }}
 ];
 
+/* ===== module: 01-holiday-themes.js ===== */
+/* Holiday themes are free for everyone, with or without an account, on the holiday and the day before it (the student's own date).
+   The theme comes with its whole collection, as in a 5-minute preview. The server hands its pack out by the same dates
+   (supabase-functions/theme-pack/index.ts keeps a copy: tests/holiday-themes.test.js checks the two agree).
+   A holiday that lasts longer counts from its first day (Ramadan, Hanukkah). New Year's Eve is free on Dec 31 and Jan 1. */
+// The moving holidays, by year: Lunar New Year, Ramadan's first day, Eid al-Fitr, Holi, Mid-Autumn, Diwali and Hanukkah's first day.
+// Add years here and in the server's copy before 2031 (a year that isn't here has no free days for these)
+const HOLIDAY_MOVING = {
+  lunar: {2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13", 2030: "02-03"},
+  ramadan: {2026: "02-18", 2027: "02-08", 2028: "01-28", 2029: "01-16", 2030: "01-05"},
+  eid: {2026: "03-20", 2027: "03-10", 2028: "02-27", 2029: "02-15", 2030: "02-05"},
+  holi: {2026: "03-04", 2027: "03-22", 2028: "03-11", 2029: "03-01", 2030: "03-20"},
+  midautumn: {2026: "09-25", 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12"},
+  diwali: {2026: "11-08", 2027: "10-29", 2028: "10-17", 2029: "11-05", 2030: "10-26"},
+  hanukkah: {2026: "12-05", 2027: "12-25", 2028: "12-13", 2029: "12-02", 2030: "12-21"}
+};
+const HOLIDAY_THEMES = (() => {
+  const FIXED = {newyear: "01-01", valentines: "02-14", stpatricks: "03-17", july4: "07-04", halloween: "10-31", diadelosmuertos: "11-02", xmas: "12-25"};
+  const MOVES = {lunarnewyear: "lunar", ramadan: "ramadan", holi: "holi", midautumn: "midautumn", diwali: "diwali", hanukkah: "hanukkah"};
+  const p2 = n => String(n).padStart(2, "0");
+  const plus = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+  const nth = (y, mo, wd, n) => p2(mo) + "-" + p2(1 + (wd - new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 7) % 7 + (n - 1) * 7);
+  const easter = y => { const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30,
+    l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), k = h + l - 7 * m + 114; return p2(Math.floor(k / 31)) + "-" + p2(k % 31 + 1); };
+  // the holiday's day in a year ("MM-DD", "" if it isn't known). Thanksgiving: October in Canada, November everywhere else
+  const dayOf = (id, y, cc) => FIXED[id] || (MOVES[id] ? HOLIDAY_MOVING[MOVES[id]][y] || "" : id === "easter" ? easter(y) : id === "thanksgiving" ? (cc === "CA" ? nth(y, 10, 1, 2) : nth(y, 11, 4, 4)) : "");
+  const isDay = (id, iso, cc) => dayOf(id, +iso.slice(0, 4), cc) === iso.slice(5);
+  const IDS = Object.keys(FIXED).concat(Object.keys(MOVES), "easter", "thanksgiving");
+  // the themes free on a date, each with its last free day (the holiday itself)
+  const on = (iso, cc) => { const out = {}, next = plus(iso, 1); IDS.forEach(id => { if (isDay(id, iso, cc)) out[id] = iso; else if (isDay(id, next, cc)) out[id] = next; }); return out; };
+  // browser tests see them only when they ask, for the date they ask for, whatever today is
+  const today = () => { try { if (window.__SB_TEST || navigator.webdriver) return localStorage.getItem("studyboard:holiday-test") || ""; } catch (e) {} return todayISO(); };
+  const country = () => { try { return window.SBSCHOOL && SBSCHOOL.country ? SBSCHOOL.country() : ""; } catch (e) { return ""; } };
+  let key = null, cur = {};
+  const open = () => { const t = today(), cc = country(), k = t + cc; if (k !== key) { key = k; cur = t ? on(t, cc) : {}; } return cur; };
+  const label = id => { const last = open()[id]; if (!last) return ""; return last === today() ? "Free Today" : "Free Through " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+last.slice(5, 7) - 1] + " " + +last.slice(8); };
+  // the next holiday within a week (0 on the day itself): the Style Shop features its Collection. `show` leaves out themes that aren't in the app
+  const soon = show => { const t = today(), cc = country(); if (t) for (let n = 0; n <= 7; n++) { const d = plus(t, n), id = IDS.find(x => isDay(x, d, cc) && (!show || show(x))); if (id) return id; } return ""; };
+  return {IDS, on, open, soon, last: id => open()[id] || "", lastDay: id => open()[id] === today(), ids: () => Object.keys(open()), has: id => !!open()[id], label};
+})();
 /* ===== module: 01-style-shop.js: the app's core, the Style Shop, completion animations, theme kits ===== */
 /* Style Shop: themes, flashcard styles, note shapes, pins, stickers */
 /* ============================================================================================================
@@ -14758,7 +14798,9 @@ const itemTier = (kind, id) => ((STYLE_LISTS[kind] || []).find(x => x.id === id)
 // A Founder or Early Supporter theme and its companions (20-scenes-maj-founders.js): never sold, never part of Pro or free weeks
 // (a theme's own flashcard style, pins and sticker pack (96-tp-zreg.js) go with it)
 const exclusiveOf = (kind, id) => { const th = kind === "skin" ? id : kind === "comp" ? String(id || "").split("-")[0] : ((STYLE_LISTS[kind] || []).find(x => x.id === id) || {}).theme || ""; return th && typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[th] || "" : ""; };
-const owns = (kind, id) => {
+// (ownsKept: theirs whatever the date; owns: that, or a holiday theme on its free days, 01-holiday-themes.js)
+const owns = (kind, id) => ownsKept(kind, id) || holAllows(kind, id);
+const ownsKept = (kind, id) => {
   const ex = exclusiveOf(kind, id); if (ex) return !!(window.SBEARLY && SBEARLY.has && SBEARLY.has(ex));
   if (!STORE.paywall || itemTier(kind, id) === "free") return true;
   // A photo theme someone made (ph-...) stays theirs after Pro ends; only making or editing one needs Pro
@@ -14776,6 +14818,30 @@ const owns = (kind, id) => {
   if (window.SBCREDITS && SBCREDITS.owns(kind, id)) return true;
   return false;
 };
+/* A holiday theme's free days: the theme with its collection and companions, as in a preview, for anyone who doesn't have it already */
+function holAllows(kind, id){
+  if (typeof HOLIDAY_THEMES === "undefined") return false;
+  const open = HOLIDAY_THEMES.ids(); if (!open.length) return false;
+  const it = kind === "comp" || kind === "aset" ? (STYLE_LISTS[kind] || []).find(x => x.id === id) : null;
+  return open.some(th => SKINS.some(s => s.id === th) && (kind === "comp" ? !!it && it.theme === th : kind === "aset" ? !!it && Array.isArray(it.themes) && it.themes.includes(th) : (cpItems(th)[kind] || []).includes(id)));
+}
+const holOnly = id => holAllows("skin", id) && !ownsKept("skin", id);
+// "Free Through Jan 1" in place of Pro, for whoever has it only for the holiday
+const holBadge = id => holOnly(id) ? `<span class="free-badge">${HOLIDAY_THEMES.label(id)}</span>` : "";
+// the free days began or ended while the app is open, or since it was last open: the theme from before the holiday comes back
+let holWas = null;
+function holTick(){
+  if (typeof HOLIDAY_THEMES === "undefined" || !state || !state.settings) return;
+  const now = HOLIDAY_THEMES.ids().join(" "), h = state.settings.holidayStyle;
+  if (h && h.id && !HOLIDAY_THEMES.has(h.id) && !cpActive() && !(typeof PLAN !== "undefined" && PLAN && PLAN.settled && !PLAN.settled())) {
+    const style = Object.assign({}, state.settings.style || {}), back = style.skin === h.id && !ownsKept("skin", h.id), prev = h.prev && typeof h.prev === "object" ? h.prev : {};
+    if (back) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
+    state.settings = Object.assign({}, state.settings, {style, holidayStyle: null}, back ? {holidayOver: h.id} : {}); saveSettings();
+    if (back) { try { applySkin(); render(); } catch (e) { console.warn(e); } }   // (98-holiday-popups.js says so)
+  }
+  if (holWas !== null && holWas !== now) { try { applySkin(); render(); if (document.querySelector("dialog[open] .sheet.ui-shop")) styleShop(); } catch (e) { console.warn(e); } }
+  holWas = now;
+}
 /* The theme from last time is painted before any script runs (the snippet in <head>) */
 const SKIN_HOLD = (() => { try { return localStorage.getItem("studyboard:skin") || ""; } catch (e) { return ""; } })(), SKIN_HOLD_UNTIL = Date.now() + 10000;
 const skinHeld = id => !!SKIN_HOLD && id === SKIN_HOLD && Date.now() < SKIN_HOLD_UNTIL && typeof PLAN !== "undefined" && !!PLAN && typeof PLAN.settled === "function" && !PLAN.settled();
@@ -14884,6 +14950,7 @@ function cpEnd(auto){
   try { if (document.querySelector(".sheet.ui-shop")) styleShop(); } catch (e) {}
 }
 function cpTick(){
+  try { holTick(); } catch (e) { console.warn(e); }
   try {
     const c = cpState(), a = c.active;
     if (a && a.until <= Date.now()) { cpEnd(true); return; }
@@ -14913,6 +14980,10 @@ function saveStyle(patch){
   const cur = styleCfg(), shapeBefore = noteShapeOf(null);
   if (patch.skin && patch.skin !== cur.skin) {
     patch.skinAt = Date.now();
+    // picked on a holiday theme's free days: what was worn before is kept, to come back after them (not while a preview runs: it has its own)
+    if (!cpActive()) { const h = state.settings && state.settings.holidayStyle, raw = (state.settings && state.settings.style) || {}, only = holOnly(patch.skin);
+      if (only || h) { const prev = {}; CP_KEYS.forEach(k => { if (k in raw) prev[k] = raw[k]; });
+        state.settings = Object.assign({}, state.settings, {holidayStyle: only ? {id: patch.skin, prev: h && h.id === cur.skin && h.prev ? h.prev : prev} : null}); } }
     if (cur.noteAuto === undefined && !("noteAuto" in patch)) Object.assign(patch, {note: noteShapeOf(null), noteAuto: false});
     if (cur.pinAuto === undefined && !("pinAuto" in patch)) Object.assign(patch, {pin: notePinOf(null), pinAuto: false});
   }
@@ -15019,7 +15090,7 @@ function styleShop(tab){
   ui.shopTab = tab || ui.shopTab || "themes";
   const cfg = styleCfg();
   const btnFor = (kind, it, cur, useLabel) => !owns(kind, it.id) ? `<button type="button" class="btn small" data-act="shop-unlock" data-kind="${kind}" data-id="${it.id}">🔒 Unlock</button>${kind === "skin" ? cpBtn(it.id) : ""}` : cur ? `<button type="button" class="btn small shop-inuse" disabled>✓ In Use</button>` : `<button type="button" class="btn small primary" data-act="shop-use" data-kind="${kind}" data-id="${it.id}">${useLabel || "Use"}</button>`;
-  const nameRow = it => `<div class="shop-name"><b>${esc(it.name)}</b>${it.exclusive ? EX_BADGE(it.exclusive) : it.tier === "pro" ? PRO_BADGE : FREE_BADGE}</div><p class="mini">${esc(it.desc || "")}</p>`;
+  const nameRow = it => `<div class="shop-name"><b>${esc(it.name)}</b>${SKINS.includes(it) && holBadge(it.id) ? holBadge(it.id) : it.exclusive ? EX_BADGE(it.exclusive) : it.tier === "pro" ? PRO_BADGE : FREE_BADGE}</div><p class="mini">${esc(it.desc || "")}</p>`;
   const grid = (list, fn) => `<div class="shop-grid">${list.map(fn).join("")}</div>`;
   const section = (title, list, fn) => list.length ? `<h3 class="fsec shop-sec">${title}</h3>${grid(list, fn)}` : "";
   const split = (list, fn) => section("Free", list.filter(x => x.tier === "free"), fn) + section(`${PRO_BADGE} Pro`, list.filter(x => x.tier === "pro"), fn);
@@ -35725,7 +35796,7 @@ window.__sbPlanObj = () => PLAN;
 /* Pro content from the server (THEME-PACKS.md)
    A Pro theme's animated scene, its companions' art and its sounds aren't part of the app: each Pro theme is a pack the server hands
    out (the theme-pack edge function) only to an account allowed to use it (Pro, the free weeks, a code, a grant, the days after Pro
-   ends, a theme bought with credits or a Founder's own theme), or for a counted 5-minute preview. The app knows every pack only by
+   ends, a theme bought with credits, a Founder's own theme, or a holiday theme on its free days), or for a counted 5-minute preview. The app knows every pack only by
    its SHA-256 (index.html's start-up script, /*SCENE-IDS*\/), checks what it gets against that before running anything, and the page's
    Content-Security-Policy names the same hashes, so no other script can run in a pack's place. Packs this account may keep are kept
    on this device (IndexedDB, by account) for offline use; a signed check that says the account no longer has Pro drops them. */
@@ -35894,7 +35965,7 @@ const SBPACKS = (() => {
         const rec = await open(id, got.text, got.grant, uid || "guest");
         if (uid !== uidNow()) return false;
         mem.set(id, rec); failed.delete(id);
-        if (uid && got.grant.kind === "full") cachePut({uid, id, sha: rec.sha, text: got.text, grant: got.grant, at: Date.now()});
+        if (uid && (got.grant.kind === "full" || got.grant.kind === "holiday")) cachePut({uid, id, sha: rec.sha, text: got.text, grant: got.grant, at: Date.now()});
         changed(id);
         return true;
       } catch (e) {
@@ -35965,7 +36036,9 @@ const SBPACKS = (() => {
     if (!uid) return;
     // Pro (or the free weeks) began: a pack the server refused a moment ago is asked for again at once
     if (pro) { for (const [id, f] of [...failed]) if (f.why === "denied") failed.delete(id); return; }
-    const keep = Object.keys(LIST).filter(id => { try { return !!(window.SBCREDITS && SBCREDITS.owns("skin", id)) || !!(window.SBEARLY && SBEARLY.keeps(id)); } catch (e) { return false; } });
+    // (a holiday theme's pack stays through its free days, with the animation sounds)
+    const hol = typeof HOLIDAY_THEMES === "undefined" ? [] : HOLIDAY_THEMES.ids();
+    const keep = Object.keys(LIST).filter(id => { try { return hol.includes(id) || (id === "sfx" && hol.length > 0) || !!(window.SBCREDITS && SBCREDITS.owns("skin", id)) || !!(window.SBEARLY && SBEARLY.keeps(id)); } catch (e) { return false; } });
     cacheDrop(uid, keep);
     let grace = false; try { grace = typeof PLAN !== "undefined" && PLAN && PLAN.styleGrace && PLAN.styleGrace(); } catch (e) {}
     if (!grace) forget(r => r.uid === uid && r.kind !== "preview" && !keep.includes(r.id));
@@ -70629,7 +70702,7 @@ var TP_DATA = [];
       const what = bits.length > 1 ? bits.slice(0, -1).join(", ") + " and " + bits[bits.length - 1] : bits[0] || "";
       return `<div class="shop-tile ui-col${cur ? " on" : ""}" data-theme="${th}" data-f="${skinGroup(s)}">
         <div class="ui-col-prev">${skinPreview(s, dark)}</div>
-        <div class="shop-name"><b>${esc(s.name)}</b>${s.exclusive ? EX_BADGE(s.exclusive) : s.tier === "pro" ? PRO_BADGE : FREE_BADGE}${cur ? `<span class="tp-now">Your Theme</span>` : ""}</div>
+        <div class="shop-name"><b>${esc(s.name)}</b>${holBadge(th) ? holBadge(th) : s.exclusive ? EX_BADGE(s.exclusive) : s.tier === "pro" ? PRO_BADGE : FREE_BADGE}${cur ? `<span class="tp-now">Your Theme</span>` : ""}</div>
         ${keys.length ? `<div class="ui-col-stk" aria-hidden="true" data-stks="${esc(keys.slice(0, 5).join(" "))}"></div>` : ""}
         <p class="mini">${esc(what ? `Comes with ${what}.` : "")}</p>
         <div class="ui-col-act">${useBtn("skin", th, cur)}<button type="button" class="btn small ui-col-more" aria-expanded="false">See All</button></div>
@@ -77530,16 +77603,8 @@ var COMP_NECK_OVER = {
     6: ["Happy Saturday, {n}! Something light today?", "Happy Saturday, {n}! A little study, a lot of rest."]
   };
   const DAY_ANY = ["Happy {d}, {n}!", "Hey {n}, happy {d}!", "Happy {d}, {n}! Glad you're here.", "Happy {d}, {n}! Let's make it a good one."];
-  // moving holidays by year: Lunar New Year, Ramadan's first day, Eid al-Fitr, Holi, Mid-Autumn, Diwali and Hanukkah's first day
-  const MOVING = {
-    lunar: {2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13", 2030: "02-03"},
-    ramadan: {2026: "02-18", 2027: "02-08", 2028: "01-28", 2029: "01-16", 2030: "01-05"},
-    eid: {2026: "03-20", 2027: "03-10", 2028: "02-27", 2029: "02-15", 2030: "02-05"},
-    holi: {2026: "03-04", 2027: "03-22", 2028: "03-11", 2029: "03-01", 2030: "03-20"},
-    midautumn: {2026: "09-25", 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12"},
-    diwali: {2026: "11-08", 2027: "10-29", 2028: "10-17", 2029: "11-05", 2030: "10-26"},
-    hanukkah: {2026: "12-05", 2027: "12-25", 2028: "12-13", 2029: "12-02", 2030: "12-21"}
-  };
+  // moving holidays by year (01-holiday-themes.js)
+  const MOVING = HOLIDAY_MOVING;
   const HOL_LINES = {
     newyear: ["Happy New Year, {n}!", "Happy New Year, {n}! Here's to a great one.", "Happy New Year, {n}! New year, fresh pages."],
     nye: ["Happy New Year's Eve, {n}!", "Happy New Year's Eve, {n}! Almost a fresh start.", "Happy New Year's Eve, {n}! Last day of the year."],
@@ -79292,7 +79357,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       const locked = !canSlot(i), on = c && c.id === x.id, left = focusLeft(x), earn = left > 0 && owns("comp", x.id);
       return `<div class="cp-tile${on ? " on" : ""}${locked ? " locked" : ""}" data-id="${esc(x.id)}" data-tier="${compTier(x) === "pro" ? "pro" : "free"}" aria-current="${on ? "true" : "false"}">
         ${previewHtml(x, on ? wearOf(x) : "", 92)}
-        <div class="cp-tile-t"><b>${esc(on ? nameOf(x) : ownName(x.id) || x.name)}</b>${x.theme === "extra" || earn || (pro() && !tagPro()) ? "" : compTier(x) === "pro" ? PRO_BADGE : FREE_BADGE}</div>
+        <div class="cp-tile-t"><b>${esc(on ? nameOf(x) : ownName(x.id) || x.name)}</b>${x.theme === "extra" || earn || (pro() && !tagPro()) ? "" : compTier(x) === "pro" && !holOnly(x.theme) ? PRO_BADGE : FREE_BADGE}</div>
         <p class="cp-bio">${esc(x.bio || "")}</p>
         ${earn ? `<span class="cp-earn">${coinHtml(16)} ${esc(creditsTxt(left))}</span><button type="button" class="btn small primary" data-act="comp-buy-c" data-id="${esc(x.id)}"${credits() >= left ? "" : ` aria-disabled="true"`}>Buy</button>${credits() >= left ? "" : `<span class="mini">${esc(creditsTxt(left - credits()))} to go</span>`}`
           : locked ? `<button type="button" class="btn small" data-act="comp-pick" data-slot="${i}">🔒 Go Pro</button>` : on ? `<span class="cp-chosen shop-inuse" role="status">✓ In Use</span>` : `<button type="button" class="btn small primary" data-act="comp-pick" data-slot="${i}">Use</button>`}
@@ -79958,6 +80023,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     // where each accessory is worn (head, face, neck, chest), for the wear review tool
     slots: () => Object.fromEntries(ACC.map(a => [a.id, slotOf(a.id)])),
     // a holiday present's wrapping, drawn (for previews and tests): its SVG
+    // a present or a new accessory is up, or something a popup shouldn't cover is going on (98-holiday-popups.js waits for it)
+    busy: () => giftOn || revealOn || revealBusy() || midWork() || setupJustDone() > 0,
     giftBox: wrap => giftBox(wrap), gifts: () => GIFTS.map(g => Object.assign({}, g)),
     // an accessory's picture and rarity, for the credits reward screens (98-0study-credits.js)
     propIcon: id => { const a = ACC.find(x => x.id === id); return a ? propIcon(a) : ""; }, rarityOf: id => rarityOf(ACC.find(x => x.id === id)),
@@ -80090,6 +80157,94 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
 })();
 
 
+/* ===== module: 98-holiday-popups.js ===== */
+/* A holiday theme's free days (01-holiday-themes.js), said twice, in that holiday's own colors, scene and stickers:
+   - when they begin (or the next time the app is opened): a popup that it's free, with Use It Free. Once for each holiday and account
+   - when they're over, for whoever was wearing it: a small one at the bottom, with Get Pro and Not Now
+   Neither is for someone who has the theme anyway (Pro, the free weeks, bought). Both wait for a calm moment. */
+(() => {
+  if (typeof HOLIDAY_THEMES === "undefined") return;
+  const HI = {newyear: "Happy New Year!", lunarnewyear: "Happy Lunar New Year!", valentines: "Happy Valentine's Day!", ramadan: "Ramadan Mubarak!", holi: "Happy Holi!", stpatricks: "Happy St. Patrick's Day!", easter: "Happy Easter!", july4: "Happy Fourth of July!",
+    midautumn: "Happy Mid-Autumn Festival!", halloween: "Happy Halloween!", diadelosmuertos: "Feliz Día de Muertos!", diwali: "Happy Diwali!", thanksgiving: "Happy Thanksgiving!", hanukkah: "Happy Hanukkah!", xmas: "Merry Christmas!"};
+  let el = null, busyAt = 0, later = "";
+  const set = p => { state.settings = Object.assign({}, state.settings, p); saveSettings(); };
+  const seen = () => (state.settings && state.settings.holidaySeen) || {};
+  const settled = () => typeof PLAN === "undefined" || !PLAN || !PLAN.settled || PLAN.settled();
+  const pic = id => `stills/scene/${id}-${typeof isDark === "function" && isDark() ? "d" : "l"}.webp`;
+  // up to n of the holiday's own stickers
+  const stickers = (id, n) => { try { const r = window.SBTP && SBTP.rec(id), p = r && STICKER_PACKS.find(x => x.id === r.pack); return p ? Object.keys(p.items).slice(0, n).map((k, i) => `<i class="hp-s hp-s${i}">${stickerSvg(k)}</i>`).join("") : ""; } catch (e) { return ""; } };
+  const colors = id => { const s = skinOf(id); return s && s.light ? skinVars(s, isDark()) : ""; };
+  // how many animated themes Pro has besides this one
+  const others = () => SKINS.filter(s => s.tier === "pro" && !s.exclusive && !s.photo && SBPACKS.has(s.id)).length - 1;
+  function calm(){
+    if (el || document.hidden || !state || !state.settings || !settled()) return false;
+    let b = !!document.querySelector("dialog[open], .cpu, .scr-rw") || !!(window.SBTOUR && SBTOUR.active());
+    try { b = b || (window.SBCOMP && SBCOMP.busy ? SBCOMP.busy() : false); } catch (e) {}
+    if (b) { busyAt = Date.now(); return false; }
+    // (not right on the heels of a holiday present)
+    return Date.now() - busyAt > 6000;
+  }
+  function gone(now){ const o = el; if (!o) return; el = null; o.classList.add("hp-out"); setTimeout(() => { try { if (o.matches(":popover-open")) o.hidePopover(); } catch (e) {} o.remove(); }, now ? 0 : 260); }
+  function make(cls, html){
+    el = document.createElement("div"); el.className = "hp " + cls; el.innerHTML = html;
+    if (el.showPopover) el.setAttribute("popover", "manual");
+    document.body.appendChild(el); try { if (el.showPopover) el.showPopover(); } catch (e) {}
+    return el;
+  }
+  function begin(id, src){
+    const s = skinOf(id), last = HOLIDAY_THEMES.lastDay(id), back = document.activeElement;
+    const o = make("hp-start", `<div class="hp-dim"></div><div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${src || pic(id)})">${stickers(id, 5)}</div>
+      <div class="hp-t"><span class="hp-hi">${esc(HI[id] || "Happy Holidays!")}</span><h2 id="hpT">The ${esc(s.name)} Theme Is Free ${last ? "Today" : "for 2 Days"}</h2>
+      <p>${last ? "Wear it all day today" : "Wear it today and tomorrow"}, on us. Its companions, stickers, pins and flashcard style come with it.</p></div>
+      <div class="hp-acts"><button type="button" class="btn" data-hp="no">Not Now</button><button type="button" class="btn primary" data-hp="use">Use It Free</button></div></div>`);
+    o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "hpT");
+    set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})});
+    try { sbHaptic("success"); } catch (e) {}
+    const close = use => {
+      if (el !== o) return; gone();
+      try { if (back && back.isConnected && back.focus) back.focus({preventScroll: true}); } catch (e) {}
+      if (use && HOLIDAY_THEMES.has(id)) { saveStyle({skin: id}); try { applySkin(); render(); } catch (e) { console.warn(e); } }
+      later = id;
+    };
+    setTimeout(() => { const b = o.querySelector('[data-hp="use"]'); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 60);
+    o.addEventListener("click", e => { const b = e.target.closest("[data-hp]"); if (b) close(b.dataset.hp === "use"); else if (e.target.closest(".hp-dim")) close(false); });
+    o.addEventListener("keydown", e => {
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); close(false); }
+      else if (e.key === "Tab") { e.preventDefault(); const bs = [...o.querySelectorAll("[data-hp]")]; bs[(bs.indexOf(document.activeElement) + 1) % bs.length].focus(); }
+    });
+  }
+  function over(id){
+    const s = skinOf(id), n = others();
+    const o = make("hp-end", `<div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${pic(id)})">${stickers(id, 2)}</div>
+      <div class="hp-t"><b>Your free ${esc(s.name)} theme has ended</b><p>Get Pro to keep wearing it, along with ${n > 1 ? `${n} other` : "all the other"} animated themes.</p>
+      <div class="hp-acts"><button type="button" class="btn te-pro-btn" data-hp="pro">Get Pro</button><button type="button" class="btn" data-hp="no">Not Now</button></div></div></div>`);
+    o.setAttribute("role", "region"); o.setAttribute("aria-label", "Holiday theme"); o.querySelector(".hp-t").setAttribute("role", "status");
+    o.addEventListener("click", e => {
+      const b = e.target.closest("[data-hp]"); if (!b || el !== o) return;
+      set({holidayOver: null}); gone(b.dataset.hp === "pro");
+      if (b.dataset.hp === "pro") PLAN.openSheet(`Keep the ${s.name} theme and every other animated theme with Studyboard Pro.`);
+    });
+  }
+  function check(){
+    try {
+      // (the small one doesn't stay over a sheet that opens; it's back once that closes)
+      if (el && el.classList.contains("hp-end") && document.querySelector("dialog[open]")) { gone(true); return; }
+      if (!calm()) return;
+      const was = state.settings.holidayOver;
+      if (was) { if (skinOf(was) && !owns("skin", was)) over(was); else set({holidayOver: null}); return; }
+      const id = HOLIDAY_THEMES.ids().find(x => skinOf(x) && holOnly(x) && seen()[x] !== HOLIDAY_THEMES.last(x) && x !== later);
+      // (one a visit: on a day two holidays share, the other's comes the next time the app is opened)
+      if (!id || later) return;
+      if (styleCfg().skin === id) { set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})}); return; }
+      // (its picture first, so the popup never opens on an empty box)
+      later = id;   // (the large one, or the small one where that isn't there)
+      const im = new Image(), big = pic(id).replace("scene/", "scene-big/"), go = src => { later = ""; if (calm() && holOnly(id)) begin(id, src); }; im.onload = () => go(big); im.onerror = () => go(""); im.src = big;
+    } catch (e) { console.warn("holiday", e); }
+  }
+  setTimeout(() => { check(); setInterval(check, 2000); }, 6500);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) { later = ""; busyAt = Date.now(); } });
+  if (window.__SB_TEST) window.__sbHoliday = {check, get up(){ return el; }};
+})();
 /* ===== module: 97b-emails.js ===== */
 /* Emails (Courses, between Grades and Files) */
 (() => {
@@ -89616,6 +89771,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
     if (kind === "cm") { if (CM() && CM().free(id)) return `<em class="sbh-tag free">Free</em>`; if (STORE.paywall && cmOwns(id)) return `<em class="sbh-tag own">Yours</em>`; if (!STORE.paywall) return PRO_BADGE; const p = price("cm", id); return p ? `<em class="sbh-tag cost">${BK(p)}</em>` : PRO_BADGE; }
     const tier = tierOf(kind, id);
     if (!STORE.paywall) return tier === "pro" ? PRO_BADGE : `<em class="sbh-tag free">Free</em>`;
+    if (kind === "skin" && holOnly(id)) return `<em class="sbh-tag free">${HOLIDAY_THEMES.label(id)}</em>`;
     if (owns(kind, id) && tier === "pro") return `<em class="sbh-tag own">Yours</em>`;
     if (tier !== "pro") return `<em class="sbh-tag free">Free</em>`;
     const p = price(kind, id);
@@ -89669,9 +89825,11 @@ You can also DO things in Studyboard, but only when the student asks or what the
   ,
     ["maps", "cm", () => cmSale()]
   ];
-  // The featured Collection changes each week, and skips ones already owned when there are others
+  // The featured Collection changes each week, and skips ones already owned when there are others. In the week up to a holiday (and
+  // on the day) it's that holiday's
   function featured(){
     const ths = tpThemes(); if (!ths.length) return "";
+    const hol = typeof HOLIDAY_THEMES === "undefined" ? "" : HOLIDAY_THEMES.soon(id => ths.includes(id)); if (hol) return hol;
     const wk = Math.floor(Date.now() / (7 * 864e5)), order = ths.map((_, i) => ths[(i + wk) % ths.length]);
     return order.find(th => !STORE.paywall || !owns("skin", th)) || order[0];
   }
