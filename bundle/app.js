@@ -1412,15 +1412,17 @@ function normPdfEdits(list, max){
   }
   return out.length ? out : undefined;
 }
+// The thickest a line drawn on a whiteboard is kept, in tenths of a unit: the widest highlighter with a whiteboard zoomed all the way out (90 / 0.05)
+const INK_W = 18000;
 // Pen ink (the iPad app's handwriting, module 99-ink), on a PDF (f.ink) or a note (n.ink)
-function normInk(list, max){
+function normInk(list, max, wMax = 600){
   if (!Array.isArray(list)) return undefined;
   const seen = new Set(), out = [];
   for (const s of list) {
     if (out.length >= max) break;
     if (!s || typeof s !== "object" || typeof s.id !== "string" || !/^[\w-]{1,40}$/.test(s.id) || seen.has(s.id)) continue;
     if (typeof s.d !== "string" || !/^[A-Za-z0-9_-]{3,24000}$/.test(s.d)) continue;
-    const o = {id: s.id, t: s.t === "hl" ? "hl" : "pen", c: typeof s.c === "string" && /^[a-z]{1,12}$/.test(s.c) ? s.c : "ink", w: Math.max(1, Math.min(600, Math.round(Number(s.w)) || 30)), d: s.d, at: Number(s.at) > 0 ? Math.round(Number(s.at)) : 0};
+    const o = {id: s.id, t: s.t === "hl" ? "hl" : "pen", c: typeof s.c === "string" && /^[a-z]{1,12}$/.test(s.c) ? s.c : "ink", w: Math.max(1, Math.min(wMax, Math.round(Number(s.w)) || 30)), d: s.d, at: Number(s.at) > 0 ? Math.round(Number(s.at)) : 0};
     if (s.p != null) { o.p = Math.max(1, Math.min(99999, Math.round(Number(s.p)) || 1)); o.a = String(s.a == null ? "" : s.a).slice(0, 120); }
     if (Array.isArray(s.x)) { const x = s.x.filter(e => Array.isArray(e) && e.length === 4 && e.every(Number.isFinite) && e[2] > 0).slice(-300).map(e => [Math.round(e[0] * 10) / 10, Math.round(e[1] * 10) / 10, Math.round(Math.min(2000, e[2]) * 10) / 10, Math.round(Math.max(0, Math.min(1, e[3])) * 100) / 100]); if (x.length) o.x = x; }
     seen.add(s.id); out.push(o);
@@ -25403,7 +25405,7 @@ function normWbNote(n){
   if (w.g && typeof w.g === "object" && typeof w.g.gid === "string" && typeof w.g.bid === "string" && /^[\w-]{1,80}$/.test(w.g.gid) && /^[\w-]{1,80}$/.test(w.g.bid)) o.g = {gid: w.g.gid, bid: w.g.bid, seq: Math.max(0, Math.round(Number(w.g.seq)) || 0), gn: String(w.g.gn == null ? "" : w.g.gn).slice(0, 80)};
   if (Number.isFinite(Number(w.pa)) && Number(w.pa) > 0) o.pa = Math.round(Math.min(4, Math.max(0.3, Number(w.pa))) * 1000) / 1000;
   n.wb = o;
-  if (n.wbInk != null) { const k = normInk(n.wbInk, 6000); if (k) n.wbInk = k; else delete n.wbInk; }
+  if (n.wbInk != null) { const k = normInk(n.wbInk, 6000, INK_W); if (k) n.wbInk = k; else delete n.wbInk; }
   if (n.wbItems != null) {
     const num = (v, d, lo, hi) => { const x = Number(v); return Number.isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
     const seen = new Set(), out = [];
@@ -29346,11 +29348,14 @@ let focusSig = "";
 // the menu's Focus button is redrawn in a newly picked language like the rest of the menu
 hook("lang", () => { try { renderPomoBits(); } catch (e) {} });
 // iPhone app: while the timer runs, it shows in the Dynamic Island and on the Lock Screen
-const ISLAND = {sig: "", on: false, ring: false};
+const ISLAND = {sig: "", on: false, ring: false, ready: false};
 function islandSync(){
   if (ISLAND.hold) return;
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (!FA) return;
+  // presses on the card not heard of yet (the app may have been opened by one) come first: sent now, the timer as it was before a Pause
+  // would set the card running again. pomoDue sends it once they're in
+  if (typeof FA.take === "function" && (pomoTaking || !ISLAND.ready)) return;
   const active = pomo.running || pomo.left > 0;
   if (!active) { if (ISLAND.sig) { ISLAND.sig = ""; FA.end(); } islandOn(false); return; }
   const t = pomo.taskId && state.tasks[pomo.taskId];
@@ -29384,7 +29389,7 @@ function pomoTakeLock(){
   if (!FA || typeof FA.take !== "function") return Promise.resolve();
   return FA.take().then(list => {
     if (!list.length) return;
-    ISLAND.hold = true;
+    ISLAND.hold = true; ISLAND.sig = "?";   // the card has changed since it was last sent
     try {
       // the card's exact result when it says it (left in seconds when paused, end in ms when running), so both show the same
       list.forEach(({a, t, left, end, task, mins, done}) => {
@@ -29469,7 +29474,7 @@ function openPomo(taskId){
   if (taskId !== undefined) { pomoRetask(taskId); if (!pomo.running && pomo.mode !== "focus") { pomo.mode = "focus"; pomo.left = 0; } pomoSave(); }
   const d = $("#pomoDlg");
   renderPomo();
-  if (!d.open) { d.showModal(); const b = d.querySelector(".pomo-ctl .btn.primary"); if (b) b.focus(); }
+  if (!d.open) d.showModal();
 }
 // Today's totals come from the synced stats, so every device shows the same
 function pomoTodayHtml(){
@@ -29567,12 +29572,19 @@ function renderPomo(){
   if (keep) { const k = d.querySelector(keep); if (k) k.focus(); }
 }
 // The timer's end is only acted on after any Lock Screen presses are in (a pause there may mean it hasn't ended)
-let pomoTaking = null;
+let pomoTaking = null, pomoAgain = false;
 function pomoDue(then){
-  if (pomoTaking) return;
+  // pressed while the last presses are being fetched: looked at again after, or it would be missed
+  if (pomoTaking) { pomoAgain = true; return; }
   const FA = window.StudyboardNative && window.StudyboardNative.focusActivity;
   if (!FA || typeof FA.take !== "function") { then(); return; }
-  pomoTaking = pomoTakeLock().then(() => { pomoTaking = null; then(); }, () => { pomoTaking = null; then(); });
+  const done = () => {
+    pomoTaking = null;
+    if (pomoAgain) { pomoAgain = false; pomoDue(then); return; }
+    ISLAND.ready = true;
+    try { then(); } finally { try { islandSync(); } catch (e) {} }
+  };
+  pomoTaking = pomoTakeLock().then(done, done);
 }
 setInterval(() => { if (pomo.running) { if (Date.now() >= pomo.endAt) pomoDue(pomoLate); else pomoUI(false); } }, 500);
 // Another tab or window changed the timer: show the same
@@ -119474,7 +119486,7 @@ var SBINK = null;
   /* Colours, widths, tools */
   const PEN = [["ink", "Black", "#1F2328"], ["blue", "Blue", "#2457C5"], ["red", "Red", "#D0342C"], ["green", "Green", "#1E8A4C"], ["accent", "Theme Color", ""], ["orange", "Orange", "#D46A12"]];
   const HLC = [["yellow", "Yellow", "#FFD84D"], ["green", "Green", "#7DDB8A"], ["blue", "Blue", "#7CC4FF"], ["pink", "Pink", "#FF9EC4"]];
-  const WID = {pen: [20, 35, 65], hl: [120, 200, 320]};
+  const WID = {pen: [12, 35, 100], hl: [80, 200, 450]};
   const WNAME = ["Fine", "Medium", "Thick"];
   const AR = 4 / 3;
   const LIM = {file: [4000, 600000], note: [2000, 200000], all: 2.5e6};
@@ -119844,7 +119856,7 @@ var SBINK = null;
     const tb = (k, name) => `<button type="button" class="icon-btn ink-t" data-act="ink-tool" data-id="${k}" aria-pressed="${tool === k}" aria-label="${name}" title="${name}">${IC[k]}</button>`;
     return `<span class="ink-g" role="group" aria-label="Tool">${tb("pen", "Pen")}${tb("hl", "Highlighter")}${tb("erase", "Eraser")}</span>${SBINK && typeof SBINK.barLead === "function" ? SBINK.barLead() : ""}
       ${tool === "erase" ? `<span class="mini ink-tip">Rub over ink to erase it.</span>` : `<span class="ink-g" role="group" aria-label="Color">${cols.map(([k, name, hex]) => `<button type="button" class="ink-col" data-act="ink-color" data-id="${k}" style="--h:${esc(hex || accent())}" aria-pressed="${cur === k}" aria-label="${name}" title="${name}"></button>`).join("")}</span>
-      <span class="ink-g" role="group" aria-label="Thickness">${[0, 1, 2].map(i => `<button type="button" class="icon-btn ink-w" data-act="ink-width" data-id="${i}" aria-pressed="${wi === i}" aria-label="${WNAME[i]}" title="${WNAME[i]}"><i style="--d:${hl ? 6 + i * 4 : 3 + i * 3}px"></i></button>`).join("")}</span>`}
+      <span class="ink-g" role="group" aria-label="Thickness">${[0, 1, 2].map(i => `<button type="button" class="icon-btn ink-w" data-act="ink-width" data-id="${i}" aria-pressed="${wi === i}" aria-label="${WNAME[i]}" title="${WNAME[i]}"><i style="--d:${(hl ? [5, 11, 20] : [3, 7, 14])[i]}px"></i></button>`).join("")}</span>`}
       <span class="ink-g"><button type="button" class="icon-btn" data-act="ink-undo" aria-label="Undo" title="Undo"${CUR && CUR.undo.length ? "" : " disabled"}>${IC.undo}</button><button type="button" class="icon-btn" data-act="ink-redo" aria-label="Redo" title="Redo"${CUR && CUR.redo.length ? "" : " disabled"}>${IC.redo}</button><button type="button" class="icon-btn" data-act="ink-clear" aria-label="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}" title="${CUR && CUR.kind === "note" ? "Clear Drawing" : "Clear Page"}">${IC.clear}</button></span>
       ${isIPad() ? `<button type="button" class="btn small ink-finger" data-act="ink-finger" aria-pressed="${!!T.finger}" title="Off: your Apple Pencil writes and fingers scroll. On: fingers write too.">${IC.hand}Draw with Finger</button>` : ""}`;
   }
@@ -121399,7 +121411,9 @@ function pdrAsk(pages, q, prev, max){
   const COLORS = [["#000000", "Black"], ["#1f3a93", "Dark blue"], ["#c0262d", "Red"], ["#1d7a3a", "Green"]];
   const SHAPES = [["check", "Checkmark", '<path d="M4 12l5 5L20 6"/>'], ["cross", "Cross", '<path d="M6 6l12 12M18 6L6 18"/>'], ["rect", "Box", '<rect x="4" y="6" width="16" height="12"/>'],
     ["ellipse", "Circle", '<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>'], ["line", "Line", '<path d="M4 20L20 4"/>'], ["arrow", "Arrow", '<path d="M4 20L20 4M11 4h9v9"/>'], ["dot", "Dot", '<circle cx="12" cy="12" r="3" fill="currentColor"/>']];
-  const WIDTHS = [[1, "Thin"], [2, "Medium"], [3.5, "Thick"]];
+  const WIDTHS = [[0.75, "Thin"], [2, "Medium"], [6, "Thick"]];
+  // the one a shape's width is nearest to (shapes drawn when Thin was 1 and Thick 3.5 still say so)
+  const widthOf = w => WIDTHS.reduce((a, x) => Math.abs(Math.log(x[0] / w)) < Math.abs(Math.log(a[0] / w)) ? x : a)[0];
   const FAM_CSS = {h: '"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif', t: '"Times New Roman",Times,"Liberation Serif",serif', c: '"Courier New",Courier,"Liberation Mono",monospace'};
   const HL_HEX = {yellow: "#ffd84d", green: "#7ddb8a", blue: "#7cc4ff", pink: "#ff9ec4"};
   const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
@@ -123189,7 +123203,7 @@ function pdrAsk(pages, q, prev, max){
     const fonts = myFonts(), markish = E.tool === "mark" || (e && e.k === "s"), msg = barMsg();
     const marks = markish ? `<span class="pde-marks" role="group" aria-label="Marks">${SHAPES.map(([k, name, d]) => `<button type="button" class="icon-btn pde-shape-btn" data-act="pde-shape" data-id="${k}" aria-label="${name}" title="${name}" aria-pressed="${E.tool === "mark" && E.shape === k}">${ico(d)}</button>`).join("")}</span>
       <span class="pde-cols">${COLORS.map(([hex, name]) => `<button type="button" class="pde-col" data-act="pde-scolor" data-id="${hex}" style="--c:${hex}" aria-label="${name}" aria-pressed="${((e && e.k === "s" ? e.c : E.sc) || "").toLowerCase() === hex}"></button>`).join("")}</span>
-      ${e && e.k === "s" && e.sh === "dot" ? "" : `<select id="pdeSw" aria-label="Line width">${WIDTHS.map(([w, name]) => `<option value="${w}"${(e && e.k === "s" ? e.lw : E.sw) === w ? " selected" : ""}>${name}</option>`).join("")}</select>`}` : "";
+      ${e && e.k === "s" && e.sh === "dot" ? "" : `<select id="pdeSw" aria-label="Line width">${WIDTHS.map(([w, name]) => `<option value="${w}"${widthOf((e && e.k === "s" ? e.lw : E.sw) || 2) === w ? " selected" : ""}>${name}</option>`).join("")}</select>`}` : "";
     const find = E.tool === "find" ? `<span class="pde-find" role="search"><input type="search" id="pdeFindQ" placeholder="Find" aria-label="Find" value="${esc(E.find.q)}" autocomplete="off"><input type="text" id="pdeFindR" placeholder="Replace with" aria-label="Replace with" value="${esc(E.find.r)}" autocomplete="off">
       <label class="pde-chk"><input type="checkbox" id="pdeFindMc"${E.find.mc ? " checked" : ""}> Match case</label><label class="pde-chk"><input type="checkbox" id="pdeFindWw"${E.find.ww ? " checked" : ""}> Whole words</label>
       <button type="button" class="icon-btn" data-act="pde-find-step" data-id="-1" aria-label="Previous match">${ico(IC.left)}</button><button type="button" class="icon-btn" data-act="pde-find-step" data-id="1" aria-label="Next match">${ico(IC.right)}</button>
@@ -127029,7 +127043,7 @@ var SBWB = null;
   /* Markers, sizes, shapes, templates */
   const PEN = [["ink", "Black", "#22262D"], ["blue", "Blue", "#1D5BD6"], ["red", "Red", "#D8372A"], ["green", "Green", "#178A4A"], ["orange", "Orange", "#E57A10"], ["purple", "Purple", "#7A3CC8"]];
   const HLC = [["yellow", "Yellow", "#FFE24A"], ["green", "Green", "#7FE39A"], ["blue", "Blue", "#86C8FF"], ["pink", "Pink", "#FF9FC8"]];
-  const PW = [4, 7, 12, 20], HW = [24, 40, 60], EW = [14, 30, 64], TS = [30, 46, 70, 108];
+  const PW = [2, 7, 16, 36], HW = [14, 40, 90], EW = [14, 30, 64], TS = [30, 46, 70, 108];
   const PWN = ["Fine", "Medium", "Bold", "Extra Bold"], HWN = ["Thin", "Medium", "Wide"], EWN = ["Small", "Medium", "Large"], EH = [0.3, 0.65, 1], EHN = ["Soft", "Medium", "Hard"], TSN = ["Small", "Medium", "Large", "Huge"];
   // Dark mode: the board turns dark
   const PEN_D = {ink: "#F1F3F6", blue: "#7FB0FF", red: "#FF7B6E", green: "#63D995", orange: "#FFB35A", purple: "#C7A2FF"};
@@ -127403,12 +127417,13 @@ var SBWB = null;
   let fullShown = 0;
   function addStroke(t, c, w, pts){
     const why = fullWhy(); if (why) { if (Date.now() - fullShown > 4000) { fullShown = Date.now(); toast(why); } return null; }
-    const s = {id: uid(), t, c, w: clamp(Math.round(w), 1, 600), d: enc(pts), at: Date.now()};
+    const s = {id: uid(), t, c, w: clamp(Math.round(w), 1, INK_W), d: enc(pts), at: Date.now()};
     opBegin(); set("s", s.id, s); opEnd(); return s;
   }
 
-  // Sizes are what you see
-  const penW = () => clamp(PW[T.pw] / cam.z, 0.5, 60), hlW = () => clamp(HW[T.hw] / cam.z, 2, 60), textF = () => Math.round(clamp(TS[T.ts] / cam.z, 10, 400));
+  // Sizes are what you see, however far out the board is (a limit of 60 made every highlighter, and the bolder pens, one thickness with
+  // the whole board in view)
+  const penW = () => clamp(PW[T.pw] / cam.z, 0.5, INK_W / 10), hlW = () => clamp(HW[T.hw] / cam.z, 2, INK_W / 10), textF = () => Math.round(clamp(TS[T.ts] / cam.z, 10, 400));
 
   /* Camera */
   let cam = {x: 40, y: 40, z: 1}, fw = 0, fh = 0, dpr = 1;
@@ -127515,6 +127530,7 @@ var SBWB = null;
     cvH = STAGE.querySelector(".wb-hl"); cvI = STAGE.querySelector(".wb-ink"); cvL = STAGE.querySelector(".wb-live");
     tray = STAGE.querySelector(".wb-tray"); STAGE.classList.toggle("wb-dk", DK); STAGE.classList.toggle("wb-folded", !!T.fold); setTimeout(themeBtn, 0); selbar = STAGE.querySelector(".wb-selbar"); zoomEl = STAGE.querySelector(".wbz-pct");
     trayDraw(); bindPointer(); bindKeys();
+    tray.addEventListener("scroll", e => { if (!tray.isConnected || !tray.offsetWidth) return; const el = e.target; if (el === tray) SWIPED.top = tray.scrollTop; else if (el.matches(".wb-tools,.wb-opts")) SWIPED[el.matches(".wb-opts") ? ".wb-opts" : ".wb-tools"] = el.scrollLeft; }, {capture: true, passive: true});
     STAGE.addEventListener("click", onStageClick);
     if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(frame);
     // the board never scrolls inside its frame: focusing something near its edge (a text box, the selection menu) scrolled it,
@@ -127764,7 +127780,7 @@ var SBWB = null;
     if (!SEL) return; const m = selM(); if (m.k === 1 && !SEL.dx && !SEL.dy) { SEL.drag = false; return; }
     const tp = p => [p[0] * m.k + m.e, p[1] * m.k + m.f];
     opBegin();
-    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; set("s", s.id, Object.assign({}, s, {d: enc(geo(s).pts.map(tp)), w: clamp(Math.round(s.w * m.k), 1, 600)}, s.x ? {x: s.x.map(e => { const q = tp(e); return [q[0], q[1], e[2] * m.k, e[3]]; })} : {})); });
+    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; set("s", s.id, Object.assign({}, s, {d: enc(geo(s).pts.map(tp)), w: clamp(Math.round(s.w * m.k), 1, INK_W)}, s.x ? {x: s.x.map(e => { const q = tp(e); return [q[0], q[1], e[2] * m.k, e[3]]; })} : {})); });
     items().forEach(it => { if (!SEL.ids.has("i" + it.id)) return; const p = tp([it.x, it.y]), o = Object.assign({}, it, {x: Math.round(p[0]), y: Math.round(p[1])}); if (it.k === "t") o.f = clamp(Math.round(it.f * m.k), 10, 400); else { o.w = Math.round(it.w * m.k); o.h = Math.round(it.h * m.k); } set("i", it.id, o); });
     SEL.k = 1; SEL.dx = SEL.dy = 0; SEL.drag = false;
     opEnd();
@@ -128119,33 +128135,39 @@ var SBWB = null;
   function setTool(t){ fontMenu(false); if (ED && t !== "text") endText(); if (t !== "select" && SEL) select(null); T.tool = t; saveT(); trayDraw(); dirty(true); }
   // the open writing style or text size menu (fontMenu)
   let FM = null;
-  function trayDraw(){
+  // where the tray's rows are swiped to, by row. The board is taken out and put back whenever the page is drawn again (after a save, say), which
+  // sends them to their start: then (back) these are used
+  const SWIPED = {};
+  function trayDraw(back){
     if (!tray) return;
     // Editing or selecting text shows the text options, so size and writing style apply to it
     const t0 = T.tool, onlyText = !!SEL && [...SEL.ids].every(k => { const it = k[0] === "i" && getI(k.slice(1)); return it && it.k === "t"; });
     const t = ED || onlyText ? "text" : t0, b = (wb, id, label, inner, pressed, extra) => `<button type="button" data-wb="${wb}" data-id="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="${pressed}"${extra || ""}>${inner}</button>`;
     const markers = (list, cur, wb) => `<div class="wb-markers" role="group" aria-label="Colors">${list.map(p => `<button type="button" class="wb-mk${p[0] === cur ? " on" : ""}" data-wb="${wb}" data-id="${p[0]}" style="--mk:${p[2]}" aria-label="${esc(p[1])}" title="${esc(p[1])}" aria-pressed="${p[0] === cur}"><span class="wb-cap"></span><span class="wb-body"></span></button>`).join("")}</div>`;
-    const sizes = (arr, names, cur, wb, max) => `<div class="wb-sizes" role="group" aria-label="Size">${arr.map((v, i) => b(wb, i, names[i], `<span class="wb-sz" style="--s:${Math.round(4 + (v / max) * 14)}px"></span>`, i === cur, ` class="${i === cur ? "on" : ""}"`)).join("")}</div>`;
+    const sizes = (arr, names, cur, wb) => `<div class="wb-sizes" role="group" aria-label="Size">${arr.map((v, i) => b(wb, i, names[i], `<span class="wb-sz" style="--s:${Math.round(3 + v / Math.max(...arr) * 21)}px"></span>`, i === cur, ` class="${i === cur ? "on" : ""}"`)).join("")}</div>`;
     let opts = "";
     if (t === "pen" || t === "shape" || t === "text") {
       const any = !!hexOf(T.pen), lk = proLocked();
       opts = markers(PEN, T.pen, "pen").replace(/<\/div>$/, `<button type="button" class="wb-mk wb-mk-any${any ? " on" : ""}" data-wb="pen-any" style="--mk:${any ? hexOf(T.pen) : T.custom}" aria-label="Any color${lk ? " (Studyboard Pro)" : ""}" title="Any Color${lk ? " (Pro)" : ""}" aria-pressed="${any}"><span class="wb-cap"></span><span class="wb-body"><span class="wb-dot-in"></span></span>${lk ? '<span class="wb-pro">Pro</span>' : ""}</button></div>`);
     }
     if (t === "hl") opts = markers(HLC, T.hl, "hl");
-    if (t === "pen") opts += sizes(PW, PWN, T.pw, "pw", 20);
-    if (t === "hl") opts += sizes(HW, HWN, T.hw, "hw", 60);
-    if (t === "shape") opts += `<div class="wb-shapes" role="group" aria-label="Shape">${SHAPES.map(s => b("shape", s[0], s[1], SV(s[2]), s[0] === T.shape, ` class="${s[0] === T.shape ? "on" : ""}"`)).join("")}</div>` + sizes(PW, PWN, T.pw, "pw", 20);
+    if (t === "pen") opts += sizes(PW, PWN, T.pw, "pw");
+    if (t === "hl") opts += sizes(HW, HWN, T.hw, "hw");
+    if (t === "shape") opts += `<div class="wb-shapes" role="group" aria-label="Shape">${SHAPES.map(s => b("shape", s[0], s[1], SV(s[2]), s[0] === T.shape, ` class="${s[0] === T.shape ? "on" : ""}"`)).join("")}</div>` + sizes(PW, PWN, T.pw, "pw");
     if (t === "text") opts += `<button type="button" class="wb-fontpick wb-sizepick" data-wb="dd-menu" data-id="size" aria-haspopup="listbox" aria-expanded="false" aria-label="Text size: ${esc(TSN[T.ts])}" title="Text size"><span class="wb-fp-name"><span class="wb-fp-a" aria-hidden="true">A</span>${esc(TSN[T.ts])}</span>${CHEV}</button>`;
     if (t === "text") { const cf = FONTS.find(f => f[0] === T.font) || FONTS[0]; opts += `<button type="button" class="wb-fontpick" data-wb="dd-menu" data-id="font" aria-haspopup="listbox" aria-expanded="false" aria-label="Writing style: ${esc(cf[1])}" title="Writing style"><span class="wb-fp-name" style="font-family:${famOf(cf[0])}">${esc(cf[1])}</span>${CHEV}</button>`; }
-    if (t === "eraser") opts = sizes(EW, EWN, T.ew, "ew", 64) + `<div class="wb-seg" role="group" aria-label="What the eraser takes">${b("erase", "part", "Erase Parts", "Parts", T.erase === "part")}${b("erase", "whole", "Whole Strokes", "Whole Strokes", T.erase === "whole")}</div>`
+    if (t === "eraser") opts = sizes(EW, EWN, T.ew, "ew") + `<div class="wb-seg" role="group" aria-label="What the eraser takes">${b("erase", "part", "Erase Parts", "Parts", T.erase === "part")}${b("erase", "whole", "Whole Strokes", "Whole Strokes", T.erase === "whole")}</div>`
       + (T.erase === "part" ? `<div class="wb-seg" role="group" aria-label="Eraser hardness">${EHN.map((nm, i) => b("eh", i, nm + " eraser", nm, T.eh === i)).join("")}</div>` : "");
     if (t === "select") opts = `${b("sel-all", "", "Select Everything", "Select All", false, ' class="wb-txt"')}`;
     const tn = (TOOLS.find(x => x[0] === t) || [0, "Tools"])[1];
+    // Picking an option draws the tray again: rows you swiped sideways stay where you left them. Another tool's options start at their beginning
+    const rows = [".wb-tools", ".wb-opts"], was = rows.map(q => { const el = tray.querySelector(q); return el && (q === ".wb-tools" || tray.dataset.opts === t) ? (back ? SWIPED[q] || 0 : el.scrollLeft) : 0; }), top = back ? SWIPED.top || 0 : tray.scrollTop;
     // the head only shows on the side panel (wide screens)
     tray.innerHTML = `<div class="wb-tray-head" aria-hidden="true">${esc(tn)}</div><div class="wb-tools" role="group" aria-label="Tools">${TOOLS.map(x => b("tool", x[0], x[1] + " (" + x[2] + ")", IC[x[0]], x[0] === t0, ` class="wb-tool${x[0] === t0 ? " on" : ""}"`)).join("")}${fire("wb-tools").filter(Boolean).join("")}</div>
       <div class="wb-hist" role="group" aria-label="Undo and redo">${b("undo", "", "Undo (Ctrl+Z)", IC.undo, false, ' class="wb-u"')}${b("redo", "", "Redo (Ctrl+Shift+Z)", IC.redo, false, ' class="wb-r"')}</div>
       <button type="button" class="wb-fold" data-wb="fold" aria-label="Hide tools" title="Hide Tools" aria-expanded="true">${IC.fold}</button>
       <div class="wb-opts">${opts}</div>`;
+    tray.dataset.opts = t; rows.forEach((q, i) => { if (was[i]) tray.querySelector(q).scrollLeft = was[i]; }); if (top) tray.scrollTop = top;
     // a writing style or size menu that's open stays open across the redraw: its new button says so
     if (FM) { const fb = tray.querySelector(`.wb-fontpick[data-id="${FM.dataset.kind}"]`); if (fb) fb.setAttribute("aria-expanded", "true"); }
     frame.dataset.tool = t0;
@@ -128315,8 +128337,8 @@ var SBWB = null;
     if (!B || B.id !== id) openBoard(id);
     const typing = ED && document.activeElement === ED.ta;
     const mb = STAGE.querySelector(".wb-max"); if (mb) mb.outerHTML = boardMaxBtn("wb-max");
-    if (STAGE.parentNode !== host) host.appendChild(STAGE);
-    sizeHost(host); resize(); trayDraw();
+    const back = STAGE.parentNode !== host; if (back) host.appendChild(STAGE);
+    sizeHost(host); resize(); trayDraw(back);
     if (B.fitNext && fw > 0) { B.fitNext = false; fit(true); }
     if (typing) try { ED.ta.focus({preventScroll: true}); } catch (e) {}
     const n = state.notes[id];
@@ -158425,6 +158447,40 @@ document.addEventListener("wheel", e => {
   if (next === el.scrollLeft) return;
   el.scrollLeft = next; e.preventDefault();
 }, {passive: false});
+// A mouse has no sideways wheel: over the timeline's dates it moves the timeline. Over the task names it scrolls the page, as it does once
+// the timeline is at its end and the wheel is turned again. A trackpad already goes both ways, so it is left alone
+(() => {
+  let at = 0, by = "", padAt = -1e9, sc = null, to = 0, raf = 0;   // by: what this turn of the wheel moves ("tl" or "page")
+  const isMouse = e => {
+    const lines = e.deltaMode === 1, now = performance.now();   // (Firefox says lines for a mouse, when it's asked first)
+    if (e.deltaX && !e.shiftKey) { padAt = now; return false; }
+    if (lines || (Math.abs(e.wheelDeltaY) >= 120 && e.wheelDeltaY % 120 === 0)) return true;
+    // a Mac's wheel starts at 4 or more; fingers start slower, and drift sideways sooner or later
+    return now - padAt > 600000 && Math.abs(e.deltaY) >= 4;
+  };
+  const step = () => {
+    raf = 0; if (!sc || !sc.isConnected) return;
+    const d = to - sc.scrollLeft, was = sc.scrollLeft;
+    sc.scrollLeft = Math.abs(d) < 2 ? to : was + (Math.abs(d * .28) < 1 ? Math.sign(d) : d * .28);
+    if (Math.abs(to - sc.scrollLeft) >= 1 && sc.scrollLeft !== was) raf = requestAnimationFrame(step);
+  };
+  document.addEventListener("wheel", e => {
+    const now = performance.now(), fresh = now - at > 250; at = now;
+    const mouse = isMouse(e);
+    if (e.ctrlKey || e.metaKey || e.shiftKey || !e.deltaY) { by = "page"; return; }
+    const track = e.target && e.target.closest ? e.target.closest(".tl-scroll .tl-track, .tl-scroll .tl-bg") : null, box = track && track.closest(".tl-scroll");
+    if (fresh) {
+      const max = box ? box.scrollWidth - box.clientWidth : 0;
+      by = mouse && box && (e.deltaY > 0 ? box.scrollLeft < max - 1 : box.scrollLeft > 1) ? "tl" : "page";
+      if (by === "tl" && (sc !== box || !raf)) { sc = box; to = box.scrollLeft; }
+    }
+    if (by !== "tl" || !sc || !sc.isConnected) return;
+    e.preventDefault();
+    to = Math.max(0, Math.min(sc.scrollWidth - sc.clientWidth, to + e.deltaY * (e.deltaMode === 1 ? 33 : e.deltaMode === 2 ? sc.clientWidth : 1)));
+    if (matchMedia("(prefers-reduced-motion:reduce)").matches) sc.scrollLeft = to; else if (!raf) raf = requestAnimationFrame(step);
+  }, {passive: false});
+  document.addEventListener("pointerdown", () => { if (raf) { cancelAnimationFrame(raf); raf = 0; } }, true);
+})();
 // Timeline course rows fade from where the track comes out from under the sticky name column
 function tlBandSync(sc){
   if (!sc || !sc.classList || !sc.classList.contains("tl-scroll")) return;
@@ -158566,7 +158622,7 @@ if (window.__SB_TEST) window.__sbWfx = {fire, markReviewDay, fcDayMap, classicDu
       }
     } catch (e) {}
   };
-  // As it opens and again a frame later; a button the opener focused on purpose once it was open (the timer's Start) keeps the focus
+  // As it opens and again a frame later; a button the opener focused on purpose once it was open keeps the focus
   // (a typing box still doesn't on a phone)
   const quietOpen = d => {
     quiet(d); const was = document.activeElement;

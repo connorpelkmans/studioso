@@ -129,6 +129,9 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
     @objc func show(_ call: CAPPluginCall) {
         let mode = call.getString("mode") ?? "focus"
         guard Self.modes.contains(mode) else { return call.reject("invalid") }
+        // a button was pressed that the page hasn't heard of yet: what it's sending is from before that, and would undo it. The page
+        // sends again once it has taken the press
+        if SBFocusLive.waiting { return call.resolve(["shown": true]) }
         // the alarm, whether or not Live Activities are on
         let alarmMs = (call.getBool("running") ?? false) ? (call.getDouble("endsAt") ?? 0) : 0
         StudyboardFocusAlarm.sync(mode: mode, endsAt: alarmMs > 0 ? Date(timeIntervalSince1970: alarmMs / 1000) : nil)
@@ -163,7 +166,7 @@ public class StudyboardFocusActivityPlugin: CAPPlugin, CAPBridgedPlugin, Notific
         let content = ActivityContent(state: state, staleDate: running ? endsAt : nil)
         Task {
             if let current = Activity<StudyboardFocusAttributes>.activities.first {
-                await current.update(content)
+                if !SBFocusLive.waiting { await current.update(content) }
                 call.resolve(["shown": true])
             } else {
                 do {

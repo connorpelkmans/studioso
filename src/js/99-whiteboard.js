@@ -18,7 +18,7 @@ var SBWB = null;
   /* Markers, sizes, shapes, templates */
   const PEN = [["ink", "Black", "#22262D"], ["blue", "Blue", "#1D5BD6"], ["red", "Red", "#D8372A"], ["green", "Green", "#178A4A"], ["orange", "Orange", "#E57A10"], ["purple", "Purple", "#7A3CC8"]];
   const HLC = [["yellow", "Yellow", "#FFE24A"], ["green", "Green", "#7FE39A"], ["blue", "Blue", "#86C8FF"], ["pink", "Pink", "#FF9FC8"]];
-  const PW = [4, 7, 12, 20], HW = [24, 40, 60], EW = [14, 30, 64], TS = [30, 46, 70, 108];
+  const PW = [2, 7, 16, 36], HW = [14, 40, 90], EW = [14, 30, 64], TS = [30, 46, 70, 108];
   const PWN = ["Fine", "Medium", "Bold", "Extra Bold"], HWN = ["Thin", "Medium", "Wide"], EWN = ["Small", "Medium", "Large"], EH = [0.3, 0.65, 1], EHN = ["Soft", "Medium", "Hard"], TSN = ["Small", "Medium", "Large", "Huge"];
   // Dark mode: the board turns dark
   const PEN_D = {ink: "#F1F3F6", blue: "#7FB0FF", red: "#FF7B6E", green: "#63D995", orange: "#FFB35A", purple: "#C7A2FF"};
@@ -392,12 +392,13 @@ var SBWB = null;
   let fullShown = 0;
   function addStroke(t, c, w, pts){
     const why = fullWhy(); if (why) { if (Date.now() - fullShown > 4000) { fullShown = Date.now(); toast(why); } return null; }
-    const s = {id: uid(), t, c, w: clamp(Math.round(w), 1, 600), d: enc(pts), at: Date.now()};
+    const s = {id: uid(), t, c, w: clamp(Math.round(w), 1, INK_W), d: enc(pts), at: Date.now()};
     opBegin(); set("s", s.id, s); opEnd(); return s;
   }
 
-  // Sizes are what you see
-  const penW = () => clamp(PW[T.pw] / cam.z, 0.5, 60), hlW = () => clamp(HW[T.hw] / cam.z, 2, 60), textF = () => Math.round(clamp(TS[T.ts] / cam.z, 10, 400));
+  // Sizes are what you see, however far out the board is (a limit of 60 made every highlighter, and the bolder pens, one thickness with
+  // the whole board in view)
+  const penW = () => clamp(PW[T.pw] / cam.z, 0.5, INK_W / 10), hlW = () => clamp(HW[T.hw] / cam.z, 2, INK_W / 10), textF = () => Math.round(clamp(TS[T.ts] / cam.z, 10, 400));
 
   /* Camera */
   let cam = {x: 40, y: 40, z: 1}, fw = 0, fh = 0, dpr = 1;
@@ -504,6 +505,7 @@ var SBWB = null;
     cvH = STAGE.querySelector(".wb-hl"); cvI = STAGE.querySelector(".wb-ink"); cvL = STAGE.querySelector(".wb-live");
     tray = STAGE.querySelector(".wb-tray"); STAGE.classList.toggle("wb-dk", DK); STAGE.classList.toggle("wb-folded", !!T.fold); setTimeout(themeBtn, 0); selbar = STAGE.querySelector(".wb-selbar"); zoomEl = STAGE.querySelector(".wbz-pct");
     trayDraw(); bindPointer(); bindKeys();
+    tray.addEventListener("scroll", e => { if (!tray.isConnected || !tray.offsetWidth) return; const el = e.target; if (el === tray) SWIPED.top = tray.scrollTop; else if (el.matches(".wb-tools,.wb-opts")) SWIPED[el.matches(".wb-opts") ? ".wb-opts" : ".wb-tools"] = el.scrollLeft; }, {capture: true, passive: true});
     STAGE.addEventListener("click", onStageClick);
     if (window.ResizeObserver) new ResizeObserver(() => resize()).observe(frame);
     // the board never scrolls inside its frame: focusing something near its edge (a text box, the selection menu) scrolled it,
@@ -753,7 +755,7 @@ var SBWB = null;
     if (!SEL) return; const m = selM(); if (m.k === 1 && !SEL.dx && !SEL.dy) { SEL.drag = false; return; }
     const tp = p => [p[0] * m.k + m.e, p[1] * m.k + m.f];
     opBegin();
-    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; set("s", s.id, Object.assign({}, s, {d: enc(geo(s).pts.map(tp)), w: clamp(Math.round(s.w * m.k), 1, 600)}, s.x ? {x: s.x.map(e => { const q = tp(e); return [q[0], q[1], e[2] * m.k, e[3]]; })} : {})); });
+    strokes().forEach(s => { if (!SEL.ids.has("s" + s.id)) return; set("s", s.id, Object.assign({}, s, {d: enc(geo(s).pts.map(tp)), w: clamp(Math.round(s.w * m.k), 1, INK_W)}, s.x ? {x: s.x.map(e => { const q = tp(e); return [q[0], q[1], e[2] * m.k, e[3]]; })} : {})); });
     items().forEach(it => { if (!SEL.ids.has("i" + it.id)) return; const p = tp([it.x, it.y]), o = Object.assign({}, it, {x: Math.round(p[0]), y: Math.round(p[1])}); if (it.k === "t") o.f = clamp(Math.round(it.f * m.k), 10, 400); else { o.w = Math.round(it.w * m.k); o.h = Math.round(it.h * m.k); } set("i", it.id, o); });
     SEL.k = 1; SEL.dx = SEL.dy = 0; SEL.drag = false;
     opEnd();
@@ -1108,33 +1110,39 @@ var SBWB = null;
   function setTool(t){ fontMenu(false); if (ED && t !== "text") endText(); if (t !== "select" && SEL) select(null); T.tool = t; saveT(); trayDraw(); dirty(true); }
   // the open writing style or text size menu (fontMenu)
   let FM = null;
-  function trayDraw(){
+  // where the tray's rows are swiped to, by row. The board is taken out and put back whenever the page is drawn again (after a save, say), which
+  // sends them to their start: then (back) these are used
+  const SWIPED = {};
+  function trayDraw(back){
     if (!tray) return;
     // Editing or selecting text shows the text options, so size and writing style apply to it
     const t0 = T.tool, onlyText = !!SEL && [...SEL.ids].every(k => { const it = k[0] === "i" && getI(k.slice(1)); return it && it.k === "t"; });
     const t = ED || onlyText ? "text" : t0, b = (wb, id, label, inner, pressed, extra) => `<button type="button" data-wb="${wb}" data-id="${esc(id)}" aria-label="${esc(label)}" title="${esc(label)}" aria-pressed="${pressed}"${extra || ""}>${inner}</button>`;
     const markers = (list, cur, wb) => `<div class="wb-markers" role="group" aria-label="Colors">${list.map(p => `<button type="button" class="wb-mk${p[0] === cur ? " on" : ""}" data-wb="${wb}" data-id="${p[0]}" style="--mk:${p[2]}" aria-label="${esc(p[1])}" title="${esc(p[1])}" aria-pressed="${p[0] === cur}"><span class="wb-cap"></span><span class="wb-body"></span></button>`).join("")}</div>`;
-    const sizes = (arr, names, cur, wb, max) => `<div class="wb-sizes" role="group" aria-label="Size">${arr.map((v, i) => b(wb, i, names[i], `<span class="wb-sz" style="--s:${Math.round(4 + (v / max) * 14)}px"></span>`, i === cur, ` class="${i === cur ? "on" : ""}"`)).join("")}</div>`;
+    const sizes = (arr, names, cur, wb) => `<div class="wb-sizes" role="group" aria-label="Size">${arr.map((v, i) => b(wb, i, names[i], `<span class="wb-sz" style="--s:${Math.round(3 + v / Math.max(...arr) * 21)}px"></span>`, i === cur, ` class="${i === cur ? "on" : ""}"`)).join("")}</div>`;
     let opts = "";
     if (t === "pen" || t === "shape" || t === "text") {
       const any = !!hexOf(T.pen), lk = proLocked();
       opts = markers(PEN, T.pen, "pen").replace(/<\/div>$/, `<button type="button" class="wb-mk wb-mk-any${any ? " on" : ""}" data-wb="pen-any" style="--mk:${any ? hexOf(T.pen) : T.custom}" aria-label="Any color${lk ? " (Studyboard Pro)" : ""}" title="Any Color${lk ? " (Pro)" : ""}" aria-pressed="${any}"><span class="wb-cap"></span><span class="wb-body"><span class="wb-dot-in"></span></span>${lk ? '<span class="wb-pro">Pro</span>' : ""}</button></div>`);
     }
     if (t === "hl") opts = markers(HLC, T.hl, "hl");
-    if (t === "pen") opts += sizes(PW, PWN, T.pw, "pw", 20);
-    if (t === "hl") opts += sizes(HW, HWN, T.hw, "hw", 60);
-    if (t === "shape") opts += `<div class="wb-shapes" role="group" aria-label="Shape">${SHAPES.map(s => b("shape", s[0], s[1], SV(s[2]), s[0] === T.shape, ` class="${s[0] === T.shape ? "on" : ""}"`)).join("")}</div>` + sizes(PW, PWN, T.pw, "pw", 20);
+    if (t === "pen") opts += sizes(PW, PWN, T.pw, "pw");
+    if (t === "hl") opts += sizes(HW, HWN, T.hw, "hw");
+    if (t === "shape") opts += `<div class="wb-shapes" role="group" aria-label="Shape">${SHAPES.map(s => b("shape", s[0], s[1], SV(s[2]), s[0] === T.shape, ` class="${s[0] === T.shape ? "on" : ""}"`)).join("")}</div>` + sizes(PW, PWN, T.pw, "pw");
     if (t === "text") opts += `<button type="button" class="wb-fontpick wb-sizepick" data-wb="dd-menu" data-id="size" aria-haspopup="listbox" aria-expanded="false" aria-label="Text size: ${esc(TSN[T.ts])}" title="Text size"><span class="wb-fp-name"><span class="wb-fp-a" aria-hidden="true">A</span>${esc(TSN[T.ts])}</span>${CHEV}</button>`;
     if (t === "text") { const cf = FONTS.find(f => f[0] === T.font) || FONTS[0]; opts += `<button type="button" class="wb-fontpick" data-wb="dd-menu" data-id="font" aria-haspopup="listbox" aria-expanded="false" aria-label="Writing style: ${esc(cf[1])}" title="Writing style"><span class="wb-fp-name" style="font-family:${famOf(cf[0])}">${esc(cf[1])}</span>${CHEV}</button>`; }
-    if (t === "eraser") opts = sizes(EW, EWN, T.ew, "ew", 64) + `<div class="wb-seg" role="group" aria-label="What the eraser takes">${b("erase", "part", "Erase Parts", "Parts", T.erase === "part")}${b("erase", "whole", "Whole Strokes", "Whole Strokes", T.erase === "whole")}</div>`
+    if (t === "eraser") opts = sizes(EW, EWN, T.ew, "ew") + `<div class="wb-seg" role="group" aria-label="What the eraser takes">${b("erase", "part", "Erase Parts", "Parts", T.erase === "part")}${b("erase", "whole", "Whole Strokes", "Whole Strokes", T.erase === "whole")}</div>`
       + (T.erase === "part" ? `<div class="wb-seg" role="group" aria-label="Eraser hardness">${EHN.map((nm, i) => b("eh", i, nm + " eraser", nm, T.eh === i)).join("")}</div>` : "");
     if (t === "select") opts = `${b("sel-all", "", "Select Everything", "Select All", false, ' class="wb-txt"')}`;
     const tn = (TOOLS.find(x => x[0] === t) || [0, "Tools"])[1];
+    // Picking an option draws the tray again: rows you swiped sideways stay where you left them. Another tool's options start at their beginning
+    const rows = [".wb-tools", ".wb-opts"], was = rows.map(q => { const el = tray.querySelector(q); return el && (q === ".wb-tools" || tray.dataset.opts === t) ? (back ? SWIPED[q] || 0 : el.scrollLeft) : 0; }), top = back ? SWIPED.top || 0 : tray.scrollTop;
     // the head only shows on the side panel (wide screens)
     tray.innerHTML = `<div class="wb-tray-head" aria-hidden="true">${esc(tn)}</div><div class="wb-tools" role="group" aria-label="Tools">${TOOLS.map(x => b("tool", x[0], x[1] + " (" + x[2] + ")", IC[x[0]], x[0] === t0, ` class="wb-tool${x[0] === t0 ? " on" : ""}"`)).join("")}${fire("wb-tools").filter(Boolean).join("")}</div>
       <div class="wb-hist" role="group" aria-label="Undo and redo">${b("undo", "", "Undo (Ctrl+Z)", IC.undo, false, ' class="wb-u"')}${b("redo", "", "Redo (Ctrl+Shift+Z)", IC.redo, false, ' class="wb-r"')}</div>
       <button type="button" class="wb-fold" data-wb="fold" aria-label="Hide tools" title="Hide Tools" aria-expanded="true">${IC.fold}</button>
       <div class="wb-opts">${opts}</div>`;
+    tray.dataset.opts = t; rows.forEach((q, i) => { if (was[i]) tray.querySelector(q).scrollLeft = was[i]; }); if (top) tray.scrollTop = top;
     // a writing style or size menu that's open stays open across the redraw: its new button says so
     if (FM) { const fb = tray.querySelector(`.wb-fontpick[data-id="${FM.dataset.kind}"]`); if (fb) fb.setAttribute("aria-expanded", "true"); }
     frame.dataset.tool = t0;
@@ -1304,8 +1312,8 @@ var SBWB = null;
     if (!B || B.id !== id) openBoard(id);
     const typing = ED && document.activeElement === ED.ta;
     const mb = STAGE.querySelector(".wb-max"); if (mb) mb.outerHTML = boardMaxBtn("wb-max");
-    if (STAGE.parentNode !== host) host.appendChild(STAGE);
-    sizeHost(host); resize(); trayDraw();
+    const back = STAGE.parentNode !== host; if (back) host.appendChild(STAGE);
+    sizeHost(host); resize(); trayDraw(back);
     if (B.fitNext && fw > 0) { B.fitNext = false; fit(true); }
     if (typing) try { ED.ta.focus({preventScroll: true}); } catch (e) {}
     const n = state.notes[id];

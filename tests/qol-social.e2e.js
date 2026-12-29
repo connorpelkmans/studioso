@@ -58,7 +58,7 @@ async function focusTimer(w, dark){
   const tag = `${w}px${dark ? " dark" : ""}:`, page = await page0({w, dark});
   const P = fn => page.evaluate(fn);
   await page.evaluate(() => document.querySelector("#pomoBtn").click()); await page.waitForSelector("#pomoDlg[open]");
-  ok(await P(() => document.activeElement && document.activeElement.matches("#pomoDlg .pomo-ctl .btn.primary") && /Start/.test(document.activeElement.textContent)), tag + " the timer opens with Start focused, not Close");
+  ok(await P(() => document.activeElement && document.activeElement.closest("#pomoDlg") && !document.activeElement.matches("button")), tag + " the timer opens with no button focused (neither Start nor Close)");
   await P(() => { const T = window.__sbPomo, p = T.pomo; p.mode = "focus"; p.taskId = "t1"; p.preset = 0; p.running = true; p.endAt = Date.now() + 15 * 60000; T.save(); T.render(); });
   await page.click('#pomoDlg [data-act="pomo-mode"][data-id="short"]'); await page.waitForSelector("#askDlg[open]");
   ok(/focused for 10m/.test(await txt(page, "#askDlg")), tag + " Short Break mid-session asks first: " + await txt(page, "#askDlg"));

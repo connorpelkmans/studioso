@@ -1385,7 +1385,9 @@ function pdrAsk(pages, q, prev, max){
   const COLORS = [["#000000", "Black"], ["#1f3a93", "Dark blue"], ["#c0262d", "Red"], ["#1d7a3a", "Green"]];
   const SHAPES = [["check", "Checkmark", '<path d="M4 12l5 5L20 6"/>'], ["cross", "Cross", '<path d="M6 6l12 12M18 6L6 18"/>'], ["rect", "Box", '<rect x="4" y="6" width="16" height="12"/>'],
     ["ellipse", "Circle", '<ellipse cx="12" cy="12" rx="8.5" ry="6.5"/>'], ["line", "Line", '<path d="M4 20L20 4"/>'], ["arrow", "Arrow", '<path d="M4 20L20 4M11 4h9v9"/>'], ["dot", "Dot", '<circle cx="12" cy="12" r="3" fill="currentColor"/>']];
-  const WIDTHS = [[1, "Thin"], [2, "Medium"], [3.5, "Thick"]];
+  const WIDTHS = [[0.75, "Thin"], [2, "Medium"], [6, "Thick"]];
+  // the one a shape's width is nearest to (shapes drawn when Thin was 1 and Thick 3.5 still say so)
+  const widthOf = w => WIDTHS.reduce((a, x) => Math.abs(Math.log(x[0] / w)) < Math.abs(Math.log(a[0] / w)) ? x : a)[0];
   const FAM_CSS = {h: '"Helvetica Neue",Helvetica,Arial,"Liberation Sans",sans-serif', t: '"Times New Roman",Times,"Liberation Serif",serif', c: '"Courier New",Courier,"Liberation Mono",monospace'};
   const HL_HEX = {yellow: "#ffd84d", green: "#7ddb8a", blue: "#7cc4ff", pink: "#ff9ec4"};
   const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
@@ -3175,7 +3177,7 @@ function pdrAsk(pages, q, prev, max){
     const fonts = myFonts(), markish = E.tool === "mark" || (e && e.k === "s"), msg = barMsg();
     const marks = markish ? `<span class="pde-marks" role="group" aria-label="Marks">${SHAPES.map(([k, name, d]) => `<button type="button" class="icon-btn pde-shape-btn" data-act="pde-shape" data-id="${k}" aria-label="${name}" title="${name}" aria-pressed="${E.tool === "mark" && E.shape === k}">${ico(d)}</button>`).join("")}</span>
       <span class="pde-cols">${COLORS.map(([hex, name]) => `<button type="button" class="pde-col" data-act="pde-scolor" data-id="${hex}" style="--c:${hex}" aria-label="${name}" aria-pressed="${((e && e.k === "s" ? e.c : E.sc) || "").toLowerCase() === hex}"></button>`).join("")}</span>
-      ${e && e.k === "s" && e.sh === "dot" ? "" : `<select id="pdeSw" aria-label="Line width">${WIDTHS.map(([w, name]) => `<option value="${w}"${(e && e.k === "s" ? e.lw : E.sw) === w ? " selected" : ""}>${name}</option>`).join("")}</select>`}` : "";
+      ${e && e.k === "s" && e.sh === "dot" ? "" : `<select id="pdeSw" aria-label="Line width">${WIDTHS.map(([w, name]) => `<option value="${w}"${widthOf((e && e.k === "s" ? e.lw : E.sw) || 2) === w ? " selected" : ""}>${name}</option>`).join("")}</select>`}` : "";
     const find = E.tool === "find" ? `<span class="pde-find" role="search"><input type="search" id="pdeFindQ" placeholder="Find" aria-label="Find" value="${esc(E.find.q)}" autocomplete="off"><input type="text" id="pdeFindR" placeholder="Replace with" aria-label="Replace with" value="${esc(E.find.r)}" autocomplete="off">
       <label class="pde-chk"><input type="checkbox" id="pdeFindMc"${E.find.mc ? " checked" : ""}> Match case</label><label class="pde-chk"><input type="checkbox" id="pdeFindWw"${E.find.ww ? " checked" : ""}> Whole words</label>
       <button type="button" class="icon-btn" data-act="pde-find-step" data-id="-1" aria-label="Previous match">${ico(IC.left)}</button><button type="button" class="icon-btn" data-act="pde-find-step" data-id="1" aria-label="Next match">${ico(IC.right)}</button>

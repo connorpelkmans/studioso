@@ -253,7 +253,7 @@ const SEED = {v: 2, courses: [{id: "c1", name: "Biology", code: "BIO 101", color
     await wb("tool", "eraser"); await wb("erase", "part"); await wb("ew", 1);
     await stroke([[F.x + 500, F.y + 400], [F.x + 500, F.y + 500]]);
     L = await live();
-    const longW = 120, cut = L.strokes.filter(s => s.w === longW && !s.x === false && s.x.some(e => e[1] > 1520));
+    const longW = 160, cut = L.strokes.filter(s => s.w === longW && !s.x === false && s.x.some(e => e[1] > 1520));
     ok(!L.strokes.some(s => s.id === longId) && cut.length === 2, "Erase Parts cuts a line through the middle into two strokes");
     const mid = await page.evaluate(([x, y]) => SBWB.toWorld(x, y), [F.x + 500, F.y + 450]);
     const ends = await Promise.all(cut.map(s => decode(s.d)));

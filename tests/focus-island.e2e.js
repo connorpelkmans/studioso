@@ -114,6 +114,19 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await press(); p = await stored();
     ok(p.running && p.mode === "focus" && p.cycle === c0 + 2 && !(await alarmOpen()), "Start Focus heard after that: the session starts, and the sheet closes");
     await act(page, "pomo-reset"); await page.waitForTimeout(300);
+    // Pause pressed (on the Lock Screen, or a Mac's menu bar) while the app is fetching earlier presses: heard too, and "running" isn't sent over it
+    await act(page, "pomo-start"); await page.waitForTimeout(300);
+    const slow = `const FA = window.StudyboardNative.focusActivity; FA.take = () => { const q = window.__lockQ || []; window.__lockQ = []; return new Promise(r => setTimeout(() => r(q), 400)); };`;
+    const n1 = await page.evaluate(slow => { new Function(slow)(); const n = window.__fa.length; window.__lockFire(); setTimeout(() => { window.__lockQ = [{a: "pause", t: Date.now(), left: 1400}]; window.__lockFire(); }, 150); return n; }, slow);
+    await page.waitForTimeout(1400);
+    p = await stored(); fa = (await page.evaluate(() => window.__fa)).slice(n1);
+    ok(!p.running && p.left === 1400000 && fa.length === 1 && fa[0][1].running === false && fa[0][1].left === 1400, "a Pause that lands while earlier presses are being fetched is kept: " + JSON.stringify(fa.map(x => [x[0], x[1] && x[1].running])));
+    // Pause woke the app: it opens with its timer still running in storage, and must not say so to the card before it knows
+    await act(page, "pomo-start"); await page.waitForTimeout(900);
+    await ctx.addInitScript(slow => { window.__lockQ = [{a: "pause", t: Date.now(), left: 1300}]; new Function(slow)(); }, slow);
+    await page.reload(); await page.waitForSelector("#pomoBtn", {state: "attached"}); await page.waitForTimeout(2500);
+    p = await stored(); fa = await page.evaluate(() => window.__fa);
+    ok(!p.running && p.left === 1300000 && fa.length && fa.every(x => x[0] === "show" && x[1].running === false), "the app opened by a Pause never sends the card running again: " + JSON.stringify(fa.map(x => [x[0], x[1] && x[1].running])));
     await ctx.close();
 
     const w = await open(false);
