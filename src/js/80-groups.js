@@ -1376,7 +1376,7 @@
     const ms = S.members[g.id] || [], proj = isProj(g), due = proj && GTL.isDay(g.project_due) ? `<span>Due ${esc(fmtShort(g.project_due))}</span>` : "";
     return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
       <div class="g2-band"><span class="g2-kick">${proj ? `<span class="g2-kick-x">Group </span>Project` /* the first word drops on narrow phones, where the whole label was cut to "Group Proje…" */ : isHub(g) ? "Course Hub" : "Study Group"}</span>
-        <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}">${proj ? "Invite Teammates" : "Invite Classmates"}</button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
+        <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}" aria-label="${proj ? "Invite Teammates" : "Invite Classmates"}">Invite<span class="g2-inv-x">&nbsp;${proj ? "Teammates" : "Classmates"}</span></button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
         <div class="g2-txt"><h2>${esc(g.name)}</h2>
           <div class="g2-meta">${g.course ? `<span class="g2-code">${esc(g.course)}</span>` : ""}<span class="grp-avs">${ms.slice(0, 8).map(m => av(m.display_name, m.user_id)).join("")}${ms.length > 8 ? `<span class="grp-av more">+${ms.length - 8}</span>` : ""}</span>${due}</div></div></div>
@@ -1519,13 +1519,15 @@
   /* Exam countdown and next study session in the group header */
   function nextUpHtml(g){
     const its = S.items[g.id] || [], today = todayISO(), chips = [];
+    // "Tue, Jan 5, 6:00 PM": its last part goes on a line of its own in a phone's row, where the join is hidden (css/100-phone.css)
+    const two = (t, join) => { const i = t.lastIndexOf(join); return i < 0 ? esc(t) : `${esc(t.slice(0, i))}<i>${join}</i><span>${esc(t.slice(i + join.length))}</span>`; };
     const ex = its.filter(x => x.kind === "task" && forGroupCourse(g, x.data, true)).map(x => ({it: x, f: taskFields(x.data)})).filter(x => MILESTONE(x.f.type) && x.f.due && x.f.due >= today)
       .sort((a, b) => a.f.due.localeCompare(b.f.due) || (a.f.time || "").localeCompare(b.f.time || ""))[0];
-    if (ex) { const n = dayDiff(today, ex.f.due); chips.push(`<span class="grp-chip${n <= 3 ? " soon" : ""}"><small>Next ${esc(ex.f.type.toLowerCase())}</small><b title="${esc(ex.f.title)}">${esc(ex.f.title)}</b><em>${n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days away`} · ${esc(fmtShort(ex.f.due))}</em></span>`); }
+    if (ex) { const n = dayDiff(today, ex.f.due); chips.push(`<span class="grp-chip${n <= 3 ? " soon" : ""}"><small>Next ${esc(ex.f.type.toLowerCase())}</small><b title="${esc(ex.f.title)}">${esc(ex.f.title)}</b><em>${two((n <= 0 ? "Today" : n === 1 ? "Tomorrow" : `${n} days away`) + " · " + fmtShort(ex.f.due), " · ")}</em></span>`); }
     // (a weekly one counts by its next time, not the first one it was made for)
     const at = x => { const t = ts(x.data.start), rp = x.data.repeat; return rp && rp.weekly ? GXP.nextWeekly(t, rp.until || "", Date.now() + 36e5) || 0 : t; };
     const nx = its.filter(x => x.kind === "event" && x.data).map(x => ({ev: x, at: at(x)})).filter(x => x.at > Date.now() - 36e5).sort((a, b) => a.at - b.at)[0], ev = nx && nx.ev;
-    if (ev) chips.push(`<span class="grp-chip"><small>${isProj(g) ? "Next meeting" : "Next study session"}</small><b title="${esc(ev.title)}">${esc(ev.title)}</b><em>${esc(gWhen(new Date(nx.at).toISOString()))}</em></span>`);
+    if (ev) chips.push(`<span class="grp-chip"><small>${isProj(g) ? "Next meeting" : "Next study session"}</small><b title="${esc(ev.title)}">${esc(ev.title)}</b><em>${two(gWhen(new Date(nx.at).toISOString()), ", ")}</em></span>`);
     return chips.length ? `<div class="grp-chips">${chips.join("")}</div>` : "";
   }
 
