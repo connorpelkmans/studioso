@@ -1,0 +1,37 @@
+// A group's next session (and next exam) in its header: on a computer at the right, beside the name and the member count, without
+// making the header taller; under them on a phone. Nothing overlaps or runs off, long titles included.
+const path = require("path"), fs = require("fs"), assert = require("assert");
+const file = path.resolve(__dirname, "..", "index.html");
+const {chromium, executablePath} = require("./pw");
+const {stubInit} = require("./group-stub");
+let checks = 0; const ok = (c, m) => { checks++; assert(c, m); };
+const day = n => new Date(Date.now() + n * 864e5).toISOString();
+const LONG = "Midterm review with everyone from the Tuesday lab section and the tutorial";
+async function run(browser, width, many){
+  const label = width + (many ? " two, long" : ""), ctx = await browser.newContext({viewport: {width, height: 860}}), page = await ctx.newPage(), errs = [];
+  page.on("pageerror", e => errs.push(e.message));
+  const items = [{id: "e1", user_id: "u1", kind: "event", title: many ? LONG : "Midterm review", data: {start: day(6), end: day(6.05)}}];
+  if (many) items.push({id: "t1", user_id: "u1", kind: "task", title: LONG, data: {title: LONG, type: "Exam", due: day(9).slice(0, 10), course: {code: "BIOL 201", name: "BIOL 201"}}});
+  await page.addInitScript(stubInit, {me: "u1", kind: "study", seed: true, items});
+  await page.goto("file://" + file); await page.waitForTimeout(1500);
+  await page.evaluate(() => { const b = document.createElement("button"); b.dataset.act = "grp-page"; document.body.appendChild(b); b.click(); b.remove(); });
+  await page.waitForSelector('[data-act="grp-open"]'); await page.click('[data-act="grp-open"]');
+  await page.waitForSelector("#grpHead .grp-chip", {state: "attached"}); await page.waitForTimeout(800);
+  if (process.env.SHOTS) { fs.mkdirSync(process.env.SHOTS, {recursive: true}); await page.locator("#grpHead").screenshot({path: path.join(process.env.SHOTS, `next-${width}${many ? "-two" : ""}.png`)}); }
+  const m = await page.evaluate(() => { const r = q => { const b = document.querySelector("#grpHead " + q).getBoundingClientRect(); return {l: b.left, r: b.right, t: b.top, b: b.bottom}; };
+    return {n: document.querySelectorAll("#grpHead .grp-chip").length, chips: r(".grp-chips"), meta: r(".g2-meta"), name: r("h2"), head: document.getElementById("grpHead").getBoundingClientRect().right, band: r(".g2-band"), tabs: r(".grp-tabs")}; });
+  ok(m.n === (many ? 2 : 1), `${label}: ${m.n} shown`);
+  if (width >= 900) {
+    ok(m.chips.l >= m.meta.r && m.chips.l >= m.name.r && m.chips.t < m.meta.b && m.chips.b > m.meta.t, `${label}: beside the member count (${JSON.stringify(m)})`);
+    ok(m.head - m.chips.r >= 12 && m.head - m.chips.r <= 30, `${label}: at the right of the header (${m.head - m.chips.r})`);
+    ok(m.chips.t >= m.band.b && m.chips.b <= m.tabs.t, `${label}: clear of the band and the tabs`);
+  } else ok(m.chips.t >= m.meta.b && m.chips.r <= m.head, `${label}: under the member count (${JSON.stringify(m)})`);
+  ok(!errs.length, `${label}: no page errors (${errs})`);
+  await ctx.close();
+}
+(async () => {
+  const browser = await chromium.launch({executablePath});
+  try { await Promise.all([[1280], [1280, true], [920], [920, true], [390]].map(a => run(browser, ...a))); console.log(`group-next-side.e2e.js: ${checks} checks passed`); }
+  catch (e) { console.error("FAILED:", e.message); process.exitCode = 1; }
+  await browser.close();
+})();
