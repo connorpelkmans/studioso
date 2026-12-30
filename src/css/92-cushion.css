@@ -11,7 +11,25 @@
 .cush-pill:hover{background:color-mix(in srgb,var(--cc) 18%,var(--surface));border-color:color-mix(in srgb,var(--cc) 60%,var(--line))}
 .cush-dot{width:8px;height:8px;border-radius:50%;background:var(--cc);flex:none}
 /* desktop: its own pill just before Time Today */
-.bv-hours{gap:8px}
+/* (the two are always one height: a touch screen's larger − and + make Time Today taller) */
+#view > .bview-row > .bv-hours{gap:8px;align-items:stretch}
+/* on an iPad both are a good deal lower than the tabs beside them, their bottoms level with the tabs' (− and + still take a tap above and below) */
+@media (min-width:640px) and (pointer:coarse){
+  #view .bv-hours > .cush-pill{min-height:34px;padding-block:0}
+  #view .bv-hours > .hours-ctl{min-height:34px;padding-block:0}
+  #view .bv-hours .hours-ctl .icon-btn.sm{height:32px;min-height:0;position:relative}
+  #view .bv-hours .hours-ctl .icon-btn.sm::after{content:"";position:absolute;inset:-6px 0}
+  #view .bv-hours .hc-row > b.hc-ring{width:30px;height:30px;min-width:30px!important}
+}
+/* narrower where there's little room beside the tabs, as on an iPad (boardRowFit, 01-calendar.js) */
+#view .bv-hours.bv-tight{gap:6px}
+#view .bv-hours.bv-tight > .cush-pill{padding-inline:10px 9px;gap:5px;font-size:.76rem}
+#view .bv-hours.bv-tight > .hours-ctl{padding-inline:10px 0}
+#view .bv-hours.bv-tight .mini{margin-inline-end:0;font-size:.74rem}
+#view .bv-hours.bv-tight .hc-row > b:not(.hc-ring){min-width:24px}
+#view .bv-hours.bv-tight .icon-btn.sm{width:34px;min-width:34px}
+#view .bv-hours.bv-brief > .cush-pill > span[data-brief]{font-size:0}
+#view .bv-hours.bv-brief > .cush-pill > span[data-brief]::after{content:attr(data-brief);font-size:.8rem}
 .bv-hours > .cush-pill{min-height:40px;padding-inline:13px 15px}
 /* phone: inside the Time Today row, after its label */
 .plan .fh-ctl .hours-ctl .cush-pill{margin-inline:2px auto;min-height:24px;padding:2px 9px 2px 7px;font-size:.76rem}
