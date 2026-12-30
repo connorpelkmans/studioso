@@ -1,7 +1,7 @@
 # Publishing the desktop installers (signed) and linking the website buttons
 
 This repo is private, so its own Releases can't be downloaded by visitors. Installers are published as GitHub Releases in the public repo `connorpelkmans/installers` (Supabase's free plan caps files at 50 MB, too small for the installers).
-Mac builds can only be made on macOS, so everything is built by GitHub Actions (`.github/workflows/build-desktop.yml`) when you push a `v*` tag.
+Mac builds can only be made on macOS, so everything is built by GitHub Actions (`.github/workflows/build-desktop.yml`) when a new version is merged to main (or a `v*` tag is pushed).
 
 ## One-time setup
 
@@ -19,7 +19,9 @@ Mac builds can only be made on macOS, so everything is built by GitHub Actions (
 ## Each release (automatic for the Mac)
 
 1. Bump `version` in `package.json` (and `VERSION` in `website/config.js`, `APP_VERSION` in `src/js/49-feedback.js` and `src/js/49-errreport.js`, `VERSION` in `src/js/99-release.js`, the website footers).
-2. `git tag v1.15.8 && git push origin v1.15.8`. Actions runs lint and the tests, builds, signs and notarizes the universal DMG, then uploads it to
+2. Merge that to main. **Mac release check** (`.github/workflows/mac-release.yml`) sees that the version is newer than the published one and
+   starts the release; pushing a tag (`git tag v1.15.8 && git push origin v1.15.8`) still works too. Each version is started once: if its run
+   fails, look at why and re-run it from the Actions tab. Actions runs lint and the tests, builds, signs and notarizes the universal DMG, then uploads it to
    `https://github.com/connorpelkmans/installers/releases/download/v1.15.8/<file>`, **plus a copy named `Studyboard-mac-universal.dmg`**, and marks that release *latest*.
 3. Nothing else for the Mac: the website's Mac buttons link to
    `https://github.com/connorpelkmans/installers/releases/latest/download/Studyboard-mac-universal.dmg`, which always serves the newest signed DMG
