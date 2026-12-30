@@ -89,6 +89,29 @@ const SEED = {v: 2, courses: [], tasks: [], decks: [], files: [], events: [], se
     await zoomTo(0.4); ok((await svg()).covers, "zoomed all the way out, the dots still cover the whole board");
     await page.evaluate(() => { const b = document.getElementById("nbBoard"); b.style.width = b.offsetWidth + 700 + "px"; b.style.height = b.offsetHeight + 500 + "px"; }); await page.waitForTimeout(150);
     ok((await svg()).covers, "and when a note dragged outward makes the board bigger");
+    // Pulled past its edges (as an iPhone lets you before it springs back), the board's dots carry on, on the same grid, with nothing more to scroll to
+    const pull = async (z, sx, sy) => {
+      await zoomTo(z);
+      const room = await page.evaluate(([sx, sy]) => { const s = document.getElementById("nbScroll"), f = s.querySelector(".nb-beyond"); f.style.display = "none"; const w = s.scrollWidth, h = s.scrollHeight; f.style.display = "";
+        const r = [s.scrollWidth - w, s.scrollHeight - h]; s.scrollLeft = sx > 0 ? 1e6 : 0; s.scrollTop = sy > 0 ? 1e6 : 0;
+        for (const e of s.children) e.style.transform = `translate(${-sx * 170}px,${-sy * 170}px)`; return r; }, [sx, sy]);
+      await page.waitForTimeout(150);
+      const r = await page.evaluate(([sx, sy]) => { const s = document.getElementById("nbScroll"), q = s.getBoundingClientRect(), W = s.clientWidth, H = s.clientHeight;
+        return sx ? {x: q.left + (sx > 0 ? W - 160 : 4), y: q.top + 120, width: 156, height: 200} : {x: q.left + 60, y: q.top + (sy > 0 ? H - 160 : 4), width: 200, height: 100}; }, [sx, sy]);
+      const o = await page.evaluate(() => { const b = document.getElementById("nbBoard").getBoundingClientRect(); return {bx: b.left, by: b.top}; });
+      const png = await page.screenshot({clip: r}); if (process.env.SHOT) await page.screenshot({path: path.join(process.env.SHOT, `pull-${z}-${sx}-${sy}.png`)});
+      const gap = await page.evaluate(async ({b64, r, o, z}) => { const img = new Image(); img.src = "data:image/png;base64," + b64; await img.decode();
+        const c = document.createElement("canvas"); c.width = img.width; c.height = img.height; const g = c.getContext("2d"); g.drawImage(img, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data, k = img.width / r.width;
+        const lum = (x, y) => { const X = Math.round((x - r.x) * k), Y = Math.round((y - r.y) * k); if (X < 0 || Y < 0 || X >= c.width || Y >= c.height) return null; const i = (Y * c.width + X) * 4; return d[i] * .3 + d[i + 1] * .59 + d[i + 2] * .11; };
+        let on = 0, off = 0, n = 0; for (let i = -60; i < 500; i++) for (let j = -60; j < 500; j++) { const x = o.bx + (9 * i + 4.5) * z, y = o.by + (9 * j + 4.5) * z, a = lum(x, y), b = lum(x + 4.5 * z, y + 4.5 * z); if (a == null || b == null) continue; on += a; off += b; n++; }
+        return {n, gap: (off - on) / n}; }, {b64: png.toString("base64"), r, o, z: await zoom()});
+      await page.evaluate(() => { for (const e of document.getElementById("nbScroll").children) e.style.transform = ""; });
+      return {...gap, room};
+    };
+    for (const z of [0.8, 1, 1.5]) for (const [sx, sy, side] of [[1, 0, "right"], [-1, 0, "left"], [0, 1, "bottom"], [0, -1, "top"]]) {
+      const r = await pull(z, sx, sy);
+      ok(r.n > 60 && r.gap > 15 && !r.room[0] && !r.room[1], `at ${z * 100}%, pulled past its ${side} edge, the dots carry on, with nothing more to scroll to: ${r.gap.toFixed(1)} ${r.room}`);
+    }
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join("; ") : ""));
     console.log(`\n${n} checks passed`);
   } catch (e) { console.error("FAIL:", e.message); process.exitCode = 1; }

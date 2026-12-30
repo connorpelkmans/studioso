@@ -557,9 +557,15 @@ nav.tabs button{font-size:.75rem!important}
 /* The cork's dots: an inline SVG behind the notes (nbDotsSvg, 01-render.js), every dot its own shape. Nothing in it repeats a tile:
    scaled while zooming, an iPhone showed a light line across the board with CSS tiles, with one board-sized image, and with SVG patterns */
 .nb-dots{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:block}
-.nb-dots path{fill:none;stroke-linecap:round}
-.nb-dots .nd-a{stroke:rgba(90,55,20,.28);stroke-width:2.4;stroke-dasharray:.01 8.99}
-.nb-dots .nd-b{stroke:rgba(255,235,200,.22);stroke-width:2.5;stroke-dasharray:.01 12.99}
+.nb-dots path,.nb-beyond path{fill:none;stroke-linecap:round}
+.nb-beyond .nd-bg{fill:#C69C6D}
+:root[data-theme="dark"] .nb-beyond .nd-bg{fill:#6E5238}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nb-beyond .nd-bg{fill:#6E5238}}
+.nb-dots .nd-a,.nb-beyond .nd-a{stroke:rgba(90,55,20,.28);stroke-width:2.4;stroke-dasharray:.01 8.99}
+.nb-dots .nd-b,.nb-beyond .nd-b{stroke:rgba(255,235,200,.22);stroke-width:2.5;stroke-dasharray:.01 12.99}
+/* the dots past the board's edges, seen when it's pulled further than it goes (nbBeyondFit, 01-render.js) */
+.nb-beyond{position:relative;z-index:1;height:0;pointer-events:none}
+.nb-beyond svg{position:absolute;display:block;width:1px;height:1px;overflow:visible;will-change:transform}
 .nb-board{-webkit-touch-callout:none}
 .nb-scroll{touch-action:pan-x pan-y}
 html.env-morph .nb-scroll{overflow-x:hidden}
