@@ -73,6 +73,7 @@
     if (kind === "cm") { if (CM() && CM().free(id)) return `<em class="sbh-tag free">Free</em>`; if (STORE.paywall && cmOwns(id)) return `<em class="sbh-tag own">Yours</em>`; if (!STORE.paywall) return PRO_BADGE; const p = price("cm", id); return p ? `<em class="sbh-tag cost">${BK(p)}</em>` : PRO_BADGE; }
     const tier = tierOf(kind, id);
     if (!STORE.paywall) return tier === "pro" ? PRO_BADGE : `<em class="sbh-tag free">Free</em>`;
+    if (kind === "skin" && holOnly(id)) return `<em class="sbh-tag free">${HOLIDAY_THEMES.label(id)}</em>`;
     if (owns(kind, id) && tier === "pro") return `<em class="sbh-tag own">Yours</em>`;
     if (tier !== "pro") return `<em class="sbh-tag free">Free</em>`;
     const p = price(kind, id);
@@ -126,9 +127,11 @@
   ,
     ["maps", "cm", () => cmSale()]
   ];
-  // The featured Collection changes each week, and skips ones already owned when there are others
+  // The featured Collection changes each week, and skips ones already owned when there are others. In the week up to a holiday (and
+  // on the day) it's that holiday's
   function featured(){
     const ths = tpThemes(); if (!ths.length) return "";
+    const hol = typeof HOLIDAY_THEMES === "undefined" ? "" : HOLIDAY_THEMES.soon(id => ths.includes(id)); if (hol) return hol;
     const wk = Math.floor(Date.now() / (7 * 864e5)), order = ths.map((_, i) => ths[(i + wk) % ths.length]);
     return order.find(th => !STORE.paywall || !owns("skin", th)) || order[0];
   }

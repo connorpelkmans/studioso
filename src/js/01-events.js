@@ -437,7 +437,6 @@ document.addEventListener("pointerdown", e => {
     drag.isMs = barEl.classList.contains("ms");
     drag.mode = drag.isMs ? (barEl.dataset.dueonly ? "end" : "move") : e.clientX - r.left < edge ? "start" : r.right - e.clientX < edge ? "end" : "move";
   }
-  if (drag.touch && cardEl && e.target.closest(".card-grip")) { e.preventDefault(); startDrag(); return; }
   if (drag.touch && drag.kind !== "note") drag.timer = setTimeout(() => { if (drag && !drag.started) startDrag(); }, drag.kind === "card" ? 200 : 320);
 });
 document.addEventListener("pointermove", e => {
@@ -468,6 +467,27 @@ document.addEventListener("touchmove", e => { if (drag && drag.started) e.preven
 document.addEventListener("contextmenu", e => { if (drag) e.preventDefault(); });
 window.addEventListener("keydown", e => { if (e.key === "Escape" && drag && drag.started) endDrag(false); });
 
+/* The copy of a card carried by the finger or mouse stands outside its board, so the board's and the theme's own styles don't reach it: its title
+   wrapped differently and its corners changed as it was picked up. It's given the look the card has right now, part by part. */
+const LIFT_LOOK = ["display", "box-sizing", "flex-direction", "flex-wrap", "flex-grow", "flex-shrink", "flex-basis", "align-items", "align-self", "justify-content", "row-gap", "column-gap", "grid-template-columns", "order",
+  "padding-top", "padding-right", "padding-bottom", "padding-left", "margin-top", "margin-right", "margin-bottom", "margin-left", "min-width", "max-width", "min-height",
+  "border-top-width", "border-right-width", "border-bottom-width", "border-left-width", "border-top-style", "border-right-style", "border-bottom-style", "border-left-style", "border-top-color", "border-right-color", "border-bottom-color", "border-left-color",
+  "border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius", "background-color", "background-image", "background-size", "background-position", "background-repeat", "background-clip", "color", "opacity",
+  "font-family", "font-size", "font-weight", "font-style", "line-height", "letter-spacing", "text-align", "text-transform", "text-decoration-line", "text-shadow", "text-wrap", "white-space", "overflow-wrap", "word-break", "overflow-x", "overflow-y", "text-overflow", "fill", "stroke", "stroke-width"];
+function liftLook(from, copy){
+  const a = [from, ...from.querySelectorAll("*")], b = [copy, ...copy.querySelectorAll("*")];
+  const css = a.map((el, i) => { const cs = getComputedStyle(el); return LIFT_LOOK.map(k => { const v = (!i && /^margin|^opacity/.test(k)) ? "" : cs.getPropertyValue(k); return v ? k + ":" + v : ""; }).filter(Boolean).join(";"); });
+  b.forEach((el, i) => { if (css[i]) el.style.cssText += ";" + css[i]; });
+  // cards are slightly see-through: in hand it's the same colour with the page's behind it, so what it passes over doesn't show through its words
+  const cs = getComputedStyle(from); if (cs.backgroundImage === "none") { copy.style.backgroundImage = `linear-gradient(${cs.backgroundColor},${cs.backgroundColor})`; copy.style.backgroundColor = "var(--paper)"; }
+}
+// A card's own box, without the slight shrink it has while it's pressed (measured with that, the copy and the gap it leaves came out too small)
+function liftBox(el){
+  const r = el.getBoundingClientRect(), cs = getComputedStyle(el), px = k => parseFloat(cs[k]) || 0, border = cs.boxSizing === "border-box";
+  const w = px("width") + (border ? 0 : px("paddingLeft") + px("paddingRight") + px("borderLeftWidth") + px("borderRightWidth")) || r.width;
+  const h = px("height") + (border ? 0 : px("paddingTop") + px("paddingBottom") + px("borderTopWidth") + px("borderBottomWidth")) || r.height;
+  return {left: r.left + (r.width - w) / 2, top: r.top + (r.height - h) / 2, width: w, height: h, mt: cs.marginTop, mb: cs.marginBottom};
+}
 function startDrag(){
   drag.started = true; renderBlocked = true;
   sbHaptic("lift");
@@ -492,14 +512,15 @@ function startDrag(){
     drag.tgs = $$("[data-drop-note]").map(t => ({t, r: t.getBoundingClientRect(), nb: t.classList.contains("nb-target")}));
     drag.tgAt = [scrollX, scrollY];
   } else if (drag.kind === "card") {
-    const el = drag.el, r = el.getBoundingClientRect();
+    const el = drag.el, r = liftBox(el);
     drag.dx = drag.x - r.left; drag.dy = drag.y - r.top;
     const g = el.cloneNode(true);
     g.classList.add("ghost"); g.removeAttribute("tabindex"); g.setAttribute("aria-hidden", "true");
-    g.style.width = r.width + "px"; g.style.left = r.left + "px"; g.style.top = r.top + "px";
+    liftLook(el, g);
+    g.style.boxSizing = "border-box"; g.style.width = r.width + "px"; g.style.height = r.height + "px"; g.style.left = r.left + "px"; g.style.top = r.top + "px";
     drag.gl = r.left; drag.gt = r.top;
     document.body.appendChild(g); drag.ghost = g;
-    const ph = document.createElement("div"); ph.className = "placeholder sm-skip"; ph.style.height = r.height + "px";
+    const ph = document.createElement("div"); ph.className = "placeholder sm-skip"; ph.style.height = r.height + "px"; ph.style.marginTop = r.mt; ph.style.marginBottom = r.mb;
     el.after(ph); el.style.display = "none"; drag.ph = ph;
     drag.board = el.closest(".board"); if (drag.board) drag.board.classList.add("dragging");
   } else {

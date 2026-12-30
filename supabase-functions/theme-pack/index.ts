@@ -10,12 +10,14 @@
 //     computeTier, a copy of entitlement-token's (tools/test-functions.mjs checks the two agree)            -> kind "full"
 //   - a theme bought with Studyboard Credits (studyboard_owned_items kind 'skin'), or a Founder's own picked theme -> "full"
 //   - the style grace: Pro ended in the last 3 hours (the app keeps Pro themes for the rest of that session) -> "grace"
+//   - a holiday theme on the holiday and the day before it (or a longer one's first two days), for everyone, guests too (HOLIDAYS below, the app's
+//     src/js/01-holiday-themes.js): by the caller's own date, so for as long as it's one of those days anywhere   -> "holiday"
 //   - a 5-minute preview of a Pro collection, counted here: 3 ever for an account (studyboard_run_who: the same person under any
 //     of their accounts), 3 a month for a guest device on one network                                            -> "preview"
-//   - "sfx" (the animation sounds): anyone allowed a full or grace pack, or with a preview running now
+//   - "sfx" (the animation sounds): anyone allowed a full or grace pack, on a holiday theme's free days, or with a preview running now
 // Hidden themes (20-scenes-visible.js HIDDEN_THEMES, "hidden" in the manifest) also need studyboard_theme_access.all_themes,
 // except a Founder's own theme or one bought with credits.
-// Everyone else: 403. Guests (no account): 403 except previews. Rate-limited per account (or per guest network).
+// Everyone else: 403. Guests (no account): 403 except previews and holidays. Rate-limited per account (or per guest network).
 
 type Env = (k: string) => string;
 type Deps = { env: Env; fetch: typeof fetch; now: () => number; log: (...a: unknown[]) => void };
@@ -33,6 +35,42 @@ const URL_TTL = 120;
 // Founder and Early Supporter themes (supabase-founder-themes.sql): only for their members, whatever their plan, and never a
 // preview. "founder" is the first 10 on Yearly; "early" is every Founder and Early Supporter
 const EXCLUSIVE: Record<string, "founder" | "early"> = { cityofgold: "founder", dragonpeak: "early", atlantis: "early" };
+// Holiday themes' days, the same as the app's (tests/holiday-themes.test.js checks the two agree). Moving ones are listed by year
+const FIXED: Record<string, string> = { newyear: "01-01", valentines: "02-14", stpatricks: "03-17", july4: "07-04", halloween: "10-31", diadelosmuertos: "11-02", xmas: "12-25" };
+const MOVING: Record<string, Record<number, string>> = {
+  lunarnewyear: { 2026: "02-17", 2027: "02-06", 2028: "01-26", 2029: "02-13", 2030: "02-03" },
+  ramadan: { 2026: "02-18", 2027: "02-08", 2028: "01-28", 2029: "01-16", 2030: "01-05" },
+  holi: { 2026: "03-04", 2027: "03-22", 2028: "03-11", 2029: "03-01", 2030: "03-20" },
+  midautumn: { 2026: "09-25", 2027: "09-15", 2028: "10-03", 2029: "09-22", 2030: "09-12" },
+  diwali: { 2026: "11-08", 2027: "10-29", 2028: "10-17", 2029: "11-05", 2030: "10-26" },
+  hanukkah: { 2026: "12-05", 2027: "12-25", 2028: "12-13", 2029: "12-02", 2030: "12-21" },
+};
+const p2 = (n: number) => String(n).padStart(2, "0");
+const nthDay = (y: number, mo: number, wd: number, n: number) => `${p2(mo)}-${p2(1 + (wd - new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 7) % 7 + (n - 1) * 7)}`;
+function easterDay(y: number): string {
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((b + 8) / 25) + 1) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - c % 4) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), k = h + l - 7 * m + 114;
+  return `${p2(Math.floor(k / 31))}-${p2(k % 31 + 1)}`;
+}
+export const HOLIDAYS = [...Object.keys(FIXED), ...Object.keys(MOVING), "easter", "thanksgiving"];
+// (Thanksgiving is on two days: Canada's in October, the United States' in November)
+function isHoliday(id: string, date: string): boolean {
+  const y = Number(date.slice(0, 4)), md = date.slice(5);
+  if (FIXED[id]) return FIXED[id] === md;
+  if (MOVING[id]) return MOVING[id][y] === md;
+  if (id === "easter") return easterDay(y) === md;
+  return id === "thanksgiving" && (nthDay(y, 10, 1, 2) === md || nthDay(y, 11, 4, 4) === md);
+}
+// Holidays that last for days and begin on their date: free on the first two days, not the day before
+const FIRST2 = ["lunarnewyear", "ramadan", "hanukkah"];
+// Until when (seconds) a holiday theme is free, or 0: from when its first free day starts in the first time zone (UTC+14) until its
+// last one is over in the last one (UTC-12)
+export function holidayUntil(id: string, nowS: number): number {
+  const first = Math.floor((nowS - 12 * 3600) / DAY), today = Math.floor((nowS + 14 * 3600) / DAY), two = FIRST2.includes(id) ? 1 : 0;
+  // h: the holiday's date; its free days are h - 1 and h, or h and h + 1
+  for (let h = today + 1 - two; h >= first - two; h--) if (isHoliday(id, new Date(h * DAY * 1000).toISOString().slice(0, 10))) return (h + two + 1) * DAY + 12 * 3600;
+  return 0;
+}
 const BUCKET = "theme-packs";
 const ID = /^[a-z0-9-]{1,40}$/, SHA = /^[0-9a-f]{64}$/;
 
@@ -185,6 +223,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
 
     // ---- may this caller have it? ----
     let kind = "", exp = 0, left: number | undefined;
+    const holiday = id === "sfx" ? Math.max(...HOLIDAYS.map(x => holidayUntil(x, nowS))) : holidayUntil(id, nowS);
     const accessL = later<boolean>(uid && entry.hidden ? q(`studyboard_theme_access?user_id=eq.${uid}&all_themes=is.true&select=user_id`).then(r => (r as unknown[]).length > 0) : Promise.resolve(true));
     const paywall = (await paywallL()) === true;
     if (EXCLUSIVE[id]) {
@@ -205,6 +244,7 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
       if (owned || founder) { kind = "full"; exp = nowS + PRO_TTL; }
       else if (t.tier !== "free") { kind = "full"; exp = t.exp; }
       else if (le && nowS - le < GRACE) { kind = "grace"; exp = Math.min(le + GRACE, nowS + GRACE_TTL); }
+      else if (holiday > nowS) { kind = "holiday"; exp = holiday; }
       else if (id === "sfx") {
         // the animation sounds go with any theme this account keeps without Pro (credits, Founder), or with a running preview
         const keeps = ((await q(`studyboard_owned_items?user_id=eq.${uid}&kind=eq.skin&select=item_id&limit=1`)) as unknown[]).length > 0
@@ -222,7 +262,8 @@ export async function handle(req: Request, d: Deps): Promise<Response> {
     } else {
       // a guest: previews only (3 a month for this device on this network)
       const guest = device && ip ? `g:${await sha256(`studyboard-guest|${device}|${ip}`)}` : "";
-      if (id === "sfx") {
+      if (holiday > nowS && !entry.hidden) { kind = "holiday"; exp = holiday; }
+      else if (id === "sfx") {
         const ends = guest ? Number(await rpc("studyboard_theme_preview_running", { p_uid: null, p_guest: guest })) : 0;
         if (ends > nowS) { kind = "preview"; exp = ends; }
       } else if (wantPreview) {

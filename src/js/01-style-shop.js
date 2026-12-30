@@ -1566,7 +1566,9 @@ const itemTier = (kind, id) => ((STYLE_LISTS[kind] || []).find(x => x.id === id)
 // A Founder or Early Supporter theme and its companions (20-scenes-maj-founders.js): never sold, never part of Pro or free weeks
 // (a theme's own flashcard style, pins and sticker pack (96-tp-zreg.js) go with it)
 const exclusiveOf = (kind, id) => { const th = kind === "skin" ? id : kind === "comp" ? String(id || "").split("-")[0] : ((STYLE_LISTS[kind] || []).find(x => x.id === id) || {}).theme || ""; return th && typeof FOUNDER_EXCLUSIVE !== "undefined" ? FOUNDER_EXCLUSIVE[th] || "" : ""; };
-const owns = (kind, id) => {
+// (ownsKept: theirs whatever the date; owns: that, or a holiday theme on its free days, 01-holiday-themes.js)
+const owns = (kind, id) => ownsKept(kind, id) || holAllows(kind, id);
+const ownsKept = (kind, id) => {
   const ex = exclusiveOf(kind, id); if (ex) return !!(window.SBEARLY && SBEARLY.has && SBEARLY.has(ex));
   if (!STORE.paywall || itemTier(kind, id) === "free") return true;
   // A photo theme someone made (ph-...) stays theirs after Pro ends; only making or editing one needs Pro
@@ -1584,6 +1586,30 @@ const owns = (kind, id) => {
   if (window.SBCREDITS && SBCREDITS.owns(kind, id)) return true;
   return false;
 };
+/* A holiday theme's free days: the theme with its collection and companions, as in a preview, for anyone who doesn't have it already */
+function holAllows(kind, id){
+  if (typeof HOLIDAY_THEMES === "undefined") return false;
+  const open = HOLIDAY_THEMES.ids(); if (!open.length) return false;
+  const it = kind === "comp" || kind === "aset" ? (STYLE_LISTS[kind] || []).find(x => x.id === id) : null;
+  return open.some(th => SKINS.some(s => s.id === th) && (kind === "comp" ? !!it && it.theme === th : kind === "aset" ? !!it && Array.isArray(it.themes) && it.themes.includes(th) : (cpItems(th)[kind] || []).includes(id)));
+}
+const holOnly = id => holAllows("skin", id) && !ownsKept("skin", id);
+// "Free Through Jan 1" in place of Pro, for whoever has it only for the holiday
+const holBadge = id => holOnly(id) ? `<span class="free-badge">${HOLIDAY_THEMES.label(id)}</span>` : "";
+// the free days began or ended while the app is open, or since it was last open: the theme from before the holiday comes back
+let holWas = null;
+function holTick(){
+  if (typeof HOLIDAY_THEMES === "undefined" || !state || !state.settings) return;
+  const now = HOLIDAY_THEMES.ids().join(" "), h = state.settings.holidayStyle;
+  if (h && h.id && !HOLIDAY_THEMES.has(h.id) && !cpActive() && !(typeof PLAN !== "undefined" && PLAN && PLAN.settled && !PLAN.settled())) {
+    const style = Object.assign({}, state.settings.style || {}), back = style.skin === h.id && !ownsKept("skin", h.id), prev = h.prev && typeof h.prev === "object" ? h.prev : {};
+    if (back) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
+    state.settings = Object.assign({}, state.settings, {style, holidayStyle: null}, back ? {holidayOver: h.id} : {}); saveSettings();
+    if (back) { try { applySkin(); render(); } catch (e) { console.warn(e); } }   // (98-holiday-popups.js says so)
+  }
+  if (holWas !== null && holWas !== now) { try { applySkin(); render(); if (document.querySelector("dialog[open] .sheet.ui-shop")) styleShop(); } catch (e) { console.warn(e); } }
+  holWas = now;
+}
 /* The theme from last time is painted before any script runs (the snippet in <head>) */
 const SKIN_HOLD = (() => { try { return localStorage.getItem("studyboard:skin") || ""; } catch (e) { return ""; } })(), SKIN_HOLD_UNTIL = Date.now() + 10000;
 const skinHeld = id => !!SKIN_HOLD && id === SKIN_HOLD && Date.now() < SKIN_HOLD_UNTIL && typeof PLAN !== "undefined" && !!PLAN && typeof PLAN.settled === "function" && !PLAN.settled();
@@ -1692,6 +1718,7 @@ function cpEnd(auto){
   try { if (document.querySelector(".sheet.ui-shop")) styleShop(); } catch (e) {}
 }
 function cpTick(){
+  try { holTick(); } catch (e) { console.warn(e); }
   try {
     const c = cpState(), a = c.active;
     if (a && a.until <= Date.now()) { cpEnd(true); return; }
@@ -1721,6 +1748,10 @@ function saveStyle(patch){
   const cur = styleCfg(), shapeBefore = noteShapeOf(null);
   if (patch.skin && patch.skin !== cur.skin) {
     patch.skinAt = Date.now();
+    // picked on a holiday theme's free days: what was worn before is kept, to come back after them (not while a preview runs: it has its own)
+    if (!cpActive()) { const h = state.settings && state.settings.holidayStyle, raw = (state.settings && state.settings.style) || {}, only = holOnly(patch.skin);
+      if (only || h) { const prev = {}; CP_KEYS.forEach(k => { if (k in raw) prev[k] = raw[k]; });
+        state.settings = Object.assign({}, state.settings, {holidayStyle: only ? {id: patch.skin, prev: h && h.id === cur.skin && h.prev ? h.prev : prev} : null}); } }
     if (cur.noteAuto === undefined && !("noteAuto" in patch)) Object.assign(patch, {note: noteShapeOf(null), noteAuto: false});
     if (cur.pinAuto === undefined && !("pinAuto" in patch)) Object.assign(patch, {pin: notePinOf(null), pinAuto: false});
   }
@@ -1827,7 +1858,7 @@ function styleShop(tab){
   ui.shopTab = tab || ui.shopTab || "themes";
   const cfg = styleCfg();
   const btnFor = (kind, it, cur, useLabel) => !owns(kind, it.id) ? `<button type="button" class="btn small" data-act="shop-unlock" data-kind="${kind}" data-id="${it.id}">🔒 Unlock</button>${kind === "skin" ? cpBtn(it.id) : ""}` : cur ? `<button type="button" class="btn small shop-inuse" disabled>✓ In Use</button>` : `<button type="button" class="btn small primary" data-act="shop-use" data-kind="${kind}" data-id="${it.id}">${useLabel || "Use"}</button>`;
-  const nameRow = it => `<div class="shop-name"><b>${esc(it.name)}</b>${it.exclusive ? EX_BADGE(it.exclusive) : it.tier === "pro" ? PRO_BADGE : FREE_BADGE}</div><p class="mini">${esc(it.desc || "")}</p>`;
+  const nameRow = it => `<div class="shop-name"><b>${esc(it.name)}</b>${SKINS.includes(it) && holBadge(it.id) ? holBadge(it.id) : it.exclusive ? EX_BADGE(it.exclusive) : it.tier === "pro" ? PRO_BADGE : FREE_BADGE}</div><p class="mini">${esc(it.desc || "")}</p>`;
   const grid = (list, fn) => `<div class="shop-grid">${list.map(fn).join("")}</div>`;
   const section = (title, list, fn) => list.length ? `<h3 class="fsec shop-sec">${title}</h3>${grid(list, fn)}` : "";
   const split = (list, fn) => section("Free", list.filter(x => x.tier === "free"), fn) + section(`${PRO_BADGE} Pro`, list.filter(x => x.tier === "pro"), fn);
