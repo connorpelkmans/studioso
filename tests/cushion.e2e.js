@@ -45,6 +45,12 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           const over = btns.some(b => !(b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom));
           return {n: all.length, text: e.textContent.trim(), cls: e.className, left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), over, oneLine: (() => { const g = document.createRange(); g.selectNodeContents(e.querySelector("span")); return g.getClientRects().length === 1; })(), near: !!hc, color: getComputedStyle(e).color, bg: getComputedStyle(e).backgroundColor};
         });
+        // phone: always "Time Today", the pill, then − 3h +, on one line, however long the pill; the outline is around − 3h + alone
+        const rowLook = async what => {
+          const q = await page.evaluate(() => { const h = document.querySelector(".plan .fh-ctl > .hours-ctl"), box = e => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, m: (r.top + r.bottom) / 2, h: r.height}; };
+            return {name: box(h.querySelector(".mini")), pill: box(h.querySelector(".cush-pill")), set: box(h.querySelector(".hc-row")), row: getComputedStyle(h).borderTopWidth, ring: getComputedStyle(h.querySelector(".hc-row")).borderTopWidth}; });
+          ok(q.name.r < q.pill.l && q.pill.r < q.set.l && Math.abs(q.name.m - q.set.m) < 2 && Math.abs(q.pill.m - q.set.m) < 2 && q.row === "0px" && q.ring === "1px" && q.set.h <= 38, `${w}px ${what}: Time Today, the pill, then the time, on one line: ` + JSON.stringify(q));
+        };
         const shot = async (name, p) => {
           if (!SHOT || !p) return;
           await page.screenshot({path: path.join(SHOT, `cushion-${name}-${tag}.png`), clip: {x: Math.max(0, mob ? 0 : p.left - 220), y: Math.max(0, p.top - (p.cls.includes("cush-below") ? 46 : 30)), width: mob ? w : Math.min(w - Math.max(0, p.left - 220), 600), height: 100}});
@@ -59,6 +65,7 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           ok(p && /^\d+h( \d+m)? to spare$|^\d+m to spare$/.test(p.text) && /cush-spare/.test(p.cls), `${w}px spare: the pill says how much is spare: ` + JSON.stringify(p));
           ok(p.near && !p.over && p.left >= 0 && p.right <= w && p.oneLine, `${w}px: the pill sits with Time Today, on screen, on one line, clear of its buttons: ` + JSON.stringify(p));
           ok(p.n === 1, `${w}px: only one pill is shown`);
+          if (mob) await rowLook("spare");
         }
         await shot("spare", p);
 
@@ -169,6 +176,7 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           await load([T("a", "Lab Report", D(1), {hours: 20})]);
           p = await pill();
           ok(p && /short by tomorrow$/.test(p.text) && p.oneLine && !p.over && p.left >= 0 && p.right <= w, `${w}px a long pill still fits: ` + JSON.stringify(p));
+          if (mob) await rowLook("very short");
           if (SHOT) await shot("long", p);
           // nothing due: no pill, and the widget feed says so
           await load([T("far", "Final Project", D(30), {hours: 20})]);

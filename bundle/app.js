@@ -58717,7 +58717,7 @@ const cur = () => { try { const F = computeFocus(); return F && F.cushion; } cat
 // Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
 const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
-  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" ? "" : ` data-brief="${esc(tr("cush.rowShort", "{time} short", {time: fm(Math.min(c.mins, -5))}))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" && Math.round(c.mins) < 5 ? "" : ` data-brief="${esc(c.state === "spare" ? rowCush(c.mins) : rowCush(Math.min(c.mins, -5)))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 // Next to each Time Today control on the page (the plan's header, the bar above it, the Planned Today tile)
 hook("render", tab => {
@@ -58736,9 +58736,9 @@ hook("render", tab => {
     const g = document.createRange(); g.selectNodeContents(lb);
     const btn = h.querySelector('[data-act="today-h"]');
     const tight = () => { const r = p.getBoundingClientRect(); return h.scrollWidth > h.clientWidth + 1 || g.getClientRects().length > 1 || (btn && r.right > btn.getBoundingClientRect().left + 1) || r.height > 34; };
-    // no room for all three: the pill takes the label's place, beside the time it's about (the row keeps its name for screen
-    // readers, and the pill says what it is); only if even that doesn't fit does it go on its own line
-    if (tight()) { h.classList.add("cush-in"); if (tight()) { h.classList.remove("cush-in"); p.classList.add("cush-below"); h.after(p); } }
+    // The row is always laid out the same way: its name, the pill, then − 4h +. Too long a pill says it in fewer words ("9h 15m short";
+    // the day is in its dropdown), and only on a very narrow screen or with large text does it go on its own line below
+    if (tight()) { p.classList.add("cush-brief"); if (tight()) { p.classList.remove("cush-brief"); p.classList.add("cush-below"); h.after(p); } }
   });
   document.querySelectorAll(".plan .pt-hours").forEach(h => h.insertAdjacentHTML("beforeend", html));
   if (ddOpen) ddShow(c);
@@ -92059,7 +92059,9 @@ const CALLS = (() => {
   function planLine(gid){
     const i = C.info[gid]; if (!i || !paywallOn()) return "";
     if (i.pro) { const p = proOf(gid);
-      return `<p class="vcall-plan is-pro"><span class="pro-badge">Pro</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
+      const li = t => `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${esc(t)}</li>`;
+      return `<div class="vcall-plan is-pro"><p class="vcall-pt"><b>Extras in This Group</b><span class="pro-badge">Pro</span>${p && p.byName ? `<span class="vcall-by">Thanks to ${esc(p.byName)}</span>` : ""}</p>
+        <ul class="vcall-perks">${li("Notes in every call")}${li(`Up to ${i.max_people} people`)}${li(`${hrs(i.max_minutes)} calls`)}${li("Every recap kept")}</ul></div>`; }
     const left = Math.max(0, (i.free_note_calls | 0) - (i.note_calls_used | 0));
     return `<p class="vcall-plan"><span>Calls are free and unlimited. ${left} of ${esc(i.free_note_calls)} calls with notes left this month.</span> ${proBtn(gid, "Pro groups take notes in every call.")}</p>`;
   }

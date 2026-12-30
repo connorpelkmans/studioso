@@ -232,6 +232,14 @@ body:is(.f-call,#_) .toast{bottom:calc(210px + env(safe-area-inset-bottom,0px))}
 /* Free and Pro groups: one quiet line about what this group's calls get */
 .vcall-plan{margin:10px 0 0;font-size:.82rem;line-height:1.4;color:var(--muted,#6b7280);display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px}
 .vcall-plan .link-btn{font-size:inherit;font-weight:600}
-.vcall-plan.is-pro{align-items:center}
+.vcall-plan.is-pro{display:block;margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.vcall-pt{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin:0 0 8px}
+.vcall-pt b{font:700 .88rem var(--display);color:var(--ink)}
+.vcall-by{margin-inline-start:auto}
+.vcall-perks{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:6px 14px}
+.vcall-perks li{display:flex;align-items:center;gap:7px;color:var(--ink)}
+.vcall-perks svg{flex:none;width:15px;height:15px;color:#1E9E74}
+/* a phone: the button is as wide as the card */
+@media (max-width:639px){.vcall-card[data-state="idle"] .vcall-idle > .btn{flex:1 1 100%}}
 .vcall-older{margin:10px 0 0;color:var(--muted,#6b7280)}
 .vcall-older .link-btn{font-weight:600}

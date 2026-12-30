@@ -35,8 +35,6 @@
 .plan .fh-ctl .hours-ctl .cush-pill{margin-inline:2px auto;min-height:24px;padding:2px 9px 2px 7px;font-size:.76rem}
 .plan .fh-ctl .hours-ctl .mini:has(+ .cush-pill){margin-right:6px!important}
 .plan .fh-ctl .hours-ctl:has(.cush-pill) .hc-row > b:not(.hc-ring){min-width:38px!important}
-.plan .fh-ctl .hours-ctl.cush-in > .mini{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;margin:0!important}
-.plan .fh-ctl .hours-ctl.cush-in .cush-pill{margin-inline:0 auto}
 .plan .fh-ctl > .cush-pill.cush-below{display:flex;width:max-content;max-width:100%;margin:6px 0 0!important;min-height:26px;padding:2px 10px 2px 8px;font-size:.78rem}
 .plan .pt-hours .cush-pill{margin-top:4px;min-height:24px;padding:2px 8px;font-size:.74rem}
 
@@ -70,11 +68,14 @@
   .cush-nums{text-align:start;justify-content:space-between}
   .cush-nums > div{min-width:0}
 }
-/* the time control keeps its label, as a small caption under "− 4h +", so it says what it sets */
-.plan .fh-ctl .hours-ctl.cush-in{display:grid!important;grid-template-columns:minmax(0,1fr) auto;align-items:center;row-gap:0}
-.plan .fh-ctl .hours-ctl.cush-in > .cush-pill{grid-row:1 / span 2;justify-self:start}
-.plan .fh-ctl .hours-ctl.cush-in > .hc-row{grid-column:2;grid-row:1}
-.plan .fh-ctl .hours-ctl.cush-in > .mini{position:static!important;width:auto;height:auto;overflow:visible;clip:auto;grid-column:2;grid-row:2;justify-self:center;margin:-4px 0 0!important;font-size:.7rem;line-height:1.2}
+/* phone: the row is always "Time Today", the pill, then − 4h + in its own outline, never an outline around all of it */
+.plan .fh-ctl .hours-ctl.hours-ctl{border:0!important;border-radius:0!important;background:none!important;padding:0!important}
+.plan .fh-ctl .hours-ctl .hc-row{flex:none;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm{height:34px;min-height:0;position:relative}
+.plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm::after{content:"";position:absolute;inset:-5px 0}
+.plan .fh-ctl .hours-ctl .hc-row > b.hc-ring{width:32px;height:32px;min-width:32px!important}
+.plan .fh-ctl .cush-pill.cush-brief > span[data-brief]{font-size:0}
+.plan .fh-ctl .cush-pill.cush-brief > span[data-brief]::after{content:attr(data-brief);font-size:.76rem}
 
 /* The pill's dropdown: the figures behind it and ways to make room. In the page's own coordinates, so it scrolls with the pill */
 .cush-ar{width:12px;height:12px;flex:none;margin-inline:-1px -3px;transition:transform var(--mo-2) var(--mo-ease)}
