@@ -232,11 +232,33 @@ function nbDotsFit(b){
   const [W, H] = nbDotsSize(Math.max(w0, b.offsetWidth), Math.max(h0, b.offsetHeight));
   el.dataset.w = W; el.dataset.h = H; el.innerHTML = nbDotsPaths(W, H);
 }
+/* The same dots carried on past the board's four edges: pulled past an edge, an iPhone shows what lies beyond it before it springs back,
+   and that was plain cork. One strip a side, outside the board, so there is nothing more to scroll to: what an SVG draws outside its own
+   1px box never counts as something to scroll to. Each is its own layer (.nb-beyond, 00-base.css), or the scroller would cut it off. */
+function nbBeyondPath(step, off, x0, y0, x1, y1){
+  let o = ""; const first = v => Math.ceil((v - off) / step) * step + off, x = first(x0), n = Math.floor((x1 - x) / step);
+  if (n >= 0) for (let y = first(y0); y < y1; y += step) o += `M${x} ${y}h${n * step + .01}`;
+  return o;
+}
+function nbBeyondFit(b){
+  const sc = b.closest(".nb-scroll"), el = sc && sc.querySelector(":scope > .nb-beyond"); if (!el || !sc.clientWidth) return;
+  const z = NBZ, w = b.offsetWidth, h = b.offsetHeight, d = Math.ceil(Math.max(sc.clientWidth, sc.clientHeight) * .6 / z / 117) * 117, key = [w, h, d].join();
+  if (el.dataset.k !== key) {
+    el.dataset.k = key;
+    // The cork under them too, or the frame's inner shadow would show past the edge and not on the board
+    const bg = r => { const [x0, y0, x1, y1] = r.map(v => v === -1.3 ? 0 : v === w + 1.3 ? w : v === h + 1.3 ? h : v); return `M${x0} ${y0}H${x1}V${y1}H${x0}z`; };
+    // Each is left, top, right, bottom on the board; a dot of 1.25 never reaches back over its edge
+    el.innerHTML = [[-d, 0, -1.3, h], [-d, -d, w + d, -1.3], [w + 1.3, 0, w + d, h], [-d, h + 1.3, w + d, h + d]].map(r =>
+      `<svg aria-hidden="true" focusable="false"><g><path class="nd-bg" d="${bg(r)}"/><path class="nd-a" d="${nbBeyondPath(9, 4.5, ...r)}"/><path class="nd-b" d="${nbBeyondPath(13, .5, ...r)}"/></g></svg>`).join("");
+  }
+  const X = Math.floor(w * z) - 1, Y = Math.floor(h * z) - 1;
+  [[-1, -1], [-1, -1], [X, -1], [-1, Y]].forEach(([x, y], i) => { const s = el.children[i]; s.style.left = x + "px"; s.style.top = y + "px"; s.firstChild.setAttribute("transform", `translate(${-x} ${-y}) scale(${z})`); });
+}
 let nbDotsRO = null, nbDotsOn = null;
 function nbDotsWatch(b){
-  nbDotsFit(b);
+  nbDotsFit(b); nbBeyondFit(b);
   if (nbDotsOn === b || typeof ResizeObserver !== "function") return;
-  if (!nbDotsRO) nbDotsRO = new ResizeObserver(() => { if (nbDotsOn && nbDotsOn.isConnected) nbDotsFit(nbDotsOn); });
+  if (!nbDotsRO) nbDotsRO = new ResizeObserver(() => { if (nbDotsOn && nbDotsOn.isConnected) { nbDotsFit(nbDotsOn); nbBeyondFit(nbDotsOn); } });
   if (nbDotsOn) nbDotsRO.unobserve(nbDotsOn);
   nbDotsOn = b; nbDotsRO.observe(b);
 }

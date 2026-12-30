@@ -1069,6 +1069,7 @@ function viewNoteBoard(){
       </div>
       ${boardMaxBtn("nb-max")}
       <div class="nb-scroll" id="nbScroll">
+        <div class="nb-beyond" aria-hidden="true"></div>
         <div class="nb-sizer" id="nbSizer"><div class="nb-board" id="nbBoard" style="width:${W}px;height:${H}px">
           ${nbDotsSvg(W, H)}
           ${noteReadOrder(onBoard).map(noteHtml).join("")}
