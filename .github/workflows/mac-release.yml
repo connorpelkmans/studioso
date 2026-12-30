@@ -1,0 +1,34 @@
+# Puts a new Mac version on the website by itself: when main's "version" in package.json is newer than the published one, this starts
+# "Build Studyboard desktop app" with kind "release", which runs the tests, signs and notarizes the DMG, and publishes it
+# (DESKTOP-DOWNLOADS.md). A merge that leaves the version alone releases nothing.
+name: Mac release check
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:   # Auto-merge starts it this way after each merge, because a merge made with a workflow's token
+                       # doesn't trigger the push above
+
+permissions:
+  contents: read
+  actions: write   # to start the build
+
+# one at a time, so two checks close together can't both start a release
+concurrency:
+  group: mac-release-check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - name: Release if the version is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/mac-release-due.js

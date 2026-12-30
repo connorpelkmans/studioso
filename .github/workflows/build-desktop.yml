@@ -1,5 +1,7 @@
 # Active copy for the flat repository layout
 name: Build Studyboard desktop app
+# scripts/mac-release-due.js finds earlier releases by this name
+run-name: "Desktop build: ${{ inputs.kind || github.ref_name }}"
 
 # Releases: pushing a v* tag builds the signed + notarized Mac DMG and
 
