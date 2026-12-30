@@ -52513,7 +52513,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
 @media (max-width:389px){:is(.gx-over > .gx-tools,#gxTasks.gx-tools) > .btn{padding-inline:4px;font-size:.78rem}}
 .gx-over{display:flex;flex-direction:column;gap:16px}   /* the same 16px above and below the tool buttons as the panes around them */
 .gx-over>.gx-card{margin:0}
-.gx-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:4px 12px 12px 12px;box-shadow:var(--shadow);padding:12px 14px;margin:0 0 10px}
+.gx-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin:0 0 10px}
 .gx-ct{display:grid;gap:2px;flex:1;min-width:0}
 .gx-big{font:600 1.25rem var(--display)}
 .gx-star{vertical-align:-2px;margin-left:4px}
@@ -58717,7 +58717,7 @@ const cur = () => { try { const F = computeFocus(); return F && F.cushion; } cat
 // Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
 const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
-  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" ? "" : ` data-brief="${esc(tr("cush.rowShort", "{time} short", {time: fm(Math.min(c.mins, -5))}))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" && Math.round(c.mins) < 5 ? "" : ` data-brief="${esc(c.state === "spare" ? rowCush(c.mins) : rowCush(Math.min(c.mins, -5)))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 // Next to each Time Today control on the page (the plan's header, the bar above it, the Planned Today tile)
 hook("render", tab => {
@@ -58736,9 +58736,9 @@ hook("render", tab => {
     const g = document.createRange(); g.selectNodeContents(lb);
     const btn = h.querySelector('[data-act="today-h"]');
     const tight = () => { const r = p.getBoundingClientRect(); return h.scrollWidth > h.clientWidth + 1 || g.getClientRects().length > 1 || (btn && r.right > btn.getBoundingClientRect().left + 1) || r.height > 34; };
-    // no room for all three: the pill takes the label's place, beside the time it's about (the row keeps its name for screen
-    // readers, and the pill says what it is); only if even that doesn't fit does it go on its own line
-    if (tight()) { h.classList.add("cush-in"); if (tight()) { h.classList.remove("cush-in"); p.classList.add("cush-below"); h.after(p); } }
+    // The row is always laid out the same way: the pill on the left, − 4h + on the right with its name under it. Too long a pill says
+    // it in fewer words ("9h 15m short"; the day is in its dropdown), and only with very large text does it go on its own line below
+    if (tight()) { p.classList.add("cush-brief"); if (tight()) { p.classList.remove("cush-brief"); p.classList.add("cush-below"); h.after(p); } }
   });
   document.querySelectorAll(".plan .pt-hours").forEach(h => h.insertAdjacentHTML("beforeend", html));
   if (ddOpen) ddShow(c);
@@ -92059,7 +92059,9 @@ const CALLS = (() => {
   function planLine(gid){
     const i = C.info[gid]; if (!i || !paywallOn()) return "";
     if (i.pro) { const p = proOf(gid);
-      return `<p class="vcall-plan is-pro"><span class="pro-badge">Pro</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
+      const li = t => `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${esc(t)}</li>`;
+      return `<div class="vcall-plan is-pro"><p class="vcall-pt"><b>Extras in This Group</b><span class="pro-badge">Pro</span>${p && p.byName ? `<span class="vcall-by">Thanks to ${esc(p.byName)}</span>` : ""}</p>
+        <ul class="vcall-perks">${li("Notes in every call")}${li(`Up to ${i.max_people} people`)}${li(`${hrs(i.max_minutes)} calls`)}${li("Every recap kept")}</ul></div>`; }
     const left = Math.max(0, (i.free_note_calls | 0) - (i.note_calls_used | 0));
     return `<p class="vcall-plan"><span>Calls are free and unlimited. ${left} of ${esc(i.free_note_calls)} calls with notes left this month.</span> ${proBtn(gid, "Pro groups take notes in every call.")}</p>`;
   }
@@ -102382,7 +102384,25 @@ function decorateDeck(){
     if (on) { st.ghost.remove(); begin(true); st.dx = dx; st.dy = dy; }
     return true;
   };
+  // A group's or course's card gives a little under a finger, the whole card at once, as Review's cards do (99-smooth.css .sort-press)
+  let pressed = null, px = 0, py = 0;
+  const pressOff = now => {
+    const el = pressed; pressed = null; if (!el) return;
+    if (now) el.style.transition = "none";   // (about to be lifted: measured and copied at its full size, not on the way back to it)
+    el.classList.remove("sort-press");
+    if (now) { void el.offsetWidth; el.style.transition = ""; }
+  };
+  document.addEventListener("touchstart", e => {
+    pressOff();
+    const card = e.touches.length === 1 && e.target.closest && e.target.closest("[data-sortable] > :is(.grp-card,.course-wrap)[data-sort-id]");
+    if (!card || !e.target.closest(".grp-main,.course-card") || performance.now() - rvScrollAt < 120) return;
+    px = e.touches[0].clientX; py = e.touches[0].clientY; pressed = card; card.classList.add("sort-press");
+  }, {passive: true});
+  document.addEventListener("touchmove", e => { const t = e.touches[0]; if (pressed && (!t || e.touches.length > 1 || Math.hypot(t.clientX - px, t.clientY - py) > 10)) pressOff(); }, {passive: true});
+  document.addEventListener("touchend", () => pressOff());
+  document.addEventListener("touchcancel", () => pressOff());
   const begin = again => {
+    pressOff(true);
     const r = st.item.getBoundingClientRect();
     st.dx = st.x0 - r.left; st.dy = st.y0 - r.top; st.on = true;
     // The lifted copy lives inside #view so it keeps the card styles that are scoped to it

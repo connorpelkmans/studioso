@@ -875,7 +875,9 @@ const CALLS = (() => {
   function planLine(gid){
     const i = C.info[gid]; if (!i || !paywallOn()) return "";
     if (i.pro) { const p = proOf(gid);
-      return `<p class="vcall-plan is-pro"><span class="pro-badge">Pro</span><span>Notes in every call · up to ${esc(i.max_people)} people · ${esc(hrs(i.max_minutes))} calls · every recap kept${p && p.byName ? ` · thanks to ${esc(p.byName)}` : ""}</span></p>`; }
+      const li = t => `<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>${esc(t)}</li>`;
+      return `<div class="vcall-plan is-pro"><p class="vcall-pt"><b>Extras in This Group</b><span class="pro-badge">Pro</span>${p && p.byName ? `<span class="vcall-by">Thanks to ${esc(p.byName)}</span>` : ""}</p>
+        <ul class="vcall-perks">${li("Notes in every call")}${li(`Up to ${i.max_people} people`)}${li(`${hrs(i.max_minutes)} calls`)}${li("Every recap kept")}</ul></div>`; }
     const left = Math.max(0, (i.free_note_calls | 0) - (i.note_calls_used | 0));
     return `<p class="vcall-plan"><span>Calls are free and unlimited. ${left} of ${esc(i.free_note_calls)} calls with notes left this month.</span> ${proBtn(gid, "Pro groups take notes in every call.")}</p>`;
   }

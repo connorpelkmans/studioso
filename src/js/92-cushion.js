@@ -94,7 +94,7 @@ const cur = () => { try { const F = computeFocus(); return F && F.cushion; } cat
 // Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
 const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
-  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" ? "" : ` data-brief="${esc(tr("cush.rowShort", "{time} short", {time: fm(Math.min(c.mins, -5))}))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" && Math.round(c.mins) < 5 ? "" : ` data-brief="${esc(c.state === "spare" ? rowCush(c.mins) : rowCush(Math.min(c.mins, -5)))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 // Next to each Time Today control on the page (the plan's header, the bar above it, the Planned Today tile)
 hook("render", tab => {
@@ -113,9 +113,9 @@ hook("render", tab => {
     const g = document.createRange(); g.selectNodeContents(lb);
     const btn = h.querySelector('[data-act="today-h"]');
     const tight = () => { const r = p.getBoundingClientRect(); return h.scrollWidth > h.clientWidth + 1 || g.getClientRects().length > 1 || (btn && r.right > btn.getBoundingClientRect().left + 1) || r.height > 34; };
-    // no room for all three: the pill takes the label's place, beside the time it's about (the row keeps its name for screen
-    // readers, and the pill says what it is); only if even that doesn't fit does it go on its own line
-    if (tight()) { h.classList.add("cush-in"); if (tight()) { h.classList.remove("cush-in"); p.classList.add("cush-below"); h.after(p); } }
+    // The row is always laid out the same way: the pill on the left, − 4h + on the right with its name under it. Too long a pill says
+    // it in fewer words ("9h 15m short"; the day is in its dropdown), and only with very large text does it go on its own line below
+    if (tight()) { p.classList.add("cush-brief"); if (tight()) { p.classList.remove("cush-brief"); p.classList.add("cush-below"); h.after(p); } }
   });
   document.querySelectorAll(".plan .pt-hours").forEach(h => h.insertAdjacentHTML("beforeend", html));
   if (ddOpen) ddShow(c);

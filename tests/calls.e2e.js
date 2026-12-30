@@ -894,7 +894,7 @@ function fake(o){
     await shot(A, "18-free-group-plan", "#callSec");
     DB.proGroup = true;
     const pro = await planOf();
-    ok(/\bPro\b/.test(pro) && /8-hour calls/.test(pro) && /every recap kept/.test(pro) && !(await A.$("#callSec .vcall-older")), "a Pro group's call card lists its perks, with no older-recaps line");
+    ok(/\bPro\b/i.test(pro) && /8-hour calls/.test(pro) && /every recap kept/i.test(pro) && !(await A.$("#callSec .vcall-older")), "a Pro group's call card lists its perks, with no older-recaps line");
     await shot(A, "19-pro-group-plan", "#callSec");
     /* This month's free call time used up: the Worker paused calls. No Start a Call, and when they're back */
     DB.paused = {level: "new", until: "2027-01-03T00:00:00Z"};
