@@ -43350,7 +43350,7 @@ document.head.appendChild(AREA_CSS);
 /* ===== module: 49-feedback.js ===== */
 /* Report a Bug or Send Feedback */
 (() => {
-  const APP_VERSION = "1.15.10";
+  const APP_VERSION = "1.15.11";
   const QKEY = "studyboard:bugq", CID = "studyboard:bugcid", LASTSEND = "studyboard:bugsent";
   const MAX_SHOT = 280000;
   let shot = "", busy = false, flushing = false;
@@ -43537,7 +43537,7 @@ document.head.appendChild(AREA_CSS);
 
 /* ===== module: 49-errreport.js ===== */
 /* Anonymous crash and error reports */
-const APP_VERSION = "1.15.10";
+const APP_VERSION = "1.15.11";
 const BUILD_ID = "dev";
 const ERROR_REPORTING = {
   dsn: "",
@@ -105769,7 +105769,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
 /* ===== module: 99-release.js ===== */
 /* Studyboard 1.13.0 release polish */
 (() => {
-  const VERSION = "1.15.10";
+  const VERSION = "1.15.11";
   // what people see as the version: the iPhone app has its own (scripts/ios-stage.js)
   const SHOWN = () => typeof window.SB_IOS_VERSION === "string" && window.SB_IOS_VERSION ? window.SB_IOS_VERSION : VERSION;
   // The support address shown in the policies and About
@@ -106848,6 +106848,11 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   /* ---------- What's New ---------- */
   // Newest first. Each: [title, one sentence, optional {label, act}]. Add an entry under the new version when you release.
   const NOTES = {
+    "1.15.11": [
+      ["Redrawn Themes", "The illustrated themes have new artwork, each with a calculator to match, in the Style Shop."],
+      ["Holiday Themes, Free", "Everyone can wear a holiday's theme for free around the day itself."],
+      ["Study Due or Study All", "Choose each time you study: just the cards that are due, or the whole deck."]
+    ],
     "1.15.10": [
       ["Signature Sets", "Matching accessory sets for your companion, for holidays, seasons, nature and more, in the Style Shop."],
       ["Meet Rubi", "A squishy eraser who says mistakes are just practice joins the free companions."],
