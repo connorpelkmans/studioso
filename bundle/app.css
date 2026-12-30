@@ -5316,9 +5316,8 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
 #view .bv-hours.bv-brief > .cush-pill > span[data-brief]{font-size:0}
 #view .bv-hours.bv-brief > .cush-pill > span[data-brief]::after{content:attr(data-brief);font-size:.8rem}
 .bv-hours > .cush-pill{min-height:40px;padding-inline:13px 15px}
-/* phone: inside the Time Today row, after its label */
+/* phone: inside the Time Today row */
 .plan .fh-ctl .hours-ctl .cush-pill{margin-inline:2px auto;min-height:24px;padding:2px 9px 2px 7px;font-size:.76rem}
-.plan .fh-ctl .hours-ctl .mini:has(+ .cush-pill){margin-right:6px!important}
 .plan .fh-ctl .hours-ctl:has(.cush-pill) .hc-row > b:not(.hc-ring){min-width:38px!important}
 .plan .fh-ctl > .cush-pill.cush-below{display:flex;width:max-content;max-width:100%;margin:6px 0 0!important;min-height:26px;padding:2px 10px 2px 8px;font-size:.78rem}
 .plan .pt-hours .cush-pill{margin-top:4px;min-height:24px;padding:2px 8px;font-size:.74rem}
@@ -5353,11 +5352,14 @@ input.w-est-in{color:var(--late,#d64545);font-weight:700;border-color:color-mix(
   .cush-nums{text-align:start;justify-content:space-between}
   .cush-nums > div{min-width:0}
 }
-/* phone: the row is always "Time Today", the pill, then − 4h + in its own outline, never an outline around all of it */
+/* phone: one layout, always: the pill on the left, "− 4h +" on the right with its name in small text under it, and no outline */
 .plan .fh-ctl .hours-ctl.hours-ctl{border:0!important;border-radius:0!important;background:none!important;padding:0!important}
-.plan .fh-ctl .hours-ctl .hc-row{flex:none;border:1px solid var(--line);border-radius:999px;background:color-mix(in srgb,var(--surface) 60%,transparent)}
-.plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm{height:34px;min-height:0;position:relative}
-.plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm::after{content:"";position:absolute;inset:-5px 0}
+@media (max-width:639px){.plan .fh-ctl > .hours-ctl.hours-ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;row-gap:0}}
+.plan .fh-ctl .hours-ctl > .cush-pill{grid-column:1;grid-row:1 / span 2;justify-self:start;margin:0}
+.plan .fh-ctl .hours-ctl > .hc-row{grid-column:2;grid-row:1}
+.plan .fh-ctl .hours-ctl.hours-ctl > .mini{grid-column:2;grid-row:2;justify-self:center;margin:-2px 0 0!important;font-size:.7rem;line-height:1.2}
+.plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm{height:32px;min-height:0;position:relative}
+.plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm::after{content:"";position:absolute;inset:-6px 0}
 .plan .fh-ctl .hours-ctl .hc-row > b.hc-ring{width:32px;height:32px;min-width:32px!important}
 .plan .fh-ctl .cush-pill.cush-brief > span[data-brief]{font-size:0}
 .plan .fh-ctl .cush-pill.cush-brief > span[data-brief]::after{content:attr(data-brief);font-size:.76rem}

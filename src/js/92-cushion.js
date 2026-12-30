@@ -113,8 +113,8 @@ hook("render", tab => {
     const g = document.createRange(); g.selectNodeContents(lb);
     const btn = h.querySelector('[data-act="today-h"]');
     const tight = () => { const r = p.getBoundingClientRect(); return h.scrollWidth > h.clientWidth + 1 || g.getClientRects().length > 1 || (btn && r.right > btn.getBoundingClientRect().left + 1) || r.height > 34; };
-    // The row is always laid out the same way: its name, the pill, then − 4h +. Too long a pill says it in fewer words ("9h 15m short";
-    // the day is in its dropdown), and only on a very narrow screen or with large text does it go on its own line below
+    // The row is always laid out the same way: the pill on the left, − 4h + on the right with its name under it. Too long a pill says
+    // it in fewer words ("9h 15m short"; the day is in its dropdown), and only with very large text does it go on its own line below
     if (tight()) { p.classList.add("cush-brief"); if (tight()) { p.classList.remove("cush-brief"); p.classList.add("cush-below"); h.after(p); } }
   });
   document.querySelectorAll(".plan .pt-hours").forEach(h => h.insertAdjacentHTML("beforeend", html));

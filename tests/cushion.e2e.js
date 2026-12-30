@@ -45,11 +45,11 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
           const over = btns.some(b => !(b.right <= r.left || b.left >= r.right || b.bottom <= r.top || b.top >= r.bottom));
           return {n: all.length, text: e.textContent.trim(), cls: e.className, left: Math.round(r.left), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), height: Math.round(r.height), over, oneLine: (() => { const g = document.createRange(); g.selectNodeContents(e.querySelector("span")); return g.getClientRects().length === 1; })(), near: !!hc, color: getComputedStyle(e).color, bg: getComputedStyle(e).backgroundColor};
         });
-        // phone: always "Time Today", the pill, then − 3h +, on one line, however long the pill; the outline is around − 3h + alone
+        // phone: always the pill on the left and − 3h + on the right with "Time Today" small under it, however long the pill; no outline
         const rowLook = async what => {
           const q = await page.evaluate(() => { const h = document.querySelector(".plan .fh-ctl > .hours-ctl"), box = e => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, m: (r.top + r.bottom) / 2, h: r.height}; };
             return {name: box(h.querySelector(".mini")), pill: box(h.querySelector(".cush-pill")), set: box(h.querySelector(".hc-row")), row: getComputedStyle(h).borderTopWidth, ring: getComputedStyle(h.querySelector(".hc-row")).borderTopWidth}; });
-          ok(q.name.r < q.pill.l && q.pill.r < q.set.l && Math.abs(q.name.m - q.set.m) < 2 && Math.abs(q.pill.m - q.set.m) < 2 && q.row === "0px" && q.ring === "1px" && q.set.h <= 38, `${w}px ${what}: Time Today, the pill, then the time, on one line: ` + JSON.stringify(q));
+          ok(q.pill.r < q.set.l && q.name.m > q.set.m + 14 && Math.abs((q.name.l + q.name.r) / 2 - (q.set.l + q.set.r) / 2) < 2 && q.name.h < 16 && Math.abs(q.pill.m - (q.set.m + q.name.m) / 2) < 6 && q.row === "0px" && q.ring === "0px", `${w}px ${what}: the pill on the left, the time on the right with Time Today small under it, no outline: ` + JSON.stringify(q));
         };
         const shot = async (name, p) => {
           if (!SHOT || !p) return;
