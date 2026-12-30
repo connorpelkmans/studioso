@@ -206,14 +206,49 @@ function nbWatch(sc){
   if (nbROel) nbRO.unobserve(nbROel);
   nbROel = sc; nbRO.observe(sc);
 }
+/* The cork's dots, each one drawn as a shape: every row is a dotted line (round ends on a dash of no length). Never a repeating tile
+   (an SVG pattern, a CSS background): at some zooms (74% on a phone) an iPhone drew a cream line down the board along a tile's edge.
+   In blocks of 234, where both grids (9 and 13) meet, so a phone only draws the blocks on screen. */
+const NB_DOT = 234;
+function nbDotsPaths(w, h){
+  let o = "";
+  for (let y = 0; y < h; y += NB_DOT) for (let x = 0; x < w; x += NB_DOT) {
+    let a = "", b = "";
+    for (let k = 0; k < NB_DOT; k += 9) a += `M${x + 4.5} ${y + k + 4.5}h225.01`;
+    for (let k = 0; k < NB_DOT; k += 13) b += `M${x + 11.5} ${y + k + 0.5}h221.01`;
+    o += `<path class="nd-a" d="${a}"/><path class="nd-b" d="${b}"/>`;
+  }
+  return o;
+}
+const nbDotsSize = (w, h) => [Math.ceil(w / NB_DOT) * NB_DOT, Math.ceil(h / NB_DOT) * NB_DOT];
+function nbDotsSvg(w, h){
+  const [W, H] = nbDotsSize(w, h);
+  return `<svg class="nb-dots" aria-hidden="true" focusable="false" data-w="${W}" data-h="${H}">${nbDotsPaths(W, H)}</svg>`;
+}
+// More blocks when the board has grown past the ones drawn (zoomed out, a note dragged further out)
+function nbDotsFit(b){
+  const el = b.querySelector(":scope > .nb-dots"); if (!el) return;
+  const w0 = Number(el.dataset.w), h0 = Number(el.dataset.h); if (b.offsetWidth <= w0 && b.offsetHeight <= h0) return;
+  const [W, H] = nbDotsSize(Math.max(w0, b.offsetWidth), Math.max(h0, b.offsetHeight));
+  el.dataset.w = W; el.dataset.h = H; el.innerHTML = nbDotsPaths(W, H);
+}
+let nbDotsRO = null, nbDotsOn = null;
+function nbDotsWatch(b){
+  nbDotsFit(b);
+  if (nbDotsOn === b || typeof ResizeObserver !== "function") return;
+  if (!nbDotsRO) nbDotsRO = new ResizeObserver(() => { if (nbDotsOn && nbDotsOn.isConnected) nbDotsFit(nbDotsOn); });
+  if (nbDotsOn) nbDotsRO.unobserve(nbDotsOn);
+  nbDotsOn = b; nbDotsRO.observe(b);
+}
 function nbZoomApply(){
   const sc = $("#nbScroll"), sz = $("#nbSizer"), b = $("#nbBoard"); if (!sc || !sz || !b) return;
   nbWatch(sc);
-  if (Math.abs(NBZ - 1) < 0.001) { b.style.transform = ""; b.style.minWidth = b.style.minHeight = ""; sz.style.width = sz.style.height = ""; sz.classList.remove("zoomed"); return; }
+  if (Math.abs(NBZ - 1) < 0.001) { b.style.transform = ""; b.style.minWidth = b.style.minHeight = ""; sz.style.width = sz.style.height = ""; sz.classList.remove("zoomed"); nbDotsWatch(b); return; }
   sz.classList.add("zoomed"); sz.style.setProperty("--nbz", NBZ);
   b.style.transform = `scale(${NBZ})`;
   b.style.minWidth = (sc.clientWidth / NBZ) + "px"; b.style.minHeight = (sc.clientHeight / NBZ) + "px";
   sz.style.width = (b.offsetWidth * NBZ) + "px"; sz.style.height = (b.offsetHeight * NBZ) + "px";
+  nbDotsWatch(b);
 }
 /* While a zoom is under way (a pinch, the buttons, gliding to a note) the board stops being a scroller, and is one again a moment
    after. An iPhone draws a scroller's content in tiles, and scaled every frame they showed white hairlines between them; and its

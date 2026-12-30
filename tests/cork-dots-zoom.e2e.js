@@ -77,13 +77,18 @@ const SEED = {v: 2, courses: [], tasks: [], decks: [], files: [], events: [], se
     ok(await page.evaluate(() => getComputedStyle(document.getElementById("nbSizer")).backgroundImage === "none" && !!document.querySelector("#nbBoard > svg.nb-dots")),
       "zoomed, the dots are drawn on the board itself, not the frame behind it");
     await zoomTo(1);
-    // the 9px and 13px dot patterns as an inline SVG behind the notes: no repeating CSS tiles (light seams on iPhone as it zoomed)
-    // and no board-sized background image (drawn in pieces on iPhone, with a light one-pixel line between them)
-    ok(await page.evaluate(() => { const b = document.getElementById("nbBoard"), sv = b.querySelector(":scope > svg.nb-dots"), pats = sv ? [...sv.querySelectorAll("pattern")].map(p => p.getAttribute("width") + "x" + p.getAttribute("height")) : [];
-      const r = sv && sv.getBoundingClientRect(), br = b.getBoundingClientRect(), first = [...b.children].find(x => x.classList.contains("note"));
-      return getComputedStyle(b).backgroundImage === "none" && pats.join() === "9x9,13x13" && Math.abs(r.width - br.width) < 1 && Math.abs(r.height - br.height) < 1
-        && getComputedStyle(sv).pointerEvents === "none" && !!first && !!(sv.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING); }),
-      "back at 100%, the cork pattern is the usual 9px and 13px dots, drawn as shapes covering the board, under the notes, with no background image");
+    // Every dot its own shape in an inline SVG behind the notes. Nothing repeats a tile: an iPhone drew a light line down the board
+    // with repeating CSS tiles, with one board-sized background image and with SVG patterns
+    const svg = () => page.evaluate(() => { const b = document.getElementById("nbBoard"), sv = b.querySelector(":scope > svg.nb-dots"), first = [...b.children].find(x => x.classList.contains("note"));
+      const box = sv.getBBox(), a = getComputedStyle(sv.querySelector(".nd-a")), c = getComputedStyle(sv.querySelector(".nd-b"));
+      return {tiles: sv.querySelectorAll("pattern,image,use,[fill^='url'],[mask]").length, bg: getComputedStyle(b).backgroundImage, covers: box.x < 12 && box.y < 12 && box.x + box.width > b.offsetWidth - 14 && box.y + box.height > b.offsetHeight - 14,
+        look: [a.stroke, a.strokeWidth, a.strokeLinecap, c.stroke, c.strokeWidth].join(" "), pe: getComputedStyle(sv).pointerEvents, under: !!first && !!(sv.compareDocumentPosition(first) & Node.DOCUMENT_POSITION_FOLLOWING)}; });
+    const v = await svg();
+    ok(v.tiles === 0 && v.bg === "none", "the cork's dots are shapes: no pattern, image or background tile that could show a seam");
+    ok(v.covers && v.pe === "none" && v.under && v.look === "rgba(90, 55, 20, 0.28) 2.4px round rgba(255, 235, 200, 0.22) 2.5px", "they cover the board, under the notes, in the usual two sizes: " + v.look);
+    await zoomTo(0.4); ok((await svg()).covers, "zoomed all the way out, the dots still cover the whole board");
+    await page.evaluate(() => { const b = document.getElementById("nbBoard"); b.style.width = b.offsetWidth + 700 + "px"; b.style.height = b.offsetHeight + 500 + "px"; }); await page.waitForTimeout(150);
+    ok((await svg()).covers, "and when a note dragged outward makes the board bigger");
     ok(!errs.length, "no page errors" + (errs.length ? ": " + errs.join("; ") : ""));
     console.log(`\n${n} checks passed`);
   } catch (e) { console.error("FAIL:", e.message); process.exitCode = 1; }
