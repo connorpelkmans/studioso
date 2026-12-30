@@ -8871,6 +8871,9 @@ html:not([data-motion="static"]) details[open] > :not(summary){animation:sm-in .
 @media (hover:none){html:not([data-motion="static"]) [data-rv-kind] > [data-rv]:not(.rv-card){transition:transform var(--mo-1) ease}
   html:not([data-motion="static"]) body [data-rv].rv-press.rv-press{transform:scale(.985)}
   html:not([data-motion="static"]) body [data-rv].rv-press.rv-press button:active{transform:none!important}}
+/* A group's or course's card too, the same amount and speed (97-notecards.js); not the copy lifted to reorder */
+@media (hover:none){html:not([data-motion="static"]) [data-sortable] > :is(.grp-card,.course-wrap)[data-sort-id]{transition:transform var(--mo-1) ease}
+  html:not([data-motion="static"]) body [data-sortable] > .sort-press.sort-press:not(.sort-ghost){transform:scale(.985)}}
 dialog:focus,dialog:focus-visible{outline:none}
 dialog [tabindex="-1"]:focus,dialog [tabindex="-1"]:focus-visible{outline:none}
 /* a sheet focuses its heading on opening (99-smooth.js): no ring, it is not something to press */

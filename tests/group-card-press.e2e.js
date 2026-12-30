@@ -16,7 +16,7 @@ const measure = (page, sel) => page.evaluate(sel => {
   const card = document.querySelector(sel); if (!card) return null;
   const main = card.querySelector(".grp-main"), band = card.querySelector(".g2-band"), name = card.querySelector(".grp-name");
   const cs = getComputedStyle(card), keep = card.style.cssText;
-  card.style.setProperty("transform", "none", "important");
+  card.style.setProperty("transition", "none", "important"); card.style.setProperty("transform", "none", "important");
   const cr = card.getBoundingClientRect(), br = band.getBoundingClientRect();
   const out = {radius: cs.borderTopRightRadius, overflow: cs.overflow, mainTransform: getComputedStyle(main).transform,
     cardW: cr.width, bandW: br.width, bandInset: br.left - cr.left, nameW: name.getBoundingClientRect().width,
@@ -44,7 +44,7 @@ const measure = (page, sel) => page.evaluate(sel => {
     const box = await page.locator(sel).boundingBox();
     const x = box.x + box.width / 2, y = box.y + box.height / 2;
     const cdp = await ctx.newCDPSession(page);
-    const touch = (type, px, py) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" ? [] : [{x: px, y: py, id: 1}]});
+    const touch = (type, px, py) => cdp.send("Input.dispatchTouchEvent", {type, touchPoints: type === "touchEnd" || type === "touchCancel" ? [] : [{x: px, y: py, id: 1}]});
 
     const same = (m, label) => {
       ok(m, label + ": card found");
@@ -67,6 +67,8 @@ const measure = (page, sel) => page.evaluate(sel => {
       if (await page.evaluate(() => document.body.classList.contains("sorting"))) break;
       const m = await measure(page, sel); ok(m.active, "card is in its pressed state"); same(m, "pressed " + t + "ms");
     }
+    const give = s => page.evaluate(s => new DOMMatrix(getComputedStyle(document.querySelector(s)).transform).a, s);
+    if (!await page.evaluate(() => document.body.classList.contains("sorting"))) { const g = await give(sel); ok(Math.abs(g - .985) < .002, "the whole card gives a little under the finger, as a deck's does: " + g); }
     await page.waitForTimeout(300); // past the 380ms hold: the card lifts
     await touch("touchMove", x + 2, y + 3); await page.waitForTimeout(50);
     await touch("touchMove", x + 4, y + 8); await page.waitForTimeout(80);
@@ -81,8 +83,24 @@ const measure = (page, sel) => page.evaluate(sel => {
     ok(ph && Math.abs(ph.w - box.width) <= 1 && Math.abs(ph.h - box.height) <= 1, `the outline is the card's size at rest (${ph && ph.w}x${ph && ph.h} vs ${Math.round(box.width)}x${Math.round(box.height)})`);
     await cdp.send("CSS.forcePseudoState", {nodeId, forcedPseudoClasses: []});
     await touch("touchEnd"); await page.waitForTimeout(150);
+    ok(await give(sel) === 1, "and the card is back to its size");
     ok(!(await page.$("#view .sort-ghost")), "lifted copy goes away on release");
+    // a quick press, a scroll, then the same on a course's card
+    const press = async (s, name) => {
+      await page.evaluate(s => document.querySelector(s).scrollIntoView({block: "center"}), s); await page.waitForTimeout(300);
+      const b = await page.locator(s).boundingBox(), X = b.x + b.width / 2, Y = b.y + b.height / 2;
+      await touch("touchStart", X, Y); await page.waitForTimeout(200); const down = await give(s);
+      await touch("touchMove", X, Y - 40); await page.waitForTimeout(250); const off = await give(s); await touch("touchCancel", X, Y); await page.waitForTimeout(100);
+      ok(Math.abs(down - .985) < .002 && off === 1, `a finger shrinks ${name} a little, and it's back once the finger moves off: ${down}, ${off}`);
+    };
+    await press(sel, "a group's card");
     ok(!(await page.$("#view .sort-ph")) && await page.locator(sel).isVisible(), "on release the outline goes and the card is back");
+    await page.evaluate(() => document.querySelector('nav.tabs [data-tab="courses"]').click()); await page.waitForTimeout(600);
+    const cs = "#view .course-wrap[data-sort-id]"; await page.waitForSelector(cs);
+    await press(cs, "a course's card");
+    ok(await page.evaluate(s => getComputedStyle(document.querySelector(s + " .course-card")).transform, cs) === "none", "the course's card moves as one with its corners");
+    const cb = await page.locator(cs).first().boundingBox(); await touch("touchStart", cb.x + cb.width / 2, cb.y + cb.height / 2); await page.waitForTimeout(60); await touch("touchEnd"); await page.waitForTimeout(600);
+    ok(!(await page.$("#view .course-list")), "one tap still opens the course");
     ok(!errs.length, "no errors: " + errs.join(" | "));
     await ctx.close();
     // a computer: a group card rises and glows in its colour under the pointer, like decks, quizzes and maps

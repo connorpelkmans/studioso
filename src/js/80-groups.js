@@ -4819,7 +4819,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
 @media (max-width:389px){:is(.gx-over > .gx-tools,#gxTasks.gx-tools) > .btn{padding-inline:4px;font-size:.78rem}}
 .gx-over{display:flex;flex-direction:column;gap:16px}   /* the same 16px above and below the tool buttons as the panes around them */
 .gx-over>.gx-card{margin:0}
-.gx-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:4px 12px 12px 12px;box-shadow:var(--shadow);padding:12px 14px;margin:0 0 10px}
+.gx-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin:0 0 10px}
 .gx-ct{display:grid;gap:2px;flex:1;min-width:0}
 .gx-big{font:600 1.25rem var(--display)}
 .gx-star{vertical-align:-2px;margin-left:4px}

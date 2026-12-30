@@ -52513,7 +52513,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
 @media (max-width:389px){:is(.gx-over > .gx-tools,#gxTasks.gx-tools) > .btn{padding-inline:4px;font-size:.78rem}}
 .gx-over{display:flex;flex-direction:column;gap:16px}   /* the same 16px above and below the tool buttons as the panes around them */
 .gx-over>.gx-card{margin:0}
-.gx-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:4px 12px 12px 12px;box-shadow:var(--shadow);padding:12px 14px;margin:0 0 10px}
+.gx-card{display:flex;align-items:center;gap:12px;border:1px solid var(--line);background:var(--surface);border-radius:12px;box-shadow:var(--shadow);padding:12px 14px;margin:0 0 10px}
 .gx-ct{display:grid;gap:2px;flex:1;min-width:0}
 .gx-big{font:600 1.25rem var(--display)}
 .gx-star{vertical-align:-2px;margin-left:4px}
@@ -102382,7 +102382,25 @@ function decorateDeck(){
     if (on) { st.ghost.remove(); begin(true); st.dx = dx; st.dy = dy; }
     return true;
   };
+  // A group's or course's card gives a little under a finger, the whole card at once, as Review's cards do (99-smooth.css .sort-press)
+  let pressed = null, px = 0, py = 0;
+  const pressOff = now => {
+    const el = pressed; pressed = null; if (!el) return;
+    if (now) el.style.transition = "none";   // (about to be lifted: measured and copied at its full size, not on the way back to it)
+    el.classList.remove("sort-press");
+    if (now) { void el.offsetWidth; el.style.transition = ""; }
+  };
+  document.addEventListener("touchstart", e => {
+    pressOff();
+    const card = e.touches.length === 1 && e.target.closest && e.target.closest("[data-sortable] > :is(.grp-card,.course-wrap)[data-sort-id]");
+    if (!card || !e.target.closest(".grp-main,.course-card") || performance.now() - rvScrollAt < 120) return;
+    px = e.touches[0].clientX; py = e.touches[0].clientY; pressed = card; card.classList.add("sort-press");
+  }, {passive: true});
+  document.addEventListener("touchmove", e => { const t = e.touches[0]; if (pressed && (!t || e.touches.length > 1 || Math.hypot(t.clientX - px, t.clientY - py) > 10)) pressOff(); }, {passive: true});
+  document.addEventListener("touchend", () => pressOff());
+  document.addEventListener("touchcancel", () => pressOff());
   const begin = again => {
+    pressOff(true);
     const r = st.item.getBoundingClientRect();
     st.dx = st.x0 - r.left; st.dy = st.y0 - r.top; st.on = true;
     // The lifted copy lives inside #view so it keeps the card styles that are scoped to it
