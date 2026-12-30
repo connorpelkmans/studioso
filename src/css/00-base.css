@@ -561,6 +561,12 @@ nav.tabs button{font-size:.75rem!important}
 .nb-board{-webkit-touch-callout:none}
 .nb-scroll{touch-action:pan-x pan-y}
 html.env-morph .nb-scroll{overflow-x:hidden}
+/* (while zooming: nbZoomHold, 01-render.js) */
+.nb-scroll.zooming{overflow:hidden}
+/* cork behind the board too, so a gap in how a phone draws it can never show the white card */
+.nb-scroll{background-color:#C69C6D}
+:root[data-theme="dark"] .nb-scroll{background-color:#6E5238}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .nb-scroll{background-color:#6E5238}}
 .nb-sizer{width:100%;height:100%}
 .nb-sizer.zoomed{position:relative;overflow:hidden;width:auto;height:auto}
 .nb-sizer.zoomed > .nb-board{transform-origin:0 0}

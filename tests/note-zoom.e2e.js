@@ -88,8 +88,14 @@ const SEED = {v: 2, courses: [], tasks: [], decks: [], files: [], events: [], se
     const tp = (d) => [{x: sc.x - d, y: sc.y, id: 1}, {x: sc.x + d, y: sc.y, id: 2}];
     await cdp.send("Input.dispatchTouchEvent", {type: "touchStart", touchPoints: tp(40)});
     for (const d of [55, 70, 90, 110]) { await cdp.send("Input.dispatchTouchEvent", {type: "touchMove", touchPoints: tp(d)}); await ph.page.waitForTimeout(30); }
+    const held = () => ph.page.evaluate(() => { const s = document.getElementById("nbScroll"), c = getComputedStyle(s); return {flow: c.overflowX + " " + c.overflowY, back: c.backgroundColor, x: s.scrollLeft, y: s.scrollTop}; });
+    await ph.page.waitForTimeout(500);   // (fingers resting mid-pinch: still held)
+    const mid = await held();
+    ok(mid.flow === "hidden hidden" && mid.back === "rgb(198, 156, 109)", "while pinching the board isn't a scroller, so no scroll bar or tile seam shows, and cork is behind it: " + JSON.stringify(mid));
     await cdp.send("Input.dispatchTouchEvent", {type: "touchEnd", touchPoints: []}); await ph.page.waitForTimeout(200);
     const zp = await zoom(ph.page);
+    await ph.page.waitForTimeout(400); const end = await held();
+    ok(end.flow === "auto auto" && end.x === mid.x && end.y === mid.y, "let go, it scrolls again from the same place: " + JSON.stringify(end));
     ok(zp > 2.2 - 0.25 || zp >= 1.9, "on a phone, spreading two fingers zooms in: " + zp);
     await ph.ctx.close();
     ok(!errs.length, "no page errors: " + errs.join(" | "));

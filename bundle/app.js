@@ -22128,12 +22128,23 @@ function nbZoomApply(){
   b.style.minWidth = (sc.clientWidth / NBZ) + "px"; b.style.minHeight = (sc.clientHeight / NBZ) + "px";
   sz.style.width = (b.offsetWidth * NBZ) + "px"; sz.style.height = (b.offsetHeight * NBZ) + "px";
 }
+/* While a zoom is under way (a pinch, the buttons, gliding to a note) the board stops being a scroller, and is one again a moment
+   after. An iPhone draws a scroller's content in tiles, and scaled every frame they showed white hairlines between them; and its
+   scroll bars, placed for the last swipe, were carried into the middle of the board as the zoom moved it under them. Only where scroll
+   bars lie over the board: one that takes up room would make the board jump as it came and went. */
+let nbHoldT = 0;
+function nbZoomHold(sc){
+  if (sc.classList.contains("zooming") || sc.offsetWidth - sc.clientWidth - 2 * sc.clientLeft < 1) sc.classList.add("zooming");
+  clearTimeout(nbHoldT);
+  nbHoldT = setTimeout(function end(){ if (nbPinch || nbGest) { nbHoldT = setTimeout(end, 200); return; } document.querySelectorAll(".nb-scroll.zooming").forEach(x => x.classList.remove("zooming")); }, 200);
+}
 // Zoom to z, keeping the point under (cx, cy) on the screen where it is
 function nbZoomTo(z, cx, cy){
   const sc = $("#nbScroll"); if (!sc) return;
   z = Math.round(Math.min(NBZ_MAX, Math.max(NBZ_MIN, z)) * 100) / 100;
   if (Math.abs(z - NBZ) < 0.001) return;
   const r = sc.getBoundingClientRect(), px = (cx == null ? r.left + sc.clientWidth / 2 : cx) - r.left, py = (cy == null ? r.top + sc.clientHeight / 2 : cy) - r.top;
+  nbZoomHold(sc);
   const bx = (sc.scrollLeft + px) / NBZ, by = (sc.scrollTop + py) / NBZ;
   NBZ = z; try { localStorage.setItem(NBZ_KEY, String(z)); } catch (e) {}
   nbZoomApply();
@@ -22168,7 +22179,7 @@ function nbFocusNote(id){
   const fit = Math.min(sc0.clientWidth * 0.55 / el0.offsetWidth, sc0.clientHeight * 0.55 / el0.offsetHeight);
   const z1 = Math.round(Math.min(NBZ_MAX, Math.max(NBZ, nbHome(), Math.min(fit, 1.5))) * 100) / 100, z0 = NBZ;
   const cx0 = (sc0.scrollLeft + sc0.clientWidth / 2) / z0, cy0 = (sc0.scrollTop + sc0.clientHeight / 2) / z0;
-  const place = (z, cx, cy) => { const {sc} = q(); if (!sc) return false; NBZ = z; nbZoomApply(); sc.scrollLeft = cx * z - sc.clientWidth / 2; sc.scrollTop = cy * z - sc.clientHeight / 2; return true; };
+  const place = (z, cx, cy) => { const {sc} = q(); if (!sc) return false; nbZoomHold(sc); NBZ = z; nbZoomApply(); sc.scrollLeft = cx * z - sc.clientWidth / 2; sc.scrollTop = cy * z - sc.clientHeight / 2; return true; };
   const done = () => {
     if (!place(z1, nx, ny)) return;
     try { localStorage.setItem(NBZ_KEY, String(z1)); } catch (e) {}
@@ -22210,7 +22221,7 @@ const nbTouchMid = t => ({x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY
 document.addEventListener("touchstart", e => {
   if (ui.tab !== "notes" || e.touches.length !== 2 || !e.target.closest || !e.target.closest("#nbScroll") || (drag && drag.started) || (typeof sDrag !== "undefined" && sDrag)) return;
   const m = nbTouchMid(e.touches); if (m.d < 10) return;
-  nbPinch = {z: NBZ, d: m.d}; nbHoldCancel();
+  nbPinch = {z: NBZ, d: m.d}; nbHoldCancel(); nbZoomHold($("#nbScroll"));
   e.preventDefault();
 }, {passive: false});
 document.addEventListener("touchmove", e => {
