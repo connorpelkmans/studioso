@@ -72,7 +72,7 @@
 @media (max-width:639px){.plan .fh-ctl > .hours-ctl.hours-ctl{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;row-gap:0}}
 .plan .fh-ctl .hours-ctl > .cush-pill{grid-column:1;grid-row:1 / span 2;justify-self:start;margin:0}
 .plan .fh-ctl .hours-ctl > .hc-row{grid-column:2;grid-row:1}
-.plan .fh-ctl .hours-ctl.hours-ctl > .mini{grid-column:2;grid-row:2;justify-self:center;margin:-2px 0 0!important;font-size:.7rem;line-height:1.2}
+.plan .fh-ctl .hours-ctl.hours-ctl > .mini{grid-column:2;grid-row:2;justify-self:center;margin:-2px 0 0!important;font-size:.64rem;line-height:1.2}
 .plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm{height:32px;min-height:0;position:relative}
 .plan .fh-ctl .hours-ctl .hc-row > .icon-btn.sm::after{content:"";position:absolute;inset:-6px 0}
 .plan .fh-ctl .hours-ctl .hc-row > b.hc-ring{width:32px;height:32px;min-width:32px!important}
