@@ -12,7 +12,7 @@
 /* ---------- "+7 credits so far" while studying ---------- */
 .scr-live{display:inline-flex;align-items:center;gap:5px;padding:3px 10px 3px 4px;border-radius:999px;border:1px solid color-mix(in srgb,#E2A82A 50%,var(--line));background:color-mix(in srgb,#F6C34A 16%,var(--surface));color:var(--ink);font:600 .82rem/1.2 var(--body,inherit);white-space:nowrap}
 .scr-live b{font:800 .95rem var(--display);color:#8A5A00;font-variant-numeric:tabular-nums}
-.scr-live-t{opacity:.85}
+.scr-live-t{font:600 .95rem var(--display);opacity:.85}   /* the same size as the number */
 .scr-live-n{color:var(--muted);font-size:.76rem;padding-left:6px;border-left:1px solid color-mix(in srgb,#E2A82A 40%,transparent)}
 .scr-live.bump b{animation:scr-bump .45s cubic-bezier(.2,1.8,.4,1)}
 :root[data-theme="dark"] .scr-live b{color:#FFD36B}
@@ -273,11 +273,9 @@
 .scr-rw:not(.scr-wh) .scr-acts{gap:10px}
 .scr-rw:not(.scr-wh) .scr-acts .scr-go{min-width:0;flex:1.4}
 .btn.scr-ward{flex:1;min-height:48px;font-size:1.05rem;font-weight:700}
-/* the credits pills' words and number sit a touch lower, so they look centred beside the coin (the display font's figures ride high) */
-:is(.scr-live,.scr-pill) > .scr-live-t:not(_),:is(.scr-live,.scr-pill) > .scr-live-n:not(_),:is(.scr-live,.scr-pill) > span:not([class]){position:relative;top:.08em}
-/* the number and the coin a touch higher than the word, so the three look level */
-:is(.scr-live,.scr-pill) > b{position:relative;top:-.02em}
-:is(.scr-live,.scr-pill) > img{position:relative;top:0}
+/* the credits pills: the number and the word stand on one line, centred beside the coin (tests/credit-pill-level.e2e.js) */
+:is(.scr-live,.scr-pill) > :is(b,span):not(_){position:relative;top:0;line-height:20px}
+.scr-live > .scr-live-n:not(_){top:.08em}   /* (smaller than the rest: lowered to the same line) */
 /* Exam readiness on a reward screen: before → after, the new part of the bar filling in green with one soft shine */
 .scr-ready{display:grid;gap:10px;text-align:start;padding:12px 14px;border-radius:16px;background:color-mix(in srgb,#1F9D6B 8%,var(--surface));border:1px solid color-mix(in srgb,#1F9D6B 30%,var(--line))}
 .scr-ready-h{display:flex;align-items:center;gap:6px;font:800 .72rem var(--display);letter-spacing:.08em;text-transform:uppercase;color:color-mix(in srgb,#1F9D6B 80%,var(--ink))}

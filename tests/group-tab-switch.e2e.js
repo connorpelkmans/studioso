@@ -71,7 +71,7 @@ async function run(browser, label, ctxOpts, kind){
   const folded = await page.evaluate(() => !!document.querySelector("#grpHead .row-actions > .ra-more"));
   await page.evaluate(() => { window.__DB.group_members.push({group_id: "g1", user_id: "u9", role: "member", display_name: "Lee", joined_at: new Date().toISOString()}); window.__fire("group_members"); });
   await page.waitForTimeout(900);
-  ok(await page.evaluate(() => /4 Members/.test(document.getElementById("grpHead").textContent)), `${label}: a new member still updates the header`);
+  ok(await page.evaluate(() => document.querySelectorAll("#grpHead .grp-avs > *").length === 4), `${label}: a new member still updates the header`);
   ok(await page.evaluate(() => !!document.querySelector("#grpHead .row-actions > .ra-more")) === folded, `${label}: the redrawn header's buttons fold into More as before (${folded})`);
   ok(!errs.length, `${label}: no page errors (${errs})`);
   await ctx.close();
