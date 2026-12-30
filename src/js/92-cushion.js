@@ -94,7 +94,7 @@ const cur = () => { try { const F = computeFocus(); return F && F.cushion; } cat
 // Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
 const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
-  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" ? "" : ` data-brief="${esc(tr("cush.rowShort", "{time} short", {time: fm(Math.min(c.mins, -5))}))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 // Next to each Time Today control on the page (the plan's header, the bar above it, the Planned Today tile)
 hook("render", tab => {
@@ -103,6 +103,7 @@ hook("render", tab => {
   const c = cur(); if (!c || c.state === "none" || c.offToday) { if (ddOpen) ddClose(); return; }
   const html = pillHtml(c);
   document.querySelectorAll(".bv-hours > .hours-ctl").forEach(h => h.insertAdjacentHTML("beforebegin", html));
+  boardRowFit();   // (measured with the pill in)
   // on a phone it goes in the Time Today row, beside the time
   document.querySelectorAll(".plan .fh-ctl > .hours-ctl").forEach(h => {
     const lb = h.querySelector(".mini"); if (!lb) return;

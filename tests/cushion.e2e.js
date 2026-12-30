@@ -202,6 +202,19 @@ const data = (tasks, settings) => JSON.stringify({v: 2, updated: 1, courses: [{i
         await ctx.close();
       }
     }
+    // an iPad: its bigger − and + made Time Today taller than the pill beside it
+    for (const [w, h] of [[1032, 1376], [820, 1180], [744, 1133], [1376, 1032]]) {
+      const ctx = await browser.newContext({serviceWorkers: "block", viewport: {width: w, height: h}, isMobile: true, hasTouch: true});
+      await ctx.addInitScript(require("./consent-ok")); await ctx.routeWebSocket(/supabase\.co/, ws => ws.close()); await ctx.route(/supabase\.co/, r => r.abort());
+      await ctx.addInitScript(v => { localStorage.setItem("sb:onboarded", "1"); localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem("studioso:sb", '"local"'); localStorage.setItem("studyboard:tour", "done"); localStorage.setItem("coursework:v2", v); window.__SB_TEST = true; }, data([T("a", "Essay", D(1), {hours: 15})]));
+      const page = await ctx.newPage(); await page.clock.setFixedTime(NOW); await page.goto(base);
+      await page.waitForSelector(".bv-hours > .cush-pill", {timeout: 40000}); await page.waitForTimeout(700);
+      const b = await page.evaluate(() => [".cush-pill", ".hours-ctl"].map(q => { const r = document.querySelector(".bv-hours > " + q).getBoundingClientRect(); return [r.top, r.height]; }));
+      ok(Math.abs(b[0][0] - b[1][0]) < 0.6 && Math.abs(b[0][1] - b[1][1]) < 0.6, `iPad ${w}x${h}: the pill and Time Today are the same height, side by side: ` + JSON.stringify(b));
+      const g = await page.evaluate(() => { const t = document.querySelector(".bview-row > .pg-tabs").getBoundingClientRect(), c = document.querySelector(".bv-hours").getBoundingClientRect(), p = document.querySelector(".bv-hours > .cush-pill"); return {gap: c.left - t.right, off: Math.abs(c.bottom - t.bottom), lower: t.height - c.height, cut: p.scrollWidth - p.clientWidth}; });
+      ok(g.gap >= 11.9 && g.off < 1 && g.lower >= 8 && g.cut <= 0, `iPad ${w}x${h}: both fit on the line of Today's Plan and Task Board, lower than them, bottoms level: ` + JSON.stringify(g));
+      await ctx.close();
+    }
   } finally { await browser.close(); server.close(); }
   console.log(`\ncushion.e2e: ${n} checks passed`);
 })().catch(e => { console.error(e); process.exit(1); });

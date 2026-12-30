@@ -3170,7 +3170,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function view(){
     const me = info(), tab = T.tab === "wardrobe" && me ? "wardrobe" : "chat";
     const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
-    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-menubtn" data-act="cpt-side" aria-label="Chats" aria-controls="cptSide" aria-expanded="${!!T.side}" title="Chats">${H_MENU}</button><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
+    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-menubtn" data-act="cpt-side" aria-label="Chats" aria-controls="cptSide" aria-expanded="${!!T.side}" title="Chats">${H_MENU}</button><span class="sb-beta cpt3-beta" title="Beta: the companion chat is still being improved">Beta</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
         <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
@@ -3425,7 +3425,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-side-clear{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:.88rem;font-weight:600;text-align:left;cursor:pointer}
 .cpt-side-clear svg{flex:none;width:18px;height:18px}
 @media (hover:hover){.cpt-side-clear:hover{background:color-mix(in srgb,var(--late,#C62828) 8%,transparent);color:var(--late,#C62828)}}
-/* the chats button in the colour band, round, where Work in Progress shows on a computer */
+/* the chats button in the colour band, round, where the Beta tag shows on a computer */
 .cpt3-band .btn.cpt-menubtn{flex:none;width:38px;min-width:38px;height:38px;padding:0!important;display:grid;place-items:center;border-radius:50%;margin-right:auto}
 .cpt3-band .btn.cpt-menubtn svg{display:block}
 @media (min-width:980px){
@@ -3436,7 +3436,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 }
 @media (max-width:979px){
   .cpt-main{display:contents}
-  .cpt3-wip{display:none!important}
+  .cpt3-beta{display:none!important}
   .cpt-side{position:fixed;top:0;left:0;bottom:0;z-index:1000;width:min(84vw,330px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);border-radius:0 22px 22px 0;background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-right:1px solid var(--line);box-shadow:16px 0 48px rgba(0,0,0,.22);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
   .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
   .cpt-side-in{flex:1 1 auto}

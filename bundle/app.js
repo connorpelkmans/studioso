@@ -21810,13 +21810,19 @@ function rowTight(r, over, always){
   for (const [b] of all.sort((x, y) => x[1][1] - y[1][1])) { b.classList.add("pgb-ic"); if (!over()) return true; }
   wide(); return false;
 }
-// Today's Plan and Task Board: the same for what's beside their tabs (Time Today; the course filter and Group By)
+// Today's Plan and Task Board: the same for what's beside their tabs (Time Today; the course filter and Group By). Time Today and the
+// pill beside it first get narrower (bv-tight), then the pill leaves out its day (bv-brief); only then do they take their own line
+// (checked again whenever the line or either side of it changes size: the page settling to its width, the pill's words, the app's own font arriving, larger text)
+const boardRowRO = window.ResizeObserver ? Object.assign(new ResizeObserver(() => boardRowFit()), {seen: new WeakSet()}) : null;
 function boardRowFit(){
   const row = document.querySelector("#view > .bview-row"), t = row && row.querySelector(":scope > .pg-tabs"), c = row && row.querySelector(":scope > .bv-hours, :scope > .board-ctl");
   if (!t || !c) return;
-  row.classList.remove("pg-below");
-  const cr = c.getBoundingClientRect();
-  if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
+  if (boardRowRO && !boardRowRO.seen.has(c)) { boardRowRO.disconnect(); boardRowRO.seen = new WeakSet([c]); [row, t, c].forEach(x => boardRowRO.observe(x)); }
+  row.classList.remove("pg-below"); c.classList.remove("bv-tight", "bv-brief");
+  const over = () => { const cr = c.getBoundingClientRect(); return cr.width > 0 && t.getBoundingClientRect().right + 12 > cr.left; };
+  if (!over()) return;
+  if (c.matches(".bv-hours")) for (const k of ["bv-tight", "bv-brief"]) { c.classList.add(k); if (!over()) return; }
+  c.classList.remove("bv-tight", "bv-brief"); row.classList.add("pg-below");
 }
 // Phones: Grades' and Courses' buttons share one line under the tabs (Coach, Term Recap, Print, Options). Where they're wider than the
 // screen they get their short names, then icons, the same way, so none runs off the edge. Grades' Print and Options are always icons
@@ -58676,7 +58682,7 @@ const cur = () => { try { const F = computeFocus(); return F && F.cushion; } cat
 // Whether the pill shows a shortage right now: Heads Up then leaves it to the pill
 const short = F => { const c = F && F.cushion; return !!(c && !c.offToday && (c.state === "tight" || c.state === "short")); };
 function pillHtml(c){
-  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
+  return `<button type="button" class="cush-pill cush-${c.state}" data-act="cush-dd" aria-expanded="false" aria-controls="cushDd" aria-label="${esc(tr("cush.aria", "Time cushion: {what}. Show details", {what: pillText(c)}))}"><i class="cush-dot" aria-hidden="true"></i><span${c.state === "spare" ? "" : ` data-brief="${esc(tr("cush.rowShort", "{time} short", {time: fm(Math.min(c.mins, -5))}))}"`}>${esc(pillText(c))}</span><svg class="cush-ar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>`;
 }
 // Next to each Time Today control on the page (the plan's header, the bar above it, the Planned Today tile)
 hook("render", tab => {
@@ -58685,6 +58691,7 @@ hook("render", tab => {
   const c = cur(); if (!c || c.state === "none" || c.offToday) { if (ddOpen) ddClose(); return; }
   const html = pillHtml(c);
   document.querySelectorAll(".bv-hours > .hours-ctl").forEach(h => h.insertAdjacentHTML("beforebegin", html));
+  boardRowFit();   // (measured with the pill in)
   // on a phone it goes in the Time Today row, beside the time
   document.querySelectorAll(".plan .fh-ctl > .hours-ctl").forEach(h => {
     const lb = h.querySelector(".mini"); if (!lb) return;
@@ -87893,7 +87900,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
   function view(){
     const me = info(), tab = T.tab === "wardrobe" && me ? "wardrobe" : "chat";
     const wc = (SBCOMP.wearColor && SBCOMP.wearColor()) || "#E5604D";
-    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-menubtn" data-act="cpt-side" aria-label="Chats" aria-controls="cptSide" aria-expanded="${!!T.side}" title="Chats">${H_MENU}</button><span class="cpt3-wip" title="The companion chat is still being improved">Work in Progress</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
+    const head = me ? `<div class="cpt-head cpt3" style="--c:var(--accent-band,var(--accent))" data-wear="${esc(wc)}"><div class="cpt3-band"><div class="cpt3-acts"><button type="button" class="btn cpt-menubtn" data-act="cpt-side" aria-label="Chats" aria-controls="cptSide" aria-expanded="${!!T.side}" title="Chats">${H_MENU}</button><span class="sb-beta cpt3-beta" title="Beta: the companion chat is still being improved">Beta</span><button type="button" class="btn cpt-dress" data-act="comp-change">Change</button></div></div>
         <div class="cpt3-mini sm-skip" aria-hidden="true">${AI_ICON}<b>${esc(me.name)}</b></div>
         <div class="cpt3-ring">${SBCOMP.tab.faceHtml(104)}</div>
         <div class="cpt-id"><h2>${esc(me.name)}</h2>${me.bio ? `<p class="cpt-bio">${esc(me.bio)}</p>` : ""}</div>`
@@ -88148,7 +88155,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 .cpt-side-clear{display:flex;align-items:center;gap:12px;width:100%;min-height:40px;padding:6px 10px;border:0;border-radius:12px;background:none;color:var(--muted);font-size:.88rem;font-weight:600;text-align:left;cursor:pointer}
 .cpt-side-clear svg{flex:none;width:18px;height:18px}
 @media (hover:hover){.cpt-side-clear:hover{background:color-mix(in srgb,var(--late,#C62828) 8%,transparent);color:var(--late,#C62828)}}
-/* the chats button in the colour band, round, where Work in Progress shows on a computer */
+/* the chats button in the colour band, round, where the Beta tag shows on a computer */
 .cpt3-band .btn.cpt-menubtn{flex:none;width:38px;min-width:38px;height:38px;padding:0!important;display:grid;place-items:center;border-radius:50%;margin-right:auto}
 .cpt3-band .btn.cpt-menubtn svg{display:block}
 @media (min-width:980px){
@@ -88159,7 +88166,7 @@ You can also DO things in Studyboard, but only when the student asks or what the
 }
 @media (max-width:979px){
   .cpt-main{display:contents}
-  .cpt3-wip{display:none!important}
+  .cpt3-beta{display:none!important}
   .cpt-side{position:fixed;top:0;left:0;bottom:0;z-index:1000;width:min(84vw,330px);display:flex;flex-direction:column;padding:calc(env(safe-area-inset-top,0px) + 14px) 12px calc(env(safe-area-inset-bottom,0px) + 12px);border-radius:0 22px 22px 0;background:linear-gradient(var(--surface),var(--surface)),var(--paper,var(--bg,#fff));background-color:var(--bg,#fff);border-right:1px solid var(--line);box-shadow:16px 0 48px rgba(0,0,0,.22);transform:translateX(-105%);visibility:hidden;transition:transform .3s cubic-bezier(.32,.72,0,1),visibility 0s linear .3s}
   .cpt-side.open{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.32,.72,0,1)}
   .cpt-side-in{flex:1 1 auto}

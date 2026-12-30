@@ -1465,13 +1465,19 @@ function rowTight(r, over, always){
   for (const [b] of all.sort((x, y) => x[1][1] - y[1][1])) { b.classList.add("pgb-ic"); if (!over()) return true; }
   wide(); return false;
 }
-// Today's Plan and Task Board: the same for what's beside their tabs (Time Today; the course filter and Group By)
+// Today's Plan and Task Board: the same for what's beside their tabs (Time Today; the course filter and Group By). Time Today and the
+// pill beside it first get narrower (bv-tight), then the pill leaves out its day (bv-brief); only then do they take their own line
+// (checked again whenever the line or either side of it changes size: the page settling to its width, the pill's words, the app's own font arriving, larger text)
+const boardRowRO = window.ResizeObserver ? Object.assign(new ResizeObserver(() => boardRowFit()), {seen: new WeakSet()}) : null;
 function boardRowFit(){
   const row = document.querySelector("#view > .bview-row"), t = row && row.querySelector(":scope > .pg-tabs"), c = row && row.querySelector(":scope > .bv-hours, :scope > .board-ctl");
   if (!t || !c) return;
-  row.classList.remove("pg-below");
-  const cr = c.getBoundingClientRect();
-  if (cr.width && t.getBoundingClientRect().right + 12 > cr.left) row.classList.add("pg-below");
+  if (boardRowRO && !boardRowRO.seen.has(c)) { boardRowRO.disconnect(); boardRowRO.seen = new WeakSet([c]); [row, t, c].forEach(x => boardRowRO.observe(x)); }
+  row.classList.remove("pg-below"); c.classList.remove("bv-tight", "bv-brief");
+  const over = () => { const cr = c.getBoundingClientRect(); return cr.width > 0 && t.getBoundingClientRect().right + 12 > cr.left; };
+  if (!over()) return;
+  if (c.matches(".bv-hours")) for (const k of ["bv-tight", "bv-brief"]) { c.classList.add(k); if (!over()) return; }
+  c.classList.remove("bv-tight", "bv-brief"); row.classList.add("pg-below");
 }
 // Phones: Grades' and Courses' buttons share one line under the tabs (Coach, Term Recap, Print, Options). Where they're wider than the
 // screen they get their short names, then icons, the same way, so none runs off the edge. Grades' Print and Options are always icons
