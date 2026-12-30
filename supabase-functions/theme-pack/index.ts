@@ -10,7 +10,7 @@
 //     computeTier, a copy of entitlement-token's (tools/test-functions.mjs checks the two agree)            -> kind "full"
 //   - a theme bought with Studyboard Credits (studyboard_owned_items kind 'skin'), or a Founder's own picked theme -> "full"
 //   - the style grace: Pro ended in the last 3 hours (the app keeps Pro themes for the rest of that session) -> "grace"
-//   - a holiday theme on the holiday and the day before it, for everyone, guests too (HOLIDAYS below, the app's
+//   - a holiday theme on the holiday and the day before it (or a longer one's first two days), for everyone, guests too (HOLIDAYS below, the app's
 //     src/js/01-holiday-themes.js): by the caller's own date, so for as long as it's one of those days anywhere   -> "holiday"
 //   - a 5-minute preview of a Pro collection, counted here: 3 ever for an account (studyboard_run_who: the same person under any
 //     of their accounts), 3 a month for a guest device on one network                                            -> "preview"
@@ -61,11 +61,14 @@ function isHoliday(id: string, date: string): boolean {
   if (id === "easter") return easterDay(y) === md;
   return id === "thanksgiving" && (nthDay(y, 10, 1, 2) === md || nthDay(y, 11, 4, 4) === md);
 }
-// Until when (seconds) a holiday theme is free, or 0: from the day before it starts in the first time zone (UTC+14) until the
-// holiday is over in the last one (UTC-12)
+// Holidays that last for days and begin on their date: free on the first two days, not the day before
+const FIRST2 = ["lunarnewyear", "ramadan", "hanukkah"];
+// Until when (seconds) a holiday theme is free, or 0: from when its first free day starts in the first time zone (UTC+14) until its
+// last one is over in the last one (UTC-12)
 export function holidayUntil(id: string, nowS: number): number {
-  const first = Math.floor((nowS - 12 * 3600) / DAY), last = Math.floor((nowS + 14 * 3600) / DAY) + 1;
-  for (let d = last; d >= first; d--) if (isHoliday(id, new Date(d * DAY * 1000).toISOString().slice(0, 10))) return (d + 1) * DAY + 12 * 3600;
+  const first = Math.floor((nowS - 12 * 3600) / DAY), today = Math.floor((nowS + 14 * 3600) / DAY), two = FIRST2.includes(id) ? 1 : 0;
+  // h: the holiday's date; its free days are h - 1 and h, or h and h + 1
+  for (let h = today + 1 - two; h >= first - two; h--) if (isHoliday(id, new Date(h * DAY * 1000).toISOString().slice(0, 10))) return (h + two + 1) * DAY + 12 * 3600;
   return 0;
 }
 const BUCKET = "theme-packs";

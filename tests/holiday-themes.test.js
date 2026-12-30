@@ -14,8 +14,10 @@ ok(days("xmas", 2027) === "12-24 12-25" && days("halloween", 2027) === "10-30 10
 ok(days("newyear", 2027) === "01-01 12-31", "New Year's Eve: Dec 31 and Jan 1");
 ok(days("easter", 2027) === "03-27 03-28" && days("easter", 2026) === "04-04 04-05", "Easter moves");
 ok(days("thanksgiving", 2027, "US") === "11-24 11-25" && days("thanksgiving", 2027, "CA") === "10-10 10-11", "Thanksgiving by country");
-ok(days("lunarnewyear", 2027) === "02-05 02-06" && days("hanukkah", 2027) === "12-24 12-25", "holidays by the moon; Hanukkah from its first evening");
+ok(days("lunarnewyear", 2027) === "02-06 02-07" && days("ramadan", 2027) === "02-08 02-09" && days("hanukkah", 2027) === "12-25 12-26", "holidays that last for days: the first two, not the day before");
+ok(days("holi", 2027) === "03-21 03-22" && days("diwali", 2027) === "10-28 10-29" && days("midautumn", 2027) === "09-14 09-15" && days("diadelosmuertos", 2027) === "11-01 11-02", "the others: the main day and the one before");
 ok(H.label("newyear") === "Free Through Jan 1" && H.label("xmas") === "", "the shop's label");
+ok(H.IDS.filter(H.quiet).sort().join(" ") === "diwali hanukkah holi lunarnewyear midautumn ramadan", "which holidays get the small popup");
 const holiday = [...H.IDS].sort().join(); ok(holiday === [...srv.ids].sort().join(), "the app and the server have the same holidays");
 const shop = ["src/js/01-style-shop.js"].concat(fs.readdirSync(path.join(root, "src/js")).filter(f => /^20-scenes-maj/.test(f)).map(f => "src/js/" + f)).map(read).join("\n");
 const inShop = [...new Set([...shop.matchAll(/\{id: "(\w+)", name: "[^"]+",(?: tier: "pro",)? group: "holiday"/g)].map(m => m[1]).concat("xmas"))];

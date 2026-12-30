@@ -13194,7 +13194,9 @@ const STICKER_PACKS = [
 /* Holiday themes are free for everyone, with or without an account, on the holiday and the day before it (the student's own date).
    The theme comes with its whole collection, as in a 5-minute preview. The server hands its pack out by the same dates
    (supabase-functions/theme-pack/index.ts keeps a copy: tests/holiday-themes.test.js checks the two agree).
-   A holiday that lasts longer counts from its first day (Ramadan, Hanukkah). New Year's Eve is free on Dec 31 and Jan 1. */
+   A holiday that lasts for days and begins on its date (FIRST2: Lunar New Year, Ramadan, Hanukkah) is free on its first two days
+   instead. (Holi, Diwali and Día de los Muertos are dated by their main day, and the day before is part of them.) New Year's Eve is
+   free on Dec 31 and Jan 1. */
 // The moving holidays, by year: Lunar New Year, Ramadan's first day, Eid al-Fitr, Holi, Mid-Autumn, Diwali and Hanukkah's first day.
 // Add years here and in the server's copy before 2031 (a year that isn't here has no free days for these)
 const HOLIDAY_MOVING = {
@@ -13209,6 +13211,9 @@ const HOLIDAY_MOVING = {
 const HOLIDAY_THEMES = (() => {
   const FIXED = {newyear: "01-01", valentines: "02-14", stpatricks: "03-17", july4: "07-04", halloween: "10-31", diadelosmuertos: "11-02", xmas: "12-25"};
   const MOVES = {lunarnewyear: "lunar", ramadan: "ramadan", holi: "holi", midautumn: "midautumn", diwali: "diwali", hanukkah: "hanukkah"};
+  const FIRST2 = ["lunarnewyear", "ramadan", "hanukkah"];
+  // less widely kept in North America and Europe: said with a small popup, not the big one (98-holiday-popups.js)
+  const QUIET = ["lunarnewyear", "ramadan", "holi", "midautumn", "diwali", "hanukkah"];
   const p2 = n => String(n).padStart(2, "0");
   const plus = (iso, n) => new Date(Date.parse(iso + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
   const nth = (y, mo, wd, n) => p2(mo) + "-" + p2(1 + (wd - new Date(Date.UTC(y, mo - 1, 1)).getUTCDay() + 7) % 7 + (n - 1) * 7);
@@ -13218,17 +13223,18 @@ const HOLIDAY_THEMES = (() => {
   const dayOf = (id, y, cc) => FIXED[id] || (MOVES[id] ? HOLIDAY_MOVING[MOVES[id]][y] || "" : id === "easter" ? easter(y) : id === "thanksgiving" ? (cc === "CA" ? nth(y, 10, 1, 2) : nth(y, 11, 4, 4)) : "");
   const isDay = (id, iso, cc) => dayOf(id, +iso.slice(0, 4), cc) === iso.slice(5);
   const IDS = Object.keys(FIXED).concat(Object.keys(MOVES), "easter", "thanksgiving");
-  // the themes free on a date, each with its last free day (the holiday itself)
-  const on = (iso, cc) => { const out = {}, next = plus(iso, 1); IDS.forEach(id => { if (isDay(id, iso, cc)) out[id] = iso; else if (isDay(id, next, cc)) out[id] = next; }); return out; };
+  // the themes free on a date, each with its last free day (the holiday itself, or its second day)
+  const on = (iso, cc) => { const out = {}, next = plus(iso, 1), prev = plus(iso, -1); IDS.forEach(id => { const two = FIRST2.includes(id);
+    if (isDay(id, iso, cc)) out[id] = two ? next : iso; else if (!two && isDay(id, next, cc)) out[id] = next; else if (two && isDay(id, prev, cc)) out[id] = iso; }); return out; };
   // browser tests see them only when they ask, for the date they ask for, whatever today is
   const today = () => { try { if (window.__SB_TEST || navigator.webdriver) return localStorage.getItem("studyboard:holiday-test") || ""; } catch (e) {} return todayISO(); };
   const country = () => { try { return window.SBSCHOOL && SBSCHOOL.country ? SBSCHOOL.country() : ""; } catch (e) { return ""; } };
   let key = null, cur = {};
   const open = () => { const t = today(), cc = country(), k = t + cc; if (k !== key) { key = k; cur = t ? on(t, cc) : {}; } return cur; };
   const label = id => { const last = open()[id]; if (!last) return ""; return last === today() ? "Free Today" : "Free Through " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+last.slice(5, 7) - 1] + " " + +last.slice(8); };
-  // the next holiday within a week (0 on the day itself): the Style Shop features its Collection. `show` leaves out themes that aren't in the app
-  const soon = show => { const t = today(), cc = country(); if (t) for (let n = 0; n <= 7; n++) { const d = plus(t, n), id = IDS.find(x => isDay(x, d, cc) && (!show || show(x))); if (id) return id; } return ""; };
-  return {IDS, on, open, soon, last: id => open()[id] || "", lastDay: id => open()[id] === today(), ids: () => Object.keys(open()), has: id => !!open()[id], label};
+  // the next holiday within a week (or on now: the day itself, or its second free day): the Style Shop features its Collection. `show` leaves out themes that aren't in the app
+  const soon = show => { const t = today(), cc = country(); if (t) for (let n = 0; n <= 7; n++) { const d = plus(t, n), id = IDS.find(x => (isDay(x, d, cc) || (!n && open()[x] === t)) && (!show || show(x))); if (id) return id; } return ""; };
+  return {IDS, on, open, soon, quiet: id => QUIET.includes(id), last: id => open()[id] || "", lastDay: id => open()[id] === today(), ids: () => Object.keys(open()), has: id => !!open()[id], label};
 })();
 /* ===== module: 01-style-shop.js: the app's core, the Style Shop, completion animations, theme kits ===== */
 /* Style Shop: themes, flashcard styles, note shapes, pins, stickers */
@@ -80159,7 +80165,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
 
 /* ===== module: 98-holiday-popups.js ===== */
 /* A holiday theme's free days (01-holiday-themes.js), said twice, in that holiday's own colors, scene and stickers:
-   - when they begin (or the next time the app is opened): a popup that it's free, with Use It Free. Once for each holiday and account
+   - when they begin (or the next time the app is opened): a popup that it's free, with Use It Free (a small one at the
+     bottom for HOLIDAY_THEMES.quiet holidays). Once for each holiday and account
    - when they're over, for whoever was wearing it: a small one at the bottom, with Get Pro and Not Now
    Neither is for someone who has the theme anyway (Pro, the free weeks, bought). Both wait for a calm moment. */
 (() => {
@@ -80191,6 +80198,17 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     document.body.appendChild(el); try { if (el.showPopover) el.showPopover(); } catch (e) {}
     return el;
   }
+  const mark = id => set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})});
+  const wear = id => { if (HOLIDAY_THEMES.has(id)) { saveStyle({skin: id}); try { applySkin(); render(); } catch (e) { console.warn(e); } } };
+  const small = (id, cls, title, text, acts) => { const o = make("hp-small " + cls, `<div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${pic(id)})">${stickers(id, 2)}</div>
+      <div class="hp-t"><b>${title}</b><p>${text}</p><div class="hp-acts">${acts}</div></div></div>`);
+    o.setAttribute("role", "region"); o.setAttribute("aria-label", "Holiday theme"); o.querySelector(".hp-t").setAttribute("role", "status"); return o; };
+  function beginSmall(id){
+    const last = HOLIDAY_THEMES.lastDay(id), o = small(id, "hp-begin", esc(HI[id] || "Happy Holidays!"), `The ${esc(skinOf(id).name)} theme is free ${last ? "today" : "today and tomorrow"}, with its companions and stickers.`,
+      `<button type="button" class="btn primary" data-hp="use">Use It Free</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
+    o.dataset.id = id;
+    o.addEventListener("click", e => { const b = e.target.closest("[data-hp]"); if (!b || el !== o) return; mark(id); later = id; gone(); if (b.dataset.hp === "use") wear(id); });
+  }
   function begin(id, src){
     const s = skinOf(id), last = HOLIDAY_THEMES.lastDay(id), back = document.activeElement;
     const o = make("hp-start", `<div class="hp-dim"></div><div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${src || pic(id)})">${stickers(id, 5)}</div>
@@ -80198,12 +80216,12 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       <p>${last ? "Wear it all day today" : "Wear it today and tomorrow"}, on us. Its companions, stickers, pins and flashcard style come with it.</p></div>
       <div class="hp-acts"><button type="button" class="btn" data-hp="no">Not Now</button><button type="button" class="btn primary" data-hp="use">Use It Free</button></div></div>`);
     o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "hpT");
-    set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})});
+    mark(id);
     try { sbHaptic("success"); } catch (e) {}
     const close = use => {
       if (el !== o) return; gone();
       try { if (back && back.isConnected && back.focus) back.focus({preventScroll: true}); } catch (e) {}
-      if (use && HOLIDAY_THEMES.has(id)) { saveStyle({skin: id}); try { applySkin(); render(); } catch (e) { console.warn(e); } }
+      if (use) wear(id);
       later = id;
     };
     setTimeout(() => { const b = o.querySelector('[data-hp="use"]'); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 60);
@@ -80215,10 +80233,8 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   }
   function over(id){
     const s = skinOf(id), n = others();
-    const o = make("hp-end", `<div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${pic(id)})">${stickers(id, 2)}</div>
-      <div class="hp-t"><b>Your free ${esc(s.name)} theme has ended</b><p>Get Pro to keep wearing it, along with ${n > 1 ? `${n} other` : "all the other"} animated themes.</p>
-      <div class="hp-acts"><button type="button" class="btn te-pro-btn" data-hp="pro">Get Pro</button><button type="button" class="btn" data-hp="no">Not Now</button></div></div></div>`);
-    o.setAttribute("role", "region"); o.setAttribute("aria-label", "Holiday theme"); o.querySelector(".hp-t").setAttribute("role", "status");
+    const o = small(id, "hp-end", `Your free ${esc(s.name)} theme has ended`, `Get Pro to keep wearing it, along with ${n > 1 ? `${n} other` : "all the other"} animated themes.`,
+      `<button type="button" class="btn te-pro-btn" data-hp="pro">Get Pro</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
     o.addEventListener("click", e => {
       const b = e.target.closest("[data-hp]"); if (!b || el !== o) return;
       set({holidayOver: null}); gone(b.dataset.hp === "pro");
@@ -80228,14 +80244,15 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function check(){
     try {
       // (the small one doesn't stay over a sheet that opens; it's back once that closes)
-      if (el && el.classList.contains("hp-end") && document.querySelector("dialog[open]")) { gone(true); return; }
+      if (el && el.classList.contains("hp-small") && (document.querySelector("dialog[open]") || (el.dataset.id && !holOnly(el.dataset.id)))) { gone(true); return; }
       if (!calm()) return;
       const was = state.settings.holidayOver;
       if (was) { if (skinOf(was) && !owns("skin", was)) over(was); else set({holidayOver: null}); return; }
       const id = HOLIDAY_THEMES.ids().find(x => skinOf(x) && holOnly(x) && seen()[x] !== HOLIDAY_THEMES.last(x) && x !== later);
       // (one a visit: on a day two holidays share, the other's comes the next time the app is opened)
       if (!id || later) return;
-      if (styleCfg().skin === id) { set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})}); return; }
+      if (styleCfg().skin === id) { mark(id); return; }
+      if (HOLIDAY_THEMES.quiet(id)) { beginSmall(id); return; }
       // (its picture first, so the popup never opens on an empty box)
       later = id;   // (the large one, or the small one where that isn't there)
       const im = new Image(), big = pic(id).replace("scene/", "scene-big/"), go = src => { later = ""; if (calm() && holOnly(id)) begin(id, src); }; im.onload = () => go(big); im.onerror = () => go(""); im.src = big;

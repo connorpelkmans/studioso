@@ -1,6 +1,7 @@
 /* ===== module: 98-holiday-popups.js ===== */
 /* A holiday theme's free days (01-holiday-themes.js), said twice, in that holiday's own colors, scene and stickers:
-   - when they begin (or the next time the app is opened): a popup that it's free, with Use It Free. Once for each holiday and account
+   - when they begin (or the next time the app is opened): a popup that it's free, with Use It Free (a small one at the
+     bottom for HOLIDAY_THEMES.quiet holidays). Once for each holiday and account
    - when they're over, for whoever was wearing it: a small one at the bottom, with Get Pro and Not Now
    Neither is for someone who has the theme anyway (Pro, the free weeks, bought). Both wait for a calm moment. */
 (() => {
@@ -32,6 +33,17 @@
     document.body.appendChild(el); try { if (el.showPopover) el.showPopover(); } catch (e) {}
     return el;
   }
+  const mark = id => set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})});
+  const wear = id => { if (HOLIDAY_THEMES.has(id)) { saveStyle({skin: id}); try { applySkin(); render(); } catch (e) { console.warn(e); } } };
+  const small = (id, cls, title, text, acts) => { const o = make("hp-small " + cls, `<div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${pic(id)})">${stickers(id, 2)}</div>
+      <div class="hp-t"><b>${title}</b><p>${text}</p><div class="hp-acts">${acts}</div></div></div>`);
+    o.setAttribute("role", "region"); o.setAttribute("aria-label", "Holiday theme"); o.querySelector(".hp-t").setAttribute("role", "status"); return o; };
+  function beginSmall(id){
+    const last = HOLIDAY_THEMES.lastDay(id), o = small(id, "hp-begin", esc(HI[id] || "Happy Holidays!"), `The ${esc(skinOf(id).name)} theme is free ${last ? "today" : "today and tomorrow"}, with its companions and stickers.`,
+      `<button type="button" class="btn primary" data-hp="use">Use It Free</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
+    o.dataset.id = id;
+    o.addEventListener("click", e => { const b = e.target.closest("[data-hp]"); if (!b || el !== o) return; mark(id); later = id; gone(); if (b.dataset.hp === "use") wear(id); });
+  }
   function begin(id, src){
     const s = skinOf(id), last = HOLIDAY_THEMES.lastDay(id), back = document.activeElement;
     const o = make("hp-start", `<div class="hp-dim"></div><div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${src || pic(id)})">${stickers(id, 5)}</div>
@@ -39,12 +51,12 @@
       <p>${last ? "Wear it all day today" : "Wear it today and tomorrow"}, on us. Its companions, stickers, pins and flashcard style come with it.</p></div>
       <div class="hp-acts"><button type="button" class="btn" data-hp="no">Not Now</button><button type="button" class="btn primary" data-hp="use">Use It Free</button></div></div>`);
     o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "hpT");
-    set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})});
+    mark(id);
     try { sbHaptic("success"); } catch (e) {}
     const close = use => {
       if (el !== o) return; gone();
       try { if (back && back.isConnected && back.focus) back.focus({preventScroll: true}); } catch (e) {}
-      if (use && HOLIDAY_THEMES.has(id)) { saveStyle({skin: id}); try { applySkin(); render(); } catch (e) { console.warn(e); } }
+      if (use) wear(id);
       later = id;
     };
     setTimeout(() => { const b = o.querySelector('[data-hp="use"]'); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 60);
@@ -56,10 +68,8 @@
   }
   function over(id){
     const s = skinOf(id), n = others();
-    const o = make("hp-end", `<div class="hp-card" style="${esc(colors(id))}"><div class="hp-pic" aria-hidden="true" style="background-image:url(${pic(id)})">${stickers(id, 2)}</div>
-      <div class="hp-t"><b>Your free ${esc(s.name)} theme has ended</b><p>Get Pro to keep wearing it, along with ${n > 1 ? `${n} other` : "all the other"} animated themes.</p>
-      <div class="hp-acts"><button type="button" class="btn te-pro-btn" data-hp="pro">Get Pro</button><button type="button" class="btn" data-hp="no">Not Now</button></div></div></div>`);
-    o.setAttribute("role", "region"); o.setAttribute("aria-label", "Holiday theme"); o.querySelector(".hp-t").setAttribute("role", "status");
+    const o = small(id, "hp-end", `Your free ${esc(s.name)} theme has ended`, `Get Pro to keep wearing it, along with ${n > 1 ? `${n} other` : "all the other"} animated themes.`,
+      `<button type="button" class="btn te-pro-btn" data-hp="pro">Get Pro</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
     o.addEventListener("click", e => {
       const b = e.target.closest("[data-hp]"); if (!b || el !== o) return;
       set({holidayOver: null}); gone(b.dataset.hp === "pro");
@@ -69,14 +79,15 @@
   function check(){
     try {
       // (the small one doesn't stay over a sheet that opens; it's back once that closes)
-      if (el && el.classList.contains("hp-end") && document.querySelector("dialog[open]")) { gone(true); return; }
+      if (el && el.classList.contains("hp-small") && (document.querySelector("dialog[open]") || (el.dataset.id && !holOnly(el.dataset.id)))) { gone(true); return; }
       if (!calm()) return;
       const was = state.settings.holidayOver;
       if (was) { if (skinOf(was) && !owns("skin", was)) over(was); else set({holidayOver: null}); return; }
       const id = HOLIDAY_THEMES.ids().find(x => skinOf(x) && holOnly(x) && seen()[x] !== HOLIDAY_THEMES.last(x) && x !== later);
       // (one a visit: on a day two holidays share, the other's comes the next time the app is opened)
       if (!id || later) return;
-      if (styleCfg().skin === id) { set({holidaySeen: Object.assign({}, seen(), {[id]: HOLIDAY_THEMES.last(id)})}); return; }
+      if (styleCfg().skin === id) { mark(id); return; }
+      if (HOLIDAY_THEMES.quiet(id)) { beginSmall(id); return; }
       // (its picture first, so the popup never opens on an empty box)
       later = id;   // (the large one, or the small one where that isn't there)
       const im = new Image(), big = pic(id).replace("scene/", "scene-big/"), go = src => { later = ""; if (calm() && holOnly(id)) begin(id, src); }; im.onload = () => go(big); im.onerror = () => go(""); im.src = big;

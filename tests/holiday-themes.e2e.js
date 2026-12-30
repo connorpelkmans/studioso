@@ -48,7 +48,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     // the popups
     const up = async sel => { await page.waitForSelector(sel, {timeout: 25000}); await page.waitForTimeout(600); return page.locator(sel).innerText(); };
     const click = b => page.click(`.hp [data-hp="${b}"]`), shots = process.argv[3] || "";
-    const fresh = async (d, size) => { await page.evaluate(() => { document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.querySelector('.hp [data-hp="no"]'); if (b) b.click(); }); await page.waitForTimeout(400); await page.setViewportSize(size); await page.evaluate(d => { localStorage.setItem("studyboard:holiday-test", d); const st = window.__sbCollPreview.state; st.settings = Object.assign({}, st.settings, {holidaySeen: {}, holidayOver: null}); }, d); };
+    const fresh = async (d, size) => { await page.evaluate(() => { localStorage.removeItem("studyboard:holiday-test"); document.querySelectorAll("dialog[open]").forEach(d => d.close()); const b = document.querySelector('.hp [data-hp="no"]'); if (b) b.click(); }); await page.waitForTimeout(400); await page.setViewportSize(size); await page.evaluate(d => { localStorage.setItem("studyboard:holiday-test", d); const st = window.__sbCollPreview.state; st.settings = Object.assign({}, st.settings, {holidaySeen: {}, holidayOver: null}); }, d); };
     for (const [d, id, size, name] of [["2026-12-31", "newyear", {width: 393, height: 852}, "phone"], ["2027-10-31", "halloween", {width: 1200, height: 800}, "desk"], ["2027-12-24", "xmas", {width: 393, height: 852}, "phone2"]]) {
       await fresh(d, size); const t = await up(".hp-start"), two = id !== "halloween";
       ok(two ? /for 2 Days/.test(t) && /today and tomorrow/.test(t) : /Is Free Today/.test(t), "a popup says it's free: " + t.split("\n").slice(0, 2).join(" "));
@@ -67,6 +67,14 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await click("pro"); await page.waitForSelector("dialog[open] .plan-sheet", {timeout: 8000}); ok(true, "Get Pro opens the plans");
     await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     ok(await page.evaluate(() => !window.__sbCollPreview.state.settings.holidayOver), "it isn't shown again");
+    // the less widely kept holidays: a small one at the bottom, never the big one
+    for (const [d, id, size, words] of [["2027-02-06", "lunarnewyear", {width: 393, height: 852}, /free today and tomorrow/], ["2027-10-29", "diwali", {width: 1200, height: 800}, /free today,/]]) {
+      hol = true; await fresh(d, size); t = await up(".hp-begin"); ok(words.test(t) && !(await page.$(".hp-start")), "a small popup: " + t.replace(/\n+/g, " "));
+      ok(await page.evaluate(() => { const r = document.querySelector(".hp-begin .hp-card").getBoundingClientRect(); return r.top > innerHeight / 2 && r.bottom <= innerHeight && r.left >= 0 && r.right <= innerWidth; }), "at the bottom");
+      if (shots) await page.screenshot({path: `${shots}-small-${id}.png`});
+      await click("no"); await page.waitForTimeout(500); ok(await page.evaluate(id => !document.querySelector(".hp") && !!window.__sbCollPreview.state.settings.holidaySeen[id], id), "Not Now closes it for good"); await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    }
+    await page.setViewportSize({width: 1200, height: 800});
     // the shop's featured Collection: the holiday's, from a week before
     const feat = async d => { await day(d); await act("shop", {}); await page.waitForSelector("#dlg .sbh-hero-t b"); const x = await page.locator("#dlg .sbh-hero-t > b").first().innerText(); await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close())); return x; };
     await page.evaluate(() => { const st = window.__sbCollPreview.state; st.settings = Object.assign({}, st.settings, {holidaySeen: {halloween: "2026-10-31"}}); });

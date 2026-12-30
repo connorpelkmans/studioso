@@ -52,7 +52,7 @@ The same rules as the app:
 | Pro, Studyboard Plus, lifetime, a grant (lite too), the free weeks (welcome, checkout and store trials), promo codes | yes (kept on the device) |
 | a theme bought with Studyboard Credits, a Founder's own theme | yes, that theme (kept) |
 | Pro ended in the last 3 hours (the app's style grace for the rest of that session) | yes, not kept |
-| a holiday theme, on the holiday and the day before it (the student's own date) | everyone, guests too (kept until then with an account). Moving holidays are listed by year up to 2030, in `src/js/01-holiday-themes.js` and in the function |
+| a holiday theme, on the holiday and the day before it, or the first two days of Lunar New Year, Ramadan and Hanukkah (the student's own date) | everyone, guests too (kept until then with an account). Moving holidays are listed by year up to 2030, in `src/js/01-holiday-themes.js` and in the function |
 | the paywall off | everyone |
 | free accounts | no, except 3 counted 5-minute previews of Pro collections, ever (the same person under any of their accounts) |
 | guests (no account) | no, except 3 previews a month for one device on one network (and at most 9 a month from one network) |
