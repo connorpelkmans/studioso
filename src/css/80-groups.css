@@ -216,7 +216,8 @@ button.grp-item-main{cursor:pointer;min-height:44px}
 .grp-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
 .grp-chip{display:grid;gap:1px;padding:8px 12px;border-radius:12px;background:var(--surface);border:1px solid var(--line);min-width:0;max-width:100%}
 .grp-chip small{font:700 .66rem var(--display);text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
-.grp-chip b{overflow-wrap:anywhere}
+.grp-chip > :is(small,b,em){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}   /* one line each, however long a title is */
+.grp-chip em > i{font-style:normal}
 .grp-chip em{font-style:normal;font-size:.82rem;color:var(--muted)}
 .grp-chip.soon{border-color:color-mix(in srgb,var(--late) 50%,var(--line))}
 .grp-chip.soon em{color:var(--late);font-weight:600}
