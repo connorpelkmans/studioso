@@ -1,7 +1,7 @@
 /* ===== module: 99-release.js ===== */
 /* Studyboard 1.13.0 release polish */
 (() => {
-  const VERSION = "1.15.10";
+  const VERSION = "1.15.11";
   // what people see as the version: the iPhone app has its own (scripts/ios-stage.js)
   const SHOWN = () => typeof window.SB_IOS_VERSION === "string" && window.SB_IOS_VERSION ? window.SB_IOS_VERSION : VERSION;
   // The support address shown in the policies and About
