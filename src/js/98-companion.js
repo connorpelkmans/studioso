@@ -364,7 +364,7 @@
   const cfg = () => { const s = state.settings && state.settings.comp; return s && typeof s === "object" ? s : {}; };
   function setCfg(patch){
     const cur = cfg(), next = Object.assign({}, cur, patch);
-    ["pick", "names", "wear", "earned", "tint", "pat"].forEach(k => { if (patch[k]) next[k] = Object.assign({}, cur[k], patch[k]); });
+    ["pick", "names", "wear", "earned", "tint", "pat", "gift"].forEach(k => { if (patch[k]) next[k] = Object.assign({}, cur[k], patch[k]); });
     state.settings = Object.assign({}, state.settings, {comp: next});
     saveSettings();
     // what's worn, recoloured, picked or renamed can be undone ("make it blue" then "undo that"); changes a moment apart are one step
@@ -2302,6 +2302,7 @@
     document.body.appendChild(o);
     try { if (o.showPopover) o.showPopover(); } catch (e) {}
     try { sbHaptic("success", {force: true}); } catch (e) {} sfxPlay("present");
+    HOLIDAY_THEMES.log("gift-" + gf.key, "s");
     const back = document.activeElement;
     setTimeout(() => { const b = o.querySelector('.cpu-acts [data-cpg="open"]'); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 60);
     let done = false;
@@ -2317,7 +2318,7 @@
       const hat = ACC.find(x => x.id === gf.item);
       // the hat is the student's as soon as the box is opened (closing the app mid-animation can't lose it)
       try { SC().grant(hat.id); } catch (e) {}
-      setCfg({gift: {[gf.key]: 1}});
+      setCfg({gift: {[gf.key]: 1}}); HOLIDAY_THEMES.log("gift-" + gf.key, "o");
       try { sbHaptic("success", {force: true}); } catch (e) {} sfxPlay("unwrap");
       o.classList.add("cpg-opening");
       setTimeout(() => { gone(); revealOn = false; revealProp(Object.assign({}, hat, {kick: gf.hi, gift: true, hi: gf.hi, proGift: !gf.all, proNext: !!gf.proNext})); setTimeout(giftSoon, 4000); }, still() ? 0 : 900);

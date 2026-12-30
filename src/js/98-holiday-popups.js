@@ -41,7 +41,7 @@
   function beginSmall(id){
     const last = HOLIDAY_THEMES.lastDay(id), o = small(id, "hp-begin", esc(HI[id] || "Happy Holidays!"), `The ${esc(skinOf(id).name)} theme is free ${last ? "today" : "today and tomorrow"}, with its companions and stickers.`,
       `<button type="button" class="btn primary" data-hp="use">Use It Free</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
-    o.dataset.id = id;
+    o.dataset.id = id; HOLIDAY_THEMES.log(HOLIDAY_THEMES.keyOf(id), "s");
     o.addEventListener("click", e => { const b = e.target.closest("[data-hp]"); if (!b || el !== o) return; mark(id); later = id; gone(); if (b.dataset.hp === "use") wear(id); });
   }
   function begin(id, src){
@@ -51,7 +51,7 @@
       <p>${last ? "Wear it all day today" : "Wear it today and tomorrow"}, on us. Its companions, stickers, pins and flashcard style come with it.</p></div>
       <div class="hp-acts"><button type="button" class="btn" data-hp="no">Not Now</button><button type="button" class="btn primary" data-hp="use">Use It Free</button></div></div>`);
     o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "hpT");
-    mark(id);
+    mark(id); HOLIDAY_THEMES.log(HOLIDAY_THEMES.keyOf(id), "s");
     try { sbHaptic("success"); } catch (e) {}
     const close = use => {
       if (el !== o) return; gone();
@@ -67,11 +67,13 @@
     });
   }
   function over(id){
-    const s = skinOf(id), n = others();
+    const s = skinOf(id), n = others(), key = state.settings.holidayOverKey || "";
+    if (key) HOLIDAY_THEMES.log(key, "e");
     const o = small(id, "hp-end", `Your free ${esc(s.name)} theme has ended`, `Get Pro to keep wearing it, along with ${n > 1 ? `${n} other` : "all the other"} animated themes.`,
       `<button type="button" class="btn te-pro-btn" data-hp="pro">Get Pro</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
     o.addEventListener("click", e => {
       const b = e.target.closest("[data-hp]"); if (!b || el !== o) return;
+      if (key && b.dataset.hp === "pro") HOLIDAY_THEMES.log(key, "p");
       set({holidayOver: null}); gone(b.dataset.hp === "pro");
       if (b.dataset.hp === "pro") PLAN.openSheet(`Keep the ${s.name} theme and every other animated theme with Studyboard Pro.`);
     });

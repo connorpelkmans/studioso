@@ -74,3 +74,4 @@
 .st-facts b{color:var(--ink);font-variant-numeric:tabular-nums}
 .st-hb .st-hf[data-w="0.0"]{min-width:0}
 @media (max-width:520px){.st-tabs button{font-size:14px;padding:11px 10px}}
+.st-gap { margin-top: 14px; }

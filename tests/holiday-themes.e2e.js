@@ -67,6 +67,7 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await click("pro"); await page.waitForSelector("dialog[open] .plan-sheet", {timeout: 8000}); ok(true, "Get Pro opens the plans");
     await page.evaluate(() => document.querySelectorAll("dialog[open]").forEach(d => d.close()));
     ok(await page.evaluate(() => !window.__sbCollPreview.state.settings.holidayOver), "it isn't shown again");
+    ok(await page.evaluate(() => { const l = window.__sbCollPreview.state.settings.holidayLog || {}, h = [...(l["xmas-2027"] || "")].sort().join(""); return h === "epsw" && l["newyear-2027"] === "s" && l["halloween-2027"] === "s"; }), "kept for the owner's totals: shown, worn, ended, Get Pro");
     // the less widely kept holidays: a small one at the bottom, never the big one
     for (const [d, id, size, words] of [["2027-02-06", "lunarnewyear", {width: 393, height: 852}, /free today and tomorrow/], ["2027-10-29", "diwali", {width: 1200, height: 800}, /free today,/]]) {
       hol = true; await fresh(d, size); t = await up(".hp-begin"); ok(words.test(t) && !(await page.$(".hp-start")), "a small popup: " + t.replace(/\n+/g, " "));

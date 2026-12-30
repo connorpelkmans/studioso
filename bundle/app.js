@@ -13234,7 +13234,18 @@ const HOLIDAY_THEMES = (() => {
   const label = id => { const last = open()[id]; if (!last) return ""; return last === today() ? "Free Today" : "Free Through " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+last.slice(5, 7) - 1] + " " + +last.slice(8); };
   // the next holiday within a week (or on now: the day itself, or its second free day): the Style Shop features its Collection. `show` leaves out themes that aren't in the app
   const soon = show => { const t = today(), cc = country(); if (t) for (let n = 0; n <= 7; n++) { const d = plus(t, n), id = IDS.find(x => (isDay(x, d, cc) || (!n && open()[x] === t)) && (!show || show(x))); if (id) return id; } return ""; };
-  return {IDS, on, open, soon, quiet: id => QUIET.includes(id), last: id => open()[id] || "", lastDay: id => open()[id] === today(), ids: () => Object.keys(open()), has: id => !!open()[id], label};
+  /* For the owner's totals (supabase-holiday-stats.sql, LAUNCH-STATS.md): each holiday's theme and present, once: s its popup was
+     shown, w the theme was worn on its free days, e the "it's over" popup was shown, p Get Pro was tapped there, o the present was
+     opened. With an account it's kept in its own settings; without one, the anonymous usage totals (off when those are off) */
+  function log(key, flag){
+    const all = (state.settings && state.settings.holidayLog) || {}, was = typeof all[key] === "string" ? all[key] : ""; if (was.includes(flag)) return;
+    const next = Object.assign({}, all, {[key]: was + flag}), ks = Object.keys(next); ks.slice(0, Math.max(0, ks.length - 40)).forEach(k => { delete next[k]; });
+    state.settings = Object.assign({}, state.settings, {holidayLog: next}); saveSettings();
+    try { if (!(typeof sbUser !== "undefined" && sbUser) && window.SBUSE) { const g = key.startsWith("gift-"); SBUSE.mark(g ? `gift_${flag}_${key.slice(5)}` : `hol_${flag}_${key.split("-")[0]}`); } } catch (e) {}
+  }
+  // "newyear-2027": a theme's free days this time (by the year of the last one)
+  const keyOf = id => { const last = open()[id]; return last ? id + "-" + last.slice(0, 4) : ""; };
+  return {IDS, on, open, soon, log, keyOf, quiet: id => QUIET.includes(id), last: id => open()[id] || "", lastDay: id => open()[id] === today(), ids: () => Object.keys(open()), has: id => !!open()[id], label};
 })();
 /* ===== module: 01-style-shop.js: the app's core, the Style Shop, completion animations, theme kits ===== */
 /* Style Shop: themes, flashcard styles, note shapes, pins, stickers */
@@ -14842,11 +14853,13 @@ function holTick(){
   if (h && h.id && !HOLIDAY_THEMES.has(h.id) && !cpActive() && !(typeof PLAN !== "undefined" && PLAN && PLAN.settled && !PLAN.settled())) {
     const style = Object.assign({}, state.settings.style || {}), back = style.skin === h.id && !ownsKept("skin", h.id), prev = h.prev && typeof h.prev === "object" ? h.prev : {};
     if (back) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
-    state.settings = Object.assign({}, state.settings, {style, holidayStyle: null}, back ? {holidayOver: h.id} : {}); saveSettings();
+    state.settings = Object.assign({}, state.settings, {style, holidayStyle: null}, back ? {holidayOver: h.id, holidayOverKey: h.key || ""} : {}); saveSettings();
     if (back) { try { applySkin(); render(); } catch (e) { console.warn(e); } }   // (98-holiday-popups.js says so)
   }
   if (holWas !== null && holWas !== now) { try { applySkin(); render(); if (document.querySelector("dialog[open] .sheet.ui-shop")) styleShop(); } catch (e) { console.warn(e); } }
   holWas = now;
+  // (worn on its free days by someone who only has it for those: counted once, HOLIDAY_THEMES.log)
+  if (now && HOLIDAY_THEMES.has(skinNow) && holOnly(skinNow) && !cpActive() && !(typeof PLAN !== "undefined" && PLAN && PLAN.settled && !PLAN.settled())) HOLIDAY_THEMES.log(HOLIDAY_THEMES.keyOf(skinNow), "w");
 }
 /* The theme from last time is painted before any script runs (the snippet in <head>) */
 const SKIN_HOLD = (() => { try { return localStorage.getItem("studyboard:skin") || ""; } catch (e) { return ""; } })(), SKIN_HOLD_UNTIL = Date.now() + 10000;
@@ -14989,7 +15002,7 @@ function saveStyle(patch){
     // picked on a holiday theme's free days: what was worn before is kept, to come back after them (not while a preview runs: it has its own)
     if (!cpActive()) { const h = state.settings && state.settings.holidayStyle, raw = (state.settings && state.settings.style) || {}, only = holOnly(patch.skin);
       if (only || h) { const prev = {}; CP_KEYS.forEach(k => { if (k in raw) prev[k] = raw[k]; });
-        state.settings = Object.assign({}, state.settings, {holidayStyle: only ? {id: patch.skin, prev: h && h.id === cur.skin && h.prev ? h.prev : prev} : null}); } }
+        state.settings = Object.assign({}, state.settings, {holidayStyle: only ? {id: patch.skin, key: HOLIDAY_THEMES.keyOf(patch.skin), prev: h && h.id === cur.skin && h.prev ? h.prev : prev} : null}); } }
     if (cur.noteAuto === undefined && !("noteAuto" in patch)) Object.assign(patch, {note: noteShapeOf(null), noteAuto: false});
     if (cur.pinAuto === undefined && !("pinAuto" in patch)) Object.assign(patch, {pin: notePinOf(null), pinAuto: false});
   }
@@ -76279,7 +76292,7 @@ var COMP_NECK_OVER = {
   const cfg = () => { const s = state.settings && state.settings.comp; return s && typeof s === "object" ? s : {}; };
   function setCfg(patch){
     const cur = cfg(), next = Object.assign({}, cur, patch);
-    ["pick", "names", "wear", "earned", "tint", "pat"].forEach(k => { if (patch[k]) next[k] = Object.assign({}, cur[k], patch[k]); });
+    ["pick", "names", "wear", "earned", "tint", "pat", "gift"].forEach(k => { if (patch[k]) next[k] = Object.assign({}, cur[k], patch[k]); });
     state.settings = Object.assign({}, state.settings, {comp: next});
     saveSettings();
     // what's worn, recoloured, picked or renamed can be undone ("make it blue" then "undo that"); changes a moment apart are one step
@@ -78217,6 +78230,7 @@ var COMP_NECK_OVER = {
     document.body.appendChild(o);
     try { if (o.showPopover) o.showPopover(); } catch (e) {}
     try { sbHaptic("success", {force: true}); } catch (e) {} sfxPlay("present");
+    HOLIDAY_THEMES.log("gift-" + gf.key, "s");
     const back = document.activeElement;
     setTimeout(() => { const b = o.querySelector('.cpu-acts [data-cpg="open"]'); if (b) try { b.focus({preventScroll: true}); } catch (e) {} }, 60);
     let done = false;
@@ -78232,7 +78246,7 @@ var COMP_NECK_OVER = {
       const hat = ACC.find(x => x.id === gf.item);
       // the hat is the student's as soon as the box is opened (closing the app mid-animation can't lose it)
       try { SC().grant(hat.id); } catch (e) {}
-      setCfg({gift: {[gf.key]: 1}});
+      setCfg({gift: {[gf.key]: 1}}); HOLIDAY_THEMES.log("gift-" + gf.key, "o");
       try { sbHaptic("success", {force: true}); } catch (e) {} sfxPlay("unwrap");
       o.classList.add("cpg-opening");
       setTimeout(() => { gone(); revealOn = false; revealProp(Object.assign({}, hat, {kick: gf.hi, gift: true, hi: gf.hi, proGift: !gf.all, proNext: !!gf.proNext})); setTimeout(giftSoon, 4000); }, still() ? 0 : 900);
@@ -80206,7 +80220,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
   function beginSmall(id){
     const last = HOLIDAY_THEMES.lastDay(id), o = small(id, "hp-begin", esc(HI[id] || "Happy Holidays!"), `The ${esc(skinOf(id).name)} theme is free ${last ? "today" : "today and tomorrow"}, with its companions and stickers.`,
       `<button type="button" class="btn primary" data-hp="use">Use It Free</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
-    o.dataset.id = id;
+    o.dataset.id = id; HOLIDAY_THEMES.log(HOLIDAY_THEMES.keyOf(id), "s");
     o.addEventListener("click", e => { const b = e.target.closest("[data-hp]"); if (!b || el !== o) return; mark(id); later = id; gone(); if (b.dataset.hp === "use") wear(id); });
   }
   function begin(id, src){
@@ -80216,7 +80230,7 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
       <p>${last ? "Wear it all day today" : "Wear it today and tomorrow"}, on us. Its companions, stickers, pins and flashcard style come with it.</p></div>
       <div class="hp-acts"><button type="button" class="btn" data-hp="no">Not Now</button><button type="button" class="btn primary" data-hp="use">Use It Free</button></div></div>`);
     o.setAttribute("role", "dialog"); o.setAttribute("aria-modal", "true"); o.setAttribute("aria-labelledby", "hpT");
-    mark(id);
+    mark(id); HOLIDAY_THEMES.log(HOLIDAY_THEMES.keyOf(id), "s");
     try { sbHaptic("success"); } catch (e) {}
     const close = use => {
       if (el !== o) return; gone();
@@ -80232,11 +80246,13 @@ The student is asking about what's on their screen in Studyboard (a flashcard, a
     });
   }
   function over(id){
-    const s = skinOf(id), n = others();
+    const s = skinOf(id), n = others(), key = state.settings.holidayOverKey || "";
+    if (key) HOLIDAY_THEMES.log(key, "e");
     const o = small(id, "hp-end", `Your free ${esc(s.name)} theme has ended`, `Get Pro to keep wearing it, along with ${n > 1 ? `${n} other` : "all the other"} animated themes.`,
       `<button type="button" class="btn te-pro-btn" data-hp="pro">Get Pro</button><button type="button" class="btn" data-hp="no">Not Now</button>`);
     o.addEventListener("click", e => {
       const b = e.target.closest("[data-hp]"); if (!b || el !== o) return;
+      if (key && b.dataset.hp === "pro") HOLIDAY_THEMES.log(key, "p");
       set({holidayOver: null}); gone(b.dataset.hp === "pro");
       if (b.dataset.hp === "pro") PLAN.openSheet(`Keep the ${s.name} theme and every other animated theme with Studyboard Pro.`);
     });
