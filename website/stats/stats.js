@@ -193,7 +193,7 @@
     $("st-ob-skip").innerHTML = hbars(skips.map(function (k) { var id = k.replace(/^ob_skip_at_/, ""); return {label: STEPS[id] || id, v: F[k], sub: share(F[k], skipAll)}; }), {empty: "No skips reported yet."});
     var from = Object.keys(F).filter(function (k) { return /^from_/.test(k); }), fromAll = from.reduce(function (a, k) { return a + F[k]; }, 0);
     $("st-sources").innerHTML = hbars(from.map(function (k) { var id = k.slice(5); return {label: Object.prototype.hasOwnProperty.call(SOURCES, id) ? SOURCES[id] : "Link: " + id.replace(/_/g, " "), v: F[k], sub: share(F[k], fromAll)}; }), {max: 20, empty: "None counted yet. This starts with the app version that has it."});
-    $("st-features").innerHTML = hbars(Object.keys(byKind.feature || {}).filter(function (k) { return !/^(ob|from)_/.test(k); }).map(function (k) { return {label: FEATURES[k] || k, v: byKind.feature[k], sub: ""}; }),
+    $("st-features").innerHTML = hbars(Object.keys(byKind.feature || {}).filter(function (k) { return !/^(ob|from|hol|gift)_/.test(k); }).map(function (k) { return {label: FEATURES[k] || k, v: byKind.feature[k], sub: ""}; }),
       {max: 40, fmt: function (v) { return share(v, reports); }, empty: "No usage reports yet."});
     var plat = {};
     (data.platforms || []).forEach(function (c) { if (since && c.day < since) return; plat[c.platform] = (plat[c.platform] || 0) + Number(c.n || 0); });
@@ -303,7 +303,7 @@
       (pol && Object.keys(pol).length ? "<code>" + esc(JSON.stringify(pol)) + "</code>" : "none (every version syncs)") + ". Days are UTC; today's numbers are so far.";
     $("st-sub").textContent = "Totals only, the last " + days + " days. No one is tracked.";
     glance(rows, days, null);
-    loadStarter(days); loadMore(rows, days, loads);
+    loadStarter(days); loadMore(rows, days, loads); loadHoliday(loads);
   }
   function widths() { Array.prototype.forEach.call(document.querySelectorAll(".st-hf[data-w]"), function (el) { el.style.width = el.getAttribute("data-w") + "%"; }); }
 
@@ -368,6 +368,33 @@
     $("st-after").innerHTML = hbars([["paying", "Paying"], ["gifted", "On gifted Pro"], ["active", "Free, still active"], ["quiet", "Free, gone quiet"]].map(function (x) { return {label: x[1], v: num(f, x[0]), sub: pct(num(f, x[0]), ended)}; }),
       {keep: true, empty: "No free weeks ended in this period."}) + (ended ? '<p class="st-fine">' + fmt(ended) + " in all. Still active = saved something in the last 14 days.</p>" : "");
     widths();
+  }
+
+  /* Holiday themes' free days and holiday gifts (supabase-holiday-stats.sql, studyboard_holiday_stats). Totals only, newest first. */
+  var HOL = {newyear: "New Year's Eve", lunarnewyear: "Lunar New Year", valentines: "Valentine's Day", ramadan: "Ramadan", holi: "Holi", stpatricks: "St. Patrick's Day", easter: "Easter", july4: "Fourth of July", midautumn: "Mid-Autumn",
+    halloween: "Halloween", diadelosmuertos: "Día de los Muertos", diwali: "Diwali", thanksgiving: "Thanksgiving", hanukkah: "Hanukkah", xmas: "Christmas"};
+  // the holidays in the order they come round, to sort by
+  var HOL_AT = ["newyear", "lunarnewyear", "ramadan", "valentines", "stpatricks", "holi", "easter", "july4", "midautumn", "halloween", "diwali", "diadelosmuertos", "thanksgiving", "hanukkah", "xmas"];
+  var GIFTS = {"2026": "Santa Hat (Christmas 2026)", ny2027: "New Year's Hat (2027)", val2027: "Candy Hearts (Valentine's Day 2027, Pro)", stp2027: "Leprechaun Hat (St. Patrick's Day 2027, Pro)", eas2027: "Chick Pin (Easter 2027, Pro)",
+    jul2027: "Uncle Sam Hat (Fourth of July 2027, Pro)", hal2027: "Bat Bow Tie (Halloween 2027, Pro)", thx2027: "Leaf Garland (Thanksgiving 2027, Pro)", xm2027: "Tree Hat (Christmas 2027, Pro)"};
+  function loadHoliday(mine) {
+    var A = $("st-hol-themes"), B = $("st-hol-gifts"), say = function (h) { A.innerHTML = B.innerHTML = '<p class="st-empty">' + h + "</p>"; }; say("Loading…");
+    sb.rpc("studyboard_holiday_stats").then(function (res) {
+      if (mine !== loads) return;
+      if (res.error) { say(/does not exist|PGRST202|42883/.test(res.error.message + " " + res.error.code) ? "Run <code>supabase-holiday-stats.sql</code> to see this." : "Couldn't load this: " + esc(res.error.message)); return; }
+      var d = res.data || {}, N = function (x, k) { return Number(x[k]) || 0; };
+      var cell = function (v, sub) { return "<td>" + fmt(v) + (sub ? ' <span class="st-dim">+' + fmt(sub) + "</span>" : "") + "</td>"; };
+      var split = function (k) { var i = k.lastIndexOf("-"); return [k.slice(0, i), k.slice(i + 1)]; };
+      var when = function (t) { var p = split(t.key); return Number(p[1]) * 100 + HOL_AT.indexOf(p[0]); };
+      A.innerHTML = table(["Theme", "Saw the Popup", "Wore It", "Of Those Who Saw It", "Saw It End", "Tapped Get Pro", "Paying Now"], (d.themes || []).slice().sort(function (a, b) { return when(b) - when(a); }).map(function (t) {
+        var p = split(t.key); return "<tr><td>" + esc((HOL[p[0]] || p[0]) + " " + p[1]) + "</td>" + cell(N(t, "seen"), N(t, "guests_seen")) + cell(N(t, "wore"), N(t, "guests_wore")) +
+          "<td>" + (N(t, "seen") ? pct(N(t, "wore"), N(t, "seen")) : "–") + "</td>" + cell(N(t, "ended")) + cell(N(t, "pro"), N(t, "guests_pro")) + cell(N(t, "paying")) + "</tr>"; })) +
+        '<p class="st-fine">Wore It includes people who picked it in the Style Shop. Paying Now is those who wore it and pay today.</p>';
+      var order = Object.keys(GIFTS), at = function (g) { var i = order.indexOf(g.key); return i < 0 ? 99 : i; };   // (as listed above: oldest first)
+      B.innerHTML = table(["Gift", "Opened", "Saw the Present"], (d.gifts || []).slice().sort(function (a, b) { return at(b) - at(a); }).map(function (g) {
+        return "<tr><td>" + esc(GIFTS[g.key] || g.key) + "</td>" + cell(N(g, "opened"), N(g, "guests_opened")) + cell(N(g, "seen"), N(g, "guests_seen")) + "</tr>"; })) +
+        '<p class="st-fine">Out of ' + fmt(N(d, "accounts")) + " accounts with something saved. Opened counts every gift so far; Saw the Present starts with the update that added this page.</p>";
+    }).catch(function (e) { say("Couldn't load this: " + esc(e && e.message)); });
   }
 
   /* The tabs. The one that's open is in the address (stats/#plans), so a reload or a bookmark comes back to it. */

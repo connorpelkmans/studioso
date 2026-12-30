@@ -42,5 +42,16 @@ const HOLIDAY_THEMES = (() => {
   const label = id => { const last = open()[id]; if (!last) return ""; return last === today() ? "Free Today" : "Free Through " + ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][+last.slice(5, 7) - 1] + " " + +last.slice(8); };
   // the next holiday within a week (or on now: the day itself, or its second free day): the Style Shop features its Collection. `show` leaves out themes that aren't in the app
   const soon = show => { const t = today(), cc = country(); if (t) for (let n = 0; n <= 7; n++) { const d = plus(t, n), id = IDS.find(x => (isDay(x, d, cc) || (!n && open()[x] === t)) && (!show || show(x))); if (id) return id; } return ""; };
-  return {IDS, on, open, soon, quiet: id => QUIET.includes(id), last: id => open()[id] || "", lastDay: id => open()[id] === today(), ids: () => Object.keys(open()), has: id => !!open()[id], label};
+  /* For the owner's totals (supabase-holiday-stats.sql, LAUNCH-STATS.md): each holiday's theme and present, once: s its popup was
+     shown, w the theme was worn on its free days, e the "it's over" popup was shown, p Get Pro was tapped there, o the present was
+     opened. With an account it's kept in its own settings; without one, the anonymous usage totals (off when those are off) */
+  function log(key, flag){
+    const all = (state.settings && state.settings.holidayLog) || {}, was = typeof all[key] === "string" ? all[key] : ""; if (was.includes(flag)) return;
+    const next = Object.assign({}, all, {[key]: was + flag}), ks = Object.keys(next); ks.slice(0, Math.max(0, ks.length - 40)).forEach(k => { delete next[k]; });
+    state.settings = Object.assign({}, state.settings, {holidayLog: next}); saveSettings();
+    try { if (!(typeof sbUser !== "undefined" && sbUser) && window.SBUSE) { const g = key.startsWith("gift-"); SBUSE.mark(g ? `gift_${flag}_${key.slice(5)}` : `hol_${flag}_${key.split("-")[0]}`); } } catch (e) {}
+  }
+  // "newyear-2027": a theme's free days this time (by the year of the last one)
+  const keyOf = id => { const last = open()[id]; return last ? id + "-" + last.slice(0, 4) : ""; };
+  return {IDS, on, open, soon, log, keyOf, quiet: id => QUIET.includes(id), last: id => open()[id] || "", lastDay: id => open()[id] === today(), ids: () => Object.keys(open()), has: id => !!open()[id], label};
 })();

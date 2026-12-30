@@ -31,19 +31,21 @@ const more = days => ({days, previous: {days, signups: Math.round(days * 6), act
   after: {ended: 190, paying: 12, gifted: 20, active: 61, quiet: 97}, plan: {paying: 58, monthly: 30, quarterly: 8, yearly: 18, lifetime: 2, no_term: 0, plus: 6, website: 40, apple: 14, google: 4, ending: 5, lapsed: 9, gifted: 33},
   now_day: day(1), then_day: day(days), now: {recent: {week: 610, month: 400, quarter: 380, older: 400, never: 50}, connect: {two_devices: 640, school_sync: 700, calendar_sync: 120, quick_capture: 80, friend: 300, shared: 90}, lms: {canvas: 410, brightspace: 130, blackboard: 70, moodle: 60, classroom: 30}},
   then: {recent: {week: 540, month: 420, quarter: 380, older: 350, never: 40}, connect: {two_devices: 500, school_sync: 600}, lms: {canvas: 380}}});
+const HOLIDAY = {accounts: 1800, themes: [{key: "halloween-2027", seen: 50, wore: 10, ended: 9, pro: 2, paying: 1}, {key: "newyear-2027", seen: 400, wore: 130, ended: 100, pro: 12, paying: 3, guests_seen: 90, guests_wore: 21, guests_pro: 1}, {key: "newyear-2028", seen: 4, wore: 2}],
+  gifts: [{key: "2026", opened: 210, seen: 0}, {key: "ny2027", opened: 300, seen: 420, guests_opened: 33, guests_seen: 40}]};
 const EMPTY = {today: {}, days: [{day: day(1), signups: 0, active_accounts: 0}], cohorts: [], totals: {accounts: 1}, versions: {}};
 const EMPTY_MORE = {days: 30, previous: {days: 0, signups: 0}, journey: {signups: 0}, signin: [], after: {ended: 0}, plan: {paying: 0}, now_day: day(1), then_day: day(1), now: {recent: {never: 0}}, then: {}};
 const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
   auth: {getSession: async () => ({data: {session: {user: {email: "owner@example.com"}}}})},
-  rpc: async (fn, a) => { window.__CALLS.push([fn, a.p_days]); return fn === "studyboard_launch_stats" ? {data: window.__LAUNCH[a.p_days] || window.__LAUNCH.any, error: null}
-    : fn === "studyboard_more_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__MORE[a.p_days] || window.__MORE.any, error: null}) : {data: {}, error: null}; }
+  rpc: async (fn, a) => { window.__CALLS.push([fn, a && a.p_days]); return fn === "studyboard_launch_stats" ? {data: window.__LAUNCH[a.p_days] || window.__LAUNCH.any, error: null}
+    : fn === "studyboard_more_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__MORE[a.p_days] || window.__MORE.any, error: null}) : fn === "studyboard_holiday_stats" ? (window.__MORE === "missing" ? {data: null, error: {code: "PGRST202", message: "Could not find the function"}} : {data: window.__HOL, error: null}) : {data: {}, error: null}; }
 })};`;
 (async () => {
   fs.mkdirSync(SHOTS, {recursive: true});
   const browser = await chromium.launch({executablePath});
   const open = async (w, h, L, M, {hash = "", dark = false} = {}) => {
     const ctx = await browser.newContext({viewport: {width: w, height: h}, colorScheme: dark ? "dark" : "light"});
-    await ctx.addInitScript({content: `window.__LAUNCH = ${JSON.stringify(L)}; window.__MORE = ${JSON.stringify(M)};`});
+    await ctx.addInitScript({content: `window.__LAUNCH = ${JSON.stringify(L)}; window.__MORE = ${JSON.stringify(M)}; window.__HOL = ${JSON.stringify(L === EMPTY || (L && L.any === EMPTY) ? {} : HOLIDAY)};`});
     await ctx.route(`${SITE}/**`, route => {
       const p = decodeURIComponent(new URL(route.request().url()).pathname);
       if (/\/vendor\/supabase-js/.test(p)) return route.fulfill({status: 200, contentType: "text/javascript", body: STUB});
@@ -67,7 +69,7 @@ const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
     for (const t of TABS) {
       await page.click(`#st-t-${t}`);
       ok((await shown(page)).join() === t && await page.evaluate(x => location.hash === "#" + x && document.querySelectorAll('[role=tab][aria-selected="true"]').length === 1, t), t + ": opens, and is in the address");
-      ok(!/NaN|undefined|null|Infinity/.test(await text(page, "st-p-" + t)), t + ": no broken numbers");
+      ok(!/NaN|undefined|null|Infinity/.test(await text(page, "st-p-" + t)), t + ": no broken numbers " + ((await text(page, "st-p-" + t)).match(/.{0,60}(NaN|undefined|null|Infinity).{0,30}/) || [""])[0]);
       await page.screenshot({path: path.join(SHOTS, `desktop-${t}.png`), fullPage: true});
     }
     await page.focus("#st-t-numbers"); await page.keyboard.press("ArrowRight");
@@ -91,6 +93,10 @@ const STUB = `window.__CALLS = []; window.supabase = {createClient: () => ({
     // a year: weeks, not 364 slivers
     await page.selectOption("#st-days", "364"); await page.waitForFunction(() => document.querySelectorAll("#st-charts-new .st-chart:first-child .st-bar").length === 52);
     ok((await shown(page)).join() === "use", "changing the period keeps the tab");
+    const hol = await page.evaluate(() => ["st-hol-themes", "st-hol-gifts"].map(id => [...document.querySelectorAll("#" + id + " tbody tr")].map(r => [...r.children].map(c => c.textContent.trim()).join("|"))));
+    ok(hol[0].map(r => r.split("|")[0]).join() === "New Year's Eve 2028,Halloween 2027,New Year's Eve 2027" && /\|400 \+90\|130 \+21\|33%\|100\|12 \+1\|3$/.test(hol[0][2]), "holiday themes, newest first: saw, wore, share, ended, Get Pro, paying " + hol[0][2]);
+    ok(hol[1].length === 2 && /^New Year's Hat \(2027\)\|300 \+33\|420 \+40$/.test(hol[1][0]) && /^Santa Hat.*\|210\|0$/.test(hol[1][1]), "holiday gifts: opened, and saw it " + hol[1].join(" / "));
+    if (process.env.HOLSHOT) { const e = await page.$("#st-hol-themes"); await e.scrollIntoViewIfNeeded(); await page.screenshot({path: process.env.HOLSHOT}); }
     await page.click("#st-t-new"); await page.hover("#st-charts-new .st-chart:first-child .st-bar:nth-of-type(10) .st-hit", {force: true, timeout: 5000});
     ok(/Week of/.test(await page.textContent("#st-charts-new .st-tip:not([hidden])")), "a year shows 52 weeks, and the pointer names the week");
     ok(/Each Week's New Accounts/.test(await text(page, "st-p-back")) && await page.$$eval("#st-cohorts tbody tr", r => r.length) === 52, "new accounts by week over a year");

@@ -1604,11 +1604,13 @@ function holTick(){
   if (h && h.id && !HOLIDAY_THEMES.has(h.id) && !cpActive() && !(typeof PLAN !== "undefined" && PLAN && PLAN.settled && !PLAN.settled())) {
     const style = Object.assign({}, state.settings.style || {}), back = style.skin === h.id && !ownsKept("skin", h.id), prev = h.prev && typeof h.prev === "object" ? h.prev : {};
     if (back) CP_KEYS.forEach(k => { if (k in prev) style[k] = prev[k]; else delete style[k]; });
-    state.settings = Object.assign({}, state.settings, {style, holidayStyle: null}, back ? {holidayOver: h.id} : {}); saveSettings();
+    state.settings = Object.assign({}, state.settings, {style, holidayStyle: null}, back ? {holidayOver: h.id, holidayOverKey: h.key || ""} : {}); saveSettings();
     if (back) { try { applySkin(); render(); } catch (e) { console.warn(e); } }   // (98-holiday-popups.js says so)
   }
   if (holWas !== null && holWas !== now) { try { applySkin(); render(); if (document.querySelector("dialog[open] .sheet.ui-shop")) styleShop(); } catch (e) { console.warn(e); } }
   holWas = now;
+  // (worn on its free days by someone who only has it for those: counted once, HOLIDAY_THEMES.log)
+  if (now && HOLIDAY_THEMES.has(skinNow) && holOnly(skinNow) && !cpActive() && !(typeof PLAN !== "undefined" && PLAN && PLAN.settled && !PLAN.settled())) HOLIDAY_THEMES.log(HOLIDAY_THEMES.keyOf(skinNow), "w");
 }
 /* The theme from last time is painted before any script runs (the snippet in <head>) */
 const SKIN_HOLD = (() => { try { return localStorage.getItem("studyboard:skin") || ""; } catch (e) { return ""; } })(), SKIN_HOLD_UNTIL = Date.now() + 10000;
@@ -1751,7 +1753,7 @@ function saveStyle(patch){
     // picked on a holiday theme's free days: what was worn before is kept, to come back after them (not while a preview runs: it has its own)
     if (!cpActive()) { const h = state.settings && state.settings.holidayStyle, raw = (state.settings && state.settings.style) || {}, only = holOnly(patch.skin);
       if (only || h) { const prev = {}; CP_KEYS.forEach(k => { if (k in raw) prev[k] = raw[k]; });
-        state.settings = Object.assign({}, state.settings, {holidayStyle: only ? {id: patch.skin, prev: h && h.id === cur.skin && h.prev ? h.prev : prev} : null}); } }
+        state.settings = Object.assign({}, state.settings, {holidayStyle: only ? {id: patch.skin, key: HOLIDAY_THEMES.keyOf(patch.skin), prev: h && h.id === cur.skin && h.prev ? h.prev : prev} : null}); } }
     if (cur.noteAuto === undefined && !("noteAuto" in patch)) Object.assign(patch, {note: noteShapeOf(null), noteAuto: false});
     if (cur.pinAuto === undefined && !("pinAuto" in patch)) Object.assign(patch, {pin: notePinOf(null), pinAuto: false});
   }

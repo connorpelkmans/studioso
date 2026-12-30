@@ -80,6 +80,19 @@ The open tab is in the address (`stats/#plans`), so you can bookmark one. Over 3
 | Paying Accounts, by Plan | `studyboard_entitlements`: length, store, Plus, set to end, used to pay, gifted | Which plan sells, and cancellations before they happen |
 | After the Free Weeks | Accounts whose free weeks ended in the period: paying, gifted, still active, gone quiet | Whether the free weeks work. "Still active" on the free plan are the ones to win over |
 
+### Holiday themes and gifts (`supabase-holiday-stats.sql`)
+
+On the **Usage** tab, all time, newest first. The file runs by itself when it changes on main.
+
+| Column | What it counts |
+|---|---|
+| Saw the Popup, Wore It | Accounts without Pro shown the "free" popup, and those who wore the theme on its free days (from the popup or the Style Shop) |
+| Saw It End, Tapped Get Pro, Paying Now | Who got the "it's over" popup, tapped Get Pro there, and (of those who wore it) pays today |
+| Gift: Opened | Accounts that have what was inside. It's never sold, so having it means the present was opened; this includes gifts from before this was added |
+| Gift: Saw the Present | Accounts the present popped up for |
+
+The app keeps this as a few letters per holiday in the account's own settings (`settings.holidayLog`); the page only gets totals. The small + number is devices without an account, from the anonymous usage totals (`hol_w_newyear`, `gift_o_ny2027`), so it follows that switch, arrives the next day the app is opened, and misses devices that don't come back within 3 days. A new present needs its line in the SQL file's `gift` list and in `GIFTS` in `website/stats/stats.js`.
+
 The database only knows how things are now, so `studyboard_more_save` keeps one total per figure per night in `studyboard_stats_snap` (kept 800 days, to compare one school year with the last). The + and − on the page come from it.
 
 **Tag the links you post.** Put `?src=` and a word on any link to the app or website, such as `studyboardapp.com/?src=reel_exam` (2 to 18 letters, digits, `-` or `_`), and it shows by name. Without one, the kind of site is used (TikTok, Instagram, a search engine…; anything not on the list in `cameFrom` is "Another site"). It's noted once, on a new device's first day, inside the anonymous usage report, so it's only counted when that device comes back within 3 days, and not from the store apps. Don't put anyone's name in a tag.
