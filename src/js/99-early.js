@@ -85,7 +85,7 @@ var SBEARLY = null;
     const c = Array.isArray(d.codes) ? d.codes : [];
     if (!c.length) return "";
     const until = c.find(x => x.until) ? ` Each one works once, until ${esc(dateStr(c.find(x => x.until).until))}.` : "";
-    return `<div class="ec-sec"><b>Pro for Your Friends</b><p class="mini" style="margin:0">Give each code to a friend for a month of Pro. They redeem it in Studyboard Pro, Redeem a Code.${until}</p>
+    return `<div class="ec-sec"><b>Pro for Your Friends</b><p class="mini" style="margin:0">Give each code to a friend for a month of Pro. Your friend's month doesn't include Studyboard AI Pro or extra storage; a paid plan like yours does. They redeem it in Studyboard Pro, Redeem a Code.${until}</p>
       <ul class="ec-codes">${c.map(x => `<li><code>${esc(x.code)}</code>${x.used ? `<span class="pill">Used</span>` : x.off ? `<span class="pill">Stopped</span>` : `<button type="button" class="btn small" data-act="early-copy" data-id="${esc(x.code)}">Copy</button>${navigator.share ? `<button type="button" class="btn small" data-act="early-share" data-id="${esc(x.code)}">Share</button>` : ""}`}</li>`).join("")}</ul></div>`;
   }
   function sheetHtml(){
@@ -105,7 +105,7 @@ var SBEARLY = null;
     if (fl || sl) return "";
     return `<section class="early-offer">${fl ? ROSETTE(34) : SEEDLING(30)}<div>
       ${fl ? `<b>Become a Founder</b><span>The first ${esc(st.founders)} people on a Yearly plan get a Founder badge in groups and suggest a theme that's built into Studyboard, theirs to keep. <b>${fl} of ${esc(st.founders)} places left.</b></span>` : ""}
-      ${sl ? `<span>${fl ? "Then the" : "The"} first ${esc(st.supporters)} on any plan get an Early Supporter badge and a month of Pro for ${(st.friendCodes || 3) === 1 ? "a friend" : "friends"}. <b>${sl} left.</b></span>` : ""}
+      ${sl ? `<span>${fl ? "Then the" : "The"} first ${esc(st.supporters)} on any plan get an Early Supporter badge and a month of Pro (without Studyboard AI Pro or extra storage) for ${(st.friendCodes || 3) === 1 ? "a friend" : "friends"}. <b>${sl} left.</b></span>` : ""}
     </div></section>`;
   }
 
@@ -176,11 +176,12 @@ var SBEARLY = null;
     if (!of || left <= 0) return supporterTicket(st);
     const n = Math.max(1, of - left + 1), fc = +st.friendCodes || 3;
     // the rest of what a Founder gets, in a few words each: two short rows, so Get Pro stays in view on a phone
-    const more = ["We build your theme idea", "Founder badge", fc === 1 ? "A free month for a friend" : `${fc} free months for friends`, "2 more themes"];
+    const more = ["We build your theme idea", "Founder badge", fc === 1 ? "A free month for a friend*" : `${fc} free months for friends*`, "2 more themes"];
     return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and the exclusive City of Gold theme plus extras. ${left} of ${of} left.">
       <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and the exclusive <span class="fc-br">City of Gold theme <span class="fc-br2">+ extras</span></span></span></span></span>
       <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>
-      <ul class="fc-more" aria-label="Founders also get">${more.map(t => `<li>${TICK}${esc(t)}</li>`).join("")}</ul>`;
+      <ul class="fc-more" aria-label="Founders also get">${more.map(t => `<li>${TICK}${esc(t)}</li>`).join("")}</ul>
+      <p class="fc-note">*Yearly includes AI Pro + extra storage. Friends' free months don't.</p>`;
   }
   /* Once every Founder place is taken: the Early Supporter ticket, in jade, with a view of its two themes (Dragon's Peak and
      Atlantis), for any plan, so tapping it picks nothing and only points at Get Pro */
@@ -209,7 +210,7 @@ var SBEARLY = null;
     switch (act) {
       case "early-claim": claim(el); return true;
       case "early-copy": copy(id); return true;
-      case "early-share": navigator.share({title: "A month of Studyboard Pro", text: `Here's a month of Studyboard Pro on me. In Studyboard, open Settings, Studyboard Pro, Redeem a Code, and type ${id}`}).catch(() => {}); return true;
+      case "early-share": navigator.share({title: "A month of Studyboard Pro", text: `Here's a month of Studyboard Pro on me (Studyboard AI Pro and extra storage aren't included). In Studyboard, open Settings, Studyboard Pro, Redeem a Code, and type ${id}`}).catch(() => {}); return true;
       case "early-themes": themesSheet(); return true;
       case "early-wear": wear(id); return true;
       case "early-badge-on": if (!S().badge) { state.settings = Object.assign({}, state.settings, {badge: true}); saveSettings(); fire("pro-badge", true); } toast("Your badge shows in your groups."); return true;
@@ -276,6 +277,7 @@ var SBEARLY = null;
   :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 186px,rgba(42,30,10,.6) 194px,rgba(42,30,10,0) 202px)}}
 .fc-more{list-style:none;margin:-4px 0;padding:0;display:grid;grid-template-columns:auto auto;justify-content:center;gap:4px 24px;font-size:.82rem;line-height:1.3;font-weight:600;color:var(--ink)}
 @media (min-width:481px){.fc-more{gap:5px 40px;font-size:.88rem}}@media (max-width:370px){.fc-more{gap:4px 14px;font-size:.78rem}}
+.fc-note{margin:-7px 0 -5px;text-align:center;font-size:.72rem;line-height:1.3;color:var(--muted)}
 .fc-more li{display:flex;align-items:flex-start;gap:6px;min-width:0}.fc-more svg{flex:none;margin-top:.15em;color:#9A6206}
 :root[data-theme="dark"] .fc-more svg{color:#F2C14E}
 .founder-claim.es{background:#EAF7F2;border-color:#5DBFA8;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(20,110,95,.16)}
