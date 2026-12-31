@@ -193,7 +193,8 @@
   #view > .tl-controls + .cf-chips + .cf-row{margin-top:12px}
   .cf-acts .btn.small{min-height:40px;min-width:40px;border-radius:999px;padding:0 13px;gap:6px;justify-content:center;white-space:nowrap}
   .cf-acts-wide .btn.small{border-radius:999px;padding:0 14px;font-size:.9rem}
-  #view > .view-head.ph-moved,#view > .tl-controls.ph-moved,#view .ftree.ph-moved{display:none}
+  /* (!important: over .ph-fill above, which kept Concept Maps' emptied header in the page, its 12px doubling the gap under the tabs) */
+  #view > .view-head.ph-moved,#view > .tl-controls.ph-moved,#view .ftree.ph-moved{display:none!important}
   .f-row .segb{flex:none}
   .f-row .segb button{min-height:36px;padding:4px 12px;font-size:.86rem}
   /* Files: the ⋯ More menu (Scan to PDF, Convert…) as a round icon beside Cloud, so the row stays on one line */
