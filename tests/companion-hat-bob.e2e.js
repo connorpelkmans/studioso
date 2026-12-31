@@ -35,6 +35,8 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     ok(b.seen.every(([, h]) => h === null) && b.seen.some(([t]) => Math.abs(t) > 4), "with no hat, only the cap bobs");
     const c = await run("plain-mochi", ["hat"]);
     ok(c.seen.every(([, h]) => h === null), "Mochi's sprout goes away under a hat, so nothing bobs");
+    const cov = await page.evaluate(() => ["hat", "crown"].map(h => { const d = document.createElement("div"); d.innerHTML = SBCOMP.rigSvg("plain-hilo", {wear: [h]}); return d.querySelectorAll(".cp-topw .cp-acc-" + h).length; }));
+    ok(cov.join() === "1,1", "a crown rides as a hat does");
     ok(!errs.length, "no page errors: " + errs.join("; "));
     console.log("companion-hat-bob: " + n + " checks passed");
   } finally { await browser.close(); server.close(); }
