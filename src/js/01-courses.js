@@ -615,6 +615,7 @@ function viewCourseDetail(c){
     ${c.dropped ? `<div class="term-bar drop-bar" role="note"><span><b>Dropped${isDate(c.dropped) ? " " + esc(fmtDropDay(c.dropped)) : ""}.</b> Its tasks and marks are kept here and on Grades as Dropped (W), left out of your GPA, your plan and reminders.</span><button class="btn small" data-act="course-undrop" data-id="${esc(c.id)}">Restore Course</button></div>` : ""}
     ${c.notes ? c2Box("notes", "Notes", "", `<p class="notes">${esc(c.notes)}</p>`) : ""}
     ${searchNote()}
+    ${window.SBSETUP ? SBSETUP.courseCard(c) : ""}
     ${window.SBPREP ? SBPREP.courseHtml(c) : ""}
     ${(l => l.length ? c2Box("todo", "To Do", l.length, taskList(l, {hideCourse:true})) : "")(by("todo"))}
     ${(l => l.length ? c2Box("doing", "In Progress", l.length, taskList(l, {hideCourse:true})) : "")(by("doing"))}

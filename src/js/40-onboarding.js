@@ -17,7 +17,7 @@
   const markDone = fromRun => { try { if (fromRun !== false && mode === "first" && setupGet().firstRunAt && !setupGet().firstRunDoneAt) setupSet({firstRunDoneAt: Date.now()}); localStorage.setItem(KEY, "1"); const a = acctKey(); if (a) localStorage.setItem(a, "1"); if (!extra()) localStorage.setItem(KEY + ":at", String(Date.now())); if (mode === "first" && !localStorage.getItem(KEY + ":first")) localStorage.setItem(KEY + ":first", String(Date.now())); } catch (e) {} };
   const isEmpty = () => !Object.keys(state.courses || {}).length && !Object.keys(state.tasks || {}).length;
   // The tour is open, or still to come for this account
-  window.SBOB = {pending: () => !!document.querySelector("dialog[open] .ob") || (!isDone() && isEmpty()), T: {plan: null}, setupAt: () => 0};
+  window.SBOB = {pending: () => !!document.querySelector("dialog[open] .ob") || (!isDone() && isEmpty()), T: {plan: null}, setupAt: () => 0, settled: () => settled()};
 
   // The Backups step: Google Drive or OneDrive on the website, or a folder where the browser allows it
   const cbk = () => window.SBCLOUD && SBCLOUD.backup;
@@ -779,6 +779,7 @@
     if (!settled()) return;
     if (!isEmpty()) { markDone(false); stop(); releaseQuote(); return; }
     if (dlg.open || document.getElementById("qod") || document.hidden) return;
+    if (window.SBSETUP && SBSETUP.pending()) return;   // a course setup from the website comes first (97-course-setup.js)
     stop(); quoteHeld = null;
     try { if (window.SBSTREAK) SBSTREAK.newUser(); } catch (e) {}
     start("first");

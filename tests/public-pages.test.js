@@ -145,6 +145,7 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
     ok(/<title>UBC MATH 101 Flashcards: Midterm and Final Review by Topic \| Studyboard<\/title>/.test(x.t) && /3 free flashcard sets with 45 terms for MATH 101 at University of British Columbia, covering Integration by Parts, Volumes\./.test(x.t), "it says what its sets cover");
     ok(x.t.indexOf("math-101-final-review") < x.t.indexOf("math-101-integration-by-parts"), "whole-course reviews come first");
     ok(!/\/quizzes\/school/.test(x.t), "no link to quizzes that aren't there");
+    ok(/<aside class="pub-setup" data-nosnippet>[\s\S]*href="\/\?setup=ubc\.ca\/MATH101&amp;sync=canvas">Sync With Canvas<[\s\S]*href="\/\?setup=ubc\.ca\/MATH101&amp;syllabus=1">Use my syllabus instead</.test(x.t) && !/<h\d[^>]*>[^<]*this term/.test(x.t), "it offers to set the course up in the app, outside the headings and search snippets");
     x = await at("/flashcards/school/ubc/psyc-101");
     ok(x.r.status === 200 && /noindex,follow/.test(x.t), "one set: the page works but isn't indexed");
     ok((await at("/flashcards/school/ubc/chem-999")).r.status === 404 && (await at("/flashcards/school/nowhere")).r.status === 404 && (await at("/flashcards/school/constructor/math-101")).r.status === 404 && (await at("/quizzes/school/ubc")).r.status === 404, "an unknown school or course, or one with nothing published, is a 404");

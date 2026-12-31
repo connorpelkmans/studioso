@@ -238,7 +238,7 @@ async function initSupabase(ask){
     setTimeout(() => { if (!ask && sbShareFirst()) { sbHelloAfterShare(0); return; } if ((ask || !dlg.open) && !sbUser) sbSignInSheet(sbNextMode || (ask ? undefined : "hello")); sbNextMode = ""; }, ask ? 0 : 400); }
 }
 // Opened from a share link: the shared deck, note or quiz shows first, and the welcome sheet once it's closed
-const sbShareFirst = () => { try { return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
+const sbShareFirst = () => { try { if (window.SBSETUP && SBSETUP.pending()) return true; return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
 function sbHelloAfterShare(n){
   if (sbUser || n > 900) return;
   try { if (localStorage.getItem("studioso:welcomed")) return; } catch (e) { return; }
@@ -1296,9 +1296,14 @@ function sbWelcomeHtml(){
     <span class="sb-welc-acct"><button type="button" class="link-btn sb-welc-alt" data-sbm="signin">I Already Have an Account</button></span>
   </div>`;
 }
+// Working on this device without an account from here on (a later sign-in brings everything along). Someone who has already
+// answered the welcome keeps what they chose.
+function sbStayLocal(){
+  try { if (localStorage.getItem("studioso:welcomed")) return; localStorage.setItem("studioso:welcomed", "1"); localStorage.setItem(SB_CFG, JSON.stringify("local")); SBGUEST.chose(); } catch(e) {}
+}
 // "Not Now", or closing the first welcome or sign-in sheet
 function sbUseLater(first){
-  try { localStorage.setItem("studioso:welcomed", "1"); if (first) { localStorage.setItem(SB_CFG, JSON.stringify("local")); SBGUEST.chose(); } } catch(e) {}
+  if (first) sbStayLocal(); else { try { localStorage.setItem("studioso:welcomed", "1"); } catch(e) {} }
   syncLabel();
   toast(first ? "Saving on this device only. Sign in any time from Settings." : "Working on this device. Sign in from Settings to sync.");
 }

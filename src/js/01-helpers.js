@@ -162,8 +162,8 @@ const themeHex = (k, dflt) => {
   return themeHexMemo[k];
 };
 const courseLabel = c => c.code || c.name || "Untitled Course";
-// A course code from a school site
-const COURSE_CODE_RX = /\b([A-Za-z]{2,6})[\s_-]?(\d{2,4}[A-Za-z]?)\b/;
+// A course code from a school site (UBC puts the campus after the subject, "BIOL_V 121" or "BIOL_O 116": that's BIOL 121)
+const COURSE_CODE_RX = /\b([A-Za-z]{2,6})(?:_[VO](?=[\s_-]?\d))?[\s_-]?(\d{2,4}[A-Za-z]?)\b/;
 const cleanCourseCode = (raw, name) => {
   for (const s of [raw, name]) { const m = String(s || "").match(COURSE_CODE_RX); if (m) return m[1].toUpperCase() + " " + m[2].toUpperCase(); }
   return "";
