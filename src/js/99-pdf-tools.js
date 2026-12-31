@@ -1211,7 +1211,7 @@ function reviewMemoryStore(){
           label = {small: "made smaller", header: "header and page numbers added", wm: "watermark added", lock: "locked", pw: ""}[act];
           if (act === "small" && out.length >= bytes.length * 0.97) { set("Already small"); continue; }
         }
-        if (act === "pw") { zip.push({name: (curRev(f).name || f.name).replace(/(\.pdf)?$/i, ".pdf"), data: await lib().protect(out, {pw: val("pw1"), print: true, copy: false})}); set("Protected"); ok++; continue; }
+        if (act === "pw") { zip.push({name: (f.name || curRev(f).name).replace(/(\.pdf)?$/i, ".pdf"), data: await lib().protect(out, {pw: val("pw1"), print: true, copy: false})}); set("Protected"); ok++; continue; }
         await newVersion(fid, out, label); set(act === "small" ? `Done: ${mb(bytes.length)} → ${mb(out.length)}` : "Done"); ok++;
       } catch (err) { set((err && err.message) || "Couldn't change this one"); fail++; }
     }
@@ -1352,7 +1352,7 @@ function reviewMemoryStore(){
 .pdt-body select{max-width:100%}
 .pdt-files{list-style:none;margin:0;padding:0;display:grid;gap:4px;max-height:40vh;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 10px}
 .pdt-files li{display:flex;align-items:center;justify-content:space-between;gap:10px}
-.pdt-drop.small{padding:10px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.pdt-drop.small{padding:10px;display:flex;flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
 .pdt-drop.small > p{display:none}
 .pdt-drop.small > select{flex:1;min-width:150px;width:auto;margin:0}
 @media (hover:none){.pdt-dropsay{display:none!important}}

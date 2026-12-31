@@ -5,6 +5,7 @@ const L = require("pdf-lib");
 const src = require("../scripts/app-files").source();
 const block = (a, b, names) => { const i = src.indexOf(a), j = src.indexOf(b, i); assert.ok(i > 0 && j > i, "markers " + a); return new Function(src.slice(i + a.length, j) + `; return {${names}};`)(); };
 const E = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeLex, pdeStrip, pdeBake, pdeProbe, pdeBadChars, pdeTidy, pdeInside, pdeCmap, pdeWrap, pdeFontRights, pdeShapeOps, pdeReorg, pdeSigned, pdeOcrLayer, pdeCompress, pdeShown, pdeNumText, pdePage, pdeImages, pdeDetectFields, pdeProtect, pdeRealSpaces, pdeMark, pdeSegs, pdeUnmark, pdeRunsMap, pdeMeasureMix, pdeFamOf, pdeJoinRuns, pdeFillKind");
+const ES = block("/*PDFEDIT-ENGINE-START*/", "/*PDFEDIT-ENGINE-END*/", "pdeSentences, pdeHeadLines, pdeHeadSize, pdeWmSize, pdeFillKind, pdeDetectFields, pdeInPlace");
 const T = block("/*PDFTOOLS-START*/", "/*PDFTOOLS-END*/", "pdtParagraphs, pdtDocxBody, pdtTokens, pdtReadDocx");
 const RD = block("/*PDFREAD-START*/", "/*PDFREAD-END*/", "pdrShare, pdrPick, pdrBest, pdrStudy, pdrAsk");
 const RV = block("/*REVIEW-START*/", "/*REVIEW-END*/", "REVIEW_ON, reviewNorm, reviewMerge, reviewCan, reviewKey, reviewMemoryStore");
@@ -405,6 +406,38 @@ const region = (it, extra) => Object.assign({k: "t", p: 1, o: [it.x, it.y], r: 0
     s = RD.pdrStudy(pages(130, 3500), 58000, 1000); ok(s.used.length === 58 && s.used[57].n === 58 && s.rest[0] === 59 && s.rest[1] === 130 && size(s.used) <= 58000, "Study: a 130-page PDF uses as many pages as get enough each, and says which are left");
     s = RD.pdrStudy(pages(20, 9000, n => n % 2 ? "A short page." : ""), 58000, 1000); ok(s.used.find(p => p.n === 2).t.length > 5000 && s.used.find(p => p.n === 1).t === "A short page.", "Study: what short pages don't need goes to the long ones");
     ok(/[.!?]$/.test(s.used.find(p => p.n === 2).t), "Study: a shortened page ends at the end of a sentence");
+  }
+  /* Fixes from the full review of the editor and the tools */
+  {
+    const sents = t => ES.pdeSentences(t).map(([a, b]) => t.slice(a, b).trim());
+    ok(JSON.stringify(sents("Dr. Lee said no. Then we left at 9 a.m. We met J. R. Smith, Ph.D. in the U.S. Army.")) === JSON.stringify(["Dr. Lee said no.", "Then we left at 9 a.m.", "We met J. R. Smith, Ph.D. in the U.S. Army."]), "Read Aloud: titles, initials and “a.m.” don't cut a sentence short");
+    ok(sents("See Fig. 3 and p. 12. It rose 7.4 percent, e.g. in May. \u201CReally?\u201D she asked.").length === 4 && sents("Smith et al. (2019) agree. Cats, dogs, etc. The rest is fine.").length === 3 && sents("No end here").length === 1, "nor do “Fig. 3”, “e.g.”, “et al.” or a decimal; “etc.” ends one when a new one follows");
+    const kind = k => ES.pdeFillKind(k, {date: "D", id: "I", name: "Maria Elena Garcia", cls: "C"});
+    ok(kind("first name") === "Maria" && kind("last name") === "Garcia" && kind("middle name") === "Elena" && kind("student name") === "Maria Elena Garcia" && kind("parent first name") === "" && kind("emergency contact last name") === "", "a form with the name in parts gets the right part in each, and nobody else's boxes are filled");
+    const one = ES.pdeHeadLines({text: "Garcia", pos: "tr", num: "tr", fmt: "n"}, 2, 9), two = ES.pdeHeadLines({text: "Garcia", pos: "tl", num: "tr", fmt: "n"}, 2, 9);
+    ok(one.length === 1 && one[0].text === "Garcia 2" && two.length === 2, "a header and page number in the same corner are one line (“Garcia 2”), not on top of each other");
+    const wide = t => t.length * 0.5, long = {text: "x".repeat(200), pos: "tl"};
+    ok(ES.pdeHeadSize({text: "Garcia", pos: "tr"}, [], 10, 612, wide) === 10 && ES.pdeHeadSize(long, [long], 10, 612, wide) * wide(long.text) <= 612 - 59, "a long header is made smaller so it stays on the page");
+    // form answers have their own room: a long form doesn't use up the drawn edits, or lose them when it's kept
+    const nf = new Function(fn + "; return normPdfEdits;")(), many = Array.from({length: 260}, (_, i) => ({id: "f" + i, k: "f", p: 1, name: "Box " + i, v: "x"})).concat([{id: "n1", k: "n", p: 1, o: [5, 5], fs: 11, t: "mine", c: "#000000", f: "h"}]);
+    const keptN = nf(many, 200, 1000); ok(keptN.length === 261 && keptN.some(e => e.id === "n1"), "260 form answers and a text box are all kept: " + keptN.length);
+    // PDF to Word: two columns are read one after the other, a heading is a heading, a word cut by a hyphen is whole again
+    const col = (x, from) => Array.from({length: 12}, (_, k) => ({str: `${from} words ${k + 1} of this column go on here`, x, y: 640 - k * 14, w: 220, fs: 10})), title = {str: "Sleep Timing and Grades", x: 150, y: 720, w: 310, fs: 20};
+    const twoCols = T.pdtParagraphs([[title, ...col(72, "left"), ...col(320, "right")].sort((a, b) => b.y - a.y || a.x - b.x)]), txt = twoCols.map(b => b.t || "").join(" ");
+    ok(txt.lastIndexOf("left words 12") < txt.indexOf("right words 1 ") && /^(Title|Heading)/.test(twoCols[0].style || ""), "PDF to Word reads two columns one after the other, and keeps the title as one: " + (twoCols[0].style || "none"));
+    // new words are written last in the file, and read where they are on the page (Compare, Read Aloud, Ask, Text View)
+    const od = await L.PDFDocument.create(), op = od.addPage([612, 792]), of = await od.embedFont(L.StandardFonts.Helvetica), draw = (t, x, y) => op.drawText(t, {x, y, size: 11, font: of});
+    ["Maria Garcia", "Professor Lee", "ENG 102"].forEach((t, k) => draw(t, 72, 700 - k * 24)); for (let k = 0; k < 6; k++) draw(`left ${k}`, 72, 600 - k * 16); for (let k = 0; k < 6; k++) draw(`right ${k}`, 320, 600 - k * 16);
+    const ob = await od.save(), ot = await textOf(ob), it0 = s => ot.find(i => i.s === s), edit = (s, t, id, x) => Object.assign(region(it0(s), {t, id}), x);
+    const oe = [edit("Maria Garcia", "Elena Garcia", "a"), edit("left 3", "LEFT three", "b"), edit("right 5", "RIGHT \u2713 \u0394", "c", {k: "t"}), {id: "d", k: "n", p: 1, o: [150, 652], fs: 11, f: "h", b: 0, i: 0, c: "#000000", t: "(added)", r: 0}];
+    const oOut = (await E.pdeBake(L, ob, oe, {fonts: {}, images: {}, annots: []})).bytes, oDoc = await pdfjs.getDocument({data: oOut.slice(), disableFontFace: true, isEvalSupported: false, verbosity: 0}).promise, oPage = await oDoc.getPage(1);
+    const plain = (await oPage.getTextContent()).items.map(i => i.str).filter(t => t.trim()).join("|"), placed = ES.pdeInPlace((await oPage.getTextContent({includeMarkedContent: true})).items).map(i => i.str).filter(t => t.trim()).join("|");
+    ok(plain.indexOf("Elena") > plain.indexOf("right 4") && /^Elena Garcia\|Professor Lee\|ENG 102\|\(added\)\|left 0\|left 1\|left 2\|LEFT three\|left 4\|left 5\|right 0.*\|right 4\|RIGHT/.test(placed), "edited words are read where they are on the page, columns kept apart: " + placed);
+    // two blank lines under one question are one answer's two lines
+    const wd = await L.PDFDocument.create(), wp = wd.addPage([612, 792]), wf = await wd.embedFont(L.StandardFonts.Helvetica);
+    wp.drawText("1. What gas is released?", {x: 72, y: 700, size: 12, font: wf}); [676, 652].forEach(y => wp.drawLine({start: {x: 72, y}, end: {x: 500, y}, thickness: 0.8}));
+    const wb = await wd.save(), wi = (await textOf(wb)).map(i => ({str: i.s, o: [i.x, i.y], w: i.w, fs: i.fs, r: 0})), wl = await L.PDFDocument.load(wb), names2 = ES.pdeDetectFields(E.pdePage(L, wl, 1).content, wi).map(f => f.name);
+    ok(names2.length === 2 && /gas is released/.test(names2[0]) && names2[1] === names2[0] + ", line 2", "Make Fillable names a second line after its question, not “Field 2”: " + names2.join(" / "));
   }
   console.log(`\n${n} checks passed`);
 })().catch(e => { console.error("FAIL:", e && e.stack || e); process.exit(1); });

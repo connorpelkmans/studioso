@@ -4129,7 +4129,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     const my = R;
     try {
       const page = await R.doc.getPage(n); if (R !== my) return;
-      const vp = page.getViewport({scale: 1}), tc = await page.getTextContent(); if (R !== my) return;
+      const vp = page.getViewport({scale: 1}), tc = await pdeTextOf(page); if (R !== my) return;
       const items = [];
       for (const it of tc.items) {
         if (!it.transform) continue;
@@ -4643,7 +4643,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     try {
       if (blankOf(n)) t = "";
       else if (R.doc.office) { const d = new DOMParser().parseFromString(String(R.doc.office.pages[n - 1].html).replace(/<\/(p|div|td|th|li|h\d)>/gi, "$& "), "text/html"); d.querySelectorAll("style,script,svg").forEach(x => x.remove()); t = d.body.textContent || ""; }
-      else { const tc = await (await R.doc.getPage(n)).getTextContent(); t = tc.items.map(i => (i.str || "") + (i.hasEOL ? "\n" : "")).join(" "); }
+      else { const tc = await pdeTextOf(await R.doc.getPage(n)); t = tc.items.map(i => (i.str || "") + (i.hasEOL ? "\n" : "")).join(" "); }
     } catch (e) {}
     t = t.replace(/\s+/g, " ").trim();
     if (R === my) R.txt[n] = t;
@@ -5713,7 +5713,6 @@ dialog:has(.pdr-sheet){width:min(1180px,calc(100% - 24px));height:min(94vh,1400p
   .pdr-sheet[data-mode="edit"] .pdr-out #pdrSideBtn{display:none}   /* Save takes its place while editing */
   .pdr-sheet .pdr-out > a.btn{font-size:0;gap:0;min-width:40px;min-height:40px;padding:0 10px}   /* a Word or PowerPoint file's Download: its icon */
   .pdr-sheet{--pdr-hl-ico:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11l-6 6v3h9l3-3'/%3E%3Cpath d='M22 12l-4.6 4.6a2 2 0 0 1-2.8 0l-5.2-5.2a2 2 0 0 1 0-2.8L14 4'/%3E%3C/svg%3E")}
-  html .pde-saybar{bottom:calc(var(--pdr-dock,56px) * 2 + 10px)}
 }
 `;
   document.head.appendChild(css);
