@@ -129,8 +129,10 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
     const Q = "Queen's University", mk = (code, name, course, school) => ({code, name, sharer_name: "@studyboard", school_name: school, school_key: school === UBC ? "ubc.ca" : "queensu.ca", n: 15, course_key: course.replace(" ", ""), course_label: course, saves: 0, updated_at: "2026-12-01T00:00:00Z", preview: "x", data: {cards: [{front: "a", back: "b"}]}});
     const all = [mk("AAAA-AAA2", "MATH 101 Volumes", "MATH 101", UBC), mk("AAAA-AAA3", "MATH 101 Final Review: Series, Volumes", "MATH 101", UBC), mk("AAAA-AAA4", "MATH 101 Integration by Parts", "MATH 101", UBC),
       mk("AAAA-AAA5", "PSYC 101 Review: Memory", "PSYC 101", UBC), mk("AAAA-AAA6", "ECON 101 Elasticity", "ECON 101", UBC), mk("AAAA-AAA7", "ECON 101 Costs", "ECON 101", UBC), mk("AAAA-AAA8", "ECON 101 Trade", "ECON 101", UBC), mk("AAAA-AAA9", "ECON 101 Review: Supply", "ECON 101", Q)];
+    let hubs = [];
     const db = async (url, init) => {
       const fn = url.split("/rpc/")[1].split("?")[0], a = JSON.parse(init.body), src = a.p_kind === "deck" ? all : [];
+      if (fn === "official_hubs_list") return new Response(JSON.stringify(hubs || {}), {status: hubs ? 200 : 404});
       const tally = (key) => { const m = new Map(); src.forEach(r => { const k = key(r); m.set(k, (m.get(k) || 0) + 1); }); return m; };
       const out = fn === "public_search" ? src.filter(r => (!a.p_course || r.course_key === a.p_course) && (!a.p_school || r.school_key === a.p_school)).slice(a.p_offset, a.p_offset + a.p_limit)
         : fn === "public_page" ? src.filter(r => r.code === a.p_code) : fn === "public_schools" ? (src.length ? [{school_key: "ubc.ca", school_name: UBC, n: 7}, {school_key: "queensu.ca", school_name: Q, n: 1}] : [])
@@ -146,6 +148,14 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
     ok(x.t.indexOf("math-101-final-review") < x.t.indexOf("math-101-integration-by-parts"), "whole-course reviews come first");
     ok(!/\/quizzes\/school/.test(x.t), "no link to quizzes that aren't there");
     ok(/<aside class="pub-setup" data-nosnippet>[\s\S]*href="\/\?setup=ubc\.ca\/MATH101&amp;sync=canvas">Sync With Canvas<[\s\S]*href="\/\?setup=ubc\.ca\/MATH101&amp;syllabus=1">Use my syllabus instead</.test(x.t) && !/<h\d[^>]*>[^<]*this term/.test(x.t), "it offers to set the course up in the app, outside the headings and search snippets");
+    ok(!/course-hub/.test(x.t), "no Course Hub on the page while its course has none");
+    hubs = [{hub: "ubc.ca/MATH101", label: "MATH 101"}];
+    x = await at("/flashcards/school/ubc/math-101");
+    ok(/<section class="pub-sec pub-hub" id="course-hub"><h2>UBC MATH 101 Course Hub<\/h2>[\s\S]*rel="nofollow" href="\/\?hub=ubc\.ca\/MATH101&amp;src=course_page">Join the Course Hub</.test(x.t) && /Join the <a href="#course-hub">UBC MATH 101 Course Hub<\/a>/.test(x.t), "a course with an open Course Hub says so, in words search engines read, with a link to join");
+    ok(/<title>UBC MATH 101 Flashcards: Midterm and Final Review by Topic \| Studyboard<\/title>/.test(x.t) && canon(x.t) === S + "/flashcards/school/ubc/math-101", "and keeps its title and address");
+    ok(!/course-hub/.test((await at("/flashcards/school/ubc/econ-101")).t), "another course doesn't");
+    hubs = null;
+    ok((await at("/flashcards/school/ubc/math-101")).r.status === 200, "the page still works when the hubs can't be read");
     x = await at("/flashcards/school/ubc/psyc-101");
     ok(x.r.status === 200 && /noindex,follow/.test(x.t), "one set: the page works but isn't indexed");
     ok((await at("/flashcards/school/ubc/chem-999")).r.status === 404 && (await at("/flashcards/school/nowhere")).r.status === 404 && (await at("/flashcards/school/constructor/math-101")).r.status === 404 && (await at("/quizzes/school/ubc")).r.status === 404, "an unknown school or course, or one with nothing published, is a 404");
