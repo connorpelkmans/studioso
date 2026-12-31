@@ -348,13 +348,23 @@ const setupCard = (sch, key, label, n) => { const link = `/?setup=${encodeURICom
     <span>Connect ${esc(siteName)} and the due dates for all your courses stay up to date in your planner, with ${n === 1 ? "this set" : `${n <= SETUP_MAX ? "these" : "the top"} ${Math.min(n, SETUP_MAX)} sets`} ready to study. It's free.</span></div>
     <div class="pub-setup-acts"><a class="btn primary" rel="nofollow" href="${esc(link)}&amp;sync=${site}">Sync With ${esc(siteName)}</a><a class="pub-setup-alt" rel="nofollow" href="${esc(link)}&amp;syllabus=1">Use my syllabus instead</a></div></aside>`; };
 
+/* The course's official Course Hub (supabase-official-hubs.sql), on the page search engines already know for the course: an invite
+   link, /?hub=…, is the app's own page to them, and a page of its own would compete with this one. Only when it's open to join. */
+async function hubFor(env, sch, key){
+  if (!SETUP_SCHOOLS.has(sch.key)) return null;
+  try { const l = await rpc(env, "official_hubs_list", {}); return (Array.isArray(l) ? l : []).find(h => h && h.hub === `${sch.key}/${key}`) || null; } catch (e) { return null; }
+}
+const hubSection = (sch, key, full) => `<section class="pub-sec pub-hub" id="course-hub"><h2>${esc(full)} Course Hub</h2>
+    <p>The ${esc(full)} Course Hub is a free online study group for students in any section of the course. Ask and answer questions, share deadlines, plan study sessions, and use the flashcard sets together. It's run by Studyboard, not by ${esc(sch.name)}. Joining needs a free account, and students 13 to 17 and adults have separate hubs.</p>
+    <a class="btn primary" rel="nofollow" href="${esc(`/?hub=${encodeURIComponent(sch.key)}/${key}`)}&amp;src=course_page">Join the Course Hub</a></section>`;
+
 async function schoolCoursePage(env, section, slug, courseIn, origin){
   const K = KINDS[section], key = courseKey(courseIn.replace(/-/g, " ").toUpperCase()), other = otherOf(section);
   if (!key || !SCHOOL_BY_SLUG.has(slug)) return null;
   if (courseSlug(key) !== courseIn) return Response.redirect(`${origin}/${section}/school/${slug}/${courseSlug(key)}`, 301);
   const sch = await schoolOf(env, section, slug);
   if (!sch) return null;
-  const [found, also] = await Promise.all([schoolRows(env, section, sch, key, 120), hasAny(env, other, key, sch.key)]);
+  const [found, also, hub] = await Promise.all([schoolRows(env, section, sch, key, 120), hasAny(env, other, key, sch.key), section === "flashcards" ? hubFor(env, sch, key) : null]);
   if (!found.length) return null;
   // whole-course reviews first, then topics by name
   const list = found.sort((a, b) => (isReview(b) - isReview(a)) || byName(a, b)), label = list[0].course_label && courseKey(list[0].course_label) === key ? list[0].course_label : courseLabelOf(key);
@@ -362,9 +372,10 @@ async function schoolCoursePage(env, section, slug, courseIn, origin){
   const topics = list.filter(r => !isReview(r)).map(r => topicOf(r.name, label)).filter(Boolean);
   const cr = [[K.noun, `/${section}`], [sch.short, schoolPath(section, sch.name)], [full, path]];
   const body = `${crumbs(cr)}<div class="pub-hero"><h1>${esc(full)} ${esc(K.noun)}</h1>
-    <p class="lede">${esc(plural(list.length, "free " + K.one, "free " + K.many))} with ${esc(plural(units, K.unit))} for ${esc(label)} at ${esc(sch.name)}${topics.length ? `, covering ${esc(topics.slice(0, 8).join(", "))}` : ""}. Study them here without an account, or add them to Studyboard to review them on a schedule.</p></div>
+    <p class="lede">${esc(plural(list.length, "free " + K.one, "free " + K.many))} with ${esc(plural(units, K.unit))} for ${esc(label)} at ${esc(sch.name)}${topics.length ? `, covering ${esc(topics.slice(0, 8).join(", "))}` : ""}. Study them here without an account, or add them to Studyboard to review them on a schedule.${hub ? ` Taking it with others? Join the <a href="#course-hub">${esc(full)} Course Hub</a>.` : ""}</p></div>
     ${section === "flashcards" && SETUP_SCHOOLS.has(sch.key) ? setupCard(sch, key, label, list.length) : ""}
     <section class="pub-sec"><h2>${esc(plural(list.length, K.one, K.many))} for ${esc(full)}</h2>${listHtml(section, list)}</section>
+    ${hub ? hubSection(sch, key, full) : ""}
     <p class="pub-also">${also ? `Also see <a href="${esc(schoolCoursePath(other, sch.name, key))}">${esc(full)} ${other}</a>. ` : ""}<a href="${esc(schoolPath(section, sch.name))}">All ${esc(sch.short)} ${esc(K.noun.toLowerCase())}</a> · <a href="/${section}/course/${esc(courseSlug(key))}">${esc(label)} at every school</a></p>
     ${cta(section)}`;
   return {html: page({title: `${full} ${K.noun}: ${topics.length ? "Midterm and Final Review by Topic" : section === "quizzes" ? "Practice Questions" : "Study Sets"} | ${SITE}`,
@@ -559,7 +570,7 @@ async function refresh(request, env, origin){
   return ok;
 }
 // Cached pages are keyed by page version too, so a new release never serves pages built by the old one
-const PAGE_V = "7";
+const PAGE_V = "8";
 const cacheKey = u => { const k = new URL(u); k.searchParams.set("__v", PAGE_V); return new Request(k.toString(), {method: "GET"}); };
 export async function handlePublic(request, env, ctx){
   const url = new URL(request.url), origin = url.origin;
