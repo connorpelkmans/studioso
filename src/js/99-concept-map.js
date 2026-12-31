@@ -2939,5 +2939,5 @@ function addMapCopy(rec, course, label){
   applyChanges([{kind: "course", id: c.id, after}], label || `Added the map ${name}`, null, {quiet: true});
   return {course: c.id, map: copy.id, where: courseName(c)};
 }
-window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn, courseCard, examBtn, open, cardHtml, CMAP, state: () => M, peek: mapPeek, peekSvg, shown, redraw: () => { if (shown()) paint(); }};
+window.SBCMAP = {any: () => Object.values(state.courses || {}).some(c => mapsOf(c).length > 0), createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn, courseCard, examBtn, open, cardHtml, CMAP, state: () => M, peek: mapPeek, peekSvg, shown, redraw: () => { if (shown()) paint(); }};
 })();

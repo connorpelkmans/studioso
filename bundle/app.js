@@ -274,6 +274,8 @@ const SBESS = (() => {
     {id: "groups", kind: "tab", label: "Groups", when: "joining a study group"},
     {id: "companion", kind: "tab", label: "Companion", when: "opening it from Search"},
     {id: "decks", kind: "review", label: "Flashcard extras", when: "your first deck"},
+    {id: "maps", kind: "review", label: "Concept Maps", when: "your first deck or concept map", follows: "decks"},
+    {id: "present", kind: "review", label: "Presentations", when: "your first deck or presentation", follows: "decks"},
     {id: "examprep", kind: "today", label: "Exam Prep", when: "an exam in the next 14 days"},
     {id: "crunch", kind: "today", label: "Crunch Forecast", when: "being short of time before a deadline"},
     {id: "companion-lines", kind: "today", label: "Companion lines", when: "opening the Companion", follows: "companion"},
@@ -2805,7 +2807,7 @@ async function initSupabase(ask){
     setTimeout(() => { if (!ask && sbShareFirst()) { sbHelloAfterShare(0); return; } if ((ask || !dlg.open) && !sbUser) sbSignInSheet(sbNextMode || (ask ? undefined : "hello")); sbNextMode = ""; }, ask ? 0 : 400); }
 }
 // Opened from a share link: the shared deck, note or quiz shows first, and the welcome sheet once it's closed
-const sbShareFirst = () => { try { if (window.SBSETUP && SBSETUP.pending()) return true; return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
+const sbShareFirst = () => { try { if ((window.SBSETUP && SBSETUP.pending()) || (window.SBHUBS && SBHUBS.pending())) return true; return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
 function sbHelloAfterShare(n){
   if (sbUser || n > 900) return;
   try { if (localStorage.getItem("studioso:welcomed")) return; } catch (e) { return; }
@@ -18945,6 +18947,7 @@ function viewCourseDetail(c){
     ${typeof SBHEAT !== "undefined" ? SBHEAT.courseHtml(c) : ""}
     ${coursePaceHtml(c)}
     ${courseTeamHtml(c, "")}
+    ${window.SBHUBS ? SBHUBS.courseCard(c) : ""}
     ${window.SBMATES ? SBMATES.courseCard(c) : ""}
     ${courseFilesHtml(c)}
     ${courseDecksHtml(c)}
@@ -47665,6 +47668,7 @@ hook("boot", boot);
     window.SBOPEN = q => {
       try {
         const a = q.get("action"), task = q.get("task") || q.get("sbtask"), dk = q.get("deck"), gp = q.get("group");
+        if (q.get("hub") && window.SBHUBS) return SBHUBS.open(q.get("hub"), q.get("from"));
         if (dk || gp) {
           const N = window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.normCode, code = N && N(dk || gp).code;
           if (!code) return false;
@@ -48910,6 +48914,9 @@ hook("boot", boot);
   // A Course Hub (kind "course", supabase-classmates.sql) has no owner: whoever started it is just a member
   const isOwner = g => g && g.kind !== "course" && g.owner_id === myId();
   const isHub = g => !!g && g.kind === "course";
+  // An official hub (97-course-hubs.js) has an invite link, and keeps its size to itself until there are 10 people
+  const hubId = g => window.SBHUBS ? SBHUBS.hubOf(g) : "";
+  const fewIn = g => !!hubId(g) && (S.members[g.id] || []).length < 10;
 
   function offlineView(){
     const local = !sbConfig(), preview = inPreview();
@@ -48932,7 +48939,7 @@ hook("boot", boot);
     const cards = (gs || []).map(g => {
       const ms = S.members[g.id] || [], ch = S.changed[g.id] || 0;
       // each part keeps its words together, so a wrapped line breaks between parts ("You Own / It" left "It" alone on a line)
-      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).map(x => `<span class="g2-mseg">${esc(x)}</span>`).join(" · ");
+      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", fewIn(g) ? "" : plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).map(x => `<span class="g2-mseg">${esc(x)}</span>`).join(" · ");
       const pill = isProj(g) && g.project_due ? `<span class="g2-pill due">Due ${esc(fmtShort(g.project_due))}</span>` : ch ? `<span class="g2-pill grp-upd">${plural(ch, "Update")} for Your Copies</span>` : "";
       return `<article class="grp-card g2-card k-${isProj(g) ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" data-sort-id="${esc(g.id)}" style="--c:${esc(grpColor(g))}">
         <button class="grp-main" data-act="grp-open" data-id="${esc(g.id)}">
@@ -49105,7 +49112,7 @@ hook("boot", boot);
     const ms = S.members[g.id] || [], proj = isProj(g), due = proj && GTL.isDay(g.project_due) ? `<span>Due ${esc(fmtShort(g.project_due))}</span>` : "";
     return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
       <div class="g2-band"><span class="g2-kick">${proj ? `<span class="g2-kick-x">Group </span>Project` /* the first word drops on narrow phones, where the whole label was cut to "Group Proje…" */ : isHub(g) ? "Course Hub" : "Study Group"}</span>
-        <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}" aria-label="${proj ? "Invite Teammates" : "Invite Classmates"}">Invite<span class="g2-inv-x">&nbsp;${proj ? "Teammates" : "Classmates"}</span></button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
+        <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) && !hubId(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}" aria-label="${proj ? "Invite Teammates" : "Invite Classmates"}">Invite<span class="g2-inv-x">&nbsp;${proj ? "Teammates" : "Classmates"}</span></button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
         <div class="g2-txt"><h2>${esc(g.name)}</h2>
           <div class="g2-meta">${g.course ? `<span class="g2-code">${esc(g.course)}</span>` : ""}<span class="grp-avs">${ms.slice(0, 8).map(m => av(m.display_name, m.user_id)).join("")}${ms.length > 8 ? `<span class="grp-av more">+${ms.length - 8}</span>` : ""}</span>${due}</div></div></div>
@@ -50908,7 +50915,7 @@ hook("boot", boot);
     const ms = (S.members[g.id] || []).slice().sort((a, b) => (b.role === "owner") - (a.role === "owner") || String(a.display_name).localeCompare(String(b.display_name)));
     const owner = isOwner(g), ext = extOf(g.id), today = todayISO();
     const mine = ms.find(m => m.user_id === myId());
-    return `<section class="grp-sec" id="grpMembers"><h3 class="fsec">${ICON_GROUP}Members<span class="n">${ms.length}</span></h3>
+    return `<section class="grp-sec" id="grpMembers"><h3 class="fsec">${ICON_GROUP}Members${fewIn(g) ? "" : `<span class="n">${ms.length}</span>`}</h3>
       ${mine ? `<div class="mc-me"><span class="mc-dot" style="--mc:${esc(memberHue(g.id, myId()))}" aria-hidden="true"></span><span class="mc-t"><b>Your Color</b></span><button type="button" class="btn small" data-act="grp-color" data-id="${esc(g.id)}">${mine.color ? "Change" : "Pick a Color"}</button></div>` : ""}
       <ul class="grp-members">${ms.map(m => {
         const st = ext ? streakOf(ext, m.user_id) : 0, bd = ext ? badgesFor(g, m.user_id) : [], me2 = m.user_id === myId();
@@ -51356,6 +51363,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
   function inviteSheet(g){
     if (!g) return;
+    if (hubId(g)) { SBHUBS.inviteSheet(hubId(g)); return; }
     rememberWebUrl();
     const me = myFirst(), link = linkFor("group", g.invite_code, me);
     const fk = freeGrpKind(g);
@@ -54470,7 +54478,7 @@ html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::aft
     catch (e) { console.warn("course setup", e); const b = $("#csGo"); if (b) b.disabled = false; toast("Couldn't add those sets. Try again."); return; }
     wr(PEND, null);
     if (!sbUser) sbStayLocal();   // they've chosen to start here: no welcome sheet on top of their new course
-    const all = rd(DONE) || {}; all[cid] = Object.assign({}, all[cid], {at: now}); wr(DONE, all);
+    const all = rd(DONE) || {}; all[cid] = Object.assign({}, all[cid], {at: now, school: p.school}); wr(DONE, all);
     dlg.close();
     ui.tab = "courses"; ui.courseId = cid; ui.courseTab = ""; window.scrollTo(0, 0);
     if (changes.length) applyChanges(changes, c.cid ? `Added ${nOf(list.length, "set")} to ${c.code}` : `Added ${c.code}${list.length ? ` with ${nOf(list.length, "set")}` : ""}`); else render();
@@ -54572,6 +54580,7 @@ html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::aft
   function courseCard(c){
     const s = (rd(DONE) || {})[c.id];
     if (!s || s.off || !can() || c.dropped || !dues(c).length || groupFor(c)) return "";
+    if (window.SBHUBS && SBHUBS.isFor(c)) return "";   // the whole class has a ready-made group
     if (window.SBMATES && SBMATES.courseCard(c)) return "";   // synced from a school site: Classmates and its Course Hub are on the page already
     return `<section class="cs-card" aria-label="Study with your class"><span class="cs-ic" aria-hidden="true">${c2Ic(C2_ICONS.team)}</span>
       <div class="cs-tx"><b>Taking ${esc(courseLabel(c))} with friends?</b><span class="mini">Start a group and send one link. They get the same due dates and sets.</span></div>
@@ -54616,6 +54625,222 @@ html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::aft
   });
 
   window.SBSETUP = {pending, courseCard, afterShare, T: {csParse, csLabel, csTopic, csName, csPick, csMarks, csMarked}};
+})();
+/* ===== module: 97-course-hubs.js ===== */
+/* Official Course Hubs: one ready-made group for a whole course at a school, with Studyboard's sets for it already inside
+   (supabase-official-hubs.sql). Offered once after a school site sync brings the course in, and always on the course's page:
+   for a course synced from that school's site, and for one added by hand or from a syllabus when the student's school is this
+   one. An invite link, ?hub=<school key>/<course key>, works without either. Joining needs a free account and a birthday
+   (13 to 17 and adults have separate hubs, which the server picks). */
+(() => {
+  const PEND = "sb:hubPending", ASKED = "sb:hubAsked", SITE = "https://studyboardapp.com/";
+  /*CH-START*/
+  // "ubc.ca/biol121" -> "ubc.ca/BIOL121", or "" for anything else
+  function chParse(v){ const m = /^([a-z0-9][a-z0-9.-]{1,79})\/([a-z0-9]{2,24})$/i.exec(String(v || "").trim()); return m ? m[1].toLowerCase() + "/" + m[2].toUpperCase() : ""; }
+  // Whether a hub is for this course: "yes", "ask" (same code, but no school known yet) or "" (another course or school).
+  // c: {keys, raw, origin (the school site it's synced from), school (the student's), page (the school of the website page it came from)}
+  function chMatch(h, c){
+    if (!h || !(c.keys || []).some(k => String(k || "").toUpperCase() === h.course)) return "";
+    if (h.school_key === "ubc.ca" && /[A-Za-z]_O(?=[\s_-]?\d)/.test(c.raw || "")) return "";   // the Okanagan campus has its own courses
+    if (c.origin) return (h.origins || []).includes(String(c.origin).toLowerCase()) ? "yes" : "";
+    if (c.school) return c.school === h.school_key ? "yes" : "";
+    return c.page ? (c.page === h.school_key ? "yes" : "") : "ask";
+  }
+  /*CH-END*/
+  const rd = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch (e) { return null; } };
+  const wr = (k, v) => { try { if (v == null) localStorage.removeItem(k); else localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const G = () => (window.SBGROUPS && SBGROUPS.share) || null;
+  const can = () => !inPreview() && !!window.SBSHARE && SBSHARE.can() && !!G();
+  const inNow = () => !!G() && G().online();
+  const sets = h => Number(h.sets) || 0, plural = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
+
+  /* The hubs there are. Asked for once, then again after an hour or when someone signs in or out */
+  const S = {who: null, list: [], at: 0, busy: null, bad: 0};
+  const who = () => inNow() ? G().myId() : "";
+  function load(force){
+    if (!can()) return Promise.resolve([]);
+    if (S.who !== who()) { S.who = who(); S.at = 0; S.busy = null; S.list = S.list.map(h => Object.assign({}, h, {group_id: null})); }
+    if (S.busy) return S.busy;
+    if (!force && S.at && Date.now() - S.at < 36e5) return Promise.resolve(S.list);
+    const me = S.who;
+    const p = S.busy = (async () => {
+      try {
+        const r = inNow() ? await (async () => { const x = await G().cli().rpc("official_hubs_list", {}); if (x.error) throw x.error; return x.data; })() : await SBSHARE.T.rpc("official_hubs_list");
+        if (S.who === me) { S.list = (Array.isArray(r) ? r : []).filter(h => h && chParse(h.hub)); S.bad = 0; }
+      } catch (e) { S.bad = 1; }
+      if (S.who === me) { S.at = S.bad ? Date.now() - 36e5 + 6e4 : Date.now(); S.busy = null; }   // (a failed look is tried again in a minute)
+      return S.list;
+    })();
+    return p;
+  }
+  function facts(c){
+    const m = window.SBMATES ? SBMATES.T.cmPayload([c])[0] : null, k = G().codeKey, st = state.settings || {}, pg = (rd("sb:courseSetups") || {})[c.id] || {};
+    // (what the school site called it: the app's own code leaves out UBC's campus letter)
+    const as = (c.cv && st.canvas && st.canvas.courses && st.canvas.courses[c.cv.ou]) || {}, sc = SBSHARE.schoolOf();
+    return {keys: [k(c.code), k(c.name)], raw: [c.code, c.name, as.code, as.name].join(" "), origin: m ? m.origin : "", school: (sc && sc.key) || "", page: pg.school || ""};
+  }
+  // {h, how} for a course, or null
+  function match(c){
+    if (!c || c.archived || c.dropped || !S.list.length) return null;
+    const f = facts(c); let ask = null;
+    for (const h of S.list) { const how = chMatch(h, f); if (how === "yes") return {h, how}; if (how) ask = ask || {h, how}; }
+    return ask;
+  }
+  const isFor = c => { const m = match(c); return !!m && m.how === "yes"; };
+  // The hubs for their courses that they're not in and haven't been asked about
+  function offers(){
+    if (!can()) return [];
+    const seen = rd(ASKED) || {}, out = new Map();
+    coursesArr().forEach(c => { const m = match(c); if (m && m.how === "yes" && !m.h.group_id && !seen[m.h.hub]) out.set(m.h.hub, m.h); });
+    return [...out.values()];
+  }
+  const asked = hs => { const o = rd(ASKED) || {}; hs.forEach(h => { o[h.hub] = 1; }); wr(ASKED, o); };
+
+  /* On the course's page */
+  let drew = false;
+  function courseCard(c){
+    if (!can() || !c || c.archived || c.dropped) return "";
+    if (S.who !== who() || !S.at || Date.now() - S.at > 36e5) { if (!drew) { drew = true; load().then(() => { drew = false; if (S.list.length) scheduleRender(); }); } }
+    const m = match(c); if (!m) return "";
+    const h = m.h, box = body => c2Box("mates", "Course Hub", "", body, "mates-card hub-card");
+    if (m.how === "ask") return box(`<p class="mates-txt">Some schools have a ready-made group for ${esc(h.label)}. Pick your school to see if yours does.</p>
+      <div class="row-actions"><button type="button" class="btn small" data-act="hub-school">Choose My School</button></div>`);
+    if (h.group_id) return box(`<p class="mates-txt"><b>You're in the ${esc(h.label)} Course Hub.</b></p>
+      <div class="row-actions"><button type="button" class="btn small primary" data-act="mates-hub-open" data-id="${esc(h.group_id)}">Open Course Hub</button><button type="button" class="btn small" data-act="hub-invite" data-id="${esc(h.hub)}">Invite Classmates</button></div>`);
+    return box(`<p class="mates-txt"><b>One group for everyone taking ${esc(h.label)} at ${esc(h.school)}.</b></p>
+      <p class="mates-txt mini">${has(h)}</p>
+      <div class="row-actions"><button type="button" class="btn small primary" data-act="hub-join" data-id="${esc(h.hub)}">Join Course Hub</button></div>`);
+  }
+  const has = h => `${h.members ? `${Number(h.members)} members. ` : ""}${sets(h) ? `${plural(sets(h), "flashcard set")} ready to study, plus` : "It has"} shared deadlines, questions and chat.`;
+
+  /* The offer, for one hub or several. from: who sent the link */
+  function joinSheet(hs, o){
+    o = o || {}; asked(hs);
+    const one = hs.length === 1 ? hs[0] : null, guest = !inNow();
+    openSheet(`<form class="sheet hub-sheet">${head(one ? `${one.label} Course Hub` : "Your Course Hubs")}<div class="sheet-body">
+      <p style="margin:0">${o.from ? `${esc(o.from)} invited you. ` : ""}${one ? `One group for everyone taking ${esc(one.label)} at ${esc(one.school)}.` : "Your courses have ready-made groups, each for everyone taking that course at your school."}</p>
+      ${one ? `<ul class="mates-points hub-points">${sets(one) ? `<li><b>${plural(sets(one), "flashcard set")}</b> ready to study</li>` : ""}<li><b>Questions</b> anyone can ask and answer</li><li><b>Deadlines and study sessions</b> to share</li></ul>`
+        : `<fieldset class="cs-sets"><legend>Join</legend>${hs.map((h, i) => `<label class="mi-check cs-set"><input type="checkbox" name="h" value="${i}" checked> <span class="cs-n">${esc(h.label)}</span><span class="mini">${sets(h) ? plural(sets(h), "flashcard set") : ""}</span></label>`).join("")}</fieldset>`}
+      <p class="mini" style="margin:0">Members see your name and what you post there, never your marks or email. Anyone with the link can join. Students 13 to 17 and adults have separate hubs.</p>
+      ${guest ? `<p class="mini" style="margin:0">Joining needs a free account. Everything you've added here comes with you.</p>` : ""}</div>
+      <div class="sheet-foot">${guest ? `<button type="button" class="btn" id="hubSignIn">I Have an Account</button>` : ""}<span class="spacer"></span><button type="button" class="btn" data-act="close">Not Now</button><button type="button" class="btn primary" id="hubGo">${guest ? "Create a Free Account" : one ? "Join Course Hub" : "Join"}</button></div></form>`, () => false);
+    const go = $("#hubGo"), picked = () => one ? hs : [...dlg.querySelectorAll('.hub-sheet input:checked')].map(b => hs[Number(b.value)]);
+    if (!one) { const draw = () => { const n = picked().length; go.disabled = !n; if (!guest) go.textContent = n ? `Join ${plural(n, "Course Hub")}` : "Join"; }; draw(); dlg.querySelectorAll(".hub-sheet input").forEach(b => b.addEventListener("change", draw)); }
+    // (the choice waits for them to be signed in, then carries on by itself)
+    const sign = mode => { wr(PEND, {hubs: picked().map(h => h.hub), join: 1, at: Date.now()}); keep = true; dlg.close(); setTimeout(() => { keep = false; }, 60); out = -20; start(); setTimeout(() => window.SBGUEST && SBGUEST.is() ? SBGUEST.signUp(mode) : sbAsk(), 120); };
+    const si = $("#hubSignIn"); if (si) si.addEventListener("click", () => sign("signin"));
+    go.addEventListener("click", () => guest ? sign("signup") : join(picked(), go));
+  }
+  async function join(hs, btn){
+    if (!hs.length) return;
+    if (btn) btn.disabled = true;
+    // The birthday question decides which hub it is, and takes this sheet's place
+    if (window.SBUNAME && SBUNAME.ageReady && !(await SBUNAME.ageReady().catch(() => true))) { if (btn && btn.isConnected) btn.disabled = false; return; }
+    const ok = []; let bad = "";
+    for (const h of hs) {
+      try { const r = await G().cli().rpc("official_hub_join", {p_hub: h.hub}); if (r.error) throw r.error; ok.push({h, gid: r.data}); }
+      catch (e) { const m = String((e && e.message) || ""); bad = /fetch|network|Load failed/i.test(m) ? "Couldn't reach Studyboard. Check your connection and try again." : /SB_AGE_NEEDED/.test(m) ? "Add your birthday first, then try again." : m.replace(/^SB_[A-Z_]+:\s*/, "").slice(0, 200) || "Something went wrong. Try again."; }
+    }
+    if (btn && btn.isConnected) btn.disabled = false;
+    if (!ok.length) { toast(bad, null, null, {error: true}); return; }
+    ok.forEach(x => { const h = S.list.find(y => y.hub === x.h.hub); if (h) h.group_id = x.gid; });
+    wr(PEND, null);
+    if (dlg.open) dlg.close();
+    toast(bad || (ok.length === 1 ? `You joined the ${ok[0].h.label} Course Hub` : `You joined ${plural(ok.length, "Course Hub")}`));
+    load(true);
+    SBGROUPS.openFresh(ok[0].gid);
+  }
+
+  /* After a sync they started: true when there's a hub to offer */
+  async function synced(){
+    if (!can()) return false;
+    await load();
+    if (!offers().length) return false;
+    let n = 0;
+    const go = () => { const hs = offers(); if (!hs.length || ++n > 240) return; if (dlg.open || document.hidden) { setTimeout(go, 500); return; } joinSheet(hs); };
+    setTimeout(go, 900);
+    return true;
+  }
+  // Courses that were here before their hub was: one quiet mention
+  function nudge(){
+    const hs = offers(); if (!hs.length || !inNow() || dlg.open || rd(PEND)) return;
+    asked(hs);
+    toast(hs.length === 1 ? `${hs[0].label} has a Course Hub: one group for everyone taking it at ${hs[0].school}.` : "Your courses have Course Hubs: one group for each whole class.", null, {label: "Show Me", fn: () => joinSheet(hs)});
+  }
+  setTimeout(() => { if (inNow() && coursesArr().length) load().then(() => setTimeout(nudge, 3000)); }, 9000);
+
+  /* Inviting */
+  function inviteSheet(hub){
+    const h = S.list.find(x => x.hub === hub), label = h ? h.label : hub.split("/")[1].replace(/^([A-Z]+)(\d.*)$/, "$1 $2"), me = SBGROUPS.myName();
+    G().rememberWebUrl();
+    const link = (G().linkFor("hub", hub, me) || `${SITE}?hub=${encodeURIComponent(hub)}${me ? "&from=" + encodeURIComponent(me) : ""}`).replace("%2F", "/");
+    openSheet(`<div class="sheet">${head(`Invite to ${label}`)}<div class="sheet-body">
+      <p style="margin:0">Send this link to anyone taking ${esc(label)}. They need a free account, and don't have to connect their school site.</p>
+      <div class="grp-link"><input type="text" readonly value="${esc(link)}" aria-label="Invite link" id="hubLink"><button type="button" class="btn small" id="hubCopy">Copy Link</button></div>
+      <p class="mini" style="margin:0">Students 13 to 17 and adults have separate hubs, so a friend in the other age group won't be in yours.</p></div>
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn primary" id="hubSend">Send Invite</button></div></div>`);
+    $("#hubCopy").addEventListener("click", () => G().copyText(link, "Invite link copied"));
+    $("#hubSend").addEventListener("click", () => G().sendText("Course Hub Invite", `${me ? me + " invited you" : "You're invited"} to the ${label} Course Hub${h ? ` for everyone taking it at ${h.school}` : ""} on Studyboard. ${h && sets(h) ? `${plural(sets(h), "flashcard set")} are ready to study, and you can` : "You can"} ask questions and share deadlines. Join free.`, link));
+  }
+
+  /* Opening a link: waits for sign-in to settle and for anything else on screen */
+  let watch = 0, out = 0, busy = false, keep = false;
+  function take(){ const p = rd(PEND); if (p && Array.isArray(p.hubs) && p.hubs.length && Date.now() - p.at < 864e5) return p; if (p) wr(PEND, null); return null; }
+  const pending = () => can() && !!take();
+  const start = () => { if (!watch) watch = setInterval(tick, 500); }, stop = () => { clearInterval(watch); watch = 0; };
+  function ready(){
+    if (inNow()) return !(sbConfig() && sbUser) || !window.SBOB || !SBOB.settled || SBOB.settled();
+    if (typeof sbHeld !== "undefined" && sbHeld) return false;
+    out = sbStarting ? Math.min(out, 0) : out + 1;
+    return out >= 2;
+  }
+  async function tick(){
+    const p = take();
+    if (!p || !can()) { stop(); return; }
+    if (busy || dlg.open || document.hidden || !ready()) return;
+    if (p.join && !inNow()) { stop(); return; }   // they closed the sign-in: it opens again the next time they're signed in
+    busy = true;
+    try {
+      if (inNow() && window.SBUNAME && SBUNAME.ageReady && !(await SBUNAME.ageReady().catch(() => true))) { stop(); return; }
+      await load(true);
+      if (dlg.open) return;
+      const hs = p.hubs.map(x => S.list.find(h => h.hub === x)).filter(Boolean);
+      if (!hs.length) { stop(); if (S.bad) toast("Couldn't open that Course Hub. Check your connection and try again.", null, {label: "Try Again", fn: start}, {error: true}); else { wr(PEND, null); toast("That Course Hub isn't open any more."); } return; }
+      stop();
+      const todo = hs.filter(h => !h.group_id);
+      if (!todo.length) { wr(PEND, null); SBGROUPS.openFresh(hs[0].group_id); return; }
+      if (p.join && inNow()) join(todo); else joinSheet(todo, {from: p.from});
+    } finally { busy = false; }
+  }
+  // Not Now on an invite is a no (going to sign in keeps it for after)
+  dlg.addEventListener("close", () => { if (!keep && dlg.querySelector(".hub-sheet")) wr(PEND, null); });
+  function open(hub, from){ const h = chParse(hub); if (!h) return false; wr(PEND, {hubs: [h], from: String(from || "").replace(/[<>"&\u0000-\u001f]/g, "").trim().slice(0, 24), at: Date.now()}); out = 0; start(); return true; }
+  hook("boot", () => {
+    try {
+      const u = new URL(location.href);
+      if (u.searchParams.has("hub")) {
+        const h = u.searchParams.get("hub"), f = u.searchParams.get("from");
+        u.searchParams.delete("hub"); u.searchParams.delete("from");
+        history.replaceState(history.state, "", u.pathname + u.search + u.hash);
+        open(h, f);
+      }
+    } catch (e) {}
+    if (take()) start();
+  });
+  // Signed in later in the same visit: a hub they chose before making the account
+  setInterval(() => { if (!watch && inNow() && rd(PEND)) start(); }, 3000);
+
+  hook("act", (act, el, id) => {
+    if (!["hub-join", "hub-invite", "hub-school"].includes(act)) return false;
+    const hub = id || (el && el.dataset.id) || "";
+    if (act === "hub-school") SBSHARE.schoolSheet(() => { render(); const c = courseOf(ui.courseId); if (c && !match(c)) toast(`No ready-made group for ${courseLabel(c)} at your school yet. You can start your own in Groups.`); }, "Course codes repeat between schools, so this finds the right Course Hub.");
+    else if (act === "hub-invite") inviteSheet(hub);
+    else { const h = S.list.find(x => x.hub === hub); if (h) joinSheet([h]); }
+    return true;
+  });
+  // The official hub a group is, "" for any other group
+  const hubOf = g => g && g.kind === "course" && /^official:/.test(g.course_key || "") ? chParse(String(g.course_key).slice(9)) : "";
+  window.SBHUBS = {courseCard, isFor, offers, synced, inviteSheet, open, pending, hubOf, load, T: {chParse, chMatch}};
 })();
 /* ===== module: 90-grades.js ===== */
 /* Studyboard 1.11.0 */
@@ -60804,7 +61029,10 @@ function cleanFile(r) {
     const s = summary(p.rep, had.size || c.last ? fresh.length : 0);
     if (quiet) { if (s) toast(`${P.name}: ${s}`, null, {label: "See Changes", fn: () => bsSheet("log")}); }
     else toast(s ? `Synced with ${P.name}: ${s}` : `Synced with ${P.name}. Everything's up to date.`, inv && inv.length ? () => { applyChanges(inv, null); toast("Undone"); } : null);
-    if (p.rep.added.length && window.SBGUEST && SBGUEST.is()) setTimeout(() => SBGUEST.nudge("import", `Your ${P.name} work is only on this device.`), 6000);
+    // a ready-made group for one of the courses (97-course-hubs.js) is offered first; signed out, that offer already asks for an account
+    (quiet || !window.SBHUBS ? Promise.resolve(false) : SBHUBS.synced().catch(() => false)).then(hub => {
+      if (!hub && p.rep.added.length && window.SBGUEST && SBGUEST.is()) setTimeout(() => SBGUEST.nudge("import", `Your ${P.name} work is only on this device.`), 6000);
+    });
     const recent = fresh.filter(n => n.date && Date.parse(n.date) > Date.now() - 14 * 864e5);
     if (recent.length && c.aiNews) scanNews(recent.slice(0, 4)).catch(e => console.warn(P.id + " news", e));
     scheduleRender();
@@ -94968,6 +95196,7 @@ var SOUNDS_HOOK = hook;
   function maybeAsk(){
     if (!S.me || S.me.visible || S.setup || lsGet("asked") || !mine().length) return;
     if (typeof dlg !== "undefined" && dlg.open) return;
+    if (window.SBHUBS && SBHUBS.offers().length) return;   // one offer at a time: the ready-made hub first
     lsSet("asked", "1");
     toast("See which classmates use Studyboard and study together for each course.", null, {label: "Show Me", fn: () => onSheet()});
   }
@@ -94982,18 +95211,18 @@ var SOUNDS_HOOK = hook;
     if (S.uid !== uidNow() || !S.at || Date.now() - S.at > 10 * 60000) setTimeout(() => refresh(), 0);
     if (!S.me) return "";
     const box = (n, body) => (typeof c2Box === "function" ? c2Box("mates", "Classmates", n, body, "mates-card") : `<section class="mates-card"><h2 class="sec">Classmates</h2>${body}</section>`);
-    const name = esc(me.label || c.name || "this course");
-    if (!S.me.visible) return box("", `<p class="mates-txt">See which classmates in ${name} use Studyboard, and study together in one shared Course Hub.</p>
+    const name = esc(me.label || c.name || "this course"), ready = !!(window.SBHUBS && SBHUBS.isFor(c));   // the whole course has a ready-made hub, on its own card
+    if (!S.me.visible) return box("", `<p class="mates-txt">See which classmates in ${name} use Studyboard${ready ? "" : ", and study together in one shared Course Hub"}.</p>
       <div class="row-actions"><button type="button" class="btn small primary" data-act="mates-on">Turn On Classmates</button></div>`);
     const r = (S.rows || []).find(x => x.ref === c.id);
     if (!r) return box("", `<p class="mates-txt mini">${S.busy ? "Checking for classmates…" : "Classmates shows up here after your next school site sync."}</p>`);
     const n = Number(r.classmates) || 0, hm = Number(r.hub_members) || 0;
     const who = n ? `<p class="mates-txt"><b>${esc(n1(n, "classmate uses", "classmates use"))} Studyboard.</b></p>` : `<p class="mates-txt">No classmates here yet. They'll show up when they turn on Classmates too.</p>`;
     const hub = r.in_hub ? `<button type="button" class="btn small primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>`
-      : `<button type="button" class="btn small${n ? " primary" : ""}" data-act="mates-hub-join" data-ref="${esc(r.ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`;
-    const sub = r.hub_id ? `<p class="mates-txt mini">The Course Hub has ${esc(n1(hm, "member", "members"))}: shared decks, deadlines, questions and study sessions for ${name}.</p>`
+      : ready ? "" : `<button type="button" class="btn small${n ? " primary" : ""}" data-act="mates-hub-join" data-ref="${esc(r.ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`;
+    const sub = ready && !r.in_hub ? "" : r.hub_id ? `<p class="mates-txt mini">The Course Hub has ${esc(n1(hm, "member", "members"))}: shared decks, deadlines, questions and study sessions for ${name}.</p>`
       : `<p class="mates-txt mini">A Course Hub is one study group for everyone in ${name} who uses Studyboard.</p>`;
-    return box(n || "", `${who}${sub}<div class="row-actions">${hub}${n ? `<button type="button" class="btn small" data-act="mates-who" data-ref="${esc(r.ref)}">See Who</button>` : ""}</div>`);
+    return box(n || "", `${who}${sub}${!hub && !n ? "" : `<div class="row-actions">`}${hub}${n ? `<button type="button" class="btn small" data-act="mates-who" data-ref="${esc(r.ref)}">See Who</button>` : ""}${!hub && !n ? "" : "</div>"}`);
   }
 
   /* Sheets */
@@ -95049,7 +95278,7 @@ var SOUNDS_HOOK = hook;
   async function whoSheet(ref){
     const r = (S.rows || []).find(x => x.ref === ref); if (!r) return;
     openSheet(`<div class="sheet mates-sheet">${head(r.label ? `${r.label} Classmates` : "Classmates")}<div class="sheet-body" id="cmWho"><p class="status-msg"><span class="ai-spin" aria-hidden="true"></span> Loading…</p></div>
-      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${r.in_hub ? `<button type="button" class="btn primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>` : `<button type="button" class="btn primary" data-act="mates-hub-join" data-ref="${esc(ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`}</div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${r.in_hub ? `<button type="button" class="btn primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>` : window.SBHUBS && SBHUBS.isFor(courseOf(ref)) ? "" : `<button type="button" class="btn primary" data-act="mates-hub-join" data-ref="${esc(ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`}</div></div>`);
     let list = [];
     try { list = (await call("classmates_list", {p_ref: ref})) || []; } catch (e) { const el = $("#cmWho"); if (el) el.innerHTML = `<p role="alert" style="margin:0">${esc(e.message)}</p>`; return; }
     const el = $("#cmWho"); if (!el) return;
@@ -107011,7 +107240,7 @@ window.SBSTREAK = {studyDays, on: () => !STREAK_HIDDEN && gentleOn(), line: () =
   function cameFrom(href, referrer){
     const u = new URL(href), q = k => u.searchParams.get(k);
     const tag = String(q("src") || "").toLowerCase(); if (/^[a-z0-9][a-z0-9_-]{1,17}$/.test(tag)) return "from_" + tag.replace(/-/g, "_");
-    if (q("ref") || q("group") || q("deck") || q("map") || q("shared")) return "from_friend";
+    if (q("ref") || q("group") || q("deck") || q("map") || q("shared") || q("hub")) return "from_friend";
     let host = ""; try { host = referrer ? new URL(referrer).hostname.toLowerCase() : ""; } catch (e) {}
     if (!host) return "from_direct";
     if (host === u.hostname) return "from_website";   // the website's own pages, when they couldn't tell either
@@ -150222,7 +150451,7 @@ function addMapCopy(rec, course, label){
   applyChanges([{kind: "course", id: c.id, after}], label || `Added the map ${name}`, null, {quiet: true});
   return {course: c.id, map: copy.id, where: courseName(c)};
 }
-window.SBCMAP = {createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn, courseCard, examBtn, open, cardHtml, CMAP, state: () => M, peek: mapPeek, peekSvg, shown, redraw: () => { if (shown()) paint(); }};
+window.SBCMAP = {any: () => Object.values(state.courses || {}).some(c => mapsOf(c).length > 0), createFrom, addMapCopy, expandFrom, listHtml, mapsOf, courseBtn, courseCard, examBtn, open, cardHtml, CMAP, state: () => M, peek: mapPeek, peekSvg, shown, redraw: () => { if (shown()) paint(); }};
 })();
 /* ===== module: 99-present.js ===== */
 /* Presentation practice: practice a talk on your own slides, timed.
@@ -158200,8 +158429,8 @@ const AUTOPILOT = (() => {
 })();
 /* ===== module: 99-essentials.js ===== */
 /* Essentials, on screen (the switch itself is SBESS in 01-essentials.js):
-   - the menu: Board, Calendar, Review and Courses, then More, which opens everything else (Notes, Companion, Groups and the
-     Calculator and Style Shop). A tab comes back to the menu once it's relevant: a first note, joining a group, or opening it
+   - the menu: Board, Calendar, Review and Courses, then More, which opens everything else (Notes, Companion, Groups, Concept
+     Maps, Presentations and the Calculator and Style Shop). A tab comes back to the menu once it's relevant: a first note, joining a group, or opening it
      from Search.
    - Today's Plan: Do This Next, the day's tasks and the time strip. The rest waits until it's relevant (Crunch once you're short
      of time, Exam Prep two weeks before an exam, flashcards once there's a deck) or until Show Everything is on.
@@ -158218,13 +158447,15 @@ const AUTOPILOT = (() => {
   const ROWS = {
     notes: {t: "Notes", s: "Sticky notes and whiteboards, one board per course"},
     companion: {t: "Companion", s: "Chat with your study companion and dress it up"},
-    groups: {t: "Groups", s: "Study with friends: share decks and deadlines"}
+    groups: {t: "Groups", s: "Study with friends: share decks and deadlines"},
+    maps: {t: "Concept Maps", s: "See how the ideas in a course connect"},
+    present: {t: "Presentations", s: "Make slides and practice your talk"}
   };
   const SAY = {
     notes: "Notes now has its own tab in the menu.",
     groups: "Groups now has its own tab in the menu.",
     companion: "Companion now has its own tab in the menu.",
-    decks: "Flashcards are on: due cards show on Today's Plan, and Review adds Quizzes and Concept Maps.",
+    decks: "Flashcards are on: due cards show on Today's Plan, and Review adds Concept Maps and Presentations.",
     crunch: "Crunch Forecast is on: it warns you about heavy weeks before they arrive."
   };
   const navBtn = t => document.querySelector(`nav.tabs .in [data-tab="${t}"]`);
@@ -158248,6 +158479,10 @@ const AUTOPILOT = (() => {
   // tabs Essentials is keeping out of the menu right now (on phones the companion always keeps its seat in the bar, so it isn't one)
   const offMenu = b => { try { return getComputedStyle(b).display === "none"; } catch (e) { return true; } };
   const hiddenTabs = () => TABS.filter(t => navBtn(t) && !SBESS.shows(t) && offMenu(navBtn(t)));
+  // Review's own tabs that wait: under More until the first deck, or the first one of them. On a phone whose bar has no More
+  // (below), they stay in Review instead, so there's always a way to them
+  const VIEWS = [["maps", () => window.SBCMAP], ["present", () => window.SBPRESENT]];
+  const hiddenViews = () => phoneMq() && !hiddenTabs().length ? [] : VIEWS.filter(([v, on]) => on() && !SBESS.shows(v)).map(x => x[0]);
   function navApply(){
     const on = SBESS.on();
     TABS.forEach(t => { const b = navBtn(t); if (!b) return; b.classList.toggle("ess-hide", on && !SBESS.shows(t)); b.classList.toggle("ess-new", on && fresh.has(t) && (typeof ui === "undefined" || ui.tab !== t)); });
@@ -158255,7 +158490,7 @@ const AUTOPILOT = (() => {
     const b = moreBtn(); if (!b) return;
     const label = typeof tr === "function" ? tr("ess.more", "More") : "More";
     const l = b.querySelector(".em-l"); if (l && l.textContent !== label) l.textContent = label;
-    const names = hiddenTabs().map(t => ROWS[t].t).concat(SBESS.shows("tools") ? [] : ["Calculator", "Style Shop"]);
+    const names = hiddenTabs().concat(hiddenViews()).map(t => ROWS[t].t).concat(SBESS.shows("tools") ? [] : ["Calculator", "Style Shop"]);
     b.setAttribute("aria-label", names.length ? `${label}: ${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]}` : label);
     // the page you're on is one of the tabs under More: More is the menu item that shows it
     const here = on && typeof ui !== "undefined" && TABS.includes(ui.tab) && !SBESS.shows(ui.tab) && !!navBtn(ui.tab) && offMenu(navBtn(ui.tab));
@@ -158276,11 +158511,14 @@ const AUTOPILOT = (() => {
     const svgOf = el => { const s = el && el.querySelector("svg"); return s ? s.outerHTML : ""; };
     const row = (act, id, ic, title, sub) => `<button type="button" data-act="${act}"${id ? ` data-id="${id}"` : ""}><span class="ess-ic" aria-hidden="true">${ic}</span><span class="ess-tx">${esc(title)}<span class="sub">${esc(sub)}</span></span></button>`;
     const tabs = hiddenTabs().map(t => row("ess-go", t, svgOf(navBtn(t)), ROWS[t].t, ROWS[t].s)).join("");
+    const VIC = {maps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="5" rx="1.5"/><rect x="2.5" y="16" width="8" height="5" rx="1.5"/><rect x="13.5" y="16" width="8" height="5" rx="1.5"/><path d="M12 8v4M6.5 16v-4h11v4"/></svg>',
+      present: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18M4.5 4v11h15V4M12 15v3M8.5 21l3.5-3 3.5 3"/></svg>'};
+    const views = hiddenViews().map(v => row("ess-view", v, VIC[v], ROWS[v].t, ROWS[v].s)).join("");
     const tools = SBESS.shows("tools") ? "" : row("calc-open", "", svgOf(document.querySelector("nav.tabs .calc-btn")), "Calculator", "A scientific calculator, with your history") +
       row("shop", "", svgOf(document.querySelector('nav.tabs [data-act="shop"]')), "Style Shop", "Themes, companions, stickers and more");
     openSheet(`<div class="sheet more-sheet ess-sheet">${head(tr("ess.more", "More"))}<div class="sheet-body">
       <p class="ess-lead">Studyboard keeps to the essentials for now. The rest is here, and turns on by itself when you need it.</p>
-      <div class="menu-list">${tabs}${tools}</div>
+      <div class="menu-list">${tabs}${views}${tools}</div>
       <div class="ess-all"><button type="button" class="btn" data-act="ess-all">Show Everything</button><span class="mini">Every tab in the menu and every card on Today's Plan. You can come back to the essentials in Settings.</span></div>
     </div></div>`);
     const b = document.querySelector("nav.tabs .ess-more"); if (b) b.setAttribute("aria-expanded", "true");
@@ -158302,6 +158540,8 @@ const AUTOPILOT = (() => {
     const o = {quiet: !!quiet};
     try { if (notesArr().length) SBESS.unlock("notes", Object.assign({by: "note"}, o)); } catch (e) {}
     try { if (deckListArr().length) SBESS.unlock("decks", Object.assign({by: "deck"}, o)); } catch (e) {}
+    try { if (window.SBCMAP && SBCMAP.any()) SBESS.unlock("maps", Object.assign({by: "map"}, o)); } catch (e) {}
+    try { if (window.SBPRESENT && SBPRESENT.list().length) SBESS.unlock("present", Object.assign({by: "talk"}, o)); } catch (e) {}
     try { if (window.SBGROUPS && SBGROUPS.known() > 0) SBESS.unlock("groups", Object.assign({by: "group"}, o)); } catch (e) {}
     try { if (nextExam()) SBESS.unlock("examprep", Object.assign({by: "exam"}, o)); } catch (e) {}
     try { const F = typeof FOCUS !== "undefined" && FOCUS; if (F && F.crunch) SBESS.unlock("crunch", Object.assign({by: "short"}, o)); } catch (e) {}
@@ -158367,7 +158607,7 @@ const AUTOPILOT = (() => {
   function weekCard(v){
     if (!weekDue() || v.querySelector(".ess-week")) return;
     const qa = v.querySelector(":scope > .qa-wrap"); if (!qa) return;
-    const n = hiddenTabs().length + (SBESS.shows("tools") ? 0 : 2);
+    const n = hiddenTabs().length + hiddenViews().length + (SBESS.shows("tools") ? 0 : 2);
     qa.insertAdjacentHTML("afterend", `<section class="ess-card ess-week" aria-labelledby="essWkT">
       <span class="ess-card-ic">${ICON_TABS}</span>
       <p class="ess-card-t" id="essWkT"><b>You've had a week with Studyboard.</b> Want every tab in the menu? ${n ? `${n} more ${n === 1 ? "thing is" : "things are"} waiting under More, and` : "The rest of"} Today's Plan has a few more cards too.</p>
@@ -158397,9 +158637,10 @@ const AUTOPILOT = (() => {
     if (weekDue()) weekCard(v); else examCard(v);   // one card at a time
   }
   function calmReview(){
-    // Before the first deck, Review is just Flashcards: Quizzes, Concept Maps and Presentations come with it
-    if (busy() || SBESS.shows("decks") || (ui.rvView && ui.rvView !== "cards")) return;
-    document.querySelectorAll("#view .rv-tabs > [role=tab]:not([data-id='cards'])").forEach(b => b.remove());
+    // Before the first deck, Review is Flashcards and Quizzes. Concept Maps and Presentations are under More, and the one that's
+    // open keeps its tab
+    if (busy()) return;
+    hiddenViews().forEach(v => { if (ui.rvView !== v) document.querySelectorAll(`#view .rv-tabs > [role=tab][data-id='${v}']`).forEach(b => b.remove()); });
   }
 
   /* ---------- Settings ---------- */
@@ -158409,6 +158650,7 @@ const AUTOPILOT = (() => {
     switch (act) {
       case "ess-more": moreSheet(); return true;
       case "ess-go": { const t = el && el.dataset.id; if (TABS.includes(t)) goTab(t); return true; }
+      case "ess-view": { const v = el && el.dataset.id; if (VIEWS.some(x => x[0] === v)) { rvSet(v); ui.deckId = null; ui.fc = null; ui.qzOpen = null; goTab("flashcards"); } return true; }
       case "ess-all": {
         if (dlg.open) dlg.close();
         SBESS.set(false, "user");

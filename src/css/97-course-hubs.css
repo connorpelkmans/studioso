@@ -1,0 +1,5 @@
+/* ===== module: 97-course-hubs.css ===== */
+/* Official Course Hubs (97-course-hubs.js): the card on a course's page and the offer to join */
+.hub-points{padding:0;list-style:none}
+.hub-points li{position:relative;padding-left:26px}
+.hub-points li::before{content:"";position:absolute;left:4px;top:.25em;width:6px;height:11px;border:solid var(--accent);border-width:0 2px 2px 0;transform:rotate(42deg)}

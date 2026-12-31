@@ -628,6 +628,7 @@ function viewCourseDetail(c){
     ${typeof SBHEAT !== "undefined" ? SBHEAT.courseHtml(c) : ""}
     ${coursePaceHtml(c)}
     ${courseTeamHtml(c, "")}
+    ${window.SBHUBS ? SBHUBS.courseCard(c) : ""}
     ${window.SBMATES ? SBMATES.courseCard(c) : ""}
     ${courseFilesHtml(c)}
     ${courseDecksHtml(c)}

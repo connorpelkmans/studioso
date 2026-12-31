@@ -16,6 +16,8 @@ const SBESS = (() => {
     {id: "groups", kind: "tab", label: "Groups", when: "joining a study group"},
     {id: "companion", kind: "tab", label: "Companion", when: "opening it from Search"},
     {id: "decks", kind: "review", label: "Flashcard extras", when: "your first deck"},
+    {id: "maps", kind: "review", label: "Concept Maps", when: "your first deck or concept map", follows: "decks"},
+    {id: "present", kind: "review", label: "Presentations", when: "your first deck or presentation", follows: "decks"},
     {id: "examprep", kind: "today", label: "Exam Prep", when: "an exam in the next 14 days"},
     {id: "crunch", kind: "today", label: "Crunch Forecast", when: "being short of time before a deadline"},
     {id: "companion-lines", kind: "today", label: "Companion lines", when: "opening the Companion", follows: "companion"},

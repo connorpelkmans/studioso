@@ -405,6 +405,7 @@
     window.SBOPEN = q => {
       try {
         const a = q.get("action"), task = q.get("task") || q.get("sbtask"), dk = q.get("deck"), gp = q.get("group");
+        if (q.get("hub") && window.SBHUBS) return SBHUBS.open(q.get("hub"), q.get("from"));
         if (dk || gp) {
           const N = window.SBGROUPS && SBGROUPS.share && SBGROUPS.share.normCode, code = N && N(dk || gp).code;
           if (!code) return false;

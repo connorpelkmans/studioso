@@ -238,7 +238,7 @@ async function initSupabase(ask){
     setTimeout(() => { if (!ask && sbShareFirst()) { sbHelloAfterShare(0); return; } if ((ask || !dlg.open) && !sbUser) sbSignInSheet(sbNextMode || (ask ? undefined : "hello")); sbNextMode = ""; }, ask ? 0 : 400); }
 }
 // Opened from a share link: the shared deck, note or quiz shows first, and the welcome sheet once it's closed
-const sbShareFirst = () => { try { if (window.SBSETUP && SBSETUP.pending()) return true; return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
+const sbShareFirst = () => { try { if ((window.SBSETUP && SBSETUP.pending()) || (window.SBHUBS && SBHUBS.pending())) return true; return !!(window.SBGROUPS && SBGROUPS.sharePending && SBGROUPS.sharePending()); } catch (e) { return false; } };
 function sbHelloAfterShare(n){
   if (sbUser || n > 900) return;
   try { if (localStorage.getItem("studioso:welcomed")) return; } catch (e) { return; }

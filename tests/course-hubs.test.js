@@ -1,0 +1,21 @@
+// Which course a ready-made Course Hub is for (97-course-hubs.js)
+const fs = require("fs"), path = require("path"), assert = require("assert");
+const src = fs.readFileSync(path.join(__dirname, "..", "src", "js", "97-course-hubs.js"), "utf8").match(/\/\*CH-START\*\/([\s\S]*?)\/\*CH-END\*\//)[1];
+const {chParse, chMatch} = new Function(src + "; return {chParse, chMatch};")();
+let n = 0; const eq = (a, b, m) => { n++; assert.deepStrictEqual(a, b, m); };
+eq(chParse("UBC.ca/biol121"), "ubc.ca/BIOL121", "a hub's name, in any case");
+["", null, "ubc.ca", "<b>/x1", "ubc.ca/BIOL 121", "a/b/c", "ubc.ca/BIOL121/x"].forEach(v => eq(chParse(v), "", "not a hub: " + v));
+const h = {hub: "ubc.ca/BIOL121", school_key: "ubc.ca", course: "BIOL121", origins: ["https://canvas.ubc.ca"]}, c = o => chMatch(h, Object.assign({keys: ["biol121"], raw: "BIOL 121"}, o));
+eq(c({origin: "https://canvas.ubc.ca"}), "yes", "synced from the school's Canvas");
+eq(c({origin: "https://canvas.sfu.ca"}), "", "the same code at another school's Canvas");
+eq(c({origin: "https://canvas.sfu.ca", school: "ubc.ca"}), "", "where it's synced from beats the school they picked");
+eq(c({school: "ubc.ca"}), "yes", "added by hand, and they said they go there");
+eq(c({school: "sfu.ca", page: "ubc.ca"}), "", "added by hand at another school");
+eq(c({page: "ubc.ca"}), "yes", "set up from that school's page on the website");
+eq(c({page: "sfu.ca"}), "", "or another's");
+eq(c({}), "ask", "no school known yet");
+eq(chMatch(h, {keys: ["biol122", ""], school: "ubc.ca"}), "", "another course");
+eq(chMatch(h, {keys: ["", "biol121"], school: "ubc.ca"}), "yes", "the code can be in the course's name");
+eq(c({raw: "BIOL_O 121 101 2026W2", origin: "https://canvas.ubc.ca"}), "", "UBC Okanagan's course isn't Vancouver's");
+eq(c({raw: "BIOL_V 121 101 2026W2", origin: "https://canvas.ubc.ca"}), "yes", "Vancouver's is");
+console.log(`course-hubs.test: ${n} checks passed`);

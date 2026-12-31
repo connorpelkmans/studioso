@@ -1,7 +1,7 @@
 /* ===== module: 99-essentials.js ===== */
 /* Essentials, on screen (the switch itself is SBESS in 01-essentials.js):
-   - the menu: Board, Calendar, Review and Courses, then More, which opens everything else (Notes, Companion, Groups and the
-     Calculator and Style Shop). A tab comes back to the menu once it's relevant: a first note, joining a group, or opening it
+   - the menu: Board, Calendar, Review and Courses, then More, which opens everything else (Notes, Companion, Groups, Concept
+     Maps, Presentations and the Calculator and Style Shop). A tab comes back to the menu once it's relevant: a first note, joining a group, or opening it
      from Search.
    - Today's Plan: Do This Next, the day's tasks and the time strip. The rest waits until it's relevant (Crunch once you're short
      of time, Exam Prep two weeks before an exam, flashcards once there's a deck) or until Show Everything is on.
@@ -18,13 +18,15 @@
   const ROWS = {
     notes: {t: "Notes", s: "Sticky notes and whiteboards, one board per course"},
     companion: {t: "Companion", s: "Chat with your study companion and dress it up"},
-    groups: {t: "Groups", s: "Study with friends: share decks and deadlines"}
+    groups: {t: "Groups", s: "Study with friends: share decks and deadlines"},
+    maps: {t: "Concept Maps", s: "See how the ideas in a course connect"},
+    present: {t: "Presentations", s: "Make slides and practice your talk"}
   };
   const SAY = {
     notes: "Notes now has its own tab in the menu.",
     groups: "Groups now has its own tab in the menu.",
     companion: "Companion now has its own tab in the menu.",
-    decks: "Flashcards are on: due cards show on Today's Plan, and Review adds Quizzes and Concept Maps.",
+    decks: "Flashcards are on: due cards show on Today's Plan, and Review adds Concept Maps and Presentations.",
     crunch: "Crunch Forecast is on: it warns you about heavy weeks before they arrive."
   };
   const navBtn = t => document.querySelector(`nav.tabs .in [data-tab="${t}"]`);
@@ -48,6 +50,10 @@
   // tabs Essentials is keeping out of the menu right now (on phones the companion always keeps its seat in the bar, so it isn't one)
   const offMenu = b => { try { return getComputedStyle(b).display === "none"; } catch (e) { return true; } };
   const hiddenTabs = () => TABS.filter(t => navBtn(t) && !SBESS.shows(t) && offMenu(navBtn(t)));
+  // Review's own tabs that wait: under More until the first deck, or the first one of them. On a phone whose bar has no More
+  // (below), they stay in Review instead, so there's always a way to them
+  const VIEWS = [["maps", () => window.SBCMAP], ["present", () => window.SBPRESENT]];
+  const hiddenViews = () => phoneMq() && !hiddenTabs().length ? [] : VIEWS.filter(([v, on]) => on() && !SBESS.shows(v)).map(x => x[0]);
   function navApply(){
     const on = SBESS.on();
     TABS.forEach(t => { const b = navBtn(t); if (!b) return; b.classList.toggle("ess-hide", on && !SBESS.shows(t)); b.classList.toggle("ess-new", on && fresh.has(t) && (typeof ui === "undefined" || ui.tab !== t)); });
@@ -55,7 +61,7 @@
     const b = moreBtn(); if (!b) return;
     const label = typeof tr === "function" ? tr("ess.more", "More") : "More";
     const l = b.querySelector(".em-l"); if (l && l.textContent !== label) l.textContent = label;
-    const names = hiddenTabs().map(t => ROWS[t].t).concat(SBESS.shows("tools") ? [] : ["Calculator", "Style Shop"]);
+    const names = hiddenTabs().concat(hiddenViews()).map(t => ROWS[t].t).concat(SBESS.shows("tools") ? [] : ["Calculator", "Style Shop"]);
     b.setAttribute("aria-label", names.length ? `${label}: ${names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0]}` : label);
     // the page you're on is one of the tabs under More: More is the menu item that shows it
     const here = on && typeof ui !== "undefined" && TABS.includes(ui.tab) && !SBESS.shows(ui.tab) && !!navBtn(ui.tab) && offMenu(navBtn(ui.tab));
@@ -76,11 +82,14 @@
     const svgOf = el => { const s = el && el.querySelector("svg"); return s ? s.outerHTML : ""; };
     const row = (act, id, ic, title, sub) => `<button type="button" data-act="${act}"${id ? ` data-id="${id}"` : ""}><span class="ess-ic" aria-hidden="true">${ic}</span><span class="ess-tx">${esc(title)}<span class="sub">${esc(sub)}</span></span></button>`;
     const tabs = hiddenTabs().map(t => row("ess-go", t, svgOf(navBtn(t)), ROWS[t].t, ROWS[t].s)).join("");
+    const VIC = {maps: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="3" width="8" height="5" rx="1.5"/><rect x="2.5" y="16" width="8" height="5" rx="1.5"/><rect x="13.5" y="16" width="8" height="5" rx="1.5"/><path d="M12 8v4M6.5 16v-4h11v4"/></svg>',
+      present: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h18M4.5 4v11h15V4M12 15v3M8.5 21l3.5-3 3.5 3"/></svg>'};
+    const views = hiddenViews().map(v => row("ess-view", v, VIC[v], ROWS[v].t, ROWS[v].s)).join("");
     const tools = SBESS.shows("tools") ? "" : row("calc-open", "", svgOf(document.querySelector("nav.tabs .calc-btn")), "Calculator", "A scientific calculator, with your history") +
       row("shop", "", svgOf(document.querySelector('nav.tabs [data-act="shop"]')), "Style Shop", "Themes, companions, stickers and more");
     openSheet(`<div class="sheet more-sheet ess-sheet">${head(tr("ess.more", "More"))}<div class="sheet-body">
       <p class="ess-lead">Studyboard keeps to the essentials for now. The rest is here, and turns on by itself when you need it.</p>
-      <div class="menu-list">${tabs}${tools}</div>
+      <div class="menu-list">${tabs}${views}${tools}</div>
       <div class="ess-all"><button type="button" class="btn" data-act="ess-all">Show Everything</button><span class="mini">Every tab in the menu and every card on Today's Plan. You can come back to the essentials in Settings.</span></div>
     </div></div>`);
     const b = document.querySelector("nav.tabs .ess-more"); if (b) b.setAttribute("aria-expanded", "true");
@@ -102,6 +111,8 @@
     const o = {quiet: !!quiet};
     try { if (notesArr().length) SBESS.unlock("notes", Object.assign({by: "note"}, o)); } catch (e) {}
     try { if (deckListArr().length) SBESS.unlock("decks", Object.assign({by: "deck"}, o)); } catch (e) {}
+    try { if (window.SBCMAP && SBCMAP.any()) SBESS.unlock("maps", Object.assign({by: "map"}, o)); } catch (e) {}
+    try { if (window.SBPRESENT && SBPRESENT.list().length) SBESS.unlock("present", Object.assign({by: "talk"}, o)); } catch (e) {}
     try { if (window.SBGROUPS && SBGROUPS.known() > 0) SBESS.unlock("groups", Object.assign({by: "group"}, o)); } catch (e) {}
     try { if (nextExam()) SBESS.unlock("examprep", Object.assign({by: "exam"}, o)); } catch (e) {}
     try { const F = typeof FOCUS !== "undefined" && FOCUS; if (F && F.crunch) SBESS.unlock("crunch", Object.assign({by: "short"}, o)); } catch (e) {}
@@ -167,7 +178,7 @@
   function weekCard(v){
     if (!weekDue() || v.querySelector(".ess-week")) return;
     const qa = v.querySelector(":scope > .qa-wrap"); if (!qa) return;
-    const n = hiddenTabs().length + (SBESS.shows("tools") ? 0 : 2);
+    const n = hiddenTabs().length + hiddenViews().length + (SBESS.shows("tools") ? 0 : 2);
     qa.insertAdjacentHTML("afterend", `<section class="ess-card ess-week" aria-labelledby="essWkT">
       <span class="ess-card-ic">${ICON_TABS}</span>
       <p class="ess-card-t" id="essWkT"><b>You've had a week with Studyboard.</b> Want every tab in the menu? ${n ? `${n} more ${n === 1 ? "thing is" : "things are"} waiting under More, and` : "The rest of"} Today's Plan has a few more cards too.</p>
@@ -197,9 +208,10 @@
     if (weekDue()) weekCard(v); else examCard(v);   // one card at a time
   }
   function calmReview(){
-    // Before the first deck, Review is just Flashcards: Quizzes, Concept Maps and Presentations come with it
-    if (busy() || SBESS.shows("decks") || (ui.rvView && ui.rvView !== "cards")) return;
-    document.querySelectorAll("#view .rv-tabs > [role=tab]:not([data-id='cards'])").forEach(b => b.remove());
+    // Before the first deck, Review is Flashcards and Quizzes. Concept Maps and Presentations are under More, and the one that's
+    // open keeps its tab
+    if (busy()) return;
+    hiddenViews().forEach(v => { if (ui.rvView !== v) document.querySelectorAll(`#view .rv-tabs > [role=tab][data-id='${v}']`).forEach(b => b.remove()); });
   }
 
   /* ---------- Settings ---------- */
@@ -209,6 +221,7 @@
     switch (act) {
       case "ess-more": moreSheet(); return true;
       case "ess-go": { const t = el && el.dataset.id; if (TABS.includes(t)) goTab(t); return true; }
+      case "ess-view": { const v = el && el.dataset.id; if (VIEWS.some(x => x[0] === v)) { rvSet(v); ui.deckId = null; ui.fc = null; ui.qzOpen = null; goTab("flashcards"); } return true; }
       case "ess-all": {
         if (dlg.open) dlg.close();
         SBESS.set(false, "user");

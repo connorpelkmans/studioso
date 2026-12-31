@@ -1186,6 +1186,9 @@
   // A Course Hub (kind "course", supabase-classmates.sql) has no owner: whoever started it is just a member
   const isOwner = g => g && g.kind !== "course" && g.owner_id === myId();
   const isHub = g => !!g && g.kind === "course";
+  // An official hub (97-course-hubs.js) has an invite link, and keeps its size to itself until there are 10 people
+  const hubId = g => window.SBHUBS ? SBHUBS.hubOf(g) : "";
+  const fewIn = g => !!hubId(g) && (S.members[g.id] || []).length < 10;
 
   function offlineView(){
     const local = !sbConfig(), preview = inPreview();
@@ -1208,7 +1211,7 @@
     const cards = (gs || []).map(g => {
       const ms = S.members[g.id] || [], ch = S.changed[g.id] || 0;
       // each part keeps its words together, so a wrapped line breaks between parts ("You Own / It" left "It" alone on a line)
-      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).map(x => `<span class="g2-mseg">${esc(x)}</span>`).join(" · ");
+      const meta = [isProj(g) ? "Group Project" : isHub(g) ? "Course Hub" : "Study Group", fewIn(g) ? "" : plural(ms.length, "Member"), isOwner(g) ? "You Own It" : ""].filter(Boolean).map(x => `<span class="g2-mseg">${esc(x)}</span>`).join(" · ");
       const pill = isProj(g) && g.project_due ? `<span class="g2-pill due">Due ${esc(fmtShort(g.project_due))}</span>` : ch ? `<span class="g2-pill grp-upd">${plural(ch, "Update")} for Your Copies</span>` : "";
       return `<article class="grp-card g2-card k-${isProj(g) ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" data-sort-id="${esc(g.id)}" style="--c:${esc(grpColor(g))}">
         <button class="grp-main" data-act="grp-open" data-id="${esc(g.id)}">
@@ -1381,7 +1384,7 @@
     const ms = S.members[g.id] || [], proj = isProj(g), due = proj && GTL.isDay(g.project_due) ? `<span>Due ${esc(fmtShort(g.project_due))}</span>` : "";
     return `<div class="deck-head grp-head g2-head k-${proj ? "project" : "study"}${iconKey(g) ? " has-ic" : ""}" id="grpHead" style="--c:${esc(grpColor(g))}">
       <div class="g2-band"><span class="g2-kick">${proj ? `<span class="g2-kick-x">Group </span>Project` /* the first word drops on narrow phones, where the whole label was cut to "Group Proje…" */ : isHub(g) ? "Course Hub" : "Study Group"}</span>
-        <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}" aria-label="${proj ? "Invite Teammates" : "Invite Classmates"}">Invite<span class="g2-inv-x">&nbsp;${proj ? "Teammates" : "Classmates"}</span></button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
+        <div class="row-actions">${proj || !featOn(g, "together") ? "" : `<button class="btn g2-session" data-act="room-start">Study Together Now</button>`}${isHub(g) && !hubId(g) ? "" : `<button class="btn primary" data-act="grp-invite" data-id="${esc(g.id)}" aria-label="${proj ? "Invite Teammates" : "Invite Classmates"}">Invite<span class="g2-inv-x">&nbsp;${proj ? "Teammates" : "Classmates"}</span></button>`}${isOwner(g) ? `<button class="btn" data-act="grp-edit" data-id="${esc(g.id)}" aria-label="${proj ? "Edit project" : "Edit group"}">Edit</button>` : `<button class="btn" data-act="grp-leave" data-id="${esc(g.id)}" aria-label="Leave group">Leave</button>`}</div></div>
       <div class="g2-low"><span class="g2-ring" aria-hidden="true">${ringIcon(g)}</span>
         <div class="g2-txt"><h2>${esc(g.name)}</h2>
           <div class="g2-meta">${g.course ? `<span class="g2-code">${esc(g.course)}</span>` : ""}<span class="grp-avs">${ms.slice(0, 8).map(m => av(m.display_name, m.user_id)).join("")}${ms.length > 8 ? `<span class="grp-av more">+${ms.length - 8}</span>` : ""}</span>${due}</div></div></div>
@@ -3184,7 +3187,7 @@
     const ms = (S.members[g.id] || []).slice().sort((a, b) => (b.role === "owner") - (a.role === "owner") || String(a.display_name).localeCompare(String(b.display_name)));
     const owner = isOwner(g), ext = extOf(g.id), today = todayISO();
     const mine = ms.find(m => m.user_id === myId());
-    return `<section class="grp-sec" id="grpMembers"><h3 class="fsec">${ICON_GROUP}Members<span class="n">${ms.length}</span></h3>
+    return `<section class="grp-sec" id="grpMembers"><h3 class="fsec">${ICON_GROUP}Members${fewIn(g) ? "" : `<span class="n">${ms.length}</span>`}</h3>
       ${mine ? `<div class="mc-me"><span class="mc-dot" style="--mc:${esc(memberHue(g.id, myId()))}" aria-hidden="true"></span><span class="mc-t"><b>Your Color</b></span><button type="button" class="btn small" data-act="grp-color" data-id="${esc(g.id)}">${mine.color ? "Change" : "Pick a Color"}</button></div>` : ""}
       <ul class="grp-members">${ms.map(m => {
         const st = ext ? streakOf(ext, m.user_id) : 0, bd = ext ? badgesFor(g, m.user_id) : [], me2 = m.user_id === myId();
@@ -3632,6 +3635,7 @@ ${kindPreview("study")}${kindPreview("project")}`;
   }
   function inviteSheet(g){
     if (!g) return;
+    if (hubId(g)) { SBHUBS.inviteSheet(hubId(g)); return; }
     rememberWebUrl();
     const me = myFirst(), link = linkFor("group", g.invite_code, me);
     const fk = freeGrpKind(g);
