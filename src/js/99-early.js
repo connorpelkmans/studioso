@@ -167,16 +167,20 @@ var SBEARLY = null;
   /* Claim Founder: a gold ticket with a view of City of Gold, just under the Pro prices, while Founder places are left.
      It names the next Founder's number, and tapping it picks Yearly (the plan a Founder place comes with). */
   const SUN = `<svg class="fc-sun" viewBox="-20 -20 40 40" width="40" height="40" aria-hidden="true">${[...Array(12)].map((_, i) => { const a = i * Math.PI / 6, p = (r, d) => `${(Math.cos(a + d) * r).toFixed(1)} ${(Math.sin(a + d) * r).toFixed(1)}`; return `<path d="M${p(10, -.14)}L${p(18, 0)}L${p(10, .14)}Z" fill="#E0A93A"/>`; }).join("")}<circle r="10.5" fill="#FFE58A"/><circle r="7.5" fill="#E0A93A"/><circle r="3.6" fill="#2FBF8A"/><circle cx="-1.2" cy="-1.4" r="1.2" fill="#fff" opacity=".85"/></svg>`;
+  const TICK = '<svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8.6l3.2 3.2L13 4.8"/></svg>';
   function ticketHtml(){
     if (mine()) return "";
     const st = status();
     if (!st.on || !paywall() || paid()) return "";
     const of = +st.founders || 0, left = +st.foundersLeft || 0;
     if (!of || left <= 0) return supporterTicket(st);
-    const n = Math.max(1, of - left + 1);
+    const n = Math.max(1, of - left + 1), fc = +st.friendCodes || 3;
+    // the rest of what a Founder gets, in a few words each: two short rows, so Get Pro stays in view on a phone
+    const more = ["We build your theme idea", "Founder badge", fc === 1 ? "A free month for a friend" : `${fc} free months for friends`, "2 more themes"];
     return `<button type="button" class="founder-claim" data-act="early-claim" aria-label="With Yearly, claim Founder number ${n}, and the exclusive City of Gold theme plus extras. ${left} of ${of} left.">
       <span class="fc-t" aria-hidden="true">${SUN}<span><span class="fc-eb">With Yearly</span><span class="fc-ti">Claim Founder #${n}</span><span class="fc-sub">and the exclusive <span class="fc-br">City of Gold theme <span class="fc-br2">+ extras</span></span></span></span></span>
-      <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>`;
+      <span class="fc-stub" aria-hidden="true"><b>${left}</b>of ${of}<br>left</span></button>
+      <ul class="fc-more" aria-label="Founders also get">${more.map(t => `<li>${TICK}${esc(t)}</li>`).join("")}</ul>`;
   }
   /* Once every Founder place is taken: the Early Supporter ticket, in jade, with a view of its two themes (Dragon's Peak and
      Atlantis), for any plan, so tapping it picks nothing and only points at Get Pro */
@@ -270,6 +274,10 @@ var SBEARLY = null;
 @media (max-width:370px){.es .fc-sub{font-size:.6rem}.es .fc-t{gap:6px;padding-left:12px}.founder-claim{background-position:left 176px top 50%}
   .founder-claim::before{background:linear-gradient(90deg,#FFF6DE 0,#FFF6DE 186px,rgba(255,246,222,.6) 194px,rgba(255,246,222,0) 202px)}
   :root[data-theme="dark"] .founder-claim::before{background:linear-gradient(90deg,#2A1E0A 0,#2A1E0A 186px,rgba(42,30,10,.6) 194px,rgba(42,30,10,0) 202px)}}
+.fc-more{list-style:none;margin:-4px 0;padding:0;display:grid;grid-template-columns:auto auto;justify-content:center;gap:4px 24px;font-size:.82rem;line-height:1.3;font-weight:600;color:var(--ink)}
+@media (min-width:481px){.fc-more{gap:5px 40px;font-size:.88rem}}@media (max-width:370px){.fc-more{gap:4px 14px;font-size:.78rem}}
+.fc-more li{display:flex;align-items:flex-start;gap:6px;min-width:0}.fc-more svg{flex:none;margin-top:.15em;color:#9A6206}
+:root[data-theme="dark"] .fc-more svg{color:#F2C14E}
 .founder-claim.es{background:#EAF7F2;border-color:#5DBFA8;box-shadow:0 1px 0 #fff inset,0 6px 16px rgba(20,110,95,.16)}
 .founder-claim.es::before{display:none}
 .es .fc-pic{position:relative;align-self:stretch;flex:1;min-width:90px;overflow:hidden}
