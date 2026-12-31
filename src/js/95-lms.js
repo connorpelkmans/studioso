@@ -527,7 +527,7 @@ function cleanFile(r) {
   /* Small helpers */
   const fnv = s => { let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36); };
   const hid = s => fnv(s) + fnv("#" + s);
-  const CODE_RX = /\b([A-Z]{2,5})[\s_-]?(\d{3,4}[A-Z]?)\b/;
+  const CODE_RX = /\b([A-Z]{2,5})(?:_[VO](?=[\s_-]?\d))?[\s_-]?(\d{3,4}[A-Z]?)\b/;
   const codeOf = s => { const m = String(s || "").match(CODE_RX); return m ? `${m[1]} ${m[2]}` : ""; };
   const notThisCourse = h => {
     const code = {}; (h.courses || []).forEach(c => { const k = codeOf(c.name) || codeOf(c.code); if (k) code[c.ou] = k.toUpperCase(); });
@@ -575,7 +575,10 @@ function cleanFile(r) {
     return g;
   };
   const absUrl = (origin, u) => { if (!u) return ""; if (/^https?:\/\//i.test(u)) return u; return origin ? origin + (u.startsWith("/") ? "" : "/") + u : ""; };
-  const courseName = (name, code) => { let n = String(name || "").trim(); if (code) n = n.replace(new RegExp(`^\\s*${code.replace(" ", "[\\s_-]?")}(?:-[A-Z]?\\d{1,3}[A-Z]?)?\\s*[-–:]?\\s*`, "i"), ""); return n.trim() || String(name || code || `${P.name} Course`); };
+  const courseName = (name, code) => { let n = String(name || "").trim();
+    // UBC's "BIOL_V 121 101 2026W2 Genetics": the campus, section and term go with the code
+    if (code) n = n.replace(new RegExp(`^\\s*(${code.split(" ")[0]})_[VO][\\s_-]?(${code.split(" ")[1] || ""})(?:[\\s_-]+[A-Z]?\\d{1,3}[A-Z]?(?=[\\s_-]|$))?(?:[\\s_-]+\\d{4}[WS]\\d?)?`, "i"), "$1 $2");
+    if (code) n = n.replace(new RegExp(`^\\s*${code.replace(" ", "[\\s_-]?")}(?:-[A-Z]?\\d{1,3}[A-Z]?)?\\s*[-–:]?\\s*`, "i"), ""); return n.trim() || String(name || code || `${P.name} Course`); };
 
   /* Reading the platform data into one shape */
   const makeAdd = (out, filesFirst) => {
@@ -2587,7 +2590,7 @@ function cleanFile(r) {
   }
 
   return {P, cfg, save, connected, consented, askConsent, statusLine, shortStatus, bsSheet, connectSheet, syncNow, siriParts, canSync: () => !!howNow(), autoTick, phonePrefs, isRunning: () => !!running, courseCard, staffHtml, local,
-    fromApi: P.fromApi, fromFeed, plan, applyPlan, cleanTitle, titleKey, codeOf, mapping, reviewSheet, scanNews, doLogin, feedConnect, importGrab, setLocal,
+    fromApi: P.fromApi, fromFeed, plan, applyPlan, cleanTitle, titleKey, codeOf, courseName, mapping, reviewSheet, scanNews, doLogin, feedConnect, importGrab, setLocal,
     lastRead: () => bulk().lastRead || null, linkTask, courseDeleted, repoint, startFresh, freshPlan, drop: (key, why) => { const c = cfg(); if (!(c.dropped || []).includes(key)) save({dropped: (c.dropped || []).concat(key).slice(-400)}); if (why === "merge" && !(c.mergedDrops || []).includes(key)) save({mergedDrops: (cfg().mergedDrops || []).concat(key).slice(-200)}); }};
   }
 

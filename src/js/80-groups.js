@@ -468,7 +468,7 @@
   // One of your courses for a course code or name from someone else
   const NOT_CODE = /^(GRADE|GR|YEAR|YR|UNIT|WEEK|WK|CHAPTER|CH|LAB|ROOM|PAGE|PART|LESSON|TERM|SEM|CLASS|PERIOD|QUIZ|TEST|EXAM|MIDTERM|FINAL|LECTURE|LEC|MODULE|TOPIC|SECTION|SEC|GROUP|TEAM|DAY|SET|DECK|LEVEL|NOTE|NOTES|VERSION|STEP|ROUND|BOOK|VOL|NO|NUMBER|COVID)$/;
   const codeKey = s => {
-    s = String(s || ""); let m;
+    s = String(s || "").replace(/\b([A-Za-z]{2,6})_[VO](?=[\s_-]?\d)/g, "$1"); let m;   // (UBC's "BIOL_V 121" is BIOL 121)
     if ((m = s.match(/(?:^|[^0-9])([0-9]{2})[:. -]([0-9]{3})[:. -]([0-9]{3})(?![0-9])/))) return m[1] + m[2] + m[3];
     if ((m = s.match(/(?:^|[^A-Za-z])([A-Z]{2,8})-([A-Z]{2})\s*([0-9]{1,4}[A-Z]?)(?![A-Za-z0-9])/))) return (m[1] + m[2] + m[3]).toLowerCase();
     if ((m = s.match(/(?:^|[^A-Za-z])([A-Za-z]{2,8})[\s._-]*([0-9][A-Za-z][0-9]{2}|[0-9]{2,5}[A-Za-z]{0,2})/)) && (/^[0-9]{3}/.test(m[2]) || !NOT_CODE.test(m[1].toUpperCase()))) return (m[1] + m[2]).toLowerCase();
@@ -665,6 +665,11 @@
     saveDeck(nd, `Added ${p.name} to your Flashcards`);
     if (then) then(nd);
     return nd;
+  }
+  // The same copy, made but not saved (a course set up with several sets is one step: 97-course-setup.js)
+  async function deckCopy(p, meta, courseId, created){
+    if (p.pics) p = await takePics(p);
+    return normDeck({id: uid(), created: created || Date.now(), name: p.name, courseId: courseId || "", cards: p.cards.map(localCard), aiQuizzes: p.quizzes.map(localQuiz), sharedFrom: meta});
   }
   function mergeDeck(local, p, meta){
     const nd = clone(local);
@@ -3665,6 +3670,26 @@ ${kindPreview("study")}${kindPreview("project")}`;
       return false;
     });
   }
+  // A study group for a class with its due dates and published sets already in it, then the invite link (97-course-setup.js)
+  function classGroup(o, btn){
+    busyBtn(btn, true);
+    ensureName(async () => {
+      let gid = "";
+      try { gid = await api.createGroup(o.name, o.course); } catch(e) { busyBtn(btn, false); toast(e.message); return; }
+      if (o.made) o.made();
+      const hid = defaultHidden("study", o.course);
+      if (hid.length) { try { await api.updateGroup(gid, {hidden_features: hid}); leanSet(gid, {at: Date.now()}); } catch(e) {} }
+      let missed = false;
+      const rows = [o.tasks.map(t => ({group_id: gid, kind: "task", ref_id: t.id, title: str(t.title, 300) || "Untitled", data: taskPayload(t)})),
+        o.decks.map(d => ({group_id: gid, kind: "deck", ref_id: d.id, title: str(d.name, 300) || "Deck", data: deckPayload(d, true)}))];
+      for (const r of rows) if (r.length) { try { await api.addItems(r); } catch(e) { missed = true; } }
+      if (dlg.open) dlg.close(); S.groups = null; ui.tab = "groups"; ui.grp = gid; render(); await loadGroups();
+      if (missed) toast(`${o.name} is ready, but not everything was shared. Open the group to share the rest.`);
+      // (the page drawn just now may already be loading the list, and the call above then left it to that)
+      for (let i = 0; i < 40 && !groupOf(gid); i++) await new Promise(r => setTimeout(r, 200));
+      const g = groupOf(gid); if (g && ui.grp === gid && !dlg.open) inviteSheet(g);
+    }, () => busyBtn(btn, false));
+  }
   function shareTasksSheet(g){
     const today = todayISO();
     const all = tasksArr().filter(t => t.status !== "done" && t.due && t.due >= today).sort((a, b) => a.due.localeCompare(b.due) || (a.time || "").localeCompare(b.time || ""));
@@ -4878,7 +4903,7 @@ html[data-mo-calm] .grp-badge.founder,html[data-mo-calm] .grp-badge.founder::aft
     // visitor sees what was shared first, then the welcome and setup
     sharePending: () => { const p = takePending(); return !!p && (p.kind === "deck" || p.kind === "share") && !!window.SBSHARE && SBSHARE.can(); }};
   // For 97-sharing.js (public links and the Course Library)
-  window.SBGROUPS.share = {setBlocked, localQuiz, reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, previewSheet,
+  window.SBGROUPS.share = {setBlocked, localQuiz, reportBoard: (gid, bid, info) => { const g = groupOf(gid); if (g) reportSheet(g, "board", bid, info); }, picCards, picNote, proOn, attachPics, picErr, rightsBox, rightsOk, confirmRights, online, cli, myId, ensureName, rememberWebUrl, linkFor, normCode, cleanPayload, cleanQuizPayload, quizPayload, deckPayload, addDeckCopy, deckCopy, classGroup, needOnline, previewSheet,
     deckShareSheet, matchCourse, codeKey, copyText, sendText, busyBtn, hashOf, loadingSheet, myName: () => S.name || "",
     // the Assign Pro sheet for a group (from its call card)
     proSheet: gid => { const g = groupOf(gid); if (g) gxProSheet(g); },

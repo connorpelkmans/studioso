@@ -35,6 +35,8 @@ In the app:
 - Limits: at least 4 cards or 3 questions, and up to 100 published per account. People suspended from groups can't publish.
 - A page shows the *shared copy*, so **Update Shared Copy** also updates the public page within the hour.
 
+**Course setup offer.** A UBC course page (`SETUP_SCHOOLS` in `cloudflare/site/public-pages.js` lists the schools) has one card under its first paragraph: **Sync With Canvas** (`/?setup=ubc.ca/BIOL121&sync=canvas`) and, smaller, **Use my syllabus instead** (`&syllabus=1`). The app (`src/js/97-course-setup.js`) shows the course and its sets, adds them after a tap (never twice, no account needed), then opens Connect Canvas or the syllabus reader. A Canvas sync finds the course by its code, so it isn't added twice. Once the course has due dates, its page offers a study group with those dates and sets already in it. The card isn't a heading and is kept out of search snippets.
+
 ## What you need to do
 
 1. **Supabase:** run `supabase-schools.sql`, then `supabase-schools-2.sql` and the four `supabase-schools-hs-*.sql` files, one per query (the list of real schools and high schools, once) and `supabase-usernames.sql`, then `supabase-sharing.sql` again (SQL Editor > New query > paste > Run), then `supabase-lean.sql`. It adds publishing, the search index and the public read functions. It is safe to run again.

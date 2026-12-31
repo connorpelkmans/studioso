@@ -152,7 +152,7 @@ ${canonical ? `<meta property="og:url" content="${esc(canonical)}">` : ""}
 <link rel="apple-touch-icon" href="/website/assets/apple-touch-icon.png">
 <link rel="stylesheet" href="/website/assets/fonts.css">
 <link rel="stylesheet" href="/website/assets/site.css">
-<link rel="stylesheet" href="/website/assets/public.css?v=7">
+<link rel="stylesheet" href="/website/assets/public.css?v=8">
 ${(ld || []).map(jsonLd).join("\n")}
 </head>
 <body class="pub">
@@ -338,6 +338,16 @@ export function topicOf(name, label){
 const byName = (a, b) => String(a.name).localeCompare(String(b.name), "en", {numeric: true});
 const isReview = r => /\b(mid-?term|final|exam|review)\b/i.test(r.name);
 
+/* The offer on a school's course page: the course set up in Studyboard with these sets in it, then its due dates from the school's own
+   site, kept up to date (or from a syllabus, for a course that isn't on it). src/js/97-course-setup.js opens the links. Only at the
+   schools below for now, each with the site it uses. It isn't a heading and stays out of search snippets, so what Google reads on
+   the page is unchanged. */
+const SETUP_SCHOOLS = new Map([["ubc.ca", ["canvas", "Canvas"]]]), SETUP_MAX = 12;
+const setupCard = (sch, key, label, n) => { const link = `/?setup=${encodeURIComponent(sch.key)}/${key}`, [site, siteName] = SETUP_SCHOOLS.get(sch.key);
+  return `<aside class="pub-setup" data-nosnippet><div><b>Taking ${esc(label)} this term?</b>
+    <span>Connect ${esc(siteName)} and the due dates for all your courses stay up to date in your planner, with ${n === 1 ? "this set" : `${n <= SETUP_MAX ? "these" : "the top"} ${Math.min(n, SETUP_MAX)} sets`} ready to study. It's free.</span></div>
+    <div class="pub-setup-acts"><a class="btn primary" rel="nofollow" href="${esc(link)}&amp;sync=${site}">Sync With ${esc(siteName)}</a><a class="pub-setup-alt" rel="nofollow" href="${esc(link)}&amp;syllabus=1">Use my syllabus instead</a></div></aside>`; };
+
 async function schoolCoursePage(env, section, slug, courseIn, origin){
   const K = KINDS[section], key = courseKey(courseIn.replace(/-/g, " ").toUpperCase()), other = otherOf(section);
   if (!key || !SCHOOL_BY_SLUG.has(slug)) return null;
@@ -353,6 +363,7 @@ async function schoolCoursePage(env, section, slug, courseIn, origin){
   const cr = [[K.noun, `/${section}`], [sch.short, schoolPath(section, sch.name)], [full, path]];
   const body = `${crumbs(cr)}<div class="pub-hero"><h1>${esc(full)} ${esc(K.noun)}</h1>
     <p class="lede">${esc(plural(list.length, "free " + K.one, "free " + K.many))} with ${esc(plural(units, K.unit))} for ${esc(label)} at ${esc(sch.name)}${topics.length ? `, covering ${esc(topics.slice(0, 8).join(", "))}` : ""}. Study them here without an account, or add them to Studyboard to review them on a schedule.</p></div>
+    ${section === "flashcards" && SETUP_SCHOOLS.has(sch.key) ? setupCard(sch, key, label, list.length) : ""}
     <section class="pub-sec"><h2>${esc(plural(list.length, K.one, K.many))} for ${esc(full)}</h2>${listHtml(section, list)}</section>
     <p class="pub-also">${also ? `Also see <a href="${esc(schoolCoursePath(other, sch.name, key))}">${esc(full)} ${other}</a>. ` : ""}<a href="${esc(schoolPath(section, sch.name))}">All ${esc(sch.short)} ${esc(K.noun.toLowerCase())}</a> · <a href="/${section}/course/${esc(courseSlug(key))}">${esc(label)} at every school</a></p>
     ${cta(section)}`;
@@ -545,7 +556,7 @@ async function refresh(request, env, origin){
   return ok;
 }
 // Cached pages are keyed by page version too, so a new release never serves pages built by the old one
-const PAGE_V = "5";
+const PAGE_V = "6";
 const cacheKey = u => { const k = new URL(u); k.searchParams.set("__v", PAGE_V); return new Request(k.toString(), {method: "GET"}); };
 export async function handlePublic(request, env, ctx){
   const url = new URL(request.url), origin = url.origin;
