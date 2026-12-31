@@ -377,7 +377,7 @@ async function schoolCoursePage(env, section, slug, courseIn, origin){
     <section class="pub-sec"><h2>${esc(plural(list.length, K.one, K.many))} for ${esc(full)}</h2>${listHtml(section, list)}</section>
     ${hub ? hubSection(sch, key, full) : ""}
     <p class="pub-also">${also ? `Also see <a href="${esc(schoolCoursePath(other, sch.name, key))}">${esc(full)} ${other}</a>. ` : ""}<a href="${esc(schoolPath(section, sch.name))}">All ${esc(sch.short)} ${esc(K.noun.toLowerCase())}</a> · <a href="/${section}/course/${esc(courseSlug(key))}">${esc(label)} at every school</a></p>
-    ${cta(section)}`;
+    ${hub ? "" : cta(section)}`;   // (with a hub, the page already asks for two things)
   return {html: page({title: `${full} ${K.noun}: ${topics.length ? "Midterm and Final Review by Topic" : section === "quizzes" ? "Practice Questions" : "Study Sets"} | ${SITE}`,
     description: clip(`${plural(list.length, "free " + K.one, "free " + K.many)} for ${full} (${sch.name}): ${(topics.length ? topics : list.map(r => topicOf(r.name, label))).join(", ")}.`, 158),
     canonical: origin + path, robots: list.length < SCHOOL_COURSE_MIN ? NOINDEX : "", body, ld: [crumbLd(cr, origin)], section}), ttl: 3600};
@@ -570,7 +570,7 @@ async function refresh(request, env, origin){
   return ok;
 }
 // Cached pages are keyed by page version too, so a new release never serves pages built by the old one
-const PAGE_V = "8";
+const PAGE_V = "9";
 const cacheKey = u => { const k = new URL(u); k.searchParams.set("__v", PAGE_V); return new Request(k.toString(), {method: "GET"}); };
 export async function handlePublic(request, env, ctx){
   const url = new URL(request.url), origin = url.origin;

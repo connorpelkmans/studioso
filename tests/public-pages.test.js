@@ -148,11 +148,12 @@ const env = {SUPABASE_URL: "https://x.supabase.co", SUPABASE_ANON_KEY: "sb_publi
     ok(x.t.indexOf("math-101-final-review") < x.t.indexOf("math-101-integration-by-parts"), "whole-course reviews come first");
     ok(!/\/quizzes\/school/.test(x.t), "no link to quizzes that aren't there");
     ok(/<aside class="pub-setup" data-nosnippet>[\s\S]*href="\/\?setup=ubc\.ca\/MATH101&amp;sync=canvas">Sync With Canvas<[\s\S]*href="\/\?setup=ubc\.ca\/MATH101&amp;syllabus=1">Use my syllabus instead</.test(x.t) && !/<h\d[^>]*>[^<]*this term/.test(x.t), "it offers to set the course up in the app, outside the headings and search snippets");
-    ok(!/course-hub/.test(x.t), "no Course Hub on the page while its course has none");
+    ok(!/course-hub/.test(x.t) && /class="pub-cta"/.test(x.t), "no Course Hub on the page while its course has none, and the general offer is at the bottom");
     hubs = [{hub: "ubc.ca/MATH101", label: "MATH 101"}];
     x = await at("/flashcards/school/ubc/math-101");
     ok(/<section class="pub-sec pub-hub" id="course-hub"><h2>UBC MATH 101 Course Hub<\/h2>[\s\S]*rel="nofollow" href="\/\?hub=ubc\.ca\/MATH101&amp;src=course_page">Join the Course Hub</.test(x.t) && /Join the <a href="#course-hub">UBC MATH 101 Course Hub<\/a>/.test(x.t), "a course with an open Course Hub says so, in words search engines read, with a link to join");
     ok(/<title>UBC MATH 101 Flashcards: Midterm and Final Review by Topic \| Studyboard<\/title>/.test(x.t) && canon(x.t) === S + "/flashcards/school/ubc/math-101", "and keeps its title and address");
+    ok(!/class="pub-cta"/.test(x.t), "and leaves out the general offer at the bottom");
     ok(!/course-hub/.test((await at("/flashcards/school/ubc/econ-101")).t), "another course doesn't");
     hubs = null;
     ok((await at("/flashcards/school/ubc/math-101")).r.status === 200, "the page still works when the hubs can't be read");
