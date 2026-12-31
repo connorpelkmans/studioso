@@ -8929,6 +8929,10 @@ dialog [tabindex="-1"]:focus,dialog [tabindex="-1"]:focus-visible{outline:none}
 html.sc-on #view :is(h2,h3,h4,.fsec,.fsec .n,.grp-sec > h3,.hint,.hint-line,.empty,.view-head > :is(span,p,div):not(.btn),#view > p,section > .mini,.sec-head,.cf-sec-t,.lbl-sec,.board-sec-head,.tl-controls .mini,.cf-chips > .mini):not(:is(.card,.sheet,button,.btn,.tile,[class*="card"],.plan-hero,table,li) *){text-shadow:0 0 2px var(--paper),0 0 6px var(--paper),0 0 12px var(--paper)}
 html.sc-on #view :is(.fsec svg){filter:drop-shadow(0 0 3px var(--paper))}
 
+/* Things that are picked up and dragged: no tap flash from the phone. It's a grey box drawn once where the finger landed, so it stayed
+   behind while a sticky note moved away from under it. Everything inside them takes it from them */
+.note,.card,.kb-card,.ms,.sch-b[data-drag],.dtl-c.pm-card,.stk,.env-stk,.pf-grid .pf-c,.cx-top,.cxp,.ph-dot,.sheet-head,[draggable="true"]{-webkit-tap-highlight-color:transparent}
+
 /* Selecting a tab or a choice: no tap flash, the highlight fades in and the icon lifts a touch */
 html:not([data-motion="static"]) :where(button):not(._),html:not([data-motion="static"]) .btn,html:not([data-motion="static"]) [role=button],html:not([data-motion="static"]) [role=tab],html:not([data-motion="static"]) :where(summary):not(._){-webkit-tap-highlight-color:transparent}
 html:not([data-motion="static"]) nav.tabs .in button{transition:background-color var(--mo-4) var(--sm-ease),color var(--mo-3) ease,box-shadow var(--mo-4) var(--sm-ease),transform var(--mo-2) var(--sm-ease)!important}

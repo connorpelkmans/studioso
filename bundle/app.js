@@ -73327,9 +73327,10 @@ var COMP_ACC_MORE = K => {
     // New Year's Day: a black party cone with gold Happy New Year, a 2027 band, a gold fringe and a tinsel burst on top
     {id: "newyearhat", name: "New Year's Hat", rarity: "legendary", pat: true, def: "#1E1B26", gift: true, icon: [16, .64], art: () => {
       const CONE = "M-14 3L0 -37L14 3Q0 6 -14 3Z";
-      // the words in a gold hand-lettered script, slanted up like the party hats, kept inside the cone (clipped to it)
-      const script = (t, x, y, sz) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Kalam,Caveat,'Gochi Hand',cursive" font-weight="700" font-size="${sz}" fill="#FFD24A" stroke="#7A5200" stroke-width=".45" paint-order="stroke">${t}</text>`;
-      const words = `<g clip-path="url(#cpaNyCone)" transform="rotate(-8 0 -12)">${script("Happy", 0, -15.6, 4.8)}${script("New Year", .4, -9.4, 4.3)}<path d="M-5.6 -7.6Q.4 -6.2 6.4 -7.8" fill="none" stroke="#FFD24A" stroke-width=".6" stroke-linecap="round"/></g>`;
+      // the words in a gold hand-lettered script, slanted up like the party hats. Each line is set to a width that fits inside the
+      // cone (textLength), whichever font the device draws it in, so no letter is ever cut off
+      const script = (t, x, y, sz, w) => `<text x="${x}" y="${y}" textLength="${w}" lengthAdjust="spacingAndGlyphs" text-anchor="middle" font-family="Kalam,Caveat,'Gochi Hand',cursive" font-weight="700" font-size="${sz}" fill="#FFD24A" stroke="#7A5200" stroke-width=".45" paint-order="stroke">${t}</text>`;
+      const words = `<g transform="rotate(-8 0 -12)">${script("Happy", -.2, -14.4, 4.4, 9.4)}${script("New Year", -.1, -9, 3.9, 13)}<path d="M-5.4 -7.3Q.2 -6 5.8 -7.5" fill="none" stroke="#FFD24A" stroke-width=".6" stroke-linecap="round"/></g>`;
       const TOPPER = "burst";
       const tops = {
         // tinsel burst: gold and silver strands around a gold bead

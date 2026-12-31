@@ -18,6 +18,11 @@ let n = 0; const ok = (c, m) => { n++; assert(c, m); console.log("ok -", m); };
     await page.waitForTimeout(400);
     const op = () => page.evaluate(() => getComputedStyle(document.querySelector('.note[data-note="n1"] .note-rot')).opacity);
     ok(await op() === "0", "on a phone, the note's rotate handle is hidden (" + await op() + ")");
+    // the phone's own tap flash is a grey box that stays where the finger landed, so a note dragged away left it behind
+    const flash = await page.evaluate(() => { const c = e => getComputedStyle(e).webkitTapHighlightColor, note = document.querySelector('.note[data-note="n1"]'), clear = v => v === "transparent" || /, 0\)$/.test(v);
+      const w = document.createElement("div"); w.innerHTML = '<div class="plain"></div><div class="card"></div><div class="kb-card"></div><div class="ms"></div><span class="stk"></span><li draggable="true"></li>'; document.body.appendChild(w);
+      const r = {plain: clear(c(w.firstChild)), notes: [note, ...note.querySelectorAll("*")].every(e => clear(c(e))), rest: [...w.children].slice(1).every(e => clear(c(e)))}; w.remove(); return r; });
+    ok(!flash.plain && flash.notes && flash.rest, "no tap flash on a note, a task card, a sticker or anything else that's dragged: " + JSON.stringify(flash));
     // a touch drag, as pointer events
     const drag = (x0, y0, x1, y1, mid) => page.evaluate(async ([x0, y0, x1, y1, mid]) => {
       const t = document.elementFromPoint(x0, y0), o = {pointerId: 7, pointerType: "touch", isPrimary: true, bubbles: true, cancelable: true, composed: true};
