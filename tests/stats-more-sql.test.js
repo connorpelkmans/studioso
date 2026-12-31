@@ -67,6 +67,20 @@ const id = k => `00000000-0000-4000-8000-0000000000${String(k).padStart(2, "0")}
     ok(denied(() => asUser(id(1), "select public.studyboard_more_plan()")) && denied(() => asUser(id(1), "select * from public.studyboard_stats_snap")) && denied(() => asUser(id(2), "select public.studyboard_more_save()")), "and no one can call the parts or read the table directly");
     ok(denied(() => sql("begin; set local role anon; select public.studyboard_more_stats(30); commit;")), "nor anyone signed out");
     console.log(`\nstats-more-sql: ${n} checks passed`);
+    // accounts left out (studyboard_stats_hide): the owner, 2 (set up, active) and 5 (made today)
+    const L0 = JSON.parse(asUser(id(1), "select public.studyboard_launch_stats(30)").split("\n").pop());
+    sql(`insert into public.studyboard_stats_hide (user_id) values ('${id(1)}'), ('${id(2)}'), ('${id(5)}');
+      insert into public.group_members (group_id, user_id, role) values ('${id(90)}', '${id(2)}', 'member'), ('${id(90)}', '${id(3)}', 'member')`);
+    const L1 = JSON.parse(asUser(id(1), "select public.studyboard_launch_stats(30)").split("\n").pop()), h = JSON.parse(asUser(id(1), "select public.studyboard_more_stats(30)").split("\n").pop());
+    eq([L0.totals.accounts, L1.totals.accounts], [5, 2], "left out: the accounts in all");
+    eq([L0.today.signups, L1.today.signups, L0.today.active_accounts, L1.today.active_accounts, L0.today.paying, L1.today.paying, L0.today.trials, L1.today.trials], [1, 0, 1, 0, 1, 0, 1, 0], "left out: today's sign-ups, active accounts, paying and trials");
+    eq([L1.usage.library.kinds.course || 0, L1.usage.library.kinds.task || 0, L1.usage.library.in_groups, L1.today.group_joins], [0, 0, 1, 1], "left out: what accounts have, and joins");
+    eq([h.journey.signups, h.journey.set_up, h.plan.paying, h.after.ended, h.signin.map(x => x.provider + x.n).join()], [2, 0, 0, 2, "google1"], "left out: the journey, plans, after the free weeks and sign-in");
+    const cnt = JSON.parse(sql("select public.studyboard_more_counts()")); eq([cnt.recent.week || 0, cnt.connect.school_sync, cnt.connect.two_devices, cnt.connect.friend], [0, 0, 0, 0], "left out: tonight's counts");
+    const seen = () => sql("select coalesce(sum(n), 0) from public.studyboard_daily_checkins"), c0 = seen(), rep = () => sql("select coalesce(sum(n), 0) from public.studyboard_usage_daily where kind = 'sum' and key = 'reports'"), r0 = rep();
+    asUser(id(2), "select public.studyboard_checkin('1.0.0', 'web')"); asUser(id(2), "select public.studyboard_usage_report(current_date, array['focus'])"); eq([seen(), rep()], [c0, r0], "left out: their signed-in devices");
+    asUser(id(3), "select public.studyboard_checkin('1.0.0', 'web')"); asUser(id(3), "select public.studyboard_usage_report(current_date, array['focus'])"); eq([Number(seen()) - c0, Number(rep()) - r0], [1, 1], "everyone else's still count");
+    ok(denied(() => asUser(id(3), "select * from public.studyboard_stats_hide")) && denied(() => asUser(id(3), "select public.studyboard_stats_hidden()")), "the list can't be read from the app");
   } catch (e) { console.error(e.stderr || e); process.exitCode = 1; }
   finally { try { run(path.join(BIN, "pg_ctl"), ["-D", path.join(dir, "data"), "-m", "immediate", "stop"]); } catch (e) {} pg.kill(); fs.rmSync(dir, {recursive: true, force: true}); }
 })();
