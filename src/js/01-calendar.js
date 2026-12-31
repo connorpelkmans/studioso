@@ -1443,7 +1443,9 @@ const ROW_BTN = {
   "pro-ins-open": ["", 4], "pro-coach-grades": ["", 4], "sch-notices": ["", 3, '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>'], "note-photo": ["Photo", 3], "note-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'],
   "wb-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'], "wb-all": ["Boards", 2, '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'], "wb-ai": ["Cards", 3]
 };
-const rowBtnOf = b => ROW_BTN[b.dataset.act] || (b.matches(".cm-sortb") ? ["", 1] : null);
+// (Courses: the school site's button, "Brightspace" or "School Sites", the last to become an icon)
+const ROW_SITE = ["", 5, '<path d="M2 9.5L12 4.5l10 5-10 5z"/><path d="M6 11.6V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.4M22 9.5V15"/>'];
+const rowBtnOf = b => ROW_BTN[b.dataset.act] || (b.hasAttribute("data-row-site") ? ROW_SITE : null) || (b.matches(".cm-sortb") ? ["", 1] : null);
 // a button's name in its own element, with its short one beside it (once per button: the page's redraw makes new ones)
 function rowBtnReady(b, d){
   if (b.querySelector(":scope > .pgb-f")) return;
@@ -1489,7 +1491,8 @@ function phoneRowFit(){
     if (innerWidth >= 640) { if (r.matches(".pgb-short")) rowTight(r, () => false); return; }
     const btns = [...r.children].filter(c => c.matches(".btn"));
     if (btns.length < 2 || !btns.some(b => b.matches(".pro-tab-btn"))) return;
-    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }), r.matches(".gp > *") ? '[data-act="pro-pr-open"],[data-act="gp-opts"]' : "");
+    // too wide: a button runs off the edge, or it has gone to a second line (Courses, with the school site and the Archive too)
+    rowTight(r, () => { const q = btns.map(b => b.getBoundingClientRect()).filter(x => x.width > 0), end = Math.min(...q.map(x => x.bottom)); return q.some(x => x.left < L - 1 || x.right > R + 1 || x.top >= end); }, r.matches(".gp > *") ? '[data-act="pro-pr-open"],[data-act="gp-opts"]' : "");
   });
 }
 addEventListener("resize", () => requestAnimationFrame(phoneRowFit));

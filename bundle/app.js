@@ -21797,7 +21797,9 @@ const ROW_BTN = {
   "pro-ins-open": ["", 4], "pro-coach-grades": ["", 4], "sch-notices": ["", 3, '<path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 21h4"/>'], "note-photo": ["Photo", 3], "note-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'],
   "wb-export": ["", 1, '<path d="M12 15V4M8 7.5L12 3.5l4 4M5 13v7h14v-7"/>'], "wb-all": ["Boards", 2, '<path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/>'], "wb-ai": ["Cards", 3]
 };
-const rowBtnOf = b => ROW_BTN[b.dataset.act] || (b.matches(".cm-sortb") ? ["", 1] : null);
+// (Courses: the school site's button, "Brightspace" or "School Sites", the last to become an icon)
+const ROW_SITE = ["", 5, '<path d="M2 9.5L12 4.5l10 5-10 5z"/><path d="M6 11.6V16c0 1.4 2.7 3 6 3s6-1.6 6-3v-4.4M22 9.5V15"/>'];
+const rowBtnOf = b => ROW_BTN[b.dataset.act] || (b.hasAttribute("data-row-site") ? ROW_SITE : null) || (b.matches(".cm-sortb") ? ["", 1] : null);
 // a button's name in its own element, with its short one beside it (once per button: the page's redraw makes new ones)
 function rowBtnReady(b, d){
   if (b.querySelector(":scope > .pgb-f")) return;
@@ -21843,7 +21845,8 @@ function phoneRowFit(){
     if (innerWidth >= 640) { if (r.matches(".pgb-short")) rowTight(r, () => false); return; }
     const btns = [...r.children].filter(c => c.matches(".btn"));
     if (btns.length < 2 || !btns.some(b => b.matches(".pro-tab-btn"))) return;
-    rowTight(r, () => btns.some(b => { const q = b.getBoundingClientRect(); return q.width > 0 && (q.left < L - 1 || q.right > R + 1); }), r.matches(".gp > *") ? '[data-act="pro-pr-open"],[data-act="gp-opts"]' : "");
+    // too wide: a button runs off the edge, or it has gone to a second line (Courses, with the school site and the Archive too)
+    rowTight(r, () => { const q = btns.map(b => b.getBoundingClientRect()).filter(x => x.width > 0), end = Math.min(...q.map(x => x.bottom)); return q.some(x => x.left < L - 1 || x.right > R + 1 || x.top >= end); }, r.matches(".gp > *") ? '[data-act="pro-pr-open"],[data-act="gp-opts"]' : "");
   });
 }
 addEventListener("resize", () => requestAnimationFrame(phoneRowFit));
@@ -62749,7 +62752,7 @@ body:is(.f-toast,#_._) #lmsRelog{bottom:calc(168px + var(--toast-h,44px) + env(s
     const imp = `<button class="btn small" data-act="import-syllabus">Import a Syllabus</button></div>`;
     if (!coursesArr().length) return html.includes('data-act="lms-open"') ? html : html.replace(imp, m => m.replace("</div>", ` <button class="btn small" data-act="lms-open">Connect a School Site</button></div>`));
     // after Coach, so Coach sits first on the left like on Grades, and the school site button joins the group on the right
-    if (on.length) return html.replace(html.includes("<!--sites-->") ? "<!--sites-->" : "<h2>Your Courses</h2>", m => m + `<button class="btn small" data-act="${on.length === 1 ? on[0].P.k + "-open" : "lms-open"}">${esc(on.length === 1 ? on[0].P.name : "School Sites")}</button>`);
+    if (on.length) return html.replace(html.includes("<!--sites-->") ? "<!--sites-->" : "<h2>Your Courses</h2>", m => m + `<button class="btn small" data-row-site data-act="${on.length === 1 ? on[0].P.k + "-open" : "lms-open"}">${esc(on.length === 1 ? on[0].P.name : "School Sites")}</button>`);
     return html.replace(`<!--term-->`, m => `<div class="term-bar lms-bar"><span title="Brings in your courses, due dates and grades"><b>Connect Canvas, Brightspace or Blackboard</b></span><button class="btn small" data-act="lms-open">Connect</button></div>` + m);
   };
   const origCard = card;
@@ -73327,9 +73330,10 @@ var COMP_ACC_MORE = K => {
     // New Year's Day: a black party cone with gold Happy New Year, a 2027 band, a gold fringe and a tinsel burst on top
     {id: "newyearhat", name: "New Year's Hat", rarity: "legendary", pat: true, def: "#1E1B26", gift: true, icon: [16, .64], art: () => {
       const CONE = "M-14 3L0 -37L14 3Q0 6 -14 3Z";
-      // the words in a gold hand-lettered script, slanted up like the party hats, kept inside the cone (clipped to it)
-      const script = (t, x, y, sz) => `<text x="${x}" y="${y}" text-anchor="middle" font-family="Kalam,Caveat,'Gochi Hand',cursive" font-weight="700" font-size="${sz}" fill="#FFD24A" stroke="#7A5200" stroke-width=".45" paint-order="stroke">${t}</text>`;
-      const words = `<g clip-path="url(#cpaNyCone)" transform="rotate(-8 0 -12)">${script("Happy", 0, -15.6, 4.8)}${script("New Year", .4, -9.4, 4.3)}<path d="M-5.6 -7.6Q.4 -6.2 6.4 -7.8" fill="none" stroke="#FFD24A" stroke-width=".6" stroke-linecap="round"/></g>`;
+      // the words in a gold hand-lettered script, slanted up like the party hats. Each line is set to a width that fits inside the
+      // cone (textLength), whichever font the device draws it in, so no letter is ever cut off
+      const script = (t, x, y, sz, w) => `<text x="${x}" y="${y}" textLength="${w}" lengthAdjust="spacingAndGlyphs" text-anchor="middle" font-family="Kalam,Caveat,'Gochi Hand',cursive" font-weight="700" font-size="${sz}" fill="#FFD24A" stroke="#7A5200" stroke-width=".45" paint-order="stroke">${t}</text>`;
+      const words = `<g transform="rotate(-8 0 -12)">${script("Happy", -.2, -14.4, 4.4, 9.4)}${script("New Year", -.1, -9, 3.9, 13)}<path d="M-5.4 -7.3Q.2 -6 5.8 -7.5" fill="none" stroke="#FFD24A" stroke-width=".6" stroke-linecap="round"/></g>`;
       const TOPPER = "burst";
       const tops = {
         // tinsel burst: gold and silver strands around a gold bead
