@@ -76,6 +76,20 @@ const MAIN_TABS = {phone: ["board", "plan", "flashcards", "courses", "companion"
         await page.keyboard.press("Escape"); await page.waitForTimeout(400);
         ok(await page.evaluate(() => document.activeElement && document.activeElement.classList.contains("ess-more")) && await page.getAttribute("nav.tabs .ess-more", "aria-expanded") === "false", `${tag}: Escape closes it and focus is back on More`);
 
+        // Review: Flashcards and Quizzes from the start; Concept Maps and Presentations wait under More
+        const rv = () => page.evaluate(() => [...document.querySelectorAll("#view .rv-tabs > [role=tab]")].map(b => b.dataset.id + (b.getAttribute("aria-selected") === "true" ? "*" : "")).join());
+        await page.evaluate(() => document.querySelector('nav.tabs [data-tab="flashcards"]').click()); await page.waitForTimeout(500);
+        ok(await rv() === "cards*,quizzes", `${tag}: Review starts with Flashcards and Quizzes: ` + await rv());
+        await page.click('#view .rv-tabs [data-id="quizzes"]'); await page.waitForTimeout(400);
+        ok(await rv() === "cards,quizzes*", `${tag}: and Quizzes opens, with the same two tabs: ` + await rv());
+        ok(sheet.ids.includes("ess-view:maps") && sheet.ids.includes("ess-view:present") && !/Quizzes/.test(sheet.text), `${tag}: Concept Maps and Presentations are under More`);
+        for (const v of ["maps", "present"]) {
+          await page.click("nav.tabs .ess-more"); await page.waitForTimeout(400); await page.click(`dialog[open] [data-act="ess-view"][data-id="${v}"]`); await page.waitForTimeout(600);
+          ok(await rv() === `cards,quizzes,${v}*`, `${tag}: More opens ${v} in Review, with its own tab while it's open: ` + await rv());
+        }
+        await page.click('#view .rv-tabs [data-id="cards"]'); await page.waitForTimeout(400);
+        ok(await rv() === "cards*,quizzes", `${tag}: and it's back under More after`);
+
         // More opens a hidden tab; More is the menu item for that page
         await page.click("nav.tabs .ess-more"); await page.waitForTimeout(400);
         await page.click('dialog[open] [data-act="ess-go"][data-id="notes"]'); await page.waitForTimeout(700);

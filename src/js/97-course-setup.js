@@ -122,7 +122,7 @@
     catch (e) { console.warn("course setup", e); const b = $("#csGo"); if (b) b.disabled = false; toast("Couldn't add those sets. Try again."); return; }
     wr(PEND, null);
     if (!sbUser) sbStayLocal();   // they've chosen to start here: no welcome sheet on top of their new course
-    const all = rd(DONE) || {}; all[cid] = Object.assign({}, all[cid], {at: now}); wr(DONE, all);
+    const all = rd(DONE) || {}; all[cid] = Object.assign({}, all[cid], {at: now, school: p.school}); wr(DONE, all);
     dlg.close();
     ui.tab = "courses"; ui.courseId = cid; ui.courseTab = ""; window.scrollTo(0, 0);
     if (changes.length) applyChanges(changes, c.cid ? `Added ${nOf(list.length, "set")} to ${c.code}` : `Added ${c.code}${list.length ? ` with ${nOf(list.length, "set")}` : ""}`); else render();
@@ -224,6 +224,7 @@
   function courseCard(c){
     const s = (rd(DONE) || {})[c.id];
     if (!s || s.off || !can() || c.dropped || !dues(c).length || groupFor(c)) return "";
+    if (window.SBHUBS && SBHUBS.isFor(c)) return "";   // the whole class has a ready-made group
     if (window.SBMATES && SBMATES.courseCard(c)) return "";   // synced from a school site: Classmates and its Course Hub are on the page already
     return `<section class="cs-card" aria-label="Study with your class"><span class="cs-ic" aria-hidden="true">${c2Ic(C2_ICONS.team)}</span>
       <div class="cs-tx"><b>Taking ${esc(courseLabel(c))} with friends?</b><span class="mini">Start a group and send one link. They get the same due dates and sets.</span></div>

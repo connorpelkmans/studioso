@@ -246,7 +246,7 @@ begin
   return g;
 end $$;
 
--- Tidying up (daily, with pg_cron): courses not synced in 120 days, old key log rows, and hubs nobody is in
+-- Tidying up (daily, with pg_cron): courses not synced in 120 days, old key log rows, hubs nobody is in, and people in the wrong age group's hub
 create or replace function public.classmates_purge() returns void
 language plpgsql security definer set search_path = public as $$
 begin
@@ -254,7 +254,12 @@ begin
   delete from public.classmates_key_log where seen_at < now() - interval '30 days';
   update public.study_groups g set deleted_at = now()
     where g.kind = 'course' and g.deleted_at is null and g.created_at < now() - interval '1 day'
+      and coalesce(g.course_key, '') not like 'official:%'   -- (made ahead of time, so empty at first: supabase-official-hubs.sql)
       and not exists (select 1 from public.group_members m where m.group_id = g.id);
+  -- someone who turned 18 leaves the teen hubs, whether or not they sync (nobody without a birthday is touched)
+  delete from public.group_members m using public.study_groups g
+    where m.group_id = g.id and g.kind = 'course' and g.course_band is not null
+      and public.sbcm_band(m.user_id) is not null and public.sbcm_band(m.user_id) <> g.course_band;
 end $$;
 
 revoke all on function public.sbcm_band(uuid), public.sbcm_key(text, text, text), public.sbcm_blocked(uuid, uuid), public.sbcm_suspended(uuid),

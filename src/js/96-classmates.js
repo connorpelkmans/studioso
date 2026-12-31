@@ -82,6 +82,7 @@
   function maybeAsk(){
     if (!S.me || S.me.visible || S.setup || lsGet("asked") || !mine().length) return;
     if (typeof dlg !== "undefined" && dlg.open) return;
+    if (window.SBHUBS && SBHUBS.offers().length) return;   // one offer at a time: the ready-made hub first
     lsSet("asked", "1");
     toast("See which classmates use Studyboard and study together for each course.", null, {label: "Show Me", fn: () => onSheet()});
   }
@@ -96,18 +97,18 @@
     if (S.uid !== uidNow() || !S.at || Date.now() - S.at > 10 * 60000) setTimeout(() => refresh(), 0);
     if (!S.me) return "";
     const box = (n, body) => (typeof c2Box === "function" ? c2Box("mates", "Classmates", n, body, "mates-card") : `<section class="mates-card"><h2 class="sec">Classmates</h2>${body}</section>`);
-    const name = esc(me.label || c.name || "this course");
-    if (!S.me.visible) return box("", `<p class="mates-txt">See which classmates in ${name} use Studyboard, and study together in one shared Course Hub.</p>
+    const name = esc(me.label || c.name || "this course"), ready = !!(window.SBHUBS && SBHUBS.isFor(c));   // the whole course has a ready-made hub, on its own card
+    if (!S.me.visible) return box("", `<p class="mates-txt">See which classmates in ${name} use Studyboard${ready ? "" : ", and study together in one shared Course Hub"}.</p>
       <div class="row-actions"><button type="button" class="btn small primary" data-act="mates-on">Turn On Classmates</button></div>`);
     const r = (S.rows || []).find(x => x.ref === c.id);
     if (!r) return box("", `<p class="mates-txt mini">${S.busy ? "Checking for classmates…" : "Classmates shows up here after your next school site sync."}</p>`);
     const n = Number(r.classmates) || 0, hm = Number(r.hub_members) || 0;
     const who = n ? `<p class="mates-txt"><b>${esc(n1(n, "classmate uses", "classmates use"))} Studyboard.</b></p>` : `<p class="mates-txt">No classmates here yet. They'll show up when they turn on Classmates too.</p>`;
     const hub = r.in_hub ? `<button type="button" class="btn small primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>`
-      : `<button type="button" class="btn small${n ? " primary" : ""}" data-act="mates-hub-join" data-ref="${esc(r.ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`;
-    const sub = r.hub_id ? `<p class="mates-txt mini">The Course Hub has ${esc(n1(hm, "member", "members"))}: shared decks, deadlines, questions and study sessions for ${name}.</p>`
+      : ready ? "" : `<button type="button" class="btn small${n ? " primary" : ""}" data-act="mates-hub-join" data-ref="${esc(r.ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`;
+    const sub = ready && !r.in_hub ? "" : r.hub_id ? `<p class="mates-txt mini">The Course Hub has ${esc(n1(hm, "member", "members"))}: shared decks, deadlines, questions and study sessions for ${name}.</p>`
       : `<p class="mates-txt mini">A Course Hub is one study group for everyone in ${name} who uses Studyboard.</p>`;
-    return box(n || "", `${who}${sub}<div class="row-actions">${hub}${n ? `<button type="button" class="btn small" data-act="mates-who" data-ref="${esc(r.ref)}">See Who</button>` : ""}</div>`);
+    return box(n || "", `${who}${sub}${!hub && !n ? "" : `<div class="row-actions">`}${hub}${n ? `<button type="button" class="btn small" data-act="mates-who" data-ref="${esc(r.ref)}">See Who</button>` : ""}${!hub && !n ? "" : "</div>"}`);
   }
 
   /* Sheets */
@@ -163,7 +164,7 @@
   async function whoSheet(ref){
     const r = (S.rows || []).find(x => x.ref === ref); if (!r) return;
     openSheet(`<div class="sheet mates-sheet">${head(r.label ? `${r.label} Classmates` : "Classmates")}<div class="sheet-body" id="cmWho"><p class="status-msg"><span class="ai-spin" aria-hidden="true"></span> Loading…</p></div>
-      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${r.in_hub ? `<button type="button" class="btn primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>` : `<button type="button" class="btn primary" data-act="mates-hub-join" data-ref="${esc(ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`}</div></div>`);
+      <div class="sheet-foot"><span class="spacer"></span><button type="button" class="btn" data-act="close">Close</button>${r.in_hub ? `<button type="button" class="btn primary" data-act="mates-hub-open" data-id="${esc(r.hub_id)}">Open Course Hub</button>` : window.SBHUBS && SBHUBS.isFor(courseOf(ref)) ? "" : `<button type="button" class="btn primary" data-act="mates-hub-join" data-ref="${esc(ref)}">${r.hub_id ? "Join Course Hub" : "Start the Course Hub"}</button>`}</div></div>`);
     let list = [];
     try { list = (await call("classmates_list", {p_ref: ref})) || []; } catch (e) { const el = $("#cmWho"); if (el) el.innerHTML = `<p role="alert" style="margin:0">${esc(e.message)}</p>`; return; }
     const el = $("#cmWho"); if (!el) return;

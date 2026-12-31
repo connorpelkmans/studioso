@@ -184,7 +184,7 @@
   function cameFrom(href, referrer){
     const u = new URL(href), q = k => u.searchParams.get(k);
     const tag = String(q("src") || "").toLowerCase(); if (/^[a-z0-9][a-z0-9_-]{1,17}$/.test(tag)) return "from_" + tag.replace(/-/g, "_");
-    if (q("ref") || q("group") || q("deck") || q("map") || q("shared")) return "from_friend";
+    if (q("ref") || q("group") || q("deck") || q("map") || q("shared") || q("hub")) return "from_friend";
     let host = ""; try { host = referrer ? new URL(referrer).hostname.toLowerCase() : ""; } catch (e) {}
     if (!host) return "from_direct";
     if (host === u.hostname) return "from_website";   // the website's own pages, when they couldn't tell either

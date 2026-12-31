@@ -49,7 +49,10 @@ In the app:
    - Under **Sitemaps**, submit `https://studyboardapp.com/sitemap-public.xml` and `https://studyboardapp.com/sitemap.xml`.
    - Use **URL Inspection** on `/flashcards`, one course page and one set page, then **Request indexing**.
    - Check **Enhancements** after a week or two. Google lists the flashcard and practice-question markup there if it accepts it.
-5. **Bing Webmaster Tools** (https://www.bing.com/webmasters): **Import from Google Search Console**. This also covers DuckDuckGo and Yahoo, which use Bing.
+5. **Bing Webmaster Tools** (https://www.bing.com/webmasters): **Import from Google Search Console**. This also covers DuckDuckGo and Yahoo, which use Bing. **To do later (noted 2026-12-31, not done yet):**
+   - After the import, check **Sitemaps** lists `https://studyboardapp.com/sitemap.xml` and `https://studyboardapp.com/sitemap-public.xml` (the flashcard pages).
+   - In **URL Inspection**, request indexing for `/flashcards/school/ubc/biol-121` and the other top UBC course pages.
+   - Optional, needs building: IndexNow, so the site tells Bing by itself when a set is added or changed.
 6. **Test the markup:** paste a set page's address into https://search.google.com/test/rich-results.
 
 ## How to get to "alongside Quizlet"

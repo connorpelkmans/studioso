@@ -1594,7 +1594,10 @@ function cleanFile(r) {
     const s = summary(p.rep, had.size || c.last ? fresh.length : 0);
     if (quiet) { if (s) toast(`${P.name}: ${s}`, null, {label: "See Changes", fn: () => bsSheet("log")}); }
     else toast(s ? `Synced with ${P.name}: ${s}` : `Synced with ${P.name}. Everything's up to date.`, inv && inv.length ? () => { applyChanges(inv, null); toast("Undone"); } : null);
-    if (p.rep.added.length && window.SBGUEST && SBGUEST.is()) setTimeout(() => SBGUEST.nudge("import", `Your ${P.name} work is only on this device.`), 6000);
+    // a ready-made group for one of the courses (97-course-hubs.js) is offered first; signed out, that offer already asks for an account
+    (quiet || !window.SBHUBS ? Promise.resolve(false) : SBHUBS.synced().catch(() => false)).then(hub => {
+      if (!hub && p.rep.added.length && window.SBGUEST && SBGUEST.is()) setTimeout(() => SBGUEST.nudge("import", `Your ${P.name} work is only on this device.`), 6000);
+    });
     const recent = fresh.filter(n => n.date && Date.parse(n.date) > Date.now() - 14 * 864e5);
     if (recent.length && c.aiNews) scanNews(recent.slice(0, 4)).catch(e => console.warn(P.id + " news", e));
     scheduleRender();
