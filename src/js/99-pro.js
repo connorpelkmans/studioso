@@ -3817,7 +3817,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
       let doc = null, pw = "";
       // a PDF with a password asks for it (up to three tries); the password isn't kept
       for (let tries = 0; !doc; tries++) {
-        try { doc = await window.pdfjsLib.getDocument(Object.assign({data: bytes.slice()}, PDF_OPTS, pw ? {password: pw} : {})).promise; }
+        try { doc = await window.pdfjsLib.getDocument(Object.assign({data: bytes.slice()}, PDF_OPTS, bytes.length < 40e6 ? {fontExtraProperties: true} : {}, pw ? {password: pw} : {})).promise; }   // (the fonts' names, bold and italic, which the editor goes by: a little more memory, so not for a huge file)
         catch (err) {
           if (!(err && err.name === "PasswordException") || tries >= 3 || R !== my) throw err;
           const v = await askBox({title: tries ? "That Password Didn't Work" : "This PDF Has a Password", text: "Type its password to open it.", input: {label: "Password", max: 128}, yes: "Open", no: "Cancel"});
@@ -3877,7 +3877,7 @@ button.oc-n{border:0;padding:0;cursor:pointer}
     if (R.fitMode === "page") R.fit = Math.max(0.2, Math.min(R.fit, (box.clientHeight - 28) / base.height));
     // Phones: the page opens as wide as its text rather than its paper, so the words come out as big as the screen allows (a
     // letter-size page fitted whole drew body text at 6 or 7px); the margins sit just off the sides, a swipe away
-    const tx = !O && R.fitMode !== "page" && matchMedia("(max-width:760px)").matches ? await textSpan(first, base) : null;
+    const tx = !O && !R.wide && R.fitMode !== "page" && matchMedia("(max-width:760px)").matches ? await textSpan(first, base) : null;
     if (!R || !R.doc) return;
     if (tx) R.fit = Math.min(2.5, (box.clientWidth - 28) / (tx.w + 16));
     // Text View: a page fitted to the phone's width can still draw its body text far too small to read (a letter page's 11pt text
@@ -5472,6 +5472,8 @@ button.oc-n{border:0;padding:0;cursor:pointer}
   Object.assign(P, {openReader: open, closeReader: () => close(), reader: () => R, readerBytes: () => R ? bytesOf(R.rev) : Promise.reject(new Error("closed")), readerGo: n => goTo(n),
     // a panel docked beside the page (99-pdf-edit.js) takes Highlights' place, and the pages refit once the column has changed width
     readerSideOff: () => { if (R && R.side) { R.side = false; R.card = null; side(); } },
+    // on: a phone shows the paper's whole width, not only the text's (while a header or watermark is being made, which reaches into the margins)
+    readerWide: on => { if (!R || !!R.wide === !!on) return; R.wide = !!on; if (!matchMedia("(max-width:760px)").matches) return; R.fitW = 0; P.readerRefit(); },
     readerRefit: () => { cancelAnimationFrame(refitRaf); refitRaf = requestAnimationFrame(() => { const pg = $("#pdrPages"), w = pg && pg.clientWidth; if (R && R.doc && w && w !== R.fitW) { R.fitW = w; layout(R.cur); } }); }});
   Object.assign(window.__sbProStudy || {}, {reader: () => R, readerRects: rectsOn, readerHit: hitAt, idbSet, idbGet});
 
