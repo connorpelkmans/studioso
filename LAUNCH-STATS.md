@@ -107,6 +107,23 @@ Days are UTC. Each night at 00:20 the job saves yesterday's totals and deletes t
 
 **Devices without an account are devices, not people.** Someone using the website and the phone app counts twice, and clearing browser data counts as a new device the next day. Treat the number as a trend, not a head count. The count isn't protected against someone calling the check-in on purpose to inflate it. It can't touch anyone's data; at worst a day's number reads high.
 
+### Themes and companions (`supabase-style-stats.sql`)
+
+On the **Usage** tab: how many accounts have each theme and companion on right now, how many of those saved something in the last 30 days, and how many pay. It's counted from the settings each account already keeps, so it covers everyone at once and nothing new is collected. Your Photo themes are one line. Devices without an account aren't counted. The file runs by itself when it changes on main.
+
+The names are in `website/stats/names.js`. After adding or renaming a theme or companion, run `UPDATE=1 node tests/stats-names.e2e.js` (without `UPDATE` it fails when the file is out of date).
+
+### Leaving accounts out
+
+Your own and test accounts can be left out of every figure counted by account. In the SQL Editor:
+
+```sql
+insert into public.studyboard_stats_hide (user_id)
+  select id from auth.users where lower(email) in ('you@example.com') on conflict do nothing;
+```
+
+(`supabase-stats-hide.sql` makes the list; it's put in by itself when it changes on main.) They keep working as usual, and can still open this page. It counts from then on: totals saved for earlier days stay as they were. Figures that aren't tied to an account can't leave anyone out: a device that isn't signed in, crash reports, upgrade offers and Starter AI's totals.
+
 ## The update switch
 
 The rule is in `app_flags`, key `version_policy`. Every app reads it within 6 hours, and on its next opening.

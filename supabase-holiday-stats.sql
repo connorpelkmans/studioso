@@ -10,6 +10,7 @@
 create or replace function public.studyboard_holiday_stats() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 declare c text := nullif(current_setting('request.jwt.claims', true), ''); em text; pay uuid[] := '{}'; res jsonb;
+        hide uuid[] := public.studyboard_stats_hidden();
 begin
   if c is not null and coalesce((c::jsonb) ->> 'role', '') in ('anon', 'authenticated') then
     select lower(u.email) into em from auth.users u where u.id = auth.uid() and u.email_confirmed_at is not null;
@@ -22,7 +23,7 @@ begin
     execute 'select coalesce(array_agg(e.user_id), ''{}'') from public.studyboard_entitlements e where e.plan = ''lifetime'' or (e.plan = ''pro'' and (e.pro_until is null or e.pro_until > now()))' into pay;
   end if;
   with st as (
-    select i.user_id u, i.data -> 'settings' s from public.items i where i.kind = 'meta' and i.id = 'planner' and jsonb_typeof(i.data -> 'settings') = 'object'),
+    select i.user_id u, i.data -> 'settings' s from public.items i where i.kind = 'meta' and i.id = 'planner' and jsonb_typeof(i.data -> 'settings') = 'object' and i.user_id <> all (hide)),
   logs as (
     select st.u, l.key, l.value f from st, jsonb_each_text(case when jsonb_typeof(st.s -> 'holidayLog') = 'object' then st.s -> 'holidayLog' else '{}'::jsonb end) l
     where l.key ~ '^[a-z0-9]{2,20}-[a-z0-9]{2,10}$' and l.value ~ '^[swepo]{1,5}$'),
