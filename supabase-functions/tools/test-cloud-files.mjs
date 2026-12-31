@@ -157,7 +157,9 @@ await test("someone else's link does nothing: no cookie, wrong cookie, forged st
   const st = new URL(b.location).searchParams.get("state");
   assert.equal((await w.get(new URLSearchParams({ code: "good-code", state: st }).toString())).status, 400);
   assert.equal((await w.get(new URLSearchParams({ code: "good-code", state: st }).toString(), "sbcf=wrongnonce12")).status, 400);
-  assert.equal((await w.get(new URLSearchParams({ code: "good-code", state: st.slice(0, -2) + "xx" }).toString(), b.cookie)).status, 400);
+  // (a character well inside the signature, always changed to another: now and then a real one already ended in "xx")
+  const at = st.length - 10, forged = st.slice(0, at) + (st[at] === "x" ? "y" : "x") + st.slice(at + 1);
+  assert.equal((await w.get(new URLSearchParams({ code: "good-code", state: forged }).toString(), b.cookie)).status, 400);
   assert.equal((await w.post({ confirm: "v1.abc.def" }, b.cookie)).status, 400);
   assert.equal(w.db.accounts.size, 0);
 });

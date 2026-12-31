@@ -52,8 +52,8 @@
   // inside it stays under a closed hat (the milkshake's cream and straw stay, its cherry goes)
   const HAT_AT = {"hanukkah-candle": [[60, 44, 0.9, 0], 1], "birthday-popper": [[60, 36, 1.06, 0], 1], "diner-shakes": [[59, 34, 1, 0], "M-20 31H71.5V-20H140V140H-20Z"], "concert-violin": [[60, 44, 0.9, 0], 1], "chem-molecule": [[60, 42, 0.95, 0], 1],
     "painting-tube": [[60, 35, 0.95, 0], 1], "france-coco": [[60, 46, 0.95, 0], 1], "venice-gondi": [[60, 44, 0.95, 0], 1], "france-bijou": [[60, 38, 0.95, 0], 1], "thailand-chang": [[60, 28, 0.95, 0], 1],
-    "cats-toebean": [[60, 40, 1.05, 0]], "midautumn-osma": [[60, 45, 0.9, 0]], "volcano-iggy": [[60, 23, 1, 0]], "film-clappy": [[60, 18, 0.9, -15]],
-    "sakura-sprite": [[60, 40, 0.9, 0]], "sunflowers-sole": [[60, 22, 0.95, 0]], "diadelosmuertos-cempa": [[60, 33, 0.9, 0]], "graduation-laurel": [[60, 43, 0.9, 0]], "engineering-gear": [[60, 25, 1.06, 0]]};
+    "cats-toebean": [[60, 55, 1.05, 0], 1], "midautumn-osma": [[60, 53, 0.8, 0]], "volcano-iggy": [[60, 23, 1, 0]], "film-clappy": [[60, 18, 0.9, -15]],
+    "sakura-sprite": [[60, 40.5, 1.06, 0]], "sunflowers-sole": [[60, 22, 0.95, 0]], "diadelosmuertos-cempa": [[60, 33, 0.9, 0]], "graduation-laurel": [[60, 43, 0.9, 0]], "engineering-gear": [[60, 25, 1.06, 0]], "alpine-edelweiss": [[60, 41, 0.8, 0]]};
   function norm(raw, theme, slot){
     if (!raw || typeof raw !== "object" || !raw.id) return null;
     const c = Object.assign({}, raw);
@@ -220,7 +220,7 @@
     + "set-clapperband set-sequinfascinator set-heartboppers set-startiara set-twinkleantlers set-dreidelband set-diyaband set-cempacrown set-crescentband set-moonband set-headlamp set-bromeliad set-tropicscrown").split(" "));
   // Companions whose hat sits on the piece that bobs (Hilo's cap, the toadstool's cap, the teapot's lid): the hat bobs with it, round
   // the same point. On the others the piece goes away under a hat (hatTop), or moves beside it (a crane's arm, a flag, a brush)
-  const HAT_RIDES = new Set(("plain-hilo cats-toebean education-pencil concert-piano sketchcity-house film-clappy film-poppy culinary-twirly "
+  const HAT_RIDES = new Set(("plain-hilo education-pencil concert-piano sketchcity-house film-clappy film-poppy culinary-twirly "
     + "mushrooms-toadie greenhouse-misty pottery-glaze ramadan-nuri morocco-nana thailand-mamuang thailand-tukky diner-shakes diner-fizz mexico-concha").split(" "));
   const TINTS = ["#E5484D", "#F2994A", "#FFD35A", "#4CB782", "#2FB5C9", "#5A95FF", "#8E6BE0", "#FF7A9C", "#8B6A4F", "#3A3450", "#FFFFFF"];
   // what each swatch is called (read out and shown on hover; a hex code like "#3A3450" meant nothing)
